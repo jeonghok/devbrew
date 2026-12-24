@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.15.0] — 2026-12-24
+
+### Changed
+- 함께 싣는 공유 스크립트 `roadmap_model.py` · `repo_defaults.py` 가 바뀌었다(spec-distill 의 미룸 규칙). quality-gates 의 동작은 그대로다.
+
 ## [19.14.0] — 2026-12-24
 
 ### Changed

@@ -1061,6 +1061,19 @@ class EpicView(unittest.TestCase):
                           {"item": "모름2", "giver": "R5", "receiver": "R7", "spec": "s", "state": "셀 수 없음", "basis": "b"}]
         self.assertIn("  열린 넘김: 1개 · 셀 수 없음 2개", self.view(r))
 
+    def test_dropped_and_old_handoffs_are_not_open(self):
+        r = self.rep()
+        row = {"giver": "R5", "spec": "s", "basis": "b", "reason": "이유", "old": False, "bundle": None}
+        r["handoffs"] = [dict(row, item="버린 일", receiver="버림", state="버림"),
+                         dict(row, item="옛 일", receiver="R1", state="처리됨", old=True),
+                         dict(row, item="남은 일", receiver="R8", state="열림")]
+        text = self.view(r)
+        self.assertIn("  열린 넘김: 1개\n", text)
+        self.assertIn("남은 일", text)
+        self.assertNotIn("버린 일", text)
+        self.assertNotIn("옛 일", text)
+        self.assertEqual(len([l for l in text.splitlines() if "옛 처리됨" in l and "1개" in l]), 1, text)
+
     def run_show(self, rep, epic, items=None):
         orig = cp.gather
         v = {"items": [(RM, rep)] if items is None else items, "interview": None, "notes": [], "minutes": None,

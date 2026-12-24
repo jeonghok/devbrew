@@ -22,6 +22,10 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
                                                        0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 확인 못 함
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
                                                        0 모두 지남 · 1 그 밖 · 2 사용법 · 3 읽지 못함
+  defer-answer --spec <설계문서> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글   미룸 답 줄
+  handoff-confirm --spec <받는 쪽 설계문서> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
+                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함(옛 형식에만 쓴다)
+  finish-check --roadmap R                             0 남은 넘김 없음 · 1 남은 넘김이 있다 · 3 읽지 못함
   suite-lock --roadmap R                               공유 스위트 잠금 경로 · 주인 · 잡은 시각
   progress   --roadmap R                               실행 원장마다 마지막 고친 시각 · 마지막 줄
 
@@ -61,10 +65,10 @@ import session_record  # noqa: E402
 import suite_lock  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
-from roadmap_model import (APPROVAL_PREFIX, DEFAULT_REF, IMPL_PREFIX, RECORD_HEADING,  # noqa: E402
-                           RULINGS_HEADING, FormatError, approval_date, blob_reader, field_list, find_roadmaps,
-                           frontmatter, parse_roadmap, role_folder_entries, role_folder_notes, section_lines,
-                           tree_entries)
+from roadmap_model import (ANSWER_PREFIX, APPROVAL_PREFIX, DEFAULT_REF, IMPL_PREFIX, RECEIVER_DROP,  # noqa: E402
+                           RECEIVER_NEW, RECORD_HEADING, RULINGS_HEADING, FormatError, approval_date, blob_reader,
+                           field_list, find_roadmaps, frontmatter, parse_roadmap, role_folder_entries,
+                           role_folder_notes, section_lines, tree_entries)
 from state_path import StateRootError, ensure_state_root, resolve_session_id, state_root  # noqa: E402
 
 DONE = ("머지됨", "끝남")
@@ -352,6 +356,12 @@ def _one_line(value: str, what: str) -> None:
 
 def _bullet(line: str) -> str:
     return line if line.startswith("- ") else "- " + line
+
+
+def _refuse_answer(line: str) -> None:
+    """미룸 답 줄이면 Fail(2) — 표와 맞춰 보고 쓰는 defer-answer 만 적는다."""
+    if _bullet(line).startswith(ANSWER_PREFIX):
+        raise Fail(2, "미룸 답 줄은 defer-answer 로만 적는다 — 쓰지 않았다")
 
 
 def insert_record(text: str, line: str) -> str:
@@ -991,6 +1001,8 @@ def c_add(root, a) -> int:
             return 0
         if LS.pending_team(root, a.roadmap):
             told = (LS.PENDING_NO_BRANCH,)
+        else:
+            _refuse_answer(row["글"])
 
     def change(d):
         d[a.section].append(row)
@@ -1330,9 +1342,26 @@ def c_record(root, a) -> int:
         write_atomic(intent, text)
         print("적었다(커밋은 리더가) — %s 의 결정 기록: %s" % (intent, _bullet(line)))
         return 0
+    _refuse_answer(line)
     write_atomic(path, insert_record(_read(path), line))
     print("적었다(커밋은 리더가) — %s: %s" % (path, line))
     return 0
+
+
+# 미룸 답 줄 · 넘김 확인 줄 · 끝내기 관문 — 일은 deferral.py 가 한다
+def c_defer_answer(root, a) -> int:
+    import deferral
+    return deferral.answer(sys.modules[__name__], root, a)
+
+
+def c_handoff_confirm(root, a) -> int:
+    import deferral
+    return deferral.confirm(sys.modules[__name__], root, a)
+
+
+def c_finish_check(root, a) -> int:
+    import deferral
+    return deferral.finish(sys.modules[__name__], root, a)
 
 
 # ── 사람 줄(ask-head · record --human) ───────────────────────────────────────
@@ -2459,6 +2488,11 @@ def _rows(p):
     p.add_argument("--section", required=True)
 
 
+def _deferred(p):
+    for name in ("--spec", "--giver", "--item"):
+        p.add_argument(name, required=True)
+
+
 COMMANDS = {
     "roadmaps": (c_roadmaps, lambda p: None),
     "claim": (c_claim, _rs),
@@ -2477,6 +2511,13 @@ COMMANDS = {
                                     p.add_argument("--approval", action="store_true"), p.add_argument("--date"),
                                     p.add_argument("--choice"), p.add_argument("--human"), p.add_argument("--roadmap"),
                                     p.add_argument("--job"), p.add_argument("--plan"), p.add_argument("--gate"))),
+    "defer-answer": (c_defer_answer, lambda p: (_deferred(p), p.add_argument("--to", required=True,
+                                                                             choices=(RECEIVER_DROP, RECEIVER_NEW)),
+                                                p.add_argument("--bundle"), p.add_argument("--date", required=True),
+                                                p.add_argument("--choice", required=True))),
+    "handoff-confirm": (c_handoff_confirm, lambda p: (_deferred(p), p.add_argument("--giver-spec", required=True),
+                                                      p.add_argument("--basis", required=True))),
+    "finish-check": (c_finish_check, lambda p: p.add_argument("--roadmap", required=True)),
     "human-check": (c_human_check, lambda p: (p.add_argument("--roadmap", required=True), p.add_argument("--job", required=True))),
     "rulings": (c_rulings, lambda p: (p.add_argument("--report", required=True),
                                       p.add_argument("--ledger", action="append"), p.add_argument("--out"))),

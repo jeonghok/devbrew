@@ -56,8 +56,8 @@ PY
   # red를 내 exit code가 안 흔들린다. 메시지가 그 헤더 문자열을 실제로
   # 담고 있는지까지 확인해야 "이 규칙이 이 헤더를 잡는다"는 주장에 이빨이 생긴다.
   out="$(python3 "$SCRIPT" gate "$TMPD/p.md" 2>/dev/null)"; rc=$?
-  { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'missing payload sections' \
-      && printf '%s' "$out" | grep -qF "$hdr"; } \
+  { [[ $rc -ne 0 ]] && grep -q 'missing payload sections' <<< "$out" \
+      && grep -qF "$hdr" <<< "$out"; } \
     && ok "T1: payload §$hdr 제거 → red, missing payload sections에 헤더 명시 (message teeth)" \
     || no "T1: payload §$hdr 제거가 통과됐거나 메시지에 해당 헤더가 없음"
   if [[ "$hdr" == "5. 기각 · Blind Spots" ]]; then
@@ -67,7 +67,7 @@ PY
     # payload sections) 옆에 phantom으로 낀다 — sec5_absent 가드가
     # 이걸 막는다. 이 실패 모드는 red/green을 안 바꾸는 **추가 노이즈**라 exit code나
     # "메시지가 있다" 류 assertion으론 절대 못 잡는다 — "없다"를 직접 확인해야 한다.
-    ! printf '%s' "$out" | grep -q 'bijection A' \
+    ! grep -q 'bijection A' <<< "$out" \
       && ok "FIX1: §5 부재 + audit ST1 선언 상태에서도 bijection A는 조용함 (negative lock)" \
       || no "FIX1: §5가 없는데 bijection A가 여전히 발화함 (phantom steelman-orphan 회귀)"
   fi
@@ -85,8 +85,8 @@ lines = p.read_text(encoding="utf-8").splitlines(True)
 p.write_text("".join(l for l in lines if l.strip() != f"## {hdr}"), encoding="utf-8")
 PY
   out="$(python3 "$SCRIPT" gate "$TMPD/p.md" 2>/dev/null)"; rc=$?
-  { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'missing audit sections' \
-      && printf '%s' "$out" | grep -qF "$hdr"; } \
+  { [[ $rc -ne 0 ]] && grep -q 'missing audit sections' <<< "$out" \
+      && grep -qF "$hdr" <<< "$out"; } \
     && ok "T2: audit §$hdr 제거 → red, missing audit sections에 헤더 명시 (message teeth)" \
     || no "T2: audit §$hdr 제거가 통과됐거나 메시지에 해당 헤더가 없음"
 done
@@ -120,7 +120,7 @@ cp "$FX/interview-brief-valid.md" "$TMPD2/inner/p.md"
 sed -i.bak 's|^audit_file:.*|audit_file: ../interview-brief-valid.audit.md|' "$TMPD2/inner/p.md"
 rm -f "$TMPD2/inner/p.md.bak"
 out="$(python3 "$SCRIPT" gate "$TMPD2/inner/p.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'not a basename'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'not a basename' <<< "$out"; } \
   && ok "T7/traversal(parent-dir): decoy 존재해도 basename 가드가 발화 (teeth 증명)" \
   || no "T7/traversal(parent-dir): basename 가드 메시지를 못 찾음"
 
@@ -133,7 +133,7 @@ for variant2 in abs subdir; do
   esac
   rm -f "$TMPD/p.md.bak"
   out="$(python3 "$SCRIPT" gate "$TMPD/p.md" 2>/dev/null)"; rc=$?
-  { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'not a basename'; } \
+  { [[ $rc -ne 0 ]] && grep -q 'not a basename' <<< "$out"; } \
     && ok "T7/traversal($variant2): basename 가드가 발화" \
     || no "T7/traversal($variant2): basename 가드 메시지를 못 찾음"
 done
@@ -156,7 +156,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-unchallenged.md" >/dev/null 2>&1 \
 # PN4: containment 검사가 형식 미달을 지목한다. §5 verdict 항목에는 URL 요구가 없으므로
 # (payload 외부 URL은 N1a가 전면 금지한다) 이 fixture(`verdict:` 뒤 유효 단어 없음)의
 # 결손은 no-url이 아니라 no-verdict다.
-python3 "$SCRIPT" skepticism "$FX/interview-brief-unchallenged.md" 2>/dev/null | grep -q 'no-verdict' \
+sk_out="$(python3 "$SCRIPT" skepticism "$FX/interview-brief-unchallenged.md" 2>/dev/null)" && grep -q 'no-verdict' <<< "$sk_out" \
   && ok "PN4: skepticism containment가 형식 미달(no-verdict)을 플래그" \
   || no "PN4: skepticism containment가 형식 미달을 못 잡음"
 
@@ -180,10 +180,10 @@ python3 "$SCRIPT" gate "$FX/interview-brief-fenced-sections.md" >/dev/null 2>&1 
 
 # F5: 읽을 수 없는 brief → 구조화 JSON + exit 1, traceback 금지
 out="$(python3 "$SCRIPT" gate "$FX/__no_such_brief__.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '"pass": false'; } \
+{ [[ $rc -ne 0 ]] && grep -q '"pass": false' <<< "$out"; } \
   && ok "F5: 읽기 실패 → 구조화 JSON + exit 1" \
   || no "F5: 읽기 실패는 구조화 JSON이어야 한다"
-printf '%s' "$out" | grep -qi 'Traceback' \
+grep -qi 'Traceback' <<< "$out" \
   && no "F5: traceback이 stdout으로 샜다" || ok "F5: traceback 누출 없음"
 
 # F9-A: frontmatter 검증 실패 클래스
@@ -225,7 +225,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-audit-no-coverage.md" >/dev/null 2>&
   || ok "T13: 빈 audit Coverage Ledger → red (AC10)"
 
 # coverage 서브커맨드가 audit을 스스로 해석
-python3 "$SCRIPT" coverage "$FX/interview-brief-floor-open.md" 2>/dev/null | grep -q 'floor:landscape' \
+cov_out="$(python3 "$SCRIPT" coverage "$FX/interview-brief-floor-open.md" 2>/dev/null)" && grep -q 'floor:landscape' <<< "$cov_out" \
   && ok "coverage 서브커맨드가 audit을 해석해 열린 floor를 플래그" \
   || no "coverage 서브커맨드가 열린 floor를 플래그해야 한다"
 
@@ -243,10 +243,10 @@ mkdir -p "$TMPD/not-a-file.audit.md"
 sed -i.bak 's|^audit_file:.*|audit_file: not-a-file.audit.md|' "$TMPD/not-a-file.md"
 rm -f "$TMPD/not-a-file.md.bak"
 out="$(python3 "$SCRIPT" coverage "$TMPD/not-a-file.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '"failures"'; } \
+{ [[ $rc -ne 0 ]] && grep -q '"failures"' <<< "$out"; } \
   && ok "coverage: 읽을 수 없는 audit(디렉토리) → 구조화 JSON + exit 1" \
   || no "coverage: 읽을 수 없는 audit도 구조화 JSON이어야 한다"
-printf '%s' "$out" | grep -qi 'Traceback' \
+grep -qi 'Traceback' <<< "$out" \
   && no "coverage: traceback이 stdout으로 샜다" || ok "coverage: traceback 누출 없음"
 
 # F8: gate도 audit을 못 읽으면 fail-closed여야 한다 — 2파일 seal의 **나머지 절반**.
@@ -256,8 +256,8 @@ printf '%s' "$out" | grep -qi 'Traceback' \
 # 않는다"고 주장하는 바로 그 fail-open이다. exit code만 보는 assertion으로는 못 잡으므로
 # (a) 메시지가 'audit unreadable'을 담을 것 + (b) 하류 검사가 실제로 skip됐다는 negative를 함께 건다.
 out="$(python3 "$SCRIPT" gate "$TMPD/not-a-file.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit unreadable' \
-    && ! printf '%s' "$out" | grep -q 'coverage ledger'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'audit unreadable' <<< "$out" \
+    && ! grep -q 'coverage ledger' <<< "$out"; } \
   && ok "F8: gate도 읽을 수 없는 audit에 fail-closed ('audit unreadable' + 하류 skip)" \
   || no "F8: gate가 읽을 수 없는 audit에 fail-closed여야 한다"
 rmdir "$TMPD/not-a-file.audit.md" 2>/dev/null || true
@@ -271,7 +271,7 @@ rmdir "$TMPD/not-a-file.audit.md" 2>/dev/null || true
 # 것을 재검사하게 된다. fixture의 `-` 항목에 «키»를 붙이고 audit §7에 그 키를 선언해
 # «키»만 있으면 통과함을 먼저 확정한 뒤, `*` 항목만 무키로 남겨 red 이유를 하나로 고정한다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-star-bullet-uncited.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'unkeyed landscape'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'unkeyed landscape' <<< "$out"; } \
   && ok "F13: '*' 불릿 unkeyed 항목도 #13에 걸린다" \
   || no "F13: '*' 불릿으로 «출처키» 요구가 우회됐다"
 
@@ -279,8 +279,8 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-star-bullet-uncited.md" 2>/de
 # fixture는 valid와 session_id 한 줄만 다르고 가리키는 audit은 완전히 유효하다 — 그래서 red 이유가
 # pairing 하나로 고정된다. 메시지까지 확인하는 이유: exit code만 보면 무관한 실패로도 만족된다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-foreign-audit.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit pairing' \
-    && printf '%s' "$out" | grep -q 'session_id'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'audit pairing' <<< "$out" \
+    && grep -q 'session_id' <<< "$out"; } \
   && ok "F1: 다른 인터뷰의 audit 채택 → red (session_id 바인딩)" \
   || no "F1: 남의 audit을 채택해 Coverage Ledger를 상속했다"
 
@@ -296,8 +296,8 @@ python3 "$SCRIPT" gate "$FX/interview-brief-star-bullet-rejection.md" >/dev/null
 # 맞는 session_id 한 줄만 얹어 바인딩을 우회할 수 있다 — 모호한 입력에 값을 하나 골라주는 것이
 # 이 검사가 막으려는 fail-open 그 자체다. 메시지까지 확인해 무관한 실패로 만족되지 않게 한다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-dup-session.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit pairing' \
-    && printf '%s' "$out" | grep -q '중복'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'audit pairing' <<< "$out" \
+    && grep -q '중복' <<< "$out"; } \
   && ok "R2: session_id 중복 키 → red (첫 매치 채택 금지)" \
   || no "R2: 중복 session_id의 첫 매치로 바인딩이 우회됐다"
 
@@ -306,8 +306,8 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-dup-session.md" 2>/dev/null)"
 # 바로 아래 `source:`로 해석돼 페어링이 **상수로 붕괴하고 통과**했다(실행 실증: exit 0).
 # 두 메시지를 모두 확인한다: 한쪽만 보면 반대쪽 키가 여전히 다음 줄을 삼켜도 통과한다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-session.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'payload frontmatter에 session_id 없음' \
-    && printf '%s' "$out" | grep -q 'audit frontmatter에 session_id 없음'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'payload frontmatter에 session_id 없음' <<< "$out" \
+    && grep -q 'audit frontmatter에 session_id 없음' <<< "$out"; } \
   && ok "R3: 빈 session_id는 양쪽 다 부재로 읽힌다 (다음 줄 포획 금지)" \
   || no "R3: 빈 session_id가 다음 줄 키를 값으로 삼켰다"
 
@@ -316,8 +316,8 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-session.md" 2>/dev/null
 # 처음엔 `created_at`을 썼는데 그 키는 세 줄 *위*라 어떤 경우에도 출력에 나올 수 없었다 — 즉 그
 # conjunct는 항상 참인 죽은 절이었다. 주장하는 이빨과 실제 이빨이 다르면 락이 아니다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-auditfile.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit_file key absent' \
-    && ! printf '%s' "$out" | grep -q 'user_sourced_items'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'audit_file key absent' <<< "$out" \
+    && ! grep -q 'user_sourced_items' <<< "$out"; } \
   && ok "R4: 빈 audit_file은 부재로 읽힌다 (다음 줄 포획 금지)" \
   || no "R4: 빈 audit_file이 다음 줄 키를 파일명으로 삼켰다"
 
@@ -326,8 +326,8 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-auditfile.md" 2>/dev/nu
 # 빈 `type:`은 다음 줄 `payload:`를 값으로 삼켜도 값 불일치로 red가 되므로 exit code로는 구분이
 # 안 된다 — **부재 메시지**를 요구하고 삼킨 값이 등장하지 않음을 함께 확인해야 이빨이 생긴다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-audittype.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit frontmatter에 type 없음' \
-    && ! printf '%s' "$out" | grep -q "type 'payload:'"; } \
+{ [[ $rc -ne 0 ]] && grep -q 'audit frontmatter에 type 없음' <<< "$out" \
+    && ! grep -q "type 'payload:'" <<< "$out"; } \
   && ok "R5: 빈 audit type은 부재로 읽힌다 (다음 줄 포획 금지)" \
   || no "R5: 빈 audit type이 다음 줄 키를 값으로 삼켰다"
 
@@ -335,14 +335,14 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-empty-audittype.md" 2>/dev/nu
 # 값이 빈 키는 hit이 안 잡혀 개수가 1이 되고 중복 거부가 통째로 우회된다 — R3(빈 값을 부재로
 # 읽기)이 R2(중복 거부)를 되열어놓은 자리다. 그래서 개수는 값이 아니라 **키 라인**으로 센다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-dup-empty-session.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'session_id 중복'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'session_id 중복' <<< "$out"; } \
   && ok "R6: 첫 항목이 빈 중복 session_id도 중복으로 거부된다" \
   || no "R6: 빈 첫 항목이 중복 카운트에서 빠져 바인딩이 우회됐다"
 
 # R7: 값을 첫 공백에서 끊으면 `shared payload`와 `shared audit`이 둘 다 `shared`로 읽혀 서로
 # 다른 인터뷰가 동일 비교로 통과한다. 값은 라인 끝까지 읽고 주석만 뗀 뒤, 공백이 남으면 거부한다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-spaced-session.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '단일 토큰'; } \
+{ [[ $rc -ne 0 ]] && grep -q '단일 토큰' <<< "$out"; } \
   && ok "R7: 공백 포함 session_id는 부분 비교되지 않고 거부된다" \
   || no "R7: session_id가 첫 토큰만으로 비교됐다"
 
@@ -351,8 +351,8 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-spaced-session.md" 2>/dev/nul
 # (first-match search + 첫 공백 컷)을 그대로 쓰고 있었다. audit_file은 **다른 모든 audit-측 검사가
 # 무엇을 읽을지 고르는** 키라 규칙에서 빠질 이유가 가장 없다. 중복이 '부재'로 뭉개지지 않는지도 본다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-dup-auditfile.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit_file 중복' \
-    && ! printf '%s' "$out" | grep -q 'audit_file key absent'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'audit_file 중복' <<< "$out" \
+    && ! grep -q 'audit_file key absent' <<< "$out"; } \
   && ok "R8: audit_file 중복 → 중복으로 거부(부재로 오보고 안 함)" \
   || no "R8: audit_file 중복이 거부되지 않거나 부재로 오보고됐다"
 
@@ -362,7 +362,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-dup-auditfile.md" 2>/dev/null
 # 한 줄을 완료된 audit으로 바꾸면 exit 0). fixture는 valid와 **한 줄만** 다르고 가리키는 audit은
 # 실재·유효·같은 세션이라, 유도 규칙 말고는 red가 될 이유가 없다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-borrowed-audit.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q "is not this payload's sidecar"; } \
+{ [[ $rc -ne 0 ]] && grep -q "is not this payload's sidecar" <<< "$out"; } \
   && ok "R9: 남의 audit 채택 → red (이름 유도, 같은 세션이어도)" \
   || no "R9: 같은 세션의 남의 audit을 채택해 Coverage Ledger를 상속했다"
 
@@ -375,8 +375,8 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-borrowed-audit.md" 2>/dev/nul
 # 표현('완화된 것은')을 앵커로 쓴다.
 out_off="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" gate "$FX/interview-brief-no-landscape.md" 2>/dev/null)"
 out_on="$(python3 "$SCRIPT" gate "$FX/interview-brief-valid.md" 2>/dev/null)"
-{ printf '%s' "$out_off" | grep -q '완화된 것은' \
-    && ! printf '%s' "$out_on" | grep -q '완화된 것은'; } \
+{ grep -q '완화된 것은' <<< "$out_off" \
+    && ! grep -q '완화된 것은' <<< "$out_on"; } \
   && ok "R10: web 킬 스위치가 verdict를 완화하면 advisory로 알린다 (양방향)" \
   || no "R10: web 킬 스위치 완화가 조용하거나, 꺼져 있을 때도 advisory가 나온다"
 
@@ -386,7 +386,7 @@ out_on="$(python3 "$SCRIPT" gate "$FX/interview-brief-valid.md" 2>/dev/null)"
 # 담고 있으면서 아무도 읽지 않던 필드다. fixture는 파일명·session_id·type이 전부 정상이라
 # 역참조 말고는 red가 될 이유가 없다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-copied-audit.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit payload'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'audit payload' <<< "$out"; } \
   && ok "R11: 유도 경로에 복사된 남의 audit 내용 → red (payload 역참조)" \
   || no "R11: 남의 audit 내용을 sidecar 자리에 복사해 통과했다"
 
@@ -397,7 +397,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-copied-audit.md" 2>/dev/null)
 # 무관**함을 확인한다 — 두 실행의 출력이 같고, 어느 쪽도 advisory를 내지 않는다.
 out_off="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" skepticism "$FX/interview-brief-no-landscape.md" 2>&1)"
 out_on="$(python3 "$SCRIPT" skepticism "$FX/interview-brief-no-landscape.md" 2>&1)"
-{ [[ "$out_off" == "$out_on" ]] && ! printf '%s' "$out_off" | grep -q '완화된 것은'; } \
+{ [[ "$out_off" == "$out_on" ]] && ! grep -q '완화된 것은' <<< "$out_off"; } \
   && ok "R12: skepticism 단독 호출은 더 이상 kill switch에 좌우되지 않는다 (URL 요구 삭제)" \
   || no "R12: skepticism이 여전히 kill switch로 완화되거나 침묵 완화가 남아 있다"
 
@@ -405,7 +405,7 @@ out_on="$(python3 "$SCRIPT" skepticism "$FX/interview-brief-no-landscape.md" 2>&
 # gate가 거부하는 쌍을 {"failures": []}로 답했다 — 두 진입점이 같은 질문에 다른 답을 내면 느슨한
 # 쪽이 거짓이다. 원장 자체가 유효한 사본이라 exit code만으로는 원인이 안 보이므로 메시지까지 본다.
 out="$(python3 "$SCRIPT" coverage "$FX/interview-brief-copied-audit.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'audit pairing'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'audit pairing' <<< "$out"; } \
   && ok "R13: coverage도 mispaired audit을 거부 (gate와 동일 판정)" \
   || no "R13: coverage가 gate와 다른 답을 냈다 (mispaired audit을 clean으로 보고)"
 
@@ -423,7 +423,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-item-no-evidence.md" >/dev/null 2>&1
 # items의 errors 키 안에서 그 규칙 고유 메시지를 직접 찾는다.
 errs="$(python3 "$SCRIPT" items "$FX/interview-brief-item-no-evidence.md" 2>/dev/null \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["errors"])')"
-printf '%s' "$errs" | grep -q 'evidence missing' \
+grep -q 'evidence missing' <<< "$errs" \
   && ok "T4: user_sourced_errors가 evidence missing을 flag (message teeth)" \
   || no "T4: evidence missing 메시지를 items.errors에서 못 찾음"
 
@@ -436,7 +436,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-item-inferred.md" >/dev/null 2>&1 \
 # 삭제를 못 잡는다(가짜 teeth). items.errors에서 규칙 고유 메시지를 직접 확인.
 errs="$(python3 "$SCRIPT" items "$FX/interview-brief-item-inferred.md" 2>/dev/null \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["errors"])')"
-printf '%s' "$errs" | grep -q "source 'inferred' not in" \
+grep -q "source 'inferred' not in" <<< "$errs" \
   && ok "T5: user_sourced_errors가 source 'inferred'를 flag (message teeth)" \
   || no "T5: source 'inferred' 메시지를 items.errors에서 못 찾음"
 
@@ -449,7 +449,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-item-bad-source.md" >/dev/null 2>&1 
 # 위 T5와 같은 이유로 source allowlist 삭제 시 exit code가 bijection B로 계속 red를 유지한다.
 errs="$(python3 "$SCRIPT" items "$FX/interview-brief-item-bad-source.md" 2>/dev/null \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["errors"])')"
-printf '%s' "$errs" | grep -q "source '사용자' not in" \
+grep -q "source '사용자' not in" <<< "$errs" \
   && ok "T6: user_sourced_errors가 잘못된 source를 flag (message teeth)" \
   || no "T6: source '사용자' 메시지를 items.errors에서 못 찾음"
 
@@ -471,15 +471,15 @@ python3 "$SCRIPT" gate "$FX/interview-brief-confirmed-zero-sentinel.md" >/dev/nu
 # **템플릿대로 만든 brief가 AC12를 통째로 우회**했다. 픽스처는 그 주석 블록을
 # 축자로 담는다 — 템플릿이 나중에 그 문구를 다시 인쇄해도 이 락이 먼저 시끄러워진다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-template-comment-zero.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'sentinel 없음'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'sentinel 없음' <<< "$out"; } \
   && ok "T14/anchoring: 템플릿 안내 주석은 sentinel을 만족시키지 못한다 → red" \
   || no "T14/anchoring: 템플릿 안내 주석이 AC12를 우회했다 (substring 회귀)"
 # 같은 앵커링이 **인용값 안에 숨은** 문자열도 거절한다. 그리고 이 픽스처는 statement 값 안에
 # ` #`를 담으므로 인라인-주석 제거의 **따옴표 보호**도 함께 잠근다 — 보호가 없으면 값이
 # `게이트는`으로 잘려 bijection B statement drift가 *추가로* 발화한다(부정 assert가 그걸 본다).
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-sentinel-in-statement.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'sentinel 없음' \
-    && ! printf '%s' "$out" | grep -q 'bijection B'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'sentinel 없음' <<< "$out" \
+    && ! grep -q 'bijection B' <<< "$out"; } \
   && ok "T14/anchoring: statement 값 안의 sentinel 문자열은 무효 + 인용값 `#` 보존" \
   || no "T14/anchoring: 인용값 안 sentinel이 인정됐거나 인용값 `#`가 잘렸다"
 # 템플릿은 sentinel을 "이 블록 안에" 쓰라고 지시한다 — 들여쓰지 않은 주석 줄이 블록을
@@ -584,13 +584,13 @@ python3 "$SCRIPT" gate "$FX/interview-brief-st-orphan-audit.md" >/dev/null 2>&1 
 # 있다"만 보면 두 경우 다 여전히 통과해버린다(직접 재현해 확인). 그래서 각 픽스처마다
 # "제 방향 문구가 있다" + "반대 방향 문구는 없다"를 함께 확인해야 방향 자체가 잠긴다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-st-orphan-payload.md" 2>/dev/null)"
-{ printf '%s' "$out" | grep -q '원문 없는 판정' \
-    && ! printf '%s' "$out" | grep -q '판정 없는 steelman'; } \
+{ grep -q '원문 없는 판정' <<< "$out" \
+    && ! grep -q '판정 없는 steelman' <<< "$out"; } \
   && ok "T10: payload-only ST → '원문 없는 판정'만 발화 (반대 방향 없음, message teeth)" \
   || no "T10: payload-only ST 메시지 방향이 틀렸거나 반대 방향이 섞여 있음"
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-st-orphan-audit.md" 2>/dev/null)"
-{ printf '%s' "$out" | grep -q '판정 없는 steelman' \
-    && ! printf '%s' "$out" | grep -q '원문 없는 판정'; } \
+{ grep -q '판정 없는 steelman' <<< "$out" \
+    && ! grep -q '원문 없는 판정' <<< "$out"; } \
   && ok "T10: audit-only ST → '판정 없는 steelman'만 발화 (반대 방향 없음, message teeth)" \
   || no "T10: audit-only ST 메시지 방향이 틀렸거나 반대 방향이 섞여 있음"
 
@@ -599,15 +599,15 @@ python3 "$SCRIPT" gate "$FX/interview-brief-steelman-empty.md" >/dev/null 2>&1 \
   && ok "T12: steelman 0건 + 검토 항목 1 → green" \
   || no "T12: 검토 항목이 있는 0건 payload 가 막힌다"
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-steelman-empty-norecord.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'skepticism 기록 0건'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'skepticism 기록 0건' <<< "$out"; } \
   && ok "T12(음성): verdict 0 + 검토 0 → red 「skepticism 기록 0건」 (AC9)" \
   || no "T12(음성): 기록 없는 0건이 통과했다 — 폐쇄 요구가 없다"
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-review-record-malformed.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'malformed §5 검토 entries'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'malformed §5 검토 entries' <<< "$out"; } \
   && ok "T12(형식): 검토 항목에 기각 이유 없음 → red (AC11)" \
   || no "T12(형식): 네 토큰 미달 검토 항목이 통과했다"
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-review-only-no-reject.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '§5 기각 항목 0건'; } \
+{ [[ $rc -ne 0 ]] && grep -q '§5 기각 항목 0건' <<< "$out"; } \
   && ok "T12(R4): 검토 1 + 기각 0 → red 「§5 기각 항목 0건」 — 검토는 기각을 대신 못 한다 (AC12)" \
   || no "T12(R4): 검토 항목이 R4 기각으로 세어졌다"
 
@@ -615,12 +615,12 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-review-only-no-reject.md" 2>/
 python3 "$SCRIPT" gate "$FX/interview-brief-verdict-refined.md" >/dev/null 2>&1 \
   && ok "T20: verdict: refined → green (AC13)" || no "T20: refined 가 막힌다"
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-verdict-defended.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'malformed §5 verdict entries'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'malformed §5 verdict entries' <<< "$out"; } \
   && ok "T20: 옛 토큰 defended → red no-verdict (AC13, 별칭 없음)" \
   || no "T20: defended 가 여전히 유효 토큰이다 — 별칭이 살아 있다"
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-verdict-deferred-hold.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '§5 기각 항목 0건' \
-    && ! printf '%s' "$out" | grep -q 'malformed §5 verdict\|bijection A'; } \
+{ [[ $rc -ne 0 ]] && grep -q '§5 기각 항목 0건' <<< "$out" \
+    && ! grep -q 'malformed §5 verdict\|bijection A' <<< "$out"; } \
   && ok "T20: 보류 — deferred 1 + 기각 0 → red 는 R4 만 (verdict 항목·bijection A 는 정상) (AC19)" \
   || no "T20: 보류 항목이 R4 기각으로 세어졌거나 verdict 항목으로 안 읽힌다"
 
@@ -645,7 +645,7 @@ sed -i.bak 's|^audit_file:.*|audit_file: vnu.audit.md|' "$TMPD/vnu.md"
 sed -i.bak 's| → verdict: kept — ST1| → ST1|' "$TMPD/vnu.md"
 rm -f "$TMPD/vnu.md.bak"
 out="$(python3 "$SCRIPT" gate "$TMPD/vnu.md" 2>/dev/null)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '판정 없는 steelman'; } \
+{ [[ $rc -ne 0 ]] && grep -q '판정 없는 steelman' <<< "$out"; } \
   && ok "T11/no-url(음성): 같은 줄에서 verdict: 절까지 지우면 여전히 red (bijection A)" \
   || no "T11/no-url(음성): verdict: 제거가 조용히 통과했다 — 양성만으론 죽은 락과 구분 안 됨"
 
@@ -659,7 +659,7 @@ out="$(python3 "$SCRIPT" gate "$TMPD/vnu.md" 2>/dev/null)"; rc=$?
 # red이고, 두 사유는 서로 독립적이다(하나를 mutation으로 꺼도 다른 하나가 여전히
 # red를 낸다 — U3-T8 이미 N1a 단독을 확인했으므로 여기서는 skepticism 반쪽만 잰다).
 skep="$(python3 "$SCRIPT" skepticism "$FX/interview-brief-verdict-st-in-url.md" 2>/dev/null)"
-printf '%s' "$skep" | grep -q 'no-ST-ref' \
+grep -q 'no-ST-ref' <<< "$skep" \
   && ok "FIX4: URL 안 phantom ST9는 ST 요구를 충족시키지 못함 (no-ST-ref)" \
   || no "FIX4: URL 안 ST 토큰이 ST 요구를 잘못 충족시킴"
 python3 "$SCRIPT" gate "$FX/interview-brief-verdict-st-in-url.md" >/dev/null 2>&1 \
@@ -672,7 +672,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-verdict-st-in-url.md" >/dev/null 2>&
 # §5 verdict entries)로도 red 라 그 URL 벗기기를 꺼도 exit code 는 같다.
 # 그래서 메시지로 직접 잡는다 — phantom ST9가 "판정 없는 steelman"으로 오탐되면 안 된다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-verdict-st-in-url.md" 2>/dev/null)"
-printf '%s' "$out" | grep -q 'ST9: payload §5가 참조하지만' \
+grep -q 'ST9: payload §5가 참조하지만' <<< "$out" \
   && no "FIX4-bis: bijection A가 URL 안 phantom ST9를 판정 없는 steelman으로 오탐" \
   || ok "FIX4-bis: bijection A도 URL 안 phantom ST9를 참조로 안 본다"
 
@@ -699,7 +699,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-attribution-partial.md" >/dev/null 2
 # --- U2-T2: audit 절 확장 + attribution 이사 --------------------------------
 # 이사 후: payload §6 에 블록이 없어도 통과, audit §6 에 없으면 red.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-audit-attr-missing.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '출처 표기 블록 부재'; } \
+{ [[ $rc -ne 0 ]] && grep -q '출처 표기 블록 부재' <<< "$out"; } \
   && ok "U2-T2: audit §6 에 출처 표기 블록이 없으면 red" \
   || no "U2-T2: attribution 이사가 audit 을 대상으로 안 잡는다"
 
@@ -715,7 +715,7 @@ python3 "$SCRIPT" gate "$FX/interview-brief-payload-attr-missing.md" >/dev/null 
 
 for sec in 6; do
   out="$(python3 "$SCRIPT" gate "$FX/interview-brief-audit-no-sec${sec}.md" 2>&1)"; rc=$?
-  { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'missing audit sections'; } \
+  { [[ $rc -ne 0 ]] && grep -q 'missing audit sections' <<< "$out"; } \
     && ok "U2-T2: audit §${sec} 헤딩 제거 → red (#9)" \
     || no "U2-T2: audit §${sec} 제거가 안 잡힌다 — AUDIT_SECTIONS 확장에 이빨이 없다"
 done
@@ -746,7 +746,7 @@ p.write_text(t, encoding="utf-8")
 PY
   sed -i.bak "s|^payload:.*|payload: n1b-$1.md|" "$TMPD/n1b-$1.audit.md"; rm -f "$TMPD/n1b-$1.audit.md.bak"
   out="$(python3 "$SCRIPT" gate "$TMPD/n1b-$1.md" 2>&1)"; rc=$?
-  [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q "$2"
+  [[ $rc -ne 0 ]] && grep -q "$2" <<< "$out"
 }
 n1b_case drop_s2 'audit §6 의 S2 가 payload §6 에 없다' \
   && ok "U2-T3: audit §6 의 S2 가 payload §6 에 없으면 red (N1b — payload 는 원문 전량)" \
@@ -757,19 +757,19 @@ n1b_case add_s4 'payload §6 의 원문 번호가 빠졌다: S3' \
 
 # 빈 §6 은 red — S1 부재가 스스로 양성이다
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-payload-empty-sec6.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'payload §6'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'payload §6' <<< "$out"; } \
   && ok "U2-T3: payload §6 을 비우면 red (N1b — S1 부재)" \
   || no "U2-T3: 빈 payload §6 이 통과한다 — S1 부재 검사가 사라졌는가"
 
 # 항목 0건: #5 가 공허한 유일한 상태. N1b 만이 막는다.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-zero-items.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'payload §6'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'payload §6' <<< "$out"; } \
   && ok "U2-T3: 항목 0건 + 빈 §6 → red (N1b)" \
   || no "U2-T3: 항목 0건에서 빈 §6 이 통과한다"
 
 # 합집합: audit §6 의 S5 를 지우면 그 id 를 쓰는 항목이 dangling
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-audit-drop-s5.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'bijection C'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'bijection C' <<< "$out"; } \
   && ok "U2-T3: audit §6 에서 앵커 삭제 → red (#5 합집합)" \
   || no "U2-T3: bijection C 가 audit 쪽을 안 본다"
 
@@ -777,13 +777,13 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-audit-drop-s5.md" 2>&1)"; rc=
 # #13: landscape_uncited → landscape_unkeyed 술어 교체. URL 요구는 audit으로 갔지만
 # ∀(§4 항목마다 무언가 필수)는 payload에 남는다 — 이번엔 URL이 아니라 «출처키».
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-unkeyed-entry.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'unkeyed landscape'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'unkeyed landscape' <<< "$out"; } \
   && ok "U3-T7: §4 항목 하나에 «키» 없음 → red (#13, ∀ 보존)" \
   || no "U3-T7: ∀ 가 payload 에 안 남았다"
 
 # N2: payload §4 의 «키» 집합이 audit §7 이 선언한 집합에 포함되지 않으면 red.
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-key-undeclared.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q 'landscape keys'; } \
+{ [[ $rc -ne 0 ]] && grep -q 'landscape keys' <<< "$out"; } \
   && ok "U3-T7: audit §7 에 없는 키 → red (N2)" \
   || no "U3-T7: N2 가 키 집합 포함을 안 본다"
 
@@ -814,7 +814,7 @@ print(cb.landscape_keys_declared(payload, audit))
 
 # --- U3-T8: N1a 부재 축 + §6 예외 ------------------------------------------
 out="$(python3 "$SCRIPT" gate "$FX/interview-brief-url-in-sec4.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '외부 URL'; } \
+{ [[ $rc -ne 0 ]] && grep -q '외부 URL' <<< "$out"; } \
   && ok "U3-T8: payload §4 에 URL → red (N1a)" || no "U3-T8: 부재 축이 안 문다"
 
 # §6 S1 안의 URL 은 예외다 — 사용자가 자기 요청에 쓴 것이다
@@ -859,7 +859,7 @@ p.write_text(t[:m.end()] + "\n```text\nhttps://fence.example.com/a\n```\n" + t[m
              encoding="utf-8")
 PY
 out="$(python3 "$SCRIPT" gate "$TMPD/urlfence.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '외부 URL'; } \
+{ [[ $rc -ne 0 ]] && grep -q '외부 URL' <<< "$out"; } \
   && ok "U3-T8c: 펜스 안 URL → red (코퍼스가 펜스를 벗기지 않는다)" \
   || no "U3-T8c: 펜스 안 URL 이 통과 — N1a 가 _body() 의 펜스 스트립을 물려받았다"
 
@@ -873,7 +873,7 @@ assert n == 1, "frontmatter statement 줄 부재 — 픽스처가 바뀌었다"
 p.write_text(t2, encoding="utf-8")
 PY
 out="$(python3 "$SCRIPT" gate "$TMPD/urlfm.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '외부 URL'; } \
+{ [[ $rc -ne 0 ]] && grep -q '외부 URL' <<< "$out"; } \
   && ok "U3-T8c: frontmatter 주석의 URL → red (코퍼스가 frontmatter 를 벗기지 않는다)" \
   || no "U3-T8c: frontmatter URL 이 통과 — N1a 가 _body() 의 frontmatter 스트립을 물려받았다"
 
@@ -890,7 +890,7 @@ inj = "\n```text\n## 6. 사용자 원문\n```\n\n위장 경계 뒤: https://fake
 p.write_text(t[:m.end()] + inj + t[m.end():], encoding="utf-8")
 PY
 out="$(python3 "$SCRIPT" gate "$TMPD/urlfakes6.md" 2>&1)"; rc=$?
-{ [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '외부 URL'; } \
+{ [[ $rc -ne 0 ]] && grep -q '외부 URL' <<< "$out"; } \
   && ok "U3-T8c: 펜스 안 가짜 §6 헤딩은 경계가 아니다 → red" \
   || no "U3-T8c: 펜스 안 가짜 §6 이 코퍼스를 잘라냈다 — 새 탈출로"
 
@@ -968,7 +968,7 @@ web_reach() {
     no "U3-T8: $fn 본문을 ${file##*/} 에서 못 찾았다 — 이 단언은 아무것도 재지 않았다 (함수가 옮겨갔는가)"
     return
   fi
-  if printf '%s' "$body" | grep -q '_web_disabled()'; then
+  if grep -q '_web_disabled()' <<< "$body"; then
     if [[ "$want" == yes ]]; then
       ok "U3-T8(양성): $fn 가 _web_disabled() 를 부른다 — 완화되는 그 하나 (${file##*/})"
     else
@@ -1094,7 +1094,7 @@ while IFS=$'\t' read -r stem state label; do
   out="$(python3 "$SCRIPT" gate "$TMPD/$stem.md" 2>&1)"; rc=$?
   case "$state" in
     ARMED)
-      { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q '§6 경계가 유일하게 해석되지 않는다'; } \
+      { [[ $rc -ne 0 ]] && grep -q '§6 경계가 유일하게 해석되지 않는다' <<< "$out"; } \
         && ok "N1c: $label → red" \
         || no "N1c: $label 인데 그 원인으로 red 가 안 난다 — 경계를 저자가 옮길 수 있다: $out" ;;
     NEUTRAL)
@@ -1161,7 +1161,7 @@ PY
   sed -i.bak "s|^payload:.*|payload: n1b-$variant.md|" "$TMPD/n1b-$variant.audit.md"
   rm -f "$TMPD/n1b-$variant.audit.md.bak"
   out="$(python3 "$SCRIPT" gate "$TMPD/n1b-$variant.md" 2>&1)"; rc=$?
-  { [[ $rc -ne 0 ]] && printf '%s' "$out" | grep -q "'S5'"; } \
+  { [[ $rc -ne 0 ]] && grep -q "'S5'" <<< "$out"; } \
     && ok "N1b: payload §6 의 $variant 앵커 S5 → red (코퍼스가 출하 바이트다)" \
     || no "N1b: payload §6 의 $variant 앵커 S5 가 안 잡힌다 — 코퍼스가 하류보다 적게 본다: $out"
 done
@@ -1986,10 +1986,10 @@ p.write_text(s,encoding="utf-8")'
 { [[ "$V2RC" -ne 0 ]] && grep -q 'RC9 가 조사 항목' <<<"$V2OUT"; } \
   && ok "V2-③(역방향): §3·§0 이 조사 항목에 없는 RC9 를 가리키면 red (그 id 를 이름으로 댄다)" \
   || no "V2-③(역방향): 출처 없는 역참조가 통과됐다 (rc=$V2RC)"
-printf '%s' "$V2OUT" | python3 -c 'import json,re,sys
+msg_verdict="$(printf '%s' "$V2OUT" | python3 -c 'import json,re,sys
 d=json.load(sys.stdin)
 msgs=[x for x in d["failures"] if "역참조" in x]
-print("CLEAN" if msgs and not any(re.search(r"[0-9]+건|[0-9]+개", m) for m in msgs) else "BAD")' | grep -q CLEAN \
+print("CLEAN" if msgs and not any(re.search(r"[0-9]+건|[0-9]+개", m) for m in msgs) else "BAD")')" && [ "$msg_verdict" = CLEAN ] \
   && ok "V2-③(역방향): 차단 메시지에 개수가 없다 (⟨C5⟩)" || no "V2-③(역방향): 메시지가 없거나 개수가 들어갔다 (⟨C5⟩)"
 # V2-④ — 이름 정확 일치 derived + closed. **red 가 셋** 필요하다: 행 부재 · 이름 다름 · open.
 # `- derived:unrelated-ui — open — ` 한 줄이 요구를 채우면 안 된다 — 이름과 상태를 따로 잰다.
@@ -2031,11 +2031,11 @@ a.write_text(q,encoding="utf-8")'
 v2mut d4e 'import sys,pathlib
 a=pathlib.Path(sys.argv[2]); s=a.read_text(encoding="utf-8")
 a.write_text(s.replace("- derived:internal_research — closed — 내부 조사 축 (@S1)\n",""),encoding="utf-8")'
-printf '%s' "$V2OUT" | python3 -c 'import json,sys
+msg_verdict="$(printf '%s' "$V2OUT" | python3 -c 'import json,sys
 d=json.load(sys.stdin)
 msgs=[x for x in d["failures"] if "internal_research" in x]
 import re
-print("HASCOUNT" if any(re.search(r"[0-9]+건|[0-9]+개", m) for m in msgs) else "CLEAN")' | grep -q CLEAN \
+print("HASCOUNT" if any(re.search(r"[0-9]+건|[0-9]+개", m) for m in msgs) else "CLEAN")')" && [ "$msg_verdict" = CLEAN ] \
   && ok "V2-④: 차단 메시지에 개수가 없다" || no "V2-④: 차단 메시지에 개수가 들어갔다 (⟨C5⟩)"
 # V2-⑤ — 확인 줄 ∀. payload 의 모든 RC<n> 마다 audit §5 에 `확인 RC<n> — {확인|반증|미확인} — …`.
 v2mut c5a 'import sys,pathlib,re

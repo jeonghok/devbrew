@@ -675,7 +675,7 @@ assert_contains "$(js "$T/gitfail.json" "r['unknown_reasons']")" "git 읽기 실
 HO="[(h['giver'], h['receiver'], h['state'], h['basis']) for h in r['handoffs'] if h['item']=='넘길 일']"
 g checkout -q feature/tm-e1 && printf '| 넘길 일 | 이유 | E3 |\n' >> "$W/$J1/design.md" && step "E1 미룸 한 행" || fail_step "E1 미룸 한 행"
 assert_eq "$(js "$T/s.json" "$HO")" "[('E1', 'E3', '열림', 'E3 대기')]" "넘김: 과제 폴더 design.md 의 미룸 행 — 열림"
-CONFIRM="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state; print(conductor_state.confirm_line("E1", "넘길 일", "받았다"))' "$S")"
+CONFIRM="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state; print(conductor_state.confirm_line("E1", sys.argv[2], "넘길 일", "받았다"))' "$S" "$J1/design.md")"
 g checkout -q main && decide E3 "$CONFIRM" && step "E3 넘김 확인(기본 브랜치)" || fail_step "E3 넘김 확인(기본 브랜치)"
 assert_eq "$(js "$T/s.json" "$HO")" "[('E1', 'E3', '확인됨', 'E3 INTENT.md 의 결정 기록')]" "넘김: 받는 과제 INTENT.md 의 넘김 확인 줄 — 확인됨"
 sub "$TM/jobs/E3/INTENT.md" "## 결정 기록" "## 결정 기록 아님" && step "E3 결정 기록 칸 깨짐" || fail_step "E3 결정 기록 칸 깨짐"
@@ -757,8 +757,9 @@ def tried(f):
 print("rulings-folder", tried(lambda: team_status.Reader(Shut(root), main, team, lambda p: None).rulings(tip, block)))
 print("rulings-nomain", tried(lambda: team_status.Reader(git, None, team, lambda p: None).rulings(None, block)))
 print("record-no-exists", tried(lambda: team_status.Reader(git, main, team, lambda p: None).record_text(None, block)))
-rows = [("E1", "d.md", [("넘길 일", "이유", "E3")])]
-record = {"E3": conductor_state.confirm_line("E1", "넘길 일", "받았다")}
+spec = team.design("E1")
+rows = [("E1", spec, [("넘길 일", "이유", "E3")])]
+record = {"E3": conductor_state.confirm_line("E1", spec, "넘길 일", "받았다")}
 print("old-basis", roadmap_model.handoff_rows(rows, {"E1": "구현 끝", "E3": "대기"}, record)[0]["basis"])
 PY
 assert_contains "$(cat "$T/notice-reader.txt")" "rulings-folder FormatError: $J1/results 를 읽지 못했다" "판정: 결과 폴더를 읽지 못하면 [] 가 아니라 FormatError"

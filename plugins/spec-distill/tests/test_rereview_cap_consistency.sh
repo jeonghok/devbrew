@@ -80,7 +80,7 @@ echo "정본 재리뷰 상한 = $CAP (출처: shared/docreview/references/review
 echo
 
 # ── 1. 엔진 상수 ─────────────────────────────────────────────────────────────
-if grep -E '^DEFAULTS = ' "$ENGINE" | grep -qE "\"rereview_cap\": ${CAP}[,}]"; then
+if grep -qE "\"rereview_cap\": ${CAP}[,}]" <<< "$(grep -E '^DEFAULTS = ' "$ENGINE")"; then
   ok "엔진 기본값: docreview_config.py 의 DEFAULTS rereview_cap = $CAP"
 else
   ACT="$(grep -E '^DEFAULTS = ' "$ENGINE" | grep -oE '"rereview_cap": [0-9]+' | grep -oE '[0-9]+' | head -1)"
