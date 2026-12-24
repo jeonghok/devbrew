@@ -50,7 +50,7 @@
 | 02-RC19 | 쓰는 곳이 없는 줄들. `lib/` 와 `reference/` 는 플러그인 안 폴더까지 무시함(재현됨) | .gitignore:17–21 · 215–222 · 225 · 228 | 고침 — `/lib/` · `/reference/` 로 레포 뿌리에만 걸고, 필요 없어진 L19–21 과 L215–220 을 지움. `.worktrees/`(superpowers 의 기본 자리)와 `.omx` · `.understand-anything/`(도구를 다시 돌리면 만들어진 파일이 커밋될 수 있음)는 둠 | #525 뒤 |
 | 01-RC4 · 38-RC5 | `.claude/` 아래 기록이 git status 에 안 보임 | .gitignore:214–220 | 이유 적고 닫음 — 실행 기록이라 일부러 무시함 | 닫음 |
 | 53-RC2 | spec-distill README 의 「Law 1」 줄을 글자로 찾음 — 번호를 걷으면 깨짐(재현됨) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:144 | 고침 — README 전체에서 그 사실 문장을 찾게 바꿈 | #525 뒤 |
-| 17-RC12 | CLAUDE.md 에 옛 문구가 없다는 단언들과 없는 `docs/handoff/**` 가 남음 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:90 · 105–108 · 147 와 머리 | 지움 — 부재 단언과 죽은 경로를 지움(PR 에서 표로 승인). 파일은 나누지 않음 | #524 · #527 뒤 |
+| 17-RC12 | CLAUDE.md 에 옛 문구가 없다는 단언들과 없는 `docs/handoff/**` 가 남음 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:90 · 105–108 · 148 · 163 과 머리 | 지움 — 부재 단언과 죽은 경로를 지움(PR 에서 표로 승인). 파일은 나누지 않음 | #524 · #527 뒤 |
 | 31-RC14 | 사라진 철학 문서에 걸린 이슈 #266 항목들 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 이유 적고 닫음 — 대상이 없음 | 닫음 |
 | 24-RC18 | 빈 면제 목록에 딸린 단언이 늘 통과함 | shared/tests/test_charter_citations.sh:102–107 · 152–154 · 170–180 | 지움 — 목록과 딸린 단언을 지움(표로 승인) | #524 · #527 뒤 |
 | 24-RC19 | 옛 낱말 금지 검사가 다른 단언과 겹치고, `mk_desc` 는 비교에 쓰이지 않음 | shared/tests/test_charter_citations.sh:236–264 | 지움 — 비교에 쓰지 않는 `mk_desc` 와 딸린 단언을 지움(표로 승인). 낱말 검사는 남김: 「2-gate」 꼴을 CLAUDE.md 에서 찾는 테스트가 이것뿐임 | #524 · #527 뒤 |
@@ -59,4 +59,4 @@
 | 35-RC11 | description 이 없는 플러그인을 실패로 봄(가이드는 필수 키가 name 하나라고 함) | shared/tests/test_plugin_description_parity.sh:48 | 이유 적고 닫음 — 마켓플레이스 소개가 필요한 이 레포에서는 맞는 검사이고, 해당하는 플러그인도 없음 | 닫음 |
 | 새-1 | 커밋 종류와 판 올림의 짝을 Conventional Commits 「§1」 이 정한다고 적음. 그 짝은 요약과 FAQ 에 있음 | docs/git-workflow/commit-conventions.md:53 | 고침 — 「§1」 을 뺌 | #525 뒤 |
 | 새-2 | CHANGELOG 를 v1.0.0 부터 필수라고 함. #525 의 머지 명령은 판과 상관없이 새 절이 없으면 멈춤 | docs/plugin-authoring.md:14 | 고침 — 1.0.0 기준은 두고, 낮은 판도 판을 올려 머지하려면 새 절이 있어야 한다고 덧붙임 | #525 뒤 |
-| 새-3 | `# guards:` 선언이 없어, 지키는 문서만 바뀌면 차등 테스트가 고르지 못함(조사 RC23 의 이 에픽 몫) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 고침 — 읽는 문서와 `plugins/**` 를 선언에 적음 | #525 뒤 |
+| 새-3 | `# guards:` 선언이 없어, 지키는 문서만 바뀌면 차등 테스트가 고르지 못함(조사 RC23 의 이 에픽 몫) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 고침 — 읽는 문서와 `plugins/**` 를 선언에 적고 `--emit-scanned` 갈래를 더함 | #525 뒤 |

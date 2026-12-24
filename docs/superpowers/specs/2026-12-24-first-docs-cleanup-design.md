@@ -89,12 +89,12 @@ next_phase: superpowers:writing-plans
 ### 테스트
 
 - `test_governance_no_capability_caps.sh` 는 spec-distill README 의 「Law 1」 줄에서만 사실 문장을 찾는다. README 전체에서 찾게 바꾼다. 확인하는 문장은 같고 자리만 넓어진다.
-- 같은 테스트에 `# guards:` 선언이 없다. 지키는 문서만 바뀌면 차등 테스트가 이 테스트를 고르지 못한다. 선언은 `# guards: CLAUDE.md docs/plugin-authoring.md docs/git-workflow/commit-conventions.md shared/README.md plugins/**` 다. 이 테스트가 플러그인의 마크다운을 거의 모두 읽고 진입 검사 링크와 python 사본의 수도 세므로 플러그인은 폴더째 적는다.
+- 같은 테스트에 `# guards:` 선언이 없다. 지키는 문서만 바뀌면 차등 테스트가 이 테스트를 고르지 못한다. 선언은 `# guards: CLAUDE.md docs/plugin-authoring.md docs/git-workflow/commit-conventions.md shared/README.md plugins/**` 다. 이 테스트가 플러그인의 마크다운을 거의 모두 읽고 진입 검사 링크와 python 사본의 수도 세므로 플러그인은 폴더째 적는다. 선언과 함께 `--emit-scanned` 갈래도 더한다. 이 테스트가 읽는 경로를 한 줄에 하나씩 내고 0 으로 끝나는 갈래다. 이것이 없으면 선언 검사(`test_guards_coverage_bidirectional.sh`)가 테스트의 통과 줄을 경로로 읽어 실패한다.
 - 지우는 단언은 세 묶음이다. 커밋하기 전에 표로 보이고 사용자 승인을 받는다.
 
 | 묶음 | 지우는 까닭 |
 |---|---|
-| `test_governance_no_capability_caps.sh` 의 「`CLAUDE.md` 에 옛 문구가 없다」 단언들과 없는 폴더 경로 | 규칙을 바꾸던 때의 확인이고, 그 문구를 다시 넣을 일이 없다 |
+| `test_governance_no_capability_caps.sh` 의 「`CLAUDE.md` 에 옛 문구가 없다」 단언 다섯(지출 승인 게이트의 옛 구절 셋 · 「skill을 먼저 로드」 · 「모든 훅에 kill switch」)과 머리의 없는 폴더 경로 `docs/handoff/**` | 규칙을 바꾸던 때의 확인이고, 그 문구를 다시 넣을 일이 없다 |
 | `test_charter_citations.sh` 의 빈 면제 목록과 딸린 단언 | 목록이 비어 늘 통과한다 |
 | 같은 파일에서 `marketplace.json` 의 소개 문구를 `mk_desc` 로 읽는 줄과 항목 수 단언 | 읽은 값을 비교에 쓰지 않는다. 두 파일의 소개 문구가 같은지는 `test_plugin_description_parity.sh` 가 본다 |
 
@@ -156,9 +156,9 @@ next_phase: superpowers:writing-plans
 - **받는 것** — E1 의 판 적는 순서와 그 PR 이 고친 `CLAUDE.md` · 커밋 규칙 · PR 절차. E8 이 넘긴 앞선 결정 셋(「원칙 번호」)과 규칙 하나.
 - **넘기는 것**
   - E3 — project-init 을 말하는 줄 전부: README 의 표와 Python 절, 저술 가이드의 본보기, PR 절차의 「이 플러그인의 hook」 문단, `shared/README.md` 의 「세 플러그인」 과 그 수를 확인하는 단언.
-  - E4 · E6 — 번호에 기대지 않는 README 문장 확인. 두 에픽이 플러그인 README 의 번호를 걷을 수 있다.
+  - E6 — spec-distill README 의 「Law 1」 줄에서 번호를 걷어도 된다. 사실 문장을 찾는 테스트가 번호에 기대지 않는다.
   - E5 — `shared/tests/assert.sh` 의 머리가 `.gitignore` 의 `lib/` 규칙과 예외 줄을 줄 번호로 든다. 이 PR 이 그 규칙을 바꾸면 틀린 말이 된다. E5 의 둘째 PR 이 같은 머리를 고치므로(23-RC15) 거기서 함께 고친다. 그 PR 이 먼저 머지되면 이 PR 이 고친다.
-  - E9 — 처분표.
+  - E9 — 처분표. 그리고 `test_governance_no_capability_caps.sh` 가 번호에 기대던 곳은 이 PR 이 풀었다는 사실. `shared/tests/test_writer_trust_notice.sh` 가 글자 그대로 요구하는 README 「한계」 의 두 줄(P21 · P14)은 E9 에 남는다.
 - **같은 상태를 읽는 곳** — 저술 가이드와 `docs/testing.md` 는 플러그인을 고치는 모든 세션이 읽는다. 커밋 규칙은 project-init 훅의 안내가 가리킨다.
 - **되돌아오는 길** — 고치기 직전 확인에서 표와 다르면 표를 고친다. 다른 에픽이 맡은 파일을 고쳐야 하면 리더에게 알린다.
 
@@ -250,3 +250,15 @@ next_phase: superpowers:writing-plans
 - 2026-12-24 · 작성자 제안 · 커밋 제목의 50자 상한을 뺀다. 짧은 설계에서 알렸고 다른 말이 없었다.
 - 2026-12-24 · 작성자 제안 · `.gitignore` 의 `.omx` · `.understand-anything/` 줄은 둔다. 재확인 보고는 지우자고 했다.
 - D1.1 · r1 · adopt · 762cb484#r1.1 · "고친다 — 1.0.0 기준 유지 (Recommended)" — CHANGELOG 를 `version` 만 적으면 필수로 넓히는 것은 규칙을 바꾸는 일인데, 결정 기록에 없고 이 규칙을 재는 테스트는 1.0.0 미만이면 없어도 된다고 계속 말한다.
+- docreview 계수 — spec-distill-59ec298a/2026-12-24-first-docs-cleanup-design-53503ebdb133fdfe r1: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-24-first-docs-cleanup-design-53503ebdb133fdfe r2: advice_new=3 · advice_repeat=0 · mc_preexisting_new=0
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| 59f64459#r2.1 | 참고(component_relations) #상류--하류-연계 — 이 PR 이 끝나면 뒤의 두 에픽이 플러그인 README 의 원칙 번호를 걷을 수 있다고 넘기지만, 번호를 글자째 요구하는 테스트가 하나 더 남고 그 테스트와 남은 번호는 마무리 에픽(E9)의 몫이다. — 고치면: 넘기는 것을 이렇게 가른다. E6 에는 「Law 1 줄의 사실 문장 확인이 번호에 기대지 않는다」 를 넘긴다. E9 에는 처분표와 함께 「test_governance_no_capability_caps.sh 몫은 이 PR 이 풀었고, test_writer_trust_notice.sh 가 무는 한계 불릿 둘(P21 · P14)은 E9 에 남는다」 를 넘긴다. |
+| e4dac513#r2.1 | 참고(ambiguity) #테스트 — 지울 「`CLAUDE.md` 에 옛 문구가 없다」 단언이 어느 것까지인지 설계와 처분표가 다르게 읽힌다. 같은 꼴의 단언 하나(모든 훅에 kill switch)가 처분표의 자리 목록에 없다. — 고치면: 지우는 단언을 문구로 적는다: 지출 승인 게이트 옛 구절 셋 · 「skill을 먼저 로드」 · 「모든 훅에 kill switch」. 마지막 것을 남길 생각이면 남긴다고 이유와 함께 적는다. 처분표 17-RC12 행의 자리도 같게 맞춘다. |
+| d75beeb2#r2.1 | 참고(handoff_incomplete) #테스트 — 테스트에 지키는 파일 선언(`# guards:`)만 더하면 함께 돌리기로 한 선언 검사가 실패한다. 읽은 경로를 내는 `--emit-scanned` 갈래도 더해야 하는데 설계에 없다. — 고치면: 선언과 함께 `--emit-scanned` 갈래를 더한다고 적는다. 이 갈래는 이 테스트가 실제로 읽는 경로(규칙 문서 넷과 plugins 아래에서 읽는 파일)를 내고 종료 코드 0 으로 끝난다. 선언의 글롭마다 그 출력에서 하나 이상 맞아야 한다. |
+
+세 건 모두 2026-12-24 에 위 절에 반영했다.
