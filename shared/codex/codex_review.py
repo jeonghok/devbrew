@@ -230,6 +230,14 @@ def codex_profile(repo: Path, codex_home: Path) -> str:
     return name
 
 
+def git_variables() -> list:
+    """git 이 어느 레포를 볼지 바꾸는 환경 변수의 이름들."""
+    done = _run(["git", "rev-parse", "--local-env-vars"], "/", dict(os.environ))
+    if not done or done[0] != 0:
+        raise Stop("roots_unknown", "git 의 환경 변수 이름을 묻지 못했다 — " + _how(done))
+    return os.fsdecode(done[1]).split()
+
+
 def project_roots(project: Path) -> list:
     """비밀 파일을 찾을 폴더 — 세션이 도는 작업 폴더와 본 checkout."""
     found = []
@@ -239,6 +247,11 @@ def project_roots(project: Path) -> list:
         if not first.startswith(head) or not os.path.isdir(first[len(head):]):
             raise Stop("roots_unknown", "%r — git: %s" % (str(project), _how(done)))
         found.append(Path(first[len(head):]))
+    # GIT_DIR 만 켜져 있으면 git 은 지금 폴더를 맨 위라고 한다. 폴더로만 찾은 맨 위도 본다 — 폴더로는 레포가 아닐 수도 있다
+    names = git_variables()
+    done = _run(["git", "-C", str(project), "rev-parse", "--show-toplevel"], str(project), {k: v for k, v in os.environ.items() if k not in names})
+    if done and done[0] == 0:
+        found.append(Path(os.fsdecode(done[1]).split("\n")[0]))
     return list(dict.fromkeys(found))
 
 
@@ -965,9 +978,11 @@ def _launch(args, run_dir: Path) -> Run:
         preflight(codex, run, words, denied, env)
         run.started_at = time.time()
         _save(run)
-        # hc 는 부른 쪽의 환경 변수를 넘기지 않는다. 명령 줄은 남이 볼 수 있어 셋만 싣는다
+        # hc 는 부른 쪽의 환경 변수를 넘기지 않는다. 명령 줄은 남이 볼 수 있어 셋만 싣는다. 창은 hc 서버를 띄운 셸의 변수를
+        # 물려받으므로 git 의 것은 뺀다 — 남아 있으면 codex 의 git 이 다른 레포를 본다
+        unset = [word for name in git_variables() for word in ("-u", name)]
         done = _run([hc, "run", "--json", "--bg", "--no-notify", "--no-parent", "--name", run.window, "--cwd", run.copy, "--",
-                     "/usr/bin/env", *("%s=%s" % pair for pair in given.items()), codex, *words, "--", prompt], "/", dict(os.environ))
+                     "/usr/bin/env", *unset, *("%s=%s" % pair for pair in given.items()), codex, *words, "--", prompt], "/", dict(os.environ))
         told = _hc_told(done)
         if not told or told[0] != 0 or told[1].get("name") != run.window:
             raise Stop("launch_failed", "hc run 이 창을 띄우지 못했다 — " + _how(done))

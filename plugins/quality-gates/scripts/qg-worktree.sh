@@ -165,7 +165,7 @@ clear_stale_copy() {   # <path> <expected-parent>
 # 빼지도 막지도 못하고, sparse 면 커밋에 있는 파일이 빠진다. 설정 파일은 바꾸지 않고 이 명령들에만 준다.
 # 설정에 적은 훅(`hook.<이름>.command`)은 core.hooksPath 를 따르지 않아, post-checkout 을 부르지 않는 reset 으로 채운다.
 add_worktree() {   # <path> <sha> <prefix>
-  if [[ "$3" != codex ]]; then git worktree add --detach "$1" "$2"; return; fi
+  if [[ "$3" != codex ]]; then env -u GIT_INDEX_FILE git worktree add --detach "$1" "$2"; return; fi   # 켜져 있으면 사용자의 index 에 쓴다
   local -a plain=(-c core.hooksPath=/dev/null -c core.sparseCheckout=false)
   local top
   git "${plain[@]}" worktree add --detach --no-checkout "$1" "$2" || return 1

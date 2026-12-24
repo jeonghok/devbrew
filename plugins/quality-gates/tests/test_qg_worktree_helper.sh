@@ -451,6 +451,11 @@ a.txt" "[$kind] 복사본은 시킨 커밋이고 .codex 만 빠졌다"
   assert_eq "$(git -C "$TOP" config --get-regexp 'devbrew\.worktree\..*\.purpose')" "$([ "$kind" != linked ] || echo 'devbrew.worktree.user.purpose mine')" "[$kind] 복사본의 주인 기록만 지운다"
   rm -rf "$REPO"
 done
+# 기준선 트리도 부른 쪽의 GIT_INDEX_FILE 에 쓰지 않는다
+mk_repo ignore; (cd "$REPO" && echo a > a.txt && git add a.txt && git commit -q -m a && echo b > new.txt && git add new.txt); before=$(cksum < "$REPO/.git/index")
+C=$(cd "$REPO" && GIT_INDEX_FILE="$REPO/.git/index" "$WT" create-baseline HEAD~1 gitenv123456 2>/dev/null)
+assert_eq "$(cksum < "$REPO/.git/index"):$(ls "$C"):$(git -C "$C" status --porcelain)" "$before::" "create-baseline: 사용자의 index 가 그대로이고 사본은 시킨 커밋이다"
+rm -rf "$REPO"
 # 변수가 없어도 복사본의 .git 이 사라지면 git 은 그 폴더를 품은 사용자의 레포로 풀린다 — 되돌리지 않고 멈춘다
 mk_repo ignore; (cd "$REPO" && echo a > a.txt && git add a.txt && git commit -q -m a && echo edited > a.txt); before=$(git -C "$REPO" status --porcelain; cat "$REPO/a.txt")
 SHIM_DIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$SHIM_DIR" ] && [ -d "$SHIM_DIR" ] || exit 1

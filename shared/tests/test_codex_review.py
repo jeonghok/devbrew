@@ -665,8 +665,12 @@ class Start(StartBase):
         for early in (call, self.calls("mcp")[0]):   # 창보다, 그리고 첫 확인보다 상태 파일이 먼저다
             self.assertIn("run-%s.json" % r.state["run_id"], early["states"])
         words = argv[argv.index("--") + 1:]
-        self.assertEqual(words[:5], ["/usr/bin/env", "PATH=" + os.environ["PATH"], "TMPDIR=" + r.state["tmp"],
-                                     "CODEX_HOME=" + str(self.codex_home), str(self.bin / "codex")])
+        at = words.index(str(self.bin / "codex"))
+        self.assertEqual(words[at - 3:at], ["PATH=" + os.environ["PATH"], "TMPDIR=" + r.state["tmp"], "CODEX_HOME=" + str(self.codex_home)])
+        # hc 서버를 띄운 셸의 변수가 창에 남아 있으면 codex 의 git 이 다른 레포를 본다
+        stale = {"GIT_DIR": "/x", "GIT_WORK_TREE": "/x", "GIT_INDEX_FILE": "/x", "GIT_COMMON_DIR": "/x", "GIT_PAGER": "cat"}
+        shown = subprocess.run(words[:at] + ["/usr/bin/env"], env=stale, check=True, stdout=subprocess.PIPE).stdout.decode()
+        self.assertEqual([line for line in shown.splitlines() if line.startswith("GIT_")], ["GIT_PAGER=cat"])
         self.assertNotIn("비밀값", " ".join(argv))
         self.assertEqual(words[-2:], ["--", self.prompt_text])
         # 띄우기 전에 확인한 설정과 띄운 설정이 같다
@@ -681,6 +685,16 @@ class Start(StartBase):
         self.assertFalse(r.state["closed"])
         self.assertTrue(Path(r.state["record"]).is_file())
         self.assertFalse(self.out.exists())
+
+    def test_inherited_git_dir_does_not_hide_the_top_folder(self):
+        # GIT_DIR 만 켜져 있으면 git 은 지금 폴더를 맨 위라고 한다. 진짜 맨 위의 비밀도 막아야 한다
+        linked = self.top / "linked"
+        subprocess.run(["git", "-C", str(self.repo), "worktree", "add", "-q", "--detach", str(linked)], check=True)
+        inner = self.put(linked / "sub/f").parent
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.repo / ".git/worktrees/linked")}):
+            self.assertEqual(set(self.cr.project_roots(inner)), {inner, linked, self.repo})
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.repo / ".git"), "GIT_WORK_TREE": str(self.home)}):
+            self.assertEqual(self.cr.project_roots(self.home), [self.home, self.repo])   # 폴더만으로는 레포가 아니어도 된다
 
     def test_inherited_git_variables_do_not_touch_the_users_repo(self):
         # dotfiles 레포를 쓰는 셸이나 git 의 `!` 별칭 · 훅에서 부르면 이 변수들이 켜져 있다
