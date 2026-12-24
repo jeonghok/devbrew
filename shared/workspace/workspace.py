@@ -131,9 +131,11 @@ def get_root(on: Optional[str] = None) -> Tuple[int, Optional[str], str]:
     rc, out, err = _git_on(on, ["config", "--global", "--get", ROOT_KEY])
     if rc == 0:
         value = out.strip()
-        if value:
-            return OK, value, ""
-        return NONE, None, "기록 없음"
+        if not value:
+            return NONE, None, "기록 없음"
+        if not value.startswith("/"):
+            return FAILED, None, "절대경로가 아니다: {} — set-root 로 다시 적는다".format(value)
+        return OK, value, ""
     # git config --get 은 키가 없을 때 말없이 1 을 낸다. 말이 있는 1 은 다른 실패다.
     if rc == 1 and not err.strip():
         return NONE, None, "기록 없음"
