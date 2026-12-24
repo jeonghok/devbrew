@@ -3,12 +3,15 @@
 지키는 것은 설계(2026-12-24-codex-dispatch-check)의 「안 풀 것 넷」 · 비밀 차단 · 실패 판정뿐이다.
 가짜는 `codex` 하나다. 진짜 codex 가 제한을 거는지는 여기서 재지 못한다 — 손 확인이 맡는다.
 """
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -126,6 +129,12 @@ class Args(Base):
         self.assertNotIn('="write"', a)
         self.assertIn('"/h/.ssh"="deny"', a)
 
+    def test_one_path_is_always_denied(self):
+        # 막은 경로가 하나도 없으면 사용자가 codex 창에서 한 번 허락해 둔 명령(rules/*.rules)이 샌드박스 밖에서 돈다
+        for read_only in (False, True):
+            a = " ".join(cr.codex_args(self.make_run(read_only=read_only), [], ""))
+            self.assertIn('="deny"', a)
+
     def test_web_switch(self):
         a = " ".join(cr.codex_args(self.make_run(web=False), [], ""))
         self.assertIn('web_search="disabled"', a)
@@ -173,6 +182,34 @@ class Switches(Base):
         for value, want in (("1", True), ("0", False), ("", False)):
             with mock.patch.dict(os.environ, {name: value}):
                 self.assertIs(cr.tests_disabled(), want)
+
+
+class Commands(Base):
+    def test_timeout_ends_a_grandchild_that_holds_the_pipe(self):
+        note = self.top / "pid"
+        with mock.patch.object(cr, "COMMAND_TIMEOUT", 1):
+            done = cr._run(["/bin/sh", "-c", 'sleep 60 & echo $! > "$0"', str(note)], str(self.top), self.env)
+        self.assertIsNone(done)
+        pid = int(note.read_text())
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.1)
+        os.kill(pid, 9)
+        self.fail("손자 프로세스가 남았다")
+
+    def test_profile_follows_the_old_runner(self):
+        old = self.codex_home / "config.toml"
+        for name, table, want in (
+                ("mine", "", "mine"), ("mine", "[profiles.mine]", ""), ("mine", ' [profiles."mine"] # x', ""),
+                ("mine", "[profiles.mine]\r", ""), ("mine", "[profiles.mine] x", "mine"),
+                ("mine", "[profiles.mine.x]", "mine"), ("a.b", "[profiles.a.b]", "a.b")):
+            old.write_bytes(table.encode() + b"\n")
+            with self.subTest(name, table=table), mock.patch.object(cr, "_run", return_value=(0, name.encode() + b"\n", b"")), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(cr.codex_profile(self.work, self.codex_home), want)
 
 
 class Secrets(Base):
@@ -270,7 +307,7 @@ class Preflight(Base):
 
     def check(self, run=None, **fake):
         run = run or self.run_
-        allowed = "" if run.read_only else "write_copy,write_tmp"
+        allowed = "own_read" if run.read_only else "own_read,write_copy,write_tmp"
         env = {**self.env, "FAKE_ALLOWED": allowed, **fake}
         cr.preflight(str(self.codex), run, cr.codex_args(run, self.denied, ""), self.denied, env)
 
@@ -291,7 +328,9 @@ class Preflight(Base):
         outside = {str(Path(p).parent) for n, k, p in probes if n.startswith("write_outside")}
         self.assertLessEqual({str(self.run_dir), os.path.realpath(tempfile.gettempdir())},
                              {os.path.realpath(p) for p in outside})
-        self.assertIn("connect", [n for n, k, p in probes])
+        named = {n: p for n, k, p in probes}
+        self.assertIn("connect", named)
+        self.assertIn('%s="deny"' % json.dumps(named["always_denied"], ensure_ascii=False), " ".join(head))
         left = [p for d in (self.copy, self.tmp, self.run_dir) for p in d.iterdir() if p.name != "node_modules"]
         self.assertEqual(left, [])
 
@@ -327,6 +366,17 @@ class Preflight(Base):
         self.check()
         name = next(n for n, k, p in self.probes()[1] if p == str(self.dotenv))
         self.check(FAKE_FLIP=name)
+
+    def test_readable_secret_that_fails_the_control_stops(self):
+        # 읽을 권한이 있는데 대조 시험이 실패했으면 막혔는지 알 수 없다 — 없는 파일처럼 넘기지 않는다
+        broken = [w.replace("read)    ", 'read)    [ "${3##*/}" != .env ] && ') for w in cr.PROBE]
+        self.assertNotEqual(broken, cr.PROBE)
+        with mock.patch.object(cr, "PROBE", broken):
+            self.assert_stops("limits_not_enforced", self.check)
+
+    def test_a_sandbox_where_nothing_works_is_not_limited(self):
+        run = self.make_run(read_only=True)
+        self.assert_stops("limits_not_enforced", lambda: self.check(run, FAKE_ALLOWED=""))
 
     def test_paths_are_not_run_as_shell(self):
         odd = self.put(self.work / "한 글'\"$(touch PWN)`touch PWN`;=x/.env")

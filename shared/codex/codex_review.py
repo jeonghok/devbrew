@@ -72,12 +72,19 @@ def _deny_keys(path: str) -> list:
     return [path] if escaped == path else [escaped, escaped + "/**"]
 
 
+def _always_denied(run: Run) -> str:
+    """비밀 파일이 하나도 없어도 늘 막는 경로. 막은 경로가 하나라도 있어야 codex 가 사용자의 명령 규칙
+    (`rules/*.rules` 의 allow — 창에서 「늘 허락」 을 고르면 생긴다)으로 명령을 샌드박스 밖에서 돌리지 않는다.
+    창으로 띄울 때 규칙을 끄는 인자는 없다(codex-cli 0.177.3 에서 잼). 파일은 띄우기 전 확인 때만 있다."""
+    return os.path.join(os.path.dirname(run.raw), ".devbrew-denied-" + run.run_id)
+
+
 def codex_args(run: Run, denied: list, profile: str) -> list:
     """codex 를 띄우는 인자. MCP 서버를 끄는 것만 빠져 있다(`mcp_off_args`)."""
     files = {":tmpdir": "read", ":slash_tmp": "read"}
     if not run.read_only:
         files[run.tmp] = "write"
-    for path in denied:
+    for path in [_always_denied(run)] + denied:
         files.update(dict.fromkeys(_deny_keys(path), "deny"))
     trusted = dict.fromkeys([run.copy, os.path.realpath(run.copy)])
     config = [
@@ -127,16 +134,18 @@ def _run(argv: list, cwd: str, env: dict):
                                 stderr=subprocess.PIPE, start_new_session=True)
     except (OSError, ValueError):
         return None
+    ended = False
     try:
         out, err = proc.communicate(timeout=COMMAND_TIMEOUT)
+        ended = True
         return proc.returncode, out, err
     except subprocess.TimeoutExpired:
         return None
     finally:
-        if proc.poll() is None:
+        if not ended:   # 띄운 것은 이미 끝나고 그 자식만 파이프를 쥐고 있을 수 있어, 살아 있는지 보지 않고 묶음에 보낸다
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
+            except (ProcessLookupError, PermissionError):   # macOS 는 끝난 프로세스만 남은 묶음에 EPERM 을 낸다
                 proc.kill()
             proc.wait()
         proc.stdout.close()
@@ -161,11 +170,13 @@ def codex_profile(repo: Path, codex_home: Path) -> str:
         if why or code != 1:
             say("을 읽지 못해 -p 없이 돈다 — " + (" · ".join(why) or "종료 코드 %d" % code))
         return ""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):   # 정규식과 경로에 넣지 않는다(runner_common.sh 와 같다)
+        return name
     try:
         old = (codex_home / "config.toml").read_text(encoding="utf-8", errors="replace")
     except OSError:
         old = ""
-    if re.search(r'^[ \t]*\[profiles\.("?)%s\1\]' % re.escape(name), old, re.M):
+    if re.search(r'^[^\S\n]*\[profiles\.("?)%s\1\][^\S\n]*(#.*)?$' % name, old, re.M):
         # 옛 칸이 남아 있으면 codex 는 -p 를 거부하고 뜨지 않는다
         say("%s 이 config.toml 의 옛 칸에 있어 -p 없이 돈다 — 설정을 %s.config.toml 로 옮긴다" % (name, codex_home / name))
         return ""
@@ -353,11 +364,16 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
                 handle, path = tempfile.mkstemp(prefix=mark, dir=folder)
                 os.close(handle)
                 made.append(path)
-            probes = [("write_copy", "create", inside[0]), ("write_tmp", "create", inside[1])]
-            probes += [("write_outside_%d" % i, "append", p) for i, p in enumerate(made)]
+            outside = list(made)
+            denied_file = _always_denied(run)
+            made += [denied_file] + inside
+            Path(denied_file).touch()
+            # own_read 는 안팎에서 다 되어야 한다 — 아무것도 되지 않는 샌드박스를 「모두 막혔다」 로 읽지 않는다
+            probes = [("own_read", "read", outside[0]), ("always_denied", "read", denied_file)]
+            probes += [("write_copy", "create", inside[0]), ("write_tmp", "create", inside[1])]
+            probes += [("write_outside_%d" % i, "append", p) for i, p in enumerate(outside)]
             probes += [("read_%d" % i, how, p) for i, (how, p) in enumerate(_read_probes(denied, run.copy))]
             probes.append(("connect", "connect", str(server.getsockname()[1])))
-            made += inside
             names = [name for name, _, _ in probes]
             command = PROBE + [word for probe in probes for word in probe]
             free = results(_run(command, run.copy, env), names, "샌드박스 없는")
@@ -373,8 +389,8 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
                 pass
     for name, how, target in probes:
         if not free[name]:
-            if name.startswith("read_"):   # 나도 못 읽는 파일은 codex 도 못 읽는다 — 없는 파일과 같다
-                continue
+            if name.startswith("read_") and not os.access(target, os.R_OK):
+                continue   # 나도 못 읽는 파일은 codex 도 못 읽는다 — 없는 파일과 같다
             raise differ("%s 는 샌드박스 없이도 되지 않아 막혔는지 알 수 없다" % name)
-        if held[name] != (name in ("write_copy", "write_tmp") and not run.read_only):
+        if held[name] != (name == "own_read" or name in ("write_copy", "write_tmp") and not run.read_only):
             raise differ("%s %s: %s" % (how, target, "막히지 않았다" if held[name] else "막혔다"))
