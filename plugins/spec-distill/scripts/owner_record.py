@@ -112,15 +112,11 @@ def _fits(scan, owner: dict, roadmap: str, epic: str, purpose: str) -> bool:
         same_text(work_text(owner.get("purpose")), work_text(p)) for p in (purpose, WHOLE_EPIC))
 
 
-def belongs(scan, path: str, owner: dict, agent: str, roadmap: str, epic: str, work: str) -> bool:
-    """path 에 있는 기록이 agent 의 이 일((에픽, 일))의 것인가 — 등록이 그의 것으로 적었거나 맞다고 본 기록이다."""
-    return _fits(scan, owner, roadmap, epic, work) and not _kept_from(scan, path, owner, roadmap, work, agent)
-
-
 def handed_over(scan, path: str, owner: dict, agent: str, roadmap: str, jobs: List[Tuple[str, str]]) -> bool:
     """path 의 자리가 agent 의 것인가 — 남의 `agent-<번호>` 폴더면 기록이 그의 일((에픽, 일)들) 가운데 하나여야 한다."""
     return not _other_agents_seat(path, agent) or any(
-        belongs(scan, path, owner, agent, roadmap, epic, work) for epic, work in jobs)
+        _fits(scan, owner, roadmap, epic, work) and not _kept_from(scan, path, owner, roadmap, work, agent)
+        for epic, work in jobs)
 
 
 def _epic_text(roadmap: str, epic: str) -> str:
@@ -136,17 +132,22 @@ def _repo_path(scan, path: str) -> str:
     return path
 
 
+def _epics_in(scan, recorded: Optional[str], roadmap: str) -> List[str]:
+    """기록의 에픽 칸에서 이 로드맵을 대는 앞부분(`<로드맵 폴더 이름>/` 이나 `<로드맵 경로>/`)을 뺀 글. 이 로드맵의 것이 아니면 비었다.
+    에픽 이름에도 `/` 가 들 수 있어 `/` 마다 끊어 앞부분만 견준다."""
+    text, path = recorded or "", _repo_path(scan, roadmap)
+    return [text[i + 1:] for i, c in enumerate(text) if c == "/" and (
+        same_text(text[:i], Path(roadmap).parent.name) or same_text(_repo_path(scan, text[:i]), path))]
+
+
 def _same_epic(scan, recorded: Optional[str], roadmap: str, epic: str) -> bool:
-    """기록의 에픽이 이 로드맵의 epic 인가 — `<로드맵 폴더 이름>/<에픽>` 과 `<로드맵 경로>/<에픽>` 을 같게 본다."""
-    if same_text(recorded, _epic_text(roadmap, epic)):
-        return True
-    path, _, name = (recorded or "").rpartition("/")
-    return path != "" and same_text(name, epic) and same_text(_repo_path(scan, path), _repo_path(scan, roadmap))
+    """기록의 에픽이 이 로드맵의 epic 인가."""
+    return any(same_text(name, epic) for name in _epics_in(scan, recorded, roadmap))
 
 
 def of_roadmap(scan, recorded: Optional[str], roadmap: str) -> bool:
     """기록의 에픽 칸이 이 로드맵의 것인가 — 어느 에픽인지는 보지 않는다."""
-    return _same_epic(scan, recorded, roadmap, (recorded or "").rpartition("/")[2])
+    return bool(_epics_in(scan, recorded, roadmap))
 
 
 def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None,

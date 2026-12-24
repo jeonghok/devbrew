@@ -1281,47 +1281,14 @@ def _named_by_live(root, rows: list) -> Callable[[Path], set]:
         return unread
 
 
-def _named_after(path: Path, name: str) -> bool:
-    """폴더 이름이 이 담당자의 것인가 — `resource-dir` 의 이름은 `<agent 이름>-<값>` 이다."""
-    return path.name == name or path.name.startswith(name + "-")
-
-
-def _without_known_folder(root, roadmap: str, resources: list, live: list) -> List[str]:
-    """한 에픽의 살아 있는 agent 줄 live 가운데 어느 임시 폴더가 그의 것인지 모르는 담당자들의 이름. resources 는 그 에픽의 자원 줄이다.
-
-    이름이 맞는 폴더가 있거나(여러 이름에 맞으면 가장 긴 이름의 것), 그의 자리의 주인 기록이 그의 것이고 폴더를 대면 안다. 기록은 한
-    폴더만 대므로 두 줄이 같은 기록에 기대면 둘 다 모르는 것이다."""
-    known = set()
-    for path in (Path(r["경로"]) for r in resources if r["종류"] == "tmp" and os.path.isdir(r["경로"])):
-        known.add(max((r["이름"] for r in live if _named_after(path, r["이름"])), key=len, default=""))
-    left = [r for r in live if r["이름"] not in known]
-    if not left:
-        return []
-    scan, claims = Scan(root), []
-    for r in left:
-        mine = set()
-        for spot in _spots(scan, r["이름"], [r["worktree"]]):
-            w = _registered_at(scan, spot)
-            name = scan.name(w["path"]) if w else os.path.basename(spot)
-            owner = scan.records.get(name, {})
-            current = w is None or scan.owner(w["path"])["state"] == "known"
-            if current and owner.get("tmp") and owner_record.belongs(
-                    scan, w["path"] if w else spot, owner, r["이름"], roadmap, r["에픽"], r["일"]):
-                mine.add(name)
-        claims.append(mine)
-    return sorted({r["이름"] for r, mine in zip(left, claims) if not any(sum(n in c for c in claims) == 1 for n in mine)})
-
-
 def c_cleanup_epic(root, a) -> int:
     """그 에픽 몫 일회용을 한 번에 지운다. 대상은 줄마다 따로 정한다 — 막힌 대상이 다른 대상을 막지 않는다.
 
-    그 에픽에 살아 있는 agent 줄이 하나라도 있으면 남기는 일의 용도가 적힌 임시 폴더도 둔다 — 주인 기록은 마지막 일의 폴더만 가리켜,
-    누구의 것인지 장부로는 모른다. 살아 있는 줄 가운데 폴더를 모르는 담당자가 있으면(`_without_known_folder`) 임시 폴더를 모두 둔다."""
+    그 에픽에 살아 있는 agent 줄이 하나라도 있으면 임시 폴더를 모두 둔다 — 담당자가 지금 어느 폴더를 쓰는지 장부와 주인 기록은 모른다.
+    다른 에픽의 살아 있는 agent 는 그의 주인 기록이 대는 폴더만 막는다."""
     rows = load(root, a.roadmap)
-    alive = [r for r in rows[AGENTS] if r["에픽"] == a.epic]
-    live = {r["이름"] for r in alive}
+    live = sorted({r["이름"] for r in rows[AGENTS] if r["에픽"] == a.epic})
     named = _named_by_live(root, rows[AGENTS])
-    unknown: Optional[List[str]] = None   # 첫 임시 폴더에서 한 번 구한다
     count = {"지움": 0, "건너뜀": 0, "못 지움": 0}
     gone: set = set()
     if not any(r["에픽"] == a.epic for r in rows["자원"]):
@@ -1334,23 +1301,15 @@ def c_cleanup_epic(root, a) -> int:
         if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
             continue
         owners, unread = [], ""
-        uses = [t["용도"] for t in rows[RESOURCES] if kind == "file" and t["종류"] == "tmp" and _names_a_keeper(t["용도"])
-                and owner_record.same_spot(t["경로"], str(path))]
         if kind == "file":
             try:
-                owners = sorted({n for n in live if _named_after(path, n)} | named(path))
-                if unknown is None:
-                    unknown = _without_known_folder(root, a.roadmap, [t for t in rows[RESOURCES] if t["에픽"] == a.epic], alive)
+                owners = live or sorted(named(path))
             except Exception as exc:
                 unread = _why(exc)
         if unread:
             status, why = "건너뜀", "살아 있는 agent 의 것인지 확인하지 못했다(%s)" % unread
         elif owners:
             status, why = "건너뜀", "살아 있는 agent 절에 %s 줄이 있다(그 agent 가 지금 도는지는 확인하지 않았다)" % " · ".join(owners)
-        elif live and uses:
-            status, why = "건너뜀", "용도가 「%s」 이고 이 에픽에 살아 있는 agent 줄이 있다(그 agent 의 것인지는 모른다)" % uses[0]
-        elif kind == "file" and unknown:
-            status, why = "건너뜀", "살아 있는 agent %s 의 임시 폴더가 어느 것인지 몰라, 그 줄이 있는 동안 이 에픽의 임시 폴더를 모두 남긴다" % " · ".join(unknown)
         else:
             try:
                 status, why = _cleanup_one(root, a, path)

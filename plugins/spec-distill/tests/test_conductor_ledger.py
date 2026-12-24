@@ -2765,7 +2765,8 @@ class CleanupAgent(Seats):
 
     def test_seat_of_another_roadmaps_agent_is_never_handed_over(self):   # 마지막 보고는 그 리더에게 간다
         n = 0
-        for epic, was in (("other/A1", "조사"), ("plan/other/roadmap.md/A1", "구현"), ("other/A1", "qg 리뷰"), ("other/A1", "에픽")):
+        for epic, was in (("other/A1", "조사"), ("plan/other/roadmap.md/A1", "구현"), ("other/A1", "qg 리뷰"), ("other/A1", "에픽"),
+                          ("rm-2/A1", "조사"), ("rm-2/A1/B", "조사"), (RM + "-2/A1", "조사")):   # 끝의 셋은 앞 글자가 같은 다른 로드맵이다
             for work in ("조사", "구현", "qg 리뷰"):
                 with self.subTest(epic=epic, was=was, work=work):
                     n += 1
@@ -2781,9 +2782,6 @@ class CleanupAgent(Seats):
                     self.assertEqual([r[:2] for r in self.resources()], [("tmp", new), ("worktree", str(wt))])
                     self.assertKept(self.all_five(), self.put_away("cc"), "이 로드맵")
                     self.assertTrue((pair / "자료.txt").exists())
-                    if work == "구현":   # 기록에 짝을 적지 못했어도 일하는 동안 에픽 정리가 그의 폴더를 지우지 않는다
-                        self.clean_epic()
-                        self.assertTrue(os.path.isdir(new))
                     self.start_over()
         for rel, epic, name in (("agent-d1", "", "cc"), ("agent-d2", "A1", "cc"), ("agent-d3", "other/A1", "d3"), ("epic-d4", "other/A1", "cc")):
             with self.subTest(rel=rel, epic=epic, name=name):   # 다른 로드맵을 대지 않는 기록 · 자기 번호 · agent 자리가 아닌 곳은 전처럼 고쳐 쓴다
@@ -2795,125 +2793,54 @@ class CleanupAgent(Seats):
     def clean_epic(self, epic="A1"):
         return self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", epic)
 
-    def test_cleanup_epic_keeps_a_builders_folder_after_other_work(self):
-        """구현 담당자가 일하는 동안 그 자리에 다른 일을 등록하면 주인 기록은 그의 폴더를 더 가리키지 않는다."""
-        hows = (("cc · A1 · 조사",), ("%s · A1 · 조사",), ("cc · A1 · 조사", "--tmp"), ("cc · A1 · 조사", "%s · A1 · 구현"))
-        for n, how in enumerate(hows):
+    def test_cleanup_epic_keeps_every_folder_while_a_worker_is_live(self):
+        """그 에픽에 살아 있는 줄이 있으면 임시 폴더를 모두 남긴다 — 주인 기록과 폴더 이름은 지금 쓰는 폴더가 아닌 것을 대기도 한다."""
+        for n, (how, seat, first, name) in enumerate((("앞 담당자의 자리", "agent-%s", "bb · A1 · 조사", "cc"),
+                                                      ("앞 담당자의 에픽 워크트리", "epic-%s", "bb · A1 · 조사", "cc"),
+                                                      ("새 폴더로 다시 등록", "agent-%s", "%s · A1 · 조사", "%s"),
+                                                      ("폴더를 대는 「에픽」 기록", "epic-%s", "bb · A1 · 계획", "cc"),
+                                                      ("이름이 맞는 옛 폴더", None, None, "cc"), ("자리 없음", None, None, "dd"))):
             with self.subTest(how=how):
                 num = "b%d" % n
-                wt = self.wt("%s/agent-%s" % (self.HOME, num))
-                made, plain = Path(self.pair("a1-impl")), Path(self.pair("a1-find"))   # 폴더를 만들 때는 번호를 모른다
-                for name in (num, "cc"):   # 이름이 맞는 폴더가 하나씩 있어 폴더를 모르는 담당자는 없다
-                    self.pair(name)
-                self.register("%s · A1 · 구현 · %s · t" % (num, wt), "--tmp", str(made))
-                new = self.pair("a1-new") if "--tmp" in how else None
-                for cells in (c for c in how if c != "--tmp"):
-                    cells = cells.replace("%s", num)
-                    self.register("%s · %s · t" % (cells, wt), *(("--tmp", new) if new else ()))
-                self.assertNotEqual(self.owners()["agent-" + num].get("tmp"), str(made))
-                self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "tmp · %s · A1 · - · t" % made)
+                name = name.replace("%s", num)
+                one, two, done = (self.pair(x) for x in ("cc" if "옛" in how else "a1-one", "a1-two", "a1-done"))
+                cell = str(self.wt("%s/%s" % (self.HOME, seat % num))) if seat else "-"
+                if "에픽」" in how:
+                    self.own(Path(cell), epic="rm/A1", purpose="에픽", pid="4242")
+                if first:
+                    self.register("%s · %s · t" % (first.replace("%s", num), cell), "--tmp", one)
+                    self.start_rows_only()
+                self.register("%s · A1 · 조사 · %s · t" % (name, cell), "--tmp", two)
+                rows = self.resources()
                 rc, out = self.clean_epic()
-                self.assertEqual((rc, made.exists(), plain.exists()), (1, True, False), out)   # 용도가 빈 폴더는 전처럼 지운다
-                self.assertEqual([r[1] for r in self.resources() if r[0] == "tmp"].count(str(made)), 2)
-                self.assertTrue(any(l.startswith("건너뜀") and str(made) in l and "구현" in l for l in out.splitlines()), out)
-                self.assertTrue(new is None or os.path.isdir(new))
-                L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
+                self.assertEqual((rc, [os.path.isdir(p) for p in (two, one, done)], self.resources()), (1, [True] * 3, rows), out)
+                for p in (one, two, done):
+                    said, = [l for l in out.splitlines() if p in l]
+                    self.assertTrue(said.startswith("건너뜀") and name in said.replace(p, ""), out)
+                self.start_rows_only()
                 self.register("z9 · A2 · 조사 · - · t")   # 다른 에픽의 agent 는 막지 않는다
                 rc, out = self.clean_epic()
-                self.assertEqual((rc, made.exists(), [r for r in self.resources() if r[0] == "tmp"]), (0, False, []), out)
+                self.assertEqual((rc, [r for r in self.resources() if r[0] == "tmp"], [os.path.exists(p) for p in (one, two, done)]),
+                                 (0, [], [False] * 3), out)
                 self.start_over()
 
-    def test_cleanup_epic_keeps_every_folder_while_a_live_agents_is_unknown(self):
-        """어느 폴더가 일하는 담당자의 것인지 모르면 그 에픽의 임시 폴더를 모두 남긴다. 이름은 폴더를 만들 때의 것이라 맞지 않는다."""
-        def foreign(num, wt):   # 다른 로드맵의 자리 — 기록을 그대로 둔다
-            self.own(wt, epic="other/A1", purpose="조사", pid=self.dead, tmp=self.t / "far")
-            return "cc · A1 · 조사 · %s" % wt
-
-        def refused(num, wt):   # 같은 로드맵의 남의 자리
-            self.own(wt, epic="rm/A1", purpose="조사", pid=self.dead, tmp=self.t / "far")
-            return "cc · A1 · qg 리뷰 · %s" % wt
-
-        def whole_epic(num, wt):   # 남의 자리의 「에픽」 기록은 qg 리뷰의 것이 아니다
-            self.own(wt, epic="rm/A1", purpose="에픽", pid=self.dead, tmp=self.t / "far")
-            return "cc · A1 · qg 리뷰 · %s" % wt
-
-        def nowhere(num, wt):
-            return "cc · A1 · 조사 · -"
-
-        def no_tmp(num, wt):   # 자기 자리이지만 짝을 적지 않았다
-            return "%s · A1 · 조사 · -" % num
-
-        def older(num, wt):   # 이 워크트리보다 오래된 기록 — 앞 담당자의 폴더다
-            self.register("%s · A1 · 조사 · - · t" % num)
-            self.record("agent-" + num, tmp=self.t / "far", created="2000-01-01T00:00:00Z")
-            return None
-
-        def shared(num, wt):   # 한 자리에 같은 일의 담당자 둘 — 기록은 한 폴더만 댄다
-            first = self.pair("a1-first")
-            self.register("%s · A1 · 조사 · - · t" % num, "--tmp", first)
-            return "cc · A1 · 조사 · %s" % wt
-
-        def replaced(num, wt):   # 에픽 워크트리의 기록은 나중에 온 담당자의 것이다
-            seat = self.wt("../epic-" + num).resolve()
-            self.register("bb · A1 · 조사 · %s · t" % seat, "--tmp", new[0])
-            self.register("cc · A1 · 머지 준비 · %s · t" % seat, "--tmp", self.pair("a1-next"))
-            return None
-
-        def replaced_and_dropped(num, wt):   # 나중에 온 담당자의 줄은 이미 빠졌다
-            replaced(num, wt)
-            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].pop())
-            self.assertEqual([r[0] for r in self.agents()], ["bb"])
-            return None
-
-        def folder_gone(num, wt):   # 이름이 맞는 줄은 있지만 폴더가 없다
-            os.rmdir(self.pair("cc"))
-            return "cc · A1 · 조사 · -"
-
-        def other_epic(num, wt):   # 이름이 맞는 폴더가 다른 에픽 몫이다
-            rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "cc", "--epic", "A2")
-            self.assertEqual(rc, 0, out)
-            return "cc · A1 · 조사 · -"
-
-        def longer_name(num, wt):   # 이름이 맞는 폴더가 이름이 더 긴 다른 담당자의 것이다
-            self.pair("cc-b")
-            self.register("cc-b · A1 · 조사 · %s · t" % self.wt("../epic-" + num).resolve(), "--tmp", self.pair("a1-b"))
-            return "cc · A1 · 조사 · -"
-        new = [None]
-        for n, how in enumerate((foreign, refused, whole_epic, nowhere, no_tmp, older, shared, replaced, replaced_and_dropped,
-                                 folder_gone, other_epic, longer_name)):
-            with self.subTest(how=how.__name__):
+    def test_epic_name_with_a_slash_is_this_roadmaps(self):
+        """에픽 이름에 `/` 가 있어도 이 로드맵의 기록이다 — 리더가 세션을 다시 열고 등록하면 번호가 새로 적힌다."""
+        for n, form in enumerate(("rm", RM)):
+            with self.subTest(form=form):
                 num = "b%d" % n
-                wt = self.wt("%s/agent-%s" % (self.HOME, num))
-                new[0], done = self.pair("a1-new"), self.pair("a1-done")
-                cells = how(num, wt)
-                if cells:
-                    self.register(cells + " · t", *(("--tmp", new[0]) if how is not no_tmp else ()))
-                rows = [r for r in self.resources() if r[0] == "tmp"]
-                rc, out = self.clean_epic()
-                self.assertEqual((rc, os.path.isdir(new[0]), os.path.isdir(done)), (1, True, True), out)
-                self.assertEqual([r for r in self.resources() if r[0] == "tmp"], rows)
-                who = {"no_tmp": num, "older": num, "replaced": "bb", "replaced_and_dropped": "bb"}.get(how.__name__, "cc")
-                self.assertTrue(any(l.startswith("건너뜀") and done in l and who in l.replace(done, "") for l in out.splitlines()), out)
-                L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
-                self.register("z9 · A2 · 조사 · - · t")   # 다른 에픽의 agent 는 막지 않는다
-                rc, out = self.clean_epic()
-                self.assertEqual((rc, [r for r in self.resources() if r[0] == "tmp" and r[2] == "A1"], os.path.exists(new[0])),
-                                 (0, [], False), out)
-                self.start_over()
-
-    def test_cleanup_epic_removes_finished_folders_when_every_live_agents_is_known(self):   # 대조
-        for gone in (False, True):
-            with self.subTest(gone=gone):
-                num = "k%d" % gone
-                wt, mine, named, done = self.wt("%s/agent-%s" % (self.HOME, num)), self.pair("a1-mine"), self.pair("dd"), self.pair("a1-done")
-                self.register("%s · A1 · 조사 · - · t" % num, "--tmp", mine)
-                self.register("dd · A1 · 조사 · - · t")
-                if gone:
-                    sh(self.w, "worktree", "remove", str(wt))
-                rc, out = self.clean_epic()
-                self.assertEqual((rc, [os.path.isdir(p) for p in (mine, named, done)]), (1, [True, True, False]), out)
-                self.assertEqual(sorted(r[1] for r in self.resources() if r[0] == "tmp"), sorted((mine, named)))
-                self.start_over()
+                wt = self.wt("%s/agent-%s" % (self.HOME, num), "-b", "worktree-agent-" + num)
+                row = "qg-x · E3/E4 · qg 리뷰 · %s · t" % wt
+                with mock.patch.dict(os.environ, CLAUDE_PID=self.dead):
+                    self.register(row)
+                self.record("agent-" + num, epic=form + "/E3/E4")
+                before = self.owners()["agent-" + num]
+                self.assertIn("지울 것 — %s\n" % wt, self.sweep())   # 양성 대조 — 끝난 번호다
+                self.assertEqual(self.register(row)[1], "")
+                self.assertEqual(self.owners()["agent-" + num], dict(before, pid=self.ME))
+                self.assertNotIn("지울 것", self.sweep())
+                rc, out = self.put_away("qg-x")
+                self.assertEqual((rc, wt.exists(), self.agents(), self.resources()), (0, False, [], []), out)
 
     def test_cleanup_agent_collects_a_seat_that_was_handed_over(self):   # 등록이 기록을 이 담당자의 일로 고쳐 썼다
         for n, (epic, was, work) in enumerate((("rm/A2", "qg 리뷰", "qg 리뷰"), ("rm/A2", "조사", "조사 — 둘째"), ("rm/A1", "에픽", "조사"),
@@ -3486,13 +3413,14 @@ class CleanupAgent(Seats):
         sh(self.w, "worktree", "remove", str(gone))
         done = self.wt(self.HOME + "/agent-c2")
         self.record("agent-c2", created="2100-01-01T00:00:00Z", purpose="구현", tmp=finished)   # agent 줄이 없다 — 돌아왔다
-        kept = [p for p in base.iterdir() if p.name.startswith("a1-plan-") or p.name == "a1-plan"] + [by_record, by_gone]
-        self.assertEqual(len(kept), 4)
-        rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
-        self.assertEqual(rc, 1, out)
-        self.assertEqual(sorted(base.iterdir()), sorted(kept), out)
-        self.assertEqual(sorted(r[1] for r in self.resources() if r[0] == "tmp"), sorted(map(str, kept)))
-        self.assertFalse(planner.exists() or finished.exists())
+        kept = sorted(base.iterdir())
+        self.assertEqual((len(kept), {planner, by_record, by_gone, finished} - set(kept)), (6, set()))
+        for live, left in (("a1-plan", kept), ("c1", [by_gone])):   # 산 줄이 다른 에픽의 것뿐이면 그의 기록이 대는 폴더만 남는다
+            rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
+            self.assertEqual((rc, sorted(base.iterdir())), (1, left), out)
+            self.assertEqual(sorted(r[1] for r in self.resources() if r[0] == "tmp"), sorted(map(str, left)))
+            self.assertTrue(all(live in l.replace(str(base), "") for l in out.splitlines() if l.startswith("건너뜀")), out)
+            L.update(self.w, RM, SID, lambda d: d.update({"살아 있는 agent": [r for r in d["살아 있는 agent"] if r["이름"] == "c1"]}))
         self.assertTrue(done.exists())
         L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
         rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
@@ -3502,16 +3430,15 @@ class CleanupAgent(Seats):
         pair = Path(self.pair("w1"))
         config = self.w / ".git" / "config"
         good = config.read_text(encoding="utf-8")
-        self.register("a1 · A1 · 구현 · - · t")
+        self.register("a1 · A2 · 구현 · - · t")   # 다른 에픽의 담당자 — 그의 기록이 어느 폴더를 대는지 봐야 한다
         for text in (good + "\n[devbrew \"worktree.agent-a1\"]\n\ttmp = w1\n", good + "\n[깨진\n"):
             config.write_text(text, encoding="utf-8")
             rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
             self.assertEqual((rc, pair.exists()), (1, True), out)
             self.assertTrue(any(l.startswith("건너뜀") and str(pair) in l for l in out.splitlines()), out)
         config.write_text(good, encoding="utf-8")
-        own = Path(self.pair("a1"))   # 살아 있는 담당자의 폴더를 안다
         rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
-        self.assertEqual((rc, pair.exists(), own.exists()), (1, False, True), out)
+        self.assertEqual((rc, pair.exists()), (0, False), out)
 
 
 class RemoteRows(Repo):   # E3 계획 2 AC10 · AC14 — 경로 칸이 `<서버>:<경로>` 인 줄(설계 §2.4)
@@ -5867,41 +5794,27 @@ class EpicCleanup(Repo):
     def _row_paths(self):
         return {r["경로"] for r in cs.load(L.mpath(self.w, RM), RM)["자원"]}
 
-    def test_epic_cleanup_still_removes_copies_and_packs_when_a_live_agents_folder_is_unknown(self):
+    def test_epic_cleanup_still_removes_copies_and_packs_while_agents_are_live(self):
+        self._live()
         self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--cells", "b1 · A1 · 조사 · - · t")
         rc, out = self._epic()
         self.assertEqual((rc, [self.paths[k].exists() for k in ("tmp", "live", "pack", "copy")]), (1, [True, True, False, False]), out)
+        said, = [l for l in out.splitlines() if str(self.paths["tmp"]) in l]
+        self.assertTrue("a1-fix" in said and "b1" in said.replace(str(self.paths["tmp"]), ""), out)
 
     def test_epic_cleanup_targets_only_its_disposables(self):
-        self._live()
         # 다른 에픽의 agent 가 같은 이름이어도 이 에픽의 폴더를 막지 못한다
         self.assertEqual(self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
                                   "--cells", "a1-impl · A2 · 구현 · %s · t" % self.paths["other"])[0], 0)
         rc, out = self._epic()
-        self.assertEqual(rc, 1, out)
+        self.assertEqual(rc, 0, out)
         rows = self._row_paths()
-        for k in self.targets:
+        for k in self.targets + ("live",):
             self.assertFalse(self.paths[k].exists(), k)
             self.assertNotIn(str(self.paths[k]), rows, k)
-        for k in self.kept + ("live",):
+        for k in self.kept:
             self.assertTrue(self.paths[k].exists(), k)
             self.assertIn(str(self.paths[k]), rows, k)
-
-    def test_epic_cleanup_keeps_folders_made_for_a_live_agent(self):   # 폴더 이름은 `<agent 이름>-<값>` 이다
-        made = {}
-        for name in ("a1-fix", "a1-fixer"):
-            rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", name,
-                               "--epic", "A1")
-            self.assertEqual(rc, 0, out)
-            made[name] = Path(out[:-1])
-        self._live()
-        rc, out = self._epic()
-        self.assertEqual(rc, 1, out)
-        self.assertTrue(made["a1-fix"].is_dir())
-        self.assertIn(str(made["a1-fix"]), self._row_paths())
-        self.assertFalse(made["a1-fixer"].exists(), "이름의 앞부분만 같은 것은 그 agent 의 것이 아니다")
-        said, = [l for l in out.splitlines() if str(made["a1-fix"]) in l]
-        self.assertIn("a1-fix ", said.replace(str(made["a1-fix"]), ""), "폴더 이름이 아니라 맞은 agent 의 이름을 댄다")
 
     def test_epic_cleanup_unknown_epic_is_zero_and_names_it(self):
         rc, out = self._epic("NOPE9")
