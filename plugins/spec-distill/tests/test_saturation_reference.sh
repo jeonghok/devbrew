@@ -14,8 +14,8 @@ CAP_FLAT="$(tr '\n' ' ' <<<"$cap_sec" | tr -s ' ')"
 [[ -n "$cap_sec" ]] && ok "SKILL: 조사 상한 · 포화 판정 절을 떴다" || no "SKILL: 조사 상한 · 포화 판정 절 부재 — 아래가 공허하다"
 
 # G9 — 첫 조사 전 규모 공시, 승인 미요청
-{ grep -qF '조사 agent 를 최대 `research_limit` 번까지 부른다는 것' <<<"$CAP_FLAT" && grep -qF '이 수는 비상 끝이라는 것' <<<"$CAP_FLAT"; } \
-  && ok "G9/AC6: 첫 조사 전 규모 알림(조사 agent 최대 수 · 비상 끝)" || no "G9/AC6: 첫 조사 전 규모 알림 부재"
+{ grep -qF '조사 agent 를 최대 `research_limit` 번까지 부른다는 것' <<<"$CAP_FLAT" && grep -qF 'agent 안의 검색 · 출처 수는 세지 않는다는 것' <<<"$CAP_FLAT" && grep -qF '멈춤은 포화 판정이 정하고 이 수는 비상 끝이라는 것' <<<"$CAP_FLAT"; } \
+  && ok "G9/AC6: 첫 조사 전 규모 알림(조사 agent 최대 수 · 검색 · 출처 수는 세지 않는다 · 멈춤은 포화 판정 · 비상 끝)" || no "G9/AC6: 첫 조사 전 규모 알림 부재"
 # 음의 짝 — 위 리터럴이 양의 짝이다. 「웹 포함」은 agent 안 검색을 세는 것처럼 읽힌다.
 grep -qF '웹 포함' <<<"$CAP_FLAT" && no "AC6: 「웹 포함」 잔존" || ok "AC6: 조사 상한 절에 「웹 포함」 없음"
 grep -qF '첫 조사 agent dispatch 직전에' <<<"$CAP_FLAT" && ok "G9: 그 줄의 시점 = 첫 조사 dispatch 직전" || no "G9: 시점 문구 부재"
@@ -93,8 +93,8 @@ done
 grep -qF '요약으로 대신하지 않는다' <<<"$SAT_FLAT" && ok "RF1: 원문 블록이 없으면 요약으로 대신하지 않는다" || no "RF1: 원문 대체 금지 부재"
 grep -qF '`may_change` 결정 집합과 `device` 가 둘 다 같으면' <<<"$SAT_FLAT" && ok "D2.5: 반복 감지 기준" || no "D2.5: 반복 감지 기준 부재"
 grep -qF '[spec-distill] 포화 판정 불가 — <사유>' <<<"$SAT_FLAT" && ok "판정 불가 한 줄" || no "판정 불가 한 줄 부재"
-grep -qF '포화 판정이 상한에 닿았다는 것과 판정 수 · 상한을 알린다' <<<"$SAT_FLAT" \
-  && ok "D2.5: 판정 상한 도달 알림" || no "D2.5: 판정 상한 도달 알림 부재"
+{ grep -qF '포화 판정이 상한에 닿았다는 것과 판정 수 · 상한을 알린다' <<<"$SAT_FLAT" && grep -qF '「같은 크기만큼 연장」 · 「포화로 보고 종료」 · 「컨텍스트 쌓기 종료」 중 하나를 받고' <<<"$SAT_FLAT"; } \
+  && ok "D2.5: 판정 상한 도달 알림과 고를 갈래 셋" || no "D2.5: 판정 상한 도달 알림 또는 고를 갈래 셋 부재"
 # audit §2 줄 형식 — 게이트(check_brief.py)가 읽는 그 글자
 for ln in '- 조사 호출 <n>/<limit> (장치별: 커버리지 <a> · 맹점 <b> · 반론 <c> · 레포 조사 <d> · 만든 조사 <o> · 본체 직접 <e>)' \
           '- 상한 도달 <n>/<limit> — 사용자 선택 S<m>: 연장 | 판정으로 | 컨텍스트 쌓기 종료' \

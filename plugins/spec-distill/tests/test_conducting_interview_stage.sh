@@ -336,7 +336,7 @@ has 'coverage.*부재|coverage 부재|interview_round.*존재' "AC5: legacy dete
 # 사용자에게 알리는 줄이라 릴리스마다 내용이 바뀌는 것이 정상이고, 락은 그 줄이 **있는가**와
 # **이 릴리스의 두 변화를 이름으로 대는가**를 잰다.
 has '상태 파일의 스키마를 옮겼다는 것' "AC5: migration advisory 줄 실재"
-has '의 값을 `research_dispatches` 로 이월했다는 것' "R1/state: advisory 가 이월을 이름으로 댄다"
+has '`coverage_mapper_dispatches` · `blind_spot_dispatches` 의 값을 `research_dispatches` 로 이월했다는 것' "R1/state: advisory 가 이월을 이름으로 댄다"
 has '`research_limit` · `saturation_limit` · `research_log` · `saturation_log` 를 더했다는 것' "R1/state: advisory 가 신설 키를 이름으로 댄다"
 has '`research_dispatches\.open_researcher` 를 0 으로 더했다는 것' "R10/state: advisory 가 새 장치 칸을 이름으로 댄다"
 # 절 전문은 $MIG_REF 에 있다(조건부 로드) — 윈도우도 거기서 뜬다.
@@ -838,8 +838,8 @@ for lit in \
     || no "R3 추천 알림 질문 줄에 없음 (질문 줄이 한 물리 줄인지도 보라): $lit"
 done
 # orchestrator 의 추천은 판정 하나이고, 보류는 그 판정에 들지 않는다(C15).
-grep -qF 'orchestrator 추천은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다' <<<"$r3_block" \
-  && ok "R3 추천 알림: orchestrator 추천 갈래 (보류 제외)" || no "R3 추천 알림: orchestrator 추천 갈래(보류 제외) 부재"
+grep -qF 'orchestrator 추천의 이유(orchestrator 추천은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다' <<<"$r3_block" \
+  && ok "R3 추천 알림: orchestrator 추천의 이유와 갈래 (보류 제외)" || no "R3 추천 알림: orchestrator 추천의 이유 또는 갈래(보류 제외) 부재"
 # Step 2.5 충돌 0 항목의 두 규칙 — orchestrator 추천의 유지·보완 제한, builder 전환 추천에 「충돌 없음」 알림 — 은
 # 게이트 전환 추천의 봉쇄가 기대는 전제다. 코퍼스는 그 항목 하나를 한 줄로 이어 붙인 것이다. 항목으로 좁히면 문장을 충돌
 # ≥1 항목으로 옮기거나 항목의 조건(충돌 0 ↔ ≥1)을 뒤집을 때 RED 가 나고, 이어 붙이면 줄바꿈 너머의 조건
@@ -1488,9 +1488,9 @@ c43_prose_n="$(sed -n 's/.*다음 \([0-9][0-9]*\) 경로 중.*/\1/p' <<<"$c43_bl
 [[ "$c43_prose_n" == "$c43_rows" ]] \
   && ok "C43: 산문이 선언한 경로 수 $c43_prose_n == 표 행 수 $c43_rows" \
   || no "C43: 산문 «다음 ${c43_prose_n:-∅} 경로 중» 이 표 행 수 ${c43_rows:-∅} 와 다르다"
-grep -qF '문제의 본질이나 근본 원인을 묻는 것인지' <<<"$round_flat" \
+{ grep -qF '라운드마다 사용자에게 아래를 알린다' <<<"$round_flat" && grep -qF '그 질문이 사용자의 선호 · 우선순위 · 제약을 묻는 것인지, 문제의 본질이나 근본 원인을 묻는 것인지도 알린다' <<<"$round_flat"; } \
   && ok "AC4: C43 라운드마다 질문의 종류(선호·제약 / 본질·근본 원인)를 알린다" \
-  || no "AC4: C43 라운드 규약 절에 질문의 종류를 알린다는 항목이 없다"
+  || no "AC4: C43 라운드 규약 절에 라운드마다 알린다는 말 또는 질문의 종류를 알린다는 항목이 없다"
 
 # 위 락의 코퍼스는 `SKILL.md` 뿐이라 **README 를 못 본다**. 그래서 README 안에서 87줄 떨어진
 # 두 줄이 «4-path» 와 «3-path» 로 서로 모순한 채 릴리스까지 갔다 — 사용자가 가장 먼저 읽는

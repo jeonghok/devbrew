@@ -75,7 +75,7 @@ for lit in '갈래는 「확정하고 끝낸다」 · 「확정 목록 수정」
   assert_contains "$B1" "$lit" "F4 AC10: B-1 «${lit}»"
 done
 # 나눈 일의 superpowers 없는 끝 질문 — 함께 알리는 것과 갈래 이름이 맞고, 정본 넘김 표의 이어 가는 게이트로 센다
-assert_contains "$B1" 'superpowers 가 없어도 로드맵 잡기는 이어 간다는 것을 알린다' "나눈 일: superpowers 없는 끝 질문이 로드맵 잡기는 이어 간다고 알린다"
+assert_contains "$B1" '이때는 다음 단계로 넘기지 않는다는 것 대신, superpowers 가 없어도 로드맵 잡기는 이어 간다는 것을 알린다' "나눈 일: superpowers 없는 끝 질문이 로드맵 잡기는 이어 간다고 알린다"
 assert_contains "$absent" '나눈 일이면 「확정하고 끝낸다」 대신 「확정하고 이어서 로드맵 잡기」 를 두어 정본 넘김 표의 이어 가는 게이트(나눈 일 행)다' "나눈 일: superpowers 없는 끝 질문은 정본 넘김 표의 이어 가는 게이트다"
 DEPS_SP="$(grep -E '^\| superpowers \|' "$SD/dependencies.md")"
 assert_contains "$DEPS_SP" '나눈 일이면 커밋한 뒤 같은 턴에 로드맵 잡기를 부른다' "dependencies.md 없을 때 칸: 나눈 일은 같은 턴에 로드맵 잡기"
