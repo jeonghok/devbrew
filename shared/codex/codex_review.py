@@ -449,11 +449,11 @@ def _save(run: Run) -> None:
     _write(_state_path(run), json.dumps(asdict(run), indent=1) + "\n")
 
 
-def _copy_top(run: Run) -> str:
-    """복사본이 `<레포>/.claude/worktrees/qg-codex-<세션 8자>-<실행 id>` 이면 그 레포, 아니면 빈 글."""
+def _is_our_copy(run: Run) -> bool:
+    """`…/.claude/worktrees/qg-codex-<세션 8자>-<실행 id>` 꼴인가. 어느 레포의 것인지는 `qg-worktree.sh remove` 가 본다."""
     top, _, name = run.copy.rpartition("/.claude/worktrees/")
-    ours = re.fullmatch(r"qg-codex-[A-Za-z0-9_-]{1,8}-" + run.run_id, name)
-    return top if ours and top.startswith("/") and os.path.normpath(run.copy) == run.copy else ""
+    named = re.fullmatch(r"qg-codex-[A-Za-z0-9_-]{1,8}-" + run.run_id, name)
+    return bool(named) and top.startswith("/") and os.path.normpath(run.copy) == run.copy
 
 
 def _tmp_path(run_id: str) -> str:
@@ -469,7 +469,7 @@ def _load_run(path: Path) -> Run:
         raise Stop("state_unreadable", str(path)) from exc
     typed = all(type(getattr(run, f.name)).__name__ == f.type for f in fields(run))
     if not (typed and re.fullmatch(r"[0-9a-f]{8}", run.run_id) and _state_path(run) == path
-            and run.window == "codex-review-" + run.run_id and _copy_top(run) and run.tmp == _tmp_path(run.run_id)):
+            and run.window == "codex-review-" + run.run_id and _is_our_copy(run) and run.tmp == _tmp_path(run.run_id)):
         raise Stop("state_unreadable", str(path))
     return run
 
@@ -530,8 +530,8 @@ def close_run(run: Run, now: bool) -> str:
     _hc(hc, "rm", run.window)
     if _window(hc, run) != "gone":
         raise Stop("cleanup_failed", "끝난 창을 목록에서 지우지 못했다 — " + places)
-    if os.path.lexists(run.copy):
-        done = _run(["bash", str(HERE / "qg-worktree.sh"), "remove", run.copy], _copy_top(run), dict(os.environ))
+    if os.path.lexists(run.copy):   # 상태 파일이 적은 폴더에서 git 을 부르지 않는다 — 레포가 심은 git 설정이 돌 수 있다
+        done = _run(["bash", str(HERE / "qg-worktree.sh"), "remove", run.copy], os.getcwd(), dict(os.environ))
         if os.path.lexists(run.copy):
             raise Stop("cleanup_failed", "복사본을 지우지 못했다: %s\n%s" % (run.copy, _tail(done)))
     try:
