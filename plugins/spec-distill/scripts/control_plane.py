@@ -1472,7 +1472,9 @@ def epic_view(path: str, report: dict, epic: str):
     if handoffs is None:
         out.append("  열린 넘김: 셀 수 없음")
     else:
-        mine = [h for h in handoffs if epic in (h.get("giver"), h.get("receiver")) and h.get("state") != "확인됨"]
+        mine = [h for h in handoffs if epic in (h.get("giver"), h.get("receiver")) and h.get("state") not in ("확인됨", "버림")]
+        old = [h for h in mine if h.get("old")]   # 확인 줄 규칙 전에 쌓인 처리됨 — 개수만 보인다
+        mine = [h for h in mine if not h.get("old")]
         unc = [h for h in mine if h.get("state") == "셀 수 없음"]
         counted = len(mine) - len(unc)
         text = "없음" if not mine else "%d개" % counted
@@ -1482,6 +1484,8 @@ def epic_view(path: str, report: dict, epic: str):
         for h in mine:
             arrow = "받음 ← %s" % h["giver"] if h["receiver"] == epic else "줌 → %s" % h["receiver"]
             out.append(clean("    %s: %s · %s · %s" % (arrow, h["item"], h["state"], h["basis"])))
+        if old:
+            out.append("  옛 처리됨(unconfirmed_before): %d개" % len(old))
     if "rulings" not in b:
         stage = b.get("stage")
         if stage in DONE and report.get("machine_error"):
