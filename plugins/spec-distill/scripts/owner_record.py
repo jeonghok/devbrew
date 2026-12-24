@@ -65,13 +65,24 @@ def registered(scan, path) -> Optional[dict]:
     return None
 
 
-def assign(root, worktree, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None) -> None:
+def _other_agents_seat(path: str, agent: Optional[str]) -> bool:
+    """path 가 agent 의 것이 아닌 `agent-<번호>` 폴더인가. agent 는 번호이거나 `agent-<번호>` 다."""
+    import reclaim   # 형제 링크
+    folder = os.path.basename(path)
+    return agent is not None and reclaim._AGENT_FOLDER.fullmatch(folder) is not None and folder not in (agent, "agent-" + agent)
+
+
+def assign(root, worktree, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None,
+           agent: Optional[str] = None) -> None:
     """등록된 워크트리의 주인 기록을 지금 맡은 일에 맞춘다. worktree 의 표기가 등록된 것과 달라도 같은 폴더면 된다.
 
     pid 가 None 이면 이 셸의 `CLAUDE_PID` 다. 빈 글이면 만든 세션을 모른다는 뜻이라, 맞는 기록의 번호를 건드리지 않는다.
     맞는 기록(에픽이 같고 목적이 같거나 WHOLE_EPIC)이면 달라진 번호와 빈 tmp 만 고친다. 맞지 않으면 다시 쓰되 tmp 를 받지
     않았으면 있던 것을 이어 적는다 — 이 워크트리보다 오래된 기록의 tmp 는 다른 담당자의 것이라 잇지 않는다. 읽거나 가리지
-    못한 기록은 그대로 둔다. 어떤 실패도 표준 오류 한 줄이다."""
+    못한 기록은 그대로 둔다. 어떤 실패도 표준 오류 한 줄이다.
+
+    agent 는 맡은 담당자의 이름이다. 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않고 통째로 둔다 — 거두기는 만든
+    세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다."""
     try:
         import reclaim   # 형제 링크
         scan = reclaim.Scan(root)
@@ -79,6 +90,12 @@ def assign(root, worktree, epic: str, purpose: str, pid: Optional[str] = None, t
         if w is None:
             return _warn("own", "지금 등록된 워크트리가 아니다: %s" % worktree)
         owner = scan.owner(w["path"])
+        if (_same_text(purpose, reclaim.QG_WORK) and _other_agents_seat(w["path"], agent)
+                and owner["state"] in ("known", "unknown") and owner["purpose"] != reclaim.QG_WORK):
+            was = "목적 %s" % (owner["purpose"] or "없음") if owner["state"] == "known" else "목적을 읽지 못했다"
+            return _say("다른 agent 의 자리라 있는 주인 기록을 그대로 뒀다", " · ".join(
+                [w["listed"], was] + ([owner["reason"]] if owner["reason"] else [])
+                + (["받은 임시 폴더도 적지 않았다: %s" % tmp] if tmp else [])))
         if owner["state"] == "unknown" or owner["reason"]:
             return _say("있는 주인 기록을 가리지 못해 그대로 뒀다", owner["reason"])
         current = owner["state"] == "known"

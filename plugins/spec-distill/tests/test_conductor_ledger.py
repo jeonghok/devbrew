@@ -2001,6 +2001,85 @@ class RegisterWorktree(Repo):
                 self.assertEqual(len(err.splitlines()), 1, err)
         self.assertEqual(len(self.resources()), 1)
 
+    def test_review_of_another_agents_seat_keeps_its_record(self):   # 구현 담당자의 자리와 폴더가 끝난 qg 의 것으로 읽힌다
+        wt = self.wt(self.HOME + "/agent-a1", "-b", "worktree-agent-a1")
+        rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "agent-a1", "--epic", "A1")
+        self.assertEqual(rc, 0, out)
+        tmp = out.strip()
+        (wt / "f.txt").write_text("x", encoding="utf-8")
+        sh(wt, "add", "f.txt")
+        sh(wt, "commit", "-q", "-m", "일")
+        sh(self.w, "merge", "-q", "worktree-agent-a1")
+        self.env(CLAUDE_PID=self.dead)
+        self.register("a1 · A1 · 구현 · - · t", "--tmp", tmp)
+        before = self.owners()
+        self.assertNotIn("지울 것", self.sweep())
+        for epic in ("A1", "A2"):
+            with self.subTest(epic=epic):
+                _out, err = self.register("b2 · %s · qg 리뷰 · %s · t" % (epic, wt), "--tmp", "/t/b")
+                self.assertNotIn("지울 것", self.sweep())
+                self.assertEqual(self.owners(), before)
+                self.assertEqual(len(err.splitlines()), 1, err)
+                self.assertIn(str(wt), err)
+                self.assertIn("구현", err)
+                self.assertIn("/t/b", err)   # 받은 폴더를 적지 않은 것도 같은 줄이 말한다
+        self.assertEqual([r[1] for r in self.resources() if r[0] == "worktree"], [str(wt)])
+
+    def test_review_of_another_agents_seat_leaves_any_other_record(self):
+        for n, (fields, shown) in enumerate((
+                (dict(purpose="에픽", epic="rm/A1"), "에픽"),   # 자기 자리라면 맞는 기록이다
+                (dict(purpose="", epic="rm/A1"), "없음"),
+                (dict(purpose=None, epic="rm/A1"), "없음"),
+                (dict(purpose="구현", epic="rm/A1", created="어제"), "구현"),
+                (dict(purpose="qg-base"), "qg-base"))):
+            with self.subTest(fields=fields):
+                wt = self.wt("%s/agent-c%d" % (self.HOME, n))
+                self.own(wt, pid=self.dead, **fields)
+                before = self.owners()
+                _out, err = self.register("b2 · A1 · qg 리뷰 · %s · t" % wt, "--tmp", "/t/b")
+                self.assertEqual(self.owners(), before)
+                self.assertEqual(len(err.splitlines()), 1, err)
+                self.assertIn(str(wt), err)
+                self.assertIn(shown, err)
+                self.assertIn(("worktree", str(wt), "A1", "qg 리뷰"), self.resources())   # 자원 줄은 적는다
+
+    def test_review_of_another_agents_seat_with_unread_records(self):   # 있는 기록을 읽을 수 없다
+        wt = self.wt(self.HOME + "/agent-a1")
+        self.own(wt, epic="rm/A1", purpose="구현", pid=self.dead)
+        before = self.owners()
+        with self.broken_git("true", "bad config", reads=True):
+            _out, err = self.register("b2 · A1 · qg 리뷰 · %s · t" % wt)
+        self.assertEqual(self.owners(), before)
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertIn(str(wt), err)
+        self.assertIn("bad config", err)   # 까닭까지 — 정말 읽지 못한 길이다
+        self.assertEqual(len(self.resources()), 1)
+
+    def test_review_is_recorded_where_no_other_work_is(self):
+        """기록이 없는 자리 · 지난 워크트리의 기록 · qg 리뷰의 기록 · agent 폴더가 아닌 자리 · 자기 자리에는 전처럼 적는다."""
+        old = dict(purpose="구현", epic="rm/A1", pid="7")
+        for rel, fields, name in (("agent-d1", None, "b2"), ("agent-d2", dict(old, created="2000-01-01T00:00:00Z"), "b2"),
+                                  ("agent-d3", dict(old, purpose="qg 리뷰", epic="rm/A2"), "b2"), ("epic-a1", old, "b2"),
+                                  ("agent-d4", old, "d4"), ("agent-d5", old, "agent-d5"),
+                                  ("../../far/agent-d6", old, "d6")):   # 번호가 같은 자기 자리를 칸으로 찾는다
+            with self.subTest(rel=rel, name=name):
+                wt = self.wt("%s/%s" % (self.HOME, rel)).resolve()
+                if fields:
+                    self.own(wt, **fields)
+                _out, err = self.register("%s · A1 · qg 리뷰 · %s · t" % (name, wt))
+                self.assertEqual(err, "")
+                owner = self.owners()[wt.name]
+                self.assertEqual((owner["epic"], owner["purpose"], owner["pid"]), ("rm/A1", "qg 리뷰", "4242"))
+
+    def test_other_work_replaces_a_review_of_another_agents_seat(self):   # 이쪽은 지우기 어렵게만 한다
+        wt = self.wt(self.HOME + "/agent-a1")
+        self.own(wt, epic="rm/A1", purpose="qg 리뷰", pid=self.dead)
+        self.assertEqual(self.register("b2 · A1 · 구현 · %s · t" % wt)[1], "")
+        owner = self.owners()["agent-a1"]
+        self.assertEqual((owner["purpose"], owner["pid"]), ("구현", "4242"))
+        self.register("b3 · A1 · 계획 · %s · t" % wt)   # 다른 일끼리도 전처럼 다시 쓴다
+        self.assertEqual(self.owners()["agent-a1"]["purpose"], "계획")
+
     def test_add_same_agent_with_other_work_keeps_both_rows(self):
         for cells in ("a1 · A1 · 계획 · - · t", "a1 · A1 · 구현 · - · t", "a1 · A2 · 구현 · - · t", "a2 · A1 · 구현 · - · t"):
             self.register(cells)
@@ -2017,23 +2096,24 @@ class RegisterWorktree(Repo):
         self.assertEqual(self.agents(), [("a1", "A1", "구현", str(wt), "t")])
         self.assertEqual((len(self.resources()), self.owners()), (1, {}))
 
-    def broken_git(self, when, message):
+    def broken_git(self, when, message, reads=False):
         """PATH 맨 앞의 git — 설정 쓰기 가운데 when(셸 조건)에 드는 것만 message 를 내며 실패하고 나머지는 진짜 git 이다.
-        `$n` 은 몇 번째 설정 쓰기인지, `$key` 는 쓰는 키(절을 지우는 것이면 `--remove-section`)다."""
+        `$n` 은 몇 번째 설정 쓰기인지, `$key` 는 쓰는 키(절을 지우는 것이면 `--remove-section`)다. reads 면 쓰기가 아니라 주인 기록 읽기가 그 대상이다."""
         box = self.t / "fake-git"
         shutil.rmtree(str(box), True)
         box.mkdir()
         fake = box / "git"
         fake.write_text("""#!/bin/bash
 key=
-[ "${1-}" = -C ] && [ "${3-}" = config ] && key="${5-}"
+if %s; then case "$*" in *"--get-regexp ^devbrew"*) key=read;; esac
+elif [ "${1-}" = -C ] && [ "${3-}" = config ]; then key="${5-}"; fi
 if [ -n "$key" ]; then
   echo x >> "%s/count"
   n=$(wc -l < "%s/count" | tr -d ' ')
   if %s; then echo "error: %s" >&2; exit 255; fi
 fi
 exec "%s" "$@"
-""" % (box, box, when, message, shutil.which("git")), encoding="utf-8")
+""" % ("true" if reads else "false", box, box, when, message, shutil.which("git")), encoding="utf-8")
         fake.chmod(0o755)
         return mock.patch.dict(os.environ, {"PATH": "%s:%s" % (box, os.environ["PATH"])})
 

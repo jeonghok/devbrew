@@ -923,7 +923,7 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
             update(root, roadmap, session, change)
     except Exception as exc:
         print("[spec-distill] 담당자의 워크트리를 장부에 적지 못했다 — %s: %s" % (_why(exc), where), file=sys.stderr)
-    owner_record.assign(root, path, "%s/%s" % (Path(roadmap).parent.name, row["에픽"]), row["일"], pid, tmp)
+    owner_record.assign(root, path, "%s/%s" % (Path(roadmap).parent.name, row["에픽"]), row["일"], pid, tmp, row["이름"])
 
 
 def _record_agent_seat(root, a, row: dict) -> None:
