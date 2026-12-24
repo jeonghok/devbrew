@@ -148,7 +148,9 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
   - 후보를 볼 때 만든 브랜치(올릴 고침이 없었으면 기본 브랜치에서 딴 브랜치)에 커밋 하나를 얹는다 — 이 팀의 규칙 파일에서 그 줄을 빼고 HANDBOOK 에 줄을 더한다. 그 PR 안에서는 두 파일에 같은 글이 함께 있지 않다(검사의 「같은 규칙 글」).
   - 다른 팀 규칙에 같은 글이 있으면 이 PR 에서 빼지 않는다. 그 팀의 규칙 검사가 「같은 규칙 글」 로 알리고, 그 팀 리더가 자기 규칙 고침으로 뺀다. 그 로드맵이 닫혀 상태 브랜치가 없을 때만 같은 PR 에서 뺀다.
   - 상태 브랜치 사본에서는 PR 이 머지될 때까지 그 줄을 빼지 않는다. 그동안 새 시작 묶음에도 그 줄이 실리고, PR 이 거절돼도 되돌릴 것이 없다.
-  - 머지 뒤 사본은 기본 브랜치와 「갈라짐」 으로 읽힌다 — 기본 브랜치에는 그 줄이 빠졌고 사본에는 남았다. 리더는 머지를 안 즉시 절차서의 갈라짐 길을 밟는다: `rules-reset` 으로 사본을 지우고, PR 을 만든 뒤 사본에 더한 줄이 있으면 `rules-add` 로 다시 더한다. 그 사이 잠깐 새 묶음에 같은 줄이 팀 규칙과 HANDBOOK 에 함께 실릴 수 있다.
+  - 머지 뒤 사본에는 올린 줄이 남아 있다. 리더는 머지를 안 즉시 기본 브랜치를 받아 온 뒤 `sync` 의 출력으로 갈라 맞춘다. 그 사이 잠깐 새 묶음에 같은 줄이 팀 규칙과 HANDBOOK 에 함께 실릴 수 있다.
+    - 갈라졌다고 하지 않으면(사본에만 있던 새 줄을 올렸을 때) `rules-drop` 으로 올린 줄을 뺀다. 기본 브랜치와 같아진 사본은 다음 `sync` 가 지운다.
+    - 갈라졌다고 하면(기본 브랜치에 있던 줄을 올렸거나 그 PR 이 다른 고침도 함께 올렸을 때) `rules-reset` 으로 사본을 지우고, PR 을 만든 뒤 사본에 한 고침을 다시 한다.
   - 사본이 없었으면(기본 브랜치에서 딴 경우) 머지 뒤 할 일이 없다.
   - 이 길이 실제로 도는지는 계획의 첫 확인으로 걸어 본다.
 - **로드맵 닫기(S18).** 걸음 7 에서 상태 브랜치를 지우기 전에 열린 규칙 PR 과 아직 올리지 않은 규칙 고침을 확인한다(사용자 2026-12-19 「닫을 때 규칙 PR 확인」).
@@ -166,12 +168,12 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
 
 ### §6 devbrew 옮기기
 
-- **HANDBOOK 규칙 줄(C11 · OQ17).** CLAUDE.md 「원칙」 의 한 문장 규칙을 devbrew HANDBOOK 의 규칙 줄 하나로 쓴다. 칸은 다음과 같다.
+- **HANDBOOK 규칙 줄(C11 · OQ17).** CLAUDE.md 「원칙」 의 한 문장 규칙을 devbrew HANDBOOK 의 규칙 줄로 쓴다. 원칙마다 한 줄이고 지금은 둘(#444 · #515)이다. 둘째 줄은 로드맵 `2026-12-23-skill-size-compaction-brief` 의 E1 이 CLAUDE.md 에 더한 원칙이고, conductor-context-economy 로드맵의 E6 범위가 함께 옮기라고 정했다. 칸은 다음과 같다.
   - 태그.
   - 규칙 글은 원문 그대로.
   - `조건:` 은 두지 않는다(늘).
-  - `출처: #444 | #445`.
-  - `확인:` 은 스크립트 · 훅 · 검사의 출력과 오류에 확인한 사실만 있는지 보는 것이다.
+  - `출처:` 는 첫째 줄이 `#444 | #445`, 둘째 줄이 `#515` 다.
+  - `확인:` 은 첫째 줄이 스크립트 · 훅 · 검사의 출력과 오류에 확인한 사실만 있는지, 둘째 줄이 `docs/plugin-authoring.md` 의 「skill 의 크기와 압축」 대로 썼는지 보는 것이다.
   - `반례 확인:` 에는 구현 때 실제로 찾아본 것을 날짜와 함께 적는다. 지어 쓰지 않는다.
 - **설명 세 문장.** `docs/plugin-authoring.md` 의 「원칙을 장치에 적용하는 법」 항목 옆으로 원문 그대로 옮긴다.
   - 그 항목이 「CLAUDE.md 「원칙」 의 첫 줄」 이라고 인용하는 곳은 HANDBOOK 줄을 가리키게 고친다.
@@ -183,7 +185,7 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
 ### §7 E4 와 닿는 곳
 
 - E4 의 남은 계획은 HANDBOOK 이 틀과 바이트가 같다는 락을 더한다(RC36 · K3). §6 뒤에는 devbrew HANDBOOK 의 규칙 줄이 틀에 없으므로, 그 락은 머리말만 견주게 바뀌어야 한다. 이 사실을 E4 담당자에게 전해야 한다. 사용자는 이 설계 세션이 E4 를 하는 곳에 전하고 사용자와도 함께 이야기하라고 했다(2026-12-19 「그리고 이거 하고있는 곳에 전달을 해줘야겠어 너가 모델 티어가 더 낮으니 안맞을 수도있거든 나랑 같이도 이야기해야하고」 · 리뷰 3라운드 「이 세션이 E4 에 전한다」). 2026-12-19 이 세션이 「E4 impl3-task.md 작업」 세션에 「바이트 같음 락은 머리말만 견준다」 를 보냈다. 다른 E4 세션 하나(「obvious-tradeoff-text-brief E4 태스크」)는 메시지를 받지 않아 보내지 못했다. 그 세션은 「HANDBOOK 바이트 같음 락은 맡지 않았고 지휘 쪽 리더(t4c)에게 글을 그대로 넘겼다 — 어떻게 할지는 리더가 정한다」 고 답했다. 2026-12-21 conductor-context-economy 로드맵 리더가 답했다 — 사용자가 같은 날 「devbrew HANDBOOK 은 틀과 달라져도 된다」 가 자기 결정이 맞다고 확인했고, 이 청을 받으라고 했다. 그래서 그 락은 머리말(제목 줄 · `>` 줄)만 견준다. 반영 자리는 E4 설계(`2026-11-25-team-layout-repairs-design.md`)의 §4 b19 줄과 AC34 의 괄호이고, E4 계획 4 를 쓰기 전 설계 대화에서 사용자에게 보이고 고친다. E4 의 남은 계획은 3 → 6 → 4 순서라 그 락은 E4 의 마지막 PR 에 머리말만 견주는 꼴로 들어간다. 그래도 락이 통째 비교로 머지되면 이 설계의 첫 PR 이 그 락을 머리말만 견주게 고친다(Files to Modify).
-- 계획을 쓰기 전에 E4 가 머지된 꼴에서 다음 셋을 다시 확인한다(OQ18 · K8). 어긋나면 계획 전에 사용자에게 묻는다.
+- 계획을 쓰기 전에 E4 가 머지된 꼴에서 다음 넷을 다시 확인한다(OQ18 · K8). 어긋나면 계획 전에 사용자에게 묻는다.
   - 그 락이 머리말만 견주는가.
   - 걸음 6 · 7 지시서가 이미 `conducting-team.md` 를 가리키는가 — 그렇다면 §4 의 안내 줄은 더하지 않는다.
   - 걸음 6 · 보내는 글 문서의 낱말이 바뀌었는가(RC43). 이 설계가 `conductor-dispatch.md` 의 team 펜스와 `merge-prep.md` 의 통합 리뷰어 부르기에 줄을 더하므로 두 자리의 꼴도 본다.
@@ -280,13 +282,13 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
 - AC5: `conducting-team.md` 에 걸음 6 · 7 항목이 있고, 다음을 말한다.
   - 후보를 보기 전에 그 에픽의 검수 지적 · 판정에서 다시 쓸 교훈을 팀 규칙으로 적는다.
   - `team_rules.py candidates` 로 후보를 본다. 아직 올라가지 않은 고침이 있으면 `rules-branch` 로 한 번 만든 브랜치를 `--ref` 로 준다. `rules-branch` 의 1 · 3 사유마다 갈 길이 있다.
-  - 승격은 팀 규칙 줄 빼기와 HANDBOOK 줄 더하기를 한 커밋 · 한 PR 로 옮긴다. 사본의 줄은 머지 뒤 `rules-drop` 으로 뺀다.
+  - 승격은 팀 규칙 줄 빼기와 HANDBOOK 줄 더하기를 한 커밋 · 한 PR 로 옮긴다. 사본의 줄은 머지될 때까지 두고, 머지 뒤 아래 두 갈래로 맞춘다.
   - 반례를 확인해 올릴 줄만 HANDBOOK PR 로 낸다.
   - 낡은 줄을 지운다.
   - 같은 뜻의 교훈이면(다른 팀 포함) 출처에 덧붙인다.
   - 후보 문턱은 바꾸지 않는다.
   - 걸음 7 에서 상태 브랜치를 지우기 전에 열린 규칙 PR 과 올리지 않은 고침을 확인한다. 마지막 후보 검토 뒤 바뀐 규칙 PR 은 머지 뒤 다시 보고, 먼저 닫아야 하면 다시 볼 사람과 때를 남긴다.
-  - 승격 PR 머지 뒤 사본은 갈라짐 길(`rules-reset` 뒤 남길 줄 `rules-add`)로 맞춘다. 다른 팀 규칙의 같은 줄은 그 팀 리더 몫이다.
+  - 승격 PR 머지 뒤 사본은 `sync` 가 갈라졌다고 하지 않으면 `rules-drop` 으로 올린 줄을 빼고, 갈라졌다고 하면 `rules-reset` 뒤 남길 고침을 다시 한다. 다른 팀 규칙의 같은 줄은 그 팀 리더 몫이다.
   - 상태 브랜치를 끈 레포에서는 교훈 줄과 승격을 기본 브랜치에서 딴 PR 로 고친다.
   - `conducting-step-6.md` · `conducting-step-7.md` 에 team 형식일 때 `conducting-team.md` 를 따르라는 줄이 있다.
 - AC6: `conducting-team.md` 에 도는 일꾼의 묶음이 낡으면(「묶음 낡음」 — HANDBOOK · 팀 규칙 · 역할 문서, 상태 브랜치 사본만 고친 때 포함) 그 일꾼에게 바뀐 줄 · 커밋 · 「다음 걸음 전에 기본 브랜치를 받아 오고 시작 묶음을 다시 받는다」 를 세션 길은 `hc send`, 하위 agent 길은 `SendMessage` 로 보낸다는 항목이 있다. 바뀐 줄이 길면 그 줄을 담은 파일 경로를 싣고, 줄과 지시를 빼지 않는다. 리더는 로드맵 지도(`control_plane.py show <로드맵>`)에서 「묶음 낡음」 을 본다. 다른 서버의 일꾼에게는 새 묶음 파일을 써 주고 그 경로를 보낸다.
@@ -297,14 +299,14 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
   - 예산의 바뀐 뜻.
   - 승격을 보는 걸음.
 - AC8: devbrew 에 다음 다섯이 반영돼 있다.
-  - `docs/superpowers/roadmaps/HANDBOOK.md` 에 원칙 규칙 줄 하나가 있다(`출처` · `확인` · `반례 확인` 칸).
+  - `docs/superpowers/roadmaps/HANDBOOK.md` 에 원칙마다 규칙 줄 하나, 지금 둘(#444 · #515)이 있다(`출처` · `확인` · `반례 확인` 칸).
   - 그 HANDBOOK 에 §3 머리말 줄 둘이 있다.
   - CLAUDE.md 「원칙」 절 자리에 가져오는 줄이 있다.
   - 설명 세 문장이 `docs/plugin-authoring.md` 로 옮겨졌다.
   - 원칙을 CLAUDE.md 에서 인용하던 곳이 HANDBOOK 을 가리킨다.
 - AC9: 구현 뒤 devbrew 레포 맨 위에서 연 Claude Code 세션이 가져온 HANDBOOK 의 원칙 줄을 맥락에서 본다. 한 번 확인하고 결과를 PR 본문에 적는다.
 - AC10: 설치본이 바뀌는 PR 둘(E4 뒤 · E5 뒤)이 각각 spec-distill 판을 한 번 올리고 CHANGELOG 에 적는다.
-- AC11: 계획을 쓰기 전에 §7 의 셋을 E4 머지 꼴에서 확인한다. 어긋나면 사용자에게 물은 결과를 계획 머리에 적는다.
+- AC11: 계획을 쓰기 전에 §7 의 넷을 E4 머지 꼴에서 확인한다. 어긋나면 사용자에게 물은 결과를 계획 머리에 적는다.
 
 ## Files to Modify
 
@@ -316,7 +318,10 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
 - `plugins/spec-distill/skills/epic-conductor/references/merge-prep.md` — 통합 리뷰어 부르기에 team 형식 한 줄(AC4)
 - (E4 의 HANDBOOK 바이트 같음 락이 통째로 견주는 꼴로 머지됐으면) 그 테스트 — 머리말만 견주게(§7)
 - `plugins/spec-distill/references/conducting-step-6.md` · `conducting-step-7.md` — team 형식일 때 `conducting-team.md` 를 따르라는 줄(AC5)
-- `plugins/spec-distill/tests/test_walk_docs.py` — 안내 줄이 없어야 하는 걸음을 1 만으로(AC5)
+- `plugins/spec-distill/tests/test_walk_docs.py` — 안내 줄이 없어야 하는 걸음을 1 만으로(AC5) · 다른 지시서가 가리키는 `conducting-team.md` 의 글머리가 실재하는지
+- `plugins/spec-distill/tests/test_team_rules.sh` — devbrew HANDBOOK 이 규칙 검사를 지나는지(AC8) · `candidates --ref` 가 그 커밋의 줄을 내는지(AC5)
+- `plugins/spec-distill/tests/test_leader_seat_e2e.sh` — 승격 머지 뒤 사본 맞추기 두 갈래(AC5)
+- `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` — 원칙 줄 확인이 HANDBOOK 을 읽고, CLAUDE.md 의 가져오는 줄을 본다(AC8)
 - `plugins/spec-distill/references/conductor-remote.md` — 묶음이 낡거나 압축된 뒤 새 묶음 파일을 다시 써 주는 길(AC6)
 - `plugins/spec-distill/references/conductor-state-branch.md` — 「규칙 PR 은 규칙 파일 하나만 바꾼다」 에 승격 PR(규칙 파일 + HANDBOOK) 을 더하고, 사본을 고치면 도는 일꾼에게 알린다는 문장(AC5 · AC6)
 - `plugins/spec-distill/README.md` — 「일꾼에게 닿는 길은 시작 묶음 하나」 를 시작 묶음과 리더 메시지 둘로(AC7)
@@ -389,7 +394,7 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
 | OQ14 | 반영 | §5 |
 | OQ15 | 반영 | §2 — 담당자 판단, 조건 칸은 도움 |
 | OQ16 | 반영 | §3 — 메시지 내용 · 「묶음 낡음」 |
-| OQ17 | 반영 | §6 — 규칙 줄 하나 · 설명은 plugin-authoring |
+| OQ17 | 반영 | §6 — 원칙마다 규칙 줄 하나 · 설명은 plugin-authoring |
 | OQ18 | 반영 | §7 · AC11 |
 | OQ19 | 반영 | §8 — B31 재결정 |
 | RC1 | 반영 | Context / Why · §2 |
@@ -516,7 +521,7 @@ source_intent: docs/superpowers/intent/2026-12-17-principles-flow-brief-context.
   - 다른 팀 출처 덧붙이기
   - 예산 문장
   - 지시 층 사이의 순서를 정하지 않기(Non-goals)
-  - 승격 PR 머지 뒤 사본을 갈라짐 길(`rules-reset` 뒤 `rules-add`)로 맞추기
+  - 승격 PR 머지 뒤 사본을 두 갈래(갈라지지 않았으면 `rules-drop`, 갈라졌으면 `rules-reset` 뒤 남길 고침 다시 하기)로 맞추기
   - 다른 팀 규칙의 같은 줄은 그 팀 리더 몫으로 두기
   - seed 리뷰 번들에서 가져오는 줄을 펼치지 않기
 
