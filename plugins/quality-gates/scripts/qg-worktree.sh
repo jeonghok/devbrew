@@ -148,19 +148,19 @@ clear_stale_copy() {   # <path> <expected-parent>
   git worktree prune >/dev/null 2>&1 || true
 }
 
-# 주어진 커밋에 detached 된 일회용 워크트리를 `<top>/.claude/worktrees/qg-<prefix>-<sid8>` 에 만든다.
+# 주어진 커밋에 detached 된 일회용 워크트리를 `<top>/.claude/worktrees/qg-<prefix>-<sid8>[-<실행 id>]` 에 만든다.
 # 그 폴더는 사용자 · 리더의 worktree 와 함께 쓰므로 자기 이름 꼴만 다룬다.
-# 두 소비자가 공유한다: `create-baseline`(기준선 축 = merge_base, 선언 경로는 경계) 과
+# 세 소비자가 공유한다: `create-baseline`(기준선 축 = merge_base, 선언 경로는 경계) 과
 # `create-head`(HEAD 축 = seal-worktree.sh 가 봉인한 커밋, 선언 경로(`--topic`)는
-# topic-head.sh 가 합친 커밋).
+# topic-head.sh 가 합친 커밋), `create-codex`(codex 가 일할 복사본 = 부른 쪽이 준 커밋).
 # `create-codex` 는 실행 id 를 넷째 인자로 줘 이름 끝에 붙인다 — 다른 실행의 복사본을 지우지 않는다.
 #
-# **working-tree 오버레이를 하지 않는다** — 두 축 모두 커밋
-# 상태 그대로여야 차등의 의미가 산다. 기준선이 HEAD 의 미커밋 변경을 물면 차등이
+# **working-tree 오버레이를 하지 않는다** — 차등의 두 축은 커밋
+# 상태 그대로여야 의미가 산다. 기준선이 HEAD 의 미커밋 변경을 물면 차등이
 # 사라진다.
 make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워크트리 절대경로 emit
   local sha="$1" sid="$2" prefix="$3" run="${4:-}"
-  local sid_short main_root parent wt p_anc
+  local sid_short main_root parent wt p_anc err
   git rev-parse --verify --quiet "$sha^{commit}" >/dev/null 2>&1 \
     || die "not a commit: $sha"
   sid_short=$(sid_short_of "$sid") || exit 2
@@ -185,8 +185,16 @@ make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워
   # 새 자리의 같은 이름은 일회용이다. 앞 실행이 남긴 것은 지우고 다시 만든다 —
   # 남겨 두면 그 세션은 다음 차등에서 트리를 못 만든다(R23).
   clear_stale_copy "$wt" "$parent"
-  if ! git worktree add --detach "$wt" "$sha" >/dev/null 2>&1; then
-    echo "qg-worktree: git worktree add failed (${prefix}: $wt)" >&2
+  err=$(mktemp) || die "임시 파일을 만들지 못했다"   # 파이프로 받으면, 훅이 남긴 배경 프로세스가 끝날 때까지 멈춘다
+  if git worktree add --detach "$wt" "$sha" >/dev/null 2>"$err"; then
+    rm -f -- "$err"
+  else
+    # git 과 훅이 쓴 글이라 끝 한 줄만 따옴표로 묶어 옮긴다
+    echo "qg-worktree: git worktree add failed (${prefix}: $wt) — $(python3 -I -X utf8 -c '
+import sys
+lines = [l for l in open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines() if l.strip()]
+print(repr(lines[-1].strip()[:300] if lines else ""))' "$err")" >&2
+    rm -f -- "$err"
     # post-checkout 훅이 실패하면 git 은 실패를 내면서도 worktree 를 남긴다. 치우지 못하면 clear_stale_copy 가 알리고 끝낸다
     clear_stale_copy "$wt" "$parent"
     exit 2
@@ -196,8 +204,8 @@ make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워
 }
 
 # codex 용 복사본에서 뺄 것을 빼고 이을 것을 잇는다. 실패하면 사유 한 줄을 표준 오류로 내고 rc 0 이 아니다.
-#   뺀다 — 이름 한 마디가 .codex · .agents 인 경로와, 작업 폴더에서 추적되지 않던 .env · .env.* . 이름은 casefold 로
-#          견준다(대소문자를 구분하지 않는 파일시스템은 `.Codex` 도 `.codex` 로 연다). index 에 skip-worktree 로
+#   뺀다 — 이름 한 마디가 .codex · .agents 인 경로와, 작업 폴더에서 아직 커밋하지 않은 .env · .env.*(폴더면 그 안까지).
+#          이름은 casefold 로 견준다(대소문자를 구분하지 않는 파일시스템은 `.Codex` 도 `.codex` 로 연다). index 에 skip-worktree 로
 #          표시하고 지워서 git 상태는 깨끗하고 `git show` 로는 읽힌다.
 #   잇는다 — git 이 무시하는 의존성 폴더와 --link 경로. 복사본에 이미 있는 자리는 건드리지 않는다.
 # 커밋이 폴더 자리에 링크를 심었을 수 있다 — 링크를 거치는 자리에서는 지우지도 만들지도 않는다.
@@ -232,8 +240,7 @@ def planted(path):
 
 
 def is_env(path):
-    name = path.rsplit("/", 1)[-1].casefold()
-    return name == ".env" or name.startswith(".env.")
+    return any(part == ".env" or part.startswith(".env.") for part in path.casefold().split("/"))
 
 
 def parent_is_plain(rel):
@@ -247,8 +254,10 @@ def parent_is_plain(rel):
 
 
 def trim():
-    untracked_env = {p for p in git(ROOT, "ls-files", "--others", "--exclude-standard", "-z") if is_env(p)}
-    drop = [p for p in git(COPY, "ls-files", "-z") if planted(p) or p in untracked_env]
+    # 꼴은 「XY 경로」 다. 추적하지 않으면 ??, 더하기만 하고 커밋하지 않았으면 한 칸이 A 다
+    status = git(ROOT, "--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all")
+    new_env = {s[3:] for s in status if (s[:2] == "??" or "A" in s[:2]) and is_env(s[3:])}
+    drop = [p for p in git(COPY, "ls-files", "-z") if planted(p) or p in new_env]
     if not drop:
         return
     git(COPY, "update-index", "--skip-worktree", "-z", "--stdin",

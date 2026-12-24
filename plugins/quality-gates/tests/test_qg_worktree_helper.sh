@@ -289,7 +289,9 @@ SEAL="$PLUGIN_DIR/scripts/seal-worktree.sh"
   echo '{}' > sub/.Codex/hooks.json; echo sample > keep/.env.sample; echo code > pkg/a.js
   printf 'node_modules/\n' > .gitignore
   git add -A && git commit -q -m planted
-  echo S=1 > .env; echo S=2 > pkg/.env.local
+  echo S=1 > .env; echo S=2 > pkg/.env.local; mkdir -p pkg/.env.d/in; echo S=3 > pkg/.env.d/in/prod
+  echo S=4 > .env.staged; echo S=5 > pkg/.ENV.Named; git add .env.staged; git add -N pkg/.ENV.Named   # 커밋하지 않고 index 에만 있다
+  echo S=6 >> keep/.env.sample; git add keep/.env.sample
   echo m > node_modules/m/i.js; echo p > pkg/node_modules/p.js
 ) || no "codex 복사본 준비"
 SEALED=$(cd "$REPO" && "$SEAL" seal abcdefgh1234)
@@ -297,7 +299,7 @@ before=$(cat "$REPO/.git/config")
 C=$(cd "$REPO/pkg" && "$WT" create-codex "$SEALED" abcdefgh1234 0a1b2c3d)
 assert_eq "$C" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-codex-abcdefgh-0a1b2c3d" "이름에 세션과 실행이 있고 표준 출력은 경로 한 줄이다"
 if [ -d "$C" ]; then
-  for p in .codex pkg/.agents sub/.Codex .env pkg/.env.local; do
+  for p in .codex pkg/.agents sub/.Codex .env pkg/.env.local pkg/.env.d/in/prod .env.staged pkg/.ENV.Named; do
     [ ! -e "$C/$p" ] && ok "$p 가 빠졌다" || no "$p 가 남았다"; done
   [ -f "$C/keep/.env.sample" ] && ok "커밋된 .env.* 는 남는다" || no "커밋된 .env.* 가 빠졌다"
   assert_eq "$(git -C "$C" status --porcelain | grep -v node_modules)" "" "git 상태가 깨끗하다"
@@ -363,7 +365,7 @@ else
   no "이상한 꼴에서 복사본이 없다"
 fi
 ln -s "$OUT" "$REPO/outlink"
-for l in "$OUT" "../${OUT##*/}" outlink .env .codex 없는폴더; do
+for l in "$OUT" "../${OUT##*/}" outlink .env pkg/.env.d/in/prod .codex 없는폴더; do
   out=$(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 0a1b2c3d --link "$l" 2>/dev/null); rc=$?
   assert_eq "$rc:$out" "2:" "--link 거부: ${l##*/}"
   [ ! -e "$REPO/.claude/worktrees/qg-codex-abcdefgh-0a1b2c3d" ] && ok "실패하면 복사본을 남기지 않는다" || no "실패했는데 복사본이 남았다"
@@ -376,11 +378,12 @@ echo "[post_checkout_hook_failure_leaves_no_copy]"
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
 before=$(cat "$REPO/.git/config")
 mkdir -p "$REPO/.git/hooks"
-printf '#!/bin/sh\n: > "%s/hook-ran"\nexit 1\n' "$REPO" > "$REPO/.git/hooks/post-checkout"; chmod +x "$REPO/.git/hooks/post-checkout"
+printf '#!/bin/sh\n: > "%s/hook-ran"\necho "훅이 실패한 까닭" >&2\nexit 1\n' "$REPO" > "$REPO/.git/hooks/post-checkout"; chmod +x "$REPO/.git/hooks/post-checkout"
 for sub in create-codex create-baseline; do
   rm -f "$REPO/hook-ran"
   if [ "$sub" = create-codex ]; then set -- "$sha" hookfail1234 0a1b2c3d; else set -- "$sha" hookfail1234; fi
-  out=$(cd "$REPO" && "$WT" "$sub" "$@" 2>/dev/null); rc=$?
+  out=$(cd "$REPO" && "$WT" "$sub" "$@" 2>"$REPO/err"); rc=$?
+  assert_contains "$(cat "$REPO/err")" "'훅이 실패한 까닭'" "$sub: git 과 훅이 낸 끝 한 줄을 따옴표로 묶어 알린다"
   [ -e "$REPO/hook-ran" ] && ok "$sub: 훅이 돌았다" || no "$sub: 훅이 돌지 않았다 — 아래가 공허하다"
   assert_eq "$rc:$out" "2:" "$sub: 훅이 실패하면 rc 2 이고 표준 출력은 비었다"
   assert_eq "$(ls -A "$REPO/.claude/worktrees")" "" "$sub: 폴더가 남지 않는다"
