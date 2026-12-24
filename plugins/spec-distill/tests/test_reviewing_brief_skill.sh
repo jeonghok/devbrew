@@ -252,7 +252,7 @@ grep -qE '^bash "\$SD/scripts/run_docreview_codex_reviewer\.sh"' <<<"$ALL_RUN" \
 W_G="$(section '게이트')"
 lines_ge "$W_G" 15 && ok "게이트: 절 윈도우 확보" || no "게이트: 절이 비었거나 잘렸다 — 아래 단언이 공허하다"
 G_BODY="$(grep -vE '^#' <<<"$W_G")"
-for p in '최대 4개씩' '상한 도달이면 열린 것이 0 이어도 항상 두 단계다' '별개 항목' '열기 / 열지 않음' '--extra-approval'; do
+for p in '최대 4개씩' '상한 도달이면 열린 것이 0 이어도 항상 두 단계다' '별개 항목' '--extra-approval'; do
   has "$G_BODY" "$p" && ok "게이트 문면: '$p'" || no "게이트 문면: '$p' 가 사라졌다 (절차서와 갈렸다)"
 done
 { has "$G_BODY" '2단계' && has "$G_BODY" '이 skill 이 띄우지 않는다' && has "$G_BODY" 'Step B'; } \

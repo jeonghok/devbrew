@@ -367,7 +367,7 @@ grep -qF '다음 질문의 선택지에 「이 주제를 더 파기」를 둔다
 # --- V15: /compact 권유 · 압축 게이트 꼴 부재 락 (AC1 · AC9) ---
 # 스코프 = prod_files 그대로(README.md 포함, CHANGELOG.md · tests/ 제외) + spec-distill 이 심볼릭 링크로 싣는
 # 공용 파일 전부(tests/ 밖). prod_files 의 find 는 `-type f` 라 링크를 건너뛰므로 `-type l` 로 따로 모은다 —
-# 질문 글을 만드는 docreview_ask.py 도 링크로 실린다.
+# 전문 파일을 만드는 docreview_ask.py 도 링크로 실린다.
 # grep 은 인자로 받은 링크를 따라 읽고, 링크와 실파일은 겹치지 않는다(실파일은 shared/ 에 있어 prod_files 밖).
 SHARED_RD="$REPO_ROOT/shared/docreview/references/reviewing-document.md"
 if [[ -f "$SHARED_RD" && ! -L "$SHARED_RD" && "$SD/references/reviewing-document.md" -ef "$SHARED_RD" ]]; then
