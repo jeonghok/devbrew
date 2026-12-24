@@ -95,6 +95,20 @@ class Failures(ReleaseCase):
             self.assertEqual((r.rev("feature/z"), r.git("status", "--porcelain")), (before[0], ""))
             self.assertSays(got, "feature/a", "feature/z")
 
+    def test_file_edited_while_version_tests_run_stops_the_merge(self):
+        r, path, main = self.repo, "plugins/q/a.md", self.repo.hub_rev("main")       # 판 테스트의 결과를 바꾸지 않는 파일이다
+        tmp = os.path.join(r.root, "tmp")
+        os.makedirs(tmp)
+        run = r.start("1", "--bump", "p=patch", TMPDIR=tmp)
+        while not self.in_version_test(tmp) and run.poll() is None:
+            time.sleep(0.01)
+        r.write(path, "사용자의 글\n")
+        said = "".join(run.communicate())
+        self.assertEqual((run.returncode, self.tips(), r.hub_rev("main")), (1, self.before, main), said)
+        self.assertEqual(r.git("diff", "HEAD", "--name-only").split(), [path])
+        self.assertEqual(r.read(path), "사용자의 글\n")
+        self.assertIn(path, said)
+
     def interrupt(self, *times, meanwhile=lambda: None):
         """`times` 가 하나씩 참이 될 때마다 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""
         tmp = os.path.join(self.repo.root, "tmp")

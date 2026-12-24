@@ -662,6 +662,9 @@ def merge_pr(pr, bumps):
         with interrupt_later():
             land(plan.branch, plan.head, commit)
         run_version_tests()
+        left = _changed()
+        if left:        # 판 테스트가 올릴 커밋이 아닌 글을 읽었을 수 있다
+            raise Stop("판 테스트가 도는 사이 파일이 바뀌었다. 올리지도 머지하지도 않았다:\n" + _listed(left))
     except BaseException:
         with interrupt_later():
             print(take_back(plan, commit), file=sys.stderr)
