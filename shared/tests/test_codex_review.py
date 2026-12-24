@@ -1,7 +1,7 @@
-"""shared/codex/codex_review.py — 리뷰용 권한 설정과 띄우기 전 확인.
+"""shared/codex/codex_review.py — 리뷰용 권한 설정과 띄우기 전 확인, `start`.
 
 지키는 것은 설계(2026-12-24-codex-dispatch-check)의 「안 풀 것 넷」 · 비밀 차단 · 실패 판정뿐이다.
-가짜는 `codex` 하나다. 진짜 codex 가 제한을 거는지는 여기서 재지 못한다 — 손 확인이 맡는다.
+가짜는 `codex` 와 `hc` 둘이다. 진짜 codex 가 제한을 거는지는 여기서 재지 못한다 — 손 확인이 맡는다.
 """
 import contextlib
 import importlib.util
@@ -12,12 +12,16 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
+import yaml
+
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parent / "codex" / "codex_review.py"
+REPO = HERE.parent.parent
+SOURCE = REPO / "shared/codex/codex_review.py"
 
 
 def load(path, name="codex_review"):
@@ -31,9 +35,11 @@ def load(path, name="codex_review"):
 cr = load(SOURCE)
 
 # 가짜 codex — `mcp list` 는 -c 를 반영한 서버 목록을, `sandbox` 는 시험 줄을 낸다. 받은 인자를 적어 둔다.
+# `start` 는 환경 변수를 거의 다 빼고 부르므로, 옆의 codex.json 에서도 FAKE_* 를 읽는다.
 FAKE_CODEX = r'''#!/usr/bin/env python3
 import json, os, sys, time
 argv = sys.argv[1:]
+if os.path.exists(__file__ + ".json"): os.environ.update(json.load(open(__file__ + ".json", encoding="utf-8")))
 with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as fh:
     fh.write(json.dumps({"argv": argv, "cwd": os.getcwd()}) + "\n")
 if "mcp" in argv:
@@ -170,7 +176,7 @@ class Switches(Base):
 
     def test_each_plugin_reads_its_own_web_switch(self):
         for name in ("QUALITY_GATES", "SPEC_DISTILL"):
-            conf = (HERE.parent.parent / "plugins" / name.lower().replace("_", "-") / "scripts/codex-killswitch.conf").read_bytes()
+            conf = (REPO / "plugins" / name.lower().replace("_", "-") / "scripts/codex-killswitch.conf").read_bytes()
             off = {"DEVBREW_%s_DISABLE_WEB" % other: "0" for other in ("QUALITY_GATES", "SPEC_DISTILL")}
             with self.subTest(name), mock.patch.dict(os.environ, off):
                 self.assertTrue(self.plugin(conf).web_allowed())
@@ -390,6 +396,408 @@ class Preflight(Base):
         words = ["read_0", "read", str(self.dotenv), "read_1", "read", str(self.ssh / "id")]
         done = cr._run(cr.PROBE + words, str(self.copy), env)
         self.assertEqual(done, (0, b"read_0=ok\nread_1=ok\n", b""))
+
+# 가짜 hc — 창을 파일 하나로 흉내 낸다. `run` 은 받은 codex 인자를 그대로 적용한 세션 기록을 만들고,
+# FAKE_CONTEXT 가 그 기록을 바꾼다("none" 이면 만들지 않는다). 오류의 꼴과 종료 코드는 hc 0.1.23 에서 봤다.
+FAKE_HC = r"""#!/usr/bin/env python3
+import datetime, json, os, re, sys
+from pathlib import Path
+argv, top = sys.argv[1:], Path(os.environ["FAKE_HC_DIR"])
+with open(top / "log", "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({"argv": argv, "states": sorted(p.name for p in Path(os.environ["FAKE_RUN_DIR"]).glob("run-*.json"))}) + "\n")
+
+def end(code, kind):
+    print(json.dumps({"error": {"kind": kind}}), file=sys.stderr); sys.exit(code)
+
+if argv[0] != "run":
+    window = top / (argv[-1] + ".window")
+    if not window.exists(): end(3, "not_found")
+    state = window.read_text()
+    if argv[0] == "kill" and not os.environ.get("FAKE_STUCK"): state = "finished"; window.write_text(state)
+    if argv[0] == "rm":
+        if state == "live": end(1, "live")
+        window.unlink()
+    print(json.dumps({"name": argv[-1], "state": state})); sys.exit(0)
+
+mode = os.environ.get("FAKE_RUN", "")
+if mode == "error": end(1, "spawn")
+name = argv[argv.index("--name") + 1]
+(top / (name + ".window")).write_text("live")
+change = json.loads(os.environ.get("FAKE_CONTEXT") or "{}")
+if change != "none":
+    words = argv[argv.index("--") + 1:]
+    home = next(w for w in words if w.startswith("CODEX_HOME="))[11:]
+    config = [words[i + 1] for i, w in enumerate(words) if w == "-c"]
+    permission = next(c for c in config if c.startswith("default_permissions="))[21:-1]
+    files = next(c for c in config if ".filesystem=" in c).split(".filesystem=", 1)[1]
+    copy = words[words.index("-C") + 1]
+    entries = []
+    for key, access in re.findall(r'("(?:[^"\\]|\\.)*")="(\w+)"', files):
+        key = json.loads(key)
+        kind = {"type": "special", "value": {"kind": key}} if key[0] == ":" else \
+            {"type": "glob_pattern", "pattern": key} if re.search(r"[*?\[]", key) else {"type": "path", "path": key}
+        entries.append({"path": kind, "access": access})
+    if any(c.endswith('.extends=":workspace"') for c in config):
+        entries.append({"path": {"type": "path", "path": copy}, "access": "write"})
+    entries += change.get("add", [])
+    context = {"active_permission_profile": {"id": permission}, "approval_policy": words[words.index("-a") + 1],
+               "permission_profile": {"type": "managed", "file_system": {"type": "restricted", "entries": entries},
+                                      "network": change.get("network", "restricted")}}
+    context.update(change.get("set", {}))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    record = Path(home) / now.strftime("sessions/%Y/%m/%d") / ("rollout-%s.jsonl" % name)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    stamp = now.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    lines = [{"type": "session_meta", "payload": {"cwd": copy, "source": "cli", "timestamp": stamp}},
+             {"type": "turn_context", "payload": context}]
+    record.write_text("".join(json.dumps(line) + "\n" for line in lines) + '{"type": "event_m', encoding="utf-8")
+print("창을 띄웠다" if mode == "garbage" else json.dumps({"name": name, "state": "live"}))
+"""
+
+
+def doc_of(path):
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+
+
+class StartBase(Base):
+    """진짜 git 레포와 진짜 `qg-worktree.sh` · `detect_codex.sh` 로 `start` 를 돌린다."""
+
+    STALE = "findings: []\nmeta:\n  codex_failed: false\n"
+
+    def setUp(self):
+        super().setUp()
+        self.cr = load(REPO / "plugins/quality-gates/scripts/codex_review.py", "codex_review_qg")
+        self.repo, self.bin, self.hc_dir, self.shared_tmp = (self.top / n for n in ("repo", "bin", "hc", "shared"))
+        for d in (self.bin, self.hc_dir, self.shared_tmp):
+            d.mkdir()
+        self.put(self.repo / "a.txt", "x")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.repo)]
+        for words in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "x"]):
+            subprocess.run(git + words, check=True)
+        self.put(self.codex_home / "auth.json")
+        for name, text in (("codex", FAKE_CODEX), ("hc", FAKE_HC)):
+            self.put(self.bin / name, text).chmod(0o755)
+        self.fake_codex()
+        self.run_dir = self.repo / ".claude/quality-gates/sess/codex"
+        self.out = self.run_dir / "findings.yaml"
+        self.prompt_text = "첫 줄\n--둘째 줄 '\"$(id)"
+        self.prompt = self.put(self.top / "prompt.md", self.prompt_text)
+        self.outer_env = dict(os.environ)
+        env = {"PATH": os.pathsep.join([str(self.bin), os.path.dirname(sys.executable), "/usr/bin", "/bin"]),
+               "HOME": str(self.home), "FAKE_HC_DIR": str(self.hc_dir), "FAKE_RUN_DIR": str(self.run_dir),
+               "TMPDIR": tempfile.gettempdir(), "MY_API_KEY": "비밀값"}
+        for patch in (mock.patch.dict(os.environ, env, clear=True), mock.patch.object(self.cr, "TMP_BASE", str(self.shared_tmp)),
+                      mock.patch.object(self.cr, "RECORD_WAIT", 0.5), mock.patch.object(self.cr, "CLOSE_WAIT", 0.5),
+                      mock.patch.object(self.cr, "POLL", 0.05)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(str(self.repo))
+
+    def fake_codex(self, **fake):
+        fake = {"FAKE_LOG": str(self.log), "FAKE_SERVERS": '{"usersrv": "user"}', "FAKE_ALLOWED": "own_read,write_copy,write_tmp", **fake}
+        self.put(self.bin / "codex.json", json.dumps(fake))
+
+    def start(self, *extra, **changes):
+        words = {"commit": "HEAD", "prompt": self.prompt, "run-dir": self.run_dir, "out": self.out, "session": "sess-1234", **changes}
+        argv = ["start"] + [w for k, v in words.items() for w in ("--" + k, str(v))] + list(extra)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.cr.main(argv)
+        texts = [p.read_text(encoding="utf-8") for p in self.run_dir.glob("run-*.json")]
+        states = sorted((json.loads(t) for t in texts if t.endswith("}\n")), key=lambda s: s["started_at"])
+        return types.SimpleNamespace(code=code, last=out.getvalue().splitlines()[-1], err=err.getvalue(),
+                                     state=states[-1] if states else None)
+
+    def hc_calls(self, word=None):
+        log = self.hc_dir / "log"
+        calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
+        return [c for c in calls if word in (None, c["argv"][0])]
+
+    def left(self):
+        """남은 창 · 복사본 · 전용 임시 폴더."""
+        return sorted(p.name for p in [*self.hc_dir.glob("*.window"), *self.shared_tmp.iterdir(),
+                                       *(self.repo / ".claude/worktrees").glob("*")])
+
+    def assert_failed(self, result, reason, code=1):
+        """판결 줄과 목록이 둘 다 실패이고, 남은 것이 없다."""
+        self.assertEqual((result.code, result.last.split()[1:]), (code, ["UNAVAILABLE" if code == 3 else "FAILED", reason]), result.err)
+        doc = doc_of(self.out)
+        self.assertIs(doc["meta"]["codex_failed"], True)
+        self.assertEqual(doc["meta"]["reason"], reason)
+        self.assertNotIn("findings", doc)
+
+
+class Start(StartBase):
+    def test_start_launches_with_limits(self):
+        r = self.start()
+        self.assertEqual((r.code, r.last), (0, "codex-review: STARTED codex-review-" + r.state["run_id"]), r.err)
+        call, = self.hc_calls("run")
+        argv = call["argv"]
+        for word in ("--bg", "--no-notify", "--no-parent"):
+            self.assertIn(word, argv[:argv.index("--")])
+        self.assertEqual(call["states"], ["run-%s.json" % r.state["run_id"]])   # 창보다 상태 파일이 먼저다
+        words = argv[argv.index("--") + 1:]
+        self.assertEqual(words[:5], ["/usr/bin/env", "PATH=" + os.environ["PATH"], "TMPDIR=" + r.state["tmp"],
+                                     "CODEX_HOME=" + str(self.codex_home), str(self.bin / "codex")])
+        self.assertNotIn("비밀값", " ".join(argv))
+        self.assertEqual(words[-2:], ["--", self.prompt_text])
+        # 띄우기 전에 확인한 설정과 띄운 설정이 같다
+        checked = self.calls("sandbox")[-1]["argv"]
+        pairs = [[a[i + 1] for i, w in enumerate(a) if w == "-c"] for a in (checked[:checked.index("sandbox")], words)]
+        self.assertEqual(pairs[0], pairs[1])
+        self.assertIn("mcp_servers.usersrv.enabled=false", pairs[1])
+        self.assertIn("never", words[words.index("-a") + 1])
+        self.assertEqual(Path(r.state["copy"]).name, "qg-codex-sess-123-" + r.state["run_id"])
+        self.assertEqual((Path(r.state["copy"]) / "a.txt").read_text(), "x")
+        self.assertFalse(r.state["closed"])
+        self.assertTrue(Path(r.state["record"]).is_file())
+        self.assertFalse(self.out.exists())
+
+    def test_failures_never_look_clean(self):
+        extra = {"path": {"type": "path", "path": "/somewhere"}, "access": "write"}
+        cases = [
+            ("limits_not_enforced", {"FAKE_FLIP": "connect"}, {}, {}),
+            ("mcp_unreadable", {"FAKE_MCP": "broken"}, {}, {}),
+            ("limits_differ", {}, {"add": [extra]}, {}),
+            ("limits_differ", {}, {"network": "enabled"}, {}),
+            ("limits_differ", {}, {"set": {"approval_policy": "on-request"}}, {}),
+            ("no_record", {}, "none", {}),
+            ("launch_failed", {}, {}, {"FAKE_RUN": "error"}),
+            ("launch_failed", {}, {}, {"FAKE_RUN": "garbage"}),
+        ]
+        for reason, codex, context, env in cases:
+            with self.subTest(reason, codex=codex, context=context, env=env):
+                self.fake_codex(**codex)
+                self.put(self.out, self.STALE)
+                runs = len(self.hc_calls("run"))
+                with mock.patch.dict(os.environ, {"FAKE_CONTEXT": json.dumps(context), **env}):
+                    r = self.start()
+                self.assert_failed(r, reason)
+                self.assertEqual((r.state["failed"], r.state["closed"], self.left()), (reason, True, []))
+                self.assertEqual(len(self.hc_calls("run")) - runs, 0 if codex else 1)
+
+    def test_nothing_starts_without_what_it_needs(self):
+        blank, broken = self.put(self.top / "blank", " \n"), self.top / "broken"
+        broken.write_bytes(b"\xff")
+        for reason, code, changes, env in (
+                ("kill_switch", 3, {}, {"DEVBREW_QUALITY_GATES_DISABLE_CODEX": "1"}),
+                ("auth_missing", 3, {}, {"CODEX_HOME": str(self.top)}),
+                ("copy_failed", 1, {"commit": "없는커밋"}, {}),
+                ("bad_session", 1, {"session": "../x"}, {}),
+                ("prompt_unreadable", 1, {"prompt": self.top / "none"}, {}),
+                ("prompt_unreadable", 1, {"prompt": blank}, {}),
+                ("prompt_unreadable", 1, {"prompt": broken}, {})):
+            with self.subTest(reason, changes=changes), mock.patch.dict(os.environ, env):
+                self.put(self.out, self.STALE)
+                self.assert_failed(self.start(**changes), reason, code)
+        self.put(self.out, self.STALE)
+        self.assert_failed(self.start(**{"run-dir": self.prompt / "x"}), "unexpected_error")
+        self.assertEqual((self.hc_calls("run"), self.left()), ([], []))
+        (self.bin / "hc").unlink()
+        self.put(self.out, self.STALE)
+        self.assert_failed(self.start(), "hc_missing", 3)
+
+    def test_being_stopped_leaves_nothing_behind(self):
+        self.put(self.out, self.STALE)
+        argv = [sys.executable, self.cr.__file__, "start", "--commit", "HEAD", "--prompt", str(self.prompt),
+                "--run-dir", str(self.run_dir), "--out", str(self.out), "--session", "sess-1234"]
+        with mock.patch.dict(os.environ, {"FAKE_CONTEXT": '"none"'}):
+            proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(proc.communicate)
+        self.addCleanup(proc.kill)
+        limit = time.monotonic() + 30
+        while not self.hc_calls("run") and time.monotonic() < limit:
+            time.sleep(0.1)
+        time.sleep(0.5)
+        proc.terminate()
+        out = proc.communicate(timeout=30)[0].decode("utf-8")
+        state = json.loads(next(self.run_dir.glob("run-*.json")).read_text(encoding="utf-8"))
+        self.assertEqual((proc.returncode, out.splitlines()[-1]), (1, "codex-review: FAILED interrupted"))
+        self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)
+        self.assertEqual((state["closed"], os.path.exists(state["tmp"]), self.left()), (True, False, []))
+
+    def test_skip_starts_nothing_and_is_not_a_clean_result(self):
+        self.put(self.out, self.STALE)
+        why = '작은 일: "나누지 않음" # \x7f\u2028 😀'
+        r = self.start("--skip", why)
+        self.assertEqual((r.code, r.last), (3, "codex-review: SKIPPED"))
+        meta = doc_of(self.out)["meta"]
+        self.assertIs(meta["codex_failed"], True)
+        self.assertTrue(meta["reason"].startswith('작은 일: "나누지 않음" #') and meta["reason"].endswith("😀"), meta)
+        self.assertEqual((self.hc_calls(), self.left()), ([], []))
+
+    def test_downstream_reads_the_failure(self):
+        scripts, state, doc = REPO / "plugins/spec-distill/scripts", self.top / "state", self.put(self.top / "d.md", "# a\n\nx\n")
+        profile = REPO / "plugins/spec-distill/references/docreview-profiles/design-doc.md"
+        state.mkdir()
+
+        def told(*words):
+            done = subprocess.run([sys.executable] + [str(w) for w in words], env=self.outer_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            return yaml.safe_load(done.stdout.decode("utf-8"))
+        told(scripts / "docreview_state.py", "init", "--state-dir", state, "--doc", doc, "--profile", profile)
+        self.assertEqual(told(scripts / "docreview_state.py", "begin-round", "--state-dir", state)["round"], 1)
+        with mock.patch.dict(os.environ, {"FAKE_CONTEXT": '"none"'}):
+            self.assert_failed(self.start(), "no_record")
+        read = told(scripts / "docreview_route.py", "prepare-recritic", "--state-dir", state, "--critic", self.top / "none", "--codex", self.out)
+        self.assertEqual((read["degrade"]["codex_absent"], read["degrade"]["codex_reason"]), (True, "no_record"))
+        read = told(REPO / "plugins/quality-gates/scripts/synthesize_artifact_findings.py", "--phase", "key", "--findings", self.out)
+        self.assertEqual(read["sources_failed"], 1)
+
+    def test_previous_list_is_emptied(self):
+        self.put(self.out, self.STALE)
+        self.assertEqual(self.start().code, 0)
+        self.assertFalse(self.out.exists())
+        self.put(self.out, self.STALE)
+        self.run_dir.chmod(0o500)
+        self.addCleanup(self.run_dir.chmod, 0o755)
+        self.assert_failed(self.start(), "out_not_cleared")
+        self.assertEqual(len(self.hc_calls("run")), 1)
+
+
+class Records(StartBase):
+    def setUp(self):
+        super().setUp()
+        self.run_ = self.make_run(started_at=time.time() - 5)
+        entry = lambda access, path: {"access": access, "path": {"type": "path", "path": path}}
+        self.context = {"active_permission_profile": {"id": self.run_.permission}, "approval_policy": "never", "permission_profile": {
+            "type": "managed", "network": "restricted", "file_system": {"type": "restricted", "entries": [
+                entry("deny", cr._always_denied(self.run_)), entry("write", self.run_.tmp), entry("write", self.run_.copy),
+                {"access": "read", "path": {"type": "special", "value": {"kind": "root"}}}]}}}
+
+    def record(self, name, age=0.0, context=None, **meta):
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S.123Z", time.gmtime(time.time() - age))
+        meta = {"cwd": self.run_.copy, "source": "cli", "timestamp": stamp, **meta}
+        lines = [{"type": "session_meta", "payload": meta}, {"type": "turn_context", "payload": context or self.context}]
+        return self.put(self.codex_home / "sessions/2026/12/24" / ("rollout-%s.jsonl" % name), "\n".join(map(json.dumps, lines)))
+
+    def test_other_records_are_ignored(self):
+        self.record("old", age=60)
+        self.record("elsewhere", cwd=str(self.work))
+        self.record("agent", source={"subagent": "review"})
+        self.record("name", context={**self.context, "active_permission_profile": {"id": "devbrew-00000000"}})
+        self.record("unnamed", context={**self.context, "active_permission_profile": None})
+        self.record("no-time", timestamp=None)
+        self.put(self.codex_home / "sessions/2026/12/24/rollout-broken.jsonl", '[]\n{"type": 3}\nnot json')
+        self.assertIsNone(cr.find_record(self.run_, self.codex_home))
+        mine = self.record("mine")
+        self.assertEqual(cr.find_record(self.run_, self.codex_home), mine)
+
+    def test_limits_applied(self):
+        def changed(edit, run=self.run_):
+            context = json.loads(json.dumps(self.context))
+            edit(context, context["permission_profile"], context["permission_profile"]["file_system"]["entries"])
+            return cr.limits_applied(context, run)
+        self.assertIs(changed(lambda c, p, e: None), True)
+        read_only = self.make_run(read_only=True, permission=self.run_.permission)
+        self.assertIs(changed(lambda c, p, e: None, read_only), False)
+        self.assertIs(changed(lambda c, p, e: e.__delitem__(slice(1, 3)), read_only), True)
+        for name, edit in {
+                "쓰기 하나 더": lambda c, p, e: e.append({"access": "write", "path": {"type": "path", "path": "/x"}}),
+                "모든 곳에 쓰기": lambda c, p, e: e.append({"access": "write", "path": {"type": "special", "value": {"kind": "root"}}}),
+                "모르는 권한": lambda c, p, e: e.append({"access": "full", "path": {"type": "path", "path": "/x"}}),
+                "임시 폴더 빠짐": lambda c, p, e: e.pop(1),
+                "늘 막는 경로 빠짐": lambda c, p, e: e.pop(0),
+                "늘 막는 경로가 읽기": lambda c, p, e: e[0].update(access="read"),
+                "다른 경로만 막음": lambda c, p, e: e[0]["path"].update(path="/x"),
+                "인터넷": lambda c, p, e: p.update(network="enabled"),
+                "인터넷 칸 없음": lambda c, p, e: p.pop("network"),
+                "승인": lambda c, p, e: c.update(approval_policy="on-request"),
+                "승인 칸 없음": lambda c, p, e: c.pop("approval_policy"),
+                "파일 제한 없음": lambda c, p, e: p["file_system"].update(type="unrestricted"),
+                "항목 없음": lambda c, p, e: p["file_system"].pop("entries"),
+                "권한 없음": lambda c, p, e: c.pop("permission_profile"),
+                "꼴이 다름": lambda c, p, e: e.append("x")}.items():
+            with self.subTest(name):
+                self.assertIs(changed(edit), False)
+
+    def test_glob_letters_in_the_run_dir(self):
+        run = self.make_run(raw=str(self.top / "r[1]*/raw-0a1b2c3d.md"))
+        entries = self.context["permission_profile"]["file_system"]["entries"]
+        escaped = str(self.top) + "/r[[]1][*]/.devbrew-denied-0a1b2c3d"
+        self.assertFalse(cr.limits_applied(self.context, run))
+        for pattern in (escaped, escaped + "/**"):   # codex 가 기록하는 꼴(2026-12-24, 0.177.3 에서 봄)
+            entries.append({"access": "deny", "path": {"type": "glob_pattern", "pattern": pattern}})
+        self.assertTrue(cr.limits_applied(self.context, run))
+
+
+class Leftovers(StartBase):
+    def test_next_start_closes_the_previous_run(self):
+        first = self.start().state
+        Path(first["tmp"], "shut").mkdir()
+        Path(first["tmp"], "shut/f").write_text("x")
+        Path(first["tmp"], "shut").chmod(0o500)   # 테스트가 남긴 읽기 전용 폴더
+        r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        old = json.loads((self.run_dir / ("run-%s.json" % first["run_id"])).read_text(encoding="utf-8"))
+        self.assertTrue(old["closed"])
+        new = r.state["run_id"]
+        self.assertEqual(self.left(), sorted(["codex-review-%s.window" % new, "devbrew-codex-" + new, "qg-codex-sess-123-" + new]))
+
+    def test_a_window_that_does_not_end_keeps_the_copy(self):
+        first = self.start().state
+        kept = self.left()
+        self.put(self.out, self.STALE)
+        with mock.patch.dict(os.environ, {"FAKE_STUCK": "1"}):
+            r = self.start()
+        self.assert_failed(r, "window_alive")
+        for place in (first["window"], first["copy"]):
+            self.assertIn(place, r.err)
+        self.assertEqual((self.left(), len(self.hc_calls("run"))), (kept, 1))
+
+    def test_a_run_that_never_got_a_window_can_be_closed(self):
+        state = self.start().state
+        (self.hc_dir / (state["window"] + ".window")).unlink()
+        self.assertEqual(self.start().code, 0)
+        self.assertFalse(os.path.exists(state["copy"]) or os.path.exists(state["tmp"]))
+
+    def other(self, session, **changes):
+        """다른 세션이 남긴, 이틀 된 실행의 상태 파일."""
+        with mock.patch.object(self, "run_dir", self.repo / ".claude/quality-gates" / session / "codex"):
+            state = self.start(session=session).state
+            state = {**state, "started_at": time.time() - 2 * 86400, **changes}
+            path = self.put(self.run_dir / ("run-%s.json" % state["run_id"]), json.dumps(state))
+        return state, path
+
+    def test_only_day_old_runs_of_others_are_closed(self):
+        old, path = self.other("old")
+        young, _ = self.other("young", started_at=time.time() - 3600)
+        self.assertEqual(self.start().code, 0)
+        self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])
+        left = " ".join(self.left())
+        self.assertNotIn(old["run_id"], left)
+        self.assertEqual(left.count(young["run_id"]), 3)
+
+    def test_a_hostile_state_file_touches_nothing(self):
+        victim = self.put(self.top / "victim/keep").parent
+        good, _ = self.other("good")
+        (self.hc_dir / "mywork.window").write_text("live")
+        lookalike = self.put(self.top / "x" / ("devbrew-codex-" + good["run_id"]) / "keep").parent
+        worktree = self.put(self.repo / ".claude/worktrees/mine/keep").parent
+        for i, changes in enumerate((
+                {"window": "mywork"}, {"copy": str(victim)}, {"copy": str(worktree)},
+                {"copy": "%s/.claude/worktrees/../../../victim" % self.repo}, {"tmp": str(victim)}, {"tmp": str(lookalike)},
+                {"tmp": good["tmp"] + "/../../victim"}, {"raw": str(victim / "raw.md")}, {"run_id": "00000000"},
+                {"closed": "no"}, {"started_at": "0"}, {"more": 1})):
+            folder = self.repo / (".claude/quality-gates/evil%d/codex" % i)
+            state = {**good, "raw": str(folder / ("raw-%s.md" % good["run_id"])), **changes}
+            self.put(folder / ("run-%s.json" % good["run_id"]), json.dumps(state))
+        for i, text in enumerate(("", "{", "[]", "null", "[" * 100000)):
+            self.put(self.repo / (".claude/quality-gates/torn%d/codex/run-%s.json" % (i, good["run_id"])), text)
+        self.assertEqual(self.start().code, 0)
+        for path in (victim, lookalike, worktree):
+            self.assertEqual([p.name for p in path.iterdir()], ["keep"])
+        touched = {c["argv"][-1] for c in self.hc_calls() if c["argv"][0] != "run"}
+        self.assertEqual(touched, {good["window"]})
+        self.assertEqual((self.hc_dir / "mywork.window").read_text(), "live")
+
+    def test_a_damaged_state_of_this_review_stops(self):
+        # 이 리뷰의 앞 실행을 읽지 못하면 그 창이 남았는지 알 수 없다
+        path = self.put(self.run_dir / "run-0a1b2c3d.json", "{")
+        r = self.start()
+        self.assert_failed(r, "state_unreadable")
+        self.assertIn(str(path), r.err)
+        self.assertEqual(self.hc_calls(), [])
 
 
 if __name__ == "__main__":
