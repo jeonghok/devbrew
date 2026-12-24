@@ -1113,10 +1113,11 @@ assert_contains "$(js "$T/f9.json" "r['unknown_reasons']")" "F9 미룸 표" "AC9
 # 변이(AC15) — 받는 곳 판정을 끄면 경고가 사라진다
 M3="$T/mut3"; mkdir -p "$M3"; cp "$S/section6.py" "$S/brief_body.py" "$S/check_bundle_coverage.py" "$S/roadmap_model.py" "$S/team_layout.py" "$S/repo_defaults.py" "$S/legacy_names.py" \
   "$S/conductor_state.py" "$S/gh_repo.py" "$S/state_path.py" "$S/ledger_marker.py" "$S/workflow_superpowers.py" \
-  "$S/team_status.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_check.py" "$S/team_files.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$M3/"
-sed 's/^            bad = \[item for item, _why, recv in rows if not receiver_ok(recv, known_ids)\]$/            bad = []/' "$RS" > "$M3/roadmap_status.py"
+  "$S/team_status.py" "$S/job_results.py" "$S/job_guard.py" "$S/team_check.py" "$S/team_files.py" "$S/branch_tip.py" "$S/human_lines.py" "$S/session_record.py" "$S/holder_history.py" "$M3/"
+sed 's/^            bad = \[h\["item"\] for h in report\["handoffs"\] if .*"받는 곳 없음")\]$/            bad = []/' "$RS" > "$M3/roadmap_status.py"
 cmp -s "$RS" "$M3/roadmap_status.py" && no "변이 적용 안 됨(받는 곳 판정)" || ok "변이 적용됨(받는 곳 판정)"
 (cd "$W" && python3 "$M3/roadmap_status.py" --json docs/rm8/roadmap.md > "$T/md8.json")
+assert_eq "$(stage "$T/md8.json" D8)" "머지됨" "변이 사본이 정상으로 돌아 D8 블록을 냈다 — 아래 「경고가 없다」 가 죽은 실행이 아니다"
 assert_not_contains "$(warns "$T/md8.json" D8)" "받는 곳 없는 미룸" "변이: 받는 곳 판정을 끄면 경고가 사라진다 — AC9 단언에 이빨이 있다"
 
 # ── 6c. 끝에서 끝(R3 Verification) — 묶음 → 설계문서(얕은 행 하나) → spec-review 진입 → 계획(AC 하나 빠짐)
@@ -1550,7 +1551,7 @@ assert_eq "$(js "$T/rm3c.json" "next(b['parallel'] for b in r['blocks'] if b['id
 # 지휘 기록 — 확인 줄이 있으면 확인됨, 받는 에픽이 머지됐으나 확인 전이면 처리됨, 읽을 수 없으면 셀 수 없음(rc 3)
 g checkout -q feature/k3
 g revert --no-edit HEAD >/dev/null  # 판정 머리 둘 커밋을 되돌린다(revert 에는 -q 가 없다)
-KEY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state as c; print(c.handoff_key("K2", "넘길 일"))' "$S")"
+KEY="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import conductor_state as c; print(c.handoff_key("K2", "docs/superpowers/specs/k2-design.md", "넘길 일"))' "$S")"
 printf '\n## 지휘 기록\n\n- 넘김 확인 · K2 · %s · 받았다\n' "$KEY" >> "$W/docs/superpowers/specs/k3-design.md"
 g add -- docs && g commit -qm "k3 지휘 기록"
 g checkout -q feature/k2
@@ -1571,6 +1572,83 @@ assert_eq "$(js "$T/rm3f.json" "[(h['receiver'], h['state'], h['basis']) for h i
 assert_contains "$(js "$T/rm3f.json" "' | '.join(r['unknown_reasons'])")" "K3 지휘 기록 읽기 불가" "검사 불가 사유에 올라온다"
 assert_eq "$(js "$T/rm3f.json" "[h['state'] for h in r['handoffs'] if h['receiver']!='K3']")" "['이슈', '처리됨']" "다른 받는 곳의 넘김은 그대로"
 assert_eq "$(js "$T/rm3f.json" "len(r['blocks'])")" "$(js "$T/rm3e.json" "len(r['blocks'])")" "다른 블록은 그대로 나온다"
+
+# 버림 · 새 에픽(single-spec-conductor AC9 · AC10 · AC12) — 답 줄이 있어야 받는 곳이고, 끝내기 관문이 같은 상태를 읽는다
+K2SPEC=docs/superpowers/specs/k2-design.md
+hstate() {  # hstate <json 파일> <항목> <식 — h 가 그 넘김 행>
+  js "$1" "next($3 for h in r['handoffs'] if h['item']=='$2')"
+}
+ledger() { (cd "$W" && python3 "$S/conductor_ledger.py" --root "$W" "$@"); }
+sub_file() {  # sub_file <레포 상대경로> <옛 글> <새 글> — 옛 글은 한 번만 있어야 한다(글의 \n 은 줄바꿈)
+  python3 -I -c 'import sys
+p, a, b = sys.argv[1], sys.argv[2].replace("\\n", "\n"), sys.argv[3].replace("\\n", "\n")
+s = open(p, encoding="utf-8").read(); assert s.count(a) == 1, (s.count(a), a)
+open(p, "w", encoding="utf-8").write(s.replace(a, b))' "$W/$1" "$2" "$3"
+}
+rm3_status() { g push -q origin main && g fetch -q origin && (cd "$W" && python3 "$RS" --json docs/rm3/roadmap.md > "$1"); }   # rm3_status <json 파일>
+g checkout -q feature/k3; g revert --no-edit HEAD >/dev/null   # 지휘 기록 머리 둘 커밋을 되돌린다
+g checkout -q feature/k2
+sub_file "$K2SPEC" '| 머지 일 | 이유 | M2 |\n' '| 머지 일 | 이유 | M2 |\n| 버릴 일 | 값이 작다 | 버림 |\n| 새로 할 일 | 이유 | 새 에픽 |\n'
+g add -- docs && g commit -qm "k2 버림 · 새 에픽"
+g checkout -q main; rm3_status "$T/rm3g.json"
+assert_eq "$(js "$T/rm3g.json" "[(h['item'], h['state']) for h in r['handoffs'][-2:]]")" "[('버릴 일', '받는 곳 없음'), ('새로 할 일', '받는 곳 없음')]" "답 줄이 없으면 버림 · 새 에픽은 받는 곳이 아니다"
+assert_contains "$(warns "$T/rm3g.json" K2)" "받는 곳 없는 미룸 2개: $K2SPEC — 버릴 일 · 새로 할 일" "답 줄 없는 버림 · 새 에픽은 받는 곳 없는 미룸으로 센다"
+g checkout -q feature/k2
+ledger defer-answer --spec "$W/$K2SPEC" --giver K2 --item "버릴 일" --to 버림 --date 2026-12-23 --choice "버린다" >/dev/null 2>&1; rc=$?
+ledger defer-answer --spec "$W/$K2SPEC" --giver K2 --item "새로 할 일" --to "새 에픽" --bundle "정리 묶음" --date 2026-12-23 --choice "새 에픽으로" >/dev/null 2>&1
+assert_eq "$rc:$?" "0:0" "defer-answer 로 답 줄 둘을 적는다"
+g add -- docs && g commit -qm "k2 답 줄"
+g checkout -q main; rm3_status "$T/rm3h.json"
+assert_eq "$(hstate "$T/rm3h.json" "버릴 일" "(h['state'], h['reason'], h['bundle'])")" "('버림', '값이 작다', None)" "답 줄이 있으면 버림이고 이유를 싣는다"
+assert_eq "$(hstate "$T/rm3h.json" "새로 할 일" "(h['state'], h['bundle'])")" "('새 에픽 기다림', '정리 묶음')" "답 줄이 있으면 새 에픽 기다림이고 묶음 이름을 싣는다"
+assert_not_contains "$(warns "$T/rm3h.json" K2)" "받는 곳 없는 미룸" "답 줄 있는 버림 · 새 에픽은 받는 곳 없는 미룸이 아니다"
+# unconfirmed_before — 준 에픽 · 받는 에픽이 둘 다 있어야 옛 처리됨이다
+sub_file docs/rm3/roadmap.md 'source_brief: docs/br/b.md\n' 'source_brief: docs/br/b.md\nunconfirmed_before: M2\n'
+g add -- docs && g commit -qm "rm3 받는 에픽만"; rm3_status "$T/rm3i.json"
+assert_eq "$(hstate "$T/rm3i.json" "머지 일" "(h['state'], h['old'])")" "('처리됨', False)" "받는 에픽만 unconfirmed_before 에 있으면 옛 처리됨이 아니다"
+M2SPEC=docs/superpowers/specs/m2-design.md   # M2 는 이미 머지됐다 — 설계문서가 없으면 finish-check 가 rc 3 이다
+spec_doc docs/rm3/M2.md "C1 · S1" > "$W/$M2SPEC"; g add -- docs && g commit -qm "m2 설계"
+sub_file docs/rm3/roadmap.md 'unconfirmed_before: M2\n' 'unconfirmed_before: K2, M2\n'
+g add -- docs && g commit -qm "rm3 둘 다"; rm3_status "$T/rm3j.json"
+assert_eq "$(hstate "$T/rm3j.json" "머지 일" "(h['state'], h['old'])")" "('처리됨', True)" "준 에픽 · 받는 에픽이 둘 다 있으면 옛 처리됨이다"
+# finish-check — 새 에픽이 남아 있으면 끝나지 않는다. 받은 에픽이 머지되고 확인 줄이 있으면 끝난다
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "1:finish-check: OPEN 1" "새 에픽 기다림이 남으면 finish-check 는 OPEN"
+assert_contains "$out" "새 에픽 기다림 · K2" "OPEN 의 줄이 남은 행을 보인다"
+pr_merge 31 feature/k2
+sub_file "$K2SPEC" '| 새로 할 일 | 이유 | 새 에픽 |' '| 새로 할 일 | 이유 | M2 |'
+ledger handoff-confirm --spec "$W/$M2SPEC" --giver K2 --giver-spec "$W/$K2SPEC" --item "새로 할 일" --basis "src/m2a.txt" >/dev/null 2>&1; rc=$?
+assert_eq "$rc" "0" "handoff-confirm 으로 받은 에픽의 설계문서에 확인 줄을 적는다"
+g add -- docs && g commit -qm "m2 넘김 확인"; rm3_status "$T/rm3k.json"
+assert_eq "$(hstate "$T/rm3k.json" "새로 할 일" "h['state']")" "확인됨" "확인 줄을 적은 행은 확인됨이다"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "0:finish-check: DONE" "남은 처리됨이 옛 쌍뿐이면 finish-check 는 DONE"
+assert_contains "$out" "버릴 일 · 값이 작다" "DONE 이 버린 항목과 이유를 보인다"
+# 머지된 에픽의 문서를 기본 브랜치에서 찾지 못하면 그 미룸 표를 읽지 못한 것이다 — 끝난 것으로 치지 않는다
+sub_file docs/rm3/roadmap.md '산출물: docs/research/o1.md\n' '산출물: docs/research/o1.md · docs/research/o2.md\n'
+g add -- docs && g commit -qm "o1 산출물 둘"; pr_merge 32 feature/o1; rm3_status "$T/rm3m.json"
+assert_eq "$(stage "$T/rm3m.json" O1):$(js "$T/rm3m.json" "r['unknown_reasons']")" "머지됨:[]" "픽스처: O1 은 머지됐고 상태 계산에는 읽지 못한 사유가 없다"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc" "3" "산출물 가운데 일부만 있으면 finish-check 는 UNKNOWN(rc 3)"
+assert_contains "$out" "docs/research/o2.md" "없는 산출물의 경로를 보인다"
+sub_file docs/rm3/roadmap.md ' · docs/research/o2.md\n' '\n'
+g add -- docs && g commit -qm "o1 산출물 하나"; rm3_status "$T/rm3m.json"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "0:finish-check: DONE" "산출물이 모두 있으면 finish-check 는 DONE"
+mkdir -p "$W/docs/archive"; g mv "$K2SPEC" docs/archive/k2-design.md; g commit -qm "k2 설계문서 옮김"; rm3_status "$T/rm3m.json"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc" "3" "머지된 에픽의 설계문서를 옮겨 찾지 못하면 finish-check 는 UNKNOWN(rc 3)"
+assert_contains "$out" "K2 의 설계문서" "설계문서를 찾지 못한 에픽을 보인다"
+g revert --no-edit HEAD >/dev/null
+# 준 에픽의 지휘 기록을 읽지 못하면 답 줄이 있는지 모른다 — 받는 곳 없음이 아니라 셀 수 없음이다
+printf '\n## 지휘 기록\n\n- 메모\n' >> "$W/$K2SPEC"
+g add -- docs && g commit -qm "k2 지휘 기록 머리 둘"; rm3_status "$T/rm3l.json"; rc=$?
+assert_eq "$rc:$(hstate "$T/rm3l.json" "버릴 일" "(h['state'], h['basis'])")" "3:('셀 수 없음', 'K2 지휘 기록 읽기 불가')" "준 에픽의 지휘 기록을 읽지 못하면 버림은 셀 수 없음이다"
+assert_eq "$(hstate "$T/rm3l.json" "새로 할 일" "h['state']")" "확인됨" "받는 에픽의 지휘 기록이 읽히는 행은 그대로다"
+assert_not_contains "$(warns "$T/rm3l.json" K2)" "받는 곳 없는 미룸" "셀 수 없는 행은 받는 곳 없는 미룸으로 세지 않는다"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc" "3" "지휘 기록을 읽지 못하면 finish-check 는 UNKNOWN(rc 3)"
+g revert --no-edit HEAD >/dev/null; g push -q origin main
 
 # ── 리더 수리 4 — 계획이 남은 에픽은 첫 계획 머지 뒤 「머지됨」이 아니다 ─────────────────────
 # 기본 브랜치 블록의 `브랜치:` 에는 계획 1 만 있고, 계획 2 의 브랜치는 자기 브랜치의 로드맵 사본에서만 블록에 자신을 더한다.

@@ -5,7 +5,7 @@
 
 ## [Unreleased]
 
-링크로 싣는 공용 문서 리뷰 엔진(`scripts/docreview_*.py` · `scripts/run_docreview_codex_reviewer.sh`)이 바뀌었다(spec-distill 13.12.0 과 같은 변경). 이 플러그인의 skill 은 이 엔진으로 리뷰를 돌리지 않으므로 `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 엔진 스크립트를 직접 부르는 때에 해당한다.
+링크로 싣는 공용 문서 리뷰 엔진(`scripts/docreview_*.py` · `scripts/run_docreview_codex_reviewer.sh`)이 바뀌었다(spec-distill 과 같은 변경). 이 플러그인의 skill 은 이 엔진으로 리뷰를 돌리지 않으므로 `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 엔진 스크립트를 직접 부르는 때에 해당한다.
 
 ### Changed
 - `docreview_state.py gate --render` 가 기한이 지나 막힌 결정에 그대로 두면 · 고치면 · 근거 · 자리를 함께 낸다. `--gate-file-result` 를 주면 결과 글 뒤에 전문 파일의 경로(쓰지 못했으면 그 사유) 한 줄을 낸다.
@@ -16,6 +16,17 @@
 - 지적 종류와 집계의 한국어 이름 — 결과 글에 원래 이름이 나온다(`ambiguity` · `rejected 1`).
 - 참고 목록의 요약 자르기 — 요약을 전부 낸다.
 - 문서 리뷰 codex 프롬프트의 쉬운 말 지시 — 근거를 문서 원문 그대로 인용하라는 규칙은 남는다.
+
+## [19.15.1] — 2026-12-25
+
+### Fixed
+- **예제를 만드는 스크립트를 테스트로 돌리지 않는다** — 가장 가까운 `tests` · `test` 폴더보다 안쪽의 `fixtures` · `spike` 에 든 실행 가능한 `.sh` 는 이름이 테스트 꼴(`test_*` · `*_test.sh` · `*.test.sh` · `*.spec.sh`)일 때만 테스트로 맡는다. 전에는 `make-repo.sh` 같은 도구를 인자 없이 돌려, 실패를 새로 깨진 테스트로 셌다. 이제 그 파일이 바뀌면 위 테스트 폴더의 테스트를 돌린다. 그 폴더들의 테스트 이름이 위 꼴이 아니면 더는 돌지 않는다 — 이름을 맞추면 전처럼 돈다. (#512)
+- **JS 테스트를 파일 이름으로만 가른다** — 폴더 이름에 `.spec.` 이 들면 그 안의 파일까지 Jest · Vitest 테스트로 맡았다. (#512)
+
+## [19.15.0] — 2026-12-24
+
+### Changed
+- 함께 싣는 공유 스크립트 `roadmap_model.py` · `repo_defaults.py` 가 바뀌었다(spec-distill 의 미룸 규칙). quality-gates 의 동작은 그대로다.
 
 ## [19.14.0] — 2026-12-24
 

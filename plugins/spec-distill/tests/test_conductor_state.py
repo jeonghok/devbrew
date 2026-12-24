@@ -373,16 +373,16 @@ class Handoffs(unittest.TestCase):
     def test_five_states(self):
         rows = [("항목 가 · 나", "이유", "R2"), ("항목 둘", "이유", "R3"), ("항목 셋", "이유", "R4"),
                 ("항목 넷", "이유", "#7"), ("항목 다섯", "이유", "없음")]
-        records = {"R3": cs.confirm_line("R1", "항목 둘", "AC 보고 AC4")}
+        records = {"R3": cs.confirm_line("R1", "s.md", "항목 둘", "AC 보고 AC4")}
         stages = {"R1": "구현 끝", "R2": "설계 중", "R3": "머지됨", "R4": "머지됨"}
         got = {r["item"]: r["state"] for r in cs.handoff_rows([("R1", "s.md", rows)], stages, records)}
         self.assertEqual(got, {"항목 가 · 나": "열림", "항목 둘": "확인됨", "항목 셋": "처리됨",
                                "항목 넷": "이슈", "항목 다섯": "받는 곳 없음"})
 
     def test_confirm_key_ignores_other_giver(self):
-        line = cs.confirm_line("R9", "항목", "근거")
-        self.assertIn(("R9", cs.handoff_key("R9", "항목")), cs.confirmed_keys(line))
-        self.assertNotIn(("R1", cs.handoff_key("R1", "항목")), cs.confirmed_keys(line))
+        line = cs.confirm_line("R9", "s.md", "항목", "근거")
+        self.assertIn(("R9", cs.handoff_key("R9", "s.md", "항목")), cs.confirmed_keys(line))
+        self.assertNotIn(("R1", cs.handoff_key("R1", "s.md", "항목")), cs.confirmed_keys(line))
 
 
 class DocSections(unittest.TestCase):

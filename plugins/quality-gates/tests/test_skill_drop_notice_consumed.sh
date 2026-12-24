@@ -39,12 +39,12 @@ printf 'findings:\n  - "CRITICAL: bare string finding"\n' > "$tmp/str.yaml"
 out_a="$(rf_synth "$tmp/a1" 2>/dev/null)"
 out_b="$(python3 "$SCRIPT" --findings "$tmp/str.yaml" 2>/dev/null)"
 
-if printf '%s' "$out_a" | grep -q 'dropped as malformed'; then
+if grep -q 'dropped as malformed' <<< "$out_a"; then
   ok "a1 — 승격 경로의 소실이 stdout 공지로 나온다"
 else
   no "a1 — 승격 경로의 소실이 stdout에 없다"; printf '%s\n' "$out_a" | sed 's/^/      /'
 fi
-if printf '%s' "$out_b" | grep -q 'dropped as malformed'; then
+if grep -q 'dropped as malformed' <<< "$out_b"; then
   ok "a2 — primary 리뷰어 경로의 소실도 같은 공지로 나온다"
 else
   no "a2 — primary 경로의 소실이 stdout에 없다"; printf '%s\n' "$out_b" | sed 's/^/      /'
@@ -82,7 +82,7 @@ else
   no "d0 — 지시부를 못 찾았다(${dlines}줄) — 앵커가 깨졌다, 아래 b1·c·d3 판정 무의미"
 fi
 
-if printf '%s' "$directive" | grep -q 'dropped as malformed'; then
+if grep -q 'dropped as malformed' <<< "$directive"; then
   ok "b1 — step 4.5가 drop 공지 문구를 소비한다"
 else
   no "b1 — step 4.5가 drop 공지를 읽지 않는다 (생산자만 고친 반쪽 수정)"
@@ -91,7 +91,7 @@ fi
 # 판정 자체를 `verdict:` 줄에 맡기고, SKILL은 그 판정이 not-clean일 때
 # 뜨는 마커(`clean이 아니다`)를 그대로 보이라고만 지시한다 — 그래서
 # window에서 찾는 리터럴도 같이 바뀐다.
-if printf '%s' "$window" | grep -qF 'clean이 아니다'; then
+if grep -qF 'clean이 아니다' <<< "$window"; then
   ok "b2 — drop이 있으면 clean이 아니라는 마커를 그대로 보이라는 지시가 있다"
 else
   no "b2 — drop이 있어도 clean이 아니라는 표시 없이 넘어갈 수 있다"
@@ -102,7 +102,7 @@ fi
 # b1 과 같은 이유로 `$directive` 로 좁힌다 — `$window` 였으면 위 decoy 인용이
 # 이 검사도 만족시킨다.
 producer_phrase="$(printf '%s' "$out_b" | grep -o 'dropped as malformed' | head -1)"
-if [ -n "$producer_phrase" ] && printf '%s' "$directive" | grep -qF "$producer_phrase"; then
+if [ -n "$producer_phrase" ] && grep -qF "$producer_phrase" <<< "$directive"; then
   ok "c — 생산자가 내는 문구와 소비자가 찾는 문구가 동일하다"
 else
   no "c — 생산자/소비자 문구 불일치 (producer='${producer_phrase:-<none>}')"
@@ -118,7 +118,7 @@ MARKER='**이 실행은 clean이 아니다**'
 
 # d1 — 두 번째 통지(주 입력 사망)가 그 마커를 실제로 단다.
 out_c="$(python3 "$SCRIPT" --findings "$tmp/never-created.yaml" 2>/dev/null)"
-if printf '%s' "$out_c" | grep -qF "$MARKER"; then
+if grep -qF "$MARKER" <<< "$out_c"; then
   ok "d1 — degrade 통지가 공유 마커를 단다"
 else
   no "d1 — degrade 통지에 공유 마커가 없다"; printf '%s\n' "$out_c" | sed 's/^/      /'
@@ -126,7 +126,7 @@ fi
 
 # d2 — 첫 통지도 **같은** 마커를 단다. 이것이 없으면 «공유»가 성립하지 않고
 #      마커 키잉은 두 번째 통지만 잡는 또 하나의 열거가 된다.
-if printf '%s' "$out_b" | grep -qF "$MARKER"; then
+if grep -qF "$MARKER" <<< "$out_b"; then
   ok "d2 — drop 통지도 같은 마커를 단다 (마커가 실제로 공유된다)"
 else
   no "d2 — 두 통지가 마커를 공유하지 않는다 — 마커 키잉이 성립하지 않는다"
@@ -142,7 +142,7 @@ fi
 # 위 (b) 에서 이미 계산했고 그 앵커 유효성(d0)도 그 자리에서 이미
 # 보고했다(수정 라운드 2, m4 — 진단 순서를 계산 순서와 맞춘다) — 다시
 # 도출하지도, 다시 보고하지도 않는다.
-if printf '%s' "$directive" | grep -qF "$MARKER"; then
+if grep -qF "$MARKER" <<< "$directive"; then
   ok "d3 — step 4.5 지시부가 공유 마커를 그대로 보이라고 지시한다"
 else
   no "d3 — 지시부가 마커를 노출하지 않는다"
@@ -151,7 +151,7 @@ fi
 # d4 — 양성 짝. 통지가 없는 정상 clean 실행에는 마커가 **없어야** 한다.
 #      이걸 안 재면 「항상 not-clean」으로 만들어도 d1~d3 가 통과한다.
 out_clean="$(python3 "$SCRIPT" --findings "$tmp/empty.yaml" 2>/dev/null)"
-if printf '%s' "$out_clean" | grep -qF "$MARKER"; then
+if grep -qF "$MARKER" <<< "$out_clean"; then
   no "d4 — 정상 clean 출력에 마커가 있다 — 마커가 아무 때나 켜지면 판정 키가 아니다"
   printf '%s\n' "$out_clean" | sed 's/^/      /'
 else
@@ -162,7 +162,7 @@ fi
 #      (c) 와 같은 논거: 둘을 따로 고정하면 한쪽만 바꿔도 양쪽 GREEN 인 채로
 #      seam 이 다시 열린다.
 marker_emitted="$(printf '%s' "$out_c" | grep -oF "$MARKER" | head -1)"
-if [ -n "$marker_emitted" ] && printf '%s' "$directive" | grep -qF "$marker_emitted"; then
+if [ -n "$marker_emitted" ] && grep -qF "$marker_emitted" <<< "$directive"; then
   ok "d5 — 생산자 마커와 소비자 마커가 바이트 동일하다"
 else
   no "d5 — 마커 불일치 (emitted='${marker_emitted:-<none>}')"

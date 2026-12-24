@@ -7,7 +7,8 @@
   check_bundle_coverage.py --plan <설계문서> <계획> [--acs <AC 목록>] [--json]        계획의 task 절에 없는 AC — 0 · 1 · 3
   check_bundle_coverage.py --impl <설계문서> <보고 파일> [--acs <AC 목록>] [--json]   구현 보고의 미룸 · 빠짐 — 0 · 1(경고) · 3
 `--acs` 는 그 AC 만 대조한다(`AC1~AC14 · AC39` 꼴). `--impl` 은 설계문서 frontmatter `roadmap:` 의 로드맵에서
-받는 곳 규칙(로드맵의 에픽 · `#<n>`)을 쓴다.
+받는 곳 규칙(로드맵의 에픽 · `#<n>` · `새 에픽` · 답 줄 있는 `버림`)을 쓴다. `roadmap:` 이 없으면 `#<n>` 만 받는 곳이고,
+team 형식의 로드맵이면 `새 에픽` · `버림` 은 받는 곳이 아니다.
 종료 코드 — 리뷰 전에 막을 것만 말한다: 0 빠진 번호 없음 · 1 빠진 번호 있음 · 2 사용법 오류 ·
 3 검사 불가(`ids:` 없음 · 표 깨짐 · `## 번호 대조` 절 없음 · 파일이나 brief · audit 을 못 읽음 · 내부 오류).
 얕은 답 · 받드는 에픽 없는 발화 · 셀 수 없음(로드맵을 못 읽음)은 종료 코드를 바꾸지 않는다 — 첫 줄의 개수와
@@ -41,8 +42,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from repo_defaults import SettingsError, resolve  # noqa: E402
 from roadmap_model import (  # noqa: E402,F401 — 이 이름들은 이 모듈의 공개 표면이기도 하다
-    FormatError, PREFIX_ORDER, SEP_CELL_RE, SEP_RE, TOKEN_RE, brief_universe, bundle_ids,
-    collect_assigned, frontmatter, id_sort_key, parse_ids, parse_roadmap, receiver_ok, section_body, unquote)
+    FormatError, PREFIX_ORDER, RECEIVER_DROP, RECEIVER_NEW, RECORD_HEADING, SEP_CELL_RE, SEP_RE, TOKEN_RE, answered,
+    brief_universe, bundle_ids, collect_assigned, frontmatter, id_sort_key, parse_ids, parse_roadmap, receiver_ok,
+    section_body, section_lines, unquote)
 from workflow_superpowers import task_text  # noqa: E402
 import legacy_names  # noqa: E402
 import team_files  # noqa: E402
@@ -720,7 +722,31 @@ def _impl_unchecked(reason: str) -> dict:
             "receiver_rule": None, "scoped": False, "omitted": 0, "reason": reason}
 
 
-def check_impl(spec_text: str, report_text: str, only=None, epic_ids=None, receiver_problem=None) -> dict:
+def _without_receiver(spec_text: str, deferred: list, epic_ids, problem, spec_rel) -> tuple:
+    """(받는 곳 없는 항목들, 받는 곳 규칙 줄, 검사 불가 사유들). epic_ids 가 None 이고 problem 도 없으면 로드맵 없는 문서다.
+    spec_rel(로드맵을 찾은 레포 기준 설계문서 경로)은 옛 형식 로드맵일 때만 준다 — 없으면 `새 에픽` · `버림` 은 받는 곳이 아니다."""
+    def left(*passed):
+        return [item for item, _why, recv in deferred if recv not in passed and not receiver_ok(recv, epic_ids or frozenset())]
+
+    if problem:   # 로드맵에 무엇이 있는지 모른다 — 「없음」 말고는 받는 곳 없음으로 단정하지 않는다
+        return ([item for item, _why, recv in deferred if recv == "없음"],
+                "로드맵을 읽지 못함 — 「없음」만 받는 곳 없음으로 센다", [problem])
+    if epic_ids is None:
+        return left(), "로드맵 없음 — #<번호> 만 받는 곳으로 센다", []
+    if spec_rel is None:
+        return left(), "로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다", []
+    rule = "로드맵의 에픽 · #<번호> · 새 에픽 · 답 줄 있는 버림 — 작업 트리의 로드맵으로 쟀다"
+    dropped = [item for item, _why, recv in deferred if recv == RECEIVER_DROP]
+    try:
+        record = "\n".join(section_lines(spec_text, RECORD_HEADING) or []) if dropped else ""
+    except FormatError as exc:   # 답 줄이 있는지 모른다 — 버림 행을 받는 곳 없음으로 단정하지 않는다
+        return left(RECEIVER_NEW, RECEIVER_DROP), rule, ["지휘 기록을 읽지 못했다: %s" % exc]
+    items = [item for item, _why, _recv in deferred]   # 답은 글자가 같은 항목이 하나뿐일 때만 붙는다 — 항목 글로 걸러도 된다
+    settled = [item for item in dropped if answered(epic_ids, spec_rel, item, items, record, RECEIVER_DROP)]
+    return [item for item in left(RECEIVER_NEW) if item not in settled], rule, []
+
+
+def check_impl(spec_text: str, report_text: str, only=None, epic_ids=None, receiver_problem=None, spec_rel=None) -> dict:
     try:
         all_acs = _acs_or_error(spec_text)
         report = parse_report(report_text)
@@ -734,12 +760,7 @@ def check_impl(spec_text: str, report_text: str, only=None, epic_ids=None, recei
         return _impl_unchecked(why)
     listed = {"AC" + m.group(1) for item, _why, _recv in deferred for m in AC_TOKEN_RE.finditer(item)}
     judged = [a for a in acs if a in report]
-    if epic_ids is not None:
-        no_receiver = [item for item, _why, recv in deferred if not receiver_ok(recv, epic_ids)]
-        rule = "로드맵의 에픽 또는 PR 번호(#숫자) — 작업 트리의 로드맵으로 쟀다"
-    else:
-        no_receiver = [item for item, _why, recv in deferred if recv == "없음"]
-        rule = "로드맵 없음 — 「없음」만 받는 곳 없음으로 센다"
+    no_receiver, rule, unknown = _without_receiver(spec_text, deferred, epic_ids, receiver_problem, spec_rel)
     return {
         "status": 0, "reason": None, "ac_count": len(acs), "receiver_rule": rule,
         "scoped": only is not None, "omitted": len(all_acs) - len(acs),
@@ -747,7 +768,7 @@ def check_impl(spec_text: str, report_text: str, only=None, epic_ids=None, recei
         "unlisted": ["%s(%s)" % (a, report[a][0]) for a in judged
                      if report[a][0] != "구현됨" and a not in listed],
         "no_receiver": no_receiver,
-        "receiver_unknown": [receiver_problem] if receiver_problem else [],
+        "receiver_unknown": unknown,
         "dropped": ["%s: %s" % (a, report[a][1]) for a in judged if report[a][0] == "빠짐"],
         "unknown_acs": sorted((a for a in report if a not in all_acs), key=lambda a: int(a[2:])),
         "counts": {v: sum(1 for a in judged if report[a][0] == v) for v in VERDICTS},
@@ -760,22 +781,24 @@ IMPL_GROUPS = (("보고에 없는 AC", "unreported"), ("미룸 표에 없는 미
 
 
 def receiver_ids(spec_path: str, spec_text: str):
-    """(로드맵 에픽 번호 집합, 사유). 설계문서에 `roadmap:` 이 없으면 (None, None) — 로드맵 없는 설계다.
+    """(로드맵 에픽 번호 집합, 사유, 그 레포 기준 설계문서 경로). 설계문서에 `roadmap:` 이 없으면 셋 다 None — 로드맵 없는
+    설계다. 경로는 옛 형식 로드맵에만 준다 — team 형식에서는 `새 에픽` · `버림` 이 받는 곳이 아니다.
     로드맵 머리말 `layout` 이 모르는 값이면 team_layout.UnknownLayout 을 던진다 — 옛 형식 규칙으로 읽지 않는다."""
     rel = unquote(frontmatter(spec_text).get("roadmap", ""))
     if not rel:
-        return None, None
+        return None, None, None
     repo = find_repo(spec_path, rel)
     if repo is None:
-        return None, "로드맵을 찾지 못했다: %s" % rel
+        return None, "로드맵을 찾지 못했다: %s" % rel, None
     text = repo.read(rel)
     if text is None:
-        return None, "로드맵을 못 읽었다: %s" % rel
+        return None, "로드맵을 못 읽었다: %s" % rel, None
     meta, blocks, _records, _risk, errors = parse_roadmap(text)
-    team_layout.layout_of(meta)
+    team = team_layout.layout_of(meta) == team_layout.LAYOUT_TEAM
     if errors:
-        return None, "로드맵 형식이 깨졌다: %s" % errors[0]
-    return {b["id"] for b in blocks}, None
+        return None, "로드맵 형식이 깨졌다: %s" % errors[0], None
+    spec_rel = Path(os.path.relpath(os.path.realpath(spec_path), os.path.realpath(repo.root))).as_posix()
+    return {b["id"] for b in blocks}, None, None if team else spec_rel
 
 
 def _impl_status(r: dict) -> dict:
@@ -944,11 +967,11 @@ def main(argv=None) -> int:
     elif args.impl:
         def impl(spec_text, report_text):
             try:
-                ids, problem = receiver_ids(args.first, spec_text)
+                ids, problem, spec_rel = receiver_ids(args.first, spec_text)
             except team_layout.UnknownLayout as exc:
                 return _impl_unchecked(unknown_layout(unquote(frontmatter(spec_text).get("roadmap", "")), exc.value))
             body, notices = report_body(report_text, os.path.basename(args.second))
-            r = check_impl(spec_text, body, only, ids, problem)
+            r = check_impl(spec_text, body, only, ids, problem, spec_rel)
             if notices is not None:   # 결과 파일만 있는 칸
                 r["notices"] = notices
             return r

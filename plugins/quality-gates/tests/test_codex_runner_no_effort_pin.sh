@@ -88,7 +88,7 @@ stray=""
 if [[ "${#scan_roots[@]}" -gt 0 ]]; then
   stray="$(grep -rlSE "$KEY" "${scan_roots[@]}" 2>/dev/null \
            | while IFS= read -r f; do
-               grep -vE '^[[:space:]]*#' "$f" | grep -E "$KEY" | grep -qE "$FLAG" && echo "$f"
+               hits="$(grep -vE '^[[:space:]]*#' "$f" | grep -E "$KEY")" && grep -qE "$FLAG" <<< "$hits" && echo "$f"
              done)"
 fi
 if [[ -z "$stray" ]]; then
@@ -126,9 +126,9 @@ sandbox_seen=0
 if [[ "${#scan_roots[@]}" -gt 0 ]]; then
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
-    grep -vE '^[[:space:]]*#' "$f" | grep -qE "$INVOKE" || continue
+    code="$(grep -vE '^[[:space:]]*#' "$f")" && grep -qE "$INVOKE" <<< "$code" || continue
     sandbox_seen=$((sandbox_seen+1))
-    _invocation_block "$f" | grep -qE '(^|[[:space:]])-s[[:space:]]+read-only' \
+    inv="$(_invocation_block "$f")" && grep -qE '(^|[[:space:]])-s[[:space:]]+read-only' <<< "$inv" \
       || missing_sandbox="$missing_sandbox $f"
   done < <(grep -rlSE "$INVOKE" "${scan_roots[@]}" 2>/dev/null)
 fi
@@ -150,9 +150,10 @@ fi
 for r in run_codex_reviewer run_artifact_codex_reviewer run_docreview_codex_reviewer; do
   RUN="$ROOT/scripts/$r.sh"
   if [[ ! -f "$RUN" ]]; then no "$r.sh 부재"; continue; fi
-  _invocation_block "$RUN" | grep -qE '(^|[[:space:]])-C[[:space:]]' \
+  inv="$(_invocation_block "$RUN")" || inv=""
+  grep -qE '(^|[[:space:]])-C[[:space:]]' <<< "$inv" \
     && ok "$r: -C 작업디렉토리 핀 존속 (invocation)" || no "$r: -C 사라짐"
-  _invocation_block "$RUN" | grep -qE '(^|[[:space:]])--json' \
+  grep -qE '(^|[[:space:]])--json' <<< "$inv" \
     && ok "$r: --json 파싱 계약 존속 (invocation)" || no "$r: --json 사라짐"
 done
 finish
