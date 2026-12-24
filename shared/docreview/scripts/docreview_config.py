@@ -1,4 +1,4 @@
-"""docreview_config.py — 엔진 값(탐지 수 · 재리뷰 상한 · 조언 줄 수 · 요약 폭 · 질문 기준 길이)을 한 곳에서 푼다 (leaf 모듈).
+"""docreview_config.py — 엔진 값(탐지 수 · 재리뷰 상한 · 조언 줄 수)을 한 곳에서 푼다 (leaf 모듈).
 
 순서는 기본 < 프로필 < 진입 < 환경 — 뒤가 이긴다. 진입 선언은 탐지 수에만 있다(`begin-round --detectors`).
 값이 정수가 아니거나 허용 범위 밖이면 `ConfigInvalid` — 부르는 쪽이 라운드를 시작하지 않는다.
@@ -10,12 +10,12 @@ from __future__ import annotations
 import re
 import unicodedata
 
-DEFAULTS = {"detectors": 1, "rereview_cap": 2, "render_cap": 8, "summary_width": 60}
+DEFAULTS = {"detectors": 1, "rereview_cap": 2, "render_cap": 8}
 ENV = {"detectors": "DEVBREW_DOCREVIEW_DETECTORS", "rereview_cap": "DEVBREW_DOCREVIEW_REREVIEW_CAP",
-       "render_cap": "DEVBREW_DOCREVIEW_RENDER_CAP", "summary_width": "DEVBREW_DOCREVIEW_SUMMARY_WIDTH"}
-MINIMUM = {"detectors": 1, "rereview_cap": 0, "render_cap": 1, "summary_width": 1}
-MAXIMUM = {"detectors": 6, "rereview_cap": 10, "render_cap": 100, "summary_width": 500}
-PROFILE_KEYS = ("rereview_cap", "render_cap", "summary_width")   # `detectors` 는 필수 필드라 따로 있다
+       "render_cap": "DEVBREW_DOCREVIEW_RENDER_CAP"}
+MINIMUM = {"detectors": 1, "rereview_cap": 0, "render_cap": 1}
+MAXIMUM = {"detectors": 6, "rereview_cap": 10, "render_cap": 100}
+PROFILE_KEYS = ("rereview_cap", "render_cap")   # `detectors` 는 필수 필드라 따로 있다
 
 
 def allowed_range(name) -> str:
@@ -63,43 +63,19 @@ def resolve(prof, entry, env) -> dict:
     return out
 
 
-# 질문 설명의 기준 길이 — 질문 재료(`ask-material`)만 읽는다. 라운드 설정(원장의 `config`)에 넣지 않는다:
-# 넣으면 게이트 둘째 줄과 원장 · JSON 이 바뀐다. 환경 변수 하나뿐이고 프로필 필드 · 진입 값이 없다.
-ASK_WIDTH_DEFAULT = 110
-ASK_WIDTH_ENV = "DEVBREW_DOCREVIEW_ASK_WIDTH"
-ASK_WIDTH_MIN, ASK_WIDTH_MAX = 20, 500
-
-
-def ask_width_range() -> str:
-    return "%d~%d" % (ASK_WIDTH_MIN, ASK_WIDTH_MAX)
-
-
-def ask_width(env) -> int:
-    """환경의 기준 길이 — 없거나 빈 글이면 기본값. ASCII 숫자가 아니거나 범위 밖이면 `ConfigInvalid`."""
-    raw = env.get(ASK_WIDTH_ENV)
-    if raw is None or raw == "":
-        return ASK_WIDTH_DEFAULT
-    if not isinstance(raw, str) or not _ENV_INT.fullmatch(raw):
-        raise ConfigInvalid("ask_width", raw, "환경 " + ASK_WIDTH_ENV)
-    v = int(raw, 10)
-    if v < ASK_WIDTH_MIN or v > ASK_WIDTH_MAX:
-        raise ConfigInvalid("ask_width", raw, "환경 " + ASK_WIDTH_ENV)
-    return v
-
-
 def _pick(cfg, k):
     return (cfg or {}).get(k) or {"value": DEFAULTS[k], "source": "기본"}   # 옛 원장은 config 가 없다 — 기본값으로 읽는다
 
 
 def config_line(cfg) -> str:
-    """게이트 둘째 줄의 꼬리 — 탐지 수 · 조언 줄 수 · 요약 폭과 각 출처. 재리뷰 상한은 앞 마디가 직접 낸다."""
-    d, r, w = _pick(cfg, "detectors"), _pick(cfg, "render_cap"), _pick(cfg, "summary_width")
-    return "탐지 리뷰어 %d명(%s) · 참고 목록 %d줄(%s) · 요약 %d자(%s)" % (
-        d["value"], d["source"], r["value"], r["source"], w["value"], w["source"])
+    """게이트 둘째 줄의 꼬리 — 탐지 수 · 조언 줄 수와 각 출처. 재리뷰 상한은 앞 마디가 직접 낸다."""
+    d, r = _pick(cfg, "detectors"), _pick(cfg, "render_cap")
+    return "탐지 리뷰어 %d명(%s) · 참고 목록 %d줄(%s)" % (d["value"], d["source"], r["value"], r["source"])
 
-def advice_note(cap, cap_src, width, width_src) -> str:
-    """조언 표시 머리 줄의 꼬리 — 실제로 쓴 줄 수 · 요약 폭과 출처."""
-    return "참고 목록 %d줄(%s) · 요약 %d자(%s)" % (cap, cap_src, width, width_src)
+
+def advice_note(cap, cap_src) -> str:
+    """조언 표시 머리 줄의 꼬리 — 실제로 쓴 줄 수와 출처."""
+    return "참고 목록 %d줄(%s)" % (cap, cap_src)
 
 
 _BREAKS = re.compile("[\\n\\r\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029]")

@@ -92,8 +92,7 @@ docreview:
         - 고친다(채택)
         - 그대로 둔다(기각)
         - 나중에 정한다(보류)
-        impact: '#3-non-goals (범위가 넓어지거나 좁아짐) · 인용 0 섹션'
-        category_unglossed: null
+        impact: '#3-non-goals (scope) · 인용 0 섹션'
         auto: false
       state: null
       promotion: null
@@ -175,8 +174,7 @@ docreview:
         - 고친다(채택)
         - 그대로 둔다(기각)
         - 나중에 정한다(보류)
-        impact: '#12-files-to-modify (TBD·빈 절) · 인용 1 섹션'
-        category_unglossed: null
+        impact: '#12-files-to-modify (placeholder) · 인용 1 섹션'
         auto: false
       state: null
       promotion: null
@@ -233,8 +231,7 @@ docreview:
         - 고친다(채택)
         - 그대로 둔다(기각)
         - 나중에 정한다(보류)
-        impact: '#2-goals (두 가지로 읽힘) · 인용 0 섹션'
-        category_unglossed: null
+        impact: '#2-goals (ambiguity) · 인용 0 섹션'
         auto: true
       state: null
       promotion: protected
@@ -315,8 +312,7 @@ docreview:
         - 고친다(채택)
         - 그대로 둔다(기각)
         - 나중에 정한다(보류)
-        impact: '#5-architecture (데이터가 끊김) · 인용 0 섹션'
-        category_unglossed: null
+        impact: '#5-architecture (data_flow) · 인용 0 섹션'
         auto: true
       state: null
       promotion: protected
@@ -432,9 +428,6 @@ docreview:
         render_cap:
           value: 8
           source: 기본
-        summary_width:
-          value: 60
-          source: 기본
       started_mtime_ns: <MTIME_NS>
       finalize_out:
         ok: true
@@ -468,8 +461,7 @@ docreview:
             - 고친다(채택)
             - 그대로 둔다(기각)
             - 나중에 정한다(보류)
-            impact: '#3-non-goals (범위가 넓어지거나 좁아짐) · 인용 0 섹션'
-            category_unglossed: null
+            impact: '#3-non-goals (scope) · 인용 0 섹션'
             auto: false
         - layer: 2
           category: ambiguity
@@ -539,8 +531,7 @@ docreview:
             - 고친다(채택)
             - 그대로 둔다(기각)
             - 나중에 정한다(보류)
-            impact: '#12-files-to-modify (TBD·빈 절) · 인용 1 섹션'
-            category_unglossed: null
+            impact: '#12-files-to-modify (placeholder) · 인용 1 섹션'
             auto: false
         - layer: 2
           category: testing
@@ -592,8 +583,7 @@ docreview:
             - 고친다(채택)
             - 그대로 둔다(기각)
             - 나중에 정한다(보류)
-            impact: '#2-goals (두 가지로 읽힘) · 인용 0 섹션'
-            category_unglossed: null
+            impact: '#2-goals (ambiguity) · 인용 0 섹션'
             auto: true
         - layer: 2
           category: handoff_incomplete
@@ -663,8 +653,7 @@ docreview:
             - 고친다(채택)
             - 그대로 둔다(기각)
             - 나중에 정한다(보류)
-            impact: '#5-architecture (데이터가 끊김) · 인용 0 섹션'
-            category_unglossed: null
+            impact: '#5-architecture (data_flow) · 인용 0 섹션'
             auto: true
         by_disposition:
           decide:

@@ -21,7 +21,6 @@ from docreview_config import table_cell   # 표 행 한 줄 문법 — 표준 �
 ENGINE_SOURCES = frozenset(("diff", "reraise", "escalated"))
 ROUTE_ADVICE = "advice"
 RENDER_CAP = 8          # 끝의 한 번 표시 — 머리 1 + 항목 8 + 접는 줄 1 = 10줄(⟨D9⟩)
-SUMMARY_WIDTH = 60      # 렌더 항목 줄의 요약 폭(코드포인트) — 넘치면 59 + 「…」
 COUNT_PREFIX = "docreview 계수 — "
 SINK_TABLE_HEAD = ("| # | 항목 |", "|---|---|")   # 박제처 절이 표로 끝나지 않을 때 한 번 여는 머리
 _TABLE_SEP = re.compile(r"\|(\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?")   # 표 구분 줄(`|---|` · `| --- |` · `|:--|`)
@@ -163,16 +162,11 @@ def _one_line(s) -> str:
     return re.sub(r"\s+", " ", _safe(s or "")).strip()
 
 
-def clip(s, width=SUMMARY_WIDTH) -> str:
-    s = _one_line(s)
-    return s if len(s) <= width else s[:width - 1] + "…"
-
-
-def render_lines(items, cap, where, width=SUMMARY_WIDTH, note="") -> list:
+def render_lines(items, cap, where, note="") -> list:
     """끝의 한 번 표시 — 머리 한 줄 + 항목 한 줄씩(최대 cap) + 넘치면 접는 줄 한 줄. 합계 ≤ cap + 2."""
     out = ["참고(advisory) %d건 — 게이트 질문이 아니고 승인을 막지 않는다 · 전문: %s%s" % (len(items), where, " · " + note if note else "")]
     for it in items[:cap]:
-        out.append("- [%s] %s — %s" % (_safe(it.get("category")), _safe(it.get("anchor")), clip(it.get("summary"), width)))
+        out.append("- [%s] %s — %s" % (_safe(it.get("category")), _safe(it.get("anchor")), _one_line(it.get("summary"))))
     if len(items) > cap:
         out.append("  … 외 %d건 — %s 에 전부" % (len(items) - cap, where))
     return out

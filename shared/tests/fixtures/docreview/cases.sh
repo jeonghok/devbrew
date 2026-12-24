@@ -25,7 +25,7 @@ fi
 PROF_QG="$REPO_ROOT/plugins/quality-gates/references/docreview-profiles"
 export PYTHONDONTWRITEBYTECODE=1
 # 개발자 환경의 엔진 값이 케이스에 새지 않게 한다 — 값을 따지는 케이스는 호출마다 직접 지정한다.
-unset DEVBREW_DOCREVIEW_DETECTORS DEVBREW_DOCREVIEW_REREVIEW_CAP DEVBREW_DOCREVIEW_RENDER_CAP DEVBREW_DOCREVIEW_SUMMARY_WIDTH
+unset DEVBREW_DOCREVIEW_DETECTORS DEVBREW_DOCREVIEW_REREVIEW_CAP DEVBREW_DOCREVIEW_RENDER_CAP
 
 py()   { python3 "$SCRIPTS/$1" "${@:2}"; }                      # py <script> <args…>
 jget() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
@@ -1464,7 +1464,7 @@ for i, l in enumerate(ls):
 # 바꾼 뒤» 비교한다(라벨 문자열이 아니라 집합 — 순서 무관). fid 는 hash 파생이라
 # item_block 이 그 id 의 항목 머리(끝 괄호)만 잡는다.
 # 「대안:」 줄은 `_rg_decide` 의 여섯 줄 렌더에서 헤더 뒤 5번째(그대로 두면·고치면·근거·자리·대안) 줄이라 `-A5` 로 읽는다 — 더 좁으면 「대안: 」 이
-# 빈 채로 돌아 이 함수가 늘 False 를 낸다. 대안 줄은 항상 이 오프셋에 있으므로(사람말 미사상 7번째 줄은 대안 «뒤») category 사상 여부와 무관하게 정확하다.
+# 빈 채로 돌아 이 함수가 늘 False 를 낸다. 대안 줄은 항상 이 오프셋에 있으므로 정확하다.
 choices_match() {   # choices_match <render-text> <fid> <state-dir> → True/False
   local alt; alt="$(item_block "$1" "$2" 5 | grep '대안: ' | head -1)"
   python3 -c '
@@ -3028,7 +3028,7 @@ case_escalated_unconsumed_counted() {
   # render_gate 의 계수 줄 「미소비 상향 예약 %d」(escalated_unconsumed)를 게이트 **렌더 본문**에서 재는 자리다(위 두 단언은 JSON 의
   # escalated_unconsumed 만 본다). 이 카운터는 GATE_ROWS 행이 아니다(어떤 상태 하나가 아니라 route 리포트의 집계값이라 행 모델에 안 맞는다) —
   # 행 기반인 가시성 락(test_docreview_gate_visibility.sh)이 이 줄을 흡수하지 못하므로, 그 값을 이미 만들어 둔 이 케이스가 렌더 단언을 맡는다.
-  assert_grep "$(py docreview_state.py gate --state-dir "$d" --render)" '결정으로 올릴 대상이 없는 예약 1건' \
+  assert_grep "$(py docreview_state.py gate --state-dir "$d" --render)" '^이번 라운드 집계: (.* · )?escalated_unconsumed 1( ·|$)' \
     "escalated: 그 계수가 게이트 렌더 본문에도 보인다(Ruling 24 — Task 2 가 늘린 줄의 유일한 렌더 커버리지)"
   rm -rf "$d"
 }
@@ -3364,8 +3364,8 @@ case_gate_render_six_lines() {
   assert_grep "$blk" '^  그대로 두면: 설계 전체가' "AC16: 「그대로 두면」 줄이 if_unfixed 를 낸다"
   assert_grep "$blk" '^  고치면: §2 를 브리프'      "AC16: 「고치면」 줄이 replacement 를 낸다"
   assert_grep "$blk" '^  근거: '                     "AC16: 「근거」 줄이 있다"
-  assert_grep "$blk" '^  자리: #2-goals \(목표가 다른 것을 겨눔\) · 인용 ' \
-    "AC16·AC19': 「자리」 줄이 anchor · category 사람말 · 인용 수를 함께 낸다"
+  assert_grep "$blk" '^  자리: #2-goals \(goal_fit\) · 인용 ' \
+    "AC16·AC19': 「자리」 줄이 anchor · 종류 키 · 인용 수를 함께 낸다"
   assert_grep "$blk" '^  대안: '                     "AC16: 「대안」 줄은 항상 난다"
   case "$blk" in
     *'  변경: '*) no "AC16: 「변경」 줄이 아직 난다 — 헤더 복사(동어반복)" ;;
@@ -3585,6 +3585,8 @@ case_plain_render_nothing_left() {
   assert_not_grep "$gr" '^이번 라운드 집계' "AC3②: 전부 0 인 집계 줄이 나가지 않는다"
   assert_eq "$(printf '%s\n' "$gr" | grep -cE ' 0(건|개)( |$|·|\(|\))' || true)" "0" \
     "AC3②: 0 인 정상 집계 항목이 어디에도 없다"
+  assert_eq "$(printf '%s\n' "$gr" | grep -cE '^(이번 라운드|지금까지) 집계: .* 0( ·|$)' || true)" "0" \
+    "AC3②: 0 인 집계가 집계 줄에 없다"
   assert_not_grep "$gr" '^지금까지 집계' "AC3②: 전부 0 인 누계 줄이 나가지 않는다"
   assert_not_contains "$gr" "degrade 없음" "AC3: 옛 첫 줄 「degrade 없음」이 남지 않는다"
   rm -rf "$d"
@@ -3631,15 +3633,15 @@ case_I4_evidence_newline_collapsed() {
     "I4 evidence: 원장 값은 그대로다(접기는 렌더에서만 — 근거는 원문 인용)"
   rm -rf "$d"
 }
-# 같은 구멍의 category 칸 — 사람말 사상이 없는 category 는 「↳ 사람말 사상 없음」 줄에 원래 이름 그대로
-# 실린다. 리뷰어가 쓴 이름에 개행이 있으면 다음 줄 열 0 에 가짜 항목 머리가 선다 — 렌더가 접는다.
+# 같은 구멍의 category 칸 — 종류는 「자리」 줄에 리뷰어가 적은 이름 그대로 실린다.
+# 그 이름에 개행이 있으면 다음 줄 열 0 에 가짜 항목 머리가 선다 — 렌더가 접는다.
 case_I4_category_newline_collapsed() {
   local d gr; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-category-newline.txt" "$FX/codex-failed.yaml" --skip)" \
     || { no "I4 category: route_r1 실패"; return; }
   gr="$(py docreview_state.py gate --state-dir "$d" --render)"
   assert_not_grep "$gr" '^- 가짜' "I4 category: category 속 항목 머리 모양이 렌더의 열 0 에 서지 않는다"
-  assert_grep "$gr" '^  ↳ 사람말 사상 없음: zzz - 가짜 항목 \(bbbb0002#r1\.1\) — 원래 이름 그대로 낸다$' \
-    "I4 category 양의 짝: 그 이름은 「사람말 사상 없음」 줄 안에 한 줄로 산다"
+  assert_grep "$gr" '^  자리: .*\(zzz - 가짜 항목 \(bbbb0002#r1\.1\)\) · 인용' \
+    "I4 category 양의 짝: 그 이름은 「자리」 줄 안에 한 줄로 산다"
   rm -rf "$d"
 }
 # 같은 구멍의 자리(anchor) 칸 — 같은 자리가 이어지면 「┆ 같은 자리(…)」 표지가 anchor 를 싣는다.
@@ -3720,12 +3722,12 @@ case_count_line_scope() {
     || { no "집계 줄 범위: seed 실패"; rm -rf "$d"; return; }
   py docreview_state.py decide --state-dir "$d" --id 'aaaa0001#r1.1' --choice reject --quote '기각한다' >/dev/null
   gr="$(py docreview_state.py gate --state-dir "$d" --render)"
-  assert_grep "$gr" '^지금까지 집계: 사용자가 기각한 지적 1건$' "집계 줄 범위: 사용자 기각은 「지금까지 집계」 줄에 선다"
-  assert_not_grep "$gr" '^이번 라운드 집계: .*사용자가 기각' "집계 줄 범위: 사용자 기각을 「이번 라운드」로 세지 않는다"
+  assert_grep "$gr" '^지금까지 집계: user_rejected 1$' "집계 줄 범위: 사용자 기각은 「지금까지 집계」 줄에 선다"
+  assert_not_grep "$gr" '^이번 라운드 집계: .*user_rejected' "집계 줄 범위: 사용자 기각을 「이번 라운드」로 세지 않는다"
   next_round "$d" "$FX/design-sample.md" >/dev/null
   gr="$(py docreview_state.py gate --state-dir "$d" --render)"
-  assert_grep "$gr" '^지금까지 집계: 사용자가 기각한 지적 1건$' "집계 줄 범위: 2라운드에도 1라운드의 사용자 기각은 「지금까지」에 남는다"
-  assert_not_grep "$gr" '^이번 라운드 집계: .*사용자가 기각' "집계 줄 범위: 2라운드 화면이 1라운드의 기각을 「이번 라운드」로 세지 않는다(Review Focus)"
+  assert_grep "$gr" '^지금까지 집계: user_rejected 1$' "집계 줄 범위: 2라운드에도 1라운드의 사용자 기각은 「지금까지」에 남는다"
+  assert_not_grep "$gr" '^이번 라운드 집계: .*user_rejected' "집계 줄 범위: 2라운드 화면이 1라운드의 기각을 「이번 라운드」로 세지 않는다(Review Focus)"
   rm -rf "$d"
 }
 # 같은 글자의 경고 둘은 둘로 센다 — 같은 사실을 두 출처가 말한 행(괄호 이름이 있는 행)만 한 줄로 합친다.
@@ -3783,7 +3785,7 @@ case_T46_unverified_no_nothing_left() {
     "T46 양의 짝: 첫 줄은 「미검증」 공시와 라운드 번호다"
   rm -rf "$d"
 }
-# STATE_GLOSS 의 ∀ 커버리지 — 행 이름은 `gate-rows` 에서 도출한다(CATEGORY_GLOSS 락과 같은 모양).
+# STATE_GLOSS 의 ∀ 커버리지 — 행 이름은 `gate-rows` 에서 도출한다.
 case_state_gloss_covers_gate_rows() {
   local rows gl; rows="$(py docreview_state.py gate-rows | python3 -c 'import json, sys; print(" ".join(sorted(r["name"] for r in json.load(sys.stdin))))')"
   gl="$(PYTHONPATH="$SCRIPTS" python3 -c 'from docreview_state import STATE_GLOSS; print(" ".join(sorted(STATE_GLOSS)))')"
@@ -3799,29 +3801,6 @@ del m.STATE_GLOSS[row]
 out = m.render_gate(st, g).split("\n")
 print(row in out[0], sum(1 for l in out if l == "  ↳ 상태 이름에 사람말이 없다: %s — 원래 이름 그대로 낸다" % row))
 ' "$d")" "True 1" "STATE_GLOSS: 짝이 없는 행은 원래 이름으로 나가고 그 사실을 한 줄로 공시한다"
-  rm -rf "$d"
-}
-
-# ── AC19′ — 사람말 사상이 없는 category 는 원래 이름으로 나가고 그 사실을 공시한다 ─────────
-# normalize() 는 임의 category 를 받는다 — rubric 밖 값을 내는 리뷰어가 실제로 이 갈래를 태운다.
-# fixture 의 이름(`zz_unmapped_axis`)은 어느 축과도 겹치지 않게 골랐다 — 실제 축 이름을 쓰면 그 축이
-# 생길 때 비회귀로 RED 가 된다. 그 전제를 먼저 잰다. 양의 짝(goal_fit)은 공시 줄이 없어야 한다 —
-# 두 항목의 공시 줄 합계가 정확히 1 이다.
-case_category_unglossed_disclosed() {
-  assert_eq "$(PYTHONPATH="$SCRIPTS" python3 -c 'from docreview_state import category_gloss; print(category_gloss("zz_unmapped_axis"))')" "None" \
-    "AC19′ 전제: fixture 의 category 가 정말 사상 밖이다(사상이 생기면 이 case 가 아니라 fixture 를 바꾼다)"
-  local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-unglossed.txt" "$FX/codex-failed.yaml" --skip)" \
-    || { no "AC19′ 공시: route_r1 실패"; return; }
-  assert_eq "$(fsum "$d" '신뢰 경계를' '["decision_view"]["category_unglossed"]')" "zz_unmapped_axis" \
-    "AC19′: 사상 없는 category 가 category_unglossed 로 공시된다"
-  assert_contains "$(fsum "$d" '신뢰 경계를' '["decision_view"]["impact"]')" "#2-goals (zz_unmapped_axis) · 인용" \
-    "AC19′: 사상 없는 category 는 「자리」에 원래 이름 그대로 실린다(빈칸이 아니다)"
-  assert_eq "$(fsum "$d" '다른 것을 겨눈다' '["decision_view"]["category_unglossed"]')" "None" \
-    "AC19′ 양의 짝: 사상 있는 category(goal_fit)는 공시하지 않는다"
-  local gr; gr="$(py docreview_state.py gate --state-dir "$d" --render)"
-  assert_grep "$gr" '^  ↳ 사람말 사상 없음: zz_unmapped_axis' "AC19′: 게이트 렌더에 사상 부재 공시 줄이 선다"
-  assert_eq "$(printf '%s\n' "$gr" | grep -c '↳ 사람말 사상 없음')" "1" \
-    "AC19′ 양의 짝: 공시 줄은 사상 없는 항목에만 — 렌더 전체에 정확히 하나"
   rm -rf "$d"
 }
 
@@ -4002,11 +3981,11 @@ case_AC15_defer_row_one_line_escaped() {
 case_config_defaults_disclosed() {
   local d; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")" || { no "config: r1 실패"; return; }
   assert_eq "$(st_yaml "$d" 'tuple((k, v["value"], v["source"]) for k, v in sorted(st["rounds"]["1"]["config"].items()))')" \
-    "(('detectors', 1, '프로필'), ('render_cap', 8, '기본'), ('rereview_cap', 2, '기본'), ('summary_width', 60, '기본'))" \
+    "(('detectors', 1, '프로필'), ('render_cap', 8, '기본'), ('rereview_cap', 2, '기본'))" \
     "config: 프로필 탐지 1 · 나머지 기본값과 출처가 라운드 1 에 적힌다"
   assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 2p)" "재리뷰 0/2회 썼다(상한 2 — 기본)" "config: 게이트 둘째 줄이 상한과 출처를 공시한다"
   assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 2p)" "탐지 리뷰어 1명(프로필)" "config: 탐지 수와 출처도 같은 줄에"
-  assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 2p)" "참고 목록 8줄(기본) · 요약 60자(기본)" "config: 참고 목록 줄 수와 요약 폭도 출처와 함께 같은 줄에"
+  assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 2p)" "참고 목록 8줄(기본)" "config: 참고 목록 줄 수도 출처와 함께 같은 줄에"
   rm -rf "$d"
 }
 case_config_env_wins() {
@@ -4054,11 +4033,11 @@ case_config_maximum_refused() {
   assert_contains "$err" '"allowed": "1~6"' "max: 허용 범위를 낸다"
   assert_contains "$err" 'DEVBREW_DOCREVIEW_DETECTORS' "max: 출처(변수 이름)를 낸다"
   assert_eq "$(st_yaml "$d" 'st["round"]')" "0" "max: 거부는 원장을 바꾸지 않는다"
-  for kv in DEVBREW_DOCREVIEW_REREVIEW_CAP=11 DEVBREW_DOCREVIEW_RENDER_CAP=101 DEVBREW_DOCREVIEW_SUMMARY_WIDTH=501; do
+  for kv in DEVBREW_DOCREVIEW_REREVIEW_CAP=11 DEVBREW_DOCREVIEW_RENDER_CAP=101; do
     put_snap "$d" "$s" && env "$kv" python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d" >/dev/null 2>&1; rc=$?
     assert_eq "$rc" "2" "max: ${kv} 는 최댓값+1 이라 거부된다"
   done
-  for kv in DEVBREW_DOCREVIEW_DETECTORS=6 DEVBREW_DOCREVIEW_REREVIEW_CAP=10 DEVBREW_DOCREVIEW_RENDER_CAP=100 DEVBREW_DOCREVIEW_SUMMARY_WIDTH=500; do
+  for kv in DEVBREW_DOCREVIEW_DETECTORS=6 DEVBREW_DOCREVIEW_REREVIEW_CAP=10 DEVBREW_DOCREVIEW_RENDER_CAP=100; do
     local d2; d2="$(mk_state "$FX/design-sample.md" "$PROF_SD/design-doc.md")"
     put_snap "$d2" "$s" && env "$kv" python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d2" >/dev/null 2>&1; rc=$?
     assert_eq "$rc" "0" "max 양성 짝: ${kv} 는 최댓값 그대로라 받는다"; rm -rf "$d2"
@@ -4090,11 +4069,11 @@ case_config_changes_between_rounds() {
 }
 case_config_profile_fields() {
   local p; p="$(mktemp -d "${TMPDIR:-/tmp}/prof.XXXXXX")"
-  python3 -I -c 'import sys; t=open(sys.argv[1],encoding="utf-8").read(); t=t.replace("detectors: 1\n","detectors: 2\nrereview_cap: 4\nrender_cap: 12\nsummary_width: 80\n",1); open(sys.argv[2],"w",encoding="utf-8").write(t)' "$PROF_SD/design-doc.md" "$p/design-doc.md"
+  python3 -I -c 'import sys; t=open(sys.argv[1],encoding="utf-8").read(); t=t.replace("detectors: 1\n","detectors: 2\nrereview_cap: 4\nrender_cap: 12\n",1); open(sys.argv[2],"w",encoding="utf-8").write(t)' "$PROF_SD/design-doc.md" "$p/design-doc.md"
   local d s; d="$(mk_state "$FX/design-sample.md" "$p/design-doc.md")" || { no "config: init 실패"; rm -rf "$p"; return; }
   s="$d/s1.json"; snap "$FX/design-sample.md" "$s"
-  put_snap "$d" "$s" && assert_eq "$(env -u DEVBREW_DOCREVIEW_DETECTORS -u DEVBREW_DOCREVIEW_REREVIEW_CAP -u DEVBREW_DOCREVIEW_RENDER_CAP -u DEVBREW_DOCREVIEW_SUMMARY_WIDTH python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d" | jgets 'tuple((k, v["value"], v["source"]) for k, v in sorted(d["config"].items()))')" \
-    "(('detectors', 2, '프로필'), ('render_cap', 12, '프로필'), ('rereview_cap', 4, '프로필'), ('summary_width', 80, '프로필'))" "config: 프로필 필드 넷이 먹는다"
+  put_snap "$d" "$s" && assert_eq "$(env -u DEVBREW_DOCREVIEW_DETECTORS -u DEVBREW_DOCREVIEW_REREVIEW_CAP -u DEVBREW_DOCREVIEW_RENDER_CAP python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d" | jgets 'tuple((k, v["value"], v["source"]) for k, v in sorted(d["config"].items()))')" \
+    "(('detectors', 2, '프로필'), ('render_cap', 12, '프로필'), ('rereview_cap', 4, '프로필'))" "config: 프로필 필드 셋이 먹는다"
   rm -rf "$d" "$p"
 }
 case_config_profile_string_refused() {

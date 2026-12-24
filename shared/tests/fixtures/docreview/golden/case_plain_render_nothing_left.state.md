@@ -102,9 +102,6 @@ docreview:
         render_cap:
           value: 8
           source: 기본
-        summary_width:
-          value: 60
-          source: 기본
       started_mtime_ns: <MTIME_NS>
       finalize_out:
         ok: true
