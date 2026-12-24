@@ -204,14 +204,15 @@ def counted_rechecks(reviews: List[F.Review]) -> int:
 
 def _one_more(review: F.Review) -> bool:
     """그 리뷰의 답이 좁은 재리뷰를 한 번 더 허용하나 — 「한 번 더 돌려보낸다」 · 「급한 배포」 의 「고친 뒤 간다」 ·
-    「급한 배포」 로 남은 지적을 적었는데 남길 수 없는 새로 깨진 테스트가 있다. 「급한 배포」 는 마지막 답만 본다 —
+    어느 질문에서든 남은 지적을 적었는데 남길 수 없는 새로 깨진 테스트가 있다. 「급한 배포」 는 마지막 답만 본다 —
     다만 「고친 뒤 간다」 로 이미 돌려보냈으면 답을 바꿔도 센다(그 고침이 사라지면 다시 돌려보내야 한다)."""
     if any(a.kind == ASK_TWO_MAX and a.answer == ONE_MORE for a in review.answers):
         return True
     urgent = [a.answer for a in review.answers if a.kind == ASK_URGENT]
     if FIX_FIRST in urgent and (urgent[-1] == FIX_FIRST or review.returns):
         return True
-    return urgent[-1:] == [LEAVE_REST] and any(f.kind == A.KIND_BROKEN for f in review.blocking)
+    left = urgent[-1:] == [LEAVE_REST] or any(a.kind == ASK_TWO_MAX and a.answer == LEAVE_REST for a in review.answers)
+    return left and any(f.kind == A.KIND_BROKEN for f in review.blocking)
 
 
 def cap(reviews: List[F.Review]) -> int:
@@ -468,9 +469,11 @@ def c_send(ctx: Ctx) -> int:
     return RC_OK
 
 
-def _two_max_text(limit: int, count: int) -> str:
-    return ("세는 재리뷰가 상한(%d)에 닿았는데 막는 지적 %d개가 돌아왔다 — "
-            "한 번 더 돌려보낼지, 남은 지적을 적고 머지 준비로 갈지" % (limit, count))
+def _two_max_text(limit: int, blocking: List[F.Finding]) -> str:
+    text = ("세는 재리뷰가 상한(%d)에 닿았는데 막는 지적 %d개가 돌아왔다 — "
+            "한 번 더 돌려보낼지, 남은 지적을 적고 머지 준비로 갈지" % (limit, len(blocking)))
+    stuck = sum(1 for f in blocking if f.kind == A.KIND_BROKEN)
+    return text + (" · 그중 새로 깨진 테스트 %d개는 남기지 못한다" % stuck if stuck else "")
 
 
 def apply_outcome(reviews: List[F.Review], out: A.Outcome) -> F.Review:
@@ -486,7 +489,7 @@ def apply_outcome(reviews: List[F.Review], out: A.Outcome) -> F.Review:
     review.blocking += out.blocking
     if out.blocking and counted_rechecks(reviews) >= cap(reviews):
         review.asks.append(F.Ask(kind=ASK_TWO_MAX, id=ASK_TWO_MAX_ID,
-                                 text=_two_max_text(cap(reviews), len(out.blocking))))
+                                 text=_two_max_text(cap(reviews), out.blocking)))
     if not review.blocking and not review.asks:
         review.stage, review.close_reason = "닫힘", "막는 지적 없음"
     else:
@@ -528,8 +531,8 @@ def _open(handling: str) -> bool:
 
 
 def _leavable(review: F.Review) -> List[F.Finding]:
-    """「급한 배포」 로 남길 수 있는 막는 지적 — 처리가 열렸거나 고치지 않은 것. 새로 깨진 테스트는 머지 준비의
-    스위트 대조가 막으므로 남기지 못한다."""
+    """「남은 지적을 적고 머지 준비로 간다」 로 남길 수 있는 막는 지적 — 처리가 열렸거나 고치지 않은 것. 새로 깨진
+    테스트는 머지 준비의 스위트 대조가 막으므로 남기지 못한다."""
     return [f for f in review.blocking
             if f.kind != A.KIND_BROKEN and (_open(f.handling) or _unfixed(f.handling))]
 
@@ -785,6 +788,11 @@ class Recorder:
             self.need_stage("담당자가 옮긴 질문의 답", "보냄", "돌아옴")
         else:
             self.need_stage("답", "돌아옴", "닫힘")
+        left = _leavable(rv)
+        if kind == ASK_TWO_MAX and value == LEAVE_REST and not left \
+                and any(_open(f.handling) or _unfixed(f.handling) for f in rv.blocking):
+            _refuse("남길 수 있는 막는 지적이 없다 — 새로 깨진 테스트는 남기지 못한다. 「%s」 나 「%s」 로 적는다"
+                    % (ONE_MORE, STOP_EPIC))
         if rv.stage != "보냄":
             self.reopen()
         rv.asks = [a for a in rv.asks if a.id != ident]
@@ -797,9 +805,8 @@ class Recorder:
                 if _unfixed(f.handling):
                     set_handling(f, to)
         elif kind == ASK_TWO_MAX and value == LEAVE_REST:
-            for f in rv.blocking:
-                if _open(f.handling) or _unfixed(f.handling):
-                    set_handling(f, F.USER_LEFT)
+            for f in left:
+                set_handling(f, F.USER_LEFT)
         elif kind == ASK_FAILED and value == NO_REVIEW_GO:
             self.no_review_prior()
 
