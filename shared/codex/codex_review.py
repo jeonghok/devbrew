@@ -447,6 +447,8 @@ def write_failure(out: Path, reason: str) -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
         _write(out, text)
     except OSError:   # 폴더에 쓸 수 없어도 파일은 고칠 수 있을 때가 있다 — 앞 라운드의 목록을 남기지 않는다
+        if out.is_symlink():   # 가리키는 파일을 덮지 않는다
+            raise
         out.write_text(text, encoding="utf-8")
 
 
@@ -487,6 +489,20 @@ def _load_run(path: Path) -> Run:
     return run
 
 
+def _out_allowed(out: Path, run_dir: Path) -> bool:
+    """목록의 자리는 실행 폴더나 그 바로 위뿐이다. 심은 상태 파일이 다른 파일을 덮게 하지 못한다."""
+    return os.path.realpath(str(out.parent)) in (str(run_dir), str(run_dir.parent)) and not out.is_symlink()
+
+
+def _own_tmp(run: Run) -> bool:
+    """`start` 가 만든 전용 임시 폴더가 있나. 레포 밖이라 리뷰 대상 레포는 이것을 심지 못한다."""
+    try:
+        info = os.lstat(run.tmp)
+    except OSError:
+        return False
+    return stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid()
+
+
 def _state_files(run_dir: Path) -> list:
     return [p for p in sorted(run_dir.glob("run-*.json")) if re.fullmatch(r"run-[0-9a-f]{8}\.json", p.name)]
 
@@ -518,8 +534,7 @@ def _window(hc: str, run: Run, timeout: float = 0) -> str:
 def _remove_tmp(run: Run) -> None:
     if not os.path.lexists(run.tmp):
         return
-    info = os.lstat(run.tmp)
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+    if not _own_tmp(run):
         raise OSError("내가 만든 폴더가 아니다")
     os.chmod(run.tmp, 0o700)
     for base, dirs, _ in os.walk(run.tmp):   # 테스트가 남긴 읽기 전용 폴더는 그대로는 지워지지 않는다
@@ -650,11 +665,16 @@ def _contexts(path: Path, run: Run) -> list:
     return contexts if run.permission in names else []
 
 
+def _codex_home() -> Path:
+    return Path(os.path.abspath(os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")))
+
+
 def find_record(run: Run, codex_home: Path):
-    """이번 실행의 세션 기록. 띄운 뒤에 생겼고, 이 복사본에서, 창으로, 이번 무작위 권한 이름으로 돈 것(§5)."""
+    """이번 실행의 세션 기록. 띄운 뒤에 생겼고, 이 복사본에서, 창으로, 이번 무작위 권한 이름으로 돈 것(§5).
+    실행에 기록의 자리가 이미 적혀 있으면 그것만 본다 — 아니면 None 이다."""
     for path in codex_home.glob("sessions/*/*/*/rollout-*.jsonl"):
         try:
-            if path.stat().st_mtime >= run.started_at and _contexts(path, run):
+            if run.record in ("", str(path)) and path.stat().st_mtime >= run.started_at and _contexts(path, run):
                 return path
         except OSError:
             continue
@@ -695,7 +715,7 @@ def _launch(args, run_dir: Path) -> Run:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", session):
         raise Stop("bad_session", "세션 id 의 앞 8자는 영문 · 숫자 · - · _ 여야 한다")
     home = Path(os.path.expanduser("~"))
-    codex_home = Path(os.path.abspath(os.environ.get("CODEX_HOME") or str(home / ".codex")))
+    codex_home = _codex_home()
     roots = project_roots(project)
     run_id = secrets.token_hex(4)
     run = Run(run_id=run_id, window="codex-review-" + run_id, permission=permission_name(),
@@ -854,11 +874,13 @@ def _save_answers(run: Run, answers: list) -> None:
     _note(run)
 
 
-def _look(run: Run, alive: bool) -> tuple:
+def _look(run: Run, record, alive: bool) -> tuple:
     """지금의 판정. 끝난 답은 다른 턴이 도는 중이어도 먼저 쌓아 둔다 — 뒤에 기록이 사라져도 남는다."""
     saved = run.answers and os.path.isfile(run.raw)
     try:
-        turns = read_turns(Path(run.record))
+        if not record:
+            raise Stop("record_unreadable", "이 실행의 기록이 아니거나 없다: " + run.record)
+        turns = read_turns(record)
         answers = _answered(turns)
         if saved and len(answers) < run.answers:
             raise Stop("record_unreadable", "앞서 읽은 답이 기록에 없다: " + run.record)
@@ -893,14 +915,19 @@ def wait(args) -> int:
         opened = [r for r in load_runs(run_dir) if not r.closed]
         if not opened:
             raise Stop("no_run", "기다릴 실행이 없다: %s" % run_dir)
-        run = opened[-1]
+        last = opened[-1]
+        record = find_record(last, _codex_home()) if last.record else None
+        # 레포가 통째로 심은 폴더일 수 있다. 심지 못하는 자리의 것이 하나는 있어야 `start` 가 띄운 실행이다
+        if not (record or _own_tmp(last)) or not _out_allowed(Path(last.out), run_dir):
+            raise Stop("not_started", "`start` 가 띄운 실행이 아니다: %s" % _state_path(last))
+        run = last
         if not run.record:
             raise Stop(run.failed or "no_record", "`start` 가 확인을 마치지 못한 실행이다: " + run.window)
         hc, limit = shutil.which("hc"), time.monotonic() + WAIT_LIMIT
         while True:
             # 창을 먼저 보고 기록을 읽는다 — 답을 적자마자 끝난 창의 답을 놓치지 않는다
             state = _window(hc, run, WINDOW_TIMEOUT) if hc else ""
-            verdict, reason = _look(run, state not in ("finished", "gone"))
+            verdict, reason = _look(run, record, state not in ("finished", "gone"))
             if verdict == "failed":
                 raise Stop(reason, "창 %s · 기록 %s" % (run.window, run.record))
             if verdict == "done":
@@ -940,6 +967,8 @@ def start(args) -> int:
         _close_leftovers(run_dir)
         if kept:
             raise Stop("out_not_cleared", str(out))
+        if not _out_allowed(out, run_dir):
+            raise Stop("bad_out", "--out 은 --run-dir 이나 그 바로 위 폴더의 파일이어야 한다: %s" % out)
         if args.skip is not None:
             write_failure(out, args.skip)
             print("codex-review: SKIPPED")

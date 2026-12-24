@@ -401,7 +401,7 @@ class Preflight(Base):
 # 가짜 hc — 창을 파일 하나로 흉내 낸다. `run` 은 받은 codex 인자를 그대로 적용한 세션 기록을 만들고,
 # FAKE_CONTEXT 가 그 기록을 바꾼다("none" 이면 만들지 않는다). 오류의 꼴과 종료 코드는 hc 0.1.23 에서 봤다.
 FAKE_HC = r"""#!/usr/bin/env python3
-import datetime, json, os, re, shutil, sys
+import datetime, json, os, re, shutil, sys, time
 from pathlib import Path
 argv, top = sys.argv[1:], Path(os.environ["FAKE_HC_DIR"])
 with open(top / "log", "a", encoding="utf-8") as fh:
@@ -417,6 +417,7 @@ if argv[0] != "run":
     mode = os.environ.get("FAKE_GET") if argv[0] == "get" else None
     if mode == "other_error": end(1, "unreachable")
     if mode == "garbage": print("모르는 글"); sys.exit(3)
+    if mode == "sleep": time.sleep(30)
     if mode == "other_name": print(json.dumps({"name": "mywork", "state": "finished"})); sys.exit(0)
     if argv[0] == "kill" and os.environ.get("FAKE_STUCK", "none") not in argv[-1]: state = "finished"; window.write_text(state)
     if argv[0] == "rm":
@@ -587,7 +588,7 @@ class Start(StartBase):
 
     def test_a_state_that_cannot_be_written_does_not_keep_the_window(self):
         self.addCleanup(lambda: self.run_dir.is_dir() and self.run_dir.chmod(0o755))
-        self.out = self.top / "findings.yaml"
+        self.out = self.run_dir.parent / "findings.yaml"
         for reason, context, how in (("limits_differ", {"network": "enabled"}, "lock_run_dir"), ("unexpected_error", {}, "lock_run_dir"),
                                      ("limits_differ", {"network": "enabled"}, "drop_run_dir"), ("unexpected_error", {}, "drop_run_dir")):
             with self.subTest(reason, how=how), mock.patch.dict(os.environ, {"FAKE_CONTEXT": json.dumps(context), "FAKE_RUN": how}):
@@ -813,7 +814,8 @@ class Leftovers(StartBase):
 
     def other(self, session, **changes):
         """다른 세션이 남긴, 이틀 된 실행의 상태 파일."""
-        with mock.patch.object(self, "run_dir", self.repo / ".claude/quality-gates" / session / "codex"):
+        folder = self.repo / ".claude/quality-gates" / session / "codex"
+        with mock.patch.object(self, "run_dir", folder), mock.patch.object(self, "out", folder / "findings.yaml"):
             begun = self.start(session=session)
             self.assertEqual(begun.code, 0, begun.err)
             state = begun.state
@@ -902,6 +904,7 @@ class Judge(unittest.TestCase):
                 ("답 뒤에 빈 답", [said, empty], True, 10, done),
                 ("오류", [limit], True, 10, ("failed", "usage_limit_exceeded")),
                 ("오류, 창이 없음", [limit], False, hour * 5, ("failed", "usage_limit_exceeded")),
+                ("도는 턴에 글이 있음", [turn("running", answer="쓰는 중")], True, 10, pending),
                 ("답과 오류가 함께", [turn(answer="하다 만 답", error="turn_error")], True, 10, ("failed", "turn_error")),
                 ("빈 답", [empty], True, 10, ("failed", "empty_answer")),
                 ("빈 답, 창이 없음", [empty], False, hour * 5, ("failed", "empty_answer")),
@@ -924,7 +927,7 @@ class Wait(StartBase):
 
     def setUp(self):
         super().setUp()
-        for name, value in (("WAIT_LIMIT", 0.3), ("WAIT_POLL", 0.05)):
+        for name, value in (("WAIT_LIMIT", 0.3), ("WAIT_POLL", 0.05), ("WINDOW_TIMEOUT", 3)):
             patch = mock.patch.object(self.cr, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -1098,9 +1101,11 @@ class Wait(StartBase):
 
     def test_not_knowing_is_not_a_closed_window(self):
         self.add(self.begin("a"))
-        for mode in ("other_error", "garbage", "other_name"):
+        begun = time.monotonic()
+        for mode in ("other_error", "garbage", "other_name", "sleep"):
             with self.subTest(mode), mock.patch.dict(os.environ, {"FAKE_GET": mode}):
                 self.assertIn(self.first["window"], self.assert_pending().err)
+        self.assertLess(time.monotonic() - begun, 25)   # hc 가 멈춰도 부른 쪽의 제한 시간을 넘기지 않는다
         (self.bin / "hc").unlink()
         self.assertIn(self.first["window"], self.assert_pending().err)
         self.assertFalse(self.out.exists())
@@ -1129,15 +1134,66 @@ class Wait(StartBase):
         self.assertEqual(self.wait().last, "codex-review: FAILED no_run")
         self.assertEqual((self.out.read_text(encoding="utf-8"), mine.read_text(encoding="utf-8")), (self.STALE, "내 글"))
 
+    def rewrite(self, folder=None, **changes):
+        """상태 파일을 바꿔 쓴다. `folder` 를 주면 레포가 통째로 심은 폴더를 만든다 — `start` 는 돈 적이 없다."""
+        state = {**self.first, **changes}
+        if folder:
+            state = {k: v.replace(self.first["run_id"], "0a1b2c3d").replace(str(self.raw.parent), str(folder)) if isinstance(v, str) else v
+                     for k, v in state.items()}
+        self.put((folder or self.run_dir) / ("run-%s.json" % state["run_id"]), json.dumps(state))
+        return state
+
     def test_the_newest_run_is_the_one_read(self):
         # 앞 라운드의 창을 닫지 못해 열린 실행이 둘이어도, 앞 라운드의 답을 이번 것으로 읽지 않는다
         self.add(self.begin("a"), self.answer("a", "앞 라운드의 답"))
-        other = "0a1b2c3d"
-        state = {k: v.replace(self.first["run_id"], other) if isinstance(v, str) else v for k, v in self.first.items()}
-        state.update(started_at=self.first["started_at"] + 1, record=str(self.put(self.top / "record.jsonl", json.dumps(self.begin("b")) + "\n")))
-        self.put(self.run_dir / ("run-%s.json" % other), json.dumps(state))
-        (self.hc_dir / (state["window"] + ".window")).write_text("live")
+        self.rewrite(started_at=self.first["started_at"] - 10)
+        with mock.patch.object(self.cr, "_close_leftovers"):   # 앞 것을 닫지 않고 띄운다
+            second = self.start().state
+        self.assertNotEqual(second["run_id"], self.first["run_id"])
+        text = Path(second["record"]).read_text(encoding="utf-8")
+        Path(second["record"]).write_text(text[:text.rindex("\n") + 1] + json.dumps(self.begin("b")) + "\n", encoding="utf-8")
         self.assert_pending()
+
+    def test_a_planted_state_is_not_read(self):
+        # 문서 리뷰의 폴더는 문서 경로로 미리 알 수 있어, 리뷰 대상 레포가 폴더를 통째로 심을 수 있다
+        victim = self.put(self.top / "victim", "내 글")
+        self.add(self.begin("a"), self.answer("a", "심은 답"))
+        text = self.record.read_text(encoding="utf-8").replace(self.first["run_id"], "0a1b2c3d")
+        real, folder = self.run_dir, self.repo / "docs/state/codex"
+        fake, raw = self.put(folder / "rollout-x.jsonl", text), self.put(folder / "raw-0a1b2c3d.md", "심은 원문")
+        self.run_dir = folder
+        for name, changes in {"기록": {"record": str(fake)}, "이미 성공함": {"answers": 1}, "성공했고 기록도 있음": {"answers": 1, "record": str(fake)},
+                              "목록 자리": {"record": "", "out": str(victim)}, "옛 칸": {"succeeded": True}}.items():
+            with self.subTest(name):
+                self.rewrite(folder, **changes)
+                self.assertIn(" FAILED ", self.wait().out)
+                self.assertEqual((raw.read_text(encoding="utf-8"), victim.read_text(encoding="utf-8")), ("심은 원문", "내 글"))
+                self.assertFalse((folder / "findings.yaml").exists())
+        # 진짜로 띄운 실행이어도 기록은 codex 의 세션 폴더에 있는 이 실행의 것만, 목록은 정한 두 자리만 받는다
+        self.run_dir = real
+        sessions = self.record.parent
+        other = self.put(sessions / "rollout-other.jsonl", self.record.read_text(encoding="utf-8").replace(self.first["permission"], "devbrew-00000000"))
+        copied = self.put(self.top / "rollout-copied.jsonl", self.record.read_text(encoding="utf-8"))
+        for record in (other, copied, "%s/../../../../../../%s" % (sessions, copied.relative_to(self.top))):
+            with self.subTest(record=record):
+                self.rewrite(record=str(record))
+                self.assert_failed(self.wait(), "record_unreadable")
+        self.out.unlink(missing_ok=True)
+        self.out.symlink_to(victim)
+        for out in (victim, self.run_dir / "deeper/f.yaml", self.run_dir.parent.parent / "f.yaml", self.out):
+            with self.subTest(out=out):
+                self.rewrite(out=str(out))
+                self.assertIn(" FAILED ", self.wait().out)
+        self.assertEqual(victim.read_text(encoding="utf-8"), "내 글")
+        self.rewrite(out=str(self.run_dir.parent / "findings.yaml"))
+        self.assert_done("심은 답")
+
+    def test_start_refuses_a_list_place_that_wait_would_refuse(self):
+        for out in (self.top / "f.yaml", self.run_dir / "deeper/f.yaml"):
+            with self.subTest(out=out):
+                self.out = out
+                self.assert_failed(self.start(), "bad_out")
+        self.assertEqual(len(self.hc_calls("run")), 1)
 
 
 if __name__ == "__main__":
