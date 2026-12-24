@@ -69,7 +69,7 @@ cmp_block="$(awk '/^## 확정 표시와 마지막 문단/{f=1;print;next} /^## /
 # --- v0.57.0 AC12: 워크트리 (블록 스코프) -------------------------------------------------
 wt_block="$(awk '/^## 워크트리 — 진입 직후/{f=1;print;next} /^## /{f=0} f' "$SK")"
 wt_flat="$(tr '\n' ' ' <<<"$wt_block" | tr -s ' ')"
-{ [[ -n "$wt_block" ]] && grep -qF '단독 `AskUserQuestion` 하나를 띄워' <<<"$wt_block"; } && ok "AC12: 워크트리 절 + 단독 AskUserQuestion" || no "AC12: 워크트리 절/질문 부재"
+{ [[ -n "$wt_block" ]] && grep -qF '단독 `AskUserQuestion` 하나를 띄워 하나를 고르게 한다' <<<"$wt_block"; } && ok "AC12: 워크트리 절 + 단독 AskUserQuestion" || no "AC12: 워크트리 절/질문 부재"
 grep -qE 'audit[^.]{0,20}첫 write[^.]{0,10}전|첫 write 전' <<<"$wt_flat" && ok "AC12: audit 첫 write 전에 묻는다" || no "AC12: 시점(첫 write 전) 부재"
 grep -qF '<접두><kebab-topic>' <<<"$wt_block" && ok "AC12: <접두><kebab-topic> 이름" || no "AC12: 브랜치 이름 규약 부재"
 grep -qF 'repo_defaults.py" get branch_prefix' <<<"${wt_block%%하나를 띄워 하나를 고르게 한다*}" && ok "AC12: 브랜치 접두는 질문 앞에 레포 설정에서 얻는다" || no "AC12: 질문 앞에 브랜치 접두를 얻는 줄이 없다"
