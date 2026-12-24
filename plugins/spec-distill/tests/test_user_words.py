@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""user_words_model.py — 하신 말 항목 · 열쇠 · 파일 꼴.
+"""user_words_model.py — 하신 말 항목 · 열쇠 · 파일 꼴 · 원문을 줄로 가르기.
 
 Run (리포 루트에서): python -m unittest plugins/spec-distill/tests/test_user_words.py
 """
@@ -157,6 +157,188 @@ class Files(unittest.TestCase):
         no_question = M.render_file("E1", "docs/r/roadmap.md", [BASE]).replace("질문: 「리뷰어의 자리는 어디로 할까」\n", "")
         got = M.parse_file(no_question)
         self.assertEqual((got.items, len(got.problems)), ([], 1))
+
+
+def section(*items: str) -> str:
+    """묶음의 §6 — 앞뒤에 다른 절을 둔다."""
+    return "## 5. 기각 · 위험\n\n- K1\n\n## 6. 사용자 원문\n\n> **출처 표기** — 🗣 사용자 발화\n\n%s\n\n## 7. 인터페이스\n" % "\n".join(items)
+
+
+def loaded(label: str, *blocks: str) -> str:
+    """첫 칸 — 글마다 열 0 펜스 안에 줄 앞 빈칸 넷."""
+    return "- **S1** 🗣 %s:\n" % label + "\n".join(
+        "~~~~\n%s\n~~~~" % "\n".join("    " + line for line in b.split("\n")) for b in blocks)
+
+
+RAW = "최초 요청(원자료 — framing 기록의 원문 절과 질문 전체 절)"
+RECEIVED = """## 1. 원문
+
+### 받은 글 — 직접 친 글 · 사용자 · 2026-12-05
+
+작업이 흩어져 있다
+
+- md 는 글이 많다"""
+ASKED = """## 2. 질문 전체
+
+### 라운드 1
+
+- 물은 것: 어디까지 모을까요?
+  - 선택지: 로드맵만 / 레포 전부
+  - 당신이 답한 것 (라벨): 둘 다
+- 물은 것: 언제 볼까요?
+  - 선택지: 아침 / 저녁
+  - 당신이 답한 것: (답 없음)
+- 확인 질문: 라운드 1 의 풀이
+  - 내가 읽은 것: 「한 자리로 모은다」 — 고름
+  - 내가 읽은 것: 「HTML 로 만든다」 — 고르지 않음"""
+
+
+def record(questions: "list[tuple[str, str]]", answer: str, fence: str = "~~~") -> str:
+    """의도 맞추기 기록 — 원문 한 줄, 라운드 하나."""
+    asked = "\n".join("- Q%d 물은 것: %s\n  - 추천: 추천%d · 근거: 모델 짐작 · 내줌: 대가%d\n  - 답: [%s]" % (n, q, n, n, tag)
+                      for n, (q, tag) in enumerate(questions, 1))
+    return ("---\ntype: intent-record\n---\n\n## 원문\n~~~\n스킬이 너무 크다\n%s\n\n## 문답\n\n### 라운드 1\n%s\n\n"
+            "받은 답:\n~~~\n%s\n~~~\n\n## 뒤 단계로 넘김\n- 넘긴 결정\n\n## 모델의 메모\n이 절은 모델이 쓴 것이다.\n- 추론: 메모 한 줄"
+            % (fence, asked, answer))
+
+
+class Statements(unittest.TestCase):
+    def rows(self, *items: str):
+        rows, problems = M.statement_rows(section(*items), "E2.md")
+        self.assertEqual(problems, [])
+        return rows
+
+    def test_framing_record(self):
+        rows = self.rows(loaded(RAW, RECEIVED, ASKED))
+        self.assertEqual([(r.rid, r.source, r.mark) for r in rows], [("S1#%d" % n, "E2.md", "") for n in (1, 2, 3, 4)])
+        self.assertEqual([r.text for r in rows[:2]], ["작업이 흩어져 있다", "- md 는 글이 많다"])
+        self.assertIn("어디까지 모을까요?", rows[2].text)
+        self.assertIn("둘 다", rows[2].text)
+        self.assertIn("한 자리로 모은다", rows[3].text)
+        for absent in ("레포 전부", "HTML 로 만든다", "답 없음"):
+            self.assertNotIn(absent, "\n".join(r.text for r in rows))
+
+    def test_framing_words_beside_a_reading_are_kept(self):
+        """풀이 줄 끝의 「사용자가 적은 말」 은 하신 말이다 — 고르지 않은 풀이여도 그 말은 남고 풀이 글은 남지 않는다."""
+        asked = ASKED.replace("」 — 고름", "」 — 고름 — 사용자가 적은 말: 「좀더 보자」").replace(
+            "고르지 않음", "고르지 않음 — 사용자가 적은 말: 「패널로 하자」")
+        texts = [r.text for r in self.rows(loaded(RAW, RECEIVED, asked))]
+        self.assertEqual(len(texts), 5)
+        self.assertIn("한 자리로 모은다", texts[3])
+        self.assertIn("좀더 보자", texts[3])
+        self.assertIn("패널로 하자", texts[4])
+        self.assertNotIn("HTML 로 만든다", "\n".join(texts))
+
+    def test_framing_other_text_is_marked(self):
+        received = RECEIVED + "\n\n### 받은 글 — 다른 세션이 넘긴 글 · 이슈 본문 · 2026-12-15\n\n넘겨받은 글"
+        rows = self.rows(loaded(RAW, received, ASKED + "\n  답에 이어진 줄"))
+        self.assertEqual([(r.rid, r.text) for r in rows if r.mark == M.WHO_UNKNOWN],
+                         [("S1#3", "넘겨받은 글"), ("S1#6", "답에 이어진 줄")])
+        self.assertEqual(len(rows), 6)
+
+    def test_intent_record_one_yes_to_all(self):
+        rows = self.rows(loaded("최초 요청", record([("질문%d" % n, "추천 수락") for n in (1, 2, 3)], "전부 yes")))
+        self.assertEqual([(r.rid, r.mark) for r in rows], [("S1#%d" % n, "") for n in (1, 2, 3, 4)])
+        self.assertEqual(rows[0].text, "스킬이 너무 크다")
+        for n, row in enumerate(rows[1:], 1):
+            for part in ("질문%d" % n, "추천(모델이 쓴 글): 추천%d" % n, "전부 yes"):
+                self.assertIn(part, row.text)
+        for absent in ("메모", "대가", "모델 짐작", "넘긴 결정"):
+            self.assertNotIn(absent, "\n".join(r.text for r in rows))
+
+    def test_intent_record_extra_words_kept(self):
+        rows = self.rows(loaded("최초 요청", record([("질문1", "추천 수락"), ("질문2", "추천 수락")], "yes\n그리고 로드맵도")))
+        self.assertEqual(len(rows), 1 + 2 + 2)
+        self.assertEqual([r.text for r in rows[3:]], ["yes", "그리고 로드맵도"])
+
+    def test_intent_record_own_words(self):
+        """추천을 받아들이지 않은 질문이 하나라도 있으면 받은 답을 따로 싣고, 그 추천은 싣지 않는다."""
+        rows = self.rows(loaded("최초 요청", record([("질문1", "직접 말함"), ("질문2", "추천 수락 · 직접 말함")], "1은 스킬만, 2는 yes")))
+        self.assertEqual(len(rows), 1 + 1 + 1)
+        self.assertIn("추천2", rows[1].text)
+        self.assertEqual(rows[2].text, "1은 스킬만, 2는 yes")
+        self.assertNotIn("추천1", "\n".join(r.text for r in rows))
+
+    def test_intent_record_with_broken_fence(self):
+        """펜스가 어긋나면 모델의 글이 원문 펜스 안으로 들어온다 — 어느 줄도 하신 말로 단정하지 않는다."""
+        broken = loaded("최초 요청", record([("질문1", "추천 수락")], "yes", fence=""))
+        rows, problems = M.statement_rows(section(broken, "- **S2** ☑ 선택 (R1 — 범위):\n  > 전부"), "E2.md")
+        self.assertEqual({r.mark for r in rows if r.rid.startswith("S1#")}, {M.WHO_UNKNOWN})
+        self.assertIn("스킬이 너무 크다", [r.text for r in rows])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("S1", problems[0])
+        self.assertEqual((rows[-1].rid, rows[-1].mark), ("S2#1", ""))
+
+    def test_intent_record_without_answer_block(self):
+        text = record([("질문1", "추천 수락")], "yes").replace("받은 답:\n~~~\nyes\n~~~\n", "")
+        rows, problems = M.statement_rows(section(loaded("최초 요청", text)), "E2.md")
+        self.assertEqual([r.mark for r in rows], ["", M.WHO_UNKNOWN])
+        self.assertIn("질문1", rows[1].text)
+        self.assertEqual(len(problems), 1)
+
+    def test_shortened_is_marked(self):
+        body = "  > ---\n  > type: interview-seed\n  > ---\n  >\n  > 첫 문단\n  > 둘째 문단"
+        for label in ("최초 요청(원자료를 찾지 못함 — 모델이 줄인 글)", "최초 요청(Phase 0 seed 전문)",
+                      "최초 요청(원자료를 그대로 싣지 못함 — 모델이 줄인 글. 원자료는 framing 기록의 원문 절과 질문 전체 절)"):
+            with self.subTest(label):
+                rows = self.rows("- **S1** 🗣 %s:\n%s" % (label, body))
+                self.assertEqual([r.text for r in rows], ["---", "type: interview-seed", "---", "첫 문단", "둘째 문단"])
+                self.assertEqual({r.mark for r in rows}, {M.MODEL_SHORTENED})
+
+    def test_unknown_is_marked(self):
+        rows = self.rows("- **S1** 🗣 최초 요청:\n  > 첫 줄\n  >\n  > 둘째 줄", "- **S2** ✎ 추론:\n  > 셋째 줄")
+        self.assertEqual([(r.rid, r.text, r.mark) for r in rows],
+                         [("S1#1", "첫 줄", M.WHO_UNKNOWN), ("S1#2", "둘째 줄", M.WHO_UNKNOWN), ("S2#1", "셋째 줄", M.WHO_UNKNOWN)])
+
+    def test_later_cells(self):
+        rows = self.rows("- **S1** 🗣 최초 요청:\n  > 요청", "- **S2** ☑ 선택 (R1 — 어디까지 옮길까):\n  > 전부\n  > 옮긴다",
+                         "- **S3** 🗣 R2 답:\n  > 1, 2이고\n  >\n  > 3은 > 모르겠네", "- **S4** 🗣 발화:\n~~~~\n<플러그인> 은\n  > 인용한 줄\n~~~~\n  가 > 나")
+        self.assertEqual([(r.rid, r.text, r.mark) for r in rows[1:]],
+                         [("S2#1", "선택 (R1 — 어디까지 옮길까): 전부 옮긴다", ""), ("S3#1", "1, 2이고", ""), ("S3#2", "3은 > 모르겠네", ""),
+                          ("S4#1", "<플러그인> 은", ""), ("S4#2", "> 인용한 줄", ""), ("S4#3", "가 > 나", "")])
+
+    def test_unreadable_section_is_reported(self):
+        cases = {
+            "절이 없음": ("## 5. 위험\n\n- K1\n", 0, "절이 없다"),
+            "절이 둘": (section("- **S1** 🗣 최초 요청:\n  > 요청") * 2, 0, "§6"),
+            "들여 쓴 앵커": (section("- **S1** 🗣 최초 요청:\n  > 요청", " - **S2** 🗣 답:\n  > 네"), 1, "6째 줄"),
+            "글이 없는 항목": (section("- **S1** 🗣 최초 요청:\n  > 요청", "- **S2** ☑ 선택 (범위):"), 1, "S2"),
+            "항목이 없음": (section(""), 0, "항목이 없다"),
+        }
+        for name, (text, least, where) in cases.items():
+            with self.subTest(name):
+                rows, problems = M.statement_rows(text, "E2.md")
+                self.assertGreaterEqual(len(rows), least)
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn(where, problems[0])
+
+    def test_crlf_reads_the_same(self):
+        for cell in (loaded(RAW, RECEIVED, ASKED), loaded("최초 요청", record([("질문1", "추천 수락")], "yes"))):
+            self.assertEqual(M.statement_rows(section(cell).replace("\n", "\r\n"), "E2.md"), (self.rows(cell), []))
+
+    def test_rows_are_one_line(self):
+        rows = self.rows("- **S1** 🗣 최초 요청:\n  > 앞\u2028뒤\r")
+        self.assertEqual([r.text for r in rows], ["앞 뒤"])
+
+    def test_same_answer_two_questions(self):
+        rows = []
+        for n in (1, 2):
+            item = replace(BASE, text="yes", question="질문%d" % n, nth=n)
+            got = M.item_rows(M.item_key(item), item, "E1.said.md")
+            self.assertEqual(len(got), 1)
+            self.assertIn("질문%d" % n, got[0].text)
+            self.assertIn("yes", got[0].text)
+            rows += got
+        self.assertNotEqual(rows[0].rid, rows[1].rid)
+
+    def test_direct_item_has_row_per_line(self):
+        item = replace(BASE, kind="직접", question="", text="첫 줄\r\n\n  둘째 줄\n")
+        self.assertEqual(M.item_rows("U-7c1e40ab", item, "E1.said.md"),
+                         [M.Row("U-7c1e40ab#1", "E1.said.md", "첫 줄"), M.Row("U-7c1e40ab#2", "E1.said.md", "둘째 줄")])
+
+    def test_notice_has_no_rows(self):
+        item = replace(BASE, kind="알림", question="", text="다른 세션이 보낸 글")
+        self.assertEqual(M.item_rows(M.item_key(item), item, "E1.said.md"), [])
 
 
 if __name__ == "__main__":
