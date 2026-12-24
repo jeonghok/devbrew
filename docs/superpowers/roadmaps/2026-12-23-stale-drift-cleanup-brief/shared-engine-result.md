@@ -2,7 +2,7 @@
 
 기준은 2026-12-24 의 `main`(`24f58c524`)이다. 조사 발견 161건에 재확인 때 찾은 3건(새-1 · 새-2 · 새-3)을 더한 164건이고, 뿌리가 같은 발견은 한 행에 묶었다. 설계는 `docs/superpowers/specs/2026-12-24-shared-engine-cleanup-design.md` 다.
 
-- 처리: 고침 115(PR 1 에서 17 · PR 2 에서 98) · 지움 15(PR 2) · 이유 적고 닫음 26 · 다른 에픽으로 8.
+- 처리: 고침 114(PR 1 에서 14 · PR 2 에서 100) · 지움 15(PR 2) · 이유 적고 닫음 27 · 다른 에픽으로 8.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처리가 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「어디서」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 
@@ -41,8 +41,8 @@
 
 | 번호 | 무엇이 틀렸나 | 자리 | 처리 | 어디서 |
 |---|---|---|---|---|
-| 새-3 | codex 사용 한도 초과가 qg 화면에 `exit_nonzero` 로만 나온다 | plugins/quality-gates/skills/quality-pipeline/SKILL.md:659–668 · plugins/quality-gates/skills/artifact-critique/SKILL.md:247 · shared/docreview/scripts/docreview_route.py:408 | 고침 — 분류(`stderr_kind: quota`)는 이미 기록된다. 세 자리가 그 값도 함께 싣는다 | PR 1 |
-| 31-RC25 | 인증 실패 세 가지가 `other` 로 나뉜다 | shared/codex/codex_findings_to_yaml.py:192–208 | 고침 — 분류표의 인증 낱말만 넓힌다. 한도 줄의 뜻은 바꾸지 않는다 | PR 1 |
+| 새-3 | codex 사용 한도 초과가 qg 화면에 `exit_nonzero` 로만 나온다 | plugins/quality-gates/skills/quality-pipeline/SKILL.md:659–668 · plugins/quality-gates/skills/artifact-critique/SKILL.md:247 · shared/docreview/scripts/docreview_route.py:408 | 고침 — 분류(`stderr_kind: quota`)는 이미 기록된다. 세 자리가 그 값도 함께 싣는다 | PR 2 |
+| 31-RC25 | 인증 실패 세 가지가 `other` 로 나뉜다 | shared/codex/codex_findings_to_yaml.py:192–208 | 고침 — 분류표의 인증 낱말만 넓힌다. 한도 줄의 뜻은 바꾸지 않는다 | PR 2 |
 | 15-RC11 · 29-RC9 · 30-RC3 | 로그인 확인이 `CODEX_HOME` 을 보지 않는다 | shared/codex/detect_codex.sh:79 | 고침 — `${CODEX_HOME:-${HOME:-/nonexistent}/.codex}/auth.json` 을 본다. 30-RC3 의 OS 저장소 로그인은 확인 못 함 | PR 1 |
 | 04-RC32 · 05-RC18 · 10-RC15 · 15-RC3 · 29-RC15 | 이미 있는 테스트를 「아직 없다」 고 적었다 | shared/codex/detect_codex.sh:15–17 | 고침 — 현재형으로 | PR 2 |
 | 15-RC4 · 26-RC12 · 28-RC11 · 24-RC9 | 없는 CLAUDE.md 줄을 근거로 든다 | shared/codex/detect_codex.sh:31 · 49 · runner_common.sh:65 · shared/tests/test_copy_of_contract.sh:1164 등 | 고침 — 인용을 빼고 이유만 남긴다 | PR 2 |
@@ -135,7 +135,7 @@
 | 37-RC9 | 지금 폴더를 못 읽으면 까닭 없이 빈 목록을 낸다 | shared/workspace/workspace.py:1010 | 이유 적고 닫음 — 다시 돌려 보니 이미 「뿌리: 알 수 없음 — fatal: Unable to read current working directory」 를 낸다 | 닫음 |
 | 37-RC17 | 이 컴퓨터의 다른 claude 에 결과가 흔들리는 시험 | shared/tests/test_workspace.py:1187 | 고침 — 이웃 시험처럼 `fake_ps_path` 를 쓴다 | PR 2 |
 | 37-RC18 | 주석과 약속 문서 세 문장이 코드와 다르다 | shared/workspace/workspace.py:661 · 827 · workspace-convention.md:57 | 고침 — 세 문장을 맞춘다 | PR 2 |
-| 16-RC6 | 기준 커밋에 없던 SKILL.md 가 있으면 예외로 끝난다 | tools/plain-language/token_boundary.py:53 | 고침 — 새 파일은 「기준에 없음」 으로 적고 넘어간다 | PR 1 |
+| 16-RC6 | 기준 커밋에 없던 SKILL.md 가 있으면 예외로 끝난다 | tools/plain-language/token_boundary.py:53 | 이유 적고 닫음 — 사용자가 2026-12-24 에 간결한 글 로드맵 E7 에서 `tools/plain-language/` 를 폴더째 지우기로 했다 | 닫음 |
 | 16-RC8 · 35-RC6 | 쓸모가 줄어든 측정 도구와 옛 기준 | tools/plain-language/README.md:7–8 | 다른 에픽으로 — 화면 글 로드맵 E7 이 측정 도구 정리를 맡았다 | 넘김 |
 | 14-RC19 · 29-RC12 | 읽는 곳이 없는 옛 끄기 변수를 넘긴다 | tools/plugin-evals/run_evals.py:44 | 지움 — 정규식의 옛 꼴과 테스트 한 줄 | PR 2 |
 | 41-RC14 | 공급자 변수 셋이 빠졌다 | tools/plugin-evals/run_evals.py:47 | 이유 적고 닫음 — PR #349 에서 사용자가 멈추기로 했다 | 닫음 |
