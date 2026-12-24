@@ -174,12 +174,12 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
 
     def test_one_pointer_per_step_before_the_skill_cell(self):   # AC21 · K17 — 걸음마다 「- 부를 skill:」 바로 앞
         self.assertIn("ledger record --spec <설계문서> --approval --date <YYYY-MM-DD> --choice", self.TEXT)   # 옛 형식 줄은 그대로
-        for n in (2, 3, 4, 5):
+        for n in (2, 3, 4, 5, 6, 7):
             lines = step(self.TEXT, n).splitlines()
             at = [i for i, l in enumerate(lines) if POINTER in l]
             self.assertEqual(len(at), 1, n)
             self.assertTrue(lines[at[0] + 1].startswith("- 부를 skill:"), n)
-        for n in (1, 6, 7):
+        for n in (1,):
             self.assertNotIn(POINTER, step(self.TEXT, n), n)
 
     def test_gate_docs_carry_the_head_record_human_and_the_off_path(self):
