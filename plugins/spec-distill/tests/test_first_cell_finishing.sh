@@ -79,7 +79,7 @@ checks.append(("labels", has(rs.anchor_line(rs.LABEL_UNLOADABLE), rs.anchor_line
                              "「" + rs.LABEL_RAW + "」")))
 checks.append(("place_cmd", has('raw_source.py" place --interview', 'raw_source.py" locate --interview',
                                 "--absolute")))
-checks.append(("unloadable_notice", has("결과물 문법이 받지 않는 줄이 있어 원자료를 그대로 싣지 못했다는 것",
+checks.append(("unloadable_notice", has("결과물 문법이 받지 않는 줄이 있어 원자료를 그대로 싣지 못했다는 것", "그런 줄의 수와 첫 줄의 자리",
                                         "원문의 글자를 고쳐 싣지 않는다", "한 절만 싣지도 않는다")))
 checks.append(("secret_stop", has("**싣지 않고 멈춘다**", "값 자체는 보이지 않고",
                                   "그대로 싣지 못하는 갈래로 갈 글이어도 이 확인이 먼저다")))

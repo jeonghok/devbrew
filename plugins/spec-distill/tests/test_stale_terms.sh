@@ -502,7 +502,7 @@ if [[ -n "$AC9_PROBE" && -d "$AC9_PROBE" ]]; then
 else
   no "V15/AC9 양성 대조: 임시 폴더를 만들지 못해 대조를 돌리지 못했다"
 fi
-# 하나짜리 brief 의 brainstorming 선택지 줄 — 위 목록 핀이 로드맵 게이트만 재므로 B-2 호출의 첫 선택지 줄을 따로 뜬다.
+# 하나짜리 brief 의 brainstorming 갈래 — 위 목록 핀이 로드맵 게이트만 재므로 B-2 의 갈래 이름 줄을 따로 뜬다.
 bs_opt="$(grep -F '「확정하고 이어서 brainstorming」 · 「확정 목록 수정」' "$SD/skills/context-build/references/finishing.md")"
 [[ -n "$bs_opt" ]] && ok "V15/AC9(양성 대조): 하나짜리 brief 의 brainstorming 선택지 줄을 떴다" || no "V15/AC9: 하나짜리 brief 의 brainstorming 선택지 줄이 없다"
 finish

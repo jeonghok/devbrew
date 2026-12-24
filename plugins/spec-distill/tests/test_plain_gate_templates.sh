@@ -143,7 +143,7 @@ for v in F_RS F_RB F_FIN F_PG F_RD; do
     "질문 본문: ${v} 에 경고를 질문에 한 줄씩 싣는 문장이 없다(위 양의 짝과 함께)"
 done
 
-# ⑭ finishing — degrade record 는 앞 글에 한 줄씩, 질문 본문은 정본의 규칙대로(M11).
+# ⑭ finishing — degrade record 는 게이트 앞 글에서 알리고, 질문은 정본의 본문 규칙대로(M11).
 assert_eq "$(cnt "$F_FIN" '모든 degrade record 는 **게이트 앞 글**(위 목록 3)에서 알립니다. 질문에서는')" "1" \
   "finishing: degrade record 는 앞 글에 쓰고 질문 본문은 정본의 규칙을 따른다"
 assert_eq "$(cnt "$F_FIN" '옵션 description 에 싣지 않습니다')" "0" "finishing: 옵션 description 에 경고를 싣지 않는다는 옛 문장이 없다"
