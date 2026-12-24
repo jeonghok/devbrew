@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.16.0] — 2026-12-25
+## [Unreleased]
 
 ### Added
 - **끝난 세션이 남긴 qg 자리를 저절로 지운다** — `/quality-gates:quality-pipeline` 이 시작할 때마다 이 레포의 워크트리를 훑어, 만든 세션이 끝난 qg 코드 사본(`qg-base-*` · `qg-head-*`)을 지운다. 다른 워크트리에서 돌린 qg 의 사본도 든다. spec-distill 의 리더가 등록한 qg 리뷰 담당자의 워크트리와 짝 임시 폴더도 그 세션이 끝났으면 지운다. 가리키는 것이 없는 주인 기록도 뺀다. 지운 것은 `지움`, 남긴 것은 까닭과 함께 `남김` 으로 보인다. 거두지 못해도 qg 는 이어 간다.
