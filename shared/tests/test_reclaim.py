@@ -1,4 +1,4 @@
-"""shared/workspace/reclaim.py 의 `sweep` — 남은 qg 담당자 워크트리를 가려 거둔다.
+"""shared/workspace/reclaim.py 의 `sweep` — 남은 qg 담당자 워크트리와 qg 코드 사본을 가려 거둔다.
 
 사용자 폴더를 지우는 코드라 조건마다 「그것 하나만 어긋난 것은 남는다」 를 명령줄 바깥에서 본다. sweep 은 레포 전체를
 보므로 케이스마다 임시 레포를 새로 세운다(한 케이스의 워크트리를 다른 케이스가 지우지 않게). 가짜는 `hc` 하나다.
@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "plugins" / "spec-distill" / "scripts"
+QG_SCRIPTS = ROOT / "plugins" / "quality-gates" / "scripts"
 SAFE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 # 가짜 hc — `ls` 마다 $FAKE_HC_LS 를 낸다. n 번째로 불릴 때 `$FAKE_HC_LS.<n>` 스크립트가 있으면 먼저 돌린다 —
 # 정리가 도는 사이에 다른 쪽이 한 일을 만든다(첫 번째는 처음 판정, 두 번째는 지우기 직전의 판정에서 불린다).
@@ -129,13 +130,23 @@ class Rig:
         self.case.assertEqual((p.returncode, p.stderr), (0, ""))
         return p.stdout.splitlines(), time.monotonic() - start
 
-    def agent(self, num, purpose="qg 리뷰", pid="죽은 번호", repo=None):
-        """끝난 qg 담당자의 워크트리. purpose 가 None 이면 주인 기록이 없고, pid 가 None 이면 pid 칸이 없다."""
-        wt = (repo or self.repo) / ".claude" / "worktrees" / ("agent-" + num)
+    def agent(self, num, purpose="qg 리뷰", pid="죽은 번호", repo=None, outer=None):
+        """끝난 qg 담당자의 워크트리. purpose 가 None 이면 주인 기록이 없고, pid 가 None 이면 pid 칸이 없다.
+        repo 는 레포를 가리키는 다른 표기, outer 는 품을 워크트리."""
+        repo = outer or repo or self.repo
+        wt = repo / ".claude" / "worktrees" / ("agent-" + num)
         self.worktree(wt, "-b", "worktree-agent-" + num)
         if purpose is not None:
             # 주인을 적는 쪽은 디스크의 표기를 쓴다 — 다른 표기의 경로는 workspace.py own 이 받지 않는다
-            self.own(self.repo / wt.relative_to(repo or self.repo), purpose, self.dead if pid == "죽은 번호" else pid)
+            self.own((outer or self.repo) / wt.relative_to(repo), purpose, self.dead if pid == "죽은 번호" else pid)
+        return wt
+
+    def copy(self, outer, name, rev="main", purpose="qg-base", pid="죽은 번호", home=".claude/worktrees"):
+        """qg 가 outer 안에 만드는 코드 사본. purpose 가 None 이면 주인 기록이 없고, pid 가 None 이면 pid 칸이 없다."""
+        wt = outer / home / name
+        self.worktree(wt, "--detach", rev)
+        if purpose is not None:
+            self.own(wt, purpose, self.dead if pid == "죽은 번호" else pid)
         return wt
 
     def lock(self, wt, pid):
@@ -148,6 +159,29 @@ class Rig:
         self.git("add", name, cwd=wt)
         self.git("commit", "-q", "-m", name, cwd=wt)
         return self.git("rev-parse", "HEAD", cwd=wt)
+
+    def commit_tree(self, tree, *parents, title="qg: sealed"):
+        """qg 가 만드는 꼴의 커밋 — 어느 ref 도 얻지 않는다."""
+        return self.git("commit-tree", tree, *[a for p in parents for a in ("-p", p)], "-m", title)
+
+    def tree(self, rev):
+        return self.git("rev-parse", rev + "^{tree}")
+
+    def branch(self, name, **files):
+        """main 에서 갈라진 브랜치 하나 — files 의 키가 파일 이름, 값이 내용이다."""
+        wt = self.worktree(self.t / ("wt-" + name), "-b", name, "main")
+        for key, text in files.items():
+            (wt / (key + ".txt")).write_text(text, encoding="utf-8")
+        self.git("add", "-A", cwd=wt)
+        self.git("commit", "-q", "-m", name, cwd=wt)
+        return self.git("rev-parse", "HEAD", cwd=wt)
+
+    def combined(self, *tips):
+        """qg 의 합치는 스크립트가 브랜치들을 합쳐 낸 커밋."""
+        p = self.run(["bash", QG_SCRIPTS / "combine-tips.sh", *tips])
+        out = dict(line.split(": ", 1) for line in p.stdout.splitlines())
+        self.case.assertEqual((p.returncode, out["status"]), (0, "ok"), p.stderr)
+        return out["intermediates"].split(",")[-1]
 
     def result(self, wt, session="s1", **files):
         """qg 결과 폴더 — files 의 키는 `result_md` · `findings` · `differential`."""
@@ -196,7 +230,7 @@ class SweepCase(unittest.TestCase):
         rc, out = self.rig.sweep(**kw)
         self.assertEqual(rc, 0)
         self.assertTrue(wt.exists(), out)
-        lines = [l for l in out if l.startswith("남김") and str(wt) in l]
+        lines = [l for l in out if l.startswith("남김") and str(wt) in l.rpartition(": ")[2].split(", ")]
         self.assertEqual(len(lines), 1, out)
         for word in words:
             self.assertIn(word, lines[0])
@@ -567,6 +601,445 @@ class KeptTests(SweepCase):
         self.assertNotIn(str(wt), self.rig.registered())
         self.assertTrue((stuck / "x").exists())
         self.assertNotEqual(self.rig.owner_keys("agent-a1"), [])   # 다음에 이 폴더를 찾을 실마리다
+
+
+class CopyRemovedTests(SweepCase):
+    def setUp(self):
+        super().setUp()
+        self.outer = self.rig.worktree(self.rig.repo / ".claude" / "worktrees" / "my-topic", "-b", "feature/my-topic")
+
+    def test_copy_removed_from_another_worktree(self):
+        rig = self.rig
+        copies = [rig.copy(self.outer, "qg-base-x1"), rig.copy(self.outer, "qg-head-x1", purpose="qg-head"),
+                  rig.copy(rig.repo, "qg-base-x2")]
+        elsewhere = rig.worktree(rig.t / "elsewhere", "-b", "elsewhere")
+        rc, out = rig.sweep("--repo", elsewhere)
+        self.assertEqual((rc, sorted(out)), (0, sorted("지움 — %s" % c for c in copies)))
+        for wt in copies:
+            self.assertFalse(wt.exists())
+            self.assertEqual(rig.owner_keys(wt.name), [])
+        self.assertTrue(self.outer.exists())
+
+    def test_sealed_copy_with_same_tree_is_removed(self):
+        rig = self.rig
+        self.removed(rig.copy(self.outer, "qg-head-x1", rig.commit_tree(rig.tree("main"), "main"), "qg-head"))
+
+    def test_combined_copy_is_removed(self):
+        # 브랜치 셋을 두 걸음으로 합친 커밋 위에 다시 봉인한 것
+        rig = self.rig
+        tips = [rig.branch(name, **{name: name}) for name in ("b1", "b2", "b3")]
+        merged = rig.combined(*tips)
+        self.assertEqual(rig.git("log", "-1", "--format=%s", merged), "qg: combine step 2")
+        self.removed(rig.copy(self.outer, "qg-head-x1", rig.commit_tree(rig.tree(merged), merged), "qg-head"))
+
+    def test_copies_inside_a_copy_are_removed_with_it(self):
+        wt = self.rig.copy(self.outer, "qg-head-x1", purpose="qg-head")
+        inner = self.rig.copy(wt, "qg-base-x2")
+        self.assertEqual(self.rig.sweep("--dry-run"), (0, ["지울 것 — %s" % inner, "지울 것 — %s" % wt]))
+        self.assertTrue(inner.exists())
+        self.assertEqual(self.rig.sweep(), (0, ["지움 — %s" % inner, "지움 — %s" % wt]))
+
+    def test_copies_made_by_qg_itself(self):
+        # qg-worktree.sh 가 적는 이름 · 기록 · 봉인을 그대로 읽는지 — 만든 세션은 끝났다
+        rig = self.rig
+        def make(*args):
+            p = rig.run(["bash", QG_SCRIPTS / "qg-worktree.sh", *args], cwd=self.outer,
+                        env={"CLAUDE_PID": str(rig.dead), "CLAUDE_CODE_SESSION_ID": "s"})
+            self.assertEqual((p.returncode, p.stderr), (0, ""))
+            return Path(p.stdout.strip())
+        def seal():
+            return rig.run(["bash", QG_SCRIPTS / "seal-worktree.sh", "seal", "s"], cwd=self.outer).stdout.strip()
+        clean = [make("create-baseline", "main", "aaaaaaaa"), make("create-head", seal(), "aaaaaaaa")]
+        (self.outer / "unsaved.txt").write_text("아직", encoding="utf-8")
+        dirty = make("create-head", seal(), "bbbbbbbb")
+        rc, out = rig.sweep()
+        self.assertEqual(sorted(out[:2]), ["지움 — %s" % wt for wt in clean])
+        self.assertEqual(len(out), 3, out)
+        self.assertIn("다른 브랜치에 없는 커밋", out[2])
+        self.assertTrue((dirty / "unsaved.txt").exists())
+
+
+class CopyKeptTests(SweepCase):
+    """조건 하나만 어긋난 qg 사본."""
+
+    def setUp(self):
+        super().setUp()
+        self.outer = self.rig.worktree(self.rig.repo / ".claude" / "worktrees" / "my-topic", "-b", "feature/my-topic")
+
+    def test_copy_kept_without_record(self):
+        self.kept(self.rig.copy(self.outer, "qg-base-x1", purpose=None), "주인 기록이 없다")
+
+    def test_copy_kept_stale_record(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        early = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3600))
+        self.rig.git("config", "devbrew.worktree.qg-base-x1.created", early)
+        self.kept(wt, "오래됐다")
+
+    def test_copy_kept_wrong_purpose(self):
+        for name, purpose in (("qg-base-x1", "qg 리뷰"), ("qg-base-x2", "")):
+            with self.subTest(purpose=purpose):
+                self.kept(self.rig.copy(self.outer, name, purpose=purpose), "qg 사본이 아니다")
+
+    def test_copy_kept_live_creator(self):
+        self.kept(self.rig.copy(self.outer, "qg-base-x1", pid=self.rig.live()), "만든 세션이 살아 있다")
+
+    def test_copy_kept_unknown_creator(self):
+        self.kept(self.rig.copy(self.outer, "qg-base-x1", pid=None), "끝났는지 모른다")
+
+    def test_copy_kept_foreign_lock(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        self.rig.git("worktree", "lock", "--reason", "손으로", wt)
+        self.kept(wt, "Claude agent 잠금이 아니다")
+
+    def test_copy_kept_live_lock_beats_dead_pid(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        self.rig.lock(wt, self.rig.live())
+        self.kept(wt, "만든 세션이 살아 있다")
+
+    def test_copy_kept_on_branch(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        self.rig.git("checkout", "-q", "-b", "qg-base-x1", cwd=wt)
+        self.kept(wt, "브랜치 qg-base-x1 를 쥐고 있다")
+
+    def test_copy_kept_visible_session(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        self.rig.terminals([{"address": "t9", "cwd": str(self.rig.respelled(wt, "case")), "state": "live"}])
+        self.kept(wt, "안에서 도는 세션")
+
+    def test_copy_kept_untracked(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        (wt / "새 파일.txt").write_text("b", encoding="utf-8")
+        self.kept(wt, "커밋하지 않은 변경")
+
+    def test_copy_kept_keep_file(self):
+        rig = self.rig = Rig(self, ignore=".claude/\ndevbrew-keep.txt\n")
+        wt = rig.copy(rig.repo, "qg-base-x1")
+        (wt / "devbrew-keep.txt").write_text("질문을 남겼다\n", encoding="utf-8")
+        self.kept(wt, "devbrew-keep.txt")
+
+    def test_copy_kept_when_link(self):
+        # 등록된 자리에는 링크가 있고, 그것이 가리키는 폴더도 이름과 자리는 사본의 것이다
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        real = wt.with_name("qg-base-x2")
+        wt.rename(real)
+        wt.symlink_to(real)
+        self.kept(real, "링크")
+        self.assertTrue(wt.is_symlink())
+
+    def test_copy_kept_commit_only_here(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        self.rig.commit(wt)
+        self.kept(wt, "다른 브랜치에 없는 커밋")
+
+    def test_sealed_copy_with_uncommitted_content_is_kept(self):
+        # 지금 작업 트리를 qg 의 봉인 스크립트로 봉인한다 — 커밋하지 않은 파일이 그 커밋에만 있다
+        rig = self.rig
+        (self.outer / "unsaved.txt").write_text("아직", encoding="utf-8")
+        p = rig.run(["bash", QG_SCRIPTS / "seal-worktree.sh", "seal", "s1"], cwd=self.outer)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(rig.git("log", "-1", "--format=%s", p.stdout.strip()), "qg: sealed")
+        self.kept(rig.copy(self.outer, "qg-head-x1", p.stdout.strip(), "qg-head"), "다른 브랜치에 없는 커밋")
+
+    def test_combined_title_with_other_content_is_kept(self):
+        rig = self.rig
+        b1, b2, b3 = [rig.branch(name, **{name: name}) for name in ("b1", "b2", "b3")]
+        for name, tree in (("qg-head-x1", rig.tree(rig.combined(b1, b2, b3))), ("qg-head-x2", rig.tree(b1))):
+            with self.subTest(name):
+                oid = rig.commit_tree(tree, b1, b2, title="qg: combine step 1")
+                self.kept(rig.copy(self.outer, name, oid, "qg-head"), "다른 브랜치에 없는 커밋")
+
+    def test_combined_with_conflict_is_kept(self):
+        # 충돌해도 git 은 첫 줄에 트리를 낸다 — 충돌 표시가 든 그 트리에 선 사본
+        rig = self.rig
+        b1, b2 = rig.branch("b1", a="1"), rig.branch("b2", a="2")
+        p = rig.run(["git", "merge-tree", "--write-tree", b1, b2])
+        self.assertEqual(p.returncode, 1)
+        oid = rig.commit_tree(p.stdout.splitlines()[0], b1, b2, title="qg: combine step 1")
+        self.kept(rig.copy(self.outer, "qg-head-x1", oid, "qg-head"), "다른 브랜치에 없는 커밋")
+
+    def test_sealed_chain_longer_than_the_limit_is_kept(self):
+        # 봉인 63개와 브랜치에 있는 부모 하나까지 64개를 본다. 하나 더 쌓은 것은 남긴다
+        rig = self.rig
+        oid = "main"
+        for _ in range(63):
+            oid = rig.commit_tree(rig.tree("main"), oid)
+        short = rig.copy(self.outer, "qg-head-x1", oid, "qg-head")
+        long = rig.copy(self.outer, "qg-head-x2", rig.commit_tree(rig.tree("main"), oid), "qg-head")
+        out = self.removed(short)
+        self.assertTrue(long.exists(), out)
+
+    def test_combined_from_unreachable_parent_is_kept(self):
+        # 다시 합친 결과와는 같지만 한쪽 부모가 어느 브랜치에도 없고 그 내용도 거기에만 있다
+        rig = self.rig
+        b1 = rig.branch("b1", b1="1")
+        lost = rig.branch("b2", b2="2")
+        rig.git("worktree", "remove", rig.t / "wt-b2")
+        rig.git("branch", "-D", "b2")
+        self.kept(rig.copy(self.outer, "qg-head-x1", rig.combined(b1, lost), "qg-head"), "다른 브랜치에 없는 커밋")
+
+    def test_copy_kept_other_shapes(self):
+        # 부모가 없는 것과 셋인 것 — 셋 모두와 트리가 같아도 견주지 않는다
+        rig = self.rig
+        tree = rig.tree("main")
+        a, b = rig.commit_tree(tree, "main", title="a"), rig.commit_tree(tree, "main", title="b")
+        for name, parents in (("qg-head-x1", ()), ("qg-head-x2", ("main", a, b))):
+            with self.subTest(name):
+                self.kept(rig.copy(self.outer, name, rig.commit_tree(tree, *parents), "qg-head"), "다른 브랜치에 없는 커밋")
+
+    def test_sealed_copy_with_missing_parent_is_kept(self):
+        rig = self.rig
+        gone = rig.commit_tree(rig.tree("main"), "main", title="없어질 부모")
+        wt = rig.copy(self.outer, "qg-head-x1", rig.commit_tree(rig.tree("main"), gone), "qg-head")
+        (rig.repo / ".git" / "objects" / gone[:2] / gone[2:]).unlink()
+        self.kept(wt, "커밋")
+
+    def test_copy_kept_commit_only_on_branch_of_its_agent(self):
+        # 사본을 품은 agent 워크트리의 자기 브랜치는 그 워크트리와 함께 없어질 수 있다
+        rig = self.rig
+        for num, how in (("a1", None), ("a2", "case")):
+            with self.subTest(how=how):
+                agent = rig.agent(num, pid=rig.live(), repo=rig.respelled(rig.repo, how) if how else None)
+                wt = rig.copy(rig.repo / ".claude" / "worktrees" / agent.name, "qg-base-" + num, rig.commit(agent, num))
+                self.kept(wt, "다른 브랜치에 없는 커밋")
+
+    def test_copy_kept_when_folder_inside_cannot_be_read(self):
+        # git status 는 열지 못한 폴더를 경고만 하고 0 으로 끝난다 — 그 안의 파일은 보지 못했다
+        wt = self.rig.copy(self.outer, "qg-base-x1")
+        shut = wt / "shut"
+        shut.mkdir()
+        (shut / "x.txt").write_text("x", encoding="utf-8")
+        shut.chmod(0)
+        self.addCleanup(shut.chmod, 0o755)
+        self.kept(wt, "커밋하지 않은 변경을 확인하지 못했다")
+
+    def test_copy_kept_with_kept_worktree_inside(self):
+        # git 은 무시되는 폴더 안의 워크트리를 말없이 함께 지운다
+        wt = self.rig.copy(self.outer, "qg-head-x1", purpose="qg-head")
+        inner = self.rig.copy(wt, "qg-base-x2")
+        (inner / "unsaved.txt").write_text("아직", encoding="utf-8")
+        for args in ((), ("--dry-run",)):
+            rc, out = self.rig.sweep(*args)
+            self.assertTrue((inner / "unsaved.txt").exists())
+            self.assertIn("남김 — 안쪽 워크트리 %s: 커밋하지 않은 변경 1개(unsaved.txt): %s" % (inner, wt), out)
+
+    def test_copy_whose_place_cannot_be_read_is_reported(self):
+        shut = self.rig.t / "shut"
+        wt = self.rig.copy(shut, "qg-base-x1", home="in")
+        shut.chmod(0)
+        self.addCleanup(shut.chmod, 0o755)
+        rc, out = self.rig.sweep()
+        self.assertEqual((rc, len(out)), (0, 1), out)
+        self.assertTrue(out[0].startswith("남김 — 폴더를 확인하지 못했다") and out[0].endswith(str(wt)), out)
+
+
+class NestedTests(SweepCase):
+    """안쪽에 다른 워크트리가 있는 agent 워크트리 — 모두 지워도 될 때만 안쪽부터 지운다."""
+
+    def test_outer_kept_when_nested_is_kept(self):
+        wt = self.rig.agent("a1")
+        inner = self.rig.copy(wt, "qg-base-x1")
+        self.rig.lock(inner, self.rig.live())
+        line = self.kept(wt)
+        self.assertTrue(line.startswith("남김 — 안쪽 워크트리 %s: 만든 세션이 살아 있다" % inner), line)
+        self.assertTrue(inner.exists())
+
+    def test_outer_removed_with_clean_nested_copy(self):
+        wt = self.rig.agent("a1")
+        inner = self.rig.copy(wt, "qg-base-x1")
+        self.assertEqual(self.rig.sweep(), (0, ["지움 — %s" % inner, "지움 — %s" % wt]))
+        self.assertFalse(wt.exists())
+
+    def test_outer_removed_with_nested_agent(self):
+        # 안쪽 agent 는 그것만으로는 대상이 아니다 — 바깥 것과 함께, 안쪽부터 지운다
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.agent("b1", outer=wt)
+        self.assertEqual(rig.sweep(), (0, ["지움 — %s" % inner, "지움 — %s" % wt]))
+        self.assertEqual(rig.registered(), [str(rig.repo)])
+        self.assertEqual(rig.owner_keys("agent-b1"), [])
+
+    def test_dry_run_names_what_goes_with_the_outer_one(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        copy = rig.copy(wt, "qg-base-x1")
+        inner = rig.agent("b1", outer=wt)
+        before = rig.snapshot()
+        self.assertEqual(rig.sweep("--dry-run"), (0, ["지울 것 — %s" % p for p in (copy, inner, wt)]))
+        self.assertEqual(rig.snapshot(), before)
+
+    def test_outer_kept_when_nested_is_named(self):
+        # 이름을 붙여 만든 것은 조건이 모두 맞아도 이어 쓰는 자리다
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.worktree(wt / ".claude" / "worktrees" / "my-topic", "--detach")
+        rig.own(inner, pid=rig.dead)
+        self.kept(wt, "안쪽 워크트리 %s: " % inner)
+        self.assertTrue(inner.exists())
+
+    def test_copy_kept_wrong_place(self):
+        # 바깥 것을 지우면 함께 없어지므로 안쪽에서도 자리를 본다
+        rig = self.rig
+        alone = rig.copy(rig.repo, "qg-base-x1", home="tmp")
+        wt = rig.agent("a1")
+        inner = rig.copy(wt, "qg-base-x2", home=".claude/tmp")
+        self.kept(wt, "안쪽 워크트리 %s: " % inner, "바로 아래가 아니다")
+        for path in (alone, inner):
+            self.assertTrue(path.exists())
+
+    def test_outer_kept_when_nested_agent_is_in_another_place(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.worktree(wt / ".claude" / "agent-b1", "--detach")
+        rig.own(inner, pid=rig.dead)
+        self.kept(wt, "안쪽 워크트리 %s: " % inner, "바로 아래가 아니다")
+
+    def test_nested_folder_is_not_a_change_where_git_does_not_ignore_it(self):
+        rig = self.rig = Rig(self, ignore="")
+        wt = rig.agent("a1")
+        inner = rig.agent("b1", outer=wt)
+        self.assertEqual(rig.git("status", "--porcelain", "--untracked-files=all", cwd=wt),
+                         "?? .claude/worktrees/agent-b1/")
+        self.assertEqual(rig.sweep("--dry-run"), (0, ["지울 것 — %s" % inner, "지울 것 — %s" % wt]))
+        self.assertEqual(rig.sweep(), (0, ["지움 — %s" % inner, "지움 — %s" % wt]))
+
+    def test_other_changes_still_count_where_git_does_not_ignore_nested(self):
+        # 등록되지 않은 클론도 git 은 폴더 한 줄로 낸다
+        rig = self.rig = Rig(self, ignore="")
+        for num, other in (("a1", "clone"), ("a2", "b.txt")):
+            with self.subTest(other):
+                wt = rig.agent(num)
+                inner = rig.agent("b" + num, outer=wt)
+                if other == "clone":
+                    rig.git("clone", "-q", rig.repo, wt / ".claude" / "worktrees" / other)
+                else:
+                    (wt / other).write_text("b", encoding="utf-8")
+                self.assertIn("커밋하지 않은 변경 1개(", self.kept(wt, other))
+                self.assertTrue(inner.exists())
+
+    def test_outer_kept_when_it_changes_while_nested_is_removed(self):
+        # hc 가 불리는 차례: 처음 판정 · 바깥 직전 · 안쪽 직전 · 안쪽을 지운 뒤의 바깥
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.agent("b1", outer=wt)
+        rig.meanwhile("test ! -e '%s' && echo b > '%s/b.txt'" % (inner, wt), nth=3)
+        out = self.kept(wt, "커밋하지 않은 변경 1개(b.txt)")
+        self.assertFalse(inner.exists())
+        self.assertTrue((wt / "b.txt").exists(), out)
+
+    def test_outer_kept_when_nested_cannot_be_removed(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        first, second = rig.agent("b1", outer=wt), rig.agent("b2", outer=wt)
+        stuck = second / ".claude" / "stuck"
+        stuck.mkdir(parents=True)
+        (stuck / "x").write_text("x", encoding="utf-8")
+        stuck.chmod(0o555)
+        self.addCleanup(stuck.chmod, 0o755)
+        rc, out = rig.sweep()
+        self.assertEqual((rc, len(out), out[0]), (0, 2, "지움 — %s" % first))
+        self.assertTrue(out[1].startswith("남김 — 안쪽 워크트리 %s: 끝까지 지우지 못했다" % second), out)
+        self.assertTrue(out[1].endswith("등록은 없어지고 폴더만 남았다: %s" % wt), out)
+        self.assertTrue((wt / "a.txt").exists() and (stuck / "x").exists())
+        self.assertIn(str(wt), rig.registered())
+
+    def test_nested_is_judged_where_paths_are_spelled_differently(self):
+        rig = self.rig
+        for num, how in (("a1", "case"), ("a2", "nfd")):
+            with self.subTest(how=how):
+                wt = rig.agent(num)
+                copy = rig.repo / ".claude" / "worktrees" / wt.name / ".claude" / "worktrees" / ("qg-base-" + num)
+                rig.worktree(rig.respelled(copy, how), "--detach")
+                rig.own(copy, "qg-base", rig.dead)
+                (copy / "unsaved.txt").write_text("아직", encoding="utf-8")
+                self.kept(wt, "안쪽 워크트리 ", "커밋하지 않은 변경 1개(unsaved.txt)")
+                (copy / "unsaved.txt").unlink()
+                self.removed(wt)
+
+    def reported(self, wt, call="agent_reasons"):
+        """리더가 최종 보고를 받았다고 알릴 때의 까닭들."""
+        out, _took = self.rig.python("scan = reclaim.Scan(sys.argv[2])\n"
+                                     "w = [i for i in scan.items if i['path'] == %r][0]\n"
+                                     "print(*reclaim.%s(scan, w, reported=True), sep='\\n')" % (str(wt), call))
+        return [l for l in out if l]
+
+    def test_report_stands_in_for_the_finished_session_of_copies_inside(self):
+        rig = self.rig
+        wt = rig.agent("a1", pid=rig.live())
+        inner = rig.copy(wt, "qg-base-x1", pid=rig.live())
+        self.assertEqual(self.reported(inner, "copy_reasons"), [])
+        self.assertEqual(self.reported(wt), [])
+
+    def test_live_lock_inside_is_kept_even_when_reported(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.copy(wt, "qg-base-x1")
+        rig.lock(inner, rig.live())
+        for path, call in ((inner, "copy_reasons"), (wt, "agent_reasons")):
+            with self.subTest(call):
+                out = self.reported(path, call)
+                self.assertEqual(len(out), 1, out)
+                self.assertIn("만든 세션이 살아 있다", out[0])
+
+    def test_report_does_not_cover_an_agent_inside(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        rig.agent("b1", outer=wt, pid=rig.live())
+        out = self.reported(wt)
+        self.assertEqual(len(out), 1, out)
+        self.assertIn("만든 세션이 살아 있다", out[0])
+
+    def test_report_changes_no_other_condition_of_a_copy(self):
+        rig = self.rig
+        copies = {name: rig.copy(rig.repo, "qg-base-" + name, purpose=purpose) for name, purpose in
+                  (("x1", "구현"), ("x2", None), ("x3", "qg-base"), ("x4", "qg-base"), ("x5", "qg-base"))}
+        copies["x6"] = rig.copy(rig.repo, "qg-base-x6", home="tmp")
+        (copies["x3"] / "b.txt").write_text("b", encoding="utf-8")
+        rig.commit(copies["x4"])
+        rig.terminals([{"address": "t9", "cwd": str(copies["x5"]), "state": "live"}])
+        for name, word in (("x1", "qg 사본이 아니다"), ("x2", "주인 기록이 없다"), ("x3", "커밋하지 않은 변경"),
+                           ("x4", "다른 브랜치에 없는 커밋"), ("x5", "안에서 도는 세션"), ("x6", "바로 아래가 아니다")):
+            with self.subTest(word):
+                out = self.reported(copies[name], "copy_reasons")
+                self.assertEqual(len(out), 1, out)
+                self.assertIn(word, out[0])
+
+    def test_outer_kept_when_nested_is_a_link_to_elsewhere(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.worktree(wt / ".claude" / "worktrees" / "my-topic", "-b", "my-topic")
+        real = rig.t / "my-topic"
+        inner.rename(real)
+        inner.symlink_to(real)
+        self.kept(wt, "안쪽 워크트리 %s: " % real)
+        self.assertTrue(inner.is_symlink())
+
+    def test_outer_kept_when_nested_agent_is_a_link(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.agent("b1", outer=wt)
+        real = inner.with_name("agent-b2")
+        inner.rename(real)
+        inner.symlink_to(real)
+        self.kept(wt, "안쪽 워크트리 %s: " % real, "링크")
+        self.assertTrue((real / "a.txt").exists())
+
+    def test_outer_kept_when_commit_of_nested_agent_is_only_on_its_branch(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        rig.git("checkout", "-q", "--detach", cwd=wt)
+        inner = rig.agent("b1", outer=wt)
+        rig.git("update-ref", "refs/heads/worktree-agent-a1", rig.commit(inner))
+        self.kept(wt, "안쪽 워크트리 %s: 다른 브랜치에 없는 커밋" % inner)
+
+    def test_nothing_inside_is_removed_when_one_must_stay(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        clean, used = rig.agent("b1", outer=wt), rig.agent("b2", outer=wt)
+        (used / "unsaved.txt").write_text("아직", encoding="utf-8")
+        for args in ((), ("--dry-run",)):
+            rc, out = rig.sweep(*args)
+            self.assertEqual((rc, out), (0, ["남김 — 안쪽 워크트리 %s: 커밋하지 않은 변경 1개(unsaved.txt): %s" % (used, wt)]))
+            self.assertTrue(clean.exists() and (used / "unsaved.txt").exists())
 
 
 class NotTargetTests(SweepCase):
