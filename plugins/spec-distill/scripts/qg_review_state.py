@@ -9,11 +9,12 @@
 종료 코드: 0 됨(관문 열림 포함) · 1 관문 닫힘 · 2 사용법 · 3 파일을 읽거나 쓰지 못함(상태 파일을 읽지 못함 포함) ·
 4 받지 않음(`open` 거절 · 그 상태에서 할 수 없는 쓰기).
 
-쓰기 명령은 그 대상의 마지막 리뷰에만 쓴다 — 상태 파일 경로를 인자로 받지 않는다. 보는 것은 상태 파일 · 거기 적힌
+쓰기 명령은 그 대상의 마지막 리뷰에만 쓴다 — 상태 파일 경로를 인자로 받지 않는다. 판정에 보는 것은 상태 파일 · 거기 적힌
 경로의 파일 · 보관 폴더 · git · 인자뿐이다.
 
 `back --reported` 는 리더가 담당자의 최종 보고를 받았다고 알리는 것이다. 결과를 얻었고 보관 폴더에 끝남 표시(`worker-done`)도 있으면
 상태 파일을 쓴 뒤 그 담당자의 자리를 `conductor_ledger.cleanup_agent` 로 거두고, 그 일을 첫 줄 뒤에 `담당자의 자리 · ` 줄로 낸다.
+이 정리는 지휘 장부 · 주인 기록 · 담당자의 워크트리 · 보이는 세션도 보고, 장부와 주인 기록을 고친다.
 거두지 못해도 판정과 종료 코드는 같다.
 """
 from __future__ import annotations
@@ -525,11 +526,13 @@ def _put_worker_away(ctx: Ctx, review: F.Review, folder: Path) -> List[str]:
             said = said if rc == RC_OK else [" · ".join(said) or "거두지 못했다(%s)" % rc]
     except BaseException as exc:   # noqa: BLE001 — 이 뒤에 하는 일은 줄을 내는 것뿐이다
         said = ["거두다 멈췄다 — %s: %s" % (type(exc).__name__, exc)]
+        if not isinstance(exc, Exception):   # 중간에 끊겼다 — 어디까지 지웠는지 정리가 말하지 못했다
+            said = [said[0] + " · 자리가 어떤 상태인지는 확인하지 못했다"]
     return ["담당자의 자리 · " + " ".join(x.splitlines()).encode("utf-8", "backslashreplace").decode("utf-8") for x in said]
 
 
 def c_back(ctx: Ctx) -> int:
-    """보내는 중 · 보냄 → 돌아옴(또는 바로 닫힘). 보관 폴더의 파일만 본다."""
+    """보내는 중 · 보냄 → 돌아옴(또는 바로 닫힘). 판정은 보관 폴더의 파일만 본다 — `--reported` 의 정리는 판정을 쓴 뒤의 일이다."""
     reviews, path = ctx.last()
     review = reviews[-1]
     if review.stage not in ("보내는 중", "보냄"):

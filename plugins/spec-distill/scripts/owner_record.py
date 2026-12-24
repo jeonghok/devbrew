@@ -9,7 +9,7 @@ import os
 import sys
 import unicodedata
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 WHOLE_EPIC = "에픽"   # 에픽 워크트리를 만들 때 적는 목적 — 그 에픽의 어느 일을 맡겨도 맞는 기록이다
 KEEP_TMP_WORKS = ("계획", "구현", "머지 준비")   # 이 일의 임시 폴더는 머지 뒤 에픽 정리까지 둔다 — 일 칸이 이 낱말로 시작한다
@@ -35,10 +35,15 @@ def with_text(work: str, text: Optional[str]) -> str:
     return work + JOIN + (text or "").strip() if work and work_text(text) else work
 
 
+def without_work(text: Optional[str], work: str) -> Optional[str]:
+    """`with_text(work, 있던 글)` 이 낸 글이면 그 있던 글, 아니면 None."""
+    text, head = work_text(text), work_text(work) + JOIN
+    return text[len(head):] if head != JOIN and text.startswith(head) else None
+
+
 def _is_work(recorded: Optional[str], work: str) -> bool:
-    """기록의 목적이 이 일인가 — `cleanup --agent` 가 폴더를 남기려고 앞에 남기는 일을 붙인 것(`with_text`)도 그 일이다."""
-    was, work = work_text(recorded), work_text(work)
-    return was == work or not keeps_tmp(work) and keeps_tmp(was) and was.endswith(JOIN + work)
+    """기록의 목적이 이 일인가."""
+    return work_text(recorded) == work_text(work)
 
 
 def _warn(verb: str, why: str) -> None:
@@ -167,7 +172,8 @@ def of_roadmap(scan, recorded: Optional[str], roadmap: str) -> bool:
 
 
 def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None,
-           agent: Optional[str] = None, used: Optional[str] = None) -> List[Tuple[str, str]]:
+           agent: Optional[str] = None, used: Optional[str] = None,
+           unmark: Callable[[str, dict], dict] = lambda path, owner: owner) -> List[Tuple[str, str]]:
     """등록된 워크트리의 주인 기록을 지금 맡은 일에 맞춘다. worktree 의 표기가 등록된 것과 달라도 같은 폴더면 된다.
 
     pid 가 None 이면 이 셸의 `CLAUDE_PID` 다. 빈 글이면 만든 세션을 모른다는 뜻이라, 맞는 기록의 번호를 건드리지 않는다.
@@ -181,7 +187,8 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
     일이 남기는 일이면 받은 폴더(기록이 받지 않았어도 낸다)나 앞 기록에서 이어받은 폴더다.
 
     agent 는 맡은 담당자의 이름이다. 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않고, 다른 로드맵의 기록은 어떤
-    일로도 바꾸지 않고 통째로 둔다 — 거두기는 만든 세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다."""
+    일로도 바꾸지 않고 통째로 둔다 — 거두기는 만든 세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다. unmark(자리, 기록)는 담당자
+    정리가 목적 앞에 붙인 남기는 일을 뗀 기록을 낸다 — 누구의 일인지만 그것으로 가리고, 디스크의 기록에는 붙은 채로 둔다."""
     kept = [(tmp, purpose)] if tmp and keeps_tmp(purpose) else []   # 기록이 받지 않아도 그가 쓴 폴더다
     try:
         import reclaim   # 형제 링크
@@ -191,7 +198,8 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
             _warn("own", "지금 등록된 워크트리가 아니다: %s" % worktree)
             return kept
         owner = scan.owner(w["path"])
-        if owner["state"] in ("known", "unknown") and _kept_from(scan, w["path"], owner, roadmap, purpose, agent):
+        judged = unmark(w["path"], owner) if owner["state"] == "known" else owner
+        if owner["state"] in ("known", "unknown") and _kept_from(scan, w["path"], judged, roadmap, purpose, agent):
             was = "목적 %s" % (owner["purpose"] or "없음") if owner["state"] == "known" else "목적을 읽지 못했다"
             _say("다른 agent 의 자리라 있는 주인 기록을 그대로 뒀다", " · ".join(
                 [w["listed"], was] + ([owner["reason"]] if owner["reason"] else [])
@@ -201,10 +209,10 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
             _say("있는 주인 기록을 가리지 못해 그대로 뒀다", owner["reason"])
             return kept
         current = owner["state"] == "known"
-        fits = current and _fits(scan, owner, roadmap, epic, purpose)
+        fits = current and _fits(scan, judged, roadmap, epic, purpose)
         old = owner["tmp"] if current else None
         keeps = keeps_tmp(owner["purpose"] if fits else purpose)   # 다 적은 뒤의 기록이 폴더를 남기나
-        if old and keeps_tmp(owner["purpose"]):
+        if old and keeps_tmp(owner["purpose"]) and not (fits and judged is not owner):   # 정리가 붙인 일은 이 폴더를 쓴 일이 아니다
             kept.append((old, owner["purpose"]))
         refused = {}
         if tmp and not keeps and (used or any(same_spot(tmp, t) for t, _work in kept)):

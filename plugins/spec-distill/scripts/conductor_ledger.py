@@ -932,13 +932,11 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
     `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다.
 
     폴더를 남기는 일이 쓴 임시 폴더는 그 자원 줄의 용도에 그 일을 앞에 붙여 둔다 — 주인 기록은 마지막 일만 안다."""
-    where, used, noted = str(path), [], False
-
-    def tmp_rows(data, folder):
-        return [r for r in data[RESOURCES] if r["종류"] == "tmp" and owner_record.same_spot(r["경로"], folder)]
+    where, used, noted, seen = str(path), [], False, {}
 
     def change(data):
-        used[:] = [r["용도"] for r in tmp_rows(data, tmp) if _names_a_keeper(r["용도"])] if tmp else []
+        used[:] = [r["용도"] for r in _tmp_rows(data, tmp) if _names_a_keeper(r["용도"])] if tmp else []
+        seen.update({section: [dict(r) for r in data[section]] for section in (RESOURCES, AGENTS)})
         for r in data[AGENTS]:
             if r == row:
                 r["worktree"] = where
@@ -950,20 +948,36 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
         noted = True
     except Exception as exc:
         print("[spec-distill] 담당자의 워크트리를 장부에 적지 못했다 — %s: %s" % (_why(exc), where), file=sys.stderr)
-    kept = [(t, w) for t, w in owner_record.assign(
-        root, path, roadmap, row["에픽"], row["일"], pid, tmp, row["이름"], next(iter(used), None)) if _names_a_keeper(w)]
+
+    def unmark(spot, owner):   # 장부를 읽지 못했으면 표시인지 확실하지 않다
+        return _unmarked(seen, [r for r in seen[AGENTS] if _same_worker(r["이름"], row["이름"])], spot, owner) if noted else owner
+    kept = owner_record.assign(
+        root, path, roadmap, row["에픽"], row["일"], pid, tmp, row["이름"], next(iter(used), None), unmark)
+    if noted:
+        _note_tmp_use(root, roadmap, session, kept)
+
+
+def _tmp_rows(data: dict, folder: str) -> list:
+    """임시 폴더 folder 의 자원 줄들."""
+    return [r for r in data[RESOURCES] if r["종류"] == "tmp" and owner_record.same_spot(r["경로"], folder)]
+
+
+def _note_tmp_use(root, roadmap: str, session: str, used: list) -> None:
+    """(임시 폴더, 그것을 쓴 일)들 가운데 폴더를 남기는 일을 그 자원 줄의 용도 앞에 붙인다. 실패는 표준 오류 한 줄이다."""
+    used = [(folder, work) for folder, work in used if _names_a_keeper(work)]
 
     def note(data):
-        for folder, work in kept:
-            for r in tmp_rows(data, folder):
+        for folder, work in used:
+            for r in _tmp_rows(data, folder):
                 if not _names_a_keeper(r["용도"]):
                     r["용도"] = owner_record.with_text(work, r["용도"])
-    if noted and kept:
+    if used:
         try:
             with contextlib.redirect_stdout(sys.stderr):
                 update(root, roadmap, session, note)
         except Exception as exc:
-            print("[spec-distill] 임시 폴더를 쓴 일을 자원 줄에 적지 못했다 — %s: %s" % (_why(exc), where), file=sys.stderr)
+            print("[spec-distill] 임시 폴더를 쓴 일을 자원 줄에 적지 못했다 — %s: %s"
+                  % (_why(exc), ", ".join(folder for folder, _work in used)), file=sys.stderr)
 
 
 def _names_a_keeper(use: Optional[str]) -> bool:
@@ -981,8 +995,9 @@ def _record_agent_seat(root, a, row: dict, replaced: list) -> None:
 
     이름과 칸으로 찾지 못했고 칸이 자리를 대지 않거나 앞 자리의 안을 대면, 그 줄이 바꾼 줄들(replaced)의 칸으로 찾는다 — 이어
     부른 담당자의 끝난 번호가 기록에 남지 않게 한다. 칸이 다른 자리를 대면 옮긴 것이라 떠난 자리에는 아무것도 적지 않는다."""
+    lost = path = None
     try:
-        lost, path = None, agent_worktree(root, row["이름"], row["worktree"])
+        path = agent_worktree(root, row["이름"], row["worktree"])
         if path is None:
             before = [r["worktree"] for r in reversed(replaced) if os.path.isabs(r["worktree"])]
             elsewhere = _names_a_place(row["worktree"])
@@ -1004,6 +1019,8 @@ def _record_agent_seat(root, a, row: dict, replaced: list) -> None:
             print("[spec-distill] 담당자의 워크트리를 찾지 못해 임시 폴더의 짝을 적지 않았다: %s" % a.tmp, file=sys.stderr)
     except Exception as exc:
         print("[spec-distill] 담당자의 워크트리를 적지 못했다 — %s" % _why(exc), file=sys.stderr)
+    if path is None and a.tmp:   # 주인 기록에 짝으로 적지 못했어도 그가 쓴 폴더다
+        _note_tmp_use(root, a.roadmap, a.session, [(a.tmp, row["일"])])
 
 
 def c_add(root, a) -> int:
@@ -1394,13 +1411,15 @@ def _find_seat(scan, roadmap: str, name: str, data: dict) -> Tuple[_Seat, List[s
         held.append("주인 기록을 읽지 못했다")
     records = scan.records or {}
     left = [n for n in dict.fromkeys(map(os.path.basename, gone)) if AGENT_FOLDER.fullmatch(n) and n in records]
-    seats = ([(scan.name(w["path"]), w["path"])] if w else []) + [(n, n) for n in left]
+    at = {os.path.basename(g): g for g in gone}
+    seats = ([(scan.name(w["path"]), w["path"])] if w else []) + [(n, at[n]) for n in left]
     mine = [records[n] for n, _path in seats if n in records]
     held += ["주인 기록의 에픽이 이 로드맵의 것이 아니다(%s)" % (r.get("epic") or "빈 칸")
              for r in mine if not owner_record.of_roadmap(scan, r.get("epic"), roadmap)]
     held += ["다른 agent 의 자리이고 주인 기록이 이 담당자의 일이 아니다(%s: %s · %s)" % (
         n, records[n].get("epic") or "빈 칸", records[n].get("purpose") or "빈 칸") for n, path in seats if n in records
-             and not owner_record.handed_over(scan, path, records[n], name, roadmap, [(r["에픽"], r["일"]) for r in rows])]
+             and not owner_record.handed_over(scan, path, _unmarked(data, rows, path, records[n]), name, roadmap,
+                                              [(r["에픽"], r["일"]) for r in rows])]
     places = ([w["path"]] if w else []) + [g for g in gone if os.path.basename(g) in left]
     held += ["다른 담당자의 줄이 이 자리를 가리킨다(%s · %s)" % (r["이름"], r["일"]) for r in data[AGENTS]
              if r not in rows and any(_is_in(scan, s, p) for s in _spots(scan, r["이름"], [r["worktree"]]) for p in places)]
@@ -1482,6 +1501,26 @@ def _cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool, l
             lines.append("장부의 줄을 빼지 못했다 — %s" % _why(exc))
             return 3
     return 0 if done else 3
+
+
+def _unmarked(data: dict, rows: list, path: str, owner: dict) -> dict:
+    """주인 기록 owner 의 목적 앞에 붙은 일이 `_mark_kept` 가 붙인 것이면 그것을 뗀 기록, 아니거나 확실하지 않으면 그대로. rows 는 담당자의
+    agent 줄이고 path 는 그 자리다.
+
+    리더도 일 칸에 같은 꼴(`구현 — qg 리뷰`)을 적으므로 꼴만으로는 가리지 못한다. 남기는 일의 등록은 쓴 임시 폴더의 용도에 그 일을
+    적는다 — 기록의 폴더가 장부에 있는데 남기는 일을 대지 않으면 이 목적은 등록이 적은 것이 아니다. 붙은 일도 정리가 읽는 장부의
+    일이어야 한다."""
+    tmp = owner.get("tmp")
+    uses = [r["용도"] for r in _tmp_rows(data, tmp)] if tmp else []
+    if not uses or any(map(_names_a_keeper, uses)):
+        return owner
+    works = [r["일"] for r in rows] + [r["용도"] for r in data[RESOURCES] if r["종류"] == "worktree"
+                                      and owner_record.same_spot(r["경로"], path)]
+    for work in filter(_names_a_keeper, works):
+        was = owner_record.without_work(owner.get("purpose"), work)
+        if was and not owner_record.keeps_tmp(was):
+            return dict(owner, purpose=was)
+    return owner
 
 
 def _record_names(scan, seat: _Seat) -> List[str]:

@@ -2682,6 +2682,29 @@ class CleanupAgent(Seats):
         self.assertIn("다른 agent 의 자리", self.register("dd · A1 · qg 리뷰 · %s · t" % wt)[1])
         self.assertKept(self.all_five(), self.put_away("dd"), "agent-b1")
 
+    def test_builders_own_words_are_not_read_as_the_mark(self):
+        """리더가 일 칸에 `구현 — qg 리뷰` 로 적은 구현 담당자의 자리 — 정리가 붙이는 표시와 꼴이 같아도 qg 담당자 cc 의 것이 아니다."""
+        n = 0
+        cases = [(before, built, given, True) for before in ((), ("구현",)) for built in (False, True) for given in (False, True)]
+        cases.append(((), True, False, False))   # 구현 담당자의 폴더에 용도를 적지 못했다
+        for before, built, given, noted in cases:   # before 가 있으면 장부의 자원 줄이 「구현」 이라 표시를 붙인 것과 글자가 똑같다
+            with self.subTest(before=before, built=built, given=given, noted=noted):
+                n += 1
+                num = "b%d" % n
+                wt = self.wt("%s/agent-%s" % (self.HOME, num), "-b", "worktree-agent-" + num)
+                mine = ("--tmp", self.pair(num)) if built else ()
+                for work in before + ("구현 — qg 리뷰",):
+                    self.register("%s · A1 · %s · - · t" % (num, work), *mine)
+                self.start_rows_only()
+                if not noted:
+                    L.update(self.w, RM, SID, lambda d: [r.update({"용도": "-"}) for r in d["자원"] if r["종류"] == "tmp"])
+                record = self.owners()["agent-" + num]
+                said = self.register("cc · A1 · qg 리뷰 · %s · t" % wt, *(("--tmp", self.pair("cc")) if given else ()))[1]
+                self.assertIn("다른 agent 의 자리", said)
+                self.assertEqual(self.owners()["agent-" + num], record)
+                self.assertKept(self.all_five(), self.put_away("cc"), "구현 — qg 리뷰")
+                self.start_over()
+
     def uses(self):
         return {r[1]: r[3] for r in self.resources() if r[0] == "tmp"}
 
@@ -2729,6 +2752,26 @@ class CleanupAgent(Seats):
                 self.assertEqual((rc, wt.exists(), (folder / "자료.txt").exists()), (0, False, kept), out)
                 self.assertEqual(self.uses(), {str(folder): "구현 — " + text} if kept else {})
                 self.start_over()
+
+    def test_builder_without_a_worktree_marks_its_folder(self):
+        """등록할 때 워크트리를 찾지 못한 구현 담당자 — 뒤에 같은 폴더를 받은 조사 담당자를 정리해도 그 폴더가 남는다."""
+        for n, (work, kept) in enumerate((("구현", True), ("조사", False))):   # 뒤의 것은 양성 대조
+            for before in ("없음", "앞 자리가 사라졌다"):
+                with self.subTest(work=work, before=before):
+                    num, folder = "d%d%d" % (n, before == "없음"), Path(self.pair("logs"))
+                    (folder / "자료.txt").write_text("x", encoding="utf-8")
+                    if before != "없음":
+                        sh(self.w, "worktree", "remove", str(self.worker("cc", work, tmp=False)[0]))
+                    said = self.register("cc · A1 · %s · - · t" % work, "--tmp", str(folder))[1]
+                    self.assertEqual((len(said.splitlines()), str(folder) in said), (1, True), said)
+                    self.assertEqual(self.uses()[str(folder)], work if kept else "-")
+                    self.start_rows_only()
+                    wt = self.wt("%s/agent-%s" % (self.HOME, num), "-b", "worktree-agent-" + num)
+                    self.register("%s · A1 · 조사 · - · t" % num, "--tmp", str(folder))
+                    rc, out = self.put_away(num)
+                    self.assertEqual((rc, wt.exists(), (folder / "자료.txt").exists()), (0, False, kept), out)
+                    self.start_over()
+                    sh(self.w, "branch", "-D", *sh(self.w, "branch", "--format=%(refname:short)", "--list", "worktree-*").split())
 
     def test_registering_a_builder_marks_the_folder_it_inherits(self):
         taken = self.pair("a2")   # 앞 일의 폴더를 이어받은 구현 — 기록에 있으니 짝이다

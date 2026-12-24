@@ -787,8 +787,32 @@ class TestQgReviewState(unittest.TestCase):
                 wt, folder = self.came_home()
                 seen = self.rig.t / "state-seen"
                 self.leader("cp '%s' '%s'\nkill -%s $PPID\nsleep 1" % (folder / F.STATE_NAME, seen, name), PYTHONPATH=str(site))
-                self.assertStays(wt, self.back_both(folder), {"INT": "KeyboardInterrupt", "USR1": "SystemExit"}[name])
+                self.assertStays(wt, self.back_both(folder), {"INT": "KeyboardInterrupt", "USR1": "SystemExit"}[name], "자리", "확인하지 못했다")
                 self.assertEqual(seen.read_bytes(), (folder / F.STATE_NAME).read_bytes())
+
+    def test_back_that_cannot_write_cleans_nothing(self):   # 판정을 적지 못했으면 결과를 아직 쓴 것이 아니다
+        for extra in ((), ("--reported",)):
+            with self.subTest(extra=extra):
+                self.setUp()
+                wt, folder = self.came_home()
+                before = (folder / F.STATE_NAME).read_bytes()
+                folder.chmod(0o555)
+                self.addCleanup(folder.chmod, 0o755)
+                got = self.rig.run("back", "--roadmap", ROADMAP, "--target", TARGET, "--repo", str(self.rig.repo), "--at", LATER, *extra)
+                self.assertEqual((got.returncode, wt.exists(), (folder / F.STATE_NAME).read_bytes()), (3, True, before), got.stdout)
+                self.assertNotIn(self.SEAT, got.stdout)
+                self.assertFalse((self.rig.t / "hc-called").exists())
+                self.assertEqual(len(L.load(self.rig.repo, ROADMAP)["살아 있는 agent"]), 2)
+
+    def test_back_from_an_epic_worktree(self):
+        """`--repo` 가 에픽의 워크트리이고, 담당자의 워크트리는 부른 리더의 산 프로세스가 잠갔다 — 거둔다."""
+        wt, folder = self.came_home()
+        epic = self.rig.t / "epic"
+        self.rig.git("worktree", "add", "-q", "-b", "feature/epic", str(epic))
+        self.rig.git("worktree", "lock", "--reason", "claude agent agent-a1 (pid %d start x)" % os.getpid(), str(wt))
+        got = self.rig.run("back", "--roadmap", ROADMAP, "--target", TARGET, "--repo", str(epic), "--at", LATER, "--reported")
+        self.assertEqual((got.returncode, wt.exists(), epic.exists()), (0, False, True), got.stdout + got.stderr)
+        self.assertEqual([r["이름"] for r in L.load(self.rig.repo, ROADMAP)["살아 있는 agent"]], ["b2"])
 
     def test_back_says_a_name_it_cannot_print(self):   # 까닭에 든 파일 이름이 UTF-8 이 아니어도 종료 코드가 같다
         wt, folder = self.came_home()
