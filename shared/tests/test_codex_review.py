@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -610,10 +611,13 @@ class Start(StartBase):
         limit = time.monotonic() + 30
         while not self.hc_calls("run") and time.monotonic() < limit:
             time.sleep(0.1)
+        path = next(self.run_dir.glob("run-*.json"))
+        # 따로 띄운 프로세스라 진짜 /tmp 를 쓴다 — 이 시험이 붉을 때도 남기지 않는다
+        self.addCleanup(shutil.rmtree, json.loads(path.read_text(encoding="utf-8"))["tmp"], ignore_errors=True)
         time.sleep(0.5)
         proc.terminate()
         out = proc.communicate(timeout=30)[0].decode("utf-8")
-        state = json.loads(next(self.run_dir.glob("run-*.json")).read_text(encoding="utf-8"))
+        state = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual((proc.returncode, out.splitlines()[-1]), (1, "codex-review: FAILED interrupted"))
         self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)
         self.assertEqual((state["closed"], os.path.exists(state["tmp"]), self.left()), (True, False, []))
