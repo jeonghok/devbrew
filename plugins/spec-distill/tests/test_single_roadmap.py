@@ -825,6 +825,20 @@ class Release(unittest.TestCase):
         self.assertEqual(("worktrees/left.txt" in out, "worktrees/other/" in out, path.name in out), (True, True, False), out)
         self.assertEqual((self.head(), path.exists()), ("refs/heads/feature/work", True))
 
+    def test_an_unreadable_worktree_list_is_told_and_nothing_is_let_go(self):
+        path = self.inside()
+        fake = self.t / "bin"
+        fake.mkdir()
+        (fake / "git").write_text('#!/bin/sh\ncase " $* " in *" worktree list "*) echo "list broken" >&2; exit 1 ;; esac\n'
+                                  'exec "%s" "$@"\n' % shutil.which("git"), encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        env = dict(self.ENV, PATH="%s%s%s" % (fake, os.pathsep, self.ENV["PATH"]))
+        p = run(self.work, "release", "--branch", "feature/work", env=env)
+        self.assertEqual((p.returncode, p.stdout[:len("release: KEPT ")]), (1, "release: KEPT "), p.stderr)
+        self.assertIn(path.name, p.stdout)
+        self.assertIn("list broken", p.stderr)       # 깨지면: 안쪽 worktree 때문에 놓지 못한 까닭이 보이지 않는다
+        self.assertEqual(self.head(), "refs/heads/feature/work")
+
     def test_a_roadmap_worktree_holding_another_worktree_stays(self):
         exclude = self.main / ".git/info/exclude"
         exclude.parent.mkdir(exist_ok=True)

@@ -232,6 +232,10 @@ class Reference(unittest.TestCase):
         self.assertIn("`-b` 없이", item)
         self.assertIn("single_roadmap.py", item)
 
+    def test_step_three_stops_without_a_release_verdict(self):
+        # 깨지면: 브랜치를 놓지 못했는데 놓은 줄 알고 에픽 worktree 를 만들러 간다
+        self.assertIn("멈춘다", sentence_with(item_with(STEP3, "- 에픽 worktree:"), "판결 줄이 없으면"))
+
     def test_release_at_step_three_is_only_for_single_roadmaps(self):
         # 깨지면: 나눈 일의 리더가 쓰던 에픽 worktree 를 놓아 버린다(나눈 일의 동작이 바뀐다)
         split = sentence_with(item_with(STEP3, "- 에픽 worktree:"), "`분해됨` 줄이 있는")

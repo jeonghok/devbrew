@@ -58,7 +58,7 @@
                                        ▼ brainstorming 이 설계문서를 쓰고 커밋 · 설계문서 점검(builder check)과 그 질문 — 그 뒤 문서 승인 자리
                                        ▼ 오케스트레이터가 그 경로로 spec-review 호출 (핸드오프 지시 · description — 훅 강제 없음)
                                    [3] spec-review → 문서 리뷰 엔진 doc-critic → doc-recritic (Law 2, design-mode only)
-                                       ├─ approval_gate_open → [5] proceed 게이트 → 승인이면 설계문서 커밋 뒤 같은 턴에 에픽 하나짜리 로드맵을 만들고 그 PR 이 머지되면 리더를 부름 (리더를 쓸 수 없는 레포와 설계문서가 기본 브랜치에 있거나 그런지 확인하지 못한 일은 writing-plans · 로드맵 에픽은 같은 턴에 리더를 부르고 · 리더 세션이 돌린 로드맵 에픽은 승인 질문 하나 → 같은 턴에 계획 담당자)
+                                       ├─ approval_gate_open → [5] proceed 게이트 → 승인이면 설계문서 커밋 뒤 같은 턴에 에픽 하나짜리 로드맵을 만들고 그 PR 이 머지되면 리더를 부름 (리더를 쓸 수 없는 레포와 설계문서가 있는 작업 트리가 기본 브랜치 위이거나 그런지 확인하지 못한 일은 writing-plans · 로드맵 에픽은 같은 턴에 리더를 부르고 · 리더 세션이 돌린 로드맵 에픽은 승인 질문 하나 → 같은 턴에 계획 담당자)
                                        └─ round_gate_needed(decide 묶음 + 차단 ask) → brainstorming author 수정 → fresh 재리뷰
 ```
 
