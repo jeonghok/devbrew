@@ -195,6 +195,26 @@ class Secrets(Base):
         self.assertFalse([p for p in got if p.startswith(str(self.copy))])
         self.assertEqual(len(got), len(set(got)))
 
+    def linked_keys(self):
+        """~/.ssh/keys → 다른 폴더, 그 안의 more → 또 다른 폴더. 둘 다 되돌아오는 링크가 있다."""
+        keys, more = self.put(self.top / "dotfiles/keys/id").parent, self.put(self.top / "vault/deep/id2").parent.parent
+        (self.home / ".ssh").mkdir()
+        (self.home / ".ssh/keys").symlink_to(keys)
+        (keys / "more").symlink_to(more)
+        (keys / "loop").symlink_to(keys)
+        (more / "deep/back").symlink_to(self.home / ".ssh")
+        return keys, more
+
+    def test_folders_linked_from_ssh_are_denied_too(self):
+        keys, more = self.linked_keys()
+        got = cr.secret_paths([self.work], self.copy, self.home, self.codex_home)
+        self.assertLessEqual({str(self.home / ".ssh"), str(keys), str(more)}, set(got))
+        probes = cr._read_probes(got, str(self.copy))
+        for folder in (keys, more):
+            self.assertIn(("list", str(folder)), probes)
+        for key in (keys / "id", more / "deep/id2"):
+            self.assertIn(("read", str(key)), probes)
+
     def test_missing_secrets_are_left_out(self):
         self.assertEqual(cr.secret_paths([self.work], self.copy, self.home, self.codex_home), [])
 

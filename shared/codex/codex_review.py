@@ -207,10 +207,18 @@ def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path) -> list:
 
     ssh = os.path.join(str(home), ".ssh")
     add(ssh)
-    for base, _, names in os.walk(ssh):   # 열쇠가 다른 곳을 가리키는 링크이면 그 파일도 막는다
-        for path in (os.path.join(base, name) for name in names):
-            if os.path.islink(path) and os.path.isfile(path):
-                add(path)
+    todo, seen = [ssh], set()
+    while todo:   # 열쇠나 열쇠 폴더가 다른 곳을 가리키는 링크이면 그곳도 막고, 폴더면 그 안의 링크까지 본다
+        top = todo.pop()
+        if os.path.realpath(top) in seen:
+            continue
+        seen.add(os.path.realpath(top))
+        for base, dirs, names in os.walk(top):
+            for path in (os.path.join(base, name) for name in dirs + names):
+                if os.path.islink(path) and (os.path.isfile(path) or os.path.isdir(path)):
+                    add(path)
+                    if os.path.isdir(path):
+                        todo.append(path)
     add(os.path.join(str(codex_home), "auth.json"))
     for root in roots:
         for base, dirs, names in os.walk(str(root), onerror=shut):
