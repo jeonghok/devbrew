@@ -1,0 +1,166 @@
+"""`merge_pr.py <PR> --bump …` 가 도중에 실패하거나 다른 PR 이 끼어들었을 때. 임시 원격과 가짜 gh · ssh 로 돌린다."""
+import glob
+import os
+import signal
+import time
+import unittest
+
+from release_fixture import CL_P, P_LOG, ReleaseCase, headings, released, sections
+
+MINE = "### Fixed\n- 내 수리"
+
+
+class Failures(ReleaseCase):
+    def setUp(self):
+        super().setUp()
+        self.repo.ready(1, "feature/a", "p", MINE)
+        self.before = self.tips()
+
+    def tips(self):
+        """(로컬 끝, 원격 끝)."""
+        return self.repo.rev(), self.repo.hub_rev("feature/a")
+
+    def merge(self, code):
+        got = self.repo.run("1", "--bump", "p=patch")
+        self.assertEqual(got.returncode, code, got.stdout + got.stderr)
+        self.assertNotIn("Traceback", got.stderr)
+        return got
+
+    def assertSays(self, got, *said):
+        for text in said:
+            self.assertIn(text, got.stdout + got.stderr)
+
+    def test_failing_version_test_takes_the_commit_back(self):        # AC8
+        r = self.repo
+        r.on_main({CL_P: P_LOG.replace("1.0.0", "0.8.0")})            # main 에 이미 판을 건너뛴 자리가 있다
+        r.open(1, "feature/a")
+        self.before = self.tips()
+        got = self.merge(1)
+        self.assertEqual(self.tips(), self.before)
+        self.assertEqual(r.git("status", "--porcelain"), "")
+        self.assertRegex(got.stderr, r"(?m)^\s*✗ .+")
+
+    def interrupt(self, reached, meanwhile=lambda: None):
+        """`reached` 가 참이 되면 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""
+        tmp = os.path.join(self.repo.root, "tmp")
+        os.makedirs(tmp, exist_ok=True)
+        run = self.repo.start("1", "--bump", "p=patch", TMPDIR=tmp)
+        while not reached(tmp) and run.poll() is None:
+            time.sleep(0.01)
+        meanwhile()
+        self.assertIsNone(run.poll())
+        run.send_signal(signal.SIGINT)
+        said = "".join(run.communicate())
+        self.assertNotEqual(run.returncode, 0, said)
+        self.assertEqual(os.listdir(tmp), [])
+        return said
+
+    def in_version_test(self, tmp):
+        """판 테스트가 제 폴더에서 돌고 있다."""
+        return glob.glob(tmp + "/*/*")
+
+    def test_ctrl_c_before_push(self):
+        r, hook = self.repo, ".git/hooks/post-commit"
+        with self.subTest("판 테스트가 도는 동안"):
+            said = self.interrupt(self.in_version_test)
+            self.assertEqual(self.tips(), self.before, said)
+            self.assertEqual(r.git("status", "--porcelain"), "")
+        r.write(hook, "#!/bin/sh\nsleep 2\n")
+        os.chmod(os.path.join(r.work, hook), 0o755)
+        with self.subTest("커밋은 만들어졌고 git commit 은 아직 돌아오지 않았다"):
+            said = self.interrupt(lambda tmp: r.rev() != self.before[0])
+            self.assertEqual(self.tips(), self.before, said)
+            self.assertEqual(r.git("status", "--porcelain"), "")
+
+    def test_taking_back_keeps_what_the_user_did_meanwhile(self):
+        r = self.repo
+
+        def edit():
+            r.write(CL_P, "사용자의 글\n")
+
+        with self.subTest("고친 파일"):
+            self.interrupt(self.in_version_test, edit)
+            self.assertEqual(r.read(CL_P), "사용자의 글\n")
+        self.repo = r = self.new_repo()
+        r.ready(1, "feature/a", "p", MINE)
+        with self.subTest("새 커밋"):
+            self.interrupt(self.in_version_test, lambda: (edit(), r.commit("사용자의 커밋")))
+            self.assertEqual(r.git("log", "-1", "--format=%s").strip(), "사용자의 커밋")
+
+    def test_rejected_push_takes_the_commit_back(self):               # AC8
+        self.repo.ssh("reject")
+        got = self.merge(1)
+        self.assertEqual(self.tips(), self.before)
+        self.assertSays(got, "받지 않는다")
+
+    def test_push_that_landed_goes_on(self):                          # AC8
+        self.repo.ssh("landed")
+        got = self.merge(0)
+        self.assertEqual(self.repo.hub_version("p"), "1.0.2")
+        self.assertEqual(got.stderr, "")
+
+    def test_unreadable_remote_keeps_everything(self):                # AC8
+        self.repo.ssh("blind")
+        got = self.merge(3)
+        self.assertEqual(self.repo.rev("HEAD^"), self.before[0])
+        self.assertSays(got, self.before[0][:9], self.repo.rev()[:9])
+
+    def test_someone_else_pushed(self):                               # AC8
+        self.repo.ssh("other")
+        got = self.merge(1)
+        self.assertEqual(self.repo.rev("HEAD^"), self.before[0])
+        theirs = self.repo.hub_rev("feature/a")
+        self.assertNotIn(theirs, (self.before[0], self.repo.rev()))
+        self.assertSays(got, self.repo.rev()[:9], theirs[:9])
+
+    def test_refused_merge_then_again(self):                          # AC9
+        r = self.repo
+        r.gh(merge="refuse")
+        got = self.merge(1)
+        left = r.hub_rev("feature/a")
+        self.assertEqual((r.rev(), r.rev("HEAD^")), (left, self.before[0]))
+        self.assertSays(got, "base branch policy", left[:9])
+        r.gh(merge="ok")
+        self.merge(0)
+        self.assertEqual(r.hub_version("p"), "1.0.2")
+        self.assertEqual(headings(r.hub_read(CL_P)), ["1.0.2", "1.0.1", "1.0.0"])
+
+    def test_refused_then_main_moved(self):                           # AC9
+        r = self.repo
+        r.gh(merge="refuse")
+        self.merge(1)
+        r.on_main(released("p", "1.0.2", "### Fixed\n- 남의 수리"))
+        r.open(1, "feature/a")
+        r.gh(merge="ok")
+        self.merge(0)
+        self.assertEqual(r.hub_version("p"), "1.0.3")
+        log = sections(r.hub_read(CL_P))
+        self.assertIn("- 내 수리", log["1.0.3"])
+        self.assertIn("- 남의 수리", log["1.0.2"])
+
+    def test_waits_while_github_is_counting(self):
+        self.repo.gh(mergeable=["UNKNOWN", "MERGEABLE"])
+        self.merge(0)
+
+    def test_not_merged_is_not_success(self):                         # AC10
+        self.repo.gh(merge="says_ok_but_open")
+        got = self.merge(1)
+        self.assertSays(got, "OPEN", self.repo.rev()[:9])
+
+    def test_someone_slipped_in(self):                                # AC10
+        r = self.repo
+        r.gh(before_merge=released("q", "2.3.5", "### Fixed\n- 남의 수리"))
+        got = self.merge(0)
+        self.assertEqual((r.hub_version("p"), r.hub_version("q")), ("1.0.2", "2.3.5"))
+        self.assertRegex(got.stderr, r"(?m)^.*\bp\b.*\b1\.0\.1\b.*\b1\.0\.2\b")
+        self.assertSays(got, "끼어", "전체 테스트")
+
+    def test_merged_but_unreadable_afterwards_is_still_success(self):
+        self.repo.ssh("last")
+        got = self.merge(0)
+        self.assertEqual(self.repo.hub_version("p"), "1.0.2")
+        self.assertSays(got, "머지됐다", "확인하지 못했다", "닿지 않는다")
+
+
+if __name__ == "__main__":
+    unittest.main()

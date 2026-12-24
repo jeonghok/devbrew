@@ -9,11 +9,14 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import os
 import re
+import signal
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 
 import changelog
@@ -29,6 +32,7 @@ CHANGELOG = re.compile(r"plugins/[^/]+/CHANGELOG\.md")
 BUMP = re.compile(r"([^=/\s]+)=(major|minor|patch)")
 ORIGIN = "refs/remotes/origin/"
 VERSION_TESTS = ("shared/tests/test_changelog_integrity.sh", "shared/tests/test_version_bump_merge.sh")
+PAUSE = 2       # GitHub 을 다시 읽는 간격(초)
 
 
 class Stop(Exception):
@@ -278,9 +282,11 @@ class Plan:
     versions: dict[str, str]    # 플러그인 → 새 판
 
 
-def view(pr):
-    """PR 의 지금 상태."""
+def view(pr, fields=None):
+    """PR 의 지금 상태. `fields` 를 주면 그 칸만 읽는다."""
     try:
+        if fields:
+            return gh_repo.gh_json(os.getcwd(), ["pr", "view", str(pr), "--json", fields])
         return gh_repo.pr_view(os.getcwd(), pr)
     except gh_repo.GhStop as e:
         raise Unread("PR #%d 을 읽지 못했다: %s" % (pr, e))
@@ -415,47 +421,129 @@ def write_versions(plan):
         except JsonConflict as e:
             raise Stop("%s 에 판을 적지 못했다: %s. 아무것도 바꾸지 않았다" % (manifest, e))
         texts[log] = changelog.release(_read(files, log), version, today)
+    message = "chore(release): " + _versions(plan)
     try:
         put(texts)
         if not _names("diff", "--cached", "--name-only", "-z"):
             return plan.head
-        git("commit", "-q", "-m", "chore(release): " + _versions(plan))
+        git("commit", "-q", "-m", message)
+        return git("rev-parse", "HEAD").strip()
     except BaseException:
-        undo(plan.head, texts)
+        # 커밋이 만들어진 바로 뒤에 끊겼을 수 있다. 부모와 메시지로 알아본다.
+        commit, _, made = _run("log", "-1", "--format=%H %P %s")[1].rstrip("\n").partition(" ")
+        if made == plan.head + " " + message:
+            print(take_back(plan, commit), file=sys.stderr)
+        else:
+            undo(plan.head, texts)
         raise
-    return git("rev-parse", "HEAD").strip()
+
+
+def take_back(plan, commit):
+    """이 부름이 만든 판 커밋을 되돌리고, 어떻게 됐는지를 글로 낸다. HEAD 가 그 커밋일 때만 되돌린다."""
+    if commit == plan.head:
+        return "이 부름이 만든 커밋은 없다."
+    try:
+        now = git("rev-parse", "HEAD").strip()
+        if now != commit:
+            return "HEAD 가 %s 로 바뀌어 있어, 판을 적은 커밋 %s 를 되돌리지 않았다." % (now[:9], commit[:9])
+        git("reset", "-q", "--keep", plan.head)
+    except Unread as e:
+        return "판을 적은 커밋 %s 를 되돌리지 못했다: %s" % (commit[:9], e)
+    return "판을 적은 커밋 %s 를 되돌렸다. 이 브랜치의 끝은 %s 다." % (commit[:9], plan.head[:9])
 
 
 def _versions(plan):
     return " · ".join("%s %s" % pair for pair in plan.versions.items())
 
 
-def run_version_tests(commit):
-    """판 테스트 둘을 함께 돌리고 둘 다 기다린다. 하나라도 실패하면 Stop."""
-    runs = [(path, subprocess.Popen(("bash", path), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT)) for path in VERSION_TESTS]
-    failed = []
-    for path, run in runs:
-        out = _text(run.communicate()[0])
-        if run.returncode:
-            failed.append("%s (종료 코드 %d)\n%s" % (path, run.returncode, out.rstrip()))
+def run_version_tests():
+    """판 테스트 둘을 함께 돌리고 둘 다 기다린다. 하나라도 실패하면 Stop. 도중에 끊기면 테스트도 끝낸다."""
+    runs, failed = [], []
+    try:
+        for path in VERSION_TESTS:
+            # 저마다 프로세스 그룹을 줘야 테스트가 띄운 git 까지 함께 끝낼 수 있다.
+            runs.append(subprocess.Popen(("bash", path), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                         stderr=subprocess.STDOUT, start_new_session=True))
+        for path, run in zip(VERSION_TESTS, runs):
+            out = _text(run.communicate()[0])
+            if run.returncode:
+                failed.append("%s (종료 코드 %d)\n%s" % (path, run.returncode, out.rstrip()))
+    except BaseException:
+        end(runs)
+        raise
     if failed:
-        raise Stop("판 테스트가 실패했다. 올리지도 머지하지도 않았다. 이 브랜치의 끝은 %s 다.\n%s"
-                   % (commit[:9], "\n".join(failed)))
+        raise Stop("판 테스트가 실패했다. 올리지도 머지하지도 않았다.\n" + "\n".join(failed))
 
 
-def push(plan):
-    """지금 끝을 PR 브랜치에 올린다."""
-    git("push", "origin", "HEAD:refs/heads/" + plan.branch)
+def end(runs):
+    """아직 도는 프로세스 그룹을 끝낸다. 임시 폴더를 치울 틈을 먼저 준다."""
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        for run in runs:
+            if run.poll() is None:
+                with contextlib.suppress(ProcessLookupError, PermissionError):      # 그사이 끝났다
+                    os.killpg(run.pid, how)
+        for run in runs:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                run.wait(5)
+
+
+def push(plan, commit):
+    """그 커밋을 PR 브랜치에 올린다. 실패로 보여도 원격 끝이 그 커밋이면 올라간 것이다. 올라간 것을 안 때만 돌아온다."""
+    try:
+        git("push", "origin", "%s:refs/heads/%s" % (commit, plan.branch))
+    except Unread as e:
+        settle_push(plan, commit, str(e))
+    except BaseException:       # 도중에 끊겼다. 올라갔어도 머지로 이어 가지 않는다
+        try:
+            settle_push(plan, commit, "올리는 도중에 멈췄다.")
+            print("커밋 %s 는 PR 브랜치에 올라가 있다. 머지는 부르지 않았다." % commit[:9], file=sys.stderr)
+        except (Stop, Unread) as e:
+            print(e, file=sys.stderr)
+        raise
+
+
+def settle_push(plan, commit, why):
+    """끝나지 못한 올리기 뒤에 원격 끝을 읽는다. 그 커밋이면 돌아오고, 부르기 전 커밋이면 되돌리고 Stop."""
+    both = "부르기 전 커밋 %s · 올리려던 커밋 %s" % (plan.head[:9], commit[:9])
+    ref = "refs/heads/" + plan.branch
+    try:
+        rows = [row.split("\t") for row in git("ls-remote", "origin", ref).splitlines()]
+    except Unread as e:
+        raise Unread("%s\n원격 끝도 읽지 못해 올라갔는지 모른다. 아무것도 되돌리지 않았다. %s\n%s" % (why, both, e))
+    tip = {name: oid for oid, name in rows}.get(ref)        # ls-remote 는 뒤가 같은 다른 이름도 낸다
+    if tip == commit:
+        return
+    if tip == plan.head:
+        raise Stop("%s\n원격 끝은 부르기 전 커밋 그대로다. %s" % (why, take_back(plan, commit)))
+    raise Stop("%s\n%s. 아무것도 되돌리지 않았다. %s"
+               % (why, "원격 끝이 다른 커밋 %s 다" % tip[:9] if tip else "원격에 브랜치 %s 가 없다" % plan.branch, both))
+
+
+def wait_for_github(pr, commit):
+    """GitHub 이 그 커밋의 머지 가능 여부를 셈하기를 기다린다. 끝내 못 봐도 돌아온다 — 머지를 불러 답을 듣는다."""
+    for _ in range(20):
+        try:
+            seen = view(pr, "headRefOid,mergeable,state")
+        except Unread as e:
+            raise Unread("%s\n머지는 부르지 않았다. 커밋 %s 는 PR 브랜치에 올라가 있다." % (e, commit[:9]))
+        if seen["state"] != "OPEN" or (seen["headRefOid"] == commit and seen["mergeable"] != "UNKNOWN"):
+            return
+        time.sleep(PAUSE)
 
 
 def merge(pr, plan, commit):
-    """PR 의 끝이 그 커밋일 때만 머지하고, 그 커밋으로 머지됨을 읽은 뒤에만 돌아온다."""
+    """PR 의 끝이 그 커밋일 때만 머지한다. 그 커밋으로 머지됨을 읽은 뒤에만 돌아오고, 그때 읽은 PR 을 낸다."""
+    wait_for_github(pr, commit)
     done = subprocess.run((sys.executable, GH_REPO, "pr-merge", str(pr), "--merge", "--match-head-commit", commit),
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     said = "머지 명령의 답(종료 코드 %d): %s" % (done.returncode, _text(done.stdout).strip() or "출력 없음")
     try:
         seen = view(pr)
+        for _ in range(0 if done.returncode else 5):        # 됐다고 했는데 아직 열려 있으면 잠시 더 본다
+            if seen["state"] != "OPEN":
+                break
+            time.sleep(PAUSE)
+            seen = view(pr)
     except Unread as e:
         raise Unread("머지를 불렀지만 됐는지 모른다. %s\n%s" % (e, said))
     if seen["state"] != "MERGED":
@@ -464,6 +552,7 @@ def merge(pr, plan, commit):
     if seen["headRefOid"] != commit:
         raise Stop("PR #%d 은 이 명령이 올린 커밋이 아닌 끝으로 머지됐다. 머지된 끝 %s · 올린 커밋 %s\n%s\n%s"
                    % (pr, seen["headRefOid"][:9], commit[:9], _listed(landed(plan)), said))
+    return seen
 
 
 def landed(plan):
@@ -475,22 +564,56 @@ def landed(plan):
         files, lines = version_files(main), []
         for plugin, version in plan.versions.items():
             there = version in changelog.versions(_read(files, log_of(plugin)))
-            lines.append("%s %s — origin/%s 의 CHANGELOG 에 %s. 거기 판은 %s 이다"
+            lines.append("%s %s — origin/%s 의 CHANGELOG 에 %s. 거기 판: %s"
                          % (plugin, version, name, "있다" if there else "없다. 이 판은 들어가지 않았다",
-                            version_of(_read(files, manifest_of(plugin)) or "{}") or "없음"))
+                            version_in(main, plugin)))
         return lines
-    except (Stop, Unread, JsonConflict) as e:
+    except (Stop, Unread) as e:
         return ["적은 판(%s)이 기본 브랜치에 들어갔는지 확인하지 못했다: %s" % (_versions(plan), e)]
+
+
+def version_in(rev, plugin):
+    """그 커밋에 적힌 판. 읽지 못하면 그렇다고 하는 글."""
+    try:
+        return version_of(git("cat-file", "blob", "%s:%s" % (rev, manifest_of(plugin)))) or "없음"
+    except (JsonConflict, Unread) as e:
+        return "확인하지 못했다(%s)" % e
+
+
+def slipped_in(plan, seen):
+    """머지 커밋의 첫 부모가 확인한 main 이 아니면 알릴 글, 같으면 빈 글. 머지는 이미 됐으니 읽지 못해도 멈추지 않는다."""
+    try:
+        merged = (seen["mergeCommit"] or {}).get("oid")
+        if not merged:
+            raise Unread("gh 가 머지 커밋을 내지 않았다")
+        git("fetch", "origin")
+        before = git("rev-parse", "--verify", merged + "^1").strip()
+        if before == plan.main:
+            return ""
+    except Unread as e:
+        return "머지는 됐지만, 그사이 끼어든 PR 이 있는지는 확인하지 못했다: %s" % e
+    return ("확인하고 머지하는 사이 main 에 다른 변경이 끼어들었다(%s → %s). 합쳐진 main 은 전체 테스트를 거치지 않았으니 "
+            "main 에서 전체 테스트를 돌린다.\n%s"
+            % (plan.main[:9], before[:9],
+               _listed("%s — 끼어든 main 의 판: %s · 이 PR 의 판: %s" % (plugin, version_in(before, plugin), version)
+                       for plugin, version in plan.versions.items()))).rstrip()
 
 
 def merge_pr(pr, bumps):
     """확인하고, 판을 적고, 판 테스트를 거쳐 올리고 머지한다."""
     plan = check(pr, bumps)
     commit = write_versions(plan)
-    run_version_tests(commit)
-    push(plan)
-    merge(pr, plan, commit)
+    try:
+        run_version_tests()
+    except BaseException:
+        print(take_back(plan, commit), file=sys.stderr)
+        raise
+    push(plan, commit)
+    seen = merge(pr, plan, commit)
     print("PR #%d 이 머지됐다(커밋 %s) — %s" % (pr, commit[:9], _versions(plan) or "판을 올린 플러그인은 없다"))
+    notice = slipped_in(plan, seen)
+    if notice:
+        print(notice, file=sys.stderr)
 
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────

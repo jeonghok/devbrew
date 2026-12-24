@@ -5,6 +5,7 @@
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -43,12 +44,25 @@ Q_LOG = """# Changelog
 """
 LOGS = {"p": P_LOG, "q": Q_LOG}
 
-# git 은 마지막 인자로 `git-upload-pack 'me/r.git'` 같은 명령을 준다.
+# git 은 마지막 인자로 `git-upload-pack 'me/r.git'` 같은 명령을 준다. `RECEIVE` 는 올리기를 받았을 때 하는 일이다.
 SSH = """#!/bin/sh
 for last in "$@"; do :; done
-command=${last%% *}
-exec git "${command#git-}" "$(dirname "$0")/../hub.git"
+hub="$(dirname "$0")/../hub.git"
+if [ -e "$0.down" ]; then echo "가짜 ssh: 닿지 않는다" >&2; exit 255; fi
+case "$last" in git-receive-pack*)
+  RECEIVE
+esac
+exec git upload-pack "$hub"
 """
+RECEIVE = {
+    "ok": 'exec git receive-pack "$hub"',
+    "reject": 'echo "가짜 ssh: 받지 않는다" >&2; exit 1',
+    "landed": 'git receive-pack "$hub"; exit 1',
+    "blind": ': > "$0.down"; exit 1',
+    "other": 'cd "$hub" && git update-ref refs/heads/BRANCH '
+             '"$(git commit-tree -p refs/heads/BRANCH -m "남의 커밋" refs/heads/BRANCH^{tree})"; exit 1',
+    "last": ': > "$0.down"; exec git receive-pack "$hub"',
+}
 
 # 옆의 gh.json 이 PR 과 설정이다. PR 의 끝 커밋과 머지는 hub.git 에서 진짜로 한다.
 GH = r"""
@@ -82,8 +96,19 @@ if pr is None:
     refuse("GraphQL: Could not resolve to a PullRequest with the number of %s." % args[2])
 head = pr.get("headRefOid") or tip(pr["headRefName"])
 
+
+def save():
+    with open(STATE, "w", encoding="utf-8") as fh:
+        json.dump(state, fh)
+
+
 if args[:2] == ["pr", "view"] and args[3] == "--json" and len(args) == 7:
-    print(json.dumps({key: head if key == "headRefOid" else pr[key] for key in args[4].split(",")}))
+    fields = args[4].split(",")
+    if "mergeable" in fields:       # 차례로 하나씩 내고, 마지막 값은 되풀이한다
+        pr["mergeable"] = state["mergeable"][0]
+        state["mergeable"] = state["mergeable"][1:] or state["mergeable"]
+        save()
+    print(json.dumps({key: head if key == "headRefOid" else pr[key] for key in fields}))
 elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-commit"] and len(args) == 8:
     if pr["state"] == "MERGED":     # 종료 코드는 진짜 gh 에서 재지 않았다
         print("! Pull request me/r#%s was already merged" % args[2], file=sys.stderr)
@@ -94,6 +119,12 @@ elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-comm
         refuse("Head branch was modified. Review and try the merge again.")
     if state["merge"] == "refuse":
         refuse("Pull request #%s is not mergeable: the base branch policy prohibits the merge." % args[2])
+    if pr.get("mergeable", state["mergeable"][0]) == "UNKNOWN":        # 셈하는 중에 부르면 거절된다고 본다. 진짜 GitHub 에서 재지 않았다
+        refuse("Pull request #%s is not mergeable: GitHub is still computing mergeability." % args[2])
+    if state["merge"] == "says_ok_but_open":
+        sys.exit(0)
+    if tip("slipped-in"):
+        git("update-ref", "refs/heads/" + pr["baseRefName"], tip("slipped-in"))
     main = tip(pr["baseRefName"])
     tree = git("merge-tree", "--write-tree", main, head)
     if tree.returncode:
@@ -101,8 +132,7 @@ elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-comm
     merged = git("commit-tree", tree.stdout.strip(), "-p", main, "-p", head, "-m", "Merge pull request").stdout.strip()
     git("update-ref", "refs/heads/" + pr["baseRefName"], merged, main)
     pr.update(state="MERGED", mergeCommit={"oid": merged}, headRefOid=head)     # 머지된 PR 의 끝은 더 움직이지 않는다
-    with open(STATE, "w", encoding="utf-8") as fh:
-        json.dump(state, fh)
+    save()
 else:
     refuse("가짜 gh 가 모르는 명령이다: %s" % args)
 """
@@ -174,11 +204,11 @@ class Repo:
     def build(self):
         """빈 `root` 에 원격과 두 clone 을 세운다."""
         os.makedirs(os.path.join(self.root, "gh"))
-        write(self.root, "bin/ssh", SSH)
+        write(self.root, "bin/ssh", SSH.replace("RECEIVE", RECEIVE["ok"]))
         write(self.root, "bin/gh", "#!" + sys.executable + "\n" + GH)
         for name in ("ssh", "gh"):
             os.chmod(os.path.join(self.root, "bin", name), 0o755)
-        write(self.root, "bin/gh.json", json.dumps({"prs": {}, "merge": "ok"}))
+        write(self.root, "bin/gh.json", json.dumps({"prs": {}, "merge": "ok", "mergeable": ["MERGEABLE"]}))
         self._git(self.root, "init", "-q", "--bare", "-b", "main", self.hub)
         self._git(self.root, "init", "-q", "-b", "main", self.work)
         for path in (self.hub, self.work):
@@ -234,14 +264,14 @@ class Repo:
     def hub_rev(self, branch):
         return self._git(self.hub, "rev-parse", "--verify", "refs/heads/" + branch).strip()
 
-    def on_main(self, files):
+    def on_main(self, files, to="main"):
         """다른 clone 에서 main 에 커밋해 올린다. 작업 레포는 아직 모른다."""
         self._git(self.other, "pull", "-q", "--ff-only", "origin", "main")
         for path, text in files.items():
             write(self.other, path, text)
         self._git(self.other, "add", "-A")
         self._git(self.other, "commit", "-q", "-m", "main 의 변경")
-        self._git(self.other, "push", "-q", "origin", "main")
+        self._git(self.other, "push", "-q", "origin", "main:refs/heads/" + to)
 
     def hub_read(self, path):
         """원격 main 의 글."""
@@ -258,8 +288,17 @@ class Repo:
             prs = json.load(fh)["prs"]
         self.gh(prs=dict(prs, **{str(number): dict(opened, **over)}))
 
-    def gh(self, **settings):
-        """가짜 gh 의 상태를 바꾼다. `merge` 는 ok(합친다) 나 refuse(거절한다)다."""
+    def ssh(self, mode):
+        """원격이 올리기를 받는 꼴. reject 받지 않는다 · landed 받고 나서 실패로 끝난다 · blind 받지 않고 그 뒤로 닿지 않는다 ·
+        other 지금 브랜치에 남의 커밋을 두고 실패한다 · last 받고 그 뒤로 닿지 않는다 · ok 받는다."""
+        receive = RECEIVE[mode].replace("BRANCH", self.git("branch", "--show-current").strip())
+        write(self.root, "bin/ssh", SSH.replace("RECEIVE", receive))
+
+    def gh(self, before_merge=None, **settings):
+        """가짜 gh 의 상태를 바꾼다. `merge` 는 ok(합친다) · refuse(거절한다) · says_ok_but_open(됐다고 하고 합치지 않는다),
+        `mergeable` 은 차례로 낼 값들, `before_merge` 는 합치기 직전에 main 에 들어갈 파일이다."""
+        if before_merge:
+            self.on_main(before_merge, to="slipped-in")
         path = os.path.join(self.root, "bin", "gh.json")
         with open(path, encoding="utf-8") as fh:
             state = json.load(fh)
@@ -281,6 +320,13 @@ class Repo:
             raise AssertionError("준비물의 --sync 실패: " + done.stderr)
         self.git("push", "-q", "origin", "HEAD:refs/heads/" + branch)
         self.pr(number, branch)
+
+    def start(self, *args, **env):
+        """`run` 과 같되 기다리지 않는다. 뒤에서 돌면 물려받는 「SIGINT 무시」 를 푼다."""
+        return subprocess.Popen((sys.executable, os.path.join(HERE, "merge_pr.py")) + args, cwd=self.work,
+                                env=dict(self.env, **env), encoding="utf-8", stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE,
+                                preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
 
     def run(self, *args, cwd=None):
         """이 레포의 `merge_pr.py` 를 `work`(또는 그 아래 `cwd`)에서 부른다."""
