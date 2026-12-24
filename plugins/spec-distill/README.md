@@ -4,7 +4,7 @@
 
 ## 이 플러그인이 하는 일
 
-흐릿한 요청을 한국어 질문 라운드와 조사로 다듬어(컨텍스트 쌓기) brainstorming 에 넘길 문서(context brief)로 만들고, 그 뒤에 나온 설계문서는 고칠 수 없는 독립 리뷰어가 검토합니다. 컨텍스트 쌓기는 «지금 이해 · 다음 결정 · 질문» 형식으로 진행하고, 필요하면 웹에서 비슷한 사례를 찾고(횟수 제한) 약한 방향은 반대 입장을 가장 강하게 세워 시험합니다(steelman). brief 는 **2파일 쌍**으로 나옵니다 — 본문 `docs/superpowers/intent/YYYY-MM-DD-<topic>-context.md`(결론부터 쓰는 **8섹션**, `templates/interview-brief-template.md`)와 기록 `…-context.audit.md`(섹션 구성은 `templates/interview-audit-template.md`)이고, `.audit.md` 이름은 본문 파일명에서 따라 정해집니다. 컨텍스트 쌓기의 진행 기록은 같은 줄기의 `…-context.state.md` 에 남아 새 세션에서 `/spec-distill:context-build @<그 파일>` 로 이어 갈 수 있고, 컨텍스트 쌓기가 끝날 때 brief · audit 와 함께 한 커밋으로 남습니다(기본 브랜치에서는 커밋하지 않고 세 경로를 보입니다 — 원자료를 찾았으면 커밋되지 않은 framing 기록 · seed 도 함께 보입니다 · 의도 맞추기 기록으로 시작했으면 커밋되지 않은 그 기록도 같은 커밋에 들고 함께 보입니다).
+흐릿한 요청을 한국어 질문 라운드와 조사로 다듬어(컨텍스트 쌓기) brainstorming 에 넘길 문서(context brief)로 만들고, 그 뒤에 나온 설계문서는 고칠 수 없는 독립 리뷰어가 검토합니다. 컨텍스트 쌓기는 라운드마다 확인한 사실과 바뀐 것을 알리고 다음에 정할 것을 물으며, 필요하면 웹에서 비슷한 사례를 찾고(횟수 제한) 약한 방향은 반대 입장을 가장 강하게 세워 시험합니다(steelman). brief 는 **2파일 쌍**으로 나옵니다 — 본문 `docs/superpowers/intent/YYYY-MM-DD-<topic>-context.md`(결론부터 쓰는 **8섹션**, `templates/interview-brief-template.md`)와 기록 `…-context.audit.md`(섹션 구성은 `templates/interview-audit-template.md`)이고, `.audit.md` 이름은 본문 파일명에서 따라 정해집니다. 컨텍스트 쌓기의 진행 기록은 같은 줄기의 `…-context.state.md` 에 남아 새 세션에서 `/spec-distill:context-build @<그 파일>` 로 이어 갈 수 있고, 컨텍스트 쌓기가 끝날 때 brief · audit 와 함께 한 커밋으로 남습니다(기본 브랜치에서는 커밋하지 않고 세 경로를 보입니다 — 원자료를 찾았으면 커밋되지 않은 framing 기록 · seed 도 함께 보입니다 · 의도 맞추기 기록으로 시작했으면 커밋되지 않은 그 기록도 같은 커밋에 들고 함께 보입니다).
 
 ## 쓰는 법
 
@@ -21,7 +21,7 @@
 /context-build todo 앱 만들어줘
 ```
 
-`context-build` skill 이 «지금 이해 · 다음 결정 · 질문» 형식으로 첫 라운드를 시작합니다.
+`context-build` skill 이 첫 라운드를 시작합니다 — 라운드마다 확인한 사실과 바뀐 것을 알리고 다음에 정할 것을 묻습니다.
 
 9.0.0 에서 호출 이름이 바뀌었다 — 옛 이름과 옛 명령 줄은 CHANGELOG.md 의 9.0.0 절에 있다.
 
@@ -39,11 +39,11 @@
                                        · 원문을 기록 파일에 남긴다 → 레포를 먼저 읽는다
                                        · 질문 라운드 — mattpocock-skills:grilling + 규칙 넷(조사가 드는 결정은 넘긴다 · 추천의 대가와 근거 · 지금 필요한 것만 · 읽어서 아는 사실은 묻지 않는다)
                                                 · 라운드마다 문답을 기록에 덧붙인다(사용자의 글자는 고치거나 줄이지 않는다)
-                                       ▼ [끝 질문 — proceed 게이트] ①이어서 컨텍스트 쌓기 · ②수정 필요 · ③멈춤  (다른 다음 단계를 제안하면 같은 질문 호출에 그 단계를 고르는 둘째 질문이 붙고 첫 이름은 「이어서 다음 단계로」 가 된다)
+                                       ▼ [끝 질문 — proceed 게이트] 이어서 컨텍스트 쌓기 · 수정 필요 · 멈춤  (다른 다음 단계를 제안하면 같은 질문 호출에 그 단계를 고르는 둘째 질문이 붙고 「이어서 컨텍스트 쌓기」 의 이름은 「이어서 다음 단계로」 가 된다)
                                    기록 파일(type: intent-record) → docs/superpowers/intent/   ← 문서가 아니라 다음 단계 첫 입력이 가리키는 파일
                                        ▼ 다음 단계 첫 입력 = `/context-build @<기록 경로>` (진입 단계가 머리 포함 전문으로 풀어 컨텍스트 쌓기에 넘김 · 옛 seed 는 `/context-build @<seed 경로>` 로 그대로 받는다)
 /context-build ─→ [0] Trivia escape ─→ [1] Context build (문제공간 stage)
-                                       · 지금 이해 · 다음 결정 · 질문 + 3-path (web=path(a))
+                                       · 라운드마다 확인한 사실과 바뀐 것을 알리고 질문 + 3-path (web=path(a))
                                        · R1 사용자 말 그대로 / R2 Landscape / R3 Steelman / R4 Tried&Discarded / R5 OQ
                                        ▼ 5 의례 통과 (check_brief.py gate, Law 1)
                                    context brief (payload + audit) → docs/superpowers/intent/   ← terminal 산출물
@@ -53,7 +53,7 @@
                                        └─ 층 1 방향성 · 층 2 충실도  doc-critic-web(DISABLE_WEB 이면 doc-critic) + codex → doc-recritic
                                                         라운드 게이트 → 저자 수정 → 다음 라운드 (재리뷰 상한 2)
                                        ▼ 산출물 둘 (엔진 게이트 결과 / degrade 채널)
-                                       ▼ [Step B proceed 게이트] ①확정하고 이어서 brainstorming · ②확정 목록 수정 · ③brief만 종료  (같은 턴에 brainstorming. 둘째 질문이 붙으면 첫 이름은 「확정하고 이어서 다음 단계로」. superpowers 가 없으면 선택지 셋의 끝 질문 — 확정하고 끝낸다 · 확정 목록 수정 · brief만 종료 · 나눈 일은 ①확정하고 이어서 로드맵 잡기 · ②확정 목록 수정 · ③brief만 종료 — 같은 턴에 로드맵 잡기)
+                                       ▼ [Step B proceed 게이트] 확정하고 이어서 brainstorming · 확정 목록 수정 · brief만 종료  (같은 턴에 brainstorming. 둘째 질문이 붙으면 「확정하고 이어서 brainstorming」 의 이름은 「확정하고 이어서 다음 단계로」. superpowers 가 없으면 선택지 셋의 끝 질문 — 확정하고 끝낸다 · 확정 목록 수정 · brief만 종료. 나눈 일은 「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」 · 「brief만 종료」 — 같은 턴에 로드맵 잡기)
                                    superpowers:brainstorming → -design.md
                                        ▼ brainstorming 이 설계문서를 쓰고 커밋 · 설계문서 점검(builder check)과 그 질문 — 그 뒤 문서 승인 자리
                                        ▼ 오케스트레이터가 그 경로로 spec-review 호출 (핸드오프 지시 · description — 훅 강제 없음)
@@ -86,7 +86,7 @@
 - **Law 1 (Clarity) — 핸드오프 게이트** — 컨텍스트 쌓기는 매 라운드 사용자가 실제로 답한 것을 `user_statements` 에 판정 없이 기록하고, brief 구조 검사는 두 파일을 모두 읽어 하나라도 못 읽으면 통과시키지 않는다(**2파일 fail-closed**). payload frontmatter `audit_file`(basename만, traversal 거부)로 audit을 해석하고, 못 열면 payload-only로 degrade하지 않고 red를 낸다. `user_sourced_items` 스키마 + 세 bijection(A: payload §5 ↔ audit §3 / B: body §2 ↔ frontmatter — statement 내용까지 / C: `evidence: S<N>` → payload §6 ∪ audit §6)이 라벨과 내용이 어긋나는 drift를 기계로 잡는다.
 - **P17 (User sovereignty) — 확정 권한 반환** — 무엇이 확정인지는 사용자가 컨텍스트 쌓기 끝에 한 번에 정한다. 라운드마다 결정을 잠그지 않고 `status: confirmed`를 **종료 시 사용자 일괄 확인**으로만 발생시킨다. 확인은 새 의례가 아니라 기존 proceed 게이트에 흡수돼 상호작용이 1회로 유지된다(trivia ceremony 회피). 재제시에는 상한 2회가 있고 닿은 뒤 다시 고치려 하면 강등하지 않고 계속 고칠지 · 지금 목록으로 확정할지 · brief 만 종료할지를 사용자에게 묻는다(Unbounded-autonomy 가드).
 - **Law 3 · P17 — 컨텍스트 쌓기 조사 열기 (R10)** — 컨텍스트 쌓기의 조사는 모델이 판단해 서로 기대지 않는 것을 여럿 동시에 띄우고, 필요한 조사를 만들어 보낸다(`open-researcher`). 비상 끝은 띄운 agent 수의 상한이다(기본 60 · 닿으면 사용자가 늘릴 수 있다). 신선한 근거 원칙 여덟(`references/fresh-evidence.md`)은 게이트가 아니라 기본 행동이고, 멈춤의 주인은 여전히 포화 판정자와 사용자다.
-- **덜어 낸 것은 보인다 (R2)** — 확정 후보 · 리뷰 참고 · 라운드 요약이 덜어 낸 것을 사용자가 보는 자리에 한 줄로 공시하고 되살릴 길을 준다(압축 규약 `references/compression.md`). 의도 맞추기는 줄여 쓰지 않는다 — 원문과 받은 답을 기록에 글자 그대로 남긴다.
+- **덜어 낸 것은 보인다 (R2)** — 확정 후보 · 리뷰 참고 · 라운드 요약이 덜어 낸 것을 사용자가 보는 자리에서 알리고 되살릴 길을 준다(압축 규약 `references/compression.md`). 의도 맞추기는 줄여 쓰지 않는다 — 원문과 받은 답을 기록에 글자 그대로 남긴다.
 - **Law 2 (brief 자리)** — brief 를 쓴 쪽이 자기 brief 를 승인하지 못하도록 읽기만 하는 리뷰어가 따로 검토한다. `reviewing-brief` 가 `shared/docreview/` 엔진의 두 번째 껍데기다. 탐지 `doc-critic-web` → 재비판 `doc-recritic` 이 층 1(방향성) · 층 2(충실도)를 한 라운드에서 보고, 둘 다 `tools:` 에 쓰기 · 실행 · 위임이 없다. 3중 분리: (a) **리뷰어 도구 분리** — `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이면 선택 펜스가 웹 도구 없는 `doc-critic` 을 지명한다(dispatch 는 지명된 블록을 따르고 그 선택을 강제하는 훅은 없다 — 물리적인 것은 그 사본의 `tools:` 에 웹 도구가 없다는 것뿐이다), (b) **입력 격리** — 탐지 · 재비판은 번들의 내용을 받고, 세 페르소나 모두 원문 블록을 데이터로 읽는다(주입 경계), (c) **수정 후 재리뷰** — 저자 수정은 다음 라운드의 fresh 탐지를 거친다(재리뷰 상한 2, 라운드 4 이상은 사용자 문구로 승인) — writer 가 자기 수정을 승인하는 경로가 없다.
 - **Law 3 (brief 자리)** — 리뷰가 놓친 결함은 다음 리뷰가 잡도록 검사 기준 자체를 고쳐 쌓는다. brief 프로필(`references/docreview-profiles/brief.md`)의 충실도 범주 여섯(`layer_rubric.layer2`)이
   compounding substrate다. 리뷰가 놓친 결함류가 나오면 그 프로필과 페르소나를 편집하는 것이
@@ -443,7 +443,7 @@ state_branch: 켬
   PyYAML 을 쓴다 — 없으면 리뷰 진입의 원장 정리는 「셀 수 없음(pyyaml 없음)」 을 내고 아무것도 지우지 않는다.
   리더의 리뷰 상태 보관 폴더 읽기(`scripts/qg_review_archive.py`)도
   PyYAML 을 쓴다 — 없을 때의 동작은 의존 표의 PyYAML 행에 있다.
-- **superpowers** (외부) — 있으면 brief를 `brainstorming` 해답공간으로 넘기고 `writing-plans`로 이어집니다. 없으면 context-build 는 brief 를 완료하고 선택지 셋의 끝 질문(확정하고 끝낸다 · 확정 목록 수정 · brief만 종료)으로 끝낸다 — 「확정하고 끝낸다」 는 확정한 뒤 커밋하고 하나짜리 일이면 끝에 superpowers 를 설치한 뒤 새 세션에서 이을 줄을 보이며, 「brief만 종료」 는 확정하지 않고 커밋하며, 어느 쪽도 설계(brainstorming)로 넘기지 않는다 — 나눈 일이면 첫 선택지가 「확정하고 이어서 로드맵 잡기」 이고 커밋한 뒤 같은 턴에 로드맵 잡기를 부른다 (단독 완결). 리더(`/spec-distill:epic-conductor`)와 손으로 따르는 지휘 절차는 superpowers 가 없으면 진입에서 멈춘다 — Claude Code 의 `/plugin` 에서 superpowers 를 설치한 뒤 다시 부른다. Claude Code `plugin.json` 의 `dependencies` 로는 선언하지 않는다 — 없으면 이 플러그인 전체가 꺼져 컨텍스트 쌓기도 돌지 않는다.
+- **superpowers** (외부) — 있으면 brief를 `brainstorming` 해답공간으로 넘기고 `writing-plans`로 이어집니다. 없으면 context-build 는 brief 를 완료하고 선택지 셋의 끝 질문(확정하고 끝낸다 · 확정 목록 수정 · brief만 종료)으로 끝낸다 — 「확정하고 끝낸다」 는 확정한 뒤 커밋하고 하나짜리 일이면 끝에 superpowers 를 설치한 뒤 새 세션에서 이을 줄을 보이며, 「brief만 종료」 는 확정하지 않고 커밋하며, 어느 쪽도 설계(brainstorming)로 넘기지 않는다 — 나눈 일이면 「확정하고 끝낸다」 대신 「확정하고 이어서 로드맵 잡기」 를 두고, 이것을 고르면 커밋한 뒤 같은 턴에 로드맵 잡기를 부른다 (단독 완결). 리더(`/spec-distill:epic-conductor`)와 손으로 따르는 지휘 절차는 superpowers 가 없으면 진입에서 멈춘다 — Claude Code 의 `/plugin` 에서 superpowers 를 설치한 뒤 다시 부른다. Claude Code `plugin.json` 의 `dependencies` 로는 선언하지 않는다 — 없으면 이 플러그인 전체가 꺼져 컨텍스트 쌓기도 돌지 않는다.
 - **mattpocock-skills** (외부, 의도 맞추기에 필요) — 의도 맞추기(`/intent-sync`)의 질문 라운드를 그 플러그인의 `mattpocock-skills:grilling` skill 이 돈다. 설치: `/plugin install mattpocock-skills@claude-plugins-official`. 없으면 의도 맞추기는 워크트리를 만들기 전에 이 설치 명령을 알리고 멈춘다 — 다른 진입(컨텍스트 쌓기 · 리뷰 · 로드맵 · 리더)은 이 플러그인 없이 돈다. 이 플러그인을 깔면 grilling 말고도 여러 skill 이 함께 깔리고, 그 skill 들은 설명에 맞는 요청이 오면 스스로 발동할 수 있다 — spec-distill 이 부르는 것은 grilling 하나다. 본 판은 의존 목록의 「부르는 바깥 skill」 절에 있다. Claude Code `plugin.json` 의 `dependencies` 로는 선언하지 않는다 — superpowers 와 같은 까닭이다.
 - **quality-gates** (같은 마켓플레이스, optional) — 리더가 자리 둘(머지 앞 · 이름으로 청한 리뷰)에서 담당자를 시켜 `/quality-gates:quality-pipeline range <시작>..<끝> --suite-lock '<잠금 경로>'` 를 부른다. `--suite-lock` 은 그 로드맵의 공유 스위트 잠금 자리(`ledger suite-lock --roadmap <로드맵>` 의 첫 줄)이고, qg 의 차등 테스트가 테스트 명령마다 그 잠금을 쥐어 스위트 대조 · 하위 agent 의 전체 스위트와 겹치지 않는다. qg 가 겹쳐 돌았다고 낸 줄은 그대로 보인다. 옛 qg 가 `--suite-lock` 을 모르면 담당자가 멈춘 줄이 이름으로 든 인자와 그 값을 빼고 다시 부른다(많아야 한 번) — 「잠금 없이 돌았다」 를 알린다. 리더는 리뷰 결과를 보인 뒤 묻는다. 설치돼 있지 않으면 그 자리마다 「품질 게이트 없이 간다 — quality-gates 가 설치돼 있지 않다」를 알리고 진행한다. 두 플러그인을 함께 올린다 — 새 qg 와 옛 리더면 리더 qg 리뷰가 셀 수 없음으로 끝난다. qg 의 문서 경로 설정이 `docs/` 를 거르는 레포에서는 이름으로 청한 리뷰가 「리뷰할 diff 없음」 건너뜀으로 끝날 수 있다.
 - **project-init** (같은 마켓플레이스, optional) — 리더 상태 브랜치를 만들기 전에 그 플러그인이 두는 브랜치 규칙 문서(`docs/git-workflow/branch-strategy.md`)의 이름 정규식을 읽는다. 문서가 없으면 그대로 만든다.

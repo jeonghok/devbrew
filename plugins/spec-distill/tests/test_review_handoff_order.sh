@@ -211,7 +211,7 @@ if nonempty "description" "$DESC"; then
 fi
 
 # ── AC16 — 게이트 없는 두 종료 경로 ──────────────────────────────────────────
-STEPA="$(grep -E '^> `\[spec-distill\] current_spec ' "$SKILL" || true)"
+STEPA="$(grep -E '^> `\[spec-distill\] 리뷰 없이 끝났다 ' "$SKILL" || true)"
 na="$(printf '%s' "$STEPA" | grep -c . || true)"
 if [ "$na" = "1" ]; then
   case "$STEPA" in
@@ -262,15 +262,15 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   # #382 — 「/new 후」 갈래도 승인 줄을 적는다(리더가 그 줄로 spec 승인을 센다 — 없으면 다시 묻는다).
   assert_contains "$RM" '「`/new` 후」 갈래도 커밋 펜스 앞에 승인 줄 펜스를 돈다' "#382: 로드맵 에픽 「/new 후」 도 승인 줄 펜스를 돈다"
   order "AC6 로드맵 에픽 승인" "$RM" '`### 커밋 — 이어 가는 게이트의 승인`' '같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다'
-  order "AC6 로드맵 에픽 승인" "$RM" '「계획 agent 의 입력(리더가 넘긴다' '같은 턴에 Skill 도구로 `spec-distill:epic-conductor`'
+  order "AC6 로드맵 에픽 승인" "$RM" '계획 agent 의 입력이라 리더가 넘기고' '같은 턴에 Skill 도구로 `spec-distill:epic-conductor`'
   # Review Focus 2 — 커밋 펜스가 REFUSED 면 리더를 부르지 않고 리더 줄 · 손 커밋 경로 · 위치를 보인다.
   for n in '판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 리더를 부르지 않는다' \
            '리더는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다' \
-           '사유 한 줄 · 리더 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다'; do
+           '사유 · 리더 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다'; do
     assert_contains "$RM" "$n" "Review Focus 2: REFUSED 갈래 — $n"
   done
   # Review Focus 5 — 부르기 실패면 부르지 않고 사유 · 다음 단계 줄 · 위치. 설명만 하고 끝내면 polite stop.
-  for n in '부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄(리더 줄) · 위치를 보이고 턴을 끝낸다' \
+  for n in '부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄(리더 줄) · 위치를 보이고 턴을 끝낸다' \
            '승인을 고르고 리더를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다'; do
     assert_contains "$RM" "$n" "Review Focus 5: 부르기 실패 갈래 — $n"
   done
@@ -280,7 +280,7 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   # 확인은 뒤집는 문장(「다만 REFUSED 여도 같은 턴에 리더를 부른다」)이 문단 어디에 끼어도 통과하므로, 이 핀이 어긋날 때 자리를
   # 짚는 진단용이다. 게이트 절 전체(`$GF` · `$GATE`)를 훑는 확인은 이 핀이 덮지 못하는 따로 선 잠금이다.
   # 꼬리만 맞추면 REFUSED 문장 앞에 낀 문장을 못 잡는다. 이 문단을 고치면 여기 기대 글자도 함께 고친다.
-  RM_WANT='**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 리더.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 리더 세션 없이 부른 리뷰면 2단계 질문도 정본의 「이어 가는 게이트 — 선택지 셋」 이다(리더 세션이 돌린 로드맵 에픽은 아래 「리더 세션이 돌린 리뷰면 — 승인 질문 하나」) — 「승인 — 이어서 리더」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고(로드맵 에픽이라 갈래가 넷이다), 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 승인 줄 — 리더 없이 승인한 로드맵 에픽` 펜스로 설계문서 `## 지휘 기록` 에 승인 줄을 적고(판결이 무엇이든 잇는다 — 적지 못했으면 그 줄을 보인다), 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 아래 writing-plans 줄을 「계획 agent 의 입력(리더가 넘긴다 — 리더 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 보인 뒤, 같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다(`<roadmap 절대경로>` 는 아래 「로드맵 에픽이면 — 둘째 줄은 리더 호출」 의 것). 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 리더를 부르지 않는다 — 리더는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 한 줄 · 리더 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄(리더 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 리더를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 리더 줄이다. 그 갈래에서도 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 손으로 커밋할 설계문서 경로를 함께 보이고, 그 문서를 커밋한 뒤 두 줄을 입력하라고 알린다 — 리더는 커밋되지 않은 설계문서를 보지 못한다. 「`/new` 후」 갈래도 커밋 펜스 앞에 승인 줄 펜스를 돈다 — 리더는 그 줄로 spec 승인을 센다.'
+  RM_WANT='**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 리더.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 리더 세션 없이 부른 리뷰면 2단계 질문도 정본의 「이어 가는 게이트 — 선택지 셋」 이다(리더 세션이 돌린 로드맵 에픽은 아래 「리더 세션이 돌린 리뷰면 — 승인 질문 하나」) — 「승인 — 이어서 리더」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고(로드맵 에픽이라 갈래가 넷이다), 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 승인 줄 — 리더 없이 승인한 로드맵 에픽` 펜스로 설계문서 `## 지휘 기록` 에 승인 줄을 적고(판결이 무엇이든 잇는다 — 적지 못했으면 그 줄을 보인다), 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 아래 writing-plans 줄을 보이며 그 줄은 계획 agent 의 입력이라 리더가 넘기고 리더 없이 이 세션에서 이어 갈 때만 친다는 것을 알린 뒤, 같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다(`<roadmap 절대경로>` 는 아래 「로드맵 에픽이면 — 둘째 줄은 리더 호출」 의 것). 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 리더를 부르지 않는다 — 리더는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 · 리더 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄(리더 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 리더를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 리더 줄이다. 그 갈래에서도 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 손으로 커밋할 설계문서 경로를 함께 보이고, 그 문서를 커밋한 뒤 두 줄을 입력하라고 알린다 — 리더는 커밋되지 않은 설계문서를 보지 못한다. 「`/new` 후」 갈래도 커밋 펜스 앞에 승인 줄 펜스를 돈다 — 리더는 그 줄로 spec 승인을 센다.'
   assert_eq "${RM% }" "$RM_WANT" "Review Focus 2 · 5: 로드맵 에픽 문단 전체가 기대 글자와 같다(뒤집는 문장이 문단 어디에 끼어도 실패)"
   # 기타 칸 「/new 후」 는 두 줄을 보이고 턴을 끝낸다.
   assert_contains "$GF" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 미커밋 확인 · 커밋 펜스를 돈 뒤 `/new` 와 다음 단계 줄 두 줄을' "AC8: 기타 칸 「/new 후」 가 두 줄을 노출한다"
