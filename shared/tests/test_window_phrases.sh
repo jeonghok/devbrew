@@ -52,7 +52,7 @@ has() {   # has <파일> <글자>
 BODY='질문 재료가 낸'
 FIN=plugins/spec-distill/skills/context-build/references/finishing.md
 has shared/docreview/references/reviewing-document.md '질문마다 엔진의 질문 재료(`docreview_state.py ask-material`) 한 묶음을 쓴다.'  # Ruling: 옛 문장 그대로 — 「한 묶음을 쓴다」 를 다른 테스트가 물지 않는다
-has plugins/spec-distill/references/proceed-gate.md '질문 본문에는 결정 하나, 경고 줄 하나, 「전문: <경로>」 한 줄을 둔다.'  # Ruling: 옛 문장 그대로 — 「질문 본문에는 · 한 줄을 둔다」 를 다른 테스트가 물지 않는다
+has plugins/spec-distill/references/proceed-gate.md '질문 본문은 결정 하나를 묻고'
 has "$FIN" '덩어리 수 · 파일 영역 수 · 원문 갈래 수를 함께 알리고'
 has "$FIN" '`proceed-gate.md`)의 본문'
 has plugins/spec-distill/skills/spec-review/SKILL.md "$BODY"

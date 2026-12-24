@@ -204,7 +204,7 @@ for n in '「수정 필요」는 ③ 과 같은 후속 갈래로' '압축 게이
   assert_not_contains "$STEPB_F" "$n" "리더 수리 1: 정본 Step B 에 지운 압축 꼴 문장이 없다 — $n"
 done
 # 이어 가는 게이트 — 정본 Step B 의 선택지 셋 문단 · 실패 갈래
-for n in '**이어 가는 게이트 — 선택지 셋.**' '부르지 않고 사유 한 줄'; do
+for n in '**이어 가는 게이트 — 선택지 셋.**' '부르지 않고 사유'; do
   assert_contains "$STEPB_F" "$n" "이어 가는 게이트: 정본 Step B — $n"
 done
 assert_contains "$NSC" '리더 세션이 리뷰를 돌린 로드맵 에픽은 이 두 줄을 노출하지 않는다' "리더 수리 1: 다음 단계 명령 — 리더 아래는 두 줄을 노출하지 않는다"

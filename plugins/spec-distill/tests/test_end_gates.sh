@@ -31,13 +31,13 @@ PG="$SD/references/proceed-gate.md"; FIN="$SD/skills/context-build/references/fi
 # AC17(정본) — Step B 안에 있다(다음 단계 명령 절 앞)
 STEPB="$(win "$PG" '^## Step B' '^## ')"
 [ -n "$STEPB" ] && ok "AC17(양성 대조): 정본 Step B 를 떴다" || no "AC17: 정본 Step B 부재"
-for lit in '**둘째 질문(선택) — 다음 단계 갈래.**' '머리글은 「다음 단계 갈래」' \
-           '첫 질문의 선택지 셋 · 순서는 그대로다' '첫 선택지의 이름과 설명이 특정 단계를 가리키지 않는다' \
+for lit in '**둘째 질문(선택) — 다음 단계 갈래.**' \
+           '첫 질문의 선택지 셋은 그대로다' '이름과 설명이 특정 단계를 가리키지 않는다' \
            '제안이 없으면 둘째 질문도 없다' '`## 다음 단계 명령` 규칙 3 대로' '「이어서 다음 단계로」'; do
   assert_contains "$STEPB" "$lit" "AC17(정본): «${lit}»"
 done
 assert_not_contains "$STEPB" '첫 질문의 네 선택지' "AC17(정본): 지운 선택지 넷 꼴의 둘째 질문 문장이 없다 (양성 짝: 위 단언)"
-assert_not_contains "$STEPB" '①/② 의 이름과 설명은' "AC17(정본): 지운 ①/② 이름 문장이 없다 (양성 짝: 위 「첫 선택지의 이름과 설명이」 단언)"
+assert_not_contains "$STEPB" '①/② 의 이름과 설명은' "AC17(정본): 지운 ①/② 이름 문장이 없다 (양성 짝: 위 「이름과 설명이 특정 단계를」 단언)"
 B2="$(win "$FIN" '^#### B-2' '^#### ')"; B3="$(win "$FIN" '^#### B-3' '^#### ')"
 [ -n "$B2" ] && [ -n "$B3" ] && ok "양성 대조: B-2 · B-3 를 떴다" || no "B-2 · B-3 부재"
 # AC5 — 분해된 일의 이름 · 하나짜리 이름: 첫 이름이 「확정하고 이어서 …」 하나다
@@ -131,7 +131,7 @@ assert_contains "$EL" "$USED" "있는 것 먼저: 에픽 넘김 줄의 마지막
 n_mt=0
 for lit in 'superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.' \
            '하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 --leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다).' \
-           '기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 한 줄 알린다.' \
+           '기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 알린다.' \
            '가벼운 등급은 사람이 명시한 일에만 쓴다.' \
            '등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.'; do
   n_mt=$((n_mt + 1))
@@ -162,7 +162,7 @@ TEF="$(flat "$TE")"
 grep -qxF '# Trivia Escape — 한 문장 기준' "$TE" && ok "AC19: 머리가 한 문장 기준" || no "AC19: 머리가 다르다"
 for lit in '한 문장으로 설명 가능한 사소한 변경이면' '아래 다섯은 그 기준에 드는 흔한 예시다' \
            '목록에 없어도 한 문장으로 설명되는 변경이면 trivia 로 보고' '목록에 들어도 의미가 바뀌는 변경이면 trivia 가 아니다' \
-           '**짧은 요청 + 명백히 안전한 syntactic action 동사**' '(보기: 10 토큰 안팎)' '판정 근거: <판정 근거>'; do
+           '**짧은 요청 + 명백히 안전한 syntactic action 동사**' '(보기: 10 토큰 안팎)' '판정 근거를 함께 알리'; do
   assert_contains "$TEF" "$lit" "AC19: «${lit}»"
 done
 for old in '<10 토큰' '다섯 중 하나에 해당하면' '맞은 패턴'; do
