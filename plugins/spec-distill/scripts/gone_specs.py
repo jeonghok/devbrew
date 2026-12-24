@@ -163,8 +163,8 @@ def _now(git, docs, tree: str, paths: list) -> str:
     for path in there:
         docs.text(tree, path)   # 없다고도 있다고도 확인하지 못하면 Unread
     if there:
-        return "지금 %s 에 파일이 있지만 그 에픽의 설계문서로 읽히지 않는다" % " · ".join(there)
-    return "그 경로에 지금 파일이 없다"
+        return "읽은 자리에는 지금 %s 에 파일이 있지만 그 에픽의 설계문서로 읽히지 않는다" % " · ".join(there)
+    return "읽은 자리에는 지금 그 파일이 없다"
 
 
 def _target(b: dict) -> bool:
@@ -193,16 +193,16 @@ def _reasons(git, main: str, report: dict, targets: list, looked_at) -> list:
     for b in targets:
         behind, read = _behind(git, folder, main, b)
         counted = {h["item"] for h in report["handoffs"] or [] if h["giver"] == b["id"]}
-        found = [(path, docs.text(main, path), "기본 브랜치에는 있고 " + side) for path, side in behind]
+        found = [(path, _uncounted(docs.text(main, path), counted), "기본 브랜치에는 있고 " + side) for path, side in behind]
         for c, path in _left(docs, hits, steps, b["bundle"], read):
             if any(path in x["specs"] for x in report["blocks"] if x is not b):
                 continue   # 출처를 바꿔 다른 에픽의 설계문서로 읽힌다 — 그 표는 그 에픽의 것으로 센다
-            now = _now(git, docs, b.get("tip") or main, [p for p in dict.fromkeys((path, c.old)) if p])
-            found.append((c.old, docs.text(c.before, c.old), "기본 브랜치 커밋 %s 부터 · %s. %s" % (c.after[:8], now, UNSURE)))
-        for path, text, known in found:
-            what = _uncounted(text, counted)
-            if what:
-                out.append("%s 의 설계문서였던 %s 를 %s그 에픽의 설계문서로 읽지 못했다. %s — %s" % (b["id"], path, looked_at(b), what, known))
+            what = _uncounted(docs.text(c.before, c.old), counted)
+            if what:   # 알릴 것이 있을 때만 지금 파일을 본다 — 읽을 수 없는 자리여도 다 센 문서는 막지 않는다
+                now = _now(git, docs, b.get("tip") or main, [p for p in dict.fromkeys((path, c.old)) if p])
+                found.append((c.old, what, "기본 브랜치 커밋 %s 부터 · %s. %s" % (c.after[:8], now, UNSURE)))
+        out += ["%s 의 설계문서였던 %s 를 %s그 에픽의 설계문서로 읽지 못했다. %s — %s" % (b["id"], path, looked_at(b), what, known)
+                for path, what, known in found if what]
     return out
 
 

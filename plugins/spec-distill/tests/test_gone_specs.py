@@ -232,11 +232,11 @@ class History(unittest.TestCase):
     # ── 틀리게 알리면 안 되는 사례 ──
     @classmethod
     def kept(cls):
-        cls.roadmap("kept", ["E%d" % n for n in range(1, 14)])
+        cls.roadmap("kept", ["E%d" % n for n in range(1, 15)])
         of = lambda e: bundle("kept", e)  # noqa: E731
         spec = lambda e, tail: SPECS + "kept-%s-%s.md" % (e.lower(), tail)  # noqa: E731
-        two = ("E2", "E3", "E4", "E5", "E8", "E9", "E10", "E12", "E13")
-        cls.put(dict({spec("E%d" % n, "a"): design(of("E%d" % n), "E%d 남은 일" % n) for n in range(1, 14)},
+        two = ("E2", "E3", "E4", "E5", "E8", "E9", "E10", "E12", "E13", "E14")
+        cls.put(dict({spec("E%d" % n, "a"): design(of("E%d" % n), "E%d 남은 일" % n) for n in range(1, 15)},
                      **{spec(e, "b"): design(of(e), "%s 둘째 일" % e) for e in two}))
         # E1 — 하나뿐. E2 — 둘 다 그대로.
         cls.put({spec("E3", "b"): design(of("E3"))})                        # E3 — 표를 비운 뒤 지웠다
@@ -274,6 +274,8 @@ class History(unittest.TestCase):
             cls.put({spec("E13", "b"): text})
         cls.move(spec("E13", "b"), spec("E13", "c"))
         cls.put({spec("E13", "c"): design(of("E13"), "E13 고쳐 쓴 일")})
+        cls.put({spec("E14", "a"): design(of("E14"), "E14 남은 일", "E14 둘째 일")}, drop=[spec("E14", "b")])
+        cls.put({spec("E14", "b") + "/메모.txt": "메모\n"})                 # E14 — 항목을 모두 옮기고 지웠고, 그 자리는 글로 읽을 수 없는 폴더다
 
     def test_documents_whose_items_are_all_counted_do_not_block(self):
         self.assertEqual(self.out["kept"], (0, [DONE]))
