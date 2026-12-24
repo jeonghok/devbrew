@@ -114,7 +114,7 @@ codex 를 끄는 스위치도 남긴다.
    - **뺀다:** 어느 깊이에 있든 `.codex` 와 `.agents` 폴더, 그리고 추적되지 않던 `.env` · `.env.*`(역시 어느 깊이든). 복사본의 index 에 `skip-worktree` 로 표시하고 파일을 지운다. git 상태는 깨끗하고 `git show` 로는 읽힌다. `git sparse-checkout` 은 쓰지 않는다 — 그 명령은 원래 레포의 `.git/config` 에 설정 하나(`extensions.worktreeConfig`)를 켜 두고 남긴다(잰 사실).
    - **잇는다:** git 이 무시하는 의존성 폴더(`node_modules` · `.venv` · `venv` · `vendor`)를 링크로 잇는다. 쓰기 자리 밖이라 읽기만 된다. 다른 이름이면 Claude 가 `--link <경로>` 로 더한다. 링크는 복사본의 git 상태에 새 파일로 보일 수 있고, 그대로 둔다.
 4. **권한을 먼저 확인한다.** 실행마다 전용 임시 폴더와 무작위 권한 이름(`devbrew-<hex>`)을 짓고 §5 의 띄우기 전 확인을 돌린다. 지나지 못하면 띄우지 않고 실패로 끝낸다.
-5. **띄운다.** `hc run --bg --json --no-notify` 로 띄운다. herdr 터미널 안이면 부모가 끝날 때 함께 끝나고, 밖이면 `close` 가 닫을 때까지 산다.
+5. **띄운다.** `hc run --bg --json --no-notify --no-parent` 로 띄운다. 부모가 없으므로 어디서 띄우든 `close` 가 닫을 때까지 산다. 지휘 중에 부모를 두면 지휘 도구가 「표에 없는 내 자식」 으로 보고 리뷰 도중에 닫을 수 있다.
 6. **띄운 뒤 다시 확인한다.** §5 참고.
 
 ### §4 권한 설정
@@ -202,7 +202,7 @@ herdr 의 상태(`done` · `error`)와 `hc wait` 의 종료 코드는 판정에 
 
 ### §9 `close` 와 남은 것 치우기
 
-순서는 창 끝내기(`hc kill`) → 끝났는지 확인 → 복사본과 전용 임시 폴더 치우기다. 끝나지 않으면 복사본을 지우지 않고 두 자리를 알린다. 도는 턴이 있으면 끝나기를 기다린다. 이때도 `wait` 처럼 9분 안에 「아직」 으로 돌아오고 Claude 가 다시 부른다. 다음 라운드의 `start` 가 앞 창을 닫을 때도 같다. 다음은 기다리지 않고 바로 끝낸다.
+순서는 창 끝내기(`hc kill`) → 끝났는지 확인 → herdr 목록에서 지우기(`hc rm`) → 복사본과 전용 임시 폴더 치우기다. 끝나지 않으면 복사본을 지우지 않고 두 자리를 알린다. 도는 턴이 있으면 끝나기를 기다린다. 이때도 `wait` 처럼 9분 안에 「아직」 으로 돌아오고 Claude 가 다시 부른다. 다음 라운드의 `start` 가 앞 창을 닫을 때도 같다. 다음은 기다리지 않고 바로 끝낸다.
 
 - 시간 초과나 권한 불일치로 실패한 실행
 - 도는 턴이 시작한 지 1시간을 넘긴 실행
@@ -213,6 +213,8 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 ### §10 재촉
 
 답이 비었거나 오래 멈춰 있으면 Claude 가 `hc send` 로 「지금까지 본 것으로 끝내 달라」 고 한 번 말할 수 있다. 스크립트는 하지 않는다. 방향을 바꾸는 말은 보내지 않는다.
+
+빈 답으로 실패한 실행도 창이 살아 있으면 재촉한 뒤 `wait` 를 다시 부를 수 있다. 그때 끝난 답이 있으면 실패 표시를 지우고 성공으로 바꾼다. 그래도 비어 있으면 실패로 둔다.
 
 ## 나누기
 
@@ -232,7 +234,7 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 **PR 2**
 
 - 새로: spec-distill 의 `codex_review.py` · `codex-review.md` 링크
-- 고침: `artifact-critique/SKILL.md`, `spec-review/SKILL.md`, `reviewing-brief/SKILL.md`, `shared/docreview/references/reviewing-document.md`, 문서 리뷰 프로필의 `web:` 칸이 codex 에도 걸린다는 설명, `conductor-dispatch.md` 의 「있는 codex 러너로만」 줄, `docs/plugin-authoring.md`, `docs/removed-tests.md`, 두 플러그인의 `plugin.json` · `CHANGELOG.md`
+- 고침: `artifact-critique/SKILL.md`, `spec-review/SKILL.md`, `reviewing-brief/SKILL.md`, `shared/docreview/references/reviewing-document.md`, 문서 리뷰 프로필의 `web:` 칸이 codex 에도 걸린다는 설명, `conductor-dispatch.md` 의 「있는 codex 러너로만」 줄, `docs/plugin-authoring.md`, `docs/removed-tests.md`, 두 플러그인의 `switches.md` 와 `README.md`(웹 끄기와 테스트 실행 끄기가 문서 리뷰의 codex 에도 걸린다는 것, 지운 러너 언급)와 그 표를 보는 테스트, 두 플러그인의 `plugin.json` · `CHANGELOG.md`
 - 옮김: `seal-worktree.sh`, `qg-worktree.sh` → `shared/`
 - 지움(스크립트): `run_codex_reviewer.sh`, `run_artifact_codex_reviewer.sh`, `run_docreview_codex_reviewer.sh`, `build_codex_prompt.py`, `build_artifact_codex_prompt.py`, `extract_codex_artifact_yaml.py`, `codex_findings_to_yaml.py`, `codex_jsonl.py`, `codex_prompt_common.py`, `prompt-preamble.md`, `runner_common.sh` — 두 플러그인의 링크와 사본까지. `codex_profile_name` 처럼 계속 쓰는 함수는 새 스크립트로 옮긴다
 - 지움(테스트): 위 스크립트만 지키던 테스트와 가짜 codex, `codex exec` 를 찾는 관측기 둘. 다른 것도 함께 지키는 테스트는 codex 부분만 덜어 낸다
@@ -274,7 +276,7 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 - **넘기는 곳:** 코드 리뷰는 재비판자와 합성기, 문서 리뷰 둘은 `docreview_route.py`, 일반 문서 리뷰는 `synthesize_artifact_findings.py` 다. 지적의 꼴은 바꾸지 않고, 실패의 꼴만 §6 의 하나로 맞춘다.
 - **되돌아오는 길:** 실패하면 사유가 각도 표의 `different-premise` 나 문서 리뷰의 경고 줄로 간다. 리뷰는 codex 없이 이어진다.
 - **같은 상태를 읽는 다른 표면:** `seal-worktree.sh` 와 `e2e-state.sh` 가 `own-paths` 를 읽고, `review-diff.sh` 는 이름을 정규식으로 따로 갖고 있다. 셋 다 새 복사본 이름을 알아야 사용자 변경으로 세지 않는다. 문서 리뷰 엔진은 결과 파일이 이번 라운드보다 오래됐으면 없는 것으로 읽는데, 이 규칙은 그대로 둔다.
-- **지휘 중:** 품질 게이트가 하위 agent 안에서 돈다. 거기서 띄운 창의 부모와 수명을 PR 1 에서 잰다.
+- **지휘 중:** 품질 게이트가 하위 agent 안에서 돈다. 창은 부모 없이 띄우므로 지휘 도구의 자식 목록과 `hc wait --children` 에 잡히지 않는다. 하위 agent 안에서도 그렇게 뜨는지, agent 가 끝난 뒤에도 창이 남는지를 PR 1 에서 잰다.
 
 ## Acceptance Criteria
 
@@ -295,7 +297,7 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 - AC15: 사용자가 리뷰 뒤에 더 물어도 앞의 리뷰가 남는다. 재비판 전에 나온 지적은 목록에 들어가고, 뒤에 나온 지적은 재비판을 거치지 않았다고 따로 보인다.
 - AC16: 「있는 것 검토」 에서 쓰기로 한 스크립트를 실제로 쓰고, 같은 일을 하는 코드를 새로 만들지 않는다.
 - AC17: 라운드가 여럿인 리뷰에서도 열린 codex 창은 하나이고, 라운드마다의 원문이 남는다.
-- AC18: 남은 codex 복사본이나 원문 파일이 있어도 품질 게이트가 그것을 사용자의 변경으로 세지 않는다.
+- AC18: 이번 세션의 codex 복사본과 원문 파일은 품질 게이트가 사용자의 변경으로 세지 않는다. 다른 세션이 남긴 복사본은 지금의 qg 복사본처럼 이름을 알리고 깨끗하다고 치지 않는다.
 
 ## Verification Plan
 
@@ -315,7 +317,7 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 | 무엇이 실리는지 | 같은 인자로 `codex mcp list --json` 과 `codex debug prompt-input` 을 읽는다 | 플러그인을 켠 채 MCP 서버를 모두 끌 수 있고 플러그인 스킬은 남음 |
 | 창 안에서 적용된 값 | 모든 요청에 한도 오류(HTTP 429, `usage_limit_reached`)로 답하는 작은 로컬 서버를 세우고, 빈 `CODEX_HOME` 의 `config.toml` 에 그 주소를 `model_providers` 로 적은 뒤 `hc run` 으로 띄운다. 세션 기록의 `turn_context` 와 `task_complete.error` 를 읽는다 | 무작위 이름이면 사용자 · 레포 설정이 권한을 넓히지 못함. 한도 오류는 `task_complete.error` 에 남음 |
 
-**이어받는 사람에게.** 먼저 이 문서와 brief(`source_intent`)를 읽고, 겹치는 PR(「나누기」)이 합쳐졌는지 본 뒤 PR 1 부터 한다. 아직 재지 않은 것은 셋이다: herdr 로 실제 크기의 리뷰, 하위 agent 안에서 띄운 창의 부모와 수명, 대화형 codex 가 진짜 한도에 걸렸을 때의 기록.
+**이어받는 사람에게.** 먼저 이 문서와 brief(`source_intent`)를 읽고, 겹치는 PR(「나누기」)이 합쳐졌는지 본 뒤 PR 1 부터 한다. 아직 재지 않은 것은 셋이다: herdr 로 실제 크기의 리뷰, 하위 agent 안에서 부모 없이 띄운 창의 수명, 대화형 codex 가 진짜 한도에 걸렸을 때의 기록.
 
 ## 받아들인 것
 
@@ -325,6 +327,7 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 - 디스크에서 읽은 값이 지적에 섞여 PR 로 갈 수 있다. 게시 전 검사는 알려진 비밀의 꼴만 잡는다.
 - 한 번에 쓰는 한도가 두 배쯤 된다(5시간 한도의 약 15–18% → 29–32%). 한도에 걸려 돌지 못하는 리뷰가 늘 수 있다.
 - 띄우기 전 확인을 지났는데 창 안의 codex 만 다른 설정으로 도는 경우에는, 띄운 뒤 확인이 닫을 때까지 최대 30초 돌 수 있다.
+- Claude 세션이 갑자기 끝나면 codex 창과 복사본이 남는다. 다음 실행이 치울 때까지다(§8 · §9).
 - codex 나 herdr 의 새 판이 기록이나 명령의 꼴을 바꾸면 고칠 때까지 codex 리뷰가 실패로 남는다.
 
 ## 이 문서에서 내가 정한 것
@@ -489,6 +492,9 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 |---|---|---|
 
 ## 결정 기록
+- docreview 계수 — spec-distill-59ec298a/2026-12-24-codex-dispatch-check-design-da5e3d781961a530 r1: advice_new=6 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-24-codex-dispatch-check-design-da5e3d781961a530 r2: advice_new=0 · advice_repeat=5 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-24-codex-dispatch-check-design-da5e3d781961a530 r3: advice_new=4 · advice_repeat=0 · mc_preexisting_new=0
 
 ### Deferred to plan
 
@@ -501,6 +507,27 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 - D2.6 · r2 · adopt · ec9c7849#r2.1 · "현재 변경 유지 — 기다림에 끝도 추가" — finding 없이 바뀜: §9 `close` 와 남은 것 치우기 (modified)
 - D2.7 · r2 · adopt · 0b7af0b4#r2.1 · "현재 변경 유지 — 사실 남기기" — finding 없이 바뀜: Metadata (modified)
 | 2e6610eb#r2.1 | 수용 기준 셋(옛 호출이 남지 않음 · 새 테스트의 범위 · 있는 스크립트 재사용)과 리뷰마다 복사본에 맞는 커밋이 담기는지가 검증 계획의 어느 항목에도 이어져 있지 않다. |
+- D3.8 · r3 · adopt · 776e24da#r3.1 · "고친다 — 더한 한 줄 유지" — check-intent 거부 후 상향: 복사본 안에서 git 커밋이 막힌다는 실측을 반영했다고 적었지만, 가리킨 절에 그 내용이 없다.
+- D3.9 · r3 · adopt · c4981d0a#r3.1 · "현재 변경 유지 — 전용 파일도 추가" — finding 없이 바뀜: §8 옮기기 (modified)
+- D3.10 · r3 · adopt · ec9c7849#r3.1 · "현재 변경 유지 — 기다림에 끝도 추가" — finding 없이 바뀜: §9 `close` 와 남은 것 치우기 (modified)
+- D3.11 · r3 · adopt · fe31f90c#r3.1 · "현재 변경 유지 — 계획에서 정하기" — finding 없이 바뀜: Deferred to plan (modified)
+- D3.12 · r3 · drop · 776e24da#r2.2 · "이미 §4 에 반영했고 사용자가 유지하기로 했다(r3)" — 복사본 안에서 git 커밋이 막힌다는 실측을 반영했다고 적었지만, 가리킨 절에 그 내용이 없다.
+- 결정 · 2026-12-24 · codex 리뷰 창은 herdr 부모 없이 띄운다 — 지휘 도구가 자식 창으로 보고 닫지 않게 — 「부모 없이 띄우기」
+
+아래 표의 참고 10건은 리뷰 기록이다. 모두 이 문서에 이미 반영했으므로 계획에서 다시 고칠 것이 아니다.
+
+| # | 항목 |
+|---|---|
+| 97970dc4#r1.1 | 참고(data_flow) #8-옮기기 — codex 원문과 상태 파일을 두기로 한 품질 게이트 세션 폴더는 다음 실행이나 24시간 뒤에 지워져서, 원문이 남지 않고 버려진 창과 복사본도 치울 수 없다. — 고치면: 창과 복사본의 상태 파일은 세션 폴더 밖의 오래 남는 자리에 둔다. 또는 세션 폴더를 지우는 쪽이 지우기 전에 남은 codex 실행을 먼저 닫게 하고 setup-qg.sh · qg-gc.py 를 Files to Modify 에 넣는다. 원문이 얼마나 남는지도 실제 수명대로 적는다. |
+| f2e07b8a#r1.1 | 참고(ambiguity) #3-start-가-하는-일 — 이유를 적고 codex 를 건너뛰는 옵션이 어느 리뷰에서 허용되는지 적혀 있지 않아, 늘 부르기로 한 리뷰까지 건너뛸 수 있게 읽힌다. — 고치면: `--skip` 은 brief 리뷰의 기존 규칙에서만 쓰고 나머지 세 리뷰는 넘기지 않는다고 적는다. |
+| 17f44fae#r1.1 | 참고(ambiguity) #4-권한-설정 — 비밀 파일 `.env` 의 차단이 맨 위 폴더만인지 하위 폴더까지인지 적혀 있지 않다. — 고치면: 읽기 차단과 복사본에서 빼기 모두 「어느 깊이에 있든」 이라고 적고, AC6 · AC7 은 하위 폴더의 `.env` 로도 확인한다. |
+| eb52fa25#r1.1 | 참고(ambiguity) #6-wait-가-판정하는-것 — 리뷰 답이 이미 온 뒤 사용자가 다음 턴을 중간에 끊었을 때, 앞의 답으로 성공인지 계속 기다리는지 정해져 있지 않다. — 고치면: 「계속 기다림」 은 아직 끝난 답이 없을 때만이라고 좁힌다. 답이 하나라도 있으면 끊긴 턴은 무시하고 앞의 답으로 바로 성공한다고 적는다. |
+| 899a77aa#r1.1 | 참고(ambiguity) #9-close-와-남은-것-치우기 — 창을 닫는 명령이 도는 턴을 최대 1시간 기다릴 수 있는데, 기다리기 명령처럼 9분마다 돌아온다는 규칙이 없다. — 고치면: `close` 와 `start` 의 앞 창 닫기도 9분 안에 「아직」 으로 돌아온다고 적는다. 시간 초과나 권한 불일치로 실패한 실행은 기다리지 않고 바로 끝낸다고 적는다. |
+| 0b618227#r1.1 | 참고(testing) #acceptance-criteria — 새 테스트를 몇 가지 보호 항목으로만 제한한 수용 기준이 같은 문서의 검증 계획과 어긋나, 계획대로 만들면 그 기준을 통과할 수 없다. — 고치면: D15 를 따라 목록 밖의 것(닫는 순서 · 창 하나 · 추가 질문 처리 등)은 실제 리뷰 한 번에서 손으로 확인하고 자동 테스트에서 뺀다. 자동으로 지키고 싶은 것이 있으면 AC14 에 이름으로 적고 D15 보다 넓힌 것임을 밝힌다. |
+| 59f64459#r3.1 | 참고(component_relations) #상류--하류-연계 — 지휘 중에 codex 리뷰 창을 띄우면 지휘 도구가 그 창을 「표에 없는 내 자식」 이상으로 잡고, 지휘 절차는 그런 창을 닫거나 담당자 표에 올리라고 해서 리뷰 도중에 창이 닫힐 수 있다. — 고치면: codex 리뷰 창에 알아볼 수 있는 이름이나 라벨을 붙여 띄우고, 지휘의 맞추기 · 거두기(conductor_sync.py, conducting-step-1.md, conducting-step-4.md)가 그 창을 담당자로 세지도 닫지도 않게 한다. 이 파일들을 PR 1 의 고칠 목록에 더하고, 상류 · 하류 연계에 이 소비자를 적는다. |
+| 1a179011#r3.1 | 참고(handoff_incomplete) #9-close-와-남은-것-치우기 — 창을 끝내기만 하고 herdr 목록에서 지우는 걸음이 없어, 끝난 codex 터미널이 리뷰마다 하나씩 목록에 남는다. — 고치면: 순서를 「창 끝내기(`hc kill`) → 끝났는지 확인 → herdr 목록에서 지우기(`hc rm`) → 복사본과 전용 임시 폴더 치우기」 로 고친다. |
+| fccf272b#r3.1 | 참고(ambiguity) #acceptance-criteria — 남은 codex 복사본을 사용자 변경으로 세지 않는다는 기준이 이번 세션의 복사본만 말하는지, 끊긴 다른 세션이 남긴 것까지 말하는지 두 가지로 읽힌다. — 고치면: 기준을 「이번 세션의 codex 복사본과 원문 파일」 로 좁히고, 다른 세션이 남긴 복사본은 지금 qg 트리처럼 이름을 알리고 clean 으로 치지 않는다고 적는다. 다른 세션 것까지 빼기를 원하면 그렇게 적고, 스크립트가 남긴 상태 파일로 주인을 확인하는 것을 조건으로 단다. |
+| 1cdda836#r3.1 | 참고(handoff_incomplete) #files-to-modify — 둘째 PR 의 고칠 목록에 스위치 표와 README 가 없어, 설계문서 리뷰와 brief 리뷰가 옮겨진 뒤에도 spec-distill 의 표가 스위치가 끄는 것을 옛 범위로 적는다. — 고치면: PR 2 의 고침 목록에 두 플러그인의 `switches.md` 와 README, 그 표를 보는 테스트를 더한다. 새로 끄게 되는 것은 설계문서 리뷰 codex 의 웹 검색, 문서 리뷰 codex 의 테스트 실행, 일반 문서 리뷰 codex 의 웹 검색이다. |
 
 ## Metadata
 
