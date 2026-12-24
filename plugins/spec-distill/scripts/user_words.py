@@ -77,6 +77,7 @@ NO_LOCAL_BRANCH = "상태 브랜치가 origin 에는 있으나 이 컴퓨터의 
 # 새 형식의 이 단계들은 승인 관문을 지난 것이다 — 승인 줄 없이 건너뛴 설계도 든다. 「일부 머지」 뒤에는 수가 붙는다
 PAST_DESIGN = ("계획", "구현 중", "구현 끝", "일부 머지")
 FETCH_TIMEOUT = 60
+LIVING, NEW = "있음", "새 에픽"   # 에픽의 상태 — `_known`
 NOT_REGULAR = "일반 파일이 아니다(링크 · 폴더 등)"
 
 
@@ -135,7 +136,7 @@ class Sources(NamedTuple):
     orphans: List[str]
     notices: List[str]
     keys_read: bool = True                        # 열쇠 목록을 읽었나 — 아니면 `unverified` 는 모르는 것이다
-    left: Tuple[str, ...] = ()                    # 없어진 에픽이면, `move` 를 기다리는 하신 말
+    left: Tuple[str, ...] = ()                    # 로드맵에 없는 에픽이면, 아직 옮기지 않은 하신 말
 
 
 # ── 읽기 ─────────────────────────────────────────────────────────────────────
@@ -541,7 +542,7 @@ def read_sources(place: Place, report: Optional[dict] = None) -> Sources:
     top, roadmap, epic = place.top, place.roadmap, place.epic
     report = report or L._status(top, roadmap)
     epics = [b["id"] for b in report["blocks"]]
-    living = list(dict.fromkeys(epics + _epics(place, report)))
+    known = epics if epic in epics else list(_known(place, report))
     default = _default_branch(top)
     heard, notices = _Heard(place), []
     rows = _statements(place, default[0], L._block(report, epic), heard.unread, notices) if epic in epics else []
@@ -569,7 +570,7 @@ def read_sources(place: Place, report: Optional[dict] = None) -> Sources:
     count = "세지 못했다" if handoffs is None else "%d개" % sum(1 for h in handoffs if h.get("receiver") == epic)
     reference += ["### 받는 넘김", "", "- %s — `control_plane.py show %s %s`" % (count, roadmap, epic)]
     return Sources(rows, items, unverified, reference, _shown(heard.unread), heard.orphans(epics, trusted), notices, keys_read,
-                   tuple(heard.describe(epic, d) for d, _holders in heard.left(epic, living) if d in trusted) if epic not in living else ())
+                   tuple(heard.describe(epic, d) for d, _holders in heard.left(epic, known) if d in trusted) if epic not in known else ())
 
 
 # ── 명령 ─────────────────────────────────────────────────────────────────────
@@ -629,27 +630,71 @@ def _old_table(place: Place) -> Optional[M.ParsedTable]:
     return old
 
 
+def _ids(text: str) -> list:
+    """로드맵 글의 에픽 번호들 — 읽지 못한 로드맵이면 비어 있다."""
+    _meta, blocks, _records, _risks, errors = parse_roadmap(text)
+    return [] if errors else [b["id"] for b in blocks]
+
+
+def _here(place: Place, report: dict) -> list:
+    """작업 트리의 로드맵에 있는 에픽 — 읽지 못하면 기본 브랜치의 것."""
+    data, _why = _read_disk(place.top, place.roadmap)
+    return _ids((_text(data)[0] if data is not None else None) or "") or [b["id"] for b in report["blocks"]]
+
+
+def _known(place: Place, report: dict) -> Dict[str, str]:
+    """{에픽: `LIVING` | `NEW`} — 에픽이 어느 상태인지는 여기서만 정한다. 여기에 없는 에픽은 로드맵에 없는 것이다.
+    작업 트리의 로드맵에만 있는 에픽은 둘 중 하나다 — 이 브랜치가 더한 새 에픽이거나, 기본 브랜치에서 이미 없어졌는데 이 작업 트리가 아직
+    받지 않은 것이다. 갈라진 자리의 로드맵에 있었으면 뒤의 것이다. 그 로드맵을 읽지 못하면 정하지 않고 Fail(3)."""
+    known = {b["id"]: LIVING for b in report["blocks"]}
+    extra = [e for e in _here(place, report) if e not in known]
+    if not extra:
+        return known
+    rc, out, err = _git(place.top, "merge-base", "HEAD", _default_branch(place.top)[0])
+    commit = out.decode("ascii", "replace").strip()
+    data, why = (None, err or "공통 조상이 없다") if rc else _read_tree(place.top, commit, place.roadmap)
+    text, why = _source_text(data, why, "파일이 없다")
+    before = _ids(text or "")
+    if not before:
+        raise L.Fail(3, "작업 트리의 로드맵에만 있는 에픽(%s)이 새 에픽인지 없어진 에픽인지 확인하지 못했다 — 기본 브랜치와 갈라진 자리의 로드맵을 "
+                        "읽지 못했다: %s" % (" · ".join(extra), why or "에픽을 찾지 못했다"))
+    return {**known, **{e: NEW for e in extra if e not in before}}
+
+
+def _state(place: Place, report: dict, epic: str) -> str:
+    """`LIVING` | `NEW` | 빈 글(로드맵에 없음). 어느 로드맵에도 없으면 갈라진 자리를 읽을 것 없이 정해진다."""
+    if any(b["id"] == epic for b in report["blocks"]):
+        return LIVING
+    return _known(place, report).get(epic, "") if epic in _here(place, report) else ""
+
+
+def _need_living(place: Place, report: dict, epic: str, new: str = "그 PR 이 머지된 뒤에 부른다") -> None:
+    """기본 브랜치의 로드맵에 있는 에픽이 아니면 Fail(2). `new` 는 새 에픽일 때 할 일이다."""
+    state = _state(place, report, epic)
+    if state != LIVING:
+        raise L.Fail(2, ("에픽 %s 는 아직 머지되지 않은 새 에픽이다 — 이 작업 트리의 로드맵에만 있다. %s" if state else
+                         "에픽 %s 가 기본 브랜치의 로드맵에 없다 — 재분해로 없어진 에픽이면 남은 말을 `move` 로 옮기고, "
+                         "아직 머지되지 않은 새 에픽이면 %s") % (epic, new))
+
+
 def _start(a, gone: bool = False) -> tuple:
-    """(자리, 상태 계산, 알림) — 원격을 받아 온 뒤에 읽는다. `collect` · `move` 는 `--epic` 을 받지 않는다. `gone` 이면 로드맵에 없는
-    에픽도 받는다 — 말이 남았는지는 읽은 뒤 `_words_left` 가 본다."""
+    """(자리, 상태 계산, 알림) — 원격을 받아 온 뒤에 읽는다. `collect` · `move` 는 `--epic` 을 받지 않는다. `gone` 이면 기본 브랜치의
+    로드맵에 없는 에픽도 받는다 — 말이 남았는지는 읽은 뒤 `_words_left` 가 본다."""
     top = _top(a.worktree)
     notices = _fetch(top)
     report = L._status(top, a.roadmap)
     place = Place(top, report.get("roadmap") or a.roadmap, a.epic or "", report.get("layout"))
     if a.epic is not None and not (gone and BLOCK_ID_RE.fullmatch(a.epic)):
-        if all(b["id"] != a.epic for b in report["blocks"]) and a.epic in _epics(place, report):
-            raise L.Fail(2, "에픽 %s 는 이 작업 트리의 로드맵에만 있다 — 기본 브랜치의 로드맵에 있는 에픽만 받는다" % a.epic)
-        L._block(report, a.epic)
+        _need_living(place, report, a.epic)
     return place, report, notices
 
 
 def _words_left(place: Place, report: dict, src: Sources) -> bool:
-    """없어졌지만 하신 말 파일이나 말이 남은 에픽인가. 둘 다 없으면 틀린 에픽이라 Fail(2). 이 작업 트리의
-    로드맵에만 있는 에픽은 재분해가 아직 머지되지 않은 새 에픽일 수 있어 없어진 것으로 치지 않는다."""
-    if place.epic in [b["id"] for b in report["blocks"]] + _epics(place, report):
+    """로드맵에 없지만 하신 말 파일이나 말이 남은 에픽인가. 둘 다 없으면 틀린 에픽이라 Fail(2)."""
+    if _state(place, report, place.epic):
         return False
     if not (src.trusted_items or src.unverified or os.path.lexists(str(place.top / place.said()))):
-        L._block(report, place.epic)
+        _need_living(place, report, place.epic, "그 PR 의 작업 트리에서 부른다")
     return True
 
 
@@ -1023,7 +1068,7 @@ def c_add(a) -> int:
     try:
         place, report, notices = _start(a)
         if a.own is not None:
-            L._block(report, a.own)
+            _need_living(place, report, a.own)
         _check_targets(place, report, item)
         state, basis = ("", "") if item.answers else design_state(place.top, place.roadmap, place.epic, report)
         added, reach = _keep(place, report, a, item)
@@ -1080,7 +1125,7 @@ def _to_commit(place: Place) -> str:
 def c_post(a) -> int:
     place, report, notices = _start(a, gone=True)
     src = read_sources(place, report)
-    gone = _words_left(place, report, src)   # 없어진 에픽의 파일에는 더하지 않는다 — 말은 `move` 가 받을 에픽으로 옮긴다
+    gone = _words_left(place, report, src)   # 로드맵에 없는 에픽의 파일에는 더하지 않는다
     items, unread, stopped = [] if gone else list(src.trusted_items.values()), src.unread, None
     kept: List[str] = []
     try:
@@ -1093,7 +1138,7 @@ def c_post(a) -> int:
         old, now = M.parse_file(text), M.parse_file(new)
         had = {M.item_digest(i) for _key, i in old.items if i.to in ("", place.epic)}
         added = sum(M.item_digest(i) not in had for i in items)
-        head = ("로드맵에 없는 에픽이라 하신 말 파일만 정리했다" if gone else "올린 말 %d개 · 이미 있던 말 %d개" % (added, len(items) - added)
+        head = ("기본 브랜치의 로드맵에 없는 에픽이라 하신 말 파일만 정리했다" if gone else "올린 말 %d개 · 이미 있던 말 %d개" % (added, len(items) - added)
                 ) + " · 겹쳐서 걷은 항목 %d개" % (len(old.items) + added - len(now.items))
         left = _said_problems(place, new)
         # 고친 파일의 문제는 `left` 가 지금 줄 번호로 낸다
@@ -1105,7 +1150,7 @@ def c_post(a) -> int:
     lost = [e.row.rid for e in table.entries if e.row.rid.startswith("U-") and e.row.rid.partition("#")[0] not in known]
     _show("[spec-distill] %s — %s · 누가 더했는지 확인되지 않아 옮기지 않은 말 %d개 · 읽지 못한 출처 %d개"
           % (place.epic, head, len(src.unverified), len(unread)),
-          ("올리지 못한 확인된 말", kept), ("받을 에픽으로 옮겨야 하는 말 — `move` 로 옮긴다", src.left),
+          ("올리지 못한 확인된 말", kept), ("남은 말 — 재분해로 없어진 에픽이면 `move` 로 옮기고, 아직 머지되지 않은 새 에픽이면 그 PR 의 작업 트리에서 `post` 를 부른다", src.left),
           ("확인되지 않은 말", [_describe(*u)[2:] if gone else "%s — %s" % (u[0], u[2]) for u in src.unverified]),
           ("읽지 못한 출처", ["%s — %s" % u for u in unread]), ("하신 말 파일에 남은 문제", left),
           ("표에 있으나 읽은 출처 어디에도 없어 올리지 못한 줄 — `check --spec` 이 계속 남은 것으로 낸다", lost),
@@ -1129,7 +1174,7 @@ def c_collect(a) -> int:
     _need_holder(place, session, "거두지 않았다")
     heard = _Heard(place)
     trusted, _read = _hear(place, _default_branch(place.top), report, heard, notices)
-    epics, living = [b["id"] for b in report["blocks"]], _epics(place, report)
+    epics, here = [b["id"] for b in report["blocks"]], _here(place, report)
     sent = []
     for epic in epics:
         for digest, homes in heard.homes.get(epic, {}).items():
@@ -1145,7 +1190,7 @@ def c_collect(a) -> int:
             waiting += 1
         elif owners:
             owned.append("%s — %s" % (name, " · ".join(sorted(owners))))
-        elif epic not in living:   # 재분해가 없앨 에픽이다 — 쌓으면 `move` 로 옮긴 말이 되살아난다
+        elif epic not in here:   # 이 작업 트리의 재분해가 없앨 에픽이다 — 쌓으면 `move` 로 옮긴 말이 되살아난다
             gone.append("%s — %s" % (name, " · ".join(homes.values())))
         elif digest not in trusted:
             unverified.append("%s — %s" % (name, " · ".join(homes.values())))
@@ -1305,19 +1350,17 @@ def _targets(a) -> Dict[str, str]:
     return out
 
 
-def _epics(place: Place, report: dict) -> list:
-    """말을 받을 수 있는 에픽 — 재분해한 로드맵은 머지되기 전까지 작업 트리에만 있어 그것을 보고, 읽지 못하면 기본 브랜치의 것을 본다."""
-    data, _why = _read_disk(place.top, place.roadmap)
-    text = _text(data)[0] if data is not None else None
-    _meta, blocks, _records, _risks, errors = parse_roadmap(text or "")
-    return [b["id"] for b in (report["blocks"] if errors or not blocks else blocks)]
+def _receivers(place: Place, report: dict) -> list:
+    """말을 받을 수 있는 에픽 — 재분해한 로드맵은 머지되기 전까지 작업 트리에만 있어 그것을 본다. 기본 브랜치에서 이미 없어진 에픽은 뺀다."""
+    known = _known(place, report)
+    return [e for e in _here(place, report) if e in known]
 
 
 def _plan_move(a, wanted: dict, others: list, heard: _Heard, trusted: set) -> tuple:
     """({해시: 받을 에픽} 말한 때 차례, {`--rest-to` 로 보내지 않은 해시: 그 말을 가진 다른 에픽들}). 받을 에픽이나 열쇠가 틀리면 Fail(2).
     다른 에픽도 가진 말은 앞서 옮긴 것인지 여러 에픽에 남긴 것인지 파일로 가릴 수 없어, `--to` 로 정한 것만 보낸다."""
     mine, plan = heard.homes.get(a.source, {}), {}
-    wrong = ["%s 는 %s" % (e, "옛 에픽이다" if e == a.source else "로드맵에 없는 에픽이다")
+    wrong = ["%s 는 %s" % (e, "옛 에픽이다" if e == a.source else "이 작업 트리의 로드맵에 없거나 기본 브랜치에서 없어진 에픽이다")
              for e in dict.fromkeys(list(wanted.values()) + ([] if a.rest is None else [a.rest])) if e not in others]
     for key, epic in wanted.items():   # 앞서 멈춘 `move` 를 잇는 것이면 말이 이미 받을 에픽에만 있을 수 있다
         found = [d for d in {**mine, **heard.homes.get(epic, {})} if M.item_key(heard.items[d]) == key]
@@ -1364,7 +1407,7 @@ def c_move(a) -> int:
     session, wanted = L.session_or_fail(a.session), _targets(a)
     place, report, notices = _start(a)
     _need_holder(place, session, "옮기지 않았다")
-    place, epics = place._replace(epic=a.source), _epics(place, report)
+    place, epics = place._replace(epic=a.source), _receivers(place, report)
     others, heard = [e for e in epics if e != a.source], _Heard(place)
     trusted, _read = _hear(place, _default_branch(place.top), report, heard, notices)
     _need_open(heard, "옮기지 않았다")

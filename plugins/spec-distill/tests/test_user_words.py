@@ -2134,9 +2134,9 @@ class DropMove(Words):
     def drop(self, rc: int, *keys, epic: str = "E1", session: str = SID) -> str:
         return self.call("drop", epic, rc, "--session", session, *(a for k in keys for a in ("--key", k)))
 
-    def move(self, rc: int, *to, rest: str = "", session: str = SID, source: str = "E1") -> str:
+    def move(self, rc: int, *to, rest: str = "", session: str = SID, source: str = "E1", status: bool = False) -> str:
         args = [a for item, epic in to for a in ("--to", "%s=%s" % (item if isinstance(item, str) else M.item_key(item), epic))]
-        return self.call("move", "", rc, "--session", session, "--from", source, *args, *(["--rest-to", rest] if rest else []))
+        return self.call("move", "", rc, "--session", session, "--from", source, *args, *(["--rest-to", rest] if rest else []), status=status)
 
     def merge(self, *commits, squash: bool = False) -> None:
         """커밋마다의 파일을 차례로 `feature/e1` 에 올리고 기본 브랜치에 넣는다. `squash` 면 기본 브랜치에는 마지막 판의 커밋 하나다."""
@@ -2425,14 +2425,14 @@ class DropMove(Words):
         self.assertEqual((self.head(), self.pending()), ("", [("E1", "사용자 말", three)]))
         self.push()
         self.assertIn("E1 2개", self.run_list("E7", status=True))
-        out = self.move(0, rest="E8")   # `one` 이 E7 로 옮긴 말인지 E7 에도 남긴 말인지는 파일로 가릴 수 없다
+        out = self.move(0, rest="E8", status=True)   # `one` 이 E7 로 옮긴 말인지 E7 에도 남긴 말인지는 파일로 가릴 수 없다
         self.assertIn(M.item_key(one), out)
         self.assertEqual((self.items("E7"), self.items("E8"), self.head()), ([one], [two, three], ""))
-        self.move(0, (one, "E7"), rest="E8")
+        self.move(0, (one, "E7"), rest="E8", status=True)
         self.assertEqual((self.items("E7"), self.items("E8"), self.head()), ([one], [two, three], "E7, E8"))
         self.assertEqual(self.pending(), [("E8", "사용자 말", three)])
         before = self.snapshot()
-        self.move(0, (three, "E8"))   # 옛 에픽에는 이제 어디에도 없는 말이다
+        self.move(0, (three, "E8"), status=True)   # 옛 에픽에는 이제 어디에도 없는 말이다
         self.assertEqual(self.snapshot(), before)
 
     def test_move_a_word_another_epic_has_too(self):
@@ -2470,7 +2470,7 @@ class DropMove(Words):
             self.assertRegex(out, r"(?m)^- E1 .*%s\(%s\)" % (M.item_key(item), holder))
         self.assertNotIn(M.item_key(sent), out)
         self.assertNotRegex(out, r"E1 \d개")   # 이 꼴은 아무 에픽도 갖지 않은 말의 수다
-        self.move(0, (filed, "E7"), (waiting, "E3"), rest="E7")
+        self.move(0, (filed, "E7"), (waiting, "E3"), rest="E7", status=True)
         self.push()
         self.assertNotIn("- E1 ", self.run_list("E8", status=True))
 
@@ -2578,6 +2578,64 @@ class DropMove(Words):
         self.put(self.w, RM, roadmap_text("견본", "".join(block(e, "이름", "feature/" + e.lower()) for e in ("E3", "E11", "E7", "E8", "E9"))))
         self.call("move", "", 0, "--session", SID, "--from", "E1", "--to", M.item_key(late) + "=E9", status=True)
         self.assertNotIn(M.item_key(late), self.call("post", "E1", 0, status=True))
+
+    def test_removed_epic_seen_from_a_stale_worktree(self):
+        """재분해가 머지됐지만 아직 받아 합치지 않은 작업 트리의 로드맵에는 없어진 에픽이 남아 있다 — 새 에픽으로 보지 않는다."""
+        one, late, other = said("하나"), said("늦게 온 말"), said("E3 의 말")
+        self.leave(one)
+        for epic, item in (("E1", late), ("E3", other)):
+            self.pend(epic, item)
+        self.mine(late, other)
+        self.assertIn("### E1 ", (self.w / RM).read_text(encoding="utf-8"))
+        before = self.snapshot()
+        out = self.call("post", "E1", 0, status=True)
+        self.assertRegex(out, r"(?m)^- .*%s.*늦게 온 말" % M.item_key(late))
+        self.assertNotIn(M.item_key(one), out)
+        out = self.call("list", "E1", 2, status=True)
+        self.assertIn("`move`", out)
+        self.assertNotIn("이 작업 트리의 로드맵에만", out)
+        self.move(2, (other, "E1"), source="E3", status=True)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_new_epic_seen_from_another_worktree(self):
+        """재분해 PR 의 작업 트리가 아니면 새 에픽인지 없어진 에픽인지 알 수 없다 — 두 길을 다 낸다. PR 의 작업 트리에서는 올린다."""
+        word = said("새 에픽의 말")
+        tree = self.worktree("split")
+        self.commit(tree, {RM: self.redecompose()})
+        self.git(self.w, "checkout", "-q", "--", FOLDER)
+        self.pend("E7", word)
+        self.mine(word)
+        before = self.snapshot()
+        for out, new in ((self.post(epic="E7"), "그 PR 의 작업 트리에서"), (self.post(2, epic="E8"), "그 PR 의 작업 트리에서"),
+                         (self.call("list", "E7", 2), "그 PR 이 머지된 뒤에")):
+            for way in ("`move`", "새 에픽이면 " + new):
+                self.assertIn(way, out)
+        self.assertEqual(self.snapshot(), before)
+        rc, out = command(tree, RM, lambda *a: json.loads(self._report), "post", "E7")
+        self.assertEqual((rc, "`move`" in out), (0, False), out)
+        self.assertEqual(M.parse_file((tree / FOLDER / "E7.said.md").read_text(encoding="utf-8")).items, [(M.item_key(word), word)])
+
+    def test_epic_whose_state_cannot_be_checked(self):
+        """갈라진 자리나 거기의 로드맵을 읽지 못하면 새 에픽인지 정하지 않고 3 이다. 기본 브랜치에 있는 에픽은 그대로 된다."""
+        word, good = said("말"), (self.w / RM).read_bytes()
+        self.commit(self.w, {RM: b"\xff"})
+        self.git(self.w, "branch", "-q", "broken")
+        self.commit(self.w, {RM: good})
+        self.git(self.w, "push", "-q", "origin", "HEAD:trunk")
+        self.pend("E3", word)
+        self.mine(word)
+        for name, args in (("로드맵을 읽지 못함", ("broken",)), ("공통 조상이 없음", ("--orphan", "alone"))):
+            with self.subTest(name):
+                self.git(self.w, "checkout", "-q", "-f", *args)
+                self.commit(self.w, {RM: self.redecompose()})
+                before = self.snapshot()
+                self.assertIn("확인하지 못했다", self.post(3, epic="E7"))
+                self.assertIn("확인하지 못했다", self.call("list", "E7", 3))
+                self.move(3, (word, "E8"), source="E3")
+                self.assertEqual(self.snapshot(), before)
+                self.post(epic="E3")
+                self.assertEqual(self.items("E3"), [word])
+                self.said_file("E3").unlink()
 
     def test_epic_that_left_the_roadmap(self):
         """쌓인 말만 남았으면 파일을 만들지 않고 그 말을 낸다. 파일도 말도 없으면 틀린 에픽이다."""
