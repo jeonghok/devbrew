@@ -263,6 +263,7 @@ anti-corollary(subagent spray) instantiation은 **transparency 두 줄**로 억�
 - 작업 폴더 안의 링크가 바깥 폴더를 가리키면 그 폴더의 `.env` 는 막지 않는다. `.env` 라는 링크가 레포의 위 폴더를 가리켜도 그 폴더는 막지 않는다.
 - 의존성 폴더(`node_modules` 등)는 원래 레포로 이은 링크다. 같은 레포의 패키지를 그 폴더를 거쳐 불러오면 복사본이 아니라 원래 레포의 코드가 돌 수 있다.
 - API 키를 환경 변수로만 주면 codex 리뷰가 실패한다 — 키를 창에 넘기지 않는다. `printenv OPENAI_API_KEY | codex login --with-api-key` 로 한 번 저장한다.
+- codex 창이 남은 worktree 를 지우면 창의 자리를 적은 파일도 사라져 자동으로 닫히지 않는다. herdr 에서 `codex-review-…` 창을 직접 닫는다.
 - Linux 에서는 시험하지 않았다.
 
 ## 파이프라인 흐름 (single-turn)
@@ -442,7 +443,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 - **skill 의 셸 실행** — skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 진입 skill 이 사전 검사를 하지 못해 멈춘다.
 - **gh CLI** (외부, 필수) — `/quality-gates:quality-pipeline` 이 의도 출처의 PR 본문을 읽고 판정 코멘트를 게시할 때 쓴다. 호출마다 `-R <호스트>/<owner>/<repo>` 로 `origin` 을 명시한다. 없으면 그 진입에서 멈추고 설치 방법을 보인다(`/quality-gates:artifact-critique` 는 gh 를 쓰지 않는다). 지원하는 레포는 `origin` 이 GitHub(gh 가 다루는 호스트)인 레포다 — `origin` 을 읽지 못하거나 gh 가 그 레포를 다루지 못하면 이유를 보이고 멈춘다.
 - **ssh** (외부, SSH 꼴 `origin` 일 때만) — `origin` 의 호스트가 `~/.ssh/config` 별칭일 수 있어 `ssh -G` 로 실제 호스트를 푼다. ssh 가 없으면 `origin` 을 https 꼴로 바꾸거나 ssh 를 설치하라고 보이고 멈춘다.
-- **codex CLI** · **herdr-core** (외부) — codex CLI 는 코드 리뷰와 문서 비평이 함께 쓰고, herdr-core 는 코드 리뷰만 쓴다. 코드 리뷰는 codex 를 herdr 창으로 띄우므로 herdr-core 의 `hc` 명령이 필요하다. 없으면 사유 `hc_missing` 을 알리고 codex 없이 리뷰를 잇는다 — [herdr-core](https://github.com/herdrdev/herdr-core)를 설치해 `hc` 가 PATH 에 있게 한 뒤 qg 를 다시 부른다. 세션이 도중에 죽으면 codex 창과 복사본이 남는다. 같은 세션의 것은 다음 리뷰를 시작할 때 닫히고, 다른 세션의 것은 하루쯤 지난 뒤 이 레포에서 리뷰를 시작할 때 닫힌다.
+- **codex CLI** · **herdr-core** (외부) — codex CLI 는 코드 리뷰와 문서 비평이 함께 쓰고, herdr-core 는 코드 리뷰만 쓴다. 코드 리뷰는 codex 를 herdr 창으로 띄우므로 herdr-core 의 `hc` 명령이 필요하다. 없으면 사유 `hc_missing` 을 알리고 codex 없이 리뷰를 잇는다 — [herdr-core](https://github.com/herdrdev/herdr-core)를 설치해 `hc` 가 PATH 에 있게 한 뒤 qg 를 다시 부른다. 세션이 도중에 죽으면 codex 창과 복사본이 남는다. 같은 세션의 것은 다음 리뷰를 시작할 때 닫히고, 다른 세션의 것은 하루쯤 지난 뒤 같은 작업 폴더에서 리뷰를 시작할 때 닫힌다.
 - **Python 3** — 스킬이 부르는 `scripts/*.py` 는 사용자의 `python3` 로 돈다. 압축 직후 알림 훅은
   훅의 Python 해석기(루트 README 「Python」)를 거쳐 돈다.
 - **e2e** — `curl`(API 시나리오를 걸을 때 오케스트레이터가 쓴다) · `pgrep` / `ps`(남은 앱 정리)가 필요하다. 웹 화면을 걸으려면 브라우저 자동화 MCP 가 있으면 좋고, 없으면 그 시나리오는 걸을 도구가 없다고 판정 줄에 남는다.
