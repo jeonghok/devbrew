@@ -246,6 +246,10 @@ Q = "끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이
 OPT1 = "`계속한다`"
 OPT2 = "`멈춘다`"
 NOREC = "추천을 달지 않는다"
+# 추천 없음 괄호 안에 있으면 그 괄호를 빼지 않는 말 — 선택지 이름 · 답이 없을 때 · 묻지 않음 · 자동으로 감 · 고른 것으로 침 · 조건(…면 · … 때)
+CONSENT = re.compile("계속|멈|중단|답|묻|물을|물어|물으|자동|알아서|그냥|그대로|곧바로|바로|진행|간다|가도|넘어|넘긴|건너|생략|없|기본|선택지|모델|대신|"
+                     "돌린다|돌려|켠다|켜고|실행|본다|보고|여긴|여기고|간주|친다|동의|승인|허락|(?<!화)면(?=[ ,])|때(?!문)")
+def drop_norec(m): return m.group(0) if CONSENT.search(m.group(0).replace(NOREC, "")) else ""
 entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
@@ -280,8 +284,9 @@ for f, txt in entries:
     if sum(1 for x in sec if g1(plug) in x) == 1 and ln.count(g1(plug)) == 1 and after.startswith(" " + g1(plug)): ok(name + " G1 이 첫 판 문장 뒤 같은 줄에 한 번 있다")
     else: no(name + " G1 이 첫 판 문장 뒤 같은 줄에 정확히 한 번 있지 않다")
     g2 = after.split(g1(plug), 1)[1] if g1(plug) in after else ""
-    # 추천 없음 괄호는 글자 · 자리 · 횟수를 보지 않는다. 그 괄호를 뺀 나머지는 그대로여야 한다 — 동의를 비켜 가는 말이 덧붙는 것을 잡는다
-    ask = re.sub(r" ?\([^()]*" + NOREC + r"[^()]*\)", "", g2)
+    # 추천 없음 괄호는 까닭의 글자 · 자리 · 횟수를 보지 않고 뺀다. 뺀 나머지는 그대로여야 한다 — 괄호 밖에 덧붙은 말은 무엇이든 잡는다.
+    # 괄호 안은 하나하나 CONSENT 의 낱말로만 본다. 그 낱말이 있으면 빼지 않아 실패한다. 목록에 없는 말로 동의를 비켜 가면 놓친다
+    ask = re.sub(r" ?\([^()]*" + NOREC + r"[^()]*\)", drop_norec, g2)
     if ask == " 질문 `" + Q + "` · 선택지 " + OPT1 + " · " + OPT2 + ".": ok(name + " G1 뒤 같은 줄에 질문 · 선택지 두 개(계속한다 → 멈춘다)만 이어진다(추천 없음 괄호는 뺀다)")
     else: no(name + " G1 뒤 같은 줄이 질문 · 선택지 두 개(계속한다 → 멈춘다) 그대로가 아니다(추천 없음 괄호는 뺀다)")
     if NOREC in ln and "(권장)" not in ln: ok(name + " 같은 줄에 추천을 달지 않는다는 말이 있고 「(권장)」 이 없다")
