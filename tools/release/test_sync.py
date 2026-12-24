@@ -195,6 +195,22 @@ class SyncCommand(ReleaseCase):
                 self.assertIn(said, got.stderr)
                 self.assertEqual((r.rev(), r.git("status", "--porcelain")), (before, status))
 
+    def test_file_edited_while_fetching_is_kept(self):
+        # 합칠 것이 있는 때와, main 이 그대로라 판 파일만 고쳐 쓰는 때
+        for moved in (True, False):
+            for path in (CL_P, PJ_P):
+                with self.subTest(moved=moved, path=path):
+                    r = self.on_branch(released("p", "1.0.2", MINE), self.new_repo())
+                    if moved:
+                        r.on_main(released("p", "1.0.3", THEIRS))
+                    before, text = r.rev(), r.read(path)
+                    r.meanwhile("ssh", "echo 사용자의 글 >> " + path)
+                    got = r.run("--sync")
+                    self.assertEqual(r.read(path), text + "사용자의 글\n", got.stdout + got.stderr)
+                    self.assertEqual((got.returncode, r.rev()), (1, before))
+                    self.assertEqual(r.git("diff", "HEAD", "--name-only").split(), [path])
+                    self.assertIn(path, got.stderr)
+
     def test_merge_already_in_progress_is_left_alone(self):
         r = self.on_branch({"plugins/p/a.md": "내 것\n"})
         r.on_main({"plugins/p/a.md": "남의 것\n"})

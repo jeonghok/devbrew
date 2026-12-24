@@ -311,6 +311,16 @@ class Repo:
         receive = RECEIVE[mode].replace("BRANCH", self.git("branch", "--show-current").strip())
         write(self.root, "bin/ssh", SSH.replace("RECEIVE", receive).replace("HOLD", HOLD))
 
+    def meanwhile(self, tool, script):
+        """가짜 ssh(원격을 읽을 때)나 gh 가 처음 불리는 순간 `work` 에서 셸 `script` 를 한 번 돌린다."""
+        path = os.path.join(self.root, "bin", tool)
+        os.rename(path, path + ".real")
+        write(self.root, "bin/" + tool, """#!/bin/sh
+if mkdir "$0.once" 2>/dev/null; then (cd "$(dirname "$0")/../work" && %s) </dev/null >/dev/null 2>&1; fi
+exec "$0.real" "$@"
+""" % script)
+        os.chmod(path, 0o755)
+
     def reached(self, mark):
         """가짜가 남긴 표지. ssh.receiving 올리기를 받았다 · ssh.asked 그 뒤에 읽으러 왔다 · gh.counting 머지 가능
         여부를 물었다 · gh.merging 머지를 불렀다."""

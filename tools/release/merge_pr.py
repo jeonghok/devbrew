@@ -102,6 +102,15 @@ def ready_branch():
     return out.strip()
 
 
+def still_same(head):
+    """쓰기 바로 앞에서, 읽고 셈하는 사이 끝 커밋과 파일이 바뀌지 않았는지 다시 본다. 바뀌었으면 Stop."""
+    now, left = git("rev-parse", "HEAD").strip(), _changed()
+    if now != head:
+        raise Stop("확인하는 사이 끝 커밋이 %s 에서 %s 로 바뀌었다. 아무것도 쓰지 않았다" % (head[:9], now[:9]))
+    if left:
+        raise Stop("확인하는 사이 파일이 바뀌었다. 아무것도 쓰지 않았다:\n" + _listed(left))
+
+
 def default_branch(branch):
     """`origin/HEAD` 가 가리키는 이름, 없으면 None. 지금 브랜치가 그것이면 Stop."""
     code, out, _ = _run("symbolic-ref", "-q", ORIGIN + "HEAD")
@@ -207,6 +216,8 @@ def sync():
         raise Stop("origin/%s 이 더하는 파일의 자리에 git 이 추적하지 않는 파일이 있다. 합치면 덮인다:\n%s\n"
                    "옮긴 뒤 다시 부른다." % (name, _listed(blocking)))
     texts, stuck = settle(name, main, forks)
+    still_same(head)
+    written = {}
     try:
         merge = ("merge", "--no-ff", "--no-commit", main)
         code, out, err = _run(*merge)
@@ -219,6 +230,7 @@ def sync():
         if stuck:
             raise Stop("맞추지 못한 파일이 있다. 푼 뒤 다시 부른다:\n"
                        + _listed("%s — %s" % pair for pair in sorted(stuck.items())))
+        written = texts
         put(texts)
         merging = _merging()
         if not merging and not _names("diff", "--cached", "--name-only", "-z"):
@@ -228,7 +240,7 @@ def sync():
         git("commit", "-q", "-m", ("chore(release): origin/%s 을 합치고 판 파일을 맞춘다" if merging
                                    else "chore(release): 판 파일을 origin/%s 에 맞춘다") % name)
     except BaseException:
-        undo(head, texts)
+        undo(head, written)
         raise
     print("%s 커밋 %s — CHANGELOG 의 새 절과 plugin.json 을 origin/%s(%s) 에 맞췄다. 올리지 않았다(push 는 부른 쪽이 한다)."
           % (branch, git("rev-parse", "--short", "HEAD").strip(), name, main[:9]))
@@ -425,6 +437,7 @@ def write_versions(plan):
             raise Stop("%s 에 판을 적지 못했다: %s. 아무것도 바꾸지 않았다" % (manifest, e))
         texts[log] = changelog.release(_read(files, log), version, today)
     message = "chore(release): " + _versions(plan)
+    still_same(plan.head)
     try:
         put(texts)
         if not _names("diff", "--cached", "--name-only", "-z"):

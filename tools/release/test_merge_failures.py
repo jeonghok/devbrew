@@ -6,7 +6,7 @@ import subprocess
 import time
 import unittest
 
-from release_fixture import CL_P, P_LOG, ReleaseCase, headings, released, sections, with_unreleased
+from release_fixture import CL_P, PJ_P, P_LOG, ReleaseCase, headings, released, sections, with_unreleased
 
 MINE = "### Fixed\n- 내 수리"
 
@@ -40,6 +40,27 @@ class Failures(ReleaseCase):
         self.assertEqual(self.tips(), self.before)
         self.assertEqual(r.git("status", "--porcelain"), "")
         self.assertRegex(got.stderr, r"(?m)^\s*✗ .+")
+
+    def test_what_the_user_did_while_checking_is_kept(self):
+        for path in (CL_P, PJ_P):
+            with self.subTest(path):
+                self.repo = r = self.new_repo()
+                r.ready(1, "feature/a", "p", MINE)
+                before, main, text = self.tips(), r.hub_rev("main"), r.read(path)
+                r.meanwhile("ssh", "echo 사용자의 글 >> " + path)
+                got = r.run("1", "--bump", "p=patch")
+                self.assertEqual(r.read(path), text + "사용자의 글\n", got.stdout + got.stderr)
+                self.assertEqual((got.returncode, self.tips(), r.hub_rev("main")), (1, before, main))
+                self.assertIn(path, got.stderr)
+        with self.subTest("새 커밋"):
+            self.repo = r = self.new_repo()
+            r.ready(1, "feature/a", "p", MINE)
+            before, main = self.tips(), r.hub_rev("main")
+            r.meanwhile("gh", "git commit -q --allow-empty -m 사용자의-커밋")
+            got = self.merge(1)
+            self.assertEqual(r.git("log", "-1", "--format=%s").strip(), "사용자의-커밋", got.stderr)
+            self.assertEqual((r.rev("HEAD^"), r.hub_rev("feature/a"), r.hub_rev("main")), before + (main,))
+            self.assertSays(got, before[0][:9], r.rev()[:9])
 
     def interrupt(self, *times, meanwhile=lambda: None):
         """`times` 가 하나씩 참이 될 때마다 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""
