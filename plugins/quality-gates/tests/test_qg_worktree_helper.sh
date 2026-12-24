@@ -400,7 +400,8 @@ rm -rf "$REPO"
 
 echo "[create-codex_runs_no_hooks]"
 # 훅은 복사본에 추적되지 않는 파일을 만들 수 있고, 그것은 빼지도 막지도 못한다. git 은 훅을 폴더와 설정 두 길로 받는다
-mk_repo ignore; sha=$(git -C "$REPO" rev-parse HEAD); echo SECRET > "$REPO/.git/info/secret"
+mk_repo ignore; (cd "$REPO" && mkdir .agents && echo x > .agents/x && git add .agents && git commit -q -m planted)   # 다듬을 것이 있어야 index 를 고친다
+sha=$(git -C "$REPO" rev-parse HEAD); echo SECRET > "$REPO/.git/info/secret"
 hook="cp '$REPO/.git/info/secret' .env; mkdir -p .codex; echo x > .codex/config.toml"
 mkdir -p "$REPO/.git/hooks"
 for h in post-checkout post-index-change; do printf '#!/bin/sh\n%s\n' "$hook" > "$REPO/.git/hooks/$h"; chmod +x "$REPO/.git/hooks/$h"; done
