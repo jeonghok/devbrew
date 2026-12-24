@@ -39,9 +39,9 @@ else
   no "2: codex-angle window lacks a scope-independence claim (s=$tb_start e=$tb_end)"
 fi
 
-# 3. codex 는 스크립트로 띄우고, 띄운 창을 닫는 자리도 있다.
-for verb in start wait close; do
-  if grep -qE "codex_review\.py\" $verb " "$SKILL"; then
+# 3. codex 는 스크립트로 띄우고, 띄운 창을 닫는 자리도 있다. 닫기는 P2 의 `close --now`(앞 실행의 창)로 채워지지 않는다.
+for verb in "start --commit" "wait --run-dir" "close --run-dir"; do
+  if grep -qF "codex_review.py\" $verb " "$SKILL"; then
     ok "3: codex_review.py $verb 를 부른다"
   else
     no "3: SKILL 에 codex_review.py $verb 호출이 없다"
