@@ -68,6 +68,7 @@ class Sources(NamedTuple):
     unread: List[Tuple[str, str]]                 # (자리, 이유)
     orphans: List[str]
     notices: List[str]
+    keys_read: bool = True                        # 열쇠 목록을 읽었나 — 아니면 `unverified` 는 모르는 것이다
 
 
 # ── 읽기 ─────────────────────────────────────────────────────────────────────
@@ -98,6 +99,24 @@ def _read_disk(base, rel: str) -> tuple:
         return None, exc.strerror or type(exc).__name__
 
 
+def _disk_id(base, rel: str) -> bytes:
+    """작업 폴더 파일의 내용을 가리키는 바이트 — 읽지 못하는 파일은 크기와 고친 때."""
+    data, _why = _read_disk(base, rel)
+    if data is None:
+        try:
+            st = os.stat(os.path.join(str(base), rel))
+        except OSError:
+            return b""
+        data = repr((st.st_mode, st.st_size, st.st_mtime_ns)).encode("ascii")
+    return data
+
+
+def _read_source(base, rel: str) -> tuple:
+    """`_read_disk` 와 같되 까닭에 내용의 해시가 붙는다."""
+    data, why = _read_disk(base, rel)
+    return data, why and M.stamp(why, _disk_id(base, rel))
+
+
 def _disk_files(base, folder: str) -> list:
     """작업 폴더의 하신 말 파일 [(이름, 바이트 | None, 까닭 | None)]. 폴더를 읽지 못하면 이름이 빈 한 줄."""
     path = os.path.join(str(base), folder)
@@ -108,14 +127,14 @@ def _disk_files(base, folder: str) -> list:
         names = []
     except OSError as exc:
         why = exc.strerror or type(exc).__name__
-    return [("", None, why)] if why else [(n, *_read_disk(base, folder + "/" + n)) for n in names]
+    return [("", None, why)] if why else [(n, *_read_source(base, folder + "/" + n)) for n in names]
 
 
 def _tree(top, commit: str, rel: str) -> list:
     """커밋의 `rel`(폴더면 `/` 로 끝난다)에 든 것 [(이름, 바이트 | None, 까닭 | None)]. 하신 말 파일이 아닌 폴더 안 파일은 뺀다."""
     rc, out, err = _git(top, "ls-tree", "-z", "--full-tree", commit, "--", rel)
     if rc:
-        return [("", None, "git ls-tree 실패(rc %d): %s" % (rc, err))]
+        return [("", None, M.stamp("git ls-tree 실패(rc %d): %s" % (rc, err), commit.encode("ascii")))]
     files = []
     for entry in out.decode("utf-8", "replace").split("\0")[:-1]:
         meta, _tab, path = entry.partition("\t")
@@ -126,7 +145,7 @@ def _tree(top, commit: str, rel: str) -> list:
         if mode in ("100644", "100755"):
             rc, blob, err = _git(top, "cat-file", "blob", sha)
             data, why = (None, "git cat-file 실패(rc %d): %s" % (rc, err)) if rc else (blob, None)
-        files.append((path.rpartition("/")[2], data, why))
+        files.append((path.rpartition("/")[2], data, why and M.stamp(why, sha.encode("ascii"))))
     return files
 
 
@@ -141,6 +160,14 @@ def _text(data: bytes) -> tuple:
         return regular_text(True, data), None
     except Unreadable as exc:
         return None, str(exc)
+
+
+def _source_text(data: Optional[bytes], why: Optional[str], missing: str) -> tuple:
+    """출처 하나를 읽은 결과 → (글 | None, 해시가 붙은 까닭 | None). `why` 에는 이미 붙어 있다."""
+    if data is None:
+        return None, why or M.stamp(missing, b"")
+    text, why = _text(data)
+    return text, why and M.stamp(why, data)
 
 
 # ── 이 컴퓨터에서 쌓은 열쇠 ───────────────────────────────────────────────────
@@ -180,15 +207,15 @@ class _Heard:
     def __init__(self):
         self.items: Dict[str, M.Item] = {}
         self.homes: Dict[str, Dict[str, Dict[str, str]]] = {}   # 에픽 → 열쇠 → {파일 이름: 자리}
-        self.merged, self.moved = set(), set()   # 기본 브랜치에 있는 열쇠 · `moved_to:` 파일에 든 열쇠
+        self.merged, self.moved = set(), set()   # 기본 브랜치에 있는 열쇠 · `moved_to:` 파일의 (에픽, 열쇠)
         self.unread: List[Tuple[str, str]] = []
-        self._seen = set()                       # 읽은 (이름, 바이트) · 알린 (이름, 까닭)
+        self._seen = set()                       # 읽은 (이름, 바이트)
 
-    def add(self, epic: str, item: M.Item, name: str, where: str) -> None:
+    def add(self, epic: str, item: M.Item, name: str, where: str, data: bytes) -> None:
         """열쇠는 적힌 것이 아니라 내용에서 다시 계산한 것을 쓴다 — 글이 바뀐 항목이 옛 열쇠로 하신 말이 되지 않는다."""
         key = M.item_key(item)
         if self.items.setdefault(key, item) != item and replace(self.items[key], to="") != replace(item, to=""):
-            self.unread.append((where, "%s — 다른 자리에 같은 열쇠의 다른 내용이 있다" % key))
+            self.unread.append((where, M.stamp("%s — 다른 자리에 같은 열쇠의 다른 내용이 있다" % key, data)))
             return
         self.homes.setdefault(epic, {}).setdefault(key, {}).setdefault(name, where)
 
@@ -203,58 +230,64 @@ class _Heard:
             self._seen.add((name, data))
             text, why = _text(data)
             parsed = M.parse_file(text) if text is not None else M.ParsedFile("", "", "", [], [why])
-            for why in parsed.problems:
-                if (name, why) not in self._seen:   # 같은 파일의 여러 판에서 같은 까닭은 한 번만
-                    self._seen.add((name, why))
-                    self.unread.append((where, why))
+            self.unread += [(where, M.stamp(why, data)) for why in parsed.problems]
+            epic = name[:-len(SAID_SUFFIX)]
             for header, item in parsed.items:
                 if merged and header == M.item_key(item):
                     self.merged.add(header)
                 if parsed.moved_to:
-                    self.moved.add(M.item_key(item))
-                self.add(item.to or name[:-len(SAID_SUFFIX)], item, name, where)
+                    self.moved.add((epic, M.item_key(item)))
+                self.add(item.to or epic, item, name, where, data)
 
-    def pending(self, rows: list) -> None:
+    def pending(self, rows: list, epic: str, notices: list) -> None:
+        """쌓인 기록 — 읽지 못한 줄은 이 에픽의 것만 읽지 못한 출처다. 다른 에픽의 것은 알리기만 한다."""
+        def miss(row, why):
+            if row["에픽"] == epic:
+                self.unread.append((PENDING, M.stamp(why, row["글"].encode("utf-8", "replace"))))
+            else:
+                notices.append("%s 에 읽지 못한 다른 에픽의 줄이 있다: %s — %s" % (PENDING, row["에픽"], one_line(why)))
         for row in rows:
             try:
                 header, item = M.from_cell(row["글"])
             except M.WordsError as exc:
-                self.unread.append((PENDING, "%s — %s" % (row["에픽"], exc)))
+                miss(row, str(exc))
                 continue
             if header != M.item_key(item):
-                self.unread.append((PENDING, "%s — 내용이 열쇠와 맞지 않는다" % header))
-            self.add(row["에픽"], item, PENDING, PENDING)
+                miss(row, "%s — 내용이 열쇠와 맞지 않는다" % header)
+            self.add(row["에픽"], item, PENDING, PENDING, row["글"].encode("utf-8", "replace"))
 
     def orphans(self, epics: list) -> List[str]:
         """로드맵에 없는 에픽에 남아 있고 있는 에픽으로 옮겨지지 않은 말 — 에픽마다 한 줄."""
-        living = self.moved.union(*(self.homes.get(e, {}) for e in epics))
+        living = set().union(*(self.homes.get(e, {}) for e in epics))
         out = []
         for epic in sorted(set(self.homes) - set(epics)):
-            left = {k: v for k, v in self.homes[epic].items() if k not in living}
+            left = {k: v for k, v in self.homes[epic].items() if k not in living and (epic, k) not in self.moved}
             if left:
                 places = dict.fromkeys(w for found in left.values() for w in found.values())
                 out.append("%s %d개 — %s" % (epic, len(left), " · ".join(places)))
         return out
 
 
-def _statements(top, main: str, epic: str, block: dict, unread: list, notices: list) -> list:
+def _statements(top, main: str, folder: str, epic: str, block: dict, unread: list, notices: list) -> list:
     """묶음의 원문 줄. 작업 트리의 묶음을 읽고, 없으면 기본 브랜치의 것을 읽는다."""
     path = block.get("bundle")
     if not path:
-        unread.append(("%s 의 묶음" % epic, "로드맵에서 묶음 경로를 얻지 못했다(%s)" % (block.get("reason") or "묶음 칸이 없다")))
+        why = "로드맵에서 묶음 경로를 얻지 못했다(%s)" % (block.get("reason") or "묶음 칸이 없다")
+        content = _git(top, "rev-parse", "%s:%s" % (main, folder))[1] + _disk_id(top, "%s/%s.md" % (folder, epic))
+        unread.append(("%s 의 묶음" % epic, M.stamp(why, content)))
         return []
     name = path.rpartition("/")[2]
-    (data, why), (base, _why) = _read_disk(top, path), _read_tree(top, main, path)
+    (data, why), (base, _why) = _read_source(top, path), _read_tree(top, main, path)
     if data is None and why is None:
         data, why = _read_tree(top, main, path)
     elif None not in (data, base) and data.replace(b"\r\n", b"\n") != base.replace(b"\r\n", b"\n"):
         notices.append("%s — 작업 트리의 묶음이 기본 브랜치의 것과 달라 작업 트리의 것을 읽었다" % path)
-    text, why = _text(data) if data is not None else (None, why or "파일이 없다")
+    text, why = _source_text(data, why, "파일이 없다")
     if text is None:
         unread.append((name, why))
         return []
     rows, problems = M.statement_rows(text, name + " §6")
-    unread += [(name + " §6", p) for p in problems]
+    unread += [(name + " §6", M.stamp(p, data)) for p in problems]
     return rows
 
 
@@ -295,12 +328,12 @@ def _describe(key: str, item: M.Item, where: str) -> str:
 
 def _brief_lines(top, main: str, roadmap: str, unread: list) -> list:
     """원본 결과물에서 묶음에 실리지 않는 줄. 로드맵도 결과물도 기본 브랜치의 것이다."""
-    data, _why = _read_tree(top, main, roadmap)
-    path = unquote(frontmatter((data or b"").decode("utf-8", "replace")).get("source_brief", ""))
-    data, why = _read_tree(top, main, path) if path else (None, "로드맵에서 원본 결과물의 경로를 얻지 못했다")
-    text, why = _text(data) if data is not None else (None, why or "기본 브랜치에 파일이 없다")
-    lines, problems = M.unnumbered_lines(text) if text is not None else ([], [why])
-    unread += [("원본 결과물 " + path, p) for p in problems]
+    head, _why = _read_tree(top, main, roadmap)
+    path = unquote(frontmatter((head or b"").decode("utf-8", "replace")).get("source_brief", ""))
+    data, why = _read_tree(top, main, path) if path else (None, M.stamp("로드맵에서 원본 결과물의 경로를 얻지 못했다", head or b""))
+    text, why = _source_text(data, why, "기본 브랜치에 파일이 없다")
+    lines, problems = M.unnumbered_lines(text) if text is not None else ([], [])
+    unread += [("원본 결과물 " + path, p) for p in ([why] if why else [M.stamp(p, data) for p in problems])]
     return ["### 원본 결과물의 번호 없는 줄 — `%s`" % path, ""] + ["- " + line for line in lines] + [""] if lines else []
 
 
@@ -318,19 +351,19 @@ def read_sources(place: Place, report: Optional[dict] = None) -> Sources:
     if not main:
         raise L.Fail(3, why)
     heard, notices = _Heard(), []
-    rows = _statements(top, main, epic, block, heard.unread, notices)
+    rows = _statements(top, main, place.folder, epic, block, heard.unread, notices)
     heard.files("기본 브랜치 " + main_name, _tree(top, main, place.folder + "/"), merged=True)
     try:
-        heard.pending([r for r in L.load(top, roadmap)[PENDING] if r["절"] == M.SECTION])
+        heard.pending([r for r in L.load(top, roadmap)[PENDING] if r["절"] == M.SECTION], epic, notices)
     except L.Fail as exc:
-        heard.unread.append((PENDING, str(exc)))
+        heard.unread.append((PENDING, M.stamp(str(exc), _disk_id(*os.path.split(L.mpath(top, roadmap))))))
     heard.files("작업 트리", _disk_files(top, place.folder))
     _other_places(top, main, place.folder, report, heard, notices)
     try:
-        trusted = known_keys(top, roadmap) | heard.merged
+        trusted, keys_read = known_keys(top, roadmap) | heard.merged, True
     except L.Fail as exc:
-        heard.unread.append(("열쇠 목록", str(exc)))
-        trusted = heard.merged
+        heard.unread.append(("열쇠 목록", M.stamp(str(exc), _disk_id(*os.path.split(_keys_path(top, roadmap))))))
+        trusted, keys_read = heard.merged, False
 
     items, unverified, told = {}, [], []
     mine = heard.homes.get(epic, {})
@@ -351,7 +384,7 @@ def read_sources(place: Place, report: Optional[dict] = None) -> Sources:
     count = "세지 못했다" if handoffs is None else "%d개" % sum(1 for h in handoffs if h.get("receiver") == epic)
     reference += ["### 받는 넘김", "", "- %s — `control_plane.py show %s %s`" % (count, roadmap, epic)]
     unread = [(CB.visible(p), CB.redact(CB.visible(one_line(w)))) for p, w in heard.unread]
-    return Sources(rows, items, unverified, reference, unread, heard.orphans([b["id"] for b in report["blocks"]]), notices)
+    return Sources(rows, items, unverified, reference, unread, heard.orphans([b["id"] for b in report["blocks"]]), notices, keys_read)
 
 
 # ── 명령 ─────────────────────────────────────────────────────────────────────
@@ -404,18 +437,30 @@ def c_list(a) -> int:
     L._block(report, place.epic)
     old = _old_table(place)
     src = read_sources(place, report)
-    entries, told = M.apply_overrides(old, M.merge_table(old, src.rows), src.trusted_items)
+    unverified = {key for key, _item, _where in src.unverified}
+    entries, held = M.hold_unconfirmed(old, M.merge_table(old, src.rows), unverified if src.keys_read else ())
+    entries, told = M.apply_overrides(old, entries, src.trusted_items)
     unread = M.merge_unread(old.unread, src.unread)
-    wrote = _write(top, place.table(), M.render_table(place.epic, place.roadmap, entries, src.reference, unread))
+    text = M.render_table(place.epic, place.roadmap, entries, src.reference, unread, held)
+    broken = M.parse_table(text).problems
+    if broken:
+        raise L.Fail(3, "만든 표를 되읽지 못해 쓰지 않았다\n" + "\n".join("- " + p for p in broken))
+    wrote = _write(top, place.table(), text)
 
     fresh, had = M.fresh_rows(old, entries), {e.row.rid for e in old.entries if e.verdict}
     emptied = [rid for rid in fresh if rid in had]
-    lost = sorted({e.row.rid for e in entries} - {r.rid for r in src.rows})
+    kept = sorted({e.row.rid for e in entries} - {r.rid for r in src.rows})
+    unsure = [rid for rid in kept if rid.partition("#")[0] in unverified]
+    lost = [rid for rid in kept if rid not in unsure]
     notices += src.notices + told
     if emptied:
         notices.append("글이 달라져 적어 둔 처리를 물려주지 않은 줄: " + " · ".join(emptied))
+    if held:
+        notices.append("하신 말인지 확인되지 않아 처리와 함께 `%s` 에 둔 줄: %s" % (M.REFERENCE_HEADING, " · ".join(e.row.rid for e in held)))
+    if unsure:
+        notices.append("열쇠 목록을 읽지 못해 하신 말인지 확인하지 못한 채 표에 그대로 둔 줄: " + " · ".join(unsure))
     if lost:
-        notices.append("이번에 읽은 출처에 없어 옛 표의 것을 그대로 둔 줄: " + " · ".join(lost))
+        notices.append("이번에 이 에픽의 말로 읽히지 않아 옛 표의 것을 그대로 둔 줄: " + " · ".join(lost))
     print("[spec-distill] %s — 줄 %d개 · 새 줄 %d개 · 누가 더했는지 확인되지 않은 말 %d개 · 읽지 못한 출처 %d개"
           % (place.epic, len(entries), len(fresh), len(src.unverified), len(unread)))
     for title, lines in (("확인되지 않은 말", ["%s — %s" % (key, where) for key, _item, where in src.unverified]),

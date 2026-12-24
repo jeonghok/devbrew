@@ -466,12 +466,14 @@ class Table(unittest.TestCase):
         unread = M.merge_unread([], [("E3.said.md(a — b)", "3줄: 읽지 못한 줄 'x · 직접 읽음: 다 읽었다'")])
         got = M.parse_table(self.text(unread=unread))
         self.assertEqual((got.problems, len(got.unread), got.unread[0][2]), ([], 1, ""))
-        kept = [(got.unread[0][0], got.unread[0][1], "내가 읽었다")]
-        self.assertEqual(M.merge_unread(kept, unread_of(unread)), kept)
-
-
-def unread_of(unread: list) -> list:
-    return [(place, why) for place, why, _read in unread]
+        for colons in ("::", ": :", ":::"):
+            (_place, why, _read), = M.merge_unread([], [("자리", "직접 읽음%s 다 읽었다" % colons)])
+            self.assertNotIn(M.READ_MARK, why)
+        why = M.stamp("까닭", b"1")
+        kept = [("자리", why, "내가 읽었다")]
+        self.assertEqual(M.merge_unread(kept, [("자리", why)]), kept)
+        for other in (M.stamp("까닭", b"2"), "까닭"):   # 내용이 달라졌거나 같은지 알 수 없다
+            self.assertEqual(M.merge_unread(kept + [("자리", "까닭", "읽었다")], [("자리", other)]), [("자리", other, "")])
 
 
 RM = "plan/rm/roadmap.md"
@@ -767,6 +769,32 @@ class ListLegacy(Repo):
         self.path().write_text(text.replace(why, why + " · 직접 읽음: 새 말 없음"), encoding="utf-8")
         self.run_list(rc=3)
         self.assertEqual(self.table().unread, [(place, why, "새 말 없음")])
+        self.put(self.w, FOLDER + "E1.said.md", b"\xff\xfe \xec\x83\x88 \xeb\xa7\x90")   # 그 뒤에 더해진 말은 아무도 읽지 않았다
+        self.assertNotIn("새 말 없음", self.run_list(rc=3))
+        self.assertEqual([(p, read) for p, _w, read in self.table().unread], [(place, "")])
+
+    def test_unread_record_of_a_link(self):
+        """글을 읽을 수 없는 자리도, 그 뒤에 바뀌면 「직접 읽음」 이 이어지지 않는다."""
+        target = self.put(self.t, "target.md", "하나")
+        (self.w / FOLDER / "E1.said.md").symlink_to(target)
+        self.run_list(rc=3)
+        (place, why, _read), = self.table().unread
+        text = self.path().read_text(encoding="utf-8")
+        self.path().write_text(text.replace(why, why + " · 직접 읽음: 읽었다"), encoding="utf-8")
+        self.run_list(rc=3)
+        self.assertEqual(self.table().unread, [(place, why, "읽었다")])
+        target.write_text("하나 둘", encoding="utf-8")
+        self.run_list(rc=3)
+        self.assertEqual([read for _p, _w, read in self.table().unread], [""])
+
+    def test_every_unread_version_is_listed(self):
+        """까닭이 같아도 내용이 다르면 다른 파일이다."""
+        good, broken = self.file("E3", said("공통"))[FOLDER + "E3.said.md"], "\n### U-7c1e40ab · 2026-12-08 14:32 · 직접 · x\n~~~~\n"
+        for name, data in (("a", b"\xff one"), ("b", b"\xff two"), ("c", good + broken + "하나"), ("d", good + broken + "둘"),
+                           ("same", b"\xff one")):
+            self.put(self.worktree(name), FOLDER + "E3.said.md", data)
+        self.run_list(rc=3)
+        self.assertEqual([p for p, _w, _r in self.table().unread], ["E3.said.md(작업 폴더 side/%s)" % n for n in "abcd"])
 
     def test_unreadable_words_keep_their_verdicts(self):
         """묶음을 읽지 못한 번에 적어 둔 처리가 사라지지 않는다."""
@@ -816,6 +844,81 @@ class ListLegacy(Repo):
         out = self.run_list(rc=3)
         self.assertIn("쌓인 기록", out)
         self.assertNotIn(str(self.t), self.path().read_text(encoding="utf-8"))
+
+    def test_unconfirmed_row_leaves_the_table(self):
+        """표에 있던 말도 확인되지 않으면 `## 참고` 로 간다 — 적은 처리는 거기 남았다가 확인되면 함께 돌아온다."""
+        done, blank = said("처리를 적은 말"), said("처리가 빈 말")
+        self.publish("feature/e1", self.file("E1", done, blank))
+        self.mine(done, blank)
+        self.run_list()
+        self.fill(**{rid(done).replace("#", "_"): ("반영", "§3 \\| 표")})
+        keys = L.mpath(self.w, RM).parent / "said-keys.txt"
+        keys.unlink()
+        for _ in range(2):
+            out = self.run_list()
+            self.assertEqual(sorted(self.rows()), ["S1#1"])
+            self.assertEqual([(e.row.rid, e.verdict, e.where) for e in self.table().held], [(rid(done), "반영", "§3 | 표")])
+            self.assertNotIn("읽히지 않아", out)
+        self.mine(done, blank)
+        self.assertIn("새 줄 1개", self.run_list())
+        rows = self.rows()
+        self.assertEqual((rows[rid(done)][1:], rows[rid(blank)][1:]), (("반영", "§3 | 표"), ("", "")))
+        self.assertEqual(self.table().held, [])
+
+    def test_broken_held_row_is_left_alone(self):
+        item = said("처리를 적은 말")
+        self.publish("feature/e1", self.file("E1", item))
+        self.mine(item)
+        self.run_list()
+        self.fill(**{rid(item).replace("#", "_"): ("반영", "§3")})
+        (L.mpath(self.w, RM).parent / "said-keys.txt").unlink()
+        self.run_list()
+        text = self.path().read_text(encoding="utf-8")
+        self.path().write_text(text.replace("| 반영 | §3 |", "| 반영 |"), encoding="utf-8")
+        before = self.path().read_bytes()
+        self.run_list(rc=3)
+        self.assertEqual(self.path().read_bytes(), before)
+
+    def test_unreadable_keys_keep_rows(self):
+        item = said("확인한 말")
+        self.pend("E1", item)
+        self.mine(item)
+        self.run_list()
+        (L.mpath(self.w, RM).parent / "said-keys.txt").write_bytes(b"\xff")
+        out = self.run_list(rc=3)
+        self.assertEqual(sorted(self.rows()), sorted(["S1#1", rid(item)]))
+        self.assertRegex(out, r"열쇠 목록을 읽지 못해[^\n]*%s" % rid(item))
+        self.assertNotIn("읽히지 않아", out)
+
+    def test_row_gone_from_sources_is_told(self):
+        item = said("없어질 말")
+        path = self.put(self.w, *next(iter(self.file("E1", item).items())))
+        self.mine(item)
+        self.run_list()
+        path.unlink()
+        self.assertRegex(self.run_list(), r"읽히지 않아[^\n]*%s" % rid(item))
+        self.assertIn(rid(item), self.rows())
+
+    def test_broken_pending_row_of_another_epic(self):
+        with mock.patch.object(M, "to_cell", return_value="U-00000000 {깨짐}"):
+            self.pend("E3", said("x"))
+        self.assertRegex(self.run_list(), r"쌓인 기록[^\n]*E3")
+        self.assertIn("쌓인 기록", self.run_list("E3", rc=3))
+
+    def test_repeated_number_in_bundle(self):
+        text = bundle("E1", "하나", "둘")
+        start, end = text.index("- **S1**"), text.index("## 7.")
+        again = text[start:end].replace("둘", "셋")
+        self.put(self.w, FOLDER + "E1.md", text[:end] + again + text[end:])
+        for _ in range(2):   # 두 번째는 제가 쓴 표를 되읽는다
+            self.assertIn("S1", self.run_list(rc=3))
+            self.assertEqual({k: e.row.text for k, e in self.rows().items()}, {"S1#1": "하나", "S1#2": "둘"})
+            self.assertEqual([p for p, _w, _r in self.table().unread], ["E1.md §6"])
+
+    def test_table_it_cannot_read_back_is_not_written(self):
+        with mock.patch.object(M, "statement_rows", return_value=([M.Row("S1#1", "E1.md §6", t) for t in "가나"], [])):
+            self.assertIn("S1#1", self.run_list(rc=3))
+        self.assertFalse(self.path().exists())
 
     def test_missing_worktree_folder(self):
         shutil.rmtree(str(self.worktree("gone")))
@@ -878,6 +981,15 @@ class ListLegacy(Repo):
             self.assertIn(text, ref)
         for text in ("번호 있는 제약", "어디에 둘까", "항목에 든 줄", "번호로 실리는 위험"):
             self.assertNotIn(text, ref)
+
+    def test_orphan_behind_another_epics_move(self):
+        """E7 이 E9 로 옮긴 뒤 E9 가 로드맵에서 빠졌다 — E7 의 `moved_to:` 가 E9 에 남은 말을 가리지 않는다."""
+        item = said("두 번 옮길 말")
+        self.put(self.w, *next(iter(self.file("E9", item).items())))
+        self.put(self.w, *next(iter(self.file("E7", item, moved_to="E9").items())))
+        out = self.run_list()
+        self.assertRegex(out, r"\bE9 1개")
+        self.assertNotIn("E7", out)
 
     def test_bad_arguments(self):
         for args in (["--epic", "E2"], ["--epic", "E1", "--worktree", str(self.t / "none")]):

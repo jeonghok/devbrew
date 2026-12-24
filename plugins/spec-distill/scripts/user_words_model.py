@@ -493,6 +493,9 @@ def statement_rows(section6_text: str, source: str) -> Tuple[List[Row], List[str
         else:   # 거부된 줄이 다른 항목의 머리일 수 있어, 거기부터는 이 항목의 글로 치지 않는다
             found = _item_rows(sid, rest, following[:cut - 1])[0] if cut else _marked([rest], WHO_UNKNOWN)
             found += _marked([_QUOTE_RE.sub("", line) for line in following[max(cut - 1, 0):]], WHO_UNKNOWN)
+        if any(row.rid.partition("#")[0] == sid for row in rows):   # 줄 번호가 겹치면 처리를 어느 글에 적었는지 알 수 없다
+            problems.append("%s: 번호가 두 번 있다 — 뒤의 것은 줄로 싣지 않았다" % sid)
+            continue
         rows += [Row("%s#%d" % (sid, n), source, text, mark) for n, (text, mark) in enumerate(found, 1)]
     return rows, problems
 
@@ -545,11 +548,14 @@ TABLE_TYPE = "user-said-table"
 COLUMNS = ("줄", "출처", "하신 말", "처리", "자리 또는 이유")
 UNREAD_HEADING, REFERENCE_HEADING = "## 읽지 못한 출처", "## 참고"
 UNRELATED, CHANGED = "무관", "바뀜"
+HELD_HEADING = "### 처리를 적어 둔, 확인되지 않은 말"
 READ_MARK = "직접 읽음:"
 
 _RID_RE = re.compile(r"(?:S[1-9][0-9]*|%s)#[1-9][0-9]*" % _KEY)
 _PIPE_RE = re.compile(r"(?<!\\)\|")
 _RANGE_RE = re.compile(r"%s\s*~\s*(\S+)" % UNRELATED)
+_READ_MARK_RE = re.compile(r"직접 읽음(?:\s*:)+")
+_STAMP_RE = re.compile(r" · 내용 [0-9a-f]{12}$")
 _UNREAD_RE = re.compile(r"- (.+?) — (.+?)(?:[\s·—(]*%s\s*(.*))?" % READ_MARK)
 
 
@@ -563,6 +569,12 @@ class ParsedTable(NamedTuple):
     entries: List[Entry]
     unread: List[Tuple[str, str, str]]   # (자리, 이유, 직접 읽은 기록)
     problems: List[str]
+    held: List[Entry] = []   # `## 참고` 에 처리째 옮겨 둔, 하신 말인지 확인되지 않은 줄
+
+
+def stamp(why: str, data: bytes) -> str:
+    """읽지 못한 까닭에 그 내용의 짧은 해시를 붙인다 — 「직접 읽음」 기록은 내용이 그대로일 때만 이어진다."""
+    return "%s · 내용 %s" % (why, hashlib.sha256(data).hexdigest()[:12])
 
 
 def _cell(text: str) -> str:
@@ -592,16 +604,20 @@ def _parse_row(line: str):
 
 
 def parse_table(text: str) -> ParsedTable:
-    """`## 참고` 앞의 모든 줄을 읽는다 — 읽지 못한 줄은 `problems` 에 줄 번호와 함께 낸다."""
-    entries, unread, problems, in_unread = [], [], [], False
+    """`## 참고` 앞의 모든 줄과 `## 참고` 의 처리를 적어 둔 줄을 읽는다 — 읽지 못한 줄은 `problems` 에 줄 번호와 함께 낸다."""
+    entries, unread, problems, held, in_unread, in_reference = [], [], [], [], False, False
+    rows = entries
     if roadmap_model.frontmatter(text).get("type") != TABLE_TYPE:
         return ParsedTable([], [], ["머리말이 type: %s 꼴이 아니다" % TABLE_TYPE])
     lines = [line.strip() for line in text.split("\n")]
     start = lines.index("---", 1) + 1
     for n, line in enumerate(lines[start:], start + 1):
-        if line == REFERENCE_HEADING:
-            break
-        if line == UNREAD_HEADING:
+        if line == REFERENCE_HEADING or in_reference and line.startswith("### "):
+            in_unread, in_reference = False, True
+            rows = held if line == HELD_HEADING else None
+        elif rows is None:   # `## 참고` 의 나머지는 `list` 가 매번 새로 쓴다
+            continue
+        elif line == UNREAD_HEADING:
             in_unread = True
         elif in_unread and line.lstrip("- ").startswith(READ_MARK) and unread:   # 기록을 다음 줄에 적었다
             unread[-1] = unread[-1][:2] + (line.partition(READ_MARK)[2].strip(),)
@@ -613,13 +629,13 @@ def parse_table(text: str) -> ParsedTable:
                 problems.append("%d줄: `- 자리 — 이유` 꼴이 아니다" % n)
         elif line:
             got = _parse_row(line)
-            if isinstance(got, Entry) and any(e.row.rid == got.row.rid for e in entries):
+            if isinstance(got, Entry) and any(e.row.rid == got.row.rid for e in entries + held):
                 problems.append("%d줄: 줄 번호 %s 이 두 번 있다" % (n, got.row.rid))
             elif isinstance(got, Entry):
-                entries.append(got)
+                rows.append(got)
             elif got:
                 problems.append("%d줄: %s" % (n, got))
-    return ParsedTable(entries, unread, problems)
+    return ParsedTable(entries, unread, problems, held)
 
 
 def expand_ranges(entries: List[Entry]) -> List[Entry]:
@@ -639,22 +655,29 @@ def expand_ranges(entries: List[Entry]) -> List[Entry]:
 def merge_table(old: ParsedTable, rows: List[Row]) -> List[Entry]:
     """지금 줄마다 적어 둔 처리를 물려준다. 번호가 지금 출처에 없는 옛 줄은 뒤에 남긴다 — 출처를 읽지 못한 것일 수 있다."""
     kept = expand_ranges(old.entries)
-    said = {_same(e.row): e for e in reversed(kept)}
+    said = {_same(e.row): e for e in kept + old.held}
     here = {row.rid for row in rows}
     return ([said[_same(row)]._replace(row=row) if _same(row) in said else Entry(row) for row in rows]
             + [e for e in kept if e.row.rid not in here])
 
 
+def hold_unconfirmed(old: ParsedTable, entries: List[Entry], keys) -> Tuple[List[Entry], List[Entry]]:
+    """하신 말인지 확인되지 않은 열쇠의 줄을 표에서 뺀다 → (표의 줄, 처리가 적혀 있어 `## 참고` 에 둘 줄)."""
+    out = [e for e in entries if e.row.rid.partition("#")[0] in keys]
+    here = {e.row.rid for e in entries}
+    return [e for e in entries if e not in out], [e for e in out if e.verdict] + [e for e in old.held if e.row.rid not in here]
+
+
 def fresh_rows(old: ParsedTable, entries: List[Entry]) -> List[str]:
     """옛 표에 없던 줄과 글이 달라진 줄의 번호."""
-    said = {_same(e.row) for e in old.entries}
+    said = {_same(e.row) for e in old.entries + old.held}
     return [e.row.rid for e in entries if _same(e.row) not in said]
 
 
 def apply_overrides(old: ParsedTable, entries: List[Entry], items: dict) -> Tuple[List[Entry], List[str]]:
     """`뒤집음:` 이 가리킨 줄을 「바뀜」 으로 채운다 → (줄, 알릴 것). 전에 채웠던 줄은 지휘자가 고쳤을 수 있어 다시 채우지 않는다."""
     out, notices = list(entries), []
-    before, fresh = {e.row.rid for e in old.entries}, set(fresh_rows(old, entries))
+    before, fresh = {e.row.rid for e in old.entries + old.held}, set(fresh_rows(old, entries))
     for key, item in items.items():
         for target in item.overrides if item.kind != "알림" else ():
             if _DECIDED_RE.fullmatch(target):
@@ -673,25 +696,31 @@ def apply_overrides(old: ParsedTable, entries: List[Entry], items: dict) -> Tupl
 
 
 def merge_unread(old: List[Tuple[str, str, str]], unread: List[Tuple[str, str]]) -> List[Tuple[str, str, str]]:
-    """읽지 못한 자리에 앞서 적은 「직접 읽음」 기록을 붙인다. 이유에 든 남의 글이 기록이나 칸 구분으로 읽히지 않게 바꾼다."""
-    read = {(place, why): record for place, why, record in old}
+    """읽지 못한 자리에 앞서 적은 「직접 읽음」 기록을 붙인다 — 그때와 같은 내용임을 해시로 알 때만(`stamp`).
+    이유에 든 남의 글이 기록이나 칸 구분으로 읽히지 않게 바꾼다."""
+    read = {(place, why): record for place, why, record in old if _STAMP_RE.search(why)}
     out = []
     for pair in unread:
-        place, why = (one_line(s).replace(READ_MARK, READ_MARK[:-1]) for s in pair)
+        place, why = (_READ_MARK_RE.sub(READ_MARK[:-1], one_line(s)) for s in pair)
         place = place.replace(" — ", " - ")
         out.append((place, why, read.get((place, why), "")))
     return list(dict.fromkeys(out))
 
 
-def render_table(epic: str, roadmap: str, entries: List[Entry], reference: List[str], unread: List[Tuple[str, str, str]]) -> str:
-    out = ["---", "type: " + TABLE_TYPE, "epic: " + epic, "roadmap: " + roadmap, "---", "",
-           "| %s |" % " | ".join(COLUMNS), "|" + "---|" * len(COLUMNS)]
+def _render_rows(entries: List[Entry]) -> List[str]:
+    out = ["| %s |" % " | ".join(COLUMNS), "|" + "---|" * len(COLUMNS)]
     for row, verdict, where in entries:
         source = "%s (%s)" % (row.source, row.mark) if row.mark else row.source
         out.append("| %s |" % " | ".join(map(_cell, (row.rid, source, row.text, verdict, where))))
+    return out
+
+
+def render_table(epic: str, roadmap: str, entries: List[Entry], reference: List[str], unread: List[Tuple[str, str, str]],
+                 held: List[Entry] = ()) -> str:
+    out = ["---", "type: " + TABLE_TYPE, "epic: " + epic, "roadmap: " + roadmap, "---", ""] + _render_rows(entries)
     if unread:
         out += ["", UNREAD_HEADING, ""]
         out += ["- %s — %s%s" % (place, why, " · %s %s" % (READ_MARK, read) if read else "") for place, why, read in unread]
-    if reference:
-        out += ["", REFERENCE_HEADING, ""] + reference
+    if reference or held:
+        out += ["", REFERENCE_HEADING, ""] + ([HELD_HEADING, ""] + _render_rows(held) + [""] if held else []) + list(reference)
     return "\n".join(out) + "\n"
