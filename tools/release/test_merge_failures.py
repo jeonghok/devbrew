@@ -2,10 +2,11 @@
 import glob
 import os
 import signal
+import subprocess
 import time
 import unittest
 
-from release_fixture import CL_P, P_LOG, ReleaseCase, headings, released, sections
+from release_fixture import CL_P, P_LOG, ReleaseCase, headings, released, sections, with_unreleased
 
 MINE = "### Fixed\n- 내 수리"
 
@@ -166,6 +167,23 @@ class Failures(ReleaseCase):
         log = sections(r.hub_read(CL_P))
         self.assertIn("- 내 수리", log["1.0.3"])
         self.assertIn("- 남의 수리", log["1.0.2"])
+
+    def test_refused_then_wrote_more(self):
+        r = self.repo
+        r.gh(merge="refuse")
+        self.merge(1)
+        r.write(CL_P, with_unreleased(r.read(CL_P), "### Fixed\n- 거절된 뒤의 수리"))
+        r.commit("고침")
+        r.open(1, "feature/a")
+        self.assertEqual(headings(r.read(CL_P)), ["Unreleased", "1.0.1", "1.0.0"])
+        lock = subprocess.run(["bash", "shared/tests/test_changelog_integrity.sh"], cwd=r.work, env=r.env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
+        self.assertEqual(lock.returncode, 0, lock.stdout)
+        r.gh(merge="ok")
+        self.merge(0)
+        self.assertEqual(r.hub_version("p"), "1.0.2")
+        self.assertEqual(headings(r.hub_read(CL_P)), ["1.0.2", "1.0.1", "1.0.0"])
+        self.assertRegex(sections(r.hub_read(CL_P))["1.0.2"], "- 내 수리\n- 거절된 뒤의 수리\n")
 
     def test_waits_while_github_is_counting(self):
         self.repo.gh(mergeable=["UNKNOWN", "MERGEABLE"])

@@ -117,6 +117,23 @@ class Sync(unittest.TestCase):
         want = P + U("- 남은 것\n- 내 수리\n") + V1
         self.assertEqual(c.sync(base, want.replace("## [Unreleased]", "## [1.0.1] — 2026-01-02"), base), want)
 
+    def test_new_sections_become_one_when_main_did_not_move(self):
+        old = "## [1.1.0] — 2026-01-03\n\n### Fixed\n- 먼저\n\n"
+        want = P + U("### Fixed\n- 먼저\n- 나중\n") + V1
+        for top in (U("### Fixed\n- 나중\n"),                                    # 거절된 뒤 새로 적었다
+                    "## [1.2.0] — 2026-01-04\n\n### Fixed\n- 나중\n\n"):       # 옛 방식으로 두 번 올렸다
+            self.assertEqual(c.sync(P + V1, P + top + old + V1, P + V1), want)
+
+    def test_same_number_above_the_one_main_released(self):
+        # 거절된 1.1.0 을 둔 채, main 이 낸 1.1.0 을 손으로 합쳤다
+        main = P + V11 + V1
+        ours = P + "## [1.1.0] — 2026-01-03\n\n" + MINE + "\n" + V11 + V1
+        self.assertEqual(c.sync(main, ours, main), P + U(MINE) + V11 + V1)
+        later = main.replace("## [1.1.0]", "## [1.2.0] — 2026-01-04\n\n- 또 남의 것\n\n## [1.1.0]")
+        self.assertEqual(c.sync(main, ours, later), later.replace("## [1.2.0]", U(MINE) + "## [1.2.0]"))
+        below = P + V11 + "## [1.1.0] — 2026-01-03\n\n" + MINE + "\n" + V1
+        self.assertEqual(c.sync(main, below, main), below)      # main 이 낸 절을 새 절로 읽지 않는다
+
 
 class Items(unittest.TestCase):
     def test_fence_and_wrapped_lines_stay_in_their_item(self):

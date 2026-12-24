@@ -222,7 +222,7 @@ def sync():
         put(texts)
         merging = _merging()
         if not merging and not _names("diff", "--cached", "--name-only", "-z"):
-            print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고, 양쪽에 있는 CHANGELOG · plugin.json 에서 맞출 것을 찾지 못했다"
+            print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고, 양쪽에 있는 CHANGELOG 의 새 절과 plugin.json 에서 맞출 것을 찾지 못했다"
                   % (name, main[:9]))
             return
         git("commit", "-q", "-m", ("chore(release): origin/%s 을 합치고 판 파일을 맞춘다" if merging
@@ -230,7 +230,7 @@ def sync():
     except BaseException:
         undo(head, texts)
         raise
-    print("%s 커밋 %s — origin/%s(%s) 에 맞췄다. 올리지 않았다(push 는 부른 쪽이 한다)."
+    print("%s 커밋 %s — CHANGELOG 의 새 절과 plugin.json 을 origin/%s(%s) 에 맞췄다. 올리지 않았다(push 는 부른 쪽이 한다)."
           % (branch, git("rev-parse", "--short", "HEAD").strip(), name, main[:9]))
 
 

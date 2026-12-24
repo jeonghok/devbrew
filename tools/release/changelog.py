@@ -11,7 +11,7 @@ FENCE_OPEN = re.compile(r"\s*(?:[-*] +)?(`{3,})[^`]*")
 
 
 class PastEdited(Exception):
-    """이 브랜치가 지난 줄을 고쳤고 main 도 그 파일을 바꿨다."""
+    """이 브랜치가 지난 줄을 고쳤거나 새 절을 둘 이상 두었고, main 도 그 파일을 바꿨다."""
 
 
 def split(text):
@@ -94,22 +94,26 @@ def sync(base, ours, theirs, others=()):
             before += items(fork[0][1])
             fork = fork[1:]
         shapes.append((fork_head, fork))
-    released = {label(h) for _, fork in shapes for h, _ in fork}
+    past = [part for _, fork in shapes for part in fork]
+    released = {label(h) for h, _ in past}
 
     head, parts = split(ours)
-    if parts and label(parts[0][0]) not in released:
-        if _is_open(parts[1:]):     # 옛 방식의 새 절이 남은 Unreleased 위에 있다
-            parts = [(UNRELEASED + "\n", render(items(parts[1][1]) + items(parts[0][1])))] + parts[2:]
-        mine, rest = parts[:1], parts[1:]
-    else:
-        mine, rest = [], parts
-    if theirs == base or theirs in others:
+    # 갈라진 자리와 글자까지 같은 절이 main 의 것이다. 이 브랜치가 고친 절은 번호로 찾고, 번호가 둘이면 아래 것으로 본다.
+    last = {label(h): n for n, (h, _) in enumerate(parts)}
+    top = min([n for n, part in enumerate(parts) if part in past] + [last[v] for v in released if v in last],
+              default=len(parts))
+    mine, rest = parts[:top], parts[top:]
+    still = theirs == base or theirs in others
+    # main 이 그대로면 새 절을 모두 합친다. 아니면 옛 방식의 새 절이 남은 Unreleased 위에 있을 때만 합친다.
+    if len(mine) > 1 and (still or len(mine) == 2 and _is_open(mine[1:])):
+        mine = [(UNRELEASED + "\n", render([i for _, b in reversed(mine) for i in items(b)]))]
+    if still:
         return _join(head, [(_retitle(h, UNRELEASED), b) for h, b in mine] + rest)
 
     body = mine[0][1] if mine else ""
     now = items(body)
     kept = now + [i for _, b in rest for i in items(b)]     # 앞선 sync 가 판 절로 옮긴 항목도 남아 있는 것이다
-    if (head, rest) not in shapes or any(i not in kept for i in before):
+    if len(mine) > 1 or (head, rest) not in shapes or any(i not in kept for i in before):
         raise PastEdited()
     own = [i for i in now if i not in before]
     if not own:
