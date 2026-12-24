@@ -279,7 +279,7 @@ printf -- '---\ntype: interview-seed-audit\n---\n## 1. 원문\n\n원문 한 줄 
 o="$(runc "$r7")"
 grep -qxF "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(main)에 있다. 브랜치에서 커밋하라: $r7/$IVR/2026-10-15-t-interview.md · $r7/$IVR/2026-10-15-t-interview.audit.md · $r7/$IVR/2026-10-15-t-interview.state.md · $r7/$IVR/2026-10-15-s-interview.audit.md" <<<"$o" \
   && ok "B9 ⑦: 바뀐 기록 파일만 거절 줄 목록 끝에 든다" || nob "B9 ⑦: 거절 줄" "$o"
-grep -qF '{label: "확정하고 끝낸다"' "$FIN" && grep -qF '「확정하고 끝낸다」 는 PR 을 열지 않는다.' "$FIN" && ok "B-1: superpowers 가 없는 끝 질문의 「확정하고 끝낸다」 가 커밋한다고 말한다" || no "B-1: 끝 질문의 커밋 설명이 없다"
+grep -qF '갈래는 「확정하고 끝낸다」' "$FIN" && grep -qF '「확정하고 끝낸다」 는 PR 을 열지 않는다.' "$FIN" && ok "B-1: superpowers 가 없는 끝 질문의 「확정하고 끝낸다」 가 커밋한다고 말한다" || no "B-1: 끝 질문의 커밋 설명이 없다"
 grep -qF '브랜치에서 직접 커밋하라' "$FIN" && no "B-1: 옛 미커밋 안내가 남았다" || ok "B-1: 옛 미커밋 안내가 없다(양성 짝: 위 단언)"
 # 이어 갈 때의 「풀린 입력」 — 상태 파일 전문이 아니라 그 안의 블록
 python3 -I - "$SK" <<'PY' && ok "fix1: SKILL 3 · 3.5 가 context-state 도 건너뛴다" || no "fix1: SKILL 3 · 3.5 가 context-state 를 모른다"

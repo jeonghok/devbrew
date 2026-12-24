@@ -9,8 +9,8 @@ floor 다섯이 사용자 답으로 모두 `closed` 가 될 때. 줄 형식은 �
 ### 상한 값
 
 `research_limit` 의 시작값은 `DEVBREW_SPEC_DISTILL_RESEARCH_LIMIT` 다 — 양의 정수가 아니면 60 으로 두고 그 사실을
-한 줄로 알린다. `saturation_limit` 의 시작값은 `DEVBREW_SPEC_DISTILL_SATURATION_LIMIT` 다 — 양의 정수가 아니면 5 로 두고
-그 사실을 한 줄로 알린다. 둘 다 state 에 적고 연장마다 시작값만큼 더한다.
+알린다. `saturation_limit` 의 시작값은 `DEVBREW_SPEC_DISTILL_SATURATION_LIMIT` 다 — 양의 정수가 아니면 5 로 두고
+그 사실을 알린다. 둘 다 state 에 적고 연장마다 시작값만큼 더한다.
 
 ```bash
 lim="${DEVBREW_SPEC_DISTILL_RESEARCH_LIMIT:-60}"
@@ -26,16 +26,14 @@ echo "research_limit=$lim saturation_limit=$sat"
 
 `research_dispatches` 합이 `research_limit` 에 닿으면 다음 조사 dispatch **전에** 멈춘다. 하한 자리도 상한 앞에서 멈춘다 —
 coverage-mapper · blind-spot-prober 의 첫 호출도 예외가 아니다. 한 메시지에서 띄우려는 묶음이 남은 호출 수(`research_limit` − 합)보다
-크면 그 묶음의 어느 것도 띄우기 전에 멈춘다 — 일부만 띄우지 않는다. 그 순간 한 줄을 그대로 낸다:
+크면 그 묶음의 어느 것도 띄우기 전에 멈춘다 — 일부만 띄우지 않는다. 그 순간 조사 호출이 상한에 닿았다는 것과 부른 수 · 상한을 알린다.
 
-> `[spec-distill] 조사 호출 상한 도달 — <n>/<limit>. 연장 · 판정 · 종료 중 고르세요.`
-
-합이 아직 상한 밑인데 묶음 때문에 멈췄으면 `<n>/<limit>` 뒤에 `, 띄우려는 <k>개가 남은 <r>번보다 많다` 를 붙인다.
+합이 아직 상한 밑인데 묶음 때문에 멈췄으면 띄우려는 수가 남은 호출 수보다 많다는 것과 그 두 수를 함께 알린다.
 
 그리고 `AskUserQuestion` 1회로 셋 중 하나를 받는다:
 
 - 「같은 크기만큼 연장」 — `research_limit` 에 시작값을 더하고 멈췄던 dispatch(묶음이면 묶음 전부)를 한다.
-  연장해도 묶음이 남은 호출 수보다 크면 띄우지 않고 위 한 줄을 다시 내고 다시 묻는다.
+  연장해도 묶음이 남은 호출 수보다 크면 띄우지 않고 위 알림을 다시 하고 다시 묻는다.
 - 「지금 포화 판정으로」 — floor 가 다 닫혔으면 아래 `### 포화 판정` 으로 간다. 아직 열린 floor 는 사용자 질문으로 닫는다
   — blind_spot 첫 호출이 남았으면 web 비활성 때와 같은 inline premortem 강등으로 닫는다.
 - 「컨텍스트 쌓기 종료」 — SKILL 의 「나가는 문」(사용자-승인 박제)으로 간다.
@@ -65,7 +63,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Judge research saturation", subagent_type: "spec-distill:saturation-judge",
-        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] saturation-judge: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `saturation-judge` 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
         // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
@@ -86,14 +84,14 @@ Agent({ description: "Judge research saturation", subagent_type: "spec-distill:s
 - `not_saturated` 이고 빈 곳이 「조사가 두 묶음 미만」 하나뿐인데 남은 열린 결정이 모두 사용자의 판단 · 선호이고 조사로 답할
   사실 질문이 없으면(판단만 남은 경로), 반복 감지 · 빈 곳 조사로 가기 전에 다음 라운드 질문에 「조사 불필요 — 판단만 남음」
   선택지를 이유와 함께 둔다. 그 이유는 남은 열린 결정마다 `OQ<n>` 을 들고 왜 사용자의 판단 · 선호이며 조사로 답할 사실
-  질문이 없는지를 한 줄씩 적는다. 남은 열린 결정 중 하나라도 사실 부분이 있으면 이 선택지를 내지 않는다. 사용자가 고르면 `- 포화 판정 <k>: 사용자 판단 포화(@S<m>) — 조사 불필요` 를 대기 줄 블록에
+  질문이 없는지다. 남은 열린 결정 중 하나라도 사실 부분이 있으면 이 선택지를 내지 않는다. 사용자가 고르면 `- 포화 판정 <k>: 사용자 판단 포화(@S<m>) — 조사 불필요` 를 대기 줄 블록에
   덧붙이고 `finishing.md` 로 간다. 고르지 않으면 아래 평소 길로 간다. 판정자는 그대로 부른다.
 - `not_saturated` — `- 포화 판정 <k>: 아직 — 빈 곳 <g>개` 를 덧붙인다. `### 반복 감지` 를 먼저 보고,
   반복이 아니면 빈 곳을 조사한다(같은 질문을 되풀이하지 않고 다른 접근 먼저). 조사가 결정을 바꾸거나 열면 라운드가
   사용자에게 돌아가고 floor 가 재개방될 수 있다. 빈 곳 조사가 끝나면 — floor 가 재개방되지 않았으면 바로, 재개방됐으면
   다시 모두 닫힌 뒤 — 판정자를 다시 부른다.
 
-판정자의 `novelty` 와 본체의 `research_log` 표시가 다르면 그 라운드의 «지금 이해»에 한 줄로 보인다 — 같은 `n` 에서
+판정자의 `novelty` 와 본체의 `research_log` 표시가 다르면 그 라운드의 «지금 이해»에 다르다는 것을 보인다 — 같은 `n` 에서
 `changed` 집합이 다르거나, `research_log.opened` 가 `[]` 인데 판정자 `opened` 가 `없음` 이 아니거나 그 반대일 때다.
 멈춤은 판정자의 것을 따른다.
 
@@ -128,9 +126,7 @@ Agent 도구가 없거나, dispatch 가 실패하거나, 출력이 깨졌거나(
 ### 판정 상한
 
 floor 다섯이 닫힌 뒤에는 「판정자 → 빈 곳 조사 → 판정자」 고리가 사용자 턴 없이 돌 수 있다. 판정자 호출 수가
-`saturation_limit` 에 닿으면 다음 판정자 dispatch **전에** 멈추고 한 줄을 낸다:
-
-> `[spec-distill] 포화 판정 상한 도달 — <k>/<limit>. 연장 · 포화로 보고 종료 · 컨텍스트 쌓기 종료 중 고르세요.`
+`saturation_limit` 에 닿으면 다음 판정자 dispatch **전에** 멈추고 포화 판정이 상한에 닿았다는 것과 판정 수 · 상한을 알린다.
 
 `AskUserQuestion` 1회로 「같은 크기만큼 연장」 · 「포화로 보고 종료」 · 「컨텍스트 쌓기 종료」 중 하나를 받고
 `- 판정 상한 도달 <k>/<limit> — 사용자 선택 S<m>: …` 을 대기 줄 블록에 덧붙인다. 「포화로 보고 종료」는

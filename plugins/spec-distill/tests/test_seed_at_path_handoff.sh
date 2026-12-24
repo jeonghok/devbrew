@@ -53,10 +53,9 @@ assert_contains "$s2" '`@` 를 뗀 경로를 감시줄 `root=` 기준으로 풀�
 assert_contains "$s2" '같은 문자열을 `root=` 기준 상대경로로 보고 한 번 더 시도한다' "§3: 절대경로 Read 실패 → root= 기준 상대경로로 한 번 더"
 assert_contains "$s2" '줄번호·탭 접두를 뗀 **파일 원문 전체(frontmatter 포함)**' "AC5: 풀린 입력 = frontmatter 포함 파일 전문"
 assert_contains "$s2" '「풀린 입력」의 출처는 이 Read 결과다' "§3: 첨부가 따로 와도 출처는 Read 결과"
-assert_contains "$s2" '(<관측한 사유>). 그 파일을 만든 워크트리 디렉토리에서 세션을 열었는지 확인하라. 컨텍스트 쌓기를 시작하지 않는다.' "AC5: 부재 문구"
-assert_contains "$s2" '시도한 절대경로를 모두 담아 아래 문구를 내고 멈춘다' "AC5: 정지 지시"
-assert_contains "$s2" '시도: ' "@ 실패 문구가 시도한 절대경로를 싣는다"
-assert_contains "$s2" '공백 없는 경로 한 토큰으로 다시 불러라' "@ 경로의 공백을 알리고 멈춘다"
+assert_contains "$s2" '관측한 사유 · 그 파일을 만든 워크트리 디렉토리에서 세션을 열었는지 확인하라는 것을 알리고 멈춘다. 컨텍스트 쌓기를 시작하지 않는다.' "AC5: 읽기 실패 — 관측한 사유 · 워크트리 확인을 알리고 멈추며 시작하지 않는다"
+assert_contains "$s2" '`@` 경로를 읽지 못했다는 것 · 시도한 절대경로 모두' "AC5: 읽기 실패 — 읽지 못했다는 것 · 시도한 절대경로 모두를 알린다"
+assert_contains "$s2" '공백 없는 경로 한 토큰으로 다시 부르라는 것' "@ 경로의 공백을 알리고 멈춘다"
 assert_contains "$s2" '발동하지 않았으면 「풀린 입력」은' "§3: 미발동이면 받은 입력 그대로"
 assert_contains "$s3" '「풀린 입력」을 그 파일의 기준과 예시로 판정한다' "§3: 진입 단계 3 trivia 대조 대상 = 풀린 입력"
 assert_contains "$s3" '「풀린 입력」의 frontmatter 에 `type: intent-seed`(옛 기록은 `interview-seed`)가 있으면 이 단계를 건너뛴다' "§3: seed 면 trivia 판정을 건너뛴다"
@@ -110,7 +109,7 @@ assert_contains "$cf" '명령 노출(「/new 후」) 바로 앞' "§4: 핸드오
 assert_not_contains "$cf" '명령 노출(①/②) 바로 앞' "§4: 옛 ①/② 커밋 시점 문장이 없다 (양성 짝: 위 단언)"
 assert_not_contains "$cf" '<seed 전문>' "§1: 호출 모양 절에 옛 붙여넣기 자리표가 없다"
 for n in '이어서 컨텍스트 쌓기' '같은 턴에 Skill 도구로 `spec-distill:context-build` 를 `@<기록 경로>` 인자로 부른다' \
-         '부르지 않고 사유 한 줄' '«미커밋 — <사유>» 를 적은 채 부른다'; do
+         '부르지 않고 사유' '«미커밋 — <사유>» 를 적은 채 부른다'; do
   assert_contains "$cf" "$n" "이어 가는 게이트: 호출 모양 — $n"
 done
 
@@ -125,10 +124,10 @@ done
 for n in '표 ③' '표 ④' '자동 압축'; do
   assert_not_contains "$CONT_SK" "$n" "AC4: 이어 가는 게이트 문단에 옛 말이 없다 — $n (양성 짝: 위 단언)"
 done
-# 둘째 질문이 떠도 이어 가는 게이트다 — 첫 이름은 「이어서 다음 단계로」 이고 이어서를 고르면 같은 턴에 고른 단계를 부른다.
+# 둘째 질문이 떠도 이어 가는 게이트다 — 「이어서」 갈래(「이어서 다음 단계로」)는 특정 단계를 가리키지 않고, 이어서를 고르면 같은 턴에 고른 단계를 부른다.
 SEC_SK="$(awk 'BEGIN{RS=""} index($0,"**다른 다음 단계(둘째 질문).**")==1{print; exit}' "$SK" | flat)"
 [ -n "$SEC_SK" ] && ok "AC4(양성): intent-sync 둘째 질문 문단을 읽었다" || no "AC4(양성): intent-sync 둘째 질문 문단이 없다 — 아래 단언이 공허하다"
-for n in '둘째 질문이 떠도 선택지는 셋이고 첫 이름은 「이어서 다음 단계로」 이다' '「이어서」 를 고르면 handoff 직전 커밋 뒤 같은 턴에 고른 단계를 부른다'; do
+for n in '둘째 질문이 떠도 선택지는 셋이고, 「이어서」 갈래(「이어서 다음 단계로」)는 특정 단계를 가리키지 않는다' '「이어서」 를 고르면 handoff 직전 커밋 뒤 같은 턴에 고른 단계를 부른다'; do
   assert_contains "$SEC_SK" "$n" "AC4: 둘째 질문 — $n"
 done
 SKF="$(cat "$SK")"
@@ -205,7 +204,7 @@ for n in '「수정 필요」는 ③ 과 같은 후속 갈래로' '압축 게이
   assert_not_contains "$STEPB_F" "$n" "리더 수리 1: 정본 Step B 에 지운 압축 꼴 문장이 없다 — $n"
 done
 # 이어 가는 게이트 — 정본 Step B 의 선택지 셋 문단 · 실패 갈래
-for n in '**이어 가는 게이트 — 선택지 셋.**' '부르지 않고 사유 한 줄'; do
+for n in '**이어 가는 게이트 — 선택지 셋.**' '부르지 않고 사유'; do
   assert_contains "$STEPB_F" "$n" "이어 가는 게이트: 정본 Step B — $n"
 done
 assert_contains "$NSC" '리더 세션이 리뷰를 돌린 로드맵 에픽은 이 두 줄을 노출하지 않는다' "리더 수리 1: 다음 단계 명령 — 리더 아래는 두 줄을 노출하지 않는다"

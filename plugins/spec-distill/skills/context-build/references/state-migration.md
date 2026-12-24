@@ -55,10 +55,6 @@
 추가하는 forward promotion이지 backward-rewrite가 아닙니다(`interview_round`는 자연 소멸, 다른
 기존 필드는 불변) — "다음 명시적 write"를 기다리는 연기가 아니라 resume 직후 1회입니다.
 
-사용자에게 advisory 한 줄 출력:
-```
-[spec-distill] state schema migration: coverage_mapper_dispatches/blind_spot_dispatches -> research_dispatches (value carried), research_limit · saturation_limit · research_log · saturation_log added, non_user_streak · touched removed, research_dispatches.open_researcher added (0).
-```
+상태 파일의 스키마를 옮겼다는 것을 사용자에게 알린다 — `coverage_mapper_dispatches` · `blind_spot_dispatches` 의 값을 `research_dispatches` 로 이월했다는 것, `research_limit` · `saturation_limit` · `research_log` · `saturation_log` 를 더했다는 것, `non_user_streak` · `touched` 를 지웠다는 것, `research_dispatches.open_researcher` 를 0 으로 더했다는 것.
 
-자동 promote 실패 시(파일 corruption 등) → "구세션 in-flight state 호환 실패 — 세션 재시작 권장"
-알림 + 상태 파일 보존 (P14).
+자동 promote 가 실패하면(파일 corruption 등) 구세션의 진행 중 상태를 잇지 못한다는 것과 세션을 새로 시작하기를 권한다는 것을 알리고, 상태 파일은 보존한다 (P14).
