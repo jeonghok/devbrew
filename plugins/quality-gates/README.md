@@ -142,7 +142,7 @@ codex 리뷰(`scripts/run_codex_reviewer.sh`)는 `cost_class: variable` 이다 �
 
 ### 리뷰어 모델
 
-qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)와 외부 리뷰어(`pr-review-toolkit` 의 리뷰어)는 띄울 때 등급 모듈(`scripts/model_tier.py`)이 낸 모델 · 추론 강도를 싣는다. 기본은 센 등급이고, diff 크기 · 위험에 따라 모델이 최상으로 옮길 수 있지만 센 아래로는 고르지 않는다. 외부 리뷰어는 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다. 옮겼으면 그 자리에서 `[모델 등급] <agent>: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)와 외부 리뷰어(`pr-review-toolkit` 의 리뷰어)는 띄울 때 등급 모듈(`scripts/model_tier.py`)이 낸 모델 · 추론 강도를 싣는다. 기본은 센 등급이고, diff 크기 · 위험에 따라 모델이 최상으로 옮길 수 있지만 센 아래로는 고르지 않는다. 외부 리뷰어는 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다. 옮겼으면 그 자리에서 어느 agent 를 어느 등급으로 왜 옮겼는지 알린다.
 `code-recritic` 은 파이프라인 안에서 **단일 model-based 판정 각도**다: 탐지 리뷰어가 findings 를 내고
 그 뒤의 synthesizer 는 결정론적 스크립트이므로, 사용자가 보는 모든 finding 은 재비판자의 판정을
 거친다. 판정 관문 A–E 는 `references/recritic-code-profile.md` 가 싣는다. Runs once per pipeline
@@ -180,7 +180,7 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 | ③ 합성 · 판정 | `synthesize_findings.py` → `verdict.py` | `clean` · `defect` · `not-certified (<사유>)` — 막는 지적(CRITICAL · IMPORTANT)이 1건 이상이면 `defect`. 재비판이 낮춘 지적은 「낮춘 지적」 절에 원래 심각도 · 이유와 함께 보이고, 사용자가 골라 원래 심각도로 되올릴 수 있다(표면화 뒤 · 고칠 목록 앞). 고칠 것은 `result.md` 의 `## 고칠 목록` 절에 남는다 |
 | ④ e2e | 오케스트레이터 + `e2e-state.sh` | 사람이 고른 시나리오(여럿 고를 수 있다 — 번호 순으로 하나씩 걷고, e2e 칸은 가장 나쁜 결과)를 승인된 명령으로 띄운 앱에서 걷고, 증거표에서 코드가 판정안을 낸다 — 걷기 직후 게이트에서 사람이 확정한다 — 게이트 행은 `pass` · `fail` · `미확인` · `무효` 넷이고, 여럿을 걸으면 e2e 칸은 `fail` > `무효` > `미확인` > `pass` 순으로 가장 나쁜 결과다. 걷다 본 버그는 고치지 않고 증거표에 관측으로 적는다 — result.md 의 `## e2e` 절에 남고 고칠 목록에는 들지 않는다(`references/e2e.md`) |
 
-**차등 테스트** — 차등 테스트는 영향 테스트를 기준선 트리와 HEAD 트리(작업트리 전체를 봉인한 일회용 트리)에서 각각 돌려 짝짓는다. 행은 `run-test-selection.sh` 가 꼬리 줄 달린 행 파일에 쓰고, `diff-test-results.py` 가 배정 파일과 두 축의 행 파일을 짝지어 판정 입력 한 파일을 낸다 — 그 직후 `verdict.py` 가 그 파일에서 차등 결과 줄(`qg-verdict-args: --new-failures K …`)을 내고, 최종 판정은 그 줄을 쓴다. 기준선 행은 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 실행 안 메모(리포 밖)에 둔다. 세션을 넘는 캐시는 없다. 테스트 폴더(`tests/` · `test/`) 아래의 이름이 테스트 꼴이 아닌 파일(데이터 · 문서 · 도우미 — 실행 비트 없는 자유 이름 셸 파일도)은 「지원 파일」 이다 — 바뀌면 그 파일에서 테스트 폴더까지 올라가는 길 위 폴더들(경로에 `spike` · `fixtures` 성분이 든 폴더는 빼고)에 바로 든 테스트를 함께 돌리고, 범위 공시 줄 끝에 `· 테스트 폴더의 테스트 아닌 파일 <n>개가 바뀌어 그 폴더의 테스트를 함께 돌린다` 가 붙는다(그 폴더들에 맡는 테스트가 없으면 `silent-drop`). 이름이 테스트 꼴인데 실행 비트가 없는 셸 테스트는 전처럼 맡지 못한다(`silent-drop`). unittest 는 파일을 불러 보아 맡고(불러 보기 앞에 준비가 돌고 시간 상한은 없다 — `shared/test-selection/README.md` 「unittest 맡기」), 테스트 0개로 끝난 실행은 오류로 센다. 절차와 지킬 요구 R1~R24 는 `skills/quality-pipeline/references/differential-test.md` 에 있다. 원인을 찾으려고 그 절차 밖에서 테스트를 돌릴 수는 있지만, 그 실행은 「조사용 실행 — 판정에 안 씀」으로 표시되고 판정에 들어가지 않는다(`DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 그것도 돌리지 않는다).
+**차등 테스트** — 차등 테스트는 영향 테스트를 기준선 트리와 HEAD 트리(작업트리 전체를 봉인한 일회용 트리)에서 각각 돌려 짝짓는다. 행은 `run-test-selection.sh` 가 꼬리 줄 달린 행 파일에 쓰고, `diff-test-results.py` 가 배정 파일과 두 축의 행 파일을 짝지어 판정 입력 한 파일을 낸다 — 그 직후 `verdict.py` 가 그 파일에서 차등 결과 줄(`qg-verdict-args: --new-failures K …`)을 내고, 최종 판정은 그 줄을 쓴다. 기준선 행은 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 실행 안 메모(리포 밖)에 둔다. 세션을 넘는 캐시는 없다. 테스트 폴더(`tests/` · `test/`) 아래의 이름이 테스트 꼴이 아닌 파일(데이터 · 문서 · 도우미 — 실행 비트 없는 자유 이름 셸 파일도)은 「지원 파일」 이다 — 바뀌면 그 파일에서 테스트 폴더까지 올라가는 길 위 폴더들(경로에 `spike` · `fixtures` 성분이 든 폴더는 빼고)에 바로 든 테스트를 함께 돌리고, 계획을 알릴 때 테스트 아닌 파일이 몇 개 바뀌어 그 폴더의 테스트를 함께 돌린다는 것도 알린다(그 폴더들에 맡는 테스트가 없으면 `silent-drop`). 이름이 테스트 꼴인데 실행 비트가 없는 셸 테스트는 전처럼 맡지 못한다(`silent-drop`). unittest 는 파일을 불러 보아 맡고(불러 보기 앞에 준비가 돌고 시간 상한은 없다 — `shared/test-selection/README.md` 「unittest 맡기」), 테스트 0개로 끝난 실행은 오류로 센다. 절차와 지킬 요구 R1~R24 는 `skills/quality-pipeline/references/differential-test.md` 에 있다. 원인을 찾으려고 그 절차 밖에서 테스트를 돌릴 수는 있지만, 그 실행은 돌리기 전에 조사용이고 판정에 쓰지 않는다고 알리며 판정에 들어가지 않는다(`DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 그것도 돌리지 않는다).
 
 **아키텍처 메모 — 왜 오케스트레이션이 skill 에 있는가**: Claude Code는 skill만 `Agent()`의
 `subagent_type`을 쓸 수 있다. 파이프라인은 여러 리뷰어를 디스패치해야 하므로 orchestration
@@ -343,7 +343,7 @@ anti-corollary(subagent spray) instantiation은 **transparency 두 줄**로 억�
 
 기본 범위는 git 이 보고하는 변경이다 — base 대비 브랜치 diff 와 작업트리 변경(추적 변경 · 무시되지 않는 새 파일)의 합집합이다. `Spec:` 트레일러로 선언된 토픽이면 토픽 전체(합친 트리)가 범위다(「토픽 스코프」). 리포 밖 파일은 리뷰 범위에 들지 않는다. `--paths` 는 바뀐 파일 중 그 glob 에 맞는 것이다 — 바뀌지 않은 파일은 세지 않는다.
 
-모든 범위의 리뷰 diff 는 `scripts/review-diff.sh` 한 자리가 만든다. 문서 경로(기본 `README*` · `CHANGELOG*` — 「설정」 절)에 맞는 문서 파일은 리뷰어에게 가는 diff 에서 빠지고, 실행마다 `문서 경로 … — 리뷰에서 뺀 경로 N개.` 한 줄로 알린다. 패턴에 걸려도 모델이 읽는 파일(`CLAUDE.md` · `SKILL.md` · `agents/` · `references/` 아래 등)과 코드는 빼지 않고 이름만 알린다. 문서를 빼고 나니 리뷰할 diff 가 비면 리뷰어 · 차등 테스트 · e2e 를 부르지 않고 `not-certified (scope-empty)` 로 끝난다.
+모든 범위의 리뷰 diff 는 `scripts/review-diff.sh` 한 자리가 만든다. 문서 경로(기본 `README*` · `CHANGELOG*` — 「설정」 절)에 맞는 문서 파일은 리뷰어에게 가는 diff 에서 빠지고, 실행마다 문서 경로와 리뷰에서 뺀 경로의 수를 알린다. 패턴에 걸려도 모델이 읽는 파일(`CLAUDE.md` · `SKILL.md` · `agents/` · `references/` 아래 등)과 코드는 빼지 않고 이름만 알린다. 문서를 빼고 나니 리뷰할 diff 가 비면 리뷰어 · 차등 테스트 · e2e 를 부르지 않고 `not-certified (scope-empty)` 로 끝난다.
 
 이 실행의 세션 폴더 안에 qg 가 쓴 추적 안 되는 상태 파일은 리뷰에서 건너뛰되, 그 수와 경로를 한 줄로 알린다(`review-i<N>.self-state`). 다른 세션 폴더의 파일 · qg 가 쓰지 않는 이름 · 추적되는 변경 · 커밋된 변경은 그 폴더 아래여도 리뷰한다.
 
@@ -358,7 +358,7 @@ git 이 바이너리로 보는 파일(이미지 · 폰트 같은 진짜 바이�
 - 범위는 이미 있는 커밋이라 지금 체크아웃과 다를 수 있다. 그래서 범위 모드는 앱을 걷지 않고 PR 코멘트도 달지 않는다(게시 펜스가 범위 모드를 거절한다). 고칠 목록은 다른 모드처럼 남긴다.
 - 범위를 풀지 못하면(시작 · 끝을 못 찾음 · 시작이 끝의 조상이 아님 · 빈 범위 · `-` 로 시작하거나 `...` 를 쓴 모양) 사유 한 줄을 내고 판정 없이 멈춘다. `range` 는 `branch` · `--paths` 와 함께 줄 수 없다.
 
-암묵 session 범위로 돌 때는 한 줄로 밝힌다: `리뷰 범위: 이번 세션에서 바뀐 파일 N개.` 토픽이면 `리뷰 범위: 토픽 <키> — 바뀐 파일 N개 · 구성원 <branches>.`, 범위 모드면 `리뷰 범위: <시작>..<끝> — 커밋 N개 · 바뀐 파일 M개` 와 리뷰어가 읽는 트리(끝 커밋의 임시 트리)를 밝힌다. 자연어로 브랜치 전체 리뷰 의도를 말하면 모델이 `branch` 범위로 해석한다.
+암묵 session 범위로 돌 때는 이번 세션에서 바뀐 파일을 리뷰한다는 것과 그 수를 밝힌다. 토픽이면 토픽 키 · 바뀐 파일 수 · 구성원 브랜치를, 범위 모드면 시작과 끝 · 커밋 수 · 바뀐 파일 수 · 리뷰어가 읽는 트리(끝 커밋의 임시 트리)를 밝힌다. 자연어로 브랜치 전체 리뷰 의도를 말하면 모델이 `branch` 범위로 해석한다.
 
 판정은 `clean` · `defect` · `not-certified (<사유>)` 중 하나다. 판정 줄은 `qg: <판정> · 막는 지적 B · 선택 O · 차등 새 실패 F[ · e2e E] · <sha>` 꼴이다 — `B` 는 막는 지적(CRITICAL · IMPORTANT) 수, `O` 는 선택 사항(SUGGESTION) 수, `F` 는 차등 테스트의 새 실패 수다. e2e 칸은 걷기 직후 게이트의 결과(`pass` · `fail` · `미확인` · `무효`)이거나 걷지 않은 까닭(`안 함` · `걸을 것 없음` · `걸을 도구 없음` · `꺼짐(kill switch)`)이다. 막는 지적이나 차등 defect 가 있어도 qg 는 코드를 고치지 않는다. 고칠 것은 `result.md` 의 `## 고칠 목록`(`### 막는 지적` · `### 제안` · `### 차등 회귀`)에 남고, 사용자가 고친 뒤 qg 를 다시 부른다.
 
