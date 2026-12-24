@@ -380,7 +380,7 @@ case_fixture_app_own_tests_are_claimed() {
   assign tests/a.sh tests/fixtures/app/tests/run.sh tests/fixtures/app/tests/spike/probe.sh tests/fixtures/app2/test/run.sh
   assert_eq "$(arow tests/fixtures/app/tests/run.sh)" "shell	file" "fixture_app_own_tests_are_claimed: 예제 앱의 tests 폴더에 든 스크립트 → 맡는다"
   assert_eq "$(arow tests/fixtures/app2/test/run.sh)" "shell	file" "fixture_app_own_tests_are_claimed: 예제 앱의 테스트 폴더 이름이 test 여도 같다"
-  assert_not_grep "$(arow tests/fixtures/app/tests/spike/probe.sh)" '^shell' "fixture_app_own_tests_are_claimed: 그 테스트 폴더 안쪽 spike 의 도구는 맡지 않는다"
+  assert_eq "$(arow tests/fixtures/app/tests/spike/probe.sh)" "unclaimed	file" "fixture_app_own_tests_are_claimed: 그 테스트 폴더 안쪽 spike 의 도구는 맡지 않는다"
   rmrepo
 }
 # 폴더 이름에 .spec. 이 들어도 그 안의 파일이 JS 테스트가 되지 않는다 — 파일 이름으로만 가른다.
