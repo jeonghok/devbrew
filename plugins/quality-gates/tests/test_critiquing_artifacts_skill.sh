@@ -64,7 +64,13 @@ assert_file_grep "$S" '런타임 실패|runtime.*fail|가용 판정 후.*실패'
 
 # degraded-adversarial -> NEEDS_RESOLUTION ; un-adjudicated fail-closed 알림
 # 이 degraded 게이트 질문 문장은 step 4 본문에만 있다 — 종료 사유 요약의 NEEDS_RESOLUTION 토큰으로는 통과하지 않는다.
-assert_grep "$(tr '\n' ' ' < "$S")" '재시도할지 중단할지 묻는다\([^)]*\)\. 질문에서 이번 라운드 adversarial 판정 실패와 그 사유\(`degraded_reason`\)를 +알려' "degraded adversarial -> NEEDS_RESOLUTION (enforcement body, not 종료 summary)"
+# 알릴 것이 여럿인 문장은 그 문장만 잘라 사실마다 짧게 잰다 — 문장의 머리가 없으면 창이 비어 모두 실패한다.
+FLAT="$(tr '\n' ' ' < "$S" | tr -s ' ')"
+sent() { grep -oE -- "$1" <<< "$FLAT" | head -1; }
+DEG="$(sent '재시도할지 중단할지 묻는다\([^)]*\)\. [^.]*\.')"
+assert_contains "$DEG" '재시도할지 중단할지 묻는다' "degraded adversarial -> NEEDS_RESOLUTION (enforcement body, not 종료 summary)"
+assert_contains "$DEG" '질문에서 이번 라운드 adversarial 판정 실패' "degraded adversarial: 질문에서 이번 라운드의 판정 실패를 알린다"
+assert_contains "$DEG" '(`degraded_reason`)를 알려' "degraded adversarial: 실패의 사유를 알린다"
 assert_file_grep "$S" '`unadjudicated > 0` → 반박자가 판정하지 못한 지적의 수를 알린다' "판정 못 한 지적의 수를 알린다"
 
 # fan-out statement — 비평자 수는 기본 1 · 사용자가 E3 에서 정한다. 「3」 한 글자가 아니라 기본값 문장 그 자체를 잰다(본문에만 있다).
@@ -183,7 +189,10 @@ assert_grep "$(cat "$S")" '지적만 받기로 진행\*\*\(실행 전체를 [^)]
 assert_contains "$(cat "$S")" '**그 대상만 빼고 진행**' "그 대상만 빼고 진행 선택지"
 assert_contains "$(cat "$S")" '**멈추기**' "멈출 때의 선택: 「멈추기」 선택지"
 assert_not_contains "$(cat "$S")" '안내 줄대로 고친 뒤 다시 부른다' "멈출 때의 선택: 「멈추기」 설명이 질문 밖 알림을 가리키지 않는다"
-assert_contains "$(cat "$S")" '어느 두 경로가 같은 파일이고 어느 쪽이 먼저 적은 것인지 실제 경로(`canonical`)와 함께 알리고, 한 번만 비평한다' "같은 canonical 대상은 한 번만 비평하고 알린다"
+SAME="$(sent '어느 두 경로가 같은 파일이[^.]*\.')"
+assert_contains "$SAME" '한 번만 비평한다' "같은 canonical 대상은 한 번만 비평하고 알린다"
+assert_contains "$SAME" '어느 쪽이 먼저 적은 것인지' "같은 canonical 대상: 어느 쪽이 먼저 적은 것인지 알린다"
+assert_contains "$SAME" '(`canonical`)와 함께 알리고' "같은 canonical 대상: 실제 경로와 함께 알린다"
 # artifact_path_auth.py 는 경로 어디에든 링크가 있으면 늘 거절한다(reason: symlink_target) — 링크와 원본을 합친다는
 # 약속은 지킬 수 없고, 링크 거절을 「project_dir 밖」 으로 안내하면 틀린 안내다.
 assert_not_contains "$(cat "$S")" 'symlink 와 그 대상' "E2c: 링크와 그 대상을 하나로 합친다고 말하지 않는다"
@@ -195,8 +204,15 @@ assert_grep "$(cat "$S")" '부르는 수는 비평자 수 \+ 2\([^)]*\), codex �
 # 지적만 받기 보고가 판정 못 한 지적을 숨기지 않는다.
 assert_grep "$(tr '\n' ' ' < "$S")" '함께 알리는 것은 모드마다 다르다: [^.]*\. +- 「지적만 받기」: 그 지적은 고친 것도 버린 것도 아니라는 것' "판정 못 한 지적 알림이 지적만 받기에서는 편집 제외라고 말하지 않는다"
 assert_grep "$(tr '\n' ' ' < "$S")" '함께 알리는 것은 모드마다 다르다: +- 「고치며 돌기」: 그 지적은 이번 라운드 편집에서 제외한다는 것\(fail-closed\)' "고치며 돌기의 판정 못 한 지적 알림(양성 짝)"
-assert_grep "$(tr '\n' ' ' < "$S")" '보고에서 판정 못 한 지적의 수를 알리고, `unadjudicated_items` 를 하나씩 +판정하지 못한 지적이라는 것과 함께 `summary` 로 보인다' "4b 가 판정 못 한 지적을 하나씩 보인다"
-assert_contains "$(cat "$S")" '그 수를 함께 알리고, 보고를 「남은 지적 없음」 · 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다' "판정 못 한 지적이 있으면 보고가 깨끗하게 읽히지 않는다"
+UNJ="$(sent '보고에서 판정 못 한 지적[^.]*\.')"
+assert_contains "$UNJ" '지적의 수를 알리고' "4b 가 판정 못 한 지적의 수를 알린다"
+assert_contains "$UNJ" '`unadjudicated_items` 를 하나씩' "4b 가 판정 못 한 지적을 하나씩 보인다"
+assert_contains "$UNJ" '판정하지 못한 지적이라는 것과 함께' "4b 가 판정하지 못한 지적이라고 밝힌다"
+assert_contains "$UNJ" '`summary` 로 보인다' "4b 가 판정 못 한 지적을 요약으로 보인다"
+CLN="$(sent '판정 못 한 지적이 있으면[^.]*\.')"
+assert_contains "$CLN" '그 수를 함께 알리고' "판정 못 한 지적이 있으면 보고가 그 수를 알린다"
+assert_contains "$CLN" '「남은 지적 없음」 · 「이상 없음」' "판정 못 한 지적이 있으면 문제없다는 말로 보고하지 않는다"
+assert_contains "$CLN" '깨끗하게 읽히게 쓰지 않는다' "판정 못 한 지적이 있으면 보고가 깨끗하게 읽히지 않는다"
 assert_contains "$(cat "$S")" '- **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관)' "종료 요약에 판정 못 한 지적 항목"
 lab_n="$(grep -c '판정하지 못한 지적이라는 것과 함께' "$S")"
 [ "$lab_n" -ge 2 ] && ok "판정하지 못한 지적이라고 밝히라는 글이 4b 와 요약 양쪽에 있다(count=$lab_n)" || no "판정하지 못한 지적이라고 밝히라는 글이 $lab_n 줄 < 2"
