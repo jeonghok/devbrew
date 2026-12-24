@@ -33,12 +33,16 @@ for pair in "ground_truth=$GT" "층 1 첫 문장=$L1" "층 1 판정 관계=$REL"
   assert_not_contains "${pair#*=}" 'user_words_table' "AC10: ${pair%%=*} 이 표를 정답으로 부르지 않는다"
 done
 SAID="$(awk '/^\*\*하신 말 파일과 표\*\* — /{f=1} f&&/^\*\*사용자 원문 절의/{exit} f' "$P")"
-for n in '빠졌거나' '`user_words_table`' '`user_words: 없음`' '`알림`' '`받을 에픽:`' '`뒤집음:`'; do
+for n in '두 칸이 없으면' '`직접` 이든 `고름` 이든' '「사용자 원문」 에 든다' '설계에 없어도 지적하지 않는다' '`user_words_table`' '`user_words: 없음`' '`알림`' '`받을 에픽:`' '`뒤집음:`'; do
   assert_contains "$SAID" "$n" "AC10: 하신 말 파일과 표를 읽는 법에 「${n}」"
 done
 assert_grep "$(grep -F '`user_words_table`' <<< "$SAID")" '정답이 아니' "AC10: 표는 정답이 아니다"
-CUT="$(awk '/^### 자르지 않는 것/{f=1;next} /^### /{f=0} f' "$P")"
-assert_contains "$CUT" '`user_words`' "AC10: 자르기 전에 하신 말 파일의 말도 사용자 원문으로 대조한다"
+# 답해야 할 말이 빠진 것과 표만 틀린 것은 처분이 다르다 — 표만 틀린 것을 fix · decide 로 내면 설계문서가 바뀌지 않아 엔진이 닫지 못한다
+assert_contains "$(grep -F '설계가 답해야 할 말이' <<< "$SAID")" '`scope`' "AC10: 답해야 할 말이 설계에 없으면 scope 로 낸다"
+ONLY="$(grep -F '표만 틀리면' <<< "$SAID")"
+for n in '`blocks` 를 비운 `ask`' '`feasibility`' '`fix` · `decide` 로 내지 않는다'; do
+  assert_contains "$ONLY" "$n" "AC10: 표만 틀린 지적에 「${n}」"
+done
 SK="$ROOT/plugins/spec-distill/skills/spec-review/SKILL.md"
 PRE="$(grep -B 2 -E '^승인 게이트를 띄우기 직전에' "$SK" | head -n 1)"
 for n in '`user_words`' 'references/user-words.md` 의 「다시 대조」' '`ledger-open`'; do
