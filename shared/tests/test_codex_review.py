@@ -344,13 +344,17 @@ class Secrets(Base):
         self.assertEqual(cr.project_roots(tree / "sub"), [tree, main])
         self.assertEqual(cr.project_roots(main), [main])
         self.assert_stops("roots_unknown", cr.project_roots, self.top / "home")
-        self.assertEqual(cr.session_roots(tree / "sub", self.home), [tree, main])
+        self.assertEqual(cr.session_roots(tree / "sub", self.home), ([tree, main], []))
         plain = self.top / "레포가 아닌 폴더"
         plain.mkdir()
-        self.assertEqual(cr.session_roots(plain, self.home), [plain])
-        with contextlib.redirect_stderr(io.StringIO()) as told:   # 홈을 통째로 훑지 않되, 찾지 않았다고 알린다
-            self.assertEqual(cr.session_roots(self.home.parent, self.home), [])
-        self.assertIn(str(self.home.parent), told.getvalue())
+        self.assertEqual(cr.session_roots(plain, self.home), ([plain], []))
+        # 레포가 아니라고 git 이 말한 것이 아니면 본 checkout 을 못 찾은 것이다
+        broken = self.top / "깨진 worktree"
+        self.put(broken / ".git", "gitdir: %s\n" % (self.top / "없는 폴더"))
+        for folder in (broken, self.top / "없는 폴더"):
+            self.assert_stops("roots_unknown", cr.session_roots, folder, self.home)
+        with mock.patch.object(cr, "_run", return_value=None):   # 시간을 넘겼다
+            self.assert_stops("roots_unknown", cr.session_roots, plain, self.home)
 
 
 class Mcp(Base):
@@ -729,6 +733,18 @@ class Start(StartBase):
                 self.assertEqual(seen(), before)
                 self.assert_closed("--now")
                 self.assertEqual((seen(), self.left()), (before, []))
+
+    def test_a_session_in_the_home_folder_does_not_open_its_secrets(self):
+        secrets = [self.put(self.home / ".env"), self.put(self.home / ".ENV.local"), self.put(self.top / ".env")]
+        deep = self.put(self.home / "다른 일/.env")
+        for folder, denied in ((self.home, [True, True, False]), (self.top, [True, True, True])):
+            with self.subTest(str(folder)):
+                r = self.start("--session-dir", str(folder))
+                self.assertEqual(r.code, 0, r.err)
+                rule = next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word)
+                self.assertEqual([str(path) in rule for path in secrets], denied)
+                self.assertNotIn(str(deep), rule)   # 홈은 통째로 훑지 않는다. 그랬다고 알린다
+                self.assertIn(str(folder), r.err)
 
     def test_what_the_user_set_reaches_codex(self):
         # 비밀 경로 · 끄는 스위치 · 프로필 · --link 가 띄우는 인자와 띄우기 전 확인에 실제로 들어간다

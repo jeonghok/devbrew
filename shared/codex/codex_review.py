@@ -257,23 +257,24 @@ def project_roots(project: Path) -> list:
     return list(dict.fromkeys(found))
 
 
-def session_roots(folder: Path, home: Path) -> list:
-    """`start` 를 다른 폴더에서 부른 세션이 원래 일하던 폴더 쪽에서, 비밀 파일을 찾을 폴더들."""
-    if not folder.is_dir():
-        return []
+def session_roots(folder: Path, home: Path) -> tuple:
+    """`start` 를 다른 폴더에서 부른 세션이 원래 일하던 폴더 쪽에서, 비밀 파일을 찾을 (안까지 볼 폴더들, 바로 안만 볼 폴더들)."""
     try:
-        return project_roots(folder)
-    except Stop as exc:
-        here, top = os.path.realpath(str(folder)), Path(os.path.realpath(str(home)))
-        if here in map(str, (top, *top.parents)):
-            say("세션의 폴더 %r 는 홈을 품고 있어 그 아래의 .env 를 찾지 않았다 — codex 가 읽을 수 있다" % str(folder))
-            return []
-        say("세션의 폴더를 레포로 읽지 못해 .env 를 그 아래에서만 찾았다 — " + exc.detail)
-        return [folder]
+        return project_roots(folder), []
+    except Stop:   # 레포가 아니라고 git 이 말했을 때만 넘어간다. 다른 실패에서 넘어가면 본 checkout 의 비밀 파일이 열린다
+        done = _run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], str(folder), {**os.environ, "LC_ALL": "C"})
+        # 괄호까지 본다 — 깨진 worktree 도 「not a git repository: <경로>」 라고 한다
+        if not done or done[0] == 0 or b"not a git repository (or any " not in done[2]:
+            raise
+    if any(os.path.samefile(str(folder), str(place)) for place in (home, *home.parents)):
+        say("세션의 폴더 %r 는 홈을 품고 있어 .env 를 그 바로 안과 홈 바로 안에서만 막았다. 더 깊은 곳은 찾지 않아 codex 가 읽을 수 있다" % str(folder))
+        return [], list(dict.fromkeys([folder, home]))
+    return [folder], []
 
 
-def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir: Path) -> list:
-    """codex 가 읽지 못할 경로(§4 「읽기」). 있는 것만 넣고, 링크면 가리키는 실제 경로도 넣는다."""
+def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir: Path, shallow=()) -> list:
+    """codex 가 읽지 못할 경로(§4 「읽기」). 있는 것만 넣고, 링크면 가리키는 실제 경로도 넣는다.
+    `shallow` 는 하위 폴더까지 훑지 않고 바로 안의 비밀 파일만 볼 폴더들이다."""
     inside = os.path.realpath(str(copy))
     found = {}
     # 레포 · 복사본 · 실행 폴더와 그 위의 폴더들. 이름이 아니라 파일 번호로 견준다 — 대소문자만 다른 경로도 같은 폴더다
@@ -320,7 +321,7 @@ def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir:
                         todo.append(path)
     add(os.path.join(str(codex_home), "auth.json"))
     ours_real, told = tuple(os.path.realpath(str(root)) + "/" for root in roots), set()
-    for root in roots:
+    for root in [*roots, *shallow]:
         for base, dirs, names in os.walk(str(root), onerror=shut):
             for path in (os.path.join(base, name) for name in dirs + names if name.lower() == ".env" or name.lower().startswith(".env.")):
                 if ours_behind(path):
@@ -331,7 +332,7 @@ def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir:
                     told.add(to)
                     say("%r 이 레포 밖의 폴더를 가리켜 codex 가 그 폴더를 읽지 못한다. 거기 있는 도구도 쓰지 못한다: %r" % (path, to))
             # `.git` 안도 본다. git 은 `.` 으로 시작하는 브랜치 이름을 받지 않아 브랜치의 파일은 걸리지 않는다. 다른 git 자료가 걸리면 `hides_git_data` 가 멈춘다
-            dirs[:] = [d for d in dirs if not (d == Path(inside).name and os.path.realpath(os.path.join(base, d)) == inside)]
+            dirs[:] = [d for d in dirs if root not in shallow and not (d == Path(inside).name and os.path.realpath(os.path.join(base, d)) == inside)]
     return list(found)
 
 
@@ -985,9 +986,11 @@ def _launch(args, run_dir: Path) -> Run:
         raise Stop("bad_session", "세션 id 의 앞 8자는 영문 · 숫자 · - · _ 여야 한다")
     home = Path(os.path.expanduser("~"))
     codex_home = _codex_home()
-    roots = project_roots(project)   # 첫째가 복사본을 두는 곳이다
+    roots, shallow = project_roots(project), []   # 첫째가 복사본을 두는 곳이다
     if args.session_dir:
-        roots = list(dict.fromkeys(roots + session_roots(Path(args.session_dir), home)))
+        more, shallow = session_roots(Path(args.session_dir), home)
+        roots = list(dict.fromkeys(roots + more))
+        shallow = [place for place in shallow if place not in roots]
     run_id = secrets.token_hex(4)
     run = Run(run_id=run_id, window="codex-review-" + run_id, permission=permission_name(),
               copy="%s/.claude/worktrees/qg-codex-%s-%s" % (os.path.realpath(str(roots[0])), session, run_id),
@@ -1007,7 +1010,7 @@ def _launch(args, run_dir: Path) -> Run:
         # 띄우기 전 확인도 띄울 때와 같은 환경 변수로 한다. HOME 은 hc 가 스스로 넣어 주므로 띄우는 줄에는 싣지 않는다
         given = {"PATH": os.environ.get("PATH", os.defpath), "TMPDIR": run.tmp, "CODEX_HOME": str(codex_home)}
         env = {**given, "HOME": str(home)}
-        denied = secret_paths(roots, Path(run.copy), home, codex_home, run_dir)
+        denied = secret_paths(roots, Path(run.copy), home, codex_home, run_dir, shallow)
         words = codex_args(run, denied, codex_profile(project, codex_home))
         words += mcp_off_args(codex, words, env)
         preflight(codex, run, words, denied, env)
