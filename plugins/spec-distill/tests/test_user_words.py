@@ -864,13 +864,32 @@ class ListLegacy(Repo):
         for _ in range(2):
             out = self.run_list()
             self.assertEqual(sorted(self.rows()), ["S1#1"])
-            self.assertEqual([(e.row.rid, e.verdict, e.where) for e in self.table().held], [(rid(done), "반영", "§3 | 표")])
+            self.assertEqual(sorted((e.row.rid, *e[1:]) for e in self.table().held),
+                             sorted([(rid(done), "반영", "§3 | 표"), (rid(blank), "", "")]))
             self.assertNotIn("읽히지 않아", out)
         self.mine(done, blank)
-        self.assertIn("새 줄 1개", self.run_list())
+        self.assertIn("새 줄 0개", self.run_list())
         rows = self.rows()
         self.assertEqual((rows[rid(done)][1:], rows[rid(blank)][1:]), (("반영", "§3 | 표"), ("", "")))
         self.assertEqual(self.table().held, [])
+
+    def test_returning_row_is_not_new(self):
+        """확인되지 않아 표를 떠났던 말이 돌아와도, 지휘자가 고친 처리를 다시 덮지 않고 이유만 적은 칸도 남는다."""
+        item, noted = said("둘째를 바꾼다", overrides=("S1#2",)), said("이유만 적은 말")
+        self.put(self.w, FOLDER + "E1.md", bundle("E1", "첫째", "둘째"))
+        self.publish("feature/e1", self.file("E1", item, noted))
+        self.mine(item, noted)
+        self.run_list()
+        text = self.path().read_text(encoding="utf-8")
+        self.path().write_text(text.replace("| 바뀜 | %s |" % rid(item), "| 반영 | §3 |"), encoding="utf-8")
+        self.fill(**{rid(noted).replace("#", "_"): ("", "아직 모름")})
+        (L.mpath(self.w, RM).parent / "said-keys.txt").unlink()
+        self.run_list()
+        self.assertEqual(sorted(self.rows()), ["S1#1", "S1#2"])
+        self.mine(item, noted)
+        self.run_list()
+        rows = self.rows()
+        self.assertEqual((rows["S1#2"][1:], rows[rid(item)][1:], rows[rid(noted)][1:]), (("반영", "§3"), ("", ""), ("", "아직 모름")))
 
     def test_broken_held_row_is_left_alone(self):
         item = said("처리를 적은 말")

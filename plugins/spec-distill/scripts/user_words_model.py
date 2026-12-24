@@ -548,7 +548,7 @@ TABLE_TYPE = "user-said-table"
 COLUMNS = ("줄", "출처", "하신 말", "처리", "자리 또는 이유")
 UNREAD_HEADING, REFERENCE_HEADING = "## 읽지 못한 출처", "## 참고"
 UNRELATED, CHANGED = "무관", "바뀜"
-HELD_HEADING = "### 처리를 적어 둔, 확인되지 않은 말"
+HELD_HEADING = "### 표에 있던, 확인되지 않은 말"
 READ_MARK = "직접 읽음:"
 
 _RID_RE = re.compile(r"(?:S[1-9][0-9]*|%s)#[1-9][0-9]*" % _KEY)
@@ -569,7 +569,7 @@ class ParsedTable(NamedTuple):
     entries: List[Entry]
     unread: List[Tuple[str, str, str]]   # (자리, 이유, 직접 읽은 기록)
     problems: List[str]
-    held: List[Entry] = []   # `## 참고` 에 처리째 옮겨 둔, 하신 말인지 확인되지 않은 줄
+    held: List[Entry] = []   # `## 참고` 에 옮겨 둔, 하신 말인지 확인되지 않은 줄
 
 
 def stamp(why: str, data: bytes) -> str:
@@ -604,7 +604,7 @@ def _parse_row(line: str):
 
 
 def parse_table(text: str) -> ParsedTable:
-    """`## 참고` 앞의 모든 줄과 `## 참고` 의 처리를 적어 둔 줄을 읽는다 — 읽지 못한 줄은 `problems` 에 줄 번호와 함께 낸다."""
+    """`## 참고` 앞의 모든 줄과 `## 참고` 에 옮겨 둔 줄을 읽는다 — 읽지 못한 줄은 `problems` 에 줄 번호와 함께 낸다."""
     entries, unread, problems, held, in_unread, in_reference = [], [], [], [], False, False
     rows = entries
     if roadmap_model.frontmatter(text).get("type") != TABLE_TYPE:
@@ -662,10 +662,11 @@ def merge_table(old: ParsedTable, rows: List[Row]) -> List[Entry]:
 
 
 def hold_unconfirmed(old: ParsedTable, entries: List[Entry], keys) -> Tuple[List[Entry], List[Entry]]:
-    """하신 말인지 확인되지 않은 열쇠의 줄을 표에서 뺀다 → (표의 줄, 처리가 적혀 있어 `## 참고` 에 둘 줄)."""
+    """하신 말인지 확인되지 않은 열쇠의 줄을 표에서 뺀다 → (표의 줄, `## 참고` 에 둘 줄).
+    빈 줄도 둔다 — 확인되어 돌아올 때 새 줄로 치면 `뒤집음:` 이 지휘자가 고친 처리를 다시 덮는다."""
     out = [e for e in entries if e.row.rid.partition("#")[0] in keys]
     here = {e.row.rid for e in entries}
-    return [e for e in entries if e not in out], [e for e in out if e.verdict] + [e for e in old.held if e.row.rid not in here]
+    return [e for e in entries if e not in out], out + [e for e in old.held if e.row.rid not in here]
 
 
 def fresh_rows(old: ParsedTable, entries: List[Entry]) -> List[str]:

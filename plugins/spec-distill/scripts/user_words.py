@@ -456,7 +456,7 @@ def c_list(a) -> int:
     if emptied:
         notices.append("글이 달라져 적어 둔 처리를 물려주지 않은 줄: " + " · ".join(emptied))
     if held:
-        notices.append("하신 말인지 확인되지 않아 처리와 함께 `%s` 에 둔 줄: %s" % (M.REFERENCE_HEADING, " · ".join(e.row.rid for e in held)))
+        notices.append("하신 말인지 확인되지 않아 표에서 `%s` 로 옮겨 둔 줄: %s" % (M.REFERENCE_HEADING, " · ".join(e.row.rid for e in held)))
     if unsure:
         notices.append("열쇠 목록을 읽지 못해 하신 말인지 확인하지 못한 채 표에 그대로 둔 줄: " + " · ".join(unsure))
     if lost:
