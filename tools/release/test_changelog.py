@@ -69,6 +69,44 @@ class Sync(unittest.TestCase):
         with self.assertRaises(c.PastEdited):   # 양쪽이 따로 만들었다
             c.sync("", P + U(MINE), P + V1)
 
+    def test_removed_leftover_does_not_reopen_a_released_section(self):
+        base = P + U("- 남은 것\n") + V1
+        self.assertEqual(c.sync(base, P + V1, base), P + V1)
+
+    def test_old_way_section_above_a_leftover_becomes_one_unreleased(self):
+        base = P + U("### Fixed\n- 남은 것\n") + V1
+        ours = P + "## [1.1.0] — 2026-01-03\n\n### Fixed\n- 내 수리\n\n" + U("### Fixed\n- 남은 것\n") + V1
+        self.assertEqual(c.sync(base, ours, base), P + U("### Fixed\n- 남은 것\n- 내 수리\n") + V1)
+        released = P + "## [1.0.1] — 2026-01-02\n\n### Fixed\n- 남은 것\n\n" + V1
+        self.assertEqual(c.sync(base, ours, released),
+                         released.replace("## [1.0.1]", U("### Fixed\n- 내 수리\n") + "## [1.0.1]"))
+
+    def test_two_fork_points(self):
+        # 앞 PR 위에 쌓은 브랜치가 main 을 한 번 합친 뒤, 앞 PR 이 1.0.2 로 나갔다
+        a0 = P + U("### Fixed\n- 앞 PR\n") + V1
+        m1 = P + "## [1.0.1] — 2026-01-02\n\n### Fixed\n- 남의 수리\n\n" + V1
+        a_out = "## [1.0.2] — 2026-01-03\n\n### Fixed\n- 앞 PR\n\n"
+        m2 = m1.replace("## [1.0.1]", a_out + "## [1.0.1]")
+        ours = m1.replace("## [1.0.1]", U("### Fixed\n- 앞 PR\n- 내 수리\n") + "## [1.0.1]")
+        want = m2.replace("## [1.0.2]", U("### Fixed\n- 내 수리\n") + "## [1.0.2]")
+        for base, other in ((m1, a0), (a0, m1)):
+            self.assertEqual(c.sync(base, ours, m2, [other]), want)
+            self.assertEqual(c.sync(base, ours, m1, [other]), ours)     # main 은 그대로다
+            with self.assertRaises(c.PastEdited):
+                c.sync(base, ours.replace("- 앞 PR", "- 앞 PR 을 고침"), m2, [other])
+
+    def test_same_as_main_stays(self):
+        self.assertEqual(c.sync(P + V1, P + V11 + V1, P + V11 + V1), P + V11 + V1)
+
+    def test_leftover_that_grew_on_main_keeps_both(self):
+        got = c.sync(P + U("- 남은 것\n") + V1, P + U("- 남은 것\n- 내 수리\n") + V1, P + U("- 남은 것\n- 버튼\n") + V1)
+        self.assertEqual(got, P + U("- 남은 것\n- 버튼\n- 내 수리\n") + V1)
+
+    def test_rejected_merge_heading_returns_to_unreleased_when_main_did_not_move(self):
+        base = P + U("- 남은 것\n") + V1
+        want = P + U("- 남은 것\n- 내 수리\n") + V1
+        self.assertEqual(c.sync(base, want.replace("## [Unreleased]", "## [1.0.1] — 2026-01-02"), base), want)
+
 
 class Items(unittest.TestCase):
     def test_fence_and_wrapped_lines_stay_in_their_item(self):

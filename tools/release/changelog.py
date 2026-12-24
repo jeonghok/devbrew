@@ -79,45 +79,58 @@ def _listed(item):
     return item.startswith(("- ", "* "))
 
 
-def sync(base, ours, theirs):
+def sync(base, ours, theirs, others=()):
     """main 의 글 위에 이 브랜치의 절을 `## [Unreleased]` 로 얹는다.
 
-    base 는 갈라진 자리, ours 는 이 브랜치, theirs 는 main 의 글이다. PastEdited 를 낼 수 있다.
+    base 는 갈라진 자리, ours 는 이 브랜치, theirs 는 main 의 글이다. others 는 갈라진 자리가 여럿일 때 나머지의 글이다.
+    PastEdited 를 낼 수 있다.
     """
-    base_head, base_parts = split(base)
+    if ours == theirs:
+        return ours
+    before, shapes = [], []     # 갈라진 자리마다 Unreleased 의 항목과, 그것을 뺀 (머리, 절들)
+    for text in (base, *others):
+        fork_head, fork = split(text)
+        if _is_open(fork):
+            before += items(fork[0][1])
+            fork = fork[1:]
+        shapes.append((fork_head, fork))
+    released = {label(h) for _, fork in shapes for h, _ in fork}
+
     head, parts = split(ours)
-    if base_parts and label(base_parts[0][0]) == "Unreleased":
-        mine = parts[:1]
-        before = items(base_parts[0][1])
-        now = items(mine[0][1]) if mine else []
-        own = [i for i in now if i not in before]
-        body = render(own)
-        past = any(i not in now for i in before) or parts[1:] != base_parts[1:]
+    if parts and label(parts[0][0]) not in released:
+        if _is_open(parts[1:]):     # 옛 방식의 새 절이 남은 Unreleased 위에 있다
+            parts = [(UNRELEASED + "\n", render(items(parts[1][1]) + items(parts[0][1])))] + parts[2:]
+        mine, rest = parts[:1], parts[1:]
     else:
-        known = {label(h) for h, _ in base_parts}
-        mine = [p for p in parts[:1] if label(p[0]) not in known]
-        body = mine[0][1] if mine else ""
-        own = items(body)
-        past = parts[len(mine):] != base_parts
-    if theirs == base:
-        if not mine:
-            return ours
-        return _join(head, [(_retitle(mine[0][0], UNRELEASED), mine[0][1])] + parts[1:])
-    if past or head != base_head:
+        mine, rest = [], parts
+    if theirs == base or theirs in others:
+        return _join(head, [(_retitle(h, UNRELEASED), b) for h, b in mine] + rest)
+
+    body = mine[0][1] if mine else ""
+    now = items(body)
+    if (head, rest) not in shapes or any(i not in now for i in before):
         raise PastEdited()
+    own = [i for i in now if i not in before]
     if not own:
         return theirs
     head, parts = split(theirs)
-    if residue(theirs) is not None:
+    if _is_open(parts):
         body = render(items(parts[0][1]) + own)
         parts = parts[1:]
+    elif own != now:
+        body = render(own)
     return _join(_gap(head), [(UNRELEASED + "\n", _gap(body) if parts else body)] + parts)
 
 
 def residue(main):
     """main 맨 위에 남은 `Unreleased` 의 본문. 없으면 None."""
     _, parts = split(main)
-    return parts[0][1] if parts and label(parts[0][0]) == "Unreleased" else None
+    return parts[0][1] if _is_open(parts) else None
+
+
+def _is_open(parts):
+    """맨 위 절이 `Unreleased` 인가."""
+    return bool(parts) and label(parts[0][0]) == "Unreleased"
 
 
 def own_section(main, head):
