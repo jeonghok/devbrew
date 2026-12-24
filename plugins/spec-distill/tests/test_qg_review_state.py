@@ -955,6 +955,11 @@ class TestQgReviewState(unittest.TestCase):
             self.picked_reviews()
             rv, _lines = self.recorded([dict(pick, from_order=2)])
             self.assertEqual(rv.asks, [])
+        with self.subTest(case="이미 남기기로 한 지적은 세지 않는다"):
+            self.setUp()
+            self.at_cap_last(close_reason="사용자가 남김", blocking=[finding("지적 3", F.USER_LEFT)])
+            rv, _lines = self.recorded([pick])
+            self.assertIn("되올린 지적 1개", rv.asks[0].text)
 
     def test_return_line_and_empty_return_count(self):
         self.returned(blocking=[finding("지적 1")])
