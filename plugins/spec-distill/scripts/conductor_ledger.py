@@ -75,7 +75,7 @@ import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
 import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
-from reclaim import (AGENT_FOLDER, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
+from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
                      is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
                      uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
@@ -916,7 +916,10 @@ def agent_worktree(root, name: str, cell: str) -> Optional[Path]:
 
     이름이 하니스의 agent 번호면 메인 체크아웃의 `agent-<번호>` 를 먼저 보고, 없으면 worktree 칸의 절대경로를 본다. 메인 체크아웃 ·
     워크트리가 아닌 폴더 · 다른 서버의 자리(`<서버>:<경로>`)는 어느 쪽으로도 나오지 않는다."""
-    scan = Scan(root)
+    return _agent_worktree(Scan(root), name, cell)
+
+
+def _agent_worktree(scan, name: str, cell: str) -> Optional[Path]:
     numbered = _numbered_spot(scan, name)
     spots = [] if numbered is None or os.path.islink(numbered) else [numbered]   # 링크는 번호가 아니다
     for spot in spots + ([cell] if os.path.isabs(cell) else []):
@@ -1609,6 +1612,82 @@ def _merge_copy(conductor: Path, path: Path) -> bool:
     run = path.parent
     return (path.name in ("base", "merged") and run.name.startswith("run-")
             and run.parent.name == repo_defaults.MERGE_CHECK_DIR and run.parent.parent.parent == conductor)
+
+
+def adopt_worktrees(root, roadmap: str, session: str) -> List[str]:
+    """등록할 때 아직 없던 담당자의 워크트리를 찾아 자원 줄과 주인 기록을 적는다 — 살아 있는 agent 줄 가운데 워크트리의 자원 줄이 없는
+    것만이다. 알릴 줄들(적지 못한 까닭)을 낸다.
+
+    없는 것만 더한다. 있는 주인 기록은 고치지 않고, 이 로드맵의 것이 아니거나 이 워크트리의 것인지 모르는 기록이면 자원 줄도 적지 않는다.
+    만든 세션과 짝 임시 폴더는 모르므로 비운다. 한 자리에 줄이 여럿이면 거두기가 지우지 않을 일로 적는다."""
+    data = load(root, roadmap)
+    if not data[AGENTS]:
+        return []
+    scan, seats, lines = Scan(root), {}, io.StringIO()
+    with contextlib.redirect_stderr(lines):
+        for row in data[AGENTS]:
+            try:
+                path = _agent_worktree(scan, row["이름"], row["worktree"])
+                if path is not None and not any(owner_record.same_folder(r["경로"], str(path)) for r in data[RESOURCES]):
+                    seats.setdefault(path, []).append(row)
+            except Exception as exc:
+                print("담당자 %s 의 워크트리를 확인하지 못했다 — %s" % (row["이름"], _why(exc)), file=sys.stderr)
+        for path, rows in seats.items():
+            owner = scan.owner(str(path))
+            if owner["state"] == "unknown" or owner["reason"]:
+                print("담당자의 워크트리를 적지 않았다 — %s: %s" % (owner["reason"], path), file=sys.stderr)
+            elif (owner["state"] == "none" or owner["state"] == "known" and owner_record.of_roadmap(scan, owner["epic"], roadmap)) \
+                    and any(owner_record.own_seat(str(path), r["이름"]) for r in rows):
+                rows.sort(key=lambda r: (not owner_record.keeps_tmp(r["일"]), owner_record.same_text(r["일"], QG_WORK)))
+                record_worktree(root, roadmap, session, rows[0], path, None, pid="")
+    return lines.getvalue().splitlines()
+
+
+def _own_place(root, roadmap: str, scan, row: dict) -> bool:
+    """자원 줄의 경로가 이 플러그인이 스스로 만드는 자리인가 — 메인 체크아웃의 `agent-<번호>` 워크트리(그 안의 것도)와 이 로드맵의
+    `files/tmp/` 바로 아래뿐이다. 이름을 붙인 워크트리 · 다른 서버의 자리 · 그 밖의 폴더는 아니다."""
+    path = row["경로"].rstrip("/")
+    if not os.path.isabs(path) or os.path.normpath(path) != path:
+        return False
+    if row["종류"] == "tmp":
+        return owner_record.same_spot(os.path.dirname(path), str(mpath(root, roadmap).parent / FILES_DIR / "tmp"))
+    home = os.path.join(scan.main, repo_defaults.WORKTREE_HOME)
+    return row["종류"] == "worktree" and any(
+        AGENT_FOLDER.fullmatch(up.name) and owner_record.same_spot(str(up.parent), home) for up in (Path(path), *Path(path).parents))
+
+
+def settle_resources(root, roadmap: str, session: str) -> List[str]:
+    """없어진 자리의 자원 줄을 빼고, 남은 것 가운데 알릴 줄들을 낸다 — 에픽이 `-` 인 임시 폴더는 에픽 정리가 보지 않는다.
+
+    `_own_place` 의 줄만, 그것이 없는 것을 확인했을 때만 뺀다. 워크트리는 git 등록과 주인 기록도 없어야 한다 — 기록이 남았으면 짝 임시
+    폴더도 남아 있고, 그 폴더를 남길지는 이 줄의 용도도 말한다(`_find_seat`)."""
+    rows = load(root, roadmap)[RESOURCES]
+    scan, gone, lines = Scan(root) if rows else None, [], []
+    for r in rows:
+        path = r["경로"]
+        if _own_place(root, roadmap, scan, r):
+            if is_gone(path):
+                if r["종류"] == "tmp" or _registered_at(scan, path) is None and _unowned(scan, path):
+                    gone.append(r)
+                continue
+            if not os.path.lexists(path):
+                lines.append("남김 — 없어졌는지 확인하지 못한 자원 줄: %s" % path)
+                continue
+        if r["종류"] == "tmp" and r["에픽"] == "-" and not is_gone(path):
+            lines.append("남김 — 에픽이 적히지 않은 임시 폴더: %s" % path)
+
+    def change(data):   # 명령은 줄을 적은 뒤에 폴더를 만든다 — 판정하는 사이에 생긴 폴더의 줄은 둔다
+        data[RESOURCES] = [r for r in data[RESOURCES] if r not in gone or not is_gone(r["경로"])]
+    if gone:
+        update(root, roadmap, session, change)
+    return lines
+
+
+def _unowned(scan, path: str) -> bool:
+    """없어진 워크트리 path 의 주인 기록이 남지 않았나. 기록을 읽지 못했으면 예외."""
+    if scan.records is None:
+        raise Fail(3, "주인 기록을 읽지 못했다")
+    return os.path.basename(path.rstrip("/")) not in scan.records
 
 
 def c_orphans(root, a) -> int:

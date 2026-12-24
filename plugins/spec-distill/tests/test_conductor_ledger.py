@@ -6,6 +6,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_c
 """
 from __future__ import annotations
 
+import fcntl
 import io
 import json
 import os
@@ -3649,6 +3650,157 @@ class CleanupAgent(Seats):
         config.write_text(good, encoding="utf-8")
         rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
         self.assertEqual((rc, pair.exists()), (0, False), out)
+
+
+class AtStart(Seats):
+    """세션의 첫 맞추기가 부르는 둘 — `adopt_worktrees` 는 없는 것만 더하고, `settle_resources` 는 없어진 것이 확인된 줄만 뺀다."""
+
+    def rows_only(self, *cells):
+        """워크트리를 찾지 않던 때에 적힌 agent 줄들."""
+        L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].extend(L.split_cells("살아 있는 agent", c) for c in cells))
+
+    def adopt(self):
+        return L.adopt_worktrees(self.w, RM, SID)
+
+    def settle(self):
+        return L.settle_resources(self.w, RM, SID)
+
+    def test_adopt_writes_what_registering_would(self):
+        wt, far = self.wt(self.HOME + "/agent-a1"), self.wt("../에픽 자리", "-b", "feature/a1").resolve()
+        self.rows_only("a1 · A1 · qg 리뷰 · - · t", "impl · A2 · 구현 · %s · t" % far)
+        self.assertEqual(self.adopt(), [])
+        self.assertEqual(self.resources(), [("worktree", str(wt), "A1", "qg 리뷰"), ("worktree", str(far), "A2", "구현")])
+        self.assertEqual([r[3] for r in self.agents()], [str(wt), str(far)])
+        self.assertEqual({(o["epic"], o["purpose"], o.get("pid"), o.get("tmp")) for o in self.owners().values()},
+                         {("rm/A1", "qg 리뷰", None, None), ("rm/A2", "구현", None, None)})
+        before = (self.resources(), self.agents(), self.owners())
+        self.assertEqual(self.adopt(), [])
+        self.assertEqual((self.resources(), self.agents(), self.owners()), before)
+
+    def test_adopt_leaves_a_record_as_it_is(self):
+        """기록이 이미 있으면 어느 칸도 고치지 않는다 — 남기는 일도, 산 번호도, 짝 폴더도."""
+        for n, (purpose, work, pid) in enumerate((("구현", "qg 리뷰", self.dead), ("에픽", "qg 리뷰", self.dead), ("qg 리뷰", "qg 리뷰", "4242"),
+                                                  ("qg 리뷰", "구현", "4242"), ("", "qg 리뷰", self.dead))):
+            with self.subTest(purpose=purpose, work=work):
+                num = "a%d" % n
+                wt = self.wt("%s/agent-%s" % (self.HOME, num))
+                before = self.own(wt, epic="rm/A1", purpose=purpose, session="s-old", pid=pid, tmp="/t/a")
+                self.rows_only("%s · A1 · %s · - · t" % (num, work))
+                self.assertEqual(self.adopt(), [])
+                self.assertEqual(self.owners()["agent-" + num], before)
+                self.assertEqual(self.resources()[-1], ("worktree", str(wt), "A1", work))
+
+    def test_adopt_does_not_take_what_is_not_this_roadmaps(self):
+        """다른 로드맵의 기록 · 다른 담당자의 번호 · 오래된 기록 · 이미 줄이 있는 자리 — 줄도 기록도 더하지 않는다."""
+        other, nobody, old, known = (self.wt("%s/agent-%s" % (self.HOME, n)) for n in ("a1", "a2", "a3", "a4"))
+        self.own(other, epic="other/A1", purpose="qg 리뷰", pid="4242")
+        self.own(old, epic="rm/A1", purpose="구현", created="2001-01-01T00:00:00Z")
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · %s/ · A1 · 리더의 줄 · t" % known)
+        self.rows_only("a1 · A1 · qg 리뷰 · - · t", "cc · A1 · qg 리뷰 · %s · t" % nobody, "a3 · A1 · qg 리뷰 · - · t", "a4 · A1 · qg 리뷰 · - · t",
+                       "far · A1 · 구현 · srv:%s · t" % nobody, "words · A1 · 구현 · agent 격리 worktree · t")
+        before = (self.resources(), self.agents(), self.owners())
+        self.assertEqual(self.adopt(), [])
+        self.assertEqual((self.resources(), self.agents(), self.owners()), before)
+
+    def test_adopt_says_when_it_cannot_tell(self):
+        wt = self.wt(self.HOME + "/agent-a1")
+        self.own(wt, epic="rm/A1", purpose="qg 리뷰", created="언제인지 모름")
+        self.rows_only("a1 · A1 · qg 리뷰 · - · t")
+        before = (self.resources(), self.agents(), self.owners())
+        said = self.adopt()
+        self.assertEqual((len(said), str(wt) in said[0]), (1, True), said)
+        self.assertEqual((self.resources(), self.agents(), self.owners()), before)
+
+    def test_adopt_names_the_work_that_keeps_the_seat(self):
+        """한 자리를 여러 줄이 가리키면 거두기가 지우지 않을 일로 적는다."""
+        for n, works in enumerate((("qg 리뷰", "구현"), ("구현", "qg 리뷰"), ("qg 리뷰", "조사"), ("조사", "계획 2"))):
+            with self.subTest(works=works):
+                num = "a%d" % n
+                wt = self.wt("%s/agent-%s" % (self.HOME, num))
+                self.rows_only("%s · A1 · %s · - · t" % (num, works[0]), "w%d · A1 · %s · %s · t" % (n, works[1], wt))
+                self.assertEqual(self.adopt(), [])
+                self.assertEqual(self.owners()["agent-" + num]["purpose"], works[1] if works[0] in ("qg 리뷰", "조사") else works[0])
+                self.assertEqual(sum(r[1] == str(wt) for r in self.resources()), 1)
+
+    def test_settle_drops_only_what_is_gone_from_our_places(self):
+        home, files = self.w / self.HOME, L.mpath(self.w, RM).parent / "files"
+        gone = self.pair("a1")
+        shutil.rmtree(gone)
+        listed, recorded = self.wt(self.HOME + "/agent-b1"), self.wt(self.HOME + "/agent-b2")
+        shutil.rmtree(str(listed))   # 등록은 남았다
+        self.own(recorded, epic="rm/A1", purpose="qg 리뷰", tmp=self.pair("b2"))
+        sh(self.w, "worktree", "remove", str(recorded))   # 기록은 남았다
+        stands, empty = self.wt(self.HOME + "/agent-b3"), Path(self.pair("b3"))
+        plain = home / "agent-b4"   # 등록이 없는 폴더
+        plain.mkdir()
+        (home / "agent-b5").symlink_to(self.t / "떨어진 디스크" / "b5")
+        drop = ["worktree · %s/agent-c1 · A1 · qg 리뷰 · t" % home, "worktree · %s/agent-c1/%s/qg-base-x · A1 · 사본 · t" % (home, self.HOME)]
+        keep = ["worktree · %s · A1 · - · t" % p for p in (
+            listed, recorded, stands, plain, home / "agent-b5", home / "e1", home / "agent-리뷰", self.t / "agent-c1", "srv:%s/agent-c1" % home,
+            "~/agent-c1", "%s/x/../agent-c1" % home, self.HOME + "/agent-c1")]
+        keep += ["%s · %s · A1 · - · t" % row for row in (
+            ("tmp", files / "relay" / "x"), ("tmp", files / "tmp" / "x" / "y"), ("tmp", files.parent.parent / "other" / "files" / "tmp" / "x"),
+            ("tmp", "/x/t"), ("report", files / "tmp" / "x"), ("relay", "%s/agent-c1" % home))]
+        keep.append("tmp · /x/loose · - · - · t")   # 에픽이 없지만 폴더도 없다 — 치울 것이 없다
+        for cells in drop + keep:
+            self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", cells)
+        before = self.resources()
+        self.assertEqual(self.settle(), [])
+        self.assertEqual(set(before) - set(self.resources()), {("tmp", gone, "A1", "-")} | {tuple(c.split(" · ")[:4]) for c in drop})
+        self.assertTrue(empty.is_dir() and stands.is_dir() and plain.is_dir())
+
+    def test_settle_keeps_what_it_cannot_look_at(self):
+        """볼 수 없는 폴더 안의 자리는 없어졌는지 모른다 — 줄을 두고 말한다."""
+        home = self.w / self.HOME
+        home.mkdir(parents=True)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · %s/agent-c1/x · A1 · - · t" % home)
+        (home / "agent-c1").mkdir()
+        (home / "agent-c1").chmod(0)
+        self.addCleanup((home / "agent-c1").chmod, 0o755)
+        before = self.resources()
+        said = self.settle()
+        self.assertEqual((len(said), "%s/agent-c1/x" % home in said[0], self.resources()), (1, True, before), said)
+        (home / "agent-c1").chmod(0o755)
+        self.assertEqual((self.settle(), self.resources()), ([], []))
+
+    def test_settle_lists_the_folders_without_an_epic(self):
+        rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "x")
+        self.assertEqual(rc, 0, out)
+        loose, _own = out.strip(), self.pair("a1")
+        before = self.resources()
+        for _ in range(2):
+            self.assertEqual(self.settle(), ["남김 — 에픽이 적히지 않은 임시 폴더: %s" % loose])
+        self.assertEqual(self.resources(), before)
+        shutil.rmtree(loose)
+        self.assertEqual((self.settle(), self.resources()), ([], before[1:]))
+
+    def test_settle_looks_again_before_it_writes(self):
+        """판정한 뒤 장부를 고치기 전에 생긴 폴더의 줄은 남는다 — 명령은 줄을 먼저 적고 폴더를 만든다."""
+        folder = Path(self.pair("a1"))
+        folder.rmdir()
+        before = self.resources()
+        fd = os.open(str(L.mpath(self.w, RM).parent), os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            code = "import sys; sys.path.insert(0, sys.argv[1]); import conductor_ledger as L; print(L.settle_resources(*sys.argv[2:]))"
+            p = subprocess.Popen([sys.executable, "-c", code, str(SCRIPTS), str(self.w), RM, SID], stdout=subprocess.PIPE, encoding="utf-8")
+            time.sleep(2.5)   # 판정을 마치고 잠금을 기다린다
+            folder.mkdir()
+        finally:
+            os.close(fd)
+        self.assertEqual((p.communicate()[0], p.returncode), ("[]\n", 0))
+        self.assertEqual(self.resources(), before)
+
+    def test_only_the_holder_writes(self):
+        self.wt(self.HOME + "/agent-a1")
+        self.rows_only("a1 · A1 · qg 리뷰 · - · t")
+        shutil.rmtree(self.pair("z"))
+        before = (self.resources(), self.agents())
+        said = L.adopt_worktrees(self.w, RM, "s-other")
+        self.assertTrue(said and "장부에 적지 못했다" in said[0], said)
+        with self.assertRaises(L.Fail):
+            L.settle_resources(self.w, RM, "s-other")
+        self.assertEqual((self.resources(), self.agents()), before)
 
 
 class RemoteRows(Repo):   # E3 계획 2 AC10 · AC14 — 경로 칸이 `<서버>:<경로>` 인 줄(설계 §2.4)

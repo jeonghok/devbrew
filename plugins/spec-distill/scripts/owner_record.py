@@ -115,6 +115,11 @@ def _other_agents_seat(path: str, agent: Optional[str]) -> bool:
     return agent is not None and reclaim.AGENT_FOLDER.fullmatch(folder) is not None and folder not in (agent, "agent-" + agent)
 
 
+def own_seat(path: str, agent: str) -> bool:
+    """path 가 다른 담당자의 번호를 단 자리가 아닌가."""
+    return not _other_agents_seat(path, agent)
+
+
 def _kept_from(scan, path: str, owner: dict, roadmap: str, purpose: str, agent: Optional[str]) -> bool:
     """등록이 이 기록을 agent 의 purpose 로 바꾸지 않나 — 다른 agent 의 자리에서, 다른 로드맵을 대는 기록은 어떤 일로도 바꾸지
     않고(그의 마지막 보고는 그 리더에게 간다) 다른 일의 기록은 qg 리뷰로 바꾸지 않는다."""
@@ -176,7 +181,7 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
            unmark: Callable[[str, dict], dict] = lambda path, owner: owner) -> List[Tuple[str, str]]:
     """등록된 워크트리의 주인 기록을 지금 맡은 일에 맞춘다. worktree 의 표기가 등록된 것과 달라도 같은 폴더면 된다.
 
-    pid 가 None 이면 이 셸의 `CLAUDE_PID` 다. 빈 글이면 만든 세션을 모른다는 뜻이라, 맞는 기록의 번호를 건드리지 않는다.
+    pid 가 None 이면 이 셸의 `CLAUDE_PID` 다. 빈 글이면 만든 세션을 모른다는 뜻이라, 기록이 아예 없을 때만 적는다.
     맞는 기록(에픽이 같고 목적이 같거나 WHOLE_EPIC)이면 달라진 번호와 빈 tmp 만 고친다. 맞지 않으면 다시 쓰되 tmp 를 받지
     않았으면 있던 것을 이어 적는다. 잇지 않는 것은 셋이다 — 이 워크트리보다 오래된 기록의 tmp(다른 담당자의 것이다), 다른 일의
     기록을 qg 리뷰로 바꿀 때의 tmp, 폴더를 남기는 일(`keeps_tmp`)의 기록을 남기지 않는 일로 바꿀 때의 tmp. 뒤의 둘은 이으면
@@ -198,6 +203,8 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
             _warn("own", "지금 등록된 워크트리가 아니다: %s" % worktree)
             return kept
         owner = scan.owner(w["path"])
+        if pid == "" and owner["state"] != "none":
+            return kept
         judged = unmark(w["path"], owner) if owner["state"] == "known" else owner
         if owner["state"] in ("known", "unknown") and _kept_from(scan, w["path"], judged, roadmap, purpose, agent):
             was = "목적 %s" % (owner["purpose"] or "없음") if owner["state"] == "known" else "목적을 읽지 못했다"
@@ -264,16 +271,15 @@ def _left(root, w: dict) -> str:
 def _refresh(root, w: dict, owner: dict, pid: Optional[str], tmp: Optional[str]) -> None:
     """맞는 기록에서 프로세스 번호를 고치고 빈 tmp 를 채운다. 번호부터다 — 끝난 번호가 남은 기록에 지울 폴더를 더하지 않는다."""
     import workspace   # 형제 링크
-    if pid != "":
-        now = os.environ.get(workspace.PID_ENV, "") if pid is None else pid
-        if not (now.isascii() and now.isdigit()):
-            # 이 세션의 번호를 모른다. 옛 번호는 지금 세션의 것이 아니라 비운다. 그래도 옛 agent 잠금이 워크트리에 남아 있으면 거두기는
-            # 그 잠금의 번호로 가린다 — 비우는 것만으로 자리가 지켜지지는 않는다
-            now = ""
-        if now != (owner["pid"] or ""):
-            rc, why = workspace.set_owner_field(w["listed"], "pid", now)
-            if rc != workspace.OK:
-                return _say("주인 기록의 프로세스 번호를 고치지 못했다", why + _left(root, w))
+    now = os.environ.get(workspace.PID_ENV, "") if pid is None else pid
+    if not (now.isascii() and now.isdigit()):
+        # 이 세션의 번호를 모른다. 옛 번호는 지금 세션의 것이 아니라 비운다. 그래도 옛 agent 잠금이 워크트리에 남아 있으면 거두기는
+        # 그 잠금의 번호로 가린다 — 비우는 것만으로 자리가 지켜지지는 않는다
+        now = ""
+    if now != (owner["pid"] or ""):
+        rc, why = workspace.set_owner_field(w["listed"], "pid", now)
+        if rc != workspace.OK:
+            return _say("주인 기록의 프로세스 번호를 고치지 못했다", why + _left(root, w))
     if tmp and not owner["tmp"]:
         rc, why = workspace.set_owner_field(w["listed"], "tmp", tmp)
         if rc != workspace.OK:

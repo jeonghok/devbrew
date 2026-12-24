@@ -40,8 +40,8 @@ RM = RD + "rm/roadmap.md"
 TM = RD + "tm/roadmap.md"
 ME = "t9a"
 SEGMENTS = ("자리", "원격 받기", "작업 목록", "표지", "기본 브랜치", "앞 세션의 질문 창", "PR 캐시", "상태 브랜치", "세션 담당자",
-            "스위트 잠금", "실행 원장", "주인 모를 worktree", "판 차이", "지난 시간", "자리 글")
-FIRST_ONLY = ("주인 모를 worktree", "판 차이")
+            "스위트 잠금", "실행 원장", "거두기", "주인 모를 worktree", "판 차이", "지난 시간", "자리 글")
+FIRST_ONLY = ("거두기", "주인 모를 worktree", "판 차이")
 WAITING_HEAD_TEXT = "사용자를 기다리는 질문 (오래된 순)"
 ROLE_DOC = "리더 역할 문서의 고유 글 7f3a"   # 리더 묶음 본문에만 있는 줄
 NOTE_BODY = ("## 지금 자리\n\n- E1 — 걸음 3 · 계획 담당자를 보낸다\n\n## 아직 문서에 없는 것\n\n- 없음\n\n"
@@ -209,7 +209,8 @@ class Segments(SyncRepo):
         self.assertTrue(last.startswith("맞추기 — ") and last.endswith(" 기준"), last)
         self.assertTrue(TIME_LINE.fullmatch(last), last)
         self.assertFalse([l for l in out.splitlines() if " — 이상:" in l], out)   # 깨끗한 상태 — 거짓 이상이 없다
-        for line in ("상태 브랜치 — 기다리는 질문 0", "PR 캐시 — 달라진 것 없음", "주인 모를 worktree — 없음", "판 차이 — 없음",
+        for line in ("상태 브랜치 — 기다리는 질문 0", "PR 캐시 — 달라진 것 없음", "거두기 — 거둘 것 없음",
+                     "주인 모를 worktree — 없음", "판 차이 — 없음",
                      "앞 세션의 질문 창 — 없음", "자리 글 — 없음"):
             self.assertIn(line, out.splitlines(), line)
 
@@ -785,6 +786,171 @@ class RemoteRows(SyncRepo):   # E3 계획 2 AC10 — 경로 칸이 `<서버>:<�
         for why in ("기계 상태를 읽지 못했다", "PR 캐시를 읽지 못했다"):   # 원격 줄이 든 기계 상태를 읽었다
             self.assertNotIn(why, out + err)
             self.assertNotIn(why, rs0[1] + rs0[2])
+
+
+class Reclaim(SyncRepo):
+    """세션의 첫 맞추기가 끊겨 남은 자리를 거둔다(AC9 · AC10 · AC11 의 임시 폴더). 케이스마다 다른 번호의 자리를 쓰고, 자기 줄만 본다."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        done = subprocess.Popen(["/usr/bin/true"])
+        done.wait()
+        cls.dead = str(done.pid)
+        cls.env.update(PATH="%s:/usr/bin:/bin:/usr/sbin:/sbin" % cls.bin, LC_ALL="en_US.UTF-8")   # 거두기는 lsof 도 본다
+
+    def as_leader(self, *args, pid=None):
+        """표지를 쥔 앞 세션의 장부 명령 — (표준 출력, 표준 오류). 끝나면 표지를 풀어 다음 맞추기가 「처음」 이다."""
+        env = dict(self.env, CLAUDE_PID=pid or self.dead, CLAUDE_CODE_SESSION_ID=SID)
+        self.assertEqual(self.ledger("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        rc, out, err = self.run_py(SCRIPTS / "conductor_ledger.py", args[0], "--roadmap", RM, "--session", SID, *args[1:], env=env)
+        self.assertEqual(rc, 0, out + err)
+        self.ledger("release", "--roadmap", RM, "--session", SID)
+        return out, err
+
+    def worktree(self, num, *how):
+        wt = self.w / ".claude" / "worktrees" / ("agent-" + num)
+        self.git(self.w, "worktree", "add", "-q", *(how or ("-b", "worktree-agent-" + num)), str(wt))
+        return wt
+
+    def add(self, section, cells, *extra, pid=None):
+        return self.as_leader("add", "--section", section, "--cells", cells, *extra, pid=pid)
+
+    def tmp(self, name, epic="E1"):
+        folder = Path(self.as_leader("resource-dir", "--kind", "tmp", "--name", name, *(("--epic", epic) if epic else ()))[0].strip())
+        (folder / "자료.txt").write_text("x", encoding="utf-8")
+        return folder
+
+    def owner(self, name):
+        """git 설정에 적힌 주인 기록 — 없으면 빈 것."""
+        p = subprocess.run(["git", "config", "--local", "--get-regexp", r"^devbrew\.worktree\.%s\." % re.escape(name)], cwd=str(self.w),
+                           env=self.env, capture_output=True, encoding="utf-8")
+        return {k.rsplit(".", 1)[-1]: v for k, _sep, v in (ln.partition(" ") for ln in p.stdout.splitlines())}
+
+    def paths(self):
+        return [r["경로"] for r in self.machine()["자원"]]
+
+    def start(self, **kw):
+        """첫 맞추기 — (구간 줄, 그 원문 줄들). 다른 구간과 종료 코드는 그대로다."""
+        rc, out, err = self.sync(**kw)
+        self.assertEqual((rc, err), (0, ""), out)
+        self.assertEqual([h for h in heads(out) if h in SEGMENTS], list(SEGMENTS), out)
+        self.assertTrue(TIME_LINE.fullmatch(out.rstrip("\n").split("\n")[-1]), out)
+        self.forget()
+        lines = out.splitlines()
+        at = next(i for i, ln in enumerate(lines) if ln.startswith("거두기 — "))
+        end = next(i for i in range(at + 1, len(lines)) if not lines[i].startswith("    "))
+        return lines[at], [ln[4:] for ln in lines[at + 1:end]]
+
+    def test_start_reclaims_and_drops_rows(self):   # AC9 · AC10
+        wt, tmp = self.worktree("a1"), self.tmp("a1")
+        self.add("살아 있는 agent", "a1 · E1 · qg 리뷰 · - · t", "--tmp", str(tmp))
+        self.assertEqual(self.owner("agent-a1")["pid"], self.dead)
+        self.assertLessEqual({str(wt), str(tmp)}, set(self.paths()))
+        head, said = self.start()
+        self.assertTrue(head.startswith("거두기 — 이상: "), head)
+        self.assertIn("지움 — %s" % wt, said)
+        self.assertIn("지움 — 임시 폴더 %s" % tmp, said)
+        self.assertEqual((wt.exists(), tmp.exists(), self.owner("agent-a1")), (False, False, {}))
+        self.assertFalse({str(wt), str(tmp)} & set(self.paths()))
+
+    def test_start_adopts_late_worktree(self):   # 등록할 때는 워크트리가 아직 없었다
+        self.add("살아 있는 agent", "b1 · E1 · qg 리뷰 · - · t")
+        self.assertEqual(self.owner("agent-b1"), {})
+        wt = self.worktree("b1")
+        self.assertNotIn(str(wt), self.paths())
+        _head, said = self.start()
+        self.assertEqual(self.paths().count(str(wt)), 1)
+        owner = self.owner("agent-b1")
+        self.assertEqual((owner["epic"], owner["purpose"], owner.get("pid"), owner.get("tmp")), ("rm/E1", "qg 리뷰", None, None))
+        self.assertTrue(wt.exists() and any("프로세스 번호가 없다" in ln and str(wt) in ln for ln in said), said)
+
+    def test_start_reads_the_lock_of_a_late_worktree(self):
+        """늦게 적은 기록에는 번호가 없다 — agent 잠금의 번호가 만든 세션이다. 그것이 죽었을 때만 같은 시작에서 거둔다."""
+        seats = {}
+        for num, pid in (("f1", self.dead), ("f2", str(os.getpid()))):
+            self.add("살아 있는 agent", "%s · E1 · qg 리뷰 · - · t" % num)
+            seats[num] = self.worktree(num)
+            self.git(self.w, "worktree", "lock", "--reason", "claude agent agent-%s (pid %s start x)" % (num, pid), str(seats[num]))
+        _head, said = self.start()
+        self.assertEqual((seats["f1"].exists(), seats["f2"].exists()), (False, True), said)
+        self.assertNotIn(str(seats["f1"]), self.paths())
+        self.assertIn(str(seats["f2"]), self.paths())
+
+    def test_start_lists_epicless_tmp(self):   # AC11
+        loose, own = self.tmp("c1", epic=None), self.tmp("c2")
+        _head, said = self.start()
+        self.assertIn("남김 — 에픽이 적히지 않은 임시 폴더: %s" % loose, said)
+        self.assertNotIn(str(own), "\n".join(said))
+        self.assertTrue((loose / "자료.txt").exists() and (own / "자료.txt").exists())
+        self.assertLessEqual({str(loose), str(own)}, set(self.paths()))
+
+    def test_rows_outside_known_places_stay(self):
+        for cells in ("worktree · /x/e3 · E3 · 설계 · t", "worktree · srv:/x · E1 · 계획 · t", "tmp · /x/t · E1 · - · t"):
+            self.add("자원", cells)
+        self.start()
+        self.assertLessEqual({"/x/e3", "srv:/x", "/x/t"}, set(self.paths()))
+
+    def test_only_the_first_sync_reclaims(self):
+        wt = self.worktree("d1")
+        self.add("살아 있는 agent", "d1 · E1 · qg 리뷰 · - · t")
+        self.assertEqual(self.ledger("claim", "--roadmap", RM, "--session", SID)[0], 0)
+        rc, out, err = self.sync()
+        self.assertEqual((rc, wt.exists()), (0, True), out + err)
+        self.assertNotIn("거두기", out)
+        self.forget()
+        self.start()
+        self.assertFalse(wt.exists())
+
+    def broken_copy(self, end, **constants):
+        """`reclaim.py` 의 명령줄만 end 로 바꾼 플러그인 사본 — 다른 스크립트가 불러 쓰는 함수는 그대로다."""
+        copy = Path(tempfile.mkdtemp(dir=str(self.t))) / "plugin"
+        shutil.copytree(str(PLUGIN), str(copy), symlinks=False, ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        self.addCleanup(shutil.rmtree, str(copy.parent), True)
+        path = copy / "scripts" / "reclaim.py"
+        text, last = path.read_text(encoding="utf-8"), "    sys.exit(main())\n"
+        self.assertEqual(text.count(last), 1)
+        text = text.replace(last, "    %s\n" % end)
+        for name, value in constants.items():
+            text, n = re.subn(r"(?m)^%s = [\d.]+" % name, "%s = %r" % (name, value), text)
+            self.assertEqual(n, 1, name)
+        path.write_text(text, encoding="utf-8")
+        return copy / "scripts" / "conductor_sync.py"
+
+    def test_reclaim_failure_does_not_stop_sync(self):   # AC9
+        wt = self.worktree("e1")
+        self.add("살아 있는 agent", "e1 · E1 · qg 리뷰 · - · t")
+        head, said = self.start(script=self.broken_copy("print('거두지 않았다 — 까닭', file=sys.stderr); sys.exit(4)"))
+        self.assertTrue(head.startswith("거두기 — 이상: ") and "종료 코드 4" in head, head)
+        self.assertIn("거두지 않았다 — 까닭", said)
+        self.assertTrue(wt.exists())
+        fail = self.t / "hc-fail"
+        fail.mkdir()
+        (fail / "hc").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        (fail / "hc").chmod(0o755)
+        _head, said = self.start(env=dict(self.env, PATH="%s:%s" % (fail, self.env["PATH"])))
+        self.assertTrue(wt.exists() and any(ln.startswith("남김") and "세션을 확인하지 못했다" in ln and str(wt) in ln for ln in said), said)
+        self.start()   # 양성 짝 — 읽을 수 있으면 거둔다
+        self.assertFalse(wt.exists())
+
+    def test_slow_reclaim_is_cut_off(self):
+        """스스로 정한 시간을 넘겨도 끝나지 않으면 끊고 이어 간다 — 한 줄이다."""
+        head, said = self.start(script=self.broken_copy("import time; time.sleep(600)", BUDGET_S=1.0, REMOVE_S=0.5, COMMAND_S=0.1))
+        self.assertTrue(head.startswith("거두기 — 이상: "), head)
+        self.assertEqual(len([ln for ln in said if "1.8초 안에 끝나지 않아" in ln]), 1, said)
+
+    def test_unreadable_ledger_after_reclaim_does_not_stop_sync(self):
+        """거두는 사이에 장부가 읽히지 않게 됐다 — 자원 줄을 맞추지 못한 까닭 한 줄이고, 장부는 그대로다."""
+        path = cs.machine_path(self.w / ".claude" / "spec-distill", RM)
+        self.as_leader("claim")   # 장부가 있게 한다
+        self.assertTrue(path.is_file(), path)
+        good, bad = path.read_bytes(), b"\xff\xfe not a ledger"
+        self.addCleanup(path.write_bytes, good)
+        head, said = self.start(script=self.broken_copy("print('거둘 것 없음'); open(%r, 'wb').write(%r); sys.exit(0)" % (str(path), bad)))
+        self.assertTrue(head.startswith("거두기 — 이상: "), head)
+        self.assertEqual(len([ln for ln in said if "자원 줄을 맞추지 못했다" in ln]), 1, said)
+        self.assertEqual(path.read_bytes(), bad)
+
 
 
 class Steps(SyncRepo):
