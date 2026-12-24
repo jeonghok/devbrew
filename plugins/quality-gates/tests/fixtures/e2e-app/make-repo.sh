@@ -5,6 +5,10 @@
 #   e2e-bug : 같은 커밋 메시지에 POST /api/items 가 `title` 키를 읽는 결함을 심은 브랜치
 # 끝나면 main 에 체크아웃돼 있다. stdout 은 <dest> 절대경로 한 줄이다.
 set -eu
+# 부른 쪽에 GIT_DIR 같은 값이 있으면(git 훅 안 등) `git -C` 가 그것을 이기지 못해 예제가 그 리포에 커밋된다.
+# 목록을 얻지 못하면 set -e 로 여기서 멈춘다 — `unset $(…)` 한 줄로 쓰면 실패가 묻힌다.
+local_env="$(git rev-parse --local-env-vars)"
+unset $local_env
 dest="${1:-}"
 [ -n "$dest" ] || { echo "usage: make-repo.sh <dest>" >&2; exit 2; }
 if [ -e "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then
