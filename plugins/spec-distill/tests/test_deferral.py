@@ -127,6 +127,11 @@ class Verdict(unittest.TestCase):
                     self.assertIn(word, lines[0])
                 for word in ("잃",) + absent:
                     self.assertNotIn(word, lines[0])
+        for stage in ("머지됨", "끝남"):   # 다 머지된 에픽에서 없는 산출물은 읽지 못한 미룸 표다
+            with self.subTest(stage):
+                rc, lines = verdict([], blocks=[block(stage=stage, read_tree="기본 브랜치", tip=None, **outputs)])
+                self.assertEqual(rc, 3)
+                self.assertIn("미룸 표를 읽지 못했다", lines[0])
 
     def test_epics_with_nothing_missing_are_not_unknown(self):
         kept = ["docs/a.md", "docs/b.md"]
