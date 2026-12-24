@@ -1467,7 +1467,7 @@ fi
 ```
 Then run [Publish](#publish) — the publish result line (or its skip notice) is the run's last script output. The session folder stays for the TTL GC.
 
-The completion report tells the user that the run looked once and ended, the verdict value as-is, and the user's next action — if there are several, or they can run together (in parallel), say so; if there is none, say there is none.
+The completion report tells the user that the run looked once and ended, the verdict value as-is, and the user's next action — if there are several, or they can run together (in parallel), say so and name them; if there is none, say there is none.
 
 ## Publish
 

@@ -183,7 +183,7 @@ assert_grep "$(cat "$S")" '지적만 받기로 진행\*\*\(실행 전체를 [^)]
 assert_contains "$(cat "$S")" '**그 대상만 빼고 진행**' "그 대상만 빼고 진행 선택지"
 assert_contains "$(cat "$S")" '**멈추기**' "멈출 때의 선택: 「멈추기」 선택지"
 assert_not_contains "$(cat "$S")" '안내 줄대로 고친 뒤 다시 부른다' "멈출 때의 선택: 「멈추기」 설명이 질문 밖 알림을 가리키지 않는다"
-assert_contains "$(cat "$S")" '어느 두 경로가 같은 파일인지 실제 경로(`canonical`)와 함께 알리고, 한 번만 비평한다' "같은 canonical 대상은 한 번만 비평하고 알린다"
+assert_contains "$(cat "$S")" '어느 두 경로가 같은 파일이고 어느 쪽이 먼저 적은 것인지 실제 경로(`canonical`)와 함께 알리고, 한 번만 비평한다' "같은 canonical 대상은 한 번만 비평하고 알린다"
 # artifact_path_auth.py 는 경로 어디에든 링크가 있으면 늘 거절한다(reason: symlink_target) — 링크와 원본을 합친다는
 # 약속은 지킬 수 없고, 링크 거절을 「project_dir 밖」 으로 안내하면 틀린 안내다.
 assert_not_contains "$(cat "$S")" 'symlink 와 그 대상' "E2c: 링크와 그 대상을 하나로 합친다고 말하지 않는다"

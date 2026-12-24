@@ -136,7 +136,7 @@ artifact_path_auth.py <project_dir> <path>
   **frozen 대상 경로**로 삼는다. **세 리뷰어 모두**의 read와 편집은 raw `<path>`가 아니라
   `canonical`을 쓴다(git 커밋/change-signal은 E2b가 검증한 tracked `<path>` 그대로).
 - 인가가 끝나면 `canonical` 이 같은 대상(같은 파일을 두 번 적은 것 — 링크는 위에서 이미 거부됐다)은 먼저 적은 하나만 남긴다.
-  어느 두 경로가 같은 파일인지 실제 경로(`canonical`)와 함께 알리고, 한 번만 비평한다고 알린다.
+  어느 두 경로가 같은 파일이고 어느 쪽이 먼저 적은 것인지 실제 경로(`canonical`)와 함께 알리고, 한 번만 비평한다고 알린다.
 
 > **알려진 한계 (TOCTOU):** E2c는 경로 *문자열*을 freeze하지 캐노니컬 *inode*를 freeze하지
 > 않는다 — 인가와 read 사이 동시 로컬 프로세스가 파일을 교체하면 reviewer가 교체된 대상을
