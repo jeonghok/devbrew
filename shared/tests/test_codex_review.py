@@ -7,6 +7,7 @@
 진짜 codex 가 제한을 거는지는 여기서 재지 못한다 — 손 확인이 맡는다.
 """
 import contextlib
+import errno
 import importlib.util
 import io
 import json
@@ -237,7 +238,7 @@ class Secrets(Base):
         (self.home / ".ssh").mkdir()
         (self.home / ".ssh/id").symlink_to(key)
         self.put(self.codex_home / "auth.json")
-        for rel in (".env", "sub/deep/.env.local", ".claude/worktrees/other/.env", ".envrc", "env", ".git/.env"):
+        for rel in (".env", "sub/deep/.env.local", ".claude/worktrees/other/.env", ".envrc", "env", ".git/.env", ".git/hooks/.env.local"):
             self.put(self.work / rel)
         self.put(self.copy / ".env.sample")
         (self.work / ".env.link").symlink_to(target)
@@ -249,9 +250,9 @@ class Secrets(Base):
         for p in (self.work / "off/.env", "/dev/null"):   # 막으면 codex 가 /dev/null 을 쓰지 못한다
             self.assertNotIn(str(p), got)
         for p in (self.work / ".env", self.work / "sub/deep/.env.local", self.work / ".claude/worktrees/other/.env",
-                  self.work / ".env.link", target, self.home / ".ssh", key, self.codex_home / "auth.json"):
+                  self.work / ".git/.env", self.work / ".git/hooks/.env.local", self.work / ".env.link", target, self.home / ".ssh", key, self.codex_home / "auth.json"):
             self.assertIn(str(p), got)
-        for p in (self.work / ".envrc", self.work / "env", self.work / ".git/.env"):   # `.git/refs/heads/.env` 는 브랜치다
+        for p in (self.work / ".envrc", self.work / "env"):
             self.assertNotIn(str(p), got)
         self.assertFalse([p for p in got if p.startswith(str(self.copy))])
         self.assertEqual(len(got), len(set(got)))
@@ -801,7 +802,8 @@ class Start(StartBase):
             with self.subTest(name):
                 self.assertTrue(hides(store / name))
         (store / "shallow").unlink()
-        self.assertFalse(hides(self.put(store / "shared.env")))
+        for name in ("shared.env", ".env", "hooks/.env"):
+            self.assertFalse(hides(self.put(store / name)), name)
         # bare 레포의 worktrees/ 폴더 안에 worktree 를 둬도, 작업 폴더의 파일은 git 의 자료가 아니다
         bare = self.top / "p.git"
         git("clone", "-q", "--bare", self.repo, bare)
@@ -1035,6 +1037,20 @@ class Records(StartBase):
 
 
 class Leftovers(StartBase):
+    def test_a_folder_that_cannot_be_locked(self):
+        # 네트워크 폴더에는 잠금이 없을 수 있다. 그때만 잠그지 않고 이어 간다
+        before = self.start().err.count("\n")
+        for code in (errno.ENOTSUP, errno.ENOLCK, errno.EBADF, errno.EIO):
+            with self.subTest(errno.errorcode[code]), mock.patch.object(self.cr.fcntl, "flock", side_effect=OSError(code, "까닭")):
+                self.cr._no_lock.cache_clear()
+                r = self.start()
+                if code == errno.EIO:
+                    self.assertEqual(r.last.split()[1], "FAILED")
+                    continue
+                self.assertEqual((r.last.split()[1], r.err.count("\n")), ("STARTED", before + 1), r.err)   # 여러 번 잠가도 한 줄이다
+                self.assertIn("까닭", r.err)
+                self.assertEqual(len(self.left()), 3)   # 앞 실행은 닫았다
+
     def test_a_skipped_round_still_closes_the_previous_run(self):
         self.assertEqual(self.start().code, 0)
         self.assertEqual(self.start("--skip", "작은 일").last, "codex-review: SKIPPED")
@@ -1812,6 +1828,19 @@ class Close(Turns):
                     self.assertNotIn(self.first["copy"], r.out)   # 정리 스크립트 둘이 표준 출력만 옮긴다
                     self.assertIn(self.first["copy"], r.err)
                     self.assertEqual((self.left(), self.state()["closed"]), (kept, False))
+
+    def test_a_copy_that_is_already_gone_leaves_no_registration(self):
+        admin = self.repo / ".git/worktrees" / Path(self.first["copy"]).name
+        shutil.rmtree(self.first["copy"])
+        self.assertTrue(admin.is_dir())
+        self.assert_closed("--now")
+        self.assertFalse(admin.exists())
+
+    def test_a_registration_that_stays_is_told(self):
+        shutil.rmtree(self.first["copy"])
+        subprocess.run(["git", "-C", str(self.repo), "branch", "held"], check=True)
+        (self.repo / ".git/worktrees" / Path(self.first["copy"]).name / "HEAD").write_text("ref: refs/heads/held\n")
+        self.assertIn(self.first["copy"], self.assert_closed("--now").err)
 
     def test_not_reaching_herdr_is_told_apart_from_a_live_window(self):
         with mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"}):

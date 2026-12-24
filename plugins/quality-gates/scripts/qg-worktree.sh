@@ -132,11 +132,18 @@ ws_admin_name() {   # <worktree>
   basename "$gd"
 }
 
+# 폴더가 없어진 사본의 등록과 주인 기록을 지운다. 등록이 없으면 할 일이 없다. `git worktree prune` 은 쓰지 않는다 — 잠시
+# 보이지 않는(외장 디스크) 다른 worktree 의 등록과 index 까지 지운다.
+drop_registration() {   # <path>
+  wt_registered_branch "$1" >/dev/null || return 0
+  holds_branch "$1" && die "자기 이름의 등록이 브랜치를 쥐고 있다(폴더는 없다) — 지우지 않는다: $1"
+  ws_record disown "$1"   # 등록이 있어야 관리 이름을 찾는다
+  git worktree remove --force --force "$1" >/dev/null 2>&1 || die "worktree 등록을 지우지 못했다: $1"
+}
+
 # 앞 실행이나 실패한 만들기가 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
 # 기대한 자리가 아니면(링크로 리포 안 다른 곳 · 밖을 가리킨다) 지우지 않고 멈춘다.
 # 링크는 링크만 지운다 · 브랜치를 쥔 등록된 worktree 는 지우지 않고 멈춘다 · 그 밖은 지운다.
-# 폴더가 없어도 등록이 남았으면 그 등록만 지운다. `git worktree prune` 은 쓰지 않는다 — 잠시 보이지 않는(외장 디스크)
-# 다른 worktree 의 등록과 index 까지 지운다.
 clear_stale_copy() {   # <path> <expected-parent>
   local wt="$1" want_parent="$2" real_parent name
   real_parent=$(cd "$(dirname "$wt")" 2>/dev/null && pwd -P) || return 0
@@ -155,10 +162,7 @@ clear_stale_copy() {   # <path> <expected-parent>
       || die "일회용 트리를 지우지 못했다: $wt"
     ws_record disown "$wt" "$name"
   fi
-  if wt_registered_branch "$wt" >/dev/null; then
-    holds_branch "$wt" && die "자기 이름의 등록이 브랜치를 쥐고 있다(폴더는 없다) — 지우지 않는다: $wt"
-    git worktree remove --force --force "$wt" >/dev/null 2>&1 || die "앞 실행이 남긴 worktree 등록을 지우지 못했다: $wt"
-  fi
+  drop_registration "$wt"
 }
 
 # `git worktree add` — codex 용 복사본은 훅 없이, sparse checkout 이어도 모두 담는다. 훅이 만든 추적되지 않는 .env 는
@@ -484,9 +488,11 @@ case "${1:-}" in
     fi
     if [[ -L "$target_real" ]]; then
       rm -f -- "$target_real" || die "링크를 지우지 못했다: $target"   # 링크만 지운다 — 가리키는 곳은 건드리지 않는다
+    fi
+    if [[ ! -d "$target_real" ]]; then   # 이미 없어도 rc 0 이다
+      [[ -e "$target_real" ]] || drop_registration "$target_real"
       exit 0
     fi
-    [[ -d "$target_real" ]] || exit 0  # idempotent
     holds_branch "$target_real" && die "브랜치를 쥔 worktree 라 지우지 않는다: $target"
     # 들어갈 수 없는 폴더는 git 도 아래의 find 도 열지 못한다. 위에서 자기 사본인 것을 본 진짜 폴더다
     [[ ! -O "$target_real" ]] || chmod u+rwx "$target_real" 2>/dev/null
@@ -497,6 +503,7 @@ case "${1:-}" in
       || rm -rf -- "$target_real" \
       || die "rm -rf fallback also failed: $target"  # fallback when git lost track
     ws_record disown "$target_real" "$t_admin"
+    drop_registration "$target_real"
     ;;
   own-paths)
     # 이 세션의 등록된 사본의 레포 기준 상대 경로를 한 줄씩 낸다(없으면 빈 출력). 봉인 · 리뷰 범위 · 지문이 쓴다.

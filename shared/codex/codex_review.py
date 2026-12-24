@@ -16,7 +16,9 @@ import argparse
 import codecs
 import contextlib
 import datetime
+import errno
 import fcntl
+import functools
 import glob
 import json
 import os
@@ -313,9 +315,8 @@ def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir:
                 if os.path.islink(path) and os.path.isdir(to) and not (to + "/").startswith(ours_real) and to not in told:
                     told.add(to)
                     say("%r 이 레포 밖의 폴더를 가리켜 codex 가 그 폴더를 읽지 못한다. 거기 있는 도구도 쓰지 못한다: %r" % (path, to))
-            # `.git` 안은 보지 않는다 — 거기의 `.env` 는 이름이 `.env` 인 브랜치(`refs/heads/.env`)일 수 있고, 막으면 git 기록이 안 읽힌다
-            dirs[:] = [d for d in dirs if d != ".git"
-                       and not (d == Path(inside).name and os.path.realpath(os.path.join(base, d)) == inside)]
+            # `.git` 안도 본다. git 은 `.` 으로 시작하는 브랜치 이름을 받지 않아 브랜치의 파일은 걸리지 않는다. 다른 git 자료가 걸리면 `hides_git_data` 가 멈춘다
+            dirs[:] = [d for d in dirs if not (d == Path(inside).name and os.path.realpath(os.path.join(base, d)) == inside)]
     return list(found)
 
 
@@ -570,13 +571,27 @@ def _state_path(run: Run) -> Path:
     return Path(run.raw).parent / ("run-%s.json" % run.run_id)
 
 
+# 잠금이 없는 파일 시스템이 내는 오류. EBADF 는 리눅스 NFS 다 — 배타 잠금에 쓰기로 연 파일을 요구하는데 폴더는 그렇게 열 수 없다
+NO_LOCKS = (errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOLCK, errno.ENOSYS, errno.EBADF)
+
+
+@functools.lru_cache(maxsize=None)
+def _no_lock(run_dir: str, why: str) -> None:   # 같은 폴더는 한 번만 알린다
+    say("%r 을 잠글 수 없어(%s) 잠그지 않고 이어 간다 — 이 폴더에서 다른 `start` 나 `wait` 를 함께 돌리지 않는다" % (run_dir, why))
+
+
 @contextlib.contextmanager
 def _locked(run_dir: Path):
     """실행 폴더의 표시와 목록을 한 번에 한 프로세스만 고친다. 폴더 자신을 잠가 파일을 새로 두지 않는다.
     창이나 턴을 기다리는 동안에는 쥐지 않는다. 쥔 채로 다시 부르면 자기를 기다리며 멈춘다."""
     handle = os.open(str(run_dir), os.O_RDONLY | os.O_DIRECTORY)
     try:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        except OSError as exc:
+            if exc.errno not in NO_LOCKS:
+                raise
+            _no_lock(str(run_dir), exc.strerror)
         yield
     finally:
         os.close(handle)
@@ -740,10 +755,12 @@ def close_run(run: Run, now: bool, limit: float = 0) -> str:
     state, why = _window(hc, run, rest())
     if state != "gone":
         raise Stop("cleanup_failed", "끝난 창을 목록에서 지우지 못했다 — " + places + but("rm", done, why))
-    if os.path.lexists(run.copy):   # 상태 파일이 적은 폴더에서 git 을 부르지 않는다 — 레포가 심은 git 설정이 돌 수 있다
+    if not unsure or os.path.lexists(run.copy):   # 폴더가 없어도 git 의 등록은 남아 있을 수 있다. 상태 파일이 적은 폴더에서 git 을 부르지 않는다 — 레포가 심은 git 설정이 돌 수 있다
         done = _worktree("remove", run.copy)
         if os.path.lexists(run.copy):
             raise Stop("cleanup_failed", "복사본을 지우지 못했다 — %s%s" % (places, "" if unsure else " · " + _why(done)))
+        if not done or done[0] != 0:
+            say("복사본의 폴더는 없는데 git 등록을 지우지 못했다 — " + _why(done))
     try:
         _remove_tmp(run)
     except OSError as exc:

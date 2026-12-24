@@ -496,6 +496,26 @@ git -C "$REPO" worktree add -q "$REPO/.claude/worktrees/qg-base-holdsbra" -b hel
 [ -d "$REPO/.git/worktrees/qg-base-holdsbra" ] && ok "그 등록이 남아 있다" || no "브랜치를 쥔 등록을 지웠다"
 rm -rf "$REPO" "$AWAY"
 
+echo "[remove_drops_its_own_registration]"
+mk_repo ignore; AWAY=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$AWAY" ] && [ -d "$AWAY" ] || exit 1
+git -C "$REPO" worktree add -q "$AWAY/other" -b other 2>/dev/null; mv "$AWAY/other" "$AWAY/moved"
+names() { (cd "$REPO/.git/worktrees" && ls | tr '\n' ' '; git -C "$REPO" config --get-regexp 'devbrew\.worktree\..*\.purpose'); }
+for how in gone link broken; do
+  C=$(cd "$REPO" && "$WT" create-codex HEAD dropreg12345 0a1b2c3d)
+  assert_contains "$(names)" "devbrew.worktree.qg-codex-dropreg1-0a1b2c3d.purpose" "[$how] 지우기 전에는 등록과 주인 기록이 있다"
+  case "$how" in
+    gone) rm -rf "$C" ;;
+    link) rm -rf "$C"; ln -s "$AWAY" "$C" ;;
+    broken) echo "gitdir: /없는/곳" > "$C/.git" ;;   # git 은 지우지 못하고 rm 이 지운다
+  esac
+  (cd "$REPO" && "$WT" remove "$C" 2>/dev/null); assert_eq "$?" "0" "[$how] remove rc 0"
+  assert_eq "$(names)" "other " "[$how] 자기 등록과 주인 기록만 지운다"
+done
+[ -d "$AWAY/moved" ] && ok "링크 대상은 그대로다" || no "링크 대상을 지웠다"
+git -C "$REPO" worktree add -q "$REPO/.claude/worktrees/qg-base-dropheld" -b held 2>/dev/null; mv "$REPO/.claude/worktrees/qg-base-dropheld" "$AWAY/held"
+(cd "$REPO" && "$WT" remove "$REPO/.claude/worktrees/qg-base-dropheld" 2>/dev/null); assert_eq "$?:$(names)" "2:other qg-base-dropheld " "브랜치를 쥔 등록은 남기고 알린다"
+rm -rf "$REPO" "$AWAY"
+
 echo "[post_checkout_hook_failure_leaves_no_copy]"
 # git 은 파일을 다 쓴 뒤 post-checkout 훅을 돌리고, 훅이 실패하면 rc 만 실패로 내고 worktree 는 남긴다
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
