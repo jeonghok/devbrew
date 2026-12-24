@@ -51,11 +51,12 @@ MERGE_INTENT = ("과제 파일 %s 의 %s 칸을 merge 커밋 %s 안에서 손으
 MERGE_RULES = "(merge 커밋 안의 손 고침 포함)"
 REVERTED = ("지킬 파일 %s 를 커밋 %s 가 건드렸으나 끝에 남은 변경이 없다(마지막으로 건드린 커밋 %s) — 받았다")
 FIELD_REVERTED = ("과제 파일 %s 의 %s 칸을 커밋 %s 가 고쳤으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 %s) — 받았다")
+FIELD_UNPLACED = "과제 파일 %s 의 %s 칸을 고친 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — %s) — 받았다"
 FIELD_DECIDED = "과제 파일 %s 의 %s 칸을 커밋 %s 가 같은 커밋의 `결정` 줄과 함께 고쳤다(재분해 뒤 손 고침) — 받았다"
 RECORD_REVERTED = ("과제 파일 %s 의 결정 기록 앞 줄을 커밋 %s 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 %s) — 받았다")
 RECORD_UNPLACED = ("과제 파일 %s 의 결정 기록 앞 줄을 바꾸거나 지운 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — %s) — 받았다")
 PAST_MANY = "합친 자리(merge-base)가 여럿인 커밋을 지났다"   # RECORD_UNPLACED 의 까닭 둘
-PAST_UNREAD = "과제 파일을 읽지 못한 커밋을 지났다"
+PAST_UNREAD = "과제 파일을 읽지 못한 커밋을 지났다"   # FIELD_UNPLACED 의 까닭이기도 하다
 
 NO_BASE = "기본 브랜치와 합친 자리(merge-base)를 읽지 못해 지킬 파일 셋을 세지 못했다"
 UNREAD = "지킬 파일 셋을 세지 못했다 — 읽지 못한 것: %s"
@@ -236,6 +237,14 @@ class _Versions:
             self.gone[rev] = self.at(rev) is None and self.git.absent(rev, self.path)
         return self.gone[rev]
 
+    def missing(self, rev: str) -> bool:
+        """lacks 와 같은 물음 — 판정이 정해진 뒤 알림만 가르는 자리에서 쓴다. 못 읽은 것을 판정(검사 불가)으로 옮기지 않게
+        이 물음이 남긴 git 실패를 걷는다. lacks 는 답을 남겨 두어 뒤의 물음이 실패를 남기지 못하게 하므로 쓰지 않는다."""
+        known = len(self.git.failures)
+        gone = self.at(rev) is None and self.git.absent(rev, self.path)
+        del self.git.failures[known:]
+        return gone
+
     def carried(self, rev: str, parents: dict):
         """그 커밋의 판 — 과제 파일이 없는 자기 커밋이면 지우기 직전 판(§8.2), 정하지 못하면 None. merge 는 파일이 없는
         부모들로만 거슬러 가고, 파일이 있던 적 없는 갈래를 뺀 나머지가 모두 같은 판에 닿을 때만 그 판이다 — merge 자신이
@@ -266,10 +275,31 @@ class _Versions:
         got = self.carried(rev, parents)
         return None if got is None else got[0][name]
 
-    def changed(self, commit: str, name: str, parents: list) -> bool:
-        """그 커밋이 그 칸을 고쳤나 — merge 는 부모 어느 쪽과도 다를 때만 고친 것이다."""
+    def inherited(self, rows: list) -> dict:
+        """과제 파일을 건드렸고 읽힌(없다고 확인된 것도 읽힌 것이다) 자기 커밋 → 부모들에게서 이어받은 것 — (견줄 판들, 읽지
+        못한 판을 지났나). 읽지 못한 커밋은 싣지 않고, 과제 파일을 건드리지 않은 커밋처럼 부모들의 판을 자식에게 그대로 잇는다.
+        자기 커밋 밖의 읽지 못한 판은 이을 판을 모른다."""
+        got, left = {}, {}   # 커밋이 이어받은 것 · 커밋이 자식에게 잇는 것
+        for c, names, ps in reversed(rows):   # 부모가 늘 앞이다
+            for p in ps:
+                if p not in left:   # 자기 커밋 밖
+                    left[p] = ({p}, False) if self.at(p) is not None or self.missing(p) else (set(), True)
+            came = set().union(*(left[p][0] for p in ps)), any(left[p][1] for p in ps)
+            if len(ps) == 1 and self.path not in names:
+                left[c] = came
+            elif self.at(c) is not None or self.missing(c):
+                got[c], left[c] = came, ({c}, False)
+            else:
+                left[c] = came[0], True
+        return got
+
+    def changed(self, commit: str, name: str, came: tuple) -> bool:
+        """그 커밋이 그 칸을 고쳤나 — 이어받은 판(inherited 의 한 값) 어느 것과도 다를 때만 고친 것이다(merge 의 부모들도 같다)."""
+        past, unread = came
+        if unread and not past and self.at(commit) is not None:
+            return False   # 견줄 판을 하나도 모른다 — 달라졌다고 말하지 않는다
         now = self.field(commit, name)
-        return not parents or all(now != self.field(p, name) for p in parents)
+        return all(now != self.field(p, name) for p in past)
 
     def undecided(self, commit: str, parents: list, tip_record: list, pmap: dict) -> Optional[tuple]:
         """그 커밋이 결정 기록 끝에 받을 수 있는 `- 결정 · ` 줄을 덧붙였고 그 줄이 끝 판에도 있으면 None, 아니면 어긋난 까닭 —
@@ -408,10 +438,7 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
             bad[c], skipped = was_bad, True
             continue
         got = versions.at(c)   # 과제 파일이 없는 판은 기록이 빈 것으로 센다
-        known = len(git.failures)
-        gone = got is None and git.absent(c, path)
-        del git.failures[known:]   # 여기는 판정이 정해진 뒤 알림만 가르는 자리다 — 못 읽은 것을 판정(검사 불가)으로 옮기지 않는다. lacks 는 답을 남겨 두어 뒤의 물음이 실패를 남기지 못하게 하므로 쓰지 않는다
-        if got is None and not gone:
+        if got is None and not versions.missing(c):
             bad[c] = was_bad   # 칸으로 가르지 못했거나 읽지 못한 판은 세지 않고 부모를 잇는다
             unread.add(c)
             continue
@@ -474,10 +501,14 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
     if len(mains) < 2:
         _own_record(git, main, tip, versions, rows, parents, creator, was[1], out)
     own = {commit for commit, _names, _ps in rows} - {start}
+    came = versions.inherited(rows)
     for name in FIELDS:
         if now[0][name] == was[0][name]:
-            hits = [c for c in mine if versions.changed(c, name, parents[c])]
-            if hits:
+            hits = [c for c in mine if c in came and versions.changed(c, name, came[c])]
+            # 읽지 못한 판 바로 뒤에서 달라졌으면 그 판과 이 커밋 가운데 어느 쪽이 고쳤는지 모른다 — 과제 파일을 지운 커밋은 스스로 지운 것이라 분명하다
+            if any(came[c][1] and versions.at(c) is not None for c in hits):
+                out.notes.append(FIELD_UNPLACED % (path, name, PAST_UNREAD))
+            elif hits:
                 out.notes.append(FIELD_REVERTED % (path, name, _short(hits[-1]), _short(hits[0])))
             continue
         hand, made, lost = versions.producers(tip, name, own, parents)

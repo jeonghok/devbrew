@@ -1091,6 +1091,14 @@ nb() { g checkout -q -b "v/n-$1" "${2:-$P0}"; }   # nb <이름> [바탕] — 바
 nc() { g commit -qm "$1"; }
 nm() { g merge -q --no-ff --no-commit main > /dev/null 2>&1; rset "$@" && g commit -qm "merge — 결정 기록을 손으로 풂"; }   # nm <줄…> — 기본 브랜치를 합치며 기록을 그 줄들로 푼다
 took() { assert_eq "$(gd "n-$1")" "받음" "AC39: $2 — 받음"; }   # took <이름> <라벨>
+field_notes() { grep '^알림 · .* 칸을 ' "$T/gd.txt"; }   # 마지막 gd 의 칸 알림 줄 전부 — 아래 두 문구를 모두 잡는다
+back_by() {  # back_by <고친 커밋> <되돌린 커밋> <칸…> — 그 칸들의 되돌림 알림 줄(커밋을 댄다)
+  local x="${1:0:8}" y="${2:0:8}" name; shift 2
+  for name; do echo "알림 · 과제 파일 $I1 의 $name 칸을 커밋 $x 가 고쳤으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 $y) — 받았다"; done
+}
+back_past() {  # back_past <칸…> — 그 칸들의 되돌림 알림 줄(어느 커밋인지 정하지 못했다)
+  local name; for name; do echo "알림 · 과제 파일 $I1 의 $name 칸을 고친 커밋이 있었으나 끝에 남은 변경이 없다(어느 커밋인지는 정하지 못했다 — 과제 파일을 읽지 못한 커밋을 지났다) — 받았다"; done
+}
 refused() {  # refused <이름> <라벨> <사유의 말>
   assert_eq "$(gd "n-$1")" "거절" "AC39: $2 — 거절"
   assert_contains "$(cat "$T/gd.txt")" "$3" "AC39: $2 — 사유가 그 줄을 댄다"
@@ -1158,6 +1166,7 @@ refused two-bad-swap "갈라진 자리가 둘 — 부모 차례를 바꿔도 뒤
 # 과제 파일을 지웠다 글자 그대로 되살림 — 갈라진 자리의 줄을 지웠다 되돌린 것이라 받고 지금처럼 알린다
 nb f-gone "$P0" && g rm -q -- "$I1" && nc "과제 파일 지움" && GX="$(g rev-parse HEAD)" && g checkout -q HEAD~1 -- "$I1" && nc "되살림" && GY="$(g rev-parse HEAD)"; took f-gone "갈라진 자리에 기록이 있는 과제 파일을 지웠다 글자 그대로 되살림"
 assert_contains "$(cat "$T/gd.txt")" "결정 기록 앞 줄을 커밋 ${GX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${GY:0:8})" "AC39: 과제 파일을 지웠다 되살림 — 지운 커밋과 되살린 커밋이 알림 줄로 나온다"
+assert_eq "$(field_notes)" "$(back_by "$GX" "$GY" "머리" "목표" "지시 원문" "하지 않을 것")" "AC49: 과제 파일을 지웠다 글자 그대로 되살림 — 네 칸의 알림이 지운 커밋과 되살린 커밋을 댄다"
 # 갈라진 자리에 과제 파일이 없고 기본 브랜치가 그 뒤에 만든 과제 — 갈라진 자리의 기록은 없고 기본 브랜치 쪽 판의 줄만 지킨다
 I7="$TM/jobs/E7/INTENT.md"
 g checkout -q main && mkdir -p "$W/$TM/jobs/E7" && g show "$P0:$I1" > "$W/$I7" && g add -- "$I7" && nc "기본 브랜치 — 뒤에 생긴 과제 E7" && push_main && P3="$(g rev-parse HEAD)" || no "기본 브랜치 쪽 판 P3 을 만들지 못했다"
@@ -1179,6 +1188,7 @@ nb u-head "$P0" && crack && nc "다른 칸 머리를 깨뜨림" && HX="$(g rev-p
 assert_eq "$(splits "$HX")$(splits v/n-u-head)" "못 읽음읽음" "픽스처: u-head — 가운데 커밋의 과제 파일은 칸으로 갈리지 않고 끝 판은 갈린다"
 took u-head "다른 칸의 머리를 깨뜨렸다 되돌림"
 assert_eq "$(record_note)" "" "AC47: 다른 칸의 머리를 깨뜨렸다 되돌림 — 결정 기록의 되돌림 알림이 없다"
+assert_eq "$(field_notes)" "" "AC49: 한 칸의 머리를 깨뜨리고 무관한 커밋 뒤에 되돌림 — 칸 알림이 하나도 없다"
 nb u-both v/n-u-head && rset "$FA 고침" "$FB" && nc "고침" && FX="$(g rev-parse HEAD)" && rset "$FA" "$FB" && nc "되돌림" && FY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-both 를 만들지 못했다"
 took u-both "머리를 깨뜨렸다 되돌린 뒤 갈라진 자리 줄을 고쳤다 되돌림"
 assert_contains "$(record_note)" "결정 기록 앞 줄을 커밋 ${FX:0:8} 가 바꾸거나 지웠으나 끝에 남은 변경이 없다(마지막으로 고친 커밋 ${FY:0:8})" "AC47: 같은 이력에서 결정 줄을 실제로 고쳤다 되돌림 — 고친 커밋과 되돌린 커밋을 댄다"
@@ -1200,6 +1210,46 @@ rm -f -- "$LR/.git/objects/${LO:0:2}/${LO:2}" || no "픽스처: u-lost 의 가�
 assert_eq "$(git -C "$LR" cat-file -e "$LX:$I1" > /dev/null 2>&1; echo $?) $(W="$LR" splits "$LX") $(W="$LR" splits "$LY")" "1 못 읽음 읽음" "픽스처: u-lost — 가운데 커밋의 과제 파일 객체만 읽지 못하고 끝 판은 읽는다"
 assert_eq "$(W="$LR" GMAIN="$P0" gd n-u-lost)" "받음" "AC47: 가운데 커밋의 과제 파일 객체를 읽지 못함 — 판정은 받음 그대로다"
 assert_eq "$(record_note)" "" "AC47: 가운데 커밋의 과제 파일 객체를 읽지 못함 — 결정 기록의 되돌림 알림이 없다"
+assert_eq "$(field_notes)" "" "AC49: 가운데 커밋의 과제 파일 객체를 읽지 못함 — 칸 알림이 하나도 없다"
+# 칸의 되돌림 알림(AC49) — 읽지 못한 커밋은 칸을 고친 커밋으로 세지 않고, 그 커밋을 사이에 두고 달라진 칸은 번호를 대지 않는다
+goal() { goal_to E1 "잠깐 고친 목표"; }; orig() { g checkout -q "$P0" -- "$I1"; }; other() { put "docs/$1.txt" "다른 일" && nc "무관한 커밋"; }   # other <이름>
+nb u-goal v/n-u-head && goal && nc "목표 고침" && FX="$(g rev-parse HEAD)" && orig && nc "되돌림" && FY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-goal 을 만들지 못했다"
+took u-goal "머리를 깨뜨렸다 되돌린 뒤 목표를 고쳤다 되돌림"
+assert_eq "$(field_notes)" "$(back_by "$FX" "$FY" "목표")" "AC49: 같은 이력에서 목표를 실제로 고쳤다 되돌림 — 목표 칸 알림 하나만 두 커밋을 댄다"
+nb u-past "$P0" && goal && nc "목표 고침" && FX="$(g rev-parse HEAD)" && crack && nc "머리를 깨뜨림" && other past && mend && nc "머리만 되돌림" && orig && nc "목표를 되돌림" && FY="$(g rev-parse HEAD)" \
+  || no "변이 브랜치 n-u-past 를 만들지 못했다"
+took u-past "목표를 고친 뒤 머리를 깨뜨렸다 되돌리고 목표를 되돌림"
+assert_eq "$(field_notes)" "$(back_by "$FX" "$FY" "목표")" "AC49: 읽지 못한 커밋을 지나도 목표가 그대로 이어짐 — 고친 커밋과 되돌린 커밋을 댄다"
+nb u-goal-blur "$P0" && crack && goal && nc "머리를 깨뜨리며 목표도 고침" && mend && nc "머리만 되돌림" && orig && nc "목표를 되돌림" || no "변이 브랜치 n-u-goal-blur 를 만들지 못했다"
+took u-goal-blur "머리를 깨뜨린 커밋이 목표도 고치고 뒤에 저마다 되돌림"
+assert_eq "$(field_notes)" "$(back_past "목표")" "AC49: 읽지 못한 커밋을 사이에 두고 목표가 달라짐 — 목표 칸 알림 하나만 번호 없이 까닭을 말한다"
+nb u-goal-gap "$P0" && crack && goal && nc "머리를 깨뜨리며 목표도 고침" && other gap2 && mend && nc "머리만 되돌림" && orig && nc "목표를 되돌림" || no "변이 브랜치 n-u-goal-gap 을 만들지 못했다"
+took u-goal-gap "머리를 깨뜨린 커밋이 목표도 고치고 무관한 커밋 뒤에 저마다 되돌림"
+assert_eq "$(field_notes)" "$(back_past "목표")" "AC49: 읽지 못한 커밋 뒤에 무관한 커밋이 끼어도 번호 없이 까닭을 말한다"
+nb u-gone "$P0" && crack && nc "머리를 깨뜨림" && g rm -q -- "$I1" && nc "과제 파일 지움" && FX="$(g rev-parse HEAD)" && orig && nc "되살림" && FY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-gone 을 만들지 못했다"
+took u-gone "머리를 깨뜨린 뒤 과제 파일을 지웠다 되살림"
+assert_eq "$(field_notes)" "$(back_by "$FX" "$FY" "머리" "목표" "지시 원문" "하지 않을 것")" "AC49: 읽지 못한 커밋 뒤에 과제 파일을 지움 — 지운 커밋은 분명하므로 번호를 댄다"
+# merge 가 낀 이력 — 옆 갈래 u-side-x 는 머리만 깨뜨렸고, 합치는 쪽이 자기 판을 고른다
+nb u-side-x "$P0" && crack && nc "옆 갈래 — 머리를 깨뜨림" && nb u-side "$P0" && other side && g merge -q -s ours --no-edit v/n-u-side-x || no "변이 브랜치 n-u-side 를 만들지 못했다"
+took u-side "옆 갈래에서 머리를 깨뜨리고 merge 가 다른 쪽 판을 고름"
+assert_eq "$(field_notes)" "" "AC49: 옆 갈래에서 머리를 깨뜨리고 merge 가 다른 쪽 판을 고름 — 칸 알림이 하나도 없다"
+nb u-side-goal "$P0" && goal && nc "목표 고침" && FX="$(g rev-parse HEAD)" && g merge -q -s ours --no-edit v/n-u-side-x && orig && nc "되돌림" && FY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-side-goal 을 만들지 못했다"
+took u-side-goal "목표를 고친 뒤 머리가 깨진 옆 갈래를 합치고 되돌림"
+assert_eq "$(field_notes)" "$(back_by "$FX" "$FY" "목표")" "AC49: 목표를 고친 뒤 옆 갈래를 합치고 되돌림 — 고친 커밋과 되돌린 커밋이 서로 다른 번호로 나온다"
+# 머리가 깨진 것이 merge 자신이면 두 부모의 값을 모두 잇는다 — 옆 갈래에서 고친 목표가 이어진 것은 새로 고친 것이 아니다
+nb u-fold-x "$P0" && goal && nc "옆 갈래 — 목표 고침" && FX="$(g rev-parse HEAD)" && nb u-fold "$P0" && other fold && g merge -q --no-ff --no-commit v/n-u-fold-x > /dev/null 2>&1 && crack && nc "merge — 머리를 깨뜨림" \
+  && mend && nc "머리만 되돌림" && orig && nc "목표를 되돌림" && FY="$(g rev-parse HEAD)" || no "변이 브랜치 n-u-fold 를 만들지 못했다"
+took u-fold "옆 갈래의 목표를 합친 merge 가 머리를 깨뜨리고 뒤에 저마다 되돌림"
+assert_eq "$(field_notes)" "$(back_by "$FX" "$FY" "목표")" "AC49: 읽지 못한 merge 는 두 부모의 값을 모두 잇는다 — 옆 갈래에서 고친 커밋과 되돌린 커밋을 댄다"
+# 읽지 못한 부모가 기본 브랜치의 커밋이면 이어받을 값을 모른다 — merge 의 목표가 다른 부모와 다르면 어디서 왔는지 정하지 못한다
+nb u-outer-main "$P0" && crack && nc "기본 브랜치 — 머리를 깨뜨림" && FX="$(g rev-parse HEAD)" && mend && nc "기본 브랜치 — 머리를 되돌림" \
+  && nb u-outer "$P0" && other outer && g merge -q --no-ff --no-commit "$FX" > /dev/null 2>&1 && mend && goal && nc "merge — 머리를 되돌리며 목표를 고침" && g merge -q --no-ff --no-edit v/n-u-outer-main > /dev/null 2>&1 && orig && nc "목표를 되돌림" \
+  || no "변이 브랜치 n-u-outer 를 만들지 못했다"
+assert_eq "$(GMAIN=v/n-u-outer-main gd n-u-outer)" "받음" "AC49: 머리가 깨진 기본 브랜치 커밋을 합치며 고친 목표를 되돌림 — 받음"
+assert_eq "$(field_notes)" "$(back_past "목표")" "AC49: 자기 커밋 밖의 읽지 못한 부모 — 목표 칸 알림이 번호 없이 까닭을 말한다"
+nb u-outer-fork "$FX" && mend && nc "머리를 되돌림" && g merge -q --no-ff --no-edit v/n-u-outer-main > /dev/null 2>&1 || no "변이 브랜치 n-u-outer-fork 를 만들지 못했다"
+assert_eq "$(GMAIN=v/n-u-outer-main gd n-u-outer-fork)" "검사 불가" "AC49: 머리가 깨진 기본 브랜치 커밋에서 가른 브랜치 — 검사 불가"
+assert_eq "$(field_notes)" "" "AC49: 읽지 못한 부모뿐이라 견줄 판이 없음 — 칸을 고쳤다고 말하지 않는다"
 # 합친 자리가 둘이고 그 하나에만 과제 파일이 있다 — 파일이 없는 자리가 뽑혀도 지웠다 다시 더한 커밋을 기준으로 삼지 않는다
 for late in "과제 쪽" "기본 브랜치 쪽"; do
   if [ "$late" = "과제 쪽" ]; then k=a; da="2030-03-01T00:00:20Z"; db="2030-03-01T00:00:10Z"; else k=b; da="2030-03-01T00:00:10Z"; db="2030-03-01T00:00:20Z"; fi
