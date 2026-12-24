@@ -110,24 +110,18 @@ b1_block="$(awk '/^#### B-1/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
 # → "#### B-2" 블록으로 스코프한다.
 # 라벨은 grep -qE가 아니라 **grep -qF**로 잡는다: 한국어 조사와 마크다운 백틱이 정규식
 # 경계를 조용히 깨뜨린 전례가 이 파일 안에 이미 있다(아래 강등 프로즈 락 주석 참조).
-# 헤더-satisfiable 회피: B-2 헤더에 `AskUserQuestion`이 있으므로 여는 괄호까지 요구한다.
+# 헤더-satisfiable 회피: B-2 헤더에 `AskUserQuestion`이 있으므로 도구 이름 뒤의 동작까지 요구한다.
 b2_block="$(awk '/^#### B-2/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
-{ [[ -n "$b2_block" ]] && grep -qF 'AskUserQuestion(' <<<"$b2_block"; } \
-  && ok "AC20: Step B proceed 게이트가 AskUserQuestion 호출 (B-2 스코프)" \
-  || no "AC20: B-2 블록에 AskUserQuestion( 호출이 없다"
-grep -qF '{label: "확정하고 이어서 brainstorming"' <<<"$b2_block" \
-  && ok "AC5: 첫 선택지 라벨 (확정하고 이어서 brainstorming, B-2 스코프)" \
-  || no "AC5: 「확정하고 이어서 brainstorming」 라벨이 B-2 게이트에 없다"
-# 순서와 개수: 첫 선택지가 「확정하고 이어서 brainstorming」 이고 선택지는 셋이다 — 이어서 라벨이 둘째 자리로 밀려도 위 grep 은 통과한다.
-lab_first="$(grep -F '{label:' <<<"$b2_block" | head -1)"
-grep -qF '확정하고 이어서 brainstorming"' <<<"$lab_first" \
-  && ok "AC5: 「확정하고 이어서 brainstorming」 이 첫 선택지다 (B-2 스코프)" \
-  || no "AC5: 첫 선택지가 「확정하고 이어서 brainstorming」 이 아니다 (${lab_first:-없음})"
-assert_eq "$(grep -cF '{label:' <<<"$b2_block")" "3" "AC5: B-2 게이트의 선택지가 셋이다 (확정하고 이어서 · 확정 목록 수정 · brief만 종료)"
-grep -qF '{label: "확정하고 /compact 후' <<<"$b2_block" \
+{ [[ -n "$b2_block" ]] && grep -qF '`AskUserQuestion` 으로 묻고 하나를 고르게 합니다' <<<"$b2_block"; } \
+  && ok "AC20: Step B proceed 게이트가 AskUserQuestion 으로 묻는다 (B-2 스코프)" \
+  || no "AC20: B-2 블록이 AskUserQuestion 으로 묻지 않는다"
+grep -qF '「확정하고 이어서 brainstorming」 · 「확정 목록 수정」 · 「brief만 종료」 셋이고' <<<"$b2_block" \
+  && ok "AC5 · AC2 · AC20: B-2 게이트의 갈래 셋과 그 이름 (확정하고 이어서 brainstorming · 확정 목록 수정 · brief만 종료)" \
+  || no "AC5 · AC2 · AC20: B-2 게이트의 갈래 셋 이름이 없다"
+grep -qF '「확정하고 /compact 후' <<<"$b2_block" \
   && no "AC5: 옛 「확정하고 /compact 후 …」 라벨이 B-2 게이트에 남았다" \
   || ok "AC5: 옛 압축 라벨이 B-2 게이트에 없다 (양성 짝: 위 이어서 라벨)"
-grep -qF '{label: "확정하고 /new 후' <<<"$b2_block" \
+grep -qF '「확정하고 /new 후' <<<"$b2_block" \
   && no "AC5: 옛 「확정하고 /new 후 …」 라벨이 B-2 게이트에 남았다 — 「/new 후」 는 기타 칸이다" \
   || ok "AC5: 옛 /new 라벨이 B-2 게이트에 없다 (양성 짝: 위 이어서 라벨)"
 b3_block="$(awk '/^#### B-3/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
@@ -138,18 +132,12 @@ grep -qF -- '- **하나짜리 일 — 기타 칸 「/new 후」**: ' <<<"$b3_blo
 grep -qE -- '^- \*\*[①②]' <<<"$b3_block" \
   && no "AC5: B-3 에 옛 ①/② 번호 불릿이 남았다" \
   || ok "AC5: B-3 에 옛 ①/② 번호 불릿이 없다 (양성 짝: 위 두 불릿)"
-grep -F '{label:' <<<"$b2_block" | grep -qF '바로' \
+grep -F '갈래는 「확정하고 이어서 brainstorming」' <<<"$b2_block" | grep -qF '바로' \
   && no "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 남았다" \
   || ok "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 없다 (양성 짝: 위 라벨 단언)"
 grep -qF '두 줄 명령을 노출하지 *않고*' <<<"$b2_block" \
   && ok "Review Focus 4: brief 부재면 두 줄 명령을 노출하지 않는다 (B-2 스코프)" \
   || no "Review Focus 4: B-2 의 brief 부재 경로가 두 줄 명령 비노출을 말하지 않는다"
-grep -qF '{label: "확정 목록 수정"' <<<"$b2_block" \
-  && ok "AC2: 「확정 목록 수정」 라벨 (재제시, B-2 스코프)" \
-  || no "AC2: 「확정 목록 수정」 라벨이 B-2 게이트에 없다"
-grep -qF '{label: "brief만 종료"' <<<"$b2_block" \
-  && ok "AC20: 「brief만 종료」 라벨 (terminal, B-2 스코프)" \
-  || no "AC20: 「brief만 종료」 라벨이 B-2 게이트에 없다"
 # 다음 단계 줄 — B-3 표지 블록의 한 줄. 줄의 개수 · 모양은 test_next_session_command.sh 가 잰다.
 nsl_iv="$(awk -v m='**다음 단계 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$FIN")"
 [[ -n "$nsl_iv" ]] && ok "AC20: B-3 의 다음 단계 줄을 읽었다" || no "AC20: B-3 의 다음 단계 줄 표지 블록이 없다"
@@ -177,17 +165,14 @@ b0_block="$(awk '/^#### B-0/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
   && ! grep -qF '모든 항목을 잠정(provisional)으로 둔다' <<<"$b0_block"; } \
   && ok "AC12: 재제시 상한에 자동 강등이 없다 (양성 짝: 자동 강등은 없다)" \
   || no "AC12: 자동 강등 문면이 남았거나 부재 선언이 없다"
-# 재제시 상한 질문의 몸체 — 방아쇠 · AskUserQuestion 펜스 · 게이트 재제시 · handoff 부재.
-# teeth: 펜스 삭제 / 방아쇠 문구 삭제 / 「지금 목록으로 확정」 설명을 handoff 로 바꾸면 각각 RED.
+# 재제시 상한 질문의 몸체 — 방아쇠 · AskUserQuestion 으로 묻는 것 · 갈래 셋 · handoff 부재.
+# teeth: 묻는 문장 삭제 / 방아쇠 문구 삭제 / 갈래 문장 삭제 / 「지금 목록으로 확정」 설명을 handoff 로 바꾸면 각각 RED.
 cap_prose="$(awk '/^\*\*재제시 상한\*\*/{f=1} /^카운터는 프로즈/{f=0} f' <<<"$b0_block")"
-cap_fence="$(awk '/^```javascript/{buf="";inf=1;next} /^```/{if(inf&&buf ~ /header: "확정 목록"/){print buf};inf=0;next} inf{buf=buf $0 "\n"}' <<<"$cap_prose")"
 { grep -qF '2회에 닿은 뒤 다시 「확정 목록 수정」 을 고르면' <<<"$cap_prose" \
-  && grep -qF 'AskUserQuestion({ questions' <<<"$cap_fence" \
-  && grep -qF '{label: "계속 고친다(2번 더)"' <<<"$cap_fence" \
-  && grep -qF '{label: "지금 목록으로 확정"' <<<"$cap_fence" \
-  && grep -qF '{label: "brief 만 종료"' <<<"$cap_fence"; } \
-  && ok "AC12: 재제시 상한이 2회 뒤 「확정 목록 수정」 에서 AskUserQuestion 펜스로 세 선택을 묻는다" \
-  || no "AC12: 재제시 상한 방아쇠 문구 또는 AskUserQuestion 펜스가 없다"
+  && grep -qF '확정 목록을 두 번 고쳤다는 것을 알리며 어떻게 할지 `AskUserQuestion` 으로 묻습니다' <<<"$cap_prose" \
+  && grep -qF '「계속 고친다(2번 더)」 · 「지금 목록으로 확정」 · 「brief 만 종료」 가운데 하나를 고르게 하고' <<<"$cap_prose"; } \
+  && ok "AC12: 재제시 상한이 2회 뒤 「확정 목록 수정」 에서 AskUserQuestion 으로 세 선택을 묻는다" \
+  || no "AC12: 재제시 상한 방아쇠 문구 또는 세 선택을 묻는 문장이 없다"
 { ! grep -qF 'brainstorming' <<<"$cap_prose"; } \
   && ok "AC12: 재제시 상한 경로 문단에 brainstorming handoff 가 없다" \
   || no "AC12: 재제시 상한 경로 문단이 brainstorming 을 언급한다"
@@ -228,7 +213,7 @@ for w in 1 2; do
   if [[ -z "$win" ]]; then no "AC4(next-session): B-3 옵션 ${w} 창이 비었다 — 아래 단언이 공허하다"; continue; fi
   case "$w" in
     1) wl='「확정하고 이어서 brainstorming」'
-       lits=('다음 단계 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '«미커밋 — <사유>' '손으로 커밋할 파일 목록' '부르지 않고 사유 한 줄' 'polite stop') ;;
+       lits=('다음 단계 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '커밋하지 않았다는 것과 그 사유를 알린 채 부른다' '손으로 커밋할 파일 목록' '부르지 않고 사유' 'polite stop') ;;
     2) wl='기타 칸 「/new 후」'
        lits=('다음 단계 줄' '턴 종료(STOP)' '같은 턴에서 `brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거' '두 줄') ;;
   esac

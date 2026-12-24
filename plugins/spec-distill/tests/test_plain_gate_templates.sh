@@ -24,18 +24,13 @@ RB="$SD/skills/reviewing-brief/SKILL.md"
 FR="$SD/skills/intent-sync/SKILL.md"
 PG="$SD/references/proceed-gate.md"
 
-# ① 머리글 「Proceed」가 없다(spec-distill 어디에도).
-n="$(grep -rF -- 'header: "Proceed"' "$SD/skills" "$SD/references" | grep -c . || true)"
-assert_eq "$n" "0" "AC7: 게이트 머리글이 「Proceed」가 아니다"
-assert_file_grep "$FIN" 'header: "다음 단계"' "AC7 양의 짝: B-2 머리글이 「다음 단계」다"
-
-# ② B-2 질문 한 줄이 경고 목록 대신 경고 줄 하나와 「전문」 줄만 싣는다.
-QLINE="$(awk '/^#### B-2/{f=1} f && /^[[:space:]]*question:/{print; exit}' "$FIN")"
-[ -n "$QLINE" ] && ok "B-2 question 줄을 찾았다" || no "B-2 question 줄이 없다 — 아래 단언이 공허하다"
-assert_contains "$QLINE" '경고 줄 — 채널마다의 짧은 줄' "AC7: B-2 질문이 경고를 채널마다의 짧은 줄을 이은 한 줄로 싣는다"
-assert_contains "$QLINE" '전문: <경로>' "AC7: B-2 질문이 「전문」 줄 자리를 싣는다"
-assert_not_contains "$QLINE" 'degrade:' "AC7: B-2 질문이 degrade 줄 목록 자리를 싣지 않는다"
-assert_not_contains "$QLINE" '게이트 advisory:' "AC7: B-2 질문이 advisory 목록 자리를 싣지 않는다"
+# ② B-2 끝 질문이 함께 알리는 목록에 경고와 「전문」 줄이 있고 경고 목록 자리는 없다.
+ASKB2="$(awk '/^#### B-2/{s=1;next} s&&/^#### /{exit} s&&/함께 알립니다:/{f=1} f{print} f&&/^갈래는/{exit}' "$FIN")"
+[ -n "$ASKB2" ] && ok "B-2 끝 질문이 함께 알리는 목록을 찾았다" || no "B-2 끝 질문이 함께 알리는 목록이 없다 — 아래 단언이 공허하다"
+assert_contains "$ASKB2" '- 경고 — 채널마다의 짧은 줄' "AC7: B-2 끝 질문이 경고를 채널마다의 짧은 줄로 알린다"
+assert_contains "$ASKB2" '- 「전문」 줄' "AC7: B-2 끝 질문이 「전문」 줄을 알린다"
+assert_not_contains "$ASKB2" 'degrade:' "AC7: B-2 끝 질문이 degrade 줄 목록 자리를 싣지 않는다"
+assert_not_contains "$ASKB2" '게이트 advisory:' "AC7: B-2 끝 질문이 advisory 목록 자리를 싣지 않는다"
 
 # ③ 경고는 앞 글로 — 채택 skill 의 degrade 자리가 「게이트 앞 글」을 이름으로 댄다.
 for f in "$FIN" "$RS" "$RB" "$FR" "$PG"; do
@@ -78,8 +73,10 @@ print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Foc
 #    Ruling: 「늘어놓지 않」 단언은 옛 글자 그대로 — 무엇을(`advisory[]` 원문) 늘어놓지 않는지를 다른 테스트가 물지 않는다.
 for f in "$RS" "$RB" "$FIN"; do
   flat="$(tr '\n' ' ' < "$f" | tr -s ' ')"
-  assert_eq "$(printf '%s' "$flat" | grep -oF '짧은 줄을 이은 것이다' | wc -l | tr -d ' ')" "1" \
-    "Q9: $(basename "$(dirname "$f")") 가 질문의 경고 줄을 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것으로 정한다"
+  want='짧은 줄을 이은 것이다'
+  [ "$f" = "$FIN" ] && want='질문에서는 엔진의 상태 줄과 다른 채널의 짧은 줄을 알린다'
+  assert_eq "$(printf '%s' "$flat" | grep -oF -- "$want" | wc -l | tr -d ' ')" "1" \
+    "Q9: $(basename "$(dirname "$f")") 가 질문의 경고를 엔진의 상태 줄과 다른 채널의 짧은 줄로 정한다"
   assert_eq "$(printf '%s' "$flat" | grep -oF '`advisory[]` 원문을 다시 늘어놓지 않' | wc -l | tr -d ' ')" "1" \
     "Q9: $(basename "$(dirname "$f")") 가 앞 글에 advisory 원문을 다시 늘어놓지 않는다고 적는다"
 done
@@ -114,7 +111,8 @@ assert_eq "$(cnt "$F_FIN" "$PGREF")" "1" "I1: finishing B-2 가 정본의 본문
 # ⑪ 질문의 경고 줄은 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다.
 S2='렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)는 문서 리뷰 엔진 몫의 결론이다.'
 S3='질문의 경고 줄은 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다.'
-assert_eq "$(cnt "$F_FIN" "$S3 ${S2} 다른 채널에 경고가 있으면")" "1" "I2: finishing 이 이은 줄 문장 바로 뒤에 엔진 몫 문장을 둔다"
+S3F='질문에서는 엔진의 상태 줄과 다른 채널의 짧은 줄을 알린다 — 개수를 더하지 않는다.'
+assert_eq "$(cnt "$F_FIN" "$S3F ${S2} 다른 채널에 경고가 있으면")" "1" "I2: finishing 이 개수를 더하지 않는 문장 바로 뒤에 엔진 몫 문장을 둔다"
 assert_eq "$(cnt "$F_RB" "$S3 ${S2} 다른 채널에 경고가 있으면")" "1" "I2: reviewing-brief 가 이은 줄 문장 바로 뒤에 엔진 몫 문장을 둔다"
 assert_eq "$(cnt "$F_RS" "$S3")" "1" "I2: spec-review 가 이은 줄 문장을 한 번 둔다"
 for v in F_FIN F_RB F_RS; do
@@ -131,14 +129,14 @@ assert_eq "$(cd_all | grep -cF '검사 불가는 막지 않고 승인 질문의 
 assert_eq "$(cnt "$F_RS" '셋 다 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는')" "1" "구분: spec-review 승인 게이트의 「셋 다 비었을 때만」 구분"  # Ruling: 옛 문장 그대로 — 「남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」」 을 다른 테스트가 물지 않는다
 assert_eq "$(cnt "$F_RS" '남은 것은 있고 경고가 없으면 「경고 없음」, 남은 것도 경고도 없으면 「이상 없음」이 온다.')" "1" "구분: spec-review 가 첫 줄의 두 문구를 가른다"  # Ruling: 옛 문장 그대로 — 「남은 것은 있고 경고가 없으면 「경고 없음」」 을 다른 테스트가 물지 않는다
 assert_eq "$(cnt "$F_RB" '전부 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는')" "1" "구분: reviewing-brief 의 「전부 비었을 때만」 구분"  # Ruling: 옛 문장 그대로 — 「남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」」 을 다른 테스트가 물지 않는다
-assert_eq "$(cnt "$F_FIN" '남은 항목(위 2)도 없을 때만 「이상 없음」, 남은 항목이 있으면 「경고 없음」 한 줄이다.')" "1" "구분: finishing 목록 3 의 「없을 때만」 구분"  # Ruling: 옛 문장 그대로 — 「남은 항목(위 2)도 … 남은 항목이 있으면 「경고 없음」」 을 다른 테스트가 물지 않는다
+assert_eq "$(cnt "$F_FIN" '남은 항목(위 2)도 없을 때만 「이상 없음」, 남은 항목이 있으면 「경고 없음」 이다.')" "1" "구분: finishing 목록 3 의 「없을 때만」 구분"
 assert_eq "$(cnt "$F_PG" '채널을 다 읽었는데 경고가 없으면, 남은 항목도 없으면 「이상 없음」, 남은 항목이 있으면 「경고 없음」 한 줄이다 — 침묵과')" "1" "구분: 정본의 이상 없음/경고 없음 구분"  # Ruling: 옛 문장 그대로 — 「채널을 다 읽었는데 경고가 없으면」 을 다른 테스트가 물지 않는다
 assert_eq "$(cnt "$F_FR" '경고가 없을 때의 두 문구는 **채널을 실제로 읽었다는 주장**이라 읽지 않은 채 쓰지 않습니다.')" "1" "구분: intent-sync 이 경고 없을 때의 두 문구를 읽은 뒤에만 쓴다"
 
 # ⑬ 질문 본문의 규칙 — 라운드 게이트는 STEP8, 승인 게이트는 정본 한 곳과 그것을 가리키는 자리들(M5 · M7).
 assert_eq "$(cnt "$F_RD" "$STEP8")" "1" "질문 본문: F_RD 의 라운드 게이트 질문 규칙"
 assert_eq "$(cnt "$F_RS" "$PGREF")" "1" "질문 본문: spec-review 는 degrade 채널 끝 문단에서만 정본을 가리킨다"
-assert_eq "$(cnt "$F_FIN" '질문 본문에는 결정 하나와 경고 줄 · 「전문」 줄을 정본(`proceed-gate.md`)의 본문 규칙대로 싣습니다.')" "1" "질문 본문: finishing B-2"  # Ruling: 옛 문장 그대로 — 「질문 본문에는 … · 「전문」 줄을 정본(`proceed-gate.md`)의 본문 규칙대로」 을 다른 테스트가 물지 않는다
+assert_eq "$(cnt "$F_FIN" '질문에서는 결정 하나를 묻고 경고와 「전문」 줄을 정본(`proceed-gate.md`)의 본문 규칙대로 알립니다.')" "1" "질문 본문: finishing B-2"
 for v in F_RS F_RB F_FIN F_PG F_RD; do
   t="${!v}"
   assert_eq "$(printf '%s' "$t" | grep -oE '질문[^.]*한 줄씩|한 줄씩[^.]*질문' | wc -l | tr -d ' ')" "0" \
@@ -146,17 +144,16 @@ for v in F_RS F_RB F_FIN F_PG F_RD; do
 done
 
 # ⑭ finishing — degrade record 는 앞 글에 한 줄씩, 질문 본문은 정본의 규칙대로(M11).
-# Ruling: 옛 문장 그대로 — 「모든 … 씁니다. 질문 본문에는」 을 다른 테스트가 물지 않는다
-assert_eq "$(cnt "$F_FIN" '모든 degrade record 는 **게이트 앞 글**(위 목록 3)에 한 줄씩 씁니다. 질문 본문에는')" "1" \
+assert_eq "$(cnt "$F_FIN" '모든 degrade record 는 **게이트 앞 글**(위 목록 3)에서 알립니다. 질문에서는')" "1" \
   "finishing: degrade record 는 앞 글에 쓰고 질문 본문은 정본의 규칙을 따른다"
 assert_eq "$(cnt "$F_FIN" '옵션 description 에 싣지 않습니다')" "0" "finishing: 옵션 description 에 경고를 싣지 않는다는 옛 문장이 없다"
 
 # ⑭b finishing — 인터뷰 끝 게이트의 짧은 줄 출처(brief 원장 · 구조 검사 참고).
-for ph in '`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"`' '「구조 검사 참고 N개」'; do
+for ph in '`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"`' '빼고)은 그 수'; do
   assert_eq "$(cnt "$F_FIN" "$ph")" "1" "finishing: 짧은 줄 출처 ${ph}"
 done
 
-# ⑮ 읽지 못한 채널은 「알 수 없음 — <사유>」 한 줄(M3 · M4).
-assert_eq "$(cnt "$F_FIN" '읽지 못한 채널은 「알 수 없음 — <사유>」 로 따로 한 줄 쓴다.')" "1" "알 수 없음: finishing 목록 3"  # Ruling: 옛 문장 그대로 — 「읽지 못한 채널은 … 로 따로 한 줄 쓴다」 을 다른 테스트가 물지 않는다
+# ⑮ 읽지 못한 채널은 「알 수 없음 — <사유>」 로 알린다(M3 · M4).
+assert_eq "$(cnt "$F_FIN" '읽지 못한 채널은 「알 수 없음 — <사유>」 로 알린다.')" "1" "알 수 없음: finishing 목록 3"
 assert_eq "$(cnt "$F_PG" '읽지 못한 채널은 「알 수 없음 — <사유>」로 따로 쓴다.')" "1" "알 수 없음: 정본"  # Ruling: 옛 문장 그대로 — 「읽지 못한 채널은」 을 다른 테스트가 물지 않는다
 finish

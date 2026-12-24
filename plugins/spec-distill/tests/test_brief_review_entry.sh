@@ -215,8 +215,8 @@ grep -qF '# confirmed 0건 — 사용자가 전부 잠정으로 판단' "${CI_FI
 WB2="$(window '^#### B-2')"
 [[ -n "$WB2" ]] && ok "B-2 윈도우 존재" || no "B-2 윈도우 부재"
 grep -qF 'AskUserQuestion' <<<"$WB2" && ok "B-2 게이트 보존" || no "B-2 게이트 손실"
-n_opt="$(grep -cE '^\s*\{label:' <<<"$WB2" || true)"
-[[ "$n_opt" == "3" ]] && ok "B-2 3옵션 구조 (이어 가는 게이트, ${n_opt})" || no "B-2 옵션이 ${n_opt} 개 (구조 변경 — 선택지는 확정하고 이어서 · 확정 목록 수정 · brief만 종료 셋)"
+grep -qF '갈래는 「확정하고 이어서 brainstorming」 · 「확정 목록 수정」 · 「brief만 종료」 셋이고' <<<"$WB2" \
+  && ok "B-2 3갈래 구조 (이어 가는 게이트)" || no "B-2 갈래가 확정하고 이어서 · 확정 목록 수정 · brief만 종료 셋이 아니다"
 for tok in 'degrade'; do
   grep -qF "$tok" <<<"$WB2" && ok "B-2 절에 '$tok' 이 있다 (느슨한 substring, defense-in-depth)" || no "B-2에 '$tok' 부재"
 done
@@ -250,30 +250,10 @@ grep -qF '방향성 C4 항목' "${CI_FILES[@]}" \
   || ok "옛 산출물 「방향성 C4 항목」 없음"
 grep -qF '게이트 앞 글' "${CI_FILES[@]}" \
   && ok "degrade 가 게이트 앞 글에 쓰인다 (프로즈 서술)" || no "degrade 의 자리(게이트 앞 글) 명시 부재"
-# 위 두 체크는 어휘(prose가 "degrade"·"question 텍스트"를 언급하는지)만 본다 — §5.6/AC15가
-# 요구하는 실제 property는 *배치*(옵션 description이 아니라 question: 문자열 그 자체)다.
-# fix round 1 리뷰가 mutation으로 실증: 펜스 앞에 "question: 필드는 ... degrade record를
-# 담습니다" 같은 프로즈 aside를 얹으면(이 SKILL 자체가 coverage:/orchestration: 필드를 프로즈로
-# 설명하는 기존 관용구를 모방) 위 체크들이 계속 PASS — 그 aside는 펜스 밖에 있을 뿐이다.
-# load-bearing lock은 실제 AskUserQuestion 호출이 사는 ```javascript 펜스 내부만 지목하고,
-# 그 안에 question: 라인이 정확히 1개인지(중복 키로 가려질 수 없게)까지 확인한다.
-QFENCE="$(fence "$WB2" "javascript")"
-n_qline="$(grep -cE '^[[:space:]]*question:' <<<"$QFENCE" || true)"
-[[ "$n_qline" == "1" ]] \
-  && ok "B-2 AskUserQuestion 펜스 안에 question: 라인 정확히 1개 (load-bearing)" \
-  || no "B-2 AskUserQuestion 펜스 안 question: 라인이 ${n_qline}개 (중복 키로 가려질 위험)"
-QLINE="$(grep -E '^[[:space:]]*question:' <<<"$QFENCE" | head -1)"
-# 트레일링 "//" 코멘트는 문자열 리터럴 밖이라 실제 렌더가 아니다(fix round 3 Decoy 2) — 이를
-# 잘라낸 뒤에 검사해야 "죽은 // TODO 코멘트에 degrade가 적혀있을 뿐 실제 문자열엔 없다"는
-# 케이스를 놓치지 않는다. 반대로 진짜 렌더가 문자열 안에 있으면 트레일링 "//" 코멘트가
-# 나중에 붙어도(무해한 편집) false-fail 없이 계속 PASS다.
-QLINE_CODE="$(strip_trailing_linecomment "$QLINE")"
-grep -qF '경고 줄 — 채널마다의 짧은 줄' <<<"$QLINE_CODE" \
-  && ok "B-2 question: 라인이 경고를 채널마다의 짧은 줄을 이은 경고 줄로 싣는다 (placement, load-bearing)" \
-  || no "B-2 question: 라인(트레일링 // 코멘트 제외)에 「경고 줄 — 채널마다의 짧은 줄」 부재 — 경고 줄이 description 이나 죽은 // 코멘트로 옮겨 갔다"
-grep -qF 'degrade:' <<<"$QLINE_CODE" \
-  && no "B-2 question: 라인에 degrade 목록 자리가 남았다 — 목록은 게이트 앞 글로 갔다" \
-  || ok "B-2 question: 라인에 degrade 목록 자리 없음"
+# 위 두 체크는 어휘만 본다 — 끝 질문이 함께 알리는 목록에 경고가 있는지는 여기서 본다.
+grep -qF -- '- 경고 — 채널마다의 짧은 줄' <<<"$WB2" \
+  && ok "B-2 끝 질문이 함께 알리는 것에 채널마다의 경고가 있다 (load-bearing)" \
+  || no "B-2 끝 질문이 함께 알리는 것에 「- 경고 — 채널마다의 짧은 줄」 부재"
 grep -qE '「경고 없음」' "${CI_FILES[@]}" && grep -qE '「이상 없음」' "${CI_FILES[@]}" && ok "빈 배열도 명시(경고 없음 · 이상 없음)" || no "빈 배열 명시 부재"
 
 # --- P21 canonical 토큰 (checker와 producer가 같은 집합) --------------------
