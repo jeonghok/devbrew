@@ -421,6 +421,45 @@ C=$(cd "$REPO" && "$WT" create-codex "$sha" hookcopy1234 0a1b2c3d)
 assert_eq "$(ls -A "$C" | tr '\n' ' ')" ".git .gitignore " "codex 복사본에는 커밋된 것만 있다"
 rm -rf "$REPO"
 
+echo "[create-codex_with_inherited_git_variables]"
+# 부른 쪽이 GIT_DIR 따위를 내보냈어도(dotfiles 레포 · git 의 ! 별칭과 훅) 복사본에 하는 일이 사용자의 레포에 닿으면 안 된다.
+# 변수는 스크립트에만 준다. index 는 바이트까지 견준다
+seen() { git --no-optional-locks -C "$1" status --porcelain; cat "$1/a.txt" "$1/new.txt" "$1/loose.txt"; cksum < "$(git -C "$1" rev-parse --path-format=absolute --git-path index)"; }
+for kind in both dir index linked; do
+  mk_repo ignore; TOP=$(cd "$REPO" && pwd -P); SRC=$TOP
+  (cd "$TOP" && mkdir .codex && echo c > .codex/c && echo old > a.txt && git add -A && git commit -q -m old && echo newer > a.txt && git commit -q -am newer)
+  [ "$kind" != linked ] || { SRC="$TOP/user"; git -C "$TOP" worktree add -q "$SRC" -b user 2>/dev/null; git -C "$TOP" config devbrew.worktree.user.purpose mine; }
+  want=$(git -C "$SRC" rev-parse HEAD~1)
+  echo edited > "$SRC/a.txt"; echo staged > "$SRC/new.txt"; git -C "$SRC" add new.txt; echo loose > "$SRC/loose.txt"
+  gd=$(git -C "$SRC" rev-parse --absolute-git-dir)
+  case "$kind" in
+    both) set -- "GIT_DIR=$gd" "GIT_WORK_TREE=$SRC" ;;
+    dir|linked) set -- "GIT_DIR=$gd" ;;
+    index) set -- "GIT_INDEX_FILE=$gd/index" ;;
+  esac
+  before=$(seen "$SRC")
+  C=$(cd "$SRC" && env "$@" "$WT" create-codex "$want" gitenv123456 0a1b2c3d 2>"$ISO_HOME/err"); rc=$?
+  assert_eq "$rc:$C" "0:$SRC/.claude/worktrees/qg-codex-gitenv12-0a1b2c3d" "[$kind] 복사본을 만든다"
+  assert_eq "$(cat "$ISO_HOME/err")" "" "[$kind] 경고가 없다"
+  assert_eq "$(seen "$SRC")" "$before" "[$kind] 사용자의 상태 · index · 파일이 그대로다"
+  assert_eq "$(git -C "$C" rev-parse HEAD; cat "$C/a.txt"; ls "$C"; ls -d "$C/.codex" 2>/dev/null; git -C "$C" status --porcelain)" "$want
+old
+a.txt" "[$kind] 복사본은 시킨 커밋이고 .codex 만 빠졌다"
+  assert_eq "$(git -C "$TOP" config --get-regexp 'devbrew\.worktree\..*\.purpose' | sort)" "devbrew.worktree.qg-codex-gitenv12-0a1b2c3d.purpose qg-codex$([ "$kind" != linked ] || printf '\ndevbrew.worktree.user.purpose mine')" "[$kind] 주인 기록은 복사본의 이름에 적힌다"
+  (cd "$SRC" && env "$@" "$WT" remove "$C" 2>"$ISO_HOME/err"); assert_eq "$?:$(cat "$ISO_HOME/err")" "0:" "[$kind] 지운다"
+  assert_eq "$(ls -A "$SRC/.claude/worktrees"; seen "$SRC")" "$before" "[$kind] 지워도 사용자의 것은 그대로다"
+  assert_eq "$(git -C "$TOP" config --get-regexp 'devbrew\.worktree\..*\.purpose')" "$([ "$kind" != linked ] || echo 'devbrew.worktree.user.purpose mine')" "[$kind] 복사본의 주인 기록만 지운다"
+  rm -rf "$REPO"
+done
+# 변수가 없어도 복사본의 .git 이 사라지면 git 은 그 폴더를 품은 사용자의 레포로 풀린다 — 되돌리지 않고 멈춘다
+mk_repo ignore; (cd "$REPO" && echo a > a.txt && git add a.txt && git commit -q -m a && echo edited > a.txt); before=$(git -C "$REPO" status --porcelain; cat "$REPO/a.txt")
+SHIM_DIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$SHIM_DIR" ] && [ -d "$SHIM_DIR" ] || exit 1
+printf '#!/bin/bash\n"%s" "$@"; rc=$?\ncase "$*" in *"worktree add"*) for a in "$@"; do case "$a" in */qg-codex-*) rm -f "$a/.git"; : > "%s/cut" ;; esac; done ;; esac\nexit $rc\n' "$(command -v git)" "$SHIM_DIR" > "$SHIM_DIR/git"; chmod +x "$SHIM_DIR/git"
+(cd "$REPO" && PATH="$SHIM_DIR:$PATH" "$WT" create-codex HEAD gitenv123456 0a1b2c3d >/dev/null 2>&1); assert_eq "$?" "2" "git 이 복사본을 가리키지 않으면 rc 2"
+[ -e "$SHIM_DIR/cut" ] && ok "가짜 git 이 .git 을 지웠다" || no "가짜 git 이 끼어들지 않았다 — 아래가 공허하다"
+assert_eq "$(git -C "$REPO" status --porcelain; cat "$REPO/a.txt"; ls -A "$REPO/.claude/worktrees")" "$before" "사용자의 레포를 되돌리지 않는다"
+rm -rf "$REPO" "$SHIM_DIR"
+
 echo "[create-codex_from_sparse_checkout]"
 mk_repo ignore
 (cd "$REPO" && mkdir src other && echo a > src/a && echo b > other/lib && git add -A && git commit -q -m files && git sparse-checkout set src 2>/dev/null) || no "sparse 준비"

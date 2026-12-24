@@ -682,6 +682,32 @@ class Start(StartBase):
         self.assertTrue(Path(r.state["record"]).is_file())
         self.assertFalse(self.out.exists())
 
+    def test_inherited_git_variables_do_not_touch_the_users_repo(self):
+        # dotfiles 레포를 쓰는 셸이나 git 의 `!` 별칭 · 훅에서 부르면 이 변수들이 켜져 있다
+        store = self.repo / ".git"
+
+        def git(*words):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.repo), *words], check=True, stdout=subprocess.PIPE).stdout
+
+        def seen():
+            files = [p for p in self.repo.rglob("*") if p.is_file() and ".git" not in p.parts and ".claude" not in p.parts]
+            return git("--no-optional-locks", "status", "--porcelain", "a.txt", "new.txt"), (store / "index").read_bytes(), {p: p.read_bytes() for p in files}
+        self.put(self.repo / "a.txt", "둘째")
+        git("commit", "-qam", "y")
+        self.put(self.repo / "a.txt", "고치는 중")
+        self.put(self.repo / "new.txt", "새 파일")
+        git("add", "new.txt")
+        before = seen()
+        for given in (("GIT_DIR", "GIT_WORK_TREE"), ("GIT_DIR",), ("GIT_INDEX_FILE",)):
+            values = {"GIT_DIR": store, "GIT_WORK_TREE": self.repo, "GIT_INDEX_FILE": store / "index"}
+            with self.subTest(given), mock.patch.dict(os.environ, {name: str(values[name]) for name in given}):
+                r = self.start(commit="HEAD~1")
+                self.assertEqual(r.code, 0, r.err)
+                self.assertEqual((Path(r.state["copy"]) / "a.txt").read_text(encoding="utf-8"), "x")
+                self.assertEqual(seen(), before)
+                self.assert_closed("--now")
+                self.assertEqual((seen(), self.left()), (before, []))
+
     def test_what_the_user_set_reaches_codex(self):
         # 비밀 경로 · 끄는 스위치 · 프로필 · --link 가 띄우는 인자와 띄우기 전 확인에 실제로 들어간다
         secrets = [self.put(self.home / ".ssh/id").parent, self.codex_home / "auth.json", self.put(self.repo / "sub/.env")]

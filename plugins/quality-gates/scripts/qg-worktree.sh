@@ -32,6 +32,14 @@ set -u
 
 die() { echo "qg-worktree: $*" >&2; exit 2; }
 
+# 복사본에 하는 git 은 이것으로 부른다. `git -C` 는 부른 쪽이 내보낸 GIT_DIR · GIT_WORK_TREE · GIT_INDEX_FILE 을 이기지
+# 못해, 그대로 부르면 사용자의 레포에 닿는다(dotfiles 레포 · git 의 `!` 별칭과 훅). 원래 레포에 하는 git 은 그 변수를 그대로 쓴다.
+without_repo_env() (   # <명령...>
+  vars=$(git rev-parse --local-env-vars) && [[ -n "$vars" ]] || die "git 의 환경 변수 이름을 묻지 못했다"
+  unset $vars
+  "$@"
+)
+
 # 경로의 물리 경로 — 마지막 성분은 풀지 않는다(링크는 링크로 남는다). 부모가 없으면 받은 그대로.
 phys_path() {   # <path>
   local d b
@@ -92,9 +100,9 @@ sid_short_of() {   # <session-id>
 # 경고에는 표준 오류의 마지막 빈 줄 아닌 줄을 싣는다 — traceback · argparse 오류는 사유가 끝 줄에 있다.
 ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이름>]
   local verb="$1" wt="$2" extra="${3:-}" err top
-  local -a args
+  local -a args run=(python3 -I -X utf8 "$(dirname "${BASH_SOURCE[0]}")/workspace.py")
   if [[ "$verb" == own ]]; then
-    args=(own --worktree "$wt" --purpose "$extra")
+    args=(own --worktree "$wt" --purpose "$extra"); run=(without_repo_env "${run[@]}")
   else
     top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""   # 지운 뒤에도 레포를 찾게 레포를 준다
     if [[ -n "$extra" && -n "$top" ]]; then
@@ -104,7 +112,7 @@ ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이�
       [[ -n "$top" ]] && args+=(--repo "$top")
     fi
   fi
-  err=$(python3 -I -X utf8 "$(dirname "${BASH_SOURCE[0]}")/workspace.py" "${args[@]}" 2>&1 >/dev/null) \
+  err=$("${run[@]}" "${args[@]}" 2>&1 >/dev/null) \
     || echo "qg-worktree: 주인 기록을 $([[ "$verb" == own ]] && echo 남기지 || echo 지우지) 못했다 — 계속한다: $(printf '%s\n' "$err" | sed '/^[[:space:]]*$/d' | tail -1)" >&2
   return 0
 }
@@ -114,7 +122,7 @@ ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이�
 ws_admin_name() {   # <worktree>
   local want out gd cm top
   want=$(cd "$1" 2>/dev/null && pwd -P) || return 1
-  out=$(git -C "$want" rev-parse --path-format=absolute --git-dir --git-common-dir --show-toplevel 2>/dev/null) \
+  out=$(without_repo_env git -C "$want" rev-parse --path-format=absolute --git-dir --git-common-dir --show-toplevel 2>/dev/null) \
     || return 1
   { IFS= read -r gd; IFS= read -r cm; IFS= read -r top; } <<<"$out"
   gd=$(cd "$gd" 2>/dev/null && pwd -P) || return 1
@@ -159,8 +167,12 @@ clear_stale_copy() {   # <path> <expected-parent>
 add_worktree() {   # <path> <sha> <prefix>
   if [[ "$3" != codex ]]; then git worktree add --detach "$1" "$2"; return; fi
   local -a plain=(-c core.hooksPath=/dev/null -c core.sparseCheckout=false)
-  git "${plain[@]}" worktree add --detach --no-checkout "$1" "$2" \
-    && git -C "$1" "${plain[@]}" reset --hard --no-recurse-submodules
+  local top
+  git "${plain[@]}" worktree add --detach --no-checkout "$1" "$2" || return 1
+  # 복사본은 사용자의 레포 안에 있어, .git 파일이 없으면 git 이 그 레포로 푼다. 되돌리기 전에 복사본을 가리키는지 본다
+  top=$(without_repo_env git -C "$1" rev-parse --show-toplevel) || return 1
+  [[ "$top" -ef "$1" ]] || { echo "git 이 복사본이 아니라 다른 폴더를 가리킨다: $top" >&2; return 1; }
+  without_repo_env git -C "$1" "${plain[@]}" reset --hard --no-recurse-submodules
 }
 
 # 주어진 커밋에 detached 된 일회용 워크트리를 `<top>/.claude/worktrees/qg-<prefix>-<sid8>[-<실행 id>]` 에 만든다.
@@ -240,10 +252,16 @@ def fail(msg):
 
 
 def git(cwd, *args, stdin=b""):
-    r = subprocess.run(["git", "-C", cwd, "-c", "core.hooksPath=/dev/null", *args], input=stdin, capture_output=True)
+    env = {k: v for k, v in os.environ.items() if cwd != COPY or k not in REPO_VARS}   # 까닭은 without_repo_env 에
+    r = subprocess.run(["git", "-C", cwd, "-c", "core.hooksPath=/dev/null", *args], input=stdin, capture_output=True, env=env)
     if r.returncode != 0:
         fail(f"git {args[0]} 실패(rc={r.returncode}): {r.stderr.decode('utf-8', 'replace').strip()}")
     return [os.fsdecode(p) for p in r.stdout.split(b"\0") if p]
+
+
+REPO_VARS = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True).stdout.split()
+if not REPO_VARS:
+    fail("git 의 환경 변수 이름을 묻지 못했다")
 
 
 def planted(path):
