@@ -60,6 +60,19 @@ class ChangelogIntegrity(unittest.TestCase):
         got = self.run_with("# Changelog\n\n" + U + "## [1.0.2] — 2026-01-03\n\n- 넷\n\n" + V)
         self.assertEqual(got.returncode, 1, got.stdout)
 
+    def test_only_unreleased_says_there_is_no_version_section(self):
+        # 진짜 레포처럼 판 절이 있는 플러그인을 하나 더 둔다 — 없으면 전 코퍼스를 세는 확인도 함께 걸린다
+        write(self.repo, "plugins/q/.claude-plugin/plugin.json", '{"name":"q","version":"1.0.1"}\n')
+        write(self.repo, "plugins/q/CHANGELOG.md", "# Changelog\n\n" + V)
+        self.addCleanup(shutil.rmtree, os.path.join(self.repo, "plugins", "q"))
+        self.addCleanup(subprocess.run, ["git", "rm", "-r", "-q", "-f", "--cached", "plugins/q"],
+                        cwd=self.repo, env=self.env, check=True)
+        subprocess.run(["git", "add", "plugins/q"], cwd=self.repo, env=self.env, check=True)
+        got = self.run_with("# Changelog\n\n" + U)
+        self.assertEqual(got.returncode, 1, got.stdout)
+        self.assertIn("판 절이 하나도 없다", got.stdout)
+        self.assertNotIn("0개", got.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

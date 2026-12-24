@@ -58,7 +58,7 @@
 # 엄격한 쪽에 놓인다.
 #
 # ── 실제로 재는 것 (전부 2026-08-21 코퍼스에서 참으로 실측) ──────────────
-#  C1 v>=1.0.0 이면 CHANGELOG 필수, v<1.0.0 이면 없어도 된다 (CLAUDE.md).
+#  C1 v>=1.0.0 이면 CHANGELOG 필수, v<1.0.0 이면 없어도 된다 (docs/plugin-authoring.md).
 #  C2 맨 위 헤딩 버전 == plugin.json 버전. 맨 위의 `## [Unreleased]`(C6)는 버전 헤딩이 아니다.
 #  C3 헤딩 버전이 위에서 아래로 **순감소**.
 #  C4 헤딩 형식: `## [x.y.z] — <비어있지 않은 꼬리>` + 꼬리가 숫자로 시작하면
@@ -208,7 +208,7 @@ while IFS= read -r plug; do
     if [ -f "$cl" ]; then
       ok "C1: $plug v$ver (>=1.0.0) — CHANGELOG.md 있음"
     else
-      no "C1: $plug v$ver 는 1.0.0 이상인데 CHANGELOG.md 가 없다 (CLAUDE.md 필수 조항)"
+      no "C1: $plug v$ver 는 1.0.0 이상인데 CHANGELOG.md 가 없다 (docs/plugin-authoring.md 필수 조항)"
       continue
     fi
   else
@@ -239,7 +239,11 @@ while IFS= read -r plug; do
     [ -n "$h" ] && hn=$((hn + 1))
   done < <(printf '%s\n' "$headings")
   if [ "$hn" -lt 1 ]; then
-    no "C4: $cl — '## [' 헤딩을 0개 뽑았다 (파일은 있는데 추출이 아무것도 못 봤다 = 안 본 것)"
+    if [ "$unreleased_n" -ge 1 ]; then
+      no "C4: $cl — 판 절이 하나도 없다 ('## [Unreleased]' 만 있다)"
+    else
+      no "C4: $cl — '## [' 헤딩을 0개 뽑았다 (파일은 있는데 추출이 아무것도 못 봤다 = 안 본 것)"
+    fi
     continue
   fi
   heading_total=$((heading_total + hn))
