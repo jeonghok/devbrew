@@ -5,8 +5,11 @@
 명령줄:
   list --roadmap <레포 상대 경로> --epic <번호> [--worktree <경로>]   출처를 읽어 쓴 자리 표를 만들거나 새 줄만 더한다.
                                                        0 만듦 · 3 읽지 못한 출처가 있음(표는 만든다) 또는 표를 읽거나 쓰지 못함
+  check --roadmap … --epic … [--worktree …] [--spec <설계문서 — 작업 트리 기준 경로>]   출처를 다시 읽어 표에 없는 줄 · 빈 줄 ·
+                                                       틀린 처리를 낸다. `--spec` 이면 설계문서의 머리와 자리도 본다. 파일은 쓰지 않는다.
+                                                       0 통과 · 1 남음 · 3 표가 없거나 읽지 못함 또는 「직접 읽음」 이 없는 읽지 못한 출처
 
-종료 코드: 0 · 2 틀린 인자 · 3 읽거나 쓰지 못함. 꼴을 다루는 함수는 `user_words_model.py` 에 있다. 하신 말 파일은 파일에서도
+종료 코드: 0 · 1 남음(`check`) · 2 틀린 인자 · 3 읽거나 쓰지 못함. 꼴을 다루는 함수는 `user_words_model.py` 에 있다. 하신 말 파일은 파일에서도
 git 에서도 바이트로 읽는다 — 줄 끝이 바뀌면 열쇠가 맞지 않는다. 표는 커밋하는 파일이라 이 컴퓨터의 절대 경로를 적지 않는다.
 """
 from __future__ import annotations
@@ -416,26 +419,42 @@ def _write(top, rel: str, text: str) -> str:
     return "%s(%s)" % (path, "브랜치 " + out if rc == 0 else "브랜치 없음 — detached HEAD")
 
 
-def _old_table(place: Place) -> M.ParsedTable:
-    """적어 둔 표. 없으면 빈 표, 한 줄이라도 읽지 못하면 Fail(3) — 그 줄의 처리를 잃은 채 다시 쓰지 않는다."""
+def _old_table(place: Place) -> Optional[M.ParsedTable]:
+    """적어 둔 표. 없으면 None, 한 줄이라도 읽지 못하면 Fail(3) — 그 줄의 처리를 잃은 채 다시 쓰지 않는다."""
     data, why = _read_disk(place.top, place.table())
     if data is None and why is None:
-        return M.ParsedTable([], [], [])
+        return None
     text, why = _text(data) if data is not None else (None, why)
     old = M.parse_table(text) if text is not None else M.ParsedTable([], [], [why])
     if old.problems:
-        raise L.Fail(3, "표를 다 읽지 못해 고치지 않았다 — %s\n%s" % (
+        raise L.Fail(3, "표를 다 읽지 못해 멈췄다 — %s\n%s" % (
             place.top / place.table(), "\n".join("- " + p for p in old.problems)))
     return old
 
 
-def c_list(a) -> int:
+def _start(a) -> tuple:
+    """(자리, 상태 계산, 알림) — 원격을 받아 온 뒤에 읽는다."""
     top = _top(a.worktree)
     notices = _fetch(top)
     report = L._status(top, a.roadmap)
-    place = Place(top, report.get("roadmap") or a.roadmap, a.epic, report.get("layout"))
-    L._block(report, place.epic)
-    old = _old_table(place)
+    L._block(report, a.epic)
+    return Place(top, report.get("roadmap") or a.roadmap, a.epic, report.get("layout")), report, notices
+
+
+def _show(head: str, *lists) -> None:
+    print(head)
+    for title, lines in lists:
+        if lines:
+            print("\n".join([title + ":"] + ["- " + CB.visible(line) for line in lines]))
+
+
+def _unread_lines(unread: list) -> list:
+    return ["%s — %s%s" % (p, w, " · %s %s" % (M.READ_MARK, r) if r else "") for p, w, r in unread]
+
+
+def c_list(a) -> int:
+    place, report, notices = _start(a)
+    old = _old_table(place) or M.ParsedTable([], [], [])
     src = read_sources(place, report)
     unverified = {key for key, _item, _where in src.unverified}
     entries, held = M.hold_unconfirmed(old, M.merge_table(old, src.rows), unverified if src.keys_read else ())
@@ -445,7 +464,7 @@ def c_list(a) -> int:
     broken = M.parse_table(text).problems
     if broken:
         raise L.Fail(3, "만든 표를 되읽지 못해 쓰지 않았다\n" + "\n".join("- " + p for p in broken))
-    wrote = _write(top, place.table(), text)
+    wrote = _write(place.top, place.table(), text)
 
     fresh, had = M.fresh_rows(old, entries), {e.row.rid for e in old.entries if e.verdict}
     emptied = [rid for rid in fresh if rid in had]
@@ -461,15 +480,47 @@ def c_list(a) -> int:
         notices.append("열쇠 목록을 읽지 못해 하신 말인지 확인하지 못한 채 표에 그대로 둔 줄: " + " · ".join(unsure))
     if lost:
         notices.append("이번에 이 에픽의 말로 읽히지 않아 옛 표의 것을 그대로 둔 줄: " + " · ".join(lost))
-    print("[spec-distill] %s — 줄 %d개 · 새 줄 %d개 · 누가 더했는지 확인되지 않은 말 %d개 · 읽지 못한 출처 %d개"
-          % (place.epic, len(entries), len(fresh), len(src.unverified), len(unread)))
-    for title, lines in (("확인되지 않은 말", ["%s — %s" % (key, where) for key, _item, where in src.unverified]),
-                         ("읽지 못한 출처", ["%s — %s%s" % (p, w, " · %s %s" % (M.READ_MARK, r) if r else "") for p, w, r in unread]),
-                         ("로드맵에 없는 에픽에 남은 말", src.orphans), ("알림", notices)):
-        if lines:
-            print("\n".join([title + ":"] + ["- " + CB.visible(line) for line in lines]))
+    _show("[spec-distill] %s — 줄 %d개 · 새 줄 %d개 · 누가 더했는지 확인되지 않은 말 %d개 · 읽지 못한 출처 %d개"
+          % (place.epic, len(entries), len(fresh), len(src.unverified), len(unread)),
+          ("확인되지 않은 말", ["%s — %s" % (key, where) for key, _item, where in src.unverified]),
+          ("읽지 못한 출처", _unread_lines(unread)), ("로드맵에 없는 에픽에 남은 말", src.orphans), ("알림", notices))
     print("썼다 — " + wrote)
     return 3 if unread else 0
+
+
+def _spec_text(top, path: str) -> str:
+    path = Path(top, path)
+    if not path.is_file():
+        raise L.Fail(2, "--spec 파일이 없다: %s" % path)
+    try:
+        text, why = _text(path.read_bytes())
+    except OSError as exc:
+        text, why = None, exc.strerror or type(exc).__name__
+    if text is None:
+        raise L.Fail(3, "설계문서를 읽지 못했다 — %s: %s" % (path, why))
+    return text
+
+
+def c_check(a) -> int:
+    place, report, notices = _start(a)
+    spec = _spec_text(place.top, a.spec) if a.spec is not None else None
+    old = _old_table(place)
+    if old is None:
+        raise L.Fail(3, "표가 없어 확인하지 못했다 — %s" % (place.top / place.table()))
+    src = read_sources(place, report)
+    left = M.table_problems(old.entries, src.rows, [b["id"] for b in report["blocks"] if b["id"] != place.epic])
+    counts = ""
+    if spec is not None:
+        said = place.said() if os.path.lexists(str(place.top / place.said())) else M.NO_WORDS
+        more, outside = M.spec_problems(old.entries, spec, said, place.table())
+        left += more
+        counts = "".join(" · 「%s」 %d개" % pair for pair in outside)
+    unread = M.merge_unread(old.unread, src.unread)
+    read = sum(1 for _place, _why, record in unread if record)
+    _show("[spec-distill] %s — 표의 줄 %d개 · 남은 것 %d개 · 읽지 못한 출처 %d개 가운데 직접 읽은 것 %d개%s"
+          % (place.epic, len(old.entries), len(left), len(unread), read, counts),
+          ("남은 것", left), ("읽지 못한 출처", _unread_lines(unread)), ("알림", notices + src.notices))
+    return 3 if read < len(unread) else 1 if left else 0
 
 
 def main(argv=None) -> int:
@@ -477,11 +528,13 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="user_words.py", description="한 에픽에 관해 사용자가 이미 한 말")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("list")
-    p.add_argument("--roadmap", required=True)
-    p.add_argument("--epic", required=True)
-    p.add_argument("--worktree")
-    p.set_defaults(run=c_list)
+    for name, run in (("list", c_list), ("check", c_check)):
+        p = sub.add_parser(name)
+        p.add_argument("--roadmap", required=True)
+        p.add_argument("--epic", required=True)
+        p.add_argument("--worktree")
+        p.set_defaults(run=run)
+    p.add_argument("--spec")   # `check` 에만
     a = ap.parse_args(argv)
     try:
         return a.run(a)

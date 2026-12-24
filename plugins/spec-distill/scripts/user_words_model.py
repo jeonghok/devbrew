@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from typing import List, NamedTuple, Tuple
 
 import brief_body  # 같은 scripts 폴더
+import check_bundle_coverage as cbc
 import raw_source
 import record_source
 import roadmap_model
@@ -547,7 +548,9 @@ def unnumbered_lines(brief: str) -> Tuple[List[str], List[str]]:
 TABLE_TYPE = "user-said-table"
 COLUMNS = ("줄", "출처", "하신 말", "처리", "자리 또는 이유")
 UNREAD_HEADING, REFERENCE_HEADING = "## 읽지 못한 출처", "## 참고"
-UNRELATED, CHANGED = "무관", "바뀜"
+VERDICTS = USED, TO_ASK, CHANGED, ELSEWHERE, UNRELATED = ("반영", "물을 것", "바뀜", "다른 에픽", "무관")
+OUTSIDE_SPEC = ("첫 메시지", "일하는 방식")   # 설계문서에 자리가 없는 「반영」
+NO_WORDS = "없음"
 HELD_HEADING = "### 표에 있던, 확인되지 않은 말"
 READ_MARK = "직접 읽음:"
 
@@ -706,6 +709,54 @@ def merge_unread(old: List[Tuple[str, str, str]], unread: List[Tuple[str, str]])
         place = place.replace(" — ", " - ")
         out.append((place, why, read.get((place, why), "")))
     return list(dict.fromkeys(out))
+
+
+def _verdict_problem(entry: Entry, rids: set, epics: List[str]) -> str:
+    """한 줄의 처리가 잘못된 까닭 — 없으면 빈 글. 범위는 푼 뒤라, 남아 있으면 잘못된 범위다."""
+    _row, verdict, where = entry
+    if not verdict:
+        return "처리가 비었다"
+    if verdict not in VERDICTS:
+        name, tilde, _end = verdict.partition("~")
+        if tilde and name.strip() == UNRELATED:
+            return "범위의 끝 줄을 이 줄 뒤에서 찾지 못했다: %r" % verdict
+        return ("범위로 적을 수 있는 처리는 「%s」 뿐이다: %r" % (UNRELATED, verdict) if tilde and name.strip() in VERDICTS
+                else "모르는 처리다: %r" % verdict)
+    if not where:
+        return "「%s」 의 다섯째 칸이 비었다" % verdict
+    if verdict == CHANGED and where not in rids - {entry.row.rid}:
+        return "「%s」 의 다섯째 칸이 표에 있는 다른 줄의 번호가 아니다: %r" % (verdict, where)
+    if verdict == ELSEWHERE and where not in epics:
+        return "「%s」 의 다섯째 칸이 로드맵에 있는 다른 에픽의 번호가 아니다: %r" % (verdict, where)
+    return ""
+
+
+def table_problems(entries: List[Entry], rows: List[Row], epics: List[str]) -> List[str]:
+    """지금 출처의 줄 가운데 표에 없는 것과, 표에서 비었거나 틀린 줄 — `줄 번호 — 까닭`. `epics` 는 로드맵의 다른 에픽이다."""
+    entries = expand_ranges(entries)
+    said, rids = {_same(e.row) for e in entries}, {e.row.rid for e in entries}
+    why = {r.rid: "지금 원문의 글이 표에 적힌 글과 다르다" if r.rid in rids else "표에 없는 줄이다" for r in rows if _same(r) not in said}
+    for e in entries:
+        why.setdefault(e.row.rid, _verdict_problem(e, rids, epics))
+    return ["%s — %s" % pair for pair in why.items() if pair[1]]
+
+
+def spec_problems(entries: List[Entry], spec: str, said: str, table: str) -> Tuple[List[str], List[Tuple[str, int]]]:
+    """설계문서와 맞지 않는 것 → (까닭, 설계문서에 자리가 없는 「반영」 의 이름마다 수).
+    `said` · `table` 은 머리의 두 칸에 있어야 할 값이다."""
+    head = roadmap_model.frontmatter(spec)
+    out = []
+    for key, want in (("user_words", said), ("user_words_table", table)):
+        got = roadmap_model.unquote(head.get(key, ""))
+        if got != want:
+            out.append("설계문서 머리의 `%s` — %s" % (key, "%r 인데 %r 여야 한다" % (got, want) if got else "값이 없다. %r 여야 한다" % want))
+    places = cbc.design_sections(spec), cbc.acceptance_ids(spec) or [], cbc.heading_parts(spec) | set(OUTSIDE_SPEC)
+    used = [e for e in entries if e.verdict == USED and e.where]
+    for e in entries:
+        why = "「%s」 이 남았다" % TO_ASK if e.verdict == TO_ASK else cbc.location_problem(e.where, *places) if e in used else None
+        if why:
+            out.append("%s — %s" % (e.row.rid, why))
+    return out, [(name, sum(1 for e in used if cbc.has_word(e.where, name))) for name in OUTSIDE_SPEC]
 
 
 def _render_rows(entries: List[Entry]) -> List[str]:

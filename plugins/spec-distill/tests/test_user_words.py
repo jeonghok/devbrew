@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -616,13 +617,16 @@ class Repo(unittest.TestCase):
                          "--cells", " · ".join((epic, M.SECTION, M.to_cell(item)))])
         self.assertEqual(rc, 0, out.getvalue())
 
-    def run_list(self, epic: str = "E1", rc: int = 0, status: bool = False) -> str:
+    def call(self, cmd: str, epic: str, rc: int, *args, status: bool = False) -> str:
         real = L._status
         report = mock.patch.object(L, "_status", side_effect=lambda *a: real(*a) if status else json.loads(self._report))
         with report, redirect_stdout(io.StringIO()) as out:
-            got = U.main(["list", "--roadmap", RM, "--epic", epic, "--worktree", str(self.w)])
+            got = U.main([cmd, "--roadmap", RM, "--epic", epic, "--worktree", str(self.w), *args])
         self.assertEqual(got, rc, out.getvalue())
         return out.getvalue()
+
+    def run_list(self, epic: str = "E1", rc: int = 0, status: bool = False) -> str:
+        return self.call("list", epic, rc, status=status)
 
     def path(self, epic: str = "E1") -> Path:
         return self.w / FOLDER / (epic + ".said-table.md")
@@ -1022,6 +1026,187 @@ class ListLegacy(Repo):
             with self.subTest(args), redirect_stdout(io.StringIO()):
                 base = [] if "--worktree" in args else ["--worktree", str(self.w)]
                 self.assertEqual(U.main(["list", "--roadmap", RM] + base + args), 2)
+
+
+SPEC = "docs/e1-design.md"
+DESIGN = """---
+title: 견본
+%s---
+
+## 1. 흐름
+
+1. 첫 걸음
+
+## Acceptance Criteria
+
+- AC1: 된다
+"""
+HEAD = ("user_words: %sE1.said.md\n" % FOLDER, "user_words_table: %sE1.said-table.md\n" % FOLDER)
+NO_WORDS = "user_words: 없음\n"
+
+
+class Check(Repo):
+    """원문이 다섯 줄인 E1 의 표를 만들어 두고, 케이스마다 처리를 적어 `check` 를 돌린다."""
+    GOOD = {"S1_1": ("반영", "첫 메시지"), "S1_2": ("물을 것", "무엇을"), "S1_3": ("바뀜", "S1#1"), "S1_4": ("다른 에픽", "E3"),
+            "S1_5": ("무관", "이유")}
+    blank = None   # 처리를 적지 않은 표 — 처음 한 번 만들어 나눠 쓴다
+
+    def setUp(self):
+        super().setUp()
+        self.put(self.w, FOLDER + "E1.md", bundle("E1", "하나", "둘", "셋", "넷", "다섯"))
+        if Check.blank is None:
+            self.run_list()
+            Check.blank = self.path().read_bytes()
+        self.path().write_bytes(self.blank)
+
+    def check(self, rc: int, *args) -> list:
+        """남았다고 낸 줄 번호. 글은 `self.out` 에 둔다."""
+        self.out = self.call("check", "E1", rc, *args)
+        return re.findall(r"^- (\S+#\d+) — ", self.out, re.M)
+
+    def verdicts(self, **changed) -> None:
+        """새 표에 GOOD 을 적되 `changed` 의 줄만 다르게 적는다."""
+        self.path().write_bytes(self.blank)
+        self.fill(**dict(self.GOOD, **changed))
+
+    def snapshot(self) -> dict:
+        return {str(p): p.read_bytes() for p in self.w.rglob("*") if p.is_file() and ".git" not in p.relative_to(self.w).parts}
+
+    def test_filled_table_passes_and_nothing_is_written(self):
+        self.verdicts()
+        before = self.snapshot()
+        self.assertEqual(self.check(0), [])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_wrong_rows(self):
+        """줄마다 잘못이 하나씩이다 — 그 줄이 모두, 그 줄만 나온다."""
+        wrong = {"빈 줄": ("", ""), "모르는 처리": ("보류", "나중에"), "다섯째 칸이 빔": ("반영", ""), "없는 줄": ("바뀜", "S1#99"),
+                 "제 줄": ("바뀜", "S1#5"), "없는 에픽": ("다른 에픽", "E9"), "이 에픽": ("다른 에픽", "E1"),
+                 "무관이 아닌 범위": ("반영 ~S1#9", "§1"), "끝이 없는 범위": ("무관 ~S1#99", "이유"),
+                 "끝을 적지 않은 범위": ("무관 ~", "이유"), "거꾸로 된 범위": ("무관 ~S1#1", "이유")}
+        self.put(self.w, FOLDER + "E1.md", bundle("E1", *wrong, "멀쩡한 줄"))
+        self.path().unlink()
+        self.run_list()
+        self.fill(**{"S1_%d" % n: cell for n, cell in enumerate([*wrong.values(), ("바뀜", "S1#1")], 1)})
+        self.assertEqual(self.check(1), ["S1#%d" % n for n in range(1, len(wrong) + 1)])
+
+    def test_unrelated_range(self):
+        self.verdicts(S1_1=("무관 ~S1#3", "이유"), S1_2=("", ""), S1_3=("", ""), S1_4=("", ""))
+        self.assertEqual(self.check(1), ["S1#4"])
+        self.verdicts(S1_1=("무관 ~S1#3", "이유"), S1_2=("", ""), S1_3=("", ""))
+        self.assertEqual(self.check(0), [])
+
+    def test_new_row_inside_a_range(self):
+        first, between, last = (said(t, when="2026-12-0%d 10:00" % n) for n, t in ((1, "처음"), (2, "사이"), (3, "끝")))
+        for item in (first, last):
+            self.pend("E1", item)
+        self.mine(first, last)
+        self.run_list()
+        self.fill(**dict(self.GOOD, **{rid(first).replace("#", "_"): ("무관 ~" + rid(last), "이유")}))
+        self.assertEqual(self.check(0), [])
+        self.pend("E1", between)
+        self.mine(between)
+        self.assertEqual(self.check(1), [rid(between)])
+        self.run_list()
+        self.assertEqual([k for k, e in self.rows().items() if not e.verdict], [rid(between)])
+        self.assertEqual(self.check(1), [rid(between)])
+
+    def test_words_after_the_table(self):
+        """쌓인 말도, 다른 곳에서 머지된 말도, 글이 달라진 줄도 다시 읽어 알아본다."""
+        self.verdicts()
+        pending, merged = said("쌓인 새 말"), said("머지된 새 말", when="2026-12-09 10:00")
+        self.pend("E1", pending)
+        self.mine(pending)
+        self.publish("trunk", self.file("E1", merged))
+        self.assertEqual(self.check(1), [rid(pending), rid(merged)])
+        self.put(self.w, FOLDER + "E1.md", bundle("E1", "하나", "다른 둘", "셋", "넷", "다섯"))
+        self.assertEqual(self.check(1), ["S1#2", rid(pending), rid(merged)])
+
+    def test_winner_left_the_table(self):
+        """이긴 말이 확인되지 않아 `## 참고` 로 갔다."""
+        item = said("둘째를 바꾼다", overrides=("S1#2",))
+        self.publish("feature/e1", self.file("E1", item))
+        self.mine(item)
+        self.run_list()
+        self.fill(**dict({k: v for k, v in self.GOOD.items() if k != "S1_2"}, **{rid(item).replace("#", "_"): ("반영", "§1")}))
+        self.assertEqual(self.check(0), [])
+        (L.mpath(self.w, RM).parent / "said-keys.txt").unlink()
+        self.run_list()
+        self.assertEqual(self.check(1), ["S1#2"])
+
+    def spec(self, *head) -> tuple:
+        self.put(self.w, SPEC, DESIGN % "".join(head))
+        return "--spec", SPEC
+
+    def test_spec_places(self):
+        self.verdicts(S1_1=("반영", "§9"), S1_2=("반영", "AC9"), S1_3=("반영", "첫 메시지 · §9"), S1_4=("반영", "설계에 썼다"))
+        self.assertEqual(self.check(1, *self.spec(NO_WORDS, HEAD[1])), ["S1#1", "S1#2", "S1#3", "S1#4"])
+        self.verdicts(S1_2=("반영", "§1"), S1_3=("반영", "§1-1"), S1_4=("반영", "AC1"))
+        self.assertEqual(self.check(0, "--spec", SPEC), [])
+
+    def test_spec_open_question(self):
+        self.verdicts()
+        self.assertEqual(self.check(1, *self.spec(NO_WORDS, HEAD[1])), ["S1#2"])
+
+    def test_spec_counts_what_the_document_cannot_show(self):
+        self.verdicts(S1_2=("반영", "첫 메시지"), S1_4=("반영", "일하는 방식"))
+        self.assertEqual(self.check(0, *self.spec(NO_WORDS, HEAD[1])), [])
+        self.assertRegex(self.out, r"첫 메시지\D*\b2개")
+        self.assertRegex(self.out, r"일하는 방식\D*\b1개")
+
+    def test_spec_header(self):
+        """머리의 두 칸 — 없는 것, 다른 파일, 하신 말 파일이 있는데 「없음」, 없는데 그 이름."""
+        self.verdicts(S1_2=("반영", "§1"))
+        other = [line.replace("E1.", "E3.") for line in HEAD]
+        both = ["user_words", "user_words_table"]
+
+        def wrong(rc, *head):
+            self.assertEqual(self.check(rc, *self.spec(*head)), [])
+            return re.findall(r"^- [^\n]*`(user_words\w*)`", self.out, re.M)
+        self.assertEqual(wrong(1), both)
+        self.assertEqual(wrong(1, HEAD[0], other[1]), both)
+        item = said("하신 말")
+        self.put(self.w, *next(iter(self.file("E1", item).items())))
+        self.mine(item)
+        self.run_list()
+        self.fill(**{rid(item).replace("#", "_"): ("반영", "§1")})
+        self.assertEqual(wrong(0, *HEAD), [])
+        self.assertEqual(wrong(1, NO_WORDS, HEAD[1]), both[:1])
+        self.assertEqual(wrong(1, other[0], HEAD[1]), both[:1])
+
+    def test_unread_source(self):
+        """둘 다 읽은 기록이 있어야 통과하고, 그 뒤에 내용이 바뀌면 다시 막는다. 남은 줄도 함께 낸다."""
+        for epic in ("E1", "E3"):
+            self.put(self.w, FOLDER + epic + ".said.md", b"\xff\xfe")
+        self.run_list(rc=3)
+        self.fill(**dict(self.GOOD, S1_2=("", "")))
+        self.assertEqual(self.check(3), ["S1#2"])
+        self.fill(S1_2=("반영", "§1"))
+        for place, why, _read in self.table().unread:
+            self.check(3)
+            text = self.path().read_text(encoding="utf-8")
+            line = place + " — " + why
+            self.path().write_text(text.replace(line, line + " · 직접 읽음: 새 말 없음"), encoding="utf-8")
+        self.check(0)
+        self.assertRegex(self.out, r"직접 읽은\D*\b2개")
+        self.put(self.w, FOLDER + "E3.said.md", b"\xff\xfe!")
+        self.check(3)
+
+    def test_table_that_cannot_be_checked(self):
+        self.verdicts()
+        self.path().write_text(self.path().read_text(encoding="utf-8").replace("| 물을 것 | 무엇을 |", "| 물을 것 |"), encoding="utf-8")
+        self.check(3)
+        self.assertRegex(self.out, r"\d+줄")
+        self.path().unlink()
+        self.check(3)
+        self.assertIn(str(self.path()), self.out)
+        self.assertFalse(self.path().exists())
+
+    def test_spec_file_that_cannot_be_read(self):
+        self.verdicts()
+        self.check(2, "--spec", "docs/none.md")
+        self.put(self.w, SPEC, b"\xff\xfe")
+        self.check(3, "--spec", SPEC)
 
 
 if __name__ == "__main__":
