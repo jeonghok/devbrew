@@ -126,10 +126,13 @@ def _line(h: dict) -> str:
 
 def _lost_documents(b: dict) -> list:
     """머지된(일부 머지 포함) 에픽인데 찾지 못한 문서의 사유. 결정 에픽은 설계문서 없이 끝나므로 보지 않는다."""
-    if b["kind"] == "decision" or not (b["stage"] in ("머지됨", "끝남") or b["stage"].startswith("일부 머지")):
+    partial = b["stage"].startswith("일부 머지")
+    if b["kind"] == "decision" or not (partial or b["stage"] in ("머지됨", "끝남")):
         return []
     listed = field_list(b["extras"].get("산출물", ""))   # 이 칸이 있으면 specs 는 그 가운데 찾은 경로다
     lost = [p for p in listed if p not in b["specs"]]
+    if lost and partial:   # 남은 브랜치가 쓸 것일 수 있다
+        return ["%s 의 산출물 가운데 찾지 못한 것이 있다. 아직 쓰지 않은 것인지 잃은 것인지는 알 수 없다 — %s" % (b["id"], " · ".join(lost))]
     if lost:
         return ["%s 의 산출물을 찾지 못해 미룸 표를 읽지 못했다 — %s" % (b["id"], " · ".join(lost))]
     return [] if b["specs"] else ["%s 의 설계문서를 찾지 못해 미룸 표를 읽지 못했다" % b["id"]]

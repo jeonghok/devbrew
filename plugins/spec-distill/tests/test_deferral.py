@@ -108,6 +108,20 @@ class Verdict(unittest.TestCase):
                 self.assertIn(why, lines[0])
                 self.assertNotIn(kept, lines[0])
 
+    def test_missing_output_of_a_partly_merged_epic_may_not_be_written_yet(self):   # 뒤 브랜치가 쓸 것일 수 있다 — 잃었다고 말하지 않는다
+        kept, gone = "docs/a.md", "docs/b.md"
+        both = {"산출물": "%s · %s" % (kept, gone)}
+        rc, lines = verdict([], blocks=[block(stage="일부 머지 1/2", specs=[kept], extras=both)])
+        self.assertEqual((rc, len(lines)), (3, 1), lines)
+        for word in ("E2", gone, "아직 쓰지 않"):
+            self.assertIn(word, lines[0])
+        self.assertNotIn(kept, lines[0])
+        for stage in ("머지됨", "끝남"):   # 다 머지된 에픽에는 아직 쓸 것이 없다
+            with self.subTest(stage):
+                rc, lines = verdict([], blocks=[block(stage=stage, specs=[kept], extras=both)])
+                self.assertEqual(rc, 3)
+                self.assertNotIn("아직 쓰지 않", lines[0])
+
     def test_epics_with_nothing_missing_are_not_unknown(self):
         kept = ["docs/a.md", "docs/b.md"]
         for name, b in (("결정 에픽은 설계문서가 없다", block(kind="decision", stage="끝남")),
