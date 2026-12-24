@@ -2569,7 +2569,7 @@ class CleanupAgent(Seats):
                     L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
                 purpose = self.owners()["agent-" + num]["purpose"]
                 self.assertBuilderKept(num, wt, pair, self.put_away(num))
-                self.assertEqual(self.owners()["agent-" + num]["purpose"], purpose)   # 거두기가 지우지 않는 기록은 고치지 않는다
+                self.assertEqual(self.owners()["agent-" + num]["purpose"], purpose if n else "구현")   # 스스로 남기는 기록은 고치지 않는다
                 self.start_over()
 
     def reviewer_who_built(self, num="a1", work="구현", tmp=True):
@@ -2609,6 +2609,26 @@ class CleanupAgent(Seats):
                     self.assertEqual(((pair / "자료.txt").exists(), review.exists(), review_pair.exists()), (True, False, False))
                     self.assertEqual(self.owners()["agent-" + num]["purpose"], purpose)
                     self.start_over()
+
+    def test_cleanup_agent_kept_tmp_outlives_a_second_call(self):   # 줄은 첫 부름에 빠져, 다음에는 주인 기록만 말해 준다
+        plain, plain_pair = self.worker("c1", "조사")   # 대조 — 조사만 한 담당자의 폴더는 첫 부름에 지운다
+        self.assertEqual((self.put_away("c1")[0], plain.exists(), plain_pair.exists()), (0, False, False))
+        wt, pair = self.worker("a1", "조사")
+        self.record("agent-a1", pid=self.dead)
+        L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(dict(d["살아 있는 agent"][-1], 일="구현")))
+        for _ in range(2):
+            self.assertBuilderKept("a1", wt, pair, self.put_away())
+        self.sweep("")
+        self.assertBuilderKept("a1", wt, pair, (0, ""))
+
+    def test_cleanup_agent_leaves_a_record_that_keeps_by_itself(self):
+        for num, purpose in (("a1", ""), ("a2", "계획 — 1")):
+            with self.subTest(purpose=purpose):
+                wt, pair = self.reviewer_who_built(num)
+                self.record("agent-" + num, purpose=purpose)
+                self.assertBuilderKept(num, wt, pair, self.put_away(num))
+                self.assertEqual(self.owners()["agent-" + num]["purpose"], purpose)
+                self.start_over()
 
     def test_cleanup_agent_record_is_changed_before_the_worktree_goes(self):
         wt, pair = self.reviewer_who_built()

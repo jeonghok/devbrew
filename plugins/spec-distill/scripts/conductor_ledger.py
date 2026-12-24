@@ -76,7 +76,7 @@ import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
 import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
-from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
+from reclaim import (AGENT_FOLDER, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
                      is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
                      uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
@@ -1460,21 +1460,22 @@ def _record_names(scan, seat: _Seat) -> List[str]:
 
 
 def _mark_kept(scan, seat: _Seat, lines: List[str]) -> bool:
-    """agent 줄 때문에 남기는 임시 폴더의 주인 기록이 「qg 리뷰」 면 목적을 그 줄의 일로 바꾼다(빈 일이면 비운다). `sweep` 은 장부를
-    읽지 않아, 그대로 두면 끝난 qg 리뷰의 폴더로 보고 지운다. 워크트리를 지우기 전에 부른다. 바꾸지 못했으면 거짓."""
+    """agent 줄 때문에 남기는 임시 폴더의 주인 기록이 스스로는 폴더를 남기지 않는 목적이면 그 줄의 일로 바꾼다(빈 일이면 비운다).
+    장부를 읽지 않는 `sweep` 과, 줄이 빠진 뒤의 다음 부름은 기록만 보고 지운다. 워크트리를 지우기 전에 부른다. 바꾸지 못했으면 거짓."""
     works = [unicodedata.normalize("NFC", r["일"]).strip() for r in seat.rows if _keeps_tmp(r["일"])]
     if not works:
         return True
     work = next((w for w in works if any(c.isalnum() for c in w)), "")
     for name in _record_names(scan, seat):
         owner = scan.records.get(name, {})
-        if not owner_record.same_text(owner.get("purpose"), QG_WORK) or not owner.get("tmp") or is_gone(owner["tmp"]):
+        if _keeps_tmp(owner.get("purpose")) or not owner.get("tmp") or is_gone(owner["tmp"]):
             continue
         rc, why = workspace.set_owner_field_by_name(name, "purpose", work, scan.main)
         if rc != workspace.OK:
             lines.append("남김 — 임시 폴더를 남기려면 주인 기록 %s 의 목적을 「%s」 로 바꿔야 하는데 바꾸지 못했다(%s)" % (name, work or "빈 칸", why))
             return False
-        lines.append("주인 기록 %s 의 목적을 「%s」 에서 「%s」 로 바꿨다 — 임시 폴더를 남긴다: %s" % (name, QG_WORK, work or "빈 칸", owner["tmp"]))
+        lines.append("주인 기록 %s 의 목적을 「%s」 에서 「%s」 로 바꿨다 — 임시 폴더를 남긴다: %s" % (
+            name, owner["purpose"], work or "빈 칸", owner["tmp"]))
     return True
 
 
