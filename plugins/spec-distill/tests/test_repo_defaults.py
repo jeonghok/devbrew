@@ -466,6 +466,9 @@ class Budgets(unittest.TestCase):   # R1 AC2
         self.assertEqual((m["values"]["rules_budget"], m["values"]["handbook_budget"], m["errors"]), (4096, 16384, []))
         self.assertEqual(len([w for w in m["warnings"] if "레포 설정 파일" in w and "budget" in w]), 2)
 
+    def test_unconfirmed_before_is_roadmap_meta(self):   # 넘김 상태가 읽는 머리 — 막히면 그 로드맵은 상태를 못 센다
+        rd.check_layer({"type": "roadmap", "source_brief": "b.md", "unconfirmed_before": "E1, E2"}, "roadmap")
+
     def test_layout_is_roadmap_meta_not_setting(self):
         rd.check_layer({"type": "roadmap", "source_brief": "b.md", "layout": "team"}, "roadmap")
         rd.check_layer({"layout": "no-such"}, "roadmap")   # 값은 해결자가 판정하지 않는다

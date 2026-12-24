@@ -741,6 +741,14 @@ RECEIVER_EPIC_RE = re.compile(r"[A-Z]\d+[a-z]?")
 RECEIVER_PR_RE = re.compile(r"#\d+")
 ISSUE_RE, EPIC_RE = RECEIVER_PR_RE, RECEIVER_EPIC_RE
 RECEIVED = ("머지됨", "끝남")
+RECEIVER_DROP = "버림"       # 받는 곳 칸의 값 — 답 줄이 있어야 받는 곳이다
+RECEIVER_NEW = "새 에픽"     # 받는 곳 칸의 값 — 답 줄이 묶음 이름을 함께 적는다
+# `## 지휘 기록` 의 미룸 답 줄 — `- 미룸 답 · <YYYY-MM-DD> · <키> · <버림 | 새 에픽 <묶음 이름>> · 「<고른 글>」`
+ANSWER_PREFIX = "- 미룸 답 · "
+ANSWER_RE = re.compile(re.escape(ANSWER_PREFIX) + r"[0-9]{4}-[0-9]{2}-[0-9]{2} · ([0-9a-f]{8}) · "
+                       r"(%s|%s \S.*?) · 「.*」" % (RECEIVER_DROP, RECEIVER_NEW))
+NOT_RECEIVER = "받는 곳 %r 이 로드맵의 에픽도 `#<n>` 도 아니다"
+SAME_TEXT = "항목 글이 같은 행이 이 표에 둘 이상이다 — 항목 글을 다르게 고친다"
 
 
 def receiver_ok(receiver: str, epic_ids: set) -> bool:
@@ -807,8 +815,14 @@ def rulings_archived(doc_text: str):
     return None if lines is None else [l for l in lines if l.startswith("- ")]
 
 
-def handoff_key(giver: str, item: str) -> str:
-    return hashlib.sha256(("%s\n%s" % (giver, item)).encode("utf-8")).hexdigest()[:8]
+def handoff_key(giver: str, spec: str, item: str) -> str:
+    """답 줄 · 넘김 확인 줄이 함께 쓰는 항목 키. spec 은 설계문서의 레포 상대경로, item 은 표의 항목 글 그대로."""
+    return hashlib.sha256(("%s\n%s\n%s" % (giver, spec, item)).encode("utf-8")).hexdigest()[:8]
+
+
+def answer_line(date: str, key: str, to: str, choice: str) -> str:
+    """미룸 답 줄. to 는 `버림` 이나 `새 에픽 <묶음 이름>`."""
+    return "%s%s · %s · %s · 「%s」" % (ANSWER_PREFIX, date, key, to, choice)
 
 
 def confirmed_keys(record_text: str) -> set:
@@ -820,25 +834,75 @@ def confirmed_keys(record_text: str) -> set:
     return out
 
 
-def handoff_rows(givers, stages: dict, records: dict, record_label=None) -> list:
+def answers(record_text: str) -> dict:
+    """답 줄들 — {키: [to, …]}, 글에 나온 차례. 꼴이 어긋난 줄은 읽지 않는다."""
+    out = {}
+    for line in record_text.splitlines():
+        m = ANSWER_RE.fullmatch(line.rstrip())
+        if m:
+            out.setdefault(m.group(1), []).append(m.group(2))
+    return out
+
+
+def unconfirmed_before(meta: dict) -> frozenset:
+    """로드맵 머리 `unconfirmed_before:` 의 에픽 번호들 — 확인 줄 규칙 전에 머지돼 이미 쌓인 것. 키가 없거나 비면 빈 집합."""
+    return frozenset(split_list(unquote(meta.get("unconfirmed_before", ""))))
+
+
+def _sole(items: list, item: str) -> bool:
+    """답 줄 · 확인 줄이 붙을 수 있는 행인가 — 그 표에 글자가 같은 항목이 이 행 하나다."""
+    return items.count(item) == 1
+
+
+def answered(givers, spec: str, item: str, items: list, record_text: str, to: str):
+    """givers 가운데 하나의 키로 record_text 에 to 를 고른 답 줄이 있으면 그 답의 글, 아니면 None.
+    to 가 `새 에픽` 이면 묶음 이름이 붙은 답(`새 에픽 <묶음 이름>`) 가운데 마지막 것이다.
+    items(그 표의 항목 글 전부)에 같은 글이 둘 이상이면 어느 행에도 답이 붙지 않는다."""
+    if not _sole(items, item):
+        return None
+    found = answers(record_text)
+    hits = [a for giver in givers for a in found.get(handoff_key(giver, spec, item), [])
+            if (a.startswith(to + " ") if to == RECEIVER_NEW else a == to)]
+    return hits[-1] if hits else None
+
+
+def handoff_rows(givers, stages: dict, records: dict, record_label=None, before=frozenset()) -> list:
     """넘김 한 줄씩. givers 는 [(준 에픽, 설계문서 경로, [(항목, 이유, 받는 곳)])], stages 는 {에픽: 단계},
-    records 는 {에픽: 넘김 확인 줄을 읽는 글(설계문서들의 `## 지휘 기록` 글)}. record_label 을 주면 확인됨의
-    근거가 `<받는 에픽> <record_label>` 이다(team 형식 — 그 글이 다른 자리에서 왔다).
-    상태: 열림 · 처리됨(받는 에픽 머지됨, 확인 전) · 확인됨 · 이슈(`#<n>` — 처리 여부는 GitHub) · 받는 곳 없음."""
+    records 는 {에픽: 답 줄 · 넘김 확인 줄을 읽는 글(설계문서들의 `## 지휘 기록` 글)} — 답 줄은 준 에픽, 확인 줄은
+    받는 에픽의 글에서 읽는다. record_label 을 주면 근거의 기록 자리가 `<에픽> <record_label>` 이다(team 형식 — 그 글이
+    다른 자리에서 왔다). before 는 `unconfirmed_before` 의 에픽들.
+    상태: 열림 · 처리됨(받는 에픽 머지됨, 확인 전) · 확인됨 · 이슈(`#<n>` — 처리 여부는 GitHub) · 버림 ·
+    새 에픽 기다림 · 받는 곳 없음. old 는 처리됨 가운데 준 에픽 · 받는 에픽이 둘 다 before 에 있으면 참이다."""
+    def record_of(epic):
+        return "%s %s" % (epic, record_label) if record_label else "%s 설계문서의 %s 절" % (epic, RECORD_HEADING[3:])
+
     out = []
     for giver, spec, rows in givers:
-        for item, _why, recv in rows:
-            row = {"item": item, "giver": giver, "receiver": recv, "spec": spec}
+        items = [item for item, _why, _recv in rows]
+        for item, why, recv in rows:
+            row = {"item": item, "giver": giver, "receiver": recv, "spec": spec, "reason": why, "old": False, "bundle": None}
             if ISSUE_RE.fullmatch(recv):
                 row.update(state="이슈", basis="GitHub 이슈 %s — 처리 여부는 GitHub 이 안다" % recv)
+            elif recv in (RECEIVER_DROP, RECEIVER_NEW):   # 사용자의 답 줄이 있어야 받는 곳이다
+                got = answered((giver,), spec, item, items, records.get(giver, ""), recv)
+                if got is None and record_label:   # team 문서에는 답 줄을 적는 길이 없다
+                    row.update(state="받는 곳 없음", basis=NOT_RECEIVER % recv)
+                elif got is None:
+                    row.update(state="받는 곳 없음", basis="%s에 이 항목의 %s 답 줄로 읽히는 줄이 없다"
+                               % (record_of(giver), recv) if _sole(items, item) else SAME_TEXT)
+                elif recv == RECEIVER_DROP:
+                    row.update(state="버림", basis=record_of(giver))
+                else:
+                    row.update(state="새 에픽 기다림", bundle=got[len(RECEIVER_NEW) + 1:], basis=record_of(giver))
             elif not receiver_ok(recv, set(stages)):
-                row.update(state="받는 곳 없음", basis="받는 곳 %r 이 로드맵의 에픽도 `#<n>` 도 아니다" % recv)
-            elif (giver, handoff_key(giver, item)) in confirmed_keys(records.get(recv, "")):
-                row.update(state="확인됨", basis=("%s %s" % (recv, record_label) if record_label
-                                                 else "%s 설계문서의 %s 절" % (recv, RECORD_HEADING[3:])))
+                row.update(state="받는 곳 없음", basis=NOT_RECEIVER % recv)
+            elif _sole(items, item) and (giver, handoff_key(giver, spec, item)) in confirmed_keys(records.get(recv, "")):
+                row.update(state="확인됨", basis=record_of(recv))
             elif stages[recv] in RECEIVED:
-                row.update(state="처리됨", basis="%s 머지됨 — 확인 전" % recv)
+                row.update(state="처리됨", basis="%s 머지됨 — 확인 전" % recv, old=giver in before and recv in before)
             else:
                 row.update(state="열림", basis="%s %s" % (recv, stages[recv]))
+            if row["state"] in ("처리됨", "열림") and not _sole(items, item):
+                row["basis"] += " · " + SAME_TEXT   # 확인 줄이 있어도 세지 않은 까닭
             out.append(row)
     return out

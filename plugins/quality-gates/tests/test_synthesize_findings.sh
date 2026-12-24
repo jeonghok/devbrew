@@ -21,8 +21,8 @@ run_case() {
   local out; out=$(rf_synth "$tmp" "$@" 2>/dev/null)
   local out_flat; out_flat=$(echo "$out" | tr '\n' ' ')
   local ok=1
-  if [[ -n "$expected_grep" ]] && ! echo "$out_flat" | grep -qE "$expected_grep"; then ok=0; fi
-  if [[ -n "$expected_neg" ]] && echo "$out_flat" | grep -qE "$expected_neg"; then ok=0; fi
+  if [[ -n "$expected_grep" ]] && ! grep -qE "$expected_grep" <<< "$out_flat"; then ok=0; fi
+  if [[ -n "$expected_neg" ]] && grep -qE "$expected_neg" <<< "$out_flat"; then ok=0; fi
   if [[ "$ok" -eq 1 ]]; then
     echo "PASS: $name"; PASS=$((PASS+1))
   else
@@ -104,7 +104,7 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 printf '[]\n' > "$tmp/findings.yaml"; rf_prep "$tmp"
 rf_reply "$tmp" 'verdicts: []'
 out=$(python3 "$SCRIPT" --findings "$tmp/없는.yaml" --recritic "$tmp/reply.txt" --recritic-map "$tmp/map.json" --emit-verdict 2>/dev/null) || true
-if echo "$out" | grep -q '^verdict: not-certified$' && ! echo "$out" | grep -q '^verdict: clean$'; then
+if grep -q '^verdict: not-certified$' <<< "$out" && ! grep -q '^verdict: clean$' <<< "$out"; then
   echo "PASS: V2 — 경로가 주어졌는데 못 읽는 findings 는 clean 이 아니다"; PASS=$((PASS+1))
 else
   echo "FAIL: V2 — 경로가 주어졌는데 못 읽는 findings 는 clean 이 아니다"; echo "$out" | sed 's/^/      /'; FAIL=$((FAIL+1))

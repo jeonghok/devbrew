@@ -39,7 +39,7 @@ mkdir -p "$WORK/non-git"
 out=$(cd "$WORK/non-git" && python3 "$HELPER" state-root 2>&1 >/dev/null)
 got=$(cd "$WORK/non-git" && python3 "$HELPER" state-root 2>/dev/null)
 [[ "$got" == "$WORK/non-git/.claude/spec-distill" ]] \
-  && echo "$out" | grep -q "state root fallback: cwd" \
+  && grep -q "state root fallback: cwd" <<< "$out" \
   && ok "non-git → cwd fallback + loud stderr" \
   || no "got='$got' stderr='$out'"
 
@@ -131,7 +131,9 @@ assert_eq "$old_rc|$old_out" "2|" "AC1: 옛 하위 명령 interview-state 는 rc
 assert_contains "$(cat "$WORK/old.err")" "unknown subcommand: interview-state" "옛 하위 명령은 모르는 하위 명령으로 거절된다(사유가 보인다)"
 assert_eq "$new_out" "$IV/docs/superpowers/intent/2026-10-15-alias-context.state.md" "양의 짝: 새 이름은 새 폴더 · 새 꼴 경로다"
 assert_eq "$new_rc" "0" "전제: 새 이름 호출이 rc 0 으로 경로를 낸다"
-python3 "$HELPER" 2>&1 | grep -q 'interview-state' && no "usage 줄에 옛 하위 명령이 남았다" || ok "usage 줄에 옛 하위 명령이 없다"
+usage_out="$(python3 "$HELPER" 2>&1)"   # 인자 없이 부르면 rc 2 — 파이프로 넘기면 pipefail 이 그 rc 를 「없음」 으로 읽는다
+assert_contains "$usage_out" "context-state" "양의 짝: usage 줄에 새 하위 명령이 있다"
+assert_not_contains "$usage_out" "interview-state" "usage 줄에 옛 하위 명령이 없다"
 # ── path-inside · 링크 거부 ───────────────────────────────────────────────
 OUTD="$WORK/outside"; mkdir -p "$OUTD"
 PI="$WORK/pi-repo"; mkdir -p "$PI/docs/real" && echo x > "$PI/docs/real/f.md"
