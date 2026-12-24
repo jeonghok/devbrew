@@ -89,6 +89,14 @@ class Reference(unittest.TestCase):
                 L.COMMANDS[name][1](parser)
                 parser.parse_args(args)   # 틀리면 SystemExit
 
+    def test_missing_documents_are_looked_for_even_when_the_exit_code_is_not_three(self):
+        # 깨지면: 사라진 문서의 미룬 행을 없는 것으로 읽고 머지한다 — 머지 전 걸음은 finish-check 가 아니라 상태 계산을 읽는다
+        line = only_line(deferrals(), "머지된 에픽의 문서를 찾지 못한 경우의 줄",
+                         lambda line: line.startswith("- 머지된 에픽의") and "종료 코드" in line)
+        for word in ("3 이 아닐 수 있", "빠진다", "`specs` 가 비었", "`specs` 에 없으면", "`산출물`", "일부 머지", "위와 같이 다룬다"):
+            with self.subTest(word):
+                self.assertIn(word, line)
+
     def test_step_five_and_gate_point_here(self):
         # 깨지면: 머지 준비 전에 미룬 것을 묻지 않고 머지한다
         only_line(doc("references/conducting-step-5.md"), "걸음 5 의 읽을 것 밖에서 deferrals.md 로 가는 줄",
