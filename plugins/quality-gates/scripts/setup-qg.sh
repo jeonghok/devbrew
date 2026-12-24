@@ -303,7 +303,10 @@ elif [[ -d "$STATE_DIR" ]]; then
   # 닫지 못하면 codex/ 만 남긴다 — 다음 codex 리뷰가 거기서 다시 닫는다. 복사본은 이 리포 안에서만 지워지므로 cwd 가 최상위여야 한다.
   if [[ -d "$STATE_DIR/codex" && ! -L "$STATE_DIR/codex" ]] && compgen -G "$STATE_DIR/codex/run-*.json" >/dev/null \
       && ! CODEX_CLOSE_OUT=$(python3 -I -X utf8 "$SCRIPT_DIR/codex_review.py" close --now --run-dir "$STATE_DIR/codex" 2>&1); then
-    echo "[quality-gates] 앞 실행의 codex 를 닫지 못해 '$STATE_DIR/codex' 를 남겼다 — ${CODEX_CLOSE_OUT}" >&2
+    # 판결의 사유와 창 이름만 옮긴다 — 상태 파일은 레포가 심었을 수 있고, 이 줄은 Claude 가 읽는다
+    CODEX_WHY=$({ grep -E '^codex-review: [A-Z]+ [a-z_]+$' | tail -1; } <<<"$CODEX_CLOSE_OUT") || CODEX_WHY="판결 없이 끝났다"
+    CODEX_WINDOWS=$({ grep -oE 'codex-review-[0-9a-f]{8}' | sort -u | tr '\n' ' '; } <<<"$CODEX_CLOSE_OUT") || CODEX_WINDOWS=""
+    echo "[quality-gates] 앞 실행의 codex 를 닫지 못해 '$STATE_DIR/codex' 를 남겼다 — ${CODEX_WHY#codex-review: } · ${CODEX_WINDOWS:-창 이름을 알 수 없다}" >&2
     find "./.claude/quality-gates/${SESSION_ID:?}" -mindepth 1 -maxdepth 1 ! -name codex -exec rm -rf -- {} +
   else
     rm -rf -- "./.claude/quality-gates/${SESSION_ID:?}"

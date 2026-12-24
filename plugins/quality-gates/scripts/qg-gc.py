@@ -87,7 +87,7 @@ class _CodexCloser:
         codex = folder / "codex"
         if codex.is_symlink() or not any(codex.glob("run-*.json")):
             return True
-        kept = f"[quality-gates] 만료된 세션 폴더 {folder.name} 을 지우지 않았다 — "
+        kept = f"[quality-gates] 만료된 세션 폴더 {folder.name!r} 을 지우지 않았다 — "
         if self.stuck:   # 끝나지 않는 창은 하나에 30초가 든다
             print(kept + "앞 폴더의 codex 창이 끝나지 않아 이 폴더의 codex 는 닫아 보지 않았다", file=sys.stderr)
             return False
@@ -96,9 +96,12 @@ class _CodexCloser:
         done = subprocess.run([sys.executable, str(SCRIPTS / "codex_review.py"), "close", "--now", "--run-dir", str(codex)],
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if done.returncode != 0:
-            verdict, why = (text.decode("utf-8", "replace").strip() for text in (done.stdout, done.stderr))
-            self.stuck = verdict.endswith("FAILED window_alive")
-            print(f"{kept}codex 를 닫지 못했다: {verdict}\n{why}", file=sys.stderr)
+            # 판결의 사유와 창 이름만 옮긴다. 폴더와 상태 파일은 레포가 심었을 수 있고, 이 줄은 Claude 가 읽는다
+            verdict = re.findall(rb"^codex-review: ([A-Z]+ [a-z_]+)$", done.stdout, re.M)
+            reason = verdict[-1].decode("ascii") if verdict else f"판결 없이 끝났다(rc={done.returncode})"
+            windows = sorted(set(re.findall(rb"codex-review-[0-9a-f]{8}", done.stderr)))
+            self.stuck = reason == "FAILED window_alive"
+            print(" · ".join([f"{kept}codex 를 닫지 못했다: {reason}"] + [w.decode("ascii") for w in windows]), file=sys.stderr)
             return False
         # 닫는 동안 그 세션이 다시 시작했으면 지우지 않는다. 닫기는 codex/ 안에만 쓴다
         return os.lstat(folder).st_mtime_ns == before
@@ -140,7 +143,7 @@ def gc(self_session_id: str | None = None) -> int:
                     removed += 1
             except OSError as exc:
                 print(
-                    f"[quality-gates] GC failed on {child.name}: {exc}",
+                    f"[quality-gates] GC failed on {child.name!r}: {exc}",
                     file=sys.stderr,
                 )
     if _verbose() and removed > 0:

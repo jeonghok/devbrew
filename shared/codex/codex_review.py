@@ -47,8 +47,13 @@ HC_MISSING = "herdr-core 의 hc 명령이 없다. 설치: https://github.com/her
 FAKE_SERVER = '{command="/usr/bin/false",enabled=false}'
 
 
+BREAKS = r"[\x00-\x1f\x7f-\x9f\u2028\u2029]"   # 제어 글자와 줄바꿈
+
+
 def say(text: str) -> None:
-    print("[codex-review] " + text, file=sys.stderr)
+    """한 번에 한 줄. Claude 가 스크립트의 말로 읽으므로, 옮긴 오류 글이 새 줄을 시작하지 못하게 한다.
+    경로는 부르는 쪽이 `repr` 로 준다. 상태 파일이 적은 글은 우리 것인지 본 뒤에만 싣는다 — 레포가 심은 것일 수 있다."""
+    print("[codex-review] " + re.sub(BREAKS + "+", " ", text).strip(), file=sys.stderr)
 
 
 class Stop(Exception):
@@ -220,7 +225,7 @@ def project_roots(project: Path) -> list:
         done = _run(["git", "-C", str(project)] + ask, str(project), dict(os.environ))
         first = os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else ""
         if not first.startswith(head) or not os.path.isdir(first[len(head):]):
-            raise Stop("roots_unknown", str(project))
+            raise Stop("roots_unknown", repr(str(project)))
         found.append(Path(first[len(head):]))
     return list(dict.fromkeys(found))
 
@@ -474,11 +479,16 @@ def _note(run: Run) -> None:
     try:
         _save(run)
     except OSError as exc:
-        say("상태 파일을 쓰지 못했다 — %s: %s" % (_state_path(run), exc.strerror))
+        say("상태 파일을 쓰지 못했다 — %r: %s" % (str(_state_path(run)), exc.strerror))
 
 
 def _tmp_path(run_id: str) -> str:
     return os.path.join(TMP_BASE, "devbrew-codex-" + run_id)
+
+
+def _odd_places(*places: str) -> list:
+    """제어 글자나 줄바꿈이 든 경로. 상태 파일에 두지 않는다 — 판결 줄과 알리는 줄에 실린다."""
+    return [place for place in places if re.search(BREAKS, place)]
 
 
 def _load_run(path: Path) -> Run:
@@ -488,13 +498,15 @@ def _load_run(path: Path) -> Run:
     try:
         run = Run(**json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError, TypeError, RecursionError) as exc:
-        raise Stop("state_unreadable", str(path)) from exc
+        raise Stop("state_unreadable", repr(str(path))) from exc
     typed = all(type(getattr(run, f.name)).__name__ == f.type for f in fields(run))
     if not (typed and re.fullmatch(r"[0-9a-f]{8}", run.run_id) and _state_path(run) == path
             and Path(run.raw).name == "raw-%s.md" % run.run_id
             and run.window == "codex-review-" + run.run_id and run.tmp == _tmp_path(run.run_id)
-            and re.fullmatch(r"/.*/\.claude/worktrees/qg-codex-[A-Za-z0-9_-]{1,8}-" + run.run_id, run.copy, re.S)):
-        raise Stop("state_unreadable", str(path))
+            and re.fullmatch(r"/.*/\.claude/worktrees/qg-codex-[A-Za-z0-9_-]{1,8}-" + run.run_id, run.copy)
+            and re.fullmatch(r"[A-Za-z0-9_]*", run.failed)
+            and not _odd_places(run.copy, run.record, run.out, run.raw, run.prompt)):
+        raise Stop("state_unreadable", repr(str(path)))
     return run
 
 
@@ -558,10 +570,12 @@ def _remove_tmp(run: Run) -> None:
 def close_run(run: Run, now: bool, limit: float = 0) -> str:
     """창 → 복사본 → 임시 폴더 차례로 치운다(§9). 창이 끝난 것을 보지 못하면 복사본을 지우지 않고 Stop.
     `now` 가 아니면 도는 턴이 끝나기를 `limit` 까지 기다리고, 그래도 돌면 아무것도 치우지 않고 `pending` 이다."""
-    places = "창 %s · 복사본 %s" % (run.window, run.copy)
+    ours = _of_this_repo(run)
+    places = "창 %s · %s" % (run.window, "복사본 %r" % run.copy if ours else
+                               "복사본은 이 레포 밖에 있다고 적혀 있다: %r" % str(_state_path(run)))
     hc = shutil.which("hc")
     if not hc:
-        raise Stop("window_alive", "창이 끝났는지 알 수 없다 — %s\n%s" % (places, HC_MISSING))
+        raise Stop("window_alive", "창이 끝났는지 알 수 없다 — %s · %s" % (places, HC_MISSING))
     if not (now or run.failed) and _turn_running(run, hc, limit):
         return "pending"
     _hc(hc, "kill", run.window)
@@ -576,11 +590,12 @@ def close_run(run: Run, now: bool, limit: float = 0) -> str:
     if os.path.lexists(run.copy):   # 상태 파일이 적은 폴더에서 git 을 부르지 않는다 — 레포가 심은 git 설정이 돌 수 있다
         done = _worktree("remove", run.copy)
         if os.path.lexists(run.copy):
-            raise Stop("cleanup_failed", "복사본을 지우지 못했다: %s\n%s%s" % (run.copy, _why(done), _other_repo(run)))
+            why = _why(done) if ours else "만든 레포에서 불러야 지워진다"
+            raise Stop("cleanup_failed", "복사본을 지우지 못했다 — %s · %s" % (places, why))
     try:
         _remove_tmp(run)
     except OSError as exc:
-        raise Stop("cleanup_failed", "임시 폴더를 지우지 못했다: %s (%s)" % (run.tmp, exc.strerror or exc)) from exc
+        raise Stop("cleanup_failed", "임시 폴더를 지우지 못했다 — 창 %s · %s (%s)" % (run.window, run.tmp, exc.strerror or exc)) from exc
     run.closed = True
     _note(run)
     return "closed"
@@ -596,14 +611,13 @@ def _why(done) -> str:
     return done[2].decode("utf-8", "replace").strip()
 
 
-def _other_repo(run: Run) -> str:
-    """`remove` 는 그 복사본을 만든 레포에서만 듣는다. 지금 폴더가 다른 레포면 어디서 불러야 하는지."""
-    owner = run.copy.rpartition("/.claude/worktrees/")[0]
+def _of_this_repo(run: Run) -> bool:
+    """복사본이 지금 레포의 것인가. `remove` 는 그럴 때만 듣고, 아니면 그 경로는 심은 글일 수 있어 옮기지 않는다."""
     try:
         here = os.path.realpath(str(project_roots(Path.cwd())[0]))
-    except Stop:
-        here = ""
-    return "" if here == owner else "\n복사본이 놓인 레포에서 불러야 지워진다: " + owner
+    except (Stop, OSError):
+        return False
+    return run.copy.rpartition("/.claude/worktrees/")[0] == here
 
 
 def _close_all(run_dir: Path, now: bool) -> bool:
@@ -646,7 +660,7 @@ def _close_leftovers(run_dir: Path) -> bool:
         except Stop:   # 아래에서 알린다
             pass
         except OSError as exc:
-            say("앞 라운드의 실행이라고 적지 못했다. 닫지 못하면 `wait` 가 그 답을 이번 것처럼 낼 수 있다 — %s: %s" % (path, exc.strerror))
+            say("앞 라운드의 실행이라고 적지 못했다. 닫지 못하면 `wait` 가 그 답을 이번 것처럼 낼 수 있다 — %r: %s" % (str(path), exc.strerror))
     if not _close_all(run_dir, False):
         return False
     old = []
@@ -663,7 +677,7 @@ def _close_leftovers(run_dir: Path) -> bool:
         try:
             close_run(run, True)
         except (Stop, OSError) as exc:
-            say("다른 세션이 남긴 실행을 치우지 못했다 — %s: %s" % (_state_path(run), exc))
+            say("다른 세션이 남긴 실행을 치우지 못했다 — %r: %s" % (str(_state_path(run)), exc))
             if _reason(exc) != "window_alive":   # 바로 실패한 것이다 — 늘 못 치우는 하나가 뒤의 것까지 남기지 않게 한다
                 continue
             if old[i + 1:]:   # 끝나지 않는 창은 하나에 30초가 든다. 부른 쪽의 시간을 다 쓰지 않게 멈춘다
@@ -754,9 +768,9 @@ def _launch(args, run_dir: Path) -> Run:
     try:
         prompt = Path(args.prompt).read_bytes().decode("utf-8")
     except (OSError, ValueError) as exc:
-        raise Stop("prompt_unreadable", args.prompt) from exc
+        raise Stop("prompt_unreadable", repr(args.prompt)) from exc
     if not prompt.strip():
-        raise Stop("prompt_unreadable", args.prompt + " 가 비어 있다")
+        raise Stop("prompt_unreadable", repr(args.prompt) + " 가 비어 있다")
     session = args.session[:8]
     if not re.fullmatch(r"[A-Za-z0-9_-]+", session):
         raise Stop("bad_session", "세션 id 의 앞 8자는 영문 · 숫자 · - · _ 여야 한다")
@@ -769,6 +783,9 @@ def _launch(args, run_dir: Path) -> Run:
               tmp=_tmp_path(run_id), out=os.path.abspath(args.out), raw=str(run_dir / ("raw-%s.md" % run_id)),
               prompt=os.path.abspath(args.prompt), session_id=args.session, started_at=time.time(),
               read_only=tests_disabled(), web=web_allowed())
+    odd = _odd_places(run.copy, run.out, run.raw, run.prompt, str(codex_home))
+    if odd:   # 상태 파일에 적으면 뒤에 `wait` 와 `close` 가 받지 않는다
+        raise Stop("bad_path", "경로에 제어 글자나 줄바꿈이 있다: " + " · ".join(map(repr, odd)))
     _save(run)   # 무엇이든 만들기 전에 적는다 — 여기서 죽어도 다음 `start` 가 치울 수 있다
     try:
         links = [word for path in args.link for word in ("--link", path)]
@@ -796,7 +813,7 @@ def _launch(args, run_dir: Path) -> Run:
             if record:
                 break
             if time.monotonic() > limit:
-                why = "%s 아래에 이번 실행의 기록이 없다" % (codex_home / "sessions")
+                why = "%r 아래에 이번 실행의 기록이 없다" % str(codex_home / "sessions")
                 if not (codex_home / "auth.json").is_file():
                     why += (". 로그인 파일도 없어 창에 로그인 화면이 떠 있었을 수 있다 — `printenv OPENAI_API_KEY | "
                             "codex login --with-api-key` 나 `codex login` 을 한 번 하면 로그인이 저장된다")
@@ -804,7 +821,7 @@ def _launch(args, run_dir: Path) -> Run:
             time.sleep(POLL)
         applied = [limits_applied(context, run) for context in _contexts(record, run)]
         if not applied or not all(applied):   # 빈 목록을 「모두 같다」 로 읽지 않는다
-            raise Stop("limits_differ", str(record))
+            raise Stop("limits_differ", repr(str(record)))
         run.record = str(record)
         _save(run)
         return run
@@ -835,7 +852,7 @@ def _fail(exc: BaseException, out, run_id: str = "") -> int:
         try:
             write_failure(out, reason, run_id)
         except OSError as left:
-            say("실패 표시를 쓰지 못했다 — %s: %s" % (out, left.strerror))
+            say("실패 표시를 쓰지 못했다 — %r: %s" % (str(out), left.strerror))
     print("codex-review: %s %s" % ("UNAVAILABLE" if code == 3 else "FAILED", reason))
     return code
 
@@ -890,7 +907,7 @@ def read_turns(record: Path) -> list:
                 elif event["type"] == "turn_aborted" and turn(event).state == "running":
                     turn(event).state = "aborted"
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
-        raise Stop("record_unreadable", "%s (%s: %s)" % (record, type(exc).__name__, exc)) from exc
+        raise Stop("record_unreadable", "%r (%s: %s)" % (str(record), type(exc).__name__, exc)) from exc
     return list(turns.values())
 
 
@@ -919,7 +936,7 @@ def _save_answers(run: Run, answers: list) -> None:
     try:
         _write(Path(run.raw), text)
     except (OSError, ValueError) as exc:
-        raise Stop("raw_not_saved", "%s: %s" % (run.raw, exc)) from exc
+        raise Stop("raw_not_saved", "%r: %s" % (run.raw, exc)) from exc
     run.answers = len(answers)
     _note(run)
 
@@ -927,10 +944,10 @@ def _save_answers(run: Run, answers: list) -> None:
 def _read(run: Run, record) -> list:
     """이 실행의 턴들. 기록이 없거나 앞서 쌓은 답이 거기에 없으면 Stop."""
     if not record:
-        raise Stop("record_unreadable", "이 실행의 기록이 아니거나 없다: " + run.record)
+        raise Stop("record_unreadable", "상태 파일이 적은 자리에 이 실행의 기록이 없다: %r" % str(_state_path(run)))
     turns = read_turns(record)
     if os.path.isfile(run.raw) and len(_answered(turns)) < run.answers:
-        raise Stop("record_unreadable", "앞서 읽은 답이 기록에 없다: " + run.record)
+        raise Stop("record_unreadable", "앞서 읽은 답이 기록에 없다: %r" % run.record)
     return turns
 
 
@@ -964,7 +981,7 @@ def _turn_running(run: Run, hc: str, limit: float) -> bool:
             break
         time.sleep(WAIT_POLL)
     if unsaved:
-        say("답을 옮겨 두지 못했다. codex 의 기록에는 있다: %s — %s" % (run.record, unsaved))
+        say("답을 옮겨 두지 못했다. codex 의 기록에는 있다: %r — %s" % (run.record, unsaved))
     return running
 
 
@@ -992,7 +1009,7 @@ def _clear_failure(run: Run) -> None:
         if _own_marker(run):
             os.unlink(run.out)
     except OSError as exc:
-        say("앞서 쓴 실패 표시를 지우지 못했다 — %s: %s" % (run.out, exc.strerror))
+        say("앞서 쓴 실패 표시를 지우지 못했다 — %r: %s" % (run.out, exc.strerror))
     if run.failed:
         run.failed = ""
         _note(run)
@@ -1020,12 +1037,12 @@ def wait(args) -> int:
     try:
         opened = [r for r in load_runs(run_dir) if not r.closed]
         if not opened:
-            raise Stop("no_run", "기다릴 실행이 없다: %s" % run_dir)
+            raise Stop("no_run", "기다릴 실행이 없다: %r" % str(run_dir))
         last = opened[-1]
         record = find_record(last, _codex_home()) if last.record else None
         # 레포가 통째로 심은 폴더일 수 있다. 심지 못하는 자리의 것이 하나는 있어야 `start` 가 띄운 실행이다
         if not (record or _own_tmp(last)) or not _out_allowed(Path(last.out), run_dir) or os.path.islink(last.out):
-            raise Stop("not_started", "`start` 가 띄운 실행이 아니다: %s" % _state_path(last))
+            raise Stop("not_started", "`start` 가 띄운 실행이 아니다: %r" % str(_state_path(last)))
         _still_ours(last)
         run = last
         if not run.record:
@@ -1039,7 +1056,7 @@ def wait(args) -> int:
             run = last
             verdict, reason = _look(run, record, state not in ("finished", "gone"))
             if verdict == "failed":
-                raise Stop(reason, "창 %s · 기록 %s" % (run.window, run.record))
+                raise Stop(reason, "창 %s · 기록 %r" % (run.window, run.record))
             if verdict == "done":
                 _clear_failure(run)
                 say("끝난 답 %d개" % run.answers)
@@ -1071,13 +1088,13 @@ def close(args) -> int:
     run_dir = Path(os.path.realpath(args.run_dir))
     try:
         if _is_link(args.run_dir):
-            raise Stop("run_dir_is_link", args.run_dir)
+            raise Stop("run_dir_is_link", repr(args.run_dir))
         try:
             os.listdir(run_dir)   # 볼 수 없는 폴더를 「닫을 것이 없다」 로 읽지 않는다
         except FileNotFoundError:
             pass
         except OSError as exc:
-            raise Stop("run_dir_unreadable", "%s: %s" % (run_dir, exc.strerror)) from exc
+            raise Stop("run_dir_unreadable", "%r: %s" % (str(run_dir), exc.strerror)) from exc
         if _close_all(run_dir, args.now):
             print("codex-review: CLOSED")
             return 0
@@ -1092,7 +1109,7 @@ def start(args) -> int:
     allowed = not _is_link(args.run_dir) and _out_allowed(out, run_dir)   # 아니면 그 파일은 끝까지 건드리지 않는다
     try:
         if _is_link(args.run_dir):
-            raise Stop("run_dir_is_link", args.run_dir)
+            raise Stop("run_dir_is_link", repr(args.run_dir))
         kept = False
         try:   # 목록은 라운드마다 같은 자리라, 남아 있으면 이번 것으로 읽힌다
             if allowed:
@@ -1106,9 +1123,9 @@ def start(args) -> int:
             print("codex-review: PENDING close")
             return 4
         if kept:
-            raise Stop("out_not_cleared", str(out))
+            raise Stop("out_not_cleared", repr(str(out)))
         if not allowed:
-            raise Stop("bad_out", "--out 은 --run-dir 이나 그 바로 위 폴더의 파일이어야 한다: %s" % out)
+            raise Stop("bad_out", "--out 은 --run-dir 이나 그 바로 위 폴더의 파일이어야 한다: %r" % str(out))
         if args.skip is not None:
             write_failure(out, args.skip)
             print("codex-review: SKIPPED")

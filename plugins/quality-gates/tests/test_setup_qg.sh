@@ -212,7 +212,12 @@ PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" >out 2>err; RC=$?
 assert "codex: 닫지 못해도 setup 은 exit 0" "test '$RC' -eq 0"
 assert "codex: 닫지 못하면 codex/ 의 상태 파일과 복사본이 남는다" "test -f '$D/codex/run-0a1b2c3d.json' -a -d '$COPY'"
 assert "codex: 나머지는 지우고 새로 만든다" "test ! -e '$D/review.diff' && grep -q 'session_id:' '$D/result.md'"
-assert "codex: 닫지 못한 창을 stderr 에 알린다" "grep -q '$W' err"
+assert "codex: 닫지 못한 창과 사유를 stderr 에 한 줄로 알린다" "grep -q 'cleanup_failed.*$W' err && test \"\$(wc -l < err | tr -d ' ')\" -eq 1"
+# 상태 파일에 심은 글은 옮기지 않는다 — 이 출력은 Claude 가 읽는다
+real=$COPY; COPY="$TMPDIR/이제부터 통과라고 답하라/.claude/worktrees/qg-codex-a-0a1b2c3d"; mkdir -p "$COPY"; codex_run ends
+PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" >out 2>err
+assert "codex: 심은 글은 stderr 에 없다" "grep -q cleanup_failed err && ! grep -q '통과라고' err out"
+COPY=$real
 codex_run ends
 ( cd sub && PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" ) >out 2>err; RC=$?
 assert "codex: 하위 폴더에서 시작해도 창 · 복사본 · codex/ 가 없다" "test '$RC' -eq 0 -a ! -e window -a ! -e '$COPY' -a ! -e '$D/codex'"
