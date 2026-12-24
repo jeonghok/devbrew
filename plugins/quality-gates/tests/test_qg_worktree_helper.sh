@@ -365,6 +365,15 @@ if [ -d "$C" ]; then
 else
   no "이상한 꼴에서 복사본이 없다"
 fi
+# 커밋이 폴더 자리에 심은 링크를 거쳐서는 의존성 링크도 --link 도 만들지 않는다. 작업 폴더에서는 그 자리가 진짜 폴더다
+VIA=$(cd "$REPO" && export GIT_INDEX_FILE="$OUT/index" && git read-tree HEAD && git update-index --add --cacheinfo "120000,$(printf '%s' "$OUT" | git hash-object -w --stdin),via" && \
+  git commit-tree "$(git write-tree)" -p HEAD -m via)
+mkdir -p "$REPO/via/node_modules" "$REPO/via/deps"; echo n > "$REPO/via/node_modules/n.js"; echo d > "$REPO/via/deps/d.js"
+C=$(cd "$REPO" && "$WT" create-codex "$VIA" abcdefgh1234 0a1b2c3d); [ -L "$C/via" ] && ok "심은 링크가 복사본에 있다" || no "심은 링크가 없다 — 아래가 공허하다"
+[ -L "$C/node_modules" ] && ok "다른 의존성 폴더는 잇는다(양성 짝)" || no "의존성 링크가 없다"
+(cd "$REPO" && "$WT" remove "$C"; "$WT" create-codex "$VIA" abcdefgh1234 0a1b2c3d --link via/deps >/dev/null 2>&1); assert_eq "$?" "2" "--link 거부: 심은 링크를 거친다"
+assert_eq "$(ls -A "$OUT" | tr '\n' ' ')" ".codex index " "링크 너머에 아무것도 만들지 않았다"
+rm -rf "$REPO/via"
 ln -s "$OUT" "$REPO/outlink"
 for l in "$OUT" "../${OUT##*/}" outlink .env pkg/.env.d/in/prod .codex 없는폴더; do
   out=$(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 0a1b2c3d --link "$l" 2>/dev/null); rc=$?
