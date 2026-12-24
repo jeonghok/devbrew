@@ -55,7 +55,7 @@ HUMAN_GATE_ON = "켬"
 HUMAN_GATE_OFF = "끔"
 KEYS = ("specs_dir", "plans_dir", "roadmaps_dir", legacy_names.SETTING_KEY, "test_command", "test_failure_pattern",
         "parallel_default", "branch_prefix", "shared_files") + BUDGET_KEYS + ("walk_table", "human_gate", "state_branch") + USER_LAYER_KEYS
-ROADMAP_META_KEYS = ("type", "source_brief", team_layout.LAYOUT_KEY)
+ROADMAP_META_KEYS = ("type", "source_brief", team_layout.LAYOUT_KEY, "unconfirmed_before")
 ROADMAP_LAYER_KEYS = ("specs_dir", "plans_dir", "test_command", "test_failure_pattern", "parallel_default")
 _FOLDER_KEYS = ("specs_dir", "plans_dir", "roadmaps_dir", legacy_names.SETTING_KEY)
 _DEFAULTS = {"specs_dir": SPECS_DIR, "plans_dir": PLANS_DIR, "roadmaps_dir": ROADMAPS_DIR,
