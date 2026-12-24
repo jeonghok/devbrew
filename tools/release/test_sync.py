@@ -208,6 +208,21 @@ class SyncCommand(ReleaseCase):
                 for path in mine:       # 풀 수 있는 파일은 말하지 않는다
                     self.assertNotIn(path, got.stderr)
 
+    def test_file_renamed_differently_on_both_sides_stops(self):     # AC4
+        r = self.repo
+        r.on_main({"d.md": "하나\n둘\n셋\n"})
+        r.git("fetch", "-q", "origin")
+        r.branch("feature/a")
+        r.git("mv", "d.md", "e.md")
+        r.commit("옮김")
+        os.remove(os.path.join(r.other, "d.md"))
+        r.on_main({"f.md": "하나\n둘\n셋\n"})
+        before = r.rev()
+        got = r.run("--sync")
+        self.assertUntouched(r, before, got)
+        self.assertNotIn("Traceback", got.stderr)
+        self.assertRegex(got.stderr, r"(?m)^\s*d\.md, e\.md, f\.md — 충돌")
+
     def test_conflict_git_does_not_explain_stops(self):
         # 충돌이라고 끝나면서(1) 파일 이름도 `CONFLICT` 알림도 내지 않는 git
         r = self.on_branch({"plugins/p/a.md": "x\n"})
