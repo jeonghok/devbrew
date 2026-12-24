@@ -3,6 +3,20 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.15.0] — 2026-12-25
+
+링크로 싣는 공용 문서 리뷰 엔진(`scripts/docreview_*.py` · `scripts/run_docreview_codex_reviewer.sh`)이 바뀌었다(spec-distill 13.12.0 과 같은 변경). 이 플러그인의 skill 은 이 엔진으로 리뷰를 돌리지 않으므로 `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 엔진 스크립트를 직접 부르는 때에 해당한다.
+
+### Changed
+- `docreview_state.py gate --render` 가 기한이 지나 막힌 결정에 그대로 두면 · 고치면 · 근거 · 자리를 함께 낸다. `--gate-file-result` 를 주면 결과 글 뒤에 전문 파일의 경로(쓰지 못했으면 그 사유) 한 줄을 낸다.
+
+### Removed
+- `docreview_state.py ask-material` 명령. 결과 글과 전문 파일의 경로는 `gate --render --gate-file-result` 가 낸다.
+- 환경 변수 `DEVBREW_DOCREVIEW_SUMMARY_WIDTH` · `DEVBREW_DOCREVIEW_ASK_WIDTH` — 값이 있어도 읽지 않는다. 프로필 칸 `summary_width` — 프로필에 남아 있으면 모르는 칸(`fields_unknown`)이라 거부한다. 이 플러그인의 `generic` 프로필에는 그 칸이 없다.
+- 지적 종류와 집계의 한국어 이름 — 결과 글에 원래 이름이 나온다(`ambiguity` · `rejected 1`).
+- 참고 목록의 요약 자르기 — 요약을 전부 낸다.
+- 문서 리뷰 codex 프롬프트의 쉬운 말 지시 — 근거를 문서 원문 그대로 인용하라는 규칙은 남는다.
+
 ## [19.14.0] — 2026-12-24
 
 ### Changed
