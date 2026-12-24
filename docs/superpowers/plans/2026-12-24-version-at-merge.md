@@ -23,7 +23,7 @@
 - 테스트 전에 `docs/testing.md`, 플러그인 파일 전에 `docs/plugin-authoring.md` 를 읽는다. 테스트는 하나씩 쓰고, 실패를 보고, 통과시킨다. 가짜는 gh 와 git 원격에만 둔다.
 - `python3` 를 인라인(`-c` · `-` · `-m`)으로 부르면 `-I` 를 붙인다. 파일은 늘 `encoding="utf-8"` 로 읽고 쓴다.
 - 커밋: Conventional Commits, 한국어 설명, pathspec 으로. 구현 커밋마다 트레일러 `Spec: docs/superpowers/specs/2026-12-24-version-at-merge-design.md`.
-- 과제 안의 좁은 테스트는 서로 기대지 않는 것끼리 동시에 돌린다(6개까지). 전체 스위트는 보낸 글의 잠금 줄(`suite_lock.py run --lock …`)로만 돌린다.
+- 과제 안의 좁은 테스트는 서로 기대지 않는 것끼리 동시에 돌린다(6개까지). 전체 스위트는 돌리지 않는다 — 머지 전 대조에서 한 번 돌린다.
 - 이 계획은 #515 를 과제 7 에서만 기다린다. 머지(AC12)와 이슈 #470 의 처분은 리더와 사용자의 몫이다.
 
 ## Review Focus
@@ -579,7 +579,7 @@ assert_contains "$BUMP_C" 'tools/release/merge_pr.py' "CLAUDE.md 판 올림 규�
 
 - [ ] **Step 5: 커밋** — `docs(claude): 판은 머지 명령이 적는다`
 
-- [ ] **Step 6: 이 브랜치에서 `--sync`** — `python3 tools/release/merge_pr.py --sync`. rc 0 이고, `git diff origin/main -- 'plugins/*/.claude-plugin/plugin.json'` 이 비었고, spec-distill CHANGELOG 의 맨 위 절이 `Unreleased` 다. 전체 스위트를 보낸 글의 잠금 줄로 한 번 돌린다.
+- [ ] **Step 6: 이 브랜치에서 `--sync`** — `python3 tools/release/merge_pr.py --sync`. rc 0 이고, `git diff origin/main -- 'plugins/*/.claude-plugin/plugin.json'` 이 비었고, spec-distill CHANGELOG 의 맨 위 절이 `Unreleased` 다.
 
 ---
 

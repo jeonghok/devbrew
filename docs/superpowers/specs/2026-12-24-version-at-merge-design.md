@@ -227,6 +227,11 @@ PR 은 하나다. 스크립트 · 테스트 · 나머지 글을 먼저 끝내고
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-version-at-merge-design-db5696edde58ed0f r2: advice_new=5 · advice_repeat=2 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-version-at-merge-design-db5696edde58ed0f r3: advice_new=3 · advice_repeat=2 · mc_preexisting_new=0
 
+## 미룸
+
+| 항목 | 이유 | 받는 곳 |
+|---|---|---|
+
 ## 지휘 기록
 
 - 2026-12-24 · 설계문서 점검(처음 보는 검토자) — 질문 하나(#515 가 늦으면 PR 을 나누는가). 사용자가 승인한 안에 답이 있어 「글」 절에 적었다. 틀린 문장 하나(`conducting-manual.md` 에 판 이야기가 없다)를 고쳤다.
@@ -234,11 +239,8 @@ PR 은 하나다. 스크립트 · 테스트 · 나머지 글을 먼저 끝내고
 - 2026-12-24 · 로드맵의 E1 경로 예약과 다른 것: `tools/release/` 와 `conductor-state-branch.md` 를 더하고 `conducting-manual.md` · `conducting-step-5.md` · `pr-merge.md` 를 뺀다. 다음 로드맵 수정 때 칸을 맞춘다.
 - spec 승인 · 2026-12-24 · 「승인 — 계획 담당자에게」
 - 병렬 답 · 2026-12-24 · 08:50 · 「병렬」 · 준비 에픽 E8 — 새로 묻지 않고 로드맵의 S22 「겹치지 않으면 모두 동시에」 를 썼다
-
-## 미룸
-
-| 항목 | 이유 | 받는 곳 |
-|---|---|---|
+- 계획 검토 · 2026-12-24 · 설계에 없던 결정 여섯을 보이고 「Subagent-driven」 을 받았다. 여섯: 추가하지 않은 새 파일에서도 멈춤 · 새 절이 둘인 옛 브랜치는 main 이 나아갔으면 멈춤 · `plugin.json` 은 항목 단위로 합침 · 올리기 전 Ctrl-C 는 커밋을 되돌림 · 올리기 실패의 종료 코드 1 과 3 · `CLAUDE.md` 에서 「v1.0.0 이상이면 `CHANGELOG.md` 에 적는다」 를 뺌
+- 전체 테스트 · 2026-12-24 · 「머지 전 한 번만」 — 구현 담당자는 고친 파일에 닿는 테스트만 돌린다
 
 ### Deferred to plan
 
