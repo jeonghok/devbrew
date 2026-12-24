@@ -70,9 +70,16 @@ case "$(gate)" in "leader-usable: NO "*) ok "test_unknown_default_branch: 모르
 case "$(gate)" in "leader-usable: NO "*) ok "test_unknown_default_branch: 원격에 닿지 못하면 그대로 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
 assert_eq "$(last "$(run "$r/docs/specs/a-design.md" "$r")")" "spec-commit: CLEAN" "test_unknown_default_branch: 옛 갈래의 커밋 펜스는 CLEAN"
 rm -f "$T/down"; ask
-case "$(gate)" in "leader-usable: NO "*main*) ok "test_unknown_default_branch: 알아낸 뒤 기본 브랜치면 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
+case "$(gate)" in "leader-usable: NO "*"기본 브랜치 main 위다"*) ok "test_unknown_default_branch: 알아낸 뒤 기본 브랜치면 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
 g -C "$r" remote set-head origin --delete; g -C "$r" checkout -q feat; ask
 assert_eq "$(gate)" "leader-usable: YES" "test_unknown_default_branch: 알아낸 뒤 작업 브랜치면 YES"
+# 깨지면: 경로를 대입하지 않은 펜스가 지금 폴더에 있는 레포의 origin/HEAD 를 바꾼다
+g -C "$r" remote set-head origin --delete
+for sh_bin in bash zsh; do
+  command -v "$sh_bin" >/dev/null 2>&1 || continue
+  ( cd "$r" && unset spec_path && "$sh_bin" -c "$ASK" >/dev/null 2>&1 ) && no "test_ask_without_a_path(${sh_bin}): 종료 코드가 0 이다" || ok "test_ask_without_a_path(${sh_bin}): 실패로 끝난다"
+  g -C "$r" symbolic-ref -q refs/remotes/origin/HEAD >/dev/null && no "test_ask_without_a_path(${sh_bin}): 지금 폴더의 origin/HEAD 를 바꿨다" || ok "test_ask_without_a_path(${sh_bin}): 지금 폴더의 레포를 건드리지 않는다"
+done
 
 # test_commits_only_spec
 r="$(mkrepo only)"; printf '# A\nmore\n' > "$r/docs/specs/a-design.md"; printf 'y\n' > "$r/other.txt"; g -C "$r" add other.txt

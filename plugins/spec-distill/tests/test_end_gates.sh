@@ -150,12 +150,12 @@ assert_not_contains "$(flat "$SF")" '(①/②' "설계 3: 상태 파일 referenc
 assert_contains "$(flat "$TPL")" '확정 반영(「확정하고 이어서 …」 · 기타 칸 「/new 후」 선택) 시 그 줄을 같은 write에서 지운다.' "설계 3: 템플릿의 확정 반영 자리가 선택지 이름으로 적힌다"
 assert_not_contains "$(flat "$TPL")" 'proceed 게이트 ①/②' "설계 3: 템플릿에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
 # AC18
-grep -qxF 'next_phase: superpowers:brainstorming   # 기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 그 skill 의 완전명' "$TPL" \
+grep -qxF 'next_phase: superpowers:brainstorming   # 기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 그 skill 의 완전명(리더로 넘기는 일은 그대로 둔다)' "$TPL" \
   && ok "AC18: 템플릿 next_phase 가 기본 다음 단계라고 말한다" || no "AC18: 템플릿 next_phase 주석 부재"
 assert_contains "$(flat "$TPL")" '§7 대로 기본 다음 단계(brainstorming 해답공간)로' "AC18: 템플릿 정의 문장"  # Ruling: 옛 문장 그대로 — 「(brainstorming 해답공간)」 을 다른 테스트가 물지 않는다
 assert_contains "$(win "$TPL" '^## 7[.]' '^## ')" '(기본 다음 단계 — superpowers 있으면:' "AC18: §7 이 기본 다음 단계를 말한다"  # Ruling: 옛 문장 그대로 — 「superpowers 있으면」 을 다른 테스트가 물지 않는다
-assert_contains "$(flat "$FIN")" '`next_phase: superpowers:brainstorming`(기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다' "AC18: Step A 의 next_phase"  # Ruling: 옛 문장 그대로 — 「다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다」 을 다른 테스트가 물지 않는다
-assert_contains "$(flat "$SKI")" 'context brief**(다음 단계에 넘기는 meta-prompt)' "AC18: SKILL 정의 문장"  # Ruling: 옛 문장 그대로 — 「context brief · meta-prompt」 을 다른 테스트가 물지 않는다
+assert_contains "$(flat "$FIN")" '`next_phase: superpowers:brainstorming`(기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다' "AC18: Step A 의 next_phase"  # Ruling: 문장 그대로 — 「다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다」 을 다른 테스트가 물지 않는다
+assert_contains "$(flat "$SKI")" 'context brief**(다음 단계에 넘기는 meta-prompt)' "AC18: SKILL 정의 문장"  # Ruling: 문장 그대로 — 「context brief · meta-prompt」 을 다른 테스트가 물지 않는다
 grep -qF 'brainstorming용 meta-prompt' "$SKI" && no "AC18: 옛 「brainstorming용」 정의 잔존" || ok "AC18: 옛 정의 없음(양성 짝: 위 단언)"
 # AC19 · AC20
 TE="$SD/references/trivia-escape.md"; SB="$SD/agents/steelman-builder.md"; SM="$SD/skills/context-build/references/steelman.md"
@@ -371,7 +371,7 @@ if [ -n "$AC39_N" ] && [ -n "$GATE_N" ] && [ -n "$CF_N" ] && [ "$GATE_N" -lt "$A
   ok "AC39: 위험 번호 검사(${AC39_N})가 구조 게이트(${GATE_N}) 뒤 · 커밋 펜스(${CF_N}) 앞"
 else no "AC39: 위험 번호 검사의 자리가 틀렸다(게이트 ${GATE_N:-없음} · 검사 ${AC39_N:-없음} · 커밋 펜스 ${CF_N:-없음})"; fi
 assert_contains "$SA" '8. **위험 번호 검사 — 「나눈다」 를 고른 결과물과 리더로 넘길 수 있는 하나짜리 일, 커밋 전에.**' "AC39: 위험 번호 검사는 Step A 의 걸음 8"  # Ruling: 문장 그대로 — 검사의 대상 둘을 다른 테스트가 함께 물지 않는다
-assert_contains "$(flat "$FIN")" '그다음 Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 그 걸음의 대상만)' "AC39: 되묻기 갈래가 위험 번호 검사도 다시 돈다"  # Ruling: 옛 문장 그대로 — 「그다음 Step A 의」 을 다른 테스트가 물지 않는다
+assert_contains "$(flat "$FIN")" '그다음 Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 그 걸음의 대상만)' "AC39: 되묻기 갈래가 위험 번호 검사도 다시 돈다"  # Ruling: 문장 그대로 — 「그다음 Step A 의」 을 다른 테스트가 물지 않는다
 assert_not_contains "$FINT" '8 은 로드맵이 있을 때만' "AC39: 옛 「8 은 로드맵이 있을 때만」 이 없다(양성 짝: 위 단언)"
 # 넘김 지시 파일 읽기 조건 — 같은 턴에 이어 가는 권장 갈래(「확정하고 이어서 …」)도 이 세션이 읽는다
 BHREAD="$(grep -F '둘째 줄(`brief-handoff.md`)은' "$SKI")"
