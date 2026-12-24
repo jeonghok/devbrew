@@ -470,10 +470,12 @@ def c_send(ctx: Ctx) -> int:
 
 
 def _two_max_text(limit: int, blocking: List[F.Finding]) -> str:
-    text = ("세는 재리뷰가 상한(%d)에 닿았는데 막는 지적 %d개가 돌아왔다 — "
-            "한 번 더 돌려보낼지, 남은 지적을 적고 머지 준비로 갈지" % (limit, len(blocking)))
     stuck = sum(1 for f in blocking if f.kind == A.KIND_BROKEN)
-    return text + (" · 그중 새로 깨진 테스트 %d개는 남기지 못한다" % stuck if stuck else "")
+    head = "세는 재리뷰가 상한(%d)에 닿았는데 막는 지적 %d개가 돌아왔다 — 한 번 더 돌려보낼지, " % (limit, len(blocking))
+    if stuck == len(blocking):  # 남길 수 있는 것이 없다 — 받지 않을 답을 묻지 않는다
+        return head + "이 에픽을 멈출지 · 모두 새로 깨진 테스트 %d개라 남기지 못한다" % stuck
+    return head + "남은 지적을 적고 머지 준비로 갈지" + (
+        " · 그중 새로 깨진 테스트 %d개는 남기지 못한다" % stuck if stuck else "")
 
 
 def apply_outcome(reviews: List[F.Review], out: A.Outcome) -> F.Review:
