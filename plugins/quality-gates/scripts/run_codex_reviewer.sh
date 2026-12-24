@@ -14,8 +14,7 @@
 # 공시하고 막지 않는다.
 #
 # Replaces agent dispatch (agents/codex-reviewer.md) with a script invocation.
-# Layer 1 isolation (was: frontmatter disallowedTools) is now provided by
-# SKILL.md narrow Bash allowlist (this script path only).
+# Layer 1 isolation (was: frontmatter disallowedTools) 을 대신하는 것은 지금 없다 — 이 러너를 부르는 skill 이 없다.
 # Layer 2 (narrow Bash allowlist on script-internal commands) and Layer 3
 # (codex exec -s read-only OS-level sandbox) are preserved.
 #

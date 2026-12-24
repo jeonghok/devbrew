@@ -102,7 +102,8 @@ started_at: "<ISO-8601 UTC>"
 `suite-overlap.txt`(차등 테스트의 겹침 기록 — 잠금 감싸개가 겹친 테스트 명령마다 탭으로 나눈 한 줄을 덧붙인다: 잡혀 있었으면 busy · 주인 이름 · 잡은 시각, 쓸 수 없었으면 unusable · - · -) ·
 `codex/prompt.md` · `codex/run-0a1b2c3d.json` · `codex/raw-0a1b2c3d.md` · `codex/findings.yaml`(codex 리뷰 — 첫 글 · 실행 기록 · 답의 원문 · 옮긴 지적 목록. 가운데 여덟 글자는 실행 id 다) —
 도 같은 생명주기를 따른다.
-다만 codex 창을 닫지 못하면 나머지를 지울 때도 `codex/` 는 남긴다 — 그 창과 복사본을 나중에 치울 때 읽는다.
+다만 codex 창을 닫지 못하면 나머지를 지울 때도 `codex/` 의 실행 기록과 원문은 남긴다 — 그 창과 복사본을 나중에 치울 때 읽는다.
+`codex/prompt.md` 와 `codex/findings.yaml` 은 그때도 P2 가 지운다 — 이번 실행의 것으로 읽히지 않게 한다.
 
 합치기 전 지적 목록 `findings-pre-merge.yaml` 은 합성기 `--pre-merge-out` 이 쓴다 —
 합성 단계에 닿지 않은 실행과 합성기가 쓰지 못한 실행(표준 오류에 「합치기 전 목록을 쓰지 못했다」 한 줄)에는 없다.

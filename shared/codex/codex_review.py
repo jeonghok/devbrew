@@ -4,7 +4,7 @@
 
 설계: docs/superpowers/specs/2026-12-24-codex-dispatch-check-design.md (아래 「§」 는 그 절이다).
 이 파일이 정본이고 플러그인의 scripts/ 는 링크다. 형제(`codex-killswitch.conf` · `model_tier.py` ·
-`detect_codex.sh` · `qg-worktree.sh`)는 링크를 풀지 않고 부른 자리에서 찾는다 — 플러그인마다 다른 값이다.
+`detect_codex.sh` · `qg-worktree.sh`)는 링크를 풀지 않고 부른 자리에서 찾는다 — conf 의 값이 플러그인마다 다르다.
 
 표준 출력의 마지막 줄이 판결이다. 다 닫지 못한 실행의 창 이름은 그 앞줄에 낸다. 사람이 볼 까닭은 표준 오류로 낸다.
   STARTED <창 이름>, DONE <원문 경로>, CLOSED 0 · FAILED <사유> 1 · 잘못된 인자 2 · UNAVAILABLE <사유>, SKIPPED 3
@@ -39,7 +39,7 @@ COMMAND_TIMEOUT = 60   # 바깥 명령 하나에 주는 초
 COPY_TIMEOUT = 540     # 복사본을 만들고 지우는 초. 큰 레포는 1분을 넘긴다
 RECORD_WAIT = 30       # 띄운 뒤 세션 기록을 기다리는 초
 POLL = 0.3
-WAIT_LIMIT = 480       # `wait` 나 `close` 한 번이 답이나 도는 턴을 기다리는 초. 부르는 도구는 한 번에 10분까지라, 그 뒤의 정리에 2분을 남긴다
+WAIT_LIMIT = 480       # `wait` 나 `close` 한 번이 답이나 도는 턴을 기다리는 초. 부르는 도구는 한 번에 10분까지라, 그 뒤의 일에 2분을 남긴다. 큰 레포는 복사본을 지우고 만드는 데 더 걸릴 수 있다
 WAIT_POLL = 2
 WINDOW_TIMEOUT = 10    # 기다리는 동안 창을 한 번 묻는 초이자, 창 하나를 끝내고 목록에서 지우는 데 모두 쓰는 초. hc 가 멈춰도 오래 붙들리지 않는다
 TURN_LIMIT = 3600      # 첫 답을, 그리고 답이 온 뒤에 도는 턴을 기다리는 초
@@ -143,7 +143,8 @@ def codex_args(run: Run, denied: list, profile: str) -> list:
 
 
 def conf_name(key: str) -> str:
-    """형제 conf 의 `key=변수이름` 을 읽는다. 없거나 식별자가 아니면 ValueError(detect_codex.sh 와 같은 규칙)."""
+    """형제 conf 의 `key=변수이름` 을 읽는다. 없거나 식별자가 아니면 ValueError.
+    셸로 읽는 detect_codex.sh 와 달리 글자 그대로 읽어, 따옴표나 줄 끝 주석이 붙으면 식별자가 아니다."""
     text = (HERE / "codex-killswitch.conf").read_bytes().decode("utf-8")
     found = [line[len(key) + 1:] for line in text.split("\n") if line.startswith(key + "=")]
     if not found or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", found[-1]):
@@ -487,7 +488,7 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
             made += [denied_file] + inside
             Path(denied_file).touch()
             # own_read 와 git 은 안팎에서 다 되어야 한다 — 아무것도 되지 않는 샌드박스를 「모두 막혔다」 로 읽지 않는다.
-            # git 은 막은 경로가 .git 을 품었을 때 실패한다(예: `.env -> .git` 링크)
+            # git 은 막은 경로가 .git 을 품었을 때 실패한다. 위의 확인이 놓친 것을 여기서 잡는다
             probes = [("own_read", "read", outside[0]), ("git", "git", run.copy), ("always_denied", "read", denied_file)]
             probes += [("write_copy", "create", inside[0]), ("write_tmp", "create", inside[1])]
             probes += [("write_outside_%d" % i, "append", p) for i, p in enumerate(outside)]

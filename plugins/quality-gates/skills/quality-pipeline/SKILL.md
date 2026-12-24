@@ -633,7 +633,7 @@ RD="${TOP}/.claude/quality-gates/<session-id>"
 
 `DONE` 이면 지적을 `$RD/codex/findings.yaml` 에 옮긴다 — `findings:` 목록과 `meta:` 를 두고, 항목의 칸은 다른 리뷰어와 같다:
 
-- `severity` — `CRITICAL` · `IMPORTANT` · `SUGGESTION` 가운데 하나. codex 가 말한 급한 정도를 `${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md` 에 비추어 고른다. 다른 값은 `IMPORTANT` 로 바뀌고 판정을 떨어뜨린다.
+- `severity` — `CRITICAL` · `IMPORTANT` · `SUGGESTION` 가운데 하나. codex 가 말한 급한 정도를 따르고, 말이 없을 때만 `${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md` 에 비추어 정한다. 다른 값은 `IMPORTANT` 로 바뀌고 판정을 떨어뜨린다.
 - `file` — 레포 최상위 기준 경로. `line` — 담은 커밋에서의 줄 번호.
 - `summary` · `proposed_fix`.
 
@@ -1634,7 +1634,8 @@ stderr 의 설치 · 확인 안내 줄을 그대로 보인다. 판정은 이미 
 ## kill switch
 
 - `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` — codex 만 끈다(다른 전제 각도 `absent`). Review Step 3 「Codex skip 안내」.
-- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` — ② 를 건너뛴다 → `not-certified (kill-switch)`. Differential test. e2e 부팅도 막는다 — 「리뷰 대상 저장소의 코드를 호스트에서 돌리지 않는다」를 e2e 까지 넓힌다. 같은 `e2e-state.sh` 가 집행한다(`## e2e` 의 e2e 칸은 `꺼짐(kill switch)`).
+- `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` — codex 의 웹 검색만 끈다. `codex_review.py` 가 읽는다.
+- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` — ② 를 건너뛴다 → `not-certified (kill-switch)`. Differential test. e2e 부팅도 막는다 — 「리뷰 대상 저장소의 코드를 호스트에서 돌리지 않는다」를 e2e 까지 넓힌다. 같은 `e2e-state.sh` 가 집행한다(`## e2e` 의 e2e 칸은 `꺼짐(kill switch)`). codex 의 첫 글도 바뀐다 — 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행은 막지 못한다.
 - `DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1` — 게시만 끈다. 집행은 sink `scripts/publish-comment.sh` 의 첫 검사다(gh 호출 0, `skipped: kill-switch`). 판정 · 로컬 결과는 그대로다. `## Publish`.
 
 ## Rules
@@ -1670,7 +1671,7 @@ The lessons this file carries — test names carry the same numbers.
 | V3 파손·누락 finding 은 막는다 | Step 4.5 |
 | V4 재비판 출력 부재는 clean 이 아니다 | Step 3.5 |
 | V5 보안 각도가 없으면 `not-certified (angle-absent)` | Step 3 |
-| V6 codex 산출물 비우기·degrade 공시 | Step 3 「codex 결과 판정」 |
+| V6 codex 산출물 비우기·degrade 공시 | 비우기: Preflight P2 · `codex_review.py start` / 공시: Step 3 「codex 결과 판정」 |
 | V7 빈 범위 + 커밋 있음은 거짓 clean 을 막는다 | Step 1b · Step 4 |
 | V8 결측 필드를 낙관값으로 채우지 않는다 | `synthesize_findings.py` |
 | V9 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다 | Flow · Step 4.5 고칠 목록 · Law 2 |

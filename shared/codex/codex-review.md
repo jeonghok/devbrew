@@ -7,7 +7,7 @@ codex 를 버릴 복사본 안의 herdr 창에 띄우고, 답을 받아 지적 �
 ## 명령과 판결
 
 ```
-codex_review.py start --commit <커밋> --prompt <첫 글 파일> --run-dir <run-dir> --out <목록> --session <세션 id> [--link <경로>]…
+codex_review.py start --commit <커밋> --prompt <첫 글 파일> --run-dir <run-dir> --out <목록> --session <세션 id> [--link <경로>]… [--skip <이유>]
 codex_review.py wait  --run-dir <run-dir>
 codex_review.py close --run-dir <run-dir> [--now]
 ```
@@ -15,6 +15,7 @@ codex_review.py close --run-dir <run-dir> [--now]
 - 한 번에 8분 넘게 걸릴 수 있다. Bash 호출의 제한 시간을 600초(`timeout: 600000`)로 준다.
 - 셋을 같은 작업 폴더에서, 같은 `CODEX_HOME` 으로 부른다. 다르면 기록을 못 찾거나 복사본을 지우지 못한다.
 - `--link` 는 git 이 무시하는 의존성 폴더가 `node_modules` · `.venv` · `venv` · `vendor` 가 아닐 때 더한다.
+- `--skip` 은 skill 이 시킬 때만 더한다. 나머지 인자는 그대로 준다.
 
 표준 출력의 마지막 줄 `codex-review: …` 이 판결이고, 까닭은 표준 오류에 있다. 표준 오류의 줄은 성공했을 때도 사용자에게 보인다.
 
