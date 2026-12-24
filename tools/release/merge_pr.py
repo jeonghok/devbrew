@@ -51,9 +51,14 @@ class NotReleasable(Exception):
 
 # ── git ──────────────────────────────────────────────────────────────────────
 
-def _run(*args):
-    # UTF-8 이 아닌 바이트와 줄 끝을 그대로 돌려 쓰려고 바이트로 받는다.
-    done = subprocess.run(("git",) + args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+_apart = False      # git 을 다른 세션으로 띄우는가. `interrupt_later` 가 켠다
+
+
+def _run(*args, text="", index=None):
+    # UTF-8 이 아닌 바이트와 줄 끝을 그대로 돌려 쓰려고 바이트로 주고받는다.
+    done = subprocess.run(("git",) + args, input=text.encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, start_new_session=_apart,
+                          env=dict(os.environ, GIT_INDEX_FILE=index) if index else None)
     return done.returncode, _text(done.stdout), _text(done.stderr)
 
 
@@ -65,9 +70,9 @@ def _failed(args, code, out, err):
     return Unread("git %s 가 실패했다(종료 코드 %d)\n%s" % (" ".join(args), code, (err.strip() or out.strip())))
 
 
-def git(*args: str) -> str:
-    """git 의 표준 출력. 실패하면 Unread."""
-    code, out, err = _run(*args)
+def git(*args: str, **given) -> str:
+    """git 의 표준 출력. 실패하면 Unread. `text` 는 표준 입력, `index` 는 대신 쓸 index 파일이다."""
+    code, out, err = _run(*args, **given)
     if code:
         raise _failed(args, code, out, err)
     return out
@@ -78,8 +83,9 @@ def _names(*args):
     return [name for name in git(*args).split("\0") if name]
 
 
-def _merging():
-    return _run("rev-parse", "-q", "--verify", "MERGE_HEAD")[0] == 0
+def _branch():
+    """지금 브랜치의 이름. 떨어진 HEAD 면 빈 글."""
+    return _run("symbolic-ref", "-q", "--short", "HEAD")[1].strip()
 
 
 def _changed():
@@ -90,25 +96,16 @@ def _changed():
 # ── 시작하기 전 ──────────────────────────────────────────────────────────────
 
 def ready_branch():
-    """고친 파일이 없고 합치는 중이 아닌 지금 브랜치의 이름. 아니면 Stop."""
+    """고친 파일이 없고 합치는 중이 아닌 지금 (브랜치의 이름, 끝 커밋). 아니면 Stop."""
     left = _changed()
     if left:
         raise Stop("커밋하지 않은 파일이 있다:\n" + _listed(left))
-    if _merging():
+    if _run("rev-parse", "-q", "--verify", "MERGE_HEAD")[0] == 0:
         raise Stop("합치는 중이다(MERGE_HEAD 가 있다) — 커밋하거나 되돌린 뒤 다시 부른다")
-    code, out, _ = _run("symbolic-ref", "-q", "--short", "HEAD")
-    if code:
+    branch = _branch()
+    if not branch:
         raise Stop("브랜치 위가 아니다(떨어진 HEAD)")
-    return out.strip()
-
-
-def still_same(head):
-    """쓰기 바로 앞에서, 읽고 셈하는 사이 끝 커밋과 파일이 바뀌지 않았는지 다시 본다. 바뀌었으면 Stop."""
-    now, left = git("rev-parse", "HEAD").strip(), _changed()
-    if now != head:
-        raise Stop("확인하는 사이 끝 커밋이 %s 에서 %s 로 바뀌었다. 아무것도 쓰지 않았다" % (head[:9], now[:9]))
-    if left:
-        raise Stop("확인하는 사이 파일이 바뀌었다. 아무것도 쓰지 않았다:\n" + _listed(left))
+    return branch, git("rev-parse", "HEAD").strip()
 
 
 def default_branch(branch):
@@ -141,9 +138,9 @@ def version_files(rev):
             if mode.startswith("100") and (CHANGELOG.fullmatch(path) or MANIFEST.fullmatch(path))}
 
 
-def settle(name, main, forks):
-    """(맞춘 글: 경로 → 글, 맞출 수 없는 파일: 경로 → 이유). HEAD 와 main 양쪽에 있는 파일만 본다."""
-    sides = [("이 브랜치", "HEAD"), ("origin/" + name, main)] + [("갈라진 자리 " + rev[:9], rev) for rev in forks]
+def settle(name, head, main, forks):
+    """(맞춘 글: 경로 → 글, 맞출 수 없는 파일: 경로 → 이유). head 와 main 양쪽에 있는 파일만 본다."""
+    sides = [("이 브랜치", head), ("origin/" + name, main)] + [("갈라진 자리 " + rev[:9], rev) for rev in forks]
     files = [version_files(rev) for _, rev in sides]
     how = "이 파일을 고친다" if main in forks else "origin/%s 을 직접 합쳐 푼다" % name
     texts, stuck = {}, {}
@@ -181,9 +178,9 @@ def unreadable(names, texts, how):
     return None
 
 
-def in_the_way(main, forks):
-    """main 이 새로 더하거나 고친, HEAD 에 없는 경로를 막는 추적하지 않는 파일. git 은 무시되는 파일을 말없이 덮는다."""
-    absent = set(_names("diff", "--name-only", "-z", "--no-renames", "--diff-filter=A", "HEAD", main))
+def in_the_way(head, main, forks):
+    """main 이 새로 더하거나 고친, head 에 없는 경로를 막는 추적하지 않는 파일. git 은 무시되는 파일을 말없이 덮는다."""
+    absent = set(_names("diff", "--name-only", "-z", "--no-renames", "--diff-filter=A", head, main))
     coming = set()
     for fork in forks:
         coming |= absent & set(_names("diff", "--name-only", "-z", "--no-renames", fork, main))
@@ -207,96 +204,74 @@ def _parents(path):
 
 
 def sync():
-    branch = ready_branch()
+    branch, head = ready_branch()
     name, main = fetch_main(branch)
-    head = git("rev-parse", "HEAD").strip()
-    forks = git("merge-base", "--all", "HEAD", main).split()
-    blocking = in_the_way(main, forks)
+    forks = git("merge-base", "--all", head, main).split()
+    blocking = in_the_way(head, main, forks)
     if blocking:
         raise Stop("origin/%s 이 더하는 파일의 자리에 git 이 추적하지 않는 파일이 있다. 합치면 덮인다:\n%s\n"
                    "옮긴 뒤 다시 부른다." % (name, _listed(blocking)))
-    texts, stuck = settle(name, main, forks)
-    still_same(head)
-    written = {}
-    try:
-        merge = ("merge", "--no-ff", "--no-commit", main)
-        code, out, err = _run(*merge)
-        conflicts = _names("diff", "--name-only", "-z", "--diff-filter=U")
-        if code and not conflicts:
-            raise _failed(merge, code, out, err)
-        for path in conflicts:
-            if path not in texts:
-                stuck.setdefault(path, "충돌. origin/%s 을 직접 합쳐 푼다" % name)
-        if stuck:
-            raise Stop("맞추지 못한 파일이 있다. 푼 뒤 다시 부른다:\n"
-                       + _listed("%s — %s" % pair for pair in sorted(stuck.items())))
-        written = texts
-        put(texts)
-        merging = _merging()
-        if not merging and not _names("diff", "--cached", "--name-only", "-z"):
-            print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고, 양쪽에 있는 CHANGELOG 의 새 절과 plugin.json 에서 맞출 것을 찾지 못했다"
-                  % (name, main[:9]))
-            return
-        git("commit", "-q", "-m", ("chore(release): origin/%s 을 합치고 판 파일을 맞춘다" if merging
-                                   else "chore(release): 판 파일을 origin/%s 에 맞춘다") % name)
-    except BaseException:
-        with interrupt_later():
-            undo(head, written)
-        raise
-    print("%s 커밋 %s — CHANGELOG 의 새 절과 plugin.json 을 origin/%s(%s) 에 맞췄다. 올리지 않았다(push 는 부른 쪽이 한다)."
-          % (branch, git("rev-parse", "--short", "HEAD").strip(), name, main[:9]))
+    texts, stuck = settle(name, head, main, forks)
+    merge = ("merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", head, main)
+    code, out, err = _run(*merge)
+    merged, *conflicts = out.rstrip("\0").split("\0")
+    if code and not conflicts:      # 충돌이 아닌 실패도 1 로 끝날 수 있다
+        raise _failed(merge, code, out, err)
+    for path in conflicts:
+        if path not in texts:
+            stuck.setdefault(path, "충돌. origin/%s 을 직접 합쳐 푼다" % name)
+    if stuck:
+        raise Stop("맞추지 못한 파일이 있다. 아무것도 쓰지 않았다. 푼 뒤 다시 부른다:\n"
+                   + _listed("%s — %s" % pair for pair in sorted(stuck.items())))
+    message, others = "chore(release): origin/%s 을 합치고 판 파일을 맞춘다", [main]
+    if main in forks:       # 이미 들어 있다
+        message, others = "chore(release): 판 파일을 origin/%s 에 맞춘다", []
+    commit = commit_of(tree_with(merged, texts), message % name, head, *others)
+    if commit == head:
+        print("바뀐 것이 없다 — origin/%s(%s) 이 이미 들어 있고, 양쪽에 있는 CHANGELOG 의 새 절과 plugin.json 에서 맞출 것을 찾지 못했다"
+              % (name, main[:9]))
+        return
+    with interrupt_later():
+        land(branch, head, commit)
+        print("%s 커밋 %s — CHANGELOG 의 새 절과 plugin.json 을 origin/%s(%s) 에 맞췄다. 올리지 않았다(push 는 부른 쪽이 한다)."
+              % (branch, commit[:9], name, main[:9]))
 
 
-def put(texts):
-    """파일을 쓰고 스테이징한다."""
+# ── 커밋을 밖에서 만들어 들이기 ──────────────────────────────────────────────
+
+def tree_with(rev, texts):
+    """그 커밋이나 tree 에서 파일의 글만 바꾼 tree. 작업 폴더와 index 는 건드리지 않는다."""
+    files, new = plugin_files(git, rev), []
     for path, text in texts.items():
-        with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
-            fh.write(text)
-    if texts:
-        git("add", "--", *texts)
+        new += ["--cacheinfo", "%s,%s,%s" % (files[path][0], git("hash-object", "-w", "--stdin", text=text).strip(), path)]
+    with tempfile.TemporaryDirectory(prefix="release-index.") as tmp:
+        index = os.path.join(tmp, "index")
+        git("read-tree", rev, index=index)
+        git("update-index", *new, index=index)
+        return git("write-tree", index=index).strip()
 
 
-def as_written(path, text):
-    """파일이 `put` 이 쓴 글 그대로인가."""
-    try:
-        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as fh:
-            return fh.read() == text
-    except OSError:
-        return False
+def commit_of(tree, message, head, *others):
+    """head 위에 만든 커밋. 다른 부모가 없고 바뀐 것도 없으면 head 다. 어느 브랜치도 옮기지 않는다."""
+    if not others and tree == git("rev-parse", head + "^{tree}").strip():
+        return head
+    parents = [arg for parent in (head, *others) for arg in ("-p", parent)]
+    return git("commit-tree", tree, *parents, "-m", message).strip()
 
 
-def undo(head, texts):
-    """커밋하지 못한 합치기와 고쳐 쓴 파일을 되돌리고, 부르기 전과 같은지 보고 알린다. 쓴 뒤에 바뀐 파일은 그대로 둔다."""
-    ours = [path for path, text in texts.items() if as_written(path, text)]
-    edited = [path for path in texts if path not in ours]
-    steps = []
-    # 스테이징한 글이 남으면 --abort 가 거절한다
-    if ours:
-        steps.append(("checkout", "-q", "HEAD", "--", *ours))
-    if edited:
-        steps.append(("reset", "-q", "HEAD", "--", *edited))
-    if _merging():
-        steps.append(("merge", "--abort"))
-    said = []
-    for step in steps:
-        code, out, err = _run(*step)
-        if code:
-            said.append("되돌리지 못했다: %s" % _failed(step, code, out, err))
-    try:
-        now, left = git("rev-parse", "HEAD").strip(), _changed()
-    except Unread as e:
-        said.append("부르기 전과 같은지 확인하지 못했다: %s" % e)
-    else:
-        if now != head:
-            said.append("끝 커밋이 %s 에서 %s 로 바뀌었다." % (head[:9], now[:9]))
-        if _merging():
-            said.append("아직 합치는 중이다(MERGE_HEAD 가 있다).")
-        if left:
-            said.append("커밋과 다른 파일이 남았다. 지우지 않았다:\n" + _listed(left))
-        mixed = [path for path in edited if path in left]
-        if mixed:
-            said.append("그 가운데 이 명령이 쓴 뒤에 다시 바뀐 파일. 이 명령이 쓴 글이 섞여 있을 수 있다:\n" + _listed(mixed))
-    print("\n".join(said) or "끝 커밋과 파일은 부르기 전 그대로다. 무시되는 파일은 보지 않았다.", file=sys.stderr)
+def land(branch, head, commit):
+    """만든 커밋을 지금 브랜치와 작업 폴더에 들인다. 고친 파일이 덮이거나 끝 커밋이 움직였으면 들이지 않고 Stop."""
+    there = _branch() or "떨어진 HEAD"
+    if there != branch:     # main 도 만든 커밋의 조상이라, 보지 않으면 거기에 들어간다
+        raise Stop("확인하는 사이 브랜치가 %s 에서 %s 로 바뀌었다. 아무것도 쓰지 않았다" % (branch, there))
+    # merge.autostash 가 켜져 있으면 git 이 거절하지 않고 고친 글을 치운다
+    code, out, err = _run("merge", "--ff-only", "--no-autostash", "-q", commit)
+    now = git("rev-parse", "HEAD").strip()
+    if code or now != commit:       # 새로 만든 커밋이 없으면 끝이 앞서 있어도 git 은 거절하지 않는다
+        left = _changed()
+        raise Stop("커밋 %s 를 %s 에 들이지 못했다. 부르기 전 끝 커밋 %s · 지금 %s\n%s%s"
+                   % (commit[:9], branch, head[:9], now[:9], err.strip() or out.strip(),
+                      "\n커밋과 다른 파일:\n" + _listed(left) if left else ""))
 
 
 def _listed(lines):
@@ -330,9 +305,8 @@ def check(pr: int, bumps: dict[str, str]) -> Plan:
     gone = [path for path in VERSION_TESTS if not os.path.isfile(path)]
     if gone:
         raise Stop("판 테스트가 이 레포에 없어 돌릴 수 없다:\n" + _listed(gone))
-    branch = ready_branch()
+    branch, head = ready_branch()
     name, main = fetch_main(branch)
-    head = git("rev-parse", "HEAD").strip()
     check_pr(pr, branch, name, head)
     code, out, err = _run("merge-base", "--is-ancestor", main, head)
     if code == 1:
@@ -445,7 +419,7 @@ def _read(files, path):
 
 
 def write_versions(plan):
-    """판과 날짜를 적은 커밋. 이미 그대로 적혀 있으면 새로 만들지 않고 지금 끝을 낸다."""
+    """판과 날짜를 적은 커밋을 만든다. 이미 그대로 적혀 있으면 부르기 전 끝을 낸다. 브랜치에는 아직 들이지 않는다."""
     files, today, texts = version_files(plan.head), datetime.date.today().isoformat(), {}
     for plugin, version in plan.versions.items():
         manifest, log = manifest_of(plugin), log_of(plugin)
@@ -454,23 +428,7 @@ def write_versions(plan):
         except JsonConflict as e:
             raise Stop("%s 에 판을 적지 못했다: %s. 아무것도 바꾸지 않았다" % (manifest, e))
         texts[log] = changelog.release(_read(files, log), version, today)
-    message = "chore(release): " + _versions(plan)
-    still_same(plan.head)
-    try:
-        put(texts)
-        if not _names("diff", "--cached", "--name-only", "-z"):
-            return plan.head
-        git("commit", "-q", "-m", message)
-        return git("rev-parse", "HEAD").strip()
-    except BaseException:
-        with interrupt_later():
-            # 커밋이 만들어진 바로 뒤에 끊겼을 수 있다. 부모와 메시지로 알아본다.
-            commit, _, made = _run("log", "-1", "--format=%H %P %s")[1].rstrip("\n").partition(" ")
-            if made == plan.head + " " + message:
-                print(take_back(plan, commit), file=sys.stderr)
-            else:
-                undo(plan.head, texts)
-        raise
+    return commit_of(tree_with(plan.head, texts), "chore(release): " + _versions(plan), plan.head)
 
 
 def take_back(plan, commit):
@@ -478,12 +436,14 @@ def take_back(plan, commit):
     if commit == plan.head:
         return "이 부름이 만든 커밋은 없다."
     try:
-        branch = _run("symbolic-ref", "-q", "--short", "HEAD")[1].strip() or "떨어진 HEAD"
+        branch = _branch() or "떨어진 HEAD"
         now = git("rev-parse", "HEAD").strip()
         if (branch, now) != (plan.branch, commit):
             there = git("for-each-ref", "--format=%(refname:short)", "--contains", commit, "refs/heads").split()
+            if not there:
+                return "판을 적은 커밋 %s 는 어느 로컬 브랜치에도 없다. 지금 자리는 %s(%s) 다." % (commit[:9], branch, now[:9])
             return ("지금 자리가 %s(%s) 라, 판을 적은 커밋 %s 를 되돌리지 않았다. 그 커밋이 든 로컬 브랜치: %s"
-                    % (branch, now[:9], commit[:9], ", ".join(there) or "없음"))
+                    % (branch, now[:9], commit[:9], ", ".join(there)))
         git("reset", "-q", "--keep", plan.head)
     except Unread as e:
         return "판을 적은 커밋 %s 를 되돌리지 못했다: %s" % (commit[:9], e)
@@ -520,12 +480,18 @@ def run_version_tests():
 
 @contextlib.contextmanager
 def interrupt_later():
-    """이 안에서 온 Ctrl-C 를 미뤘다가 나갈 때 낸다. 안에서 예외가 나면 그 예외만 나간다."""
+    """이 안에서 온 Ctrl-C 를 미뤘다가 나갈 때 낸다. 안에서 예외가 나면 그 예외만 나간다.
+
+    터미널의 Ctrl-C 는 띄운 git 에도 가므로, 이 안의 git 은 다른 세션으로 띄운다. 그 git 은 암호를 묻지 못한다.
+    """
+    global _apart
     came = []
     before = signal.signal(signal.SIGINT, lambda *_: came.append(True))
+    _apart = True
     try:
         yield
     finally:
+        _apart = False
         signal.signal(signal.SIGINT, before)
     if came and before is not signal.SIG_IGN:
         raise KeyboardInterrupt
@@ -673,6 +639,8 @@ def merge_pr(pr, bumps):
     plan = check(pr, bumps)
     commit = write_versions(plan)
     try:
+        with interrupt_later():
+            land(plan.branch, plan.head, commit)
         run_version_tests()
     except BaseException:
         with interrupt_later():

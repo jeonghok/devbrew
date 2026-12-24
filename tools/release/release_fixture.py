@@ -312,18 +312,30 @@ class Repo:
         write(self.root, "bin/ssh", SSH.replace("RECEIVE", receive).replace("HOLD", HOLD))
 
     def meanwhile(self, tool, script):
-        """가짜 ssh(원격을 읽을 때)나 gh 가 처음 불리는 순간 `work` 에서 셸 `script` 를 한 번 돌린다."""
-        path = os.path.join(self.root, "bin", tool)
-        os.rename(path, path + ".real")
+        """`tool` 이 처음 불리는 순간 `work` 에서 셸 `script` 를 한 번 돌린다. 가짜 ssh(원격을 읽을 때)나 gh, 또는
+        `git merge` — 만든 커밋을 작업 폴더에 들이기 바로 앞이다."""
+        path, when = os.path.join(self.root, "bin", tool), "true"
+        if tool == "git":
+            when = '[ "$1" = merge ]'
+            write(self.root, "bin/git.real", '#!/bin/sh\nexec "%s" "$@"\n' % shutil.which("git"))
+            os.chmod(path + ".real", 0o755)
+        else:
+            os.rename(path, path + ".real")
         write(self.root, "bin/" + tool, """#!/bin/sh
-if mkdir "$0.once" 2>/dev/null; then (cd "$(dirname "$0")/../work" && %s) </dev/null >/dev/null 2>&1; fi
+if %s && mkdir "$0.once" 2>/dev/null; then (cd "$(dirname "$0")/../work" && %s) </dev/null >/dev/null 2>&1; fi
 exec "$0.real" "$@"
-""" % script)
+""" % (when, script))
         os.chmod(path, 0o755)
+
+    def hold_checkout(self, path):
+        """이 뒤로 git 이 작업 폴더에 `path` 를 쓰다가 `go` 까지 멈춘다. 멈추면 `reached("checkout")` 이 참이다."""
+        write(self.root, "bin/checkout.sh", '#!/bin/sh\n: > "$(dirname "$0")/checkout"\n%s\ncat\n' % HOLD)
+        self.git("config", "filter.hold.smudge", 'sh "%s"' % os.path.join(self.root, "bin", "checkout.sh"))
+        self.write(".git/info/attributes", path + " filter=hold\n")
 
     def reached(self, mark):
         """가짜가 남긴 표지. ssh.receiving 올리기를 받았다 · ssh.asked 그 뒤에 읽으러 왔다 · gh.counting 머지 가능
-        여부를 물었다 · gh.merging 머지를 불렀다."""
+        여부를 물었다 · gh.merging 머지를 불렀다 · checkout `hold_checkout` 의 파일을 쓰는 중이다."""
         return os.path.exists(os.path.join(self.root, "bin", mark))
 
     def go(self):
@@ -359,13 +371,17 @@ exec "$0.real" "$@"
         self.pr(number, branch)
 
     def start(self, *args, **env):
-        """`run` 과 같되 기다리지 않는다. 뒤에서 돌면 물려받는 「SIGINT 무시」 를 푼다."""
+        """`run` 과 같되 기다리지 않는다. 제 프로세스 그룹을 주고, 뒤에서 돌면 물려받는 「SIGINT 무시」 를 푼다."""
         with contextlib.suppress(FileNotFoundError):
             os.remove(os.path.join(self.root, "bin", "go"))
         return subprocess.Popen((sys.executable, os.path.join(HERE, "merge_pr.py")) + args, cwd=self.work,
                                 env=dict(self.env, **env), encoding="utf-8", stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE,
+                                stderr=subprocess.PIPE, start_new_session=True,
                                 preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+
+    def ctrl_c(self, run):
+        """터미널처럼 프로세스 그룹 전체에 SIGINT 를 보낸다. 명령이 띄운 git 도 받는다."""
+        os.killpg(run.pid, signal.SIGINT)
 
     def run(self, *args, cwd=None):
         """이 레포의 `merge_pr.py` 를 `work`(또는 그 아래 `cwd`)에서 부른다."""

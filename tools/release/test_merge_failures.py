@@ -1,7 +1,6 @@
 """`merge_pr.py <PR> --bump …` 가 도중에 실패하거나 다른 PR 이 끼어들었을 때. 임시 원격과 가짜 gh · ssh 로 돌린다."""
 import glob
 import os
-import signal
 import subprocess
 import time
 import unittest
@@ -42,12 +41,12 @@ class Failures(ReleaseCase):
         self.assertRegex(got.stderr, r"(?m)^\s*✗ .+")
 
     def test_what_the_user_did_while_checking_is_kept(self):
-        for path in (CL_P, PJ_P):
-            with self.subTest(path):
+        for path, tool in ((CL_P, "ssh"), (PJ_P, "ssh"), (CL_P, "git"), (PJ_P, "git")):
+            with self.subTest(path, tool=tool):
                 self.repo = r = self.new_repo()
                 r.ready(1, "feature/a", "p", MINE)
                 before, main, text = self.tips(), r.hub_rev("main"), r.read(path)
-                r.meanwhile("ssh", "echo 사용자의 글 >> " + path)
+                r.meanwhile(tool, "echo 사용자의 글 >> " + path)
                 got = r.run("1", "--bump", "p=patch")
                 self.assertEqual(r.read(path), text + "사용자의 글\n", got.stdout + got.stderr)
                 self.assertEqual((got.returncode, self.tips(), r.hub_rev("main")), (1, before, main))
@@ -61,26 +60,26 @@ class Failures(ReleaseCase):
             self.assertEqual(r.git("log", "-1", "--format=%s").strip(), "사용자의-커밋", got.stderr)
             self.assertEqual((r.rev("HEAD^"), r.hub_rev("feature/a"), r.hub_rev("main")), before + (main,))
             self.assertSays(got, before[0][:9], r.rev()[:9])
-
-    def test_refused_version_commit_is_undone(self):
-        r, hook = self.repo, ".git/hooks/commit-msg"
-        r.write(hook, "#!/bin/sh\necho 훅이 막음 >&2\nexit 1\n")
-        os.chmod(os.path.join(r.work, hook), 0o755)
-        got = self.merge(3)
-        self.assertEqual(self.tips(), self.before)
-        self.assertEqual(r.git("status", "--porcelain"), "")
-        self.assertSays(got, "훅이 막음")
-
-    def test_file_edited_while_the_refused_commit_ran_is_kept(self):
-        r, hook = self.repo, ".git/hooks/commit-msg"
-        r.write(hook, "#!/bin/sh\necho 사용자의 글 >> %s\nexit 1\n" % CL_P)
-        os.chmod(os.path.join(r.work, hook), 0o755)
-        got = self.merge(3)
-        self.assertIn("- 하나\n사용자의 글\n", r.read(CL_P))
-        self.assertEqual(self.tips(), self.before)
-        self.assertEqual(r.git("status", "--porcelain"), " M %s\n" % CL_P)      # plugin.json 은 되돌아왔다
-        self.assertSays(got, CL_P)
-        self.assertNotIn("그대로다", got.stderr)
+        with self.subTest("판이 이미 적힌 뒤의 새 커밋"):
+            self.repo = r = self.new_repo()
+            r.ready(1, "feature/a", "p", MINE)
+            r.gh(merge="refuse")
+            self.merge(1)
+            r.gh(merge="ok")
+            before, main = self.tips(), r.hub_rev("main")
+            r.meanwhile("gh", "git commit -q --allow-empty -m 사용자의-커밋")
+            got = self.merge(1)
+            self.assertEqual((r.rev("HEAD^"), r.hub_rev("feature/a"), r.hub_rev("main")), before + (main,))
+            self.assertSays(got, before[0][:9], r.rev()[:9])
+        with self.subTest("새 브랜치"):
+            self.repo = r = self.new_repo()
+            r.ready(1, "feature/a", "p", MINE)
+            before, main = self.tips(), r.hub_rev("main")
+            r.meanwhile("gh", "git switch -q -c feature/z")
+            got = self.merge(1)
+            self.assertEqual((r.rev("feature/a"), r.hub_rev("feature/a"), r.hub_rev("main")), before + (main,))
+            self.assertEqual((r.rev("feature/z"), r.git("status", "--porcelain")), (before[0], ""))
+            self.assertSays(got, "feature/a", "feature/z")
 
     def interrupt(self, *times, meanwhile=lambda: None):
         """`times` 가 하나씩 참이 될 때마다 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""
@@ -92,7 +91,7 @@ class Failures(ReleaseCase):
                 time.sleep(0.01)
             meanwhile()
             self.assertIsNone(run.poll())
-            run.send_signal(signal.SIGINT)
+            self.repo.ctrl_c(run)
         self.repo.go()
         said = "".join(run.communicate())
         self.assertNotEqual(run.returncode, 0, said)
@@ -101,17 +100,23 @@ class Failures(ReleaseCase):
 
     def in_version_test(self, tmp):
         """판 테스트가 제 폴더에서 돌고 있다."""
-        return glob.glob(tmp + "/*/*")
+        return glob.glob(tmp + "/version-tests.*/*")
 
     def test_ctrl_c_before_push(self):
-        r, hook = self.repo, ".git/hooks/post-commit"
+        r, hook = self.repo, ".git/hooks/post-merge"
         with self.subTest("판 테스트가 도는 동안"):
             said = self.interrupt(self.in_version_test)
             self.assertEqual(self.tips(), self.before, said)
             self.assertEqual(r.git("status", "--porcelain"), "")
+        r.hold_checkout(CL_P)                   # plugin.json 을 쓴 뒤다
+        with self.subTest("판 커밋을 들이는 동안"):
+            said = self.interrupt(lambda tmp: r.reached("checkout"))
+            self.assertEqual(self.tips(), self.before, said)
+            self.assertEqual(r.git("status", "--porcelain"), "")
+        r.write(".git/info/attributes", "")
         r.write(hook, "#!/bin/sh\nsleep 2\n")
         os.chmod(os.path.join(r.work, hook), 0o755)
-        with self.subTest("커밋은 만들어졌고 git commit 은 아직 돌아오지 않았다"):
+        with self.subTest("커밋은 들어왔고 git merge 는 아직 돌아오지 않았다"):
             said = self.interrupt(lambda tmp: r.rev() != self.before[0])
             self.assertEqual(self.tips(), self.before, said)
             self.assertEqual(r.git("status", "--porcelain"), "")
@@ -137,6 +142,13 @@ class Failures(ReleaseCase):
             left = r.rev("feature/a")
             self.assertEqual((r.rev("mine"), r.rev("feature/a^")), (left, r.hub_rev("feature/a")))
             self.assertRegex(said, r"(?m)^.*%s.*되돌리지 않았다.*feature/a" % left[:9])
+
+    def test_second_ctrl_c_does_not_cut_the_taking_back(self):
+        r = self.repo
+        said = self.interrupt(self.in_version_test, lambda tmp: r.reached("checkout"),
+                              meanwhile=lambda: r.hold_checkout(CL_P))      # plugin.json 을 되돌린 뒤다
+        self.assertEqual(self.tips(), self.before, said)
+        self.assertEqual(r.git("status", "--porcelain"), "", said)
 
     def test_second_ctrl_c_does_not_cut_the_cleanup_after_push(self):
         r = self.repo
@@ -185,7 +197,7 @@ class Failures(ReleaseCase):
         self.assertSays(got, self.repo.rev()[:9], theirs[:9])
 
     def test_commit_pushed_just_before_is_not_overwritten(self):     # AC8
-        r, hook = self.repo, ".git/hooks/post-commit"
+        r, hook = self.repo, ".git/hooks/post-merge"
         r.write(hook, """#!/bin/sh
 unset $(git rev-parse --local-env-vars)
 cd ../hub.git && git update-ref refs/heads/feature/a \\

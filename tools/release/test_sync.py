@@ -1,7 +1,6 @@
 """`merge_pr.py --sync` 의 종료 코드와 남은 커밋 · 파일. 임시 원격과 작업 레포에서 돌린다."""
 import json
 import os
-import signal
 import time
 import unittest
 
@@ -45,6 +44,22 @@ class SyncCommand(ReleaseCase):
         self.assertEqual(version(r, "p"), "1.0.2")
         self.assertEqual(r.git("rev-parse", "HEAD^2").strip(), r.rev("origin/main"))   # 합침 커밋
         self.assertNotEqual(r.hub_rev("main"), r.rev())                                # 올리지 않는다
+
+    def test_mode_and_other_bytes_survive(self):                     # AC2
+        r = self.repo
+        r.branch("feature/a")
+        path = os.path.join(r.work, CL_P)
+        with open(path, "wb") as fh:
+            fh.write(with_unreleased(P_LOG, MINE + " BYTE").encode("utf-8").replace(b"BYTE", b"\xff"))
+        os.chmod(path, 0o755)
+        r.commit("고침")
+        r.on_main(released("p", "1.0.2", THEIRS))
+        self.assertDone(r.run("--sync"))
+        self.assertTrue(r.git("ls-tree", "HEAD", CL_P).startswith("100755 "))
+        with open(path, "rb") as fh:
+            text = fh.read()
+        self.assertIn(b" \xff\n", text)
+        self.assertIn(b"## [1.0.2]", text)
 
     def test_twice_is_the_same(self):                                # AC2
         r = self.on_branch({CL_P: with_unreleased(P_LOG, MINE)})
@@ -167,7 +182,21 @@ class SyncCommand(ReleaseCase):
         self.assertUntouched(r, before, got)
         self.assertIn("plugins/p/a.md", got.stderr)
         self.assertIn(CL_P, got.stderr)
-        self.assertIn("그대로다", got.stderr)
+
+    def test_nothing_is_written_when_only_some_conflicts_can_be_solved(self):     # AC4
+        r = self.on_branch({"plugins/p/a.md": "내 것\n", CL_P: with_unreleased(P_LOG, MINE)})
+        r.on_main(dict(released("p", "1.0.2", THEIRS), **{"plugins/p/a.md": "남의 것\n"}))
+
+        def state():
+            # 썼다가 되돌린 것도 드러나게 고친 때를 함께 본다
+            return r.git("ls-files", "-s"), [(path, r.read(path), os.stat(os.path.join(r.work, path)).st_mtime_ns)
+                                             for path in ("plugins/p/a.md", CL_P, PJ_P)]
+        before, was = r.rev(), state()
+        got = r.run("--sync")
+        self.assertUntouched(r, before, got)
+        self.assertEqual(state(), was)
+        self.assertIn("plugins/p/a.md", got.stderr)
+        self.assertNotIn(CL_P, got.stderr)
 
     def test_edited_past_section_survives(self):                     # AC4
         r = self.on_branch({CL_P: with_unreleased(P_LOG.replace("- 하나", "- 하나 고침"), MINE)})
@@ -197,21 +226,53 @@ class SyncCommand(ReleaseCase):
                 self.assertIn(said, got.stderr)
                 self.assertEqual((r.rev(), r.git("status", "--porcelain")), (before, status))
 
-    def test_file_edited_while_fetching_is_kept(self):
-        # 합칠 것이 있는 때와, main 이 그대로라 판 파일만 고쳐 쓰는 때
-        for moved in (True, False):
+    def test_file_edited_meanwhile_is_kept(self):
+        # 합칠 것이 있는 때와 main 이 그대로라 판 파일만 고쳐 쓰는 때, 저마다 받는 동안과 들이기 바로 앞
+        for moved, tool in ((True, "ssh"), (True, "git"), (False, "ssh"), (False, "git")):
             for path in (CL_P, PJ_P):
-                with self.subTest(moved=moved, path=path):
+                with self.subTest(moved=moved, tool=tool, path=path):
                     r = self.on_branch(released("p", "1.0.2", MINE), self.new_repo())
+                    r.git("config", "merge.autostash", "true")       # 켜 두면 git 이 거절하지 않고 고친 글을 치운다
                     if moved:
                         r.on_main(released("p", "1.0.3", THEIRS))
                     before, text = r.rev(), r.read(path)
-                    r.meanwhile("ssh", "echo 사용자의 글 >> " + path)
+                    r.meanwhile(tool, "echo 사용자의 글 >> " + path)
                     got = r.run("--sync")
                     self.assertEqual(r.read(path), text + "사용자의 글\n", got.stdout + got.stderr)
                     self.assertEqual((got.returncode, r.rev()), (1, before))
                     self.assertEqual(r.git("diff", "HEAD", "--name-only").split(), [path])
                     self.assertIn(path, got.stderr)
+
+    def test_branch_switched_while_fetching(self):
+        for name, switch in (("main", "git switch -q main"), ("feature/z", "git switch -q -c feature/z")):
+            with self.subTest(name):
+                r = self.on_branch({CL_P: with_unreleased(P_LOG, MINE)}, self.new_repo())
+                r.on_main(released("p", "1.0.2", THEIRS))
+                before, main = r.rev(), r.rev("main")
+                r.meanwhile("ssh", switch)
+                got = r.run("--sync")
+                self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+                self.assertEqual((r.rev("feature/a"), r.rev("main")), (before, main))
+                self.assertEqual(r.rev(), main if name == "main" else before)
+                self.assertEqual(r.git("status", "--porcelain"), "")
+                self.assertRegex(got.stderr, "feature/a.*" + name)
+
+    def test_ctrl_c_while_landing_does_not_cut_it(self):
+        r = self.on_branch({"plugins/q/README.md": "x\n"})
+        r.on_main({"plugins/p/a.md": "x\n", "shared/s.py": "x\n"})
+        before = r.rev()
+        r.hold_checkout("shared/s.py")          # plugins/p/a.md 를 쓴 뒤다
+        run = r.start("--sync")
+        while not r.reached("checkout") and run.poll() is None:
+            time.sleep(0.01)
+        self.assertIsNone(run.poll())
+        r.ctrl_c(run)
+        r.go()
+        said = "".join(run.communicate())
+        self.assertNotEqual(run.returncode, 0, said)
+        self.assertEqual(r.git("status", "--porcelain"), "", said)
+        self.assertEqual(r.rev("HEAD^"), before)
+        self.assertIn(r.rev()[:7], said)
 
     def test_merge_already_in_progress_is_left_alone(self):
         r = self.on_branch({"plugins/p/a.md": "내 것\n"})
@@ -222,60 +283,6 @@ class SyncCommand(ReleaseCase):
         self.assertEqual(got.returncode, 1, got.stderr)
         self.assertEqual(r.rev("MERGE_HEAD"), r.rev("origin/main"))
 
-    def test_failed_commit_is_undone(self):
-        # 합치는 중일 때와, main 이 그대로라 판 파일만 고칠 때
-        for moved in (True, False):
-            with self.subTest(moved=moved):
-                r = self.on_branch(released("p", "1.0.2", MINE), self.new_repo())
-                if moved:
-                    r.on_main({"plugins/q/a.md": "x\n"})
-                hook = os.path.join(r.work, ".git", "hooks", "commit-msg")
-                r.write(".git/hooks/commit-msg", "#!/bin/sh\necho 훅이 막음 >&2\nexit 1\n")
-                os.chmod(hook, 0o755)
-                before = r.rev()
-                got = r.run("--sync")
-                self.assertUntouched(r, before, got, code=3)
-                self.assertIn("훅이 막음", got.stderr)
-
-    def test_file_edited_while_the_refused_commit_ran_is_kept(self):
-        for moved in (True, False):
-            with self.subTest(moved=moved):
-                r = self.on_branch(released("p", "1.0.2", MINE), self.new_repo())
-                if moved:
-                    r.on_main(dict(released("p", "1.0.3", THEIRS), **{"plugins/q/a.md": "x\n"}))
-                hook = ".git/hooks/commit-msg"
-                r.write(hook, "#!/bin/sh\necho 사용자의 글 >> %s\nexit 1\n" % CL_P)
-                os.chmod(os.path.join(r.work, hook), 0o755)
-                before = r.rev()
-                got = r.run("--sync")
-                self.assertIn("- 하나\n사용자의 글\n", r.read(CL_P), got.stderr)
-                self.assertEqual((got.returncode, r.rev()), (3, before))
-                self.assertEqual(r.git("status", "--porcelain"), " M %s\n" % CL_P, got.stderr)
-                self.assertFalse(os.path.exists(os.path.join(r.work, ".git", "MERGE_HEAD")), got.stderr)
-                self.assertIn(CL_P, got.stderr)
-                self.assertNotIn("그대로다", got.stderr)
-
-    def test_ctrl_c_while_undoing_does_not_cut_it(self):
-        r = self.on_branch(released("p", "1.0.2", MINE))
-        r.on_main({"plugins/q/a.md": "x\n"})
-        undoing = os.path.join(r.root, "undoing")
-        for name, script in (("commit-msg", "exit 1"),
-                             ("post-checkout", ": > ../undoing; while [ -e .git ] && [ ! -e ../bin/go ]; do sleep 0.05; done")):
-            r.write(".git/hooks/" + name, "#!/bin/sh\n%s\n" % script)
-            os.chmod(os.path.join(r.work, ".git/hooks", name), 0o755)
-        before = r.rev()
-        run = r.start("--sync")
-        while not os.path.exists(undoing) and run.poll() is None:
-            time.sleep(0.01)
-        self.assertIsNone(run.poll())
-        run.send_signal(signal.SIGINT)
-        r.go()
-        said = "".join(run.communicate())
-        self.assertNotEqual(run.returncode, 0, said)
-        self.assertFalse(os.path.exists(os.path.join(r.work, ".git", "MERGE_HEAD")), said)
-        self.assertEqual((r.rev(), r.git("status", "--porcelain")), (before, ""))
-        self.assertIn("그대로다", said)
-
     def test_merge_that_fails_halfway_names_what_is_left(self):
         r = self.on_branch({"plugins/q/a.md": "x\n"})
         r.on_main({"shared/s.py": "x\n", "plugins/p/new.md": "x\n"})
@@ -284,11 +291,10 @@ class SyncCommand(ReleaseCase):
         self.addCleanup(os.chmod, shared, 0o755)
         before = r.rev()
         got = r.run("--sync")
-        self.assertEqual(got.returncode, 3, got.stdout + got.stderr)
+        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
         self.assertEqual(r.rev(), before)
         self.assertEqual(r.git("status", "--porcelain"), "?? plugins/p/new.md\n")
         self.assertIn("plugins/p/new.md", got.stderr)
-        self.assertNotIn("그대로다", got.stderr)
 
     def test_ignored_file_in_the_way_is_kept(self):
         for mine, added in (("local.cfg", "local.cfg"), ("local", "local/x.cfg"), ("local/x.cfg", "local")):
