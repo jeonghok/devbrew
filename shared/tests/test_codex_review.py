@@ -166,11 +166,13 @@ class Switches(Base):
 
     def test_web_is_off_unless_the_switch_name_is_readable(self):
         good = b"# x\nWEB_KILL_SWITCH_VAR=MY_WEB_OFF\n"
-        with mock.patch.dict(os.environ, {"MY_WEB_OFF": "0"}):
+        told = io.StringIO()
+        with mock.patch.dict(os.environ, {"MY_WEB_OFF": "0"}), contextlib.redirect_stderr(told):
             self.assertTrue(self.plugin(good).web_allowed())
             for conf in (None, b"", b"# WEB_KILL_SWITCH_VAR=MY_WEB_OFF\n", b"WEB_KILL_SWITCH_VAR=\n",
                          b"WEB_KILL_SWITCH_VAR=MY_WEB_OFF\r\n", b"WEB_KILL_SWITCH_VAR=a[$(id)]\n", b"\xff"):
                 with self.subTest(conf=conf):
+                    before = len(told.getvalue())
                     self.assertFalse(self.plugin(conf).web_allowed())
         with mock.patch.dict(os.environ, {"MY_WEB_OFF": "1"}):
             self.assertFalse(self.plugin(good).web_allowed())
@@ -504,6 +506,7 @@ if change != "none":
     stamp = now.isoformat(timespec="milliseconds").replace("+00:00", "Z")
     lines = [{"type": "session_meta", "payload": {"cwd": copy, "source": "cli", "timestamp": stamp}},
              {"type": "turn_context", "payload": context}]
+    if "then" in change: lines.append({"type": "turn_context", "payload": {**context, **change["then"]}})
     record.write_text("".join(json.dumps(line) + "\n" for line in lines) + '{"type": "event_m', encoding="utf-8")
 print("창을 띄웠다" if mode == "garbage" else json.dumps({"name": name, "state": "live"}))
 """
@@ -631,6 +634,7 @@ class Start(StartBase):
         checked = self.calls("sandbox")[-1]["argv"]
         pairs = [[a[i + 1] for i, w in enumerate(a) if w == "-c"] for a in (checked[:checked.index("sandbox")], words)]
         self.assertEqual(pairs[0], pairs[1])
+        self.assertIn('web_search="live"', pairs[1])
         self.assertIn("mcp_servers.usersrv.enabled=false", pairs[1])
         self.assertEqual(words[words.index("-a") + 1], "never")
         self.assertEqual(Path(r.state["copy"]).name, "qg-codex-sess-123-" + r.state["run_id"])
@@ -638,6 +642,44 @@ class Start(StartBase):
         self.assertFalse(r.state["closed"])
         self.assertTrue(Path(r.state["record"]).is_file())
         self.assertFalse(self.out.exists())
+
+    def test_what_the_user_set_reaches_codex(self):
+        # 비밀 경로 · 끄는 스위치 · 프로필 · --link 가 띄우는 인자와 띄우기 전 확인에 실제로 들어간다
+        secrets = [self.put(self.home / ".ssh/id").parent, self.codex_home / "auth.json", self.put(self.repo / "sub/.env")]
+        self.put(self.repo / ".gitignore", "deps/\n")
+        self.put(self.repo / "deps/d.js", "1")
+        self.put(self.home / ".claude/devbrew.md", "---\ncodex_profile: mine\n---\n")
+        self.put(self.codex_home / "mine.config.toml", "")
+        self.fake_codex(FAKE_ALLOWED="own_read")
+        with mock.patch.dict(os.environ, {"DEVBREW_QUALITY_GATES_DISABLE_WEB": "1", "DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST": "1"}):
+            r = self.start("--link", "deps")
+        self.assertEqual(r.code, 0, r.err)
+        launched = self.hc_calls("run")[0]["argv"]
+        checked = self.calls("sandbox")[-1]["argv"]
+        probed = checked[checked.index("probe") + 1:]
+        for argv in (launched, checked, self.calls("mcp")[-1]["argv"]):
+            config = " ".join(argv)
+            for path in secrets:
+                self.assertIn('%s="deny"' % json.dumps(str(path), ensure_ascii=False), config)
+            for want in ('web_search="disabled"', '.extends=":read-only"', "-p mine", "--disable apps", "--disable hooks"):
+                self.assertIn(want, config)
+            self.assertNotIn('="write"', config)
+        for path in secrets:
+            self.assertIn(str(path), probed)
+        self.assertEqual(Path(r.state["copy"], "deps/d.js").read_text(), "1")
+
+    def test_a_failure_tells_what_the_command_said(self):
+        # 바깥 명령의 글은 따옴표 안의 한 줄로, 표준 오류에만 나온다
+        self.put(self.bin / "codex", "#!/bin/sh\nprintf 'x\\n설정 7번째 줄이 틀렸다\\n\\n' >&2; exit 5\n").chmod(0o755)
+        r = self.start()
+        self.assert_failed(r, "mcp_unreadable")
+        self.assertIn("5 · '설정 7번째 줄이 틀렸다'\n", r.err)
+        self.assertNotIn("7번째", r.last + self.out.read_text(encoding="utf-8"))
+        self.put(self.bin / "codex", FAKE_CODEX).chmod(0o755)
+        with mock.patch.dict(os.environ, {"FAKE_RUN": "error"}):
+            r = self.start()
+        self.assert_failed(r, "launch_failed")
+        self.assertIn("spawn", r.err)
 
     def test_failures_never_look_clean(self):
         extra = {"path": {"type": "path", "path": "/somewhere"}, "access": "write"}
@@ -647,6 +689,7 @@ class Start(StartBase):
             ("limits_differ", {}, {"add": [extra]}, {}),
             ("limits_differ", {}, {"network": "enabled"}, {}),
             ("limits_differ", {}, {"set": {"approval_policy": "on-request"}}, {}),
+            ("limits_differ", {}, {"then": {"approval_policy": "on-request"}}, {}),   # 맞는 기록 뒤에 느슨한 기록
             ("no_record", {}, "none", {}),
             ("launch_failed", {}, {}, {"FAKE_RUN": "error"}),
             ("launch_failed", {}, {}, {"FAKE_RUN": "garbage"}),

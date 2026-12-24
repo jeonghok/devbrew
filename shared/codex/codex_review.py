@@ -153,6 +153,7 @@ def web_allowed() -> bool:
     try:
         return os.environ.get(conf_name("WEB_KILL_SWITCH_VAR"), "0") != "1"
     except (OSError, ValueError):
+        say("codex-killswitch.conf 에서 웹 검색을 끄는 변수의 이름을 읽지 못해 웹 검색 없이 돈다")
         return False
 
 
@@ -184,6 +185,14 @@ def _run(argv: list, cwd: str, env: dict, timeout: float = 0):
             proc.wait()
         proc.stdout.close()
         proc.stderr.close()
+
+
+def _how(done) -> str:
+    """실패한 바깥 명령의 종료 코드와 표준 오류의 끝 한 줄. 남이 쓴 글이라 따옴표로 묶는다. 표준 오류에만 싣는다."""
+    if done is None:
+        return "띄우지 못했거나 제한 시간 안에 끝나지 않았다"
+    lines = [line for line in done[2].decode("utf-8", "replace").splitlines() if line.strip()]
+    return "종료 코드 %d · %r" % (done[0], lines[-1].strip()[:300] if lines else "")
 
 
 def codex_profile(repo: Path, codex_home: Path) -> str:
@@ -224,7 +233,7 @@ def project_roots(project: Path) -> list:
         done = _run(["git", "-C", str(project)] + ask, str(project), dict(os.environ))
         first = os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else ""
         if not first.startswith(head) or not os.path.isdir(first[len(head):]):
-            raise Stop("roots_unknown", repr(str(project)))
+            raise Stop("roots_unknown", "%r — git: %s" % (str(project), _how(done)))
         found.append(Path(first[len(head):]))
     return list(dict.fromkeys(found))
 
@@ -298,9 +307,11 @@ def mcp_off_args(codex: str, args: list, env: dict) -> list:
     """`args` 에 더할, MCP 서버를 모두 끄는 인자. 읽지 못하거나 끈 뒤에도 켜진 것이 있으면 Stop."""
     def enabled(extra):
         """켜진 서버의 이름. 설정 오류면 None."""
+        nonlocal how
         done = _ask(codex, args + extra, ["mcp", "list", "--json"], env)
+        how = _how(done)
         if done is None:
-            raise Stop("mcp_unreadable", "codex mcp list 가 끝까지 돌지 않았다")
+            raise Stop("mcp_unreadable", "codex mcp list: " + how)
         if done[0] != 0:
             return None
         try:
@@ -321,9 +332,10 @@ def mcp_off_args(codex: str, args: list, env: dict) -> list:
                 plain += ["-c", "mcp_servers.%s" % name + ("=" + FAKE_SERVER if fake else ".enabled=false")]
         return (["-c", "mcp_servers={%s}" % ",".join(odd)] if odd else []) + plain
 
+    how = ""
     names = enabled([])
     if names is None:
-        raise Stop("mcp_unreadable", "codex mcp list 가 실패했다")
+        raise Stop("mcp_unreadable", "codex mcp list 가 실패했다 — " + how)
     if not names:
         return []
     extra = off(dict.fromkeys(names, False))
@@ -332,7 +344,7 @@ def mcp_off_args(codex: str, args: list, env: dict) -> list:
         extra = off({name: enabled(off({name: False})) is None for name in names})
         left = enabled(extra)
     if left is None:
-        raise Stop("mcp_unreadable", "MCP 서버를 끈 설정을 codex 가 받지 않았다")
+        raise Stop("mcp_unreadable", "MCP 서버를 끈 설정을 codex 가 받지 않았다 — " + how)
     if left:
         raise Stop("mcp_still_enabled", " · ".join(left))
     return extra
@@ -391,7 +403,7 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
     def results(done, names, who):
         """{이름: 됐나}. 시험 하나에 줄 하나가 정확히 있어야 한다."""
         if done is None or done[0] != 0:
-            raise differ(who + " 시험이 끝까지 돌지 않았다")
+            raise differ("%s 시험이 끝까지 돌지 않았다 — %s" % (who, _how(done)))
         lines = done[1].decode("utf-8", "replace").splitlines()
         if sorted(lines) != sorted(n + ("=ok" if n + "=ok" in lines else "=blocked") for n in names):
             raise differ(who + " 시험의 출력을 읽지 못했다")
@@ -558,7 +570,10 @@ def load_runs(run_dir: Path) -> list:
 
 def _hc(hc: str, verb: str, *words: str, timeout: float = 0):
     """(종료 코드, JSON). `hc` 는 결과를 표준 출력에, 오류를 표준 오류에 JSON 으로 낸다. 읽지 못하면 None."""
-    done = _run([hc, verb, "--json", *words], "/", dict(os.environ), timeout)
+    return _hc_told(_run([hc, verb, "--json", *words], "/", dict(os.environ), timeout))
+
+
+def _hc_told(done):
     try:
         told = json.loads((done[1] if done[0] == 0 else done[2]).decode("utf-8")) if done else None
     except ValueError:
@@ -734,7 +749,7 @@ def _find_codex(project: Path) -> str:
         return told["codex_path"]
     if told.get("codex_available") == "false" and re.fullmatch(r"[a-z_]+", told.get("skip_reason", "")):
         raise Unavailable(told["skip_reason"])
-    raise Stop("detect_failed", "detect_codex.sh 의 출력을 읽지 못했다")
+    raise Stop("detect_failed", "detect_codex.sh 의 출력을 읽지 못했다 — " + _how(done))
 
 
 def _record_lines(path: Path):
@@ -842,10 +857,11 @@ def _launch(args, run_dir: Path) -> Run:
         run.started_at = time.time()
         _save(run)
         # hc 는 부른 쪽의 환경 변수를 넘기지 않는다. 명령 줄은 남이 볼 수 있어 셋만 싣는다
-        told = _hc(hc, "run", "--bg", "--no-notify", "--no-parent", "--name", run.window, "--cwd", run.copy, "--",
-                   "/usr/bin/env", *("%s=%s" % pair for pair in given.items()), codex, *words, "--", prompt)
+        done = _run([hc, "run", "--json", "--bg", "--no-notify", "--no-parent", "--name", run.window, "--cwd", run.copy, "--",
+                     "/usr/bin/env", *("%s=%s" % pair for pair in given.items()), codex, *words, "--", prompt], "/", dict(os.environ))
+        told = _hc_told(done)
         if not told or told[0] != 0 or told[1].get("name") != run.window:
-            raise Stop("launch_failed", "hc run 이 창을 띄우지 못했다")
+            raise Stop("launch_failed", "hc run 이 창을 띄우지 못했다 — " + _how(done))
         limit = time.monotonic() + RECORD_WAIT
         while True:
             record = find_record(run, codex_home)
