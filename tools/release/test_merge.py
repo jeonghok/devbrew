@@ -1,4 +1,5 @@
 """`merge_pr.py <PR> --bump …` 의 종료 코드와 원격 main. 임시 원격과 가짜 gh 로 돌린다."""
+import os
 import unittest
 
 from release_fixture import (CL_P, CL_Q, PJ_P, P_LOG, Q_LOG, ReleaseCase, headings, manifest, released, sections,
@@ -110,7 +111,8 @@ class Merge(ReleaseCase):
                 r.write(path, text)
             r.commit("손으로 올린 판")
             r.git("push", "-q", "origin", "HEAD:refs/heads/feature/a")
-            self.assertStops(r, "p=patch", said=["  p — ", "plugins/p/README.md"])
+            got = self.assertStops(r, "p=patch", said=["  p — ", "plugins/p/README.md"])
+            self.assertIn("판 줄 말고는", got.stderr)
 
     def test_files_that_do_not_ship_do_not_count(self):               # AC6
         r = self.opened({"plugins/p/tests/x.sh": "x\n", "plugins/p/README.md": "x\n", "shared/t.py": "x\n"})
@@ -157,7 +159,7 @@ class Merge(ReleaseCase):
         self.assertRegex(got.stdout + got.stderr, r"\bq\b")
         self.assertEqual((r.hub_version("q"), headings(r.hub_read(CL_Q))[0]), ("2.3.4", "Unreleased"))
 
-    def test_leftover_already_released_on_this_branch_is_not_named(self):
+    def test_leftover_already_released_on_this_branch_goes_out_and_is_said(self):
         r = self.repo
         r.on_main({CL_Q: with_unreleased(Q_LOG, "### Fixed\n- 버튼")})
         r.ready(1, "feature/a", "p", MINE)
@@ -171,7 +173,22 @@ class Merge(ReleaseCase):
         got = r.run("1", "--bump", "p=patch")
         self.assertDone(got)
         self.assertNotIn("남아", got.stdout + got.stderr)
+        self.assertRegex(got.stderr, r"\bq 2\.3\.5\b")              # 이번에 주지 않았어도 함께 나간다
         self.assertEqual(headings(r.hub_read(CL_Q))[0], "2.3.5")
+
+    def test_pr_merged_by_hand_without_the_version_is_not_success(self):
+        # 판 테스트가 도는 동안 누가 GitHub 버튼으로 앞 끝을 머지했다
+        r = self.opened({CL_P: with_unreleased(P_LOG, MINE), "plugins/p/a.md": "x\n"})
+        before = r.rev()
+        r.write(".git/hooks/pre-push", "#!/bin/sh\nunset $(git rev-parse --local-env-vars)\n"
+                "exec gh pr merge 1 --merge --match-head-commit %s -R github.com/me/r\n" % before)
+        os.chmod(os.path.join(r.work, ".git/hooks/pre-push"), 0o755)
+        got = r.run("1", "--bump", "p=patch")
+        self.assertEqual(r.hub_version("p"), "1.0.1")
+        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+        self.assertEqual(got.stdout, "")
+        for said in (before[:9], r.rev()[:9], "already merged", "p 1.0.2", "1.0.1"):
+            self.assertIn(said, got.stderr)
 
 
 if __name__ == "__main__":

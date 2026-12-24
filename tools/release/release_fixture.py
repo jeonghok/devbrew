@@ -85,6 +85,11 @@ head = pr.get("headRefOid") or tip(pr["headRefName"])
 if args[:2] == ["pr", "view"] and args[3] == "--json" and len(args) == 7:
     print(json.dumps({key: head if key == "headRefOid" else pr[key] for key in args[4].split(",")}))
 elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-commit"] and len(args) == 8:
+    if pr["state"] == "MERGED":     # 종료 코드는 진짜 gh 에서 재지 않았다
+        print("! Pull request me/r#%s was already merged" % args[2], file=sys.stderr)
+        sys.exit(0)
+    if pr["state"] != "OPEN":
+        refuse("Pull request #%s is not mergeable: the pull request is closed." % args[2])
     if args[5] != head:
         refuse("Head branch was modified. Review and try the merge again.")
     if state["merge"] == "refuse":
@@ -95,7 +100,7 @@ elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-comm
         refuse("Pull request #%s is not mergeable: the merge commit cannot be cleanly created." % args[2])
     merged = git("commit-tree", tree.stdout.strip(), "-p", main, "-p", head, "-m", "Merge pull request").stdout.strip()
     git("update-ref", "refs/heads/" + pr["baseRefName"], merged, main)
-    pr.update(state="MERGED", mergeCommit={"oid": merged})
+    pr.update(state="MERGED", mergeCommit={"oid": merged}, headRefOid=head)     # 머지된 PR 의 끝은 더 움직이지 않는다
     with open(STATE, "w", encoding="utf-8") as fh:
         json.dump(state, fh)
 else:

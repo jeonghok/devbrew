@@ -344,7 +344,23 @@ def check_plugins(origin, main, head, bumps):
         print("%s 의 CHANGELOG 맨 위에 `Unreleased` 가 남아 있고 이번에 판을 적지 않는 플러그인: %s. "
               "내용이 있는 절은 설치본을 고치지 않은 PR 에서도 `--bump` 로 내보낼 수 있다."
               % (origin, ", ".join(left)), file=sys.stderr)
+    going = written_before(theirs, ours, versions)
+    if going:
+        print("이번 `--bump` 에 없지만 이 브랜치에 %s 과 다른 판이 이미 적혀 있어, 머지되면 함께 나가는 플러그인:\n%s"
+              % (origin, _listed(going)), file=sys.stderr)
     return versions
+
+
+def written_before(theirs, ours, versions):
+    """거절된 앞 부름이나 손이 이 브랜치에 적어 둔 판. 이번에 새로 적는 플러그인은 뺀다."""
+    found = []
+    for path in sorted(set(theirs) & set(ours)):
+        plugin = MANIFEST.fullmatch(path)
+        if plugin and plugin.group(1) not in versions and theirs[path] != ours[path]:
+            old, new = version_of(_read(theirs, path)), version_of(_read(ours, path))
+            if new is not None and new != old:
+                found.append("%s %s (main 은 %s)" % (plugin.group(1), new, old or "판 없음"))
+    return found
 
 
 def next_version(plugin, part, changed, origin, theirs, ours):
@@ -362,7 +378,7 @@ def next_version(plugin, part, changed, origin, theirs, ours):
             raise NotReleasable("%s 의 %s 에 글자로 적은 `version` 이 없다" % (whose, manifest))
     left = changelog.residue(_read(theirs, log))
     if not changed and left is None:
-        raise NotReleasable("`--bump` 로 주었지만 설치본이 %s 과 같고, 거기 CHANGELOG 맨 위에 `Unreleased` 도 없다" % origin)
+        raise NotReleasable("`--bump` 로 주었지만 판 줄 말고는 설치본이 %s 과 같고, 거기 CHANGELOG 맨 위에 `Unreleased` 도 없다" % origin)
     own = changelog.own_section(_read(theirs, log), _read(ours, log))
     if own is None:
         raise NotReleasable("이 브랜치의 CHANGELOG 에 %s 의 판 절들 위로 새 절이 정확히 하나 있어야 하는데 그렇지 않다" % origin)
@@ -433,18 +449,38 @@ def push(plan):
     git("push", "origin", "HEAD:refs/heads/" + plan.branch)
 
 
-def merge(pr, commit):
-    """PR 의 끝이 그 커밋일 때만 머지하고, 머지됨을 읽은 뒤에만 돌아온다."""
+def merge(pr, plan, commit):
+    """PR 의 끝이 그 커밋일 때만 머지하고, 그 커밋으로 머지됨을 읽은 뒤에만 돌아온다."""
     done = subprocess.run((sys.executable, GH_REPO, "pr-merge", str(pr), "--merge", "--match-head-commit", commit),
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     said = "머지 명령의 답(종료 코드 %d): %s" % (done.returncode, _text(done.stdout).strip() or "출력 없음")
     try:
-        state = view(pr)["state"]
+        seen = view(pr)
     except Unread as e:
         raise Unread("머지를 불렀지만 됐는지 모른다. %s\n%s" % (e, said))
-    if state != "MERGED":
+    if seen["state"] != "MERGED":
         raise Stop("PR #%d 이 머지된 것을 확인하지 못했다(상태 %s). 커밋 %s 는 PR 브랜치에 올라가 있다.\n%s"
-                   % (pr, state, commit[:9], said))
+                   % (pr, seen["state"], commit[:9], said))
+    if seen["headRefOid"] != commit:
+        raise Stop("PR #%d 은 이 명령이 올린 커밋이 아닌 끝으로 머지됐다. 머지된 끝 %s · 올린 커밋 %s\n%s\n%s"
+                   % (pr, seen["headRefOid"][:9], commit[:9], _listed(landed(plan)), said))
+
+
+def landed(plan):
+    """적은 판이 지금 원격의 기본 브랜치에 있는가, 플러그인마다 한 줄."""
+    if not plan.versions:
+        return ["적은 판은 없다"]
+    try:
+        name, main = fetch_main(plan.branch)
+        files, lines = version_files(main), []
+        for plugin, version in plan.versions.items():
+            there = version in changelog.versions(_read(files, log_of(plugin)))
+            lines.append("%s %s — origin/%s 의 CHANGELOG 에 %s. 거기 판은 %s 이다"
+                         % (plugin, version, name, "있다" if there else "없다. 이 판은 들어가지 않았다",
+                            version_of(_read(files, manifest_of(plugin)) or "{}") or "없음"))
+        return lines
+    except (Stop, Unread, JsonConflict) as e:
+        return ["적은 판(%s)이 기본 브랜치에 들어갔는지 확인하지 못했다: %s" % (_versions(plan), e)]
 
 
 def merge_pr(pr, bumps):
@@ -453,7 +489,7 @@ def merge_pr(pr, bumps):
     commit = write_versions(plan)
     run_version_tests(commit)
     push(plan)
-    merge(pr, commit)
+    merge(pr, plan, commit)
     print("PR #%d 이 머지됐다(커밋 %s) — %s" % (pr, commit[:9], _versions(plan) or "판을 올린 플러그인은 없다"))
 
 

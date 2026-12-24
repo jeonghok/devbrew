@@ -123,6 +123,11 @@ def sync(base, ours, theirs, others=()):
     return _join(_gap(head), [(UNRELEASED + "\n", _gap(body) if parts else body)] + parts)
 
 
+def versions(text):
+    """절 제목의 판들. `Unreleased` 는 뺀다."""
+    return [label(h) for h, _ in split(text)[1] if label(h) != "Unreleased"]
+
+
 def residue(main):
     """main 맨 위에 남은 `Unreleased` 의 본문. 없으면 None."""
     _, parts = split(main)
@@ -136,9 +141,8 @@ def _is_open(parts):
 
 def own_section(main, head):
     """main 의 판 절들 위에 정확히 하나 더 있는 맨 위 절의 본문. 없거나 둘 이상이면 None."""
-    released = [label(h) for h, _ in split(main)[1] if label(h) != "Unreleased"]
     _, parts = split(head)
-    if not parts or [label(h) for h, _ in parts[1:]] != released:
+    if not parts or [label(h) for h, _ in parts[1:]] != versions(main):
         return None
     return parts[0][1]
 
