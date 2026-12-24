@@ -695,6 +695,13 @@ class Start(StartBase):
         self.addCleanup(self.run_dir.chmod, 0o755)
         self.assert_failed(self.start(), "out_not_cleared")
         self.assertEqual(len(self.hc_calls("run")), 1)
+        self.run_dir.chmod(0o755)
+        victim = self.put(self.top / "victim", "내 글")
+        self.out.unlink()
+        self.out.symlink_to(victim)
+        self.run_dir.chmod(0o500)
+        self.assertEqual(self.start().last, "codex-review: FAILED out_not_cleared")
+        self.assertEqual(victim.read_text(encoding="utf-8"), "내 글")
 
 
 class Records(StartBase):
