@@ -24,8 +24,9 @@
 #                                   (§6.4.1). No sandbox required.
 #   create-codex <commit> <session-id> <run-id> [--link <레포 기준 경로>]...
 #                                -> codex 가 고쳐 봐도 되는 복사본의 절대 경로. run-id 는 소문자 16진수 8자.
-#                                   받은 커밋을 작업 폴더와 견주지 않고 담는다. .codex · .agents 와 추적되지 않던
-#                                   .env · .env.* 는 빼고, 무시되는 의존성 폴더와 --link 경로는 링크로 잇는다
+#                                   받은 커밋을 작업 폴더와 견주지 않고, sparse checkout 이어도 모두 담는다. git 훅은
+#                                   돌리지 않는다. .codex · .agents 와 아직 커밋하지 않은 .env · .env.* 는 빼고,
+#                                   무시되는 의존성 폴더와 --link 경로는 링크로 잇는다
 
 set -u
 
@@ -126,6 +127,8 @@ ws_admin_name() {   # <worktree>
 # 앞 실행이나 실패한 만들기가 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
 # 기대한 자리가 아니면(링크로 리포 안 다른 곳 · 밖을 가리킨다) 지우지 않고 멈춘다.
 # 링크는 링크만 지운다 · 브랜치를 쥔 등록된 worktree 는 지우지 않고 멈춘다 · 그 밖은 지운다.
+# 폴더가 없어도 등록이 남았으면 그 등록만 지운다. `git worktree prune` 은 쓰지 않는다 — 잠시 보이지 않는(외장 디스크)
+# 다른 worktree 의 등록과 index 까지 지운다.
 clear_stale_copy() {   # <path> <expected-parent>
   local wt="$1" want_parent="$2" real_parent name
   real_parent=$(cd "$(dirname "$wt")" 2>/dev/null && pwd -P) || return 0
@@ -135,7 +138,6 @@ clear_stale_copy() {   # <path> <expected-parent>
     has_exact_entry "$real_parent" "$(basename "$wt")" \
       || die "이름이 대소문자만 다른 항목이다 — 지우지 않는다: $wt"
   fi
-  git worktree prune >/dev/null 2>&1 || true
   if [[ -L "$wt" ]]; then
     rm -f -- "$wt" || die "앞 실행이 남긴 링크를 지우지 못했다: $wt"
   elif [[ -e "$wt" ]]; then
@@ -145,7 +147,20 @@ clear_stale_copy() {   # <path> <expected-parent>
       || die "일회용 트리를 지우지 못했다: $wt"
     ws_record disown "$wt" "$name"
   fi
-  git worktree prune >/dev/null 2>&1 || true
+  if wt_registered_branch "$wt" >/dev/null; then
+    holds_branch "$wt" && die "자기 이름의 등록이 브랜치를 쥐고 있다(폴더는 없다) — 지우지 않는다: $wt"
+    git worktree remove --force --force "$wt" >/dev/null 2>&1 || die "앞 실행이 남긴 worktree 등록을 지우지 못했다: $wt"
+  fi
+}
+
+# `git worktree add` — codex 용 복사본은 훅 없이, sparse checkout 이어도 모두 담는다. 훅이 만든 추적되지 않는 .env 는
+# 빼지도 막지도 못하고, sparse 면 커밋에 있는 파일이 빠진다. 설정 파일은 바꾸지 않고 이 명령들에만 준다.
+# 설정에 적은 훅(`hook.<이름>.command`)은 core.hooksPath 를 따르지 않아, post-checkout 을 부르지 않는 reset 으로 채운다.
+add_worktree() {   # <path> <sha> <prefix>
+  if [[ "$3" != codex ]]; then git worktree add --detach "$1" "$2"; return; fi
+  local -a plain=(-c core.hooksPath=/dev/null -c core.sparseCheckout=false)
+  git "${plain[@]}" worktree add --detach --no-checkout "$1" "$2" \
+    && git -C "$1" "${plain[@]}" reset --hard --no-recurse-submodules
 }
 
 # 주어진 커밋에 detached 된 일회용 워크트리를 `<top>/.claude/worktrees/qg-<prefix>-<sid8>[-<실행 id>]` 에 만든다.
@@ -186,7 +201,7 @@ make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워
   # 남겨 두면 그 세션은 다음 차등에서 트리를 못 만든다(R23).
   clear_stale_copy "$wt" "$parent"
   err=$(mktemp) || die "임시 파일을 만들지 못했다"   # 파이프로 받으면, 훅이 남긴 배경 프로세스가 끝날 때까지 멈춘다
-  if git worktree add --detach "$wt" "$sha" >/dev/null 2>"$err"; then
+  if add_worktree "$wt" "$sha" "$prefix" >/dev/null 2>"$err"; then
     rm -f -- "$err"
   else
     # git 과 훅이 쓴 글이라 끝 한 줄만 따옴표로 묶어 옮긴다
@@ -203,18 +218,19 @@ print(repr(lines[-1].strip()[:300] if lines else ""))' "$err")" >&2
   printf '%s\n' "$wt"
 }
 
-# codex 용 복사본에서 뺄 것을 빼고 이을 것을 잇는다. 실패하면 사유 한 줄을 표준 오류로 내고 rc 0 이 아니다.
-#   뺀다 — 이름 한 마디가 .codex · .agents 인 경로와, 작업 폴더에서 아직 커밋하지 않은 .env · .env.*(폴더면 그 안까지).
+# codex 용 복사본에서 뺄 것을 빼고 이을 것을 잇는다. 실패하면 사유를 표준 오류로 내고 rc 0 이 아니다.
+#   뺀다 — 이름 한 마디가 .codex · .agents 인 경로와, 봉인이 담은 아직 커밋하지 않은 .env · .env.*(폴더면 그 안까지).
+#          봉인이 아닌 커밋(브랜치 · 범위 리뷰)에 든 것은 커밋한 것이라 남긴다.
 #          이름은 casefold 로 견준다(대소문자를 구분하지 않는 파일시스템은 `.Codex` 도 `.codex` 로 연다). index 에 skip-worktree 로
 #          표시하고 지워서 git 상태는 깨끗하고 `git show` 로는 읽힌다.
 #   잇는다 — git 이 무시하는 의존성 폴더와 --link 경로. 복사본에 이미 있는 자리는 건드리지 않는다.
 # 커밋이 폴더 자리에 링크를 심었을 수 있다 — 링크를 거치는 자리에서는 지우지도 만들지도 않는다.
-trim_and_link_codex_copy() {   # <레포 맨 위> <복사본> [<--link 경로>...]
+trim_and_link_codex_copy() {   # <레포 맨 위> <복사본> <커밋> [<--link 경로>...]
   python3 -I -X utf8 - "$@" <<'PY'
 import os, shutil, subprocess, sys
 
-ROOT, COPY = sys.argv[1:3]
-ASKED = sys.argv[3:]
+ROOT, COPY, COMMIT = sys.argv[1:4]
+ASKED = sys.argv[4:]
 DEPS = ("node_modules", ".venv", "venv", "vendor")
 
 
@@ -224,7 +240,7 @@ def fail(msg):
 
 
 def git(cwd, *args, stdin=b""):
-    r = subprocess.run(["git", "-C", cwd, *args], input=stdin, capture_output=True)
+    r = subprocess.run(["git", "-C", cwd, "-c", "core.hooksPath=/dev/null", *args], input=stdin, capture_output=True)
     if r.returncode != 0:
         fail(f"git {args[0]} 실패(rc={r.returncode}): {r.stderr.decode('utf-8', 'replace').strip()}")
     return [os.fsdecode(p) for p in r.stdout.split(b"\0") if p]
@@ -253,10 +269,30 @@ def parent_is_plain(rel):
     return True
 
 
-def trim():
+def sealed(commit):
+    """이 커밋에 담긴 봉인들의 (봉인, 부모). seal-worktree.sh 는 늘 이 메시지로 적고, combine-tips.sh 는 봉인을 부모로 품는다.
+    남이 같은 메시지로 적은 커밋이면 덜 담을 뿐이다."""
+    head, _, message = b"\0".join(map(os.fsencode, git(ROOT, "cat-file", "commit", commit))).partition(b"\n\n")
+    parents = [line[7:].decode() for line in head.split(b"\n") if line.startswith(b"parent ")]
+    if message == b"qg: sealed\n":
+        return [(commit, parent) for parent in parents[:1]]
+    return [found for p in parents for found in sealed(p)] if message.startswith(b"qg: combine step ") else []
+
+
+def uncommitted_env():
+    """봉인이 담은, 아직 커밋하지 않은 .env · .env.*. 봉인한 뒤에 작업 폴더에서 바뀌었을 수 있어 봉인과 지금 상태를 함께 본다."""
+    seals = sealed(COMMIT)
+    if not seals:
+        return set()
+    names = [p for seal, parent in seals for p in git(ROOT, "diff-tree", "-r", "-z", "--no-renames", "--name-only", "--diff-filter=A", parent, seal)]
     # 꼴은 「XY 경로」 다. 추적하지 않으면 ??, 더하기만 하고 커밋하지 않았으면 한 칸이 A 다
     status = git(ROOT, "--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all")
-    new_env = {s[3:] for s in status if (s[:2] == "??" or "A" in s[:2]) and is_env(s[3:])}
+    names += [s[3:] for s in status if s[:2] == "??" or "A" in s[:2]]
+    return {name for name in names if is_env(name)}
+
+
+def trim():
+    new_env = uncommitted_env()
     drop = [p for p in git(COPY, "ls-files", "-z") if planted(p) or p in new_env]
     if not drop:
         return
@@ -270,6 +306,10 @@ def trim():
             shutil.rmtree(dst)
         else:
             os.unlink(dst)
+        folder = os.path.dirname(rel)
+        while is_env(folder) and not os.listdir(os.path.join(COPY, folder)):   # 빼고 나서 빈 .env 폴더
+            os.rmdir(os.path.join(COPY, folder))
+            folder = os.path.dirname(folder)
 
 
 def link(rel):
@@ -388,7 +428,7 @@ case "${1:-}" in
     done
     cx_wt=$(make_detached_worktree "$cx_sha" "$cx_sid" codex "$cx_run") || exit 2
     cx_top="${cx_wt%/.claude/worktrees/*}"
-    if ! trim_and_link_codex_copy "$cx_top" "$cx_wt" ${cx_links[@]+"${cx_links[@]}"}; then
+    if ! trim_and_link_codex_copy "$cx_top" "$cx_wt" "$cx_sha" ${cx_links[@]+"${cx_links[@]}"}; then
       clear_stale_copy "$cx_wt" "$cx_top/.claude/worktrees"
       die "codex 용 복사본을 만들지 못했다"
     fi
