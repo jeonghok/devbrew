@@ -103,19 +103,33 @@ class Failures(ReleaseCase):
             self.assertEqual((r.rev("feature/z"), r.git("status", "--porcelain")), (before[0], ""))
             self.assertSays(got, "feature/a", "feature/z")
 
-    def test_file_edited_while_version_tests_run_stops_the_merge(self):
-        r, path, main = self.repo, "plugins/q/a.md", self.repo.hub_rev("main")       # 판 테스트의 결과를 바꾸지 않는 파일이다
-        tmp = os.path.join(r.root, "tmp")
-        os.makedirs(tmp)
-        run = r.start("1", "--bump", "p=patch", TMPDIR=tmp)
-        while not self.in_version_test(tmp) and run.poll() is None:
-            time.sleep(0.01)
-        r.write(path, "사용자의 글\n")
-        said = "".join(run.communicate())
-        self.assertEqual((run.returncode, self.tips(), r.hub_rev("main")), (1, self.before, main), said)
-        self.assertEqual(r.git("diff", "HEAD", "--name-only").split(), [path])
-        self.assertEqual(r.read(path), "사용자의 글\n")
-        self.assertIn(path, said)
+    def test_what_changed_while_version_tests_run_stops_the_merge(self):
+        path = "plugins/q/a.md"       # 판 테스트의 결과를 바꾸지 않는 파일이다
+        edit = "echo 사용자의 글 >> " + path
+        for name, script in (("파일 고침", edit), ("새 커밋", edit + " && git commit -qam 사용자의-커밋"),
+                             ("다른 브랜치", "git switch -q -c feature/z")):
+            with self.subTest(name):
+                self.repo = r = self.new_repo()
+                r.ready(1, "feature/a", "p", MINE)
+                before, main, text = self.tips(), r.hub_rev("main"), r.read(path)
+                r.meanwhile("bash", script)
+                got = self.merge(1)
+                self.assertEqual((r.hub_rev("feature/a"), r.hub_rev("main")), (before[1], main))
+                self.assertNotIn("판 테스트가 실패했다", got.stderr)
+                if name == "파일 고침":
+                    self.assertEqual((r.rev(), r.git("diff", "HEAD", "--name-only").split()), (before[0], [path]))
+                    self.assertSays(got, path)
+                else:               # 판 커밋 위에서 한 일이라 판 커밋도 남는다
+                    made = r.rev("feature/a" if name == "다른 브랜치" else "HEAD^")
+                    self.assertEqual((r.rev(made + "^"), r.git("status", "--porcelain")), (before[0], ""))
+                    self.assertRegex(got.stderr, r"(?m)^.*%s.*되돌리지 않았다.*feature/a" % made[:9])
+                if name == "새 커밋":
+                    self.assertEqual(r.git("log", "-1", "--format=%s", "feature/a").strip(), "사용자의-커밋")
+                    self.assertSays(got, r.rev()[:9])
+                if name == "다른 브랜치":
+                    self.assertEqual(r.git("branch", "--show-current").strip(), "feature/z")
+                    self.assertSays(got, "feature/z")
+                self.assertEqual(r.read(path), text + ("" if name == "다른 브랜치" else "사용자의 글\n"))
 
     def interrupt(self, *times, meanwhile=lambda: None):
         """`times` 가 하나씩 참이 될 때마다 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""

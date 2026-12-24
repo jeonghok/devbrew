@@ -274,16 +274,22 @@ def commit_of(tree, message, head, *others):
     return git("commit-tree", tree, *parents, "-m", message).strip()
 
 
+def still(branch, head, when, done):
+    """브랜치 · 끝 커밋 · 파일이 그대로가 아니면 Stop. 멈춤 글에 `when`(언제 바뀌었나)과 `done`(어디까지 했나)을 싣는다."""
+    there = _branch() or "떨어진 HEAD"
+    if there != branch:
+        raise Stop("%s 브랜치가 %s 에서 %s 로 바뀌었다. %s" % (when, branch, there, done))
+    now, left = git("rev-parse", "HEAD").strip(), _changed()
+    if now != head:
+        raise Stop("%s 끝 커밋이 %s 에서 %s 로 바뀌었다. %s" % (when, head[:9], now[:9], done))
+    if left:
+        raise Stop("%s 파일이 바뀌었다. %s:\n%s" % (when, done, _listed(left)))
+
+
 def land(branch, head, commit):
     """만든 커밋을 지금 브랜치와 작업 폴더에 들인다. 부르기 전과 브랜치 · 끝 커밋 · 파일이 다르면 들이지 않고 Stop."""
-    there = _branch() or "떨어진 HEAD"
-    if there != branch:     # main 도 만든 커밋의 조상이라, 보지 않으면 거기에 들어간다
-        raise Stop("확인하는 사이 브랜치가 %s 에서 %s 로 바뀌었다. 아무것도 쓰지 않았다" % (branch, there))
-    now, left = git("rev-parse", "HEAD").strip(), _changed()
-    if now != head:         # 뒤로 간 끝은 만든 커밋의 조상이라, 보지 않으면 git 이 거절하지 않고 버린 커밋이 돌아온다
-        raise Stop("확인하는 사이 끝 커밋이 %s 에서 %s 로 바뀌었다. 아무것도 쓰지 않았다" % (head[:9], now[:9]))
-    if left:                # git 은 덮일 파일만 거절한다. 판 테스트는 다른 파일도 읽는다
-        raise Stop("확인하는 사이 파일이 바뀌었다. 아무것도 쓰지 않았다:\n" + _listed(left))
+    # git 은 덮일 파일만 거절한다. main 이나 뒤로 간 끝도 만든 커밋의 조상이라, 보지 않으면 거기에 들어간다
+    still(branch, head, "확인하는 사이", "아무것도 쓰지 않았다")
     # merge.autostash 가 켜져 있으면 git 이 거절하지 않고 고친 글을 치운다
     code, out, err = _run("merge", "--ff-only", "--no-autostash", "-q", commit)
     now = git("rev-parse", "HEAD").strip()
@@ -662,9 +668,8 @@ def merge_pr(pr, bumps):
         with interrupt_later():
             land(plan.branch, plan.head, commit)
         run_version_tests()
-        left = _changed()
-        if left:        # 판 테스트가 올릴 커밋이 아닌 글을 읽었을 수 있다
-            raise Stop("판 테스트가 도는 사이 파일이 바뀌었다. 올리지도 머지하지도 않았다:\n" + _listed(left))
+        # 바뀌었으면 판 테스트가 올릴 커밋이 아닌 글을 읽었을 수 있다
+        still(plan.branch, commit, "판 테스트가 도는 사이", "올리지도 머지하지도 않았다")
     except BaseException:
         with interrupt_later():
             print(take_back(plan, commit), file=sys.stderr)

@@ -312,12 +312,11 @@ class Repo:
         write(self.root, "bin/ssh", SSH.replace("RECEIVE", receive).replace("HOLD", HOLD))
 
     def meanwhile(self, tool, script):
-        """`tool` 이 처음 불리는 순간 `work` 에서 셸 `script` 를 한 번 돌린다. 가짜 ssh(원격을 읽을 때)나 gh, 또는
-        `git merge` — 만든 커밋을 작업 폴더에 들이기 바로 앞이다."""
-        path, when = os.path.join(self.root, "bin", tool), "true"
-        if tool == "git":
-            when = '[ "$1" = merge ]'
-            write(self.root, "bin/git.real", '#!/bin/sh\nexec "%s" "$@"\n' % shutil.which("git"))
+        """`tool` 이 처음 불리는 순간 `work` 에서 셸 `script` 를 한 번 돌린다. 가짜 ssh(원격을 읽을 때)나 gh,
+        `git merge` — 만든 커밋을 작업 폴더에 들이기 바로 앞, `bash` — 판 테스트가 읽기 바로 앞이다."""
+        path, when = os.path.join(self.root, "bin", tool), '[ "$1" = merge ]' if tool == "git" else "true"
+        if tool in ("git", "bash"):
+            write(self.root, "bin/%s.real" % tool, '#!/bin/sh\nexec "%s" "$@"\n' % shutil.which(tool))
             os.chmod(path + ".real", 0o755)
         else:
             os.rename(path, path + ".real")
