@@ -110,6 +110,14 @@ class LedgerRootTest(Base):
         self.assertTrue(d.exists())
         self.assertIn("읽지 못한 원장 1개 남김 — %s" % d, out)
 
+    def test_unreadable_ledgers_named_up_to_three(self):
+        ds = [self.root / ".docreview" / ("x%d-0000000000000000" % i) for i in range(5)]
+        for n, tail in ((3, ""), (5, " 외 2개")):
+            for d in ds[:n]:
+                d.mkdir(parents=True, exist_ok=True)
+            _, out, _ = self.sweep()
+            self.assertIn("읽지 못한 원장 %d개 남김 — %s%s\n" % (n, " · ".join(map(str, ds[:3])), tail), out)
+
     def test_relative_doc_path_is_unreadable(self):
         d = self.root / ".docreview" / "rel-0000000000000000"
         write_ledger(d, "docs/gone.md"); age(d)
