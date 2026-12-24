@@ -96,11 +96,14 @@ def _other_agents_seat(path: str, agent: Optional[str]) -> bool:
     return agent is not None and reclaim.AGENT_FOLDER.fullmatch(folder) is not None and folder not in (agent, "agent-" + agent)
 
 
-def _kept_from(path: str, owner: dict, purpose: str, agent: Optional[str]) -> bool:
-    """등록이 이 기록을 agent 의 purpose 로 바꾸지 않나 — 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않는다."""
+def _kept_from(scan, path: str, owner: dict, roadmap: str, purpose: str, agent: Optional[str]) -> bool:
+    """등록이 이 기록을 agent 의 purpose 로 바꾸지 않나 — 다른 agent 의 자리에서, 다른 로드맵을 대는 기록은 어떤 일로도 바꾸지
+    않고(그의 마지막 보고는 그 리더에게 간다) 다른 일의 기록은 qg 리뷰로 바꾸지 않는다."""
     import reclaim   # 형제 링크
-    return (same_text(purpose, reclaim.QG_WORK) and _other_agents_seat(path, agent)
-            and owner.get("purpose") != reclaim.QG_WORK)
+    if not _other_agents_seat(path, agent):
+        return False
+    elsewhere = "/" in (owner.get("epic") or "") and not of_roadmap(scan, owner["epic"], roadmap)
+    return elsewhere or same_text(purpose, reclaim.QG_WORK) and owner.get("purpose") != reclaim.QG_WORK
 
 
 def _fits(scan, owner: dict, roadmap: str, epic: str, purpose: str) -> bool:
@@ -112,7 +115,8 @@ def _fits(scan, owner: dict, roadmap: str, epic: str, purpose: str) -> bool:
 def handed_over(scan, path: str, owner: dict, agent: str, roadmap: str, jobs: List[Tuple[str, str]]) -> bool:
     """path 의 자리가 agent 의 것인가 — 남의 `agent-<번호>` 폴더면 기록이 그의 일((에픽, 일)들) 가운데 하나여야 한다."""
     return not _other_agents_seat(path, agent) or any(
-        _fits(scan, owner, roadmap, epic, work) and not _kept_from(path, owner, work, agent) for epic, work in jobs)
+        _fits(scan, owner, roadmap, epic, work) and not _kept_from(scan, path, owner, roadmap, work, agent)
+        for epic, work in jobs)
 
 
 def _epic_text(roadmap: str, epic: str) -> str:
@@ -154,9 +158,9 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
 
     남기는 일이 쓴 폴더와 그 일을 낸다 — 기록은 하나만 담으므로 부르는 쪽이 장부에 남긴다.
 
-    agent 는 맡은 담당자의 이름이다. 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않고 통째로 둔다 — 거두기는 만든
-    세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다."""
-    kept = []   # type: List[Tuple[str, str]]
+    agent 는 맡은 담당자의 이름이다. 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않고, 다른 로드맵의 기록은 어떤
+    일로도 바꾸지 않고 통째로 둔다 — 거두기는 만든 세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다."""
+    kept = [(tmp, purpose)] if tmp and keeps_tmp(purpose) else []   # 기록에 적지 못해도 쓴 것이다
     try:
         import reclaim   # 형제 링크
         scan = reclaim.Scan(root)
@@ -165,7 +169,7 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
             _warn("own", "지금 등록된 워크트리가 아니다: %s" % worktree)
             return kept
         owner = scan.owner(w["path"])
-        if owner["state"] in ("known", "unknown") and _kept_from(w["path"], owner, purpose, agent):
+        if owner["state"] in ("known", "unknown") and _kept_from(scan, w["path"], owner, roadmap, purpose, agent):
             was = "목적 %s" % (owner["purpose"] or "없음") if owner["state"] == "known" else "목적을 읽지 못했다"
             _say("다른 agent 의 자리라 있는 주인 기록을 그대로 뒀다", " · ".join(
                 [w["listed"], was] + ([owner["reason"]] if owner["reason"] else [])
@@ -181,9 +185,7 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
         if old and keeps_tmp(owner["purpose"]):
             kept.append((old, owner["purpose"]))
         refused = {}
-        if tmp and keeps:
-            kept.append((tmp, purpose))
-        elif tmp and (used or any(same_spot(tmp, t) for t, _work in kept)):
+        if tmp and not keeps and (used or any(same_spot(tmp, t) for t, _work in kept)):
             refused, tmp = {tmp: used or owner["purpose"]}, None
         if fits:
             _refresh(root, w, owner, pid, tmp)

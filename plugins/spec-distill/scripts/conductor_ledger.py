@@ -1282,7 +1282,10 @@ def _named_by_live(root, rows: list) -> Callable[[Path], set]:
 
 
 def c_cleanup_epic(root, a) -> int:
-    """그 에픽 몫 일회용을 한 번에 지운다. 대상은 줄마다 따로 정한다 — 막힌 대상이 다른 대상을 막지 않는다."""
+    """그 에픽 몫 일회용을 한 번에 지운다. 대상은 줄마다 따로 정한다 — 막힌 대상이 다른 대상을 막지 않는다.
+
+    그 에픽에 살아 있는 agent 줄이 하나라도 있으면 남기는 일의 용도가 적힌 임시 폴더도 둔다 — 주인 기록은 마지막 일의 폴더만 가리켜,
+    누구의 것인지 장부로는 모른다."""
     rows = load(root, a.roadmap)
     live = {r["이름"] for r in rows["살아 있는 agent"] if r["에픽"] == a.epic}
     named = _named_by_live(root, rows[AGENTS])
@@ -1299,6 +1302,8 @@ def c_cleanup_epic(root, a) -> int:
             continue
         # `resource-dir` 의 이름은 `<agent 이름>-<값>`
         owners, unread = [], ""
+        uses = [t["용도"] for t in rows[RESOURCES] if kind == "file" and t["종류"] == "tmp" and _names_a_keeper(t["용도"])
+                and owner_record.same_spot(t["경로"], str(path))]
         if kind == "file":
             try:
                 owners = sorted({n for n in live if path.name == n or path.name.startswith(n + "-")} | named(path))
@@ -1308,6 +1313,8 @@ def c_cleanup_epic(root, a) -> int:
             status, why = "건너뜀", "살아 있는 agent 의 것인지 확인하지 못했다(%s)" % unread
         elif owners:
             status, why = "건너뜀", "살아 있는 agent 절에 %s 줄이 있다(그 agent 가 지금 도는지는 확인하지 않았다)" % " · ".join(owners)
+        elif live and uses:
+            status, why = "건너뜀", "용도가 「%s」 이고 이 에픽에 살아 있는 agent 줄이 있다(그 agent 의 것인지는 모른다)" % uses[0]
         else:
             try:
                 status, why = _cleanup_one(root, a, path)
