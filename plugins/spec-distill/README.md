@@ -263,7 +263,9 @@ in=$(cat); a=$(printf '%s' "$in" | <기존 명령>); b=$(printf '%s' "$in" | sh 
 
 ## Hooks Installed
 
-설치되는 훅이 없다 — 원장 정리는 리뷰 진입(`scripts/ledger_sweep.py`)이 한다.
+설치되는 훅은 압축 직후 알림 하나다(`SessionStart` · `compact`, `hooks/session-progress-notice.py`). 대화가 압축되면 이 세션의 끝나지 않은 컨텍스트 쌓기 · 문서 리뷰 · 로드맵 지휘의 진행 파일 경로를 모델에게 알리고, 없으면 아무것도 내지 않는다. 찾는 자리를 확인하지 못하면 이유와 함께 확인하지 못했다고 알린다.
+
+원장 정리는 리뷰 진입(`scripts/ledger_sweep.py`)이 한다.
 
 ## 설정
 
@@ -441,8 +443,8 @@ state_branch: 켬
 의존마다 없을 때의 동작은 [`dependencies.md`](dependencies.md) 에 있다. 진입마다 쓰는 의존이 깔려 있는지 보고(`scripts/check_deps.py entry`) 없으면 멈추고 설치하라고 알린다.
 
 - **skill 의 셸 실행** — skill 의 셸 실행을 꺼 둔 환경(`disableSkillShellExecution`)에서는 진입 skill 이 사전 검사를 하지 못해 멈춘다.
-- **Python 3** — 스킬이 부르는 `scripts/*.py` 는 사용자의 `python3` 로 돈다. 이 플러그인에는 훅이 없어
-  훅의 Python 해석기(루트 README 「Python」)를 거치지 않는다. 문서 리뷰 엔진은
+- **Python 3** — 스킬이 부르는 `scripts/*.py` 는 사용자의 `python3` 로 돈다. 압축 직후 알림 훅은
+  훅의 Python 해석기(루트 README 「Python」)를 거쳐 돈다. 문서 리뷰 엔진은
   PyYAML 을 쓴다 — 없으면 리뷰 진입의 원장 정리는 「셀 수 없음(pyyaml 없음)」 을 내고 아무것도 지우지 않는다.
   리더의 리뷰 상태 보관 폴더 읽기(`scripts/qg_review_archive.py`)도
   PyYAML 을 쓴다 — 없을 때의 동작은 의존 표의 PyYAML 행에 있다.
