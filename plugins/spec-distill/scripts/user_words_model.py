@@ -20,6 +20,8 @@ import roadmap_model
 import roadmap_render
 import section6
 import seed_provenance
+import team_check
+import team_files
 from seed_review_log import AUDIT_HEADINGS, one_line
 
 KINDS = ("직접", "고름", "알림")
@@ -506,6 +508,54 @@ def statement_rows(section6_text: str, source: str) -> Tuple[List[Row], List[str
             problems.append("%s: 번호가 두 번 있다 — 뒤의 것은 줄로 싣지 않았다" % sid)
             continue
         rows += [Row("%s#%d" % (sid, n), source, text, mark) for n, (text, mark) in enumerate(found, 1)]
+    return rows, problems
+
+
+def current_original(data: bytes) -> list:
+    """새 형식의 원자료 사본에서 지금 판의 구간들 — 출처와 라벨마다 마지막으로 통째로 다시 옮긴 구간부터다
+    (`team_files.extend_original` 이 견주는 구간과 같다). 읽지 못하면 `roadmap_model.FormatError`."""
+    groups = {}
+    for section in team_files.parse_original(data):
+        group = groups.setdefault((section.source, section.label), [])
+        if team_files.REAPPENDED in section.note.split(" · "):
+            group.clear()
+        group.append(section)
+    return [section for group in groups.values() for section in group]
+
+
+def original_rows(data: bytes, name: str) -> Tuple[List[Row], List[Tuple[str, str]]]:
+    """원자료 사본의 지금 판 → (줄, [(출처, 해시가 붙은 읽지 못한 까닭)]). `name` 은 사본의 파일 이름.
+
+    번호는 출처마다 따로 매긴 것이라 겹친다. 같은 말을 옮긴 항목은 한 번만 싣고(framing 기록과 그것을 실은 S1 · 결과물과 그 감사
+    기록), 그 밖에는 뒤 출처의 항목이 같은 번호의 줄 번호를 잇는다."""
+    try:
+        sections = current_original(data)
+    except roadmap_model.FormatError as e:
+        return [], [("", stamp(str(e), data))]
+    raw, asked, said = team_files.LABELS
+    texts, items, framed, rows, problems, count = {}, {}, set(), [], [], {}
+    for s in sections:
+        parts = texts.setdefault(s.source, {})
+        parts[s.label] = parts.get(s.label, "") + s.body.decode("utf-8").replace("\r\n", "\n")
+    for source, parts in texts.items():
+        found = {}
+        if said in parts:
+            numbered, why = statement_rows(parts[said], source)
+            for row in numbered:
+                found.setdefault(row.rid.partition("#")[0], []).append((row.text, row.mark))
+        else:
+            framed.add(source)
+            found["S1"] = _framing_rows([parts[label].split("\n") for label in (raw, asked) if label in parts])
+            why = [] if found["S1"] else ["실린 글이 없다"]
+        problems += [(source, stamp(w, "".join(parts.values()).encode("utf-8"))) for w in why]
+        for sid, cells in found.items():
+            if not any(cells == items[other].get(sid) for other in items
+                       if source in framed or other in framed or team_check.audit_of(other) == source or team_check.audit_of(source) == other):
+                at = count.get(sid, 0)
+                count[sid] = at + len(cells)
+                rows += [Row("%s#%d" % (sid, at + n), "%s · %s" % (name, source.rpartition("/")[2]), text, mark)
+                         for n, (text, mark) in enumerate(cells, 1)]
+        items[source] = found
     return rows, problems
 
 
