@@ -130,11 +130,11 @@ class Rounds(Fences):
     def test_the_copy_belongs_to_the_folder_the_document_lives_in(self):
         other = self.top / "other tree"
         subprocess.run(["git", "-C", str(self.repo), "worktree", "add", "-q", "--detach", str(other)], check=True)
-        self.use(self.put(other / "docs/새 문서.md", "# 새\n"))
+        self.use(self.put(other / 'docs/새 "문서.md', "# 새\n"))
         self.assertEqual(self.start_round()[0], "STARTED", self.err)
         copy = Path(self.states()[-1]["copy"])
         self.assertEqual(copy.parent, other / ".claude/worktrees")
-        self.assertTrue((copy / "docs/새 문서.md").is_file())   # 커밋하지 않은 문서도 담긴다
+        self.assertTrue((copy / 'docs/새 "문서.md').is_file())   # 커밋하지 않은 문서도 담긴다
         place = {"path": FINISHING} if self.skill == BRIEF else {}
         subs = [("--run-dir", "--now --run-dir")] + [("<Step A.5 의 PAYLOAD 절대경로>", str(self.doc))] * bool(place)
         marker = ["--dir", str(self.state_dir), "--session"]
@@ -185,7 +185,7 @@ class Critique(Fences):
         self.run_dir = self.repo / ".claude/quality-gates" / SESSION / "codex"
         os.environ["FAKE_RUN_DIR"] = str(self.run_dir)
         self.fake_codex()
-        self.doc = self.put(self.repo / "docs/설계 it's.md", "# 제목\n")
+        self.doc = self.put(self.repo / "docs/설계 it's \"a.md", "# 제목\n")
 
     def fence(self, marker, turn, number, doc=None):
         """펜스 하나를 대상 번호와 라운드 번호로 채워 돌려, 판결 줄의 낱말들을 낸다."""
@@ -239,7 +239,7 @@ class Critique(Fences):
     def test_the_first_message_names_a_file_codex_can_read(self):
         self.begin(1)
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.repo)]
-        names = ("docs/설계 it's.md", ".agents/skills/a.md", "sub/.Codex/b.md", ".env.sample.md")
+        names = ("docs/설계 it's \"a.md", ".agents/skills/a.md", "sub/.Codex/b.md", ".env.sample.md")
         for name in names:
             self.put(self.repo / name, "# 글\n")
         subprocess.run(git + ["add", "-f", ".env.sample.md"], check=True)

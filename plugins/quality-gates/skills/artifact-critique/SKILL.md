@@ -189,7 +189,7 @@ qg 세션 폴더 아래 이 skill 몫 폴더(`artifact-critique/`)에 쓴다 —
 qg 와 같은 시작 스크립트가 `--ensure` 로 얻는다(세션 마커 `result.md` 가 없으면 마커가 든 뼈대로 만들고, 있으면 그대로
 둔다 — 그래서 정리 · 다음 qg 시작과 수명이 같다). 시작 줄은 버리고 오류만 보인다. `<session-id>` 에는 이 세션의 id 를
 넣는다(아래 라운드 펜스들도 같다). `T` 는 대상 번호(대상 목록의 차례, 1부터)다. 첫 대상이면 앞 실행이 남긴 codex 창을 닫고 앞 비평의 파일을
-지운다 — 그때 나오는 앞 실행의 답은 이 문서의 지적이 아니다. 닫지 못했으면 출력을 보이고 잇는다. Bash 제한 시간을 600초(`timeout: 600000`)로 준다:
+지운다 — 그때 나오는 앞 실행의 답은 이 문서의 지적이 아니다. 닫지 못했으면 출력을 보이고 잇는다. 첫 대상의 라운드를 시작한 뒤에는 첫 대상으로 다시 돌리지 않는다 — 도는 codex 를 닫고 이 비평의 목록을 지운다. Bash 제한 시간을 600초(`timeout: 600000`)로 준다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -268,7 +268,7 @@ mkdir -p "$RD/codex"
 IFS= read -r DOC <<'QG_CODEX_DOC_<8 hex>'
 <canonical>
 QG_CODEX_DOC_<8 hex>
-[ -f "$DOC" ] || { echo "[quality-gates] 리뷰할 문서가 없다: '$DOC' — <canonical> 자리를 채워 다시 돌린다" >&2; echo "codex-review: FAILED doc_missing"; exit 1; }
+[ -f "$DOC" ] || { echo "[quality-gates] 리뷰할 문서가 없다: '$DOC' — 문서 경로 자리를 채워 다시 돌린다" >&2; echo "codex-review: FAILED doc_missing"; exit 1; }
 COMMIT="$("$QG/scripts/seal-worktree.sh" seal "<session-id>")"
 REL="${DOC#"$TOP"/}"
 case "/$(printf '%s' "$REL" | tr '[:upper:]' '[:lower:]')/" in
