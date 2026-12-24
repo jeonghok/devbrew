@@ -177,12 +177,12 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
     거두기가 앞 일의 폴더를 지운다. 남기는 일이 쓴 폴더는 tmp 로 다시 받아도 남기지 않는 일의 기록에 적지 않는다 — 앞 기록이나
     used(장부가 아는, 받은 폴더를 쓴 남기는 일)로 안다. 읽거나 가리지 못한 기록은 그대로 둔다. 어떤 실패도 표준 오류 한 줄이다.
 
-    남기는 일이 쓴 폴더와 그 일을 낸다 — 기록은 하나만 담으므로 부르는 쪽이 장부에 남긴다. 앞 기록이 남기는 일로 대던 폴더와, 기록이
-    이 일의 것이 됐을 때 그 일의 폴더다. 기록이 이 담당자를 받지 않았으면 받은 폴더는 내지 않는다.
+    남기는 일이 쓴 폴더와 그 일을 낸다 — 기록은 하나만 담으므로 부르는 쪽이 장부에 남긴다. 앞 기록이 남기는 일로 대던 폴더와, 이
+    일이 남기는 일이면 받은 폴더(기록이 받지 않았어도 낸다)나 앞 기록에서 이어받은 폴더다.
 
     agent 는 맡은 담당자의 이름이다. 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않고, 다른 로드맵의 기록은 어떤
     일로도 바꾸지 않고 통째로 둔다 — 거두기는 만든 세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다."""
-    kept = []   # type: List[Tuple[str, str]]
+    kept = [(tmp, purpose)] if tmp and keeps_tmp(purpose) else []   # 기록이 받지 않아도 그가 쓴 폴더다
     try:
         import reclaim   # 형제 링크
         scan = reclaim.Scan(root)
@@ -210,7 +210,6 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
         if tmp and not keeps and (used or any(same_spot(tmp, t) for t, _work in kept)):
             refused, tmp = {tmp: used or owner["purpose"]}, None
         if fits:
-            kept += [(tmp, purpose)] if tmp and keeps_tmp(purpose) else []   # 이미 다른 짝이 있어 적지 못해도 그가 쓴 폴더다
             _refresh(root, w, owner, pid, tmp)
         else:
             to_review = same_text(purpose, reclaim.QG_WORK) and owner["purpose"] != reclaim.QG_WORK
@@ -219,7 +218,7 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
             if why is not None:
                 _warn("own", why + _left(root, w) + (" · 앞 기록의 임시 폴더: %s" % old if old else ""))
                 return kept
-            kept += [(tmp or carried, purpose)] if (tmp or carried) and keeps_tmp(purpose) else []
+            kept += [(carried, purpose)] if carried and not tmp and keeps_tmp(purpose) else []
             if old and not carried and not same_text(old, tmp or "") and not any(same_spot(old, t) for t in refused):
                 refused[old] = owner["purpose"]
         if refused:

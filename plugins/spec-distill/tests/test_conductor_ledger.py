@@ -2706,13 +2706,31 @@ class CleanupAgent(Seats):
                 self.assertNotIn("tmp", self.owners()["agent-" + num])
                 self.assertFolderSafe(num, num, wt, folder)
 
-    def test_registering_marks_only_folders_the_record_took(self):
-        wt, _pair = self.worker("b1", "조사")
-        self.start_rows_only()
-        self.record("agent-b1", epic="other/A1")
-        refused = self.pair("cc")
-        self.assertIn("다른 agent 의 자리", self.register("cc · A1 · 구현 · %s · t" % wt, "--tmp", refused)[1])
-        self.assertEqual(self.uses()[refused], "-")
+    def test_folder_of_a_builder_the_record_refused_stays(self):
+        """구현 담당자가 다른 로드맵의 자리에 와 기록이 폴더를 받지 않았다 — 뒤에 조사 담당자에게 준 그 폴더를 정리가 지우지 않는다."""
+        text = "로그 모음 — #512 재현 자료"
+        for n, (work, kept) in enumerate((("구현", True), ("조사", False))):   # 뒤의 것은 양성 대조 — 조사만 쓴 폴더는 지운다
+            with self.subTest(work=work):
+                seat, _pair = self.worker("b%d" % n, "조사")
+                self.start_over()
+                self.record("agent-b%d" % n, epic="other/A1")
+                rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "logs", "--epic", "A1",
+                                   "--purpose", text)
+                folder = Path(out.strip())
+                (folder / "자료.txt").write_text("x", encoding="utf-8")
+                for _ in range(2):   # 두 번 등록해도 일은 한 번만 붙는다
+                    self.assertIn("다른 agent 의 자리", self.register("cc · A1 · %s · %s · t" % (work, seat), "--tmp", str(folder))[1])
+                    self.assertEqual(self.uses(), {str(folder): "구현 — " + text if kept else text})
+                self.start_rows_only()
+                num = "d%d" % n
+                wt = self.wt("%s/agent-%s" % (self.HOME, num), "-b", "worktree-agent-" + num)
+                self.register("%s · A1 · 조사 · - · t" % num, "--tmp", str(folder))
+                rc, out = self.put_away(num)
+                self.assertEqual((rc, wt.exists(), (folder / "자료.txt").exists()), (0, False, kept), out)
+                self.assertEqual(self.uses(), {str(folder): "구현 — " + text} if kept else {})
+                self.start_over()
+
+    def test_registering_a_builder_marks_the_folder_it_inherits(self):
         taken = self.pair("a2")   # 앞 일의 폴더를 이어받은 구현 — 기록에 있으니 짝이다
         self.wt("%s/agent-a2" % self.HOME)
         self.register("a2 · A1 · 조사 · - · t", "--tmp", taken)
