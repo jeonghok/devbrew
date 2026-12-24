@@ -25,6 +25,7 @@ from seed_review_log import AUDIT_HEADINGS, one_line
 KINDS = ("직접", "고름", "알림")
 SECTION = "사용자 말"
 FILE_TYPE = "user-said"
+BAD_HEAD = "머리말이 type: %s · epic · roadmap 꼴이 아니다" % FILE_TYPE
 
 _KEY = r"U-[0-9a-f]{8}"
 _WHEN_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")
@@ -166,15 +167,17 @@ def render_file(epic: str, roadmap: str, items: list, moved_to: str = "") -> str
 
 
 def append_items(text: str, items: list) -> str:
-    """`text` 뒤에 없는 열쇠의 항목만 덧붙인다. 덧붙인 것이 항목으로 읽히지 않으면 WordsError."""
-    have = {key for key, _ in parse_file(text).items}
-    added = []
+    """`text` 뒤에 없는 항목만 덧붙인다. 하신 말 파일이 아니거나 덧붙인 것이 항목으로 읽히지 않으면 WordsError.
+    같은 말도 받을 에픽이 다르면 다른 항목이다 — 하나만 두면 다른 에픽이 그 말을 받지 못한다."""
+    old = parse_file(text)
+    if BAD_HEAD in old.problems:
+        raise WordsError(BAD_HEAD)
+    have, added = {item for _, item in old.items}, []
     for item in items:
         _check(item)
-        key = item_key(item)
-        if key not in have:
-            have.add(key)
-            added.append((key, item))
+        if item not in have:
+            have.add(item)
+            added.append((item_key(item), item))
     if not added:
         return text
     out = text + ("" if text.endswith("\n") else "\n") + "".join("\n" + _block(i) for _, i in added)
@@ -224,7 +227,7 @@ def parse_file(text: str) -> ParsedFile:
         head = dict(l.split(": ", 1) for l in lines[1:end] if ": " in l)
         i = end + 1
     if head.get("type") != FILE_TYPE or not head.get("epic") or not head.get("roadmap"):
-        problems.append("머리말이 type: %s · epic · roadmap 꼴이 아니다" % FILE_TYPE)
+        problems.append(BAD_HEAD)
     while i < len(lines):
         line, at = lines[i], i + 1
         i += 1
@@ -697,6 +700,16 @@ def apply_overrides(old: ParsedTable, entries: List[Entry], items: dict) -> Tupl
             elif out[hit[0]].verdict != CHANGED:
                 notices.append("%s — 가리킨 줄의 처리가 「%s」 이 아니다" % (said, CHANGED))
     return out, notices
+
+
+def override_problem(target: str, rows: List[Row], ids) -> str:
+    """`뒤집음:` 에 적을 수 없는 값인 까닭 — 없으면 빈 글. `ids` 는 로드맵이 아는 결과물 번호다."""
+    if _DECIDED_RE.fullmatch(target):
+        return "" if target in ids else "로드맵이 아는 번호가 아니다"
+    hit = [r.rid for r in rows if r.rid == target or r.rid.startswith(target + "#")]
+    if len(hit) == 1:
+        return ""
+    return "줄이 %d개라 하나를 골라 적어야 한다(%s … %s)" % (len(hit), hit[0], hit[-1]) if hit else "이 에픽의 줄에서 찾지 못했다"
 
 
 def merge_unread(old: List[Tuple[str, str, str]], unread: List[Tuple[str, str]]) -> List[Tuple[str, str, str]]:

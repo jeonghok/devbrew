@@ -125,16 +125,25 @@ class Files(unittest.TestCase):
         out = M.append_items(text, [BASE, new, new])
         self.assertTrue(out.startswith(text))
         self.assertEqual(M.parse_file(out).items, [(M.item_key(BASE), BASE), (M.item_key(new), new)])
-        self.assertEqual(M.append_items(text, [BASE, replace(BASE, to="E3")]), text)
+        self.assertEqual(M.append_items(text, [BASE]), text)
         cut = M.append_items(text.rstrip("\n"), [new])   # 끝 개행이 없는 파일
         self.assertEqual(M.parse_file(cut).problems, [])
         self.assertEqual(len(M.parse_file(cut).items), 2)
 
-    def test_append_after_open_fence_is_refused(self):
-        """닫히지 않은 펜스 뒤에 덧붙이면 새 말이 앞 항목의 글이 된다."""
-        text = M.render_file("E1", "docs/r/roadmap.md", [BASE])[:-len("~~~~\n")]
-        with self.assertRaises(M.WordsError):
-            M.append_items(text, [replace(BASE, text="새 답")])
+    def test_same_words_for_two_epics(self):
+        """열쇠에는 받을 에픽이 없다 — 같은 말을 두 에픽에 남겨도 하나만 남지 않는다."""
+        theirs = replace(BASE, to="E3")
+        text = M.append_items(M.render_file("E1", "docs/r/roadmap.md", [BASE]), [theirs, theirs])
+        got = M.parse_file(text)
+        self.assertEqual((got.items, got.problems), ([(M.item_key(BASE), BASE), (M.item_key(BASE), theirs)], []))
+        self.assertEqual(M.append_items(text, [theirs, BASE]), text)
+
+    def test_unsafe_append_is_refused(self):
+        """닫히지 않은 펜스 뒤에 덧붙이면 새 말이 앞 항목의 글이 된다. 머리말이 없으면 하신 말 파일이 아니다."""
+        text = M.render_file("E1", "docs/r/roadmap.md", [BASE])
+        for bad in (text[:-len("~~~~\n")], text[text.index("### "):], ""):
+            with self.subTest(bad), self.assertRaises(M.WordsError):
+                M.append_items(bad, [replace(BASE, text="새 답")])
 
     def test_changed_text_is_reported(self):
         text = M.render_file("E1", "docs/r/roadmap.md", [BASE]).replace("옮긴다", "옮겼다")
@@ -453,6 +462,13 @@ class Table(unittest.TestCase):
         old = M.ParsedTable([M.Entry(self.ROWS[0], "반영", "§3")], [], [])
         self.assertEqual(M.merge_table(old, [self.ROWS[1]]), [M.Entry(self.ROWS[1])] + old.entries)
 
+    def test_override_target(self):
+        rows = [M.Row(r, "", "글") for r in ("S1#1", "S1#2", "S10#1", "U-7c1e40ab#1")]
+        for target in ("S1#2", "S10", "U-7c1e40ab", "D12"):
+            self.assertEqual(M.override_problem(target, rows, {"D12"}), "", target)
+        for target in ("S1", "S1#3", "S9", "S10#", "U-7c1e", "", "U-00000000", "D13", "C1", "아무 글", "S1#2\n", "D12\n"):
+            self.assertNotEqual(M.override_problem(target, rows, {"D12"}), "", target)
+
     def test_unrelated_range_is_filled(self):
         row = lambda n: M.Row("S1#%d" % n, "E1.md §6", "글%d" % n)   # noqa: E731
         old = M.ParsedTable([M.Entry(row(1), "무관 ~S1#4", "까닭"), M.Entry(row(2)), M.Entry(row(3), "반영", "§3"), M.Entry(row(4)),
@@ -606,16 +622,23 @@ class Repo(unittest.TestCase):
     def file(epic: str, *items, **kw) -> dict:
         return {FOLDER + epic + ".said.md": M.render_file(epic, RM, list(items), **kw)}
 
+    def snapshot(self) -> dict:
+        return {str(p): p.read_bytes() for p in self.w.rglob("*") if p.is_file() and ".git" not in p.relative_to(self.w).parts}
+
     def mine(self, *items) -> None:
         """이 컴퓨터에서 쌓은 말로 적는다(`add` 가 하는 일)."""
         U.remember(self.w, RM, [M.item_key(i) for i in items])
 
-    def pend(self, epic: str, item: M.Item) -> None:
+    def ledger(self, cmd: str, *args) -> str:
         with redirect_stdout(io.StringIO()) as out:
-            L.main(["--root", str(self.w), "claim", "--roadmap", RM, "--session", SID])
-            rc = L.main(["--root", str(self.w), "add", "--roadmap", RM, "--session", SID, "--section", "쌓인 기록",
-                         "--cells", " · ".join((epic, M.SECTION, M.to_cell(item)))])
+            session = [] if cmd == "pending" else ["--session", SID]
+            rc = L.main(["--root", str(self.w), cmd, "--roadmap", RM, *session, *args])
         self.assertEqual(rc, 0, out.getvalue())
+        return out.getvalue()
+
+    def pend(self, epic: str, item: M.Item) -> None:
+        self.ledger("claim")
+        self.ledger("add", "--section", "쌓인 기록", "--cells", " · ".join((epic, M.SECTION, M.to_cell(item))))
 
     def call(self, cmd: str, epic: str, rc: int, *args, status: bool = False) -> str:
         real = L._status
@@ -730,6 +753,16 @@ class ListLegacy(Repo):
         self.path().write_text(text.replace("| 바뀜 | %s |" % rid(line), "| 반영 | §4 |"), encoding="utf-8")
         self.run_list()   # 지휘자가 고친 처리는 덮지 않는다
         self.assertEqual(self.rows()["S1#2"][1:], ("반영", "§4"))
+
+    def test_same_words_for_two_epics(self):
+        """한 파일에 두 에픽 몫으로 든 말 — 에픽마다 한 줄이고, 쌓인 기록에 또 있어도 늘지 않는다."""
+        item = said("둘 다에 관한 말")
+        self.put(self.w, *next(iter(self.file("E1", item, replace(item, to="E3")).items())))
+        self.pend("E3", item)
+        self.mine(item)
+        for epic in ("E1", "E3"):
+            self.run_list(epic)
+            self.assertEqual(sorted(self.rows(epic)), sorted(["S1#1", rid(item)]))
 
     def test_epic_names_do_not_mix(self):
         theirs = [said("E11 의 말"), said("E11 의 파일에 든 말"), said("E11 로 보낸 말")]
@@ -1069,9 +1102,6 @@ class Check(Repo):
         self.path().write_bytes(self.blank)
         self.fill(**dict(self.GOOD, **changed))
 
-    def snapshot(self) -> dict:
-        return {str(p): p.read_bytes() for p in self.w.rglob("*") if p.is_file() and ".git" not in p.relative_to(self.w).parts}
-
     def test_filled_table_passes_and_nothing_is_written(self):
         self.verdicts()
         before = self.snapshot()
@@ -1207,6 +1237,18 @@ class Check(Repo):
         self.put(self.w, FOLDER + "E1.said.md", b"\xff\xfe")   # 읽지 못한 파일에 들었다고 치지 않는다
         self.assertEqual(sorted(self.check(3, *self.spec(*HEAD))), sorted(map(rid, (kept, pending, merged))))
 
+    def test_spec_words_kept_for_another_epic(self):
+        """받을 에픽이 다른 항목은 설계 리뷰가 이 설계의 요구로 읽지 않는다."""
+        item = said("둘 다에 관한 말")
+        self.pend("E1", item)
+        self.mine(item)
+        self.put(self.w, *next(iter(self.file("E1", replace(item, to="E3")).items())))
+        self.run_list()
+        self.fill(**dict({k: ("반영", "§1") for k in self.GOOD}, **{rid(item).replace("#", "_"): ("반영", "§1")}))
+        self.assertEqual(self.check(1, *self.spec(*HEAD)), [rid(item)])
+        self.put(self.w, *next(iter(self.file("E1", replace(item, to="E3"), item).items())))
+        self.assertEqual(self.check(0, "--spec", SPEC), [])
+
     def test_new_word_does_not_ask_for_no_words(self):
         """아직 표에 없는 새 말이 있는데, 옳게 적은 경로를 「없음」 으로 바꾸라고 하지 않는다."""
         self.verdicts(S1_2=("반영", "§1"))
@@ -1255,6 +1297,257 @@ class Check(Repo):
         self.check(2, "--spec", "docs/none.md")
         self.put(self.w, SPEC, b"\xff\xfe")
         self.check(3, "--spec", SPEC)
+
+
+DOCS = "docs/superpowers/"
+
+
+class AddLegacy(Repo):
+    """`add` — SID 가 표지를 쥔 세션이고 OTHER 는 표지가 없는 세션이다."""
+    OTHER = "session-bbbb2222"
+
+    def add(self, epic: str, rc: int, text, *args, session: str = SID, status: bool = False) -> str:
+        data = text if isinstance(text, bytes) else text.encode("utf-8")
+        path = self.put(self.t, "words.txt", data)
+        base = ["--session", session, "--kind", "직접", "--where", "설계 대화", "--when", "2026-12-08 14:32", "--text-file", str(path)]
+        return self.call("add", epic, rc, *base, *args, status=status)
+
+    def confirm(self, key: str, epic: str, rc: int, *args) -> str:
+        return self.call("add", epic, rc, "--session", SID, "--confirm", key, *args)
+
+    def pending(self) -> list:
+        """쌓인 기록의 (에픽, 절, 항목)."""
+        return [(r["에픽"], r["절"], M.from_cell(r["글"])[1]) for r in L.load(self.w, RM)["쌓인 기록"]]
+
+    def said_file(self, epic: str = "E1", base=None) -> Path:
+        return (base or self.w) / FOLDER / (epic + ".said.md")
+
+    def kept(self, epic: str = "E1", base=None) -> list:
+        got = M.parse_file(self.said_file(epic, base).read_bytes().decode("utf-8"))
+        self.assertEqual((got.epic, got.roadmap, got.problems), (epic, RM, []))
+        return [item for _key, item in got.items]
+
+    def test_holder_adds_pending(self):
+        self.ledger("claim")
+        item = said("첫 줄\n둘째 줄")
+        for _ in range(2):   # 같은 말을 다시 쌓아도 한 줄이다
+            out = self.add("E3", 0, item.text + "\n", "--own", "E1")
+            self.assertEqual(self.pending(), [("E3", "사용자 말", item)])
+        self.assertEqual(U.known_keys(self.w, RM), {M.item_key(item)})
+        self.assertIn("이 컴퓨터", out)
+        self.assertIn(M.item_key(item), out)
+        self.assertFalse(self.said_file("E1").exists() or self.said_file("E3").exists())
+        self.run_list("E3")
+        self.assertEqual([self.rows("E3")[rid(item, n)].row.text for n in (1, 2)], ["첫 줄", "둘째 줄"])
+
+    def test_text_is_kept_as_is(self):
+        """글자 그대로다 — 글 파일의 마지막 줄바꿈 하나만 뺀다."""
+        hard = HARD + "\r\n### U-7c1e40ab · 2026-12-08 14:32 · 직접 · x\r\n끝"
+        for raw, want in ((hard, hard), ("하나\n", "하나"), ("하나\r\n", "하나"), ("하나\n\n", "하나\n"), (" 하나 ", " 하나 ")):
+            with self.subTest(raw):
+                self.said_file().unlink(missing_ok=True)
+                self.add("E1", 0, raw, "--own", "E1", session=self.OTHER)
+                self.assertEqual(self.kept(), [said(want)])
+        self.ledger("claim")
+        self.add("E3", 0, hard)
+        self.assertEqual(self.pending(), [("E3", "사용자 말", said(hard))])
+
+    def test_optional_cells(self):
+        self.ledger("claim")
+        self.add("E3", 0, "짧은 답", "--kind", "고름", "--question", "무엇을", "--nth", "2")
+        self.assertEqual(self.pending()[0][2], said("짧은 답", kind="고름", question="무엇을", nth=2))
+        with mock.patch.object(L, "now", return_value="2026-12-11 09:05"):
+            path = self.put(self.t, "words.txt", "때를 적지 않은 말")
+            self.call("add", "E3", 0, "--session", SID, "--kind", "직접", "--where", "대화", "--text-file", str(path))
+        self.assertEqual(self.pending()[1][2].when, "2026-12-11 09:05")
+
+    def test_choice_without_question(self):
+        self.ledger("claim")
+        before = self.snapshot()
+        self.add("E3", 2, "라벨", "--kind", "고름")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_bad_arguments(self):
+        """2 면 표지가 있든 없든 아무 데도 적지 않았다."""
+        text = str(self.put(self.t, "good.txt", "말"))
+        self.ledger("claim")
+        before = self.snapshot()
+        cases = {"모르는 종류": ("말", "--kind", "추측"), "때의 꼴": ("말", "--when", "어제"), "때가 빔": ("말", "--when", ""), "몇째": ("말", "--nth", "0"),
+                 "어디서가 빔": ("말", "--where", ""), "빈 글": ("",), "빈 줄뿐인 글": (" \n\n",), "UTF-8 이 아닌 글": (b"\xff\xfe",),
+                 "없는 글 파일": ("말", "--text-file", str(self.t / "none")), "글 파일이 폴더": ("말", "--text-file", str(self.t)),
+                 "없는 에픽": ("말", "--epic", "E9"), "없는 자기 에픽": ("말", "--own", "E9"), "없는 답함": ("말", "--answers", "U-00000000"),
+                 "확인과 새 말을 함께": ("말", "--confirm", "U-00000000")}
+        for session in (SID, self.OTHER):
+            for name, (words, *args) in cases.items():
+                with self.subTest(name, session=session):
+                    self.add("E3", 2, words, *(() if "--own" in args else ("--own", "E1")), *args, session=session)
+                    self.assertEqual(self.snapshot(), before)
+        for left in (["--kind", "직접", "--where", "x"], ["--kind", "직접", "--text-file", text], ["--where", "x", "--text-file", text]):
+            with self.subTest(left):
+                self.call("add", "E3", 2, "--session", SID, *left)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_bytes_that_are_not_text(self):
+        """명령 줄에 UTF-8 이 아닌 글자가 와도 파이썬 오류로 끝나지 않는다."""
+        p = subprocess.run([sys.executable, str(SCRIPTS / "user_words.py"), "add", "--roadmap", RM, "--epic", "E1", "--kind", "직접",
+                            "--where", "x", "--text-file", str(self.put(self.t, "words.txt", "말")), "--worktree", b"/none-\xff"],
+                           capture_output=True)
+        self.assertEqual((p.returncode, p.stderr), (2, b""))
+
+    def test_ambiguous_override(self):
+        self.put(self.w, FOLDER + "E3.md", bundle("E3", "첫째", "둘째"))
+        self.ledger("claim")
+        self.add("E3", 0, "한 줄")
+        one = M.item_key(said("한 줄"))
+        before = self.snapshot()
+        for target in ("S1", "S1#9", "D99"):
+            with self.subTest(target):
+                self.add("E3", 2, "바꾼다", "--overrides", "S1#2", "--overrides", target)
+                self.assertEqual(self.snapshot(), before)
+        self.add("E3", 0, "바꾼다", "--overrides", "S1#2", "--overrides", one, "--overrides", "C1")
+        new = said("바꾼다", overrides=("S1#2", one, "C1"))
+        self.assertEqual(self.pending()[1][2], new)
+        self.run_list("E3")
+        rows = self.rows("E3")
+        self.assertEqual([rows[k][1:] for k in ("S1#1", "S1#2", one + "#1")], [("", ""), ("바뀜", rid(new)), ("바뀜", rid(new))])
+
+    def test_no_marker_own_epic(self):
+        out = self.add("E1", 0, "내 에픽의 말", "--own", "E1", session=self.OTHER)
+        self.assertEqual(self.kept(), [said("내 에픽의 말")])
+        self.assertEqual(U.known_keys(self.w, RM), {M.item_key(said("내 에픽의 말"))})
+        for fact in (str(self.said_file()), "trunk", "이 컴퓨터"):
+            self.assertIn(fact, out)
+        before = self.said_file().read_bytes()
+        self.ledger("claim")   # 다른 세션이 표지를 쥐고 있어도 같다
+        self.add("E1", 0, "둘째 말", "--own", "E1", session=self.OTHER)
+        self.assertTrue(self.said_file().read_bytes().startswith(before))
+        self.assertEqual(self.kept(), [said("내 에픽의 말"), said("둘째 말")])
+        self.assertEqual(self.pending(), [])
+
+    def test_no_marker_other_epic(self):
+        side = self.worktree("side")
+        args = ("--own", "E1", "--worktree", str(side))
+        out = self.add("E3", 0, "E3 의 말", *args, session=self.OTHER)
+        item = said("E3 의 말")
+        self.assertIn("기본 브랜치", out)   # side/side 는 로드맵의 에픽 브랜치가 아니라 올려도 읽히지 않는다
+        self.assertEqual(self.kept(base=side), [replace(item, to="E3")])
+        self.assertFalse(self.said_file("E3", side).exists() or self.said_file("E1").exists() or self.said_file("E3").exists())
+        self.run_list("E3")
+        self.assertEqual(sorted(self.rows("E3")), sorted(["S1#1", rid(item)]))
+        for _ in range(2):   # 같은 말을 자기 에픽에도 남긴다
+            self.add("E1", 0, "E3 의 말", *args, session=self.OTHER)
+        self.assertEqual(self.kept(base=side), [replace(item, to="E3"), item])
+        self.git(side, "checkout", "-q", "-b", "feature/e1")
+        self.assertNotIn("기본 브랜치", self.add("E1", 0, "E3 의 말", *args, session=self.OTHER))
+
+    def test_no_marker_without_own(self):
+        before = self.snapshot()
+        self.assertIn("--own", self.add("E1", 2, "말", session=self.OTHER))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_file_it_cannot_append_to(self):
+        """덧붙이면 말이 묻히거나 다른 파일을 고치게 되는 자리 — 그대로 두고 3, 열쇠도 기억하지 않는다."""
+        good = self.file("E1", said("있던 말"))[FOLDER + "E1.said.md"]
+        for name, data in (("닫히지 않은 펜스", good[:-len("~~~~\n")]), ("머리말 없음", good[good.index("### "):]), ("빈 파일", ""),
+                           ("UTF-8 이 아님", b"\xff\xfe")):
+            with self.subTest(name):
+                path = self.put(self.w, FOLDER + "E1.said.md", data)
+                before = path.read_bytes()
+                self.assertIn(str(path), self.add("E1", 3, "새 말", "--own", "E1", session=self.OTHER))
+                self.assertEqual(path.read_bytes(), before)
+        target = self.put(self.t, "target.md", good)
+        self.said_file().unlink()
+        self.said_file().symlink_to(target)
+        self.add("E1", 3, "새 말", "--own", "E1", session=self.OTHER)
+        self.assertEqual((target.read_text(encoding="utf-8"), self.said_file().is_symlink()), (good, True))
+        self.assertEqual(U.known_keys(self.w, RM), set())
+
+    def test_altered_item_does_not_swallow_the_words(self):
+        """앞 항목의 글이 바뀐 것은 덧붙이는 데 걸리지 않는다. 그 열쇠의 원래 말을 다시 남기면 빠뜨리지 않는다."""
+        good = self.file("E1", said("처음 글"))[FOLDER + "E1.said.md"]
+        self.put(self.w, FOLDER + "E1.said.md", good.replace("처음 글", "바꾼 글"))
+        self.assertIn(M.item_key(said("처음 글")), self.add("E1", 0, "처음 글", "--own", "E1", session=self.OTHER))
+        got = M.parse_file(self.said_file().read_bytes().decode("utf-8"))
+        self.assertEqual([i.text for _k, i in got.items], ["바꾼 글", "처음 글"])
+
+    def test_keys_that_cannot_be_written(self):
+        """말은 남고 열쇠만 적지 못했다 — 3 이고, 까닭을 없앤 뒤 `--confirm` 으로 살린다."""
+        self.ledger("claim")
+        keys = L.mpath(self.w, RM).parent / "said-keys.txt"
+        keys.mkdir()
+        item = said("쌓인 말")
+        out = self.add("E3", 3, item.text)
+        self.assertEqual(self.pending(), [("E3", "사용자 말", item)])
+        self.assertIn("--confirm " + M.item_key(item), out)
+        self.confirm(M.item_key(item), "E3", 3)
+        keys.rmdir()
+        self.confirm(M.item_key(item), "E3", 0)
+        self.run_list("E3")
+        self.assertIn(rid(item), self.rows("E3"))
+
+    def test_confirm(self):
+        item = said("다른 컴퓨터에서 한 말")
+        self.put(self.w, *next(iter(self.file("E3", replace(item, to="E1")).items())))
+        self.run_list()
+        self.assertEqual(sorted(self.rows()), ["S1#1"])
+        for key, epic in (("U-00000000", "E1"), (M.item_key(item), "E3")):
+            with self.subTest(key, epic=epic):
+                self.confirm(key, epic, 2)
+        self.confirm(M.item_key(item), "E1", 2, "--text-file", "새 말도 함께")   # 새 말을 버리고 열쇠만 확인하지 않는다
+        self.assertEqual(U.known_keys(self.w, RM), set())
+        for _ in range(2):
+            self.confirm(M.item_key(item), "E1", 0)
+        self.run_list()
+        self.assertEqual(sorted(self.rows()), sorted(["S1#1", rid(item)]))
+        changed = replace(item, text="바뀐 글", to="E1")
+        self.put(self.w, *next(iter(self.file("E3", changed).items())))
+        out = self.run_list()
+        self.assertIn(M.item_key(changed), out)
+        self.assertNotIn(rid(changed), self.rows())
+
+    def test_finished_design_is_told(self):
+        spec, plan = DOCS + "specs/e3-design.md", DOCS + "plans/e3.md"
+        head = "---\nsource_intent: %s\n---\n\n## 지휘 기록\n\n%%s\n" % (FOLDER + "E3.md")
+        self.publish("feature/e3", {spec: head % "- spec 승인 · 2026-12-10 · 승인한다", plan: "# 계획\n\n**Spec:** `%s`\n" % spec,
+                                    "docs/broken.md": head % "- spec 승인 · 언제인지", "docs/draft.md": head % "- 2026-12-10 시작"})
+        self.ledger("claim")
+        self.assertIn("2026-12-10", self.add("E3", 0, "늦은 말", status=True))
+        self.assertEqual(self.pending(), [("E3", "사용자 말", said("늦은 말"))])
+        self.assertNotIn("2026-12-10", self.add("E3", 0, "하지 않는다", "--answers", M.item_key(said("늦은 말")), status=True))
+        self.assertEqual(self.pending()[1][2].answers, (M.item_key(said("늦은 말")),))
+
+        tip = self.git(self.w, "rev-parse", "origin/feature/e3")
+        for stage, docs, want in (("계획", [spec], "끝남"), ("알 수 없음", [spec], "끝남"), ("머지됨", [], "끝남"), ("끝남", [], "끝남"),
+                                  ("설계 중", ["docs/draft.md"], "진행"), ("설계 중", [], "진행"), ("준비", [], "진행"),
+                                  ("계획", ["docs/broken.md"], "모름"), ("계획", ["docs/none.md"], "모름"),
+                                  ("알 수 없음", [], "모름"), ("알 수 없음", ["docs/draft.md"], "모름")):
+            with self.subTest(stage, docs=docs):
+                report = json.loads(self._report)
+                report["blocks"][1].update(stage=stage, specs=docs, tip=tip if docs else None, reason="까닭")
+                state, basis = U.design_state(self.w, RM, "E3", report)
+                self.assertEqual(state, want)
+                if (stage, want) in (("머지됨", "끝남"), ("계획", "모름"), ("준비", "진행")):
+                    self._report = json.dumps(report)
+                    self.assertEqual(basis in self.add("E3", 0, "또 한 말"), want != "진행")
+
+    def test_flush_leaves_the_words(self):
+        self.ledger("claim")
+        self.add("E3", 0, "남을 말")
+        self.ledger("add", "--section", "쌓인 기록", "--cells", "E3 · 지휘 기록 · - 2026-12-10 적은 줄")
+        self.assertIn(M.item_key(said("남을 말")), self.ledger("pending", "--epic", "E3"))
+        spec = self.put(self.t, "spec.md", "# 설계\n")
+        self.ledger("flush", "--epic", "E3", "--spec", str(spec))
+        self.assertIn("적은 줄", spec.read_text(encoding="utf-8"))
+        self.assertNotIn("남을 말", spec.read_text(encoding="utf-8"))
+        self.assertEqual(self.pending(), [("E3", "사용자 말", said("남을 말"))])
+
+    def test_team_layout_is_not_supported_yet(self):
+        self.ledger("claim")
+        self._report = json.dumps(dict(json.loads(self._report), layout="team"))
+        before = self.snapshot()
+        for session in (SID, self.OTHER):
+            self.add("E3", 3, "말", "--own", "E1", session=session)
+        self.assertEqual(self.snapshot(), before)
 
 
 if __name__ == "__main__":

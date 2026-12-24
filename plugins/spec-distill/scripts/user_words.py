@@ -9,6 +9,12 @@
                                                        틀린 처리를 낸다. `--spec` 이면 설계문서의 머리와 자리, 표의 말이 하신 말 파일에
                                                        있는지도 본다. 파일은 쓰지 않는다.
                                                        0 통과 · 1 남음 · 3 표가 없거나 읽지 못함 또는 「직접 읽음」 이 없는 읽지 못한 출처
+  add --roadmap … --epic <받을 에픽> --session <세션> --kind <직접|고름|알림> --where <글> --text-file <파일> [--question <글>] [--nth <n>]
+      [--when "YYYY-MM-DD HH:MM"] [--overrides <줄>]… [--answers <열쇠>]… [--own <자기 에픽>] [--worktree …]
+                                                       말 하나를 남긴다. 지휘 표지를 쥔 세션이면 쌓인 기록에, 아니면 작업 트리에 있는
+                                                       `--own` 에픽의 하신 말 파일에. 글은 파일의 것 그대로이고 마지막 줄바꿈 하나만 뺀다.
+  add --confirm <열쇠> --roadmap … --epic … [--worktree …]   사용자가 자기 말이라고 확인한 열쇠를 이 컴퓨터의 열쇠 목록에 더한다.
+                                                       0 · 2 아무 데도 적지 않음 · 3 쓰지 못함(무엇이 남았는지 낸다)
 
 종료 코드: 0 · 1 남음(`check`) · 2 틀린 인자 · 3 읽거나 쓰지 못함. 꼴을 다루는 함수는 `user_words_model.py` 에 있다. 하신 말 파일은 파일에서도
 git 에서도 바이트로 읽는다 — 줄 끝이 바뀌면 열쇠가 맞지 않는다. 표는 커밋하는 파일이라 이 컴퓨터의 절대 경로를 적지 않는다.
@@ -17,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -28,6 +35,7 @@ import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import nofollow_write  # noqa: E402
 import repo_defaults  # noqa: E402
+import roadmap_status  # noqa: E402
 import team_layout  # noqa: E402
 import user_words_model as M  # noqa: E402
 from dataclasses import replace  # noqa: E402
@@ -295,11 +303,16 @@ def _statements(top, main: str, folder: str, epic: str, block: dict, unread: lis
     return rows
 
 
+def _branches(block: dict) -> list:
+    """한 에픽의 브랜치 이름들."""
+    return list(dict.fromkeys(list(block.get("branches") or []) + field_list(str(block.get("branch") or ""))))
+
+
 def _other_places(top, main: str, folder: str, report: dict, heard: _Heard, notices: list) -> None:
     """에픽 브랜치(로컬 · origin)와 이 컴퓨터의 다른 작업 폴더."""
     seen, missing = {main}, []
     for block in report.get("blocks") or []:
-        for name in dict.fromkeys(list(block.get("branches") or []) + field_list(str(block.get("branch") or ""))):
+        for name in _branches(block):
             found = [(label, branch_tip.resolve(top, ref + name)) for label, ref in
                      ((name, "refs/heads/"), ("origin/" + name, "refs/remotes/origin/"))]
             if not any(commit for _label, commit in found):
@@ -341,13 +354,17 @@ def _brief_lines(top, main: str, roadmap: str, unread: list) -> list:
     return ["### 원본 결과물의 번호 없는 줄 — `%s`" % path, ""] + ["- " + line for line in lines] + [""] if lines else []
 
 
+def _legacy_only(place: Place) -> None:
+    if place.layout == team_layout.LAYOUT_TEAM:
+        raise L.Fail(3, "새 형식(layout: team) 로드맵의 하신 말은 아직 읽거나 쌓지 못한다")
+
+
 def read_sources(place: Place, report: Optional[dict] = None) -> Sources:
     """한 에픽의 말이 있을 수 있는 자리를 모두 읽는다. `report` 는 `conductor_ledger._status` 의 결과 — 없으면 여기서 계산한다."""
     top, roadmap, epic = place.top, place.roadmap, place.epic
     report = report or L._status(top, roadmap)
     block = L._block(report, epic)
-    if place.layout == team_layout.LAYOUT_TEAM:
-        raise L.Fail(3, "새 형식(layout: team) 로드맵의 하신 말은 아직 읽지 못한다")
+    _legacy_only(place)
     try:
         main, main_name, why = repo_defaults.default_branch(str(top))
     except repo_defaults.SettingsError as exc:
@@ -404,6 +421,17 @@ def _fetch(top) -> List[str]:
     return ["원격에서 받아 오지 못해 마지막으로 받은 판을 읽었다 — %s" % CB.redact(one_line(err) or "rc %d" % rc)] if rc else []
 
 
+def _branch(top) -> str:
+    """작업 트리의 브랜치 이름. detached HEAD 면 빈 글."""
+    rc, out, _err = L.git(top, "symbolic-ref", "--quiet", "--short", "HEAD")
+    return "" if rc else out
+
+
+def _at(top, rel: str) -> str:
+    name = _branch(top)
+    return "%s(%s)" % (os.path.join(str(top), rel), "브랜치 " + name if name else "브랜치 없음 — detached HEAD")
+
+
 def _write(top, rel: str, text: str) -> str:
     """작업 트리 안에 링크를 따라가지 않고 쓴다. 쓴 절대 경로와 브랜치를 낸다."""
     path = os.path.join(str(top), rel)
@@ -416,8 +444,7 @@ def _write(top, rel: str, text: str) -> str:
         why = exc.strerror or type(exc).__name__
     if why:
         raise L.Fail(3, "쓰지 못했다 — %s: %s" % (path, why))
-    rc, out, _err = L.git(top, "symbolic-ref", "--quiet", "--short", "HEAD")
-    return "%s(%s)" % (path, "브랜치 " + out if rc == 0 else "브랜치 없음 — detached HEAD")
+    return _at(top, rel)
 
 
 def _old_table(place: Place) -> Optional[M.ParsedTable]:
@@ -503,13 +530,13 @@ def _spec_text(top, path: str) -> str:
 
 
 def _said_keys(place: Place) -> tuple:
-    """(작업 트리의 하신 말 파일에서 읽은 열쇠, 다 읽지 못한 까닭 | 빈 값)."""
+    """(작업 트리의 하신 말 파일에서 읽은 열쇠, 다 읽지 못한 까닭 | 빈 값). 다른 에픽에 보낼 항목은 설계 리뷰가 이 설계의 요구로 읽지 않아 뺀다."""
     data, why = _read_disk(place.top, place.said())
     text, why = _text(data) if data is not None else (None, why)
     if text is None:
         return set(), why
     parsed = M.parse_file(text)
-    return {M.item_key(item) for _header, item in parsed.items}, " · ".join(parsed.problems)
+    return {M.item_key(item) for _header, item in parsed.items if item.to in ("", place.epic)}, " · ".join(parsed.problems)
 
 
 def _spec_left(place: Place, entries: list, rows: list, spec: str) -> tuple:
@@ -544,19 +571,155 @@ def c_check(a) -> int:
     return 3 if read < len(unread) else 1 if left else 0
 
 
+def design_state(root, roadmap: str, epic: str, report: Optional[dict] = None) -> Tuple[str, str]:
+    """(「끝남」 | 「진행」 | 「모름」, 근거) — 단계 이름이 아니라 설계문서의 승인 기록으로 본다. 단계 계산은 계획 파일이 생기면 승인을
+    싣지 않아 여기서 직접 읽는다. `report` 는 `conductor_ledger._status` 의 결과."""
+    block = L._block(report or L._status(root, roadmap), epic)
+    stage, specs, tree = block["stage"], block.get("specs") or [], block.get("tip") or roadmap_status.DEFAULT_REF
+    basis = "단계 %s · %s" % (stage, block.get("reason"))
+    if stage in L.DONE:
+        return "끝남", basis
+    git = roadmap_status.Git(str(root))
+    missing = [s for s in specs if git.blob(tree, s) is None]
+    when, why = (None, "설계문서를 읽지 못했다: " + " · ".join(missing)) if missing else roadmap_status.approval_of(git, tree, specs)
+    if why:
+        return "모름", why
+    if when:
+        return "끝남", "%s 승인 — %s" % (when, " · ".join(specs))
+    return ("모름" if stage == L.UNCOUNTED_STAGE else "진행"), basis
+
+
+def _new_item(a) -> M.Item:
+    """명령 줄이 준 말 하나. 글 파일의 마지막 줄바꿈 하나는 파일의 끝 표시로 보고 뺀다."""
+    left = [name for name, value in (("--kind", a.kind), ("--where", a.where), ("--text-file", a.text_file)) if value is None]
+    if left:
+        raise L.Fail(2, "빠진 인자: " + " · ".join(left))
+    try:
+        text = re.sub(r"\r?\n\Z", "", Path(a.text_file).read_bytes().decode("utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise L.Fail(2, "글 파일을 읽지 못했다 — %s" % exc)
+    if not text.strip():
+        raise L.Fail(2, "글이 비었다: %s" % a.text_file)
+    item = M.Item(L.now() if a.when is None else a.when, a.kind, a.where, text, a.question, a.nth, tuple(a.overrides), tuple(a.answers))
+    try:
+        M.to_cell(item)
+    except M.WordsError as exc:
+        raise L.Fail(2, str(exc))
+    return item
+
+
+def _check_targets(place: Place, report: dict, item: M.Item) -> None:
+    """`뒤집음:` · `답함:` 이 가리키는 것이 받을 에픽에 있는지."""
+    if not item.overrides and not item.answers:
+        return
+    src = read_sources(place, report)
+    ids = set(report.get("unassigned") or []).union(*(b.get("ids") or [] for b in report["blocks"]))
+    wrong = [("--overrides", t, M.override_problem(t, src.rows, ids)) for t in item.overrides]
+    wrong += [("--answers", k, "" if k in src.trusted_items else "이 에픽의 하신 말에서 찾지 못했다") for k in item.answers]
+    lines = ["- %s %r — %s" % w for w in wrong if w[2]]
+    if lines:
+        lines += ["- 읽지 못한 출처: %s — %s" % u for u in src.unread]
+        lines += ["- 누가 더했는지 확인되지 않은 말: %s" % key for key, _item, _where in src.unverified]
+        raise L.Fail(2, "남기지 않았다\n" + "\n".join(lines))
+
+
+def _to_said_file(place: Place, report: dict, own: str, item: M.Item) -> list:
+    """자기 에픽의 하신 말 파일에 덧붙인다 → [남긴 자리, 어디까지 닿는지, …]."""
+    mine = place._replace(epic=own)
+    path, rel = place.top / mine.said(), mine.said()
+    data, why = _read_disk(place.top, rel)
+    text, why = _text(data) if data is not None else (None, why)
+    if why:
+        raise L.Fail(3, "하신 말 파일을 읽지 못해 남기지 않았다 — %s: %s" % (path, why))
+    item = replace(item, to="" if own == place.epic else place.epic)
+    problems = M.parse_file(text).problems if text is not None else []
+    try:
+        new = M.render_file(own, place.roadmap, [item]) if text is None else M.append_items(text, [item])
+    except M.WordsError as exc:
+        raise L.Fail(3, "하신 말 파일에 덧붙일 수 없어 고치지 않았다 — %s: %s%s" % (path, exc, "".join("\n- " + p for p in problems if p != str(exc))))
+    if new != text:
+        _write(place.top, rel, new)
+    name = _branch(place.top)
+    pushed = name in {b for block in report["blocks"] for b in _branches(block)}
+    return ["남은 자리: " + _at(place.top, rel), "이 컴퓨터에서는 이 레포의 어느 작업 폴더에서든 `list` 가 지금 읽는다",
+            "다른 컴퓨터에서는 커밋해 올린 뒤에 읽는다" if pushed else
+            "다른 컴퓨터에서는 기본 브랜치에 들어간 뒤에 읽는다 — 지금 브랜치는 로드맵에 적힌 에픽 브랜치가 아니다"
+            ] + ["그 파일에 전부터 있던 문제: " + p for p in problems]
+
+
+def _keep(place: Place, report: dict, a, item: M.Item) -> list:
+    """표지를 쥔 세션이면 쌓인 기록에, 아니면 자기 에픽의 파일에. 이미 있는 말은 더하지 않는다."""
+    row = {"에픽": place.epic, "절": M.SECTION, "글": M.to_cell(item)}
+    try:
+        L.update(place.top, place.roadmap, L.session_or_fail(a.session),
+                 lambda data: row in data[PENDING] or data[PENDING].append(row))
+    except L.Fail as exc:
+        if exc.rc != 5:   # 5 는 표지가 이 세션 것이 아니라는 것이고, 그때 원장은 그대로다
+            raise
+        if a.own is None:
+            raise L.Fail(2, "남기지 않았다 — 지휘 표지가 없는 세션은 `--own <자기 에픽>` 이 있어야 한다(%s)" % exc)
+        return _to_said_file(place, report, a.own, item)
+    return ["남은 자리: %s — %s" % (PENDING, L.mpath(place.top, place.roadmap)), "이 컴퓨터에만 있다 — git 에 올라가지 않는다"]
+
+
+def c_add(a) -> int:
+    if a.confirm is not None:
+        return _confirm(a)
+    item = _new_item(a)
+    place, report, notices = _start(a)
+    _legacy_only(place)
+    if a.own is not None:
+        L._block(report, a.own)
+    _check_targets(place, report, item)
+    state, basis = ("", "") if item.answers else design_state(place.top, place.roadmap, place.epic, report)
+    kept, key = _keep(place, report, a, item), M.item_key(item)
+    failed = []
+    try:
+        remember(place.top, place.roadmap, [key])
+    except L.Fail as exc:
+        failed = [str(exc), "그래서 하신 말로 확인되지 않은 채다. 까닭을 없앤 뒤 `user_words.py add --confirm %s --roadmap %s --epic %s`"
+                  % (key, place.roadmap, place.epic)]
+    told = {"끝남": ["%s 의 설계는 끝났다 — %s" % (place.epic, basis),
+                   "하신 말 파일은 설계를 시작할 때만 읽는다. 어떻게 할지 사용자가 답하면 `--answers %s` 로 남긴다" % key],
+            "모름": ["%s 의 설계가 끝났는지 읽지 못했다 — %s" % (place.epic, basis)]}.get(state, [])
+    _show("[spec-distill] %s — %s 에 관한 말을 남겼다" % (key, place.epic),
+          ("남긴 곳", kept), ("말은 남았고 열쇠는 적지 못했다", failed), ("설계", told), ("알림", notices))
+    return 3 if failed else 0
+
+
+def _confirm(a) -> int:
+    if any(v is not None for v in (a.kind, a.where, a.text_file, a.when, a.own)) or a.question or a.overrides or a.answers:
+        raise L.Fail(2, "`--confirm` 은 있는 말의 열쇠만 받는다 — 새 말은 따로 `add` 로 남긴다")
+    place, report, notices = _start(a)
+    src = read_sources(place, report)
+    found = [_describe(*u) for u in src.unverified if u[0] == a.confirm]
+    if not found and a.confirm not in src.trusted_items:
+        raise L.Fail(2, "%s 에 관한 말에서 열쇠 %r 를 찾지 못했다%s" % (
+            place.epic, a.confirm, "".join("\n- 읽지 못한 출처: %s — %s" % u for u in src.unread)))
+    remember(place.top, place.roadmap, [a.confirm])
+    _show("[spec-distill] %s — 이 컴퓨터의 열쇠 목록에 있다" % a.confirm, ("확인한 말", [f[2:] for f in found]), ("알림", notices))
+    return 0
+
+
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")   # 인자에 든 UTF-8 이 아닌 글자도 낸다
     ap = argparse.ArgumentParser(prog="user_words.py", description="한 에픽에 관해 사용자가 이미 한 말")
     sub = ap.add_subparsers(dest="cmd", required=True)
     commands = {}
-    for name, run in (("list", c_list), ("check", c_check)):
+    for name, run in (("list", c_list), ("check", c_check), ("add", c_add)):
         p = commands[name] = sub.add_parser(name)
         p.add_argument("--roadmap", required=True)
         p.add_argument("--epic", required=True)
         p.add_argument("--worktree")
         p.set_defaults(run=run)
     commands["check"].add_argument("--spec")
+    for name in ("--session", "--kind", "--where", "--text-file", "--when", "--own", "--confirm"):
+        commands["add"].add_argument(name)
+    commands["add"].add_argument("--question", default="")
+    commands["add"].add_argument("--nth", type=int, default=1)
+    for name in ("--overrides", "--answers"):
+        commands["add"].add_argument(name, action="append", default=[])
     a = ap.parse_args(argv)
     try:
         return a.run(a)
