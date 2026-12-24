@@ -77,7 +77,7 @@ result_lines=0; [ -n "$RESULT_WINDOW" ] && result_lines="$(printf '%s\n' "$RESUL
 echo "  [diag] RESULT_WINDOW lines_captured=$result_lines"
 
 # 규칙 2: 산출물 파일의 부재·0바이트 — 새 서브섹션 안에서 판정돼야 한다.
-if [ -n "$RESULT_WINDOW" ] && echo "$RESULT_WINDOW" | grep -qE '0바이트|비어 있으면|파일이 없거나'; then
+if [ -n "$RESULT_WINDOW" ] && grep -qE '0바이트|비어 있으면|파일이 없거나' <<< "$RESULT_WINDOW"; then
   ok "규칙 2: 산출물 부재/0바이트 판정이 명시됨"
 else
   no "규칙 2: 산출물 부재/0바이트를 어떻게 읽는지 새 서브섹션에 없다"
@@ -88,14 +88,14 @@ fi
 # 바로 위 항목의 `codex_failed: true`(실패 판정, 별개 관심사) 한 줄에도 걸려서
 # 양성-표식 문장을 통째로 지워도 그 줄이 남아 있으면 계속 통과한다. `: false` 까지 물어야
 # 이 문장에만 유일하다.
-if [ -n "$RESULT_WINDOW" ] && echo "$RESULT_WINDOW" | grep -q 'codex_failed: false'; then
+if [ -n "$RESULT_WINDOW" ] && grep -q 'codex_failed: false' <<< "$RESULT_WINDOW"; then
   ok "규칙 3: 양성 표식(codex_failed: false)을 읽는다고 명시됨"
 else
   no "규칙 3: 양성 표식을 읽는 절차가 새 서브섹션에 없다"
 fi
 
 # indeterminate ≠ clean: findings 0건을 clean으로 읽지 않는다는 명시 (같은 서브섹션)
-if [ -n "$RESULT_WINDOW" ] && echo "$RESULT_WINDOW" | grep -qE 'findings: \[\][^\n]*clean|clean 으?로 읽지 않는다|발견 0건.*아니다'; then
+if [ -n "$RESULT_WINDOW" ] && grep -qE 'findings: \[\][^\n]*clean|clean 으?로 읽지 않는다|발견 0건.*아니다' <<< "$RESULT_WINDOW"; then
   ok "indeterminate ≠ clean 이 명시됨"
 else
   no "findings 0건을 clean으로 읽지 말라는 명시가 없다"
@@ -105,7 +105,7 @@ fi
 # RESULT_WINDOW 안의 새 배너이므로 거기에 스코프한다. 미실행 배너까지 넓혀 재면 이
 # 배너 줄을 통째로 지워도 그쪽 '모델 다양성' 문구(다른 배너) 때문에 계속 통과한다 —
 # AC24 배너 문구 안에서만 재야 이빨이 산다.
-if [ -n "$RESULT_WINDOW" ] && echo "$RESULT_WINDOW" | grep -q '모델 다양성'; then
+if [ -n "$RESULT_WINDOW" ] && grep -q '모델 다양성' <<< "$RESULT_WINDOW"; then
   ok "새 배너가 '모델 다양성 없음'을 말한다 (P11 미집행)"
 else
   no "새 배너가 'codex 없음'에 머물거나 아예 없다 — P11이 집행되지 않았다는 사실이 안 보인다"
