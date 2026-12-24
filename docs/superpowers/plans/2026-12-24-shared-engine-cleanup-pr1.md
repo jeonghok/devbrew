@@ -52,6 +52,7 @@
 | 8 CHANGELOG | 두 `CHANGELOG.md` | — |
 | 9 codex 분류(#527 뒤) | `codex_findings_to_yaml.py` · `test_codex_exit_meta.sh` | AC3 |
 | 10 codex 사유(#527 뒤) | `docreview_route.py` · `cases.sh` · `test_docreview_route.sh` · 두 `SKILL.md` · 두 `CHANGELOG.md` | AC2 |
+| 11 끝난 행 확인 | 처분표의 「어디서」 칸 | AC12 · AC13 의 이 PR 몫 |
 
 - Task 2–7 은 고치는 파일이 서로 겹치지 않고 앞 과제의 결과를 쓰지도 않는다. 차례를 바꿔도 된다.
 - 겹치는 것: `cases.sh` 는 2 와 10, 두 `CHANGELOG.md` 는 8 과 10. 그래서 10 은 둘 뒤에 한다.
@@ -461,14 +462,28 @@ if git -C "${TMPDIR:-/tmp}" rev-parse --git-dir >/dev/null 2>&1; then TMPDIR=/tm
 
 ---
 
+### Task 11: 이 PR 의 행이 끝났고 지운 것이 없는지 본다 (AC12 · AC13 의 이 PR 몫)
+
+Task 9 · 10 을 PR 2 로 옮겼어도 한다.
+
+**Files:** `docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/shared-engine-result.md`(「어디서」 칸만)
+
+- [ ] **Step 1: 지운 것이 없는지 본다(AC13)**
+  - `git diff --diff-filter=DR --name-status origin/main...HEAD` 가 비어 있다.
+  - `git diff origin/main...HEAD | grep -E '^-[^-].*(def |\(\) *\{|add_argument)'` 에 나온 이름이 모두 `+` 쪽에도 있다.
+  - 하나라도 어긋나면 멈추고 알린다.
+- [ ] **Step 2: 17행이 끝났는지 본다(AC12)** — 처분표에서 「어디서」 가 `PR 1` 인 행마다 그 고침이 든 커밋을 찾아 보고에 적는다. 그 행이 가리킨 낡은 코드가 산 파일에 남지 않았는지 Task 1 Step 3 의 표로 다시 본다(이제는 모두 달라져 있어야 한다).
+- [ ] **Step 3: PR 번호가 나오면 그 행들의 「어디서」 를 `PR #<번호>` 로 바꾸고 커밋한다** — Task 9 · 10 을 옮겼으면 새-3 · 31-RC25 는 `PR 2` 로 바꾼다. `docs(roadmap): E5 PR 1 행에 PR 번호를 적는다`
+
+---
+
 ## 마지막 전체 리뷰와 PR
 
 1. **전체 리뷰에 싣는 것**: 설계문서의 `## Acceptance Criteria` 목록. AC 마다 한 줄 `AC1: 구현됨 — 근거` 꼴(구현됨 · 미룸 · 빠짐)로 받아 git 이 추적하지 않는 파일에 적는다. 설계문서 `## 있는 것 검토` 가 고른 것(고쳐서 함께 쓰는 코드 블록 판별 · 있는 `stderr_kind`)을 실제로 썼는지, AC13 의 「지운 함수 · 파일 · 옵션 · 테스트가 없다」 도 묻는다.
 2. **미룸 표**: 미룸 · 빠짐과 리뷰가 뒤로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. AC7 · AC14 의 받는 곳은 PR 2, AC11 은 리더와 사용자다.
 3. **검사**: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/check_bundle_coverage.py --impl <설계문서> <보고 파일>` 을 돌려 경고를 사용자에게 보인다.
-4. **처분표**: PR 번호가 나오면 「어디서」 가 `PR 1` 인 행에 번호를 적는다(AC12 의 이 PR 몫). Task 9 · 10 을 옮겼으면 새-3 · 31-RC25 는 `PR 2` 로 바꾼다.
-5. **PR 본문**: 새 테스트 파일을 둔 이유(Task 6), 고친 기대값 표(Task 3), 폴더가 새던 수와 고친 뒤의 수(Task 7).
-6. push · PR 만들기 · qg · 전체 스위트 · 머지는 리더가 정한 때에 한다.
+4. **PR 본문**: 새 테스트 파일을 둔 이유(Task 6), 고친 기대값 표(Task 3), 폴더가 새던 수와 고친 뒤의 수(Task 7).
+5. push · PR 만들기 · qg · 전체 스위트 · 머지는 리더가 정한 때에 한다.
 
 ### 하위 agent 를 띄울 때
 
