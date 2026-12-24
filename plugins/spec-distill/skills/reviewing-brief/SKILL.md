@@ -463,7 +463,7 @@ fi
 선택 펜스가 탐지 dispatch 대상으로 웹 도구 없는 `spec-distill:doc-critic` 을 **지명**하게 한다 — 스위치가 켜져
 있거나 프로필이 웹을 허용하지 않으면 펜스는 웹 사본을 지명하지 않고, dispatch 는 지명된 블록을 따른다. 그 선택을
 강제하는 훅은 없다 — 물리적인 것은 웹 없는 사본의 `tools:` 에 웹 도구가 없다는 것뿐이다(진입 게이트의
-`check_brief.py` 도 같은 스위치로 §4 sentinel 하나를 완화하며 자기 advisory 로 공시한다). 둘 다 꺼진 라운드에는 외부 근거가 0 이다. 그 사실은 `## degrade 채널` 의 웹 줄로 매번
+`check_brief.py` 도 같은 스위치로 §4 sentinel 하나를 완화하며 자기 advisory 로 공시한다). 둘 다 꺼진 라운드에는 외부 근거가 0 이다. 그 사실은 `## degrade 채널` 의 웹 알림으로 매번
 공시한다.
 
 ## dispatch 블록 둘
@@ -559,7 +559,7 @@ echo "CRITIC_AGENT=$CRITIC_AGENT"
 오염원이다). 1단계 출력의 `config.detectors.value`(N) 만큼 dispatch 한다(한 메시지에 Agent 호출 여럿 — 병렬). 리뷰어 i 의
 출력을 요약·전사 없이 verbatim 파일 `$STATE_DIR/critic-<i>.txt`(i = 1…N)로 저장한다. N 명이라는 규모는 게이트 둘째
 줄이 알린다 — 선언된 fan-out 이다. 파싱은 `docreview_route.py` 가 그 파일들에서 한다. 두 블록은 `description`·`subagent_type` 만 다르다.
-`RELATED_CHANGES` 는 `python3 "$PR/scripts/docreview_state.py" related-changes --state-dir "$STATE_DIR"` 출력이다 — 이번 라운드에 사용자가 고친다로 정한 결정 때문에 함께 바뀐 절의 제목과 앵커뿐이고, 없으면 빈 값이다(명령이 실패하면 빈 값으로 두되 그 사실을 한 줄 알린다).
+`RELATED_CHANGES` 는 `python3 "$PR/scripts/docreview_state.py" related-changes --state-dir "$STATE_DIR"` 출력이다 — 이번 라운드에 사용자가 고친다로 정한 결정 때문에 함께 바뀐 절의 제목과 앵커뿐이고, 없으면 빈 값이다(명령이 실패하면 빈 값으로 두되 그 사실을 알린다).
 
 `CRITIC_AGENT=spec-distill:doc-critic-web` 이면:
 
@@ -574,7 +574,7 @@ Agent({
   description: "Document review detection with web evidence (layer 1 then layer 2)",
   subagent_type: "spec-distill:doc-critic-web",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic-web: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-critic-web` 을 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -598,7 +598,7 @@ Agent({
   description: "Document review detection (layer 1 then layer 2)",
   subagent_type: "spec-distill:doc-critic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-critic` 을 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -626,7 +626,7 @@ Agent({
   description: "Framing-blind re-critique of the finding list",
   subagent_type: "spec-distill:doc-recritic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-open
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-recritic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-recritic` 을 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -702,7 +702,7 @@ python3 "$PR/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
 ```
 <!-- ask-material:end -->
 
-**라운드 게이트의 경고 줄.** 라운드 게이트 질문에도 brief 경고 원장의 짧은 줄(`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄)을 「상태」 줄 뒤에 「 · 」로 잇는다. 그 줄이 있으면(경고가 있으면) 「상태」 줄의 「이상 없음」·「경고 없음」은 쓰지 않는다.
+**라운드 게이트의 경고 줄.** 라운드 게이트 질문에도 brief 경고 원장의 짧은 줄(`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄)을 함께 싣는다. 그 줄이 있으면(경고가 있으면) 「상태」 줄의 「이상 없음」·「경고 없음」은 쓰지 않는다.
 
 **승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다.** 진행 결정은 호출자
 `context-build` 종료 Step B 의 몫이다 — 같은 공통 계약(`proceed-gate.md`)을 쓰는 그 게이트가
@@ -733,7 +733,7 @@ python3 "$PR/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
    stagnation · 「미검증」 — 「미검증」은 마지막 요약의 `approval_label` 과 사유 `unverified` 그대로) · 리뷰 완료 여부(마지막 요약의 `round_reviewed` —
    거짓이면 `unreviewed_reason` 과 함께) · 1단계에서의 사용자 선택 · 열린 채 남은 항목(`ask`·`decide`)과 미반영
    findings 목록(각각 이유와 함께).
-2. **degrade** — 아래 채널 전부를 한 줄씩.
+2. **degrade** — 아래 채널 전부.
 
 **다음 단계 질문의 두 줄 — 돌아가기 직전에 한 번.** 마지막 게이트가 닫힌 뒤 Step B 로 돌아가기 직전에 `## 게이트` 의 질문 재료 펜스를 한 번 더 돈다 — 두 인자의 대입 줄과 `channel_lines` 대입(아래 `## degrade 채널` 의 brief 경고 원장 줄 전체)을 붙인다. Step B 의 다음 단계 질문의 경고 줄과 「전문」 줄은 이 출력에서 받으므로, 그 「상태」 · 「전문」 줄을 위 둘과 함께 넘긴다. 질문으로 뜨는 행이 없으면 펜스는 머리 줄(「질문으로 뜨는 행 없음 — …」)과 그 두 줄만 낸다. Step B 의 참고 목록 펜스(B-A)가 표지를 풀기 때문에 이 한 번이 표지를 푸는 펜스보다 먼저 돈 마지막 출력이다 — B-A 뒤에는 이 펜스를 돌리지 않고, 그 때문에 원장 열기를 다시 돌리지도 않는다.
 
@@ -751,16 +751,17 @@ Step B(`context-build` `finishing.md` 의 `#### B-A`)가 끝에서 한 번 보�
   degrade 사유) · `fin.json` 의 `blocks`(참/거짓 하나 — critic 사망 · 항목 소실 · 셀 수 없음일 때만 참, 사유는 `advisory[]`) ·
   `docreview_state.py gate --render` 의 **첫 줄**(그 라운드의 상태와 경고(렌더 첫 줄) — 「미검증」 라운드면 그 공시가 맨 앞이다).
   `advisory[]` 원문은 하나하나가 이 첫 줄의 경고 줄 중 하나에 대응한다(같은 사실을 두 출처가 말한 원문은 한 줄로 합친다).
-  게이트 앞 글에는 이 첫 줄을 그대로 쓰고 `advisory[]` 원문을 다시 늘어놓지 않는다. 질문의 경고 줄은
-  엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다. 렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)는 문서 리뷰 엔진 몫의 결론이다. 다른 채널에 경고가 있으면 첫 줄 아래에 그 줄들을 따로 쓴다.
+  게이트 앞 글에는 이 첫 줄을 그대로 쓰고 `advisory[]` 원문을 다시 늘어놓지 않는다. 질문에서는
+  엔진의 상태 줄과 다른 채널의 짧은 줄을 알린다 — 개수를 더하지 않는다. 렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)는 문서 리뷰 엔진 몫의 결론이다. 다른 채널에 경고가 있으면 그 줄들도 알린다.
 - 이 자리의 둘 — `brief_review_state.py get "$STATE"` 의 `brief_review_degradations`(진입 게이트 강등 ·
   번들 위생 미달 · 원장 기록 불가처럼 엔진 밖의 사건) · 그 기록이
   실패했을 때의 `$DEGRADE_FALLBACK_FILE` 줄들(머리가 매 호출 같은 파일로 다시 도출한다).
 
-그리고 매번 싣는 한 줄(경고가 아니라 질문의 경고 줄에는 싣지 않는다) — `웹: Claude <doc-critic-web | doc-critic(DISABLE_WEB) | doc-critic(프로필 판독 불가)> ·
-codex <켜짐 | 꺼짐(DISABLE_WEB) | codex 부재>`. Claude 쪽 값은 그 라운드 선택 펜스가 낸 `CRITIC_AGENT=` 와
+그리고 매번 알리는 웹 사실(경고가 아니라 질문의 경고 줄에는 싣지 않는다) — Claude 쪽은 웹을 쓸 수 있는 리뷰어(`doc-critic-web`)가 골라졌는지와
+아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · 프로필을 읽지 못했다), codex 쪽은 웹 검색이 켜졌는지와
+아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · codex 가 없다). Claude 쪽 값은 그 라운드 선택 펜스가 낸 `CRITIC_AGENT=` 와
 advisory 에서 온다.
 
-Step B 게이트를 띄우기 **직전에** 이 채널들을 읽어 하나도 빠뜨리지 않고 게이트 앞 글에 쓴다. 질문 본문은 정본(`proceed-gate.md`)의 본문 규칙대로 싣는다. `brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄을 질문의 경고 줄에 잇고, 그 원장의 줄 전체는 `## Step B 로 돌아간다` 의 마지막 질문 재료 펜스에 `channel_lines` 로 넣는다 — Step B 에는 그 값을 받을 펜스가 없다. 전부 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는
+Step B 게이트를 띄우기 **직전에** 이 채널들을 읽어 하나도 빠뜨리지 않고 게이트 앞 글에 쓴다. 질문 본문은 정본(`proceed-gate.md`)의 본문 규칙대로 싣는다. `brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄을 질문에 싣고, 그 원장의 줄 전체는 `## Step B 로 돌아간다` 의 마지막 질문 재료 펜스에 `channel_lines` 로 넣는다 — Step B 에는 그 값을 받을 펜스가 없다. 전부 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는
 **채널을 실제로 읽었다는 주장**이므로 읽지 않은 채 쓰지 않는다. `get` 이 실패하면(`ok: false`) 원장은 비어 있는
-것이 아니라 **알 수 없는** 것이므로 `degrade 원장 판독 불가 — <get 이 낸 reason>` 을 한 줄로 쓴다.
+것이 아니라 **알 수 없는** 것이므로 `degrade 원장 판독 불가 — <get 이 낸 reason>` 을 쓴다.

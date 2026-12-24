@@ -320,7 +320,7 @@ awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$PROF" | grep -qxE 'web: 
 
 # ── 12. degrade 채널 ──────────────────────────────────────────────────────────
 W_DG="$(section 'degrade 채널')"
-for ch in 'advisory[]' 'blocks' 'gate --render' 'brief_review_degradations' '$DEGRADE_FALLBACK_FILE' '웹:'; do
+for ch in 'advisory[]' 'blocks' 'gate --render' 'brief_review_degradations' '$DEGRADE_FALLBACK_FILE' '웹을 쓸 수 있는 리뷰어' 'codex 쪽은 웹 검색이 켜졌는지'; do
   has "$W_DG" "$ch" && ok "degrade 채널: '$ch' 를 이름으로 댄다" || no "degrade 채널: '$ch' 가 절에서 사라졌다"
 done
 { has "$W_DG" '「경고 없음」' && has "$W_DG" '실제로 읽었다는 주장' && has "$W_DG" '알 수 없는'; } \

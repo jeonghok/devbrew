@@ -74,7 +74,7 @@ print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Foc
 for f in "$RS" "$RB" "$FIN"; do
   flat="$(tr '\n' ' ' < "$f" | tr -s ' ')"
   want='짧은 줄을 이은 것이다'
-  [ "$f" = "$FIN" ] && want='질문에서는 엔진의 상태 줄과 다른 채널의 짧은 줄을 알린다'
+  [ "$f" != "$RS" ] && want='질문에서는 엔진의 상태 줄과 다른 채널의 짧은 줄을 알린다'
   assert_eq "$(printf '%s' "$flat" | grep -oF -- "$want" | wc -l | tr -d ' ')" "1" \
     "Q9: $(basename "$(dirname "$f")") 가 질문의 경고를 엔진의 상태 줄과 다른 채널의 짧은 줄로 정한다"
   assert_eq "$(printf '%s' "$flat" | grep -oF '`advisory[]` 원문을 다시 늘어놓지 않' | wc -l | tr -d ' ')" "1" \
@@ -113,7 +113,7 @@ S2='렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)�
 S3='질문의 경고 줄은 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다.'
 S3F='질문에서는 엔진의 상태 줄과 다른 채널의 짧은 줄을 알린다 — 개수를 더하지 않는다.'
 assert_eq "$(cnt "$F_FIN" "$S3F ${S2} 다른 채널에 경고가 있으면")" "1" "I2: finishing 이 개수를 더하지 않는 문장 바로 뒤에 엔진 몫 문장을 둔다"
-assert_eq "$(cnt "$F_RB" "$S3 ${S2} 다른 채널에 경고가 있으면")" "1" "I2: reviewing-brief 가 이은 줄 문장 바로 뒤에 엔진 몫 문장을 둔다"
+assert_eq "$(cnt "$F_RB" "$S3F ${S2} 다른 채널에 경고가 있으면")" "1" "I2: reviewing-brief 가 개수를 더하지 않는 문장 바로 뒤에 엔진 몫 문장을 둔다"
 assert_eq "$(cnt "$F_RS" "$S3")" "1" "I2: spec-review 가 이은 줄 문장을 한 번 둔다"
 for v in F_FIN F_RB F_RS; do
   t="${!v}"
