@@ -41,7 +41,7 @@ import json, os, sys, time
 argv = sys.argv[1:]
 if os.path.exists(__file__ + ".json"): os.environ.update(json.load(open(__file__ + ".json", encoding="utf-8")))
 with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as fh:
-    fh.write(json.dumps({"argv": argv, "cwd": os.getcwd()}) + "\n")
+    fh.write(json.dumps({"argv": argv, "cwd": os.getcwd(), "states": os.listdir(os.environ.get("FAKE_RUN_DIR", "."))}) + "\n")
 if "mcp" in argv:
     mode = os.environ.get("FAKE_MCP", "")
     if mode == "sleep": time.sleep(30)
@@ -477,8 +477,8 @@ class StartBase(Base):
         self.put(self.codex_home / "auth.json")
         for name, text in (("codex", FAKE_CODEX), ("hc", FAKE_HC)):
             self.put(self.bin / name, text).chmod(0o755)
-        self.fake_codex()
         self.run_dir = self.repo / ".claude/quality-gates/sess/codex"
+        self.fake_codex()
         self.out = self.run_dir / "findings.yaml"
         self.prompt_text = "첫 줄\n--둘째 줄 '\"$(id)"
         self.prompt = self.put(self.top / "prompt.md", self.prompt_text)
@@ -495,7 +495,7 @@ class StartBase(Base):
         os.chdir(str(self.repo))
 
     def fake_codex(self, **fake):
-        fake = {"FAKE_LOG": str(self.log), "FAKE_SERVERS": '{"usersrv": "user"}', "FAKE_ALLOWED": "own_read,write_copy,write_tmp", **fake}
+        fake = {"FAKE_LOG": str(self.log), "FAKE_RUN_DIR": str(self.run_dir), "FAKE_SERVERS": '{"usersrv": "user"}', "FAKE_ALLOWED": "own_read,write_copy,write_tmp", **fake}
         self.put(self.bin / "codex.json", json.dumps(fake))
 
     def start(self, *extra, **changes):
@@ -536,7 +536,8 @@ class Start(StartBase):
         argv = call["argv"]
         for word in ("--bg", "--no-notify", "--no-parent"):
             self.assertIn(word, argv[:argv.index("--")])
-        self.assertEqual(call["states"], ["run-%s.json" % r.state["run_id"]])   # 창보다 상태 파일이 먼저다
+        for early in (call, self.calls("mcp")[0]):   # 창보다, 그리고 첫 확인보다 상태 파일이 먼저다
+            self.assertIn("run-%s.json" % r.state["run_id"], early["states"])
         words = argv[argv.index("--") + 1:]
         self.assertEqual(words[:5], ["/usr/bin/env", "PATH=" + os.environ["PATH"], "TMPDIR=" + r.state["tmp"],
                                      "CODEX_HOME=" + str(self.codex_home), str(self.bin / "codex")])
