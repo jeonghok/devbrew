@@ -4497,6 +4497,50 @@ case_AC38_human_decision_via_engine() {
   assert_eq "$(fin_frozen "$d")" "[]" "결정 줄 명령: 다음 라운드에 그 결정이 「허가 없이 바뀜」 질문으로 돌아오지 않는다"
   rm -rf "$d"
 }
+fence_doc() {   # fence_doc <이름> — 코드 블록이 든 시험용 문서를 stdout 에
+  case "$1" in
+    comment) printf '# D\n\n## 결정 기록\n\n- 앞 줄\n\n```bash\n# 주석\necho x\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    nested) printf '# D\n\n## 결정 기록\n\n````md\n```bash\n# 예시 제목\n```\n## 예시 절\n````\n\n## 뒤 절\n\n뒤\n' ;;
+    closed-only) printf '# D\n\n```md\n## 결정 기록\n\n- 예시\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    unclosed) printf '# D\n\n```bash\necho x\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
+    unclosed-in) printf '# D\n\n## 결정 기록\n\n```bash\necho x\n\n## 뒤 절\n\n뒤\n' ;;
+    inline) printf '# D\n\n```한 줄 코드```\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
+  esac
+}
+case_fence_log_decision() {   # 엔진이 쓰는 결정 줄의 자리 — 코드 블록 안의 # 줄은 제목이 아니다(AC1)
+  local src d k got
+  src="$(mktemp "${TMPDIR:-/tmp}/fence-doc.XXXXXX")" || { no "코드 블록: 시험용 문서를 만들지 못했다"; return; }
+  for k in comment nested closed-only unclosed unclosed-in inline; do
+    fence_doc "$k" > "$src"
+    d="$(mk_doc_state "$src" "$PROF_SD/design-doc.md")" || { no "코드 블록(${k}): init 실패"; continue; }
+    log_dec "$d" '첫 줄' '말' >/dev/null || no "코드 블록(${k}): 결정 줄 쓰기 실패"
+    case "$k" in
+      comment|nested)
+        # 마지막 백틱 줄 < 넣은 줄 < 뒤 절
+        got="$(LC_ALL=C awk '/^`{3,}/ { f = NR } $0 == "- 첫 줄 — 「말」" { d = NR } $0 == "## 뒤 절" { n = NR } END { print (f && f < d && d < n) ? "ok" : f " " d " " n }' "$d/doc.md")"
+        assert_eq "$got" "ok" "코드 블록(${k}): 결정 줄이 블록 뒤 · 다음 절 앞에 들어간다" ;;
+      closed-only)
+        assert_eq "$(grep -cxF '## 결정 기록' "$d/doc.md") $(tail -3 "$d/doc.md" | tr '\n' '|')" "2 ## 결정 기록||- 첫 줄 — 「말」|" \
+          "코드 블록(${k}): 제목이 닫힌 블록 안에만 있으면 문서 끝에 새로 만든다" ;;
+      *)
+        log_dec "$d" '둘째 줄' '말' >/dev/null || no "코드 블록(${k}): 둘째 결정 줄 쓰기 실패"
+        got="$(LC_ALL=C awk '$0 == "## 결정 기록" { h++ } $0 == "- 첫 줄 — 「말」" { a = NR } $0 == "- 둘째 줄 — 「말」" { b = NR } $0 == "## 뒤 절" { n = NR } END { print (h == 1 && a && a < b && b < n) ? "ok" : h " " a " " b " " n }' "$d/doc.md")"
+        assert_eq "$got" "ok" "코드 블록(${k}): 제목은 하나고 두 줄이 차례대로 뒤 절 앞에 있다" ;;
+    esac
+    rm -rf "$d"
+  done
+  rm -f "$src"
+}
+case_anchor_fence_kinds() {   # 절 목록 — 네 백틱 안의 세 백틱 · 한 줄에서 여닫는 백틱 · 물결 블록(AC1)
+  local f k; f="$(mktemp "${TMPDIR:-/tmp}/fence-doc.XXXXXX")" || { no "절 목록: 시험용 문서를 만들지 못했다"; return; }
+  for k in nested inline; do
+    fence_doc "$k" > "$f"
+    assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#결정-기록,#뒤-절" "절 목록: 코드 블록(${k}) 안의 # 줄은 절이 아니다"
+  done
+  printf '~~~\n# a\n```\n# b\n~~~\n# 진짜\n' > "$f"
+  assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#__preamble__,#진짜" "절 목록: 물결 블록은 백틱 줄로 닫히지 않는다"
+  rm -f "$f"
+}
 case_AC38_human_decision_by_hand_still_frozen() {
   # 양성 짝 — 울타리는 그대로다: 명령 없이 손으로 덧붙인 같은 줄은 다음 라운드에 frozen_change 결정이다.
   local d

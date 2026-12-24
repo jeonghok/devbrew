@@ -385,24 +385,33 @@ def _after_frontmatter(lines) -> int:
     return 0
 
 
+def fence_scan(lines) -> "tuple[set[int], int | None]":
+    """코드 블록의 (닫힌 블록의 줄 번호 — 여닫는 줄 포함, 끝까지 닫히지 않은 블록을 연 줄 번호 또는 None). 여는 줄과
+    같은 글자이고, 개수가 같거나 많고, 뒤에 다른 글이 없는 줄만 닫는다. 한 줄에서 여닫는 백틱은 블록을 열지 않는다."""
+    closed, tok, at = set(), "", None
+    for i in range(_after_frontmatter(lines), len(lines)):
+        m = FENCE_RE.match(lines[i])
+        if not m:
+            continue
+        run, rest = m.group(1), lines[i][m.end():]
+        if at is None:
+            if run[0] == "~" or "`" not in rest:
+                tok, at = run, i
+        elif run[0] == tok[0] and len(run) >= len(tok) and not rest.strip():
+            closed.update(range(at, i + 1))
+            at = None
+    return closed, at
+
+
 def parse_sections(text: str, keep_body: bool = False) -> dict:
     lines = text.split("\n")
     start = _after_frontmatter(lines)
     heads = []
-    fence = None
-    for i in range(start, len(lines)):
-        line = lines[i]
-        fm = FENCE_RE.match(line)
-        if fm:
-            tok = fm.group(1)[0]
-            if fence is None:
-                fence = tok
-            elif tok == fence:
-                fence = None
+    fenced, unclosed = fence_scan(lines)
+    for i in range(start, len(lines) if unclosed is None else unclosed):
+        if i in fenced:
             continue
-        if fence:
-            continue
-        hm = HEADING_RE.match(line)
+        hm = HEADING_RE.match(lines[i])
         if hm:
             heads.append((i, len(hm.group(1)), hm.group(2).strip()))
     sections = []
@@ -1337,13 +1346,17 @@ def record_findings(st, findings, n) -> dict:
 
 def _section_span(lines, heading, own=False):
     """그 헤딩 절의 (헤딩 줄 번호, 끝 줄 번호) — 끝은 절 끝의 빈 줄을 걷은 자리다. 헤딩이 없으면 None.
-    `own` 이면 절은 첫 하위 헤딩에서 끊긴다(헤딩 자신의 본문만)."""
+    `own` 이면 절은 첫 하위 헤딩에서 끊긴다(헤딩 자신의 본문만). 닫힌 코드 블록 안의 줄은 헤딩이 아니다. 끝까지 닫히지
+    않은 블록 안의 줄은 헤딩으로 본다 — 안 그러면 쓸 때마다 같은 헤딩이 새로 생기고, 줄이 뒤 절에 들어간다."""
     level = len(heading) - len(heading.lstrip("#"))
-    idx = next((i for i, l in enumerate(lines) if l.strip() == heading.strip()), None)
+    fenced = fence_scan(lines)[0]
+    idx = next((i for i, l in enumerate(lines) if i not in fenced and l.strip() == heading.strip()), None)
     if idx is None:
         return None
     end = len(lines)
     for j in range(idx + 1, len(lines)):
+        if j in fenced:
+            continue
         m = re.match(r"^(#{1,6})[ \t]+", lines[j])
         if m and (own or len(m.group(1)) <= level):
             end = j
