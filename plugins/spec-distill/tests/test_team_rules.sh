@@ -27,6 +27,16 @@ assert_eq "$(run check --roadmap "$RM" --ref no-such-ref)" "3" "규칙: 없는 r
 assert_eq "$(run check --roadmap "${RD}nope/roadmap.md")" "3" "규칙: 없는 팀은 검사 불가(3) — 통과로 내지 않는다"
 g checkout -q HEAD -- "$TM/RULES.md"
 
+# devbrew 의 공통 규칙 파일 — 검사를 지나고, 줄 머리가 `- [` 인 줄을 모두 센다(기대하는 수는 그 파일에서 읽는다)
+DEVHB="$ROOT/docs/superpowers/roadmaps/HANDBOOK.md"
+cp "$W/$HB" "$T/handbook.tpl"
+cp "$DEVHB" "$W/$HB" && ok "규칙: devbrew HANDBOOK 을 픽스처에 깔았다" || no "규칙: devbrew HANDBOOK 을 깔지 못했다"
+n_dev="$(grep -c '^- \[' "$DEVHB")"
+[ "${n_dev:-0}" -ge 1 ] && ok "규칙: devbrew HANDBOOK 에 규칙 줄이 있다(${n_dev}개)" || no "규칙: devbrew HANDBOOK 에 규칙 줄이 없다"
+assert_eq "$(run check --roadmap "$RM")" "0" "규칙: devbrew HANDBOOK 은 검사를 지난다"
+assert_eq "$(sed -n 1p "$T/out.txt")" "규칙 검사: 통과 — 규칙 줄 0개 · 공통 규칙 줄 ${n_dev}개" "규칙: devbrew HANDBOOK 의 규칙 줄을 모두 센다"
+cp "$T/handbook.tpl" "$W/$HB"
+
 # ① 공통 규칙 파일이 없으면 팀 규칙 파일의 상태 그대로 · 표준 오류에 알림 한 줄
 cp "$W/$HB" "$T/handbook.keep" && rm "$W/$HB"
 assert_eq "$(run check --roadmap "$RM")" "0" "규칙: 공통 규칙 파일이 없어도 팀 규칙 파일이 괜찮으면 통과"

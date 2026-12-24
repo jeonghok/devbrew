@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
-# 규약 정렬: CLAUDE.md · plugin-authoring.md에 능력
+# 규약 정렬: CLAUDE.md · HANDBOOK.md(원칙 줄) · plugin-authoring.md에 능력
 # 상한(N≥5 하드 게이트 · 기본값 편향 · wall-clock budget)과 지출 승인 게이트가
 # 없고, 저술 가이드가 agent model 규약 · 끄는 길 · 트리 주석을 지금 장치대로 말하는지 검증한다.
 #
 # 왜 이 락이 필요한가: 코드/프롬프트에서 능력 억제를 제거해도, 그 억제를 정당화하던
-# "규약"(CLAUDE.md · 저술 가이드)이 남아 있으면 다음 저자가 같은 억제를 "규약을 따른 것"이라며
+# "규약"(CLAUDE.md · HANDBOOK · 저술 가이드)이 남아 있으면 다음 저자가 같은 억제를 "규약을 따른 것"이라며
 # 재도입한다 — 이 락은 규약 쪽을 잠근다.
 #
-# 범위 밖 (기록이므로 무변경): CHANGELOG · docs/handoff/** · docs/superpowers/**
+# 범위 밖 (기록이므로 무변경): CHANGELOG · docs/handoff/** · docs/superpowers/**(CLAUDE.md 가 가져오는 HANDBOOK 은 뺀다)
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT" || exit 1
 . "$ROOT/shared/tests/assert.sh"
 
 CLAUDE_MD="CLAUDE.md"
+HANDBOOK="docs/superpowers/roadmaps/HANDBOOK.md"
 AUTHORING="docs/plugin-authoring.md"
 
-# 규약 문서는 CLAUDE.md 와 저술 가이드 둘이다 — 하나라도 못 읽으면 아래 부재 판정은 뜻이 없다.
+# 규약 문서는 CLAUDE.md · CLAUDE.md 가 가져오는 HANDBOOK · 저술 가이드 셋이다 — 하나라도 못 읽으면 아래 부재 판정은 뜻이 없다.
 GOV_DOCS=()
-for f in "$CLAUDE_MD" "$AUTHORING"; do [[ -f "$f" ]] && GOV_DOCS+=("$f"); done
-if [[ "${#GOV_DOCS[@]}" -eq 2 ]]; then
+for f in "$CLAUDE_MD" "$HANDBOOK" "$AUTHORING"; do [[ -f "$f" ]] && GOV_DOCS+=("$f"); done
+if [[ "${#GOV_DOCS[@]}" -eq 3 ]]; then
   ok "코퍼스: 규약 문서 ${#GOV_DOCS[@]}개"
 else
   no "코퍼스 도출 실패 — 규약 문서를 ${#GOV_DOCS[@]}개만 찾았다 (아래 판정 무의미)"
@@ -102,9 +103,10 @@ else
   printf '      %s\n' $(printf '%s\n' "$cite_hits" | cut -d: -f1 | sort -u)
 fi
 
-# 지출 승인 게이트를 요구하던 옛 구절이 CLAUDE.md 에 돌아오지 않는다.
+# 지출 승인 게이트를 요구하던 옛 구절이 CLAUDE.md 와 거기서 가져오는 HANDBOOK 에 돌아오지 않는다.
 for gone in '지출 전 명시적 `AskUserQuestion` 승인 게이트를 invoke해야 함' '이름 붙인 예외' 'worst-case 가 high 인 `variable`'; do
   assert_not_contains "$(cat "$CLAUDE_MD")" "$gone" "CLAUDE.md 에 「${gone}」 없음"
+  assert_not_contains "$(cat "$HANDBOOK")" "$gone" "HANDBOOK 에 「${gone}」 없음"
 done
 
 # --- docs/plugin-authoring.md 의 agent model 규약 — «키 부재» ---
@@ -146,6 +148,7 @@ assert_not_contains "$(cat plugins/spec-distill/README.md)" '필수 섹션 게�
 
 # --- skill 로드는 기본 경로, 가이드의 qg 폴더 ---
 assert_not_contains "$(cat "$CLAUDE_MD")" 'skill을 먼저 로드' "CLAUDE.md 강제 구 없음"
+assert_not_contains "$(cat "$HANDBOOK")" 'skill을 먼저 로드' "HANDBOOK 강제 구 없음"
 if [ ! -f "$AUTHORING" ]; then
   no "docs/plugin-authoring.md 부재 — 가이드 문장 검사를 판정할 수 없다 (fail-closed)"
 else
@@ -161,9 +164,12 @@ assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 를 h
 fi
 
 assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "옛 kill switch 글머리가 없다"
+assert_not_contains "$(cat "$HANDBOOK")" '모든 훅에 kill switch' "HANDBOOK 에도 옛 kill switch 글머리가 없다"
 
-assert_contains "$(cat "$CLAUDE_MD")" 'skill 은 도중에 압축돼도 끝까지 간다' "원칙: skill 은 압축돼도 끝까지 간다"
-assert_contains "$(grep -F 'skill 은 도중에 압축돼도 끝까지 간다' "$CLAUDE_MD")" '(docs/plugin-authoring.md)' "그 원칙 줄이 가이드를 가리킨다"
+# 원칙은 HANDBOOK 의 줄이고, CLAUDE.md 의 가져오는 줄로 세션에 닿는다. 코드 펜스 안의 `@` 줄은 펼쳐지지 않으므로 세지 않는다.
+assert_eq "$(awk '/^```/{f=!f; next} !f' "$CLAUDE_MD" | grep -cxF "@$HANDBOOK")" "1" "CLAUDE.md 가 HANDBOOK 을 가져온다"
+assert_contains "$(cat "$HANDBOOK")" 'skill 은 도중에 압축돼도 끝까지 간다' "원칙: skill 은 압축돼도 끝까지 간다"
+assert_contains "$(grep -F 'skill 은 도중에 압축돼도 끝까지 간다' "$HANDBOOK")" '(docs/plugin-authoring.md)' "그 원칙 줄이 가이드를 가리킨다"
 assert_contains "$(cat "$AUTHORING")" '## skill 의 크기와 압축' "원칙이 가리키는 절이 가이드에 있다"
 
 AUTH6="$(cat "$AUTHORING")"
