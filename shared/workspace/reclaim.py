@@ -191,6 +191,8 @@ RESULT_MD = "result.md"
 RESULT_FILES = (RESULT_MD, "findings-pre-merge.yaml", "differential.yaml")
 VERDICT_HEAD = "## 판정"                 # RESULT_MD 에 이 줄이 있어야 결과다
 ARCHIVED = "archived"                  # 결과를 옮긴 뒤 그 폴더에 두는 거둠 표시
+UNFINISHED = ("rebase-merge", "rebase-apply", "sequencer", "CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD",
+              "BISECT_LOG")   # 하다 만 작업이 있을 때 git 이 워크트리의 관리 폴더에 두는 것
 LOSSLESS_MAX = 64   # 잃을 것이 없는지 가리며 보는 커밋의 수
 BUDGET_S = 60.0    # 거두기 전체에 쓰는 시간(초)
 COMMAND_S = 20.0   # 읽는 git 명령 하나의 시간 제한
@@ -210,14 +212,14 @@ class Scan:
         if rc != workspace.OK:
             raise Fail(4, "레포를 읽지 못했다: %s" % why)
         self.common = common
-        self.items = worktrees(self.root, timeout=COMMAND_S)
-        if not self.items:
-            raise Fail(4, "worktree 목록이 비었다")
-        self.main = self.items[0]["path"]
         rc, records, self._records_why = workspace._owner_records(common)
         self.records = records if rc == workspace.OK else None
         self._names, self._by_path, unread, self._names_why = workspace._admin_dirs(common)
         self._unread_why = "; ".join("%s: %s" % kv for kv in sorted(unread.items()))
+        self.items = worktrees(self.root, timeout=COMMAND_S)   # HEAD 가 들어 있어 가장 나중에 읽는다
+        if not self.items:
+            raise Fail(4, "worktree 목록이 비었다")
+        self.main = self.items[0]["path"]
         self._sessions = None   # type: Optional[Tuple[Optional[list], str]]
         self._ancestry = {}   # type: dict
 
@@ -287,6 +289,15 @@ class Scan:
             tops.update(seen[:1] if there else [])
             above.append((w, seen[1:] if there else seen, self.ancestry(os.path.dirname(w["listed"]))[1]))
         return [w for w, *trails in above if any(next((s for s in t if s in tops), None) == me for t in trails)]
+
+    def agents_around(self, path) -> list:
+        """path 와 그것을 품은 것들 가운데 agent 워크트리 — 가까운 것부터."""
+        trail, found = self.ancestry(path)[1], []
+        for w in self.items:
+            there, seen = self.ancestry(w["path"])
+            if there and seen[0] in trail and _AGENT_FOLDER.fullmatch(os.path.basename(w["path"])):
+                found.append((trail.index(seen[0]), w))
+        return [w for _at, w in sorted(found, key=lambda f: f[0])]
 
     def name(self, path) -> Optional[str]:
         """그 워크트리의 git 관리 이름. 같은 폴더를 가리키는 이름이 하나로 정해지지 않으면 None."""
@@ -384,14 +395,21 @@ def _there(path) -> bool:
     return True
 
 
-def _creator_lines(lock_pid: Optional[int], recorded: Optional[str]) -> List[str]:
-    """만든 세션이 끝났나 — 잠금과 주인 기록의 프로세스 번호 가운데 아는 것이 모두 죽었을 때만 빈 목록이다.
-    세션을 다시 열어 기록의 번호를 고친 뒤에도 옛 잠금이 남을 수 있어 둘 다 본다."""
+def _creator_pids(lock_pid: Optional[int], recorded: Optional[str]) -> List[int]:
+    """만든 세션의 프로세스 번호로 아는 것 — 세션을 다시 열어 기록의 번호를 고친 뒤에도 옛 잠금이 남을 수 있어 둘 다 본다."""
     pids = [] if lock_pid is None else [lock_pid]
     if recorded and recorded.isascii() and recorded.isdigit():
         pids.append(int(recorded))
-    if not pids:
-        return ["만든 세션이 끝났는지 모른다(프로세스 번호가 없다)"]
+    return pids
+
+
+def _creator_lines(lock_pid: Optional[int], recorded: Optional[str]) -> List[str]:
+    """만든 세션이 끝났나 — 아는 번호가 모두 죽었을 때만 빈 목록이다."""
+    pids = _creator_pids(lock_pid, recorded)
+    return _alive_lines(pids) if pids else ["만든 세션이 끝났는지 모른다(프로세스 번호가 없다)"]
+
+
+def _alive_lines(pids: List[int]) -> List[str]:
     for pid in pids:
         try:
             if pid_alive(pid):
@@ -605,9 +623,10 @@ def _record(scan: Scan, path: str) -> Tuple[dict, List[str]]:
     return owner, []
 
 
-def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = False) -> List[str]:
+def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = False, quick: bool = False) -> List[str]:
     """agent 워크트리를 남기는 까닭들. 빈 목록이면 지워도 된다. reported(리더가 최종 보고를 받았다)면 목적과 만든 세션이
-    끝났는지를 보지 않고, abandon(이어 부르지 않기로 했다)이면 KEEP_FILE 하나를 세지 않는다."""
+    끝났는지를 보지 않고, abandon(이어 부르지 않기로 했다)이면 KEEP_FILE 하나를 세지 않는다. quick 이면 기록과 파일만 읽어
+    아는 것까지만 본다 — `_moved` 가 쓴다."""
     path = w["path"]
     owner, reasons = _record(scan, path)
     if reasons:
@@ -621,24 +640,37 @@ def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = F
     if not w["detached"] and w["branch"] != own:
         reasons.append("다른 일의 브랜치 %s 에 서 있다" % w["branch"])
     reasons += _look(
-        ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
-        ("보이는 세션을", lambda: _session_lines(scan, path)),
-        ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
-        ("커밋이 다른 브랜치에도 있는지", lambda: _commit_lines(scan, w, _own_branches(scan, path) | {own})),
+        ("끝나지 않은 git 작업을", lambda: _unfinished_lines(scan, path)),
+        ("워크트리 폴더 안의 것을", lambda: _stray_lines(scan, path)),
         ("실행 방식 작업 폴더를", lambda: sdd_lines(Path(path))),
     )
-    return reasons + (_uncollected_results(path) if abandon else uncollected_lines(path))
+    reasons += _uncollected_results(path) if abandon else uncollected_lines(path)
+    if not quick:
+        reasons += _look(
+            ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
+            ("보이는 세션을", lambda: _session_lines(scan, path)),
+            ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
+            ("커밋이 다른 브랜치에도 있는지", lambda: _commit_lines(scan, w, _own_branches(scan, path) | {own})),
+        )
+    return reasons
 
 
 def _own_branches(scan: Scan, path: str) -> frozenset:
     """path 와 그것을 품은 agent 워크트리에 Claude Code 가 만든 브랜치들. 그 워크트리와 함께 없어질 수 있어 커밋을 지켜
     주는 것으로 치지 않는다."""
-    seen, own = scan.ancestry(path)[1], set()
-    for other in (i["path"] for i in scan.items):
-        there, trail = scan.ancestry(other)
-        if there and trail[0] in seen and _AGENT_FOLDER.fullmatch(os.path.basename(other)):
-            own.add("worktree-" + os.path.basename(other))
-    return frozenset(own)
+    return frozenset("worktree-" + os.path.basename(i["path"]) for i in scan.agents_around(path))
+
+
+def _holder_lines(scan: Scan, path: str) -> List[str]:
+    """사본을 품은 가장 가까운 agent 워크트리의 세션이 살아 있나."""
+    holder = next(iter(scan.agents_around(path)), None)
+    if holder is None:
+        return []
+    owner, lock_pid = scan.owner(holder["path"]), _lock_lines(holder)[0]
+    if owner["state"] == "unknown":
+        return ["사본을 품은 %s 의 주인 기록을 확인하지 못했다(%s)" % (holder["path"], owner["reason"])]
+    why = _alive_lines(_creator_pids(lock_pid, owner["pid"]))
+    return ["사본을 품은 %s: %s" % (holder["path"], line) for line in why]
 
 
 def _copy_commit_lines(scan: Scan, w: dict, own: frozenset) -> List[str]:
@@ -650,6 +682,27 @@ def _place_lines(scan: Scan, path: str) -> List[str]:
     return [] if scan.in_a_home(path) else ["등록된 워크트리의 %s 바로 아래가 아니다" % repo_defaults.WORKTREE_HOME]
 
 
+def _stray_lines(scan: Scan, path: str) -> List[str]:
+    """워크트리 폴더 안에 있는, 등록되지 않은 것 — 따로 받은 클론이나 지우다 만 워크트리. 그 폴더는 흔히 git 이 무시해서
+    git 이 묻지 않고 함께 지운다. 빈 폴더는 세지 않는다."""
+    home = os.path.join(path, repo_defaults.WORKTREE_HOME)
+    if not _there(home):
+        return []
+    known = {seen[0] for there, seen in (scan.ancestry(w["path"]) for w in scan.items) if there}
+    stray = [e.name for e in sorted(os.scandir(home), key=lambda e: e.name)
+             if _identity(e.path) not in known and not (e.is_dir(follow_symlinks=False) and not os.listdir(e.path))]
+    return ["%s 안에 등록되지 않은 것이 있다(%s)" % (repo_defaults.WORKTREE_HOME, ", ".join(stray))] if stray else []
+
+
+def _unfinished_lines(scan: Scan, path: str) -> List[str]:
+    """하다 만 rebase 등은 작업 트리가 깨끗하고 detached 로 보인다. git 이 관리 폴더에 둔 자취로 가린다."""
+    name = scan.name(path)
+    if name is None:
+        raise Fail(2, "관리 폴더를 찾지 못했다")
+    left = [n for n in UNFINISHED if _there(os.path.join(scan.common, "worktrees", name, n))]
+    return ["끝나지 않은 git 작업이 있다(%s)" % ", ".join(left)] if left else []
+
+
 def _link_lines(w: dict) -> List[str]:
     try:
         mode = os.lstat(w["listed"]).st_mode
@@ -658,9 +711,12 @@ def _link_lines(w: dict) -> List[str]:
     return ["등록된 자리에 링크가 있다(%s)" % w["listed"]] if stat.S_ISLNK(mode) else []
 
 
-def copy_reasons(scan: Scan, w: dict, reported: bool = False) -> List[str]:
-    """qg 코드 사본을 남기는 까닭들. 빈 목록이면 지워도 된다. reported(사본을 만든 담당자의 최종 보고를 받았다)면 만든
-    세션이 끝났는지만 보지 않는다."""
+def copy_reasons(scan: Scan, w: dict, reported: bool = False, quick: bool = False) -> List[str]:
+    """qg 코드 사본을 남기는 까닭들. 빈 목록이면 지워도 된다. 만든 세션이 끝났는지는 사본의
+    기록에 더해 사본을 품은 가장 가까운 agent 워크트리의 잠금 · 기록으로도 본다 — 세션을 다시 열면 그쪽 번호만 산 것으로
+    고쳐진다. 그 agent 가 살아 있거나 확인하지 못하면 남기고, 번호가 없으면 사본의 기록이 정한다. 이름을 붙인 워크트리나
+    메인 체크아웃에 보이는 세션은 까닭이 아니다 — 같은 자리에서 다시 시작한 qg 가 옛 사본을 거둘 수 있어야 한다.
+    reported(사본을 만든 담당자의 최종 보고를 받았다)면 만든 세션이 끝났는지만 보지 않는다. quick 은 `agent_reasons` 와 같다."""
     path = w["path"]
     owner, reasons = _record(scan, path)
     if reasons:
@@ -674,24 +730,31 @@ def copy_reasons(scan: Scan, w: dict, reported: bool = False) -> List[str]:
         reasons += _creator_lines(lock_pid, None)
     if not w["detached"]:
         reasons.append("브랜치 %s 를 쥐고 있다" % w["branch"])
-    return reasons + _look(
+    reasons += _look(
+        ("품은 agent 워크트리의 세션을", lambda: [] if reported else _holder_lines(scan, path)),
         ("자리를", lambda: _place_lines(scan, path)),
         ("링크인지", lambda: _link_lines(w)),
-        ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
-        ("보이는 세션을", lambda: _session_lines(scan, path)),
-        ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
+        ("끝나지 않은 git 작업을", lambda: _unfinished_lines(scan, path)),
+        ("워크트리 폴더 안의 것을", lambda: _stray_lines(scan, path)),
         ("남김 표시를", lambda: _keep_lines(path)),
-        ("커밋이 다른 브랜치에도 있는지", lambda: _copy_commit_lines(scan, w, _own_branches(scan, path))),
     )
+    if not quick:
+        reasons += _look(
+            ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
+            ("보이는 세션을", lambda: _session_lines(scan, path)),
+            ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
+            ("커밋이 다른 브랜치에도 있는지", lambda: _copy_commit_lines(scan, w, _own_branches(scan, path))),
+        )
+    return reasons
 
 
-def _reasons(scan: Scan, w: dict, reported: bool = False) -> List[str]:
+def _reasons(scan: Scan, w: dict, reported: bool = False, quick: bool = False) -> List[str]:
     """이름으로 종류를 가려 그 조건으로 본다. reported 는 사본에만 닿는다 — 바깥 담당자의 보고는 그가 만든 사본까지다."""
     if _COPY_FOLDER.fullmatch(os.path.basename(w["path"])):
-        return copy_reasons(scan, w, reported)
+        return copy_reasons(scan, w, reported, quick)
     if _AGENT_FOLDER.fullmatch(os.path.basename(w["path"])):
         return _look(("자리를", lambda: _place_lines(scan, w["path"])),
-                     ("링크인지", lambda: _link_lines(w))) or agent_reasons(scan, w)
+                     ("링크인지", lambda: _link_lines(w))) or agent_reasons(scan, w, quick=quick)
     return ["거두는 대상이 아니다"]
 
 
@@ -722,6 +785,22 @@ def _what_is_left(scan: Scan, path: str, unlocked: bool) -> Optional[str]:
     return ("git 등록과 폴더가 남아 있다" if there else "폴더는 없어지고 git 등록만 남았다") + note
 
 
+def _moved(scan: Scan, w: dict) -> List[str]:
+    """판정한 뒤에 바뀐 것 — 지우기 바로 앞에서 본다. 판정은 hc · lsof · git status 를 기다리므로 그 사이에 커밋하거나 브랜치를
+    옮길 수 있다. 여기서는 그런 것을 다시 읽지 않는다.
+    남는 틈은 이 읽기에서 git 이 폴더를 지우기까지다. 그 사이에 바뀐 파일은 git 이 스스로 보고 거절하지만, 새 커밋과 브랜치
+    전환은 git 도 보지 않는다 — 그 틈에 detached 로 한 커밋은 잃는다."""
+    last = scan.fresh()
+    again = _find(last.items, w["path"])
+    if again is None:
+        return []   # 다른 쪽이 먼저 지웠다 — 이어지는 지우기가 남은 것을 확인한다
+    if any(again[k] != w[k] for k in ("head", "branch", "detached")):
+        return ["판정하는 사이 HEAD 가 바뀌었다"]
+    if last.inner(again["path"]):
+        return ["판정하는 사이 안쪽에 워크트리가 생겼다"]
+    return _reasons(last, again, quick=True)
+
+
 def _take(scan: Scan, w: dict, gone: List[str]) -> List[str]:
     """지우기 직전에 다시 읽고 다시 판정한 뒤, 안쪽 워크트리부터 지운다. 지운 경로를 gone 에 더하고 알릴 까닭들을 낸다 —
     다른 쪽이 먼저 지웠으면 둘 다 비어 있다. 안쪽 하나라도 지우지 못하면 거기서 멈춘다.
@@ -743,6 +822,9 @@ def _take(scan: Scan, w: dict, gone: List[str]) -> List[str]:
                 return notes
     if inner:   # 안쪽을 지우는 사이에 바깥이 바뀌었을 수 있다 — 바깥을 처음부터 다시 본다
         return notes + _take(now, cur, gone)
+    moved = _moved(now, cur)
+    if moved:
+        return moved
     name = now.name(path)
     why = _unlock(now, path, name) if cur["locked"] is not None else None
     if why:
