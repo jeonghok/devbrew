@@ -556,4 +556,17 @@ overlaps() { PYTHONIOENCODING=utf-8 python3 -I -c "$OVERLAP_PY" "$@"; }   # over
 assert_eq "$(overlaps real $(printf '%s\n' "$GUIDES"))" "" "지시서 둘에 같은 문장(마침표로 끝나는 80자 이상)이 없다"
 # shellcheck disable=SC2046
 assert_contains "$(overlaps control $(printf '%s\n' "$GUIDES"))" "conducting-step-1.md · conducting-step-5.md — " "양성 대조: 걸음 1 의 문장을 걸음 5 에 붙이면 잡는다"
+# 에픽 맥락 이어받기 AC9 — 설계로 가는 길과 말을 쌓고 올리고 옮기는 자리가 하신 말 지시를 가리키고, 가리킨 절이 있다
+UW="$ROOT/plugins/spec-distill/references/user-words.md"
+[ -s "$UW" ] && ok "AC9: user-words.md 가 있다" || no "AC9: user-words.md 가 없다"
+RD="$ROOT/plugins/spec-distill/references/redecompose.md"
+for f in "$TOC" "$(guide 3)" "$(guide 6)" "$(guide 7)" "$(cd_manual_file)" "$(cd_team_file)" "$RD"; do
+  assert_contains "$(cat "$f")" 'references/user-words.md`' "AC9: ${f##*/} 가 user-words.md 를 가리킨다"
+  named="$(grep -oE 'user-words\.md` 의 「[^」]+」' "$f" | sed -e 's/.*「//' -e 's/」$//')"
+  [ -n "$named" ] || no "AC9: ${f##*/} 가 user-words.md 의 절을 이름으로 가리키지 않는다"
+  while IFS= read -r h; do
+    [ -z "$h" ] || { grep -qxF -- "## $h" "$UW" 2>/dev/null && ok "AC9: ${f##*/} → 「${h}」 절이 있다" || no "AC9: ${f##*/} → 「${h}」 절이 없다"; }
+  done <<< "$named"
+done
+for n in 6 7; do assert_contains "$(step "$n")" '`사용자 말`' "AC9: 걸음 ${n} 이 「사용자 말」 줄을 따로 다룬다"; done
 finish
