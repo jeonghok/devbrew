@@ -121,7 +121,7 @@ class SnapshotUnstable(OSError):
     """나이 스냅숏을 재는 동안 폴더 아래의 항목이나 하위 디렉토리가 사라졌다 — 이번 실행은 그 나이를 모른다."""
 
 
-def folder_mtime_ns(folder: Path) -> int:
+def folder_mtime_ns(folder: Path, skip: str = "") -> int:
     """폴더 나이 = 폴더 자신과 그 아래 **모든 항목**(깊이 무관)의 최신 mtime.
 
     엔진 상태는 세션 폴더의 하위 디렉토리(`<sid>/docreview/<문서별>/`)에 산다 — 직속 파일만 재면
@@ -140,6 +140,8 @@ def folder_mtime_ns(folder: Path) -> int:
     **읽지 못하면**(권한 등 그 밖의 `OSError`) 잴 수 없는 폴더라 예외를 그대로 올린다 — 호출자가 수집하지
     않는다. 폴더 자신이 사라졌거나 권한이 없을 때도 `OSError` 를 올린다 — 호출자가 "폴더가 사라졌다"와
     "권한이 없다"를 구분해 처리한다.
+
+    `skip` 은 재지 않을 직속 항목의 이름이다 — 정리 자신이 거기에 쓴다.
     """
     newest = os.lstat(folder).st_mtime_ns
 
@@ -149,6 +151,8 @@ def folder_mtime_ns(folder: Path) -> int:
         raise exc
 
     for dirpath, dirnames, filenames in os.walk(folder, onerror=_walk_error, followlinks=False):
+        if dirpath == os.fspath(folder) and skip in dirnames:
+            dirnames.remove(skip)
         for name in dirnames + filenames:
             path = os.path.join(dirpath, name)
             try:

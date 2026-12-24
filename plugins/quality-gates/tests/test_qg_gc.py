@@ -297,7 +297,7 @@ echo "$1" >> "$FAKE_HC_DIR/log"
 for name; do :; done
 w="$FAKE_HC_DIR/$name"
 [ -f "$w" ] || { echo '{"error": {"kind": "not_found"}}' >&2; exit 3; }
-[ "$1" = kill ] && { echo finished > "$w"; [ -z "$FAKE_RESUME" ] || { echo new > "$FAKE_RESUME.tmp"; mv "$FAKE_RESUME.tmp" "$FAKE_RESUME"; }; }
+[ "$1" = kill ] && [ ! -e "$w.stuck" ] && { [ -z "$FAKE_APPEND" ] || echo new >> "$FAKE_APPEND"; echo finished > "$w"; [ -z "$FAKE_RESUME" ] || { echo new > "$FAKE_RESUME.tmp"; mv "$FAKE_RESUME.tmp" "$FAKE_RESUME"; }; }
 [ "$1" = rm ] && [ "$FAKE_HC" != keeps ] && rm "$w"
 echo "{\\"name\\": \\"$name\\", \\"state\\": \\"$(cat "$w" 2>/dev/null || echo finished)\\"}"
 """
@@ -320,8 +320,8 @@ class CodexWindowTest(unittest.TestCase):
         subprocess.run(git + ["init", "-q", str(self.repo)], check=True)
         subprocess.run(git + ["-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
 
-    def running_turn(self, folder, run_id):
-        """그 실행에 방금 시작한 턴이 도는 세션 기록을 준다. 창은 살아 있다."""
+    def running_turn(self, folder, run_id, **event):
+        """그 실행에 방금 시작한 턴이 도는(또는 `event` 의) 세션 기록을 준다. 창은 살아 있다."""
         path = folder / "codex" / ("run-%s.json" % run_id)
         run = json.loads(path.read_text(encoding="utf-8"))
         record = self.tmp / "codex-home/sessions/2026/12/25/rollout-x.jsonl"
@@ -330,7 +330,7 @@ class CodexWindowTest(unittest.TestCase):
         record.write_text("".join(json.dumps(line) + "\n" for line in (
             {"type": "session_meta", "payload": {"cwd": run["copy"], "source": "cli", "timestamp": stamp}},
             {"type": "turn_context", "payload": {"active_permission_profile": {"id": run["permission"]}}},
-            {"type": "event_msg", "payload": {"type": "task_started", "turn_id": "a", "started_at": int(time.time())}})), encoding="utf-8")
+            {"type": "event_msg", "payload": {"turn_id": "a", **(event or {"type": "task_started", "started_at": int(time.time())})}})), encoding="utf-8")
         path.write_text(json.dumps({**run, "record": str(record)}), encoding="utf-8")
         self.age(folder)
         return str(self.tmp / "codex-home")
@@ -410,8 +410,43 @@ class CodexWindowTest(unittest.TestCase):
             for word in ["[quality-gates]", "'%s'" % sid] + words:
                 self.assertIn(word, line)
 
-    def test_a_window_that_may_be_alive_is_tried_once(self):
-        # 끝나지 않는 창은 하나에 10초쯤 든다. hc 가 없으면 어느 폴더의 것도 닫을 수 없다
+    def test_a_window_that_does_not_close_does_not_keep_the_others(self):
+        folders = {sid: self.session(sid, run_id) for sid, run_id in (("stucksess010", "0a1b2c30"), ("stucksess011", "0a1b2c31"))}
+        first = next(p.name for p in (self.repo / ".claude/quality-gates").iterdir() if p.name in folders)   # 정리가 보는 차례다
+        stuck, other = folders.pop(first), *folders.values()
+        Path(str(stuck[2]) + ".stuck").touch()
+        told = self.gc()
+        self.assertEqual(([p.exists() for p in stuck], [p.exists() for p in other]), ([True] * 3, [False] * 3), told)
+        self.assertIn("window_alive", told)
+        command = told.rpartition("( ")[2].rpartition(" )")[0]   # 알린 명령이 까닭을 보인다
+        done = subprocess.run(["bash", "-c", command], cwd="/", env=self.env, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout.splitlines()[-1:]), (1, ["codex-review: FAILED window_alive"]), done.stderr)
+
+    def test_closing_stops_after_a_minute_of_windows_that_do_not_close(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("qg_gc_under_test", str(GC))
+        gc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gc)
+        folders = [make_session_dir(self.repo, "slowsess000%d" % i) for i in range(5)]
+        for folder in folders:
+            (folder / "codex").mkdir()
+            (folder / "codex/run-0a1b2c3d.json").write_text("{}")
+        clock, asked = [0.0], []
+
+        def run(argv, **_):
+            asked.append(argv[argv.index("close") + 1])
+            clock[0] += 25
+            return subprocess.CompletedProcess(argv, 1, ("codex-review: FAILED %s\n" % verdict).encode())
+        for verdict, want in (("window_alive", ["--now"] * 3 + ["--check"] * 2), ("cleanup_failed", ["--now"] * 5), ("hc_missing", ["--now"] + ["--check"] * 4)):
+            with self.subTest(verdict), mock.patch.object(gc.subprocess, "run", run), mock.patch.object(gc.time, "monotonic", lambda: clock[0]), \
+                    mock.patch("sys.stderr"):
+                asked.clear()
+                close = gc._CodexCloser()
+                self.assertEqual([close(folder) for folder in folders], [False] * 5)
+                self.assertEqual(asked, want)
+
+    def test_without_hc_only_one_folder_is_tried(self):
+        # hc 가 없으면 어느 폴더의 것도 닫을 수 없다
         folders = [self.session("stucksess00%d" % i, "0a1b2c3%d" % i)[0] for i in range(2)]
         (self.hc_dir / "bin/hc").unlink()
         told = self.gc()
@@ -428,6 +463,15 @@ class CodexWindowTest(unittest.TestCase):
             self.assertIn("stucksess002", self.gc(FAKE_HC="keeps"))
         self.assertTrue(json.loads(next(folder.glob("codex/run-*.json")).read_text(encoding="utf-8"))["replaced"])
         self.assertEqual(self.gc(), "")
+        self.assertEqual([p.exists() for p in (folder, copy, window)], [False] * 3)
+
+    def test_an_answer_saved_while_closing_does_not_make_the_folder_young(self):
+        folder, copy, window = self.session("stucksess003", "0a1b2c3d")
+        home = self.running_turn(folder, "0a1b2c3d", type="task_complete", last_agent_message="받지 못한 답")
+        for _ in range(2):
+            self.assertIn("stucksess003", self.gc(FAKE_HC="keeps", CODEX_HOME=home))
+        self.assertIn("받지 못한 답", (folder / "codex/raw-0a1b2c3d.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.gc(CODEX_HOME=home), "")
         self.assertEqual([p.exists() for p in (folder, copy, window)], [False] * 3)
 
     def test_a_stuck_window_does_not_keep_the_closed_folders(self):
@@ -448,6 +492,19 @@ class CodexWindowTest(unittest.TestCase):
         folder, _, _ = self.session("backsess0001", "0a1b2c3d")
         self.gc(FAKE_RESUME=str(folder / "result.md"))
         self.assertEqual((folder / "result.md").read_text(), "new\n")
+        # 있던 파일에 덧붙이거나 하위 폴더에 써도 폴더 자신의 시각은 그대로다
+        for i, name in enumerate(("result.md", "artifact-critique/merged-t1-r1.yaml")):
+            for hc in ("", "keeps"):
+                with self.subTest(name, hc=hc):
+                    folder, _, _ = self.session("backsess%s%02d" % ("k" if hc else "c", i), "0a1b2c4%d" % (i + 2 * bool(hc)))
+                    (folder / name).parent.mkdir(exist_ok=True)
+                    (folder / name).write_text("old\n")
+                    self.age(folder)
+                    start = time.time()
+                    self.gc(FAKE_APPEND=str(folder / name), FAKE_HC=hc)
+                    self.assertEqual((folder / name).read_text(), "old\nnew\n")
+                    # 다시 시작한 세션이 codex/ 에 쓴 것일 수 있어 시각도 건드리지 않는다
+                    self.assertGreaterEqual(os.stat(next(folder.glob("codex/run-*.json"))).st_mtime, start - 1)
 
     def test_nothing_is_asked_without_an_open_run(self):
         plain = make_session_dir(self.repo, "plainsess001")
