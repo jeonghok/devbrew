@@ -203,6 +203,8 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
         for word in ("§10 의 「꺼진 대조」", "`다시 시도 plan <n> 시도 <k>`", "`다시 시도 구현 시도 <k>`", "`walk_table.py check`",
                      "`record --human` 으로만", "이미 머지됨"):
             self.assertIn(word, self.TEAM, word)
+        blocked = next(l for l in self.TEAM.splitlines() if l.startswith("- **관문이 정당한 길을 막으면.** "))
+        self.assertIn("§10 의 「꺼진 대조」", blocked)   # 같은 말이 「사람 줄이 될 질문.」 에도 있어 그 글머리 안에서 본다(a12.10a)
         self.assertIn("\n- 꺼진 대조 — ", (REF / "team-files.md").read_text(encoding="utf-8").split("\n## §10 ", 1)[1].split("\n## ", 1)[0])   # 가리키는 자리가 실재한다
 
     def test_conducting_team_is_named_only_under_the_team_condition(self):   # AC5 — 옛 형식 로드맵에서는 읽으라고 하지 않는다
