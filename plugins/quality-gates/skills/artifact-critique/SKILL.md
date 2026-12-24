@@ -296,7 +296,7 @@ T=<대상 번호>; R=<라운드 번호>
 case "$T" in ''|*[!0-9]*) echo "[quality-gates] 대상 번호는 숫자다" >&2; exit 2 ;; esac
 case "$R" in ''|*[!0-9]*) echo "[quality-gates] 라운드 번호는 숫자다" >&2; exit 2 ;; esac
 [ -f "$RD/codex/prompt-t${T}-r${R}.md" ] || { echo "[quality-gates] 이번 라운드의 codex 를 아직 띄우지 않았다 — 남아 있는 답은 앞 실행의 것이라 받지 않는다" >&2; echo "codex-review: FAILED not_started"; exit 1; }
-( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" wait --run-dir "$RD/codex" ); echo "codex rc=$?"
+( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" wait --run-dir "$RD/codex" --prompt "$RD/codex/prompt-t${T}-r${R}.md" ); echo "codex rc=$?"
 ```
 
 `DONE` 이면 지적을 이번 라운드의 `<목록>` 에 옮긴다 — `findings:` 목록과 `meta:` 를 두고, `meta:` 에는 `raw: <DONE 이 댄 원문 파일>` 도 적는다. 항목의 칸과 값은 비평자와 같고

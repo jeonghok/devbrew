@@ -1,8 +1,8 @@
 """spec-review · reviewing-brief · artifact-critique 의 codex 펜스를 뽑아 진짜 `codex_review.py` 로 돌린다. 가짜는 `codex` 와 `hc` 둘이다.
 
-지키는 것: 앞 라운드의 답이 이번 라운드의 것으로 나오지 않는다 · 건너뛴 라운드와 꺼진 라운드에는 아무것도 뜨지 않는다 ·
+지키는 것: 앞 라운드의 답이 이번 라운드의 것으로 나오지 않는다 · 세션이 일하는 폴더의 비밀 파일도 막힌다 · 건너뛴 라운드와 꺼진 라운드에는 아무것도 뜨지 않는다 ·
 복사본은 문서가 사는 작업 폴더에서 뜨고 거기서 지워진다 · 다른 세션이 리뷰 중인 문서의 창은 닫지 않는다 ·
-원장을 치울 때 열린 창이 남지 않는다 · 첫 글이 가리키는 문서는 codex 가 읽을 수 있는 자리에 있고, 그런 자리가 없으면 띄우지 않는다.
+원장을 치울 때도, 문서의 폴더가 지워졌을 때도 열린 창이 남지 않는다 · 첫 글이 가리키는 문서는 codex 가 읽을 수 있는 자리에 있고, 그런 자리가 없으면 띄우지 않는다.
 """
 # guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/quality-gates/skills/artifact-critique/SKILL.md
 import importlib.util
@@ -56,11 +56,11 @@ class Fences(base.StartBase):
         for state in self.states():
             shutil.rmtree(state["tmp"], ignore_errors=True)
 
-    def finish_turn(self, answer):
+    def finish_turn(self, answer, turn="t"):
         """마지막 실행의 세션 기록에 답 하나를 적는다."""
         record = Path(self.states()[-1]["record"])
         text = record.read_text(encoding="utf-8")
-        lines = [{"type": "task_started", "turn_id": "t", "started_at": int(time.time())}, {"type": "task_complete", "turn_id": "t", "last_agent_message": answer}]
+        lines = [{"type": "task_started", "turn_id": turn, "started_at": int(time.time())}, {"type": "task_complete", "turn_id": turn, "last_agent_message": answer}]
         record.write_text(text[:text.rindex("\n") + 1] + "".join(
             json.dumps({"timestamp": "2026-12-24T00:00:00.000Z", "type": "event_msg", "payload": p}) + "\n" for p in lines), encoding="utf-8")
 
@@ -89,14 +89,14 @@ class Rounds(Fences):
     def next_round(self):
         self.tool("docreview_state.py", "begin-round", "--state-dir", str(self.state_dir))
 
-    def fence(self, name, *subs, path=None, shell=("/bin/bash", "-c", "set -euo pipefail\n"), **env):
+    def fence(self, name, *subs, path=None, cwd=None, shell=("/bin/bash", "-c", "set -euo pipefail\n"), **env):
         """표지 사이의 bash 펜스 하나를 셸 옵션이 가장 엄한 채로 돌려, 판결 줄의 낱말들을 낸다."""
         text = (path or self.skill).read_text(encoding="utf-8")
         body, = re.findall(r"<!-- %s:begin[^\n]*-->\n```bash\n(.*?)\n```\n<!-- %s:end -->" % (name, name), text, re.S)
         for old, new in subs:
             self.assertIn(old, body)
             body = body.replace(old, new)
-        return self.run_fence(shell, body, self.top, {"CLAUDE_PLUGIN_ROOT": str(PLUGIN), "DEVBREW_SPEC_DISTILL_SESSION_ID": SESSION, self.var: str(self.doc), **env})
+        return self.run_fence(shell, body, cwd or self.top, {"CLAUDE_PLUGIN_ROOT": str(PLUGIN), "DEVBREW_SPEC_DISTILL_SESSION_ID": SESSION, self.var: str(self.doc), **env})
 
     def start_round(self, *subs, **env):
         return self.fence("codex-gate", ("<첫 글의 나머지>", "의도: 없음 $(id) '"), *subs, **env)
@@ -115,6 +115,44 @@ class Rounds(Fences):
         self.assertEqual(verdict, ["DONE", self.states()[-1]["raw"]], self.err)
         self.assertNotIn("첫 라운드의 지적", Path(verdict[1]).read_text(encoding="utf-8"))
         self.assertEqual([s["closed"] for s in self.states()], [True, False])
+
+    def test_a_fence_cut_off_before_start_is_not_this_round(self):
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        self.finish_turn("첫 라운드의 지적")
+        self.next_round()
+        begin = '( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" start'
+        self.assertEqual(self.start_round((begin, "exit 0\n" + begin)), [])
+        self.assertEqual(self.fence("codex-wait"), ["FAILED", "not_started"], self.err)
+
+    def test_a_first_message_that_cannot_be_written_is_not_replaced_by_an_older_one(self):
+        self.put(self.run_dir / "prompt.md", "앞 라운드의 글\n")
+        broken = ('nofollow_write.py" run --out "$RD/prompt.md"', 'nofollow_write.py" run --out "$RD/없는 폴더/prompt.md"')
+        self.assertEqual(self.start_round(broken), ["FAILED", "prompt_unreadable"], self.err)
+        self.assertEqual(self.hc_calls("run"), [])
+
+    def test_an_answer_after_the_recritic_is_told_by_the_next_start(self):
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        self.finish_turn("첫 라운드의 지적")
+        self.assertEqual(self.fence("codex-wait")[0], "DONE", self.err)
+        self.finish_turn("재비판 뒤에 물은 답", turn="u")
+        self.next_round()
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        raw = Path(self.states()[0]["raw"])
+        self.assertIn("재비판 뒤에 물은 답", raw.read_text(encoding="utf-8"))
+        self.assertIn(raw.name, self.err)
+
+    def test_secrets_of_the_folder_the_session_works_in(self):
+        session, tree = self.top / "다른 레포", self.top / "세션의 tree"
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C"]
+        subprocess.run(["git", "init", "-q", str(session)], check=True)
+        subprocess.run(git + [str(session), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        subprocess.run(git + [str(session), "worktree", "add", "-q", "--detach", str(tree)], check=True)
+        secrets = [self.put(place / ".env") for place in (self.repo, session, tree / "sub")]
+        self.assertEqual(self.start_round(cwd=tree / "sub")[0], "STARTED", self.err)
+        words = self.hc_calls("run")[-1]["argv"]
+        denied = next(word for word in words if ".filesystem=" in word)
+        self.assertEqual([str(path) in denied for path in secrets], [True] * 3)
+        self.assertEqual(Path(self.states()[-1]["copy"]).parent, self.repo / ".claude/worktrees")
 
     def test_a_round_switched_off_starts_nothing(self):
         self.put(self.out, self.STALE)
@@ -135,14 +173,33 @@ class Rounds(Fences):
         copy = Path(self.states()[-1]["copy"])
         self.assertEqual(copy.parent, other / ".claude/worktrees")
         self.assertTrue((copy / 'docs/새 "문서.md').is_file())   # 커밋하지 않은 문서도 담긴다
-        place = {"path": FINISHING} if self.skill == BRIEF else {}
-        subs = [("--run-dir", "--now --run-dir")] + [("<Step A.5 의 PAYLOAD 절대경로>", str(self.doc))] * bool(place)
         marker = ["--dir", str(self.state_dir), "--session"]
         self.tool("ledger_marker.py", "acquire", *marker, "other-session")
-        self.assertEqual((self.fence("codex-close", *subs, **place), copy.exists()), ([], True))
+        self.assertEqual((self.close_now(), copy.exists()), ([], True))
         self.tool("ledger_marker.py", "takeover", *marker, SESSION)
-        self.assertEqual(self.fence("codex-close", *subs, **place), ["CLOSED"], self.err)
+        self.assertEqual(self.close_now(), ["CLOSED"], self.err)
         self.assertEqual((copy.exists(), list(self.hc_dir.glob("*.window"))), (False, []))
+
+    def close_now(self, **more):
+        brief = self.skill == BRIEF
+        subs = [("--run-dir", "--now --run-dir")] + [("<Step A.5 의 PAYLOAD 절대경로>", str(self.doc))] * brief
+        return self.fence("codex-close", *subs, path=FINISHING if brief else None, **more)
+
+    def test_a_window_is_closed_after_the_folder_of_the_document_is_gone(self):
+        git = ["git", "-C", str(self.repo), "worktree"]
+        inside, beside = self.repo / ".claude/worktrees/epic", self.top / "beside"
+        for tree in (inside, beside):
+            subprocess.run(git + ["add", "-q", "--detach", str(tree)], check=True)
+        for top, gone in ((self.repo, self.repo / "docs"), (inside, inside), (beside, beside)):
+            with self.subTest(str(gone)):
+                self.use(self.put(top / "docs/새 문서.md", "# 새\n"))
+                self.assertEqual(self.start_round()[0], "STARTED", self.err)
+                copy = Path(self.states()[-1]["copy"])
+                shutil.rmtree(gone)
+                if gone == beside:   # 어느 레포였는지 알 길이 없는 자리에서는 닫았다고 하지 않는다
+                    self.assertEqual((self.close_now(), len(list(self.hc_dir.glob("*.window")))), ([], 1))
+                self.assertEqual(self.close_now(cwd=self.repo if gone == beside else None), ["CLOSED"], self.err)
+                self.assertEqual((copy.exists(), list(self.hc_dir.glob("*.window"))), (False, []))
 
     def test_a_swept_ledger_leaves_no_window(self):
         self.assertEqual(self.start_round()[0], "STARTED", self.err)
@@ -171,6 +228,8 @@ class Brief(Rounds):
         self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)
         # 어차피 못 도는 라운드는 모델이 건너뛴 것이 아니다
         self.assertEqual(self.start_round(reason, DEVBREW_SPEC_DISTILL_DISABLE_CODEX="1"), ["UNAVAILABLE", "kill_switch"], self.err)
+        (self.bin / "hc").unlink()
+        self.assertEqual(self.start_round(reason), ["UNAVAILABLE", "hc_missing"], self.err)
 
     def test_the_bundle_is_what_is_read(self):
         self.assertEqual(self.start_round()[0], "STARTED", self.err)
@@ -187,13 +246,14 @@ class Critique(Fences):
         self.fake_codex()
         self.doc = self.put(self.repo / "docs/설계 it's \"a.md", "# 제목\n")
 
-    def fence(self, marker, turn, number, doc=None):
+    def fence(self, marker, turn, number, doc=None, *subs):
         """펜스 하나를 대상 번호와 라운드 번호로 채워 돌려, 판결 줄의 낱말들을 낸다."""
         fills = {"<session-id>": SESSION, "<8 hex>": "0a1b2c3d", "<대상 번호>": str(turn), "<라운드 번호>": str(number),
                  "<canonical>": str(self.doc if doc is None else doc)}
         tool = [sys.executable, str(QG / "tests/lib/skill_fence.py"), str(QG / "skills/artifact-critique/SKILL.md"), marker]
         body = subprocess.run(tool, check=True, stdout=subprocess.PIPE).stdout.decode()
-        for old, new in fills.items():
+        for old, new in (*fills.items(), *subs):
+            self.assertTrue(old in body or old in fills)
             body = body.replace(old, new)
         return self.run_fence(("/bin/bash", "-c", ""), body, self.repo, {"CLAUDE_PLUGIN_ROOT": str(QG)})
 
@@ -218,6 +278,9 @@ class Critique(Fences):
         moved = self.put(self.run_dir / "findings-t1-r1.yaml", self.STALE)
         for place in ((1, 2), (2, 1)):   # 다음 라운드 · 다음 문서를 띄우기 전에 맥락을 잃은 자리
             self.assertEqual(self.wait_round(*place), ["FAILED", "not_started"])
+        begin = '( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start'   # 첫 글만 쓰고 끊긴 자리
+        self.assertEqual(self.fence('codex_review.py" start', 1, 2, None, (begin, "exit 0\n" + begin)), [])
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
         self.assertEqual(self.start_round(1, 2)[0], "STARTED", self.err)
         self.finish_turn("둘째 라운드의 지적")
         second = self.wait_round(1, 2)

@@ -562,12 +562,15 @@ IFS= read -r PAYLOAD <<'DEVBREW_PATH_EOF'
 <Step A.5 의 PAYLOAD 절대경로>
 DEVBREW_PATH_EOF
 harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
-ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${PAYLOAD:-}" || true)}"
+DOC_DIR="$(dirname "${PAYLOAD:-}")"
+while [ ! -d "$DOC_DIR" ]; do DOC_DIR="$(dirname "$DOC_DIR")"; done   # 문서의 폴더가 지워졌으면 남아 있는 위 폴더의 레포에서 찾는다
+ROOT="${ROOT:-$(PAYLOAD="$DOC_DIR/x"; python3 "$SD/scripts/state_path.py" state-root-for "$PAYLOAD" || true)}"
 STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
 [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
 [ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD='${PAYLOAD:-}'" >&2; exit 1; }
-DOC_DIR="$(dirname "$PAYLOAD")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
-case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 창을 닫지 않는다 — 이 리뷰의 창은 그 세션의 start 가 닫는다"; exit 0 ;; esac
+[ -d "$(dirname "$PAYLOAD")" ] || [ -d "$STATE_DIR/codex" ] || { echo "[spec-distill] 문서의 폴더가 지워졌고 codex 의 실행 폴더도 찾지 못했다 — 이 리뷰의 창(codex-review-…)이 남아 있을 수 있다. 문서가 살던 레포에서 다시 돌린다" >&2; exit 1; }
+TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
+case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 창을 닫지 않는다 — 이 리뷰의 창은 그 세션의 start 가 닫는다. 이 펜스는 다시 돌리지 않는다"; exit 0 ;; esac
 ( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" close --run-dir "$STATE_DIR/codex" ) || echo "codex rc=$?"
 ```
 <!-- codex-close:end -->

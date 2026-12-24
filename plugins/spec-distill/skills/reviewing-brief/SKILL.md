@@ -98,7 +98,7 @@ python3 "$PR/scripts/brief_review_state.py" degrade-append "$STATE" --component 
 ### 표지와 원장 열기 — 라운드마다 선결 앞
 
 절차서의 선결(`mkdir -p` · `init`) 앞에 매 라운드 이 펜스를 같은 Bash 호출 앞에 이어 붙여 돈다(`$PAYLOAD` · `$AUDIT`
-대입이 먼저다). 마지막 줄이 판결이고, `HELD` 가 아니면 펜스가 rc 3 으로 끝나 같은 호출의 뒤 명령이 돌지 않는다. 원장 자리가 레포 밖이거나 레포 꼭대기 아래에서 링크(`.claude` · `spec-distill` · `.docreview` 포함)를
+대입이 먼저다). 정리가 남은 codex 창을 닫을 수 있으니 Bash 제한 시간을 600초(`timeout: 600000`)로 준다. 마지막 줄이 판결이고, `HELD` 가 아니면 펜스가 rc 3 으로 끝나 같은 호출의 뒤 명령이 돌지 않는다. 원장 자리가 레포 밖이거나 레포 꼭대기 아래에서 링크(`.claude` · `spec-distill` · `.docreview` 포함)를
 지나면 만들지 않는다. 원장 정리는
 이 세션이 이미 표지를 쥔 다음 라운드가 아니면 원장 자리를 만들기 전에 한 번 돈다.
 
@@ -400,16 +400,19 @@ if [ -z "${PAYLOAD:-}" ] || [ -z "$harness_sid" ] || [ -z "$STATE_DIR" ] || [ ! 
 elif [ -L "$RD" ] || ! mkdir -p "$RD" 2>/dev/null; then
   echo "[spec-distill] codex 의 실행 폴더가 링크이거나 만들 수 없다: $RD" >&2; echo "codex-review: FAILED run_dir_unusable"
 else
+  SESSION_DIR="$PWD"
   DOC_DIR="$(dirname "$PAYLOAD")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"   # 복사본은 문서가 사는 레포에서 뜬다
   COMMIT="$(cd "$TOP" && bash "$SD/scripts/seal-worktree.sh" seal "$harness_sid")" || COMMIT=""
+  FIRST_MSG="$RD/prompt.md"
   { printf '리뷰할 문서: %s\n\n' "$BUNDLE"; cat <<'DEVBREW_CODEX_PROMPT_EOF'
 <첫 글의 나머지>
 DEVBREW_CODEX_PROMPT_EOF
-  } | python3 "$SD/scripts/nofollow_write.py" run --out "$RD/prompt.md" -- cat || true
+  } | python3 "$SD/scripts/nofollow_write.py" run --out "$RD/prompt.md" -- cat || FIRST_MSG=""   # 쓰지 못했으면 앞 라운드의 글을 보내지 않고 start 가 실패로 끝낸다
+  command -v hc >/dev/null 2>&1 || model_skip_codex=""
   # 돌 수 있던 codex 만 건너뛴다 — 끄는 스위치나 미설치로 못 도는 라운드에는 그 사유가 남는다
   [ -z "$model_skip_codex" ] || case "$(bash "$SD/scripts/detect_codex.sh" 2>/dev/null || true)" in *"codex_available: true"*) ;; *) model_skip_codex="" ;; esac
-  ( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$RD/prompt.md" \
-    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" ${model_skip_codex:+"--skip=$model_skip_codex"} ) || echo "codex rc=$?"
+  ( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$FIRST_MSG" \
+    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" ${model_skip_codex:+"--skip=$model_skip_codex"} ) || echo "codex rc=$?"
 fi
 ```
 <!-- codex-gate:end -->
@@ -427,12 +430,14 @@ STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for
 [ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD='${PAYLOAD:-}'" >&2; exit 1; }
 DOC_DIR="$(dirname "$PAYLOAD")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
 if ! python3 "$SD/scripts/docreview_route.py" this-round --state-dir "$STATE_DIR" --file "$STATE_DIR/codex/prompt.md"; then
-  echo "[spec-distill] 이번 라운드에 codex 를 띄운 흔적을 확인하지 못했다(위 사유) — 앞 라운드의 답을 받지 않도록 기다리지 않았다. 띄우기 펜스를 돈다" >&2
+  echo "[spec-distill] 이번 라운드에 codex 를 띄운 흔적을 확인하지 못했다(위 사유) — 앞 라운드의 답을 받지 않도록 기다리지 않았다. 띄우기 펜스를 아직 돌리지 않았으면 돌리고, 돌렸는데 실패했으면 그 사유로 codex 없이 잇는다" >&2
   echo "codex-review: FAILED not_started"; exit 1
 fi
-( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" wait --run-dir "$STATE_DIR/codex" ) || echo "codex rc=$?"
+( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" wait --run-dir "$STATE_DIR/codex" --prompt "$STATE_DIR/codex/prompt.md" ) || echo "codex rc=$?"
 ```
 <!-- codex-wait:end -->
+
+다음 라운드의 띄우기가 앞 라운드의 답을 원문 파일에 더 쌓았다고 알리면 그 파일을 읽고, 지적이 있으면 재비판을 거치지 않았다고 밝혀 따로 보인다.
 
 마지막 창은 Step B 의 답을 받은 뒤 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/finishing.md` 의 「codex 창 닫기」 펜스가 닫는다. Step B 로
 돌아가지 않고 멈추면 여기서 그 펜스를 `close` 에 `--now` 를 붙여 돈다.

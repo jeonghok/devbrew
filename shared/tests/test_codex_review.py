@@ -344,6 +344,13 @@ class Secrets(Base):
         self.assertEqual(cr.project_roots(tree / "sub"), [tree, main])
         self.assertEqual(cr.project_roots(main), [main])
         self.assert_stops("roots_unknown", cr.project_roots, self.top / "home")
+        self.assertEqual(cr.session_roots(tree / "sub", self.home), [tree, main])
+        plain = self.top / "레포가 아닌 폴더"
+        plain.mkdir()
+        self.assertEqual(cr.session_roots(plain, self.home), [plain])
+        with contextlib.redirect_stderr(io.StringIO()) as told:   # 홈을 통째로 훑지 않되, 찾지 않았다고 알린다
+            self.assertEqual(cr.session_roots(self.home.parent, self.home), [])
+        self.assertIn(str(self.home.parent), told.getvalue())
 
 
 class Mcp(Base):

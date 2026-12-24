@@ -7,8 +7,8 @@ codex 를 버릴 복사본 안의 herdr 창에 띄우고, 답을 받아 지적 �
 ## 명령과 판결
 
 ```
-codex_review.py start --commit <커밋> --prompt <첫 글 파일> --run-dir <run-dir> --out <목록> --session <세션 id> [--link <경로>]… [--skip <이유>]
-codex_review.py wait  --run-dir <run-dir>
+codex_review.py start --commit <커밋> --prompt <첫 글 파일> --run-dir <run-dir> --out <목록> --session <세션 id> [--link <경로>]… [--skip <이유>] [--session-dir <폴더>]
+codex_review.py wait  --run-dir <run-dir> [--prompt <첫 글 파일>]
 codex_review.py close --run-dir <run-dir> [--now]
 ```
 
@@ -16,6 +16,8 @@ codex_review.py close --run-dir <run-dir> [--now]
 - 셋을 같은 작업 폴더에서, 같은 `CODEX_HOME` 으로 부른다. 다르면 기록을 못 찾거나 복사본을 지우지 못한다.
 - `--link` 는 git 이 무시하는 의존성 폴더가 `node_modules` · `.venv` · `venv` · `vendor` 가 아닐 때 더한다.
 - `--skip` 은 skill 이 시킬 때만 더한다. 나머지 인자는 그대로 준다.
+- 네가 일하는 폴더가 아닌 레포에서 `start` 를 부르면 `--session-dir` 로 일하던 폴더를 준다 — 거기의 `.env` 도 codex 가 못 읽게 한다.
+- `wait --prompt` 는 그 첫 글로 띄운 실행의 답만 받는다. 라운드가 여럿이면 준다.
 
 표준 출력의 마지막 줄 `codex-review: …` 이 판결이고, 까닭은 표준 오류에 있다. 표준 오류의 줄은 성공했을 때도 사용자에게 보인다.
 
@@ -40,8 +42,8 @@ rc 2 는 명령을 잘못 적은 것이다. 판결 줄 없이 끝났으면 성�
 4. 재비판을 띄우기 바로 앞에서 `wait` 를 한 번 더 부른다. 사용자가 창에서 더 물었으면 원문에 답이 늘어 있다 — 다시 읽고 목록에 없는
    지적을 더한다. 재비판에 넘긴 뒤에는 목록을 고치지 않는다.
 5. 리뷰가 어느 경로로 끝나든 `close` 를 `CLOSED` 가 나올 때까지 부른다. 리뷰가 도중에 멈춰 답을 받을 곳이 없으면 `--now` 를 붙인다(도는
-   턴을 기다리지 않는다). `wait` 가 내지 않은 답을 원문 파일에 쌓았다고 `close` 가 알리면 그 파일을 읽는다. 재비판 뒤에 나온 지적은
-   판정에 넣지 않고, 재비판을 거치지 않았다고 밝혀 따로 보인다.
+   턴을 기다리지 않는다). `wait` 가 내지 않은 답을 원문 파일에 쌓았다고 `close` 나 다음 라운드의 `start` 가 알리면 그때 그 파일을 읽는다.
+   재비판 뒤에 나온 지적은 판정에 넣지 않고, 재비판을 거치지 않았다고 밝혀 따로 보인다.
 
 도중에 맥락을 잃었으면 기억이 아니라 파일로 자리를 찾는다. 라운드가 여럿이면 이번 라운드의 `start` 를 불렀는지부터 부른 skill 이 정한 대로
 본다 — 부르지 않았으면 `wait` 는 앞 라운드의 답을 `DONE` 으로 다시 낸다. 앞 라운드의 `<목록>` 은 없는 것으로 친다.

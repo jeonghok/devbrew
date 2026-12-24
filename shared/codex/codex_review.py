@@ -257,6 +257,21 @@ def project_roots(project: Path) -> list:
     return list(dict.fromkeys(found))
 
 
+def session_roots(folder: Path, home: Path) -> list:
+    """`start` 를 다른 폴더에서 부른 세션이 원래 일하던 폴더 쪽에서, 비밀 파일을 찾을 폴더들."""
+    if not folder.is_dir():
+        return []
+    try:
+        return project_roots(folder)
+    except Stop as exc:
+        here, top = os.path.realpath(str(folder)), Path(os.path.realpath(str(home)))
+        if here in map(str, (top, *top.parents)):
+            say("세션의 폴더 %r 는 홈을 품고 있어 그 아래의 .env 를 찾지 않았다 — codex 가 읽을 수 있다" % str(folder))
+            return []
+        say("세션의 폴더를 레포로 읽지 못해 .env 를 그 아래에서만 찾았다 — " + exc.detail)
+        return [folder]
+
+
 def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir: Path) -> list:
     """codex 가 읽지 못할 경로(§4 「읽기」). 있는 것만 넣고, 링크면 가리키는 실제 경로도 넣는다."""
     inside = os.path.realpath(str(copy))
@@ -970,7 +985,9 @@ def _launch(args, run_dir: Path) -> Run:
         raise Stop("bad_session", "세션 id 의 앞 8자는 영문 · 숫자 · - · _ 여야 한다")
     home = Path(os.path.expanduser("~"))
     codex_home = _codex_home()
-    roots = project_roots(project)
+    roots = project_roots(project)   # 첫째가 복사본을 두는 곳이다
+    if args.session_dir:
+        roots = list(dict.fromkeys(roots + session_roots(Path(args.session_dir), home)))
     run_id = secrets.token_hex(4)
     run = Run(run_id=run_id, window="codex-review-" + run_id, permission=permission_name(),
               copy="%s/.claude/worktrees/qg-codex-%s-%s" % (os.path.realpath(str(roots[0])), session, run_id),
@@ -1232,6 +1249,14 @@ def _still_ours(run: Run) -> None:
         raise Stop("no_run", "기다리는 사이에 닫은 실행이다: " + run.window)
 
 
+def _launched_with(run: Run, prompt: str) -> bool:
+    """이 첫 글이 쓰인 뒤에 그것으로 띄운 실행인가. 라운드마다 첫 글을 새로 쓰므로, 쓰기만 하고 `start` 에 닿지 못했으면 거짓이다."""
+    try:
+        return run.prompt == os.path.abspath(prompt) and os.stat(prompt).st_mtime <= run.started_at
+    except OSError:
+        return False
+
+
 def wait(args) -> int:
     run_dir, run = Path(os.path.realpath(args.run_dir)), None
     try:
@@ -1244,6 +1269,8 @@ def wait(args) -> int:
         if not (record or _own_tmp(last)) or not _out_allowed(Path(last.out), run_dir) or os.path.islink(last.out):
             raise Stop("not_started", "`start` 가 띄운 실행이 아니다: %r" % str(_state_path(last)))
         _still_ours(last)
+        if args.prompt and not _launched_with(last, args.prompt):
+            raise Stop("not_started", "마지막 실행 %s 은 지금의 %r 로 띄운 것이 아니다" % (last.window, args.prompt))
         if not os.access(_state_path(last), os.W_OK):   # 앞 실행이라는 표시도 적지 못했을 수 있다
             raise Stop("state_unwritable", "앞 실행의 답인지 알 수 없다: %r" % str(_state_path(last)))
         run = last
@@ -1362,9 +1389,11 @@ def main(argv=None) -> int:
         begin.add_argument(name, required=True)
     begin.add_argument("--link", action="append", default=[])
     begin.add_argument("--skip")
+    begin.add_argument("--session-dir")   # 세션이 일하는 폴더. 거기와 그 본 checkout 의 비밀 파일도 막는다
     begin.set_defaults(call=start)
     waiting = commands.add_parser("wait", allow_abbrev=False)
     waiting.add_argument("--run-dir", required=True)
+    waiting.add_argument("--prompt")   # 이 첫 글로 띄운 실행의 답만 받는다
     waiting.set_defaults(call=wait)
     closing = commands.add_parser("close", allow_abbrev=False)
     closing.add_argument("--run-dir", required=True)
