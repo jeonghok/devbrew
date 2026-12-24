@@ -714,7 +714,7 @@ python3 "$SD/scripts/single_roadmap.py" usable --spec "${spec_path:-}"
 ```
 <!-- leader-usable:end -->
 
-이유가 기본 브랜치인지 확인하지 못했다는 것이면 아래 `ask-default-branch` 펜스를 한 번 돌리고 `leader-usable` 펜스를 다시 돌려 새 판결을 따른다. 이 펜스는 원격에 물어 이 레포의 `origin/HEAD` 를 정한다. 그래도 확인하지 못했으면 되풀이하지 않고 새 이유로 아래 `NO` 로 간다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙인다.
+이유가 기본 브랜치인지 확인하지 못했다는 것이면 아래 `ask-default-branch` 펜스를 한 번 돌리고 `leader-usable` 펜스를 다시 돌려 새 판결을 따른다. 이 펜스는 원격에 물어 이 레포의 `origin/HEAD` 를 정한다. 그래도 확인하지 못했으면 되풀이하지 않고 새 이유로 아래 `NO` 로 간다 — 이 펜스가 실패했으면 그 출력도 이유와 함께 보인다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙인다.
 
 <!-- ask-default-branch:begin -->
 ```bash
