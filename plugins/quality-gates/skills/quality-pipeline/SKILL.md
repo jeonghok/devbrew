@@ -595,6 +595,7 @@ python3 "$QG/scripts/qg_nonce.py" check-reviewer --rd "$RD" --rv "$RV" --reviewe
 절차에 줄 것:
 
 - `<run-dir>` 은 `$RD/codex`, `<목록>` 은 `$RD/codex/findings.yaml`.
+- 첫 글에 넣을 견줄 커밋 — Step 1c 펜스가 낸 `base:` 값(모든 모드에 있다). 다시 구하지 않는다. `-` 거나 그 출력을 잃었으면 적지 않는다 — diff 파일이 이미 그 기준으로 만들어졌다.
 - 첫 글에 넣을 절대 경로 — `$RD/review-i1.diff` · 있으면 `$RD/intent.md` · 생성 파일을 뺐으면(`$RD/review-i1.gen.diff` 가 비어 있지 않으면) 그 파일도.
 - 담을 커밋 — 아래 펜스의 `COMMIT=` 에 그대로 넣는다.
 
@@ -605,7 +606,7 @@ python3 "$QG/scripts/qg_nonce.py" check-reviewer --rd "$RD" --rv "$RV" --reviewe
 | range | `"$(sed -n 's/^end: //p' "$RD/range-scope.txt")"` |
 | session · paths · 그 밖 | `"$("$QG/scripts/seal-worktree.sh" seal "<session-id>")"` |
 
-값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
+값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다. `codex_review.py` 의 `start` · `wait` · `close` 펜스는 모두 Bash 제한 시간 600초(`timeout: 600000`)로 돌린다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -1391,7 +1392,7 @@ echo "verdict rc=$?"; cat "$RD/verdict.out"
 A non-zero rc is not a verdict — report and stop.
 
 **codex 창 닫기.** `start` 를 불렀으면(`$RD/codex/prompt.md` 가 있으면) 실행이 어느 경로로 끝나든 — 최종 판정 · 합성기 rc 같은 중간 멈춤 — 이 펜스를 돈다. 최종 판정이면 여기, 기록 앞이다 —
-늦게 받은 답까지 기록에 적는다. 중간 멈춤이면 `close` 에 `--now` 를 붙인다. 판결은 `codex-review.md` 대로 읽는다:
+늦게 받은 답까지 기록에 적는다. 중간 멈춤이면 `close` 에 `--now` 를 붙인다. Bash 제한 시간은 600초다. 판결은 `codex-review.md` 대로 읽는다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
