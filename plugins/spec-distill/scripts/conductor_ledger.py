@@ -12,7 +12,10 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
 명령줄(모두 `--root <레포>` 선택. `--session` 을 빼면 이 세션의 번호를 환경에서 읽고, 얻지 못하면 쓰지 않고 rc 3):
   roadmaps                                             끝나지 않은 로드맵 찾기(frontmatter `type: roadmap`)
   claim | takeover | release --roadmap R [--session S]    세션 표지
-  add  --roadmap R [--session S] --section 절 --cells "칸 · 칸 …"
+  add  --roadmap R [--session S] --section 절 --cells "칸 · 칸 …" [--tmp 절대경로]
+                                                       「살아 있는 agent」 절이면 담당자의 워크트리를 찾아 worktree 칸 · `## 자원` ·
+                                                       주인 기록에도 적는다. --tmp 는 그 담당자의 임시 폴더다(이 절에만). 줄을 적은 뒤의
+                                                       실패는 표준 오류 한 줄이고 0 이다
   drop --roadmap R [--session S] --section 절 --where 칸=값
   pr-refresh --roadmap R [--session S] [--epic E] [--reset]   PR 캐시를 head 이름의 PR 전부로 채운다(적은 번호는 따로 받는다)
   pr-record  --roadmap R [--session S] --epic E --pr <PR> [--drop]   대조한 에픽 PR 번호 줄과 PR 캐시 줄을 쓴다(--drop 은 지운다)
@@ -65,7 +68,7 @@ import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
 import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
-from reclaim import (Fail, agent_lock_owner, dirty_lines, is_nested_folder_line, may_unlock, pid_alive,  # noqa: E402
+from reclaim import (Fail, Scan, agent_lock_owner, dirty_lines, is_nested_folder_line, may_unlock, pid_alive,  # noqa: E402
                      unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
 import session_record  # noqa: E402
@@ -884,7 +887,63 @@ def add_resource(root, roadmap: str, session: str, cells: str) -> None:
     update(root, roadmap, session, lambda d: d[RESOURCES].append(row))
 
 
+AGENTS = "살아 있는 agent"
+
+
+def agent_worktree(root, name: str, cell: str) -> Optional[Path]:
+    """담당자가 일하는 등록된 워크트리 — git 이 등록한 표기 그대로다. 없으면 None, 확인하지 못하면 예외.
+
+    이름이 하니스의 agent 번호면 메인 체크아웃의 `agent-<번호>` 를 먼저 보고, 없으면 worktree 칸의 절대경로를 본다. 메인 체크아웃 ·
+    워크트리가 아닌 폴더 · 다른 서버의 자리(`<서버>:<경로>`)는 어느 쪽으로도 나오지 않는다."""
+    scan = Scan(root)
+    folder = name if name.startswith("agent-") else "agent-" + name
+    numbered = os.path.join(scan.main, repo_defaults.WORKTREE_HOME, folder)
+    spots = [] if "/" in folder or os.path.islink(numbered) else [numbered]   # 다른 폴더를 가리키는 이름 · 링크는 번호가 아니다
+    for spot in spots + ([cell] if os.path.isabs(cell) else []):
+        w = owner_record.registered(scan, spot)
+        if w is not None:
+            return Path(w["listed"])
+    return None
+
+
+def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp: Optional[str],
+                    pid: Optional[str] = None) -> None:
+    """담당자 줄 row 의 워크트리 path(`agent_worktree` 가 낸 것)를 worktree 칸 · 자원 줄 · 주인 기록에 적는다. pid 는
+    `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다."""
+    where = str(path)
+
+    def change(data):
+        for r in data[AGENTS]:
+            if r == row:
+                r["worktree"] = where
+        if not any(owner_record.same_folder(r["경로"], where) for r in data[RESOURCES]):
+            data[RESOURCES].append({"종류": "worktree", "경로": where, "에픽": row["에픽"], "용도": row["일"], "만든 때": now()})
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            update(root, roadmap, session, change)
+    except Exception as exc:
+        print("[spec-distill] 담당자의 워크트리를 장부에 적지 못했다 — %s: %s" % (_why(exc), where), file=sys.stderr)
+    owner_record.assign(root, path, "%s/%s" % (Path(roadmap).parent.name, row["에픽"]), row["일"], pid, tmp)
+
+
+def _record_agent_seat(root, a, row: dict) -> None:
+    """방금 적은 담당자 줄의 워크트리를 찾아 적는다. 등록은 이미 끝났다 — 어떤 실패도 그것을 되돌리거나 막지 않는다."""
+    try:
+        path = agent_worktree(root, row["이름"], row["worktree"])
+        if path is not None:
+            record_worktree(root, a.roadmap, a.session, row, path, a.tmp)
+        elif a.tmp:
+            print("[spec-distill] 담당자의 워크트리를 찾지 못해 임시 폴더의 짝을 적지 않았다: %s" % a.tmp, file=sys.stderr)
+    except Exception as exc:
+        print("[spec-distill] 담당자의 워크트리를 적지 못했다 — %s" % _why(exc), file=sys.stderr)
+
+
 def c_add(root, a) -> int:
+    if a.tmp is not None:
+        if a.section != AGENTS:
+            raise Fail(2, "--tmp 는 %s 절에만 준다" % AGENTS)
+        if not os.path.isabs(a.tmp):
+            raise Fail(2, "--tmp 는 절대경로다: %r" % a.tmp)
     a.session = session_or_fail(a.session)
     if a.section == RESOURCES:
         add_resource(root, a.roadmap, a.session, a.cells)
@@ -916,10 +975,14 @@ def c_add(root, a) -> int:
             _refuse_answer(row["글"])
 
     def change(d):
+        if a.section == AGENTS:   # 같은 등록(이름 · 에픽 · 일)을 다시 부른 것이면 줄을 새것으로 바꾼다
+            d[AGENTS] = [r for r in d[AGENTS] if any(r[c] != row[c] for c in ("이름", "에픽", "일"))]
         d[a.section].append(row)
     update(root, a.roadmap, a.session, change)
     print("적었다 — %s: %s" % (a.section, a.cells))
     _tell(told)
+    if a.section == AGENTS:
+        _record_agent_seat(root, a, row)
     return 0
 
 
@@ -2494,7 +2557,7 @@ COMMANDS = {
     "claim": (c_claim, _rs),
     "takeover": (c_takeover, _rs),
     "release": (c_release, _rs),
-    "add": (c_add, lambda p: (_rows(p), p.add_argument("--cells", required=True))),
+    "add": (c_add, lambda p: (_rows(p), p.add_argument("--cells", required=True), p.add_argument("--tmp"))),
     "drop": (c_drop, lambda p: (_rows(p), p.add_argument("--where", required=True))),
     "resources": (c_resources, lambda p: p.add_argument("--roadmap", required=True)),
     "cleanup-check": (c_cleanup_check, lambda p: (p.add_argument("--path", required=True),

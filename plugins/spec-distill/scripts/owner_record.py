@@ -1,18 +1,25 @@
-"""worktree 주인 기록을 적고 지우는 한 줄 — 형제 링크 workspace.py 를 부른다.
+"""worktree 주인 기록을 적고(`record` · 담당자 등록은 `assign`) 지운다 — 형제 링크 workspace.py 를 부른다.
 
 기록은 덤이다. import 실패 · 예외 · rc≠0 은 경고 한 줄만 표준 오류로 내고 부른 쪽은 하던 일을 잇는다(AC5).
 표준 출력 · 부른 쪽의 종료 코드는 건드리지 않는다. 약속은 shared/workspace/workspace-convention.md.
 """
 from __future__ import annotations
 
+import os
 import sys
+import unicodedata
 from typing import Optional
+
+WHOLE_EPIC = "에픽"   # 에픽 워크트리를 만들 때 적는 목적 — 그 에픽의 어느 일을 맡겨도 맞는 기록이다
 
 
 def _warn(verb: str, why: str) -> None:
+    _say("주인 기록을 %s 못했다" % ("남기지" if verb == "own" else "지우지"), why)
+
+
+def _say(what: str, why: str) -> None:
     why = (str(why).strip().splitlines() or [""])[0]
-    print("[spec-distill] 주인 기록을 %s 못했다 — 계속한다: %s" % ("남기지" if verb == "own" else "지우지", why),
-          file=sys.stderr)
+    print("[spec-distill] %s — 계속한다: %s" % (what, why), file=sys.stderr)
 
 
 def admin_name(worktree) -> Optional[str]:
@@ -31,21 +38,118 @@ def admin_name(worktree) -> Optional[str]:
         return None
 
 
-def record(verb: str, worktree, repo=None, purpose: Optional[str] = None, name: Optional[str] = None) -> None:
-    """own(주인 적기, purpose 를 목적으로) 또는 disown(주인 지우기, 지운 뒤에도 레포를 찾게 repo 를 준다).
+def same_folder(a: str, b: str) -> bool:
+    """두 절대경로가 디스크의 같은 폴더인가 — 대소문자나 한글 풀어쓰기만 다른 표기도 같다. 확인하지 못하면 거짓."""
+    import reclaim   # 형제 링크
+    try:
+        return os.path.isabs(a) and os.path.isabs(b) and reclaim._same_folder(a, b)
+    except OSError:
+        return False
+
+
+def registered(scan, path) -> Optional[dict]:
+    """path 가 지금 등록된(메인이 아닌) 워크트리의 폴더면 그 줄(`reclaim.worktrees`), 아니면 None. 확인하지 못하면 예외.
+
+    등록된 자리에 다른 것이 놓여 있을 수 있다 — 그 폴더가 스스로 대는 관리 이름과 git 에 등록된 이름이 같을 때만 그 워크트리다."""
+    import reclaim   # 형제 링크
+    import workspace   # 형제 링크
+    if reclaim._identity(path) is None:
+        return None
+    found = [w for w in scan.items[1:] if same_folder(w["path"], path)]
+    for w in found:
+        name = workspace.admin_name(w["listed"])
+        if name is not None and name == scan.name(w["path"]):
+            return w
+    if found:
+        raise reclaim.Fail(3, "등록된 자리의 폴더가 그 워크트리인지 확인하지 못했다: %s" % found[0]["listed"])
+    return None
+
+
+def assign(root, worktree, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None) -> None:
+    """등록된 워크트리의 주인 기록을 지금 맡은 일에 맞춘다. worktree 의 표기가 등록된 것과 달라도 같은 폴더면 된다.
+
+    pid 가 None 이면 이 셸의 `CLAUDE_PID` 다. 빈 글이면 만든 세션을 모른다는 뜻이라, 맞는 기록의 번호를 건드리지 않는다.
+    맞는 기록(에픽이 같고 목적이 같거나 WHOLE_EPIC)이면 달라진 번호와 빈 tmp 만 고친다. 맞지 않으면 다시 쓰되 tmp 를 받지
+    않았으면 있던 것을 이어 적는다 — 이 워크트리보다 오래된 기록의 tmp 는 다른 담당자의 것이라 잇지 않는다. 읽거나 가리지
+    못한 기록은 그대로 둔다. 어떤 실패도 표준 오류 한 줄이다."""
+    try:
+        import reclaim   # 형제 링크
+        scan = reclaim.Scan(root)
+        w = registered(scan, worktree)
+        if w is None:
+            return _warn("own", "지금 등록된 워크트리가 아니다: %s" % worktree)
+        owner = scan.owner(w["path"])
+        if owner["state"] == "unknown" or owner["reason"]:
+            return _say("있는 주인 기록을 가리지 못해 그대로 뒀다", owner["reason"])
+        current = owner["state"] == "known"
+        if current and _same_text(owner["epic"], epic) and any(_same_text(owner["purpose"], p) for p in (purpose, WHOLE_EPIC)):
+            return _refresh(root, w, owner, pid, tmp)
+        why = _write("own", w["listed"], None, purpose, None, epic, pid, tmp or (owner["tmp"] if current else None))
+        if why is not None:
+            _warn("own", why + _left(root, w))
+    except Exception as exc:   # noqa: BLE001 — 기록 실패는 어떤 모양이어도 본 일을 막지 않는다
+        _warn("own", "%s: %s" % (type(exc).__name__, exc))
+
+
+def _same_text(a: Optional[str], b: str) -> bool:
+    """git 은 macOS 에서 받은 한글을 합쳐 적는다 — 풀어쓴 글과 견줘도 같게 본다."""
+    return a is not None and unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)
+
+
+def _left(root, w: dict) -> str:
+    """쓰지 못한 뒤 지금 있는 기록 — 거두기가 그것을 읽는다."""
+    import reclaim   # 형제 링크
+    try:
+        owner = reclaim.Scan(root).owner(w["path"])
+    except Exception:   # noqa: BLE001 — 쓰지 못한 까닭은 이미 있다
+        owner = {"state": "unknown"}
+    if owner["state"] == "unknown":
+        return " (지금 있는 기록은 확인하지 못했다)"
+    if owner["state"] == "none":
+        return " (지금은 기록이 없다)"
+    return " (지금 있는 기록: 목적 %s · 프로세스 번호 %s)" % (owner["purpose"] or "없음", owner["pid"] or "없음")
+
+
+def _refresh(root, w: dict, owner: dict, pid: Optional[str], tmp: Optional[str]) -> None:
+    """맞는 기록에서 프로세스 번호를 고치고 빈 tmp 를 채운다. 번호부터다 — 끝난 번호가 남은 기록에 지울 폴더를 더하지 않는다."""
+    import workspace   # 형제 링크
+    if pid != "":
+        now = os.environ.get(workspace.PID_ENV, "") if pid is None else pid
+        if not (now.isascii() and now.isdigit()):
+            now = ""   # 이 세션의 번호를 모른다. 옛 번호를 두면 일하는 자리가 끝난 것으로 읽히므로 비운다
+        if now != (owner["pid"] or ""):
+            rc, why = workspace.set_owner_field(w["listed"], "pid", now)
+            if rc != workspace.OK:
+                return _say("주인 기록의 프로세스 번호를 고치지 못했다", why + _left(root, w))
+    if tmp and not owner["tmp"]:
+        rc, why = workspace.set_owner_field(w["listed"], "tmp", tmp)
+        if rc != workspace.OK:
+            _say("주인 기록에 임시 폴더를 적지 못했다", why)
+    elif tmp and not _same_text(owner["tmp"], tmp):
+        _say("주인 기록에 다른 임시 폴더가 있어 받은 것을 적지 않았다", "있는 것 %s · 받은 것 %s" % (owner["tmp"], tmp))
+
+
+def record(verb: str, worktree, repo=None, purpose: Optional[str] = None, name: Optional[str] = None,
+           epic: Optional[str] = None, pid: Optional[str] = None, tmp: Optional[str] = None) -> None:
+    """own(주인 적기 — 있던 기록을 보지 않고 새로 쓴다. 칸은 workspace.own 의 것이다) 또는 disown(주인 지우기, 지운 뒤에도 레포를 찾게 repo 를 준다).
 
     disown 에 name(지우기 전에 admin_name 으로 잡아 둔 관리 이름)과 repo 가 있으면 짐작 없이 그 이름의 기록만 지운다.
     """
+    why = _write(verb, worktree, repo, purpose, name, epic, pid, tmp)
+    if why is not None:
+        _warn(verb, why)
+
+
+def _write(verb: str, worktree, repo, purpose, name, epic, pid, tmp) -> Optional[str]:
+    """record 의 일을 하고 실패한 까닭을 낸다. 됐으면 None."""
     try:
-        import workspace   # 형제 링크 — 없거나 깨졌으면 아래 except 가 경고로 접는다
+        import workspace   # 형제 링크 — 없거나 깨졌으면 아래 except 가 까닭으로 접는다
         if verb == "own":
-            rc, why = workspace.own(str(worktree), None, None, purpose)
+            rc, why = workspace.own(str(worktree), None, epic, purpose, pid, tmp)
         elif name and repo is not None:
             rc, why = workspace.disown_name(name, str(repo))
         else:
             rc, why = workspace.disown(str(worktree), repo=str(repo) if repo is not None else None)
     except Exception as exc:   # noqa: BLE001 — 기록 실패는 어떤 모양이어도 본 일을 막지 않는다
-        _warn(verb, "%s: %s" % (type(exc).__name__, exc))
-        return
-    if rc != 0:
-        _warn(verb, why)
+        return "%s: %s" % (type(exc).__name__, exc)
+    return why if rc != 0 else None
