@@ -153,7 +153,7 @@ fi
 usage_out="$(PATH="$tmp/bin:$PATH" CLAUDE_PLUGIN_ROOT="$tmp/root" \
   bash "$QG/scripts/run_codex_reviewer.sh" "$tmp/tiny.diff" "$ROOT" 2>&1)"
 usage_rc=$?
-if [ "$usage_rc" -ne 0 ] && printf '%s' "$usage_out" | grep -q 'usage'; then
+if [ "$usage_rc" -ne 0 ] && grep -q 'usage' <<< "$usage_out"; then
   ok "7 — OUTPUT_PATH 누락 시 usage + 비-0 종료 (조용한 실패 아님)"
 else
   no "7 — OUTPUT_PATH 누락 시 usage + 비-0 종료 (rc=$usage_rc out=$usage_out)"

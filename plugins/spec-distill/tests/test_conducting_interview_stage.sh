@@ -138,7 +138,7 @@ grep -qF -- '- **하나짜리 일 — 기타 칸 「/new 후」**: ' <<<"$b3_blo
 grep -qE -- '^- \*\*[①②]' <<<"$b3_block" \
   && no "AC5: B-3 에 옛 ①/② 번호 불릿이 남았다" \
   || ok "AC5: B-3 에 옛 ①/② 번호 불릿이 없다 (양성 짝: 위 두 불릿)"
-grep -F '{label:' <<<"$b2_block" | grep -qF '바로' \
+grep -qF '바로' <<< "$(grep -F '{label:' <<<"$b2_block")" \
   && no "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 남았다" \
   || ok "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 없다 (양성 짝: 위 라벨 단언)"
 grep -qF '두 줄 명령을 노출하지 *않고*' <<<"$b2_block" \
@@ -525,7 +525,7 @@ nd_line="$(awk '/^### 다음 결정$/{getline; print; exit}' <<<"$round_block")"
   || no "AC13: «다음 결정» 템플릿 줄에 OQ<n> 자리가 없다 — open_decisions 가 비고 조사 축이 조용히 공허해진다: «${nd_line}»"
 # 발급 규칙이 템플릿과 모순하지 않는다 — 새 결정은 새 번호, 이어가는 결정은 기존 번호.
 # Ruling: 옛 문장 그대로 — 「새 결정이면 새 번호」 는 문장의 다른 끝에 있고 다른 테스트가 물지 않는다
-tr '\n' ' ' < "$SKILL" | tr -s ' ' | grep -qF '새 결정이면 새 번호 — 순증, 컨텍스트 쌓기 안에서만 유일 — 이어가는 결정이면 기존 번호' \
+grep -qF '새 결정이면 새 번호 — 순증, 컨텍스트 쌓기 안에서만 유일 — 이어가는 결정이면 기존 번호' <<< "$(tr '\n' ' ' < "$SKILL" | tr -s ' ')" \
   && ok "AC13: OQ<n> 발급 — 새 결정은 새 번호 · 이어가는 결정은 기존 번호" \
   || no "AC13: OQ<n> 발급 규칙이 없거나 뒤집혔다 — 이어가는 결정에 새 번호를 주면 같은 결정이 둘로 갈린다"
 grep -qF '1회다. 기본은 질문 1개' <<<"$round_flat" \
@@ -1212,7 +1212,7 @@ for tok in 'Problem Reframe' 'Reframed Problem' '되풀이하는 것은 통과�
   grep -qF -- "$tok" "${reframe_corpus[@]}" && no "R1/I: 옛 재구성 문구 «${tok}» 잔존" || ok "R1/I: «${tok}» 없음"
 done
 # README 는 live 줄만 — `**vX.Y.Z**` 로 시작하는 연혁 줄은 그 시점의 사실이다.
-grep -vE '^\*\*v[0-9]' "$REPO_ROOT/plugins/spec-distill/README.md" | grep -qF 'Problem Reframe' \
+grep -qF 'Problem Reframe' <<< "$(grep -vE '^\*\*v[0-9]' "$REPO_ROOT/plugins/spec-distill/README.md")" \
   && no "R1/I: README live 줄에 Problem Reframe 잔존" || ok "R1/I: README live 줄에 Problem Reframe 없음"
 grep -qF 'root_problem = 사용자 원문 인용 S' <<<"$close_flat" \
   && ok "R1/I(양의 짝): 닫힘 발화 root_problem = 사용자 원문 인용 S" || no "R1/I(양의 짝): root_problem 닫힘 발화 문구 부재"
