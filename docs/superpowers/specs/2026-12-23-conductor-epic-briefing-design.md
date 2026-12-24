@@ -29,7 +29,7 @@ source_intent: docs/superpowers/intent/2026-12-23-conductor-epic-briefing-brief-
 - brainstorming 처럼 다른 곳에서 만든 skill 고치기.
 - 설계 없는 흐름의 승인 바꾸기.
 - 설계 리뷰에서 「이 에픽 다시 설계」 를 골랐을 때 다시 설명하고 멈추기. 이미 설명을 들었고 지적을 막 본 뒤라 바로 설계 대화로 간다(D1.1).
-- 지휘자를 거치지 않고 컨텍스트 쌓기에서 brainstorming 으로 바로 가는 길(`references/brief-handoff.md`) 바꾸기(작성자 제안). 사용자가 방금 그 일의 배경을 함께 정리한 뒤이고, PR #507 이 머지되면 spec 하나짜리 일도 지휘자를 거친다.
+- 지휘자를 거치지 않고 컨텍스트 쌓기에서 brainstorming 으로 바로 가는 길(`references/brief-handoff.md`) 바꾸기(작성자 제안). 사용자가 방금 그 일의 배경을 함께 정리한 뒤이다. spec 하나짜리 일은 `feature/single-spec-conductor-entry` 가 머지되면 지휘자를 거치고, 그 전까지 이 길에서는 설명이 나오지 않는다(PR #507 은 미룬 것 정하기만 담는다).
 
 **이렇게 되면 실패다**
 
