@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """gone_specs.py — 설계문서가 여럿이던 에픽에서 사라진 문서를 `finish-check` 가 알아채는지(single-spec-conductor AC12).
 
-레포 하나를 한 번 세워 나눠 쓴다. 에픽 하나가 사례 하나다 — 로드맵 `gone` 의 에픽은 모두 3 의 사유가 되어야 하고,
+레포 하나를 한 번 세워 나눠 쓴다. 에픽 하나가 사례 하나다 — 로드맵 GONE 의 에픽은 모두 3 의 사유가 되어야 하고,
 `kept` 의 에픽은 하나도 되지 않아야 한다. git 이력을 바꾸는 사례는 그 레포의 사본에서 한다.
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_gone_specs.py
 """
@@ -28,6 +28,7 @@ from conductor_branch_fixture import ENV, GIT_ENV  # noqa: E402
 ROADMAPS, SPECS = "docs/superpowers/roadmaps/", "docs/superpowers/specs/"
 RISKS = "- K1 — 위험 — 숨은 가정: 가정 — 근거 약함\n- K2 — 위험 — 실패 양식: 실패 — 근거 약함\n"
 DONE = "finish-check: DONE"
+GONE = "gone+(1)"   # 이력을 찾는 정규식에서 뜻이 있는 글자가 든 폴더 이름
 
 
 def rm(name):
@@ -65,7 +66,7 @@ class History(unittest.TestCase):
         cls.kept()
         cls.part()
         cls.publish(cls.w)
-        cls.out = {name: cls.check(cls.w, name) for name in ("gone", "kept")}
+        cls.out = {name: cls.check(cls.w, name) for name in (GONE, "kept")}
 
     # ── 레포 다루기 ──
     @staticmethod
@@ -103,7 +104,7 @@ class History(unittest.TestCase):
     def roadmap(cls, name, epics, branches=None, merged=None):
         """에픽마다 묶음 하나. 머지됨은 결정 기록의 머지 줄로 센다(PR 캐시가 없는 레포)."""
         blocks = "".join("### %s — 에픽\n- 의도: 가\n- 범위: 한다 가 / 안 한다 나\n- 의존: 없음\n- 브랜치: %s\n- 묶음: %s.md\n- 경로 예약: 없음\n\n"
-                         % (e, (branches or {}).get(e, "feature/%s-%s" % (name, e.lower())), e) for e in epics)
+                         % (e, (branches or {}).get(e, "feature/%s-%s" % (name[:4], e.lower())), e) for e in epics)
         records = "".join("- %s · 머지 · 2026-12-24 · 「%s」\n" % (e, (merged or {}).get(e, "머지")) for e in epics)
         cls.put(dict({rm(name): "---\ntype: roadmap\nsource_brief: b.md\n---\n\n# r\n\n## 에픽\n\n%s## 결정 기록\n\n%s\n## 재분해 이력\n\n- 없음\n\n"
                                 "## 위험 번호표\n\n%s" % (blocks, records, RISKS)},
@@ -128,8 +129,8 @@ class History(unittest.TestCase):
     # ── 사라진 것을 알아야 하는 사례 ──
     @classmethod
     def gone(cls):
-        cls.roadmap("gone", ["E1", "E2", "E3", "E4", "E5", "E6"])
-        of = lambda e: bundle("gone", e)  # noqa: E731
+        cls.roadmap(GONE, ["E1", "E2", "E3", "E4", "E5", "E6"])
+        of = lambda e: bundle(GONE, e)  # noqa: E731
         spec = lambda e, tail: SPECS + "gone-%s-%s.md" % (e.lower(), tail)  # noqa: E731
         broken = "| 항목 | 이유 |\n|---|---|\n| 가 | 나 |\n"
         cls.put(dict({spec(e, "a"): design(of(e), "%s 남은 일" % e) for e in ("E1", "E2", "E3", "E4", "E5", "E6")},
@@ -149,7 +150,7 @@ class History(unittest.TestCase):
 
     def reason(self, epic, out=None):
         """그 에픽을 말하는 사유 줄 하나."""
-        rc, lines = out or self.out["gone"]
+        rc, lines = out or self.out[GONE]
         self.assertEqual(rc, 3, lines)
         self.assertTrue(lines[0].startswith("finish-check: UNKNOWN "), lines)
         hits = [line for line in lines if "%s 의 설계문서" % epic in line]
