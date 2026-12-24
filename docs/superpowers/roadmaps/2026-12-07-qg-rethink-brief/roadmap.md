@@ -72,7 +72,7 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 의존: E4
 - 브랜치: feature/qg-detector-rework
 - 묶음: E5.md
-- 경로 예약: plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/agents/security-reviewer.md, plugins/quality-gates/dependencies.md, shared/deps/check_deps.py, plugins/spec-distill/skills/epic-conductor/references/qg-review.md
+- 경로 예약: 없음
 - 크기: 큼
 - 순서 이유: 교체는 재기의 결과가 있어야 설계할 수 있다. skill 크기 줄이기 로드맵의 E5 가 같은 `quality-pipeline/SKILL.md` 와 `qg-review.md` 를 먼저 나눈다
 
@@ -137,7 +137,7 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 원문:
   - 「지워」
 
-### 2026-12-24 · E5 에 skill 크기 줄이기 로드맵(2026-12-23-skill-size-compaction-brief)의 E5 를 기다린다고 적는다 — 그 로드맵에는 이 순서가 적혀 있는데 이 로드맵에는 없어, E4 가 머지된 지금 E5 를 바로 시작할 수 있는 것으로 읽혔다. 에픽 경계 · 의존 · 브랜치 · 경로 예약은 그대로
+### 2026-12-24 · E5 에 skill 크기 줄이기 로드맵(2026-12-23-skill-size-compaction-brief)의 E5 를 기다린다고 적는다 — 그 로드맵에는 이 순서가 적혀 있는데 이 로드맵에는 없어, E4 가 머지된 지금 E5 를 바로 시작할 수 있는 것으로 읽혔다. 막힌 에픽의 경로 예약은 「없음」 이 규칙이라 다섯 경로(plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/agents/security-reviewer.md, plugins/quality-gates/dependencies.md, shared/deps/check_deps.py, plugins/spec-distill/skills/epic-conductor/references/qg-review.md)를 뺐다 — 막힘이 풀리면 다시 채운다. 에픽 경계 · 의존 · 브랜치는 그대로
 - 바뀜: 바뀐 에픽 E5
 - 원문: 없음 — 2026-12-23-skill-size-compaction-brief 로드맵에 이미 적힌 순서를 이쪽에도 옮겨 적은 것이다
 

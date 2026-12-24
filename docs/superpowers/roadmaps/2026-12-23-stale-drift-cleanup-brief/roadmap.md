@@ -26,7 +26,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E2 — 첫 문서와 레포 규칙
 - 의도: 레포를 처음 읽는 사람과 모델이 README · CLAUDE.md · 규칙 문서에서 맞는 사실만 읽는다
 - 범위:
-  - 한다: README 의 플러그인 표 · 설치 주소 · 없는 폴더 고치기 · 커밋 규칙의 영어 명령형을 한국어 규칙에 맞추기 · 저술 가이드의 필수 절에서 원칙 번호 걷기 · shared/README 고치기 · 이 문서들의 문장을 보는 테스트가 원칙 번호에 기대지 않게 하기
+  - 한다: README 의 플러그인 표 · 설치 주소 · 없는 폴더 고치기 · 커밋 규칙의 영어 명령형을 한국어 규칙에 맞추기 · 저술 가이드의 필수 절에서 원칙 번호 걷기 · shared/README 고치기 · 이 문서들의 문장을 보는 테스트가 원칙 번호에 기대지 않게 하기 · 메모리의 규칙 하나를 저술 가이드로 옮기기(`records-result.md` 의 「메모리」)
   - 안 한다: 플러그인 README 둘 · project-init 줄 지우기(E3) · 끝난 설계문서
 - 의존: E1
 - 브랜치: feature/stale-first-docs
@@ -68,7 +68,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E5 — 공용 엔진과 전체 테스트 실행기
 - 의도: 두 플러그인이 함께 쓰는 리뷰 엔진 · codex 연결 · 테스트 실행기가 틀린 결과를 내지 않는다
 - 범위:
-  - 한다: 코드 블록 안의 # 을 절 끝으로 읽는 버그 · 테스트가 실제 리뷰 기록 폴더에 시험용 폴더를 남기는 것 · 테스트 0개를 성공으로 끝내는 전체 실행 · codex 오류 분류 · 로드맵마다 따로인 테스트 잠금(이슈 #321) · 원칙 번호 걷기 · 늘 통과하는 테스트
+  - 한다: 코드 블록 안의 # 을 절 끝으로 읽는 버그 · 테스트가 실제 리뷰 기록 폴더에 시험용 폴더를 남기는 것 · 테스트 0개를 성공으로 끝내는 전체 실행 · codex 오류 분류 · 로드맵마다 따로인 테스트 잠금(이슈 #321) · 원칙 번호 걷기 · 늘 통과하는 테스트 · 설계문서의 `## 미룸` 안에 붙는 참고 표(`records-result.md` 의 「새로 본 것」 — 쓰는 쪽. E7 과 함께 어느 쪽을 고칠지 정한다)
   - 안 한다: 엔진의 규칙과 상한 바꾸기 · 공용 설정(E6 · E7) · 코드 블록 판별 이슈 #468(E7)
 - 의존: E1
 - 브랜치: feature/stale-shared-engine
@@ -82,7 +82,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E6 — 앞단과 문서 리뷰 skill
 - 의도: 의도 맞추기부터 로드맵 잡기까지의 글과 스크립트가 지금 동작과 맞고, 옛 seed 길이 남지 않는다
 - 범위:
-  - 한다: 옛 seed 로 시작하는 길 끊기(거절 줄 두기 · 남길 확인 세 사례 옮긴 뒤 테스트 지우기 · 이슈 #487) · 적으라는 대로 적으면 검사가 실패하는 글 고치기 · spec-distill README 와 리뷰 프로필 고치기 · 원칙 번호 걷기 · 이슈 #488 · #490 · #480
+  - 한다: 옛 seed 로 시작하는 길 끊기(거절 줄 두기 · 남길 확인 세 사례 옮긴 뒤 테스트 지우기 · 이슈 #487) · 적으라는 대로 적으면 검사가 실패하는 글 고치기 · spec-distill README 와 리뷰 프로필 고치기 · 원칙 번호 걷기 · 이슈 #488 · #490 · #480 · 다시 본 「하지 않음」 가운데 E6 몫과 메모리의 규칙 하나 옮기기(`records-result.md` 의 「다시 본 「하지 않음」」 · 「메모리」)
   - 안 한다: 끝난 옛 brief 를 읽는 옛 이름과 기록 템플릿 지우기 · 끄기 변수 질문(E9) · skill 파일 나누기
 - 의존: E1
 - 브랜치: feature/stale-front-stage
@@ -96,7 +96,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E7 — 지휘 문서와 스크립트
 - 의도: 지휘자가 없는 명령을 권하거나 확인하지 못한 것을 사실로 말하지 않고, 남의 기록을 지우지 않는다
 - 범위:
-  - 한다: 새 형식에서만 생기는 수리 9건을 재현해 먼저 고치기 · R5 로 미뤄진 작은 수리 · 거절 글의 없는 명령 · 지우지 못한 사본 · git 오류를 다르게 읽는 것 · 잘리는 판정 줄 · 현황판의 절대경로 · 지휘 문서끼리 어긋난 곳 · 원칙 번호 걷기 · 이슈 #265 · #457 · #492 · #468
+  - 한다: 새 형식에서만 생기는 수리 9건을 재현해 먼저 고치기 · R5 로 미뤄진 작은 수리 · 거절 글의 없는 명령 · 지우지 못한 사본 · git 오류를 다르게 읽는 것 · 잘리는 판정 줄 · 현황판의 절대경로 · 지휘 문서끼리 어긋난 곳 · 원칙 번호 걷기 · 이슈 #265 · #457 · #492 · #468 · 다시 본 「하지 않음」 가운데 E7 몫과 `## 미룸` 안에 붙는 참고 표의 읽는 쪽(`records-result.md` 의 「다시 본 「하지 않음」」 · 「새로 본 것」)
   - 안 한다: 새 기능 · 옛 형식 로드맵 옮기기와 재측정(지휘 맥락 경제 R5) · team-files.md 와 conductor-dispatch.md 나누기 · Lookout 화면
 - 의존: E1
 - 브랜치: feature/stale-conducting
@@ -126,12 +126,12 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E9 — 마무리
 - 의도: 영역을 걸친 문장이 한꺼번에 맞고, 이번에 찾은 것이 하나도 처리되지 않은 채 남지 않는다
 - 범위:
-  - 한다: 끄기 변수 표를 읽지 못했을 때의 질문을 진입 skill 여덟과 그 테스트에서 한 PR 로 고치기 · 두 플러그인의 테스트가 함께 보는 README 의 원칙 번호 걷기 · 찾은 것마다 고침 · 지움 · 이유 적고 닫음이 적혔는지 세기 · 이 로드맵이 받은 이슈 닫기 · 이 레포를 workspace 뿌리로 옮기는 손일(돌고 있는 세션이 없을 때 사용자와 함께) · E8 이 열린 PR 때문에 기다리게 둔 로드맵 글 일곱 건 고치기(`records-result.md` 의 「기다림」 행)
+  - 한다: 끄기 변수 표를 읽지 못했을 때의 질문을 진입 skill 여덟과 그 테스트에서 한 PR 로 고치기 · 두 플러그인의 테스트가 함께 보는 README 의 원칙 번호 걷기 · 찾은 것마다 고침 · 지움 · 이유 적고 닫음이 적혔는지 세기 · 이 로드맵이 받은 이슈 닫기 · 다시 본 「하지 않음」 가운데 E9 몫(`records-result.md`) · 이 레포를 workspace 뿌리로 옮기는 손일(돌고 있는 세션이 없을 때 사용자와 함께) · E8 이 열린 PR 때문에 기다리게 둔 화면 글 로드맵의 글 다섯 건 고치기(`records-result.md` 의 「기다림」 행)
   - 안 한다: 새로 찾기 · 새 검사 만들기
 - 의존: E2, E3, E4, E5, E6, E7, E8
 - 브랜치: feature/stale-closing
 - 묶음: E9.md
-- 경로 예약: plugins/quality-gates/skills/artifact-critique/SKILL.md, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/spec-distill/README.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/tests/test_roadmap_status.sh, shared/entry/entry_preflight.py, shared/tests/test_switch_tables.sh, shared/tests/test_writer_trust_notice.sh
+- 경로 예약: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md, plugins/quality-gates/skills/artifact-critique/SKILL.md, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/spec-distill/README.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/tests/test_roadmap_status.sh, shared/entry/entry_preflight.py, shared/tests/test_switch_tables.sh, shared/tests/test_writer_trust_notice.sh
 - 크기: 발견 2건(중복 포함) — 피해 높음 0 · 중간 1
 - 병렬: 없음(순서 마지막)
 - 순서 이유: 여러 영역의 파일을 함께 고친다
@@ -155,8 +155,8 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 - 원문:
   - 「승인」
 
-### 2026-12-24 · E1 의 경로 예약을 승인된 설계에 맞추고, E8 에서 받은 답을 더한다 — E9 가 정비 끝에 레포를 workspace 뿌리로 옮기는 손일과, E8 이 열린 PR 때문에 기다리게 둔 일곱 건을 맡는다. E8 의 경로 예약에 qg 설계문서 하나를 더한다. 다시 연 「하지 않음」 항목의 처분은 `records-result.md` 의 「다시 본 「하지 않음」」 표에 있고, E6 · E7 · E9 가 설계할 때 함께 읽는다. 에픽 경계 · 의존 · 브랜치는 그대로
-- 바뀜: 바뀐 에픽 E1 · E8 · E9 「정비가 끝난 뒤」
+### 2026-12-24 · E1 의 경로 예약을 승인된 설계에 맞추고, E8 에서 받은 답을 더한다 — E9 가 정비 끝에 레포를 workspace 뿌리로 옮기는 손일과, E8 이 열린 PR 때문에 기다리게 둔 다섯 건을 맡고, 그 파일을 예약에 더한다. E8 의 경로 예약에 qg 설계문서 하나를 더한다. 다시 연 「하지 않음」 항목의 처분과 새로 본 문제, 메모리에서 옮길 규칙은 `records-result.md` 에 있고, 받는 E2 · E5 · E6 · E7 · E9 의 범위에 그 절 이름을 적는다. 에픽 경계 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E1 · E2 · E5 · E6 · E7 · E8 · E9 「정비가 끝난 뒤」
 - 원문:
   - 「정비가 끝난 뒤」
   - 「아홉을 지운다」
