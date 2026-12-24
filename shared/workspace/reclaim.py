@@ -234,11 +234,12 @@ class Scan:
         """이 읽음 뒤에 없어진 워크트리를 목록에서 뺀다."""
         self.items = [w for w in self.items if w["path"] not in paths]
 
-    def fresh(self, same_sessions: bool = False) -> "Scan":
-        """지금 다시 읽은 것. 남은 시간은 이어받는다. same_sessions 면 앞에서 읽은 세션도 이어받는다."""
+    def fresh(self, with_sessions: bool = False) -> "Scan":
+        """지금 다시 읽은 것. 남은 시간은 이어받는다. with_sessions 면 세션부터 읽는다 — 오래 걸리는 것을 먼저 읽어 두어야 기록을
+        읽고 지우기까지가 짧다."""
+        sessions = self._read_sessions() if with_sessions else None
         now = Scan(self.root, self.left())
-        if same_sessions:
-            now._sessions = self._sessions
+        now._sessions = sessions
         return now
 
     def git(self, cwd, *args):
@@ -400,6 +401,11 @@ def _there(path) -> bool:
     except (FileNotFoundError, NotADirectoryError):
         return False
     return True
+
+
+def _purpose(record: dict) -> str:
+    """알릴 글에 싣는 목적 칸 — 기록의 값은 검사하지 않은 글자라 한 줄로 접는다."""
+    return workspace._one_line(record.get("purpose") or "") or "빈 칸"
 
 
 def _creator_pids(lock_pid: Optional[int], recorded: Optional[str]) -> List[int]:
@@ -645,7 +651,7 @@ def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = F
     if reasons:
         return reasons
     if not reported and owner["purpose"] != QG_WORK:
-        return ["qg 담당자의 것이 아니다(목적: %s)" % (owner["purpose"] or "빈 칸")]
+        return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(owner)]
     own = "worktree-" + os.path.basename(path)   # Claude Code 가 이 워크트리에 만든 브랜치
     lock_pid, reasons = _lock_lines(w)
     if not reported:
@@ -743,7 +749,7 @@ def copy_reasons(scan: Scan, w: dict, reported: bool = False, quick: bool = Fals
     if reasons:
         return reasons
     if owner["purpose"] not in COPY_WORK:
-        return ["qg 사본이 아니다(목적: %s)" % (owner["purpose"] or "빈 칸")]
+        return ["qg 사본이 아니다(목적: %s)" % _purpose(owner)]
     lock_pid, reasons = _lock_lines(w)
     if not reported:
         reasons += _creator_lines(lock_pid, owner["pid"])
@@ -840,20 +846,46 @@ class Log:
         self.kept.setdefault(why, []).append(what)
 
     def lines(self) -> List[str]:
-        """한 줄씩. 까닭이 같은 남김은 한 줄로 묶는다."""
-        return self.did + ["남김%s — %s: %s" % (" %d개" % len(items) if len(items) > 1 else "", why, ", ".join(items))
-                           for why, items in self.kept.items()]
+        """한 줄씩. 까닭이 같은 남김은 한 줄로 묶는다. 경로와 기록의 값에 줄바꿈이 들어 있어도 하지 않은 일이 한 줄로 서지 않게
+        줄마다 접는다."""
+        kept = ["남김%s — %s: %s" % (" %d개" % len(items) if len(items) > 1 else "", why, ", ".join(items))
+                for why, items in self.kept.items()]
+        return [workspace._one_line(line) for line in self.did + kept]
+
+
+def _gone(scan: Scan, path: str) -> bool:
+    """워크트리의 폴더도 등록도 없나. 확인하지 못하면 거짓."""
+    return not os.path.lexists(path) and _what_is_left(scan, path, False) is None
 
 
 def _take(scan: Scan, w: dict, log: Log, reported: bool = False, abandon: bool = False,
           with_tmp: bool = True) -> List[str]:
-    """지우기 직전에 다시 읽고 다시 판정한 뒤 안쪽 워크트리부터 지우고, 짝 임시 폴더와 주인 기록까지 거둔다. 한 일은 log 에
-    적고, 워크트리가 남은 까닭들을 낸다 — 비어 있으면 워크트리는 없다(다른 쪽이 먼저 지웠어도). 안쪽 하나라도 지우지 못하면
-    거기서 멈춘다. 끝까지 지우지 못했으면 주인 기록을 남긴다 — 등록이 없어진 폴더를 다음에 찾을 실마리다."""
+    """워크트리를 짝 임시 폴더 · 주인 기록과 함께 거둔다. 한 일은 log 에 적고, 워크트리가 남은 까닭들을 낸다 — 비어 있으면
+    워크트리는 없다. 다른 쪽이 먼저, 또는 도중에 지웠으면 남은 것이 아니므로 짝과 기록만 거둔다."""
+    try:
+        reasons = _take_standing(scan, w, log, reported, abandon, with_tmp)
+    except (Fail, OSError):   # 보던 폴더가 도중에 없어져도 난다
+        if not _gone(scan, w["path"]):
+            raise
+        reasons = ["다른 쪽이 지웠다"]
+    if not reasons or not _gone(scan, w["path"]):
+        return reasons
+    now, name = scan.fresh(), scan.name(w["path"])
+    record = (now.records or {}).get(name) or (scan.records or {}).get(name)
+    if record is not None:
+        _finish(now, name, record, log, reported=reported, with_tmp=with_tmp)
+    return []
+
+
+def _take_standing(scan: Scan, w: dict, log: Log, reported: bool, abandon: bool, with_tmp: bool) -> List[str]:
+    """지우기 직전에 다시 읽고 다시 판정한 뒤 안쪽 워크트리부터 지우고, 짝 임시 폴더와 주인 기록까지 거둔다. 지우지 못한 까닭들을
+    낸다 — 다른 쪽이 먼저 지운 것도 까닭으로 나오고, 부르는 `_take` 가 가린다. 안쪽 하나라도 지우지 못하면 거기서 멈춘다.
+    끝까지 지우지 못했으면 주인 기록을 남긴다 — 등록이 없어진 폴더를 다음에 찾을 실마리다."""
     now = scan.fresh()
     cur = _find(now.items, w["path"])
     if cur is None:
-        return _gone_before(now, scan.name(w["path"]), w["path"], log, reported, with_tmp)
+        log.names.add(scan.name(w["path"]))
+        return ["git 등록은 없어지고 폴더만 남았다"]
     path = cur["path"]
     reasons = _reasons(now, cur, reported, abandon)
     if reasons:
@@ -882,23 +914,12 @@ def _take(scan: Scan, w: dict, log: Log, reported: bool = False, abandon: bool =
         cut, rc, err = True, exc.rc, "%s, 일부만 지워졌을 수 있다" % exc
     left = _what_is_left(now, path, cur["locked"] is not None) if rc else None
     if rc and left is None and not cut:
-        return _gone_before(now, name, path, log, reported, with_tmp)
+        return ["다른 쪽이 먼저 지웠다"]
     if left is not None:
         return ["끝까지 지우지 못했다(%s) — %s" % (workspace._one_line(err), left)]
     log.gone.add(w["path"])   # 부른 쪽이 아는 표기로
     log.did.append("지움 — %s" % w["path"])
-    _finish(now, name, log, w["path"], with_tmp=with_tmp)
-    return []
-
-
-def _gone_before(scan: Scan, name: Optional[str], path: str, log: Log, reported: bool, with_tmp: bool) -> List[str]:
-    """다른 쪽이 먼저 지운 워크트리 — 남은 짝과 기록만 거둔다. 등록만 없어지고 폴더가 있으면 그 까닭을 낸다."""
-    if name is not None:
-        log.names.add(name)
-    if _there(path):
-        return ["git 등록은 없어지고 폴더만 남았다"]
-    if name is not None and name in (scan.records or ()):
-        _finish(scan, name, log, reported=reported, with_tmp=with_tmp)
+    _finish(now, name, now.records[name], log, w["path"], with_tmp=with_tmp)
     return []
 
 
@@ -950,7 +971,7 @@ def _tmp_lines(scan: Scan, name: str, tmp: str) -> List[str]:
 def tmp_reason(scan: Scan, name: str, tmp: str) -> Optional[str]:
     """주인 기록 name 의 짝 임시 폴더 tmp 를 남기는 까닭. None 이면 지워도 된다. 워크트리와 만든 세션은 보지 않는다 — 부르는
     쪽이 본다. 자리와 링크에 더해, 다른 주인 기록 · 보이는 세션 · 등록된 워크트리가 그 안을 가리키지 않아야 한다."""
-    return " · ".join(_look(("폴더를", lambda: _tmp_lines(scan, name, tmp)))) or None
+    return workspace._one_line(" · ".join(_look(("폴더를", lambda: _tmp_lines(scan, name, tmp))))) or None
 
 
 def _remove_tmp(scan: Scan, name: str, tmp: str) -> Optional[str]:
@@ -978,20 +999,17 @@ def _missing(path: str) -> bool:
     return True
 
 
-def _pair_lines(scan: Scan, name: str, record: dict, by_record: bool, with_tmp: bool) -> Optional[List[str]]:
-    """짝 임시 폴더를 남기는 까닭들. 비어 있으면 지워도 되고, None 이면 짝이 없다. by_record(판정한 워크트리도 받은 보고도 없다)면
-    qg 담당자의 것이고 만든 세션이 끝났는지를 기록으로 본다."""
-    tmp = record.get("tmp")
-    if not tmp or (os.path.isabs(tmp) and _missing(tmp)):
-        return None
+def _pair_lines(scan: Scan, name: str, record: dict, by_record: bool, with_tmp: bool) -> List[str]:
+    """있는 짝 임시 폴더를 남기는 까닭들. 비어 있으면 지워도 된다. by_record(판정한 워크트리도 받은 보고도 없다)면 qg 담당자의
+    것이고 만든 세션이 끝났는지를 기록으로 본다."""
     if not with_tmp:
         return ["워크트리와 함께 지우지 않기로 했다"]
     lines = []
     if by_record:
         if record.get("purpose") != QG_WORK:
-            return ["qg 담당자의 것이 아니다(목적: %s)" % (record.get("purpose") or "빈 칸")]
+            return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(record)]
         lines = _creator_lines(None, record.get("pid"))
-    why = tmp_reason(scan, name, tmp)
+    why = tmp_reason(scan, name, record["tmp"])
     return lines + ([why] if why else [])
 
 
@@ -1002,43 +1020,62 @@ def _registered(scan: Scan, name: str) -> bool:
     return _there(os.path.join(scan.common, "worktrees", name))
 
 
-def _record_moved(scan: Scan, name: str, record: dict) -> Optional[str]:
-    """판정한 뒤에 그 이름이 다시 등록됐거나 주인 기록이 달라졌나 — 기록을 지금 다시 읽는다."""
+def _record_now(scan: Scan, name: str, record: dict) -> Tuple[bool, str]:
+    """(주인 기록이 판정한 그대로 있나, 남기는 까닭) — 기록을 지금 다시 읽는다. (거짓, "") 이면 다른 쪽이 먼저 거둔 것이다."""
     rc, records, why = workspace._owner_records(scan.common)
     if rc != workspace.OK:
-        return "주인 기록을 다시 읽지 못했다(%s)" % why
-    if records.get(name) != record:
-        return "판정하는 사이 주인 기록이 바뀌었다"
-    return "판정하는 사이 같은 이름의 워크트리가 다시 등록됐다" if _registered(scan, name) else None
+        return False, "주인 기록을 다시 읽지 못했다(%s)" % why
+    if _registered(scan, name):
+        return False, "판정하는 사이 같은 이름의 워크트리가 다시 등록됐다"
+    if name not in records:
+        return False, ""
+    return (True, "") if records[name] == record else (False, "판정하는 사이 주인 기록이 바뀌었다")
 
 
 def _left_lines(scan: Scan, name: str) -> List[str]:
-    """등록된 워크트리들의 하니스 워크트리 폴더 바로 아래에 그 이름의 등록되지 않은 폴더가 있나 — git 이 지우다 만 것이다."""
-    spots = [os.path.join(w["path"], repo_defaults.WORKTREE_HOME, name) for w in scan.items]
+    """등록된 워크트리들의 하니스 워크트리 폴더 바로 아래에 그 이름의 등록되지 않은 폴더가 있나 — git 이 지우다 만 것이다. git 은
+    겹친 이름에 숫자를 붙여 등록하므로 끝의 숫자를 뗀 이름의 폴더도 본다."""
+    folders = [name[:n] for n in range(len(name), 0, -1) if workspace._is_candidate(name, name[:n])]
+    spots = [os.path.join(w["path"], repo_defaults.WORKTREE_HOME, folder) for w in scan.items for folder in folders]
     return ["git 등록 없이 폴더만 남아 있다(%s)" % at for at in spots
             if _there(at) and not any(_same_folder(at, w["path"]) for w in scan.items)]
 
 
 def _clear_pair(scan: Scan, name: str, record: dict, log: Log, by_record: bool, with_tmp: bool,
                 dry_run: bool) -> List[str]:
-    """짝 임시 폴더를 지운다. 남기는 까닭들을 낸다 — 짝이 없어도 비어 있다. 지우기 앞에서 모두 다시 읽고 다시 본다."""
-    lines = _pair_lines(scan, name, record, by_record, with_tmp)
-    if lines is None or lines:
-        return lines or []
-    if not dry_run:
-        last = scan.fresh(same_sessions=True)
-        why = _record_moved(last, name, record) or _remove_tmp(last, name, record["tmp"])
-        if why:
-            return [why]
-    log.did.append("%s — 임시 폴더 %s" % ("지울 것" if dry_run else "지움", record["tmp"]))
+    """짝 임시 폴더를 지운다. 남기는 까닭들을 낸다 — 짝이 없어도 비어 있다. 까닭이 있어도 그 폴더가 이미 없으면 다른 쪽이 먼저
+    지운 것이라 남긴 것이 아니다."""
+    tmp = record.get("tmp")
+    def gone():
+        return os.path.isabs(tmp) and _missing(tmp)
+    if not tmp or gone():
+        return []
+    why = _pair_lines(scan, name, record, by_record, with_tmp)
+    if not why and not dry_run:
+        why = _remove_judged(scan, name, record)
+    if why:
+        return [] if gone() else why
+    log.did.append("%s — 임시 폴더 %s" % ("지울 것" if dry_run else "지움", tmp))
     return []
+
+
+def _remove_judged(scan: Scan, name: str, record: dict) -> List[str]:
+    """판정을 마친 짝을, 세션 · 기록 · 워크트리를 다시 읽고 다시 본 뒤 지운다. 지우지 못한 까닭을 낸다."""
+    last = scan.fresh(with_sessions=True)
+    same, why = _record_now(last, name, record)
+    if not same:
+        return [why or "주인 기록이 먼저 없어져 이 폴더를 가리키는 것이 없다"]
+    if last.left() <= 0:
+        return ["정리에 쓸 시간이 다해 지우지 않았다"]
+    why = _remove_tmp(last, name, record["tmp"])
+    return [why] if why else []
 
 
 def _clear_record(scan: Scan, name: str, record: dict, log: Log, alone: bool, dry_run: bool) -> List[str]:
     if not dry_run:
-        why = _record_moved(scan, name, record)
-        if why:
-            return [why]
+        same, why = _record_now(scan, name, record)
+        if not same:
+            return [why] if why else []
         rc, why = workspace.disown_name(name, scan.main)
         if rc != workspace.OK:
             return [why]
@@ -1047,13 +1084,13 @@ def _clear_record(scan: Scan, name: str, record: dict, log: Log, alone: bool, dr
     return []
 
 
-def _finish(scan: Scan, name: str, log: Log, path: Optional[str] = None, reported: bool = False, with_tmp: bool = True,
-            dry_run: bool = False) -> None:
+def _finish(scan: Scan, name: str, record: dict, log: Log, path: Optional[str] = None, reported: bool = False,
+            with_tmp: bool = True, dry_run: bool = False) -> None:
     """워크트리가 없어진 뒤 짝 임시 폴더, 주인 기록의 차례로 거둔다. 앞의 것이 남으면 기록도 남긴다 — 그것을 가리키는 하나뿐인
     실마리다. path 는 방금 지운 워크트리의 자리이고, None 이면 워크트리가 먼저 사라진 것이다. scan 은 그것을 판정할 때 읽은
     것이다."""
     log.names.add(name)
-    record, alone = scan.records[name], path is None
+    alone = path is None
     label = "워크트리가 없는 주인 기록" if alone else "워크트리는 지웠고 주인 기록은 남았다"
     for about, what, step in (
             (label, name, lambda: _left_lines(scan, name)),
@@ -1089,8 +1126,8 @@ def _finish_leftovers(scan: Scan, log: Log, dry_run: bool) -> None:
             now = now or scan.fresh()
             if now.records is None:
                 log.keep("주인 기록을 다시 읽지 못했다(%s)" % now._records_why, name)
-            elif name in now.records:
-                _finish(now, name, log, dry_run=dry_run)
+            else:
+                _finish(now, name, now.records.get(name, scan.records[name]), log, dry_run=dry_run)
         except Exception as exc:   # 하나의 실패가 나머지와 부르는 쪽을 막지 않는다
             log.keep("워크트리가 없는 주인 기록: 오류가 나 멈췄다(%s: %s)" % (type(exc).__name__, exc), name)
 
@@ -1106,7 +1143,8 @@ def _plan(scan: Scan, w: dict, log: Log) -> None:
         if path not in log.gone:
             log.gone.add(path)
             log.did.append("지울 것 — %s" % path)
-            _finish(scan, scan.name(path), log, path, dry_run=True)
+            name = scan.name(path)
+            _finish(scan, name, scan.records[name], log, path, dry_run=True)
 
 
 def _take_or_say(scan: Scan, w: dict, log: Log, **options) -> bool:
@@ -1141,7 +1179,7 @@ def sweep(root, dry_run: bool = False, budget_s: float = BUDGET_S) -> List[str]:
                 _plan(scan, w, log)
         except Exception as exc:
             reasons = ["오류가 나 멈췄다(%s: %s)" % (type(exc).__name__, exc)]
-        if reasons:
+        if reasons and not _gone(scan, w["path"]):   # 판정하는 사이 다른 쪽이 지웠으면 남은 것이 아니다
             log.keep(" · ".join(reasons), w["path"])
         elif not dry_run:
             _take_or_say(scan, w, log)
@@ -1163,7 +1201,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         lines = sweep(a.repo, a.dry_run)
     except Exception as exc:   # 워크트리 하나의 실패는 sweep 이 까닭으로 낸다 — 여기 오는 것은 레포를 읽지 못한 것이다
         why = str(exc) if isinstance(exc, Fail) else "레포를 읽지 못했다(%s: %s)" % (type(exc).__name__, exc)
-        print("거두지 않았다 — %s" % why, file=sys.stderr)
+        print("거두지 않았다 — %s" % workspace._one_line(why), file=sys.stderr)
         return 4
     print("\n".join(lines))
     return 0
