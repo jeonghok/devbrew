@@ -83,11 +83,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 
 ### E10 — 문서 리뷰와 로드맵 skill 의 화면 글 지시 걷기
 - 의도: 문서 리뷰 엔진과 spec-review · 로드맵 skill 이 질문과 게이트 글의 글자와 모양을 정하지 않게 한다
-- 범위: 한다: spec-review · roadmap-draft · roadmap-status skill 과 문서 리뷰 엔진(shared/docreview)의 문서 · 스크립트에서 E4 가 걷고 남은 화면 글 지시(엔진이 낸 글자를 질문에 그대로 싣는 규칙 · 내부 이름을 사람 말로 바꾸는 표 · 질문 글의 길이 재기와 줄이는 규칙 · 실패 때 내는 고정 문장)를 걷기 — 무엇을 언제 묻고 알리는지는 남기고 글자만 뗀다, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(리뷰어에게 지적을 쉬운 말로 쓰게 하는 문장 · 모델이 앞 출력의 글자를 다시 읽어 갈래를 가르는 줄 · 테스트 안내 문서의 「글을 무는 확인」 규칙 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
-- 의존: E3, E4
+- 범위: 한다: spec-review · roadmap-draft · roadmap-status skill 과 문서 리뷰 엔진(shared/docreview)의 문서 · 스크립트에서 E4 가 걷고 남은 화면 글 지시(엔진이 낸 글자를 질문에 그대로 싣는 규칙 · 내부 이름을 사람 말로 바꾸는 표 · 질문 글의 길이 재기와 줄이는 규칙 · 실패 때 내는 고정 문장)를 걷기 — 무엇을 언제 묻고 알리는지는 남기고 글자만 뗀다, reviewing-brief 와 context-build skill 에서 엔진의 질문 재료에 기대던 구절도 함께 고치기, 남길 것의 기준(보안과 동의에 닿는 질문 · 스크립트가 글자로 읽는 이름과 줄 · 실패와 경고를 빠뜨리지 않는 것 · 무엇을 언제 묻고 알리는지)을 설계에 적고 자리마다 가르기, 조사에서 가르지 못한 자리(리뷰어에게 지적을 쉬운 말로 쓰게 하는 문장 · 모델이 앞 출력의 글자를 다시 읽어 갈래를 가르는 줄 · 테스트 안내 문서의 「글을 무는 확인」 규칙 등)는 실제 문장을 보이고 사용자가 정하기, 걷는 문장을 글자로 무는 테스트는 표를 보여 승인받고 정리하기, 리뷰어 역할 파일의 문장은 따로 갈라 승인받고 보안 리뷰 거치기 / 안 한다: 걷어낸 자리에 새 문장 · 틀 · 검사를 넣기, 스크립트가 글자로 읽는 이름과 줄 바꾸기, 동작(무엇을 언제 하는가) 바꾸기
+- 의존: E3, E4, E9
 - 브랜치: feature/docreview-text-strip
 - 묶음: E10.md
-- 경로 예약: plugins/spec-distill/skills/spec-review/, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/skills/roadmap-status/, shared/docreview/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/quality-gates/scripts/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, shared/tests/, docs/testing.md, docs/removed-tests.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
+- 경로 예약: plugins/spec-distill/skills/spec-review/, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/skills/roadmap-status/, plugins/spec-distill/skills/reviewing-brief/, plugins/spec-distill/skills/context-build/, shared/docreview/, plugins/spec-distill/references/, plugins/spec-distill/agents/, plugins/spec-distill/scripts/, plugins/quality-gates/scripts/, plugins/spec-distill/tests/, plugins/quality-gates/tests/, shared/tests/, docs/testing.md, docs/removed-tests.md, plugins/spec-distill/README.md, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/.claude-plugin/plugin.json, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/.claude-plugin/plugin.json
 
 ### E11 — quality-gates 의 화면 글 지시 걷기
 - 의도: quality-gates 가 판정 보고 · 질문 · 알림의 글자와 모양을 정하지 않게 한다
@@ -159,6 +159,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 바뀜: 바뀐 에픽 E11 「뺀다 (권장)」
 - 원문:
   - 「뺀다 (권장)」
+
+### 2026-12-24 · E10 이 E9 의 뒤에 가게 하고, 엔진의 질문 재료에 기대던 reviewing-brief · context-build 의 구절과 README 를 범위와 경로 예약에 더한다
+- 바뀜: 바뀐 에픽 E10 「승인 — 계획 담당자에게」
+- 원문:
+  - 「승인 — 계획 담당자에게」
 
 ## 위험 번호표
 
