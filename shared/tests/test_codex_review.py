@@ -595,11 +595,12 @@ class Start(StartBase):
 
     def test_a_copy_cut_off_halfway_is_cleaned_up(self):
         # 파일을 풀다가 멈추는 레포 — 제한 시간에 걸려 끊긴 `git worktree add` 는 복사본과 잠긴 등록을 남긴다
+        # 20초는 COMMAND_TIMEOUT 보다 짧다 — COPY_TIMEOUT 을 쓰지 않으면 끊기지 않고 떠서 붉어진다
         note = self.top / "smudged"
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.repo)]
         self.put(self.repo / ".gitattributes", "z.txt filter=slow\n")
         self.put(self.repo / "z.txt", "z")
-        for words in (["add", "-A"], ["commit", "-qm", "z"], ["config", "filter.slow.smudge", "touch '%s'; sleep 60" % note]):
+        for words in (["add", "-A"], ["commit", "-qm", "z"], ["config", "filter.slow.smudge", "touch '%s'; sleep 20" % note]):
             subprocess.run(git + words, check=True)
         self.put(self.out, self.STALE)
         with mock.patch.object(self.cr, "COPY_TIMEOUT", 3):
