@@ -344,6 +344,10 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
     assert_not_contains "$RSL" 'SDD 의 마지막 전체 리뷰' "AC42: 다음 단계 줄이 SDD 로 고정하지 않는다(양성 짝: 위 줄)"
     USED='설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다.'
     assert_contains "$RSL" "$USED" "있는 것 먼저: 승인 게이트 다음 단계 줄의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다(같은 글자: test_end_gates.sh)"
+    # 깨지면: 계획 · 구현 담당자가 미룸 표의 받는 곳 칸에 구현 대조와 리더가 읽지 못하는 글을 적는다
+    for n in '같은 로드맵의 에픽 번호' '정하지 못했으면 없음' '로드맵이 없으면 GitHub 이슈 번호(#123 꼴)만'; do
+      assert_contains "$RSL" "$n" "spec-review 다음 단계 줄: 받는 곳 칸에 적는 값 — $n"
+    done
     assert_eq "$(lead_only "$RSL")" "ok" "spec-review 다음 단계 줄의 꺾쇠 자리표는 <spec_path> 뿐이다"
   fi
   STOP="$(printf '%s\n' "$GATE" | awk '/^- \*\*명령 노출 뒤 조기 진행 금지 — 「\/new 후」 의 정지 요건\*\*/{f=1;print;next} f&&/^- /{f=0} f' | tr '\n' ' ' | tr -s ' ')"

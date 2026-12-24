@@ -1,0 +1,852 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""single_roadmap.py — 에픽 하나짜리 로드맵(하나짜리 로드맵 설계 AC1 · AC2 · AC5 · AC6 · AC7 · AC16).
+
+Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_single_roadmap.py
+"""
+from __future__ import annotations
+
+import json
+import os
+import resource
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import test_roadmap_write_check as F  # noqa: E402 — brief · audit 견본
+from conductor_branch_fixture import init_bare  # noqa: E402
+
+SR = F.SCRIPTS / "single_roadmap.py"
+INTENT = "docs/superpowers/intent/"
+ROADMAPS = "docs/superpowers/roadmaps/"
+RM = ROADMAPS + "2026-01-02-topic/roadmap.md"
+BRIEF_BYTES = F.brief().encode("utf-8")
+STATE = "---\ntype: context-state\n---\n\n# 상태\n\n## 메모\n\n앞 단계의 글\n"
+ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+
+
+def git(cwd, *args):
+    """임시 레포에서 git 을 돌리고 표준 출력을 돌려준다."""
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=str(cwd),
+                          env=ENV, capture_output=True, encoding="utf-8", check=True).stdout
+
+
+def run(root, *args, env=ENV):
+    return subprocess.run([sys.executable, str(SR), "--root", str(root), *args], cwd=str(root),
+                          capture_output=True, encoding="utf-8", env=env)
+
+
+class Make(unittest.TestCase):
+    SAY = ("--name", "한 에픽", "--intent", "뜻", "--scope", "한다 x / 안 한다 y")
+    SPEC = "docs/superpowers/specs/s-design.md"
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.root = Path(os.path.realpath(tmp.name)) / "repo"
+        subprocess.run(["git", "init", "-q", "-b", "feature/topic", str(cls.root)], check=True, env=ENV)
+
+    def setUp(self):
+        # 레포는 한 번 세우고 문서 폴더만 새로 쓴다.
+        shutil.rmtree(str(self.root / "docs"), ignore_errors=True)
+        self.place("2026-01-02-topic-context")
+
+    def place(self, stem):
+        folder = self.root / INTENT
+        folder.mkdir(parents=True, exist_ok=True)
+        self.brief = folder / (stem + ".md")
+        self.state = folder / (stem + ".state.md")
+        self.brief.write_bytes(BRIEF_BYTES)
+        (folder / (stem + ".audit.md")).write_text(F.AUDIT, encoding="utf-8")
+        self.state.write_text(STATE, encoding="utf-8")
+
+    def make(self, *extra):
+        cmd = [sys.executable, str(SR), "--root", str(self.root), "make", "--brief", str(self.brief),
+               "--approval", "확정하고 이어서 리더 — 로드맵 PR 머지까지", "--date", "2026-01-03"] + list(extra)
+        p = subprocess.run(cmd, capture_output=True, encoding="utf-8", env=ENV)
+        self.err = p.stderr
+        return p.returncode, p.stdout
+
+    def status(self, roadmap):
+        p = subprocess.run([sys.executable, str(F.RS), "--roadmap-file", roadmap, "--json"],
+                           cwd=str(self.root), capture_output=True, encoding="utf-8", env=ENV)
+        return json.loads(p.stdout)
+
+    def block(self):
+        text = (self.root / RM).read_text(encoding="utf-8")
+        return text.split("### E1 — ", 1)[1].split("\n## ", 1)[0].splitlines()
+
+    def refused(self, *extra, rc=1):
+        """만들지 않았고 상태 파일도 로드맵 폴더도 부르기 전 그대로다. 사유를 돌려준다."""
+        before = F.digest(self.root / "docs")
+        got, out = self.make(*self.SAY, *extra)
+        self.assertEqual(got, rc, out + self.err)
+        self.assertEqual(out[:len("single-roadmap: REFUSED ")], "single-roadmap: REFUSED ", self.err)
+        self.assertEqual(len(out.splitlines()), 1, out)
+        self.assertEqual(F.digest(self.root / "docs"), before)
+        return out
+
+    def test_bundle_kind_from_a_single_brief(self):
+        rc, out = self.make(*self.SAY)
+        self.assertEqual((rc, out.splitlines()[:1]), (0, ["single-roadmap: CREATED " + RM]), out + self.err)
+        rep = self.status(RM)
+        self.assertEqual([b["id"] for b in rep["blocks"]], ["E1"])
+        self.assertEqual((rep["unassigned"], rep["orphans"], rep["format_errors"]), ([], [], []))
+        self.assertEqual(rep["blocks"][0]["branch"], "feature/topic-e1")
+        self.assertTrue((self.root / RM).parent.joinpath("E1.md").is_file())
+        self.assertEqual(self.brief.read_bytes(), BRIEF_BYTES)      # brief 를 고치지 않는다
+        self.assertIn(F.W.RISK_ORDER_NOTICE, out)   # 생성기의 알림을 삼키지 않는다
+
+    def test_branch_kind_points_at_the_spec(self):
+        # 설계문서는 작업 브랜치에만 있다 — 이 worktree 에 없어도 만든다.
+        self.on_branch("feature/work", self.SPEC)
+        rc, out = self.make(*self.SAY, "--spec", self.SPEC, "--branch", "feature/work")
+        self.assertEqual(rc, 0, out + self.err)
+        self.assertIn("- spec: " + self.SPEC, self.block())
+        self.assertIn("기본 브랜치인지 확인하지 못했다", self.err)   # origin 이 없는 레포 — 모른다고 막지 않고 그 사실을 말한다
+        self.assertEqual(self.status(RM)["blocks"][0]["branch"], "feature/work")
+        self.assertFalse((self.root / RM).parent.joinpath("E1.md").exists())
+
+    def on_branch(self, branch, path):
+        """그 파일 하나를 담은 커밋으로 로컬 브랜치를 만든다. 작업 트리는 건드리지 않는다."""
+        blob = git(self.root, "hash-object", "-t", "blob", "-w", "/dev/null").strip()
+        index = dict(ENV, GIT_INDEX_FILE=str(self.root.parent / "index"))
+        for args in (("read-tree", "--empty"), ("update-index", "--add", "--cacheinfo", "100644,%s,%s" % (blob, path))):
+            subprocess.run(["git", *args], cwd=str(self.root), env=index, check=True)
+        tree = subprocess.run(["git", "write-tree"], cwd=str(self.root), env=index, check=True, capture_output=True,
+                              encoding="utf-8").stdout.strip()
+        git(self.root, "update-ref", "refs/heads/" + branch, git(self.root, "commit-tree", "-m", "x", tree).strip())
+        self.addCleanup(git, self.root, "update-ref", "-d", "refs/heads/" + branch)
+
+    def test_a_spec_that_is_not_on_the_branch_is_refused(self):
+        # 깨지면: 로드맵이 설계문서가 없는 브랜치를 가리켜, 리더가 승인된 설계를 보지 못하고 처음부터 다시 설계한다
+        self.on_branch("feature/other", "docs/superpowers/specs/t-design.md")
+        out = self.refused("--spec", self.SPEC, "--branch", "feature/other")
+        self.assertEqual(("feature/other" in out, self.SPEC in out), (True, True), out)
+        self.assertIn("feature/none", self.refused("--spec", self.SPEC, "--branch", "feature/none", rc=3))
+
+    def test_path_names_where_make_puts_the_roadmap(self):
+        got = run(self.root, "path", "--brief", str(self.brief))
+        self.assertEqual((got.returncode, got.stdout, got.stderr), (0, "roadmap-path: NAMED %s\n" % RM, ""))
+        self.brief.write_bytes(BRIEF_BYTES + "\n## 7. Next Action\n\n분해됨 — \n".encode("utf-8"))   # 경로가 빈 줄도 나눈 일이다
+        got = run(self.root, "path", "--brief", str(self.brief))
+        self.assertEqual((got.returncode, got.stdout), (1, "roadmap-path: SPLIT\n"))
+        self.brief.unlink()
+        got = run(self.root, "path", "--brief", str(self.brief))
+        self.assertEqual((got.returncode, got.stdout[:len("roadmap-path: REFUSED ")]), (3, "roadmap-path: REFUSED "))
+
+    def test_malformed_split_line_is_neither_single_nor_split(self):
+        for bad in ("분해됨 —", "분해됨 - %s" % RM, "* 분해됨 — %s" % RM):
+            with self.subTest(bad):
+                self.brief.write_bytes(BRIEF_BYTES + ("\n## 7. Next Action\n\n%s\n" % bad).encode("utf-8"))
+                self.assertIn("「%s」" % bad, self.refused(rc=3))
+                got = run(self.root, "path", "--brief", str(self.brief))
+                self.assertEqual((got.returncode, got.stdout[:len("roadmap-path: REFUSED ")]), (3, "roadmap-path: REFUSED "))
+                self.assertIn("「%s」" % bad, got.stdout)
+
+    def test_spec_without_branch_is_usage(self):
+        rc, out = self.make(*self.SAY, "--spec", self.SPEC)
+        self.assertEqual((rc, out), (2, ""))
+        self.assertFalse((self.root / ROADMAPS).exists())
+
+    def test_bad_arguments_are_usage(self):
+        for extra in (("--intent", "두\n줄"), ("--name", " "), ("--flow", "조사"), ("--output", "docs/x.md"),
+                      ("--date", "2026-1-3"), ("--spec", "/abs/s-design.md", "--branch", "feature/work"),
+                      ("--brief", str(self.root / "docs")), ("--brief", str(self.root.parent / "x.md"))):
+            with self.subTest(extra):
+                self.assertEqual(self.make(*self.SAY, *extra)[0], 2)
+        self.assertEqual(self.state.read_text(encoding="utf-8"), STATE)
+
+    def test_flow_and_output_reach_the_block(self):
+        rc, out = self.make(*self.SAY, "--flow", "조사", "--output", "docs/research/x.md", "--paths", "src/a.py, docs/b/")
+        self.assertEqual(rc, 0, out + self.err)
+        for line in ("- 흐름: 조사", "- 산출물: docs/research/x.md", "- 경로 예약: src/a.py, docs/b/", "- 의도: 뜻",
+                     "  - 한다: x", "  - 안 한다: y"):
+            self.assertIn(line, self.block())
+
+    def test_split_brief_is_refused(self):
+        split = F.brief().replace("## 7. Next Action\n\n", "## 7. Next Action\n\n분해됨 — %s\n\n" % RM)
+        self.brief.write_text(split, encoding="utf-8")
+        self.refused()
+        self.assertFalse((self.root / ROADMAPS).exists())
+
+    def test_bundle_epic_cannot_use_the_current_branch(self):
+        self.refused("--branch", "feature/topic")
+
+    def test_the_default_branch_cannot_be_the_epic_branch(self):
+        # 설계문서가 기본 브랜치에 커밋된 일 — 만들면 리더가 그 checkout 에서 기본 브랜치를 놓는다.
+        tree = git(self.root, "hash-object", "-t", "tree", "-w", "/dev/null").strip()
+        git(self.root, "update-ref", "refs/remotes/origin/trunk", git(self.root, "commit-tree", "-m", "x", tree).strip())
+        self.addCleanup(git, self.root, "update-ref", "-d", "refs/remotes/origin/trunk")
+        git(self.root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+        self.addCleanup(git, self.root, "symbolic-ref", "-d", "refs/remotes/origin/HEAD")
+        self.assertIn("trunk", self.refused("--spec", self.SPEC, "--branch", "trunk"))
+        self.assertEqual(self.make(*self.SAY)[0], 0, self.err)      # 지금 브랜치에서 지은 이름은 걸리지 않는다
+
+    def test_unreadable_inputs(self):
+        for name in ("brief", "audit", "state"):
+            with self.subTest(name):
+                self.setUp()
+                {"brief": self.brief, "state": self.state,
+                 "audit": self.brief.with_suffix(".audit.md")}[name].unlink()
+                self.refused(rc=3)
+
+    def test_brief_without_a_title_is_unreadable(self):
+        self.brief.write_text(F.brief().replace("# 검사용 brief\n", ""), encoding="utf-8")
+        self.refused(rc=3)
+
+    def test_old_tail_names_the_same_folder(self):
+        shutil.rmtree(str(self.root / INTENT))
+        self.place("2026-01-02-topic-interview")
+        rc, out = self.make(*self.SAY)
+        self.assertEqual((rc, out.splitlines()[:1]), (0, ["single-roadmap: CREATED " + RM]), out + self.err)
+
+    def test_detached_head_needs_a_branch(self):
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "commit", "-q", "--allow-empty", "-m", "x"], check=True, env=ENV)
+        self.addCleanup(subprocess.run, ["git", "-C", str(self.root), "checkout", "-q", "feature/topic"], env=ENV)
+        subprocess.run(["git", "-C", str(self.root), "checkout", "-q", "--detach"], check=True, env=ENV)
+        self.refused(rc=3)
+        self.assertEqual(self.make(*self.SAY, "--branch", "feature/work")[0], 0, self.err)
+
+    # 앞서 에픽 둘로 나눴다가 되돌아온 상태 파일 — 표와 생성 기록이 남아 있고 뒤에 다른 절이 있다.
+    OLD_STATE = STATE + "\n" + F.table(F.E1, F.E2).split("\n", 2)[2] + (
+        "\n승인: 「옛 승인」\n\n## 생성 기록\n\n- %s\n- docs/old/E2.md\n\n## 뒤 절\n\n뒤의 글\n" % RM)
+
+    def test_old_table_without_files_is_replaced(self):
+        self.state.write_text(self.OLD_STATE, encoding="utf-8")
+        rc, out = self.make(*self.SAY)
+        self.assertEqual(rc, 0, out + self.err)
+        text = self.state.read_text(encoding="utf-8")
+        rows = [ln for ln in text.splitlines() if ln.startswith("| E")]
+        self.assertEqual([r.split(" | ")[1] for r in rows], ["한 에픽"])
+        self.assertIn("\n승인: 「확정하고 이어서 리더 — 로드맵 PR 머지까지」\n", text)
+        self.assertNotIn("옛 승인", text)
+        self.assertTrue(text.startswith(STATE))
+        self.assertIn("## 뒤 절\n\n뒤의 글\n", text)
+
+    def test_a_recorded_file_left_behind_is_refused(self):
+        self.state.write_text(self.OLD_STATE, encoding="utf-8")
+        left = self.root / "docs/old/E2.md"
+        left.parent.mkdir()
+        left.write_text("옛 묶음\n", encoding="utf-8")
+        self.assertIn("docs/old/E2.md", self.refused())
+
+    def test_making_twice_is_refused(self):
+        self.assertEqual(self.make(*self.SAY)[0], 0, self.err)
+        self.refused()
+
+    def test_generator_refusal_leaves_nothing(self):
+        # 앞의 것은 쓰기 전에, 뒤의 것은 로드맵을 쓴 뒤 검증에서 실패한다.
+        for extra, why in ((("--approval", "짝 없는 「"), "짝이 맞아야"), (("--branch", "a · a"), "브랜치가 두 번 있다")):
+            with self.subTest(why):
+                self.assertIn(why, self.refused(*extra))
+                self.assertFalse((self.root / ROADMAPS).exists())
+
+    def test_foreign_roadmap_is_not_overwritten(self):
+        foreign = self.root / RM
+        foreign.parent.mkdir(parents=True)
+        foreign.write_text("남의 글\n", encoding="utf-8")
+        self.assertIn(RM, self.refused())
+
+    def test_unread_settings_are_said_on_stderr(self):
+        # 기본 브랜치(origin/HEAD)가 없어 레포 설정을 읽지 못하고 기본 폴더에 만든다 — 그 사실을 삼키지 않는다.
+        settings = self.root / ".devbrew.md"
+        settings.write_text("---\nroadmaps_dir: docs/rm/\n---\n", encoding="utf-8")
+        self.addCleanup(settings.unlink)
+        rc, out = self.make(*self.SAY)
+        self.assertEqual((rc, out.splitlines()[:1]), (0, ["single-roadmap: CREATED " + RM]), out + self.err)
+        self.assertIn("origin/HEAD", self.err)
+
+
+class Usable(unittest.TestCase):
+    """리더로 갈 수 있는 레포인가 — git 만 있는 PATH 에 가짜 gh 를 더하거나 뺀다. gh 의 로그인 목록은 임시 설정 폴더의
+    hosts.yml 이고, SSH 별칭을 푸는 ssh 도 가짜다. 진짜 gh · ssh · 네트워크는 부르지 않는다."""
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        t = Path(os.path.realpath(tmp.name))
+        cls.root, cls.bare_path, cls.gh_path = t / "repo", t / "bin", t / "ghbin"
+        git(t, "init", "-q", "-b", "trunk", "repo")
+        (cls.root / "s-design.md").write_text("# 일\n", encoding="utf-8")
+        git(cls.root, "add", "s-design.md")
+        git(cls.root, "commit", "-q", "-m", "설계")
+        cls.work = t / "work"
+        git(cls.root, "worktree", "add", "-q", "-b", "feature/work", str(cls.work))
+        cls.bare_path.mkdir()
+        (cls.bare_path / "git").symlink_to(shutil.which("git"))
+        cls.gh_path.mkdir()
+        cls.config = t / "ghconfig"
+        cls.config.mkdir()
+        # `ssh -G -l git -- <호스트>` — 별칭 work-gh 만 github.com 으로 풀고 나머지는 그대로 답한다.
+        for name, body in (("gh", "exit 1"), ("ssh", 'for h; do :; done; [ "$h" = work-gh ] && h=github.com; echo "hostname $h"')):
+            (cls.gh_path / name).write_text("#!/bin/sh\n%s\n" % body, encoding="utf-8")
+            (cls.gh_path / name).chmod(0o755)
+
+    def setUp(self):
+        subprocess.run(["git", "remote", "remove", "origin"], cwd=str(self.root), env=ENV, capture_output=True)
+        (self.config / "hosts.yml").write_text("github.com:\n    user: t\n", encoding="utf-8")
+
+    def usable(self, *folders, root=None, spec=None):
+        p = run(root or self.root, "usable", *(() if spec is None else ("--spec", str(spec))),
+                env=dict(ENV, PATH=os.pathsep.join(str(f) for f in folders), GH_CONFIG_DIR=str(self.config),
+                         GIT_CEILING_DIRECTORIES=str(self.root.parent.parent)))   # 임시 폴더가 어느 레포 안에 있어도 그 위를 찾지 않는다
+        self.err = p.stderr
+        return p.returncode, p.stdout.splitlines()[0] if p.stdout else p.stderr
+
+    def of_spec(self, spec, root=None):
+        return self.usable(self.gh_path, self.bare_path, root=root, spec=spec)
+
+    def github_origin(self, default=True):
+        git(self.root, "remote", "add", "origin", "https://github.com/o/r.git")
+        if default:
+            git(self.root, "update-ref", "refs/remotes/origin/trunk", "trunk")
+            git(self.root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+
+    def test_needs_a_github_origin_and_gh(self):
+        rc, line = self.usable(self.gh_path, self.bare_path)
+        self.assertEqual((rc, line[:len("leader-usable: NO ")]), (1, "leader-usable: NO "), line)
+        self.assertIn("origin", line)
+        git(self.root, "remote", "add", "origin", "git@github.com:o/r.git")
+        rc, line = self.usable(self.bare_path)
+        self.assertEqual((rc, line[:len("leader-usable: NO ")]), (1, "leader-usable: NO "), line)
+        self.assertIn("gh", line)
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
+
+    def test_another_host_needs_a_gh_login(self):
+        for url, host in (("https://gitlab.com/o/r.git", "gitlab.com"), ("git@code.example.com:o/r.git", "code.example.com")):
+            with self.subTest(url):
+                self.setUp()
+                git(self.root, "remote", "add", "origin", url)
+                rc, line = self.usable(self.gh_path, self.bare_path)
+                self.assertEqual((rc, line[:len("leader-usable: NO ")], host in line), (1, "leader-usable: NO ", True), line)
+                (self.config / "hosts.yml").write_text("%s:\n    user: t\n" % host, encoding="utf-8")
+                self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
+
+    def test_github_itself_needs_no_login_list(self):
+        (self.config / "hosts.yml").unlink()        # 토큰을 환경변수로 준 사용자
+        git(self.root, "remote", "add", "origin", "https://github.com/o/r.git")
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
+
+    def test_an_ssh_alias_of_github_is_usable(self):
+        git(self.root, "remote", "add", "origin", "git@work-gh:o/r.git")
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))
+
+    def test_a_design_on_the_default_branch_does_not_go_to_the_leader(self):
+        self.github_origin()
+        # 재는 것은 설계문서가 있는 작업 트리의 브랜치다 — 부른 자리(--root)의 것이 아니다.
+        rc, line = self.of_spec(self.root / "s-design.md", root=self.work)
+        self.assertEqual((rc, line[:len("leader-usable: NO ")]), (1, "leader-usable: NO "), line)
+        self.assertIn("trunk", line)
+        self.assertEqual(self.of_spec(self.work / "s-design.md"), (0, "leader-usable: YES"))
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))    # 설계문서가 없는 두 자리
+
+    def test_a_design_without_a_branch_is_not_called_the_default_branch(self):
+        self.github_origin()
+        git(self.work, "switch", "-q", "--detach", "trunk")
+        self.addCleanup(git, self.work, "switch", "-q", "feature/work")
+        self.assertEqual(self.of_spec(self.work / "s-design.md"), (0, "leader-usable: YES"))
+
+    def test_an_unknown_default_branch_does_not_go_to_the_leader(self):
+        # `git init` 뒤 push 만 한 레포에는 origin/HEAD 가 없다 — YES 면 기본 브랜치 위의 일이 고른 뒤에 막힌다.
+        self.github_origin(default=False)
+        rc, line = self.of_spec(self.root / "s-design.md")
+        self.assertEqual((rc, line[:len("leader-usable: NO ")]), (3, "leader-usable: NO "), line)
+        self.assertIn("git remote set-head origin --auto", line)
+        self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))    # 설계문서가 없는 두 자리
+        git(self.work, "switch", "-q", "--detach", "trunk")     # 브랜치가 없으면 기본 브랜치일 수 없다
+        self.addCleanup(git, self.work, "switch", "-q", "feature/work")
+        self.assertEqual(self.of_spec(self.work / "s-design.md"), (0, "leader-usable: YES"))
+
+    def test_a_tag_named_like_the_default_branch_does_not_hide_it(self):
+        self.github_origin()
+        git(self.root, "tag", "trunk", "refs/heads/trunk")
+        self.addCleanup(git, self.root, "tag", "-d", "trunk")
+        self.assertEqual(self.of_spec(self.root / "s-design.md")[0], 1)
+
+    def test_a_design_that_cannot_be_placed_is_not_usable(self):
+        self.github_origin()
+        outside = self.root.parent / "outside-design.md"
+        outside.write_text("# 일\n", encoding="utf-8")
+        for spec in (outside, self.root / "none-design.md"):
+            with self.subTest(spec.name):
+                rc, line = self.of_spec(spec)
+                self.assertEqual((rc, line[:len("leader-usable: NO ")]), (3, "leader-usable: NO "), line)
+                self.assertIn(str(spec), line)
+                self.assertNotIn("기본 브랜치", line)
+        self.assertEqual(self.of_spec("")[0], 2)      # 펜스에 경로를 대입하지 않았다 — 레포의 사정이 아니다
+
+
+class ShortBrief(unittest.TestCase):
+    """작업 브랜치의 worktree 에 설계문서가 있고, 기본 브랜치에서 만든 로드맵용 worktree(--root)에 쓴다."""
+    SPEC = "docs/superpowers/specs/2026-01-02-topic-design.md"
+    BRIEF = INTENT + "2026-01-02-topic-context.md"
+    FULL = INTENT + "2026-01-01-full-context.md"      # feature/work 에만 커밋된 온전한 brief
+    RECORD = INTENT + "2026-01-02-topic-intent.md"
+    RECORD_TEXT = ("---\ntype: intent-record\n---\n\n## 원문\n~~~~\n첫 요청 글\n\n~~~\n## 요청 속 제목\n~~~\n끝 줄\n~~~~\n\n"
+                   "## 문답\n\n### 라운드 1\n- Q1 물은 것: 모델의 질문\n")
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        t = Path(os.path.realpath(tmp.name))
+        cls.work, cls.root = t / "work", t / "rm"
+        git(t, "init", "-q", "-b", "main", "work")
+        git(cls.work, "commit", "-q", "--allow-empty", "-m", "base")
+        git(cls.work, "worktree", "add", "-q", "-b", "feature/roadmap-x", str(cls.root))
+        git(cls.work, "checkout", "-q", "-b", "feature/work")
+        for tail, text in ((".md", F.brief()), (".audit.md", F.AUDIT), (".state.md", STATE)):
+            cls.put(cls.work, cls.FULL[:-len(".md")] + tail, text)
+        cls.put(cls.work, cls.RECORD, cls.RECORD_TEXT)
+        git(cls.work, "add", "-A")
+        git(cls.work, "commit", "-q", "-m", "brief")
+
+    @staticmethod
+    def put(top, rel, text):
+        path = Path(top) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def setUp(self):
+        shutil.rmtree(str(self.root / "docs"), ignore_errors=True)
+
+    def spec(self, source=None):
+        head = "---\ntitle: x\n%s---\n" % ("source_intent: %s\n" % source if source else "")
+        return self.put(self.work, self.SPEC, head + "\n# 주제 — 설계\n\n## 목표\n")
+
+    def short(self, *extra):
+        p = run(self.root, "short-brief", "--spec", str(self.work / self.SPEC), *extra)
+        self.err = p.stderr
+        return p.returncode, p.stdout
+
+    def files(self):
+        return sorted(p.relative_to(self.root).as_posix() for p in (self.root / "docs").rglob("*") if p.is_file())
+
+    def text(self, rel):
+        return (self.root / rel).read_text(encoding="utf-8")
+
+    def test_from_an_intent_record(self):
+        spec = self.spec(self.RECORD)
+        git(self.work, "add", "--", str(spec))
+        git(self.work, "commit", "-q", "--allow-empty", "-m", "설계", "--", str(spec))
+        self.put(self.root, self.RECORD, self.RECORD_TEXT)
+        self.assertEqual(self.short(), (0, "short-brief: CREATED %s\n" % self.BRIEF), self.err)
+        stem = self.BRIEF[:-len(".md")]
+        self.assertEqual(self.files(), [stem + ".audit.md", self.BRIEF, stem + ".state.md", self.RECORD])
+        text = self.text(self.BRIEF)
+        for want in ("첫 요청 글", "## 요청 속 제목", "끝 줄", "설계문서 %s 대로 한다" % self.SPEC):
+            self.assertIn(want, text)
+        self.assertNotIn("모델의 질문", text)    # 기록의 다른 절은 사용자의 말로 싣지 않는다
+        p = run(self.root, "make", "--brief", self.BRIEF, "--spec", self.SPEC, "--branch", "feature/work", *Make.SAY,
+                "--approval", "승인 — 이어서 리더, 로드맵 PR 머지까지", "--date", "2026-01-03")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        block = self.text(RM).splitlines()
+        self.assertEqual(("- 항목: C1" in block, "- 발화: S1" in block), (True, True), block)   # 배정 번호 전부다
+
+    def test_the_intent_record_is_read_from_the_work_branch(self):
+        # 의도 기록은 작업 브랜치에만 있다 — 글만 싣고 기록 파일은 옮기지 않는다.
+        self.spec(self.RECORD)
+        self.assertEqual(self.short("--from", "feature/work")[0], 0, self.err)
+        self.assertIn("첫 요청 글", self.text(self.BRIEF))
+        self.assertNotIn(self.RECORD, self.files())
+
+    def test_from_the_origin_file(self):
+        self.spec()
+        origin = self.put(self.root.parent, "origin.txt", "다른 요청\n")
+        self.assertEqual(self.short("--origin", str(origin))[0], 0, self.err)
+        self.assertIn("다른 요청", self.text(self.BRIEF))
+
+    def test_the_intent_record_comes_before_the_origin_file(self):
+        # 깨지면: 이 대화의 글이 의도 기록의 원문을 덮는다
+        self.spec(self.RECORD)
+        origin = self.put(self.root.parent, "origin.txt", "다른 요청\n")
+        self.assertEqual(self.short("--from", "feature/work", "--origin", str(origin))[0], 0, self.err)
+        text = self.text(self.BRIEF)
+        self.assertEqual(("첫 요청 글" in text, "다른 요청" in text), (True, False), text)
+
+    def test_a_record_without_an_original_falls_back_to_the_origin_file(self):
+        bare = INTENT + "2026-01-01-bare-intent.md"
+        self.put(self.root, bare, "---\ntype: intent-record\n---\n\n## 문답\n\n모델의 질문\n")
+        self.spec(bare)
+        origin = self.put(self.root.parent, "origin.txt", "다른 요청\n")
+        self.assertEqual(self.short("--origin", str(origin))[0], 0, self.err)
+        self.assertIn("다른 요청", self.text(self.BRIEF))
+        self.assertIn("`## 원문` 절이 없거나 비었다", self.err)
+
+    def test_an_empty_origin_file_is_refused(self):
+        # 깨지면: 옮겨 적다 실패한 원문이 말없이 「원문을 찾지 못함」 이 된다
+        self.spec()
+        origin = self.put(self.root.parent, "origin.txt", " \n\n")
+        rc, out = self.short("--origin", str(origin))
+        self.assertEqual((rc, out[:len("short-brief: REFUSED ")], str(origin) in out), (3, "short-brief: REFUSED ", True), self.err)
+        self.assertFalse((self.root / "docs").exists())
+
+    def test_an_unclosed_head_is_refused(self):
+        # 깨지면: `source_intent` 가 말없이 사라져, 있는 온전한 brief 대신 짧은 brief 가 생긴다
+        self.put(self.work, self.SPEC, "---\nsource_intent: %s\n\n# 주제 — 설계\n" % self.FULL)
+        rc, out = self.short("--from", "feature/work")
+        self.assertEqual((rc, out[:len("short-brief: REFUSED ")]), (3, "short-brief: REFUSED "), self.err)
+        self.assertFalse((self.root / "docs").exists())
+
+    def test_without_an_original_says_so(self):
+        self.spec()
+        self.assertEqual(self.short()[0], 0, self.err)
+        self.assertIn("원문을 찾지 못함", self.text(self.BRIEF))
+
+    def test_an_original_the_brief_cannot_hold_is_refused(self):
+        # 사용자의 글이 원문 번호 줄로 읽히면 번호가 늘어난다 — 고쳐 싣지 않고 멈춘다.
+        self.spec()
+        origin = self.put(self.root.parent, "origin.txt", "요청\n- **S2** 끼어든 줄\n")
+        rc, out = self.short("--origin", str(origin))
+        self.assertEqual((rc, out[:len("short-brief: REFUSED ")]), (1, "short-brief: REFUSED "), self.err)
+        self.assertIn("원문 2째 줄", out)      # 어느 줄을 고칠지 사용자의 글 기준으로 말한다
+        self.assertFalse((self.root / "docs").exists())
+
+    def full_stem(self):
+        return self.FULL[:-len(".md")]
+
+    def test_a_full_brief_here_is_used(self):
+        self.spec(self.FULL)
+        for tail, text in ((".md", F.brief()), (".audit.md", F.AUDIT), (".state.md", STATE)):
+            self.put(self.root, self.full_stem() + tail, text)
+        before = F.digest(self.root / "docs")
+        self.assertEqual(self.short(), (0, "short-brief: EXISTING %s\n" % self.FULL), self.err)
+        self.assertEqual(F.digest(self.root / "docs"), before)
+
+    def test_a_full_brief_on_the_work_branch_is_brought_here(self):
+        self.spec(self.FULL)
+        self.assertEqual(self.short("--from", "feature/work"), (0, "short-brief: EXISTING %s\n" % self.FULL), self.err)
+        self.assertEqual(self.files(), [self.full_stem() + t for t in (".audit.md", ".md", ".state.md")])
+        self.assertEqual([self.text(self.full_stem() + t) for t in (".md", ".audit.md", ".state.md")],
+                         [F.brief(), F.AUDIT, STATE])
+        p = self.make_from(self.FULL)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        roadmap = p.stdout.splitlines()[0][len("single-roadmap: CREATED "):]
+        p = subprocess.run([sys.executable, str(F.RS), "--roadmap-file", roadmap, "--json"], cwd=str(self.root),
+                           capture_output=True, encoding="utf-8", env=ENV)
+        rep = json.loads(p.stdout)
+        self.assertEqual((rep["unassigned"], rep["orphans"], rep["format_errors"]), ([], [], []))   # brief 의 번호를 모두 배정했다
+        self.assertEqual([b["branch"] for b in rep["blocks"]], ["feature/work"])
+
+    def make_from(self, brief):
+        """지금 설계문서를 작업 브랜치에 커밋하고 그 brief 로 로드맵을 만든다."""
+        git(self.work, "add", "--", self.SPEC)
+        git(self.work, "commit", "-q", "--allow-empty", "-m", "설계", "--", self.SPEC)
+        return run(self.root, "make", "--brief", brief, "--spec", self.SPEC, "--branch", "feature/work", *Make.SAY,
+                   "--approval", "승인 — 이어서 리더, 로드맵 PR 머지까지", "--date", "2026-01-03")
+
+    def commit_work(self, files):
+        for rel, text in files.items():
+            self.put(self.work, rel, text)
+        git(self.work, "add", "--", *files)
+        git(self.work, "commit", "-q", "-m", "문서")
+
+    def test_a_full_brief_without_a_state_file_gets_one(self):
+        # 상태 파일보다 먼저 생긴 옛 이름의 brief — 깨지면: 사용자가 리더를 고른 뒤에 막힌다
+        old = "docs/superpowers/interview/2026-01-01-old-interview"
+        self.commit_work({old + ".md": F.brief().replace("type: context-brief", "type: interview-brief"),
+                          old + ".audit.md": F.AUDIT})
+        self.spec(old + ".md")
+        self.assertEqual(self.short("--from", "feature/work"), (0, "short-brief: EXISTING %s.md\n" % old), self.err)
+        self.assertIn(old + ".state.md", self.err)
+        self.assertEqual(self.files(), [old + t for t in (".audit.md", ".md", ".state.md")])
+        self.assertIn("type: context-state", self.text(old + ".state.md"))
+        p = self.make_from(old + ".md")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_a_brief_that_already_made_a_roadmap_is_refused(self):
+        # 깨지면: 설계문서에 `roadmap:` 줄과 승인을 커밋한 뒤에야 make 가 거절한다
+        used = INTENT + "2026-01-01-used-context"
+        self.commit_work({used + ".md": F.brief(), used + ".audit.md": F.AUDIT,
+                          used + ".state.md": STATE + "\n## 생성 기록\n\n- %s\n" % RM})
+        self.spec(used + ".md")
+        self.put(self.root, RM, "앞선 로드맵\n")
+        rc, out = self.short("--from", "feature/work")
+        self.assertEqual((rc, out[:len("short-brief: REFUSED ")], RM in out), (1, "short-brief: REFUSED ", True), out + self.err)
+        self.assertEqual(self.files(), [RM])
+
+    def test_a_source_outside_the_repo_is_not_read(self):
+        # 깨지면: 레포 밖 파일의 글이 짧은 brief 에 실려 PR 로 올라간다
+        outside = self.put(self.root.parent, "x-context.md", self.RECORD_TEXT)
+        for source in ("../x-context.md", str(outside)):
+            with self.subTest(source):
+                self.spec(source)
+                rc, out = self.short("--from", "feature/work")
+                self.assertEqual((rc, out[:len("short-brief: REFUSED ")]), (3, "short-brief: REFUSED "), self.err)
+                self.assertFalse((self.root / "docs").exists())
+
+    def test_a_link_committed_as_the_brief_is_not_read(self):
+        link = INTENT + "2026-01-01-link-context.md"
+        (self.work / link).symlink_to(self.work / self.FULL)
+        git(self.work, "add", "--", link)
+        git(self.work, "commit", "-q", "-m", "링크")
+        self.spec(link)
+        rc, out = self.short("--from", "feature/work")
+        self.assertEqual((rc, "일반 파일이 아니다" in out), (3, True), out + self.err)
+        self.assertFalse((self.root / "docs").exists())
+
+    def test_a_brief_nowhere_is_unreadable(self):
+        self.spec(INTENT + "2026-01-01-gone-context.md")
+        for extra in ((), ("--from", "feature/work"), ("--from", "feature/none")):
+            with self.subTest(extra):
+                rc, out = self.short(*extra)
+                self.assertEqual((rc, out[:len("short-brief: REFUSED ")]), (3, "short-brief: REFUSED "), self.err)
+                self.assertFalse((self.root / "docs").exists())
+
+    def test_a_missing_sibling_brings_nothing(self):
+        # brief 는 있는데 audit 가 어디에도 없으면 나머지도 옮기지 않는다.
+        lone = INTENT + "2026-01-01-lone-context.md"
+        self.put(self.work, lone, F.brief())
+        git(self.work, "add", "--", lone)
+        git(self.work, "commit", "-q", "-m", "lone")
+        self.spec(lone)
+        self.assertEqual(self.short("--from", "feature/work")[0], 3, self.err)
+        self.assertFalse((self.root / "docs").exists())
+
+    def test_a_taken_name_is_left_alone(self):
+        self.spec()
+        self.put(self.root, self.BRIEF, "남의 글\n")
+        rc, out = self.short()
+        self.assertEqual((rc, self.BRIEF in out), (1, True), out + self.err)
+        self.assertEqual((self.files(), self.text(self.BRIEF)), ([self.BRIEF], "남의 글\n"))
+
+    def test_a_failed_write_leaves_nothing(self):
+        # 파일 크기 상한을 걸어 셋 가운데 가장 큰 brief 를 쓰다 실패하게 한다.
+        self.spec()
+        origin = self.put(self.root.parent, "origin.txt", "긴 요청 " * 2000)
+        p = subprocess.run([sys.executable, str(SR), "--root", str(self.root), "short-brief", "--spec",
+                            str(self.work / self.SPEC), "--origin", str(origin)], capture_output=True, encoding="utf-8",
+                           env=ENV, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (4096, 4096)))
+        self.assertEqual((p.returncode, p.stdout[:len("short-brief: REFUSED ")]), (1, "short-brief: REFUSED "), p.stderr)
+        self.assertFalse((self.root / "docs").exists())
+
+
+class LinkSpec(unittest.TestCase):
+    HEAD = "---\ntitle: x\nsource_intent: docs/a-intent.md\n"
+    BODY = "---\n\n# 주제\n\nroadmap: 본문의 줄\n"
+    LINE = "roadmap: %s\n" % RM
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.root = Path(os.path.realpath(tmp.name))
+        git(cls.root, "init", "-q")
+
+    def link(self, text, roadmap=RM):
+        """그 글의 설계문서에 줄을 더하고 (종료 코드, 첫 줄, 그 뒤의 글)."""
+        spec = self.root / "s-design.md"
+        spec.write_bytes(text.encode("utf-8"))
+        p = run(self.root, "link-spec", "--spec", "s-design.md", "--roadmap", roadmap)
+        return p.returncode, (p.stdout.splitlines() or [p.stderr])[0], spec.read_bytes().decode("utf-8")
+
+    def test_adds_one_line_to_the_head(self):
+        self.assertEqual(self.link(self.HEAD + self.BODY),
+                         (0, "spec-link: ADDED", self.HEAD + self.LINE + self.BODY))
+
+    def test_a_document_without_a_head_gets_one(self):
+        self.assertEqual(self.link("# 주제\n"), (0, "spec-link: ADDED", "---\n" + self.LINE + "---\n\n# 주제\n"))
+
+    def test_the_same_value_is_present(self):
+        text = self.HEAD + self.LINE + self.BODY
+        self.assertEqual(self.link(text), (0, "spec-link: PRESENT", text))
+
+    def test_another_value_is_refused(self):
+        text = self.HEAD + "roadmap: docs/other/roadmap.md\n" + self.BODY
+        rc, line, after = self.link(text)
+        self.assertEqual((rc, line[:len("spec-link: REFUSED ")], after), (1, "spec-link: REFUSED ", text))
+        self.assertIn("docs/other/roadmap.md", line)
+
+    def test_an_unclosed_head_is_unreadable(self):
+        rc, line, after = self.link(self.HEAD)
+        self.assertEqual((rc, line[:len("spec-link: REFUSED ")], after), (3, "spec-link: REFUSED ", self.HEAD))
+
+    def test_a_roadmap_outside_the_repo_is_usage(self):
+        for bad in ("/abs/roadmap.md", "../x/roadmap.md"):
+            with self.subTest(bad):
+                self.assertEqual(self.link(self.HEAD + self.BODY, bad)[0::2], (2, self.HEAD + self.BODY))
+
+
+class Release(unittest.TestCase):
+    """임시 원격(bare)과 클론 하나. 원격과 클론은 한 번 세우고, 작업 worktree 와 로드맵용 worktree 는 케이스마다 새로 단다."""
+    STATE_FILE = INTENT + "2026-01-02-topic-context.state.md"
+    NEW_STATE = STATE + "\n## 분해안\n\n표\n"
+    ENV = dict(ENV, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@example.invalid", CLAUDE_CODE_SESSION_ID="session-aaaa1111")
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.t = Path(os.path.realpath(tmp.name))
+        cls.main, cls.work, cls.rm = cls.t / "main", cls.t / "work", cls.t / "rm"
+        init_bare(cls.t / "o.git")
+        git(cls.t, "clone", "-q", str(cls.t / "o.git"), "main")
+        git(cls.main, "checkout", "-q", "-B", "trunk")
+        cls.commit(cls.main, cls.STATE_FILE, STATE)
+        git(cls.main, "branch", "feature/work")
+        cls.commit(cls.main, cls.STATE_FILE, cls.NEW_STATE)
+        cls.commit(cls.main, "only-default.md", "x\n")
+        git(cls.main, "push", "-q", "origin", "trunk")
+        git(cls.main, "remote", "set-head", "origin", "--auto")
+        cls.start = git(cls.main, "rev-parse", "feature/work").strip()
+
+    @staticmethod
+    def commit(top, rel, text):
+        ShortBrief.put(top, rel, text)
+        git(top, "add", "--", rel)
+        git(top, "commit", "-q", "-m", rel)
+
+    def setUp(self):
+        git(self.main, "branch", "-f", "feature/work", self.start)
+        git(self.main, "worktree", "add", "-q", str(self.work), "feature/work")
+        self.addCleanup(self.drop, self.work)
+        git(self.main, "worktree", "add", "-q", "-B", "feature/roadmap-x", str(self.rm), "trunk")
+        self.addCleanup(self.drop, self.rm)
+
+    def drop(self, path):
+        if path.exists():
+            git(self.main, "worktree", "remove", "--force", str(path))
+
+    def release(self, *extra):
+        p = run(self.work, "release", "--branch", "feature/work", *extra, env=self.ENV)
+        self.err = p.stderr
+        return p.returncode, p.stdout.rstrip("\n")
+
+    def head(self):
+        """작업 worktree 가 쥔 브랜치의 전체 이름. 떨어진 HEAD 면 빈 글자."""
+        p = subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], cwd=str(self.work), env=ENV, capture_output=True,
+                           encoding="utf-8")
+        return p.stdout.strip()
+
+    def tip(self):
+        return git(self.main, "rev-parse", "refs/heads/feature/work").strip()
+
+    def test_lets_go_and_the_branch_can_move_to_a_new_worktree(self):
+        self.assertEqual(self.release(), (0, "release: DONE"), self.err)
+        self.assertEqual((self.head(), self.tip()), ("", self.start))
+        self.assertEqual(self.release(), (0, "release: DONE"), self.err)      # 다시 불러도 같다
+        new = self.t / "epic"
+        git(self.work, "worktree", "add", "-q", str(new), "feature/work")
+        self.addCleanup(self.drop, new)
+        ledger = [sys.executable, str(F.SCRIPTS / "conductor_ledger.py"), "--root", str(self.work)]
+        for args in (("claim",), ("cleanup", "--path", str(new))):
+            p = subprocess.run(ledger + [args[0], "--roadmap", RM, "--session", "session-aaaa1111", *args[1:]],
+                               cwd=str(self.work), env=self.ENV, capture_output=True, encoding="utf-8")
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertFalse(new.exists())
+
+    def test_uncommitted_files_keep_the_branch(self):
+        (self.work / self.STATE_FILE).write_text("고침\n", encoding="utf-8")
+        (self.work / "새 파일.txt").write_text("x\n", encoding="utf-8")
+        rc, out = self.release("--roadmap-worktree", str(self.rm))
+        self.assertEqual((rc, out[:len("release: KEPT ")]), (1, "release: KEPT "), self.err)
+        self.assertEqual((self.STATE_FILE in out, "새 파일.txt" in out, len(out.splitlines())), (True, True, 1), out)
+        self.assertEqual((self.head(), self.rm.exists()), ("refs/heads/feature/work", True))
+
+    def test_state_file_follows_the_default_branch(self):
+        self.assertEqual(self.release("--state", self.STATE_FILE), (0, "release: DONE"), self.err)
+        self.assertEqual(self.head(), "")
+        self.assertEqual(git(self.main, "show", "feature/work:" + self.STATE_FILE), self.NEW_STATE)
+        self.assertEqual(git(self.main, "diff", "--name-only", self.start, "feature/work").split(), [self.STATE_FILE])
+        self.assertEqual(git(self.main, "rev-parse", "feature/work^").strip(), self.start)
+        self.assertEqual(git(self.work, "status", "--porcelain"), "")
+
+    def test_a_tag_with_the_same_name_does_not_keep_the_branch(self):
+        # 깨지면: 놓지 않았는데 DONE 을 내어 리더가 에픽 worktree 를 만들지 못한다
+        git(self.main, "tag", "feature/work", "refs/heads/feature/work")
+        self.addCleanup(git, self.main, "tag", "-d", "feature/work")
+        self.assertEqual(self.release(), (0, "release: DONE"), self.err)
+        self.assertEqual(self.head(), "")
+
+    def test_nothing_to_align_makes_no_commit(self):
+        # 기본 브랜치에 없는 것 · 작업 브랜치에 없는 것
+        for state in ("docs/none.state.md", "only-default.md"):
+            with self.subTest(state):
+                self.assertEqual(self.release("--state", state), (0, "release: DONE"), self.err)
+                self.assertEqual((self.head(), self.tip()), ("", self.start))
+                git(self.work, "switch", "-q", "feature/work")
+
+    def test_unknown_default_branch_keeps_the_branch(self):
+        git(self.main, "remote", "set-head", "origin", "--delete")
+        self.addCleanup(git, self.main, "remote", "set-head", "origin", "--auto")
+        rc, out = self.release("--state", self.STATE_FILE)
+        self.assertEqual((rc, out[:len("release: KEPT ")]), (3, "release: KEPT "), self.err)
+        self.assertEqual((self.head(), self.tip()), ("refs/heads/feature/work", self.start))
+
+    def test_a_failed_align_commit_keeps_the_branch(self):
+        hook = self.main / ".git/hooks/pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho 막음 >&2\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+        self.addCleanup(hook.unlink)
+        rc, out = self.release("--state", self.STATE_FILE)
+        self.assertEqual((rc, out[:len("release: KEPT ")], "막음" in out), (1, "release: KEPT ", True), out + self.err)
+        self.assertEqual((self.head(), self.tip()), ("refs/heads/feature/work", self.start))
+        self.assertEqual(git(self.work, "status", "--porcelain"), "")
+
+    def test_a_clean_roadmap_worktree_is_removed(self):
+        self.assertEqual(self.release("--roadmap-worktree", str(self.rm)), (0, "release: DONE"), self.err)
+        self.assertNotIn("worktree %s\n" % self.rm, git(self.main, "worktree", "list", "--porcelain"))
+        self.assertIn("feature/roadmap-x", git(self.main, "branch"))
+        self.assertEqual(self.release("--roadmap-worktree", str(self.rm)), (0, "release: DONE"), self.err)
+        self.assertIn("지운 것이 없다: %s" % self.rm, self.err)      # 경로를 잘못 적은 것과 지운 것이 갈린다
+
+    def inside(self):
+        """작업 worktree 안쪽에 단 로드맵용 worktree. 이 레포는 `.claude/` 를 무시하지 않는다."""
+        path = self.work / ".claude/worktrees/roadmap y"
+        git(self.main, "worktree", "add", "-q", "-B", "feature/roadmap-y", str(path), "trunk")
+        self.addCleanup(self.drop, path)
+        return path
+
+    def test_a_roadmap_worktree_inside_this_one_is_not_a_change(self):
+        path = self.inside()
+        self.assertEqual(self.release("--roadmap-worktree", str(path)), (0, "release: DONE"), self.err)
+        self.assertEqual((self.head(), path.exists()), ("", False))
+
+    def test_what_lies_beside_an_inner_worktree_is_still_a_change(self):
+        path = self.inside()
+        beside = path.parent
+        (beside / "left.txt").write_text("x\n", encoding="utf-8")
+        git(beside, "init", "-q", "other")                       # 등록되지 않은 안쪽 저장소
+        git(beside / "other", "commit", "-q", "--allow-empty", "-m", "x")
+        rc, out = self.release("--roadmap-worktree", str(path))
+        self.assertEqual((rc, out[:len("release: KEPT ")]), (1, "release: KEPT "), self.err)
+        self.assertEqual(("worktrees/left.txt" in out, "worktrees/other/" in out, path.name in out), (True, True, False), out)
+        self.assertEqual((self.head(), path.exists()), ("refs/heads/feature/work", True))
+
+    def test_a_roadmap_worktree_holding_another_worktree_stays(self):
+        exclude = self.main / ".git/info/exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        self.addCleanup(exclude.write_text, exclude.read_text(encoding="utf-8") if exclude.exists() else "", encoding="utf-8")
+        exclude.write_text("inner/\n*.keep\n", encoding="utf-8")     # 두 worktree 모두 git 이 보기에 깨끗하다
+        inner = self.rm / "inner"
+        git(self.main, "worktree", "add", "-q", "--detach", str(inner), "trunk")
+        self.addCleanup(self.drop, inner)
+        (inner / "log.keep").write_text("x\n", encoding="utf-8")
+        rc, out = self.release("--roadmap-worktree", str(self.rm))
+        self.assertEqual((rc, out[:len("release: DONE ")], str(inner) in out), (0, "release: DONE ", True), out)
+        self.assertEqual((self.head(), (inner / "log.keep").exists()), ("", True))
+        self.assertIn("worktree %s\n" % self.rm, git(self.main, "worktree", "list", "--porcelain"))
+
+    def test_a_roadmap_worktree_that_cannot_go_is_named(self):
+        (self.rm / "left.txt").write_text("x\n", encoding="utf-8")
+        for path in (self.rm, self.work, self.main):     # 남은 변경 · 지금 선 자리 · 본 checkout
+            with self.subTest(path):
+                rc, out = self.release("--roadmap-worktree", str(path))
+                self.assertEqual((rc, out[:len("release: DONE ")], str(path) in out), (0, "release: DONE ", True), out)
+                self.assertEqual((self.head(), path.exists()), ("", True))
+
+
+if __name__ == "__main__":
+    unittest.main()
