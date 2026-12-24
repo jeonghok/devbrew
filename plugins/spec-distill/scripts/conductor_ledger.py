@@ -79,6 +79,7 @@ from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, d
                      is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
                      uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
+import resume_notice  # noqa: E402
 import session_record  # noqa: E402
 import suite_lock  # noqa: E402
 import team_files  # noqa: E402
@@ -1072,7 +1073,18 @@ def c_add(root, a) -> int:
     _tell(told)
     if a.section == AGENTS:
         _record_agent_seat(root, a, row, replaced)
+        _notice(lambda: resume_notice.sent_line(row, load(root, a.roadmap)[AGENTS]))
     return 0
+
+
+def _notice(build: Callable[[], Optional[str]]) -> None:
+    """끊기 좋은 자리의 안내 한 줄을 표준 오류로 낸다. 할 일은 이미 끝났다 — 안내를 짓지 못하면 내지 않을 뿐이다."""
+    try:
+        line = build()
+        if line:
+            print(line, file=sys.stderr)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def c_drop(root, a) -> int:
@@ -1346,7 +1358,10 @@ def c_cleanup_epic(root, a) -> int:
             _drop_resource_rows(root, a, gone)
     finally:
         print("정리 — 지움 %d · 건너뜀 %d · 못 지움 %d" % (count["지움"], count["건너뜀"], count["못 지움"]))
-    return 3 if count["못 지움"] else 1 if count["건너뜀"] else 0
+    if count["못 지움"] or count["건너뜀"]:
+        return 3 if count["못 지움"] else 1
+    _notice(lambda: resume_notice.merged_line(a.epic, rows[AGENTS]))
+    return 0
 
 
 KEEP_TMP_WORKS = owner_record.KEEP_TMP_WORKS   # 이 일의 임시 폴더는 남긴다 — 판정은 `owner_record.keeps_tmp`

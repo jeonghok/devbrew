@@ -6140,8 +6140,8 @@ class AgentLock(Repo):
         self.assertIsNone(by[str(wt3.resolve())])
 
 
-class EpicCleanup(Repo):
-    """cleanup --epic — 그 에픽 몫 일회용(대조 사본 · 리뷰 묶음 · files/tmp 항목)만 한 번에 지운다."""
+class EpicFolders(Repo):
+    """두 에픽의 일회용과 남길 것을 놓은 기계 상태 폴더."""
 
     def setUp(self):
         super().setUp()
@@ -6171,6 +6171,10 @@ class EpicCleanup(Repo):
     def _row(self, p, epic):
         self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원",
                  "--cells", "tmp · %s · %s · 일회용 · t" % (p, epic))
+
+
+class EpicCleanup(EpicFolders):
+    """cleanup --epic — 그 에픽 몫 일회용(대조 사본 · 리뷰 묶음 · files/tmp 항목)만 한 번에 지운다."""
 
     def _live(self):
         self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
@@ -6306,6 +6310,113 @@ class EpicCleanup(Repo):
                 self.cli("cleanup", "--roadmap", RM, "--session", SID, *extra)
             self.assertEqual(cm.exception.code, 2)
         self.assertTrue(self.paths["tmp"].exists())
+
+
+class ResumeNotice(EpicFolders):
+    """끊기 좋은 자리의 안내 줄(설계 §7) — 표준 오류로만 나오고, 명령이 하는 일 · 표준 출력 · 종료 코드는 그대로다(AC19 · AC20)."""
+    DOC = str(SCRIPTS.parent / "references" / "conducting-resume.md")
+
+    def setUp(self):
+        super().setUp()
+        self.bin = self.t / "notice-bin"
+        self.bin.mkdir()
+        self.hc("w1")
+
+    def hc(self, *names, rc=0):
+        """살아 있는 터미널 names 를 내는 가짜 hc. rc 가 0 이 아니면 읽지 못하는 hc 다."""
+        text = json.dumps({"terminals": [{"address": "t-" + n, "name": n, "cwd": "/", "state": "live"} for n in names]})
+        (self.bin / "hc").write_text("#!/bin/sh\n[ %d = 0 ] || exit %d\ncat <<'EOF'\n%s\nEOF\n" % (rc, rc, text), encoding="utf-8")
+        (self.bin / "hc").chmod(0o755)
+
+    def call(self, *args, script=L.__file__):
+        """(종료 코드, 표준 출력, 표준 오류). 명령은 딴 프로세스로 돈다 — 두 출력이 섞이지 않는 것을 본다."""
+        p = subprocess.run([sys.executable, str(script), "--root", str(self.w), *args], capture_output=True, encoding="utf-8",
+                           env=dict(ENV, PATH="%s:/usr/bin:/bin:/usr/sbin:/sbin" % self.bin))
+        return p.returncode, p.stdout, p.stderr
+
+    def register(self, name="w1", work="구현", **kw):
+        return self.call("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                         "--cells", "%s · A1 · %s · - · t" % (name, work), **kw)
+
+    def clean(self, epic="A1", **kw):
+        return self.call("cleanup", "--roadmap", RM, "--session", SID, "--epic", epic, **kw)
+
+    def machine(self):
+        return L.mpath(self.w, RM).read_text(encoding="utf-8")
+
+    def assertNoted(self, got, rc, count):
+        self.assertEqual((got[0], got[2].count(self.DOC), got[1].count("conducting-resume")), (rc, count, 0), got)
+
+    def test_add_session_worker_notes_on_stderr(self):
+        got = self.register()
+        self.assertNoted(got, 0, 1)
+        self.assertEqual(len(got[2].splitlines()), 1, got[2])
+
+    def test_add_subagent_has_no_note(self):
+        self.assertNoted(self.register("a0123456789abcdef"), 0, 0)
+
+    def test_add_to_another_section_has_no_note(self):
+        self.assertNoted(self.call("add", "--roadmap", RM, "--session", SID, "--section", "자원",
+                                   "--cells", "w1 · /x/w1 · A1 · 구현 · t"), 0, 0)
+
+    def test_note_counts_rows_of_the_whole_ledger(self):
+        self.register("a0123456789abcdef", "조사")
+        self.assertIn("하위 agent 1 · ", self.register()[2])
+
+    def test_add_stdout_is_unchanged_by_note(self):
+        noted = self.register()
+        (self.bin / "hc").unlink()
+        plain = self.register()
+        self.assertNoted(noted, 0, 1)
+        self.assertNoted(plain, 0, 0)
+        self.assertEqual(noted[:2], plain[:2])
+
+    def test_cleanup_epic_notes_only_on_success(self):
+        self.register("w1")
+        self.assertNoted(self.clean(), 1, 0)
+        self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--where", "이름=w1")
+        home = self.paths["tmp"].parent
+        home.chmod(0o555)
+        try:
+            self.assertNoted(self.clean(), 3, 0)
+        finally:
+            home.chmod(0o755)
+        self.assertNoted(self.clean(), 0, 1)
+
+    def test_note_ignores_last_write_time(self):
+        for age in (0, 7200):
+            with self.subTest(age):
+                then = time.time() - age
+                for p in L.mpath(self.w, RM).parent.iterdir():
+                    os.utime(str(p), (then, then))
+                self.assertNoted(self.register(), 0, 1)
+                self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--where", "이름=w1")
+                self.assertNoted(self.clean(), 0, 1)
+
+    def test_note_failure_changes_nothing(self):
+        """지시서가 없는 플러그인과 읽지 못하는 hc — 안내만 빠지고 나머지는 같다."""
+        box = self.t / "plugin"
+        for part in ("scripts", ".claude-plugin"):   # references 는 두지 않는다
+            shutil.copytree(str(SCRIPTS.parent / part), str(box / part))
+        bare = box / "scripts" / "conductor_ledger.py"
+
+        def both(**kw):
+            self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--where", "이름=w1")
+            added = self.register(**kw)
+            row = self.machine()
+            self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--where", "이름=w1")
+            return added, row, self.clean("NOPE9", **kw), self.machine()
+        want = both()
+        self.assertNoted(want[0], 0, 1)
+        self.assertNoted(want[2], 0, 1)
+        without_doc = both(script=bare)
+        self.hc(rc=1)
+        for name, got in (("지시서 없음", without_doc), ("hc 실패", both())):
+            with self.subTest(name):
+                self.assertEqual((got[0][:2], got[1], got[2][:2], got[3]), (want[0][:2], want[1], want[2][:2], want[3]))
+                self.assertNoted(got[0], 0, 0)
+        self.assertEqual((without_doc[0][2], without_doc[2][2]), ("", ""))
+        self.assertIn("하위 agent 모름", self.clean("NOPE9")[2])
 
 
 if __name__ == "__main__":
