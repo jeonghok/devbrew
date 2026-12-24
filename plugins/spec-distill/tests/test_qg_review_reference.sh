@@ -634,7 +634,7 @@ for v in 읽 센다 세어 세는 싣는다 찾; do
 done
 assert_not_contains "$ALL" '- 답:' "mf-no-pr-body-read · AC5 음: 기록 파일의 - 답: 줄을 읽는 자리가 없다 — 리뷰 기록 파일이 없다(양성 짝: render --kind pr-body)"
 assert_contains "$ALL" '`## qg 리뷰` 절은 `render --kind pr-body` 의 글을 올린다' "mf-no-pr-body-read 양: PR 본문 절은 render --kind pr-body 의 글을 올린다"
-# failed-review-question (AC7) — 선택지 셋의 글자 · 차례 · 얻음 · 내줌(설계 §3 그대로)
+# failed-review-question (AC7) — 선택지 셋의 글자 · 차례 · 장점 · 단점(설계 §3 그대로)
 FQ="$(para "$MF" '- **리뷰가 지적 목록을 얻지 못했을 때.**')"
 [ -n "$FQ" ] && ok "failed-review-question: 질문 문단을 읽었다" || no "failed-review-question: 질문 문단이 없다 — 아래 단언이 공허하다"
 assert_eq "$(printf '%s\n' "$ALL" | grep -oF -- '**리뷰가 지적 목록을 얻지 못했을 때.**' | wc -l | tr -d ' ')" "1" "failed-review-question: 질문 자리 앵커가 파일에서 한 번"
