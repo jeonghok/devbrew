@@ -575,7 +575,9 @@ def _close_leftovers(run_dir: Path) -> None:
             run = _load_run(path)
             if not run.closed:
                 close_run(run, True)
-        except Stop as exc:
+        except (Stop, OSError) as exc:
+            if problem:
+                say("앞 실행을 닫지 못했다 — %s" % exc)
             problem = problem or exc
     if problem:
         raise problem
