@@ -111,7 +111,7 @@ class Place(NamedTuple):
         return self._file("said-table.md")
 
     def said_parts(self) -> tuple:
-        """하신 말 파일 경로에서 에픽의 앞과 뒤 — 옛 형식은 `<폴더>/` 와 `.said.md`, 새 형식은 `<폴더>/jobs/` 와 `/said.md`."""
+        """하신 말 파일 경로에서 에픽의 앞과 뒤 — 옛 형식은 `<폴더>/` 와 `.said.md`, 새 형식은 과제 폴더들의 자리와 `/said.md`."""
         before, _epic, after = self._replace(epic="\0").said().partition("\0")
         return before, after
 
