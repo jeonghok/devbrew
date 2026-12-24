@@ -730,8 +730,11 @@ def _give_up(run_dir: Path) -> None:
                 with path.open("r+", encoding="utf-8") as fh:
                     fh.write(_state_text(run))
                     fh.truncate()
-            for p, info in before:   # 표시만으로 새 폴더처럼 보이면, 닫지 못한 만료 폴더를 정리가 하루 뒤에야 다시 본다
-                os.utime(p, ns=(info.st_atime_ns, info.st_mtime_ns))
+            try:
+                for p, info in before:   # 표시만으로 새 폴더처럼 보이면, 닫지 못한 만료 폴더를 정리가 하루 뒤에야 다시 본다
+                    os.utime(p, ns=(info.st_atime_ns, info.st_mtime_ns))
+            except OSError:   # 표시는 적혔다. 정리가 하루 늦을 뿐이다
+                pass
         except Stop:   # 닫을 때 알린다
             pass
         except OSError as exc:

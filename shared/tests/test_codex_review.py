@@ -1523,6 +1523,14 @@ class Wait(Turns):
         self.assert_closed("--now")
         self.assertEqual(self.left(), [])
 
+    def test_a_mark_that_was_written_is_not_called_missing(self):
+        # 폴더의 시각만 되돌리지 못했다. 표시는 적혔다
+        with mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"}), mock.patch.object(self.cr.os, "utime", side_effect=PermissionError):
+            r = self.call("close", "--now")
+        self.assertEqual(r.last, "codex-review: FAILED window_alive")
+        self.assertNotIn("run-%s.json" % self.first["run_id"], r.err)
+        self.assertEqual(self.wait().out, "codex-review: FAILED replaced\n")
+
     def test_a_wait_left_running_stops_when_the_next_round_starts(self):
         path = self.run_dir / ("run-%s.json" % self.first["run_id"])
         launched, real, begun = self.record.read_text(encoding="utf-8"), time.sleep, []
