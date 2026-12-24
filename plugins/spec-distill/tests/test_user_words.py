@@ -2446,6 +2446,38 @@ class DropMove(Words):
         self.move(0, (both, "E7"), (waiting, "E3"), rest="E7")
         self.assertEqual(self.snapshot(), before)
 
+    def test_list_names_shared_words_a_move_left(self):
+        """`--rest-to` 가 남긴 말은 다른 에픽에 있어도 옮긴 것이 아니다 — 가진 에픽과 함께 알리고, `--to` 로 마저 옮기면 사라진다."""
+        filed, waiting, only = said("두 파일에 있는 말"), said("쌓여 있고 E3 에도 있는 말"), said("E1 만의 말")
+        sent = said("E3 이 자기 말로도 적고 E1 에 보낸 말")
+        self.commit(self.w, {**self.file("E1", filed, only), **self.file("E3", filed, waiting, sent, replace(sent, to="E1"))})
+        self.pend("E1", waiting)
+        self.mine(filed, waiting, only)
+        self.redecompose()
+        self.move(0, rest="E7")
+        self.push()
+        out = self.run_list("E8", status=True)
+        for item, holder in ((filed, "E3"), (waiting, "E3"), (only, "E7")):   # `only` 은 옮겼지만 옛 파일에 `moved_to:` 가 아직 없다
+            self.assertRegex(out, r"(?m)^- E1 .*%s\(%s\)" % (M.item_key(item), holder))
+        self.assertNotIn(M.item_key(sent), out)
+        self.assertNotRegex(out, r"E1 \d개")   # 이 꼴은 아무 에픽도 갖지 않은 말의 수다
+        self.move(0, (filed, "E7"), (waiting, "E3"), rest="E7")
+        self.push()
+        self.assertNotIn("- E1 ", self.run_list("E8", status=True))
+
+    def test_collect_after_a_move_back_to_the_sender(self):
+        """E3 이 E1 에 보낸 말을 E3 으로 옮겼다 — 재분해가 머지되기 전에 거두어도 없어질 E1 에 다시 쌓지 않고, 그 말의 이름을 낸다."""
+        word = said("E3 이 E1 에 보낸 말")
+        self.commit(self.w, self.file("E3", replace(word, to="E1")))
+        self.mine(word)
+        self.ledger("claim")
+        self.collect()
+        self.assertEqual(self.pending(), [("E1", "사용자 말", word)])
+        self.redecompose()
+        self.move(0, (word, "E3"))
+        self.assertIn(M.item_key(word) + " → E1", self.collect())
+        self.assertEqual(self.pending(), [("E3", "사용자 말", word)])
+
     def test_move_to_an_epic_this_redecomposition_removes(self):
         item = said("말")
         self.write_said("E1", item)

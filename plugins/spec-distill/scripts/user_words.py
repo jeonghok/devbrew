@@ -353,14 +353,23 @@ class _Heard:
             self.add(row["에픽"], item, where, where, row["글"].encode("utf-8", "replace"))
 
     def orphans(self, epics: list) -> List[str]:
-        """로드맵에 없는 에픽에 남아 있고 있는 에픽으로 옮겨지지 않은 말 — 에픽마다 한 줄."""
-        living = set().union(*(self.homes.get(e, {}) for e in epics))
+        """로드맵에 없는 에픽에 남은 말 — 있는 에픽도 가진 말은 줄을 따로 내고 가진 에픽을 적는다. 다른 에픽의 파일에만 있던 말은
+        있는 에픽이 가졌으면 옮긴 것으로 치지만, 그 에픽의 파일이나 쌓인 기록에 남은 말은 `moved_to:` 가 있어야 옮긴 것이다."""
         out = []
         for epic in sorted(set(self.homes) - set(epics)):
-            left = {k: v for k, v in self.homes[epic].items() if k not in living and (epic, k) not in self.moved}
-            if left:
-                places = dict.fromkeys(w for found in left.values() for w in found.values())
-                out.append("%s %d개 — %s" % (epic, len(left), " · ".join(places)))
+            alone, shared, where = 0, [], ({}, {})
+            for digest, homes in self.homes[epic].items():
+                holders = [e for e in epics if digest in self.homes.get(e, {})]
+                here = any(name in (PENDING, ON_BRANCH) or self.place.epic_of("%s/%s" % (self.place.folder, name)) == epic for name in homes)
+                if (epic, digest) in self.moved or holders and not here:
+                    continue
+                where[bool(holders)].update(dict.fromkeys(homes.values()))
+                if holders:
+                    shared.append("%s(%s)" % (M.item_key(self.items[digest]), " · ".join(holders)))
+                else:
+                    alone += 1
+            out += ["%s %d개 — %s" % (epic, alone, " · ".join(where[False]))] if alone else []
+            out += ["%s 의 말이면서 다른 에픽도 가진 말 %d개: %s — %s" % (epic, len(shared), ", ".join(shared), " · ".join(where[True]))] if shared else []
         return out
 
 
@@ -652,7 +661,7 @@ def c_list(a) -> int:
     _show("[spec-distill] %s — 줄 %d개 · 새 줄 %d개 · 누가 더했는지 확인되지 않은 말 %d개 · 읽지 못한 출처 %d개"
           % (place.epic, len(entries), len(fresh), len(src.unverified), len(unread)),
           ("확인되지 않은 말", ["%s — %s" % (key, where) for key, _item, where in src.unverified]),
-          ("읽지 못한 출처", _unread_lines(unread)), ("로드맵에 없는 에픽에 남은 말", src.orphans), ("알림", notices))
+          ("읽지 못한 출처", _unread_lines(unread)), ("기본 브랜치의 로드맵에 없는 에픽에 남은 말", src.orphans), ("알림", notices))
     print("썼다 — " + wrote)
     return 3 if unread else 0
 
@@ -1083,14 +1092,14 @@ def c_collect(a) -> int:
     _need_holder(place, session, "거두지 않았다")
     heard = _Heard(place)
     trusted, _read = _hear(place, _default_branch(place.top), report, heard, notices)
-    epics = [b["id"] for b in report["blocks"]]
+    epics, living = [b["id"] for b in report["blocks"]], _epics(place, report)
     sent = []
     for epic in epics:
         for digest, homes in heard.homes.get(epic, {}).items():
             senders = {place.epic_of("%s/%s" % (place.folder, name)) for name in homes} - {"", epic}
             if senders:
                 sent.append((heard.items[digest], digest, epic, homes, senders))
-    added, failed, unverified, waiting, owned = [], [], [], 0, []
+    added, failed, unverified, waiting, owned, gone = [], [], [], 0, [], []
     for item, digest, epic, homes, senders in sorted(sent, key=lambda s: (s[0].when, s[0].nth)):
         name = "%s → %s" % (M.item_key(item), epic)
         # 보낸 에픽이 자기 말로도 가진 것은 받을 에픽이 받았다는 뜻이 아니고, 받을 에픽의 커밋하지 않은 파일은 아직 사라질 수 있다
@@ -1099,6 +1108,8 @@ def c_collect(a) -> int:
             waiting += 1
         elif owners:
             owned.append("%s — %s" % (name, " · ".join(sorted(owners))))
+        elif epic not in living:   # 재분해가 없앨 에픽이다 — 쌓으면 `move` 로 옮긴 말이 되살아난다
+            gone.append("%s — %s" % (name, " · ".join(homes.values())))
         elif digest not in trusted:
             unverified.append("%s — %s" % (name, " · ".join(homes.values())))
         else:
@@ -1112,12 +1123,14 @@ def c_collect(a) -> int:
             else:   # 갈라진 상태 브랜치는 읽지 못한 자리지만, 그 끝에 이 줄이 있는지는 본다
                 waiting += 1
     unread = _shown(heard.unread)
-    _show("[spec-distill] 거둔 말 %d개 · 이미 쌓여 있던 말 %d개 · 다른 에픽이 이미 자기 말로 가져 거두지 않은 말 %d개 · 쌓지 못한 말 %d개 · "
+    _show("[spec-distill] 거둔 말 %d개 · 이미 쌓여 있던 말 %d개 · 어느 에픽이 이미 자기 말로 가져 거두지 않은 말 %d개 · "
+          "이 작업 트리의 로드맵에 없는 에픽에 보내 거두지 않은 말 %d개 · 쌓지 못한 말 %d개 · "
           "누가 더했는지 확인되지 않아 옮기지 않은 말 %d개 · 읽지 못한 자리 %d개"
-          % (len(added), waiting, len(owned), len(failed), len(unverified), len(unread)),
-          ("거둔 말", added), ("이미 가진 에픽이 있어 거두지 않은 말", owned), ("쌓지 못한 말", failed),
+          % (len(added), waiting, len(owned), len(gone), len(failed), len(unverified), len(unread)),
+          ("거둔 말", added), ("이미 가진 에픽이 있어 거두지 않은 말", owned),
+          ("이 작업 트리의 로드맵에 없는 에픽에 보낸 말", gone), ("쌓지 못한 말", failed),
           ("확인되지 않은 말", unverified), ("읽지 못한 자리", ["%s — %s" % u for u in unread]),
-          ("로드맵에 없는 에픽에 남은 말", heard.orphans(epics)), ("알림", notices))
+          ("기본 브랜치의 로드맵에 없는 에픽에 남은 말", heard.orphans(epics)), ("알림", notices))
     return 3 if unread or failed else 0
 
 
