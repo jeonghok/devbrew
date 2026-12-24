@@ -380,8 +380,7 @@ def _pending(place: Place, heard: _Heard, notices: list) -> None:
         return
     tip, why = CB.seen_tip(top, place.name)
     if tip is None:
-        ends = " ".join(commit or "없음" for _label, commit in _tips(top, CB.branch_of(place.name)))
-        heard.unread += [(ON_BRANCH, M.stamp(why, ends.encode("utf-8")))] if why else []
+        heard.unread += [(ON_BRANCH, M.stamp(why, why.encode("utf-8")))] if why else []   # 까닭에 갈라진 두 끝이 적혀 있다
         return
     data, why = _read_tree(top, tip, "%s/%s" % (place.folder, CB.PENDING_FILE))
     if data is not None:
