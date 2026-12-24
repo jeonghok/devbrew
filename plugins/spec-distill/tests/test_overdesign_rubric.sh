@@ -329,8 +329,8 @@ for v in b d; do
   done
   has "$GT" 'Law 1·2·3' "AC9: $N 「자르지 않는 것」절에 devbrew 자리의 가드가 있다"
   # ── AC10 : 0건 출구 ─────────────────────────────────────────────────────
-  has   "$ET" '이 문서는 이미 최소다' "AC10: $N 「0건 출구」절에 0건 출구 문구가 있다"
-  has   "$ET" '근거를 한두 줄 붙일 수 있다' "AC10: $N 「0건 출구」절이 근거를 허용한다"
+  has   "$ET" '없으면 없다고 적' "AC10: $N 「0건 출구」절이 0건이면 없다고 적게 한다"
+  has   "$ET" '근거를 붙일 수 있다' "AC10: $N 「0건 출구」절이 근거를 허용한다"
   hasnt "$ET" '정당화'                "AC10(부재): $N 「0건 출구」절에 옛 정당화 금지가 없다"
   # AC10 의 실제 보장은 이 has 다 — doc-critic 이 두 sentinel 블록을 항상 낸다는 «긍정»
   # 서술이 critic_dead(`docreview_route.cmd_prepare` 의 `if critic_why or not isinstance(l1, list)`

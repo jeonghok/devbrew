@@ -92,7 +92,7 @@ web: false
 
 ### 0건 출구 — 이 축에만 걸린다
 
-`overdesign` finding 이 하나도 없으면 「**이 문서는 이미 최소다.**」 한 줄만 적는다. 근거를 한두 줄 붙일 수 있다(무엇을 보고 이미 최소라고 판단했는가). **두 sentinel 블록(`docreview-layer1`·`docreview-layer2`)은 그대로 낸다** — 다른 축의 검토도, 리뷰도 끝내지 않는다.
+`overdesign` finding 이 하나도 없으면 없다고 적는다. 근거를 붙일 수 있다(무엇을 보고 이미 최소라고 판단했는가). **두 sentinel 블록(`docreview-layer1`·`docreview-layer2`)은 그대로 낸다** — 다른 축의 검토도, 리뷰도 끝내지 않는다.
 
 ### 개수
 
