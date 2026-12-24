@@ -725,9 +725,9 @@ def _verdict_problem(entry: Entry, rids: set, epics: List[str]) -> str:
     if not where:
         return "「%s」 의 다섯째 칸이 비었다" % verdict
     if verdict == CHANGED and where not in rids - {entry.row.rid}:
-        return "「%s」 의 다섯째 칸이 표에 있는 다른 줄의 번호가 아니다: %r" % (verdict, where)
+        return "「%s」 의 다섯째 칸은 표에 있는 다른 줄의 번호 하나여야 한다: %r" % (verdict, where)
     if verdict == ELSEWHERE and where not in epics:
-        return "「%s」 의 다섯째 칸이 로드맵에 있는 다른 에픽의 번호가 아니다: %r" % (verdict, where)
+        return "「%s」 의 다섯째 칸은 로드맵에 있는 다른 에픽의 번호 하나여야 한다: %r" % (verdict, where)
     return ""
 
 
@@ -754,6 +754,9 @@ def spec_problems(entries: List[Entry], spec: str, said: str, table: str) -> Tup
     used = [e for e in entries if e.verdict == USED and e.where]
     for e in entries:
         why = "「%s」 이 남았다" % TO_ASK if e.verdict == TO_ASK else cbc.location_problem(e.where, *places) if e in used else None
+        if why and e in used and not (cbc.SECTION_TOKEN_RE.search(e.where) or cbc.AC_TOKEN_RE.search(e.where)):
+            why += " — 받는 꼴: `§1` · `§1-2` · `AC1` · 설계문서의 `## ` 제목 · %s(뒤에 글자를 붙이지 않는다)" % " · ".join(
+                "「%s」" % name for name in OUTSIDE_SPEC)
         if why:
             out.append("%s — %s" % (e.row.rid, why))
     return out, [(name, sum(1 for e in used if cbc.has_word(e.where, name))) for name in OUTSIDE_SPEC]

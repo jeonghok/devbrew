@@ -6,7 +6,8 @@
   list --roadmap <레포 상대 경로> --epic <번호> [--worktree <경로>]   출처를 읽어 쓴 자리 표를 만들거나 새 줄만 더한다.
                                                        0 만듦 · 3 읽지 못한 출처가 있음(표는 만든다) 또는 표를 읽거나 쓰지 못함
   check --roadmap … --epic … [--worktree …] [--spec <설계문서 — 작업 트리 기준 경로>]   출처를 다시 읽어 표에 없는 줄 · 빈 줄 ·
-                                                       틀린 처리를 낸다. `--spec` 이면 설계문서의 머리와 자리도 본다. 파일은 쓰지 않는다.
+                                                       틀린 처리를 낸다. `--spec` 이면 설계문서의 머리와 자리, 표의 말이 하신 말 파일에
+                                                       있는지도 본다. 파일은 쓰지 않는다.
                                                        0 통과 · 1 남음 · 3 표가 없거나 읽지 못함 또는 「직접 읽음」 이 없는 읽지 못한 출처
 
 종료 코드: 0 · 1 남음(`check`) · 2 틀린 인자 · 3 읽거나 쓰지 못함. 꼴을 다루는 함수는 `user_words_model.py` 에 있다. 하신 말 파일은 파일에서도
@@ -501,6 +502,27 @@ def _spec_text(top, path: str) -> str:
     return text
 
 
+def _said_keys(place: Place) -> tuple:
+    """(작업 트리의 하신 말 파일에서 읽은 열쇠, 다 읽지 못한 까닭 | 빈 값)."""
+    data, why = _read_disk(place.top, place.said())
+    text, why = _text(data) if data is not None else (None, why)
+    if text is None:
+        return set(), why
+    parsed = M.parse_file(text)
+    return {M.item_key(item) for _header, item in parsed.items}, " · ".join(parsed.problems)
+
+
+def _spec_left(place: Place, entries: list, rows: list, spec: str) -> tuple:
+    """`--spec` 이면 더 보는 것 → (남은 것, 이름마다 수). 설계 리뷰는 작업 트리의 하신 말 파일만 읽으므로, 표의 말이 거기 있어야 한다."""
+    later = any(row.rid.startswith("U-") for row in [e.row for e in entries] + rows)
+    exists = os.path.lexists(str(place.top / place.said()))
+    left, counts = M.spec_problems(entries, spec, place.said() if later or exists else M.NO_WORDS, place.table())
+    keys, why = _said_keys(place)
+    left += ["%s — %s" % (e.row.rid, "하신 말 파일을 다 읽지 못했고, 읽은 데에는 이 말이 없다" if why else "하신 말 파일에 아직 없다: " + place.said())
+             for e in entries if e.row.rid.startswith("U-") and e.row.rid.partition("#")[0] not in keys]
+    return left, counts
+
+
 def c_check(a) -> int:
     place, report, notices = _start(a)
     spec = _spec_text(place.top, a.spec) if a.spec is not None else None
@@ -511,14 +533,13 @@ def c_check(a) -> int:
     left = M.table_problems(old.entries, src.rows, [b["id"] for b in report["blocks"] if b["id"] != place.epic])
     counts = ""
     if spec is not None:
-        said = place.said() if os.path.lexists(str(place.top / place.said())) else M.NO_WORDS
-        more, outside = M.spec_problems(old.entries, spec, said, place.table())
+        more, outside = _spec_left(place, old.entries, src.rows, spec)
         left += more
         counts = "".join(" · 「%s」 %d개" % pair for pair in outside)
     unread = M.merge_unread(old.unread, src.unread)
     read = sum(1 for _place, _why, record in unread if record)
-    _show("[spec-distill] %s — 표의 줄 %d개 · 남은 것 %d개 · 읽지 못한 출처 %d개 가운데 직접 읽은 것 %d개%s"
-          % (place.epic, len(old.entries), len(left), len(unread), read, counts),
+    _show("[spec-distill] %s — 표의 줄 %d개 · 남은 것 %d개 · 누가 더했는지 확인되지 않은 말 %d개 · 읽지 못한 출처 %d개 가운데 직접 읽은 것 %d개%s"
+          % (place.epic, len(old.entries), len(left), len(src.unverified), len(unread), read, counts),
           ("남은 것", left), ("읽지 못한 출처", _unread_lines(unread)), ("알림", notices + src.notices))
     return 3 if read < len(unread) else 1 if left else 0
 
@@ -528,13 +549,14 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="user_words.py", description="한 에픽에 관해 사용자가 이미 한 말")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    commands = {}
     for name, run in (("list", c_list), ("check", c_check)):
-        p = sub.add_parser(name)
+        p = commands[name] = sub.add_parser(name)
         p.add_argument("--roadmap", required=True)
         p.add_argument("--epic", required=True)
         p.add_argument("--worktree")
         p.set_defaults(run=run)
-    p.add_argument("--spec")   # `check` 에만
+    commands["check"].add_argument("--spec")
     a = ap.parse_args(argv)
     try:
         return a.run(a)

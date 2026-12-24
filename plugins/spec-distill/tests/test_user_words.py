@@ -1165,7 +1165,9 @@ class Check(Repo):
             return re.findall(r"^- [^\n]*`(user_words\w*)`", self.out, re.M)
         self.assertEqual(wrong(1), both)
         self.assertEqual(wrong(1, HEAD[0], other[1]), both)
-        item = said("하신 말")
+        item, notice = said("하신 말"), said("알림", kind="알림")
+        self.put(self.w, *next(iter(self.file("E1", notice).items())))   # 표에 줄이 없어도 파일이 있으면 가리킨다
+        self.assertEqual(wrong(1, NO_WORDS, HEAD[1]), both[:1])
         self.put(self.w, *next(iter(self.file("E1", item).items())))
         self.mine(item)
         self.run_list()
@@ -1173,6 +1175,52 @@ class Check(Repo):
         self.assertEqual(wrong(0, *HEAD), [])
         self.assertEqual(wrong(1, NO_WORDS, HEAD[1]), both[:1])
         self.assertEqual(wrong(1, other[0], HEAD[1]), both[:1])
+
+    def test_spec_words_outside_the_said_file(self):
+        """리뷰는 이 작업 트리의 하신 말 파일만 읽는다 — 거기 없는 말은 표에 있어도 남은 것이다."""
+        kept, pending, merged = (said(t) for t in ("파일의 말", "쌓이기만 한 말", "기본 브랜치에만 있는 말"))
+
+        def left(rc, head, *items):
+            self.run_list()
+            self.fill(**dict({k: ("반영", "§1") for k in self.GOOD}, **{rid(i).replace("#", "_"): ("반영", "§1") for i in items}))
+            rows = self.check(rc, *self.spec(head, HEAD[1]))
+            return rows, re.findall(r"^- [^\n]*`(user_words)`", self.out, re.M)
+        self.path().unlink()
+        self.assertEqual(left(0, NO_WORDS), ([], []))
+        self.pend("E1", pending)
+        self.mine(kept, pending)
+        self.path().unlink()
+        self.assertEqual(left(1, NO_WORDS, pending), ([rid(pending)], ["user_words"]))
+        self.assertEqual(self.check(1, *self.spec(*HEAD)), [rid(pending)])
+        self.assertNotIn("`user_words`", self.out)
+        self.put(self.w, *next(iter(self.file("E1", kept).items())))
+        self.path().unlink()
+        self.assertEqual(left(1, HEAD[0], kept, pending), ([rid(pending)], []))
+        self.publish("trunk", self.file("E1", merged))
+        self.path().unlink()
+        self.assertEqual(sorted(left(1, HEAD[0], kept, pending, merged)[0]), sorted([rid(pending), rid(merged)]))
+        self.put(self.w, *next(iter(self.file("E1", kept, pending, merged).items())))
+        self.assertEqual(self.check(0, *self.spec(*HEAD)), [])
+        text = self.file("E1", kept, pending, merged)[FOLDER + "E1.said.md"]
+        self.put(self.w, FOLDER + "E1.said.md", text.replace("파일의 말", "바뀐 말"))   # 열쇠는 그대로 적혀 있다
+        self.assertEqual(self.check(3, *self.spec(*HEAD)), [rid(kept)])
+        self.put(self.w, FOLDER + "E1.said.md", b"\xff\xfe")   # 읽지 못한 파일에 들었다고 치지 않는다
+        self.assertEqual(sorted(self.check(3, *self.spec(*HEAD))), sorted(map(rid, (kept, pending, merged))))
+
+    def test_new_word_does_not_ask_for_no_words(self):
+        """아직 표에 없는 새 말이 있는데, 옳게 적은 경로를 「없음」 으로 바꾸라고 하지 않는다."""
+        self.verdicts(S1_2=("반영", "§1"))
+        item = said("표를 만든 뒤의 말")
+        self.pend("E1", item)
+        self.mine(item)
+        self.assertEqual(self.check(1, *self.spec(*HEAD)), [rid(item)])
+        self.assertNotIn("`user_words`", self.out)
+
+    def test_unconfirmed_words_are_counted(self):
+        self.verdicts()
+        self.publish("feature/e1", self.file("E1", said("남이 더한 글")))
+        self.check(0)
+        self.assertRegex(self.out, r"확인되지 않은 말 1개")
 
     def test_unread_source(self):
         """둘 다 읽은 기록이 있어야 통과하고, 그 뒤에 내용이 바뀌면 다시 막는다. 남은 줄도 함께 낸다."""
