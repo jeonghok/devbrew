@@ -262,7 +262,7 @@ def extract_rows(roadmap_text: str, read_bundle) -> list:
 
 @dataclass
 class BriefIndex:
-    lines: dict      # 번호 → brief 줄(§2 C · D · §0 OQ · §4 «key» · RC) — RC · ST 의 §5 줄들은 `s5`
+    lines: dict      # 번호 → brief 줄(§2 C · D · §0 OQ(해결된 것은 §3) · §4 «key» · RC) — RC · ST 의 §5 줄들은 `s5`
     k_lines: dict    # K<n> → "- K<n> — <brief §5 위험 줄 원문>"
     goal: str        # brief §1 본문
     s6: str          # brief §6 본문 + 빈 줄 + audit §6 중 brief §6 에 없는 S<n> 항목
@@ -327,6 +327,9 @@ def index_brief(brief: str, audit: str) -> BriefIndex:
             lines[m.group(1)] = line
     for oq, line in brief_body.decision_entries(_body(brief, "## 0."))[0]:   # brief_universe 와 같은 판독
         if oq:
+            lines[oq] = line
+    for oq, line in brief_body.decision_entries(_body(brief, "## 3."))[0]:
+        if oq and "[해결" in line:   # 해결된 질문의 답은 §3 의 줄에만 있다
             lines[oq] = line
     lines.update(_section4_index(brief))
     found = brief_body.audit_subset_problems(audit)   # 방어층 — brief_universe 가 먼저 같은 검사를 하지만 이 함수가 따로 불려도 막는다

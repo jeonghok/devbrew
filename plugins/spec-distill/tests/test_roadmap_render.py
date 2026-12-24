@@ -236,6 +236,23 @@ class Render(unittest.TestCase):
         self.assertEqual(rows, want)
 
 
+class ResolvedAnswer(unittest.TestCase):
+    """해결된 질문의 줄은 답이 적힌 §3 에서 읽는다."""
+
+    def test_resolved_question_carries_its_answer(self):
+        s0 = "- OQ3 [열림] — 셋째 질문\n- OQ5 [해결 ⟨S2⟩] — 다섯째 질문\n"
+        s3 = "- OQ3: 셋째 질문\n"
+        self.assertIn(s0, MINI_BRIEF)
+        self.assertIn(s3, MINI_BRIEF)
+        brief = MINI_BRIEF.replace(s0, "- OQ1 [해결 ⟨S2⟩] — 무엇을 쓸까\n- OQ2 [열림] — 언제 쓸까\n"
+                                       "- OQ4 [해결 ⟨S2⟩] — 어디에 쓸까\n")
+        brief = brief.replace(s3, "- OQ1 [해결 ⟨S2⟩]: 무엇을 쓸까 — 해결: 가를 쓴다\n- OQ2 [열림]: 언제 쓸까 — 조사 중\n")
+        lines = R.index_brief(brief, MINI_AUDIT).lines
+        self.assertEqual(lines["OQ1"], "- OQ1 [해결 ⟨S2⟩]: 무엇을 쓸까 — 해결: 가를 쓴다")
+        self.assertEqual(lines["OQ2"], "- OQ2 [열림] — 언제 쓸까")
+        self.assertEqual(lines["OQ4"], "- OQ4 [해결 ⟨S2⟩] — 어디에 쓸까")   # §3 에 없으면 §0 의 줄
+
+
 class Section4RcIndex(unittest.TestCase):
     """§4 항목 첫 줄의 RC 는 그 항목(첫 줄 + 들여 쓴 본문 줄)으로 색인된다."""
     HOOK = "- 둘을 한 줄에 «zeta» · «alpha» — [취함] [→ OQ3]\n"

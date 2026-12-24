@@ -538,4 +538,65 @@ E1BLK="$(awk '/^### E1[^0-9]/{f=1;print;next} f&&/^###? /{exit} f{print}' "$W/do
 [ -n "$E1BLK" ] && ok "AC24(양성 대조): E1 블록을 떴다" || no "AC24: E1 블록 부재"
 case "$E1BLK" in *'- 흐름:'*) no "AC24 열일곱 칸: E1 블록에 흐름 줄이 있다";; *) ok "AC24 열일곱 칸: E1 블록에 흐름 줄이 없다";; esac
 
+# ── 재분해 뒤의 하신 말 파일 · 해결된 질문의 답 — 옛 형식과 team 형식 ────────
+mkdir -p "$W/docs/iv5"
+cp "$W/docs/iv/brief.md" "$W/docs/iv/brief.audit.md" "$W/docs/iv5/"
+python3 -I - "$W/docs/iv5/brief.md" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8").read()
+old = "- OQ1: 열린 하나\n"
+if t.count(old) != 1:
+    sys.exit("변형이 적용되지 않았다: " + old)
+open(p, "w", encoding="utf-8").write(t.replace(old, old + "- OQ2 [해결 ⟨S2⟩]: 닫힌 하나 — 해결: 가를 쓴다\n", 1))
+PY
+RD="$(cd "$W" && python3 "$S/repo_defaults.py" get roadmaps_dir 2>/dev/null)"
+# 앞선 절이 feature/e1 을 머지해 둬서, 고칠 수 있게 여기서는 브랜치 이름을 따로 쓴다
+E1_OQ="${E1_ROW/OQ1 · /OQ1 · OQ2 · }"; E1_OQ="${E1_OQ/e1 | a/s1 | a}"
+E2_SAID="${E2_ROW/e2 | /s2 | }"
+E1_MERGED="${E1_ALL/OQ1 · /OQ1 · OQ2 · }"; E1_MERGED="${E1_MERGED/e1 | a/s1 | a}"   # E2 의 번호를 E1 이 모두 받는다 — 재분해로 E2 가 사라진다
+assert_contains "$E1_OQ" "OQ1 · OQ2 · " "픽스처: E1 이 해결 질문 OQ2 를 받는다"
+table "$T/said.md" "$P1_ROW" "$E1_OQ" "$E2_SAID"
+table "$T/said2.md" "$P1_ROW" "$E1_MERGED"
+HEAD_TEAM="${HEAD_ROW} 지시 원문 범위 |"
+SEP_TEAM="${SEP_ROW}---|"
+table_team() {  # table_team <파일> <행들…> — team 형식 머리(끝 칸이 지시 원문 범위)
+  local f="$1"; shift
+  { printf '# state\n\n## 분해안\n\n%s\n%s\n' "$HEAD_TEAM" "$SEP_TEAM"; printf '%s\n' "$@"; } > "$f"
+}
+table_team "$T/tsaid.md" "${P1_ROW} 없음 |" "${E1_OQ} 2–4 |" "${E2_SAID} 5–6 |"
+table_team "$T/tsaid2.md" "${P1_ROW} 없음 |" "${E1_MERGED} 2–4 |"
+g add -- docs/iv5 && g commit -qm iv5   # team 원자료 사본은 커밋된 출처만 옮긴다
+
+assert_eq "$(create_b docs/iv5/brief.md "$T/said.md" docs/rmsaid)" "0" "옛 형식 답: create rc 0"
+assert_file_has "$W/docs/rmsaid/E1.md" "해결: 가를 쓴다" "옛 형식: 새로 만든 묶음에 해결된 질문의 답"
+rc=0
+(cd "$W" && python3 "$RW" create --layout team --brief docs/iv5/brief.md --audit docs/iv5/brief.audit.md \
+   --plan-table "$T/tsaid.md" --out "${RD}tsaid" --title "픽스처 일" --date 2026-10-15 --approval "이대로") \
+   > "$T/out.txt" 2>&1 || rc=$?
+assert_eq "$rc" "0" "team 답: create rc 0"
+assert_file_has "$W/${RD}tsaid/jobs/E1/sources.md" "해결: 가를 쓴다" "team: 새로 만든 sources.md 에 해결된 질문의 답"
+g add -- docs/rmsaid "$RD" && g commit -qm said-roadmaps && g push -q origin main && g fetch -q origin
+
+said_update() {  # said_update <로드맵 폴더 레포 상대> <표> — rc 를 echo 한다
+  local rc=0
+  (cd "$W" && python3 "$RW" update --roadmap "$1/roadmap.md" --brief docs/iv5/brief.md --audit docs/iv5/brief.audit.md \
+     --plan-table "$2" --date 2026-10-16 --change "합치기" --approval "이대로 합친다") > "$T/out.txt" 2>&1 || rc=$?
+  echo "$rc"
+}
+printf -- '---\ntype: user-said\nepic: E1\n---\n\n하신 말 하나\n' > "$W/docs/rmsaid/E1.said.md"
+printf -- '---\ntype: user-said\nepic: E2\n---\n\n하신 말 둘\n' > "$W/docs/rmsaid/E2.said.md"
+SAID_OLD="$(cksum "$W/docs/rmsaid/E1.said.md" "$W/docs/rmsaid/E2.said.md")"
+assert_eq "$(said_update docs/rmsaid "$T/said2.md")" "0" "옛 형식 재분해: update rc 0"
+assert_file_has "$W/docs/rmsaid/E1.md" "C3" "옛 형식 재분해(양의 짝): E1 묶음을 다시 썼다"
+[ -e "$W/docs/rmsaid/E2.md" ] && no "옛 형식 재분해(양의 짝): E2 묶음이 남았다" || ok "옛 형식 재분해(양의 짝): E2 묶음을 지웠다"
+assert_eq "$(cksum "$W/docs/rmsaid/E1.said.md" "$W/docs/rmsaid/E2.said.md" 2>/dev/null)" "$SAID_OLD" "옛 형식 재분해: 하신 말 파일의 바이트가 그대로"
+
+printf -- '---\ntype: user-said\nepic: E1\n---\n\n하신 말 하나\n' > "$W/${RD}tsaid/jobs/E1/said.md"
+printf -- '---\ntype: user-said\nepic: E2\n---\n\n하신 말 둘\n' > "$W/${RD}tsaid/jobs/E2/said.md"
+SAID_TEAM="$(cksum "$W/${RD}tsaid/jobs/E1/said.md" "$W/${RD}tsaid/jobs/E2/said.md")"
+assert_eq "$(said_update "${RD}tsaid" "$T/tsaid2.md")" "0" "team 재분해: update rc 0"
+assert_file_has "$W/${RD}tsaid/jobs/E1/sources.md" "C3" "team 재분해(양의 짝): E1 의 sources.md 를 다시 썼다"
+assert_eq "$(cksum "$W/${RD}tsaid/jobs/E1/said.md" "$W/${RD}tsaid/jobs/E2/said.md" 2>/dev/null)" "$SAID_TEAM" "team 재분해: 하신 말 파일의 바이트가 그대로"
+
 finish
