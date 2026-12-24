@@ -2,6 +2,7 @@
 
 실제 GitHub 과 이 레포의 git 은 건드리지 않는다. 가짜는 원격으로 가는 ssh 와 gh 다.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -52,6 +53,7 @@ if [ -e "$0.down" ]; then echo "가짜 ssh: 닿지 않는다" >&2; exit 255; fi
 case "$last" in git-receive-pack*)
   RECEIVE
 esac
+if [ -e "$0.receiving" ]; then : > "$0.asked"; HOLD; fi
 exec git upload-pack "$hub"
 """
 RECEIVE = {
@@ -62,11 +64,13 @@ RECEIVE = {
     "other": 'cd "$hub" && git update-ref refs/heads/BRANCH '
              '"$(git commit-tree -p refs/heads/BRANCH -m "남의 커밋" refs/heads/BRANCH^{tree})"; exit 1',
     "last": ': > "$0.down"; exec git receive-pack "$hub"',
+    "hold": ': > "$0.receiving"; HOLD; exit 1',
 }
+HOLD = 'while [ -e "$0" ] && [ ! -e "$(dirname "$0")/go" ]; do sleep 0.05; done'      # `Repo.go` 까지 붙잡는다
 
 # 옆의 gh.json 이 PR 과 설정이다. PR 의 끝 커밋과 머지는 hub.git 에서 진짜로 한다.
 GH = r"""
-import json, os, subprocess, sys
+import json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "gh.json")
@@ -102,12 +106,17 @@ def save():
         json.dump(state, fh)
 
 
+def mark(name):
+    open(os.path.join(HERE, name), "w").close()
+
+
 if args[:2] == ["pr", "view"] and args[3] == "--json" and len(args) == 7:
     fields = args[4].split(",")
     if "mergeable" in fields:       # 차례로 하나씩 내고, 마지막 값은 되풀이한다
         pr["mergeable"] = state["mergeable"][0]
         state["mergeable"] = state["mergeable"][1:] or state["mergeable"]
         save()
+        mark("gh.counting")
     print(json.dumps({key: head if key == "headRefOid" else pr[key] for key in fields}))
 elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-commit"] and len(args) == 8:
     if pr["state"] == "MERGED":     # 종료 코드는 진짜 gh 에서 재지 않았다
@@ -121,6 +130,11 @@ elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-comm
         refuse("Pull request #%s is not mergeable: the base branch policy prohibits the merge." % args[2])
     if pr.get("mergeable", state["mergeable"][0]) == "UNKNOWN":        # 셈하는 중에 부르면 거절된다고 본다. 진짜 GitHub 에서 재지 않았다
         refuse("Pull request #%s is not mergeable: GitHub is still computing mergeability." % args[2])
+    if state["merge"] == "hold":
+        mark("gh.merging")
+        while os.path.exists(STATE) and not os.path.exists(os.path.join(HERE, "go")):
+            time.sleep(0.05)
+        refuse("가짜 gh: 붙잡았다 놓았다")
     if state["merge"] == "says_ok_but_open":
         sys.exit(0)
     if tip("slipped-in"):
@@ -133,6 +147,8 @@ elif args[:2] == ["pr", "merge"] and args[3:5] == ["--merge", "--match-head-comm
     git("update-ref", "refs/heads/" + pr["baseRefName"], merged, main)
     pr.update(state="MERGED", mergeCommit={"oid": merged}, headRefOid=head)     # 머지된 PR 의 끝은 더 움직이지 않는다
     save()
+    if state["merge"] == "merges_but_fails":
+        refuse("가짜 gh: 합치고 나서 실패로 끝난다")
 else:
     refuse("가짜 gh 가 모르는 명령이다: %s" % args)
 """
@@ -204,7 +220,7 @@ class Repo:
     def build(self):
         """빈 `root` 에 원격과 두 clone 을 세운다."""
         os.makedirs(os.path.join(self.root, "gh"))
-        write(self.root, "bin/ssh", SSH.replace("RECEIVE", RECEIVE["ok"]))
+        write(self.root, "bin/ssh", SSH.replace("RECEIVE", RECEIVE["ok"]).replace("HOLD", HOLD))
         write(self.root, "bin/gh", "#!" + sys.executable + "\n" + GH)
         for name in ("ssh", "gh"):
             os.chmod(os.path.join(self.root, "bin", name), 0o755)
@@ -290,12 +306,23 @@ class Repo:
 
     def ssh(self, mode):
         """원격이 올리기를 받는 꼴. reject 받지 않는다 · landed 받고 나서 실패로 끝난다 · blind 받지 않고 그 뒤로 닿지 않는다 ·
-        other 지금 브랜치에 남의 커밋을 두고 실패한다 · last 받고 그 뒤로 닿지 않는다 · ok 받는다."""
+        other 지금 브랜치에 남의 커밋을 두고 실패한다 · last 받고 그 뒤로 닿지 않는다 ·
+        hold 올리기와 그 뒤의 읽기를 `go` 까지 붙잡고, 올리기는 받지 않는다 · ok 받는다."""
         receive = RECEIVE[mode].replace("BRANCH", self.git("branch", "--show-current").strip())
-        write(self.root, "bin/ssh", SSH.replace("RECEIVE", receive))
+        write(self.root, "bin/ssh", SSH.replace("RECEIVE", receive).replace("HOLD", HOLD))
+
+    def reached(self, mark):
+        """가짜가 남긴 표지. ssh.receiving 올리기를 받았다 · ssh.asked 그 뒤에 읽으러 왔다 · gh.counting 머지 가능
+        여부를 물었다 · gh.merging 머지를 불렀다."""
+        return os.path.exists(os.path.join(self.root, "bin", mark))
+
+    def go(self):
+        """붙잡아 둔 가짜 ssh 와 gh 를 놓는다."""
+        write(self.root, "bin/go", "")
 
     def gh(self, before_merge=None, **settings):
-        """가짜 gh 의 상태를 바꾼다. `merge` 는 ok(합친다) · refuse(거절한다) · says_ok_but_open(됐다고 하고 합치지 않는다),
+        """가짜 gh 의 상태를 바꾼다. `merge` 는 ok(합친다) · refuse(거절한다) · says_ok_but_open(됐다고 하고 합치지 않는다) ·
+        merges_but_fails(합치고 나서 실패로 끝난다) · hold(`go` 까지 붙잡고 합치지 않는다),
         `mergeable` 은 차례로 낼 값들, `before_merge` 는 합치기 직전에 main 에 들어갈 파일이다."""
         if before_merge:
             self.on_main(before_merge, to="slipped-in")
@@ -323,6 +350,8 @@ class Repo:
 
     def start(self, *args, **env):
         """`run` 과 같되 기다리지 않는다. 뒤에서 돌면 물려받는 「SIGINT 무시」 를 푼다."""
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(self.root, "bin", "go"))
         return subprocess.Popen((sys.executable, os.path.join(HERE, "merge_pr.py")) + args, cwd=self.work,
                                 env=dict(self.env, **env), encoding="utf-8", stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE,

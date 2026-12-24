@@ -40,16 +40,18 @@ class Failures(ReleaseCase):
         self.assertEqual(r.git("status", "--porcelain"), "")
         self.assertRegex(got.stderr, r"(?m)^\s*✗ .+")
 
-    def interrupt(self, reached, meanwhile=lambda: None):
-        """`reached` 가 참이 되면 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""
+    def interrupt(self, *times, meanwhile=lambda: None):
+        """`times` 가 하나씩 참이 될 때마다 `meanwhile` 을 하고 Ctrl-C 를 보낸다. 판 테스트가 치우지 않은 폴더가 없는지도 본다."""
         tmp = os.path.join(self.repo.root, "tmp")
         os.makedirs(tmp, exist_ok=True)
         run = self.repo.start("1", "--bump", "p=patch", TMPDIR=tmp)
-        while not reached(tmp) and run.poll() is None:
-            time.sleep(0.01)
-        meanwhile()
-        self.assertIsNone(run.poll())
-        run.send_signal(signal.SIGINT)
+        for reached in times:
+            while not reached(tmp) and run.poll() is None:
+                time.sleep(0.01)
+            meanwhile()
+            self.assertIsNone(run.poll())
+            run.send_signal(signal.SIGINT)
+        self.repo.go()
         said = "".join(run.communicate())
         self.assertNotEqual(run.returncode, 0, said)
         self.assertEqual(os.listdir(tmp), [])
@@ -79,13 +81,40 @@ class Failures(ReleaseCase):
             r.write(CL_P, "사용자의 글\n")
 
         with self.subTest("고친 파일"):
-            self.interrupt(self.in_version_test, edit)
+            self.interrupt(self.in_version_test, meanwhile=edit)
             self.assertEqual(r.read(CL_P), "사용자의 글\n")
         self.repo = r = self.new_repo()
         r.ready(1, "feature/a", "p", MINE)
         with self.subTest("새 커밋"):
-            self.interrupt(self.in_version_test, lambda: (edit(), r.commit("사용자의 커밋")))
+            self.interrupt(self.in_version_test, meanwhile=lambda: (edit(), r.commit("사용자의 커밋")))
             self.assertEqual(r.git("log", "-1", "--format=%s").strip(), "사용자의 커밋")
+        self.repo = r = self.new_repo()
+        r.ready(1, "feature/a", "p", MINE)
+        with self.subTest("새 브랜치"):
+            said = self.interrupt(self.in_version_test, meanwhile=lambda: r.git("switch", "-q", "-c", "mine"))
+            left = r.rev("feature/a")
+            self.assertEqual((r.rev("mine"), r.rev("feature/a^")), (left, r.hub_rev("feature/a")))
+            self.assertRegex(said, r"(?m)^.*%s.*되돌리지 않았다.*feature/a" % left[:9])
+
+    def test_second_ctrl_c_does_not_cut_the_cleanup_after_push(self):
+        r = self.repo
+        r.ssh("hold")
+        made = []
+        said = self.interrupt(lambda tmp: r.reached("ssh.receiving"), lambda tmp: r.reached("ssh.asked"),
+                              meanwhile=lambda: made.append(r.rev()))
+        self.assertEqual(self.tips(), self.before, said)
+        self.assertRegex(said, r"(?m)^.*%s.*되돌렸다" % made[0][:9])
+
+    def test_ctrl_c_after_push_says_where_the_commit_is(self):
+        r = self.repo
+        r.gh(mergeable=["UNKNOWN"])
+        with self.subTest("GitHub 을 기다리는 동안"):
+            said = self.interrupt(lambda tmp: r.reached("gh.counting"))
+            self.assertRegex(said, r"(?m)^.*%s.*PR 브랜치.*머지는 부르지 않았다" % r.hub_rev("feature/a")[:9])
+        r.gh(mergeable=["MERGEABLE"], merge="hold")
+        with self.subTest("머지를 부르는 동안"):
+            said = self.interrupt(lambda tmp: r.reached("gh.merging"))
+            self.assertRegex(said, r"(?m)^.*%s.*PR 브랜치.*머지를 불렀지만.*확인하지 못했다" % r.rev()[:9])
 
     def test_rejected_push_takes_the_commit_back(self):               # AC8
         self.repo.ssh("reject")
@@ -141,6 +170,11 @@ class Failures(ReleaseCase):
     def test_waits_while_github_is_counting(self):
         self.repo.gh(mergeable=["UNKNOWN", "MERGEABLE"])
         self.merge(0)
+
+    def test_merge_that_failed_but_merged_goes_on(self):
+        self.repo.gh(merge="merges_but_fails")
+        self.merge(0)
+        self.assertEqual(self.repo.hub_version("p"), "1.0.2")
 
     def test_not_merged_is_not_success(self):                         # AC10
         self.repo.gh(merge="says_ok_but_open")
