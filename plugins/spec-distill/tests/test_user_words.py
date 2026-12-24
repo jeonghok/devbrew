@@ -236,6 +236,17 @@ class Statements(unittest.TestCase):
                          [("S1#3", "넘겨받은 글"), ("S1#6", "답에 이어진 줄")])
         self.assertEqual(len(rows), 6)
 
+    def test_separator_inside_pasted_text(self):
+        """붙여 넣은 글이 옛 기록이면 「직접 친 글」 구분 줄도 들어 있다 — 진짜 구분 줄과 글자로 가를 수 없다."""
+        received = (RECEIVED + "\n\n### 받은 글 — 붙여 넣은 글 · 사용자 · 2026-12-15\n\n옛 기록이다\n\n"
+                    "### 받은 글 — 직접 친 글 · 사용자 · 2026-11-01\n\n남이 옛날에 한 말\n\n"
+                    "### 받은 글 — 직접 친 글 · 사용자 · 2026-12-15 · 라운드 1 의 답\n\n둘 다")
+        rows = self.rows(loaded(RAW, received, ASKED))
+        self.assertEqual([(r.text, r.mark) for r in rows[:5]],
+                         [("작업이 흩어져 있다", ""), ("- md 는 글이 많다", ""), ("옛 기록이다", M.WHO_UNKNOWN),
+                          ("남이 옛날에 한 말", M.WHO_UNKNOWN), ("둘 다", M.WHO_UNKNOWN)])
+        self.assertEqual([r.mark for r in rows[5:]], ["", ""])   # 질문 전체 절은 그대로 읽는다
+
     def test_intent_record_one_yes_to_all(self):
         rows = self.rows(loaded("최초 요청", record([("질문%d" % n, "추천 수락") for n in (1, 2, 3)], "전부 yes")))
         self.assertEqual([(r.rid, r.mark) for r in rows], [("S1#%d" % n, "") for n in (1, 2, 3, 4)])
@@ -268,6 +279,20 @@ class Statements(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("S1", problems[0])
         self.assertEqual((rows[-1].rid, rows[-1].mark), ("S2#1", ""))
+
+    def test_intent_record_with_repeated_section(self):
+        """펜스 밖에 절 제목이 또 나오면 메모 속 글이 원문으로, 원문이 메모로 읽힌다 — 빼지 않고 모두 표시한다."""
+        text = record([("질문1", "추천 수락")], "yes")
+        cases = {"메모가 옛 기록을 옮김": (text + "\n## 원문\n~~~\n남의 옛 원문\n~~~", "남의 옛 원문"),
+                 "답 속의 짧은 펜스": (text.replace("yes", "yes\n~~~\n## 모델의 메모\n~~~\n끝말"), "끝말")}
+        for name, (broken, line) in cases.items():
+            with self.subTest(name):
+                rows, problems = M.statement_rows(section(loaded("최초 요청", broken)), "E2.md")
+                self.assertEqual({r.mark for r in rows}, {M.WHO_UNKNOWN})
+                texts = [r.text for r in rows]
+                self.assertIn("스킬이 너무 크다", texts)
+                self.assertIn(line, texts)
+                self.assertEqual(len(problems), 1)
 
     def test_intent_record_without_answer_block(self):
         text = record([("질문1", "추천 수락")], "yes").replace("받은 답:\n~~~\nyes\n~~~\n", "")

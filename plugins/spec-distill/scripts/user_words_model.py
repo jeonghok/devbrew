@@ -274,6 +274,7 @@ _NO_ANSWER = (None, "(답 없음)")
 _RECORD_TYPE = "type: intent-record"
 _ORIGINAL, _ROUNDS = "## 원문", "## 문답"
 _BY_MODEL = ("## 뒤 단계로 넘김", "## 모델의 메모")
+_SECTIONS = (_ORIGINAL, _ROUNDS) + _BY_MODEL
 _ASKED_RE = re.compile(r"- Q[0-9]+ 물은 것: (.+)")
 _ADVICE = "- 추천: "
 _ADVICE_END_RE = re.compile(r" · (?:근거|내줌):")
@@ -315,11 +316,13 @@ def _unload(lines: list) -> list:
 
 
 def _received_rows(lines: list) -> list:
-    """framing 기록의 원문 절 — `### ` 로 시작하는 줄은 저자가 쓴 구분 줄이다."""
-    out, mark = [], WHO_UNKNOWN
+    """framing 기록의 원문 절 — `### ` 로 시작하는 줄은 저자가 쓴 구분 줄이다. 직접 친 글이 아닌 구분 줄이 한 번 나오면
+    그 뒤는 모두 표시한다 — 받은 글 속에 든 구분 줄은 진짜와 글자로 가를 수 없다."""
+    out, mark, pasted = [], WHO_UNKNOWN, False
     for line in lines:
         if line.startswith(_RECEIVED):
-            mark = "" if line[len(_RECEIVED):].split(" · ")[0].strip() == _TYPED else WHO_UNKNOWN
+            pasted = pasted or line[len(_RECEIVED):].split(" · ")[0].strip() != _TYPED
+            mark = WHO_UNKNOWN if pasted else ""
         else:
             out += _marked([line], WHO_UNKNOWN if line.startswith("### ") else mark)
     return out
@@ -387,6 +390,9 @@ def _record_rows(lines: list) -> tuple:
     parts = _parts(lines)
     if parts is None:   # 어느 펜스가 어긋났는지 알 수 없어, 모델의 글이 원문 펜스 안에 들었을 수 있다
         return _marked(lines, WHO_UNKNOWN), ["기록 안에 닫히지 않은 펜스가 있다"]
+    heads = [part.rstrip() for part in parts if isinstance(part, str) and part.rstrip() in _SECTIONS]
+    if heads != [h for h in _SECTIONS if h in heads]:   # 받은 글이나 메모 속의 제목이 절을 바꿨을 수 있다
+        return _marked(lines, WHO_UNKNOWN), ["기록의 절 제목이 겹치거나 차례가 다르다"]
     out, problems, section, asked, waiting = [], [], "", [], False
 
     def close_round():
