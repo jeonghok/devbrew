@@ -2803,6 +2803,8 @@ class CleanupAgent(Seats):
                 num = "b%d" % n
                 wt = self.wt("%s/agent-%s" % (self.HOME, num))
                 made, plain = Path(self.pair("a1-impl")), Path(self.pair("a1-find"))   # 폴더를 만들 때는 번호를 모른다
+                for name in (num, "cc"):   # 이름이 맞는 폴더가 하나씩 있어 폴더를 모르는 담당자는 없다
+                    self.pair(name)
                 self.register("%s · A1 · 구현 · %s · t" % (num, wt), "--tmp", str(made))
                 new = self.pair("a1-new") if "--tmp" in how else None
                 for cells in (c for c in how if c != "--tmp"):
@@ -2819,6 +2821,98 @@ class CleanupAgent(Seats):
                 self.register("z9 · A2 · 조사 · - · t")   # 다른 에픽의 agent 는 막지 않는다
                 rc, out = self.clean_epic()
                 self.assertEqual((rc, made.exists(), [r for r in self.resources() if r[0] == "tmp"]), (0, False, []), out)
+                self.start_over()
+
+    def test_cleanup_epic_keeps_every_folder_while_a_live_agents_is_unknown(self):
+        """어느 폴더가 일하는 담당자의 것인지 모르면 그 에픽의 임시 폴더를 모두 남긴다. 이름은 폴더를 만들 때의 것이라 맞지 않는다."""
+        def foreign(num, wt):   # 다른 로드맵의 자리 — 기록을 그대로 둔다
+            self.own(wt, epic="other/A1", purpose="조사", pid=self.dead, tmp=self.t / "far")
+            return "cc · A1 · 조사 · %s" % wt
+
+        def refused(num, wt):   # 같은 로드맵의 남의 자리
+            self.own(wt, epic="rm/A1", purpose="조사", pid=self.dead, tmp=self.t / "far")
+            return "cc · A1 · qg 리뷰 · %s" % wt
+
+        def whole_epic(num, wt):   # 남의 자리의 「에픽」 기록은 qg 리뷰의 것이 아니다
+            self.own(wt, epic="rm/A1", purpose="에픽", pid=self.dead, tmp=self.t / "far")
+            return "cc · A1 · qg 리뷰 · %s" % wt
+
+        def nowhere(num, wt):
+            return "cc · A1 · 조사 · -"
+
+        def no_tmp(num, wt):   # 자기 자리이지만 짝을 적지 않았다
+            return "%s · A1 · 조사 · -" % num
+
+        def older(num, wt):   # 이 워크트리보다 오래된 기록 — 앞 담당자의 폴더다
+            self.register("%s · A1 · 조사 · - · t" % num)
+            self.record("agent-" + num, tmp=self.t / "far", created="2000-01-01T00:00:00Z")
+            return None
+
+        def shared(num, wt):   # 한 자리에 같은 일의 담당자 둘 — 기록은 한 폴더만 댄다
+            first = self.pair("a1-first")
+            self.register("%s · A1 · 조사 · - · t" % num, "--tmp", first)
+            return "cc · A1 · 조사 · %s" % wt
+
+        def replaced(num, wt):   # 에픽 워크트리의 기록은 나중에 온 담당자의 것이다
+            seat = self.wt("../epic-" + num).resolve()
+            self.register("bb · A1 · 조사 · %s · t" % seat, "--tmp", new[0])
+            self.register("cc · A1 · 머지 준비 · %s · t" % seat, "--tmp", self.pair("a1-next"))
+            return None
+
+        def replaced_and_dropped(num, wt):   # 나중에 온 담당자의 줄은 이미 빠졌다
+            replaced(num, wt)
+            L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].pop())
+            self.assertEqual([r[0] for r in self.agents()], ["bb"])
+            return None
+
+        def folder_gone(num, wt):   # 이름이 맞는 줄은 있지만 폴더가 없다
+            os.rmdir(self.pair("cc"))
+            return "cc · A1 · 조사 · -"
+
+        def other_epic(num, wt):   # 이름이 맞는 폴더가 다른 에픽 몫이다
+            rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "cc", "--epic", "A2")
+            self.assertEqual(rc, 0, out)
+            return "cc · A1 · 조사 · -"
+
+        def longer_name(num, wt):   # 이름이 맞는 폴더가 이름이 더 긴 다른 담당자의 것이다
+            self.pair("cc-b")
+            self.register("cc-b · A1 · 조사 · %s · t" % self.wt("../epic-" + num).resolve(), "--tmp", self.pair("a1-b"))
+            return "cc · A1 · 조사 · -"
+        new = [None]
+        for n, how in enumerate((foreign, refused, whole_epic, nowhere, no_tmp, older, shared, replaced, replaced_and_dropped,
+                                 folder_gone, other_epic, longer_name)):
+            with self.subTest(how=how.__name__):
+                num = "b%d" % n
+                wt = self.wt("%s/agent-%s" % (self.HOME, num))
+                new[0], done = self.pair("a1-new"), self.pair("a1-done")
+                cells = how(num, wt)
+                if cells:
+                    self.register(cells + " · t", *(("--tmp", new[0]) if how is not no_tmp else ()))
+                rows = [r for r in self.resources() if r[0] == "tmp"]
+                rc, out = self.clean_epic()
+                self.assertEqual((rc, os.path.isdir(new[0]), os.path.isdir(done)), (1, True, True), out)
+                self.assertEqual([r for r in self.resources() if r[0] == "tmp"], rows)
+                who = {"no_tmp": num, "older": num, "replaced": "bb", "replaced_and_dropped": "bb"}.get(how.__name__, "cc")
+                self.assertTrue(any(l.startswith("건너뜀") and done in l and who in l.replace(done, "") for l in out.splitlines()), out)
+                L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
+                self.register("z9 · A2 · 조사 · - · t")   # 다른 에픽의 agent 는 막지 않는다
+                rc, out = self.clean_epic()
+                self.assertEqual((rc, [r for r in self.resources() if r[0] == "tmp" and r[2] == "A1"], os.path.exists(new[0])),
+                                 (0, [], False), out)
+                self.start_over()
+
+    def test_cleanup_epic_removes_finished_folders_when_every_live_agents_is_known(self):   # 대조
+        for gone in (False, True):
+            with self.subTest(gone=gone):
+                num = "k%d" % gone
+                wt, mine, named, done = self.wt("%s/agent-%s" % (self.HOME, num)), self.pair("a1-mine"), self.pair("dd"), self.pair("a1-done")
+                self.register("%s · A1 · 조사 · - · t" % num, "--tmp", mine)
+                self.register("dd · A1 · 조사 · - · t")
+                if gone:
+                    sh(self.w, "worktree", "remove", str(wt))
+                rc, out = self.clean_epic()
+                self.assertEqual((rc, [os.path.isdir(p) for p in (mine, named, done)]), (1, [True, True, False]), out)
+                self.assertEqual(sorted(r[1] for r in self.resources() if r[0] == "tmp"), sorted((mine, named)))
                 self.start_over()
 
     def test_cleanup_agent_collects_a_seat_that_was_handed_over(self):   # 등록이 기록을 이 담당자의 일로 고쳐 썼다
@@ -3413,9 +3507,11 @@ class CleanupAgent(Seats):
             config.write_text(text, encoding="utf-8")
             rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
             self.assertEqual((rc, pair.exists()), (1, True), out)
+            self.assertTrue(any(l.startswith("건너뜀") and str(pair) in l for l in out.splitlines()), out)
         config.write_text(good, encoding="utf-8")
+        own = Path(self.pair("a1"))   # 살아 있는 담당자의 폴더를 안다
         rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1")
-        self.assertEqual((rc, pair.exists()), (0, False), out)
+        self.assertEqual((rc, pair.exists(), own.exists()), (1, False, True), out)
 
 
 class RemoteRows(Repo):   # E3 계획 2 AC10 · AC14 — 경로 칸이 `<서버>:<경로>` 인 줄(설계 §2.4)
@@ -5770,6 +5866,11 @@ class EpicCleanup(Repo):
 
     def _row_paths(self):
         return {r["경로"] for r in cs.load(L.mpath(self.w, RM), RM)["자원"]}
+
+    def test_epic_cleanup_still_removes_copies_and_packs_when_a_live_agents_folder_is_unknown(self):
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--cells", "b1 · A1 · 조사 · - · t")
+        rc, out = self._epic()
+        self.assertEqual((rc, [self.paths[k].exists() for k in ("tmp", "live", "pack", "copy")]), (1, [True, True, False, False]), out)
 
     def test_epic_cleanup_targets_only_its_disposables(self):
         self._live()

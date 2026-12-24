@@ -112,11 +112,15 @@ def _fits(scan, owner: dict, roadmap: str, epic: str, purpose: str) -> bool:
         same_text(work_text(owner.get("purpose")), work_text(p)) for p in (purpose, WHOLE_EPIC))
 
 
+def belongs(scan, path: str, owner: dict, agent: str, roadmap: str, epic: str, work: str) -> bool:
+    """path 에 있는 기록이 agent 의 이 일((에픽, 일))의 것인가 — 등록이 그의 것으로 적었거나 맞다고 본 기록이다."""
+    return _fits(scan, owner, roadmap, epic, work) and not _kept_from(scan, path, owner, roadmap, work, agent)
+
+
 def handed_over(scan, path: str, owner: dict, agent: str, roadmap: str, jobs: List[Tuple[str, str]]) -> bool:
     """path 의 자리가 agent 의 것인가 — 남의 `agent-<번호>` 폴더면 기록이 그의 일((에픽, 일)들) 가운데 하나여야 한다."""
     return not _other_agents_seat(path, agent) or any(
-        _fits(scan, owner, roadmap, epic, work) and not _kept_from(scan, path, owner, roadmap, work, agent)
-        for epic, work in jobs)
+        belongs(scan, path, owner, agent, roadmap, epic, work) for epic, work in jobs)
 
 
 def _epic_text(roadmap: str, epic: str) -> str:
