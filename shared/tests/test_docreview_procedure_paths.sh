@@ -236,7 +236,7 @@ n_lit="$(printf '%s\n' "$DERIVED" | sed -n 's/^SRC_LIT //p')"
   && ok "사유 도출이 두 경로를 다 탔다 — 「미검증」 함수 결과 ${n_call} · 대입식 리터럴 ${n_lit} (vacuous 아님)" \
   || no "사유 도출이 비었다 — 함수 결과 '${n_call}' · 리터럴 '${n_lit}' (도출기가 코드 구조를 못 따라갔다)"
 for k in $(printf '%s' "$FIN_SRC" | grep -oE '`[a-z_]+`' | tr -d '`'); do
-  printf '%s\n' "$DERIVED" | grep -qx "KEY $k" \
+  grep -qx "KEY $k" <<< "$DERIVED" \
     && ok "finishing Step B 출처 문장의 \`$k\` 가 엔진 gate_summary 의 키다 (코드에서 도출)" \
     || no "finishing Step B 출처 문장의 \`$k\` 가 엔진 gate_summary 의 키가 아니다 — 이름이 갈렸다"
 done
@@ -255,7 +255,7 @@ done
 # 규칙이 가리키는 호출) 둘이다.
 JSON_NAMES="$(grep -oE '[A-Za-z0-9_-]+\.json' "$REF" | LC_ALL=C sort -u)"
 n_json="$(printf '%s\n' "$JSON_NAMES" | grep -c . || true)"
-{ [ "${n_json:-0}" -ge 2 ] && printf '%s\n' "$JSON_NAMES" | grep -qx 'prep.json' && printf '%s\n' "$JSON_NAMES" | grep -qx 'fin.json'; } \
+{ [ "${n_json:-0}" -ge 2 ] && grep -qx 'prep.json' <<< "$JSON_NAMES" && grep -qx 'fin.json' <<< "$JSON_NAMES"; } \
   && ok "산출자: 절차서에서 \`*.json\` 이름 ${n_json}개를 도출했다 (하한 2 · 카나리아 prep.json · fin.json — 아래 ∀ 가 공허하지 않다)" \
   || no "산출자: \`*.json\` 이름 도출이 깨졌다 (${n_json:-0}개) — 아래 ∀ 가 공허하다"
 for j in $JSON_NAMES; do
