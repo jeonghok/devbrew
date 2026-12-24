@@ -28,7 +28,7 @@ assert_file_grep "$S" '`AskUserQuestion`(으로|:)' "E1/E3 gates call AskUserQue
 assert_contains "$(cat "$S")" '커밋/stash 후 재실행' "E2b clean precondition (enforcement body, not heading)"
 # E2b 는 untracked 대상도 거절한다(`git diff --quiet HEAD` 는 untracked 를 못 봐 changed:false 로 읽는다) —
 # 이 거절 문장은 tracked:false 집행 줄에만 있다.
-assert_contains "$(cat "$S")" '아직 커밋되지 않은(untracked) 파일이라는 것' "E2b rejects an untracked target (tracked: false reject line, body-unique)"
+assert_file_grep "$S" '아직 커밋되지 않은\(untracked\) 파일이라는 것[^.]*알리고 \*\*멈춘다' "E2b rejects an untracked target (tracked: false reject line, body-unique)"
 # `disclosure-integrity` 는 E3 본문 문장에만 있다 — 루프 절 머리의 `effective_max_rounds` 로는 통과하지 않는다.
 # E3 는 범위 고르기 · 규모 공시다 — 지출 승인을 묻지 않는다. 판정은 E3 절 본문에서만 한다.
 E3="$(awk '/^### E3 — /{f=1} f&&/^## /{exit} f' "$S")"
@@ -64,7 +64,7 @@ assert_file_grep "$S" '런타임 실패|runtime.*fail|가용 판정 후.*실패'
 
 # degraded-adversarial -> NEEDS_RESOLUTION ; un-adjudicated fail-closed 알림
 # 이 degraded 게이트 질문 문장은 step 4 본문에만 있다 — 종료 사유 요약의 NEEDS_RESOLUTION 토큰으로는 통과하지 않는다.
-assert_file_grep "$S" '재시도할지 중단할지 묻는다.*이번 라운드 adversarial 판정 실패와 그 사유\(`degraded_reason`\)' "degraded adversarial -> NEEDS_RESOLUTION (enforcement body, not 종료 summary)"
+assert_grep "$(tr '\n' ' ' < "$S")" '재시도할지 중단할지 묻는다\([^)]*\)\. 질문에서 이번 라운드 adversarial 판정 실패와 그 사유\(`degraded_reason`\)를 +알려' "degraded adversarial -> NEEDS_RESOLUTION (enforcement body, not 종료 summary)"
 assert_file_grep "$S" '`unadjudicated > 0` → 반박자가 판정하지 못한 지적의 수를 알린다' "판정 못 한 지적의 수를 알린다"
 
 # fan-out statement — 비평자 수는 기본 1 · 사용자가 E3 에서 정한다. 「3」 한 글자가 아니라 기본값 문장 그 자체를 잰다(본문에만 있다).
@@ -193,10 +193,10 @@ assert_contains "$(cat "$S")" '`reason: escapes_project_dir` 이면 project_dir 
 assert_contains "$(cat "$S")" '대상 파일의 내용이 codex(바깥' "E3 이 codex 에 파일 내용이 넘어간다고 알린다"
 assert_grep "$(cat "$S")" '부르는 수는 비평자 수 \+ 2\([^)]*\), codex 를 못 쓰면 \+ 1' "비평자 수 질문이 라운드당 부르는 총수를 알린다"
 # 지적만 받기 보고가 판정 못 한 지적을 숨기지 않는다.
-assert_contains "$(cat "$S")" '「지적만 받기」: 그 지적은 고친 것도 버린 것도 아니라는 것' "판정 못 한 지적 알림이 지적만 받기에서는 편집 제외라고 말하지 않는다"
-assert_contains "$(cat "$S")" '「고치며 돌기」: 그 지적은 이번 라운드 편집에서 제외한다는 것(fail-closed)' "고치며 돌기의 판정 못 한 지적 알림(양성 짝)"
-assert_contains "$(cat "$S")" '보고에서 판정 못 한 지적의 수를 알리고, `unadjudicated_items` 를 하나씩' "4b 가 판정 못 한 지적을 하나씩 보인다"
-assert_contains "$(cat "$S")" '보고를 「남은 지적 없음」 · 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다' "판정 못 한 지적이 있으면 보고가 깨끗하게 읽히지 않는다"
+assert_grep "$(tr '\n' ' ' < "$S")" '함께 알리는 것은 모드마다 다르다: [^.]*\. +- 「지적만 받기」: 그 지적은 고친 것도 버린 것도 아니라는 것' "판정 못 한 지적 알림이 지적만 받기에서는 편집 제외라고 말하지 않는다"
+assert_grep "$(tr '\n' ' ' < "$S")" '함께 알리는 것은 모드마다 다르다: +- 「고치며 돌기」: 그 지적은 이번 라운드 편집에서 제외한다는 것\(fail-closed\)' "고치며 돌기의 판정 못 한 지적 알림(양성 짝)"
+assert_grep "$(tr '\n' ' ' < "$S")" '보고에서 판정 못 한 지적의 수를 알리고, `unadjudicated_items` 를 하나씩 +판정하지 못한 지적이라는 것과 함께 `summary` 로 보인다' "4b 가 판정 못 한 지적을 하나씩 보인다"
+assert_contains "$(cat "$S")" '그 수를 함께 알리고, 보고를 「남은 지적 없음」 · 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다' "판정 못 한 지적이 있으면 보고가 깨끗하게 읽히지 않는다"
 assert_contains "$(cat "$S")" '- **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관)' "종료 요약에 판정 못 한 지적 항목"
 lab_n="$(grep -c '판정하지 못한 지적이라는 것과 함께' "$S")"
 [ "$lab_n" -ge 2 ] && ok "판정하지 못한 지적이라고 밝히라는 글이 4b 와 요약 양쪽에 있다(count=$lab_n)" || no "판정하지 못한 지적이라고 밝히라는 글이 $lab_n 줄 < 2"

@@ -364,17 +364,17 @@ case_invalid_single_option_no_question() {
   # 둘이 남는 경우의 표 행은 case_gate_rows_one_pass 가 행마다 선택지 낱말로 잰다.
   local w s t name notice notice_w notice_s rec
   w=$(section "$REF" "## 5. 걷기 직후 게이트"); s=$(section "$SKILL" "## e2e")
-  notice_w='걷는 사이 소스 파일이 바뀌었다는 것과 그 경로(많으면 처음 몇 개와 수), 이 걷기는 무효로 남긴다는 것'
+  notice_w='걷는 사이 소스 파일이 바뀌었다는 것과 그 경로(많으면 처음 몇 개와 수), 이 걷기는 무효로 남긴다는 것을 알린 뒤'
   notice_s='걷는 사이 소스 파일이 바뀌어 이 걷기를 무효로 남긴다는 것과 바뀐 경로(많으면 처음 몇 개와 수)를 알리고'
   rec='`질문 없이 무효 — 소스 파일이 바뀜`'
   for name in w s; do
     if [ "$name" = w ]; then t="$w"; notice="$notice_w"; else t="$s"; notice="$notice_s"; fi
-    assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$notice")" "1" "무효 걷기에서 알릴 내용이 한 번 있다($name)"
+    assert_eq "$(tr -s '\n ' ' ' <<< "$t" | grep -oF -- "$notice" | grep -c .)" "1" "무효 걷기에서 알릴 내용이 한 번 있다($name)"
     assert_eq "$(printf '%s\n' "$t" | grep -cF -- "$rec")" "1" "걷기 기록 글 「질문 없이 무효 — 소스 파일이 바뀜」 이 한 번 있다($name)"
     assert_contains "$t" '질문 창을 띄우지 않는다' "선택지가 하나면 질문 창을 띄우지 않는다($name)"
     assert_contains "$t" '「사람이 뒤집음」 으로 적지 않는다.' "질문 없는 무효를 「사람이 뒤집음」 으로 적지 않는다($name)"
   done
-  assert_eq "$(grep -cF -- "$notice_w" "$REF")" "1" "e2e.md 전체에 알릴 내용이 한 번뿐이다(5 절)"
+  assert_eq "$(tr -s '\n ' ' ' < "$REF" | grep -oF -- "$notice_w" | grep -c .)" "1" "e2e.md 전체에 알릴 내용이 한 번뿐이다(5 절)"
   assert_eq "$(grep -cF -- "$notice_s" "$SKILL")" "1" "SKILL 전체에 알릴 내용이 한 번뿐이다(## e2e)"
 }
 

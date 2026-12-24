@@ -530,7 +530,7 @@ tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 �
 ```
 Agent({
   subagent_type: "pr-review-toolkit:<리뷰어>",
-  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) 그 리뷰어의 등급을 무엇에서 무엇으로 왜 옮겼는지 알린다.
+  // 등급: 센(strong). diff 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `<리뷰어>` 의 등급을 무엇에서 무엇으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 그 플러그인 정의의 `model:` 을 이 두 칸이 덮는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
