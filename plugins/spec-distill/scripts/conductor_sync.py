@@ -552,11 +552,11 @@ def _told(fn, *args):
 
 
 def seg_reclaim(root, roadmap, sid):
-    """끊겨 남은 자리를 거둔다. 늦게 생긴 워크트리부터 적는다 — 이어 쓸 자리에 기록이 있어야 다음 시작도 그것을 가린다. 자원 줄은 거둔
-    결과를 보고 뺀다."""
-    raw = _told(L.adopt_worktrees, root, roadmap, sid)
+    """끊겨 남은 자리를 거두고, 늦게 생긴 워크트리를 적고, 없어진 자리의 자원 줄을 뺀다. 거두기가 먼저다 — 주인 기록이 없던 자리는 이번에
+    지우지 않고, 지금 적은 기록으로 다음 시작부터 가린다(AC11)."""
     rc, out, err = script("reclaim.py", "sweep", "--repo", root, timeout=RECLAIM_WAIT)
-    raw += out + err + _told(L.settle_resources, root, roadmap, sid)
+    said = _told(L.adopt_worktrees, root, roadmap, sid) + _told(L.settle_resources, root, roadmap, sid)
+    raw = out + err + list(dict.fromkeys(said))   # 장부를 읽지 못하면 둘이 같은 까닭을 낸다
     if rc:
         anomaly("거두기", "거두지 못했다(종료 코드 %d)" % rc, raw)
     elif raw == [NOTHING_TO_RECLAIM]:

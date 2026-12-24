@@ -830,9 +830,9 @@ class Reclaim(SyncRepo):
     def paths(self):
         return [r["경로"] for r in self.machine()["자원"]]
 
-    def start(self, **kw):
+    def start(self, *args, **kw):
         """첫 맞추기 — (구간 줄, 그 원문 줄들). 다른 구간과 종료 코드는 그대로다."""
-        rc, out, err = self.sync(**kw)
+        rc, out, err = self.sync(*args, **kw)
         self.assertEqual((rc, err), (0, ""), out)
         self.assertEqual([h for h in heads(out) if h in SEGMENTS], list(SEGMENTS), out)
         self.assertTrue(TIME_LINE.fullmatch(out.rstrip("\n").split("\n")[-1]), out)
@@ -863,19 +863,34 @@ class Reclaim(SyncRepo):
         self.assertEqual(self.paths().count(str(wt)), 1)
         owner = self.owner("agent-b1")
         self.assertEqual((owner["epic"], owner["purpose"], owner.get("pid"), owner.get("tmp")), ("rm/E1", "qg 리뷰", None, None))
-        self.assertTrue(wt.exists() and any("프로세스 번호가 없다" in ln and str(wt) in ln for ln in said), said)
+        self.assertTrue(wt.exists() and any(ln.startswith("남김") and "주인 기록이 없다" in ln and str(wt) in ln for ln in said), said)
 
-    def test_start_reads_the_lock_of_a_late_worktree(self):
-        """늦게 적은 기록에는 번호가 없다 — agent 잠금의 번호가 만든 세션이다. 그것이 죽었을 때만 같은 시작에서 거둔다."""
+    def test_late_worktree_is_judged_from_the_next_start(self):   # AC11 — 기록이 없던 자리는 장부에 줄이 있어도 그 시작에서 지우지 않는다
+        """늦게 적은 기록에는 번호가 없다 — 다음 시작은 agent 잠금의 번호로 만든 세션을 가린다. 죽었으면 거두고 살아 있으면 남긴다."""
         seats = {}
         for num, pid in (("f1", self.dead), ("f2", str(os.getpid()))):
             self.add("살아 있는 agent", "%s · E1 · qg 리뷰 · - · t" % num)
             seats[num] = self.worktree(num)
             self.git(self.w, "worktree", "lock", "--reason", "claude agent agent-%s (pid %s start x)" % (num, pid), str(seats[num]))
-        _head, said = self.start()
+        both = {str(wt) for wt in seats.values()}
+        _head, said = self.start("--session", SID)
+        self.assertEqual((seats["f1"].exists(), seats["f2"].exists()), (True, True), said)
+        self.assertEqual({p for p in both if any(ln.startswith("남김") and "주인 기록이 없다" in ln and p in ln for ln in said)}, both, said)
+        self.assertLessEqual(both, set(self.paths()))
+        self.assertEqual([self.owner("agent-" + num).get("purpose") for num in seats], ["qg 리뷰"] * 2)
+        _head, said = self.start("--session", OTHER)
         self.assertEqual((seats["f1"].exists(), seats["f2"].exists()), (False, True), said)
-        self.assertNotIn(str(seats["f1"]), self.paths())
-        self.assertIn(str(seats["f2"]), self.paths())
+        self.assertEqual((both & set(self.paths()), self.owner("agent-f1")), ({str(seats["f2"])}, {}))
+
+    def test_start_does_not_adopt_what_it_removed(self):
+        """거둔 자리에 살아 있는 agent 줄만 남아 있어도 자원 줄이나 주인 기록을 다시 적지 않는다."""
+        wt = self.worktree("a7")
+        self.add("살아 있는 agent", "a7 · E1 · qg 리뷰 · - · t")
+        self.as_leader("drop", "--section", "자원", "--where", "경로=%s" % wt)
+        _head, said = self.start()
+        self.assertIn("지움 — %s" % wt, said)
+        self.assertEqual((wt.exists(), str(wt) in self.paths(), self.owner("agent-a7")), (False, False, {}))
+        self.assertIn("a7", [r["이름"] for r in self.machine()["살아 있는 agent"]])
 
     def test_start_lists_epicless_tmp(self):   # AC11
         loose, own = self.tmp("c1", epic=None), self.tmp("c2")
