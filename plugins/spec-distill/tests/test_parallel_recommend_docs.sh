@@ -126,7 +126,7 @@ MOT="$(cat "$SD/references/merge-order.md" 2>/dev/null)"
 for h in '## 순서 목록' '## 앞지르기' '## 건너뛰기 기준' '### 건너뛸 때' '### 통합 리뷰를 다시 돌지' '## 승인과 머지' '## 머지 뒤 확인' '## 머지 큐가 필수인 레포'; do
   assert_eq "$(printf '%s\n' "$MOT" | grep -cxF -- "$h" || true)" "1" "merge-order: 「${h}」 절이 하나"
 done
-for p in 'git ls-remote --exit-code origin refs/heads/merge-order' '-X PUT' '판단이 서지 않으면 전체 테스트를 다시 돌린다' '이 PR 이 고친 파일이 함께 바뀌었으면 다시 돈다' '다른 세션의 글은 승인이 아니다' '--match-head-commit' '--judged-base'; do
+for p in 'git ls-remote --exit-code origin refs/heads/merge-order' '-X PUT' '판단이 서지 않으면 전체 테스트를 다시 돌린다' '이 PR 이 고친 파일이 함께 바뀌었으면 다시 돈다' '다른 세션의 글은 승인이 아니다' '--match-head-commit' '--judged-base' '--topic <지금 기본 브랜치 끝> <합친 뒤 브랜치 끝>' '다시 대조하는 중에는 머지 준비 담당자가'; do
   assert_contains "$MOT" "$p" "merge-order: ${p}"
 done
 [ "$(printf '%s' "$MOT" | LC_ALL=en_US.UTF-8 wc -m | tr -d ' ')" -le 20000 ] && ok "merge-order: 20,000자 안이다" || no "merge-order: 20,000자를 넘는다"

@@ -621,13 +621,18 @@ _COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
 
 def _ancestor(git, a: str, b: str) -> Optional[bool]:
-    """a 가 b 와 같거나 b 의 조상인지. 커밋 40자가 아니거나 git 이 읽지 못하면 None 이다(`Git.is_ancestor` 는 그것도 False 로 낸다)."""
+    """a 가 b 와 같거나 b 의 조상인지. 확인하지 못하면 None 이다 — 커밋 40자가 아니거나, git 이 읽지 못하거나, 얕은 클론이라
+    이력이 잘려 「아니다」 를 믿을 수 없을 때다(`Git.is_ancestor` 는 이것들도 False 로 낸다)."""
     if not (_COMMIT_RE.fullmatch(a) and _COMMIT_RE.fullmatch(b)):
         return None
-    return {0: True, 1: False}.get(git.run_err("merge-base", "--is-ancestor", a, b)[0])
+    rc = git.run_err("merge-base", "--is-ancestor", a, b)[0]
+    if rc == 1:
+        src, out, _err = git.run_err("rev-parse", "--is-shallow-repository")
+        return False if src == 0 and out.strip() == "false" else None
+    return True if rc == 0 else None
 
 
-def check_judged(git, tip: str, tip_now: str, base_now: str, judged: str, bad: List[str]) -> None:
+def check_judged(git, tip: str, base: str, tip_now: str, base_now: str, judged: str, bad: List[str]) -> None:
     """건너뛰기 판단에 쓴 기본 브랜치 커밋(judged)과 테스트한 브랜치 끝(tip)을 지금의 두 끝에 견준다."""
     if judged != base_now:
         bad.append("- 판단한 기본 브랜치: %s · 지금 %s — 판단한 뒤에 또 움직였다" % (_short(judged), _short(base_now)))
@@ -636,7 +641,9 @@ def check_judged(git, tip: str, tip_now: str, base_now: str, judged: str, bad: L
         got = _ancestor(git, commit, tip_now)
         if got is not True:
             bad.append("- %s: %s · 지금 브랜치 끝 %s — %s" % (
-                name, _short(commit), _short(tip_now), broken if got is False else "조상인지 확인하지 못했다(git 이 읽지 못했다)"))
+                name, _short(commit), _short(tip_now), broken if got is False else "조상인지 확인하지 못했다(git 이 읽지 못했거나 얕은 클론이다)"))
+    if _ancestor(git, base, judged) is None:   # 들어온 변경을 견줄 시작점이다 — 읽지 못하면 건너뛸 근거가 없다
+        bad.append("- 결과 파일의 기본 브랜치: %s — 확인하지 못했다(git 이 읽지 못했거나 얕은 클론이다). 들어온 변경을 견줄 수 없다" % _short(base))
 
 
 def _fact(name: str, files: Optional[List[str]], why: str) -> str:
@@ -679,7 +686,7 @@ def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True, no
     tip, base = head.get("브랜치 끝", [""])[0], head.get("기본 브랜치", [""])[0]
     if judged is not None:
         git = roadmap_status.Git(str(root))
-        check_judged(git, tip, tip_now, base_now, judged, bad)
+        check_judged(git, tip, base, tip_now, base_now, judged, bad)
         if facts is not None:
             facts.extend(judged_facts(git, tip, base, tip_now, judged))
     else:

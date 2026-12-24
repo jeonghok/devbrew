@@ -1381,6 +1381,23 @@ class CheckJudgedBaseTests(CheckRepo):
         for name in ("겹친 파일", "테스트 뒤 PR 에서 바뀐 파일"):
             self.assertTrue(any(ln.startswith(name + ": 확인하지 못했다") for ln in lines), lines)
 
+    def test_unreadable_tested_base_alone_is_refused(self):
+        base = self.move_main()
+        self.merge_main()
+        self.base = "1234567890" * 4
+        self.write_all(body=M.NO_PR_BODY)
+        self.refused_once(base, "- 결과 파일의 기본 브랜치: ")
+        self.assertIn("확인하지 못했다", self.judged(base)[1][1])
+
+    def test_cut_history_is_not_called_unmerged(self):
+        base = self.move_main()
+        self.merge_main()
+        (self.w / ".git" / "shallow").write_text(self.rev("origin/feature/a1") + "\n", encoding="utf-8")   # 이력이 잘린 클론
+        rc, lines = self.judged(base)
+        self.assertEqual(rc, 1, lines)
+        self.assertFalse(any("아직 합치지 않았다" in ln or "브랜치에 없다" in ln for ln in lines), lines)
+        self.assertTrue(any("확인하지 못했다" in ln for ln in lines[1:]), lines)
+
     def test_judged_base_must_be_a_full_commit(self):
         for value in ("", self.base[:8], "origin/main", "--all"):
             rc, out, err = self.check("--judged-base=" + value)
