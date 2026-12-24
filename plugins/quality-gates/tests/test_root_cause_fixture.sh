@@ -37,7 +37,7 @@ print(" ".join(out))
 ' 2>&1)
 }
 
-# qg 의 차등 테스트는 test_*.py · *_test.py 와 tests 폴더 아래 실행 비트가 있는 .sh 를 이 레포의 테스트로 맡는다.
+# qg 의 차등 테스트는 test_*.py · *_test.py 와 tests 폴더 아래 실행 비트가 있는 .sh(fixtures 안에서는 이름이 테스트 꼴인 것)를 이 레포의 테스트로 맡는다.
 # 예제 파일이 그 꼴이면 예제를 테스트로 돌려 이 플러그인을 고치는 PR 을 잘못 막는다.
 case_fixture_files_are_not_claimed_as_tests() {
   local dir files; dir="$(dirname "$MK")"
