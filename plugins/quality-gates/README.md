@@ -337,6 +337,8 @@ anti-corollary(subagent spray) instantiation은 **transparency 두 줄**로 억�
 `branch <name>` · `--reset` · `--gc` · `--pr-url` 와 `/cancel-qg` 는 v10.0.0 에서 없어졌다 — 앞의 넷은 안내 한 줄을
 내고 실행하지 않는다. 세션 폴더는 `/quality-gates:quality-pipeline` 시작마다 지우고 다시 만들고, 오래된 폴더는 같은 시점의 TTL GC 가 회수한다.
 
+시작할 때 이 레포에서 끝난 세션이 남긴 qg 코드 사본(`qg-base-*` · `qg-head-*`)과, spec-distill 리더가 등록한 qg 리뷰 담당자의 워크트리 · 임시 폴더도 지운다(`scripts/reclaim.py`). 커밋하지 않은 변경처럼 남길 까닭이 있거나 확인하지 못한 것은 까닭과 함께 `남김` 으로 알리고 두며, 거두지 못해도 실행은 이어 간다. 남기고 싶은 워크트리에는 맨 위에 `devbrew-keep.txt` 를 둔다.
+
 `--plan` 은 13.0.0 에서 없어졌다 — 안내 한 줄을 내고 실행하지 않는다. 차등 테스트는 계획 파일을 읽지 않는다.
 
 ## 범위
