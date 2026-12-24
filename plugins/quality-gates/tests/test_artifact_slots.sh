@@ -109,7 +109,7 @@ assert_not_contains "$SF" 'merged.yaml' "작업 폴더의 merged.yaml 이 본문
 assert_contains "$SF" 'QG_INPUT_UNREADABLE: <읽지 못한 경로>' "읽지 못함 한 줄 글자"
 assert_contains "$SF" '--adversarial-response "$AC/adversarial-t${T}-r${R}.txt" --slot "$AC/merged-t${T}-r${R}-slot.txt"' "4 합성 펜스가 응답 전체와 칸 사본으로 대조한다"
 assert_contains "$SF" '--phase synth --findings "$AC/merged-t${T}-r${R}.yaml"' "4 합성 펜스는 병합 원본을 읽는다"
-assert_contains "$SF" '이번 라운드 adversarial 판정 실패(사유: `<degraded_reason>`<사유 괄호>) — 재시도 / 중단?' "판정 실패 질문에 사유 괄호 자리"
+assert_contains "$SF" '`끝 값 없음` · `읽지 못함` 이면 그 값도 알린다' "판정 실패 질문이 끝 값 대조의 결과를 알린다"
 assert_contains "$SF" '`verdicts.yaml` 에는 응답 안의 YAML 블록만 쓴다' "verdicts.yaml 은 블록만(판정 C-4)"
 
 note "── fences_end_to_end"

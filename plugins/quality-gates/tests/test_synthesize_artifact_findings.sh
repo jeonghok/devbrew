@@ -83,7 +83,7 @@ verdicts:
 Y
 out="$(python3 "$S" --phase synth --findings "$tmp/merged.yaml" --adversarial "$tmp/adv3.yaml")"
 echo "$out" | grep -q "unadjudicated: 1" && ok "un-adjudicated counted" || no "unadjudicated should be 1 ($out)"
-# R2a 계획 3 Task 12 수정 1 — 판정 못 한 지적 그 자체를 낸다(지적만 받기 보고가 「판정 못 함」 라벨로 보인다).
+# R2a 계획 3 Task 12 수정 1 — 판정 못 한 지적 그 자체를 낸다(지적만 받기 보고가 판정하지 못한 지적이라는 것과 함께 보인다).
 printf '%s\n' "$out" > "$tmp/synth3.yaml"
 uq() { python3 -c 'import sys,yaml; d=yaml.safe_load(open(sys.argv[1],encoding="utf-8")); exec(sys.argv[2])' "$1" "$2"; }
 assert_eq "$(uq "$tmp/synth3.yaml" 'print(",".join(i["target_anchor"]+"/"+i["severity"]+"/"+i["summary"] for i in d["unadjudicated_items"]))')" "#s2/IMPORTANT/amb B" \

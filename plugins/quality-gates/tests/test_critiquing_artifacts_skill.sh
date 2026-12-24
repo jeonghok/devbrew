@@ -28,13 +28,13 @@ assert_file_grep "$S" '`AskUserQuestion`(으로|:)' "E1/E3 gates call AskUserQue
 assert_contains "$(cat "$S")" '커밋/stash 후 재실행' "E2b clean precondition (enforcement body, not heading)"
 # E2b 는 untracked 대상도 거절한다(`git diff --quiet HEAD` 는 untracked 를 못 봐 changed:false 로 읽는다) —
 # 이 거절 문장은 tracked:false 집행 줄에만 있다.
-assert_contains "$(cat "$S")" '아직 커밋되지 않은(untracked) 파일입니다' "E2b rejects an untracked target (tracked: false reject line, body-unique)"
+assert_contains "$(cat "$S")" '아직 커밋되지 않은(untracked) 파일' "E2b rejects an untracked target (tracked: false reject line, body-unique)"
 # `disclosure-integrity` 는 E3 본문 문장에만 있다 — 루프 절 머리의 `effective_max_rounds` 로는 통과하지 않는다.
 # E3 는 범위 고르기 · 규모 공시다 — 지출 승인을 묻지 않는다. 판정은 E3 절 본문에서만 한다.
 E3="$(awk '/^### E3 — /{f=1} f&&/^## /{exit} f' "$S")"
 assert_contains "$E3" '### E3 — 범위 고르기 · 규모 공시' "E3 머리가 범위 고르기 · 규모 공시다"
 assert_contains "$E3" 'disclosure-integrity' "E3 uses effective_max_rounds (disclosure-integrity, E3 본문 고유)"
-assert_grep "$E3" '범위를 고르는 질문이다 —[^.]*본문에 공시한다\.' "E3 끝 문단: 범위 질문 + 본문 공시"
+assert_grep "$E3" '범위를 고르는 질문이다 —[^.]*띄울 수와 상한을 알린다\.' "E3 끝 문단: 범위 질문 + 규모를 알린다"
 assert_contains "$E3" '지출 승인을 묻지 않는다' "E3 지출 승인을 묻지 않는다"
 assert_contains "$E3" '**실행**' "E3 선택지 실행"
 assert_contains "$E3" '**대상 변경**' "E3 선택지 대상 변경"
@@ -62,10 +62,10 @@ assert_contains "$(cat "$S")" 'project_dir: <project_dir>' "threads project_dir 
 assert_file_grep "$S" '미가용\(|not.*available' "codex unavailable degrade line"
 assert_file_grep "$S" '런타임 실패|runtime.*fail|가용 판정 후.*실패' "codex runtime-fail degrade line (distinct)"
 
-# degraded-adversarial -> NEEDS_RESOLUTION ; un-adjudicated fail-closed loud log
+# degraded-adversarial -> NEEDS_RESOLUTION ; un-adjudicated fail-closed 알림
 # 이 degraded 게이트 질문 문장은 step 4 본문에만 있다 — 종료 사유 요약의 NEEDS_RESOLUTION 토큰으로는 통과하지 않는다.
-assert_contains "$(cat "$S")" '이번 라운드 adversarial 판정 실패' "degraded adversarial -> NEEDS_RESOLUTION (enforcement body, not 종료 summary)"
-assert_file_grep "$S" '미판정|un-adjudicated|unadjudicated' "un-adjudicated loud log"
+assert_file_grep "$S" '재시도할지 중단할지 묻는다.*이번 라운드 adversarial 판정 실패와 그 사유\(`degraded_reason`\)' "degraded adversarial -> NEEDS_RESOLUTION (enforcement body, not 종료 summary)"
+assert_file_grep "$S" '`unadjudicated > 0` → 반박자가 판정하지 못한 지적의 수를 알린다' "판정 못 한 지적의 수를 알린다"
 
 # fan-out statement — 비평자 수는 기본 1 · 사용자가 E3 에서 정한다. 「3」 한 글자가 아니라 기본값 문장 그 자체를 잰다(본문에만 있다).
 assert_contains "$(cat "$S")" '라운드당 디스패치는 기본 3(비평자 1 · codex 가용 시 1 · 반박자 1)이다' "fan-out 기본 3 documented"
@@ -172,34 +172,34 @@ assert_eq "${fo_routes#* }" "E2c 로 간다" "지적만 받기 문단의 「… 
 [ "${fo_routes%% *}" -ge 3 ] 2>/dev/null && ok "지적만 받기 문단의 길 안내가 셋 이상 잡힌다(창이 비지 않았다, n=${fo_routes%% *})" \
   || no "지적만 받기 문단의 길 안내 수가 셋 미만(${fo_routes%% *})"
 assert_contains "$(cat "$S")" '지적만 받는다. 모드를 바꾸고 E2c 로 간다) /' "멈출 때의 선택: 지적만 받기로 진행은 E2c 로 간다(양성 짝)"
-assert_contains "$(cat "$S")" '「고치며 돌기」에서 `branch_ok: false`면 아래 안내 줄을 내고 멈춘다' "고치며 돌기는 branch_ok: false 에서 멈춘다"
+assert_contains "$(cat "$S")" '「고치며 돌기」에서 `branch_ok: false`면 아래 사실을 알리고 멈춘다' "고치며 돌기는 branch_ok: false 에서 멈춘다"
 assert_contains "$(cat "$S")" '「고치며 돌기」에서만, 대상마다:' "E2b 는 고치며 돌기에서 대상마다 돈다"
 assert_contains "$(cat "$S")" '리뷰어 read가 인가보다 앞서는 순서 버그). 두 모드 모두, 대상마다:' "E2c 경로 인가는 두 모드 모두 대상마다 돈다"
 assert_contains "$(cat "$S")" '고르면 E2 의 `branch_ok` 검사와 E2b 를 다시 돈다 — `project_dir` 는 E2 에서 얼린 값 그대로' "고치며 돌기로 바꾸면 브랜치 · clean 검사를 다시 돈다(project_dir 는 그대로)"
-assert_contains "$(cat "$S")" '`auth: reject` → **종료**' "E2c 거부는 실행을 끝낸다"
+assert_contains "$(cat "$S")" '`auth: reject` → **종료**. `<path>` 를 거부했다는 것을 `reason:` 에 맞는 까닭과 함께 알린다' "E2c 거부는 실행을 끝낸다"
 # 여러 대상: 질문 하나 · 실행 전체 전환 · 그 대상만 빼기 · canonical 로 중복 합치기.
 assert_contains "$(cat "$S")" '여럿이어도 질문은 하나이고' "멈춘 대상이 여럿이어도 질문은 하나"
 assert_grep "$(cat "$S")" '지적만 받기로 진행\*\*\(실행 전체를 [^)]*바꾼다 —' "지적만 받기로 진행은 실행 전체를 바꾼다고 말한다"
 assert_contains "$(cat "$S")" '**그 대상만 빼고 진행**' "그 대상만 빼고 진행 선택지"
 assert_contains "$(cat "$S")" '**멈추기**' "멈출 때의 선택: 「멈추기」 선택지"
 assert_not_contains "$(cat "$S")" '안내 줄대로 고친 뒤 다시 부른다' "멈출 때의 선택: 「멈추기」 설명이 질문 밖 안내 줄을 가리키지 않는다"
-assert_contains "$(cat "$S")" '와 같은 파일이라(<canonical>) 한 번만 비평한다' "같은 canonical 대상은 한 번만 비평하고 알린다"
+assert_contains "$(cat "$S")" '어느 두 경로가 같은 파일인지 실제 경로(`canonical`)와 함께 알리고, 한 번만 비평한다' "같은 canonical 대상은 한 번만 비평하고 알린다"
 # artifact_path_auth.py 는 경로 어디에든 링크가 있으면 늘 거절한다(reason: symlink_target) — 링크와 원본을 합친다는
 # 약속은 지킬 수 없고, 링크 거절을 「project_dir 밖」 으로 안내하면 틀린 안내다.
 assert_not_contains "$(cat "$S")" 'symlink 와 그 대상' "E2c: 링크와 그 대상을 하나로 합친다고 말하지 않는다"
 assert_not_contains "$(cat "$S")" 'symlink 와 그것이 가리키는 파일을' "E1: 링크와 원본을 함께 적으면 합친다고 말하지 않는다"
-assert_contains "$(cat "$S")" '`reason: symlink_target` 이면 `> [quality-gates] '"'"'<path>'"'"'는 링크(symlink)라 비평하지 않습니다' "E2c: 링크 거절은 링크라고 안내한다"
-assert_contains "$(cat "$S")" '`reason: escapes_project_dir` 이면 `> [quality-gates] '"'"'<path>'"'"'가 project_dir 밖을 가리킵니다' "E2c: project_dir 밖 거절은 그 사유로 안내한다(양성 짝)"
+assert_contains "$(cat "$S")" '`reason: symlink_target` 이면 링크(symlink)라 비평하지 않는다는 것' "E2c: 링크 거절은 링크라고 안내한다"
+assert_contains "$(cat "$S")" '`reason: escapes_project_dir` 이면 project_dir 밖을 가리킨다는 것' "E2c: project_dir 밖 거절은 그 사유로 안내한다(양성 짝)"
 assert_contains "$(cat "$S")" '대상 파일의 내용이 codex(바깥' "E3 이 codex 에 파일 내용이 넘어간다고 알린다"
 assert_grep "$(cat "$S")" '부르는 수는 비평자 수 \+ 2\([^)]*\), codex 를 못 쓰면 \+ 1' "비평자 수 질문이 라운드당 부르는 총수를 알린다"
 # 지적만 받기 보고가 판정 못 한 지적을 숨기지 않는다.
-assert_contains "$(cat "$S")" '「지적만 받기」: `> [quality-gates] 반박자가 판정 못 한 지적 <N>건' "미판정 loud log 가 지적만 받기에서는 편집 제외라고 말하지 않는다"
-assert_contains "$(cat "$S")" '「고치며 돌기」: `> [quality-gates] adversarial 미판정 <N>건 — 이번 라운드 편집 제외(fail-closed).`' "고치며 돌기의 미판정 loud log(양성 짝)"
-assert_contains "$(cat "$S")" '그 아래 `unadjudicated_items` 를 하나씩' "4b 가 판정 못 한 지적을 하나씩 보인다"
-assert_contains "$(cat "$S")" '첫 줄을 「남은 지적 없음」 ·' "판정 못 한 지적이 있으면 첫 줄이 깨끗하게 읽히지 않는다"
+assert_contains "$(cat "$S")" '「지적만 받기」: 그 지적은 고친 것도 버린 것도 아니라는 것' "미판정 loud log 가 지적만 받기에서는 편집 제외라고 말하지 않는다"
+assert_contains "$(cat "$S")" '「고치며 돌기」: 그 지적은 이번 라운드 편집에서 제외한다는 것(fail-closed)' "고치며 돌기의 미판정 loud log(양성 짝)"
+assert_contains "$(cat "$S")" '보고에서 판정 못 한 지적의 수를 알리고, `unadjudicated_items` 를 하나씩' "4b 가 판정 못 한 지적을 하나씩 보인다"
+assert_contains "$(cat "$S")" '보고를 「남은 지적 없음」 · 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다' "판정 못 한 지적이 있으면 보고가 깨끗하게 읽히지 않는다"
 assert_contains "$(cat "$S")" '- **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관)' "종료 요약에 판정 못 한 지적 항목"
-lab_n="$(grep -c '「판정 못 함」' "$S")"
-[ "$lab_n" -ge 2 ] && ok "「판정 못 함」 라벨이 4b 와 요약 양쪽에 있다(count=$lab_n)" || no "「판정 못 함」 라벨 수 $lab_n < 2"
+lab_n="$(grep -c '판정하지 못한 지적이라는 것과 함께' "$S")"
+[ "$lab_n" -ge 2 ] && ok "판정하지 못한 지적이라고 밝히라는 글이 4b 와 요약 양쪽에 있다(count=$lab_n)" || no "판정하지 못한 지적이라고 밝히라는 글이 $lab_n 줄 < 2"
 assert_contains "$(cat "$S")" '**지적만 받기로 진행**' "고치며 돌기가 E2 · E2b 에서 멈추면 지적만 받기로 넘어가는 선택지"
 assert_contains "$(cat "$S")" '**지적만 받기로 바꾸기**' "E3 에서 모드를 바꾸는 선택지"
 assert_contains "$(cat "$S")" '「1명」 · 「2명」 · 「3명」' "E3 비평자 수 선택지(차례 1 · 2 · 3명)"

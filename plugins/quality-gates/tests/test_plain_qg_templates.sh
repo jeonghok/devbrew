@@ -58,8 +58,7 @@ assert_file_absent "$E2R" 'Accept|Stop|Retry /|Retry 를 넣지' "AC6: e2e 레�
 
 # ⑨ 비평 최종 보고
 CAF="$(flat "$CA")"
-assert_contains "$CAF" '보고의 첫 줄은' "§4: 비평 최종 보고 첫 줄"
-assert_contains "$CAF" '기본 하나, 여럿이거나' "AC2: 비평 최종 보고 끝 할 일 — 기본 하나 · 여럿이면 밝힘"
+assert_contains "$CAF" '할 일이 여럿이거나 함께(병렬로) 할 수 있으면' "AC2: 비평 최종 보고 할 일 — 여럿이면 밝힘"
 assert_not_contains "$CAF" '할 일 하나를 쓴다' "AC2: 비평 보고에 옛 「할 일 하나를 쓴다」 없음"
 
 # ⑪ 게시 게이트가 완료 표의 바뀐 칸 이름을 부른다(OUTCOME 변수 이름과 값은 그대로)

@@ -24,9 +24,9 @@ allowed-tools:
 | 그 자리의 내용 | 동작 |
 |---|---|
 | `[devbrew-entry] ok …` | 아래 의존 확인 펜스로 간다 |
-| `[devbrew-entry] error …` | `[quality-gates] artifact-critique 사전 검사 실패 — <reason= 값>.` 을 내고 멈춘다 |
-| `[shell command execution disabled by policy]` | `[quality-gates] artifact-critique 사전 검사 불가(정책) — disableSkillShellExecution 이 사전 검사를 막았다.` 를 내고 멈춘다 |
-| 감시줄 없음 · 그 밖 | `[quality-gates] artifact-critique 사전 검사 결과 없음 — 그 자리에 감시줄이 없다(치환 실패 · 출력 소실).` 을 내고 멈춘다 |
+| `[devbrew-entry] error …` | artifact-critique 사전 검사가 실패했다는 것과 `reason=` 값을 알리고 멈춘다 |
+| `[shell command execution disabled by policy]` | `disableSkillShellExecution` 정책이 artifact-critique 사전 검사를 막았다는 것을 알리고 멈춘다 |
+| 감시줄 없음 · 그 밖 | 그 자리에 감시줄이 없어(치환 실패 · 출력 소실) artifact-critique 사전 검사 결과가 없다는 것을 알리고 멈춘다 |
 
 의존 확인 — 아래 펜스를 Bash 로 한 번 돌린다.
 
@@ -39,7 +39,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 절차로 간다 — `project_dir` 는 E2 가 정한다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 |
-| 그 밖 | `[quality-gates] artifact-critique 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>).` 와 펜스 출력을 내고 멈춘다 |
+| 그 밖 | artifact-critique 의존 확인이 실패해 필요한 프로그램을 확인하지 못했다는 것과 종료 코드(rc)를 펜스 출력과 함께 알리고 멈춘다 |
 
 # Artifact Critique (`/quality-gates:artifact-critique`)
 
@@ -69,10 +69,10 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 classify_artifact_target.py <path>
 ```
 
-- `classification: code` → 그 대상만 빼고 알린다(남은 대상이 0 이면 **종료**). 비-코드 전용 skill 이라 코드는 자율 커밋 루프에 넣지 않는다:
-  `> [quality-gates] '<path>'는 코드 파일로 보여 대상에서 뺐다 — 코드 리뷰는 /quality-gates:quality-pipeline 으로 실행하세요.`
+- `classification: code` → 그 대상만 빼고 알린다(남은 대상이 0 이면 **종료**). 비-코드 전용 skill 이라 코드는 자율 커밋 루프에 넣지 않는다.
+  `<path>` 가 코드 파일로 보여 대상에서 뺐다는 것과, 코드 리뷰는 `/quality-gates:quality-pipeline` 으로 실행한다는 것을 알린다.
 - `classification: non_code` → 진행.
-- `classification: ambiguous` → E3 *이전에* `AskUserQuestion`으로 확인: *"이 파일(`<path>`)을 산출물로 비평할까요? (코드라면 /quality-gates:quality-pipeline 을 쓰세요.)"* — **예** 확인 없이 자율 루프 진입 금지. "아니오"면 그 대상을 뺀다(남은 대상이 0 이면 종료).
+- `classification: ambiguous` → E3 *이전에* `AskUserQuestion`으로 그 파일(`<path>`)을 산출물로 비평해도 되는지 확인한다. 코드라면 `/quality-gates:quality-pipeline` 을 쓴다는 것을 함께 알린다. **예** 확인 없이 자율 루프 진입 금지. "아니오"면 그 대상을 뺀다(남은 대상이 0 이면 종료).
 
 모드를 정한다 — 모드는 실행 전체에 하나다. 인자에 `--findings-only` 가 있거나 요청이 고치지 말고 지적만 원하면
 「지적만 받기」(대상마다 한 라운드 비평만 받아 보고하고 편집 · 커밋을 하지 않는다), 아니면 「고치며 돌기」(라운드마다
@@ -87,13 +87,13 @@ artifact_branch_guard.sh
 
 출력의 `project_dir:`를 이번 파이프라인의 **frozen 좌표**로 삼는다(이후 재계산 금지).
 「지적만 받기」는 E2 의 `project_dir:` 만 쓰고 `branch_ok` · E2b 를 요구하지 않는다(커밋하지 않는다) — 곧장 E2c 로 간다.
-「고치며 돌기」에서 `branch_ok: false`면 아래 안내 줄을 내고 멈춘다(E2b 끝의 「멈출 때의 선택」):
-- `reason: detached_head` → `> [quality-gates] detached HEAD — 커밋 대상 브랜치가 없습니다. 브랜치를 체크아웃한 뒤 재실행하세요.`
-- `reason: on_default_or_protected_branch` → `> [quality-gates] 현재 '<branch>'는 기본/보호 브랜치입니다. 자율 커밋을 막습니다 — feature/fix 브랜치에서 재실행하세요.`
+「고치며 돌기」에서 `branch_ok: false`면 아래 사실을 알리고 멈춘다(E2b 끝의 「멈출 때의 선택」):
+- `reason: detached_head` → detached HEAD 라 커밋 대상 브랜치가 없다는 것과, 브랜치를 체크아웃한 뒤 재실행하라는 것.
+- `reason: on_default_or_protected_branch` → 현재 브랜치 `<branch>` 가 기본/보호 브랜치라 자율 커밋을 막는다는 것과, feature/fix 브랜치에서 재실행하라는 것.
 
 `branch_ok: true`이고 출력에 `warn: default_branch_unverified`가 있으면(origin/HEAD 미설정 —
-repo의 default를 authoritative하게 결정 못 함) 진행하되 loud advisory를 표시한다: `> [quality-gates]
-origin/HEAD 미설정 — '<branch>'가 보호 기본 브랜치가 아님을 확인하세요(heuristic 통과·미검증).`
+repo의 default를 authoritative하게 결정 못 함) 진행하되, origin/HEAD 가 설정돼 있지 않아 `<branch>` 가 보호 기본
+브랜치가 아니라는 것을 검증하지 못했고(heuristic 만 통과) 사용자가 확인해야 한다는 것을 알린다.
 
 ### E2b — 대상 HEAD-tracked + clean 전제
 
@@ -104,13 +104,13 @@ artifact_change_signal.sh <path>
 ```
 
 `tracked:`와 `changed:` 두 줄을 **모두** 읽는다(순서대로 판정):
-- `tracked: false` → 안내 줄을 내고 **멈춘다**: `> [quality-gates] '<path>'가 아직 커밋되지 않은(untracked) 파일입니다. 먼저 git add+커밋한 뒤 재실행하세요(라운드별 커밋은 HEAD-tracked 기준선 대비 diff을 커밋합니다).` (`git diff --quiet HEAD`는 untracked 경로를 보지 못해 `changed: false`로 오독될 수 있으므로 — E2b는 `tracked:`를 먼저 판정해 이 오독을 구조적으로 차단한다.)
-- `tracked: true` AND `changed: true`(HEAD 대비 uncommitted 변경 존재) → 안내 줄을 내고 **멈춘다**: `> [quality-gates] '<path>'에 커밋되지 않은 변경이 있습니다. 먼저 커밋/stash 후 재실행하세요(라운드별 커밋 무결성 — pre-existing 변경이 라운드-1 커밋에 섞이지 않도록).`
+- `tracked: false` → `<path>` 가 아직 커밋되지 않은(untracked) 파일이라는 것과, 먼저 git add+커밋한 뒤 재실행하라는 것과 그 까닭(라운드별 커밋은 HEAD-tracked 기준선 대비 diff을 커밋한다)을 알리고 **멈춘다**. (`git diff --quiet HEAD`는 untracked 경로를 보지 못해 `changed: false`로 오독될 수 있으므로 — E2b는 `tracked:`를 먼저 판정해 이 오독을 구조적으로 차단한다.)
+- `tracked: true` AND `changed: true`(HEAD 대비 uncommitted 변경 존재) → `<path>` 에 커밋되지 않은 변경이 있다는 것과, 먼저 커밋/stash 후 재실행하라는 것과 그 까닭(라운드별 커밋 무결성 — pre-existing 변경이 라운드-1 커밋에 섞이지 않도록)을 알리고 **멈춘다**.
 - `tracked: true` AND `changed: false` → 진행.
 
-**멈출 때의 선택** — E2 와 모든 대상의 E2b 를 먼저 끝까지 돌려 멈춘 이유를 모은 뒤(안내 줄은 대상마다 낸다), 질문은
-한 번만 한다. 멈춘 대상이 여럿이어도 질문은 하나이고, 질문 글에 멈춘 대상과 이유를 대상마다 나열한다. `AskUserQuestion`:
-*"고치며 돌 수 없다 — <멈춘 대상과 이유 목록>. 어떻게 할까요?"* — 옵션:
+**멈출 때의 선택** — E2 와 모든 대상의 E2b 를 먼저 끝까지 돌려 멈춘 이유를 모은 뒤(위 알림은 대상마다 한다), 질문은
+한 번만 한다. 멈춘 대상이 여럿이어도 질문은 하나이고, 질문에 멈춘 대상과 이유를 대상마다 빠짐없이 싣는다.
+`AskUserQuestion`으로 고치며 돌 수 없으니 어떻게 할지 묻는다. 고를 수 있는 갈래:
 **지적만 받기로 진행**(실행 전체를 「지적만 받기」로 바꾼다 — 모드는 실행에 하나라 모든 대상이 편집 · 커밋 없이 한 라운드
 지적만 받는다. 모드를 바꾸고 E2c 로 간다) /
 **그 대상만 빼고 진행**(E2b 에서 멈춘 대상만 빼고 나머지는 「고치며 돌기」로 E2c 로 간다 — E2 에서 멈췄거나 빼면 남는
@@ -128,15 +128,15 @@ symlink을 따라 project_dir 밖 파일을 읽어(codex는 외부 프로세스�
 artifact_path_auth.py <project_dir> <path>
 ```
 
-- `auth: reject` → **종료**. 안내 줄은 `reason:` 으로 고른다 —
-  `reason: symlink_target` 이면 `> [quality-gates] '<path>'는 링크(symlink)라 비평하지 않습니다(경로 어디에든 링크가 있으면 거부) — 링크가 가리키는 원본 경로를 적어 다시 부르세요.`,
-  `reason: escapes_project_dir` 이면 `> [quality-gates] '<path>'가 project_dir 밖을 가리킵니다(traversal escape) — 대상 거부.`,
-  그 밖의 사유면 `> [quality-gates] '<path>' 경로 인가 거부(<reason>) — 대상 거부.`
+- `auth: reject` → **종료**. `<path>` 를 거부했다는 것을 `reason:` 에 맞는 까닭과 함께 알린다 —
+  `reason: symlink_target` 이면 링크(symlink)라 비평하지 않는다는 것(경로 어디에든 링크가 있으면 거부한다)과, 링크가 가리키는 원본 경로를 적어 다시 부르라는 것,
+  `reason: escapes_project_dir` 이면 project_dir 밖을 가리킨다는 것(traversal escape),
+  그 밖의 사유면 경로 인가가 거부됐다는 것과 그 `reason` 값.
 - `auth: ok` → 반환된 `canonical:`을 그 대상의 이후 **모든** 단계(critic·codex·adversarial read, 편집)의
   **frozen 대상 경로**로 삼는다. **세 리뷰어 모두**의 read와 편집은 raw `<path>`가 아니라
   `canonical`을 쓴다(git 커밋/change-signal은 E2b가 검증한 tracked `<path>` 그대로).
-- 인가가 끝나면 `canonical` 이 같은 대상(같은 파일을 두 번 적은 것 — 링크는 위에서 이미 거부됐다)은 먼저 적은 하나만 남기고 알린다:
-  `> [quality-gates] '<path>'는 '<먼저 적은 path>'와 같은 파일이라(<canonical>) 한 번만 비평한다.`
+- 인가가 끝나면 `canonical` 이 같은 대상(같은 파일을 두 번 적은 것 — 링크는 위에서 이미 거부됐다)은 먼저 적은 하나만 남긴다.
+  어느 두 경로가 같은 파일인지 실제 경로(`canonical`)와 함께 알리고, 한 번만 비평한다고 알린다.
 
 > **알려진 한계 (TOCTOU):** E2c는 경로 *문자열*을 freeze하지 캐노니컬 *inode*를 freeze하지
 > 않는다 — 인가와 read 사이 동시 로컬 프로세스가 파일을 교체하면 reviewer가 교체된 대상을
@@ -166,12 +166,12 @@ artifact_max_rounds.sh
 > 「실행」의 설명에는 codex 를 쓸 수 있으면 대상 파일 내용이 바깥 프로그램에 넘어간다는 사실을 싣는다.
 
 (2) 비평자 수:
-> *"라운드마다 비평자를 몇 명 부를까요? (기본 1명 — 늘리면 지적을 더 넓게 찾지만 라운드마다 그만큼 더 부른다. 라운드마다
-> 부르는 수는 비평자 수 + 2(반박자 1 · codex 1), codex 를 못 쓰면 + 1 — 1명이면 3)"* —
-> 옵션: 「1명」 · 「2명」 · 「3명」, 기타 칸에 다른 수. 기타 칸의 글이 1 이상의 정수가 아니면 다시 묻는다.
-> 고른 수를 `<k>` 로 기록해 루프의 모든 라운드에 쓴다.
+라운드마다 비평자를 몇 명 부를지 묻는다. 기본은 1명이고, 늘리면 지적을 더 넓게 찾지만 라운드마다 그만큼 더 부른다는 것과, 라운드마다
+부르는 수는 비평자 수 + 2(반박자 1 · codex 1), codex 를 못 쓰면 + 1 이라는 것(1명이면 3)을 함께 알린다.
+고를 수 있는 갈래는 「1명」 · 「2명」 · 「3명」 이고, 기타 칸에 다른 수를 적을 수 있다. 기타 칸의 글이 1 이상의 정수가 아니면 다시 묻는다.
+고른 수를 `<k>` 로 기록해 루프의 모든 라운드에 쓴다.
 
-이 게이트는 N을 되묻지 않는다(값은 고지). 이 질문은 범위를 고르는 질문이다 — 라운드마다 띄울 수와 상한은 본문에 공시한다. 지출 승인을 묻지 않는다.
+이 게이트는 N을 되묻지 않는다(값은 고지). 이 질문은 범위를 고르는 질문이다 — 라운드마다 띄울 수와 상한을 알린다. 지출 승인을 묻지 않는다.
 
 ## 루프 (대상마다 · 라운드 N = 1..effective_max_rounds — 상한에서 사용자가 더 연다)
 
@@ -180,7 +180,7 @@ artifact_max_rounds.sh
 
 라운드당 디스패치는 기본 3(비평자 1 · codex 가용 시 1 · 반박자 1)이다 — 비평자 수는 E3 에서 정했다. 비평자를
 `<k>` 명으로 정했으면 라운드당 `<k>`+2 이하이고, 동시 실행은 비평자 `<k>` 명 ∥ codex(adversarial 은 병합 후 순차)다.
-규모는 E3 에서 사용자가 정하고 아래 줄로 라운드마다 공시하며 라운드끼리는 순차라 subagent spray 아님.
+규모는 E3 에서 사용자가 정하고 라운드마다 부르기 전에 공시하며 라운드끼리는 순차라 subagent spray 아님.
 
 **0. 세션 폴더 (대상마다 첫 라운드 앞에 한 번)** — 병합된 지적 · 그 끝 값 사본 · 반박자 응답은 작업 폴더가 아니라
 qg 세션 폴더 아래 이 skill 몫 폴더(`artifact-critique/`)에 쓴다 — 라운드 커밋 · 변경 신호에 들지 않는다. 세션 폴더는
@@ -203,11 +203,9 @@ echo "artifact-critique-dir: $AC"
 | `artifact-critique-dir: <경로>` | 라운드로 간다 |
 | rc ≠ 0 | stderr(시작 스크립트의 사유와 멈춤 줄)를 그대로 보이고 그 대상의 비평을 멈춘다 — 리뷰받는 글을 프롬프트에 끼워 넣는 옛 길로 돌아가지 않는다. 종료 요약의 그 대상 종료 사유에 멈춤 줄을 그대로 싣고 다음 대상으로 간다 |
 
-**라운드 시작** — `detect_codex.sh` 로 codex 가용성을 먼저 보고(판정 규칙은 2), dispatch 전에 이 줄을 낸다:
-
-`> [quality-gates] 라운드 <N> (<대상>) — 비평자 <k>명(기본 1명) · codex <부름 | 안 부름(<사유>)> · 반박자 1명`
-
-`<사유>` 는 2 의 `<skip_reason>` 또는 `detector_not_runnable` 이다.
+**라운드 시작** — `detect_codex.sh` 로 codex 가용성을 먼저 보고(판정 규칙은 2), dispatch 전에 알린다 —
+몇 번째 라운드인지(`<N>`), 대상, 비평자 <k>명(기본 1명), codex 를 부르는지와 안 부르면 그 사유, 반박자 1명.
+그 사유는 2 의 `<skip_reason>` 또는 `detector_not_runnable` 이다.
 
 **1. critic** — `artifact-critic` 을 비평자 `<k>` 명(E3 에서 정한 수, 기본 1)만큼 나란히 디스패치(read-only). 각
    프롬프트에 frozen `project_dir` + 그 대상의 E2c 인가 `canonical` 경로(raw `<path>` 아님 — symlink escape 봉쇄)
@@ -223,7 +221,7 @@ tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 �
 Agent({
   subagent_type: "quality-gates:artifact-critic",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_artifact_findings.py · fail-closed
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] artifact-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) artifact-critic 을 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -284,8 +282,8 @@ python3 -I "$QG/scripts/qg_nonce.py" attach "$M" "$AC/merged-t${T}-r${R}-slot.tx
 ```
 
 자리표는 비평자마다 `--findings critic-<i>.yaml` 하나씩이고, `[--findings codex.yaml]` 은 codex 가 가용 · 성공일 때만 싣는다. 병합 원본의 각 finding은 `dedup_key`를 갖는다(다음 단계 adversarial가 echo). 펜스가 0 이 아니면 그 라운드의 반박자를
-부르지 않고 4 의 합성도 돌리지 않는다 — 출력을 보이고 4 의 판정 실패 질문으로 간다. 그때 질문의 `<degraded_reason>` 자리는
-`findings_load` 이고 `<사유 괄호>` 는 비운다(병합 단계가 실패했다).
+부르지 않고 4 의 합성도 돌리지 않는다 — 출력을 보이고 4 의 판정 실패 질문으로 간다. 그때 질문에서 알리는 사유는
+`findings_load` 이고 `adversarial_slot` 의 값은 알리지 않는다(병합 단계가 실패했다).
 
 **3. adversarial** — `artifact-adversarial`(반박자) 디스패치(read-only). 2.5 의 끝 값 사본 경로
    (`MERGED_FINDINGS_FILE` = `$AC/merged-t<T>-r<R>-slot.txt`)를 칸에 싣는다 — 내용을 싣지 않는다. 반박자는 그 파일을
@@ -307,7 +305,7 @@ tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 �
 Agent({
   subagent_type: "quality-gates:artifact-adversarial",
   // **처분** — consumer=plugins/quality-gates/scripts/synthesize_artifact_findings.py · fail-closed
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] artifact-adversarial: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) artifact-adversarial 을 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -354,23 +352,22 @@ python3 "$QG/scripts/synthesize_artifact_findings.py" --phase synth --findings "
 `stagnation_keys` / `kept:` / `adversarial_slot` 을 읽는다. 응답에 칸 사본의 끝 값이 없으면 합성기가 그 판정을 쓰지 않고
 `degraded: true` · `degraded_reason: adversarial` · `adversarial_slot: 끝 값 없음`(응답에 `QG_INPUT_UNREADABLE:` 로
 시작하는 줄이 있으면 `읽지 못함`)을 낸다 — 끝 값이 맞으면 `adversarial_slot: ok` 다. 응답이 비었으면(반박자가 죽어 빈 줄을
-쓴 경우) `adversarial_slot: 응답 없음` 이다 — 판정 실패 길은 같고 사유 괄호는 붙지 않는다.
-- `unadjudicated > 0` → loud log(모드마다 다르다):
-  - 「고치며 돌기」: `> [quality-gates] adversarial 미판정 <N>건 — 이번 라운드 편집 제외(fail-closed).`
-  - 「지적만 받기」: `> [quality-gates] 반박자가 판정 못 한 지적 <N>건 — 고친 것도 버린 것도 아니다, 보고에 「판정 못 함」으로 따로 싣는다.`
+쓴 경우) `adversarial_slot: 응답 없음` 이다 — 판정 실패 길은 같고 질문에서 이 값은 알리지 않는다.
+- `unadjudicated > 0` → 반박자가 판정하지 못한 지적의 수를 알린다. 함께 알리는 것은 모드마다 다르다:
+  - 「고치며 돌기」: 그 지적은 이번 라운드 편집에서 제외한다는 것(fail-closed).
+  - 「지적만 받기」: 그 지적은 고친 것도 버린 것도 아니라는 것과, 보고에 판정하지 못한 지적으로 따로 싣는다는 것.
 - `degraded: true` → adversarial가 0-verdict/파싱불가(findings는 있었음), 또는 findings-side
   로드 실패, 또는 손실 있는 phase-key 병합(`degraded_reason: adversarial|findings_load|sources_failed`).
   kept-empty를 수렴으로 읽지 **않는다** → **NEEDS_RESOLUTION**: `AskUserQuestion`으로
-  *"이번 라운드 adversarial 판정 실패(사유: `<degraded_reason>`<사유 괄호>) — 재시도 / 중단?"*
-  (false-convergence fail-open 봉쇄). `degraded_reason`을 사용자에게 노출해 원인(adversarial
-  실패인지 findings 로드 실패인지 소스 유실인지)을 알린다. `<사유 괄호>` 는 `adversarial_slot` 이 `끝 값 없음` ·
-  `읽지 못함` 일 때만 `(<그 값>)` 이다 — 예: 「이번 라운드 adversarial 판정 실패(사유: `adversarial`(끝 값 없음)) — 재시도 / 중단?」.
+  재시도할지 중단할지 묻는다(false-convergence fail-open 봉쇄). 질문에서 이번 라운드 adversarial 판정 실패와 그 사유(`degraded_reason`)를
+  알려 원인(adversarial 실패인지 findings 로드 실패인지 소스 유실인지)을 알 수 있게 한다. `adversarial_slot` 이
+  `끝 값 없음` · `읽지 못함` 이면 그 값도 알린다.
   재시도는 2.5 펜스부터 다시 돈다 — 반박자를 다시 부르는 호출도 새 끝 값의 사본을 받는다.
 
 **4b. 지적만 받기면 여기서 끝** — 「지적만 받기」 모드면 남은 `kept` 를(SUGGESTION 포함) 보고하고 그 대상을 끝낸다 —
    5~9 와 편집 · 커밋을 하지 않는다(종료 사유 `findings_only`). `degraded: true` 면 위 NEEDS_RESOLUTION 게이트가 먼저다.
-   `unadjudicated > 0` 이면 보고에 `판정 못 한 지적 <N>건` 을 따로 한 줄로 쓰고, 그 아래 `unadjudicated_items` 를 하나씩
-   「판정 못 함」 라벨을 붙여 보인다(`summary` 를 보인다).
+   `unadjudicated > 0` 이면 보고에서 판정 못 한 지적의 수를 알리고, `unadjudicated_items` 를 하나씩
+   판정하지 못한 지적이라는 것과 함께 `summary` 로 보인다.
 
 **5. 수렴 체크** — `converged: true`(kept CRITICAL/IMPORTANT == 0, degraded 아님)면 **수렴,
    루프 종료**. SUGGESTION만 남으면 수렴으로 간주(목록만 surface, 수정 안 함). 수렴 판정은
@@ -387,7 +384,7 @@ artifact_path_auth.py <project_dir> <path>
 **E2c에서 freeze한 canonical과 정확히 동일**할 때만 그 경로를 곧바로(check와 write 사이
 다른 도구 호출 없이 — TOCTOU 방지) 대상으로 kept의 CRITICAL/IMPORTANT finding을 해소하도록
 `Edit`/`Write`. 재확인 canonical이 E2c freeze 값과 **다르면**(라운드 중 symlink이 다른
-in-tree 파일로 swap됨) 종료: `> [quality-gates] 대상 경로가 인가 후 변경됨(canonical mismatch) — 중단.` Finding에는 path 필드가 없고
+in-tree 파일로 swap됨) 종료하고, 대상 경로가 인가 후 바뀌어(canonical mismatch) 중단했다는 것을 알린다. Finding에는 path 필드가 없고
 `proposed_fix` 자유 텍스트에서 경로를 추출하지 않는다(라운드마다 대상 하나 불변 — 지금 대상의 canonical 만 편집한다).
 
 **6b. 변경 신호 (커밋 *전* — 반드시 여기서 캡처)** —
@@ -420,9 +417,9 @@ artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnat
 쓴다.
 
 **9. N+1로 반복** (종료 조건 미충족 시). 방금 끝난 라운드가 `effective_max_rounds`(또는 사용자가 연 마지막 라운드)이고
-수렴하지 않았으면 바로 끝내지 않고 `AskUserQuestion`:
-> *"<대상> 비평을 `<N>`라운드 돌았다(상한 `<effective_max_rounds>`) — 남은 지적 `<kept 수>`개. 한 라운드 더 돌까요?"* — 옵션:
-> **한 번 더 돌기**(라운드 하나를 더 연다 — 그 끝에 다시 묻는다) / **여기서 끝내기**(종료 사유 max_rounds).
+수렴하지 않았으면 바로 끝내지 않고 `AskUserQuestion`으로 한 라운드 더 돌지 묻는다. 대상, 돈 라운드 수, 상한(`<effective_max_rounds>`),
+남은 지적(kept) 수를 함께 알린다. 고를 수 있는 갈래:
+**한 번 더 돌기**(라운드 하나를 더 연다 — 그 끝에 다시 묻는다) / **여기서 끝내기**(종료 사유 max_rounds).
 
 기타 칸의 글이 더 여는 뜻이면 「한 번 더 돌기」와 같은 길이고, 뜻이 분명하지 않으면 다시 묻는다. 연 승인은 라운드
 히스토리에 이 줄로 남긴다 — 선택지를 골랐으면 `label` 과 선택지 이름, 기타 칸에 썼으면 `typed` 와 그 글 그대로:
@@ -430,16 +427,16 @@ artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnat
 
 ## 종료 & 최종 요약 (AC11)
 
-보고의 첫 줄은 끝났는지와 결과 한 문장이다(예: 「비평을 3라운드 돌고 수렴했다 — 남은 지적 없음.」 · 「상한 5라운드에 닿았다 — 남은 지적 2개.」 · 「지적만 받기로 한 라운드 돌았다 — 지적 3개, 고치지 않음.」). 잔여 `kept` 항목은 `summary` 로 보인다. 맨 끝에 사용자가 할 일을 쓴다 — 기본 하나, 여럿이거나 함께(병렬로) 할 수 있으면 그렇다고 밝히고 함께 쓴다.
-판정 못 한 지적이 있으면(`unadjudicated > 0`) 첫 줄에 「판정 못 한 지적 <N>건」을 함께 쓰고, 첫 줄을 「남은 지적 없음」 ·
-「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다.
+보고에는 끝났는지와 그 까닭, 결과(돈 라운드 수, 남은 지적 수나 남은 지적이 없다는 것, 지적만 받기면 고치지 않았다는 것), 사용자가 할 일을 담는다.
+할 일이 여럿이거나 함께(병렬로) 할 수 있으면 그것도 밝힌다. 잔여 `kept` 항목은 `summary` 로 보인다.
+판정 못 한 지적이 있으면(`unadjudicated > 0`) 그 수를 함께 알리고, 보고를 「남은 지적 없음」 · 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다.
 
 종료(수렴 / max-rounds / stagnation / 지적만 받기 / NEEDS_RESOLUTION-중단 / 세션 폴더를 얻지 못해 멈춤) 시 반드시 출력 — 대상이 여럿이면 대상마다:
 - **라운드 히스토리**: 라운드별 비평자 수 · kept 요약 + 각 커밋 SHA(지적만 받기는 커밋 없음) + 추가 라운드 승인 줄.
 - **종료 사유**: converged / max_rounds(N) / stagnant(reason) / findings_only / needs_resolution. 세션 폴더를 얻지 못해 멈춘 대상(루프 0)은 새 사유 값을 만들지 않고 그 멈춤 줄을 그대로 싣는다.
 - **잔여 kept 집합**(중단 · 지적만 받기 시): 마지막 라운드의 미해소 CRITICAL/IMPORTANT(지적만 받기는 SUGGESTION 도).
-- **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관): `판정 못 한 지적 <N>건` 한 줄과 마지막 라운드의
-  `unadjudicated_items` 를 하나씩 「판정 못 함」 라벨로.
+- **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관): 그 수와, 마지막 라운드의
+  `unadjudicated_items` 를 하나씩 판정하지 못한 지적이라는 것과 함께.
 
 ## Law 2 보증
 
