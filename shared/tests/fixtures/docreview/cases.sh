@@ -4504,18 +4504,22 @@ fence_doc() {   # fence_doc <이름> — 코드 블록이 든 시험용 문서�
     closed-only) printf '# D\n\n```md\n## 결정 기록\n\n- 예시\n```\n\n## 뒤 절\n\n뒤\n' ;;
     unclosed) printf '# D\n\n```bash\necho x\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
     unclosed-in) printf '# D\n\n## 결정 기록\n\n```bash\necho x\n\n## 뒤 절\n\n뒤\n' ;;
+    list-item) printf '# D\n\n- ```bash\n  # 주석\n  ```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-wide) printf '# D\n\n10. ```bash\n    # 주석\n    ```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-prose) printf '# D\n\n- ``` 로 여는 줄을 말하는 글\n- 다음 항목\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    lang-line) printf '# D\n\n## 결정 기록\n\n```md\n```bash\n# 예시 제목\n```\n\n## 뒤 절\n\n뒤\n' ;;
     inline) printf '# D\n\n```한 줄 코드```\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
   esac
 }
 case_fence_log_decision() {   # 엔진이 쓰는 결정 줄의 자리 — 코드 블록 안의 # 줄은 제목이 아니다(AC1)
   local src d k got
   src="$(mktemp "${TMPDIR:-/tmp}/fence-doc.XXXXXX")" || { no "코드 블록: 시험용 문서를 만들지 못했다"; return; }
-  for k in comment nested closed-only unclosed unclosed-in inline; do
+  for k in comment nested lang-line closed-only unclosed unclosed-in inline list-item list-wide list-prose; do
     fence_doc "$k" > "$src"
     d="$(mk_doc_state "$src" "$PROF_SD/design-doc.md")" || { no "코드 블록(${k}): init 실패"; continue; }
     log_dec "$d" '첫 줄' '말' >/dev/null || no "코드 블록(${k}): 결정 줄 쓰기 실패"
     case "$k" in
-      comment|nested)
+      comment|nested|lang-line)
         # 마지막 백틱 줄 < 넣은 줄 < 뒤 절
         got="$(LC_ALL=C awk '/^`{3,}/ { f = NR } $0 == "- 첫 줄 — 「말」" { d = NR } $0 == "## 뒤 절" { n = NR } END { print (f && f < d && d < n) ? "ok" : f " " d " " n }' "$d/doc.md")"
         assert_eq "$got" "ok" "코드 블록(${k}): 결정 줄이 블록 뒤 · 다음 절 앞에 들어간다" ;;
@@ -4533,9 +4537,13 @@ case_fence_log_decision() {   # 엔진이 쓰는 결정 줄의 자리 — 코드
 }
 case_anchor_fence_kinds() {   # 절 목록 — 네 백틱 안의 세 백틱 · 한 줄에서 여닫는 백틱 · 물결 블록(AC1)
   local f k; f="$(mktemp "${TMPDIR:-/tmp}/fence-doc.XXXXXX")" || { no "절 목록: 시험용 문서를 만들지 못했다"; return; }
-  for k in nested inline; do
+  for k in nested inline lang-line; do
     fence_doc "$k" > "$f"
     assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#결정-기록,#뒤-절" "절 목록: 코드 블록(${k}) 안의 # 줄은 절이 아니다"
+  done
+  for k in list-item list-wide list-prose; do
+    fence_doc "$k" > "$f"
+    assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#결정-기록,#예,#뒤-절" "절 목록: 목록 줄에서 여는 코드 블록(${k})이 뒤 제목을 삼키지 않는다"
   done
   printf '~~~\n# a\n```\n# b\n~~~\n# 진짜\n' > "$f"
   assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#__preamble__,#진짜" "절 목록: 물결 블록은 백틱 줄로 닫히지 않는다"

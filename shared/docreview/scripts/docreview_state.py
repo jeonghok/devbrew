@@ -375,6 +375,7 @@ PREAMBLE = "#__preamble__"
 # 스냅숏을 만들 때와 `docreview_anchor.py snapshot` 이 같은 함수를 부른다.
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+LIST_FENCE_RE = re.compile(r"^([ \t]{0,3}(?:[-*+]|\d{1,9}[.)])[ \t]{1,4})(`{3,}|~{3,})")   # 「- ```bash」 처럼 목록 줄에서 여는 블록
 
 
 def _after_frontmatter(lines) -> int:
@@ -387,17 +388,21 @@ def _after_frontmatter(lines) -> int:
 
 def fence_scan(lines) -> "tuple[set[int], int | None]":
     """코드 블록의 (닫힌 블록의 줄 번호 — 여닫는 줄 포함, 끝까지 닫히지 않은 블록을 연 줄 번호 또는 None). 여는 줄과
-    같은 글자이고, 개수가 같거나 많고, 뒤에 다른 글이 없는 줄만 닫는다. 한 줄에서 여닫는 백틱은 블록을 열지 않는다."""
-    closed, tok, at = set(), "", None
+    같은 글자이고, 개수가 같거나 많고, 뒤에 다른 글이 없는 줄만 닫는다. 한 줄에서 여닫는 백틱은 블록을 열지 않는다.
+    목록 줄에서 연 블록은 그 항목의 글 자리(`base`)만큼 들여쓴 줄이 닫고, 덜 들여쓴 줄이 나오면 항목과 함께 끝난다."""
+    closed, tok, at, base = set(), "", None, 0
     for i in range(_after_frontmatter(lines), len(lines)):
-        m = FENCE_RE.match(lines[i])
-        if not m:
-            continue
-        run, rest = m.group(1), lines[i][m.end():]
+        line, text = lines[i], lines[i].strip()
+        lead = line[:len(line) - len(line.lstrip())]
+        if at is not None and base and text and len(lead.expandtabs(4)) < base:
+            closed.update(range(at, i))
+            at = None
         if at is None:
-            if run[0] == "~" or "`" not in rest:
-                tok, at = run, i
-        elif run[0] == tok[0] and len(run) >= len(tok) and not rest.strip():
+            m, in_list = FENCE_RE.match(line), LIST_FENCE_RE.match(line)
+            run = m.group(1) if m else in_list.group(2) if in_list else ""
+            if run and (run[0] == "~" or "`" not in line[(m or in_list).end():]):
+                tok, at, base = run, i, 0 if m else len(in_list.group(1))
+        elif text and set(text) == {tok[0]} and len(text) >= len(tok) and len(lead) <= base + 3:
             closed.update(range(at, i + 1))
             at = None
     return closed, at
