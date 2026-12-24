@@ -183,7 +183,7 @@ case_persona() {
   note "code-recritic — lower 의 evidence 가 사용자에게 보인다"
   local body lower same sent
   body="$(tr '\n' ' ' < "$RC")"
-  assert_contains "$body" 'lower 의 `evidence` 는 사용자에게 보고서 「낮춘 지적」 절로 그대로 보이고 사용자가 되올릴지 고른다 — 무엇을 왜 낮췄는지 인용과 함께 처음 보는 사람이 읽을 한 문장으로 쓴다.' "persona: 낮춘 지적 문장"
+  assert_contains "$body" 'lower 의 `evidence` 는 사용자에게 보고서 「낮춘 지적」 절로 그대로 보이고 사용자가 되올릴지 고른다 — 무엇을 왜 낮췄는지 인용과 함께 쓴다.' "persona: 낮춘 지적 문장"
   lower=$(grep -nF -- '- **lower** —' "$RC" | head -1 | cut -d: -f1)
   sent=$(grep -nF -- '사용자에게 보고서 「낮춘 지적」 절로' "$RC" | head -1 | cut -d: -f1)
   same=$(grep -nF -- '- 같은 결함이 둘 이상이면' "$RC" | head -1 | cut -d: -f1)

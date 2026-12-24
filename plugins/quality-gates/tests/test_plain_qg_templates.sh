@@ -71,7 +71,6 @@ assert_file_absent "$E2R" 'Accept|Stop|Retry /|Retry 를 넣지' "AC6: e2e 레�
 # ⑨ 비평 최종 보고
 CAF="$(flat "$CA")"
 assert_contains "$CAF" '보고의 첫 줄은' "§4: 비평 최종 보고 첫 줄"
-assert_contains "$CAF" '그것을 먼저 쓰고' "R7: 비평 보고가 plain 을 먼저 쓴다"
 assert_contains "$CAF" '기본 하나, 여럿이거나' "AC2: 비평 최종 보고 끝 할 일 — 기본 하나 · 여럿이면 밝힘"
 assert_not_contains "$CAF" '할 일 하나를 쓴다' "AC2: 비평 보고에 옛 「할 일 하나를 쓴다」 없음"
 

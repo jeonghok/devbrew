@@ -178,10 +178,8 @@ class QuestionValues(unittest.TestCase):
         # 양의 짝: 같은 꼴의 질문 틀 줄은 읽힌다 — qg 틀이 0 개인 것은 도출이 깨져서가 아니다.
         any_q = re.findall(r'^\s*question: "([^"\n]*)"', text, re.M)
         self.assertGreaterEqual(len(any_q), 1, "SKILL 의 질문 틀 줄을 하나도 읽지 못했다 — 도출이 깨졌다")
-        for t in tmpl:
-            self.assertIn("<ask-line>", t, "qg 질문 틀이 질문 줄(<ask-line>)을 싣지 않는다")
         # 틀의 `\n` 은 질문 본문의 줄바꿈이다 — 첫 줄(상태 줄)이 무엇인지는 실제 줄바꿈으로 잰다.
-        filled = [t.replace("<CAP>", "5").replace("<ask-line>", "막는 지적 1개 · 제안 0개 — 가장 무거운 것: a.py:1 — x")
+        filled = [t.replace("<CAP>", "5")
                   .replace("반복 N:", "반복 2:").replace("\\n", "\n") for t in tmpl]
         control = "이 절을 고칠까?"   # 상태 줄이 아닌 대조 질문 — 틀이 0 개여도 측정이 돌았음을 보인다
         with tempfile.TemporaryDirectory() as tmp:

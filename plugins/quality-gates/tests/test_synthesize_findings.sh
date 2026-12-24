@@ -70,6 +70,19 @@ run_case "정렬 — CRITICAL · IMPORTANT · SUGGESTION 순" \
 - {agent: r, file: i.py, line: 1, severity: IMPORTANT, summary: i, proposed_fix: f}' \
   'c\.py:1 .* i\.py:1 .* s\.py:1 \|' ''
 
+# a.py:9 가 a.py:2 보다 먼저 들어온다 — 줄 번호로 정렬하지 않으면 표의 첫 행이 a.py:9 다.
+run_case "정렬 — 심각도와 파일이 같으면 줄 번호가 앞선 것이 먼저" \
+  'verdicts:
+  - {f: f1, verdict: confirm}
+  - {f: f2, verdict: confirm}
+  - {f: f3, verdict: confirm}
+  - {f: f4, verdict: confirm}' \
+  '- {agent: r, file: c.py, line: 5, severity: CRITICAL, summary: 셋째 심각, proposed_fix: f}
+- {agent: r, file: 0.py, line: 1, severity: IMPORTANT, summary: 중요 하나, proposed_fix: f}
+- {agent: r, file: a.py, line: 9, severity: CRITICAL, summary: 둘째 심각, proposed_fix: f}
+- {agent: r, file: a.py, line: 2, severity: CRITICAL, summary: raw sql concat, proposed_fix: f}' \
+  '\|---\|---\|---\|---\| \| CRITICAL \| a\.py:2 \|' ''
+
 run_case "AC4 — SUGGESTION 만 남으면 clean" \
   'verdicts:
   - {f: f1, verdict: confirm}' \
@@ -142,6 +155,7 @@ rf_synth "$VT" --emit-verdict --verdict-args > "$VT/with.out" 2>/dev/null || tru
 rf_synth "$VT" --emit-verdict > "$VT/without.out" 2>/dev/null || true
 check "--verdict-args — 막는 지적 하나면 마지막 줄이 리뷰 축 인자 줄" \
   "$(tail -n 1 "$VT/with.out")" "qg-verdict-args: --blocking 1 --optional 0 --defect"
+check "--verdict-args — 그 앞 줄은 verdict: 다" "$(tail -n 2 "$VT/with.out" | head -n 1)" "verdict: defect"
 check "--verdict-args — 인자 줄은 개행으로 끝난다" "$(tail -c 1 "$VT/with.out" | od -An -c | tr -d ' ')" '\n'
 sed '$d' "$VT/with.out" > "$VT/with-minus-last.out"
 if cmp -s "$VT/with-minus-last.out" "$VT/without.out" && [[ -s "$VT/without.out" ]]; then

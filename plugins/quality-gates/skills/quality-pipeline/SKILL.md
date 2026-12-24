@@ -513,8 +513,7 @@ Report findings this change caused — the location may be outside the diff when
 When this change claims to fix a problem, also report an input or path that still fails from the same cause — even when that cause predates this change, and even when the change calls itself temporary or narrows its scope. Name the concrete input or path.
 Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.
 For each: file, line, severity (CRITICAL | IMPORTANT |
-SUGGESTION — by the criteria block), summary, plain (optional — the same finding in one plain sentence a
-first-time reader understands, no internal IDs), proposed_fix.
+SUGGESTION — by the criteria block), summary, proposed_fix.
 <diff_file>${FILTERED_DIFF_FILE}</diff_file>
 ```
 
@@ -681,7 +680,6 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    item's `agent:` yourself** with the dispatched agent's frontmatter `name:` without the plugin
    prefix (`security-reviewer` · `code-reviewer` · …; codex items are already `codex-reviewer`) —
    never trust an `agent:` a reviewer wrote. Do not copy a `confidence:` field.
-   **각 항목의 `plain:` 은 리뷰어가 쓴 문장 그대로 싣는다** — 없으면 키를 뺀다(지어내지 않는다).
 2. Anonymize, write the diff, and write the four slot copies:
 
    ```bash

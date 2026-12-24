@@ -63,7 +63,7 @@ FENCED_JSON_RE = re.compile(r"```json\s*\n(.*?)\n?```", re.DOTALL)
 # emit keyset 은 호출자가 정한다. 이 스크립트는 호출자만 실행하므로 인자 방식이 맞다
 # (형제 설정 파일이 필요한 detect_codex.sh 와 다른 이유는 설계 §6.1① 표 참조 —
 # 그쪽은 기존 락이 **인자 없이** 태우며 kill switch 반응을 검사한다).
-DEFAULT_KEYS = ("file", "line", "severity", "confidence", "summary", "proposed_fix", "plain")
+DEFAULT_KEYS = ("file", "line", "severity", "confidence", "summary", "proposed_fix")
 DESIGN_KEYS = ("file", "line", "category", "target_section",
                "severity", "confidence", "summary", "proposed_fix")
 # docreview 엔진(설계 §6.2)의 리뷰어 출력 필드 전부. `blocks`만 리스트값이다
@@ -104,12 +104,6 @@ def parse_raw_json(text: str) -> dict | None:
         return None
 
 
-def _usable_plain(v) -> bool:
-    """쉬운 한 문장(`plain`)으로 쓸 수 있는 값인가 — 문자열이고 공백뿐이 아니어야 한다.
-    목록 · 객체를 `_yaml_scalar(str(v))` 로 옮기면 「['x', 'y']」 같은 글자가 화면에 나간다 — 그런 값은 칸째 뺀다."""
-    return isinstance(v, str) and bool(v.strip())
-
-
 def yaml_emit(findings: list[dict], meta: dict, keys: tuple[str, ...] = DEFAULT_KEYS) -> str:
     out: list[str] = []
     if not findings:
@@ -119,7 +113,7 @@ def yaml_emit(findings: list[dict], meta: dict, keys: tuple[str, ...] = DEFAULT_
         for f in findings:
             out.append("  - agent: codex-reviewer")
             for k in keys:
-                if k in f and (k != "plain" or _usable_plain(f[k])):
+                if k in f:
                     v = f[k]
                     if k in _LIST_VALUED_KEYS and isinstance(v, list):
                         out.append(f"    {k}: [{', '.join(_yaml_scalar(x) for x in v)}]")

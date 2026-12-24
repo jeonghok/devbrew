@@ -370,7 +370,7 @@ python3 "$QG/scripts/synthesize_artifact_findings.py" --phase synth --findings "
 **4b. 지적만 받기면 여기서 끝** — 「지적만 받기」 모드면 남은 `kept` 를(SUGGESTION 포함) 보고하고 그 대상을 끝낸다 —
    5~9 와 편집 · 커밋을 하지 않는다(종료 사유 `findings_only`). `degraded: true` 면 위 NEEDS_RESOLUTION 게이트가 먼저다.
    `unadjudicated > 0` 이면 보고에 `판정 못 한 지적 <N>건` 을 따로 한 줄로 쓰고, 그 아래 `unadjudicated_items` 를 하나씩
-   「판정 못 함」 라벨을 붙여 보인다(`plain:` 이 있으면 먼저, `summary` 는 괄호에).
+   「판정 못 함」 라벨을 붙여 보인다(`summary` 를 보인다).
 
 **5. 수렴 체크** — `converged: true`(kept CRITICAL/IMPORTANT == 0, degraded 아님)면 **수렴,
    루프 종료**. SUGGESTION만 남으면 수렴으로 간주(목록만 surface, 수정 안 함). 수렴 판정은
@@ -430,7 +430,7 @@ artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnat
 
 ## 종료 & 최종 요약 (AC11)
 
-보고의 첫 줄은 끝났는지와 결과 한 문장이다(예: 「비평을 3라운드 돌고 수렴했다 — 남은 지적 없음.」 · 「상한 5라운드에 닿았다 — 남은 지적 2개.」 · 「지적만 받기로 한 라운드 돌았다 — 지적 3개, 고치지 않음.」). 잔여 `kept` 항목에 `plain:` 이 있으면 그것을 먼저 쓰고 원래 `summary` 는 뒤 괄호에 둔다. 맨 끝에 사용자가 할 일을 쓴다 — 기본 하나, 여럿이거나 함께(병렬로) 할 수 있으면 그렇다고 밝히고 함께 쓴다.
+보고의 첫 줄은 끝났는지와 결과 한 문장이다(예: 「비평을 3라운드 돌고 수렴했다 — 남은 지적 없음.」 · 「상한 5라운드에 닿았다 — 남은 지적 2개.」 · 「지적만 받기로 한 라운드 돌았다 — 지적 3개, 고치지 않음.」). 잔여 `kept` 항목은 `summary` 로 보인다. 맨 끝에 사용자가 할 일을 쓴다 — 기본 하나, 여럿이거나 함께(병렬로) 할 수 있으면 그렇다고 밝히고 함께 쓴다.
 판정 못 한 지적이 있으면(`unadjudicated > 0`) 첫 줄에 「판정 못 한 지적 <N>건」을 함께 쓰고, 첫 줄을 「남은 지적 없음」 ·
 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다.
 

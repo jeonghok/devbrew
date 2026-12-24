@@ -23,8 +23,7 @@
   --restore-lowered L  되올린 낮춘 지적 번호(`L1,L3` · `all`, `--recritic` 과 함께) — `_parse_restore`
 
 본 보고서는 개수 줄 다음에 `blocking: N`(살아남은 CRITICAL·IMPORTANT) · `optional: M`(SUGGESTION) ·
-`lowered: K`(K-4 · `_lowered_lines`)를 싣고, 그다음(되올림이 있으면 `restored:` 다음) 질문 창에 싣는 한 줄
-`질문 줄: …`(`_ask_line`)을 싣는다. confidence 는 읽지 않는다 — 오탐 거르기는 재비판의 관문 A 가 한다.
+`lowered: K`(K-4 · `_lowered_lines`)를 싣는다(되올림이 있으면 그다음에 `restored:`). confidence 는 읽지 않는다 — 오탐 거르기는 재비판의 관문 A 가 한다.
 
 exit: 0 정상 · 2 잘못된 호출 · 4 판정축 실패(stdout 비움).
 """
@@ -324,14 +323,6 @@ def dedup(findings, ledger=None):
     deduped = []
     for group in by_key.values():
         merged = dict(group[0])
-        # 남는 쪽(먼저 온 쪽)에 plain 이 없으면 합쳐진 다른 쪽 중 요약이 같은 것의 plain 을 물려받는다 —
-        # 좌표만 같은 다른 결함의 쉬운 문장이 이 행의 요약 옆에 붙으면 사람이 엉뚱한 문제를 고친다.
-        # 뒤에서부터 덮어쓰므로 break 가 없다 — 이 파일은 처분 회계 소비자라 컴프리헨션 ·
-        # 버리는 분기(break/continue)가 `shared/tests/test_adjudication_wiring.sh` 에 묶여 있다.
-        if not _has_plain(merged):
-            for g in reversed(group[1:]):
-                if _has_plain(g) and _same_claim(g, merged):
-                    merged["plain"] = g["plain"]
         # `agent: null` 은 None 그대로 둔다 — 문자열 'None' 으로 바꾸면 신원 계약이 그것을
         # 문법 밖 저자로 잘못 센다. 정렬 키는 None 과 문자열이 섞여도 죽지 않게 고른다.
         merged["sources"] = sorted({g.get("agent", "?") for g in group},
@@ -341,16 +332,6 @@ def dedup(findings, ledger=None):
                 ledger.absorbed(finding_id(g), finding_id(merged))
         deduped.append(merged)
     return deduped + passthrough
-
-
-def _has_plain(f):
-    """리뷰어가 쓴 쉬운 한 문장(`plain`)이 있는가 — 문자열이고 공백뿐이 아니어야 있다."""
-    return isinstance(f.get("plain"), str) and bool(f["plain"].strip())
-
-
-def _same_claim(a, b):
-    """두 지적의 요약이 공백 · 대소문자만 다른가 — 그래야 한쪽의 plain 이 다른 쪽을 말한다."""
-    return claim_key(a) == claim_key(b)
 
 
 def sort_findings(findings):
@@ -714,53 +695,8 @@ def _status_line(counts, dropped_malformed, degraded, blocking, unconfirmed=Fals
 
 
 def _summary_cell(f):
-    """표의 「내용」 칸 — 쉬운 문장(`plain`)이 있으면 그것과 괄호 속 요약, 없으면 요약."""
-    if _has_plain(f):
-        return _cell(f"{f['plain']} ({f.get('summary', '')})")
+    """표의 「내용」 칸 — 요약."""
     return _cell(f.get("summary", ""))
-
-
-ASK_LINE_HEAD = "질문 줄: "
-ASK_NO_FINDINGS = "지적 없음"
-# 지적 수를 확정하지 못했을 때(주 입력 사망 · 셀 수 없음) — `_status_line` 의 「지적 수를 확정하지
-# 못했다」 · 「지적이 더 있을 수 있다」와 같은 뜻이다. 확인하지 못한 것을 0 이나 정확한 수로 쓰지 않는다.
-ASK_COUNT_UNCONFIRMED = "지적 수를 확정하지 못했다"
-ASK_MAY_BE_MORE = " (더 있을 수 있다)"
-ASK_SUMMARY_WIDTH = 80   # 요약의 코드 포인트 상한 — 넘으면 79자 + `…`
-
-
-def _ask_summary(f):
-    """질문 줄의 요약 — 「내용」 칸의 쉬운 말 부분(`plain`, 없으면 요약)을 공백을 접어 80자에서 자른다."""
-    text = f["plain"] if _has_plain(f) else f.get("summary", "")
-    text = " ".join(str(text).split())
-    if len(text) > ASK_SUMMARY_WIDTH:
-        text = text[:ASK_SUMMARY_WIDTH - 1] + "…"
-    return text
-
-
-def _ask_line(findings, blocking, degrade_count, unconfirmed=False):
-    """질문 창에 싣는 한 줄(`질문 줄: ` 뒤 글). `blocking` 은 막는 지적 수, `degrade_count` 는
-    「판정 degrade」 블록의 `- ` 줄 수다. 가장 무거운 것은 심각도가 가장 높은 것 가운데 받은 순서
-    (표의 행 순서)로 첫 지적이다. `unconfirmed`(지적 수를 확정하지 못했다)면 지적 0 은
-    「지적 수를 확정하지 못했다」, 지적이 있으면 수 뒤에 「(더 있을 수 있다)」. degrade 가 있으면 끝에
-    ` · 경고 <n>개: 판정 degrade` 를 붙인다."""
-    if findings:
-        top = None
-        for f in findings:
-            if top is None or SEV_ORDER[_norm_sev(f)] < SEV_ORDER[_norm_sev(top)]:
-                top = f
-        where = " ".join(("%s:%s" % (top.get("file"), top.get("line"))).split())
-        counts = "막는 지적 %d개 · 제안 %d개" % (blocking, count_split(findings)["SUGGESTION"])
-        if unconfirmed:
-            counts += ASK_MAY_BE_MORE
-        line = "%s — 가장 무거운 것: %s — %s" % (counts, where, _ask_summary(top))
-    elif unconfirmed:
-        line = ASK_COUNT_UNCONFIRMED
-    else:
-        line = ASK_NO_FINDINGS
-    if degrade_count:
-        line += " · 경고 %d개: %s" % (degrade_count, DEGRADE_MARKER)
-    return line
 
 
 RESTORED_PREFIX = "(사용자가 되올림) "
@@ -793,17 +729,12 @@ def render(findings, dropped_malformed, report, held_classes, recritic_zero=Fals
         if e["restored"]:
             restored.append(e["label"])
     degrade_lines = _degrade_block(report, blocking)
-    degrade_count = 0
-    for line in degrade_lines:
-        if line.startswith("- "):
-            degrade_count += 1
     out = [_status_line(counts, dropped_malformed, report["degraded"], blocking, unconfirmed),
            "## 리뷰 지적 (합친 결과)", "", counts_line,
            f"blocking: {n_block}", f"optional: {counts['SUGGESTION']}",
            f"lowered: {len(lowered)}"]
     if restored:
         out.append("restored: " + ",".join(restored))
-    out.append(ASK_LINE_HEAD + _ask_line(findings, n_block, degrade_count, unconfirmed))
     out.extend([disp_line, plumb_line, gloss_line])
     if not findings:
         if recritic_zero:

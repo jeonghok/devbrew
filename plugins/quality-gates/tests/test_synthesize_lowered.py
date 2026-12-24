@@ -86,12 +86,6 @@ class TestLoweredSection(unittest.TestCase):
         out = synth([IMP], LOWER_F1)
         self.assertIn("| L1 | src/a.py:41 | IMPORTANT | 캐시 키를 검증하지 않는다 | %s |" % REASON, out)
 
-    def test_content_cell_uses_plain_first(self):
-        f = dict(IMP, plain="캐시 키를 확인하지 않아 남의 값을 읽을 수 있다")
-        out = synth([f], LOWER_F1)
-        self.assertIn("| L1 | src/a.py:41 | IMPORTANT | 캐시 키를 확인하지 않아 남의 값을 읽을 수 있다 "
-                      "(캐시 키를 검증하지 않는다) |", out)
-
     def test_lowered_line_right_after_optional(self):
         out = synth([IMP], LOWER_F1)
         lines = out.splitlines()
