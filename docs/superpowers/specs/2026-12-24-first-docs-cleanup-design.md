@@ -238,10 +238,10 @@ next_phase: superpowers:writing-plans
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
 | project-init 을 말하는 줄 | 플러그인과 함께 지운다 | E3 |
-| `docs/plugin-authoring.md` 의 고침 전부(AC5 · AC6 의 그 몫) | 열린 PR #536 이 같은 파일을 고친다 | #536 머지 뒤, E2 둘째 PR |
-| `test_governance_no_capability_caps.sh` 가 원칙 번호에 기대지 않게 하고 `# guards:` 를 선언하는 것(AC8). 그때까지 spec-distill README 의 「Law 1」 줄은 번호를 걷지 않는다 | 열린 PR #536 이 같은 파일을 고친다 | #536 머지 뒤, E2 둘째 PR |
-| `docs/removed-tests.md` 의 고침과 단언 지우기(AC9) | #527 이 아직 열려 있다. 단언 지우기는 사용자 승인도 기다린다 | #527 머지 뒤, E2 둘째 PR `feature/stale-first-docs-tests` |
-| README 의 quality-gates 설명을 `marketplace.json` 의 새 문구에 다시 맞추는 것 | #527 이 그 문구를 바꾸고 README 는 고치지 않는다 | #527, 아니면 E2 둘째 PR |
+| `docs/plugin-authoring.md` 의 고침 전부(AC5 · AC6 의 그 몫) | 열린 PR #536 이 같은 파일을 고친다. #536 머지 뒤 둘째 PR 에서 한다 | E2 |
+| `test_governance_no_capability_caps.sh` 가 원칙 번호에 기대지 않게 하고 `# guards:` 를 선언하는 것(AC8). 그때까지 spec-distill README 의 「Law 1」 줄은 번호를 걷지 않는다 | 열린 PR #536 이 같은 파일을 고친다. #536 머지 뒤 둘째 PR 에서 한다 | E2 |
+| `docs/removed-tests.md` 의 고침과 단언 지우기(AC9) | #527 이 아직 열려 있다. 단언 지우기는 사용자 승인도 기다린다. 둘째 PR `feature/stale-first-docs-tests` 에서 한다 | E2 |
+| README 의 quality-gates 설명을 `marketplace.json` 의 새 문구에 다시 맞추는 것 | #527 이 그 문구를 바꾸고 README 는 고치지 않는다. #527 이 고치지 않으면 둘째 PR 에서 한다 | E2 |
 | `shared/tests/assert.sh` 머리가 `.gitignore` 의 `lib/` 규칙과 예외 줄을 말하는 것 | 이 PR 이 그 줄들을 없애 틀린 말이 된다(발견 23-RC15 는 「지금도 참」 이라고 적었다) | E5 |
 
 ## 지휘 기록
@@ -250,6 +250,7 @@ next_phase: superpowers:writing-plans
 - 짧은 설계를 채팅으로 보였고 사용자가 진행하라고 했다 — 2026-12-24 · 「그래」.
 - spec 승인 · 2026-12-24 · 「승인 — 계획 담당자에게」
 - 계획을 읽고 가름 — 2026-12-24 · 계획이 「설계에 없던 결정」 으로 적은 다섯은 모두 이 설계 안이다(낱말과 예시는 만드는 사람 몫 · 플러그인 설명은 `marketplace.json` 과 같은 문구 · 지울 단언은 표로 승인받음 · 테스트 안의 함수 정리). 범위와 AC 가 바뀌지 않아 묻지 않고 계획이 권한 Native 로 간다. 구현은 #525 머지 뒤.
+- 2026-12-25 · #536 이 고치는 두 파일을 첫 PR 에서 뺐다 — 로드맵 D7(「열린 PR 의 파일만 기다린다」)을 적용한 리더의 답이고 새 사용자 답이 아니다. 예외로 E2 를 먼저 할지는 사용자에게 묻는다.
 
 ## 결정 기록
 
@@ -269,3 +270,18 @@ next_phase: superpowers:writing-plans
 | d75beeb2#r2.1 | 참고(handoff_incomplete) #테스트 — 테스트에 지키는 파일 선언(`# guards:`)만 더하면 함께 돌리기로 한 선언 검사가 실패한다. 읽은 경로를 내는 `--emit-scanned` 갈래도 더해야 하는데 설계에 없다. — 고치면: 선언과 함께 `--emit-scanned` 갈래를 더한다고 적는다. 이 갈래는 이 테스트가 실제로 읽는 경로(규칙 문서 넷과 plugins 아래에서 읽는 파일)를 내고 종료 코드 0 으로 끝난다. 선언의 글롭마다 그 출력에서 하나 이상 맞아야 한다. |
 
 세 건 모두 2026-12-24 에 위 절에 반영했다.
+
+## 판정
+
+### docs/superpowers/plans/2026-12-24-first-docs-cleanup.md
+
+- Ruling: #536 과 겹치는 것을 알리고 순서와 상관없는 과제는 계속했다. 뒤에 리더 답으로 두 파일을 뺐다. 틀리면: 패치를 다시 맞춘다.
+- Ruling: #536 이 먼저일 때의 패치는 HANDBOOK 을 선언과 `--emit-scanned` 에만 더한다. 단언은 #536 이 이미 더했다. 틀리면: 한 줄 손본다.
+- Ruling: Task 4 의 커밋 제목에서 「저술 가이드」 를 뺐다. 그 파일이 커밋에 없다. 틀리면: 제목뿐이다.
+- Ruling: README 의 uv 문장을 계획과 다르게 썼다(위 Important). 틀리면: README 한 문장이다.
+- Ruling: 그 고침에 새 테스트를 만들지 않았다. 설계 D8 이 새 검사를 금한다. 틀리면: 같은 말이 다시 낡아도 모른다.
+
+## 구현 대조 — docs/superpowers/plans/2026-12-24-first-docs-cleanup.md
+
+- 구현 대조: 구현 대조: 경고 1개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 1개 · 받는 곳 없는 미룸 0개 · 받는 곳 검사 불가 0개 · 빠짐 0개
+- 보고: AC 10개 중 구현됨 5 · 미룸 5 · 빠짐 0
