@@ -67,14 +67,14 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 ### E5 — 탐지 교체와 남은 기능의 처분
 - 의도: 잰 결과로 탐지 자리를 그대로 둘지 바꿀지 정하고, 자체 보안 리뷰어와 앱 걷기를 남길지 덜어 낼지 정해 유지 부담을 줄인다
 - 범위:
-  - 한다: 탐지 리뷰어 구성 정하기(그대로 · 기본 리뷰 · 그 밖) · 「최근 활동」 잣대 정하기 · 자체 보안 리뷰어와 앱 걷기의 처분 · 기본 리뷰를 다시 볼 때 정하기 · 잰 결과가 낮을 때 남길 넷을 다시 열지 정하기
-  - 안 한다: PR 코멘트 게시를 기본 리뷰로 옮기기 · 비밀값 스캔과 범위 모드 덜어 내기 · 문서 비평 skill · 기본 리뷰의 클라우드 단계
+  - 한다: 탐지 리뷰어 구성 정하기(그대로 · 기본 리뷰 · 그 밖) · 「최근 활동」 잣대 정하기 · 자체 보안 리뷰어와 앱 걷기의 처분 · 기본 리뷰를 다시 볼 때 정하기 · 잰 결과가 낮을 때 남길 넷을 다시 열지 정하기 · E1 설계(`2026-12-08-qg-generated-files-design.md`)의 미룸 여섯(기준 커밋의 내용으로 생성 파일 가리기 · codex 와 재비판 입력을 묶음으로 나누기 · 크기 숫자 셋 · 해시 lock 파일 · 묶음 수 상한 · 재비판에 뺀 파일 목록 넘기기)을 받을지 정하기
+  - 안 한다: 막힘 — skill 크기 줄이기 로드맵(2026-12-23-skill-size-compaction-brief)의 E5 머지가 나올 때까지 시작하지 않는다 · PR 코멘트 게시를 기본 리뷰로 옮기기 · 비밀값 스캔과 범위 모드 덜어 내기 · 문서 비평 skill · 기본 리뷰의 클라우드 단계
 - 의존: E4
 - 브랜치: feature/qg-detector-rework
 - 묶음: E5.md
 - 경로 예약: plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/agents/security-reviewer.md, plugins/quality-gates/dependencies.md, shared/deps/check_deps.py, plugins/spec-distill/skills/epic-conductor/references/qg-review.md
 - 크기: 큼
-- 순서 이유: 교체는 재기의 결과가 있어야 설계할 수 있다
+- 순서 이유: 교체는 재기의 결과가 있어야 설계할 수 있다. skill 크기 줄이기 로드맵의 E5 가 같은 `quality-pipeline/SKILL.md` 와 `qg-review.md` 를 먼저 나눈다
 
 ### E6 — 판 제약 걷어내기
 - 의도: devbrew 가 기대는 도구 · 플러그인에 판 제약을 두지 않는다 — 확인한 적 없는 「필요 판」 을 알리는 틀린 정보를 없애고, 없으면 설치하라고 알리는 것만 남긴다
@@ -136,6 +136,15 @@ source_brief: docs/superpowers/intent/2026-12-07-qg-rethink-brief-context.md
 - 바뀜: 바뀐 에픽 E6 「지워」
 - 원문:
   - 「지워」
+
+### 2026-12-24 · E5 에 skill 크기 줄이기 로드맵(2026-12-23-skill-size-compaction-brief)의 E5 를 기다린다고 적는다 — 그 로드맵에는 이 순서가 적혀 있는데 이 로드맵에는 없어, E4 가 머지된 지금 E5 를 바로 시작할 수 있는 것으로 읽혔다. 에픽 경계 · 의존 · 브랜치 · 경로 예약은 그대로
+- 바뀜: 바뀐 에픽 E5
+- 원문: 없음 — 2026-12-23-skill-size-compaction-brief 로드맵에 이미 적힌 순서를 이쪽에도 옮겨 적은 것이다
+
+### 2026-12-24 · E5 범위에 E1 설계의 미룸 여섯을 받을지 정하는 일을 더한다 — E4 가 재고도 다섯을 정하지 못해 E5 로 넘겼고 하나는 처음부터 E5 몫이었는데, E5 의 범위에는 여섯 모두 없었다. 에픽 경계 · 의존 · 브랜치 · 경로 예약은 그대로
+- 바뀜: 바뀐 에픽 E5 「E5 범위에 한 줄」
+- 원문:
+  - 「E5 범위에 한 줄」
 
 ## 위험 번호표
 

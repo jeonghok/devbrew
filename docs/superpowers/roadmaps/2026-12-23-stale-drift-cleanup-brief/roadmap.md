@@ -17,7 +17,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 - 의존: 없음
 - 브랜치: feature/version-at-merge
 - 묶음: E1.md
-- 경로 예약: CLAUDE.md, docs/git-workflow/commit-conventions.md, docs/git-workflow/pr-process.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md, shared/tests/test_changelog_integrity.sh, shared/tests/test_version_bump_merge.sh
+- 경로 예약: CLAUDE.md, docs/git-workflow/commit-conventions.md, docs/git-workflow/pr-process.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conductor-state-branch.md, shared/tests/test_changelog_integrity.sh, shared/tests/test_version_bump_merge.sh, tools/release/
 - 크기: 작음
 - 병렬: 없음(순서 첫째)
 - 순서 이유: 다른 정비 PR 이 모두 판을 올린다
@@ -115,7 +115,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 - 의존: 없음
 - 브랜치: feature/stale-records
 - 묶음: E8.md
-- 경로 예약: docs/qg-intent-answers/, docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md, docs/superpowers/roadmaps/2026-11-14-framing-interview-constraint-audit-brief/roadmap.md, docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-07-qg-rethink-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md, docs/superpowers/roadmaps/2026-12-23-skill-size-compaction-brief/roadmap.md, docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md
+- 경로 예약: docs/qg-intent-answers/, docs/superpowers/specs/2026-12-08-qg-generated-files-design.md, docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md, docs/superpowers/roadmaps/2026-11-14-framing-interview-constraint-audit-brief/roadmap.md, docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-07-qg-rethink-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md, docs/superpowers/roadmaps/2026-12-23-skill-size-compaction-brief/roadmap.md, docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md
 - 크기: 발견 146건(중복 포함) — 피해 높음 5 · 중간 49
 - 병렬: 모두
 - 순서 이유: 플러그인을 고치지 않아 E1 을 기다리지 않는다
@@ -126,7 +126,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E9 — 마무리
 - 의도: 영역을 걸친 문장이 한꺼번에 맞고, 이번에 찾은 것이 하나도 처리되지 않은 채 남지 않는다
 - 범위:
-  - 한다: 끄기 변수 표를 읽지 못했을 때의 질문을 진입 skill 여덟과 그 테스트에서 한 PR 로 고치기 · 두 플러그인의 테스트가 함께 보는 README 의 원칙 번호 걷기 · 찾은 것마다 고침 · 지움 · 이유 적고 닫음이 적혔는지 세기 · 이 로드맵이 받은 이슈 닫기
+  - 한다: 끄기 변수 표를 읽지 못했을 때의 질문을 진입 skill 여덟과 그 테스트에서 한 PR 로 고치기 · 두 플러그인의 테스트가 함께 보는 README 의 원칙 번호 걷기 · 찾은 것마다 고침 · 지움 · 이유 적고 닫음이 적혔는지 세기 · 이 로드맵이 받은 이슈 닫기 · 이 레포를 workspace 뿌리로 옮기는 손일(돌고 있는 세션이 없을 때 사용자와 함께) · E8 이 열린 PR 때문에 기다리게 둔 로드맵 글 일곱 건 고치기(`records-result.md` 의 「기다림」 행)
   - 안 한다: 새로 찾기 · 새 검사 만들기
 - 의존: E2, E3, E4, E5, E6, E7, E8
 - 브랜치: feature/stale-closing
@@ -154,6 +154,14 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### 2026-12-24 · 처음 로드맵
 - 원문:
   - 「승인」
+
+### 2026-12-24 · E1 의 경로 예약을 승인된 설계에 맞추고, E8 에서 받은 답을 더한다 — E9 가 정비 끝에 레포를 workspace 뿌리로 옮기는 손일과, E8 이 열린 PR 때문에 기다리게 둔 일곱 건을 맡는다. E8 의 경로 예약에 qg 설계문서 하나를 더한다. 다시 연 「하지 않음」 항목의 처분은 `records-result.md` 의 「다시 본 「하지 않음」」 표에 있고, E6 · E7 · E9 가 설계할 때 함께 읽는다. 에픽 경계 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E1 · E8 · E9 「정비가 끝난 뒤」
+- 원문:
+  - 「정비가 끝난 뒤」
+  - 「아홉을 지운다」
+  - 「둘 다 고친다」
+  - 「다섯 다 고친다」
 
 ## 위험 번호표
 
