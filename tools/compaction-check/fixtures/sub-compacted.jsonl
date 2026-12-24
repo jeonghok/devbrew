@@ -1,0 +1,9 @@
+{"type": "user", "message": {"role": "user", "content": "Read these files one at a time, then reply DONE."}, "isSidechain": true, "agentId": "a1"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/w/filler0.txt"}}]}, "isSidechain": true, "agentId": "a1"}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "1\tinert"}]}, "isSidechain": true, "agentId": "a1"}
+{"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted", "compactMetadata": {"trigger": "auto", "preTokens": 52335}, "isSidechain": true, "agentId": "a1"}
+{"type": "user", "message": {"role": "user", "content": "This session is being continued from a previous conversation that ran out of context."}, "isCompactSummary": true, "isVisibleInTranscriptOnly": true, "isSidechain": true, "agentId": "a1"}
+{"type": "attachment", "attachment": {"type": "hook_success", "hookName": "SessionStart:compact", "toolUseID": "h1", "hookEvent": "SessionStart", "content": "HOOK-SUB", "stdout": "HOOK-SUB\n", "stderr": "", "exitCode": 0, "command": "echo HOOK-SUB"}, "isSidechain": true, "agentId": "a1"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t2", "name": "Read", "input": {"file_path": "/w/filler1.txt"}}]}, "isSidechain": true, "agentId": "a1"}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t2", "content": "1\tinert"}]}, "isSidechain": true, "agentId": "a1"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "DONE"}]}, "isSidechain": true, "agentId": "a1"}
