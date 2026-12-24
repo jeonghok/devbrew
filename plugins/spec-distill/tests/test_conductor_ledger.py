@@ -14,7 +14,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -159,20 +158,28 @@ class Marker(Repo):
         self.assertEqual(path.read_text(encoding="utf-8"), "깨진 글\n")
 
 
-# 진짜 프로세스로 장부 명령을 부른다. argv: <scripts> <잠금을 기다리는 초 | -> <flock 을 못 쓰는 자리인가 0|1> <명령 …>
-# `ready` 를 낸 뒤 표준 입력의 한 줄을 받고 시작한다 — 여럿을 같은 때에 출발시키려는 것이다.
+# 진짜 프로세스로 장부 명령을 부른다. argv: <scripts> <잠금을 기다리는 초 | -> <flock 을 못 쓰는 자리면 1 | 기다림을 알리면 say | 0> <명령 …>
+# `ready` 를 낸 뒤 표준 입력의 한 줄을 받고 시작한다 — 여럿을 같은 때에 출발시키려는 것이다. say 면 남이 쥔
+# 잠금을 처음 만났을 때 `waiting` 을 낸다.
 LEDGER_CHILD = '''
-import sys
+import errno, fcntl, sys
 sys.path.insert(0, sys.argv[1])
 import conductor_ledger as L
 if sys.argv[2] != "-":
     import ledger_lock
     ledger_lock.WAIT_SECONDS = float(sys.argv[2])
-if sys.argv[3] == "1":
-    import errno, fcntl
-    def unsupported(*a):
+real, met = fcntl.flock, []
+def flock(*a):
+    if sys.argv[3] == "1":
         raise OSError(errno.ENOTSUP, "unsupported")
-    fcntl.flock = unsupported
+    try:
+        return real(*a)
+    except BlockingIOError:
+        if sys.argv[3] == "say" and not met:
+            met.append(1)
+            print("waiting", file=sys.__stderr__, flush=True)
+        raise
+fcntl.flock = flock
 print("ready", file=sys.__stderr__, flush=True)
 sys.stdin.readline()
 sys.exit(L.main(sys.argv[4:]))
@@ -195,8 +202,9 @@ class LedgerLock(Repo):
         self.path = L.mpath(self.w, RM)
         self.mdir = self.path.parent
 
-    def start(self, *args, wait="-", no_flock=False):
-        p = subprocess.Popen([sys.executable, "-c", LEDGER_CHILD, str(SCRIPTS), wait, "1" if no_flock else "0",
+    def start(self, *args, wait="-", no_flock=False, say=False):
+        mode = "1" if no_flock else "say" if say else "0"
+        p = subprocess.Popen([sys.executable, "-c", LEDGER_CHILD, str(SCRIPTS), wait, mode,
                               "--root", str(self.w), *args], env=dict(ENV, PYTHONDONTWRITEBYTECODE="1"),
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
         self.addCleanup(self.stop, p)
@@ -212,7 +220,7 @@ class LedgerLock(Repo):
                 f.close()
 
     def finish(self, p):
-        out, err = p.communicate(timeout=60)
+        out, err = p.communicate(timeout=900)
         return p.returncode, out, err
 
     def call(self, *args, **kw):
@@ -245,8 +253,8 @@ class LedgerLock(Repo):
         want = list(seed)
         for round_ in range(3):
             adds = ["/add/%d-%d" % (round_, i) for i in range(4)]
-            ps = [self.start(*self.add_args(path)) for path in adds]
-            ps += [self.start(*self.tmp_args("r%d-%d" % (round_, i))) for i in range(4)]
+            ps = [self.start(*self.add_args(path), wait="600") for path in adds]   # 컴퓨터가 느려도 한도를 넘지 않게
+            ps += [self.start(*self.tmp_args("r%d-%d" % (round_, i)), wait="600") for i in range(4)]
             for p in ps:
                 p.stdin.write("\n")
                 p.stdin.flush()
@@ -261,12 +269,14 @@ class LedgerLock(Repo):
         rc, out, _err = self.call(*self.add_args("/x"), wait="0.3")
         self.assertEqual(rc, 3, out)
         self.assertNotIn("내부 오류", out)   # 부르는 쪽이 다루는 실패(Fail)로 낸다
+        self.assertIn("다시 부른다", out)
         rc, out, err = self.call(*self.tmp_args("A1"), wait="0.3")
         self.assertEqual(rc, 0, out + err)
         self.assertTrue(Path(out[:-1]).is_dir())
         self.assertEqual(out.count("\n"), 1, out)
         self.assertEqual(len(err.splitlines()), 1, err)
         self.assertIn("적지 못했다", err)
+        self.assertNotIn("다시 부른다", err)   # 폴더는 이미 있다 — 다시 부르면 앞의 것이 적히지 않은 채 남는다
         rc, out, _err = self.call(*self.add_args("/x", session=OTHER), wait="0.3")
         self.assertEqual(rc, 5, out)   # 표지를 쥐지 않은 쪽은 잠금을 기다리지 않고 전처럼 거절된다
         self.assertEqual(self.path.read_bytes(), before)
@@ -282,14 +292,25 @@ class LedgerLock(Repo):
 
     def test_marker_taken_while_waiting_writes_nothing(self):
         holder = self.hold()
-        p = self.start(*self.add_args("/x"), wait="30")
+        p = self.start(*self.add_args("/x"), wait="600", say=True)
         p.stdin.write("\n")
         p.stdin.flush()
-        time.sleep(1.5)   # 잠금을 기다리는 데까지 가게 둔다
+        self.assertEqual(p.stderr.readline(), "waiting\n")   # 잠금 앞의 표지 확인을 이미 지났다
         cs.takeover(self.mdir, OTHER)
         holder.stdin.close()
         rc, out, _err = self.finish(p)
         self.assertEqual(rc, 5, out)
+        self.assertEqual(self.rows(), [])
+
+    def test_interrupt_while_opening_the_lock_stays_an_interrupt(self):
+        real = os.open
+
+        def interrupted(path, *args, **kwargs):
+            if str(path) == str(self.mdir):
+                raise KeyboardInterrupt()
+            return real(path, *args, **kwargs)
+        with mock.patch("os.open", interrupted), self.assertRaises(KeyboardInterrupt):
+            self.cli(*self.add_args("/x"))
         self.assertEqual(self.rows(), [])
 
     def test_lock_that_cannot_be_taken_is_said_and_the_write_goes_on(self):
@@ -1309,6 +1330,25 @@ class Resources(Repo):
         self.assertIn("PermissionError", out)
         self.assertEqual([r["경로"] for r in self._rows()], [str(kept)])
         self.assertEqual(list(base.iterdir()), [kept])
+
+    def test_tmp_dir_made_but_not_confirmed_keeps_its_row(self):   # 폴더가 생겼으면 줄이 그 폴더의 하나뿐인 실마리다
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        base, real = self._mdir() / "files" / "tmp", Path.mkdir
+        for n, target in enumerate((self.t, base)):   # 다른 자리로 · 제자리를 맴도는 링크로(확인이 예외를 낸다)
+            base.mkdir(parents=True)
+
+            def swapped(path, *args, **kwargs):   # 만든 바로 뒤에 다른 쪽이 그 자리를 링크로 바꾼다
+                real(path, *args, **kwargs)
+                if path.name.startswith("A1-"):
+                    base.rename(base.with_name("moved%d" % n))
+                    base.symlink_to(target)
+            with self.subTest(target=target):
+                with mock.patch.object(Path, "mkdir", swapped):
+                    rc, out = self.cli("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", "A1")
+                self.assertEqual(rc, 3, out)
+                self.assertEqual(len(self._rows()), n + 1)
+                self.assertIn(self._rows()[-1]["경로"], out)
+            base.unlink()
 
     def test_tmp_dir_row_that_cannot_be_taken_back_is_said(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
@@ -4096,6 +4136,8 @@ class EpicCleanup(Repo):
         self.assertTrue(made["a1-fix"].is_dir())
         self.assertIn(str(made["a1-fix"]), self._row_paths())
         self.assertFalse(made["a1-fixer"].exists(), "이름의 앞부분만 같은 것은 그 agent 의 것이 아니다")
+        said, = [l for l in out.splitlines() if str(made["a1-fix"]) in l]
+        self.assertIn("a1-fix ", said.replace(str(made["a1-fix"]), ""), "폴더 이름이 아니라 맞은 agent 의 이름을 댄다")
 
     def test_epic_cleanup_unknown_epic_is_zero_and_names_it(self):
         rc, out = self._epic("NOPE9")

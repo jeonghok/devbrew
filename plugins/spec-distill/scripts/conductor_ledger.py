@@ -152,6 +152,15 @@ def need_holder(root, roadmap: str, session: str) -> None:
     _need_holder_at(mpath(root, roadmap), session)
 
 
+class LedgerBusy(Fail):
+    """남이 쥔 잠금을 기다리다 그만뒀다. why 는 까닭만이다 — 글(str)에는 다시 부르라는 말이 붙는데, 다시 부르면 안 되는 명령도 있다."""
+
+    def __init__(self):
+        self.why = ("다른 명령이 기계 상태를 쓰는 중이라 %g초를 기다리고 그만뒀다 — 이 줄은 쓰지 않았다"
+                    % ledger_lock.WAIT_SECONDS)
+        super().__init__(3, self.why + ". 다시 부른다")
+
+
 def update(root, roadmap: str, session: str, change, skip: tuple = ()) -> dict:
     """표지를 쥔 세션만 쓴다. 깨진 기계 상태는 읽기에서 멈춘다(빈 상태로 덮어쓰지 않는다).
 
@@ -171,8 +180,7 @@ def update(root, roadmap: str, session: str, change, skip: tuple = ()) -> dict:
             except cs.MachineError as exc:
                 raise Fail(3, "기계 상태를 쓰지 못했다: %s" % exc)
     except ledger_lock.Busy:
-        raise Fail(3, "다른 명령이 기계 상태를 쓰는 중이라 %g초를 기다리고 그만뒀다 — 이 줄은 쓰지 않았다. 다시 부른다"
-                   % ledger_lock.WAIT_SECONDS)
+        raise LedgerBusy()
     if old_settings:
         print("[spec-distill] " + cs.OLD_REPO_SETTINGS_DROPPED)
     return data
@@ -1118,7 +1126,7 @@ def c_cleanup_epic(root, a) -> int:
     """그 에픽 몫 일회용을 한 번에 지운다. 대상은 줄마다 따로 정한다 — 막힌 대상이 다른 대상을 막지 않는다."""
     rows = load(root, a.roadmap)
     live = {r["이름"] for r in rows["살아 있는 agent"] if r["에픽"] == a.epic}
-    n = {"지움": 0, "건너뜀": 0, "못 지움": 0}
+    count = {"지움": 0, "건너뜀": 0, "못 지움": 0}
     gone: set = set()
     if not any(r["에픽"] == a.epic for r in rows["자원"]):
         print("`## 자원` 에 에픽 %s 의 줄이 없다 — 지울 것을 찾지 못했다(에픽 이름이 맞는지는 확인하지 못했다)" % a.epic)
@@ -1129,14 +1137,16 @@ def c_cleanup_epic(root, a) -> int:
         kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
         if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
             continue
-        if kind == "file" and any(path.name == n or path.name.startswith(n + "-") for n in live):   # `resource-dir` 의 이름은 `<agent 이름>-<값>`
-            status, why = "건너뜀", "살아 있는 agent 절에 그 폴더 이름의 agent 가 있다(그 agent 가 지금 도는지는 확인하지 않았다)"
+        # `resource-dir` 의 이름은 `<agent 이름>-<값>`
+        owners = [n for n in sorted(live) if path.name == n or path.name.startswith(n + "-")] if kind == "file" else []
+        if owners:
+            status, why = "건너뜀", "살아 있는 agent 절에 %s 줄이 있다(그 agent 가 지금 도는지는 확인하지 않았다)" % " · ".join(owners)
         else:
             try:
                 status, why = _cleanup_one(root, a, path)
             except Exception as exc:   # 한 대상의 뜻밖의 오류가 다른 대상과 줄 정리를 막지 않는다
                 status, why = "못 지움", "뜻밖의 오류(%s: %s)" % (type(exc).__name__, exc)
-        n[status] += 1
+        count[status] += 1
         if status == "지움":
             gone.add(path.resolve())
             print("지움 — %s" % path if not why else "지움 — %s: %s" % (why, path))
@@ -1146,8 +1156,8 @@ def c_cleanup_epic(root, a) -> int:
         if gone:
             _drop_resource_rows(root, a, gone)
     finally:
-        print("정리 — 지움 %d · 건너뜀 %d · 못 지움 %d" % (n["지움"], n["건너뜀"], n["못 지움"]))
-    return 3 if n["못 지움"] else 1 if n["건너뜀"] else 0
+        print("정리 — 지움 %d · 건너뜀 %d · 못 지움 %d" % (count["지움"], count["건너뜀"], count["못 지움"]))
+    return 3 if count["못 지움"] else 1 if count["건너뜀"] else 0
 
 
 def c_cleanup(root, a) -> int:
@@ -2324,27 +2334,39 @@ def _resource_place(root, roadmap: str, kind: str, name: str) -> Path:
     return out
 
 
-def _resource_mkdir(root, roadmap: str, out: Path, exist_ok: bool) -> None:
-    """자원 폴더를 만든다. exist_ok 가 아닌데 이미 있으면 FileExistsError 를 그대로 낸다."""
+def _resource_mkdir(out: Path, exist_ok: bool) -> None:
+    """자원 폴더를 만든다 — Fail 이면 만들지 못한 것이다. exist_ok 가 아닌데 이미 있으면 FileExistsError 를 그대로 낸다."""
     try:
         out.mkdir(parents=True, exist_ok=exist_ok)
     except OSError as exc:
         if isinstance(exc, FileExistsError) and not exist_ok:
             raise
         raise Fail(3, "자원 폴더를 만들지 못했다: %s (%s)" % (out, type(exc).__name__))
-    if disposable_kind(root, roadmap, out) != "file":
+
+
+def _confirm_made(root, roadmap: str, out: Path) -> None:
+    """만든 폴더가 `cleanup` 이 치우는 자리에 있나 — 만드는 사이에 가는 길이 링크로 바뀌었을 수 있다."""
+    try:
+        kind = disposable_kind(root, roadmap, out)
+    except Exception as exc:
+        raise Fail(3, "만든 폴더의 자리를 확인하지 못했다(%s): %s" % (_why(exc), out))
+    if kind != "file":
         raise Fail(3, "만든 폴더가 자원 폴더 자리가 아니다: %s" % out)
 
 
 def resource_dir(root, roadmap: str, kind: str, name: str) -> Path:
     """기계 상태 자원 폴더 `<기계 상태 폴더>/files/<종류>/<이름>` 을 만들고 그 경로를 낸다 — `cleanup` 이 확인 없이 치우는 자리."""
     out = _resource_place(root, roadmap, kind, name)
-    _resource_mkdir(root, roadmap, out, exist_ok=True)
+    _resource_mkdir(out, exist_ok=True)
+    _confirm_made(root, roadmap, out)
     return out
 
 
 def _why(exc: Exception) -> str:
-    text = str(exc) if isinstance(exc, (Fail, cs.MachineError)) else "%s: %s" % (type(exc).__name__, exc)
+    if isinstance(exc, LedgerBusy):
+        text = exc.why
+    else:
+        text = str(exc) if isinstance(exc, (Fail, cs.MachineError)) else "%s: %s" % (type(exc).__name__, exc)
     return " ".join(text.splitlines())
 
 
@@ -2380,14 +2402,15 @@ def _unrecord_tmp(root, a, path: Path) -> None:
 
 
 def _new_tmp_dir(root, a) -> Path:
-    """부를 때마다 새 임시 폴더 `<이름>-<겹치지 않는 값>`. 먼저 적고 만든다 — 사이에 끊기면 없는 폴더의 줄만 남는다."""
+    """부를 때마다 새 임시 폴더 `<이름>-<겹치지 않는 값>`. 먼저 적고 만든다 — 사이에 끊기면 없는 폴더의 줄만 남는다.
+    적은 줄은 폴더를 만들지 못했을 때만 도로 뺀다 — 폴더가 생겼으면 그 줄이 폴더를 찾을 실마리다."""
     _resource_name(a.name)
     for _draw in range(TMP_DRAWS):
         out = _resource_place(root, a.roadmap, "tmp", "%s-%s" % (a.name, secrets.token_hex(8)))
         unrecorded = _record_tmp(root, a, out)
         try:
-            _resource_mkdir(root, a.roadmap, out, exist_ok=False)
-        except BaseException as exc:
+            _resource_mkdir(out, exist_ok=False)
+        except (FileExistsError, Fail) as exc:
             if unrecorded is None:
                 _unrecord_tmp(root, a, out)
             if isinstance(exc, FileExistsError):
@@ -2395,6 +2418,7 @@ def _new_tmp_dir(root, a) -> Path:
             raise
         if unrecorded is not None:
             print("[spec-distill] 임시 폴더를 `## 자원` 에 적지 못했다 — %s: %s" % (unrecorded, out), file=sys.stderr)
+        _confirm_made(root, a.roadmap, out)
         return out
     raise Fail(3, "자원 폴더를 만들지 못했다 — 새 이름 %d개가 모두 이미 있었다: %s" % (TMP_DRAWS, a.name))
 

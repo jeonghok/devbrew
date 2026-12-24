@@ -41,7 +41,8 @@ def _take(directory) -> Optional[int]:
         print("[spec-distill] 장부 잠금을 걸지 못해 잠금 없이 간다 — %s: %s" % (type(exc).__name__, directory),
               file=sys.stderr)
     except BaseException:
-        os.close(fd)   # 여기까지 왔으면 fd 는 열렸다
+        if fd is not None:   # 폴더를 열다가 끊겼으면 닫을 것이 없다
+            os.close(fd)
         raise
     if fd is not None:
         os.close(fd)
