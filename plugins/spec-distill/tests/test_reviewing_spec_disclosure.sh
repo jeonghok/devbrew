@@ -38,12 +38,12 @@ if [[ -z "$KS" ]]; then
   no "kill switch 창이 비었다 — 구조 앵커 파손 (조용한 통과 금지)"
 else
   ok "kill switch 창 추출 ($(printf '%s\n' "$KS" | wc -l | tr -d ' ')줄, fence 밖)"
-  printf '%s' "$KS" | grep -qF 'DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1' \
+  grep -qF 'DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1' <<< "$KS" \
     && ok "codex-only kill switch 가 이 skill 표면에 공시된다" \
     || no "codex-only kill switch 공시 소실 — 사용자가 끌 수 있다는 사실을 알 경로가 없다 (P21)"
   # 「언제 읽는가」까지 적혀야 공시가 행동을 바꾼다 — 캐시된 값으로 게이트하면
   # 세션 중 끈 사용자의 opt-out 이 그 세션 내내 무시된다.
-  printf '%s' "$KS" | grep -qF '캐시하지 않' \
+  grep -qF '캐시하지 않' <<< "$KS" \
     && ok "스위치를 dispatch 직전에 확인하고 캐시하지 않는다는 계약이 적혀 있다" \
     || no "스위치 확인 시점 계약(캐시 금지)이 사라졌다"
 fi
@@ -55,12 +55,12 @@ if [[ -z "$DG" ]]; then
 else
   ok "degrade 채널 절 추출 ($(printf '%s\n' "$DG" | wc -l | tr -d ' ')줄)"
   for ch in 'advisory[]' 'blocks' 'gate --render'; do
-    printf '%s' "$DG" | grep -qF "$ch" \
+    grep -qF "$ch" <<< "$DG" \
       && ok "degrade 채널 '$ch' 를 이름으로 댄다" \
       || no "degrade 채널 '$ch' 가 절에서 사라졌다"
   done
   # 「codex 가 없었다」가 실제로 그 채널을 타는지 — 모델 다양성 손실은 공시 대상이다.
-  printf '%s' "$DG" | grep -qF 'codex 부재' \
+  grep -qF 'codex 부재' <<< "$DG" \
     && ok "codex 부재가 degrade 사유로 그 채널에 실린다고 적혀 있다" \
     || no "codex 부재가 degrade 채널에 실린다는 서술이 없다 — 모델 다양성 손실이 조용해진다"
 fi
