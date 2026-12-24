@@ -308,7 +308,11 @@ elif [[ -d "$STATE_DIR" ]]; then
   if [[ "$CODEX_CLOSE_RC" -ne 0 ]]; then
     # 표준 출력만 옮긴다 — 표준 오류에는 레포가 심었을 수 있는 글이 섞이고, 이 줄은 Claude 가 읽는다
     CODEX_CLOSE_OUT=${CODEX_CLOSE_OUT:-판결 없이 끝났다(rc=${CODEX_CLOSE_RC})}
-    echo "[quality-gates] 앞 실행의 codex 를 닫지 못해 '$STATE_DIR/codex' 를 남겼다 — ${CODEX_CLOSE_OUT//$'\n'/ · } · 까닭은 이 명령이 보인다: python3 '$SCRIPT_DIR/codex_review.py' close --now --run-dir '$STATE_DIR/codex'" >&2
+    # 상대 경로로 알리면 다른 폴더에서 돌렸을 때 없는 폴더라 「닫았다」 로 나온다
+    CODEX_CLOSE_CMD=$(python3 -I -X utf8 -c 'import shlex, sys
+print("( cd %s && python3 %s close --now --run-dir %s )" % tuple(map(shlex.quote, sys.argv[1:])))' \
+      "$PWD" "$SCRIPT_DIR/codex_review.py" "$PWD/$STATE_DIR/codex")
+    echo "[quality-gates] 앞 실행의 codex 를 닫지 못해 '$STATE_DIR/codex' 를 남겼다 — ${CODEX_CLOSE_OUT//$'\n'/ · } · 까닭은 이 명령이 보인다: ${CODEX_CLOSE_CMD}" >&2
     find "./.claude/quality-gates/${SESSION_ID:?}" -mindepth 1 -maxdepth 1 ! -name codex -exec rm -rf -- {} +
   else
     rm -rf -- "./.claude/quality-gates/${SESSION_ID:?}"

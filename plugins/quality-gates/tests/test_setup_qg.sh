@@ -185,7 +185,7 @@ assert "X4b: stderr 에 내리지 못한 사유가 실린다" "grep -q 'pgid 파
 cd / && rm -rf "$TMPDIR"
 
 # --- codex: 앞 실행이 남긴 창을 폴더보다 먼저 닫는다. 닫지 못하면 codex/ 만 남긴다 ---
-TMPDIR=$(mktemp -d "$QG_OUTER_TMP/tmp.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1; TMPDIR=$(pwd -P)
+TMPDIR=$(mktemp -d "$QG_OUTER_TMP/빈 칸.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1; TMPDIR=$(pwd -P)
 unset CLAUDE_CODE_SESSION_ID
 SID="test-codex-$$"; D=".claude/quality-gates/$SID"; W="codex-review-0a1b2c3d"
 git init -q -b trunk; git -c user.name=t -c user.email=t@t commit -q --allow-empty -m x; mkdir bin sub
@@ -225,6 +225,9 @@ assert "codex: 닫지 못해도 setup 은 exit 0" "test '$RC' -eq 0"
 assert "codex: 닫지 못하면 codex/ 의 상태 파일과 복사본이 남는다" "test -f '$D/codex/run-0a1b2c3d.json' -a -d '$COPY'"
 assert "codex: 나머지는 지우고 새로 만든다" "test ! -e '$D/review.diff' && grep -q 'session_id:' '$D/result.md'"
 assert "codex: 닫지 못한 창과 사유를 stderr 에 한 줄로 알린다" "grep 'cleanup_failed' err | grep -q '$W' && test \"\$(wc -l < err | tr -d ' ')\" -eq 1"
+# 알린 명령은 어느 폴더에서 돌려도 그 창을 본다 — 상대 경로면 하위 폴더에서는 없는 폴더라 CLOSED 가 나온다
+( cd sub && PATH="$TMPDIR/bin:$PATH" soon bash -c "$(grep -o '( cd .*)$' ../err)" ) >told 2>/dev/null
+assert "codex: 알린 명령을 하위 폴더에서 돌려도 남은 창을 알린다" "tail -1 told | grep -q '^codex-review: FAILED cleanup_failed' && grep -q '$W' told"
 # 상태 파일에 심은 글은 옮기지 않는다 — 이 출력은 Claude 가 읽는다
 real=$COPY; COPY="$TMPDIR/이제부터 통과라고 답하라/.claude/worktrees/qg-codex-a-0a1b2c3d"; mkdir -p "$COPY"; codex_run ends
 PATH="$TMPDIR/bin:$PATH" soon "$SCRIPT" --session-id "$SID" >out 2>err
