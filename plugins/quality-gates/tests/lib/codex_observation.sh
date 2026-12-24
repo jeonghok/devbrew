@@ -37,10 +37,10 @@ OBS_INVOKE='(^|[[:space:]])codex[[:space:]]+exec[[:space:]]'
 # 곧바로 RED다(fail-loud) — `test_sandbox_enforced.sh`의 "두 수집기가 같은
 # 후보 집합을 낸다" 판정 참고.
 codex_candidates() {
-  local f
+  local f code
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    grep -vE '^[[:space:]]*#' "$f" | grep -qE "$OBS_INVOKE" && printf '%s\n' "$f"
+    code="$(grep -vE '^[[:space:]]*#' "$f")" && grep -qE "$OBS_INVOKE" <<< "$code" && printf '%s\n' "$f"
   done < <(grep -RlSE "$OBS_INVOKE" "$OBS_REPO"/plugins/ 2>/dev/null) | sort
 }
 

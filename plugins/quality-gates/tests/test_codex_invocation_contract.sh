@@ -71,7 +71,7 @@ if [ "$known_rc" -eq 0 ]; then
   missing_known=0
   while IFS= read -r k; do
     [ -n "$k" ] || continue
-    if ! printf '%s\n' "$scanned_names" | grep -qxF "$k"; then
+    if ! grep -qxF "$k" <<< "$scanned_names"; then
       missing_known=$((missing_known + 1))
       no "obs_invoke 표의 '$k'가 스캔 결과에 없다 — 후보가 조용히 빠졌다(치환 포함)"
     fi
@@ -111,21 +111,21 @@ while IFS= read -r cand; do
   d="$cap/call-0"
   argv="$(obs_argv "$d")"
 
-  printf '%s\n' "$argv" | grep -qx -- '-' \
+  grep -qx -- '-' <<< "$argv" \
     && ok "$name: argv에 \`-\` (stdin 규약)" \
     || no "$name: argv에 \`-\`가 없다 — 프롬프트가 stdin으로 가지 않는다"
 
-  printf '%s\n' "$argv" | grep -qx -- '--json' \
+  grep -qx -- '--json' <<< "$argv" \
     && ok "$name: --json 파싱 계약" || no "$name: --json 부재"
 
-  if printf '%s\n' "$argv" | grep -qx -- '-s' \
+  if grep -qx -- '-s' <<< "$argv" \
      && [ "$(printf '%s\n' "$argv" | grep -A1 -x -- '-s' | tail -1)" = "read-only" ]; then
     ok "$name: -s read-only 샌드박스 (invocation 실측 — 주석은 실행되지 않는다)"
   else
     no "$name: -s read-only가 실제 invocation에 없다"
   fi
 
-  printf '%s\n' "$argv" | grep -qx -- '-C' \
+  grep -qx -- '-C' <<< "$argv" \
     && ok "$name: -C 작업디렉토리 핀" || no "$name: -C 부재"
 
   # 프롬프트 바이트가 argv를 지나는가. **부분 문자열 포함**으로 판정한다 —

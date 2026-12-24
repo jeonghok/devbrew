@@ -173,7 +173,7 @@ FIN="$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing.m
 assert_grep "$(cat "$FIN")" '^### Step B — proceed 게이트' \
   "양의 짝 — finishing.md 에 Step B 절이 실재한다 (아래 창 단언이 절 삭제로 헛통과하지 않는다)"
 FIN_STEPB="$(awk '/^```/{c=!c} !c && /^### Step B/{f=1; next} f && !c && /^(#|##|###) /{f=0} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
-assert_contains "$FIN_STEPB" 'header: "다음 단계"' \
+assert_contains "$FIN_STEPB" '갈래는 「확정하고 이어서 brainstorming」' \
   "Step B 창이 B-0 bash 펜스의 # 주석 줄을 넘어 B-2 게이트 질문까지 닿는다 (fence-aware — 아래 단언이 짧은 창에서 헛돌지 않는다)"
 FIN_SRC='마지막 요약의 `approval_label` · `round_reviewed` · `unreviewed_reason` 을 그대로 싣고'
 assert_contains "$FIN_STEPB" "$FIN_SRC" \
@@ -236,7 +236,7 @@ n_lit="$(printf '%s\n' "$DERIVED" | sed -n 's/^SRC_LIT //p')"
   && ok "사유 도출이 두 경로를 다 탔다 — 「미검증」 함수 결과 ${n_call} · 대입식 리터럴 ${n_lit} (vacuous 아님)" \
   || no "사유 도출이 비었다 — 함수 결과 '${n_call}' · 리터럴 '${n_lit}' (도출기가 코드 구조를 못 따라갔다)"
 for k in $(printf '%s' "$FIN_SRC" | grep -oE '`[a-z_]+`' | tr -d '`'); do
-  printf '%s\n' "$DERIVED" | grep -qx "KEY $k" \
+  grep -qx "KEY $k" <<< "$DERIVED" \
     && ok "finishing Step B 출처 문장의 \`$k\` 가 엔진 gate_summary 의 키다 (코드에서 도출)" \
     || no "finishing Step B 출처 문장의 \`$k\` 가 엔진 gate_summary 의 키가 아니다 — 이름이 갈렸다"
 done
@@ -255,7 +255,7 @@ done
 # 규칙이 가리키는 호출) 둘이다.
 JSON_NAMES="$(grep -oE '[A-Za-z0-9_-]+\.json' "$REF" | LC_ALL=C sort -u)"
 n_json="$(printf '%s\n' "$JSON_NAMES" | grep -c . || true)"
-{ [ "${n_json:-0}" -ge 2 ] && printf '%s\n' "$JSON_NAMES" | grep -qx 'prep.json' && printf '%s\n' "$JSON_NAMES" | grep -qx 'fin.json'; } \
+{ [ "${n_json:-0}" -ge 2 ] && grep -qx 'prep.json' <<< "$JSON_NAMES" && grep -qx 'fin.json' <<< "$JSON_NAMES"; } \
   && ok "산출자: 절차서에서 \`*.json\` 이름 ${n_json}개를 도출했다 (하한 2 · 카나리아 prep.json · fin.json — 아래 ∀ 가 공허하지 않다)" \
   || no "산출자: \`*.json\` 이름 도출이 깨졌다 (${n_json:-0}개) — 아래 ∀ 가 공허하다"
 for j in $JSON_NAMES; do

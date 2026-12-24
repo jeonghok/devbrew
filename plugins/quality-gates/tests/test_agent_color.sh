@@ -14,7 +14,7 @@ for f in plugins/quality-gates/agents/*.md; do
     continue
   fi
   val=$(grep '^color:' "$f" | awk '{print $2}')
-  if ! echo "$val" | grep -qE "^($ALLOWED)$"; then
+  if ! grep -qE "^($ALLOWED)$" <<< "$val"; then
     echo "FAIL AC55: $f color='$val' not in 8-color enum"
     fail=1
   fi
