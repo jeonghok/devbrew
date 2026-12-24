@@ -111,8 +111,12 @@ def confirm(L, root, a) -> int:
     line = confirm_line(a.giver, rel, a.item, a.basis)
     if (a.giver, handoff_key(a.giver, rel, a.item)) not in confirmed_keys(line):
         raise L.Fail(2, "넘김 확인 줄로 읽히지 않는다 — --basis 는 비지 않은 글이어야 한다: %s" % line)
-    _receiver(L, giver_path, text, a.item)
-    return _write(L, path, line, lambda l: l == line)
+    cell = _receiver(L, giver_path, text, a.item)
+    rc = _write(L, path, line, lambda l: l == line)
+    # 칸이 달라도 막지 않는다 — 이 사본의 칸이 기본 브랜치보다 낡았을 수 있고, 확인 줄의 키는 칸과 상관없다
+    print("표의 받는 곳 칸: %s. --giver 가 이 표의 에픽인지, --spec 이 받는 에픽의 설계문서인지는 확인하지 않았다 — "
+          "커밋한 뒤 상태 계산에서 이 행이 「확인됨」 인지 본다" % cell)
+    return rc
 
 
 BLOCKING = ("받는 곳 없음", "새 에픽 기다림", "열림", "처리됨")   # 끝내기를 막는 상태

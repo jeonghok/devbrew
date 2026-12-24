@@ -156,11 +156,15 @@ assert_contains "$AUTH_STEP" '다른 순서가 맞으면 이유를 적는다' "�
 for gone in '해당 단계에 진입할 때만 로드' '선행 일괄 로드는 progressive disclosure 위반' '이 단계에서 필요한 유일한 것'; do
   assert_not_contains "$AUTH" "$gone" "가이드에 「${gone}」 없음"
 done
-assert_contains "$AUTH" '`agents/`, `references/`, `scripts/`, `skills/`를 shipping' "가이드의 qg 폴더 목록이 지금 폴더다"
-assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 에 없는 hook 을 말하던 구가 없다"
+assert_contains "$AUTH" '`agents/`, `hooks/`, `references/`, `scripts/`, `skills/`를 shipping' "가이드의 qg 폴더 목록이 지금 폴더다"
+assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 를 hook 이 든 리뷰 파이프라인으로 말하던 옛 구가 없다"
 fi
 
 assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "옛 kill switch 글머리가 없다"
+
+assert_contains "$(cat "$CLAUDE_MD")" 'skill 은 도중에 압축돼도 끝까지 간다' "원칙: skill 은 압축돼도 끝까지 간다"
+assert_contains "$(grep -F 'skill 은 도중에 압축돼도 끝까지 간다' "$CLAUDE_MD")" '(docs/plugin-authoring.md)' "그 원칙 줄이 가이드를 가리킨다"
+assert_contains "$(cat "$AUTHORING")" '## skill 의 크기와 압축' "원칙이 가리키는 절이 가이드에 있다"
 
 AUTH6="$(cat "$AUTHORING")"
 TREE6="$(awk '/^```$/{n++; next} n==1' "$AUTHORING")"
@@ -192,8 +196,8 @@ assert_contains "$(cat "$CC")" '이 레포는 자동 릴리스 도구를 쓰지 
 n_entry="$(find plugins/*/scripts -name entry_preflight.py -type l | grep -c .)"
 case "$n_entry" in 3) w=세 ;; 4) w=네 ;; 5) w=다섯 ;; *) w="?" ;; esac
 assert_contains "$(grep -F '`entry/`' shared/README.md)" "${w} 플러그인에 심볼릭 링크" "shared/README entry 수가 실제 링크 수(${n_entry})와 같다"
-assert_eq "$(grep -rl --exclude-dir=tests 'copy-of: shared/python/devbrew-python.sh' plugins | grep -c .)" "1" "python 사본은 하나다(실측)"
-assert_contains "$(grep -F '`python/`' shared/README.md)" '`project-init` 에 **물리 사본**으로 배포된다' "shared/README python 줄"
+assert_eq "$(grep -rl --exclude-dir=tests 'copy-of: shared/python/devbrew-python.sh' plugins | grep -c .)" "3" "python 사본은 셋이다(실측)"
+assert_contains "$(grep -F '`python/`' shared/README.md)" '세 플러그인에 **물리 사본**으로 배포된다' "shared/README python 줄"
 assert_contains "$(cat shared/README.md)" '플러그인이 심볼릭 링크로 싣는 파일의 내용은 설치할 때 설치본에 들어간다' "폴더와 링크 내용의 구분"
 assert_contains "$(cat shared/README.md)" '판을 올리는지는 `CLAUDE.md` 의 판 올림 규칙을 따른다' "판 올림 안내"
 # 두 문서가 가리키는 판 올림 규칙이 CLAUDE.md 에 실재한다

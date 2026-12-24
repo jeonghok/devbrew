@@ -296,6 +296,27 @@ class HandoffConfirm(Docs):
                          % M.handoff_key("E1", "docs/s.md", "넘길 일"))
         self.assertEqual(self.spec.read_text(encoding="utf-8"), SPEC)
 
+    def test_output_shows_the_receiver_cell_and_what_was_not_checked(self):   # 0 은 줄을 적었다는 뜻일 뿐이다 — 칸이 달라도 막지 않는다
+        for item, cell in (("넘길 일", "E2"), ("항목 하나", "버림")):
+            for _again in range(2):   # 이미 있어 쓰지 않을 때도 같다
+                with self.subTest(item):
+                    rc, out = self.confirm(item=item)
+                    self.assertEqual(rc, 0, out)
+                    last = out.strip().splitlines()[-1]
+                    for word in (cell, "--giver", "--spec", "확인됨"):
+                        self.assertIn(word, last)
+
+    def test_same_text_twice_in_the_giver_table_is_refused(self):   # 적어도 어느 행에도 붙지 않아 「처리됨」 이 풀리지 않는다
+        self.spec.write_text(SPEC.replace("| 넘길 일 | 이유 | E2 |\n", "| 넘길 일 | 이유 | E2 |\n| 넘길 일 | 둘째 | E3 |\n"), encoding="utf-8")
+        self.assertIn("항목 글", self.refused(1, self.confirm(), path=self.recv, text=self.RECEIVED))
+
+    def test_giver_document_of_another_checkout_is_refused(self):
+        TCL.sh(self.w, "add", "docs")
+        TCL.sh(self.w, "commit", "-qm", "docs")
+        TCL.sh(self.w, "worktree", "add", "-q", "-b", "feature/a1", str(self.w / "wt"))
+        got = self.confirm(giver_spec=self.w / "wt/docs/s.md")
+        self.assertIn("--root", self.refused(2, got, path=self.recv, text=self.RECEIVED))
+
     def test_refused(self):
         _intent, design = TCL.team_tree(self)
         design.write_text(SPEC, encoding="utf-8")

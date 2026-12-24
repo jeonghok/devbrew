@@ -43,7 +43,9 @@ def full_review(target: str = "pr12", order: int = 1) -> F.Review:
               F.Ask(kind="두 번까지", text="세 번째로 돌려보낼까")],
         answers=[F.Answer(id="q-new", kind="담당자가 옮긴 질문", answer="필요하다", at="2026-11-26 12:00",
                           answer_text="직접 쓴 답\n여러 줄", question="이 기능이 정말 필요한가\n둘째 줄"),
-                 F.Answer(id="", kind="두 번까지", answer="한 번 더 돌려보낸다", at="2026-11-26 12:10")],
+                 F.Answer(id="", kind="두 번까지", answer="한 번 더 돌려보낸다", at="2026-11-26 12:10"),
+                 F.Answer(id="q-urgent", kind="급한 배포", answer="고친 뒤 간다", at="2026-11-26 12:20",
+                          answer_text="장애라 지금 내보내야 해\n## 둘째 줄", question="남길 수 있는 막는 지적 1개")],
         stop_rule="두 번 뒤에도 남는 지적은\nPR 본문에 적고 넘긴다")
 
 
@@ -78,7 +80,7 @@ class TestQgReviewFile(unittest.TestCase):
         self.assertEqual(lines.count("- 되돌린 커밋:"), 3)   # 되돌리지 않은 지적은 빈 칸
         at = lines.index("- 질문 글:")
         self.assertEqual(lines[at + 1:at + 3], ["  이 기능이 정말 필요한가", "  둘째 줄"])
-        self.assertEqual(lines.count("- 질문 글:"), 2)        # 질문 글이 없는 답도 빈 칸
+        self.assertEqual(lines.count("- 질문 글:"), 3)        # 질문 글이 없는 답도 빈 칸
         # 빈 칸 · 빈 목록도 읽고 쓴 그대로다
         bare = simple("pr12", 1)
         F.write_review(self.path, bare)

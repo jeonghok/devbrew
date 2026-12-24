@@ -113,8 +113,12 @@ class Acs(unittest.TestCase):
         r = cbc.check_impl(spec_with(rows, record=line), "AC1: 구현됨 — x", epic_ids={"E1", "E2"}, spec_rel="docs/s.md")
         self.assertEqual(r["no_receiver"], ["다"])
 
+    def test_unreadable_roadmap_leaves_only_the_empty_receiver(self):   # 로드맵 형식을 모른다 — 버림 · 새 에픽도 단정하지 않는다
+        r = cbc.check_impl(spec_with(ROWS), "AC1: 구현됨 — x", receiver_problem="로드맵을 못 읽었다")
+        self.assertEqual((r["no_receiver"], r["receiver_unknown"]), (["다"], ["로드맵을 못 읽었다"]))
+
     def test_unreadable_record_is_not_a_missing_answer(self):   # 답 줄이 있는지 모르는 버림 행은 받는 곳 없음이 아니라 검사 불가다
-        spec = spec_with([("나", "버림"), ("다", "E9")], record="- 메모\n\n## 지휘 기록\n\n- 메모")
+        spec = spec_with([("나", "버림"), ("다", "E9"), ("바", "새 에픽")], record="- 메모\n\n## 지휘 기록\n\n- 메모")
         r = cbc.check_impl(spec, "AC1: 구현됨 — x", epic_ids={"E1"}, spec_rel="docs/s.md")
         self.assertEqual(r["no_receiver"], ["다"])
         self.assertEqual(len(r["receiver_unknown"]), 1)
