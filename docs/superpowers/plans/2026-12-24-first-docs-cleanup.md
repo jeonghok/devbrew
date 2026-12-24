@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- PR #525 가 `origin/main` 에 들어온 뒤에만 시작한다. Task 7 · Task 8 은 #524 와 #527 이 모두 들어온 뒤에만 한다.
+- PR #525 가 `origin/main` 에 들어온 뒤에만 시작한다. Task 7 · Task 8 은 #524 와 #527 이 모두 들어온 뒤에만 한다. Task 4 의 `docs/plugin-authoring.md` 몫과 Task 6 은 같은 파일을 고치는 #536 이 들어온 뒤에만 한다.
 - 규칙의 뜻은 설계 「설계」 절에 적힌 것만 바꾼다. `tools:` 로 쓰기 권한을 막는다는 설명은 남긴다.
 - project-init 을 말하는 줄은 고치지 않는다(E3). `shared/tests/assert.sh` 는 E5, `shared/tests/test_writer_trust_notice.sh` 와 그것이 무는 README 두 줄은 E9 몫이다.
 - `plugin.json` 의 판과 `CHANGELOG.md` 를 고치지 않는다. 설치본이 바뀌지 않는다.
@@ -48,7 +48,7 @@
 | `shared/tests/test_charter_citations.sh` | 8 | AC9 |
 | `docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md` | 9 | AC10 |
 
-기본은 PR 하나다. Task 6 까지 끝났는데 #524 나 #527 이 열려 있으면 Task 7 · 8 을 둘째 브랜치 `feature/stale-first-docs-tests` 로 옮긴다. 그 브랜치는 첫 PR 과 두 PR 이 모두 머지된 뒤 `origin/main` 에서 만들고 Task 9 를 거기서 한 번 더 한다.
+기본은 PR 하나다. 나머지가 끝났는데 #524 나 #527 이 열려 있으면 Task 7 · 8 을, #536 이 열려 있으면 Task 4 의 `docs/plugin-authoring.md` 몫과 Task 6 을 둘째 브랜치 `feature/stale-first-docs-tests` 로 옮긴다. 그 브랜치는 첫 PR 과 기다리던 PR 이 모두 머지된 뒤 `origin/main` 에서 만들고 Task 9 를 거기서 한 번 더 한다.
 
 ## 설계에 없던 결정
 
@@ -123,7 +123,7 @@ for line in pathlib.Path(plan).read_text(encoding="utf-8").split("\n"):
 sys.exit(bool(bad))
 ```
 
-Expected: 모든 줄의 수가 1 이고 rc 0. Task 7 · Task 8 의 줄은 #524 · #527 뒤에 다시 본다. 1 이 아닌 줄이 있으면 그 파일의 지금 글을 읽고, 같은 문장이 말만 바뀌었으면 무엇이 달라졌는지 보고하고 멈춘다.
+Expected: 모든 줄의 수가 1 이고 rc 0. Task 7 · Task 8 의 줄은 #524 · #527 뒤에, Task 4 의 `docs/plugin-authoring.md` 와 Task 6 의 줄은 #536 뒤에 다시 본다. 1 이 아닌 줄이 있으면 그 파일의 지금 글을 읽고, 같은 문장이 말만 바뀌었으면 무엇이 달라졌는지 보고하고 멈춘다.
 
 - [ ] **Step 4: 설계가 근거로 든 사실이 그대로인지 본다**
 
@@ -1022,14 +1022,27 @@ Expected: 「그 경로가 리포에 없다」 한 줄로 실패한다. 클론�
   - 문서의 사실을 실제 파일과 견줘 달라는 말. 이 PR 의 대부분은 테스트가 뜻을 재지 않는 글이다.
   - AC10 은 Step 5 전이라 「미룸 — 이 과제의 Step 5」 로 나올 수 있다. Step 5 뒤에 그 줄을 고친다.
 
-- [ ] **Step 3: 미룬 것을 적고 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 둘로 나눴으면 Task 7 · 8 을 「둘째 PR `feature/stale-first-docs-tests`」 로 올린다. 그 뒤 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md $W/ac-report.md` 를 돌리고 경고를 사용자에게 보인다.
+- [ ] **Step 3: 미룬 것을 적고 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 둘로 나눴으면 옮긴 과제(Task 7 · 8, Task 4 의 `docs/plugin-authoring.md` 몫 · Task 6)를 「둘째 PR `feature/stale-first-docs-tests`」 로 올린다. 그 뒤 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md $W/ac-report.md` 를 돌리고 경고를 사용자에게 보인다.
 
 - [ ] **Step 4: PR 을 만든다** — 제목 `docs: 첫 문서와 레포 규칙을 지금 사실에 맞춘다`. 본문은 한국어로 쓰고 설계의 「테스트할 자리」 표와, Task 8 을 했으면 승인받은 표를 그대로 싣는다. 머지와 이슈 처분은 하지 않는다.
 
-- [ ] **Step 5: 처분표를 채운다(AC10)** — 「어디서」 칸의 `#525 뒤` 를 `PR #<번호>` 로, Task 7 · 8 을 이 PR 에서 했으면 `#524 · #527 뒤` 도 같게 바꾼다. 구현하다 처리나 자리가 달라진 행은 그 행을 고친다. `docs/removed-tests.md` 의 `PR #<번호>` 도 채운다.
+- [ ] **Step 5: 처분표를 채운다(AC10)** — 「어디서」 칸의 `#525 뒤` 를 `PR #<번호>` 로, Task 7 · 8 을 이 PR 에서 했으면 `#524 · #527 뒤` 도, Task 4 의 `docs/plugin-authoring.md` 몫과 Task 6 을 했으면 `#536 뒤` 도 같게 바꾼다. 구현하다 처리나 자리가 달라진 행은 그 행을 고친다. `docs/removed-tests.md` 의 `PR #<번호>` 도 채운다.
 
-Run: `grep -nE '#52[457][^|]*뒤 \|$' docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md; grep -n 'PR #<번호>' docs/removed-tests.md`
-Expected: 빈 출력. 둘로 나눴으면 `#524 · #527 뒤` 행만 남고, 둘째 PR 에서 비운다.
+Run:
+
+```bash
+R=docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md
+echo "끝난 자리가 없는 행:"
+grep -nE '^\| (새|[0-9]+)-' $R | grep -vE '\| (PR #[0-9]+( · PR #[0-9]+)*|닫음|넘김) \|$'
+echo "그 가운데 첫 PR 에 남아도 되는 꼴이 아닌 행:"
+grep -nE '^\| (새|[0-9]+)-' $R | grep -vE '\| (PR #[0-9]+( · PR #[0-9]+)*|닫음|넘김) \|$' | grep -vE ' (#524 · #527|#536) 뒤 \|$'
+echo "받는 에픽이 없는 넘김 행:"
+grep -nE '\| 넘김 \|$' $R | grep -vE '다른 에픽으로 — [^|]*E[0-9]'
+echo "번호를 안 채운 기록:"
+grep -nE '^- 20.*PR #<번호>' docs/removed-tests.md
+```
+
+Expected: PR 하나로 끝냈으면 네 제목 아래가 모두 비어 있다. 둘로 나눴으면 첫 PR 에서는 첫 제목 아래에만 미룬 행이 남는다 — `#536 뒤` 여섯과 `#524 · #527 뒤` 일곱, 모두 13 행이다. 둘째 PR 에서는 네 제목 아래가 모두 비어야 한다.
 
 `git commit -m "docs(roadmap): 첫 문서 처분표에 끝난 PR 을 적는다" -- docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md docs/removed-tests.md` 뒤 push 한다.
 

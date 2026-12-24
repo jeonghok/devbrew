@@ -156,9 +156,9 @@ next_phase: superpowers:writing-plans
 - **받는 것** — E1 의 판 적는 순서와 그 PR 이 고친 `CLAUDE.md` · 커밋 규칙 · PR 절차. E8 이 넘긴 앞선 결정 셋(「원칙 번호」)과 규칙 하나.
 - **넘기는 것**
   - E3 — project-init 을 말하는 줄 전부: README 의 표와 Python 절, 저술 가이드의 본보기, PR 절차의 「이 플러그인의 hook」 문단, `shared/README.md` 의 「세 플러그인」 과 그 수를 확인하는 단언.
-  - E6 — spec-distill README 의 「Law 1」 줄에서 번호를 걷어도 된다. 사실 문장을 찾는 테스트가 번호에 기대지 않는다.
+  - E6 — spec-distill README 의 「Law 1」 줄에서 번호를 걷는 일. 첫 PR(#539)은 `test_governance_no_capability_caps.sh` 를 고치지 않았고, 지금 번호를 걷으면 이 테스트가 실패한다. 둘째 PR 이 이 테스트를 번호에 기대지 않게 고쳐 머지된 뒤에만 걷는다(`## 미룸`).
   - E5 — `shared/tests/assert.sh` 의 머리가 `.gitignore` 의 `lib/` 규칙과 예외 줄을 줄 번호로 든다. 이 PR 이 그 규칙을 바꾸면 틀린 말이 된다. E5 의 둘째 PR 이 같은 머리를 고치므로(23-RC15) 거기서 함께 고친다. 그 PR 이 먼저 머지되면 이 PR 이 고친다.
-  - E9 — 처분표. 그리고 `test_governance_no_capability_caps.sh` 가 번호에 기대던 곳은 이 PR 이 풀었다는 사실. `shared/tests/test_writer_trust_notice.sh` 가 글자 그대로 요구하는 README 「한계」 의 두 줄(P21 · P14)은 E9 에 남는다.
+  - E9 — 처분표. 그리고 `test_governance_no_capability_caps.sh` 가 번호에 기대는 곳은 첫 PR 에 남아 있고 둘째 PR 이 푼다는 사실. `shared/tests/test_writer_trust_notice.sh` 가 글자 그대로 요구하는 README 「한계」 의 두 줄(P21 · P14)은 E9 에 남는다.
 - **같은 상태를 읽는 곳** — 저술 가이드와 `docs/testing.md` 는 플러그인을 고치는 모든 세션이 읽는다. 커밋 규칙은 project-init 훅의 안내가 가리킨다.
 - **되돌아오는 길** — 고치기 직전 확인에서 표와 다르면 표를 고친다. 다른 에픽이 맡은 파일을 고쳐야 하면 리더에게 알린다.
 

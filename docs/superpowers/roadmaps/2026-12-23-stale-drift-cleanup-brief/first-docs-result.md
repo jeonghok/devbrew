@@ -24,7 +24,7 @@
 | 02-RC15 | PR 본문 틀에 docs/testing.md 가 요구하는 것(테스트할 자리 표 · 평가 요약 줄 · 승인받은 삭제 표)이 없음 | docs/git-workflow/pr-process.md:5–12 · 22–28 | 고침 — 틀 아래 한 줄: 「테스트를 더하거나 고치거나 지웠으면 docs/testing.md 가 요구하는 표와 줄을 싣는다」 | PR #539 |
 | 02-RC14 · 01-RC11 | 「이 플러그인의 hook」 이 무엇인지 알 수 없고, CI 통과를 권하지만 `.github/` 가 없음 | docs/git-workflow/pr-process.md:61 · 66(#525 뒤 83 · 88) | 고침 — E2 는 CI 줄만 뺌. L61 은 project-init 이야기라 E3 몫 | PR #539 |
 | 02-RC16 · 03-RC6 · 31-RC18 | main 에서 멈출 때 worktree 로 시작하는 길이 없음(틀에는 있음). L39 가 가리키는 force-push 금지 문장도 이 문서에 없음 | docs/git-workflow/branch-strategy.md:89 · 39 | 고침 — L89 를 「브랜치를 먼저 생성하거나 worktree 를 만든다(위)」 로. L39 는 「rebase 와 force-push 를 하지 않는다」 로 | PR #539 |
-| 34-RC18 | main 에서 멈출 때의 줄(02-RC16 과 같은 줄)과 다른 두 자리(epic-conductor SKILL · test_cost_disclosure 의 검사 범위) | docs/git-workflow/branch-strategy.md:89 | 고침 — 이 문서 몫만 02-RC16 과 함께. 나머지 두 자리는 그 파일을 맡은 에픽 | PR #539 |
+| 34-RC18 | main 에서 멈출 때의 줄(02-RC16 과 같은 줄)과 다른 두 자리(epic-conductor SKILL · test_cost_disclosure 의 검사 범위) | docs/git-workflow/branch-strategy.md:89 | 고침 — 이 문서 몫만 02-RC16 과 함께. 나머지 둘은 epic-conductor SKILL 이 E7(31-RC19), test_cost_disclosure 가 E5(31-RC21) | PR #539 |
 | 01-RC10 | 레포 문서의 rebase 전면 금지가 project-init 틀보다 엄격함 | docs/git-workflow/branch-strategy.md:91 | 이유 적고 닫음 — 일부러 둔 것 — 사용자가 밝힌 선호이고 테스트가 원문을 지킴 | 닫음 |
 | 02-RC7 | doc-recritic 을 띄우는 자리로 intent-sync 를 들지만 거기서는 띄우지 않음 | docs/plugin-authoring.md:27 | 고침 — 괄호에서 `intent-sync` 를 뺌 | #536 뒤 |
 | 02-RC8 · 25-RC22 · 28-RC4 · 01-RC21 | 정의가 사라진 원칙 번호(P8 · Laws 1–2 · Law 3)로 규칙을 말하고, README 의 「Principles Instantiated」 절에 무엇을 적을지 알 수 없음 | docs/plugin-authoring.md:11 · 25 · 33 · 34, docs/testing.md:147, shared/README.md:30, .gitignore:216 | 고침 — 설계의 「원칙 번호」 표대로 | PR #539 · `docs/plugin-authoring.md` 몫은 #536 뒤 |
@@ -35,7 +35,7 @@
 | 16-RC2 | 가리킨 파일은 있으나 그 단언이 없음. 열한 줄은 뒤 기록이 있고, 306 · 307행이 가리키는 `pre_write_stop_action` · `pre_write_stop_resume` 은 사라진 기록이 없음 | docs/removed-tests.md:32 · 38 · 41 · 58 · 141 · 191 · 192 · 217 · 227 · 285 · 305 · 306 · 307 | 고침 — 16-RC1 의 머리 문장으로 풀고, 빠진 기록 한 줄만 더함(73375805f · PR #475) | #524 · #527 뒤 |
 | 16-RC3 | 인용한 단언 이름의 「지휘자」 가 지금은 「리더」 | docs/removed-tests.md:231 · 356 | 고침 — 두 인용을 지금 글자로 | #524 · #527 뒤 |
 | 16-RC4 · 31-RC84 | 줄이 날짜 차례가 아님 | docs/removed-tests.md:185 · 281 · 290 · 375 | 고침 — 순서를 바꾸지 않고 머리에 「합쳐진 차례로 쌓인다」 한 문장 | #524 · #527 뒤 |
-| 55-RC11 | 다른 에픽이 지울 후보 테스트에 기대는 줄 | docs/removed-tests.md:212 · 236 · 375 · 386 · 387 | 다른 에픽으로 — 그 테스트를 지우는 PR 이 새 기록을 적음 | 넘김 |
+| 55-RC11 | 다른 에픽이 지울 후보 테스트에 기대는 줄 | docs/removed-tests.md:212 · 236 · 375 · 386 · 387 | 다른 에픽으로 — E6 — 다섯 줄이 가리키는 옛 seed 테스트를 E6 의 첫 PR 이 지우고, 그 PR 이 다섯 줄의 「지금 지키는 것」 을 고친다 | 넘김 |
 | 02-RC23 | 이유 문장이 이미 지운 도우미를 떠올리게 함 | docs/testing.md:80 | 이유 적고 닫음 — 규칙은 지금도 맞고, 지난 일을 이유로 든 것 | 닫음 |
 | 16-RC5 | 전체 테스트를 여러 번 말하면서 명령을 적지 않음 | docs/testing.md(「스위트」 가 처음 나오는 곳) | 고침 — 「명령은 `.devbrew.md` 의 `test_command`(`bash tools/suite/run-all.sh`)」 한 줄 | PR #539 |
 | 38-RC14 | 테스트 삭제는 표로 승인받는다는 규칙 | docs/testing.md:186 언저리 | 이유 적고 닫음 — 규칙을 옮겨 적은 것이라 고칠 것이 없음 | 닫음 |
