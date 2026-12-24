@@ -70,7 +70,10 @@ for pair in 'differential.yaml:1' 'archived:1' '배경 작업:2' '처음 브랜�
   assert_eq "$(at "${pair%:*}")" "${pair##*:} " "끝맺음: 「${pair%:*}」 은 걸음 ${pair##*:} 에만 있다"
 done
 case "$FINISH" in *differential.yaml*archived*) ok "끝맺음: 복사가 거둠 표시보다 먼저다" ;; *) no "끝맺음: 거둠 표시가 복사보다 먼저다" ;; esac
-assert_contains "$SEND" 'devbrew-keep.txt 를 만들어' "멈추거나 결과를 옮기지 못한 담당자가 남김 표시를 둔다"
+HOLD="$(printf '%s\n' "$SEND" | grep -F 'devbrew-keep.txt 를 만들어')"   # 남길 때의 줄 — 셋이 한 줄에 있다
+for lit in 'archived 를 두지 않' '3 · 4 를 하지 않' '`## 판정`'; do
+  assert_contains "$HOLD" "$lit" "남길 때: $lit"
+done
 assert_contains "$DISP" '낮춘 지적엔 원래 심각도(`lowered_from`)와 낮춘 이유(`lowered_reason`)의 첫 문장' "R6: AC3 보내는 글 — 낮춘 지적의 원래 심각도 · 낮춘 이유를 합쳐지기 전 목록에서 싣는다(옛 「낮춘 지적 표 전부」)"
 DLINE='**처분** — consumer=orchestrator · fail-closed · disclosure=담당자가 돌려준 판정 결과 · 지적 목록을 그 자리 이름과 함께 `### 결과 글` 대로 사용자에게 보이고, 판정 줄 원문 · 공시 줄은 보관 폴더의 파일로 가리킨다'
 once "$DISP" "$DLINE" "R6: AC3 처분: 처분 줄이 글자 그대로 한 번"
