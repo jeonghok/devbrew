@@ -389,12 +389,23 @@ def set_owner_field(worktree: str, field: str, value: str) -> Tuple[int, str]:
     rc, common, name, why = _locate(worktree)
     if rc != OK:
         return (FAILED if rc == NONE else rc), why
+    return _set_field(["-C", os.path.abspath(os.path.expanduser(worktree))], common, name, field, value)
+
+
+def set_owner_field_by_name(name: str, field: str, value: str, repo: str) -> Tuple[int, str]:
+    """`set_owner_field` 와 같되 관리 이름으로 고른다 — 워크트리가 이미 없어도 된다. 틀린 꼴의 이름은 rc 2."""
+    if not valid_admin_name(name):
+        return USAGE, "관리 이름의 꼴이 아니다: {!r}".format(name)
+    rc, common, why = _repo_common(os.path.abspath(os.path.expanduser(repo)))
+    return _set_field(["--git-dir=" + common], common, name, field, value) if rc == OK else (FAILED, why)
+
+
+def _set_field(prefix: List[str], common: str, name: str, field: str, value: str) -> Tuple[int, str]:
     rc, records, why = _owner_records(common)
     if rc != OK:
         return FAILED, why
     if name not in records:
         return NONE, "주인 기록이 없다: {}".format(name)
-    prefix = ["-C", os.path.abspath(os.path.expanduser(worktree))]
     rc, err = _config_write(prefix, ["{}.{}.{}".format(OWNER_SECTION, name, field), value])
     if rc != 0:
         return FAILED, _one_line(err) or "rc {}".format(rc)

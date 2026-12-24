@@ -22,7 +22,7 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   cleanup --roadmap R [--session S] --agent 이름 [--abandon]
                                                        최종 보고를 받은 담당자의 워크트리 · 짝 임시 폴더 · 주인 기록 · 자원 줄 · agent
                                                        줄을 한 번에 거둔다. --abandon 은 멈춘 담당자를 이어 부르지 않을 때 준다 — 남김
-                                                       표시 파일 하나만 넘어간다. 0 거둠 · 1 남김(까닭 줄 — 아무것도 바꾸지 않았다) ·
+                                                       표시 파일 하나만 넘어간다. 0 거둠 · 1 남김(까닭 줄 — 지운 것이 없다) ·
                                                        2 사용법 · 3 지우다 실패 · 5 표지 없음
   pr-refresh --roadmap R [--session S] [--epic E] [--reset]   PR 캐시를 head 이름의 PR 전부로 채운다(적은 번호는 따로 받는다)
   pr-record  --roadmap R [--session S] --epic E --pr <PR> [--drop]   대조한 에픽 PR 번호 줄과 PR 캐시 줄을 쓴다(--drop 은 지운다)
@@ -76,7 +76,7 @@ import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
 import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
-from reclaim import (AGENT_FOLDER, Fail, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
+from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
                      is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
                      uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
@@ -84,6 +84,7 @@ import session_record  # noqa: E402
 import suite_lock  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
+import workspace  # noqa: E402
 from roadmap_model import (ANSWER_PREFIX, APPROVAL_PREFIX, DEFAULT_REF, IMPL_PREFIX, RECEIVER_DROP,  # noqa: E402
                            RECEIVER_NEW, RECORD_HEADING, RULINGS_HEADING, FormatError, approval_date, blob_reader,
                            field_list, find_roadmaps, frontmatter, parse_roadmap, role_folder_entries,
@@ -1388,7 +1389,8 @@ def cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool = F
     받았다고 알리는 것이다. abandon 은 멈춘 담당자를 이어 부르지 않기로 했다는 뜻이다. (종료 코드, 알릴 줄들) — 0 거둠 · 1 남김 ·
     2 이름이 비었다 · 3 지우다 실패했거나 장부를 읽지 못했다 · 5 표지 없음. 예상한 실패로는 예외를 내지 않는다.
 
-    먼저 모두 판정한다. 하나라도 어긋나거나 확인하지 못하면 아무것도 바꾸지 않는다. 장부는 디스크의 결과를 본 뒤에, 정말 없어진
+    먼저 모두 판정한다. 하나라도 어긋나거나 확인하지 못하면 아무것도 바꾸지 않는다. 줄 때문에 임시 폴더를 남기면 지우기 전에
+    주인 기록의 목적부터 맞춘다(`_mark_kept`) — 그 뒤에 조건이 바뀌어 1 로 남겨도 바꾼 목적은 둔다. 장부는 디스크의 결과를 본 뒤에, 정말 없어진
     것의 줄만 뺀다 — 다 거두지 못했으면 agent 줄을 남겨 다시 부를 수 있게 한다."""
     if not name.strip():
         return 2, ["담당자의 이름이 비었다"]
@@ -1425,13 +1427,18 @@ def _cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool, l
     if load(root, roadmap)[AGENTS] != data[AGENTS]:
         lines.append("남김 — 판정하는 사이에 agent 줄이 바뀌었다")
         return 1
-    done = True
+    if not _mark_kept(scan, seat, lines):
+        return 1
+    done, logs = True, [Log()]
     if seat.worktree is not None:
-        done, said = remove(scan, seat.worktree, reported=True, abandon=abandon, with_tmp=seat.with_tmp)
+        done, said = remove(scan, seat.worktree, reported=True, abandon=abandon, with_tmp=seat.with_tmp, log=logs[0])
         lines += said
     for n in seat.left if done else ():
-        lines += remove_left(scan, n, seat.with_tmp)
+        logs.append(Log())
+        lines += remove_left(scan, n, seat.with_tmp, logs[-1])
     done = done and _all_put_away(root, scan, seat, lines)
+    if not done and not any(log.began for log in logs):
+        return 1   # 판정한 뒤에 조건이 바뀌어 남겼다 — 지우기를 시작하지 않았다
     gone = {p for p in rows if is_gone(p)}
 
     def change(d):
@@ -1448,9 +1455,32 @@ def _cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool, l
     return 0 if done else 3
 
 
+def _record_names(scan, seat: _Seat) -> List[str]:
+    return ([scan.name(seat.worktree["path"])] if seat.worktree else []) + seat.left
+
+
+def _mark_kept(scan, seat: _Seat, lines: List[str]) -> bool:
+    """agent 줄 때문에 남기는 임시 폴더의 주인 기록이 「qg 리뷰」 면 목적을 그 줄의 일로 바꾼다(빈 일이면 비운다). `sweep` 은 장부를
+    읽지 않아, 그대로 두면 끝난 qg 리뷰의 폴더로 보고 지운다. 워크트리를 지우기 전에 부른다. 바꾸지 못했으면 거짓."""
+    works = [unicodedata.normalize("NFC", r["일"]).strip() for r in seat.rows if _keeps_tmp(r["일"])]
+    if not works:
+        return True
+    work = next((w for w in works if any(c.isalnum() for c in w)), "")
+    for name in _record_names(scan, seat):
+        owner = scan.records.get(name, {})
+        if not owner_record.same_text(owner.get("purpose"), QG_WORK) or not owner.get("tmp") or is_gone(owner["tmp"]):
+            continue
+        rc, why = workspace.set_owner_field_by_name(name, "purpose", work, scan.main)
+        if rc != workspace.OK:
+            lines.append("남김 — 임시 폴더를 남기려면 주인 기록 %s 의 목적을 「%s」 로 바꿔야 하는데 바꾸지 못했다(%s)" % (name, work or "빈 칸", why))
+            return False
+        lines.append("주인 기록 %s 의 목적을 「%s」 에서 「%s」 로 바꿨다 — 임시 폴더를 남긴다: %s" % (name, QG_WORK, work or "빈 칸", owner["tmp"]))
+    return True
+
+
 def _all_put_away(root, scan, seat: _Seat, lines: List[str]) -> bool:
     """거두기로 한 주인 기록이 모두 없어졌나 — 짝 임시 폴더가 남으면 그 기록도 남는다. 폴더를 남기기로 했으면 기록은 있어야 한다."""
-    names = ([scan.name(seat.worktree["path"])] if seat.worktree else []) + seat.left
+    names = _record_names(scan, seat)
     try:
         now = Scan(root).records
     except Exception as exc:

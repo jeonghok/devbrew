@@ -872,6 +872,7 @@ def _keep_file_aside(path: str, log: "Log"):
             except FileExistsError:
                 pass
             except OSError as exc:
+                log.began = True
                 log.keep("남김 표시를 되돌려 놓지 못했다(%s)" % exc, spot)
 
 
@@ -883,6 +884,7 @@ class Log:
         self.kept = {}      # type: dict
         self.gone = set()   # type: set
         self.names = set()  # type: set
+        self.began = False  # 지우기를 하나라도 시작했나 — 거짓이면 디스크와 기록이 그대로다
 
     def keep(self, why: str, what: str) -> None:
         self.kept.setdefault(why, []).append(what)
@@ -954,10 +956,11 @@ def _take_standing(scan: Scan, w: dict, log: Log, reported: bool, abandon: bool,
     name = now.name(path)
     log.names.add(name)
     own = _own_pid() if reported and not _is_copy(cur) else None
-    cut = False
+    cut, began, log.began = False, log.began, True
     with _keep_file_aside(path, log) if abandon else contextlib.nullcontext():
         why = _unlock(now, path, name, own) if cur["locked"] is not None else None
         if why:
+            log.began = began   # 잠금이 그대로라 아직 바꾼 것이 없다
             return [why]
         try:
             # 레포가 추적되지 않는 파일을 숨기게 해 두면 git 은 그것을 보지 않고 지운다 — 마지막으로 본 뒤에 생긴 파일을 잃는다
@@ -1026,7 +1029,7 @@ def tmp_reason(scan: Scan, name: str, tmp: str) -> Optional[str]:
     return workspace._one_line(" · ".join(_look(("폴더를", lambda: _tmp_lines(scan, name, tmp))))) or None
 
 
-def _remove_tmp(scan: Scan, name: str, tmp: str) -> Optional[str]:
+def _remove_tmp(scan: Scan, name: str, tmp: str, log: "Log") -> Optional[str]:
     """짝 임시 폴더를 지운다. 지우지 못한 까닭, 지웠으면 None. 자리는 지우기 바로 앞에서 한 번 더 본다 — 남는 틈은 그 읽기에서
     지우기 시작까지다."""
     why = tmp_reason(scan, name, tmp)
@@ -1035,6 +1038,7 @@ def _remove_tmp(scan: Scan, name: str, tmp: str) -> Optional[str]:
     at, why = _tmp_place(scan, tmp)
     if at is None:
         return why
+    log.began = True
     gc_common.safe_rmtree(at, os.path.dirname(at))
     return "끝까지 지우지 못했다 — 폴더가 남아 있다" if _there(at) else None   # safe_rmtree 는 지우기 실패를 알리지 않는다
 
@@ -1128,14 +1132,14 @@ def _clear_pair(scan: Scan, name: str, record: dict, log: Log, by_record: bool, 
         return []
     why = _pair_lines(scan, name, record, by_record, with_tmp)
     if not why and not dry_run:
-        why = _remove_judged(scan, name, record)
+        why = _remove_judged(scan, name, record, log)
     if why:
         return [] if gone() else why
     log.did.append("%s — 임시 폴더 %s" % ("지울 것" if dry_run else "지움", tmp))
     return []
 
 
-def _remove_judged(scan: Scan, name: str, record: dict) -> List[str]:
+def _remove_judged(scan: Scan, name: str, record: dict, log: Log) -> List[str]:
     """판정을 마친 짝을, 세션 · 기록 · 워크트리를 다시 읽고 다시 본 뒤 지운다. 지우지 못한 까닭을 낸다."""
     last = scan.fresh(with_sessions=True)
     same, why = _record_now(last, name, record)
@@ -1143,7 +1147,7 @@ def _remove_judged(scan: Scan, name: str, record: dict) -> List[str]:
         return [why or "주인 기록이 먼저 없어져 이 폴더를 가리키는 것이 없다"]
     if last.left() <= 0:
         return ["정리에 쓸 시간이 다해 지우지 않았다"]
-    why = _remove_tmp(last, name, record["tmp"])
+    why = _remove_tmp(last, name, record["tmp"], log)
     return [why] if why else []
 
 
@@ -1153,6 +1157,7 @@ def _clear_record(scan: Scan, name: str, record: dict, log: Log, alone: bool, dr
         if not same:
             return [why] if why else []
     if not dry_run:
+        log.began = True
         rc, why = workspace.disown_name(name, scan.main)
         if rc != workspace.OK:
             return [why]
@@ -1236,10 +1241,11 @@ def _take_or_say(scan: Scan, w: dict, log: Log, **options) -> bool:
 
 
 def remove(scan: Scan, w: dict, reported: bool = False, abandon: bool = False,
-           with_tmp: bool = True) -> Tuple[bool, List[str]]:
+           with_tmp: bool = True, log: Optional[Log] = None) -> Tuple[bool, List[str]]:
     """워크트리 w 를 다시 판정하고 지운다 — 안쪽 워크트리, w, 짝 임시 폴더, 주인 기록의 차례다. (w 가 없어졌나, 알릴 줄들).
-    reported · abandon 은 `agent_reasons` 와 같다. with_tmp 가 거짓이면 짝 임시 폴더와 그것을 가리키는 기록을 남긴다."""
-    log = Log()
+    reported · abandon 은 `agent_reasons` 와 같다. with_tmp 가 거짓이면 짝 임시 폴더와 그것을 가리키는 기록을 남긴다.
+    log 를 주면 부르는 쪽이 `log.began` 으로 남긴 것(아무것도 지우지 않았다)과 지우다 만 것을 가린다."""
+    log = Log() if log is None else log
     done = _take_or_say(scan, w, log, reported=reported, abandon=abandon, with_tmp=with_tmp)
     return done, log.lines()
 
@@ -1261,9 +1267,10 @@ def left_reasons(scan: Scan, name: str, with_tmp: bool = True) -> List[str]:
                  ("짝 임시 폴더를", lambda: _reported_pair_lines(scan, name, with_tmp)))
 
 
-def remove_left(scan: Scan, name: str, with_tmp: bool = True) -> List[str]:
-    """워크트리가 이미 없는 담당자의 짝 임시 폴더와 주인 기록을 거둔다 — 부르는 쪽이 그의 최종 보고를 받았다. 알릴 줄들을 낸다."""
-    log = Log()
+def remove_left(scan: Scan, name: str, with_tmp: bool = True, log: Optional[Log] = None) -> List[str]:
+    """워크트리가 이미 없는 담당자의 짝 임시 폴더와 주인 기록을 거둔다 — 부르는 쪽이 그의 최종 보고를 받았다. 알릴 줄들을 낸다.
+    log 는 `remove` 와 같다 — 이름마다 새것을 준다."""
+    log = Log() if log is None else log
     try:
         now = scan.fresh()
         if now.records is None:

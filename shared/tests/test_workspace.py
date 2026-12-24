@@ -609,6 +609,20 @@ class OwnTests(IsolatedGit):
         self.assertEqual((after["session"], after["epic"], after["purpose"], after["tmp"]), ("s", "r/E1", "p", "/x/t"))
         self.assertTrue(after["created"])
 
+    def test_set_owner_field_by_name_works_without_the_worktree(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, _, err = self.cli("own", "--worktree", str(w1), "--session", "s", "--purpose", "qg 리뷰", "--tmp", "/x/t")
+        self.assertEqual(rc, 0, err)
+        before = self.owner_keys()
+        self.g("-C", str(self.repo), "worktree", "remove", str(w1))
+        change = self.module().set_owner_field_by_name
+        self.assertEqual(change("w1", "purpose", "", str(self.repo)), (0, "w1"))
+        after = dict(before, **{"devbrew.worktree.w1.purpose": ""})
+        self.assertEqual(self.owner_keys(), after)
+        for name, want in (("w2", 1), ("a/b", 2)):   # 없는 기록을 만들지 않는다
+            self.assertEqual(change(name, "purpose", "x", str(self.repo))[0], want)
+        self.assertEqual(self.owner_keys(), after)
+
     def test_set_owner_field_without_record_writes_nothing(self):
         w1 = self.add_wt(self.t / "w1")
         rc, why = self.module().set_owner_field(str(w1), "pid", "222")
