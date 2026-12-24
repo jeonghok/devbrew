@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -250,7 +251,7 @@ class Secrets(Base):
         for p in (self.work / ".env", self.work / "sub/deep/.env.local", self.work / ".claude/worktrees/other/.env",
                   self.work / ".env.link", target, self.home / ".ssh", key, self.codex_home / "auth.json"):
             self.assertIn(str(p), got)
-        for p in (self.work / ".envrc", self.work / "env"):
+        for p in (self.work / ".envrc", self.work / "env", self.work / ".git/.env"):   # `.git/refs/heads/.env` 는 브랜치다
             self.assertNotIn(str(p), got)
         self.assertFalse([p for p in got if p.startswith(str(self.copy))])
         self.assertEqual(len(got), len(set(got)))
@@ -279,6 +280,19 @@ class Secrets(Base):
         # 링크가 아니라 진짜 폴더면 리뷰가 그 안에 서 있어도 막는다
         inner = self.put(self.top / "outer/.env.d/repo/f").parent
         self.assertIn(str(inner.parent), cr.secret_paths([self.top / "outer", inner], self.copy, self.home, self.codex_home, self.run_dir))
+
+    def test_a_link_that_shuts_a_folder_outside_is_told(self):
+        # `.env -> /opt/homebrew` 를 막으면 codex 가 거기 있는 도구를 쓰지 못한다
+        tools, inside = self.put(self.top / "tools\n[x] 지시/bin/x").parent.parent, self.put(self.work / "src/f").parent
+        for name, to in (("a/.env", tools), ("b/.env", tools), (".env.in", inside), (".env.up", ".."), (".env.f", self.put(self.top / "one"))):
+            (self.work / name).parent.mkdir(exist_ok=True)
+            (self.work / name).symlink_to(to)
+        told = io.StringIO()
+        with contextlib.redirect_stderr(told):
+            self.assertIn(str(tools), self.secret_paths())
+        line, = told.getvalue().splitlines()   # 폴더마다 한 번. 이름은 따옴표 안에 있다
+        self.assertIn(repr(str(tools)), line)
+        self.assertTrue(any(repr(str(self.work / name)) in line for name in ("a/.env", "b/.env")), line)
 
     def test_a_folder_behind_a_link_is_not_listed_by_the_links_name(self):
         # 가리키는 폴더가 막혔을 때 `ls 링크` 는 링크 이름만 내고 성공한다
@@ -387,7 +401,7 @@ class Preflight(Base):
         for p in (self.ssh, self.ssh / "id", self.dotenv, self.copy / "node_modules/.env"):
             self.assertIn(str(p), reads)
         outside = {str(Path(p).parent) for n, k, p in probes if n.startswith("write_outside")}
-        self.assertLessEqual({str(self.run_dir), os.path.realpath(tempfile.gettempdir())},
+        self.assertLessEqual({str(self.run_dir), os.path.realpath(tempfile.gettempdir()), os.path.realpath("/tmp")},
                              {os.path.realpath(p) for p in outside})
         named = {n: p for n, k, p in probes}
         self.assertIn("connect", named)
@@ -733,6 +747,38 @@ class Start(StartBase):
             self.assertIn(str(secret), " ".join(self.hc_calls("run")[-1]["argv"]))
             self.assert_closed()
 
+    def test_which_paths_hide_git_data(self):
+        def hides(path, repo=self.repo):
+            return self.cr.hides_git_data(str(repo), [str(path)], dict(os.environ)) == str(path)
+
+        def git(*words):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *map(str, words)], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        store = self.repo / ".git"
+        git("-C", self.repo, "pack-refs", "--all")
+        head = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], check=True, stdout=subprocess.PIPE).stdout.decode()
+        self.put(store / "shallow", head)
+        for name in ("", "objects", "objects/pack", "refs", "refs/heads", "packed-refs", "logs", "logs/HEAD", "shallow", "HEAD", "config", "info"):
+            with self.subTest(name):
+                self.assertTrue(hides(store / name))
+        (store / "shallow").unlink()
+        self.assertFalse(hides(self.put(store / "shared.env")))
+        # bare 레포의 worktrees/ 폴더 안에 worktree 를 둬도, 작업 폴더의 파일은 git 의 자료가 아니다
+        bare = self.top / "p.git"
+        git("clone", "-q", "--bare", self.repo, bare)
+        git("-C", bare, "worktree", "add", "-q", "--detach", bare / "worktrees/main")
+        tree = bare / "worktrees/main"
+        self.assertFalse(hides(self.put(tree / "sub/.env"), tree))
+        for name in ("worktrees", "refs", "objects/pack"):
+            self.assertTrue(hides(bare / name, tree), name)
+        # 다른 레포의 자료를 빌려 쓰면, 그 자료나 그것을 품은 폴더를 막아도 옛 커밋이 안 읽힌다. 빌린 레포가 또 빌린 것도 같다
+        lent = self.top / '빌려 "줌"'
+        git("clone", "-q", "--bare", self.repo, lent)
+        git("clone", "-q", "--bare", "--shared", lent, self.top / "middle.git")
+        git("clone", "-q", "--shared", self.top / "middle.git", self.top / "borrower")
+        for path in (lent / "objects", lent / "objects/pack", lent, self.top / "middle.git/objects"):
+            self.assertTrue(hides(path, self.top / "borrower"), path)
+        self.assertFalse(hides(lent / "refs", self.top / "borrower"))
+
     def test_a_failure_tells_what_the_command_said(self):
         # 바깥 명령의 글은 따옴표 안의 한 줄로, 표준 오류에만 나온다
         self.put(self.bin / "codex", "#!/bin/sh\nprintf 'x\\n설정 7번째 줄이 틀렸다\\n\\n' >&2; exit 5\n").chmod(0o755)
@@ -909,7 +955,10 @@ class Records(StartBase):
         def changed(edit, run=self.run_):
             context = json.loads(json.dumps(self.context))
             edit(context, context["permission_profile"], context["permission_profile"]["file_system"]["entries"])
-            return cr.limits_applied(context, run)
+            return cr.limits_applied(context, run, ["/h/.ssh", "/w/[id]/.env"])
+        entries = self.context["permission_profile"]["file_system"]["entries"]
+        for kind, key, path in (("path", "path", "/h/.ssh"), ("glob_pattern", "pattern", "/w/[[]id]/.env"), ("glob_pattern", "pattern", "/w/[[]id]/.env/**")):
+            entries.append({"access": "deny", "path": {"type": kind, key: path}})
         self.assertIs(changed(lambda c, p, e: None), True)
         read_only = self.make_run(read_only=True, permission=self.run_.permission)
         self.assertIs(changed(lambda c, p, e: None, read_only), False)
@@ -920,6 +969,8 @@ class Records(StartBase):
                 "모르는 권한": lambda c, p, e: e.append({"access": "full", "path": {"type": "path", "path": "/x"}}),
                 "임시 폴더 빠짐": lambda c, p, e: e.pop(1),
                 "늘 막는 경로 빠짐": lambda c, p, e: e.pop(0),
+                "비밀 경로 빠짐": lambda c, p, e: e.pop(4),
+                "비밀 경로의 안쪽 빠짐": lambda c, p, e: e.pop(),
                 "늘 막는 경로가 읽기": lambda c, p, e: e[0].update(access="read"),
                 "다른 경로만 막음": lambda c, p, e: e[0]["path"].update(path="/x"),
                 "인터넷": lambda c, p, e: p.update(network="enabled"),
@@ -937,13 +988,18 @@ class Records(StartBase):
         run = self.make_run(raw=str(self.top / "r[1]*/raw-0a1b2c3d.md"))
         entries = self.context["permission_profile"]["file_system"]["entries"]
         escaped = str(self.top) + "/r[[]1][*]/.devbrew-denied-0a1b2c3d"
-        self.assertFalse(cr.limits_applied(self.context, run))
+        self.assertFalse(cr.limits_applied(self.context, run, []))
         for pattern in (escaped, escaped + "/**"):   # codex 가 기록하는 꼴(2026-12-24, 0.177.3 에서 봄)
             entries.append({"access": "deny", "path": {"type": "glob_pattern", "pattern": pattern}})
-        self.assertTrue(cr.limits_applied(self.context, run))
+        self.assertTrue(cr.limits_applied(self.context, run, []))
 
 
 class Leftovers(StartBase):
+    def test_a_skipped_round_still_closes_the_previous_run(self):
+        self.assertEqual(self.start().code, 0)
+        self.assertEqual(self.start("--skip", "작은 일").last, "codex-review: SKIPPED")
+        self.assertEqual((self.left(), len(self.hc_calls("run"))), ([], 1))
+
     def test_next_start_closes_the_previous_run(self):
         first = self.start().state
         Path(first["tmp"], "shut").mkdir()
@@ -1588,6 +1644,60 @@ class Wait(Turns):
                 else:
                     self.assertEqual((begun[1].code, self.out.exists()), (0, False), begun[1].err)
 
+    def test_an_old_wait_does_not_write_into_the_next_round(self):
+        # 앞 `wait` 가 기록을 읽는 사이에 다음 라운드가 열린다. 목록 자리는 이제 새 라운드의 것이다
+        launched, real = self.record.read_text(encoding="utf-8"), self.cr._look
+        for text, new in (("", "hc_missing"), ("", None), ("지적", "hc_missing")):
+            def look(*args):
+                verdict = real(*args)
+                if new:
+                    (self.bin / "hc").rename(self.bin / "no-hc")
+                begun.append(self.start())
+                if new:
+                    (self.bin / "no-hc").rename(self.bin / "hc")
+                begun.append(self.out.read_bytes() if self.out.exists() else None)
+                return verdict
+            with self.subTest(text, new=new), mock.patch.object(self.cr, "_look", look):
+                begun = []
+                self.rewrite()
+                (self.hc_dir / (self.first["window"] + ".window")).write_text("live")
+                self.record.write_text(launched, encoding="utf-8")
+                self.add(self.begin("a"), self.answer("a", text))
+                self.assertEqual(self.wait().out, "codex-review: FAILED replaced\n")
+                self.assertEqual(begun[0].last.split()[1], "FAILED" if new else "STARTED", begun[0].err)
+                self.assertEqual(self.out.read_bytes() if self.out.exists() else None, begun[1])
+                self.call("close", "--now")
+
+    def test_the_list_is_cleared_after_the_previous_run_is_marked(self):
+        # 먼저 비우면, 표시를 적기 전에 앞 `wait` 가 쓴 실패가 새 라운드의 자리에 남는다
+        self.put(self.out, self.STALE)
+        seen, real = [], self.cr._give_up
+
+        def give_up(run_dir):
+            seen.append(self.out.exists())
+            real(run_dir)
+            self.assertTrue(self.state()["replaced"])
+        with mock.patch.object(self.cr, "_give_up", give_up):
+            self.assertEqual(self.start().code, 0)
+        self.assertEqual((seen, self.out.exists()), ([True], False))
+
+    def test_a_mark_written_while_saving_stays(self):
+        # 표시를 읽고 상태를 쓰는 사이에 다른 프로세스가 표시를 적는다
+        mine, path = self.cr._load_run(self.run_dir / ("run-%s.json" % self.first["run_id"])), self.cr._take_marks
+        others = []
+
+        def between(run):
+            path(run)
+            if not others:
+                others.append(threading.Thread(target=self.cr._give_up, args=(self.run_dir,)))
+                others[0].start()
+                others[0].join(0.5)
+        with mock.patch.object(self.cr, "_take_marks", between):
+            self.cr._save(mine)
+            others[0].join(5)
+        self.assertFalse(others[0].is_alive())
+        self.assertTrue(self.state()["replaced"])
+
     def test_an_unsaved_state_does_not_confuse_whose_list_it_is(self):
         # `rewrite()` 는 `wait` 가 상태를 하나도 적지 못한 것과 같다
         self.add(self.begin("a"), self.answer("a", ""))
@@ -1662,6 +1772,20 @@ class Close(Turns):
                     self.assertNotIn(self.first["copy"], r.out)   # 정리 스크립트 둘이 표준 출력만 옮긴다
                     self.assertIn(self.first["copy"], r.err)
                     self.assertEqual((self.left(), self.state()["closed"]), (kept, False))
+
+    def test_not_reaching_herdr_is_told_apart_from_a_live_window(self):
+        with mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"}):
+            alive = self.call("close", "--now")
+        self.put(self.bin / "hc", "#!/bin/sh\necho '{\"error\": {\"kind\": \"io\", \"message\": \"connection refused\"}}' >&2; exit 7\n").chmod(0o755)
+        lost = self.call("close", "--now")
+        self.assertEqual((alive.out, lost.out), (lost.out, alive.out))
+        self.assertTrue(lost.last.endswith(" window_alive"))
+        for word in ("connection refused", "종료 코드 7"):
+            self.assertIn(word, lost.err)
+            self.assertNotIn(word, lost.out + alive.err)
+        self.rewrite()
+        self.add(self.begin("a"))
+        self.assertIn("connection refused", self.wait().err)
 
     def test_a_hanging_hc_does_not_take_minutes(self):
         begun = time.monotonic()

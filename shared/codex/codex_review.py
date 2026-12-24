@@ -13,7 +13,10 @@
 from __future__ import annotations
 
 import argparse
+import codecs
+import contextlib
 import datetime
+import fcntl
 import glob
 import json
 import os
@@ -285,11 +288,18 @@ def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir:
                     if os.path.isdir(path):
                         todo.append(path)
     add(os.path.join(str(codex_home), "auth.json"))
+    ours_real, told = tuple(os.path.realpath(str(root)) + "/" for root in roots), set()
     for root in roots:
         for base, dirs, names in os.walk(str(root), onerror=shut):
-            for name in dirs + names:
-                if (name.lower() == ".env" or name.lower().startswith(".env.")) and not ours_behind(os.path.join(base, name)):
-                    add(os.path.join(base, name))
+            for path in (os.path.join(base, name) for name in dirs + names if name.lower() == ".env" or name.lower().startswith(".env.")):
+                if ours_behind(path):
+                    continue
+                add(path)
+                to = os.path.realpath(path)
+                if os.path.islink(path) and os.path.isdir(to) and not (to + "/").startswith(ours_real) and to not in told:
+                    told.add(to)
+                    say("%r 이 레포 밖의 폴더를 가리켜 codex 가 그 폴더를 읽지 못한다. 거기 있는 도구도 쓰지 못한다: %r" % (path, to))
+            # `.git` 안은 보지 않는다 — 거기의 `.env` 는 이름이 `.env` 인 브랜치(`refs/heads/.env`)일 수 있고, 막으면 git 기록이 안 읽힌다
             dirs[:] = [d for d in dirs if d != ".git"
                        and not (d == Path(inside).name and os.path.realpath(os.path.join(base, d)) == inside)]
     return list(found)
@@ -412,6 +422,38 @@ def _file_ids(paths) -> set:
     return found
 
 
+def hides_git_data(copy: str, denied: list, env: dict) -> str:
+    """막으면 codex 가 git 기록의 일부를 말없이 읽지 못하게 되는 첫 경로(`.env -> .git/refs`). 없으면 빈 글, git 에 물을 수 없으면 Stop.
+    git 폴더 안의 다른 것은 막아도 된다. bare 레포는 worktree 를 자기 폴더 안에, `worktrees/` 안에도 둘 수 있어, 위로 올라가며
+    worktree 의 맨 위를 git 의 자료보다 먼저 만나면 작업 폴더의 파일이다."""
+    def ask(*words):
+        done = _run(["git", "-c", "core.quotePath=false", *words], copy, env)
+        if done is None or done[0] != 0:
+            raise Stop("limits_not_enforced", "복사본에서 git %s 가 실패했다 — %s" % (words[0], _how(done)))
+        return done[1].split(b"\n")
+
+    store = os.path.join(copy, os.fsdecode(ask("rev-parse", "--git-common-dir")[0]))
+    # 다른 레포의 자료를 빌려 쓰면(`git clone --shared`) 옛 커밋은 거기에 있다. git 이 이어진 것까지 풀어 준다
+    lent = [line[len(b"alternate: "):] for line in ask("count-objects", "-v") if line.startswith(b"alternate: ")]
+    lent = [os.path.realpath(os.fsdecode(codecs.escape_decode(p[1:-1])[0] if p.startswith(b'"') else p)) for p in lent]
+    data = _file_ids([os.path.join(store, name) for name in GIT_DATA] + lent)
+    around = _file_ids([store] + [above for folder in lent for above in Path(folder).parents])
+    trees = _file_ids(os.fsdecode(line[len(b"worktree "):]) for line in ask("worktree", "list", "--porcelain") if line.startswith(b"worktree "))
+    for path in denied:
+        here = _file_ids([path])
+        if not here:   # 그 사이에 지워졌다
+            continue
+        if here & around:
+            return path
+        for place in (path, *Path(path).parents):
+            here = _file_ids([place])
+            if here & data:
+                return path
+            if here & trees:
+                break
+    return ""
+
+
 def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None:
     """띄울 때와 같은 권한으로 짧은 명령을 돌려 제한이 실제로 걸리는지 본다(§5). 다르거나 알 수 없으면 Stop."""
     def differ(detail):
@@ -428,17 +470,9 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
 
     made = []
     try:
-        # 막을 경로가 git 폴더 자신이거나 git 이 쓰는 자료면(`.env -> .git/refs`) codex 가 git 기록의 일부를 말없이 읽지 못한다.
-        # git 폴더 안의 다른 것은 막아도 된다 — bare 레포 폴더 안에 worktree 를 두면 작업 폴더가 통째로 그 안에 있다
-        done = _run(["git", "rev-parse", "--git-common-dir"], run.copy, env)
-        if done is None or done[0] != 0:
-            raise differ("복사본의 git 폴더를 찾지 못했다 — " + _how(done))
-        store = os.path.join(run.copy, os.fsdecode(done[1]).rstrip("\n"))
-        data = _file_ids(os.path.join(store, name) for name in GIT_DATA)
-        for path in denied:
-            here = _file_ids([path])   # 그 사이에 지워졌으면 비어 있다
-            if here & (data | _file_ids([store])) or here and _file_ids(Path(path).parents) & data:
-                raise differ("막을 비밀 경로가 git 이 쓰는 자료라, 막으면 git 기록을 읽지 못한다: %r" % path)
+        hides = hides_git_data(run.copy, denied, env)
+        if hides:
+            raise differ("막을 비밀 경로가 git 이 쓰는 자료라, 막으면 git 기록을 읽지 못한다: %r" % hides)
         with socket.socket() as server:
             server.bind(("127.0.0.1", 0))
             server.listen(8)
@@ -522,6 +556,18 @@ def _state_path(run: Run) -> Path:
     return Path(run.raw).parent / ("run-%s.json" % run.run_id)
 
 
+@contextlib.contextmanager
+def _locked(run_dir: Path):
+    """실행 폴더의 표시와 목록을 한 번에 한 프로세스만 고친다. 폴더 자신을 잠가 파일을 새로 두지 않는다.
+    창이나 턴을 기다리는 동안에는 쥐지 않는다. 쥔 채로 다시 부르면 자기를 기다리며 멈춘다."""
+    handle = os.open(str(run_dir), os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(handle)
+
+
 def _take_marks(run: Run) -> None:
     """다른 `start` 나 `close` 가 그 사이에 적은 `replaced` 와 `closed` 를 받는다. 한 번 참이면 되돌리지 않는다."""
     told = _load_run(_state_path(run))
@@ -529,11 +575,12 @@ def _take_marks(run: Run) -> None:
 
 
 def _save(run: Run) -> None:
-    try:
-        _take_marks(run)   # `close` 는 한 실행을 몇 분씩 쥔다. 앞서 읽은 값으로 표시를 덮지 않는다
-    except Stop:   # 처음 적거나, 읽을 수 없게 된 파일이다
-        pass
-    _write(_state_path(run), _state_text(run))
+    with _locked(_state_path(run).parent):
+        try:
+            _take_marks(run)   # `close` 는 한 실행을 몇 분씩 쥔다. 앞서 읽은 값으로 표시를 덮지 않는다
+        except Stop:   # 처음 적거나, 읽을 수 없게 된 파일이다
+            pass
+        _write(_state_path(run), _state_text(run))
 
 
 def _state_text(run: Run) -> str:
@@ -610,11 +657,11 @@ def open_runs(run_dir: Path) -> list:
 
 
 def _hc(hc: str, verb: str, *words: str, timeout: float = 0):
-    """(종료 코드, JSON). `hc` 는 결과를 표준 출력에, 오류를 표준 오류에 JSON 으로 낸다. 읽지 못하면 None."""
-    return _hc_told(_run([hc, verb, "--json", *words], "/", dict(os.environ), timeout))
+    return _run([hc, verb, "--json", *words], "/", dict(os.environ), timeout)
 
 
 def _hc_told(done):
+    """(종료 코드, JSON). `hc` 는 결과를 표준 출력에, 오류를 표준 오류에 JSON 으로 낸다. 읽지 못하면 None."""
     try:
         told = json.loads((done[1] if done[0] == 0 else done[2]).decode("utf-8")) if done else None
     except ValueError:
@@ -622,13 +669,16 @@ def _hc_told(done):
     return (done[0], told) if isinstance(told, dict) else None
 
 
-def _window(hc: str, run: Run, timeout: float = 0) -> str:
-    """`live` · `finished` · `gone`. 알 수 없으면 빈 글이고, 끝난 것으로 치지 않는다."""
-    code, told = _hc(hc, "get", run.window, timeout=timeout) or (None, {})
-    if code == 0:
-        return told["state"] if told.get("name") == run.window and told.get("state") in ("live", "finished") else ""
+def _window(hc: str, run: Run, timeout: float = 0) -> tuple:
+    """(`live` · `finished` · `gone`, 빈 글). 알 수 없으면 (빈 글, 까닭)이고, 끝난 것으로 치지 않는다."""
+    done = _hc(hc, "get", run.window, timeout=timeout)
+    code, told = _hc_told(done) or (None, {})
     error = told.get("error")
-    return "gone" if isinstance(error, dict) and error.get("kind") == "not_found" else ""
+    if code == 0 and told.get("name") == run.window and told.get("state") in ("live", "finished"):
+        return told["state"], ""
+    if code and isinstance(error, dict) and error.get("kind") == "not_found":
+        return "gone", ""
+    return "", "hc get: " + _how(done)
 
 
 def _remove_tmp(run: Run) -> None:
@@ -660,14 +710,22 @@ def close_run(run: Run, now: bool, limit: float = 0) -> str:
 
     def rest() -> float:
         return max(limit - time.monotonic(), 1)   # 0 은 `_hc` 의 기본값을 뜻한다
-    _hc(hc, "kill", run.window, timeout=rest())
-    while _window(hc, run, rest()) not in ("finished", "gone"):
+
+    def but(verb, done, why) -> str:
+        """창을 치우지 못한 까닭. `hc` 가 실패하지 않았으면 빈 글이다."""
+        return "".join(" · " + w for w in ("" if done and done[0] == 0 else "hc %s: %s" % (verb, _how(done)), why) if w)
+    done = _hc(hc, "kill", run.window, timeout=rest())
+    while True:
+        state, why = _window(hc, run, rest())
+        if state in ("finished", "gone"):
+            break
         if time.monotonic() > limit:
-            raise Stop("window_alive", "창이 끝난 것을 보지 못했다 — " + places)
+            raise Stop("window_alive", "창이 끝난 것을 보지 못했다 — " + places + but("kill", done, why))
         time.sleep(POLL)
-    _hc(hc, "rm", run.window, timeout=rest())
-    if _window(hc, run, rest()) != "gone":
-        raise Stop("cleanup_failed", "끝난 창을 목록에서 지우지 못했다 — " + places)
+    done = _hc(hc, "rm", run.window, timeout=rest())
+    state, why = _window(hc, run, rest())
+    if state != "gone":
+        raise Stop("cleanup_failed", "끝난 창을 목록에서 지우지 못했다 — " + places + but("rm", done, why))
     if os.path.lexists(run.copy):   # 상태 파일이 적은 폴더에서 git 을 부르지 않는다 — 레포가 심은 git 설정이 돌 수 있다
         done = _worktree("remove", run.copy)
         if os.path.lexists(run.copy):
@@ -745,7 +803,8 @@ def _give_up(run_dir: Path) -> None:
             try:
                 _save(run)
             except OSError:   # 폴더에 쓸 수 없어도 파일은 고칠 수 있을 때가 있다. 비우지 않고 덮어써, 도중에 막혀도 창 이름을 잃지 않는다
-                with path.open("r+", encoding="utf-8") as fh:
+                with _locked(run_dir), path.open("r+", encoding="utf-8") as fh:
+                    _take_marks(run)
                     fh.write(_state_text(run))
                     fh.truncate()
         except Stop:   # 닫을 때 알린다
@@ -762,7 +821,6 @@ def _session_shaped(folder: Path) -> bool:
 def _close_leftovers(run_dir: Path) -> bool:
     """이 리뷰의 앞 실행은 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓.
     다른 세션의 것은 하루가 넘었을 때만 닫고, 닫지 못하면 알리고 넘어간다."""
-    _give_up(run_dir)
     if not _close_all(run_dir, False):
         return False
     old = []
@@ -843,8 +901,9 @@ def find_record(run: Run, codex_home: Path):
     return None
 
 
-def limits_applied(context: dict, run: Run) -> bool:
-    """codex 가 적은 「적용된 권한」 이 우리가 준 것과 같은가. 칸이 없거나 꼴이 다르면 거짓이다."""
+def limits_applied(context: dict, run: Run, denied: list) -> bool:
+    """codex 가 적은 「적용된 권한」 에 우리가 준 것이 다 있나. 칸이 없거나 꼴이 다르면 거짓이다.
+    막는 경로는 codex 가 준 글자 그대로 적는다(없는 경로 · 링크 · 글롭까지 codex-cli 0.177.3 에서 봄). 더 막은 것은 괜찮다."""
     try:
         profile = context["permission_profile"]
         files = profile["file_system"]
@@ -853,7 +912,8 @@ def limits_applied(context: dict, run: Run) -> bool:
             where = entry["path"]
             places[entry["access"]].add(where.get("path") or where.get("pattern") or json.dumps(where))
         return (places["write"] == (set() if run.read_only else {run.copy, run.tmp})
-                and places["deny"].issuperset(_deny_keys(_always_denied(run)))   # 이것이 빠지면 사용자의 명령 규칙이 샌드박스를 벗긴다
+                # 늘 막는 경로가 빠지면 사용자의 명령 규칙이 샌드박스를 벗긴다
+                and places["deny"].issuperset(key for path in [_always_denied(run)] + denied for key in _deny_keys(path))
                 and files["type"] == "restricted" and profile["network"] == "restricted"
                 and context["approval_policy"] == "never")
     except (KeyError, TypeError, AttributeError):
@@ -922,7 +982,7 @@ def _launch(args, run_dir: Path) -> Run:
                             "codex login --with-api-key` 나 `codex login` 을 한 번 하면 로그인이 저장된다")
                 raise Stop("no_record", why)
             time.sleep(POLL)
-        applied = [limits_applied(context, run) for context in _contexts(record, run)]
+        applied = [limits_applied(context, run, denied) for context in _contexts(record, run)]
         if not applied or not all(applied):   # 빈 목록을 「모두 같다」 로 읽지 않는다
             raise Stop("limits_differ", repr(str(record)))
         run.record = str(record)
@@ -1066,7 +1126,7 @@ def _turn_running(run: Run, hc: str, limit: float) -> bool:
     `limit` 이 0 이면 창을 묻지 않고 이미 끝난 답만 쌓는다. 기록을 읽지 못하면 받을 답이 없으므로 기다리지 않는다."""
     record, unsaved, before = find_record(run, _codex_home()), None, run.answers
     while True:
-        alive = limit and _window(hc, run, WINDOW_TIMEOUT) not in ("finished", "gone")
+        alive = limit and _window(hc, run, WINDOW_TIMEOUT)[0] not in ("finished", "gone")
         try:
             turns = _read(run, record)
         except Stop as exc:
@@ -1106,13 +1166,15 @@ def _look(run: Run, record, alive: bool) -> tuple:
     return verdict
 
 
-def _clear_failure(run: Run) -> None:
+def _clear_failure(run: Run, run_dir: Path) -> None:
     """이 실행의 앞선 `wait` 가 쓴 실패 표시를 걷는다. 그 뒤에 Claude 가 바꿔 쓴 파일은 그대로 둔다."""
-    try:
-        if _own_marker(run):
-            os.unlink(run.out)
-    except OSError as exc:
-        say("앞서 쓴 실패 표시를 지우지 못했다 — %r: %s" % (run.out, exc.strerror))
+    with _locked(run_dir):
+        _still_ours(run)
+        try:
+            if _own_marker(run):
+                os.unlink(run.out)
+        except OSError as exc:
+            say("앞서 쓴 실패 표시를 지우지 못했다 — %r: %s" % (run.out, exc.strerror))
     if run.failed:
         run.failed = ""
         _note(run)
@@ -1129,6 +1191,7 @@ def _keeps_list(run: Run) -> bool:
 
 def _still_ours(run: Run) -> None:
     """다음 라운드의 `start` 가 불렸거나 이미 닫은 실행이면 Stop — 그 답은 이번 라운드의 것이 아니다."""
+    _take_marks(run)
     if run.replaced:
         raise Stop("replaced", "다음 라운드의 `start` 나 `close --now` 가 이미 불린 앞 실행이다: " + run.window)
     if run.closed:
@@ -1155,22 +1218,23 @@ def wait(args) -> int:
         hc, limit = shutil.which("hc"), time.monotonic() + WAIT_LIMIT
         while True:
             # 창을 먼저 보고 기록을 읽는다 — 답을 적자마자 끝난 창의 답을 놓치지 않는다
-            state = _window(hc, run, WINDOW_TIMEOUT) if hc else ""
+            state, why = _window(hc, run, WINDOW_TIMEOUT) if hc else ("", HC_MISSING)
             run = None   # 여기서 멈추면 목록에 손대지 않는다 — 그 사이 `start` 가 불렸으면 새 라운드의 것이다
-            _take_marks(last)
             _still_ours(last)
             run = last
             verdict, reason = _look(run, record, state not in ("finished", "gone"))
             if verdict == "failed":
                 raise Stop(reason, "창 %s · 기록 %r" % (run.window, run.record))
             if verdict == "done":
-                _clear_failure(run)
+                run = None
+                _clear_failure(last, run_dir)
+                run = last
                 say("끝난 답 %d개" % run.answers)
                 print("codex-review: DONE " + run.raw)
                 return 0
             if time.monotonic() + WAIT_POLL > limit:
                 if not state:
-                    say("창 %s 이 살아 있는지 알 수 없었다%s" % (run.window, "" if hc else " — " + HC_MISSING))
+                    say("창 %s 이 살아 있는지 알 수 없었다 — %s" % (run.window, why))
                 break
             time.sleep(WAIT_POLL)
     except KeyboardInterrupt:   # 기다리기를 멈췄을 뿐 리뷰는 돌고 있다
@@ -1180,7 +1244,12 @@ def wait(args) -> int:
             return _fail(exc, None)
         run.failed = _reason(exc)
         _note(run)
-        return _fail(exc, Path(run.out), run.run_id)
+        try:
+            with _locked(run_dir):   # 기록을 읽는 사이에 `start` 가 불렸으면 목록은 새 라운드의 것이다
+                _still_ours(run)
+                return _fail(exc, Path(run.out), run.run_id)
+        except (Stop, OSError) as gone:
+            return _fail(gone, None)
     print("codex-review: PENDING answer")
     return 4
 
@@ -1224,6 +1293,7 @@ def start(args) -> int:
         if _is_link(args.run_dir):
             raise Stop("run_dir_is_link", repr(args.run_dir))
         kept = False
+        _give_up(run_dir)   # 목록을 비우기 전에 — 그 사이에 앞 `wait` 가 쓴 실패가 새 라운드의 자리에 남지 않게 한다
         try:   # 목록은 라운드마다 같은 자리라, 남아 있으면 이번 것으로 읽힌다
             if allowed:
                 out.unlink()
