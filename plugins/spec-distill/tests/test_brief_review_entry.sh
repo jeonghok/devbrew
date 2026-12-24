@@ -237,9 +237,9 @@ TPL_BR="$(awk '/^### brief 리뷰 \(reviewing-brief/{f=1; next} f && /^#{2,3} /{
 printf '%s\n' "$TPL_BR" | grep -E '^- 라운드:' | grep -qF '리뷰 완료: <예 | 아니오 — <unreviewed_reason>>' \
   && ok "audit 템플릿: 라운드 줄에 리뷰 완료 여부 칸(<예 | 아니오 — unreviewed_reason>)이 있다" \
   || no "audit 템플릿: 라운드 줄에 리뷰 완료 여부 칸이 없다 — round_reviewed · unreviewed_reason(unrouted 포함)이 audit 기록에 닿지 않는다"
-{ printf '%s\n' "$TPL_BR" | grep -qF '웹: Claude <doc-critic-web' && printf '%s\n' "$TPL_BR" | grep -qF '· codex <켜짐'; } \
-  && ok "audit 템플릿: brief 리뷰 절에 두 쪽 웹 칸(Claude · codex)이 있다" \
-  || no "audit 템플릿: brief 리뷰 절에 두 쪽 웹 칸이 없다 — 두 쪽 웹 공시가 기록에 닿지 않는다"
+printf '%s\n' "$TPL_BR" | grep -qF '웹: Claude <doc-critic-web | doc-critic(DISABLE_WEB) | doc-critic(프로필 판독 불가)> · codex <켜짐 | 꺼짐(DISABLE_WEB) | codex 부재>' \
+  && ok "audit 템플릿: brief 리뷰 절에 두 쪽 웹 칸(Claude · codex)과 꺼진 까닭이 있다" \
+  || no "audit 템플릿: brief 리뷰 절에 두 쪽 웹 칸이나 꺼진 까닭이 없다 — 두 쪽 웹 공시가 기록에 닿지 않는다"
 grep -qF '방향성 C4 항목' "${CI_FILES[@]}" \
   && no "옛 산출물 「방향성 C4 항목」이 남았다 — reviewing-brief 는 그것을 더는 내지 않는다" \
   || ok "옛 산출물 「방향성 C4 항목」 없음"

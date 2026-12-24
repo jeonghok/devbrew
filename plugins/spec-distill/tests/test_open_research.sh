@@ -45,7 +45,7 @@ SEC="$(section "$SKILL" '조사 열기')"; FLAT="$(prose_of "$SEC" | tr '\n' ' '
 [ "$(grep -c . <<<"$SEC")" -ge 15 ] && ok "절을 잘랐다" || no "조사 열기 절 부재 — 아래가 공허하다"
 # AC1
 assert_contains "$FLAT" '서로 기대지 않는 조사 질문이 둘 이상이면 한 메시지에서 조사 agent 를 여럿 띄울 수 있다' "AC1: 동시에 여럿"
-assert_contains "$FLAT" '무엇을 왜 함께 띄웠는지' "AC1: 함께 띄운 이유"
+assert_contains "$FLAT" '무엇을 왜 함께 띄웠는지 «지금 이해»에 적고 알린다' "AC1: 함께 띄운 이유를 적고 알린다"
 assert_contains "$FLAT" '조건 자리(`steelman-builder`)는 그대로다' "AC1: 기존 자리 유지"
 # AC2 — dispatch · 슬롯 넷 · 처분 · 기대 결론 금지
 for s in '<order>${RESEARCH_ORDER}</order>' '<fresh_evidence>${FRESH_EVIDENCE}</fresh_evidence>' \
