@@ -46,7 +46,7 @@
 - **겹치는 열린 PR · 브랜치:** 아래 「겹치는 일」 표를 따른다. 먼저 머지되는 쪽이 바꾼 갈래와 사실을 모두 살린다.
 - **글:** 레포 문서는 한국어. 커밋은 `<type>(<scope>): <한국어 설명>`, pathspec 으로 커밋한다. `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git · 공유 임시 폴더를 통째로 지우는 일을 하지 않는다. 이 브랜치의 로드맵 파일은 고치지 않는다. 사용자에게 보이는 글은 쉽고 짧은 한국어로 쓰고, 내부 기호는 괄호 안에만 둔다.
 - **확정 항목:** 설계의 확정 항목은 근거가 있으면 보고한 뒤 다시 정할 수 있다. 임의로 바꾸지 않는다.
-- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽는다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다. 기본 등급에서 옮겼을 때만 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
+- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 `standard` 가 아니라 `strong` 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다). 기본 등급에서 옮겼을 때만 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
 - **미룬 것(이 계획이 하지 않는다 — 설계 `## 미룸`):** 구현 중에 미루거나 빠뜨린 것이 생기면 설계 `## 미룸` 표에 이유와 받는 곳을 적는다. 손 확인(검증 계획 7)에서 보지 못한 항목은 「보지 못함」 으로 적고 E7 이 받는다.
 
 ## Review Focus
@@ -1627,7 +1627,7 @@ git diff origin/main...HEAD -- shared/docreview/agents plugins/spec-distill/agen
 
 - [ ] **Step 3: 미룸 · 빠짐을 설계에 올린다**
 
-`미룸` · `빠짐` 줄이 있으면 설계문서 `## 미룸` 표에 항목 · 이유 · 받는 곳을 한 행씩 더하고 커밋한다(pathspec). 손 확인(검증 계획 7)은 머지 뒤에야 볼 수 있다 — 「보지 못함」 으로 적고 받는 곳을 E7 로 둔다(설계 표에 이미 있는 행이면 더하지 않는다).
+`미룸` · `빠짐` 줄과 리뷰의 지적 가운데 뒤로 미룬 것이 있으면 설계문서 `## 미룸` 표에 항목 · 이유 · 받는 곳을 한 행씩 더하고 커밋한다(pathspec). 손 확인(검증 계획 7)은 머지 뒤에야 볼 수 있다 — 「보지 못함」 으로 적고 받는 곳을 E7 로 둔다(설계 표에 이미 있는 행이면 더하지 않는다).
 
 - [ ] **Step 4: PR 전에 대조한다**
 
