@@ -820,15 +820,16 @@ def record_own(root, roadmap_rel: str, session: str, commits: list) -> tuple:
     if not commits:
         return ()
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
-    old_settings = cs.has_old_repo_settings(path)   # 다시 쓰면 옛 절이 사라진다 — 조용히 버리지 않는다
-    data = cs.load(path, roadmap_rel)
-    have = [r["끝"] for r in data[cs.TRUST] if r["까닭"] == cs.TRUST_WHY[1]]
-    when = stamp()
-    for commit in commits:
-        if commit not in have:
-            data[cs.TRUST].append({"끝": commit, "까닭": cs.TRUST_WHY[1], "때": when, "세션": session})
-            have.append(commit)
-    cs.save(path, roadmap_rel, data, session)
+    with cs.locked(path.parent):
+        old_settings = cs.has_old_repo_settings(path)   # 다시 쓰면 옛 절이 사라진다 — 조용히 버리지 않는다
+        data = cs.load(path, roadmap_rel)
+        have = [r["끝"] for r in data[cs.TRUST] if r["까닭"] == cs.TRUST_WHY[1]]
+        when = stamp()
+        for commit in commits:
+            if commit not in have:
+                data[cs.TRUST].append({"끝": commit, "까닭": cs.TRUST_WHY[1], "때": when, "세션": session})
+                have.append(commit)
+        cs.save(path, roadmap_rel, data, session)
     return (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ()
 
 
@@ -973,12 +974,13 @@ def _clear_trust(root, roadmap_rel: str, session: str) -> tuple:
     알릴 줄들을 돌려준다 — 옛 `## 레포 설정` 절을 지웠으면 그 알림, 비우지 못했으면 그 사유. 예외를 내지 않는다(브랜치는 이미 지웠다)."""
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
     try:
-        old_settings = cs.has_old_repo_settings(path)
-        data = cs.load(path, roadmap_rel)
-        if not data[cs.TRUST]:
-            return ()
-        data[cs.TRUST] = []
-        cs.save(path, roadmap_rel, data, session)
+        with cs.locked(path.parent):
+            old_settings = cs.has_old_repo_settings(path)
+            data = cs.load(path, roadmap_rel)
+            if not data[cs.TRUST]:
+                return ()
+            data[cs.TRUST] = []
+            cs.save(path, roadmap_rel, data, session)
     except Exception as exc:
         return (TRUST_NOT_CLEARED % (type(exc).__name__, visible(_first_line(exc))),)
     return (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ()

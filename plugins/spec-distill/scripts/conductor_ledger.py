@@ -129,8 +129,12 @@ def mdir_for_write(root, roadmap: str) -> Path:
 
 
 def load(root, roadmap: str, skip: tuple = ()) -> dict:
+    return _load(mpath(root, roadmap), roadmap, skip)
+
+
+def _load(path: Path, roadmap: str, skip: tuple) -> dict:
     try:
-        return cs.load(mpath(root, roadmap), roadmap, skip)
+        return cs.load(path, roadmap, skip)
     except cs.OldPrRows as exc:
         raise Fail(3, str(exc))
     except cs.MachineError as exc:
@@ -144,14 +148,16 @@ def need_holder(root, roadmap: str, session: str) -> None:
 
 
 def update(root, roadmap: str, session: str, change, skip: tuple = ()) -> dict:
-    """표지를 쥔 세션만 쓴다. 깨진 기계 상태는 읽기에서 멈춘다(빈 상태로 덮어쓰지 않는다)."""
+    """표지를 쥔 세션만 쓴다. 깨진 기계 상태는 읽기에서 멈춘다(빈 상태로 덮어쓰지 않는다). 읽기부터 저장까지 다른 명령의 쓰기를
+    막으므로 `change` 는 받은 자료만 고친다 — 그 안에서 기계 상태를 다시 쓰면 자기를 기다린다."""
     path = mpath(root, roadmap)
     need_holder(root, roadmap, session)
-    old_settings = cs.has_old_repo_settings(path)   # 다시 쓰면 옛 절이 사라진다 — 조용히 버리지 않는다
-    data = load(root, roadmap, skip)
-    change(data)
     try:
-        cs.save(path, roadmap, data, session)
+        with cs.locked(path.parent):
+            old_settings = cs.has_old_repo_settings(path)   # 다시 쓰면 옛 절이 사라진다 — 조용히 버리지 않는다
+            data = _load(path, roadmap, skip)
+            change(data)
+            cs.save(path, roadmap, data, session)
     except cs.MachineError as exc:
         raise Fail(3, "기계 상태를 쓰지 못했다: %s" % exc)
     if old_settings:
@@ -1871,7 +1877,7 @@ def c_flush(root, a) -> int:
         if moved:
             write_atomic(intent, text)
         update(root, a.roadmap, a.session, lambda d: d.__setitem__(
-            "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
+            "쌓인 기록", [r for r in d["쌓인 기록"] if r not in rows]))
         print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s 의 결정 기록"
               % (moved, len(rows) - moved, intent))
         return 0
@@ -1888,7 +1894,7 @@ def c_flush(root, a) -> int:
             moved += 1
     write_atomic(path, text)
     update(root, a.roadmap, a.session, lambda d: d.__setitem__(
-        "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
+        "쌓인 기록", [r for r in d["쌓인 기록"] if r not in rows]))
     print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s"
           % (moved, len(rows) - moved, path))
     return 0

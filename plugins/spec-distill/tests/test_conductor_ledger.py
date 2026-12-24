@@ -14,6 +14,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -156,6 +158,88 @@ class Marker(Repo):
                            "--cells", "worktree · /x · A1 · 설계 · t")
         self.assertEqual(rc, 3)
         self.assertEqual(path.read_text(encoding="utf-8"), "깨진 글\n")
+
+
+class Together(TLS.TeamRepo):
+    """여러 명령이 같은 때에 기계 상태를 쓴다 — 어느 쪽의 줄도 사라지지 않는다. 잠금을 쥔 앞 명령의 자리는 테스트가 맡는다."""
+    ROW = "worktree · %s · A1 · 설계 · t"
+
+    def setUp(self):
+        super().setUp()
+        self.rm, self.path = TLS.rm(TLS.ALPHA), L.mpath(self.w, TLS.rm(TLS.ALPHA))
+
+    def load(self):
+        return cs.load(self.path, self.rm)
+
+    def cmd(self, name, *args):
+        return [sys.executable, str(SCRIPTS / "conductor_ledger.py"), "--root", str(self.w), name, "--roadmap", self.rm, *args]
+
+    def add(self, path):
+        return self.cmd("add", "--session", TLS.SID, "--section", "자원", "--cells", self.ROW % path)
+
+    def paths(self):
+        return sorted(r["경로"] for r in self.load()["자원"])
+
+    def write_first(self, start, wait):
+        """앞 명령이 읽은 뒤 저장하기 전에 `start` 로 뒤 명령을 띄운다. `wait(None 또는 초)` 는 그것이 끝나기를 기다린다."""
+        with cs.locked(self.path.parent):
+            data = self.load()
+            start()
+            wait(1)   # 잠금을 보지 않는 명령이면 이 사이에 쓴다
+            data["자원"].append(L.split_cells("자원", self.ROW % "/first"))
+            cs.save(self.path, self.rm, data, TLS.SID)
+        wait(None)
+
+    def test_commands_started_together_keep_every_row(self):
+        procs = []
+
+        def wait(limit):
+            for p in procs:
+                try:
+                    p.wait(limit)
+                except subprocess.TimeoutExpired:
+                    pass
+        self.write_first(lambda: procs.extend(subprocess.Popen(self.add("/%d" % i), stdout=subprocess.DEVNULL) for i in range(4)), wait)
+        self.assertEqual([p.returncode for p in procs], [0] * 4)
+        self.assertEqual(self.paths(), ["/0", "/1", "/2", "/3", "/first"])
+
+    def test_every_other_writer_of_the_trust_rows(self):
+        """원장 명령을 거치지 않고 `확인한 끝` 절을 고쳐 쓰는 자리들."""
+        w, tip, ends = str(self.w), self.tip(), lambda: [r["끝"] for r in self.load()[cs.TRUST]]
+        made = "a" * 40
+        for name, run, want in (("record_own", lambda: LS.CB.record_own(w, self.rm, TLS.SID, [made]), lambda: made in ends()),
+                                ("settle", lambda: LS.settle(w, self.rm, TLS.SID, tip), lambda: made not in ends()),
+                                ("confirm_at", lambda: LS.confirm_at(w, self.rm, TLS.SID, made), lambda: ends() == [made]),
+                                ("_clear_trust", lambda: LS.CB._clear_trust(w, self.rm, TLS.SID), lambda: ends() == [])):
+            with self.subTest(name):
+                self.assertFalse(want())
+                other = threading.Thread(target=run)
+                self.write_first(other.start, other.join)
+                self.assertTrue(want())
+                self.assertEqual(self.paths(), ["/first"])
+                L.update(self.w, self.rm, TLS.SID, lambda d: d["자원"].clear())
+
+    def test_lock_not_taken_in_time(self):
+        """쓰지 않고 까닭을 낸다. 읽기만 하는 명령은 기다리지 않는다."""
+        before = self.path.read_bytes()
+        with cs.locked(self.path.parent), mock.patch.object(cs, "LOCK_WAIT", 0.2):
+            rc, out = self.cli("add", "--roadmap", self.rm, "--session", TLS.SID, "--section", "자원", "--cells", self.ROW % "/x")
+            self.assertEqual(rc, 3, out)
+            self.assertIn("기계 상태", out)
+            self.assertEqual(self.cli("pending", "--roadmap", self.rm)[0], 0)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_a_killed_command_leaves_no_lock(self):
+        code = "import sys, time; sys.path.insert(0, sys.argv[1]); import conductor_state as cs\nwith cs.locked(sys.argv[2]): print('ok', flush=True); time.sleep(60)"
+        with subprocess.Popen([sys.executable, "-c", code, str(SCRIPTS), str(self.path.parent)], stdout=subprocess.PIPE) as p:
+            self.assertEqual(p.stdout.readline(), b"ok\n")
+            p.kill()
+        with mock.patch.object(cs, "LOCK_WAIT", 0.2):
+            self.assertEqual(self.cli("add", "--roadmap", self.rm, "--session", TLS.SID, "--section", "자원", "--cells", self.ROW % "/x")[0], 0)
+
+    def cli(self, *args):
+        with redirect_stdout(io.StringIO()) as out:
+            return L.main(["--root", str(self.w), *args]), out.getvalue()
 
 
 class SessionDefault(Repo):
@@ -1312,6 +1396,23 @@ class Pending(Repo):
         self.assertEqual(rc, 0)
         self.assertIn("## 지휘 기록\n\n- 건너뜀: 통합 리뷰 — 이유 · 둘\n", spec.read_text(encoding="utf-8"))
         self.assertEqual(cs.load(L.mpath(self.w, RM), RM)["쌓인 기록"], [])
+
+    def test_flush_keeps_a_row_added_meanwhile(self):
+        """설계문서에 옮긴 뒤 빼기 전에 다른 명령이 더한 줄은 옮기지 않았으므로 남는다."""
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "쌓인 기록", "--cells", "A1 · 지휘 기록 · 앞의 줄")
+        spec, path, late = self.w / "s.md", L.mpath(self.w, RM), {"에픽": "A1", "절": "지휘 기록", "글": "늦게 온 줄"}
+        spec.write_text(SPEC_DOC, encoding="utf-8")
+        flush = subprocess.Popen([sys.executable, str(SCRIPTS / "conductor_ledger.py"), "--root", str(self.w), "flush", "--roadmap", RM,
+                                  "--session", SID, "--epic", "A1", "--spec", str(spec)], stdout=subprocess.DEVNULL)
+        with cs.locked(path.parent):
+            while "앞의 줄" not in spec.read_text(encoding="utf-8") and flush.poll() is None:
+                time.sleep(0.01)
+            data = cs.load(path, RM)
+            data["쌓인 기록"].append(late)
+            cs.save(path, RM, data, SID)
+        self.assertEqual(flush.wait(), 0)
+        self.assertEqual(cs.load(path, RM)["쌓인 기록"], [late])
 
     def test_flush_non_holder_leaves_spec_and_twice_is_idempotent(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
