@@ -12,12 +12,12 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E1 — 판을 머지 직전에 고르기
 - 의도: 정비 PR 이 여럿 열려도 같은 판으로 합쳐지지 않아, 고친 것이 설치본에 빠짐없이 닿는다
 - 범위:
-  - 한다: 브랜치에서는 CHANGELOG 의 `Unreleased` 에만 적고 머지 직전 main 을 합친 뒤 「main 의 판 + 1」 을 적는 작은 스크립트(이슈 #470) · 그 순서에 맞게 CLAUDE.md 와 커밋 · PR 규칙, 지휘 문서, 로드맵 PR 절차 고치기 · 판을 보는 테스트 둘 맞추기
+  - 한다: 브랜치에서는 CHANGELOG 의 `Unreleased` 에만 적고 머지 직전 main 을 합친 뒤 「main 의 판 + 1」 을 적는 작은 스크립트(이슈 #470) · 그 순서에 맞게 CLAUDE.md 와 커밋 · PR 규칙, 지휘 문서 고치기 · 판을 보는 테스트 둘 맞추기
   - 안 한다: 자동 릴리스 도구 · 머지를 막는 훅
 - 의존: 없음
 - 브랜치: feature/version-at-merge
 - 묶음: E1.md
-- 경로 예약: CLAUDE.md, docs/git-workflow/commit-conventions.md, docs/git-workflow/pr-process.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md, shared/tests/test_changelog_integrity.sh, shared/tests/test_version_bump_merge.sh
+- 경로 예약: CLAUDE.md, docs/git-workflow/commit-conventions.md, docs/git-workflow/pr-process.md, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conductor-state-branch.md, shared/tests/test_changelog_integrity.sh, shared/tests/test_version_bump_merge.sh, tools/release/
 - 크기: 작음
 - 병렬: 없음(순서 첫째)
 - 순서 이유: 다른 정비 PR 이 모두 판을 올린다
@@ -26,7 +26,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E2 — 첫 문서와 레포 규칙
 - 의도: 레포를 처음 읽는 사람과 모델이 README · CLAUDE.md · 규칙 문서에서 맞는 사실만 읽는다
 - 범위:
-  - 한다: README 의 플러그인 표 · 설치 주소 · 없는 폴더 고치기 · 커밋 규칙의 영어 명령형을 한국어 규칙에 맞추기 · 저술 가이드의 필수 절에서 원칙 번호 걷기 · shared/README 고치기 · 이 문서들의 문장을 보는 테스트가 원칙 번호에 기대지 않게 하기
+  - 한다: README 의 플러그인 표 · 설치 주소 · 없는 폴더 고치기 · 커밋 규칙의 영어 명령형을 한국어 규칙에 맞추기 · 저술 가이드의 필수 절에서 원칙 번호 걷기 · shared/README 고치기 · 이 문서들의 문장을 보는 테스트가 원칙 번호에 기대지 않게 하기 · 메모리의 규칙 하나를 저술 가이드로 옮기기(`records-result.md` 의 「메모리」)
   - 안 한다: 플러그인 README 둘 · project-init 줄 지우기(E3) · 끝난 설계문서
 - 의존: E1
 - 브랜치: feature/stale-first-docs
@@ -40,7 +40,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E3 — project-init 제거
 - 의도: 쓰지 않기로 한 플러그인이 설치본과 다른 플러그인의 글 · 테스트에 남지 않는다
 - 범위:
-  - 한다: 플러그인 폴더와 마켓플레이스 항목 지우기 · `renames` 에 null 로 제거 기록 · 이름을 적은 첫 문서와 공용 진입 검사, 테스트 고치기 · 그 공용 파일에서 나온 발견 함께 고치기
+  - 한다: 플러그인 폴더와 마켓플레이스 항목 지우기 · `renames` 에 null 로 제거 기록 · 이름을 적은 첫 문서와 공용 진입 검사, 테스트 고치기 · 그 공용 파일에서 나온 발견 함께 고치기 · project-init 을 걷기로 한 네 곳이 정말 걷혔는지 다시 보기(`records-result.md` 의 「새로 본 것」)
   - 안 한다: `docs/git-workflow/` 지우기(spec-distill 이 브랜치 규칙으로 읽는다) · spec-distill README 와 지휘 스크립트의 언급(E6 · E7 이 이름 없이 고쳐 쓴다) · 받아 둔 설치 파일의 강제 삭제(설계에서 묻는다)
 - 의존: E1, E2
 - 브랜치: feature/remove-project-init
@@ -54,7 +54,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E4 — 품질 게이트
 - 의도: 품질 게이트가 재지 않은 것을 사실로 알리지 않고, 테스트가 실제로 틀린 것을 잡는다
 - 범위:
-  - 한다: 리뷰 범위 알림 · 재지 않은 새 실패 수 · 설명서 고치기 · 원칙 번호 걷기 · 늘 통과하는 테스트 고치고 겹치는 것은 표로 승인받아 지우기 · 이슈 #267 · #377 · #266 가운데 이 영역 몫
+  - 한다: 리뷰 범위 알림 · 재지 않은 새 실패 수 · 설명서 고치기 · 원칙 번호 걷기 · 늘 통과하는 테스트 고치고 겹치는 것은 표로 승인받아 지우기 · 이슈 #267 · #377 · #266 가운데 이 영역 몫 · 고칠 때 앞선 결정 함께 보기(`records-result.md` 처분표의 「넘김 E4」 행)
   - 안 한다: 탐지 리뷰어 바꾸기 · 보안 리뷰어에 웹 주기(#430) · 끄기 변수 질문(E9) · 죽은 e2e 시나리오는 앞선 결정을 다시 물은 뒤에만
 - 의존: E1
 - 브랜치: feature/stale-quality-gates
@@ -68,7 +68,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E5 — 공용 엔진과 전체 테스트 실행기
 - 의도: 두 플러그인이 함께 쓰는 리뷰 엔진 · codex 연결 · 테스트 실행기가 틀린 결과를 내지 않는다
 - 범위:
-  - 한다: 코드 블록 안의 # 을 절 끝으로 읽는 버그 · 테스트가 실제 리뷰 기록 폴더에 시험용 폴더를 남기는 것 · 테스트 0개를 성공으로 끝내는 전체 실행 · codex 오류 분류 · 로드맵마다 따로인 테스트 잠금(이슈 #321) · 원칙 번호 걷기 · 늘 통과하는 테스트
+  - 한다: 코드 블록 안의 # 을 절 끝으로 읽는 버그 · 테스트가 실제 리뷰 기록 폴더에 시험용 폴더를 남기는 것 · 테스트 0개를 성공으로 끝내는 전체 실행 · codex 오류 분류 · 로드맵마다 따로인 테스트 잠금(이슈 #321) · 원칙 번호 걷기 · 늘 통과하는 테스트 · 설계문서의 `## 미룸` 안에 붙는 참고 표(`records-result.md` 의 「새로 본 것」 — 쓰는 쪽. E7 과 함께 어느 쪽을 고칠지 정한다)
   - 안 한다: 엔진의 규칙과 상한 바꾸기 · 공용 설정(E6 · E7) · 코드 블록 판별 이슈 #468(E7)
 - 의존: E1
 - 브랜치: feature/stale-shared-engine
@@ -82,7 +82,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E6 — 앞단과 문서 리뷰 skill
 - 의도: 의도 맞추기부터 로드맵 잡기까지의 글과 스크립트가 지금 동작과 맞고, 옛 seed 길이 남지 않는다
 - 범위:
-  - 한다: 옛 seed 로 시작하는 길 끊기(거절 줄 두기 · 남길 확인 세 사례 옮긴 뒤 테스트 지우기 · 이슈 #487) · 적으라는 대로 적으면 검사가 실패하는 글 고치기 · spec-distill README 와 리뷰 프로필 고치기 · 원칙 번호 걷기 · 이슈 #488 · #490 · #480
+  - 한다: 옛 seed 로 시작하는 길 끊기(거절 줄 두기 · 남길 확인 세 사례 옮긴 뒤 테스트 지우기 · 이슈 #487) · 적으라는 대로 적으면 검사가 실패하는 글 고치기 · spec-distill README 와 리뷰 프로필 고치기 · 원칙 번호 걷기 · 이슈 #488 · #490 · #480 · 다시 본 「하지 않음」 가운데 E6 몫과 메모리의 규칙 하나 옮기기(`records-result.md` 의 「다시 본 「하지 않음」」 · 「메모리」)
   - 안 한다: 끝난 옛 brief 를 읽는 옛 이름과 기록 템플릿 지우기 · 끄기 변수 질문(E9) · skill 파일 나누기
 - 의존: E1
 - 브랜치: feature/stale-front-stage
@@ -96,7 +96,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E7 — 지휘 문서와 스크립트
 - 의도: 지휘자가 없는 명령을 권하거나 확인하지 못한 것을 사실로 말하지 않고, 남의 기록을 지우지 않는다
 - 범위:
-  - 한다: 새 형식에서만 생기는 수리 9건을 재현해 먼저 고치기 · R5 로 미뤄진 작은 수리 · 거절 글의 없는 명령 · 지우지 못한 사본 · git 오류를 다르게 읽는 것 · 잘리는 판정 줄 · 현황판의 절대경로 · 지휘 문서끼리 어긋난 곳 · 원칙 번호 걷기 · 이슈 #265 · #457 · #492 · #468
+  - 한다: 새 형식에서만 생기는 수리 9건을 재현해 먼저 고치기 · R5 로 미뤄진 작은 수리 · 거절 글의 없는 명령 · 지우지 못한 사본 · git 오류를 다르게 읽는 것 · 잘리는 판정 줄 · 현황판의 절대경로 · 지휘 문서끼리 어긋난 곳 · 원칙 번호 걷기 · 이슈 #265 · #457 · #492 · #468 · 상태 도구의 판 번호 줄로 판을 정하라는 `conducting-step-5.md` 의 문장 고치기(E1 설계가 넘김 — PR #507 머지 뒤) · 다시 본 「하지 않음」 가운데 E7 몫과 `## 미룸` 안에 붙는 참고 표의 읽는 쪽(`records-result.md` 의 「다시 본 「하지 않음」」 · 「새로 본 것」)
   - 안 한다: 새 기능 · 옛 형식 로드맵 옮기기와 재측정(지휘 맥락 경제 R5) · team-files.md 와 conductor-dispatch.md 나누기 · Lookout 화면
 - 의존: E1
 - 브랜치: feature/stale-conducting
@@ -104,7 +104,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 - 경로 예약: plugins/spec-distill/agents/integration-reviewer.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-2.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conductor-remote.md, plugins/spec-distill/references/conductor-state-branch.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/references/team-files.md, plugins/spec-distill/scripts/check_bundle_coverage.py, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/job_results.py, plugins/spec-distill/scripts/leader_seat.py, plugins/spec-distill/scripts/lookout_collect.py, plugins/spec-distill/scripts/lookout_doc.py, plugins/spec-distill/scripts/lookout_epics.py, plugins/spec-distill/scripts/merge_check.py, plugins/spec-distill/scripts/merge_prep.py, plugins/spec-distill/scripts/merged_pr_range.py, plugins/spec-distill/scripts/owner_record.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/scripts/review_intents.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/team_check.py, plugins/spec-distill/scripts/team_rules.py, plugins/spec-distill/scripts/team_status.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/walk_table.py, plugins/spec-distill/scripts/workflow_superpowers.py, plugins/spec-distill/skills/epic-conductor/, plugins/spec-distill/tests/evals/, plugins/spec-distill/tests/fixtures/sweep_anchor_fixtures.py, plugins/spec-distill/tests/fixtures/team_repo.sh, plugins/spec-distill/tests/test_bundle_coverage.sh, plugins/spec-distill/tests/test_conducting_loop.sh, plugins/spec-distill/tests/test_conducting_reference.sh, plugins/spec-distill/tests/test_conductor_branch.py, plugins/spec-distill/tests/test_conductor_dispatch_reference.sh, plugins/spec-distill/tests/test_conductor_ledger.py, plugins/spec-distill/tests/test_conductor_state_branch_docs.py, plugins/spec-distill/tests/test_conductor_status.py, plugins/spec-distill/tests/test_conductor_sync.py, plugins/spec-distill/tests/test_control_plane.sh, plugins/spec-distill/tests/test_coverage_scope.py, plugins/spec-distill/tests/test_end_gates.sh, plugins/spec-distill/tests/test_epic_conductor_skill.sh, plugins/spec-distill/tests/test_handover_repairs.sh, plugins/spec-distill/tests/test_human_gate_e2e.sh, plugins/spec-distill/tests/test_human_judge.py, plugins/spec-distill/tests/test_job_results.sh, plugins/spec-distill/tests/test_leader_seat.py, plugins/spec-distill/tests/test_merge_check.sh, plugins/spec-distill/tests/test_model_routing_docs.py, plugins/spec-distill/tests/test_no_wall_clock.sh, plugins/spec-distill/tests/test_parallel_recommend_docs.sh, plugins/spec-distill/tests/test_probe_sweep_residue.sh, plugins/spec-distill/tests/test_qg_review_reference.sh, plugins/spec-distill/tests/test_qg_review_state.py, plugins/spec-distill/tests/test_repo_defaults.py, plugins/spec-distill/tests/test_repo_literals.sh, plugins/spec-distill/tests/test_review_handoff_order.sh, plugins/spec-distill/tests/test_roadmap_migrate.py, plugins/spec-distill/tests/test_roadmap_model.py, plugins/spec-distill/tests/test_roadmap_status.sh, plugins/spec-distill/tests/test_session_fixture.py, plugins/spec-distill/tests/test_start_bundle.sh, plugins/spec-distill/tests/test_team_coverage.sh, plugins/spec-distill/tests/test_team_docs.py, plugins/spec-distill/tests/test_team_files.py, plugins/spec-distill/tests/test_team_rules.py, plugins/spec-distill/tests/test_team_status.sh, plugins/spec-distill/tests/test_team_status_stub.sh, plugins/spec-distill/tests/test_team_sync.sh, plugins/spec-distill/tests/test_team_tasks.sh, plugins/spec-distill/tests/test_team_write.sh, plugins/spec-distill/tests/test_walk_docs.py, shared/settings/repo_defaults.py, shared/settings/roadmap_model.py, shared/settings/team_layout.py
 - 크기: 발견 214건(중복 포함) — 피해 높음 8 · 중간 60
 - 병렬: E2 · E3 · E4 · E5 · E6 · E8
-- 순서 이유: 열린 PR #507 · #509 · #495 의 파일은 머지 뒤에, 새 형식 9건은 지휘 맥락 경제 E5 의 머지 전에 고친다
+- 순서 이유: 열린 PR #495 의 파일은 머지 뒤에(#507 · #509 는 2026-12-24 에 머지됐다), 새 형식 9건은 지휘 맥락 경제 E5 의 머지 전에 고친다
 - 근거: 11 · 12 · 21 · 22 · 54 조사
 
 ### E8 — 로드맵 · 이슈 · 메모리 · 남은 브랜치
@@ -115,7 +115,7 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 - 의존: 없음
 - 브랜치: feature/stale-records
 - 묶음: E8.md
-- 경로 예약: docs/qg-intent-answers/, docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md, docs/superpowers/roadmaps/2026-11-14-framing-interview-constraint-audit-brief/roadmap.md, docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-07-qg-rethink-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md, docs/superpowers/roadmaps/2026-12-23-skill-size-compaction-brief/roadmap.md, docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md
+- 경로 예약: docs/qg-intent-answers/, docs/superpowers/specs/2026-12-08-qg-generated-files-design.md, docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md, docs/superpowers/roadmaps/2026-11-14-framing-interview-constraint-audit-brief/roadmap.md, docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-07-qg-rethink-brief/roadmap.md, docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md, docs/superpowers/roadmaps/2026-12-23-skill-size-compaction-brief/roadmap.md, docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md
 - 크기: 발견 146건(중복 포함) — 피해 높음 5 · 중간 49
 - 병렬: 모두
 - 순서 이유: 플러그인을 고치지 않아 E1 을 기다리지 않는다
@@ -126,12 +126,12 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### E9 — 마무리
 - 의도: 영역을 걸친 문장이 한꺼번에 맞고, 이번에 찾은 것이 하나도 처리되지 않은 채 남지 않는다
 - 범위:
-  - 한다: 끄기 변수 표를 읽지 못했을 때의 질문을 진입 skill 여덟과 그 테스트에서 한 PR 로 고치기 · 두 플러그인의 테스트가 함께 보는 README 의 원칙 번호 걷기 · 찾은 것마다 고침 · 지움 · 이유 적고 닫음이 적혔는지 세기 · 이 로드맵이 받은 이슈 닫기
+  - 한다: 끄기 변수 표를 읽지 못했을 때의 질문을 진입 skill 여덟과 그 테스트에서 한 PR 로 고치기 · 두 플러그인의 테스트가 함께 보는 README 의 원칙 번호 걷기 · 찾은 것마다 고침 · 지움 · 이유 적고 닫음이 적혔는지 세기 · 이 로드맵이 받은 이슈 닫기 · 다시 본 「하지 않음」 가운데 E9 몫(`records-result.md`) · 이 레포를 workspace 뿌리로 옮기는 손일(돌고 있는 세션이 없을 때 사용자와 함께) · E8 이 열린 PR 때문에 기다리게 둔 화면 글 로드맵의 글 다섯 건 고치기(`records-result.md` 의 「기다림」 행)
   - 안 한다: 새로 찾기 · 새 검사 만들기
 - 의존: E2, E3, E4, E5, E6, E7, E8
 - 브랜치: feature/stale-closing
 - 묶음: E9.md
-- 경로 예약: plugins/quality-gates/skills/artifact-critique/SKILL.md, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/spec-distill/README.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/tests/test_roadmap_status.sh, shared/entry/entry_preflight.py, shared/tests/test_switch_tables.sh, shared/tests/test_writer_trust_notice.sh
+- 경로 예약: docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/E10.md, docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/E9.md, docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md, plugins/quality-gates/skills/artifact-critique/SKILL.md, plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/tests/test_governance_no_capability_caps.sh, plugins/spec-distill/README.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/tests/test_roadmap_status.sh, shared/entry/entry_preflight.py, shared/tests/test_switch_tables.sh, shared/tests/test_writer_trust_notice.sh
 - 크기: 발견 2건(중복 포함) — 피해 높음 0 · 중간 1
 - 병렬: 없음(순서 마지막)
 - 순서 이유: 여러 영역의 파일을 함께 고친다
@@ -154,6 +154,14 @@ source_brief: docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-conte
 ### 2026-12-24 · 처음 로드맵
 - 원문:
   - 「승인」
+
+### 2026-12-24 · E1 의 범위와 경로 예약을 승인된 설계와 계획에 맞추고, E8 에서 받은 답을 더한다 — E9 가 정비 끝에 레포를 workspace 뿌리로 옮기는 손일과, E8 이 열린 PR 때문에 기다리게 둔 다섯 건을 맡고, 그 파일을 예약에 더한다. E8 의 경로 예약에 qg 설계문서 하나를 더한다. 다시 연 「하지 않음」 항목의 처분과 새로 본 문제, 메모리에서 옮길 규칙은 `records-result.md` 에 있고, 받는 E2 · E3 · E5 · E6 · E7 · E9 의 범위에 그 절 이름을 적는다. 고칠 때 함께 볼 앞선 결정은 같은 문서 처분표의 「넘김」 행이고, 받는 에픽마다 묶음의 「받는 것」 에 적는다. 상태 도구의 판 번호 줄을 말하는 문장 하나는 E1 이 E7 에 넘긴다. 에픽 경계 · 의존 · 브랜치는 그대로
+- 바뀜: 바뀐 에픽 E1 · E2 · E3 · E4 · E5 · E6 · E7 · E8 · E9 「정비가 끝난 뒤」
+- 원문:
+  - 「정비가 끝난 뒤」
+  - 「아홉을 지운다」
+  - 「둘 다 고친다」
+  - 「다섯 다 고친다」
 
 ## 위험 번호표
 
