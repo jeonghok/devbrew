@@ -51,7 +51,9 @@ KEYS_FILE = "said-keys.txt"
 PENDING = "쌓인 기록"
 ON_BRANCH = PENDING + "(상태 브랜치)"
 LOCAL, REMOTE = "refs/heads/", "refs/remotes/origin/"
-PAST_DESIGN = roadmap_status.PAST_PLAN[:3]   # 새 형식의 이 단계들은 승인 관문을 지난 것이다 — 승인 줄 없이 건너뛴 설계도 든다
+NO_LOCAL_BRANCH = "상태 브랜치가 origin 에는 있으나 이 컴퓨터의 로컬에는 없어 기계 상태에 쌓았다 — ensure 뒤의 줄부터 상태 브랜치에 쌓는다"
+# 새 형식의 이 단계들은 승인 관문을 지난 것이다 — 승인 줄 없이 건너뛴 설계도 든다. 「일부 머지」 뒤에는 수가 붙는다
+PAST_DESIGN = ("계획", "구현 중", "구현 끝", "일부 머지")
 FETCH_TIMEOUT = 60
 NOT_REGULAR = "일반 파일이 아니다(링크 · 폴더 등)"
 
@@ -390,9 +392,10 @@ def _pending(place: Place, heard: _Heard, notices: list) -> None:
             why = M.stamp(str(exc), data)
         else:
             heard.pending(ON_BRANCH, rows, notices)
-            bad = LS._parse_pending(data.decode("utf-8", "replace"))[1]
-            left = ([LS.FOREIGN_UNMEASURED] if unconfirmed is None else []) + (["꼴이 틀린 줄 %d개" % bad] if bad else [])
-            why = M.stamp(" · ".join(left), data) if left else None
+            bad = [line for line in data.split(b"\n") if LS._parse_pending(line.decode("utf-8", "replace"))[1]]
+            if bad:   # 해시는 틀린 줄만의 것이다 — 다른 줄이 더해져도 「직접 읽음」 이 이어진다
+                heard.unread.append((ON_BRANCH, M.stamp("꼴이 틀린 줄 %d개" % len(bad), b"\n".join(bad))))
+            why = M.stamp(LS.FOREIGN_UNMEASURED, data) if unconfirmed is None else None
     if why:
         heard.unread.append((ON_BRANCH, why))
 
@@ -688,7 +691,7 @@ def design_state(root, roadmap: str, epic: str, report: Optional[dict] = None) -
     block = L._block(report, epic)
     basis = "단계 %s · %s" % (block["stage"], block.get("reason"))
     team = report.get("layout") == team_layout.LAYOUT_TEAM
-    if block["stage"] in L.DONE or team and block["stage"] in PAST_DESIGN:
+    if block["stage"] in L.DONE or team and block["stage"].startswith(PAST_DESIGN):
         return "끝남", basis
     specs_dir = (report.get("settings") or {}).get("specs_dir")
     if not team and not specs_dir:
@@ -799,6 +802,14 @@ def _to_branch(place: Place, row: dict, session: str) -> tuple:
     return added, ["남은 자리: %s — %s" % (ON_BRANCH, CB.branch_of(place.name)), reach] + notes
 
 
+def _why_not_branch(place: Place) -> str:
+    """새 형식인데 상태 브랜치에 쌓지 못하는 까닭."""
+    if LS.pending_team(place.top, place.roadmap):
+        remote = branch_tip.resolve(place.top, REMOTE + CB.branch_of(place.name))
+        return NO_LOCAL_BRANCH if remote else LS.PENDING_NO_BRANCH
+    return CB.availability(place.top, place.roadmap) or "작업 트리에서 새 형식의 로드맵을 읽지 못해 상태 브랜치에 쌓지 않았다"
+
+
 def _keep(place: Place, report: dict, a, item: M.Item) -> tuple:
     """표지를 쥔 세션이면 쌓인 기록에, 아니면 자기 에픽의 파일에 → (더했나, 있는 곳의 줄). 이미 있는 말은 더하지 않는다."""
     row, added = {"에픽": place.epic, "절": M.SECTION, "글": M.to_cell(item)}, []
@@ -816,8 +827,7 @@ def _keep(place: Place, report: dict, a, item: M.Item) -> tuple:
                 if row not in L.load(place.top, place.roadmap)[PENDING] or _on_branch(place, row, LOCAL, REMOTE):
                     return _to_branch(place, row, session)
             else:
-                here.append(LS.PENDING_NO_BRANCH if LS.pending_team(place.top, place.roadmap) else CB.availability(place.top, place.roadmap)
-                            or "작업 트리에서 새 형식의 로드맵을 읽지 못해 상태 브랜치에 쌓지 않았다")
+                here.append(_why_not_branch(place))
         L.update(place.top, place.roadmap, session, put)
     except L.Fail as exc:
         if exc.rc != 5:   # 5 는 표지가 이 세션 것이 아니라는 것이고, 그때 원장은 그대로다

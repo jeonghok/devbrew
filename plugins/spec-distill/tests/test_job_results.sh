@@ -479,6 +479,9 @@ assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 목표 칸�
 variant "$GOOD" g-append decide E1 "- 결정 · 2026-11-29 · 「덧붙인 결정」" || no "변이 브랜치 g-append 를 만들지 못했다"
 calm v/g-append "결정 기록 끝에 덧붙이기만"
 assert_not_contains "$(cat "$T/out.txt")" "알림: 과제 파일" "AC7 지킬: 결정 기록 끝에 덧붙이기만 — 과제 파일 알림도 없다"
+variant "$GOOD" g-said put "$TM/jobs/E1/said.md" "# E1 의 사용자 말" || no "변이 브랜치 g-said 를 만들지 못했다"
+calm v/g-said "자기 과제 폴더의 하신 말 파일을 더함"
+assert_eq "$(rcpt v/g-said "$LINE_GOOD")" "받음||implement-plan-1-1.md" "AC7 받음: 받은 뒤 자기 과제 폴더의 하신 말 파일을 더함 — 받음 그대로"
 
 # 되돌림 — 남은 변경이 없으면 받고 알린다
 g checkout -q -b v/g-back "$GOOD" && addline "$TM/RULES.md" "- 잠깐 바꾼 규칙" && g commit -qm "규칙 고침" && BX="$(g rev-parse HEAD)" \

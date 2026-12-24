@@ -490,11 +490,13 @@ class Original(unittest.TestCase):
         self.assertEqual(self.rows(data), dict(want, **{"S1#5": "짧은 글"}))
 
     def test_same_number_from_two_sources(self):
-        """번호는 결과물마다 따로 매긴다 — 뒤의 것이 사라지거나 앞의 줄 번호를 쓰지 않는다. 글이 같아도 다른 결과물의 말이면 다른 말이다."""
-        a, b = only6("- **S2** 🗣 말:\n  > 네\n  > 하나"), only6("- **S2** 🗣 말:\n  > 네\n  > 하나")
-        data = copy_of((SOURCE, "사용자 원문", a), ("docs/other.md", "사용자 원문", b), (AUDIT, "사용자 원문", only6("- **S2** 🗣 말:\n  > 다르게 적힌 글")))
-        self.assertEqual(self.rows(data), {"S2#1": "네", "S2#2": "하나", "S2#3": "네", "S2#4": "하나", "S2#5": "다르게 적힌 글"})
-        self.assertIn("other.md", M.original_rows(data, "original.md")[0][2].source)
+        """감사 기록의 항목이 결과물의 같은 번호와 글이 다르면, 사라지거나 앞의 줄 번호를 쓰지 않고 그 뒤를 잇는다."""
+        data = copy_of((SOURCE, "사용자 원문", only6("- **S2** 🗣 말:\n  > 네\n  > 하나", "- **S3** 🗣 말:\n  > 셋")),
+                       (AUDIT, "사용자 원문", only6("- **S2** 🗣 말:\n  > 네\n  > 둘", "- **S3** 🗣 말:\n  > 셋")))
+        self.assertEqual(self.rows(data), {"S2#1": "네", "S2#2": "하나", "S3#1": "셋", "S2#3": "네", "S2#4": "둘"})
+        sources = {row.rid: row.source for row in M.original_rows(data, "original.md")[0]}
+        self.assertIn("t.audit.md", sources["S2#3"])
+        self.assertNotIn("t.audit.md", sources["S2#1"])
 
     def test_what_cannot_be_read(self):
         good = copy_of((SOURCE, "사용자 원문", only6("- **S1** 🗣 말:\n  > 하나")), (AUDIT, "사용자 원문", "## 6. 사용자 원문\n\n번호 없는 글"))
@@ -1974,6 +1976,17 @@ class Team(test_leader_seat.TeamRepo):
         self.assertNotIn(LS.PENDING_NO_BRANCH, self.add("A1", 0, "말"))   # 브랜치가 생긴 뒤에 다시 남겨도 한 번이다
         self.assertEqual((self.here(), self.on_branch()), (["말"], [""]))
 
+    def test_branch_only_on_the_remote(self):
+        """원격에 있는 상태 브랜치를 없다고 하지 않는다."""
+        self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA)
+        out = self.add("A1", 0, "말")
+        self.assertNotIn(LS.PENDING_NO_BRANCH, out)
+        self.assertIn(U.NO_LOCAL_BRANCH, out)
+        self.assertEqual((self.here(), self.on_branch(repo=self.o)), (["말"], [""]))
+        CB.ensure(str(self.w), TEAM_RM, self.HOLDER)   # 까닭이 말하는 대로 하면 다음 말은 브랜치에 쌓인다
+        self.assertNotIn(U.NO_LOCAL_BRANCH, self.add("A1", 0, "둘째"))
+        self.assertEqual(self.on_branch(), [self.line(said("둘째"))])
+
     def test_both_places_are_read(self):
         self.add("A1", 0, "브랜치의 말")
         L.update(self.w, TEAM_RM, self.HOLDER, lambda d: d["쌓인 기록"].extend(
@@ -2008,6 +2021,23 @@ class Team(test_leader_seat.TeamRepo):
         blob = self.g("rev-parse", "refs/remotes/origin/conductor/%s:%s" % (ALPHA, self.PENDING))
         (self.w / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
         self.rids(rc=3)
+
+    def test_malformed_lines_that_were_read(self):
+        """꼴이 틀린 줄에 적은 「직접 읽음」 은 다른 줄이 더해져도 이어지고, 틀린 줄이 바뀌면 이어지지 않는다."""
+        def bad(name, line):
+            self.foreign_edit(name, {self.PENDING: line + "\n"})
+        bad("one", "꼴이 틀린 줄")
+        (place, why, _read), = self.list(rc=3).unread
+        path = self.w / TEAM.job("A1", "said-table.md")
+        path.write_text(path.read_text(encoding="utf-8").replace(why, why + " · 직접 읽음: 읽었다"), encoding="utf-8")
+        CB.ensure(str(self.w), TEAM_RM, self.HOLDER)
+        self.add("A2", 0, "다른 에픽의 말")
+        self.assertIn(self.line(said("다른 에픽의 말"), "A2"), self.on_branch())
+        self.assertEqual(self.list(rc=3).unread, [(place, why, "읽었다")])
+        with mock.patch.object(LS, "pending_rows", return_value=([], None, 0)):   # 재지 못한 것은 따로 읽지 못한 출처다
+            self.assertEqual(sorted(read for _p, _w, read in self.list(rc=3).unread), ["", "읽었다"])
+        bad("two", "다르게 틀린 줄")
+        self.assertEqual([read for _p, _w, read in self.list(rc=3).unread], [""])
 
     def test_diverged_branch(self):
         """갈라진 끝 가운데 하나라도 옮겨 가면 앞서 적은 「직접 읽음」 이 이어지지 않는다."""
@@ -2071,7 +2101,8 @@ class Team(test_leader_seat.TeamRepo):
             return U.design_state(self.w, TEAM_RM, "A1", report)[0]
         for want, stage, refs in (
                 ("끝남", "설계 중", {"local": "done"}), ("끝남", "설계 중", {"local": "draft", "origin": "done"}), ("끝남", "준비", {"trunk": "done"}),
-                ("끝남", "머지됨", {}), ("끝남", "계획", {"local": "draft"}), ("끝남", "설계 중", {"local": "broken", "origin": "done"}),
+                ("끝남", "머지됨", {}), ("끝남", "계획", {"local": "draft"}), ("끝남", "일부 머지 1/2", {"local": "draft"}),
+                ("끝남", "설계 중", {"local": "broken", "origin": "done"}),
                 ("진행", "준비", {}), ("진행", "설계 중", {"local": "draft"}), ("진행", "설계 중", {"local": "gone", "trunk": "gone"}),
                 ("모름", "설계 중", {"local": "broken"}), ("모름", "설계 중", {"local": "torn"}), ("모름", "알 수 없음", {"local": "draft"})):
             with self.subTest(want, stage=stage, refs=refs):
