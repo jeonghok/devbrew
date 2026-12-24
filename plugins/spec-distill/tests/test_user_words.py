@@ -1942,29 +1942,47 @@ class PostCollect(Repo):
         self.assertEqual([i.text for i in self.items()], ["앞", "왼쪽", "둘 다", "바꾼 글", "오른쪽"])
 
     def test_post_after_a_real_merge(self):
-        """git 은 두 쪽이 같은 끝 펜스를 충돌 밖으로 뺀다 — 표시만 지우면 항목이 섞인다. 글을 잃지 않고 3 이고, 한쪽 판에서 부르면 다 모인다."""
-        base, left, right = (said(t) for t in ("앞", "왼쪽", "오른쪽"))
-        rel, good = FOLDER + "E1.said.md", {}
-        for name, items in (("o", [base]), ("a", [base, left]), ("b", [base, right])):
-            good[name] = self.file("E1", *items)[rel]
-            self.put(self.t, name, good[name])
-        self.mine(base, left, right)
-        self.publish("feature/e1", {rel: good["b"]})
-        merged = subprocess.run(["git", "merge-file", "-p", "--union", "a", "o", "b"], cwd=str(self.t), capture_output=True).stdout
-        self.assertNotEqual(M.parse_file(merged.decode("utf-8")).problems, [])
-        self.put(self.w, rel, merged)
+        """git 은 두 쪽에 같은 끝 펜스를 충돌 밖으로 뺀다 — 표시만 지우면 항목이 섞이고, 그때는 글을 잃지 않고 3 이다.
+        우리 쪽 파일 뒤에 저쪽 본문을 붙이면(설계 §4) 이 파일에만 있는 다른 에픽의 말과 확인되지 않은 말까지 모두 한 번씩 남는다."""
+        base, both, left, right, sent, foreign = (said(t) for t in ("앞", "둘 다", "왼쪽", HARD, "E3 로 보낸 말", "남의 말"))
+        rel = FOLDER + "E1.said.md"
+        self.commit(self.w, self.file("E1", base))
+        self.git(self.w, "checkout", "-q", "-b", "side/x")   # 에픽 브랜치가 아니라 여기에만 있는 말은 다른 데서 읽히지 않는다
+        self.commit(self.w, self.file("E1", base, right, replace(sent, to="E3"), both, foreign))
+        self.git(self.w, "checkout", "-q", "trunk")
+        self.commit(self.w, self.file("E1", base, both, left))
+        self.mine(base, both, left, right, sent)
+
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=str(self.w), capture_output=True).stdout
+        git("merge", "-q", "side/x")
+        self.assertEqual(self.git(self.w, "diff", "--name-only", "--diff-filter=U"), rel)
+        ours, theirs = (git("show", ":%d:%s" % (n, rel)) for n in (2, 3))
+        stripped = b"".join(l for l in self.said_file().read_bytes().splitlines(True) if l[:7] not in (b"<<<<<<<", b"=======", b">>>>>>>"))
+        self.put(self.w, rel, stripped)
         self.post(3)
-        self.assertTrue(self.said_file().read_bytes().startswith(merged))
-        self.put(self.w, rel, good["a"])
-        self.post()
-        self.assertEqual(self.items(), [base, left, right])
+        self.assertTrue(self.said_file().read_bytes().startswith(stripped))
+        self.put(self.w, rel, ours + theirs.split(b"---\n", 2)[2])
+        out = self.post()
+        self.assertIn(M.item_key(foreign), out)
+        self.assertEqual(self.said_file().read_bytes().decode("utf-8"),
+                         self.file("E1", base, both, left, right, replace(sent, to="E3"), foreign)[rel])
+
+    def test_post_into_a_file_headed_for_another_epic(self):
+        """말은 올리되, 파일에 남은 문제라 3 이다."""
+        self.put(self.w, FOLDER + "E1.said.md", M.render_file("E9", RM, [said("있던 말")]))
+        self.pend("E1", said("쌓인 말"))
+        self.mine(said("있던 말"), said("쌓인 말"))
+        for _ in range(2):
+            self.assertIn("E9 · " + RM, self.post(3))
+            self.assertEqual(self.items(), [said("있던 말"), said("쌓인 말")])
 
     def test_post_leaves_a_file_it_cannot_append_to(self):
-        """덧붙이면 말이 묻히는 파일과 링크 — 그대로 두고 3, 확인되지 않은 말도 함께 낸다."""
+        """덧붙이면 말이 묻히는 파일과 링크 — 그대로 두고 3, 올리지 못한 확인된 말과 확인되지 않은 말의 이름을 낸다."""
         self.pend("E1", said("쌓인 말"))
-        self.mine(said("쌓인 말"))
+        self.mine(said("쌓인 말"), said("있던 말"))
         self.publish("feature/e1", self.file("E1", said("남의 말")))
-        good = self.file("E1", said("있던 말"), said("있던 말"))[FOLDER + "E1.said.md"]
+        good = self.file("E1", said("있던 말"), said("있던 말"), said("끝 말"))[FOLDER + "E1.said.md"]
         for name, data in (("닫히지 않은 펜스", good[:-len("~~~~\n")]), ("머리말 없음", good[good.index("### "):]), ("UTF-8 이 아님", b"\xff\xfe")):
             with self.subTest(name):
                 path = self.put(self.w, FOLDER + "E1.said.md", data)
@@ -1973,10 +1991,12 @@ class PostCollect(Repo):
                 self.assertEqual(path.read_bytes(), before)
                 self.assertIn(str(path), out)
                 self.assertIn(M.item_key(said("남의 말")), out)
+                self.assertIn(M.item_key(said("쌓인 말")), out)
+                self.assertNotIn(M.item_key(said("있던 말")), out)   # 이미 파일에 있다
         target = self.put(self.t, "target.md", good)
         self.said_file().unlink()
         self.said_file().symlink_to(target)
-        self.post(3)
+        self.assertIn(M.item_key(said("쌓인 말")), self.post(3))
         self.assertEqual((target.read_text(encoding="utf-8"), self.said_file().is_symlink()), (good, True))
 
     def test_collect_once(self):

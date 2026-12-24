@@ -942,23 +942,26 @@ def _confirm(a) -> int:
 
 
 def _to_commit(place: Place) -> str:
-    """하신 말 파일에 커밋할 것이 남았나 — HEAD 의 것과 바이트로 견준다."""
+    """하신 말 파일을 HEAD 의 것과 바이트로 견준 사실."""
     (now, _why), (head, why) = _read_disk(place.top, place.said()), _read_tree(place.top, "HEAD", place.said())
     if why:
-        return "HEAD 의 파일을 읽지 못해 커밋할 것이 있는지 확인하지 못했다 — " + why
+        return "HEAD 의 파일을 읽지 못해 커밋한 것과 같은지 확인하지 못했다 — " + why
     if now is None:
         return "파일은 없고, 만들지 않았다"
-    return "커밋할 것은 없다 — HEAD 의 파일과 같다" if now == head else "아직 커밋하지 않았다"
+    return "HEAD 에 있는 파일과 같다" if now == head else "아직 커밋하지 않았다"
 
 
 def c_post(a) -> int:
     place, report, notices = _start(a)
     src = read_sources(place, report)
     items, unread, stopped = list(src.trusted_items.values()), src.unread, None
+    kept: List[str] = []
     try:
         text, new = _edit_said(place, lambda text: M.post_items(text, place.epic, items))
     except L.Fail as exc:
-        stopped, head, left = exc, "아무것도 올리지 않았다", []
+        there, _why = _said_digests(place)
+        kept = [M.item_key(i) for i in items if M.item_digest(i) not in there]
+        stopped, head, left = exc, "아무것도 올리지 않았다 · 올리지 못한 확인된 말 %d개" % len(kept), []
     else:
         old, now = M.parse_file(text), M.parse_file(new)
         had = {M.item_digest(i) for _key, i in old.items if i.to in ("", place.epic)}
@@ -974,6 +977,7 @@ def c_post(a) -> int:
     lost = [e.row.rid for e in table.entries if e.row.rid.startswith("U-") and e.row.rid.partition("#")[0] not in known]
     _show("[spec-distill] %s — %s · 누가 더했는지 확인되지 않아 옮기지 않은 말 %d개 · 읽지 못한 출처 %d개"
           % (place.epic, head, len(src.unverified), len(unread)),
+          ("올리지 못한 확인된 말", kept),
           ("확인되지 않은 말", ["%s — %s" % (key, where) for key, _item, where in src.unverified]),
           ("읽지 못한 출처", ["%s — %s" % u for u in unread]), ("하신 말 파일에 남은 문제", left),
           ("표에 있으나 읽은 출처 어디에도 없어 올리지 못한 줄 — `check --spec` 이 계속 남은 것으로 낸다", lost),
@@ -981,7 +985,7 @@ def c_post(a) -> int:
     if stopped:
         raise stopped
     print("%s — %s · %s" % ("썼다" if new != text else "파일을 고치지 않았다", _at(place.top, place.said()), _to_commit(place)))
-    return 3 if unread or now.problems or table.problems else 0
+    return 3 if unread or left or table.problems else 0
 
 
 def c_collect(a) -> int:
