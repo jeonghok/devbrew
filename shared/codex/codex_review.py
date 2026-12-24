@@ -449,27 +449,22 @@ def _save(run: Run) -> None:
     _write(_state_path(run), json.dumps(asdict(run), indent=1) + "\n")
 
 
-def _is_our_copy(run: Run) -> bool:
-    """`…/.claude/worktrees/qg-codex-<세션 8자>-<실행 id>` 꼴인가. 어느 레포의 것인지는 `qg-worktree.sh remove` 가 본다."""
-    top, _, name = run.copy.rpartition("/.claude/worktrees/")
-    named = re.fullmatch(r"qg-codex-[A-Za-z0-9_-]{1,8}-" + run.run_id, name)
-    return bool(named) and top.startswith("/") and os.path.normpath(run.copy) == run.copy
-
-
 def _tmp_path(run_id: str) -> str:
     return os.path.join(TMP_BASE, "devbrew-codex-" + run_id)
 
 
 def _load_run(path: Path) -> Run:
     """상태 파일 하나. 리뷰 대상 레포가 심은 파일일 수 있어, 창 · 복사본 · 임시 폴더 · 상태 파일의 자리가
-    모두 이 실행 id 의 것이 아니면 받지 않는다 — 그래야 다른 창을 끝내거나 다른 폴더를 지우지 않는다."""
+    모두 이 실행 id 의 것이 아니면 받지 않는다 — 그래야 다른 창을 끝내거나 다른 폴더를 지우지 않는다.
+    복사본이 이 레포의 것인지는 지울 때 `qg-worktree.sh remove` 가 본다."""
     try:
         run = Run(**json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError, TypeError, RecursionError) as exc:
         raise Stop("state_unreadable", str(path)) from exc
     typed = all(type(getattr(run, f.name)).__name__ == f.type for f in fields(run))
     if not (typed and re.fullmatch(r"[0-9a-f]{8}", run.run_id) and _state_path(run) == path
-            and run.window == "codex-review-" + run.run_id and _is_our_copy(run) and run.tmp == _tmp_path(run.run_id)):
+            and run.window == "codex-review-" + run.run_id and run.tmp == _tmp_path(run.run_id)
+            and re.fullmatch(r"/.*/\.claude/worktrees/qg-codex-[A-Za-z0-9_-]{1,8}-" + run.run_id, run.copy, re.S)):
         raise Stop("state_unreadable", str(path))
     return run
 
