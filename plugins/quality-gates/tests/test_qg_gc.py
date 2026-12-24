@@ -1,4 +1,5 @@
 """Tests for scripts/qg-gc.py — TTL-based session-folder GC."""
+import json
 import os
 import re
 import shutil
@@ -288,6 +289,110 @@ class TestQgGc(unittest.TestCase):
         run_gc(self.tmp)
         self.assertFalse(folder.exists(), "폴더 안 링크가 가리키는 밖의 신선한 파일이 폴더를 살렸다 — 링크를 따라갔다")
         self.assertTrue(target.exists(), "링크 너머 파일을 지웠다")
+
+
+# 가짜 hc — 창은 상태를 적은 파일 하나다. FAKE_HC=keeps 면 끝난 창이 목록에서 지워지지 않는다.
+FAKE_HC = """#!/bin/sh
+echo "$1" >> "$FAKE_HC_DIR/log"
+for name; do :; done
+w="$FAKE_HC_DIR/$name"
+[ -f "$w" ] || { echo '{"error": {"kind": "not_found"}}' >&2; exit 3; }
+[ "$1" = kill ] && { echo finished > "$w"; [ -z "$FAKE_RESUME" ] || { echo new > "$FAKE_RESUME.tmp"; mv "$FAKE_RESUME.tmp" "$FAKE_RESUME"; }; }
+[ "$1" = rm ] && [ "$FAKE_HC" != keeps ] && rm "$w"
+echo "{\\"name\\": \\"$name\\", \\"state\\": \\"$(cat "$w" 2>/dev/null || echo finished)\\"}"
+"""
+
+
+class CodexWindowTest(unittest.TestCase):
+    """세션 폴더를 지우기 전에 거기 적힌 codex 창을 닫는다. 지울 폴더가 아니면 창도 건드리지 않는다."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo, self.hc_dir = self.tmp / "repo", self.tmp / "hc"
+        self.hc_dir.mkdir()
+        (self.hc_dir / "bin").mkdir()
+        hc = self.hc_dir / "bin/hc"
+        hc.write_text(FAKE_HC, encoding="utf-8")
+        hc.chmod(0o755)
+        self.env = {"PATH": "%s:%s:/usr/bin:/bin" % (hc.parent, os.path.dirname(sys.executable)), "FAKE_HC_DIR": str(self.hc_dir)}
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git + ["init", "-q", str(self.repo)], check=True)
+        subprocess.run(git + ["-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+
+    def session(self, sid, run_id, hours=48):
+        """열린 codex 실행이 있는 세션 폴더. (폴더, 복사본, 창 파일)."""
+        folder = make_session_dir(self.repo, sid)
+        done = subprocess.run(["bash", str(GC.parent / "qg-worktree.sh"), "create-codex", "HEAD", sid, run_id],
+                              cwd=self.repo, capture_output=True, text=True, check=True)
+        codex, copy, window = folder / "codex", done.stdout.strip(), "codex-review-" + run_id
+        codex.mkdir()
+        (codex / ("run-%s.json" % run_id)).write_text(json.dumps({
+            "run_id": run_id, "window": window, "permission": "devbrew-" + run_id, "copy": copy,
+            "tmp": os.path.realpath("/tmp") + "/devbrew-codex-" + run_id, "out": str(codex / "findings.yaml"),
+            "raw": str(codex / ("raw-%s.md" % run_id)), "prompt": "p", "session_id": sid,
+            "started_at": 1.0, "read_only": False, "web": True}), encoding="utf-8")
+        (self.hc_dir / window).write_text("live")
+        self.age(folder, hours)
+        return folder, Path(copy), self.hc_dir / window
+
+    @staticmethod
+    def age(folder, hours=48):
+        old = time.time() - hours * 3600
+        for path in [*folder.rglob("*"), folder]:
+            os.utime(path, (old, old), follow_symlinks=False)
+
+    def gc(self, *args, **env):
+        done = run_gc(self.repo, {**self.env, **env}, list(args))
+        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+        return done.stderr
+
+    def test_window_and_copy_are_gone_before_the_folder(self):
+        folder, copy, window = self.session("oldsess00001", "0a1b2c3d")
+        self.assertEqual(self.gc(), "")
+        self.assertEqual([p.exists() for p in (folder, copy, window)], [False] * 3)
+
+    def test_a_folder_that_stays_keeps_its_window(self):
+        young = self.session("youngsess001", "0a1b2c3d", hours=1)
+        own = self.session("ownsession01", "ffffffff")
+        self.assertEqual(self.gc("--session-id", "ownsession01"), "")
+        self.assertEqual([p.exists() for p in young + own], [True] * 6)
+        self.assertFalse((self.hc_dir / "log").exists())
+
+    def test_a_codex_that_does_not_close_keeps_the_whole_folder(self):
+        stuck, copy, _ = self.session("stucksess001", "0a1b2c3d")
+        kept = sorted(p.name for p in stuck.rglob("*"))
+        other = make_session_dir(self.repo, "plainsess001", mtime_offset_seconds=-48 * 3600)
+        self.assertIn("stucksess001", self.gc(FAKE_HC="keeps"))
+        self.assertEqual((sorted(p.name for p in stuck.rglob("*")), copy.exists(), other.exists()), (kept, True, False))
+
+    def test_a_window_that_may_be_alive_is_tried_once(self):
+        # 끝나지 않는 창은 하나에 30초가 든다. hc 가 없을 때도 같은 사유다
+        folders = [self.session("stucksess00%d" % i, "0a1b2c3%d" % i)[0] for i in range(2)]
+        (self.hc_dir / "bin/hc").unlink()
+        told = self.gc()
+        self.assertEqual(told.count("codex-review-0a1b2c3"), 1, told)
+        for folder in folders:
+            self.assertIn(folder.name, told)
+            self.assertTrue(list(folder.glob("codex/run-*.json")))
+
+    def test_a_session_that_comes_back_while_closing_is_kept(self):
+        folder, _, _ = self.session("backsess0001", "0a1b2c3d")
+        self.gc(FAKE_RESUME=str(folder / "result.md"))
+        self.assertEqual((folder / "result.md").read_text(), "new\n")
+
+    def test_nothing_is_asked_without_an_open_run(self):
+        plain = make_session_dir(self.repo, "plainsess001")
+        (plain / "codex").mkdir()
+        (plain / "codex/raw-0a1b2c3d.md").write_text("x")
+        linked, copy, window = self.session("linksess0001", "ffffffff")
+        (linked / "codex").rename(self.tmp / "elsewhere")   # 링크로 심은 codex/ 는 링크만 지운다
+        (linked / "codex").symlink_to(self.tmp / "elsewhere")
+        for folder in (plain, linked):
+            self.age(folder)
+        self.assertEqual(self.gc(), "")
+        self.assertEqual((plain.exists(), linked.exists(), (self.hc_dir / "log").exists()), (False, False, False))
+        self.assertTrue(copy.exists() and window.exists() and (self.tmp / "elsewhere/run-ffffffff.json").exists())
 
 
 def _load_gc_common():

@@ -210,13 +210,15 @@ def safe_rmtree(target, root) -> bool:
     return True
 
 
-def gc_one(folder: Path, ttl: int, root) -> bool:
+def gc_one(folder: Path, ttl: int, root, before_remove=None) -> bool:
     """폴더 하나를 TTL 기준으로 수집. 실제로 걷어냈으면 True.
 
     레이스 가드 2층(호출자의 `locked_root` 락까지 합쳐 3층): ① `DOUBLE_STAT_DELAY_S`
     간격의 double-stat 로 "지금 쓰이는 중"을 걸러내고, ② rename 을 먼저 해
     사라짐을 원자적으로 만든 뒤 지운다. rename 이 성공한 시점에 그 폴더는 이미
     root 에서 사라졌으므로, 뒤이은 삭제가 실패해도 True 다.
+
+    `before_remove(folder)` 는 나이 판정을 다 지나 지우기로 한 폴더에서만 부른다. 거짓을 내면 지우지 않는다.
     """
     if within_grace(folder):
         return False
@@ -232,6 +234,8 @@ def gc_one(folder: Path, ttl: int, root) -> bool:
     except OSError:
         return False
     if snap1 != snap2:
+        return False
+    if before_remove is not None and not before_remove(folder):
         return False
     pending = folder.parent / "{0}{1}".format(GC_PENDING_PREFIX, uuid.uuid4().hex)
     try:

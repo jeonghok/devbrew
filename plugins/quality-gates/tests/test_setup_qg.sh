@@ -184,6 +184,44 @@ assert "X4b: stop 이 실패해도 setup 은 exit 0" "test '$RC' -eq 0"
 assert "X4b: stderr 에 내리지 못한 사유가 실린다" "grep -q 'pgid 파일이 판독 불가' err"
 cd / && rm -rf "$TMPDIR"
 
+# --- codex: 앞 실행이 남긴 창을 폴더보다 먼저 닫는다. 닫지 못하면 codex/ 만 남긴다 ---
+TMPDIR=$(mktemp -d "$QG_OUTER_TMP/tmp.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1; TMPDIR=$(pwd -P)
+unset CLAUDE_CODE_SESSION_ID
+SID="test-codex-$$"; D=".claude/quality-gates/$SID"; W="codex-review-0a1b2c3d"
+git init -q -b trunk; git -c user.name=t -c user.email=t@t commit -q --allow-empty -m x; mkdir bin sub
+# 가짜 hc — 창은 파일 하나다. 파일에 keeps 라고 적혀 있으면 끝난 창이 목록에서 지워지지 않는다
+cat > bin/hc <<HC
+#!/bin/sh
+echo "\$1" >> "$TMPDIR/hc.log"
+[ -f "$TMPDIR/window" ] || { echo '{"error": {"kind": "not_found"}}' >&2; exit 3; }
+[ "\$1" = rm ] && ! grep -q keeps "$TMPDIR/window" && rm "$TMPDIR/window"
+echo '{"name": "$W", "state": "finished"}'
+HC
+chmod +x bin/hc
+codex_run() {   # 열린 codex 실행이 있는 세션 폴더와 그 복사본을 만든다
+  mkdir -p "$D/codex"; : > "$D/result.md"; echo x > "$D/review.diff"; echo "$1" > window; rm -f hc.log
+  [ -d "$COPY" ] || COPY=$(bash "$PLUGIN_ROOT/scripts/qg-worktree.sh" create-codex HEAD "$SID" 0a1b2c3d)
+  python3 -I -c 'import json, os, sys
+d, copy = os.path.realpath(sys.argv[1]), sys.argv[2]
+json.dump({"run_id": "0a1b2c3d", "window": "codex-review-0a1b2c3d", "permission": "p", "copy": copy, "prompt": "p",
+           "tmp": os.path.realpath("/tmp") + "/devbrew-codex-0a1b2c3d", "out": d + "/findings.yaml", "raw": d + "/raw-0a1b2c3d.md",
+           "session_id": "s", "started_at": 1.0, "read_only": False, "web": True}, open(d + "/run-0a1b2c3d.json", "w"))' "$D/codex" "$COPY"
+}
+COPY=""; codex_run keeps
+PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" >out 2>err; RC=$?
+assert "codex: 닫지 못해도 setup 은 exit 0" "test '$RC' -eq 0"
+assert "codex: 닫지 못하면 codex/ 의 상태 파일과 복사본이 남는다" "test -f '$D/codex/run-0a1b2c3d.json' -a -d '$COPY'"
+assert "codex: 나머지는 지우고 새로 만든다" "test ! -e '$D/review.diff' && grep -q 'session_id:' '$D/result.md'"
+assert "codex: 닫지 못한 창을 stderr 에 알린다" "grep -q '$W' err"
+codex_run ends
+( cd sub && PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" ) >out 2>err; RC=$?
+assert "codex: 하위 폴더에서 시작해도 창 · 복사본 · codex/ 가 없다" "test '$RC' -eq 0 -a ! -e window -a ! -e '$COPY' -a ! -e '$D/codex'"
+assert "codex: 닫았으면 더하는 출력이 없다" "test ! -s err && test \"\$(wc -l < out | tr -d ' ')\" -eq 1"
+codex_run ends; mv "$D/codex" elsewhere; ln -s "$TMPDIR/elsewhere" "$D/codex"
+PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" >out 2>err
+assert "codex: 링크로 심은 codex/ 는 링크만 지운다" "test ! -e '$D/codex' -a -f elsewhere/run-0a1b2c3d.json -a -f window -a -d '$COPY' -a ! -e hc.log"
+cd / && rm -rf "$TMPDIR"
+
 # --- AC21: range 인자 ---
 TMPDIR=$(mktemp -d "$QG_OUTER_TMP/tmp.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1; git init -q -b trunk; unset CLAUDE_CODE_SESSION_ID
 out="$("$SCRIPT" --session-id "test-range-$$" range abc123 2>&1)"; rc=$?

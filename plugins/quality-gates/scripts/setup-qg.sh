@@ -299,7 +299,15 @@ elif [[ -d "$STATE_DIR" ]]; then
   if ! E2E_STOP_OUT=$(bash "$SCRIPT_DIR/e2e-state.sh" stop --dir "$STATE_DIR" 2>&1); then
     echo "[quality-gates] 앞 실행의 e2e 앱을 내리지 못했다 — ${E2E_STOP_OUT}" >&2
   fi
-  rm -rf -- "./.claude/quality-gates/${SESSION_ID:?}"
+  # 앞 실행의 codex 창이 남아 있으면 폴더(창과 복사본의 자리가 적힌 상태 파일)를 지우기 전에 닫는다.
+  # 닫지 못하면 codex/ 만 남긴다 — 다음 codex 리뷰가 거기서 다시 닫는다. 복사본은 이 리포 안에서만 지워지므로 cwd 가 최상위여야 한다.
+  if [[ -d "$STATE_DIR/codex" && ! -L "$STATE_DIR/codex" ]] && compgen -G "$STATE_DIR/codex/run-*.json" >/dev/null \
+      && ! CODEX_CLOSE_OUT=$(python3 -I -X utf8 "$SCRIPT_DIR/codex_review.py" close --now --run-dir "$STATE_DIR/codex" 2>&1); then
+    echo "[quality-gates] 앞 실행의 codex 를 닫지 못해 '$STATE_DIR/codex' 를 남겼다 — ${CODEX_CLOSE_OUT}" >&2
+    find "./.claude/quality-gates/${SESSION_ID:?}" -mindepth 1 -maxdepth 1 ! -name codex -exec rm -rf -- {} +
+  else
+    rm -rf -- "./.claude/quality-gates/${SESSION_ID:?}"
+  fi
 fi
 
 # --- TTL GC (best-effort; setup 을 막지 않는다) ---

@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
 from gc_common import gc_one, locked_root, root_escapes, ttl_ns  # noqa: E402
 
 ROOT = Path(".claude/quality-gates")
@@ -75,6 +77,33 @@ def _verbose() -> bool:
     return os.environ.get("DEVBREW_QUALITY_GATES_GC_VERBOSE") == "1"
 
 
+class _CodexCloser:
+    """지울 세션 폴더에 적힌 codex 창과 복사본을 먼저 닫는다. 닫지 못하면 거짓 — 상태 파일이 있어야 나중에 치운다."""
+
+    def __init__(self):
+        self.stuck = False
+
+    def __call__(self, folder: Path) -> bool:
+        codex = folder / "codex"
+        if codex.is_symlink() or not any(codex.glob("run-*.json")):
+            return True
+        kept = f"[quality-gates] 만료된 세션 폴더 {folder.name} 을 지우지 않았다 — "
+        if self.stuck:   # 끝나지 않는 창은 하나에 30초가 든다
+            print(kept + "앞 폴더의 codex 창이 끝나지 않아 이 폴더의 codex 는 닫아 보지 않았다", file=sys.stderr)
+            return False
+        before = os.lstat(folder).st_mtime_ns
+        # 복사본은 그것을 만든 레포 안에서만 지워진다 — 지금 폴더가 그 레포의 맨 위다(ROOT 가 상대 경로다)
+        done = subprocess.run([sys.executable, str(SCRIPTS / "codex_review.py"), "close", "--now", "--run-dir", str(codex)],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if done.returncode != 0:
+            verdict, why = (text.decode("utf-8", "replace").strip() for text in (done.stdout, done.stderr))
+            self.stuck = verdict.endswith("FAILED window_alive")
+            print(f"{kept}codex 를 닫지 못했다: {verdict}\n{why}", file=sys.stderr)
+            return False
+        # 닫는 동안 그 세션이 다시 시작했으면 지우지 않는다. 닫기는 codex/ 안에만 쓴다
+        return os.lstat(folder).st_mtime_ns == before
+
+
 def gc(self_session_id: str | None = None) -> int:
     # 탈출 판정이 존재 검사보다 먼저다 — 매달린 루트 링크나 밖에 루트가 아직 없는 `.claude`
     # 링크에서 조용히 끝나면, 뒤이은 `setup-qg.sh` 의 `mkdir -p` 가 링크 너머에 폴더를 만드는
@@ -91,6 +120,7 @@ def gc(self_session_id: str | None = None) -> int:
         return 0
     ttl = ttl_ns("DEVBREW_QUALITY_GATES_TTL_HOURS")
     removed = 0
+    close_codex = _CodexCloser()
     with locked_root(ROOT, "quality-gates") as held:
         if not held:
             return 0
@@ -106,7 +136,7 @@ def gc(self_session_id: str | None = None) -> int:
             if self_session_id and child.name == self_session_id:
                 continue
             try:
-                if gc_one(child, ttl, ROOT):
+                if gc_one(child, ttl, ROOT, close_codex):
                     removed += 1
             except OSError as exc:
                 print(

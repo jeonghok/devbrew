@@ -517,6 +517,17 @@ class StartBase(Base):
         return types.SimpleNamespace(code=code, last=out.getvalue().splitlines()[-1], err=err.getvalue(),
                                      state=states[-1] if states else None)
 
+    def call(self, command, *extra):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.cr.main([command, "--run-dir", str(self.run_dir), *extra])
+        return types.SimpleNamespace(code=code, out=out.getvalue(), last=out.getvalue().splitlines()[-1], err=err.getvalue())
+
+    def assert_closed(self, *extra):
+        r = self.call("close", *extra)
+        self.assertEqual((r.code, r.out), (0, "codex-review: CLOSED\n"), r.err)
+        return r
+
     def hc_calls(self, word=None):
         log = self.hc_dir / "log"
         calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
@@ -890,7 +901,17 @@ class Leftovers(StartBase):
             self.put(folder / ("run-%s.json" % good["run_id"]), json.dumps(state))
         for i, text in enumerate(("", "{", "[]", "null", "[" * 100000)):
             self.put(self.repo / (".claude/quality-gates/torn%d/codex/run-%s.json" % (i, good["run_id"])), text)
-        self.assertEqual(self.start().code, 0)
+        # 폴더나 상태 파일 자리의 링크는 열지 않는다. 끝없이 읽히는 것을 가리킬 수도 있다
+        behind, linked = self.top / "behind", self.repo / ".claude/quality-gates/linked/codex"
+        state = json.dumps({**good, "raw": str(linked / ("raw-%s.md" % good["run_id"]))})
+        self.put(behind / ("run-%s.json" % good["run_id"]), state)
+        linked.parent.mkdir()
+        linked.symlink_to(behind)
+        os.symlink("/dev/null", str(self.repo / ".claude/quality-gates/torn0/codex/run-0a1b2c3d.json"))
+        r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        self.assertNotIn("0a1b2c3d", r.err)
+        self.assertEqual((behind / ("run-%s.json" % good["run_id"])).read_text(encoding="utf-8"), state)
         for path in (victim, lookalike, worktree, foreign, baseline, running):
             self.assertEqual([p.name for p in path.iterdir()], ["keep"])
         touched = {c["argv"][-1] for c in self.hc_calls() if c["argv"][0] != "run"}
@@ -948,8 +969,8 @@ class Judge(unittest.TestCase):
                 self.assertEqual(cr.judge(turns, now - age, alive, now), want)
 
 
-class Wait(StartBase):
-    """`start` 로 띄운 실행의 세션 기록에 줄을 더해 가며 `wait` 를 부른다."""
+class Turns(StartBase):
+    """`start` 로 띄운 실행의 세션 기록에 줄을 더해 간다."""
 
     def setUp(self):
         super().setUp()
@@ -977,11 +998,22 @@ class Wait(StartBase):
         return self.event("task_complete", turn_id=turn, last_agent_message=text, **more)
 
     def wait(self):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = self.cr.main(["wait", "--run-dir", str(self.run_dir)])
-        return types.SimpleNamespace(code=code, out=out.getvalue(), last=out.getvalue().splitlines()[-1], err=err.getvalue())
+        return self.call("wait")
 
+    def rewrite(self, folder=None, **changes):
+        """상태 파일을 바꿔 쓴다. `folder` 를 주면 레포가 통째로 심은 폴더를 만든다 — `start` 는 돈 적이 없다."""
+        state = {**self.first, **changes}
+        if folder:
+            state = {k: v.replace(self.first["run_id"], "0a1b2c3d").replace(str(self.raw.parent), str(folder)) if isinstance(v, str) else v
+                     for k, v in state.items()}
+        self.put((folder or self.run_dir) / ("run-%s.json" % state["run_id"]), json.dumps(state))
+        return state
+
+    def state(self):
+        return json.loads((self.run_dir / ("run-%s.json" % self.first["run_id"])).read_text(encoding="utf-8"))
+
+
+class Wait(Turns):
     def assert_done(self, *answers):
         """판결이 한 줄로 나오고, 원문 파일에 답이 차례대로 그대로 있다."""
         r = self.wait()
@@ -1171,15 +1203,6 @@ class Wait(StartBase):
         self.assertEqual(self.wait().last, "codex-review: FAILED no_run")
         self.assertEqual((self.out.read_text(encoding="utf-8"), mine.read_text(encoding="utf-8")), (self.STALE, "내 글"))
 
-    def rewrite(self, folder=None, **changes):
-        """상태 파일을 바꿔 쓴다. `folder` 를 주면 레포가 통째로 심은 폴더를 만든다 — `start` 는 돈 적이 없다."""
-        state = {**self.first, **changes}
-        if folder:
-            state = {k: v.replace(self.first["run_id"], "0a1b2c3d").replace(str(self.raw.parent), str(folder)) if isinstance(v, str) else v
-                     for k, v in state.items()}
-        self.put((folder or self.run_dir) / ("run-%s.json" % state["run_id"]), json.dumps(state))
-        return state
-
     def test_the_newest_run_is_the_one_read(self):
         # 앞 라운드의 창을 닫지 못해 열린 실행이 둘이어도, 앞 라운드의 답을 이번 것으로 읽지 않는다
         self.add(self.begin("a"), self.answer("a", "앞 라운드의 답"))
@@ -1345,6 +1368,127 @@ class Wait(StartBase):
         self.assertIn("usage_limit_exceeded", told)
         self.assertIn("empty_answer", told)
         self.assertNotIn("bad_request", told)
+
+
+class Close(Turns):
+    def assert_waiting(self, *extra):
+        """도는 턴이 있어 아직이다. 아무것도 치우지 않았다."""
+        kept = self.left()
+        r = self.call("close", *extra)
+        self.assertEqual((r.code, r.out), (4, "codex-review: PENDING close\n"), r.err)
+        self.assertEqual((self.left(), self.hc_calls("kill")), (kept, []))
+        self.assertIs(self.state()["closed"], False)
+        return r
+
+    def test_nothing_is_left_after_a_close(self):
+        # 치우기만 하므로 codex 가 꺼져 있거나 없어도 된다
+        (self.bin / "codex").unlink()
+        self.add(self.begin("a"), self.answer("a", "지적"))
+        with mock.patch.dict(os.environ, {"DEVBREW_QUALITY_GATES_DISABLE_CODEX": "1"}):
+            self.assert_closed()
+            self.assertEqual((self.left(), self.state()["closed"]), ([], True))
+            done = len(self.hc_calls())
+            self.assert_closed()   # 닫을 것이 없으면 아무것도 묻지 않는다
+            self.run_dir = self.top / "none"
+            self.assert_closed()
+        self.assertEqual(len(self.hc_calls()), done)
+        self.assertFalse(self.run_dir.exists())
+
+    def test_a_window_that_does_not_end_keeps_the_copy(self):
+        kept = self.left()
+        for how in ("stuck", "unknown", "no hc"):
+            env = {"stuck": {"FAKE_STUCK": "codex-review"}, "unknown": {"FAKE_GET": "other_error"}}.get(how, {})
+            if how == "no hc":
+                (self.bin / "hc").unlink()
+            for extra in ((), ("--now",)):
+                with self.subTest(how, extra=extra), mock.patch.dict(os.environ, env):
+                    r = self.call("close", *extra)
+                    self.assertEqual((r.code, r.out), (1, "codex-review: FAILED window_alive\n"))
+                    for place in (self.first["window"], self.first["copy"]):
+                        self.assertIn(place, r.err)
+                    self.assertEqual((self.left(), self.state()["closed"]), (kept, False))
+
+    def test_a_running_turn_is_waited_for_and_its_answer_kept(self):
+        self.add(self.begin("a"), self.answer("a", "앞의 답"), self.begin("b"))
+        self.assertIn(self.first["window"], self.assert_waiting().err)
+        real = time.sleep
+
+        def ends(seconds):
+            real(seconds)
+            self.add(self.answer("b", "막판의 답"))
+        with mock.patch.object(self.cr.time, "sleep", ends):
+            self.assert_closed()
+        text = self.raw.read_text(encoding="utf-8")
+        self.assertLess(text.index("앞의 답"), text.index("막판의 답"))
+        self.assertEqual((self.left(), self.out.exists()), ([], False))
+
+    def test_an_answer_that_cannot_be_saved_does_not_keep_the_window(self):
+        self.add(self.begin("a"), self.answer("a", "지적"))
+        self.raw.mkdir()
+        self.assertIn(str(self.record), self.assert_closed().err)   # 답이 아직 있는 곳을 알린다
+        self.assertEqual(self.left(), [])
+
+    def test_what_is_not_waited_for(self):
+        self.add(self.begin("a"))
+        running, launched = self.record.read_text(encoding="utf-8"), self.state()
+        old = json.dumps(self.event("task_started", turn_id="a", started_at=int(time.time()) - 3700)) + "\n"
+        cut = json.dumps(self.event("turn_aborted", turn_id="a", reason="interrupted")) + "\n"
+        window = self.hc_dir / (self.first["window"] + ".window")
+        for name, text, changes, extra in (
+                ("바로 닫으라고 함", running, {}, ("--now",)), ("실패한 실행", running, {"failed": "timeout"}, ()),
+                ("1시간을 넘긴 턴", running.replace(running.splitlines(True)[-1], old), {}, ()), ("끊긴 턴", running + cut, {}, ()),
+                ("턴이 없음", "".join(running.splitlines(True)[:-1]), {}, ()), ("읽지 못하는 기록", running + "깨짐\n", {}, ()),
+                ("기록이 없음", None, {}, ()), ("확인을 마치지 못한 실행", running, {"record": ""}, ()), ("끝난 창", running, {}, ())):
+            with self.subTest(name):
+                window.write_text("finished" if name == "끝난 창" else "live")
+                self.rewrite(**{**launched, **changes})
+                self.record.unlink(missing_ok=True) if text is None else self.record.write_text(text, encoding="utf-8")
+                self.assert_closed(*extra)
+                self.assertEqual((window.exists(), self.state()["closed"]), (False, True))
+
+    def test_one_damaged_state_does_not_keep_the_other_windows(self):
+        damaged = self.put(self.run_dir / "run-00000000.json", "{")
+        self.add(self.begin("a"))
+        self.assertIn(str(damaged), self.assert_waiting().err)   # 다시 불러야 나머지가 닫힌다
+        self.add(self.answer("a", "지적"))
+        for _ in range(2):
+            r = self.call("close")
+            self.assertEqual((r.code, r.out), (1, "codex-review: FAILED state_unreadable\n"))
+            self.assertIn(str(damaged), r.err)
+            self.assertEqual((self.left(), self.state()["closed"]), ([], True))
+
+    def test_a_folder_that_cannot_be_looked_into_is_not_closed(self):
+        real, link = self.run_dir, self.top / "codex-link"
+        link.symlink_to(real)
+        self.run_dir = link
+        self.assertEqual(self.call("close").code, 1)
+        self.assertEqual(self.start(out=link / "findings.yaml").code, 1)
+        self.run_dir = real
+        real.chmod(0)
+        self.addCleanup(real.chmod, 0o755)
+        self.assertEqual(self.call("close").code, 1)
+        self.assertEqual((self.hc_calls("kill"), len(self.hc_calls("run"))), ([], 1))
+
+    def test_a_stopped_close_is_not_a_closed_one(self):
+        self.add(self.begin("a"))
+        with mock.patch.object(self.cr.time, "sleep", side_effect=KeyboardInterrupt):
+            self.assert_waiting()
+
+    def test_the_next_round_waits_for_a_running_turn(self):
+        self.add(self.begin("a"))
+        self.put(self.out, self.STALE)
+        kept = self.left()
+        r = self.start()
+        self.assertEqual((r.code, r.last), (4, "codex-review: PENDING close"), r.err)
+        self.assertEqual((self.left(), len(self.hc_calls("run")), self.out.exists()), (kept, 1, False))
+        self.assertIs(self.state()["replaced"], True)
+        self.assertEqual(self.wait().last, "codex-review: FAILED replaced")
+        self.add(self.answer("a", "앞 라운드의 답"))
+        r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        self.assertIn("앞 라운드의 답", self.raw.read_text(encoding="utf-8"))   # 라운드마다의 원문이 남는다
+        state = self.state()
+        self.assertEqual((state["replaced"], state["closed"], len(self.left())), (True, True, 3))
 
 
 if __name__ == "__main__":
