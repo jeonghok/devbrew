@@ -3093,8 +3093,8 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertEqual(intent.read_bytes(), before)
 
     def test_confirm_line_without_a_date_cell_is_accepted(self):   # 넘김 확인 줄은 날짜 칸이 없는 꼴이다
-        intent, _design = team_tree(self)
-        line = cs.confirm_line("E1", "넘길 일", "받았다")
+        intent, design = team_tree(self)
+        line = cs.confirm_line("E1", design.relative_to(self.w).as_posix(), "넘길 일", "받았다")
         rc, out = self.cli("record", "--spec", str(intent), "--line", line)
         self.assertEqual(rc, 0, out)
         self.assertIn(line, intent.read_text(encoding="utf-8").split("\n"))
