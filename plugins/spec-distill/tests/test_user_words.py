@@ -5,6 +5,7 @@ Run (리포 루트에서): python -m unittest plugins/spec-distill/tests/test_us
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -545,6 +546,12 @@ def bundle(epic: str, *lines: str) -> str:
             "## 7. 인터페이스\n" % (epic, RM, loaded(RAW, said)))
 
 
+def same_key(*items):
+    """이 항목들의 여덟 글자 열쇠를 같게 한다 — 실제로 겹치는 글을 찾으려면 2^32 번 계산해야 한다."""
+    real = M.item_key
+    return mock.patch.object(M, "item_key", side_effect=lambda i: "U-00c0111d" if i.text in [x.text for x in items] else real(i))
+
+
 def said(text: str, **kw) -> M.Item:
     return M.Item(**dict({"when": "2026-12-08 14:32", "kind": "직접", "where": "설계 대화", "text": text}, **kw))
 
@@ -627,7 +634,7 @@ class Repo(unittest.TestCase):
 
     def mine(self, *items) -> None:
         """이 컴퓨터에서 쌓은 말로 적는다(`add` 가 하는 일)."""
-        U.remember(self.w, RM, [M.item_key(i) for i in items])
+        U.remember(self.w, RM, items)
 
     def ledger(self, cmd: str, *args) -> str:
         with redirect_stdout(io.StringIO()) as out:
@@ -847,6 +854,42 @@ class ListLegacy(Repo):
         self.put(self.w, FOLDER + "E1.md", bundle("E1").replace("## 6. 사용자 원문", "## 6. 사용자 원문\n\n## 6. 사용자 원문"))
         self.assertIn("E1.md", self.run_list(rc=3))
         self.assertEqual(self.rows()["S1#1"][1:], ("반영", "§3"))
+
+    def test_trust_is_by_content(self):
+        """여덟 글자 열쇠가 같은 다른 글은 확인된 말이 아니다 — 확인된 쪽의 줄과 처리도 건드리지 못한다."""
+        mine, forged = said("한 말"), said("열쇠만 같은 글")
+        with same_key(mine, forged):
+            self.pend("E1", forged)
+            self.mine(mine)
+            self.run_list()
+            self.assertEqual(sorted(self.rows()), ["S1#1"])
+            self.assertIn("열쇠만 같은 글", self.reference())
+            for trust in ("목록", "기본 브랜치"):
+                with self.subTest(trust):
+                    if trust == "목록":
+                        self.put(self.w, *next(iter(self.file("E1", mine).items())))
+                    else:
+                        (L.mpath(self.w, RM).parent / "said-keys.txt").unlink()
+                        (self.w / FOLDER / "E1.said.md").unlink()
+                        self.publish("trunk", self.file("E1", mine))
+                    self.path().unlink()
+                    self.run_list(rc=3)
+                    self.fill(**{rid(mine).replace("#", "_"): ("반영", "§3")})
+                    self.run_list(rc=3)
+                    row = self.rows()[rid(mine)]
+                    self.assertEqual((row.row.text, row.verdict), ("한 말", "반영"))
+                    self.assertIn("열쇠만 같은 글", self.reference())
+
+    def test_trust_list_lines(self):
+        """줄 하나가 항목 내용의 SHA-256 전체다. 짧거나 꼴이 다른 줄은 아무것도 믿게 하지 않는다."""
+        payload = BASE_CELL.partition(" ")[2]
+        full = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        self.mine(BASE)
+        self.assertEqual(U.known_keys(self.w, RM), {full})
+        keys = L.mpath(self.w, RM).parent / "said-keys.txt"
+        self.assertEqual(keys.read_text(encoding="utf-8").split(), [full])
+        keys.write_text("\n".join([BASE_KEY, "U-" + BASE_KEY, full[:63], full + "0", "U-" + full, "g" * 64]) + "\n", encoding="utf-8")
+        self.assertEqual(U.known_keys(self.w, RM), set())
 
     def test_line_ends_survive(self):
         """글 안의 `\\r\\n` 이 `\\n` 으로 바뀌면 열쇠가 어긋난다 — 파일에서도 git 에서도."""
@@ -1300,6 +1343,7 @@ class Check(Repo):
 
 
 DOCS = "docs/superpowers/"
+DESIGN_E3 = "---\nsource_intent: %sE3.md\n---\n\n## 지휘 기록\n\n%%s\n" % FOLDER
 
 
 class AddLegacy(Repo):
@@ -1330,10 +1374,13 @@ class AddLegacy(Repo):
     def test_holder_adds_pending(self):
         self.ledger("claim")
         item = said("첫 줄\n둘째 줄")
-        for _ in range(2):   # 같은 말을 다시 쌓아도 한 줄이다
+        heads = set()
+        for _ in range(2):   # 같은 말을 다시 쌓아도 한 줄이고, 더했다고 하지 않는다
             out = self.add("E3", 0, item.text + "\n", "--own", "E1")
+            heads.add(out.split("\n")[0])
             self.assertEqual(self.pending(), [("E3", "사용자 말", item)])
-        self.assertEqual(U.known_keys(self.w, RM), {M.item_key(item)})
+        self.assertEqual(len(heads), 2)
+        self.assertEqual(U.known_keys(self.w, RM), {M.item_digest(item)})
         self.assertIn("이 컴퓨터", out)
         self.assertIn(M.item_key(item), out)
         self.assertFalse(self.said_file("E1").exists() or self.said_file("E3").exists())
@@ -1404,6 +1451,13 @@ class AddLegacy(Repo):
             with self.subTest(target):
                 self.add("E3", 2, "바꾼다", "--overrides", "S1#2", "--overrides", target)
                 self.assertEqual(self.snapshot(), before)
+        report = self._report
+        out = []
+        for unassigned in ([], ["D98"], None):   # None 은 세지 못한 것이라, 없는 번호라고 하지 않는다
+            self._report = json.dumps(dict(json.loads(report), unassigned=unassigned))
+            out.append(self.add("E3", 2, "바꾼다", "--overrides", "D99"))
+        self.assertEqual((out[0] == out[1], out[0] == out[2]), (True, False))
+        self._report = report
         self.add("E3", 0, "바꾼다", "--overrides", "S1#2", "--overrides", one, "--overrides", "C1")
         new = said("바꾼다", overrides=("S1#2", one, "C1"))
         self.assertEqual(self.pending()[1][2], new)
@@ -1414,7 +1468,7 @@ class AddLegacy(Repo):
     def test_no_marker_own_epic(self):
         out = self.add("E1", 0, "내 에픽의 말", "--own", "E1", session=self.OTHER)
         self.assertEqual(self.kept(), [said("내 에픽의 말")])
-        self.assertEqual(U.known_keys(self.w, RM), {M.item_key(said("내 에픽의 말"))})
+        self.assertEqual(U.known_keys(self.w, RM), {M.item_digest(said("내 에픽의 말"))})
         for fact in (str(self.said_file()), "trunk", "이 컴퓨터"):
             self.assertIn(fact, out)
         before = self.said_file().read_bytes()
@@ -1453,7 +1507,9 @@ class AddLegacy(Repo):
             with self.subTest(name):
                 path = self.put(self.w, FOLDER + "E1.said.md", data)
                 before = path.read_bytes()
-                self.assertIn(str(path), self.add("E1", 3, "새 말", "--own", "E1", session=self.OTHER))
+                out = self.add("E1", 3, "새 말", "--own", "E1", session=self.OTHER)
+                self.assertIn(str(path), out)
+                self.assertIn(str(self.t / "words.txt"), out)
                 self.assertEqual(path.read_bytes(), before)
         target = self.put(self.t, "target.md", good)
         self.said_file().unlink()
@@ -1461,6 +1517,17 @@ class AddLegacy(Repo):
         self.add("E1", 3, "새 말", "--own", "E1", session=self.OTHER)
         self.assertEqual((target.read_text(encoding="utf-8"), self.said_file().is_symlink()), (good, True))
         self.assertEqual(U.known_keys(self.w, RM), set())
+
+    def test_file_headed_for_another_epic(self):
+        for epic, roadmap in (("E9", RM), ("E1", "plan/other/roadmap.md")):
+            with self.subTest(epic, roadmap=roadmap):
+                self.put(self.w, FOLDER + "E1.said.md", M.render_file(epic, roadmap, [said("있던 말")]))
+                self.assertIn("%s · %s" % (epic, roadmap), self.add("E1", 0, "새 말", "--own", "E1", session=self.OTHER))
+                got = M.parse_file(self.said_file().read_bytes().decode("utf-8"))
+                self.assertEqual([i.text for _k, i in got.items], ["있던 말", "새 말"])
+        self.said_file().unlink()
+        self.add("E1", 0, "첫 말", "--own", "E1", session=self.OTHER)
+        self.assertNotIn("E1 · " + RM, self.add("E1", 0, "둘째 말", "--own", "E1", session=self.OTHER))
 
     def test_altered_item_does_not_swallow_the_words(self):
         """앞 항목의 글이 바뀐 것은 덧붙이는 데 걸리지 않는다. 그 열쇠의 원래 말을 다시 남기면 빠뜨리지 않는다."""
@@ -1479,6 +1546,7 @@ class AddLegacy(Repo):
         out = self.add("E3", 3, item.text)
         self.assertEqual(self.pending(), [("E3", "사용자 말", item)])
         self.assertIn("--confirm " + M.item_key(item), out)
+        self.assertNotIn(str(self.t / "words.txt"), out)   # 남은 말을 다시 `add` 하라고 하지 않는다
         self.confirm(M.item_key(item), "E3", 3)
         keys.rmdir()
         self.confirm(M.item_key(item), "E3", 0)
@@ -1494,6 +1562,7 @@ class AddLegacy(Repo):
             with self.subTest(key, epic=epic):
                 self.confirm(key, epic, 2)
         self.confirm(M.item_key(item), "E1", 2, "--text-file", "새 말도 함께")   # 새 말을 버리고 열쇠만 확인하지 않는다
+        self.confirm(M.item_key(item), "E1", 2, "--nth", "1")
         self.assertEqual(U.known_keys(self.w, RM), set())
         for _ in range(2):
             self.confirm(M.item_key(item), "E1", 0)
@@ -1507,28 +1576,63 @@ class AddLegacy(Repo):
 
     def test_finished_design_is_told(self):
         spec, plan = DOCS + "specs/e3-design.md", DOCS + "plans/e3.md"
-        head = "---\nsource_intent: %s\n---\n\n## 지휘 기록\n\n%%s\n" % (FOLDER + "E3.md")
-        self.publish("feature/e3", {spec: head % "- spec 승인 · 2026-12-10 · 승인한다", plan: "# 계획\n\n**Spec:** `%s`\n" % spec,
-                                    "docs/broken.md": head % "- spec 승인 · 언제인지", "docs/draft.md": head % "- 2026-12-10 시작"})
+        self.publish("feature/e3", {spec: DESIGN_E3 % "- spec 승인 · 2026-12-10 · 승인한다", plan: "# 계획\n\n**Spec:** `%s`\n" % spec})
         self.ledger("claim")
         self.assertIn("2026-12-10", self.add("E3", 0, "늦은 말", status=True))
         self.assertEqual(self.pending(), [("E3", "사용자 말", said("늦은 말"))])
         self.assertNotIn("2026-12-10", self.add("E3", 0, "하지 않는다", "--answers", M.item_key(said("늦은 말")), status=True))
         self.assertEqual(self.pending()[1][2].answers, (M.item_key(said("늦은 말")),))
 
-        tip = self.git(self.w, "rev-parse", "origin/feature/e3")
-        for stage, docs, want in (("계획", [spec], "끝남"), ("알 수 없음", [spec], "끝남"), ("머지됨", [], "끝남"), ("끝남", [], "끝남"),
-                                  ("설계 중", ["docs/draft.md"], "진행"), ("설계 중", [], "진행"), ("준비", [], "진행"),
-                                  ("계획", ["docs/broken.md"], "모름"), ("계획", ["docs/none.md"], "모름"),
-                                  ("알 수 없음", [], "모름"), ("알 수 없음", ["docs/draft.md"], "모름")):
-            with self.subTest(stage, docs=docs):
-                report = json.loads(self._report)
-                report["blocks"][1].update(stage=stage, specs=docs, tip=tip if docs else None, reason="까닭")
-                state, basis = U.design_state(self.w, RM, "E3", report)
-                self.assertEqual(state, want)
-                if (stage, want) in (("머지됨", "끝남"), ("계획", "모름"), ("준비", "진행")):
-                    self._report = json.dumps(report)
-                    self.assertEqual(basis in self.add("E3", 0, "또 한 말"), want != "진행")
+    def state(self, stage: str = "설계 중", **refs) -> tuple:
+        """에픽 브랜치의 로컬 · 원격 끝과 기본 브랜치를 이 커밋으로 두고 본 설계 상태."""
+        for name, ref in (("local", "refs/heads/feature/e3"), ("origin", "refs/remotes/origin/feature/e3"),
+                          ("trunk", "refs/remotes/origin/trunk")):
+            self.git(self.w, "update-ref", *((ref, refs[name]) if name in refs else ("-d", ref)))
+        report = json.loads(self._report)
+        report["blocks"][1].update(stage=stage, reason="까닭")
+        return U.design_state(self.w, RM, "E3", report)
+
+    def test_design_state(self):
+        """승인은 어느 끝에 있든 끝난 것이다. 확인하고 없을 때만 「진행」 이다."""
+        side, spec = self.worktree("side"), DOCS + "specs/e3-design.md"
+        none = self.git(side, "rev-parse", "HEAD")
+        at = {}
+        for name, line in (("draft", "- 2026-12-10 시작"), ("broken", "- spec 승인 · 언제인지"), ("done", "- spec 승인 · 2026-12-10 · 승인한다")):
+            self.commit(side, {spec: DESIGN_E3 % line})
+            at[name] = self.git(side, "rev-parse", "HEAD")
+        for want, stage, refs in (
+                ("끝남", "계획", {"local": "done"}), ("끝남", "설계 중", {"local": "none", "origin": "done"}),
+                ("끝남", "설계 중", {"local": "done", "origin": "draft"}), ("끝남", "설계 중", {"local": "broken", "origin": "done"}),
+                ("끝남", "준비", {"trunk": "done"}), ("끝남", "알 수 없음", {"local": "done"}),
+                ("끝남", "머지됨", {}), ("끝남", "끝남", {}),
+                ("진행", "준비", {}), ("진행", "설계 중", {"local": "none"}), ("진행", "설계 중", {"local": "draft", "origin": "none"}),
+                ("모름", "설계 중", {"local": "broken"}), ("모름", "준비", {"trunk": "broken"}), ("모름", "알 수 없음", {}),
+                ("모름", "알 수 없음", {"local": "draft"})):
+            with self.subTest(want, stage=stage, refs=refs):
+                shas = dict({"trunk": none}, **{k: none if v == "none" else at[v] for k, v in refs.items()})
+                self.assertEqual(self.state(stage, **shas)[0], want)
+        blob = self.git(side, "rev-parse", at["draft"] + ":" + spec)
+        (self.w / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+        self.assertEqual(self.state(local=at["draft"], trunk=none)[0], "모름")
+
+    def test_design_state_is_told(self):
+        self.ledger("claim")
+        for state, told in (("끝남", True), ("모름", True), ("진행", False)):
+            with self.subTest(state), mock.patch.object(U, "design_state", return_value=(state, "여기의 근거")):
+                self.assertEqual("여기의 근거" in self.add("E3", 0, "말"), told)
+
+    def test_confirm_of_a_shared_key(self):
+        """열쇠 하나가 다른 두 글을 가리키면 어느 것이 확인받은 말인지 모른다."""
+        one, two = said("한 말"), said("열쇠만 같은 글")
+        with same_key(one, two):
+            self.pend("E1", one)
+            self.put(self.w, *next(iter(self.file("E1", two).items())))
+            before = self.snapshot()
+            self.confirm(M.item_key(one), "E1", 2)
+            self.assertEqual(self.snapshot(), before)
+            self.mine(one)
+            self.confirm(M.item_key(one), "E1", 2)
+            self.assertEqual(U.known_keys(self.w, RM), {M.item_digest(one)})
 
     def test_flush_leaves_the_words(self):
         self.ledger("claim")
@@ -1546,7 +1650,27 @@ class AddLegacy(Repo):
         self._report = json.dumps(dict(json.loads(self._report), layout="team"))
         before = self.snapshot()
         for session in (SID, self.OTHER):
-            self.add("E3", 3, "말", "--own", "E1", session=session)
+            self.assertIn(str(self.t / "words.txt"), self.add("E3", 3, "말", "--own", "E1", session=session))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_words_that_were_not_kept(self):
+        """남기기 전에 멈춘 3 은 말이 남지 않았고 글이 어디 있는지 낸다."""
+        self.ledger("claim")
+        machine, words = L.mpath(self.w, RM), str(self.t / "words.txt")
+        machine.parent.chmod(0o555)   # 원장을 쓰다가 난 오류
+        try:
+            self.assertIn(words, self.add("E3", 3, "말"))
+        finally:
+            machine.parent.chmod(0o755)
+        self.assertEqual(self.pending(), [])
+        machine.write_text("깨진 원장", encoding="utf-8")
+        before = self.snapshot()
+        self.assertIn(words, self.add("E3", 3, "말"))
+        with mock.patch.object(L, "_status", side_effect=L.Fail(3, "상태를 셀 수 없다")), redirect_stdout(io.StringIO()) as out:
+            got = U.main(["add", "--roadmap", RM, "--epic", "E3", "--worktree", str(self.w), "--session", SID, "--kind", "직접",
+                          "--where", "대화", "--text-file", words])
+        self.assertEqual(got, 3)
+        self.assertIn(words, out.getvalue())
         self.assertEqual(self.snapshot(), before)
 
 

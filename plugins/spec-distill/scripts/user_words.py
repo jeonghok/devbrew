@@ -189,24 +189,25 @@ def _keys_path(root, roadmap: str) -> Path:
 
 
 def known_keys(root, roadmap: str) -> set:
-    """이 컴퓨터에서 쌓았거나 사용자가 자기 말이라고 확인한 열쇠. 파일이 없으면 비어 있고, 읽지 못하면 Fail(3)."""
+    """이 컴퓨터에서 쌓았거나 사용자가 자기 말이라고 확인한 항목의 `item_digest`. 꼴이 다른 줄은 뺀다.
+    파일이 없으면 비어 있고, 읽지 못하면 Fail(3)."""
     base = state_root(str(root)).parent.parent   # 상태 폴더는 아직 없을 수 있다
     data, why = _read_disk(base, os.path.relpath(str(_keys_path(root, roadmap)), str(base)))
     text, why = (None, why) if data is None else _text(data)
     if why:
         raise L.Fail(3, "열쇠 목록을 읽지 못했다 — %s" % why)
-    return set((text or "").split())
+    return {line for line in (text or "").split() if re.fullmatch(r"[0-9a-f]{64}", line)}
 
 
-def remember(root, roadmap: str, keys) -> None:
+def remember(root, roadmap: str, items) -> None:
     known = known_keys(root, roadmap)
-    new = [k for k in dict.fromkeys(keys) if k not in known]
+    new = [d for d in dict.fromkeys(map(M.item_digest, items)) if d not in known]
     if not new:
         return
     try:
         folder = L.mdir_for_write(root, roadmap)
         folder.mkdir(parents=True, exist_ok=True)
-        nofollow_write._append(str(folder / KEYS_FILE), "".join(k + "\n" for k in new).encode("utf-8"))
+        nofollow_write._append(str(folder / KEYS_FILE), "".join(d + "\n" for d in new).encode("utf-8"))
     except (OSError, nofollow_write.WriterError) as exc:
         raise L.Fail(3, "열쇠 목록에 쓰지 못했다 — %s" % exc)
 
@@ -214,22 +215,23 @@ def remember(root, roadmap: str, keys) -> None:
 # ── 출처 ─────────────────────────────────────────────────────────────────────
 
 class _Heard:
-    """여러 자리에서 읽은 항목 — 같은 말은 하나로 모으고, 받을 에픽마다 어디에 있었는지 적는다. 먼저 읽은 자리가 이긴다."""
+    """여러 자리에서 읽은 항목 — 같은 말은 하나로 모으고, 받을 에픽마다 어디에 있었는지 적는다. 같은 말인지는 `item_digest` 로 본다."""
 
     def __init__(self):
         self.items: Dict[str, M.Item] = {}
-        self.homes: Dict[str, Dict[str, Dict[str, str]]] = {}   # 에픽 → 열쇠 → {파일 이름: 자리}
-        self.merged, self.moved = set(), set()   # 기본 브랜치에 있는 열쇠 · `moved_to:` 파일의 (에픽, 열쇠)
+        self.homes: Dict[str, Dict[str, Dict[str, str]]] = {}   # 에픽 → 해시 → {파일 이름: 자리}
+        self.merged, self.moved = set(), set()   # 기본 브랜치에 있는 해시 · `moved_to:` 파일의 (에픽, 해시)
+        self._first: Dict[str, str] = {}         # 열쇠 → 그 열쇠로 처음 읽은 해시
         self.unread: List[Tuple[str, str]] = []
         self._seen = set()                       # 읽은 (이름, 바이트)
 
     def add(self, epic: str, item: M.Item, name: str, where: str, data: bytes) -> None:
         """열쇠는 적힌 것이 아니라 내용에서 다시 계산한 것을 쓴다 — 글이 바뀐 항목이 옛 열쇠로 하신 말이 되지 않는다."""
-        key = M.item_key(item)
-        if self.items.setdefault(key, item) != item and replace(self.items[key], to="") != replace(item, to=""):
+        key, digest = M.item_key(item), M.item_digest(item)
+        if self._first.setdefault(key, digest) != digest:
             self.unread.append((where, M.stamp("%s — 다른 자리에 같은 열쇠의 다른 내용이 있다" % key, data)))
-            return
-        self.homes.setdefault(epic, {}).setdefault(key, {}).setdefault(name, where)
+        self.items.setdefault(digest, item)
+        self.homes.setdefault(epic, {}).setdefault(digest, {}).setdefault(name, where)
 
     def files(self, label: str, files: list, merged: bool = False) -> None:
         for name, data, why in files:
@@ -246,9 +248,9 @@ class _Heard:
             epic = name[:-len(SAID_SUFFIX)]
             for header, item in parsed.items:
                 if merged and header == M.item_key(item):
-                    self.merged.add(header)
+                    self.merged.add(M.item_digest(item))
                 if parsed.moved_to:
-                    self.moved.add((epic, M.item_key(item)))
+                    self.moved.add((epic, M.item_digest(item)))
                 self.add(item.to or epic, item, name, where, data)
 
     def pending(self, rows: list, epic: str, notices: list) -> None:
@@ -308,13 +310,18 @@ def _branches(block: dict) -> list:
     return list(dict.fromkeys(list(block.get("branches") or []) + field_list(str(block.get("branch") or ""))))
 
 
+def _tips(top, name: str) -> list:
+    """브랜치 하나의 로컬 끝과 원격 끝 [(이름, 커밋 | None)]."""
+    return [(label, branch_tip.resolve(top, ref + name)) for label, ref in
+            ((name, "refs/heads/"), ("origin/" + name, "refs/remotes/origin/"))]
+
+
 def _other_places(top, main: str, folder: str, report: dict, heard: _Heard, notices: list) -> None:
     """에픽 브랜치(로컬 · origin)와 이 컴퓨터의 다른 작업 폴더."""
     seen, missing = {main}, []
     for block in report.get("blocks") or []:
         for name in _branches(block):
-            found = [(label, branch_tip.resolve(top, ref + name)) for label, ref in
-                     ((name, "refs/heads/"), ("origin/" + name, "refs/remotes/origin/"))]
+            found = _tips(top, name)
             if not any(commit for _label, commit in found):
                 missing.append("%s(%s)" % (block["id"], name))
             for label, commit in found:
@@ -388,10 +395,13 @@ def read_sources(place: Place, report: Optional[dict] = None) -> Sources:
 
     items, unverified, told = {}, [], []
     mine = heard.homes.get(epic, {})
-    for key in sorted(mine, key=lambda k: (heard.items[k].when, heard.items[k].nth)):
-        item, where = heard.items[key], " · ".join(mine[key].values())
-        if key not in trusted:
+    for digest in sorted(mine, key=lambda d: (heard.items[d].when, heard.items[d].nth)):
+        item, where = heard.items[digest], " · ".join(mine[digest].values())
+        key = M.item_key(item)
+        if digest not in trusted:
             unverified.append((key, item, where))
+            continue
+        if key in items:   # 줄 번호가 겹쳐 표에 함께 실을 수 없다 — `_Heard.add` 가 읽지 못한 출처로 냈다
             continue
         items[key] = item
         rows += M.item_rows(key, item, where)
@@ -484,7 +494,7 @@ def c_list(a) -> int:
     place, report, notices = _start(a)
     old = _old_table(place) or M.ParsedTable([], [], [])
     src = read_sources(place, report)
-    unverified = {key for key, _item, _where in src.unverified}
+    unverified = {key for key, _item, _where in src.unverified} - set(src.trusted_items)
     entries, held = M.hold_unconfirmed(old, M.merge_table(old, src.rows), unverified if src.keys_read else ())
     entries, told = M.apply_overrides(old, entries, src.trusted_items)
     unread = M.merge_unread(old.unread, src.unread)
@@ -572,21 +582,30 @@ def c_check(a) -> int:
 
 
 def design_state(root, roadmap: str, epic: str, report: Optional[dict] = None) -> Tuple[str, str]:
-    """(「끝남」 | 「진행」 | 「모름」, 근거) — 단계 이름이 아니라 설계문서의 승인 기록으로 본다. 단계 계산은 계획 파일이 생기면 승인을
-    싣지 않아 여기서 직접 읽는다. `report` 는 `conductor_ledger._status` 의 결과."""
-    block = L._block(report or L._status(root, roadmap), epic)
-    stage, specs, tree = block["stage"], block.get("specs") or [], block.get("tip") or roadmap_status.DEFAULT_REF
-    basis = "단계 %s · %s" % (stage, block.get("reason"))
-    if stage in L.DONE:
+    """(「끝남」 | 「진행」 | 「모름」, 근거) — 단계 이름이 아니라 설계문서의 승인 기록으로 본다. 상태 계산은 브랜치마다 끝 하나만 보고
+    머지를 알아보지 못할 때도 있어, 에픽 브랜치의 로컬 · 원격 끝과 기본 브랜치를 모두 읽는다. 「진행」 은 그 어디에도 승인이 없고
+    읽지 못한 것도 없다는 뜻이다. `report` 는 `conductor_ledger._status` 의 결과."""
+    report = report or L._status(root, roadmap)
+    block = L._block(report, epic)
+    basis = "단계 %s · %s" % (block["stage"], block.get("reason"))
+    if block["stage"] in L.DONE:
         return "끝남", basis
-    git = roadmap_status.Git(str(root))
-    missing = [s for s in specs if git.blob(tree, s) is None]
-    when, why = (None, "설계문서를 읽지 못했다: " + " · ".join(missing)) if missing else roadmap_status.approval_of(git, tree, specs)
-    if why:
-        return "모름", why
-    if when:
-        return "끝남", "%s 승인 — %s" % (when, " · ".join(specs))
-    return ("모름" if stage == L.UNCOUNTED_STAGE else "진행"), basis
+    specs_dir = (report.get("settings") or {}).get("specs_dir")
+    if not specs_dir:
+        return "모름", "설계문서 폴더의 설정을 읽지 못했다"
+    try:
+        parsed = next(b for b in L._roadmap_blocks(root, roadmap) if b["id"] == epic)
+    except L.Fail as exc:
+        return "모름", str(exc)
+    git, unread = roadmap_status.Git(str(root)), [basis] if block["stage"] == L.UNCOUNTED_STAGE else []
+    for label, tree in [tip for name in _branches(block) for tip in _tips(root, name)] + [("기본 브랜치", roadmap_status.DEFAULT_REF)]:
+        specs = roadmap_status.find_specs(git, tree, parsed, block.get("bundle"), specs_dir) if tree else []
+        when, why = roadmap_status.approval_of(git, tree, specs)
+        if when:
+            return "끝남", "%s 승인 — %s(%s)" % (when, " · ".join(specs), label)
+        unread += ["%s: %s" % (label, why)] if why else []
+    unread += git.failures
+    return ("모름", " · ".join(unread)) if unread else ("진행", basis)
 
 
 def _new_item(a) -> M.Item:
@@ -600,7 +619,8 @@ def _new_item(a) -> M.Item:
         raise L.Fail(2, "글 파일을 읽지 못했다 — %s" % exc)
     if not text.strip():
         raise L.Fail(2, "글이 비었다: %s" % a.text_file)
-    item = M.Item(L.now() if a.when is None else a.when, a.kind, a.where, text, a.question, a.nth, tuple(a.overrides), tuple(a.answers))
+    item = M.Item(L.now() if a.when is None else a.when, a.kind, a.where, text, a.question or "", 1 if a.nth is None else a.nth,
+                  tuple(a.overrides), tuple(a.answers))
     try:
         M.to_cell(item)
     except M.WordsError as exc:
@@ -614,7 +634,7 @@ def _check_targets(place: Place, report: dict, item: M.Item) -> None:
         return
     src = read_sources(place, report)
     ids = set(report.get("unassigned") or []).union(*(b.get("ids") or [] for b in report["blocks"]))
-    wrong = [("--overrides", t, M.override_problem(t, src.rows, ids)) for t in item.overrides]
+    wrong = [("--overrides", t, M.override_problem(t, src.rows, ids, report.get("unassigned") is not None)) for t in item.overrides]
     wrong += [("--answers", k, "" if k in src.trusted_items else "이 에픽의 하신 말에서 찾지 못했다") for k in item.answers]
     lines = ["- %s %r — %s" % w for w in wrong if w[2]]
     if lines:
@@ -623,81 +643,107 @@ def _check_targets(place: Place, report: dict, item: M.Item) -> None:
         raise L.Fail(2, "남기지 않았다\n" + "\n".join(lines))
 
 
-def _to_said_file(place: Place, report: dict, own: str, item: M.Item) -> list:
-    """자기 에픽의 하신 말 파일에 덧붙인다 → [남긴 자리, 어디까지 닿는지, …]."""
+def _to_said_file(place: Place, own: str, item: M.Item) -> tuple:
+    """자기 에픽의 하신 말 파일에 덧붙인다 → (더했나, 파일, 그 파일에 전부터 있던 문제)."""
     mine = place._replace(epic=own)
     path, rel = place.top / mine.said(), mine.said()
     data, why = _read_disk(place.top, rel)
     text, why = _text(data) if data is not None else (None, why)
     if why:
-        raise L.Fail(3, "하신 말 파일을 읽지 못해 남기지 않았다 — %s: %s" % (path, why))
+        raise L.Fail(3, "하신 말 파일을 읽지 못했다 — %s: %s" % (path, why))
     item = replace(item, to="" if own == place.epic else place.epic)
-    problems = M.parse_file(text).problems if text is not None else []
+    old = M.parse_file(text) if text is not None else M.ParsedFile(own, place.roadmap, "", [], [])
+    problems = list(old.problems)
+    if (old.epic, old.roadmap) != (own, place.roadmap):
+        problems.append("머리말의 에픽과 로드맵이 이 자리의 것과 다르다: %s · %s" % (old.epic, old.roadmap))
     try:
         new = M.render_file(own, place.roadmap, [item]) if text is None else M.append_items(text, [item])
     except M.WordsError as exc:
         raise L.Fail(3, "하신 말 파일에 덧붙일 수 없어 고치지 않았다 — %s: %s%s" % (path, exc, "".join("\n- " + p for p in problems if p != str(exc))))
     if new != text:
         _write(place.top, rel, new)
-    name = _branch(place.top)
-    pushed = name in {b for block in report["blocks"] for b in _branches(block)}
-    return ["남은 자리: " + _at(place.top, rel), "이 컴퓨터에서는 이 레포의 어느 작업 폴더에서든 `list` 가 지금 읽는다",
-            "다른 컴퓨터에서는 커밋해 올린 뒤에 읽는다" if pushed else
-            "다른 컴퓨터에서는 기본 브랜치에 들어간 뒤에 읽는다 — 지금 브랜치는 로드맵에 적힌 에픽 브랜치가 아니다"
-            ] + ["그 파일에 전부터 있던 문제: " + p for p in problems]
+    return new != text, rel, problems
 
 
-def _keep(place: Place, report: dict, a, item: M.Item) -> list:
-    """표지를 쥔 세션이면 쌓인 기록에, 아니면 자기 에픽의 파일에. 이미 있는 말은 더하지 않는다."""
-    row = {"에픽": place.epic, "절": M.SECTION, "글": M.to_cell(item)}
+def _keep(place: Place, a, item: M.Item) -> tuple:
+    """표지를 쥔 세션이면 쌓인 기록에, 아니면 자기 에픽의 파일에 → (더했나, 파일 | 쌓인 기록이면 None, 그 파일의 문제).
+    이미 있는 말은 더하지 않는다."""
+    row, added = {"에픽": place.epic, "절": M.SECTION, "글": M.to_cell(item)}, []
+
+    def put(data):
+        if row not in data[PENDING]:
+            data[PENDING].append(row)
+            added.append(row)
     try:
-        L.update(place.top, place.roadmap, L.session_or_fail(a.session),
-                 lambda data: row in data[PENDING] or data[PENDING].append(row))
+        L.update(place.top, place.roadmap, L.session_or_fail(a.session), put)
     except L.Fail as exc:
         if exc.rc != 5:   # 5 는 표지가 이 세션 것이 아니라는 것이고, 그때 원장은 그대로다
             raise
         if a.own is None:
             raise L.Fail(2, "남기지 않았다 — 지휘 표지가 없는 세션은 `--own <자기 에픽>` 이 있어야 한다(%s)" % exc)
-        return _to_said_file(place, report, a.own, item)
-    return ["남은 자리: %s — %s" % (PENDING, L.mpath(place.top, place.roadmap)), "이 컴퓨터에만 있다 — git 에 올라가지 않는다"]
+        return _to_said_file(place, a.own, item)
+    return bool(added), None, []
+
+
+def _reach(place: Place, report: dict, rel: Optional[str], problems: list) -> list:
+    """남은 자리와 지금 어디까지 닿는지."""
+    if rel is None:
+        return ["남은 자리: %s — %s" % (PENDING, L.mpath(place.top, place.roadmap)), "이 컴퓨터에만 있다 — git 에 올라가지 않는다"]
+    pushed = _branch(place.top) in {b for block in report["blocks"] for b in _branches(block)}
+    return ["남은 자리: " + _at(place.top, rel), "이 컴퓨터에서는 이 레포의 어느 작업 폴더에서든 `list` 가 지금 읽는다",
+            "다른 컴퓨터에서는 커밋해 올린 뒤에 읽고, 머지되거나 거기서 확인하기 전에는 확인되지 않은 말로 나온다" if pushed else
+            "다른 컴퓨터에서는 기본 브랜치에 들어간 뒤에 읽는다 — 지금 브랜치는 로드맵에 적힌 에픽 브랜치가 아니다"
+            ] + ["그 파일에 전부터 있던 문제: " + p for p in problems]
 
 
 def c_add(a) -> int:
     if a.confirm is not None:
         return _confirm(a)
     item = _new_item(a)
-    place, report, notices = _start(a)
-    _legacy_only(place)
-    if a.own is not None:
-        L._block(report, a.own)
-    _check_targets(place, report, item)
-    state, basis = ("", "") if item.answers else design_state(place.top, place.roadmap, place.epic, report)
-    kept, key = _keep(place, report, a, item), M.item_key(item)
-    failed = []
     try:
-        remember(place.top, place.roadmap, [key])
+        place, report, notices = _start(a)
+        _legacy_only(place)
+        if a.own is not None:
+            L._block(report, a.own)
+        _check_targets(place, report, item)
+        state, basis = ("", "") if item.answers else design_state(place.top, place.roadmap, place.epic, report)
+        added, rel, problems = _keep(place, a, item)
+    except Exception as exc:
+        known = isinstance(exc, L.Fail)
+        if known and exc.rc != 3:
+            raise
+        raise L.Fail(3, "%s\n말은 남기지 않았다. 글은 %s 에 그대로 있다 — 까닭을 없앤 뒤 `add` 를 다시 부른다" % (
+            exc if known else "내부 오류(%s: %s)" % (type(exc).__name__, exc), os.path.abspath(a.text_file)))
+    key, failed = M.item_key(item), []
+    try:
+        remember(place.top, place.roadmap, [item])
     except L.Fail as exc:
         failed = [str(exc), "그래서 하신 말로 확인되지 않은 채다. 까닭을 없앤 뒤 `user_words.py add --confirm %s --roadmap %s --epic %s`"
                   % (key, place.roadmap, place.epic)]
     told = {"끝남": ["%s 의 설계는 끝났다 — %s" % (place.epic, basis),
                    "하신 말 파일은 설계를 시작할 때만 읽는다. 어떻게 할지 사용자가 답하면 `--answers %s` 로 남긴다" % key],
             "모름": ["%s 의 설계가 끝났는지 읽지 못했다 — %s" % (place.epic, basis)]}.get(state, [])
-    _show("[spec-distill] %s — %s 에 관한 말을 남겼다" % (key, place.epic),
-          ("남긴 곳", kept), ("말은 남았고 열쇠는 적지 못했다", failed), ("설계", told), ("알림", notices))
+    _show("[spec-distill] %s — %s 에 관한 말%s" % (key, place.epic, "을 남겼다" if added else "이 이미 있어 더하지 않았다"),
+          ("있는 곳", _reach(place, report, rel, problems)), ("말은 남았고 열쇠는 적지 못했다", failed), ("설계", told), ("알림", notices))
     return 3 if failed else 0
 
 
 def _confirm(a) -> int:
-    if any(v is not None for v in (a.kind, a.where, a.text_file, a.when, a.own)) or a.question or a.overrides or a.answers:
+    if any(v is not None for v in (a.kind, a.where, a.text_file, a.when, a.own, a.question, a.nth)) or a.overrides or a.answers:
         raise L.Fail(2, "`--confirm` 은 있는 말의 열쇠만 받는다 — 새 말은 따로 `add` 로 남긴다")
     place, report, notices = _start(a)
     src = read_sources(place, report)
-    found = [_describe(*u) for u in src.unverified if u[0] == a.confirm]
-    if not found and a.confirm not in src.trusted_items:
+    found = [u for u in src.unverified if u[0] == a.confirm]
+    if a.confirm in src.trusted_items:
+        found.append((a.confirm, src.trusted_items[a.confirm], "하신 말로 이미 확인됨"))
+    if not found:
         raise L.Fail(2, "%s 에 관한 말에서 열쇠 %r 를 찾지 못했다%s" % (
             place.epic, a.confirm, "".join("\n- 읽지 못한 출처: %s — %s" % u for u in src.unread)))
-    remember(place.top, place.roadmap, [a.confirm])
-    _show("[spec-distill] %s — 이 컴퓨터의 열쇠 목록에 있다" % a.confirm, ("확인한 말", [f[2:] for f in found]), ("알림", notices))
+    if len(found) > 1:
+        raise L.Fail(2, "확인하지 않았다 — 열쇠 %s 가 서로 다른 글을 가리킨다. 사용자가 한 말은 `add` 로 새로 남긴다\n%s" % (
+            a.confirm, "\n".join(_describe(*u) for u in found)))
+    remember(place.top, place.roadmap, [found[0][1]])
+    _show("[spec-distill] %s — 이 컴퓨터의 열쇠 목록에 있다" % a.confirm, ("확인한 말", [_describe(*found[0])[2:]]), ("알림", notices))
     return 0
 
 
@@ -714,10 +760,9 @@ def main(argv=None) -> int:
         p.add_argument("--worktree")
         p.set_defaults(run=run)
     commands["check"].add_argument("--spec")
-    for name in ("--session", "--kind", "--where", "--text-file", "--when", "--own", "--confirm"):
+    for name in ("--session", "--kind", "--where", "--text-file", "--question", "--when", "--own", "--confirm"):
         commands["add"].add_argument(name)
-    commands["add"].add_argument("--question", default="")
-    commands["add"].add_argument("--nth", type=int, default=1)
+    commands["add"].add_argument("--nth", type=int)
     for name in ("--overrides", "--answers"):
         commands["add"].add_argument(name, action="append", default=[])
     a = ap.parse_args(argv)

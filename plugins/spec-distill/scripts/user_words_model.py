@@ -84,8 +84,13 @@ def _payload(item: Item) -> str:
     return out
 
 
+def item_digest(item: Item) -> str:
+    """내용 전체의 해시. 하신 말로 믿을지는 이것으로 가른다 — 여덟 글자 열쇠는 다른 글과 겹치게 만들 수 있다."""
+    return hashlib.sha256(_payload(item).encode("utf-8")).hexdigest()
+
+
 def item_key(item: Item) -> str:
-    return "U-" + hashlib.sha256(_payload(item).encode("utf-8")).hexdigest()[:8]
+    return "U-" + item_digest(item)[:8]
 
 
 def _check(item: Item) -> None:
@@ -702,10 +707,11 @@ def apply_overrides(old: ParsedTable, entries: List[Entry], items: dict) -> Tupl
     return out, notices
 
 
-def override_problem(target: str, rows: List[Row], ids) -> str:
-    """`뒤집음:` 에 적을 수 없는 값인 까닭 — 없으면 빈 글. `ids` 는 로드맵이 아는 결과물 번호다."""
+def override_problem(target: str, rows: List[Row], ids, counted: bool = True) -> str:
+    """`뒤집음:` 에 적을 수 없는 값인 까닭 — 없으면 빈 글. `ids` 는 로드맵이 아는 결과물 번호, `counted` 는 그것이 전부인지다."""
     if _DECIDED_RE.fullmatch(target):
-        return "" if target in ids else "로드맵이 아는 번호가 아니다"
+        return "" if target in ids else "로드맵이 아는 번호가 아니다" if counted else (
+            "에픽에 배정된 번호에는 없다. 로드맵의 번호를 다 세지 못해 있는 번호인지는 확인하지 못했다")
     hit = [r.rid for r in rows if r.rid == target or r.rid.startswith(target + "#")]
     if len(hit) == 1:
         return ""
