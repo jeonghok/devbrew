@@ -13,15 +13,16 @@ if [ "${1:-}" = "--emit-scanned" ]; then
 fi
 . "$ROOT/shared/tests/assert.sh"
 GT="$(grep -E '^ground_truth: ' "$P" || true)"
-for n in '`source_intent`(옛 문서는 `source_interview`)' '`epic-bundle` 이면 묶음 모드' '`context-brief`(옛 `interview-brief`) 면 brief 모드' '§3 열린 질문 · §4 조사 · §5 위험' '그 밖의 종류면 brief §2 확정 항목' '두 키가 다 없거나'; do
+for n in '`source_intent`(옛 문서는 `source_interview`)' '`epic-bundle` 이면 묶음 모드' '`context-brief`(옛 `interview-brief`) 면 brief 모드' '§3 열린 질문 · §4 조사 · §5 위험' '그 밖의 종류면 brief §2 확정 항목' '`job` 이면' 'sources.md' 'intent/original.md' '두 키가 다 없거나'; do
   assert_contains "$GT" "$n" "AC13: ground_truth 에 「${n}」"
 done
 L1="$(awk '/^## 층 1 — /{f=1;next} f&&NF{print;exit}' "$P")"
-for n in 'source_intent`(옛 문서는 `source_interview`)' 'epic-bundle' 'context-brief'; do
+for n in 'source_intent`(옛 문서는 `source_interview`)' 'epic-bundle' 'context-brief' '`job` 이면' 'sources.md' 'intent/original.md'; do
   assert_contains "$L1" "$n" "AC13: 층 1 첫 문장이 모드 문장이다 — 「${n}」"
 done
 REL="$(grep -F '**층 1 판정 관계** —' "$P" || true)"
 assert_contains "$REL" "같은 정답 출처 파일의 §1 Goal" "AC13: 판정 관계 줄의 과설계 기준이 정답 출처 파일의 §1 Goal"
+assert_contains "$REL" "과제 파일 모드면 \`## 목표\`" "AC31: 판정 관계 줄의 과설계 기준 — 과제 파일이면 목표 칸"
 assert_not_contains "$REL" "브리프 §2 확정 항목" "AC13: 판정 관계 줄이 정답 출처를 brief §2 하나로 적지 않는다"
 assert_file_absent "$P" '정답의 출처는 인터뷰 브리프 §2 의 확정 항목이다' "AC13: 옛 층 1 첫 문장이 없다(한 프로필에 정답 출처 두 가지 금지)"
 assert_file_grep "$P" '^- `scope` — .*번호 대조 표의 반영 칸이 가리킨 자리가 그 번호에 실제로 답하는가' "AC13: 깊이 판정이 scope 축 설명에 붙는다"
