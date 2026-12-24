@@ -278,6 +278,93 @@ mkdir -p "$REPO/.claude/worktrees"
 out=$(cd "$REPO" && "$WT" own-paths "alias123"); assert_eq "$out" ".claude/worktrees/qg-head-alias123" "별칭 경로로 등록한 정확한 이름의 사본도 낸다"
 rm -rf "$REPO" "$ALIAS_DIR"
 
+# --- codex 용 복사본 (AC4 · AC7) ---
+echo "[create-codex]"
+mk_repo
+SEAL="$PLUGIN_DIR/scripts/seal-worktree.sh"
+(
+  cd "$REPO" || exit 1
+  mkdir -p .codex pkg/.agents/skills/x sub/.Codex keep node_modules/m pkg/node_modules
+  echo '# planted' > .codex/config.toml; echo planted > pkg/.agents/skills/x/SKILL.md
+  echo '{}' > sub/.Codex/hooks.json; echo sample > keep/.env.sample; echo code > pkg/a.js
+  printf 'node_modules/\n' > .gitignore
+  git add -A && git commit -q -m planted
+  echo S=1 > .env; echo S=2 > pkg/.env.local
+  echo m > node_modules/m/i.js; echo p > pkg/node_modules/p.js
+) || no "codex 복사본 준비"
+SEALED=$(cd "$REPO" && "$SEAL" seal abcdefgh1234)
+before=$(cat "$REPO/.git/config")
+C=$(cd "$REPO/pkg" && "$WT" create-codex "$SEALED" abcdefgh1234 0a1b2c3d)
+assert_eq "$C" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-codex-abcdefgh-0a1b2c3d" "이름에 세션과 실행이 있고 표준 출력은 경로 한 줄이다"
+if [ -d "$C" ]; then
+  for p in .codex pkg/.agents sub/.Codex .env pkg/.env.local; do
+    [ ! -e "$C/$p" ] && ok "$p 가 빠졌다" || no "$p 가 남았다"; done
+  [ -f "$C/keep/.env.sample" ] && ok "커밋된 .env.* 는 남는다" || no "커밋된 .env.* 가 빠졌다"
+  assert_eq "$(git -C "$C" status --porcelain | grep -v node_modules)" "" "git 상태가 깨끗하다"
+  assert_contains "$(git -C "$C" show HEAD:.codex/config.toml)" "planted" "뺀 파일도 git show 로 읽힌다"
+  [ -L "$C/node_modules" ] && [ -L "$C/pkg/node_modules" ] && [ -f "$C/pkg/node_modules/p.js" ] \
+    && ok "의존성 폴더는 링크다" || no "의존성 링크가 없다"
+  C2=$(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 ffffffff)
+  assert_eq "$(cd "$REPO" && "$WT" own-paths abcdefgh1234)" ".claude/worktrees/qg-codex-abcdefgh-0a1b2c3d
+.claude/worktrees/qg-codex-abcdefgh-ffffffff" "own-paths 가 이 세션의 복사본을 한 줄씩 낸다"
+  assert_eq "$(cd "$REPO" && "$WT" own-paths zzzzzzzz)" "" "다른 세션의 own-paths 에는 없다"
+  (cd "$REPO" && "$WT" remove "$C")
+  [ ! -e "$C" ] && [ -f "$REPO/node_modules/m/i.js" ] && [ -f "$REPO/pkg/node_modules/p.js" ] \
+    && ok "링크만 지워졌다" || no "복사본이 남았거나 원본이 지워졌다"
+  # git 이 놓친 복사본 — rm -rf 갈래도 링크를 따라가지 않는다
+  rm -f "$C2/.git"
+  (cd "$REPO" && "$WT" remove "$C2" 2>/dev/null)
+  [ ! -e "$C2" ] && [ -f "$REPO/node_modules/m/i.js" ] && [ -f "$REPO/pkg/node_modules/p.js" ] \
+    && ok "rm -rf 갈래도 링크만 지운다" || no "rm -rf 갈래: 복사본이 남았거나 원본이 지워졌다"
+  assert_eq "$(cat "$REPO/.git/config")" "$before" "치운 뒤 .git/config 가 처음과 같다"
+else
+  no "create-codex 가 복사본을 만들지 못했다"
+fi
+(cd "$REPO" && "$WT" remove "$REPO/.claude/worktrees/qg-codex-abcdefgh-XYZ" >/dev/null 2>&1)
+assert_eq "$?" "2" "실행 id 꼴이 아니면 remove rc 2"
+
+echo "[create-codex_odd_shapes]"
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$OUT" ] && [ -d "$OUT" ] || exit 1
+mkdir "$OUT/.codex"; echo precious > "$OUT/.codex/x"
+NL="줄
+바꿈 폴더"
+(
+  cd "$REPO" || exit 1
+  mkdir -p "$NL/.codex" file vendor deps
+  echo x > "$NL/.codex/c d"; echo x > file/.codex; ln -s "$OUT" .agents; echo committed > vendor/v.go
+  git add -A && git add -f vendor/v.go
+  # 폴더 자리에 레포 밖을 가리키는 링크를 심는다 — 대소문자를 구분하지 않는 파일시스템에서는 링크가 이긴다
+  blob=$(git hash-object -w vendor/v.go); lnk=$(printf '%s' "$OUT" | git hash-object -w --stdin)
+  git update-index --add --cacheinfo "100644,$blob,Trap/.codex/x" --cacheinfo "120000,$lnk,trap"
+  git commit -q -m odd
+  printf 'vendor/\ndeps/\n.venv/\n' >> .gitignore
+  echo S=3 > "$NL/.env.비밀"; echo d > deps/d.js; echo local > vendor/local.go
+  mkdir -p .venv "$NL/.agents/node_modules"; echo v > .venv/v; echo n > "$NL/.agents/node_modules/n.js"
+) || no "이상한 꼴 준비"
+# 작업 폴더를 봉인하면 심은 링크가 빠지므로, 커밋의 트리에 추적되지 않던 파일만 얹은 커밋을 만든다
+ODD=$(cd "$REPO" && export GIT_INDEX_FILE="$OUT/index" && git read-tree HEAD && git add -- "$NL/.env.비밀" && \
+  git commit-tree "$(git write-tree)" -p HEAD -m odd)
+C=$(cd "$REPO" && "$WT" create-codex "$ODD" abcdefgh1234 0a1b2c3d --link deps); assert_eq "$?" "0" "이상한 꼴에서도 rc 0"
+if [ -d "$C" ]; then
+  for p in "$NL/.codex" "$NL/.env.비밀" "$NL/.agents" file/.codex; do
+    [ -d "$C/${p%/*}" ] && [ ! -e "$C/$p" ] && ok "$p 가 빠졌다" || no "$p 가 남았거나 폴더가 없다"; done
+  [ ! -L "$C/.agents" ] && ok "링크로 심은 .agents 도 빠졌다" || no ".agents 링크가 남았다"
+  [ -f "$OUT/.codex/x" ] && ok "커밋이 심은 링크를 따라 레포 밖을 지우지 않는다" || no "레포 밖 파일을 지웠다"
+  [ ! -L "$C/vendor" ] && [ -f "$C/vendor/v.go" ] && ok "커밋에 있는 vendor 는 링크로 덮지 않는다" || no "커밋된 vendor 를 덮었다"
+  [ -f "$C/deps/d.js" ] && [ -f "$C/.venv/v" ] && ok "--link 폴더와 무시되는 .venv 를 잇는다" || no "링크가 없다"
+  (cd "$REPO" && "$WT" remove "$C")
+else
+  no "이상한 꼴에서 복사본이 없다"
+fi
+ln -s "$OUT" "$REPO/outlink"
+for l in "$OUT" "../${OUT##*/}" outlink .env .codex 없는폴더; do
+  out=$(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 0a1b2c3d --link "$l" 2>/dev/null); rc=$?
+  assert_eq "$rc:$out" "2:" "--link 거부: ${l##*/}"
+  [ ! -e "$REPO/.claude/worktrees/qg-codex-abcdefgh-0a1b2c3d" ] && ok "실패하면 복사본을 남기지 않는다" || no "실패했는데 복사본이 남았다"
+done
+(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 ../../x >/dev/null 2>&1); assert_eq "$?" "2" "실행 id 꼴이 아니면 만들기 rc 2"
+rm -rf "$REPO" "$OUT"
+
 # --- 주인 기록 (AC4a · AC5 · AC12 · AC14) ---
 echo "[owner_record]"
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
