@@ -63,7 +63,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Judge research saturation", subagent_type: "spec-distill:saturation-judge",
-        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `saturation-judge` 를 어느 등급으로 왜 옮겼는지 알린다.
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `saturation-judge` 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
         // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",

@@ -295,7 +295,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Research the repo", subagent_type: "spec-distill:repo-researcher",
-        // 등급: 센(strong). 레포에서 하나만 찾는 조회면 표준(standard)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `repo-researcher` 를 어느 등급으로 왜 옮겼는지 알린다.
+        // 등급: 센(strong). 레포에서 하나만 찾는 조회면 표준(standard)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `repo-researcher` 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
         // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
@@ -378,7 +378,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Run an open research order", subagent_type: "spec-distill:open-researcher",
-        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `open-researcher` 를 어느 등급으로 왜 옮겼는지 알린다.
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `open-researcher` 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
         // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
@@ -482,7 +482,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Map coverage dimensions", subagent_type: "spec-distill:coverage-mapper",
-        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `coverage-mapper` 를 어느 등급으로 왜 옮겼는지 알린다.
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `coverage-mapper` 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
         // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",
@@ -539,7 +539,7 @@ tier_line="$(python3 "$SD/scripts/model_tier.py" tier strong --leader "<리더 �
 
 ```
 Agent({ description: "Adversarial premortem", subagent_type: "spec-distill:blind-spot-prober",
-        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `blind-spot-prober` 를 어느 등급으로 왜 옮겼는지 알린다.
+        // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `blind-spot-prober` 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
         // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
         model: "<tier_line 의 첫 낱말>",
         effort: "<tier_line 의 둘째 낱말>",

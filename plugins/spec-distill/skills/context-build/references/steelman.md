@@ -36,7 +36,7 @@ if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
   # dispatch 없이 아래 「Web 부재 시 graceful degradation」 절로 간다.
 else
   Agent({ description: "Steelman both cases", subagent_type: "spec-distill:steelman-builder",
-          // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `steelman-builder` 를 어느 등급으로 왜 옮겼는지 알린다.
+          // 등급: 센(strong). 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `steelman-builder` 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
           // 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
           model: "<tier_line 의 첫 낱말>",
           effort: "<tier_line 의 둘째 낱말>",
