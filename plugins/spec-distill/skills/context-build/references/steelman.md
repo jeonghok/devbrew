@@ -98,7 +98,7 @@ dispatch» 이고 컨텍스트 쌓기가 아니다. 그때 공시는 loud adviso
 - Step 2.5 의 자격 판정, 전제 목록 P1..Pn **그대로**, builder 의 `premise_list_challenge` 원문.
 - builder 의 추천과 orchestrator 의 추천이 각각 무엇인지, 둘이 갈리면 갈린다는 것, orchestrator 추천의 이유(orchestrator 추천은 유지 / 보완 / 전환 중 하나 — 보류는 사람만 고른다).
 - `case_for_alternative` 와 `case_for_current`.
-- evidence 는 항목마다 어느 전제(P<n>)에 닿는지(닿지 않으면 닿지 않는다는 것)와 반증됐는지. `repo_claims` 는 항목마다 확인했는지 · 반증됐는지 · 확인하지 못했는지.
+- evidence 와 `repo_claims` 를 항목마다 보인다. evidence 는 어느 전제(P<n>)에 닿는지(닿지 않으면 닿지 않는다는 것)와 반증됐는지, `repo_claims` 는 확인했는지 · 반증됐는지 · 확인하지 못했는지를 함께 알린다.
 - 근거 N 개 가운데 부착 M 개, 리포 주장 K 개 가운데 확인한 J 개라는 수.
 - **질문**: `AskUserQuestion` 으로 유지 / 보완 / 전환 / 보류 중 하나를 고르게 한다. builder 와 orchestrator 가 각각 무엇을 권했는지 알리고, 둘이 갈리면 갈린다는 것을 알린다. builder 추천이 switched 이고 Step 2.5 가 `재검토 사유 없음` 이면 확인된 전제 충돌이 없다는 것을 그 추천과 함께 알린다. 설명은 그때 나온 대안과 그 선택으로 버려질 전제를 담아 쓴다. 담는 것은 builder 출력에 있는 것이다 — 보완할 내용이나 버릴 전제가 그 출력에 없으면 지어내지 않고, 고른 뒤에 묻는다는 것을 설명에서 알린다. builder 의 kept / refined / switched 는 유지 / 보완 / 전환이다.
 
