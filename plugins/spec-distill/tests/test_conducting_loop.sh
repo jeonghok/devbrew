@@ -439,7 +439,7 @@ assert_eq "$(rp_shape "$TQB")" "yes" "team 검수 걸음의 qg: 처리 파일 �
 assert_eq "$(rp_shape '`<과제 폴더>/results/implement-<시도>-plan-<n>.md` 절대경로')" "no" "양성 대조: 칸 차례가 틀린 이름은 no"
 assert_eq "$(rp_shape '`<과제 폴더>/results/review-plan-<n>-<시도>.md` 절대경로')" "no" "양성 대조: 검수 결과 파일 이름은 no"
 # team-handling-number(fix 1 m2) — 결정 기록 한 줄이 처리를 펜스가 보인 막는 지적 번호로 적게 한다(스크립트가 펜스에 짓는 꼴)
-assert_contains "$DLINE" '`막는 지적 <n>` 번호마다' "team-handling-number: 결정 기록 한 줄이 막는 지적 번호마다 처리를 쓰라고 싣는다"
+assert_contains "$DLINE" '`막는 지적 <n>`(<돌려보낸 번호들>)마다' "team-handling-number: 결정 기록 한 줄이 돌려보낸 막는 지적 번호마다 처리를 쓰라고 싣는다"
 assert_eq "$(grep -cF '"- 막는 지적 %d"' "$ROOT/plugins/spec-distill/scripts/qg_review_state.py")" "1" "team-handling-number: 펜스가 「- 막는 지적 <n>」 꼴로 번호를 보인다(스크립트)"
 # gate-rc-pointer(fix 1 m1) — 「그 밖이면 next」 뒤에 종료 코드의 뜻을 가리킨다(2 · 3 은 next 로 가지 않는다)
 for w in "걸음 5:$(step 5)" "손 절차 8:$M8B" "team PR 전 확인:$TPR"; do

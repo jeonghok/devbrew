@@ -449,8 +449,8 @@ def ledger_rulings(text: str) -> list:
 
 # ── 넘김 ─────────────────────────────────────────────────────────────────────
 
-def confirm_line(giver: str, item: str, basis: str) -> str:
-    return "- 넘김 확인 · %s · %s · %s" % (giver, handoff_key(giver, item), basis)
+def confirm_line(giver: str, spec: str, item: str, basis: str) -> str:
+    return "- 넘김 확인 · %s · %s · %s" % (giver, handoff_key(giver, spec, item), basis)
 
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
