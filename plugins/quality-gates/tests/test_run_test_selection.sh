@@ -338,6 +338,25 @@ case_unclaimed_when_folder_has_no_claimed_test() {
   assert_eq "$(arow tests/data.tsv)" "unclaimed	file" "unclaimed_when_folder_has_no_claimed_test: 폴더의 테스트(tests/a.sh)가 같은 입력에 없으면 → unclaimed"
   rmrepo
 }
+# 테스트 폴더 아래 spike · fixtures 의 실행 스크립트는 이름이 테스트 꼴일 때만 테스트다(#512) — 예제를 만드는 스크립트를
+# 인자 없이 돌리면 실패해 새로 깨진 테스트로 센다.
+case_fixture_builder_is_not_a_test() {
+  mkrepo; shtest tests/a.sh 0; shtest tests/fixtures/app/make-repo.sh 1; shtest tests/spike/probe.sh 1
+  shtest tests/fixtures/app/test_app.sh 0; shtest tests/fixtures/app/app_test.sh 0; shtest tests/my-fixtures/run.sh 0; shtest fixtures/tests/run.sh 0
+  mktree || { rmrepo; return; }
+  assign tests/a.sh tests/fixtures/app/make-repo.sh tests/spike/probe.sh tests/fixtures/app/test_app.sh \
+    tests/fixtures/app/app_test.sh tests/my-fixtures/run.sh fixtures/tests/run.sh
+  assert_eq "$(arow tests/fixtures/app/make-repo.sh)" "support	file" "fixture_builder_is_not_a_test: 예제를 만드는 스크립트 → support"
+  assert_eq "$(arow tests/spike/probe.sh)" "support	file" "fixture_builder_is_not_a_test: spike 의 도구 → support"
+  assert_eq "$(arow tests/fixtures/app/test_app.sh)" "shell	file" "fixture_builder_is_not_a_test: 예제 폴더라도 이름이 test_ 면 맡는다"
+  assert_eq "$(arow tests/fixtures/app/app_test.sh)" "shell	file" "fixture_builder_is_not_a_test: 예제 폴더라도 이름이 _test 면 맡는다"
+  assert_eq "$(arow tests/my-fixtures/run.sh)" "shell	file" "fixture_builder_is_not_a_test: 폴더 이름 일부만 맞으면 지금처럼 맡는다"
+  assert_eq "$(arow fixtures/tests/run.sh)" "shell	file" "fixture_builder_is_not_a_test: 테스트 폴더가 fixtures 안쪽이면 지금처럼 맡는다"
+  assign tests/fixtures/app/make-repo.sh
+  assert_eq "$(arow tests/fixtures/app/make-repo.sh)" "unclaimed	file" "fixture_builder_is_not_a_test: 위 테스트 폴더에 맡은 테스트가 없으면 unclaimed — 확인한 것으로 세지 않는다"
+  rmrepo
+}
+
 # 길 위 폴더 가운데 경로 성분에 spike · fixtures 가 든 폴더는 보지 않는다(tools/suite/run-all.sh 의 제외와 같은 규칙).
 # 성분 전체가 맞을 때만 뺀다 — spikes/ 는 그대로 본다.
 case_support_skips_spike_fixtures_folders() {
@@ -834,7 +853,7 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_R20_run_rechecks_scope case_unrun_and_pending case_truncated_rows_file_is_refused \
          case_rows_count_mismatch_is_refused case_trailer_values_are_validated \
          case_support_row_when_folder_claimed case_unclaimed_when_folder_has_no_claimed_test \
-         case_support_skips_spike_fixtures_folders case_test_named_unclaimed_stays case_helper_reached_only_by_folder case_bulk_absorber_unchanged \
+         case_fixture_builder_is_not_a_test case_support_skips_spike_fixtures_folders case_test_named_unclaimed_stays case_helper_reached_only_by_folder case_bulk_absorber_unchanged \
          case_scope_empty_unchanged \
          case_claims_indirect_testcase case_refuses_plain_test_class case_refuses_object_parent_nontest_name \
          case_refuses_mixin_with_test_method case_refuses_unimportable case_module_level_def_test_refused \
