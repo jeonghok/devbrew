@@ -779,9 +779,10 @@ class Leftovers(StartBase):
         worktree = self.put(self.repo / ".claude/worktrees/mine/keep").parent
         subprocess.run(["git", "init", "-q", "--bare", str(self.repo / "sub")], check=True)   # 레포가 심을 수 있는, 설정이 딸린 git 폴더
         baseline = self.put(self.repo / ".claude/worktrees/qg-base-other/keep").parent   # `remove` 는 받아 주는 이름
+        running = self.put(self.repo / ".claude/worktrees/qg-codex-a-ffffffff/keep").parent   # 다른 실행의 복사본
         foreign = self.put(self.repo / "sub/.claude/worktrees" / ("qg-codex-a-" + good["run_id"]) / "keep").parent
         for i, changes in enumerate((
-                {"window": "mywork"}, {"copy": str(victim)}, {"copy": str(worktree)}, {"copy": str(foreign)}, {"copy": str(baseline)},
+                {"window": "mywork"}, {"copy": str(victim)}, {"copy": str(worktree)}, {"copy": str(foreign)}, {"copy": str(baseline)}, {"copy": str(running)},
                 {"copy": "%s/.claude/worktrees/../../../victim" % self.repo}, {"tmp": str(victim)}, {"tmp": str(lookalike)},
                 {"tmp": good["tmp"] + "/../../victim"}, {"raw": str(victim / "raw.md")}, {"run_id": "00000000"},
                 {"closed": "no"}, {"started_at": "0"}, {"more": 1})):
@@ -791,7 +792,7 @@ class Leftovers(StartBase):
         for i, text in enumerate(("", "{", "[]", "null", "[" * 100000)):
             self.put(self.repo / (".claude/quality-gates/torn%d/codex/run-%s.json" % (i, good["run_id"])), text)
         self.assertEqual(self.start().code, 0)
-        for path in (victim, lookalike, worktree, foreign, baseline):
+        for path in (victim, lookalike, worktree, foreign, baseline, running):
             self.assertEqual([p.name for p in path.iterdir()], ["keep"])
         touched = {c["argv"][-1] for c in self.hc_calls() if c["argv"][0] != "run"}
         self.assertEqual(touched, {good["window"]})
