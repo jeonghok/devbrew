@@ -4,7 +4,7 @@
 
 **Goal:** 문서 리뷰 엔진과 `spec-review` · `roadmap-draft` · `roadmap-status` 가 질문 · 알림 · 멈춤 글의 글자와 모양을 정하던 문장을 걷고, 질문 재료 명령(`ask-material`)과 이름 바꾸는 표 둘 · 길이 설정 둘을 없앤다. 무엇을 언제 묻고 알리는지는 그대로 둔다.
 
-**Architecture:** 고칠 자리를 아래 「자리 표」 가 줄 단위로 정한다 — 구현은 표에 있는 자리만 고친다. 질문을 띄우기 직전의 펜스는 남고 마지막 호출만 결과 글(`gate --render`)과 전문 파일의 경로를 내는 것으로 바뀐다. 커밋은 여덟이다: 기한이 지나 막힌 결정의 줄 → 질문 재료 → 엔진의 표와 길이 → `spec-review` 의 나머지 글 → 지휘 문서의 등급 알림 → 로드맵 skill 둘 → 리뷰어에게 보내는 글 → 판과 기록. 걷은 문장을 무는 확인은 「테스트 표」 대로 지우거나 고치고, 새 테스트는 만들지 않는다.
+**Architecture:** 고칠 자리를 아래 「자리 표」 가 줄 단위로 정한다 — 구현은 표에 있는 자리만 고친다. 질문을 띄우기 직전의 펜스는 남고 마지막 호출만 결과 글(`gate --render`)과 전문 파일의 경로를 내는 것으로 바뀐다. 커밋은 여덟이다: 기한이 지나 막힌 결정의 줄 → 질문 재료 → 엔진의 표와 길이 → `spec-review` 의 나머지 글 → 등급 알림 아홉 곳 → 로드맵 skill 둘 → 리뷰어에게 보내는 글 → 판과 기록. 걷은 문장을 무는 확인은 「테스트 표」 대로 지우거나 고치고, 새 테스트는 만들지 않는다.
 
 **Tech Stack:** 마크다운 문서(skill · reference · 역할 파일 · 프로필), python3 엔진 스크립트(`shared/docreview/scripts/`), bash 테스트와 준비 파일(`shared/tests/` · `plugins/spec-distill/tests/`).
 
@@ -24,7 +24,7 @@
 
 - **기본은 남김이다(설계 §1).** 지금 사용자에게 알리는 내용은 모두 남기고 글자 · 모양 · 차례 · 말투만 걷는다. 걷고 나서 사용자가 알 수 있던 사실이 하나라도 줄면 잘못 고친 것이다. 견주는 것은 설계의 표가 아니라 걷기 전의 글이다(AC9). 설계의 표와 지금 글이 다르면 지금 글이 알리는 사실을 모두 남긴다.
 - **자리 표에 없는 줄은 고치지 않는다(AC12).** 고치다가 표에 없는 걷을 문장을 찾으면 고치지 않고 멈춰 리더에게 알린다. 문장이 빠져 앞뒤가 끊기면 이어 주는 말만 고친다. 가르지 못하는 자리는 묻는다 — 묻지 않고 걷지 않는다.
-- **고쳐 쓴 문장은 원래 문장에 있던 사실만 담는다(설계 §2).** 걷은 자리에 새 틀 · 길이 · 말투 규칙을 넣지 않는다. 걷은 문장이 없다는 것을 확인하는 테스트를 새로 만들지 않는다(AC13). 예외는 자리 표 6 의 넷뿐이다 — 사용자가 2026-12-24 에 함께 고치기로 한 등급 알림에 옮기기 전 등급이라는 사실 하나를 더한다(틀이나 고정 문구는 만들지 않는다).
+- **고쳐 쓴 문장은 원래 문장에 있던 사실만 담는다(설계 §2).** 걷은 자리에 새 틀 · 길이 · 말투 규칙을 넣지 않는다. 걷은 문장이 없다는 것을 확인하는 테스트를 새로 만들지 않는다(AC13). 예외는 자리 표 6 의 아홉뿐이다 — 2026-12-24 에 함께 고치기로 한 등급 알림(넷은 사용자 답, 다섯은 리더의 결정 — 설계 `## 지휘 기록`)에 옮기기 전 등급이라는 사실 하나를 더한다(틀이나 고정 문구는 만들지 않는다).
 - **글자 하나도 건드리지 않는 것(AC10 · 설계 §1 · §8):**
   - 「리뷰 없이 끝났다 — …」 문장 · 「미검증」 · 「탐지 N 중 k 사망」 · codex 건너뜀 줄 · 결과 글의 첫 줄과 그 끝의 「이상 없음」 · 「경고 없음」 · 「로드맵 속 위치를 보일 수 없다」 줄 · 번호 대조 경고 줄 · 「출력을 고치지 않고 그대로 보인다」 · 기다림 줄.
   - `[devbrew-switch]` 문장과 그 질문, 추천을 달지 않는다는 문장.
@@ -80,7 +80,7 @@
 | `SD/skills/reviewing-brief/SKILL.md` | `## 게이트` 의 되풀이한 글과 펜스 · 받던 자리 | 3 |
 | `SD/skills/context-build/references/finishing.md` · `SD/references/proceed-gate.md` | 질문 재료를 가리키던 구절 | 3 |
 | `SD/references/conducting-manual.md` | E9 가 넘긴 한 구절 | 5 |
-| `SD/references/conductor-dispatch.md` · `epic-handoff.md` · `SD/skills/epic-conductor/references/qg-review.md` | 등급을 옮겼을 때의 알림에 옮기기 전 등급을 더한다(사용자 2026-12-24) | 5 |
+| `SD/references/conductor-dispatch.md` · `epic-handoff.md` · `brief-handoff.md` · `SD/skills/epic-conductor/references/qg-review.md`(그리고 위 `spec-review/SKILL.md` 의 다음 단계 줄) | 등급을 옮겼을 때의 알림 아홉 곳에 옮기기 전 등급을 더한다(2026-12-24 — 넷은 사용자 답, 다섯은 리더의 결정) | 5 |
 | `SD/references/team-files.md` | 없어지는 규칙을 가리키던 구절 하나 | 5 |
 | `SD/skills/roadmap-draft/SKILL.md` · `references/pr-merge.md` · `SD/skills/roadmap-status/SKILL.md` | 알림과 질문 | 6 |
 | `SD/references/docreview-profiles/design-doc.md` · `brief.md` | 과한 설계가 없을 때의 문장 | 7 |
@@ -93,10 +93,10 @@
 
 ## 자리 표
 
-설계 §9 의 표다. 조사 표(`docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/inventory/refresh-2026-12-21/E10.md`)의 288자리를 `1e4a9e883` 에서 모두 다시 읽었고, 이번에 새로 드는 자리(질문 재료를 가리키던 구절 · E9 가 넘긴 자리)를 더했다. 사용자가 2026-12-24 에 함께 고치기로 한 지휘 문서의 다섯 곳은 자리 표 6 에 있다.
+설계 §9 의 표다. 조사 표(`docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/inventory/refresh-2026-12-21/E10.md`)의 288자리를 `1e4a9e883` 에서 모두 다시 읽었고, 이번에 새로 드는 자리(질문 재료를 가리키던 구절 · E9 가 넘긴 자리)를 더했다. 2026-12-24 에 함께 고치기로 한 열 곳(등급 알림 아홉 · `team-files.md` 한 구절)은 자리 표 6 에 있다.
 
 - **행 번호.** `#L<n>` 은 조사 표 파일의 줄 번호다(그 줄의 행). 조사 표에 없던 자리는 `새-<묶음>-<번호>` 다. 한 조사 행이 여러 줄을 묶었으면 같은 번호로 여러 줄에 나눠 적었다(#L241 · #L274 · #L298).
-- **칸.** 자리(파일:줄 · 절) · 지금 문장 · 판정 · 고친 문장이나 남는 알림 · 함께 고칠 테스트. 판정은 지움 · 줄임 · 남김이다(자리 표 6 의 넷만 「더함」 이다 — 걷지 않고 문장에 사실 하나를 더한다). 지움과 줄임 행에는 남는 알림이나 「모양뿐」 을 적었다. `<br>` 과 ⏎ 는 줄바꿈이다.
+- **칸.** 자리(파일:줄 · 절) · 지금 문장 · 판정 · 고친 문장이나 남는 알림 · 함께 고칠 테스트. 판정은 지움 · 줄임 · 남김이다(자리 표 6 의 아홉만 「더함」 이다 — 걷지 않고 문장에 사실 하나를 더한다). 지움과 줄임 행에는 남는 알림이나 「모양뿐」 을 적었다. `<br>` 과 ⏎ 는 줄바꿈이다.
 - **남김 행.** 조사와 판정이 같고 고칠 것이 없는 행은 표 아래 「남김으로 둔 행」 에 번호만 적었다. 조사와 다르게 남긴 행은 표에 까닭과 함께 적거나 그 줄 아래에 적었다.
 - **줄 번호보다 글자.** 「지금 문장」 은 구현 때 `grep -cF` 로 찾는다. `…` 로 줄인 문장은 앞 조각과 뒤 조각을 따로 찾는다. 찾지 못하면 멈춘다(「구현을 시작하는 조건」 3).
 - **테스트 이름.** 폴더 없이 적은 테스트는 `plugins/spec-distill/tests/` 아래다. `T/` 는 `shared/tests/`, `P/` 는 `plugins/spec-distill/tests/`, `cases*.sh` 는 `shared/tests/fixtures/docreview/`, `mutations.sh` 는 `shared/tests/test_docreview_mutations.sh` 다. 이 칸은 그 글자를 읽는 자리의 목록이고, 테스트를 어떻게 할지는 「테스트 표」 가 정한다.
@@ -301,8 +301,8 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 | #L140 SR:714–715 · `## 게이트` 같은 문단의 목록 둘 | 「- 「이 에픽 다시 설계」 를 더한다 — 지적이 이 에픽의 묶음 안에서 끝날 때」 | 남김 | 조사는 줄임 — 두 이름을 `redecompose.md`:14 · 114 · `epic-handoff.md`:13 · README:109 · 191 이 가리킨다. 나머지는 언제 고를 길인지와 하는 일이다. 「라벨은 … 「로드맵 다시 잡기」 다」 는 같은 갈래가 로드맵 에픽에서 다른 일(재분해)을 한다는 가름이다. | `test_review_handoff_order.sh`:302–304 · `test_decompose_surface.sh`:210 |
 | #L141 SR:717 · `## 게이트` 같은 문단 뒤 | 「두 갈래 중 이번 지적에 맞는 쪽을 권한다 — 고르는 것은 사용자다.」 | 남김 | 조사는 걷음 — 설계 §4 가 「지적에 맞는 쪽을 권한다는 것, 고르는 것은 사용자라는 것」 을 남긴다. | `test_review_handoff_order.sh`:304 |
 | #L144 SR:736–755 · 펜스 `decision-line` | 「echo "[spec-distill] 결정 줄을 쓰지 않았다 — spec_path 가 비었다」 | 남김 | 조사는 줄임 — 펜스 안의 echo 다. | `test_ledger_wiring.sh`:425–450 |
-| #L145 SR:772 · `## 게이트` 「다음 단계 줄」 | 「> `@<spec_path> 이 설계문서로 Skill superpowers:writing-plans 를 시작하라. …`」 | 남김 | 조사는 모름 — 다음 세션 · 계획 agent 의 입력이다(설계 §4 「그대로 둔다」). | `test_review_handoff_order.sh`:327–346 · `test_model_routing_docs.py`:245–280 · `test_plain_gate_templates.sh`:62–69 |
-| #L147 SR:772 · `## 게이트` 「다음 단계 줄」 | 「옮겼을 때만 고른 등급과 이유를 한 줄 알린다.」 | 남김 | 조사는 줄임 — 같은 줄(#L145)의 일부다. 「한 줄」 만 걷으려 해도 여러 파일이 같은 글자를 나눠 쓰고 테스트가 대조한다. | `test_model_routing_docs.py`:264–271 |
+| #L145 SR:772 · `## 게이트` 「다음 단계 줄」 | 「> `@<spec_path> 이 설계문서로 Skill superpowers:writing-plans 를 시작하라. …`」 | 남김 | 조사는 모름 — 다음 세션 · 계획 agent 의 입력이다(설계 §4 「그대로 둔다」). 걷지 않는다는 판정이다 — 같은 줄의 등급 문장 하나에는 새-지휘-10 이 옮기기 전 등급을 더한다(자리 표 6). | `test_review_handoff_order.sh`:327–346 · `test_model_routing_docs.py`:245–280 · `test_plain_gate_templates.sh`:62–69 |
+| #L147 SR:772 · `## 게이트` 「다음 단계 줄」 | 「옮겼을 때만 고른 등급과 이유를 한 줄 알린다.」 | 남김 | 조사는 줄임 — 같은 줄(#L145)의 일부다. 「한 줄」 만 걷으려 해도 여러 파일이 같은 글자를 나눠 쓰고 테스트가 대조한다. 「한 줄」 은 그대로 두고, 이 문장에 새-지휘-10 이 옮기기 전 등급을 더한다(자리 표 6). | `test_model_routing_docs.py`:264–271 |
 | #L148 SR:776 · `## 게이트` 「다음 단계 줄」 아래 설명 | 「그 아래에 다음 단계 줄에서 `@` 토큰을 뗀 나머지 문장을 그대로 보인 뒤 멈춘다」 | 줄임 | 「줄을 만들지 못한 사유와 설계문서의 경로(`<spec_path>` 값)를 알리고, 다음 단계 줄에서 `@` 토큰을 뗀 나머지 문장을 그대로 보인 뒤 멈춘다(정본 `## 다음 단계 명령` 규칙 5).」 남는 알림: 사유 · 경로 · 나머지 문장. 조사는 남김 — 「그 아래에」 만 뺀다. E9 가 정본 규칙 5 에서 같은 말을 뺐고 이 자리를 넘겼다. | `test_next_session_command.sh`:206 · 208 은 그대로 맞는다 |
 | #L149 SR:776 · `## 게이트` 같은 설명 | 「기타 칸 「`/new` 후」 는 첫 줄 `/new` 와 이 줄을」 | 남김 | 조사는 줄임 — 사용자가 칠 두 줄과 함께 낼 안내 · 경로다. 모양 낱말이 없다. | `test_next_session_command.sh`:207 |
 | #L150 SR:779 · `## 게이트` 「둘째 줄은 리더 호출」 | 「위 writing-plans 줄은 지우지 않고 「계획 agent 의 입력(리더가 넘긴다 — 리더 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 그대로 보인다 —」 | 줄임 | 「위 writing-plans 줄은 지우지 않고 그대로 보이며, 그 줄은 계획 agent 의 입력이라 리더가 넘기고 리더 없이 이 세션에서 이어 갈 때만 친다는 것을 알린다 — 리더가 그 줄을 계획 agent 에게 넘긴다.」(앞뒤 문장은 그대로) 남는 알림: #L137 과 같다 · 노출하지 못한 사유와 인자 없이 부르는 길. | `test_entry_guidance.sh`:38 |
@@ -520,15 +520,22 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 
 남김으로 둔 행: #L312 · #L322 · #L329 · #L344 · #L345 · #L346 · #L349 · #L350 · #L354 · #L356 · #L357 · #L358 · #L361 · #L362 · #L363 · #L364 · #L365 · #L366 · #L367
 
-### 자리 표 6 — 지휘 문서의 다섯 곳(과제 5)
+### 자리 표 6 — 등급 알림 아홉 곳과 `team-files.md` 한 구절(과제 5)
 
-사용자가 2026-12-24 에 함께 고치기로 한 자리다(설계 `## 지휘 기록` — 「함께 고친다 (권장)」). 조사 표와 설계 `## Files to Modify` 에 없던 파일이고, `qg-review.md` 는 로드맵의 E10 경로 예약 밖이지만 이 답으로 고친다.
+2026-12-24 에 함께 고치기로 한 자리다(설계 `## 지휘 기록`).
 
-약칭: CD = `plugins/spec-distill/references/conductor-dispatch.md` · EH = `plugins/spec-distill/references/epic-handoff.md` · QR = `plugins/spec-distill/skills/epic-conductor/references/qg-review.md` · TF = `plugins/spec-distill/references/team-files.md`.
+- 새-지휘-1 – 5 는 사용자가 골랐다(「함께 고친다 (권장)」). `qg-review.md` 는 로드맵의 E10 경로 예약 밖이지만 이 답으로 고친다.
+- 새-지휘-6 – 10 은 리더가 정하고 사용자에게 알렸다 — 앞의 넷만 고치면 같은 규칙이 자리마다 다른 것을 알리게 되어서다.
+- `spec-review/SKILL.md` 말고는 조사 표와 설계 `## Files to Modify` 에 없던 파일이다.
 
-- **앞의 넷은 걷는 행이 아니다.** 등급을 옮겼을 때의 알림에 옮기기 전 등급이라는 사실 하나를 더한다 — 판정 칸에 「더함」 으로 적었다. 틀이나 고정 문구를 만들지 않는다. 더하는 낱말은 E9 가 같은 꼴을 고친 글(`context-build/SKILL.md` 의 「… 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다」)과 같다.
+약칭: CD = `plugins/spec-distill/references/conductor-dispatch.md` · EH = `plugins/spec-distill/references/epic-handoff.md` · QR = `plugins/spec-distill/skills/epic-conductor/references/qg-review.md` · TF = `plugins/spec-distill/references/team-files.md` · BH = `plugins/spec-distill/references/brief-handoff.md` · SR = `plugins/spec-distill/skills/spec-review/SKILL.md`.
+
+- **아홉(새-지휘-1 – 4 · 6 – 10)은 걷는 행이 아니다.** 등급을 옮겼을 때의 알림에 옮기기 전 등급이라는 사실 하나를 더한다 — 판정 칸에 「더함」 으로 적었다. 틀이나 고정 문구를 만들지 않는다.
+  - 앞의 넷에 더하는 낱말은 E9 가 같은 꼴을 고친 글(`context-build/SKILL.md` 의 「… 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다」)과 같다.
+  - 뒤의 다섯은 지금 문장의 「고른 등급과 이유를」 앞에 「옮기기 전 등급과 」 만 끼운다. 「한 줄」 을 비롯한 그 밖의 글자는 그대로다. CD 의 틀 셋과 SR 의 다음 단계 줄은 지금처럼 서로 같은 글자이고, BH 는 지금처럼 「한 줄」 만 없다.
 - **「지금 문장」 은 긴 줄의 한 조각이다.** 그 조각만 바꾸고 줄의 나머지는 글자 하나 건드리지 않는다. EH 의 두 줄은 한 줄이 5천 자를 넘는다 — 줄을 통째로 다시 쓰지 않는다.
-- **이 문장을 옮겨 실은 자리는 없다.** 네 문장 모두 그 파일에만 있다(사본 · 링크 · 스크립트가 짓는 글 없음 — `git grep` 과 `git ls-files -s` 로 봤다). EH 의 두 줄은 서로 같은 문장이라 함께 고친다.
+- **옮겨 실린 자리는 이 표가 전부다.** 앞의 네 문장은 그 파일에만 있고 EH 의 두 줄은 서로 같은 문장이다. 뒤의 다섯은 한 문장이 다섯 자리에 실린 것이다. 사본 · 링크 · 스크립트가 짓는 글에는 없다(`git grep` 과 `git ls-files -s` 로 봤다).
+- **새-지휘-10 은 #L145 · #L147 과 같은 줄이다.** 그 두 행의 「남김」 은 걷지 않는다는 판정이고 그대로다 — 다음 단계 줄은 줄이지도 지우지도 않는다. 이 행은 그 줄의 등급 문장 하나에 사실을 더할 뿐이다.
 
 | 자리 | 지금 문장 | 판정 | 고친 문장이나 남는 알림 | 함께 고칠 테스트 |
 |---|---|---|---|---|
@@ -537,8 +544,18 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 | 새-지휘-3 EH:24 · `## team 형식의 넘김 줄` 의 넘김 줄 | 새-지휘-2 와 같은 문장 | 더함 | 새-지휘-2 와 같은 글자 | 새-지휘-2 와 같다(`test_model_routing_docs.py` 는 두 줄을 같은 글자로 본다) |
 | 새-지휘-4 QR:220 · `### 보내기` 의 Agent 호출 틀 | 「qg 담당자를 어느 등급으로 왜 옮겼는지 알린다.」 | 더함 | 「qg 담당자를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.」<br>알리는 것: qg 담당자 · 옮기기 전 등급(새로) · 고른 등급 · 이유. 같은 줄의 앞(「// 등급: 센(strong). 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다)」)은 그대로 | `test_qg_review_reference.sh`:291 – 292 |
 | 새-지휘-5 TF:106 · `## §2 과제 폴더와 INTENT.md` | 「라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리 하나를 뗀다 — 승인 게이트의 읽기 규칙과 같다.」 | 줄임 | 「라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리 하나를 뗀다.」<br>빼는 것: 「 — 승인 게이트의 읽기 규칙과 같다」 — 가리키던 규칙(절차서 둘 · `spec-review` · `reviewing-brief` 의 「꼬리를 뗀 이름으로 읽는다」)을 #L191 · #L211 · #L115 · 새-RB-3 이 지워 가리킬 곳이 없어진다. 남는 것: 꼬리 하나를 떼고 읽는다는 이 문서의 규칙과 같은 줄의 앞 두 문장 | 없음(이 구절을 글자로 읽는 테스트가 없다) |
+| 새-지휘-6 BH:21 · `## brainstorming 지시` | 「옮겼을 때만 고른 등급과 이유를 알린다.」 | 더함 | 「옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 알린다.」<br>알리는 것: 옮기기 전 등급(새로) · 고른 등급 · 이유. 앞 구절(「기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며」)은 그대로 | `test_model_routing_docs.py`:267 – 268 · `test_end_gates.sh`:134 · `test_review_handoff_order.sh`:96 |
+| 새-지휘-7 CD:164 · `### 계획 agent` 의 보내는 글 틀 | 「옮겼을 때만 고른 등급과 이유를 한 줄 알린다.」 | 더함 | 「옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 한 줄 알린다.」<br>알리는 것: 옮기기 전 등급(새로) · 고른 등급 · 이유. 「한 줄」 과 같은 줄의 나머지 문장은 그대로 | `test_model_routing_docs.py`:264 – 265 · `test_walk_docs.py`:35 |
+| 새-지휘-8 CD:181 · `### 구현 agent` 의 보내는 글 틀 | 새-지휘-7 과 같은 문장 | 더함 | 새-지휘-7 과 같은 글자 | 새-지휘-7 과 같다 |
+| 새-지휘-9 CD:208 · `### team 형식 — 계획 · 구현 담당자` 의 보내는 글 틀 | 새-지휘-7 과 같은 문장 | 더함 | 새-지휘-7 과 같은 글자 | `test_model_routing_docs.py`:264 – 265 |
+| 새-지휘-10 SR:772 · `## 게이트` 「다음 단계 줄」(#L145 · #L147 의 줄) | 새-지휘-7 과 같은 문장 | 더함 | 새-지휘-7 과 같은 글자. 줄의 나머지(#L145)는 글자 하나 건드리지 않는다 | `test_model_routing_docs.py`:264 – 265 |
 
-같은 규칙을 다른 글자로 실은 자리가 다섯 곳 더 있다 — 등급을 옮겼을 때 「고른 등급과 이유」 만 알리라고 하고 옮기기 전 등급을 말하지 않는다: `brief-handoff.md` 21 · `conductor-dispatch.md` 164 · 181 · 208(담당자에게 보내는 글의 틀) · `spec-review/SKILL.md` 772(다음 단계 줄 — #L145 로 남김). 사용자 답이 든 넷 밖이라 이 계획은 고치지 않는다. 리더에게 알렸다.
+이 아홉 밖에서 등급을 옮겼을 때의 알림을 적은 자리는 고치지 않는다:
+
+- `docs/plugin-authoring.md` 27 — qg 리뷰어의 규칙이라 리더가 뺐다.
+- `[모델 등급] <agent>: 센 → <고른 등급> — <이유>` 꼴의 줄 — quality-gates 의 여섯(README 145 · `artifact-critique/SKILL.md` 226 · 310 · `quality-pipeline/SKILL.md` 480 · 538 · 732)과 `epic-conductor/references/merge-prep.md` 120. 옮기기 전 등급이 이미 있다.
+- 「어느 등급에서 어느 등급으로 왜 옮겼는지 알린다」 로 이미 적힌 아홉 곳(`context-build/SKILL.md` 넷 · `reviewing-brief/SKILL.md` 셋 · `steelman.md` · `saturation.md`).
+- 등급 모듈이 낸 리더 모델 알림 줄을 그대로 보이라는 문장들은 다른 규칙이다.
 
 ### 자리 표의 수
 
@@ -558,10 +575,11 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 | 새 행 — `spec-review` 앞쪽(새-SR1-1 · 2) | 2 | 0 | 0 | 2 | 0 |
 | 새 행 — `spec-review` 게이트(새-SR2-1 – 4) | 4 | 0 | 4 | 0 | 0 |
 | 새 행 — `reviewing-brief` · `finishing.md` · `proceed-gate.md` · `conducting-manual.md` · README(새-RB-1 – 32) | 32 | 4 | 28 | 0 | 0 |
-| 새 행 — 지휘 문서의 다섯 곳(새-지휘-1 – 5) | 5 | 0 | 1 | 0 | 4 |
-| **모두** | **331** | **35** | **112** | **180** | **4** |
+| 새 행 — 등급 알림 아홉 곳과 `team-files.md` 한 구절(새-지휘-1 – 10) | 10 | 0 | 1 | 0 | 9 |
+| **모두** | **336** | **35** | **112** | **180** | **9** |
 
-- 바뀌는 행은 151(지움 35 · 줄임 112 · 더함 4)이다. 더함 넷과 줄임 하나(새-지휘-1 – 5)는 사용자가 2026-12-24 에 함께 고치기로 한 지휘 문서의 자리다.
+- 바뀌는 행은 156(지움 35 · 줄임 112 · 더함 9)이다. 더함 아홉과 줄임 하나(새-지휘-1 – 10)는 2026-12-24 에 함께 고치기로 한 자리다 — 새-지휘-1 – 5 는 사용자 답, 새-지휘-6 – 10 은 리더의 결정이다.
+- 새-지휘-10 은 조사 행 #L145 · #L147 과 같은 줄(`spec-review/SKILL.md` 772)이다. 그 두 행은 남김 그대로 세고, 그 줄에 사실을 더하는 일은 새 행으로 따로 센다.
 - 지움 35 가운데 문서의 문장은 14(절차서 7 · `spec-review` 3 · 역할 파일 4)이고, 스크립트의 함수 · 표 · 설정이 17, `reviewing-brief` 의 되풀이한 규칙 문장과 README 설정 표의 행이 4 다.
 
 ### 조사와 다르게 가른 행
@@ -627,11 +645,11 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 |---|---|---|---|
 | #524 E9(`feature/front-stage-text-strip`) | `context-build` · `intent-sync` · `reviewing-brief` 의 알림 · README | 이미 이 브랜치에 합쳐져 있다. E9 가 넘긴 자리는 자리 표 2 · 3 에 있다 | 기본 브랜치를 합칠 때 다시 들어오지 않는다. 구현의 시작 조건이다 |
 | #523(`feature/roadmap-e10-paths`) | 로드맵 문서 셋 | 닿지 않는다(이 브랜치는 로드맵 파일을 고치지 않는다) | 구현의 시작 조건이다 |
-| #526(`feature/team-layout-wording`) | `spec-review/SKILL.md` 7 · 13 · 132(`--bundle` 이 과제 파일도 받는다는 글) · README 109 · 194 근처 · `test_spec_review_bundle.sh` 219행 근처에 확인을 더한다 · `conductor-dispatch.md` 133 · 190 · 201 근처 · `epic-handoff.md` 24(긴 줄에서 AC 보고를 적는 자리의 구절) · `team-files.md` 240행부터 일곱 곳 | 문서 행과 겹치지 않는다. 테스트는 #L129 가 고치는 217행 바로 옆이라 글자 충돌이 날 수 있다. 새-지휘-3 과 같은 줄이라 충돌한다(바꾸는 구절은 다르다). 새-지휘-1 · 새-지휘-5 와는 같은 파일의 다른 줄이다 | 두 쪽의 줄을 모두 살린다. `spec-review` 의 줄 번호가 밀리니 글자로 찾는다. 긴 줄은 그쪽 줄을 받고 등급 구절만 다시 고친다 |
-| #507(`feature/single-spec-conductor`) | README 172 – 175 · 186 근처 · `conducting-manual.md` 16 · 18 · 27 · `epic-handoff.md` 7(긴 줄 끝에 문장 하나를 더한다) · `qg-review.md` 162 근처 | 같은 파일이지만 고치는 줄(README 의 새-RB-22 – 32 · `conducting-manual.md` 13)과 다르다. 새-지휘-2 와 같은 줄이라 충돌한다(바꾸는 구절은 다르다). 새-지휘-4(220)와는 다른 줄이다 | 그쪽 줄을 그대로 두고 표의 조각만 고친다. 긴 줄은 그쪽 줄을 받고 등급 구절만 다시 고친다 |
-| PR 없음 · `feature/single-spec-conductor-entry`(로컬 `a256509f4` — 원격 사본은 뒤처져 있어 원격만 보면 겹침이 보이지 않는다) | `spec-review/SKILL.md` 708(앞에 문단과 펜스 둘을 더하고 조건 하나를 끼운다) · 772 · 787 · 801 / `pr-merge.md` 9 · 17 · 117 / `roadmap-draft/SKILL.md` 252 / `test_finish_pr_merge.sh` · `test_roadmap_draft_skill.sh` · `test_end_gates.sh` · `test_review_handoff_order.sh` 347 · `test_proceed_gate_adopters.sh` 277. #507 위에 쌓여 있어 #507 의 `epic-handoff.md` · `qg-review.md` 변경도 함께 온다. `test_end_gates.sh` 는 44 · 57 · 156 · 348 · 371 을 고친다. 이 브랜치는 계획을 고칠 때 `9b444012d` 로 옮겨 가 있었다 — 과제 1 이 다시 본다 | **#L134(708행)와 같은 줄이라 충돌한다.** #L278(`pr-merge.md` 17) · #L281(117) · #L269(252)와도 같은 줄이다. `test_end_gates.sh` 는 새-지휘-2 가 고치는 140 과 다른 줄이다 | 그쪽이 더한 문단 · 조건 · 예외 문장을 모두 살리고 표의 조각만 바꾼다. #L278 은 「… 열라고 알린다 — 위의 …」 로 잇는다. 그쪽이 새로 더한 알림 문장(되돌아가는 길의 새 걸음 · 「그 이유 … 를 게이트 앞 글에 보이고」)은 이 표에 없는 자리다 — 고치지 않고 리더에게 알린다(끝의 물음 13) |
-| PR 없음 · `feature/conductor-epic-briefing`(로컬 `fe062f48e`, 원격 없음) | `roadmap-draft/SKILL.md` 124 머리에 `epic-briefing.md` 를 가리키는 문장을 더한다 · #507 위에 쌓여 있고 `epic-handoff.md` 7 · 24 의 긴 줄 둘을 더 고친다(등급 문장은 그대로 둔다) | #L258 · #L259 와 같은 줄이다. 새-지휘-2 · 3 과 같은 줄이라 충돌한다 | 그 문장을 살리고 뒤의 조각만 고친다. 긴 줄은 그쪽 줄을 받고 등급 구절만 다시 고친다 |
-| #525(`feature/version-at-merge`) | 판을 머지 직전에 정하는 방식 · `CLAUDE.md` · `docs/plugin-authoring.md` · `conductor-dispatch.md` 40 근처 | 문서 행과 겹치지 않는다. 과제 9 의 판 올림이 달라진다. 새-지휘-1(24)과 같은 파일의 다른 줄이다 | 브랜치에서 판을 올리지 않고 `CHANGELOG.md` 의 `## [Unreleased]` 에만 적는다(Global Constraints 의 「판」) |
+| #526(`feature/team-layout-wording`) | `spec-review/SKILL.md` 7 · 13 · 132(`--bundle` 이 과제 파일도 받는다는 글) · README 109 · 194 근처 · `test_spec_review_bundle.sh` 219행 근처에 확인을 더한다 · `conductor-dispatch.md` 133 · 190 · 201 근처 · `epic-handoff.md` 24(긴 줄에서 AC 보고를 적는 자리의 구절) · `team-files.md` 240행부터 일곱 곳 | 문서 행과 겹치지 않는다. 테스트는 #L129 가 고치는 217행 바로 옆이라 글자 충돌이 날 수 있다. 새-지휘-3 과 같은 줄이라 충돌한다(바꾸는 구절은 다르다). 새-지휘-1 · 새-지휘-5 와는 같은 파일의 다른 줄이다. `conductor-dispatch.md` 에서 실제로 바꾸는 줄은 136 · 193 · 204 라 새-지휘-7 – 9(164 · 181 · 208)와도 다른 줄이고, `spec-review/SKILL.md` 의 세 줄은 새-지휘-10(772)과 다른 줄이다. `test_walk_docs.py` 76 · 188 · 202 – 213 도 고치는데 테스트 표 7 의 35 와 다른 줄이다 | 두 쪽의 줄을 모두 살린다. `spec-review` 의 줄 번호가 밀리니 글자로 찾는다. 긴 줄은 그쪽 줄을 받고 등급 구절만 다시 고친다 |
+| #507(`feature/single-spec-conductor`) | README 172 – 175 · 186 근처 · `conducting-manual.md` 16 · 18 · 27 · `epic-handoff.md` 7(긴 줄 끝에 문장 하나를 더한다) · `qg-review.md` 162 근처 | 같은 파일이지만 고치는 줄(README 의 새-RB-22 – 32 · `conducting-manual.md` 13)과 다르다. 새-지휘-2 와 같은 줄이라 충돌한다(바꾸는 구절은 다르다). 새-지휘-4(220)와는 다른 줄이다. `brief-handoff.md` 25 뒤에 줄을 더하는데 새-지휘-6(21)과 다른 줄이다 | 그쪽 줄을 그대로 두고 표의 조각만 고친다. 긴 줄은 그쪽 줄을 받고 등급 구절만 다시 고친다 |
+| PR 없음 · `feature/single-spec-conductor-entry`(로컬 `a256509f4` — 원격 사본은 뒤처져 있어 원격만 보면 겹침이 보이지 않는다) | `spec-review/SKILL.md` 708(앞에 문단과 펜스 둘을 더하고 조건 하나를 끼운다) · 772 · 787 · 801 / `pr-merge.md` 9 · 17 · 117 / `roadmap-draft/SKILL.md` 252 / `test_finish_pr_merge.sh` · `test_roadmap_draft_skill.sh` · `test_end_gates.sh` · `test_review_handoff_order.sh` 347 · `test_proceed_gate_adopters.sh` 277. #507 위에 쌓여 있어 #507 의 `epic-handoff.md` · `qg-review.md` 변경도 함께 온다. `test_end_gates.sh` 는 44 · 57 · 156 · 348 · 371 을 고친다. 이 브랜치는 계획을 고칠 때 `9b444012d` 로 옮겨 가 있었다 — 과제 1 이 다시 본다 | **#L134(708행)와 같은 줄이라 충돌한다.** #L278(`pr-merge.md` 17) · #L281(117) · #L269(252)와도 같은 줄이다. `test_end_gates.sh` 는 새-지휘-2 가 고치는 140 과 다른 줄이다. **`spec-review/SKILL.md` 772 는 새-지휘-10 과 같은 줄이라 충돌한다** — 그쪽은 긴 줄의 다른 자리에 문장을 끼우고 등급 문장은 그대로 둔다. `test_review_handoff_order.sh` 347 과 `test_end_gates.sh` 의 다섯 줄은 테스트 표 7 의 96 · 134 와 다른 줄이다 | 그쪽이 더한 문단 · 조건 · 예외 문장을 모두 살리고 표의 조각만 바꾼다. #L278 은 「… 열라고 알린다 — 위의 …」 로 잇는다. 그쪽이 새로 더한 알림 문장(되돌아가는 길의 새 걸음 · 「그 이유 … 를 게이트 앞 글에 보이고」)은 이 표에 없는 자리다 — 고치지 않고 리더에게 알린다(끝의 물음 13). 772행은 그쪽 줄을 받고 등급 구절만 다시 고친다 |
+| PR 없음 · `feature/conductor-epic-briefing`(로컬 `fe062f48e`, 원격 없음) | `roadmap-draft/SKILL.md` 124 머리에 `epic-briefing.md` 를 가리키는 문장을 더한다 · #507 위에 쌓여 있고 `epic-handoff.md` 7 · 24 의 긴 줄 둘을 더 고친다(등급 문장은 그대로 둔다) | #L258 · #L259 와 같은 줄이다. 새-지휘-2 · 3 과 같은 줄이라 충돌한다. `brief-handoff.md` 25 뒤의 줄(#507 의 것)은 새-지휘-6(21)과 다른 줄이다 | 그 문장을 살리고 뒤의 조각만 고친다. 긴 줄은 그쪽 줄을 받고 등급 구절만 다시 고친다 |
+| #525(`feature/version-at-merge`) | 판을 머지 직전에 정하는 방식 · `CLAUDE.md` · `docs/plugin-authoring.md` · `conductor-dispatch.md` 40 근처 | 문서 행과 겹치지 않는다. 과제 9 의 판 올림이 달라진다. 새-지휘-1(24) · 새-지휘-7 – 9(164 · 181 · 208)와 같은 파일의 다른 줄이다 | 브랜치에서 판을 올리지 않고 `CHANGELOG.md` 의 `## [Unreleased]` 에만 적는다(Global Constraints 의 「판」) |
 | #527 E11(`feature/qg-text-strip`) | `shared/tests/test_window_phrases.sh` · quality-gates 와 spec-distill 의 `plugin.json` · `CHANGELOG.md` · `qg-review.md` 198 근처(담당자에게 보내는 글의 지적 목록 문장) · `test_qg_review_reference.sh` 286 | 테스트 표 1 의 `test_window_phrases.sh` 52 · 54 · 58 · 59 와 같은 파일이다. 새-지휘-4(220)와 다른 줄이다. 테스트는 고치는 291 – 292 의 바로 위라 글자 충돌이 날 수 있다 | 두 쪽의 줄을 모두 살린다. 판은 그쪽이 올린 판에서 다음 minor 로 다시 잡는다 |
 | #528(`fix/pipefail-grep-flake`) | `shared/tests/test_docreview_procedure_paths.sh` · `test_reviewing_spec_disclosure.sh` | 둘 다 이 계획이 고치지 않는 테스트다 | 할 일 없음 |
 | 정비 로드맵 E5(`feature/stale-shared-engine`, 설계 중) | `shared/docreview` 의 여러 파일 · 역할 파일 · 케이스 · 정답 폴더. 그쪽은 이 에픽이 없애는 것(`CATEGORY_GLOSS` · `ask-material` · 재료 명령 절 · `SUMMARY_WIDTH`)은 건드리지 않겠다고 했다 | 자리 표 1 · 5 와 테스트 표 2 의 여러 줄 | 합쳐 맞춘다. 그쪽이 고친 버그와 글은 모두 살린다. **정답 폴더는 합친 뒤에 다시 뽑는다**(과제 4). 역할 파일은 그쪽이 바꾼 문장을 두고 표의 문장 넷만 지운다 |
@@ -644,7 +662,7 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 
 `docs/testing.md` 의 「값 대비 비용」 으로 가른 표다. 고칠 문장마다 그 글자를 읽는 테스트를 미리 찾았다 — 글자를 그대로 대조하는 확인만이 아니라 자리 · 차례 · 횟수를 보는 확인, 파일 수 하한, `shared/` · `tools/` · `docs/` 의 테스트도 봤다.
 
-**순서.** 이 표를 사용자가 승인한 뒤에만 테스트를 지우거나 줄이는 커밋을 만든다. 사용자가 2026-12-24 에 승인했다(끝의 물음 1 · 설계 `## 지휘 기록`). 과제 1 이 그 기록을 확인하고, 없으면 구현을 시작하지 않는다. 승인 뒤에 더한 테스트 표 7 의 네 행은 모두 `고침` 이다 — 사라지는 확인이 늘지 않았다. PR 본문에 이 표를 싣고, 사라진 확인은 `docs/removed-tests.md` 에 한 줄씩 적는다(과제 9).
+**순서.** 이 표를 사용자가 승인한 뒤에만 테스트를 지우거나 줄이는 커밋을 만든다. 사용자가 2026-12-24 에 승인했다(끝의 물음 1 · 설계 `## 지휘 기록`). 과제 1 이 그 기록을 확인하고, 없으면 구현을 시작하지 않는다. 승인 뒤에 더한 테스트 표 7 의 여덟 행은 모두 `고침` 이다 — 사라지는 확인이 늘지 않았다. PR 본문에 이 표를 싣고, 사라진 확인은 `docs/removed-tests.md` 에 한 줄씩 적는다(과제 9).
 
 **표 밖의 확인을 먼저 고쳐도 되는 좁은 조건**(설계 `## 테스트` — 같은 승인에 함께 받았다). 구현 중에 이 표에 없는 확인이 걷는 글을 물면, 아래 셋을 모두 만족할 때만 묻지 않고 고친다. 고친 것은 `docs/removed-tests.md` 와 PR 본문의 표에 더한다. 하나라도 어긋나면 고치기 전에 멈춰 묻는다.
 
@@ -888,7 +906,7 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 | `test_distortion_devices.sh` · 123 · 124 · 128–155 | 5 둔다 | 「참고 전부 보기」 가 있다 · `advice-all` 펜스가 원장을 쓰지 않는다 | 해당 없음 | 예(원장 폴더에 쓰지 않음) | #L125 · #L126 |
 | `test_reviewing_spec_disclosure.sh` · 57–71 | 5 둔다 | degrade 채널 셋의 이름 · codex 부재 · 두 문구 | 해당 없음 | 아니오 | #L160 – #L165 |
 | `test_next_session_command.sh` · 82 · 205–208 | 5 둔다 | 자리표를 바꾸지 못하면 보이지 않는다 · 사유 · `@` 를 뗀 문장 · 위치. 「그 아래에」 를 물지 않는다 | 해당 없음 | 아니오 | #L148 · #L149 |
-| `test_spec_review_commit_fence.sh` · `test_reviewing_spec_entry_fence.sh`:406 · 454 · `test_human_lines.py`:56–60 · `test_walk_docs.py`:172–177 · `test_review_hook_removed.py`:497–505 · `test_parallel_recommend_docs.sh`:76 · `test_model_routing_docs.py`:245–280 | 5 둔다 | 펜스가 내는 줄 · team 형식 승인 이름 · 문단 머리 · 다음 단계 줄. 닿는 글을 고치지 않는다 | 해당 없음 | 예(승인 · 커밋 펜스) | #L145 – #L159 · #L169 |
+| `test_spec_review_commit_fence.sh` · `test_reviewing_spec_entry_fence.sh`:406 · 454 · `test_human_lines.py`:56–60 · `test_walk_docs.py`:172–177 · `test_review_hook_removed.py`:497–505 · `test_parallel_recommend_docs.sh`:76 · `test_model_routing_docs.py`:245–263 · 273–280(264 – 272 는 테스트 표 7 이 고친다) | 5 둔다 | 펜스가 내는 줄 · team 형식 승인 이름 · 문단 머리 · 다음 단계 줄. 닿는 글을 고치지 않는다 | 해당 없음 | 예(승인 · 커밋 펜스) | #L145 – #L159 · #L169 |
 
 ### 테스트 표 5 — `reviewing-brief` · `finishing.md` · 정본 · README(과제 3)
 
@@ -935,21 +953,25 @@ README 의 바뀌는 문장(새-RB-22 – 32)을 무는 테스트는 찾지 못�
 
 지우는 테스트와 「※ 남는 확인 없음」 은 없다.
 
-### 테스트 표 7 — 지휘 문서의 다섯 곳(과제 5)
+### 테스트 표 7 — 등급 알림을 읽는 테스트(과제 5)
 
-테스트 표의 승인(2026-12-24) 뒤에 더한 행이다. 넷 모두 `고침` 이고 사라지는 확인이 없다 — 찾는 글자에 「에서 어느 등급」 이 더해질 뿐이다. 구현 중에 `고침` 이 아닌 판정이 필요해지면 멈추고 리더에게 묻는다.
+테스트 표의 승인(2026-12-24) 뒤에 더한 행이다. 여덟 모두 `고침` 이고 사라지는 확인이 없다 — 찾는 글자에 「에서 어느 등급」 이나 「옮기기 전 등급과 」 가 더해질 뿐이다. 구현 중에 `고침` 이 아닌 판정이 필요해지면 멈추고 리더에게 묻는다.
 
 | 테스트(파일 · 케이스 · 줄) | 판정 | 지키던 것 — 사라지는 확인을 쉬운 말로 | 겹침 상대를 열어 봤는가 | 보안 확인이 섞였는가 | 닿는 행 |
 |---|---|---|---|---|---|
-| `plugins/spec-distill/tests/test_model_routing_docs.py` · `PRESENT` · 94 | 고침 — `"기본 등급에서 옮겼을 때만 어느 담당자를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다"` | 지휘 문서의 그 절에 등급을 옮겼을 때 알리라는 문장이 한 번 있다. 사라지는 확인 없음 — 옮기기 전 등급까지 물게 된다 | 예 — 199행의 반복문이 `PRESENT` 를 절 안에서 한 번씩 센다. 같은 파일의 `TIER_MOVE`(틀 펜스의 「고른 등급과 이유를 한 줄」)는 다른 문장이라 그대로 둔다 | 아니오 | 새-지휘-1 |
-| 같은 파일 · `TIER_MOVE_LINE` · 270 – 272 | 고침 — 둘째 조각을 `"옮겼을 때만 어느 agent 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다."` 로, 270행 주석의 괄호를 「어느 agent · 어느 등급에서 어느 등급으로 · 이유」 로 | 넘김 줄 둘이 등급을 옮겼을 때 알릴 것을 같은 글자로 싣고, 다섯 문장의 차례와 개수가 맞다. 사라지는 확인 없음 | 예 — 346 · 383 · 388 · 412 가 이 상수를 쓴다(값만 바뀌어 그대로 돈다). `TIER_MOVE` · `TIER_MOVE_BH` 는 다른 자리의 문장이라 그대로 둔다 | 아니오 | 새-지휘-2 · 3 |
-| `plugins/spec-distill/tests/test_end_gates.sh` · 「모델 등급」 반복문 · 140 | 고침 — `el_lit='옮겼을 때만 어느 agent 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.'` | 에픽 넘김 줄의 셋째 문장이 brief 지시 파일과 다른 글자로 있다. 사라지는 확인 없음 | 예 — 134행(brief 지시 파일의 「고른 등급과 이유를 알린다」)은 `brief-handoff.md` 를 보므로 그대로 둔다 | 아니오 | 새-지휘-2 |
+| `plugins/spec-distill/tests/test_model_routing_docs.py` · `PRESENT` · 94 | 고침 — `"기본 등급에서 옮겼을 때만 어느 담당자를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다"` | 지휘 문서의 그 절에 등급을 옮겼을 때 알리라는 문장이 한 번 있다. 사라지는 확인 없음 — 옮기기 전 등급까지 물게 된다 | 예 — 199행의 반복문이 `PRESENT` 를 절 안에서 한 번씩 센다. 같은 파일의 `TIER_MOVE`(틀 펜스의 「고른 등급과 이유를 한 줄」)는 아래 행이 따로 고친다 | 아니오 | 새-지휘-1 |
+| 같은 파일 · `TIER_MOVE_LINE` · 270 – 272 | 고침 — 둘째 조각을 `"옮겼을 때만 어느 agent 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다."` 로, 270행 주석의 괄호를 「어느 agent · 어느 등급에서 어느 등급으로 · 이유」 로 | 넘김 줄 둘이 등급을 옮겼을 때 알릴 것을 같은 글자로 싣고, 다섯 문장의 차례와 개수가 맞다. 사라지는 확인 없음 | 예 — 346 · 383 · 388 · 412 가 이 상수를 쓴다(값만 바뀌어 그대로 돈다). `TIER_MOVE` · `TIER_MOVE_BH` 는 아래 행이 고친다 | 아니오 | 새-지휘-2 · 3 |
+| `plugins/spec-distill/tests/test_end_gates.sh` · 「모델 등급」 반복문 · 140 | 고침 — `el_lit='옮겼을 때만 어느 agent 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.'` | 에픽 넘김 줄의 셋째 문장이 brief 지시 파일과 다른 글자로 있다. 사라지는 확인 없음 | 예 — 134행(brief 지시 파일의 「고른 등급과 이유를 알린다」)은 아래 행이 고친다 | 아니오 | 새-지휘-2 |
 | `plugins/spec-distill/tests/test_qg_review_reference.sh` · 「담당자 dispatch」 · 291 – 292 | 고침 — 찾는 글자를 `'qg 담당자를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다'` 로, 라벨과 291행 주석도 「어느 등급에서 어느 등급으로」 로 | qg 담당자의 등급을 옮기면 알린다는 문장이 보내는 틀에 한 번 있다. 사라지는 확인 없음 | 예 — `once` 라 한 번인지도 본다. PR #527 이 바로 위 286행을 고친다 — 합칠 때 두 쪽의 줄을 모두 살린다 | 아니오 | 새-지휘-4 |
+| `plugins/spec-distill/tests/test_model_routing_docs.py` · `TIER_MOVE` · `TIER_MOVE_BH` · 264 – 268 | 고침 — 두 상수의 둘째 조각을 `"옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 한 줄 알린다."` 와 `"옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 알린다."` 로, 266행 주석의 괄호를 「옮기기 전 등급 · 고른 등급 · 이유」 로 | 보내는 글의 틀 셋 · 다음 단계 줄 · brief 지시 파일이 등급을 옮겼을 때 알릴 것을 싣고, 다섯 문장의 차례와 개수가 맞다. 사라지는 확인 없음 | 예 — `places()`(302 – 308)의 일곱 자리 가운데 다섯이 이 두 상수를 쓴다. 값만 바뀌어 그대로 돈다 | 아니오 | 새-지휘-6 – 10 |
+| `plugins/spec-distill/tests/test_end_gates.sh` · 「모델 등급」 반복문 · 134 | 고침 — 셋째 글자를 `'기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 알린다.'` 로 | brief 지시 파일이 모델 등급 문장 다섯을 싣는다. 사라지는 확인 없음 | 예 — 같은 반복문의 140행(에픽 넘김 줄)은 위 행이 고친다 | 아니오 | 새-지휘-6 |
+| `plugins/spec-distill/tests/test_review_handoff_order.sh` · `want_bs` · 96 | 고침 — heredoc 의 그 줄을 「기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 알린다.」 로 | brief 지시 파일의 `## brainstorming 지시` 가 지시 문장 열아홉을 그 차례와 글자로 싣는다. 사라지는 확인 없음 | 예 — `want_bs_words` 의 그 차례는 「want_bs 의 그 문장 전체」 라 이 한 줄만 고치면 된다 | 아니오 | 새-지휘-6 |
+| `plugins/spec-distill/tests/test_walk_docs.py` · `MODEL_LINE` · 35 | 고침 — 그 조각을 `"옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 한 줄 알린다. "` 로 | 계획 · 구현 agent 의 틀이 기준 커밋의 틀에 모델 등급 줄 하나를 끼운 것과 글자 그대로 같다. 사라지는 확인 없음 | 예 — 100행이 `MODEL_LINE` 을 끼워 기댓값을 짓는다. team 형식의 틀은 이 상수로 보지 않는다 | 아니오 | 새-지휘-7 · 8 |
 
 열어 보고 물지 않는 것을 확인한 테스트(고치지 않는다):
 
 - `team-files.md` 106 의 구절(「승인 게이트의 읽기 규칙과 같다」 · 「꼬리 하나를 뗀다」)을 글자로 읽는 테스트는 없다. 꼬리를 떼는 동작은 스크립트의 테스트(`test_human_record.sh` 127 · `test_qg_review_state.py` 794)가 보고, 그 동작은 바뀌지 않는다.
-- `test_model_routing_docs.py` 265 – 268 · `test_review_handoff_order.sh` 96 · `test_walk_docs.py` 35 · `test_end_gates.sh` 134 는 이 계획이 고치지 않는 자리(`brief-handoff.md` · 보내는 글의 틀 · `spec-review` 의 다음 단계 줄)의 문장을 본다. 그대로 둔다.
+- 「고른 등급」 을 글자로 든 테스트는 위 네 파일뿐이다(`git grep -F '고른 등급' -- 'plugins/*/tests' shared/tests tools`). 복사본에서 아홉 곳을 고쳐 본 결과는 과제 5 의 Step 10 에 적었다.
 
 ### 테스트 표의 수
 
@@ -961,8 +983,8 @@ README 의 바뀌는 문장(새-RB-22 – 32)을 무는 테스트는 찾지 못�
 | 4 — `spec-review` 게이트부터 끝 | 20 | 9 | 0 | 0 | 0 | 11 |
 | 5 — `reviewing-brief` · `finishing.md` · 정본 · README | 8 | 2 | 0 | 0 | 1 | 5 |
 | 6 — 로드맵 skill 둘 | 15 | 7 | 0 | 0 | 0 | 8 |
-| 7 — 지휘 문서의 다섯 곳(승인 뒤에 더했다) | 4 | 4 | 0 | 0 | 0 | 0 |
-| **모두** | **179** | **73** | **29** | **1** | **2** | **74** |
+| 7 — 등급 알림을 읽는 테스트(승인 뒤에 더했다) | 8 | 8 | 0 | 0 | 0 | 0 |
+| **모두** | **183** | **77** | **29** | **1** | **2** | **74** |
 
 - 한 행이 케이스 하나일 때도, 한 파일의 줄 묶음일 때도 있다. 사라지는 확인은 32행(지움 29 · 합침 1 · 줄임 2)이다.
 - 통째로 지우는 케이스 함수는 19개다: `cases_ask.sh` 의 18개와 `cases.sh` 의 `case_category_unglossed_disclosed`. `test_docreview_ask.sh` 가 부르는 케이스는 34개에서 16개가 된다(이름을 바꾸는 넷 포함).
@@ -1029,10 +1051,10 @@ gh pr view 523 --json state --jq .state     # MERGED
 gh pr view 525 --json state --jq .state     # 과제 9 가 쓴다 — 값을 적어 둔다
 ```
 
-둘 가운데 하나라도 `MERGED` 가 아니면 멈추고 리더에게 알린다. 설계문서 `## 지휘 기록` 에 아래 세 줄이 있는지 본다 — 테스트 표와 좁은 조건의 승인(「이 표대로 승인한다 (권장)」) · 실행 방식(「Subagent-driven (권장)」) · 지휘 문서의 다섯 곳을 더한다는 줄(「함께 고친다 (권장)」). 하나라도 없으면 구현을 시작하지 않고 리더에게 알린다. 「끝의 물음」 의 답은 그 절에 항목마다 적혀 있다.
+둘 가운데 하나라도 `MERGED` 가 아니면 멈추고 리더에게 알린다. 설계문서 `## 지휘 기록` 에 아래 네 줄이 있는지 본다 — 테스트 표와 좁은 조건의 승인(「이 표대로 승인한다 (권장)」) · 실행 방식(「Subagent-driven (권장)」) · 지휘 문서의 다섯 곳을 더한다는 줄(「함께 고친다 (권장)」) · 「고른 등급과 이유」 로 적은 다섯 곳도 고친다는 줄(리더가 정하고 사용자에게 알렸다). 하나라도 없으면 구현을 시작하지 않고 리더에게 알린다. 「끝의 물음」 의 답은 그 절에 항목마다 적혀 있다.
 
 ```bash
-grep -n -F -e '이 표대로 승인한다' -e 'Subagent-driven' -e '함께 고친다' docs/superpowers/specs/2026-12-24-docreview-text-strip-design.md     # 세 줄
+grep -n -F -e '이 표대로 승인한다' -e 'Subagent-driven' -e '함께 고친다' -e '고른 등급과 이유' docs/superpowers/specs/2026-12-24-docreview-text-strip-design.md     # 네 줄
 ```
 
 - [ ] **Step 2: 기본 브랜치를 합친다**
@@ -1053,7 +1075,7 @@ gh pr list --state open --json number,headRefName --jq '.[] | "\(.number) \(.hea
 
 - [ ] **Step 4: 자리 표의 「지금 문장」 을 글자로 다시 찾는다**
 
-자리 표의 지움 · 줄임 · 더함 행 151 을 차례로 `grep -cF` 로 찾는다. 찾지 못했거나 글이 달라진 행을 `<작업 폴더>/moved-rows.txt` 에 행 번호와 함께 적는다. 한 행이라도 있으면 고치기 전에 리더에게 알린다 — 그 사이 머지된 일이 더한 갈래와 사실을 살리는 쪽으로 그 행의 고친 문장을 다시 정해야 한다.
+자리 표의 지움 · 줄임 · 더함 행 156 을 차례로 `grep -cF` 로 찾는다. 찾지 못했거나 글이 달라진 행을 `<작업 폴더>/moved-rows.txt` 에 행 번호와 함께 적는다. 한 행이라도 있으면 고치기 전에 리더에게 알린다 — 그 사이 머지된 일이 더한 갈래와 사실을 살리는 쪽으로 그 행의 고친 문장을 다시 정해야 한다.
 
 - [ ] **Step 5: 설계가 근거로 든 것이 지금도 그런지 본다**
 
@@ -1082,7 +1104,7 @@ Expected: 여섯 줄이 나온다 — `a` – `e` 는 `render rc=0 · gate rc=0 
 - [ ] **Step 7: 닿는 테스트의 지금 결과를 적어 둔다**
 
 ```bash
-bash "<작업 폴더>/run_touched.sh" "<작업 폴더>/baseline.txt" docreview_state docreview_ask docreview_route docreview_config docreview_advice run_docreview_codex_reviewer.sh reviewing-document.md spec-review/SKILL.md reviewing-brief/SKILL.md finishing.md proceed-gate.md conducting-manual.md roadmap-draft/SKILL.md pr-merge.md roadmap-status/SKILL.md docreview-profiles doc-critic doc-recritic conductor-dispatch.md epic-handoff.md qg-review.md team-files.md
+bash "<작업 폴더>/run_touched.sh" "<작업 폴더>/baseline.txt" docreview_state docreview_ask docreview_route docreview_config docreview_advice run_docreview_codex_reviewer.sh reviewing-document.md spec-review/SKILL.md reviewing-brief/SKILL.md finishing.md proceed-gate.md conducting-manual.md roadmap-draft/SKILL.md pr-merge.md roadmap-status/SKILL.md docreview-profiles doc-critic doc-recritic conductor-dispatch.md epic-handoff.md qg-review.md team-files.md brief-handoff.md
 ```
 
 Expected: 실패 0. 실패가 있으면 이름을 리더에게 알린다 — 걷기 전부터 실패하던 것과 이 일이 만든 실패를 가르는 기준선이다. 오래 걸린다(변이 테스트가 든다).
@@ -1300,13 +1322,13 @@ git status --short     # 이 과제의 파일만 있는지 본다
 git commit -m "feat(docreview)!: 종류 · 집계의 한국어 이름 표와 요약 · 질문 길이 설정을 없앤다"
 ```
 
-### Task 5: `spec-review` 의 나머지 글과 지휘 문서의 다섯 곳(커밋 4 · 5)
+### Task 5: `spec-review` 의 나머지 글 · `team-files.md` 한 구절 · 등급 알림 아홉 곳(커밋 4 · 5)
 
 **Files:**
 - Modify: `plugins/spec-distill/skills/spec-review/SKILL.md` — 자리 표 2 의 앞쪽 줄임 11행(#L77 · #L78 · #L79 · #L83 · #L85 · #L95 · #L98 · #L99 · #L100 · #L108 · #L110)과 게이트 쪽 14행(#L125 · #L127 · #L129 · #L131 · #L134 · #L137 · #L138 · #L148 · #L150 · #L161 · #L163 · #L166 · 새-SR2-3 · 새-SR2-4)
 - Modify: `plugins/spec-distill/references/conducting-manual.md`(새-RB-21) · `plugins/spec-distill/README.md`(새-RB-22 – 27 · 32) · `plugins/spec-distill/references/team-files.md`(새-지휘-5)
-- Modify(커밋 5): `plugins/spec-distill/references/conductor-dispatch.md`(새-지휘-1) · `plugins/spec-distill/references/epic-handoff.md`(새-지휘-2 · 3) · `plugins/spec-distill/skills/epic-conductor/references/qg-review.md`(새-지휘-4)
-- Test: 테스트 표 3 의 두 행 · 표 4 의 고침 행(`test_spec_review_bundle.sh` 156 은 과제 3 이 고쳤다) · 표 1 의 `test_plain_gate_templates.sh` M3 126 · 표 7 의 네 행(커밋 5)
+- Modify(커밋 5): `plugins/spec-distill/references/conductor-dispatch.md`(새-지휘-1 · 7 – 9) · `plugins/spec-distill/references/epic-handoff.md`(새-지휘-2 · 3) · `plugins/spec-distill/skills/epic-conductor/references/qg-review.md`(새-지휘-4) · `plugins/spec-distill/references/brief-handoff.md`(새-지휘-6) · `plugins/spec-distill/skills/spec-review/SKILL.md` 의 다음 단계 줄(새-지휘-10)
+- Test: 테스트 표 3 의 두 행 · 표 4 의 고침 행(`test_spec_review_bundle.sh` 156 은 과제 3 이 고쳤다) · 표 1 의 `test_plain_gate_templates.sh` M3 126 · 표 7 의 여덟 행(커밋 5)
 
 **Interfaces:**
 - Consumes: 과제 3 이 고친 `## 게이트` 의 글(같은 파일이다 — 과제 3 의 줄을 다시 고치지 않는다)
@@ -1355,38 +1377,43 @@ git status --short                                         # 비어 있다
 
 - [ ] **Step 7: 등급 알림을 무는 테스트를 새 글자로 고친다(커밋 5 의 시작)**
 
-테스트 표 7 의 네 행대로다 — 찾는 글자에 「에서 어느 등급」 을 더한다. 줄을 지우지 않는다.
+테스트 표 7 의 여덟 행대로다 — 찾는 글자에 「에서 어느 등급」 이나 「옮기기 전 등급과 」 를 더한다. 줄을 지우지 않는다. 다섯 파일이다(`test_model_routing_docs.py` · `test_end_gates.sh` · `test_qg_review_reference.sh` · `test_review_handoff_order.sh` · `test_walk_docs.py`).
 
 - [ ] **Step 8: 돌려서 실패하는 것을 본다**
 
-Run: `python3 -m unittest plugins/spec-distill/tests/test_model_routing_docs.py; bash plugins/spec-distill/tests/test_end_gates.sh; bash plugins/spec-distill/tests/test_qg_review_reference.sh`
+Run: `python3 -m unittest plugins/spec-distill/tests/test_model_routing_docs.py; python3 -m unittest plugins/spec-distill/tests/test_walk_docs.py; bash plugins/spec-distill/tests/test_end_gates.sh; bash plugins/spec-distill/tests/test_qg_review_reference.sh; bash plugins/spec-distill/tests/test_review_handoff_order.sh`
 Expected: 방금 고친 확인만 FAIL(문서에 아직 옛 글자가 있다).
 
-- [ ] **Step 9: 문서 네 줄의 조각을 고친다**
+- [ ] **Step 9: 문서 아홉 줄의 조각을 고친다**
 
-자리 표 6 의 새-지휘-1 – 4 대로다. 조각만 바꾸고 줄의 나머지는 건드리지 않는다. 고치기 전과 뒤에 센다:
+자리 표 6 의 새-지휘-1 – 4 · 6 – 10 대로다. 조각만 바꾸고 줄의 나머지는 건드리지 않는다 — 뒤의 다섯은 「고른 등급과 이유를」 앞에 「옮기기 전 등급과 」 만 끼운다. 고치기 전과 뒤에 센다:
 
 ```bash
 grep -c -F '어느 담당자를 어느 등급으로 왜 옮겼는지 알린다' plugins/spec-distill/references/conductor-dispatch.md                        # 고치기 전 1 · 뒤 0
 grep -c -F '어느 agent 를 어느 등급으로 왜 옮겼는지 알린다' plugins/spec-distill/references/epic-handoff.md                              # 고치기 전 2(7행 · 24행) · 뒤 0
 grep -c -F 'qg 담당자를 어느 등급으로 왜 옮겼는지 알린다' plugins/spec-distill/skills/epic-conductor/references/qg-review.md             # 고치기 전 1 · 뒤 0
-git diff --stat -- plugins/spec-distill/references plugins/spec-distill/skills/epic-conductor/references                                   # 세 파일, 넉 줄
+grep -c -F '옮겼을 때만 고른 등급과 이유를 한 줄 알린다' plugins/spec-distill/references/conductor-dispatch.md                          # 고치기 전 3(164 · 181 · 208행) · 뒤 0
+grep -c -F '옮겼을 때만 고른 등급과 이유를 한 줄 알린다' plugins/spec-distill/skills/spec-review/SKILL.md                               # 고치기 전 1(다음 단계 줄) · 뒤 0
+grep -c -F '옮겼을 때만 고른 등급과 이유를 알린다' plugins/spec-distill/references/brief-handoff.md                                     # 고치기 전 1 · 뒤 0
+git diff --stat -- plugins/spec-distill/references plugins/spec-distill/skills                                                            # 다섯 파일, 아홉 줄(CD 4 · EH 2 · QR 1 · BH 1 · SR 1)
 ```
 
-먼저 머지된 PR(#507 · #526 · `feature/conductor-epic-briefing`)이 `epic-handoff.md` 의 긴 줄을 바꿨으면 그쪽 줄 위에서 이 조각만 고친다(「겹치는 일」 표).
+먼저 머지된 PR(#507 · #526 · `feature/conductor-epic-briefing`)이 `epic-handoff.md` 의 긴 줄을, `feature/single-spec-conductor-entry` 가 `spec-review/SKILL.md` 의 다음 단계 줄을 바꿨으면 그쪽 줄 위에서 이 조각만 고친다(「겹치는 일」 표).
 
 - [ ] **Step 10: 통과하는 것을 보고 닿는 테스트를 돈다**
 
 ```bash
-bash "<작업 폴더>/run_touched.sh" "<작업 폴더>/task5b.txt" conductor-dispatch.md epic-handoff.md qg-review.md
+bash "<작업 폴더>/run_touched.sh" "<작업 폴더>/task5b.txt" conductor-dispatch.md epic-handoff.md qg-review.md brief-handoff.md spec-review/SKILL.md
 ```
 
 Expected: 실패 0(`baseline.txt` 의 것은 뺀다).
 
+계획을 쓸 때 복사본에서 해 본 결과(2026-12-24 · `c9c9bdfec`): 이 문서들을 읽는 테스트 62개 가운데 문서 아홉 줄만 고쳤을 때 새로 실패한 것은 표 7 의 다섯 파일뿐이었고, 표 7 대로 고친 뒤에는 고치기 전과 실패 목록이 같았다. 다른 파일이 실패하면 그 사이 머지된 일이 문장을 옮겨 실은 것이다 — 고치지 않고 리더에게 알린다.
+
 - [ ] **Step 11: 커밋한다**
 
 ```bash
-git add -- plugins/spec-distill/references/conductor-dispatch.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/skills/epic-conductor/references/qg-review.md plugins/spec-distill/tests/test_model_routing_docs.py plugins/spec-distill/tests/test_end_gates.sh plugins/spec-distill/tests/test_qg_review_reference.sh
+git add -- plugins/spec-distill/references/conductor-dispatch.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/skills/epic-conductor/references/qg-review.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/tests/test_model_routing_docs.py plugins/spec-distill/tests/test_end_gates.sh plugins/spec-distill/tests/test_qg_review_reference.sh plugins/spec-distill/tests/test_review_handoff_order.sh plugins/spec-distill/tests/test_walk_docs.py
 git status --short
 git commit -m "fix(spec-distill): 등급을 옮기면 옮기기 전 등급도 알리게 한다"
 ```
@@ -1629,7 +1656,7 @@ PR 번호는 PR 을 연 뒤에 채운다. 이름을 바꾼 `test_gate_text_wirin
 - 질문 선택지의 이름 · 설명 · 길이 · 차례를 정하던 규칙과 「(권장)」 꼬리를 떼고 읽는 규칙.
 - 리뷰어 역할 파일과 codex 프롬프트의 쉬운 말 지시.
 
-「바뀜」 에 적을 것: 기한이 지나 막힌 결정에 고치면 · 그대로 두면 · 근거 · 자리가 보인다. 지휘 문서 넷이 등급을 옮겼을 때 옮기기 전 등급도 알리게 한다.
+「바뀜」 에 적을 것: 기한이 지나 막힌 결정에 고치면 · 그대로 두면 · 근거 · 자리가 보인다. 등급을 옮겼을 때의 알림 아홉 곳(지휘 문서 · 넘김 줄 · 보내는 글의 틀 · 다음 단계 줄 · brief 지시 파일)이 옮기기 전 등급도 알리게 한다.
 
 - [ ] **Step 5: 판을 정한다(두 경우)**
 
@@ -1697,7 +1724,7 @@ git diff origin/main...HEAD -- shared/docreview/agents plugins/spec-distill/agen
 3. 설계 `## 있는 것 검토` 절의 표와 물음: 그 절이 「쓴다 · 기댄다」 로 고른 것을 실제로 썼는가 — 결과 글(`gate --render`)이 질문의 사실을 내는가 · 전문 파일(`gate-file`)이 줄이기 전 글을 보는 길로 남았는가 · E8 · E9 · E11 의 가르는 기준과 고치는 꼴을 따랐는가 · 걷은 자리에 새 틀을 넣지 않고 기본 응답 습관에 맡겼는가. 「쓰지 않는다」 로 둔 `measure_questions.py` 를 고치지 않았는가.
 4. 이 계획의 「Review Focus」 다섯과 「자리 표」 · 「테스트 표」 의 자리.
 5. 끝에서 끝으로 볼 것(과제 사이의 이음매):
-   - 더함 4행(자리 표 6)마다 옮기기 전 등급이 문장에 들어갔고 틀이나 고정 문구가 생기지 않았는가. 그 줄의 나머지가 글자 그대로인가.
+   - 더함 9행(자리 표 6)마다 옮기기 전 등급이 문장에 들어갔고 틀이나 고정 문구가 생기지 않았는가. 그 줄의 나머지가 글자 그대로인가.
    - 지움 · 줄임 행 147 마다 넷째 칸의 「남는 알림」 이 고친 파일에 실제로 있는가. 견주는 것은 걷기 전의 글이다(`git show origin/main:<파일>`). 「알린다」 라는 말 · 까닭 · 무엇이 먼저인지가 빠진 행이 없는가(AC9).
    - 절차서 8단계 · `spec-review` · `reviewing-brief` 의 되풀이한 문단이 서로 어긋나지 않는가. 고른 뒤 일어날 일의 표가 설계 §3 의 표와 글자가 같은가(AC3).
    - 펜스의 종료 코드를 읽는 글(절차서의 실패 세 갈래)과 엔진의 실제 rc 가 맞는가: 전문 파일만 실패 = rc 0 + 사유 줄 · 표지 = rc 3 · 결과 글 실패 = 그 밖.
@@ -1730,7 +1757,7 @@ python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/sc
 
 | AC | 맡는 과제 | 확인하는 법 |
 |---|---|---|
-| AC1 | 이 계획의 「자리 표」 · 「자리 표의 수」 | 조사 288자리가 한 번씩 있고 새 행 43이 더해졌다. 지움 · 줄임 147행마다 남는 알림이나 「모양뿐」 이 있고, 더함 4행에는 더하는 사실이 있다 |
+| AC1 | 이 계획의 「자리 표」 · 「자리 표의 수」 | 조사 288자리가 한 번씩 있고 새 행 48이 더해졌다. 지움 · 줄임 147행마다 남는 알림이나 「모양뿐」 이 있고, 더함 9행에는 더하는 사실이 있다 |
 | AC2 | 과제 3 · 과제 8 Step 6 · 과제 9 Step 1 | `ask-material` 을 찾는 훑기가 0줄 · 두 펜스가 표지 확인 → 전문 파일 → 결과 글과 전문 줄 |
 | AC3 | 과제 3 Step 1 · Step 6 · 과제 11 | 고정 설명 일곱 줄을 지우기 전에 글자로 견준다 · 세 파일의 되풀이한 문단이 같은 글자다 |
 | AC4 | 과제 3(새-RB-12 – 20) · 과제 11 | `finishing.md` 여덟 줄과 `proceed-gate.md` 한 줄만 바뀐다 · 차례와 금지를 `test_gate_text_wiring.sh` 63 · 68 · 69 가 새 글자로 본다 |
@@ -1753,9 +1780,9 @@ python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/sc
 가르지 못했거나 사용자가 정해야 하던 것과 그 답이다. 사용자가 2026-12-24 에 리더 세션에서 답했다(설계 `## 지휘 기록`). 1 · 3 · 10 · 11 과 실행 방식은 질문 창에서 골랐고, 나머지는 「지금 계획」 대로 간다고 알렸을 때 다른 말이 없었다.
 
 1. **테스트 표와 좁은 조건을 승인하는가.**
-   - 테스트 표에서 사라지는 확인은 32행이다(지움 29 · 합침 1 · 줄임 2). 물을 때 표는 175행이었고, 승인 뒤에 고침 네 행(테스트 표 7)을 더해 179행이 됐다. 지우는 커밋은 승인 뒤에만 만든다.
+   - 테스트 표에서 사라지는 확인은 32행이다(지움 29 · 합침 1 · 줄임 2). 물을 때 표는 175행이었고, 승인 뒤에 고침 여덟 행(테스트 표 7)을 더해 183행이 됐다. 지우는 커밋은 승인 뒤에만 만든다.
    - 표에 없는 확인이 걷는 글을 물 때 묻지 않고 고쳐도 되는 조건 셋(이미 걷기로 한 글자만 본다 · 남는 사실을 지키는 다른 확인이 있다 · 보안에 닿지 않는다)도 같이 승인받는다. 승인이 없으면 그런 확인을 만날 때마다 멈추고 묻는다.
-   - **답(2026-12-24):** 「이 표대로 승인한다 (권장)」 — 테스트 표와 좁은 조건 셋을 함께 승인받았다. 승인 뒤에 더한 테스트 표 7 의 네 행은 모두 고침이다.
+   - **답(2026-12-24):** 「이 표대로 승인한다 (권장)」 — 테스트 표와 좁은 조건 셋을 함께 승인받았다. 승인 뒤에 더한 테스트 표 7 의 여덟 행은 모두 고침이다.
 2. **설계에 없던 결정을 확인한다**(아래 「설계에 없던 결정」). 가장 큰 것은 펜스가 결과 글을 내는 명령이다 — 엔진의 `gate --render` 에 인자 하나(`--gate-file-result`)를 옮겨, 한 호출이 결과 글과 전문 파일의 경로 줄을 함께 낸다.
    - **답(2026-12-24):** 지금 계획대로 간다.
 3. **역할 파일의 문장을 무는 확인을 지워도 되는가.**
@@ -1792,7 +1819,7 @@ python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/sc
 10. **이미 머지된 E8 의 등급 알림 글 넷.**
     - `conductor-dispatch.md` 24행 · `epic-conductor/references/qg-review.md` 220행 · `epic-handoff.md` 7 · 24행 — 등급을 옮겼을 때 옮기기 전 등급을 알리라고 하지 않는다. E9 는 같은 꼴을 「어느 등급에서 어느 등급으로, 왜」 로 고쳤다.
     - 처음 계획에는 넣지 않고 물었다. `qg-review.md` 는 E10 의 경로 예약 밖이다.
-    - **답(2026-12-24):** 「함께 고친다 (권장)」 — 넷을 이 계획에 넣었다(자리 표 6 의 새-지휘-1 – 4 · 테스트 표 7 · 과제 5 의 커밋 5). 같은 규칙을 다른 글자로 실은 다섯 곳(`brief-handoff.md` 21 · `conductor-dispatch.md` 164 · 181 · 208 · `spec-review/SKILL.md` 772)은 답이 든 넷 밖이라 고치지 않고 리더에게 알렸다.
+    - **답(2026-12-24):** 「함께 고친다 (권장)」 — 넷을 이 계획에 넣었다(자리 표 6 의 새-지휘-1 – 4 · 테스트 표 7 · 과제 5 의 커밋 5). 같은 규칙을 「고른 등급과 이유」 로 적은 다섯 곳(`brief-handoff.md` 21 · `conductor-dispatch.md` 164 · 181 · 208 · `spec-review/SKILL.md` 772)은 답이 든 넷 밖이라 리더에게 알렸고, 리더가 그 다섯도 넣기로 정해 사용자에게 알렸다(새-지휘-6 – 10 · 설계 `## 지휘 기록`).
 11. **지휘 문서의 「(권장)」 꼬리 규칙 다섯 곳.**
     - 설계 §3 은 「고른 답의 라벨에서 「(권장)」 꼬리를 떼고 읽는다」 를 네 곳(절차서 둘 · `spec-review` · `reviewing-brief`)에서 걷는다. 같은 규칙이 `conducting-manual.md` 13 · `conducting-step-3.md` 12 · `team-files.md` 106 · `epic-conductor/references/qg-review.md` 157 · 179 에도 있다.
     - 지금 계획: 다섯 곳은 남긴다(그쪽은 스크립트가 꼬리를 뗀 글자를 읽는다). `team-files.md` 106 의 「— 승인 게이트의 읽기 규칙과 같다」 는 이 에픽 뒤에 가리킬 규칙이 없어진다 — 그 구절을 고칠지 물었다.
@@ -1829,7 +1856,7 @@ python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/sc
 8. **프로필 칸 `summary_width`.** 별칭 없이 없앤다 — 적어 둔 프로필은 거부된다(끝의 물음 5).
 9. **커밋의 나눔.** 길이 설정 둘(`summary_width` · 질문 기준 길이)과 README 의 설정 표는 한 커밋(과제 4)에서 함께 없앤다. 질문 기준 길이를 읽던 명령은 그 앞 커밋(과제 3)에서 없어진다.
 10. **보안 리뷰를 부르는 때와 사람.** 구현 담당자가 과제 7 의 커밋 뒤 PR 을 열기 전에 `quality-gates:security-reviewer` 를 센 등급의 하위 agent 로 부른다(과제 10).
-11. **지휘 문서의 다섯 곳.** 설계 `## Files to Modify` 에 없는 파일 넷(`conductor-dispatch.md` · `epic-handoff.md` · `epic-conductor/references/qg-review.md` · `team-files.md`)을 사용자 답(2026-12-24)으로 고친다. 등급 알림 넷은 걷는 것이 아니라 알림에 사실 하나를 더하는 것이라 판정을 「더함」 으로 따로 적고, 걷는 커밋과 나눠 따로 커밋한다(`fix(spec-distill): …`). 그래서 커밋이 일곱에서 여덟이 됐다.
+11. **등급 알림 아홉 곳과 `team-files.md` 한 구절.** 설계 `## Files to Modify` 에 없는 파일 다섯(`conductor-dispatch.md` · `epic-handoff.md` · `epic-conductor/references/qg-review.md` · `team-files.md` · `brief-handoff.md`)을 고치고 `spec-review/SKILL.md` 의 다음 단계 줄에 사실 하나를 더한다 — 다섯 곳은 사용자 답, 뒤의 다섯 곳은 리더의 결정이다(2026-12-24). 등급 알림 아홉은 걷는 것이 아니라 알림에 사실 하나를 더하는 것이라 판정을 「더함」 으로 따로 적고, 걷는 커밋과 나눠 따로 커밋한다(`fix(spec-distill): …`). 그래서 커밋이 일곱에서 여덟이 됐다.
 
 ---
 
