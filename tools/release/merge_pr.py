@@ -16,6 +16,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 
@@ -459,32 +460,49 @@ def _versions(plan):
 def run_version_tests():
     """판 테스트 둘을 함께 돌리고 둘 다 기다린다. 하나라도 실패하면 Stop. 도중에 끊기면 테스트도 끝낸다."""
     runs, failed = [], []
-    try:
-        for path in VERSION_TESTS:
-            # 저마다 프로세스 그룹을 줘야 테스트가 띄운 git 까지 함께 끝낼 수 있다.
-            runs.append(subprocess.Popen(("bash", path), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                         stderr=subprocess.STDOUT, start_new_session=True))
-        for path, run in zip(VERSION_TESTS, runs):
-            out = _text(run.communicate()[0])
-            if run.returncode:
-                failed.append("%s (종료 코드 %d)\n%s" % (path, run.returncode, out.rstrip()))
-    except BaseException:
-        end(runs)
-        raise
+    # 끊긴 테스트는 제 폴더를 다 못 치울 수 있어, 임시 폴더를 따로 주고 여기서 지운다.
+    with tempfile.TemporaryDirectory(prefix="version-tests.") as tmp:
+        try:
+            with interrupt_later():     # 띄우다 끊기면 막 띄운 테스트가 `runs` 에 들지 못하고 남는다
+                for path in VERSION_TESTS:
+                    # 저마다 프로세스 그룹을 줘야 테스트가 띄운 git 까지 함께 끝낼 수 있다.
+                    runs.append(subprocess.Popen(("bash", path), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                                 stderr=subprocess.STDOUT, start_new_session=True,
+                                                 env=dict(os.environ, TMPDIR=tmp)))
+            for path, run in zip(VERSION_TESTS, runs):
+                out = _text(run.communicate()[0])
+                if run.returncode:
+                    failed.append("%s (종료 코드 %d)\n%s" % (path, run.returncode, out.rstrip()))
+        except BaseException:
+            end([run for run in runs if run.returncode is None])
+            raise
     if failed:
         raise Stop("판 테스트가 실패했다. 올리지도 머지하지도 않았다.\n" + "\n".join(failed))
 
 
+@contextlib.contextmanager
+def interrupt_later():
+    """이 안에서 온 Ctrl-C 를 나갈 때 낸다."""
+    came = []
+    before = signal.signal(signal.SIGINT, lambda *_: came.append(True))
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, before)
+    if came and before is not signal.SIG_IGN:
+        raise KeyboardInterrupt
+
+
 def end(runs):
-    """아직 도는 프로세스 그룹을 끝낸다. 임시 폴더를 치울 틈을 먼저 준다."""
-    for how in (signal.SIGTERM, signal.SIGKILL):
-        for run in runs:
-            if run.poll() is None:
-                with contextlib.suppress(ProcessLookupError, PermissionError):      # 그사이 끝났다
-                    os.killpg(run.pid, how)
-        for run in runs:
-            with contextlib.suppress(subprocess.TimeoutExpired):
-                run.wait(5)
+    """도는 프로세스 그룹을 끝내고, 그룹이 빌 때까지 기다린다. 5초 안에 비지 않으면 강제로 끝낸다."""
+    for run in runs:
+        with contextlib.suppress(ProcessLookupError, PermissionError):      # 그룹에 남은 것이 없다
+            for how in (signal.SIGTERM, signal.SIGKILL):
+                os.killpg(run.pid, how)
+                for _ in range(500):
+                    run.poll()
+                    time.sleep(0.01)
+                    os.killpg(run.pid, 0)
 
 
 def push(plan, commit):
