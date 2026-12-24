@@ -954,6 +954,10 @@ class Leftovers(StartBase):
                 self.assertEqual((r.code, r.last), (1, "codex-review: FAILED bad_path"), r.err)
                 self.assertEqual([line for line in r.err.splitlines() if not line.startswith("[codex-review] ")], [])
         self.assertEqual((self.left(), self.hc_calls("run"), list(self.top.rglob("run-*.json"))), ([], [], []))
+        # 옮긴 오류 글은 여러 줄이어도 한 줄로 낸다
+        r = self.start(commit="없는\n커밋")
+        self.assertEqual(r.last, "codex-review: FAILED copy_failed")
+        self.assertEqual([line for line in r.err.splitlines() if not line.startswith("[codex-review] ")], [])
 
     def test_a_damaged_state_of_this_review_stops(self):
         # 이 리뷰의 앞 실행을 읽지 못하면 그 창이 남았는지 알 수 없다
