@@ -89,7 +89,7 @@ next_phase: superpowers:writing-plans
 ### 테스트
 
 - `test_governance_no_capability_caps.sh` 는 spec-distill README 의 「Law 1」 줄에서만 사실 문장을 찾는다. README 전체에서 찾게 바꾼다. 확인하는 문장은 같고 자리만 넓어진다.
-- 같은 테스트에 `# guards:` 선언이 없다. 지키는 문서만 바뀌면 차등 테스트가 이 테스트를 고르지 못한다. 선언은 `# guards: CLAUDE.md docs/plugin-authoring.md docs/git-workflow/commit-conventions.md shared/README.md plugins/**` 다. 이 테스트가 플러그인의 마크다운을 거의 모두 읽고 진입 검사 링크와 python 사본의 수도 세므로 플러그인은 폴더째 적는다. 선언과 함께 `--emit-scanned` 갈래도 더한다. 이 테스트가 읽는 경로를 한 줄에 하나씩 내고 0 으로 끝나는 갈래다. 이것이 없으면 선언 검사(`test_guards_coverage_bidirectional.sh`)가 테스트의 통과 줄을 경로로 읽어 실패한다.
+- 같은 테스트에 `# guards:` 선언이 없다. 지키는 문서만 바뀌면 차등 테스트가 이 테스트를 고르지 못한다. 선언은 `# guards: CLAUDE.md docs/plugin-authoring.md docs/git-workflow/commit-conventions.md shared/README.md plugins/**` 다. 이 테스트가 플러그인의 마크다운을 거의 모두 읽고 진입 검사 링크와 python 사본의 수도 세므로 플러그인은 폴더째 적는다. 선언과 함께 `--emit-scanned` 갈래도 더한다. 이 테스트가 읽는 경로를 한 줄에 하나씩 내고 0 으로 끝나는 갈래다. 이것이 없으면 선언 검사(`test_guards_coverage_bidirectional.sh`)가 테스트의 통과 줄을 경로로 읽어 실패한다. #536 은 이 테스트가 `docs/superpowers/roadmaps/HANDBOOK.md` 도 읽게 한다. 그 뒤에 고치므로 이 경로도 선언과 `--emit-scanned` 에 함께 넣는다.
 - 지우는 단언은 세 묶음이다. 커밋하기 전에 표로 보이고 사용자 승인을 받는다.
 
 | 묶음 | 지우는 까닭 |
@@ -108,8 +108,9 @@ next_phase: superpowers:writing-plans
 |---|---|
 | 전체 | #525(판을 머지할 때 정하기) — 로드맵의 의존이고, `CLAUDE.md` 와 커밋 · PR 규칙을 그 PR 이 먼저 고친다 |
 | `docs/removed-tests.md` 와 단언 지우기 | #524 · #527. 둘 다 `docs/removed-tests.md` 를 고친다 |
+| `docs/plugin-authoring.md` 와 `test_governance_no_capability_caps.sh`(거기서 지우는 단언도) | #536. 두 파일을 모두 고친다 |
 
-기본은 PR 하나다. 나머지가 끝났는데 #524 나 #527 이 아직이면 그 둘만 작은 PR 로 나눈다. 둘째 브랜치는 `feature/stale-first-docs-tests` 다.
+PR 은 둘이다. 첫 PR 은 #539 이고, 표의 아래 두 줄을 뺀 나머지를 고친다. 아래 두 줄은 둘째 PR `feature/stale-first-docs-tests` 의 몫이다. #527 과 #536 이 머지된 뒤 그때의 `origin/main` 으로 계획을 따로 새로 써서 한다(#524 는 머지됐다).
 
 설치본이 바뀌지 않으므로 판을 올리지 않는다. 고치는 `plugins/` 파일은 테스트 하나뿐이다.
 
@@ -240,7 +241,7 @@ next_phase: superpowers:writing-plans
 | project-init 을 말하는 줄 | 플러그인과 함께 지운다 | E3 |
 | `docs/plugin-authoring.md` 의 고침 전부(AC5 · AC6 의 그 몫) | 열린 PR #536 이 같은 파일을 고친다. #536 머지 뒤 둘째 PR 에서 한다 | E2 |
 | `test_governance_no_capability_caps.sh` 가 원칙 번호에 기대지 않게 하고 `# guards:` 를 선언하는 것(AC8). 그때까지 spec-distill README 의 「Law 1」 줄은 번호를 걷지 않는다 | 열린 PR #536 이 같은 파일을 고친다. #536 머지 뒤 둘째 PR 에서 한다 | E2 |
-| `docs/removed-tests.md` 의 고침과 단언 지우기(AC9) | #527 이 아직 열려 있다. 단언 지우기는 사용자 승인도 기다린다. 둘째 PR `feature/stale-first-docs-tests` 에서 한다 | E2 |
+| `docs/removed-tests.md` 의 고침과 단언 지우기(AC9) | #527 이 아직 열려 있고, 단언을 지울 테스트 하나는 #536 도 고친다. 단언 지우기는 사용자 승인도 기다린다. 두 PR 의 머지 뒤 둘째 PR `feature/stale-first-docs-tests` 에서 한다 | E2 |
 | README 의 quality-gates 설명을 `marketplace.json` 의 새 문구에 다시 맞추는 것 | #527 이 그 문구를 바꾸고 README 는 고치지 않는다. #527 이 고치지 않으면 둘째 PR 에서 한다 | E2 |
 | `shared/tests/assert.sh` 머리가 `.gitignore` 의 `lib/` 규칙과 예외 줄을 말하는 것 | 이 PR 이 그 줄들을 없애 틀린 말이 된다(발견 23-RC15 는 「지금도 참」 이라고 적었다) | E5 |
 

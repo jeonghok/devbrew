@@ -4,15 +4,29 @@
 
 **Goal:** README 와 규칙 문서의 틀린 말을 제자리에서 고치고, 이 문서들과 그 테스트가 뜻이 사라진 원칙 번호에 기대지 않게 한다.
 
-**Architecture:** 있는 문장을 글자 그대로 바꾼다. 바꿀 글은 이 계획의 「지금 · 고친뒤」 블록에 모두 있다. 테스트는 하나(`test_governance_no_capability_caps.sh`)를 고치고, 단언 지우기와 그 기록은 뒤쪽 과제로 떼어 다른 PR 로 옮길 수 있게 한다.
+**Architecture:** 있는 문장을 글자 그대로 바꾼다. 바꿀 글은 이 계획의 「지금 · 고친뒤」 블록에 모두 있다. #539 은 문서와 `.gitignore` 만 고친다. 테스트 고침과 단언 지우기는 둘째 PR 의 몫이다.
 
 **Tech Stack:** Markdown, bash 3.2, Python 3.9 표준 라이브러리, `shared/tests/assert.sh`
 
 **Spec:** `docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md` · 처분표 `docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md`
 
+## 이 계획의 범위
+
+이 계획은 PR #539 에서 끝났다. #539 에서 한 것은 Task 1–3, Task 4 의 `docs/testing.md` · `shared/README.md` 몫, Task 5, Task 9 다.
+
+남은 일은 둘째 PR `feature/stale-first-docs-tests` 의 몫이다: Task 4 의 `docs/plugin-authoring.md` 몫과 Task 6 · 7 · 8. #527 과 #536 이 머지된 뒤 그때의 `origin/main` 으로 계획을 따로 새로 쓴다. 아래 그 과제의 글은 그때의 재료이고, 그대로 실행하지 않는다.
+
+새 계획이 챙길 것:
+
+- #536 은 `test_governance_no_capability_caps.sh` 가 `docs/superpowers/roadmaps/HANDBOOK.md` 도 읽게 한다. 이 경로를 `# guards:` 선언과 `--emit-scanned` 출력에 함께 넣고, HANDBOOK 만 바뀐 커밋에서도 차등 테스트가 이 테스트를 고르는지 본다.
+- Task 8 도 #536 이 고치는 이 테스트를 건드린다. 지울 단언의 글자가 바뀌므로 「지금」 블록과 승인 표를 그때의 파일로 다시 쓴다.
+- `edits.py … apply "Task 4"` 를 다시 돌리지 않는다. 과제 단위로만 넣기 때문에 `docs/testing.md` 에 같은 문장을 한 번 더 넣고 멈춘다.
+- 처분표에서 일부만 끝난 행(02-RC8)은 「어디서」 칸 전체를 `PR #539 · PR #<번호>` 로 바꾼다.
+- README 의 quality-gates 설명이 `marketplace.json` 의 문구와 같은지 본다. #527 이 그 문구를 바꾼다(설계 `## 미룸`).
+
 ## Global Constraints
 
-- PR #525 가 `origin/main` 에 들어온 뒤에만 시작한다. Task 7 · Task 8 은 #524 와 #527 이 모두 들어온 뒤에만 한다. Task 4 의 `docs/plugin-authoring.md` 몫과 Task 6 은 같은 파일을 고치는 #536 이 들어온 뒤에만 한다.
+- PR #525 가 `origin/main` 에 들어온 뒤에만 시작한다.
 - 규칙의 뜻은 설계 「설계」 절에 적힌 것만 바꾼다. `tools:` 로 쓰기 권한을 막는다는 설명은 남긴다.
 - project-init 을 말하는 줄은 고치지 않는다(E3). `shared/tests/assert.sh` 는 E5, `shared/tests/test_writer_trust_notice.sh` 와 그것이 무는 README 두 줄은 E9 몫이다.
 - `plugin.json` 의 판과 `CHANGELOG.md` 를 고치지 않는다. 설치본이 바뀌지 않는다.
@@ -32,8 +46,8 @@
 - #525 가 머지 전에 글을 더 바꿔 고칠 문장이 없거나 둘이 된 경우 — 엉뚱한 자리를 고치지 않고 멈춘다(Task 1 Step 3).
 - #527 이 먼저 머지돼 `marketplace.json` 의 quality-gates 문구가 바뀐 경우 — README 는 그때의 문구를 쓴다(Task 2 Step 2).
 - `.gitignore` 를 좁혀 숨어 있던 파일이 드러나는 경우 — 새로 보이는 파일이 없다(Task 5 Step 2).
-- 지키는 문서 하나만 바뀐 PR — 차등 테스트가 `test_governance_no_capability_caps.sh` 를 고른다(Task 6 Step 6).
-- 면제 목록을 지운 뒤 `CLAUDE.md` 가 없는 경로를 인용한 경우 — 전처럼 실패한다(Task 8 Step 3).
+- 지키는 문서 하나만 바뀐 PR — 차등 테스트가 `test_governance_no_capability_caps.sh` 를 고른다(Task 6 Step 6, 둘째 PR).
+- 면제 목록을 지운 뒤 `CLAUDE.md` 가 없는 경로를 인용한 경우 — 전처럼 실패한다(Task 8 Step 3, 둘째 PR).
 
 ## 파일
 
@@ -48,7 +62,7 @@
 | `shared/tests/test_charter_citations.sh` | 8 | AC9 |
 | `docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md` | 9 | AC10 |
 
-기본은 PR 하나다. 나머지가 끝났는데 #524 나 #527 이 열려 있으면 Task 7 · 8 을, #536 이 열려 있으면 Task 4 의 `docs/plugin-authoring.md` 몫과 Task 6 을 둘째 브랜치 `feature/stale-first-docs-tests` 로 옮긴다. 그 브랜치는 첫 PR 과 기다리던 PR 이 모두 머지된 뒤 `origin/main` 에서 만들고 Task 9 를 거기서 한 번 더 한다.
+`docs/plugin-authoring.md` 와 과제 6 · 7 · 8 의 파일은 #539 에서 고치지 않았다(맨 위 「이 계획의 범위」).
 
 ## 설계에 없던 결정
 
@@ -123,7 +137,7 @@ for line in pathlib.Path(plan).read_text(encoding="utf-8").split("\n"):
 sys.exit(bool(bad))
 ```
 
-Expected: 모든 줄의 수가 1 이고 rc 0. Task 7 · Task 8 의 줄은 #524 · #527 뒤에, Task 4 의 `docs/plugin-authoring.md` 와 Task 6 의 줄은 #536 뒤에 다시 본다. 1 이 아닌 줄이 있으면 그 파일의 지금 글을 읽고, 같은 문장이 말만 바뀌었으면 무엇이 달라졌는지 보고하고 멈춘다.
+Expected: 모든 줄의 수가 1 이고 rc 0. 1 이 아닌 줄이 있으면 그 파일의 지금 글을 읽고, 같은 문장이 말만 바뀌었으면 무엇이 달라졌는지 보고하고 멈춘다.
 
 - [ ] **Step 4: 설계가 근거로 든 사실이 그대로인지 본다**
 
@@ -451,6 +465,8 @@ Expected: `2 2`(바뀐 줄은 둘뿐) · `1`(rebase 금지 문장은 그대로)
 
 ### Task 4: 저술 가이드 · 테스트 기준 · shared 안내
 
+> `docs/plugin-authoring.md` 몫은 #539 에서 하지 않았다 — 맨 위 「이 계획의 범위」.
+
 **Files:**
 - Modify: `docs/plugin-authoring.md` · `docs/testing.md` · `shared/README.md`
 - Test: `plugins/quality-gates/tests/{test_governance_no_capability_caps,test_law2_prose,test_publish_surface_removed}.sh` · `plugins/spec-distill/tests/test_review_hook_removed.py` · `shared/tests/{test_charter_citations,test_copy_of_contract,test_cost_disclosure,test_invocation_surface,test_model_tier_sites,test_switch_tables}.sh`
@@ -646,6 +662,8 @@ Expected: 앞의 넷은 「보임」, 뒤의 넷은 「무시」. 추적 안 된
 
 ### Task 6: 규칙 문서 테스트가 번호에 기대지 않게 하기
 
+> #539 에서 하지 않았다. 이 글대로 실행하지 않는다 — 맨 위 「이 계획의 범위」.
+
 **Files:**
 - Modify: `plugins/quality-gates/tests/test_governance_no_capability_caps.sh`
 - Test: 같은 파일 · `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh`
@@ -779,7 +797,9 @@ Expected: `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` �
 
 ---
 
-### Task 7: 지운 테스트 기록 고치기 — #524 · #527 뒤
+### Task 7: 지운 테스트 기록 고치기
+
+> #539 에서 하지 않았다. 이 글대로 실행하지 않는다 — 맨 위 「이 계획의 범위」.
 
 **Files:**
 - Modify: `docs/removed-tests.md`
@@ -838,6 +858,8 @@ Expected: 셋 다 1 이상
 ---
 
 ### Task 8: 단언 지우기 — 사용자 승인 뒤에 커밋
+
+> #539 에서 하지 않았다. 이 글대로 실행하지 않는다 — 맨 위 「이 계획의 범위」.
 
 **Files:**
 - Modify: `plugins/quality-gates/tests/test_governance_no_capability_caps.sh` · `shared/tests/test_charter_citations.sh` · `docs/removed-tests.md`
@@ -1012,7 +1034,7 @@ Expected: 「그 경로가 리포에 없다」 한 줄로 실패한다. 클론�
 ### Task 9: 마지막 확인 · PR · 처분표
 
 **Files:**
-- Modify: `docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md` · `docs/removed-tests.md`(PR 번호만) · 필요하면 설계문서의 `## 미룸`
+- Modify: `docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md` · 필요하면 설계문서의 `## 미룸`
 
 - [ ] **Step 1: 설계의 테스트 열둘과 선언 검사를 한 번 더 나란히 돌린다** — 설계 「테스트할 자리」 의 목록 그대로. Expected: 열셋 모두 rc 0
 
@@ -1022,11 +1044,11 @@ Expected: 「그 경로가 리포에 없다」 한 줄로 실패한다. 클론�
   - 문서의 사실을 실제 파일과 견줘 달라는 말. 이 PR 의 대부분은 테스트가 뜻을 재지 않는 글이다.
   - AC10 은 Step 5 전이라 「미룸 — 이 과제의 Step 5」 로 나올 수 있다. Step 5 뒤에 그 줄을 고친다.
 
-- [ ] **Step 3: 미룬 것을 적고 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 둘로 나눴으면 옮긴 과제(Task 7 · 8, Task 4 의 `docs/plugin-authoring.md` 몫 · Task 6)를 「둘째 PR `feature/stale-first-docs-tests`」 로 올린다. 그 뒤 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md $W/ac-report.md` 를 돌리고 경고를 사용자에게 보인다.
+- [ ] **Step 3: 미룬 것을 적고 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 그 뒤 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md $W/ac-report.md` 를 돌리고 경고를 사용자에게 보인다.
 
-- [ ] **Step 4: PR 을 만든다** — 제목 `docs: 첫 문서와 레포 규칙을 지금 사실에 맞춘다`. 본문은 한국어로 쓰고 설계의 「테스트할 자리」 표와, Task 8 을 했으면 승인받은 표를 그대로 싣는다. 머지와 이슈 처분은 하지 않는다.
+- [ ] **Step 4: PR 을 만든다** — 제목 `docs: 첫 문서와 레포 규칙을 지금 사실에 맞춘다`. 본문은 한국어로 쓰고 설계의 「테스트할 자리」 표에서 이 PR 에 든 행을 싣는다. 머지와 이슈 처분은 하지 않는다.
 
-- [ ] **Step 5: 처분표를 채운다(AC10)** — 「어디서」 칸의 `#525 뒤` 를 `PR #<번호>` 로, Task 7 · 8 을 이 PR 에서 했으면 `#524 · #527 뒤` 도, Task 4 의 `docs/plugin-authoring.md` 몫과 Task 6 을 했으면 `#536 뒤` 도 같게 바꾼다. 구현하다 처리나 자리가 달라진 행은 그 행을 고친다. `docs/removed-tests.md` 의 `PR #<번호>` 도 채운다.
+- [ ] **Step 5: 처분표를 채운다(AC10)** — 「어디서」 칸의 `#525 뒤` 를 `PR #539` 로 바꾼다. 구현하다 처리나 자리가 달라진 행은 그 행을 고친다.
 
 Run:
 
@@ -1034,19 +1056,17 @@ Run:
 R=docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md
 echo "끝난 자리가 없는 행:"
 grep -nE '^\| (새|[0-9]+)-' $R | grep -vE '\| (PR #[0-9]+( · PR #[0-9]+)*|닫음|넘김) \|$'
-echo "그 가운데 첫 PR 에 남아도 되는 꼴이 아닌 행:"
-grep -nE '^\| (새|[0-9]+)-' $R | grep -vE '\| (PR #[0-9]+( · PR #[0-9]+)*|닫음|넘김) \|$' | grep -vE ' (#524 · #527|#536) 뒤 \|$'
+echo "그 가운데 둘째 PR 을 기다리는 꼴이 아닌 행:"
+grep -nE '^\| (새|[0-9]+)-' $R | grep -vE '\| (PR #[0-9]+( · PR #[0-9]+)*|닫음|넘김) \|$' | grep -vE ' (#524 · #527|#524 · #527 · #536|#536) 뒤 \|$'
 echo "받는 에픽이 없는 넘김 행:"
 grep -nE '\| 넘김 \|$' $R | grep -vE '다른 에픽으로 — [^|]*E[0-9]'
-echo "번호를 안 채운 기록:"
-grep -nE '^- 20.*PR #<번호>' docs/removed-tests.md
 ```
 
-Expected: PR 하나로 끝냈으면 네 제목 아래가 모두 비어 있다. 둘로 나눴으면 첫 PR 에서는 첫 제목 아래에만 미룬 행이 남는다 — `#536 뒤` 여섯과 `#524 · #527 뒤` 일곱, 모두 13 행이다. 둘째 PR 에서는 네 제목 아래가 모두 비어야 한다.
+Expected: 첫 제목 아래에만 둘째 PR 을 기다리는 13 행이 남고, 나머지 두 제목 아래는 비어 있다.
 
-`git commit -m "docs(roadmap): 첫 문서 처분표에 끝난 PR 을 적는다" -- docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md docs/removed-tests.md` 뒤 push 한다.
+`git commit -m "docs(roadmap): 첫 문서 처분표에 끝난 PR 을 적는다" -- docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/first-docs-result.md` 뒤 push 한다.
 
-- [ ] **Step 6: 리더에게 알린다** — `shared/tests/assert.sh` 머리가 `.gitignore` 의 옛 줄을 말하는 것은 E5 몫이라는 것, #527 이 아직이면 그 PR 이 README 의 quality-gates 설명도 함께 고쳐야 한다는 것.
+- [ ] **Step 6: 리더에게 알린다** — `shared/tests/assert.sh` 머리가 `.gitignore` 의 옛 줄을 말하는 것은 E5 몫이라는 것, #527 이 README 의 quality-gates 설명도 함께 고쳐야 한다는 것.
 
 ## 하위 agent 를 띄울 때
 

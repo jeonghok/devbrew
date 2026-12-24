@@ -4,7 +4,7 @@
 
 - 처리: 고침 48 · 지움 3 · 이유 적고 닫음 13 · 다른 에픽으로 4.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다(「L」 은 그 파일의 줄). 처리가 달라지면 이 표를 같은 PR 에서 고친다.
-- 「어디서」 의 「#… 뒤」 는 그 PR 이 머지된 뒤에 고친다는 뜻이다. 고친 뒤 PR 번호로 바꾼다. 이 표가 E9 에 넘기는 처분 기록이다.
+- 「어디서」 의 「#… 뒤」 는 그 PR 이 머지된 뒤에 고친다는 뜻이다. 고친 뒤 그 칸 전체를 고친 PR 의 번호로 바꾼다. 이 표가 E9 에 넘기는 처분 기록이다.
 
 | 번호 | 무엇이 틀렸나 | 자리 | 처리 | 어디서 |
 |---|---|---|---|---|
@@ -50,7 +50,7 @@
 | 02-RC19 | 쓰는 곳이 없는 줄들. `lib/` 와 `reference/` 는 플러그인 안 폴더까지 무시함(재현됨) | .gitignore:17–21 · 215–222 · 225 · 228 | 고침 — `/lib/` · `/reference/` 로 레포 뿌리에만 걸고, 필요 없어진 L19–21 과 L215–220 을 지움. `.worktrees/`(superpowers 의 기본 자리)와 `.omx` · `.understand-anything/`(도구를 다시 돌리면 만들어진 파일이 커밋될 수 있음)는 둠 | PR #539 |
 | 01-RC4 · 38-RC5 | `.claude/` 아래 기록이 git status 에 안 보임 | .gitignore:214–220 | 이유 적고 닫음 — 실행 기록이라 일부러 무시함 | 닫음 |
 | 53-RC2 | spec-distill README 의 「Law 1」 줄을 글자로 찾음 — 번호를 걷으면 깨짐(재현됨) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:144 | 고침 — README 전체에서 그 사실 문장을 찾게 바꿈 | #536 뒤 |
-| 17-RC12 | CLAUDE.md 에 옛 문구가 없다는 단언들과 없는 `docs/handoff/**` 가 남음 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:90 · 105–108 · 148 · 163 과 머리 | 지움 — 부재 단언과 죽은 경로를 지움(PR 에서 표로 승인). 파일은 나누지 않음 | #524 · #527 뒤 |
+| 17-RC12 | CLAUDE.md 에 옛 문구가 없다는 단언들과 없는 `docs/handoff/**` 가 남음 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:90 · 105–108 · 148 · 163 과 머리 | 지움 — 부재 단언과 죽은 경로를 지움(PR 에서 표로 승인). 파일은 나누지 않음 | #524 · #527 · #536 뒤 |
 | 31-RC14 | 사라진 철학 문서에 걸린 이슈 #266 항목들 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 이유 적고 닫음 — 대상이 없음 | 닫음 |
 | 24-RC18 | 빈 면제 목록에 딸린 단언이 늘 통과함 | shared/tests/test_charter_citations.sh:102–107 · 152–154 · 170–180 | 지움 — 목록과 딸린 단언을 지움(표로 승인) | #524 · #527 뒤 |
 | 24-RC19 | 옛 낱말 금지 검사가 다른 단언과 겹치고, `mk_desc` 는 비교에 쓰이지 않음 | shared/tests/test_charter_citations.sh:236–264 | 지움 — 비교에 쓰지 않는 `mk_desc` 와 딸린 단언을 지움(표로 승인). 낱말 검사는 남김: 「2-gate」 꼴을 CLAUDE.md 에서 찾는 테스트가 이것뿐임 | #524 · #527 뒤 |
