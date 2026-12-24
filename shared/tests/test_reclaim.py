@@ -96,10 +96,31 @@ class Rig:
         link.symlink_to("/bin/sleep")
         return self.live((str(link), "120"), cwd)
 
-    def own(self, wt, purpose="qg 리뷰", pid=None):
-        p = self.run([sys.executable, SCRIPTS / "workspace.py", "own", "--worktree", wt,
-                      "--purpose", purpose, "--pid", "" if pid is None else pid])
+    def own(self, wt, purpose="qg 리뷰", pid=None, tmp=None):
+        p = self.run([sys.executable, SCRIPTS / "workspace.py", "own", "--worktree", wt, "--purpose", purpose,
+                      "--pid", "" if pid is None else pid, "--tmp", tmp or ""])
         self.case.assertEqual(p.returncode, 0, p.stderr)
+        composed = unicodedata.normalize("NFC", str(tmp or ""))
+        if composed != str(tmp or ""):   # git 은 받은 인자의 한글을 합쳐 적는다 — 풀어쓴 표기는 파일에 바로 적는다
+            conf = self.repo / ".git" / "config"
+            text = conf.read_text(encoding="utf-8")
+            self.case.assertIn(composed, text)
+            conf.write_text(text.replace(composed, str(tmp)), encoding="utf-8")
+
+    def tmp_dir(self, name, roadmap="rm", repo=None):
+        """담당자의 임시 폴더 — 지휘 장부의 명령이 만든 자리에 파일 하나를 둔다."""
+        p = self.run([sys.executable, SCRIPTS / "conductor_ledger.py", "resource-dir", "--kind", "tmp", "--name", name,
+                      "--roadmap", "docs/%s/roadmap.md" % roadmap], cwd=repo)
+        self.case.assertEqual(p.returncode, 0, p.stderr)
+        folder = Path(p.stdout.splitlines()[-1])
+        (folder / "x.txt").write_text("x", encoding="utf-8")
+        return folder
+
+    def forgotten(self, num, **kw):
+        """기록만 남은 담당자 — 워크트리는 Claude Code 가 먼저 지웠다."""
+        wt = self.agent(num, **kw)
+        self.git("worktree", "remove", wt)
+        return wt.name
 
     def worktree(self, path, *args):
         self.git("worktree", "add", "-q", path, *args)
@@ -122,15 +143,15 @@ class Rig:
         out = self.git("worktree", "list", "--porcelain")
         return [l[len("worktree "):] for l in out.splitlines() if l.startswith("worktree ")]
 
-    def python(self, code):
+    def python(self, code, env=None):
         """reclaim 을 읽은 새 파이썬에서 code 를 돌린다 — 명령줄에 없는 시간 제한을 줄 때 쓴다. (줄들, 걸린 초)."""
         start = time.monotonic()
         p = self.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import reclaim\n" + code,
-                      SCRIPTS, self.repo])
+                      SCRIPTS, self.repo], env=env)
         self.case.assertEqual((p.returncode, p.stderr), (0, ""))
         return p.stdout.splitlines(), time.monotonic() - start
 
-    def agent(self, num, purpose="qg 리뷰", pid="죽은 번호", repo=None, outer=None):
+    def agent(self, num, purpose="qg 리뷰", pid="죽은 번호", repo=None, outer=None, tmp=None):
         """끝난 qg 담당자의 워크트리. purpose 가 None 이면 주인 기록이 없고, pid 가 None 이면 pid 칸이 없다.
         repo 는 레포를 가리키는 다른 표기, outer 는 품을 워크트리."""
         repo = outer or repo or self.repo
@@ -138,7 +159,7 @@ class Rig:
         self.worktree(wt, "-b", "worktree-agent-" + num)
         if purpose is not None:
             # 주인을 적는 쪽은 디스크의 표기를 쓴다 — 다른 표기의 경로는 workspace.py own 이 받지 않는다
-            self.own((outer or self.repo) / wt.relative_to(repo), purpose, self.dead if pid == "죽은 번호" else pid)
+            self.own((outer or self.repo) / wt.relative_to(repo), purpose, self.dead if pid == "죽은 번호" else pid, tmp)
         return wt
 
     def copy(self, outer, name, rev="main", purpose="qg-base", pid="죽은 번호", home=".claude/worktrees"):
@@ -1189,6 +1210,35 @@ class AskedByNobodyTests(SweepCase):
                 (wt / ".claude" / "worktrees" / "empty").mkdir(parents=True)
                 self.removed(wt)
 
+    def test_kept_when_a_hidden_untracked_file_appears_at_the_last_moment(self):
+        # 지우는 git 만 레포의 fsmonitor 명령을 부른다 — 우리가 마지막으로 본 뒤에 생긴 파일이다
+        rig = self.rig
+        rig.git("config", "status.showUntrackedFiles", "no")
+        late = rig.t / "late"
+        for wt in self.both():
+            with self.subTest(wt.name):
+                late.write_text("#!/bin/bash\necho 아직 > '%s/late.txt'\nexit 1\n" % wt, encoding="utf-8")
+                late.chmod(0o755)
+                rig.git("config", "core.fsmonitor", str(late))
+                self.kept(wt, "등록과 폴더가 남아 있다")
+                self.assertTrue((wt / "late.txt").exists())
+                rig.git("config", "--unset", "core.fsmonitor")
+
+    def test_tracked_file_in_worktree_folder_is_not_counted(self):
+        # 커밋된 .gitkeep 은 워크트리마다 들어 있다 — 그 곁의 추적되지 않는 것은 그대로 센다
+        rig = self.rig
+        home = Path(".claude") / "worktrees"
+        (rig.repo / home).mkdir(parents=True)
+        (rig.repo / home / ".gitkeep").write_text("", encoding="utf-8")
+        rig.git("add", "-f", str(home / ".gitkeep"))
+        rig.git("commit", "-q", "-m", "keep")
+        for wt in self.both():
+            with self.subTest(wt.name):
+                (wt / home / "note.txt").write_text("x", encoding="utf-8")
+                self.kept(wt, "등록되지 않은 것이 있다(note.txt)")
+                (wt / home / "note.txt").unlink()
+                self.removed(wt)
+
     def test_kept_when_worktree_folder_inside_cannot_be_read(self):
         rig = self.rig
         for wt in self.both():
@@ -1202,7 +1252,534 @@ class AskedByNobodyTests(SweepCase):
                     shut.chmod(0o755)
 
 
+class PairTests(SweepCase):
+    """워크트리와 함께 거두는 짝 임시 폴더. 워크트리는 모두 지워도 되는 것이라, 폴더가 남으면 폴더의 까닭이다."""
+
+    def pair_kept(self, tmp, *words, num="a1", during=None, **kw):
+        """워크트리는 지워지고, 짝 tmp 와 그것을 가리키는 기록은 까닭과 함께 남는다. during 은 워크트리가 지워지는 사이에 돈다."""
+        rig = self.rig
+        wt = rig.agent(num, tmp=tmp)
+        if during:
+            self.while_removing(during)
+        rc, out = rig.sweep(**kw)
+        self.assertEqual((rc, out[0]), (0, "지움 — %s" % wt), out)
+        self.tmp_line(out, tmp, *words)
+        self.assertIn("devbrew.worktree.agent-%s.tmp" % num, rig.owner_keys("agent-" + num))
+
+    def tmp_line(self, out, tmp, *words):
+        lines = [l for l in out if l.startswith("남김") and str(tmp) in l.rpartition(": ")[2].split(", ")]
+        self.assertEqual(len(lines), 1, out)
+        for word in ("임시 폴더",) + words:
+            self.assertIn(word, lines[0])
+        self.assertNotIn("지움 — 임시 폴더 %s" % tmp, out)
+
+    def while_removing(self, script):
+        """마지막 판정 뒤, git 이 워크트리를 지우는 사이에 script 가 돈다 — 지우는 git 만 fsmonitor 명령을 부른다."""
+        hook = self.rig.t / "hook"
+        hook.write_text("#!/bin/bash\nunset ${!GIT_*}\n%s\nexit 1\n" % script, encoding="utf-8")
+        hook.chmod(0o755)
+        self.rig.git("config", "core.fsmonitor", str(hook))
+
+    def test_pair_tmp_goes_with_worktree(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        wt = rig.agent("a1", tmp=tmp)
+        self.assertEqual(rig.sweep(), (0, ["지움 — %s" % wt, "지움 — 임시 폴더 %s" % tmp]))
+        self.assertFalse(wt.exists() or tmp.exists())
+        self.assertTrue(tmp.parent.exists())
+        self.assertEqual(rig.owner_keys("agent-a1"), [])
+
+    def test_pair_tmp_goes_when_spelled_differently(self):
+        rig = self.rig
+        for num, how in (("a1", "case"), ("a2", "nfd")):
+            with self.subTest(how=how):
+                tmp = rig.tmp_dir(num)
+                written = rig.respelled(tmp, how)
+                wt = rig.agent(num, tmp=written)
+                self.assertEqual(rig.sweep(), (0, ["지움 — %s" % wt, "지움 — 임시 폴더 %s" % written]))
+                self.assertFalse(tmp.exists())
+
+    def test_pair_tmp_goes_in_a_bare_repo(self):
+        rig = self.rig
+        bare = rig.t / "bare"
+        rig.git("clone", "-q", "--bare", rig.repo, bare)
+        rig.repo = bare
+        tmp = rig.tmp_dir("a1", repo=rig.worktree(rig.t / "work", "-b", "work"))
+        self.assertTrue(str(tmp).startswith(str(bare) + "/"), tmp)
+        wt = rig.agent("a1", tmp=tmp)
+        self.assertEqual(rig.sweep(), (0, ["지움 — %s" % wt, "지움 — 임시 폴더 %s" % tmp]))
+
+    def test_dry_run_names_the_pair(self):
+        rig = self.rig
+        tmp, shared = rig.tmp_dir("a1"), rig.tmp_dir("a2")
+        wt, other = rig.agent("a1", tmp=tmp), rig.agent("a2", tmp=shared)
+        rig.agent("a3", purpose="구현", tmp=shared)
+        before = rig.snapshot()
+        rc, out = rig.sweep("--dry-run")
+        self.assertEqual((rc, out[:3]), (0, ["지울 것 — %s" % wt, "지울 것 — 임시 폴더 %s" % tmp, "지울 것 — %s" % other]))
+        self.tmp_line(out, shared, "agent-a3")
+        self.assertEqual(rig.snapshot(), before)
+
+    def test_pair_tmp_stays_when_worktree_stays(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        wt = rig.agent("a1", tmp=tmp)
+        (wt / "b.txt").write_text("b", encoding="utf-8")
+        self.kept(wt, "커밋하지 않은 변경")
+        self.assertTrue((tmp / "x.txt").exists())
+
+    def test_pair_tmp_kept_one_level_deeper(self):
+        deep = self.rig.tmp_dir("a") / "b"
+        deep.mkdir()
+        (deep / "x.txt").write_text("x", encoding="utf-8")
+        self.pair_kept(deep, "바로 아래")
+        self.assertTrue((deep / "x.txt").exists())
+
+    def test_pair_tmp_kept_in_another_kind_of_folder(self):
+        report = self.rig.tmp_dir("a").parents[1] / "report" / "a"
+        report.mkdir(parents=True)
+        (report / "x.txt").write_text("x", encoding="utf-8")
+        self.pair_kept(report, "바로 아래")
+        self.assertTrue((report / "x.txt").exists())
+
+    def test_pair_tmp_kept_when_a_link_is_on_the_way(self):
+        # 0 이 폴더 자신, 4 가 `conductor` 다
+        for up in range(5):
+            with self.subTest(up=up):
+                rig = self.rig = Rig(self)
+                tmp = rig.tmp_dir("a1")
+                link = ([tmp] + list(tmp.parents))[up]
+                real = rig.t / "real"
+                link.rename(real)
+                link.symlink_to(real)
+                self.pair_kept(tmp, "링크")
+                self.assertTrue(link.is_symlink() and (tmp / "x.txt").exists())
+
+    def test_pair_tmp_kept_when_the_path_is_not_plain(self):
+        for num, form in enumerate(("%s/", "%s/.", "%s/../a0", "%s/..", "%s//../a0", "%r/../rm/files/tmp/a0",
+                                      "%r//files/tmp/a0", "rm/files/tmp/a0")):
+            with self.subTest(form):
+                tmp = self.rig.tmp_dir("a0")
+                roadmap = tmp.parents[2]
+                # 마지막 것은 정리가 선 폴더에서 풀면 바로 그 폴더다
+                self.pair_kept(form.replace("%s", str(tmp)).replace("%r", str(roadmap)), num="a%d" % num, cwd=roadmap.parent)
+                self.assertTrue((tmp / "x.txt").exists())
+                self.rig.git("config", "--remove-section", "devbrew.worktree.agent-a%d" % num)
+
+    def test_pair_tmp_kept_when_it_is_the_place_itself(self):
+        tmp = self.rig.tmp_dir("a1")
+        for num, up in (("a1", tmp.parent), ("a2", tmp.parents[1]), ("a3", tmp.parents[2]), ("a4", self.rig.repo)):
+            with self.subTest(up.name):
+                self.pair_kept(up, "바로 아래", num=num)
+                self.assertTrue((tmp / "x.txt").exists())
+                self.rig.git("config", "--remove-section", "devbrew.worktree.agent-" + num)
+
+    def test_pair_tmp_kept_in_another_repo(self):
+        # 로드맵과 폴더의 이름까지 같다 — 이 레포의 같은 이름 폴더도 그대로다
+        rig = self.rig
+        mine = rig.tmp_dir("a1")
+        other = rig.t / "other"
+        rig.git("clone", "-q", rig.repo, other)
+        tmp = rig.tmp_dir("a1", repo=other)
+        self.assertNotEqual(tmp, mine)
+        self.pair_kept(tmp, "바로 아래")
+        self.assertTrue((tmp / "x.txt").exists() and (mine / "x.txt").exists())
+
+    def test_pair_tmp_kept_when_it_is_a_file(self):
+        tmp = self.rig.tmp_dir("a1").with_name("note")
+        tmp.write_text("x", encoding="utf-8")
+        self.pair_kept(tmp, "폴더가 아니다")
+        self.assertTrue(tmp.exists())
+
+    def test_pair_tmp_kept_when_two_records_point_at_it(self):
+        rig = self.rig
+        for num, how in (("a1", None), ("a2", "case"), ("a3", "nfd")):
+            with self.subTest(how=how):
+                tmp = rig.tmp_dir(num)
+                other = rig.worktree(rig.t / ("other-" + num), "--detach")
+                rig.own(other, "구현", tmp=rig.respelled(tmp, how) if how else tmp)
+                self.pair_kept(tmp, "other-" + num, num=num)
+                self.assertTrue((tmp / "x.txt").exists())
+                rig.git("config", "--remove-section", "devbrew.worktree.agent-" + num)
+                rig.git("config", "--remove-section", "devbrew.worktree.other-" + num)
+
+    def test_pair_tmp_kept_when_another_record_may_point_at_it(self):
+        # 이 폴더의 안쪽을 가리키는 것과, 어디를 가리키는지 모르는 것
+        rig = self.rig
+        for num, form in (("a1", "%s/sub"), ("a2", "files/tmp/%s")):
+            with self.subTest(form):
+                tmp = rig.tmp_dir(num)
+                (tmp / "sub").mkdir()
+                other = rig.worktree(rig.t / ("other-" + num), "--detach")
+                rig.own(other, "구현", tmp=form % (tmp if num == "a1" else num))
+                self.pair_kept(tmp, "other-" + num, num=num)
+                self.assertTrue((tmp / "x.txt").exists())
+                rig.git("config", "--remove-section", "devbrew.worktree.agent-" + num)
+                rig.git("config", "--remove-section", "devbrew.worktree.other-" + num)
+
+    def test_pair_tmp_kept_when_a_session_is_inside(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        (tmp / "sub").mkdir()
+        rig.terminals([{"address": "t9", "cwd": str(rig.respelled(tmp, "case") / "sub"), "state": "live"}])
+        self.pair_kept(tmp, "안에서 도는 세션이 있다(hc t9)")
+        rig.terminals([])
+        for num, who in (("a2", "claude 프로세스"), ("a3", "이 정리")):
+            with self.subTest(who):
+                tmp = rig.tmp_dir(num)
+                if num == "a2":
+                    rig.claude(tmp)
+                self.pair_kept(tmp, "안에서 도는 세션이 있다(" + who, num=num, cwd=tmp if num == "a3" else None)
+
+    def test_pair_tmp_kept_with_a_worktree_inside(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        inner = rig.worktree(tmp / "wt", "--detach")
+        self.pair_kept(tmp, str(inner))
+        self.assertTrue((inner / "a.txt").exists())
+
+    def test_pair_tmp_kept_when_it_cannot_be_read(self):
+        tmp = self.rig.tmp_dir("a1")
+        shut = tmp.parents[1]
+        self.addCleanup(shut.chmod, 0o755)
+        shut.chmod(0)
+        self.pair_kept(tmp, "확인하지 못했다")
+        shut.chmod(0o755)
+        self.assertTrue((tmp / "x.txt").exists())
+
+    def test_pair_tmp_kept_when_another_record_cannot_be_followed(self):
+        rig = self.rig
+        shut = rig.t / "shut"
+        (shut / "in").mkdir(parents=True)
+        rig.own(rig.worktree(rig.t / "other", "--detach"), "구현", tmp=shut / "in" / "a")
+        self.addCleanup(shut.chmod, 0o755)
+        shut.chmod(0)
+        tmp = rig.tmp_dir("a1")
+        self.pair_kept(tmp, "확인하지 못했다")
+        self.assertTrue((tmp / "x.txt").exists())
+
+    def test_pair_tmp_kept_when_it_cannot_be_removed(self):
+        tmp = self.rig.tmp_dir("a1")
+        stuck = tmp / "stuck"
+        stuck.mkdir()
+        (stuck / "y.txt").write_text("y", encoding="utf-8")
+        stuck.chmod(0o555)
+        self.addCleanup(stuck.chmod, 0o755)
+        self.pair_kept(tmp, "남아 있다")
+        self.assertTrue((stuck / "y.txt").exists())
+
+    def test_pair_tmp_kept_when_it_changes_while_the_worktree_goes(self):
+        for what in ("link", "shared", "rewritten"):
+            with self.subTest(what):
+                rig = self.rig = Rig(self)
+                tmp = rig.tmp_dir("a1")
+                conf = "git config --file '%s/.git/config' devbrew.worktree." % rig.repo
+                during = {
+                    "link": "mv '%s' '%s/real'; ln -s '%s/real' '%s'" % (tmp, rig.t, rig.t, tmp),
+                    "shared": conf + "agent-b1.tmp '%s'" % tmp,
+                    "rewritten": conf + "agent-a1.session 다른-세션",
+                }[what]
+                word = {"link": "링크", "shared": "agent-b1", "rewritten": "바뀌었다"}[what]
+                self.pair_kept(tmp, word, during=during)
+                self.assertTrue((tmp / "x.txt").exists())
+
+
+class LeftoverTests(SweepCase):
+    """워크트리가 먼저 사라진 주인 기록과 그 짝 임시 폴더."""
+
+    def record_kept(self, name, what, *words):
+        """기록 name 이 남고, what(경로 · 이름)의 「남김」 줄에 낱말이 있다."""
+        rc, out = self.rig.sweep()
+        self.assertEqual(rc, 0)
+        lines = [l for l in out if l.startswith("남김") and str(what) in l.rpartition(": ")[2].split(", ")]
+        self.assertEqual(len(lines), 1, out)
+        for word in words:
+            self.assertIn(word, lines[0])
+        self.assertNotEqual(self.rig.owner_keys(name), [])
+        self.assertNotIn("기록 뺌 — %s" % name, out)
+
+    def test_orphan_tmp_of_qg_worker_is_removed(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        name = rig.forgotten("a1", tmp=tmp)
+        self.assertEqual(rig.sweep(), (0, ["지움 — 임시 폴더 %s" % tmp, "기록 뺌 — %s" % name]))
+        self.assertFalse(tmp.exists())
+        self.assertEqual(rig.owner_keys(name), [])
+
+    def test_orphan_tmp_of_qg_worker_is_kept_unless_its_session_ended(self):
+        rig = self.rig
+        for num, pid, word in (("a1", rig.live(), "만든 세션이 살아 있다"), ("a2", None, "끝났는지 모른다")):
+            with self.subTest(word):
+                tmp = rig.tmp_dir(num)
+                self.record_kept(rig.forgotten(num, pid=pid, tmp=tmp), tmp, word)
+                self.assertTrue((tmp / "x.txt").exists())
+
+    def test_orphan_tmp_of_plan_worker_is_kept(self):
+        rig = self.rig
+        for num, purpose in (("a1", "계획"), ("a2", "구현"), ("a3", ""), ("a4", "qg-base")):
+            with self.subTest(purpose):
+                tmp = rig.tmp_dir(num)
+                self.record_kept(rig.forgotten(num, purpose=purpose, tmp=tmp), tmp, "qg 담당자의 것이 아니다")
+                self.assertTrue((tmp / "x.txt").exists())
+
+    def test_orphan_tmp_is_kept_when_shared(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        rig.agent("b1", purpose="구현", tmp=tmp)
+        self.record_kept(rig.forgotten("a1", tmp=tmp), tmp, "agent-b1")
+        self.assertTrue((tmp / "x.txt").exists())
+
+    def test_record_without_worktree_and_tmp_is_dropped(self):
+        rig = self.rig
+        missing = rig.tmp_dir("a3")
+        shutil.rmtree(str(missing))
+        names = [rig.forgotten("a1"), rig.forgotten("a2", purpose="구현", pid=rig.live()),
+                 rig.forgotten("a3", purpose="계획", tmp=missing)]
+        self.assertEqual(rig.sweep(), (0, ["기록 뺌 — %s" % n for n in names]))
+        for name in names:
+            self.assertEqual(rig.owner_keys(name), [])
+        self.assertEqual(rig.sweep(), (0, ["거둘 것 없음"]))
+
+    def test_dry_run_names_what_is_left_over(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        rig.forgotten("a1", tmp=tmp)
+        rig.forgotten("a2")
+        before = rig.snapshot()
+        self.assertEqual(rig.sweep("--dry-run"), (0, ["지울 것 — 임시 폴더 %s" % tmp, "뺄 기록 — agent-a1", "뺄 기록 — agent-a2"]))
+        self.assertEqual(rig.snapshot(), before)
+
+    def test_record_and_tmp_stay_while_registered_without_folder(self):
+        # 디스크가 잠시 떨어진 것일 수 있다
+        rig = self.rig
+        tmp, other = rig.tmp_dir("a1"), rig.tmp_dir("b1")
+        shutil.rmtree(str(rig.agent("a1", tmp=tmp)))
+        named = rig.worktree(rig.t / "my-topic", "-b", "my-topic")
+        rig.own(named, pid=rig.dead, tmp=other)
+        shutil.rmtree(str(named))
+        rc, out = rig.sweep()
+        self.assertEqual((rc, len(out)), (0, 1), out)
+        self.assertTrue((tmp / "x.txt").exists() and (other / "x.txt").exists())
+        self.assertTrue(rig.owner_keys("agent-a1") and rig.owner_keys("my-topic"))
+
+    def test_record_kept_when_a_half_removed_folder_is_left(self):
+        # 본 체크아웃과 이름 붙인 워크트리의 안쪽
+        rig = self.rig
+        named = rig.worktree(rig.repo / ".claude" / "worktrees" / "my-topic", "-b", "my-topic")
+        for num, home in (("a1", rig.repo), ("a2", named)):
+            with self.subTest(home=home.name):
+                tmp = rig.tmp_dir(num)
+                wt = home / ".claude" / "worktrees" / rig.forgotten(num, tmp=tmp, outer=home)
+                (wt / "left").mkdir(parents=True)
+                self.record_kept(wt.name, wt.name, "폴더만 남아 있다(%s)" % wt)
+                self.assertTrue((tmp / "x.txt").exists())
+
+    def test_record_dropped_when_the_folder_belongs_to_another_registration(self):
+        # 같은 폴더 이름이 둘이면 git 은 뒤의 것에 숫자를 붙여 등록한다
+        rig = self.rig
+        first = rig.copy(rig.repo, "qg-base-x1")
+        outer = rig.worktree(rig.repo / ".claude" / "worktrees" / "my-topic", "-b", "my-topic")
+        second = rig.copy(outer, "qg-base-x1", pid=rig.live())
+        self.assertNotEqual(rig.owner_keys("qg-base-x11"), [])
+        rig.git("worktree", "remove", first)
+        rc, out = rig.sweep()
+        self.assertEqual((rc, out[0], len(out)), (0, "기록 뺌 — qg-base-x1", 2), out)
+        self.assertTrue(second.exists())
+        self.assertNotEqual(rig.owner_keys("qg-base-x11"), [])
+
+    def test_record_kept_when_tmp_cannot_be_followed(self):
+        rig = self.rig
+        for form in ("files/tmp/a1", "끊긴 링크", "읽을 수 없음"):
+            with self.subTest(form):
+                rig = self.rig = Rig(self)
+                tmp = rig.tmp_dir("a1")
+                name = rig.forgotten("a1", tmp=form if form.startswith("files") else tmp)
+                state = tmp.parents[3]
+                if form == "끊긴 링크":
+                    state.rename(rig.t / "떼어 낸 디스크")
+                    state.symlink_to(rig.t / "없음")
+                elif form == "읽을 수 없음":
+                    state.chmod(0)
+                    self.addCleanup(state.chmod, 0o755)
+                self.record_kept(name, form if form.startswith("files") else tmp)
+
+    def test_record_kept_when_it_changes_meanwhile(self):
+        # a1 의 폴더를 판정하느라 hc 를 부르는 사이에 바뀐다. a2 는 폴더 없는 기록이다
+        for what, change in (("다시 등록", "git worktree add -q --detach .claude/worktrees/agent-%s main"),
+                             ("고쳐 씀", "git config devbrew.worktree.agent-%s.session 다른-세션")):
+            with self.subTest(what):
+                rig = self.rig = Rig(self)
+                tmp = rig.tmp_dir("a1")
+                names = [rig.forgotten("a1", tmp=tmp), rig.forgotten("a2")]
+                rig.meanwhile("cd '%s' && %s && %s" % (rig.repo, change % "a1", change % "a2"), nth=0)
+                rc, out = rig.sweep()
+                self.assertEqual(rc, 0)
+                self.assertTrue((tmp / "x.txt").exists(), out)
+                for name in names:
+                    self.assertNotEqual(rig.owner_keys(name), [])
+                    self.assertNotIn("기록 뺌 — %s" % name, out)
+
+    def test_record_kept_when_its_name_is_not_a_folder_name(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        for key, value in (("purpose", "qg 리뷰"), ("pid", str(rig.dead)), ("tmp", str(tmp))):
+            rig.git("config", "devbrew.worktree.a/../b." + key, value)
+        self.record_kept("a/../b", "a/../b")
+        self.assertTrue((tmp / "x.txt").exists())
+
+
+class RemoveTests(SweepCase):
+    """`remove` — 리더가 담당자 하나의 최종 보고를 받고 부르는 자리."""
+
+    def remove(self, wt, args="", before="", me=None):
+        """(워크트리가 없어졌나, 줄들). before 는 읽은 뒤 · 지우기 앞에 도는 셸 글, me 는 부르는 세션의 프로세스 번호."""
+        out, _took = self.rig.python(
+            "import subprocess\nscan = reclaim.Scan(sys.argv[2])\n"
+            "w = [i for i in scan.items if i['path'] == %r][0]\n"
+            "subprocess.run(['bash', '-c', %r], check=True)\n"
+            "done, lines = reclaim.remove(scan, w%s)\nprint(done, *lines, sep='\\n')" % (str(wt), before, args),
+            env={"CLAUDE_PID": "" if me is None else str(me)})
+        self.assertIn(out[0], ("True", "False"))
+        self.assertEqual(out[0] == "False", wt.exists(), out)
+        return out[0] == "True", out[1:]
+
+    def gone(self, wt):
+        return "git -C '%s' worktree remove '%s'" % (self.rig.repo, wt)
+
+    def test_already_gone_is_not_a_failure(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        self.assertEqual(self.remove(wt, before=self.gone(wt)), (True, ["기록 뺌 — agent-a1"]))
+        self.assertEqual(rig.owner_keys("agent-a1"), [])
+
+    def test_already_gone_judges_the_pair_by_the_record(self):
+        rig = self.rig
+        done, plan, told = [rig.tmp_dir(n) for n in ("a1", "a2", "a3")]
+        wt = rig.agent("a1", tmp=done)
+        self.assertEqual(self.remove(wt, before=self.gone(wt)),
+                         (True, ["지움 — 임시 폴더 %s" % done, "기록 뺌 — agent-a1"]))
+        wt = rig.agent("a2", purpose="구현", tmp=plan)
+        ok, out = self.remove(wt, before=self.gone(wt))
+        self.assertTrue(ok and len(out) == 1 and out[0].startswith("남김 — 짝 임시 폴더: "), out)
+        self.assertTrue((plan / "x.txt").exists())
+        wt = rig.agent("a3", purpose="조사", pid=rig.live(), tmp=told)
+        self.assertEqual(self.remove(wt, ", reported=True", before=self.gone(wt)),
+                         (True, ["지움 — 임시 폴더 %s" % told, "기록 뺌 — agent-a3"]))
+
+    def test_half_removed_by_another_is_kept(self):
+        rig = self.rig
+        wt = rig.agent("a1", tmp=rig.tmp_dir("a1"))
+        ok, out = self.remove(wt, before="rm -r '%s'" % (rig.repo / ".git" / "worktrees" / "agent-a1"))
+        self.assertEqual((ok, len(out)), (False, 1), out)
+        self.assertIn("폴더만 남았다", out[0])
+        self.assertNotEqual(rig.owner_keys("agent-a1"), [])
+
+    def test_reported_covers_other_work_of_a_live_session(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        wt = rig.agent("a1", purpose="조사", pid=rig.live(), tmp=tmp)
+        self.assertFalse(self.remove(wt)[0])
+        self.assertEqual(self.remove(wt, ", reported=True"), (True, ["지움 — %s" % wt, "지움 — 임시 폴더 %s" % tmp]))
+
+    def test_reported_opens_only_the_lock_of_the_calling_session(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        me = rig.live()
+        rig.lock(wt, me)
+        for args, who in ((", reported=True", rig.live()), (", reported=True", None), ("", me)):
+            with self.subTest(args=args, who=who):
+                ok, out = self.remove(wt, args, me=who)
+                self.assertIn("만든 세션이 살아 있다(pid %d)" % me, out[0])
+        self.assertEqual(self.remove(wt, ", reported=True", me=me), (True, ["지움 — %s" % wt]))
+
+    def test_own_lock_inside_is_kept(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        me = rig.live()
+        copy = rig.copy(wt, "qg-base-x1")
+        rig.lock(copy, me)
+        self.assertFalse(self.remove(wt, ", reported=True", me=me)[0])
+        rig.git("worktree", "unlock", copy)
+        first, inner = rig.agent("b0", outer=wt), rig.agent("b1", outer=wt)
+        rig.lock(inner, me)
+        self.assertFalse(self.remove(wt, ", reported=True", me=me)[0])
+        self.assertTrue(copy.exists() and first.exists() and inner.exists())   # 하나가 남으면 아무것도 지우지 않는다
+
+    def test_reported_removes_live_copies_inside(self):
+        rig = self.rig
+        me = rig.live()
+        wt = rig.agent("a1", pid=me)
+        copy = rig.copy(wt, "qg-base-x1", pid=me)
+        self.assertEqual(self.remove(wt, ", reported=True", me=me), (True, ["지움 — %s" % copy, "지움 — %s" % wt]))
+
+    def test_with_tmp_false_keeps_the_folder_and_its_record(self):
+        rig = self.rig
+        tmp, missing = rig.tmp_dir("a1"), rig.t / "없음"
+        ok, out = self.remove(rig.agent("a1", tmp=tmp), ", with_tmp=False")
+        self.assertTrue(ok and len(out) == 2, out)
+        self.assertTrue(out[1].startswith("남김 — 짝 임시 폴더: ") and out[1].endswith(": %s" % tmp), out)
+        self.assertTrue((tmp / "x.txt").exists())
+        self.assertNotEqual(rig.owner_keys("agent-a1"), [])
+        self.remove(rig.agent("a2", tmp=missing), ", with_tmp=False")
+        self.assertEqual(rig.owner_keys("agent-a2"), [])
+
+    def test_abandon_skips_only_the_keep_file(self):
+        rig = self.rig = Rig(self, ignore=".claude/\ndevbrew-keep.txt\n")
+        wt, other = rig.agent("a1"), rig.agent("a2")
+        copy = rig.copy(other, "qg-base-x1")
+        for folder in (wt, copy):
+            (folder / "devbrew-keep.txt").write_text("질문을 남겼다\n", encoding="utf-8")
+        self.assertIn("devbrew-keep.txt", self.remove(wt)[1][0])
+        folder = rig.result(wt, findings="x")
+        self.assertIn("거두지 않은 qg 결과", self.remove(wt, ", abandon=True")[1][0])
+        (folder / "archived").write_text("", encoding="utf-8")
+        self.assertEqual(self.remove(wt, ", abandon=True"), (True, ["지움 — %s" % wt]))
+        self.assertIn("안쪽 워크트리 %s: " % copy, self.remove(other, ", abandon=True")[1][0])
+
+
 class NotTargetTests(SweepCase):
+    def test_unrecorded_agents_are_grouped(self):
+        paths = [self.rig.agent(num, purpose=None) for num in ("a1", "a2", "a3")]
+        rc, out = self.rig.sweep()
+        self.assertEqual((rc, len(out)), (0, 1), out)
+        self.assertTrue(out[0].startswith("남김 3개 — "), out)
+        for path in paths:
+            self.assertIn(str(path), out[0])
+            self.assertTrue(path.exists())
+
+    def test_budget_exhausted_keeps_and_says_so(self):
+        rig = self.rig
+        wt, tmp = rig.agent("a1", tmp=rig.tmp_dir("a1")), rig.tmp_dir("a2")
+        name = rig.forgotten("a2", tmp=tmp)
+        before = rig.snapshot()
+        out, _took = rig.python("print(*reclaim.sweep(sys.argv[2], budget_s=0), sep='\\n')")
+        self.assertEqual(rig.snapshot(), before)
+        for what in (str(wt), name):
+            lines = [l for l in out if l.endswith(": " + what)]
+            self.assertEqual(len(lines), 1, out)
+            self.assertTrue(lines[0].startswith("남김") and "시간" in lines[0], out)
+
+    def test_sweep_does_not_touch_conductor_ledger(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        ledger = tmp.parents[2] / "machine.md"
+        ledger.write_text("## 자원\n\n| 종류 | 자리 |\n|---|---|\n| tmp | %s |\n" % tmp, encoding="utf-8")
+        before = (ledger.read_bytes(), ledger.stat().st_mtime_ns)
+        rig.forgotten("a1", tmp=tmp)
+        ledger.chmod(0)
+        self.assertEqual(rig.sweep(), (0, ["지움 — 임시 폴더 %s" % tmp, "기록 뺌 — agent-a1"]))
+        ledger.chmod(0o644)
+        self.assertEqual((ledger.read_bytes(), ledger.stat().st_mtime_ns), before)
+
+    def test_quality_gates_link_runs(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        wt, keep = rig.agent("a1", tmp=tmp), rig.agent("a2", purpose="구현")
+        p = rig.run([sys.executable, "-I", "-X", "utf8", QG_SCRIPTS / "reclaim.py", "sweep", "--repo", rig.repo])
+        self.assertEqual((p.returncode, p.stderr), (0, ""))
+        self.assertEqual(p.stdout.splitlines()[:2], ["지움 — %s" % wt, "지움 — 임시 폴더 %s" % tmp])
+        self.assertTrue(keep.exists() and not wt.exists() and not tmp.exists())
+
     def test_unignored_result_folder_is_named(self):
         rig = Rig(self, ignore="")
         self.rig = rig
