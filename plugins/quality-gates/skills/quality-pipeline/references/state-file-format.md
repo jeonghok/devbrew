@@ -100,8 +100,9 @@ started_at: "<ISO-8601 UTC>"
 `review-i1.names` · `review-i1.full.diff` · `review-i1.diff` · `review-i1.doc-paths` · `review-i1.self-state` · `review-i1.gen-files` · `review-i1.gen.diff` · `review-i1.batches`(Review Step 1c 의 리뷰 diff) ·
 `findings-pre-merge.yaml`(합성기가 재비판 처분을 반영한 뒤 · 같은 지적을 합치기 전에 쓰는 지적 목록. 판정은 이 파일을 읽지 않는다) ·
 `suite-overlap.txt`(차등 테스트의 겹침 기록 — 잠금 감싸개가 겹친 테스트 명령마다 탭으로 나눈 한 줄을 덧붙인다: 잡혀 있었으면 busy · 주인 이름 · 잡은 시각, 쓸 수 없었으면 unusable · - · -) ·
-`codex/prompt.md` · `codex/run-0a1b2c3d.json` · `codex/raw-0a1b2c3d.md` · `codex/findings.yaml`(codex 리뷰 — 첫 글 · 실행 기록 · 답의 원문 · 옮긴 지적 목록. 가운데 여덟 글자는 실행 id 다. codex 창을 닫지 못하면 나머지를 지울 때도 `codex/` 는 남긴다 — 그 창과 복사본을 나중에 치울 때 읽는다) —
+`codex/prompt.md` · `codex/run-0a1b2c3d.json` · `codex/raw-0a1b2c3d.md` · `codex/findings.yaml`(codex 리뷰 — 첫 글 · 실행 기록 · 답의 원문 · 옮긴 지적 목록. 가운데 여덟 글자는 실행 id 다) —
 도 같은 생명주기를 따른다.
+다만 codex 창을 닫지 못하면 나머지를 지울 때도 `codex/` 는 남긴다 — 그 창과 복사본을 나중에 치울 때 읽는다.
 
 합치기 전 지적 목록 `findings-pre-merge.yaml` 은 합성기 `--pre-merge-out` 이 쓴다 —
 합성 단계에 닿지 않은 실행과 합성기가 쓰지 못한 실행(표준 오류에 「합치기 전 목록을 쓰지 못했다」 한 줄)에는 없다.
