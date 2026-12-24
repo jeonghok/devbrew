@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-24-shared-engine-cleanup-design.md` — 「PR 1 — 동작」 절. 고칠 행은 `docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/shared-engine-result.md` 에서 「어디서」 가 `PR 1` 인 17건이다. 실행하는 쪽은 이 계획과 설계문서를 함께 읽는다.
 
+**실제로 한 것(2026-12-25):** 고친 발견은 14건이다. 과제 6 은 하지 않았고(화면 글 로드맵 E7 이 그 폴더를 지운다), 과제 9 · 10 은 #527 을 기다려 둘째 PR 로 옮겼다. 아래의 17건은 계획할 때의 수다.
+
 ## Global Constraints
 
 - **#525 가 `origin/main` 에 들어온 뒤에 시작한다.** Task 1 이 확인한다.

@@ -135,7 +135,7 @@
 | 37-RC9 | 지금 폴더를 못 읽으면 까닭 없이 빈 목록을 낸다 | shared/workspace/workspace.py:1010 | 이유 적고 닫음 — 다시 돌려 보니 이미 「뿌리: 알 수 없음 — fatal: Unable to read current working directory」 를 낸다 | 닫음 |
 | 37-RC17 | 이 컴퓨터의 다른 claude 에 결과가 흔들리는 시험 | shared/tests/test_workspace.py:1187 | 고침 — 이웃 시험처럼 `fake_ps_path` 를 쓴다 | PR 2 |
 | 37-RC18 | 주석과 약속 문서 세 문장이 코드와 다르다 | shared/workspace/workspace.py:661 · 827 · workspace-convention.md:57 | 고침 — 세 문장을 맞춘다 | PR 2 |
-| 16-RC6 | 기준 커밋에 없던 SKILL.md 가 있으면 예외로 끝난다 | tools/plain-language/token_boundary.py:53 | 이유 적고 닫음 — 사용자가 2026-12-24 에 간결한 글 로드맵 E7 에서 `tools/plain-language/` 를 폴더째 지우기로 했다 | 닫음 |
+| 16-RC6 | 기준 커밋에 없던 SKILL.md 가 있으면 예외로 끝난다 | tools/plain-language/token_boundary.py:53 | 이유 적고 닫음 — 사용자가 2026-12-24 에 화면 글 로드맵 E7 에서 `tools/plain-language/` 를 폴더째 지우기로 했다 | 닫음 |
 | 16-RC8 · 35-RC6 | 쓸모가 줄어든 측정 도구와 옛 기준 | tools/plain-language/README.md:7–8 | 다른 에픽으로 — 화면 글 로드맵 E7 이 측정 도구 정리를 맡았다 | 넘김 |
 | 14-RC19 · 29-RC12 | 읽는 곳이 없는 옛 끄기 변수를 넘긴다 | tools/plugin-evals/run_evals.py:44 | 지움 — 정규식의 옛 꼴과 테스트 한 줄 | PR 2 |
 | 41-RC14 | 공급자 변수 셋이 빠졌다 | tools/plugin-evals/run_evals.py:47 | 이유 적고 닫음 — PR #349 에서 사용자가 멈추기로 했다 | 닫음 |
