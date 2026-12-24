@@ -204,7 +204,7 @@ Claude 메모리는 레포 밖에 있어 내용은 적지 않는다. 처분 목�
 - 설계문서의 마지막 절이 `## 미룸` 이면 리뷰 엔진이 그 안에 `### Deferred to plan` 표를 붙이고, `check_bundle_coverage.py` 가 칸이 다른 그 표를 미룸 표로 읽어 로드맵 전체의 상태가 「검사 불가」 가 된다. E1 설계에서 났고 절 순서를 바꿔 풀었다. 쓰는 쪽(E5)과 읽는 쪽(E7) 가운데 어디를 고칠지는 설계 때 정한다.
 - project-init 을 걷기로 한 네 곳의 지금 상태(2026-12-24). 이 PR 은 네 곳을 고치지 않았고, E3 이 시작할 때 다시 본다.
   - 화면 글 걷기 로드맵 E11: PR #517 이 2026-12-24 에 머지되며 project-init 몫을 뺐다. 화면 글 로드맵의 남은 것은 이어 열린 PR #523 뒤에 고친다.
-  - skill 크기 줄이기 로드맵 E2: PR #516(열림)이 project-init 몫을 뺀다.
+  - skill 크기 줄이기 로드맵 E2: PR #516 이 2026-12-24 에 머지되며 project-init 몫을 뺐다.
   - 워크트리 · 임시 폴더 정리 설계(`feature/conductor-resource-use`): project-init 안내 셋 · 판 올림 · 그 테스트를 이미 뺐다(그 설계의 결정 기록 B1).
   - 압축 알림 훅: PR #515 가 2026-12-24 에 머지되면서 project-init 설명서의 세 줄 수정도 main 에 들어갔다. `shared/tests/test_python_floor.sh` 의 project-init 예외 줄도 그 PR 이 더했다. E3 이 플러그인을 통째로 지울 때 함께 없어진다.
 
