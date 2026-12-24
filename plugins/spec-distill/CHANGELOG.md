@@ -1,5 +1,15 @@
 # Changelog
 
+## [13.11.1] — 2026-12-25
+
+호출 이름(slash 명령 · skill 이름)은 그대로다. 문서 리뷰가 codex 를 부르는 방식도 그대로이고, 새로 할 일은 없다.
+
+### Fixed
+- codex 설정 폴더를 `CODEX_HOME` 으로 옮긴 사용자의 로그인을 알아본다. 전에는 홈의 `.codex` 만 보아 로그인이 없다고 하고 codex 리뷰를 건너뛰었다.
+
+### Changed
+- 끄기 변수 표에서 은퇴한 `DEVBREW_QUALITY_GATES_DISABLE_WEB` 을 뺐다. 이 이름은 이제 quality-gates 의 codex 웹 검색을 끄는 데 쓰고, spec-distill 은 읽지 않는다. brief 리뷰의 웹 검색은 전처럼 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 으로 끈다.
+
 ## [13.11.0] — 2026-12-24
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 아래의 새 규칙 · 답 줄 · 새 명령은 옛 형식 로드맵에만 쓴다.
