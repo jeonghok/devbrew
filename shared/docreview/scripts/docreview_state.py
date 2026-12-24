@@ -374,8 +374,9 @@ PREAMBLE = "#__preamble__"
 # (레벨 무관) 직전까지(평면) · 해시는 우측 공백 제거 본문의 sha1 앞 12자. `begin-round` 가 원장의 문서로 라운드
 # 스냅숏을 만들 때와 `docreview_anchor.py snapshot` 이 같은 함수를 부른다.
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
-FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
-LIST_FENCE_RE = re.compile(r"^([ \t]{0,3}(?:[-*+]|\d{1,9}[.)])[ \t]{1,4})(`{3,}|~{3,})")   # 「- ```bash」 처럼 목록 줄에서 여는 블록
+FENCE_RE = re.compile(r"`{3,}(?=[^`]*$)|~{3,}")   # 여는 백틱 뒤에 백틱이 또 있으면 한 줄 코드다
+ITEM_RE = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?: +|$)")
+RULE_RE = re.compile(r"([-*])(?: *\1){2,}$")   # 「- - -」 는 목록이 아니라 가로줄이다
 
 
 def _after_frontmatter(lines) -> int:
@@ -389,22 +390,35 @@ def _after_frontmatter(lines) -> int:
 def fence_scan(lines) -> "tuple[set[int], int | None]":
     """코드 블록의 (닫힌 블록의 줄 번호 — 여닫는 줄 포함, 끝까지 닫히지 않은 블록을 연 줄 번호 또는 None). 여는 줄과
     같은 글자이고, 개수가 같거나 많고, 뒤에 다른 글이 없는 줄만 닫는다. 한 줄에서 여닫는 백틱은 블록을 열지 않는다.
-    목록 줄에서 연 블록은 그 항목의 글 자리(`base`)만큼 들여쓴 줄이 닫고, 덜 들여쓴 줄이 나오면 항목과 함께 끝난다."""
-    closed, tok, at, base = set(), "", None, 0
+    들여쓰기는 탭을 네 칸 자리로 편 칸 수이고, 줄이 든 목록 항목의 글 자리에서 잰다 — 거기서 네 칸 넘게 들어간 줄은
+    여닫지 않는다. 항목 안의 블록은 그보다 덜 들여쓴 줄이 나오면 항목과 함께 끝난다."""
+    closed, tok, at, items = set(), "", None, []   # items — 열린 목록 항목들의 글 자리(바깥부터)
     for i in range(_after_frontmatter(lines), len(lines)):
-        line, text = lines[i], lines[i].strip()
-        lead = line[:len(line) - len(line.lstrip())]
-        if at is not None and base and text and len(lead.expandtabs(4)) < base:
+        row = lines[i].expandtabs(4).rstrip(" ")
+        pos = len(row) - len(row.lstrip(" "))
+        if not row:
+            continue
+        if at is not None and items and pos < items[-1]:
             closed.update(range(at, i))
             at = None
-        if at is None:
-            m, in_list = FENCE_RE.match(line), LIST_FENCE_RE.match(line)
-            run = m.group(1) if m else in_list.group(2) if in_list else ""
-            if run and (run[0] == "~" or "`" not in line[(m or in_list).end():]):
-                tok, at, base = run, i, 0 if m else len(in_list.group(1))
-        elif text and set(text) == {tok[0]} and len(text) >= len(tok) and len(lead) <= base + 3:
-            closed.update(range(at, i + 1))
-            at = None
+        if at is not None:
+            if pos - (items[-1] if items else 0) < 4 and set(row[pos:]) == {tok[0]} and len(row) - pos >= len(tok):
+                closed.update(range(at, i + 1))
+                at = None
+            continue
+        while items and pos < items[-1]:
+            items.pop()
+        while pos - (items[-1] if items else 0) < 4:
+            m = ITEM_RE.match(row, pos)
+            if not m or RULE_RE.match(row, pos):
+                m = FENCE_RE.match(row, pos)
+                if m:
+                    tok, at = m.group(), i
+                break
+            mark = len(m.group().rstrip(" "))
+            gap = m.end() - pos - mark
+            items.append(pos + mark + (gap if 1 <= gap <= 4 else 1))
+            pos = m.end()
     return closed, at
 
 
