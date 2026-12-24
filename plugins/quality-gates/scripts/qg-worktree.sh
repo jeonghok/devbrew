@@ -421,6 +421,8 @@ case "${1:-}" in
     fi
     [[ -d "$target_real" ]] || exit 0  # idempotent
     holds_branch "$target_real" && die "브랜치를 쥔 worktree 라 지우지 않는다: $target"
+    # 들어갈 수 없는 폴더는 git 도 아래의 find 도 열지 못한다. 위에서 자기 사본인 것을 본 진짜 폴더다
+    [[ ! -O "$target_real" ]] || chmod u+rwx "$target_real" 2>/dev/null
     t_admin=$(ws_admin_name "$target_real") || t_admin=""   # 지우기 전에 관리 이름을 잡아 둔다
     # 테스트나 모듈 캐시가 남긴 읽기 전용 폴더는 그대로는 지워지지 않는다. find 는 링크를 따라가지 않으므로 이은 폴더는 건드리지 않는다
     find "$target_real" -type d -user "$(id -u)" ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null
