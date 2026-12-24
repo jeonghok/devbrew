@@ -294,7 +294,7 @@ def test_file_round_trips_hard_text(self):
 
 **Files:** Modify `SD/scripts/user_words.py` · Test 같은 파일
 
-**Interfaces — Produces:** `user_words.py drop --roadmap R --session S --epic E [--key <열쇠>]…`(열쇠가 없으면 그 에픽의 모든 말) · `user_words.py move --roadmap R --session S --from <옛 에픽> --to <열쇠>=<새 에픽>… [--rest-to <새 에픽>] [--worktree W]`
+**Interfaces — Produces:** `user_words.py drop --roadmap R --session S --epic E`(그 에픽의 모든 말. `--key` 는 쓰는 곳이 없어 마지막 리뷰에서 뺐다) · `user_words.py move --roadmap R --session S --from <옛 에픽> --to <열쇠>=<새 에픽>… [--rest-to <새 에픽>] [--worktree W]`
 
 - [ ] **Step 1: 실패하는 테스트** — `class DropMove`.
 
