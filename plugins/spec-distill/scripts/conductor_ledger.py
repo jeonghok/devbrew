@@ -63,6 +63,7 @@ import branch_tip  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
+import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
 from reclaim import (Fail, agent_lock_owner, dirty_lines, is_nested_folder_line, may_unlock, pid_alive,  # noqa: E402
                      unreachable_head_lines, worktrees)   # noqa: F401
@@ -128,32 +129,50 @@ def mdir_for_write(root, roadmap: str) -> Path:
     return path.parent
 
 
-def load(root, roadmap: str, skip: tuple = ()) -> dict:
+def _load_at(path: Path, roadmap: str, skip: tuple) -> dict:
     try:
-        return cs.load(mpath(root, roadmap), roadmap, skip)
+        return cs.load(path, roadmap, skip)
     except cs.OldPrRows as exc:
         raise Fail(3, str(exc))
     except cs.MachineError as exc:
         raise Fail(3, "기계 상태를 읽지 못했다 — 덮어쓰지 않는다: %s" % exc)
 
 
-def need_holder(root, roadmap: str, session: str) -> None:
-    owner = cs.holder(mpath(root, roadmap).parent)
+def load(root, roadmap: str, skip: tuple = ()) -> dict:
+    return _load_at(mpath(root, roadmap), roadmap, skip)
+
+
+def _need_holder_at(path: Path, session: str) -> None:
+    owner = cs.holder(path.parent)
     if owner != session:
         raise Fail(5, "읽기 전용 — 표지를 쥔 세션: %s" % (owner or "없음(먼저 claim)"))
 
 
+def need_holder(root, roadmap: str, session: str) -> None:
+    _need_holder_at(mpath(root, roadmap), session)
+
+
 def update(root, roadmap: str, session: str, change, skip: tuple = ()) -> dict:
-    """표지를 쥔 세션만 쓴다. 깨진 기계 상태는 읽기에서 멈춘다(빈 상태로 덮어쓰지 않는다)."""
+    """표지를 쥔 세션만 쓴다. 깨진 기계 상태는 읽기에서 멈춘다(빈 상태로 덮어쓰지 않는다).
+
+    표지 확인 · 읽기 · change · 쓰기는 기계 상태 폴더의 잠금(`ledger_lock`) 안이다 — 겹쳐 부른 명령이 서로의 줄을 지우지
+    않는다. change 는 받은 값만 고친다 — 그 안에서 update 를 다시 부르거나 git · 네트워크를 부르지 않는다.
+    `cs.save` 를 직접 부르는 자리(`conductor_branch.py` · `leader_seat.py`)는 이 잠금 밖이다."""
     path = mpath(root, roadmap)
-    need_holder(root, roadmap, session)
-    old_settings = cs.has_old_repo_settings(path)   # 다시 쓰면 옛 절이 사라진다 — 조용히 버리지 않는다
-    data = load(root, roadmap, skip)
-    change(data)
+    _need_holder_at(path, session)   # 쥐지 않은 쪽은 잠금을 기다리지 않는다
     try:
-        cs.save(path, roadmap, data, session)
-    except cs.MachineError as exc:
-        raise Fail(3, "기계 상태를 쓰지 못했다: %s" % exc)
+        with ledger_lock.held(path.parent):
+            _need_holder_at(path, session)   # 기다리는 사이에 표지가 넘어갔을 수 있다
+            old_settings = cs.has_old_repo_settings(path)   # 다시 쓰면 옛 절이 사라진다 — 조용히 버리지 않는다
+            data = _load_at(path, roadmap, skip)
+            change(data)
+            try:
+                cs.save(path, roadmap, data, session)
+            except cs.MachineError as exc:
+                raise Fail(3, "기계 상태를 쓰지 못했다: %s" % exc)
+    except ledger_lock.Busy:
+        raise Fail(3, "다른 명령이 기계 상태를 쓰는 중이라 %g초를 기다리고 그만뒀다 — 이 줄은 쓰지 않았다. 다시 부른다"
+                   % ledger_lock.WAIT_SECONDS)
     if old_settings:
         print("[spec-distill] " + cs.OLD_REPO_SETTINGS_DROPPED)
     return data

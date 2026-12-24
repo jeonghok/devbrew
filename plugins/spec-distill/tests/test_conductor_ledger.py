@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -156,6 +157,151 @@ class Marker(Repo):
                            "--cells", "worktree · /x · A1 · 설계 · t")
         self.assertEqual(rc, 3)
         self.assertEqual(path.read_text(encoding="utf-8"), "깨진 글\n")
+
+
+# 진짜 프로세스로 장부 명령을 부른다. argv: <scripts> <잠금을 기다리는 초 | -> <flock 을 못 쓰는 자리인가 0|1> <명령 …>
+# `ready` 를 낸 뒤 표준 입력의 한 줄을 받고 시작한다 — 여럿을 같은 때에 출발시키려는 것이다.
+LEDGER_CHILD = '''
+import sys
+sys.path.insert(0, sys.argv[1])
+import conductor_ledger as L
+if sys.argv[2] != "-":
+    import ledger_lock
+    ledger_lock.WAIT_SECONDS = float(sys.argv[2])
+if sys.argv[3] == "1":
+    import errno, fcntl
+    def unsupported(*a):
+        raise OSError(errno.ENOTSUP, "unsupported")
+    fcntl.flock = unsupported
+print("ready", file=sys.__stderr__, flush=True)
+sys.stdin.readline()
+sys.exit(L.main(sys.argv[4:]))
+'''
+LOCK_HOLDER = '''
+import fcntl, os, sys
+fd = os.open(sys.argv[1], os.O_RDONLY)
+fcntl.flock(fd, fcntl.LOCK_EX)
+print("held", flush=True)
+sys.stdin.readline()
+'''
+
+
+class LedgerLock(Repo):
+    """`update` 의 읽기 ~ 쓰기는 기계 상태 폴더의 잠금 안이다 — 겹쳐 부른 명령이 서로의 줄을 지우지 않는다."""
+
+    def setUp(self):
+        super().setUp()
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        self.path = L.mpath(self.w, RM)
+        self.mdir = self.path.parent
+
+    def start(self, *args, wait="-", no_flock=False):
+        p = subprocess.Popen([sys.executable, "-c", LEDGER_CHILD, str(SCRIPTS), wait, "1" if no_flock else "0",
+                              "--root", str(self.w), *args], env=dict(ENV, PYTHONDONTWRITEBYTECODE="1"),
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+        self.addCleanup(self.stop, p)
+        self.assertEqual(p.stderr.readline(), "ready\n")
+        return p
+
+    def stop(self, p):
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+        for f in (p.stdin, p.stdout, p.stderr):
+            if not f.closed:
+                f.close()
+
+    def finish(self, p):
+        out, err = p.communicate(timeout=60)
+        return p.returncode, out, err
+
+    def call(self, *args, **kw):
+        p = self.start(*args, **kw)
+        p.stdin.write("\n")
+        return self.finish(p)
+
+    def add_args(self, path, session=SID):
+        return ("add", "--roadmap", RM, "--session", session, "--section", "자원",
+                "--cells", "tmp · %s · A1 · 일 · t" % path)
+
+    def tmp_args(self, name):
+        return ("resource-dir", "--roadmap", RM, "--session", SID, "--kind", "tmp", "--name", name)
+
+    def hold(self):
+        """다른 프로세스가 잠금을 쥔다 — 표준 입력을 닫거나 죽이면 풀린다."""
+        p = subprocess.Popen([sys.executable, "-c", LOCK_HOLDER, str(self.mdir)], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+        self.addCleanup(self.stop, p)
+        self.assertEqual(p.stdout.readline(), "held\n")
+        return p
+
+    def rows(self):
+        return [r["경로"] for r in cs.load(self.path, RM)["자원"]]
+
+    def test_calls_started_together_keep_every_row(self):
+        seed = ["/seed/%d" % i for i in range(1500)]   # 장부가 크면 읽기 ~ 쓰기가 길어 겹침이 드러난다
+        L.update(self.w, RM, SID, lambda d: d["자원"].extend(
+            {"종류": "tmp", "경로": p, "에픽": "-", "용도": "-", "만든 때": "t"} for p in seed))
+        want = list(seed)
+        for round_ in range(3):
+            adds = ["/add/%d-%d" % (round_, i) for i in range(4)]
+            ps = [self.start(*self.add_args(path)) for path in adds]
+            ps += [self.start(*self.tmp_args("r%d-%d" % (round_, i))) for i in range(4)]
+            for p in ps:
+                p.stdin.write("\n")
+                p.stdin.flush()
+            done = [self.finish(p) for p in ps]
+            self.assertEqual([(rc, err) for rc, _out, err in done], [(0, "")] * len(ps))
+            want += adds + [out[:-1] for _rc, out, _err in done[len(adds):]]
+            self.assertEqual(sorted(self.rows()), sorted(want), "round %d" % round_)
+
+    def test_lock_held_past_the_wait(self):
+        self.hold()
+        before = self.path.read_bytes()
+        rc, out, _err = self.call(*self.add_args("/x"), wait="0.3")
+        self.assertEqual(rc, 3, out)
+        self.assertNotIn("내부 오류", out)   # 부르는 쪽이 다루는 실패(Fail)로 낸다
+        rc, out, err = self.call(*self.tmp_args("A1"), wait="0.3")
+        self.assertEqual(rc, 0, out + err)
+        self.assertTrue(Path(out[:-1]).is_dir())
+        self.assertEqual(out.count("\n"), 1, out)
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertIn("적지 못했다", err)
+        rc, out, _err = self.call(*self.add_args("/x", session=OTHER), wait="0.3")
+        self.assertEqual(rc, 5, out)   # 표지를 쥐지 않은 쪽은 잠금을 기다리지 않고 전처럼 거절된다
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_killed_holder_does_not_block(self):
+        holder = self.hold()
+        self.assertEqual(self.call(*self.add_args("/x"), wait="0.3")[0], 3)
+        holder.kill()
+        holder.wait()
+        rc, out, err = self.call(*self.add_args("/x"), wait="0.3")
+        self.assertEqual((rc, err), (0, ""), out)
+        self.assertEqual(self.rows(), ["/x"])
+
+    def test_marker_taken_while_waiting_writes_nothing(self):
+        holder = self.hold()
+        p = self.start(*self.add_args("/x"), wait="30")
+        p.stdin.write("\n")
+        p.stdin.flush()
+        time.sleep(1.5)   # 잠금을 기다리는 데까지 가게 둔다
+        cs.takeover(self.mdir, OTHER)
+        holder.stdin.close()
+        rc, out, _err = self.finish(p)
+        self.assertEqual(rc, 5, out)
+        self.assertEqual(self.rows(), [])
+
+    def test_lock_that_cannot_be_taken_is_said_and_the_write_goes_on(self):
+        rc, out, err = self.call(*self.add_args("/no-flock"), no_flock=True)
+        self.assertEqual((rc, len(err.splitlines())), (0, 1), out + err)
+        os.chmod(str(self.mdir), 0o300)   # 폴더를 읽기로 열 수 없다 — 안의 파일은 읽고 쓸 수 있다
+        try:
+            rc, out, err = self.call(*self.add_args("/no-open"))
+        finally:
+            os.chmod(str(self.mdir), 0o755)
+        self.assertEqual((rc, len(err.splitlines())), (0, 1), out + err)
+        self.assertEqual(self.rows(), ["/no-flock", "/no-open"])
 
 
 class SessionDefault(Repo):
