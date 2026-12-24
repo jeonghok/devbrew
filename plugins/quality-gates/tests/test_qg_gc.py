@@ -390,11 +390,12 @@ class CodexWindowTest(unittest.TestCase):
                 self.assertIn(word, line)
 
     def test_a_window_that_may_be_alive_is_tried_once(self):
-        # 끝나지 않는 창은 하나에 30초가 든다. hc 가 없을 때도 같은 사유다
+        # 끝나지 않는 창은 하나에 10초쯤 든다. hc 가 없으면 어느 폴더의 것도 닫을 수 없다
         folders = [self.session("stucksess00%d" % i, "0a1b2c3%d" % i)[0] for i in range(2)]
         (self.hc_dir / "bin/hc").unlink()
         told = self.gc()
         self.assertEqual(told.count("codex-review-0a1b2c3"), 1, told)
+        self.assertEqual((told.count("hc_missing"), told.count("herdr-core 의 hc 명령이 없다"), len(told.splitlines())), (1, 1, 2), told)
         for folder in folders:
             self.assertIn(folder.name, told)
             self.assertTrue(list(folder.glob("codex/run-*.json")))

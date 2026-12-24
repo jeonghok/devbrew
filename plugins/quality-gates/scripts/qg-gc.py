@@ -88,20 +88,18 @@ class _CodexCloser:
         if codex.is_symlink() or not any(codex.glob("run-*.json")):
             return True
         kept = f"[quality-gates] 만료된 세션 폴더 {folder.name!r} 을 지우지 않았다 — "
-        if self.stuck:   # 끝나지 않는 창은 하나에 30초가 든다
-            print(kept + "앞 폴더의 codex 창이 끝나지 않아 이 폴더의 codex 는 닫아 보지 않았다", file=sys.stderr)
+        if self.stuck:   # 끝나지 않는 창은 하나에 10초쯤 들고, hc 가 없으면 어느 창도 닫을 수 없다
+            print(kept + "앞 폴더의 codex 창이 끝났는지 확인하지 못해 이 폴더의 codex 는 닫아 보지 않았다", file=sys.stderr)
             return False
         before = os.lstat(folder).st_mtime_ns
         # 복사본은 그것을 만든 레포 안에서만 지워진다 — 지금 폴더가 그 레포의 맨 위다(ROOT 가 상대 경로다)
-        done = subprocess.run([sys.executable, str(SCRIPTS / "codex_review.py"), "close", "--now", "--run-dir", str(codex)],
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        done = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "codex_review.py"), "close", "--now", "--run-dir", str(codex)],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if done.returncode != 0:
-            # 판결의 사유와 창 이름만 옮긴다. 폴더와 상태 파일은 레포가 심었을 수 있고, 이 줄은 Claude 가 읽는다
-            verdict = re.findall(rb"^codex-review: ([A-Z]+ [a-z_]+)$", done.stdout, re.M)
-            reason = verdict[-1].decode("ascii") if verdict else f"판결 없이 끝났다(rc={done.returncode})"
-            windows = sorted(set(re.findall(rb"codex-review-[0-9a-f]{8}", done.stderr)))
-            self.stuck = reason == "FAILED window_alive"
-            print(" · ".join([f"{kept}codex 를 닫지 못했다: {reason}"] + [w.decode("ascii") for w in windows]), file=sys.stderr)
+            # 표준 출력만 옮긴다 — 표준 오류에는 레포가 심었을 수 있는 글이 섞이고, 이 줄은 Claude 가 읽는다
+            told = done.stdout.decode("utf-8", "replace").splitlines() or [f"판결 없이 끝났다(rc={done.returncode})"]
+            self.stuck = told[-1].endswith((" window_alive", " hc_missing"))
+            print(f"{kept}codex 를 닫지 못했다: " + " · ".join(told), file=sys.stderr)
             return False
         # 닫는 동안 그 세션이 다시 시작했으면 지우지 않는다. 닫기는 codex/ 안에만 쓴다
         return os.lstat(folder).st_mtime_ns == before
