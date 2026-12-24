@@ -20,7 +20,7 @@
 | `root [--on <서버>]` | 뿌리를 절대경로로 낸다. |
 | `set-root <경로> [--on <서버>]` | 뿌리 키 하나만 쓴다. 폴더가 없으면 만든다. 쓴 명령을 한 줄로 낸다. |
 | `repo-path <이름> [--origin <주소>] [--on <서버>]` | `<뿌리>/<이름>` 을 낸다. 폴더가 없어도 경로만 낸다. 그 자리에 폴더가 아닌 것이 있으면 거부한다. 폴더가 있고 `--origin` 을 주었는데 그 폴더가 레포의 맨 위가 아니거나 · origin 이 없거나 · `--origin` 과 다르면 건드리지 않고 거부한다. |
-| `own --worktree <경로> [--session <id>] [--epic <로드맵/에픽>] [--purpose <글>]` | 레포 공용 git config 에 `devbrew.worktree.<관리 이름>.{session,epic,purpose,created}` 를 쓴다. 경로는 적지 않는다. `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID` 를 쓰고, 그것도 없으면 session 칸을 쓰지 않는다. 빈 `--epic` · `--purpose` 도 쓰지 않는다. |
+| `own --worktree <경로> [--session <id>] [--epic <로드맵/에픽>] [--purpose <글>] [--pid <번호>] [--tmp <절대경로>]` | 레포 공용 git config 에 `devbrew.worktree.<관리 이름>.*` 로 주인 기록을 쓴다(칸은 「주인 기록」 절). worktree 의 경로는 적지 않는다. `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID`, `--pid` 가 없으면 `CLAUDE_PID` 를 쓴다. 값이 없거나 빈 칸은 쓰지 않는다. |
 | `disown --worktree <경로> [--repo <레포>]` | 그 worktree 의 주인 키를 지운다. 지울 키가 없으면 rc 0. |
 | `disown --name <관리 이름> --repo <레포>` | 지우기 전에 잡아 둔 관리 이름의 주인 키만 짐작 없이 지운다. 지울 키가 없으면 rc 0. |
 | `list [--json] [--brief] [--repo <경로>]…` | 뿌리 바로 아래 레포(한 층)와 `--repo` 로 준 레포의 worktree 목록. 읽기만 한다. |
@@ -43,6 +43,22 @@
   - 레포는 `--repo` 로만 받는다. 없으면 rc 2.
   - `--worktree` 와 함께 주거나 이름이 폴더 한 마디가 아니면(`/` · `.` · `..` · 공백 · 제어 문자) rc 2.
 - 다른 서버에 만든 worktree 에는 `own` 을 부르지 않는다. 그 기록은 그 서버의 자원 줄(`<서버>:<경로>`)이다. 목록은 이 기계의 것만 보인다.
+
+## 주인 기록
+
+`devbrew.worktree.<관리 이름>` 의 칸이다.
+
+| 칸 | 값 | 없으면 |
+|---|---|---|
+| `session` | 만든 Claude 세션의 id | 어느 세션인지 모른다 |
+| `epic` | `<로드맵>/<에픽>` | 에픽에 묶이지 않았거나 적지 않았다 |
+| `purpose` | 쓰임 | 적지 않았다 |
+| `created` | 기록을 쓴 시각(UTC, `YYYY-MM-DDTHH:MM:SSZ`) | 이 worktree 보다 오래된 기록인지 가리지 못한다 |
+| `pid` | 만든 세션의 프로세스 번호(숫자) | 그 세션이 끝났는지 모른다. 지우는 쪽은 남긴다 |
+| `tmp` | 짝이 되는 임시 폴더의 절대경로 | 짝을 모른다. 지우는 쪽은 남긴다 |
+
+- `pid` · `tmp` 가 없는 옛 기록도 그대로 읽는다.
+- `own` 은 `pid` 로 쓸 값이 숫자가 아니면 그 칸을 쓰지 않는다.
 
 ## 종료 코드
 
@@ -89,7 +105,7 @@
 | `path` | 레포의 메인 체크아웃 |
 | `error` | 못 읽은 레포면 `알 수 없음 — <사유>`, 아니면 `null` |
 | `worktrees` | worktree 목록. `error` 가 있으면 `null` |
-| `orphan_owner_keys` | worktree 가 없는데 남은 주인 키 `[{name, session, epic, purpose, created}]` (사라진 것의 기록). 못 읽으면 `null` |
+| `orphan_owner_keys` | worktree 가 없는데 남은 주인 키 `[{name, session, epic, purpose, created, pid, tmp}]` (사라진 것의 기록). 못 읽으면 `null` |
 | `orphan_owner_keys_reason` | 모든 레포에 있다. 못 읽었을 때만 사유가 있고 아니면 `null` |
 
 ### worktree
@@ -103,7 +119,7 @@
 | `sessions` | `state`: `seen`(`seen` 에 `{source, id}` 목록) · `none_visible` · `unknown`. `unknown` 이면 `seen` 은 빈 목록이고 `reason` 이 있다. `seen[].source` 는 `"hc"` 또는 `"process"`(단수)이며, 최상위 `sources` 의 키 `hc` · `processes` 와 글자가 다르다 |
 | `dirty` | 안 커밋한 변경. `value`(참 · 거짓) · `reason`. 못 읽으면 `value` 가 `null` |
 | `merged` | 브랜치가 기본 브랜치의 조상인가. `value` · `reason`. detached 나 기본 브랜치를 못 정하면 `value` 가 `null` + 사유 |
-| `owner` | `state`: `known` · `none` · `unknown` · `stale`. `session` · `epic` · `purpose` · `created` · `reason`. `unknown` 이면 그 네 칸이 `null` 이고 `reason` 이 `알 수 없음 — <사유>` |
+| `owner` | `state`: `known` · `none` · `unknown` · `stale`. `session` · `epic` · `purpose` · `created` · `pid` · `tmp` · `reason`. `unknown` 이면 그 여섯 칸이 `null` 이고 `reason` 이 `알 수 없음 — <사유>` |
 
 - `owner.state`
   - `none`: 기록이 없다(메인 체크아웃은 늘 이쪽이고 `reason` 에 그 말이 있다).

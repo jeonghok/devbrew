@@ -523,6 +523,16 @@ class OwnTests(IsolatedGit):
             out[key] = value
         return out
 
+    def module(self):
+        """명령줄이 없는 함수를 부를 때 — 모듈을 격리된 git 설정 환경에서 import 한다."""
+        sys.path.insert(0, os.path.dirname(MODULE))
+        self.addCleanup(sys.path.remove, os.path.dirname(MODULE))
+        import workspace  # noqa: E402 — 모듈 import 에 부작용이 없어야 한다
+        old = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
+        os.environ.update(self.env())
+        return workspace
+
     def test_own_writes_shared_config_without_path(self):
         w1 = self.add_wt(self.t / "wts" / "w1")
         rc, _, err = self.cli("own", "--worktree", str(w1), "--session", "s-1", "--purpose", "qg-base")
@@ -554,6 +564,57 @@ class OwnTests(IsolatedGit):
         self.assertEqual(rc, 0, err)
         self.assertEqual(self.owner_keys().get("devbrew.worktree.w2.session"), "explicit")
 
+    def owner_cell(self, wt):
+        """`list --json` 이 낸 그 worktree 의 주인 칸."""
+        rc, out, err = self.cli("list", "--json", "--brief", "--repo", str(self.repo))
+        self.assertEqual(rc, 0, err)
+        cells = [w["owner"] for r in json.loads(out)["repos"] for w in r["worktrees"] if w["path"] == str(wt)]
+        self.assertEqual(len(cells), 1, out)
+        return cells[0]
+
+    def test_own_records_pid_from_env(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, _, err = self.cli("own", "--worktree", str(w1), env_extra={"CLAUDE_PID": "4242"})
+        self.assertEqual(rc, 0, err)
+        cell = self.owner_cell(w1)
+        self.assertEqual(cell["pid"], "4242")
+        self.assertIsNone(cell["tmp"])
+
+    def test_own_records_tmp_with_spaces(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, _, err = self.cli("own", "--worktree", str(w1), "--tmp", "/x/가 나/t")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.owner_cell(w1)["tmp"], "/x/가 나/t")
+
+    def test_own_without_pid_leaves_it_empty(self):
+        for name, extra in (("w1", None), ("w2", {"CLAUDE_PID": "abc"})):
+            with self.subTest(env=extra):
+                wt = self.add_wt(self.t / name)
+                rc, _, err = self.cli("own", "--worktree", str(wt), env_extra=extra)
+                self.assertEqual(rc, 0, err)
+                self.assertIsNone(self.owner_cell(wt)["pid"])
+
+    def test_set_owner_field_changes_only_that_field(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, _, err = self.cli("own", "--worktree", str(w1), "--session", "s", "--epic", "r/E1",
+                              "--purpose", "p", "--pid", "111", "--tmp", "/x/t")
+        self.assertEqual(rc, 0, err)
+        before = self.owner_cell(w1)
+        rc, why = self.module().set_owner_field(str(w1), "pid", "222")
+        self.assertEqual(rc, 0, why)
+        after = self.owner_cell(w1)
+        self.assertEqual(after.pop("pid"), "222")
+        self.assertEqual(before.pop("pid"), "111")
+        self.assertEqual(after, before)
+        self.assertEqual((after["session"], after["epic"], after["purpose"], after["tmp"]), ("s", "r/E1", "p", "/x/t"))
+        self.assertTrue(after["created"])
+
+    def test_set_owner_field_without_record_writes_nothing(self):
+        w1 = self.add_wt(self.t / "w1")
+        rc, why = self.module().set_owner_field(str(w1), "pid", "222")
+        self.assertEqual(rc, 1, why)
+        self.assertEqual(self.owner_keys(), {})
+
     def test_own_relative_dot(self):
         w1 = self.add_wt(self.t / "w1")
         rc, _, err = self.cli("own", "--worktree", ".", "--purpose", "dot", cwd=w1)
@@ -568,13 +629,7 @@ class OwnTests(IsolatedGit):
         keys = self.owner_keys()
         self.assertEqual(keys.get("devbrew.worktree.Foo.bar.epic"), "r1/E2")
         self.assertEqual(keys.get("devbrew.worktree.Foo.bar.session"), "s")
-        sys.path.insert(0, os.path.dirname(MODULE))
-        self.addCleanup(sys.path.remove, os.path.dirname(MODULE))
-        import workspace  # noqa: E402 — 모듈 import 에 부작용이 없어야 한다
-        old = dict(os.environ)
-        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
-        os.environ.update(self.env())
-        self.assertEqual(workspace.admin_name(str(wt)), "Foo.bar")
+        self.assertEqual(self.module().admin_name(str(wt)), "Foo.bar")
         # 지우기도 같은 키로 맞는다
         rc, _, err = self.cli("disown", "--worktree", str(wt))
         self.assertEqual(rc, 0, err)
