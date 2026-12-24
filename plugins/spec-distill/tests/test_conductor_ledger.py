@@ -180,14 +180,13 @@ class Together(TLS.TeamRepo):
     def paths(self):
         return sorted(r["경로"] for r in self.load()["자원"])
 
-    def write_first(self, start, wait, *trust):
+    def write_first(self, start, wait):
         """앞 명령이 읽은 뒤 저장하기 전에 `start` 로 뒤 명령을 띄운다. `wait(None 또는 초)` 는 그것이 끝나기를 기다린다."""
         with cs.locked(self.path.parent):
             data = self.load()
             start()
             wait(1)   # 잠금을 보지 않는 명령이면 이 사이에 쓴다
             data["자원"].append(L.split_cells("자원", self.ROW % "/first"))
-            data[cs.TRUST] += trust
             cs.save(self.path, self.rm, data, TLS.SID)
         wait(None)
 
@@ -224,8 +223,16 @@ class Together(TLS.TeamRepo):
         """재는 동안 다른 명령이 `확인한 끝` 에 더한 줄은 잰 적이 없으므로 줄이지 않는다."""
         LS.CB.record_own(str(self.w), self.rm, TLS.SID, ["a" * 40])   # 이 줄 때문에 줄일 것이 있다
         row = {"끝": "b" * 40, "까닭": cs.TRUST_WHY[1], "때": "2026-12-25 03:00 +0900", "세션": TLS.SID}
-        settle = threading.Thread(target=LS.settle, args=(str(self.w), self.rm, TLS.SID, self.tip()))
-        self.write_first(settle.start, settle.join, row)
+        measure = LS.TS.split_edits
+
+        def then_write(*args):   # settle 이 절을 읽은 뒤에만 불린다
+            data = self.load()
+            if row not in data[cs.TRUST]:
+                data[cs.TRUST].append(row)
+                cs.save(self.path, self.rm, data, TLS.SID)
+            return measure(*args)
+        with mock.patch.object(LS.TS, "split_edits", then_write):
+            LS.settle(str(self.w), self.rm, TLS.SID, self.tip())
         self.assertIn(row, self.load()[cs.TRUST])
 
     def test_lock_not_taken_in_time(self):
