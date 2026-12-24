@@ -90,8 +90,8 @@ quality-gates/
 │   ├── resolve-baseline.sh                   # 공유 baseline resolution (base/base_ref/merge_base/degraded/degraded_reason/same_as_head/ahead)
 │   ├── scope_tuple.py                        # 스코프 튜플 파서 · status → 사유 · scope: 블록
 │   ├── topic-head.sh                         # ① 토픽 해소 — 선언 → 봉인 → 경계 · 끝점 → 합친 트리 튜플
-│   ├── seal-worktree.sh                      # `seal <session-id>` — HEAD 트리를 `.git` 안 임시 인덱스로 봉인, 봉인 커밋 SHA 출력
-│   ├── qg-worktree.sh                        # `create-baseline`/`create-head`/`remove` — 기준선·봉인 HEAD 두 축의 워크트리 생성(`create-head`는 봉인을 다시 떠 대조) · `create-codex` — codex 가 일할 버릴 복사본 · `memo-init`/`memo-drop` — 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 리포 밖 실행 안 메모
+│   ├── seal-worktree.sh                      # symlink → ../../../shared/worktree/seal-worktree.sh — `seal <session-id>` — HEAD 트리를 `.git` 안 임시 인덱스로 봉인, 봉인 커밋 SHA 출력
+│   ├── qg-worktree.sh                        # symlink → ../../../shared/worktree/qg-worktree.sh — `create-baseline`/`create-head`/`remove` — 기준선·봉인 HEAD 두 축의 워크트리 생성(`create-head`는 봉인을 다시 떠 대조) · `create-codex` — codex 가 일할 버릴 복사본 · `memo-init`/`memo-drop` — 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 리포 밖 실행 안 메모
 │   ├── run-test-selection.sh                 # 차등 — 러너 어댑터 10종 detect/assign/run/unrun/pending · 꼬리 줄 달린 행 파일 (어댑터 표의 유일 소유자, 오케스트레이터가 직접 호출)
 │   ├── diff-test-results.py                  # 차등 — 배정 파일 + 두 축 행 파일 → 귀속 8종 + 판정 입력 한 파일 (verdict.py 가 그대로 읽음)
 │   ├── detect_codex.sh                       # symlink → ../../../shared/codex/detect_codex.sh — Codex CLI probe (killswitch-conf/kill-switch/sandbox/install/auth)
