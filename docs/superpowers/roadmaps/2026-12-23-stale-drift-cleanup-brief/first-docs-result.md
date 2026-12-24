@@ -53,10 +53,10 @@
 | 17-RC12 | CLAUDE.md 에 옛 문구가 없다는 단언들과 없는 `docs/handoff/**` 가 남음 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:90 · 105–108 · 147 와 머리 | 지움 — 부재 단언과 죽은 경로를 지움(PR 에서 표로 승인). 파일은 나누지 않음 | #524 · #527 뒤 |
 | 31-RC14 | 사라진 철학 문서에 걸린 이슈 #266 항목들 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 이유 적고 닫음 — 대상이 없음 | 닫음 |
 | 24-RC18 | 빈 면제 목록에 딸린 단언이 늘 통과함 | shared/tests/test_charter_citations.sh:102–107 · 152–154 · 170–180 | 지움 — 목록과 딸린 단언을 지움(표로 승인) | #524 · #527 뒤 |
-| 24-RC19 | 옛 낱말 금지 검사가 다른 단언과 겹치고, `mk_desc` 는 비교에 쓰이지 않음 | shared/tests/test_charter_citations.sh:236–264 | 지움 — 겹치는 CLAUDE.md 몫과 `mk_desc` 를 지움(표로 승인). 소개 문구 몫은 겹치는지 지울 때 다시 봄 | #524 · #527 뒤 |
+| 24-RC19 | 옛 낱말 금지 검사가 다른 단언과 겹치고, `mk_desc` 는 비교에 쓰이지 않음 | shared/tests/test_charter_citations.sh:236–264 | 지움 — 비교에 쓰지 않는 `mk_desc` 와 딸린 단언을 지움(표로 승인). 낱말 검사는 남김: 「2-gate」 꼴을 CLAUDE.md 에서 찾는 테스트가 이것뿐임 | #524 · #527 뒤 |
 | 01-RC14 | 경로가 실제로 있는지 보는 검사의 대상이 CLAUDE.md 하나뿐임 | shared/tests/test_charter_citations.sh | 이유 적고 닫음 — 새 검사를 만들지 않는다는 규칙에 걸림 | 닫음 |
 | 01-RC9 | qg 소개 문구를 바꾸려면 세 자리를 함께 바꿔야 함 | shared/tests/test_charter_citations.sh(`QG_DESC`) | 이유 적고 닫음 — E2 는 그 문구를 바꾸지 않음 | 닫음 |
 | 35-RC11 | description 이 없는 플러그인을 실패로 봄(가이드는 필수 키가 name 하나라고 함) | shared/tests/test_plugin_description_parity.sh:48 | 이유 적고 닫음 — 마켓플레이스 소개가 필요한 이 레포에서는 맞는 검사이고, 해당하는 플러그인도 없음 | 닫음 |
 | 새-1 | 커밋 종류와 판 올림의 짝을 Conventional Commits 「§1」 이 정한다고 적음. 그 짝은 요약과 FAQ 에 있음 | docs/git-workflow/commit-conventions.md:53 | 고침 — 「§1」 을 뺌 | #525 뒤 |
-| 새-2 | CHANGELOG 를 v1.0.0 부터 필수라고 함. #525 의 머지 명령은 판과 상관없이 새 절이 없으면 멈춤 | docs/plugin-authoring.md:14 | 고침 — 「`version` 을 적으면 필수」 로 | #525 뒤 |
-| 새-3 | `# guards:` 선언이 없어, 지키는 문서만 바뀌면 차등 테스트가 고르지 못함(조사 RC23 의 이 에픽 몫) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 고침 — 읽는 문서를 선언에 적음 | #525 뒤 |
+| 새-2 | CHANGELOG 를 v1.0.0 부터 필수라고 함. #525 의 머지 명령은 판과 상관없이 새 절이 없으면 멈춤 | docs/plugin-authoring.md:14 | 고침 — 1.0.0 기준은 두고, 낮은 판도 판을 올려 머지하려면 새 절이 있어야 한다고 덧붙임 | #525 뒤 |
+| 새-3 | `# guards:` 선언이 없어, 지키는 문서만 바뀌면 차등 테스트가 고르지 못함(조사 RC23 의 이 에픽 몫) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 고침 — 읽는 문서와 `plugins/**` 를 선언에 적음 | #525 뒤 |

@@ -61,7 +61,7 @@ next_phase: superpowers:writing-plans
 | `docs/git-workflow/commit-conventions.md` | 설명은 한국어로 쓰고 마침표를 찍지 않는다. 제목 50자 상한과 그 이유를 뺀다. 예시를 한국어로 바꾼다. scope 는 실제 쓰는 이름(플러그인 · 문서 종류)으로 설명한다. 명세의 틀린 절 번호를 뺀다 |
 | `docs/git-workflow/pr-process.md` | 제목 꼴을 `<type>(<scope>): <설명>` 으로 하고 제목과 본문을 한국어로 쓴다고 적는다. 합치는 방법은 merge commit 하나만 남긴다. CI 통과와 linear history 를 권하는 줄을 뺀다. 테스트를 바꾼 PR 은 `docs/testing.md` 가 요구하는 표를 싣는다고 한 줄 더한다 |
 | `docs/git-workflow/branch-strategy.md` | `main` 에서 멈췄을 때 worktree 를 만드는 길을 적는다. 이 문서에 없는 force-push 금지 문장을 가리키던 줄을 그 자리에서 말하게 고친다 |
-| `docs/plugin-authoring.md` | 원칙 번호를 말로 푼다(아래 표). 문서 재비판 agent 를 띄우는 자리에서 intent-sync 를 뺀다. CHANGELOG 는 `version` 을 적으면 필수라고 고친다. 「모든 실패에 대비하지 않는다」 항목 끝에 규칙 하나를 더한다(아래) |
+| `docs/plugin-authoring.md` | 원칙 번호를 말로 푼다(아래 표). 문서 재비판 agent 를 띄우는 자리에서 intent-sync 를 뺀다. CHANGELOG 가 1.0.0 부터 필수라는 기준은 두고, 그보다 낮은 판도 판을 올려 머지할 때는 머지 명령이 CHANGELOG 의 새 절을 요구한다고 덧붙인다. 「모든 실패에 대비하지 않는다」 항목 끝에 규칙 하나를 더한다(아래) |
 | `docs/testing.md` | 원칙 번호 하나를 뗀다. 전체 테스트를 처음 말하는 곳에 명령을 적는다 |
 | `shared/README.md` | 틀린 개수를 빼고, `test-selection/` 을 쓰는 플러그인 둘을 적는다. 두 락이 전체 테스트에서도 돈다고 고친다. 링크가 내용으로 바뀌는 것은 git 으로 받은 마켓플레이스의 이야기라고 밝힌다 |
 | `.gitignore` | `lib/` · `reference/` 를 레포 뿌리에만 건다. 그래서 필요 없어진 예외 줄을 지운다. `/.claude/agents/` 를 되살리던 묶음은 그 폴더가 없으니 지운다 |
@@ -89,14 +89,16 @@ next_phase: superpowers:writing-plans
 ### 테스트
 
 - `test_governance_no_capability_caps.sh` 는 spec-distill README 의 「Law 1」 줄에서만 사실 문장을 찾는다. README 전체에서 찾게 바꾼다. 확인하는 문장은 같고 자리만 넓어진다.
-- 같은 테스트에 `# guards:` 선언이 없다. 지키는 문서만 바뀌면 차등 테스트가 이 테스트를 고르지 못하므로, 실제로 읽는 문서를 선언에 적는다.
+- 같은 테스트에 `# guards:` 선언이 없다. 지키는 문서만 바뀌면 차등 테스트가 이 테스트를 고르지 못한다. 선언은 `# guards: CLAUDE.md docs/plugin-authoring.md docs/git-workflow/commit-conventions.md shared/README.md plugins/**` 다. 이 테스트가 플러그인의 마크다운을 거의 모두 읽고 진입 검사 링크와 python 사본의 수도 세므로 플러그인은 폴더째 적는다.
 - 지우는 단언은 세 묶음이다. 커밋하기 전에 표로 보이고 사용자 승인을 받는다.
 
 | 묶음 | 지우는 까닭 |
 |---|---|
 | `test_governance_no_capability_caps.sh` 의 「`CLAUDE.md` 에 옛 문구가 없다」 단언들과 없는 폴더 경로 | 규칙을 바꾸던 때의 확인이고, 그 문구를 다시 넣을 일이 없다 |
 | `test_charter_citations.sh` 의 빈 면제 목록과 딸린 단언 | 목록이 비어 늘 통과한다 |
-| 같은 파일의 옛 낱말 검사 가운데 `CLAUDE.md` 몫과 쓰지 않는 값 `mk_desc` | 다른 단언과 겹친다. 소개 문구 몫은 지우기 직전에 겹치는지 다시 보고, 겹치지 않으면 남긴다 |
+| 같은 파일에서 `marketplace.json` 의 소개 문구를 `mk_desc` 로 읽는 줄과 항목 수 단언 | 읽은 값을 비교에 쓰지 않는다. 두 파일의 소개 문구가 같은지는 `test_plugin_description_parity.sh` 가 본다 |
+
+같은 파일의 옛 낱말 검사는 남긴다. `runtime-verifier` 는 사라진 이름 검사와 겹치지만, 「2-gate · 두 게이트」 꼴을 `CLAUDE.md` 에서 찾는 테스트는 이것뿐이다.
 
 사라지는 확인은 `docs/removed-tests.md` 에 한 줄씩 적는다.
 
@@ -116,8 +118,25 @@ next_phase: superpowers:writing-plans
 | 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 |
 |---|---|---|---|
 | `test_governance_no_capability_caps.sh` | AC8 | README 의 번호를 말로 바꿔도 통과 · 사실 문장을 지우면 실패 | 사본에서 두 가지로 바꿔 돌린다 |
-| 고친 문서를 읽는 테스트 열둘 | AC1–AC7 이 다른 규칙을 깨지 않았는지 | 글자로 지키는 규칙 · 못 잡음: 글의 뜻 | 재확인 보고가 이름을 댄 것을 그대로 돌린다 |
+| 고친 문서를 읽는 테스트 열둘 | AC1–AC7 이 다른 규칙을 깨지 않았는지 | 글자로 지키는 규칙 · 못 잡음: 글의 뜻 | 아래 목록을 그대로 돌린다 |
 | `git check-ignore` | AC7 | 플러그인 안의 두 폴더 · 뿌리의 두 폴더 · `.claude/` | 손으로 한 번 |
+
+고친 문서를 읽는 테스트 열둘이다.
+
+- `plugins/quality-gates/tests/test_governance_no_capability_caps.sh`
+- `plugins/quality-gates/tests/test_law2_prose.sh`
+- `plugins/quality-gates/tests/test_publish_surface_removed.sh`
+- `plugins/project-init/tests/test_branch_strategy_rebase_clause.sh`
+- `plugins/project-init/tests/test_post_tool_use.py`
+- `plugins/spec-distill/tests/test_review_hook_removed.py`
+- `shared/tests/test_charter_citations.sh`
+- `shared/tests/test_copy_of_contract.sh`
+- `shared/tests/test_cost_disclosure.sh`
+- `shared/tests/test_invocation_surface.sh`
+- `shared/tests/test_model_tier_sites.sh`
+- `shared/tests/test_switch_tables.sh`
+
+`# guards:` 선언을 더하므로 `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` 도 돌린다.
 
 새 테스트 파일은 만들지 않는다. 문서의 사실은 리뷰에서 실제 파일과 견준다.
 
@@ -138,6 +157,7 @@ next_phase: superpowers:writing-plans
 - **넘기는 것**
   - E3 — project-init 을 말하는 줄 전부: README 의 표와 Python 절, 저술 가이드의 본보기, PR 절차의 「이 플러그인의 hook」 문단, `shared/README.md` 의 「세 플러그인」 과 그 수를 확인하는 단언.
   - E4 · E6 — 번호에 기대지 않는 README 문장 확인. 두 에픽이 플러그인 README 의 번호를 걷을 수 있다.
+  - E5 — `shared/tests/assert.sh` 의 머리가 `.gitignore` 의 `lib/` 규칙과 예외 줄을 줄 번호로 든다. 이 PR 이 그 규칙을 바꾸면 틀린 말이 된다. E5 의 둘째 PR 이 같은 머리를 고치므로(23-RC15) 거기서 함께 고친다. 그 PR 이 먼저 머지되면 이 PR 이 고친다.
   - E9 — 처분표.
 - **같은 상태를 읽는 곳** — 저술 가이드와 `docs/testing.md` 는 플러그인을 고치는 모든 세션이 읽는다. 커밋 규칙은 project-init 훅의 안내가 가리킨다.
 - **되돌아오는 길** — 고치기 직전 확인에서 표와 다르면 표를 고친다. 다른 에픽이 맡은 파일을 고쳐야 하면 리더에게 알린다.
@@ -149,7 +169,7 @@ next_phase: superpowers:writing-plans
 - **AC3** — PR 절차가 합치는 방법으로 merge commit 만 들고, 이 레포에 없는 CI 와 linear history 를 권하지 않는다. #525 가 적은 머지 순서는 그대로다. 테스트를 바꾼 PR 이 싣는 표를 `docs/testing.md` 로 가리킨다.
 - **AC4** — 브랜치 문서가 `main` 에서 멈췄을 때 브랜치를 만들거나 worktree 를 만들라고 한다. rebase 금지 문장은 그대로다.
 - **AC5** — `docs/plugin-authoring.md`(project-init 본보기 줄 제외) · `docs/testing.md` · `shared/README.md` · `.gitignore` 에 원칙 번호가 없다. 「Principles Instantiated」 절 요구와 `tools:` 로 권한을 막는다는 설명은 남아 있다.
-- **AC6** — 저술 가이드에 「재현된 구멍과 잘못된 거절은 고친다」 규칙이 「모든 실패에 대비하지 않는다」 항목 안에 있다. `version` 을 적으면 CHANGELOG 가 필수라고 한다. `shared/README.md` 가 말하는 소비자와 도는 때가 실제와 같다.
+- **AC6** — 저술 가이드에 「재현된 구멍과 잘못된 거절은 고친다」 규칙이 「모든 실패에 대비하지 않는다」 항목 안에 있다. CHANGELOG 가 1.0.0 부터 필수라는 기준은 그대로이고, 낮은 판도 판을 올려 머지할 때는 새 절이 있어야 한다고 한다. `shared/README.md` 가 말하는 소비자와 도는 때가 실제와 같다.
 - **AC7** — 플러그인과 문서 안에 만든 `lib/` · `reference/` 의 파일을 git 이 무시하지 않는다. 뿌리의 두 폴더와 `.claude/` 아래 실행 기록은 지금처럼 무시한다.
 - **AC8** — spec-distill README 의 원칙 번호를 말로 바꿔도 `test_governance_no_capability_caps.sh` 가 통과하고, 그 사실 문장을 지우면 실패한다. 이 테스트의 `# guards:` 선언이 그 테스트가 읽는 문서를 든다.
 - **AC9** — 지운 단언은 커밋 전에 사용자가 표로 승인한 것뿐이다. 사라진 확인은 `docs/removed-tests.md` 에 있다. 그 파일의 머리가 읽는 법을 말하고, `pre_write_stop_action` · `pre_write_stop_resume` 이 사라진 기록이 있다.
@@ -229,3 +249,4 @@ next_phase: superpowers:writing-plans
 - 2026-12-24 · 사용자 · 있는 문장을 제자리에서 고친다. 문서를 새로 쓰거나 자동 검사를 더하지 않는다(「그래」).
 - 2026-12-24 · 작성자 제안 · 커밋 제목의 50자 상한을 뺀다. 짧은 설계에서 알렸고 다른 말이 없었다.
 - 2026-12-24 · 작성자 제안 · `.gitignore` 의 `.omx` · `.understand-anything/` 줄은 둔다. 재확인 보고는 지우자고 했다.
+- D1.1 · r1 · adopt · 762cb484#r1.1 · "고친다 — 1.0.0 기준 유지 (Recommended)" — CHANGELOG 를 `version` 만 적으면 필수로 넓히는 것은 규칙을 바꾸는 일인데, 결정 기록에 없고 이 규칙을 재는 테스트는 1.0.0 미만이면 없어도 된다고 계속 말한다.
