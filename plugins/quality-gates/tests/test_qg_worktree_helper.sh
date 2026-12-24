@@ -365,6 +365,24 @@ done
 (cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 ../../x >/dev/null 2>&1); assert_eq "$?" "2" "실행 id 꼴이 아니면 만들기 rc 2"
 rm -rf "$REPO" "$OUT"
 
+echo "[post_checkout_hook_failure_leaves_no_copy]"
+# git 은 파일을 다 쓴 뒤 post-checkout 훅을 돌리고, 훅이 실패하면 rc 만 실패로 내고 worktree 는 남긴다
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+before=$(cat "$REPO/.git/config")
+mkdir -p "$REPO/.git/hooks"
+printf '#!/bin/sh\n: > "%s/hook-ran"\nexit 1\n' "$REPO" > "$REPO/.git/hooks/post-checkout"; chmod +x "$REPO/.git/hooks/post-checkout"
+for sub in create-codex create-baseline; do
+  rm -f "$REPO/hook-ran"
+  if [ "$sub" = create-codex ]; then set -- "$sha" hookfail1234 0a1b2c3d; else set -- "$sha" hookfail1234; fi
+  out=$(cd "$REPO" && "$WT" "$sub" "$@" 2>/dev/null); rc=$?
+  [ -e "$REPO/hook-ran" ] && ok "$sub: 훅이 돌았다" || no "$sub: 훅이 돌지 않았다 — 아래가 공허하다"
+  assert_eq "$rc:$out" "2:" "$sub: 훅이 실패하면 rc 2 이고 표준 출력은 비었다"
+  assert_eq "$(ls -A "$REPO/.claude/worktrees")" "" "$sub: 폴더가 남지 않는다"
+  assert_eq "$(git -C "$REPO" worktree list --porcelain | grep -c '^worktree ')" "1" "$sub: 등록이 남지 않는다"
+done
+assert_eq "$(cat "$REPO/.git/config")" "$before" "훅이 실패해도 .git/config 가 처음과 같다"
+rm -rf "$REPO"
+
 # --- 주인 기록 (AC4a · AC5 · AC12 · AC14) ---
 echo "[owner_record]"
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)

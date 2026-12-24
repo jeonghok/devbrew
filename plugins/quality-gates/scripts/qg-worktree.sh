@@ -123,7 +123,7 @@ ws_admin_name() {   # <worktree>
   basename "$gd"
 }
 
-# 앞 실행이 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
+# 앞 실행이나 실패한 만들기가 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
 # 기대한 자리가 아니면(링크로 리포 안 다른 곳 · 밖을 가리킨다) 지우지 않고 멈춘다.
 # 링크는 링크만 지운다 · 브랜치를 쥔 등록된 worktree 는 지우지 않고 멈춘다 · 그 밖은 지운다.
 clear_stale_copy() {   # <path> <expected-parent>
@@ -142,7 +142,7 @@ clear_stale_copy() {   # <path> <expected-parent>
     holds_branch "$wt" && die "자기 이름의 사본이 브랜치를 쥐고 있다 — 지우지 않는다: $wt"
     name=$(ws_admin_name "$wt") || name=""
     git worktree remove --force --force "$wt" >/dev/null 2>&1 || rm -rf -- "$wt" \
-      || die "앞 실행이 남긴 트리를 지우지 못했다: $wt"
+      || die "일회용 트리를 지우지 못했다: $wt"
     ws_record disown "$wt" "$name"
   fi
   git worktree prune >/dev/null 2>&1 || true
@@ -185,8 +185,12 @@ make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워
   # 새 자리의 같은 이름은 일회용이다. 앞 실행이 남긴 것은 지우고 다시 만든다 —
   # 남겨 두면 그 세션은 다음 차등에서 트리를 못 만든다(R23).
   clear_stale_copy "$wt" "$parent"
-  git worktree add --detach "$wt" "$sha" >/dev/null 2>&1 \
-    || die "git worktree add failed (${prefix}: $wt)"
+  if ! git worktree add --detach "$wt" "$sha" >/dev/null 2>&1; then
+    echo "qg-worktree: git worktree add failed (${prefix}: $wt)" >&2
+    # post-checkout 훅이 실패하면 git 은 실패를 내면서도 worktree 를 남긴다. 치우지 못하면 clear_stale_copy 가 알리고 끝낸다
+    clear_stale_copy "$wt" "$parent"
+    exit 2
+  fi
   ws_record own "$wt" "qg-${prefix}"
   printf '%s\n' "$wt"
 }
@@ -260,11 +264,13 @@ def trim():
 
 
 def link(rel):
+    """복사본에 이미 있는 자리면 잇지 않고 거짓을 낸다."""
     dst = os.path.join(COPY, rel)
     if os.path.lexists(dst):
-        return
+        return False
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     os.symlink(os.path.join(ROOT, rel), dst)
+    return True
 
 
 def asked_rel(path):
@@ -286,7 +292,8 @@ def asked_rel(path):
 try:
     trim()
     for asked in ASKED:
-        link(asked_rel(asked))
+        if not link(asked_rel(asked)):
+            print(f"qg-worktree: --link 를 잇지 않았다 — 복사본에 이미 있는 경로다: {asked}", file=sys.stderr)
     for entry in git(ROOT, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"):
         found = entry.rstrip("/")
         if found.rsplit("/", 1)[-1] in DEPS and os.path.isdir(os.path.join(ROOT, found)) \
