@@ -150,7 +150,7 @@ def settle(name, main, forks):
             elif all(base == mine for base in bases):
                 texts[path] = theirs
             else:
-                broken = unreadable([whose for whose, _ in sides], [mine, theirs] + bases)
+                broken = unreadable([whose for whose, _ in sides], [mine, theirs] + bases, how)
                 if broken:
                     stuck[path] = broken
                 elif version_of(mine) is not None and version_of(theirs) is not None:
@@ -162,13 +162,13 @@ def settle(name, main, forks):
     return texts, stuck
 
 
-def unreadable(names, texts):
-    """JSON 으로 읽을 수 없는 첫 글의 주인과 이유. 없으면 None."""
-    for whose, text in zip(names, texts):
+def unreadable(names, texts, how):
+    """JSON 으로 읽을 수 없는 첫 글의 주인과 이유, 할 일. 없으면 None. 셋째부터는 갈라진 자리의 글이라 고칠 수 없다."""
+    for n, (whose, text) in enumerate(zip(names, texts)):
         try:
             version_of(text)
         except JsonConflict as e:
-            return "%s 의 글: %s. 그 글을 고친다" % (whose, e)
+            return "%s 의 글: %s. %s" % (whose, e, "그 글을 고친다" if n < 2 else how)
     return None
 
 
@@ -266,7 +266,7 @@ def undo(head, paths):
             said.append("아직 합치는 중이다(MERGE_HEAD 가 있다).")
         if left:
             said.append("커밋과 다른 파일이 남았다. 지우지 않았다:\n" + _listed(left))
-    print("\n".join(said) or "브랜치와 파일은 부르기 전 그대로다.", file=sys.stderr)
+    print("\n".join(said) or "끝 커밋과 파일은 부르기 전 그대로다. 무시되는 파일은 보지 않았다.", file=sys.stderr)
 
 
 def _listed(lines):

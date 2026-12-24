@@ -240,7 +240,7 @@ while IFS= read -r plug; do
   done < <(printf '%s\n' "$headings")
   if [ "$hn" -lt 1 ]; then
     if [ "$unreleased_n" -ge 1 ]; then
-      no "C4: $cl — 판 절이 하나도 없다 ('## [Unreleased]' 만 있다)"
+      no "C4: $cl — 판 절이 하나도 없다 ('## [' 로 시작하는 줄은 '## [Unreleased]' 뿐이다)"
     else
       no "C4: $cl — '## [' 헤딩을 0개 뽑았다 (파일은 있는데 추출이 아무것도 못 봤다 = 안 본 것)"
     fi
