@@ -927,23 +927,27 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
 
 
 def _names_a_place(cell: str) -> bool:
-    """worktree 칸이 스스로 자리를 대나 — 절대경로나 `<서버>:<경로>`. `agent 격리 worktree` 같은 글은 아니다."""
-    return os.path.isabs(cell) or re.match(r"[^\s:/]+:\S", cell) is not None
+    """worktree 칸이 스스로 자리를 대나 — 절대경로 · 상대경로 · `~…` · `<서버>:<경로>`. `agent 격리 worktree` 같은 글은 아니다."""
+    return "/" in cell or cell.startswith("~") or re.match(r"[^\s:/]+:\S", cell) is not None
 
 
 def _record_agent_seat(root, a, row: dict, replaced: list) -> None:
     """방금 적은 담당자 줄의 워크트리를 찾아 적는다. 등록은 이미 끝났다 — 어떤 실패도 그것을 되돌리거나 막지 않는다.
 
-    이름과 칸으로 찾지 못했고 칸이 자리를 대지 않으면, 그 줄이 바꾼 줄들(replaced)의 칸으로 찾는다 — 이어 부른 담당자의 끝난
-    번호가 기록에 남지 않게 한다. 칸이 다른 자리를 대면 옮긴 것이라 떠난 자리에는 아무것도 적지 않는다."""
+    이름과 칸으로 찾지 못했고 칸이 자리를 대지 않거나 앞 자리의 안을 대면, 그 줄이 바꾼 줄들(replaced)의 칸으로 찾는다 — 이어
+    부른 담당자의 끝난 번호가 기록에 남지 않게 한다. 칸이 다른 자리를 대면 옮긴 것이라 떠난 자리에는 아무것도 적지 않는다."""
     try:
         lost, path = None, agent_worktree(root, row["이름"], row["worktree"])
-        if path is None and not _names_a_place(row["worktree"]):
+        if path is None:
             before = [r["worktree"] for r in reversed(replaced) if os.path.isabs(r["worktree"])]
+            elsewhere = _names_a_place(row["worktree"])
+            if elsewhere and before:   # 앞 자리의 안이면 떠난 것이 아니다 — 같은 칸으로 다시 등록한 것과 같다
+                scan = Scan(root)
+                before = [c for c in before if owner_record.lies_in(scan, row["worktree"], c)]
             path = next(filter(None, (agent_worktree(root, row["이름"], c) for c in before)), None)
-            if path is not None:
+            if path is not None and not elsewhere:
                 print("[spec-distill] 받은 칸에 자리가 없어 같은 등록의 앞 줄에 적힌 워크트리로 적는다: %s" % path, file=sys.stderr)
-            else:   # 워크트리였다는 증거는 등록할 때 함께 적은 자원 줄이다
+            elif path is None and not elsewhere:   # 워크트리였다는 증거는 등록할 때 함께 적은 자원 줄이다
                 known = {r["경로"] for r in load(root, a.roadmap)[RESOURCES] if r["종류"] == "worktree"} if before else ()
                 lost = next((c for c in before if c in known), None)
         if path is not None:

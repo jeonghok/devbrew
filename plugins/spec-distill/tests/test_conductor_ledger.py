@@ -2226,6 +2226,37 @@ class RegisterWorktree(Repo):
                 self.assertEqual((self.owners(), self.resources()), (owners, resources))
                 self.assertEqual(self.agents()[-1][3], str(cell))
 
+    def test_add_again_elsewhere_in_another_form(self):   # 물결표 · 상대경로도 자리를 댄 것이다
+        self.env(CLAUDE_PID=self.dead)
+        for n, cell in enumerate(("-", "~/plain", "~", "../plain", "docs/x")):   # 맨 앞은 양성 대조 — 자리를 대지 않으면 앞 줄의 자리다
+            with self.subTest(cell=cell):
+                name = "agent-ac%d" % n
+                wt, tmp = self.wt("%s/%s" % (self.HOME, name), "-b", "worktree-" + name), self.pair(name)
+                self.register("qg-%d · A1 · qg 리뷰 · %s · t" % (n, wt))
+                before = self.owners()
+                self.register("qg-%d · A1 · qg 리뷰 · %s · t2" % (n, cell), "--tmp", tmp)
+                (self.assertIn if cell == "-" else self.assertNotIn)("지울 것 — 임시 폴더 %s\n" % tmp, self.sweep())
+                if cell != "-":
+                    self.assertEqual((self.owners(), self.agents()[-1][3]), (before, cell))
+
+    def test_add_again_inside_the_same_worktree_refreshes_it(self):   # 같은 워크트리의 하위 폴더 — 담당자는 떠나지 않았다
+        for n, sub in enumerate(("plan", "아직 없는 폴더/b", "~")):
+            with self.subTest(sub=sub):
+                name = "agent-ad%d" % n
+                wt = self.wt("%s/%s" % (self.HOME, name), "-b", "worktree-" + name)
+                cell = str(wt / sub)
+                if sub == "~":
+                    cell = "~/%s/plan" % name
+                elif sub == "plan":
+                    cell = os.path.join(os.path.realpath(str(self.t)).replace("/private/", "/", 1), os.path.relpath(cell, str(self.t.resolve())))
+                self.env(CLAUDE_PID=self.dead, HOME=str(wt.parent))
+                self.register("qg-%d · A1 · qg 리뷰 · %s · t" % (n, wt))
+                self.assertIn("지울 것 — %s\n" % wt, self.sweep())
+                self.env(CLAUDE_PID=str(os.getpid()), HOME=str(wt.parent))
+                self.assertEqual(self.register("qg-%d · A1 · qg 리뷰 · %s · t2" % (n, cell))[1], "")
+                self.assertNotIn("지울 것 — %s\n" % wt, self.sweep())
+                self.assertEqual(self.agents()[-1][3:], (str(wt), "t2"))
+
     def test_add_again_elsewhere_leaves_the_next_workers_record(self):
         self.env(CLAUDE_PID=self.dead)
         for n, taken in enumerate((False, True)):   # 앞의 것은 양성 대조 — 떠난 qg 의 기록만 남았으면 거둔다

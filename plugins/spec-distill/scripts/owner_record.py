@@ -48,6 +48,16 @@ def same_folder(a: str, b: str) -> bool:
         return False
 
 
+def lies_in(scan, cell: str, folder: str) -> bool:
+    """칸에 적힌 자리(절대경로나 `~/…`, 아직 없어도 된다)가 folder 이거나 그 안인가 — 글자가 아니라 디스크의 폴더로 본다. 확인하지
+    못하면 OSError."""
+    spot = os.path.expanduser(cell)
+    if not os.path.isabs(spot):
+        return False
+    there, seen = scan.ancestry(folder)
+    return there and seen[0] in scan.ancestry(spot)[1]
+
+
 def registered(scan, path) -> Optional[dict]:
     """path 가 지금 등록된(메인이 아닌) 워크트리의 폴더면 그 줄(`reclaim.worktrees`), 아니면 None. 확인하지 못하면 예외.
 
