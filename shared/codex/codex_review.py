@@ -638,9 +638,11 @@ def _close_leftovers(run_dir: Path) -> None:
     for i, run in enumerate(old):
         try:
             close_run(run, True)
-        except (Stop, OSError) as exc:   # 부른 쪽의 시간을 다 쓰지 않게 여기서 멈춘다
+        except (Stop, OSError) as exc:
             say("다른 세션이 남긴 실행을 치우지 못했다 — %s: %s" % (_state_path(run), exc))
-            if old[i + 1:]:
+            if _reason(exc) != "window_alive":   # 바로 실패한 것이다 — 늘 못 치우는 하나가 뒤의 것까지 남기지 않게 한다
+                continue
+            if old[i + 1:]:   # 끝나지 않는 창은 하나에 30초가 든다. 부른 쪽의 시간을 다 쓰지 않게 멈춘다
                 say("그래서 이것도 이번에는 치우지 않았다 — " + " · ".join(run.window for run in old[i + 1:]))
             return
 
@@ -938,6 +940,14 @@ def _keeps_list(run: Run) -> bool:
         return True
 
 
+def _still_ours(run: Run) -> None:
+    """다음 라운드의 `start` 가 불렸거나 이미 닫은 실행이면 Stop — 그 답은 이번 라운드의 것이 아니다."""
+    if run.replaced:
+        raise Stop("replaced", "다음 라운드의 `start` 가 이미 불린 앞 라운드의 실행이다: " + run.window)
+    if run.closed:
+        raise Stop("no_run", "기다리는 사이에 닫은 실행이다: " + run.window)
+
+
 def wait(args) -> int:
     run_dir, run = Path(os.path.realpath(args.run_dir)), None
     try:
@@ -949,8 +959,7 @@ def wait(args) -> int:
         # 레포가 통째로 심은 폴더일 수 있다. 심지 못하는 자리의 것이 하나는 있어야 `start` 가 띄운 실행이다
         if not (record or _own_tmp(last)) or not _out_allowed(Path(last.out), run_dir) or os.path.islink(last.out):
             raise Stop("not_started", "`start` 가 띄운 실행이 아니다: %s" % _state_path(last))
-        if last.replaced:
-            raise Stop("replaced", "다음 라운드의 `start` 가 이미 불린 앞 라운드의 실행이다: " + last.window)
+        _still_ours(last)
         run = last
         if not run.record:
             raise Stop(run.failed or "no_record", "`start` 가 확인을 마치지 못한 실행이다: " + run.window)
@@ -958,6 +967,9 @@ def wait(args) -> int:
         while True:
             # 창을 먼저 보고 기록을 읽는다 — 답을 적자마자 끝난 창의 답을 놓치지 않는다
             state = _window(hc, run, WINDOW_TIMEOUT) if hc else ""
+            run = None   # 여기서 멈추면 목록에 손대지 않는다 — 그 사이 `start` 가 불렸으면 새 라운드의 것이다
+            _still_ours(_load_run(_state_path(last)))
+            run = last
             verdict, reason = _look(run, record, state not in ("finished", "gone"))
             if verdict == "failed":
                 raise Stop(reason, "창 %s · 기록 %s" % (run.window, run.record))

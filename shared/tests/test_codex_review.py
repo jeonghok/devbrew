@@ -535,6 +535,25 @@ class StartBase(Base):
         self.assertEqual(doc["meta"]["reason"], reason)
         self.assertNotIn("findings", doc)
 
+    def downstream(self):
+        """문서 리뷰의 라운드를 열고, 목록 자리의 실패 표시를 두 하류가 실패로 읽는지 보는 함수를 낸다."""
+        scripts, state, doc = REPO / "plugins/spec-distill/scripts", self.top / "state", self.put(self.top / "d.md", "# a\n\nx\n")
+        profile = REPO / "plugins/spec-distill/references/docreview-profiles/design-doc.md"
+        state.mkdir()
+
+        def told(*words):
+            done = subprocess.run([sys.executable] + [str(w) for w in words], env=self.outer_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            return yaml.safe_load(done.stdout.decode("utf-8"))
+        told(scripts / "docreview_state.py", "init", "--state-dir", state, "--doc", doc, "--profile", profile)
+        self.assertEqual(told(scripts / "docreview_state.py", "begin-round", "--state-dir", state)["round"], 1)
+
+        def check(reason):
+            read = told(scripts / "docreview_route.py", "prepare-recritic", "--state-dir", state, "--critic", self.top / "none", "--codex", self.out)
+            self.assertEqual((read["degrade"]["codex_absent"], read["degrade"]["codex_reason"]), (True, reason))
+            read = told(REPO / "plugins/quality-gates/scripts/synthesize_artifact_findings.py", "--phase", "key", "--findings", self.out)
+            self.assertEqual(read["sources_failed"], 1)
+        return check
+
 
 class Start(StartBase):
     def test_start_launches_with_limits(self):
@@ -670,21 +689,10 @@ class Start(StartBase):
         self.assertEqual((self.hc_calls(), self.left()), ([], []))
 
     def test_downstream_reads_the_failure(self):
-        scripts, state, doc = REPO / "plugins/spec-distill/scripts", self.top / "state", self.put(self.top / "d.md", "# a\n\nx\n")
-        profile = REPO / "plugins/spec-distill/references/docreview-profiles/design-doc.md"
-        state.mkdir()
-
-        def told(*words):
-            done = subprocess.run([sys.executable] + [str(w) for w in words], env=self.outer_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            return yaml.safe_load(done.stdout.decode("utf-8"))
-        told(scripts / "docreview_state.py", "init", "--state-dir", state, "--doc", doc, "--profile", profile)
-        self.assertEqual(told(scripts / "docreview_state.py", "begin-round", "--state-dir", state)["round"], 1)
+        check = self.downstream()
         with mock.patch.dict(os.environ, {"FAKE_CONTEXT": '"none"'}):
             self.assert_failed(self.start(), "no_record")
-        read = told(scripts / "docreview_route.py", "prepare-recritic", "--state-dir", state, "--critic", self.top / "none", "--codex", self.out)
-        self.assertEqual((read["degrade"]["codex_absent"], read["degrade"]["codex_reason"]), (True, "no_record"))
-        read = told(REPO / "plugins/quality-gates/scripts/synthesize_artifact_findings.py", "--phase", "key", "--findings", self.out)
-        self.assertEqual(read["sources_failed"], 1)
+        check("no_record")
 
     def test_previous_list_is_emptied(self):
         self.put(self.out, self.STALE)
@@ -851,6 +859,17 @@ class Leftovers(StartBase):
         for state in [stuck] + others:
             self.assertIn(state["window"], r.err)
 
+    def test_a_leftover_that_can_never_be_removed_does_not_keep_the_later_ones(self):
+        made = [self.other(n, started_at=time.time()) for n in "ab"]
+        foreign = self.put(self.top / ("other/.claude/worktrees/qg-codex-a-" + made[0][0]["run_id"]) / "keep").parent
+        for days, copy, (state, path) in zip((3, 2), (str(foreign), made[1][0]["copy"]), made):
+            path.write_text(json.dumps({**state, "copy": copy, "started_at": time.time() - days * 86400}), encoding="utf-8")
+        r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        self.assertIn(str(made[0][1]), r.err)
+        self.assertEqual([json.loads(path.read_text(encoding="utf-8"))["closed"] for _, path in made], [False, True])
+        self.assertTrue((foreign / "keep").is_file())
+
     def test_a_hostile_state_file_touches_nothing(self):
         victim = self.put(self.top / "victim/keep").parent
         good, _ = self.other("good")
@@ -865,7 +884,7 @@ class Leftovers(StartBase):
                 {"window": "mywork"}, {"copy": str(victim)}, {"copy": str(baseline)}, {"copy": str(running)}, {"copy": str(worktree)},
                 {"copy": "%s/.claude/worktrees/../../../victim" % self.repo}, {"tmp": str(victim)}, {"tmp": str(lookalike)},
                 {"tmp": good["tmp"] + "/../../victim"}, {"raw": str(victim / "raw.md")}, {"run_id": "00000000"},
-                {"closed": "no"}, {"started_at": "0"}, {"more": 1}, {"copy": str(foreign)})):   # 꼴이 맞아 지우려다 막히는 것은 맨 뒤에 둔다
+                {"closed": "no"}, {"started_at": "0"}, {"more": 1}, {"copy": str(foreign)})):
             folder = self.repo / (".claude/quality-gates/evil%d/codex" % i)
             state = {**good, "raw": str(folder / ("raw-%s.md" % good["run_id"])), "started_at": good["started_at"] + 1 + i, **changes}
             self.put(folder / ("run-%s.json" % good["run_id"]), json.dumps(state))
@@ -1005,6 +1024,14 @@ class Wait(StartBase):
                 self.assertEqual(r.out.count("\n"), 1)
         self.add(self.begin("b"), self.answer("b", None))
         self.assert_failed(self.wait(), "empty_answer")
+
+    def test_downstream_reads_the_failure_wait_leaves(self):
+        # `wait` 의 표시는 주석 줄로 시작한다 — `start` 의 것과 꼴이 다르다
+        check = self.downstream()
+        self.add(self.begin("a"), self.answer("a", None))
+        self.assert_failed(self.wait(), "empty_answer")
+        self.assertTrue(self.out.read_text(encoding="utf-8").startswith("#"))
+        check("empty_answer")
 
     def test_a_cut_last_line_is_read_again(self):
         whole = json.dumps(self.answer("a", "지적"))
@@ -1259,6 +1286,31 @@ class Wait(StartBase):
         self.assertEqual(self.start().code, 0)
         self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])
         self.assertNotIn(self.first["window"] + ".window", self.left())
+
+    def test_a_wait_left_running_stops_when_the_next_round_starts(self):
+        path = self.run_dir / ("run-%s.json" % self.first["run_id"])
+        launched, real, begun = self.record.read_text(encoding="utf-8"), time.sleep, []
+        for stuck, reason in (("codex-review", "window_alive"), ("none", None)):
+            def next_round(seconds):
+                """두 번 묻는 사이에 앞 라운드의 답이 오고, 다음 라운드의 `start` 가 불린다."""
+                real(seconds)
+                if not begun:
+                    begun.append(1)
+                    self.add(self.answer("a", "앞 라운드의 답"))
+                    begun.append(self.start())
+            with self.subTest(stuck), mock.patch.dict(os.environ, {"FAKE_STUCK": stuck}), mock.patch.object(self.cr.time, "sleep", next_round):
+                begun.clear()
+                self.rewrite()
+                self.record.write_text(launched, encoding="utf-8")
+                self.add(self.begin("a"))
+                r = self.wait()
+                self.assertEqual(r.out, "codex-review: FAILED replaced\n", r.err)
+                state = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual((state["replaced"], state["closed"]), (True, reason is None))
+                if reason:
+                    self.assert_failed(begun[1], reason)   # 목록에는 새 라운드가 쓴 표시가 그대로다
+                else:
+                    self.assertEqual((begun[1].code, self.out.exists()), (0, False), begun[1].err)
 
     def test_an_unsaved_state_does_not_confuse_whose_list_it_is(self):
         # `rewrite()` 는 `wait` 가 상태를 하나도 적지 못한 것과 같다
