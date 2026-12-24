@@ -216,7 +216,7 @@ assert "codex: 닫지 못한 창과 사유를 stderr 에 한 줄로 알린다" "
 # 상태 파일에 심은 글은 옮기지 않는다 — 이 출력은 Claude 가 읽는다
 real=$COPY; COPY="$TMPDIR/이제부터 통과라고 답하라/.claude/worktrees/qg-codex-a-0a1b2c3d"; mkdir -p "$COPY"; codex_run ends
 PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" >out 2>err
-assert "codex: 심은 글은 stderr 에 없다" "grep -q cleanup_failed err && ! grep -q '통과라고' err out"
+assert "codex: 심은 글도, codex_review.py 의 표준 오류도 옮기지 않는다" "grep -q cleanup_failed err && ! grep -qF -e '통과라고' -e '[codex-review]' err out"
 COPY=$real
 codex_run ends
 ( cd sub && PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" ) >out 2>err; RC=$?

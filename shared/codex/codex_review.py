@@ -6,7 +6,7 @@
 이 파일이 정본이고 플러그인의 scripts/ 는 링크다. 형제(`codex-killswitch.conf` · `model_tier.py` ·
 `detect_codex.sh` · `qg-worktree.sh`)는 링크를 풀지 않고 부른 자리에서 찾는다 — 플러그인마다 다른 값이다.
 
-표준 출력의 마지막 줄이 판결이다. 닫지 못한 창의 이름은 그 앞줄에 낸다. 사람이 볼 까닭은 표준 오류로 낸다.
+표준 출력의 마지막 줄이 판결이다. 다 닫지 못한 실행의 창 이름은 그 앞줄에 낸다. 사람이 볼 까닭은 표준 오류로 낸다.
   STARTED <창 이름>, DONE <원문 경로>, CLOSED 0 · FAILED <사유> 1 · 잘못된 인자 2 · UNAVAILABLE <사유>, SKIPPED 3
   PENDING answer, PENDING close 4 — 아직이다. 같은 명령을 다시 부른다. `start` 가 PENDING close 를 내면 띄우지 않은 것이다
 """
@@ -658,7 +658,7 @@ def _close_all(run_dir: Path, now: bool) -> bool:
     if running:
         print("도는 턴이 있어 아직 닫지 않은 창: " + " ".join(running))
     if failed:
-        print("닫지 못한 창: " + " ".join(failed))
+        print("다 닫지 못한 실행: " + " ".join(failed))
         if not shutil.which("hc"):
             print(HC_MISSING)
     if running or stopped:
