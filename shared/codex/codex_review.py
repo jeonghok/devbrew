@@ -396,6 +396,22 @@ def _read_probes(denied: list, copy: str) -> list:
     return probes
 
 
+# git 공용 폴더에서 기록을 읽는 데 드는 것
+GIT_DATA = ("objects", "refs", "packed-refs", "logs", "worktrees", "modules", "info", "config", "HEAD", "shallow", "reftable")
+
+
+def _file_ids(paths) -> set:
+    """있는 것들의 파일 번호. 이름이 아니라 번호로 견준다 — 대소문자만 다른 경로도 같은 파일이다."""
+    found = set()
+    for path in paths:
+        try:
+            info = os.stat(path)
+        except OSError:
+            continue
+        found.add((info.st_dev, info.st_ino))
+    return found
+
+
 def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None:
     """띄울 때와 같은 권한으로 짧은 명령을 돌려 제한이 실제로 걸리는지 본다(§5). 다르거나 알 수 없으면 Stop."""
     def differ(detail):
@@ -412,14 +428,17 @@ def preflight(codex: str, run: Run, args: list, denied: list, env: dict) -> None
 
     made = []
     try:
-        # 막을 경로가 git 폴더 안이면(`.env -> .git/refs`) codex 가 git 기록의 일부를 말없이 읽지 못한다. 이름이 아니라 파일 번호로 견준다
+        # 막을 경로가 git 폴더 자신이거나 git 이 쓰는 자료면(`.env -> .git/refs`) codex 가 git 기록의 일부를 말없이 읽지 못한다.
+        # git 폴더 안의 다른 것은 막아도 된다 — bare 레포 폴더 안에 worktree 를 두면 작업 폴더가 통째로 그 안에 있다
         done = _run(["git", "rev-parse", "--git-common-dir"], run.copy, env)
         if done is None or done[0] != 0:
             raise differ("복사본의 git 폴더를 찾지 못했다 — " + _how(done))
         store = os.path.join(run.copy, os.fsdecode(done[1]).rstrip("\n"))
+        data = _file_ids(os.path.join(store, name) for name in GIT_DATA)
         for path in denied:
-            if any(os.path.samefile(p, store) for p in [path, *Path(path).parents]):
-                raise differ("막을 비밀 경로가 git 폴더 안에 있어, 막으면 git 기록을 읽지 못한다: %r" % path)
+            here = _file_ids([path])   # 그 사이에 지워졌으면 비어 있다
+            if here & (data | _file_ids([store])) or here and _file_ids(Path(path).parents) & data:
+                raise differ("막을 비밀 경로가 git 이 쓰는 자료라, 막으면 git 기록을 읽지 못한다: %r" % path)
         with socket.socket() as server:
             server.bind(("127.0.0.1", 0))
             server.listen(8)

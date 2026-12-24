@@ -446,6 +446,11 @@ class Preflight(Base):
         with mock.patch.object(cr, "PROBE", broken):
             self.assert_stops("limits_not_enforced", self.check)
 
+    def test_a_secret_that_vanished_is_skipped(self):
+        # 경로를 모은 뒤 확인하기 전에 지워진 `.env.*`
+        self.denied.append(str(self.work / "gone/.env.tmp"))
+        self.check()
+
     def test_a_sandbox_where_nothing_works_is_not_limited(self):
         run = self.make_run(read_only=True)
         self.assert_stops("limits_not_enforced", lambda: self.check(run, FAKE_ALLOWED=""))
@@ -696,7 +701,7 @@ class Start(StartBase):
             os.chdir(str(where))
             self.assertEqual(self.start().code, 0)
             self.assert_closed()
-            for inside in ("refs", "objects/pack"):
+            for inside in ("", "refs", "objects/pack"):
                 with self.subTest(where=where.name, inside=inside):
                     link = self.repo / ".env.l"
                     link.symlink_to(self.repo / ".git" / inside)
@@ -704,6 +709,29 @@ class Start(StartBase):
                     self.assert_failed(self.start(), "limits_not_enforced")
                     self.assertEqual(len(self.hc_calls("run")), runs)
                     link.unlink()
+
+    def test_a_secret_beside_the_git_data_does_not_stop(self):
+        # git 폴더 안이어도 git 이 쓰는 자료가 아니면 막아도 git 이 그대로 돈다
+        shared = self.put(self.repo / ".git/shared.env")
+        (self.repo / ".env").symlink_to(shared)
+        r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        self.assertIn(str(shared), " ".join(self.hc_calls("run")[-1]["argv"]))
+        self.assert_closed()
+        # bare 레포의 폴더 안에 worktree 를 두는 배치 — 작업 폴더가 통째로 git 공용 폴더 안에 있다
+        bare = self.top / "proj.git"
+        subprocess.run(["git", "clone", "-q", "--bare", str(self.repo), str(bare)], check=True)
+        subprocess.run(["git", "-C", str(bare), "worktree", "add", "-q", "--detach", str(bare / "main")], check=True)
+        secret = self.put(bare / "main/.env")
+        self.run_dir = bare / "main/.claude/quality-gates/sess/codex"
+        self.out = self.run_dir / "findings.yaml"
+        self.fake_codex()
+        os.chdir(str(bare / "main"))
+        with mock.patch.dict(os.environ, {"FAKE_RUN_DIR": str(self.run_dir)}):
+            r = self.start()
+            self.assertEqual(r.code, 0, r.err)
+            self.assertIn(str(secret), " ".join(self.hc_calls("run")[-1]["argv"]))
+            self.assert_closed()
 
     def test_a_failure_tells_what_the_command_said(self):
         # 바깥 명령의 글은 따옴표 안의 한 줄로, 표준 오류에만 나온다
