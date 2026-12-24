@@ -64,7 +64,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import unicodedata
 from pathlib import Path
 from typing import Callable, Iterable, List, NamedTuple, Optional, Tuple
 
@@ -930,10 +929,16 @@ def agent_worktree(root, name: str, cell: str) -> Optional[Path]:
 def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp: Optional[str],
                     pid: Optional[str] = None) -> None:
     """담당자 줄 row 의 워크트리 path(`agent_worktree` 가 낸 것)를 worktree 칸 · 자원 줄 · 주인 기록에 적는다. pid 는
-    `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다."""
-    where = str(path)
+    `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다.
+
+    폴더를 남기는 일이 쓴 임시 폴더는 그 자원 줄의 용도에 그 일을 적어 둔다 — 주인 기록은 마지막 일만 안다."""
+    where, used, noted = str(path), [], False
+
+    def tmp_rows(data, folder):
+        return [r for r in data[RESOURCES] if r["종류"] == "tmp" and owner_record.same_spot(r["경로"], folder)]
 
     def change(data):
+        used[:] = [r["용도"] for r in tmp_rows(data, tmp) if _names_a_keeper(r["용도"])] if tmp else []
         for r in data[AGENTS]:
             if r == row:
                 r["worktree"] = where
@@ -942,9 +947,28 @@ def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp
     try:
         with contextlib.redirect_stdout(sys.stderr):
             update(root, roadmap, session, change)
+        noted = True
     except Exception as exc:
         print("[spec-distill] 담당자의 워크트리를 장부에 적지 못했다 — %s: %s" % (_why(exc), where), file=sys.stderr)
-    owner_record.assign(root, path, roadmap, row["에픽"], row["일"], pid, tmp, row["이름"])
+    kept = [(t, w) for t, w in owner_record.assign(
+        root, path, roadmap, row["에픽"], row["일"], pid, tmp, row["이름"], next(iter(used), None)) if _names_a_keeper(w)]
+
+    def note(data):
+        for folder, work in kept:
+            for r in tmp_rows(data, folder):
+                if not _names_a_keeper(r["용도"]):
+                    r["용도"] = work
+    if noted and kept:
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                update(root, roadmap, session, note)
+        except Exception as exc:
+            print("[spec-distill] 임시 폴더를 쓴 일을 자원 줄에 적지 못했다 — %s: %s" % (_why(exc), where), file=sys.stderr)
+
+
+def _names_a_keeper(use: Optional[str]) -> bool:
+    """자원 줄의 용도가 임시 폴더를 남기는 일을 대나. 빈 용도는 아무것도 말하지 않는다."""
+    return bool(owner_record.work_text(use)) and owner_record.keeps_tmp(use)
 
 
 def _names_a_place(cell: str) -> bool:
@@ -1303,13 +1327,7 @@ def c_cleanup_epic(root, a) -> int:
     return 3 if count["못 지움"] else 1 if count["건너뜀"] else 0
 
 
-KEEP_TMP_WORKS = ("계획", "구현", "머지 준비")   # 이 일의 임시 폴더는 머지 뒤 에픽 정리까지 둔다 — 일 칸이 이 낱말로 시작한다
-
-
-def _keeps_tmp(work: Optional[str]) -> bool:
-    """이 일을 한 담당자의 임시 폴더를 남기나. 빈 칸(장부에서는 `-`)과 에픽 전체의 기록은 무슨 일인지 모르는 것이라 남긴다."""
-    text = unicodedata.normalize("NFC", work or "").strip()
-    return text.startswith(KEEP_TMP_WORKS) or text == owner_record.WHOLE_EPIC or not any(c.isalnum() for c in text)
+KEEP_TMP_WORKS = owner_record.KEEP_TMP_WORKS   # 이 일의 임시 폴더는 남긴다 — 판정은 `owner_record.keeps_tmp`
 
 
 class _Seat(NamedTuple):
@@ -1318,6 +1336,7 @@ class _Seat(NamedTuple):
     worktree: Optional[dict]   # 등록된 워크트리(`reclaim.worktrees` 의 한 줄)
     left: list                 # 워크트리가 이미 없는데 주인 기록이 남은 관리 이름
     with_tmp: bool             # 짝 임시 폴더도 지우나
+    keepers: list              # 폴더를 남기라는 장부의 일들 — agent 줄의 일, 자원 줄의 용도의 차례
     spots: list                # 이것들이 없어지면 자원 줄을 뺄 경로
 
 
@@ -1371,17 +1390,23 @@ def _find_seat(scan, roadmap: str, name: str, data: dict) -> Tuple[_Seat, List[s
         held.append("주인 기록을 읽지 못했다")
     records = scan.records or {}
     left = [n for n in dict.fromkeys(map(os.path.basename, gone)) if AGENT_FOLDER.fullmatch(n) and n in records]
-    names = ([scan.name(w["path"])] if w else []) + left
-    mine = [records[n] for n in names if n in records]
-    if not rows:
-        held += ["이 로드맵의 장부에 이 담당자의 줄이 없고, 주인 기록의 에픽도 이 로드맵의 것이 아니다(%s)" % (r.get("epic") or "빈 칸")
-                 for r in mine if not owner_record.of_roadmap(scan, r.get("epic"), roadmap)]
+    seats = ([(scan.name(w["path"]), w["path"])] if w else []) + [(n, n) for n in left]
+    mine = [records[n] for n, _path in seats if n in records]
+    held += ["주인 기록의 에픽이 이 로드맵의 것이 아니다(%s)" % (r.get("epic") or "빈 칸")
+             for r in mine if not owner_record.of_roadmap(scan, r.get("epic"), roadmap)]
+    held += ["다른 agent 의 자리이고 주인 기록이 이 담당자의 일이 아니다(%s: %s · %s)" % (
+        n, records[n].get("epic") or "빈 칸", records[n].get("purpose") or "빈 칸") for n, path in seats if n in records
+             and not owner_record.handed_over(scan, path, records[n], name, roadmap, [(r["에픽"], r["일"]) for r in rows])]
     places = ([w["path"]] if w else []) + [g for g in gone if os.path.basename(g) in left]
     held += ["다른 담당자의 줄이 이 자리를 가리킨다(%s · %s)" % (r["이름"], r["일"]) for r in data[AGENTS]
              if r not in rows and any(_is_in(scan, s, p) for s in _spots(scan, r["이름"], [r["worktree"]]) for p in places)]
-    with_tmp = not any(map(_keeps_tmp, [r["일"] for r in rows] + [r.get("purpose") for r in mine]))
-    tmps = [r["tmp"] for r in mine if with_tmp and os.path.isabs(r.get("tmp") or "")]
-    return _Seat(rows, w, left, with_tmp, ([w["path"]] if w else []) + gone + tmps), held
+    tmps = [r["tmp"] for r in mine if os.path.isabs(r.get("tmp") or "")]
+    evidence = {"worktree": places, "tmp": tmps}
+    keepers = [r["일"] for r in rows if owner_record.keeps_tmp(r["일"])] + [
+        r["용도"] for r in data[RESOURCES] if _names_a_keeper(r["용도"])
+        and any(owner_record.same_spot(r["경로"], p) for p in evidence.get(r["종류"], ()))]
+    with_tmp = not keepers and not any(owner_record.keeps_tmp(r.get("purpose")) for r in mine)
+    return _Seat(rows, w, left, with_tmp, keepers, ([w["path"]] if w else []) + gone + (tmps if with_tmp else [])), held
 
 
 def cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool = False) -> Tuple[int, List[str]]:
@@ -1460,15 +1485,14 @@ def _record_names(scan, seat: _Seat) -> List[str]:
 
 
 def _mark_kept(scan, seat: _Seat, lines: List[str]) -> bool:
-    """agent 줄 때문에 남기는 임시 폴더의 주인 기록이 스스로는 폴더를 남기지 않는 목적이면 그 줄의 일로 바꾼다(빈 일이면 비운다).
+    """장부의 줄 때문에 남기는 임시 폴더의 주인 기록이 스스로는 폴더를 남기지 않는 목적이면 그 줄의 일로 바꾼다(빈 일이면 비운다).
     장부를 읽지 않는 `sweep` 과, 줄이 빠진 뒤의 다음 부름은 기록만 보고 지운다. 워크트리를 지우기 전에 부른다. 바꾸지 못했으면 거짓."""
-    works = [unicodedata.normalize("NFC", r["일"]).strip() for r in seat.rows if _keeps_tmp(r["일"])]
-    if not works:
+    if not seat.keepers:
         return True
-    work = next((w for w in works if any(c.isalnum() for c in w)), "")
+    work = next(filter(None, map(owner_record.work_text, seat.keepers)), "")
     for name in _record_names(scan, seat):
         owner = scan.records.get(name, {})
-        if _keeps_tmp(owner.get("purpose")) or not owner.get("tmp") or is_gone(owner["tmp"]):
+        if owner_record.keeps_tmp(owner.get("purpose")) or not owner.get("tmp") or is_gone(owner["tmp"]):
             continue
         rc, why = workspace.set_owner_field_by_name(name, "purpose", work, scan.main)
         if rc != workspace.OK:

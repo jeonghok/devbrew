@@ -9,9 +9,22 @@ import os
 import sys
 import unicodedata
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional, Tuple
 
 WHOLE_EPIC = "에픽"   # 에픽 워크트리를 만들 때 적는 목적 — 그 에픽의 어느 일을 맡겨도 맞는 기록이다
+KEEP_TMP_WORKS = ("계획", "구현", "머지 준비")   # 이 일의 임시 폴더는 머지 뒤 에픽 정리까지 둔다 — 일 칸이 이 낱말로 시작한다
+
+
+def work_text(work: Optional[str]) -> str:
+    """일 칸의 글 — 한글을 합치고 앞뒤 빈칸을 뺀다. 글자가 없으면(장부의 빈 칸은 `-` 다) 빈 글이다."""
+    text = unicodedata.normalize("NFC", work or "").strip()
+    return text if any(c.isalnum() for c in text) else ""
+
+
+def keeps_tmp(work: Optional[str]) -> bool:
+    """이 일을 한 담당자의 임시 폴더를 남기나. 빈 칸과 에픽 전체의 기록은 무슨 일인지 모르는 것이라 남긴다."""
+    text = work_text(work)
+    return text.startswith(KEEP_TMP_WORKS) or text in ("", WHOLE_EPIC)
 
 
 def _warn(verb: str, why: str) -> None:
@@ -83,6 +96,25 @@ def _other_agents_seat(path: str, agent: Optional[str]) -> bool:
     return agent is not None and reclaim.AGENT_FOLDER.fullmatch(folder) is not None and folder not in (agent, "agent-" + agent)
 
 
+def _kept_from(path: str, owner: dict, purpose: str, agent: Optional[str]) -> bool:
+    """등록이 이 기록을 agent 의 purpose 로 바꾸지 않나 — 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않는다."""
+    import reclaim   # 형제 링크
+    return (same_text(purpose, reclaim.QG_WORK) and _other_agents_seat(path, agent)
+            and owner.get("purpose") != reclaim.QG_WORK)
+
+
+def _fits(scan, owner: dict, roadmap: str, epic: str, purpose: str) -> bool:
+    """기록이 이 일의 것인가 — 에픽이 같고 목적이 같거나 WHOLE_EPIC 이다."""
+    return _same_epic(scan, owner.get("epic"), roadmap, epic) and any(
+        same_text(work_text(owner.get("purpose")), work_text(p)) for p in (purpose, WHOLE_EPIC))
+
+
+def handed_over(scan, path: str, owner: dict, agent: str, roadmap: str, jobs: List[Tuple[str, str]]) -> bool:
+    """path 의 자리가 agent 의 것인가 — 남의 `agent-<번호>` 폴더면 기록이 그의 일((에픽, 일)들) 가운데 하나여야 한다."""
+    return not _other_agents_seat(path, agent) or any(
+        _fits(scan, owner, roadmap, epic, work) and not _kept_from(path, owner, work, agent) for epic, work in jobs)
+
+
 def _epic_text(roadmap: str, epic: str) -> str:
     return "%s/%s" % (Path(roadmap).parent.name, epic)
 
@@ -110,44 +142,71 @@ def of_roadmap(scan, recorded: Optional[str], roadmap: str) -> bool:
 
 
 def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[str] = None, tmp: Optional[str] = None,
-           agent: Optional[str] = None) -> None:
+           agent: Optional[str] = None, used: Optional[str] = None) -> List[Tuple[str, str]]:
     """등록된 워크트리의 주인 기록을 지금 맡은 일에 맞춘다. worktree 의 표기가 등록된 것과 달라도 같은 폴더면 된다.
 
     pid 가 None 이면 이 셸의 `CLAUDE_PID` 다. 빈 글이면 만든 세션을 모른다는 뜻이라, 맞는 기록의 번호를 건드리지 않는다.
     맞는 기록(에픽이 같고 목적이 같거나 WHOLE_EPIC)이면 달라진 번호와 빈 tmp 만 고친다. 맞지 않으면 다시 쓰되 tmp 를 받지
-    않았으면 있던 것을 이어 적는다. 잇지 않는 것은 둘이다 — 이 워크트리보다 오래된 기록의 tmp(다른 담당자의 것이다)와, 다른 일의
-    기록을 qg 리뷰로 바꿀 때의 tmp(이으면 거두기가 그 일의 폴더를 지운다). 읽거나 가리지 못한 기록은 그대로 둔다. 어떤 실패도
-    표준 오류 한 줄이다.
+    않았으면 있던 것을 이어 적는다. 잇지 않는 것은 셋이다 — 이 워크트리보다 오래된 기록의 tmp(다른 담당자의 것이다), 다른 일의
+    기록을 qg 리뷰로 바꿀 때의 tmp, 폴더를 남기는 일(`keeps_tmp`)의 기록을 남기지 않는 일로 바꿀 때의 tmp. 뒤의 둘은 이으면
+    거두기가 앞 일의 폴더를 지운다. 남기는 일이 쓴 폴더는 tmp 로 다시 받아도 남기지 않는 일의 기록에 적지 않는다 — 앞 기록이나
+    used(장부가 아는, 받은 폴더를 쓴 남기는 일)로 안다. 읽거나 가리지 못한 기록은 그대로 둔다. 어떤 실패도 표준 오류 한 줄이다.
+
+    남기는 일이 쓴 폴더와 그 일을 낸다 — 기록은 하나만 담으므로 부르는 쪽이 장부에 남긴다.
 
     agent 는 맡은 담당자의 이름이다. 다른 agent 의 자리에 있는 다른 일의 기록은 qg 리뷰로 바꾸지 않고 통째로 둔다 — 거두기는 만든
     세션이 끝난 qg 리뷰의 워크트리와 임시 폴더를 지운다."""
+    kept = []   # type: List[Tuple[str, str]]
     try:
         import reclaim   # 형제 링크
         scan = reclaim.Scan(root)
         w = registered(scan, worktree)
         if w is None:
-            return _warn("own", "지금 등록된 워크트리가 아니다: %s" % worktree)
+            _warn("own", "지금 등록된 워크트리가 아니다: %s" % worktree)
+            return kept
         owner = scan.owner(w["path"])
-        if (same_text(purpose, reclaim.QG_WORK) and _other_agents_seat(w["path"], agent)
-                and owner["state"] in ("known", "unknown") and owner["purpose"] != reclaim.QG_WORK):
+        if owner["state"] in ("known", "unknown") and _kept_from(w["path"], owner, purpose, agent):
             was = "목적 %s" % (owner["purpose"] or "없음") if owner["state"] == "known" else "목적을 읽지 못했다"
-            return _say("다른 agent 의 자리라 있는 주인 기록을 그대로 뒀다", " · ".join(
+            _say("다른 agent 의 자리라 있는 주인 기록을 그대로 뒀다", " · ".join(
                 [w["listed"], was] + ([owner["reason"]] if owner["reason"] else [])
                 + (["받은 임시 폴더도 적지 않았다: %s" % tmp] if tmp else [])))
+            return kept
         if owner["state"] == "unknown" or owner["reason"]:
-            return _say("있는 주인 기록을 가리지 못해 그대로 뒀다", owner["reason"])
+            _say("있는 주인 기록을 가리지 못해 그대로 뒀다", owner["reason"])
+            return kept
         current = owner["state"] == "known"
-        if current and _same_epic(scan, owner["epic"], roadmap, epic) and any(same_text(owner["purpose"], p) for p in (purpose, WHOLE_EPIC)):
-            return _refresh(root, w, owner, pid, tmp)
+        fits = current and _fits(scan, owner, roadmap, epic, purpose)
         old = owner["tmp"] if current else None
-        to_review = same_text(purpose, reclaim.QG_WORK) and owner["purpose"] != reclaim.QG_WORK
-        why = _write("own", w["listed"], None, purpose, None, _epic_text(roadmap, epic), pid, tmp or (None if to_review else old))
-        if why is not None:
-            _warn("own", why + _left(root, w) + (" · 앞 기록의 임시 폴더: %s" % old if old else ""))
-        elif to_review and old and not same_text(old, tmp or ""):
-            _say("qg 리뷰의 기록에 앞 일의 임시 폴더를 잇지 않았다", "%s (앞 일: %s)" % (old, owner["purpose"] or "없음"))
+        keeps = keeps_tmp(owner["purpose"] if fits else purpose)   # 다 적은 뒤의 기록이 폴더를 남기나
+        if old and keeps_tmp(owner["purpose"]):
+            kept.append((old, owner["purpose"]))
+        refused = {}
+        if tmp and keeps:
+            kept.append((tmp, purpose))
+        elif tmp and (used or any(same_spot(tmp, t) for t, _work in kept)):
+            refused, tmp = {tmp: used or owner["purpose"]}, None
+        if fits:
+            _refresh(root, w, owner, pid, tmp)
+        else:
+            to_review = same_text(purpose, reclaim.QG_WORK) and owner["purpose"] != reclaim.QG_WORK
+            carried = None if to_review or (kept and not keeps) else old
+            why = _write("own", w["listed"], None, purpose, None, _epic_text(roadmap, epic), pid, tmp or carried)
+            if why is not None:
+                _warn("own", why + _left(root, w) + (" · 앞 기록의 임시 폴더: %s" % old if old else ""))
+                return kept
+            if old and not carried and not same_text(old, tmp or "") and not any(same_spot(old, t) for t in refused):
+                refused[old] = owner["purpose"]
+        if refused:
+            _say("「%s」 의 기록에 앞 일의 임시 폴더를 적지 않았다" % purpose, ", ".join(
+                "%s (앞 일: %s)" % (t, work or "없음") for t, work in refused.items()))
     except Exception as exc:   # noqa: BLE001 — 기록 실패는 어떤 모양이어도 본 일을 막지 않는다
         _warn("own", "%s: %s" % (type(exc).__name__, exc))
+    return kept
+
+
+def same_spot(a: str, b: str) -> bool:
+    """두 절대경로가 같은 폴더인가 — 이미 없으면 견줄 신원이 없어 글자로 본다."""
+    return same_text(os.path.normpath(a), os.path.normpath(b)) or same_folder(a, b)
 
 
 def same_text(a: Optional[str], b: str) -> bool:

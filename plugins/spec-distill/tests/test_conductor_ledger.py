@@ -2095,20 +2095,34 @@ class RegisterWorktree(Seats):
     def test_review_does_not_inherit_the_folder_of_other_work(self):   # 이으면 거두기가 구현 담당자의 폴더를 지운다
         self.env(CLAUDE_PID=self.dead)
         for n, (impl, purpose) in enumerate((("impl-a1", "구현"), ("impl-a1", "에픽"), ("impl-a1", ""), ("impl-a1", None))):
-            for given in (True, False):   # 앞의 것은 양성 대조 — 등록과 함께 받은 폴더는 qg 의 것으로 읽힌다
+            for given in ("새 폴더", "같은 폴더", None):   # 앞의 것은 양성 대조 — 등록과 함께 받은 새 폴더는 qg 의 것으로 읽힌다
                 with self.subTest(purpose=purpose, given=given):
-                    name = "epic-%d%d" % (n, given)
+                    name = "epic-%d%d" % (n, len(given or ""))
                     wt, tmp = self.wt("%s/%s" % (self.HOME, name)), self.pair(name)
                     if purpose == "구현":
                         self.register("%s · A1 · 구현 · %s · t" % (impl, wt), "--tmp", tmp)
                     else:
                         self.own(wt, epic="rm/A9", purpose=purpose, pid=self.dead, tmp=tmp)
-                    _out, err = self.register("ab12 · A1 · qg 리뷰 · %s · t" % wt, *(("--tmp", tmp) if given else ()))
+                    new = self.pair(name + "-qg") if given == "새 폴더" else None
+                    _out, err = self.register("ab12 · A1 · qg 리뷰 · %s · t" % wt, *(("--tmp", new or tmp) if given else ()))
                     owner = self.owners()[name]
                     sh(self.w, "worktree", "remove", str(wt))
-                    (self.assertIn if given else self.assertNotIn)("지울 것 — 임시 폴더 %s\n" % tmp, self.sweep())
-                    self.assertEqual((owner["purpose"], owner.get("tmp")), ("qg 리뷰", tmp if given else None))
-                    self.assertEqual((len(err.splitlines()), tmp in err), (0, False) if given else (1, True), err)
+                    got = self.sweep()
+                    self.assertNotIn("지울 것 — 임시 폴더 %s\n" % tmp, got)
+                    if new:
+                        self.assertIn("지울 것 — 임시 폴더 %s\n" % new, got)
+                    self.assertEqual((owner["purpose"], owner.get("tmp")), ("qg 리뷰", new))
+                    self.assertEqual((len(err.splitlines()), tmp in err), (1, True), err)
+
+    def test_review_does_not_inherit_the_folder_of_a_search(self):   # 남기는 일이 아니어도 qg 리뷰로 바꿀 때는 잇지 않는다
+        wt, tmp = self.wt(self.HOME + "/agent-a1"), self.pair("agent-a1")
+        self.env(CLAUDE_PID=self.dead)
+        self.register("a1 · A1 · 조사 · - · t", "--tmp", tmp)
+        self.register("a1 · A2 · 조사 · - · t")
+        self.assertEqual(self.owners()["agent-a1"]["tmp"], tmp)   # 대조 — 조사끼리는 잇는다
+        _out, err = self.register("a1 · A1 · qg 리뷰 · - · t")
+        self.assertNotIn("tmp", self.owners()["agent-a1"])
+        self.assertEqual((len(err.splitlines()), tmp in err), (1, True), err)
 
     def test_review_in_its_own_seat_does_not_take_the_old_folder(self):
         wt, tmp = self.wt(self.HOME + "/agent-a1", "-b", "worktree-agent-a1"), self.pair("agent-a1")
@@ -2629,6 +2643,141 @@ class CleanupAgent(Seats):
                 self.assertBuilderKept(num, wt, pair, self.put_away(num))
                 self.assertEqual(self.owners()["agent-" + num]["purpose"], purpose)
                 self.start_over()
+
+    def assertFolderSafe(self, name, num, wt, pair):
+        """cleanup --agent 를 두 번 부르고 진짜 거두기까지 돌려도 만든 담당자의 폴더와 그 자원 줄이 남는다."""
+        for _ in range(2):
+            rc, out = self.put_away(name)
+            self.assertEqual((rc, wt.exists(), (pair / "자료.txt").exists()), (0, False, True), out)
+        self.assertNotIn("지울 것 — 임시 폴더 %s\n" % pair, self.sweep())
+        self.sweep("")
+        self.assertTrue((pair / "자료.txt").exists())
+        self.assertIn(str(pair), [r[1] for r in self.resources()])
+
+    def test_cleanup_agent_keeps_a_builders_folder_after_other_work(self):   # 구현 담당자의 줄을 뺀 뒤 그 자리에 다른 일을 등록했다
+        n = 0
+        for built in ("구현", "계획 — 1"):
+            for name, gone, given in (("cc", False, None), ("자기", False, None), ("cc", True, None),
+                                      ("cc", False, "%s"), ("자기", True, "%s"), ("cc", False, "%s/../{0}/"),
+                                      ("cc", False, "%s/link")):   # 이름이 다른 같은 폴더
+                with self.subTest(built=built, name=name, gone=gone, given=given):
+                    n += 1
+                    num = "b%d" % n
+                    who = num if name == "자기" else name
+                    wt, pair = self.worker(num, built)
+                    self.assertEqual(self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
+                                              "--where", "이름=" + num)[0], 0)
+                    extra = ("--tmp", (given % pair).format(pair.name)) if given else ()
+                    if given == "%s/link":
+                        (pair / "link").symlink_to(pair)
+                    for _ in range(2):   # 이어 부르기 전에 등록을 다시 부른다
+                        _out, err = self.register("%s · A1 · 조사 · %s · t" % (who, wt), *extra)
+                        self.assertNotIn("tmp", self.owners()["agent-" + num])
+                    self.record("agent-" + num, pid=self.dead)
+                    if gone:
+                        sh(self.w, "worktree", "remove", str(wt))
+                    self.assertFolderSafe(who, num, wt, pair)
+                    self.start_over()
+
+    def test_registering_other_work_names_the_builders_folder(self):   # 기록에서 빠진 폴더를 한 줄로 말한다
+        wt, pair = self.worker("b1", "구현")
+        for extra in ((), ("--tmp", str(pair))):
+            _out, err = self.register("cc · A1 · 구현 · %s · t" % wt, "--tmp", str(pair))
+            self.assertEqual((self.owners()["agent-b1"]["tmp"], err), (str(pair), ""))
+            _out, err = self.register("cc · A1 · 조사 · %s · t" % wt, *extra)
+            self.assertEqual((len(err.splitlines()), str(pair) in err), (1, True), err)
+        self.register("cc · A1 · 구현 · %s · t" % wt, "--tmp", str(pair))
+        second = self.pair("second")   # 기록에 다른 폴더가 있어 적지 못했어도 구현에 쓴 폴더다
+        self.assertIn(second, self.register("cc · A1 · 구현 · %s · t" % wt, "--tmp", second)[1])
+        self.register("cc · A1 · 조사 · %s · t" % wt, "--tmp", second)
+        self.assertNotIn("tmp", self.owners()["agent-b1"])
+        new = Path(self.pair("new"))   # 이 일의 새 폴더는 적는다
+        self.register("cc · A2 · 조사 · %s · t" % wt, "--tmp", str(new))
+        self.assertEqual(self.owners()["agent-b1"]["tmp"], str(new))
+        for work in ("조사", "qg 리뷰"):   # 그사이 다른 폴더를 썼어도 만든 담당자의 폴더는 여전히 짝이 되지 않는다
+            self.register("b1 · A3 · %s · - · t" % work, "--tmp", str(pair))
+            self.assertNotEqual(self.owners()["agent-b1"].get("tmp"), str(pair))
+
+    def test_folder_that_a_builder_took_over_stays_his(self):   # qg 의 폴더를 이어받아 구현했다
+        wt, pair = self.worker("b1", "qg 리뷰")
+        self.start_rows_only()
+        self.register("b1 · A1 · 구현 · - · t")
+        self.assertEqual(self.owners()["agent-b1"]["tmp"], str(pair))
+        for _ in range(2):
+            self.register("b1 · A1 · 조사 · - · t", "--tmp", str(pair))
+            self.assertNotIn("tmp", self.owners()["agent-b1"])
+        self.start_rows_only()
+        self.register("b1 · A1 · 조사 · - · t")
+        self.assertFolderSafe("b1", "b1", wt, pair)
+
+    def start_rows_only(self):
+        """agent 줄만 뺀다 — 자원 줄은 그대로다."""
+        L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].clear())
+
+    def test_cleanup_agent_reads_the_resource_rows_of_older_ledgers(self):
+        """앞 판은 기록의 목적만 바꾸고 폴더를 이었다 — 자원 줄의 용도가 남길 일을 말한다. 빈 용도는 말하지 않는다."""
+        for n, (kind, use, kept) in enumerate((("worktree", "구현", True), ("tmp", "계획 — 2", True), ("worktree", "-", False),
+                                               ("tmp", "-", False), ("tmp", "조사", False))):
+            for gone in (False, True):
+                with self.subTest(kind=kind, use=use, gone=gone):
+                    num = "d%d%d" % (n, gone)
+                    wt, pair = self.worker(num, "조사")
+                    self.record("agent-" + num, pid=self.dead)
+
+                    def older(d):
+                        for r in d["자원"]:
+                            r["용도"] = use if r["종류"] == kind else "-"
+                    L.update(self.w, RM, SID, older)
+                    others = [{"종류": k, "경로": str(self.t / k), "에픽": "A1", "용도": "구현", "만든 때": "t"} for k in ("worktree", "tmp")]
+                    L.update(self.w, RM, SID, lambda d: d["자원"].extend(others))   # 다른 담당자의 것은 이 폴더에 대해 말하지 않는다
+                    if gone:
+                        sh(self.w, "worktree", "remove", str(wt))
+                    if kept:
+                        self.assertFolderSafe(num, num, wt, pair)
+                    else:
+                        rc, out = self.put_away(num)
+                        self.assertEqual((rc, wt.exists(), pair.exists(), len(self.resources())), (0, False, False, 2), out)
+                    self.start_over()
+
+    def test_cleanup_agent_leaves_a_seat_that_was_not_handed_over(self):   # 등록이 남의 자리라며 기록을 그대로 뒀다
+        n = 0
+        for epic, purpose, work, word in (("other/A1", "구현", "qg 리뷰", "이 로드맵"), ("other/A1", "qg 리뷰", "조사", "이 로드맵"),
+                                          ("rm/A2", "구현", "qg 리뷰", "agent-"), ("rm/A1", "에픽", "qg 리뷰", "agent-"),
+                                          ("rm/A1", "조사", "qg 리뷰", "agent-"), ("rm/A1", "구현", "조사", "agent-"),
+                                          ("rm/A2", "조사", "조사", "agent-")):
+            for gone in (False, True):
+                with self.subTest(epic=epic, purpose=purpose, work=work, gone=gone):
+                    n += 1
+                    num = "e%d" % n
+                    wt, pair = self.worker(num)
+                    self.start_over()
+                    if work == "qg 리뷰":
+                        self.record("agent-" + num, epic=epic, purpose=purpose, pid=self.dead)
+                        _out, err = self.register("cc · A1 · %s · %s · t" % (work, wt))
+                        self.assertIn("다른 agent 의 자리", err)
+                    else:   # 적는 데 실패해 앞 기록이 남았다
+                        self.register("cc · A1 · %s · %s · t" % (work, wt))
+                        self.record("agent-" + num, epic=epic, purpose=purpose, pid=self.dead, tmp=pair)
+                    if gone:
+                        sh(self.w, "worktree", "remove", str(wt))
+                    self.assertKept(self.all_five(), self.put_away("cc"), word)
+                    self.start_over()
+
+    def test_cleanup_agent_collects_a_seat_that_was_handed_over(self):   # 등록이 기록을 이 담당자의 일로 고쳐 썼다
+        for n, (epic, was, work) in enumerate((("rm/A2", "qg 리뷰", "qg 리뷰"), ("other/A1", "조사", "조사 — 둘째"), ("rm/A1", "에픽", "조사"),
+                                               ("rm/A1", "qg 리뷰", "-"), ("rm/A1", "", "-"))):   # 끝의 것 — 빈 목적과 `-` 는 같은 일이다
+            for gone in (False, True):
+                with self.subTest(epic=epic, was=was, work=work, gone=gone):
+                    num = "f%d%d" % (n, gone)
+                    wt = self.wt("%s/agent-%s" % (self.HOME, num), "-b", "worktree-agent-" + num)
+                    self.own(wt, epic=epic, purpose=was, pid=self.dead)
+                    self.register("cc · A1 · %s · %s · t" % (work, wt))
+                    if not was:
+                        self.record("agent-" + num, purpose="")
+                    if gone:
+                        sh(self.w, "worktree", "remove", str(wt))
+                    rc, out = self.put_away("cc")
+                    self.assertEqual((rc, wt.exists(), self.owners(), self.resources(), self.agents()), (0, False, {}, [], []), out)
 
     def test_cleanup_agent_record_is_changed_before_the_worktree_goes(self):
         wt, pair = self.reviewer_who_built()
