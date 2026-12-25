@@ -50,7 +50,7 @@ RULE_VERDICTS = ("없음", "규칙", "읽지 못함")
 DONE_STAGES = ("머지됨", "끝남")
 GIT_ALLOWED = frozenset({"rev-parse", "cat-file", "ls-tree", "for-each-ref", "config", "rev-list", "diff-tree",
                          "hash-object", "read-tree", "update-index", "write-tree", "commit-tree", "update-ref", "push",
-                         "fetch", "ls-remote"})
+                         "fetch", "ls-remote", "check-ref-format"})
 CONFIG_READ_FORMS = ("--get", "--get-all", "--get-regexp")   # `config` 는 읽는 꼴만 받는다 — 쓰는 꼴은 허용 밖이다
 NOT_PUSHED = "아직 안 올라옴"
 NO_ORIGIN = NOT_PUSHED + " — origin 원격이 없다"
@@ -324,7 +324,7 @@ def branch_rule(root) -> tuple:
         content = blob.decode("utf-8")
     except UnicodeDecodeError:
         return "읽지 못함", "%s 가 UTF-8 글이 아니다" % repo_defaults.BRANCH_RULE_FILE
-    match = re.search(r"```regex\n(.+?)\n```", content)   # project-init 훅과 같은 읽기
+    match = re.search(r"```regex\n(.+?)\n```", content)   # 규칙 문서의 정규식을 이름의 앞에서부터 맞춘다(`match`)
     if not match or not match.group(1).strip():
         return "읽지 못함", "%s 에 쓸 수 있는 regex 블록이 없다" % repo_defaults.BRANCH_RULE_FILE
     try:

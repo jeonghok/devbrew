@@ -535,7 +535,34 @@ class RulesBranch(TeamRepo):   # R3 AC17
             self.assertEqual(cm.exception.rc, 2, repr(name))
         self.assertEqual(self.refs(), before)
 
-    def test_repo_branch_rule_is_read_with_match(self):   # F10 — availability · project-init 훅과 같은 `match` 읽기
+    def test_takes_the_names_git_takes(self):
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        for name in ("chore/a+b", "chore/규칙", "chore/a@b"):
+            commit = LS.rules_branch(str(self.w), rm(ALPHA), SID, name)
+            self.assertEqual(self.g("rev-parse", "refs/heads/" + name), commit)
+
+    def test_refuses_names_a_person_or_a_shell_would_misread(self):
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        before = self.refs()
+        for name in ("chore/a\u200bb", "chore/a\u202eb", "chore/a'b", "-chore/a"):
+            with self.assertRaises(CB.BranchError) as cm:
+                LS.rules_branch(str(self.w), rm(ALPHA), SID, name)
+            self.assertEqual(cm.exception.rc, 2, repr(name))
+        self.assertEqual(self.refs(), before)
+
+    def test_a_git_failure_is_not_a_refused_name(self):   # git 이 「이름이 틀렸다」(1) 고 답하지 못하면 3
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        before, real = self.refs(), CB.git
+        for failed in (124, 127, 128):
+            def broken(root, *args, **kw):
+                return (failed, "", "boom") if args[0] == "check-ref-format" else real(root, *args, **kw)
+            with mock.patch.object(CB, "git", broken):
+                with self.assertRaises(CB.BranchError) as cm:
+                    LS.rules_branch(str(self.w), rm(ALPHA), SID, "chore/alpha-rules")
+            self.assertEqual((cm.exception.rc, "boom" in str(cm.exception)), (3, True), failed)
+        self.assertEqual(self.refs(), before)
+
+    def test_repo_branch_rule_is_read_with_match(self):   # F10 — 규칙 문서의 정규식을 이름의 앞에서부터 맞춘다(`match`)
         self.put({RULE_DOC: "```regex\n^(chore|conductor)/[a-z0-9]+\n```\n"})
         LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
         with self.assertRaises(CB.BranchError) as cm:

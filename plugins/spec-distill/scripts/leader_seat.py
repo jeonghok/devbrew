@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import collections
 import difflib
-import re
 import sys
 from pathlib import Path
 from typing import NamedTuple, Optional
@@ -62,6 +61,7 @@ BRANCH_MADE = "규칙 고침 브랜치를 만들었다(올리지 않았다) — 
 BAD_BRANCH = "규칙 브랜치 이름으로 받지 않는다 — %s"
 RULE_REFUSES_BRANCH = "이 레포의 브랜치 규칙이 이 이름을 받지 않는다: %s"
 BRANCH_TAKEN = "규칙 브랜치를 만들지 못했다 — 이미 있거나 git 이 받지 않는다"
+BRANCH_UNCHECKED = "규칙 브랜치 이름을 git 으로 확인하지 못했다"
 VERDICTS = ("없음", "같음", "올릴 것", "갈라짐")
 CONFIRM_TIP = "확인할 끝: %s"
 CONFIRM_HOW = " — 차이를 보고 사용자 확인 뒤 --confirmed <확인할 끝 40자> 를 붙여 다시 부른다"
@@ -94,8 +94,6 @@ PENDING_FOREIGN = "확인되지 않은 남의 고침이 더한 대기 줄 %d —
 PENDING_ODD = "꼴이 틀려 읽지 못한 대기 줄 %d"
 PENDING_UNCONFIRMED_TAIL = "   (확인되지 않은 남의 고침)"
 PENDING_COLUMNS = cs.COLUMNS["쌓인 기록"]   # 에픽 · 절 · 글 — 기계 상태 줄과 같은 꼴
-_SEGMENT = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
-_BRANCH_RE = re.compile(r"(?!.*\.lock(?:/|$))(?!-)" + _SEGMENT + "(?:/" + _SEGMENT + ")*")   # git 이 받는 꼴의 닫힌 부분집합
 
 
 class RulesState(NamedTuple):
@@ -376,12 +374,18 @@ def _diff_lines(now: Optional[str], copy: Optional[str]) -> list:
 
 
 def _check_branch_name(root, branch) -> None:
-    """규칙 브랜치 이름 — 상태 브랜치 접두로 시작하지 않고, git 이 받는 꼴의 닫힌 부분집합이고, 레포 규칙 문서가 있으면
-    그 정규식이 받아야 한다(`availability` · project-init 훅과 같은 `match` 읽기). 아니면 BranchError(2), 규칙을 읽지 못하면 3."""
+    """규칙 브랜치 이름 — git 이 `refs/heads/<이름>` 을 받아야 한다. git 이 받아도 상태 브랜치 접두 · `HEAD` · `-` 시작 ·
+    보이지 않는 글자 · 작은따옴표(문서는 이름을 작은따옴표로 감싸 명령에 넣는다)는 거절한다. 레포에 규칙 문서가 있으면
+    규칙 문서의 정규식을 이름의 앞에서부터 맞춘다(`match`). 거절은 BranchError(2), git 이 이름을 확인하지 못했거나 규칙을 읽지 못하면 3."""
     if not isinstance(branch, str) or branch.startswith(team_layout.STATE_BRANCH_PREFIX):
         raise CB.BranchError(2, BAD_BRANCH % CB.visible(str(branch)) + " — %s… 는 상태 브랜치의 자리다" % team_layout.STATE_BRANCH_PREFIX)
-    if branch == "HEAD" or _BRANCH_RE.fullmatch(branch) is None:
+    if branch == "HEAD" or branch.startswith("-") or CB.visible(branch) != branch or "'" in branch:
         raise CB.BranchError(2, BAD_BRANCH % CB.visible(branch))
+    rc, _o, err = CB.git(root, "check-ref-format", "refs/heads/" + branch)
+    if rc == 1:   # git 의 「이름이 틀렸다」 — 다른 코드는 확인하지 못한 것이다
+        raise CB.BranchError(2, BAD_BRANCH % CB.visible(branch))
+    if rc != 0:
+        raise CB._git_fail(err, BRANCH_UNCHECKED)
     kind, value = CB.branch_rule(root)
     if kind == CB.RULE_VERDICTS[2]:
         raise CB.BranchError(3, "%s — %s" % (CB.RULE_UNREADABLE, value))
