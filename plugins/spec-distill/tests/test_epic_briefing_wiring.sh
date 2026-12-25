@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/references/epic-briefing.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-manual.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/redecompose.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/context-build/SKILL.md
 #
-# 배경을 설명하는 자리마다 공용 문서 `references/epic-briefing.md` 를 가리키는가. 가리키는 자리와 경로만 잰다 —
-# 설명의 글자도, 지휘자가 실제로 설명하고 기다리는지도 재지 않는다.
+# 배경을 설명하는 자리마다 공용 문서 `references/epic-briefing.md` 를 가리키는가. 가리키는 자리 · 경로와, 자리들이
+# 이름으로 가리키는 절이 있는지만 잰다 — 설명의 글자도, 지휘자가 실제로 설명하고 기다리는지도 재지 않는다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_epic_briefing_wiring.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -26,6 +26,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
 fi
 . "$ROOT/shared/tests/assert.sh"
 [ -s "$ROOT/$P/references/epic-briefing.md" ] && ok "공용 문서가 있다" || no "공용 문서가 없다: references/epic-briefing.md"
+assert_eq "$(grep -cxF '## 다른 다섯 자리' "$ROOT/$P/references/epic-briefing.md")" "1" "자리들이 이름으로 가리키는 절이 공용 문서에 하나 있다"
 POINTER='(<SD>/references/|\$\{CLAUDE_PLUGIN_ROOT\}/references/|같은 폴더 `)epic-briefing\.md'
 while IFS= read -r row; do
   name="${row%%|*}"; rest="${row#*|}"; file="${rest%%|*}"; key="${rest#*|}"
