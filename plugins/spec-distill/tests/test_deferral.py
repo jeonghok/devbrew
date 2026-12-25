@@ -108,6 +108,31 @@ class Verdict(unittest.TestCase):
                 self.assertIn(why, lines[0])
                 self.assertNotIn(kept, lines[0])
 
+    def test_partly_merged_epic_says_where_the_document_was_looked_for(self):   # 거기 없다는 것만 안다 — 잃었다고 말하지 않는다
+        kept, gone = "docs/a.md", "docs/b.md"
+        tip = "0123456789abcdef0123456789abcdef01234567"
+        states = [{"branch": "feature/one", "tip": "f" * 40, "merged": "PR #1"}, {"branch": "feature/two", "tip": tip, "merged": None}]
+        at_tip = dict(read_tree="에픽 끝", tip=tip, branch_states=states)
+        outputs = dict(specs=[kept], extras={"산출물": "%s · %s" % (kept, gone)})
+        for name, more, there, absent in (
+                ("남은 브랜치 끝", dict(outputs, **at_tip), (gone, "feature/two", tip[:8]), (kept, "feature/one")),
+                ("남은 브랜치 끝 · 설계문서", at_tip, ("설계문서", "feature/two", tip[:8]), ("feature/one",)),
+                ("브랜치 이름을 모른다", dict(outputs, **dict(at_tip, branch_states=[])), (gone, "에픽 끝", tip[:8]), ()),
+                ("기본 브랜치", dict(outputs, read_tree="기본 브랜치", tip=None, branch_states=[]), (gone, "기본 브랜치"), ("에픽 끝",)),
+                ("읽은 자리가 보고에 없다", outputs, (gone,), ("기본 브랜치", "에픽 끝", "None"))):
+            with self.subTest(name):
+                rc, lines = verdict([], blocks=[block(stage="일부 머지 1/2", **more)])
+                self.assertEqual((rc, len(lines)), (3, 1), lines)
+                for word in ("E2",) + there:
+                    self.assertIn(word, lines[0])
+                for word in ("잃",) + absent:
+                    self.assertNotIn(word, lines[0])
+        for stage in ("머지됨", "끝남"):   # 다 머지된 에픽에서 없는 산출물은 읽지 못한 미룸 표다
+            with self.subTest(stage):
+                rc, lines = verdict([], blocks=[block(stage=stage, read_tree="기본 브랜치", tip=None, **outputs)])
+                self.assertEqual(rc, 3)
+                self.assertIn("미룸 표를 읽지 못했다", lines[0])
+
     def test_epics_with_nothing_missing_are_not_unknown(self):
         kept = ["docs/a.md", "docs/b.md"]
         for name, b in (("결정 에픽은 설계문서가 없다", block(kind="decision", stage="끝남")),
@@ -116,6 +141,24 @@ class Verdict(unittest.TestCase):
                         ("머지 전", block(stage="준비"))):
             with self.subTest(name):
                 self.assertEqual(verdict([], blocks=[b]), (0, ["finish-check: DONE"]))
+
+    def test_output_names_with_a_separator_inside(self):   # 하위 목록으로 적은 칸은 보고에서 한 줄로 합쳐져 있다
+        listed = ["a.md,b.md", "a.md", "b.md"]
+        for name, items, missing in (("쉼표 이름이 있다", ["docs/a, b.md"], []),
+                                     ("백틱을 두른 쉼표 이름이 있다", ["`docs/a, b.md`"], []),
+                                     ("가운뎃점 이름이 있다", ["docs/a · b.md", "docs/c.md"], []),
+                                     ("모두 있다", listed, []),
+                                     ("쉼표 이름만 없다", listed, ["a.md,b.md"]),
+                                     ("쉼표 이름의 앞 조각과 같은 이름만 없다", listed, ["a.md"]),
+                                     ("쉼표 이름의 뒤 조각과 같은 이름만 없다", listed, ["b.md"]),
+                                     ("한 줄에 같은 이름이 두 번", ["a.md", "a.md"], [])):
+            with self.subTest(name):
+                there = [i.strip("`") for i in items if i not in missing]
+                rc, lines = verdict([], blocks=[block(specs=there, extras={"산출물": M.field_text(items)})])
+                self.assertEqual(rc, 3 if missing else 0, lines)
+                for gone in missing:
+                    if "," not in gone:
+                        self.assertTrue(lines[0].endswith(" — " + gone), lines)
 
     def test_uncounted_stage_says_the_stage_was_not_read(self):   # 넘김을 못 읽었다고 말하지 않는다 — 못 센 것은 단계다
         _rc, lines = verdict([], blocks=[block(stage="알 수 없음", reason="ref 를 읽지 못했다")])
