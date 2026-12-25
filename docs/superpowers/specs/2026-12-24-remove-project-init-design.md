@@ -97,10 +97,10 @@ E2 는 머지됐고(#539 · #565) project-init 을 말하는 줄은 E3 몫으로
 |---|---|---|
 | `test_entry_dep_needs.sh:44` 의 `SKILL.md` 수 | 11 | 10. 라벨의 「열한 개」 도 「열 개」 로 고친다 |
 | `test_switch_tables.sh:225` · `:257` 의 사전 검사 줄이 있는 진입 skill | 10 | 9. 라벨의 「열」 도 「아홉」 으로 고친다. `:297` 의 `nine == 9` 는 project-init 을 세지 않으므로 그대로 둔다 |
-| 같은 파일 `:71` 의 플러그인 수 | 3 | 2 |
+| 같은 파일 `:71` 의 플러그인 수 | 3 | 2. 라벨의 「셋이다」 도 「둘이다」 로 고친다 |
 | 같은 파일 `:356` 의 은퇴 이름 하한 | 19 이상 | 15 이상. 제거한 뒤 실제 수는 16 이고, #567 이 먼저 머지되면 17 이다 |
 | `test_python_floor.sh:559` · `:594` 의 훅 자리 | 3 | 2 |
-| `test_governance_no_capability_caps.sh:203–207` 의 진입 검사 링크 · python 사본 | 3 · 3 | 2 · 2. 「두」 를 읽는 갈래를 더한다 |
+| `test_governance_no_capability_caps.sh:203–207` 의 진입 검사 링크 · python 사본 | 3 · 3 | 2 · 2. 「두」 를 읽는 갈래를 더하고, 206행 라벨의 「셋이다」 도 「둘이다」 로 고친다 |
 
 `test_skill_cost_class_place.sh:85` 의 하한(10 이상)은 고치지 않는다. 지금 11개이고 제거하면 10개다.
 
@@ -111,11 +111,11 @@ E2 는 머지됐고(#539 · #565) project-init 을 말하는 줄은 E3 몫으로
 | `test_check_deps.sh` · `test_entry_dep_needs.sh` · `test_skill_cost_class_place.sh` | 목록에서 project-init 행을 뺀다. `test_check_deps.sh:17` 의 「배포 지점 셋」 은 「둘」 로 고친다 |
 | `test_entry_preflight.sh` | 목록에서 빼고, git 이 아닌 폴더의 견본을 spec-distill 로 바꾼다. 「세 표」 · 「세 배포 지점」 을 말하는 설명(36 · 51 · 54행)도 「두」 로 고친다 |
 | `test_inline_python_isolated.sh` | 나란한 배열 셋(`EXEMPT_PATHS` · `EXEMPT_NEEDLES` · `EXEMPT_REASONS`)에서 project-init 의 두 칸씩을 뺀다. 확인은 그대로다 |
-| `test_invocation_surface.sh` | 표에서 빼고, 모두 거짓이 되는 `user_only` 칸도 뺀다. 견본이 필요한 세 케이스(133 · 224 · 299행)를 남는 플러그인으로 바꾸고, `f1`(128행)이 기대하는 글을 새 실패 글에 맞춘다. `claude plugin validate --strict` 를 돌릴 목록을 spec-distill · quality-gates 로 한다(24-RC6). 둘 다 지금 경고 없이 통과한다. 따옴표 없는 훅 경로를 봐주던 예외(414–419행)도, 그것을 말하는 설명과 라벨(313–314 · 399–400 · 505행)도 걷는다. 이때 「설명 없는 실패」 의 조건을 「면제 경고가 0개」 에서 「다른 문제가 하나도 나오지 않음」 으로 바꾸고, 그 글자를 기대하는 단언(436행)은 글만 새 실패 글에 맞춘다 |
-| `test_python_floor.sh` | 목록에서 네 줄을 빼고 `plugins/quality-gates/hooks/session-progress-notice.py` 한 줄을 넣는다. 빠지는 훅이 `# guards:` 의 `plugins/**/*.py` 에 맞는 유일한 파일이라, 빼기만 하면 `test_guards_coverage_bidirectional.sh` 가 깨진다. 견본 이름(147–149 · 599 · 609행)을 quality-gates 의 훅으로 바꾸고, `C2` 의 빈 출력 확인은 뺀다(그 훅은 `SessionStart` 라 안내를 낸다). 따옴표 확인에서 project-init 을 건너뛰던 갈래(533행)를 지운다. 121행의 틀린 줄 번호(`review-diff.sh:388`)는 번호만 뺀다 |
-| `test_switch_tables.sh` | 기대값 두 행(103–104)과 project-init 갈래(275행)를 뺀다. 98행 주석의 「은퇴 17 행」 은 15 로 고친다. #567 이 은퇴 행을 하나 더하므로, 그 뒤에는 18 을 16 으로 고친다 |
-| `test_changelog_integrity.sh` | 건너뛴 판 표(148행)와 설명 두 곳(28–36 · 141–143행)에서 project-init 을 빼고 「둘」 을 「하나」 로 고친다. 두어도 통과하지만 볼 대상이 없는 줄이다 |
-| `test_no_write_matcher_hooks_repo.sh` | 허용 도구에서 `EnterWorktree` 를 뺀다. 없는 `CLAUDE.md` 문구의 인용(42행)을 빼고 이유만 남긴다. 양성 대조 둘을 지우므로 머리의 「양의 짝을 다섯」 을 「셋」 으로 고치고 양성 대조 1 · 2 를 말하는 구절을 뺀다. 107–108행의 플러그인 셋도 둘로 고친다 |
+| `test_invocation_surface.sh` | 표에서 빼고, 모두 거짓이 되는 `user_only` 칸도 뺀다. 견본이 필요한 세 케이스(133 · 224 · 299행)를 남는 플러그인으로 바꾸고, `f1`(128행)이 기대하는 글을 새 실패 글에 맞춘다. `claude plugin validate --strict` 를 돌릴 목록을 spec-distill · quality-gates 로 한다(24-RC6). 둘 다 지금 경고 없이 통과한다. 따옴표 없는 훅 경로를 봐주던 예외(414–419행)도, 그것을 말하는 설명과 라벨(313–314 · 399–400 · 505행)도 걷는다. 441행의 단언은 그대로 두고, 라벨 「면제 밖 hooks 경고는 RED」 만 「hooks 경고는 RED」 로 고친다. 이때 「설명 없는 실패」 의 조건을 「면제 경고가 0개」 에서 「다른 문제가 하나도 나오지 않음」 으로 바꾸고, 그 글자를 기대하는 단언(436행)은 글만 새 실패 글에 맞춘다 |
+| `test_python_floor.sh` | 목록에서 네 줄을 빼고 `plugins/quality-gates/hooks/session-progress-notice.py` 한 줄을 넣는다. 빠지는 훅이 `# guards:` 의 `plugins/**/*.py` 에 맞는 유일한 파일이라, 빼기만 하면 `test_guards_coverage_bidirectional.sh` 가 깨진다. 견본 이름(150 · 152 · 599 · 614행)을 quality-gates 의 훅으로 바꾸고, `C2` 의 빈 출력 확인은 뺀다(그 훅은 `SessionStart` 라 안내를 낸다). 따옴표 확인에서 project-init 을 건너뛰던 갈래(533행)를 지운다. 121행의 틀린 줄 번호(`review-diff.sh:388`)는 번호만 뺀다. 420행 주석의 「네 번째 플러그인」 은 「새 플러그인」 으로, 467행의 「호출 자리 셋」 은 「호출 자리 둘」 로 고친다 |
+| `test_switch_tables.sh` | 3행 주석의 「끄기 변수 표(switches.md) 셋」 을 「둘」 로 고친다. 기대값 두 행(103–104)과 project-init 갈래(275행)를 뺀다. 98행 주석의 「은퇴 17 행」 은 15 로 고친다. #567 이 은퇴 행을 하나 더하므로, 그 뒤에는 18 을 16 으로 고친다 |
+| `test_changelog_integrity.sh` | 건너뛴 판 표(148행)와 설명 두 곳(28–36 · 141–143행)에서 project-init 을 빼고 「둘」 을 「하나」 로 고친다. 39행의 「이 둘을」 은 「이 판을」 로 고친다. 두어도 통과하지만 볼 대상이 없는 줄이다 |
+| `test_no_write_matcher_hooks_repo.sh` | 허용 도구에서 `EnterWorktree` 를 뺀다. 없는 `CLAUDE.md` 문구의 인용(42행)을 빼고 이유만 남긴다. 양성 대조 둘을 지우므로 머리의 「양의 짝을 다섯」 을 「셋」 으로 고치고 양성 대조 1 · 2 를 말하는 구절을 뺀다. 107–108행의 플러그인 셋도 둘로, 5행의 「네 번째 플러그인」 은 「새 플러그인」 으로 고친다 |
 | `test_utf8_explicit.py` | 실제로 돌리는 `verdict.py` 에 맞춰 설명 두 곳(105 · 115행)을 고친다. 쓰지 않는 `import json` 과 project-init 테스트 경로를 뺀다 |
 | `hookprobe` · `seamprobe` 의 `MEASUREMENT.md` | 훅을 말하는 문장에 「측정 당시」 를 붙인다 |
 
