@@ -451,5 +451,5 @@ assert_contains "$QGR" '사용자 설정 파일은 agent 도 고칠 수 있다 �
 
 note "── codex_profile 경고를 보이라는 지침"
 # codex 를 부르는 자리는 모두 codex_review.py 의 표준 오류를 모두 보인다(codex_profile 줄도 거기로 나온다)
-assert_contains "$(cat shared/codex/codex-review.md)" '표준 오류의 줄은 성공했을 때도 사용자에게 보인다' "codex-review.md 가 표준 오류를 보이라고 한다"
+assert_contains "$(cat shared/codex/codex-review.md)" '표준 오류에 나온 줄은 성공했을 때도 네가 사용자에게 전한다' "codex-review.md 가 표준 오류를 보이라고 한다"
 finish

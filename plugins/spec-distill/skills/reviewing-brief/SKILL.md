@@ -718,7 +718,7 @@ python3 "$PR/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
 
 1. **엔진 게이트 결과** — 마지막 `gate --render` 전문 · 승인 게이트에 도달한 사유(열린 것 없음 · 상한 ·
    stagnation · 「미검증」 — 「미검증」은 마지막 요약의 `approval_label` 과 사유 `unverified` 그대로) · 리뷰 완료 여부(마지막 요약의 `round_reviewed` —
-   거짓이면 `unreviewed_reason` 과 함께) · 1단계에서의 사용자 선택 · 열린 채 남은 항목(`ask`·`decide`)과 미반영
+   거짓이면 `unreviewed_reason` 과 함께) · 1단계에서의 사용자 선택 · codex 가 답한 라운드마다의 원문 경로와 옮긴 개수 · 열린 채 남은 항목(`ask`·`decide`)과 미반영
    findings 목록(각각 이유와 함께).
 2. **degrade** — 아래 채널 전부.
 

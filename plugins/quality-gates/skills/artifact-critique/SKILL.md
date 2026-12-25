@@ -302,7 +302,7 @@ case "$R" in ''|*[!0-9]*) echo "[quality-gates] 라운드 번호는 숫자다" >
 ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" wait --run-dir "$RD/codex" --prompt "$RD/codex/prompt-t${T}-r${R}.md" ); echo "codex rc=$?"
 ```
 
-`DONE` 이면 지적을 이번 라운드의 `<목록>` 에 옮긴다 — `findings:` 목록과 `meta:` 를 두고, `meta:` 에는 `raw: <DONE 이 댄 원문 파일>` 도 적는다. 항목의 칸과 값은 비평자와 같고
+`DONE` 이면 지적을 이번 라운드의 `<목록>` 에 옮긴다 — `findings:` 목록과 `meta:` 를 두고, `meta:` 에는 `raw: "<DONE 이 댄 원문 파일>"` 도 적는다. 항목의 칸과 값은 비평자와 같고
 (`${CLAUDE_PLUGIN_ROOT}/agents/artifact-critic.md` 의 출력 꼴) `agent:` 는 `codex-reviewer` 다.
 
 codex 의 지적을 쓰지 못하는 경우는 둘이고, 서로 다른 줄로 알린다. 둘 다 비평자만으로 라운드를 잇는다:
