@@ -320,3 +320,4 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 | 151ae87f#r2.1 | 참고(ambiguity) #5-미룬-일과-끝내기-계획-1 — 설계문서 없이 가는 과제는 미룸 표를 어디에 두는지 적혀 있지 않다. — 고치면: 설계 없는 흐름의 과제는 지금 읽는 쪽 규칙대로 산출물 파일의 `## 미룸` 에 두고, 세 명령이 그 파일도 받는다고 한 문장 더한다. |
 | 1cdda836#r2.2 | 참고(handoff_incomplete) #files-to-modify — 미룬 일 절차를 새 형식에 열려면 고쳐야 하는 파일 여럿이 첫 PR 의 고칠 파일 목록에 없다. — 고치면: 계획 1 목록에 references/conducting.md · conducting-step-4.md · conducting-step-5.md · conducting-step-6.md, skills/epic-conductor/references/qg-review.md, scripts/check_bundle_coverage.py 를 더한다. |
 | e1b5b3be#r2.1 | 참고(handoff_incomplete) #handoff-context — 구현 중 리뷰 기준을 끼워 넣을 문장이 아직 머지되지 않은 PR 에만 있는데, 계획 전에 다시 볼 것 목록에 그 파일이 없다. — 고치면: 「계획 1 을 쓰기 전에 다시 볼 것」 에 conductor-dispatch.md 의 team 펜스(#536 이 더하는 REVIEW.md 문장)를 더한다. |
+- spec 승인 · 2026-12-25 · 「승인 — 계획 담당자에게 (Recommended)」
