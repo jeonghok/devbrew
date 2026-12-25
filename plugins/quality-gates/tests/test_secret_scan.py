@@ -263,5 +263,34 @@ class SecretScanTeeth(unittest.TestCase):
                 "AIza도 말한다. 주소postgres://db:5432/app를 쓴다. 비밀번호password를: 문자열")
         self.assertTrue(scan_ok(run(text, text)))
 
+    def test_key_stuck_to_a_code_fence_blocks(self):
+        # The word after ``` reads as a language name; a key stuck there is that word.
+        for rule, key in self.KEYS.items():
+            cases = {"one line": "```" + key + "```", "opening line": "```" + key + "\n```"}
+            for where, payload in cases.items():
+                with self.subTest(rule=rule, fence=where):
+                    out = run(payload, "")
+                    self.assertTrue(blocked(out), out)
+                    self.assertIn("finding: " + rule + " ", out)
+
+    def test_fence_word_stuck_after_a_key_blocks(self):
+        # Dropping the word is still needed: kept, it runs into a fixed-length key.
+        for rule in ("aws-access-key", "google-api-key"):
+            with self.subTest(rule):
+                out = run(self.KEYS[rule] + "```bash", "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: " + rule + " ", out)
+
+    def test_line_that_hits_both_fence_readings_is_reported_once(self):
+        out = run("```bash " + self.KEYS["aws-access-key"] + "```", "")
+        self.assertEqual(out.count("finding:"), 1, out)
+
+    def test_plain_code_blocks_with_language_names_pass(self):
+        langs = ("python", "python3", "bash", "json", "yaml", "typescript", "objective-c",
+                 "c++", "plaintext", "mermaid", 'ts title="x.ts"', "")
+        text = "\n".join("```" + lang + "\nauthenticateUserWithToken(src/__init__.py)\n```"
+                         for lang in langs) + "\n한 줄로 쓴 ```authenticateUserWithToken``` 도 있다."
+        self.assertTrue(scan_ok(run(text, text)))
+
 if __name__ == "__main__":
     unittest.main()

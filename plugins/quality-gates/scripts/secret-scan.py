@@ -14,6 +14,9 @@ strikethrough, zero-width characters) is NOT caught. Markdown is not parsed: a
 backslash. Elsewhere (an indented code block, a fence inside a quote) a split
 that depends on telling them apart can still pass.
 
+Each of these texts is scanned with its backticks removed. A word stuck to ``` is
+read both ways: dropped as a language name, and kept — it may be a key.
+
 Usage: secret-scan.py --payload <file> --corpus <file>
 """
 from __future__ import annotations
@@ -94,6 +97,12 @@ def normalize(text: str) -> str:
     return text.replace("`", "")
 
 
+def fence_readings(line: str) -> list[str]:
+    """The line without its backticks: the word after ``` dropped (a language
+    name), then kept (a key stuck to the fence is that word)."""
+    return list(dict.fromkeys((normalize(line).strip(), line.replace("`", "").strip())))
+
+
 def rendered_views(text: str) -> list[str]:
     """The text as it may read on screen, with the split marks undone. Text alone
     does not say which `<!--` opens a comment or which `__` is bold, so each
@@ -159,19 +168,18 @@ def value_shaped(rhs: str, corpus: str):
 
 def scan(payload: str, corpus: str):
     findings = []
-    for raw in normalize(payload).splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        hit = _known(line) or _high_entropy_in_corpus(line, corpus) or _quoted_source_value(line, corpus)
-        if not hit and KEYWORD.search(line):          # keyword = subordinate refinement
-            m = ASSIGN.search(line)
-            if m:
-                why = value_shaped(m.group(1).strip(), corpus)
-                if why:
-                    hit = f"keyword+{why}"
-        if hit:
-            findings.append(f"finding: {hit} [redacted]")
+    for raw in payload.splitlines():
+        for line in fence_readings(raw):
+            hit = _known(line) or _high_entropy_in_corpus(line, corpus) or _quoted_source_value(line, corpus)
+            if not hit and KEYWORD.search(line):          # keyword = subordinate refinement
+                m = ASSIGN.search(line)
+                if m:
+                    why = value_shaped(m.group(1).strip(), corpus)
+                    if why:
+                        hit = f"keyword+{why}"
+            if hit:
+                findings.append(f"finding: {hit} [redacted]")
+                break                                     # one finding per line
     return findings
 
 
