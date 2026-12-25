@@ -702,6 +702,8 @@ python3 "$PR/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render 
 ```
 <!-- gate-text:end -->
 
+**결과 글을 내지 못했으면**(rc 가 0 도 3 도 아니다 — 원장이 없다 등) 절차서 8단계의 「멈춘다」 는 이 skill 에서 리뷰 질문을 더 하지 않는다는 뜻이다. 리뷰가 끝나지 않았다는 것과 그 사유를 사용자에게 그대로 알리고, record(`pipeline` / `all` / `unavailable`, reason = 그 사유)를 남긴 뒤 Step B 로 돌아간다. 이 펜스를 다시 돌리지 않고, 결과 글의 첫 줄과 전문 파일의 경로 대신 그 사유를 넘긴다.
+
 **라운드 게이트의 경고 줄.** 라운드 게이트 질문에도 brief 경고 원장의 짧은 줄(`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄)을 함께 싣는다. 그 줄이 있으면(경고가 있으면) 렌더 첫 줄의 「이상 없음」·「경고 없음」은 질문에 쓰지 않는다.
 
 **승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다.** 진행 결정은 호출자
@@ -723,7 +725,7 @@ python3 "$PR/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render 
   완료가 아니고, 렌더 첫 줄도 「이상 없음」·「경고 없음」이 아니다.
 - **polite stop 금지 (AP2)** — 이 skill 을 끝내는 모든 경로는 게이트 결과를 싣고 Step B 로 돌아가거나,
   게이트를 거치지 않는 예외 경로(진입 게이트 차단 · 엔진 상태 디렉토리 없음 · 엔진 init 거부 ·
-  번들 실패)면 record 와 명시적 advisory 단락을 동반하고 Step B 로 돌아간다. 조용한 종료는 금지다.
+  번들 실패 · 결과 글을 내지 못함)면 record 와 명시적 advisory 단락을 동반하고 Step B 로 돌아간다. 조용한 종료는 금지다.
 
 ## Step B 로 돌아간다
 
