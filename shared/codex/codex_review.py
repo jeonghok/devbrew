@@ -1234,7 +1234,7 @@ def _look(run: Run, record, alive: bool) -> tuple:
     if verdict == "done" and turns[-1] is not answers[-1]:
         why = {"complete": "empty_answer", "aborted": "끊김", "running": "끝나지 않음"}
         say("마지막 답 뒤의 턴에는 답이 없다 — " + " · ".join(
-            (t.error or why[t.state]) + (" %r" % t.message if t.message else "") for t in turns[turns.index(answers[-1]) + 1:]))
+            (t.error or why[t.state]) + (" · codex 가 낸 오류 %r" % t.message if t.message else "") for t in turns[turns.index(answers[-1]) + 1:]))
     return verdict, reason, turns[-1].message if turns else ""
 
 
