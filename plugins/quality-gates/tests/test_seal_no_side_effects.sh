@@ -6,6 +6,7 @@
 # 정확히 그 결함(인덱스를 리포 안 추적 자리에 두면 봉인 트리에 들어간다)을 잡았다.
 # 위치가 아니라 **결과**를 잰다.
 set -u
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' shared/worktree/seal-worktree.sh shared/worktree/qg-worktree.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 SEAL="$PLUGIN_ROOT/scripts/seal-worktree.sh"
