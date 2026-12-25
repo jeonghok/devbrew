@@ -63,7 +63,7 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
 - 의존: E2, E3, E4, E5, E8, E9, E10, E11
 - 브랜치: feature/output-improvement-check
 - 묶음: E7.md
-- 경로 예약: tools/plain-language/, shared/tests/test_window_phrases.sh, plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh, plugins/spec-distill/tests/test_session_record.py, docs/removed-tests.md
+- 경로 예약: tools/plain-language/, shared/tests/test_window_phrases.sh, plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh, plugins/spec-distill/tests/test_session_record.py, plugins/spec-distill/tests/test_plain_gate_templates.sh, docs/removed-tests.md
 
 ### E8 — 지휘 문서의 화면 글 지시 걷기
 - 의도: 지휘 절차 문서가 지휘자의 질문 · 보고 · 옮긴 질문의 글자와 모양을 정하지 않게 한다
@@ -172,6 +172,11 @@ source_brief: docs/superpowers/intent/2026-11-29-obvious-tradeoff-text-brief-con
   - 「그래」
   - 「고친다 — 이것도 하지 않는다고 적기」
   - 「이대로 다시 나눈다」
+
+### 2026-12-25 · E7 경로 예약에 경고 알림을 보는 확인을 옮겨 받을 테스트를 더한다
+- 바뀜: 바뀐 에픽 E7 「옮긴다 (Recommended)」
+- 원문:
+  - 「옮긴다 (Recommended)」
 
 ## 위험 번호표
 
