@@ -266,6 +266,12 @@ def session_roots(folder: Path, home: Path) -> tuple:
         # 괄호까지 본다 — 깨진 worktree 도 「not a git repository: <경로>」 라고 한다
         if not done or done[0] == 0 or b"not a git repository (or any " not in done[2]:
             raise
+        # 레포 안인데도 같은 말을 할 때가 있다. 홈에 `.git` 이 있을 때도 같으므로 아래의 홈 규칙보다 먼저 본다
+        here = Path(os.path.realpath(str(folder)))
+        for place in (here, *here.parents):
+            if os.path.lexists(str(place / ".git")):
+                raise Stop("roots_unknown", "git 은 %r 가 레포 안이 아니라고 하는데 %r 가 있다. 그 `.git` 이 깨졌거나 읽을 수 없거나, "
+                           "GIT_CEILING_DIRECTORIES 가 찾기를 막았을 수 있다" % (str(folder), str(place / ".git")))
     if any(os.path.samefile(str(folder), str(place)) for place in (home, *home.parents)):
         say("세션의 폴더 %r 는 홈을 품고 있어 .env 를 그 바로 안과 홈 바로 안에서만 막았다. 더 깊은 곳은 찾지 않아 codex 가 읽을 수 있다" % str(folder))
         return [], list(dict.fromkeys([folder, home]))

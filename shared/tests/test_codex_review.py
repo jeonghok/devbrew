@@ -356,6 +356,23 @@ class Secrets(Base):
         with mock.patch.object(cr, "_run", return_value=None):   # 시간을 넘겼다
             self.assert_stops("roots_unknown", cr.session_roots, plain, self.home)
 
+    def test_a_repo_that_git_does_not_find_is_not_taken_for_a_plain_folder(self):
+        # 세 경우 모두 git 은 레포가 아닌 폴더에서와 같은 말을 한다
+        repo, link = self.top / "repo", self.top / "link"
+        (repo / "sub").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        link.symlink_to(repo / "sub")
+        for folder in (repo / "sub", link):
+            self.assertEqual(cr.session_roots(folder, self.home), ([repo], []))
+            with self.subTest("찾기를 막았다", folder=folder.name), mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(repo)}):
+                self.assert_stops("roots_unknown", cr.session_roots, folder, self.home)
+        (repo / ".git/HEAD").unlink()
+        for folder in (repo, repo / "sub", link):
+            with self.subTest("HEAD 가 없다", folder=folder.name):
+                self.assert_stops("roots_unknown", cr.session_roots, folder, self.home)
+        with self.subTest("홈의 .git 이 깨졌다"):
+            self.assert_stops("roots_unknown", cr.session_roots, repo, repo)
+
 
 class Mcp(Base):
     def off(self, servers, mode=""):

@@ -247,7 +247,8 @@ Agent({
 (도중에 맥락을 잃었으면 다시 읽는다). 라운드마다 `start` 를 부르고 비평자와 나란히 돌린다. 절차에 줄 것:
 
 - `<run-dir>` 은 `$RD/codex` 하나이고, `<목록>` 은 라운드마다 다른 `$RD/codex/findings-t<T>-r<R>.yaml` 이다. 이번 라운드에 `start` 를
-  불렀으면 `prompt-t<T>-r<R>.md` 가 있다. 없으면 `wait` 펜스가 `FAILED not_started` 를 낸다 — 띄우기 펜스부터 돈다.
+  불렀으면 `prompt-t<T>-r<R>.md` 가 있다. 없으면 `wait` 펜스가 `FAILED not_started` 를 낸다 — 띄우기 펜스를
+  아직 돌리지 않았으면 돌리고, 돌렸는데 실패했으면 그 사유로 codex 없이 잇는다.
 - 담을 커밋은 펜스가 지금의 작업 폴더를 담아 만든다. 견줄 커밋은 없다.
 - 첫 글의 문서 경로는 펜스가 적는다 — 복사본에 있으면 그 안의 경로, 없으면(git 이 무시하는 파일, `.agents` · `.codex` 아래) 원본의 절대
   경로다. 커밋하지 않은 `.env` · `.env.*` 는 codex 가 어디서도 읽지 못해 띄우지 않는다(`FAILED doc_not_readable`).
