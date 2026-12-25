@@ -544,7 +544,7 @@ class RulesBranch(TeamRepo):   # R3 AC17
     def test_refuses_names_a_person_or_a_shell_would_misread(self):
         LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
         before = self.refs()
-        for name in ("chore/a\u200bb", "chore/a\u202eb", "chore/a'b", "-chore/a"):
+        for name in ("chore/a\u200bb", "chore/a\u202eb", "chore/a'b", "-chore/a", "@", "+chore/a"):
             with self.assertRaises(CB.BranchError) as cm:
                 LS.rules_branch(str(self.w), rm(ALPHA), SID, name)
             self.assertEqual(cm.exception.rc, 2, repr(name))

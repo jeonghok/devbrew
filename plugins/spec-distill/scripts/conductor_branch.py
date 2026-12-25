@@ -324,7 +324,7 @@ def branch_rule(root) -> tuple:
         content = blob.decode("utf-8")
     except UnicodeDecodeError:
         return "읽지 못함", "%s 가 UTF-8 글이 아니다" % repo_defaults.BRANCH_RULE_FILE
-    match = re.search(r"```regex\n(.+?)\n```", content)   # 규칙 문서의 정규식을 이름의 앞에서부터 맞춘다(`match`)
+    match = re.search(r"```regex\n(.+?)\n```", content)   # 첫 regex 블록을 꺼낸다 — 이름에 맞추는 것은 부르는 쪽이다
     if not match or not match.group(1).strip():
         return "읽지 못함", "%s 에 쓸 수 있는 regex 블록이 없다" % repo_defaults.BRANCH_RULE_FILE
     try:

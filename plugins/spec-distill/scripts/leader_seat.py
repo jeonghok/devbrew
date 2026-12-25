@@ -374,12 +374,13 @@ def _diff_lines(now: Optional[str], copy: Optional[str]) -> list:
 
 
 def _check_branch_name(root, branch) -> None:
-    """규칙 브랜치 이름 — git 이 `refs/heads/<이름>` 을 받아야 한다. git 이 받아도 상태 브랜치 접두 · `HEAD` · `-` 시작 ·
-    보이지 않는 글자 · 작은따옴표(문서는 이름을 작은따옴표로 감싸 명령에 넣는다)는 거절한다. 레포에 규칙 문서가 있으면
-    규칙 문서의 정규식을 이름의 앞에서부터 맞춘다(`match`). 거절은 BranchError(2), git 이 이름을 확인하지 못했거나 규칙을 읽지 못하면 3."""
+    """규칙 브랜치 이름 — git 이 `refs/heads/<이름>` 을 받아야 한다. git 이 받아도 상태 브랜치 접두 · `HEAD` · `@` · `-` 나 `+` 시작
+    (git 명령이 브랜치 이름이 아닌 뜻으로 읽는다) · `CB.visible` 이 바꾸는 글자 · 작은따옴표(문서는 이름을 작은따옴표로 감싸 명령에 넣는다)는
+    거절한다. 레포에 규칙 문서가 있으면 규칙 문서의 정규식을 이름의 앞에서부터 맞춘다(`match`).
+    거절은 BranchError(2), git 이 이름을 확인하지 못했거나 규칙을 읽지 못하면 3."""
     if not isinstance(branch, str) or branch.startswith(team_layout.STATE_BRANCH_PREFIX):
         raise CB.BranchError(2, BAD_BRANCH % CB.visible(str(branch)) + " — %s… 는 상태 브랜치의 자리다" % team_layout.STATE_BRANCH_PREFIX)
-    if branch == "HEAD" or branch.startswith("-") or CB.visible(branch) != branch or "'" in branch:
+    if branch in ("HEAD", "@") or branch.startswith(("-", "+")) or CB.visible(branch) != branch or "'" in branch:
         raise CB.BranchError(2, BAD_BRANCH % CB.visible(branch))
     rc, _o, err = CB.git(root, "check-ref-format", "refs/heads/" + branch)
     if rc == 1:   # git 의 「이름이 틀렸다」 — 다른 코드는 확인하지 못한 것이다
