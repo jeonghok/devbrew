@@ -111,17 +111,19 @@ case_index_file_cleaned_up() {
 
 # 강제로 끊긴 봉인이 남긴 것은 하루 뒤의 봉인이 치운다. 새것(도는 봉인의 것일 수 있다)과 다른 이름은 그대로다.
 case_old_leftovers_are_removed() {
-  mk_repo
-  local name
-  for name in qg-seal-aaaaaaaa.1.index qg-seal-aaaaaaaa.1.index.lock qg-seal-bbbbbbbb.2.index qg-seal-notes index.old; do
-    : > ".git/$name"
-    case "$name" in *bbbbbbbb*) ;; *) touch -t 202001010000 ".git/$name" ;; esac
+  local name kind
+  for kind in "보통 레포" "\`.git\` 이 링크인 레포"; do
+    mk_repo
+    for name in qg-seal-aaaaaaaa.1.index qg-seal-aaaaaaaa.1.index.lock qg-seal-bbbbbbbb.2.index qg-seal-notes index.old; do
+      : > ".git/$name"
+      case "$name" in *bbbbbbbb*) ;; *) touch -t 202001010000 ".git/$name" ;; esac
+    done
+    [ "$kind" = "보통 레포" ] || { mv .git "$REPO.git" && ln -s "$REPO.git" .git; }
+    assert_grep "$(bash "$SEAL" seal "$SID")" '^[0-9a-f]{40}$' "남은 것이 있어도 봉인한다(${kind})"
+    assert_eq "$(cd .git && ls -d qg-seal-* index.old | tr '\n' ' ')" "index.old qg-seal-bbbbbbbb.2.index qg-seal-notes " "하루 넘은 봉인 인덱스와 lock 만 지운다(${kind})"
+    rm -rf "$REPO.git"
+    cleanup
   done
-  mv .git "$PWD.git" && ln -s "$PWD.git" .git   # `.git` 이 링크인 레포에서도 치운다
-  assert_grep "$(bash "$SEAL" seal "$SID")" '^[0-9a-f]{40}$' "남은 것이 있어도 봉인한다"
-  assert_eq "$(cd .git && ls -d qg-seal-* index.old | tr '\n' ' ')" "index.old qg-seal-bbbbbbbb.2.index qg-seal-notes " "하루 넘은 봉인 인덱스와 lock 만 지운다"
-  rm -rf "$(cd .git && pwd -P)"
-  cleanup
 }
 
 # 흔한 사용자 리포 — .claude/ 를 무시하지 않는다(.claude/settings.json 을 커밋한다).
