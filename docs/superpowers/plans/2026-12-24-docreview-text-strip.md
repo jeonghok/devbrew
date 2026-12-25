@@ -106,7 +106,7 @@
 설계 §9 의 표다. 조사 표(`docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/inventory/refresh-2026-12-21/E10.md`)의 288자리를 `1e4a9e883` 에서 모두 다시 읽었고, 이번에 새로 드는 자리(질문 재료를 가리키던 구절 · E9 가 넘긴 자리)를 더했다. 2026-12-24 에 함께 고치기로 한 열 곳(등급 알림 아홉 · `team-files.md` 한 구절)은 자리 표 6 에 있다.
 
 - **행 번호.** `#L<n>` 은 조사 표 파일의 줄 번호다(그 줄의 행). 조사 표에 없던 자리는 `새-<묶음>-<번호>` 다. 한 조사 행이 여러 줄을 묶었으면 같은 번호로 여러 줄에 나눠 적었다(#L241 · #L274 · #L298).
-- **칸.** 자리(파일:줄 · 절) · 지금 문장 · 판정 · 고친 문장이나 남는 알림 · 함께 고칠 테스트. 판정은 지움 · 줄임 · 남김이다(자리 표 6 의 아홉과 「구현 뒤에 더한 자리」 의 둘만 「더함」 이다 — 걷지 않고 사실 하나를 더한다). 지움과 줄임 행에는 남는 알림이나 「모양뿐」 을 적었다. `<br>` 과 ⏎ 는 줄바꿈이다.
+- **칸.** 자리(파일:줄 · 절) · 지금 문장 · 판정 · 고친 문장이나 남는 알림 · 함께 고칠 테스트. 판정은 지움 · 줄임 · 남김이다(자리 표 6 의 아홉과 「구현 뒤에 더한 자리」 의 둘만 「더함」 이다 — 걷지 않고 사실 하나를 더한다. B10 만 「고침」 이다 — 코드의 잘못을 고친다). 지움과 줄임 행에는 남는 알림이나 「모양뿐」 을 적었다. `<br>` 과 ⏎ 는 줄바꿈이다.
 - **남김 행.** 조사와 판정이 같고 고칠 것이 없는 행은 표 아래 「남김으로 둔 행」 에 번호만 적었다. 조사와 다르게 남긴 행은 표에 까닭과 함께 적거나 그 줄 아래에 적었다.
 - **줄 번호보다 글자.** 「지금 문장」 은 구현 때 `grep -cF` 로 찾는다. `…` 로 줄인 문장은 앞 조각과 뒤 조각을 따로 찾는다. 찾지 못하면 멈춘다(「구현을 시작하는 조건」 3).
 - **테스트 이름.** 폴더 없이 적은 테스트는 `plugins/spec-distill/tests/` 아래다. `T/` 는 `shared/tests/`, `P/` 는 `plugins/spec-distill/tests/`, `cases*.sh` 는 `shared/tests/fixtures/docreview/`, `mutations.sh` 는 `shared/tests/test_docreview_mutations.sh` 다. 이 칸은 그 글자를 읽는 자리의 목록이고, 테스트를 어떻게 할지는 「테스트 표」 가 정한다.
@@ -575,7 +575,7 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 |---|---|---|---|---|
 | B6 · 절차서 `reviewing-document.md` 8단계 · `spec-review/SKILL.md` `## 게이트` · `reviewing-brief/SKILL.md` `## 게이트` | 없음(질문 재료의 `EXTRA_SUMMARY` 가 싣던 사실이다 — #L315) | 더함 | 「추가 라운드를 열지 묻는 질문에서는 재리뷰 상한에 닿았다는 것도 알린다.」 세 파일이 같은 글자다 | 없음 |
 | B8 · `plugins/spec-distill/references/redecompose.md` 의 끝 문장 | 「(기본 하나 — 여럿이거나 병렬이면 밝힌다)」 | 지움 | 남는 알림: 다음 할 일 | 없음 |
-| B9 · `reviewing-brief/SKILL.md` `## 게이트` 의 펜스 뒤와 「polite stop 금지」 | 결과 글을 내지 못했을 때 어디로 가는지가 절차서와 어긋난다 | 더함 | 리뷰가 끝나지 않았다는 것과 사유를 알리고, 기록을 남긴 뒤 Step B 로 돌아간다. 예외 목록에 「결과 글을 내지 못함」 을 더한다 | 없음 |
+| B9 · `reviewing-brief/SKILL.md` `## 게이트` 의 펜스 뒤와 「polite stop 금지」 | 결과 글을 내지 못했을 때 어디로 가는지가 절차서와 어긋난다 | 더함 | 리뷰가 끝나지 않았다는 것과 사유를 알리고, 기록을 남긴 뒤 Step B 로 돌아간다. 예외 목록에 「결과 글을 내지 못함」 을 더한다 | `test_reviewing_brief_skill.sh` 16절에 갈 곳의 확인 하나를 더하고, 예외 목록의 확인에 이 경로를 넣음 |
 | 머지 앞 리뷰 · 절차서 `reviewing-document.md` 의 「기타 칸의 「전문」」 | 「「전문」 줄이 가리키는 파일의 글」 · 「다시 띄운 질문에도 「전문」 줄이 있다」 | 줄임 | 「전문 파일의 글」 · 「다시 띄운 질문에서도 전문 파일의 경로를 알린다」<br>남는 알림: 전문 파일의 글 · 전문 파일의 경로 | 없음 |
 | B10 · `docreview_state.py` 의 `_decision_fact_lines` | 표시용 칸(`decision_view`)이 없으면 지적에 고치면 · 그대로 두면이 있어도 적지 않았다고 표시한다 | 고침 | 지적에 적힌 두 칸을 보이고, 그것도 없을 때만 적지 않았다고 표시한다. 라우팅을 거친 결정에는 늘 표시용 칸이 있어 리뷰에서 보는 글은 같다 | `cases_ask.sh` 에 `case_gate_render_fields_without_view` 를 더함 |
 
@@ -1018,7 +1018,7 @@ README 의 바뀌는 문장(새-RB-22 – 32)을 무는 테스트는 찾지 못�
 
 - 과제 3 · 5 · 6 · 7 의 걸음 — `test_gate_text_wiring.sh` 행동 3 · 5 의 표지 확인 · `test_ledger_wiring.sh` 39 – 40 · `test_finish_pr_merge.sh` 43 · `test_docreview_agent_fields.sh` 94 – 95.
 - `case_I4_category_newline_collapsed` — `test_docreview_mutations.sh` 의 변이 `impact_line_unfolded` 가 덮는다.
-- 머지 앞 리뷰 뒤(2026-12-25) — 행동 4 · `case_gate_file_symlink_refused`(링크 거부를 뺀 사본) · `case_advice_odd_text_one_line`(줄바꿈 접기를 뺀 사본) · `case_gate_file_is_write_command` 와 `test_ledger_wiring.sh` 132(읽기 전용 목록에 `gate-file` 을 넣은 사본). 모두 실패했다. 링크 거부는 두 겹이라 행동 4 는 두 겹과 링크를 따라가지 않는 쓰기를 함께 빼야 실패한다.
+- 머지 앞 리뷰 뒤(2026-12-25) — 행동 4 · `case_gate_file_symlink_refused`(링크 거부를 뺀 사본) · `case_advice_odd_text_one_line`(줄바꿈 접기를 뺀 사본) · `case_gate_file_is_write_command` 와 `test_ledger_wiring.sh` 132(읽기 전용 목록에 `gate-file` 을 넣은 사본). 모두 실패했다. 링크 거부는 두 겹이라 행동 4 는 두 겹을 함께 빼면 사유 줄의 확인이 실패하고, 링크를 따라가지 않는 쓰기까지 빼면 링크 너머에 쓰지 않는다는 확인도 실패한다.
 
 | 행 | 판정 | 무엇이 바뀌나 |
 |---|---|---|
