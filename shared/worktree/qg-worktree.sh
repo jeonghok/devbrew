@@ -111,7 +111,7 @@ foreign_copy_reason() {   # <path>
       if [[ "$(basename "$(dirname "$admin")")" == worktrees && "$(dirname "$(dirname "$admin")")" -ef "$common" ]]; then
         if [[ ! -e "$admin" ]]; then
           confirmed_gone "$admin" && return 1
-          echo "이 저장소의 worktree 인데 관리 폴더에 들어갈 수 없어 브랜치를 쥐었는지 확인하지 못했다"; return 0
+          echo "이 저장소의 worktree 인데 관리 폴더가 남아 있는지 알 수 없어 브랜치를 쥐었는지 확인하지 못했다"; return 0
         fi
         without_repo_env git --git-dir="$admin" symbolic-ref -q HEAD >/dev/null 2>&1 || rc=$?   # 0 브랜치 · 1 브랜치 없음 · 그 밖은 모름
         case "$rc" in
@@ -122,7 +122,7 @@ foreign_copy_reason() {   # <path>
         return 0
       fi
       [[ ! -e "$admin" ]] || { echo "폴더의 .git 이 이 저장소의 worktree 가 아닌 곳을 가리킨다"; return 0; }
-      confirmed_gone "$admin" || { echo "폴더의 .git 이 가리키는 곳에 들어갈 수 없어 누구의 것인지 모른다"; return 0; }
+      confirmed_gone "$admin" || { echo "폴더의 .git 이 가리키는 곳이 있는지 알 수 없어 누구의 것인지 모른다"; return 0; }
       unsure="폴더의 .git 이 가리키는 곳을 찾을 수 없"
     fi
   fi

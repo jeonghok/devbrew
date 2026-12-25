@@ -600,7 +600,7 @@ else
       if [ "$how" = remove ]; then run_in "$A" "$WT" remove "$HEAD_SLOT"
       else run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; fi
       chmod 700 "$shut"; kept "들어갈 수 없다 · ${what} · $how" "$HEAD_SLOT"
-      assert_contains "$(cat "$ISO_HOME/err")" "들어갈 수 없" "[들어갈 수 없다 · ${what} · $how] 까닭을 댄다"
+      assert_contains "$(cat "$ISO_HOME/err")" "있는지 알 수 없어" "[들어갈 수 없다 · ${what} · $how] 까닭을 댄다"
       rm -rf "$A/box"
     done
   done
@@ -620,6 +620,7 @@ own_copy "$HEAD_SLOT"; run_in "$A" "${AS_A[@]}" "$WT" remove "$HEAD_SLOT"; gone 
 own_copy "$LINKED_SLOT"; run_in "$A/linked" "$WT" remove "$LINKED_SLOT"; gone "자기 사본 · 연결된 worktree 안" "$LINKED_SLOT"
 own_copy "$HEAD_SLOT"; chmod 000 "$HEAD_SLOT"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "열 수 없는 자기 사본" "$HEAD_SLOT"
 own_copy "$HEAD_SLOT"; printf '%s\r\n' "$(cat "$HEAD_SLOT/.git")" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 CRLF" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; echo "gitdir: $A/.git/HEAD/worktrees/x" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 가리키는 길 가운데가 파일이다" "$HEAD_SLOT"
 for link in "" "깨진 글"; do   # 등록이 남아 있으면 자기 사본이다. 등록이 없는 짝은 위의 남기는 행이다
   own_copy "$HEAD_SLOT"; printf '%s' "$link" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 「${link}」" "$HEAD_SLOT"
   own_copy "$HEAD_SLOT"; printf '%s' "$link" > "$HEAD_SLOT/.git"; echo junk > "$HEAD_SLOT/junk"
