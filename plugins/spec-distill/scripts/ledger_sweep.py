@@ -35,6 +35,7 @@ STATE_FILE = "docreview-state.md"
 OLD_SUBDIR = "docreview"
 LEGACY_INTERVIEW = "state.local.md"
 PENDING_SWEEP_AGE_S = 60
+CLOSE_BUDGET = 60   # 닫히지 않는 창이 있을 때, 정리 한 번이 닫기에 쓰는 초
 
 
 class Report:
@@ -100,7 +101,8 @@ class CodexCloser:
 
     def __init__(self, root: Path) -> None:
         self.root = root
-        self.how = "--now"
+        self.no_hc = self.alive = False
+        self.spent = 0.0
 
     def __call__(self, ledger: Path) -> bool:
         codex, doc = ledger / "codex", recorded_doc(ledger)
@@ -113,14 +115,23 @@ class CodexCloser:
         if os.path.realpath(state_root(str(near))) != os.path.realpath(self.root):   # 다른 레포를 가리키는 원장
             near = self.root
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=near, capture_output=True, text=True)
-        done = subprocess.run([sys.executable, "-I", "-X", "utf8", str(HERE / "codex_review.py"), "close", self.how, "--run-dir", str(codex)],
+        # hc 가 없으면 어느 창도 닫을 수 없고, 끝나지 않는 창은 하나에 10초쯤 든다. 더 닫지 않을 때는 이미 다 닫힌 원장인지만 묻는다
+        given_up = self.no_hc or self.alive and self.spent >= CLOSE_BUDGET
+        started = time.monotonic()
+        done = subprocess.run([sys.executable, "-I", "-X", "utf8", str(HERE / "codex_review.py"), "close", "--check" if given_up else "--now", "--run-dir", str(codex)],
                               cwd=top.stdout.strip() or near, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.spent += time.monotonic() - started
         if done.returncode == 0:
             return not (doc and os.path.exists(doc))   # 닫는 동안 문서가 돌아왔으면 남긴다
-        self.how = "--check"   # 못 닫는 까닭은 뒤 원장에도 같기 쉽다. 이미 닫힌 것인지만 묻는다
+        kept = "[spec-distill] 원장을 지우지 않았다({0!r}) — ".format(ledger.name)
+        if given_up:
+            print(kept + "앞 원장의 codex 창이 끝났는지 확인하지 못해 이 원장의 codex 는 닫아 보지 않았다", file=sys.stderr)
+            return False
         # 표준 오류에는 레포가 심었을 수 있는 글이 섞인다 — 표준 출력만 옮긴다
         told = done.stdout.decode("utf-8", "replace").splitlines() or ["판결 없이 끝났다(rc={0})".format(done.returncode)]
-        print("[spec-distill] 원장을 지우지 않았다 — codex 를 닫지 못했다({0!r}): {1}".format(ledger.name, " · ".join(told)), file=sys.stderr)
+        self.no_hc = told[-1].endswith(" hc_missing")
+        self.alive = self.alive or told[-1].endswith(" window_alive")
+        print(kept + "codex 를 닫지 못했다: " + " · ".join(told), file=sys.stderr)
         return False
 
 
