@@ -468,27 +468,27 @@ class UnittestDirTimingTests(unittest.TestCase):
 
     def test_teardown_time_charged_to_own_module(self):
         self.write("test_a.py", "import time\nimport unittest\n\n"
-                   "def tearDownModule():\n    time.sleep(0.2)\n\n"
+                   "def tearDownModule():\n    time.sleep(1.0)\n\n"
                    "class A(unittest.TestCase):\n"
-                   "    @classmethod\n    def tearDownClass(cls):\n        time.sleep(0.3)\n\n"
+                   "    @classmethod\n    def tearDownClass(cls):\n        time.sleep(1.5)\n\n"
                    "    def test_1(self): pass\n")
         self.write("test_b.py", PASS_PY)
         rc, _, secs = self.run_timed()
         self.assertEqual(rc, 0)
-        self.assertGreaterEqual(secs["pkg/tests/test_a.py"], 0.5)
-        self.assertLess(secs["pkg/tests/test_b.py"], 0.25)
-        # 준비 몫에서 안에 든 모듈 정리를 빼지 않으면 그 0.2 초가 두 번 세어진다
-        self.assertLess(sum(secs.values()), 0.65)
+        self.assertGreaterEqual(secs["pkg/tests/test_a.py"], 2.5)
+        self.assertLess(secs["pkg/tests/test_b.py"], 0.9)
+        # 준비 몫에서 안에 든 모듈 정리를 빼지 않으면 그 시간이 두 번 세어진다
+        self.assertLess(sum(secs.values()), 3.4)
 
     def test_last_module_teardown_kept(self):
         self.write("test_a.py", PASS_PY)
         self.write("test_z.py", "import time\nimport unittest\n\n"
-                   "def tearDownModule():\n    time.sleep(0.3)\n\n"
+                   "def tearDownModule():\n    time.sleep(1.0)\n\n"
                    "class Z(unittest.TestCase):\n    def test_1(self): pass\n")
         rc, _, secs = self.run_timed()
         self.assertEqual(rc, 0)
-        self.assertGreaterEqual(secs["pkg/tests/test_z.py"], 0.3)
-        self.assertLess(secs["pkg/tests/test_a.py"], 0.25)
+        self.assertGreaterEqual(secs["pkg/tests/test_z.py"], 1.0)
+        self.assertLess(secs["pkg/tests/test_a.py"], 0.9)
 
     def test_setupclass_failure_module_has_line(self):
         self.write("test_c.py", "import time\nimport unittest\n\nclass C(unittest.TestCase):\n"

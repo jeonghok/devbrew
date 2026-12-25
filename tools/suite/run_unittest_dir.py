@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """디렉토리 하나의 unittest 를 찾아 돌린다 — 실패마다 unittest 의 `FAIL:` · `ERROR:` 줄, 하나라도 있으면 rc 1.
+돈 테스트도 건너뛴 테스트도 없으면 표준 오류에 알리고 rc 1.
 
 사용: python3 tools/suite/run_unittest_dir.py <디렉토리> [패턴]   (패턴 기본 test_*.py)
 스크립트 파일 호출이라 sys.path 맨 앞은 이 폴더이고, 사용자 site-packages 는 그대로 남는다.
@@ -120,6 +121,16 @@ def write_timing(path, module_secs):
         print("run_unittest_dir: 시간 기록 파일에 쓸 수 없다 — 기록하지 않는다: %s" % path, file=sys.stderr)
 
 
+def exit_code(result, start):
+    """실패가 없어도 돈 테스트와 건너뛴 테스트가 하나도 없으면 1 이다. setUpClass 에서 건너뛴 클래스는 testsRun 에 들지 않는다."""
+    if not result.wasSuccessful():
+        return 1
+    if not result.testsRun and not result.skipped:
+        print("run_unittest_dir: 돌린 테스트가 없다: %s" % start, file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv):
     os.environ.pop("SUITE_ONLY_FAILED_FILE", None)
     timing = os.environ.pop("SUITE_TIMING_FILE", "")
@@ -135,7 +146,7 @@ def main(argv):
     if not timing:
         suite = unittest.defaultTestLoader.discover(start, pattern=pattern)
         result = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(suite)
-        return 0 if result.wasSuccessful() else 1
+        return exit_code(result, start)
     try:
         base = os.getcwd()
         start_abs = os.path.abspath(start)
@@ -149,7 +160,7 @@ def main(argv):
                                      resultclass=timed_result_class(start_abs, base))
     result = runner.run(suite)
     write_timing(timing, result.module_secs)
-    return 0 if result.wasSuccessful() else 1
+    return exit_code(result, start)
 
 
 if __name__ == "__main__":
