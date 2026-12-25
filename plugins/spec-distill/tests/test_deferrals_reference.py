@@ -162,7 +162,7 @@ class Reference(unittest.TestCase):
     def test_rows_waiting_for_a_new_epic_are_candidates_too(self):
         # 깨지면: 새 에픽으로 정한 일이 아직 에픽이 아니라는 까닭으로 할 일이 비어도 떠오르지 않는다
         fill = only_line(doc("references/conducting-step-1.md"), "「모자라면 채우기」", lambda line: line.startswith("  - 모자라면 채우기:"))
-        self.assertIn("`새 에픽 기다림`", fill)
+        self.assertIn("`새 에픽 기다림`", fill.split("가운데")[0])
         self.assertIn("deferrals.md` 의 「머지 뒤 — 새 에픽 더하기」", fill)
 
     def test_a_pr_without_a_qg_review_has_a_way_through(self):

@@ -168,7 +168,7 @@ class Reference(unittest.TestCase):
         for name, para in places.items():
             with self.subTest(name):
                 masked = sentence_with(para, "`<REDACTED>`")
-                self.assertRegex(masked, r"token · key · credential 로 보이는 값[은을] .*`<REDACTED:라벨>` 로 가린다")
+                self.assertRegex(masked, r"token · key · credential 로 보이는 값[은을] .*`<REDACTED:라벨>` 로 가린다[.)]")
         self.assertIn("가린 글", sentence_with(section(DRAFT_SKILL, "## 5. 생성"), "제목과 승인 원문은"))
 
     def test_a_brief_that_already_made_a_roadmap_points_to_the_leader(self):
