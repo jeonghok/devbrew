@@ -57,7 +57,7 @@ class Notice(unittest.TestCase):
         for work in ("계획", "구현", "머지 준비"):
             with self.subTest(work):
                 me = row("w1", work)
-                self.assertEqual(R.sent_line(me, [me]), "[spec-distill] 자리 — %s 담당자를 보낸 직후(A1) · "
+                self.assertEqual(R.sent_line(me, [me]), "[spec-distill] 자리 — 세션 담당자(A1, %s)를 보낸 직후 · "
                                  "장부의 살아 있는 하위 agent 0 · 지시서: %s" % (work, DOC))
 
     def test_subagent_gets_none(self):
@@ -71,20 +71,24 @@ class Notice(unittest.TestCase):
 
     def test_long_work_with_a_note_gets_a_line(self):
         self.terminals(("w1", "live"))
-        for work in ("구현 — 계획 2", unicodedata.normalize("NFD", "구현")):
+        for work in ("구현 — 계획 2", "구현 담당자 세션(계획 3 — 로드맵 · 에픽 화면)", "계획(hc 세션 · opus)", "계획 2 구현(hc 세션 · opus)",
+                     "머지 준비 담당자 세션(PR #1, 다시 대조)", unicodedata.normalize("NFD", "구현")):
             with self.subTest(work):
-                self.assertIn(" 담당자를 보낸 직후(A1) · ", R.sent_line(row("w1", work), [row("w1", work)]) or "")
+                self.assertIn("세션 담당자(A1, ", R.sent_line(row("w1", work), [row("w1", work)]) or "")
 
     def test_other_work_gets_none(self):
         self.terminals(("w1", "live"))
-        for work in ("qg 리뷰", "조사", "구현 리뷰", "조사 — 구현", "", "-"):
+        for work in ("qg 리뷰", "조사", "조사 — 구현", "", "-"):
             with self.subTest(work):
                 self.assertIsNone(R.sent_line(row("w1", work), [row("w1", work)]))
 
     def test_unreadable_hc_gets_none(self):
         me = row("w1")
         self.assertIsNone(R.sent_line(me, [me]), "hc 가 없다")
-        for script in ("exit 1", "echo '{'", "echo '[]'", "echo '{\"terminals\": 3}'", "echo '{\"terminals\": [3]}'"):
+        listed = "echo '{\"terminals\": [{\"name\": \"w1\", \"state\": \"live\"}]}'"
+        self.hc(listed)
+        self.assertIsNotNone(R.sent_line(me, [me]))
+        for script in ("exit 1", listed + "; exit 1", "echo '{'", "echo '[]'", "echo '{\"terminals\": 3}'", "echo '{\"terminals\": [3]}'"):
             with self.subTest(script):
                 self.hc(script)
                 self.assertIsNone(R.sent_line(me, [me]))
@@ -99,20 +103,17 @@ class Notice(unittest.TestCase):
         self.terminals(("w1", "live"), ("w2", "finished"))
         rows = [row("w1"), row("w2"), row("a1", "qg 리뷰"), row("a2", "조사", "B2")]   # w2 는 끝났는데 줄이 남은 세션 담당자다
         self.assertIn(" · 장부의 살아 있는 하위 agent 2 · ", R.sent_line(rows[0], rows))
-        self.assertIn(" · 장부의 살아 있는 하위 agent 2 · ", R.merged_line("A1", rows, True))
+        self.assertIn(" · 장부의 살아 있는 하위 agent 2 · ", R.merged_line("A1", rows))
 
-    def test_merged_line_without_hc_counts_all(self):
-        self.assertEqual(R.merged_line("A1", [row("a1")], True), "[spec-distill] 자리 — A1 의 임시 폴더 정리를 마쳤다 · "
+    def test_merged_line(self):
+        self.terminals()
+        self.assertEqual(R.merged_line("A1", [row("a1")]), "[spec-distill] 자리 — A1 의 정리 명령이 끝났다 · "
                          "장부의 살아 있는 하위 agent 1 · 걸음 6 의 남은 일을 끝낸 뒤 읽을 지시서: " + DOC)
 
     def test_merged_line_says_unknown(self):
+        self.assertIn(" · 장부의 살아 있는 하위 agent 모름 · ", R.merged_line("A1", [row("a1")]), "hc 가 없다")
         self.hc("exit 1")
-        self.assertIn(" · 장부의 살아 있는 하위 agent 모름 · ", R.merged_line("A1", [row("a1")], True))
-
-    def test_merged_line_without_anything_removed(self):
-        line = R.merged_line("A1", [], False)
-        self.assertNotIn("마쳤다", line)
-        self.assertIn(DOC, line)
+        self.assertIn(" · 장부의 살아 있는 하위 agent 모름 · ", R.merged_line("A1", [row("a1")]))
 
     def test_elapsed_tail_boundary(self):
         for elapsed in (None, -5, 0, 3600):

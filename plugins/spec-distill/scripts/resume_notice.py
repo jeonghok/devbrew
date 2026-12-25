@@ -28,10 +28,10 @@ def resume_doc() -> str:
 
 
 def terminals() -> Optional[Dict[str, bool]]:
-    """`hc ls` 의 터미널 이름 → 그 이름의 살아 있는 터미널이 있는지. hc 가 없으면 빈 것, 읽지 못했거나 HC_TIMEOUT_S 를 넘기면 None."""
+    """`hc ls` 의 터미널 이름 → 그 이름의 살아 있는 터미널이 있는지. hc 가 없거나 읽지 못했거나 HC_TIMEOUT_S 를 넘기면 None."""
     hc = shutil.which("hc")
     if hc is None:
-        return {}
+        return None
     try:
         p = subprocess.run([hc, "ls", "--json", "--all"], stdin=subprocess.DEVNULL, capture_output=True,
                            timeout=HC_TIMEOUT_S)
@@ -52,20 +52,20 @@ def _subagents(rows: List[dict], terms: Optional[Dict[str, bool]]) -> str:
 
 
 def sent_line(row: dict, rows: List[dict]) -> Optional[str]:
-    """방금 등록한 줄 row 가 계획 · 구현 · 머지 준비 세션 담당자의 것이면 그 자리의 줄. rows 는 장부의 살아 있는 agent 줄 전체다."""
-    if owner_record.work_text(row["일"]).partition(owner_record.JOIN)[0] not in owner_record.KEEP_TMP_WORKS:
+    """방금 등록한 줄 row 가 계획 · 구현 · 머지 준비 세션 담당자의 것이면 그 자리의 줄. rows 는 장부의 살아 있는 agent 줄 전체다.
+    일 칸에는 「구현 담당자 세션(계획 3)」 처럼 덧붙인 글이 흔해, 임시 폴더를 남기는 일과 같이 첫 낱말로만 가른다."""
+    if not owner_record.work_text(row["일"]).startswith(owner_record.KEEP_TMP_WORKS):
         return None
     terms = terminals()
     if not terms or not terms.get(row["이름"]):
         return None
-    return "%s%s 담당자를 보낸 직후(%s) · %s · 지시서: %s" % (PREFIX, row["일"], row["에픽"], _subagents(rows, terms), resume_doc())
+    return "%s세션 담당자(%s, %s)를 보낸 직후 · %s · 지시서: %s" % (PREFIX, row["에픽"], row["일"], _subagents(rows, terms), resume_doc())
 
 
-def merged_line(epic: str, rows: List[dict], removed: bool) -> str:
-    """에픽 epic 의 정리가 남긴 것 없이 끝난 자리의 줄. removed 는 지운 것이 있는지다."""
-    did = "의 임시 폴더 정리를 마쳤다" if removed else "에서 지울 임시 폴더를 찾지 못했다"
-    return "%s%s %s · %s · 걸음 6 의 남은 일을 끝낸 뒤 읽을 지시서: %s" % (
-        PREFIX, epic, did, _subagents(rows, terminals()), resume_doc())
+def merged_line(epic: str, rows: List[dict]) -> str:
+    """에픽 epic 의 정리 명령이 종료 코드 0 으로 끝난 자리의 줄. 무엇을 지웠는지는 그 명령의 표준 출력이 말한다."""
+    return "%s%s 의 정리 명령이 끝났다 · %s · 걸음 6 의 남은 일을 끝낸 뒤 읽을 지시서: %s" % (
+        PREFIX, epic, _subagents(rows, terminals()), resume_doc())
 
 
 def elapsed_tail(elapsed: Optional[float]) -> str:

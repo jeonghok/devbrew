@@ -40,7 +40,8 @@ import leader_seat as LS  # noqa: E402
 
 SID, OTHER = "session-aaaa1111", "session-bbbb2222"
 RM = "plan/rm/roadmap.md"
-ENV = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+# PATH 에 진짜 `hc` 를 두지 않는다 — 등록이 이 컴퓨터에 떠 있는 터미널 이름을 읽는다.
+ENV = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", PATH="/usr/bin:/bin:/usr/sbin:/sbin")
 
 # 시작 승인 절을 쓰던 판이 실제로 쓴 기계 상태 글(그 판의 render_machine 출력 그대로).
 OLD_MACHINE = (
@@ -6476,10 +6477,17 @@ class ResumeNotice(EpicFolders):
             self.assertNoted(self.clean(), 3, 0)
         finally:
             home.chmod(0o755)
-        done, nothing = self.clean(), self.clean("NOPE9")
-        self.assertNoted(done, 0, 1)
-        self.assertNoted(nothing, 0, 1)
-        self.assertEqual(["마쳤다" in got[2] for got in (done, nothing)], [True, False], (done, nothing))
+        self.assertNoted(self.clean(), 0, 1)
+
+    def test_cleanup_note_does_not_claim_a_removal(self):
+        """폴더가 이미 모두 없거나 줄이 없는 에픽이다 — 지운 것이 없으니 안내는 명령이 끝났다고만 한다."""
+        for p in self.paths.values():
+            shutil.rmtree(str(p), ignore_errors=True)
+        for epic in ("A1", "NOPE9"):
+            with self.subTest(epic):
+                got = self.clean(epic)
+                self.assertNoted(got, 0, 1)
+                self.assertIn("%s 의 정리 명령이 끝났다 · " % epic, got[2])
 
     def test_note_ignores_last_write_time(self):
         for age in (0, 7200):
