@@ -135,14 +135,14 @@ test_failure_pattern: "^FAILED (.+)$"
 
 ### R5 — 이전 · 재측정
 - 의도: 기존 기록 · 도는 로드맵을 새 구조로 옮기고 옛 장치를 걷어낸 뒤 기준선과 다시 잰다
-- 범위: 한다: 설계문서 지휘 기록 · 에픽 묶음 이전, 도는 로드맵 이전, 옛 장치 정리, 재측정 비교, 지휘가 잘 되는지 확인 — 결정 · 전달 · 흐름 · 이어 가기 네 기준으로 본다, 비우고 이은 리더가 지휘를 잇는지 재기(2026-11-24-leader-step-guides-restart 설계의 AC18 · AC20 · AC35 · AC36 — 재측정과 함께), 앞 에픽 설계의 미룸 표에서 받는 곳이 R5 인 행 가운데 옛 형식 로드맵을 옮긴 뒤에야 할 수 있는 것, 앞단 로드맵이 넘긴 저술 가이드(docs/plugin-authoring.md)를 팀 구조에 맞추기 / 안 한다: R5 로 미룬 그 밖의 작은 수리(정비 로드맵 2026-12-23-stale-drift-cleanup-brief 의 E7 이 받는다) · 품질 게이트 담당자를 세션으로 옮기기(로드맵 2026-12-06-artifact-dashboard-brief 의 E4 가 정한다) · herdr 없이 도는 길 새로 만들기(devbrew 전체가 herdr 필수다 — 사용자 2026-12-24. 묶음 「공통 목표」 의 옛 Non-goal 「herdr 같은 특정 외부 도구에 하드코딩되거나 의존하지 않는다」 대신 이것을 따른다) · 새 기능 · 현황 · 감시 mod(만들지 않는다 — 사용자 2026-11-20 「R4는 일단 빼자」. 그 에픽의 번호는 이 에픽이 「하지 않기로 한 것」 으로 적는다)
+- 범위: 한다: 설계문서 지휘 기록 · 에픽 묶음 이전, 도는 로드맵 이전, 이름을 바꾸기 전 폴더(docs/superpowers/interview/)에 남은 옛 인터뷰 기록을 새 폴더(docs/superpowers/intent/)로 옮기고 옛 이름도 함께 읽던 코드를 걷기(2026-11-20-front-stage-restructure 설계가 R5 몫으로 적은 것), 옛 장치 정리, 재측정 비교, 지휘가 잘 되는지 확인 — 결정 · 전달 · 흐름 · 이어 가기 네 기준으로 본다, 비우고 이은 리더가 지휘를 잇는지 재기(2026-11-24-leader-step-guides-restart 설계의 AC18 · AC20 · AC35 · AC36 — 재측정과 함께), 앞 에픽 설계의 미룸 표에서 받는 곳이 R5 인 행 가운데 옛 형식 로드맵을 옮긴 뒤에야 할 수 있는 것, 앞단 로드맵이 넘긴 저술 가이드(docs/plugin-authoring.md)를 팀 구조에 맞추기 / 안 한다: R5 로 미룬 그 밖의 작은 수리(정비 로드맵 2026-12-23-stale-drift-cleanup-brief 의 E7 이 받는다) · 품질 게이트 담당자를 세션으로 옮기기(로드맵 2026-12-06-artifact-dashboard-brief 의 E4 가 정한다) · herdr 없이 도는 길 새로 만들기(devbrew 전체가 herdr 필수다 — 사용자 2026-12-24. 묶음 「공통 목표」 의 옛 Non-goal 「herdr 같은 특정 외부 도구에 하드코딩되거나 의존하지 않는다」 대신 이것을 따른다) · 새 기능 · 현황 · 감시 mod(만들지 않는다 — 사용자 2026-11-20 「R4는 일단 빼자」. 그 에픽의 번호는 이 에픽이 「하지 않기로 한 것」 으로 적는다)
 - 의존: R1, R2, R3, E1, E2, E3, E4, E5, E6
 - 브랜치: feature/conductor-migration
 - 묶음: R5.md
-- 경로 예약: docs/superpowers/specs/, docs/superpowers/roadmaps/, plugins/spec-distill/CHANGELOG.md, docs/plugin-authoring.md, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/references/conductor-state-branch.md, CLAUDE.md, plugins/spec-distill/dependencies.md, shared/deps/check_deps.py
+- 경로 예약: docs/superpowers/specs/, docs/superpowers/roadmaps/, plugins/spec-distill/CHANGELOG.md, docs/plugin-authoring.md, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/conductor_state.py, plugins/spec-distill/references/conductor-state-branch.md, CLAUDE.md, plugins/spec-distill/dependencies.md, shared/deps/check_deps.py, docs/superpowers/interview/, docs/superpowers/intent/, shared/settings/legacy_names.py, shared/settings/repo_defaults.py
 - 크기: 중간
 - 순서 이유: 모든 새 장치가 선 뒤에 옮긴다
-- 근거: S20 · S30 · 사용자 말 2026-11-21 「싣자」
+- 근거: S20 · S30 · 사용자 말 2026-11-21 「싣자」 · 2026-12-25 「그래」(옛 인터뷰 기록)
 
 ## 지휘 절차
 
@@ -332,6 +332,11 @@ test_failure_pattern: "^FAILED (.+)$"
 - 원문:
   - 「이거 이미 만들었어」
   - 「나」
+  - 「그래」
+
+### 2026-12-25 · R5 에 옛 인터뷰 기록 옮기기를 더한다 — 이름을 바꾸기 전 폴더에 남은 기록을 새 폴더로 옮기고 옛 이름도 함께 읽던 코드를 걷는다. 앞단 설계(2026-11-20-front-stage-restructure)가 R5 몫으로 적었는데 R5 범위에 없던 일이다. 에픽 경계와 의존은 그대로
+- 바뀜: 바뀐 에픽 R5 「그래」
+- 원문:
   - 「그래」
 
 ## 위험 번호표
