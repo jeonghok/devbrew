@@ -150,6 +150,7 @@ class WriteAndShow(NoteRepo):
 
 class Show(NoteRepo):
     ELAPSED = "지난 시간 — 기계 상태를 마지막으로 쓴 때부터 "
+    DOC = " · 지시서: " + str(SCRIPTS.parent / "references" / "conducting-resume.md")
 
     def age(self, name, seconds):
         stamp = time.time() - seconds
@@ -174,7 +175,18 @@ class Show(NoteRepo):
         self.age("conducting-by", 3 * 3600)
         rc, out, err = self.show()
         self.assertEqual(rc, 0, out + err)
-        self.assertEqual(out.splitlines()[0], self.ELAPSED + "1시간 30분")
+        self.assertEqual(out.splitlines()[0], self.ELAPSED + "1시간 30분" + self.DOC)
+
+    def test_show_adds_resume_doc_after_an_hour(self):   # 설계 §7 · AC19
+        self.claim()
+        for seconds, want in ((7200, "2시간 0분" + self.DOC), (59 * 60, "59분")):
+            for name in ("machine.md", "conducting-by"):
+                self.age(name, seconds + 5)
+            with self.subTest(want):
+                self.assertEqual(self.show()[1].splitlines()[0], self.ELAPSED + want)
+
+    def test_show_unknown_elapsed_has_no_doc(self):
+        self.assertNotIn("지시서", self.show()[1])
 
     def test_show_without_machine_dir(self):
         rc, out, err = self.show()
