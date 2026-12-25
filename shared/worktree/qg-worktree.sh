@@ -8,7 +8,7 @@
 #   memo-init <project-dir>      -> 리포 밖 실행 안 메모 디렉토리의 절대 경로 (표지 .qg-memo). 리포 안이면 exit 2
 #   memo-drop <memo-dir>         -> 표지가 있는 메모만 지운다. 없는 경로는 exit 0, 표지 없으면 exit 2
 #   remove <abs-path>            -> 자기 사본(<top>/.claude/worktrees/ 의 qg-(base|head)-<sid8> · qg-codex-<sid8>-<실행 id>)만
-#                                   best-effort 로 지운다. 브랜치를 쥔 worktree · 링크 대상은 건드리지 않는다.
+#                                   best-effort 로 지운다. 브랜치를 쥔 worktree(옮겨 온 것도) · 링크 대상은 건드리지 않는다.
 #                                   다른 저장소의 것이거나 이 저장소의 사본인지 확인하지 못한 폴더는 까닭을 내고 남긴다(exit 2)
 #   own-paths <session-id>       -> 이 세션의 등록된 사본의 레포 기준 상대 경로 한 줄씩 (없으면 빈 출력)
 #   create-baseline <merge-base-sha> <session-id>
@@ -81,7 +81,9 @@ holds_branch() {   # <abs-path> — 등록된 worktree 가 브랜치를 쥐고 �
 
 # 사본 자리에 있지만 지우면 안 되는 폴더면 까닭 한 줄을 내고 rc 0, 지워도 되면 rc 1.
 # 자기 사본은 `.git` 이 이 저장소의 `<공통 git 폴더>/worktrees/` 를 가리킨다. git 이 관리 폴더나 `worktrees/` 까지 없앴을 수 있어
-# 그 위의 공통 폴더로 견준다. 폴더를 열 수 없거나 `.git` 이 없는 곳을 가리키면 이 저장소의 등록으로 가른다.
+# 그 위의 공통 폴더로 견준다. 관리 폴더가 있으면 브랜치를 쥐었는지 묻는다 — 사본은 브랜치를 쥐지 않으니, 쥐었으면 사용자가 옮겨 둔
+# worktree 다(등록된 경로가 달라 holds_branch 는 모른다). HEAD 파일은 읽지 않는다 — reftable 이면 늘 `ref: refs/heads/.invalid` 다.
+# 폴더를 열 수 없거나, `.git` 파일이 깨졌거나 없는 곳을 가리키면 이 저장소의 등록으로 가른다.
 # `.git` 은 글로만 읽고 그 폴더에 git 을 부르지 않는다. 남이 쓴 글이라 까닭에 옮기지 않는다.
 foreign_copy_reason() {   # <path>
   local dot="$1/.git" link="" admin common unsure rc=0
@@ -89,19 +91,29 @@ foreign_copy_reason() {   # <path>
     unsure="폴더를 열 수 없"
   else
     [[ -e "$dot" || -L "$dot" ]] || return 1
-    if [[ -f "$dot" && ! -L "$dot" ]]; then
-      [[ -r "$dot" ]] || { echo "폴더의 .git 을 읽을 수 없어 이 저장소의 사본인지 모른다"; return 0; }
-      IFS= read -r link < "$dot"
-    fi
+    [[ -f "$dot" && ! -L "$dot" ]] || { echo "폴더의 .git 이 보통 파일이 아니다(따로 된 저장소일 수 있다)"; return 0; }
+    [[ -r "$dot" ]] || { echo "폴더의 .git 을 읽을 수 없어 이 저장소의 사본인지 모른다"; return 0; }
+    IFS= read -r link < "$dot"
     admin="${link#gitdir: }"
-    [[ -n "$admin" && "$admin" != "$link" ]] \
-      || { echo "폴더의 .git 이 worktree 의 꼴이 아니다(따로 된 저장소일 수 있다)"; return 0; }
-    [[ "$admin" == /* ]] || admin="$1/$admin"
-    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -d "$common" ]] \
-      || { echo "이 저장소의 git 폴더를 찾지 못해 이 저장소의 사본인지 모른다"; return 0; }
-    [[ "$(basename "$(dirname "$admin")")" == worktrees && "$(dirname "$(dirname "$admin")")" -ef "$common" ]] && return 1
-    [[ ! -e "$admin" ]] || { echo "폴더의 .git 이 이 저장소의 worktree 가 아닌 곳을 가리킨다"; return 0; }
-    unsure="폴더의 .git 이 가리키는 곳을 찾을 수 없"
+    if [[ -z "$admin" || "$admin" == "$link" ]]; then
+      unsure="폴더의 .git 파일이 worktree 의 꼴이 아니"
+    else
+      [[ "$admin" == /* ]] || admin="$1/$admin"
+      common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -d "$common" ]] \
+        || { echo "이 저장소의 git 폴더를 찾지 못해 이 저장소의 사본인지 모른다"; return 0; }
+      if [[ "$(basename "$(dirname "$admin")")" == worktrees && "$(dirname "$(dirname "$admin")")" -ef "$common" ]]; then
+        [[ -e "$admin" ]] || return 1
+        without_repo_env git --git-dir="$admin" symbolic-ref -q HEAD >/dev/null 2>&1 || rc=$?   # 0 브랜치 · 1 브랜치 없음 · 그 밖은 모름
+        case "$rc" in
+          0) echo "이 저장소의 브랜치를 쥔 worktree 다" ;;
+          1) return 1 ;;
+          *) echo "이 저장소의 worktree 인데 HEAD 를 읽지 못해 브랜치를 쥐었는지 확인하지 못했다" ;;
+        esac
+        return 0
+      fi
+      [[ ! -e "$admin" ]] || { echo "폴더의 .git 이 이 저장소의 worktree 가 아닌 곳을 가리킨다"; return 0; }
+      unsure="폴더의 .git 이 가리키는 곳을 찾을 수 없"
+    fi
   fi
   wt_registered_branch "$1" >/dev/null || rc=$?
   case "$rc" in
@@ -538,8 +550,10 @@ case "${1:-}" in
     fi
     holds_branch "$target_real" && die "브랜치를 쥔 worktree 라 지우지 않는다: $target"
     t_why=$(foreign_copy_reason "$target_real") && die "${t_why} — 지우지 않는다: $target"
-    # 들어갈 수 없는 폴더는 git 도 아래의 find 도 열지 못한다. 위에서 자기 사본인 것을 본 진짜 폴더다
+    # 들어갈 수 없는 폴더는 git 도 아래의 find 도 열지 못한다. 위에서 링크가 아니고 이 저장소에 등록된 자리인 것을 봤다
     [[ ! -O "$target_real" ]] || chmod u+rwx "$target_real" 2>/dev/null
+    # 한 번 더 부른다 — 열 수 없던 폴더는 등록만 보고 넘어왔고, 옛 등록이 남은 자리의 남의 폴더일 수 있다. 이제는 .git 을 읽는다
+    t_why=$(foreign_copy_reason "$target_real") && die "${t_why} — 지우지 않는다: $target"
     t_admin=$(ws_admin_name "$target_real") || t_admin=""   # 지우기 전에 관리 이름을 잡아 둔다
     # 테스트나 모듈 캐시가 남긴 읽기 전용 폴더는 그대로는 지워지지 않는다. find 는 링크를 따라가지 않으므로 이은 폴더는 건드리지 않는다
     find "$target_real" -type d -user "$(id -u)" ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null

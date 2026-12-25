@@ -560,7 +560,7 @@ b_worktree "$HEAD_SLOT"; run_in "$A" "$WT" create-head "$end" abcdefgh1234 --ran
 b_worktree "$WTS/qg-codex-abcdefgh-0a1b2c3d"; run_in "$A" "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d; kept "create-codex" "$WTS/qg-codex-abcdefgh-0a1b2c3d"
 empty_slot "$HEAD_SLOT"; git clone -q "$B" "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"
 run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "온전한 클론" "$HEAD_SLOT"
-for link in "gitdir: /old/repo/.git/worktrees/x" "가리키는 글이 아니다"; do
+for link in "gitdir: /old/repo/.git/worktrees/x" "가리키는 글이 아니다" ""; do
   empty_slot "$HEAD_SLOT"; mkdir "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '%s\n' "$link" > "$HEAD_SLOT/.git"
   run_in "$A" "$WT" remove "$HEAD_SLOT"; kept ".git 이 「${link}」" "$HEAD_SLOT"
 done
@@ -568,10 +568,32 @@ b_worktree "$HEAD_SLOT"; chmod 000 "$HEAD_SLOT"; run_in "$A" "$WT" remove "$HEAD
 assert_eq "$(ls -ld "$HEAD_SLOT" 2>/dev/null | cut -c1-10)" "d---------" "[열 수 없는 남의 worktree] 권한도 그대로다"
 [ ! -d "$HEAD_SLOT" ] || chmod 700 "$HEAD_SLOT"
 kept "열 수 없는 남의 worktree" "$HEAD_SLOT"
+# 그 자리의 옛 등록이 이 저장소에 남아 있으면 등록만으로는 자기 사본과 가르지 못한다
+own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$B" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; chmod 000 "$HEAD_SLOT"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; [ ! -d "$HEAD_SLOT" ] || chmod 700 "$HEAD_SLOT"
+kept "열 수 없는 남의 worktree · 그 자리가 이 저장소에 등록돼 있다" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; chmod 000 "$HEAD_SLOT/.git"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "등록된 자리 · .git 을 읽을 수 없다" "$HEAD_SLOT"
+# 이 저장소의 것이어도 사용자가 옮겨 둔 브랜치 있는 worktree 는 사본이 아니다. 등록된 경로가 달라 브랜치를 관리 폴더에 물어야 안다
+for head in "브랜치를 쥔" "HEAD 가 깨진"; do
+  empty_slot "$HEAD_SLOT"; git -C "$A" worktree add -q -B moved "$A/usertree" 2>/dev/null; echo mine > "$A/usertree/precious"; mv "$A/usertree" "$HEAD_SLOT"
+  if [ "$head" = "브랜치를 쥔" ]; then why="브랜치를 쥔 worktree"; else why="확인하지 못했다"; echo "깨진 글" > "$A/.git/worktrees/usertree/HEAD"; fi
+  run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "옮겨 둔 ${head} worktree · remove" "$HEAD_SLOT"
+  assert_contains "$(cat "$ISO_HOME/err")" "$why" "[옮겨 둔 ${head} worktree · remove] 까닭을 댄다"
+  run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "옮겨 둔 ${head} worktree · create-head" "$HEAD_SLOT"
+  assert_contains "$(cat "$ISO_HOME/err")" "$why" "[옮겨 둔 ${head} worktree · create-head] 까닭을 댄다"
+done
 
 # 짝 — 자기 사본과 .git 없는 찌꺼기는 지금처럼 지운다
 own_copy "$HEAD_SLOT"; run_in "$A" "${AS_A[@]}" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · GIT_DIR" "$HEAD_SLOT"
 own_copy "$LINKED_SLOT"; run_in "$A/linked" "$WT" remove "$LINKED_SLOT"; gone "자기 사본 · 연결된 worktree 안" "$LINKED_SLOT"
+own_copy "$HEAD_SLOT"; chmod 000 "$HEAD_SLOT"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "열 수 없는 자기 사본" "$HEAD_SLOT"
+for link in "" "깨진 글"; do   # 등록이 남아 있으면 자기 사본이다. 등록이 없는 짝은 위의 남기는 행이다
+  own_copy "$HEAD_SLOT"; printf '%s' "$link" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 「${link}」" "$HEAD_SLOT"
+  own_copy "$HEAD_SLOT"; printf '%s' "$link" > "$HEAD_SLOT/.git"; echo junk > "$HEAD_SLOT/junk"
+  run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"
+  assert_eq "$rc:$out:$(ls "$HEAD_SLOT")" "0:$HEAD_SLOT:" "[자기 사본 · .git 이 「${link}」] create-head 가 치우고 다시 만든다"
+done
 empty_slot "$HEAD_SLOT"; mkdir "$HEAD_SLOT"; echo junk > "$HEAD_SLOT/junk"
 run_in "$A" "$WT" remove "$HEAD_SLOT"; gone ".git 이 없는 폴더" "$HEAD_SLOT"
 own_copy "$HEAD_SLOT"; rm -rf "$A/.git/worktrees"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · 등록이 통째로 없다" "$HEAD_SLOT"
@@ -579,6 +601,17 @@ own_copy "$HEAD_SLOT"; rm -rf "$A/.git/worktrees"; run_in "$A" "$WT" remove "$HE
 own_copy "$HEAD_SLOT"; echo "gitdir: ../../../.git/worktrees/qg-head-abcdefgh" > "$HEAD_SLOT/.git"; rm -rf "$A/.git/worktrees"
 run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · 상대 경로 · 등록이 통째로 없다" "$HEAD_SLOT"
 rm -rf "$A" "$B"
+# reftable 저장소는 브랜치를 쥐지 않은 worktree 도 HEAD 파일이 `ref: refs/heads/.invalid` 다
+mk_repo; rm -rf "$REPO/.git"
+if git init -q --ref-format=reftable "$REPO" 2>/dev/null; then
+  git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+  run_in "$REPO" "$WT" create-baseline HEAD abcdefgh1234; slot="$out"
+  [ "$rc" -eq 0 ] && [ -d "$slot" ] && ok "[reftable] 사본을 만든다" || no "[reftable] 사본을 만들지 못했다: $(cat "$ISO_HOME/err")"
+  run_in "$REPO" "$WT" remove "$slot"; gone "자기 사본 · reftable" "$slot"
+else
+  echo "  SKIP: 이 git 이 --ref-format=reftable 을 받지 않는다 (reftable 저장소의 자기 사본을 재지 못함)"
+fi
+rm -rf "$REPO"
 
 echo "[post_checkout_hook_failure_leaves_no_copy]"
 # git 은 파일을 다 쓴 뒤 post-checkout 훅을 돌리고, 훅이 실패하면 rc 만 실패로 내고 worktree 는 남긴다
