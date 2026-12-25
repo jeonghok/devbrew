@@ -8,7 +8,8 @@
 #   memo-init <project-dir>      -> 리포 밖 실행 안 메모 디렉토리의 절대 경로 (표지 .qg-memo). 리포 안이면 exit 2
 #   memo-drop <memo-dir>         -> 표지가 있는 메모만 지운다. 없는 경로는 exit 0, 표지 없으면 exit 2
 #   remove <abs-path>            -> 자기 사본(<top>/.claude/worktrees/ 의 qg-(base|head)-<sid8> · qg-codex-<sid8>-<실행 id>)만
-#                                   best-effort 로 지운다. 브랜치를 쥔 worktree · 링크 대상은 건드리지 않는다
+#                                   best-effort 로 지운다. 브랜치를 쥔 worktree · 링크 대상은 건드리지 않는다.
+#                                   다른 저장소의 것이거나 이 저장소의 사본인지 확인하지 못한 폴더는 까닭을 내고 남긴다(exit 2)
 #   own-paths <session-id>       -> 이 세션의 등록된 사본의 레포 기준 상대 경로 한 줄씩 (없으면 빈 출력)
 #   create-baseline <merge-base-sha> <session-id>
 #                                -> echoes absolute worktree path; detached at merge_base,
@@ -78,6 +79,38 @@ holds_branch() {   # <abs-path> — 등록된 worktree 가 브랜치를 쥐고 �
   [[ "$br" != "-" ]]
 }
 
+# 사본 자리에 있지만 지우면 안 되는 폴더면 까닭 한 줄을 내고 rc 0, 지워도 되면 rc 1.
+# 자기 사본은 `.git` 이 이 저장소의 `<공통 git 폴더>/worktrees/` 를 가리킨다. git 이 관리 폴더나 `worktrees/` 까지 없앴을 수 있어
+# 그 위의 공통 폴더로 견준다. 폴더를 열 수 없거나 `.git` 이 없는 곳을 가리키면 이 저장소의 등록으로 가른다.
+# `.git` 은 글로만 읽고 그 폴더에 git 을 부르지 않는다. 남이 쓴 글이라 까닭에 옮기지 않는다.
+foreign_copy_reason() {   # <path>
+  local dot="$1/.git" link="" admin common unsure rc=0
+  if [[ -d "$1" ]] && ! [[ -r "$1" && -x "$1" ]]; then
+    unsure="폴더를 열 수 없"
+  else
+    [[ -e "$dot" || -L "$dot" ]] || return 1
+    if [[ -f "$dot" && ! -L "$dot" ]]; then
+      [[ -r "$dot" ]] || { echo "폴더의 .git 을 읽을 수 없어 이 저장소의 사본인지 모른다"; return 0; }
+      IFS= read -r link < "$dot"
+    fi
+    admin="${link#gitdir: }"
+    [[ -n "$admin" && "$admin" != "$link" ]] \
+      || { echo "폴더의 .git 이 worktree 의 꼴이 아니다(따로 된 저장소일 수 있다)"; return 0; }
+    [[ "$admin" == /* ]] || admin="$1/$admin"
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -d "$common" ]] \
+      || { echo "이 저장소의 git 폴더를 찾지 못해 이 저장소의 사본인지 모른다"; return 0; }
+    [[ "$(basename "$(dirname "$admin")")" == worktrees && "$(dirname "$(dirname "$admin")")" -ef "$common" ]] && return 1
+    [[ ! -e "$admin" ]] || { echo "폴더의 .git 이 이 저장소의 worktree 가 아닌 곳을 가리킨다"; return 0; }
+    unsure="폴더의 .git 이 가리키는 곳을 찾을 수 없"
+  fi
+  wt_registered_branch "$1" >/dev/null || rc=$?
+  case "$rc" in
+    0) return 1 ;;
+    1) echo "${unsure}고 이 저장소에 등록돼 있지도 않아 누구의 것인지 모른다" ;;
+    *) echo "${unsure}고 등록된 worktree 목록도 읽지 못해 누구의 것인지 모른다" ;;
+  esac
+}
+
 # 폴더 안에 그 이름이 글자 그대로 있나 — 대소문자를 구분하지 않는 파일시스템에서 `qg-base-x` 가
 # `QG-Base-x` 를 열어 주는 것을 자기 것으로 착각하지 않기 위함.
 has_exact_entry() {   # <dir> <name>
@@ -100,9 +133,9 @@ sid_short_of() {   # <session-id>
 # 지울 때는 지우기 전에 ws_admin_name 으로 잡아 둔 관리 이름을 준다(disown --name). 이름이 없거나
 # 레포를 못 찾으면(폴더가 이미 없다 · 링크된 worktree 의 맨 위가 아니다 · 지금 폴더에서 레포를 못 찾았다)
 # 경로로 짐작하는 disown --worktree 로 떨어진다.
-# 경고에는 표준 오류의 마지막 빈 줄 아닌 줄을 싣는다 — traceback · argparse 오류는 사유가 끝 줄에 있다.
+# 경고에는 표준 오류의 마지막 빈 줄 아닌 줄을 싣는다 — traceback · argparse 오류는 사유가 끝 줄에 있다. 그런 줄이 없으면 종료 코드를 싣는다.
 ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이름>]
-  local verb="$1" wt="$2" extra="${3:-}" err top
+  local verb="$1" wt="$2" extra="${3:-}" err top why rc=0
   local -a args run=(python3 -I -X utf8 "$(dirname "${BASH_SOURCE[0]}")/workspace.py")
   if [[ "$verb" == own ]]; then
     args=(own --worktree "$wt" --purpose "$extra"); run=(without_repo_env "${run[@]}")
@@ -115,8 +148,10 @@ ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이�
       [[ -n "$top" ]] && args+=(--repo "$top")
     fi
   fi
-  err=$("${run[@]}" "${args[@]}" 2>&1 >/dev/null) \
-    || echo "qg-worktree: 주인 기록을 $([[ "$verb" == own ]] && echo 남기지 || echo 지우지) 못했다 — 계속한다: $(printf '%s\n' "$err" | sed '/^[[:space:]]*$/d' | tail -1)" >&2
+  err=$("${run[@]}" "${args[@]}" 2>&1 >/dev/null) || rc=$?
+  [[ "$rc" -ne 0 ]] || return 0
+  why=$(printf '%s\n' "$err" | sed '/^[[:space:]]*$/d' | tail -1)
+  echo "qg-worktree: 주인 기록을 $([[ "$verb" == own ]] && echo 남기지 || echo 지우지) 못했다 — 계속한다: ${why:-종료 코드 $rc}" >&2
   return 0
 }
 
@@ -149,9 +184,9 @@ drop_registration() {   # <path>
 
 # 앞 실행이나 실패한 만들기가 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
 # 기대한 자리가 아니면(링크로 리포 안 다른 곳 · 밖을 가리킨다) 지우지 않고 멈춘다.
-# 링크는 링크만 지운다 · 브랜치를 쥔 등록된 worktree 는 지우지 않고 멈춘다 · 그 밖은 지운다.
+# 링크는 링크만 지운다 · 브랜치를 쥔 등록된 worktree 와 foreign_copy_reason 이 까닭을 낸 폴더는 지우지 않고 멈춘다 · 그 밖은 지운다.
 clear_stale_copy() {   # <path> <expected-parent>
-  local wt="$1" want_parent="$2" real_parent name
+  local wt="$1" want_parent="$2" real_parent name why
   real_parent=$(cd "$(dirname "$wt")" 2>/dev/null && pwd -P) || return 0
   [[ "$real_parent" == "$want_parent" ]] \
     || die "일회용 트리 자리가 기대한 곳이 아니다(링크?) — 지우지 않는다: $(dirname "$wt") -> $real_parent"
@@ -163,6 +198,7 @@ clear_stale_copy() {   # <path> <expected-parent>
     rm -f -- "$wt" || die "앞 실행이 남긴 링크를 지우지 못했다: $wt"
   elif [[ -e "$wt" ]]; then
     holds_branch "$wt" && die "자기 이름의 사본이 브랜치를 쥐고 있다 — 지우지 않는다: $wt"
+    why=$(foreign_copy_reason "$wt") && die "${why} — 지우지 않는다: $wt"
     name=$(ws_admin_name "$wt") || name=""
     git worktree remove --force --force "$wt" >/dev/null 2>&1 || rm -rf -- "$wt" \
       || die "일회용 트리를 지우지 못했다: $wt"
@@ -501,6 +537,7 @@ case "${1:-}" in
       exit 0
     fi
     holds_branch "$target_real" && die "브랜치를 쥔 worktree 라 지우지 않는다: $target"
+    t_why=$(foreign_copy_reason "$target_real") && die "${t_why} — 지우지 않는다: $target"
     # 들어갈 수 없는 폴더는 git 도 아래의 find 도 열지 못한다. 위에서 자기 사본인 것을 본 진짜 폴더다
     [[ ! -O "$target_real" ]] || chmod u+rwx "$target_real" 2>/dev/null
     t_admin=$(ws_admin_name "$target_real") || t_admin=""   # 지우기 전에 관리 이름을 잡아 둔다

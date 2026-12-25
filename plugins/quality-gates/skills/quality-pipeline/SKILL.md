@@ -148,7 +148,7 @@ printf 'qg-verdict-args: --sha %s\n' "$(git rev-parse --short "$(sed -n 's/^end:
 - 마지막 줄 `qg-verdict-args: --sha <끝 커밋>` 이 이 실행의 범위 결과 줄이다 — 글자 그대로 들고 있다가 [Final verdict](#final-verdict) 의 판정 펜스에 붙인다.
 - `review_tree: <경로>` 의 그 경로가 이 실행의 `project_dir` 이다 — Step 3 의 모든 리뷰어 dispatch · 외부 리뷰어와 Step 3.5 의 재비판이 그것을 싣는다. 차등 테스트 D1 은 같은 자리(일회용 트리 이름공간의 HEAD 축 자리)에 같은 끝 커밋으로 트리를 다시 만든다 — 리뷰가 ② 보다 먼저 끝나므로(C1) 리뷰어가 읽는 동안 트리가 바뀌지 않고, 내용도 같은 커밋이다.
 - 펜스가 0 이 아닌 값으로 끝나면 stderr 를 그대로 보이고 멈춘다 — 판정도 게시도 없다. 지금 체크아웃으로 대신하지 않는다.
-- 이 트리는 실행이 어느 경로로 끝나든(최종 판정 · 중간에 멈춤) [Final verdict](#final-verdict) 의 「리뷰 트리 지우기」 펜스로 지운다. 지우지 못하고 남은 트리는 다음 실행이 같은 자리에 트리를 만들 때 먼저 지운다.
+- 이 트리는 실행이 어느 경로로 끝나든(최종 판정 · 중간에 멈춤) [Final verdict](#final-verdict) 의 「리뷰 트리 지우기」 펜스로 지운다. 지우지 못하고 남은 트리는 이 세션의 다음 실행이 같은 자리에 트리를 만들 때 먼저 지운다. 그 자리의 폴더를 이 저장소의 사본으로 확인하지 못하면 지우지 않고 그 실행도 멈춘다.
 
 **P3 — intent source.** Once:
 
@@ -1475,7 +1475,7 @@ if [ -s "$RD/review-tree.txt" ]; then
   if "$QG/scripts/qg-worktree.sh" remove "$(cat "$RD/review-tree.txt")"; then
     rm -f "$RD/review-tree.txt"; echo "review-tree: removed"
   else
-    echo "[quality-gates] 리뷰 트리를 지우지 못했다 — 직접 지우려면 'git worktree remove --force \"$(cat "$RD/review-tree.txt")\"' 를 실행한다(같은 자리에 다음 실행이 트리를 만들 때도 먼저 지운다)" >&2
+    echo "[quality-gates] 리뷰 트리를 지우지 못했다 — $(cat "$RD/review-tree.txt"). 이 저장소의 사본이 아니거나 확인하지 못해 남긴 폴더면 이 세션의 다음 실행도 같은 자리에서 멈춘다." >&2
   fi
 fi
 ```

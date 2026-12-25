@@ -155,11 +155,11 @@ case_text_locks() {
   assert_contains "$S3W" '- `PROJECT_DIR` = P0 의 `project_dir` — 범위 모드에서 P2b 의 리뷰 트리 펜스가 `review_tree: <경로>` 를 냈으면 그 경로다.' \
     "Step 3: 모든 dispatch 의 PROJECT_DIR 는 범위 모드의 리뷰 트리 경로"
   assert_contains "$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### Step 4 /{exit} f' "$SK")" '`<project_dir>` = Step 3 의 `PROJECT_DIR`' "Step 3.5: 재비판의 project_dir 도 리뷰 트리"
-  # 지우기 실패 안내 — 세션 정리(qg-gc.py)는 worktrees/ 를 건드리지 않는다. 거짓 약속이 없고 직접 지우는 명령이 있다(양의 짝).
+  # 지우기 실패 안내 — 세션 정리(qg-gc.py)는 worktrees/ 를 건드리지 않는다. 거짓 약속이 없고, 강제로 지우는 명령을 권하지 않는다(실제로 돌린 짝은 case_review_tree 에).
   local RMF; RMF="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SK" | fence_with 'review-tree.txt')"
   assert_not_contains "$RMF" '세션 정리가 회수' "Final verdict: 지우기 실패 안내가 세션 정리가 회수한다고 약속하지 않는다"
   assert_not_contains "$(cat "$SK" "$RM" "$SF")" '오래된 세션 정리가 회수' "SKILL · README · state-file-format: 리뷰 트리를 세션 정리가 회수한다는 문장이 없다"
-  assert_contains "$RMF" "git worktree remove --force \\\"\$(cat \"\$RD/review-tree.txt\")\\\"" "Final verdict: 실패 안내가 git worktree remove 와 큰따옴표로 감싼 실제 경로를 보인다(공백 경로)"
+  assert_not_contains "$RMF" 'git worktree remove --force' "Final verdict: 실패 안내가 강제로 지우는 명령을 권하지 않는다"
   assert_not_contains "$RMF" "--force \$(cat" "Final verdict: 실패 안내의 경로가 따옴표 없이 펼쳐지지 않는다"
 
   local P3W; P3W="$(awk '/^\*\*P3 — /{f=1} /^## Flow/{f=0} f' "$SK")"
@@ -290,6 +290,15 @@ case_review_tree() {
   assert_contains "$(cat "$ROOT/rt.err")" '지금 체크아웃으로 대신하지 않고 멈춘다' "못 만들면 멈춤 줄을 낸다"
   rm -f "$D/review-tree.txt"; rt_run "$rmf"
   assert_eq "$rc" "0" "지울 트리가 없으면 지우기 펜스는 아무 일 없이 끝난다"
+
+  # 그 자리가 다른 저장소(A)의 worktree 면 남기고, 스크립트의 까닭과 폴더의 경로를 보인다
+  local slot; slot="$(cd "$R" && pwd -P)/.claude/worktrees/qg-head-$sid"
+  mkdir -p "${slot%/*}"; git -C "$A" worktree add -q --detach "$slot" && echo mine > "$slot/precious"
+  printf '%s\n' "$slot" > "$D/review-tree.txt"; rt_run "$rmf"
+  assert_eq "$(cat "$slot/precious" 2>/dev/null)" "mine" "남의 폴더면 지우기 펜스가 남긴다"
+  assert_contains "$(grep '^qg-worktree: ' "$ROOT/rt.err")" "지우지 않는다: $slot" "남의 폴더면 스크립트의 까닭이 보인다"
+  assert_contains "$(grep '^\[quality-gates\] ' "$ROOT/rt.err")" "$slot" "남의 폴더면 안내가 그 폴더의 경로를 보인다"
+  assert_not_contains "$(cat "$ROOT/rt.err")" 'worktree remove' "남의 폴더를 강제로 지우라고 권하지 않는다"
 }
 
 
