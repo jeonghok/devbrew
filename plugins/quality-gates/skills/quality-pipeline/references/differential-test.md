@@ -316,8 +316,17 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis
 ```
 
-판정 줄의 「차등 새 실패」 칸은 차등 결과 줄의 `--new-failures` 값이다 — D5 펜스의 `verdict.py --emit-args` 가
-그 사본의 `new_failures:` 에서 낸다. `result.md` 의 `## 차등 테스트` 에는 그 사본을 그대로 붙이고, D2 에서
+판정 줄의 「차등 새 실패」 칸은 차등 결과 줄의 `--new-failures` 값에서 나온다. 값은 `verdict.py --emit-args` 가 정하고 셋 중 하나다:
+
+| 실행 | `--new-failures` | 판정 줄의 칸 |
+|---|---|---|
+| 고른 테스트를 모두 쟀다 | `<수>` — 사본의 `new_failures:` | 그 수 |
+| 잰 테스트가 있지만 `degrade_causes` 가 비지 않았다(돌지 못했거나, 맡을 러너가 없거나, 오류로 끝났거나, 새 실패를 가를 수 없는 테스트가 있다) | `<수>-partial` | `<수>(확인 못 한 것 있음)` |
+| 차등 테스트를 돌지 않았거나 하나도 재지 못했다 | `unmeasured` | `안 잼` |
+
+사본이 스스로 어긋나면(잰 테스트가 0 인데 새 실패가 있거나 `degrade_causes` 가 비었다) `verdict.py` 가 4 로 끝나고 줄을 내지 않는다.
+
+`result.md` 의 `## 차등 테스트` 에는 그 사본을 그대로 붙이고, D2 에서
 커버리지로 세지 않은 테스트 목록(`$RD/differential-not-counted.md`)을 덧붙인다. 그 사본의 `support:` 는 바뀐 지원 파일의
 경로, `support_tests:` 는 그 때문에 더한 테스트 수(지원 파일의 길 위 폴더 — `spike` · `fixtures` 성분 폴더 제외 — 에 바로 든, 러너가 맡은 unit 수)다 — 사본을 붙이면
 함께 실린다. 양측 빨강을 공시하는

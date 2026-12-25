@@ -82,7 +82,9 @@ attribution_status: ok
 degrade_causes: []
 new_failures: 0
 unclaimed: []
-per_adapter: []
+per_adapter:
+  - runner: bash
+    counts: {still_green: 3, new_regression: 0, pre_existing: 0, fixed: 0, new_test_green: 0, new_test_red: 0, silent_drop: 0, baseline_unrunnable: 0}
 YAML
 D_LINE="$(python3 "$V" --emit-args --differential "$RD/differential.yaml")"
 assert_eq "$D_LINE" "qg-verdict-args: --new-failures 0" "픽스처: verdict.py --emit-args 가 차등 결과 줄을 냈다"
@@ -344,22 +346,22 @@ case_differential_line_producers() {
   assert_contains "$d5" 'python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis' "D5: 사본이 없으면 error-axis 차등 결과 줄"
   # D5 펜스를 실제로 돌린다 — 짝짓기 스크립트는 정해진 출력과 rc 를 내는 대역, verdict.py 는 진짜다.
   fake="$T/fakeplug"; mkdir -p "$fake/scripts" "$T/memo"; cp "$V" "$fake/scripts/verdict.py"
-  printf '#!/bin/sh\nif [ "${STUB_RC:-0}" != 0 ]; then exit "$STUB_RC"; fi\nprintf "adapters: [bash]\\nverdict_input:\\n  confirmed_product_defect: true\\ndegrade_causes: [silent-drop]\\nnew_failures: 2\\n"\n' > "$fake/scripts/diff-test-results.py"
+  printf '#!/bin/sh\nif [ "${STUB_RC:-0}" != 0 ]; then exit "$STUB_RC"; fi\nprintf "adapters: [bash]\\nverdict_input:\\n  confirmed_product_defect: true\\ndegrade_causes: [silent-drop]\\nnew_failures: 2\\nper_adapter:\\n  - runner: bash\\n    counts: {still_green: 3, new_regression: 2, pre_existing: 0, fixed: 0, new_test_green: 0, new_test_red: 0, silent_drop: 1, baseline_unrunnable: 0}\\n"\n' > "$fake/scripts/diff-test-results.py"
   chmod +x "$fake/scripts/diff-test-results.py"
   printf '%s\n' "$d5" | sed -e "s|<memo>|$T/memo|g" -e 's/<N>/1/g' -e "s/<session-id>/$SID/g" \
     -e 's/<기준선 커밋>/b0/g' -e 's/<HEAD 커밋>/h0/g' > "$T/d5.sh"
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$fake" bash "$T/d5.sh" 2>/dev/null)
-  assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "qg-verdict-args: --new-failures 2 --defect --reason silent-drop" "D5 실행: 마지막 줄이 사본에서 낸 차등 결과 줄"
+  assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "qg-verdict-args: --new-failures 2-partial --defect --reason silent-drop" "D5 실행: 마지막 줄이 사본에서 낸 차등 결과 줄"
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$fake" STUB_RC=4 bash "$T/d5.sh" 2>/dev/null)
-  assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "qg-verdict-args: --new-failures 0 --reason error-axis" "D5 실행: 짝짓기가 실패하면 error-axis 차등 결과 줄"
+  assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "qg-verdict-args: --new-failures unmeasured --reason error-axis" "D5 실행: 짝짓기가 실패하면 error-axis 차등 결과 줄"
   # D7 — D5 에 닿지 못한 반복의 줄, SKILL 의 kill switch 펜스의 줄
   local d7 ks
   d7=$(section "$REF" '## D7 판정 입력' | fence_with '--emit-args')
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash -c "$d7" 2>/dev/null)
-  assert_eq "$out" "qg-verdict-args: --new-failures 0 --reason error-axis" "D7 펜스: D5 전에 끝난 반복의 차등 결과 줄"
+  assert_eq "$out" "qg-verdict-args: --new-failures unmeasured --reason error-axis" "D7 펜스: D5 전에 끝난 반복의 차등 결과 줄"
   ks=$(section "$SKILL" '## Differential test' | fence_with '--emit-args')
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash -c "$ks" 2>/dev/null)
-  assert_eq "$out" "qg-verdict-args: --new-failures 0 --reason kill-switch" "kill switch 펜스: 차등 결과 줄"
+  assert_eq "$out" "qg-verdict-args: --new-failures unmeasured --reason kill-switch" "kill switch 펜스: 차등 결과 줄"
   # 새 R24 문장은 절차에 한 번, 옛 두 문장은 없다
   assert_eq "$(grep -cxF -- '- R24 판정 인자는 숫자를 만든 직후의 펜스가 낸 줄(`qg-verdict-args:`)의 글자 그대로다 — 모델은 숫자를 고르거나 옮겨 적지 않고 그 줄을 판정 펜스에 붙인다.' "$REF")" "1" \
     "R24: 새 문장이 지킬 것 목록에 줄 전체로 한 번 있다"
