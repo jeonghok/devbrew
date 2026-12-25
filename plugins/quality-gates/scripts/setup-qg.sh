@@ -299,7 +299,24 @@ elif [[ -d "$STATE_DIR" ]]; then
   if ! E2E_STOP_OUT=$(bash "$SCRIPT_DIR/e2e-state.sh" stop --dir "$STATE_DIR" 2>&1); then
     echo "[quality-gates] 앞 실행의 e2e 앱을 내리지 못했다 — ${E2E_STOP_OUT}" >&2
   fi
-  rm -rf -- "./.claude/quality-gates/${SESSION_ID:?}"
+  # 앞 실행의 codex 창이 남아 있으면 폴더(창과 복사본의 자리가 적힌 상태 파일)를 지우기 전에 닫는다.
+  # 닫지 못하면 codex/ 만 남긴다 — 다음 codex 리뷰가 거기서 다시 닫는다. 복사본은 이 리포 안에서만 지워지므로 cwd 가 최상위여야 한다.
+  CODEX_CLOSE_RC=0
+  if [[ -d "$STATE_DIR/codex" && ! -L "$STATE_DIR/codex" ]] && compgen -G "$STATE_DIR/codex/run-*.json" >/dev/null; then
+    CODEX_CLOSE_OUT=$(python3 -I -X utf8 "$SCRIPT_DIR/codex_review.py" close --now --run-dir "$STATE_DIR/codex" 2>/dev/null) || CODEX_CLOSE_RC=$?
+  fi
+  if [[ "$CODEX_CLOSE_RC" -ne 0 ]]; then
+    # 표준 출력만 옮긴다 — 표준 오류에는 레포가 심었을 수 있는 글이 섞이고, 이 줄은 Claude 가 읽는다
+    CODEX_CLOSE_OUT=${CODEX_CLOSE_OUT:-판결 없이 끝났다(rc=${CODEX_CLOSE_RC})}
+    # 상대 경로로 알리면 다른 폴더에서 돌렸을 때 없는 폴더라 「닫았다」 로 나온다
+    CODEX_CLOSE_CMD=$(python3 -I -X utf8 -c 'import shlex, sys
+print("( cd %s && python3 %s close --now --run-dir %s )" % tuple(map(shlex.quote, sys.argv[1:])))' \
+      "$PWD" "$SCRIPT_DIR/codex_review.py" "$PWD/$STATE_DIR/codex")
+    echo "[quality-gates] 앞 실행의 codex 를 닫지 못해 '$STATE_DIR/codex' 를 남겼다 — ${CODEX_CLOSE_OUT//$'\n'/ · } · 까닭은 이 명령이 보인다: ${CODEX_CLOSE_CMD}" >&2
+    find "./.claude/quality-gates/${SESSION_ID:?}" -mindepth 1 -maxdepth 1 ! -name codex -exec rm -rf -- {} +
+  else
+    rm -rf -- "./.claude/quality-gates/${SESSION_ID:?}"
+  fi
 fi
 
 # --- TTL GC (best-effort; setup 을 막지 않는다) ---

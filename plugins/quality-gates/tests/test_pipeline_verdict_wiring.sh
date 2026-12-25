@@ -337,12 +337,12 @@ PY
   assert_grep "$got" '^ROUTE_HAS_DEFECT_FLAG:1$'      "그 구간이 confirmed_product_defect: true 를 싣는다"
   assert_grep "$got" '^ROUTE_HAS_FIX_LINE:1$'         "그 구간이 회귀 unit 마다 오케스트레이터가 고칠 방법 한 줄을 쓰라고 한다"
   assert_grep "$got" '^ROUTE_NO_ASK:1$'               "그 구간이 결정 도구로 새지 않는다"
-  # 끝 한 줄은 막는 지적 · 차등 결함이 있을 때만 — 두 절이 비면(clean · 제안만) 내지 않는다
+  # 끝의 안내는 막는 지적 · 차등 결함이 있을 때만 — 두 절이 비면(clean · 제안만) 알리지 않는다
   local fv
   fv="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | tr '\n' ' ')"
-  assert_contains "$fv" '막는 지적이나 차등 defect 가 있으면' "Final verdict 의 끝 한 줄은 막는 지적 · 차등 결함이 있을 때 낸다"
-  assert_contains "$fv" '그 뒤에 이 한 줄을 낸다 — 묻지 않는다.' "있으면 끝 한 줄을 내고 묻지 않는다"
-  assert_grep "$fv" '두 절이 모두 `\(없음\)` 이면[^.:]*내지 않는다' "두 절이 모두 비면 Final verdict 의 끝 한 줄을 내지 않는다"
+  assert_contains "$fv" '막는 지적이나 차등 defect 가 있으면' "Final verdict 의 끝의 안내는 막는 지적 · 차등 결함이 있을 때 한다"
+  assert_contains "$fv" '고친 뒤 qg 를 다시 부른다는 것을 알린다 — 묻지 않는다.' "있으면 끝의 안내를 하고 묻지 않는다"
+  assert_grep "$fv" '두 절이 모두 `\(없음\)` 이면[^.:]*알리지 않는다' "두 절이 모두 비면 Final verdict 의 끝의 안내를 하지 않는다"
 }
 
 case_one_pass_routing_has_no_cap() {

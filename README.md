@@ -12,7 +12,7 @@ Brewing better dev tools for Claude Code.
     "devbrew": {
       "source": {
         "source": "github",
-        "repo": "Jeongho-K/devbrew"
+        "repo": "jeonghok/devbrew"
       }
     }
   }
@@ -21,16 +21,17 @@ Brewing better dev tools for Claude Code.
 
 또는 Claude Code에서:
 ```
-/plugin → Discover → Add marketplace → Jeongho-K/devbrew
+/plugin marketplace add jeonghok/devbrew
 ```
 
-등록 후 Claude Code를 재시작하면 DevBrew의 모든 플러그인을 `/plugin`에서 확인하고 설치할 수 있습니다.
+`settings.json` 을 고쳤으면 Claude Code를 재시작합니다. 등록하면 `/plugin` 의 Discover 탭에서 DevBrew 플러그인을 골라 설치할 수 있습니다.
 
 ## 플러그인 목록
 
 | Plugin | Description | Category |
 |--------|-------------|----------|
-| [quality-gates](plugins/quality-gates/) | Quality verification pipeline — one pipeline, one verdict (review + differential test) | development |
+| [quality-gates](plugins/quality-gates/) | Checks a change before you ship it: one /quality-gates:quality-pipeline run reviews the diff from several independent angles, runs the tests whose behavior changed, can walk the running app with your approval, and gives one verdict. When the branch has an open PR, it posts that verdict with a plain-language summary as one new comment. | development |
+| [spec-distill](plugins/spec-distill/) | Turns a rough request into a ready-to-plan design: a short context-building round (with web research and a devil's-advocate check) writes a brief for brainstorming, and each design doc gets an independent reviewer that cannot edit it. | development |
 | [project-init](plugins/project-init/) | Git workflow initialization: branching strategy, commit conventions, PR process | development |
 
 ## Python
@@ -41,22 +42,26 @@ Python 을 찾지 못한 머신에서 훅은 **막지 않고 건너뜁니다**. 
 훅 자리에서만 나가고, 지금 그 자리는 spec-distill 과 quality-gates 의 압축 직후 훅입니다. 그래서 안내는
 세션을 열 때가 아니라 대화가 압축된 뒤에 나오고, 둘 다 깔았으면 두 플러그인에서 저마다 나옵니다.
 project-init 만 깔았으면 그 자리가 없어 훅은 안내 없이 건너뜁니다.
-`$DEVBREW_PYTHON`으로 인터프리터를 직접 지정할 수 있습니다. 스킬·커맨드가 Bash로 부르는
+`$DEVBREW_PYTHON`으로 인터프리터를 직접 지정할 수 있습니다. 스킬이 Bash로 부르는
 자리는 이 해석의 범위 밖이라 여전히 사용자의 `python3`를 집습니다.
 
-개발·검증은 uv로 재현합니다. 개발 환경의 Python 은 `pyproject.toml`의 `requires-python`입니다.
+전체 테스트는 레포 맨 위에서 `bash tools/suite/run-all.sh` 로 돌립니다.
+
+파이썬 테스트 모듈 하나만 돌릴 때는 uv로 재현합니다. 개발 환경의 Python 은 `pyproject.toml`의 `requires-python`입니다.
 
 ```
 uv run -m unittest <module>                    # 개발 환경 (.python-version)
 uv run --python 3.14 -m unittest <module>      # 천장
 ```
 
-uv가 없으면 기존 `python3 -m unittest`로 degrade합니다 — uv는 출하 요구사항이 아닙니다.
+uv가 없으면 `python3 -m unittest`로 돌립니다. 전체 테스트에서 uv가 필요한 확인은 돌지 못하고 실패(`FAILED`)로 나옵니다 — uv는 출하 요구사항이 아닙니다.
 
 ## 구조
 
 - **`/plugins`** — 직접 개발/관리하는 플러그인
-- **`/external_plugins`** — 서드파티 플러그인
+- **`/shared`** — 플러그인이 함께 쓰는 파일의 정본과 여러 플러그인에 걸친 테스트
+- **`/tools`** — 전체 테스트 · 머지 · 평가에 쓰는 개발 도구
+- **`/docs`** — 개발 규칙과 설계 · 계획 기록
 
 ## License
 

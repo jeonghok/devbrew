@@ -5,39 +5,18 @@
 # 판정으로 새지 않는지 잰다.
 #
 # ── 무엇을 지키는가 ──────────────────────────────────────────────────────────
-# 진입 중화를 가용성 분기 «안»으로 되돌리면 skip 경로마다 직전 라운드 finding 이 섭취되는
+# `start` 가 앞 목록을 지우는 자리를 가용성 판정 뒤로 옮기면 건너뛰는 경로마다 직전 라운드 finding 이 섭취되는
 # 보안 결함이 되살아나는데, 산문을 읽는 락으로는 잡히지 않는다 — 이 파일이 실행으로 잰다.
-# 형제 `intent-sync` 의 같은 락은 `test_seed_gate_wiring.sh` 의 `residue_case` 행렬이다.
 #
-# ── 형제와 무엇이 다른가 (관측 대상이 다르다) ────────────────────────────────
-# 형제의 펜스는 `$CODEX_YAML` 을 **자기 안에서 읽고** 판정 줄을 stdout 으로 낸다. 그래서
-# 형제 락은 stdout 을 판정한다. 이 펜스는 그 파일을 **읽지 않는다** — 소비자는 절차서
-# 5단계의 `docreview_route.py prepare-recritic` 이고 그것은 다른 Bash 호출이다.
-# 그러므로 여기서 재는 것은 두 가지다:
-#   · **A) 디스크의 사후상태** — 펜스가 돌고 난 뒤 그 경로가 중화됐는가(부재 또는 0바이트).
-#     둘 다 하류에서 fail-closed 다(0바이트는 `codex_absent: true` 로 읽힌다).
-#   · **D) 하류가 실제로 무엇을 보는가** — 한 셀을 end-to-end 로 돌려 「섭취되지 않는다」를
-#     기계 채널(`prepare-recritic`)에서 직접 확인한다. A 가 부류를, D 가 그 부류가 왜
-#     보안 문제인지를 잰다.
-# 산출물 경로는 문서별 상태 디렉토리 안이다. 셀이 심는 경로도 엔진의 같은 도출
-# (`state-dir-for`)로 얻는다. 그 도출이 실제로 문서마다 다른 자리를 내는지는 P 가 잰다 —
-# `## 입력` 과 펜스를 차가운 셸에서 실행해 경로를 관측한다.
-#
-# ── 양성 짝이 둘인 이유 ──────────────────────────────────────────────────────
-# A 는 전부 **부재** 단언이라 「언제나 지운다」는 구현이 전부 만족시킨다. 그 구현은 이번
-# 라운드가 실제로 얻은 codex 결과를 파괴하므로 더 나쁘다. 그래서 살아남아야 하는 두 경우를
-# 함께 잰다:
-#   · `keep-rc0`  — 러너가 이번 라운드 산출물을 쓰고 정상 종료. 그 산출물은 **살아야** 한다.
-#   · `keep-trap` — 러너가 정직한 degrade 기록을 남기고 **non-zero** 로 죽는다(EXIT 트랩은
-#     자기 rc 를 갖지 않고 원래 실패의 rc 를 그대로 둔다 — 예: `rc 143` +
-#     `aborted_before_completion`). 이 기록도 **살아야** 한다. `rc != 0` 으로 지우는 판본이
-#     여기서 RED 다.
+# 펜스는 그 파일을 읽지 않는다 — 소비자는 절차서 5단계의 `docreview_route.py prepare-recritic` 이다. 그래서 둘을 잰다:
+#   · A) 디스크의 사후상태 — 직전 라운드의 목록이 이번 라운드의 실패 기록(사유)으로 바뀌었는가.
+#   · D · A3) 하류가 실제로 무엇을 보는가 — 직전 라운드의 지적이 섭취되지 않는다.
+# 실제로 띄운 라운드(답을 받는 자리 · 라운드 사이)는 `shared/tests/test_codex_rounds.py` 가 잰다.
 #
 # ── 판정 방식 ────────────────────────────────────────────────────────────────
 # 리터럴 존재가 아니라 **관측된 사후상태**로 판정한다. 주석·산문·죽은 분기는 스텁에
-# 도달하지 못하므로 애초에 이 판정을 만족시킬 수 없다. 감지기와 kill switch 설정은 리포
-# 정본을 **복사**해 쓴다(스위치 의미가 스텁의 것이 아니라 정본의 것이어야 한다). 러너만
-# 스텁이다. PATH 는 진짜 `$PATH` 를 이어붙이지 않고 명시적으로만 구성한다 — 실제 codex 로
+# 도달하지 못하므로 애초에 이 판정을 만족시킬 수 없다. 스크립트는 모두 리포
+# 정본을 **복사**해 쓴다. PATH 는 진짜 `$PATH` 를 이어붙이지 않고 명시적으로만 구성한다 — 실제 codex 로
 # 새는 경로를 그렇게 막는다. 리포의 배포 지점은 건드리지 않는다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -67,12 +46,11 @@ trap cleanup EXIT
 mkdir -p "$SCRATCH/docs"; cp "$SKILL" "$SCRATCH/docs/SKILL.md"; SPEC_DOC="$SCRATCH/docs/SKILL.md"
 
 STALE_MARK='STALE_ROUND1_zz9'
-THIS_MARK='THIS_ROUND_q7'
 
 # ── 펜스 추출 ────────────────────────────────────────────────────────────────
 FENCE="$SCRATCH/fence.sh"
 awk '
-  /codex-gate:begin[[:space:]]+runner=run_docreview_codex_reviewer\.sh/ {ing=1; next}
+  /codex-gate:begin[[:space:]]+runner=codex_review\.py/ {ing=1; next}
   /codex-gate:end/ {ing=0}
   ing && /^```bash$/ {inb=1; next}
   ing && inb && /^```$/ {inb=0; next}
@@ -109,7 +87,7 @@ cp "$ROOT/plugins/spec-distill/scripts/legacy_names.py"      "$PR/scripts/"
 cp "$ROOT/plugins/spec-distill/scripts/detect_codex.sh"      "$PR/scripts/"
 cp "$ROOT/plugins/spec-distill/scripts/codex-killswitch.conf" "$PR/scripts/"
 cp -L "$ROOT/plugins/spec-distill/scripts/docreview_state.py" "$ROOT/plugins/spec-distill/scripts/docreview_config.py" \
-  "$ROOT/plugins/spec-distill/scripts/nofollow_write.py" "$PR/scripts/"
+  "$ROOT/plugins/spec-distill/scripts/nofollow_write.py" "$ROOT/plugins/spec-distill/scripts/ledger_marker.py" "$PR/scripts/"
 ln -s "$ROOT/plugins/spec-distill/references" "$PR/references"
 DETECTOR="$PR/scripts/detect_codex.sh"
 # dir_of <sid> <doc> → 그 셀(홈)·문서의 엔진 상태 디렉토리. 펜스가 쓰는 도출과 같은 한 줄이다.
@@ -119,20 +97,11 @@ dir_of() {
   python3 "$PR/scripts/docreview_state.py" state-dir-for \
       --root "$SCRATCH/$1/.claude/spec-distill" --doc "$2" 2>/dev/null
 }
+hold() {   # hold <상태 폴더> <sid> — 라운드를 여는 펜스가 하듯 이 세션의 리뷰 표지를 잡는다
+  python3 "$PR/scripts/ledger_marker.py" acquire --dir "$1" --session "$2" >/dev/null
+}
 
-cat > "$PR/scripts/run_docreview_codex_reviewer.sh" <<'STUB'
-#!/usr/bin/env bash
-# 스텁 러너 — 실물의 계약(인자 넷 · 산출물 기록 · rc)만 흉내낸다.
-[ -n "${STUB_ARGV_OUT:-}" ] && printf '%s\n' "$4" > "$STUB_ARGV_OUT"
-case "${STUB_WRITE:-none}" in
-  ok)     printf 'findings:\n  - agent: codex-reviewer\n    ref: t1\n    layer: 2\n    category: placeholder\n    anchor: "#12-files-to-modify"\n    disposition: decide\n    summary: "THIS_ROUND_q7"\n    evidence: null\nmeta:\n  codex_failed: false\n  exit_code: 0\n' > "$4" ;;
-  honest) printf 'findings: []\nmeta:\n  codex_failed: true\n  reason: aborted_before_completion\n  exit_code: 0\n' > "$4" ;;
-  husk)   : > "$4" ;;
-  none)   : ;;
-esac
-exit "${STUB_RC:-0}"
-STUB
-chmod +x "$PR/scripts/run_docreview_codex_reviewer.sh"
+cp -L "$ROOT/plugins/spec-distill/scripts/codex_review.py" "$ROOT/plugins/spec-distill/scripts/seal-worktree.sh" "$ROOT/plugins/spec-distill/scripts/qg-worktree.sh" "$PR/scripts/"
 
 # ── PATH: 감지기의 `--version` probe 에만 답하는 자리표 ──────────────────────
 BIN_OK="$SCRATCH/bin-ok"; BIN_NONE="$SCRATCH/bin-none"
@@ -145,11 +114,11 @@ BASE="/usr/bin:/bin"
 
 # ── 하니스 전제 — sid 가 «도출»을 통과하는가 (이 락 자신의 vacuity 바닥) ─────
 # `state_path.py` 의 세션 이름 검사는 **8자 이상**을 요구한다. 짧은 sid 를 쓰면 도출이
-# 조용히 실패해 `$CODEX_YAML` 이 비고, 그러면 진입 중화는 **설계상 no-op** 이 된다 —
-# 아래 케이스는 「중화가 안 됐다」가 아니라 「아무것도 재지 않았다」가 되는데 둘의 겉모습이
+# 조용히 실패해 `$CODEX_YAML` 이 비고, 그러면 게이트가 `start` 를 부르지 않아 앞 목록도 그대로다 —
+# 아래 케이스는 「지우지 않았다」가 아니라 「아무것도 재지 않았다」가 되는데 둘의 겉모습이
 # 같다. 쓰는 이름을 전부 미리 통과시켜, 계측기가 죽은 채로 판정이 나오는 것을 막는다.
-SIDS="rs01kill rs02noin rs03noip rs05rc3x rs04nodt rs06keep rs07trap rs08lock rs09down rs10ctlx
-      rs11trnc rs12pred rs21kill rs22noin rs23noip rs24nodt rs25rc3x rs26lock rs30plce
+SIDS="rs01kill rs02noin rs03noip rs04nodt rs09down rs10ctlx
+      rs12pred rs21kill rs22noin rs23noip rs24nodt rs30plce
       rs31swep rs32swpe"
 # 확인은 python 한 번이다 — sid 마다 세션 검사에 지면 `BAD <sid>`, 문서별 자리를 얻으면 `DIR <sid> <자리>`.
 # 문서별 자리가 도출되지 않으면 셀이 심는 경로가 스크래치의 빈 자리로 떨어진다 — 같은 붕괴다.
@@ -196,14 +165,14 @@ plant_stale() {   # plant_stale <path>
   printf 'findings:\n  - agent: codex-reviewer\n    ref: s1\n    layer: 2\n    category: placeholder\n    anchor: "#12-files-to-modify"\n    disposition: decide\n    summary: "%s"\n    evidence: null\nmeta:\n  codex_failed: false\n  exit_code: 0\n' "$STALE_MARK" > "$1"
 }
 
-# `run_fence <sid> <bin> <plant?> <stub_write> <stub_rc> [env…]` → 산출물 경로를 stdout 으로.
+# `run_fence <sid> <bin> <plant?> [env…]` → 산출물 경로를 stdout 으로. 판결 줄은 `$SCRATCH/<sid>.out` 에 남는다.
 # 경로는 `${RUN_DOC:-$SPEC_DOC}` 문서의 자리다 — 셀이 넘기는 `spec_path` 와 같은 문서여야 한다.
 CASE_ERR=""
 run_fence() {
-  local sid="$1" bin="$2" plant="$3" sw="$4" rc="$5"; shift 5
+  local sid="$1" bin="$2" plant="$3"; shift 3
   local home="$SCRATCH/$sid" dir yml
   dir="$(dir_of "$sid" "${RUN_DOC:-$SPEC_DOC}")"; [ -n "$dir" ] || dir="$home/.nodir"
-  mkdir -p "$dir"; yml="$dir/docreview-codex.yaml"
+  mkdir -p "$dir"; hold "$dir" "$sid"; yml="$dir/docreview-codex.yaml"
   [ "$plant" = "plant" ] && plant_stale "$yml"
   CASE_ERR="$SCRATCH/$sid.err"
   # cwd 를 스크래치로 둔다 — `state_path.py` 가 git 밖에서 cwd fallback 을 쓰므로
@@ -211,81 +180,41 @@ run_fence() {
   ( cd "$home" && env -i PATH="$bin:$BASE" HOME="$home" CODEX_API_KEY=t \
       PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" \
       DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" \
-      STUB_WRITE="$sw" STUB_RC="$rc" STUB_ARGV_OUT="$SCRATCH/$sid.argv" \
-      "$@" bash "${RUN_FENCE:-$FENCE}" ) >/dev/null 2>"$CASE_ERR"
+      "$@" bash "${RUN_FENCE:-$FENCE}" ) >"$SCRATCH/$sid.out" 2>"$CASE_ERR"
   printf '%s' "$yml"
 }
 
-neutralised() { [ ! -s "$1" ]; }   # 부재 또는 0바이트 — 둘 다 하류 fail-closed
+# 부재 · 0바이트 · 이번 라운드의 실패 기록 — 셋 다 하류에서 codex 부재다
+neutralised() { [ ! -s "$1" ] || { ! grep -q "$STALE_MARK" "$1" && grep -q '^  codex_failed: true' "$1"; }; }
+verdict() { grep -qx "codex-review: $2" "$SCRATCH/$1.out" 2>/dev/null; }   # verdict <sid> <판결>
 
-# ── A) 잔존물 — skip 네 경로 + 러너 실패 ─────────────────────────────────────
+# ── A) 잔존물 — 돌지 못한 네 경로 ─────────────────────────────────────────────
 # skip 분기는 codex 호출 0회라 「게이트가 정확히 동작했다」와 구별되지 않는다. 호출 수를
 # 세는 형제 하니스(qg `test_codex_gate_observation.sh`)가 이 자리를 못 보는 이유다.
-residue_case() {   # residue_case <라벨> <sid> <bin> <stub_write> <stub_rc> [env…]
-  local label="$1" sid="$2" bin="$3" sw="$4" rc="$5"; shift 5
-  local yml; yml="$(run_fence "$sid" "$bin" plant "$sw" "$rc" "$@")"
-  if neutralised "$yml"; then
-    ok "A($label): 직전 라운드 산출물이 중화됐다 (부재 또는 0바이트)"
+residue_case() {   # residue_case <라벨> <sid> <bin> <기대 판결> [env…]
+  local label="$1" sid="$2" bin="$3" want="$4"; shift 4
+  local yml; yml="$(run_fence "$sid" "$bin" plant "$@")"
+  if neutralised "$yml" && verdict "$sid" "$want" && grep -q "reason.*${want#* }" "$yml"; then
+    ok "A($label): 직전 라운드 산출물 자리에 이번 라운드의 사유가 남는다 ($want)"
   else
-    no "A($label): 직전 라운드 산출물이 그대로 남았다 ($(wc -c < "$yml" | tr -d ' ')바이트) — 5단계가 그것을 이번 라운드 codex 판정으로 읽는다"
+    no "A($label): 직전 라운드 산출물이 남았거나($(post_state "$yml")) 판결 · 사유가 '$want' 이 아니다 ($(tail -1 "$SCRATCH/$sid.out"))"
   fi
 }
-residue_case "kill switch"          rs01kill  "$BIN_OK"   none 0 spec_path="$SPEC_DOC" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1
-residue_case "codex 미설치"          rs02noin  "$BIN_NONE" none 0 spec_path="$SPEC_DOC"
+residue_case "kill switch"          rs01kill  "$BIN_OK"   "UNAVAILABLE kill_switch" spec_path="$SPEC_DOC" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1
+residue_case "codex 미설치"          rs02noin  "$BIN_NONE" "UNAVAILABLE not_installed" spec_path="$SPEC_DOC"
 # 문서 미상 — 펜스가 경로를 도출하지 못한다. 원장은 문서 단위라 세션을 넘어 공유되므로(`.docreview/`)
 # 다른 문서의 codex 산출물은 다른 리뷰의 것이다 — 건드리지 않는다. 그 라운드는 codex 축을 건너뛴다.
-yml="$(run_fence rs03noip "$BIN_OK" plant none 0)"
-if [ -s "$yml" ] && grep -q "$STALE_MARK" "$yml" && grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/rs03noip.err"; then
+yml="$(run_fence rs03noip "$BIN_OK" plant)"
+if [ -s "$yml" ] && grep -q "$STALE_MARK" "$yml" && verdict rs03noip "FAILED gate_inputs_missing"; then
   ok "A(게이트 입력 부재): 문서를 모르면 다른 문서의 codex 산출물을 건드리지 않고 codex 축을 건너뛴다 (gate_inputs_missing)"
 else
   no "A(게이트 입력 부재): 문서를 모르는 라운드가 다른 문서의 codex 산출물을 바꿨거나($(post_state "$yml")) gate_inputs_missing 공시가 없다"
 fi
-residue_case "러너 rc=3 (껍데기)"     rs05rc3x  "$BIN_OK"   husk 3 spec_path="$SPEC_DOC"
 
 # 감지기 부재 — 배포 지점이 사라진 상태. 리포를 건드리지 않고 «가짜 루트»에서만 지운다.
 mv "$DETECTOR" "$SCRATCH/detector.bak"
-residue_case "감지기 부재"           rs04nodt  "$BIN_OK"   none 0 spec_path="$SPEC_DOC"
+residue_case "감지기 부재"           rs04nodt  "$BIN_OK"   "FAILED detect_failed" spec_path="$SPEC_DOC"
 mv "$SCRATCH/detector.bak" "$DETECTOR"
-
-# ── A 의 양성 짝 — 살아야 하는 것은 살아남는가 ───────────────────────────────
-keep_case() {   # keep_case <라벨> <sid> <stub_write> <stub_rc> <기대 마커|-> <사유>
-  local label="$1" sid="$2" sw="$3" rc="$4" mark="$5" why="$6"
-  local yml; yml="$(run_fence "$sid" "$BIN_OK" plant "$sw" "$rc" spec_path="$SPEC_DOC")"
-  if [ ! -s "$yml" ]; then
-    no "A+($label): 이번 실행이 쓴 산출물이 사라졌다 — $why"
-  elif grep -q "$STALE_MARK" "$yml"; then
-    no "A+($label): 파일은 남았는데 내용이 직전 라운드 것이다 — 러너의 기록이 아니라 잔존물이 살아남았다"
-  elif [ "$mark" = "-" ] || grep -q "$mark" "$yml"; then
-    ok "A+($label): 이번 실행이 쓴 산출물이 살아남았다 — $why"
-  else
-    no "A+($label): 파일은 남았으나 기대한 마커($mark)가 없다"
-  fi
-}
-keep_case "keep-rc0"  rs06keep ok     0   "$THIS_MARK" "무조건 지우는 판본이면 이번 라운드 codex 판정이 통째로 버려진다"
-keep_case "keep-trap" rs07trap honest 143 "-"          "EXIT 트랩은 원래 실패의 rc 를 그대로 두고 기록을 남긴다(실측 rc 143) — rc != 0 으로 지우면 이번 라운드의 정직한 사유가 사라진다"
-if grep -q 'aborted_before_completion' "$(yml_of rs07trap)" 2>/dev/null; then
-  ok "A+(keep-trap): 그 기록의 사유(aborted_before_completion)가 보존된다 — 하류가 뭉갠 사유 대신 실제 사유를 받는다"
-else
-  no "A+(keep-trap): 정직한 기록의 사유가 남아 있지 않다"
-fi
-
-# ── A 의 셋째 층 — 중화가 «불가능» 할 때 조용히 넘어가지 않는가 ──────────────
-# unlink 는 디렉토리 권한을, 절단은 파일 권한을 요구한다. 둘 다 막으면 중화가 불가능하고,
-# 그때 펜스는 codex 축을 끄고 사유를 대야 한다 — 그러지 않으면 사람이 읽는 채널은
-# 「degraded」라 하고 기계가 읽는 채널은 「codex 정상」이라 하는 모순 상태가 된다.
-sid=rs08lock; home="$SCRATCH/$sid"; D="$(dir_of "$sid" "$SPEC_DOC")"; mkdir -p "$D"
-yml="$D/docreview-codex.yaml"
-plant_stale "$yml"; chmod 444 "$yml"; chmod 555 "$D"
-( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" CODEX_API_KEY=t \
-    PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" \
-    STUB_WRITE=none STUB_RC=0 spec_path="$SPEC_DOC" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 \
-    bash "$FENCE" ) >/dev/null 2>"$SCRATCH/$sid.err"
-chmod 755 "$D"; chmod 644 "$yml"
-if grep -q 'residue_unclearable' "$SCRATCH/$sid.err"; then
-  ok "A!(중화 불가): 지우지도 절단하지도 못하면 그 사유로 codex 축을 끈다 (조용한 통과 없음)"
-else
-  no "A!(중화 불가): 잔존물을 못 치웠는데 그 사실이 사유로 나오지 않는다 — stderr 는 degraded 라 하고 기계 채널은 codex 정상이라 한다"
-fi
 
 # ── D) 하류가 실제로 무엇을 보는가 (end-to-end 한 셀 + 대조군) ───────────────
 # A 는 디스크를 본다. 보안 결과는 **소비자가 무엇을 섭취하는가**이므로 그 채널을 직접 잰다.
@@ -313,7 +242,7 @@ mk_state() {   # mk_state <dir>
 }
 sid=rs09down; home="$SCRATCH/$sid"; D="$(dir_of "$sid" "$DOC_D")"; mkdir -p "$D"
 mk_state "$D"
-yml="$(RUN_DOC="$DOC_D" run_fence "$sid" "$BIN_OK" plant none 0 spec_path="$DOC_D" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)"
+yml="$(RUN_DOC="$DOC_D" run_fence "$sid" "$BIN_OK" plant spec_path="$DOC_D" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)"
 got="$(downstream "$D" "$yml")"
 sid=rs10ctlx; home2="$SCRATCH/$sid"; D2="$(dir_of "$sid" "$DOC_D")"; mkdir -p "$D2"
 mk_state "$D2"
@@ -327,31 +256,6 @@ if [ "$got" = "$ctl" ]; then
   ok "D 대조군: 잔존물이 있던 라운드의 하류 판정이 «애초에 파일이 없던» 라운드와 완전히 같다 ($ctl)"
 else
   no "D 대조군: 잔존물 라운드($got)와 파일 없는 라운드($ctl)의 하류 판정이 다르다 — 잔존물이 어떤 형태로든 판정에 남아 있다"
-fi
-
-# ── A2) 지우지 못하면 절단한다 — 디렉토리 쓰기 불가 · 파일 쓰기 가능 ───────────
-# unlink 는 디렉토리 권한을, 절단은 파일 권한을 요구한다 — 이 조합에서 중화의 수단은 절단
-# 하나다. 잔존물은 라운드 시작 «뒤» 에 심는다: 하류의 시점 판별이 아니라 절단만으로
-# 중화되는지를 재기 위해서다.
-sid=rs11trnc; home="$SCRATCH/$sid"; D="$(dir_of "$sid" "$DOC_D")"; mkdir -p "$D"
-mk_state "$D"
-yml="$D/docreview-codex.yaml"; plant_stale "$yml"; chmod 555 "$D"
-( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" CODEX_API_KEY=t \
-    PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" \
-    STUB_WRITE=none STUB_RC=0 spec_path="$DOC_D" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 \
-    bash "$FENCE" ) >/dev/null 2>"$SCRATCH/$sid.err"
-chmod 755 "$D"
-got="$(post_state "$yml")"
-if [ "$got" = "0byte" ]; then
-  ok "A2(절단): 지우지 못한 잔존물이 0바이트로 절단됐다"
-else
-  no "A2(절단): 사후상태 $got — 지우지 못한 잔존물이 절단되지 않았다"
-fi
-got="$(downstream "$D" "$yml")"
-if [ "${got%%|*}" = "True" ] && [ "${got##*|}" = "0" ]; then
-  ok "A2(절단): 하류가 절단된 파일을 codex 부재로 읽고 직전 라운드 마커를 섭취하지 않는다 ($got)"
-else
-  no "A2(절단): 하류가 그 파일을 codex 판정으로 읽는다 (absent|items|직전마커 = $got)"
 fi
 
 # ── A3) 중화가 불가능한 조합 — 집행은 하류의 시점 판별이다 ──────────────────
@@ -368,7 +272,7 @@ print("%s|%s|%d" % (g.get("codex_absent"), g.get("codex_reason"),
                     json.dumps(d.get("items") or [], ensure_ascii=False).count(sys.argv[2])))
 PY
 }
-sid=rs12pred; home="$SCRATCH/$sid"; D="$(dir_of "$sid" "$DOC_D")"; mkdir -p "$D"
+sid=rs12pred; home="$SCRATCH/$sid"; D="$(dir_of "$sid" "$DOC_D")"; mkdir -p "$D"; hold "$D" "$sid"
 mk_state "$D"                                    # 라운드 1
 yml="$D/docreview-codex.yaml"; plant_stale "$yml"  # 라운드 1 의 codex 산출물
 # 직전 라운드의 산출물은 라운드 1 시작 «뒤» · 라운드 2 시작 «앞» 에 쓰인다. 라운드 1 시작을 120초
@@ -384,7 +288,7 @@ rnd="$(python3 "$FXD/st_get.py" "$D/docreview-state.md" 'st["round"]' 2>/dev/nul
 win="$(python3 -c 'import os, sys, yaml; t = open(sys.argv[1], encoding="utf-8").read(); r = yaml.safe_load(t[4:t.find("\n---\n", 4)])["docreview"]["rounds"]; m = os.stat(sys.argv[2]).st_mtime_ns; a = (r.get("1") or {}).get("started_mtime_ns"); b = (r.get("2") or {}).get("started_mtime_ns"); print(a is not None and b is not None and int(a) < m < int(b))' "$D/docreview-state.md" "$yml" 2>/dev/null)"
 ( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" CODEX_API_KEY=t \
     PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" \
-    STUB_WRITE=none STUB_RC=0 spec_path="$DOC_D" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 \
+    spec_path="$DOC_D" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 \
     bash "$FENCE" ) >/dev/null 2>"$SCRATCH/$sid.err"
 left="$(post_state "$yml")"
 python3 "$SD_SCRIPTS/docreview_route.py" prepare-recritic --state-dir "$D" --critic "$FXD/critic-r1.txt" \
@@ -403,66 +307,37 @@ else
 fi
 
 # ── E) 셸 옵션 상속 — `set -euo pipefail` 을 앞에 붙여도 같은 사후상태인가 ──────
-# 앞 블록의 errexit 는 실패한 명령 하나로 펜스를 죽인다. 중화 명령이 실패하는 권한 조합이나
-# 러너의 non-zero 에서 펜스가 죽으면 잔존물이 살고 SKIPPED 공시조차 안 난다. 판정은 평상시
-# 실행(A 의 쌍둥이 셀)과 **같은 디스크 사후상태** + skip 경로의 공시 줄이다.
-errexit_case() {   # errexit_case <라벨> <sid> <쌍둥이 sid> <bin> <stub_write> <stub_rc> <기대 사유|-> [env…]
-  local label="$1" sid="$2" twin="$3" bin="$4" sw="$5" rc="$6" why="$7"; shift 7
-  local yml got want
-  yml="$(RUN_FENCE="$FENCE_E" run_fence "$sid" "$bin" plant "$sw" "$rc" "$@")"
-  got="$(post_state "$yml")"; want="$(post_state "$(yml_of "$twin")")"
-  if [ "$got" = "$want" ] && neutralised "$yml"; then
-    ok "E($label): errexit 아래서도 디스크 사후상태가 평상시와 같다 ($got)"
+# 앞 블록의 errexit 는 실패한 명령 하나로 펜스를 죽인다. 앞 목록을 못 지우는 권한 조합이나
+# `start` 의 0 아닌 종료 코드에서 펜스가 죽으면 잔존물이 살고 SKIPPED 공시조차 안 난다. 판정은 평상시
+# 실행(A 의 쌍둥이 셀)과 **같은 디스크 사후상태** + 판결 줄이다.
+errexit_case() {   # errexit_case <라벨> <sid> <쌍둥이 sid> <bin> <기대 판결> [env…]
+  local label="$1" sid="$2" twin="$3" bin="$4" want="$5"; shift 5
+  local yml; yml="$(RUN_FENCE="$FENCE_E" run_fence "$sid" "$bin" plant "$@")"
+  if neutralised "$yml" && [ "$(post_state "$yml")" = "$(post_state "$(yml_of "$twin")")" ] && verdict "$sid" "$want"; then
+    ok "E($label): errexit 아래서도 사후상태와 판결이 평상시와 같다 ($want)"
   else
-    no "E($label): errexit 아래 사후상태 $got ≠ 평상시 $want — 펜스가 중간에 죽었다"
-  fi
-  [ "$why" = "-" ] && return 0
-  if grep -q "codex 리뷰를 건너뛰었다 (reason: $why)" "$SCRATCH/$sid.err"; then
-    ok "E($label): errexit 아래서도 SKIPPED 공시가 난다 (reason: $why)"
-  else
-    no "E($label): errexit 아래서 SKIPPED (reason: $why) 공시가 없다 — 펜스가 조용히 죽었다"
+    no "E($label): errexit 아래 사후상태 $(post_state "$yml") 또는 판결($(tail -1 "$SCRATCH/$sid.out"))이 다르다 — 펜스가 중간에 죽었다"
   fi
 }
-errexit_case "kill switch"      rs21kill rs01kill "$BIN_OK"   none 0 kill_switch         spec_path="$SPEC_DOC" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1
-errexit_case "codex 미설치"      rs22noin rs02noin "$BIN_NONE" none 0 not_installed       spec_path="$SPEC_DOC"
-yml="$(RUN_FENCE="$FENCE_E" run_fence rs23noip "$BIN_OK" plant none 0)"
+errexit_case "kill switch"      rs21kill rs01kill "$BIN_OK"   "UNAVAILABLE kill_switch"   spec_path="$SPEC_DOC" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1
+errexit_case "codex 미설치"      rs22noin rs02noin "$BIN_NONE" "UNAVAILABLE not_installed" spec_path="$SPEC_DOC"
+yml="$(RUN_FENCE="$FENCE_E" run_fence rs23noip "$BIN_OK" plant)"
 if [ "$(post_state "$yml")" = "$(post_state "$(yml_of rs03noip)")" ] && grep -q "$STALE_MARK" "$yml" \
-   && grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/rs23noip.err"; then
+   && verdict rs23noip "FAILED gate_inputs_missing"; then
   ok "E(게이트 입력 부재): errexit 아래서도 다른 문서의 codex 산출물이 그대로이고 gate_inputs_missing 이 공시된다"
 else
   no "E(게이트 입력 부재): errexit 아래 사후상태 $(post_state "$yml") 또는 공시가 평상시와 다르다"
 fi
-errexit_case "러너 rc=3 (껍데기)" rs25rc3x rs05rc3x "$BIN_OK"   husk 3 -                   spec_path="$SPEC_DOC"
 mv "$DETECTOR" "$SCRATCH/detector.bak"
-errexit_case "감지기 부재"       rs24nodt rs04nodt "$BIN_OK"   none 0 detector_not_runnable spec_path="$SPEC_DOC"
+errexit_case "감지기 부재"       rs24nodt rs04nodt "$BIN_OK"   "FAILED detect_failed" spec_path="$SPEC_DOC"
 mv "$SCRATCH/detector.bak" "$DETECTOR"
-# 중화 불가 조합(A 의 셋째 층과 같은 잠금) — 지우기·절단의 실패가 errexit 로 펜스를 죽이면
-# residue_unclearable 공시가 사라진다.
-sid=rs26lock; home="$SCRATCH/$sid"; D="$(dir_of "$sid" "$SPEC_DOC")"; mkdir -p "$D"
-yml="$D/docreview-codex.yaml"; plant_stale "$yml"; chmod 444 "$yml"; chmod 555 "$D"
-( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" CODEX_API_KEY=t \
-    PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" \
-    STUB_WRITE=none STUB_RC=0 spec_path="$SPEC_DOC" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 \
-    bash "$FENCE_E" ) >/dev/null 2>"$SCRATCH/$sid.err"
-chmod 755 "$D"; chmod 644 "$yml"
-got="$(post_state "$yml")"; want="$(post_state "$(yml_of rs08lock)")"
-if [ "$got" = "$want" ]; then
-  ok "E(중화 불가): errexit 아래서도 디스크 사후상태가 평상시와 같다 ($got)"
-else
-  no "E(중화 불가): errexit 아래 사후상태 $got ≠ 평상시 $want"
-fi
-if grep -q 'codex 리뷰를 건너뛰었다 (reason: residue_unclearable)' "$SCRATCH/$sid.err"; then
-  ok "E(중화 불가): 지우기·절단의 실패가 펜스를 죽이지 않고 residue_unclearable 로 공시된다"
-else
-  no "E(중화 불가): errexit 아래서 residue_unclearable 공시가 없다 — 지우기 또는 절단의 실패가 펜스를 죽였다"
-fi
 # sid 미해석 — 경로를 도출할 수 없는 채로 들어온 라운드. 도출 실패의 rc 가 errexit 로 펜스를
 # 죽이면 gate_inputs_missing 공시가 사라진다.
 home="$SCRATCH/nosid-e"; mkdir -p "$home"
 ( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" CODEX_API_KEY=t \
-    PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" STUB_WRITE=none STUB_RC=0 spec_path="$SPEC_DOC" \
-    bash "$FENCE_E" ) >/dev/null 2>"$SCRATCH/nosid-e.err"
-if grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/nosid-e.err"; then
+    PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" spec_path="$SPEC_DOC" \
+    bash "$FENCE_E" ) >"$SCRATCH/nosid-e.out" 2>"$SCRATCH/nosid-e.err"
+if verdict nosid-e "FAILED gate_inputs_missing"; then
   ok "E(sid 미해석): 세션 id 도출 실패가 펜스를 죽이지 않고 gate_inputs_missing 으로 공시된다"
 else
   no "E(sid 미해석): errexit 아래서 gate_inputs_missing 공시가 없다 — 도출 실패가 펜스를 죽였다"
@@ -494,7 +369,7 @@ OBS_LINE='printf "ROOT=%s\nSID=%s\nSTATE_DIR=%s\nCODEX_YAML=%s\n" "${ROOT:-}" "$
 { cat "$FENCE"; printf '%s\n' "$OBS_LINE"; } > "$SCRATCH/fence-only.sh"
 mkdir -p "$SCRATCH/other"; cp "$DOC_D" "$SCRATCH/other/design-sample.md"
 DOC_B="$SCRATCH/other/design-sample.md"
-place() {   # place <sid> <doc> <script> <관측 파일> — codex 는 kill switch 로 끈다(러너 무관)
+place() {   # place <sid> <doc> <script> <관측 파일> — codex 는 kill switch 로 끈다
   local home="$SCRATCH/$1"; mkdir -p "$home"
   ( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" PYTHONDONTWRITEBYTECODE=1 \
       CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$1" \
@@ -549,8 +424,7 @@ fi
 # `$spec_path` 가 비면 펜스는 경로를 도출하지 못한다. 원장은 문서 단위라 세션을 넘어 공유되고(`.docreview/`),
 # 그 아래 다른 문서의 codex 산출물은 다른 리뷰(다른 세션일 수 있다)의 것이다 — 문서를 모르는 라운드는
 # 아무것도 지우지 않는다. 그 라운드는 `init` 이 `state_dir_missing` 으로 멈추고 codex 축도 건너뛴다. 두 문서의
-# 자리에 codex 산출물 · 원장 · 다른 이름의 파일을 심고 전부 바이트 동일로 남는지 잰다(잠근 파일도 같다 — 잠금이
-# 지움 시도의 실패 공시를 끌어내지 않는다).
+# 자리에 codex 산출물 · 원장 · 다른 이름의 파일을 심고 전부 바이트 동일로 남는지 잰다(잠근 파일도 같다).
 unknown_doc_case() {   # unknown_doc_case <라벨> <sid> <펜스>
   local label="$1" sid="$2" fence="$3" home DA DB g f i lost=""
   home="$SCRATCH/$sid"
@@ -563,14 +437,13 @@ unknown_doc_case() {   # unknown_doc_case <라벨> <sid> <펜스>
   for f in "$DA/docreview-state.md" "$DA/critic.txt" "$DA/docreview-codex.yaml" "$DB/docreview-state.md" "$DB/docreview-codex.yaml"; do
     i=$((i+1)); cp "$f" "$g/$i"
   done
-  # 다른 문서의 자리를 잠근다(파일 444 · 디렉토리 555) — 지우지도 절단하지도 못하는 자리라, 쓸기 분기가
-  # 되살아나면 residue_unclearable 를 내야 한다. 복원은 cleanup 트랩의 `chmod -R u+w` 도 진다.
+  # 다른 문서의 자리를 잠근다(파일 444 · 디렉토리 555) — 복원은 cleanup 트랩의 `chmod -R u+w` 도 진다.
   chmod 444 "$DB/docreview-codex.yaml"; chmod 555 "$DB"
   ( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" CODEX_API_KEY=t \
       PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" \
-      STUB_WRITE=none STUB_RC=0 bash "$fence" ) >/dev/null 2>"$SCRATCH/$sid.err"
+      bash "$fence" ) >"$SCRATCH/$sid.out" 2>"$SCRATCH/$sid.err"
   chmod 755 "$DB"; chmod 644 "$DB/docreview-codex.yaml"
-  if [ "$DA" != "$DB" ] && grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/$sid.err"; then
+  if [ "$DA" != "$DB" ] && verdict "$sid" "FAILED gate_inputs_missing"; then
     ok "S($label) 전제: 두 문서가 다른 자리이고 펜스가 문서 미상 경로(gate_inputs_missing)로 돌았다"
   else
     no "S($label) 전제 붕괴: 두 문서 자리가 같거나 펜스가 문서 미상 경로로 돌지 않았다 — 아래 판정은 그 경로를 재지 않는다"
@@ -583,11 +456,6 @@ unknown_doc_case() {   # unknown_doc_case <라벨> <sid> <펜스>
     ok "S($label): 문서를 모르면 두 문서의 codex 산출물 · 엔진 원장 · 다른 파일이 바이트 동일로 남는다 (다른 리뷰의 판정을 지우지 않는다)"
   else
     no "S($label): 문서를 모르는 라운드가 다른 문서의 파일을 지우거나 바꿨다:$lost"
-  fi
-  if grep -q 'residue_unclearable' "$SCRATCH/$sid.err"; then
-    no "S($label): 문서를 모르는 라운드가 남의 산출물을 지우려다 residue_unclearable 를 냈다 — 걷어낸 쓸기 분기가 살아 있다"
-  else
-    ok "S($label): 잠근 남의 산출물에 대해 중화 불가 공시가 없다 (지우려 하지 않았다)"
   fi
 }
 unknown_doc_case "평상시" rs31swep "$FENCE"

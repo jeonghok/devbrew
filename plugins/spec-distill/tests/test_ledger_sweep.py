@@ -1,5 +1,6 @@
 """R7 §3-2 · §3-3 — ledger_sweep.py (AC9) + 옛 GC 가 .docreview 를 지우지 않음(AC6 픽스처, R-g)."""
 import fcntl
+import io
 import os
 import shutil
 import subprocess
@@ -8,11 +9,13 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 SWEEP = SCRIPTS / "ledger_sweep.py"
 sys.path.insert(0, str(SCRIPTS))
 import docreview_state  # noqa: E402
+import ledger_sweep  # noqa: E402
 REPO = Path(__file__).resolve().parents[3]
 OLD_GC_COMMIT = "9b7a5e07"
 OLD = time.time() - 30 * 3600          # TTL(24h) 너머
@@ -124,6 +127,32 @@ class LedgerRootTest(Base):
         rc, out, _ = self.sweep()
         self.assertTrue(d.exists())
         self.assertIn("읽지 못한 원장 1개 남김 — %s" % d, out)
+
+    def test_one_ledger_that_does_not_close_does_not_keep_the_later_ones(self):
+        ledgers = []
+        for i in range(5):
+            ledger = self.root / ".docreview" / ("l%d-0000000000000000" % i)
+            write_ledger(ledger, str(self.docs / "gone.md"))
+            (ledger / "codex").mkdir()
+            (ledger / "codex/run-0a1b2c3d.json").write_text("{}", encoding="utf-8")
+            ledgers.append(ledger)
+        clock, asked, real = [0.0], [], subprocess.run
+
+        def fake(argv, **more):
+            if "close" not in argv:
+                return real(argv, **more)
+            asked.append(argv[argv.index("close") + 1])
+            clock[0] += 25
+            return subprocess.CompletedProcess(argv, 1, ("codex-review: FAILED %s\n" % verdict).encode())
+        for verdict, want in (("state_unreadable", ["--now"] * 5), ("cleanup_failed", ["--now"] * 5),
+                              ("window_alive", ["--now"] * 3 + ["--check"] * 2), ("hc_missing", ["--now"] + ["--check"] * 4)):
+            with self.subTest(verdict), mock.patch.object(ledger_sweep.subprocess, "run", fake), \
+                    mock.patch.object(ledger_sweep.time, "monotonic", lambda: clock[0]), mock.patch("sys.stderr", io.StringIO()) as told:
+                asked.clear()
+                close = ledger_sweep.CodexCloser(self.root)
+                self.assertEqual(([close(ledger) for ledger in ledgers], asked), ([False] * 5, want))
+                # 닫아 본 원장만 닫지 못한 까닭을 싣는다
+                self.assertEqual([verdict in line for line in told.getvalue().splitlines()], [how == "--now" for how in want])
 
     def test_docreview_symlink_uncountable(self):
         outside = self.tmp / "outside"; outside.mkdir()

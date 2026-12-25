@@ -2,6 +2,7 @@
 # 끝내기 커밋(context-commit 펜스)의 범위와 재분해 표의 자리.
 # AC5 — 나눈 일이어도 끝내기 커밋은 결과물 · audit · 상태 파일만 넣는다. 로드맵 폴더는 로드맵 잡기의 커밋 펜스(roadmap-commit)가
 # 넣고, 그 판정(도출 · roadmaps_dir · roadmap-check · 폴더 · 링크)은 test_roadmap_draft_skill.sh 가 잰다.
+# 그 펜스의 하나짜리 갈래(분해됨 줄이 없는 brief)는 여기 3d 가 잰다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_finish_commit_roadmap.sh
 set -u
 ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -118,6 +119,51 @@ for bad in "$c/gone/$STEM.md" "$c/<wt>/$STEM.md" "~/$STEM.md" "$STEM.md.missing"
   assert_not_contains "$o" "git 저장소가 아니다" "없는 BRIEF($bad): 부르는 근거 줄을 내지 않는다"
 done
 assert_eq "$(nhead "$c")" "1" "없는 BRIEF: 커밋하지 않는다"
+
+# 3d. 로드맵 잡기의 커밋 펜스(roadmap-commit) — brief §7 에 분해됨 줄이 없으면(에픽 하나짜리) 로드맵 폴더를 brief 이름에서 얻는다(하나짜리 로드맵 설계 AC7).
+# 분해됨 줄이 있는 brief 의 판정은 test_roadmap_draft_skill.sh 가 잰다.
+RPH='<결과물 절대경로>'
+rcf="$(fence "$SD/skills/roadmap-draft/SKILL.md" roadmap-commit)"
+case "$rcf" in *"BRIEF=\"$RPH\""*) ok "전제: 로드맵 잡기의 커밋 펜스에 BRIEF 자리표" ;; *) no "전제: 로드맵 잡기의 커밋 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
+runr() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${rcf//"$RPH"/$1/$STEM.md}" 2>&1 ); }   # runr <클론> → 그 펜스의 출력
+kept() { git -C "$1" add -- "$STEM.md" "$STEM.audit.md" "$STEM.state.md"; git -C "$1" commit -q -m context; printf '## 분해안\n' >> "$1/$STEM.state.md"; }   # 앞 단계가 세 파일을 커밋했고 생성기가 상태 파일을 고쳤다
+NODEC="superpowers:brainstorming 으로 간다."
+RMFILES="$STEM.state.md $RREL/R1.md $RREL/roadmap.md "
+c="$(mk one)"; roadmap "$c"; brief7 "$c" "$NODEC"; kept "$c"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(files_of_head "$c")" "3 $RMFILES" "하나짜리: 로드맵 폴더와 상태 파일이 한 커밋에 든다"
+assert_contains "$o" "[spec-distill] 로드맵 폴더 · 상태 파일을 커밋했다 — " "하나짜리: PR 단계가 읽는 성공 줄을 낸다"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c")" "3" "하나짜리 · 다시 돌림: 새 커밋이 생기지 않는다"
+assert_contains "$o" "로드맵 폴더 · 상태 파일은 이미 커밋돼 있다" "하나짜리 · 다시 돌림: 이미 커밋돼 있다는 줄을 낸다"
+# 짧은 brief — 아직 커밋된 적 없는 brief · audit 은 같은 커밋에 든다. 끊긴 앞 실행이 stage 만 해 둔 것도 같다
+for how in untracked staged; do
+  c="$(mk "one-$how")"; roadmap "$c"; brief7 "$c" "$NODEC"
+  [ "$how" = untracked ] || git -C "$c" add -- "$STEM.md" "$STEM.audit.md"
+  o="$(runr "$c")"
+  assert_eq "$(nhead "$c") $(files_of_head "$c")" "2 $STEM.audit.md $STEM.md $RMFILES" "하나짜리 · 새 brief(${how}): brief · audit 도 같은 커밋에 든다"
+done
+# 분해됨 줄이 있으면 새 brief 여도 넣지 않는다(위 칸의 짝 — 나눈 일은 그대로다)
+c="$(mk split-new)"; roadmap "$c"; brief7 "$c" "$DEC"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(files_of_head "$c")" "2 $RMFILES" "나눈 일 · 새 brief: 로드맵 폴더와 상태 파일만 커밋한다"
+c="$(mk one-gone)"; brief7 "$c" "$NODEC"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c")" "1" "하나짜리 · 로드맵 폴더 없음: 커밋하지 않는다"
+assert_eq "$(git -C "$c" diff --cached --name-only)" "" "하나짜리 · 로드맵 폴더 없음: 아무것도 stage 하지 않는다"
+case "$o" in *"커밋하지 않았다"*"로드맵 폴더가 없거나 폴더가 아니다($c/$RREL)"*"$STEM.md"*) ok "하나짜리 · 로드맵 폴더 없음: 사유 · 폴더 · 손 목록(새 brief 포함)을 보인다" ;; *) nob "하나짜리 · 로드맵 폴더 없음: 사유나 손 목록이 없다" "$o" ;; esac
+# 보안 — 새 audit 이 밖으로 가는 링크면 커밋하지 않는다
+c="$(mk one-link)"; roadmap "$c"; brief7 "$c" "$NODEC"; printf '밖\n' > "$T/outside-audit.md"; ln -sf "$T/outside-audit.md" "$c/$STEM.audit.md"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "1 " "보안: 하나짜리의 새 audit 이 링크면 커밋도 stage 도 하지 않는다"
+assert_contains "$o" "링크를 거치는" "보안: 하나짜리의 새 audit 이 링크면 그 사유를 보인다"
+# 조사를 건너뛴 하나짜리 brief — 펜스는 건너뜀 줄을 보지 않는다
+c="$(mk one-skip)"; roadmap "$c"
+SKIPL='- 모델 판단으로 건너뜀 — 범위 조사: 이미 아는 자리다'
+printf -- '---\ntype: context-brief\n---\n## 2. 제약\n\n%s\n\n## 7. Next Action\n\n%s\n' "$SKIPL" "$NODEC" > "$c/$STEM.md"
+printf '## 2. Budget Consumption\n\n%s\n' "$SKIPL" > "$c/$STEM.audit.md"; kept "$c"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(files_of_head "$c")" "3 $RMFILES" "하나짜리 · 건너뜀 줄: 로드맵 폴더와 상태 파일이 한 커밋에 든다"
 
 # 4. 거부 — 커밋 · stage 0, 사유 한 줄에 경로들
 refused() {   # refused <클론> <출력> <라벨> <사유 조각>

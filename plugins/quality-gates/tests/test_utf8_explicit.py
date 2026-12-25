@@ -45,13 +45,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 VERDICT = PLUGIN_ROOT / "scripts" / "verdict.py"
 
-# 이미 확인한 예외 — 실제 텍스트를 읽거나 쓰지 않아 encoding 이 의미가 없다.
-_KNOWN_EXCEPTIONS = {
-    # docstring 안의 산문 언급이지 호출이 아니다 (Task 30 axis 2 조사로 확정).
-    "plugins/quality-gates/scripts/build_codex_prompt.py": {17},
-}
-
-
 def _full_call(lines: list, start_idx: int) -> str:
     """`start_idx`(0-based)에서 시작하는 호출문을 괄호 깊이로 끝까지 모은다.
 
@@ -89,10 +82,7 @@ def _find_offenders(paths):
                 continue  # "rb"/"wb" — 바이너리 모드는 대상이 아니다
             if "encoding" in block:
                 continue
-            lineno = i + 1
-            if lineno in _KNOWN_EXCEPTIONS.get(rel, set()):
-                continue
-            offenders.append(f"{rel}:{lineno}")
+            offenders.append(f"{rel}:{i + 1}")
     return offenders
 
 
@@ -109,31 +99,6 @@ class ProductionEncodingSweep(unittest.TestCase):
             "encoding 미지정 read_text/write_text/open (production):\n"
             + "\n".join(offenders),
         )
-
-    def test_the_known_exceptions_are_still_exceptions(self):
-        """계측기 확인 — 예외 목록이 실제로 그 줄을 가리키는지.
-
-        `_KNOWN_EXCEPTIONS` 를 조용히 넓혀서 위 테스트를 헐겁게 만드는 편집을
-        여기서 잡는다: 목록의 줄이 여전히 offender **모양**(encoding 없음)이어야 하고,
-        그 개수가 정확히 1이어야 한다 — 늘어나면 새 예외가 몰래 추가된 것이다.
-        """
-        paths = sorted(ROOT.glob("plugins/*/hooks/*.py")) + \
-            sorted(ROOT.glob("plugins/*/scripts/*.py"))
-        with_exceptions_disabled = _find_offenders_without_allowlist(paths)
-        flagged = {f"{rel}:{n}" for rel, ns in _KNOWN_EXCEPTIONS.items() for n in ns}
-        self.assertEqual(set(with_exceptions_disabled) & flagged, flagged,
-                         "알려진 예외 중 일부가 더 이상 offender 모양이 아니다 — "
-                         "목록이 stale 하다")
-        self.assertEqual(sum(len(v) for v in _KNOWN_EXCEPTIONS.values()), 1)
-
-
-def _find_offenders_without_allowlist(paths):
-    saved = dict(_KNOWN_EXCEPTIONS)
-    _KNOWN_EXCEPTIONS.clear()
-    try:
-        return _find_offenders(paths)
-    finally:
-        _KNOWN_EXCEPTIONS.update(saved)
 
 
 class LocaleRegressionTests(unittest.TestCase):
