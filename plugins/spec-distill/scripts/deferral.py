@@ -95,7 +95,7 @@ def _confirm_intent(L, root, spec: Path, giver: str, giver_spec: Path) -> tuple:
         _job_is_giver(L, from_job, giver, "--giver-spec", giver_spec)
         team = True
     elif intent is not None:
-        roadmap = _rel(root, intent.parents[2] / team_layout.ROADMAP_FILE)   # <팀>/jobs/<과제>/INTENT.md
+        roadmap = _rel(root, intent.parents[2] / team_layout.ROADMAP_FILE)   # parents[0] 과제 폴더 · [1] 과제 폴더들의 자리 · [2] 팀 폴더
         return intent, _output_of_giver(L, root, roadmap, giver, "--giver-spec", giver_spec), None
     else:
         team, unread = _own_team_roadmap(L, root, giver_spec)
