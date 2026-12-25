@@ -344,8 +344,9 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
         claimed, at = _claimed_at(root, roadmap_rel), CB.parse_stamp(old.computed)
         if old.session != session[:8] and claimed is not None and at is not None and at > claimed:
             notes.append("%s — 세션 %s · %s" % (OTHER_SESSION, old.session, old.computed))
-    if LS.rules_state(root, roadmap_rel, tip).verdict == LS.VERDICTS[3]:
-        notes.append(LS.DIVERGED + " — conductor_branch.py rules-branch 는 만들지 않는다")
+    rules = LS.rules_state(root, roadmap_rel, tip)
+    if rules.verdict == LS.VERDICTS[3]:
+        notes.append(LS.diverged(rules, " — conductor_branch.py rules-branch 는 만들지 않는다"))
 
     def droppable(commit):   # 머지된 사본 — 지금 글과 같고 규칙 쪽 남의 고침이 0 일 때만(재지 못함도 남긴다)
         return (commit is not None and LS.rules_state(root, roadmap_rel, commit).verdict == LS.VERDICTS[1]

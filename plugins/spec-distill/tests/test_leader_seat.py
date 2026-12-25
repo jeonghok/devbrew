@@ -577,6 +577,30 @@ class RulesState(TeamRepo):   # M8 — 같아짐 · 갈라짐
         self.write({base: LS.BASE_HEAD + main + "\n"})   # 양성 대조 — 바른 줄이면 올릴 것
         self.assertEqual(self.state().verdict, "올릴 것")
 
+    def without_rules_file(self):
+        self.g("rm", "-q", self.team.rules)
+        self.g("commit", "-qm", "규칙 파일 없음")
+        self.g("push", "-q", "origin", "trunk")
+
+    def test_first_line_of_a_roadmap_without_a_rules_file_can_be_raised(self):
+        self.without_rules_file()
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        self.assertEqual(self.state().verdict, "올릴 것")
+        self.assertEqual(LS.rules_state(str(self.w / "docs"), rm(ALPHA), self.tip()).verdict, "올릴 것")
+        self.put({self.team.rules: "- 다른 줄\n"})
+        self.assertEqual(self.state().verdict, "갈라짐")
+
+    def test_unreadable_rules_file_is_not_missing(self):
+        self.without_rules_file()
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        real = CB.git
+
+        def fail(root, *args, **kw):
+            return (128, "", "fatal: 시험") if args[:1] == ("ls-tree",) else real(root, *args, **kw)
+        with mock.patch.object(CB, "git", side_effect=fail):
+            got = self.state()
+        self.assertEqual((got.verdict, bool(got.why)), ("갈라짐", True))
+
 
 class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
     def test_report_then_confirm_with_the_shown_tip(self):

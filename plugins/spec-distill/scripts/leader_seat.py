@@ -7,7 +7,7 @@
 상태 계산 · 현황 화면은 이 모듈을 가져오지 않는다(`conductor_status.sync` 는 함수 안에서 가져온다).
 
 가져오는 모듈은 `conductor_branch` · `conductor_state` · `team_status` · `team_rules` · `roadmap_model` ·
-`roadmap_status`(`Git` 만) · `repo_defaults` · `state_path` · `team_layout` 뿐이다 — `confirm` 만 함수 안에서
+`roadmap_status`(`Git` 만) · `repo_defaults` · `rules_copy` · `state_path` · `team_layout` 뿐이다 — `confirm` 만 함수 안에서
 `conductor_status`(`show` 와 같은 목록 줄)를 가져온다.
 
 종료 코드(`conductor_branch.BranchError.rc`): 0 썼다 · 쓸 수 없어 알리고 넘어감 · 1 없음/아님(확인되지 않은 남의 고침 ·
@@ -29,6 +29,7 @@ import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_model  # noqa: E402
+import rules_copy  # noqa: E402
 import state_path  # noqa: E402
 import team_rules  # noqa: E402
 import team_layout  # noqa: E402
@@ -36,7 +37,7 @@ import team_status as TS  # noqa: E402
 from roadmap_status import Git  # noqa: E402
 
 RULES_BASE_FILE = TS.RULES_BASE_FILE
-BASE_HEAD = "기본 브랜치 커밋: "
+BASE_HEAD = rules_copy.BASE_HEAD
 FOREIGN = TS.FOREIGN
 FOREIGN_UNMEASURED = TS.FOREIGN_UNMEASURED
 REFUSE_TAIL = " — confirm 으로 확인받거나 rules-reset 으로 물린다"
@@ -48,6 +49,9 @@ RESET_PENDING_UNMEASURED = FOREIGN_UNMEASURED + "(대기 줄) — 확인한 끝�
 NOT_TEAM = "team 형식 로드맵이 아니다 — 규칙 사본은 머리말 %s: %s 인 로드맵만 둔다: %s"
 NO_STATE_BRANCH = "상태 브랜치가 없다 — 먼저 ensure 를 돌린다"
 DIVERGED = "규칙 사본이 기본 브랜치와 갈라졌다"
+MAIN_UNKNOWN = "기본 브랜치를 찾지 못했다"
+BASE_UNKNOWN = "사본이 출발한 기본 브랜치 커밋을 모른다(%s)" % RULES_BASE_FILE
+RULES_UNREAD = "규칙 파일을 읽지 못했다(%s)"
 NOTHING = "올릴 규칙 고침이 없다"
 BRANCH_MADE = "규칙 고침 브랜치를 만들었다(올리지 않았다) — %s · %s"
 BAD_BRANCH = "규칙 브랜치 이름으로 받지 않는다 — %s"
@@ -72,7 +76,6 @@ PENDING_HUMAN = "사람 줄이라 옮기지 않은 대기 줄 %d — record --hu
 PENDING_FOREIGN = "확인되지 않은 남의 고침이 더한 대기 줄 %d — 옮기지 않았다"
 PENDING_UNCONFIRMED_TAIL = "   (확인되지 않은 남의 고침)"
 PENDING_COLUMNS = cs.COLUMNS["쌓인 기록"]   # 에픽 · 절 · 글 — 기계 상태 줄과 같은 꼴
-_BASE_RE = re.compile(re.escape(BASE_HEAD) + "([0-9a-f]{40})")
 _SEGMENT = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
 _BRANCH_RE = re.compile(r"(?!.*\.lock(?:/|$))(?!-)" + _SEGMENT + "(?:/" + _SEGMENT + ")*")   # git 이 받는 꼴의 닫힌 부분집합
 
@@ -82,6 +85,7 @@ class RulesState(NamedTuple):
     base: Optional[str]   # rules-base.md 가 적은 기본 브랜치 커밋(40자) — 꼴 밖 · 없음 · 이 레포에 없으면 None
     now: Optional[str]    # 기본 브랜치의 지금 규칙 글 — 없거나 읽지 못하면 None
     verdict: str          # VERDICTS 가운데 하나
+    why: Optional[str] = None   # 견주지 못해 「갈라짐」 으로 닫은 까닭 — 견줘서 갈라졌으면 None
 
 
 class Recorded(NamedTuple):
@@ -300,37 +304,39 @@ def _reset(root, roadmap_rel: str, session: str, team, base_path: str) -> CB.Res
     return res._replace(notes=res.notes + told + (RESET_DONE,))
 
 
-def _base_commit(root, text: Optional[str]) -> Optional[str]:
-    """`rules-base.md` 의 글 → 그 커밋(40자). 한 줄이 `BASE_HEAD + 40자` 와 맞고 그 커밋이 이 레포에 있을 때만 — 아니면 None."""
-    lines = _split(text)
-    if len(lines) != 1:
-        return None
-    m = _BASE_RE.fullmatch(lines[0])
-    if m is None:
-        return None
-    rc, _o, _e = CB.git(root, "cat-file", "-e", m.group(1) + "^{commit}")
-    return m.group(1) if rc == 0 else None
-
-
 def _rules_state(root, team, tip: str, main: Optional[str]) -> RulesState:
     copy = CB.read(root, tip, team.rules) if tip else None
-    now = CB.read(root, main, team.rules) if main else None
+    here = rules_copy.at(root, main, team.rules) if main else None
+    now = here.text if here else None
     if copy is None:
         return RulesState(None, None, now, VERDICTS[0])
-    base = _base_commit(root, CB.read(root, tip, team.path(RULES_BASE_FILE)))
-    if now is not None and now == copy:
+    base = rules_copy.base_commit(root, CB.read(root, tip, team.path(RULES_BASE_FILE)))
+    if now == copy:
         return RulesState(copy, base, now, VERDICTS[1])
-    if base is None or now is None or now != CB.read(root, base, team.rules):   # 출발한 글을 모르면 갈라짐으로 닫는다
-        return RulesState(copy, base, now, VERDICTS[3])
-    return RulesState(copy, base, now, VERDICTS[2])
+    if here is None:
+        return RulesState(copy, base, now, VERDICTS[3], MAIN_UNKNOWN)
+    if base is None:   # 출발한 글을 모르면 갈라짐으로 닫는다
+        return RulesState(copy, base, now, VERDICTS[3], BASE_UNKNOWN)
+    start = rules_copy.at(root, base, team.rules)
+    unread = [label % commit[:8] for label, commit, got in (("기본 브랜치의 지금 커밋 %s", main, here), ("사본이 출발한 커밋 %s", base, start))
+              if got.state == rules_copy.STATES[2]]
+    if unread:
+        return RulesState(copy, base, now, VERDICTS[3], RULES_UNREAD % " · ".join(unread))
+    return RulesState(copy, base, now, VERDICTS[2] if here == start else VERDICTS[3])   # 둘 다 없음도 같다
 
 
 def rules_state(root, roadmap_rel: str, tip: str) -> RulesState:
     """`tip` 의 규칙 사본과 기본 브랜치의 지금 글. 판정: 사본 없음 「없음」 · 지금 글 == 사본 「같음」 ·
-    지금 글 == `rules-base.md` 가 적은 커밋의 글 「올릴 것」 · 그 밖(`rules-base.md` 가 없거나 꼴 밖이거나 그 커밋을 모름) 「갈라짐」.
-    남의 글을 읽지만 예외로 죽지 않는다 — 읽지 못한 것은 None 으로 두고 닫는 쪽으로 판정한다."""
+    지금 글 == `rules-base.md` 가 적은 커밋의 글(두 커밋에 파일이 모두 없는 것도 같다) 「올릴 것」 · 그 밖 「갈라짐」.
+    남의 글을 읽지만 예외로 죽지 않는다 — 견주지 못하면(기본 브랜치를 모름 · `rules-base.md` 가 없거나 꼴 밖이거나 그 커밋을 모름 ·
+    규칙 파일을 읽지 못함) 닫는 쪽 「갈라짐」 이고 까닭을 `why` 에 적는다."""
     main = repo_defaults.default_branch(str(root))[0]
     return _rules_state(root, CB.team_of(root, roadmap_rel), tip, main)
+
+
+def diverged(state: RulesState, tail: str = "") -> str:
+    """「갈라짐」 을 알리는 줄 — 견주지 못한 까닭이 있으면 끝에 붙인다."""
+    return DIVERGED + tail + (" — " + state.why if state.why else "")
 
 
 def _diff(before: Optional[str], after: Optional[str], a: str, b: str) -> list:
@@ -380,7 +386,7 @@ def rules_branch(root, roadmap_rel: str, session: str, branch: str) -> str:
     if state.verdict in VERDICTS[:2]:
         raise CB.BranchError(1, NOTHING)
     if state.verdict == VERDICTS[3]:
-        raise CB.BranchError(1, "\n".join([DIVERGED] + _diff_lines(state.now, state.copy)))
+        raise CB.BranchError(1, "\n".join([diverged(state)] + _diff_lines(state.now, state.copy)))
     commit = CB._build_commit(root, main, {team.rules: state.copy},
                               "chore(conductor): 규칙 고침을 올린다 · 세션 %s" % session[:8], False)
     if commit is None:
