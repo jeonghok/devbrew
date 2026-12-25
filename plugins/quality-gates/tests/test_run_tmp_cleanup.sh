@@ -14,7 +14,7 @@
 # 만든다 — 두 번 돌면 앞 폴더의 기록을 잃어 아무도 지우지 못하던 것을 막는다. 이 케이스들은 bash 와 zsh(있으면)
 # 양쪽에서 돌린다 — Bash 도구의 셸은 zsh 다.
 #
-# 케이스: rv_remove_failure_reported · rv_link_reported · rv_created_twice · rv_created_twice_first_stuck ·
+# 케이스: rv_remove_failure_reported · rv_parent_shut_reported · rv_missing_silent · rv_link_reported · rv_created_twice · rv_created_twice_first_stuck ·
 #         same_line_in_three_fences
 #
 # 차등 테스트의 메모도 RV 안에 만들어 같은 정리가 치운다. 메모 지우기의 자리 검사는 TMPDIR 바로 아래만 받으므로
@@ -117,7 +117,9 @@ unstick() { chmod 700 "$1/locked" && rm -rf "$1"; }
 line_count() { wc -l < "$1" | tr -d ' '; }
 
 NEIGHBOR="$T/td/qg-run.other1"; mkdir -p "$NEIGHBOR"; : > "$NEIGHBOR/f"
+IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1   # root 는 권한을 넘어 지운다 — 못 지우는 케이스를 만들 수 없다
 for RUN_SH in $SHELLS; do
+  if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘어 지운다 — rv_remove_failure_reported · rv_parent_shut_reported)"; else
   note "── rv_remove_failure_reported ($RUN_SH)"
   STUCK="$T/td/qg-run.stuck1"; stick "$STUCK"
   printf '%s\n' "$STUCK" > "$RDIR/run-tmp.txt"
@@ -129,6 +131,30 @@ for RUN_SH in $SHELLS; do
   assert_contains "$(cat "$T/rm4.err")" "Permission denied" "지우지 못한 까닭을 낸다"
   [ ! -e "$RDIR/run-tmp.txt" ] && ok "기록은 지운다" || no "기록이 남았다"
   unstick "$STUCK"
+
+  # 상위 폴더에 들어갈 수 없으면 -L 도 -d 도 거짓이다. 없는 폴더와 달리 지우지 못했다고 알린다
+  note "── rv_parent_shut_reported ($RUN_SH)"
+  SHUT="$T/td/shut/qg-run.in1"; mkdir -p "$SHUT"; : > "$SHUT/f"; chmod 000 "$T/td/shut"
+  printf '%s\n' "$SHUT" > "$RDIR/run-tmp.txt"
+  rm_run rm7
+  assert_eq "$?:$(cat "$T/rm7.out")" "0:" "rc 0 이고 지웠다고 하지 않는다"
+  assert_eq "$(line_count "$T/rm7.err")" "1" "stderr 가 한 줄이다"
+  assert_contains "$(cat "$T/rm7.err")" "$SHUT " "폴더의 절대 경로를 낸다"
+  assert_contains "$(cat "$T/rm7.err")" "Permission denied" "까닭을 낸다"
+  [ ! -e "$RDIR/run-tmp.txt" ] && ok "기록은 지운다" || no "기록이 남았다"
+  chmod 700 "$T/td/shut"; [ -f "$SHUT/f" ] && ok "폴더는 그대로다" || no "폴더를 건드렸다"
+  rm -rf "$T/td/shut"
+  fi
+
+  note "── rv_missing_silent ($RUN_SH)"
+  for gone in "$T/td/qg-run.gone2" "$T/td/none/qg-run.gone3"; do
+    printf '%s\n' "$gone" > "$RDIR/run-tmp.txt"
+    rm_run rm8
+    assert_eq "$?:$(cat "$T/rm8.out" "$T/rm8.err")" "0:" "이미 없는 폴더면 아무것도 내지 않는다(${gone#"$T/td/"})"
+  done
+  : > "$T/td/qg-run.file1"; printf '%s\n' "$T/td/qg-run.file1" > "$RDIR/run-tmp.txt"
+  rm_run rm9; [ -f "$T/td/qg-run.file1" ] && ok "폴더가 아닌 파일은 지우지 않는다" || no "폴더가 아닌 파일을 지웠다"
+  rm -f "$T/td/qg-run.file1"
 
   note "── rv_link_reported ($RUN_SH)"
   LTARGET="$T/link-target"; mkdir -p "$LTARGET"; : > "$LTARGET/f"
@@ -154,6 +180,7 @@ for RUN_SH in $SHELLS; do
   [ -n "$RV2" ] && [ -s "$RV2/intent-src.txt" ] && ok "둘째 폴더와 그 의도 원본이 있다" || no "둘째 폴더가 없다: ${RV2:-없음}"
   assert_eq "$(cat "$RDIR/run-tmp.txt" 2>/dev/null)" "$RV2" "run-tmp.txt 는 둘째 경로다"
 
+  if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘어 지운다 — rv_created_twice_first_stuck)"; continue; fi
   note "── rv_created_twice_first_stuck ($RUN_SH)"
   stick "$RV2"
   new_rv tw3; assert_eq "$?" "0" "앞 폴더를 지우지 못해도 rc 0"
