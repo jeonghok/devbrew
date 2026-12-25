@@ -97,15 +97,15 @@ test_failure_pattern: "^FAILED (.+)$"
 
 ### E5 — 새 형식 켜기와 받는 길
 - 의도: 새 형식을 로드맵 만들기의 기본으로 켜고 나누지 않는 작은 일을 리더가 받는 길을 낸다
-- 범위: 한다: 새 형식을 기본으로 켜기(생성기 기본값 · 표 검사가 새 표를 읽기 · 옛 형식으로 만들 길), 「로드맵 잡기」 글의 켤 자리 넷(나누기 전에 원자료 파일 만들기 · 승인 화면에 지시 원문 범위 보이기 · 생성 호출의 형식 값 · 커밋 범위와 PR 파일 세기에 역할 문서 둘과 HANDBOOK.md 넣기), 나누지 않는 일을 로드맵 없이 과제 폴더 하나로 받는 길, 하나짜리 일의 리더 길과 미룬 것 정하기를 새 형식으로 옮기기(#499), 넘김 지시 파일을 읽으라는 문장 대신 첨부로 넘길지, 임시 레포에서 새 형식 로드맵 하나를 끝까지 걸어 보기, E2 설계의 미룸 표에서 받는 곳이 「새 형식을 켜는 에픽」 이던 행 일곱(재분해 절차가 새 형식 표를 다루기 · 작업 목록과 상태줄의 로드맵 밖 과제 알림 · 「나를 기다리는 리더」 줄 · 현황 캐시의 열쇠 · 「끝나지 않은 로드맵」 을 가르는 술어 모으기 · 「과제 폴더 없음」 표시 · 새 형식 지시서의 검수 묶음 줄) / 안 한다: 켜기 전 수리(E4), 옛 형식에서 나누지 않는 일을 리더로 넘기기(로드맵 2026-12-23-single-spec-conductor 의 E1), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
+- 범위: 한다: 새 형식을 기본으로 켜기(생성기 기본값 · 표 검사가 새 표를 읽기 · 옛 형식으로 만들 길), 「로드맵 잡기」 글의 켤 자리 넷(나누기 전에 원자료 파일 만들기 · 승인 화면에 지시 원문 범위 보이기 · 생성 호출의 형식 값 · 커밋 범위와 PR 파일 세기에 역할 문서 둘과 HANDBOOK.md 넣기), 하나짜리 일의 리더 길과 미룬 것 정하기를 새 형식으로 옮기기(#499), 넘김 지시 파일을 읽으라는 문장 대신 첨부로 넘길지, 임시 레포에서 새 형식 로드맵 하나를 끝까지 걸어 보기, 실제 로드맵 하나를 새 형식으로 끝내 보고 결정 · 전달 · 흐름 · 이어 가기 네 기준으로 본 결과를 사용자에게 보인 뒤 기본으로 켜기, 사용자가 한 말을 계획 · 구현 담당자에게 전하기, 승인 뒤 바뀐 설계를 모아 한 번에 묻기, 구현 중 리뷰는 새로 생긴 실패만 반려하기, 틀린 오류 이유 고치기(E4 가 넘긴 것), E2 설계의 미룸 표에서 받는 곳이 「새 형식을 켜는 에픽」 이던 행 일곱(재분해 절차가 새 형식 표를 다루기 · 작업 목록과 상태줄의 로드맵 밖 과제 알림 · 「나를 기다리는 리더」 줄 · 현황 캐시의 열쇠 · 「끝나지 않은 로드맵」 을 가르는 술어 모으기 · 「과제 폴더 없음」 표시 · 새 형식 지시서의 검수 묶음 줄) / 안 한다: 켜기 전 수리(E4), 나누지 않는 일을 로드맵 없이 과제 폴더 하나로 받는 길(에픽 하나짜리 로드맵이 받는다 — 사용자 2026-12-24 「이거 이미 만들었어」), herdr 없이 도는 길 새로 만들기(devbrew 전체가 herdr 필수다 — 사용자 2026-12-24. 묶음 「공통 목표」 의 옛 Non-goal 「herdr 같은 특정 외부 도구에 하드코딩되거나 의존하지 않는다」 대신 이것을 따른다), 옛 형식에서 나누지 않는 일을 리더로 넘기기(로드맵 2026-12-23-single-spec-conductor 의 E1), 옛 형식 로드맵을 새 형식으로 옮기기(R5)
 - 의존: E1, E4
-- 브랜치: feature/team-layout-default
+- 브랜치: feature/team-layout-default, feature/team-layout-default-on
 - 묶음: E5.md
-- 경로 예약: plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/scripts/roadmap_render.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/README.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/references/redecompose.md
+- 경로 예약: plugins/spec-distill/scripts/roadmap_write.py, plugins/spec-distill/skills/roadmap-draft/, plugins/spec-distill/scripts/roadmap_render.py, plugins/spec-distill/scripts/team_write.py, plugins/spec-distill/scripts/team_layout.py, plugins/spec-distill/references/team-files.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/skills/context-build/references/finishing.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/README.md, plugins/spec-distill/skills/roadmap-status/SKILL.md, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/scripts/single_roadmap.py, plugins/spec-distill/scripts/team_files.py, plugins/spec-distill/scripts/start_bundle.py, plugins/spec-distill/scripts/job_results.py, plugins/spec-distill/scripts/deferral.py, plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/team_check.py, plugins/spec-distill/scripts/check_bundle_coverage.py, plugins/spec-distill/scripts/conductor_status.py, plugins/spec-distill/scripts/conductor_branch.py, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/references/single-roadmap.md, plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/references/conducting-step-7.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/deferrals.md, plugins/spec-distill/references/roadmap-ontology.md, plugins/spec-distill/templates/team/role-worker.md, docs/superpowers/roadmaps/worker/, shared/settings/roadmap_model.py
 - 크기: 중간
 - 병렬: E3 와 병렬 가능
-- 순서 이유: 수리(E4)가 머지된 뒤에 켠다 — 앞단 로드맵의 남은 계획이 「로드맵 잡기」 글을 고친 뒤에 켤 자리가 굳는다. 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E7 이 새 형식에서만 나는 수리 9건을 머지한 뒤에 이 에픽을 머지한다
-- 근거: 사용자 말 2026-11-21 「싣자」 · 2026-11-22 「좋아 나누자」 · 2026-11-25 「가」
+- 순서 이유: 수리(E4)가 머지된 뒤에 켠다 — 앞단 로드맵의 남은 계획이 「로드맵 잡기」 글을 고친 뒤에 켤 자리가 굳는다. 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E7 이 새 형식에서만 나는 수리 9건을 머지한 뒤에 이 에픽을 머지한다. PR 은 둘이다 — 첫 PR(새 형식을 고를 수 있게)은 E6 첫 PR 과 #534 · #538 이 머지된 뒤 시작하고, 실제 로드맵으로 해 보기는 첫 PR 과 #450 이 머지된 뒤이며, 둘째 PR(기본으로 켜기)은 해 본 결과를 보고 사용자가 정한 뒤다
+- 근거: 사용자 말 2026-11-21 「싣자」 · 2026-11-22 「좋아 나누자」 · 2026-11-25 「가」 · 2026-12-24 「이거 이미 만들었어」 · 2026-12-25 「나」(하나 해 보고 켜기) · 「그래」
 
 ### E6 — 원칙이 내려가고 올라가는 길
 - 의도: team 형식에서 레포 전체 원칙이 일꾼과 그 아래 agent 에게 내려가고 팀 규칙이 전체 원칙으로 올라가며 원칙이 HANDBOOK 한 자리에 모이게 한다
@@ -135,7 +135,7 @@ test_failure_pattern: "^FAILED (.+)$"
 
 ### R5 — 이전 · 재측정
 - 의도: 기존 기록 · 도는 로드맵을 새 구조로 옮기고 옛 장치를 걷어낸 뒤 기준선과 다시 잰다
-- 범위: 한다: 설계문서 지휘 기록 · 에픽 묶음 이전, 도는 로드맵 이전, 옛 장치 정리, 재측정 비교, 비우고 이은 리더가 지휘를 잇는지 재기(2026-11-24-leader-step-guides-restart 설계의 AC18 · AC20 · AC35 · AC36 — 재측정과 함께), 앞 에픽 설계의 미룸 표에서 받는 곳이 R5 인 행 가운데 옛 형식 로드맵을 옮긴 뒤에야 할 수 있는 것, 앞단 로드맵이 넘긴 저술 가이드(docs/plugin-authoring.md)를 팀 구조에 맞추기 / 안 한다: R5 로 미룬 그 밖의 작은 수리(정비 로드맵 2026-12-23-stale-drift-cleanup-brief 의 E7 이 받는다) · 품질 게이트 담당자를 세션으로 옮기기(로드맵 2026-12-06-artifact-dashboard-brief 의 E4 가 정한다) · 새 기능 · 현황 · 감시 mod(만들지 않는다 — 사용자 2026-11-20 「R4는 일단 빼자」. 그 에픽의 번호는 이 에픽이 「하지 않기로 한 것」 으로 적는다)
+- 범위: 한다: 설계문서 지휘 기록 · 에픽 묶음 이전, 도는 로드맵 이전, 옛 장치 정리, 재측정 비교, 지휘가 잘 되는지 확인 — 결정 · 전달 · 흐름 · 이어 가기 네 기준으로 본다, 비우고 이은 리더가 지휘를 잇는지 재기(2026-11-24-leader-step-guides-restart 설계의 AC18 · AC20 · AC35 · AC36 — 재측정과 함께), 앞 에픽 설계의 미룸 표에서 받는 곳이 R5 인 행 가운데 옛 형식 로드맵을 옮긴 뒤에야 할 수 있는 것, 앞단 로드맵이 넘긴 저술 가이드(docs/plugin-authoring.md)를 팀 구조에 맞추기 / 안 한다: R5 로 미룬 그 밖의 작은 수리(정비 로드맵 2026-12-23-stale-drift-cleanup-brief 의 E7 이 받는다) · 품질 게이트 담당자를 세션으로 옮기기(로드맵 2026-12-06-artifact-dashboard-brief 의 E4 가 정한다) · herdr 없이 도는 길 새로 만들기(devbrew 전체가 herdr 필수다 — 사용자 2026-12-24. 묶음 「공통 목표」 의 옛 Non-goal 「herdr 같은 특정 외부 도구에 하드코딩되거나 의존하지 않는다」 대신 이것을 따른다) · 새 기능 · 현황 · 감시 mod(만들지 않는다 — 사용자 2026-11-20 「R4는 일단 빼자」. 그 에픽의 번호는 이 에픽이 「하지 않기로 한 것」 으로 적는다)
 - 의존: R1, R2, R3, E1, E2, E3, E4, E5, E6
 - 브랜치: feature/conductor-migration
 - 묶음: R5.md
@@ -326,6 +326,13 @@ test_failure_pattern: "^FAILED (.+)$"
   - 「R5 의 재측정 때 함께 — 비우고 이은 리더가 지휘를 잇는지 재기」
   - 「모두 좋아」
   - 「현황 화면 E4」
+
+### 2026-12-25 · E5 와 R5 를 정한 것에 맞춘다 — E5 에서 로드맵 없이 과제 폴더 하나로 받는 길을 빼고(에픽 하나짜리 로드맵이 이미 받는다), PR 을 둘로 나눠 그 사이에 실제 로드맵 하나를 새 형식으로 끝내 본 뒤 기본으로 켠다. E5 의 경로 예약과 범위를 승인된 설계에 맞춘다. R5 에 지휘가 잘 되는지 네 기준으로 보는 것을 더한다. 두 에픽에 devbrew 전체가 herdr 필수라는 것을 적는다. 에픽 경계와 의존은 그대로
+- 바뀜: 바뀐 에픽 E5 · R5 「이거 이미 만들었어」 · 「나」 · 「그래」
+- 원문:
+  - 「이거 이미 만들었어」
+  - 「나」
+  - 「그래」
 
 ## 위험 번호표
 
