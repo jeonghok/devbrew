@@ -397,8 +397,8 @@ CODEX_YAML="$STATE_DIR/docreview-codex.yaml"
 if [ -z "${PAYLOAD:-}" ] || [ -z "$harness_sid" ] || [ -z "$STATE_DIR" ] || [ ! -s "${BUNDLE:-}" ]; then
   echo "[spec-distill] codex 게이트 입력 부재 — PAYLOAD='${PAYLOAD:-}' 세션='$harness_sid' STATE_DIR='$STATE_DIR' BUNDLE='${BUNDLE:-}'. PAYLOAD 에 Skill 인자 1(payload 경로)을 대입해 같은 Bash 호출로 돌리고, 「## 번들」 이 이번 라운드 번들을 조립했는지 본다." >&2
   echo "codex-review: FAILED gate_inputs_missing"
-elif case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) ;; *) false ;; esac; then
-  echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 를 띄우지 않았다" >&2; echo "codex-review: FAILED other_session"
+elif ! held="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)"; then
+  echo "[spec-distill] 이 문서의 리뷰 표지가 이 세션 것임을 확인하지 못해 codex 를 띄우지 않았다: ${held}" >&2; case "$held" in *"다른 세션"*) echo "codex-review: FAILED other_session" ;; *) echo "codex-review: FAILED marker_missing" ;; esac
 elif [ -L "$RD" ] || ! mkdir -p "$RD" 2>/dev/null; then
   echo "[spec-distill] codex 의 실행 폴더가 링크이거나 만들 수 없다: $RD" >&2; echo "codex-review: FAILED run_dir_unusable"
 else
@@ -430,7 +430,7 @@ ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${PAYLOAD:-}
 STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
 [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
 [ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD='${PAYLOAD:-}'" >&2; exit 1; }
-case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 의 답을 받지 않았다" >&2; echo "codex-review: FAILED other_session"; exit 1 ;; esac
+held="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" || { echo "[spec-distill] 이 문서의 리뷰 표지가 이 세션 것임을 확인하지 못해 codex 의 답을 받지 않았다: ${held}" >&2; case "$held" in *"다른 세션"*) echo "codex-review: FAILED other_session" ;; *) echo "codex-review: FAILED marker_missing" ;; esac; exit 1; }
 DOC_DIR="$(dirname "$PAYLOAD")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
 if ! python3 "$SD/scripts/docreview_route.py" this-round --state-dir "$STATE_DIR" --file "$STATE_DIR/codex/prompt.md"; then
   echo "[spec-distill] 이번 라운드에 codex 를 띄운 흔적을 확인하지 못했다(위 사유) — 앞 라운드의 답을 받지 않도록 기다리지 않았다. 띄우기 펜스를 아직 돌리지 않았으면 돌리고, 돌렸는데 실패했으면 그 사유로 codex 없이 잇는다" >&2

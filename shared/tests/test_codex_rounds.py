@@ -81,7 +81,11 @@ class Rounds(Fences):
         self.put(self.state_dir / "brief-bundle.md", "번들\n")
         self.tool("docreview_state.py", "init", "--state-dir", str(self.state_dir), "--doc", str(doc),
                   "--profile", str(PLUGIN / "references/docreview-profiles/design-doc.md"))
+        self.marker("acquire")
         self.next_round()
+
+    def marker(self, act, session=SESSION):
+        self.tool("ledger_marker.py", act, "--dir", str(self.state_dir), "--session", session)
 
     def tool(self, name, *argv):
         return subprocess.run([sys.executable, str(PLUGIN / "scripts" / name), *argv], check=True, stdout=subprocess.PIPE).stdout.decode()
@@ -180,21 +184,23 @@ class Rounds(Fences):
         self.assertEqual(self.start_round()[0], "STARTED", self.err)
         self.finish_turn("앞 세션의 지적")
         self.put(self.out, self.STALE)
-        marker = ("--dir", str(self.state_dir), "--session")
-        self.tool("ledger_marker.py", "acquire", *marker, "other-session")
-        for fence in (self.start_round, lambda: self.fence("codex-wait")):
-            self.assertEqual(fence(), ["FAILED", "other_session"], self.err)
+        self.marker("takeover", "other-session")
+        for reason in ("other_session", "marker_missing"):   # 그 세션이 끝내고 표지를 푼 뒤에도 그 창과 답은 남의 것이다
+            for fence in (self.start_round, lambda: self.fence("codex-wait")):
+                self.assertEqual(fence(), ["FAILED", reason], self.err)
+            self.marker("release", "other-session")
         self.assertEqual((len(self.states()), len(self.hc_calls("run")), self.out.read_text(encoding="utf-8")), (1, 1, self.STALE))
-        self.tool("ledger_marker.py", "takeover", *marker, SESSION)
+        self.marker("acquire")
         self.assertEqual(self.fence("codex-wait")[0], "DONE", self.err)
 
     def test_only_the_windows_of_this_session_are_closed(self):
         self.assertEqual(self.start_round()[0], "STARTED", self.err)
         theirs, windows = self.states()[-1], lambda: len(list(self.hc_dir.glob("*.window")))
+        self.marker("release")
         self.close_now(DEVBREW_SPEC_DISTILL_SESSION_ID="other-session")   # 표지가 없어도 남의 창은 남긴다
         self.assertEqual((windows(), Path(theirs["copy"]).exists()), (1, True))
         self.assertIn(theirs["window"], self.err)
-        self.tool("ledger_marker.py", "acquire", "--dir", str(self.state_dir), "--session", "other-session")
+        self.marker("acquire", "other-session")
         self.assertEqual(self.close_now(), ["CLOSED"], self.err)   # 표지가 넘어갔어도 자기 창은 닫는다
         self.assertEqual((windows(), Path(theirs["copy"]).exists()), (0, False))
 
