@@ -1232,6 +1232,7 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         cs.save(path, rm(ALPHA), data, SID)
 
     def test_a_large_foreign_edit_goes_to_a_file(self):
+        self.foreign_edit("small")
         self.foreign_edit("big", {self.team.rules: self.BIG + "- 제어\x1b글자\n"})
         for _ in range(2):   # 같은 끝에서 다시 불러도 보고 파일은 하나다
             rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
@@ -1239,6 +1240,7 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
             self.assertLess(len(out.encode("utf-8")), 4000)
             path = self.report_file()
             self.assertIn(str(path), out)
+            self.assertIn(LS.FOREIGN % 2, out)   # 남이 올린 커밋 둘 — 전문을 파일로 옮겨도 개수는 화면에 남는다
             self.assertEqual(out.strip().splitlines()[-1], LS.CONFIRM_TIP % self.tip())
             full = path.read_text(encoding="utf-8")
             self.assertIn("│ +- [큰2999] 줄", full)

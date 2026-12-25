@@ -89,6 +89,7 @@ PENDING_ON_MACHINE = "대기 줄을 기계 상태에 쌓았다 — 원격에 닿
 PENDING_MACHINE_ONLY = "원격의 상태 브랜치를 확인하지 못해 기계 상태의 줄만 다뤘다. 상태 브랜치가 있으면 같은 줄이 남아 있을 수 있다"
 PENDING_UNTOUCHED = " — 대기 줄은 아무것도 바꾸지 않았다"
 PENDING_FROM_TRACKED = "마지막으로 받아 둔 끝 %s 에서 읽었다 — 그 뒤 원격에서 바뀌거나 지워졌는지는 확인하지 않았다"
+PENDING_NOT_LOOKED = "이 레포에 받아 둔 상태 브랜치가 없다 — 원격에 대기 줄이 있는지는 확인하지 않았다. 원격에 닿을 때 conductor_branch.py ensure 를 돌리고 다시 부른다"
 PENDING_HUMAN = "사람 줄이라 옮기지 않은 대기 줄 %d — record --human 으로 적고 drop 으로 지운다"
 PENDING_FOREIGN = "확인되지 않은 남의 고침이 더한 대기 줄 %d — 옮기지 않았다"
 PENDING_ODD = "꼴이 틀려 읽지 못한 대기 줄 %d"
@@ -456,6 +457,12 @@ def pending_on_branch(root, roadmap_rel: str) -> bool:
     """대기 줄을 상태 브랜치에서 읽을 수 있는가 — team 형식 · 쓸 수 있음 · 로컬 끝이나 받아 둔 추적 ref 가 있음. 네트워크를 쓰지 않는다."""
     team = _pending_team(root, roadmap_rel)
     return team is not None and (CB.local_tip(root, team.name) is not None or CB.tracked_tip(root, team.name) is not None)
+
+
+def pending_not_looked(root, roadmap_rel: str) -> bool:
+    """`pending_on_branch` 가 거짓인 까닭이 받아 둔 끝이 없어서이고 origin 이 있는가 — 원격에 대기 줄이 있을 수 있다. 네트워크를 쓰지 않는다."""
+    return (_pending_team(root, roadmap_rel) is not None and not pending_on_branch(root, roadmap_rel)
+            and CB._origin_exists(root) is True)
 
 
 def pending_seat(root, roadmap_rel: str, session: str) -> Optional[CB.Adopted]:

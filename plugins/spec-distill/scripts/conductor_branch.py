@@ -619,7 +619,7 @@ def push_outcome(rc: int, porcelain: str) -> str:
 
 
 def _net_reason(out: str, err: str) -> str:
-    """원격에 닿지 못한 · 올리지 못한 사유 한 줄 — porcelain 의 거절 칸, 없으면 git 이 낸 첫 의미 있는 줄. 원격 주소 · 절대경로는 가린다."""
+    """원격에 닿지 못한 · 올리지 못한 사유 한 줄 — porcelain 의 거절 칸, 없으면 git 이 낸 첫 의미 있는 줄, 그것도 없으면 그렇다고 적는다. 원격 주소 · 절대경로는 가린다."""
     for line in out.splitlines():
         cells = line.split("\t")
         if len(cells) >= 3 and cells[0] == "!":
@@ -628,7 +628,7 @@ def _net_reason(out: str, err: str) -> str:
         line = line.strip()
         if line and not line.startswith("error: failed to push some refs"):
             return visible(redact(line))
-    return "git push 가 실패했다"
+    return "git 이 사유를 내지 않았다"
 
 
 def _push(root, name: str) -> tuple:

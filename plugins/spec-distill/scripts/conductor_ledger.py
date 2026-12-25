@@ -2466,6 +2466,8 @@ def c_pending(root, a) -> int:
         told = ((LS.FOREIGN_UNMEASURED,) if unmeasured else ()) + _odd_told(root, a.roadmap)
         if seen and CB.local_tip(root, name) is None:
             told += (LS.PENDING_FROM_TRACKED % seen[:8],)
+    elif LS.pending_not_looked(root, a.roadmap):
+        told = (LS.PENDING_NOT_LOOKED,)
     path = spill(root, a.roadmap, _pending_report(seen, a.epic), lines, lines + [NOTE_MARK + n for n in told],
                  ["에픽 %s 로 거른 대기 줄이다" % CB.visible(a.epic) if a.epic else "모든 에픽의 대기 줄이다"])
     if path is not None:   # 재지 못했으면 수를 대지 않는다 — 아래 알림이 말한다

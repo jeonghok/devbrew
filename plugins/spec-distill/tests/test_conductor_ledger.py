@@ -6258,6 +6258,34 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual((rc, out.splitlines()[0]), (0, "- A1 · 가"))
         self.assertGreater(len(out.splitlines()), 1)   # 받아 둔 끝에서 읽었다는 알림
 
+    def test_reading_pending_with_no_ref_says_the_remote_was_not_looked_at(self):   # `--single-branch` 클론처럼 두 ref 가 다 없다
+        self.add("A1 · 지휘 기록 · 가")
+        pending = ("pending", "--roadmap", TLS.rm(TLS.ALPHA))
+        self.assertEqual(self.cli(*pending), (0, "- A1 · 가\n"))   # 로컬 브랜치가 있으면 알림이 없다
+        self.fresh()
+        self.assertNotIn(LS.PENDING_NOT_LOOKED, self.cli(*pending)[1])   # 받아 둔 끝이 있으면 그쪽 알림만
+        self.fresh(tracked=False)
+        real, asked = LS.CB.git, []
+        with mock.patch.object(LS.CB, "git", side_effect=lambda root, *a, **k: (asked.append(a[0]), real(root, *a, **k))[1]):
+            rc, out = self.cli(*pending)
+        self.assertEqual((rc, LS.PENDING_NOT_LOOKED in out), (0, True), out)
+        self.assertEqual((bool(asked), {"ls-remote", "fetch"} & set(asked)), (True, set()))   # 네트워크를 쓰지 않는다
+        with redirect_stdout(io.StringIO()):
+            rc = LS.CB.main(["--root", str(self.w), "ensure", "--roadmap", TLS.rm(TLS.ALPHA), "--session", TLS.SID])
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.cli(*pending), (0, "- A1 · 가\n"))   # 권한 명령이 그 상태를 푼다
+
+    def test_reading_pending_without_a_state_branch_seat_stays_quiet(self):
+        quiet = (0, "쌓인 기록 없음\n")
+        self.fresh(tracked=False)
+        with self.subTest("origin 없음"):
+            self.g("remote", "rename", "origin", "elsewhere")
+            self.assertEqual(self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA)), quiet)
+            self.g("remote", "rename", "elsewhere", "origin")
+        with self.subTest("꺼짐"):
+            self.put({".devbrew.md": "---\nstate_branch: 끔\n---\n"})
+            self.assertEqual(self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA)), quiet)
+
     def test_a_branch_the_remote_has_but_does_not_send_stops_drop_untouched(self):   # ls-remote 는 답하고 fetch 만 실패한다
         self.on_machine("지울 줄")
         self.fresh(tracked=False)
