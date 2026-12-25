@@ -212,6 +212,7 @@ class Rounds(Fences):
                 self.assertEqual(self.start_round()[0], "STARTED", self.err)
                 first = (self.run_dir / "prompt.md").read_text(encoding="utf-8").splitlines()[0].partition(": ")[2]
                 self.assertEqual(first, told or name + " (이 폴더 기준)")
+            self.drop_tmp()   # 끝날 때는 마지막 문서의 것만 치운다
         before = len(self.hc_calls("run"))
         self.use(self.put(self.repo / "docs/.env.d/x.md", "# 글\n"))
         self.assertEqual(self.start_round(), ["FAILED", "doc_not_readable"], self.err)
