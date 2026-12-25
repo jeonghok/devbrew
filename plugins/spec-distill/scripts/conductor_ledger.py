@@ -7,7 +7,8 @@
 team 형식(머리말 `layout: team`) 로드맵의 과제 폴더 안 문서를 `--spec` 으로 받으면 `record` · `flush` 는 그 과제
 INTENT.md 의 `## 결정 기록` 에 쓰고 `write-sections` 는 쓰지 않고 알린다 — 커밋은 리더가 한다.
 team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --section "쌓인 기록"` · `drop` · `pending` · `flush`)은 상태 브랜치의
-`pending.md` 를 다룬다(`leader_seat` — 함수 안에서 가져온다). 브랜치가 아직 없으면 기계 상태에 쌓고 알린다.
+`pending.md` 를 다룬다(`leader_seat` — 함수 안에서 가져온다). 로컬에 브랜치가 없으면 쓰는 명령은 원격에서 한 번 받아 보고,
+원격에도 없거나 받지 못하면 기계 상태에 쌓고 알린다.
 
 명령줄(모두 `--root <레포>` 선택. `--session` 을 빼면 이 세션의 번호를 환경에서 읽고, 얻지 못하면 쓰지 않고 rc 3):
   roadmaps                                             끝나지 않은 로드맵 찾기(frontmatter `type: roadmap`)
@@ -844,6 +845,7 @@ def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -
 
 PENDING = "쌓인 기록"
 FLUSHED = "지휘 기록"
+FLUSH_WROTE = "INTENT.md 에 %d줄을 적었다"
 
 
 def _seat():
@@ -878,6 +880,31 @@ def _odd_told(root, roadmap: str) -> tuple:
     LS = _seat()[1]
     odd = _ls(LS.pending_malformed, root, roadmap)
     return (LS.PENDING_ODD % odd,) if odd else ()
+
+
+def _pending_seat(root, a) -> tuple:
+    """(대기 줄을 지우고 옮길 때 상태 브랜치도 다루는가, 알릴 줄들) — 무엇이든 쓰기 전에 부른다. 원격에 있는 것을 아는데
+    받아 오지 못했으면 Fail(3) — 한 자리만 고치면 다른 자리의 같은 줄이 남는다."""
+    LS = _seat()[1]
+    seat = _ls(LS.pending_seat, root, a.roadmap, a.session)
+    if seat is None:
+        return False, ()
+    if seat.state == "받지 못함":
+        raise Fail(3, " · ".join(seat.notes) + LS.PENDING_UNTOUCHED)
+    return seat.state == "받음", seat.notes + ((LS.PENDING_MACHINE_ONLY,) if seat.state == "모름" else ())
+
+
+@contextlib.contextmanager
+def _after_first_write(done: list, left: list):
+    """첫 쓰기 뒤의 걸음 — 실패하면 되돌리지 않고, 사유 뒤에 바꾼 자리(`done`)와 다 지우지 못한 자리(`left`)를 적어 그 종료 코드로 끝낸다.
+    `done` 이 비었으면(아직 바꾼 것이 없으면) 사유 그대로다."""
+    try:
+        yield
+    except (Fail, cs.MachineError) as exc:
+        if not done:
+            raise
+        raise Fail(getattr(exc, "rc", 3), "%s — %s. %s은 다 지우지 못했다 — 막은 까닭이 풀리면 같은 명령을 다시 부른다(남은 줄만 다룬다)"
+                   % (exc, " · ".join(done), " · ".join(left))) from exc
 
 
 def _key(row: dict) -> tuple:
@@ -1000,7 +1027,10 @@ def c_add(root, a) -> int:
     told = ()
     if a.section == PENDING:
         _CB, LS = _seat()
-        if LS.pending_on_branch(root, a.roadmap):   # M14 — 상태 브랜치 자리
+        seat = _ls(LS.pending_seat, root, a.roadmap, a.session)
+        if seat is None:
+            _refuse_answer(row["글"])
+        elif seat.state == "받음":   # M14 — 상태 브랜치 자리
             kind = HL.is_human(_bullet(row["글"]))
             if kind and _gate_on(root):   # M15 — 사람 줄은 record --human 으로만
                 raise Fail(2, HUMAN_BY_ARGS % kind)
@@ -1008,12 +1038,10 @@ def c_add(root, a) -> int:
             if res.commit is None:
                 raise Fail(3, "대기 줄을 상태 브랜치에 쓰지 못했다 — %s" % (" · ".join(res.notes) or "바뀐 것 없음"))
             print("적었다 — %s: %s" % (a.section, a.cells))
-            _tell(res.notes)
+            _tell(seat.notes + res.notes)
             return 0
-        if LS.pending_team(root, a.roadmap):
-            told = (LS.PENDING_NO_BRANCH,)
         else:
-            _refuse_answer(row["글"])
+            told = seat.notes + (LS.PENDING_NO_BRANCH if seat.state == "없음" else LS.PENDING_ON_MACHINE,)
 
     def change(d):
         d[a.section].append(row)
@@ -1030,10 +1058,11 @@ def c_drop(root, a) -> int:
         raise Fail(2, "--where 는 <칸>=<값> 모양이다: %r" % a.where)
     if key not in cs.COLUMNS.get(a.section, ()):
         raise Fail(2, "%s 절에 %r 칸이 없다" % (a.section, key))
-    gone, hit, odd = [], [], ()
+    gone, hit, odd, seen = [], [], (), ()
     if a.section == PENDING:
-        _CB, LS = _seat()
-        if LS.pending_on_branch(root, a.roadmap):   # M14 — 두 자리를 함께(S8 — 남은 사람 줄을 지우는 길). 읽지 못하면 아무것도 지우지 않는다
+        LS = _seat()[1]
+        on_branch, seen = _pending_seat(root, a)
+        if on_branch:   # M14 — 두 자리를 함께(S8 — 남은 사람 줄을 지우는 길). 읽지 못하면 아무것도 지우지 않는다
             rows, _unconfirmed, _bad = _ls(LS.pending_rows, root, a.roadmap)
             hit = [r for r in rows if r[key] == value]
             odd = _odd_told(root, a.roadmap)
@@ -1045,11 +1074,12 @@ def c_drop(root, a) -> int:
     update(root, a.roadmap, a.session, change)
     dropped, told = len(gone), ()
     if hit:
-        res = _ls(LS.pending_drop, root, a.roadmap, a.session, hit)
+        with _after_first_write(["기계 상태에서 %d줄을 지웠다" % len(gone)] if gone else [], ["상태 브랜치의 %d줄" % len(hit)]):
+            res = _ls(LS.pending_drop, root, a.roadmap, a.session, hit)
         dropped += len(hit) if res.commit is not None else 0
         told = res.notes
     print("지웠다 %d줄 — %s: %s=%s" % (dropped, a.section, key, value))
-    _tell(told + odd)
+    _tell(seen + told + odd)
     return 0 if dropped else 1
 
 
@@ -1876,16 +1906,19 @@ def c_flush(root, a) -> int:
         raise Fail(5, "읽기 전용 — 표지를 쥔 세션: %s" % (owner or "없음(먼저 claim)"))
     rows = [r for r in load(root, a.roadmap)["쌓인 기록"] if r["에픽"] == a.epic and r["절"] == "지휘 기록"]
     intent = team_intent(root, path)
-    if intent is not None and _seat()[1].pending_on_branch(root, a.roadmap):
-        return _flush_seat(root, a, intent, rows)
     if intent is not None:
+        on_branch, seen = _pending_seat(root, a)
+        if on_branch:
+            return _flush_seat(root, a, intent, rows, seen)
         text, moved = _append_decisions(root, intent, [r["글"] for r in rows])
         if moved:
             write_atomic(intent, text)
-        update(root, a.roadmap, a.session, lambda d: d.__setitem__(
-            "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
+        with _after_first_write([FLUSH_WROTE % moved] if moved else [], ["기계 상태의 %d줄" % len(rows)]):
+            update(root, a.roadmap, a.session, lambda d: d.__setitem__(
+                "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
         print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s 의 결정 기록"
               % (moved, len(rows) - moved, intent))
+        _tell(seen)
         return 0
     text = _read(path)
     try:
@@ -1906,10 +1939,11 @@ def c_flush(root, a) -> int:
     return 0
 
 
-def _flush_seat(root, a, intent: Path, machine: list) -> int:
+def _flush_seat(root, a, intent: Path, machine: list, seen: tuple) -> int:
     """M16 — 상태 브랜치 자리의 flush. 옮길 줄 = 기계 상태의 그 에픽 · 지휘 기록 줄 + `pending.md` 의 같은 줄 가운데 확인 안 된 줄을
     뺀 것(다중집합). human_gate 가 켜져 있으면 사람 줄을 먼저 갈라 건너뛰고(M15 · F19) 남은 것에서 확인 안 된 줄을 센다.
-    INTENT.md 에 먼저 쓰고 그 뒤 옮긴 줄만 두 자리에서 뺀다 — 건너뛴 줄은 두 자리에 그대로 남는다(I6)."""
+    INTENT.md 에 먼저 쓰고 그 뒤 옮긴 줄만 두 자리에서 뺀다 — 건너뛴 줄은 두 자리에 그대로 남는다(I6).
+    `seen` 은 상태 브랜치를 받아 온 알림이다."""
     CB, LS = _seat()
     rows, unconfirmed, bad = _ls(LS.pending_rows, root, a.roadmap)
     odd = _odd_told(root, a.roadmap)
@@ -1937,18 +1971,24 @@ def _flush_seat(root, a, intent: Path, machine: list) -> int:
         raise Fail(exc.rc, CB.visible(str(exc)))
     if moved:
         write_atomic(intent, text)
+    done, left = [FLUSH_WROTE % moved] if moved else [], ["상태 브랜치의 %d줄" % len(from_pending)] if from_pending else []
     if from_machine:
         def change(d):
             for r in from_machine:
                 if r in d[PENDING]:
                     d[PENDING].remove(r)
-        update(root, a.roadmap, a.session, change)
-    told = _ls(LS.pending_drop, root, a.roadmap, a.session, from_pending, "대기 줄 옮김").notes if from_pending else ()
+        with _after_first_write(done, ["기계 상태의 %d줄" % len(from_machine)] + left):
+            update(root, a.roadmap, a.session, change)
+        done.append("기계 상태에서 %d줄을 지웠다" % len(from_machine))
+    told = ()
+    if from_pending:
+        with _after_first_write(done, left):
+            told = _ls(LS.pending_drop, root, a.roadmap, a.session, from_pending, "대기 줄 옮김").notes
     print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s 의 결정 기록"
           % (moved, len(texts) - moved, intent))
     _tell(([LS.PENDING_HUMAN % skipped] if skipped else []) + ([LS.FOREIGN_UNMEASURED] if unconfirmed is None else [])
           + ([LS.PENDING_FOREIGN % foreign] if foreign else []) + list(odd))
-    _tell(told)
+    _tell(seen + told)
     return 0
 
 
@@ -1971,7 +2011,8 @@ def c_pending(root, a) -> int:
     CB, LS = _seat()
     if LS.pending_on_branch(root, a.roadmap):   # M14 — 기계 상태 줄 먼저, 그 뒤 pending.md(남의 글은 보이는 글자로)
         branch, unconfirmed, _bad = _ls(LS.pending_rows, root, a.roadmap)
-        seen = CB.seen_tip(root, CB.team_of(root, a.roadmap).name)[0]
+        name = CB.team_of(root, a.roadmap).name
+        seen = CB.seen_tip(root, name)[0]
         left, flagged = collections.Counter(_key(r) for r in unconfirmed or ()), [False] * len(branch)
         for i in range(len(branch) - 1, -1, -1):   # 같은 줄이 여럿이면 뒤의 것부터 — 남의 고침은 끝에 붙는다
             if left[_key(branch[i])] > 0:
@@ -1985,6 +2026,8 @@ def c_pending(root, a) -> int:
                 foreign += mark
         unmeasured = unconfirmed is None   # I11 — 남의 줄로 잘못 적지 않고 재지 못했다고 한 번 알린다
         told = ((LS.FOREIGN_UNMEASURED,) if unmeasured else ()) + _odd_told(root, a.roadmap)
+        if seen and CB.local_tip(root, name) is None:
+            told += (LS.PENDING_FROM_TRACKED % seen[:8],)
     path = spill(root, a.roadmap, _pending_report(seen, a.epic), lines, lines + [NOTE_MARK + n for n in told],
                  ["에픽 %s 로 거른 대기 줄이다" % CB.visible(a.epic) if a.epic else "모든 에픽의 대기 줄이다"])
     if path is not None:   # 재지 못했으면 수를 대지 않는다 — 아래 알림이 말한다

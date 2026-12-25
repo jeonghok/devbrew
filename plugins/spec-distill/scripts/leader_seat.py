@@ -85,6 +85,10 @@ MERGE_MARK = "머지 커밋 · 부모 %d"
 OWN_ROWS_MAX = 500   # 「씀」 줄이 이보다 많으면 알린다 — 기계 상태 크기 한도(1 MiB) 앞에서(S13)
 LONG_FOREIGN = "확인되지 않은 남의 고침이 오래 남아 있다 — confirm 하거나 지운다"
 PENDING_NO_BRANCH = "상태 브랜치가 없어 기계 상태에 쌓았다 — ensure 뒤의 줄부터 상태 브랜치에 쌓는다"
+PENDING_ON_MACHINE = "대기 줄을 기계 상태에 쌓았다 — 원격에 닿은 뒤 ensure 를 돌린다"
+PENDING_MACHINE_ONLY = "원격의 상태 브랜치를 확인하지 못해 기계 상태의 줄만 다뤘다. 상태 브랜치가 있으면 같은 줄이 남아 있을 수 있다"
+PENDING_UNTOUCHED = " — 대기 줄은 아무것도 바꾸지 않았다"
+PENDING_FROM_TRACKED = "마지막으로 받아 둔 끝 %s 에서 읽었다 — 그 뒤 원격에서 바뀌거나 지워졌는지는 확인하지 않았다"
 PENDING_HUMAN = "사람 줄이라 옮기지 않은 대기 줄 %d — record --human 으로 적고 drop 으로 지운다"
 PENDING_FOREIGN = "확인되지 않은 남의 고침이 더한 대기 줄 %d — 옮기지 않았다"
 PENDING_ODD = "꼴이 틀려 읽지 못한 대기 줄 %d"
@@ -438,15 +442,16 @@ def _pending_team(root, roadmap_rel: str):
         return None
 
 
-def pending_team(root, roadmap_rel: str) -> bool:
-    """team 형식이고 상태 브랜치가 켜져 있는가 — 브랜치가 아직 없어도 참이다(그때 대기 줄은 기계 상태에 쌓고 알린다)."""
-    return _pending_team(root, roadmap_rel) is not None
-
-
 def pending_on_branch(root, roadmap_rel: str) -> bool:
-    """대기 줄의 상태 브랜치 자리 — team 형식 · 쓸 수 있음 · 상태 브랜치 로컬 끝이 있음."""
+    """대기 줄을 상태 브랜치에서 읽을 수 있는가 — team 형식 · 쓸 수 있음 · 로컬 끝이나 받아 둔 추적 ref 가 있음. 네트워크를 쓰지 않는다."""
     team = _pending_team(root, roadmap_rel)
-    return team is not None and CB.local_tip(root, team.name) is not None
+    return team is not None and (CB.local_tip(root, team.name) is not None or CB.tracked_tip(root, team.name) is not None)
+
+
+def pending_seat(root, roadmap_rel: str, session: str) -> Optional[CB.Adopted]:
+    """대기 줄을 더하거나 지우거나 옮기기 전에, 무엇이든 쓰기 전에 한 번 부른다 — 로컬 상태 브랜치가 없으면 원격에서 받아 본 결과다
+    (`CB.adopt_remote` · 표지가 아니면 BranchError(5)). 상태 브랜치 자리가 아니면(옛 형식 · 꺼짐) None."""
+    return None if _pending_team(root, roadmap_rel) is None else CB.adopt_remote(root, roadmap_rel, session)
 
 
 def _pending_line(row: dict) -> str:

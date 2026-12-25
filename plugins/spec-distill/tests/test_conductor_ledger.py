@@ -3388,9 +3388,10 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         return cs.load(cs.machine_path(TLS.state_root(str(self.w)), TLS.rm(name)), TLS.rm(name))["쌓인 기록"]
 
     def no_branch(self):
-        """상태 브랜치를 만들기 전의 team 로드맵 흉내 — 로컬 · 원격 추적 ref 를 지운다(F13 · TeamRepo 는 그대로)."""
+        """상태 브랜치를 만들기 전의 team 로드맵 흉내 — 로컬 · 원격 추적 ref 와 원격의 브랜치를 지운다(F13 · TeamRepo 는 그대로)."""
         for ref in ("refs/heads/conductor/", "refs/remotes/origin/conductor/"):
             self.g("update-ref", "-d", ref + TLS.ALPHA)
+        self.g("update-ref", "-d", "refs/heads/conductor/" + TLS.ALPHA, repo=self.o)
         self.assertIsNone(self.tip())   # 양성 대조 — 읽을 끝이 없다
 
     def plant(self, *lines, label="other"):
@@ -3640,6 +3641,130 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual(rc, 1, out)
         self.assertIn(self.UNMEASURED, out)
         self.assertEqual(self.machine(), [{"에픽": "A1", "절": "지휘 기록", "글": "지울 줄"}])
+
+    def fresh(self, tracked=True):
+        """로컬 상태 브랜치가 없는 새 클론 흉내. tracked 가 거짓이면 추적 ref 도 없다. 원격에는 그대로 있다."""
+        self.g("update-ref", "-d", "refs/heads/conductor/" + TLS.ALPHA)
+        if not tracked:
+            self.g("update-ref", "-d", "refs/remotes/origin/conductor/" + TLS.ALPHA)
+
+    def cut(self):
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+
+    def remote_pending(self):
+        return self.g("show", "refs/heads/conductor/%s:%s" % (TLS.ALPHA, self.team.path(LS.CB.PENDING_FILE)), repo=self.o)
+
+    def on_machine(self, text):
+        L.update(self.w, TLS.rm(TLS.ALPHA), TLS.SID,
+                 lambda d: d["쌓인 기록"].append({"에픽": "A1", "절": "지휘 기록", "글": text}))
+
+    def drop(self, text, session=TLS.SID):
+        return self.cli("drop", "--roadmap", TLS.rm(TLS.ALPHA), "--session", session, "--section", "쌓인 기록", "--where", "글=" + text)
+
+    def test_add_in_a_fresh_clone_reaches_the_remote_branch(self):
+        for tracked in (True, False):
+            with self.subTest(tracked):
+                self.fresh(tracked)
+                self.assertEqual(self.add("A1 · 지휘 기록 · 줄 %s" % tracked)[0], 0)
+                self.assertIn("줄 %s" % tracked, self.remote_pending())
+        self.assertEqual(self.machine(), [])
+
+    def test_drop_and_flush_in_a_fresh_clone_work_on_both_seats(self):
+        intent, design = self.intent()
+        for text in ("지울 줄", "결정 · 2026-12-25 · 옮길 줄"):
+            self.add("A1 · 지휘 기록 · " + text)
+            self.on_machine(text)
+        self.fresh()
+        rc, out = self.drop("지울 줄")
+        self.assertEqual((rc, out.startswith("지웠다 2줄")), (0, True), out)
+        self.fresh()
+        self.assertEqual(self.flush(design)[0], 0)
+        self.assertEqual(TF.decision_lines(intent.read_text(encoding="utf-8")), ["- 결정 · 2026-12-25 · 옮길 줄"])
+        self.assertEqual((self.machine(), self.remote_pending()), ([], ""))
+
+    def test_a_known_branch_that_cannot_be_fetched_stops_drop_and_flush_untouched(self):
+        intent, design = self.intent()
+        self.on_machine("지울 줄")
+        before, text = self.machine(), intent.read_text(encoding="utf-8")
+        self.fresh()
+        self.cut()
+        self.assertEqual((self.drop("지울 줄")[0], self.flush(design)[0]), (3, 3))
+        self.assertEqual((self.machine(), intent.read_text(encoding="utf-8")), (before, text))
+        self.assertEqual(self.add("A1 · 지휘 기록 · 새 줄")[0], 0)
+        self.assertEqual([r["글"] for r in self.machine()], ["지울 줄", "새 줄"])
+
+    def test_an_unreachable_unknown_remote_uses_the_machine_seat_and_says_so(self):
+        self.on_machine("지울 줄")
+        self.fresh(tracked=False)
+        self.cut()
+        rc, out = self.add("A1 · 지휘 기록 · 새 줄")
+        self.assertEqual((rc, "확인하지 못" in out), (0, True), out)
+        rc, out = self.drop("지울 줄")
+        self.assertEqual((rc, "확인하지 못" in out), (0, True), out)
+        self.assertEqual([r["글"] for r in self.machine()], ["새 줄"])
+
+    def test_a_branch_deleted_on_the_remote_is_missing_even_with_an_old_tracking_ref(self):   # 62d33b33#r3.3
+        self.on_machine("지울 줄")
+        self.fresh()
+        self.g("update-ref", "-d", "refs/heads/conductor/" + TLS.ALPHA, repo=self.o)
+        self.assertEqual(self.drop("지울 줄")[0], 0)
+        self.assertEqual(self.machine(), [])
+        self.assertNotEqual(self.rc("rev-parse", "--verify", "-q", "refs/heads/conductor/" + TLS.ALPHA), 0)
+
+    def test_a_failure_after_the_first_write_leaves_the_rest_for_the_next_call(self):
+        self.add("A1 · 지휘 기록 · 지울 줄")
+        self.on_machine("지울 줄")
+        with mock.patch.object(LS, "pending_drop", side_effect=LS.CB.BranchError(3, "시험")):
+            rc, out = self.drop("지울 줄")
+        self.assertEqual((rc, "다시" in out), (3, True), out)
+        self.assertEqual((self.machine(), "지울 줄" in self.pending_text()), ([], True))
+        self.assertEqual(self.drop("지울 줄")[0], 0)
+        self.assertNotIn("지울 줄", self.pending_text())
+
+    def test_another_session_in_a_fresh_clone_gets_five_and_no_branch(self):
+        self.fresh()
+        self.assertEqual((self.add("A1 · 지휘 기록 · 가", session=TLS.OTHER)[0], self.drop("가", session=TLS.OTHER)[0]), (5, 5))
+        self.assertNotEqual(self.rc("rev-parse", "--verify", "-q", "refs/heads/conductor/" + TLS.ALPHA), 0)
+
+    def test_reading_pending_from_an_old_tracking_ref_uses_no_network(self):
+        self.add("A1 · 지휘 기록 · 가")
+        self.fresh()
+        self.cut()
+        rc, out = self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA))
+        self.assertEqual((rc, out.splitlines()[0]), (0, "- A1 · 가"))
+        self.assertGreater(len(out.splitlines()), 1)   # 받아 둔 끝에서 읽었다는 알림
+
+    def test_a_branch_the_remote_has_but_does_not_send_stops_drop_untouched(self):   # ls-remote 는 답하고 fetch 만 실패한다
+        self.on_machine("지울 줄")
+        self.fresh(tracked=False)
+        real = LS.CB.git
+        with mock.patch.object(LS.CB, "git", side_effect=lambda root, *a, **k: (128, "", "fatal: 시험\n") if a[:1] == ("fetch",) else real(root, *a, **k)):
+            self.assertEqual((self.drop("지울 줄")[0], self.add("A1 · 지휘 기록 · 새 줄")[0]), (3, 0))
+        self.assertEqual([r["글"] for r in self.machine()], ["지울 줄", "새 줄"])
+        self.assertNotEqual(self.rc("rev-parse", "--verify", "-q", "refs/heads/conductor/" + TLS.ALPHA), 0)
+
+    def test_a_flush_that_fails_on_the_branch_finishes_on_the_next_call(self):
+        intent, design = self.intent()
+        self.add("A1 · 지휘 기록 · 결정 · 2026-12-25 · 브랜치 줄")
+        self.on_machine("결정 · 2026-12-25 · 기계 줄")
+        with mock.patch.object(LS, "pending_drop", side_effect=LS.CB.BranchError(3, "시험")):
+            rc, out = self.flush(design)
+        self.assertEqual((rc, "다시" in out), (3, True), out)
+        self.assertEqual((self.machine(), "브랜치 줄" in self.pending_text()), ([], True))
+        self.assertEqual(self.flush(design)[0], 0)
+        self.assertEqual(self.pending_text(), "")
+        self.assertEqual(TF.decision_lines(intent.read_text(encoding="utf-8")),
+                         ["- 결정 · 2026-12-25 · 기계 줄", "- 결정 · 2026-12-25 · 브랜치 줄"])
+
+    def test_a_large_list_read_from_a_tracking_ref_still_tells_both_notices(self):
+        self.plant("- 칸이 하나뿐인 줄", *["- A1 · 지휘 기록 · 줄 %d" % n for n in range(3000)])
+        seen = self.tip()
+        self.fresh()
+        rc, out = self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA))
+        self.assertEqual(rc, 0, out[:2000])
+        self.assertTrue(any(w.endswith("report.txt") for w in out.split()), out[:2000])
+        self.assertIn(LS.PENDING_ODD % 1, out)
+        self.assertIn(LS.PENDING_FROM_TRACKED % seen[:8], out)
 
 
 class TeamRulingsInReports(TLS.TeamRepo):   # AC28 — team 형식의 audit · review-pack 은 판정을 결과 파일에서 싣는다

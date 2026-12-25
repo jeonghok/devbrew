@@ -56,6 +56,8 @@ NOT_PUSHED = "아직 안 올라옴"
 NO_ORIGIN = NOT_PUSHED + " — origin 원격이 없다"
 ELSEWHERE = "다른 곳에서 이 브랜치에 썼다 — %s · %s"
 ADOPTED = "원격의 것을 받아 왔다 — %s(%s)"
+NOT_FETCHED = "원격의 상태 브랜치를 받아 오지 못했다 — 전에 받아 둔 끝은 %s 이다: %s"
+REMOTE_UNSEEN = "원격에 상태 브랜치가 있는지 확인하지 못했다: %s"
 REMAKE_GAVE_UP = "세 번 다시 만들어도 올리지 못했다 — 로컬 커밋은 남겼다"
 UNDO_LEFT = " — 되돌리지 못한 커밋 %s 이 로컬 상태 브랜치에 남았다 — 다음 쓰기(conductor_status.py sync)가 함께 올린다"
 WRITE_LEFT = " — 이 쓰기가 만든 커밋 %s 은 올라가지 않았고 로컬 상태 브랜치에 남아 있다"
@@ -979,6 +981,44 @@ def _adopt(root, name: str) -> Result:
     return Result(None, False, None, (ADOPTED % (branch_of(name), remote[:8]),))
 
 
+class Adopted(NamedTuple):
+    state: str     # 「받음」 · 「없음」 · 「받지 못함」 · 「모름」
+    notes: tuple   # 알릴 줄들 — 받아 왔다는 줄이거나, 받지 못한 · 확인하지 못한 사유
+
+
+def _on_remote(root, name: str) -> tuple:
+    """(origin 에 그 상태 브랜치가 있는가, 사유) — 답을 얻지 못하면 (None, 가린 사유 한 줄)."""
+    rc, _o, err = git(root, "ls-remote", "--exit-code", "origin", ref_of(name), timeout=NET_TIMEOUT)
+    if rc in (0, 2):
+        return rc == 0, None
+    return None, _net_reason("", err)
+
+
+def adopt_remote(root, roadmap_rel: str, session: str) -> Adopted:
+    """로컬 상태 브랜치가 없으면 origin 에서 한 번 받아 본다 — 브랜치를 새로 만들지는 않는다. 있으면 네트워크를 쓰지 않고 「받음」.
+    표지(5)를 먼저 본다. 「없음」 은 origin 이 없거나 원격이 없다고 답한 때다(옛 추적 ref 가 남아 있어도 같다).
+    「받지 못함」 은 원격에 있거나 추적 ref 가 있는데 받아 오지 못한 때, 「모름」 은 있는지 확인하지 못한 때다."""
+    _need_marker(root, roadmap_rel, session)
+    name = team_of(root, roadmap_rel).name
+    if local_tip(root, name) is not None:
+        return Adopted("받음", ())
+    origin = _origin_exists(root)
+    if origin is None:
+        return Adopted("모름", (REMOTE_UNSEEN % "origin 원격이 있는지 알 수 없다",))
+    there, why = _on_remote(root, name) if origin else (False, None)
+    if there is False:
+        return Adopted("없음", ())
+    if there:
+        try:
+            return Adopted("받음", _adopt(root, name).notes)
+        except BranchError as exc:
+            return Adopted("받지 못함", (str(exc),))
+    tracked = tracked_tip(root, name)
+    if tracked is not None:
+        return Adopted("받지 못함", (NOT_FETCHED % (tracked[:8], why),))
+    return Adopted("모름", (REMOTE_UNSEEN % why,))
+
+
 def ensure(root, roadmap_rel: str, session: str) -> Result:
     """상태 브랜치가 로컬에 없으면 — origin 에 있으면 받아 오고, 없으면 코드 없는 뿌리 커밋으로 만들어 올린다.
     origin 에 닿지 못하면 로컬에만 만들고 「아직 안 올라옴」 을 낸다. 원격에 있는데 받아 오지 못하면 만들지 않고 BranchError(3).
@@ -995,11 +1035,11 @@ def ensure(root, roadmap_rel: str, session: str) -> Result:
         raise BranchError(1, "로드맵이 기본 브랜치에 없다: %s" % visible(roadmap_rel))
     unpushed = None
     if _origin_exists(root) is True:
-        rc, _o, err = git(root, "ls-remote", "--exit-code", "origin", ref_of(team.name), timeout=NET_TIMEOUT)
-        if rc == 0:
+        there, unseen = _on_remote(root, team.name)
+        if there:
             return _adopt(root, team.name)
-        if rc != 2:
-            unpushed = "%s — %s" % (NOT_PUSHED, _net_reason("", err))
+        if there is None:
+            unpushed = "%s — %s" % (NOT_PUSHED, unseen)
     res = _write_floor(root, roadmap_rel, session, None, "상태 브랜치를 만든다", True, publish=unpushed is None)
     if res.commit is None:
         return res
