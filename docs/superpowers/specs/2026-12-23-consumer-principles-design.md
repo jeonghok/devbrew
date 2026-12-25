@@ -165,6 +165,8 @@ qg 가 막음 ─ back ─ next: 「돌려보낸다」
 
 「승인된 요청의 범위」 는 §3 과 같은 뜻이다 — 나중에 따로 정한 말이 앞서므로, 계획에 있어도 사용자가 뒤에 뺀 수정은 하지 않는다.
 
+실제로 고치는 것은 하위 agent 일 수 있다. 그래서 고치는 일을 맡기는 글에도 이 규칙과 사용자가 정한 범위를 싣게 한다.
+
 담당자는 사람에게 직접 묻지 않으므로 지금의 「멈추고 요약과 원문을 돌려보낸다」 길을 탄다. qg 지적을 돌려받아 고치는 중이면 멈추지 않고 §3 대로 처리 파일에 적는다 — 돌려보내는 글이 같은 틀 안에 실리므로 이 예외를 틀에 적는다.
 
 **설계 리뷰 — `docreview-profiles/design-doc.md`.**
@@ -426,7 +428,7 @@ qg 가 막음 ─ back ─ next: 「돌려보낸다」
 - D1.3 · r1 · adopt · f60e0e89#r1.1 · "고친다 — 기존 질문 하나로 받기" — 재리뷰 횟수가 상한에 닿으면 기존 질문이 먼저 열려 긴급 배포를 묻는 흐름이 성립하지 않는다.
 - D1.4 · r1 · adopt · fc922757#r1.1 · "고친다 — 고른 답과 남긴 지적만" — 긴급 배포를 요청한 대화 원문을 PR 본문에 공개하는 결정은 사용자 요청에 근거가 없고 작성자 제안으로도 표시되지 않았다.
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-consumer-principles-design-3b46fee4ad8f0847 r1: advice_new=4 · advice_repeat=0 · mc_preexisting_new=0
-- 2026-12-26 구현: 미뤄 두었던 AC11 · AC12 · AC13 을 둘째 PR(`feature/consumer-principles-pr2`)에서 구현해 미룸 표에서 뺐다. 계획은 `docs/superpowers/plans/2026-12-24-consumer-principles-pr2.md` 다.
+- 2026-12-26 구현: 미뤄 두었던 AC11 · AC12 · AC13 을 둘째 PR(`feature/consumer-principles-pr2`)에서 구현해 미룸 표에서 뺐다. 승인 뒤 사용자가 좁힌 범위를 새 담당자와 하위 agent 에게 전하는 글은 qg 리뷰의 지적으로 더했다. 계획은 `docs/superpowers/plans/2026-12-24-consumer-principles-pr2.md` 다.
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-consumer-principles-design-3b46fee4ad8f0847 r2: advice_new=2 · advice_repeat=1 · mc_preexisting_new=0
 
 ### Deferred to plan

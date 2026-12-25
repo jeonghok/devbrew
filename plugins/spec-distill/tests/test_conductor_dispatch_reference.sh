@@ -267,7 +267,7 @@ for t in '### 구현 agent' '### team 형식 — 계획 · 구현 담당자'; do
   case "$t" in *team*) blk="$(printf '%s\n' "$blk" | grep '^구현 걸음이면: ' || true)" ;; esac
   for lit in '버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저' '승인된 요청의 범위를 넘으면 고치지 않고 멈춰' '요약에 적어 돌려보낸다' \
              '계획에 있어도 사용자가 뒤에 뺀 수정은 하지 않는다' '계획을 바꾸는 지금의 절차로 간다.' \
-             'qg 지적을 돌려받아 고치는 중이면 멈추지 않고' '사유로 적고 나머지를 계속한다'; do
+             'qg 지적을 돌려받아 고치는 중이면 멈추지 않고' '사유로 적고 나머지를 계속한다' '보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다'; do
     assert_contains "$blk" "$lit" "근본 해결: ${t} 틀 — $lit"
   done
 done
