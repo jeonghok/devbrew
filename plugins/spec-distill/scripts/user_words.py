@@ -85,6 +85,7 @@ class Place(NamedTuple):
     roadmap: str            # 레포 상대 경로
     epic: str               # 빈 글이면 모든 에픽이다(`collect`)
     layout: Optional[str] = None
+    deleted: bool = False   # 원격이 상태 브랜치가 없다고 답했다 — 남은 옛 추적 ref 를 쌓인 기록으로 읽지 않는다
 
     @property
     def folder(self) -> str:
@@ -439,7 +440,7 @@ def _pending(place: Place, heard: _Heard, notices: list) -> None:
     except L.Fail as exc:
         heard.unread.append((PENDING, M.stamp(str(exc), _disk_id(*os.path.split(L.mpath(top, roadmap))))))
         heard.closed.append(PENDING)
-    if not place.team:
+    if not place.team or place.deleted:
         return
     tip, why = CB.seen_tip(top, place.name)
     if tip is None:
@@ -1048,28 +1049,32 @@ def _to_branch(place: Place, row: dict, session: str) -> tuple:
     return added, ["남은 자리: %s — %s" % (ON_BRANCH, CB.branch_of(place.name)), reach] + notes
 
 
-def _seat(place: Place, session: str) -> Optional[CB.Adopted]:
+def _seat(place: Place, a, session: str) -> Optional[CB.Adopted]:
     """`LS.pending_seat` 의 결과 — 로컬에 상태 브랜치가 없으면 원격에서 받아 본다. 무엇이든 쓰기 전에, 한 명령에 한 번 부른다.
-    상태 브랜치에 쌓지 않는 로드맵이면 None. 표지가 이 세션 것이 아니면 Fail(5)."""
+    상태 브랜치에 쌓지 않는 로드맵이면 None. 표지가 이 세션 것이 아니면 Fail(5). 알림은 `a.seat_notes` 에 둔다 — 끝낸 명령은
+    한 번 내고, 뒤 걸음이 실패하면 `main` 이 거절 글 앞에 낸다."""
     if not place.team:
         return None
     L._ls(CB._need_marker, place.top, place.roadmap, session)
-    return L._ls(LS.pending_seat, place.top, place.roadmap, session)
+    seat = L._ls(LS.pending_seat, place.top, place.roadmap, session)
+    a.seat_notes = list(seat.notes) if seat is not None else []
+    return seat
 
 
-def _seat_to_drop(place: Place, session: str, what: str) -> tuple:
-    """쌓인 기록에서 빼는 명령의 `_seat` → (결과, 알릴 줄들). 원격에 있는 것을 아는데 받지 못했으면 Fail(3) —
+def _seat_to_drop(place: Place, a, session: str, what: str) -> tuple:
+    """쌓인 기록에서 빼는 명령의 `_seat` → (뒤 걸음이 쓸 자리, 결과, 알릴 줄들). 원격에 있는 것을 아는데 받지 못했으면 Fail(3) —
     한 자리에서만 빼면 다른 자리에 같은 말이 남는다."""
-    seat = _seat(place, session)
+    seat = _seat(place, a, session)
     if seat is None:
-        return None, []
+        return place, None, []
     if seat.state == "받지 못함":
+        a.seat_notes = []   # 거절 글이 싣는다
         raise L.Fail(3, "%s — %s%s" % (what, " · ".join(seat.notes), LS.PENDING_UNTOUCHED))
-    return seat, list(seat.notes) + ([LS.PENDING_MACHINE_ONLY] if seat.state == "모름" else [])
+    return place._replace(deleted=seat.state == "없음"), seat, a.seat_notes + ([LS.PENDING_MACHINE_ONLY] if seat.state == "모름" else [])
 
 
 def _to_ledger(place: Place, session: str, item: M.Item, seat: Optional[CB.Adopted]) -> tuple:
-    """쌓인 기록에 더한다 → (더했나, 있는 곳의 줄). 이미 있는 말은 더하지 않는다. `seat` 는 `_seat` 의 결과다."""
+    """쌓인 기록에 더한다 → (더했나, 있는 곳의 줄). 이미 있는 말은 더하지 않는다. `seat` 는 `_seat` 의 결과이고, 그 알림은 부르는 쪽이 낸다."""
     row, added = {"에픽": place.epic, "절": M.SECTION, "글": M.to_cell(item)}, []
     here = ["이 컴퓨터에만 있다 — git 에 올라가지 않는다"]
 
@@ -1081,13 +1086,11 @@ def _to_ledger(place: Place, session: str, item: M.Item, seat: Optional[CB.Adopt
         if seat is None:
             here.append(CB.availability(place.top, place.roadmap) or "작업 트리에서 새 형식의 로드맵을 읽지 못해 상태 브랜치에 쌓지 않았다")
         else:
-            here += seat.notes
             if seat.state != "받음":
                 here.append(LS.PENDING_NO_BRANCH if seat.state == "없음" else LS.PENDING_ON_MACHINE)
             # 상태 브랜치가 생기기 전에 이 컴퓨터에 쌓은 말은 다시 더하지 않는다
             elif row not in L.load(place.top, place.roadmap)[PENDING] or _on_branch(place, row, LOCAL, REMOTE):
-                new, reach = _to_branch(place, row, session)
-                return new, reach + list(seat.notes)
+                return _to_branch(place, row, session)
     L.update(place.top, place.roadmap, session, put)
     return bool(added), ["남은 자리: %s — %s" % (PENDING, L.mpath(place.top, place.roadmap))] + here
 
@@ -1096,7 +1099,8 @@ def _keep(place: Place, report: dict, a, item: M.Item) -> tuple:
     """표지를 쥔 세션이면 쌓인 기록에, 아니면 자기 에픽의 파일에 → (더했나, 있는 곳의 줄)."""
     try:
         session = L.session_or_fail(a.session)
-        return _to_ledger(place, session, item, _seat(place, session))
+        added, reach = _to_ledger(place, session, item, _seat(place, a, session))
+        return added, reach + a.seat_notes
     except L.Fail as exc:
         if exc.rc != 5:   # 5 는 표지가 이 세션 것이 아니라는 것이고, 그때 원장은 그대로다
             raise
@@ -1240,7 +1244,7 @@ def c_collect(a) -> int:
             unverified.append("%s — %s" % (name, " · ".join(homes.values())))
         else:
             try:
-                seat = seat or _seat(place, session)   # 거둘 말이 있을 때만, 한 번 본다
+                seat = seat or _seat(place, a, session)   # 거둘 말이 있을 때만, 한 번 본다
                 new, reach = _to_ledger(place._replace(epic=epic), session, item, seat)
             except Exception as exc:   # 앞서 거둔 것이 무엇인지 내야 한다
                 failed.append("%s — %s" % (name, exc))
@@ -1257,7 +1261,7 @@ def c_collect(a) -> int:
           ("거둔 말", added), ("이미 가진 에픽이 있어 거두지 않은 말", owned),
           ("이 작업 트리의 로드맵에 없는 에픽에 보낸 말", gone), ("쌓지 못한 말", failed),
           ("확인되지 않은 말", unverified), ("읽지 못한 자리", ["%s — %s" % u for u in unread]),
-          ("기본 브랜치의 로드맵에 없는 에픽에 남은 말", heard.orphans(epics, trusted)), ("알림", notices))
+          ("기본 브랜치의 로드맵에 없는 에픽에 남은 말", heard.orphans(epics, trusted)), ("알림", notices + a.seat_notes))
     return 3 if unread or failed else 0
 
 
@@ -1275,7 +1279,7 @@ def _need_open(heard: _Heard, what: str) -> None:
 
 def _unpend(place: Place, session: str, digests: set) -> tuple:
     """그 에픽의 이 말들을 이 컴퓨터와 상태 브랜치의 쌓인 기록에서 뺀다 → ({남은 해시: 남은 자리}, 알릴 것). 뺐는지는 다시 읽어 본다.
-    부르는 쪽이 무엇이든 쓰기 전에 `_seat_to_drop` 을 먼저 부른다."""
+    `place` 는 부르는 쪽이 무엇이든 쓰기 전에 `_seat_to_drop` 에서 받은 자리다."""
     top, roadmap, rows, pushed, notes = place.top, place.roadmap, [], False, []
 
     def hit(row):
@@ -1293,7 +1297,7 @@ def _unpend(place: Place, session: str, digests: set) -> tuple:
     try:
         if any(map(hit, L.load(top, roadmap)[PENDING])):
             L.update(top, roadmap, session, change)
-        if place.team and CB.seen_tip(top, place.name)[0]:
+        if place.team and not place.deleted and CB.seen_tip(top, place.name)[0]:
             rows = [row for row in LS.pending_rows(top, roadmap)[0] if hit(row)]
             res = LS.pending_drop(top, roadmap, session, rows, "하신 말 뺌")
             pushed, notes = res.pushed, list(res.notes)
@@ -1339,7 +1343,7 @@ def c_drop(a) -> int:
     _need_holder(place, session, "빼지 않았다")
     if unfetched:
         raise L.Fail(3, "빼지 않았다 — 기본 브랜치의 지금 판을 확인하지 못했다: " + unfetched[0])
-    _got, told = _seat_to_drop(place, session, "빼지 않았다")
+    place, _got, told = _seat_to_drop(place, a, session, "빼지 않았다")
     heard, base, files = _pended(place), _Heard(place), _tree_files(top, main, place)
     _need_open(heard, "빼지 않았다")
     folder = [why for path, data, why in files if data is None and not place.epic_of(path)]
@@ -1450,7 +1454,7 @@ def c_move(a) -> int:
     session, wanted = L.session_or_fail(a.session), _targets(a)
     place, report, notices = _start(a)
     _need_holder(place, session, "옮기지 않았다")
-    seat, seen = _seat_to_drop(place, session, "옮기지 않았다")
+    place, seat, seen = _seat_to_drop(place, a, session, "옮기지 않았다")
     notices += seen
     place, epics = place._replace(epic=a.source), _receivers(place, report)
     others, heard = [e for e in epics if e != a.source], _Heard(place)
@@ -1530,7 +1534,7 @@ def main(argv=None) -> int:
         if run not in (c_collect, c_move):
             p.add_argument("--epic", required=True)
         p.add_argument("--worktree")
-        p.set_defaults(run=run, epic=None)
+        p.set_defaults(run=run, epic=None, seat_notes=[])
     for name in ("collect", "drop", "move"):
         commands[name].add_argument("--session")
     commands["move"].add_argument("--from", dest="source", required=True)
@@ -1544,7 +1548,11 @@ def main(argv=None) -> int:
         commands["add"].add_argument(name, action="append", default=[])
     a = ap.parse_args(argv)
     try:
-        return a.run(a)
+        try:
+            return a.run(a)
+        except Exception:
+            L._tell(a.seat_notes)   # 이미 받아 온 브랜치 · 확인하지 못한 원격은 실패로 끝나도 말한다
+            raise
     except L.Fail as exc:
         print("[spec-distill] %s" % exc)
         return exc.rc

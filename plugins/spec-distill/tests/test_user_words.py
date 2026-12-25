@@ -3364,6 +3364,29 @@ class Team(test_leader_seat.TeamRepo):
             self.assertNotIn(told, out)
         self.assertEqual((self.here(), self.refs()), ([], refs))
 
+    def deleted_on_the_remote(self) -> str:
+        """원격에서 상태 브랜치가 지워졌고 이 레포에는 옛 추적 ref 만 남았다 → 그 추적 ref 의 끝."""
+        self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA)
+        self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA, repo=self.o)
+        return self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA)
+
+    def assert_still_deleted(self, tracked: str) -> None:
+        """옛 추적 ref 는 그대로고, 상태 브랜치를 다시 만들지 않았다."""
+        self.assertEqual(self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA), tracked)
+        for repo in (self.w, self.o):
+            self.assertEqual(self.g("for-each-ref", "refs/heads/conductor/", repo=repo), "")
+
+    def test_drop_with_an_old_tracking_ref(self):
+        item = said("말")
+        self.both_places(item)
+        self.put(self.said_file("A1", item))
+        tracked = self.deleted_on_the_remote()
+        out = self.drop(0)
+        self.assertIn(M.item_key(item), out)
+        self.assertNotIn(LS.NO_STATE_BRANCH, out)
+        self.assertEqual(self.here(), [])
+        self.assert_still_deleted(tracked)
+
     def test_drop_that_could_not_write_the_branch(self):
         """상태 브랜치에 쓰지 못했다 — 뺀 커밋이 없으므로 그 커밋이 안 올라왔다고 하지 않는다."""
         item = said("말")
@@ -3442,6 +3465,50 @@ class Team(test_leader_seat.TeamRepo):
         self.assertEqual((self.places(), (self.w / TEAM.job("A2", "said.md")).exists()), (before, False))
         self.assertNotIn(CB.NOT_PUSHED, self.call("move", "", 0, *args))
         self.assertEqual(self.places(), ([], [self.line(item, "A2"), self.line(other, "A2")]))
+
+    def test_move_with_an_old_tracking_ref(self):
+        """원격에서 지워진 상태 브랜치 — 기계 상태의 줄만 옮기고 끝난다. 다시 불러도 같다."""
+        item = said("말")
+        self.both_places(item)
+        tracked = self.deleted_on_the_remote()
+        for _again in range(2):
+            out = self.call("move", "", 0, "--session", self.HOLDER, "--from", "A1", "--rest-to", "A2")
+            self.assertNotIn(LS.NO_STATE_BRANCH, out)
+            self.assertEqual([(r["에픽"], r["글"]) for r in L.load(self.w, TEAM_RM)["쌓인 기록"]], [("A2", M.to_cell(item))])
+        self.assert_still_deleted(tracked)
+
+    def adopted(self, out: str) -> int:
+        """받아 왔다는 줄의 수."""
+        return out.count(CB.ADOPTED.partition("%s")[0] + CB.branch_of(ALPHA))
+
+    def test_adopted_branch_is_told_once(self):
+        """말을 여럿 다뤄도 한 번이다."""
+        items = said("말"), said("둘째 말")
+        self.write_said("A1", *(replace(i, to="A2") for i in items))
+        U.remember(self.w, TEAM_RM, items)
+        for cmd, epic, args in (("collect", "", ()), ("move", "", ("--from", "A2", "--rest-to", "A1")), ("drop", "A1", ())):
+            with self.subTest(cmd):
+                self.fresh_clone(True)
+                out = self.call(cmd, epic, 1 if cmd == "drop" else 0, "--session", self.HOLDER, *args)
+                self.assertEqual(self.adopted(out), 1, out)
+        self.fresh_clone(True)
+        self.assertEqual(self.adopted(self.add("A1", 0, "셋째 말")), 1)
+
+    def test_adopted_branch_is_told_on_failure(self):
+        """받아 온 뒤 거절되거나 실패해도 로컬에 상태 브랜치가 생긴 것을 말한다."""
+        item = said("말")
+        self.add("A1", 0, item.text)
+        self.fresh_clone(True)
+        wrong = self.call("move", "", 2, "--session", self.HOLDER, "--from", "A1", "--to", "U-00000000=A2")
+        self.assertEqual(self.adopted(wrong), 1, wrong)
+        for step, run in (("_need_open", lambda: self.drop(3)), ("_to_ledger", lambda: self.add("A1", 3, "다른 말"))):
+            for exc in (L.Fail(3, "시험"), RuntimeError("시험")):
+                with self.subTest(step, exc=type(exc).__name__):
+                    self.fresh_clone(True)
+                    with mock.patch.object(U, step, side_effect=exc):
+                        out = run()
+                    self.assertEqual(self.adopted(out), 1, out)
+                    self.assertEqual(self.on_branch(), [self.line(item)])
 
     def test_remote_is_asked_once(self):
         """`collect` · `move` 가 말을 여럿 다뤄도 답하지 않는 원격을 한 번만 기다린다."""
