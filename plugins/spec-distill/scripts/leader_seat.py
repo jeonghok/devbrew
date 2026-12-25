@@ -67,7 +67,8 @@ CONFIRM_TIP = "확인할 끝: %s"
 CONFIRM_HOW = " — 차이를 보고 사용자 확인 뒤 --confirmed <확인할 끝 40자> 를 붙여 다시 부른다"
 NOTHING_TO_CONFIRM = "확인할 남의 고침이 없다"
 CONFIRMED = "확인한 끝을 기록했다 — %s"
-END_NOT_MOVED = "확인한 끝을 옮기지 못했다"
+TRUST_NOT_WRITTEN = "확인한 끝 기록을 고치지 못했다"
+LOST_AFTER = " — 그 앞까지는 끝났다"
 END_UNKNOWN = "올라간 끝을 몰라 확인한 끝을 옮기지 않았다"
 END_UNKNOWN_HOW = " — conductor_status.py sync 로 올린 뒤 같은 --confirmed 로 다시 부른다"
 END_BEHIND = "이 기계의 고침이 아직 올라가지 않았다 — 확인한 끝은 올라간 데까지만 적는다"
@@ -175,9 +176,14 @@ def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optiona
     return Recorded(mark["끝"], (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ())
 
 
-def _not_moved(exc: Exception) -> str:
+def _not_written(exc: Exception) -> str:
     """앞의 쓰기는 끝났는데 `확인한 끝` 절을 쓰지 못했을 때의 알릴 줄 — 실패로 끝내면 앞의 쓰기까지 안 된 것으로 읽힌다."""
-    return "%s — %s: %s" % (END_NOT_MOVED, type(exc).__name__, CB.visible(CB._first_line(exc)))
+    return "%s — %s: %s" % (TRUST_NOT_WRITTEN, type(exc).__name__, CB.visible(CB._first_line(exc)))
+
+
+def not_holder(exc: Exception) -> str:
+    """앞의 쓰기를 마친 뒤 지휘 표지를 잃어 `확인한 끝` 절을 쓰지 못했을 때(종료 코드 3)의 까닭 — 앞의 쓰기까지 안 된 것으로 읽히지 않게 한다."""
+    return _not_written(exc) + LOST_AFTER
 
 
 def catch_up(root, name: str, seen: Optional[str]) -> tuple:
@@ -339,8 +345,10 @@ def _reset(root, roadmap_rel: str, session: str, team, base_path: str) -> CB.Res
         return res._replace(notes=res.notes + (RESET_OWN_LEFT,))
     try:
         told = confirm_at(root, roadmap_rel, session, res.commit).notes
+    except cs.NotHolder as exc:
+        return res._replace(notes=res.notes + (RESET_DONE,), lost=not_holder(exc))
     except (cs.MachineError, OSError) as exc:   # 규칙은 이미 물렸다
-        told = (_not_moved(exc),)
+        told = (_not_written(exc),)
     return res._replace(notes=res.notes + told + (RESET_DONE,))
 
 
@@ -829,7 +837,8 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     아니거나 올라간 끝을 모르면 `씀` 줄 가운데 `<확인 끝>..<tip>` 에 없는 것(다시 만들기로 버려진 커밋)만 지운다 — 그 목록은 사용자에게 보인 뒤
     `confirm --confirmed <끝>` 으로만 접는다.
     재지 못하면 None — 절을 건드리지 않는다. `notes` 를 주면 알릴 줄을 더한다(옛 `## 레포 설정` 절을 지움 · 올라간 끝을 몰라 옮기지 않음 · 절을 쓰지 못함 ·
-    「씀」 줄이 500 을 넘음) — 주지 않으면 절을 쓰지 못한 예외를 그대로 낸다."""
+    「씀」 줄이 500 을 넘음) — 주지 않으면 절을 쓰지 못한 예외를 그대로 낸다.
+    지휘 표지가 이 세션 것이 아니면 `notes` 를 주었어도 `cs.NotHolder` 를 낸다."""
     team = CB.team_of(root, roadmap_rel)
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
     try:
@@ -845,11 +854,13 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     told = []
     try:
         keep = _narrow(root, roadmap_rel, session, tip, rows, not found and not listed, told)
+    except cs.NotHolder:   # 다시 해도 쓸 수 없다 — 알리고 넘어가지 않는다
+        raise
     except (cs.MachineError, OSError) as exc:
         if notes is None:
             raise
         keep = rows
-        told.append(_not_moved(exc))
+        told.append(_not_written(exc))
     if notes is not None:
         notes.extend(told)
     if notes is not None and len([r for r in keep if r["까닭"] == cs.TRUST_WHY[1]]) > OWN_ROWS_MAX:

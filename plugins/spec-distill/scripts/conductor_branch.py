@@ -522,6 +522,7 @@ class Result(NamedTuple):
     onto: Optional[str]
     notes: tuple
     made: tuple = ()   # 이 부름 안에서 `_build_commit` 이 만든 커밋(차례대로) — 받아 온 남의 끝은 담지 않는다
+    lost: Optional[str] = None   # 앞의 쓰기를 마친 뒤 지휘 표지가 이 세션 것이 아니어서 `확인한 끝` 절을 고치지 못한 까닭 — 있으면 명령은 3 이다
 
 
 def _base(root, commit: Optional[str]) -> Base:
@@ -1212,7 +1213,9 @@ def main(argv=None) -> int:
         return 3
     for line in res.notes:
         print(NOTE_MARK + line)
-    return 0
+    if res.lost:
+        print(NOTE_MARK + res.lost, file=sys.stderr)
+    return 3 if res.lost else 0
 
 
 if __name__ == "__main__":

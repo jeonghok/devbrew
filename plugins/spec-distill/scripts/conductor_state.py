@@ -100,6 +100,10 @@ class WriterStop(MachineError):
     action_in_message = True
 
 
+class NotHolder(MachineError):
+    """지휘 표지가 이 세션 것이 아니다 — 다시 해도 쓸 수 없다."""
+
+
 # ── 경로 ─────────────────────────────────────────────────────────────────────
 
 def machine_dir(root, roadmap_rel: str) -> Path:
@@ -476,7 +480,7 @@ def save(path: Path, roadmap_rel: str, data: dict, session: str) -> None:
     _need_session(session)
     owner = holder(path.parent)
     if owner != session:
-        raise MachineError("표지가 이 세션 것이 아니다(쥔 세션: %s) — 읽기 전용이다" % (owner or "없음"))
+        raise NotHolder("표지가 이 세션 것이 아니다(쥔 세션: %s) — 읽기 전용이다" % (owner or "없음"))
     text = render_machine(roadmap_rel, data)
     if parse_machine(text, roadmap_rel) != _normalized(data):
         raise MachineError("쓴 글을 다시 읽으면 넣은 값과 다르다 — 칸 값에 구분자가 섞였다")

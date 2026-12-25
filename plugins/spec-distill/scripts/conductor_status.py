@@ -77,6 +77,7 @@ class Synced(NamedTuple):
     result: Optional[CB.Result]
     notes: tuple
     wrote: bool
+    lost: Optional[str] = None   # `CB.Result.lost` 와 같다
 
 
 # ── 꼴 ───────────────────────────────────────────────────────────────────────
@@ -284,12 +285,15 @@ def foreign_line(n: Optional[int]) -> Optional[str]:
 
 
 def _settled(LS, root, roadmap_rel: str, session: str, name: str) -> tuple:
-    """쓴 뒤 읽을 끝에서 두 쪽 남의 고침을 세고 `확인한 끝` 절을 줄인다 — 알릴 줄들."""
+    """쓴 뒤 읽을 끝에서 두 쪽 남의 고침을 세고 `확인한 끝` 절을 줄인다 → (알릴 줄들, `Synced.lost`)."""
     seen, _split = CB.seen_tip(root, name)
     told = []
-    n = LS.settle(root, roadmap_rel, session, seen, told) if seen is not None else None
+    try:
+        n = LS.settle(root, roadmap_rel, session, seen, told) if seen is not None else None
+    except cs.NotHolder as exc:
+        return tuple(told), LS.not_holder(exc)
     line = foreign_line(n)
-    return tuple(told) + ((line,) if line else ())
+    return tuple(told) + ((line,) if line else ()), None
 
 
 def _left_behind(LS, root, name: str) -> bool:
@@ -365,7 +369,8 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
             notes.extend(left.notes if left else ())
             if left is None or left.onto is None:
                 notes.extend((UNCHANGED,) + _track(root, team.name))
-                return Synced(None, still_apart() + tuple(notes) + _settled(LS, root, roadmap_rel, session, team.name), False)
+                apart_now, (told, lost) = still_apart(), _settled(LS, root, roadmap_rel, session, team.name)
+                return Synced(None, apart_now + tuple(notes) + told, False, lost)
             tip, split = CB.seen_tip(root, team.name)   # 원격 끝 위에 다시 얹었다 — 아래에서 새 끝 위에 다시 계산한다
     if split is None:   # 받아 온 끝 위에서 쓴다 — 로컬 끝에서 고침을 셈하면 남의 끝을 못 보고 「바뀐 것 없음」 으로 끝날 수 있다
         notes.extend(LS.catch_up(root, team.name, tip))   # 앞당겼으면 「다른 곳에서 이 브랜치에 썼다」 — 다시 만들 때와 같은 알림
@@ -378,7 +383,8 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
 
     res = CB.write(root, roadmap_rel, session, edit, "STATUS")
     notes.extend(res.notes + _track(root, team.name))
-    return Synced(res, still_apart() + tuple(notes) + _settled(LS, root, roadmap_rel, session, team.name), res.commit is not None)
+    apart_now, (told, lost) = still_apart(), _settled(LS, root, roadmap_rel, session, team.name)
+    return Synced(res, apart_now + tuple(notes) + told, res.commit is not None, lost)
 
 
 # ── waiting ──────────────────────────────────────────────────────────────────
@@ -920,7 +926,9 @@ def main(argv=None) -> int:
         return 3
     for line in extra + list(out.notes):
         print("[spec-distill] " + line)
-    return 0
+    if out.lost:
+        print("[spec-distill] " + out.lost, file=sys.stderr)
+    return 3 if out.lost else 0
 
 
 if __name__ == "__main__":

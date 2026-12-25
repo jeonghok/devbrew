@@ -974,7 +974,7 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(tip, "확인")])   # 확인 뒤에는 접힌다
 
     def test_trust_write_that_cannot_start_leaves_the_finished_write_a_success(self):
-        """현황 쓰기와 규칙 물리기는 이미 끝났다 — 확인한 끝을 옮기지 못한 것만 알리고, 절은 그대로다."""
+        """현황 쓰기와 규칙 물리기는 이미 끝났다 — 확인한 끝 기록을 고치지 못한 것만 알리고, 절은 그대로다."""
         real, held = LS.uploaded_end, contextlib.ExitStack()
 
         def then_hold(*args):   # 끝을 적기 바로 앞에서 다른 명령이 기계 상태를 잡는다
@@ -987,9 +987,36 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         for name, run in (("sync", lambda: CST.sync(str(self.w), rm(ALPHA), SID)), ("rules-reset", reset)):
             with self.subTest(name), mock.patch.object(cs, "LOCK_WAIT", 0.2), mock.patch.object(LS, "uploaded_end", then_hold), held:
                 notes, seen = run().notes, self.tip()
-                self.assertEqual(len([n for n in notes if n.startswith(LS.END_NOT_MOVED)]), 1, notes)
+                self.assertEqual(len([n for n in notes if n.startswith(LS.TRUST_NOT_WRITTEN)]), 1, notes)
                 self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), seen)   # 원격까지 갔다
                 self.assertNotIn((seen, "확인"), [(r["끝"], r["까닭"]) for r in self.rows()])
+
+    def test_holder_lost_before_the_trust_write_is_three(self):
+        """앞의 쓰기는 원격까지 갔지만 표지를 빼앗겼다 — 0 이 아니다. 끝을 옮길 때도, 버려진 「씀」 줄만 지울 때도 같다."""
+        d = cs.machine_path(state_root(str(self.w)), rm(ALPHA)).parent
+
+        def then_lose(real):
+            def run(*args):
+                cs.takeover(d, OTHER)
+                return real(*args)
+            return run
+        for name, main, cmd, step, foreign in (("sync", CST.main, "sync", "uploaded_end", False),
+                                               ("sync — 줄이기", CST.main, "sync", "_narrow", True),
+                                               ("rules-reset", CB.main, "rules-reset", "uploaded_end", True)):
+            with self.subTest(name):
+                cs.takeover(d, SID)
+                if foreign:
+                    self.foreign_edit(step)
+                    CB.record_own(str(self.w), rm(ALPHA), SID, [self.g("rev-parse", "origin/trunk")])
+                before, rows, told = self.tip(), self.rows(), io.StringIO()
+                with mock.patch.object(LS, step, then_lose(getattr(LS, step))), \
+                        contextlib.redirect_stderr(told), contextlib.redirect_stdout(io.StringIO()):
+                    rc = main(["--root", str(self.w), cmd, "--roadmap", rm(ALPHA), "--session", SID])
+                self.assertEqual(rc, 3, told.getvalue())
+                self.assertIn(LS.TRUST_NOT_WRITTEN, told.getvalue())
+                self.assertNotEqual(self.tip(), before)
+                self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), self.tip())
+                self.assertEqual([r for r in self.rows() if r["까닭"] == "확인"], [r for r in rows if r["까닭"] == "확인"])
 
     def test_unreadable_machine_state_is_three(self):   # I11 — confirm 이 기계 상태를 읽지 못하면
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
