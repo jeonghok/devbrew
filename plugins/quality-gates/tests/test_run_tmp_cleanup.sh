@@ -10,6 +10,13 @@
 # 케이스: rv_records_path · rv_remove_deletes_and_clears · rv_remove_noop_without_record ·
 #         rv_guard_refuses_foreign_dir · p2_sweeps_stale_rv
 #
+# 지우지 못한 폴더와 링크인 기록은 경로와 까닭을 한 줄로 알리고 실행을 잇는다. 만들기 펜스는 앞 폴더를 지우고 새로
+# 만든다 — 두 번 돌면 앞 폴더의 기록을 잃어 아무도 지우지 못하던 것을 막는다. 이 케이스들은 bash 와 zsh(있으면)
+# 양쪽에서 돌린다 — Bash 도구의 셸은 zsh 다.
+#
+# 케이스: rv_remove_failure_reported · rv_link_reported · rv_created_twice · rv_created_twice_first_stuck ·
+#         same_line_in_three_fences
+#
 # 차등 테스트의 메모도 RV 안에 만들어 같은 정리가 치운다. 메모 지우기의 자리 검사는 TMPDIR 바로 아래만 받으므로
 # 만드는 펜스(D0)와 지우는 펜스(D8)가 같은 폴더를 TMPDIR 로 준다. 메모는 공유 임시 폴더로 되돌아가지 않는다.
 #
@@ -28,7 +35,9 @@ P2_MARK='"$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMEN
 REFUSE='[quality-gates] 실행 임시 폴더 기록이 qg-run. 폴더를 가리키지 않아 지우지 않았다 — '
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/qg-runtmp-test.XXXXXX")" || exit 1
-trap 'rm -rf "$T"' EXIT
+trap 'chmod -R u+rwx "$T" 2>/dev/null; rm -rf "$T"' EXIT
+SHELLS="bash"; command -v zsh >/dev/null 2>&1 && SHELLS="bash zsh"
+RUN_SH=bash   # 펜스를 돌리는 셸
 SID="runtmp01"
 G="$T/repo"; mkdir -p "$G" "$T/td"
 git -C "$G" init -q && git -C "$G" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
@@ -41,14 +50,14 @@ rm_run() {
   awk '/^\*\*실행 임시 폴더 지우기\.\*\*/{f=1;next} f&&/^```bash$/{b=1;next} b&&/^```$/{exit} b' "$SKILLF" \
     | sed "s/<session-id>/$SID/g" > "$T/$1.sh"
   [ -s "$T/$1.sh" ] || { echo "FENCE-EXTRACT-FAILED" > "$T/$1.err"; : > "$T/$1.out"; return 99; }
-  ( cd "$G" && TMPDIR="$T/td" bash "$T/$1.sh" ) > "$T/$1.out" 2> "$T/$1.err"
+  ( cd "$G" && TMPDIR="$T/td" "$RUN_SH" "$T/$1.sh" ) > "$T/$1.out" 2> "$T/$1.err"
 }
 
 # fence_run <표지> <스크립트 이름> [--sub 옛 새]... — 펜스를 뽑아 채워 임시 리포에서 돌린다(stdout · stderr 따로).
 fence_run() {
   local m="$1" n="$2"; shift 2
   python3 "$FENCE" "$SKILLF" "$m" --sub '<session-id>' "$SID" "$@" > "$T/$n.sh" || { echo "FENCE-EXTRACT-FAILED" > "$T/$n.err"; : > "$T/$n.out"; return 99; }
-  ( cd "$G" && TMPDIR="$T/td" CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$T/$n.sh" ) > "$T/$n.out" 2> "$T/$n.err"
+  ( cd "$G" && TMPDIR="$T/td" CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" "$RUN_SH" "$T/$n.sh" ) > "$T/$n.out" 2> "$T/$n.err"
 }
 
 # memo_run <표지> <스크립트 이름> <자리표> <값> — 차등 테스트 절차의 메모 펜스를 채워 임시 리포에서 돌린다.
@@ -99,6 +108,69 @@ p2rc=$?
 [ "$p2rc" -eq 0 ] && ok "P2 펜스가 rc 0" || { no "P2 펜스 rc $p2rc"; sed 's/^/      /' "$T/p2.err" | head -5; }
 [ ! -e "$STALE" ] && ok "P2 가 앞 실행이 남긴 RV 를 지웠다" || no "P2 뒤에도 앞 실행의 RV 가 남았다"
 [ ! -e "$RDIR/run-tmp.txt" ] && ok "P2 뒤 run-tmp.txt 가 없다" || no "P2 뒤 run-tmp.txt 가 남았다"
+
+# stick <폴더> — 권한 500 폴더와 파일을 넣어 지울 수 없게 한다. unstick <폴더> 가 되돌리고 치운다.
+# 파일 이름의 글자 `\n` 은 rm 오류에 그대로 실린다 — zsh 의 echo 로 내면 두 줄이 된다.
+stick() { mkdir -p "$1/locked" && : > "$1/locked/a\\nb" && chmod 500 "$1/locked"; }
+unstick() { chmod 700 "$1/locked" && rm -rf "$1"; }
+# rm 오류에도 이 경로로 시작하는 파일 경로가 들므로, 폴더의 경로는 바로 뒤의 빈칸까지 견준다.
+line_count() { wc -l < "$1" | tr -d ' '; }
+
+NEIGHBOR="$T/td/qg-run.other1"; mkdir -p "$NEIGHBOR"; : > "$NEIGHBOR/f"
+for RUN_SH in $SHELLS; do
+  note "── rv_remove_failure_reported ($RUN_SH)"
+  STUCK="$T/td/qg-run.stuck1"; stick "$STUCK"
+  printf '%s\n' "$STUCK" > "$RDIR/run-tmp.txt"
+  rm_run rm4
+  assert_eq "$?" "0" "지우지 못해도 rc 0"
+  assert_not_contains "$(cat "$T/rm4.out")" "run-tmp: removed" "지웠다고 하지 않는다"
+  assert_eq "$(line_count "$T/rm4.err")" "1" "stderr 가 한 줄이다"
+  assert_contains "$(cat "$T/rm4.err")" "$STUCK " "지우지 못한 폴더의 절대 경로를 낸다"
+  assert_contains "$(cat "$T/rm4.err")" "Permission denied" "지우지 못한 까닭을 낸다"
+  [ ! -e "$RDIR/run-tmp.txt" ] && ok "기록은 지운다" || no "기록이 남았다"
+  unstick "$STUCK"
+
+  note "── rv_link_reported ($RUN_SH)"
+  LTARGET="$T/link-target"; mkdir -p "$LTARGET"; : > "$LTARGET/f"
+  LINK="$T/td/qg-run.link1"; ln -s "$LTARGET" "$LINK"
+  printf '%s\n' "$LINK" > "$RDIR/run-tmp.txt"
+  rm_run rm5
+  assert_eq "$?" "0" "링크여도 rc 0"
+  assert_eq "$(cat "$T/rm5.out")" "" "지웠다고 하지 않는다"
+  assert_eq "$(line_count "$T/rm5.err")" "1" "stderr 가 한 줄이다"
+  assert_contains "$(cat "$T/rm5.err")" "$LINK" "링크의 경로를 낸다"
+  assert_contains "$(cat "$T/rm5.err")" "링크" "링크라는 까닭을 낸다"
+  [ -L "$LINK" ] && [ -f "$LTARGET/f" ] && ok "링크도 링크의 대상도 그대로다" || no "링크나 링크의 대상을 건드렸다"
+  [ ! -e "$RDIR/run-tmp.txt" ] && ok "기록은 지운다" || no "기록이 남았다"
+  rm -f "$LINK"
+
+  note "── rv_created_twice ($RUN_SH)"
+  new_rv tw1; assert_eq "$?" "0" "준비: 첫 폴더를 만들었다"
+  RV1="$(sed -n 's/^RV: //p' "$T/tw1.out")"
+  [ -n "$RV1" ] && [ -d "$RV1" ] && ok "준비: 첫 폴더가 있다" || no "준비: 첫 폴더가 없다: ${RV1:-없음}"
+  new_rv tw2; assert_eq "$?" "0" "두 번째도 rc 0"
+  RV2="$(sed -n 's/^RV: //p' "$T/tw2.out")"
+  [ -n "$RV1" ] && [ ! -e "$RV1" ] && ok "첫 폴더를 지웠다" || no "첫 폴더가 남았다: ${RV1:-없음}"
+  [ -n "$RV2" ] && [ -s "$RV2/intent-src.txt" ] && ok "둘째 폴더와 그 의도 원본이 있다" || no "둘째 폴더가 없다: ${RV2:-없음}"
+  assert_eq "$(cat "$RDIR/run-tmp.txt" 2>/dev/null)" "$RV2" "run-tmp.txt 는 둘째 경로다"
+
+  note "── rv_created_twice_first_stuck ($RUN_SH)"
+  stick "$RV2"
+  new_rv tw3; assert_eq "$?" "0" "앞 폴더를 지우지 못해도 rc 0"
+  RV3="$(sed -n 's/^RV: //p' "$T/tw3.out")"
+  assert_contains "$(cat "$T/tw3.err")" "$RV2 " "지우지 못한 앞 폴더의 경로를 낸다"
+  [ -n "$RV3" ] && [ "$RV3" != "$RV2" ] && [ -s "$RV3/intent-src.txt" ] && ok "새 폴더를 만들었다" || no "새 폴더가 없다: ${RV3:-없음}"
+  assert_eq "$(cat "$RDIR/run-tmp.txt" 2>/dev/null)" "$RV3" "run-tmp.txt 는 새 경로다"
+  unstick "$RV2"
+  rm_run rm6; assert_eq "$(cat "$T/rm6.out")" "run-tmp: removed" "새 폴더는 실행 끝에 지워진다"
+done
+RUN_SH=bash
+[ -f "$NEIGHBOR/f" ] && ok "기록에 없는 qg-run. 폴더는 그대로다" || no "기록에 없는 폴더를 지웠다"
+
+note "── same_line_in_three_fences"
+RM_LINES="$(grep -F 'if [ -f "$RD/run-tmp.txt" ]; then ' "$SKILLF")"
+assert_eq "$(printf '%s\n' "$RM_LINES" | wc -l | tr -d ' ')" "3" "지우는 줄이 세 번 있다(P2 · 만들기 · 지우기)"
+assert_eq "$(printf '%s\n' "$RM_LINES" | sort -u | wc -l | tr -d ' ')" "1" "세 줄이 글자까지 같다"
 
 note "── memo_lives_in_run_tmp"
 new_rv rv2
