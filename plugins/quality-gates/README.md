@@ -365,6 +365,8 @@ anti-corollary(subagent spray) instantiation은 규모를 두 번 알리는 **tr
 `branch <name>` · `--reset` · `--gc` · `--pr-url` 와 `/cancel-qg` 는 v10.0.0 에서 없어졌다 — 앞의 넷은 안내 한 줄을
 내고 실행하지 않는다. 세션 폴더는 `/quality-gates:quality-pipeline` 시작마다 지우고 다시 만들고, 오래된 폴더는 같은 시점의 TTL GC 가 회수한다.
 
+시작할 때 이 레포에서 끝난 세션이 남긴 qg 코드 사본(`qg-base-*` · `qg-head-*`)과, spec-distill 리더가 등록한 qg 리뷰 담당자의 워크트리 · 임시 폴더도 지운다(`scripts/reclaim.py`). 커밋하지 않은 변경처럼 남길 까닭이 있거나 확인하지 못한 것은 까닭과 함께 `남김` 으로 알리고 두며, 거두지 못해도 실행은 이어 간다. 남기고 싶은 워크트리에는 맨 위에 `devbrew-keep.txt` 를 둔다.
+
 `--plan` 은 13.0.0 에서 없어졌다 — 안내 한 줄을 내고 실행하지 않는다. 차등 테스트는 계획 파일을 읽지 않는다.
 
 ## 범위
@@ -396,12 +398,14 @@ git 이 바이너리로 보는 파일(이미지 · 폰트 같은 진짜 바이�
 
 ### 다른 브랜치 검사
 
-그 브랜치를 체크아웃하거나, 본인 작업트리를 그대로 두려면 git worktree 를 만들어 그 안에서 `/quality-gates:quality-pipeline` 을 돌린다:
+그 브랜치를 체크아웃하거나, 본인 작업트리를 그대로 두려면 레포 맨 위에서 git worktree 를 만들어 그 안에서 `/quality-gates:quality-pipeline` 을 돌린다.
+
+먼저 `.gitignore` 에 `.claude/worktrees/` 를 넣는다 — 넣지 않으면 그 worktree 가 본인 작업트리에 추적되지 않는 파일로 보인다.
 
 ```bash
 git fetch origin pull/123/head:pr-123
-git worktree add ../pr-123 pr-123
-cd ../pr-123 && claude   # 그 세션에서 /quality-gates:quality-pipeline
+git worktree add .claude/worktrees/pr-123 pr-123
+cd .claude/worktrees/pr-123 && claude   # 그 세션에서 /quality-gates:quality-pipeline
 ```
 
 ## 의도 출처 (`discover-spec.sh`)
