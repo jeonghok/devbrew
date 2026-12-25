@@ -802,6 +802,32 @@ class Start(StartBase):
                 self.assertNotIn(str(deep), rule)   # 홈은 통째로 훑지 않는다. 그랬다고 알린다
                 self.assertIn(str(folder), r.err)
 
+    def test_a_main_checkout_git_does_not_know_is_told(self):
+        # 기록 폴더를 밖에 둔 레포다. git 은 연결된 worktree 에서 본 checkout 의 자리를 모른다
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        apart, linked = self.top / "apart", self.top / "linked .git"
+        subprocess.run(git + ["init", "-q", "--separate-git-dir", str(self.top / "apart.git"), str(apart)], check=True)
+        subprocess.run(git + ["init", "-q", str(linked)], check=True)
+        (linked / ".git").rename(self.top / "linked.git")
+        (linked / ".git").symlink_to(self.top / "linked.git")
+        for main in (apart, linked):
+            tree, store = self.top / (main.name + " tree"), self.top / (main.name.split()[0] + ".git")
+            subprocess.run(git + ["-C", str(main), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+            subprocess.run(git + ["-C", str(main), "worktree", "add", "-q", "--detach", str(tree)], check=True)
+            for folder, told in ((tree, 1), (main, 0), (self.repo, 0)):
+                with self.subTest(main.name, folder=folder.name):
+                    r = self.start("--session-dir", str(folder), "--session-dir", str(folder))
+                    self.assertEqual(r.code, 0, r.err)
+                    self.assertEqual(r.err.count("본 checkout"), told, r.err)
+                    self.assertEqual(r.err.count(repr(str(store))), told, r.err)
+
+    def test_every_session_folder_is_looked_at(self):
+        secrets = [self.put(self.top / name) for name in (".env", "일/.env", "home/.env")]
+        r = self.start("--session-dir", str(self.top), "--session-dir", str(self.top / "일"), "--session-dir", str(self.home))
+        self.assertEqual(r.code, 0, r.err)
+        rule = next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word)
+        self.assertEqual([str(path) in rule for path in secrets], [True] * 3)
+
     def test_what_the_user_set_reaches_codex(self):
         # 비밀 경로 · 끄는 스위치 · 프로필 · --link 가 띄우는 인자와 띄우기 전 확인에 실제로 들어간다
         secrets = [self.put(self.home / ".ssh/id").parent, self.codex_home / "auth.json", self.put(self.repo / "sub/.env")]

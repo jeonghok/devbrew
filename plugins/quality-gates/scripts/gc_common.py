@@ -166,13 +166,23 @@ def folder_mtime_ns(folder: Path, skip: str = "") -> int:
 
 def make_old(top: Path, age: int) -> None:
     """닫다가 쓴 것의 시각을 되돌린다. 새 폴더처럼 보이면, 닫지 못한 만료 폴더를 다음 정리가 하루 뒤에야 다시 본다."""
-    try:
-        for path in [os.path.join(base, name) for base, dirs, names in os.walk(top) for name in dirs + names] + [top]:
+    for path in [os.path.join(base, name) for base, dirs, names in os.walk(top) for name in dirs + names] + [top]:
+        try:
             info = os.lstat(path)
-            if info.st_mtime_ns > age:
-                os.utime(path, ns=(info.st_atime_ns, age), follow_symlinks=False)
-    except OSError:   # 정리가 하루 늦을 뿐이다
-        pass
+            os.utime(path, ns=(info.st_atime_ns, min(info.st_mtime_ns, age)), follow_symlinks=False)
+        except OSError:   # 정리가 하루 늦을 뿐이다
+            pass
+
+
+def by_last_try(folders) -> list:
+    """codex 닫기를 해 본 지 오래된 폴더부터. 닫히지 않는 폴더가 늘 앞에서 예산을 다 써 뒤의 것이 밀리지 않게 한다.
+    `make_old` 가 mtime 은 되돌려도 ctime 은 그때로 바뀌므로, 해 본 때는 ctime 에 남는다."""
+    def tried(folder):
+        try:
+            return os.lstat(os.path.join(folder, "codex")).st_ctime_ns
+        except OSError:
+            return 0
+    return sorted(folders, key=tried)
 
 
 def within_grace(folder: Path) -> bool:

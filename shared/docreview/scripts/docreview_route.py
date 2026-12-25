@@ -414,7 +414,7 @@ def cmd_prepare(a) -> int:
         stale = "findings_not_a_list"   # 「지적 없음」 은 `findings: []` 뿐이다
     if stale or failed:
         degrade["codex_absent"] = True
-        degrade["codex_reason"] = stale or str(meta.get("reason") or "yaml_missing_or_broken")
+        degrade["codex_reason"] = stale or str(meta.get("reason") or ("codex_failed_unreadable" if meta else "yaml_missing_or_broken"))
         ev("source_failed", "codex", degrade["codex_reason"], False)
     else:
         for i, it in enumerate(cx["findings"], 1):

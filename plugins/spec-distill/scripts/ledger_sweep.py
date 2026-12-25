@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from state_path import SESSION_PATTERN, inside_root, state_root  # noqa: E402
 from gc_common import (  # noqa: E402
-    GC_PENDING_PREFIX, folder_mtime_ns, gc_one, locked_root, make_old, root_escapes, safe_rmtree, ttl_ns,
+    GC_PENDING_PREFIX, by_last_try, folder_mtime_ns, gc_one, locked_root, make_old, root_escapes, safe_rmtree, ttl_ns,
 )
 import docreview_state  # noqa: E402
 from docreview_state import STATE_SUBDIR, load_state, state_dir_for  # noqa: E402
@@ -125,7 +125,7 @@ class CodexCloser:
         if done.returncode == 0:
             return not (doc and os.path.exists(doc))   # 닫는 동안 문서가 돌아왔으면 남긴다
         try:   # 닫는 동안 그 리뷰가 다시 시작했으면 새 원장 그대로 둔다. 닫기는 codex/ 안에만 쓴다
-            if folder_mtime_ns(ledger, "codex") == others:
+            if not given_up and folder_mtime_ns(ledger, "codex") == others:
                 make_old(codex, age)
         except OSError:
             pass
@@ -146,7 +146,7 @@ def sweep_ledgers(root: Path, ttl: int, rep: Report) -> None:
     if not lr.is_dir():
         return
     close_codex = CodexCloser(root)
-    for child in sorted(lr.iterdir()):
+    for child in by_last_try(sorted(lr.iterdir())):
         if child.name.startswith(".") or not (child.is_symlink() or child.is_dir()):
             continue
         doc = None if child.is_symlink() else recorded_doc(child)

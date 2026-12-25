@@ -451,10 +451,38 @@ class CodexWindowTest(unittest.TestCase):
                 self.assertEqual([close(folder) for folder in folders], [False] * 5)
                 self.assertEqual(asked, want)
 
+    def test_folders_that_never_close_do_not_starve_the_later_ones(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("qg_gc_under_test", str(GC))
+        gc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gc)
+        folders, clock, asked = [], [0.0], []
+        for i in range(8):
+            folders.append(make_session_dir(self.repo, "slowsess000%d" % i))
+            (folders[-1] / "codex").mkdir()
+            (folders[-1] / "codex/run-0a1b2c3d.json").write_text("{}")
+            for path in (*folders[-1].rglob("*"), folders[-1]):
+                os.utime(path, (1, 1))
+
+        def run(argv, **_):
+            how = argv[argv.index("close") + 1]
+            if how == "--now":
+                asked.append(Path(argv[-1]).parent.name)
+                clock[0] += 11
+            return subprocess.CompletedProcess(argv, 1, b"codex-review: FAILED window_alive\n")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(str(self.repo))
+        with mock.patch.object(gc.subprocess, "run", run), mock.patch.object(gc.time, "monotonic", lambda: clock[0]), mock.patch("sys.stderr"):
+            gc.gc()
+            self.assertEqual(len(asked), 6)
+            gc.gc()
+        self.assertEqual(set(asked), {folder.name for folder in folders})
+
     def test_without_hc_only_one_folder_is_tried(self):
         # hc 가 없으면 어느 폴더의 것도 닫을 수 없다
         folders = [self.session("stucksess00%d" % i, "0a1b2c3%d" % i)[0] for i in range(2)]
         (self.hc_dir / "bin/hc").unlink()
+        self.assertIsNone(shutil.which("hc", path=self.env["PATH"]), "가짜를 치웠는데 진짜 hc 가 PATH 에 있다")
         told = self.gc()
         self.assertEqual(told.count("codex-review-0a1b2c3"), 1, told)
         self.assertEqual((told.count("hc_missing"), told.count("herdr-core 의 hc 명령이 없다"), len(told.splitlines())), (1, 1, 2), told)
@@ -490,6 +518,7 @@ class CodexWindowTest(unittest.TestCase):
             path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "closed": True}), encoding="utf-8")
             self.age(folder)
         (self.hc_dir / "bin/hc").unlink()
+        self.assertIsNone(shutil.which("hc", path=self.env["PATH"]), "가짜를 치웠는데 진짜 hc 가 PATH 에 있다")
         told = self.gc()
         self.assertEqual((first.exists(), [p.exists() for p in others]), (True, [False] * 4), told)
         self.assertEqual(len(told.splitlines()), 1, told)

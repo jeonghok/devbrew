@@ -266,6 +266,18 @@ def project_roots(project: Path, env: dict = None) -> list:
     return list(dict.fromkeys(found))
 
 
+def lost_main_checkouts(roots: list) -> list:
+    """본 checkout 을 찾지 못한 기록 폴더들. 기록을 다른 곳에 둔 레포(`--separate-git-dir` · `.git` 이 링크)의 연결된 worktree 에서는 git 도 모른다."""
+    env = _without_git_variables()
+
+    def ask(place, question):
+        done = _run(["git", "-C", str(place), "rev-parse", question], str(place), env)
+        return os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else ""
+    tops = {place: ask(place, "--show-toplevel") for place in roots}
+    known = {os.path.realpath(ask(place, "--absolute-git-dir")) for place in roots if tops[place]}
+    return [place for place in roots if not tops[place] and ask(place, "--is-bare-repository") == "false" and os.path.realpath(str(place)) not in known]
+
+
 def session_roots(folder: Path, home: Path) -> tuple:
     """`start` 를 다른 폴더에서 부른 세션이 원래 일하던 폴더 쪽에서, 비밀 파일을 찾을 (안까지 볼 폴더들, 바로 안만 볼 폴더들)."""
     env = _without_git_variables()   # 남은 GIT_DIR 은 `start` 를 부른 레포를 가리킬 수 있다. 그러면 git 은 이 폴더를 그 레포로 안다
@@ -1011,6 +1023,9 @@ def _launch(args, run_dir: Path) -> Run:
         more, narrow = session_roots(Path(folder), home)
         roots, shallow = list(dict.fromkeys(roots + more)), shallow + narrow
     shallow = [place for place in dict.fromkeys(shallow) if place not in roots]
+    for store in lost_main_checkouts(roots):
+        say("기록이 %r 에 있는 레포의 본 checkout 이 어디인지 git 이 몰라 거기의 .env 를 막지 못했다. codex 가 읽을 수 있다. "
+            "그 레포의 git 설정 core.worktree 에 자리를 적으면 막는다" % str(store))
     run_id = secrets.token_hex(4)
     run = Run(run_id=run_id, window="codex-review-" + run_id, permission=permission_name(),
               copy="%s/.claude/worktrees/qg-codex-%s-%s" % (os.path.realpath(str(roots[0])), session, run_id),
