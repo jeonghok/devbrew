@@ -51,6 +51,7 @@ NO_STATE_BRANCH = "상태 브랜치가 없다 — 먼저 ensure 를 돌린다"
 DIVERGED = "규칙 사본이 기본 브랜치와 갈라졌다"
 MAIN_UNKNOWN = "기본 브랜치를 찾지 못했다"
 BASE_UNKNOWN = "사본이 출발한 기본 브랜치 커밋을 모른다(%s)" % RULES_BASE_FILE
+BASE_MANY = "사본이 출발한 기본 브랜치 커밋이 하나로 정해지지 않았다(%s: %%s)" % RULES_BASE_FILE
 RULES_UNREAD = "규칙 파일을 읽지 못했다(%s)"
 MAIN_AT = "기본 브랜치의 지금 커밋 %s"
 BASE_AT = "사본이 출발한 커밋 %s"
@@ -322,13 +323,15 @@ def _rules_state(root, team, tip: str, main: Optional[str], here: Optional[rules
     now = here.text if here else None
     if copy is None:
         return RulesState(None, None, now, VERDICTS[0])
-    base = rules_copy.base_commit(root, CB.read(root, tip, team.path(RULES_BASE_FILE)))
+    record = CB.read(root, tip, team.path(RULES_BASE_FILE))
+    base, starts = rules_copy.base_commit(root, record), rules_copy.starts(record)
     if now == copy:
         return RulesState(copy, base, now, VERDICTS[1])
     start = rules_copy.at(root, base, team.rules) if base else None
     unread = [label % commit[:8] for label, commit, got in ((MAIN_AT, main, here), (BASE_AT, base, start))
               if got is not None and got.state == rules_copy.STATES[2]]
-    why = [text for text, hit in ((MAIN_UNKNOWN, here is None), (RULES_UNREAD % " · ".join(unread), unread), (BASE_UNKNOWN, base is None)) if hit]
+    no_base = BASE_MANY % " · ".join(c[:8] if c else rules_copy.UNKNOWN for c in starts) if len(starts) > 1 else BASE_UNKNOWN
+    why = [text for text, hit in ((MAIN_UNKNOWN, here is None), (RULES_UNREAD % " · ".join(unread), unread), (no_base, base is None)) if hit]
     if why:   # 견주지 못하면 갈라짐으로 닫는다 — 까닭을 모두 적는다
         return RulesState(copy, base, now, VERDICTS[3], " · ".join(why))
     return RulesState(copy, base, now, VERDICTS[2] if here == start else VERDICTS[3])   # 둘 다 없음도 같다

@@ -34,6 +34,7 @@ import branch_tip  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_model  # noqa: E402
+import rules_copy  # noqa: E402
 import state_path  # noqa: E402
 import team_layout  # noqa: E402
 
@@ -682,9 +683,9 @@ def _lines(text: Optional[str]) -> list:
     return text.splitlines() if text else []
 
 
-def _line_edit(before: Optional[str], after: Optional[str], onto: Optional[str]) -> Optional[str]:
+def _line_edit(before: Optional[str], after: Optional[str], onto: Optional[str], once: bool = False) -> Optional[str]:
     """줄 파일의 같은 고침 — before→after 가 뺀 줄을 onto 의 앞에서부터 그 수만큼 빼고(없으면 지나간다)
-    더한 줄을 그 수만큼 끝에 붙인다(다중집합). 바뀐 것이 없으면 onto 그대로."""
+    더한 줄을 그 수만큼 끝에 붙인다(다중집합). `once` 면 이미 있는 줄은 더하지 않는다. 바뀐 것이 없으면 onto 그대로."""
     a, b = _lines(before), _lines(after)
     removed, added = [], []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
@@ -696,6 +697,8 @@ def _line_edit(before: Optional[str], after: Optional[str], onto: Optional[str])
     for line in removed:
         if line in lines:
             lines.remove(line)
+    if once:
+        added = [line for line in dict.fromkeys(added) if line not in lines]
     lines.extend(added)
     if not removed and not added:
         return onto
@@ -719,12 +722,17 @@ def _replay(root, team: team_layout.Team, commit: str, onto: str, built: list, o
     message = body.split("\n\n", 1)[1].rstrip("\n") if "\n\n" in body else ""
     parent = _first_parent(body)
     changes = {}
+    changed, pair = _changed(root, parent, commit), rules_copy.rules_paths(team)
+    if any(path in pair for _status, path in changed):   # 규칙 사본과 그 출발 기록은 한 번에 정한다
+        old = (rules_copy.copy_text(root, onto, team), read(root, onto, pair[1]))
+        new = rules_copy.replayed(root, team, parent, commit, *old)
+        changes.update({path: text for path, was, text in zip(pair, old, new) if text != was})
 
     def now(path):
         return changes[path] if path in changes else read(root, onto, path)
-    for status, path in _changed(root, parent, commit):
-        if path == team.status:
-            continue   # 계산물 — 이번 쓰기나 다음 sync 가 다시 계산한다
+    for status, path in changed:
+        if path == team.status or path in pair:
+            continue   # STATUS 는 계산물 — 이번 쓰기나 다음 sync 가 다시 계산한다
         if status.startswith("D"):
             if now(path) is not None:
                 changes[path] = None

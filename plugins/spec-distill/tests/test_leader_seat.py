@@ -649,6 +649,125 @@ class RulesState(TeamRepo):   # M8 — 같아짐 · 갈라짐
         self.assertEqual((got.verdict, bool(got.why)), ("갈라짐", True))
 
 
+class RulesReplay(TeamRepo):   # AC1 — 올리지 못한 규칙 고침을 남의 끝 위에 다시 얹는다
+    X = "- [엑스] 엑스 줄 · 출처: a · 확인: b"
+    Y = "- [와이] 와이 줄 · 출처: a · 확인: b"
+
+    def build(self):
+        super().build()
+        self.m2 = self.clone("m2")
+        self.claim(repo=self.m2)
+        CB.ensure(str(self.m2), rm(ALPHA), SID)
+
+    def apart(self, mine, theirs, between=None):
+        """이쪽은 올리지 못한 채 mine, 저쪽은 theirs 를 하고 올린다. 그 뒤 이쪽이 다시 쓴다. (사본 줄들, 판정)."""
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        mine(str(self.w))
+        self.g("remote", "set-url", "origin", url)
+        if between:
+            between()
+        self.g("fetch", "-q", "origin", SPEC, repo=self.m2)   # 상태 브랜치만 — 기본 브랜치는 between 이 정한다
+        theirs(str(self.m2))
+        self.write({self.team.status: "다시\n"})
+        tip = self.tip()
+        return CB.read(str(self.w), tip, self.team.rules).splitlines(), LS.rules_state(str(self.w), rm(ALPHA), tip)
+
+    def edit(self, **kw):
+        return lambda root: LS.rules_edit(root, rm(ALPHA), SID, **kw)
+
+    def status_only(self, root):
+        CB.write(root, rm(ALPHA), SID, lambda base: {self.team.status: "남\n"}, "STATUS")
+
+    def main_moves(self, files):
+        def move():
+            self.put(files)
+            self.g("fetch", "-q", "origin", repo=self.m2)
+        return move
+
+    def test_the_same_line_added_on_both_sides_stays_once(self):
+        lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.X))
+        self.assertEqual((lines, state.verdict), ([TEAM_RULE, self.X], "올릴 것"))
+
+    def test_a_rule_dropped_on_either_side_stays_dropped(self):
+        lines, state = self.apart(self.edit(drop=TEAM_RULE), self.edit(add=self.X))
+        self.assertEqual((lines, state.verdict), ([self.X], "올릴 것"))
+
+    def test_a_rule_they_dropped_does_not_come_back(self):
+        lines, state = self.apart(self.edit(add=self.X), self.edit(drop=TEAM_RULE))
+        self.assertEqual((lines, state.verdict), ([self.X], "올릴 것"))
+
+    def test_first_edit_onto_a_branch_without_a_copy_keeps_every_rule(self):   # 7c441091#r3.1
+        lines, state = self.apart(self.edit(add=self.X), self.status_only)
+        self.assertEqual((lines, state.verdict), ([TEAM_RULE, self.X], "올릴 것"))
+
+    def test_later_edit_onto_a_branch_whose_copy_is_gone_keeps_every_rule(self):   # Review Focus 1
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+
+        def reset(root):
+            made = LS.rules_edit(root, rm(ALPHA), SID, reset=True).commit
+            self.assertIsNone(CB.read(root, made, self.team.rules))   # 양성 대조 — 원격의 사본이 정말 없어졌다
+        lines, _state = self.apart(self.edit(add=self.Y), reset)
+        self.assertEqual(lines, [TEAM_RULE, self.X, self.Y])
+
+    def test_two_first_lines_without_a_rules_file_both_stay(self):   # 62d33b33#r3.1
+        self.g("rm", "-q", self.team.rules)
+        self.g("commit", "-qm", "규칙 파일 없음")
+        self.g("push", "-q", "origin", "trunk")
+        self.g("fetch", "-q", "origin", repo=self.m2)
+        lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y))
+        self.assertEqual((sorted(lines), state.verdict), (sorted([self.X, self.Y]), "올릴 것"))
+
+    def test_different_starts_keep_the_older_one(self):
+        old = self.g("rev-parse", "origin/trunk")
+        lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y), self.main_moves({"other.md": "x\n"}))
+        self.assertEqual((state.base, state.verdict), (old, "올릴 것"))
+        self.assertEqual(sorted(lines), sorted([TEAM_RULE, self.X, self.Y]))
+
+    def test_rules_changed_between_the_starts_is_diverged_from_both_sides(self):
+        changed = self.main_moves({self.team.rules: TEAM_RULE + "\n- [새] 새 줄 · 출처: a · 확인: b\n"})
+        _lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y), changed)   # 내 쪽이 옛것
+        self.assertEqual(state.verdict, "갈라짐")
+
+    def test_rules_changed_before_my_start_is_diverged_too(self):   # 내 쪽이 새것 — 저쪽은 옛 기본 브랜치에서 출발한다
+        self.put({self.team.rules: TEAM_RULE + "\n- [새] 새 줄 · 출처: a · 확인: b\n"})
+        _lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y))
+        self.assertEqual(state.verdict, "갈라짐")
+
+    def diverged_from(self, start):   # 62d33b33#r3.2
+        base = self.team.path(LS.RULES_BASE_FILE)
+
+        def mine(root):
+            self.write({self.team.rules: TEAM_RULE + "\n" + self.X + "\n", base: LS.BASE_HEAD + start + "\n"})
+        lines, state = self.apart(mine, self.edit(add=self.Y))
+        self.assertEqual(state.verdict, "갈라짐")
+        self.assertIn(start[:8], state.why)
+        self.assertEqual(sorted(lines), sorted([TEAM_RULE, self.X, self.Y]))
+        self.assertIn(start, CB.read(str(self.w), self.tip(), base))
+
+    def test_unrelated_starts_stay_diverged_with_both_named(self):
+        self.diverged_from(self.g("commit-tree", "origin/trunk^{tree}", "-m", "관계없는 뿌리"))
+
+    def test_an_unreadable_start_stays_diverged_with_both_named(self):
+        self.diverged_from("e" * 40)
+
+    def test_an_unreadable_copy_is_not_replayed_as_a_missing_one(self):   # 없는 것으로 보면 되돌리기가 되어 저쪽 규칙까지 지운다
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        mine = LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X).commit
+        self.g("remote", "set-url", "origin", url)
+        theirs = LS.rules_edit(str(self.m2), rm(ALPHA), SID, add=self.Y).commit
+        real = CB.git
+
+        def fail(root, *args, **kw):   # 그 커밋의 사본만 한때 읽히지 않는다 — blob 을 치우면 다시 얹기 전에 다른 git 이 먼저 멈춘다
+            return (128, "", "fatal: 시험") if args == ("cat-file", "blob", "%s:%s" % (mine, self.team.rules)) else real(root, *args, **kw)
+        with mock.patch.object(CB, "git", side_effect=fail), self.assertRaises(CB.BranchError) as cm:
+            self.write({self.team.status: "다시\n"})
+        self.assertEqual((cm.exception.rc, self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o)), (3, theirs))
+        self.write({self.team.status: "또\n"})   # 읽히게 된 뒤에는 이어서 올라간다
+        self.assertEqual(sorted(CB.read(str(self.w), self.tip(), self.team.rules).splitlines()), sorted([TEAM_RULE, self.X, self.Y]))
+
+
 class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
     def test_report_then_confirm_with_the_shown_tip(self):
         self.foreign_edit()
