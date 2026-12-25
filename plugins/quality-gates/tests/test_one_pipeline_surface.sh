@@ -106,16 +106,14 @@ case_pipeline_order() {
 }
 
 case_no_gate_scope_question() {
-  # AC1 — 게이트 범위를 묻는 결정 도구가 없다. 결정 도구 리터럴의 header 전수에서 도출한다.
-  local headers
-  headers=$(grep -oE 'header: "[^"]*"' "$SKILL" "$REF" | sed 's/.*header: //' | LC_ALL=C sort -u | tr '\n' ' ')
-  assert_not_grep "$headers" 'Gate scope|Runtime scope|Runtime resolve' "게이트 · 런타임 범위 질문이 없다"
-  assert_eq "$(grep -cF 'header: "낮춘 지적",' "$SKILL")" "1" "결정 도구는 낮춘 지적 게이트 하나가 남아 있다(양의 짝)"
+  # AC1 — 게이트 범위를 묻는 질문이 없다. 두 파일의 본문 전체에서 본다.
+  assert_not_grep "$(cat "$SKILL" "$REF")" 'Gate scope|Runtime scope|Runtime resolve' "게이트 · 런타임 범위 질문이 없다"
+  assert_eq "$(grep -cF '낮춘 지적 가운데 되올릴 것을 고르게 한다' "$SKILL")" "1" "결정 도구는 낮춘 지적 게이트 하나가 남아 있다(양의 짝)"
 }
 
 case_one_pass_flow() {
   # AC1 · AC2 — 한 실행은 한 번 지난다. 막는 지적 · 차등 defect 가 있어도 묻지 않고 고칠 목록을 남긴다.
-  # 양의 짝: 흐름 펜스의 새 줄 · Step 4.5 의 고칠 목록 문단 · 끝 한 줄. 부재: 고치기 반복 장치의 낱말.
+  # 양의 짝: 흐름 펜스의 새 줄 · Step 4.5 의 고칠 목록 문단 · 끝의 안내. 부재: 고치기 반복 장치의 낱말.
   local flow s45 body tok n
   flow=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | awk '/^```$/{if(on){exit}; on=1; next} on')
   assert_eq "$(printf '%s\n' "$flow" | grep -cE '있어도 묻지 않는다.*고칠 목록.*result\.md.*e2e')" "1" \
@@ -124,8 +122,8 @@ case_one_pass_flow() {
   # 머리 `**고칠 목록.**` 만으로는 못 맞춘다 — 본문 낱말(코드를 고치지 않는다 · 사용자가 다시 부른다 · 세 절)을 같은 줄에서 잰다.
   assert_eq "$(printf '%s\n' "$s45" | grep -cE '^\*\*고칠 목록\.\*\* .*코드를 고치지 않는다.*사용자는.*다시 부른다.*세 절')" "1" \
     "Step 4.5 의 고칠 목록 문단이 「코드를 고치지 않는다」 · 고친 뒤 다시 부름 · 세 절을 말한다(한 번)"
-  assert_eq "$(grep -cE '^> \[quality-gates\] 고칠 목록.*result\.md.*다시 부른다' "$SKILL")" "1" \
-    "끝 한 줄(고칠 목록은 result.md 에 · 고친 뒤 다시 부른다)이 본문에 한 번 있다"
+  assert_eq "$(grep -cE '고칠 목록이 `result\.md` 의 `## 고칠 목록` 에 있다는 것과, 고친 뒤 qg 를 다시 부른다' "$SKILL")" "1" \
+    "끝의 안내(고칠 목록은 result.md 에 · 고친 뒤 다시 부른다)가 본문에 한 번 있다"
   # 부재 — 본문 전체(`## e2e` 절 포함)에서 잰다.
   body=$(cat "$SKILL")
   assert_contains "$body" '## Final verdict' "전제: 부재 코퍼스가 e2e 뒤 절까지 담는다"
