@@ -505,7 +505,7 @@ state 의 `brief_review_degradations` 원장·두 번째 채널 파일 — 과 �
 
 끝 질문의 답을 받으면 어느 답이든 그 답의 절차보다 먼저 한 번 돈다(brief 리뷰가 codex 를 띄우지 않았으면 닫을 것 없이 끝난다). Bash 제한 시간을
 600초(`timeout: 600000`)로 주고, 판결은 `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 대로 읽는다. 재비판 뒤에 나온 답에 지적이 있으면 재비판을
-거치지 않았다고 밝혀 따로 보인다. 끝 질문에 닿지 못하고 멈추면 `close` 에 `--now` 를 붙여 돈다.
+거치지 않았다고 밝혀 따로 보인다. 끝 질문에 닿지 못하고 멈추면 `close` 에 `--now` 를 붙여 돈다(brief 리뷰의 게이트에서 답을 받고 멈춘 것이면 붙이지 않는다).
 
 <!-- codex-close:begin -->
 ```bash

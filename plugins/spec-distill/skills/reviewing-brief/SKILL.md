@@ -417,7 +417,7 @@ fi
 ```
 <!-- codex-gate:end -->
 
-기다리기 — `STARTED` 면 배경으로 돌리고, 5단계 바로 앞에서 한 번 더 돌린다:
+기다리기 — `STARTED` 면 배경으로 돌리고, `FAILED` 로 끝나지 않았으면 5단계 바로 앞에서 한 번 더 돌린다:
 
 <!-- codex-wait:begin -->
 ```bash
@@ -440,7 +440,7 @@ fi
 다음 라운드의 띄우기가 앞 라운드의 답을 원문 파일에 더 쌓았다고 알리면 그 파일을 읽고, 지적이 있으면 재비판을 거치지 않았다고 밝혀 따로 보인다.
 
 마지막 창은 Step B 의 답을 받은 뒤 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/finishing.md` 의 「codex 창 닫기」 펜스가 닫는다. Step B 로
-돌아가지 않고 멈추면 여기서 그 펜스를 `close` 에 `--now` 를 붙여 돈다.
+돌아가지 않고 멈추면 여기서 그 펜스를 돈다 — 게이트의 답을 받고 멈춘 것이면 그대로, 게이트에 닿지 못했으면 `close` 에 `--now` 를 붙인다.
 
 **웹 — 프로필의 `web` 은 Claude 쪽에만 걸린다.** Claude 쪽은 탐지 리뷰어다. 프로필이 웹을
 허용하면 `## dispatch 블록 둘` 의 선택 펜스가 웹 도구(`WebSearch`·`WebFetch`)를 가진 `spec-distill:doc-critic-web`
