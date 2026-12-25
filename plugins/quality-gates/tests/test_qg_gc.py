@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -315,7 +316,12 @@ class CodexWindowTest(unittest.TestCase):
         hc = self.hc_dir / "bin/hc"
         hc.write_text(FAKE_HC, encoding="utf-8")
         hc.chmod(0o755)
-        self.env = {"PATH": "%s:%s:/usr/bin:/bin" % (hc.parent, os.path.dirname(sys.executable)), "FAKE_HC_DIR": str(self.hc_dir)}
+        # Python 이 사는 폴더를 PATH 에 넣지 않는다 — 거기에 진짜 hc 가 있을 수 있다
+        python = self.tmp / "python/python3"
+        python.parent.mkdir()
+        python.write_text("#!/bin/sh\nexec %s \"$@\"\n" % shlex.quote(sys.executable), encoding="utf-8")
+        python.chmod(0o755)
+        self.env = {"PATH": "%s:%s:/usr/bin:/bin" % (hc.parent, python.parent), "FAKE_HC_DIR": str(self.hc_dir)}
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
         subprocess.run(git + ["init", "-q", str(self.repo)], check=True)
         subprocess.run(git + ["-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "x"], check=True)

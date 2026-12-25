@@ -117,8 +117,10 @@ case_old_leftovers_are_removed() {
     : > ".git/$name"
     case "$name" in *bbbbbbbb*) ;; *) touch -t 202001010000 ".git/$name" ;; esac
   done
+  mv .git "$PWD.git" && ln -s "$PWD.git" .git   # `.git` 이 링크인 레포에서도 치운다
   assert_grep "$(bash "$SEAL" seal "$SID")" '^[0-9a-f]{40}$' "남은 것이 있어도 봉인한다"
   assert_eq "$(cd .git && ls -d qg-seal-* index.old | tr '\n' ' ')" "index.old qg-seal-bbbbbbbb.2.index qg-seal-notes " "하루 넘은 봉인 인덱스와 lock 만 지운다"
+  rm -rf "$(cd .git && pwd -P)"
   cleanup
 }
 

@@ -377,7 +377,7 @@ else
 DEVBREW_CODEX_PROMPT_EOF
   } | python3 "$SD/scripts/nofollow_write.py" run --out "$RD/prompt.md" -- cat || FIRST_MSG=""   # 쓰지 못했으면 앞 라운드의 글을 보내지 않고 start 가 실패로 끝낸다
   ( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$FIRST_MSG" \
-    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" ) || echo "codex rc=$?"
+    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" --session-dir "$DOC_DIR" ) || echo "codex rc=$?"
 fi
 ```
 <!-- codex-gate:end -->

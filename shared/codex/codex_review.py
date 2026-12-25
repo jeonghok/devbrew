@@ -255,6 +255,10 @@ def project_roots(project: Path, env: dict = None) -> list:
         if not first.startswith(head) or not os.path.isdir(first[len(head):]):
             raise Stop("roots_unknown", "%r — git: %s" % (str(project), _how(done)))
         found.append(Path(first[len(head):]))
+    # 서브모듈이면 git 은 본 checkout 자리에 기록 폴더(.git/modules/…)를 답한다. 진짜 자리는 그 폴더가 안다
+    main = _run(["git", "-C", str(found[1]), "rev-parse", "--show-toplevel"], str(found[1]), _without_git_variables())
+    if main and main[0] == 0:
+        found.append(Path(os.fsdecode(main[1]).split("\n")[0]))
     # GIT_DIR 만 켜져 있으면 git 은 지금 폴더를 맨 위라고 한다. 폴더로만 찾은 맨 위도 본다 — 폴더로는 레포가 아닐 수도 있다
     done = _run(["git", "-C", str(project), "rev-parse", "--show-toplevel"], str(project), _without_git_variables())
     if done and done[0] == 0:
@@ -1003,10 +1007,10 @@ def _launch(args, run_dir: Path) -> Run:
     home = Path(os.path.expanduser("~"))
     codex_home = _codex_home()
     roots, shallow = project_roots(project), []   # 첫째가 복사본을 두는 곳이다
-    if args.session_dir:
-        more, shallow = session_roots(Path(args.session_dir), home)
-        roots = list(dict.fromkeys(roots + more))
-        shallow = [place for place in shallow if place not in roots]
+    for folder in args.session_dir:
+        more, narrow = session_roots(Path(folder), home)
+        roots, shallow = list(dict.fromkeys(roots + more)), shallow + narrow
+    shallow = [place for place in dict.fromkeys(shallow) if place not in roots]
     run_id = secrets.token_hex(4)
     run = Run(run_id=run_id, window="codex-review-" + run_id, permission=permission_name(),
               copy="%s/.claude/worktrees/qg-codex-%s-%s" % (os.path.realpath(str(roots[0])), session, run_id),
@@ -1421,7 +1425,7 @@ def main(argv=None) -> int:
         begin.add_argument(name, required=True)
     begin.add_argument("--link", action="append", default=[])
     begin.add_argument("--skip")
-    begin.add_argument("--session-dir")   # 세션이 일하는 폴더. 거기와 그 본 checkout 의 비밀 파일도 막는다
+    begin.add_argument("--session-dir", action="append", default=[])   # 세션이 일하는 폴더나 문서의 폴더. 거기와 그 본 checkout 의 비밀 파일도 막는다
     begin.set_defaults(call=start)
     waiting = commands.add_parser("wait", allow_abbrev=False)
     waiting.add_argument("--run-dir", required=True)

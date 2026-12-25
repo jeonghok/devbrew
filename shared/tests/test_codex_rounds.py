@@ -158,6 +158,15 @@ class Rounds(Fences):
         self.assertEqual([str(path) in denied for path in secrets], [True] * 3)
         self.assertEqual(Path(self.states()[-1]["copy"]).parent, self.repo / ".claude/worktrees")
 
+    def test_inherited_git_variables_do_not_open_the_secrets_of_the_documents_repo(self):
+        other, secret = self.top / "변수가 가리키는 레포", self.put(self.repo / ".env")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git + ["init", "-q", str(other)], check=True)
+        subprocess.run(git + ["-C", str(other), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        verdict = self.start_round(cwd=other, ROOT=str(self.repo / ".claude/spec-distill"), GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other))
+        self.assertEqual(verdict[0], "STARTED", self.err)
+        self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
+
     def test_a_round_switched_off_starts_nothing(self):
         self.put(self.out, self.STALE)
         self.assertEqual(self.start_round(DEVBREW_SPEC_DISTILL_DISABLE_CODEX="1"), ["UNAVAILABLE", "kill_switch"], self.err)
@@ -248,8 +257,7 @@ class Rounds(Fences):
         with mock.patch.dict(os.environ, FAKE_STUCK=state["run_id"]):
             self.tool(*sweep)
         self.assertTrue((self.run_dir / ("run-%s.json" % state["run_id"])).is_file())   # 못 닫으면 기록을 남긴다
-        age(self.state_dir)
-        self.tool(*sweep)
+        self.tool(*sweep)   # 바로 다음 정리가 다시 닫는다 — 하루를 기다리지 않는다
         self.assertEqual((self.state_dir.exists(), Path(state["copy"]).exists(), list(self.hc_dir.glob("*.window"))), (False, False, []))
 
 
@@ -267,7 +275,7 @@ class Brief(Rounds):
         self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)
         # 어차피 못 도는 라운드는 모델이 건너뛴 것이 아니다
         self.assertEqual(self.start_round(reason, DEVBREW_SPEC_DISTILL_DISABLE_CODEX="1"), ["UNAVAILABLE", "kill_switch"], self.err)
-        (self.bin / "hc").unlink()
+        self.hide("hc")
         self.assertEqual(self.start_round(reason), ["UNAVAILABLE", "hc_missing"], self.err)
 
     def test_the_bundle_is_what_is_read(self):

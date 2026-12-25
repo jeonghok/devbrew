@@ -3,6 +3,12 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [Unreleased]
+
+### Fixed
+- **서브모듈의 연결된 worktree 에서 리뷰해도 본 checkout 의 `.env` 를 codex 가 읽지 못한다** — 전에는 막을 폴더로 git 의 기록 폴더(`.git/modules/…`)만 찾아 본 checkout 이 빠졌다.
+- **`.git` 이 링크인 레포에서도 끊긴 봉인이 남긴 임시 index 를 하루 뒤에 치운다.**
+
 ## [19.19.1] — 2026-12-25
 
 ### Fixed

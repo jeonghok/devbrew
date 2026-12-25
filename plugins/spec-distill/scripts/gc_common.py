@@ -164,6 +164,17 @@ def folder_mtime_ns(folder: Path, skip: str = "") -> int:
     return newest
 
 
+def make_old(top: Path, age: int) -> None:
+    """닫다가 쓴 것의 시각을 되돌린다. 새 폴더처럼 보이면, 닫지 못한 만료 폴더를 다음 정리가 하루 뒤에야 다시 본다."""
+    try:
+        for path in [os.path.join(base, name) for base, dirs, names in os.walk(top) for name in dirs + names] + [top]:
+            info = os.lstat(path)
+            if info.st_mtime_ns > age:
+                os.utime(path, ns=(info.st_atime_ns, age), follow_symlinks=False)
+    except OSError:   # 정리가 하루 늦을 뿐이다
+        pass
+
+
 def within_grace(folder: Path) -> bool:
     """갓 생성된 **빈** 폴더인가. 내용이 하나라도 있으면 mtime 이 판정을 맡는다."""
     try:
