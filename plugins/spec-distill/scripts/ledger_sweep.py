@@ -274,7 +274,9 @@ def emit(rep: Report) -> None:
         print("[spec-distill] 옮기지 않은 옛 인터뷰 기록 {0}개 — {1}".format(len(rep.preserved), " · ".join(rep.preserved)))
     unread = list(dict.fromkeys(rep.unread))  # ① 과 ② 가 같은 대상을 둘 다 볼 수 있다 — 한 번만 센다
     if unread:
-        print("[spec-distill] 원장 정리 — 읽지 못한 원장 {0}개 남김 — {1}".format(len(unread), " · ".join(unread)))
+        more = " 외 {0}개".format(len(unread) - 3) if len(unread) > 3 else ""
+        print("[spec-distill] 원장 정리 — 읽지 못한 원장 {0}개 남김 — {1}{2}".format(
+            len(unread), " · ".join(unread[:3]), more))
     for u in rep.uncountable:
         print("[spec-distill] 원장 정리 — 셀 수 없음({0})".format(u))
 
