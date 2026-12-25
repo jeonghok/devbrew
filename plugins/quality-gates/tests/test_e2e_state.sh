@@ -269,6 +269,45 @@ case_AC20a_boot_exit_nonzero_is_boot_failed() {
   assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "boot-failed: exit-7" "AC20a: 마지막 줄 boot-failed: exit-7"
   assert_grep "$out" "dying-$MARK" "AC20a: 부팅 출력 끝부분이 증거로 나온다"
   [ ! -e "$s/e2e-app.pgid" ] && ok "AC21: 부팅 실패 뒤 pgid 파일이 없다" || no "AC21: 부팅 실패 뒤 pgid 파일이 남았다"
+  assert_not_contains "$out" "stopped:" "AC20a: 정리가 성공하면 그 출력은 보이지 않는다"
+}
+
+# ── 부팅 실패 뒤 정리까지 실패하면 그 까닭을 보인다 ────────────────────────────────────
+no_ps() {   # 아무것도 내지 않는 ps 를 담은 폴더 — PATH 앞에 두면 시작 시각이 기록되지 않아 정리가 실패한다
+  mkdir -p "$1/fakebin"; printf '#!/bin/sh\nexit 0\n' >"$1/fakebin/ps"; chmod +x "$1/fakebin/ps"
+  printf '%s\n' "$1/fakebin"
+}
+
+case_failed_cleanup_after_boot_exit_is_shown() {
+  local d; d=$(new_repo); local s="$d/.claude/quality-gates/sid12345"
+  local fake; fake=$(no_ps "$d")
+  local out rc=0; out=$(cd "$d" && PATH="$fake:$PATH" bash "$ES" boot --dir "$s" --cmd "exit 7" --ready-port 1 --timeout 10) || rc=$?
+  assert_eq "$rc" "5" "정리 실패: 부팅 명령이 끝난 뒤 정리까지 실패하면 exit 5"
+  assert_grep "$out" '^stop-failed: pgid=' "정리 실패: stop-failed 줄이 출력에 있다"
+  assert_not_contains "$out" "stopped:" "정리 실패: 내렸다는 줄은 없다"
+}
+
+case_failed_cleanup_with_unreadable_record_is_shown() {
+  local d; d=$(new_repo); local s="$d/.claude/quality-gates/sid12345"
+  local out rc=0; out=$(cd "$d" && bash "$ES" boot --dir "$s" --cmd "until [ -s '$s/e2e-app.pgid' ]; do sleep 0.1; done; echo junk >'$s/e2e-app.pgid'; exit 7" --ready-port 1 --timeout 10) || rc=$?
+  assert_eq "$rc" "5" "정리 실패: 기록이 깨졌으면 exit 5"
+  assert_contains "$out" "pgid 파일이 판독 불가다" "정리 실패: 기록을 읽지 못했다는 까닭이 출력에 있다"
+}
+
+case_failed_cleanup_after_signal_is_shown() {
+  local d; d=$(new_repo); local s="$d/.claude/quality-gates/sid12345"
+  local fake; fake=$(no_ps "$d")
+  (cd "$d" && PATH="$fake:$PATH" exec bash "$ES" boot --dir "$s" --cmd "sleep $MARK" --ready-log never-printed --timeout 30 >"$d/out" 2>&1) &
+  local bp=$!
+  local i=0; while [ ! -s "$s/e2e-app.pgid" ] && [ "$i" -lt 25 ]; do sleep 0.2; i=$((i+1)); done
+  sleep 0.5
+  kill -TERM "$bp" 2>/dev/null
+  local rc=0; wait "$bp" 2>/dev/null || rc=$?
+  assert_eq "$rc" "5" "정리 실패: 기다리는 중 TERM 을 받고 정리까지 실패하면 exit 5"
+  assert_grep "$(cat "$d/out")" '^stop-failed: pgid=' "정리 실패: 신호를 받은 때도 stop-failed 줄이 출력에 있다"
+  # boot 가 내리지 못한 앱은 여기서 기록된 pgid 로 내린다
+  local pg; read -r pg _ <"$s/e2e-app.pgid"
+  if [[ "$pg" =~ ^[1-9][0-9]+$ ]]; then kill -KILL -- "-$pg" 2>/dev/null; fi
 }
 
 case_AC20a_AC21_boot_timeout_leaves_nothing() {
@@ -288,6 +327,22 @@ case_AC21_interrupted_boot_leaves_nothing() {
   kill -TERM "$bp" 2>/dev/null; wait "$bp" 2>/dev/null
   sleep 1
   assert_eq "$(left)" "0" "AC21: 기다리는 중 boot 가 TERM 을 받아도 띄운 프로세스가 남지 않는다"
+}
+
+case_AC21_second_signal_does_not_cut_the_cleanup() {
+  # 정리는 하위 셸에서 돈다 — 프로세스 그룹에 신호가 한 번 더 와도 그 셸이 죽어 앱을 남기지 않는다.
+  local d; d=$(new_repo); local s="$d/.claude/quality-gates/sid12345"
+  (cd "$d" && exec python3 -I -c 'import os, sys
+os.setsid()
+os.execvp("bash", ["bash"] + sys.argv[1:])' "$ES" boot --dir "$s" --cmd "trap 'sleep 2; exit' TERM; echo up; sleep $MARK & wait" \
+    --ready-log never-printed --timeout 30 >"$d/out" 2>&1) &
+  local bp=$!
+  local i=0; while [ ! -s "$s/e2e-app.log" ] && [ "$i" -lt 25 ]; do sleep 0.2; i=$((i+1)); done
+  sleep 0.5
+  kill -TERM -- "-$bp" 2>/dev/null; sleep 0.7; kill -TERM -- "-$bp" 2>/dev/null
+  local rc=0; wait "$bp" 2>/dev/null || rc=$?
+  assert_eq "$rc/$(tail -n 1 "$d/out")" "4/boot-failed: interrupted" "AC21: 정리하는 중 TERM 이 또 와도 정리를 마치고 exit 4"
+  [ ! -e "$s/e2e-app.pgid" ] && ok "AC21: 신호가 두 번 온 뒤 pgid 파일이 없다" || no "AC21: 신호가 두 번 온 뒤 pgid 파일이 남았다"
 }
 
 case_RF1_port_in_use_before_boot_is_boot_failed() {
