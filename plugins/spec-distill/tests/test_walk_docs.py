@@ -189,6 +189,7 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
             text = path.read_text(encoding="utf-8")
             self.assertIn('record --human "spec 승인"', text, path.name)
             self.assertIn("human_gate: 끔", text, path.name)
+            self.assertIn("§10 의 「꺼진 대조」", text, path.name)
 
     def test_team_guide_carries_the_three_handed_over_items(self):   # R3 설계 §1.7 — 넘겨받은 셋
         team = _TEAM_FILE.read_text(encoding="utf-8")
