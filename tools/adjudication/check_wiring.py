@@ -20,19 +20,16 @@ DISCARD_NODES = (ast.Continue, ast.Break, ast.Return)
 # 면제는 «이 파일»에 산다 — 피검자 파일이 아니라. 각 값은 설계 §8 의 C6 조건
 # 하나를 인용해야 한다: C6(1) 대응물이 원리적으로 없음 · C6(2) 측정된 이유.
 # 인용 없는 항목(빈 문자열)은 호출자가 RED 로 만든다.
-#
-# Task 1 Step 6 이 이 목록의 초기 내용을 정한다. 착수 시점에는 비어 있다 —
-# 비어 있는 것이 이 락이 오늘 RED 인 이유의 일부다.
 
-# T6b — `docreview_route.py`의 아홉 자리. **인과관계 정정(재리뷰 F-3)**: 이
+# T6b — `docreview_route.py`의 자리들. **인과관계 정정(재리뷰 F-3)**: 이
 # 파일이 이 락의 모집단에 처음 들어온 것은 이 태스크의 symlink 수정이 아니라
-# Task 6이다 — `reviewing-spec/SKILL.md`에 `consumer=plugins/spec-distill/
+# Task 6이다 — `spec-review/SKILL.md`에 `consumer=plugins/spec-distill/
 # scripts/docreview_route.py` 앵커를 더한 그 커밋이 이 파일을 `by_anchor`
-# 경유로 `union`에 처음 넣었다(52591c9b 시점에 이미 `unwired=9`였다 — 이
-# 태스크가 착수하기 전). check_wiring.py의 symlink skip 제거(Ruling 8)가
-# 한 일은 같은 파일을 IMPORT 쪽에서도 보이게 한 것과, 그 결과 quality-gates
-# 배포 사본까지 union에 끌어들인 것뿐이다. `_dedup_by_realpath()`(F-2)가
-# 두 배포 지점을 하나로 접으므로 아홉 자리에 아홉 키만 쓴다 — 대표 경로는
+# 경유로 `union`에 처음 넣었다(이 태스크가 착수하기 전부터 미배선이었다).
+# check_wiring.py의 symlink skip 제거(Ruling 8)가 한 일은 같은 파일을 IMPORT
+# 쪽에서도 보이게 한 것과, 그 결과 quality-gates 배포 사본까지 union에 끌어들인
+# 것뿐이다. `_dedup_by_realpath()`(F-2)가 두 배포 지점을 하나로 접으므로 자리마다
+# 키 하나만 쓴다 — 대표 경로는
 # `plugins/quality-gates/scripts/docreview_route.py`("q" < "s"로 union 정렬
 # 순서상 먼저 온다).
 _DR_PERMIT_SEARCH = (
@@ -89,7 +86,7 @@ _DR_ESCALATED_TARGET_GONE = (
     "지우는 코드 경로가 없어(설계 §6.4, 상태는 여섯으로 닫혀 전이만 한다), "
     "escalated 로 예약될 수 있는 finding_id 는 전부 이미 `st['findings']` 에 "
     "있었다 — 그 결론(production 경로에서 `f0` 부재는 지금도 도달 불가) 자체는 "
-    "바뀌지 않았다. 그런데도 CLAUDE.md 의 요구(\"판정기가 항목을 버리면 센다\")를 "
+    "바뀌지 않았다. 그런데도 「판정기가 항목을 버리면 센다」를 "
     "형제(reraise)와 같은 강도로 만족시키기 위해 defense-in-depth 카운터를 "
     "더했다 — `_permit_covers()` 와 같은 이유(위 `_DR_PERMIT_SEARCH`)로 여기 "
     "순회 대상(`escalated` 예약)도 리뷰 대상 finding 이 아니라 스케줄링 레코드다."
@@ -118,8 +115,8 @@ _DR_RERAISE_TARGET_GONE = (
     "가 아니라 route 자체의 별도 advisory 채널이다 — `stats['reraise_unconsumed']` "
     "가 `_build_report()` 를 거쳐 출력 JSON 의 `reraise_unconsumed` 필드로 "
     "그대로 공시된다(`cmd_finalize` 의 `out = _build_report(...)`, `_build_report()` "
-    "본문의 같은 이름 필드). CLAUDE.md 의 요구(\"판정기가 항목을 버리면 "
-    "센다\")를 만족하는 자리이지 Ledger 소비 대상이 아니다 — `_permit_covers()` "
+    "본문의 같은 이름 필드). 「판정기가 항목을 버리면 센다」를 "
+    "만족하는 자리이지 Ledger 소비 대상이 아니다 — `_permit_covers()` "
     "와 같은 이유(위 `_DR_PERMIT_SEARCH`)로 여기 순회 대상(`reraise` 예약)도 "
     "리뷰 대상 finding 이 아니라 스케줄링 레코드다."
 )
@@ -152,7 +149,7 @@ EXEMPT = {
         "이미 담겨 있고 함수 반환값(`deduped + passthrough`)에 그대로 "
         "살아남는다 — 버려지는 항목이 없다.",
 
-    # docreview_route.py 열 자리. spec-distill·quality-gates 두 호스트에 같은 물리
+    # docreview_route.py 의 자리들. spec-distill·quality-gates 두 호스트에 같은 물리
     # 파일이 심볼릭 링크로 배포되지만 `scan()` 은 `_dedup_by_realpath()` 로 한 번만
     # 읽는다 — 대표 경로는 `union` 정렬 순서상 먼저 오는 quality-gates 쪽이다("q" <
     # "s"). 두 배포 지점이 갈리지 않는다는 보장은 `shared/tests/test_copy_of_
@@ -213,31 +210,25 @@ EXEMPT = {
 # `EXEMPT` 와 같은 규율: 사유 없는 항목(빈 문자열)은 그 자체로 RED —
 # `test_adjudication_wiring.sh` 의 `terminal_uncited` 축이 잡는다.
 #
-# Task 11b Step 4b — 오케스트레이터(Task 11 리뷰) 지적: `run_wiring_scan.py`
-# 의 `exempt_uncited` 는 값에 리터럴 `"C6"` 이 있는지를 보는데, `terminal_
-# uncited` 는 빈 문자열만 아니면 통과했다 — 같은 CLAUDE.md 요구("면제는 …
-# 인용이 없으면 RED")가 두 등록부에서 다른 엄격도로 걸렸다. `run_wiring_scan.py`
-# 의 `terminal_uncited` 계산을 `EXEMPT` 와 같은 `"C6" not in str(v)` 규율로
-# 맞추고, 아래 값에 그 인용을 명시한다(실질은 이미 C6(1) — 대응할 dispatch
-# 자리 자체가 없음).
+# Task 11b Step 4b — `terminal_uncited` 는 `EXEMPT` 와 같은 판정(`cite.cited()` —
+# C6 조건 번호와 최소 분량)을 쓴다. 「면제는 인용이 없으면 RED」라는 같은 요구가
+# 두 등록부에서 다른 엄격도로 걸리지 않게.
 TERMINAL_CONSUMERS = {
     # T6b — check_wiring.py 의 IMPORT 도출에서 심볼릭 링크 skip 을 뺐다(Ruling 8).
     # 그 전에는 이 파일이 by_import·by_anchor 어느 쪽에도 없어(둘 다 링크를 걸러
     # 냈거나 애초에 앵커가 없어) union 자체에 없었다 — 이번 확장이 처음으로
     # 드러낸 자리다. `plugins/spec-distill/scripts/docreview_route.py` 는
-    # reviewing-spec/SKILL.md 가 `consumer=` 로 지목하지만, 같은 엔진의
+    # spec-review/SKILL.md 가 `consumer=` 로 지목하지만, 같은 엔진의
     # quality-gates 배포 지점(`plugins/quality-gates/scripts/docreview_route.py`,
     # 같은 대상을 가리키는 별도 심볼릭 링크)은 아직 어떤 quality-gates skill 도
-    # dispatch 하지 않는다 — 이 PR(T6b)이 wiring 하는 host 는 spec-distill
-    # 하나뿐이고(brief Files 목록), quality-gates 쪽 진입 skill 변경은 범위 밖이다.
+    # dispatch 하지 않는다 — T6b 가 wiring 한 host 는 spec-distill 하나뿐이다.
     "plugins/quality-gates/scripts/docreview_route.py":
         "C6(2) — T6b, check_wiring.py 심볼릭 링크 skip 제거(Ruling 8)가 처음 "
         "드러낸 자리. 같은 엔진 파일이 spec-distill 쪽엔 앵커가 있다"
-        "(`reviewing-spec/SKILL.md` 의 `consumer=plugins/spec-distill/scripts/"
+        "(`spec-review/SKILL.md` 의 `consumer=plugins/spec-distill/scripts/"
         "docreview_route.py`) — quality-gates 쪽은 아직 어떤 skill 도 이 엔진을 "
         "dispatch 하지 않는다(호스트가 아직 안 wiring됐다). 심볼릭 링크 배포는 "
-        "두 호스트 모두에 미리 나가 있지만(설계 §12), quality-gates 진입 skill "
-        "변경은 이 PR 의 Files 목록 밖이다 — 그 host 가 wiring 되면 이 등재는 "
+        "두 호스트 모두에 미리 나가 있다 — 그 host 가 wiring 되면 이 등재는 "
         "지우고 실제 앵커로 바꿀 것.",
 }
 
@@ -354,10 +345,9 @@ def _dedup_by_realpath(paths):
 
     F-2(T6b 재리뷰) — `docreview_route.py`가 spec-distill·quality-gates 두
     호스트에 심볼릭 링크로 배포되므로, 링크를 그대로 따라가며 스캔하면 같은
-    아홉 개의 버리는 분기·같은 열여덟 개의 컴프리헨션을 호스트마다 다시 세게
-    된다 — `EXEMPT` 등록도 아홉이 아니라 열여덟이 필요해지고, 세 번째 호스트가
-    같은 파일을 배포하면 스물일곱이 된다(등록이 배포 지점 수에 비례해 자라는
-    건 나열이지 도출이 아니다). `derive_consumers()`의 `union`(경로별로 성립해야
+    버리는 분기·같은 컴프리헨션을 호스트마다 다시 세게 된다 — `EXEMPT` 등록이
+    배포 지점 수만큼 필요해진다(등록이 배포 지점 수에 비례해 자라는 건
+    나열이지 도출이 아니다). `derive_consumers()`의 `union`(경로별로 성립해야
     하는 축 — ANCHOR는 `consumer=`가 앵커의 플러그인과 같아야 하므로 경로
     자체가 의미 있다, `test_dispatch_disposition.sh` 축 A⑤)은 그대로 두고,
     **내용을 실제로 읽는 이 함수와 `comprehension_count()`에서만** 같은 실제
@@ -534,14 +524,14 @@ def uncited_exemptions():
 # 커밋이 이유를 함께 적어야 한다.
 #
 # T6b — 17 → 26. **인과관계 정정(재리뷰 F-3)**: `docreview_route.py`가 이
-# 락의 모집단에 처음 들어온 것은 Task 6이다(`reviewing-spec/SKILL.md`의
-# `consumer=` 앵커 추가) — 52591c9b 시점에 이미 `unwired=9`였고, 이 태스크가
-# 손대기 전부터 그 아홉 자리는 미배선 RED였다. 이 태스크가 한 일은 그 아홉
-# 자리에 근거를 달아 등재해 RED를 닫은 것이다(각 자리 근거는 위 `_DR_*`
-# 상수). 배포는 spec-distill·quality-gates 두 호스트에 같은 물리 파일을
-# 심볼릭 링크로 하지만, `_dedup_by_realpath()`(F-2)가 `scan()`/`comprehension_
-# count()`에서 그 중복을 접으므로 키는 «호스트 수와 무관하게» 아홉이면
-# 된다(17+9=26) — 세 번째 호스트가 같은 파일을 배포해도 이 수는 늘지 않는다.
+# 락의 모집단에 처음 들어온 것은 Task 6이다(`spec-review/SKILL.md`의
+# `consumer=` 앵커 추가) — 이 태스크가 손대기 전부터 그 자리들은 미배선
+# RED였다. 이 태스크가 한 일은 그 자리들에 근거를 달아 등재해 RED를 닫은
+# 것이다(각 자리 근거는 위 `_DR_*` 상수). 배포는 spec-distill·quality-gates 두
+# 호스트에 같은 물리 파일을 심볼릭 링크로 하지만, `_dedup_by_realpath()`(F-2)가
+# `scan()`/`comprehension_count()`에서 그 중복을 접으므로 키는 «호스트 수와
+# 무관하게» 자리 수만큼이면 된다 — 세 번째 호스트가 같은 파일을 배포해도 이 수는
+# 늘지 않는다.
 # 배선을 면제로 «갈아 끼운» 것이 아니라 실제로 이미 다른 자리에서
 # 회계됐거나(같은 대입 지점에서 `L.reject`/`L.absorbed` 동시 호출) 판정 대상
 # 자체가 없는(permit/reraise 스케줄링 탐색) 자리들이다.
@@ -550,8 +540,8 @@ def uncited_exemptions():
 #
 # 최초 커밋(fc516eb2)은 dedup continue(`if e['finding_id'] in esc_seen`)를
 # `_DR_ESCALATED_DEDUP` 으로 면제해 26→27 을 만들었다. 재리뷰 F-2(Ruling 21)가
-# 그 선택을 뒤집었다 — CLAUDE.md 「흡수(dedup)…계수하되 그 자체로 degrade 는
-# 아니다」는 면제가 아니라 **계수**를 요구한다. dedup 분기가 이제 같은 자리에서
+# 그 선택을 뒤집었다 — 흡수(dedup)는 소실이 아니라 그 자체로 degrade 는 아니지만,
+# 면제가 아니라 **계수**해야 한다. dedup 분기가 이제 같은 자리에서
 # `L.absorbed(...)` 를 직접 부르므로(다른 dedup — `_absorb_same_as()` — 와 같은
 # 처분 어휘) `scan()` 이 그 호출을 disposition 으로 자동 인식해 더는 면제가
 # 필요 없다 — 그래서 −1(27→26).
@@ -563,9 +553,9 @@ def uncited_exemptions():
 # 그래서 +1(26→27).
 #
 # 순증가는 0 이지만 두 변경이 우연히 상쇄된 것이지 손대지 않은 것이 아니다 —
-# `docreview_route.py` 몫은 여전히 아홉 자리지만 구성원이 하나 바뀌었다(dedup
-# 나가고 fix-liveness 들어옴). 무엇이 지금 등재돼 있는지는 위 `_DR_*` 상수를
-# 직접 읽어라.
+# `docreview_route.py` 몫은 수가 같아도 구성원이 하나 바뀌었다(dedup 나가고
+# fix-liveness 들어옴). 무엇이 지금 등재돼 있는지는 위 `_DR_*` 상수를 직접
+# 읽어라.
 #
 # PR 3 Task 5 — 27 → 26. `merge_brief_review.py` 가 문서 리뷰 엔진 전환으로 지워져 그
 # 파일의 편평화 루프 면제(`:363`) 하나가 키째 사라졌다. 줄어든 만큼 상한을 내린다 —
