@@ -587,6 +587,24 @@ else
   own_copy "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; chmod 000 "$HEAD_SLOT/.git"
   run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "등록된 자리 · .git 을 읽을 수 없다" "$HEAD_SLOT"
 fi
+# 가리키는 곳에 들어갈 수 없는 것은 없는 것과 다르다 — 옛 등록이 남아 있어도, 이 저장소의 관리 폴더여도 지우지 않는다
+if [ "$(id -u)" = 0 ]; then echo "  SKIP: root 는 권한을 넘어 읽는다 (들어갈 수 없는 관리 폴더를 재지 못함)"
+else
+  for what in "남의 저장소" "이 저장소의 관리 폴더"; do
+    for how in remove create-head; do
+      own_copy "$HEAD_SLOT"
+      if [ "$what" = "남의 저장소" ]; then
+        rm -rf "$HEAD_SLOT"; mkdir -p "$A/box"; git clone -q "$B" "$A/box/C"; git -C "$A/box/C" worktree add -q --detach "$HEAD_SLOT"; shut="$A/box"
+      else shut="$A/.git/worktrees"; fi
+      echo mine > "$HEAD_SLOT/precious"; chmod 000 "$shut"
+      if [ "$how" = remove ]; then run_in "$A" "$WT" remove "$HEAD_SLOT"
+      else run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; fi
+      chmod 700 "$shut"; kept "들어갈 수 없다 · ${what} · $how" "$HEAD_SLOT"
+      assert_contains "$(cat "$ISO_HOME/err")" "들어갈 수 없" "[들어갈 수 없다 · ${what} · $how] 까닭을 댄다"
+      rm -rf "$A/box"
+    done
+  done
+fi
 # 이 저장소의 것이어도 사용자가 옮겨 둔 브랜치 있는 worktree 는 사본이 아니다. 등록된 경로가 달라 브랜치를 관리 폴더에 물어야 안다
 for head in "브랜치를 쥔" "HEAD 가 깨진"; do
   empty_slot "$HEAD_SLOT"; git -C "$A" worktree add -q -B moved "$A/usertree" 2>/dev/null; echo mine > "$A/usertree/precious"; mv "$A/usertree" "$HEAD_SLOT"

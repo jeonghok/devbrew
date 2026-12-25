@@ -79,6 +79,12 @@ holds_branch() {   # <abs-path> — 등록된 worktree 가 브랜치를 쥐고 �
   [[ "$br" != "-" ]]
 }
 
+# 폴더가 없다고 확인했으면 참. `-e` 는 들어갈 수 없는 자리에 있는 것도 거짓이라, 오류의 까닭으로 가른다.
+confirmed_gone() {   # <dir>
+  case "$(LC_ALL=C ls -d -- "$1/." 2>&1)" in *"No such file or directory"|*"Not a directory") return 0 ;; esac
+  return 1
+}
+
 # 사본 자리에 있지만 지우면 안 되는 폴더면 까닭 한 줄을 내고 rc 0, 지워도 되면 rc 1.
 # 자기 사본은 `.git` 이 이 저장소의 `<공통 git 폴더>/worktrees/` 를 가리킨다. git 이 관리 폴더나 `worktrees/` 까지 없앴을 수 있어
 # 그 위의 공통 폴더로 견준다. 관리 폴더가 있으면 브랜치를 쥐었는지 묻는다 — 사본은 브랜치를 쥐지 않으니, 쥐었으면 사용자가 옮겨 둔
@@ -103,7 +109,10 @@ foreign_copy_reason() {   # <path>
       common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -d "$common" ]] \
         || { echo "이 저장소의 git 폴더를 찾지 못해 이 저장소의 사본인지 모른다"; return 0; }
       if [[ "$(basename "$(dirname "$admin")")" == worktrees && "$(dirname "$(dirname "$admin")")" -ef "$common" ]]; then
-        [[ -e "$admin" ]] || return 1
+        if [[ ! -e "$admin" ]]; then
+          confirmed_gone "$admin" && return 1
+          echo "이 저장소의 worktree 인데 관리 폴더에 들어갈 수 없어 브랜치를 쥐었는지 확인하지 못했다"; return 0
+        fi
         without_repo_env git --git-dir="$admin" symbolic-ref -q HEAD >/dev/null 2>&1 || rc=$?   # 0 브랜치 · 1 브랜치 없음 · 그 밖은 모름
         case "$rc" in
           0) echo "이 저장소의 브랜치를 쥔 worktree 다" ;;
@@ -113,6 +122,7 @@ foreign_copy_reason() {   # <path>
         return 0
       fi
       [[ ! -e "$admin" ]] || { echo "폴더의 .git 이 이 저장소의 worktree 가 아닌 곳을 가리킨다"; return 0; }
+      confirmed_gone "$admin" || { echo "폴더의 .git 이 가리키는 곳에 들어갈 수 없어 누구의 것인지 모른다"; return 0; }
       unsure="폴더의 .git 이 가리키는 곳을 찾을 수 없"
     fi
   fi
