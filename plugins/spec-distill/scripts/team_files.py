@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import team_layout  # noqa: E402
 import section6  # noqa: E402
 import workflow_superpowers  # noqa: E402
-from roadmap_model import CONFIRM_RE, FormatError, field_text, frontmatter, section_body, unquote  # noqa: E402,F401
+from roadmap_model import ANSWER_RE, CONFIRM_RE, FormatError, field_text, frontmatter, section_body, unquote  # noqa: E402,F401
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "team"
 SECTIONS = ("목표", "지시 원문", "하지 않을 것", "결정 기록")
@@ -459,8 +459,8 @@ def parse_blocked(text: str) -> Blocked:
 # ── 결정 기록 ────────────────────────────────────────────────────────────────
 
 DECISION_KINDS = ("spec 승인", "병렬 답", "계획 검토", "결과 받음", "예약 밖 변경", "넘김 확인", "결정",
-                 "흐름 승인", "걸음 건너뜀")
-_KIND_RECEIVED, _KIND_CONFIRM = DECISION_KINDS[3], DECISION_KINDS[5]
+                 "흐름 승인", "걸음 건너뜀", "미룸 답")
+_KIND_RECEIVED, _KIND_CONFIRM, _KIND_ANSWER = DECISION_KINDS[3], DECISION_KINDS[5], DECISION_KINDS[9]
 _DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _RECEIVED_RE = re.compile(r"- 결과 받음 · (?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2}) · 「(?P<name>[^ ·」]+) · "
                           r"(?P<commit>[0-9a-f]{40}(?:[0-9a-f]{24})?) · (?P<first>\S.*)」")
@@ -495,6 +495,9 @@ def decision_problem(line: str) -> Optional[str]:
         return "종류가 %s 가운데 하나가 아니다: %r" % (" · ".join(DECISION_KINDS), parts[0])
     if parts[0] == _KIND_CONFIRM:
         return None if CONFIRM_RE.fullmatch(line) else "넘김 확인 줄 꼴이 아니다(- 넘김 확인 · <에픽> · <8자> · <근거>): %r" % line
+    if parts[0] == _KIND_ANSWER:
+        return None if ANSWER_RE.fullmatch(line) else (
+            "미룸 답 줄 꼴이 아니다(- 미룸 답 · <YYYY-MM-DD> · <8자> · <버림 | 새 에픽 <묶음 이름>> · 「<고른 글>」): %r" % line)
     if len(parts) < 3 or not _real_date(parts[1]) or not parts[2].strip():
         return "`- <종류> · <YYYY-MM-DD> · <글>` 꼴이 아니다: %r" % line
     if parts[0] == _KIND_RECEIVED:
@@ -504,8 +507,8 @@ def decision_problem(line: str) -> Optional[str]:
     return None
 
 
-def append_decision(intent_text: str, line: str) -> str:
-    """결정 기록 칸 맨 아래에 줄을 덧붙인 글. 같은 줄이 있으면 글 그대로, 못 받는 줄이면 FormatError.
+def append_decision(intent_text: str, line: str, again: bool = False) -> str:
+    """결정 기록 칸 맨 아래에 줄을 덧붙인 글. 같은 줄이 있으면 글 그대로(again 이면 있어도 덧붙인다), 못 받는 줄이면 FormatError.
 
     맨 앞 `- ` 가 없는 줄은 `- ` 를 앞에 붙여 받는다(있는 줄과 같은지도 붙인 꼴로 본다).
     """
@@ -514,7 +517,7 @@ def append_decision(intent_text: str, line: str) -> str:
     why = decision_problem(line)
     if why:
         raise FormatError(why)
-    if line in decision_lines(intent_text):
+    if line in decision_lines(intent_text) and not again:
         return intent_text
     lines = intent_text.split("\n")
     h = max(i for i, l in enumerate(lines) if l == _DECISION_HEAD)

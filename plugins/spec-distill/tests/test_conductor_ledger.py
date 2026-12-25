@@ -5850,6 +5850,23 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertIn("team 형식 — 설계문서를 고치지 않았다", out)
         self.assertIn(str(intent), out)
 
+    def test_answer_lines_are_written_only_by_defer_answer(self):   # 표와 맞춰 보지 않은 답 줄은 상태 계산이 답으로 읽는다
+        intent, design = team_tree(self)
+        before = intent.read_bytes()
+        line = "- 미룸 답 · 2026-12-23 · 2e6f29cc · 버림 · 「버린다」"
+        for text in (line, line[2:]):
+            rc, out = self.cli("record", "--spec", str(design), "--line", text)
+            self.assertEqual((rc, intent.read_bytes()), (2, before), out)
+            self.assertIn("defer-answer", out)
+        self.pend("- 결정 · 2026-11-20 · 하나")
+        path = L.mpath(self.w, RM)   # add 는 답 줄을 받지 않는다 — 다른 길로 든 줄을 흉내 낸다
+        path.write_text(path.read_text(encoding="utf-8").replace("결정 · 2026-11-20 · 하나", line[2:]), encoding="utf-8")
+        self.assertIn(line[2:], self.cli("pending", "--roadmap", RM, "--epic", "E1")[1])   # 양성 대조
+        rc, out = self.cli("flush", "--roadmap", RM, "--session", SID, "--epic", "E1", "--spec", str(design))
+        self.assertEqual((rc, intent.read_bytes()), (2, before), out)
+        self.assertIn("defer-answer", out)
+        self.assertIn(line[2:], self.cli("pending", "--roadmap", RM, "--epic", "E1")[1])   # 쌓인 줄은 그대로 남는다
+
     def test_flush_refuses_a_line_outside_the_kinds_and_keeps_pending(self):
         intent, design = team_tree(self)
         self.pend("- 결정 · 2026-11-20 · 하나", "메모 한 줄")

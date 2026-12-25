@@ -32,9 +32,11 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
                                                        0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 확인 못 함
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
                                                        0 모두 지남 · 1 그 밖 · 2 사용법 · 3 읽지 못함
-  defer-answer --spec <설계문서> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글   미룸 답 줄
-  handoff-confirm --spec <받는 쪽 설계문서> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
-                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함(옛 형식에만 쓴다)
+  defer-answer --spec <설계문서 | 산출물> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글 [--roadmap R]
+                                                       미룸 답 줄. --roadmap 은 새 형식에서 과제 폴더 밖 산출물일 때 준다
+  handoff-confirm --spec <받는 쪽 설계문서 | INTENT.md> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
+                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함.
+                                                       새 형식이면 그 과제 INTENT.md 의 결정 기록에 적는다
   finish-check --roadmap R                             0 남은 넘김 없음 · 1 남은 넘김이 있다 · 3 읽지 못함
   resource-dir --roadmap R [--session S] --kind tmp|relay|report --name 이름 [--epic E] [--purpose 용도]
                                                        자원 폴더를 만들고 경로 한 줄을 낸다. tmp 는 부를 때마다 새 폴더이고 `## 자원` 에
@@ -740,7 +742,7 @@ def _gate_on(root) -> bool:
 
 def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -> tuple:
     """(새 글, 더한 줄 수) — 결정 기록에 줄들을 차례로 더한 글. 못 받는 줄이면 Fail(2), 결정 기록 칸을 못 읽으면 Fail(3)
-    — 둘 다 아무것도 쓰지 않는다. 같은 줄이 이미 있으면 더하지 않는다(team_files.append_decision).
+    — 둘 다 아무것도 쓰지 않는다. 미룸 답 줄도 Fail(2) 다(_refuse_answer). 같은 줄이 이미 있으면 더하지 않는다(team_files.append_decision).
     사람 줄 종류가 하나라도 있고 human_gate 가 켜져 있으면 Fail(2) — 사람 줄은 record --human(human_ok)만 적는다(AC3)."""
     if not human_ok:
         kinds = []
@@ -750,6 +752,8 @@ def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -
                 kinds.append(kind)
         if kinds and _gate_on(root):
             raise Fail(2, HUMAN_BY_ARGS % " · ".join(kinds))
+    for line in lines:
+        _refuse_answer(line)
     text = _read(intent)
     added = 0
     for line in lines:
@@ -3026,7 +3030,7 @@ COMMANDS = {
     "defer-answer": (c_defer_answer, lambda p: (_deferred(p), p.add_argument("--to", required=True,
                                                                              choices=(RECEIVER_DROP, RECEIVER_NEW)),
                                                 p.add_argument("--bundle"), p.add_argument("--date", required=True),
-                                                p.add_argument("--choice", required=True))),
+                                                p.add_argument("--choice", required=True), p.add_argument("--roadmap"))),
     "handoff-confirm": (c_handoff_confirm, lambda p: (_deferred(p), p.add_argument("--giver-spec", required=True),
                                                       p.add_argument("--basis", required=True))),
     "finish-check": (c_finish_check, lambda p: p.add_argument("--roadmap", required=True)),

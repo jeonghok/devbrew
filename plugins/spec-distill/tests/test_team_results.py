@@ -272,6 +272,12 @@ class Decisions(unittest.TestCase):
         self.assertEqual(F.decision_lines(two), ["- spec 승인 · 2026-11-20 · 「이대로 승인 (권장)」", "- 결정 · 2026-11-21 · 막힘을 풀었다"])
         self.assertTrue(two.startswith(INTENT))   # 앞 바이트 그대로
 
+    def test_again_appends_a_line_that_is_already_there(self):
+        first, second = "- 결정 · 2026-11-20 · 가", "- 결정 · 2026-11-20 · 나"
+        two = F.append_decision(F.append_decision(INTENT, first), second)
+        self.assertEqual(F.append_decision(two, first), two)
+        self.assertEqual(F.decision_lines(F.append_decision(two, first, again=True)), [first, second, first])
+
     def test_dash_is_prepended_and_same_line_counts_once(self):
         with_dash = F.append_decision(INTENT, "- 결정 · 2026-11-20 · 글")
         for first, second in (("- 결정 · 2026-11-20 · 글", "결정 · 2026-11-20 · 글"), ("결정 · 2026-11-20 · 글", "- 결정 · 2026-11-20 · 글")):
@@ -287,12 +293,13 @@ class Decisions(unittest.TestCase):
         self.assertIsNotNone(F.decision_problem("- 흐름승인 · 2026-11-18 · 「설계 없이 진행」"))
 
     def test_kinds_and_shapes(self):
-        self.assertEqual(F.DECISION_KINDS, ("spec 승인", "병렬 답", "계획 검토", "결과 받음", "예약 밖 변경", "넘김 확인", "결정", "흐름 승인", "걸음 건너뜀"))
-        ok = ["- 넘김 확인 · R1 · 0a1b2c3d · 계획에 넣었다", "- 예약 밖 변경 · 2026-11-20 · README 한 줄",
+        self.assertEqual(F.DECISION_KINDS, ("spec 승인", "병렬 답", "계획 검토", "결과 받음", "예약 밖 변경", "넘김 확인", "결정", "흐름 승인", "걸음 건너뜀", "미룸 답"))
+        ok = ["- 미룸 답 · 2026-12-23 · 0a1b2c3d · 버림 · 「버린다」", "- 미룸 답 · 2026-12-23 · 0a1b2c3d · 새 에픽 정리 · 「새 에픽으로」",
+              "- 넘김 확인 · R1 · 0a1b2c3d · 계획에 넣었다", "- 예약 밖 변경 · 2026-11-20 · README 한 줄",
               "- 결과 받음 · 2026-11-20 · 「implement-plan-1-2.md · %s · 결과 대조: 통과 — …」" % H]
         for line in ok:
             self.assertIsNone(F.decision_problem(line), line)
-        bad = ["- 메모 · 2026-11-20 · 글", "- 결정 · 11/20 · 글", "- 결정 · 2026-02-30 · 글", "- 결정 · 2026-11-20 · ", "- 결정",
+        bad = ["- 미룸 답 · 2026-12-23 · 버림 · 「버린다」", "- 미룸 답 · 2026-12-23 · 0a1b2c3d · 새 에픽 · 「새 에픽으로」", "- 메모 · 2026-11-20 · 글", "- 결정 · 11/20 · 글", "- 결정 · 2026-02-30 · 글", "- 결정 · 2026-11-20 · ", "- 결정",
                "- 넘김 확인 · 2026-11-20 · 글", "- 결과 받음 · 2026-11-20 · implement-1.md · %s · 글" % H,
                "- 결과 받음 · 2026-11-20 · 「BLOCKED.md · %s · 글」" % H, "- 결과 받음 · 2026-11-20 · 「implement-1.md · abc1234 · 글」"]
         self.assertTrue(F.decision_problem("결정 · 2026-11-20 · 대시 없음"))   # 줄 그대로는 대시가 있어야 한다(덧붙일 때만 대시를 붙여 준다)

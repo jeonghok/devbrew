@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deferral  # noqa: E402
 import roadmap_model as M  # noqa: E402
+import team_files as TF  # noqa: E402
 import test_conductor_ledger as TCL  # noqa: E402 — 임시 레포(Repo)와 team 과제 폴더(team_tree)
 
 
@@ -83,14 +84,21 @@ class Verdict(unittest.TestCase):
                  ("형식 깨짐", dict(handoffs=[], format_errors=["머리 없음"]), "머리 없음"),
                  ("셀 수 없음 + 열림", dict(handoffs=[row("열림"), row("셀 수 없음")]), "셀 수 없음"),
                  ("단계를 못 센 에픽", dict(handoffs=[], blocks=[block(stage="알 수 없음", reason="ref 를 읽지 못했다")]),
-                  "ref 를 읽지 못했다"),
-                 ("새 형식", dict(handoffs=[], layout="team"), "아직 지원하지 않는다"))
+                  "ref 를 읽지 못했다"))
         for name, rep, why in cases:
             with self.subTest(name):
                 rc, lines = verdict(**rep)
                 self.assertEqual(rc, 3)
                 self.assertTrue(lines[0].startswith("finish-check: UNKNOWN "), lines)
                 self.assertIn(why, lines[0])
+
+    def test_team_report_is_judged_by_its_rows(self):   # 새 형식의 보고도 남은 넘김 · 셀 수 없는 단계로만 가른다
+        for name, want, rows, blocks in (("남은 넘김 없음", 0, [row("확인됨"), row("버림", recv="버림")], []),
+                                         ("남은 넘김", 1, [row("열림")], []),
+                                         ("단계를 못 센 에픽", 3, [row("열림")], [block(stage="알 수 없음", reason="ref 를 읽지 못했다")])):
+            with self.subTest(name):
+                self.assertEqual(verdict(rows, layout="team", blocks=blocks), verdict(rows, blocks=blocks))
+                self.assertEqual(verdict(rows, layout="team", blocks=blocks)[0], want)
 
     def test_merged_epic_without_its_documents_is_unknown(self):   # 못 찾은 문서의 미룸 표에 무엇이 있었는지 모른다
         gone, kept = "docs/gone.md", "docs/kept.md"
@@ -187,6 +195,27 @@ class Docs(TCL.Repo):
         return self.cli("defer-answer", "--spec", str(spec or self.spec), "--giver", giver, "--item", item, "--to", to,
                         "--date", date, "--choice", choice, *more)
 
+    def team(self):
+        """team 과제 E1 · E2 의 (INTENT.md, design.md) 넷 — 두 design.md 의 글은 SPEC 이다."""
+        intent, design = TCL.team_tree(self)
+        job = intent.parent.parent / "E2"
+        job.mkdir()
+        other = job / intent.name
+        other.write_text(intent.read_text(encoding="utf-8").replace("job: E1", "job: E2"), encoding="utf-8")
+        for path in (design, job / design.name):
+            path.write_text(SPEC, encoding="utf-8")
+        return intent, design, other, job / design.name
+
+    def key(self, path, item, giver="E1"):
+        return M.handoff_key(giver, path.relative_to(self.w).as_posix(), item)
+
+    def decisions(self, intent):
+        return TF.decision_lines(intent.read_text(encoding="utf-8"))
+
+    def files(self):
+        """작업 폴더의 파일마다 바이트 — 남은 임시 파일도 보인다."""
+        return {str(p.relative_to(self.w)): p.read_bytes() for p in self.w.rglob("*") if p.is_file() and ".git" not in p.parts}
+
     def refused(self, want, got, path=None, text=SPEC):
         """그 종료 코드로 멈췄고 문서가 그대로다. 낸 글을 돌려준다."""
         self.assertEqual(got[0], want, got[1])
@@ -249,10 +278,67 @@ class DeferAnswer(Docs):
         self.spec.write_text(broken, encoding="utf-8")
         self.refused(3, self.answer(), text=broken)
 
-    def test_team_job_folder_is_refused(self):
-        _intent, design = TCL.team_tree(self)
-        design.write_text(SPEC, encoding="utf-8")
-        self.assertIn("옛 형식", self.refused(3, self.answer(spec=design), path=design))
+    def test_team_answer_goes_to_the_job_file(self):
+        intent, design, other, _ = self.team()
+        before = other.read_bytes()
+        for _again in range(2):   # 바로 이은 같은 답은 줄을 더하지 않는다
+            rc, out = self.answer(spec=design)
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(self.decisions(intent), ["- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」" % self.key(design, "항목 하나")])
+            self.assertIn(str(intent), out)
+        self.assertEqual((design.read_text(encoding="utf-8"), other.read_bytes()), (SPEC, before))
+
+    def test_team_answer_changed_back_is_read_as_the_last_one(self):
+        intent, design, _other, _ = self.team()
+        for to, more in (("버림", ()), ("새 에픽", ("--bundle", "정리")), ("버림", ())):
+            design.write_text(SPEC.replace("| 항목 하나 | 이유 | 버림 |", "| 항목 하나 | 이유 | %s |" % to), encoding="utf-8")
+            rc, out = self.answer(*more, to=to, spec=design)
+            self.assertEqual(rc, 0, out)
+        self.assertEqual(len(self.decisions(intent)), 3)
+        self.assertEqual(M.answers("\n".join(self.decisions(intent))),
+                         {self.key(design, "항목 하나"): ["버림", "새 에픽 정리", "버림"]})
+
+    def test_team_output_outside_the_job_folder(self):   # 과제 폴더 밖 산출물 — 로드맵이 형식을, --giver 가 과제를 말한다
+        intent, _design, other, _ = self.team()
+        roadmap = (intent.parent.parent.parent / "roadmap.md").relative_to(self.w).as_posix()
+        before = intent.read_bytes()
+        rc, out = self.answer("--roadmap", roadmap, giver="E2")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.decisions(other), ["- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」" % self.key(self.spec, "항목 하나", "E2")])
+        self.assertEqual((self.spec.read_text(encoding="utf-8"), intent.read_bytes()), (SPEC, before))
+
+    def test_old_roadmap_argument_keeps_the_record_in_the_design(self):
+        rc, out = self.answer("--roadmap", TCL.RM)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.spec.read_text(encoding="utf-8"), SPEC + DROP_LINE + "\n")
+
+    def test_team_refusals_write_nothing(self):
+        intent, design, other, _ = self.team()
+        roadmap = (intent.parent.parent.parent / "roadmap.md").relative_to(self.w).as_posix()
+        broken = other.read_text(encoding="utf-8").replace("## 결정 기록", "## 결정 기록 아님")
+        other.write_text(broken, encoding="utf-8")
+        before = self.files()
+        for name, want, got in (("준 과제와 문서의 과제가 다름", 2, lambda: self.answer(spec=design, giver="E2")),
+                                ("표에 없는 항목", 1, lambda: self.answer(spec=design, item="없는 일")),
+                                ("받는 곳 칸이 다름", 1, lambda: self.answer(spec=design, item="넘길 일")),
+                                ("결정 기록 칸을 못 읽음", 3, lambda: self.answer("--roadmap", roadmap, giver="E2")),
+                                ("그 과제의 INTENT.md 가 없음", 3, lambda: self.answer("--roadmap", roadmap, giver="E9")),
+                                ("로드맵이 없음", 3, lambda: self.answer("--roadmap", "plan/none/roadmap.md"))):
+            with self.subTest(name):
+                rc, out = got()
+                self.assertEqual(rc, want, out)
+                self.assertEqual(self.files(), before)
+
+    def test_team_failed_write_leaves_the_files(self):
+        from unittest import mock
+        _intent, design, _other, _ = self.team()
+        before = self.files()
+        with mock.patch.object(TCL.L.os, "replace", side_effect=OSError("흉내")):
+            try:
+                self.assertNotEqual(self.answer(spec=design)[0], 0)
+            except OSError:
+                pass
+        self.assertEqual(self.files(), before)
 
     def test_document_of_another_checkout_is_refused(self):   # 레포 상대경로가 달라 상태 계산이 찾을 수 없는 키가 된다
         TCL.sh(self.w, "add", "docs")
@@ -317,14 +403,26 @@ class HandoffConfirm(Docs):
         got = self.confirm(giver_spec=self.w / "wt/docs/s.md")
         self.assertIn("--root", self.refused(2, got, path=self.recv, text=self.RECEIVED))
 
+    def test_team_line_goes_to_the_receiving_job_file(self):
+        intent, design, other, other_design = self.team()
+        want = ["- 넘김 확인 · E1 · %s · tests/t.py" % self.key(design, "넘길 일")]
+        before = (intent.read_bytes(), design.read_bytes(), other_design.read_bytes())
+        for spec in (other, other_design):   # 그 과제 폴더의 어느 파일을 주어도 같은 자리다. 같은 줄은 한 번
+            rc, out = self.confirm(spec=spec, giver_spec=design)
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(self.decisions(other), want)
+        self.assertEqual((intent.read_bytes(), design.read_bytes(), other_design.read_bytes()), before)
+
     def test_refused(self):
-        _intent, design = TCL.team_tree(self)
+        intent, design = TCL.team_tree(self)
         design.write_text(SPEC, encoding="utf-8")
         for want, got in ((1, self.confirm(item="넘길 일.")), (2, self.confirm(basis="")), (2, self.confirm(basis="가\n나")),
                           (2, self.confirm(giver="에픽 하나")),
                           (3, self.confirm(giver_spec=self.w / "docs/none.md")), (3, self.confirm(giver_spec=design))):
             self.refused(want, got, path=self.recv, text=self.RECEIVED)
-        self.refused(3, self.confirm(spec=design), path=design)
+        rc, out = self.confirm(spec=design)   # 준 문서가 과제 폴더 밖이어도 받는 쪽이 과제 폴더 안이면 INTENT.md 에 적는다
+        self.assertEqual((rc, design.read_text(encoding="utf-8")), (0, SPEC), out)
+        self.assertEqual(self.decisions(intent), ["- 넘김 확인 · E1 · %s · tests/t.py" % self.key(self.spec, "넘길 일")])
 
 
 class FinishCheck(TCL.Repo):   # 넘김이 있는 로드맵으로 끝에서 끝을 도는 것은 test_roadmap_status.sh 다

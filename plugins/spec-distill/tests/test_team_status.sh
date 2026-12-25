@@ -981,4 +981,38 @@ assert_contains "$(notes E1)" "feature/tm-e1b 의 줄을 읽지 않았다 — �
 assert_contains "$( (cd "$W" && python3 "$RS" "$RM") 2>/dev/null)" "정보: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 상태 보기: 화면의 그 블록 알림 줄"
 T="$T0"   # repo_copy 가 옮긴 T 를 되돌린다 — EXIT trap 이 맨 바깥 임시 폴더를 지우게
 
+# ── 미룬 일을 끝까지 — 원장이 적은 줄을 상태 계산 · 구현 대조 · 끝내기 관문이 읽는다(AC10) — 새 레포 ──
+repo_copy "$T0/s8" new && ok "s8: 팀 레포를 세웠다(${TM})" || { no "s8: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; T="$T0"; finish; exit 1; }
+FC() { local rc; rc="$(led finish-check --roadmap "$RM")"; echo "${rc} · $(sed -n 's/^finish-check: \([A-Z]*\).*/\1/p' "$T/led.txt")"; }   # FC — <rc> · <첫 줄의 낱말>
+HS() { status "$T/s.json" > /dev/null; js "$T/s.json" "sorted((h['item'], h['state'], h['basis']) for h in r['handoffs'])"; }   # HS — 넘김마다 (항목, 상태, 근거)
+MISS="$(printf '## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|')"
+SURVEY8="docs/tv/survey8.md"
+sed "s|^- 산출물: .*|- 산출물: ${SURVEY8}|" "$W/$RM" > "$T/roadmap8" && cp "$T/roadmap8" "$W/$RM" && g add -- "$RM" && g commit -qm "E2 산출물을 과제 폴더 밖에" && push_main || fail_step "s8: 산출물 칸"
+g checkout -q -b feature/tm-e1 main && put "$TM/jobs/E1/design.md" "$(printf '%s\n| 버릴 일 | 이유 | 버림 |\n| 넘길 일 | 이유 | E3 |' "$DESIGN")" && g commit -qm "E1 설계" && push_br feature/tm-e1 || fail_step "s8: E1 설계"
+assert_eq "$(FC)" "1 · OPEN" "s8: 답 없는 버림과 열린 넘김 — finish-check 1"
+assert_eq "$(HS)" "[('넘길 일', '열림', 'E3 대기'), ('버릴 일', '받는 곳 없음', 'E1 INTENT.md 의 결정 기록에 이 항목의 버림 답 줄로 읽히는 줄이 없다')]" "s8: 답하기 전 상태"
+assert_eq "$(led defer-answer --spec "$W/$TM/jobs/E1/design.md" --giver E1 --item "버릴 일" --to 버림 --date 2026-12-23 --choice "버린다")" "0" "s8: defer-answer 가 적는다"
+g add -- "$TM/jobs/E1" && g commit -qm "E1 미룸 답" && push_br feature/tm-e1 || fail_step "s8: E1 미룸 답"
+assert_eq "$(HS)" "[('넘길 일', '열림', 'E3 대기'), ('버릴 일', '버림', 'E1 INTENT.md 의 결정 기록')]" "s8: 적은 답 줄을 상태 계산이 읽는다"
+# 과제 폴더 밖 산출물 — --roadmap 으로 적은 줄을 상태 계산과 구현 대조가 읽는다
+g checkout -q -b feature/tm-e2 main && put "$SURVEY8" "$(printf -- '---\nroadmap: %s\n---\n\n# 조사\n\n## Acceptance Criteria\n\n- AC1: 하나\n\n%s\n| 버릴 조사 | 이유 | 버림 |' "$RM" "$MISS")" && g commit -qm "E2 조사" && push_br feature/tm-e2 || fail_step "s8: E2 조사"
+printf 'AC1: 구현됨 — 하나\n' > "$T/one8.md"
+IMPL8() { (cd "$W" && python3 "$S/check_bundle_coverage.py" --impl "$SURVEY8" "$T/one8.md" --json) > "$T/i.json" 2>/dev/null; js "$T/i.json" "(r['status'], r['no_receiver'], r['receiver_unknown'])"; }
+assert_eq "$(IMPL8)" "(1, ['버릴 조사'], [])" "s8: 답하기 전 산출물의 버림은 받는 곳 없는 미룸"
+assert_eq "$(led defer-answer --roadmap "$RM" --spec "$W/$SURVEY8" --giver E2 --item "버릴 조사" --to 버림 --date 2026-12-23 --choice "버린다")" "0" "s8: 과제 폴더 밖 산출물의 defer-answer"
+assert_eq "$(g status --porcelain)" " M $TM/jobs/E2/INTENT.md" "s8: 산출물이 아니라 E2 의 INTENT.md 만 바뀐다"
+g add -- "$TM/jobs/E2" && g commit -qm "E2 미룸 답" && push_br feature/tm-e2 || fail_step "s8: E2 미룸 답"
+assert_eq "$(IMPL8)" "(0, [], [])" "s8: 적은 답 줄을 구현 대조가 읽는다"
+assert_contains "$(HS)" "('버릴 조사', '버림', 'E2 INTENT.md 의 결정 기록')" "s8: 과제 폴더 밖 산출물의 답 줄을 상태 계산이 읽는다"
+assert_eq "$(FC)" "1 · OPEN" "s8: 열린 넘김이 남아 finish-check 1"
+# 받는 과제의 확인 줄
+g checkout -q -b feature/tm-e3 main && g merge -q --no-edit feature/tm-e1 || fail_step "s8: E3 브랜치"
+assert_eq "$(led handoff-confirm --spec "$W/$TM/jobs/E3/INTENT.md" --giver E1 --giver-spec "$W/$TM/jobs/E1/design.md" --item "넘길 일" --basis "src/e3/a.txt")" "0" "s8: handoff-confirm 이 적는다"
+g add -- "$TM/jobs/E3" && g commit -qm "E3 넘김 확인" && push_br feature/tm-e3 || fail_step "s8: E3 넘김 확인"
+assert_contains "$(HS)" "('넘길 일', '확인됨', 'E3 INTENT.md 의 결정 기록')" "s8: 적은 확인 줄을 상태 계산이 읽는다"
+assert_eq "$(FC)" "0 · DONE" "s8: 남은 넘김이 없으면 finish-check 0"
+sub "$TM/jobs/E3/INTENT.md" "## 결정 기록" "## 결정 기록 아님" && g add -- "$TM/jobs/E3" && g commit -qm "E3 결정 기록 칸 깨짐" && push_br feature/tm-e3 || fail_step "s8: E3 결정 기록 칸 깨짐"
+assert_eq "$(FC)" "3 · UNKNOWN" "s8: 결정 기록을 읽지 못하면 finish-check 3"
+T="$T0"
+
 finish

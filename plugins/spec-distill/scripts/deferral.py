@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""deferral.py — 미룸 답 줄 · 넘김 확인 줄 · 끝내기 관문. 옛 형식 로드맵에만 쓴다.
+"""deferral.py — 미룸 답 줄 · 넘김 확인 줄 · 끝내기 관문.
+
+줄은 옛 형식 로드맵이면 설계문서의 `## 지휘 기록` 에, 새 형식(`layout: team`)이면 그 과제 INTENT.md 의 결정 기록에 적는다.
 
 `conductor_ledger.py` 의 `defer-answer` · `handoff-confirm` · `finish-check` 가 이 모듈을 부른다. 받는 `L` 은 그 원장
 모듈이다(문서 읽기 · 쓰기와 멈춤을 원장의 것으로 한다). 줄의 꼴과 키는 `roadmap_model` 이, 미룸 표 읽기는
@@ -12,19 +14,43 @@ import collections
 import os
 import sys
 from pathlib import Path
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_bundle_coverage import deferred_rows  # noqa: E402
 from conductor_state import confirm_line  # noqa: E402
 from roadmap_model import (BLOCK_ID_RE, RECEIVER_DROP, RECEIVER_NEW, RECORD_HEADING, SAME_TEXT, FormatError,  # noqa: E402
-                           answer_line, answers, confirmed_keys, field_list, handoff_key, section_lines)
-from team_layout import LAYOUT_TEAM  # noqa: E402
+                           answer_line, answers, confirmed_keys, field_list, frontmatter, handoff_key, section_lines)
+import team_files  # noqa: E402
+import team_layout  # noqa: E402
 
 
-def _old_layout(L, root, *paths) -> None:
-    for path in paths:
-        if L.team_intent(root, path) is not None:
-            raise L.Fail(3, "쓰지 않았다 — 새 형식(layout: team)의 과제 폴더 안 문서다. 이 명령은 옛 형식 로드맵에만 쓴다: %s" % path)
+def _answer_intent(L, root, spec: Path, giver: str, roadmap) -> Optional[Path]:
+    """답 줄을 적을 INTENT.md, 옛 형식처럼 문서의 `## 지휘 기록` 에 적으면 None. 과제 폴더 밖 산출물은 그 문서만으로 형식을 알 수
+    없어 roadmap 으로 가른다. 문서의 과제가 giver 가 아니면 Fail(2) — 상태 계산이 찾지 않는 키가 된다."""
+    intent = L.team_intent(root, spec)
+    if intent is not None:
+        if intent.parent.name != giver:
+            raise L.Fail(2, "쓰지 않았다 — --giver 는 %s 인데 --spec 은 과제 %s 의 폴더 안에 있다: %s" % (giver, intent.parent.name, spec))
+        return intent
+    if roadmap is None:
+        return None
+    if L._known_layout(frontmatter(L._read(Path(root) / roadmap)), roadmap) != team_layout.LAYOUT_TEAM:
+        return None
+    try:
+        team = team_layout.team_from_roadmap(L._roadmaps_dir(root), roadmap)
+    except ValueError as exc:
+        raise L.Fail(2, str(exc))
+    return Path(root) / team.intent(giver)
+
+
+def _confirm_intent(L, root, spec: Path, giver_spec: Path) -> Optional[Path]:
+    """확인 줄을 적을 INTENT.md, 옛 형식처럼 문서의 `## 지휘 기록` 에 적으면 None."""
+    intent = L.team_intent(root, spec)
+    if intent is None and L.team_intent(root, giver_spec) is not None:
+        raise L.Fail(3, "쓰지 않았다 — 준 쪽 문서는 새 형식(layout: team)의 과제 폴더 안인데 --spec 은 %s 의 과제 폴더 안이 아니라 적을 "
+                        "INTENT.md 를 찾지 못했다: %s" % (root, spec))
+    return intent
 
 
 def _giver_doc(L, root, path: Path) -> tuple:
@@ -50,15 +76,24 @@ def _receiver(L, path: Path, text: str, item: str) -> str:
     return hits[0]
 
 
-def _write(L, path: Path, line: str, same_kind) -> int:
-    """`## 지휘 기록` 에 한 줄. same_kind 가 고른 줄들의 마지막이 이미 이 줄이면 쓰지 않는다."""
-    text = L._read(path)
-    new = L.insert_record(text, line)
-    if [l for l in section_lines(text, RECORD_HEADING) or [] if same_kind(l)][-1:] == [line]:
-        print("이미 있어 쓰지 않았다 — %s: %s" % (path, line))
+def _write(L, path: Path, intent: Optional[Path], line: str, same_kind) -> int:
+    """intent 가 있으면 그 결정 기록에, 없으면 path 의 `## 지휘 기록` 에 한 줄. same_kind 가 고른 줄들의 마지막이 이미 이 줄이면
+    쓰지 않는다."""
+    text = L._read(intent or path)
+    if intent is None:
+        where, new = str(path), L.insert_record(text, line)
+        have = section_lines(text, RECORD_HEADING) or []
+    else:
+        where = "%s 의 결정 기록" % intent
+        try:
+            have, new = team_files.decision_lines(text), team_files.append_decision(text, line, again=True)
+        except FormatError as exc:
+            raise L.Fail(3, "쓰지 않았다 — 결정 기록에 더하지 못했다(%s): %s" % (intent, exc))
+    if [l for l in have if same_kind(l)][-1:] == [line]:
+        print("이미 있어 쓰지 않았다 — %s: %s" % (where, line))
         return 0
-    L.write_atomic(path, new)
-    print("적었다(커밋은 리더가) — %s: %s" % (path, line))
+    L.write_atomic(intent or path, new)
+    print("적었다(커밋은 리더가) — %s: %s" % (where, line))
     return 0
 
 
@@ -73,7 +108,7 @@ def _one_lines(L, a, *names) -> None:
 
 
 def answer(L, root, a) -> int:
-    """defer-answer — 사용자가 고른 답을 준 에픽 설계문서의 지휘 기록에 적는다."""
+    """defer-answer — 사용자가 고른 답을 준 에픽의 기록에 적는다."""
     _one_lines(L, a, "giver", "item", "bundle", "choice")
     _giver_id(L, a.giver)
     if not L._date_shape(a.date):
@@ -87,7 +122,7 @@ def answer(L, root, a) -> int:
     if a.bundle == RECEIVER_DROP:
         raise L.Fail(2, "묶음 이름으로 「%s」 을 쓰지 않는다" % RECEIVER_DROP)
     path = Path(a.spec)
-    _old_layout(L, root, path)
+    intent = _answer_intent(L, root, path, a.giver, a.roadmap)
     text, rel = _giver_doc(L, root, path)
     to = "%s %s" % (a.to, a.bundle) if a.bundle else a.to
     key = handoff_key(a.giver, rel, a.item)
@@ -98,21 +133,21 @@ def answer(L, root, a) -> int:
     cell = _receiver(L, path, text, a.item)
     if cell != a.to:
         raise L.Fail(1, "쓰지 않았다 — 받는 곳 칸이 「%s」 인데 --to 는 「%s」 이다: %s" % (cell, a.to, a.item))
-    return _write(L, path, line, lambda l: key in answers(l))   # 마지막 답이 읽히므로 앞의 같은 답은 세지 않는다
+    return _write(L, path, intent, line, lambda l: key in answers(l))   # 마지막 답이 읽히므로 앞의 같은 답은 세지 않는다
 
 
 def confirm(L, root, a) -> int:
-    """handoff-confirm — 넘겨받은 항목을 했다는 근거를 받는 에픽 설계문서의 지휘 기록에 적는다."""
+    """handoff-confirm — 넘겨받은 항목을 했다는 근거를 받는 에픽의 기록에 적는다."""
     _one_lines(L, a, "giver", "item", "basis")
     _giver_id(L, a.giver)
     path, giver_path = Path(a.spec), Path(a.giver_spec)
-    _old_layout(L, root, path, giver_path)
+    intent = _confirm_intent(L, root, path, giver_path)
     text, rel = _giver_doc(L, root, giver_path)
     line = confirm_line(a.giver, rel, a.item, a.basis)
     if (a.giver, handoff_key(a.giver, rel, a.item)) not in confirmed_keys(line):
         raise L.Fail(2, "넘김 확인 줄로 읽히지 않는다 — --basis 는 비지 않은 글이어야 한다: %s" % line)
     cell = _receiver(L, giver_path, text, a.item)
-    rc = _write(L, path, line, lambda l: l == line)
+    rc = _write(L, path, intent, line, lambda l: l == line)
     # 칸이 달라도 막지 않는다 — 이 사본의 칸이 기본 브랜치보다 낡았을 수 있고, 확인 줄의 키는 칸과 상관없다
     print("표의 받는 곳 칸: %s. --giver 가 이 표의 에픽인지, --spec 이 받는 에픽의 설계문서인지는 확인하지 않았다 — "
           "커밋한 뒤 상태 계산에서 이 행이 「확인됨」 인지 본다" % cell)
@@ -157,8 +192,7 @@ def _lost_documents(b: dict) -> list:
 
 def _unread(report: dict) -> list:
     """끝났는지 말할 수 없는 사유들."""
-    out = ["새 형식(layout: team) 로드맵은 아직 지원하지 않는다"] if report.get("layout") == LAYOUT_TEAM else []
-    out += list(report["unknown_reasons"]) + list(report["format_errors"])
+    out = list(report["unknown_reasons"]) + list(report["format_errors"])
     if report["handoffs"] is None and not out:
         out.append("상태 계산에 넘김 목록이 없다")
     # 단계를 세지 못한 에픽은 상태 계산이 그 미룸 표를 읽지 않는다 — 목록에 없다는 것이 넘김이 없다는 뜻이 아니다
