@@ -453,6 +453,10 @@ branch="$(P='^if \[ "\$blob_rc" -ne 0 \]' awk '!inb && $0 ~ ENVIRON["P"] {inb=1;
 { has "$G_BODY" '엔진 상태 디렉토리 없음' && has "$G_BODY" '엔진 init 거부'; } \
   && ok "게이트: polite stop 금지 목록에 두 예외 경로(상태 디렉토리 없음 · init 거부)" \
   || no "게이트: polite stop 금지 목록에서 예외 경로가 빠졌다"
+NO_TEXT="$(grep -F '**결과 글을 내지 못했으면**' <<<"$G_BODY")"
+{ grep -qF '`unavailable`' <<<"$NO_TEXT" && grep -qF 'Step B 로 돌아간다' <<<"$NO_TEXT"; } \
+  && ok "게이트: 결과 글을 내지 못했을 때의 목적지 — record 후 Step B" \
+  || no "게이트: 결과 글을 내지 못한 뒤 어디로 가는지 적혀 있지 않다"
 
 # ── 17. 웹 공시 — 러너가 보는 스위치 둘 ────────────────────────────────────────
 has "$W_PROC" 'DEVBREW_SPEC_DISTILL_DISABLE_WEB=1' \

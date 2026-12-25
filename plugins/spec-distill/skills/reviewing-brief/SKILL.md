@@ -702,7 +702,7 @@ python3 "$PR/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render 
 ```
 <!-- gate-text:end -->
 
-**결과 글을 내지 못했으면**(rc 가 0 도 3 도 아니다 — 원장이 없다 등) 절차서 8단계의 「멈춘다」 는 이 skill 에서 리뷰 질문을 더 하지 않는다는 뜻이다. 리뷰가 끝나지 않았다는 것과 그 사유를 사용자에게 그대로 알리고, record(`pipeline` / `all` / `unavailable`, reason = 그 사유)를 남긴 뒤 Step B 로 돌아간다. 이 펜스를 다시 돌리지 않고, 결과 글의 첫 줄과 전문 파일의 경로 대신 그 사유를 넘긴다.
+**결과 글을 내지 못했으면**(rc 가 0 도 3 도 아니다 — 원장이 없다 · 깨졌다 등. 「플러그인 루트 미해석」 이면 먼저 그 줄의 안내를 따른다) 절차서 8단계와 `ledger_corrupt` 의 「멈춘다」 는 이 skill 에서 리뷰 질문을 더 하지 않는다는 뜻이다. 리뷰가 끝나지 않았다는 것과 그 사유(원장이 깨졌으면 원장 경로와 복구 길 둘까지)를 사용자에게 그대로 알리고, record(`pipeline` / `all` / `unavailable`, reason = 그 사유)를 남긴 뒤 Step B 로 돌아간다. 이 펜스를 다시 돌리지 않고, 결과 글의 첫 줄과 전문 파일의 경로 대신 그 사유를 넘긴다.
 
 **라운드 게이트의 경고 줄.** 라운드 게이트 질문에도 brief 경고 원장의 짧은 줄(`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄)을 함께 싣는다. 그 줄이 있으면(경고가 있으면) 렌더 첫 줄의 「이상 없음」·「경고 없음」은 질문에 쓰지 않는다.
 
