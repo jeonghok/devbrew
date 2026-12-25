@@ -39,6 +39,7 @@ run_until_aborted() {
   local bindir="$1"; shift
   local to
   to="$(abort_trigger_bin)" || return 127
-  PATH="$bindir:$PATH" "$to" -s TERM 2 bash "$@" >/dev/null 2>&1
+  # 8초 — 러너는 codex 를 부르기 전에 discover-spec.sh 를 돌고, 그것은 브랜치의 커밋마다 git 을 부른다(커밋 83개에 2초쯤).
+  PATH="$bindir:$PATH" "$to" -s TERM 8 bash "$@" >/dev/null 2>&1
   return 0
 }

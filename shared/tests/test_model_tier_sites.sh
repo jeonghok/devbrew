@@ -451,11 +451,13 @@ assert_contains "$QGR" '사용자 설정 파일은 agent 도 고칠 수 있다 �
 
 note "── codex_profile 경고를 보이라는 지침 세 자리"
 GUIDE='러너 stderr 에 `codex_profile` 이 든 줄이 있으면 그 줄을 그대로 사용자에게 보인다 — 프로필이 안 먹거나 빠진 까닭이다.'
-for gf in plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md shared/docreview/references/reviewing-document.md; do
+for gf in plugins/quality-gates/skills/artifact-critique/SKILL.md shared/docreview/references/reviewing-document.md; do
   assert_contains "$(cat "$gf")" "$GUIDE" "$gf 에 codex_profile 줄을 보이라는 지침이 있다"
 done
+# 코드 리뷰는 codex_review.py 의 표준 오류를 모두 보인다(codex_profile 줄도 거기로 나온다)
+assert_contains "$(cat shared/codex/codex-review.md)" '표준 오류의 줄은 성공했을 때도 사용자에게 보인다' "codex-review.md 가 표준 오류를 보이라고 한다"
 # 양성 대조 — 그 문장만 뺀 사본에는 바늘이 없다(바늘이 그 문장에만 있다)
-grep -vF "$GUIDE" plugins/quality-gates/skills/quality-pipeline/SKILL.md > "$TMPD/no-guide.md"
+grep -vF "$GUIDE" plugins/quality-gates/skills/artifact-critique/SKILL.md > "$TMPD/no-guide.md"
 assert_not_contains "$(cat "$TMPD/no-guide.md")" '러너 stderr 에 `codex_profile` 이 든 줄' "대조: 문장을 뺀 사본에는 지침이 없다"
 
 finish

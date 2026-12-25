@@ -582,6 +582,7 @@ case_grammar_covers_state_file_format() {
   for name in result.md $listed; do
     for f in "${name//review-i1./review-i7.}" "${name//review-i1./review-i12.}"; do
       [ -e "$S/$f" ] && continue
+      mkdir -p "$(dirname "$S/$f")"
       : > "$S/$f"; expect=$((expect + 1))
     done
   done
@@ -879,6 +880,35 @@ case_other_session_worktree_degraded() {
   assert_eq "$(field self_state "$OUT")" 0 "8자 미만 세션 폴더: self_state: 0"
   assert_eq "$(field degraded "$OUT")" yes "8자 미만 세션 폴더: degraded: yes"
   assert_line "$ROOT/err" "$(stale_line "$R" worktrees/qg-base-sessAAAA)" "8자 미만 세션 폴더: 이 세션 트리도 이유 줄로 알린다"
+}
+
+# codex 복사본과 원문 파일 — 이 세션 것은 건너뛰고, 다른 세션의 복사본은 알리고, codex/ 의 다른 이름은 리뷰한다.
+case_codex_copy_and_files() {
+  echo "[codex 복사본 · 원문 파일]"
+  mkfix
+  local S="$R/.claude/quality-gates/sessAAAA0000" n
+  mkdir -p "$S/codex" "$R/.claude/worktrees"
+  for n in run-0a1b2c3d.json raw-0a1b2c3d.md findings.yaml prompt.md; do echo x > "$S/codex/$n"; done
+  git -C "$R" worktree add -q --detach "$R/.claude/worktrees/qg-codex-sessAAAA-0a1b2c3d" "$C0" \
+    || no "이 세션의 codex 복사본을 만들지 못했다"
+  echo 'new = 1' > "$R/new.py"
+  rdd "$S" --mode session
+  assert_eq "$RC:$(field degraded "$OUT")" "0:no" "이 세션 것만 있으면 rc 0 · degraded: no"
+  assert_eq "$(cat "$S/review-i1.names")" "new.py" "names 에는 사용자의 변경만 있다"
+  assert_eq "$(LC_ALL=C sort "$S/review-i1.self-state")" ".claude/quality-gates/sessAAAA0000/codex/findings.yaml
+.claude/quality-gates/sessAAAA0000/codex/prompt.md
+.claude/quality-gates/sessAAAA0000/codex/raw-0a1b2c3d.md
+.claude/quality-gates/sessAAAA0000/codex/run-0a1b2c3d.json
+.claude/worktrees/qg-codex-sessAAAA-0a1b2c3d/" "self_state 에 원문 파일 넷과 복사본이 든다"
+  rm -rf -- "$S"/review-i1.*
+  echo 'evil = 1' > "$S/codex/evil.py"
+  git -C "$R" worktree add -q --detach "$R/.claude/worktrees/qg-codex-zzzzzzzz-0a1b2c3d" "$C0" \
+    || no "다른 세션의 codex 복사본을 만들지 못했다"
+  rdd "$S" --mode session
+  assert_eq "$RC:$(field degraded "$OUT")" "0:yes" "다른 세션의 복사본이 있으면 degraded: yes"
+  assert_line "$ROOT/err" "$(stale_line "$R" worktrees/qg-codex-zzzzzzzz-0a1b2c3d)" "다른 세션의 복사본 이름을 알린다"
+  assert_file_grep "$S/review-i1.diff" '^\+\+\+ b/\.claude/quality-gates/sessAAAA0000/codex/evil\.py$' "codex/ 의 다른 이름은 리뷰한다"
+  assert_eq "$(field self_state "$OUT")" 5 "self_state 는 그대로 5"
 }
 
 # 새 자리의 사용자 worktree(feat-x)는 지금처럼 중첩 레포로 알린다 — 새로 빠지지 않는다.
@@ -2246,6 +2276,7 @@ case_excluded_prefix_not_swallowed
 case_name_reconcile_catches_missing
 case_all_excluded_no_pathspec
 case_other_session_worktree_degraded
+case_codex_copy_and_files
 case_user_worktree_still_disclosed
 case_branch_holding_same_name_worktree
 case_branch_holding_other_session_name_worktree

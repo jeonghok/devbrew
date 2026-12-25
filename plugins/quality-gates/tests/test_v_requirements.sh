@@ -53,17 +53,16 @@ case_v5_security_absent_is_not_certified() {
 }
 
 case_v6_codex_output_cleared_and_degrade_disclosed() {
-  local out="$T/v6.yaml"; printf 'findings: []\nmeta:\n  codex_failed: false\n' > "$out"; chmod 444 "$out"
-  mkdir -p "$T/v6ro"; chmod 555 "$T/v6ro"
-  bash "$S/run_codex_reviewer.sh" /dev/null "$PLUGIN_ROOT" "$T/v6ro/out.yaml" >/dev/null 2>&1
-  assert_eq "$?" "3" "V6 — 산출물을 못 쓰면 exit 3 (호출자가 지운다)"
-  chmod 755 "$T/v6ro"
-  assert_grep "$(flat '#### codex 결과 판정 (러너가 돌고 난 뒤)')" \
-    'degrade 다 — `findings: \[\]` 만 보고 clean 으로 읽지 않는다 \(`indeterminate ≠ clean`\)' \
-    "V6 — codex_failed 키 부재는 degrade"
-  assert_grep "$(flat '### Step 3 — reviewers')" \
-    '`rc == 3`, delete the output file before reading anything from it \(`rm -f <output_path>`\)' \
-    "V6 — 러너 rc 3 이면 산출물을 지운다(앞 실행 출력을 재사용하지 않는다)"
+  # 앞 실행의 성공 표시가 남아 있어도, 이번에 띄우지 못하면 실패 표시로 바뀐다. 끄는 스위치를 켜서 창을 띄우기 전에 끝낸다.
+  local rd="$T/v6/codex"; mkdir -p "$rd"
+  printf 'findings: []\nmeta:\n  codex_failed: false\n' > "$rd/findings.yaml"
+  DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 python3 -I -X utf8 "$S/codex_review.py" start --commit HEAD --prompt "$T/v6/no-prompt.md" \
+    --run-dir "$rd" --out "$rd/findings.yaml" --session v6session >/dev/null 2>&1
+  assert_not_grep "$(cat "$rd/findings.yaml" 2>/dev/null)" 'codex_failed: false' "V6 — 앞 실행의 성공 표시가 남지 않는다"
+  assert_grep "$(cat "$rd/findings.yaml" 2>/dev/null)" 'codex_failed: true' "V6 — 띄우지 못하면 실패로 적힌다"
+  assert_grep "$(flat '#### codex 결과 판정')" \
+    '그 키가 없거나 읽을 수 없으면 실패다 — `findings: \[\]` 만 보고 clean 으로 읽지 않는다' \
+    "V6 — codex_failed 키 부재는 실패"
 }
 
 case_v7_scope_count_is_independent() {

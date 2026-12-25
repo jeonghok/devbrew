@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# qg-worktree.sh — 차등 테스트 두 축(기준선 · HEAD)의 일회용 git worktree.
+# qg-worktree.sh — 차등 테스트 두 축(기준선 · HEAD)과 codex 리뷰의 일회용 git worktree.
 #
 # Subcommands:
 #   memo-init <project-dir>      -> 리포 밖 실행 안 메모 디렉토리의 절대 경로 (표지 .qg-memo). 리포 안이면 exit 2
 #   memo-drop <memo-dir>         -> 표지가 있는 메모만 지운다. 없는 경로는 exit 0, 표지 없으면 exit 2
-#   remove <abs-path>            -> 자기 사본(<top>/.claude/worktrees/qg-(base|head)-<sid8>)만
+#   remove <abs-path>            -> 자기 사본(<top>/.claude/worktrees/ 의 qg-(base|head)-<sid8> · qg-codex-<sid8>-<실행 id>)만
 #                                   best-effort 로 지운다. 브랜치를 쥔 worktree · 링크 대상은 건드리지 않는다
 #   own-paths <session-id>       -> 이 세션의 등록된 사본의 레포 기준 상대 경로 한 줄씩 (없으면 빈 출력)
 #   create-baseline <merge-base-sha> <session-id>
@@ -22,10 +22,23 @@
 #                                   given commit == its end (no re-derivation from refs).
 #                                   Every way the sha is not a declared free variable
 #                                   (§6.4.1). No sandbox required.
+#   create-codex <commit> <session-id> <run-id> [--link <레포 기준 경로>]...
+#                                -> codex 가 고쳐 봐도 되는 복사본의 절대 경로. run-id 는 소문자 16진수 8자.
+#                                   받은 커밋을 작업 폴더와 견주지 않고, sparse checkout 이어도 모두 담는다. git 훅은
+#                                   돌리지 않는다. .codex · .agents 와 아직 커밋하지 않은 .env · .env.* 는 빼고,
+#                                   무시되는 의존성 폴더와 --link 경로는 링크로 잇는다
 
 set -u
 
 die() { echo "qg-worktree: $*" >&2; exit 2; }
+
+# 복사본에 하는 git 은 이것으로 부른다. `git -C` 는 부른 쪽이 내보낸 GIT_DIR · GIT_WORK_TREE · GIT_INDEX_FILE 을 이기지
+# 못해, 그대로 부르면 사용자의 레포에 닿는다(dotfiles 레포 · git 의 `!` 별칭과 훅). 원래 레포에 하는 git 은 그 변수를 그대로 쓴다.
+without_repo_env() (   # <명령...>
+  vars=$(git rev-parse --local-env-vars) && [[ -n "$vars" ]] || die "git 의 환경 변수 이름을 묻지 못했다"
+  unset $vars
+  "$@"
+)
 
 # 경로의 물리 경로 — 마지막 성분은 풀지 않는다(링크는 링크로 남는다). 부모가 없으면 받은 그대로.
 phys_path() {   # <path>
@@ -87,9 +100,9 @@ sid_short_of() {   # <session-id>
 # 경고에는 표준 오류의 마지막 빈 줄 아닌 줄을 싣는다 — traceback · argparse 오류는 사유가 끝 줄에 있다.
 ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이름>]
   local verb="$1" wt="$2" extra="${3:-}" err top
-  local -a args
+  local -a args run=(python3 -I -X utf8 "$(dirname "${BASH_SOURCE[0]}")/workspace.py")
   if [[ "$verb" == own ]]; then
-    args=(own --worktree "$wt" --purpose "$extra")
+    args=(own --worktree "$wt" --purpose "$extra"); run=(without_repo_env "${run[@]}")
   else
     top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""   # 지운 뒤에도 레포를 찾게 레포를 준다
     if [[ -n "$extra" && -n "$top" ]]; then
@@ -99,7 +112,7 @@ ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이�
       [[ -n "$top" ]] && args+=(--repo "$top")
     fi
   fi
-  err=$(python3 -I -X utf8 "$(dirname "${BASH_SOURCE[0]}")/workspace.py" "${args[@]}" 2>&1 >/dev/null) \
+  err=$("${run[@]}" "${args[@]}" 2>&1 >/dev/null) \
     || echo "qg-worktree: 주인 기록을 $([[ "$verb" == own ]] && echo 남기지 || echo 지우지) 못했다 — 계속한다: $(printf '%s\n' "$err" | sed '/^[[:space:]]*$/d' | tail -1)" >&2
   return 0
 }
@@ -109,7 +122,7 @@ ws_record() {   # own <worktree> <purpose 글> | disown <worktree> [<관리 이�
 ws_admin_name() {   # <worktree>
   local want out gd cm top
   want=$(cd "$1" 2>/dev/null && pwd -P) || return 1
-  out=$(git -C "$want" rev-parse --path-format=absolute --git-dir --git-common-dir --show-toplevel 2>/dev/null) \
+  out=$(without_repo_env git -C "$want" rev-parse --path-format=absolute --git-dir --git-common-dir --show-toplevel 2>/dev/null) \
     || return 1
   { IFS= read -r gd; IFS= read -r cm; IFS= read -r top; } <<<"$out"
   gd=$(cd "$gd" 2>/dev/null && pwd -P) || return 1
@@ -119,7 +132,19 @@ ws_admin_name() {   # <worktree>
   basename "$gd"
 }
 
-# 앞 실행이 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
+# 폴더가 없어진 사본의 등록과 주인 기록을 지운다. 등록이 없으면 할 일이 없다. `git worktree prune` 은 쓰지 않는다 — 잠시
+# 보이지 않는(외장 디스크) 다른 worktree 의 등록과 index 까지 지운다.
+drop_registration() {   # <path>
+  local rc=0 err
+  wt_registered_branch "$1" >/dev/null || rc=$?
+  [[ "$rc" -ne 1 ]] || return 0
+  [[ "$rc" -eq 0 ]] || die "등록된 worktree 목록을 읽지 못해 등록이 남았는지 모른다: $1 — $(git worktree list --porcelain 2>&1 >/dev/null | tail -1)"
+  holds_branch "$1" && die "자기 이름의 등록이 브랜치를 쥐고 있다(폴더는 없다) — 지우지 않는다: $1"
+  ws_record disown "$1"   # 등록이 있어야 관리 이름을 찾는다
+  err=$(git worktree remove --force --force "$1" 2>&1 >/dev/null) || die "worktree 등록을 지우지 못했다: $1 — $(printf '%s\n' "$err" | tail -1)"
+}
+
+# 앞 실행이나 실패한 만들기가 남긴 같은 이름의 사본을 치운다. 부모 폴더가 아예 없으면 할 일이 없다. 부모를 끝까지 풀었을 때
 # 기대한 자리가 아니면(링크로 리포 안 다른 곳 · 밖을 가리킨다) 지우지 않고 멈춘다.
 # 링크는 링크만 지운다 · 브랜치를 쥔 등록된 worktree 는 지우지 않고 멈춘다 · 그 밖은 지운다.
 clear_stale_copy() {   # <path> <expected-parent>
@@ -131,31 +156,45 @@ clear_stale_copy() {   # <path> <expected-parent>
     has_exact_entry "$real_parent" "$(basename "$wt")" \
       || die "이름이 대소문자만 다른 항목이다 — 지우지 않는다: $wt"
   fi
-  git worktree prune >/dev/null 2>&1 || true
   if [[ -L "$wt" ]]; then
     rm -f -- "$wt" || die "앞 실행이 남긴 링크를 지우지 못했다: $wt"
   elif [[ -e "$wt" ]]; then
     holds_branch "$wt" && die "자기 이름의 사본이 브랜치를 쥐고 있다 — 지우지 않는다: $wt"
     name=$(ws_admin_name "$wt") || name=""
     git worktree remove --force --force "$wt" >/dev/null 2>&1 || rm -rf -- "$wt" \
-      || die "앞 실행이 남긴 트리를 지우지 못했다: $wt"
+      || die "일회용 트리를 지우지 못했다: $wt"
     ws_record disown "$wt" "$name"
   fi
-  git worktree prune >/dev/null 2>&1 || true
+  drop_registration "$wt"
 }
 
-# 주어진 커밋에 detached 된 일회용 워크트리를 `<top>/.claude/worktrees/qg-<prefix>-<sid8>` 에 만든다.
+# `git worktree add` — codex 용 복사본은 훅 없이, sparse checkout 이어도 모두 담는다. 훅이 만든 추적되지 않는 .env 는
+# 빼지도 막지도 못하고, sparse 면 커밋에 있는 파일이 빠진다. 설정 파일은 바꾸지 않고 이 명령들에만 준다.
+# 설정에 적은 훅(`hook.<이름>.command`)은 core.hooksPath 를 따르지 않아, post-checkout 을 부르지 않는 reset 으로 채운다.
+add_worktree() {   # <path> <sha> <prefix>
+  if [[ "$3" != codex ]]; then env -u GIT_INDEX_FILE git worktree add --detach "$1" "$2"; return; fi   # 켜져 있으면 사용자의 index 에 쓴다
+  local -a plain=(-c core.hooksPath=/dev/null -c core.sparseCheckout=false)
+  local top
+  git "${plain[@]}" worktree add --detach --no-checkout "$1" "$2" || return 1
+  # 복사본은 사용자의 레포 안에 있어, .git 파일이 없으면 git 이 그 레포로 푼다. 되돌리기 전에 복사본을 가리키는지 본다
+  top=$(without_repo_env git -C "$1" rev-parse --show-toplevel) || return 1
+  [[ "$top" -ef "$1" ]] || { echo "git 이 복사본이 아니라 다른 폴더를 가리킨다: $top" >&2; return 1; }
+  without_repo_env git -C "$1" "${plain[@]}" reset --hard --no-recurse-submodules
+}
+
+# 주어진 커밋에 detached 된 일회용 워크트리를 `<top>/.claude/worktrees/qg-<prefix>-<sid8>[-<실행 id>]` 에 만든다.
 # 그 폴더는 사용자 · 리더의 worktree 와 함께 쓰므로 자기 이름 꼴만 다룬다.
-# 두 소비자가 공유한다: `create-baseline`(기준선 축 = merge_base, 선언 경로는 경계) 과
+# 세 소비자가 공유한다: `create-baseline`(기준선 축 = merge_base, 선언 경로는 경계) 과
 # `create-head`(HEAD 축 = seal-worktree.sh 가 봉인한 커밋, 선언 경로(`--topic`)는
-# topic-head.sh 가 합친 커밋).
+# topic-head.sh 가 합친 커밋), `create-codex`(codex 가 일할 복사본 = 부른 쪽이 준 커밋).
+# `create-codex` 는 실행 id 를 넷째 인자로 줘 이름 끝에 붙인다 — 다른 실행의 복사본을 지우지 않는다.
 #
-# **working-tree 오버레이를 하지 않는다** — 두 축 모두 커밋
-# 상태 그대로여야 차등의 의미가 산다. 기준선이 HEAD 의 미커밋 변경을 물면 차등이
+# **working-tree 오버레이를 하지 않는다** — 차등의 두 축은 커밋
+# 상태 그대로여야 의미가 산다. 기준선이 HEAD 의 미커밋 변경을 물면 차등이
 # 사라진다.
-make_detached_worktree() {   # <sha> <session-id> <prefix> → 워크트리 절대경로 emit
-  local sha="$1" sid="$2" prefix="$3"
-  local sid_short main_root parent wt p_anc
+make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워크트리 절대경로 emit
+  local sha="$1" sid="$2" prefix="$3" run="${4:-}"
+  local sid_short main_root parent wt p_anc err
   git rev-parse --verify --quiet "$sha^{commit}" >/dev/null 2>&1 \
     || die "not a commit: $sha"
   sid_short=$(sid_short_of "$sid") || exit 2
@@ -175,15 +214,169 @@ make_detached_worktree() {   # <sha> <session-id> <prefix> → 워크트리 절�
   parent=$(cd "$parent" && pwd -P) || die "cd failed: $parent"
   [[ "$parent" == "$main_root/.claude/worktrees" ]] \
     || die "일회용 트리 자리가 기대한 곳이 아니다(링크?) — 만들지 않는다: $parent"
-  wt="$parent/qg-${prefix}-${sid_short}"
+  wt="$parent/qg-${prefix}-${sid_short}${run:+-$run}"
 
   # 새 자리의 같은 이름은 일회용이다. 앞 실행이 남긴 것은 지우고 다시 만든다 —
   # 남겨 두면 그 세션은 다음 차등에서 트리를 못 만든다(R23).
   clear_stale_copy "$wt" "$parent"
-  git worktree add --detach "$wt" "$sha" >/dev/null 2>&1 \
-    || die "git worktree add failed (${prefix}: $wt)"
+  err=$(mktemp "${TMPDIR:-/tmp}/qg-worktree-err.XXXXXX") || die "임시 파일을 만들지 못했다"   # 파이프로 받으면, 훅이 남긴 배경 프로세스가 끝날 때까지 멈춘다
+  # 열자마자 이름을 지운다 — 부른 쪽이 제한 시간에 SIGKILL 로 끊으면 뒤의 지우는 줄도 trap 도 돌지 못한다
+  exec 8>"$err" 9<"$err" || { rm -f -- "$err"; die "임시 파일을 열지 못했다"; }
+  rm -f -- "$err"
+  if ! add_worktree "$wt" "$sha" "$prefix" >/dev/null 2>&8 8>&- 9<&-; then
+    # git 과 훅이 쓴 글이라 끝 한 줄만 따옴표로 묶어 옮긴다
+    echo "qg-worktree: git worktree add failed (${prefix}: $wt) — $(python3 -I -X utf8 -c '
+import sys
+lines = [l for l in sys.stdin.buffer.read().decode("utf-8", "replace").splitlines() if l.strip()]
+print(repr(lines[-1].strip()[:300] if lines else ""))' <&9)" >&2
+    # post-checkout 훅이 실패하면 git 은 실패를 내면서도 worktree 를 남긴다. 치우지 못하면 clear_stale_copy 가 알리고 끝낸다
+    clear_stale_copy "$wt" "$parent"
+    exit 2
+  fi
+  exec 8>&- 9<&-
   ws_record own "$wt" "qg-${prefix}"
   printf '%s\n' "$wt"
+}
+
+# codex 용 복사본에서 뺄 것을 빼고 이을 것을 잇는다. 실패하면 사유를 표준 오류로 내고 rc 0 이 아니다.
+#   뺀다 — 이름 한 마디가 .codex · .agents 인 경로와, 봉인이 담은 아직 커밋하지 않은 .env · .env.*(폴더면 그 안까지).
+#          봉인이 아닌 커밋(브랜치 · 범위 리뷰)에 든 것은 커밋한 것이라 남긴다.
+#          이름은 casefold 로 견준다(대소문자를 구분하지 않는 파일시스템은 `.Codex` 도 `.codex` 로 연다). index 에 skip-worktree 로
+#          표시하고 지워서 git 상태는 깨끗하고 `git show` 로는 읽힌다.
+#   잇는다 — git 이 무시하는 의존성 폴더와 --link 경로. 복사본에 이미 있는 자리는 건드리지 않는다.
+# 커밋이 폴더 자리에 링크를 심었을 수 있다 — 링크를 거치는 자리에서는 지우지도 만들지도 않는다.
+trim_and_link_codex_copy() {   # <레포 맨 위> <복사본> <커밋> [<--link 경로>...]
+  python3 -I -X utf8 - "$@" <<'PY'
+import os, shutil, subprocess, sys
+
+ROOT, COPY, COMMIT = sys.argv[1:4]
+ASKED = sys.argv[4:]
+DEPS = ("node_modules", ".venv", "venv", "vendor")
+
+
+def fail(msg):
+    print(f"qg-worktree: create-codex — {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def git(cwd, *args, stdin=b""):
+    env = {k: v for k, v in os.environ.items() if cwd != COPY or k not in REPO_VARS}   # 까닭은 without_repo_env 에
+    r = subprocess.run(["git", "-C", cwd, "-c", "core.hooksPath=/dev/null", *args], input=stdin, capture_output=True, env=env)
+    if r.returncode != 0:
+        fail(f"git {args[0]} 실패(rc={r.returncode}): {r.stderr.decode('utf-8', 'replace').strip()}")
+    return [os.fsdecode(p) for p in r.stdout.split(b"\0") if p]
+
+
+REPO_VARS = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True).stdout.split()
+if not REPO_VARS:
+    fail("git 의 환경 변수 이름을 묻지 못했다")
+
+
+def planted(path):
+    """.codex · .agents 마디까지의 앞부분. 없으면 None."""
+    parts = path.split("/")
+    for i, part in enumerate(parts):
+        if part.casefold() in (".codex", ".agents"):
+            return "/".join(parts[: i + 1])
+    return None
+
+
+def is_env(path):
+    return any(part == ".env" or part.startswith(".env.") for part in path.casefold().split("/"))
+
+
+def parent_is_plain(rel):
+    """복사본에서 rel 의 부모가 모두 진짜 폴더이거나 아직 없으면 참."""
+    cur = COPY
+    for part in rel.split("/")[:-1]:
+        cur = os.path.join(cur, part)
+        if os.path.lexists(cur) and (os.path.islink(cur) or not os.path.isdir(cur)):
+            return False
+    return True
+
+
+def sealed(commit):
+    """이 커밋에 담긴 봉인들의 (봉인, 부모). seal-worktree.sh 는 늘 이 메시지로 적고, combine-tips.sh 는 봉인을 부모로 품는다.
+    남이 같은 메시지로 적은 커밋이면 덜 담을 뿐이다."""
+    head, _, message = b"\0".join(map(os.fsencode, git(ROOT, "cat-file", "commit", commit))).partition(b"\n\n")
+    parents = [line[7:].decode() for line in head.split(b"\n") if line.startswith(b"parent ")]
+    if message == b"qg: sealed\n":
+        return [(commit, parent) for parent in parents[:1]]
+    return [found for p in parents for found in sealed(p)] if message.startswith(b"qg: combine step ") else []
+
+
+def uncommitted_env():
+    """봉인이 담은, 아직 커밋하지 않은 .env · .env.*. 봉인한 뒤에 작업 폴더에서 바뀌었을 수 있어 봉인과 지금 상태를 함께 본다."""
+    seals = sealed(COMMIT)
+    if not seals:
+        return set()
+    names = [p for seal, parent in seals for p in git(ROOT, "diff-tree", "-r", "-z", "--no-renames", "--name-only", "--diff-filter=A", parent, seal)]
+    # 꼴은 「XY 경로」 다. 추적하지 않으면 ??, 더하기만 하고 커밋하지 않았으면 한 칸이 A 다
+    status = git(ROOT, "--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all")
+    names += [s[3:] for s in status if s[:2] == "??" or "A" in s[:2]]
+    return {name for name in names if is_env(name)}
+
+
+def trim():
+    new_env = uncommitted_env()
+    drop = [p for p in git(COPY, "ls-files", "-z") if planted(p) or p in new_env]
+    if not drop:
+        return
+    git(COPY, "update-index", "--skip-worktree", "-z", "--stdin",
+        stdin=b"".join(os.fsencode(p) + b"\0" for p in drop))
+    for rel in sorted({planted(p) or p for p in drop}):
+        dst = os.path.join(COPY, rel)
+        if not parent_is_plain(rel) or not os.path.lexists(dst):
+            continue
+        if os.path.isdir(dst) and not os.path.islink(dst):
+            shutil.rmtree(dst)
+        else:
+            os.unlink(dst)
+        folder = os.path.dirname(rel)
+        while is_env(folder) and not os.listdir(os.path.join(COPY, folder)):   # 빼고 나서 빈 .env 폴더
+            os.rmdir(os.path.join(COPY, folder))
+            folder = os.path.dirname(folder)
+
+
+def link(rel):
+    """복사본에 이미 있는 자리면 잇지 않고 거짓을 낸다."""
+    dst = os.path.join(COPY, rel)
+    if os.path.lexists(dst):
+        return False
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    os.symlink(os.path.join(ROOT, rel), dst)
+    return True
+
+
+def asked_rel(path):
+    rel = os.path.normpath(path)
+    src = os.path.join(ROOT, rel)
+    if not os.path.lexists(src):
+        fail(f"--link 경로가 없다: {path}")
+    real_root = os.path.realpath(ROOT)
+    if os.path.isabs(rel) or rel.split("/")[0] in (".", "..") \
+            or not os.path.realpath(src).startswith(real_root + "/"):
+        fail(f"--link 가 레포 밖이거나 레포 맨 위다: {path}")
+    if planted(rel) or (is_env(rel) and not os.path.isdir(src)):
+        fail(f"--link 가 복사본에서 빼는 이름이다: {path}")
+    if not parent_is_plain(rel):
+        fail(f"--link 자리의 부모가 복사본에서 폴더가 아니다: {path}")
+    return rel
+
+
+try:
+    trim()
+    for asked in ASKED:
+        if not link(asked_rel(asked)):
+            print(f"qg-worktree: --link 를 잇지 않았다 — 복사본에 이미 있는 경로다: {asked}", file=sys.stderr)
+    for entry in git(ROOT, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"):
+        found = entry.rstrip("/")
+        if found.rsplit("/", 1)[-1] in DEPS and os.path.isdir(os.path.join(ROOT, found)) \
+                and not planted(found) and parent_is_plain(found):
+            link(found)
+except OSError as exc:
+    fail(f"복사본을 다듬지 못했다: {exc}")
+PY
 }
 
 case "${1:-}" in
@@ -249,10 +442,28 @@ case "${1:-}" in
 
     make_detached_worktree "$ch_sha" "$3" head
     ;;
+  create-codex)
+    cx_usage="usage: create-codex <commit> <session-id> <run-id> [--link <레포 기준 경로>]..."
+    [[ $# -ge 4 ]] || die "$cx_usage"
+    cx_sha="$2" cx_sid="$3" cx_run="$4" cx_links=()
+    [[ "$cx_run" =~ ^[0-9a-f]{8}$ ]] || die "bad run-id (소문자 16진수 8자): $cx_run"
+    shift 4
+    while [[ $# -gt 0 ]]; do
+      [[ "$1" == "--link" && -n "${2:-}" ]] || die "$cx_usage"
+      cx_links+=("$2"); shift 2
+    done
+    cx_wt=$(make_detached_worktree "$cx_sha" "$cx_sid" codex "$cx_run") || exit 2
+    cx_top="${cx_wt%/.claude/worktrees/*}"
+    if ! trim_and_link_codex_copy "$cx_top" "$cx_wt" "$cx_sha" ${cx_links[@]+"${cx_links[@]}"}; then
+      clear_stale_copy "$cx_wt" "$cx_top/.claude/worktrees"
+      die "codex 용 복사본을 만들지 못했다"
+    fi
+    printf '%s\n' "$cx_wt"
+    ;;
   remove)
     [[ $# -eq 2 ]] || die "usage: remove <abs-path>"
     target="$2"
-    # 받는 것: <repo>/.claude/worktrees/qg-(base|head)-<1~8자> 뿐.
+    # 받는 것: <repo>/.claude/worktrees/ 의 qg-(base|head)-<1~8자> · qg-codex-<1~8자>-<실행 id 8자> 뿐.
     # 그 폴더는 사용자 worktree 와 함께 쓴다 — 이름이 자기 꼴이 아니면 거부한다.
     repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
     # Canonicalize repo_root to resolve symlinks (macOS /var → /private/var)
@@ -272,7 +483,7 @@ case "${1:-}" in
     scope_ok=0
     case "$t_parent" in
       "$repo_root/.claude/worktrees")
-        [[ "$t_name" =~ ^qg-(base|head)-[A-Za-z0-9_-]{1,8}$ ]] && scope_ok=1 ;;
+        [[ "$t_name" =~ ^qg-((base|head)-[A-Za-z0-9_-]{1,8}|codex-[A-Za-z0-9_-]{1,8}-[0-9a-f]{8})$ ]] && scope_ok=1 ;;
     esac
     [[ "$scope_ok" -eq 1 ]] || die "refuse to remove outside namespace: $target"
     if [[ -L "$target_real" || -e "$target_real" ]]; then
@@ -281,15 +492,22 @@ case "${1:-}" in
     fi
     if [[ -L "$target_real" ]]; then
       rm -f -- "$target_real" || die "링크를 지우지 못했다: $target"   # 링크만 지운다 — 가리키는 곳은 건드리지 않는다
+    fi
+    if [[ ! -d "$target_real" ]]; then   # 이미 없어도 rc 0 이다
+      [[ -e "$target_real" ]] || drop_registration "$target_real"
       exit 0
     fi
-    [[ -d "$target_real" ]] || exit 0  # idempotent
     holds_branch "$target_real" && die "브랜치를 쥔 worktree 라 지우지 않는다: $target"
+    # 들어갈 수 없는 폴더는 git 도 아래의 find 도 열지 못한다. 위에서 자기 사본인 것을 본 진짜 폴더다
+    [[ ! -O "$target_real" ]] || chmod u+rwx "$target_real" 2>/dev/null
     t_admin=$(ws_admin_name "$target_real") || t_admin=""   # 지우기 전에 관리 이름을 잡아 둔다
+    # 테스트나 모듈 캐시가 남긴 읽기 전용 폴더는 그대로는 지워지지 않는다. find 는 링크를 따라가지 않으므로 이은 폴더는 건드리지 않는다
+    find "$target_real" -type d -user "$(id -u)" ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null
     git worktree remove --force --force "$target_real" 2>/dev/null \
       || rm -rf -- "$target_real" \
       || die "rm -rf fallback also failed: $target"  # fallback when git lost track
     ws_record disown "$target_real" "$t_admin"
+    drop_registration "$target_real"
     ;;
   own-paths)
     # 이 세션의 등록된 사본의 레포 기준 상대 경로를 한 줄씩 낸다(없으면 빈 출력). 봉인 · 리뷰 범위 · 지문이 쓴다.
@@ -297,10 +515,14 @@ case "${1:-}" in
     op_sid=$(sid_short_of "$2") || exit 2
     op_top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not a git repo"
     op_top=$(cd "$op_top" && pwd -P) || die "cd failed: $op_top"
-    for op_prefix in base head; do
-      op_rel=".claude/worktrees/qg-${op_prefix}-${op_sid}"
+    op_names=("qg-base-$op_sid" "qg-head-$op_sid")
+    for op_p in "$op_top/.claude/worktrees/qg-codex-$op_sid-"*; do   # codex 복사본은 실행마다 하나라 여럿일 수 있다
+      [[ "${op_p##*/}" =~ ^qg-codex-"$op_sid"-[0-9a-f]{8}$ ]] && op_names+=("${op_p##*/}")
+    done
+    for op_name in "${op_names[@]}"; do
+      op_rel=".claude/worktrees/$op_name"
       [[ -d "$op_top/$op_rel" && ! -L "$op_top/$op_rel" ]] || continue
-      has_exact_entry "$op_top/.claude/worktrees" "qg-${op_prefix}-${op_sid}" || continue   # 대소문자만 다른 사용자 worktree 는 자기 것이 아니다
+      has_exact_entry "$op_top/.claude/worktrees" "$op_name" || continue   # 대소문자만 다른 사용자 worktree 는 자기 것이 아니다
       op_br=$(wt_registered_branch "$op_top/$op_rel") || continue
       [[ "$op_br" == "-" ]] && printf '%s\n' "$op_rel"
     done

@@ -136,6 +136,12 @@ err=$(cd "$REPO" && PATH="$SHIM_DIR:$PATH" "$WT" create-baseline "$sha" "wtlist1
 assert_eq "$rc" "2" "등록된 worktree 목록을 읽지 못하면 만들기도 앞 사본을 지우지 않고 rc 2"
 assert_contains "$err" "등록된 worktree 목록을 읽지 못했다" "만들기가 목록을 읽지 못한 사유를 알린다"
 [ -f "$REPO/.claude/worktrees/qg-base-wtlist12/f" ] && ok "목록을 읽지 못했을 때 그 worktree 가 그대로다" || no "목록을 읽지 못했는데 worktree 를 지웠다"
+# 폴더가 없으면 등록이 남았는지 모른다 — 지웠다는 뜻의 rc 0 을 내지 않는다
+err=$(cd "$REPO" && PATH="$SHIM_DIR:$PATH" "$WT" remove "$REPO/.claude/worktrees/qg-base-wtgone12" 2>&1 >/dev/null); rc=$?
+assert_eq "$rc" "2" "폴더가 없고 목록도 읽지 못하면 remove rc 2"
+assert_contains "$err" "가짜 — 목록을 읽지 못함" "git 이 낸 까닭을 옮긴다"
+err=$(cd "$REPO" && PATH="$SHIM_DIR:$PATH" "$WT" create-baseline "$sha" "wtgone12" 2>&1); rc=$?
+assert_eq "$rc:$(ls "$REPO/.claude/worktrees")" "2:qg-base-wtlist12" "만들기도 멈추고 아무것도 남기지 않는다"
 rm -rf "$REPO" "$SHIM_DIR"
 
 echo "[recover_same_name]"
@@ -277,6 +283,270 @@ mkdir -p "$REPO/.claude/worktrees"
 (cd "$REPO" && git worktree add -q --detach "$ALIAS_DIR/alias/.claude/worktrees/qg-head-alias123" "$sha")
 out=$(cd "$REPO" && "$WT" own-paths "alias123"); assert_eq "$out" ".claude/worktrees/qg-head-alias123" "별칭 경로로 등록한 정확한 이름의 사본도 낸다"
 rm -rf "$REPO" "$ALIAS_DIR"
+
+# --- codex 용 복사본 (AC4 · AC7) ---
+echo "[create-codex]"
+mk_repo
+SEAL="$PLUGIN_DIR/scripts/seal-worktree.sh"
+(
+  cd "$REPO" || exit 1
+  mkdir -p .codex pkg/.agents/skills/x sub/.Codex keep node_modules/m pkg/node_modules
+  echo '# planted' > .codex/config.toml; echo planted > pkg/.agents/skills/x/SKILL.md
+  echo '{}' > sub/.Codex/hooks.json; echo sample > keep/.env.sample; echo code > pkg/a.js
+  printf 'node_modules/\n' > .gitignore
+  git add -A && git commit -q -m planted
+  echo S=1 > .env; echo S=2 > pkg/.env.local; mkdir -p pkg/.env.d/in; echo S=3 > pkg/.env.d/in/prod
+  echo S=4 > .env.staged; echo S=5 > pkg/.ENV.Named; git add .env.staged; git add -N pkg/.ENV.Named   # 커밋하지 않고 index 에만 있다
+  echo S=6 >> keep/.env.sample; git add keep/.env.sample
+  echo m > node_modules/m/i.js; echo p > pkg/node_modules/p.js
+) || no "codex 복사본 준비"
+SEALED=$(cd "$REPO" && "$SEAL" seal abcdefgh1234)
+before=$(cat "$REPO/.git/config")
+C=$(cd "$REPO/pkg" && "$WT" create-codex "$SEALED" abcdefgh1234 0a1b2c3d)
+assert_eq "$C" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-codex-abcdefgh-0a1b2c3d" "이름에 세션과 실행이 있고 표준 출력은 경로 한 줄이다"
+if [ -d "$C" ]; then
+  for p in .codex pkg/.agents sub/.Codex .env pkg/.env.local pkg/.env.d/in/prod .env.staged pkg/.ENV.Named; do
+    [ ! -e "$C/$p" ] && ok "$p 가 빠졌다" || no "$p 가 남았다"; done
+  [ -d "$C/pkg" ] && [ ! -e "$C/pkg/.env.d" ] && ok "빼고 나서 빈 .env.d 폴더는 남지 않는다" || no "빈 .env.d 폴더가 남았다"
+  [ -f "$C/keep/.env.sample" ] && ok "커밋된 .env.* 는 남는다" || no "커밋된 .env.* 가 빠졌다"
+  assert_eq "$(git -C "$C" status --porcelain | grep -v node_modules)" "" "git 상태가 깨끗하다"
+  assert_contains "$(git -C "$C" show HEAD:.codex/config.toml)" "planted" "뺀 파일도 git show 로 읽힌다"
+  [ -L "$C/node_modules" ] && [ -L "$C/pkg/node_modules" ] && [ -f "$C/pkg/node_modules/p.js" ] \
+    && ok "의존성 폴더는 링크다" || no "의존성 링크가 없다"
+  C2=$(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 ffffffff)
+  assert_eq "$(cd "$REPO" && "$WT" own-paths abcdefgh1234)" ".claude/worktrees/qg-codex-abcdefgh-0a1b2c3d
+.claude/worktrees/qg-codex-abcdefgh-ffffffff" "own-paths 가 이 세션의 복사본을 한 줄씩 낸다"
+  assert_eq "$(cd "$REPO" && "$WT" own-paths zzzzzzzz)" "" "다른 세션의 own-paths 에는 없다"
+  # 테스트가 남긴 읽기 전용 폴더가 있거나 맨 위에 들어갈 수 없어도 지운다. 링크로 이은 원본 폴더의 권한은 그대로다
+  mkdir -p "$C/ro/shut/in"; : > "$C/ro/shut/in/f"; ln -s "$REPO/node_modules/m" "$C/ro/ext"
+  chmod 000 "$C/ro/shut/in"; chmod 500 "$C/ro/shut" "$C/ro"; chmod 600 "$C"
+  chmod 500 "$REPO/node_modules/m" "$REPO/node_modules"; perms=$(ls -ld "$REPO/node_modules" "$REPO/node_modules/m")
+  (cd "$REPO" && "$WT" remove "$C")
+  assert_eq "$(ls -ld "$REPO/node_modules" "$REPO/node_modules/m")" "$perms" "이은 폴더의 권한을 바꾸지 않는다"
+  chmod 700 "$REPO/node_modules" "$REPO/node_modules/m"
+  [ ! -e "$C" ] && [ -f "$REPO/node_modules/m/i.js" ] && [ -f "$REPO/pkg/node_modules/p.js" ] \
+    && ok "링크만 지워졌다" || no "복사본이 남았거나 원본이 지워졌다"
+  # git 이 놓친 복사본 — rm -rf 갈래도 링크를 따라가지 않는다
+  rm -f "$C2/.git"
+  (cd "$REPO" && "$WT" remove "$C2" 2>/dev/null)
+  [ ! -e "$C2" ] && [ -f "$REPO/node_modules/m/i.js" ] && [ -f "$REPO/pkg/node_modules/p.js" ] \
+    && ok "rm -rf 갈래도 링크만 지운다" || no "rm -rf 갈래: 복사본이 남았거나 원본이 지워졌다"
+  assert_eq "$(cat "$REPO/.git/config")" "$before" "치운 뒤 .git/config 가 처음과 같다"
+else
+  no "create-codex 가 복사본을 만들지 못했다"
+fi
+(cd "$REPO" && "$WT" remove "$REPO/.claude/worktrees/qg-codex-abcdefgh-XYZ" >/dev/null 2>&1)
+assert_eq "$?" "2" "실행 id 꼴이 아니면 remove rc 2"
+
+echo "[create-codex_odd_shapes]"
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$OUT" ] && [ -d "$OUT" ] || exit 1
+mkdir "$OUT/.codex"; echo precious > "$OUT/.codex/x"
+NL="줄
+바꿈 폴더"
+(
+  cd "$REPO" || exit 1
+  mkdir -p "$NL/.codex" file vendor deps
+  echo x > "$NL/.codex/c d"; echo x > file/.codex; ln -s "$OUT" .agents; echo committed > vendor/v.go
+  git add -A && git add -f vendor/v.go
+  # 폴더 자리에 레포 밖을 가리키는 링크를 심는다 — 대소문자를 구분하지 않는 파일시스템에서는 링크가 이긴다
+  blob=$(git hash-object -w vendor/v.go); lnk=$(printf '%s' "$OUT" | git hash-object -w --stdin)
+  git update-index --add --cacheinfo "100644,$blob,Trap/.codex/x" --cacheinfo "120000,$lnk,trap"
+  git commit -q -m odd
+  printf 'vendor/\ndeps/\n.venv/\n' >> .gitignore
+  echo S=3 > "$NL/.env.비밀"; echo d > deps/d.js; echo local > vendor/local.go
+  mkdir -p .venv "$NL/.agents/node_modules"; echo v > .venv/v; echo n > "$NL/.agents/node_modules/n.js"
+) || no "이상한 꼴 준비"
+# 작업 폴더를 봉인하면 심은 링크가 빠지므로, 커밋의 트리에 추적되지 않던 파일만 얹은 커밋을 봉인의 메시지로 만든다
+ODD=$(cd "$REPO" && export GIT_INDEX_FILE="$OUT/index" && git read-tree HEAD && git add -- "$NL/.env.비밀" && \
+  git commit-tree "$(git write-tree)" -p HEAD -m "qg: sealed")
+C=$(cd "$REPO" && "$WT" create-codex "$ODD" abcdefgh1234 0a1b2c3d --link deps); assert_eq "$?" "0" "이상한 꼴에서도 rc 0"
+if [ -d "$C" ]; then
+  for p in "$NL/.codex" "$NL/.env.비밀" "$NL/.agents" file/.codex; do
+    [ -d "$C/${p%/*}" ] && [ ! -e "$C/$p" ] && ok "$p 가 빠졌다" || no "$p 가 남았거나 폴더가 없다"; done
+  [ ! -L "$C/.agents" ] && ok "링크로 심은 .agents 도 빠졌다" || no ".agents 링크가 남았다"
+  [ -f "$OUT/.codex/x" ] && ok "커밋이 심은 링크를 따라 레포 밖을 지우지 않는다" || no "레포 밖 파일을 지웠다"
+  [ ! -L "$C/vendor" ] && [ -f "$C/vendor/v.go" ] && ok "커밋에 있는 vendor 는 링크로 덮지 않는다" || no "커밋된 vendor 를 덮었다"
+  [ -f "$C/deps/d.js" ] && [ -f "$C/.venv/v" ] && ok "--link 폴더와 무시되는 .venv 를 잇는다" || no "링크가 없다"
+  (cd "$REPO" && "$WT" remove "$C")
+else
+  no "이상한 꼴에서 복사본이 없다"
+fi
+# 커밋이 폴더 자리에 심은 링크를 거쳐서는 의존성 링크도 --link 도 만들지 않는다. 작업 폴더에서는 그 자리가 진짜 폴더다
+VIA=$(cd "$REPO" && export GIT_INDEX_FILE="$OUT/index" && git read-tree HEAD && git update-index --add --cacheinfo "120000,$(printf '%s' "$OUT" | git hash-object -w --stdin),via" && \
+  git commit-tree "$(git write-tree)" -p HEAD -m via)
+mkdir -p "$REPO/via/node_modules" "$REPO/via/deps"; echo n > "$REPO/via/node_modules/n.js"; echo d > "$REPO/via/deps/d.js"
+C=$(cd "$REPO" && "$WT" create-codex "$VIA" abcdefgh1234 0a1b2c3d); [ -L "$C/via" ] && ok "심은 링크가 복사본에 있다" || no "심은 링크가 없다 — 아래가 공허하다"
+[ -L "$C/node_modules" ] && ok "다른 의존성 폴더는 잇는다(양성 짝)" || no "의존성 링크가 없다"
+(cd "$REPO" && "$WT" remove "$C"; "$WT" create-codex "$VIA" abcdefgh1234 0a1b2c3d --link via/deps >/dev/null 2>&1); assert_eq "$?" "2" "--link 거부: 심은 링크를 거친다"
+assert_eq "$(ls -A "$OUT" | tr '\n' ' ')" ".codex index " "링크 너머에 아무것도 만들지 않았다"
+rm -rf "$REPO/via"
+ln -s "$OUT" "$REPO/outlink"
+for l in "$OUT" "../${OUT##*/}" outlink .env pkg/.env.d/in/prod .codex 없는폴더; do
+  out=$(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 0a1b2c3d --link "$l" 2>/dev/null); rc=$?
+  assert_eq "$rc:$out" "2:" "--link 거부: ${l##*/}"
+  [ ! -e "$REPO/.claude/worktrees/qg-codex-abcdefgh-0a1b2c3d" ] && ok "실패하면 복사본을 남기지 않는다" || no "실패했는데 복사본이 남았다"
+done
+(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 ../../x >/dev/null 2>&1); assert_eq "$?" "2" "실행 id 꼴이 아니면 만들기 rc 2"
+rm -rf "$REPO" "$OUT"
+
+echo "[create-codex_keeps_committed_env]"
+# 범위 리뷰 — 담을 커밋에 든 .env.* 는, 지금 작업 폴더에 같은 이름의 추적되지 않은 파일이 있어도 그 커밋의 것이다
+mk_repo ignore
+(
+  cd "$REPO" || exit 1
+  echo sample > .env.example; git add .env.example; git commit -q -m env; git tag end
+  git rm -q .env.example; git commit -q -m gone; echo SECRET > .env.example
+) || no "범위 준비"
+C=$(cd "$REPO" && "$WT" create-codex end rangeabc1234 0a1b2c3d)
+assert_eq "$(cat "$C/.env.example" 2>/dev/null)" "sample" "커밋에 든 .env.example 이 그대로 있다"
+(cd "$REPO" && "$WT" remove "$C")
+# 봉인한 커밋과, 봉인을 다른 끝점과 합친 토픽 커밋에서는 뺀다. 봉인한 뒤에 작업 폴더에서 사라졌어도 그렇다
+SEALED=$(cd "$REPO" && "$SEAL" seal rangeabc1234)
+tip=$(cd "$REPO" && git commit-tree "$(git rev-parse 'HEAD^{tree}')" -p HEAD -m tip)
+TOPIC=$(cd "$REPO" && bash "$PLUGIN_DIR/scripts/combine-tips.sh" "$SEALED" "$tip" | sed -n 's/^intermediates: //p' | tr ',' '\n' | tail -1)
+rm -f "$REPO/.env.example"
+for c in "$SEALED" "$TOPIC"; do
+  C=$(cd "$REPO" && "$WT" create-codex "$c" rangeabc1234 0a1b2c3d)
+  git -C "$REPO" cat-file -e "$c:.env.example" && [ -d "$C" ] && [ ! -e "$C/.env.example" ] \
+    && ok "봉인이 넣은 .env.example 은 빠졌다($(git -C "$REPO" log -1 --format=%s "$c"))" || no "봉인이 넣은 .env.example 이 남았다"
+  (cd "$REPO" && "$WT" remove "$C")
+done
+rm -rf "$REPO"
+
+echo "[create-codex_runs_no_hooks]"
+# 훅은 복사본에 추적되지 않는 파일을 만들 수 있고, 그것은 빼지도 막지도 못한다. git 은 훅을 폴더와 설정 두 길로 받는다
+mk_repo ignore; (cd "$REPO" && mkdir .agents && echo x > .agents/x && git add .agents && git commit -q -m planted)   # 다듬을 것이 있어야 index 를 고친다
+sha=$(git -C "$REPO" rev-parse HEAD); echo SECRET > "$REPO/.git/info/secret"
+hook="cp '$REPO/.git/info/secret' .env; mkdir -p .codex; echo x > .codex/config.toml"
+mkdir -p "$REPO/.git/hooks"
+for h in post-checkout post-index-change; do printf '#!/bin/sh\n%s\n' "$hook" > "$REPO/.git/hooks/$h"; chmod +x "$REPO/.git/hooks/$h"; done
+git -C "$REPO" config hook.copy.event post-checkout; git -C "$REPO" config hook.copy.command "$hook"
+B=$(cd "$REPO" && "$WT" create-baseline "$sha" hookcopy1234)
+[ -f "$B/.env" ] && ok "기준선 사본에서는 훅이 돈다" || no "훅이 돌지 않았다 — 아래가 공허하다"
+C=$(cd "$REPO" && "$WT" create-codex "$sha" hookcopy1234 0a1b2c3d)
+assert_eq "$(ls -A "$C" | tr '\n' ' ')" ".git .gitignore " "codex 복사본에는 커밋된 것만 있다"
+rm -rf "$REPO"
+
+echo "[create-codex_with_inherited_git_variables]"
+# 부른 쪽이 GIT_DIR 따위를 내보냈어도(dotfiles 레포 · git 의 ! 별칭과 훅) 복사본에 하는 일이 사용자의 레포에 닿으면 안 된다.
+# 변수는 스크립트에만 준다. index 는 바이트까지 견준다
+seen() { git --no-optional-locks -C "$1" status --porcelain; cat "$1/a.txt" "$1/new.txt" "$1/loose.txt"; cksum < "$(git -C "$1" rev-parse --path-format=absolute --git-path index)"; }
+for kind in both dir index linked; do
+  mk_repo ignore; TOP=$(cd "$REPO" && pwd -P); SRC=$TOP
+  (cd "$TOP" && mkdir .codex && echo c > .codex/c && echo old > a.txt && git add -A && git commit -q -m old && echo newer > a.txt && git commit -q -am newer)
+  [ "$kind" != linked ] || { SRC="$TOP/user"; git -C "$TOP" worktree add -q "$SRC" -b user 2>/dev/null; git -C "$TOP" config devbrew.worktree.user.purpose mine; }
+  want=$(git -C "$SRC" rev-parse HEAD~1)
+  echo edited > "$SRC/a.txt"; echo staged > "$SRC/new.txt"; git -C "$SRC" add new.txt; echo loose > "$SRC/loose.txt"
+  gd=$(git -C "$SRC" rev-parse --absolute-git-dir)
+  case "$kind" in
+    both) set -- "GIT_DIR=$gd" "GIT_WORK_TREE=$SRC" ;;
+    dir|linked) set -- "GIT_DIR=$gd" ;;
+    index) set -- "GIT_INDEX_FILE=$gd/index" ;;
+  esac
+  before=$(seen "$SRC")
+  C=$(cd "$SRC" && env "$@" "$WT" create-codex "$want" gitenv123456 0a1b2c3d 2>"$ISO_HOME/err"); rc=$?
+  assert_eq "$rc:$C" "0:$SRC/.claude/worktrees/qg-codex-gitenv12-0a1b2c3d" "[$kind] 복사본을 만든다"
+  assert_eq "$(cat "$ISO_HOME/err")" "" "[$kind] 경고가 없다"
+  assert_eq "$(seen "$SRC")" "$before" "[$kind] 사용자의 상태 · index · 파일이 그대로다"
+  assert_eq "$(git -C "$C" rev-parse HEAD; cat "$C/a.txt"; ls "$C"; ls -d "$C/.codex" 2>/dev/null; git -C "$C" status --porcelain)" "$want
+old
+a.txt" "[$kind] 복사본은 시킨 커밋이고 .codex 만 빠졌다"
+  assert_eq "$(git -C "$TOP" config --get-regexp 'devbrew\.worktree\..*\.purpose' | sort)" "devbrew.worktree.qg-codex-gitenv12-0a1b2c3d.purpose qg-codex$([ "$kind" != linked ] || printf '\ndevbrew.worktree.user.purpose mine')" "[$kind] 주인 기록은 복사본의 이름에 적힌다"
+  (cd "$SRC" && env "$@" "$WT" remove "$C" 2>"$ISO_HOME/err"); assert_eq "$?:$(cat "$ISO_HOME/err")" "0:" "[$kind] 지운다"
+  assert_eq "$(ls -A "$SRC/.claude/worktrees"; seen "$SRC")" "$before" "[$kind] 지워도 사용자의 것은 그대로다"
+  assert_eq "$(git -C "$TOP" config --get-regexp 'devbrew\.worktree\..*\.purpose')" "$([ "$kind" != linked ] || echo 'devbrew.worktree.user.purpose mine')" "[$kind] 복사본의 주인 기록만 지운다"
+  rm -rf "$REPO"
+done
+# 기준선 트리도 부른 쪽의 GIT_INDEX_FILE 에 쓰지 않는다
+mk_repo ignore; (cd "$REPO" && echo a > a.txt && git add a.txt && git commit -q -m a && echo b > new.txt && git add new.txt); before=$(cksum < "$REPO/.git/index")
+C=$(cd "$REPO" && GIT_INDEX_FILE="$REPO/.git/index" "$WT" create-baseline HEAD~1 gitenv123456 2>/dev/null)
+assert_eq "$(cksum < "$REPO/.git/index"):$(ls "$C"):$(git -C "$C" status --porcelain)" "$before::" "create-baseline: 사용자의 index 가 그대로이고 사본은 시킨 커밋이다"
+rm -rf "$REPO"
+# 변수가 없어도 복사본의 .git 이 사라지면 git 은 그 폴더를 품은 사용자의 레포로 풀린다 — 되돌리지 않고 멈춘다
+mk_repo ignore; (cd "$REPO" && echo a > a.txt && git add a.txt && git commit -q -m a && echo edited > a.txt); before=$(git -C "$REPO" status --porcelain; cat "$REPO/a.txt")
+SHIM_DIR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$SHIM_DIR" ] && [ -d "$SHIM_DIR" ] || exit 1
+printf '#!/bin/bash\n"%s" "$@"; rc=$?\ncase "$*" in *"worktree add"*) for a in "$@"; do case "$a" in */qg-codex-*) rm -f "$a/.git"; : > "%s/cut" ;; esac; done ;; esac\nexit $rc\n' "$(command -v git)" "$SHIM_DIR" > "$SHIM_DIR/git"; chmod +x "$SHIM_DIR/git"
+(cd "$REPO" && PATH="$SHIM_DIR:$PATH" "$WT" create-codex HEAD gitenv123456 0a1b2c3d >/dev/null 2>&1); assert_eq "$?" "2" "git 이 복사본을 가리키지 않으면 rc 2"
+[ -e "$SHIM_DIR/cut" ] && ok "가짜 git 이 .git 을 지웠다" || no "가짜 git 이 끼어들지 않았다 — 아래가 공허하다"
+assert_eq "$(git -C "$REPO" status --porcelain; cat "$REPO/a.txt"; ls -A "$REPO/.claude/worktrees")" "$before" "사용자의 레포를 되돌리지 않는다"
+rm -rf "$REPO" "$SHIM_DIR"
+
+echo "[create-codex_from_sparse_checkout]"
+mk_repo ignore
+(cd "$REPO" && mkdir src other && echo a > src/a && echo b > other/lib && git add -A && git commit -q -m files && git sparse-checkout set src 2>/dev/null) || no "sparse 준비"
+[ ! -e "$REPO/other/lib" ] && ok "원본에는 other/ 가 없다" || no "sparse 가 걸리지 않았다 — 아래가 공허하다"
+before=$(cat "$REPO/.git/config" "$REPO/.git/config.worktree")
+C=$(cd "$REPO" && "$WT" create-codex HEAD sparseab1234 0a1b2c3d)
+[ -f "$C/other/lib" ] && [ -f "$C/src/a" ] && ok "복사본에는 커밋의 파일이 모두 있다" || no "복사본에 빠진 파일이 있다"
+assert_eq "$(git -C "$C" status --porcelain)" "" "복사본의 git 상태가 깨끗하다"
+(cd "$REPO" && "$WT" remove "$C")
+assert_eq "$(cat "$REPO/.git/config" "$REPO/.git/config.worktree")" "$before" "원본의 설정이 처음과 같다"
+[ ! -e "$REPO/other/lib" ] && ok "원본은 그대로 sparse 다" || no "원본의 sparse 가 풀렸다"
+rm -rf "$REPO"
+
+echo "[other_worktrees_keep_their_registration]"
+# 외장 디스크를 뺀 것처럼 잠시 보이지 않는 worktree 의 등록과 index 를 지우면 안 된다
+mk_repo ignore; AWAY=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$AWAY" ] && [ -d "$AWAY" ] || exit 1
+git -C "$REPO" worktree add -q "$AWAY/other" -b other 2>/dev/null; echo z > "$AWAY/other/z"; git -C "$AWAY/other" add z; mv "$AWAY/other" "$AWAY/moved"
+for sub in create-codex create-baseline; do
+  if [ "$sub" = create-codex ]; then set -- HEAD goneaway1234 0a1b2c3d; else set -- HEAD goneaway1234; fi
+  C=$(cd "$REPO" && "$WT" "$sub" "$@"); [ -d "$C" ] && rm -rf "$C"   # 자기 것도 폴더만 사라진 채로 등록이 남는다
+  C=$(cd "$REPO" && "$WT" "$sub" "$@"); [ -d "$C" ] && ok "$sub: 폴더가 사라진 자기 사본을 다시 만든다" || no "$sub: 다시 만들지 못했다"
+  [ -f "$REPO/.git/worktrees/other/index" ] && ok "$sub: 다른 worktree 의 index 가 남아 있다" || no "$sub: 다른 worktree 의 index 를 지웠다"
+done
+mv "$AWAY/moved" "$AWAY/other"
+assert_eq "$(git -C "$AWAY/other" status --porcelain)" "A  z" "돌아온 worktree 의 스테이징이 그대로다"
+# 자기 이름의 등록이 브랜치를 쥐고 있으면 폴더가 없어도 지우지 않는다
+git -C "$REPO" worktree add -q "$REPO/.claude/worktrees/qg-base-holdsbra" -b held 2>/dev/null; mv "$REPO/.claude/worktrees/qg-base-holdsbra" "$AWAY/held"
+(cd "$REPO" && "$WT" create-baseline HEAD holdsbra1234 >/dev/null 2>&1); assert_eq "$?" "2" "브랜치를 쥔 자기 이름의 등록이 있으면 rc 2"
+[ -d "$REPO/.git/worktrees/qg-base-holdsbra" ] && ok "그 등록이 남아 있다" || no "브랜치를 쥔 등록을 지웠다"
+rm -rf "$REPO" "$AWAY"
+
+echo "[remove_drops_its_own_registration]"
+mk_repo ignore; AWAY=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$AWAY" ] && [ -d "$AWAY" ] || exit 1
+git -C "$REPO" worktree add -q "$AWAY/other" -b other 2>/dev/null; mv "$AWAY/other" "$AWAY/moved"
+names() { (cd "$REPO/.git/worktrees" && ls | tr '\n' ' '; git -C "$REPO" config --get-regexp 'devbrew\.worktree\..*\.purpose'); }
+for how in gone link broken; do
+  C=$(cd "$REPO" && "$WT" create-codex HEAD dropreg12345 0a1b2c3d)
+  assert_contains "$(names)" "devbrew.worktree.qg-codex-dropreg1-0a1b2c3d.purpose" "[$how] 지우기 전에는 등록과 주인 기록이 있다"
+  case "$how" in
+    gone) rm -rf "$C" ;;
+    link) rm -rf "$C"; ln -s "$AWAY" "$C" ;;
+    broken) echo "gitdir: /없는/곳" > "$C/.git" ;;   # git 은 지우지 못하고 rm 이 지운다
+  esac
+  (cd "$REPO" && "$WT" remove "$C" 2>/dev/null); assert_eq "$?" "0" "[$how] remove rc 0"
+  assert_eq "$(names)" "other " "[$how] 자기 등록과 주인 기록만 지운다"
+done
+[ -d "$AWAY/moved" ] && ok "링크 대상은 그대로다" || no "링크 대상을 지웠다"
+git -C "$REPO" worktree add -q "$REPO/.claude/worktrees/qg-base-dropheld" -b held 2>/dev/null; mv "$REPO/.claude/worktrees/qg-base-dropheld" "$AWAY/held"
+(cd "$REPO" && "$WT" remove "$REPO/.claude/worktrees/qg-base-dropheld" 2>/dev/null); assert_eq "$?:$(names)" "2:other qg-base-dropheld " "브랜치를 쥔 등록은 남기고 알린다"
+rm -rf "$REPO" "$AWAY"
+
+echo "[post_checkout_hook_failure_leaves_no_copy]"
+# git 은 파일을 다 쓴 뒤 post-checkout 훅을 돌리고, 훅이 실패하면 rc 만 실패로 내고 worktree 는 남긴다
+mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
+before=$(cat "$REPO/.git/config")
+mkdir -p "$REPO/.git/hooks"
+printf '#!/bin/sh\n: > "%s/hook-ran"\necho "훅이 실패한 까닭" >&2\nexit 1\n' "$REPO" > "$REPO/.git/hooks/post-checkout"; chmod +x "$REPO/.git/hooks/post-checkout"
+for sub in create-baseline; do
+  rm -f "$REPO/hook-ran"
+  set -- "$sha" hookfail1234
+  out=$(cd "$REPO" && "$WT" "$sub" "$@" 2>"$REPO/err"); rc=$?
+  assert_contains "$(cat "$REPO/err")" "'훅이 실패한 까닭'" "$sub: git 과 훅이 낸 끝 한 줄을 따옴표로 묶어 알린다"
+  [ -e "$REPO/hook-ran" ] && ok "$sub: 훅이 돌았다" || no "$sub: 훅이 돌지 않았다 — 아래가 공허하다"
+  assert_eq "$rc:$out" "2:" "$sub: 훅이 실패하면 rc 2 이고 표준 출력은 비었다"
+  assert_eq "$(ls -A "$REPO/.claude/worktrees")" "" "$sub: 폴더가 남지 않는다"
+  assert_eq "$(git -C "$REPO" worktree list --porcelain | grep -c '^worktree ')" "1" "$sub: 등록이 남지 않는다"
+done
+assert_eq "$(cat "$REPO/.git/config")" "$before" "훅이 실패해도 .git/config 가 처음과 같다"
+# codex 복사본은 훅을 돌리지 않는다 — 파일을 채우다 실패하는 꼴은 필터로 본다
+git -C "$REPO" config filter.bad.smudge 'echo "필터가 실패한 까닭" >&2; false'; git -C "$REPO" config filter.bad.clean cat; git -C "$REPO" config filter.bad.required true
+sha=$(cd "$REPO" && echo '*.b filter=bad' > .gitattributes && echo x > x.b && git add -A . && git commit -q -m bad && git rev-parse HEAD)
+out=$(cd "$REPO" && "$WT" create-codex "$sha" hookfail1234 0a1b2c3d 2>"$REPO/err"); rc=$?
+assert_eq "$rc:$out" "2:" "create-codex: 파일을 채우지 못하면 rc 2 이고 표준 출력은 비었다"
+assert_contains "$(cat "$REPO/err")" "git worktree add failed (codex" "create-codex: 까닭을 알린다"
+assert_eq "$(ls -A "$REPO/.claude/worktrees"; git -C "$REPO" worktree list --porcelain | grep -c '^worktree ')" "1" "create-codex: 폴더와 등록이 남지 않는다"
+rm -rf "$REPO"
 
 # --- 주인 기록 (AC4a · AC5 · AC12 · AC14) ---
 echo "[owner_record]"
