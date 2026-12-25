@@ -360,6 +360,7 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
   - `--giver E2 --spec <E1 의 design.md>` 는 2 이고 아무것도 쓰지 않는다(Review Focus 5).
   - 과제 폴더 밖 산출물 파일과 `--roadmap` 이면 `--giver` 과제의 INTENT.md 에 적힌다.
   - `handoff-confirm --spec <받는 과제의 INTENT.md>`: 그 INTENT.md 에 `넘김 확인` 줄.
+  - `handoff-confirm --giver E2 --giver-spec <E1 의 design.md>` 는 2 이고 아무것도 쓰지 않는다.
   - `record --line '- 미룸 답 · …'` 은 새 형식에서도 2 다(`test_conductor_ledger.py`).
   - `finish-check`: 새 형식 보고서에 남은 넘김이 있으면 1, 없으면 0, 단계를 못 센 에픽이 있으면 3. 끝에서 끝 하나는 `test_team_status.sh` 에서 `led finish-check` 로 본다.
 - [ ] **Step 4: 실패를 보고 구현한다.** `deferral._old_layout` 과 `_unread` 의 「아직 지원하지 않는다」 를 지운다. 첫 docstring 의 「옛 형식 로드맵에만 쓴다」 와 `check_bundle_coverage.receiver_ids` 의 docstring 도 맞춘다. `team-files.md` 의 「종류는 아홉」 두 곳을 열로 고치고 끝에 `미룸 답` 과 그 줄의 꼴, `defer-answer` 로만 적는다는 것을 더한다 — `test_team_docs.py` 가 코드의 종류 이름을 이 글에서 찾는다.
@@ -372,7 +373,9 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 |---|---|---|
 | `test_handoff_states.py` `test_team_basis_does_not_point_at_an_answer_line` | 새 형식은 늘 「받는 곳 … 이 로드맵의 에픽도 … 아니다」 | 옛 형식처럼 답 줄을 읽고, 없음과 같은 글 둘을 갈라 말한다(위 테스트로 바꿈) |
 | `test_deferral.py` `test_unread_is_unknown` 의 `("새 형식", …)` 사례 | 3 · 「아직 지원하지 않는다」 | 사례를 지우고, 새 형식의 0 · 1 · 3 을 Step 3 의 테스트가 본다 |
-| `test_deferral.py` `DeferAnswer.test_team_job_folder_is_refused` 와 `HandoffConfirm` 의 `team_tree` 사례 | 3 · 「옛 형식」 | 0 · INTENT.md 에 적힌다 |
+| `test_deferral.py` `DeferAnswer.test_team_job_folder_is_refused` 와 `HandoffConfirm` 의 `confirm(spec=design)` | 3 · 「옛 형식」 | 0 · INTENT.md 에 적힌다 |
+| `test_deferral.py` `HandoffConfirm` 의 `confirm(giver_spec=design)` | 3 · 「옛 형식」 | 2 · 쓰지 않는다(받는 문서가 과제 폴더 밖이라 적을 INTENT.md 를 정할 수 없다) |
+| `test_coverage_scope.py` `test_impl_drop_and_new_epic_count_only_in_the_old_layout` | 새 형식이면 「새 에픽」 · 「버림」 을 받는 곳 없는 미룸으로 센다 | 새 형식 쪽만 받는 곳 없는 미룸 0개 · 검사 불가 하나. 이름에서 「only in the old layout」 을 뺀다. 옛 형식 쪽은 그대로 |
 | `test_team_results.py` 의 `DECISION_KINDS` 등호 단언 | 아홉 | 끝에 `미룸 답` 이 붙은 열 |
 
 지우는 것 없이 뜻을 바꾸는 행은 `docs/testing.md` 의 「지우기 · 합치기 · 줄이기」 표에 올리지 않는다. `("새 형식", …)` 사례 한 줄만 그 표로 PR 본문에 싣는다.
