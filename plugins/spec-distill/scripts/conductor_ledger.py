@@ -883,7 +883,7 @@ def _odd_told(root, roadmap: str) -> tuple:
 
 
 def _ask_seat(root, a):
-    """`LS.pending_seat` 의 결과 — 무엇이든 쓰기 전에 부른다. 알림은 `a.seat_notes` 에도 둔다: 뒤 걸음이 실패하면 `main` 이 거절 글 앞에 낸다."""
+    """`LS.pending_seat` 의 결과 — 무엇이든 쓰기 전에 부른다. 알림은 `a.seat_notes` 에도 둔다: 뒤 걸음이 실패하면 `main()` 이 거절 글 앞에 낸다."""
     seat = _ls(_seat()[1].pending_seat, root, a.roadmap, a.session)
     a.seat_notes = seat.notes if seat is not None else ()
     return seat

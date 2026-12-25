@@ -332,7 +332,7 @@ def _reset(root, roadmap_rel: str, session: str, team, base_path: str) -> CB.Res
 
 
 def _rules_state(root, team, tip: str, main: Optional[str], here: Optional[rules_copy.At]) -> RulesState:
-    """`here` 는 기본 브랜치 끝(`main`)의 규칙 파일 — `RulesState.now` 만으로는 없는 것과 읽지 못한 것이 갈리지 않아 부르는 쪽이 읽어 넘긴다."""
+    """`here` 는 기본 브랜치 끝의 규칙 파일 — `RulesState.now` 만으로는 없는 것과 읽지 못한 것이 갈리지 않아 부르는 쪽이 읽어 넘긴다."""
     copy = CB.read(root, tip, team.rules) if tip else None
     now = here.text if here else None
     if copy is None:
