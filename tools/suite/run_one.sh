@@ -2,7 +2,8 @@
 # 테스트 파일 하나를 돌려 결과를 파일로 남긴다 — run-all.sh 가 xargs 로 여럿을 동시에 띄운다.
 # 사용: bash tools/suite/run_one.sh <상태 폴더> <번호>
 # 상태 폴더에서 읽는 것: units(줄마다 `<번호>\t<sh|py|node>\t<대상>\t<파일>`) · conf(run-all.sh 의 PID · 시간 기록 파일).
-# 남기는 것: <번호>.out(FAILED 줄과 그 출력) · <번호>.err(알림) · <번호>.done(맨 끝에 만든다 — 없으면 결과를 남기지 못한 것이다).
+# 남기는 것: <번호>.out(FAILED 줄과 그 출력) · <번호>.err(「이 남긴 것」 줄) · <번호>.done(맨 끝에 만든다 — 없으면 결과를 남기지 못한 것이다).
+# 번호 끝에 .r 이 붙으면 실패한 파일을 혼자 다시 도는 것이다 — 결과는 <번호>.r.* 에 남고 시간 줄의 종류는 retry 다.
 # 늘 0 으로 끝난다 — 실패는 .out 에 있고, 255 로 끝나면 xargs 가 나머지를 띄우지 않는다.
 set -u
 STATE="$1"
@@ -11,7 +12,7 @@ LIST="${STATE%.s}"
 STAMP_ERR="$STATE/$ID.stamp-err"
 { IFS= read -r SUITE_PID; IFS= read -r TIMING; } < "$STATE/conf"
 . tools/suite/suite_lib.sh
-IFS=$'\t' read -r _ KIND TARGET FILE < <(grep "^$ID"$'\t' "$STATE/units")
+IFS=$'\t' read -r _ KIND TARGET FILE < <(grep "^${ID%.r}"$'\t' "$STATE/units")
 [ -n "$TARGET" ] || exit 0
 
 # LABEL 은 이름이 없는 실패의 앞머리다 — 파이썬은 대상이 폴더라 파일 이름이 없으면 서로 다른 파일의 실패가 같은 글자가 된다.
@@ -66,8 +67,7 @@ emit() {
 }
 
 run_unit() {
-  local out rc expr started secs
-  if [ -n "$TIMING" ]; then stamp_read; started="$NOW"; fi
+  local out rc expr
   tmp_open
   case "$KIND" in
     sh) expr='s/^ *(✗|FAIL:) //p'
@@ -79,20 +79,26 @@ run_unit() {
   esac
   emit "$rc" "$out" "$expr"
   tmp_close
-  if [ -n "$TIMING" ]; then
-    stamp_read
-    secs="?"
-    if [ "$NOW" != "?" ] && [ "$started" != "?" ]; then
-      secs="$(awk -v a="$NOW" -v b="$started" 'BEGIN{printf "%.3f", a-b}' 2>/dev/null)"
-      [ -n "$secs" ] || secs="?"
-    fi
-    timing_line "$secs"$'\t'"$KIND"$'\t'"$FULL"$'\t'"$PEER_N"
+}
+
+# record_time <시작 시각> — 걸린 초로 시간 줄을 덧붙인다.
+record_time() {
+  local secs="?" kind="$KIND"
+  [ "$ID" = "${ID%.r}" ] || kind=retry
+  stamp_read
+  if [ "$NOW" != "?" ] && [ "$1" != "?" ]; then
+    secs="$(awk -v a="$NOW" -v b="$1" 'BEGIN{printf "%.3f", a-b}' 2>/dev/null)"
+    [ -n "$secs" ] || secs="?"
   fi
+  timing_line "$secs"$'\t'"$kind"$'\t'"$FULL"$'\t'"$PEER_N"
 }
 
 # 개발자 홈의 Claude Code 설정 폴더(사용자 설정 devbrew.md · 세션 기록)가 테스트 결과에 새지 않게 빈 폴더를 준다.
 mkdir -- "$STATE/$ID.config" || exit 0
 export CLAUDE_CONFIG_DIR="$STATE/$ID.config"
+# 시간 기록의 알림은 바퀴에 한 번뿐이라 .err 에 담지 않고 바로 낸다 — 다시 돈 파일의 첫 .err 는 버려질 수 있다.
+[ -z "$TIMING" ] || { stamp_read; STARTED="$NOW"; }
 run_unit > "$STATE/$ID.out" 2> "$STATE/$ID.err"
+[ -z "$TIMING" ] || record_time "$STARTED"
 : > "$STATE/$ID.done"
 exit 0

@@ -5,7 +5,9 @@
 # 파이썬은 대상이 폴더이고 파일마다 따로 돈다 — 이름이 없는 실패(rc 줄 · 임시 폴더 줄 · 결과 없음)에는 이름 앞에 파일 이름을 붙인다.
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
 # SUITE_JOBS=<1 이상의 정수> 만큼 파일을 동시에 돌린다(기본 4). 출력은 모두 끝난 뒤 늘 같은 차례로 낸다. 파일 하나를 돌리는 것은 run_one.sh 다.
-# SUITE_TIMING_FILE=<절대 경로> 가 있으면 시작 · 파일마다 · 끝에 걸린 시간과 다른 스위트 수 줄을 덧붙인다(없으면 아무것도 쓰지 않는다). 시작 줄 끝은 동시에 돌리는 수다.
+# 동시에 돌았으면 실패한 파일을 끝에 하나씩 다시 돌린다 — 혼자서도 난 이름만 FAILED 이고, 동시에 돌 때만 난 이름은 stderr 에
+# `알림: ` 줄과 그때의 출력으로 낸다. 실패한 파일이 10개를 넘으면 다시 돌리지 않는다. 스위트 대조가 `알림: ` 줄을 옮긴다.
+# SUITE_TIMING_FILE=<절대 경로> 가 있으면 시작 · 파일마다 · 끝에 걸린 시간과 다른 스위트 수 줄을 덧붙인다(없으면 아무것도 쓰지 않는다). 시작 줄 끝은 동시에 돌리는 수이고, 다시 돈 파일은 종류가 retry 다.
 # 파일마다 빈 폴더를 TMPDIR 로 준다 — 끝나고 비지 않았으면 `FAILED <대상>: 임시 파일을 남겼다` 를 내고(stderr 에
 # `run-all: <대상> 이 남긴 것 <n>개: <이름>`) 지운다(#392). 이름(무작위 꼬리)을 FAILED 줄에 두지 않는다 — 스위트 대조가
 # FAILED 줄을 글자로 견주므로 base 와 브랜치의 같은 누수가 「새 실패」 로 잡힌다. stdout 은 끝에 정렬되므로 둘째 줄을 둘 수 없다.
@@ -72,10 +74,11 @@ trap 'stop 130' INT; trap 'stop 143' TERM
 
 # launch <동시에 도는 수> < <번호 파일> — NUL 로 끊은 번호를 run_one.sh 로 띄우고 끝날 때까지 기다린다.
 # 파이프로 넘기면 하위 셸에서 돌아 trap 이 듣지 않는다. 배경 작업은 SIGINT 를 무시하므로 set -m 으로 묶음을 따로 만든다.
+# macOS 의 bash 는 묶음을 제대로 만들고도 드물게 「child setpgid …」 오류를 낸다 — 거짓이라 xargs 를 띄우는 순간의 stderr 만 버린다.
 # xargs 가 0 이 아니면 run_one.sh 가 도중에 죽은 것이다 — 아직 도는 것이 남을 수 있어 묶음을 끝낸다.
 launch() {
   set -m
-  xargs -0 -n 1 -P "$1" bash tools/suite/run_one.sh "$STATE" <&0 &
+  { xargs -0 -n 1 -P "$1" bash tools/suite/run_one.sh "$STATE" <&0 2>&3 3>&- & } 3>&2 2>/dev/null
   XP=$!
   set +m
   wait "$XP" || kill_group
@@ -218,10 +221,49 @@ while IFS=$'\t' read -r id _; do
 done < "$STATE/units" > "$STATE/todo"
 [ ! -s "$STATE/todo" ] || launch "$JOBS" < "$STATE/todo"
 
+RETRY_MAX=10
+if [ "$JOBS" -ne 1 ]; then
+  failed=0
+  : > "$STATE/todo"
+  while IFS=$'\t' read -r id kind target file; do
+    [ -n "$file" ] || continue   # 읽지 못한 폴더는 돈 적이 없다
+    if [ ! -e "$STATE/$id.done" ]; then
+      failed=$((failed+1))       # 결과를 남기지 못한 파일은 다시 돌려 통과해도 실패다
+    elif grep -q '^FAILED ' "$STATE/$id.out"; then
+      failed=$((failed+1))
+      printf '%s.r\0' "$id" >> "$STATE/todo"
+    fi
+  done < "$STATE/units"
+  if [ "$failed" -gt "$RETRY_MAX" ]; then
+    echo "알림: 실패한 파일이 ${failed}개라 다시 돌리지 않았다(한도 ${RETRY_MAX}개) — 동시에 돌아서 난 실패인지는 가리지 못했다" >&2
+  elif [ -s "$STATE/todo" ]; then
+    launch 1 < "$STATE/todo"
+  fi
+fi
+
+# alarms <번호> <대상> <파일 경로> — 처음에만 난 실패 이름마다 알림 줄을 내고, 그 뒤에 처음의 출력을 `    | ` 를 붙여 한 번 싣는다.
+alarms() {
+  local line only
+  only="$(LC_ALL=C awk 'FILENAME == ARGV[1] { seen[$0] = 1; next } /^FAILED / && !seen[$0]++' "$STATE/$1.r.out" "$STATE/$1.out")"
+  [ -n "$only" ] || return 0
+  while IFS= read -r line; do
+    printf '알림: 동시에 돌 때만 실패했다 — %s: %s\n' "$3" "${line#"FAILED $2: "}"
+  done <<< "$only"
+  LC_ALL=C grep '^    | ' "$STATE/$1.out"
+  LC_ALL=C sed 's/^/    | /' "$STATE/$1.err"
+}
+
 while IFS=$'\t' read -r id kind target file; do
   if [ -e "$STATE/$id.done" ]; then
-    cat "$STATE/$id.out"
-    cat "$STATE/$id.err" >&2
+    if [ -e "$STATE/$id.r.done" ]; then
+      cat "$STATE/$id.r.out"
+      { cat "$STATE/$id.r.err"
+        if [ "$kind" = py ]; then alarms "$id" "$target" "$target/$file"; else alarms "$id" "$target" "$target"; fi
+      } >&2
+    else
+      cat "$STATE/$id.out"
+      cat "$STATE/$id.err" >&2
+    fi
   else
     [ "$kind" = py ] && file="$file " || file=""
     echo "FAILED $target: ${file}결과를 남기지 못했다"
