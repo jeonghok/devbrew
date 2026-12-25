@@ -36,7 +36,7 @@
 - 이 브랜치로 체크아웃하지 않는다
 - 위 「2–4 단어 · 50자 이하」 를 받지 않는다 — 이름이 로드맵 폴더에서 나온다
 - 로드맵이 끝나면 지운다
-- rebase 와 force-push 금지는 다른 브랜치와 같다
+- rebase 와 force-push 를 하지 않는다
 
 ## Branch Lifecycle
 
@@ -86,6 +86,6 @@ git worktree remove ../<폴더>
 - **NEVER** `main`에 직접 commit
 - **ALWAYS** 브랜치 이름은 위 `Branch Naming Pattern` 의 접두 중 하나로 시작(`conductor/` 는 스크립트만 쓴다 — 작업 브랜치에 쓰지 않는다)
 - "X 작업 시작해" 요청 시 — 먼저 적절히 명명된 브랜치 생성
-- `main`에 있고 변경하려 할 때 — STOP, 브랜치 먼저 생성
+- `main`에 있고 변경하려 할 때 — STOP, 브랜치를 먼저 만들거나 worktree 를 만든다(위 `Working in a worktree`)
 - 기존 feature 브랜치로 전환 시 — main에서 sync 필요한지 확인
 - **ALWAYS** 기존 feature 브랜치는 `git merge origin/main`으로 sync, `git rebase`는 절대 안 됨. rebase는 commit SHA를 rewrite — push된 브랜치에 unsafe.

@@ -114,9 +114,10 @@ b2_block="$(awk '/^#### B-2/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
 { [[ -n "$b2_block" ]] && grep -qF '`AskUserQuestion` 으로 묻고 하나를 고르게 합니다' <<<"$b2_block"; } \
   && ok "AC20: Step B proceed 게이트가 AskUserQuestion 으로 묻는다 (B-2 스코프)" \
   || no "AC20: B-2 블록이 AskUserQuestion 으로 묻지 않는다"
-grep -qF '「확정하고 이어서 brainstorming」 · 「확정 목록 수정」 · 「brief만 종료」 셋이고' <<<"$b2_block" \
-  && ok "AC5 · AC2 · AC20: B-2 게이트의 갈래 셋과 그 이름 (확정하고 이어서 brainstorming · 확정 목록 수정 · brief만 종료)" \
+grep -qF '「확정하고 이어서 리더 — 로드맵 PR 머지까지」 · 「확정 목록 수정」 · 「brief만 종료」 셋이고' <<<"$b2_block" \
+  && ok "AC5 · AC2 · AC20: B-2 게이트의 갈래 셋과 그 이름 (확정하고 이어서 리더 — 로드맵 PR 머지까지 · 확정 목록 수정 · brief만 종료)" \
   || no "AC5 · AC2 · AC20: B-2 게이트의 갈래 셋 이름이 없다"
+# 리더로 넘길 수 없는 레포의 이름(확정하고 이어서 brainstorming)은 이름 표에 있다 — test_end_gates.sh 가 본다.
 grep -qF '「확정하고 /compact 후' <<<"$b2_block" \
   && no "AC5: 옛 「확정하고 /compact 후 …」 라벨이 B-2 게이트에 남았다" \
   || ok "AC5: 옛 압축 라벨이 B-2 게이트에 없다 (양성 짝: 위 이어서 라벨)"
@@ -131,7 +132,7 @@ grep -qF -- '- **하나짜리 일 — 기타 칸 「/new 후」**: ' <<<"$b3_blo
 grep -qE -- '^- \*\*[①②]' <<<"$b3_block" \
   && no "AC5: B-3 에 옛 ①/② 번호 불릿이 남았다" \
   || ok "AC5: B-3 에 옛 ①/② 번호 불릿이 없다 (양성 짝: 위 두 불릿)"
-grep -qF '바로' <<< "$(grep -F '갈래는 「확정하고 이어서 brainstorming」' <<<"$b2_block")" \
+grep -qF '바로' <<< "$(grep -F '갈래는 「확정하고 이어서 리더 — 로드맵 PR 머지까지」' <<<"$b2_block")" \
   && no "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 남았다" \
   || ok "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 없다 (양성 짝: 위 라벨 단언)"
 grep -qF '두 줄 명령을 노출하지 *않고*' <<<"$b2_block" \
