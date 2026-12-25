@@ -89,7 +89,7 @@
 
 `--out` 이 있으면 `roadmap-table:` 줄 뒤에 `range_screen` 의 줄과 `unclaimed_screen` 의 줄을 낸다. 맡지 않은 줄은 원자료 사본에서 어느 묶음 행의 범위에도 들지 않은 줄 가운데 구간의 출처 줄과 빈 줄을 뺀 것이다. 하나도 없으면 아무 줄도 내지 않는다. 종료 코드는 바꾸지 않는다. 범위가 사본 밖이거나 사본을 읽지 못하면 `roadmap-table: UNKNOWN <사유>` 와 1 이다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다** — `test_roadmap_write_check.py` 의 `Check` 에. `run_check` 는 끝에 `*extra` 를 받아 명령에 붙인다.
+- [x] **Step 1: 실패하는 테스트를 쓴다** — `test_roadmap_write_check.py` 의 `Check` 에. `run_check` 는 끝에 `*extra` 를 받아 명령에 붙인다.
 
 ```python
     TEAM_HEAD = HEAD + " 지시 원문 범위 |"
@@ -120,10 +120,10 @@ tcheck() { (cd "$W" && python3 "$RW" check --layout team --out "${RD}t1" --brief
 
 단언: 종료 코드 0 · `E1 지시 원문` 줄 바로 뒤가 `sed -n '<범위>p' "$O"` 와 같다 · 줄인 한 줄의 글이 「맡지 않은 줄」 머리 아래에 있다 · 줄이지 않은 범위로 모두 덮은 표에는 그 머리가 없다(짝) · `<!-- 출처: ` 줄은 맡지 않은 줄로 나오지 않는다.
 
-- [ ] **Step 2: 실패를 본다** — `python3 -m unittest plugins/spec-distill/tests/test_roadmap_write_check.py`. 기대: 새 `--layout` 사례가 종료 코드 2(`unrecognized arguments: --layout team`)로 실패.
-- [ ] **Step 3: 위 서명대로 구현한다.** `--layout` 의 `choices` 는 `create` 의 것과 같다.
-- [ ] **Step 4: 통과를 본다** — 위 명령, 그다음 `bash plugins/spec-distill/tests/test_team_write.sh`.
-- [ ] **Step 5: 커밋** — `feat(spec-distill): 표 세기가 새 형식의 범위 칸을 읽는다`
+- [x] **Step 2: 실패를 본다** — `python3 -m unittest plugins/spec-distill/tests/test_roadmap_write_check.py`. 기대: 새 `--layout` 사례가 종료 코드 2(`unrecognized arguments: --layout team`)로 실패.
+- [x] **Step 3: 위 서명대로 구현한다.** `--layout` 의 `choices` 는 `create` 의 것과 같다.
+- [x] **Step 4: 통과를 본다** — 위 명령, 그다음 `bash plugins/spec-distill/tests/test_team_write.sh`.
+- [x] **Step 5: 커밋** — `feat(spec-distill): 표 세기가 새 형식의 범위 칸을 읽는다`
 
 뒤집힐 것: 없음(`--layout` 을 주지 않은 출력은 그대로다).
 
