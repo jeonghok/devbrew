@@ -450,8 +450,8 @@ branch="$(P='^if \[ "\$blob_rc" -ne 0 \]' awk '!inb && $0 ~ ENVIRON["P"] {inb=1;
 { grep -qF 'PAYLOAD 가 비었다' <<<"$BD_RUN" && grep -qF '세션 id 미해석' <<<"$BD_RUN" && grep -qF 'record 후 Step B' <<<"$BD_RUN"; } \
   && ok "번들: 상태 디렉토리 부재의 사유를 가르고(빈 payload · sid) 목적지를 댄다" \
   || no "번들: 상태 디렉토리 부재 공시가 사유를 가르지 않거나 목적지가 없다"
-{ has "$G_BODY" '엔진 상태 디렉토리 없음' && has "$G_BODY" '엔진 init 거부'; } \
-  && ok "게이트: polite stop 금지 목록에 두 예외 경로(상태 디렉토리 없음 · init 거부)" \
+{ has "$G_BODY" '엔진 상태 디렉토리 없음' && has "$G_BODY" '엔진 init 거부' && has "$G_BODY" '결과 글을 내지 못함'; } \
+  && ok "게이트: polite stop 금지 목록에 세 예외 경로(상태 디렉토리 없음 · init 거부 · 결과 글을 내지 못함)" \
   || no "게이트: polite stop 금지 목록에서 예외 경로가 빠졌다"
 NO_TEXT="$(grep -F '**결과 글을 내지 못했으면**' <<<"$G_BODY")"
 { grep -qF '`unavailable`' <<<"$NO_TEXT" && grep -qF 'Step B 로 돌아간다' <<<"$NO_TEXT"; } \
