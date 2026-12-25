@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [Unreleased]
+
+### Changed
+- **지적을 고친 뒤 다시 볼 범위를 정했다** — `/quality-gates:quality-pipeline` 을 직접 부를 때, 고친 뒤에는 고친 부분만 `range` 로 본다. 지우기 · 덮어쓰기 · 권한 · 보안을 다루는 변경이거나 그 사이에 기본 브랜치를 합쳤으면 전체를 다시 본다. 막는 지적이 없으면 제안을 고치려고 다시 돌리지 않는다. 전에는 「고친 뒤 다시 부른다」 만 있어 고칠 때마다 전체를 다시 읽었다. 고친 부분만 보면 처음에 놓친 가벼운 문제가 남을 수 있다.
+
 ## [19.19.1] — 2026-12-25
 
 ### Fixed

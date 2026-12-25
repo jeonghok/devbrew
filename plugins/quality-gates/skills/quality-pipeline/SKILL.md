@@ -1450,6 +1450,13 @@ QG_FIX_LIST_<8 hex>
 Print the verdict line (the last line of `$RD/verdict.out`) on its own line, and tell the user the path of the local result (`$RD/result.md`).
 막는 지적이나 차등 defect 가 있으면(고칠 목록의 `### 막는 지적` · `### 차등 회귀` 에 줄이 하나라도 있으면) 고칠 목록이 `result.md` 의 `## 고칠 목록` 에 있다는 것과, 고친 뒤 qg 를 다시 부른다는 것을 알린다 — 묻지 않는다. 두 절이 모두 `(없음)` 이면(clean 실행 · 제안만 남은 실행 포함) 알리지 않는다.
 
+**고친 뒤 다시 볼 범위.** 막는 지적이 없으면 제안을 고치려고 다시 돌리지 않는다. 제안은 목록으로 남기고, 사용자가 고른 것만 고친다. 고친 뒤에는 고친 부분만 본다 — `/quality-gates:quality-pipeline range <이 판정의 커밋>..<고친 끝 커밋>`. 아래 둘은 범위 없이 불러 전체를 다시 본다.
+
+- 파일이나 데이터를 지우거나 덮어쓰는 변경, 권한이나 보안을 다루는 변경
+- 이 판정 뒤에 기본 브랜치를 합친 브랜치(범위에 다른 PR 의 변경이 섞인다)
+
+범위 실행은 PR 에 코멘트를 달지 않으니 결과를 PR 본문에 적는다. 부른 쪽이 다시 볼 범위를 정해 두었으면 그것을 따른다.
+
 Then run D8 of `references/differential-test.md` (drop the run's memo) when ② made one — the record above
 reads the session-folder copies, not the memo.
 
