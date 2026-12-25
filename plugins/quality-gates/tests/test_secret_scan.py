@@ -317,5 +317,77 @@ class SecretScanTeeth(unittest.TestCase):
                 self.assertTrue(blocked(out), out)
                 self.assertIn("finding: github-token ", out)
 
+    def test_key_split_by_a_code_fence_mark_blocks(self):
+        # The letters after ``` are the rest of the key, not a language name.
+        for rule, key in self.KEYS.items():
+            self.assertRegex(key[12], "[A-Za-z0-9]")
+            for marks in ("```", "````"):
+                with self.subTest(rule=rule, marks=marks):
+                    out = run(key[:12] + marks + key[12:], "")
+                    self.assertTrue(blocked(out), out)
+                    self.assertIn("finding: " + rule + " ", out)
+
+    def test_key_in_a_code_span_with_a_letter_attached_blocks(self):
+        for rule, key in self.KEYS.items():
+            cases = {"letters before": "is`" + key + "`", "letters after": "`" + key + "`is",
+                     "both sides": "is`" + key + "`is", "double backticks": "is``" + key + "``is"}
+            for where, payload in cases.items():
+                with self.subTest(rule=rule, span=where):
+                    out = run(payload, "")
+                    self.assertTrue(blocked(out), out)
+                    self.assertIn("finding: " + rule + " ", out)
+
+    def test_corpus_value_in_a_code_span_with_a_letter_attached_blocks(self):
+        secret = "Kj8xQvN2mZ4pR7wL9tB3cF6yD1sA5gH0uE"
+        out = run("is`" + secret + "`is", secret)
+        self.assertTrue(blocked(out), out)
+        self.assertIn("finding: high-entropy-in-corpus", out)
+
+    def test_key_stuck_to_a_language_name_blocks(self):
+        for rule, key in self.KEYS.items():
+            for lang in ("bash", "python3", "objective-c", "objective_c", "c++", "c#", "1c"):
+                with self.subTest(rule=rule, lang=lang):
+                    out = run("```" + lang + key + "\n```", "")
+                    self.assertTrue(blocked(out), out)
+                    self.assertIn("finding: " + rule + " ", out)
+
+    def test_key_shape_inside_a_word_passes_unless_a_fence_opens_it(self):
+        # The word boundary in front of a key is dropped right after ``` only.
+        word = "bash" + self.KEYS["aws-access-key"]
+        self.assertTrue(blocked(run("```" + word, "")))   # the same word, caught there
+        cases = {"plain": word, "code span": "`" + word + "`", "double backticks": "``" + word + "``",
+                 "later on the fence line": "```bash " + word, "line after": "```bash\n" + word + "\n```"}
+        for where, payload in cases.items():
+            with self.subTest(where):
+                out = run(payload, "")
+                self.assertTrue(scan_ok(out), out)
+
+    def test_plain_text_with_words_stuck_to_backticks_passes(self):
+        cases = {
+            "word around a span": "is`authenticateUserWithToken`의 값, `authenticateUserWithToken`is, "
+                                  "src`/__init__.py`, get``StripeWebhookHandler``s",
+            "word stuck to a language name": "```bashauthenticateUserWithToken(src/__init__.py)\n```",
+            "word split by a fence mark": "authenticateUser```WithToken 과 StripeWebhook````Handler",
+            "key prefixes alone": "`ghp_`로 시작하고 is`AKIA`, `xoxb-`is, `github_pat_`, ```bashghp_ 와 "
+                                  "`sk_live_`x, `eyJ`, `AIza`도 말한다. 주소는 is`postgres://db:5432/app`is",
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                out = run(text, text)
+                self.assertTrue(scan_ok(out), out)
+
+    def test_key_split_by_mixed_backtick_runs_still_blocks(self):
+        # Each of these is whole in one backtick reading only.
+        k = self.KEYS["aws-access-key"]
+        cases = {
+            "a language name inside the key": k[:8] + "```bash`" + k[8:],
+            "a single backtick inside, letters around the fence": "is```" + k[:8] + "`" + k[8:] + "```is",
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                out = run(payload, "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: aws-access-key ", out)
+
 if __name__ == "__main__":
     unittest.main()

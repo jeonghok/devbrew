@@ -14,10 +14,10 @@ strikethrough, zero-width characters) is NOT caught. Markdown is not parsed: a
 backslash. Elsewhere (an indented code block, a fence inside a quote) a split
 that depends on telling them apart can still pass.
 
-Each of these texts is scanned with its backticks removed, in two readings: one
-takes a word stuck after ``` for a language name, drops it and joins what is left;
-the other reads each run of three or more backticks as a space, so what is stuck to
-it is checked on its own.
+Each line of these texts is scanned with its backticks removed, in four readings
+(`fence_readings`): backticks either join what is on their two sides or stand for a
+space, and a word stuck after ``` is either dropped as a language name or kept. If
+none hits, a known key stuck to a language name right after ``` is looked for.
 
 Usage: secret-scan.py --payload <file> --corpus <file>
 """
@@ -57,6 +57,14 @@ KNOWN_PATTERNS = [
     # ASCII for the `\b` alone: `\s` below keeps its Unicode meaning.
     ("credential-url", re.compile(r"(?a:\b)[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s/:@]*:[^\s/:@]+@")),
 ]
+# The same rules for a key stuck to a language name (```bashKEY): right after ```,
+# and nowhere else, name characters may stand where the rule wants a word boundary.
+# The length cap is well above any real name and keeps a long line from being
+# rescanned from each of its characters.
+KNOWN_AFTER_LANGUAGE = [
+    (name, re.compile(r"```[A-Za-z0-9_+#./\-]{0,40}?"
+                      + re.sub(r"^(?:\\b|\(\?a:\\b\))", "", pat.pattern), pat.flags))
+    for name, pat in KNOWN_PATTERNS]
 # The same ASCII boundaries, written out: an ASCII flag here would also narrow (?i),
 # which lets `ſ` and the Kelvin sign stand for `s` and `k`.
 KEYWORD = re.compile(r"(?<![A-Za-z0-9_])"
@@ -100,11 +108,18 @@ def normalize(text: str) -> str:
 
 
 def fence_readings(line: str) -> list[str]:
-    """The line without its backticks, twice. First with the word after ``` dropped
-    as a language name (`normalize`). Then with ``` read as a space: the word stays,
-    since it may be a key, and nothing on the other side is glued to it."""
-    spaced = re.sub(r"`{3,}", " ", line).replace("`", "")
-    return list(dict.fromkeys((normalize(line).strip(), spaced.strip())))
+    """The line without its backticks, read four ways, since a key may touch them:
+
+    - the word after ``` dropped as a language name, the rest joined (`normalize`)
+    - ``` as a space, shorter runs joined: the word stays and stands on its own
+    - every run joined: a key split by ``` is whole again
+    - every run as a space: a key in a code span is not glued to letters around it
+    """
+    readings = (normalize(line),
+                re.sub(r"`{3,}", " ", line).replace("`", ""),
+                line.replace("`", ""),
+                re.sub(r"`+", " ", line))
+    return list(dict.fromkeys(r.strip() for r in readings))
 
 
 def rendered_views(text: str) -> list[str]:
@@ -128,8 +143,8 @@ def rendered_views(text: str) -> list[str]:
     return list(dict.fromkeys(views))                  # same text, one scan
 
 
-def _known(s: str):
-    for name, pat in KNOWN_PATTERNS:
+def _known(s: str, patterns=KNOWN_PATTERNS):
+    for name, pat in patterns:
         if pat.search(s):
             return name
     return None
@@ -184,6 +199,10 @@ def scan(payload: str, corpus: str):
             if hit:
                 findings.append(f"finding: {hit} [redacted]")
                 break                                     # one finding per line
+        else:
+            hit = _known(raw, KNOWN_AFTER_LANGUAGE)
+            if hit:
+                findings.append(f"finding: {hit} [redacted]")
     return findings
 
 
