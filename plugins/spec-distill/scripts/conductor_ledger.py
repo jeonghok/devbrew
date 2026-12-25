@@ -170,7 +170,7 @@ class LedgerBusy(Fail):
     """남이 쥔 잠금을 기다리다 그만뒀다. why 는 까닭만이다 — 글(str)에는 다시 부르라는 말이 붙는데, 다시 부르면 안 되는 명령도 있다."""
 
     def __init__(self):
-        self.why = ("다른 명령이 기계 상태를 쓰는 중이라 %g초를 기다리고 그만뒀다 — 이 줄은 쓰지 않았다"
+        self.why = ("다른 명령이 기계 상태를 쓰는 중이라 %g초를 기다리고 그만뒀다 — 이 쓰기는 기계 상태를 바꾸지 않았다"
                     % ledger_lock.WAIT_SECONDS)
         super().__init__(3, self.why + ". 다시 부른다")
 

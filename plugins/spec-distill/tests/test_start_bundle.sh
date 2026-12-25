@@ -159,6 +159,7 @@ assert_eq "$(line 8)" "막히면: 막힘 파일 ${E1}/results/BLOCKED.md 을 형
 BF="$(line 8 | sed -n 's/.*형식 정본(\(.*\) 의 `## §5 결과 파일`.*/\1/p')"
 [ -f "$BF" ] && ok "c7b: 줄에 적힌 정본 경로가 실제 파일이다" || no "c7b: 줄에 적힌 정본 경로가 실제 파일이 아니다 — 「${BF}」"
 assert_eq "$(awk '/^## §5 결과 파일$/{f=1;next} /^## /{f=0} f' "$BF" 2>/dev/null | grep -c '^\*\*막힘 파일\.\*\*')" "1" "c7b: 그 파일의 「## §5 결과 파일」 안에 막힘 파일 문단이 있다"
+assert_eq "$(awk '/^## §5 결과 파일$/{f=1;next} /^## /{f=0} f' "$BF" 2>/dev/null | grep -c '^ *type: job-blocked$')" "1" "c7b: 같은 절 안에 막힘 파일의 꼴(머리의 \`type: job-blocked\` 줄)이 있다"
 assert_eq "$(line 9)" "역할 문서 (${B}):" "과제: implement 의 기본 역할은 worker"
 assert_eq "$(sed -n '10,$p' "$T/job.txt" | head -n "$(g show "$B:${RD}worker/CLAUDE.md" | wc -l | tr -d ' ')")" "$(g show "$B:${RD}worker/CLAUDE.md")" "과제: 역할 문서의 글"
 assert_eq "$(grep -c "^규칙 (${B}):$" "$T/job.txt")" "1" "과제: 규칙 머리"
