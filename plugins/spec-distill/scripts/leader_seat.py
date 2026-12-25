@@ -100,10 +100,11 @@ def foreign(root, roadmap_rel: str, tip: str, paths: list) -> Optional[list]:
 def confirm_at(root, roadmap_rel: str, session: str, tip: str) -> tuple:
     """기계 상태 `확인한 끝` 절을 `확인 · <tip>` 한 줄로 둔다. 알릴 줄들을 돌려준다(옛 `## 레포 설정` 절을 지웠으면 그 알림)."""
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
-    old_settings = cs.has_old_repo_settings(path)
-    data = cs.load(path, roadmap_rel)
-    data[cs.TRUST] = [{"끝": tip, "까닭": cs.TRUST_WHY[0], "때": CB.stamp(), "세션": session}]
-    cs.save(path, roadmap_rel, data, session)
+    with cs.locked(path.parent):
+        old_settings = cs.has_old_repo_settings(path)
+        data = cs.load(path, roadmap_rel)
+        data[cs.TRUST] = [{"끝": tip, "까닭": cs.TRUST_WHY[0], "때": CB.stamp(), "세션": session}]
+        cs.save(path, roadmap_rel, data, session)
     return (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ()
 
 
@@ -640,10 +641,9 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     team = CB.team_of(root, roadmap_rel)
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
     try:
-        data = cs.load(path, roadmap_rel)
+        rows = cs.load(path, roadmap_rel)[cs.TRUST]
     except Exception:
         return None
-    rows = data[cs.TRUST]
     trust = TS.trust_of(rows)
     git = Git(str(root))
     got = TS.split_edits(git, tip, trust, _watched(team))   # 한 번 재고 `씀` 으로 가른다
@@ -660,9 +660,13 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
             inside = set(out.split())
             keep = [r for r in rows if r["까닭"] == cs.TRUST_WHY[0] or r["끝"] in inside]
     if keep != rows:
-        old_settings = cs.has_old_repo_settings(path)
-        data[cs.TRUST] = keep
-        cs.save(path, roadmap_rel, data, session)
+        old_settings = False
+        with cs.locked(path.parent):
+            data = cs.load(path, roadmap_rel)   # 재는 동안 다른 명령이 썼을 수 있다
+            if data[cs.TRUST] == rows:   # 이 절이 바뀌었으면 잰 것이 낡았다 — 줄이기는 다음 쓰기에 맡긴다
+                old_settings = cs.has_old_repo_settings(path)
+                data[cs.TRUST] = keep
+                cs.save(path, roadmap_rel, data, session)
         if old_settings and notes is not None:
             notes.append(cs.OLD_REPO_SETTINGS_DROPPED)
     if notes is not None and len([r for r in keep if r["까닭"] == cs.TRUST_WHY[1]]) > OWN_ROWS_MAX:

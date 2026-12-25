@@ -174,12 +174,12 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
 
     def test_one_pointer_per_step_before_the_skill_cell(self):   # AC21 · K17 — 걸음마다 「- 부를 skill:」 바로 앞
         self.assertIn("ledger record --spec <설계문서> --approval --date <YYYY-MM-DD> --choice", self.TEXT)   # 옛 형식 줄은 그대로
-        for n in (2, 3, 4, 5):
+        for n in (2, 3, 4, 5, 6, 7):
             lines = step(self.TEXT, n).splitlines()
             at = [i for i, l in enumerate(lines) if POINTER in l]
             self.assertEqual(len(at), 1, n)
             self.assertTrue(lines[at[0] + 1].startswith("- 부를 skill:"), n)
-        for n in (1, 6, 7):
+        for n in (1,):
             self.assertNotIn(POINTER, step(self.TEXT, n), n)
 
     def test_gate_docs_carry_the_head_record_human_and_the_off_path(self):
@@ -207,6 +207,13 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
         blocked = next(l for l in self.TEAM.splitlines() if l.startswith("- **관문이 정당한 길을 막으면.** "))
         self.assertIn("§10 의 「꺼진 대조」", blocked)   # 같은 말이 「사람 줄이 될 질문.」 에도 있어 그 글머리 안에서 본다(a12.10a)
         self.assertIn("\n- 꺼진 대조 — ", (REF / "team-files.md").read_text(encoding="utf-8").split("\n## §10 ", 1)[1].split("\n## ", 1)[0])   # 가리키는 자리가 실재한다
+
+    def test_named_bullets_of_the_team_guide_exist(self):   # 다른 지시서가 「…」 로 가리키는 글머리가 실재한다
+        heads = set(re.findall(r"^ *- \*\*(.+?)\.\*\*", _TEAM_FILE.read_text(encoding="utf-8"), re.M))
+        docs = sorted(REF.rglob("*.md")) + sorted((PLUGIN / "skills").rglob("*.md"))
+        named = {(p.name, n) for p in docs for n in re.findall(r"conducting-team\.md` 의 「([^」]+)」", p.read_text(encoding="utf-8"))}
+        self.assertLessEqual({"conductor-state-branch.md", "team-files.md"}, {p for p, _n in named})   # 가리키는 글을 실제로 찾았다
+        self.assertEqual(sorted((p, n) for p, n in named if n not in heads), [])
 
     def test_conducting_team_is_named_only_under_the_team_condition(self):   # AC5 — 옛 형식 로드맵에서는 읽으라고 하지 않는다
         self.assertEqual(unconditioned(self.TEXT), [])

@@ -702,6 +702,8 @@ fi
 ```
 <!-- roadmap-position:end -->
 
+설계문서 머리에 `user_words` 칸이 있으면 승인 게이트를 띄우기 전에 `${CLAUDE_PLUGIN_ROOT}/references/user-words.md` 의 「다시 대조」 가운데 승인을 묻기 직전의 일을 먼저 한다. 그 대조로 설계가 바뀌면 묻지 않고 원장 열기(`ledger-open`)부터 다시 돌아 바뀐 곳을 리뷰한다.
+
 승인 게이트를 띄우기 직전에 `$spec_path` 가 working-tree 에 있는지 다시 본다 — 없으면
 `### 대상 부재` 문면으로 끝낸다(게이트 없음).
 
