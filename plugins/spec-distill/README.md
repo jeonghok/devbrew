@@ -175,6 +175,7 @@
 - `references/existing-first.md` — 설계문서의 「있는 것 검토」 절을 적는 법(기본 · 대상 · 탐색 증거 · 정보 여섯 칸 · 맞는지 · 렌즈 · 쓰는 꼴 · 견줄 축 · 직접 만들기의 이유 · 승인 · 수용 기준 · 고침). 컨텍스트 쌓기와 설계 세션이 읽습니다. 뒤쪽 영어 절은 MIT 로 가져온 글이고 고지는 `references/existing-first.NOTICE.txt` 에 있습니다.
 - `references/brief-handoff.md` — 컨텍스트 쌓기 끝의 다음 단계 줄이 가리키는 지시 파일. 절이 둘이다 — brainstorming 으로 가는 세션이 읽는 「brainstorming 지시」 와 다른 다음 단계로 가는 세션이 읽는 「공통 지시」.
 - `references/conducting.md` 차례와 그 아래 파일 — 차례(`conducting.md`), 걸음 지시서 일곱(`conducting-step-1.md` ~ `conducting-step-7.md`), 끊고 잇기(`conducting-resume.md`), team 형식(`conducting-team.md`), 손 절차(`conducting-manual.md` — 리더를 부르지 않고 진행할 때)입니다. 리더는 차례를 읽고 걸음마다 그 걸음의 지시서를 읽습니다. 레포마다 다른 값은 해결자(`scripts/repo_defaults.py` — 로드맵 frontmatter · 레포 설정 파일 · 기본값 순)와 `origin/HEAD` 에서 읽습니다.
+- `references/merge-order.md` — 여러 세션이 순서 목록 하나로 머지 차례를 맞추고, 겹치지 않는 PR 의 전체 테스트를 건너뛰거나 앞 PR 까지 합친 사본에서 미리 시험하는 절차입니다.
 - `references/deferrals.md` — 옛 형식 로드맵에서 리더가 미룬 것을 모으고 받는 곳을 정하는 규칙입니다. 설계문서의 `## 미룸` 표에 모으고, 머지 준비 전에 받는 곳을 사용자에게 묻고, 넘겨받은 일을 대조하고, 머지 뒤 새 에픽을 더하고, 로드맵을 끝낼 때 `finish-check` 를 지납니다.
 - `references/single-roadmap.md` · `scripts/single_roadmap.py` — 나누지 않은 일을 에픽 하나(E1)짜리 옛 형식 로드맵으로 만들어 리더로 넘기는 절차와 그 명령(`usable` · `make` · `path` · `short-brief` · `link-spec` · `release`)입니다. 컨텍스트 쌓기 끝 게이트 · spec-review 승인 게이트 · 로드맵 잡기의 「spec 하나로」 가 씁니다.
 - `references/conductor-dispatch.md` — 리더가 하위 agent 에게 보내는 글(자리 · 미리 받은 답 · 두 부분 반환 · 처분 줄 · 사람 자리에서 질문을 옮기는 규칙).
