@@ -6416,6 +6416,25 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
                 self.assertNotIn("상태 브랜치의 2줄", out)
                 self.assertIn(L.BRANCH_GONE % 2, out)
 
+    def test_lines_on_a_newer_tracked_tip_are_still_left_when_the_local_branch_cannot_move(self):
+        _intent, design = self.intent()
+        text = "결정 · 2026-12-25 · 줄"
+        behind = self.tip()
+        self.add("A1 · 지휘 기록 · " + text)
+        self.g("update-ref", LS.CB.ref_of(TLS.ALPHA), behind)   # 로컬만 뒤처졌다 — 줄은 받아 둔 끝에 있다
+        lock = Path(self.g("rev-parse", "--path-format=absolute", "--git-common-dir")) / (LS.CB.ref_of(TLS.ALPHA) + ".lock")
+        for call in (lambda: self.drop(text), lambda: self.flush(design)):
+            with self.subTest():
+                self.on_machine(text)
+                lock.write_text("", encoding="utf-8")
+                try:
+                    rc, out = call()
+                finally:
+                    lock.unlink()
+                self.assertEqual((rc, self.machine(), text in self.remote_pending()), (3, [], True), out)
+                self.assertIn(L.BRANCH_LINES % 1, out)
+                self.assertNotIn(L.BRANCH_GONE % 1, out)
+
     def test_a_failure_on_the_branch_says_how_many_lines_are_left(self):
         for _ in range(2):
             self.add("A1 · 지휘 기록 · 지울 줄")

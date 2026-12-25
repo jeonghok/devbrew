@@ -660,9 +660,10 @@ def pending_drop(root, roadmap_rel: str, session: str, rows: list, what: str = "
 
 
 def pending_left(root, roadmap_rel: str, before: list, rows: list) -> Optional[int]:
-    """`rows` 를 빼다가 실패한 뒤 로컬 상태 브랜치에 남은 수(다중집합) — `before` 는 빼기 전의 모든 줄이다. 다시 읽지 못하면 None."""
+    """`rows` 를 빼다가 실패한 뒤 상태 브랜치에 남은 수(다중집합) — `before` 는 빼기 전의 모든 줄이다. 그때처럼 읽을 끝에서
+    읽는다 — 로컬 끝이 뒤처졌으면 처음부터 없던 줄을 지운 것으로 센다. 다시 읽지 못하면 None."""
     team = CB.team_of(root, roadmap_rel)
-    tip = CB.local_tip(root, team.name)
+    tip = CB.seen_tip(root, team.name)[0] or CB.local_tip(root, team.name)
     got = rules_copy.at(root, tip, team.path(CB.PENDING_FILE)) if tip else None
     if got is None or got.state == rules_copy.STATES[2]:
         return None

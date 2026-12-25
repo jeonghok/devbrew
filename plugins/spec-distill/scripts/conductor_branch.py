@@ -232,11 +232,12 @@ def visible(text: str) -> str:
     return "".join(out)
 
 
-ABSOLUTE_RE = re.compile(r"(?:^|(?<=[\s(\[{「『«‹„‚'\"`:=,\-;><@*|“‘（［｛—–·]))(?:/[^\s/]+/[^\s/]+|~/[^\s/]+)")   # 경계 바로 뒤의 `/성분/성분` · `~/성분`
+OPENING = "".join(re.escape(chr(c)) for c in range(0x10000) if unicodedata.category(chr(c)) in ("Ps", "Pi"))   # 여는 괄호 · 여는 따옴표
+ABSOLUTE_RE = re.compile(r"(?:^|(?<=[\s'\"`:=,\-;><@*|—–·" + OPENING + r"]))(?:/[^\s/]+/[^\s/]+|~/[^\s/]+)")   # 경계 바로 뒤의 `/성분/성분` · `~/성분`
 
 
 def looks_absolute(token: str) -> bool:
-    """절대경로로 보는 낱말이 들었는가 — 글 머리 · 공백 · 여는 괄호(전각 포함) · 여는 따옴표(`「` · `『` · `«` · `‹` · 굽은 것 · 아래에 붙는 것) · 곧은 따옴표 · 백틱 · `:` · `=` ·
+    """절대경로로 보는 낱말이 들었는가 — 글 머리 · 공백 · 여는 괄호와 여는 따옴표(`OPENING` — 유니코드 분류 Ps · Pi) · 곧은 따옴표 · 백틱 · `:` · `=` ·
     `,` · `-` · `;` · `>` · `<` · `@` · `*` · `|` · 줄표 · `·` 바로 뒤에서 `/` 로 시작해 `/` 로 이은 성분(`/` · 공백이 아닌 글자 하나
     이상 — 비ASCII 도)이 둘 이상이거나 `~/` 로 시작해 성분이 하나 이상인 것.
     「리더/담당자/일꾼」 · `./a/b` 처럼 `/` 앞이 경계가 아닌 것은 경로가 아니다. 가리는 자리는 `ABSOLUTE_RE` 가 찾은 곳부터다."""
@@ -780,8 +781,7 @@ def _remake(root, team: team_layout.Team, edit, message: str, mine: Optional[str
     except Exception as exc:
         undone = _undo_write(root, team.name, before, mine, built)
         if mine and (isinstance(exc, BranchError) or not undone):   # 되돌리지 못했으면 무엇이 던졌든 남은 커밋을 말한다
-            why = str(exc) if hasattr(exc, "rc") else visible("%s: %s" % (type(exc).__name__, exc))
-            raise BranchError(getattr(exc, "rc", 3), why + ("" if undone else _left_told(root, team.name, mine, UNDO_LEFT)), told=True) from exc
+            raise _told(exc, "" if undone else _left_told(root, team.name, mine, UNDO_LEFT)) from exc
         raise
     made = None
     if changes:
@@ -800,7 +800,7 @@ def _publish(root, team: team_layout.Team, edit, message: str, mine: Optional[st
     `before` 는 이번 쓰기의 커밋을 얹은 끝이다 — 처음에는 쓰기 전 끝, 다시 만들어 ref 를 옮긴 뒤에는 앞 커밋들을 다시 얹은 끝이다.
     다시 만드는 `edit` 가 던지면 로컬 ref 를 그 끝으로 되돌리고 다시 던진다 — 이번 쓰기의 고침은 남지 않는다. 받아 온 원격 끝과
     그 위에 다시 얹은 앞 커밋들(그 사이 끼어든 다른 쓰기도)은 남을 수 있다 — 원래 로컬에 있던 고침이다.
-    이번 쓰기의 커밋을 로컬에 둔 채 BranchError 로 끝나면 그 글 뒤에 남은 커밋을 적는다(종료 코드는 같다 · 글이 이미 말했으면 덧붙이지 않는다)."""
+    이번 쓰기의 커밋을 로컬에 둔 채 다시 만들기가 실패하면 BranchError 로 바꾸고 그 글 뒤에 남은 커밋을 적는다(종료 코드는 같다 · 글이 이미 말했으면 덧붙이지 않는다)."""
     name = team.name
     if _origin_exists(root) is not True:
         return Result(mine, False, None, (NO_ORIGIN,))
@@ -816,10 +816,12 @@ def _publish(root, team: team_layout.Team, edit, message: str, mine: Optional[st
             return Result(local, False, None, (NOT_PUSHED + " — 원격의 상태 브랜치를 받아 오지 못했다",))
         try:
             base, made = _remake(root, team, edit, message, mine, built, own, before, remote, local)
-        except BranchError as exc:
-            if exc.told or not mine:
+        except Exception as exc:   # 디스크의 OSError 도 — 남은 커밋을 말하지 않고 지나가지 않는다
+            if not mine or getattr(exc, "told", False):
                 raise
-            raise BranchError(exc.rc, str(exc) + _left_told(root, name, mine, WRITE_LEFT), told=True) from exc
+            if not isinstance(exc, BranchError) and _reaches(root, local_tip(root, name), mine) is False:   # `_remake` 가 이미 되돌렸다
+                raise
+            raise _told(exc, _left_told(root, name, mine, WRITE_LEFT)) from exc
         target = made or base
         rc, _o, _e = git(root, "update-ref", ref_of(name), target, local)
         if rc != 0:
@@ -850,6 +852,12 @@ def _reaches(root, tip: str, commit: str) -> Optional[bool]:
     """`commit` 이 `tip` 의 이력에 있는가(같은 커밋도 참). 견주지 못하면 None."""
     rc, out, _e = git(root, "rev-list", "-1", "%s..%s" % (tip, commit))
     return not out.strip() if rc == 0 else None
+
+
+def _told(exc: Exception, left: str) -> BranchError:
+    """실패의 글 뒤에 `left` 를 붙인 BranchError — 종료 코드가 없는 예외는 3 이다."""
+    why = str(exc) if hasattr(exc, "rc") else visible("%s: %s" % (type(exc).__name__, exc))
+    return BranchError(getattr(exc, "rc", 3), why + left, told=True)
 
 
 def _left_told(root, name: str, mine: str, left: str) -> str:

@@ -908,6 +908,23 @@ class Publish(StateRepoCopy):
                         self.assertEqual(cm.exception.rc, rc)
                         self.assertTrue(str(cm.exception).endswith(CB.UNDO_LEFT % self.g("rev-parse", local + "^")[:8]), str(cm.exception))
 
+    def test_a_disk_failure_while_remaking_tells_the_commit_left_behind(self):   # `edit` 밖에서 난 실패 — 되돌리지 않으므로 커밋이 남는다
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽"), "받음")
+        real, made = CB._build_commit, []
+
+        def full(*a, **k):
+            if made:
+                raise OSError(28, "시험")
+            made.append(real(*a, **k))
+            return made[0]
+        with mock.patch.object(CB, "_build_commit", side_effect=full), self.assertRaises(CB.BranchError) as cm:
+            CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 이쪽"), "받음")
+        self.assertEqual(cm.exception.rc, 3)
+        self.assertIn("시험", str(cm.exception))
+        self.assertTrue(str(cm.exception).endswith(CB.WRITE_LEFT % made[0][:8]), str(cm.exception))
+        self.assertEqual(CB.local_tip(self.w, ALPHA), made[0])
+
     def test_an_undo_keeps_a_local_write_that_landed_after_the_rejected_push(self):   # 로컬 끝이 이번 쓰기의 커밋일 때만 되돌린다
         CB.ensure(self.m2, rm(ALPHA), SID)
         CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
@@ -1602,10 +1619,10 @@ class PathShape(unittest.TestCase):   # M26 · S4 — 경계 바로 뒤의 `/` �
         for tok in ("/a/b", "(/a/b)", "[/a/b]", "{/a/b}", "\u300c/a/b\u300d", "'/a/b'", '"/a/b"', "`/a/b`", "x:/a/b", "k=/a/b", "a,/a/b",
                     "x /a/b", "x\t/a/b", "~/k", "(~/k/l)", "key=~/k", "/나의/폴더", "~/나의", "/Users/x/y",
                     "-/a/b", ";/a/b", ">/a/b", "</a/b", "@/a/b", "*/a/b", "|/a/b", "“/a/b", "‘/a/b", "（/a/b", "［/a/b", "｛/a/b",
-                    "『/a/b", "«/a/b", "‹/a/b", "„/a/b", "‚/a/b",
+                    "『/a/b", "«/a/b", "‹/a/b", "„/a/b", "‚/a/b", "｢/a/b", "〝/a/b", "《/a/b", "【/a/b",
                     "—/a/b", "–/a/b", "·/a/b"):
             self.assertTrue(CB.looks_absolute(tok), tok)
-        for tok in ("/a", "/a/", "~/", "~k/l", "a/b/c", "리더/담당자/일꾼", "설계/계획/구현", "./a/b", "x/a/b", "x~/k", "1/2/3", "", "//a", "./~/k"):
+        for tok in ("/a", "/a/", "~/", "~k/l", "a/b/c", "리더/담당자/일꾼", "설계/계획/구현", "./a/b", "x/a/b", "」/a/b", "x~/k", "1/2/3", "", "//a", "./~/k"):
             self.assertFalse(CB.looks_absolute(tok), tok)
 
     def test_redact_cuts_from_where_the_path_starts(self):
