@@ -203,7 +203,7 @@ def load_profile(path) -> dict:
         raise ProfileError("web_not_bool")
     if not isinstance(data["ground_truth"], str) or not data["ground_truth"].strip():
         raise ProfileError("ground_truth_empty")
-    # 본문(검토 항목)은 탐지·재비판 agent 와 codex 가 함께 읽는 루브릭이다 — 비면 볼 항목이 없다.
+    # 본문(검토 항목)은 탐지·재비판 agent 가 함께 읽는 루브릭이다 — 비면 볼 항목이 없다.
     if not body.strip():
         raise ProfileError("profile_body_empty")
     out = dict(data)
