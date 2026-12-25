@@ -291,9 +291,10 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 - **차례:** 구현은 E9 가 머지된 뒤에 한다(2026-12-24 에 바꿨다 — E9 의 브랜치를 합치고 머지 전에 시작했다. 지휘 기록). 같은 세 파일을 고치기 때문이다. E11 과는 함께 진행할 수 있다. 겹치는 파일은 quality-gates 의 판과 CHANGELOG, spec-distill 의 판과 CHANGELOG, `shared/tests/`, `docs/removed-tests.md` 이고 뒤에 머지하는 쪽이 합쳐 맞춘다.
 - **넘기는 곳:** E6 · E7 — 걷은 뒤의 문서 리뷰와 로드맵 skill. E7 은 재료 스크립트 없이 쓴 질문에서 리뷰어의 길이나 조건이 빠졌는지를 본다. 옛 값은 119개 가운데 19개다.
 - **같은 파일을 고치는 다른 일:** 계획을 보내기 전에 리더들에게 알리고, 먼저 머지된 쪽을 뒤쪽이 합쳐 맞춘다.
-  - `feature/single-spec-conductor-entry` — `spec-review` 의 다음 단계가 계획에서 리더로 바뀌고 `proceed-gate.md` · `finishing.md` · `roadmap-draft` 의 커밋 펜스도 바뀐다. 그쪽이 바꾸는 갈래와 사실은 모두 살린다.
-  - `feature/conductor-epic-briefing` — `roadmap-draft/SKILL.md` 에 `epic-briefing.md` 를 가리키는 줄을 더한다. 남긴다.
-  - 정비 로드맵(`2026-12-23-stale-drift-cleanup-brief`)의 E5 · E6 — 엔진 · 역할 파일 · 앞단 skill 을 예약했다. 그쪽은 자기 E1 뒤에 시작한다.
+  - `feature/single-spec-conductor-entry` — `spec-review` 의 다음 단계가 계획에서 리더로 바뀌고 `proceed-gate.md` · `finishing.md` · `roadmap-draft` 의 커밋 펜스도 바뀐다. 그쪽이 바꾸는 갈래와 사실은 모두 살린다. #534 로 2026-12-25 에 머지됐다. 이 에픽이 고친 파일 가운데 그 PR 도 바꾼 것은 열다섯이다: 위의 넷(`spec-review/SKILL.md` · `proceed-gate.md` · `finishing.md` · `roadmap-draft/SKILL.md`), `pr-merge.md` · `reviewing-brief/SKILL.md` · `brief-handoff.md` · `check_bundle_coverage.py` · `README.md` · `CHANGELOG.md`, 테스트 다섯(`test_end_gates.sh` · `test_finish_pr_merge.sh` · `test_review_handoff_order.sh` · `test_roadmap_draft_skill.sh` · `test_stale_terms.sh`).
+  - `feature/conductor-epic-briefing` — `roadmap-draft/SKILL.md` 에 `epic-briefing.md` 를 가리키는 줄을 더한다. 남긴다. #537 로 2026-12-25 에 머지됐다. 이 에픽이 고친 파일 가운데 그 PR 도 바꾼 것은 여섯이다: `roadmap-draft/SKILL.md` · `conducting-manual.md` · `epic-handoff.md` · `redecompose.md` · `README.md` · `CHANGELOG.md`.
+  - 정비 로드맵(`2026-12-23-stale-drift-cleanup-brief`)의 E5 · E6 — 엔진 · 역할 파일 · 앞단 skill 을 예약했다. 그쪽은 자기 E1 뒤에 시작한다. E5 의 첫 PR 은 #540 으로 2026-12-25 에 머지됐다. 이 에픽이 고친 파일 가운데 그 PR 도 바꾼 것은 넷이다: `docreview_state.py` · `shared/tests/fixtures/docreview/cases.sh` · 두 플러그인의 `CHANGELOG.md`.
+  - 위 세 PR 은 이 브랜치가 기본 브랜치를 마지막으로 합친 자리(`e42e27c1c`, 2026-12-25) 뒤에 머지됐다. 2026-12-26 까지 이 브랜치에는 합쳐지지 않았다.
 - **판이 섞일 때:** 두 플러그인이 엔진 스크립트를 따로 싣지만 원장은 문서마다 한 플러그인이 쓴다. 옛 판이 쓴 원장은 새 판이 읽는다(§7). 새 판이 쓴 원장을 옛 판이 이어받는 경우는 계획이 확인하고, 멈추면 CHANGELOG 에 적는다.
 - **되돌아오는 길:** 질문에서 사실이 빠지는 일이 보이면 §3 의 「남는 것」 문장을 고친다. 재료 스크립트를 되살리지 않는다.
 
