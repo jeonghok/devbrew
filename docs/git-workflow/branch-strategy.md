@@ -67,13 +67,15 @@ git merge origin/main
 
 ### Working in a worktree
 
-브랜치를 전환하지 않고 별도 폴더에서 작업하려면 최신 `main` 에서 worktree 를 만든다.
+브랜치를 전환하지 않고 별도 폴더에서 작업하려면 레포 맨 위에서 최신 `main` 의 worktree 를 만든다.
 
 ```bash
 git fetch origin
-git worktree add -b <접두>/<이름> ../<폴더> origin/main
-# ... ../<폴더> 에서 작업 ...
-git worktree remove ../<폴더>
+git worktree add -b <접두>/<이름> .claude/worktrees/<이름> origin/main
+cd .claude/worktrees/<이름>
+# ... 작업 ...
+cd ../../..   # 레포 맨 위로
+git worktree remove .claude/worktrees/<이름>
 ```
 
 첫 push 는 `git push -u origin <접두>/<이름>` 으로 한다(origin 기준 브랜치를 따라가므로 -u 가 필요하다).
