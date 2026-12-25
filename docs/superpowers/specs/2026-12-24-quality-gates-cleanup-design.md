@@ -71,20 +71,19 @@ PR 수의 값이 크다. 지금 전체 테스트는 한 번에 몇 시간이 걸
 |---|---|---|
 | quality-pipeline `SKILL.md` 의 범위 알림 · README 의 범위 설명 | 기본 범위를 「이번 세션에서 바뀐 파일」 이라 하고 `branch` 가 더 넓다고 한다 | 기본은 「브랜치에서 바뀐 것과 커밋 안 된 변경」 이다. `branch` 는 커밋된 것만 볼 때 쓴다 |
 | `scripts/verdict.py` | 재지 않아도 새 실패 수가 0 이다 | 재지 않았거나 하나도 재지 못했으면 판정 줄에 「안 잼」 을 찍는다. 일부만 쟀으면 잰 수 뒤에 「(확인 못 한 것 있음)」 을 붙인다. 아래에 자세히 적는다 |
-| `scripts/qg-worktree.sh` 의 사본 치우기(`remove` 와 새로 만들기 앞의 정리) | 이 레포의 worktree 목록에 없으면 버려진 폴더로 보고 지운다 | 폴더의 `.git` 이 가리키는 경로를 풀어 이 저장소의 `<공통 git 폴더>/worktrees/` 아래인지 본다. 그 아래면 관리 폴더가 이미 없어도 자기 찌꺼기로 보고 지운다. 다른 곳을 가리키거나(레포를 옮겨 옛 경로가 남은 때 포함) `.git` 이 폴더거나 읽을 수 없으면 지우지 않고 까닭을 대고 멈춘다. `.git` 이 없는 찌꺼기는 지금처럼 지운다 |
+| `shared/worktree/qg-worktree.sh` 의 사본 치우기(`remove` 와 `clear_stale_copy`) | 이 레포의 worktree 목록에 없으면 버려진 폴더로 보고 지운다. `clear_stale_copy` 는 기준선 · head 사본과 codex 사본을 만들기 앞의 정리에, 만들다 실패한 뒤의 정리에도 쓰인다 | 폴더의 `.git` 이 가리키는 경로를 풀어 이 저장소의 `<공통 git 폴더>/worktrees/` 아래인지 본다. 그 아래면 관리 폴더가 이미 없어도 자기 찌꺼기로 보고 지운다. 다른 곳을 가리키거나(레포를 옮겨 옛 경로가 남은 때 포함) `.git` 이 폴더거나 읽을 수 없으면 지우지 않고 까닭을 대고 멈춘다. `.git` 이 없는 찌꺼기는 지금처럼 지운다. 어느 저장소의 것인지 묻는 git 은 같은 파일의 `without_repo_env` 로 부른다 — 부른 쪽 환경에 `GIT_DIR` 이 있으면 남의 폴더도 자기 것으로 읽힌다 |
 | `scripts/secret-scan.py` | 게시할 글의 원문만 본다 | 원문에 더해, HTML 주석 · 굵게 표시 · 엔티티 · 역슬래시를 푼 글도 같은 규칙으로 본다. 하나라도 걸리면 막는다 |
 | `differential-test.md` 의 메모 만들기 펜스와 메모 지우기 펜스(D8) | 메모 폴더를 공유 임시 폴더에 만들어, 도중에 죽으면 남는다 | 이 실행의 임시 폴더 안에 만든다. 두 펜스가 그 명령에만 같은 `TMPDIR` 을 준다. 지우는 쪽은 메모가 자기 `TMPDIR` 바로 아래가 아니면 거절하고, 이 검사는 풀지 않는다. 다음 시작이 이미 하는 정리가 함께 치운다. 같은 세션이 다시 품질 게이트를 부를 때만 치워지는 것은 지금의 실행 폴더와 같다 |
 | quality-pipeline `SKILL.md` 의 실행 임시 폴더 지우기 · 만들기 | 지우지 못해도 말없이 경로 기록을 지운다. 두 번 만들면 앞의 것을 잊는다 | 지우지 못하면 남은 폴더의 절대 경로와 까닭을 한 줄로 알린다. 기록은 지금처럼 지운다. 새로 만들기 전에 기록에 있는 앞 폴더를 지우고, 못 지우면 같은 줄로 알린 뒤 새로 만든다. 실행은 멈추지 않는다 |
-| `scripts/run_codex_reviewer.sh` 의 실패 넷 | 까닭을 맨 위 칸에 적어 SKILL 이 읽지 못한다 | 같은 파일의 다른 실패처럼 `meta.reason` 에 적는다 |
 | `scripts/setup-qg.sh` 의 없어진 인자 알림 | 앞 실행이 끝나지 않은 채 폴더가 남아 있으면 나오지 않는다 | 조기 종료 앞에서 알린다. 앞 실행이 끝났으면(`## 판정` 이 있다) 그 자리에서는 내지 않는다. SKILL 이 곧바로 한 번 더 부르고 그 호출이 알리므로, 여기서도 내면 두 번이 된다 |
 | `scripts/e2e-state.sh` 의 부팅 실패 뒤 정리 | 정리까지 실패하면 그 까닭을 버린다 | 정리가 실패했을 때만 그 출력을 낸다 — `stop-failed:` 줄과, 그 줄 없이 stderr 로만 나온 까닭이다. `stopped:` 줄은 나오지 않는다. 신호를 받았을 때도 같다. 종료 코드는 같다 |
 | `scripts/with-suite-lock.sh` 와 SKILL 의 결과 글 펜스 | 겹침을 기록하지 못하면 bash 의 날 오류가 나오고, 결과 글의 겹침 줄은 말없이 빠진다 | 이미 내는 겹침 줄 끝에 기록하지 못한 까닭을 붙인다(명령마다 한 줄). 결과 글은 기록 파일이 있는데 읽지 못하면 겹쳤는지 확인하지 못했다고 적는다. 기억할 자리를 새로 만들지 않는다. 잠금이 없어도 명령을 돌리는 것은 같다 |
 | `scripts/synthesize_findings.py` 의 합치기 전 목록 | 못 쓰고 옛 목록도 지우지 못하면, 옛 목록이 남은 것을 말하지 않는다 | 이미 내는 오류 줄 끝에 그 사실을 붙인다 |
-| `scripts/qg-worktree.sh` 의 주인 기록 경고 | 까닭이 빈칸일 수 있다 | 까닭이 비면 종료 코드를 적는다(#519 의 E4 몫) |
-| artifact-critique `SKILL.md` 가 쓰는 파일 셋 | 상대 경로라 사용자의 작업 폴더에 남는다 | 세션 폴더의 `artifact-critique/` 아래에 `critic-<i>-t<T>-r<R>.yaml` · `codex-t<T>-r<R>.yaml` · `verdicts-t<T>-r<R>.yaml` 로 쓴다. 앞 실패의 codex 결과를 지우는 줄, `review-diff.sh` 의 이름 목록, `state-file-format.md` 를 같은 커밋에서 고친다 — 목록에 없으면 다음 코드 리뷰가 이 파일들을 리뷰 대상으로 삼는다 |
-| 은퇴한 끄기 변수 `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` | `switches.md` 에 없고 codex 러너만 따로 알린다 | `switches.md` 와 README 표에 은퇴 행을 더한다. 다른 은퇴 변수처럼 시작할 때 알리게 되므로 러너의 알림, SKILL 의 그 문장, README 표 밖의 줄(522행)은 뺀다 |
+| `shared/worktree/qg-worktree.sh` 의 주인 기록 경고 | 까닭이 빈칸일 수 있다 | 까닭이 비면 종료 코드를 적는다(#519 의 E4 몫) |
+| artifact-critique `SKILL.md` 가 쓰는 파일 셋 | 상대 경로라 사용자의 작업 폴더에 남는다 | codex 리뷰를 옮기는 작업이 고쳤다. 세 파일이 세션 폴더에 써지고 `review-diff.sh` 의 이름 목록과 `state-file-format.md` 도 맞다(`feature/codex-doc-reviews` `f039a13f3` 에서 확인). 머지된 글에서 AC8 을 확인하고 남은 것만 고친다 |
+| 은퇴한 끄기 변수 `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` | `switches.md` 에 없다. 알리던 codex 러너는 옮기는 작업이 지우므로 아무도 알리지 않게 된다 | `switches.md` 에 은퇴 행을 더해 다른 은퇴 변수처럼 시작할 때 알린다. README 의 그 변수 줄은 「알림도 나오지 않는다」 를 빼고 은퇴 표의 꼴로 맞춘다 |
 
-두 SKILL 의 절차가 서로 다르게 말하는 셋(05-RC2 · 05-RC3 · 05-RC4)도 여기서 고친다. codex 가 레포의 설정 파일을 읽는지(42-RC11)는 이 PR 에서 codex 를 한 번 불러 잰다. 읽으면 끄는 인자를 준다. 끌 수 없으면 README 에 사실로 적는다. 읽지 않으면 이유를 적고 닫는다.
+두 SKILL 의 절차가 서로 다르게 말하는 셋(05-RC2 · 05-RC3 · 05-RC4)도 여기서 고친다. codex 러너의 실패 까닭 넷(05-RC8)과 codex 가 레포의 설정 파일을 읽는지(42-RC11)는 여기서 하지 않는다. 옮기는 작업이 그 러너를 지우고, 새 길은 `.codex` 를 뺀 사본에서 codex 를 돌린다.
 
 **재지 않은 새 실패 수**
 
@@ -190,28 +189,30 @@ PR 수의 값이 크다. 지금 전체 테스트는 한 번에 몇 시간이 걸
 
 ### 차례와 기다림
 
-기다리던 #525 · #527 · #531 은 모두 머지됐다. PR 1 은 승인 뒤 바로 시작할 수 있다.
+기다리던 #525 · #527 · #531 은 모두 머지됐다. PR 1 은 승인 뒤 바로 구현을 시작하고, codex 리뷰를 옮기는 PR 둘이 머지된 뒤에 연다.
 
 | 무엇 | 기다리는 것 |
 |---|---|
+| PR 1 가운데 codex 작업이 고치는 파일(아래) | `feature/codex-dispatch-check` 와 `feature/codex-doc-reviews` 의 머지 |
 | PR 1 의 `shared/tests/test_switch_tables.sh` | 열린 #495 가 같은 파일의 다른 줄을 고친다. 그때 머지되지 않았으면 은퇴 변수 커밋만 뒤로 미룬다 |
 | PR 2 | PR 1. 05-RC11 과 04-RC24 가 PR 1 이 고친 펜스와 `verdict.py` 위에 선다 |
 | PR 2 의 `tests/test_detect_codex.sh` | 정비 E5 의 #540 |
 | skill 크기 줄이기 로드맵 E5 | 두 SKILL 의 글이 끝나는 PR 2. 머지되면 그쪽에 알린다 |
 | 정비 E9(끄기 질문) | 이 에픽의 PR 2. 같은 SKILL 의 다른 문장이다 |
 
-**codex 리뷰를 옮기는 작업과의 차례.** 아직 PR 이 없는 브랜치 둘(`feature/codex-dispatch-check` · 그 뒤의 `feature/codex-doc-reviews`)이 codex 를 부르는 길을 새 스크립트로 바꾼다. 앞의 것은 두 SKILL · `qg-worktree.sh` · `setup-qg.sh` 를 함께 고치고, 뒤의 것은 `run_codex_reviewer.sh` 와 그 테스트를 지우고 `qg-worktree.sh` 를 `shared/` 로 옮긴다.
+**codex 리뷰를 옮기는 작업과의 차례.** 아직 PR 이 없는 브랜치 둘(`feature/codex-dispatch-check` · 그 뒤의 `feature/codex-doc-reviews`)이 codex 를 부르는 길을 새 스크립트로 바꾼다. 앞의 것은 두 SKILL · `qg-worktree.sh` · `setup-qg.sh` 를 함께 고치고, 뒤의 것은 `run_codex_reviewer.sh` 와 그 테스트를 지우고 `qg-worktree.sh` 를 `shared/` 로 옮긴다. 리더끼리 이 둘을 먼저 머지하기로 했다(2026-12-25).
 
-- 어느 쪽도 기다리지 않는다. 먼저 머지되는 차례는 리더가 정한다.
-- E4 가 먼저면 처분표대로 고친다. 그쪽이 합치면서 자기 새 파일에 맞춘다.
-- 그쪽이 먼저면 대상이 없어진 행은 「이미 고쳐짐(PR 번호)」 으로 닫는다. 처분표의 「codex 작업이 먼저 머지되면」 이 그 행들이다. 사본 치우기(42-RC1)와 주인 기록 경고(37-RC9)는 그쪽 사본에도 그대로 있으므로, 옮겨 간 자리에서 고친다.
-- 42-RC11 을 재기 직전에 그쪽 상태를 먼저 본다. 곧 지워질 길을 재느라 codex 를 부르지 않는다.
+- **먼저 구현하는 것** — 그쪽이 고치지 않는 파일이다. `verdict.py` · `secret-scan.py` · `synthesize_findings.py` · `with-suite-lock.sh` · `differential-test.md` 와 그 테스트들.
+- **그 위에서 하는 것** — 그쪽도 고치는 파일이다. 두 `SKILL.md` · `shared/worktree/qg-worktree.sh` · `setup-qg.sh` · `e2e-state.sh` · `switches.md` · README, 테스트 `test_review_scope_composition.sh` · `test_qg_worktree_helper.sh` · `test_setup_qg.sh` · `test_switch_tables.sh`. 판정 줄의 꼴을 바꾸는 커밋은 SKILL 의 펜스까지 함께 바꿔야 하므로, 둘이 머지된 `main` 을 합친 뒤 PR 을 연다.
+- **대상이 없어지는 행** — 처분표의 「codex 작업이 먼저 머지된다」 가 그 행들이다. 두 PR 이 머지되면 그 글에서 다시 확인하고 「이미 고쳐짐(PR 번호)」 으로 닫는다. 아직 머지 전이라 지금은 표의 처분을 바꾸지 않는다.
+- **옮겨 간 자리에서 고치는 것** — 사본 치우기(42-RC1)와 주인 기록 경고(37-RC9)다. 그쪽 끝에서도 다른 저장소의 worktree 가 지워지는 것을 임시 레포에서 다시 봤다.
+- **두 PR 이 많이 늦으면** 사용자에게 알리고 차례를 다시 정한다.
 
 그 밖에 PR 없이 도는 `feature/conductor-resource-use` 가 SKILL 의 준비 펜스 끝과 README 의 다른 줄을, `fix/codex-cleanup-test-gh` 가 codex 러너 테스트 둘을 고친다. 고치는 줄이 달라 기다리지 않고, 뒤에 머지하는 쪽이 합친다.
 
 PR 1 의 브랜치는 `feature/stale-quality-gates`, PR 2 는 `feature/stale-quality-gates-cleanup` 이다. 뒤의 것은 앞의 것이 머지된 `main` 에서 만든다. 로드맵 E4 블록의 `브랜치:` 줄에 뒤의 이름을 더한다.
 
-두 PR 다 quality-gates 의 설치본만 바꾼다. PR 2 가 spec-distill 에서 지우는 것은 `tests/` 아래라 그 판은 오르지 않는다. 브랜치에서는 CHANGELOG 의 `## [Unreleased]` 에만 적는다. 전체 테스트 앞에서 `python3 tools/release/merge_pr.py --sync` 를 돌리고, 판은 머지 명령(`--bump quality-gates=<급>`)이 적는다. 소개 글을 고치는 행(04-RC19)은 `plugin.json` 의 설명 칸만 바꾸고 판은 건드리지 않는다.
+PR 1 은 quality-gates 와 spec-distill 의 설치본을 바꾼다. `shared/worktree/qg-worktree.sh` 를 두 플러그인이 링크로 싣기 때문이고, 두 CHANGELOG 에 적는다. PR 2 는 quality-gates 의 설치본만 바꾼다. PR 2 가 spec-distill 에서 지우는 것은 `tests/` 아래라 그 판은 오르지 않는다. 브랜치에서는 CHANGELOG 의 `## [Unreleased]` 에만 적는다. 전체 테스트 앞에서 `python3 tools/release/merge_pr.py --sync` 를 돌리고, 판은 머지 명령(`--bump quality-gates=<급>`, PR 1 은 `--bump spec-distill=<급>` 도)이 적는다. 소개 글을 고치는 행(04-RC19)은 `plugin.json` 의 설명 칸만 바꾸고 판은 건드리지 않는다.
 
 ## 테스트할 자리
 
@@ -219,12 +220,11 @@ PR 1 의 브랜치는 `feature/stale-quality-gates`, PR 2 는 `feature/stale-qua
 |---|---|---|---|
 | `verdict.py --emit-args` · `--line` 의 출력과 종료 코드 | AC2 | 잰 0 · 잰 3 · 재지 않음 · 결과 파일은 있는데 하나도 못 잼 · 일부만 잼(새 실패 0 과 1 이상, 다른 까닭으로 `defect` 인 때 포함) · 맡을 러너가 없는 파일이 섞임 · 모두 오류로 끝남 · 스스로 어긋난 결과 파일(4) · 사유도 결과도 없음(2) · 차등과 무관한 사유만 있음(4) · 값이 빠짐(2) · 못 잡음: 모델이 펜스 밖에서 줄을 지어내는 것 | `test_v1_verdict_line.sh` · `test_synthesize_findings.sh` |
 | 판정 펜스 셋과 차등 펜스 | AC2 | 펜스를 뽑아 실제로 돌려 나온 줄 | `test_verdict_no_reread.sh` · `test_review_scope_composition.sh` |
-| `qg-worktree.sh` 의 치우기와 만들기 | AC3 | 다른 저장소의 worktree · 온전한 클론 · 옛 경로를 가리키는 `.git` · 관리 폴더가 이미 없는 자기 사본 · `.git` 없는 찌꺼기 · 자기 사본 · 연결된 worktree 안에서 부른 것 | `test_qg_worktree_helper.sh` |
+| `qg-worktree.sh` 의 치우기와 만들기(기준선 · head · codex 사본) | AC3 | 다른 저장소의 worktree · `GIT_DIR` 이 켜진 환경에서 부른 것 · 온전한 클론 · 옛 경로를 가리키는 `.git` · 관리 폴더가 이미 없는 자기 사본 · `.git` 없는 찌꺼기 · 자기 사본 · 연결된 worktree 안에서 부른 것 | `test_qg_worktree_helper.sh` |
 | `secret-scan.py` 의 판결 줄 | AC4 | 네 꼴로 쪼갠 키 · 쪼개지 않은 키 · 같은 표시가 든 평범한 글 · 못 잡음: 처음 보는 꼴의 비밀값 | `test_secret_scan.py` |
 | 메모 만들기 · 지우기 펜스와 실행 임시 폴더의 정리 · 만들기 펜스 | AC5 | 정상 실행의 끝에서 메모가 지워짐 · 만든 뒤 죽은 실행 · 지우지 못한 폴더 · 두 번 만들기 · 못 잡음: 그 세션이 다시 품질 게이트를 부르지 않는 경우 | `test_run_tmp_cleanup.sh` |
-| `run_codex_reviewer.sh` 의 결과 파일 | AC6 | 고치는 실패 넷의 `meta.reason` | `test_codex_runner_degrade_contract.sh` |
 | `setup-qg.sh` · `e2e-state.sh` · `with-suite-lock.sh` 의 알림 | AC6 | 끝나지 않은 실행 뒤와 끝난 실행 뒤의 시작(알림은 한 번) · 정리까지 실패한 부팅과 신호, 정리가 성공한 부팅 실패 · 쓰기를 막은 세션 폴더에서 명령 둘 · 읽지 못하는 겹침 기록 | `test_setup_qg.sh` · `test_e2e_state.sh` · `test_with_suite_lock.sh` · `test_differential_procedure.sh` |
-| 문서 비평의 펜스가 만드는 파일 | AC8 | 대상 둘 · 라운드 둘이 서로 덮지 않음 · 작업 폴더가 깨끗함 · 다음 코드 리뷰가 이 파일을 빼는 것 | `test_artifact_slots.sh` · `test_review_diff.sh` |
+| 문서 비평의 펜스가 만드는 파일 | AC8 | 옮기는 작업이 더한 테스트가 이미 보는 것(이름 목록)에, 대상 둘 · 라운드 둘이 서로 덮지 않음 · 작업 폴더가 깨끗함 가운데 빠진 것만 더한다 | `test_artifact_slots.sh` · `test_review_diff.sh` |
 | `shared/entry/entry_preflight.py` 가 읽는 은퇴 변수 표(`switches.md`) | AC7 | 켜 둔 사용자가 시작할 때 알림을 본다 | `shared/tests/test_switch_tables.sh` |
 | 범위 알림의 문장 | AC1 | 기본 범위가 커밋 안 된 변경까지 본다는 말이 있다 · 못 잡음: 모델이 다르게 옮기는 것 | `test_plain_qg_templates.sh` |
 
@@ -239,7 +239,7 @@ PR 1 의 브랜치는 `feature/stale-quality-gates`, PR 2 는 `feature/stale-qua
 | quality-pipeline 의 실행 임시 폴더 정리 | 그대로 쓴다 | 메모를 그 안에 만들면 정리를 새로 만들 필요가 없다 |
 | `secret-scan.py` 의 규칙 | 그대로 쓴다 | 보는 글만 하나 늘린다 |
 | Python 의 `html.unescape` | 그대로 쓴다 | 엔티티를 푸는 표준 함수다 |
-| `run_codex_reviewer.sh` 154행의 결과 꼴 | 그대로 쓴다 | 같은 파일에 이미 맞는 꼴이 있다 |
+| `qg-worktree.sh` 의 `without_repo_env` | 그대로 쓴다 | 부른 쪽의 git 환경을 떼고 git 을 부르는 함수가 같은 파일에 있다 |
 | `switches.md` 와 시작할 때의 알림 | 그대로 쓴다 | 은퇴 변수를 알리는 길이 이미 있다 |
 | `check_invocation_surface.py` | 그대로 쓴다 | 지우는 테스트가 하던 확인을 이미 더 넓게 한다 |
 | 차등 결과 파일의 `counts:` · `degrade_causes:` 줄 | 그대로 쓴다 | 하나도 못 잼과 일부만 잼을 이미 가른다. 두 플러그인이 함께 싣는 스크립트를 고칠 필요가 없다 |
@@ -279,10 +279,10 @@ PR 1 의 브랜치는 `feature/stale-quality-gates`, PR 2 는 `feature/stale-qua
 
 - **AC1** — 기본 범위로 돌면 알림이 「브랜치에서 바뀐 것과 커밋 안 된 변경」 을 봤다고 말하고, `branch` 는 커밋된 것만 본다고 말한다. SKILL 과 README 가 같은 말을 한다.
 - **AC2** — 차등 테스트를 재지 않은 실행과, 돌았지만 하나도 재지 못한 실행의 판정 줄에 새 실패 수 0 이 나오지 않고 재지 않았다는 표시가 나온다. 일부를 재지 못했거나 가르지 못한 실행은 판정이 무엇이든 잰 수와 함께 일부를 확인하지 못했다는 표시가 같은 줄에 나온다. 모두 잰 실행의 줄은 지금과 같다. 재지 않았거나 일부만 쟀다면서 그 까닭이 없으면 판정 줄이 나오지 않는다.
-- **AC3** — 사본 자리에 다른 저장소의 worktree 나 온전한 클론이 있으면 `remove` 와 새로 만들기가 지우지 않고 까닭을 대고 멈춘다. 자기 사본은 관리 폴더가 이미 없어도 치우고, `.git` 없는 찌꺼기는 지금처럼 치운다.
+- **AC3** — 사본 자리에 다른 저장소의 worktree 나 온전한 클론이 있으면 `remove` 와 새로 만들기가 지우지 않고 까닭을 대고 멈춘다. 부른 쪽 환경에 `GIT_DIR` 이 있어도 같다. 기준선 · head · codex 사본에 모두 해당한다. 자기 사본은 관리 폴더가 이미 없어도 치우고, `.git` 없는 찌꺼기는 지금처럼 치운다.
 - **AC4** — HTML 주석 · 굵게 표시 · 엔티티 · 역슬래시로 쪼갠 알려진 꼴의 키가 게시 앞에서 막힌다. 지금 막히는 것은 모두 계속 막힌다. 같은 표시가 든 평범한 글은 지나간다.
 - **AC5** — 메모를 만든 뒤 죽은 실행의 메모 폴더를, 같은 세션의 다음 시작이 치운다. 정상으로 끝난 실행의 메모는 그 끝에서 없어진다. 임시 폴더를 지우지 못하면 그 절대 경로와 까닭이 한 줄로 보이고 실행은 계속된다. 공유 임시 폴더의 다른 폴더는 건드리지 않는다.
-- **AC6** — 아래 실패가 저마다 까닭과 함께 보인다: codex 러너의 실패 넷(`meta.reason`) · 부팅 뒤 정리 실패(`stop-failed:` 줄이나 그 까닭) · 겹침 기록을 못 쓴 것(명령마다 한 줄)과 못 읽은 것(결과 글) · 주인 기록 실패. 없어진 인자의 알림은 앞 실행이 끝났든 아니든 시작마다 한 번 나온다.
+- **AC6** — 아래 실패가 저마다 까닭과 함께 보인다: 부팅 뒤 정리 실패(`stop-failed:` 줄이나 그 까닭) · 겹침 기록을 못 쓴 것(명령마다 한 줄)과 못 읽은 것(결과 글) · 주인 기록 실패. 없어진 인자의 알림은 앞 실행이 끝났든 아니든 시작마다 한 번 나온다.
 - **AC7** — `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` 를 켜 둔 사용자는 시작할 때 은퇴 알림을 보고, codex 에는 의도가 그대로 실린다.
 - **AC8** — artifact-critique 를 돌려도 사용자의 작업 폴더에 중간 파일이 생기지 않는다. 한 세션의 대상과 라운드가 서로의 파일을 덮지 않고, 다음 코드 리뷰가 그 파일을 리뷰 대상으로 삼지 않는다.
 - **AC9** — quality-gates 의 산 글에 뜻을 적은 문서가 없는 원칙 번호가 남지 않는다. 공용 파일의 링크, 준비 단계 이름 P0–P6, 코드의 변수 이름은 제외한다. 보안 리뷰어의 도구 목록, 웹을 주지 않는 까닭, 비신뢰 입력을 지시로 따르지 말라는 문장, 리뷰어가 파일을 고치지 않는다는 문장은 그대로다.
@@ -376,4 +376,4 @@ PR 1 의 브랜치는 `feature/stale-quality-gates`, PR 2 는 `feature/stale-qua
 - 2026-12-25 · 사용자 · 이슈 #267 의 12번 — 끝난 설계 · 계획 문서를 리뷰에서 빼지 않고 닫는다(「그대로 두고 닫는다 (Recommended)」).
 - 2026-12-25 · 리더 · 일부라도 재지 못한 결과를 「새 실패 0」 으로 내지 않는다. 공용 스크립트와 공용 테스트의 주석 두 줄은 E5 의 둘째 PR 로 넘긴다.
 - 2026-12-25 · 작성자 제안 · 일부만 쟀으면 잰 수 뒤에 「(확인 못 한 것 있음)」 을 붙인다.
-- 2026-12-25 · 작성자 제안 · codex 리뷰를 옮기는 브랜치 둘을 기다리지 않고, 그쪽이 먼저 머지되면 대상이 없어진 행을 닫는다.
+- 2026-12-25 · 리더 · codex 리뷰를 옮기는 브랜치 둘을 먼저 머지한다. PR 1 은 겹치지 않는 파일부터 구현하고, 나머지는 그 위에서 고친 뒤 연다. 열린 일의 파일만 기다린다는 S6 대로라 따로 묻지 않았다.
