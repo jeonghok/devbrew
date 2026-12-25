@@ -4,13 +4,13 @@ description: >
   Use right after superpowers:brainstorming writes and commits a design doc
   (`...-design.md` in the design-doc folder `specs_dir`), before superpowers:writing-plans — this review takes the
   place where brainstorming, after its builder check and that check's questions, hands the document
-  over for approval. Pass the design doc path as the argument. Optionally pass `--bundle <epic bundle or context brief>` — it must be the file the design doc's `source_intent` names. Runs the shared
+  over for approval. Pass the design doc path as the argument. Optionally pass `--bundle <epic bundle, context brief, or job file (INTENT.md)>` — it must be the file the design doc's `source_intent` names. Runs the shared
   document-review engine with the design-doc profile (snapshot → detection → codex → anonymize →
   re-critique → freeze-check and routing → gate) inside a single turn and closes with the shared
   proceed gate. Design-mode only — the context brief has its own reviewers (reviewing-brief).
 metadata:
   cost_class: medium
-argument-hint: <설계문서 경로> [--bundle <에픽 묶음|context brief>]
+argument-hint: <설계문서 경로> [--bundle <에픽 묶음|context brief|과제 파일>]
 allowed-tools:
   - Bash(python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill spec-review)
 ---
@@ -129,7 +129,7 @@ DEVBREW_PATH_EOF
 ```
 <!-- path-assign:end -->
 
-인자에 `--bundle <에픽 묶음|context brief>` 가 붙으면 그 값을 `bundle_arg` 로 뗀다 — 설계문서 경로는 첫 인자다. 상태 디렉토리 블록 다음, 엔진 라운드 전에 아래 펜스를 한 번 돌린다. 펜스 앞에 `spec_path` · `bundle_arg` · `repo_root` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다. `--bundle` 은 리뷰어에게 가지 않는다 — 리뷰어는 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 로 정답 출처에 닿고, 이 펜스는 그 값이 그 머리 키와 같은 파일인지 확인해 진입 대조와 승인 때 로드맵 위치의 입력으로 쓴다.
+인자에 `--bundle <에픽 묶음|context brief|과제 파일>` 가 붙으면 그 값을 `bundle_arg` 로 뗀다 — 설계문서 경로는 첫 인자다. 상태 디렉토리 블록 다음, 엔진 라운드 전에 아래 펜스를 한 번 돌린다. 펜스 앞에 `spec_path` · `bundle_arg` · `repo_root` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다. `--bundle` 은 리뷰어에게 가지 않는다 — 리뷰어는 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 로 정답 출처에 닿고, 이 펜스는 그 값이 그 머리 키와 같은 파일인지 확인해 진입 대조와 승인 때 로드맵 위치의 입력으로 쓴다.
 
 <!-- bundle-entry:begin -->
 ```bash
@@ -778,7 +778,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
 
 **로드맵 에픽이면 — 둘째 줄은 리더 호출.** 설계문서 frontmatter 에 `roadmap:` 줄이 있으면 「승인 — 이어서 리더」 가 같은 턴에 따르고 기타 칸 「`/new` 후」 가 치게 하는 둘째 줄은 위 줄 대신 `/spec-distill:epic-conductor <roadmap 절대경로>` 다(`<roadmap 절대경로>` 는 `roadmap:` 값을 git 작업 트리 루트에 붙인 것) — 계획은 리더가 계획 agent 로 보낸다. 위 writing-plans 줄은 지우지 않고 「계획 agent 의 입력(리더가 넘긴다 — 리더 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 그대로 보인다 — 리더가 그 줄을 계획 agent 에게 넘긴다. 노출하지 못하면 줄을 만들지 못한 사유와, `/spec-distill:epic-conductor` 를 인자 없이 부르면 로드맵을 찾는다는 것을 알린 뒤 멈춘다. 이 갈래는 리더 세션 없이 이 리뷰를 부른 경우다 — 리더 세션이 돌린 리뷰는 아래 문단이다. `roadmap:` 줄이 없으면 위 줄 그대로다.
 
-**리더 세션이 돌린 리뷰면 — 승인 질문 하나.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 리더 세션(`/spec-distill:epic-conductor`, 또는 그 손 절차를 따르는 세션)이 이 리뷰를 돌렸으면, 2단계 질문은 위 「승인 — 이어서 리더」 의 이어 가는 게이트 대신 정본의 「리더 아래 — 승인 질문 하나」 셋이다 — 「승인 — 계획 담당자에게」 · 「수정 필요」 · 「멈춤」. 계획부터는 리더 세션이 보내는 계획 담당자(계획 agent)가 하므로 리더를 부르는 「이어서」 도, 다음 단계 줄을 보이는 기타 칸 「`/new` 후」 도 없다. 「수정 필요」 는 위 「수정 필요」 의 후속 갈래 그대로이고, 「멈춤」 은 상태를 보존하고 끝낸다. 같은 호출에 지휘 순환 걸음 3 의 병렬 질문이 둘째 질문으로 붙을 수 있다(지휘 절차 걸음 3). 승인이면 `### 미커밋 확인` → 승인 줄 기록(고른 선택지 원문)과 그 에픽 worktree 의 커밋 → 기계 상태 저장(위 writing-plans 줄을 계획 agent 의 입력 줄로 둔다)을 마친 뒤, 같은 턴에 리더 세션이 계획 agent 를 보낸다(지휘 절차의 걸음 3). 이 갈래는 명령 두 줄을 노출하지 않고 여기서 턴을 끝내지도 않는다 — 아래 정지 요건은 기타 칸 「`/new` 후」 의 것이다. 승인을 고르고 기록과 계획 agent 보내기 없이 설명만 하고 끝내면 polite stop 이다. team 형식 로드맵의 과제(설계 파일 옆에 INTENT.md 가 있는 과제 폴더)면 질문 글은 `conductor_ledger.py ask-head --human "spec 승인" --roadmap <로드맵> --job <과제>` 가 낸 머리로 시작하고, 승인 줄은 고른 글을 넘기지 않고 `conductor_ledger.py record --human "spec 승인" --roadmap <로드맵> --job <과제>` 가 쓴다 — 그 줄을 쓴 뒤 커밋한다. 레포 설정이 `human_gate: 끔` 이면 형식 정본(`team-files.md`) §5 의 꺼졌을 때 길로 적는다.
+**리더 세션이 돌린 리뷰면 — 승인 질문 하나.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 리더 세션(`/spec-distill:epic-conductor`, 또는 그 손 절차를 따르는 세션)이 이 리뷰를 돌렸으면, 2단계 질문은 위 「승인 — 이어서 리더」 의 이어 가는 게이트 대신 정본의 「리더 아래 — 승인 질문 하나」 셋이다 — 「승인 — 계획 담당자에게」 · 「수정 필요」 · 「멈춤」. 계획부터는 리더 세션이 보내는 계획 담당자(계획 agent)가 하므로 리더를 부르는 「이어서」 도, 다음 단계 줄을 보이는 기타 칸 「`/new` 후」 도 없다. 「수정 필요」 는 위 「수정 필요」 의 후속 갈래 그대로이고, 「멈춤」 은 상태를 보존하고 끝낸다. 같은 호출에 지휘 순환 걸음 3 의 병렬 질문이 둘째 질문으로 붙을 수 있다(지휘 절차 걸음 3). 승인이면 `### 미커밋 확인` → 승인 줄 기록(고른 선택지 원문)과 그 에픽 worktree 의 커밋 → 기계 상태 저장(위 writing-plans 줄을 계획 agent 의 입력 줄로 둔다)을 마친 뒤, 같은 턴에 리더 세션이 계획 agent 를 보낸다(지휘 절차의 걸음 3). 이 갈래는 명령 두 줄을 노출하지 않고 여기서 턴을 끝내지도 않는다 — 아래 정지 요건은 기타 칸 「`/new` 후」 의 것이다. 승인을 고르고 기록과 계획 agent 보내기 없이 설명만 하고 끝내면 polite stop 이다. team 형식 로드맵의 과제(설계 파일 옆에 INTENT.md 가 있는 과제 폴더)면 질문 글은 `conductor_ledger.py ask-head --human "spec 승인" --roadmap <로드맵> --job <과제>` 가 낸 머리로 시작하고, 승인 줄은 고른 글을 넘기지 않고 `conductor_ledger.py record --human "spec 승인" --roadmap <로드맵> --job <과제>` 가 쓴다 — 그 줄을 쓴 뒤 커밋한다. 레포 설정이 `human_gate: 끔` 이면 형식 정본(`team-files.md`) §10 의 「꺼진 대조」 글머리를 따라 적는다.
 
 - **명령 노출 뒤 조기 진행 금지 — 「/new 후」 의 정지 요건** — 기타 칸 「/new 후」 로 두 줄을 노출한 자리에만 선다. 그 자리에서 **턴 종료(STOP)** 한다. 같은 턴에서 `writing-plans` 를
   호출하지 않는다(로드맵 에픽이면 리더도 — 명령 전 진입은 「/new 후」 를 무력화한다). 진입은 사용자가 두 줄을 실제로 입력한
