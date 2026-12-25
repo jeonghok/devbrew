@@ -1040,6 +1040,13 @@ case_AC38_r4_m1_revert_target_flagged() {
   py docreview_state.py decide --state-dir "$d" --id 'dddd0001#r2.1' --choice adopt --quote '이 변경 승인' >/dev/null
   assert_not_contains "$(py docreview_state.py gate --state-dir "$d" --render)" "원복하면 원래 글이 아니라" "AC38 4차m1 양성 짝: 앞 변경을 사용자가 받아들였으면 알리지 않는다"
   rm -rf "$d"
+  # 원복을 골랐는데 다음 라운드까지 되돌리지 않아 기한이 지난 결정에도 같은 줄이 선다
+  d="$(revert_target_flagged_state)"
+  py docreview_state.py decide --state-dir "$d" --id 'dddd0002#r2.1' --choice reject --quote '되돌린다' >/dev/null
+  next_round "$d" "$d/r3.md" '열기' >/dev/null   # 라운드 4 는 상한 밖이라 추가 승인이 든다
+  assert_eq "$(st_yaml "$d" 'st["decides"]["dddd0002#r2.1"]["state"]')" "expired" "AC38 4차m1 전제: 되돌리지 않은 원복 결정은 기한이 지났다"
+  assert_contains "$(item_block "$(py docreview_state.py gate --state-dir "$d" --render)" 'dddd0002#r2.1' 5)" "원복하면 원래 글이 아니라 라운드 2 에 허가 없이 바뀐 글로 돌아간다" "AC38 4차m1: 기한이 지나 막힌 결정의 행에도 원복하면 돌아갈 글을 알린다"
+  rm -rf "$d"
 }
 snap_edit() {   # snap_edit <snapshot.json> <python-stmt over d> — 스냅숏을 고쳐 쓴다(위조 흉내)
   python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p,encoding="utf-8")); exec(sys.argv[2]); json.dump(d, open(p,"w",encoding="utf-8"), ensure_ascii=False)' "$1" "$2"
@@ -1529,7 +1536,7 @@ case_choices_offered_equal_accepted() {
   normal="$(jget "$d/fin2.json" '[x["id"] for x in d["findings"] if x["disposition"]=="decide" and "expired" not in x["summary"]][0]')"
   # 「expired(비후속)」 — 새 decide 를 이번 라운드(2)에 심어 채택 → 다음 라운드
   # 무변경 → expired, 후속은 만들지 않는다(finalize 를 다시 안 부른다).
-  seed_findings "$d" '[{"id":"ffff0001#r2.1","lineage":"ffff0001#r2.1","bucket":"ffff0001","origin":"reviewer","layer":2,"category":"ambiguity","anchor":"#2-goals","edit_scope":"#2-goals","disposition":"decide","summary":"막힌 만료 테스트용","evidence":null,"blocks":[],"kind":"pre","decision_view":{"if_unfixed":"막힌 채 남는다","replacement":"막힌 것을 고친다","basis":"12행","impact":"#2-goals (ambiguity) · 인용 0 섹션"}}]'
+  seed_findings "$d" '[{"id":"ffff0001#r2.1","lineage":"ffff0001#r2.1","bucket":"ffff0001","origin":"reviewer","layer":2,"category":"ambiguity","anchor":"#2-goals","edit_scope":"#2-goals","disposition":"decide","summary":"막힌 만료 테스트용","evidence":null,"blocks":[],"kind":"pre","contradicts":"D1.1","decision_view":{"if_unfixed":"막힌 채 남는다","replacement":"막힌 것을 고친다","basis":"12행","impact":"#2-goals (ambiguity) · 인용 0 섹션"}}]'
   py docreview_state.py decide --state-dir "$d" --id 'ffff0001#r2.1' --choice adopt --quote '채택' >/dev/null
   next_round "$d" "$FX/design-sample.md" >/dev/null        # 라운드 3 — 변경 없음 → ffff expired(후속 없음)
   local blocked="ffff0001#r2.1"
@@ -1544,12 +1551,13 @@ case_choices_offered_equal_accepted() {
   assert_eq "$(dc_choices "$d" "$blocked")" "['adopt', 'reject']" "제안=수용: expired(비후속) — decide_choices 도 보류 없이 둘"
   assert_eq "$(choices_match_expired "$render" "$blocked" "$d")" "True" \
     "제안=수용: expired(비후속) — 렌더의 괄호 열거와 decide_choices 가 같은 집합(I4 — 렌더 텍스트로도 잰다)"
-  assert_eq "$(item_block "$render" "$blocked" 4 | tail -n +2)" "  그대로 두면: 막힌 채 남는다
+  assert_eq "$(item_block "$render" "$blocked" 5 | tail -n +2)" "  그대로 두면: 막힌 채 남는다
   고치면: 막힌 것을 고친다
   근거: 12행
-  자리: #2-goals (ambiguity) · 인용 0 섹션" "기한이 지나 막힌 결정: 첫 줄 뒤에 그대로 두면 · 고치면 · 근거 · 자리가 이 차례로 선다"
-  assert_eq "$(item_block "$render" "$blocked" 5 | sed -n 6p | grep -c '^  대안: ')" "0" \
-    "기한이 지나 막힌 결정: 다섯째 줄에 「대안:」 을 더하지 않는다(첫 줄에 이미 있다)"
+  자리: #2-goals (ambiguity) · 인용 0 섹션
+  반대라고 한 결정: D1.1" "기한이 지나 막힌 결정: 첫 줄 뒤에 그대로 두면 · 고치면 · 근거 · 자리 · 반대라고 한 결정이 이 차례로 선다"
+  assert_eq "$(item_block "$render" "$blocked" 6 | sed -n 7p | grep -c '^  대안: ')" "0" \
+    "기한이 지나 막힌 결정: 그 아래에 「대안:」 을 더하지 않는다(첫 줄에 이미 있다)"
 
   # 양성 짝 — `_is_reraise_successor` 가 `== fid`(대상 특정) 대신
   # `is not None`(존재만) 으로 넓어지면, 이 state 안에 재상승 사슬이 살아 있다는
@@ -3333,7 +3341,7 @@ case_labels_are_kind_dependent() {
   local fid; fid="$(jget "$d/fin.json" '[x["id"] for x in d["findings"] if x["category"]=="frozen_change"][0]')"
   assert_eq "$(st_yaml "$d" 'st["decides"]["'"$fid"'"]["kind"]')" "post" \
     "라벨 kind: 선결조건 — 이 항목은 kind=post 다(공허하지 않음의 증거)"
-  # 여섯 줄 렌더에서 이 항목(frozen_change, 항상 사상됨)의 블록은 헤더+5 = 6줄이다. -A6 은 다음 블록의 헤더 한 줄까지 삼킨다 — 대안 줄까지는 닿으면서
+  # 여섯 줄 렌더에서 이 항목(frozen_change)의 블록은 헤더+5 = 6줄이다. -A6 은 다음 블록의 헤더 한 줄까지 삼킨다 — 대안 줄까지는 닿으면서
   # «자기 블록만» 잡도록 -A5 를 쓴다.
   local blk; blk="$(item_block "$render" "$fid" 5)"
   assert_grep "$blk" '현재 변경 유지\(채택\)' "AC17: post 의 adopt 라벨은 「현재 변경 유지(채택)」"

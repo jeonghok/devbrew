@@ -6,7 +6,7 @@
 #          선택지 설명 · 줄일 때의 규칙 넷 · 기타 칸의 「전문」을 적는다. 다음 단계 질문을 띄우는 자리가
 #          첫 줄과 전문 파일의 경로를 표지를 푸는 펜스보다 먼저 돈 결과 글 펜스에서 받는다고 적는다.
 #   행동 — spec-review 의 펜스 글을 그대로 잘라 원장이 열린 설계문서로 돌린다(표지 주인 · 채널 줄 ·
-#          남의 표지 · 전문 파일 자리가 링크 · 질문 행 없는 승인 게이트에서 참고 목록 펜스 앞).
+#          남의 표지 · 전문 파일 자리가 링크 · 깨진 원장 · 질문 행 없는 승인 게이트에서 참고 목록 펜스 앞).
 #          펜스가 부르는 엔진 · writer · 표지 스크립트도 이 테스트가 실제로 돌린다(그 출력을 받는 쪽의 유일한 시험).
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
@@ -43,7 +43,8 @@ for f in "$SR" "$RB"; do
   g="$(printf '%s\n' "$body" | grep -n 'ledger_marker.py" check --dir "$STATE_DIR"' | head -1 | cut -d: -f1)"
   w="$(printf '%s\n' "$body" | grep -n 'docreview_state.py" gate-file --state-dir "$STATE_DIR"' | head -1 | cut -d: -f1)"
   [ -n "$g" ] && [ -n "$w" ] && [ "$g" -lt "$w" ] && ok "$name: 표지 확인이 전문 파일 쓰기보다 앞 줄이다" || no "$name: 표지 확인이 전문 파일 쓰기 앞에 없다"
-  assert_contains "$body" 'gate --state-dir "$STATE_DIR" --render --gate-file-result "$gf"' "$name: 결과 글이 쓰기 결과를 받는다"
+  assert_eq "$(printf '%s\n' "$body" | tail -n 1 | sed 's|"\$PR/|"$SD/|')" 'python3 "$SD/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render --gate-file-result "$gf"' \
+    "$name: 쓰기 결과를 받는 결과 글 명령이 펜스의 마지막 줄 전체다(그 종료 코드가 펜스의 종료 코드다)"
   assert_contains "$body" 'nofollow_write.py" append --out "$gf_path"' "$name: 채널 줄은 링크를 따라가지 않는 writer 로 덧붙인다"
   assert_contains "$body" "printf '\n## 다른 채널의 경고\n%s\n'" "$name: 채널 구역의 제목 줄이 엔진이 알아보는 글자다"
   assert_eq "$(grep -cF '<!-- gate-text:begin -->' "$f")" "1" "$name: 결과 글 펜스는 하나다"
@@ -139,6 +140,13 @@ assert_eq "$rc" "0" "링크 자리: 펜스가 rc 0 으로 끝난다"
 assert_grep "$out" '^전문: 전문 파일을 쓰지 못했다 — gate_file_write_failed' "링크 자리: 전문 줄이 쓰지 못한 사유로 시작한다"
 assert_contains "$out" "파일 목록이 두 가지로 읽힌다" "링크 자리: 전문 파일을 못 써도 결과 글은 나온다"
 assert_eq "$(cat "$T/outside.md")" "바깥 글" "링크 자리: 링크 너머의 파일에 쓰지 않았다(채널 줄도 덧붙이지 않았다)"
+
+# 4b — 표지는 내 것인데 원장이 깨졌다: 결과 글을 내지 못한 것이 rc 0(정상)이나 rc 3(표지)으로 보이지 않는다
+rm -f "$GF"; printf '손으로 덧붙인 줄\n' >> "$D/docreview-state.md"
+out="$(am_run "$OWNER")"; rc=$?
+[ "$rc" -ne 0 ] && [ "$rc" -ne 3 ] && ok "깨진 원장: 펜스가 0 도 3 도 아닌 rc(${rc})로 끝난다" || no "깨진 원장: 펜스가 rc ${rc} 로 끝났다 — 결과 글을 내지 못한 것을 가를 수 없다"
+assert_contains "$out" "ledger_corrupt" "깨진 원장: 엔진이 낸 사유가 나온다"
+assert_not_contains "$out" "파일 목록이 두 가지로 읽힌다" "깨진 원장: 결과 글을 내지 않는다"
 
 # 5 — 다음 단계 질문이 받는 첫 줄과 경로: 원장 열기 → 지적 없는 라운드 → 결과 글 펜스 → 참고 목록 펜스(표지를 푼다)
 repo2="$T/repo2"; mkdir -p "$repo2/docs" && git -C "$repo2" init -q
