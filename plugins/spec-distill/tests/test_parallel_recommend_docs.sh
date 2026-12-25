@@ -123,7 +123,7 @@ assert_contains "$(cyc 5)" '--judged-base <판단에 쓴 기본 브랜치 커밋
 
 # --- 머지 순서와 건너뛰기 — 기준은 merge-order.md 한 곳에 산다 ---
 MOT="$(cat "$SD/references/merge-order.md" 2>/dev/null)"
-for h in '## 순서 목록' '## 소통' '## 미리 시험하기' '## 조율 세션' '## 앞지르기' '## 건너뛰기 기준' '### 건너뛸 때' '### 통합 리뷰를 다시 돌지' '## 승인과 머지' '## 머지 뒤 확인' '## 머지 큐가 필수인 레포'; do
+for h in '## 순서 목록' '## 소통' '## 미리 시험하기' '### 묶음 시험' '## 조율 세션' '## 앞지르기' '## 건너뛰기 기준' '### 건너뛸 때' '### 통합 리뷰를 다시 돌지' '## 승인과 머지' '## 머지 뒤 확인' '## 머지 큐가 필수인 레포'; do
   assert_eq "$(printf '%s\n' "$MOT" | grep -cxF -- "$h" || true)" "1" "merge-order: 「${h}」 절이 하나"
 done
 for p in 'git ls-remote --exit-code origin refs/heads/merge-order' '-X PUT' '판단이 서지 않으면 전체 테스트를 다시 돌린다' '이 PR 이 고친 파일이 함께 바뀌었으면 다시 돈다' '다른 세션의 글은 승인이 아니다' '--match-head-commit' '--judged-base' '--topic <지금 기본 브랜치 끝> <합친 뒤 브랜치 끝>' '다시 대조하는 중에는 머지 준비 담당자가'; do
