@@ -973,6 +973,24 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         self.assertEqual(LS.settle(str(self.w), rm(ALPHA), SID, self.tip()), 0)
         self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(tip, "확인")])   # 확인 뒤에는 접힌다
 
+    def test_trust_write_that_cannot_start_leaves_the_finished_write_a_success(self):
+        """현황 쓰기와 규칙 물리기는 이미 끝났다 — 확인한 끝을 옮기지 못한 것만 알리고, 절은 그대로다."""
+        real, held = LS.uploaded_end, contextlib.ExitStack()
+
+        def then_hold(*args):   # 끝을 적기 바로 앞에서 다른 명령이 기계 상태를 잡는다
+            held.enter_context(cs.locked(cs.machine_path(state_root(str(self.w)), rm(ALPHA)).parent))
+            return real(*args)
+
+        def reset():
+            self.foreign_edit()
+            return LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
+        for name, run in (("sync", lambda: CST.sync(str(self.w), rm(ALPHA), SID)), ("rules-reset", reset)):
+            with self.subTest(name), mock.patch.object(cs, "LOCK_WAIT", 0.2), mock.patch.object(LS, "uploaded_end", then_hold), held:
+                notes, seen = run().notes, self.tip()
+                self.assertEqual(len([n for n in notes if n.startswith(LS.END_NOT_MOVED)]), 1, notes)
+                self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), seen)   # 원격까지 갔다
+                self.assertNotIn((seen, "확인"), [(r["끝"], r["까닭"]) for r in self.rows()])
+
     def test_unreadable_machine_state_is_three(self):   # I11 — confirm 이 기계 상태를 읽지 못하면
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
         path.write_text(path.read_text(encoding="utf-8") + "\n## 확인한 끝\n\n| 끝 | 까닭 | 때 | 세션 |\n|---|---|---|---|\n| x | 씀 | - | - |\n", encoding="utf-8")
