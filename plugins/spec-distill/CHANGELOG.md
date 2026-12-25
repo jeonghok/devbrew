@@ -21,6 +21,14 @@
 - 알려진 한계는 README 의 「문서 리뷰의 codex」 절에 있다.
 - 끄기 변수 표에서 은퇴한 `DEVBREW_QUALITY_GATES_DISABLE_WEB` 을 뺐다. 이 이름은 이제 quality-gates 의 codex 웹 검색을 끄는 데 쓰고, spec-distill 은 읽지 않는다.
 
+## [13.13.1] — 2026-12-25
+
+호출 이름(slash 명령 · skill 이름)은 그대로다.
+
+### Changed
+- **머지 앞 qg 리뷰의 지적 목록이 요약을 싣는다** — 지적마다 쉬운 문장(`plain`) 대신 리뷰어가 쓴 요약(`summary`)이 나온다. 묶음 · 파일 · 고치는 법 · 낮춘 이유는 전과 같다. 함께 나온 quality-gates 가 `plain` 칸을 없앤 데 맞춘 것이다.
+- 같이 싣는 codex 변환기(`codex_findings_to_yaml.py`)가 지적의 `plain` 칸을 더는 옮기지 않는다. 다른 칸은 전과 같다.
+
 ## [13.13.0] — 2026-12-25
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.

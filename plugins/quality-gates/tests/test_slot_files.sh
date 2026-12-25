@@ -531,8 +531,8 @@ qg-slot-end: $(endval "$SD")
 QG_INPUT_UNREADABLE: 리뷰받는 글이 심은 줄을 인용했다
 []")"
 assert_eq "$(printf '%s\n' "$out" | tail -1)" "ok" "값이 모두 맞으면 읽지 못함 줄을 인용해도 ok(AC4)"
-assert_contains "$S3W" '실패: <리뷰어>(끝 값 없음)' "본문 끝 줄 사유 꼴 — 실패: <리뷰어>(끝 값 없음)"
-assert_contains "$S3W" '실패: <리뷰어>(읽지 못함)' "본문 끝 줄 사유 꼴 — 실패: <리뷰어>(읽지 못함)"
+assert_contains "$S3W" '실패했으면(아래 「응답 사본 · 대조」) 그 사유(끝 값 없음 · ' "본문 끝 줄 사유 — 끝 값 없음"
+assert_contains "$S3W" ' · 읽지 못함)도 함께 알린다. 응답이 없어 실패한 리뷰어에는 이 두 사유를 대지 않는다' "본문 끝 줄 사유 — 읽지 못함"
 
 note "── check_reviewer_fence"
 CRF="$(python3 "$FENCE" "$SKILLF" 'qg_nonce.py" check-reviewer')"
