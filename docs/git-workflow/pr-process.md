@@ -11,6 +11,8 @@
 - [ ] [엣지 케이스 테스트]
 ```
 
+테스트를 더하거나 고치거나 지웠으면 [`docs/testing.md`](../testing.md) 가 요구하는 표와 줄을 본문에 싣는다.
+
 ## Creating a PR
 
 1. 브랜치가 base 브랜치와 동기화되어 있는지 확인
@@ -18,7 +20,7 @@
 3. PR 생성:
 
 ```bash
-gh pr create --title "<type>: <description>" --body "$(cat <<'EOF'
+gh pr create --title "<type>(<scope>): <설명>" --body "$(cat <<'EOF'
 ## Summary
 - <무엇이 왜 바뀌었는지>
 
@@ -33,18 +35,12 @@ EOF
 ## PR Title
 
 - 70자 미만
-- Conventional Commits prefix 사용: `feat:`, `fix:`, `refactor:` 등
-- 명령형 동사: "add" — "added" 아님
+- `<type>(<scope>): <설명>` 꼴이다. `type` 과 `scope` 는 [커밋 규칙](commit-conventions.md)을 따른다
+- 제목의 설명과 본문은 한국어로 쓴다
 
 ## Merge Strategy
 
-Default: **merge commit**
-
-| Strategy | When to use |
-|----------|------------|
-| **Squash merge** | 브랜치에 WIP/지저분한 commit 다수, base에 깨끗한 단일 commit 원할 때 |
-| **Merge commit** | 모든 commit이 깔끔하고 의미 있을 때, 전체 history 보존 원할 때 |
-| **Rebase** | linear history 원할 때, 모든 commit이 잘 형성되어 있을 때 |
+**merge commit** 으로 합친다.
 
 ### 설치본이 바뀌는 PR
 
@@ -85,8 +81,6 @@ GitHub 버튼으로 머지하면 `Unreleased` 가 main 에 남고, 새 판이 �
 `main` (또는 보호 대상 브랜치) protection 권장 설정:
 
 - **Require pull request reviews before merging** — 최소 1명 approval 필수
-- **Require status checks to pass before merging** — CI 통과 강제 (예: `lint`, `test`, `build`)
-- **Require linear history** (선택) — merge commit 금지 → squash 또는 rebase merge만 허용
 - **Do not allow force pushes** — protected 브랜치 history 무결성 보장
 - **Require signed commits** (선택) — GPG/SSH 서명 강제 (보안 critical 프로젝트)
 - **Dismiss stale pull request approvals when new commits are pushed** — 새 commit이 들어오면 이전 approval 자동 무효화
