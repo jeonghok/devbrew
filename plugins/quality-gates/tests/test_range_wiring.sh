@@ -200,7 +200,7 @@ case_text_locks() {
   assert_not_contains "$P2W" '고치고 다시 돌지 않고' "P2b: 고치고 다시 돌지 않는다는 옛 갈래 안내가 없다"
 
   local E2; E2="$(awk '/^## e2e$/{f=1;next} f&&/^\*\*E0/{exit} f' "$SK")"
-  assert_contains "$E2" '범위 모드도 질문 없이 걷기를 건너뛰' "e2e: 범위 모드는 걷지 않는다"
+  assert_contains "$E2" '범위 모드는 질문 없이 걷기를 건너뛰' "e2e: 범위 모드는 걷지 않는다"
   assert_contains "$E2" '[quality-gates] 범위 모드라 앱을 걷지 않는다' "e2e: 걷지 않는 이유를 공시한다"
 
   local FV; FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SK")"

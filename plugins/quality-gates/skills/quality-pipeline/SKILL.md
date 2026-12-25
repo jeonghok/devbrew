@@ -318,7 +318,7 @@ trivia 펜스다. trivia 실행은 `clean` 이 아니다(`not-certified (trivia)
    - 리뷰어가 받는 diff(`FILTERED_DIFF`)는 `$RD/review-i1.diff` 의 내용이다 — 문서 경로를 뺀 diff 이고, codex 는 이 파일을 읽고 보안 · 외부 리뷰어 · 재비판은 이 파일에 끝 값을 붙인 칸 사본의 경로를 받는다(Step 3 · Step 3.5). `review-i1.full.diff` 는 거르기 전 diff, `review-i1.names` 는 거르기 전 경로 목록이다.
    - 스코프가 `topic` · `range` 면 리뷰어로 가기 전에 [Trivia escape](#trivia-escape) 의 미룬 판단을 한다.
 
-   **Scope transparency (P8 determinism-economy):** 스코프가 *암묵 default(session)* 로 — 즉 `branch`/`--paths` arg 없이 — 풀렸다면 리뷰 범위가 이번 세션에서 바뀐 파일이라는 것과 그 수(`<COUNT>`), 브랜치 전체를 보려면 `/quality-gates:quality-pipeline branch` 로 부른다는 것을 사용자에게 알린다 (`<COUNT>` = `$resolved_scope_file_count` — 정의는 Step 4.5 "Resolved-scope file count" 참조, `check-review-scope.sh` 산출값이 아니다). 스코프가 `topic` 으로 풀렸으면 대신 리뷰 범위가 토픽이라는 것과 그 토픽(`topic_key:` 값), 바뀐 파일 수(`<COUNT>`), 구성원(`branches:` 값)을 알린다. 명시적 `/quality-gates:quality-pipeline branch`·`--paths`는 사용자가 scope를 이미 골랐으므로 알리지 않는다. 범위 모드도 알리지 않는다 — P2b 가 이미 알렸다. 이는 결정론 가드가 **아니다** — git 비교·차단 로직 없이 "scope가 암묵 session인가?"만 본다. 자연어로 표현된 scope 의도(예: "전체 PR", "지금 브랜치")는 별도 토큰 parser 없이 모델이 자유롭게 해석해 branch scope로 라우팅한다 (non-load-bearing routing은 모델 신뢰; `/quality-gates:quality-pipeline branch`는 결정론적 escape hatch로 유지).
+   **Scope transparency (P8 determinism-economy):** 스코프가 *암묵 default(session)* 로 — 즉 `branch`/`--paths` arg 없이 — 풀렸다면 리뷰 범위가 브랜치에서 바뀐 것과 커밋 안 된 변경이라는 것과 그 수(`<COUNT>`), 커밋된 것만 보려면 `/quality-gates:quality-pipeline branch` 로 부른다는 것을 사용자에게 알린다 (`<COUNT>` = `$resolved_scope_file_count` — 정의는 Step 1b "Resolved-scope file count", 이 수로 빈 범위를 막는 판정 바닥은 Step 4 의 "Verdict inputs" 표에 있다. `check-review-scope.sh` 산출값이 아니다). 스코프가 `topic` 으로 풀렸으면 대신 리뷰 범위가 토픽이라는 것과 그 토픽(`topic_key:` 값), 바뀐 파일 수(`<COUNT>`), 구성원(`branches:` 값)을 알린다. 명시적 `/quality-gates:quality-pipeline branch`·`--paths`는 사용자가 scope를 이미 골랐으므로 알리지 않는다. 범위 모드도 알리지 않는다 — P2b 가 이미 알렸다. 이는 결정론 가드가 **아니다** — git 비교·차단 로직 없이 "scope가 암묵 session인가?"만 본다. 자연어로 표현된 scope 의도(예: "전체 PR", "지금 브랜치")는 별도 토큰 parser 없이 모델이 자유롭게 해석해 branch scope로 라우팅한다 (non-load-bearing routing은 모델 신뢰; `/quality-gates:quality-pipeline branch`는 결정론적 escape hatch로 유지).
 
 ### Step 1b — changes-exist signal
 
@@ -346,8 +346,8 @@ them, and if the count were itself read off `check-review-scope.sh` the two
 could never disagree, silently disarming the floor for its default mode.
 If this count cannot be determined (`review-diff.sh` printed `degraded: yes` with `files: -` —
 the same git-sanity failure that makes `check-review-scope.sh` itself report
-`degraded: yes`: detached HEAD, no base branch, shallow clone), do NOT silently treat it as 0 — treat the run
-as `$degraded == yes` for the floor (Step 4.5's degraded advisory). This is
+`degraded: yes`: detached HEAD, no base branch, shallow clone), do NOT silently treat it as 0 — the floor
+cannot be checked, so show Step 4.5's degraded advisory. This is
 an already-known value; do not re-measure.
 
 > **Review-scope ownership.** You own review-scope resolution. If the scope you resolved at step 1
@@ -865,7 +865,7 @@ The verdict is the **one** `verdict:` line at the tail of `$RV/synth.out` (with 
 - 본 보고서의 `판정 degrade` 줄은 **그대로 보인다** — 차단이면 `**이 실행은 clean이 아니다**`,
   아니면 `공시(판정을 막지 않음)`. 판정은 바꾸지 않는다(그 사실은 이미 `verdict:` 에
   반영돼 있다). `dropped as malformed` 줄도 같다(V3).
-- `$degraded == yes` and `$resolved_scope_file_count == 0` → one advisory:
+- Step 1c 의 출력이 `degraded: yes` 이고 `files: -` → one advisory:
   `> [quality-gates] 범위를 확인하지 못했다(scope check degraded — detached HEAD / no base branch / unrelated history / shallow) — 바뀐 파일이 0개인지 보는 검사를 건너뛰었다(fail-open). 기준선 사유: <$degraded_reason>. Step 4 표의 다른 사유는 그대로 적용된다.`
 - A `granularity: bulk` adapter ran → also show `커버리지 미보장(러너가 선택을 무시함)`.
 - **차등 요약.** ② 가 D5 의 사본(`$RD/differential.yaml`)을 남겼으면 보인다 — 요약·재서술 없이:
@@ -950,7 +950,8 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.
 - 판정 입력은 그 파일의 D7 표가 정한다 — 합성기(Step 4)에 D5 가 세션 폴더에 남긴 사본 `--differential "$RD/differential.yaml"`
   또는 `--reason kill-switch` · `--reason error-axis` 중 하나를 싣는다.
 - 판정 줄의 차등 축(「차등 새 실패」 칸 · 차등 결함 · 차등 사유)은 ② 의 차등 결과 줄(`qg-verdict-args: --new-failures K …`)이
-  정한다 — D5 · D7 의 펜스가 그 사본의 `new_failures:` 에서 낸다. [Final verdict](#final-verdict) 의 판정 펜스가 그 줄을 붙인다.
+  정한다 — 값은 `verdict.py --emit-args` 가 그 사본의 `counts:` · `new_failures:` · `degrade_causes:` 로 정하고, 사본 없이 사유만 받으면(D7)
+  `unmeasured` 를 낸다. [Final verdict](#final-verdict) 의 판정 펜스가 그 줄을 붙인다.
 - 차등 회귀(`confirmed_product_defect: true`)는 고칠 패치가 없는 defect 다 — Step 4.5 가 고칠 목록의 `### 차등 회귀` 에
   결함 unit(`NEW_REGRESSION` · `NEW_TEST_RED`)마다 고칠 방법 한 줄과 함께 싣는다(막는 지적이 함께 있어도).
 - 파이프라인이 어느 경로로 끝나든(최종 판정 · 중단) 마지막에 D8(실행 안 메모 지우기)을 돈다 — 최종 판정이면
@@ -971,10 +972,10 @@ python3 "$QG/scripts/verdict.py" --emit-args --reason kill-switch
 
 ## e2e
 
-판정 뒤 최종 판정 전에 이 절을 한 번 돈다. trivia 로 파이프라인이 생략된 실행과 Step 1c 의 걸러진 diff 가 빈 실행은 걷기를
-건너뛰고 e2e 칸을 `안 함` 으로 둔 채 E6 만 돈다.
+판정 뒤 최종 판정 전에 이 절을 한 번 돈다. trivia 실행과 Step 1c 의 걸러진 diff 가 빈 실행은 이 절에 오지 않고
+[Final verdict](#final-verdict) 의 해당 펜스로 간다.
 
-범위 모드도 질문 없이 걷기를 건너뛰고 e2e 칸을 `안 함` 으로 둔 채 E6 만 돈다. 레퍼런스를 읽지 않고 이 줄만 낸다:
+범위 모드는 질문 없이 걷기를 건너뛰고 e2e 칸을 `안 함` 으로 둔 채 E6 만 돈다. 레퍼런스를 읽지 않고 이 줄만 낸다:
 `> [quality-gates] 범위 모드라 앱을 걷지 않는다 — 지금 체크아웃이 범위 끝과 다를 수 있다.`
 
 판단과 기록 규칙은 e2e 레퍼런스에 있다. 이 절에 들어오면 먼저 읽는다.
@@ -1319,7 +1320,7 @@ echo "verdict rc=$?"; cat "$RD/verdict.out"
 
 걸러진 diff 가 빈 실행(Step 1c 에서 `files:` 가 0 보다 크고 `filtered_files: 0`)도 `$RV` 와 e2e 걷기가 없다 — 같은 네 자리로
 판정을 바로 만든다. 리뷰 · 차등 · e2e 결과 줄은 없다 — 범위 결과 줄만 넣는다.
-차등 자리의 기본값 `--new-failures unmeasured` 은 차등 테스트를 돌지 않았기 때문이다. 같은 이유로 판정 펜스 앞에서 남아 있는 차등 사본
+차등 자리의 기본값 `--new-failures unmeasured` 는 차등 테스트를 돌지 않았기 때문이다. 같은 이유로 판정 펜스 앞에서 남아 있는 차등 사본
 (`differential.yaml` · `differential-not-counted.md`)을 먼저 지운다 — 남겨 두면 아래 기록 펜스가 그것을 이번 판정의 `## 차등 테스트` 로 옮긴다:
 
 ```bash

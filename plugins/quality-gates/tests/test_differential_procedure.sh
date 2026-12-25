@@ -92,7 +92,7 @@ case_skill_section_wires_the_reference() {
   local sec; sec=$(section "$SKILL" '## Differential test')
   assert_contains "$sec" 'Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.md' "SKILL: reference 를 읽는다"
   assert_contains "$sec" 'D8' "SKILL: 실행 끝 메모 지우기(D8)를 가리킨다"
-  assert_contains "$sec" 'new_failures:' "SKILL: 판정 줄의 차등 새 실패는 new_failures: 에서 온다"
+  assert_contains "$sec" 'new_failures:' "SKILL: 판정 줄의 차등 새 실패를 정하는 값에 new_failures: 가 든다"
   assert_contains "$sec" '`> [quality-gates] 차등 테스트가 DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1 로 꺼져 있다 — 이 실행은 not-certified (kill-switch) 다.`' \
     "SKILL: kill switch 공지 줄이 그대로 남았다(R22 오케스트레이터 쪽 공시)"
   assert_not_grep "$sec" 'probe|usable: no' "SKILL: 지운 probe 하위명령을 말하지 않는다"
