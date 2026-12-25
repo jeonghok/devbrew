@@ -1,8 +1,8 @@
 # E5 발견 처분표 — 공용 엔진과 전체 테스트 실행기
 
-기준은 2026-12-24 의 `main`(`24f58c524`)이다. 조사 발견 161건에 재확인 때 찾은 3건(새-1 · 새-2 · 새-3)을 더한 164건이고, 뿌리가 같은 발견은 한 행에 묶었다. 설계는 `docs/superpowers/specs/2026-12-24-shared-engine-cleanup-design.md` 다.
+기준은 2026-12-24 의 `main`(`24f58c524`)이다. 조사 발견 161건에 재확인 때 찾은 3건(새-1 · 새-2 · 새-3)과 2026-12-25 에 찾은 1건(새-4)을 더한 165건이고, 뿌리가 같은 발견은 한 행에 묶었다. 설계는 `docs/superpowers/specs/2026-12-24-shared-engine-cleanup-design.md` 다.
 
-- 처리: 고침 114(PR 1 에서 14 · PR 2 에서 100) · 지움 15(PR 2) · 이유 적고 닫음 27 · 다른 에픽으로 8.
+- 처리: 고침 115(PR 1 에서 14 · PR 2 에서 101) · 지움 15(PR 2) · 이유 적고 닫음 27 · 다른 에픽으로 8.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처리가 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「어디서」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 
@@ -114,7 +114,7 @@
 | 23-RC11 · 24-RC24 | 정답 파일 수가 옛 값이다(케이스 다섯 · 파일 스물) | shared/tests/docreview_fixture_corpus.sh:6 · test_docreview_golden.sh:5 | 고침 — 수를 뺀다 | PR 2 |
 | 23-RC12 | 정답 스무 개를 쓰고 열이라 알린다 | shared/tests/fixtures/docreview/capture_finalize_golden.sh:92 | 고침 — 네 종류를 모두 센다 | PR 2 |
 | 23-RC13 | 재료를 쓰는 테스트 목록이 빠졌다 | shared/tests/fixtures/docreview/cases.sh:20 | 고침 — 목록을 지운다 | PR 2 |
-| 23-RC15 | 모든 셸 테스트가 이 헬퍼를 쓴다고 적었다(여덟은 따로 둔다) | shared/tests/assert.sh:2 | 고침 — 문장을 고친다 | PR 2 |
+| 23-RC15 | 모든 셸 테스트가 이 헬퍼를 쓴다고 적었다(여덟은 따로 둔다). `.gitignore` 의 `lib/` 규칙 설명도 틀린 말이 된다 — E2 의 PR #539 가 그 규칙과 예외 줄을 바꾼다(E2 가 넘김) | shared/tests/assert.sh:2 · 9–11 | 고침 — 두 자리의 문장을 고친다 | PR 2 |
 | 24-RC10 | 없는 파일과 절을 이유로 든다 | shared/tests/test_skill_reference_pointers.sh:8 | 고침 — `differential-test.md` 로 바꾼다 | PR 2 |
 | 24-RC29 | 지나는 파일이 없는 갈래 | shared/tests/test_skill_reference_pointers.sh:294 | 지움 — 갈래와 글롭 | PR 2 |
 | 24-RC14 · 36-RC17 | 줄 번호와 「오늘」 수가 어긋났다 | shared/tests/test_dispatch_disposition.sh:102 · 172 · 261 등 | 고침 — 제목 인용으로 바꾼다 | PR 2 |
@@ -126,6 +126,7 @@
 | 24-RC26 | 코퍼스를 도출한다면서 경로 여섯을 손으로 적었다 | shared/tests/test_docreview_agent_fields.sh:12 · 88 · 101 | 고침 — 머리말을 고친다. 그 단언은 화면 글 E10 도 바꾼다 | PR 2 |
 | 24-RC28 · 26-RC23 | 없는 도구 `knee.py` 를 쓰라고 한다 | shared/tests/test_no_new_duplication.sh:48 · 244 | 고침 — 안내를 지운다. 훑는 범위는 넓히지 않는다 | PR 2 |
 | 46-RC15 · 46-RC20 | 이름만 바뀐 사본과 쓰지 않는 import 꼴을 잡지 못한다 | shared/tests/test_copy_of_contract.sh:784 · 658 | 이유 적고 닫음 — 그 꼴의 파일이 없다. 새 검사를 만들지 않는다 | 닫음 |
+| 새-4 | 컴퓨터가 바쁘면 codex 러너 테스트가 헛실패한다 — 러너를 2초 뒤에 무조건 중단시켜, 그 안에 가짜 codex 까지 가지 못하면 실패한다 | shared/tests/abort_trigger.sh:42 `run_until_aborted` | 고침 — 시간 대신 일이 일어난 것을 보고 신호를 보내는 쪽을 먼저 본다 | PR 2 |
 
 ## 마. 그 밖의 도구
 
