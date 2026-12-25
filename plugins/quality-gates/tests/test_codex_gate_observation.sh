@@ -61,20 +61,7 @@ exit 1
 MOCK
 chmod +x "$OBS_MOCKBIN/codex"
 
-# ── 양방향 ratchet: 게이트가 **없는** 러너의 원장 ────────────────────────────
-# 이것은 carve-out이 아니라 ratchet이다. 새 러너가 게이트 없이 들어오면 RED이고
-# (미등재), 등재된 항목에 게이트가 생기면 stale로 RED다 — 목록은 줄어들기만 한다.
-# 설계 §10 미해결 1·2가 여기 그대로 서 있고, 테스트 출력에 매번 보인다.
-# 지금은 등재된 것이 없다. 등재는 `UNGATED_<파일 이름의 . 과 - 를 _ 로>='사유'` 한 줄이다.
-# 등재된 러너 파일이 지워지면 그 변수는 아무도 읽지 않고 단언도 note 도 나오지 않는다 —
-# **이 원장은 그 방향으로는 자동 만료되지 않는다**(위 헤더의 "목록은 줄어들기만 한다"는
-# «게이트가 생김» 방향에만 참이다). 러너를 지울 때 등재도 손으로 함께 지운다 — 남겨두면
-# 조용히 썩는 죽은 코드다.
-ungated_key() { printf 'UNGATED_%s' "$(printf '%s' "$1" | tr '.-' '__')"; }
-
 # ── 마킹된 게이트 블록 수집 ──────────────────────────────────────────────────
-# 마커는 저자 통제 문자열이지만, 지우면 그 러너가 "게이트 없음"이 되어 위 ratchet에
-# 걸린다 — 자기제외가 불가능하다.
 declare -a GATED_RUNNER=() GATED_SKILL=()
 while IFS= read -r sk; do
   [ -f "$sk" ] || continue
@@ -93,35 +80,42 @@ else
   no "마킹된 게이트가 ${#GATED_RUNNER[@]}곳뿐 — 계측기 붕괴, 아래 판정 무의미"
 fi
 
-# ── 수집기의 양성 대조 ──────────────────────────────────────────────────────
-# 지금은 후보가 0이라 아래 루프가 돌지 않는다 — 수집기가 망가져도 같은 모양이므로, 심은 호출을 찾는지 먼저 본다.
-# 호출 글자는 나눠 적는다. 붙여 적으면 이 파일이 후보가 된다.
-mkdir -p "$SCRATCH/planted/plugins/x"
-printf 'codex %s -s read-only -\n' exec > "$SCRATCH/planted/plugins/x/run.sh"
-found="$(OBS_REPO="$SCRATCH/planted"; codex_candidates)"
-assert_eq "$found" "$SCRATCH/planted/plugins/x/run.sh" "수집기가 심은 codex 호출을 찾는다"
-
-# ── 후보 러너마다: 게이트가 있거나, 원장에 있거나 ────────────────────────────
-while IFS= read -r cand; do
-  [ -n "$cand" ] || continue
-  base="$(basename "$cand")"
-  gated=""
-  for i in "${!GATED_RUNNER[@]}"; do
-    [ "${GATED_RUNNER[$i]}" = "$base" ] && gated="${GATED_SKILL[$i]}"
-  done
-  key="$(ungated_key "$base")"
-  listed="$(eval "printf '%s' \"\${$key:-}\"")"
-
-  if [ -n "$gated" ] && [ -n "$listed" ]; then
-    no "$base: 게이트가 생겼는데 UNGATED 원장에 아직 등재돼 있다 (stale — 원장에서 지울 것)"
-  elif [ -z "$gated" ] && [ -z "$listed" ]; then
-    no "$base: 게이트도 없고 UNGATED 원장에도 없다 — 새 러너는 게이트를 갖거나 사유와 함께 등재돼야 한다"
-  elif [ -z "$gated" ]; then
-    ok "$base: 게이트 없음 — 원장 등재됨 ($listed)"
-  else
-    ok "$base: 마킹된 게이트 보유 (${gated#"$ROOT/"})"
-  fi
-done < <(codex_candidates)
+# ── codex 를 띄우는 곳은 하나다 ──────────────────────────────────────────────
+# 제한을 거는 곳이 `codex_review.py` 하나이므로, 다른 곳에서 띄우면 제한 없이 돈다. 보지 못하는 꼴은
+# lib/codex_observation.sh 의 수집기에 적혀 있다.
+P="$SCRATCH/planted"; mkdir -p "$P/plugins/x/tests" "$P/shared" "$P/tools"
+plant() { cat > "$P/$1"; }
+plant plugins/x/exec.sh <<<'codex exec -'
+plant plugins/x/variable.sh <<<'"$CODEX_BIN" exec -'
+plant plugins/x/default.sh <<<'"${CODEX_BIN:-codex}" exec -'
+plant plugins/x/SKILL.md <<<$'글\n```bash\ncodex exec - < p.md\n```'
+plant shared/options.sh <<<'codex -s read-only exec -'
+plant shared/two-lines.sh <<<$'codex \\\n  exec -'
+plant shared/list.py <<<'run(["codex", "exec", "-"])'
+plant shared/splice.py <<<'run(["env", codex, *words])'
+plant tools/no-exec.sh <<<'codex -m x "$PROMPT"'
+plant tools/no-exec-prompt.sh <<<'if codex "$PROMPT"; then :; fi'
+plant tools/no-exec-window.sh <<<'hc run --bg -- codex "$PROMPT"'
+plant tools/no-exec-stdin.sh <<<'codex < p.md'
+plant tools/no-exec.py <<<'run(["codex", "-m", model, prompt])'
+want="$(cd "$P" && find plugins shared tools -type f | LC_ALL=C sort)"
+# 여기부터는 걸리면 안 되는 것이다
+plant plugins/x/tests/run.sh <<<'codex exec -'
+plant plugins/x/README.md <<<$'`codex exec -` 로 부른다.\ncodex exec - 는 설명이다'
+plant shared/quiet.py <<<$'run(["codex", "mcp", "list"])\nrun([codex, "--version"])\nnames = ["codex", "security-reviewer"]\nclose(codex, age)'
+plant tools/quiet.sh <<'QUIET'
+codex --version
+printenv OPENAI_API_KEY | codex login --with-api-key
+codex sandbox -P p -- true
+codex debug prompt
+codex -c a=b mcp list --json
+command -v codex
+echo "codex 를 부른다"
+# codex exec -
+printf '%s' "$CODEX_HOME" "$x"
+QUIET
+assert_eq "$(OBS_REPO="$P"; codex_candidates | LC_ALL=C sort)" "$want" "심어 둔 codex 호출을 꼴마다 찾고, 모델을 부르지 않는 명령과 설명글은 세지 않는다"
+assert_eq "$(codex_candidates)" "shared/codex/codex_review.py" "codex 를 띄우는 곳은 codex_review.py 하나다"
 
 # ── PATH 전제 검증 ────────────────────────────────────────────────────────────
 # "미설치이길 바란다"가 아니라 "그 PATH에서 codex가 실제로 무엇으로 해석되는지

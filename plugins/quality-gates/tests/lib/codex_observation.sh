@@ -6,43 +6,46 @@
 #   (2) 후보별 인자 주입 — 러너마다 필요한 인자가 다르다
 #   (3) 캡처 판독 — NUL 구분 argv를 줄로
 #
-# **커버리지를 주장하지 않는다.** 스캔이 못 보는 형태(마크다운 인라인 · 바이너리
-# 간접)는 열린 갭이며 설계 §10에 기록돼 있다. 후보가 0인 것은 실패가 아니다 — 지금
-# `plugins/` 에는 이 꼴의 호출이 없다. 수집기가 실제로 찾는지는 test_codex_gate_observation.sh 가
-# 심어 둔 호출 하나로 본다.
+# 수집기가 실제로 찾는지는 test_codex_gate_observation.sh 가 심어 둔 호출들로 본다.
 
 OBS_REPO="${OBS_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 
-# codex를 **호출**하는 줄의 정규식. 명령 위치 = 줄머리이거나 공백 뒤 — 따옴표
-# 바로 뒤(문자열 리터럴 내부)는 아니다. `test_codex_runner_no_effort_pin.sh:38`과
-# 같은 앵커를 쓴다 (DRY: 두 파일이 다른 앵커를 쓰면 커버리지가 조용히 갈라진다).
-OBS_INVOKE='(^|[[:space:]])codex[[:space:]]+exec[[:space:]]'
-
 # ── (1) 후보 수집 ────────────────────────────────────────────────────────────
-# **비-주석** 줄에 호출이 있는 파일만. 주석에만 있는 파일(검사 스크립트·문서)은
-# 실행 대상이 아니다 — 실측: 이 필터가 test_sandbox_enforced.sh를 정확히 걸러낸다.
-#
-# `-S`(macOS BSD grep 2.6.0-FreeBSD 전용 — "모든 심볼릭 링크를 따라간다") —
-# 이 grep 구현에서는 `-r`도 `-R`도 기본값이 `-p`(심볼릭 링크를 안 따라간다)라
-# 실측으로 동일하다(`man grep`: "-p If -R is specified, no symbolic links are
-# followed. This is the default."). 명시적으로 `-S`를 줘야 실제로 링크를
-# 따라간다. `run_docreview_codex_reviewer.sh`는 `plugins/{quality-gates,
-# spec-distill}/scripts/`에 파일 단위 링크로만 배포되므로(정본은
-# `shared/docreview/scripts/`) `-S` 없이는 실측 0건이었다 —
-# `extract_codex_invocations.py`의 `p.is_file()`(링크를 따라가는 판정)과
-# 같은 모집단을 내려면 이쪽도 링크를 따라가야 한다(설계 §16 S17).
-#
-# `-S`는 **모든** 심볼릭 링크를 따라가므로 디렉토리 링크도 든다. 파이썬 쪽
-# `rglob`은 디렉토리 링크로 안 내려간다 — 두 수집기의 대칭은 **파일 링크에서만**
-# 성립한다. `plugins/` 아래 디렉토리 링크가 생기면 합치 standing assertion이
-# 곧바로 RED다(fail-loud) — `test_sandbox_enforced.sh`의 "두 수집기가 같은
-# 후보 집합을 낸다" 판정 참고.
+# `plugins/` · `shared/` · `tools/` 에서 codex 를 띄우는 파일을 낸다. 모델을 부르지 않는 명령(SAFE)과 문서의
+# 설명글은 세지 않는다 — 문서는 코드 펜스 안만 본다.
+# 보지 못하는 것: 이름에 codex 가 없는 변수로 부르는 것(`"$BIN" exec -`), 목록이나 명령을 여러 줄의 코드로 나눠
+# 짓는 것, 문자열로 준 옵션 없는 명령(Python 의 shell=True), 펜스 밖에서 말로 시키는 것, 테스트(`tests/` 폴더와 `test_*` 파일).
 codex_candidates() {
-  local f code
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    code="$(grep -vE '^[[:space:]]*#' "$f")" && grep -qE "$OBS_INVOKE" <<< "$code" && printf '%s\n' "$f"
-  done < <(grep -RlSE "$OBS_INVOKE" "$OBS_REPO"/plugins/ 2>/dev/null) | sort
+  python3 -I - "$OBS_REPO" <<'PY'
+import os, re, sys
+SAFE = r"(?:login|logout|sandbox|debug|mcp|completion|features|help|--version|-V|--help|-h)\b"
+NAME = r"""["']?(?:(?:[\w.~${}-]*/)*codex|\$\{?\w*codex\w*(?::-[^}\s]*)?\}?)["']?"""
+START = (r"(?:^|[;|&({`]|(?:\b(?:if|while|until|then|do|else|exec|nohup|command|env|timeout[ ]+\S+)|--|!)[ ])"   # 명령이 시작하는 자리
+         r"[ \t]*(?:\w+=\S*[ ]+)*")
+OPTS = r"(?:[ \t]+-\S+(?:[ \t]+(?!exec\b)[^\s-]\S*)?)*"
+WORD = r"""(?:["'](?:[\w.~-]*/)*codex["']|\w*codex\w*)"""
+SHELL = [re.compile(rule, re.I | re.M) for rule in (
+    r"(?<![\w./$-])" + NAME + OPTS + r"[ \t]+(?:exec|e)(?![\w-])",
+    START + NAME + r"(?!" + OPTS + r"[ \t]+" + SAFE + r")(?:[ \t]+(?:[-\"'$<]|(?:review|resume|fork)\b)|[ \t]*$)")]
+LIST = [re.compile(rule, re.I) for rule in (
+    r"[\[(,]\s*" + WORD + r"\s*,\s*\[?\s*(?![\"']" + SAFE + r")(?:[\"'](?:-|(?:exec|e|review|resume|fork)[\"'])|\*)",
+    r"\[\s*" + WORD + r"\s*(?:,\s*[A-Za-z_]|\]\s*\+)")]
+for top in ("plugins", "shared", "tools"):
+    for base, dirs, names in os.walk(os.path.join(sys.argv[1], top)):
+        dirs[:] = sorted(d for d in dirs if d not in ("tests", "__pycache__"))
+        for name in sorted(names):
+            path = os.path.join(base, name)
+            if name.startswith("test_") or os.path.islink(path):   # 링크의 정본은 shared/ 에서 본다
+                continue
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+            rules = SHELL + LIST
+            if name.endswith(".md"):
+                text, rules = "\n".join(re.findall(r"^[ \t]*```[^\n]*\n(.*?)^[ \t]*```", text, re.M | re.S)), SHELL
+            text = re.sub(r"\\\n", " ", re.sub(r"^[ \t]*#.*$", "", text, flags=re.M))
+            if any(rule.search(text) for rule in rules):
+                print(os.path.relpath(path, sys.argv[1]))
+PY
 }
 
 # ── (2) 관측 환경 ────────────────────────────────────────────────────────────
