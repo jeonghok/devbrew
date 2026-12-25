@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-23-single-spec-conductor-design.md` — 이 계획은 §1 · §2 · §4 를 맡는다. 맡는 수용 기준: AC1 · AC2 · AC3 · AC4 · AC5 · AC6 · AC7 · AC14 · AC16 · AC17 · AC19. AC8~AC13 · AC18 은 계획 1(`docs/superpowers/plans/2026-12-23-single-spec-conductor-plan1.md`)이다.
 
-**브랜치:** `feature/single-spec-conductor-entry` — 계획 1 의 PR 이 머지된 뒤 기본 브랜치에서 만든다. PR 하나.
+**브랜치:** `feature/single-spec-conductor-entry` — 계획 1 의 브랜치 `feature/single-spec-conductor` 위에서 만들었다(사용자 2026-12-23 「전부 yes」 — 계획 1 의 머지를 기다리지 않고 시작한다). PR 하나이고, 계획 1 의 PR 이 머지된 뒤 기본 브랜치로 연다. 도는 동안 계획 1 이 리뷰로 바뀌면 리더가 알리고, 과제 경계에서 그 브랜치를 merge 한다.
 
 **리더 몫:** 지휘 로드맵(`docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/`)의 E5 범위 수정(설계 §5 · 수용 기준 AC15)은 이 계획의 과제가 아니다. 그 로드맵 수정 PR 은 리더가 연다.
 
@@ -29,7 +29,7 @@
 - 새 Python 은 3.9 문법만 쓴다. `open(` · `.read_text(` 에는 `encoding` 을 적는다. `"python3"` 리터럴 대신 `sys.executable` 을 쓴다. 제목 줄을 정규식으로 맞추지 않는다. 새 셸 테스트는 실행 비트(`100755`)로 커밋한다. 펜스는 bash 와 zsh 양쪽에서 돈다.
 - 커밋은 Conventional Commits 이고 설명은 한국어다. 과제의 파일만 `git add -- <경로>` · `git commit --only -- <경로>` 로 넣는다.
 - 판 올림: 판 숫자를 미리 정하지 않는다. 마지막 과제에서 `origin/main` 의 판을 읽고 그 위로 올린다. 이 계획은 `shared/settings/` 를 바꾸지 않으므로 spec-distill 만 올린다 — 바꾸게 되면 quality-gates 도 함께 올린다.
-- 겹치는 파일은 막지 않고 진행하되 머지 직전에 기본 브랜치를 합치고 겨냥 테스트를 다시 돌린다(Task 9). 겹치는 곳:
+- 겹치는 파일은 막지 않고 진행하되 머지 직전에 기본 브랜치를 합치고 겨냥 테스트를 다시 돌린다(Task 10). 겹치는 곳:
 
   | 파일 | 함께 고치는 쪽 |
   |---|---|
@@ -56,9 +56,9 @@
 
 **Files:** 읽기만 한다.
 
-- [ ] **Step 1: 계획 1 이 기본 브랜치에 있는지 본다**
+- [ ] **Step 1: 계획 1 이 이 브랜치에 있는지 본다**
 
-Run: `git fetch origin && git cat-file -e origin/main:plugins/spec-distill/references/deferrals.md && git cat-file -e origin/main:plugins/spec-distill/scripts/deferral.py && echo ok`
+Run: `git cat-file -e HEAD:plugins/spec-distill/references/deferrals.md && git cat-file -e HEAD:plugins/spec-distill/scripts/deferral.py && echo ok`
 Expected: `ok`. 없으면 멈춘다 — Task 8 이 그 절차를 쓴다.
 
 - [ ] **Step 2: 근거 자리를 확인한다**
@@ -632,13 +632,49 @@ AC14 는 리더가 머지 준비 전에 남은 행의 받는 곳을 물어 적�
 
 ---
 
-### Task 9: 기본 브랜치 합치기 · 판 올림 · 보고
+### Task 9: 계획 1 이 미룬 둘
+
+계획 1 의 구현에서 미룬 것 가운데 사용자가 이 계획에서 고치기로 정한 둘이다(2026-12-23 「전부 yes」).
+
+**Files:**
+- Modify: `plugins/spec-distill/scripts/check_bundle_coverage.py`(`--impl` 이 답 줄을 찾을 때 쓰는 설계문서 경로)
+- Modify: `plugins/spec-distill/tests/test_bundle_coverage.sh`(또는 그 행동을 이미 덮는 테스트 파일)
+- Modify: `plugins/spec-distill/skills/spec-review/SKILL.md`(writing-plans 로 넘기는 줄)
+
+**무엇이 틀렸나.** 답 줄의 키에는 설계문서 경로가 든다. `defer-answer` 는 설계문서가 있는 worktree 기준으로 그 경로를 잰다. 구현 대조는 로드맵을 찾은 레포 기준으로 잰다. 설계문서의 worktree 에 로드맵 파일이 없고 바깥 checkout 에만 있으면 두 경로가 달라, 답 줄이 있는 `버림` · `새 에픽` 을 받는 곳 없음으로 경고한다. 바로 설계한 일에서는 작업 브랜치에 로드맵이 없는 때가 흔하다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다**
+
+바깥 checkout 에만 로드맵이 있고 그 안쪽 worktree 에 설계문서가 있는 임시 저장소를 만든다. 설계문서에 `버림` 행을 두고 `defer-answer` 로 답 줄을 적은 뒤 `--impl` 을 돌린다. 「받는 곳 없는 미룸」 에 그 행이 없어야 한다. 답 줄을 적지 않은 `버림` 행은 그대로 경고되어야 한다(같은 임시 저장소의 다른 행).
+
+- [ ] **Step 2: 실패를 보고, 경로 기준을 `defer-answer` 와 같게 고친다**
+
+경로를 재는 법을 새로 짓지 말고 `deferral.py` 가 쓰는 기준을 따른다. 로드맵과 설계문서가 같은 worktree 에 있는 지금의 경우는 결과가 바뀌지 않는다.
+
+- [ ] **Step 3: `spec-review` 의 넘김 줄에 받는 곳에 적는 값을 잇는다**
+
+`references/brief-handoff.md` 의 미룸 줄에 있는 받는 곳 문장(로드맵이 있을 때의 값 · 정하지 못했을 때 `없음` · 로드맵이 없을 때의 값)을 같은 뜻으로 넣는다. 넘김 줄은 한 줄이어야 하고 `@<spec_path>` 로 시작하는 꼴을 지킨다. Task 6 이 고친 같은 파일의 다른 문단은 건드리지 않는다.
+
+- [ ] **Step 4: 돌린다**
+
+Run: `bash plugins/spec-distill/tests/test_bundle_coverage.sh && python3 -m unittest plugins/spec-distill/tests/test_deferral.py && bash plugins/spec-distill/tests/test_spec_review_commit_fence.sh && bash plugins/spec-distill/tests/test_epic_handoff.sh`
+Expected: PASS
+
+- [ ] **Step 5: Commit**
+
+고친 파일만 `git add --` · `git commit --only -m "fix(spec-distill): 구현 대조가 답 줄을 설계문서 자리 기준으로 읽는다" --` 로 커밋한다. 넘김 줄은 따로 커밋해도 된다.
+
+---
+
+### Task 10: 기본 브랜치 합치기 · 판 올림 · 보고
 
 **Files:**
 - Modify: `plugins/spec-distill/.claude-plugin/plugin.json` · `plugins/spec-distill/CHANGELOG.md` · `plugins/spec-distill/README.md`
 - Modify: `docs/superpowers/specs/2026-12-23-single-spec-conductor-design.md`(`## 미룸` 표 — 미룬 것이 있을 때만)
 
 - [ ] **Step 1: 기본 브랜치를 합친다**
+
+계획 1 의 PR 이 아직 머지 전이면 `git merge origin/feature/single-spec-conductor` 도 함께 한다. 판은 계획 1 이 적은 판보다 위로 잡는다.
 
 Run: `git fetch origin && git merge origin/main`
 Expected: 충돌이 나면 「Global Constraints」 의 겹치는 파일 표를 보고 두 쪽의 뜻을 모두 살려 푼다. `finishing.md` · `spec-review/SKILL.md` · `roadmap-draft/SKILL.md` 는 이 계획이 바꾼 줄이 적으니 상대 쪽을 바탕으로 이 계획의 줄을 다시 얹는다.
