@@ -85,6 +85,7 @@ brief 의 §2 확정 항목뿐 아니라 §3 열린 질문 · §4 조사 · §5 
 설계문서의 수용 기준은 ## Acceptance Criteria 아래 AC1 · AC2 … 처럼 번호를 단다.
 설계의 규칙은 「기본은 X, 일의 모양이 다르면 모델이 판단하고 이유를 적는다」로 쓰고 정석 흐름(설계 → 계획 → 구현)의 의도는 지킨다.
 설계문서에 ## 있는 것 검토 절(맞는 있는 것이 있으면 그 위에서 만드는 것이 기본이다 — 찾아본 후보를 이름으로 먼저 적고, 직접 만들려면 그 후보에 대한 구체 이유를 적어 사용자 승인을 받는다. 레포 밖 것은 후보와 차이를 보여 사용자가 승인한 뒤에만 쓴다. 적는 법은 ${CLAUDE_PLUGIN_ROOT}/references/existing-first.md 를 읽어 따른다)과 ## 상류 · 하류 연계 절(이 일이 받는 곳 · 넘기는 곳 · 되돌아오는 길 · 같은 상태를 읽는 다른 표면)을 두고, 경로 · 테스트 명령 · 기본 브랜치 · 브랜치 이름 · 모델 같은 레포 전용 값은 박지 말고 도출하거나 레포 설정에서 읽게 설계한다.
+고치는 일이면 근본 원인과 그것을 없애는 안을 먼저 적는다. 더 작은 안을 고르면 남는 실패를 적는다. 근본 해결이 요청 범위를 넘으면 멈추고, 원인과 근본 해결안을 보이고 어디까지 할지 묻는다.
 이 brief 의 설계는 설계문서를 쓰는 크기다 — 질문을 건너뛰어도 설계문서를 쓰고 spec-review 를 거친다.
 brief 의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.
 설계문서를 쓰고 커밋한 뒤, brainstorming 의 설계문서 점검(builder check)과 그 질문을 마치고 문서를 승인받는 자리에서 그 설계문서 경로 뒤에 --bundle 과 source_intent 에 적은 것과 같은 상대경로를 붙여 Skill spec-distill:spec-review 를 부른다.
@@ -96,6 +97,7 @@ superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier �
 기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 알린다.
 가벼운 등급은 사람이 명시한 일에만 쓴다.
 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.
+버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. 근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 보이고 묻는다. 요청 안에서 계획만 바꾸면 되는 일은 계획을 바꾸는 지금의 절차로 간다.
 고른 실행 방식의 마지막 전체 리뷰에 설계문서 ## Acceptance Criteria 의 AC 목록을 싣고, 리뷰가 AC 마다 한 줄씩 AC1: 구현됨 — 근거 꼴(판정은 구현됨 · 미룸 · 빠짐 중 하나)로 보고하게 해 그 보고를 git 이 추적하지 않는 파일에 적는다. 그 리뷰가 설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다.
 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 ## 미룸 표(항목 · 이유 · 받는 곳)에 올리고, PR 을 만들기 전에 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --impl 에 설계문서와 보고 파일 경로를 넘겨 돌려 경고를 사용자에게 보인다.
 WANT
@@ -105,7 +107,7 @@ confirmed 항목은 근거 있으면 보고 후 재결정 가능, 임의 변경�
 brief 의 §2 확정 항목뿐 아니라 §3 열린 질문 · §4 조사 · §5 위험을 번호째 입력으로 읽는다 — 압축 요약에 기대지 말고 첨부한 brief 를 다시 읽는다.
 brief 의 확정 항목은 다시 묻지 않고 되비춤으로 확인한다.
 WANT
-# want_bs 의 k 번째 문장마다 그 뜻 낱말 하나(그 차례). 6 · 13–18 번째는 want_bs 의 그 문장 전체로 본다 — 6 · 13–17 번째는 에픽 넘김 줄 · 문서와 같은 글자다(test_end_gates.sh — 13–17 번째 모델 등급 · 리더 모델 문장 다섯은 test_model_routing_docs.py 도). 18 번째(마지막 전체 리뷰)는 에픽 넘김 줄과 글자가 다르다 — 에픽 줄에는 「(조사 에픽은 산출물의 AC 대조)」 가 더 있다.
+# want_bs 의 k 번째 문장마다 그 뜻 낱말 하나(그 차례). 6 · 14–18 · 20 번째는 want_bs 의 그 문장 전체로 본다 — 6 · 14–18 번째는 에픽 넘김 줄 · 문서와 같은 글자다(test_end_gates.sh — 14–18 번째 모델 등급 · 리더 모델 문장 다섯은 test_model_routing_docs.py 도). 20 번째(마지막 전체 리뷰)는 에픽 넘김 줄과 글자가 다르다 — 에픽 줄에는 「(조사 에픽은 산출물의 AC 대조)」 가 더 있다.
 cat > "$TMP/want_bs_words.txt" <<'WANT'
 재결정 가능
 번호째 설계의 입력으로
@@ -113,6 +115,7 @@ cat > "$TMP/want_bs_words.txt" <<'WANT'
 AC1 · AC2
 모델이 판단하고 이유를 적는다
 (want_bs 의 그 문장 전체)
+남는 실패를 적는다
 설계문서를 쓰는 크기다
 되비춤으로 확인한다
 builder check
@@ -124,6 +127,7 @@ builder check
 (want_bs 의 그 문장 전체)
 (want_bs 의 그 문장 전체)
 (want_bs 의 그 문장 전체)
+systematic-debugging
 (want_bs 의 그 문장 전체)
 ## 미룸 표
 WANT
@@ -137,10 +141,10 @@ if nonempty "다음 단계 줄" "$ONE"; then
   assert_eq "$(lead_only "$ONE")" "ok" "다음 단계 줄 안의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름뿐이다"
   assert_eq "$(lead_only '@<a> x <a> y')" "ok" "꺾쇠 규칙: 줄 앞 토큰의 이름은 줄 안에 다시 쓸 수 있다"
   assert_eq "$(lead_only '@<a> x <b> y')" "no" "꺾쇠 규칙 양성 대조: 줄 앞 토큰에 없는 이름은 거부한다"
-  # F4 AC2 — 지시 파일의 brainstorming 절의 k 번째 문장이 k 번째 뜻 낱말(want_bs_words)을 싣는다 — 빠짐 · 순서 바뀜은 차례 대조가, 더해짐은 문장 수 19 가 잡는다
+  # F4 AC2 — 지시 파일의 brainstorming 절의 k 번째 문장이 k 번째 뜻 낱말(want_bs_words)을 싣는다 — 빠짐 · 순서 바뀜은 차례 대조가, 더해짐은 문장 수 21 이 잡는다
   [ -f "$BH" ] && ok "지시 파일이 있다: references/brief-handoff.md" || no "지시 파일이 없다: references/brief-handoff.md"
   GOT_BS="$(bh_items "$BH" 'brainstorming 지시')"
-  assert_eq "$(printf '%s\n' "$GOT_BS" | grep -c .)" "19" "F4 AC2(양성 대조): brainstorming 지시 절에서 문장 열아홉을 읽었다"
+  assert_eq "$(printf '%s\n' "$GOT_BS" | grep -c .)" "21" "F4 AC2(양성 대조): brainstorming 지시 절에서 문장 스물하나를 읽었다"
   bs_miss=""; k=0
   while IFS= read -r w; do
     k=$((k + 1))
@@ -148,7 +152,7 @@ if nonempty "다음 단계 줄" "$ONE"; then
     case "$w" in '') bs_miss="${bs_miss} ${k}(빈 낱말)"; continue ;; esac
     case "$(printf '%s\n' "$GOT_BS" | sed -n "${k}p")" in *"$w"*) ;; *) bs_miss="${bs_miss} ${k}" ;; esac
   done < "$TMP/want_bs_words.txt"
-  assert_eq "${k}:${bs_miss}" "19:" "F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다"
+  assert_eq "${k}:${bs_miss}" "21:" "F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다"
   assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '사용자 선호:' "F4 AC2: 「사용자 선호:」 라벨이 없다(양성 짝: 라벨 뗀 그 문장은 위 낱말 대조가 본다)"
   # F4 AC1 — 옛 지시 문장은 줄에 하나도 없다(양성 짝: 같은 문장이 지시 파일에 있다 — 위 낱말 대조)
   k=0
@@ -156,7 +160,7 @@ if nonempty "다음 단계 줄" "$ONE"; then
     k=$((k + 1))
     assert_not_contains "$ONE" "$s" "F4 AC1: 지시 문장 ${k} 이 다음 단계 줄에 없다"
   done < "$TMP/want_bs.txt"
-  assert_eq "$k" "19" "F4 AC1(양성 대조): 지시 문장 열아홉을 줄과 대조했다"
+  assert_eq "$k" "21" "F4 AC1(양성 대조): 지시 문장 스물하나를 줄과 대조했다"
   # AC8 · AC16 — 순서는 지시 절 안에서 잰다
   INS="$(printf '%s\n' "$GOT_BS" | tr '\n' ' ')"
   order "brainstorming 지시 절" "$INS" "spec-distill:spec-review" "writing-plans"
