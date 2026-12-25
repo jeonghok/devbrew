@@ -1048,8 +1048,28 @@ def _to_branch(place: Place, row: dict, session: str) -> tuple:
     return added, ["남은 자리: %s — %s" % (ON_BRANCH, CB.branch_of(place.name)), reach] + notes
 
 
-def _to_ledger(place: Place, session: str, item: M.Item) -> tuple:
-    """쌓인 기록에 더한다 → (더했나, 있는 곳의 줄). 이미 있는 말은 더하지 않는다. 표지가 이 세션 것이 아니면 Fail(5)."""
+def _seat(place: Place, session: str) -> Optional[CB.Adopted]:
+    """`LS.pending_seat` 의 결과 — 로컬에 상태 브랜치가 없으면 원격에서 받아 본다. 무엇이든 쓰기 전에, 한 명령에 한 번 부른다.
+    상태 브랜치에 쌓지 않는 로드맵이면 None. 표지가 이 세션 것이 아니면 Fail(5)."""
+    if not place.team:
+        return None
+    L._ls(CB._need_marker, place.top, place.roadmap, session)
+    return L._ls(LS.pending_seat, place.top, place.roadmap, session)
+
+
+def _seat_to_drop(place: Place, session: str, what: str) -> tuple:
+    """쌓인 기록에서 빼는 명령의 `_seat` → (결과, 알릴 줄들). 원격에 있는 것을 아는데 받지 못했으면 Fail(3) —
+    한 자리에서만 빼면 다른 자리에 같은 말이 남는다."""
+    seat = _seat(place, session)
+    if seat is None:
+        return None, []
+    if seat.state == "받지 못함":
+        raise L.Fail(3, "%s — %s%s" % (what, " · ".join(seat.notes), LS.PENDING_UNTOUCHED))
+    return seat, list(seat.notes) + ([LS.PENDING_MACHINE_ONLY] if seat.state == "모름" else [])
+
+
+def _to_ledger(place: Place, session: str, item: M.Item, seat: Optional[CB.Adopted]) -> tuple:
+    """쌓인 기록에 더한다 → (더했나, 있는 곳의 줄). 이미 있는 말은 더하지 않는다. `seat` 는 `_seat` 의 결과다."""
     row, added = {"에픽": place.epic, "절": M.SECTION, "글": M.to_cell(item)}, []
     here = ["이 컴퓨터에만 있다 — git 에 올라가지 않는다"]
 
@@ -1058,8 +1078,6 @@ def _to_ledger(place: Place, session: str, item: M.Item) -> tuple:
             data[PENDING].append(row)
             added.append(row)
     if place.team:
-        L._ls(CB._need_marker, place.top, place.roadmap, session)
-        seat = L._ls(LS.pending_seat, place.top, place.roadmap, session)   # 로컬에 상태 브랜치가 없으면 원격에서 받아 본다
         if seat is None:
             here.append(CB.availability(place.top, place.roadmap) or "작업 트리에서 새 형식의 로드맵을 읽지 못해 상태 브랜치에 쌓지 않았다")
         else:
@@ -1077,7 +1095,8 @@ def _to_ledger(place: Place, session: str, item: M.Item) -> tuple:
 def _keep(place: Place, report: dict, a, item: M.Item) -> tuple:
     """표지를 쥔 세션이면 쌓인 기록에, 아니면 자기 에픽의 파일에 → (더했나, 있는 곳의 줄)."""
     try:
-        return _to_ledger(place, L.session_or_fail(a.session), item)
+        session = L.session_or_fail(a.session)
+        return _to_ledger(place, session, item, _seat(place, session))
     except L.Fail as exc:
         if exc.rc != 5:   # 5 는 표지가 이 세션 것이 아니라는 것이고, 그때 원장은 그대로다
             raise
@@ -1206,7 +1225,7 @@ def c_collect(a) -> int:
             senders = {place.epic_of("%s/%s" % (place.folder, name)) for name in homes} - {"", epic}
             if senders:
                 sent.append((heard.items[digest], digest, epic, homes, senders))
-    added, failed, unverified, waiting, owned, gone = [], [], [], 0, [], []
+    added, failed, unverified, waiting, owned, gone, seat = [], [], [], 0, [], [], None
     for item, digest, epic, homes, senders in sorted(sent, key=lambda s: (s[0].when, s[0].nth)):
         name = "%s → %s" % (M.item_key(item), epic)
         # 보낸 에픽이 자기 말로도 가진 것은 받을 에픽이 받았다는 뜻이 아니고, 받을 에픽의 커밋하지 않은 파일은 아직 사라질 수 있다
@@ -1221,7 +1240,8 @@ def c_collect(a) -> int:
             unverified.append("%s — %s" % (name, " · ".join(homes.values())))
         else:
             try:
-                new, reach = _to_ledger(place._replace(epic=epic), session, item)
+                seat = seat or _seat(place, session)   # 거둘 말이 있을 때만, 한 번 본다
+                new, reach = _to_ledger(place._replace(epic=epic), session, item, seat)
             except Exception as exc:   # 앞서 거둔 것이 무엇인지 내야 한다
                 failed.append("%s — %s" % (name, exc))
                 continue
@@ -1254,7 +1274,8 @@ def _need_open(heard: _Heard, what: str) -> None:
 
 
 def _unpend(place: Place, session: str, digests: set) -> tuple:
-    """그 에픽의 이 말들을 이 컴퓨터와 상태 브랜치의 쌓인 기록에서 뺀다 → ({남은 해시: 남은 자리}, 알릴 것). 뺐는지는 다시 읽어 본다."""
+    """그 에픽의 이 말들을 이 컴퓨터와 상태 브랜치의 쌓인 기록에서 뺀다 → ({남은 해시: 남은 자리}, 알릴 것). 뺐는지는 다시 읽어 본다.
+    부르는 쪽이 무엇이든 쓰기 전에 `_seat_to_drop` 을 먼저 부른다."""
     top, roadmap, rows, pushed, notes = place.top, place.roadmap, [], False, []
 
     def hit(row):
@@ -1268,6 +1289,7 @@ def _unpend(place: Place, session: str, digests: set) -> tuple:
 
     def change(data):
         data[PENDING] = [row for row in data[PENDING] if not hit(row)]
+    before = CB.local_tip(top, place.name) if place.team else None
     try:
         if any(map(hit, L.load(top, roadmap)[PENDING])):
             L.update(top, roadmap, session, change)
@@ -1277,7 +1299,8 @@ def _unpend(place: Place, session: str, digests: set) -> tuple:
             pushed, notes = res.pushed, list(res.notes)
     except Exception as exc:   # 커밋을 만든 뒤에도 실패할 수 있다 — 남은 것은 아래에서 다시 읽는다
         notes.append(str(exc))
-    if not pushed and any(_on_branch(place, row, REMOTE) and not _on_branch(place, row, LOCAL) for row in rows):
+    if (rows and not pushed and CB.local_tip(top, place.name) != before   # 로컬 끝이 그대로면 뺀 커밋이 없다
+            and any(_on_branch(place, row, REMOTE) and not _on_branch(place, row, LOCAL) for row in rows)):
         notes.append("상태 브랜치에서 뺀 커밋은 %s — 원격에는 뺀 말이 남아 있다" % CB.NOT_PUSHED)
     now = _pended(place)
     left = now.homes.get(place.epic, {})
@@ -1316,6 +1339,7 @@ def c_drop(a) -> int:
     _need_holder(place, session, "빼지 않았다")
     if unfetched:
         raise L.Fail(3, "빼지 않았다 — 기본 브랜치의 지금 판을 확인하지 못했다: " + unfetched[0])
+    _got, told = _seat_to_drop(place, session, "빼지 않았다")
     heard, base, files = _pended(place), _Heard(place), _tree_files(top, main, place)
     _need_open(heard, "빼지 않았다")
     folder = [why for path, data, why in files if data is None and not place.epic_of(path)]
@@ -1349,7 +1373,7 @@ def c_drop(a) -> int:
     _show("[spec-distill] %s — 뺀 말 %d개 · 아직 빼지 않은 말 %d개 · 확인하거나 빼지 못한 말 %d개 · 읽지 못한 출처 %d개"
           % (epic, len(gone), len(waiting), len(unsure), len(unread)),
           ("뺀 말", gone), ("아직 빼지 않은 말", waiting), ("확인하거나 빼지 못한 말", unsure),
-          ("읽지 못한 출처", ["%s — %s" % u for u in _shown(unread)]), ("알림", notes))
+          ("읽지 못한 출처", ["%s — %s" % u for u in _shown(unread)]), ("알림", told + notes))
     return 3 if unsure or unread else 1 if waiting else 0
 
 
@@ -1426,6 +1450,8 @@ def c_move(a) -> int:
     session, wanted = L.session_or_fail(a.session), _targets(a)
     place, report, notices = _start(a)
     _need_holder(place, session, "옮기지 않았다")
+    seat, seen = _seat_to_drop(place, session, "옮기지 않았다")
+    notices += seen
     place, epics = place._replace(epic=a.source), _receivers(place, report)
     others, heard = [e for e in epics if e != a.source], _Heard(place)
     trusted, _read = _hear(place, _default_branch(place.top), report, heard, notices)
@@ -1454,7 +1480,7 @@ def c_move(a) -> int:
     for d in plan:
         if d in rows and d not in failed:
             try:
-                _new, reach = _to_ledger(dest(plan[d]), session, items[d])
+                _new, reach = _to_ledger(dest(plan[d]), session, items[d], seat)
             except Exception as exc:
                 failed[d] = "새 줄을 쌓지 못했다: %s" % exc
             else:
