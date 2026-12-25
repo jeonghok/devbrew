@@ -14,8 +14,10 @@ strikethrough, zero-width characters) is NOT caught. Markdown is not parsed: a
 backslash. Elsewhere (an indented code block, a fence inside a quote) a split
 that depends on telling them apart can still pass.
 
-Each of these texts is scanned with its backticks removed. A word stuck to ``` is
-read both ways: dropped as a language name, and kept — it may be a key.
+Each of these texts is scanned with its backticks removed, in two readings: one
+takes a word stuck after ``` for a language name, drops it and joins what is left;
+the other reads each run of three or more backticks as a space, so what is stuck to
+it is checked on its own.
 
 Usage: secret-scan.py --payload <file> --corpus <file>
 """
@@ -98,9 +100,11 @@ def normalize(text: str) -> str:
 
 
 def fence_readings(line: str) -> list[str]:
-    """The line without its backticks: the word after ``` dropped (a language
-    name), then kept (a key stuck to the fence is that word)."""
-    return list(dict.fromkeys((normalize(line).strip(), line.replace("`", "").strip())))
+    """The line without its backticks, twice. First with the word after ``` dropped
+    as a language name (`normalize`). Then with ``` read as a space: the word stays,
+    since it may be a key, and nothing on the other side is glued to it."""
+    spaced = re.sub(r"`{3,}", " ", line).replace("`", "")
+    return list(dict.fromkeys((normalize(line).strip(), spaced.strip())))
 
 
 def rendered_views(text: str) -> list[str]:

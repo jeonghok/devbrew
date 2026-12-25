@@ -266,7 +266,9 @@ class SecretScanTeeth(unittest.TestCase):
     def test_key_stuck_to_a_code_fence_blocks(self):
         # The word after ``` reads as a language name; a key stuck there is that word.
         for rule, key in self.KEYS.items():
-            cases = {"one line": "```" + key + "```", "opening line": "```" + key + "\n```"}
+            cases = {"one line": "```" + key + "```", "opening line": "```" + key + "\n```",
+                     "letters before": "key```" + key + "```",
+                     "word after the closing mark": "```" + key + "```bash"}
             for where, payload in cases.items():
                 with self.subTest(rule=rule, fence=where):
                     out = run(payload, "")
@@ -274,7 +276,7 @@ class SecretScanTeeth(unittest.TestCase):
                     self.assertIn("finding: " + rule + " ", out)
 
     def test_fence_word_stuck_after_a_key_blocks(self):
-        # Dropping the word is still needed: kept, it runs into a fixed-length key.
+        # The word after ``` is no part of the key in front of it.
         for rule in ("aws-access-key", "google-api-key"):
             with self.subTest(rule):
                 out = run(self.KEYS[rule] + "```bash", "")
@@ -288,9 +290,32 @@ class SecretScanTeeth(unittest.TestCase):
     def test_plain_code_blocks_with_language_names_pass(self):
         langs = ("python", "python3", "bash", "json", "yaml", "typescript", "objective-c",
                  "c++", "plaintext", "mermaid", 'ts title="x.ts"', "")
-        text = "\n".join("```" + lang + "\nauthenticateUserWithToken(src/__init__.py)\n```"
-                         for lang in langs) + "\n한 줄로 쓴 ```authenticateUserWithToken``` 도 있다."
-        self.assertTrue(scan_ok(run(text, text)))
+        blocks = ["```" + lang + "\nauthenticateUserWithToken(src/__init__.py)\n```" for lang in langs]
+        for lang, text in zip(langs, blocks):
+            with self.subTest(lang or "(no name)"):
+                self.assertTrue(scan_ok(run(text, text)))
+        with self.subTest("all in one text"):
+            text = "\n".join(blocks) + "\n한 줄로 쓴 ```authenticateUserWithToken``` 도 있다."
+            self.assertTrue(scan_ok(run(text, text)))
+
+    def test_corpus_value_in_a_fence_with_a_word_after_blocks(self):
+        secret = "Kj8xQvN2mZ4pR7wL9tB3cF6yD1sA5gH0uE"
+        out = run("```" + secret + "```bash", secret)
+        self.assertTrue(blocked(out), out)
+        self.assertIn("finding: high-entropy-in-corpus", out)
+
+    def test_key_split_by_a_fence_mark_still_blocks(self):
+        # With no word after it ``` comes out and the halves join, as they always did.
+        g = self.GH
+        cases = {
+            "four backticks": g[:12] + "````" + g[12:],
+            "before the underscore": g[:3] + "```" + g[3:],
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                out = run(payload, "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: github-token ", out)
 
 if __name__ == "__main__":
     unittest.main()
