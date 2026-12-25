@@ -9,6 +9,7 @@
 #   - 잡혀 있으면(75) 겹침 기록(<세션 폴더>/suite-overlap.txt)에 `busy\t<주인 이름>\t<잡은 시각>`,
 #     그 밖(쓸 수 없음 3 등)이면 `unusable\t-\t-` 를 덧붙이고 명령을 잠금 없이 돌린다.
 #     겹침 기록이 비어 있었으면 겹침 줄을 표준 오류에 한 번 낸다.
+#     덧붙이지 못하면 명령마다 겹침 줄을 내고 끝에 그 까닭을 붙인다.
 # 종료 코드는 언제나 명령의 것이다 — 명령이 잠금 아래 돌았는지는 종료 코드가 아니라 --child 가 남긴 파일로 가린다.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,13 +30,14 @@ RD="$1"; shift 2
 LP="$RD/suite-lock-path.txt"
 [ -e "$LP" ] || exec "$@"
 
-overlap() {   # overlap <busy|unusable> <주인> <잡은 시각> — 기록에 덧붙이고, 이 실행의 첫 겹침이면 화면 줄을 낸다
-  local ov="$RD/suite-overlap.txt" first=0 inner
+overlap() {   # overlap <busy|unusable> <주인> <잡은 시각> — 기록에 덧붙이고, 이 실행의 첫 겹침이거나 덧붙이지 못했으면 화면 줄을 낸다
+  local ov="$RD/suite-overlap.txt" first=0 inner err why=""
   [ -s "$ov" ] || first=1
-  printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$ov" 2>/dev/null
-  if [ "$first" = 1 ]; then
+  # 리다이렉트 실패는 셸이 직접 알린다 — 묶음 바깥에서 받아 마지막 `: ` 뒤(까닭)만 쓴다
+  err="$( { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$ov"; } 2>&1 )" || why=" 겹침을 기록하지 못했다 — ${err##*: }"
+  if [ "$first" = 1 ] || [ -n "$why" ]; then
     if [ "$1" = busy ]; then inner="잠금 주인: ${2} · ${3}"; else inner="잠금을 쓸 수 없었다"; fi
-    printf '> [quality-gates] 차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — 결과가 경합일 수 있다(%s).\n' "$inner" >&2
+    printf '> [quality-gates] 차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — 결과가 경합일 수 있다(%s).%s\n' "$inner" "$why" >&2
   fi
 }
 

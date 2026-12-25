@@ -11,7 +11,7 @@ SL="$PLUGIN_ROOT/scripts/suite_lock.py"
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 HOLDER=""
-cleanup() { [ -n "$HOLDER" ] && kill "$HOLDER" 2>/dev/null; rm -rf "$T"; }
+cleanup() { [ -n "$HOLDER" ] && kill "$HOLDER" 2>/dev/null; chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT
 
 now() { python3 -c 'import time; print("%.3f" % time.time())'; }
@@ -163,6 +163,33 @@ case_owner_name_only() {   # 겹침 줄의 <이름> 은 owner 파일(take 가 �
   rm -rf "$T/locks-name" "$T/locks-bare"
 }
 
+case_overlap_record_unwritable() {   # 겹침 기록을 쓰지 못하면 명령마다 겹침 줄에 까닭이 붙는다 — 기억할 자리가 없어 첫 겹침이 아니어도 낸다
+  local rd rd2 n
+  rd=$(newrd unwritable); : > "$rd/suite-lock-path.txt"
+  chmod 500 "$rd"
+  for n in 1 2; do
+    "$W" "$rd" -- sh -c 'exit 4' 2>"$T/unw.err"
+    assert_eq "$?" "4" "overlap_record_unwritable: 명령 ${n} 의 종료 코드를 그대로 낸다"
+    assert_eq "$(wc -l < "$T/unw.err" | tr -d ' ')" "1" "overlap_record_unwritable: 명령 ${n} 마다 한 줄이다"
+    assert_contains "$(cat "$T/unw.err")" "$OVL_UNUSABLE" "overlap_record_unwritable: 겹침 줄은 그대로다"
+    assert_contains "$(cat "$T/unw.err")" "Permission denied" "overlap_record_unwritable: 기록하지 못한 까닭이 붙는다"
+    assert_not_contains "$(cat "$T/unw.err")" "with-suite-lock.sh: line" "overlap_record_unwritable: bash 의 날 오류가 새지 않는다"
+  done
+  chmod 700 "$rd"
+
+  # 폴더는 쓸 수 있고 기록이 이미 있는데 그 파일만 읽기 전용이다
+  rd2=$(newrd unwritable-record); : > "$rd2/suite-lock-path.txt"
+  printf 'unusable\t-\t-\n' > "$rd2/suite-overlap.txt"
+  chmod 400 "$rd2/suite-overlap.txt"
+  "$W" "$rd2" -- sh -c 'exit 4' 2>"$T/unw2.err"
+  assert_eq "$?" "4" "overlap_record_unwritable: 읽기 전용 기록에서도 명령의 종료 코드를 그대로 낸다"
+  assert_eq "$(wc -l < "$T/unw2.err" | tr -d ' ')" "1" "overlap_record_unwritable: 첫 겹침이 아니어도 기록하지 못하면 한 줄이다"
+  assert_contains "$(cat "$T/unw2.err")" "$OVL_UNUSABLE" "overlap_record_unwritable: 읽기 전용 기록에서도 겹침 줄은 그대로다"
+  assert_contains "$(cat "$T/unw2.err")" "Permission denied" "overlap_record_unwritable: 읽기 전용 기록의 까닭이 붙는다"
+  assert_not_contains "$(cat "$T/unw2.err")" "with-suite-lock.sh: line" "overlap_record_unwritable: 읽기 전용 기록에서도 bash 의 날 오류가 새지 않는다"
+  chmod 600 "$rd2/suite-overlap.txt"
+}
+
 case_readme_names_read_texts() {   # 감싸개가 읽는 정본의 출력 글은 정본 README 「바꿀 때」 의 계약이다 — 감싸개에서 도출해 README 에 있는지 잰다
   local rdm="$PLUGIN_ROOT/../../shared/suite-lock/README.md" heads n h chg
   chg="$(awk '$0=="## 바꿀 때"{f=1;next} f&&/^## /{exit} f' "$rdm")"
@@ -184,7 +211,7 @@ HEADS
 
 for c in case_free_lock_held_during_command case_busy_runs_without_wait case_unusable_runs case_rc_not_mixed \
          case_other_waits_for_qg case_no_lock_file_exec case_lock_path_with_space case_owner_name_only \
-         case_readme_names_read_texts; do
+         case_overlap_record_unwritable case_readme_names_read_texts; do
   echo "== $c"; $c
 done
 finish
