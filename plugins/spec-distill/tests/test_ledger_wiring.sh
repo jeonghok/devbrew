@@ -813,11 +813,12 @@ assert_eq "$(crashy "$o")" "" "T8 관문(c): reviewing-brief codex 펜스가 링
 assert_eq "$(ls -A "$lko")" "" "T8 관문(c): reviewing-brief 펜스 뒤 링크 너머 폴더가 비어 있다"
 # 양성 대조 — 링크가 없으면 같은 펜스가 원장 자리에 산출물을 만든다
 lpr="$T/lkp"; lk_setup "$lpr" "$T/lkp-outside"
+LP_SR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$lpr/.claude/spec-distill" --doc "$lpr/docs/d-design.md")"
+mkdir -p "$LP_SR"; python3 "$SD/scripts/ledger_marker.py" acquire --dir "$LP_SR" --session sess-lk000001 >/dev/null
 o="$(cd "$lpr" && lk_env sess-lk000001 "spec_path='$lpr/docs/d-design.md'
 $SRIN
 $SRCX")"
-LP_SR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$lpr/.claude/spec-distill" --doc "$lpr/docs/d-design.md")"
-[ -d "$LP_SR" ] && ok "T8 관문 양성 대조(b): 링크가 없으면 spec-review codex 펜스가 원장 자리를 만든다" || no "T8 관문 양성 대조(b): 원장 자리가 없다: $o"
+[ -d "$LP_SR/codex" ] && ok "T8 관문 양성 대조(b): 링크가 없으면 spec-review codex 펜스가 원장 자리에 실행 폴더를 만든다" || no "T8 관문 양성 대조(b): 원장 자리에 실행 폴더가 없다: $o"
 o="$(cd "$lpr" && lk_env sess-lk000001 "PAYLOAD='$lpr/docs/b-interview.md'; AUDIT='$lpr/docs/b-interview.audit.md'
 $RBBU")"
 LP_RB="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$lpr/.claude/spec-distill" --doc "$lpr/docs/b-interview.md")"

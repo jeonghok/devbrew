@@ -100,7 +100,7 @@ FENCE_E="$SCRATCH/fence-errexit.sh"; { echo 'set -euo pipefail'; cat "$FENCE"; }
 
 # ── 가짜 플러그인 루트 + 문서 ────────────────────────────────────────────────
 PR="$SCRATCH/plugin"; mkdir -p "$PR/scripts"
-for f in state_path.py legacy_names.py detect_codex.sh codex-killswitch.conf docreview_state.py docreview_config.py nofollow_write.py codex_review.py seal-worktree.sh qg-worktree.sh; do
+for f in state_path.py legacy_names.py detect_codex.sh codex-killswitch.conf docreview_state.py docreview_config.py nofollow_write.py ledger_marker.py codex_review.py seal-worktree.sh qg-worktree.sh; do
   cp "$ROOT/plugins/spec-distill/scripts/$f" "$PR/scripts/"
 done
 ln -s "$ROOT/plugins/spec-distill/scripts/build_brief_bundle.py" "$PR/scripts/build_brief_bundle.py"
@@ -128,6 +128,9 @@ SDS="$ROOT/plugins/spec-distill/scripts"
 where() {   # where <sid> <doc> → 그 셀(홈)·문서의 엔진 상태 디렉토리 (fence 와 같은 엔진 도출 — 세션 칸 없음)
   python3 "$PR/scripts/docreview_state.py" state-dir-for \
       --root "$SCRATCH/$1/.claude/spec-distill" --doc "$2" 2>/dev/null
+}
+hold() {   # hold <상태 폴더> <sid> — 라운드를 여는 펜스가 하듯 이 세션의 리뷰 표지를 잡는다
+  python3 "$PR/scripts/ledger_marker.py" acquire --dir "$1" --session "$2" >/dev/null
 }
 real() { python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
 state_of() {   # state_of <path> → absent | 0byte | <N>B
@@ -193,7 +196,7 @@ fire() {
   local sid="$1" bin="$2" plant="$3"; shift 3
   local home="$SCRATCH/$sid" at yml
   at="$(where "$sid" "${AT_DOC:-$DOC_B}")"; [ -n "$at" ] || at="$home/.noplace"
-  mkdir -p "$at"; yml="$at/docreview-codex.yaml"
+  mkdir -p "$at"; hold "$at" "$sid"; yml="$at/docreview-codex.yaml"
   [ "$plant" = "plant" ] && stale_into "$yml"
   [ -n "${NO_BUNDLE:-}" ] || printf 'bundle %s\n' "$sid" > "$at/brief-bundle.md"
   ( cd "$home" && env -i PATH="$bin:$BASE" HOME="$home" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
@@ -253,7 +256,7 @@ esac
 # ── A3) 둘 다 쓰기 불가 · 상태 파일은 쓰기 가능 — 집행은 하류의 시점 판별이다 ─────
 # 전제부터 잰다: 이 조합에서 1단계는 통과하고(rc 0, 라운드 2) 잔존물은 두 라운드 시작 사이에
 # 쓰였으며 fence 는 그것을 치우지 못한다. 전제가 무너지면 이 셀은 시점 판별을 재지 않는다.
-at="$(where rb13pred "$DOC_B")"; mkdir -p "$at"; open_round "$at"; printf 'b\n' > "$at/brief-bundle.md"
+at="$(where rb13pred "$DOC_B")"; mkdir -p "$at"; hold "$at" rb13pred; open_round "$at"; printf 'b\n' > "$at/brief-bundle.md"
 yml="$at/docreview-codex.yaml"; stale_into "$yml"
 cat > "$SCRATCH/rewind.py" <<'PY'
 import os, sys

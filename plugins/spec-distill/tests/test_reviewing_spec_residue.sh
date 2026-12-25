@@ -84,7 +84,7 @@ cp "$ROOT/plugins/spec-distill/scripts/legacy_names.py"      "$PR/scripts/"
 cp "$ROOT/plugins/spec-distill/scripts/detect_codex.sh"      "$PR/scripts/"
 cp "$ROOT/plugins/spec-distill/scripts/codex-killswitch.conf" "$PR/scripts/"
 cp -L "$ROOT/plugins/spec-distill/scripts/docreview_state.py" "$ROOT/plugins/spec-distill/scripts/docreview_config.py" \
-  "$ROOT/plugins/spec-distill/scripts/nofollow_write.py" "$PR/scripts/"
+  "$ROOT/plugins/spec-distill/scripts/nofollow_write.py" "$ROOT/plugins/spec-distill/scripts/ledger_marker.py" "$PR/scripts/"
 ln -s "$ROOT/plugins/spec-distill/references" "$PR/references"
 DETECTOR="$PR/scripts/detect_codex.sh"
 # dir_of <sid> <doc> → 그 셀(홈)·문서의 엔진 상태 디렉토리. 펜스가 쓰는 도출과 같은 한 줄이다.
@@ -93,6 +93,9 @@ DETECTOR="$PR/scripts/detect_codex.sh"
 dir_of() {
   python3 "$PR/scripts/docreview_state.py" state-dir-for \
       --root "$SCRATCH/$1/.claude/spec-distill" --doc "$2" 2>/dev/null
+}
+hold() {   # hold <상태 폴더> <sid> — 라운드를 여는 펜스가 하듯 이 세션의 리뷰 표지를 잡는다
+  python3 "$PR/scripts/ledger_marker.py" acquire --dir "$1" --session "$2" >/dev/null
 }
 
 cp -L "$ROOT/plugins/spec-distill/scripts/codex_review.py" "$ROOT/plugins/spec-distill/scripts/seal-worktree.sh" "$ROOT/plugins/spec-distill/scripts/qg-worktree.sh" "$PR/scripts/"
@@ -166,7 +169,7 @@ run_fence() {
   local sid="$1" bin="$2" plant="$3"; shift 3
   local home="$SCRATCH/$sid" dir yml
   dir="$(dir_of "$sid" "${RUN_DOC:-$SPEC_DOC}")"; [ -n "$dir" ] || dir="$home/.nodir"
-  mkdir -p "$dir"; yml="$dir/docreview-codex.yaml"
+  mkdir -p "$dir"; hold "$dir" "$sid"; yml="$dir/docreview-codex.yaml"
   [ "$plant" = "plant" ] && plant_stale "$yml"
   CASE_ERR="$SCRATCH/$sid.err"
   # cwd 를 스크래치로 둔다 — `state_path.py` 가 git 밖에서 cwd fallback 을 쓰므로
@@ -266,7 +269,7 @@ print("%s|%s|%d" % (g.get("codex_absent"), g.get("codex_reason"),
                     json.dumps(d.get("items") or [], ensure_ascii=False).count(sys.argv[2])))
 PY
 }
-sid=rs12pred; home="$SCRATCH/$sid"; D="$(dir_of "$sid" "$DOC_D")"; mkdir -p "$D"
+sid=rs12pred; home="$SCRATCH/$sid"; D="$(dir_of "$sid" "$DOC_D")"; mkdir -p "$D"; hold "$D" "$sid"
 mk_state "$D"                                    # 라운드 1
 yml="$D/docreview-codex.yaml"; plant_stale "$yml"  # 라운드 1 의 codex 산출물
 # 직전 라운드의 산출물은 라운드 1 시작 «뒤» · 라운드 2 시작 «앞» 에 쓰인다. 라운드 1 시작을 120초

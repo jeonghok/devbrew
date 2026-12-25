@@ -180,6 +180,11 @@ run_gate() {   # $1=SKILL, $2=runner basename, $3=capture, $4=gate_path(전제 �
   mkdir -p "$cap"; printf '%s' "$cap" > "$OBS_MOCKBIN/capture-dir"
   # 버릴 레포에서 돈다 — `start` 가 문서가 사는 레포에 상태 폴더와 복사본을 만든다
   ( { cd "$w" && git init -q && git add input.md && git -c user.name=t -c user.email=t@t commit -qm x; } || exit 1
+    if [ -f "$plugin_root/scripts/ledger_marker.py" ]; then   # 문서 리뷰는 라운드를 열 때 이 세션의 표지를 잡는다
+      d="$(python3 "$plugin_root/scripts/docreview_state.py" state-dir-for \
+            --root "$(python3 "$plugin_root/scripts/state_path.py" state-root-for "$w/input.md")" --doc "$w/input.md")" && mkdir -p "$d" \
+        && python3 "$plugin_root/scripts/ledger_marker.py" acquire --dir "$d" --session sess-observe >/dev/null || exit 1
+    fi
     env "$@" PATH="$gate_path" \
         CLAUDE_PLUGIN_ROOT="$plugin_root" PR="$plugin_root" SD="$plugin_root" \
         AXIS_FILE="$w/input.md" PAYLOAD="$w/input.md" spec_path="$w/input.md" \
