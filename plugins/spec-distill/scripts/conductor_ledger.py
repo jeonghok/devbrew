@@ -61,6 +61,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import stat
 import subprocess
@@ -285,10 +286,28 @@ def _bullet(line: str) -> str:
     return line if line.startswith("- ") else "- " + line
 
 
-def _refuse_answer(line: str) -> None:
-    """미룸 답 줄이면 Fail(2) — 표와 맞춰 보고 쓰는 defer-answer 만 적는다."""
+def _refuse_answer(line: str, queued=None) -> None:
+    """미룸 답 줄이면 Fail(2) — 표와 맞춰 보고 쓰는 defer-answer 만 적는다. 쌓인 기록의 줄이면 queued 에 flush 의 인자를 준다 —
+    글에 그 줄을 빼는 명령을 더한다."""
     if _bullet(line).startswith(ANSWER_PREFIX):
-        raise Fail(2, "미룸 답 줄은 defer-answer 로만 적는다 — 쓰지 않았다")
+        raise Fail(2, "미룸 답 줄은 defer-answer 로만 적는다 — 쓰지 않았다" + (
+            "" if queued is None else ". 쌓인 기록에서 그 줄을 이 명령으로 빼고 defer-answer 로 적는다: " + _drop_command(queued, line)))
+
+
+def _drop_command(a, text: str) -> str:
+    """쌓인 기록에서 글 칸이 text 인 줄을 빼는 명령 — a(flush 의 인자)의 로드맵 · 세션 그대로."""
+    words = ["--root", a.root] if a.root else []
+    words += ["drop", "--roadmap", a.roadmap, "--session", a.session, "--section", PENDING, "--where", "글=" + text]
+    return " ".join(["conductor_ledger.py"] + [_shell_word(w) for w in words])
+
+
+def _shell_word(word: str) -> str:
+    """셸 낱말 하나. visible 이 바꿔 보이는 글자가 있으면 그 글자를 바이트로 적은 `$'…'` 꼴이다 — 화면의 글을 그대로 돌려도 같은 값이 된다."""
+    CB, _LS = _seat()
+    if CB.visible(word) == word:
+        return shlex.quote(word)
+    return "$'%s'" % "".join("\\" + c if c in "\\'" else c if CB.visible(c) == c
+                             else "".join("\\%03o" % b for b in c.encode("utf-8")) for c in word)
 
 
 def insert_record(text: str, line: str) -> str:
@@ -741,9 +760,10 @@ def _gate_on(root) -> bool:
     return repo_defaults.human_gate_on(str(root))
 
 
-def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -> tuple:
+def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False, queued=None) -> tuple:
     """(새 글, 더한 줄 수) — 결정 기록에 줄들을 차례로 더한 글. 못 받는 줄이면 Fail(2), 결정 기록 칸을 못 읽으면 Fail(3)
-    — 둘 다 아무것도 쓰지 않는다. 미룸 답 줄도 Fail(2) 다(_refuse_answer). 같은 줄이 이미 있으면 더하지 않는다(team_files.append_decision).
+    — 둘 다 아무것도 쓰지 않는다. 미룸 답 줄도 Fail(2) 다(_refuse_answer — queued 는 쌓인 기록을 옮기는 flush 의 인자).
+    같은 줄이 이미 있으면 더하지 않는다(team_files.append_decision).
     사람 줄 종류가 하나라도 있고 human_gate 가 켜져 있으면 Fail(2) — 사람 줄은 record --human(human_ok)만 적는다(AC3)."""
     if not human_ok:
         kinds = []
@@ -754,7 +774,7 @@ def _append_decisions(root, intent: Path, lines: list, human_ok: bool = False) -
         if kinds and _gate_on(root):
             raise Fail(2, HUMAN_BY_ARGS % " · ".join(kinds))
     for line in lines:
-        _refuse_answer(line)
+        _refuse_answer(line, queued)
     text = _read(intent)
     added = 0
     for line in lines:
@@ -1050,6 +1070,8 @@ def c_add(root, a) -> int:
                       "레포 설정 파일(%s)에 올리자고 알린다" % repo_defaults.SETTINGS_FILE)
     if a.section in cs.RETIRED_SECTIONS:
         raise Fail(2, "%s 절은 옛 절이라 쓰지 않는다(읽을 때 버린다)" % a.section)
+    if a.section == PENDING:   # 형식 · 자리와 상관없이 — 쌓이면 flush 가 그 에픽의 다른 줄까지 옮기지 못한다
+        _refuse_answer(row["글"])
     told, replaced = (), []
     if a.section == PENDING:
         _CB, LS = _seat()
@@ -2294,7 +2316,7 @@ def c_flush(root, a) -> int:
     if intent is not None and _seat()[1].pending_on_branch(root, a.roadmap):
         return _flush_seat(root, a, intent, rows)
     if intent is not None:
-        text, moved = _append_decisions(root, intent, [r["글"] for r in rows])
+        text, moved = _append_decisions(root, intent, [r["글"] for r in rows], queued=a)
         if moved:
             write_atomic(intent, text)
         update(root, a.roadmap, a.session, lambda d: d.__setitem__(
@@ -2346,7 +2368,7 @@ def _flush_seat(root, a, intent: Path, machine: list) -> int:
         from_pending.append(r)
     texts = [r["글"] for r in from_machine + from_pending]
     try:
-        text, moved = _append_decisions(root, intent, texts)
+        text, moved = _append_decisions(root, intent, texts, queued=a)
     except Fail as exc:   # 사유가 남이 쓴 줄을 담을 수 있다
         raise Fail(exc.rc, CB.visible(str(exc)))
     if moved:

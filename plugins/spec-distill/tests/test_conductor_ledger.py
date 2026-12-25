@@ -11,6 +11,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -5557,6 +5558,17 @@ class RepoSettingsAdd(Repo):
         self.assertNotEqual(L.mpath(self.w, RM).read_bytes(), self.before)
 
 
+ANSWER = "- 미룸 답 · 2026-12-23 · 2e6f29cc · 버림 · 「버린다」"
+
+
+def run_told_drop(out):
+    """멈춤 글 끝에 적힌 drop 명령을 bash 로 그대로 돌린다 — (종료 코드, 출력)."""
+    told = out[out.index("conductor_ledger.py "):].strip()
+    p = subprocess.run(["bash", "-c", "%s %s/%s" % (shlex.quote(sys.executable), shlex.quote(str(SCRIPTS)), told)],
+                       capture_output=True, encoding="utf-8")
+    return p.returncode, p.stdout + p.stderr
+
+
 def team_tree(case, layout="team"):
     """작업 폴더에 해결자의 roadmaps_dir 아래 팀 tq 의 로드맵(머리말 `layout: <값>`, None 이면 그 줄 없음)과 과제 E1 의
     INTENT.md(틀을 render_intent 로 채운 것) · 빈 design.md 를 쓴다 — (INTENT.md, design.md) 경로."""
@@ -5867,6 +5879,29 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertIn("defer-answer", out)
         self.assertIn(line[2:], self.cli("pending", "--roadmap", RM, "--epic", "E1")[1])   # 쌓인 줄은 그대로 남는다
 
+    def test_flush_names_the_answer_line_and_the_drop_that_removes_it(self):   # 붉어지는 변이: c_flush 가 drop 길을 넘기지 않는다
+        intent, design = team_tree(self)
+        flush = ("flush", "--roadmap", RM, "--session", SID, "--epic", "E1", "--spec", str(design))
+        for line in (ANSWER, ANSWER[2:]):
+            with self.subTest(line):
+                before = intent.read_bytes()
+                rest = "결정 · 2026-11-20 · 나머지 %d" % len(line)
+                self.pend(rest)
+                L.update(self.w, RM, SID, lambda d: d["쌓인 기록"].insert(0, {"에픽": "E1", "절": "지휘 기록", "글": line}))   # 옛 판이 쌓은 줄
+                rc, out = self.cli(*flush)
+                self.assertEqual((rc, intent.read_bytes()), (2, before), out)
+                self.assertIn(line, out)
+                self.assertIn("defer-answer", out)
+                rc, said = run_told_drop(out)
+                self.assertEqual(rc, 0, said)
+                self.assertEqual([r["글"] for r in cs.load(L.mpath(self.w, RM), RM)["쌓인 기록"]], [rest])
+                rc, out = self.cli(*flush)
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(TF.decision_lines(intent.read_text(encoding="utf-8"))[-1], "- " + rest)
+        rc, out = self.cli("record", "--spec", str(design), "--line", ANSWER)
+        self.assertEqual(rc, 2, out)
+        self.assertNotIn("drop", out)   # 쌓인 줄이 아니다
+
     def test_flush_refuses_a_line_outside_the_kinds_and_keeps_pending(self):
         intent, design = team_tree(self)
         self.pend("- 결정 · 2026-11-20 · 하나", "메모 한 줄")
@@ -6087,6 +6122,56 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         rc, out = self.add("B1 · 지휘 기록 · 가", name=BETA)
         self.assertEqual((rc, out), (0, "적었다 — 쌓인 기록: B1 · 지휘 기록 · 가\n"))
         self.assertEqual(self.machine(BETA), [{"에픽": "B1", "절": "지휘 기록", "글": "가"}])
+
+    def test_answer_line_is_refused_on_the_branch(self):   # 붉어지는 변이: c_add 의 _refuse_answer 를 지운다
+        self.assertEqual(self.add("A1 · 지휘 기록 · 결정 · 2026-11-20 · 먼저")[0], 0)   # 양성 대조
+        before, tip = self.pending_text(), self.tip()
+        self.assertEqual(before, "- A1 · 지휘 기록 · 결정 · 2026-11-20 · 먼저\n")
+        for line in (ANSWER, ANSWER[2:]):
+            with self.subTest(line):
+                rc, out = self.add("A1 · 지휘 기록 · " + line)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("defer-answer", out)
+                self.assertEqual((self.pending_text(), self.tip(), self.machine()), (before, tip, []))
+
+    def test_answer_line_is_refused_before_the_branch_exists(self):   # 붉어지는 변이: c_add 의 _refuse_answer 를 지운다
+        self.no_branch()
+        self.assertEqual(self.add("A1 · 지휘 기록 · 결정 · 2026-11-20 · 먼저")[0], 0)   # 양성 대조
+        before = self.machine()
+        self.assertEqual([r["글"] for r in before], ["결정 · 2026-11-20 · 먼저"])
+        for line in (ANSWER, ANSWER[2:]):
+            with self.subTest(line):
+                rc, out = self.add("A1 · 지휘 기록 · " + line)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("defer-answer", out)
+                self.assertEqual((self.machine(), self.pending_text()), (before, None))
+
+    def test_flush_names_the_answer_line_and_the_drop_that_removes_it(self):   # 붉어지는 변이: _flush_seat 가 drop 길을 넘기지 않는다
+        intent, design = self.intent()
+        before = intent.read_bytes()
+        for line in (ANSWER, "미룸 답 · 2026-12-23 · 2e6f29cc · 버림 · 「it's `x` $y \\ 👩\u200d💻」"):   # 셸이 달리 읽는 글자 · visible 이 바꾸는 글자
+            row = {"에픽": "A1", "절": "지휘 기록", "글": line}
+            for seat in ("기계 상태", "상태 브랜치"):
+                with self.subTest(line=line, seat=seat):
+                    if seat == "기계 상태":
+                        L.update(self.w, TLS.rm(TLS.ALPHA), TLS.SID, lambda d: d["쌓인 기록"].append(row))
+                    else:
+                        LS.pending_add(str(self.w), TLS.rm(TLS.ALPHA), TLS.SID, row)
+                    rest = "- A1 · 지휘 기록 · 결정 · 2026-11-20 · 나머지\n"
+                    self.assertEqual(self.add(rest[2:].strip())[0], 0)
+                    rc, out = self.flush(design)
+                    self.assertEqual((rc, intent.read_bytes()), (2, before), out)
+                    self.assertIn(line[:36], out)
+                    self.assertIn("defer-answer", out)
+                    self.assertEqual(LS.CB.visible(out.rstrip("\n")), out.rstrip("\n"))
+                    rc, said = run_told_drop(out)
+                    self.assertEqual(rc, 0, said)
+                    self.assertEqual((self.machine(), self.pending_text()), ([], rest))
+                    rc, out = self.flush(design)
+                    self.assertEqual(rc, 0, out)
+                    self.assertEqual(TF.decision_lines(intent.read_text(encoding="utf-8")), ["- 결정 · 2026-11-20 · 나머지"])
+                    self.assertFalse(self.pending_text())
+                    intent.write_bytes(before)
 
     def test_human_line_is_refused_on_the_branch(self):   # M15 — 붉어지는 변이: is_human 검사를 지운다
         self.add("A1 · 지휘 기록 · 결정 · 2026-11-20 · 먼저")
