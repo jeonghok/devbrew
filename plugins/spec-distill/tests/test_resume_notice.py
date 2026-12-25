@@ -96,21 +96,24 @@ class Notice(unittest.TestCase):
                 self.terminals(*(("w1", s) for s in states))
                 self.assertIsNotNone(R.sent_line(row("w1"), [row("w1")]))
 
-    def test_unreadable_hc_gets_none(self):
+    def test_missing_hc_gets_none_and_unreadable_hc_says_why(self):
         me = row("w1")
-        self.assertIsNone(R.sent_line(me, [me]), "hc 가 없다")
+        self.assertIsNone(R.sent_line(me, [me]), "hc 가 없으면 세션 담당자도 없다")
         listed = "echo '{\"terminals\": [{\"name\": \"w1\", \"state\": \"live\"}]}'"
         self.hc(listed)
         self.assertIsNotNone(R.sent_line(me, [me]))
         for script in ("exit 1", listed + "; exit 1", "echo '{'", "echo '[]'", "echo '{\"terminals\": 3}'", "echo '{\"terminals\": [3]}'"):
             with self.subTest(script):
                 self.hc(script)
-                self.assertIsNone(R.sent_line(me, [me]))
+                with self.assertRaisesRegex(R.Unread, "^hc ls "):
+                    R.sent_line(me, [me])
+                self.assertIsNone(R.sent_line(row("a1", "조사"), [me]), "hc 를 볼 일이 없는 등록이다")
 
     def test_hanging_hc_is_cut(self):
         self.hc("sleep 30; echo")   # 셸이 아니라 그 자식이 출력 관을 쥔다
         began = time.monotonic()
-        self.assertIsNone(R.sent_line(row("w1"), [row("w1")]))
+        with self.assertRaisesRegex(R.Unread, "5초"):
+            R.sent_line(row("w1"), [row("w1")])
         self.assertLess(time.monotonic() - began, 10)
 
     def test_count_excludes_session_workers(self):
@@ -126,9 +129,9 @@ class Notice(unittest.TestCase):
                          "장부의 agent 가운데 세션 담당자로 확인되지 않은 것 1 · 걸음 6 의 남은 일을 끝낸 뒤 읽을 지시서: " + DOC)
 
     def test_merged_line_says_unknown(self):
-        self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 모름 · ", R.merged_line("A1", [row("a1")]), "hc 가 없다")
+        self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 모름(hc 가 없다) · ", R.merged_line("A1", [row("a1")]))
         self.hc("exit 1")
-        self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 모름 · ", R.merged_line("A1", [row("a1")]))
+        self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 모름(hc ls 종료 코드 1) · ", R.merged_line("A1", [row("a1")]))
         self.assertIn(" 확인되지 않은 것 0 · ", R.merged_line("A1", [row("w9", seat="server1:/home/u/wt")]), "hc 없이도 안다")
 
     def test_elapsed_tail_boundary(self):
@@ -136,6 +139,9 @@ class Notice(unittest.TestCase):
             with self.subTest(elapsed):
                 self.assertEqual(R.elapsed_tail(elapsed), "")
         self.assertEqual(R.elapsed_tail(3601), " · 지시서: " + DOC)
+        with mock.patch.object(R, "__file__", str(self.box / "scripts" / "x.py")):
+            self.assertIn(" · 지시서를 찾지 못했다: ", R.elapsed_tail(3601))
+            self.assertEqual(R.elapsed_tail(3600), "")
 
 
 if __name__ == "__main__":

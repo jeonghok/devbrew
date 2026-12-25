@@ -1914,11 +1914,11 @@ class RegisterWorktree(Seats):
         self.assertEqual(owner, {"session": SID, "epic": "rm/A1", "purpose": "qg 리뷰", "pid": "4242", "tmp": tmp})
 
 
-    def only_registered(self, cells):
-        """등록만 되고 워크트리로는 아무것도 적히지 않는다."""
+    def only_registered(self, cells, notes=0):
+        """등록만 되고 워크트리로는 아무것도 적히지 않는다. notes 는 표준 오류에 나오는 안내의 줄 수다."""
         before = (self.resources(), self.owners(), self.agents())
         out, err = self.register(cells)
-        self.assertEqual((out, err), ("적었다 — 살아 있는 agent: %s\n" % cells, ""))
+        self.assertEqual((out, len(err.splitlines())), ("적었다 — 살아 있는 agent: %s\n" % cells, notes), err)
         self.assertEqual((self.resources(), self.owners(), self.agents()),
                          before[:2] + (before[2] + [tuple(cells.split(" · "))],))
 
@@ -1954,8 +1954,8 @@ class RegisterWorktree(Seats):
 
     def test_add_remote_cell_only_registers(self):   # AC24
         wt = self.wt("../wt", "-b", "feature/a1").resolve()
-        self.only_registered("far-a · A1 · 조사 · srv:/x/y · t")
-        self.only_registered("far-b · A1 · 조사 · srv:%s · t" % wt)   # 이 기계에 같은 글자의 워크트리가 있다
+        self.only_registered("far-a · A1 · 구현 · srv:/x/y · t", notes=1)
+        self.only_registered("far-b · A1 · 구현 · srv:%s · t" % wt, notes=1)   # 이 기계에 같은 글자의 워크트리가 있다
 
     def test_add_number_wins_over_the_cell(self):
         by_number, by_cell = self.wt(self.HOME + "/agent-a1"), self.wt("../other").resolve()
@@ -6507,6 +6507,32 @@ class ResumeNotice(EpicFolders):
                 written(age)
                 self.assertNoted(self.clean(), 0, 1)
 
+    def test_unwritable_stderr_changes_nothing(self):
+        """표준 오류의 읽는 쪽이 끊겼거나 표준 오류가 닫혔다 — 안내를 쓰지 못해도 종료 코드 · 표준 출력 · 장부는 같다."""
+        def deaf(shut, *args):
+            argv = [sys.executable, L.__file__, "--root", str(self.w), *args]
+            env = dict(ENV, PATH="%s:/usr/bin:/bin:/usr/sbin:/sbin" % self.bin)
+            if shut:
+                p = subprocess.run(["/bin/sh", "-c", 'exec "$@" 2>&-', "sh", *argv], stdout=subprocess.PIPE, encoding="utf-8", env=env)
+            else:
+                reader, writer = os.pipe()
+                os.close(reader)
+                try:
+                    p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=writer, encoding="utf-8", env=env)
+                finally:
+                    os.close(writer)
+            return p.returncode, p.stdout
+        add = ("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--cells", "w1 · A1 · 구현 · - · t")
+        clean = ("cleanup", "--roadmap", RM, "--session", SID, "--epic", "NOPE9")
+        for shut in (False, True):
+            for args in (add, clean):
+                with self.subTest(shut=shut, command=args[0]):
+                    want = self.call(*args)
+                    self.assertNoted(want, 0, 1)
+                    self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--where", "이름=w1")
+                    self.assertEqual(deaf(shut, *args), want[:2])
+                    self.assertEqual("- w1 · " in self.machine(), args is add)
+
     def test_note_failure_changes_nothing(self):
         """지시서가 없는 플러그인과 읽지 못하는 hc — 안내만 빠지고 나머지는 같다."""
         box = self.t / "plugin"
@@ -6525,14 +6551,16 @@ class ResumeNotice(EpicFolders):
         self.assertNoted(want[2], 0, 1)
         without_doc = both(script=bare)
         self.hc(rc=1)
-        for name, got in (("지시서 없음", without_doc), ("hc 실패", both())):
+        unread = both()
+        self.assertIn("짓지 못했다 — ", unread[0][2])
+        for name, got in (("지시서 없음", without_doc), ("hc 실패", unread)):
             with self.subTest(name):
                 self.assertEqual((got[0][:2], got[1], got[2][:2], got[3]), (want[0][:2], want[1], want[2][:2], want[3]))
                 self.assertNoted(got[0], 0, 0)
         for got in (without_doc[0], without_doc[2]):
             self.assertRegex(got[2], r"\A\[spec-distill\] 이을 지시서 안내를 짓지 못했다 — .+\n\Z")
         self.register("a0123456789abcdef", "조사")
-        self.assertIn("확인되지 않은 것 모름", self.clean("NOPE9")[2])
+        self.assertIn("확인되지 않은 것 모름(hc ls 종료 코드 1) · ", self.clean("NOPE9")[2])
 
 
 if __name__ == "__main__":

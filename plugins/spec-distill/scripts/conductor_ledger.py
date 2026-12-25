@@ -1078,13 +1078,18 @@ def c_add(root, a) -> int:
 
 
 def _notice(build: Callable[[], Optional[str]]) -> None:
-    """끊기 좋은 자리의 안내 한 줄을 표준 오류로 낸다. 할 일은 이미 끝났다 — 안내를 짓지 못하면 까닭만 알린다."""
+    """끊기 좋은 자리의 안내 한 줄을 표준 오류로 낸다. 할 일은 이미 끝났다 — 안내를 짓지 못하면 까닭만 알리고, 표준 오류에 쓸 수
+    없으면 내지 않는다."""
     try:
         line = build()
-        if line:
-            print(line, file=sys.stderr)
     except Exception as exc:  # noqa: BLE001
-        print("[spec-distill] 이을 지시서 안내를 짓지 못했다 — %s" % _why(exc), file=sys.stderr)
+        line = "[spec-distill] 이을 지시서 안내를 짓지 못했다 — %s" % _why(exc)
+    if not line or sys.stderr is None:   # None 에 쓰면 `print` 가 표준 출력으로 낸다
+        return
+    try:
+        print(line, file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")   # 남은 글을 끝날 때 다시 쓰다 종료 코드가 120 이 되지 않게
 
 
 def c_drop(root, a) -> int:
@@ -2894,7 +2899,7 @@ def _why(exc: Exception) -> str:
     if isinstance(exc, LedgerBusy):
         text = exc.why
     else:
-        text = str(exc) if isinstance(exc, (Fail, cs.MachineError)) else "%s: %s" % (type(exc).__name__, exc)
+        text = str(exc) if isinstance(exc, (Fail, cs.MachineError, resume_notice.Unread)) else "%s: %s" % (type(exc).__name__, exc)
     return " ".join(text.splitlines())
 
 
