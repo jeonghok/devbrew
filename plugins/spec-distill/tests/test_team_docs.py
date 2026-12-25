@@ -61,8 +61,18 @@ class TeamFilesDoc(unittest.TestCase):   # R1 AC26
     def test_receipt_compare_rule_is_one_bullet(self):   # a12.6d — 받음 견줌의 규칙 문장
         bullets = [l for l in DOC.read_text(encoding="utf-8").splitlines() if l.startswith("- 바뀐 파일로 센 경로마다 ")]
         self.assertEqual(len(bullets), 1)
-        for phrase in ("본문(「본문과 판」)으로 견주므로", "git 객체 번호로 견준다", "git 읽기가 실패하면 바뀐 것(낡음)으로 센다"):
+        for phrase in ("본문(§2 의 「본문과 판」 글머리)으로 견주므로", "git 객체 번호로 견준다", "git 읽기가 실패하면 바뀐 것(낡음)으로 센다"):
             self.assertIn(phrase, bullets[0])
+
+    def test_default_role_sentence_is_the_same_in_both_sections(self):   # a12.13b
+        lines = ["스크립트의 기본 역할" + l.split("스크립트의 기본 역할", 1)[1] for l in DOC.read_text(encoding="utf-8").splitlines() if "스크립트의 기본 역할" in l]
+        self.assertEqual((len(lines), len(set(lines))), (2, 1), lines)
+
+    def test_bundle_example_quotes_the_write_rule_line(self):   # AC45 — 본보기가 스크립트가 내는 줄과 같다
+        self.assertIn("\n" + SB.WRITE_RULE_LINE + "   ← implement 만\n", DOC.read_text(encoding="utf-8"))
+
+    def test_source_fix_sentence_names_its_condition(self):   # AC48
+        self.assertIn("출처 줄을 기준의 같은 줄과 견줘 다르거나 견주지 못한 때에 할 수 있는 일은 둘이다", DOC.read_text(encoding="utf-8"))
 
 
 def section(text, head):
@@ -520,6 +530,18 @@ class RepoFiles(unittest.TestCase):   # R1 AC25 — devbrew 레포의 공통 문
     def test_handbook_carries_the_principle(self):
         text = (REPO / L.handbook(self.rd())).read_text(encoding="utf-8")
         self.assertIn("잘못 쌓인 맥락은 없는 것보다 나쁘다. 이 파일의 줄은 쓰기 전에 지금 확인하고, 틀렸으면 지운다.", text)   # Ruling: 옛 문장 그대로 — 운영 규칙 절반을 다른 테스트가 물지 않는다(틀 쪽은 test_team_files.py)
+
+    @staticmethod
+    def preamble(text):   # 머리말 — 제목 줄과 `>` 로 시작하는 줄
+        return [l for l in text.splitlines() if l.startswith(("# ", ">"))]
+
+    def test_handbook_preamble_equals_the_template(self):   # b19 — 규칙 줄은 견주지 않는다
+        want = self.preamble((F.TEMPLATES / L.HANDBOOK_FILE).read_text(encoding="utf-8"))
+        text = (REPO / L.handbook(self.rd())).read_text(encoding="utf-8")
+        self.assertEqual((want[:1], len(want) > 1), (["# HANDBOOK"], True))
+        self.assertEqual(self.preamble(text), want)
+        self.assertEqual(self.preamble(text + "\n- 이 레포의 규칙 한 줄\n"), want)   # 양성 대조 둘 — 규칙 줄은 지나가고 머리말 한 글자는 걸린다
+        self.assertNotEqual(self.preamble(text.replace("> ", "> 더", 1)), want)
 
     def test_four_role_docs_with_two_sections(self):
         for role in L.ROLES:
