@@ -454,9 +454,12 @@ branch="$(P='^if \[ "\$blob_rc" -ne 0 \]' awk '!inb && $0 ~ ENVIRON["P"] {inb=1;
   && ok "게이트: polite stop 금지 목록에 세 예외 경로(상태 디렉토리 없음 · init 거부 · 결과 글을 내지 못함)" \
   || no "게이트: polite stop 금지 목록에서 예외 경로가 빠졌다"
 NO_TEXT="$(grep -F '**결과 글을 내지 못했으면**' <<<"$G_BODY")"
-{ grep -qF '`unavailable`' <<<"$NO_TEXT" && grep -qF 'Step B 로 돌아간다' <<<"$NO_TEXT"; } \
+{ grep -qF '`unavailable`' <<<"$NO_TEXT" && grep -qF '를 남긴 뒤 Step B 로 돌아간다' <<<"$NO_TEXT"; } \
   && ok "게이트: 결과 글을 내지 못했을 때의 목적지 — record 후 Step B" \
   || no "게이트: 결과 글을 내지 못한 뒤 어디로 가는지 적혀 있지 않다"
+grep -qF '지금 값으로 넘기지 않고' <<<"$NO_TEXT" \
+  && ok "게이트: 결과 글을 내지 못했으면 앞서 받은 값을 지금 값으로 넘기지 않는다" \
+  || no "게이트: 앞서 받은 리뷰 완료 · 남은 항목이 지금 값으로 넘어갈 수 있다"
 
 # ── 17. 웹 공시 — 러너가 보는 스위치 둘 ────────────────────────────────────────
 has "$W_PROC" 'DEVBREW_SPEC_DISTILL_DISABLE_WEB=1' \
