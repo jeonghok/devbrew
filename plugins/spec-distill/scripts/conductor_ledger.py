@@ -2455,7 +2455,7 @@ def _flush_seat(root, a, intent: Path, machine: list, seen: tuple) -> int:
         done.append("기계 상태에서 %d줄을 지웠다" % len(from_machine))
     told = ()
     if from_pending:
-        with _after_first_write(done, left, (len(from_pending), lambda: LS.pending_left(root, a.roadmap, rows, from_pending))):
+        with _after_first_write(done, [], (len(from_pending), lambda: LS.pending_left(root, a.roadmap, rows, from_pending))):
             told = _ls(LS.pending_drop, root, a.roadmap, a.session, from_pending, "대기 줄 옮김").notes
     print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s 의 결정 기록"
           % (moved, len(texts) - moved, intent))

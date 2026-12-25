@@ -866,6 +866,7 @@ class RulesReplay(TeamRepo):   # AC1 — 올리지 못한 규칙 고침을 남�
         LS.rules_edit(str(self.m2), rm(ALPHA), SID, drop=self.Y)
         self.assertTrue(self.write({self.team.status: "또 다시\n"}).pushed)
         self.assertEqual(LS.rules_state(str(self.w), rm(ALPHA), self.tip()).verdict, "갈라짐", starts())
+        self.assertEqual(len(starts()), 2)   # 다시 얹을 때마다 같은 줄이 늘지 않는다
 
     def test_a_copy_dropped_by_sync_does_not_take_their_new_rule_with_it(self):   # sync 는 기본 브랜치와 같아진 사본만 지운다
         now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)

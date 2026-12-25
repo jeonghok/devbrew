@@ -93,9 +93,10 @@ def _both(a: Optional[str], b: Optional[str]) -> str:
 
 
 def _start(root, onto_base: Optional[str], my_base: Optional[str]) -> str:
-    """다시 얹은 사본의 출발 기록 — 얹을 자리의 기록이 이 커밋의 기록을 이미 담았으면(같은 줄의 수까지) 그대로, 둘이 다르면 오래된 쪽 하나, 하나로 정하지 못하면 둘 다."""
-    if onto_base and not Counter(_named(my_base)) - Counter(_named(onto_base)):
-        return onto_base
+    """다시 얹은 사본의 출발 기록 — 한쪽이 다른 쪽을 담았으면(같은 줄의 수까지) 담은 쪽, 아니면 오래된 쪽 하나, 하나로 정하지 못하면 둘 다."""
+    for record, other in ((onto_base, my_base), (my_base, onto_base)):
+        if record and not Counter(_named(other)) - Counter(_named(record)):
+            return record
     mine, theirs = base_commit(root, my_base), base_commit(root, onto_base)
     kept = older(root, theirs, mine) if mine and theirs else None
     return BASE_HEAD + kept + "\n" if kept else _both(onto_base, my_base)
