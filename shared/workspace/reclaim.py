@@ -427,7 +427,7 @@ def _alive_lines(pids: List[int]) -> List[str]:
     for pid in pids:
         try:
             if pid_alive(pid):
-                return ["만든 세션이 살아 있다(pid %d)" % pid]
+                return ["pid %d 인 프로세스가 있다(만든 세션인지는 확인하지 못했다)" % pid]
         except (OSError, OverflowError) as exc:
             return ["만든 세션이 끝났는지 확인하지 못했다(pid %d: %s)" % (pid, exc)]
     return []
@@ -576,10 +576,10 @@ def held_by_branch(scan: Scan, oid: str, own: frozenset) -> bool:
     return False
 
 
-def lossless(scan: Scan, oid: str, own: frozenset) -> bool:
-    """없어져도 잃는 내용이 없는 커밋인가. qg 가 봉인하거나 합쳐 만든 커밋은 어느 브랜치에도 없으므로 내용을 견준다 —
-    own 밖의 브랜치에서 닿거나, 하나뿐인 부모와 트리가 같거나, 두 부모를 git 이 다시 합친 트리와 같다. 뒤의 둘은 부모들도
-    모두 그래야 한다. 그 밖의 꼴이거나 확인하지 못하면 거짓이고, 본 커밋이 LOSSLESS_MAX 를 넘어도 거짓이다.
+def lossless(scan: Scan, oid: str, own: frozenset) -> Tuple[bool, str]:
+    """(없어져도 잃는 내용이 없는 커밋인가, 견주지 못한 까닭 — 견주었으면 빈 글). qg 가 봉인하거나 합쳐 만든 커밋은 어느
+    브랜치에도 없으므로 내용을 견준다 — own 밖의 브랜치에서 닿거나, 하나뿐인 부모와 트리가 같거나, 두 부모를 git 이 다시
+    합친 트리와 같다. 뒤의 둘은 부모들도 모두 그래야 한다. 그 밖의 꼴이거나 본 커밋이 LOSSLESS_MAX 를 넘으면 견주지 못한 것이다.
     `git merge-tree --write-tree` 는 합친 트리를 레포의 객체 저장소에 남긴다(--dry-run 에서도) — ref 를 얻지 않아 git 이
     스스로 거둔다. ref · 워크트리 · 설정 · 잠금은 건드리지 않는다."""
     todo, seen = [oid], set()
@@ -589,7 +589,7 @@ def lossless(scan: Scan, oid: str, own: frozenset) -> bool:
             if at in seen:
                 continue
             if len(seen) == LOSSLESS_MAX:
-                return False
+                return False, "커밋 %d개까지만 본다" % LOSSLESS_MAX
             seen.add(at)
             if held_by_branch(scan, at, own):
                 continue
@@ -599,13 +599,13 @@ def lossless(scan: Scan, oid: str, own: frozenset) -> bool:
             elif len(parents) == 2:
                 same = _merged_tree(scan, parents)
             else:
-                return False
+                return False, "부모가 %d개인 커밋이다" % len(parents)
             if same != tree:
-                return False
+                return False, ""
             todo += parents
-    except (Fail, OSError):
-        return False
-    return True
+    except (Fail, OSError) as exc:
+        return False, workspace._one_line(str(exc))
+    return True, ""
 
 
 def _commit(scan: Scan, oid: str) -> Tuple[str, List[str]]:
@@ -620,6 +620,8 @@ def _commit(scan: Scan, oid: str) -> Tuple[str, List[str]]:
 def _merged_tree(scan: Scan, parents: List[str]) -> str:
     """두 커밋을 combine-tips.sh 와 같은 호출로 다시 합친 트리."""
     rc, out, err = scan.git(scan.main, "merge-tree", "--write-tree", *parents)
+    if rc == 1 and out:   # 읽지 못한 커밋에도 1 이다 — 충돌이면 트리를 함께 낸다
+        raise Fail(2, "두 부모를 다시 합치면 충돌한다")
     if rc:
         raise Fail(2, "git merge-tree: %s" % workspace._one_line(err or out))
     return out.partition("\n")[0]
@@ -655,13 +657,14 @@ def _record(scan: Scan, path: str) -> Tuple[dict, List[str]]:
 def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = False, quick: bool = False) -> List[str]:
     """agent 워크트리를 남기는 까닭들. 빈 목록이면 지워도 된다. reported(리더가 최종 보고를 받았다)면 목적과 만든 세션이
     끝났는지를 보지 않되, 산 agent 잠금은 부르는 세션의 것일 때만 넘어간다. abandon(이어 부르지 않기로 했다)이면 KEEP_FILE
-    하나를 세지 않는다. quick 이면 기록과 파일만 읽어 아는 것까지만 본다 — `_moved` 가 쓴다."""
+    하나를 세지 않는다. quick 이면 기록과 파일만 읽어 아는 것까지만 본다 — `_moved` 가 쓴다. 목적이 다르면 만든 세션까지만 보고
+    그친다 — 사용자가 그 줄을 보고 손으로 지울 것을 고른다."""
     path = w["path"]
     owner, reasons = _record(scan, path)
     if reasons:
         return reasons
     if not reported and owner["purpose"] != QG_WORK:
-        return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(owner)]
+        return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(owner)] + _creator_lines(_lock_lines(w)[0], owner["pid"])
     own = "worktree-" + os.path.basename(path)   # Claude Code 가 이 워크트리에 만든 브랜치
     lock_pid, reasons = _lock_lines(w)
     if not reported:
@@ -681,6 +684,7 @@ def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = F
             ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
             ("보이는 세션을", lambda: _session_lines(scan, path)),
             ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
+            ("무시하는 폴더에 다른 레포가 있는지", lambda: _inner_repo_lines(scan, path)),
             ("커밋이 다른 브랜치에도 있는지", lambda: _commit_lines(scan, w, _own_branches(scan, path) | {own})),
         )
     return reasons
@@ -706,7 +710,9 @@ def _holder_lines(scan: Scan, path: str) -> List[str]:
 
 def _copy_commit_lines(scan: Scan, w: dict, own: frozenset) -> List[str]:
     """봉인 · 합친 커밋은 어느 브랜치에도 없으므로 내용까지 견준다."""
-    return [] if lossless(scan, w["head"], own) else _commit_lines(scan, w, own)
+    same, why = lossless(scan, w["head"], own)
+    lines = [] if same else _commit_lines(scan, w, own)
+    return ["%s — 그 내용을 브랜치의 것과 견주지 못했다(%s)" % (l, why) for l in lines] if why else lines
 
 
 def _place_lines(scan: Scan, path: str) -> List[str]:
@@ -729,6 +735,32 @@ def _stray_lines(scan: Scan, path: str) -> List[str]:
         tracked = set(out.split("\0"))
         stray = [n for n in stray if repo_defaults.WORKTREE_HOME + n not in tracked]
     return ["%s 안에 등록되지 않은 것이 있다(%s)" % (repo_defaults.WORKTREE_HOME, ", ".join(stray))] if stray else []
+
+
+def _inner_repo_lines(scan: Scan, path: str) -> List[str]:
+    """git 이 무시하는 자리에 받아 둔 다른 레포 — git 은 묻지 않고 함께 지우고, 거기에만 있는 커밋은 되찾을 수 없다. 등록된
+    워크트리는 `_nested_lines` 가 본다. 추적되는 파일이 있는 폴더에 만든 레포는 이 목록에 나오지 않는다."""
+    rc, out, err = scan.git(path, "-c", "core.fsmonitor=false", "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
+    if rc or err:   # 열지 못한 폴더는 경고만 나오고 0 으로 끝난다
+        raise Fail(2, "git ls-files: %s" % workspace._one_line(err))
+    found = [entry.rpartition("/") for entry in out.split("\0")[:-1]]
+    # 판정하는 사이에 생긴 워크트리를 다른 레포라고 하지 않게 목록을 다시 읽는다 — 그것은 `_moved` 가 본다
+    now = worktrees(scan.root, timeout=COMMAND_S) if any(not name for _folder, _, name in found) else []
+    known = {identity(w["path"]) for w in now} - {None}
+    repos = []
+    for folder, _, name in found:
+        if name not in ("", "HEAD"):
+            continue
+        at = os.path.join(path, folder)
+        here = identity(at)
+        if here is None:   # 그새 없어졌거나, 이름의 글자가 git 의 출력을 읽으며 바뀌었다
+            raise Fail(2, "git 이 낸 자리를 찾지 못했다: %s" % folder)
+        # git 은 안쪽 레포만 `/` 로 끝나는 폴더 하나로 내고, bare 는 파일마다 낸다
+        bare = name and all(os.path.isdir(os.path.join(at, n)) for n in ("objects", "refs"))
+        if bare or not name and here not in known:
+            repos.append(folder)
+    more = " 외 %d개" % (len(repos) - 1) if len(repos) > 1 else ""
+    return ["git 이 무시하는 폴더에 다른 레포가 있다(%s%s)" % (repos[0], more)] if repos else []
 
 
 def _unfinished_lines(scan: Scan, path: str) -> List[str]:
@@ -759,7 +791,8 @@ def copy_reasons(scan: Scan, w: dict, reported: bool = False, quick: bool = Fals
     if reasons:
         return reasons
     if owner["purpose"] not in COPY_WORK:
-        return ["qg 사본이 아니다(목적: %s)" % _purpose(owner)]
+        return ["qg 사본이 아니다(목적: %s)" % _purpose(owner)] + (
+            [] if reported else _creator_lines(_lock_lines(w)[0], owner["pid"]))
     lock_pid, reasons = _lock_lines(w)
     if not reported:
         reasons += _creator_lines(lock_pid, owner["pid"])
@@ -780,6 +813,7 @@ def copy_reasons(scan: Scan, w: dict, reported: bool = False, quick: bool = Fals
             ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
             ("보이는 세션을", lambda: _session_lines(scan, path)),
             ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
+            ("무시하는 폴더에 다른 레포가 있는지", lambda: _inner_repo_lines(scan, path)),
             ("커밋이 다른 브랜치에도 있는지", lambda: _copy_commit_lines(scan, w, _own_branches(scan, path))),
         )
     return reasons
@@ -1094,9 +1128,9 @@ def _pair_lines(scan: Scan, name: str, record: dict, by_record: bool, with_tmp: 
         return ["워크트리와 함께 지우지 않기로 했다"]
     lines = []
     if by_record:
-        if record.get("purpose") != QG_WORK:
-            return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(record)]
         lines = _creator_lines(None, record.get("pid"))
+        if record.get("purpose") != QG_WORK:
+            return ["qg 담당자의 것이 아니다(목적: %s)" % _purpose(record)] + lines
     why = tmp_reason(scan, name, record["tmp"])
     return lines + ([why] if why else [])
 

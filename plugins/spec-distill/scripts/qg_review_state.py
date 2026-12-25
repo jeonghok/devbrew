@@ -528,7 +528,7 @@ def _put_worker_away(ctx: Ctx, review: F.Review, folder: Path) -> List[str]:
             said = ["거두지 않았다 — 상태 파일에서 담당자의 이름을 얻지 못했다: %r" % name]
         else:
             rc, said = L.cleanup_agent(ctx.root, ctx.a.roadmap, L.session_or_fail(None), name)
-            said = said if rc == RC_OK else [" · ".join(said) or "거두지 못했다(%s)" % rc]
+            said = said if rc == RC_OK else ["다 거두지 못했다(종료 코드 %d) — %s" % (rc, " · ".join(said) or "까닭을 받지 못했다")]
     except BaseException as exc:   # noqa: BLE001 — 이 뒤에 하는 일은 줄을 내는 것뿐이다
         said = ["거두다 멈췄다 — %s: %s" % (type(exc).__name__, exc)]
         if not isinstance(exc, Exception):   # 중간에 끊겼다 — 어디까지 지웠는지 정리가 말하지 못했다

@@ -1,7 +1,8 @@
 """shared/workspace/reclaim.py 의 `sweep` — 남은 qg 담당자 워크트리와 qg 코드 사본을 가려 거둔다.
 
 사용자 폴더를 지우는 코드라 조건마다 「그것 하나만 어긋난 것은 남는다」 를 명령줄 바깥에서 본다. sweep 은 레포 전체를
-보므로 케이스마다 임시 레포를 새로 세운다(한 케이스의 워크트리를 다른 케이스가 지우지 않게). 가짜는 `hc` 하나다.
+보므로 케이스마다 임시 레포를 새로 세운다(한 케이스의 워크트리를 다른 케이스가 지우지 않게). 가짜는 `hc` 와, 명령 하나만
+실패하거나 늦는 `git` 이다.
 진짜 레포에는 닿지 않는다 — HOME · 전역 git 설정 · PATH 가 임시 폴더의 것이고 `--repo` 를 늘 임시 레포로 준다.
 """
 import json
@@ -362,11 +363,25 @@ class KeptTests(SweepCase):
     def test_kept_other_work(self):
         self.kept(self.rig.agent("a1", purpose="구현"), "qg 담당자의 것이 아니다")
 
+    def test_kept_other_work_says_its_creator_is_alive(self):
+        # 이 줄을 보고 사용자가 손으로 지울 것을 고른다 — 산 세션의 자리인 것이 보여야 한다
+        rig = self.rig
+        by_pid, by_lock = rig.agent("a1", purpose="계획", pid=rig.live()), rig.agent("a2", purpose="계획")
+        rig.lock(by_lock, rig.live())
+        for wt in (by_pid, by_lock):
+            with self.subTest(wt.name):
+                self.kept(wt, "qg 담당자의 것이 아니다(목적: 계획) · pid ")
+
+    def test_kept_other_work_of_ended_creator_says_only_its_purpose(self):
+        wt = self.rig.agent("a1", purpose="계획")
+        self.rig.lock(wt, self.rig.dead)
+        self.assertEqual(self.kept(wt), "남김 — qg 담당자의 것이 아니다(목적: 계획): %s" % wt)
+
     def test_kept_empty_purpose(self):
         self.kept(self.rig.agent("a1", purpose=""), "qg 담당자의 것이 아니다")
 
     def test_kept_live_creator(self):
-        self.kept(self.rig.agent("a1", pid=self.rig.live()), "만든 세션이 살아 있다")
+        self.kept(self.rig.agent("a1", pid=self.rig.live()), "인 프로세스가 있다(만든 세션인지는 확인하지 못했다)")
 
     def test_kept_unknown_creator(self):
         self.kept(self.rig.agent("a1", pid=None), "끝났는지 모른다")
@@ -374,12 +389,12 @@ class KeptTests(SweepCase):
     def test_kept_live_lock_beats_dead_pid(self):
         wt = self.rig.agent("a1")
         self.rig.lock(wt, self.rig.live())
-        self.kept(wt, "만든 세션이 살아 있다")
+        self.kept(wt, "인 프로세스가 있다(만든 세션인지는 확인하지 못했다)")
 
     def test_kept_live_pid_beats_dead_lock(self):
         wt = self.rig.agent("a1", pid=self.rig.live())
         self.rig.lock(wt, self.rig.dead)
-        self.kept(wt, "만든 세션이 살아 있다")
+        self.kept(wt, "인 프로세스가 있다(만든 세션인지는 확인하지 못했다)")
 
     def test_kept_foreign_lock(self):
         wt = self.rig.agent("a1")
@@ -625,7 +640,7 @@ class KeptTests(SweepCase):
         self.rig.lock(wt, self.rig.dead)
         lock = self.rig.repo / ".git" / "worktrees" / "agent-a1" / "locked"
         self.rig.meanwhile("printf 'claude agent x (pid %d start now)' > '%s'" % (self.rig.live(), lock))
-        self.kept(wt, "만든 세션이 살아 있다")
+        self.kept(wt, "인 프로세스가 있다(만든 세션인지는 확인하지 못했다)")
 
     def test_kept_when_git_cannot_remove(self):
         wt = self.rig.agent("a1")
@@ -718,8 +733,16 @@ class CopyKeptTests(SweepCase):
             with self.subTest(purpose=purpose):
                 self.kept(self.rig.copy(self.outer, name, purpose=purpose), "qg 사본이 아니다")
 
+    def test_copy_kept_wrong_purpose_says_its_creator_is_alive(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1", purpose="구현", pid=self.rig.live())
+        self.kept(wt, "qg 사본이 아니다(목적: 구현) · pid ")
+
+    def test_copy_kept_wrong_purpose_of_ended_creator_says_only_its_purpose(self):
+        wt = self.rig.copy(self.outer, "qg-base-x1", purpose="구현")
+        self.assertEqual(self.kept(wt), "남김 — qg 사본이 아니다(목적: 구현): %s" % wt)
+
     def test_copy_kept_live_creator(self):
-        self.kept(self.rig.copy(self.outer, "qg-base-x1", pid=self.rig.live()), "만든 세션이 살아 있다")
+        self.kept(self.rig.copy(self.outer, "qg-base-x1", pid=self.rig.live()), "인 프로세스가 있다(만든 세션인지는 확인하지 못했다)")
 
     def test_copy_kept_unknown_creator(self):
         self.kept(self.rig.copy(self.outer, "qg-base-x1", pid=None), "끝났는지 모른다")
@@ -732,7 +755,7 @@ class CopyKeptTests(SweepCase):
     def test_copy_kept_live_lock_beats_dead_pid(self):
         wt = self.rig.copy(self.outer, "qg-base-x1")
         self.rig.lock(wt, self.rig.live())
-        self.kept(wt, "만든 세션이 살아 있다")
+        self.kept(wt, "인 프로세스가 있다(만든 세션인지는 확인하지 못했다)")
 
     def test_copy_kept_on_branch(self):
         wt = self.rig.copy(self.outer, "qg-base-x1")
@@ -793,7 +816,13 @@ class CopyKeptTests(SweepCase):
         p = rig.run(["git", "merge-tree", "--write-tree", b1, b2])
         self.assertEqual(p.returncode, 1)
         oid = rig.commit_tree(p.stdout.splitlines()[0], b1, b2, title="qg: combine step 1")
-        self.kept(rig.copy(self.outer, "qg-head-x1", oid, "qg-head"), "다른 브랜치에 없는 커밋")
+        self.kept(rig.copy(self.outer, "qg-head-x1", oid, "qg-head"), "다른 브랜치에 없는 커밋", "견주지 못했다(두 부모를 다시 합치면 충돌한다)")
+
+    def test_unreadable_parent_is_not_called_a_conflict(self):   # git 은 읽지 못한 커밋에도 충돌과 같은 종료 코드 1 을 낸다
+        out, _took = self.rig.python("try:\n    reclaim._merged_tree(reclaim.Scan(sys.argv[2]), ['main', '1' * 40])\n"
+                                     "except reclaim.Fail as exc:\n    print(exc)")
+        self.assertIn("git merge-tree: ", "\n".join(out))
+        self.assertNotIn("충돌한다", "\n".join(out))
 
     def test_sealed_chain_longer_than_the_limit_is_kept(self):
         # 봉인 63개와 브랜치에 있는 부모 하나까지 64개를 본다. 하나 더 쌓은 것은 남긴다
@@ -805,6 +834,12 @@ class CopyKeptTests(SweepCase):
         long = rig.copy(self.outer, "qg-head-x2", rig.commit_tree(rig.tree("main"), oid), "qg-head")
         out = self.removed(short)
         self.assertTrue(long.exists(), out)
+        self.assertIn("견주지 못했다(커밋 64개까지만 본다)", "\n".join(out))
+
+    def test_copy_whose_content_is_compared_and_differs_says_only_that(self):   # 견준 것과 견주지 못한 것은 다른 말이다
+        rig = self.rig
+        oid = rig.commit_tree(rig.tree(rig.branch("b1", b1="1")), "main")
+        self.assertNotIn("견주지 못했다", self.kept(rig.copy(self.outer, "qg-head-x1", oid, "qg-head"), "다른 브랜치에 없는 커밋"))
 
     def test_combined_from_unreachable_parent_is_kept(self):
         # 다시 합친 결과와는 같지만 한쪽 부모가 어느 브랜치에도 없고 그 내용도 거기에만 있다
@@ -829,7 +864,7 @@ class CopyKeptTests(SweepCase):
         gone = rig.commit_tree(rig.tree("main"), "main", title="없어질 부모")
         wt = rig.copy(self.outer, "qg-head-x1", rig.commit_tree(rig.tree("main"), gone), "qg-head")
         (rig.repo / ".git" / "objects" / gone[:2] / gone[2:]).unlink()
-        self.kept(wt, "커밋")
+        self.kept(wt, "커밋이 다른 브랜치에도 있는지 확인하지 못했다")
 
     def test_copy_kept_commit_only_on_branch_of_its_agent(self):
         # 사본을 품은 agent 워크트리의 자기 브랜치는 그 워크트리와 함께 없어질 수 있다
@@ -877,7 +912,7 @@ class CopyKeptTests(SweepCase):
         for wt in (by_pid, by_lock):
             copy = rig.copy(wt, "qg-head-" + wt.name[-2:], purpose="qg-head")
             with self.subTest(wt.name):
-                self.kept(copy, "%s: 만든 세션이 살아 있다" % wt)
+                self.kept(copy, "%s: pid " % wt)
 
     def test_copy_removed_when_its_agent_says_nothing(self):
         # 품은 agent 에 번호가 없으면 사본의 기록이 정한다 — 기록이 없는 것도, pid 칸만 없는 것도
@@ -918,7 +953,7 @@ class NestedTests(SweepCase):
         inner = self.rig.copy(wt, "qg-base-x1")
         self.rig.lock(inner, self.rig.live())
         line = self.kept(wt)
-        self.assertTrue(line.startswith("남김 — 안쪽 워크트리 %s: 만든 세션이 살아 있다" % inner), line)
+        self.assertTrue(line.startswith("남김 — 안쪽 워크트리 %s: pid " % inner), line)
         self.assertTrue(inner.exists())
 
     def test_outer_removed_with_clean_nested_copy(self):
@@ -1058,7 +1093,7 @@ class NestedTests(SweepCase):
             with self.subTest(call):
                 out = self.reported(path, call)
                 self.assertEqual(len(out), 1, out)
-                self.assertIn("만든 세션이 살아 있다", out[0])
+                self.assertIn("인 프로세스가 있다(만든 세션인지는 확인하지 못했다)", out[0])
 
     def test_report_does_not_cover_an_agent_inside(self):
         rig = self.rig
@@ -1066,7 +1101,7 @@ class NestedTests(SweepCase):
         rig.agent("b1", outer=wt, pid=rig.live())
         out = self.reported(wt)
         self.assertEqual(len(out), 1, out)
-        self.assertIn("만든 세션이 살아 있다", out[0])
+        self.assertIn("인 프로세스가 있다(만든 세션인지는 확인하지 못했다)", out[0])
 
     def test_report_changes_no_other_condition_of_a_copy(self):
         rig = self.rig
@@ -1249,7 +1284,7 @@ class WhileJudgingTests(SweepCase):
         live = self.rig.live()
         for name, wt in self.targets():
             with self.subTest(name):
-                self.kept_after(wt, "git config devbrew.worktree.%s.pid %d" % (wt.name, live), "만든 세션이 살아 있다")
+                self.kept_after(wt, "git config devbrew.worktree.%s.pid %d" % (wt.name, live), "인 프로세스가 있다(만든 세션인지는 확인하지 못했다)")
 
     def test_kept_when_worktree_is_made_inside_while_judging(self):
         for name, wt in self.targets():
@@ -1358,6 +1393,100 @@ class AskedByNobodyTests(SweepCase):
                     self.addCleanup(lambda p=shut: p.exists() and p.chmod(0o755))
                     self.kept(wt, "워크트리 폴더 안의 것을 확인하지 못했다")
                     shut.chmod(0o755)
+
+    def test_kept_with_a_repo_in_an_ignored_folder(self):
+        # git 은 무시하는 폴더를 묻지 않고 지운다 — 거기 받아 둔 레포에만 있는 커밋은 되찾을 수 없다
+        rig = self.rig
+        for wt in self.both():
+            with self.subTest(wt.name):
+                clone = wt / ".claude" / "scratch" / "clone"
+                rig.git("clone", "-q", rig.repo, clone)
+                rig.commit(clone)
+                self.kept(wt, "git 이 무시하는 폴더에 다른 레포가 있다(.claude/scratch/clone)")
+                self.assertTrue((clone / "new.txt").exists())
+
+    def test_kept_with_a_bare_repo_in_an_ignored_folder(self):
+        # git 은 bare 레포를 폴더 하나가 아니라 파일마다 낸다
+        rig = self.rig
+        for wt in self.both():
+            with self.subTest(wt.name):
+                rig.git("clone", "-q", "--bare", rig.repo, wt / ".claude" / "scratch" / "x.git")
+                self.kept(wt, "다른 레포가 있다(.claude/scratch/x.git)")
+
+    def test_first_of_the_repos_is_named_with_the_number_of_the_rest(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        for name in ("c", "a", "b"):
+            rig.git("init", "-q", wt / ".claude" / "scratch" / name)
+        self.kept(wt, "다른 레포가 있다(.claude/scratch/a 외 2개)")
+
+    def test_removed_with_ignored_files_that_are_not_a_repo(self):
+        for wt in self.both():
+            with self.subTest(wt.name):
+                scratch = wt / ".claude" / "scratch"
+                (scratch / "objects").mkdir(parents=True)
+                for name in ("HEAD", "log.txt", "objects/x"):   # HEAD 와 objects 만으로는 bare 레포가 아니다
+                    (scratch / name).write_text("x", encoding="utf-8")
+                self.removed(wt)
+
+    def test_registered_worktree_in_an_ignored_folder_is_only_judged_as_one(self):
+        rig = self.rig
+        for wt in self.both():
+            with self.subTest(wt.name):
+                inner = rig.worktree(wt / ".claude" / "scratch" / "topic", "--detach")
+                self.assertEqual(self.kept(wt), "남김 — 안쪽 워크트리 %s: 거두는 대상이 아니다: %s" % (inner, wt))
+
+    def test_kept_when_an_ignored_folder_cannot_be_read(self):
+        # git 은 열지 못한 폴더를 경고만 하고 0 으로 끝난다
+        for wt in self.both():
+            with self.subTest(wt.name):
+                shut = wt / ".claude" / "shut"
+                shut.mkdir(parents=True)
+                shut.chmod(0)
+                self.addCleanup(lambda p=shut: p.exists() and p.chmod(0o755))
+                self.kept(wt, "다른 레포가 있는지 확인하지 못했다")
+
+    def test_kept_with_a_repo_whose_name_cannot_be_followed(self):
+        # 이름의 캐리지 리턴은 git 의 출력을 읽을 때 줄바꿈이 된다. 폴더가 없는 등록이 있어도 그것과 같은 것으로 보지 않는다
+        rig = self.rig
+        shutil.rmtree(str(rig.worktree(rig.t / "사라진 자리", "--detach")))
+        for num, bare in (("a1", ()), ("a2", ("--bare",))):
+            for wt in self.both(num):
+                with self.subTest(wt.name, bare=bare):
+                    rig.git("clone", "-q", *bare, rig.repo, wt / ".claude" / "scratch" / "x\ry")
+                    self.kept(wt, "다른 레포가 있는지 확인하지 못했다")
+
+    def test_worktree_that_went_while_listing_is_not_called_a_repo(self):
+        # git 이 목록을 낸 바로 뒤에 다른 쪽이 안쪽 워크트리를 지운다
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.agent("b1", outer=wt)
+        real, git = shutil.which("git", path=SAFE_PATH), rig.t / "git-bin" / "git"
+        git.parent.mkdir()
+        git.write_text("#!/bin/bash\n%s \"$@\" || exit\n[[ \" $* \" == *\" --ignored \"* && $PWD -ef '%s' && -e '%s' ]] && "
+                       "%s worktree remove '%s'\nexit 0\n" % (real, wt, inner, real, inner), encoding="utf-8")
+        git.chmod(0o755)
+        line = self.kept(wt, "다른 레포가 있는지 확인하지 못했다", env={"PATH": "%s:%s" % (git.parent, rig.env["PATH"])})
+        self.assertFalse(inner.exists())
+        self.assertNotIn("다른 레포가 있다", line)
+
+    def test_kept_when_ignored_folders_cannot_be_listed(self):
+        # 이 git 명령만 실패하거나 늦게 할 방법이 레포 안에는 없어, 그 명령에서만 다르게 도는 git 을 PATH 앞에 둔다
+        rig = self.rig
+        wts = list(self.both())
+        git = rig.t / "git-bin" / "git"
+        git.parent.mkdir()
+        for how, limit in (("exit 1", 20), ("exec sleep 30", 2)):
+            git.write_text("#!/bin/bash\n[[ \" $* \" == *\" --ignored \"* ]] && %s\nexec %s \"$@\"\n" % (
+                how, shutil.which("git", path=SAFE_PATH)), encoding="utf-8")
+            git.chmod(0o755)
+            out, took = rig.python("reclaim.COMMAND_S = %d\nprint(*reclaim.sweep(sys.argv[2]), sep='\\n')" % limit,
+                                   env={"PATH": "%s:%s" % (git.parent, rig.env["PATH"])})
+            with self.subTest(how):
+                self.assertLess(took, 25)
+                for wt in wts:
+                    self.assertTrue(wt.exists(), out)
+                self.assertIn("다른 레포가 있는지 확인하지 못했다", "\n".join(out))
 
 
 class PairTests(SweepCase):
@@ -1657,7 +1786,7 @@ class LeftoverTests(SweepCase):
 
     def test_orphan_tmp_of_qg_worker_is_kept_unless_its_session_ended(self):
         rig = self.rig
-        for num, pid, word in (("a1", rig.live(), "만든 세션이 살아 있다"), ("a2", None, "끝났는지 모른다")):
+        for num, pid, word in (("a1", rig.live(), "인 프로세스가 있다(만든 세션인지는 확인하지 못했다)"), ("a2", None, "끝났는지 모른다")):
             with self.subTest(word):
                 tmp = rig.tmp_dir(num)
                 self.record_kept(rig.forgotten(num, pid=pid, tmp=tmp), tmp, word)
@@ -1670,6 +1799,22 @@ class LeftoverTests(SweepCase):
                 tmp = rig.tmp_dir(num)
                 self.record_kept(rig.forgotten(num, purpose=purpose, tmp=tmp), tmp, "qg 담당자의 것이 아니다")
                 self.assertTrue((tmp / "x.txt").exists())
+
+    def test_orphan_tmp_of_other_work_says_whether_its_creator_is_alive(self):
+        # `cleanup --path` 는 이 폴더를 확인 없이 지운다 — 고르는 사용자에게 산 세션의 것인 것이 보여야 한다
+        rig = self.rig
+        for num, pid, word in (("a1", rig.live(), "인 프로세스가 있다(만든 세션인지는"), ("a2", None, "끝났는지 모른다")):
+            with self.subTest(word):
+                tmp = rig.tmp_dir(num)
+                self.record_kept(rig.forgotten(num, purpose="계획", pid=pid, tmp=tmp), tmp,
+                                 "qg 담당자의 것이 아니다(목적: 계획) · ", word)
+                self.assertTrue((tmp / "x.txt").exists())
+
+    def test_orphan_tmp_of_other_work_of_ended_creator_says_only_its_purpose(self):
+        rig = self.rig
+        tmp = rig.tmp_dir("a1")
+        rig.forgotten("a1", purpose="계획", tmp=tmp)
+        self.assertEqual(rig.sweep(), (0, ["남김 — 짝 임시 폴더: qg 담당자의 것이 아니다(목적: 계획): %s" % tmp]))
 
     def test_orphan_tmp_is_kept_when_shared(self):
         rig = self.rig
@@ -2036,7 +2181,7 @@ class RemoveTests(SweepCase):
         for args, who in ((", reported=True", rig.live()), (", reported=True", None), ("", me)):
             with self.subTest(args=args, who=who):
                 ok, out = self.remove(wt, args, me=who)
-                self.assertIn("만든 세션이 살아 있다(pid %d)" % me, out[0])
+                self.assertIn("pid %d 인 프로세스가 있다(만든 세션인지는 확인하지 못했다)" % me, out[0])
         self.assertEqual(self.remove(wt, ", reported=True", me=me), (True, ["지움 — %s" % wt]))
 
     def test_own_lock_inside_is_kept(self):

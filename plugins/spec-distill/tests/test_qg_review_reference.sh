@@ -61,13 +61,16 @@ done
 for gone in 'intent-return.md' 'other_teams' 'intent-critic' '원문 파일'; do
   assert_not_contains "$DISP" "$gone" "AC6 음성: 보내는 글에 ${gone} 가 없다(양성 짝: result.md · findings-pre-merge.yaml)"
 done
-# AC6 — 담당자가 옮기는 파일은 result.md · findings-pre-merge.yaml(있으면) 둘뿐
 # 담당자의 끝맺음 차례 — 어긋나면 결과를 옮기기 전에 자리가 지워지거나, 끝난 자리가 남는다
 SEND="$(fence_with "$DISP" '너는 qg 리뷰 담당자다')"
 FINISH="$(printf '%s\n' "$SEND" | grep -E '^[0-9]+\. ')"
 at() { printf '%s\n' "$FINISH" | grep -nF -- "$1" | cut -d: -f1 | tr '\n' ' '; }   # 낱말이 든 걸음 번호 전부
 for pair in 'differential.yaml:1' 'archived:1' '배경 작업:2' '처음 브랜치:3' 'worker-done:4' '마지막 보고:5'; do
   assert_eq "$(at "${pair%:*}")" "${pair##*:} " "끝맺음: 「${pair%:*}」 은 걸음 ${pair##*:} 에만 있다"
+done
+MOVE="$(printf '%s\n' "$FINISH" | sed -n 1p)"
+for lit in 'result.md' 'findings-pre-merge.yaml' 'differential.yaml'; do
+  assert_contains "$MOVE" "$lit" "끝맺음: 옮길 파일 ${lit} 이 걸음 1 에 있다"
 done
 case "$FINISH" in *differential.yaml*archived*) ok "끝맺음: 복사가 거둠 표시보다 먼저다" ;; *) no "끝맺음: 거둠 표시가 복사보다 먼저다" ;; esac
 HOLD="$(printf '%s\n' "$SEND" | grep -F 'devbrew-keep.txt 를 만들어')"   # 남길 때의 줄 — 셋이 한 줄에 있다
@@ -293,7 +296,7 @@ assert_not_contains "$ALL" '보관 폴더 이름(`qg-<대상>-<자리>-<날짜>`
 
 # 가 다섯째 · 나 K — qg 글자를 qg 파일에서 읽어 견준다(R4 가 바꾸면 빨개진다)
 SKQ="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
-LOWLBL="$(awk 'index($0, "header: \"낮춘 지적\""){f=1;next} f&&index($0, "+ {label: \""){sub(/^.*\+ \{label: "/, ""); sub(/".*/, ""); print; exit}' "$SKQ")"
+LOWLBL="$(awk 'index($0, "그 묶음의 지적들과 「"){sub(/^.*그 묶음의 지적들과 「/, ""); sub(/」 를 고를 수 있다.*$/, ""); print; exit}' "$SKQ")"
 [ -n "$LOWLBL" ] && ok "qg 결합: 낮춘 지적 질문의 그대로 두기 라벨을 읽었다(${LOWLBL})" || no "qg 결합: 낮춘 지적 질문의 라벨을 qg SKILL.md 에서 읽지 못했다 — 아래 단언이 공허하다"
 assert_contains "$DISP" "모든 묶음에 「${LOWLBL}」" "qg 결합: 미리 받은 답 — 낮춘 지적 질문의 라벨이 qg SKILL.md 와 같다"
 # R4 — qg 본문에 범위 모드 끝내기 질문이 없다 → 미리 받은 답에서도 뺀다

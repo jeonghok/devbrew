@@ -109,6 +109,15 @@ class Repo(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+    def stop(self, p):
+        """띄운 자식을 정리한다 — 테스트가 도중에 실패해도 남지 않게 addCleanup 에 건다."""
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+        for f in (p.stdin, p.stdout, p.stderr):
+            if f is not None and not f.closed:
+                f.close()
+
 
 class Fixture(unittest.TestCase):
     def test_roadmap_fixture_parses(self):
@@ -216,14 +225,6 @@ class LedgerLock(Repo):
         self.assertEqual(p.stderr.readline(), "ready\n")
         return p
 
-    def stop(self, p):
-        if p.poll() is None:
-            p.kill()
-            p.wait()
-        for f in (p.stdin, p.stdout, p.stderr):
-            if not f.closed:
-                f.close()
-
     def finish(self, p):
         out, err = p.communicate(timeout=900)
         return p.returncode, out, err
@@ -285,6 +286,21 @@ class LedgerLock(Repo):
         rc, out, _err = self.call(*self.add_args("/x", session=OTHER), wait="0.3")
         self.assertEqual(rc, 5, out)   # 표지를 쥐지 않은 쪽은 잠금을 기다리지 않고 전처럼 거절된다
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_cleanup_that_removed_the_worktree_but_not_its_row_says_so(self):
+        """다시 부르면 「폴더가 없다」 로 거절된다 — 남은 일은 그 줄을 빼는 것뿐이다."""
+        p = self.t / "wt"
+        sh(self.w, "worktree", "add", "-q", "-b", "feature/a1", str(p))
+        self.assertEqual(self.call(*self.add_args(p))[0], 0)
+        holder = self.hold()
+        rc, out, _err = self.call("cleanup", "--roadmap", RM, "--session", SID, "--path", str(p), wait="0.3")
+        self.assertEqual((rc, p.exists(), self.rows()), (3, False, [str(p)]), out)
+        self.assertNotIn("다시 부른다", out)
+        self.assertIn("경로=%s" % p, out)
+        holder.stdin.close()
+        holder.wait()
+        rc, out, _err = self.call("drop", "--roadmap", RM, "--session", SID, "--section", "자원", "--where", "경로=%s" % p)
+        self.assertEqual((rc, self.rows()), (0, []), out)
 
     def test_killed_holder_does_not_block(self):
         holder = self.hold()
@@ -864,6 +880,45 @@ class Resources(Repo):
         self.assertFalse(inner.exists())
         self.assertTrue(outer.exists())
         self.assertEqual([r["경로"] for r in self._rows()], [str(outer)])
+
+    def test_cleanup_says_both_the_failed_removal_and_the_rows_left(self):
+        """안쪽만 지우고 바깥을 못 지운 뒤 장부까지 바쁘다 — 바깥의 까닭이 남은 줄의 안내에 가려지지 않는다."""
+        outer = self._owned_wt("wt-h6", "feature/h6")
+        inner = self._nested(outer)
+        self._row(inner)
+        real, before = L.git, self._rows()
+
+        def fake(root, *args):
+            if args[:2] == ("worktree", "remove") and args[2] == str(outer.resolve()):
+                return 1, "", "forced failure"
+            return real(root, *args)
+        fd = os.open(str(self._mdir()), os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        with mock.patch.object(L, "git", fake), mock.patch.object(L.ledger_lock, "WAIT_SECONDS", 0.1):
+            rc, out = self._cleanup(outer)
+        self.assertEqual((rc, inner.exists(), outer.exists(), self._rows()), (3, False, True, before), out)
+        self.assertIn("forced failure", out)
+        self.assertIn("경로=%s" % inner, out)
+        self.assertEqual(out.rpartition("로 뺀다: ")[2].strip(), "경로=%s" % inner, out)
+
+    def test_rows_that_could_not_be_read_are_not_called_left(self):   # 읽지 못한 장부의 줄을 있다고 하지 않는다
+        gone = self._owned_wt("wt-h8", "feature/h8").resolve()
+        args = mock.Mock(roadmap=RM, session=SID)
+        with mock.patch.object(L, "update", side_effect=L.Fail(3, "쓰지 못했다")), \
+                mock.patch.object(L, "load", side_effect=L.Fail(2, "장부를 읽지 못했다")), self.assertRaises(L.Fail) as failed:
+            L._drop_resource_rows(str(self.w), args, {gone})
+        self.assertIn("남은 줄은 확인하지 못했다(장부를 읽지 못했다)", str(failed.exception))
+        self.assertIn(str(gone), str(failed.exception))
+
+    def test_cleanup_that_cannot_write_says_the_folder_is_gone(self):   # 장부가 바쁜 때만의 일이 아니다
+        p = self._owned_wt("wt-h7", "feature/h7")
+        os.chmod(str(self._mdir()), 0o500)
+        self.addCleanup(os.chmod, str(self._mdir()), 0o755)
+        rc, out = self._cleanup(p)
+        self.assertEqual((rc, p.exists(), len(self._rows())), (3, False, 1), out)
+        self.assertIn("경로=%s" % p, out)
+        self.assertIn("Permission denied", out)
 
     def test_cleanup_planned_worktree_head_is_not_a_safe_root(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
@@ -2061,12 +2116,22 @@ class RegisterWorktree(Seats):
         self.own(wt, epic="rm/A1", purpose="구현", pid=self.dead)
         before = self.owners()
         with self.broken_git("true", "bad config", reads=True):
-            _out, err = self.register("b2 · A1 · qg 리뷰 · %s · t" % wt)
+            _out, err = self.register("b2 · A1 · qg 리뷰 · %s · t" % wt, "--tmp", "/t/b")
         self.assertEqual(self.owners(), before)
         self.assertEqual(len(err.splitlines()), 1, err)
         self.assertIn(str(wt), err)
+        self.assertIn("/t/b", err)
         self.assertIn("bad config", err)   # 까닭까지 — 정말 읽지 못한 길이다
         self.assertEqual(len(self.resources()), 1)
+
+    def test_own_seat_with_unread_records_says_the_folder_is_not_recorded(self):
+        wt = self.wt(self.HOME + "/agent-a1")
+        before = self.own(wt, epic="rm/A1", purpose="구현", pid=self.dead)
+        with self.broken_git("true", "bad config", reads=True):
+            _out, err = self.register(self.AGAIN, "--tmp", "/t/a")
+        self.assertEqual(self.owners(), {"agent-a1": before})
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertIn("받은 임시 폴더도 적지 않았다: /t/a", err)
 
     def test_review_is_recorded_where_no_other_work_is(self):
         """기록이 없는 자리 · 지난 워크트리의 기록 · qg 리뷰의 기록 · agent 폴더가 아닌 자리 · 자기 자리에는 전처럼 적는다."""
@@ -2350,6 +2415,16 @@ exec "%s" "$@"
             _out, err = self.register(self.AGAIN, "--tmp", "/t/a")
         self.assertEqual(len(err.splitlines()), 1, err)
         self.assertIn(self.dead, err)   # 끝난 번호가 그대로라는 사실을 말한다
+        self.assertIn("받은 임시 폴더도 적지 않았다: /t/a", err)
+        self.assertEqual(self.owners(), {"agent-a1": before})
+
+    def test_folder_already_recorded_is_not_called_unrecorded(self):
+        wt = self.wt(self.HOME + "/agent-a1")
+        before = self.own(wt, epic="rm/A1", purpose="구현", pid=self.dead, tmp="/t/a")
+        with self.broken_git('[[ "$key" = *.pid ]]', "could not write config file"):
+            _out, err = self.register(self.AGAIN, "--tmp", "/t/a")
+        self.assertIn(self.dead, err)
+        self.assertNotIn("적지 않았다", err)
         self.assertEqual(self.owners(), {"agent-a1": before})
 
     def test_rewriting_never_reads_as_a_finished_review(self):   # 쓰는 도중 어디서 끊겨도
@@ -2432,6 +2507,7 @@ exec "%s" "$@"
                  "--session", SID, "--section", "살아 있는 agent", "--cells", "%s · A1 · 일%d · - · t" % (name, i),
                  "--tmp", "/t/%s" % name], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 encoding="utf-8"))
+            self.addCleanup(self.stop, ps[-1])
         for p in ps:
             self.assertEqual(p.stderr.readline(), "ready\n")
         for p in ps:
@@ -3237,8 +3313,24 @@ class CleanupAgent(Seats):
         def two_seats(wt, pair, num):
             other = self.wt("%s/agent-%sfd" % (self.HOME, num))
             L.update(self.w, RM, SID, lambda d: d["살아 있는 agent"].append(dict(d["살아 있는 agent"][-1], 일="구현", worktree=str(other))))
-        cases = ((changed, "notes.md"), (untracked, "new.txt"), (unread_result, "qg 결과"), (execution_folder, "실행 방식 작업 폴더"),
-                 (other_lock, "살아 있다"), (foreign_lock, "manual hold"), (lock_inside, "안쪽 워크트리"), (own_lock_inside, "안쪽 워크트리"),
+
+        def other_repo(wt, pair, num):   # git 이 무시하는 자리라 worktree remove 가 묻지 않고 지운다
+            clone = wt / ".claude" / "scratch" / "clone"
+            sh(self.w, "clone", "-q", str(self.w), str(clone))
+            sh(clone, "commit", "-q", "--allow-empty", "-m", "여기에만 있다")
+
+        def unfinished(wt, pair, num):
+            Path(sh(wt, "rev-parse", "--absolute-git-dir").strip(), "rebase-merge").mkdir()
+
+        def stray(wt, pair, num):
+            (wt / self.HOME / "x").mkdir(parents=True)
+            (wt / self.HOME / "x" / "f").write_text("x", encoding="utf-8")
+
+        def old_record(wt, pair, num):
+            self.record("agent-" + num, created="2000-01-01T00:00:00Z")
+        cases = ((other_repo, "다른 레포가 있다(.claude/scratch/clone)"), (unfinished, "끝나지 않은 git 작업"), (stray, "등록되지 않은"),
+                 (old_record, "오래됐다"), (changed, "notes.md"), (untracked, "new.txt"), (unread_result, "qg 결과"), (execution_folder, "실행 방식 작업 폴더"),
+                 (other_lock, "인 프로세스가 있다"), (foreign_lock, "manual hold"), (lock_inside, "안쪽 워크트리"), (own_lock_inside, "안쪽 워크트리"),
                  (agent_inside, "안쪽 워크트리"), (lost_commit, "다른 브랜치에 없는 커밋"), (no_record, "주인 기록"),
                  (session_in_worktree, "hc t9"), (session_in_pair, "hc t9"), (hc_unread, "hc"), (shared_pair, "주인 기록이 또"),
                  (link_to_pair, "링크"), (other_worker_here, "다른 담당자"), (other_server, "srv:/x/y"), (two_seats, "둘"))
@@ -3533,8 +3625,10 @@ class CleanupAgent(Seats):
         sh(self.w, "config", "core.fsmonitor", str(hook))
         p = subprocess.Popen([sys.executable, str(SCRIPTS / "conductor_ledger.py"), "--root", str(self.w), "cleanup", "--roadmap", RM,
                               "--session", SID, "--agent", "a1", "--abandon"], env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
-        self.addCleanup(p.stdout.close)
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
+                             # 셸의 `&` 로 띄운 스위트는 SIGINT 를 무시하는 채로 물려준다
+                             preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+        self.addCleanup(self.stop, p)
         end = time.monotonic() + 120
         while not flag.exists():
             self.assertTrue(p.poll() is None and time.monotonic() < end, "지우기에 닿지 않았다")
@@ -3807,6 +3901,7 @@ class AtStart(Seats):
             fcntl.flock(fd, fcntl.LOCK_EX)
             p = subprocess.Popen([sys.executable, "-c", code, str(SCRIPTS), "600", "say", str(self.w), RM, SID], encoding="utf-8",
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.addCleanup(self.stop, p)
             self.assertEqual(p.stderr.readline(), "ready\n")
             p.stdin.write("\n")
             p.stdin.flush()
