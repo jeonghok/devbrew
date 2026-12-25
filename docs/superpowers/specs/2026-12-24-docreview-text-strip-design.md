@@ -330,7 +330,7 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 | `skills/spec-review/SKILL.md` | 고침 — 가장 많이 바뀐다 | §3 · §4 |
 | `skills/reviewing-brief/SKILL.md` | 고침 — `## 게이트` 의 되풀이한 글과 펜스, 「Step B 로 돌아간다」 와 「degrade 채널」 의 두 줄 구절 | §3 |
 | `skills/context-build/references/finishing.md` · `references/proceed-gate.md` | 고침 — 질문 재료를 가리키던 구절 | §3 |
-| `skills/roadmap-draft/SKILL.md` · `references/pr-merge.md` · `skills/roadmap-status/SKILL.md` | 고침 | §5 |
+| `skills/roadmap-draft/SKILL.md` · `skills/roadmap-draft/references/pr-merge.md` · `skills/roadmap-status/SKILL.md` | 고침 | §5 |
 | `references/docreview-profiles/brief.md` · `design-doc.md` | 고침 — 0건일 때의 한 줄 | §6 |
 | `references/conductor-dispatch.md` · `references/epic-handoff.md` · `references/brief-handoff.md` · `references/team-files.md` · `skills/epic-conductor/references/qg-review.md` | 고침 — 옮기기 전 등급을 알린다. `team-files.md` 는 없어진 규칙을 가리키던 구절을 뺀다 | 지휘 기록 2026-12-24 |
 | `references/redecompose.md` | 고침 — 끝 문장의 괄호를 뺀다 | 결정 기록 B8 |
