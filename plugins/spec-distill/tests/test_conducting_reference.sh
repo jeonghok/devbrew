@@ -311,13 +311,13 @@ assert_eq "$(chain '종료 코드 4 — 예상된 결과. `baseRefName` 하나�
 assert_eq "$(chain '종료 코드 4 는 `baseRefName` 하나뿐일 때만 예상된 결과다. 그 밖의 0 아닌 종료 코드는 사유를 그대로 보이고 번호 적기를 멈춘다 — `pr-refresh` 는 그대로 부른다.' "${RC4[@]}")" "yes" "양성 짝: 조건 · 그 밖 · pr-refresh 가 차례로 있으면 yes"
 assert_eq "$(chain 'gh pr create 로 연다. pr-refresh --roadmap 을 부른다. pr-record --roadmap 을 부른다.' 'gh pr create' 'pr-record --roadmap' 'pr-refresh --roadmap')" "no" "양성 대조(AC2): pr-refresh 가 pr-record 앞이면 no"
 assert_eq "$(chain 'pr-record --roadmap 을 부른다. gh pr create 로 연다. pr-refresh --roadmap 을 부른다.' 'gh pr create' 'pr-record --roadmap' 'pr-refresh --roadmap')" "no" "양성 대조(AC2): PR 을 열기 전에 적으면 no"
-STACK=('바탕을 기본 브랜치로 바꾼 직후' 'pr-record --roadmap' 'pr-refresh --roadmap' '머지 명령 줄만 준비하고')
+STACK=('바탕을 기본 브랜치로 바꾼 직후' 'pr-record --roadmap' 'pr-refresh --roadmap' '사용자가 PR 마다 승인하고 리더가 머지한다')
 for where in "cyc 5" "step 8"; do
   assert_eq "$(chain "$($where)" "${STACK[@]}")" "yes" "${where}: 바탕을 바꾼 직후 → pr-record → pr-refresh → 머지 명령 순서(AC17)"
 done
-assert_eq "$(chain '바탕을 기본 브랜치로 바꾼 직후 pr-refresh --roadmap 을 부르고 pr-record --roadmap 을 부른다. 머지 명령 줄만 준비하고' "${STACK[@]}")" "no" "양성 대조(AC17): pr-refresh 가 pr-record 앞이면 no"
-assert_eq "$(chain '머지 명령 줄만 준비하고 바탕을 기본 브랜치로 바꾼 직후 pr-record --roadmap → pr-refresh --roadmap' "${STACK[@]}")" "no" "양성 대조(AC17): 머지 명령이 번호 적기 앞이면 no"
-assert_eq "$(chain 'pr-record --roadmap → pr-refresh --roadmap. 바탕을 기본 브랜치로 바꾼 직후. 머지 명령 줄만 준비하고' "${STACK[@]}")" "no" "양성 대조(AC17): 바탕을 바꾸기 전에 적으면 no"
+assert_eq "$(chain '바탕을 기본 브랜치로 바꾼 직후 pr-refresh --roadmap 을 부르고 pr-record --roadmap 을 부른다. 사용자가 PR 마다 승인하고 리더가 머지한다' "${STACK[@]}")" "no" "양성 대조(AC17): pr-refresh 가 pr-record 앞이면 no"
+assert_eq "$(chain '사용자가 PR 마다 승인하고 리더가 머지한다 바탕을 기본 브랜치로 바꾼 직후 pr-record --roadmap → pr-refresh --roadmap' "${STACK[@]}")" "no" "양성 대조(AC17): 머지 명령이 번호 적기 앞이면 no"
+assert_eq "$(chain 'pr-record --roadmap → pr-refresh --roadmap. 바탕을 기본 브랜치로 바꾼 직후. 사용자가 PR 마다 승인하고 리더가 머지한다' "${STACK[@]}")" "no" "양성 대조(AC17): 바탕을 바꾸기 전에 적으면 no"
 records() {  # records <글> — 번호를 적는 명령(pr-record)의 출현
   printf '%s\n' "$1" | grep -oF -- 'pr-record' || true
 }
