@@ -582,7 +582,7 @@ logcol2() {  # logcol2 <로그> <base|merged> — 그 사본 줄들의 둘째 �
   [ -f "$1" ] || return 0
   awk -F'\t' -v s="/$2" '{ if (substr($1, length($1) - length(s) + 1) == s) print $2 }' "$1"
 }
-with_runner() { mkdir -p "$W/tools/suite"; cp "$ROOT"/tools/suite/{run-all.sh,run_unittest_dir.py,suite_peers.py} "$W/tools/suite/"; }
+with_runner() { mkdir -p "$W/tools/suite"; cp "$ROOT"/tools/suite/{run-all.sh,run_one.sh,suite_lib.sh,run_unittest_dir.py,suite_peers.py} "$W/tools/suite/"; }
 # 호출한 쪽의 낡은 목록 — 합친 사본의 실패에 없는 대상(test_seen.sh)을 가리킨다. 기준 사본에 새면 /base 가 한 줄 생긴다
 printf 'shared/tests/test_seen.sh: x\n' > "$T/stale-list"
 

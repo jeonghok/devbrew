@@ -145,7 +145,7 @@ launch() {   # 배경 작업은 SIGINT 를 무시하므로 set -m 으로 묶음�
   `xargs -n 1` 은 번호를 맨 뒤에 붙인다. Task 3 의 다시 돌리기 표시는 환경이 아니라 번호 글자(`<번호>.r`)로 넘긴다. 다 돈 뒤 `units` 차례로 `.out` 을 `$LIST` 에, `.err` 를 표준 오류에 낸다. `.done` 이 없으면 `FAILED <대상>: 결과를 남기지 못했다`(`py` 는 `<파일> 결과를 남기지 못했다`)를 낸다. 시작 줄 끝에 다섯째 칸으로 동시에 도는 수를 더한다. 머리 주석에 `SUITE_JOBS` 를 적고, 세 변수는 테스트에게 물려주지 않는다고 고친다.
 - [ ] **Step 5: `run_unittest_dir.py` 를 줄인다.** `main(argv)` 는 폴더와 패턴을 받아 `defaultTestLoader.discover` 와 `TextTestRunner(stream=sys.stdout, verbosity=1)` 로 돌고, `SUITE_ONLY_FAILED_FILE` 을 환경에서 빼는 것은 그대로 둔다. 시간을 재던 함수 · 클래스 · `SUITE_TIMING_FILE` 처리를 지운다.
 - [ ] **Step 6: 있는 테스트를 맞춘다.** 위 「지우는 테스트」 표대로 지우고 `docs/removed-tests.md` 에 표의 지운 줄마다 한 줄을 적는다(PR 번호는 PR 을 연 뒤 채운다). 그 밖에 바뀌는 기대값:
-  - `test_suite_timing.py`: `test_ac2_…` 의 `pymod` 단언을 「`pymod` 줄이 없다」 로, `check_stamp_unavailable` 의 시작 줄을 `"start\t?\t?\t" + repo + "\t4"` 로. `test_ac3_peer_appearing_mid_round` · `test_only_end_line_write_fails_…` · `test_only_start_line_write_fails_…` 는 `SUITE_JOBS=1` 로 돌리고, 끝 줄의 stamp 차례는 `n == 10` 이다(시작 1 + 대상 넷 × 2 + 끝 1).
+  - `test_suite_timing.py`: `test_ac2_…` 의 `pymod` 단언을 「`pymod` 줄이 없다」 로, `check_stamp_unavailable` 의 시작 줄을 `"start\t?\t?\t" + repo + "\t4"` 로. `test_ac3_peer_appearing_mid_round` · `test_only_end_line_write_fails_…` · `test_only_start_line_write_fails_…` 는 `SUITE_JOBS=1` 로 돌리고, 끝 줄의 stamp 차례는 `n == 8` 이다(시작 1 + 대상 셋 × 2 + 끝 1).
   - `test_suite_only_failed.py`: `ran` 의 `tools/x` 를 `tools/x/test_t.py` 로. 목록에 적는 대상(`tools/x: …`)과 `일부만 돌았다 — 대상 %d개` 의 수는 그대로다.
   - `test_suite_leftovers.py`: `test_py_dir_leftover_fails` 의 기대를 `"FAILED plugins/p/tests: test_u.py 임시 파일을 남겼다\n"` 과 `DETAIL` 대상 `plugins/p/tests/test_u.py` 로.
   - `test_merge_check.sh` 의 `with_runner` 복사 목록에 `run_one.sh` · `suite_lib.sh`.

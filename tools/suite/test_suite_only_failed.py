@@ -54,7 +54,7 @@ class OnlyFailedTests(RepoMixin, unittest.TestCase):
             text += NODE_PATH + ": ok\n"
         rc, out, err, ran = self.run_listed(repo, self.list_file(text))
         self.assertEqual(sorted(ran),
-                         sorted(["plugins/p/tests/test_fail.sh", "tools/x"] + [NODE_PATH] * NODE))
+                         sorted(["plugins/p/tests/test_fail.sh", "tools/x/test_t.py"] + [NODE_PATH] * NODE))
         self.assertEqual((rc, out), (1, FAIL_OUT))
         self.assertEqual(err, PARTIAL % (2 + NODE))
 
@@ -146,7 +146,7 @@ class OnlyFailedTests(RepoMixin, unittest.TestCase):
         repo = self.make_repo(BASE)
         only = self.list_file("plugins/p/tests: FAIL: a (m.C)\nplugins/p/tests: FAIL: b (m.C)\n")
         rc, out, err, ran = self.run_listed(repo, only)
-        self.assertEqual(ran, ["plugins/p/tests"])
+        self.assertEqual(ran, ["plugins/p/tests/test_u.py"])
         self.assertEqual((rc, out, err), (0, "", PARTIAL % 1))
 
     def test_ac30_partial_pass_stdout_rc_unchanged(self):

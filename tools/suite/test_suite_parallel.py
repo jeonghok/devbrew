@@ -1,0 +1,221 @@
+"""run-all.sh 가 테스트 파일을 나눠 동시에 돌려도 빠뜨리거나 섞지 않는가 (#405)."""
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from test_suite_timing import (  # noqa: E402
+    RepoMixin, BASE_WITHOUT_FAIL, BASH, PASS_PY, clean_env, read_pid, wait_for_files)
+
+NO_RESULT = "결과를 남기지 못했다"
+# 이 테스트를 돌리는 run_one.sh 를 죽인다 — 하위 셸도 명령줄이 같으므로 가장 바깥 것까지 올라간다
+KILL_RUN_ONE = (
+    'p=$PPID; top=""\n'
+    'while [ "${p:-1}" -gt 1 ]; do\n'
+    '  case "$(ps -o command= -p "$p")" in *run_one.sh*) top="$p" ;; *) break ;; esac\n'
+    '  p="$(ps -o ppid= -p "$p" | tr -d " ")"\n'
+    'done\n'
+    '[ -n "$top" ] && kill -9 "$top"\n')
+
+
+class ParallelTests(RepoMixin, unittest.TestCase):
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="suite-par-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.count = 0
+        self.marks = os.path.join(self.tmp, "marks")
+        os.makedirs(self.marks)
+
+    def mark(self, name):
+        return os.path.join(self.marks, name)
+
+    def outer_dirs(self):
+        return [n for n in os.listdir(self.tmp) if n.startswith("run-all.")]
+
+    def start(self, repo, **extra):
+        """실행기를 새 세션에서 띄운다 — 묶음을 죽이는 테스트가 이 시험까지 죽이지 않게."""
+        proc = subprocess.Popen(
+            [BASH, "tools/suite/run-all.sh"], cwd=repo, env=clean_env(TMPDIR=self.tmp, **extra),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, start_new_session=True,
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+        self.addCleanup(self._end, proc)
+        return proc
+
+    @staticmethod
+    def _end(proc):
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait(timeout=30)
+        proc.stdout.close()
+        proc.stderr.close()
+
+    def test_four_run_at_once(self):
+        body = ('touch "%s/${0##*/}"; i=0\n'
+                'while [ "$(ls "%s" | wc -l)" -lt 4 ]; do\n'
+                '  [ "$i" -lt 100 ] || { echo "  ✗ alone"; exit 1; }\n'
+                '  sleep 0.1; i=$((i+1))\n'
+                'done\n') % (self.marks, self.marks)
+        repo = self.make_repo({"shared/tests/test_%s.sh" % n: body for n in "abcd"})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (0, ""), err)
+
+    def order_repo(self):
+        body = 'echo %s+ >> "%s"; sleep 0.2; echo %s- >> "%s"\n'
+        log = self.mark("log")
+        return self.make_repo({"shared/tests/test_%s.sh" % n: body % (n, log, n, log) for n in "abc"}), log
+
+    def test_jobs_one_runs_in_order(self):
+        repo, log = self.order_repo()
+        rc, out, err = self.run_all(repo, {"SUITE_JOBS": "1"})
+        self.assertEqual((rc, out), (0, ""), err)
+        self.assertEqual(self.lines(log), ["a+", "a-", "b+", "b-", "c+", "c-"])
+
+    def start_line_jobs(self, repo, value):
+        path = self.out_file("jobs-%d.tsv" % len(os.listdir(self.tmp)))
+        extra = {"SUITE_TIMING_FILE": path, "SUITE_PEERS_PS_FILE": self.ps_file("")}
+        if value is not None:
+            extra["SUITE_JOBS"] = value
+        rc, out, err = self.run_all(repo, extra)
+        self.assertEqual((rc, out), (0, ""), value)
+        return err, self.lines(path)[0].split("\t")[4]
+
+    def test_bad_jobs_value_notes_and_uses_four(self):
+        repo = self.make_repo(BASE_WITHOUT_FAIL)
+        for value in ("0", "abc", "-1", "2.5"):
+            self.assertEqual(self.start_line_jobs(repo, value),
+                             ("run-all: SUITE_JOBS 는 1 이상의 정수여야 한다 — 4 로 돈다: %s\n" % value, "4"))
+        self.assertEqual(self.start_line_jobs(repo, ""), ("", "4"))
+        self.assertEqual(self.start_line_jobs(repo, None), ("", "4"))
+        self.assertEqual(self.start_line_jobs(repo, "2"), ("", "2"))
+
+    def test_jobs_not_inherited(self):
+        repo = self.make_repo({"shared/tests/test_env.sh":
+                               '[ "${SUITE_JOBS-없음}" = 없음 ] || { echo "  ✗ inherited"; exit 1; }\n'})
+        self.assertEqual(self.run_all(repo, {"SUITE_JOBS": "2"})[:2], (0, ""))
+
+    def test_output_grouped_in_same_order(self):
+        repo = self.make_repo({
+            "plugins/p/tests/test_slow.sh": 'echo "  ✗ s1"; sleep 1; echo "  ✗ s2"; exit 1\n',
+            "shared/tests/test_quick.sh": 'echo "  ✗ q1"; echo "  ✗ q2"; exit 1\n',
+            "shared/tests/test_zlast.sh": "exit 3\n",
+        })
+        expected = ("FAILED plugins/p/tests/test_slow.sh: s1\nFAILED plugins/p/tests/test_slow.sh: s2\n"
+                    "    |   ✗ s1\n    |   ✗ s2\n"
+                    "FAILED shared/tests/test_quick.sh: q1\nFAILED shared/tests/test_quick.sh: q2\n"
+                    "    |   ✗ q1\n    |   ✗ q2\n"
+                    "FAILED shared/tests/test_zlast.sh: rc 3(실패 표시 줄 없음)\n")
+        for _ in range(2):
+            self.assertEqual(self.run_all(repo)[:2], (1, expected))
+
+    def test_python_files_each_once(self):
+        log = self.mark("names")
+        body = ("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_1(self):\n"
+                "        with open(%r, 'a', encoding='utf-8') as fh:\n            fh.write(%r)\n")
+        names = ["test_a.py", "test_b.py", "test_c.py", "sub1/test_same.py", "sub2/test_same.py"]
+        files = {"plugins/p/tests/" + n: body % (log, n + "\n") for n in names}
+        files.update({"plugins/p/tests/sub1/__init__.py": "", "plugins/p/tests/sub2/__init__.py": ""})
+        rc, out, err = self.run_all(self.make_repo(files))
+        self.assertEqual((rc, out), (0, ""), err)
+        self.assertEqual(sorted(self.lines(log)), sorted(names))
+
+    def test_nameless_python_failure_names_file(self):
+        repo = self.make_repo({"plugins/p/tests/test_dead.py": "import os\nos._exit(3)\n",
+                               "plugins/p/tests/test_ok.py": PASS_PY})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, "FAILED plugins/p/tests: test_dead.py rc 3(실패 표시 줄 없음)\n"))
+
+    def test_filename_with_space(self):
+        repo = self.make_repo({"shared/tests/test_a b.sh":
+                               'echo x >> "%s"; echo "  ✗ broke"; exit 1\n' % self.mark("runs")})
+        rc, out, err = self.run_all(repo, {"SUITE_JOBS": "1"})
+        self.assertEqual((rc, out), (1, "FAILED shared/tests/test_a b.sh: broke\n    |   ✗ broke\n"))
+        self.assertEqual(self.lines(self.mark("runs")), ["x"])
+
+    def test_each_file_gets_own_empty_config_dir(self):
+        body = ('[ -z "$(ls -A "$CLAUDE_CONFIG_DIR")" ] || { echo "  ✗ shared"; exit 1; }\n'
+                'touch "$CLAUDE_CONFIG_DIR/x"\n')
+        repo = self.make_repo({"shared/tests/test_a.sh": body, "shared/tests/test_b.sh": body})
+        self.assertEqual(self.run_all(repo, {"SUITE_JOBS": "1"})[:2], (0, ""))
+
+    def test_unit_without_result_is_failed(self):
+        """run_one.sh 가 죽으면 xargs 가 나머지를 포기한다 — 곁에서 돌던 테스트도 남기지 않고, 통과로 보이지 않는다."""
+        pid = self.mark("neighbour")
+        repo = self.make_repo({
+            "shared/tests/test_kill.sh": 'while [ ! -s "%s" ]; do sleep 0.1; done\n%s' % (pid, KILL_RUN_ONE),
+            "shared/tests/test_long.sh": 'echo $$ > "%s"; sleep 40\n' % pid})
+        proc = self.start(repo)
+        out, err = proc.communicate(timeout=30)
+        self.assertEqual((proc.returncode, out),
+                         (1, "FAILED shared/tests/test_kill.sh: %s\nFAILED shared/tests/test_long.sh: %s\n"
+                             % (NO_RESULT, NO_RESULT)), err)
+        self.assertEqual(self.alive([read_pid(pid)]), [])
+        self.assertEqual(self.outer_dirs(), [])
+
+    def test_kill_zero_does_not_hang_or_pass(self):
+        repo = self.make_repo({"shared/tests/test_a.sh": "kill 0; sleep 5\n",
+                               "shared/tests/test_b.sh": "sleep 5\n",
+                               "plugins/p/tests/test_u.py": "import time\ntime.sleep(5)\n" + PASS_PY})
+        proc = self.start(repo)
+        out, err = proc.communicate(timeout=60)
+        self.assertEqual(proc.returncode, 1, err)
+        self.assertEqual(out, "FAILED shared/tests/test_a.sh: %s\nFAILED shared/tests/test_b.sh: %s\n"
+                              "FAILED plugins/p/tests: test_u.py %s\n" % ((NO_RESULT,) * 3))
+
+    def alive(self, pids, limit=5.0):
+        """limit 초가 지나도 살아 있는 pid."""
+        end = time.monotonic() + limit
+        while True:
+            left = []
+            for pid in pids:
+                try:
+                    os.kill(pid, 0)
+                    left.append(pid)
+                except ProcessLookupError:
+                    pass
+            if not left or time.monotonic() > end:
+                return left
+            time.sleep(0.05)
+
+    def check_stop(self, repo, files, sig, code, **extra):
+        """files 의 pid 파일이 모두 생기면 실행기 하나에만 sig 를 보내고, 종료 코드와 남은 프로세스를 본다."""
+        proc = self.start(repo, **extra)
+        self.assertTrue(wait_for_files(files, 30), "테스트가 뜨지 않았다")
+        pids = [read_pid(f) for f in files]
+        proc.send_signal(sig)
+        try:
+            proc.communicate(timeout=30)
+            self.assertEqual((proc.returncode, self.alive(pids)), (code, []))
+        finally:
+            for pid in pids:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        self.assertEqual(self.outer_dirs(), [])
+
+    def test_stop_leaves_no_process(self):
+        for sig, code in ((signal.SIGINT, 130), (signal.SIGTERM, 143)):
+            names = [self.mark("%d-%s" % (code, n)) for n in ("main", "stubborn", "py")]
+            repo = self.make_repo({
+                "shared/tests/test_long.sh":
+                    "( trap '' TERM; while :; do sleep 0.2; done ) & echo $! > '%s'\n"
+                    "echo $$ > '%s'; sleep 40\n" % (names[1], names[0]),
+                "plugins/p/tests/test_u.py":
+                    "import os, time\nwith open(%r, 'w') as fh:\n    fh.write(str(os.getpid()))\n"
+                    "time.sleep(40)\n" % names[2],
+            })
+            self.check_stop(repo, names, sig, code)
+
+
+if __name__ == "__main__":
+    unittest.main()

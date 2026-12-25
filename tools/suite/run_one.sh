@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# 테스트 파일 하나를 돌려 결과를 파일로 남긴다 — run-all.sh 가 xargs 로 여럿을 동시에 띄운다.
+# 사용: bash tools/suite/run_one.sh <상태 폴더> <번호>
+# 상태 폴더에서 읽는 것: units(줄마다 `<번호>\t<sh|py|node>\t<대상>\t<파일>`) · conf(run-all.sh 의 PID · 시간 기록 파일).
+# 남기는 것: <번호>.out(FAILED 줄과 그 출력) · <번호>.err(알림) · <번호>.done(맨 끝에 만든다 — 없으면 결과를 남기지 못한 것이다).
+# 늘 0 으로 끝난다 — 실패는 .out 에 있고, 255 로 끝나면 xargs 가 나머지를 띄우지 않는다.
+set -u
+STATE="$1"
+ID="$2"
+LIST="${STATE%.s}"
+STAMP_ERR="$STATE/$ID.stamp-err"
+{ IFS= read -r SUITE_PID; IFS= read -r TIMING; } < "$STATE/conf"
+. tools/suite/suite_lib.sh
+IFS=$'\t' read -r _ KIND TARGET FILE < <(grep "^$ID"$'\t' "$STATE/units")
+[ -n "$TARGET" ] || exit 0
+
+# LABEL 은 이름이 없는 실패의 앞머리다 — 파이썬은 대상이 폴더라 파일 이름이 없으면 서로 다른 파일의 실패가 같은 글자가 된다.
+case "$KIND" in
+  py) LABEL="$FILE "; FULL="$TARGET/$FILE" ;;
+  *)  LABEL=""; FULL="$TARGET" ;;
+esac
+
+# tmp_open — 테스트에 줄 빈 폴더를 TD 에 둔다. 만들지 못하면 TD 는 빈 값이다.
+# 테스트에게는 끝에 / 를 붙여 준다(TMPDIR="$TD/") — macOS 기본 TMPDIR 처럼 `"${TMPDIR:-/tmp}/x"` 가 // 를
+# 만드는 조건이라, 직접 돌릴 때만 깨지는 경로 비교를 스위트도 본다.
+tmp_open() {
+  TD="$(mktemp -d "$LIST.t.XXXXXX")" || TD=""
+  if [ -n "$TD" ]; then TT="$TD/"; else TT="${TMPDIR:-/tmp}"; fi
+}
+
+# tmp_close — TD 에 남은 것을 알리고 지운다. 이름은 앞 3개, 이스케이프 불가 글자는 ? 다.
+tmp_close() {
+  local n names
+  if [ -z "$TD" ]; then
+    echo "FAILED $TARGET: ${LABEL}대상 임시 폴더를 만들지 못했다"
+    return 0
+  fi
+  if ! names="$(ls -Aq -- "$TD" 2>/dev/null)"; then
+    echo "FAILED $TARGET: ${LABEL}대상 임시 폴더를 읽지 못했다(지웠거나 잠갔다)"
+  elif [ -n "$names" ]; then
+    n="$(printf '%s\n' "$names" | wc -l | tr -d ' ')"
+    names="$(printf '%s\n' "$names" | head -n 3 | awk 'NR>1{printf " · "}{printf "%s", $0}')"
+    echo "FAILED $TARGET: ${LABEL}임시 파일을 남겼다"
+    echo "run-all: $FULL 이 남긴 것 ${n}개: ${names}" >&2
+  fi
+  chmod -R u+rwx "$TD" 2>/dev/null
+  rm -rf -- "$TD"
+}
+
+# emit <rc> <출력> <이름을 뽑는 sed -E 식> — 이름 줄을 FAILED 로 내고, 없는데 rc≠0 이면 rc 줄을 낸다.
+emit() {
+  local rc="$1" out="$2" expr="$3" names
+  # 읽는 쪽(merge_check)은 universal newlines 로 읽어 \r 도 줄을 가른다 — 같은 자리에서 미리 갈라야
+  # 접두가 갈라진 조각마다 붙는다(\r\n 은 한 줄바꿈). 이름 뽑기도 갈라진 줄로 한다.
+  # sed 도 모두 LC_ALL=C — UTF-8 로캘의 BSD sed 는 UTF-8 이 아닌 바이트에서 멈춰 그 뒤 출력을 버린다.
+  out="$(printf '%s\n' "$out" | LC_ALL=C awk '{ sub(/\r$/, ""); gsub(/\r/, "\n"); print }')"
+  names="$(printf '%s\n' "$out" | LC_ALL=C sed -nE "$expr")"
+  if [ -n "$names" ]; then
+    printf '%s\n' "$names" | LC_ALL=C sort | LC_ALL=C sed "s|^|FAILED $TARGET: |"
+  elif [ "$rc" -ne 0 ]; then
+    echo "FAILED $TARGET: ${LABEL}rc $rc(실패 표시 줄 없음)"
+  fi
+  if { [ -n "$names" ] || [ "$rc" -ne 0 ]; } && [ -n "$out" ]; then
+    printf '%s\n' "$out" | LC_ALL=C sed 's/^/    | /'
+  fi
+}
+
+run_unit() {
+  local out rc expr started secs
+  if [ -n "$TIMING" ]; then stamp_read; started="$NOW"; fi
+  tmp_open
+  case "$KIND" in
+    sh) expr='s/^ *(✗|FAIL:) //p'
+        out="$(TMPDIR="$TT" bash "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
+    py) expr='/^(FAIL|ERROR): /p'
+        out="$(TMPDIR="$TT" python3 tools/suite/run_unittest_dir.py "$TARGET" "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
+    node) expr='s/^[[:space:]]*not ok( [0-9]+)?( - )?//p'
+        out="$(TMPDIR="$TT" node --test --test-reporter=tap "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
+  esac
+  emit "$rc" "$out" "$expr"
+  tmp_close
+  if [ -n "$TIMING" ]; then
+    stamp_read
+    secs="?"
+    if [ "$NOW" != "?" ] && [ "$started" != "?" ]; then
+      secs="$(awk -v a="$NOW" -v b="$started" 'BEGIN{printf "%.3f", a-b}' 2>/dev/null)"
+      [ -n "$secs" ] || secs="?"
+    fi
+    timing_line "$secs"$'\t'"$KIND"$'\t'"$FULL"$'\t'"$PEER_N"
+  fi
+}
+
+# 개발자 홈의 Claude Code 설정 폴더(사용자 설정 devbrew.md · 세션 기록)가 테스트 결과에 새지 않게 빈 폴더를 준다.
+mkdir -- "$STATE/$ID.config" || exit 0
+export CLAUDE_CONFIG_DIR="$STATE/$ID.config"
+run_unit > "$STATE/$ID.out" 2> "$STATE/$ID.err"
+: > "$STATE/$ID.done"
+exit 0

@@ -77,8 +77,8 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         repo = self.make_repo({"plugins/p/tests/test_u.py": KEEP_PY})
         rc, out, err = self.run_all(repo)
         self.assertEqual(rc, 1)
-        self.assertEqual(out, FAILED_LEFT % "plugins/p/tests")
-        self.assertIn(DETAIL[:-1] % ("plugins/p/tests", "1개: keep-"), err)
+        self.assertEqual(out, "FAILED plugins/p/tests: test_u.py 임시 파일을 남겼다\n")
+        self.assertIn(DETAIL[:-1] % ("plugins/p/tests/test_u.py", "1개: keep-"), err)
 
     @unittest.skipUnless(NODE, "node 가 없다")
     def test_node_leftover_fails(self):
