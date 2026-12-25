@@ -42,14 +42,17 @@ restore_active_detector() {
     fi
   fi
 }
-# 가짜 `hc` 는 창을 모른다고만 답해, 진짜 `start` 가 만든 전용 임시 폴더가 /tmp 에 남는다 — 실행 기록에서 찾아 지운다
+# 가짜 `hc` 는 창을 모른다고만 답해, 진짜 `start` 가 만든 전용 임시 폴더가 /tmp 에 남는다 — 실행 기록에서 찾되, 기록의 실행
+# 번호로 `start` 가 만들었을 자리와 같은 것만 지운다
 cleanup() {
-  find "$SCRATCH" -name 'run-*.json' -exec python3 -I -c 'import json, shutil, sys
-for path in sys.argv[1:]: shutil.rmtree(json.load(open(path, encoding="utf-8"))["tmp"], ignore_errors=True)' {} +
+  find "$SCRATCH" -name 'run-*.json' -exec python3 -I -c 'import json, os, shutil, sys
+for path in sys.argv[1:]:
+    tmp, run = json.load(open(path, encoding="utf-8")).get("tmp") or "", os.path.basename(path)[4:-5]
+    if run and tmp == os.path.join(os.path.realpath("/tmp"), "devbrew-codex-" + run): shutil.rmtree(tmp, ignore_errors=True)' {} +
   rm -rf "$SCRATCH"
 }
 trap cleanup EXIT
-obs_setup "$SCRATCH"
+obs_setup "$SCRATCH" || { no "가짜 codex 를 준비하지 못했다 — 게이트를 돌리지 않는다"; finish; exit 1; }
 # 창을 띄우는 명령의 자리표 — 있기만 하면 `start` 가 codex 를 부르는 데까지 간다. 띄우기는 거절한다.
 printf '#!/bin/sh\necho "{\\"error\\":{\\"kind\\":\\"not_found\\"}}"; exit 1\n' > "$OBS_MOCKBIN/hc"; chmod +x "$OBS_MOCKBIN/hc"
 # `start` 는 환경 변수를 거의 빼고 codex 를 부른다 — 캡처 자리를 환경이 아니라 옆 파일에서 읽는 자리표를 쓴다.
@@ -98,11 +101,20 @@ plant tools/no-exec-prompt.sh <<<'if codex "$PROMPT"; then :; fi'
 plant tools/no-exec-window.sh <<<'hc run --bg -- codex "$PROMPT"'
 plant tools/no-exec-stdin.sh <<<'codex < p.md'
 plant tools/no-exec.py <<<'run(["codex", "-m", model, prompt])'
+plant tools/no-exec-time.sh <<<'time codex "$P"'
+plant tools/no-exec-xargs.sh <<<'cat list | xargs codex "$P"'
+plant shared/array.sh <<<'"${CODEX[@]}" exec -'
+plant shared/which.py <<<'run([shutil.which("codex"), "exec", "-"])'
+plant shared/attribute.py <<<'run([self.codex, "exec", "-"])'
+plant shared/item.py <<<'run([cfg["codex"], "exec", "-"])'
+plant shared/execvp.py <<<'os.execvp("codex", argv)'
+plant shared/spawn.mjs <<<'spawn("codex", args)'
+plant plugins/x/tilde.md <<<$'글\n~~~bash\ncodex exec - < p.md\n~~~'
 want="$(cd "$P" && find plugins shared tools -type f | LC_ALL=C sort)"
 # 여기부터는 걸리면 안 되는 것이다
 plant plugins/x/tests/run.sh <<<'codex exec -'
 plant plugins/x/README.md <<<$'`codex exec -` 로 부른다.\ncodex exec - 는 설명이다'
-plant shared/quiet.py <<<$'run(["codex", "mcp", "list"])\nrun([codex, "--version"])\nnames = ["codex", "security-reviewer"]\nclose(codex, age)'
+plant shared/quiet.py <<<$'run(["codex", "mcp", "list"])\nrun([codex, "--version"])\nnames = ["codex", "security-reviewer"]\nclose(codex, age)\nrun([which("codex"), "login"])'
 plant tools/quiet.sh <<'QUIET'
 codex --version
 printenv OPENAI_API_KEY | codex login --with-api-key
@@ -167,7 +179,7 @@ run_gate() {   # $1=SKILL, $2=runner basename, $3=capture, $4=gate_path(전제 �
   printf '%s\n%s\n' "$OBS_SENTINEL" "관측 입력" > "$w/input.md"
   mkdir -p "$cap"; printf '%s' "$cap" > "$OBS_MOCKBIN/capture-dir"
   # 버릴 레포에서 돈다 — `start` 가 문서가 사는 레포에 상태 폴더와 복사본을 만든다
-  ( cd "$w" && git init -q && git add input.md && git -c user.name=t -c user.email=t@t commit -qm x
+  ( { cd "$w" && git init -q && git add input.md && git -c user.name=t -c user.email=t@t commit -qm x; } || exit 1
     env "$@" PATH="$gate_path" \
         CLAUDE_PLUGIN_ROOT="$plugin_root" PR="$plugin_root" SD="$plugin_root" \
         AXIS_FILE="$w/input.md" PAYLOAD="$w/input.md" spec_path="$w/input.md" \
