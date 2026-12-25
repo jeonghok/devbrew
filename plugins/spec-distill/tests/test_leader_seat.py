@@ -908,6 +908,18 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         self.g("update-ref", "refs/remotes/origin/conductor/" + ALPHA, old)
         self.assertEqual(LS.confirm_at(str(self.w), rm(ALPHA), SID, self.tip()).end, new)
 
+    def test_confirm_after_the_remote_was_rolled_back_records_the_older_end(self):   # 적힌 끝이 확인한 끝의 이력 밖이면 두지 않는다
+        fa = self.foreign_edit("a")
+        fb = self.foreign_edit("b", {self.team.rules: TEAM_RULE + "\n"})
+        LS.confirm(str(self.w), rm(ALPHA), SID, fb)
+        self.g("push", "-q", "--force", "origin", "%s:refs/heads/conductor/%s" % (fa, ALPHA), repo=self.t / "a")
+        self.g("fetch", "-q", "origin", "+" + SPEC)
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", fa)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(fa, "확인")])
+        self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID), (fa, (LS.NOTHING_TO_CONFIRM,)))
+        self.assertIsNotNone(LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW).commit)
+
     def test_without_origin_the_local_end_is_recorded(self):
         self.g("remote", "remove", "origin")
         tip = self.write({self.team.status: "y\n"}).commit

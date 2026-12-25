@@ -127,8 +127,9 @@ def uploaded_end(root, name: str, tip: str) -> Optional[str]:
 
 def confirm_at(root, roadmap_rel: str, session: str, tip: str) -> Recorded:
     """기계 상태 `확인한 끝` 절의 `확인` 줄을 `tip` 가운데 올라간 끝(`uploaded_end`)으로 둔다 — 올라가지 않은 커밋은 다시 얹으면
-    버려져, 적어 두면 다음 판정이 막힌다. 이미 적힌 끝이 더 앞서 있으면 그대로 둔다. 그 끝 뒤 `tip` 까지의 `씀` 줄은 남기고
-    나머지 줄은 지운다. 올라간 끝을 모르면 절을 건드리지 않는다. 알릴 줄에는 옛 `## 레포 설정` 절을 지웠다는 것도 든다."""
+    버려져, 적어 두면 다음 판정이 막힌다. 이미 적힌 끝이 더 앞서 있고 `tip` 의 이력에 들어 있으면 그대로 둔다 — 들어 있지 않으면
+    (원격이 되돌려진 때) 두지 않는다. 적은 끝 뒤 `tip` 까지의 `씀` 줄은 남기고 나머지 줄은 지운다.
+    올라간 끝을 모르면 절을 건드리지 않는다. 알릴 줄에는 옛 `## 레포 설정` 절을 지웠다는 것도 든다."""
     end = uploaded_end(root, CB.team_of(root, roadmap_rel).name, tip)
     if end is None:
         return Recorded(None, (END_UNKNOWN,))
@@ -137,7 +138,8 @@ def confirm_at(root, roadmap_rel: str, session: str, tip: str) -> Recorded:
     data = cs.load(path, roadmap_rel)
     mark = {"끝": end, "까닭": cs.TRUST_WHY[0], "때": CB.stamp(), "세션": session}
     for row in data[cs.TRUST]:
-        if row["까닭"] == cs.TRUST_WHY[0] and row["끝"] != end and _holds(root, end, row["끝"]):
+        if (row["까닭"] == cs.TRUST_WHY[0] and row["끝"] != end
+                and _holds(root, end, row["끝"]) and _holds(root, row["끝"], tip)):
             mark = row
     rc, out, _e = CB.git(root, "rev-list", "%s..%s" % (mark["끝"], tip))
     after = set(out.split()) if rc == 0 else None   # 세지 못하면 `씀` 줄을 지우지 않는다
