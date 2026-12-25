@@ -128,6 +128,7 @@ def codex_args(run: Run, denied: list, profile: str) -> list:
     trusted = dict.fromkeys([run.copy, os.path.realpath(run.copy)])
     config = [
         "check_for_update_on_startup=false",
+        "notice.hide_rate_limit_model_nudge=true",   # 한도에 가까우면 뜨는 모델 바꾸기 선택 화면. 거기에 `hc send` 로 말을 걸면 골라질 수 있다
         "projects={%s}" % ",".join('%s={trust_level="trusted"}' % _toml(p) for p in trusted),
         "project_doc_max_bytes=0",
         'permissions.%s.extends="%s"' % (run.permission, ":read-only" if run.read_only else ":workspace"),
