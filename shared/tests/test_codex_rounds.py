@@ -1,7 +1,7 @@
 """spec-review · reviewing-brief · artifact-critique 의 codex 펜스를 뽑아 진짜 `codex_review.py` 로 돌린다. 가짜는 `codex` 와 `hc` 둘이다.
 
 지키는 것: 앞 라운드의 답이 이번 라운드의 것으로 나오지 않는다 · 세션이 일하는 폴더의 비밀 파일도 막힌다 · 건너뛴 라운드와 꺼진 라운드에는 아무것도 뜨지 않는다 ·
-복사본은 문서가 사는 작업 폴더에서 뜨고 거기서 지워진다 · 다른 세션이 리뷰 중인 문서의 창은 닫지 않는다 ·
+복사본은 문서가 사는 작업 폴더에서 뜨고 거기서 지워진다 · 다른 세션이 리뷰 중인 문서에서는 띄우지도 답을 받지도 않고, 다른 세션이 띄운 창은 닫지 않는다 ·
 원장을 치울 때도, 문서의 폴더가 지워졌을 때도 열린 창이 남지 않는다 · 첫 글이 가리키는 문서는 codex 가 읽을 수 있는 자리에 있고, 그런 자리가 없으면 띄우지 않는다.
 """
 # guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/quality-gates/skills/artifact-critique/SKILL.md
@@ -173,17 +173,49 @@ class Rounds(Fences):
         copy = Path(self.states()[-1]["copy"])
         self.assertEqual(copy.parent, other / ".claude/worktrees")
         self.assertTrue((copy / 'docs/새 "문서.md').is_file())   # 커밋하지 않은 문서도 담긴다
-        marker = ["--dir", str(self.state_dir), "--session"]
-        self.tool("ledger_marker.py", "acquire", *marker, "other-session")
-        self.assertEqual((self.close_now(), copy.exists()), ([], True))
-        self.tool("ledger_marker.py", "takeover", *marker, SESSION)
         self.assertEqual(self.close_now(), ["CLOSED"], self.err)
         self.assertEqual((copy.exists(), list(self.hc_dir.glob("*.window"))), (False, []))
+
+    def test_a_document_another_session_reviews_is_left_alone(self):
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        self.finish_turn("앞 세션의 지적")
+        self.put(self.out, self.STALE)
+        marker = ("--dir", str(self.state_dir), "--session")
+        self.tool("ledger_marker.py", "acquire", *marker, "other-session")
+        for fence in (self.start_round, lambda: self.fence("codex-wait")):
+            self.assertEqual(fence(), ["FAILED", "other_session"], self.err)
+        self.assertEqual((len(self.states()), len(self.hc_calls("run")), self.out.read_text(encoding="utf-8")), (1, 1, self.STALE))
+        self.tool("ledger_marker.py", "takeover", *marker, SESSION)
+        self.assertEqual(self.fence("codex-wait")[0], "DONE", self.err)
+
+    def test_only_the_windows_of_this_session_are_closed(self):
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        theirs, windows = self.states()[-1], lambda: len(list(self.hc_dir.glob("*.window")))
+        self.close_now(DEVBREW_SPEC_DISTILL_SESSION_ID="other-session")   # 표지가 없어도 남의 창은 남긴다
+        self.assertEqual((windows(), Path(theirs["copy"]).exists()), (1, True))
+        self.assertIn(theirs["window"], self.err)
+        self.tool("ledger_marker.py", "acquire", "--dir", str(self.state_dir), "--session", "other-session")
+        self.assertEqual(self.close_now(), ["CLOSED"], self.err)   # 표지가 넘어갔어도 자기 창은 닫는다
+        self.assertEqual((windows(), Path(theirs["copy"]).exists()), (0, False))
 
     def close_now(self, **more):
         brief = self.skill == BRIEF
         subs = [("--run-dir", "--now --run-dir")] + [("<Step A.5 의 PAYLOAD 절대경로>", str(self.doc))] * brief
         return self.fence("codex-close", *subs, path=FINISHING if brief else None, **more)
+
+    def test_the_first_message_names_a_file_codex_can_read(self):
+        if self.skill == BRIEF:
+            self.skipTest("codex 가 읽는 것은 번들이다")
+        for name, told in (("docs/a.md", None), ("docs/.Codex/a.md", str(self.repo / "docs/.Codex/a.md"))):
+            with self.subTest(name):
+                self.use(self.put(self.repo / name, "# 글\n"))
+                self.assertEqual(self.start_round()[0], "STARTED", self.err)
+                first = (self.run_dir / "prompt.md").read_text(encoding="utf-8").splitlines()[0].partition(": ")[2]
+                self.assertEqual(first, told or name + " (이 폴더 기준)")
+        before = len(self.hc_calls("run"))
+        self.use(self.put(self.repo / "docs/.env.d/x.md", "# 글\n"))
+        self.assertEqual(self.start_round(), ["FAILED", "doc_not_readable"], self.err)
+        self.assertEqual(len(self.hc_calls("run")), before)
 
     def test_a_window_is_closed_after_the_folder_of_the_document_is_gone(self):
         git = ["git", "-C", str(self.repo), "worktree"]
@@ -322,6 +354,23 @@ class Critique(Fences):
                 doc = self.put(self.repo / name, "x") if name and reason != "doc_missing" else self.repo / name if name else ""
                 self.assertEqual(self.start_round(1, 9, doc), ["FAILED", reason])
         self.assertEqual(len(self.hc_calls("run")), before)
+
+    def test_the_first_message_goes_nowhere_else(self):
+        self.begin(1)
+        mine = self.put(self.top / "내 글.md", "남의 글\n")
+        planted = self.run_dir / "prompt-t1-r1.md"
+        planted.parent.mkdir(parents=True, exist_ok=True)
+        planted.symlink_to(mine)
+        self.start_round(1, 1)
+        self.assertEqual(mine.read_text(encoding="utf-8"), "남의 글\n")
+        before = len(self.hc_calls("run"))
+        (self.run_dir / "prompt-t1-r2.md").mkdir()   # 쓸 수 없는 자리
+        self.assertEqual(self.start_round(1, 2)[0], "FAILED", self.err)
+        self.assertEqual(len(self.hc_calls("run")), before)
+        left = self.run_dir / "findings-t9-r9.yaml"
+        left.symlink_to(mine)
+        self.begin(1)
+        self.assertEqual((left.is_symlink(), planted.exists(), mine.exists()), (False, False, True))
 
 
 if __name__ == "__main__":

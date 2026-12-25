@@ -726,6 +726,20 @@ class Start(StartBase):
         with mock.patch.dict(os.environ, {"GIT_DIR": str(self.repo / ".git"), "GIT_WORK_TREE": str(self.home)}):
             self.assertEqual(self.cr.project_roots(self.home), [self.home, self.repo])   # 폴더만으로는 레포가 아니어도 된다
 
+    def test_inherited_git_variables_do_not_open_the_secrets_of_the_sessions_folder(self):
+        # 문서의 레포를 가리키는 변수가 켜져 있으면 git 은 레포 밖의 폴더도 그 레포라고 한다
+        plain, other = self.top / "레포가 아닌 폴더", self.top / "다른 레포"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        for folder in (plain, other / "sub"):
+            secret = self.put((other if folder.parent == other else folder) / ".env")
+            folder.mkdir(exist_ok=True)
+            for given in ({}, {"GIT_DIR": str(self.repo / ".git"), "GIT_WORK_TREE": str(self.repo)}):
+                with self.subTest(folder.name, given=bool(given)), mock.patch.dict(os.environ, given):
+                    r = self.start("--session-dir", str(folder))
+                    self.assertEqual(r.code, 0, r.err)
+                    rule = next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word)
+                    self.assertIn(str(secret), rule)
+
     def test_inherited_git_variables_do_not_touch_the_users_repo(self):
         # dotfiles 레포를 쓰는 셸이나 git 의 `!` 별칭 · 훅에서 부르면 이 변수들이 켜져 있다
         store = self.repo / ".git"
@@ -1911,6 +1925,21 @@ class Close(Turns):
             self.assertIn(str(self.run_dir), self.assert_closed().err)   # 경로를 잘못 준 것일 수 있어 알린다
         self.assertEqual(len(self.hc_calls()), done)
         self.assertFalse(self.run_dir.exists())
+
+    def test_only_the_runs_of_the_named_session_are_closed(self):
+        # 문서 리뷰의 실행 폴더는 문서마다 하나라, 두 세션의 실행이 함께 있을 수 있다
+        mine, theirs = self.first, "sess-5678"
+        path = next(self.run_dir.glob("run-*.json"))
+        text = path.read_text(encoding="utf-8")
+        for extra in ((), ("--now",)):
+            with self.subTest(extra=extra):
+                r = self.assert_closed("--session", theirs, *extra)
+                self.assertIn(mine["window"], r.err)
+                self.assertEqual((path.read_text(encoding="utf-8"), self.hc_calls("kill")), (text, []))   # 버린 실행이라고 적지도 않는다
+        r = self.call("close", "--session", "", "--now")
+        self.assertEqual((r.last, path.read_text(encoding="utf-8")), ("codex-review: FAILED bad_session", text))
+        self.assert_closed("--session", mine["session_id"], "--now")
+        self.assertEqual((self.left(), self.state()["closed"]), ([], True))
 
     def test_a_window_that_does_not_end_keeps_the_copy(self):
         kept = self.left()

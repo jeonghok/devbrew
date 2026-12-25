@@ -241,18 +241,22 @@ def git_variables() -> list:
     return os.fsdecode(done[1]).split()
 
 
-def project_roots(project: Path) -> list:
-    """비밀 파일을 찾을 폴더 — 세션이 도는 작업 폴더와 본 checkout."""
+def _without_git_variables() -> dict:
+    names = git_variables()
+    return {k: v for k, v in os.environ.items() if k not in names}
+
+
+def project_roots(project: Path, env: dict = None) -> list:
+    """비밀 파일을 찾을 폴더 — `project` 의 작업 폴더와 본 checkout. `env` 를 주지 않으면 지금 환경의 git 변수를 따른다."""
     found = []
     for ask, head in ((["rev-parse", "--show-toplevel"], ""), (["worktree", "list", "--porcelain"], "worktree ")):
-        done = _run(["git", "-C", str(project)] + ask, str(project), dict(os.environ))
+        done = _run(["git", "-C", str(project)] + ask, str(project), env or dict(os.environ))
         first = os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else ""
         if not first.startswith(head) or not os.path.isdir(first[len(head):]):
             raise Stop("roots_unknown", "%r — git: %s" % (str(project), _how(done)))
         found.append(Path(first[len(head):]))
     # GIT_DIR 만 켜져 있으면 git 은 지금 폴더를 맨 위라고 한다. 폴더로만 찾은 맨 위도 본다 — 폴더로는 레포가 아닐 수도 있다
-    names = git_variables()
-    done = _run(["git", "-C", str(project), "rev-parse", "--show-toplevel"], str(project), {k: v for k, v in os.environ.items() if k not in names})
+    done = _run(["git", "-C", str(project), "rev-parse", "--show-toplevel"], str(project), _without_git_variables())
     if done and done[0] == 0:
         found.append(Path(os.fsdecode(done[1]).split("\n")[0]))
     return list(dict.fromkeys(found))
@@ -260,10 +264,11 @@ def project_roots(project: Path) -> list:
 
 def session_roots(folder: Path, home: Path) -> tuple:
     """`start` 를 다른 폴더에서 부른 세션이 원래 일하던 폴더 쪽에서, 비밀 파일을 찾을 (안까지 볼 폴더들, 바로 안만 볼 폴더들)."""
+    env = _without_git_variables()   # 남은 GIT_DIR 은 `start` 를 부른 레포를 가리킬 수 있다. 그러면 git 은 이 폴더를 그 레포로 안다
     try:
-        return project_roots(folder), []
+        return project_roots(folder, env), []
     except Stop:   # 레포가 아니라고 git 이 말했을 때만 넘어간다. 다른 실패에서 넘어가면 본 checkout 의 비밀 파일이 열린다
-        done = _run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], str(folder), {**os.environ, "LC_ALL": "C"})
+        done = _run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], str(folder), {**env, "LC_ALL": "C"})
         # 괄호까지 본다 — 깨진 worktree 도 「not a git repository: <경로>」 라고 한다
         if not done or done[0] == 0 or b"not a git repository (or any " not in done[2]:
             raise
@@ -813,9 +818,9 @@ def _not_of_this_repo(run: Run) -> str:
     return "" if run.copy.rpartition("/.claude/worktrees/")[0] == here else "복사본은 이 레포 밖에 있다고 적혀 있고, 만든 레포에서 불러야 지워진다"
 
 
-def _close_all(run_dir: Path, now: bool) -> bool:
+def _close_all(run_dir: Path, now: bool, session: str = "") -> bool:
     """이 폴더의 열린 실행을 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓 — 다시 부르면 이어서 닫는다.
-    하나가 깨졌거나 닫히지 않아도 나머지는 닫고, 더 기다릴 것이 없을 때 첫 문제를 올린다.
+    하나가 깨졌거나 닫히지 않아도 나머지는 닫고, 더 기다릴 것이 없을 때 첫 문제를 올린다. `session` 을 주면 그 세션이 띄운 것만 닫는다.
     표준 출력에는 확인한 창 이름과 우리 글만 싣는다 — 세션 폴더를 지우는 두 스크립트가 그대로 옮긴다."""
     limit, problem, running, failed, stopped = time.monotonic() + WAIT_LIMIT, None, [], [], False
     try:
@@ -823,7 +828,9 @@ def _close_all(run_dir: Path, now: bool) -> bool:
             run = None
             try:
                 run = _load_run(path)
-                if close_run(run, now, limit) == "pending":
+                if session not in ("", run.session_id):
+                    say("다른 세션이 띄운 창이라 닫지 않았다: " + run.window)
+                elif close_run(run, now, limit) == "pending":
                     running.append(run.window)
             except (Stop, OSError) as exc:
                 if run:
@@ -849,11 +856,13 @@ def _close_all(run_dir: Path, now: bool) -> bool:
     return True
 
 
-def _give_up(run_dir: Path) -> None:
+def _give_up(run_dir: Path, session: str = "") -> None:
     """열린 실행마다 답을 더 받지 않는다고 적는다. 닫기 전에 모두 적는다 — 닫지 못하거나 닫다가 죽어도 `wait` 가 그 답을 이번 것으로 내지 않는다."""
     for path in _open_states(run_dir):
         try:
             run = _load_run(path)
+            if session not in ("", run.session_id):
+                continue
             run.replaced = True
             try:
                 _save(run)
@@ -1357,9 +1366,11 @@ def close(args) -> int:
                 raise Stop("still_open", "닫지 않은 실행이 있다: %r" % str(run_dir))
             print("codex-review: CLOSED")
             return 0
+        if args.session == "":   # 셸 변수가 비었다. 모두 닫으라는 뜻으로 읽지 않는다
+            raise Stop("bad_session", "--session 이 비어 있다")
         if args.now:   # 답을 받을 곳이 없다는 뜻이다
-            _give_up(run_dir)
-        if _close_all(run_dir, args.now):
+            _give_up(run_dir, args.session or "")
+        if _close_all(run_dir, args.now, args.session or ""):
             print("codex-review: CLOSED")
             return 0
     except Exception as exc:
@@ -1421,6 +1432,7 @@ def main(argv=None) -> int:
     how = closing.add_mutually_exclusive_group()
     how.add_argument("--now", action="store_true")
     how.add_argument("--check", action="store_true")   # 닫지 않고, 모두 이미 닫혔는지만 본다
+    closing.add_argument("--session")   # 이 세션이 띄운 실행만 닫는다. 없으면 모두 닫는다
     closing.set_defaults(call=close)
     args = parser.parse_args(argv)
     return args.call(args)

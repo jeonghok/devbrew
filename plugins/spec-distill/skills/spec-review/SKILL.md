@@ -355,6 +355,8 @@ CODEX_YAML="$STATE_DIR/docreview-codex.yaml"
 if [ -z "${spec_path:-}" ] || [ -z "$harness_sid" ] || [ -z "$STATE_DIR" ]; then
   echo "[spec-distill] codex 게이트 입력 부재 — spec_path='${spec_path:-}' 세션='$harness_sid' STATE_DIR='$STATE_DIR'. spec_path 의 경로 대입 줄을 이 펜스 앞에 붙여 같은 Bash 호출로 돌린다." >&2
   echo "codex-review: FAILED gate_inputs_missing"
+elif case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) ;; *) false ;; esac; then
+  echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 를 띄우지 않았다" >&2; echo "codex-review: FAILED other_session"
 elif [ -L "$RD" ] || ! mkdir -p "$RD" 2>/dev/null; then
   echo "[spec-distill] codex 의 실행 폴더가 링크이거나 만들 수 없다: $RD" >&2; echo "codex-review: FAILED run_dir_unusable"
 else
@@ -362,9 +364,13 @@ else
   DOC_DIR="$(dirname "$spec_path")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"   # 복사본은 문서가 사는 레포에서 뜬다
   COMMIT="$(cd "$TOP" && bash "$SD/scripts/seal-worktree.sh" seal "$harness_sid")" || COMMIT=""
   REL="$(git -C "$DOC_DIR" rev-parse --show-prefix 2>/dev/null || true)$(basename "$spec_path")"; DOC="$spec_path"
-  case "/$REL" in */.agents/*|*/.codex/*) ;; *)   # 복사본에 없는 폴더의 문서는 원래 절대 경로로 준다
-    if [ -n "$COMMIT" ] && git -C "$TOP" cat-file -e "$COMMIT:$REL" 2>/dev/null; then DOC="$REL (이 폴더 기준)"; fi ;;
+  case "/$(printf '%s' "$REL" | tr '[:upper:]' '[:lower:]')/" in
+    */.agents/*|*/.codex/*) AT="" ;;   # 복사본에서 빠진다
+    */.env/*|*/.env.*) AT=HEAD ;;      # 커밋한 것만 복사본에 있다
+    *) AT="$COMMIT" ;;
   esac
+  if [ -n "$AT" ] && git -C "$TOP" cat-file -e "$AT:$REL" 2>/dev/null; then DOC="$REL (이 폴더 기준)"
+  elif [ "$AT" = HEAD ]; then echo "[spec-distill] '$REL' 은 커밋하지 않은 .env 파일이라 복사본에 없고, 원본은 codex 가 읽지 못하게 막는다" >&2; echo "codex-review: FAILED doc_not_readable"; exit 1; fi
   FIRST_MSG="$RD/prompt.md"
   { printf '리뷰할 설계문서: %s\n\n' "$DOC"; cat <<'DEVBREW_CODEX_PROMPT_EOF'
 <첫 글의 나머지>
@@ -376,7 +382,7 @@ fi
 ```
 <!-- codex-gate:end -->
 
-기다리기 — `STARTED` 면 배경으로 돌리고, `FAILED` 로 끝나지 않았으면 5단계 바로 앞에서 한 번 더 돌린다:
+기다리기 — `STARTED` 면 배경으로 돌린다. 이번 라운드가 `STARTED` 였고 `FAILED` 로 끝나지 않았으면 5단계 바로 앞에서 한 번 더 돌린다:
 
 <!-- codex-wait:begin -->
 ```bash
@@ -386,6 +392,7 @@ ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${spec_path:
 STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${spec_path:-}" || true)}"
 [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
 [ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — spec_path='${spec_path:-}'" >&2; exit 1; }
+case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 의 답을 받지 않았다" >&2; echo "codex-review: FAILED other_session"; exit 1 ;; esac
 DOC_DIR="$(dirname "$spec_path")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
 if ! python3 "$SD/scripts/docreview_route.py" this-round --state-dir "$STATE_DIR" --file "$STATE_DIR/codex/prompt.md"; then
   echo "[spec-distill] 이번 라운드에 codex 를 띄운 흔적을 확인하지 못했다(위 사유) — 앞 라운드의 답을 받지 않도록 기다리지 않았다. 띄우기 펜스를 아직 돌리지 않았으면 돌리고, 돌렸는데 실패했으면 그 사유로 codex 없이 잇는다" >&2
@@ -766,8 +773,7 @@ STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for
 [ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — spec_path='${spec_path:-}'" >&2; exit 1; }
 [ -d "$(dirname "$spec_path")" ] || [ -d "$STATE_DIR/codex" ] || { echo "[spec-distill] 문서의 폴더가 지워졌고 codex 의 실행 폴더도 찾지 못했다 — 이 리뷰의 창(codex-review-…)이 남아 있을 수 있다. 문서가 살던 레포에서 다시 돌린다" >&2; exit 1; }
 TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
-case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 창을 닫지 않는다 — 이 리뷰의 창은 그 세션의 start 가 닫는다. 이 펜스는 다시 돌리지 않는다"; exit 0 ;; esac
-( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" close --run-dir "$STATE_DIR/codex" ) || echo "codex rc=$?"
+( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" close --run-dir "$STATE_DIR/codex" --session "$harness_sid" ) || echo "codex rc=$?"
 ```
 <!-- codex-close:end -->
 

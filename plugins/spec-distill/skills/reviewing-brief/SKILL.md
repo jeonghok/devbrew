@@ -397,6 +397,8 @@ CODEX_YAML="$STATE_DIR/docreview-codex.yaml"
 if [ -z "${PAYLOAD:-}" ] || [ -z "$harness_sid" ] || [ -z "$STATE_DIR" ] || [ ! -s "${BUNDLE:-}" ]; then
   echo "[spec-distill] codex 게이트 입력 부재 — PAYLOAD='${PAYLOAD:-}' 세션='$harness_sid' STATE_DIR='$STATE_DIR' BUNDLE='${BUNDLE:-}'. PAYLOAD 에 Skill 인자 1(payload 경로)을 대입해 같은 Bash 호출로 돌리고, 「## 번들」 이 이번 라운드 번들을 조립했는지 본다." >&2
   echo "codex-review: FAILED gate_inputs_missing"
+elif case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) ;; *) false ;; esac; then
+  echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 를 띄우지 않았다" >&2; echo "codex-review: FAILED other_session"
 elif [ -L "$RD" ] || ! mkdir -p "$RD" 2>/dev/null; then
   echo "[spec-distill] codex 의 실행 폴더가 링크이거나 만들 수 없다: $RD" >&2; echo "codex-review: FAILED run_dir_unusable"
 else
@@ -417,7 +419,7 @@ fi
 ```
 <!-- codex-gate:end -->
 
-기다리기 — `STARTED` 면 배경으로 돌리고, `FAILED` 로 끝나지 않았으면 5단계 바로 앞에서 한 번 더 돌린다:
+기다리기 — `STARTED` 면 배경으로 돌린다. 이번 라운드가 `STARTED` 였고 `FAILED` 로 끝나지 않았으면 5단계 바로 앞에서 한 번 더 돌린다:
 
 <!-- codex-wait:begin -->
 ```bash
@@ -428,6 +430,7 @@ ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${PAYLOAD:-}
 STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
 [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
 [ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD='${PAYLOAD:-}'" >&2; exit 1; }
+case "$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" in *"다른 세션"*) echo "[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 codex 의 답을 받지 않았다" >&2; echo "codex-review: FAILED other_session"; exit 1 ;; esac
 DOC_DIR="$(dirname "$PAYLOAD")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
 if ! python3 "$SD/scripts/docreview_route.py" this-round --state-dir "$STATE_DIR" --file "$STATE_DIR/codex/prompt.md"; then
   echo "[spec-distill] 이번 라운드에 codex 를 띄운 흔적을 확인하지 못했다(위 사유) — 앞 라운드의 답을 받지 않도록 기다리지 않았다. 띄우기 펜스를 아직 돌리지 않았으면 돌리고, 돌렸는데 실패했으면 그 사유로 codex 없이 잇는다" >&2
@@ -440,7 +443,7 @@ fi
 다음 라운드의 띄우기가 앞 라운드의 답을 원문 파일에 더 쌓았다고 알리면 그 파일을 읽고, 지적이 있으면 재비판을 거치지 않았다고 밝혀 따로 보인다.
 
 마지막 창은 Step B 의 답을 받은 뒤 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/finishing.md` 의 「codex 창 닫기」 펜스가 닫는다. Step B 로
-돌아가지 않고 멈추면 여기서 그 펜스를 돈다 — 게이트의 답을 받고 멈춘 것이면 그대로, 게이트에 닿지 못했으면 `close` 에 `--now` 를 붙인다.
+돌아가지 않고 멈추면 여기서 그 펜스를 돈다 — 게이트의 답을 받고 멈춘 것이면 그대로, 답 없이 멈춘 것이면 `close` 에 `--now` 를 붙인다.
 
 **웹 — 프로필의 `web` 은 Claude 쪽에만 걸린다.** Claude 쪽은 탐지 리뷰어다. 프로필이 웹을
 허용하면 `## dispatch 블록 둘` 의 선택 펜스가 웹 도구(`WebSearch`·`WebFetch`)를 가진 `spec-distill:doc-critic-web`
