@@ -138,7 +138,9 @@ class TestPreMergeOut(unittest.TestCase):
         # AC6 — 쓰기도 지우기도 실패하면 오류 줄에 앞 실행의 목록 이야기가 붙는다 · rc · stdout 그대로.
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        old = Path(tmp.name) / "pre.yaml"
+        # 두 실패의 예외 이름이 갈리게 긴 이름을 쓴다 — 옛 파일 이름은 한도 안이고 임시 파일 이름은
+        # 한도를 넘어, 쓰기는 OSError(이름이 너무 김) · 지우기는 PermissionError 가 된다.
+        old = Path(tmp.name) / ("p" * (os.pathconf(tmp.name, "PC_NAME_MAX") - 5))
         old.write_text("findings: [옛 실행]\n", encoding="utf-8")
         os.chmod(tmp.name, 0o500)
         self.addCleanup(os.chmod, tmp.name, 0o700)   # 거꾸로 돈다 — 폴더를 지우기 앞에서 푼다
@@ -150,7 +152,9 @@ class TestPreMergeOut(unittest.TestCase):
         self.assertEqual(len(lines), 1, err2)
         self.assertTrue(lines[0].startswith("[synthesize_findings] 합치기 전 목록을 쓰지 못했다 — "), err2)
         self.assertIn("앞 실행의 목록", lines[0])
-        self.assertIn("PermissionError", lines[0].split("앞 실행의 목록", 1)[1])
+        write_part, unlink_part = lines[0].split("앞 실행의 목록", 1)
+        self.assertIn("— OSError", write_part)
+        self.assertIn("PermissionError", unlink_part)
         self.assertEqual(old.read_text(encoding="utf-8"), "findings: [옛 실행]\n")
 
     def test_tmp_not_following_symlink(self):
