@@ -322,7 +322,7 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 | 주석 · 약속 문서 사실 맞추기 — 다른 레포 안에 둔 worktree 의 `disown --repo` 조건 · 「빈 출력과 rc 0 으로 없음을 내지 않는다」 의 범위 · 지금 레포를 함께 보는 조건 · `_repos_under` 의 뿌리 폴더 없음 갈래 · 오류 난 레포의 `path` · `_dirty_cell` 의 「(리뷰 재현)」 · `disown` docstring 나누기 · 전체 목록 시간(7–9초) | qg 제안(막지 않음). 사용자가 2026-12-10 에 미루기로 정했다. 온 곳: `docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md` | #513 |
 | 락의 틈 — 줄 중간 `model:` 키 · 변수로 준 `subagent_type` · 거리 락(25 · 30) · 구성상 늘 참인 양성 대조(`test_model_routing_docs.py` 의 ConductorModelSection 둘 포함) · 옛 키 부재 검사의 범위 · 링크를 건너뛰는 단일 정의 락 · 옛 낱말 이중 계수 | 지금 글에는 이 틈으로 빠져나간 자리가 없다. 온 곳: `docs/superpowers/specs/2026-12-06-model-routing-design.md` | #513 |
 | 사용자 설정 파일을 열 수 없을 때(자리에 폴더 · 권한 없음)의 갈래와 단독 실행 셸 테스트의 `CLAUDE_CONFIG_DIR` 고정이 테스트에 없다 | 지금 동작은 맞다 — 뒤에 갈래를 좁히거나 테스트를 따로 돌릴 때 드러난다. 온 곳: `docs/superpowers/specs/2026-12-06-model-routing-design.md` | #513 |
-| 하나짜리 길을 실제 세션과 실제 GitHub 에서 끝까지 걸어 보기(AC3 · AC4 · AC5 · AC17 · AC19) | 스크립트와 펜스는 임시 저장소와 가짜 `gh` 로만 이어 돌렸다. 모델이 글을 따르는지는 머지 뒤 새 판을 설치한 세션에서 볼 수 있다 | 새 에픽 |
+| 하나짜리 길을 실제 세션과 실제 GitHub 에서 끝까지 걸어 보기(AC3 · AC4 · AC5 · AC17 · AC19) | 스크립트와 펜스는 임시 저장소와 가짜 `gh` 로만 이어 돌렸다. 모델이 글을 따르는지는 머지 뒤 새 판을 설치한 세션에서 볼 수 있다 | E2 |
 | `finish-check` 는 에픽 브랜치에서 머리말이 깨진 채 머지되어 기본 브랜치에서 한 번도 설계문서로 읽힌 적이 없는 문서를 찾지 못한다. 다른 설계문서가 있으면 그 문서의 미룬 항목이 빠진 채 `DONE` 이 날 수 있다 | 드물고, 막으려면 검사가 더 복잡해진다. `deferrals.md` 의 한계에 적었다 | 버림 |
 | 사라진 설계문서의 자리에 같은 이름의 폴더가 있으면 `finish-check` 의 사유가 틀린 곳을 가리킨다 | 억지로 만들어야 생기고, 종료 코드 3 은 맞다 | 버림 |
 
