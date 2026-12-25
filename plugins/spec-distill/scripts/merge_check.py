@@ -33,6 +33,9 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 실패 출력: 작업 폴더는 대조가 끝나면 지워져 실패한 테스트의 출력도 함께 사라진다. 그래서 실패가 있던 쪽의 출력 전체를
 `merge-check/failed-output/<실행 이름>-<merged|base>.txt` 에 남기고, 그 경로를 `판정:` 줄 바로 위에 알린다. 최근 대조
 5번 몫만 둔다. 작업 폴더 정리와 orphans 정리가 지우지 않는 자리다. 남기지 못해도 판정은 그대로다.
+
+알림: 테스트 명령(test_command)이 낸 줄 가운데 `알림: ` 으로 시작하는 줄을 `- 알림(<사본>): <글>` 로 `판정:` 줄 위에 옮긴다.
+알림이 있으면 통과한 쪽의 출력도 같은 자리에 남긴다. 판정과 종료 코드에는 쓰지 않는다.
 """
 from __future__ import annotations
 
@@ -374,15 +377,15 @@ def drop_tmps(tmps: dict) -> None:
 
 # ── 실패 출력 ────────────────────────────────────────────────────────────────
 
-def keep_output(work: Path, side: str, text: str):
-    """실패가 있던 쪽의 출력을 작업 폴더 밖(`<merge-check>/failed-output/<실행 이름>-<쪽>.txt`)에 남기고 경로를 돌려준다.
+def keep_output(work: Path, side: str, text: str, what: str = "실패 출력"):
+    """실패나 알림이 있던 쪽의 출력을 작업 폴더 밖(`<merge-check>/failed-output/<실행 이름>-<쪽>.txt`)에 남기고 경로를 돌려준다.
     쓰지 못하면 알리고 None — 판정은 그대로다."""
     path = work.parent / FAILED_OUTPUT_DIR / ("%s-%s.txt" % (work.name, side))
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     except OSError as exc:
-        print("[spec-distill] 실패 출력을 남기지 못했다(%s) — 판정은 그대로다" % type(exc).__name__)
+        print("[spec-distill] %s을 남기지 못했다(%s) — 판정은 그대로다" % (what, type(exc).__name__))
         return None
     return path
 
@@ -436,7 +439,7 @@ def compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmp
     돌렸는지(`base_run`)를 예외에 싣는다 — 머리 줄의 꼬리가 그것을 쓴다."""
     sources = sources or {}
     res = {"new": [], "fixed": [], "both": [], "unit_only": [], "fixed_unmeasured": None, "base_run": "skipped",
-           "outputs": [],
+           "outputs": [], "alarms": [],
            "notes": ["무엇을 돌렸나: test_command(`%s`)%s" % (cmd, sources.get("test_command", ""))]}
     if pattern:
         res["notes"].append("실패 이름 정규식: test_failure_pattern(`%s`)%s" % (pattern, sources.get("test_failure_pattern", "")))
@@ -451,10 +454,21 @@ def compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmp
         raise
 
 
-def _keep_into(res: dict, work: Path, side: str, text: str) -> None:
-    path = keep_output(work, side, text)
+def _keep_into(res: dict, work: Path, side: str, text: str, what: str = "실패 출력") -> None:
+    path = keep_output(work, side, text, what)
     if path is not None:
-        res["outputs"].append((side, path))
+        res["outputs"].append((side, path, what))
+
+
+ALARM = "알림: "   # 테스트 명령이 판정과 따로 사람에게 전하는 줄의 머리
+
+
+def _keep_side(res: dict, work: Path, side: str, text: str, failed: bool) -> None:
+    """그 쪽 출력의 알림 줄을 모으고, 실패나 알림이 있으면 출력을 남긴다."""
+    alarms = [ln[len(ALARM):] for ln in text.split("\n") if ln.startswith(ALARM)]
+    res["alarms"] += [(side, a) for a in alarms]
+    if failed or alarms:
+        _keep_into(res, work, side, text, "실패 출력" if failed else "테스트 출력")
 
 
 def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmps: dict, res: dict) -> dict:
@@ -462,8 +476,7 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
     if m_rc == 127:
         raise Stop(3, "테스트 명령을 실행하지 못했다(rc 127): %s" % cmd)
     m_names, shape = side_names(m_out, merged, tmps["merged"], pattern)
-    if m_rc != 0 or m_names:
-        _keep_into(res, work, "merged", m_out)
+    _keep_side(res, work, "merged", m_out, bool(m_rc != 0 or m_names))
     if m_rc == 0 and not m_names:
         res["notes"].append("기준 사본은 돌리지 않았다 — 합친 사본이 종료 코드 0 이고 실패 이름이 없다")
         res["fixed_unmeasured"] = "기준 사본을 돌지 않았다"
@@ -483,8 +496,7 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
     if b_rc == 127:
         raise Stop(3, "테스트 명령을 실행하지 못했다(rc 127): %s" % cmd)
     b_names, _s = side_names(b_out, base, tmps["base"], pattern)
-    if b_rc != 0 or b_names:
-        _keep_into(res, work, "base", b_out)
+    _keep_side(res, work, "base", b_out, bool(b_rc != 0 or b_names))
     named = (b_rc == 0 or b_names) and (m_rc == 0 or m_names)
     if named:
         res["new"] = sorted(m_names - b_names)
@@ -598,7 +610,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                           % (count, repo_defaults.SETTINGS_FILE))
         raise Stop(7, "스위트 대조 없음 — 이 레포에서 테스트를 찾지 못했다. 통합 리뷰만 한다")
     res = {"new": [], "fixed": [], "both": [], "unit_only": [],
-           "outputs": [], "names": {},
+           "outputs": [], "alarms": [], "names": {},
            "notes": ["무엇을 돌렸나: 탐지한 러너 %s" % " · ".join(sorted({r for _u, r, _g in rows}))]}
     files = [u for u, _r, g in rows if g == "file"]
     if count is not None and len(files) < count and not any(g == "bulk" for _u, _r, g in rows):
@@ -728,8 +740,10 @@ def report(res: dict, before_verdict=None) -> int:
         print("- %s %d개%s" % (label, len(res[key]), (": " + " · ".join(res[key])) if res[key] else ""))
     if res["unit_only"]:
         print("- 이름 대조 불가 — 단위 수준만 %d개: %s" % (len(res["unit_only"]), " · ".join(res["unit_only"])))
-    for side, path in res.get("outputs", []):
-        print("- 실패 출력 — %s: %s" % (SIDE_LABELS[side], path))
+    for side, path, what in res["outputs"]:
+        print("- %s — %s: %s" % (what, SIDE_LABELS[side], path))
+    for side, text in res["alarms"]:
+        print("- 알림(%s): %s" % (SIDE_LABELS[side], text))
     if before_verdict:
         print(before_verdict)
     if res["new"]:

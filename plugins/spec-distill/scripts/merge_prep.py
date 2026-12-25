@@ -458,12 +458,14 @@ VERDICT_NEW = "판정: 새 실패 "
 VERDICT_UNSETTLED = "판정: 새 실패는 찾지 못했으나 이름으로 가르지 못한 단위가 있다"
 NO_SUITE = "스위트 대조 없음"
 NOTE_NOT_REJECT = "반려 사유 아님 — 사용자에게 따로 보인다"
+_ALARM_RE = re.compile(r"- 알림\((합친 사본|기본 브랜치 사본)\): (.*)")   # merge_check.report 가 내는 테스트 명령의 알림 줄
 _BASELINE_RE = re.compile(r"- 양쪽 다 있는 실패 [0-9]+개(?:: (.*))?")
 
 
-def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str], notes: List[str]) -> None:
+def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str], notes: List[str], alarms: List[str]) -> None:
     """결과 파일의 `## 스위트 대조` 를 스위트 출력 파일(원천)과 견준다. 어긋남은 bad 에, 받을 때 사용자에게 따로 보일 줄
-    (기준선에도 있는 실패 · 스위트 대조 없음 · 이름 대조 불가 단위)은 notes 에 모은다."""
+    (기준선에도 있는 실패 · 스위트 대조 없음 · 이름 대조 불가 단위)은 notes 에 모은다. 테스트 명령의 알림은 받지 않을 때도
+    보여야 해 alarms 에 따로 모은다."""
     suite = section_keys("스위트 대조", sections["스위트 대조"], SUITE_KEYS, bad)
     path = suite_read_path(root, roadmap, epic, pr)
     try:
@@ -471,6 +473,8 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
     except (OSError, UnicodeDecodeError) as exc:
         bad.append("- 스위트 대조: 스위트 출력 파일을 읽지 못했다(%s) — %s" % (type(exc).__name__, path))
         return
+    alarms.extend("스위트 알림(%s): %s: %s" % (NOTE_NOT_REJECT, m.group(1), m.group(2))
+                  for m in map(_ALARM_RE.fullmatch, lines) if m)
     first = next((ln.rstrip() for ln in lines if ln.startswith(SUITE_HEAD_START)), None)
     if first is None:
         bad.append("- 스위트 대조: 출력 파일에 「스위트 대조 —」 머리 줄이 없다 — 대조가 멈춘 출력이다(%s)" % path)
@@ -673,9 +677,9 @@ def judged_facts(git, tip: str, base: str, tip_now: str, judged: str) -> List[st
 
 
 def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True, notes: Optional[List[str]] = None,
-          judged: Optional[str] = None, facts: Optional[List[str]] = None) -> List[str]:
+          judged: Optional[str] = None, facts: Optional[List[str]] = None, alarms: Optional[List[str]] = None) -> List[str]:
     """결과 파일을 원천(지금의 원격 · 스위트 출력 파일 · 리뷰어 원문 · PR 본문)과 견준다. 어긋남 줄 목록(없으면 받는다).
-    `notes` 목록을 주면 받을 때 사용자에게 따로 보일 줄을 거기에 담는다.
+    `notes` 목록을 주면 받을 때 사용자에게 따로 보일 줄을, `alarms` 목록을 주면 받든 받지 않든 보일 스위트 알림 줄을 거기에 담는다.
     `judged`(건너뛰기 판단에 쓴 기본 브랜치 커밋)를 주면 두 끝의 비교가 `check_judged` 로 바뀌고 `facts` 에 사실 두 줄을 담는다."""
     text = _read_file(result_read_path(root, roadmap, epic, pr))
     sections, bad = parse_result(text)
@@ -696,7 +700,8 @@ def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True, no
             bad.append("- 기본 브랜치: 결과 파일 %s · 지금 %s — 건너뛸 수 있는지 먼저 판단한다(references/merge-order.md 「건너뛰기 기준」). "
                        "아니면 「다시 대조」 담당자를 보낸다" % (_short(base), _short(base_now)))
     section_keys("리뷰 뒤 반영", sections["리뷰 뒤 반영"], AFTER_KEYS, bad)
-    check_suite(root, roadmap, epic, pr, sections, head, bad, notes if notes is not None else [])
+    check_suite(root, roadmap, epic, pr, sections, head, bad, notes if notes is not None else [],
+                alarms if alarms is not None else [])
     check_review(root, roadmap, epic, pr, sections, bad)
     check_blocked(sections, bad)
     body = section_keys("PR 본문", sections["PR 본문"], BODY_KEYS, bad)
@@ -754,15 +759,16 @@ def main(argv=None) -> int:
                 raise L.Fail(2, "--judged-base 는 커밋 40자다: %r" % a.judged_base)
             notes: List[str] = []
             facts: List[str] = []
-            bad = check(root, a.roadmap, a.epic, a.branch, who, not a.no_fetch, notes, a.judged_base, facts)
+            alarms: List[str] = []
+            bad = check(root, a.roadmap, a.epic, a.branch, who, not a.no_fetch, notes, a.judged_base, facts, alarms)
             if not bad:
                 print("머지 준비 결과 대조: 받음 — %s" % result_read_path(root, a.roadmap, a.epic, who))
                 print(WORKER_FILES)
-                for line in notes + facts:
+                for line in notes + facts + alarms:
                     print(line)
                 return 0
             print("머지 준비 결과 대조: 받지 않음 — 어긋남 %d개" % len(bad))
-            for line in bad + facts:
+            for line in bad + facts + alarms:
                 print(line)
             return 1
         fill_notes: List[str] = []

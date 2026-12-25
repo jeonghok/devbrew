@@ -1064,4 +1064,30 @@ assert_eq "$(sp_probe HEAD 1)" "STOP3" "공간(직접): 모자라면 Stop 3"
 assert_eq "$(sp_probe HEAD 1000000000000000)" "RETURNED" "공간(직접, 양의 짝): 넉넉하면 돌아온다"
 assert_eq "$(sp_probe no-such-rev 1)" "RETURNED" "공간(직접): git 이 크기를 못 주면 어림값을 지어내 막지 않고 돌아온다"
 
+# 테스트 명령의 「알림: 」 줄 — 어느 사본의 것인지와 함께 판정 줄 위로 옮기고, 판정과 종료 코드에는 쓰지 않는다
+mkrepo al 'test_command: bash run.sh\n'
+put run.sh $'echo "중간 알림: y"\necho "알림: x" >&2'; push_base; put x.txt x; branch_with feature/al
+out="$(mc --branch feature/al)"; rc=$?
+assert_eq "$rc" "0" "알림(통과): 종료 코드 0"
+assert_contains "$out" "판정: 새 실패 없음" "알림(통과): 판정은 그대로다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^- 알림(합친 사본): x$')" "1" "알림(통과): 합친 사본의 알림이 한 번 나온다"
+assert_eq "$(printf '%s\n' "$out" | awk '/^- 알림\(/{f=NR} /^판정:/{j=NR} END{print (f && f<j) ? "ok" : "bad"}')" "ok" "알림(통과): 알림 줄은 판정 줄 위에 있다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^- 알림(')" "1" "알림(통과): 줄 머리가 아닌 「알림: 」 은 옮기지 않는다"
+al_path="$(printf '%s\n' "$out" | sed -n 's/^- 테스트 출력 — 합친 사본: //p')"
+assert_contains "$(cat "$al_path" 2>/dev/null)" "알림: x" "알림(통과): 그 실행의 출력을 남기고 경로를 알린다"
+assert_not_contains "$out" "실패 출력" "알림(통과): 통과한 출력을 실패 출력이라고 하지 않는다"
+
+for v in al2 al0; do   # al0 은 같은 명령에서 알림만 뺀 짝이다
+  [ "$v" = al2 ] && note='echo "알림: $(cat side)"' || note=:
+  mkrepo $v 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+  put run.sh "$note"$'\necho "FAILED t: old"\nexit 1'; put side base-note; push_base
+  put side merged-note; branch_with feature/$v
+  out="$(mc --branch feature/$v)"; eval "rc_$v=$?"; eval "out_$v=\$out"
+done
+assert_contains "$out_al2" "- 알림(합친 사본): merged-note" "알림(양쪽 실패): 합친 사본의 알림"
+assert_contains "$out_al2" "- 알림(기본 브랜치 사본): base-note" "알림(양쪽 실패): 기본 브랜치 사본의 알림"
+assert_contains "$out_al2" "양쪽 다 있는 실패 1개: t: old" "알림(양쪽 실패): 알림은 실패 이름이 아니다"
+assert_eq "$rc_al2 $(printf '%s\n' "$out_al2" | grep '^판정:')" "$rc_al0 $(printf '%s\n' "$out_al0" | grep '^판정:')" "알림(양쪽 실패): 판정과 종료 코드가 알림을 뺀 짝과 같다"
+assert_not_contains "$out_al0" "- 알림(" "알림 없음: 알림 줄이 없다"
+
 finish
