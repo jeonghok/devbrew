@@ -453,8 +453,8 @@ ac9_opts=(
   '1|references/proceed-gate.md|「이어서 <다음 단계>」 · 「수정 필요」'
   '1|references/proceed-gate.md|「이어서 다음 단계로」'
   '1|skills/intent-sync/SKILL.md|「이어서 컨텍스트 쌓기」 · 「수정 필요」'
-  '1|skills/intent-sync/SKILL.md|「이어서 다음 단계로」 이다 — 정본 예시처럼 단계를 가리키지 않는 이름이다'
-  '1|skills/context-build/references/finishing.md|첫 선택지를 「확정하고 이어서 로드맵 잡기」로 바꿔 띄운다'
+  '1|skills/intent-sync/SKILL.md|「이어서」 갈래(「이어서 다음 단계로」)는 특정 단계를 가리키지 않는다'
+  '1|skills/context-build/references/finishing.md|「확정하고 끝낸다」 대신 「확정하고 이어서 로드맵 잡기」 를 둔다'
   '1|skills/context-build/references/finishing.md|「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 계획 작성」 · 「수정 필요」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 리더」 · 「수정 필요」'
@@ -502,7 +502,7 @@ if [[ -n "$AC9_PROBE" && -d "$AC9_PROBE" ]]; then
 else
   no "V15/AC9 양성 대조: 임시 폴더를 만들지 못해 대조를 돌리지 못했다"
 fi
-# 하나짜리 brief 의 brainstorming 선택지 줄 — 위 목록 핀이 로드맵 게이트만 재므로 B-2 호출의 첫 선택지 줄을 따로 뜬다.
-bs_opt="$(grep -F 'label: "확정하고 이어서 brainstorming"' "$SD/skills/context-build/references/finishing.md")"
+# 하나짜리 brief 의 brainstorming 갈래 — 위 목록 핀이 로드맵 게이트만 재므로 B-2 의 갈래 이름 줄을 따로 뜬다.
+bs_opt="$(grep -F '「확정하고 이어서 brainstorming」 · 「확정 목록 수정」' "$SD/skills/context-build/references/finishing.md")"
 [[ -n "$bs_opt" ]] && ok "V15/AC9(양성 대조): 하나짜리 brief 의 brainstorming 선택지 줄을 떴다" || no "V15/AC9: 하나짜리 brief 의 brainstorming 선택지 줄이 없다"
 finish

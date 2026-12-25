@@ -205,6 +205,8 @@ BUMP_C="$(grep -F -- '- 판 올림:' "$CLAUDE_MD")"
 assert_contains "$BUMP_C" '설치본이 바뀌는 PR 마다 한 번 판을 올린다' "CLAUDE.md 판 올림 규칙: PR 마다 한 번"
 assert_contains "$BUMP_C" '`plugins/<X>/tests/` · `CHANGELOG.md` · `README.md` 제외' "CLAUDE.md 판 올림 규칙: 설치본에 안 실리는 자리는 제외"
 assert_contains "$BUMP_C" 'X 가 심볼릭 링크로 싣는 `shared/` 파일' "CLAUDE.md 판 올림 규칙: 링크로 싣는 shared 파일"
+assert_contains "$BUMP_C" '`## [Unreleased]` 에만 적는다' "CLAUDE.md 판 올림 규칙: 브랜치는 Unreleased 에만"
+assert_contains "$BUMP_C" 'tools/release/merge_pr.py' "CLAUDE.md 판 올림 규칙: 머지 명령을 가리킨다"
 
 # 저술 가이드가 공식 플러그인 끄기와 끄기 변수 규칙을 말한다
 for tok in 'per-plugin kill switch' 'hooks kill switch' '어떤 훅도 inspect해서 거부할 수 없고' 'DEVBREW_<PLUGIN>_DISABLE=1'; do

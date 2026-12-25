@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [19.16.0] — 2026-12-25
+## [Unreleased]
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 아래는 `CODEX_HOME` 고침을 빼면 `/quality-gates:quality-pipeline` 의 코드 리뷰에만 해당한다. 문서 비평의 codex 는 전처럼 읽기 전용으로 돌고 herdr-core 도 필요 없다.
 
@@ -27,6 +27,12 @@
 - codex 설정 폴더를 `CODEX_HOME` 으로 옮긴 사용자의 로그인을 알아본다. 전에는 홈의 `.codex` 만 보아 로그인이 없다고 했다. 문서 비평에도 해당한다.
 
 알려진 한계는 README 의 「codex 리뷰」 절에 있다.
+
+## [19.15.1] — 2026-12-25
+
+### Fixed
+- **예제를 만드는 스크립트를 테스트로 돌리지 않는다** — 가장 가까운 `tests` · `test` 폴더보다 안쪽의 `fixtures` · `spike` 에 든 실행 가능한 `.sh` 는 이름이 테스트 꼴(`test_*` · `*_test.sh` · `*.test.sh` · `*.spec.sh`)일 때만 테스트로 맡는다. 전에는 `make-repo.sh` 같은 도구를 인자 없이 돌려, 실패를 새로 깨진 테스트로 셌다. 이제 그 파일이 바뀌면 위 테스트 폴더의 테스트를 돌린다. 그 폴더들의 테스트 이름이 위 꼴이 아니면 더는 돌지 않는다 — 이름을 맞추면 전처럼 돈다. (#512)
+- **JS 테스트를 파일 이름으로만 가른다** — 폴더 이름에 `.spec.` 이 들면 그 안의 파일까지 Jest · Vitest 테스트로 맡았다. (#512)
 
 ## [19.15.0] — 2026-12-24
 
