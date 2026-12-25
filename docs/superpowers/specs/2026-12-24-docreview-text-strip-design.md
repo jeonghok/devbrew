@@ -269,6 +269,7 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 | `spec-distill/tests/test_reviewing_spec_entry_fence.sh` · `test_review_handoff_order.sh` · `test_spec_review_bundle.sh` · `test_team_review_entry.sh` · `test_ledger_wiring.sh` · `test_reviewing_brief_skill.sh` | 진입 문장 · 갈래 이름 · 쓰기 명령과 읽기 명령의 목록 | 걷은 글자만 줄이기. 「리뷰 없이 끝났다」 와 판결 줄의 확인은 남긴다 |
 | `spec-distill/tests/test_roadmap_draft_skill.sh` · `test_finish_pr_merge.sh` · `test_roadmap_status_skill.sh` | 로드맵 skill 의 질문과 멈춤 문장 | 글자만 줄이기. 머지 동의의 조건, 언제 권하지 않는지, 판결 줄은 남긴다 |
 
+- 위 표는 설계 때의 어림이다. 실제로 고친 확인은 계획의 「테스트 표」 1 – 7 에 케이스마다 있다. 표에 없이 바뀐 테스트 파일은 여덟이다(모두 `spec-distill/tests/`): `test_decompose_surface.sh` · `test_distortion_devices.sh` · `test_entry_guidance.sh` · `test_model_routing_docs.py` · `test_qg_review_reference.sh` · `test_stale_terms.sh` · `test_superpowers_presence.sh` · `test_walk_docs.py`. 준비 파일 `capture_finalize_golden.sh` · `critic-mc-odd.txt` 도 한 줄씩 고쳤고 `critic-unglossed.txt` 는 지웠다. 표에 있지만 바뀌지 않은 파일은 다섯이다: `test_docreview_advice.sh` · `test_docreview_advice_procedure.sh` · `test_reviewing_spec_entry_fence.sh` · `test_team_review_entry.sh` · `test_roadmap_status_skill.sh`.
 - 조사가 든 나머지 파일은 계획이 실제로 무는지 확인한다.
 - 표에 없는 확인이 걷는 글을 물면 `docs/testing.md` 대로 가른다. E8 · E9 · E11 에서 사용자가 정한 좁은 조건(이미 걷기로 한 글자만 본다 · 남는 사실을 지키는 다른 확인이 있다 · 보안에 닿지 않는다)은 이 에픽에서 따로 승인받지 않았다. 계획의 표를 승인받을 때 함께 묻고, 그 전에는 멈추고 묻는다.
 - 사라진 확인은 `docs/removed-tests.md` 에 적는다.
