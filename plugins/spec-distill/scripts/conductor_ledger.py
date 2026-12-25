@@ -1942,10 +1942,11 @@ def _flush_seat(root, a, intent: Path, machine: list) -> int:
 def c_pending(root, a) -> int:
     rows = [r for r in load(root, a.roadmap)["쌓인 기록"] if not a.epic or r["에픽"] == a.epic]
     lines = ["- %s · %s" % (r["에픽"], r["글"]) if not a.epic else "- " + r["글"] for r in rows]
-    told = ()
+    told, seen, foreign = (), None, 0
     CB, LS = _seat()
     if LS.pending_on_branch(root, a.roadmap):   # M14 — 기계 상태 줄 먼저, 그 뒤 pending.md(남의 글은 보이는 글자로)
         branch, unconfirmed, _bad = _ls(LS.pending_rows, root, a.roadmap)
+        seen = CB.seen_tip(root, CB.team_of(root, a.roadmap).name)[0]
         left, flagged = collections.Counter(_key(r) for r in unconfirmed or ()), [False] * len(branch)
         for i in range(len(branch) - 1, -1, -1):   # 같은 줄이 여럿이면 뒤의 것부터 — 남의 고침은 끝에 붙는다
             if left[_key(branch[i])] > 0:
@@ -1956,8 +1957,12 @@ def c_pending(root, a) -> int:
                 text = CB.visible(r["글"])
                 line = "- %s · %s" % (CB.visible(r["에픽"]), text) if not a.epic else "- " + text
                 lines.append(line + (LS.PENDING_UNCONFIRMED_TAIL if mark else ""))
+                foreign += mark
         if unconfirmed is None:   # I11 — 남의 줄로 잘못 적지 않고 재지 못했다고 한 번 알린다
             told = (LS.FOREIGN_UNMEASURED,)
+    path = spill(root, a.roadmap, "pending-" + (seen[:8] if seen else "local"), lines)
+    if path is not None:   # 재지 못했으면 수를 대지 않는다 — 아래 알림이 말한다
+        lines = ["쌓인 기록 %d줄" % len(lines) + ("" if told else " · 그 가운데 확인되지 않은 남의 고침 %d줄" % foreign), REPORT_AT % path]
     for line in lines:
         print(line)
     if not lines:
@@ -2426,6 +2431,25 @@ def resource_dir(root, roadmap: str, kind: str, name: str) -> Path:
     if disposable_kind(root, roadmap, out) != "file":
         raise Fail(3, "만든 폴더가 자원 폴더 자리가 아니다: %s" % out)
     return out
+
+
+SCREEN_MAX_BYTES = 16000   # 화면에 낼 글 전체의 UTF-8 바이트 한도 — 31.9KB 를 낸 명령에서 모델에게 앞 2KB 만 보였다. 그 절반이다
+REPORT_FILE = "report.txt"
+REPORT_AT = "전문은 이 파일에 있다: %s"
+
+
+def spill(root, roadmap: str, name: str, lines: list) -> Optional[Path]:
+    """화면에 낼 줄들이 한도 안이면 None, 넘으면 자원 폴더 `report/<name>` 의 `report.txt` 에 전문을 쓰고 그 경로(있던 보고는 새 글로 바꾼다).
+    글은 받은 그대로다 — 남의 글을 보이는 글자로 바꾸는 것은 부르는 쪽이다. 쓰지 못하면 Fail(3)."""
+    text = "\n".join(lines) + "\n"
+    if len(text.encode("utf-8", "replace")) <= SCREEN_MAX_BYTES:
+        return None
+    path = resource_dir(root, roadmap, "report", name) / REPORT_FILE
+    try:
+        write_atomic(path, text)
+    except OSError as exc:
+        raise Fail(3, "보고 파일을 쓰지 못했다: %s (%s)" % (path, type(exc).__name__))
+    return path
 
 
 def c_resource_dir(root, a) -> int:

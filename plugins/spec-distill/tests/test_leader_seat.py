@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime
+import io
 import os
 import subprocess
 import sys
@@ -19,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from conductor_branch_fixture import ALPHA, OTHER, ROADMAPS, SCRIPTS, SID, StateRepoCopy, rm, roadmap_text  # noqa: E402
 sys.path.insert(0, str(SCRIPTS))  # 준비 모듈이 캐시에서 나오면 그쪽 insert 는 다시 돌지 않는다
 import conductor_branch as CB  # noqa: E402
+import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CST  # noqa: E402
 import leader_seat as LS  # noqa: E402
@@ -1185,6 +1187,81 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         self.g("update-ref", "-d", "refs/remotes/origin/conductor/" + ALPHA)
         CST.sync(str(self.w), rm(ALPHA), SID)
         self.assertEqual(self.tracked(), self.g("rev-parse", "refs/heads/conductor/" + ALPHA))
+
+    # ── 큰 고침은 파일로 · 가르지 못한 때도 이 기계의 고침을 보인다 (AC2) ──
+
+    BIG = "".join("- [큰%d] 줄 · 출처: a · 확인: b\n" % n for n in range(3000))
+
+    def report_file(self):
+        found = sorted((cs.machine_dir(state_root(str(self.w)), rm(ALPHA)) / "files" / "report").glob("*/report.txt"))
+        self.assertEqual(len(found), 1)
+        return found[0]
+
+    def lose_the_confirmed_end(self):
+        """이 레포에 없는 커밋을 확인한 끝으로 적는다 — 그 끝으로는 가르지 못한다."""
+        path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
+        data = cs.load(path, rm(ALPHA))
+        data[cs.TRUST].append({"끝": "e" * 40, "까닭": "확인", "때": CB.stamp(), "세션": SID})
+        cs.save(path, rm(ALPHA), data, SID)
+
+    def test_a_large_foreign_edit_goes_to_a_file(self):
+        self.foreign_edit("big", {self.team.rules: self.BIG + "- 제어\x1b글자\n"})
+        for _ in range(2):   # 같은 끝에서 다시 불러도 보고 파일은 하나다
+            rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+            self.assertEqual(rc, 1)
+            self.assertLess(len(out.encode("utf-8")), 4000)
+            path = self.report_file()
+            self.assertIn(str(path), out)
+            self.assertEqual(out.strip().splitlines()[-1], LS.CONFIRM_TIP % self.tip())
+            full = path.read_text(encoding="utf-8")
+            self.assertIn("│ +- [큰2999] 줄", full)
+            self.assertIn("제어\\x1b글자", full)
+            self.assertNotIn("\x1b", full)
+            path.write_text("옛 보고\n", encoding="utf-8")   # 다음 부름이 새로 쓴다
+
+    def test_a_large_own_list_alone_goes_to_a_file(self):
+        mine = [self.write({self.team.rules: "- 내 줄 %d\n" % n}).commit for n in range(3)]
+        buf = io.StringIO()   # 한도를 낮추려고 같은 프로세스에서 부른다
+        with mock.patch.object(L, "SCREEN_MAX_BYTES", 100), contextlib.redirect_stdout(buf):
+            rc = CB.main(["--root", str(self.w), "confirm", "--roadmap", rm(ALPHA), "--session", SID])
+        out = buf.getvalue()
+        self.assertEqual(rc, 0, out)
+        self.assertIn(str(self.report_file()), out)
+        self.assertIn(LS.CONFIRM_TIP % self.tip(), out.strip().splitlines()[-1])
+        full = self.report_file().read_text(encoding="utf-8")
+        self.assertEqual([c for c in mine if c[:8] not in full], [])
+
+    def test_an_unwritable_report_is_three_and_confirms_nothing(self):
+        self.foreign_edit("big", {self.team.rules: self.BIG})
+        files = cs.machine_dir(state_root(str(self.w)), rm(ALPHA)) / "files"
+        files.mkdir()
+        (files / "report").write_text("", encoding="utf-8")   # 폴더 자리에 파일이 있어 만들지 못한다
+        before = self.rows()
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual((rc, self.rows()), (3, before), out[:2000])
+        self.assertNotIn(self.tip(), out)
+
+    def test_own_commits_are_shown_when_the_confirmed_end_is_gone(self):   # 36-RC8
+        mine = self.write({self.team.rules: "- 내 줄\n"}).commit
+        self.lose_the_confirmed_end()
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("  %s · %s" % (mine[:8], self.team.rules), out)
+
+    def test_own_commits_are_shown_when_a_foreign_merge_blocks_the_count(self):   # 36-RC8 — 이력 전부에서 다시 세도 가르지 못한 때
+        mine = self.write({self.team.rules: "- 내 줄\n"}).commit
+        last = self.write({self.team.status: "s\n"}).commit
+        other = self.clone("merger")
+        self.g("fetch", "-q", "origin", SPEC, repo=other)
+        tree = self.g("rev-parse", last + "^{tree}", repo=other)
+        side = self.g("commit-tree", tree, "-p", mine, "-m", "B", repo=other)
+        merge = self.g("commit-tree", tree, "-p", last, "-p", side, "-m", "M", repo=other)
+        self.g("push", "-q", "origin", "%s:refs/heads/conductor/%s" % (merge, ALPHA), repo=other)
+        self.g("fetch", "-q", "origin", SPEC)
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("  %s · %s" % (mine[:8], self.team.rules), out)
+        self.assertNotIn("  %s · " % last[:8], out)   # 지켜보는 경로를 바꾸지 않은 내 커밋은 싣지 않는다
 
 
 if __name__ == "__main__":

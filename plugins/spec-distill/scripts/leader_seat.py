@@ -8,7 +8,7 @@
 
 가져오는 모듈은 `conductor_branch` · `conductor_state` · `team_status` · `team_rules` · `roadmap_model` ·
 `roadmap_status`(`Git` 만) · `repo_defaults` · `rules_copy` · `state_path` · `team_layout` 뿐이다 — `confirm` 만 함수 안에서
-`conductor_status`(`show` 와 같은 목록 줄)를 가져온다.
+`conductor_status`(`show` 와 같은 목록 줄)와 `conductor_ledger`(긴 보고를 파일로 쓰기)를 가져온다.
 
 종료 코드(`conductor_branch.BranchError.rc`): 0 썼다 · 쓸 수 없어 알리고 넘어감 · 1 없음/아님(확인되지 않은 남의 고침 ·
 재지 못함 · 올릴 규칙 고침이 없음 · 갈라져서 만들지 않은 `rules-branch` · 확인 없이 부른 `confirm` · 올라간 끝을 몰라 옮기지 않은 `confirm --confirmed`) · 2 사용법 · 받지 않는 값 · 3 읽기 불가 · git 실패 ·
@@ -72,6 +72,8 @@ END_BEHIND = "이 기계의 고침이 아직 올라가지 않았다 — 확인�
 NOT_THE_TIP = "확인할 끝이 아니다 — 지금 끝에서 다시 셌다"
 RECOUNTED = " — 확인한 끝 없이 이력 전부에서 다시 셌다: "
 UNWRITTEN = " — 이 기계가 쓰지 않은 커밋 %d 을 모두 보인다"
+OWN_UNSPLIT = "확인한 끝으로 가르지 못했다"
+READ_REPORT = "파일을 끝까지 읽고 사용자에게 보인 뒤에 확인한다"
 MERGE_MARK = "머지 커밋 · 부모 %d"
 OWN_ROWS_MAX = 500   # 「씀」 줄이 이보다 많으면 알린다 — 기계 상태 크기 한도(1 MiB) 앞에서(S13)
 LONG_FOREIGN = "확인되지 않은 남의 고침이 오래 남아 있다 — confirm 하거나 지운다"
@@ -613,7 +615,8 @@ def _commit_lines(root, commit: str, paths, watched: list, parents: int = 1) -> 
 def _foreign_report(root, team, tip: str, rows: list) -> tuple:
     """(보고 줄들, 확인이 필요한가, 이 기계가 쓴 것으로 적힌 고침 목록). 판정이 None 이면 확인 끝 없이 다시 세고,
     그래도 None 이면 범위의 `씀` 밖 커밋 전부를 보인다 — 판정이 None 이었으면 보일 커밋이 없어도 확인이 필요하다
-    (재지 못함을 빠져나가는 길이 confirm 이다). 셋째 값은 처음 판정에서만 가른다(재지 못했으면 빈 목록) — `edits_since` 를 한 번 잰다."""
+    (재지 못함을 빠져나가는 길이 confirm 이다). 셋째 값은 남의 고침을 센 그 범위의 것이고, 판정이 None 이었으면
+    보고 끝에 확인한 끝으로 가르지 못했다는 줄이 붙는다."""
     git, watched = Git(str(root)), _watched(team)
     trust = TS.trust_of(rows)
     got = TS.split_edits(git, tip, trust, watched)
@@ -621,38 +624,57 @@ def _foreign_report(root, team, tip: str, rows: list) -> tuple:
     lead = ""
     if found is None:
         own = frozenset(r["끝"] for r in rows if r["까닭"] == cs.TRUST_WHY[1])
-        found = TS.foreign_commits(git, tip, (None, own), watched)
+        again = TS.split_edits(git, tip, (None, own), watched)
         lead = FOREIGN_UNMEASURED + RECOUNTED
-        if found is None:
-            return _unwritten_report(root, git, watched, tip, trust, own), True, listed
+        if again is None:
+            lines, listed = _unwritten_report(root, git, watched, tip, trust, own)
+            return lines + [OWN_UNSPLIT], True, listed
+        found, listed = again
     if not found and not lead:
         return [], False, listed
     lines = [lead + FOREIGN % len(found) + CONFIRM_HOW]
     for commit, paths in found:
         lines += _commit_lines(root, commit, paths, watched)
-    return lines, True, listed
+    return lines + ([OWN_UNSPLIT] if lead else []), True, listed
 
 
-def _unwritten_report(root, git, watched: list, tip: str, trust, own) -> list:
-    """`<확인 끝>..<tip>`(확인 끝이 없거나 이 레포에 없으면 tip 의 이력 전부)에서 `씀` 에 없는 커밋 전부 — 오래된 차례."""
+def _unwritten_report(root, git, watched: list, tip: str, trust, own) -> tuple:
+    """`<확인 끝>..<tip>`(확인 끝이 없거나 이 레포에 없으면 tip 의 이력 전부)에서 (`씀` 에 없는 커밋 전부의 보고 줄들,
+    `씀` 에 든 커밋 가운데 지켜보는 경로를 바꾼 것 [(커밋, (바꾼 경로…)), …]) — 둘 다 오래된 차례."""
     base = trust[0] if trust else None
     if base is not None and git.commit(base) is None:
         base = None
     rc, out, err = git.run_err("log", "--format=%H %P", "%s..%s" % (base, tip) if base else tip)
     if rc != 0:
         raise CB._git_fail(err, FOREIGN_UNMEASURED + " — 커밋을 읽지 못했다")
-    picked = []
+    picked, mine = [], []
     for line in out.splitlines():
         words = line.split()
         if not words or not all(CB.OID_RE.fullmatch(w) for w in words):
             raise CB.BranchError(3, FOREIGN_UNMEASURED + " — 커밋 줄을 읽지 못했다")
         if words[0] not in own:
             picked.append((words[0], len(words) - 1))
+            continue
+        changed = {path for parent in words[1:] or [None] for _s, path in CB._changed(root, parent, words[0])}   # 병합이면 부모마다
+        if changed & set(watched):
+            mine.append((words[0], tuple(sorted(changed & set(watched)))))
     lines = [FOREIGN_UNMEASURED + UNWRITTEN % len(picked) + CONFIRM_HOW]
     for commit, parents in reversed(picked):
         paths = [path for _s, path in CB._changed(root, _first_parent(root, commit), commit)]
         lines += _commit_lines(root, commit, paths, watched, parents)
-    return lines
+    return lines, mine[::-1]
+
+
+def _shown(root, roadmap_rel: str, seen: str, lines: list, short: list) -> list:
+    """화면에 낼 줄들과 마지막 줄 `확인할 끝` — 한도를 넘으면 전문은 파일에 쓰고 `short`(개수가 든 줄들)와 그 경로를 낸다.
+    파일을 쓰지 못하면 BranchError(3) — 끝을 내지 않는다."""
+    import conductor_ledger as L   # 자원 폴더와 화면 한도는 원장의 것이다 — confirm 만 쓰니 함수 안에서 가져온다
+    end = [CONFIRM_TIP % seen]
+    try:
+        path = L.spill(root, roadmap_rel, "confirm-" + seen[:8], lines + end)
+    except L.Fail as exc:
+        raise CB.BranchError(exc.rc, str(exc))
+    return (lines if path is None else short + [L.REPORT_AT % path, READ_REPORT]) + end
 
 
 def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = None) -> tuple:
@@ -660,6 +682,7 @@ def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = Non
     `confirmed` 가 없으면 읽을 끝까지의 확인되지 않은 남의 고침(규칙 · 대기 줄 두 쪽)을 커밋마다 차이와 함께
     보이고 마지막 줄 `확인할 끝: <40자>` 로 BranchError(1) — 남의 고침이 없으면 (끝, (NOTHING_TO_CONFIRM,)).
     이 기계가 쓴 것으로 적힌 고침 목록이 있으면 `show` 와 같은 목록 줄을 `확인할 끝` 앞에 함께 싣는다(남의 고침이 없으면 0 으로).
+    낼 글이 화면 한도를 넘으면 전문은 파일에 있고 화면에는 개수 · 경로 · `확인할 끝` 만 낸다(종료 코드는 같다 — 쓰지 못한 때만 3).
     `confirmed` 는 40자 전체만 받고(아니면 BranchError(2)) 지금 읽을 끝과 같을 때만 `확인한 끝` 을 그 끝 가운데 올라간 데까지 옮긴다
     (`confirm_at` — 올라간 끝을 모르면 옮기지 않고 BranchError(1)) —
     다르면 다시 센 보고(남의 고침 · 목록)로 BranchError(1), 둘 다 없으면 (끝, (NOTHING_TO_CONFIRM,)). 기계 상태를 읽지 못하거나 상태 브랜치가 갈라졌으면 BranchError(3), 없으면 1.
@@ -694,8 +717,9 @@ def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = Non
         if not own:
             return seen, (NOTHING_TO_CONFIRM,)
         if not lead:
-            return seen, (NOTHING_TO_CONFIRM,) + tuple(own) + (CONFIRM_TIP % seen,)
-    raise CB.BranchError(1, "\n".join(lead + lines + own + [CONFIRM_TIP % seen]))
+            head = [NOTHING_TO_CONFIRM]
+            return seen, tuple(_shown(root, roadmap_rel, seen, head + own, head + own[:1]))
+    raise CB.BranchError(1, "\n".join(_shown(root, roadmap_rel, seen, lead + lines + own, lead + lines[:1] + own[:1])))
 
 
 def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list] = None) -> Optional[int]:

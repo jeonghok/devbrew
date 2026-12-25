@@ -3482,6 +3482,15 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertNotIn("\x1b", out)
         self.assertEqual(out, "- A1 · 내 줄\n- A1 · 빨강\\x1b[31m글%s\n" % self.TAIL)
 
+    def test_a_large_pending_list_goes_to_a_file(self):
+        self.plant(*["- A1 · 지휘 기록 · 줄 %d" % n for n in range(3000)])
+        rc, out = self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA))
+        self.assertEqual(rc, 0)
+        self.assertLess(len(out.encode("utf-8")), 4000)
+        self.assertNotIn("확인할 끝", out)
+        found = [w for w in out.split() if w.endswith("report.txt")]
+        self.assertIn("줄 2999", Path(found[0]).read_text(encoding="utf-8"))
+
     def test_same_line_twice_stays_twice(self):   # 다중집합 — 붉어지는 변이: 이미 있는 줄을 거른다
         for _ in range(2):
             self.assertEqual(self.add("A1 · 지휘 기록 · 같은 줄")[0], 0)
