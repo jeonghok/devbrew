@@ -903,6 +903,37 @@ class Publish(StateRepoCopy):
         self.assertEqual(CB.local_tip(self.w, ALPHA), sneaked[0])
         self.assertTrue(str(cm.exception).endswith(CB.UNDO_LEFT % self.g("rev-parse", sneaked[0] + "^")[:8]))
 
+    def test_an_undo_after_a_remake_keeps_the_commits_that_were_replayed(self):   # 두 번 거절 — 되돌릴 자리는 처음 끝이 아니라 다시 얹은 끝이다
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        url = self.offline()
+        CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 앞선 줄"), "받음")   # 이 기계의 올리지 못한 커밋
+        self.g("remote", "set-url", "origin", url)
+        theirs = CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 1"), "받음").commit
+        before, real, sneaked, calls = CB._own_commits(self.w, rm(ALPHA)), CB.push_outcome, [], []
+
+        def judge(rc, text):   # 첫 거절 바로 뒤에 로컬에 다른 쓰기가 끼어든다
+            if not sneaked:
+                local = CB.local_tip(self.w, ALPHA)
+                sneaked.append(CB._build_commit(self.w, local, {self.team.rules: "- 끼어든 줄\n"}, "끼어든 쓰기", False))
+                self.g("update-ref", CB.ref_of(ALPHA), sneaked[0], local)
+            return real(rc, text)
+
+        def edit(base):
+            calls.append(base.commit)
+            if len(calls) == 3:
+                raise CB.BranchError(2, "거절")
+            if len(calls) == 2:   # 둘째 거절의 까닭
+                CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 2"), "받음")
+            return self.add_line(self.lines, "- 이쪽 줄")(base)
+        with mock.patch.object(CB, "push_outcome", side_effect=judge), self.assertRaises(CB.BranchError) as cm:
+            CB.write(self.w, rm(ALPHA), SID, edit, "받음")
+        self.assertEqual((cm.exception.rc, len(calls)), (2, 3))
+        local = CB.local_tip(self.w, ALPHA)
+        self.assertEqual(CB.read(self.w, local, self.team.rules), "- 끼어든 줄\n")
+        self.assertEqual(CB.read(self.w, local, self.lines), "- 저쪽 줄 1\n- 앞선 줄\n")
+        early, other = self.g("rev-list", "--reverse", "%s..%s" % (theirs, local)).split()   # 다시 얹은 앞선 커밋 · 끼어든 커밋
+        self.assertEqual(CB._own_commits(self.w, rm(ALPHA)) - before, {early})   # 남은 내 커밋만 — 끼어든 것과 버려진 것은 적지 않는다
+
     def test_push_outcome_needs_the_bang_flag_and_the_third_cell(self):
         ref = "refs/heads/conductor/x:refs/heads/conductor/x"
         for text in (" \t%s\t[rejected] (fetch first)\n" % ref, "=\t%s\t[rejected] (non-fast-forward)\n" % ref,

@@ -3496,6 +3496,7 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         rc, out = self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA))
         self.assertEqual(rc, 0, out)
         self.assertIn(LS.PENDING_ODD % 1, out)
+        self.assertIn(LS.FOREIGN % 3000, out)   # 꼴 틀린 줄의 알림이 있어도 남의 고침 수를 낸다
         found = [w for w in out.split() if w.endswith("report.txt")]
         self.assertIn("줄 2999", Path(found[0]).read_text(encoding="utf-8"))   # 목록은 파일로 갔다
 

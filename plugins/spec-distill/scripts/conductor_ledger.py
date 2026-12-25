@@ -1988,7 +1988,7 @@ def c_pending(root, a) -> int:
     path = spill(root, a.roadmap, _pending_report(seen, a.epic), lines, lines + [NOTE_MARK + n for n in told],
                  ["에픽 %s 로 거른 대기 줄이다" % CB.visible(a.epic) if a.epic else "모든 에픽의 대기 줄이다"])
     if path is not None:   # 재지 못했으면 수를 대지 않는다 — 아래 알림이 말한다
-        lines = ["쌓인 기록 %d줄" % len(lines) + ("" if unmeasured else " · 그 가운데 확인되지 않은 남의 고침 %d줄" % foreign), REPORT_AT % path]
+        lines = ["쌓인 기록 %d줄" % len(lines) + ("" if unmeasured else " · 그 가운데 " + LS.FOREIGN % foreign + "줄"), REPORT_AT % path]
     for line in lines:
         print(line)
     if not lines:
