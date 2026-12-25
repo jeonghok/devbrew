@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [13.23.0] — 2026-12-25
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 설계문서 리뷰와 brief 리뷰에서 codex 가 도는 방식이 바뀌었다.
 
