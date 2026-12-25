@@ -710,6 +710,7 @@ def process_cwds() -> Tuple[Optional[List[dict]], str]:
 
 def _repos_under(root: str) -> Tuple[Optional[List[str]], str]:
     """뿌리 바로 아래에서 `.git` 이 있는 폴더들. 뿌리를 못 읽으면 (None, 사유).
+    뿌리 폴더가 없으면 `([], 사유)`.
 
     `.git` 을 확인하지 못한 폴더(권한)는 넣는다 — 레포 단위 오류로 드러나게.
     """
@@ -875,7 +876,7 @@ def _is_unborn(head: Optional[str]) -> bool:
 def _dirty_cell(wt: dict) -> dict:
     """안 커밋한 변경 — `status` 대신 필터 · fsmonitor 를 돌리지 않는 배관 명령 셋으로 본다.
 
-    `status` 는 core.fsmonitor 명령과 .gitattributes 가 고른 clean 필터를 돌린다(리뷰 재현).
+    `status` 는 core.fsmonitor 명령과 .gitattributes 가 고른 clean 필터를 돌린다.
     작업 트리 쪽(diff-files)은 보통 stat 으로 견주고 racy 항목만 내용을 다시 읽는다 — 그래서 필터를 끈다.
     stat 으로 견주므로 시각만 바뀐 파일도 변경으로 본다 — 변경 쪽으로 틀리는 것은 괜찮다.
     --ignore-submodules=dirty: 하위 모듈 안의 작업 트리는 들여다보지 않는다(그 안에서 다시 필터가 돌 수 있다).
