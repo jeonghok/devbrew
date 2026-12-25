@@ -383,6 +383,11 @@ def local_tip(root, name: str) -> Optional[str]:
     return branch_tip.resolve(root, ref_of(name))
 
 
+def tracked_tip(root, name: str) -> Optional[str]:
+    """받아 둔 origin 추적 ref 의 상태 브랜치 끝 — 없거나 읽지 못하면 None. 네트워크를 쓰지 않는다."""
+    return branch_tip.resolve(root, TRACKING_PREFIX + branch_of(name))
+
+
 def seen_tip(root, name: str) -> tuple:
     """(읽을 끝, 사유). 로컬과 origin 추적 ref 가운데 앞선 쪽 끝을 읽는다 — 갈라졌을 때만 (None, 사유)."""
     try:
@@ -738,9 +743,10 @@ def _replay(root, team: team_layout.Team, commit: str, onto: str, built: list, o
     return new or onto
 
 
-def _publish(root, team: team_layout.Team, edit, message: str, mine: str, built: list, own: frozenset,
+def _publish(root, team: team_layout.Team, edit, message: str, mine: Optional[str], built: list, own: frozenset,
              before: Optional[str]) -> Result:
-    """방금 로컬에 쓴 커밋(mine)을 올린다. 원격이 앞섰으면 받아 와 원격 끝 위에 올리지 못한 앞 커밋들을 다시 얹고
+    """방금 로컬에 쓴 커밋(mine — 새로 쓴 것 없이 로컬 끝만 올릴 때는 None)을 올린다.
+    원격이 앞섰으면 받아 와 원격 끝 위에 올리지 못한 앞 커밋들을 다시 얹고
     이번 쓰기를 그 새 끝에서 다시 만들어 올린다 — 세 번까지. 올라간 커밋은 고치지 않고 덮어 올리지 않는다.
     새로 만든 커밋만 `built` 에 더한다 — 원격 끝 · 다시 얹기가 바뀐 것 없이 돌려준 끝은 더하지 않는다.
     다시 만드는 `edit` 가 던지면 로컬 ref 를 쓰기 전 끝(`before`)으로 되돌리고 `built` 를 비운 뒤 다시 던진다 — 아무것도 쓰지 않았다."""
@@ -873,6 +879,8 @@ def _write_attempts(root, team: team_layout.Team, session: str, edit, what: str,
     if tip is None and not creating:
         raise BranchError(1, "상태 브랜치가 없다 — 먼저 ensure 를 돌린다")
     message = "chore(conductor): %s · 세션 %s" % (" ".join(what.split()), session[:8])
+    if edit is None and not creating:   # 새로 쓸 것 없이 로컬 끝만 올린다(`push_local`)
+        return _publish(root, team, None, message, None, built, own, None)
     for _attempt in range(WRITE_ATTEMPTS):
         changes = {} if creating else edit(_base(root, tip))
         if not changes and not creating:
@@ -902,6 +910,12 @@ def write(root, roadmap_rel: str, session: str, edit: Callable[[Base], Optional[
     """`edit` 가 돌려준 {경로: 글 | None} 을 커밋 하나로 쓰고 올린다(None 은 지움). 바뀐 것이 없으면 커밋하지 않는다.
     올리기가 거절되면 `edit` 를 받아 온 원격 끝에서 다시 부른다 — 시도마다 한 번."""
     return _write_floor(root, roadmap_rel, session, edit, what, False)
+
+
+def push_local(root, roadmap_rel: str, session: str) -> Result:
+    """새로 쓸 것 없이 로컬 끝만 올린다 — 앞선 올리기가 실패해 남은 커밋을 나른다. 거절되면 원격 끝 위에 다시 얹어 올리고
+    `onto` 에 그 원격 끝을 싣는다. 다시 얹지 않았으면 `onto` 가 None 이다."""
+    return _write_floor(root, roadmap_rel, session, None, "올림", False)
 
 
 def _adopt(root, name: str) -> Result:

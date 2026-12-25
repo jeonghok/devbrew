@@ -41,6 +41,7 @@ LEGACY_AFTER = "작업"     # 그 절이 오던 자리 바로 앞 절
 NONE_LINE = "없음"
 STALE_AFTER = 3600   # 초 — 마지막 계산이 이보다 낡으면 달라진 것이 없어도 다시 쓴다
 OTHER_SESSION = "다른 세션이 이 로드맵의 현황을 쓰고 있다"
+NOT_FETCHED = "원격의 상태 브랜치를 받아 오지 못했다 — %s"
 UNCHANGED = "달라진 것이 없다 — 쓰지 않았다"
 TITLE_HEAD = "# STATUS — "
 ROADMAP_HEAD = "- 로드맵: "
@@ -291,9 +292,27 @@ def _settled(LS, root, roadmap_rel: str, session: str, name: str) -> tuple:
     return tuple(told) + ((line,) if line else ())
 
 
+def _left_behind(LS, root, name: str) -> bool:
+    """origin 이 있는데 받아 둔 추적 ref 가 없거나 로컬 끝을 담지 않는가 — 앞선 올리기가 실패해 남은 커밋이 있을 수 있다."""
+    if CB._origin_exists(root) is not True:
+        return False
+    tracked = CB.tracked_tip(root, name)
+    return tracked is None or not LS._holds(root, CB.local_tip(root, name), tracked)
+
+
+def _track(root, name: str) -> tuple:
+    """추적 ref 가 로컬 끝과 다르거나 없으면 한 번 받아 온다 — 받아 오기 설정이 상태 브랜치를 덮지 않아도 추적 ref 가 생긴다.
+    받지 못했을 때의 알릴 줄들."""
+    if CB._origin_exists(root) is not True or CB.tracked_tip(root, name) == CB.local_tip(root, name):
+        return ()
+    _tip, why = CB._fetch(root, name)
+    return (NOT_FETCHED % why,) if why else ()
+
+
 def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = True) -> Synced:
     """STATUS 를 계산해 상태 브랜치에 쓴다. 규칙 사본이 기본 브랜치의 지금 글과 같고 규칙 쪽에 확인되지 않은 남의 고침이 없으면
     같은 커밋에서 사본과 `rules-base.md` 를 지운다(STATUS 가 같아도 쓴다). 사본이 갈라졌으면 알린다.
+    달라진 것이 없어도 앞서 올리지 못한 커밋이 남았으면 올린다 — 거절돼 원격 끝 위에 다시 얹었으면 그 끝에서 STATUS 를 다시 쓴다.
     쓰든 안 쓰든 끝에 읽을 끝의 확인되지 않은 남의 고침(규칙 · 대기 줄)을 세어 알리고 `확인한 끝` 절을 줄인다(M5)."""
     import leader_seat as LS   # 함수 안에서 가져온다 — 현황 화면(show)이 리더 자리를 끌어오지 않게
     now = now or datetime.datetime.now().astimezone()
@@ -336,7 +355,12 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
     if old is not None and not droppable(tip) and _without_stamp(fresh) == _without_stamp(old_text):   # 지울 사본이 있으면 바뀐 것이다
         age = (now - CB.parse_stamp(old.computed)).total_seconds()
         if age <= STALE_AFTER:
-            return Synced(None, tuple(notes) + (UNCHANGED,) + _settled(LS, root, roadmap_rel, session, team.name), False)
+            left = CB.push_local(root, roadmap_rel, session) if _left_behind(LS, root, team.name) else None
+            notes.extend(left.notes if left else ())
+            if left is None or left.onto is None:
+                notes.extend((UNCHANGED,) + _track(root, team.name))
+                return Synced(None, tuple(notes) + _settled(LS, root, roadmap_rel, session, team.name), False)
+            tip, split = CB.seen_tip(root, team.name)   # 원격 끝 위에 다시 얹었다 — 아래에서 새 끝 위에 다시 계산한다
     if split is None:   # 받아 온 끝 위에서 쓴다 — 로컬 끝에서 고침을 셈하면 남의 끝을 못 보고 「바뀐 것 없음」 으로 끝날 수 있다
         notes.extend(LS.catch_up(root, team.name, tip))   # 앞당겼으면 「다른 곳에서 이 브랜치에 썼다」 — 다시 만들 때와 같은 알림
 
@@ -347,7 +371,8 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
         return changes
 
     res = CB.write(root, roadmap_rel, session, edit, "STATUS")
-    return Synced(res, tuple(notes) + tuple(res.notes) + _settled(LS, root, roadmap_rel, session, team.name), res.commit is not None)
+    notes.extend(res.notes + _track(root, team.name))
+    return Synced(res, tuple(notes) + _settled(LS, root, roadmap_rel, session, team.name), res.commit is not None)
 
 
 # ── waiting ──────────────────────────────────────────────────────────────────

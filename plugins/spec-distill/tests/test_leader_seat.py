@@ -6,6 +6,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_l
 """
 from __future__ import annotations
 
+import datetime
 import os
 import subprocess
 import sys
@@ -838,6 +839,118 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         pad(LS.OWN_ROWS_MAX + 1)
         self.assertEqual(LS.settle(str(self.w), rm(ALPHA), SID, self.tip(), notes), 1)
         self.assertEqual(notes, [LS.LONG_FOREIGN])
+
+    # ── 확인한 끝은 올라간 데까지만 ──
+
+    def offline(self):
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        return lambda: self.g("remote", "set-url", "origin", url)
+
+    def tracked(self):
+        return self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA)
+
+    def test_an_end_recorded_while_unpushed_does_not_block_the_next_confirm(self):
+        def by_sync():
+            CST.sync(str(self.w), rm(ALPHA), SID)
+
+        def by_confirm():
+            self.write({self.team.status: "s1\n"})
+            LS.confirm(str(self.w), rm(ALPHA), SID, self.tip())
+
+        def by_reset():
+            LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
+        for n, record in enumerate((by_sync, by_confirm, by_reset)):
+            with self.subTest(record.__name__):
+                if record is by_reset:
+                    self.foreign_edit("rules%d" % n)
+                back = self.offline()
+                try:
+                    record()
+                finally:
+                    back()   # 한 갈래가 실패해도 다음 갈래는 원격에 닿는다
+                self.assertEqual(TS.trust_of(self.rows())[0], self.tracked())
+                self.foreign_edit("o%d" % n, {self.team.status: "남 %d\n" % n}, fetch=False)
+                self.write({self.team.status: "다시 %d\n" % n})
+                self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID)[1][0], LS.NOTHING_TO_CONFIRM)
+
+    def test_confirm_records_the_shown_commit_even_when_the_local_branch_is_behind(self):
+        theirs = self.foreign_edit()
+        self.assertNotEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA), theirs)
+        self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID, theirs)[0], theirs)
+        self.assertEqual(TS.trust_of(self.rows()), (theirs, frozenset()))
+
+    def test_confirm_without_a_known_uploaded_end_is_one_and_moves_nothing(self):
+        self.foreign_edit()
+        LS.catch_up(str(self.w), ALPHA, self.tip())
+        self.g("update-ref", "-d", "refs/remotes/origin/conductor/" + ALPHA)
+        before = self.rows()
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", self.tip())
+        self.assertEqual((rc, self.rows()), (1, before), out)
+        self.assertIn("sync", out)
+
+    def test_the_recorded_line_names_the_end_that_was_written(self):
+        back = self.offline()
+        tip = self.write({self.team.rules: TEAM_RULE + "\n- 내 줄\n"}).commit
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", tip)
+        self.assertEqual(rc, 0, out)
+        self.assertIn(LS.CONFIRMED % self.tracked(), out)
+        self.assertNotIn(LS.CONFIRMED % tip, out)
+        self.assertIn((tip, "씀"), [(r["끝"], r["까닭"]) for r in self.rows()])
+        back()
+
+    def test_the_recorded_end_never_moves_back(self):
+        old = self.tracked()
+        new = self.write({self.team.status: "y\n"}).commit
+        LS.confirm(str(self.w), rm(ALPHA), SID, new)
+        self.g("update-ref", "refs/remotes/origin/conductor/" + ALPHA, old)
+        self.write({self.team.status: "z\n"})
+        self.g("update-ref", "refs/remotes/origin/conductor/" + ALPHA, old)
+        self.assertEqual(LS.confirm_at(str(self.w), rm(ALPHA), SID, self.tip()).end, new)
+
+    def test_without_origin_the_local_end_is_recorded(self):
+        self.g("remote", "remove", "origin")
+        tip = self.write({self.team.status: "y\n"}).commit
+        self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID, tip)[0], tip)
+
+    def test_an_unchanged_sync_pushes_what_is_left_behind(self):
+        now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
+        CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        old = self.tracked()
+        back = self.offline()
+        self.write({self.team.path("note.md"): "n\n"})
+        back()
+        for ref_there in (True, False):
+            with self.subTest(ref_there=ref_there):
+                self.g("push", "-q", "origin", ":refs/heads/conductor/" + ALPHA)   # git 이 추적 ref 도 함께 지운다
+                if ref_there:
+                    self.g("update-ref", "refs/remotes/origin/conductor/" + ALPHA, old)
+                out = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+                self.assertFalse(out.wrote)
+                local = self.g("rev-parse", "refs/heads/conductor/" + ALPHA)
+                self.assertNotEqual(local, old)   # 양성 대조 — 올릴 것이 남아 있었다
+                self.assertEqual(self.g("ls-remote", str(self.o), "refs/heads/conductor/" + ALPHA).split()[:1], [local])
+                self.assertEqual(self.tracked(), local)
+
+    def test_an_unchanged_sync_recounts_on_the_remote_tip_when_the_push_is_refused(self):
+        now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
+        CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        back = self.offline()
+        self.write({self.team.path("note.md"): "n\n"})
+        back()
+        theirs = self.foreign_edit("o1", {self.team.status: "남\n"}, fetch=False)
+        out = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        self.assertTrue(out.wrote)
+        self.assertEqual(self.rc("merge-base", "--is-ancestor", theirs, self.tip()), 0)
+        self.assertEqual(CB.read(str(self.w), self.tip(), self.team.path("note.md")), "n\n")
+        self.assertEqual(CST.parse_status(CB.read(str(self.w), self.tip(), self.team.status)).session, SID[:8])
+        self.assertEqual(self.tracked(), self.g("rev-parse", "refs/heads/conductor/" + ALPHA))
+
+    def test_sync_makes_the_tracking_ref_when_the_fetch_setting_skips_it(self):
+        self.g("config", "remote.origin.fetch", "+refs/heads/trunk:refs/remotes/origin/trunk")
+        self.g("update-ref", "-d", "refs/remotes/origin/conductor/" + ALPHA)
+        CST.sync(str(self.w), rm(ALPHA), SID)
+        self.assertEqual(self.tracked(), self.g("rev-parse", "refs/heads/conductor/" + ALPHA))
 
 
 if __name__ == "__main__":

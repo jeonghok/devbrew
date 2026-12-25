@@ -11,7 +11,7 @@
 `conductor_status`(`show` 와 같은 목록 줄)를 가져온다.
 
 종료 코드(`conductor_branch.BranchError.rc`): 0 썼다 · 쓸 수 없어 알리고 넘어감 · 1 없음/아님(확인되지 않은 남의 고침 ·
-재지 못함 · 올릴 규칙 고침이 없음 · 갈라져서 만들지 않은 `rules-branch` · 확인 없이 부른 `confirm`) · 2 사용법 · 받지 않는 값 · 3 읽기 불가 · git 실패 ·
+재지 못함 · 올릴 규칙 고침이 없음 · 갈라져서 만들지 않은 `rules-branch` · 확인 없이 부른 `confirm` · 올라간 끝을 몰라 옮기지 않은 `confirm --confirmed`) · 2 사용법 · 받지 않는 값 · 3 읽기 불가 · git 실패 ·
 5 다른 세션의 표지.
 """
 from __future__ import annotations
@@ -58,6 +58,9 @@ CONFIRM_TIP = "확인할 끝: %s"
 CONFIRM_HOW = " — 차이를 보고 사용자 확인 뒤 --confirmed <확인할 끝 40자> 를 붙여 다시 부른다"
 NOTHING_TO_CONFIRM = "확인할 남의 고침이 없다"
 CONFIRMED = "확인한 끝을 기록했다 — %s"
+END_UNKNOWN = "올라간 끝을 몰라 확인한 끝을 옮기지 않았다"
+END_UNKNOWN_HOW = " — conductor_status.py sync 로 올린 뒤 같은 --confirmed 로 다시 부른다"
+END_BEHIND = "이 기계의 고침이 아직 올라가지 않았다 — 확인한 끝은 올라간 데까지만 적는다"
 NOT_THE_TIP = "확인할 끝이 아니다 — 지금 끝에서 다시 셌다"
 RECOUNTED = " — 확인한 끝 없이 이력 전부에서 다시 셌다: "
 UNWRITTEN = " — 이 기계가 쓰지 않은 커밋 %d 을 모두 보인다"
@@ -81,6 +84,11 @@ class RulesState(NamedTuple):
     verdict: str          # VERDICTS 가운데 하나
 
 
+class Recorded(NamedTuple):
+    end: Optional[str]    # `확인한 끝` 절에 실제로 적혀 있는 끝 — 올라간 끝을 몰라 옮기지 않았으면 None
+    notes: tuple          # 알릴 줄들
+
+
 def split(root, roadmap_rel: str, tip: str, paths: list) -> Optional[tuple]:
     """`tip` 까지 `paths` 를 바꾼 커밋을 한 번 재서 가른 (확인되지 않은 남의 커밋, 이 기계가 쓴 것으로 적힌 커밋) —
     [(커밋, (경로…)), …] 둘. 기계 상태를 읽지 못하거나 재지 못하면 None."""
@@ -97,14 +105,45 @@ def foreign(root, roadmap_rel: str, tip: str, paths: list) -> Optional[list]:
     return None if got is None else got[0]
 
 
-def confirm_at(root, roadmap_rel: str, session: str, tip: str) -> tuple:
-    """기계 상태 `확인한 끝` 절을 `확인 · <tip>` 한 줄로 둔다. 알릴 줄들을 돌려준다(옛 `## 레포 설정` 절을 지웠으면 그 알림)."""
+def _holds(root, inner: str, outer: str) -> Optional[bool]:
+    """`outer` 의 이력에 `inner` 가 들어 있는가(같은 커밋도 참). 견주지 못하면 None."""
+    rc, out, _e = CB.git(root, "rev-list", "-1", "%s..%s" % (outer, inner))
+    return not out.strip() if rc == 0 else None
+
+
+def uploaded_end(root, name: str, tip: str) -> Optional[str]:
+    """`tip` 가운데 올라간 끝. 받아 둔 원격 추적 ref 로만 안다(네트워크를 쓰지 않는다) — origin 이 없으면 `tip`,
+    추적 ref 에 든 끝이면 `tip`, `tip` 이 앞서 있으면 추적 ref 의 끝. 갈라졌거나 추적 ref 가 없거나 읽지 못하면 None."""
+    origin = CB._origin_exists(root)
+    if origin is False:
+        return tip
+    tracked = CB.tracked_tip(root, name) if origin else None
+    if tracked is None:
+        return None
+    if _holds(root, tip, tracked):
+        return tip
+    return tracked if _holds(root, tracked, tip) else None
+
+
+def confirm_at(root, roadmap_rel: str, session: str, tip: str) -> Recorded:
+    """기계 상태 `확인한 끝` 절의 `확인` 줄을 `tip` 가운데 올라간 끝(`uploaded_end`)으로 둔다 — 올라가지 않은 커밋은 다시 얹으면
+    버려져, 적어 두면 다음 판정이 막힌다. 이미 적힌 끝이 더 앞서 있으면 그대로 둔다. 그 끝 뒤 `tip` 까지의 `씀` 줄은 남기고
+    나머지 줄은 지운다. 올라간 끝을 모르면 절을 건드리지 않는다. 알릴 줄에는 옛 `## 레포 설정` 절을 지웠다는 것도 든다."""
+    end = uploaded_end(root, CB.team_of(root, roadmap_rel).name, tip)
+    if end is None:
+        return Recorded(None, (END_UNKNOWN,))
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
     old_settings = cs.has_old_repo_settings(path)
     data = cs.load(path, roadmap_rel)
-    data[cs.TRUST] = [{"끝": tip, "까닭": cs.TRUST_WHY[0], "때": CB.stamp(), "세션": session}]
+    mark = {"끝": end, "까닭": cs.TRUST_WHY[0], "때": CB.stamp(), "세션": session}
+    for row in data[cs.TRUST]:
+        if row["까닭"] == cs.TRUST_WHY[0] and row["끝"] != end and _holds(root, end, row["끝"]):
+            mark = row
+    rc, out, _e = CB.git(root, "rev-list", "%s..%s" % (mark["끝"], tip))
+    after = set(out.split()) if rc == 0 else None   # 세지 못하면 `씀` 줄을 지우지 않는다
+    data[cs.TRUST] = [mark] + [r for r in data[cs.TRUST] if r["까닭"] == cs.TRUST_WHY[1] and (after is None or r["끝"] in after)]
     cs.save(path, roadmap_rel, data, session)
-    return (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ()
+    return Recorded(mark["끝"], (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ())
 
 
 def catch_up(root, name: str, seen: Optional[str]) -> tuple:
@@ -255,7 +294,7 @@ def _reset(root, roadmap_rel: str, session: str, team, base_path: str) -> CB.Res
         return res._replace(notes=res.notes + (RESET_PENDING_LEFT,))
     if pending[1]:   # 이 기계가 쓴 것으로 적힌 대기 줄 고침 — 보이기 전에는 접지 않는다(settle 과 같은 술어, 경로만 대기 줄)
         return res._replace(notes=res.notes + (RESET_OWN_LEFT,))
-    told = confirm_at(root, roadmap_rel, session, res.commit)
+    told = confirm_at(root, roadmap_rel, session, res.commit).notes
     return res._replace(notes=res.notes + told + (RESET_DONE,))
 
 
@@ -594,10 +633,12 @@ def _unwritten_report(root, git, watched: list, tip: str, trust, own) -> list:
 
 
 def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = None) -> tuple:
-    """(확인한 끝, 알림들). `confirmed` 가 없으면 읽을 끝까지의 확인되지 않은 남의 고침(규칙 · 대기 줄 두 쪽)을 커밋마다 차이와 함께
+    """(확인한 끝 — `confirmed` 를 줬으면 절에 실제로 적은 끝, 알림들).
+    `confirmed` 가 없으면 읽을 끝까지의 확인되지 않은 남의 고침(규칙 · 대기 줄 두 쪽)을 커밋마다 차이와 함께
     보이고 마지막 줄 `확인할 끝: <40자>` 로 BranchError(1) — 남의 고침이 없으면 (끝, (NOTHING_TO_CONFIRM,)).
     이 기계가 쓴 것으로 적힌 고침 목록이 있으면 `show` 와 같은 목록 줄을 `확인할 끝` 앞에 함께 싣는다(남의 고침이 없으면 0 으로).
-    `confirmed` 는 40자 전체만 받고(아니면 BranchError(2)) 지금 읽을 끝과 같을 때만 `확인한 끝` 을 `확인 · <그 끝>` 한 줄로 둔다 —
+    `confirmed` 는 40자 전체만 받고(아니면 BranchError(2)) 지금 읽을 끝과 같을 때만 `확인한 끝` 을 그 끝 가운데 올라간 데까지 옮긴다
+    (`confirm_at` — 올라간 끝을 모르면 옮기지 않고 BranchError(1)) —
     다르면 다시 센 보고(남의 고침 · 목록)로 BranchError(1), 둘 다 없으면 (끝, (NOTHING_TO_CONFIRM,)). 기계 상태를 읽지 못하거나 상태 브랜치가 갈라졌으면 BranchError(3), 없으면 1.
     쓸 수 없는 레포(꺼짐 · 규칙 거절 · 설정 오류)면 (None, (알림,)) — 표지는 그보다 먼저 본다."""
     CB._need_marker(root, roadmap_rel, session)
@@ -615,10 +656,13 @@ def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = Non
         raise CB.BranchError(1, NO_STATE_BRANCH)
     if confirmed == seen:
         try:
-            told = confirm_at(root, roadmap_rel, session, seen)
+            got = confirm_at(root, roadmap_rel, session, seen)
+            behind = got.end is not None and uploaded_end(root, team.name, seen) != seen
         except Exception as exc:
             raise CB.BranchError(3, "확인한 끝을 기록하지 못했다 — %s: %s" % (type(exc).__name__, CB.visible(CB._first_line(exc))))
-        return seen, told + (CONFIRMED % seen,)
+        if got.end is None:
+            raise CB.BranchError(1, END_UNKNOWN + END_UNKNOWN_HOW)
+        return got.end, got.notes + ((END_BEHIND,) if behind else ()) + (CONFIRMED % got.end,)
     lines, needed, listed = _foreign_report(root, team, seen, rows)
     import conductor_status as CST   # 목록 줄은 show 와 같은 함수로 낸다 — confirm 만 쓰니 함수 안에서 가져온다
     own = CST.own_lines(listed)   # 이 기계가 쓴 것으로 적힌 고침 — sync 는 이 목록을 접지 않으니 목록과 끝을 한 출력에 묶는다
@@ -633,10 +677,11 @@ def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = Non
 
 def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list] = None) -> Optional[int]:
     """`tip`(쓴 뒤 읽을 끝)에서 두 쪽의 확인되지 않은 남의 고침 수(규칙 · 대기 줄 경로를 바꾼 서로 다른 커밋)를 세고 `확인한 끝` 절을 줄인다.
-    0 이고 같은 범위에 그 경로를 바꾼 `씀` 커밋(이 기계가 쓴 것으로 적힌 고침)도 없으면 절을 `확인 · <tip>` 한 줄로,
-    아니면 `씀` 줄 가운데 `<확인 끝>..<tip>` 에 없는 것(다시 만들기로 버려진 커밋)만 지운다 — 그 목록은 사용자에게 보인 뒤
+    0 이고 같은 범위에 그 경로를 바꾼 `씀` 커밋(이 기계가 쓴 것으로 적힌 고침)도 없으면 확인한 끝을 `tip` 가운데 올라간 데까지
+    옮기고(`confirm_at` — 다 올라갔으면 절은 `확인 · <tip>` 한 줄이다),
+    아니거나 올라간 끝을 모르면 `씀` 줄 가운데 `<확인 끝>..<tip>` 에 없는 것(다시 만들기로 버려진 커밋)만 지운다 — 그 목록은 사용자에게 보인 뒤
     `confirm --confirmed <끝>` 으로만 접는다.
-    재지 못하면 None — 절을 건드리지 않는다. `notes` 를 주면 알릴 줄을 더한다(옛 `## 레포 설정` 절을 지움 · 「씀」 줄이 500 을 넘음)."""
+    재지 못하면 None — 절을 건드리지 않는다. `notes` 를 주면 알릴 줄을 더한다(옛 `## 레포 설정` 절을 지움 · 올라간 끝을 몰라 옮기지 않음 · 「씀」 줄이 500 을 넘음)."""
     team = CB.team_of(root, roadmap_rel)
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
     try:
@@ -652,13 +697,17 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     found, listed = got
     keep = rows
     if not found and not listed:   # 남의 고침도 이 기계가 쓴 것으로 적힌 고침도 없다 — 그때만 접는다
-        if [(r["끝"], r["까닭"]) for r in rows] != [(tip, cs.TRUST_WHY[0])]:
-            keep = [{"끝": tip, "까닭": cs.TRUST_WHY[0], "때": CB.stamp(), "세션": session}]
-    else:
-        rc, out, _e = git.run_err("log", "--format=%H", "%s..%s" % (trust[0], tip) if trust[0] else tip)
-        if rc == 0:
-            inside = set(out.split())
-            keep = [r for r in rows if r["까닭"] == cs.TRUST_WHY[0] or r["끝"] in inside]
+        if [(r["끝"], r["까닭"]) for r in rows] == [(tip, cs.TRUST_WHY[0])]:
+            return 0
+        done = confirm_at(root, roadmap_rel, session, tip)
+        if notes is not None:
+            notes.extend(done.notes)
+        if done.end is not None:
+            return 0
+    rc, out, _e = git.run_err("log", "--format=%H", "%s..%s" % (trust[0], tip) if trust[0] else tip)
+    if rc == 0:
+        inside = set(out.split())
+        keep = [r for r in rows if r["까닭"] == cs.TRUST_WHY[0] or r["끝"] in inside]
     if keep != rows:
         old_settings = cs.has_old_repo_settings(path)
         data[cs.TRUST] = keep
