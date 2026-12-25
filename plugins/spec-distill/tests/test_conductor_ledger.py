@@ -409,6 +409,17 @@ class Together(TLS.TeamRepo):
                 self.assertEqual(self.paths(), ["/first"])
                 L.update(self.w, self.rm, TLS.SID, lambda d: d["자원"].clear())
 
+    def test_settle_that_only_narrows_waits_too(self):
+        """남의 고침이 있어 확인한 끝을 옮기지 못하고 버려진 「씀」 줄만 지울 때도 앞 명령의 저장을 기다린다."""
+        w, made, why = str(self.w), "a" * 40, lambda: [r["까닭"] for r in self.load()[cs.TRUST]]
+        LS.confirm_at(w, self.rm, TLS.SID, self.tip())
+        LS.CB.record_own(w, self.rm, TLS.SID, [made])
+        self.assertEqual(why(), list(cs.TRUST_WHY))
+        tip, found = self.foreign_edit(), []
+        other = threading.Thread(target=lambda: found.append(LS.settle(w, self.rm, TLS.SID, tip)))
+        self.write_first(other.start, other.join)
+        self.assertEqual((found, why(), self.paths()), ([1], [cs.TRUST_WHY[0]], ["/first"]))
+
     def test_settle_measured_before_another_write(self):
         """재는 동안 다른 명령이 `확인한 끝` 에 더한 줄은 잰 적이 없으므로 줄이지 않는다."""
         LS.CB.record_own(str(self.w), self.rm, TLS.SID, ["a" * 40])   # 이 줄 때문에 줄일 것이 있다
