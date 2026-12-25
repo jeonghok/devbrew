@@ -1381,6 +1381,76 @@ class AskedByNobodyTests(SweepCase):
                     self.kept(wt, "워크트리 폴더 안의 것을 확인하지 못했다")
                     shut.chmod(0o755)
 
+    def test_kept_with_a_repo_in_an_ignored_folder(self):
+        # git 은 무시하는 폴더를 묻지 않고 지운다 — 거기 받아 둔 레포에만 있는 커밋은 되찾을 수 없다
+        rig = self.rig
+        for wt in self.both():
+            with self.subTest(wt.name):
+                clone = wt / ".claude" / "scratch" / "clone"
+                rig.git("clone", "-q", rig.repo, clone)
+                rig.commit(clone)
+                self.kept(wt, "git 이 무시하는 폴더에 다른 레포가 있다(.claude/scratch/clone)")
+                self.assertTrue((clone / "new.txt").exists())
+
+    def test_kept_with_a_bare_repo_in_an_ignored_folder(self):
+        # git 은 bare 레포를 폴더 하나가 아니라 파일마다 낸다
+        rig = self.rig
+        for wt in self.both():
+            with self.subTest(wt.name):
+                rig.git("clone", "-q", "--bare", rig.repo, wt / ".claude" / "scratch" / "x.git")
+                self.kept(wt, "다른 레포가 있다(.claude/scratch/x.git)")
+
+    def test_first_of_the_repos_is_named_with_the_number_of_the_rest(self):
+        rig = self.rig
+        wt = rig.agent("a1")
+        for name in ("c", "a", "b"):
+            rig.git("init", "-q", wt / ".claude" / "scratch" / name)
+        self.kept(wt, "다른 레포가 있다(.claude/scratch/a 외 2개)")
+
+    def test_removed_with_ignored_files_that_are_not_a_repo(self):
+        for wt in self.both():
+            with self.subTest(wt.name):
+                scratch = wt / ".claude" / "scratch"
+                (scratch / "objects").mkdir(parents=True)
+                for name in ("HEAD", "log.txt", "objects/x"):   # HEAD 와 objects 만으로는 bare 레포가 아니다
+                    (scratch / name).write_text("x", encoding="utf-8")
+                self.removed(wt)
+
+    def test_registered_worktree_in_an_ignored_folder_is_only_judged_as_one(self):
+        rig = self.rig
+        for wt in self.both():
+            with self.subTest(wt.name):
+                inner = rig.worktree(wt / ".claude" / "scratch" / "topic", "--detach")
+                self.assertEqual(self.kept(wt), "남김 — 안쪽 워크트리 %s: 거두는 대상이 아니다: %s" % (inner, wt))
+
+    def test_kept_when_an_ignored_folder_cannot_be_read(self):
+        # git 은 열지 못한 폴더를 경고만 하고 0 으로 끝난다
+        for wt in self.both():
+            with self.subTest(wt.name):
+                shut = wt / ".claude" / "shut"
+                shut.mkdir(parents=True)
+                shut.chmod(0)
+                self.addCleanup(lambda p=shut: p.exists() and p.chmod(0o755))
+                self.kept(wt, "다른 레포가 있는지 확인하지 못했다")
+
+    def test_kept_when_ignored_folders_cannot_be_listed(self):
+        # 이 git 명령만 실패하거나 늦게 할 방법이 레포 안에는 없어, 그 명령에서만 다르게 도는 git 을 PATH 앞에 둔다
+        rig = self.rig
+        wts = list(self.both())
+        git = rig.t / "git-bin" / "git"
+        git.parent.mkdir()
+        for how, limit in (("exit 1", 20), ("exec sleep 30", 2)):
+            git.write_text("#!/bin/bash\n[[ \" $* \" == *\" --ignored \"* ]] && %s\nexec %s \"$@\"\n" % (
+                how, shutil.which("git", path=SAFE_PATH)), encoding="utf-8")
+            git.chmod(0o755)
+            out, took = rig.python("reclaim.COMMAND_S = %d\nprint(*reclaim.sweep(sys.argv[2]), sep='\\n')" % limit,
+                                   env={"PATH": "%s:%s" % (git.parent, rig.env["PATH"])})
+            with self.subTest(how):
+                self.assertLess(took, 25)
+                for wt in wts:
+                    self.assertTrue(wt.exists(), out)
+                self.assertIn("다른 레포가 있는지 확인하지 못했다", "\n".join(out))
+
 
 class PairTests(SweepCase):
     """워크트리와 함께 거두는 짝 임시 폴더. 워크트리는 모두 지워도 되는 것이라, 폴더가 남으면 폴더의 까닭이다."""

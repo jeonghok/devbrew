@@ -682,6 +682,7 @@ def agent_reasons(scan: Scan, w: dict, reported: bool = False, abandon: bool = F
             ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
             ("보이는 세션을", lambda: _session_lines(scan, path)),
             ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
+            ("무시하는 폴더에 다른 레포가 있는지", lambda: _inner_repo_lines(scan, path)),
             ("커밋이 다른 브랜치에도 있는지", lambda: _commit_lines(scan, w, _own_branches(scan, path) | {own})),
         )
     return reasons
@@ -730,6 +731,27 @@ def _stray_lines(scan: Scan, path: str) -> List[str]:
         tracked = set(out.split("\0"))
         stray = [n for n in stray if repo_defaults.WORKTREE_HOME + n not in tracked]
     return ["%s 안에 등록되지 않은 것이 있다(%s)" % (repo_defaults.WORKTREE_HOME, ", ".join(stray))] if stray else []
+
+
+def _inner_repo_lines(scan: Scan, path: str) -> List[str]:
+    """git 이 무시하는 자리에 받아 둔 다른 레포 — git 은 묻지 않고 함께 지우고, 거기에만 있는 커밋은 되찾을 수 없다. 등록된
+    워크트리는 `_nested_lines` 가 본다. 추적되는 파일이 있는 폴더에 만든 레포는 이 목록에 나오지 않는다."""
+    rc, out, err = scan.git(path, "-c", "core.fsmonitor=false", "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
+    if rc or err:   # 열지 못한 폴더는 경고만 나오고 0 으로 끝난다
+        raise Fail(2, "git ls-files: %s" % workspace._one_line(err))
+    found = [entry.rpartition("/") for entry in out.split("\0")[:-1]]
+    # 판정하는 사이에 생긴 워크트리를 다른 레포라고 하지 않게 목록을 다시 읽는다 — 그것은 `_moved` 가 본다
+    now = worktrees(scan.root, timeout=COMMAND_S) if any(not name for _folder, _, name in found) else []
+    known = {identity(w["path"]) for w in now}
+    repos = []
+    for folder, _, name in found:
+        at = os.path.join(path, folder)
+        if not name and identity(at) not in known:   # git 은 안쪽 레포만 `/` 로 끝나는 폴더 하나로 낸다
+            repos.append(folder)
+        elif name == "HEAD" and all(os.path.isdir(os.path.join(at, n)) for n in ("objects", "refs")):   # bare 는 파일마다 낸다
+            repos.append(folder)
+    more = " 외 %d개" % (len(repos) - 1) if len(repos) > 1 else ""
+    return ["git 이 무시하는 폴더에 다른 레포가 있다(%s%s)" % (repos[0], more)] if repos else []
 
 
 def _unfinished_lines(scan: Scan, path: str) -> List[str]:
@@ -782,6 +804,7 @@ def copy_reasons(scan: Scan, w: dict, reported: bool = False, quick: bool = Fals
             ("안쪽 워크트리를", lambda: _nested_lines(scan, path, reported)),
             ("보이는 세션을", lambda: _session_lines(scan, path)),
             ("커밋하지 않은 변경을", lambda: _changed_lines(scan, path)),
+            ("무시하는 폴더에 다른 레포가 있는지", lambda: _inner_repo_lines(scan, path)),
             ("커밋이 다른 브랜치에도 있는지", lambda: _copy_commit_lines(scan, w, _own_branches(scan, path))),
         )
     return reasons
