@@ -13,12 +13,15 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
+import fcntl
 import json
 import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -436,8 +439,39 @@ def takeover(d: Path, session: str):
     return prev
 
 
+LOCK_WAIT = 10   # 다른 쓰기가 끝나기를 기다리는 초
+
+
+@contextlib.contextmanager
+def locked(d: Path, what: str = "기계 상태"):
+    """폴더 `d` 의 파일을 읽고 고쳐 저장하는 동안 다른 명령의 쓰기를 막는다 — 읽기부터 저장까지 이 안에서 한다. 폴더 자신에 잠금을
+    걸어 새 파일이 생기지 않고, 프로세스가 죽으면 풀린다. LOCK_WAIT 초 안에 잡지 못하면 MachineError 다. 파일 잠금이
+    안 되는 파일 시스템이면 한 줄을 알리고 잠금 없이 간다. 겹쳐 잡으면 자기를 기다린다.
+    `what` 은 오류 글에서 부르는 이름이다."""
+    try:
+        fd = os.open(str(d), os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as exc:
+        raise MachineError("%s 폴더를 열지 못했다: %s (%s)" % (what, d, exc.strerror))
+    try:
+        end = time.monotonic() + LOCK_WAIT
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    raise MachineError("다른 명령이 %s에 쓰고 있어 %s초를 기다렸으나 끝나지 않았다" % (what, LOCK_WAIT))
+                time.sleep(0.05)
+            except OSError as exc:   # 파일 잠금이 안 되는 파일 시스템
+                print("[spec-distill] %s 폴더를 잠그지 못해 잠금 없이 간다 — %s: %s" % (what, d, exc), file=sys.stderr)
+                break
+        yield
+    finally:
+        os.close(fd)
+
+
 def save(path: Path, roadmap_rel: str, data: dict, session: str) -> None:
-    """표지를 쥔 세션만 쓴다. 임시 파일 + os.replace 로 원자적으로."""
+    """표지를 쥔 세션만 쓴다. 임시 파일 + os.replace 로 원자적으로. 읽은 것을 고쳐 쓰는 것이면 읽기부터 `locked` 안에서 한다."""
     path = Path(path)
     _need_session(session)
     owner = holder(path.parent)

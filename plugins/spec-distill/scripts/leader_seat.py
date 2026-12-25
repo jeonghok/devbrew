@@ -106,7 +106,7 @@ class RulesState(NamedTuple):
 
 
 class Recorded(NamedTuple):
-    end: Optional[str]    # `확인한 끝` 절에 실제로 적혀 있는 끝 — 올라간 끝을 몰라 옮기지 않았으면 None
+    end: Optional[str]    # `확인한 끝` 절에 실제로 적혀 있는 끝 — 옮기지 않았으면(올라간 끝을 모름 · 잰 뒤 절이 바뀜) None
     notes: tuple          # 알릴 줄들
 
 
@@ -146,26 +146,31 @@ def uploaded_end(root, name: str, tip: str) -> Optional[str]:
     return tracked if _holds(root, tracked, tip) else None
 
 
-def confirm_at(root, roadmap_rel: str, session: str, tip: str) -> Recorded:
+def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optional[list] = None) -> Recorded:
     """기계 상태 `확인한 끝` 절의 `확인` 줄을 `tip` 가운데 올라간 끝(`uploaded_end`)으로 둔다 — 올라가지 않은 커밋은 다시 얹으면
     버려져, 적어 두면 다음 판정이 막힌다. 이미 적힌 끝이 더 앞서 있고 `tip` 의 이력에 들어 있으면 그대로 둔다 — 들어 있지 않으면
     (원격이 되돌려진 때) 두지 않는다. 적은 끝 뒤 `tip` 까지의 `씀` 줄은 남기고 나머지 줄은 지운다.
-    올라간 끝을 모르면 절을 건드리지 않는다. 알릴 줄에는 옛 `## 레포 설정` 절을 지웠다는 것도 든다."""
+    올라간 끝을 모르면 절을 건드리지 않는다. 알릴 줄에는 옛 `## 레포 설정` 절을 지웠다는 것도 든다.
+    `measured`(재고 온 쪽이 읽은 절의 줄들)를 주면, 그 사이 다른 명령이 절을 바꿨을 때도 건드리지 않는다."""
     end = uploaded_end(root, CB.team_of(root, roadmap_rel).name, tip)
     if end is None:
         return Recorded(None, (END_UNKNOWN,))
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
-    old_settings = cs.has_old_repo_settings(path)
-    data = cs.load(path, roadmap_rel)
-    mark = {"끝": end, "까닭": cs.TRUST_WHY[0], "때": CB.stamp(), "세션": session}
-    for row in data[cs.TRUST]:
-        if (row["까닭"] == cs.TRUST_WHY[0] and row["끝"] != end
-                and _holds(root, end, row["끝"]) and _holds(root, row["끝"], tip)):
-            mark = row
-    rc, out, _e = CB.git(root, "rev-list", "%s..%s" % (mark["끝"], tip))
-    after = set(out.split()) if rc == 0 else None   # 세지 못하면 `씀` 줄을 지우지 않는다
-    data[cs.TRUST] = [mark] + [r for r in data[cs.TRUST] if r["까닭"] == cs.TRUST_WHY[1] and (after is None or r["끝"] in after)]
-    cs.save(path, roadmap_rel, data, session)
+    with cs.locked(path.parent):
+        old_settings = cs.has_old_repo_settings(path)
+        data = cs.load(path, roadmap_rel)
+        if measured is not None and data[cs.TRUST] != measured:
+            return Recorded(None, ())
+        mark = {"끝": end, "까닭": cs.TRUST_WHY[0], "때": CB.stamp(), "세션": session}
+        for row in data[cs.TRUST]:
+            if (row["까닭"] == cs.TRUST_WHY[0] and row["끝"] != end
+                    and _holds(root, end, row["끝"]) and _holds(root, row["끝"], tip)):
+                mark = row
+        rc, out, _e = CB.git(root, "rev-list", "%s..%s" % (mark["끝"], tip))
+        after = set(out.split()) if rc == 0 else None   # 세지 못하면 `씀` 줄을 지우지 않는다
+        data[cs.TRUST] = [mark] + [r for r in data[cs.TRUST]
+                                   if r["까닭"] == cs.TRUST_WHY[1] and (after is None or r["끝"] in after)]
+        cs.save(path, roadmap_rel, data, session)
     return Recorded(mark["끝"], (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ())
 
 
@@ -448,7 +453,7 @@ def _pending_team(root, roadmap_rel: str):
         return None
 
 
-def pending_team(root, roadmap_rel: str) -> bool:   # 이 트리에는 부르는 곳이 없다 — 열린 PR #538 의 `user_words.py` 가 부른다
+def pending_team(root, roadmap_rel: str) -> bool:
     """team 형식이고 상태 브랜치가 켜져 있는가 — 브랜치가 아직 없어도 참이다(그때 대기 줄은 기계 상태에 쌓고 알린다)."""
     return _pending_team(root, roadmap_rel) is not None
 
@@ -790,10 +795,9 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     team = CB.team_of(root, roadmap_rel)
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
     try:
-        data = cs.load(path, roadmap_rel)
+        rows = cs.load(path, roadmap_rel)[cs.TRUST]
     except Exception:
         return None
-    rows = data[cs.TRUST]
     trust = TS.trust_of(rows)
     git = Git(str(root))
     got = TS.split_edits(git, tip, trust, _watched(team))   # 한 번 재고 `씀` 으로 가른다
@@ -804,7 +808,7 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     if not found and not listed:   # 남의 고침도 이 기계가 쓴 것으로 적힌 고침도 없다 — 그때만 접는다
         if [(r["끝"], r["까닭"]) for r in rows] == [(tip, cs.TRUST_WHY[0])]:
             return 0
-        done = confirm_at(root, roadmap_rel, session, tip)
+        done = confirm_at(root, roadmap_rel, session, tip, rows)
         if notes is not None:
             notes.extend(done.notes)
         if done.end is not None:
@@ -814,9 +818,13 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
         inside = set(out.split())
         keep = [r for r in rows if r["까닭"] == cs.TRUST_WHY[0] or r["끝"] in inside]
     if keep != rows:
-        old_settings = cs.has_old_repo_settings(path)
-        data[cs.TRUST] = keep
-        cs.save(path, roadmap_rel, data, session)
+        old_settings = False
+        with cs.locked(path.parent):
+            data = cs.load(path, roadmap_rel)   # 재는 동안 다른 명령이 썼을 수 있다
+            if data[cs.TRUST] == rows:   # 이 절이 바뀌었으면 잰 것이 낡았다 — 줄이기는 다음 쓰기에 맡긴다
+                old_settings = cs.has_old_repo_settings(path)
+                data[cs.TRUST] = keep
+                cs.save(path, roadmap_rel, data, session)
         if old_settings and notes is not None:
             notes.append(cs.OLD_REPO_SETTINGS_DROPPED)
     if notes is not None and len([r for r in keep if r["까닭"] == cs.TRUST_WHY[1]]) > OWN_ROWS_MAX:

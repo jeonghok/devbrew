@@ -62,7 +62,7 @@ python3 "$SD/scripts/roadmap_write.py" extract --roadmap="$roadmap_path"
 
 ## 5. 적용
 
-승인된 새 표(첫 절 `## 분해안`)를 아래 펜스의 heredoc 자리에 넣어 생성기를 부른다. 로드맵 · 원본 brief · 원본 audit 경로, 사유 한 줄, 사용자 말도 각자의 heredoc 자리에 따옴표로 감싸지 않고 글자 그대로 넣는다. 경로나 사유에 줄바꿈이 있으면 넣지 말고 멈춰 그 사실을 사용자에게 보인다. 넣는 글에 그 자리의 구분 줄(`DEVBREW_REDECOMPOSE_PATH_EOF` · `DEVBREW_REDECOMPOSE_CHANGE_EOF` · `DEVBREW_REDECOMPOSE_TABLE_EOF` · `DEVBREW_REDECOMPOSE_APPROVAL_EOF`)과 똑같은 줄이 있으면 그 자리의 여는 줄과 닫는 줄의 구분자를 글에 없는 다른 낱말로 함께 바꾼다. 사용자 말이 여럿이면 `AF1=` 줄부터 그 닫는 구분 줄까지를 말마다 `AF2` · `AF3` … 으로 하나씩 더하고, `--approval="$(cat "$AF<k>")"` 를 말마다 하나씩 붙인다(`=` 꼴 — 「-」 로 시작하는 말도 옵션으로 읽히지 않는다). 표와 말은 이 펜스가 만든 임시 파일에만 살고 펜스가 끝나면 지워진다 — 세션 상태 폴더에 쓰지 않는다:
+승인된 새 표(첫 절 `## 분해안`)를 아래 펜스의 heredoc 자리에 넣어 생성기를 부른다. 로드맵 · 원본 brief · 원본 audit 경로, 사유 한 줄, 사용자 말도 각자의 heredoc 자리에 따옴표로 감싸지 않고 글자 그대로 넣는다. 사용자 말은 재분해 이력에 실려 커밋되므로, 넣기 전에 token · key · credential 로 보이는 값은 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다. 그 밖의 글자는 바꾸지 않는다. 경로나 사유에 줄바꿈이 있으면 넣지 말고 멈춰 그 사실을 사용자에게 보인다. 넣는 글에 그 자리의 구분 줄(`DEVBREW_REDECOMPOSE_PATH_EOF` · `DEVBREW_REDECOMPOSE_CHANGE_EOF` · `DEVBREW_REDECOMPOSE_TABLE_EOF` · `DEVBREW_REDECOMPOSE_APPROVAL_EOF`)과 똑같은 줄이 있으면 그 자리의 여는 줄과 닫는 줄의 구분자를 글에 없는 다른 낱말로 함께 바꾼다. 사용자 말이 여럿이면 `AF1=` 줄부터 그 닫는 구분 줄까지를 말마다 `AF2` · `AF3` … 으로 하나씩 더하고, `--approval="$(cat "$AF<k>")"` 를 말마다 하나씩 붙인다(`=` 꼴 — 「-」 로 시작하는 말도 옵션으로 읽히지 않는다). 표와 말은 이 펜스가 만든 임시 파일에만 살고 펜스가 끝나면 지워진다 — 세션 상태 폴더에 쓰지 않는다:
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -103,11 +103,12 @@ exit "$u_rc"
 - rc 0 이면 생성기가 `RISK_ORDER_NOTICE`(위험 줄에 번호가 없어 줄 순서로 매겼다는 줄)를 함께 낼 수 있다. 정보 줄이라 멈추지 않는다 — 생성기가 낸 그대로 사용자에게 보이고 이어 간다.
 - 머지되거나 끝난 에픽을 바꾸거나 지우는 표, 쓴 적 있는 번호를 다시 쓰는 표, 번호가 빈틈없이 이어지지 않는 표, 머지 여부를 알 수 없는 레포는 쓰기 전에 rc 1 이다. 새 묶음 파일 자리에 이미 `<id>.md` 가 있거나(남의 파일) 묶음이 아니던 에픽의 `<id>.md` 가 있을 때도 쓰기 전에 rc 1 이다.
 
+- 에픽이 나뉘거나 없어졌으면 `${CLAUDE_PLUGIN_ROOT}/references/user-words.md` 의 「재분해」 대로 지휘 표지를 쥐고 그 에픽에 관해 쌓인 말을 `move` 로 받을 에픽에 옮겨 같은 PR 에 싣고, 머지된 뒤 `list` 에 로드맵에 없는 에픽의 말이 남지 않았는지 본다.
 - 컨텍스트 쌓기 상태 파일이 docs 에 커밋돼 있으면 같은 로드맵 PR 에서 그 파일의 `## 분해안` 표를 `roadmap_write.py extract` 출력으로 바꿔 둔다 — 안 그러면 다음 재분해의 지금 표가 낡는다.
 
 ## 6. 올리기
 
-로드맵 수정은 2 에서 만든 `<접두>roadmap-<요지>` 브랜치에서 PR 로 올린다(`${CLAUDE_PLUGIN_ROOT}/references/conducting-manual.md` 의 6). 이 PR 도 머지 전에 `${CLAUDE_PLUGIN_ROOT}/skills/epic-conductor/references/merge-prep.md` 의 「맡는 일 — 처음」 대로 스위트 대조를 거친다. 머지는 사용자가 한다. 다른 로드맵에 알릴 일(예약 파일 · 머지 순서)은 그 로드맵의 리더 세션에 알린다.
+로드맵 수정은 2 에서 만든 `<접두>roadmap-<요지>` 브랜치에서 PR 로 올린다(`${CLAUDE_PLUGIN_ROOT}/references/conducting-manual.md` 의 6). 이 PR 도 머지 전에 `${CLAUDE_PLUGIN_ROOT}/skills/epic-conductor/references/merge-prep.md` 의 「맡는 일 — 처음」 대로 스위트 대조를 거친다. 머지는 사용자가 승인한다. 다른 로드맵에 알릴 일(예약 파일 · 머지 순서)은 그 로드맵의 리더 세션에 알린다.
 
 ## 7. 끝내기
 

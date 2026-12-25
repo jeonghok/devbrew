@@ -180,7 +180,8 @@ def update(root, roadmap: str, session: str, change, skip: tuple = ()) -> dict:
 
     표지 확인 · 읽기 · change · 쓰기는 기계 상태 폴더의 잠금(`ledger_lock`) 안이다 — 겹쳐 부른 명령이 서로의 줄을 지우지
     않는다. change 는 받은 값만 고친다 — 그 안에서 update 를 다시 부르거나 git · 네트워크를 부르지 않는다.
-    `cs.save` 를 직접 부르는 자리(`conductor_branch.py` · `leader_seat.py`)는 이 잠금 밖이다."""
+    `cs.save` 를 직접 부르는 자리(`conductor_branch.py` · `leader_seat.py`)는 같은 폴더를 `cs.locked` 로 잠근다 — 서로 막고, 겹쳐
+    잡으면 자기를 기다린다."""
     path = mpath(root, roadmap)
     _need_holder_at(path, session)   # 쥐지 않은 쪽은 잠금을 기다리지 않는다
     try:
