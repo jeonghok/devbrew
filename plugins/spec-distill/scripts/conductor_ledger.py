@@ -79,6 +79,7 @@ from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, d
                      is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
                      uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
+import resume_notice  # noqa: E402
 import session_record  # noqa: E402
 import suite_lock  # noqa: E402
 import team_files  # noqa: E402
@@ -1073,7 +1074,23 @@ def c_add(root, a) -> int:
     _tell(told)
     if a.section == AGENTS:
         _record_agent_seat(root, a, row, replaced)
+        _notice(lambda: resume_notice.sent_line(row, load(root, a.roadmap)[AGENTS]))
     return 0
+
+
+def _notice(build: Callable[[], Optional[str]]) -> None:
+    """끊기 좋은 자리의 안내 한 줄을 표준 오류로 낸다. 할 일은 이미 끝났다 — 안내를 짓지 못하면 까닭만 알리고, 표준 오류에 쓸 수
+    없으면 내지 않는다."""
+    try:
+        line = build()
+    except Exception as exc:  # noqa: BLE001
+        line = "[spec-distill] 이을 지시서 안내를 짓지 못했다 — %s" % _why(exc)
+    if not line or sys.stderr is None:   # None 에 쓰면 `print` 가 표준 출력으로 낸다
+        return
+    try:
+        print(line, file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")   # 남은 글을 끝날 때 다시 쓰다 종료 코드가 120 이 되지 않게
 
 
 def c_drop(root, a) -> int:
@@ -1359,7 +1376,10 @@ def c_cleanup_epic(root, a) -> int:
             _drop_resource_rows(root, a, gone)
     finally:
         print("정리 — 지움 %d · 건너뜀 %d · 못 지움 %d" % (count["지움"], count["건너뜀"], count["못 지움"]))
-    return 3 if count["못 지움"] else 1 if count["건너뜀"] else 0
+    if count["못 지움"] or count["건너뜀"]:
+        return 3 if count["못 지움"] else 1
+    _notice(lambda: resume_notice.merged_line(a.epic, rows[AGENTS]))
+    return 0
 
 
 KEEP_TMP_WORKS = owner_record.KEEP_TMP_WORKS   # 이 일의 임시 폴더는 남긴다 — 판정은 `owner_record.keeps_tmp`
@@ -2880,7 +2900,7 @@ def _why(exc: Exception) -> str:
     if isinstance(exc, LedgerBusy):
         text = exc.why
     else:
-        text = str(exc) if isinstance(exc, (Fail, cs.MachineError)) else "%s: %s" % (type(exc).__name__, exc)
+        text = str(exc) if isinstance(exc, (Fail, cs.MachineError, resume_notice.Unread)) else "%s: %s" % (type(exc).__name__, exc)
     return " ".join(text.splitlines())
 
 
