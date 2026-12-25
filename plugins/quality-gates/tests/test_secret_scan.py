@@ -124,6 +124,49 @@ class SecretScanTeeth(unittest.TestCase):
                 "별표는 \\* 로 쓴다. **password**: 문자열, commit df4e6d247c0a")
         self.assertTrue(scan_ok(run(text, text)))
 
+    def test_underscore_wrapped_key_with_own_underscores_blocks(self):
+        # `__KEY__` renders bold and keeps the key's own inner `__`.
+        a = self.GOOGLE
+        cases = {
+            "bold __": "__" + a + "__",
+            "in a sentence": "the key is __" + a + "__.",
+            "and split by **": "__" + a[:12] + "**" + a[12:] + "__",
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                self.assertTrue(blocked(run(payload, "")))
+
+    def test_key_between_literal_comment_marks_blocks(self):
+        # `<!--` and `-->` written as text (code spans) are not a comment: what
+        # sits between them stays on screen.
+        g, a = self.GH, self.GOOGLE
+        cases = {
+            "wrapped __": "__" + g + "__",
+            "wrapped __, own __": "__" + a + "__",
+            "backslash": g.replace("_", "\\_"),
+            "split **": g[:12] + "**" + g[12:],
+            "split ** and entity": g[:8] + "**" + g[8:12] + "&#%d;" % ord(g[12]) + g[13:],
+        }
+        for name, inner in cases.items():
+            with self.subTest(name):
+                payload = "`<!--` 는 주석을 연다. " + inner + " `-->` 는 닫는다."
+                self.assertTrue(blocked(run(payload, "")))
+
+    def test_comment_split_after_a_literal_opener_blocks(self):
+        g = self.GH
+        cases = {
+            "comment": g[:12] + "<!-- x -->" + g[12:],
+            "comment and **": g[:8] + "**" + g[8:12] + "<!-- x -->" + g[12:],
+        }
+        for name, inner in cases.items():
+            with self.subTest(name):
+                self.assertTrue(blocked(run("`<!--` 는 주석을 연다. " + inner, "")))
+
+    def test_plain_text_with_literal_marks_and_edge_underscores_passes(self):
+        text = ("`<!--` 로 열고 __주의__ `__init__` 과 `__main__` 을 본 뒤 `-->` 로 닫는다. "
+                "__token__: RequestHandler <!-- 바깥 <!-- 안 --> 메모")
+        self.assertTrue(scan_ok(run(text, text)))
+
 
 if __name__ == "__main__":
     unittest.main()

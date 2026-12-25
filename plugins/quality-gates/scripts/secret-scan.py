@@ -9,9 +9,7 @@ The raw payload is scanned first. If that finds nothing, the same rules run over
 the payload with four split marks undone — HTML comments, bold `**` / `__`,
 character entities, backslashes before ASCII punctuation — so a key split by them
 is still caught. A key split by any other mark (HTML tags, italics,
-strikethrough, zero-width characters) is NOT caught. Nor is a split key that sits
-between a literal `<!--` and `-->` (e.g. both written in code spans): the views
-drop that stretch as a comment.
+strikethrough, zero-width characters) is NOT caught.
 
 Usage: secret-scan.py --payload <file> --corpus <file>
 """
@@ -52,6 +50,11 @@ QUOTED = re.compile(r"""(['"])([^'"]{8,})\1""")
 SECRET_TOKEN = re.compile(r"[A-Za-z0-9_+=-]{16,}")
 # `<!-->` and `<!--->` are whole (empty) comments too.
 HTML_COMMENT = re.compile(r"<!--(?:-?>|.*?-->)", re.DOTALL)
+# The same, but never running across a second `<!--`: a `<!--` written as text
+# must not take the start of a key that a real comment splits further on.
+INNER_COMMENT = re.compile(r"<!--(?:-?>|(?:(?!<!--).)*?-->)", re.DOTALL)
+# `__` with no ASCII letter or digit on one side — where bold opens or closes.
+EDGE_UNDERSCORES = re.compile(r"(?<![A-Za-z0-9])__|__(?![A-Za-z0-9])")
 MD_ESCAPE = re.compile(r"\\([" + re.escape(string.punctuation) + r"])")
 
 
@@ -68,12 +71,20 @@ def normalize(text: str) -> str:
 
 
 def rendered_views(text: str) -> list[str]:
-    """The text as it reads on screen, with the split marks undone. Two views:
-    `**` removed, then `**` and `__` removed — a key may carry `__` itself."""
-    text = HTML_COMMENT.sub("", text)
-    bold_stars = text.replace("**", "")
-    return [html.unescape(MD_ESCAPE.sub(r"\1", view))
-            for view in (bold_stars, bold_stars.replace("__", ""))]
+    """The text as it may read on screen, with the split marks undone. Text alone
+    does not say which `<!--` opens a comment or which `__` is bold, so each
+    reading is its own view:
+
+    - comments removed; only the innermost removed; none removed (written as text)
+    - and for each: `**` removed; `**` and every `__`; `**` and the `__` at word
+      edges — a key may carry `__` itself
+    """
+    views = []
+    for base in (HTML_COMMENT.sub("", text), INNER_COMMENT.sub("", text), text):
+        stars = base.replace("**", "")
+        for view in (stars, stars.replace("__", ""), EDGE_UNDERSCORES.sub("", stars)):
+            views.append(html.unescape(MD_ESCAPE.sub(r"\1", view)))
+    return list(dict.fromkeys(views))                  # same text, one scan
 
 
 def _known(s: str):
