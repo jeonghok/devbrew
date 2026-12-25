@@ -135,15 +135,15 @@ context-state: REJECT <경로> (옛 seed 로는 시작하지 않는다 — /spec
 | `seed_body.py` · `seed_provenance.py` | 파일째(614줄) | `parse_reading_line` 과 그 상수 셋(`READING_HEAD` · `VERDICT_SEPS` · `SAID_HEAD`). 사용자의 말을 읽는 `user_words_model.py` 가 쓴다. 파일을 지우기 전에 `seed_review_log.py` 로 옮기고 `user_words_model.py` 22 · 25 · 385행을 고친다 |
 | `seed-input.md`(53줄) | 문장마다 출처를 가르는 규칙과 그 명령, 붙여 넣은 seed | 이어 갈 때의 규칙 10줄 — `S1` 은 원자료다 · 「다시 검증할 것」 문단의 쓰임 · seed 문장은 모두 미확인이다 · seed 를 뒤집는 법 |
 | `raw_source.py` | `locate_from_seed` · `--seed` · 명령 `first-cell` · `review-block` | 상태 파일과 brief 에서 찾는 길 · 명령 `place` · 같은 이름의 함수 |
-| `seed_review_log.py` | 명령 다섯과 도우미(266–466행). 그러면 쓰는 곳이 없어지는 `require_unambiguous` · `decision_line_problems` · `_template_guidance` · `AuditAmbiguous` · `AuditUnknownLine` · `separator_message` · `fold_for_match` · `TEMPLATE_PATH` · `EMPTY_SECTION` | 정규식 셋(`ENGINE` · `HOST` · `COUNT`) · `HOST_KINDS` · `AUDIT_HEADINGS` · `LINE_BREAK_CHARS` · `read_audit_text` · `separator_lines` · `heading_lines` · `section_body` · `duplicate_headings` · `heading_structure` · `one_line` 과 그것이 쓰는 `to_newlines`(`user_words.py` 와 `user_words_model.py` 가 쓴다). 파일 설명과, 지우는 `require_unambiguous` 를 드는 `raw_source.py` 244행의 설명을 다시 쓴다 |
+| `seed_review_log.py` | 명령 다섯과 도우미(266–466행). 그러면 쓰는 곳이 없어지는 `require_unambiguous` · `decision_line_problems` · `_template_guidance` · `AuditAmbiguous` · `AuditUnknownLine` · `separator_message` · `fold_for_match` · `HOST_KINDS` · `TEMPLATE_PATH` · `EMPTY_SECTION` | 정규식 셋(`ENGINE` · `HOST` · `COUNT`. `COUNT` 는 `shared/tests/fixtures/docreview/ac15_ident.py` 가 쓴다) · `AUDIT_HEADINGS` · `LINE_BREAK_CHARS` · `read_audit_text` · `separator_lines` · `heading_lines` · `section_body` · `duplicate_headings` · `heading_structure` · `one_line` 과 그것이 쓰는 `to_newlines`(`user_words.py` 와 `user_words_model.py` 가 쓴다). 파일 설명과, 지우는 `require_unambiguous` 를 드는 `raw_source.py` 244행의 설명을 다시 쓴다 |
 | `interview_state.py` | `seed-audit-for-session` 과 그 인자 | `migrate-legacy --seed` 와 `seed_value` · `seed_rel` · `tree_rel` |
 | `brief_review_state.py` | `--ledger-key` · `framing_degradations` · `suppression` · `direction_reviewer` | brief 리뷰의 원장 |
 | `shared/settings/legacy_names.py` | `seed_audit_topic` · `head_keys`. `head_keys` 를 쓰는 `test_roadmap_ontology.py` 65행에는 두 이름을 직접 적는다 | 나머지 이름 대응 |
 | `interview-seed-audit-template.md` | 작성 지시와 안내 괄호 글자 | 제목 순서와 꼴, `user_words_model.py` 가 읽는 줄 꼴(`### 받은 글 — ` · `### 라운드 ` · `- 물은 것:` · `- 내가 읽은 것:`). 머리에 「옛 기록을 읽을 때만 보는 틀」 |
 | `context-build/SKILL.md` | 설명과 인자 안내의 옛 seed(4 · 13행), 「seed 원문 대조」 줄(58–62행), 3.6 의 `NEW-SEED`(93행) | 3 · 3.5 단계의 조건 · 「풀린 입력」 의 풀이(112행) · 조사 agent 에 보내는 seed 쪽 설명(452 · 493 · 507–511행) · `seed-input.md` 를 가리키는 절(615–624행) |
-| `state-file.md` | `NEW-SEED` 를 말하는 글(16 · 32 · 37–38행), seed 로 부른 `ASK`(57–63행의 seed 쪽 말), 「원자료 — 판결 뒤」 표의 76 · 78행과 77행의 `SEED_ABS` 문장, 블록의 `SEED_ABS` 절반(83 · 87–92행)과 102행 | 기록으로 부른 `ASK` · 이어 갈 때(`RESUME`) 원자료를 찾는 행 · 블록 · 판결 줄 풀이 · 머리의 `seed:` 칸(새로 만들 때는 늘 `없음`) |
+| `state-file.md` | `NEW-SEED` 를 말하는 글(16 · 32 · 37–38행), seed 로 부른 `ASK`(57–63행의 seed 쪽 말), 72행의 마지막 문장(`SEED_ABS` 설명), 「원자료 — 판결 뒤」 표의 76 · 78행과 77행의 `SEED_ABS` 문장, 블록의 `SEED_ABS` 절반(83 · 87–92행)과 102행 | 기록으로 부른 `ASK` · 이어 갈 때(`RESUME`) 원자료를 찾는 행 · 블록 · 판결 줄 풀이 · 머리의 `seed:` 칸(새로 만들 때는 늘 `없음`) |
 | `finishing.md` | 붙여 넣은 seed(281–282 · 286–287행) | 첫 칸에 원자료를 싣는 갈래(73 · 84–86 · 96행. `test_handover_repairs.sh` 72 · 81행이 잰다), 옛 기록과 seed 를 함께 커밋하는 갈래 |
-| `worktree-entry.md` | `SEED_ABS` 와 거절 기록을 읽는 갈래(18 · 26 · 34–40 · 45행), 「언제」 표의 `NEW-SEED`(9행), seed 복사(88–89행) | 물음과 판정 |
+| `worktree-entry.md` | `SEED_ABS` 와 거절 기록을 읽는 갈래(18 · 26 · 34–40 · 45행), 「언제」 표의 `NEW-SEED`(9행), seed 복사(88–89행), 90행의 마지막 문장(「seed 경로로 다시 부르면 …」) | 물음과 판정 · 상태 파일 경로로 이어 가는 안내 |
 | `compression.md` · README | seed 를 만드는 절과 표 이야기 · seed 전용 문장. README 는 45행의 옛 seed 안내, 78행의 `seed_body.py`, 171행의 `locate --seed` · `first-cell` · `review-block` 설명 | — |
 | `coverage-mapper.md` · `fresh-evidence.md` | — | 칸 이름 `seed` · `reverify` 와 그 설명 한 줄씩 |
 
@@ -287,14 +287,14 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 
 **PR 1 의 과제 차례** — 앞의 넷은 지금 바로 할 수 있다.
 
-1. 스크립트의 버그와 그 테스트: `interview_state.py` · `raw_source.py`(새-3 포함) · `roadmap_render.py` · `roadmap_draft_entry.py`. `spec_review_bundle.py` 와 `roadmap_write.py` 는 코드를 먼저 고치고, 테스트 `spec_review_bundle` 과 `team_sync` 는 각각 #548 · #566 뒤에 고친다. 코드와 테스트를 나눠 커밋하지 않으려면 둘은 3 뒤로 미룬다.
-2. 열린 PR 이 없는 글의 버그: `context-build/SKILL.md` · `worktree-entry.md` · `intent-sync/SKILL.md` · 틀 셋.
+1. 스크립트의 버그와 그 테스트: `interview_state.py` · `raw_source.py`(새-3 포함) · `roadmap_render.py` · `roadmap_draft_entry.py`. `spec_review_bundle.py` 와 `roadmap_write.py` 는 그 테스트가 기다리는 PR 이 있어 5 와 6 에서 고친다.
+2. 열린 PR 이 없는 글의 버그: `context-build/SKILL.md` · `worktree-entry.md` · `intent-sync/SKILL.md`(워크트리 절 고쳐 쓰기 포함) · 틀 셋.
 3. 남길 확인 옮기기와 `parse_reading_line` 옮기기.
-4. 옛 seed 를 거절로 바꾸고 스크립트 · `state-file.md` · seed 테스트를 걷기.
-5. #548 뒤: `finishing.md` · `roadmap-draft/SKILL.md` · `pr-merge.md` 의 버그와 옛 seed 글, 그리고 `seed-input.md` · `compression.md`(둘의 글자를 `test_distortion_devices.sh` 가 잰다), 테스트 `finish_pr_merge` · `distortion_devices`, `docs/removed-tests.md`.
-6. #548 · #561 · #562 뒤: 진입 검사 옮기기(`spec-review/SKILL.md` · `switches.md` · README · 표의 테스트 넷)와 `reviewing-brief/SKILL.md`. 이름을 표에 더하는 것과 스크립트를 지우는 것은 한 커밋에서 한다. README 때문에 #566 을, `test_switch_tables.sh` 때문에 #567 을 함께 기다린다.
+4. 옛 seed 를 거절로 바꾸고 스크립트 · `state-file.md` · `context-build/SKILL.md` 와 `worktree-entry.md` 의 옛 seed 갈래 · seed 테스트를 걷기. `worktree-entry.md` 는 지우는 `locate --seed` 를 오류를 숨긴 채 부르므로 스크립트와 같은 커밋에서 걷는다.
+5. #548 뒤: `finishing.md` · `roadmap-draft/SKILL.md` · `pr-merge.md` 의 버그와 옛 seed 글, 그리고 `seed-input.md` · `compression.md`(둘의 글자를 `test_distortion_devices.sh` 가 잰다), 테스트 `finish_pr_merge` · `distortion_devices`, `docs/removed-tests.md`. `spec_review_bundle.py` 와 그 테스트도 여기서 한 커밋으로 고친다.
+6. #548 · #561 · #562 뒤: 진입 검사 옮기기(`spec-review/SKILL.md` · `switches.md` · README · 표의 테스트 넷)와 `reviewing-brief/SKILL.md`, README 의 옛 seed 글(45 · 78 · 171행), `roadmap_write.py` 와 그 테스트(`team_sync` · `team_write`). 이름을 표에 더하는 것과 스크립트를 지우는 것은 한 커밋에서 한다. README 와 `test_team_sync.sh` 때문에 #566 을, `test_switch_tables.sh` 때문에 #567 을 함께 기다린다.
 
-`finishing.md` 가 옛 seed 를 아직 말하는 동안(4 와 5 사이)은 PR 안의 중간 상태다. PR 1 은 여섯이 모두 끝난 뒤에 연다.
+4 가 끝나고 5 · 6 이 끝나기 전에는 `finishing.md` · `seed-input.md` · `compression.md` · README 가 옛 seed 를 아직 말한다. 이것은 PR 안의 중간 상태다. PR 1 은 여섯이 모두 끝난 뒤에 연다.
 
 **다른 일과의 차례**
 
@@ -326,6 +326,9 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 | `roadmap_draft_entry.py` 의 출력 | AC4 | 기록 있음 · 커밋 전 · 기록이 없음 · 링크 · 트리 밖 · 종류 다름 · 칸 없음 · 옛 seed 로 끝난 brief | `test_roadmap_draft_entry.py` |
 | `pr-merge.md` 의 머지 블록 | AC5 | 머지 실패 뒤 읽기도 실패 · 자동 머지 뒤 읽기 실패 · 읽기는 성공 | `test_finish_pr_merge.sh` |
 | `spec_review_bundle.py neighbors` | AC5 | 의존 칸이 깨진 로드맵, 두 형식 | `test_spec_review_bundle.sh` |
+| 글 속 명령 블록의 `rev-parse` 여덟 자리 | AC5 | 블록마다 저장소가 아닌 폴더와, git 이 다른 이유로 거부한 폴더에서 나오는 줄 · 못 잡음: 모델이 그 줄을 읽고 하는 일 | `test_context_worktree_entry.sh` · `test_finish_commit_roadmap.sh` · `test_intent_sync_blocks.sh` · `test_finish_pr_merge.sh` · `test_spec_review_commit_fence.sh` |
+| `roadmap_write.py` 의 실패 글 | AC6 | 쓰기 앞에서 멈춤 · 검사에서 멈춤 — 하지 않은 다른 일을 대지 않는다 | `test_team_sync.sh` · `test_team_write.sh` |
+| `spec_review_bundle.py entry` 의 거절 글 | AC6 | 받지 않는 종류의 파일을 줌 — 받는 종류를 모두 댄다 | `test_spec_review_bundle.sh` |
 | `roadmap_render.bundle_parts` | AC7 | 같은 위험이 두 번호로 옴 · 네 칸 들여쓰기 | `test_roadmap_render.py` |
 | 진입 skill 의 `[devbrew-switch]` 줄 | AC8 | 이름 일곱이 각각 켜짐 · 변수 값이 `0` · 이름의 일부만 같음 | `shared/tests/test_switch_tables.sh` |
 | 프로필 둘의 보호 문장 | AC9 | 뜻 넷이 모두 있음 | 위 표의 테스트 셋 |
@@ -368,7 +371,10 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 | 이슈 #442 | 31-RC55 · 31-RC56(#489 를 합친다) |
 
 - **이슈** — PR 1 이 머지되면 #487 을 닫는다. 옛 이름과 기록 템플릿을 남긴 이유를 적는다(RC95). #442 의 4 · 8번도 적는다. PR 2 가 머지되면 #490 · #480 을 닫고, #488 은 남긴 것마다 이유를 적어 닫는다. #266 의 9번을 적는다. E8 이 승인받은 이슈 처분 목록과 견줘 겹치면 그쪽을 따른다.
-- **같은 상태를 읽는 곳** — 판결 줄은 `context-build/SKILL.md` 와 `state-file.md` 가 읽고, 결정 줄은 brief 묶음 · 로드맵 잡기 · team 형식(`team_write.py` · `team_check.py`)이 같은 함수로 읽는다. PR 1 뒤에 이 셋을 옛 brief 하나와 새 brief 하나로 돌려 본다.
+- **같은 상태를 읽는 곳** — 판결 줄은 `context-build/SKILL.md` 와 `state-file.md` 가 읽는다. 옛 기록의 결정 줄은 길마다 따로 읽는다.
+  - brief 묶음은 PR 1 이 고치는 `raw_source.decision_lines` 로 읽는다. PR 1 뒤에 옛 brief 하나와 새 brief 하나로 돌려 본다.
+  - 로드맵 잡기(`roadmap-draft/SKILL.md` 77행)와 이어 가기(`state-file.md` 72 · 104행)는 모델이 기록을 직접 읽는다. 고친 함수를 거치지 않으므로, 두 글에 「코드 블록 안에 있는 `## 6. 리뷰 결정` 절은 사용자의 결정으로 읽지 않는다」 는 문장을 더한다.
+  - team 형식의 `team_files.decision_lines` 는 이름만 같은 다른 함수이고 `INTENT.md` 를 읽는다. 고치지 않는다.
 - **되돌아오는 길** — 고치기 직전 확인에서 표와 다르면 표를 고친다. 다른 에픽이 예약한 파일을 새로 고쳐야 하면 재분해 신호로 리더에게 알린다.
 
 ## Acceptance Criteria
