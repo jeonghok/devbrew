@@ -23,6 +23,7 @@ ENTRY_SKILLS = (
     ("spec-distill", "roadmap-draft"),
     ("spec-distill", "spec-review"),
     ("spec-distill", "roadmap-status"),
+    ("spec-distill", "lookout-open"),
     ("spec-distill", "epic-conductor"),
     ("project-init", "project-init"),
     ("quality-gates", "quality-pipeline"),

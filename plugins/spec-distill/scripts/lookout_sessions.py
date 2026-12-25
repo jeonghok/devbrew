@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """lookout_sessions.py — Lookout 수집기의 세션 몫. 읽기만 하고 표준 라이브러리만 쓴다.
 
-- list_sessions: `claude agents --json` 이 낸 세션 목록(프로세스 번호 · 세션 번호 · 작업 폴더 · 종류).
+- list_sessions: `claude agents --json` 이 낸 세션 목록(프로세스 번호 · 세션 번호 · 작업 폴더 · 종류 · 입력 대기 사유).
 - read_record: 세션 기록에서 모델 · effort · 컨텍스트 토큰 · 마지막 답의 첫 줄 · 마지막 활동 · 열린 질문 창.
 
 세션 기록에서 옮기는 글은 둘뿐이다 — 마지막 답의 첫 줄(제어 문자를 지우고 `LAST_LINE_MAX` 자로 자름)과 열려 있는 질문 창의
@@ -56,7 +56,9 @@ def list_sessions(timeout: float = 10.0) -> list:
             continue
         if not isinstance(cwd, str):
             continue
-        out.append({"pid": pid, "session_id": sid, "cwd": cwd, "kind": kind if isinstance(kind, str) else None})
+        waiting = row.get("waitingFor")
+        out.append({"pid": pid, "session_id": sid, "cwd": cwd, "kind": kind if isinstance(kind, str) else None,
+                    "waiting_for": waiting if isinstance(waiting, str) else None})
     return out
 
 

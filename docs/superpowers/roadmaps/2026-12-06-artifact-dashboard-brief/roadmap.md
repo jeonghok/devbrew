@@ -12,10 +12,10 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### E1 — 큰 그림과 현황 화면(칸반) · 산출물
 - 의도: 흩어진 병렬 작업의 현황을 한 자리에서 따라가게 한다 — 큰 그림(화면 자리 · 지을 바탕 · 이을 단위)을 사용자와 먼저 잡고 가장 얇은 현황 화면을 끝까지 돌린다
 - 범위:
-  - 한다: 화면 자리 · 지을 바탕 · 칸반의 카드와 칸을 설계에서 사용자와 정하기, 에픽 단계를 보이는 현황 화면과 산출물(로드맵 · 설계 · 계획) 보기, 구조 그림 · 아키텍처가 올 자리 만들기, 문서의 목표 · 하지 않는 것 · 기준을 읽어 보이기, 세션마다 실제로 돈 모델 · 추론 강도 보이기
+  - 한다: 화면 자리 · 지을 바탕 · 칸반의 카드와 칸을 설계에서 사용자와 정하기, 에픽 단계를 보이는 현황 화면과 산출물(로드맵 · 설계 · 계획) 보기, 구조 그림 · 아키텍처가 올 자리 만들기, 문서의 목표 · 하지 않는 것 · 기준을 읽어 보이기, 세션마다 실제로 돈 모델 · 추론 강도 보이기, team 형식 로드맵을 보드 · 간트 · 흐름 · 방향에 보이기(#450)
   - 안 한다: herdr 대체 경로 걷어 내기, 리뷰 배경, 도표 요구 넣기와 문서 약속 바꾸기(E3), 설정한 모델 · 추론 강도와 견주기(E5)
 - 의존: 없음
-- 브랜치: feature/status-board-skeleton, feature/lookout-screen-shell, feature/lookout-roadmap-views
+- 브랜치: feature/status-board-skeleton, feature/lookout-screen-shell, feature/lookout-roadmap-views, feature/lookout-team-roadmaps
 - 묶음: E1.md
 - 경로 예약: plugins/spec-distill/scripts/roadmap_status.py, plugins/spec-distill/scripts/control_plane.py, plugins/spec-distill/scripts/gh_repo.py, plugins/spec-distill/scripts/workflow_superpowers.py, plugins/spec-distill/dependencies.md, plugins/spec-distill/README.md, plugins/spec-distill/scripts/lookout_collect.py, plugins/spec-distill/scripts/lookout_doc.py, plugins/spec-distill/scripts/lookout_epics.py, plugins/spec-distill/scripts/lookout_github.py, plugins/spec-distill/scripts/lookout_sessions.py, plugins/spec-distill/scripts/lookout_install.py, plugins/spec-distill/herdr/lookout/, plugins/spec-distill/skills/lookout-open/, shared/settings/repo_defaults.py, shared/entry/check_invocation_surface.py
 
@@ -25,9 +25,9 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
   - 한다: 진입에서 hc 설치와 herdr 터미널 안인지 확인하고 멈춰 안내하기, 하위 agent 로 가는 대체 경로와 그것을 고정한 문서 · 테스트 걷어 내기, herdr 쪽으로 옮길 것 옮기기, herdr 앱을 필수로 할지 E1 결과에 맞춰 정하기
   - 안 한다: 리뷰어를 세션으로 옮길지 정하기(E4), 화면 만들기
 - 의존: E1
-- 브랜치: feature/herdr-required-entry
+- 브랜치: feature/herdr-required-entry, feature/herdr-worker-cleanup
 - 묶음: E2.md
-- 경로 예약: plugins/spec-distill/dependencies.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/scripts/conductor_note.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/README.md, shared/deps/check_deps.py
+- 경로 예약: plugins/spec-distill/dependencies.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/scripts/conductor_note.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/README.md, shared/deps/check_deps.py, plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-resume.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/skills/epic-conductor/references/merge-prep.md, plugins/spec-distill/scripts/merge_prep.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/quality-gates/dependencies.md, plugins/quality-gates/README.md, plugins/project-init/dependencies.md, plugins/project-init/README.md, shared/README.md, README.md, tools/plugin-evals/
 
 ### E3 — 도표와 같은 이해
 - 의도: 설계문서와 로드맵을 사용자가 보는 것과 에이전트가 이해하는 것이 같게 한다 — 도표를 필수로 요구하고, 에이전트가 읽는 지침을 사용자가 화면에서 본다
@@ -102,6 +102,16 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### 2026-12-24 · E1 경로 예약에 이미 머지된 계획 1(PR #477)과 열린 PR #495 가 만들고 고치는 자리 열을 더한다 — 에픽 경계 · 범위 · 의존 · 브랜치는 그대로
 - 바뀜: 바뀐 에픽 E1
 - 원문: 없음 — 승인된 계획이 이미 고치는 파일을 경로 예약에 옮겨 적은 것이다
+
+### 2026-12-25 · E2 를 PR 둘로 나눈 설계대로 둘째 브랜치를 더하고 경로 예약에 빠진 파일을 더함
+- 바뀜: 바뀐 에픽 E2 「추가한다 (Recommended)」
+- 원문:
+  - 「추가한다 (Recommended)」
+
+### 2026-12-25 · 이슈 #450(team 형식 로드맵을 Lookout 에 보이기)을 앞당겨 E1 의 넷째 PR 로 넣음 — 계획 3 이 머지된 뒤에 하고, E2 의 PR 은 이것을 기다리지 않음
+- 바뀜: 바뀐 에픽 E1 「좋아」
+- 원문:
+  - 「좋아」
 
 ## 위험 번호표
 

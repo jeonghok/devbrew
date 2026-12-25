@@ -94,6 +94,7 @@ OUTPUT_FILE_RE = re.compile(r"^(run-.+)-(merged|base)\.txt$")
 SEEN_UNSHOWN = ("- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 %d개: %s"
                 " — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)")
 SEEN_UNREAD = "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: %s — %s"
+SEEN_NAMELESS = "- 알림: %s — 그 줄은 이 대조와 견주지 못했다" % team_files.SEEN_UNREAD
 FAIL_KEYS = ("new", "fixed", "both", "unit_only")   # 대조의 실패 줄 — 이 브랜치에만 · 기본 브랜치에만 · 양쪽 다 · 이름 대조 불가
 TMP_FALLBACK_NOTE = ("[spec-distill] git 작업 트리 밖 임시 폴더를 찾지 못해 실행 폴더 안을 쓴다 — "
                      "임시 폴더가 git 밖이라고 가정한 테스트가 다르게 돌 수 있다")
@@ -689,7 +690,7 @@ def read_result(root: Path, tip: str, path: str):
 
 
 def seen_line(res: dict, root: Path, tip: str, path: str):
-    """`--result` 의 알림 한 줄 또는 None. 담당자가 적은 본 실패 이름이 보고가 보이는 실패 줄 항목(shown_items)의 글자나
+    """`--result` 의 알림(이름이 없는 본 실패 줄이 있으면 그 알림이 한 줄 더) 또는 None. 담당자가 적은 본 실패 이름이 보고가 보이는 실패 줄 항목(shown_items)의 글자나
     그 항목이 가리키는 이름(탐지 경로는 `<단위>: ` 를 뗀 이름, 이름 없는 항목은 단위 — res["names"])과 같을 때만 나온 것이다.
     앞머리 · 일부만 같은 이름(test_a 와 test_ab)은 나온 것이 아니다 — 가를 수 없으면 알린다. 기계 줄을 빠뜨린 결과 파일
     (team_files.lost_lines)과 읽기 · 풀이가 예외로 멈춘 결과 파일은 견주지 못한 것으로 알린다 — 판정 줄을 막지 않는다."""
@@ -709,11 +710,14 @@ def seen_line(res: dict, root: Path, tip: str, path: str):
     for name in result.seen:
         if name not in unshown and name not in present:
             unshown.append(name)
-    return SEEN_UNSHOWN % (len(unshown), " · ".join(unshown)) if unshown else None
+    lines = [SEEN_UNSHOWN % (len(unshown), " · ".join(unshown))] if unshown else []
+    if team_files.SEEN_UNREAD in result.unread:
+        lines.append(SEEN_NAMELESS)
+    return "\n".join(lines) or None
 
 
 def report(res: dict, before_verdict=None) -> int:
-    """before_verdict 는 `판정:` 줄 바로 위에 내는 알림 한 줄(없으면 None) — 판정과 종료 코드에 쓰지 않는다."""
+    """before_verdict 는 `판정:` 줄 바로 위에 내는 알림(없으면 None) — 판정과 종료 코드에 쓰지 않는다."""
     for note in res["notes"]:
         print("- " + note)
     for label, key in (("이 브랜치에만 있는 실패", "new"), ("기본 브랜치에만 있는 실패(고쳐짐)", "fixed"),
