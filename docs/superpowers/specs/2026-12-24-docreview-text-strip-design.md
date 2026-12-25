@@ -235,7 +235,7 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 
 - 설치본이 바뀌므로 spec-distill 과 quality-gates 의 판을 한 번씩 올리고 CHANGELOG 에 적는다. quality-gates 는 엔진 스크립트를 심볼릭 링크로 싣는다.
 - CHANGELOG 의 「없앰」 에 적을 것: `ask-material` 명령 · 환경 변수 둘과 프로필 칸 `summary_width` · 지적 종류와 집계의 한국어 이름 · 라벨 꼬리를 떼는 규칙.
-- **로드맵.** 구현 전에 로드맵의 E10 블록을 고치는 PR 을 따로 머지한다. 의존에 E9 를 더하고, 경로 예약에 `plugins/spec-distill/skills/reviewing-brief/` · `plugins/spec-distill/skills/context-build/` · `plugins/spec-distill/README.md` 를 더하고, 범위에 그 두 skill 의 질문 재료 구절을 적는다. 머지는 따로 묻는다.
+- **로드맵.** 구현 전에 로드맵의 E10 블록을 고치는 PR 을 따로 머지한다(#523 으로 2026-12-24 에 머지했다). 의존에 E9 를 더하고, 경로 예약에 `plugins/spec-distill/skills/reviewing-brief/` · `plugins/spec-distill/skills/context-build/` · `plugins/spec-distill/README.md` 를 더하고, 범위에 그 두 skill 의 질문 재료 구절을 적는다. 머지는 따로 묻는다.
 
 ## 역할 파일
 
@@ -472,7 +472,7 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 ## Handoff Context
 
 - **브랜치:** `feature/docreview-text-strip`. 이 설계문서는 머지 전에는 이 브랜치에만 있다.
-- **계획 앞에 할 일의 차례:** E9 의 머지 → 로드맵 PR(§10)의 머지 → 기본 브랜치를 이 브랜치에 합친다 → 먼저 머지된 겹치는 일이 바꾼 글을 확인한다 → 계획을 쓴다. 이 차례는 2026-12-24 에 바뀌었다 — 계획과 구현을 E9 의 머지 전에 시작했다(지휘 기록). 계획의 첫 과제가 자리 표다(§9).
+- **계획 앞에 할 일의 차례:** E9 의 머지 → 로드맵 PR(§10)의 머지 → 기본 브랜치를 이 브랜치에 합친다 → 먼저 머지된 겹치는 일이 바꾼 글을 확인한다 → 계획을 쓴다. 이 차례는 2026-12-24 에 바뀌었다 — E9 의 브랜치를 합치고 계획은 두 머지보다 먼저, 구현은 로드맵 PR 의 머지 뒤 E9 의 머지 전에 시작했다(지휘 기록). 계획의 첫 과제가 자리 표다(§9).
 - **계획이 정할 것:** 자리 표 · 펜스의 새 이름과 결과 글을 내는 명령 · 테스트마다의 표와 그 승인(표 밖 확인을 먼저 고쳐도 되는 조건도 함께 묻는다) · 역할 파일 변경의 보안 리뷰를 부를 때.
 - **조사 표:** `docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/inventory/refresh-2026-12-21/E10.md`.
 
