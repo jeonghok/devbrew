@@ -328,9 +328,14 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
         raise CB.BranchError(1, "상태 브랜치가 없다 — 먼저 conductor_branch.py ensure 를 돌린다")
     notes = []
     tip, split = CB.seen_tip(root, team.name)
-    if tip is None:
+    apart = tip is None
+    if apart:
         tip = local
-        notes.append(CB.visible(split or "앞선 끝을 가리지 못했다"))
+
+    def still_apart():   # 쓴 뒤에도 갈라져 있을 때만 알린다 — 올리기가 거절되면 다시 얹어 맞춘다
+        now_tip, why = CB.seen_tip(root, team.name) if apart else (local, None)
+        return () if now_tip is not None else (CB.visible(why or "앞선 끝을 가리지 못했다"),)
+
     old_text = CB.read(root, tip, team.status)
     old = None
     if old_text is not None:
@@ -360,7 +365,7 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
             notes.extend(left.notes if left else ())
             if left is None or left.onto is None:
                 notes.extend((UNCHANGED,) + _track(root, team.name))
-                return Synced(None, tuple(notes) + _settled(LS, root, roadmap_rel, session, team.name), False)
+                return Synced(None, still_apart() + tuple(notes) + _settled(LS, root, roadmap_rel, session, team.name), False)
             tip, split = CB.seen_tip(root, team.name)   # 원격 끝 위에 다시 얹었다 — 아래에서 새 끝 위에 다시 계산한다
     if split is None:   # 받아 온 끝 위에서 쓴다 — 로컬 끝에서 고침을 셈하면 남의 끝을 못 보고 「바뀐 것 없음」 으로 끝날 수 있다
         notes.extend(LS.catch_up(root, team.name, tip))   # 앞당겼으면 「다른 곳에서 이 브랜치에 썼다」 — 다시 만들 때와 같은 알림
@@ -373,7 +378,7 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
 
     res = CB.write(root, roadmap_rel, session, edit, "STATUS")
     notes.extend(res.notes + _track(root, team.name))
-    return Synced(res, tuple(notes) + _settled(LS, root, roadmap_rel, session, team.name), res.commit is not None)
+    return Synced(res, still_apart() + tuple(notes) + _settled(LS, root, roadmap_rel, session, team.name), res.commit is not None)
 
 
 # ── waiting ──────────────────────────────────────────────────────────────────

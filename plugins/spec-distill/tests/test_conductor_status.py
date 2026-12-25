@@ -183,6 +183,33 @@ class Sync(StatusRepo):
         rc, out = cli(self.w, "sync", "--roadmap", rm(ALPHA), "--session", OTHER)
         self.assertEqual(rc, 5, out)
 
+    def split(self):
+        """다른 기계가 올린 커밋과 이 기계의 올리지 못한 커밋이 갈라진다. 갈라졌다는 사유를 낼 꼴로 돌려준다."""
+        m2 = self.clone("m2")
+        self.claim(repo=m2)
+        CB.ensure(m2, rm(ALPHA), SID)
+        CB.write(m2, rm(ALPHA), SID, lambda base: {self.team.path(CB.PENDING_FILE): "- A1 · 지휘 기록 · 저쪽 줄\n"}, "저쪽 쓰기")
+        self.g("fetch", "-q", "origin", "+%s:refs/remotes/origin/conductor/%s" % (CB.ref_of(ALPHA), ALPHA))
+        tip = CB.local_tip(self.w, ALPHA)
+        self.g("update-ref", CB.ref_of(ALPHA), self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m", "올리지 못한 내 커밋"), tip)
+        seen, why = CB.seen_tip(self.w, ALPHA)
+        self.assertIsNone(seen)   # 양성 대조 — 정말 갈라졌다
+        return CB.visible(why)
+
+    def test_a_split_that_sync_reconciled_is_not_reported(self):
+        before = self.split()
+        rc, out = cli(self.w, "sync", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual((rc, CB.seen_tip(self.w, ALPHA)), (0, (CB.local_tip(self.w, ALPHA), None)), out)
+        self.assertNotIn(before, out)
+
+    def test_a_split_that_sync_could_not_reconcile_is_reported(self):
+        self.split()
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        rc, out = cli(self.w, "sync", "--roadmap", rm(ALPHA), "--session", SID)
+        seen, why = CB.seen_tip(self.w, ALPHA)
+        self.assertEqual((rc, seen), (0, None), out)
+        self.assertIn(CB.visible(why), out)
+
     def test_off_and_missing_branch(self):
         self.claim(BETA)
         rc, out = cli(self.w, "sync", "--roadmap", rm(BETA), "--session", SID)      # ensure 를 돌리지 않았다

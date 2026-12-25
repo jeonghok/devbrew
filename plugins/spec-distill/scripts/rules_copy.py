@@ -66,7 +66,7 @@ def copy_text(root, commit: str, team, which: str) -> Optional[str]:
     import conductor_branch as CB
     got = at(root, commit, team.rules)
     if got.state == STATES[2]:
-        raise CB.BranchError(3, UNREAD % (which, commit[:8]))
+        raise CB.BranchError(3, UNREAD % (which, commit[:8]), told=True)
     return got.text
 
 

@@ -58,7 +58,8 @@ ELSEWHERE = "다른 곳에서 이 브랜치에 썼다 — %s · %s"
 ADOPTED = "원격의 것을 받아 왔다 — %s(%s)"
 REMAKE_GAVE_UP = "세 번 다시 만들어도 올리지 못했다 — 로컬 커밋은 남겼다"
 UNDO_LEFT = " — 되돌리지 못한 커밋 %s 이 로컬 상태 브랜치에 남았다 — 다음 쓰기(conductor_status.py sync)가 함께 올린다"
-UNDO_UNKNOWN = " — 이 쓰기가 만든 커밋 %s 을 되돌리지 못했다 — 그 사이 로컬 상태 브랜치가 바뀌어 고침이 남았는지 확인하지 못했다"
+WRITE_LEFT = " — 이 쓰기가 만든 커밋 %s 은 올라가지 않았고 로컬 상태 브랜치에 남아 있다"
+UNDO_UNKNOWN = " — 이 쓰기가 만든 커밋 %s 을 되돌리지 않았고, 그 고침이 로컬 상태 브랜치에 남았는지 확인하지 못했다"
 HAND_MERGE = "손으로 만든 머지 커밋이 있다 — 상태 브랜치는 스크립트만 쓴다: %s"
 TRUST_NOT_CLEARED = "기계 상태의 확인한 끝 절을 비우지 못했다 — 다시 만든 상태 브랜치는 confirm 으로 확인받는다 — %s: %s"
 MESSAGE = "chore(conductor): %s · 세션 %s"   # 상태 브랜치 커밋의 글 — 한 일 · 세션 앞 8자
@@ -71,9 +72,11 @@ _NO_STATUS = "상태 계산 출력을 읽지 못했다(rc %d)"
 
 
 class BranchError(Exception):
-    def __init__(self, rc: int, msg: str):
+    """`told` — 로컬에 남은 커밋을 글이 이미 말했거나 남은 것이 없다. `_publish` 가 같은 말을 덧붙이지 않게 본다."""
+    def __init__(self, rc: int, msg: str, told: bool = False):
         super().__init__(msg)
         self.rc = rc
+        self.told = told
 
 
 # ── git ──────────────────────────────────────────────────────────────────────
@@ -754,6 +757,31 @@ def _replay(root, team: team_layout.Team, commit: str, onto: str, built: list, o
     return new or onto
 
 
+def _remake(root, team: team_layout.Team, edit, message: str, mine: Optional[str], built: list, own: frozenset,
+            before: Optional[str], remote: str, local: str) -> tuple:
+    """(새 끝, 이번 쓰기의 새 커밋 | None) — 원격 끝 위에 올리지 못한 앞 커밋들을 다시 얹고 이번 쓰기를 다시 만든다. 로컬 ref 는 옮기지 않는다."""
+    new = remote
+    pending = _commits_between(root, remote, local)
+    for commit in pending:
+        _refuse_merge(root, commit)   # 하나라도 머지 커밋이면 하나도 다시 얹지 않는다
+    for commit in pending:
+        if commit != mine:   # 이번 쓰기가 가장 최근에 만든 커밋은 다시 얹지 않고 새 끝에서 다시 만든다
+            new = _replay(root, team, commit, new, built, own)
+    try:
+        changes = edit(_base(root, new)) if edit else None
+    except Exception as exc:
+        undone = _undo_write(root, team.name, before, mine, built)
+        if isinstance(exc, BranchError) and mine:
+            raise BranchError(exc.rc, str(exc) + ("" if undone else _left_told(root, team.name, mine, UNDO_LEFT)), told=True) from exc
+        raise
+    made = None
+    if changes:
+        _check_paths(team, changes)
+        made = _build_commit(root, new, changes, message, False)
+        _note_built(built, made)
+    return made or new, made
+
+
 def _publish(root, team: team_layout.Team, edit, message: str, mine: Optional[str], built: list, own: frozenset,
              before: Optional[str]) -> Result:
     """방금 로컬에 쓴 커밋(mine — 새로 쓴 것 없이 로컬 끝만 올릴 때는 None)을 올린다.
@@ -761,7 +789,7 @@ def _publish(root, team: team_layout.Team, edit, message: str, mine: Optional[st
     이번 쓰기를 그 새 끝에서 다시 만들어 올린다 — 세 번까지. 올라간 커밋은 고치지 않고 덮어 올리지 않는다.
     새로 만든 커밋만 `built` 에 더한다 — 원격 끝 · 다시 얹기가 바뀐 것 없이 돌려준 끝은 더하지 않는다.
     다시 만드는 `edit` 가 던지면 로컬 ref 를 쓰기 전 끝(`before`)으로 되돌리고 `built` 를 비운 뒤 다시 던진다 — 아무것도 쓰지 않았다.
-    되돌리지 못했으면 그 BranchError 의 글 뒤에 남은 커밋을 적는다(종료 코드는 같다)."""
+    이번 쓰기의 커밋을 로컬에 둔 채 BranchError 로 끝나면 그 글 뒤에 남은 커밋을 적는다(종료 코드는 같다 · 글이 이미 말했으면 덧붙이지 않는다)."""
     name = team.name
     if _origin_exists(root) is not True:
         return Result(mine, False, None, (NO_ORIGIN,))
@@ -775,25 +803,12 @@ def _publish(root, team: team_layout.Team, edit, message: str, mine: Optional[st
         remote = fetch_state(root, name)
         if remote is None or local is None:
             return Result(local, False, None, (NOT_PUSHED + " — 원격의 상태 브랜치를 받아 오지 못했다",))
-        new = remote
-        pending = _commits_between(root, remote, local)
-        for commit in pending:
-            _refuse_merge(root, commit)   # 하나라도 머지 커밋이면 하나도 다시 얹지 않는다
-        for commit in pending:
-            if commit != mine:   # 이번 쓰기가 가장 최근에 만든 커밋은 다시 얹지 않고 새 끝에서 다시 만든다
-                new = _replay(root, team, commit, new, built, own)
         try:
-            changes = edit(_base(root, new)) if edit else None
-        except Exception as exc:
-            if not _undo_write(root, name, before, local, built) and mine and isinstance(exc, BranchError):
-                raise BranchError(exc.rc, str(exc) + _undo_told(root, name, mine)) from exc
-            raise
-        made = None
-        if changes:
-            _check_paths(team, changes)
-            made = _build_commit(root, new, changes, message, False)
-            _note_built(built, made)
-        target = made or new
+            target, made = _remake(root, team, edit, message, mine, built, own, before, remote, local)
+        except BranchError as exc:
+            if exc.told or not mine:
+                raise
+            raise BranchError(exc.rc, str(exc) + _left_told(root, name, mine, WRITE_LEFT), told=True) from exc
         rc, _o, _e = git(root, "update-ref", ref_of(name), target, local)
         if rc != 0:
             continue   # 그 사이 로컬 끝이 바뀌었다 — 처음부터(한 번으로 센다)
@@ -807,22 +822,23 @@ def _publish(root, team: team_layout.Team, edit, message: str, mine: Optional[st
     raise BranchError(1, REMAKE_GAVE_UP)
 
 
-def _undo_write(root, name: str, before: Optional[str], local: str, built: list) -> bool:
-    """되돌렸으면 참. 이번 쓰기가 옮긴 로컬 ref 를 쓰기 전 끝으로 되돌린다(그 사이 바뀌었으면 건드리지 않는다). 되돌렸으면 `built` 를 비운다 —
+def _undo_write(root, name: str, before: Optional[str], mine: Optional[str], built: list) -> bool:
+    """되돌렸으면 참. 로컬 끝이 이번 쓰기가 만든 커밋(`mine`)일 때만 로컬 ref 를 쓰기 전 끝으로 되돌린다 — 다른 쓰기가 그 위에 얹었으면
+    건드리지 않는다(함께 빠진다). 되돌렸으면 `built` 를 비운다 —
     이번 부름이 만든 커밋은 모두 어느 ref 에도 없다(올라간 것은 없다 — 올라갔으면 이미 돌아갔다)."""
-    if before is None:
+    if before is None or mine is None:
         return False
-    rc, _o, _e = git(root, "update-ref", ref_of(name), before, local)
+    rc, _o, _e = git(root, "update-ref", ref_of(name), before, mine)
     if rc == 0:
         del built[:]
     return rc == 0
 
 
-def _undo_told(root, name: str, mine: str) -> str:
-    """되돌리지 못한 커밋을 거절 글 뒤에 적는 글 — 남았다는 말은 지금 로컬 끝의 이력에 있을 때만 한다(다른 쓰기가 그 사이 다시 얹어 올렸을 수 있다)."""
+def _left_told(root, name: str, mine: str, left: str) -> str:
+    """이번 쓰기의 커밋이 남은 것을 거절 글 뒤에 적는 글 — `left` 는 지금 로컬 끝의 이력에 있을 때만 쓴다(다른 쓰기가 그 사이 다시 얹어 올렸을 수 있다)."""
     now = local_tip(root, name)
     rc, out, _e = git(root, "rev-list", "-1", "%s..%s" % (now, mine)) if now else (1, "", "")
-    return (UNDO_LEFT if rc == 0 and not out.strip() else UNDO_UNKNOWN) % mine[:8]
+    return (left if rc == 0 and not out.strip() else UNDO_UNKNOWN) % mine[:8]
 
 
 def _refuse_merge(root, commit: str) -> None:

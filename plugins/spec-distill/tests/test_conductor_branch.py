@@ -881,6 +881,28 @@ class Publish(StateRepoCopy):
                 left = CB.read(self.w, CB.local_tip(self.w, ALPHA), self.lines) or ""
                 self.assertEqual("- 이쪽 %s\n" % moved in left, moved)   # 글이 말한 대로 커밋이 남았다 · 되돌렸으면 없다
 
+    def test_an_undo_keeps_a_local_write_that_landed_after_the_rejected_push(self):   # 로컬 끝이 이번 쓰기의 커밋일 때만 되돌린다
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
+        real, sneaked, calls = CB.push_outcome, [], []
+
+        def judge(rc, text):   # 거절된 바로 뒤 · 로컬 끝을 다시 읽기 전에 로컬에 다른 쓰기가 끼어든다
+            local = CB.local_tip(self.w, ALPHA)
+            sneaked.append(CB._build_commit(self.w, local, {self.team.rules: "- 끼어든 줄\n"}, "끼어든 쓰기", False))
+            self.g("update-ref", CB.ref_of(ALPHA), sneaked[-1], local)
+            return real(rc, text)
+
+        def edit(base):
+            calls.append(base.commit)
+            if len(calls) == 2:
+                raise CB.BranchError(2, "거절")
+            return {self.lines: "- 이쪽 줄\n"}
+        with mock.patch.object(CB, "push_outcome", side_effect=judge), self.assertRaises(CB.BranchError) as cm:
+            CB.write(self.w, rm(ALPHA), SID, edit, "받음")
+        self.assertEqual((cm.exception.rc, len(calls), len(sneaked)), (2, 2, 1))
+        self.assertEqual(CB.local_tip(self.w, ALPHA), sneaked[0])
+        self.assertTrue(str(cm.exception).endswith(CB.UNDO_LEFT % self.g("rev-parse", sneaked[0] + "^")[:8]))
+
     def test_push_outcome_needs_the_bang_flag_and_the_third_cell(self):
         ref = "refs/heads/conductor/x:refs/heads/conductor/x"
         for text in (" \t%s\t[rejected] (fetch first)\n" % ref, "=\t%s\t[rejected] (non-fast-forward)\n" % ref,
@@ -1485,6 +1507,23 @@ class HandMadeMerge(StateRepoCopy):   # M25 ④ — 다시 얹을 커밋에 부�
         self.assertEqual(c.exception.rc, 3)
         self.assertIn("손으로 만든 머지 커밋이 있다 — 상태 브랜치는 스크립트만 쓴다: " + merge[:8], str(c.exception))
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), theirs)              # 원격 그대로
+
+    def test_a_write_stopped_by_a_hand_made_merge_tells_its_commit_is_left(self):
+        self.claim()
+        CB.ensure(self.w, rm(ALPHA), SID)
+        lines = CB.team_of(self.w, rm(ALPHA)).path(CB.PENDING_FILE)
+        tip = CB.local_tip(self.w, ALPHA)
+        side = self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m", "곁")
+        merge = self.g("commit-tree", tip + "^{tree}", "-p", tip, "-p", side, "-m", "손으로 만든 머지")
+        self.g("update-ref", CB.ref_of(ALPHA), merge, tip)
+        m2 = self.clone("m2")
+        theirs = self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m", "다른 클론의 쓰기", repo=m2)
+        self.g("push", "-q", "origin", "%s:%s" % (theirs, CB.ref_of(ALPHA)), repo=m2)
+        with self.assertRaises(CB.BranchError) as c:
+            CB.write(self.w, rm(ALPHA), SID, lambda base: {lines: "- 거절당한 줄\n"}, "쓰기")
+        left = CB.local_tip(self.w, ALPHA)
+        self.assertEqual(CB.read(self.w, left, lines), "- 거절당한 줄\n")   # 정말 남았다
+        self.assertEqual((c.exception.rc, str(c.exception)), (3, CB.HAND_MERGE % merge[:8] + CB.WRITE_LEFT % left[:8]))   # 올라간다고는 하지 않는다
 
     def test_a_single_parent_chain_is_still_replayed(self):   # 양성 대조 — 같은 거절이 부모 하나인 커밋 위에서는 다시 얹혀 올라간다
         self.claim()

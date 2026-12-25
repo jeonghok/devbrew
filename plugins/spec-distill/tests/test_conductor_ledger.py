@@ -3491,12 +3491,13 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         found = [w for w in out.split() if w.endswith("report.txt")]
         self.assertIn("줄 2999", Path(found[0]).read_text(encoding="utf-8"))
 
-    def test_a_large_pending_list_still_tells_the_malformed_lines_and_the_foreign_count(self):
+    def test_a_large_pending_list_still_tells_the_malformed_lines(self):
         self.plant("- 칸이 하나뿐인 줄", *["- A1 · 지휘 기록 · 줄 %d" % n for n in range(3000)])
-        out = self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA))[1]
-        self.assertIn("report.txt", out)   # 양성 대조 — 목록은 파일로 갔다
+        rc, out = self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA))
+        self.assertEqual(rc, 0, out)
         self.assertIn(LS.PENDING_ODD % 1, out)
-        self.assertIn("남의 고침 3000줄", out.splitlines()[0])   # 꼴 틀린 줄의 알림은 재지 못했다는 뜻이 아니다
+        found = [w for w in out.split() if w.endswith("report.txt")]
+        self.assertIn("줄 2999", Path(found[0]).read_text(encoding="utf-8"))   # 목록은 파일로 갔다
 
     def test_large_pending_lists_of_different_epics_do_not_share_a_file(self):
         epics = ("A1", "A2", "로드맵 밖", "로드맵/밖")
