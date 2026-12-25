@@ -43,7 +43,9 @@ for f in "$SR" "$RB"; do
   g="$(printf '%s\n' "$body" | grep -n 'ledger_marker.py" check --dir "$STATE_DIR"' | head -1 | cut -d: -f1)"
   w="$(printf '%s\n' "$body" | grep -n 'docreview_state.py" gate-file --state-dir "$STATE_DIR"' | head -1 | cut -d: -f1)"
   [ -n "$g" ] && [ -n "$w" ] && [ "$g" -lt "$w" ] && ok "$name: 표지 확인이 전문 파일 쓰기보다 앞 줄이다" || no "$name: 표지 확인이 전문 파일 쓰기 앞에 없다"
-  assert_eq "$(printf '%s\n' "$body" | tail -n 1 | sed 's|"\$PR/|"$SD/|')" 'python3 "$SD/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render --gate-file-result "$gf"' \
+  rv="$(printf '%s\n' "$body" | sed -n '1s/^\([A-Z]*\)="\${CLAUDE_PLUGIN_ROOT}".*/\1/p')"   # 그 펜스가 첫 줄에서 정한 루트 변수(SD · PR)
+  [ -n "$rv" ] && ok "$name: 펜스가 첫 줄에서 플러그인 루트 변수를 정한다" || no "$name: 펜스의 첫 줄에 플러그인 루트 변수가 없다"
+  assert_eq "$(printf '%s\n' "$body" | tail -n 1)" 'python3 "$'"$rv"'/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render --gate-file-result "$gf"' \
     "$name: 쓰기 결과를 받는 결과 글 명령이 펜스의 마지막 줄 전체다(그 종료 코드가 펜스의 종료 코드다)"
   assert_contains "$body" 'nofollow_write.py" append --out "$gf_path"' "$name: 채널 줄은 링크를 따라가지 않는 writer 로 덧붙인다"
   assert_contains "$body" "printf '\n## 다른 채널의 경고\n%s\n'" "$name: 채널 구역의 제목 줄이 엔진이 알아보는 글자다"
