@@ -245,6 +245,7 @@ PR 은 둘이다. 첫 PR 은 #539 이고, 표의 아래 두 줄을 뺀 나머지
 | `docs/removed-tests.md` 의 고침과 단언 지우기(AC9) | #527 이 아직 열려 있고, 단언을 지울 테스트 하나는 #536 도 고친다. 단언 지우기는 사용자 승인도 기다린다. 두 PR 의 머지 뒤 둘째 PR `feature/stale-first-docs-tests` 에서 한다 | E2 |
 | README 의 quality-gates 설명을 `marketplace.json` 의 새 문구에 다시 맞추는 것 | #527 이 그 문구를 바꾸고 README 는 고치지 않는다. #527 이 고치지 않으면 둘째 PR 에서 한다 | E2 |
 | `shared/tests/assert.sh` 머리가 `.gitignore` 의 `lib/` 규칙과 예외 줄을 말하는 것 | 이 PR 이 그 줄들을 없애 틀린 말이 된다(발견 23-RC15 는 「지금도 참」 이라고 적었다) | E5 |
+| 처분표의 「… 뒤」 행과 `docs/removed-tests.md` 의 새 다섯 줄에 둘째 PR 의 번호를 채우는 것(AC10) | 번호는 PR 을 연 뒤에 나온다. 같은 PR 에서 채운다 | E2 |
 
 ## 지휘 기록
 
