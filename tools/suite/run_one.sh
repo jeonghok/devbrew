@@ -79,6 +79,7 @@ run_unit() {
   esac
   emit "$rc" "$out" "$expr"
   tmp_close
+  return 0
 }
 
 # record_time <시작 시각> — 걸린 초로 시간 줄을 덧붙인다.
@@ -98,7 +99,11 @@ mkdir -- "$STATE/$ID.config" || exit 0
 export CLAUDE_CONFIG_DIR="$STATE/$ID.config"
 # 시간 기록의 알림은 바퀴에 한 번뿐이라 .err 에 담지 않고 바로 낸다 — 다시 돈 파일의 첫 .err 는 버려질 수 있다.
 [ -z "$TIMING" ] || { stamp_read; STARTED="$NOW"; }
-run_unit > "$STATE/$ID.out" 2> "$STATE/$ID.err"
+# 결과를 다 쓰지 못했으면(디스크가 찼다) .done 을 만들지 않는다 — 실패한 테스트가 통과로 세어지지 않게 한 번에 쓰고 확인한다.
+# 쓰기는 cat 이 한다 — bash 3.2 의 printf 는 쓰지 못해도 0 이다.
+WROTE=""
+RESULT="$(run_unit 2> "$STATE/$ID.err")" && printf '%s' "${RESULT:+$RESULT
+}" | cat > "$STATE/$ID.out" && WROTE=1
 [ -z "$TIMING" ] || record_time "$STARTED"
-: > "$STATE/$ID.done"
+[ -z "$WROTE" ] || : > "$STATE/$ID.done"
 exit 0

@@ -143,10 +143,12 @@ class OnlyFailedTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, out, err, ran), (0, "", PARTIAL % 0, []))
 
     def test_duplicate_names_same_target_once(self):
-        repo = self.make_repo(BASE)
+        files = dict(BASE)
+        files["plugins/p/tests/test_v.py"] = BASE["plugins/p/tests/test_u.py"]
+        repo = self.make_repo(files)
         only = self.list_file("plugins/p/tests: FAIL: a (m.C)\nplugins/p/tests: FAIL: b (m.C)\n")
         rc, out, err, ran = self.run_listed(repo, only)
-        self.assertEqual(ran, ["plugins/p/tests/test_u.py"])
+        self.assertEqual(sorted(ran), ["plugins/p/tests/test_u.py", "plugins/p/tests/test_v.py"])
         self.assertEqual((rc, out, err), (0, "", PARTIAL % 1))
 
     def test_ac30_partial_pass_stdout_rc_unchanged(self):

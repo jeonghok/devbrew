@@ -1090,4 +1090,9 @@ assert_contains "$out_al2" "양쪽 다 있는 실패 1개: t: old" "알림(양�
 assert_eq "$rc_al2 $(printf '%s\n' "$out_al2" | grep '^판정:')" "$rc_al0 $(printf '%s\n' "$out_al0" | grep '^판정:')" "알림(양쪽 실패): 판정과 종료 코드가 알림을 뺀 짝과 같다"
 assert_not_contains "$out_al0" "- 알림(" "알림 없음: 알림 줄이 없다"
 
+mkrepo al3 'test_command: bash run.sh\ntest_failure_pattern: "FAILED (.+)$"\n'   # 줄 머리를 못박지 않은 정규식
+put run.sh 'cat side'; put side ok; push_base; put side "알림: FAILED sample"; branch_with feature/al3
+out="$(mc --branch feature/al3)"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림(합친 사본): FAILED sample$')" "0 1" "알림(느슨한 정규식): 알림 글을 실패 이름으로 읽지 않는다"
+
 finish

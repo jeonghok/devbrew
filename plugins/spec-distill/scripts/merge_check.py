@@ -463,6 +463,11 @@ def _keep_into(res: dict, work: Path, side: str, text: str, what: str = "실패 
 ALARM = "알림: "   # 테스트 명령이 판정과 따로 사람에게 전하는 줄의 머리
 
 
+def _without_alarms(text: str) -> str:
+    """알림 줄을 뺀 출력 — 실패 이름은 여기서 뽑는다. 줄 머리를 못박지 않은 정규식이면 알림 글도 맞는다."""
+    return "\n".join(ln for ln in text.split("\n") if not ln.startswith(ALARM))
+
+
 def _keep_side(res: dict, work: Path, side: str, text: str, failed: bool) -> None:
     """그 쪽 출력의 알림 줄을 모으고, 실패나 알림이 있으면 출력을 남긴다."""
     alarms = [ln[len(ALARM):] for ln in text.split("\n") if ln.startswith(ALARM)]
@@ -475,7 +480,7 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
     m_rc, m_out = run_command(cmd, merged, tmps["merged"])
     if m_rc == 127:
         raise Stop(3, "테스트 명령을 실행하지 못했다(rc 127): %s" % cmd)
-    m_names, shape = side_names(m_out, merged, tmps["merged"], pattern)
+    m_names, shape = side_names(_without_alarms(m_out), merged, tmps["merged"], pattern)
     _keep_side(res, work, "merged", m_out, bool(m_rc != 0 or m_names))
     if m_rc == 0 and not m_names:
         res["notes"].append("기준 사본은 돌리지 않았다 — 합친 사본이 종료 코드 0 이고 실패 이름이 없다")
@@ -495,7 +500,7 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
     b_rc, b_out = run_command(cmd, base, tmps["base"], only)
     if b_rc == 127:
         raise Stop(3, "테스트 명령을 실행하지 못했다(rc 127): %s" % cmd)
-    b_names, _s = side_names(b_out, base, tmps["base"], pattern)
+    b_names, _s = side_names(_without_alarms(b_out), base, tmps["base"], pattern)
     _keep_side(res, work, "base", b_out, bool(b_rc != 0 or b_names))
     named = (b_rc == 0 or b_names) and (m_rc == 0 or m_names)
     if named:

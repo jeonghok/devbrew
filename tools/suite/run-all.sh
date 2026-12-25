@@ -6,11 +6,12 @@
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
 # SUITE_JOBS=<1 이상의 정수> 만큼 파일을 동시에 돌린다(기본 4). 출력은 모두 끝난 뒤 늘 같은 차례로 낸다. 파일 하나를 돌리는 것은 run_one.sh 다.
 # 동시에 돌았으면 실패한 파일을 끝에 하나씩 다시 돌린다 — 혼자서도 난 이름만 FAILED 이고, 동시에 돌 때만 난 이름은 stderr 에
-# `알림: ` 줄과 그때의 출력으로 낸다. 실패한 파일이 10개를 넘으면 다시 돌리지 않는다. 스위트 대조가 `알림: ` 줄을 옮긴다.
+# `알림: ` 줄과 그때의 출력으로 낸다. 실패한 파일이 10개를 넘으면 다시 돌리지 않는다. 결과를 남기지 못한 파일은 다시 돌리지 않고
+# FAILED 이고, 다시 돌 때 결과를 남기지 못하면 처음 결과를 그대로 낸다. 스위트 대조가 `알림: ` 줄을 옮긴다.
 # SUITE_TIMING_FILE=<절대 경로> 가 있으면 시작 · 파일마다 · 끝에 걸린 시간과 다른 스위트 수 줄을 덧붙인다(없으면 아무것도 쓰지 않는다). 시작 줄 끝은 동시에 돌리는 수이고, 다시 돈 파일은 종류가 retry 다.
 # 파일마다 빈 폴더를 TMPDIR 로 준다 — 끝나고 비지 않았으면 `FAILED <대상>: 임시 파일을 남겼다` 를 내고(stderr 에
-# `run-all: <대상> 이 남긴 것 <n>개: <이름>`) 지운다(#392). 이름(무작위 꼬리)을 FAILED 줄에 두지 않는다 — 스위트 대조가
-# FAILED 줄을 글자로 견주므로 base 와 브랜치의 같은 누수가 「새 실패」 로 잡힌다. stdout 은 끝에 정렬되므로 둘째 줄을 둘 수 없다.
+# `run-all: <파일> 이 남긴 것 <n>개: <이름>`) 지운다(#392). 이름(무작위 꼬리)을 FAILED 줄에 두지 않는다 — 스위트 대조가
+# FAILED 줄을 글자로 견주므로 base 와 브랜치의 같은 누수가 「새 실패」 로 잡힌다.
 # PYTHONDONTWRITEBYTECODE=1 을 준다 — 임시 사본의 .pyc 가 python 캐시 폴더에 남지 않게 한다.
 # SUITE_ONLY_FAILED_FILE=<절대 경로> 가 있으면 그 목록(`<대상>: <이름>` 줄)의 대상만 돈다 — 목록을 읽지 못하면 알리고 전부 돈다. 세 변수는 테스트에게 물려주지 않는다.
 set -u
@@ -56,7 +57,7 @@ export PYTHONDONTWRITEBYTECODE=1
 . tools/suite/suite_lib.sh
 
 XP=""   # 지금 도는 xargs 묶음
-# kill_group — 그 묶음을 TERM 으로 끝내고, 2초 안에 안 끝나면 KILL 로 끝낸다.
+# kill_group — 그 묶음을 TERM 으로 끝내고, 2초 안에 안 끝나면 KILL 로 끝낸다. 테스트가 새 세션으로 띄운 자식은 묶음 밖이라 남는다.
 kill_group() {
   local i=0
   kill -TERM -- "-$XP" 2>/dev/null
@@ -128,7 +129,7 @@ UNITS=0
 add_unit() {
   UNITS=$((UNITS+1))
   printf -v ID '%04d' "$UNITS"
-  printf '%s\t%s\t%s\t%s\n' "$ID" "$1" "$2" "$3" >> "$STATE/units"
+  printf '%s\t%s\t%s\t%s\n' "$ID" "$1" "$2" "$3" | cat >> "$STATE/units" || exit 2   # 적지 못한 파일은 돌지 않는다. bash 3.2 의 printf 는 쓰지 못해도 0 이다
 }
 
 # add_py_dir <폴더> — 폴더의 파이썬 테스트 파일을 하나씩 더한다. 다 읽지 못한 폴더는 돌지 않고 FAILED 줄을 결과로 둔다.
@@ -196,7 +197,7 @@ if [ -n "$ONLY" ]; then
   esac
 fi
 
-mkdir -- "$STATE" && printf '%s\n%s\n' "$SUITE_PID" "$TIMING" > "$STATE/conf" && : > "$STATE/units" || exit 2
+mkdir -m 700 -- "$STATE" && printf '%s\n%s\n' "$SUITE_PID" "$TIMING" > "$STATE/conf" && : > "$STATE/units" || exit 2
 if [ -n "$TIMING" ]; then
   stamp_read
   timing_line "start"$'\t'"$NOW"$'\t'"$PEER_N"$'\t'"$TOP"$'\t'"$JOBS"
@@ -235,16 +236,20 @@ if [ "$JOBS" -ne 1 ]; then
     fi
   done < "$STATE/units"
   if [ "$failed" -gt "$RETRY_MAX" ]; then
-    echo "알림: 실패한 파일이 ${failed}개라 다시 돌리지 않았다(한도 ${RETRY_MAX}개) — 동시에 돌아서 난 실패인지는 가리지 못했다" >&2
+    echo "알림: 실패했거나 결과를 남기지 못한 파일이 ${failed}개라 다시 돌리지 않았다(한도 ${RETRY_MAX}개) — 동시에 돌아서 난 실패인지는 가리지 못했다" >&2
   elif [ -s "$STATE/todo" ]; then
     launch 1 < "$STATE/todo"
   fi
 fi
 
 # alarms <번호> <대상> <파일 경로> — 처음에만 난 실패 이름마다 알림 줄을 내고, 그 뒤에 처음의 출력을 `    | ` 를 붙여 한 번 싣는다.
+# 이름에 든 테스트 임시 폴더 경로는 돌 때마다 다르다 — 견줄 때만 꼬리를 뗀다.
 alarms() {
   local line only
-  only="$(LC_ALL=C awk 'FILENAME == ARGV[1] { seen[$0] = 1; next } /^FAILED / && !seen[$0]++' "$STATE/$1.r.out" "$STATE/$1.out")"
+  only="$(LC_ALL=C awk '
+    { key = $0; gsub(/\.t\.[A-Za-z0-9]+/, ".t", key) }
+    FILENAME == ARGV[1] { seen[key] = 1; next }
+    /^FAILED / && !seen[key]++' "$STATE/$1.r.out" "$STATE/$1.out")"
   [ -n "$only" ] || return 0
   while IFS= read -r line; do
     printf '알림: 동시에 돌 때만 실패했다 — %s: %s\n' "$3" "${line#"FAILED $2: "}"
@@ -256,17 +261,17 @@ alarms() {
 while IFS=$'\t' read -r id kind target file; do
   if [ -e "$STATE/$id.done" ]; then
     if [ -e "$STATE/$id.r.done" ]; then
-      cat "$STATE/$id.r.out"
+      cat "$STATE/$id.r.out" || exit 2
       { cat "$STATE/$id.r.err"
         if [ "$kind" = py ]; then alarms "$id" "$target" "$target/$file"; else alarms "$id" "$target" "$target"; fi
       } >&2
     else
-      cat "$STATE/$id.out"
+      cat "$STATE/$id.out" || exit 2
       cat "$STATE/$id.err" >&2
     fi
   else
     [ "$kind" = py ] && file="$file " || file=""
-    echo "FAILED $target: ${file}결과를 남기지 못했다"
+    echo "FAILED $target: ${file}결과를 남기지 못했다" | cat || exit 2
   fi
 done < "$STATE/units" > "$LIST"
 if [ -z "$ONLY_ON" ] && [ "$UNITS" -eq 0 ]; then
