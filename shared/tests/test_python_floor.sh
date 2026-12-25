@@ -447,8 +447,7 @@ for c in $(printf '%s\n%s\n' "$COPY_FILES" "$REQ_COPIES" | sort -u); do
     no "B/AC11: $c 가 없다"
     continue
   fi
-  # 마커는 머리 20줄 안(HEAD_WINDOW). 2번째 줄에 두는 것이 이 리포의 선례다
-  # (shared/codex/runner_common.sh ↔ plugins/*/scripts/runner_common.sh).
+  # 마커는 머리 20줄 안(HEAD_WINDOW). 2번째 줄에 두는 것이 이 리포의 선례다.
   marker="$(head -20 "$c" | grep -nE '^[[:space:]]*#[[:space:]]*copy-of:[[:space:]]*shared/python/devbrew-python\.sh')"
   if [ -n "$marker" ]; then
     ok "B/C10: $c 의 copy-of 마커가 머리 20줄 안에 있다 (${marker%%:*}번째 줄)"

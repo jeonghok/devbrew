@@ -6,16 +6,13 @@
 # fence 가 미할당 변수로 죽는 결함은 실행으로만 드러난다.
 #
 # 축은 `test_reviewing_spec_residue.sh` 와 같다:
-#   A  skip 경로마다 직전 라운드 codex 산출물이 중화되는가(부재 또는 0바이트 — 둘 다 하류 fail-closed)
-#   A+ 이번 실행이 쓴 산출물은 살아남는가(부재 단언의 양의 짝 — 「언제나 지운다」 판본을 잡는다)
-#   A! 중화가 불가능하면 조용히 넘어가지 않고 residue_unclearable 로 codex 축을 끄는가
+#   A  돌지 못한 경로마다 직전 라운드 codex 산출물 자리에 이번 라운드의 사유가 남는가
 #   D  하류(`prepare-recritic`)가 실제로 무엇을 섭취하는가 — 대조군과 같은가
-#   A2 지우지 못하면 절단하는가 · A3 둘 다 못 하는 조합에서 하류의 시점 판별이 막는가(그 전제 포함)
-#   E  앞 블록의 `set -euo pipefail` 을 물려받아도 같은 사후상태·같은 공시인가
+#   A3 산출물을 치우지 못하는 조합에서 하류의 시점 판별이 막는가(그 전제 포함)
+#   E  앞 블록의 `set -euo pipefail` 을 물려받아도 같은 사후상태 · 같은 판결인가
 #   P  문서별 자리가 실행으로 갈리는가 · S 문서를 모르는 라운드가 다른 문서의 산출물을 건드리지 않는가
 # 이 자리에만 있는 것:
 #   · 게이트 입력이 하나 더 있다(번들) — 번들 부재도 codex 를 건너뛰는 skip 경로다(A·E 번들 부재).
-#   · R 러너 인자 넷 — 넷 다 비지 않고, 둘째가 payload 가 아니라 번들인가.
 #   · P×자리 — 같은 세션에서 design doc 자리(`spec-review`)와 brief 자리가 다른 자리를 받는가.
 #   · S×자리 — payload 를 모르는 brief 쪽 fence 가 design doc 자리와 brief 자리의 어느 것도 건드리지 않는가.
 #   · B 번들 조립이 실패한 라운드가 직전 번들을 남기지 않는가, 그 뒤 fence 가 codex 를 건너뛰는가.
@@ -23,11 +20,9 @@
 #     `## 번들` 이 머리 없이 들어온 상대경로로도 조립되는가, 진입 게이트 실패가 직전 번들을 세 층으로
 #     치우는가(M2), 상태 디렉토리 부재의 사유를 가르는가, 따로 돈 degrade-append 의 record 가 원장 또는
 #     두 번째 채널에 닿는가(M3).
-#   · K 모델 판단 건너뜀 — fence 의 리터럴 입력에 이유를 적은 라운드가 직전 산출물을 중화하고 러너를 부르지
-#     않으며 사유(model_skip)와 이유를 공시하는가, 입력이 비면 러너가 불리는가(양의 짝), 다른 사유(kill switch ·
-#     번들 부재 · 중화 불가)와 겹치면 그 사유가 남는가, 이유 글이 셸로 새지 않는가. bash 와 zsh 로.
 #   · Q 재비판을 건너뛴 라운드(`finalize --recritic-skipped`)를 엔진이 게이트 첫 줄 경고로 내는가(brief 프로필).
-# 감지기와 kill switch 설정은 리포 정본을 복사해 쓰고 러너만 스텁이다. PATH 는 진짜 `$PATH` 를
+# 실제로 띄운 라운드와 모델 판단 건너뜀은 `shared/tests/test_codex_rounds.py` 가 잰다.
+# 스크립트는 모두 리포 정본을 복사해 쓴다. PATH 는 진짜 `$PATH` 를
 # 이어붙이지 않는다 — 실제 codex 로 새는 경로를 막는다. 리포의 배포 지점은 건드리지 않는다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -55,11 +50,10 @@ cleanup() { chmod -R u+w "$SCRATCH" 2>/dev/null; rm -rf "$SCRATCH"; }
 trap cleanup EXIT
 
 OLD='STALE_BRIEF_ROUND1_k3'
-NEW='THIS_BRIEF_ROUND_w8'
 
 # ── 블록 추출 ────────────────────────────────────────────────────────────────
 cut_fence() {   # cut_fence <SKILL> → codex-gate 마커 사이의 bash 블록
-  awk '/codex-gate:begin[[:space:]]+runner=run_docreview_codex_reviewer\.sh/ {g=1; next}
+  awk '/codex-gate:begin[[:space:]]+runner=codex_review\.py/ {g=1; next}
        /codex-gate:end/ {g=0}
        g && /^```bash$/ {b=1; next}
        g && b && /^```$/ {b=0; next}
@@ -91,10 +85,10 @@ if [ "${n_fence:-0}" -lt 10 ]; then
   no "추출: brief codex-gate fence 가 ${n_fence:-0}줄이다 — 마커가 사라졌거나 추출이 깨졌다. 아래 판정은 전부 무의미하다"
   finish; exit
 fi
-for pair in 'fence:'"$FENCE"':run_docreview_codex_reviewer\.sh" "\$PROFILE" "\$BUNDLE"' \
+for pair in 'fence:'"$FENCE"':codex_review\.py" start ' \
             "입력:$INPUT:^STATE_DIR=" "입력:$INPUT:^BUNDLE=" \
             "번들:$BUNDLE_BLK:build_brief_bundle.py" \
-            "spec-review 입력:$S_INPUT:^STATE_DIR=" "spec-review fence:$S_FENCE:run_docreview_codex_reviewer.sh"; do
+            "spec-review 입력:$S_INPUT:^STATE_DIR=" "spec-review fence:$S_FENCE:codex_review.py"; do
   label="${pair%%:*}"; rest="${pair#*:}"; f="${rest%%:*}"; pat="${rest#*:}"
   if grep -qE -- "$pat" "$f" 2>/dev/null && bash -n "$f" 2>/dev/null; then
     ok "추출: $label 블록이 '$pat' 을 담고 bash -n 을 통과한다"
@@ -106,26 +100,13 @@ FENCE_E="$SCRATCH/fence-errexit.sh"; { echo 'set -euo pipefail'; cat "$FENCE"; }
 
 # ── 가짜 플러그인 루트 + 문서 ────────────────────────────────────────────────
 PR="$SCRATCH/plugin"; mkdir -p "$PR/scripts"
-for f in state_path.py legacy_names.py detect_codex.sh codex-killswitch.conf docreview_state.py docreview_config.py nofollow_write.py; do
+for f in state_path.py legacy_names.py detect_codex.sh codex-killswitch.conf docreview_state.py docreview_config.py nofollow_write.py ledger_marker.py codex_review.py seal-worktree.sh qg-worktree.sh; do
   cp "$ROOT/plugins/spec-distill/scripts/$f" "$PR/scripts/"
 done
 ln -s "$ROOT/plugins/spec-distill/scripts/build_brief_bundle.py" "$PR/scripts/build_brief_bundle.py"
 ln -s "$ROOT/plugins/spec-distill/scripts/raw_source.py" "$PR/scripts/raw_source.py"   # `## 번들` 이 원자료 판결을 받는다
 ln -s "$ROOT/plugins/spec-distill/references" "$PR/references"
 DETECTOR="$PR/scripts/detect_codex.sh"
-cat > "$PR/scripts/run_docreview_codex_reviewer.sh" <<'STUB'
-#!/usr/bin/env bash
-# 스텁 러너 — 실물의 계약(인자 넷 · 산출물 기록 · rc)만 흉내낸다.
-[ -n "${STUB_ARGV_OUT:-}" ] && printf '%s\n' "$1" "$2" "$3" "$4" > "$STUB_ARGV_OUT"
-case "${STUB_WRITE:-none}" in
-  ok)     printf 'findings:\n  - agent: codex-reviewer\n    ref: t1\n    layer: 2\n    category: distortion\n    anchor: "#2-제약"\n    disposition: fix\n    summary: "THIS_BRIEF_ROUND_w8"\n    evidence: null\nmeta:\n  codex_failed: false\n  exit_code: 0\n' > "$4" ;;
-  honest) printf 'findings: []\nmeta:\n  codex_failed: true\n  reason: aborted_before_completion\n  exit_code: 0\n' > "$4" ;;
-  husk)   : > "$4" ;;
-  none)   : ;;
-esac
-exit "${STUB_RC:-0}"
-STUB
-chmod +x "$PR/scripts/run_docreview_codex_reviewer.sh"
 BIN_OK="$SCRATCH/bin-ok"; BIN_NONE="$SCRATCH/bin-none"; mkdir -p "$BIN_OK" "$BIN_NONE"
 printf '#!/usr/bin/env bash\n[ "${1:-}" = "--version" ] && { echo "codex-cli 0.145.0"; exit 0; }\nexit 0\n' > "$BIN_OK/codex"
 chmod +x "$BIN_OK/codex"
@@ -148,24 +129,29 @@ where() {   # where <sid> <doc> → 그 셀(홈)·문서의 엔진 상태 디렉
   python3 "$PR/scripts/docreview_state.py" state-dir-for \
       --root "$SCRATCH/$1/.claude/spec-distill" --doc "$2" 2>/dev/null
 }
+hold() {   # hold <상태 폴더> <sid> — 라운드를 여는 펜스가 하듯 이 세션의 리뷰 표지를 잡는다
+  python3 "$PR/scripts/ledger_marker.py" acquire --dir "$1" --session "$2" >/dev/null
+}
 real() { python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
 state_of() {   # state_of <path> → absent | 0byte | <N>B
   if [ ! -e "$1" ]; then echo absent
   elif [ ! -s "$1" ]; then echo 0byte
   else printf '%sB\n' "$(wc -c < "$1" | tr -d ' ')"; fi
 }
-cleared() { [ ! -s "$1" ]; }
+# 부재 · 0바이트 · 이번 라운드의 실패 기록 — 셋 다 하류에서 codex 부재다
+cleared() { [ ! -s "$1" ] || { ! grep -q "$OLD" "$1" && grep -q '^  codex_failed: true' "$1"; }; }
+verdict() { grep -qx "codex-review: $2" "$SCRATCH/$1.out" 2>/dev/null; }   # verdict <sid> <판결>
 stale_into() {   # stale_into <path> — 직전 라운드가 정상으로 끝낸 codex 산출물
   printf 'findings:\n  - agent: codex-reviewer\n    ref: s1\n    layer: 2\n    category: distortion\n    anchor: "#2-제약"\n    disposition: fix\n    summary: "%s"\n    evidence: null\nmeta:\n  codex_failed: false\n  exit_code: 0\n' "$OLD" > "$1"
 }
 
 # ── 계측기 전제 — 쓰는 sid 전부가 세션 이름 검사와 문서별 도출을 통과하는가 ────
-SIDS="rb01kill rb02noin rb03nopl rb04nobd rb05rc3x rb06nodt rb07keep rb08trap rb09lock
-      rb10down rb11ctlx rb12trnc rb13pred rb21kill rb22noin rb23nopl rb24nobd rb25rc3x
-      rb26nodt rb27lock rb30plce rb31swep rb32swpe rb40bndl rb41bndf rb42bnde rb43bndk rb44rsls rb45rsrc rb46rsnv
+SIDS="rb01kill rb02noin rb03nopl rb04nobd rb06nodt
+      rb10down rb11ctlx rb13pred rb21kill rb22noin rb23nopl rb24nobd
+      rb26nodt rb30plce rb31swep rb32swpe rb40bndl rb41bndf rb42bnde rb43bndk rb44rsls rb45rsrc rb46rsnv
       rb50relx rb51relb rb52gtrm rb53gttr rb54gtst rb55gtre rb56bdst rb57nopl rb58apnd rb59nosd
-      rb60mskp rb61mnsk rb62mwsp rb63mkil rb64mnbd rb65mlck rb66mhst rb67mhse rb68mtwo rb69mdwn
-      rb70mske rb71mzsk rb72mzno rb73mzhs rb74mzki rb75menv rb76mxpg rb77mztp"
+     
+     "
 # python 한 번이 sid 마다 `BAD <sid>`(세션 검사 실패) · `DIR <sid> <자리>` 를 낸다. 표준 오류(거부된 sid 마다 한 줄)는 버린다.
 RB_PREP='import os, sys
 sys.path.insert(0, sys.argv[1])
@@ -203,97 +189,42 @@ assert_grep "$rb_cli" "^${rb_first}[|]${rb_esc}/${rb_first}/\.claude/spec-distil
 assert_eq "$rb_cli" "$rb_first|$(sed -n "s/^DIR $rb_first //p" <<< "$rb_out")" \
   "전제 짝: 명령줄 결과(<sid>|<자리>)가 묶은 확인의 첫 sid 결과와 글자까지 같다"
 
-# `fire <sid> <bin> <plant|-> <stub_write> <stub_rc> [env…]` → 산출물 경로를 stdout 으로.
+# `fire <sid> <bin> <plant|-> [env…]` → 산출물 경로를 stdout 으로. 판결 줄은 `$SCRATCH/<sid>.out` 에 남는다.
 # 자리는 `${AT_DOC:-$DOC_B}` 의 것이고, `NO_BUNDLE` 이 비어 있으면 그 자리에 이번 라운드 번들을 둔다
 # (번들이 없으면 모든 경로가 gate_inputs_missing 으로 합쳐져 skip 사유를 가를 수 없다).
 fire() {
-  local sid="$1" bin="$2" plant="$3" sw="$4" rc="$5"; shift 5
+  local sid="$1" bin="$2" plant="$3"; shift 3
   local home="$SCRATCH/$sid" at yml
   at="$(where "$sid" "${AT_DOC:-$DOC_B}")"; [ -n "$at" ] || at="$home/.noplace"
-  mkdir -p "$at"; yml="$at/docreview-codex.yaml"
+  mkdir -p "$at"; hold "$at" "$sid"; yml="$at/docreview-codex.yaml"
   [ "$plant" = "plant" ] && stale_into "$yml"
   [ -n "${NO_BUNDLE:-}" ] || printf 'bundle %s\n' "$sid" > "$at/brief-bundle.md"
   ( cd "$home" && env -i PATH="$bin:$BASE" HOME="$home" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
       CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" \
-      STUB_WRITE="$sw" STUB_RC="$rc" STUB_ARGV_OUT="$SCRATCH/$sid.argv" \
-      "$@" "${WITH_SH:-bash}" "${WITH_FENCE:-$FENCE}" ) >/dev/null 2>"$SCRATCH/$sid.err"
+      "$@" bash "${WITH_FENCE:-$FENCE}" ) >"$SCRATCH/$sid.out" 2>"$SCRATCH/$sid.err"
   printf '%s' "$yml"
 }
 
-# ── A) skip 경로 다섯 + 러너 rc 3 ─────────────────────────────────────────────
-a_case() {   # a_case <라벨> <sid> <bin> <stub_write> <stub_rc> [env…]
-  local label="$1" sid="$2" bin="$3" sw="$4" rc="$5"; shift 5
-  local yml; yml="$(fire "$sid" "$bin" plant "$sw" "$rc" "$@")"
-  cleared "$yml" \
-    && ok "A($label): 직전 라운드 codex 산출물이 중화됐다 ($(state_of "$yml"))" \
-    || no "A($label): 직전 라운드 산출물이 $(state_of "$yml") 로 남았다 — 5단계가 그것을 이번 라운드 codex 판정으로 읽는다"
+# ── A) 돌지 못한 경로 다섯 ────────────────────────────────────────────────────
+a_case() {   # a_case <라벨> <sid> <bin> <기대 판결> [env…]
+  local label="$1" sid="$2" bin="$3" want="$4"; shift 4
+  local yml; yml="$(fire "$sid" "$bin" plant "$@")"
+  { cleared "$yml" && verdict "$sid" "$want" && grep -q "reason.*${want#* }" "$yml"; }     && ok "A($label): 직전 라운드 codex 산출물 자리에 이번 라운드의 사유가 남는다 ($want)"     || no "A($label): 직전 라운드 산출물이 남았거나($(state_of "$yml")) 판결 · 사유가 '$want' 이 아니다 ($(tail -1 "$SCRATCH/$sid.out"))"
 }
-a_case "kill switch"              rb01kill "$BIN_OK"   none 0 PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1
-a_case "codex 미설치"              rb02noin "$BIN_NONE" none 0 PAYLOAD="$DOC_B"
+a_case "kill switch"              rb01kill "$BIN_OK"   "UNAVAILABLE kill_switch" PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1
+a_case "codex 미설치"              rb02noin "$BIN_NONE" "UNAVAILABLE not_installed" PAYLOAD="$DOC_B"
 # payload 미상 — fence 가 경로를 도출하지 못한다. 원장은 문서 단위라 세션을 넘어 공유되므로 그 자리의 codex
 # 산출물은 다른 리뷰의 것일 수 있다 — 건드리지 않고 codex 축을 건너뛴다.
-yml="$(fire rb03nopl "$BIN_OK" plant none 0)"
-{ [ -s "$yml" ] && grep -q "$OLD" "$yml" && grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/rb03nopl.err"; } \
+yml="$(fire rb03nopl "$BIN_OK" plant)"
+{ [ -s "$yml" ] && grep -q "$OLD" "$yml" && verdict rb03nopl "FAILED gate_inputs_missing"; } \
   && ok "A(게이트 입력 부재 — payload): 문서를 모르면 그 자리의 codex 산출물을 건드리지 않고 codex 축을 건너뛴다 (gate_inputs_missing)" \
   || no "A(게이트 입력 부재 — payload): 문서를 모르는 라운드가 codex 산출물을 바꿨거나($(state_of "$yml")) gate_inputs_missing 공시가 없다"
-NO_BUNDLE=1 a_case "게이트 입력 부재 — 번들" rb04nobd "$BIN_OK" none 0 PAYLOAD="$DOC_B"
-a_case "러너 rc=3 (껍데기)"        rb05rc3x "$BIN_OK"   husk 3 PAYLOAD="$DOC_B"
 mv "$DETECTOR" "$SCRATCH/detector.bak"
-a_case "감지기 부재"               rb06nodt "$BIN_OK"   none 0 PAYLOAD="$DOC_B"
+a_case "감지기 부재"               rb06nodt "$BIN_OK"   "FAILED detect_failed" PAYLOAD="$DOC_B"
 mv "$SCRATCH/detector.bak" "$DETECTOR"
-# 번들 부재는 codex 를 «가용» 상태에서 건너뛴 경로다 — 중화만 보면 러너를 없는 번들로 불러도
-# 통과한다. 러너가 불리지 않았고 그 사유가 공시됐는지를 함께 본다.
-if [ ! -e "$SCRATCH/rb04nobd.argv" ] && grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/rb04nobd.err"; then
-  ok "A(번들 부재): 러너를 부르지 않고 gate_inputs_missing 으로 공시한다 (없는 번들로 codex 를 태우지 않는다)"
-else
-  no "A(번들 부재): 번들이 없는데 러너가 불렸거나($(state_of "$SCRATCH/rb04nobd.argv") argv) SKIPPED 공시가 없다"
-fi
-
-# ── A+) 살아야 하는 것 ────────────────────────────────────────────────────────
-keep() {   # keep <라벨> <sid> <stub_write> <stub_rc> <기대 마커|-> <사유>
-  local yml; yml="$(fire "$2" "$BIN_OK" plant "$3" "$4" PAYLOAD="$DOC_B")"
-  if [ ! -s "$yml" ]; then no "A+($1): 이번 실행이 쓴 산출물이 사라졌다 — $6"
-  elif grep -q "$OLD" "$yml"; then no "A+($1): 남은 것이 직전 라운드 것이다 — 러너의 기록이 아니라 잔존물이 살아남았다"
-  elif [ "$5" = "-" ] || grep -q "$5" "$yml"; then ok "A+($1): 이번 실행이 쓴 산출물이 살아남았다 — $6"
-  else no "A+($1): 파일은 남았으나 기대 마커($5)가 없다"; fi
-}
-keep "keep-rc0"  rb07keep ok     0   "$NEW" "무조건 지우는 판본이면 이번 라운드 codex 판정이 통째로 버려진다"
-keep "keep-trap" rb08trap honest 143 "-"    "EXIT 트랩은 원래 실패의 rc 를 단 채 기록을 남긴다 — rc != 0 으로 지우면 이번 라운드의 정직한 사유가 사라진다"
-grep -q 'aborted_before_completion' "$(where rb08trap "$DOC_B")/docreview-codex.yaml" 2>/dev/null \
-  && ok "A+(keep-trap): 그 기록의 사유(aborted_before_completion)가 보존된다" \
-  || no "A+(keep-trap): 정직한 기록의 사유가 남아 있지 않다"
-
-# ── R) 러너 인자 넷 — 비지 않고, 둘째가 번들이다 ───────────────────────────────
-argv="$SCRATCH/rb07keep.argv"
-if [ "$(grep -c . "$argv" 2>/dev/null || echo 0)" = "4" ]; then
-  ok "R: 러너가 인자 넷을 전부 비지 않은 채 받았다"
-else
-  no "R: 러너 인자가 넷이 아니거나 빈 것이 있다 ($(tr '\n' '|' < "$argv" 2>/dev/null))"
-fi
-a1="$(sed -n 1p "$argv" 2>/dev/null)"; a2="$(sed -n 2p "$argv" 2>/dev/null)"; a4="$(sed -n 4p "$argv" 2>/dev/null)"
-at7="$(where rb07keep "$DOC_B")"
-[ -n "$a1" ] && [ "$(real "$a1")" = "$(real "$PROF_B")" ] \
-  && ok "R: 첫 인자가 brief 프로필이다" || no "R: 첫 인자($a1)가 brief 프로필이 아니다"
-[ -n "$a2" ] && [ "$(real "$a2")" = "$(real "$at7/brief-bundle.md")" ] && [ "$(real "$a2")" != "$(real "$DOC_B")" ] \
-  && ok "R: 둘째 인자가 payload 가 아니라 이 문서 자리의 번들이다 (충실도의 정답인 audit 원문이 codex 에 간다)" \
-  || no "R: 둘째 인자($a2)가 이 자리의 번들이 아니다 — payload 만 받은 codex 는 audit 원문 없이 왜곡을 판정한다"
-[ -n "$a4" ] && [ "$(real "$a4")" = "$(real "$at7/docreview-codex.yaml")" ] \
-  && ok "R: 넷째 인자가 문서별 상태 디렉토리의 codex 산출물이다" || no "R: 넷째 인자($a4)가 도출된 산출물 경로가 아니다"
-
-# ── A!) 중화 불가 — 사유로 codex 축을 끈다 ──────────────────────────────────────
-at="$(where rb09lock "$DOC_B")"; mkdir -p "$at"; yml="$at/docreview-codex.yaml"; printf 'b\n' > "$at/brief-bundle.md"
-stale_into "$yml"; chmod 444 "$yml"; chmod 555 "$at"
-( cd "$SCRATCH/rb09lock" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/rb09lock" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
-    CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID=rb09lock PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 \
-    bash "$FENCE" ) >/dev/null 2>"$SCRATCH/rb09lock.err"
-lock_left="$(state_of "$yml")"; chmod 755 "$at"; chmod 644 "$yml"
-if [ "$lock_left" = "absent" ] || [ "$lock_left" = "0byte" ]; then
-  no "A! 전제 붕괴: 잠금이 중화를 막지 못했다 ($lock_left)"
-elif grep -q 'codex 리뷰를 건너뛰었다 (reason: residue_unclearable)' "$SCRATCH/rb09lock.err"; then
-  ok "A!(중화 불가): 지우지도 절단하지도 못하면 residue_unclearable 로 codex 축을 끈다 ($lock_left 잔존)"
-else
-  no "A!(중화 불가): 잔존물을 못 치웠는데 그 사유가 공시되지 않는다"
-fi
+# 번들 부재 — 없는 번들로 codex 를 태우지 않는다. 목록은 건드리지 않고, 라운드보다 오래된 목록은 하류가 거른다(A3).
+yml="$(NO_BUNDLE=1 fire rb04nobd "$BIN_OK" plant PAYLOAD="$DOC_B")"
+{ verdict rb04nobd "FAILED gate_inputs_missing" && [ ! -e "${yml%/*}/codex" ]; }   && ok "A(번들 부재): 띄우지 않고 gate_inputs_missing 으로 끝난다"   || no "A(번들 부재): 번들이 없는데 띄우려 했거나 판결이 다르다 ($(tail -1 "$SCRATCH/rb04nobd.out"))"
 
 # ── D) 하류가 실제로 무엇을 섭취하는가 (brief 프로필로 end-to-end) ───────────────
 open_round() {   # open_round <dir> — brief payload 의 엔진 원장 + 라운드 1 시작
@@ -310,7 +241,7 @@ print("%s|%d|%d|%s" % (g.get("codex_absent"), len(it), json.dumps(it, ensure_asc
       "$1.prep.json" "$OLD" 2>/dev/null || echo "unreadable"
 }
 at="$(where rb10down "$DOC_B")"; mkdir -p "$at"; open_round "$at"
-yml="$(fire rb10down "$BIN_OK" plant none 0 PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)"
+yml="$(fire rb10down "$BIN_OK" plant PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)"
 got="$(ingest "$at" "$yml")"
 ct="$(where rb11ctlx "$DOC_B")"; mkdir -p "$ct"; open_round "$ct"
 ctl="$(ingest "$ct" "$ct/never-written.yaml")"
@@ -322,25 +253,10 @@ esac
   && ok "D 대조군: 잔존물이 있던 라운드의 하류 판정이 파일이 애초에 없던 라운드와 같다 (${ctl%|*})" \
   || no "D 대조군: 잔존물 라운드($got)와 파일 없는 라운드($ctl)의 하류 판정이 다르다"
 
-# ── A2) 디렉토리 쓰기 불가 · 파일 쓰기 가능 → 절단 ───────────────────────────────
-at="$(where rb12trnc "$DOC_B")"; mkdir -p "$at"; open_round "$at"; printf 'b\n' > "$at/brief-bundle.md"
-yml="$at/docreview-codex.yaml"; stale_into "$yml"; chmod 555 "$at"
-( cd "$SCRATCH/rb12trnc" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/rb12trnc" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
-    CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID=rb12trnc PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 \
-    bash "$FENCE" ) >/dev/null 2>"$SCRATCH/rb12trnc.err"
-chmod 755 "$at"
-[ "$(state_of "$yml")" = "0byte" ] \
-  && ok "A2(절단): 지우지 못한 잔존물이 0바이트로 절단됐다" \
-  || no "A2(절단): 사후상태 $(state_of "$yml") — 지우지 못한 잔존물이 절단되지 않았다"
-case "$(ingest "$at" "$yml")" in
-  True\|*\|0\|*) ok "A2(절단): 하류가 절단된 파일을 codex 부재로 읽는다" ;;
-  *) no "A2(절단): 하류가 절단된 파일을 codex 판정으로 읽는다" ;;
-esac
-
 # ── A3) 둘 다 쓰기 불가 · 상태 파일은 쓰기 가능 — 집행은 하류의 시점 판별이다 ─────
 # 전제부터 잰다: 이 조합에서 1단계는 통과하고(rc 0, 라운드 2) 잔존물은 두 라운드 시작 사이에
 # 쓰였으며 fence 는 그것을 치우지 못한다. 전제가 무너지면 이 셀은 시점 판별을 재지 않는다.
-at="$(where rb13pred "$DOC_B")"; mkdir -p "$at"; open_round "$at"; printf 'b\n' > "$at/brief-bundle.md"
+at="$(where rb13pred "$DOC_B")"; mkdir -p "$at"; hold "$at" rb13pred; open_round "$at"; printf 'b\n' > "$at/brief-bundle.md"
 yml="$at/docreview-codex.yaml"; stale_into "$yml"
 cat > "$SCRATCH/rewind.py" <<'PY'
 import os, sys
@@ -384,47 +300,27 @@ p_abs="$(printf '%s' "$pred" | cut -d'|' -f1)"; p_old="$(printf '%s' "$pred" | c
   || no "A3(시점): 하류가 직전 라운드 산출물을 이번 라운드 판정으로 읽는다 ($pred)"
 
 # ── E) `set -euo pipefail` 을 물려받아도 같은 사후상태·같은 공시인가 ─────────────
-e_case() {   # e_case <라벨> <sid> <쌍둥이 sid> <bin> <stub_write> <stub_rc> <기대 사유|-> [env…]
-  local label="$1" sid="$2" twin="$3" bin="$4" sw="$5" rc="$6" why="$7"; shift 7
-  local yml got want
-  yml="$(WITH_FENCE="$FENCE_E" fire "$sid" "$bin" plant "$sw" "$rc" "$@")"
-  got="$(state_of "$yml")"; want="$(state_of "$(where "$twin" "$DOC_B")/docreview-codex.yaml")"
-  { [ "$got" = "$want" ] && cleared "$yml"; } \
-    && ok "E($label): errexit 아래서도 사후상태가 평상시와 같다 ($got)" \
-    || no "E($label): errexit 아래 사후상태 $got ≠ 평상시 $want — fence 가 중간에 죽었다"
-  [ "$why" = "-" ] && return 0
-  grep -q "codex 리뷰를 건너뛰었다 (reason: $why)" "$SCRATCH/$sid.err" \
-    && ok "E($label): errexit 아래서도 SKIPPED 공시가 난다 (reason: $why)" \
-    || no "E($label): errexit 아래서 SKIPPED (reason: $why) 공시가 없다 — fence 가 조용히 죽었다"
+e_case() {   # e_case <라벨> <sid> <쌍둥이 sid> <bin> <기대 판결> [env…]
+  local label="$1" sid="$2" twin="$3" bin="$4" want="$5"; shift 5
+  local yml; yml="$(WITH_FENCE="$FENCE_E" fire "$sid" "$bin" plant "$@")"
+  { cleared "$yml" && [ "$(state_of "$yml")" = "$(state_of "$(where "$twin" "$DOC_B")/docreview-codex.yaml")" ] && verdict "$sid" "$want"; }     && ok "E($label): errexit 아래서도 사후상태와 판결이 평상시와 같다 ($want)"     || no "E($label): errexit 아래 사후상태 $(state_of "$yml") 또는 판결($(tail -1 "$SCRATCH/$sid.out"))이 다르다 — fence 가 중간에 죽었다"
 }
-e_case "kill switch"              rb21kill rb01kill "$BIN_OK"   none 0 kill_switch           PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1
-e_case "codex 미설치"              rb22noin rb02noin "$BIN_NONE" none 0 not_installed         PAYLOAD="$DOC_B"
-yml="$(WITH_FENCE="$FENCE_E" fire rb23nopl "$BIN_OK" plant none 0)"
+e_case "kill switch"              rb21kill rb01kill "$BIN_OK"   "UNAVAILABLE kill_switch"   PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1
+e_case "codex 미설치"              rb22noin rb02noin "$BIN_NONE" "UNAVAILABLE not_installed" PAYLOAD="$DOC_B"
+yml="$(WITH_FENCE="$FENCE_E" fire rb23nopl "$BIN_OK" plant)"
 { [ "$(state_of "$yml")" = "$(state_of "$(where rb03nopl "$DOC_B")/docreview-codex.yaml")" ] && grep -q "$OLD" "$yml" \
-  && grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/rb23nopl.err"; } \
+  && verdict rb23nopl "FAILED gate_inputs_missing"; } \
   && ok "E(게이트 입력 부재 — payload): errexit 아래서도 그 자리의 codex 산출물이 그대로이고 gate_inputs_missing 이 공시된다" \
   || no "E(게이트 입력 부재 — payload): errexit 아래 사후상태 $(state_of "$yml") 또는 공시가 평상시와 다르다"
-NO_BUNDLE=1 e_case "게이트 입력 부재 — 번들" rb24nobd rb04nobd "$BIN_OK" none 0 gate_inputs_missing PAYLOAD="$DOC_B"
-e_case "러너 rc=3 (껍데기)"        rb25rc3x rb05rc3x "$BIN_OK"   husk 3 -                     PAYLOAD="$DOC_B"
+NO_BUNDLE=1 WITH_FENCE="$FENCE_E" fire rb24nobd "$BIN_OK" plant PAYLOAD="$DOC_B" >/dev/null
+verdict rb24nobd "FAILED gate_inputs_missing"   && ok "E(번들 부재): errexit 아래서도 gate_inputs_missing 으로 끝난다" || no "E(번들 부재): errexit 아래서 판결이 없다 — fence 가 죽었다"
 mv "$DETECTOR" "$SCRATCH/detector.bak"
-e_case "감지기 부재"               rb26nodt rb06nodt "$BIN_OK"   none 0 detector_not_runnable PAYLOAD="$DOC_B"
+e_case "감지기 부재"               rb26nodt rb06nodt "$BIN_OK"   "FAILED detect_failed" PAYLOAD="$DOC_B"
 mv "$SCRATCH/detector.bak" "$DETECTOR"
-at="$(where rb27lock "$DOC_B")"; mkdir -p "$at"; yml="$at/docreview-codex.yaml"; printf 'b\n' > "$at/brief-bundle.md"
-stale_into "$yml"; chmod 444 "$yml"; chmod 555 "$at"
-( cd "$SCRATCH/rb27lock" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/rb27lock" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
-    CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID=rb27lock PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 \
-    bash "$FENCE_E" ) >/dev/null 2>"$SCRATCH/rb27lock.err"
-e_left="$(state_of "$yml")"; chmod 755 "$at"; chmod 644 "$yml"
-[ "$e_left" = "$lock_left" ] \
-  && ok "E(중화 불가): errexit 아래서도 사후상태가 평상시와 같다 ($e_left)" \
-  || no "E(중화 불가): errexit 아래 사후상태 $e_left ≠ 평상시 $lock_left"
-grep -q 'codex 리뷰를 건너뛰었다 (reason: residue_unclearable)' "$SCRATCH/rb27lock.err" \
-  && ok "E(중화 불가): 지우기·절단의 실패가 fence 를 죽이지 않고 residue_unclearable 로 공시된다" \
-  || no "E(중화 불가): errexit 아래서 residue_unclearable 공시가 없다"
 mkdir -p "$SCRATCH/nosid-e"
 ( cd "$SCRATCH/nosid-e" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/nosid-e" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
-    CLAUDE_PLUGIN_ROOT="$PR" PAYLOAD="$DOC_B" bash "$FENCE_E" ) >/dev/null 2>"$SCRATCH/nosid-e.err"
-grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/nosid-e.err" \
+    CLAUDE_PLUGIN_ROOT="$PR" PAYLOAD="$DOC_B" bash "$FENCE_E" ) >"$SCRATCH/nosid-e.out" 2>"$SCRATCH/nosid-e.err"
+verdict nosid-e "FAILED gate_inputs_missing" \
   && ok "E(sid 미해석): 세션 id 도출 실패가 fence 를 죽이지 않고 gate_inputs_missing 으로 공시된다" \
   || no "E(sid 미해석): errexit 아래서 gate_inputs_missing 공시가 없다 — 도출 실패가 fence 를 죽였다"
 
@@ -433,7 +329,7 @@ SEEN='printf "STATE=%s\nSTATE_DIR=%s\nCODEX_YAML=%s\nBUNDLE=%s\n" "${STATE:-}" "
 { cat "$INPUT"; cat "$FENCE"; printf '%s\n' "$SEEN"; } > "$SCRATCH/b-input-fence.sh"
 { cat "$FENCE"; printf '%s\n' "$SEEN"; } > "$SCRATCH/b-fence-only.sh"
 { cat "$S_INPUT"; cat "$S_FENCE"; printf '%s\n' "$SEEN"; } > "$SCRATCH/s-input-fence.sh"
-place() {   # place <sid> <script> <관측 파일> [env…] — codex 는 kill switch 로 끈다(러너 무관)
+place() {   # place <sid> <script> <관측 파일> [env…] — codex 는 kill switch 로 끈다
   local sid="$1" script="$2" obs="$3"; shift 3
   mkdir -p "$SCRATCH/$sid"
   ( cd "$SCRATCH/$sid" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/$sid" PYTHONDONTWRITEBYTECODE=1 \
@@ -481,8 +377,7 @@ fi
 # brief 쪽 fence 가 `$PAYLOAD` 없이 돌면 경로를 도출하지 못한다. 원장은 문서 단위라 세션을 넘어 공유되고
 # (`.docreview/`), 그 아래 다른 문서의 codex 산출물은 다른 리뷰(다른 세션일 수 있다)의 것이다 — 문서를 모르는
 # 라운드는 아무것도 지우지 않는다. brief 자리와 design doc 자리에 codex 산출물 · 엔진 원장 · critic 원문 · 번들 ·
-# degrade 원장 · 다른 이름의 파일을 심고 전부 바이트 동일로 남는지 잰다(잠근 산출물도 — 지움 시도의 실패 공시가
-# 나오지 않아야 한다).
+# degrade 원장 · 다른 이름의 파일을 심고 전부 바이트 동일로 남는지 잰다(잠근 산출물도).
 unknown_payload_case() {   # unknown_payload_case <라벨> <sid> <fence>
   local label="$1" sid="$2" fence="$3" home S AB AD g i f lost=""
   home="$SCRATCH/$sid"; S="$home/.claude/spec-distill/$sid"; mkdir -p "$S"
@@ -498,13 +393,12 @@ unknown_payload_case() {   # unknown_payload_case <라벨> <sid> <fence>
   for f in "$S/state.local.md" "$S/notes-unrelated.txt" "$AB/docreview-state.md" "$AB/critic.txt" "$AB/brief-bundle.md" "$AB/docreview-codex.yaml" "$AD/docreview-state.md" "$AD/docreview-codex.yaml"; do
     i=$((i+1)); cp "$f" "$g/$i"
   done
-  # design doc 자리를 잠근다(파일 444 · 디렉토리 555) — 지우지도 절단하지도 못하는 자리라, 쓸기 분기가 되살아나면
-  # residue_unclearable 를 내야 한다. 복원은 cleanup 트랩의 `chmod -R u+w` 도 진다.
+  # design doc 자리를 잠근다(파일 444 · 디렉토리 555) — 복원은 cleanup 트랩의 `chmod -R u+w` 도 진다.
   chmod 444 "$AD/docreview-codex.yaml"; chmod 555 "$AD"
   ( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
-      CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" bash "$fence" ) >/dev/null 2>"$SCRATCH/$sid.err"
+      CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" bash "$fence" ) >"$SCRATCH/$sid.out" 2>"$SCRATCH/$sid.err"
   chmod 755 "$AD"; chmod 644 "$AD/docreview-codex.yaml"
-  { [ "$AB" != "$AD" ] && grep -q 'codex 리뷰를 건너뛰었다 (reason: gate_inputs_missing)' "$SCRATCH/$sid.err"; } \
+  { [ "$AB" != "$AD" ] && verdict "$sid" "FAILED gate_inputs_missing"; } \
     && ok "S($label) 전제: 두 자리가 다르고 fence 가 문서 미상 경로(gate_inputs_missing)로 돌았다" \
     || no "S($label) 전제 붕괴: 두 자리가 같거나 fence 가 문서 미상 경로로 돌지 않았다"
   i=0
@@ -514,9 +408,6 @@ unknown_payload_case() {   # unknown_payload_case <라벨> <sid> <fence>
   [ -z "$lost" ] \
     && ok "S($label): 문서를 모르면 두 자리의 codex 산출물 · 엔진 원장 · critic 원문 · 번들 · degrade 원장 · 다른 파일이 바이트 동일로 남는다" \
     || no "S($label): 문서를 모르는 라운드가 파일을 지우거나 바꿨다:$lost"
-  grep -q 'residue_unclearable' "$SCRATCH/$sid.err" \
-    && no "S($label): 문서를 모르는 라운드가 남의 산출물을 지우려다 residue_unclearable 를 냈다 — 걷어낸 쓸기 분기가 살아 있다" \
-    || ok "S($label): 잠근 남의 산출물에 대해 중화 불가 공시가 없다 (지우려 하지 않았다)"
 }
 unknown_payload_case "평상시" rb31swep "$FENCE"
 unknown_payload_case "errexit" rb32swpe "$FENCE_E"
@@ -559,18 +450,18 @@ if [ "$rc" = "0" ] && ! grep -q "$OLD" "$b" 2>/dev/null && grep -qF '둘째 발�
 else
   no "B(잠긴 번들): rc=$rc 이거나 직전 번들이 남았거나 새 번들이 없다($(state_of "$b")) — 다음 셸의 fence 가 그것을 이번 번들로 codex 에 넘긴다"
 fi
-# 그 뒤 같은 자리에서 fence 가 돈다면 codex 를 건너뛰어야 한다 — 없는 번들로 러너를 부르지 않는다.
+# 그 뒤 같은 자리에서 fence 가 돈다면 codex 를 건너뛰어야 한다 — 없는 번들로 `start` 를 부르지 않는다.
 fire_at="$(where rb41bndf "$DOC_B")"
 ( cd "$SCRATCH/rb41bndf" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/rb41bndf" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
-    CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID=rb41bndf PAYLOAD="$DOC_B" STUB_ARGV_OUT="$SCRATCH/rb41bndf.argv" \
-    bash "$FENCE" ) >/dev/null 2>"$SCRATCH/rb41bndf.fence.err"
-{ [ ! -e "$SCRATCH/rb41bndf.argv" ] && grep -q 'reason: gate_inputs_missing' "$SCRATCH/rb41bndf.fence.err"; } \
-  && ok "B→fence: 번들 실패 라운드 뒤의 fence 는 러너를 부르지 않고 gate_inputs_missing 으로 공시한다" \
-  || no "B→fence: 번들 실패 라운드 뒤에 러너가 불렸거나 공시가 없다 ($(state_of "$fire_at/brief-bundle.md") 번들)"
+    CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID=rb41bndf PAYLOAD="$DOC_B" \
+    bash "$FENCE" ) >"$SCRATCH/rb41bndf.out" 2>"$SCRATCH/rb41bndf.fence.err"
+verdict rb41bndf "FAILED gate_inputs_missing" \
+  && ok "B→fence: 번들 실패 라운드 뒤의 fence 는 start 를 부르지 않고 gate_inputs_missing 으로 공시한다" \
+  || no "B→fence: 번들 실패 라운드 뒤에 start 가 불렸거나 공시가 없다 ($(state_of "$fire_at/brief-bundle.md") 번들)"
 
 # ── H) 따로 도는 블록 — Bash 도구는 호출마다 새 셸이다 ─────────────────────────────
 # 진입 게이트·degrade 원장은 check_brief.py · brief_review_state.py 의 형제 모듈이 필요해 리포의 배포
-# 루트를 쓴다(상태 루트는 cwd 가 git 밖인 스크래치라 그 안에 생긴다). 러너가 없는 블록이라 스텁이 필요 없다.
+# 루트를 쓴다(상태 루트는 cwd 가 git 밖인 스크래치라 그 안에 생긴다). codex 를 부르지 않는 블록이라 스텁이 필요 없다.
 RPR="$ROOT/plugins/spec-distill"
 APPEND_BLK="$SCRATCH/append.sh"; cut_block "$SKILL" '^## kill switch' > "$APPEND_BLK"
 GATE_BLK="$SCRATCH/gate.sh";     cut_block_with "$SKILL" '^## 진입 게이트' 'check_brief\.py" gate' > "$GATE_BLK"   # 절의 첫 펜스는 의존 확인이다
@@ -767,160 +658,6 @@ chmod 644 "$SF_M3"
 { [ "$FB_M3" != /brief-degrade-fallback.txt ] && grep -q 'probe-fallback-q2' "$FB_M3" 2>/dev/null && ! grep -q 'probe-fallback-q2' "$SF_M3"; } \
   && ok "M3: 원장이 쓰기 불가면 따로 돈 블록의 record 가 머리가 다시 도출한 두 번째 채널 파일에 닿는다" \
   || no "M3: 원장 쓰기 실패의 record 가 두 번째 채널 파일($FB_M3)에 없다 — \`>> \"\"\` 로 사라졌다"
-
-# ── K) 모델 판단 건너뜀 — 펜스의 리터럴 입력에 이유를 적은 라운드 ─────────────────────────────
-# 모델이 하는 그대로 한다: 여는 줄과 닫는 줄 사이의 빈 줄을 이유로 바꾼다(따옴표 없이). 자리의 모양이
-# 다르면 fill_skip 이 rc 1 이고 아래 칸은 재지 않는다.
-#   K1 codex 를 «쓸 수 있는» 환경 + 직전 산출물 → 산출물 중화 · 러너 미호출 · 사유 줄(model_skip + 이유)
-#   K2 양의 짝 — 같은 환경에서 입력을 비워 두면(공백뿐이어도) 러너가 불리고 그 산출물이 남는다
-#   K3 끄기 스위치 · 번들 부재와 겹침 → 그 사유가 남는다 · K4 중화 실패와 겹침 → residue_unclearable 이 남는다
-#   K5 이유 글의 따옴표 · 명령 치환 · 역따옴표 · 역슬래시가 셸로 새지 않고 글자 그대로 실린다(계측기 양성 대조 포함)
-#   K6 여러 줄 이유는 한 줄로 실린다 · KD 하류가 codex 부재로 읽는다 · KE errexit · KZ zsh
-SKIP_OPEN="IFS= read -r -d '' model_skip_codex <<'DEVBREW_MODEL_SKIP_EOF' || true"
-fill_skip() {   # fill_skip <이유> <out> [원본 펜스] → 그 이유를 적은 펜스. 입력 자리의 모양이 다르면 rc 1
-  python3 -I - "${3:-$FENCE}" "$1" "$SKIP_OPEN" > "$2" <<'PY'
-import sys
-lines = open(sys.argv[1], encoding="utf-8").read().split("\n")
-hits = [i for i, l in enumerate(lines) if l == sys.argv[3]]
-if len(hits) != 1 or lines[hits[0] + 1 : hits[0] + 3] != ["", "DEVBREW_MODEL_SKIP_EOF"]:
-    sys.exit(1)
-lines[hits[0] + 1] = sys.argv[2]
-sys.stdout.write("\n".join(lines))
-PY
-}
-skip_lines() { grep -F 'codex 리뷰를 건너뛰었다 (reason: ' "$SCRATCH/$1.err" 2>/dev/null || true; }   # skip_lines <sid>
-hostile() {   # hostile <표지 접두> → 따옴표 · 명령 치환 · 역따옴표 · 변수 · 역슬래시(\n · \c 글자)가 든 이유 한 줄
-  printf 'a"b"c '"'"'d'"'"' $(touch %s-1) `touch %s-2` $HOME 정규식 \\n\\d \\c 끝' "$1" "$1"
-}
-WHY='작은 일이다 — 문구 한 줄 수정'
-SKIPF="$SCRATCH/fence-skip.sh"; SKIPF_E="$SCRATCH/fence-skip-errexit.sh"; SKIPF_WS="$SCRATCH/fence-skip-blank.sh"
-SKIPF_H="$SCRATCH/fence-skip-hostile.sh"; SKIPF_HE="$SCRATCH/fence-skip-hostile-errexit.sh"; SKIPF_2="$SCRATCH/fence-skip-twoline.sh"
-if fill_skip "$WHY" "$SKIPF" && fill_skip "$(printf '  \t ')" "$SKIPF_WS" && fill_skip "$(hostile "$SCRATCH/pwned-k")" "$SKIPF_H" \
-   && fill_skip "$(printf '첫 줄\n둘째 줄')" "$SKIPF_2" && bash -n "$SKIPF" && bash -n "$SKIPF_H" && bash -n "$SKIPF_2" \
-   && [ "$(grep -cF "$WHY" "$SKIPF")" = "1" ] && ! cmp -s "$FENCE" "$SKIPF"; then
-  ok "K 추출: 건너뜀 입력(여는 줄 · 빈 줄 · 닫는 줄)이 펜스에 한 번 있고 빈 줄을 이유로 바꾼 펜스가 bash -n 을 통과한다"
-  { echo 'set -euo pipefail'; cat "$SKIPF"; } > "$SKIPF_E"; { echo 'set -euo pipefail'; cat "$SKIPF_H"; } > "$SKIPF_HE"
-
-  k_skipped() {   # k_skipped <라벨> <sid> <yml> <기대 사유> <사유 줄에 있어야 할 글> — 중화 · 러너 미호출 · 사유 줄 하나
-    local label="$1" sid="$2" yml="$3" why="$4" has="$5" lines
-    cleared "$yml" \
-      && ok "$label: 직전 라운드 codex 산출물이 중화됐다 ($(state_of "$yml"))" \
-      || no "$label: 산출물이 $(state_of "$yml") 로 남았다 — 건너뛴 라운드가 직전 판정(또는 불린 러너의 것)을 이번 것으로 남긴다"
-    [ ! -e "$SCRATCH/$sid.argv" ] \
-      && ok "$label: 러너가 불리지 않았다" || no "$label: 러너가 불렸다 ($(tr '\n' '|' < "$SCRATCH/$sid.argv"))"
-    lines="$(skip_lines "$sid")"
-    assert_eq "$(printf '%s\n' "$lines" | grep -c .)" "1" "$label: 건너뜀 공시가 한 줄이다"
-    assert_contains "$lines" "codex 리뷰를 건너뛰었다 (reason: ${why})" "$label: 사유가 ${why} 다"
-    assert_contains "$lines" "$has" "$label: 그 줄이 적은 이유를 글자 그대로 싣는다"
-  }
-  k_ran() {   # k_ran <라벨> <sid> <펜스> <셸> — 같은 환경에서 러너가 인자 넷으로 불리고 그 산출물이 남는다(건너뜀 공시 없음)
-    local label="$1" sid="$2" yml
-    yml="$(WITH_SH="$4" WITH_FENCE="$3" fire "$sid" "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-    { [ "$(grep -c . "$SCRATCH/$sid.argv" 2>/dev/null || echo 0)" = "4" ] && grep -q "$NEW" "$yml" 2>/dev/null && [ -z "$(skip_lines "$sid")" ]; } \
-      && ok "$label: 같은 환경에서 러너가 인자 넷으로 불리고 이번 라운드 산출물이 남는다 — 건너뜀 칸의 미호출은 입력 때문이다" \
-      || no "$label: 러너가 불리지 않았거나($(state_of "$SCRATCH/$sid.argv") argv) 산출물이 없거나($(state_of "$yml")) 건너뜀 공시가 났다 — 건너뜀 칸이 공허하다"
-    assert_not_contains "$(cat "$SCRATCH/$sid.err" 2>/dev/null)" "모델 판단" "$label: 모델 판단 문구가 나오지 않는다"
-  }
-
-  # K1 — codex 가용 · 직전 산출물 있음 · 이유 있음. 러너 스텁은 불리면 이번 라운드 마커를 쓴다(STUB_WRITE=ok).
-  yml="$(WITH_FENCE="$SKIPF" fire rb60mskp "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-  k_skipped "K1(모델 건너뜀)" rb60mskp "$yml" model_skip "모델 판단으로 건너뛰었다 — 이유: ${WHY}"
-  # K2 — 양의 짝: 같은 환경 · 입력 없음 → 러너가 불리고 그 산출물이 남는다. 공백뿐인 입력도 같다.
-  k_ran "K2(입력 없음)" rb61mnsk "$FENCE" bash
-  k_ran "K2(공백뿐인 입력)" rb62mwsp "$SKIPF_WS" bash
-  # 입력은 펜스의 리터럴뿐이다 — 같은 이름의 환경 변수가 건너뜀을 고르지 못한다.
-  yml="$(fire rb75menv "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B" model_skip_codex="환경에서 온 값" MODEL_SKIP_CODEX="환경에서 온 값")"
-  { [ "$(grep -c . "$SCRATCH/rb75menv.argv" 2>/dev/null || echo 0)" = "4" ] && grep -q "$NEW" "$yml" 2>/dev/null && [ -z "$(skip_lines rb75menv)" ]; } \
-    && ok "K2(환경 변수): 같은 이름의 환경 변수가 있어도 펜스의 빈 입력이 이긴다 — 러너가 불린다" \
-    || no "K2(환경 변수): 환경 변수가 건너뜀을 골랐다 ($(skip_lines rb75menv))"
-  # 입력이 없는 건너뜀 공시는 덧붙는 글 없이 그 한 줄 그대로다(A 의 kill switch 셀이 남긴 stderr).
-  assert_eq "$(skip_lines rb01kill)" "[spec-distill] codex 리뷰를 건너뛰었다 (reason: kill_switch) — 이번 리뷰는 Claude 만 봤다. 다른 모델의 시각과 codex 쪽 웹 근거가 없다 (degraded)." \
-    "K2(입력 없음 · 끄기 스위치): 건너뜀 공시가 덧붙는 글 없이 한 줄 그대로다"
-  # K3 — 끄기 스위치와 겹침: 스위치 사유가 남고(보안 컨트롤이 가려지지 않는다) 적은 이유는 그 줄 끝에 실린다.
-  yml="$(WITH_FENCE="$SKIPF" fire rb63mkil "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)"
-  k_skipped "K3(끄기 스위치 + 모델 건너뜀)" rb63mkil "$yml" kill_switch "모델 판단 건너뜀(이유: ${WHY})보다 위 사유가 앞선다"
-  assert_not_contains "$(skip_lines rb63mkil)" "reason: model_skip" "K3: 모델 건너뜀이 끄기 스위치 사유를 덮지 않는다"
-  assert_not_contains "$(skip_lines rb63mkil)" "모델 판단으로 건너뛰었다" "K3: 스위치가 끈 라운드를 모델이 건너뛴 라운드라고 하지 않는다"
-  # K3b — 게이트 입력 부재(번들)와 겹침: 그 사유가 남는다.
-  yml="$(NO_BUNDLE=1 WITH_FENCE="$SKIPF" fire rb64mnbd "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-  k_skipped "K3b(번들 부재 + 모델 건너뜀)" rb64mnbd "$yml" gate_inputs_missing "모델 판단 건너뜀(이유: ${WHY})보다 위 사유가 앞선다"
-  # K4 — 진입 중화 실패와 겹침: codex 는 가용(스위치 없음)인데 잔존물을 못 치운다 → residue_unclearable 이 남는다.
-  at="$(where rb65mlck "$DOC_B")"; mkdir -p "$at"; yml="$at/docreview-codex.yaml"; printf 'b\n' > "$at/brief-bundle.md"
-  stale_into "$yml"; chmod 444 "$yml"; chmod 555 "$at"
-  ( cd "$SCRATCH/rb65mlck" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/rb65mlck" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
-      CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID=rb65mlck PAYLOAD="$DOC_B" STUB_WRITE=ok STUB_ARGV_OUT="$SCRATCH/rb65mlck.argv" \
-      bash "$SKIPF" ) >/dev/null 2>"$SCRATCH/rb65mlck.err"
-  k_left="$(state_of "$yml")"; chmod 755 "$at"; chmod 644 "$yml"
-  if [ "$k_left" = "absent" ] || [ "$k_left" = "0byte" ]; then
-    no "K4 전제 붕괴: 잠금이 중화를 막지 못했다 ($k_left)"
-  else
-    lines="$(skip_lines rb65mlck)"
-    assert_contains "$lines" "codex 리뷰를 건너뛰었다 (reason: residue_unclearable)" "K4(중화 실패 + 모델 건너뜀): residue_unclearable 이 남는다 ($k_left 잔존)"
-    assert_not_contains "$lines" "reason: model_skip" "K4: 모델 건너뜀이 중화 실패를 덮지 않는다"
-    assert_contains "$lines" "모델 판단 건너뜀(이유: ${WHY})보다 위 사유가 앞선다" "K4: 적은 이유는 그 줄 끝에 실린다"
-    [ ! -e "$SCRATCH/rb65mlck.argv" ] && ok "K4: 러너가 불리지 않았다" || no "K4: 중화 실패 라운드에 러너가 불렸다"
-  fi
-  # K5 — 이유 글이 셸로 새지 않는다. 계측기 양성 대조: 같은 글을 큰따옴표 대입에 넣으면 명령이 돈다.
-  printf 'v="%s"\n' "$(hostile "$SCRATCH/pwned-ctl")" > "$SCRATCH/k5-control.sh"
-  ( cd "$SCRATCH" && env -i PATH="$BASE" HOME="$SCRATCH" bash "$SCRATCH/k5-control.sh" ) >/dev/null 2>&1
-  { [ -e "$SCRATCH/pwned-ctl-1" ] && [ -e "$SCRATCH/pwned-ctl-2" ]; } \
-    && ok "K5 양성 대조: 같은 이유 글을 큰따옴표 대입에 넣으면 안의 명령이 돈다 (표지 파일 생성 — 글이 살아 있다)" \
-    || no "K5 양성 대조 붕괴: 큰따옴표 대입에서도 표지 파일이 생기지 않는다 — 아래 부재 단언은 아무것도 재지 않는다"
-  yml="$(WITH_FENCE="$SKIPF_H" fire rb66mhst "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-  k_skipped "K5(적대 이유)" rb66mhst "$yml" model_skip "이유: $(hostile "$SCRATCH/pwned-k")"
-  yml="$(WITH_FENCE="$SKIPF_HE" fire rb67mhse "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-  k_skipped "K5(적대 이유 · errexit)" rb67mhse "$yml" model_skip "이유: $(hostile "$SCRATCH/pwned-k")"
-  # echo 가 역슬래시를 푸는 셸(zsh 기본 · bash 의 xpg_echo)에서도 이유의 `\n` · `\c` 가 공시 줄을 쪼개거나 자르지 않는다.
-  # zsh 가 없는 기계에서도 재도록 bash 에 xpg_echo 를 켠 셸로 돌린다.
-  printf '#!/bin/sh\nexec bash -O xpg_echo "$@"\n' > "$SCRATCH/bash-xpg"; chmod +x "$SCRATCH/bash-xpg"
-  [ "$("$SCRATCH/bash-xpg" -c 'echo "a\nb"' | grep -c .)" = "2" ] \
-    && ok "K5 전제: xpg_echo 를 켠 bash 의 echo 가 역슬래시를 푼다 (계측기가 살아 있다)" \
-    || no "K5 전제 붕괴: xpg_echo 셸의 echo 가 역슬래시를 풀지 않는다 — 아래 칸은 echo 회귀를 못 잡는다"
-  yml="$(WITH_SH="$SCRATCH/bash-xpg" WITH_FENCE="$SKIPF_H" fire rb76mxpg "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-  k_skipped "K5(적대 이유 · xpg_echo)" rb76mxpg "$yml" model_skip "이유: $(hostile "$SCRATCH/pwned-k")"
-  assert_eq "$(ls "$SCRATCH" | grep -c '^pwned-k')" "0" "K5: 이유 글 안의 명령이 돌지 않았다 (표지 파일 없음)"
-  # K6 — 여러 줄로 적은 이유는 한 줄로 실린다(공시는 줄 단위로 옮겨 실린다).
-  yml="$(WITH_FENCE="$SKIPF_2" fire rb68mtwo "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-  k_skipped "K6(두 줄 이유)" rb68mtwo "$yml" model_skip "이유: 첫 줄 둘째 줄"
-  # KD — 하류: 모델이 건너뛴 라운드의 codex 경로를 prepare-recritic 이 부재로 읽고 직전 마커를 섭취하지 않는다.
-  at="$(where rb69mdwn "$DOC_B")"; mkdir -p "$at"; open_round "$at"
-  yml="$(WITH_FENCE="$SKIPF" fire rb69mdwn "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-  kd="$(ingest "$at" "$yml")"
-  case "$kd" in
-    True\|*\|0\|*) ok "KD: 모델이 건너뛴 라운드에서 하류가 codex 부재로 읽고 직전 마커를 섭취하지 않는다 ($kd)" ;;
-    *) no "KD: 모델이 건너뛴 라운드에서 하류가 codex 판정을 읽는다 ($kd)" ;;
-  esac
-  # KE — errexit 을 물려받아도 같다.
-  yml="$(WITH_FENCE="$SKIPF_E" fire rb70mske "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-  k_skipped "KE(errexit)" rb70mske "$yml" model_skip "모델 판단으로 건너뛰었다 — 이유: ${WHY}"
-  # KZ — zsh(Bash 도구의 셸일 수 있다)로도 같다: 건너뜀 · 양의 짝 · 적대 이유 · 끄기 스위치 겹침.
-  ZSH_BIN="$(command -v zsh 2>/dev/null || true)"
-  if [ -n "$ZSH_BIN" ]; then
-    yml="$(WITH_SH="$ZSH_BIN" WITH_FENCE="$SKIPF" fire rb71mzsk "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-    k_skipped "KZ(zsh · 모델 건너뜀)" rb71mzsk "$yml" model_skip "모델 판단으로 건너뛰었다 — 이유: ${WHY}"
-    k_ran "KZ(zsh · 입력 없음)" rb72mzno "$FENCE" "$ZSH_BIN"
-    yml="$(WITH_SH="$ZSH_BIN" WITH_FENCE="$SKIPF_H" fire rb73mzhs "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B")"
-    k_skipped "KZ(zsh · 적대 이유)" rb73mzhs "$yml" model_skip "이유: $(hostile "$SCRATCH/pwned-k")"
-    yml="$(WITH_SH="$ZSH_BIN" WITH_FENCE="$SKIPF" fire rb74mzki "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1)"
-    k_skipped "KZ(zsh · 끄기 스위치 + 모델 건너뜀)" rb74mzki "$yml" kill_switch "모델 판단 건너뜀(이유: ${WHY})보다 위 사유가 앞선다"
-    assert_eq "$(ls "$SCRATCH" | grep -c '^pwned-k')" "0" "KZ(zsh): 이유 글 안의 명령이 돌지 않았다"
-    # zsh 가 heredoc 임시 파일을 못 만드는 환경(TMPPREFIX 쓰기 불가)이면 입력 읽기가 실패한다. 그래도 fence 는 errexit ·
-    # nounset 아래에서 죽지 않고, 환경의 같은 이름을 물려받지 않고, 빈 입력으로 간다 — 러너가 불린다.
-    mkdir -p "$SCRATCH/ro-tmp"; chmod 555 "$SCRATCH/ro-tmp"
-    yml="$(WITH_SH="$ZSH_BIN" WITH_FENCE="$FENCE_E" fire rb77mztp "$BIN_OK" plant ok 0 PAYLOAD="$DOC_B" TMPPREFIX="$SCRATCH/ro-tmp/zsh" model_skip_codex="환경에서 온 값")"
-    if grep -q 'here document' "$SCRATCH/rb77mztp.err" 2>/dev/null; then
-      { [ "$(grep -c . "$SCRATCH/rb77mztp.argv" 2>/dev/null || echo 0)" = "4" ] && grep -q "$NEW" "$yml" 2>/dev/null && [ -z "$(skip_lines rb77mztp)" ]; } \
-        && ok "KZ(zsh · 입력 읽기 실패): fence 가 죽지 않고 환경 값을 물려받지 않으며 러너가 불린다 (빈 입력으로 간다)" \
-        || no "KZ(zsh · 입력 읽기 실패): fence 가 죽었거나 환경 값이 건너뜀을 골랐다 — stderr 끝 줄: $(tail -n 1 "$SCRATCH/rb77mztp.err")"
-    else
-      echo "  - KZ(zsh · 입력 읽기 실패): 이 zsh 는 TMPPREFIX 가 쓰기 불가여도 heredoc 을 만든다 — 이 칸을 건너뛴다"
-    fi
-  else
-    echo "  - KZ(zsh): zsh 없음 — zsh 실행 확인을 건너뛴다"
-  fi
-else
-  no "K 추출: 건너뜀 입력 자리(여는 줄 · 빈 줄 · 닫는 줄)를 펜스에서 찾지 못했거나 채운 펜스의 문법이 깨졌다 — K 칸은 재지 않는다"
-fi
 
 # ── Q) 재비판을 건너뛴 라운드 — 엔진이 그 사실을 게이트 첫 줄의 경고로 낸다 (brief 프로필) ─────────
 # 이 자리는 재비판을 `finalize --recritic-skipped` 로 건너뛴다. 양의 짝: 재비판 블록이 온 라운드에는 그 경고가 없다.
