@@ -33,7 +33,7 @@ printf '%s\n' "$FENCE_NOPM" | grep -qE '^rm -f .*"\$RD/findings-pre-merge\.yaml"
   && no "짝: 뺀 사본에서도 rm -f 검사가 통과한다 — 검사에 이빨이 없다" || ok "짝: 뺀 사본에서는 rm -f 검사가 실패한다"
 
 # 실행 단위 파일은 SKILL 이 \$RD 아래에 쓰는 것에서 도출한다 — 새 파일이 생기면 P2 도 지워야 한다.
-written="$(grep -oE '"\$RD/[A-Za-z0-9_.-]+"' "$SKILL" | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]')"   # review-i*(리뷰 diff · 칸 사본 review-i1-slot-*) 는 아래 (b2) 의 find 가 지운다
+written="$(grep -oE '"\$RD/[A-Za-z0-9_.-]+"' "$SKILL" | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]' | grep -vxF '"$RD/codex"')"   # review-i*(리뷰 diff · 칸 사본 review-i1-slot-*) 는 아래 (b2) 의 find 가, codex 폴더는 창을 닫은 뒤 P2 가 지운다 — (b3)
 for w in $written; do
   printf '%s\n' "$FENCE" | grep -E '^rm -f ' | grep -qF "$w" \
     && ok "SKILL 이 쓰는 $w 를 P2 가 지운다" || no "SKILL 이 쓰는 $w 를 P2 가 지우지 않는다"
@@ -88,6 +88,72 @@ done
 ( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$RUN" ) >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "0" "(b2) 지울 review-i 파일이 하나도 없어도 P2 펜스가 0 으로 끝난다"
 rm -f "$RDIR/e2e-app.pgid"
+
+# (b3) 끊긴 앞 실행의 codex 폴더 — 닫을 창이 없으면 지우고, 닫지 못하면 창 이름이 적힌 상태 파일을 남긴다.
+seed_prev 0
+mkdir -p "$RDIR/codex"; printf 'findings: []\nmeta:\n  codex_failed: false\n' > "$RDIR/codex/findings.yaml"
+( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$RUN" ) >/dev/null 2>&1; rc=$?
+assert_eq "$rc" "0" "(b3) P2 펜스가 앞 실행의 codex 폴더 위에서 0 으로 끝난다"
+[ -e "$RDIR/codex" ] && no "(b3) 앞 실행의 codex 폴더가 남았다" || ok "(b3) 앞 실행의 codex 폴더가 없다"
+# 앞 실행은 답을 하나 냈고 다음 턴이 방금 시작했다. 가짜 hc 는 창을 끝내지만 목록에서 지우지 못한다
+mkdir -p "$RDIR/codex" "$T/bin"; CXH="$(cd "$T" && pwd -P)/codex-home"; echo old > "$RDIR/codex/prompt.md"
+printf 'findings: []\nmeta:\n  codex_failed: false\n' > "$RDIR/codex/findings.yaml"
+cat > "$T/bin/hc" <<HC
+#!/bin/sh
+[ "\$1" = kill ] && : > "$T/killed"
+state=live; [ -e "$T/killed" ] && state=finished
+echo "{\\"name\\": \\"codex-review-0a1b2c3d\\", \\"state\\": \\"\$state\\"}"
+HC
+chmod +x "$T/bin/hc"
+python3 -I -X utf8 -c 'import json, os, sys, time
+d, home = map(os.path.realpath, sys.argv[1:])
+copy = d.rpartition("/.claude/quality-gates/")[0] + "/.claude/worktrees/qg-codex-runcontr-0a1b2c3d"
+record = home + "/sessions/2026/12/25/rollout-x.jsonl"
+os.makedirs(os.path.dirname(record))
+now = int(time.time())
+lines = [("session_meta", {"cwd": copy, "source": "cli", "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))}),
+         ("turn_context", {"active_permission_profile": {"id": "p"}}),
+         ("event_msg", {"type": "task_complete", "turn_id": "a", "last_agent_message": "앞 실행의 답"}),
+         ("event_msg", {"type": "task_started", "turn_id": "b", "started_at": now})]
+with open(record, "w") as fh:
+    fh.writelines(json.dumps({"type": kind, "payload": payload}) + "\n" for kind, payload in lines)
+json.dump({"run_id": "0a1b2c3d", "window": "codex-review-0a1b2c3d", "permission": "p", "copy": copy, "prompt": "p",
+           "tmp": os.path.realpath("/tmp") + "/devbrew-codex-0a1b2c3d", "out": d + "/findings.yaml", "raw": d + "/raw-0a1b2c3d.md",
+           "session_id": "s", "started_at": 1.0, "read_only": False, "web": True, "record": record}, open(d + "/run-0a1b2c3d.json", "w"))' "$RDIR/codex" "$CXH"
+# 도는 턴을 기다리면 8분을 멈춘다 — 그 전에 끝내 붉게 한다
+( cd "$T" && PATH="$T/bin:$PATH" CODEX_HOME="$CXH" CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" python3 -I -c 'import subprocess, sys
+sys.exit(subprocess.run(sys.argv[1:], timeout=60).returncode)' bash "$RUN" ) >/dev/null 2>&1; rc=$?
+assert_eq "$rc" "0" "(b3) codex 를 닫지 못해도 P2 펜스가 0 으로 끝난다"
+[ -e "$RDIR/codex/run-0a1b2c3d.json" ] && ok "(b3) 닫지 못한 실행의 상태 파일은 남는다" || no "(b3) 닫지 못한 실행의 상태 파일을 지웠다"
+[ -e "$RDIR/codex/findings.yaml" ] && no "(b3) 닫지 못한 앞 실행의 옮긴 목록이 남았다" || ok "(b3) 닫지 못한 앞 실행의 옮긴 목록이 없다"
+# 이번 `start` 전에 맥락을 잃으면 남은 상태 파일을 보고 `wait` 를 부르게 된다(codex-review.md 의 「흐름」)
+assert_eq "$( cd "$T" && PATH="$T/bin:$PATH" CODEX_HOME="$CXH" python3 -I -X utf8 "$QGP/scripts/codex_review.py" wait --run-dir "$RDIR/codex" 2>/dev/null)" \
+  "codex-review: FAILED replaced" "(b3) 앞 실행의 답을 이번 답으로 내지 않는다"
+assert_file_grep "$RDIR/codex/raw-0a1b2c3d.md" '앞 실행의 답' "(b3) 앞 실행의 답은 원문 파일에 남는다(양성 짝)"
+# 남은 폴더를 이번 실행의 것으로 적지 않는다 — 첫 글(codex/prompt.md)이 있을 때만 기록 펜스가 `## codex` 를 쓴다.
+python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" "printf '\\n## 판정" --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d > "$T/rec.sh"
+for want in 0 1; do
+  [ "$want" = 1 ] && echo new > "$RDIR/codex/prompt.md"
+  seed_prev 0; printf 'verdict: clean\nqg: clean\n' > "$RDIR/verdict.out"
+  ( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" bash "$T/rec.sh" ) >/dev/null 2>&1
+  assert_eq "$(grep -c '^## codex$' "$RDIR/result.md")/$(grep -c '^## 고칠 목록$' "$RDIR/result.md")" "$want/1" "(b3) 기록의 codex 절 수 — 이 실행이 codex 를 불렀나: $want"
+done
+rm -rf "$RDIR/codex"
+
+# (b4) 레포가 심은 codex 링크 — P2 도 띄우기 펜스도 링크 너머를 지우거나 쓰지 않는다
+mkdir -p "$T/linked"; for f in prompt.md findings.yaml; do echo mine > "$T/linked/$f"; done
+python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" "codex_review.py\" start" --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d --sub '<위 표의 값>' HEAD > "$T/start.sh"
+seed_prev 0; ln -s "$T/linked" "$RDIR/codex"
+( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$RUN" ) >/dev/null 2>&1
+assert_eq "$?" "0" "(b4) P2 펜스가 codex 링크 위에서 0 으로 끝난다"
+told="$( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 bash "$T/start.sh" 2>"$T/start.err" )"
+assert_contains "$told" "codex-review: FAILED run_dir_is_link" "(b4) 띄우기 펜스가 링크에서 멈춘다"
+assert_contains "$(cat "$T/start.err")" ".claude/quality-gates/$SID/codex" "(b4) 까닭에 그 자리가 있다"
+assert_eq "$(cat "$T/linked/"* | tr '\n' ' ')$(ls "$T/linked" | wc -l | tr -d ' ')" "mine mine 2" "(b4) 링크 너머의 파일이 그대로다"
+rm -f "$RDIR/codex"
+( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 bash "$T/start.sh" ) >/dev/null 2>&1
+[ -s "$RDIR/codex/prompt.md" ] && ok "(b4) 링크가 아니면 첫 글을 쓴다(양성 짝)" || no "(b4) 첫 글이 없다 — 위가 공허하다"
+rm -rf "$RDIR/codex"
 
 # (c) 하위 디렉토리에서 시작한 세션 (최종 리뷰 I2) — setup 과 RD 가 같은 최상위 폴더를 본다.
 #     최상위 result.md 에 옛 ## 판정 이 있으면 하위에서 돈 P2 도 그 파일을 다시 만든다(K-2).

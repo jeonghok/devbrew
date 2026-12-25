@@ -159,6 +159,23 @@ class Reference(unittest.TestCase):
         self.assertIn("질문을 하지 않는다", answered)
         self.assertIn("--approval", answered)
 
+    def test_rows_waiting_for_a_new_epic_are_candidates_too(self):
+        # 깨지면: 새 에픽으로 정한 일이 아직 에픽이 아니라는 까닭으로 할 일이 비어도 떠오르지 않는다
+        fill = only_line(doc("references/conducting-step-1.md"), "「모자라면 채우기」", lambda line: line.startswith("  - 모자라면 채우기:"))
+        self.assertRegex(fill.split("가운데")[0], r"`roadmap_status\.py --json[^`]*`.*`새 에픽 기다림` 행도")     # `show --tasks` 에는 이 행이 없다
+        self.assertIn("deferrals.md` 의 「머지 뒤 — 새 에픽 더하기」", fill)
+        # 깨지면: 아직 머지되지 않은 설계의 미룸 행으로 에픽을 먼저 더한다
+        self.assertIn("git show origin/HEAD:", fill)
+        # 깨지면: 목록을 읽지 못한 것을 「그런 일이 없다」 로 읽는다
+        self.assertRegex(fill, r"종료 코드가 3 .*없다고 읽지 않고")
+
+    def test_a_pr_without_a_qg_review_has_a_way_through(self):
+        # 깨지면: qg 가 없는 레포에서 PR 본문의 리뷰 절을 지으려다 종료 코드 4 에서 멈춘다
+        reviewed = between(section(deferrals(), "## 모으기"), "**PR 리뷰에서 온 것.**", "**통합 리뷰에서 온 것.**")
+        without = only_line(reviewed, "qg 가 없을 때", lambda line: "--no-qg" in line)
+        self.assertIn("짓지 않는다", without)
+        self.assertIn("건너뛴 확인", without)
+
     def test_manual_steps_point_here(self):
         # 깨지면: 리더 없이 손으로 진행할 때 미룬 일을 묻지도 대조하지도 않고 머지하거나 끝낸다
         for head in ("6. **머지 뒤.**", "8. **머지 전 확인.**", "9. **끝.**"):

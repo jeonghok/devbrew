@@ -4,7 +4,7 @@
 # 절차서(`shared/docreview/references/reviewing-document.md`)의 「## 한 라운드」 절이
 # 스크립트를 **배포 경로**(`<플러그인 루트>/scripts/…`)에서 부르라고 명시하는지 잰다
 # (Park P10). 실행자가 정본 자리(`shared/docreview/scripts/`)에서 직접 부르면
-# `runner_common.sh`·`adjudication` 모듈 같은 형제 파일이 없어 라운드가 죽는다 — 그
+# `adjudication` 모듈 같은 형제 파일이 없어 라운드가 죽는다 — 그
 # 이유를 절차서 본문이 가르쳐야 T3 이후의 실행자가 두 번 안 걸린다(Task 2 brief).
 #
 # ── 두 단언과 그 관계 ────────────────────────────────────────────────────
@@ -54,7 +54,7 @@ assert_contains "$BODY" '정본(`shared/docreview/scripts/`)에서 부르면 안
   "절차서 본문(헤더 제외)이 배포 경로에서 부르라는 지시를 담는다 (Park P10, body-unique)"
 
 # ── 2. 양의 짝 — 실제 호출 줄이 하나 이상 있는가(하한, 1번과 격리) ─────────
-n_calls="$(grep -cE '(docreview_anchor\.py|docreview_state\.py|docreview_route\.py|run_docreview_codex_reviewer\.sh)[[:space:]]+[a-zA-Z-]' "$REF" || true)"
+n_calls="$(grep -cE '(docreview_anchor\.py|docreview_state\.py|docreview_route\.py)[[:space:]]+[a-zA-Z-]' "$REF" || true)"
 if [ "${n_calls:-0}" -ge 1 ]; then
   ok "절차서가 스크립트를 실제로 부르는 줄을 ${n_calls}개 갖는다 (하한 1, 양의 짝)"
 else

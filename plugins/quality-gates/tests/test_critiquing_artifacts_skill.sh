@@ -14,8 +14,9 @@ assert_contains "$(cat "$S")" 'artifact_commit.sh' "wires commit-scope"
 assert_contains "$(cat "$S")" 'synthesize_artifact_findings.py' "wires synthesizer"
 assert_contains "$(cat "$S")" 'artifact_stagnation.py' "wires stagnation"
 assert_contains "$(cat "$S")" 'artifact_max_rounds.sh' "wires max-rounds"
-assert_contains "$(cat "$S")" 'run_artifact_codex_reviewer.sh' "wires codex wrapper"
-assert_contains "$(cat "$S")" 'detect_codex.sh' "reuses codex detection"
+for verb in start wait close; do
+  assert_contains "$(cat "$S")" "codex_review.py\" $verb" "codex 를 herdr 창으로 부른다: $verb"
+done
 
 # E1 three-branch classify
 assert_file_grep "$S" 'code.*(종료|안내|exit)|코드.*종료' "E1 code -> stop"
@@ -40,7 +41,7 @@ assert_contains "$E3" '**실행**' "E3 선택지 실행"
 assert_contains "$E3" '**대상 변경**' "E3 선택지 대상 변경"
 assert_contains "$E3" '**취소**' "E3 선택지 취소"
 assert_not_contains "$E3" '이유(사용자가 부른 대상 · 모드 그대로다)는 질문 위 글에 쓴다' "E3 첫째 질문: 이유를 질문 위 글에 쓰라는 옛 문장이 없다"
-assert_contains "$E3" '「실행」의 설명에는 codex 를 쓸 수 있으면 대상 파일 내용이 바깥 프로그램에 넘어간다는 사실을 싣는다.' "E3 첫째 질문: 「실행」 설명의 알림 문장(바깥 전송)"
+assert_contains "$E3" '「실행」의 설명에는 codex 를 쓸 수 있으면 레포 전체의 내용이 바깥 프로그램에 넘어갈 수 있다는 사실을 싣는다.' "E3 첫째 질문: 「실행」 설명의 알림 문장(바깥 전송)"
 assert_contains "$E3" '「1명」' "E3 비평자 수 선택지"
 # E3 의 두 자리를 각각 문다 — 한도를 읽는 문장(콜론 꼴)과 질문 틀의 상한 자리(꺾쇠 꼴). 하나를 지우면 다른 하나로 통과하지 않는다.
 assert_contains "$E3" '`effective_max_rounds:` 값을 읽어' "E3 effective_max_rounds: 한도 값을 읽는 문장"
@@ -57,10 +58,9 @@ assert_contains "$(cat "$S")" 'artifact-adversarial' "dispatches artifact-advers
 assert_contains "$(cat "$S")" 'project_dir: <project_dir>' "threads project_dir to reviewers (prompt field, body-unique)"
 
 # codex degrade: two DISTINCT lines (unavailable vs runtime-fail).
-# 두 줄은 각자 자기 글로만 맞는다 — `미가용\(` 는 실제 배너 `codex 미가용(<skip_reason>)` 에만, `가용 판정 후.*실패` 는
-# 런타임 실패 줄에만 있다(맨 `미가용` · `가용.*실패` 는 다른 불릿의 교차 참조가 대신 채운다).
+# 두 줄은 각자 자기 글로만 맞는다 — `미가용\(` 는 배너 `codex 미가용(<사유>)` 에만, `리뷰 실패\(` 는 실패 줄에만 있다.
 assert_file_grep "$S" '미가용\(|not.*available' "codex unavailable degrade line"
-assert_file_grep "$S" '런타임 실패|runtime.*fail|가용 판정 후.*실패' "codex runtime-fail degrade line (distinct)"
+assert_file_grep "$S" '리뷰 실패\(' "codex runtime-fail degrade line (distinct)"
 
 # degraded-adversarial -> NEEDS_RESOLUTION ; un-adjudicated fail-closed 알림
 # 이 degraded 게이트 질문 문장은 step 4 본문에만 있다 — 종료 사유 요약의 NEEDS_RESOLUTION 토큰으로는 통과하지 않는다.
@@ -103,7 +103,7 @@ fi
 
 # ALL THREE reviewer dispatches thread the E2c-frozen canonical, NEVER raw `artifact_path: <path>` — critic +
 # adversarial 은 `artifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>` 칸으로, codex 는
-# run_artifact_codex_reviewer.sh 의 첫 인자 <canonical> 로(커밋 · change-signal 의 <path> 는 프롬프트 칸이 아니다).
+# 띄우기 펜스가 첫 글에 적는 <canonical> 로(커밋 · change-signal 의 <path> 는 프롬프트 칸이 아니다).
 canon_n="$(grep -cF 'artifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>' "$S")"
 [ "$canon_n" -ge 2 ] && ok "critic + adversarial thread artifact_path: <artifact_path>\${CANONICAL_PATH}</artifact_path> (count=$canon_n)" || no "expected >=2 artifact_path: <artifact_path>\${CANONICAL_PATH}</artifact_path> (got $canon_n)"
 if grep -qF 'artifact_path: <path>' "$S"; then
@@ -111,7 +111,7 @@ if grep -qF 'artifact_path: <path>' "$S"; then
 else
   ok "no reviewer dispatch threads raw artifact_path: <path>"
 fi
-assert_contains "$(cat "$S")" 'run_artifact_codex_reviewer.sh <canonical>' "codex wrapper receives <canonical> arg, not raw <path>"
+assert_eq "$(grep -A1 -F "IFS= read -r DOC <<'QG_CODEX_DOC_" "$S" | tail -n 1)" '<canonical>' "codex 의 첫 글은 <canonical> 로 적는다, not raw <path>"
 # step-6 edit must re-verify the canonical is UNCHANGED vs E2c (swap detection), not
 # blindly re-resolve; body-unique phrase from the step-6 mismatch-reject guidance.
 assert_contains "$(cat "$S")" 'canonical mismatch' "step-6 rejects on canonical mismatch (TOCTOU swap detection)"
@@ -199,7 +199,8 @@ assert_not_contains "$(cat "$S")" 'symlink 와 그 대상' "E2c: 링크와 그 �
 assert_not_contains "$(cat "$S")" 'symlink 와 그것이 가리키는 파일을' "E1: 링크와 원본을 함께 적으면 합친다고 말하지 않는다"
 assert_contains "$(cat "$S")" '`reason: symlink_target` 이면 링크(symlink)라 비평하지 않는다는 것' "E2c: 링크 거절은 링크라고 안내한다"
 assert_contains "$(cat "$S")" '`reason: escapes_project_dir` 이면 project_dir 밖을 가리킨다는 것' "E2c: project_dir 밖 거절은 그 사유로 안내한다(양성 짝)"
-assert_contains "$(cat "$S")" '대상 파일의 내용이 codex(바깥' "E3 이 codex 에 파일 내용이 넘어간다고 알린다"
+assert_contains "$E3" '대상 파일만이 아니라 레포 전체의 복사본에서 일한다. 레포의 모든 파일을 커밋하지 않은 것까지 읽을 수 있고' "E3 첫째 질문이 codex 가 레포 전체를 읽을 수 있다고 알린다"
+assert_contains "$E3" '`~/.ssh` · codex 로그인 파일 · git 이 무시하는 `.env` · `.env.*` 는 읽지 못하게 막는다' "E3 첫째 질문이 막는 비밀 파일을 알린다"
 assert_grep "$(cat "$S")" '부르는 수는 비평자 수 \+ 2\([^)]*\), codex 를 못 쓰면 \+ 1' "비평자 수 질문이 라운드당 부르는 총수를 알린다"
 # 지적만 받기 보고가 판정 못 한 지적을 숨기지 않는다.
 assert_grep "$(tr '\n' ' ' < "$S")" '함께 알리는 것은 모드마다 다르다: [^.]*\. +- 「지적만 받기」: 그 지적은 고친 것도 버린 것도 아니라는 것' "판정 못 한 지적 알림이 지적만 받기에서는 편집 제외라고 말하지 않는다"
@@ -220,8 +221,8 @@ assert_contains "$(cat "$S")" '**지적만 받기로 진행**' "고치며 돌기
 assert_contains "$(cat "$S")" '**지적만 받기로 바꾸기**' "E3 에서 모드를 바꾸는 선택지"
 assert_contains "$(cat "$S")" '「1명」 · 「2명」 · 「3명」' "E3 비평자 수 선택지(차례 1 · 2 · 3명)"
 assert_contains "$(cat "$S")" '대상이 여럿이면 대상마다 이 루프를 차례로 돈다' "대상마다 라운드 · 커밋 · 상한"
-assert_contains "$(cat "$S")" '--findings critic-1.yaml … --findings critic-k.yaml [--findings codex.yaml]' "2.5 가 비평자 k 명의 지적을 모두 합친다"
-assert_contains "$(cat "$S")" '`critic-<i>.yaml`' "1: 비평자마다 자기 파일"
+assert_contains "$(cat "$S")" '--findings "$AC/critic-1-t${T}-r${R}.yaml" … --findings "$AC/critic-k-t${T}-r${R}.yaml" [--findings "$TOP/.claude/quality-gates/$SID/codex/findings-t${T}-r${R}.yaml"]' "2.5 가 비평자 k 명의 지적을 모두 합친다"
+assert_contains "$(cat "$S")" 'critic-<i>-t<T>-r<R>.yaml' "1: 비평자마다 자기 파일"
 assert_contains "$(cat "$S")" '5~9 와 편집 · 커밋을 하지 않는다(종료 사유 `findings_only`)' "지적만 받기는 4 뒤에 보고하고 끝낸다"
 assert_contains "$(cat "$S")" '`추가 라운드 승인: <label | typed> · <원문>`' "상한에서 연 승인의 기록 줄(출처 label | typed)"
 assert_contains "$(cat "$S")" 'converged / max_rounds(N) / stagnant(reason) / findings_only /' "종료 사유 목록에 findings_only"
