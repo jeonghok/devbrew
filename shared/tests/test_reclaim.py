@@ -1433,6 +1433,30 @@ class AskedByNobodyTests(SweepCase):
                 self.addCleanup(lambda p=shut: p.exists() and p.chmod(0o755))
                 self.kept(wt, "다른 레포가 있는지 확인하지 못했다")
 
+    def test_kept_with_a_repo_whose_name_cannot_be_followed(self):
+        # 이름의 캐리지 리턴은 git 의 출력을 읽을 때 줄바꿈이 된다. 폴더가 없는 등록이 있어도 그것과 같은 것으로 보지 않는다
+        rig = self.rig
+        shutil.rmtree(str(rig.worktree(rig.t / "사라진 자리", "--detach")))
+        for num, bare in (("a1", ()), ("a2", ("--bare",))):
+            for wt in self.both(num):
+                with self.subTest(wt.name, bare=bare):
+                    rig.git("clone", "-q", *bare, rig.repo, wt / ".claude" / "scratch" / "x\ry")
+                    self.kept(wt, "다른 레포가 있는지 확인하지 못했다")
+
+    def test_worktree_that_went_while_listing_is_not_called_a_repo(self):
+        # git 이 목록을 낸 바로 뒤에 다른 쪽이 안쪽 워크트리를 지운다
+        rig = self.rig
+        wt = rig.agent("a1")
+        inner = rig.agent("b1", outer=wt)
+        real, git = shutil.which("git", path=SAFE_PATH), rig.t / "git-bin" / "git"
+        git.parent.mkdir()
+        git.write_text("#!/bin/bash\n%s \"$@\" || exit\n[[ \" $* \" == *\" --ignored \"* && $PWD -ef '%s' && -e '%s' ]] && "
+                       "%s worktree remove '%s'\nexit 0\n" % (real, wt, inner, real, inner), encoding="utf-8")
+        git.chmod(0o755)
+        line = self.kept(wt, "다른 레포가 있는지 확인하지 못했다", env={"PATH": "%s:%s" % (git.parent, rig.env["PATH"])})
+        self.assertFalse(inner.exists())
+        self.assertNotIn("다른 레포가 있다", line)
+
     def test_kept_when_ignored_folders_cannot_be_listed(self):
         # 이 git 명령만 실패하거나 늦게 할 방법이 레포 안에는 없어, 그 명령에서만 다르게 도는 git 을 PATH 앞에 둔다
         rig = self.rig

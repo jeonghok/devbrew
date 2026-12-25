@@ -742,13 +742,18 @@ def _inner_repo_lines(scan: Scan, path: str) -> List[str]:
     found = [entry.rpartition("/") for entry in out.split("\0")[:-1]]
     # 판정하는 사이에 생긴 워크트리를 다른 레포라고 하지 않게 목록을 다시 읽는다 — 그것은 `_moved` 가 본다
     now = worktrees(scan.root, timeout=COMMAND_S) if any(not name for _folder, _, name in found) else []
-    known = {identity(w["path"]) for w in now}
+    known = {identity(w["path"]) for w in now} - {None}
     repos = []
     for folder, _, name in found:
+        if name not in ("", "HEAD"):
+            continue
         at = os.path.join(path, folder)
-        if not name and identity(at) not in known:   # git 은 안쪽 레포만 `/` 로 끝나는 폴더 하나로 낸다
-            repos.append(folder)
-        elif name == "HEAD" and all(os.path.isdir(os.path.join(at, n)) for n in ("objects", "refs")):   # bare 는 파일마다 낸다
+        here = identity(at)
+        if here is None:   # 그새 없어졌거나, 이름의 글자가 git 의 출력을 읽으며 바뀌었다
+            raise Fail(2, "git 이 낸 자리를 찾지 못했다: %s" % folder)
+        # git 은 안쪽 레포만 `/` 로 끝나는 폴더 하나로 내고, bare 는 파일마다 낸다
+        bare = name and all(os.path.isdir(os.path.join(at, n)) for n in ("objects", "refs"))
+        if bare or not name and here not in known:
             repos.append(folder)
     more = " 외 %d개" % (len(repos) - 1) if len(repos) > 1 else ""
     return ["git 이 무시하는 폴더에 다른 레포가 있다(%s%s)" % (repos[0], more)] if repos else []
