@@ -54,7 +54,7 @@ REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 #    치환 괄호 매칭 선-스캔이 single-quoted heredoc 본문을 완전히 불투명하게
 #    다루지 않기 때문이다. 목 둘로 확인했다: 같은 구조 + 단순 파이썬은 통과하고,
 #    같은 파이썬 줄 + heredoc 이 치환 밖이면 통과한다 — **교차항일 때만** 터진다.
-#    형제 test_no_new_duplication.sh:82 가 같은 구조를 쓰는 것은 그 본문에 트리거
+#    형제 test_no_new_duplication.sh 의 `OUT` 도출이 같은 구조를 쓰는 것은 그 본문에 트리거
 #    문자가 없어서이지 구조가 안전해서가 아니다. 파일로 받으면 셸이 파이썬 내용을
 #    아예 안 본다.
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/dispdisp.XXXXXX")" || exit 1
@@ -89,17 +89,18 @@ for pat in ("plugins/*/skills/**/*", "plugins/*/commands/**/*",
 corpus = sorted(set(corpus))
 
 # ── 3) **표기 필터가 이름 매칭보다 먼저** 걸린다. 순서를 뒤집으면 산문 속
-#       영어 단어가 dispatch 로 잡힌다 (실측: artifact-critique/SKILL.md 에서
-#       맨 `adversarial` 이 5줄에 등장하고 전부 산문이다).
+#       영어 단어가 dispatch 로 잡힌다 (artifact-critique/SKILL.md 에는 맨
+#       `adversarial` 이 dispatch 가 아닌 줄에 여러 번 나온다).
 #       **콜론까지 포함**해야 한다. `agentType`(콜론 없음)으로 쓰면
 #       주석 속 `agentType` 이 dispatch 로 잡힌다.
 NOTATION = re.compile(r'subagent_type:|agentType:|Agent\(|^\s*agent:\s')
 
 # 경계 규칙: 이름 앞은 줄머리·공백·따옴표·`:` 중 하나, 뒤는 따옴표·공백·
 # 쉼표·닫는괄호·줄끝 중 하나. `-` 는 경계가 아니다 — 그래야
-# `adversarial` 이 `artifact-adversarial` 을 먹지 않는다.
+# `doc-critic` 이 `doc-critic-web` 을 먹지 않는다.
 # 접두사는 **선택적**이다: 저자가 접두사를 빼서 자기를 감사 대상에서
-# 제외하는 경로를 봉쇄한다 (spec-distill/CHANGELOG.md:1197-1198 의 실패).
+# 제외하는 경로를 봉쇄한다 (spec-distill CHANGELOG 의
+# 「`test_web_kill_switch.sh`의 앵커를 피검자 손에서 회수」 항목의 실패).
 PRE, POST = r'(?:^|[\s"\':])', r'(?=["\'\s,)]|$)'
 
 
@@ -169,8 +170,8 @@ print("ZERO_AGENTS %s" % ",".join(zero))
 
 # ── 축 A③ : 각 dispatch 줄은 «정확히 한 에이전트»에 귀속.
 #    이것이 경계 규칙(§5.1③)의 진짜 계측기다 — 규칙이 없으면
-#    artifact-critique/SKILL.md:194 한 줄이 `adversarial` 과
-#    `artifact-adversarial` 둘 다에 귀속되어 여기서 RED 가 난다.
+#    reviewing-brief 의 `doc-critic-web` dispatch 줄이 `doc-critic` 에도
+#    귀속되어 여기서 RED 가 난다.
 attrib = {}
 for (rel, dl, ag) in dispatch:
     attrib.setdefault((rel, dl), []).append(ag)
@@ -258,7 +259,7 @@ print("AXIS_B_FAIL %s" % "|".join(b_fail))
 #    body-unique 여야 한다.)
 #
 #    코퍼스가 리포 전역도 플러그인 전체도 아니고 «파일 하나»인 이유: 전역이면
-#    예시 리터럴 `degrade 채널` 이 proceed-gate.md:34-41 에 이미 있어 축이
+#    예시 리터럴 `degrade 채널` 이 proceed-gate.md 의 Step B 절에 이미 있어 축이
 #    다시 vacuous 해진다.
 c_targets = [x for x in parsed if not x[2].endswith(".py")]
 c_fail = []
@@ -302,8 +303,7 @@ else
 fi
 
 # ── §5.1⑤ 에이전트별 dispatch >= 1. 면제값을 두지 않는다.
-#    `에이전트 수 == dispatch 수` 는 «걸지 않는다» — 오늘 18/18 인 것은
-#    에이전트당 dispatch 가 우연히 하나여서이고, 한 에이전트를 두 skill 에서
+#    `에이전트 수 == dispatch 수` 는 «걸지 않는다» — 한 에이전트를 두 skill 에서
 #    부르는 것은 정당한 편집이다.
 assert_eq "$zero" "" "dispatch 0건인 에이전트가 없다 (있으면 죽은 정의이거나 락이 모르는 표기다)"
 

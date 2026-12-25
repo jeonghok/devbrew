@@ -19,8 +19,7 @@
 # 훑는 범위(SCAN)는 `git ls-files` 로 모은다 — Grep · Glob 은 심볼릭 링크를 건너뛴다.
 # spec-distill · quality-gates 의 skills · references 를 본다. `subagent_type` 값은 따옴표가 없어도 센다.
 # qg 외부 리뷰어(pr-review-toolkit)는 구성표의 리뷰어마다 같은 펜스 하나(`pr-review-toolkit:<리뷰어>`)로 띄워 한 행이다.
-# 지휘의 담당자 대체 틀(conductor-dispatch.md)은 `subagent_type` 펜스가 아니라 이 락이 세지 않는다 —
-# 그 자리는 과제 8 이 따로 잰다.
+# 지휘의 담당자 대체 틀(conductor-dispatch.md)은 `subagent_type` 펜스가 아니라 이 락이 세지 않는다.
 #
 # 양성 대조는 같은 판정기를 바꾼 사본에 돌려 RED 가 나는지 본다(effort 줄 삭제 · tsv 밖 펜스 ·
 # 틀린 등급 · 뒤집힌 판정 표지 · 앞 bash 펜스의 등급 불일치 · 둘째 model 줄 · 따옴표 없는 tsv 밖 펜스 ·

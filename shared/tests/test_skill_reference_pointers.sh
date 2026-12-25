@@ -5,13 +5,12 @@
 # 경로가 실제로 존재하는가(정방향) — 그리고 그 역방향: 모든 git-tracked
 # `references/*.md` 가 어떤 SKILL.md 로부터든 가리켜지는가(고아 없음).
 #
-# 왜 필요한가 (Task 31, 무게 감축): quality-pipeline SKILL.md 의 `## Runtime gate`
-# 절차를 조건부 로드를 위해 `references/runtime-gate.md` 로 쪼갰다. 이 분리가
-# 만드는 새 fail-open을 지금까지 아무 테스트도 안 지킨다 — 나중에 그 참조 파일이
-# 삭제되거나 이름이 바뀌면 SKILL.md 는 존재하지 않는 파일을 가리키게 되고,
-# Runtime 게이트를 실제로 돌 때 모델이 Read 할 대상이 없어 절차 전문이 조용히
-# 사라진다. 정적 문자열이 어딘가에 있다는 것과 그 문자열이 **가리키는 파일이
-# 실재한다**는 것은 다른 사실이다 — 이 락은 후자만 잰다.
+# 왜 필요한가: quality-pipeline SKILL.md 는 차등 테스트 절차를
+# `references/differential-test.md` 에 따로 두고 그 걸음에서 Read 로 읽는다. 이 분리는
+# fail-open 을 만든다 — 그 참조 파일이 삭제되거나 이름이 바뀌면 SKILL.md 는 존재하지
+# 않는 파일을 가리키게 되고, 차등 테스트를 돌 때 모델이 Read 할 대상이 없어 절차
+# 전문이 조용히 사라진다. 정적 문자열이 어딘가에 있다는 것과 그 문자열이
+# **가리키는 파일이 실재한다**는 것은 다른 사실이다 — 이 락은 후자만 잰다.
 #
 # 왜 역방향도 필요한가 (Task 31 fix round 1, F6): 정방향만 재면 **고아**
 # (아무 SKILL.md 도 안 가리키는 references/*.md)는 안 잡힌다 — 이 branch 의
