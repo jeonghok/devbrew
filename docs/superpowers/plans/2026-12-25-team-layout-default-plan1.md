@@ -467,7 +467,7 @@ assert_not_contains "$(cat "$T/chk.txt")" "Traceback" "까닭: 과제 폴더를 
 - `Source.absent` 는 권한 오류에 거짓을 낸다(지금은 예외가 새어 「내부 오류」 가 된다). `Source.exists` 는 끊어진 링크와 권한 오류에 참을 낸다 — 번호 파일이 「없다」 가 아니라 「읽지 못했다」 가 된다.
 - 종료 코드는 지금 그대로다: 끊어진 INTENT.md 0(알림) · 끊어진 번호 파일 3 · 읽기 실패 3.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다** — `test_team_status.sh` 의 `tipof` 앞에(아직 과제 브랜치가 없어 작업 트리를 읽는다).
+- [x] **Step 1: 실패하는 테스트를 쓴다** — `test_team_status.sh` 의 `tipof` 앞에(아직 과제 브랜치가 없어 작업 트리를 읽는다).
 
 ```bash
 J="$TM/jobs/E1"; I="$W/$J/INTENT.md"; N="$W/$J/sources.md"; cp "$I" "$T/keep"; cp "$N" "$T/keep-n"
@@ -492,10 +492,10 @@ assert_eq "$(wt)" "0" "까닭: 되돌리면 통과"
 ```
 
   받음 줄이 가리키는 결과 파일 자리가 폴더인 경우도 더한다: `unknown_reasons` 에 `파일이 아닌 경로다(블롭이 아니다): <경로>` 가 있고 그 줄에 `git 읽기 실패` 가 없다. 있는 「git cat-file 실패」 사례의 머리말이 그대로인 것이 짝이다.
-- [ ] **Step 2: 실패를 본다** — `bash plugins/spec-distill/tests/test_team_status.sh`. 기대: 위 조각에서 「링크라고 말한다」 둘 · 「까닭을 말한다」 둘 · 「내부 오류가 아니다」 가 실패하고(사본에서 돌려 봤다), 종료 코드 단언은 처음부터 통과한다.
-- [ ] **Step 3: 구현한다.** `test_roadmap_status.sh` 의 「읽기 전용」 검사가 `roadmap_status.py` 가 부를 수 있는 이름을 정해 둔다 — `Path.is_symlink` 는 되고 `os.lstat` 은 걸린다.
-- [ ] **Step 4: 통과를 본다** — `test_team_status.sh` · `test_roadmap_status.sh` · `test_team_docs.py` · `test_team_tasks.sh`. `roadmap_model.py` 는 quality-gates 도 실으므로 `grep -rl roadmap_model plugins/quality-gates/tests` 가 낸 것도 돌린다.
-- [ ] **Step 5: 커밋** — `fix(spec-distill): 상태 계산이 끊어진 링크와 읽기 실패의 까닭을 말한다`
+- [x] **Step 2: 실패를 본다** — `bash plugins/spec-distill/tests/test_team_status.sh`. 기대: 위 조각에서 「링크라고 말한다」 둘 · 「까닭을 말한다」 둘 · 「내부 오류가 아니다」 가 실패하고(사본에서 돌려 봤다), 종료 코드 단언은 처음부터 통과한다.
+- [x] **Step 3: 구현한다.** `test_roadmap_status.sh` 의 「읽기 전용」 검사가 `roadmap_status.py` 가 부를 수 있는 이름을 정해 둔다 — `Path.is_symlink` 는 되고 `os.lstat` 은 걸린다.
+- [x] **Step 4: 통과를 본다** — `test_team_status.sh` · `test_roadmap_status.sh` · `test_team_docs.py` · `test_team_tasks.sh`. `roadmap_model.py` 는 quality-gates 도 실으므로 `grep -rl roadmap_model plugins/quality-gates/tests` 가 낸 것도 돌린다.
+- [x] **Step 5: 커밋** — `fix(spec-distill): 상태 계산이 끊어진 링크와 읽기 실패의 까닭을 말한다`
 
 뒤집힐 것: 없음. `git 읽기 실패` 를 보는 단언은 모두 git 명령이 실패한 사례다.
 
