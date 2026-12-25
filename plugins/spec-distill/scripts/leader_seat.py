@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import collections
+import contextlib
 import difflib
 import sys
 from pathlib import Path
@@ -186,6 +187,25 @@ def not_holder(exc: Exception) -> str:
     return _not_written(exc) + LOST_AFTER
 
 
+@contextlib.contextmanager
+def _trust_write(root, roadmap_rel: str, session: str):
+    """앞의 쓰기를 마친 뒤 `확인한 끝` 절을 쓰는 걸음 — 잠금 · 디스크 · 꼴에서 막혔어도 지휘 표지가 이 세션 것이 아니면 `cs.NotHolder` 를 낸다.
+    표지를 읽지 못했으면 처음 까닭을 그대로 낸다."""
+    try:
+        yield
+    except cs.NotHolder:
+        raise
+    except (cs.MachineError, OSError) as exc:
+        try:
+            CB._need_marker(root, roadmap_rel, session)
+        except CB.BranchError as lost:
+            if lost.rc == 5:
+                raise cs.NotHolder("%s — %s" % (lost, CB._first_line(exc)))
+        except OSError:
+            pass
+        raise
+
+
 def catch_up(root, name: str, seen: Optional[str]) -> tuple:
     """로컬 상태 브랜치가 읽을 끝의 조상이면 읽을 끝으로 앞당긴다 — 쓰기(`CB.write`)는 로컬 끝에서 고침을 셈한다.
     받아 오기는 원격 추적 ref 만 옮기므로, 앞당기지 않으면 고침이 남의 끝을 못 보고 「바뀐 것 없음」 으로 끝날 수 있다.
@@ -344,7 +364,8 @@ def _reset(root, roadmap_rel: str, session: str, team, base_path: str) -> CB.Res
     if pending[1]:   # 이 기계가 쓴 것으로 적힌 대기 줄 고침 — 보이기 전에는 접지 않는다(settle 과 같은 술어, 경로만 대기 줄)
         return res._replace(notes=res.notes + (RESET_OWN_LEFT,))
     try:
-        told = confirm_at(root, roadmap_rel, session, res.commit).notes
+        with _trust_write(root, roadmap_rel, session):
+            told = confirm_at(root, roadmap_rel, session, res.commit).notes
     except cs.NotHolder as exc:
         raise CB.BranchError(3, ("\n" + CB.NOTE_MARK).join((not_holder(exc),) + res.notes + (RESET_DONE,)))   # 앞의 알림도 함께 낸다
     except (cs.MachineError, OSError) as exc:   # 규칙은 이미 물렸다
@@ -853,7 +874,8 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     found, listed = got
     told = []
     try:
-        keep = _narrow(root, roadmap_rel, session, tip, rows, not found and not listed, told)
+        with _trust_write(root, roadmap_rel, session):
+            keep = _narrow(root, roadmap_rel, session, tip, rows, not found and not listed, told)
     except cs.NotHolder:   # 다시 해도 쓸 수 없다 — 알리고 넘어가지 않는다
         raise
     except (cs.MachineError, OSError) as exc:

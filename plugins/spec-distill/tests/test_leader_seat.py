@@ -1019,6 +1019,55 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
                 self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), self.tip())
                 self.assertEqual([r for r in self.rows() if r["까닭"] == "확인"], [r for r in rows if r["까닭"] == "확인"])
 
+    def main_rc(self, main, cmd) -> tuple:
+        """명령줄로 부른 것과 같다 → (종료 코드, 표준 오류, 표준 출력)."""
+        err, out = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            rc = main(["--root", str(self.w), cmd, "--roadmap", rm(ALPHA), "--session", SID])
+        return rc, err.getvalue(), out.getvalue()
+
+    def test_lock_that_hides_a_lost_holder(self):
+        """잠금에서 먼저 막혀도 표지가 이 세션 것이 아니면 3 이다. 표지를 읽지 못했으면 잃었다고 하지 않는다."""
+        d = cs.machine_path(state_root(str(self.w)), rm(ALPHA)).parent
+        marker, real = d / cs.MARKER, LS.uploaded_end
+
+        def unreadable():
+            marker.unlink()
+            marker.symlink_to(d / "none")
+        for name, main, cmd, lose, want in (("sync", CST.main, "sync", lambda: cs.takeover(d, OTHER), 3),
+                                            ("표지 없음", CST.main, "sync", marker.unlink, 3),
+                                            ("표지를 읽지 못함", CST.main, "sync", unreadable, 0),
+                                            ("rules-reset", CB.main, "rules-reset", lambda: cs.takeover(d, OTHER), 3)):
+            with self.subTest(name), contextlib.ExitStack() as held:
+                if marker.is_symlink() or marker.exists():
+                    marker.unlink()
+                cs.takeover(d, SID)
+                self.foreign_edit("lost-" + cmd) if cmd == "rules-reset" else self.write({self.team.status: name + "\n"})
+
+                def lose_and_hold(*args):
+                    lose()
+                    held.enter_context(cs.locked(d))
+                    return real(*args)
+                with mock.patch.object(cs, "LOCK_WAIT", 0.2), mock.patch.object(LS, "uploaded_end", lose_and_hold):
+                    rc, err, out = self.main_rc(main, cmd)
+                self.assertEqual(rc, want, err + out)
+                self.assertIn(LS.TRUST_NOT_WRITTEN, err if want else out)
+                self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), self.tip())
+
+    def test_locked_from_the_start_is_three_and_the_next_sync_settles(self):
+        """만든 커밋을 기계 상태에 적는 앞 걸음부터 막히면 3 이다 — 커밋은 원격에 있고, 잠금이 풀린 뒤의 `sync` 가 끝을 옮긴다."""
+        before, d = self.tip(), cs.machine_path(state_root(str(self.w)), rm(ALPHA)).parent
+        with mock.patch.object(cs, "LOCK_WAIT", 0.2), cs.locked(d):
+            rc, err, out = self.main_rc(CST.main, "sync")
+        self.assertEqual(rc, 3, err + out)
+        self.assertNotIn(LS.TRUST_NOT_WRITTEN, err + out)
+        self.assertNotEqual(self.tip(), before)
+        self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), self.tip())
+        self.assertNotIn(self.tip(), [r["끝"] for r in self.rows()])
+        rc, err, out = self.main_rc(CST.main, "sync")
+        self.assertEqual(rc, 0, err + out)
+        self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(self.tip(), "확인")])
+
     def test_unreadable_machine_state_is_three(self):   # I11 — confirm 이 기계 상태를 읽지 못하면
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
         path.write_text(path.read_text(encoding="utf-8") + "\n## 확인한 끝\n\n| 끝 | 까닭 | 때 | 세션 |\n|---|---|---|---|\n| x | 씀 | - | - |\n", encoding="utf-8")
