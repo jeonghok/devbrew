@@ -1231,6 +1231,16 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         full = self.report_file().read_text(encoding="utf-8")
         self.assertEqual([c for c in mine if c[:8] not in full], [])
 
+    def test_the_limit_counts_the_mark_put_on_every_line(self):   # 한도는 화면에 나갈 글로 잰다
+        for n in range(3):
+            self.write({self.team.rules: "- 내 줄 %d\n" % n})
+        bare = len(("\n".join(LS.confirm(str(self.w), rm(ALPHA), SID)[1]) + "\n").encode("utf-8"))
+        for limit, spilled in ((bare, True), (bare + 1000, False)):
+            buf = io.StringIO()
+            with mock.patch.object(L, "SCREEN_MAX_BYTES", limit), contextlib.redirect_stdout(buf):
+                rc = CB.main(["--root", str(self.w), "confirm", "--roadmap", rm(ALPHA), "--session", SID])
+            self.assertEqual((rc, "report.txt" in buf.getvalue()), (0, spilled), buf.getvalue())
+
     def test_an_unwritable_report_is_three_and_confirms_nothing(self):
         self.foreign_edit("big", {self.team.rules: self.BIG})
         files = cs.machine_dir(state_root(str(self.w)), rm(ALPHA)) / "files"
@@ -1247,6 +1257,18 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
         self.assertEqual(rc, 1, out)
         self.assertIn("  %s · %s" % (mine[:8], self.team.rules), out)
+        self.assertIn(LS.WHY_UNMEASURED % LS.WHY_END_GONE % ("e" * 8), out)
+
+    def test_an_own_commit_that_cannot_be_read_does_not_stop_the_report(self):
+        mine = self.write({self.team.rules: "- 내 줄\n"}).commit
+        for text in ("a\n", "b\n"):   # 끝의 커밋은 읽힌다
+            self.write({self.team.status: text})
+        tree = self.g("rev-parse", mine + "^{tree}")
+        (self.w / ".git" / "objects" / tree[:2] / tree[2:]).unlink()
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("  %s · %s" % (mine[:8], LS.PATHS_UNREAD), out)
+        self.assertEqual(out.strip().splitlines()[-1], LS.CONFIRM_TIP % self.tip())
 
     def test_own_commits_are_shown_when_a_foreign_merge_blocks_the_count(self):   # 36-RC8 — 이력 전부에서 다시 세도 가르지 못한 때
         mine = self.write({self.team.rules: "- 내 줄\n"}).commit
@@ -1261,6 +1283,7 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
         self.assertEqual(rc, 1, out)
         self.assertIn("  %s · %s" % (mine[:8], self.team.rules), out)
+        self.assertIn(LS.WHY_UNMEASURED % LS.WHY_MERGES % 1, out)   # 까닭은 머지다 — 확인한 끝을 탓하지 않는다
         self.assertNotIn("  %s · " % last[:8], out)   # 지켜보는 경로를 바꾸지 않은 내 커밋은 싣지 않는다
 
 

@@ -3491,6 +3491,20 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         found = [w for w in out.split() if w.endswith("report.txt")]
         self.assertIn("줄 2999", Path(found[0]).read_text(encoding="utf-8"))
 
+    def test_large_pending_lists_of_different_epics_do_not_share_a_file(self):
+        epics = ("A1", "A2", "로드맵 밖", "로드맵/밖")
+        self.plant(*["- %s · 지휘 기록 · 줄 %d" % (epic, n) for n in range(2000) for epic in epics])
+        seen = {}
+        for epic in (None,) + epics:
+            rc, out = self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA), *(["--epic", epic] if epic else []))
+            self.assertEqual(rc, 0, out[:2000])
+            path = Path([w for w in out.split() if w.endswith("report.txt")][0])
+            self.assertNotIn(path, seen)
+            seen[path] = path.read_bytes()
+            if epic:
+                self.assertIn(epic, path.read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual({path: path.read_bytes() for path in seen}, seen)   # 뒤의 부름이 앞의 파일을 바꾸지 않았다
+
     def test_same_line_twice_stays_twice(self):   # 다중집합 — 붉어지는 변이: 이미 있는 줄을 거른다
         for _ in range(2):
             self.assertEqual(self.add("A1 · 지휘 기록 · 같은 줄")[0], 0)

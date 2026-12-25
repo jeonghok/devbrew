@@ -675,7 +675,7 @@ def _changed(root, parent: Optional[str], commit: str) -> list:
     pair = (parent, commit) if parent else ("--root", commit)
     rc, out, err = git(root, "diff-tree", "-r", "--no-commit-id", "--name-status", "-z", *pair)
     if rc != 0:
-        raise _git_fail(err, "다시 얹을 커밋의 고침을 읽지 못했다")
+        raise _git_fail(err, "커밋 %s 의 고침을 읽지 못했다" % commit[:8])
     cells = [c for c in out.split("\0") if c]
     return list(zip(cells[0::2], cells[1::2]))
 
@@ -1069,6 +1069,9 @@ def delete(root, roadmap_rel: str, session: str, confirmed: Optional[str] = None
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
 
+NOTE_MARK = "[spec-distill] "   # 거절 글의 앞과 알림마다의 앞에 붙는다
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="conductor_branch.py", description="리더 상태 브랜치")
     ap.add_argument("--root", default=".")
@@ -1118,13 +1121,13 @@ def main(argv=None) -> int:
         else:
             res = ensure(args.root, args.roadmap, args.session)
     except BranchError as exc:   # 0 이면 쓸 수 없어 알리고 넘어간 것이다 — 알림은 표준 출력에
-        print("[spec-distill] " + str(exc), file=sys.stderr if exc.rc else sys.stdout)
+        print(NOTE_MARK + str(exc), file=sys.stderr if exc.rc else sys.stdout)
         return exc.rc
     except Exception as exc:   # 예상 밖 예외도 종료 코드 3 — 쓰지 못한 것이다
         print("[spec-distill] 상태 브랜치를 쓰지 못했다 — %s: %s" % (type(exc).__name__, visible(_first_line(exc))), file=sys.stderr)
         return 3
     for line in res.notes:
-        print("[spec-distill] " + line)
+        print(NOTE_MARK + line)
     return 0
 
 

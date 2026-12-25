@@ -72,7 +72,13 @@ END_BEHIND = "이 기계의 고침이 아직 올라가지 않았다 — 확인�
 NOT_THE_TIP = "확인할 끝이 아니다 — 지금 끝에서 다시 셌다"
 RECOUNTED = " — 확인한 끝 없이 이력 전부에서 다시 셌다: "
 UNWRITTEN = " — 이 기계가 쓰지 않은 커밋 %d 을 모두 보인다"
-OWN_UNSPLIT = "확인한 끝으로 가르지 못했다"
+WHY_UNMEASURED = "재지 못한 까닭: %s"
+WHY_END_MANY = "기계 상태의 확인한 끝이 하나로 정해지지 않는다"
+WHY_END_GONE = "확인한 끝 %s 을 이 레포에서 찾지 못했다"
+WHY_END_OUTSIDE = "확인한 끝 %s 이 지금 끝의 이력에 없다"
+WHY_MERGES = "이 기계가 쓰지 않은 머지 커밋 %d"
+WHY_UNKNOWN = "확인하지 못했다"
+PATHS_UNREAD = "바꾼 경로를 읽지 못했다"
 READ_REPORT = "파일을 끝까지 읽고 사용자에게 보인 뒤에 확인한다"
 MERGE_MARK = "머지 커밋 · 부모 %d"
 OWN_ROWS_MAX = 500   # 「씀」 줄이 이보다 많으면 알린다 — 기계 상태 크기 한도(1 MiB) 앞에서(S13)
@@ -616,7 +622,7 @@ def _foreign_report(root, team, tip: str, rows: list) -> tuple:
     """(보고 줄들, 확인이 필요한가, 이 기계가 쓴 것으로 적힌 고침 목록). 판정이 None 이면 확인 끝 없이 다시 세고,
     그래도 None 이면 범위의 `씀` 밖 커밋 전부를 보인다 — 판정이 None 이었으면 보일 커밋이 없어도 확인이 필요하다
     (재지 못함을 빠져나가는 길이 confirm 이다). 셋째 값은 남의 고침을 센 그 범위의 것이고, 판정이 None 이었으면
-    보고 끝에 확인한 끝으로 가르지 못했다는 줄이 붙는다."""
+    보고 끝에 재지 못한 까닭 한 줄이 붙는다(확인된 것만)."""
     git, watched = Git(str(root)), _watched(team)
     trust = TS.trust_of(rows)
     got = TS.split_edits(git, tip, trust, watched)
@@ -627,20 +633,35 @@ def _foreign_report(root, team, tip: str, rows: list) -> tuple:
         again = TS.split_edits(git, tip, (None, own), watched)
         lead = FOREIGN_UNMEASURED + RECOUNTED
         if again is None:
-            lines, listed = _unwritten_report(root, git, watched, tip, trust, own)
-            return lines + [OWN_UNSPLIT], True, listed
+            lines, listed, merges = _unwritten_report(root, git, watched, tip, trust, own)
+            return lines + [_why_unmeasured(root, git, tip, trust, merges)], True, listed
         found, listed = again
     if not found and not lead:
         return [], False, listed
     lines = [lead + FOREIGN % len(found) + CONFIRM_HOW]
     for commit, paths in found:
         lines += _commit_lines(root, commit, paths, watched)
-    return lines + ([OWN_UNSPLIT] if lead else []), True, listed
+    return lines + ([_why_unmeasured(root, git, tip, trust, 0)] if lead else []), True, listed
+
+
+def _why_unmeasured(root, git, tip: str, trust, merges: int) -> str:
+    """판정이 None 인 까닭 한 줄 — `split_edits` 가 재지 않는 조건 가운데 지금 확인된 것만 댄다. `merges` 는 범위에서 본 남의 머지 수다."""
+    why = []
+    if trust is None:
+        why.append(WHY_END_MANY)
+    elif trust[0] is not None and git.commit(trust[0]) is None:
+        why.append(WHY_END_GONE % trust[0][:8])
+    elif trust[0] is not None and _holds(root, trust[0], tip) is False:
+        why.append(WHY_END_OUTSIDE % trust[0][:8])
+    if merges:
+        why.append(WHY_MERGES % merges)
+    return WHY_UNMEASURED % (" · ".join(why) or WHY_UNKNOWN)
 
 
 def _unwritten_report(root, git, watched: list, tip: str, trust, own) -> tuple:
     """`<확인 끝>..<tip>`(확인 끝이 없거나 이 레포에 없으면 tip 의 이력 전부)에서 (`씀` 에 없는 커밋 전부의 보고 줄들,
-    `씀` 에 든 커밋 가운데 지켜보는 경로를 바꾼 것 [(커밋, (바꾼 경로…)), …]) — 둘 다 오래된 차례."""
+    `씀` 에 든 커밋 가운데 지켜보는 경로를 바꾼 것 [(커밋, (바꾼 경로…)), …], `씀` 에 없는 머지 커밋 수) — 앞의 둘은 오래된 차례.
+    읽지 못한 `씀` 커밋은 빼지 않고 경로 자리에 그렇다고 적는다. 남의 커밋을 읽지 못하면 보일 수 없으니 BranchError(3)."""
     base = trust[0] if trust else None
     if base is not None and git.commit(base) is None:
         base = None
@@ -655,23 +676,29 @@ def _unwritten_report(root, git, watched: list, tip: str, trust, own) -> tuple:
         if words[0] not in own:
             picked.append((words[0], len(words) - 1))
             continue
-        changed = {path for parent in words[1:] or [None] for _s, path in CB._changed(root, parent, words[0])}   # 병합이면 부모마다
+        try:
+            changed = {path for parent in words[1:] or [None] for _s, path in CB._changed(root, parent, words[0])}   # 병합이면 부모마다
+        except CB.BranchError:
+            mine.append((words[0], (PATHS_UNREAD,)))
+            continue
         if changed & set(watched):
             mine.append((words[0], tuple(sorted(changed & set(watched)))))
     lines = [FOREIGN_UNMEASURED + UNWRITTEN % len(picked) + CONFIRM_HOW]
     for commit, parents in reversed(picked):
         paths = [path for _s, path in CB._changed(root, _first_parent(root, commit), commit)]
         lines += _commit_lines(root, commit, paths, watched, parents)
-    return lines, mine[::-1]
+    return lines, mine[::-1], len([1 for _c, parents in picked if parents > 1])
 
 
-def _shown(root, roadmap_rel: str, seen: str, lines: list, short: list) -> list:
+def _shown(root, roadmap_rel: str, seen: str, lines: list, short: list, notes: bool = False) -> list:
     """화면에 낼 줄들과 마지막 줄 `확인할 끝` — 한도를 넘으면 전문은 파일에 쓰고 `short`(개수가 든 줄들)와 그 경로를 낸다.
+    `conductor_branch.main` 은 앞말을 거절 글에는 첫 줄에만, 알림(`notes`)에는 줄마다 붙인다 — 한도는 붙은 글로 잰다.
     파일을 쓰지 못하면 BranchError(3) — 끝을 내지 않는다."""
     import conductor_ledger as L   # 자원 폴더와 화면 한도는 원장의 것이다 — confirm 만 쓰니 함수 안에서 가져온다
     end = [CONFIRM_TIP % seen]
     try:
-        path = L.spill(root, roadmap_rel, "confirm-" + seen[:8], lines + end)
+        path = L.spill(root, roadmap_rel, "confirm-" + seen[:8], lines + end,
+                       [CB.NOTE_MARK + line if notes or i == 0 else line for i, line in enumerate(lines + end)])
     except L.Fail as exc:
         raise CB.BranchError(exc.rc, str(exc))
     return (lines if path is None else short + [L.REPORT_AT % path, READ_REPORT]) + end
@@ -718,7 +745,7 @@ def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = Non
             return seen, (NOTHING_TO_CONFIRM,)
         if not lead:
             head = [NOTHING_TO_CONFIRM]
-            return seen, tuple(_shown(root, roadmap_rel, seen, head + own, head + own[:1]))
+            return seen, tuple(_shown(root, roadmap_rel, seen, head + own, head + own[:1], notes=True))
     raise CB.BranchError(1, "\n".join(_shown(root, roadmap_rel, seen, lead + lines + own, lead + lines[:1] + own[:1])))
 
 

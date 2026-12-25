@@ -236,7 +236,7 @@ class LeaderSeatDocs(unittest.TestCase):   # R3 AC12(걸음 5) · AC19
                       "`confirm --confirmed <확인할 끝>` 으로만 접는다 — 예외는 `rules-reset` 하나다: "
                       "대기 줄을 바꾼 `씀` 커밋이 없을 때만 접는다(규칙 쪽 `씀` 고침은 그 명령이 사본을 지우며 되돌린다). "
                       "남의 고침을 재지 못하는 동안에는 `show` 에 이 목록이 나오지 않고 「남의 고침을 재지 못했다」 가 나온다 — "
-                      "`confirm` 의 보고에는 「확인한 끝으로 가르지 못했다」 줄과 함께 `씀` 커밋도 실린다. 직접 심은 `확인` 줄은 드러나지도 않는다",
+                      "`confirm` 의 보고에는 「재지 못한 까닭: …」 줄과 함께 `씀` 커밋도 실린다(읽지 못한 커밋은 「바꾼 경로를 읽지 못했다」 로 나온다). 직접 심은 `확인` 줄은 드러나지도 않는다",
                       "| " + RESET_NOTE + "(`rules-reset`) | 0 | " + ROW_DO + " |"):
             self.assertIn(words, text, words)
         self.assertNotIn("E3", text)   # 배포되는 문서에 이 레포의 에픽 번호를 두지 않는다

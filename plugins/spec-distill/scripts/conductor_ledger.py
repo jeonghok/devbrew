@@ -40,6 +40,7 @@ import argparse
 import collections
 import contextlib
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -65,7 +66,7 @@ import session_record  # noqa: E402
 import suite_lock  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
-from roadmap_model import (ANSWER_PREFIX, APPROVAL_PREFIX, DEFAULT_REF, IMPL_PREFIX, RECEIVER_DROP,  # noqa: E402
+from roadmap_model import (ANSWER_PREFIX, APPROVAL_PREFIX, BLOCK_ID_RE, DEFAULT_REF, IMPL_PREFIX, RECEIVER_DROP,  # noqa: E402
                            RECEIVER_NEW, RECORD_HEADING, RULINGS_HEADING, FormatError, approval_date, blob_reader,
                            field_list, find_roadmaps, frontmatter, parse_roadmap, role_folder_entries,
                            role_folder_notes, section_lines, tree_entries)
@@ -863,10 +864,13 @@ def _ls(fn, *args):
         raise Fail(e.rc, str(e))
 
 
+NOTE_MARK = "[spec-distill] "
+
+
 def _tell(notes) -> None:
     """쓰기 결과의 알림 — 지금 출력 뒤에 줄마다 `[spec-distill] <알림>`."""
     for line in notes:
-        print("[spec-distill] " + line)
+        print(NOTE_MARK + line)
 
 
 def _key(row: dict) -> tuple:
@@ -1939,6 +1943,18 @@ def _flush_seat(root, a, intent: Path, machine: list) -> int:
     return 0
 
 
+def _pending_report(seen: Optional[str], epic: Optional[str]) -> str:
+    """`pending` 보고의 폴더 이름 — 끝과 에픽마다 다르다. 에픽 번호는 그대로 넣고, 그 밖의 이름은 폴더 이름에 못 쓰는 글자를 `_` 로
+    바꾸고 해시를 붙인다(대소문자만 다른 이름은 한 폴더가 되는 파일 시스템이 있어 번호 꼴 밖은 모두 붙인다)."""
+    name = "pending-" + (seen[:8] if seen else "local")
+    if not epic:
+        return name
+    if BLOCK_ID_RE.fullmatch(epic):
+        return name + "-" + epic
+    return "%s-%s-%s" % (name, "".join(c if c in NAME_CHARS else "_" for c in epic)[:32],
+                         hashlib.sha256(epic.encode("utf-8", "surrogatepass")).hexdigest()[:16])
+
+
 def c_pending(root, a) -> int:
     rows = [r for r in load(root, a.roadmap)["쌓인 기록"] if not a.epic or r["에픽"] == a.epic]
     lines = ["- %s · %s" % (r["에픽"], r["글"]) if not a.epic else "- " + r["글"] for r in rows]
@@ -1960,7 +1976,8 @@ def c_pending(root, a) -> int:
                 foreign += mark
         if unconfirmed is None:   # I11 — 남의 줄로 잘못 적지 않고 재지 못했다고 한 번 알린다
             told = (LS.FOREIGN_UNMEASURED,)
-    path = spill(root, a.roadmap, "pending-" + (seen[:8] if seen else "local"), lines)
+    path = spill(root, a.roadmap, _pending_report(seen, a.epic), lines, lines + [NOTE_MARK + n for n in told],
+                 ["에픽 %s 로 거른 대기 줄이다" % CB.visible(a.epic) if a.epic else "모든 에픽의 대기 줄이다"])
     if path is not None:   # 재지 못했으면 수를 대지 않는다 — 아래 알림이 말한다
         lines = ["쌓인 기록 %d줄" % len(lines) + ("" if told else " · 그 가운데 확인되지 않은 남의 고침 %d줄" % foreign), REPORT_AT % path]
     for line in lines:
@@ -2438,15 +2455,16 @@ REPORT_FILE = "report.txt"
 REPORT_AT = "전문은 이 파일에 있다: %s"
 
 
-def spill(root, roadmap: str, name: str, lines: list) -> Optional[Path]:
-    """화면에 낼 줄들이 한도 안이면 None, 넘으면 자원 폴더 `report/<name>` 의 `report.txt` 에 전문을 쓰고 그 경로(있던 보고는 새 글로 바꾼다).
+def spill(root, roadmap: str, name: str, lines: list, screen: Optional[list] = None, head: Iterable = ()) -> Optional[Path]:
+    """화면에 낼 글이 한도 안이면 None, 넘으면 자원 폴더 `report/<name>` 의 `report.txt` 에 `lines` 전문을 쓰고 그 경로(있던 보고는 새 글로 바꾼다).
+    화면에 나가는 줄이 `lines` 와 다르면(앞말 · 알림이 붙는다) `screen` 으로 준다 — 한도는 그것으로 잰다. `head` 는 파일 맨 위에만 적는다.
     글은 받은 그대로다 — 남의 글을 보이는 글자로 바꾸는 것은 부르는 쪽이다. 쓰지 못하면 Fail(3)."""
-    text = "\n".join(lines) + "\n"
-    if len(text.encode("utf-8", "replace")) <= SCREEN_MAX_BYTES:
+    shown = "\n".join(lines if screen is None else screen) + "\n"
+    if len(shown.encode("utf-8", "replace")) <= SCREEN_MAX_BYTES:
         return None
     path = resource_dir(root, roadmap, "report", name) / REPORT_FILE
     try:
-        write_atomic(path, text)
+        write_atomic(path, "\n".join([*head, *lines]) + "\n")
     except OSError as exc:
         raise Fail(3, "보고 파일을 쓰지 못했다: %s (%s)" % (path, type(exc).__name__))
     return path
