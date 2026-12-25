@@ -8,13 +8,14 @@
 
 ## 쓰는 법
 
-사용자가 부르는 진입 skill 은 여섯입니다.
+사용자가 부르는 진입 skill 은 일곱입니다.
 
 - `/intent-sync` — 요청이 아직 흐릿해서 방향부터 맞추고 싶을 때. 질문 라운드로 방향을 맞추고, 원문과 문답을 글자 그대로 담은 기록 파일(`<날짜>-<주제>-intent.md`)을 남겨 컨텍스트 쌓기로 넘깁니다. 질문 라운드는 mattpocock-skills 플러그인의 `grilling` skill 이 돕니다 — 설치는 아래 「Prerequisites」 에 있습니다.
 - `/context-build` — 요청을 질문과 조사로 다듬고 싶을 때(컨텍스트 쌓기). 그 결과를 정리한 문서(context brief)가 나옵니다.
 - `/roadmap-draft` — 나누기로 정한 brief 를 에픽 표와 로드맵으로 만들고 싶을 때. 로드맵 폴더가 나옵니다. 완전명은 `/spec-distill:roadmap-draft @<결과물 경로>` 입니다.
 - `/spec-review` — brainstorming 이 설계문서를 쓴 뒤 검토하고 싶을 때. 문서 리뷰 결과와 다음 단계를 고르는 질문이 나옵니다.
 - `/roadmap-status` — 로드맵의 에픽 지도(단계 · 기다리는 에픽 · 경고 · 진행 중 컨텍스트 쌓기의 조사 수)를 보고 싶을 때. 읽기만 합니다.
+- `/lookout-open` — 레포 · 에픽 · 세션의 지금 상태를 herdr 앱 안의 화면(Lookout)으로 보고 싶을 때. Lookout 을 herdr 에 넣고 엽니다. 아래 「Lookout」 절에 있습니다.
 - `/spec-distill:epic-conductor [<로드맵 경로>]` — 승인된 로드맵의 에픽을 이 세션에서 끝까지 지휘합니다(cost_class high — 시작할 때 규모를 한 줄로 알리고 진행합니다 · 지출 승인을 묻지 않습니다).
 
 ```
@@ -106,7 +107,7 @@
 - **Law 3 (컨트롤 플레인)** — 에픽 단계 · 경고 · 받은 시각을 상태줄과 `roadmap-status` 가 늘 보여, 모르는 사이의 드리프트를 다음 세션이 아니라 지금 본다. 「없음」과 「확인 못 함」(`검사 불가` · `셀 수 없음`)을 섞지 않는다.
 - **Law 1 · Law 3 — 나누는 결정이 spec 앞에 있다** — 일을 spec 하나로 할지 나눌지를 brief 를 쓰기 전에 신호를 보이고 사용자가 승인 게이트로 정하며(숫자 컷오프 없음), 로드맵 쓰기는 «쓰고 검증하거나 원래대로 되돌린다» 로 fail-closed 다. 재분해는 승인 뒤에만 같은 로드맵 위에서 일어나 다음 사이클이 같은 지도를 이어 받는다.
 - **Law 3 (Compounding) — 로드맵 온톨로지 · 사실마다 주인 하나** — 로드맵이 가장 상류의 정본이고, 객체 · 링크 · 주인을 `references/roadmap-ontology.md` 표 하나에 둔다. 다시 불러도 같은 자리에서 이어 가도록 이어 갈 기록은 git 이 추적하는 설계문서 절에, 이 기계에서만 뜻이 있는 것만 기계 상태에 둔다(`scripts/conductor_state.py`). 링크 칸 이름의 실재는 `tests/test_roadmap_ontology.py` 가 잰다.
-- **Law 1 · P17 — 흐름을 고정하지 않는다** — 정석 흐름은 기본값이고 일의 모양이 다르면 모델이 고르되 사용자가 정한다: 에픽 넘김 줄은 블록의 `흐름:` 을 따르고, 재분해 신호는 열린 목록이며, 「수정 필요」 갈래는 로드맵 에픽에서 「이 에픽 다시 설계」 를 고를 수 있고, 진행 게이트는 기타 칸의 「여기서 계속」 을 받는다. 승인 게이트는 설계가 받지 않기로 한 번호를 보여 사용자가 「반영」 으로 되돌릴 수 있다(N18). 문면은 `tests/test_epic_handoff.sh` · `test_decompose_surface.sh` · `test_review_handoff_order.sh` · `test_seed_at_path_handoff.sh` · `test_conducting_reference.sh` 가 잠근다. 컨텍스트 쌓기 끝 게이트는 하나짜리 brief 에서 둘째 질문으로 다른 다음 단계를 고를 수 있고 이름이 고른 단계를 따르며, trivia 는 한 문장 기준이고 패턴은 예시다 — 이 문면은 `tests/test_end_gates.sh` 가 잠근다.
+- **Law 1 · P17 — 흐름을 고정하지 않는다(사람이 정하는 자리는 건너뛰지 못한다)** — 정석 흐름은 기본값이고 일의 모양이 다르면 모델이 고르되 사용자가 정한다: 에픽 넘김 줄은 블록의 `흐름:` 을 따르고, 재분해 신호는 열린 목록이며, 「수정 필요」 갈래는 로드맵 에픽에서 「이 에픽 다시 설계」 를 고를 수 있고, 진행 게이트는 기타 칸의 「여기서 계속」 을 받는다. 승인 게이트는 설계가 받지 않기로 한 번호를 보여 사용자가 「반영」 으로 되돌릴 수 있다(N18). 문면은 `tests/test_epic_handoff.sh` · `test_decompose_surface.sh` · `test_review_handoff_order.sh` · `test_seed_at_path_handoff.sh` · `test_conducting_reference.sh` 가 잠근다. 컨텍스트 쌓기 끝 게이트는 하나짜리 brief 에서 둘째 질문으로 다른 다음 단계를 고를 수 있고 이름이 고른 단계를 따르며, trivia 는 한 문장 기준이고 패턴은 예시다 — 이 문면은 `tests/test_end_gates.sh` 가 잠근다.
 - **Law 1 · Law 3 — 내용마다 집 하나** — 팀 형식은 사용자 원자료를 한 벌(`intent/original.md`)만 두고 과제 파일은 줄 범위로 가리킨다. 옮긴 구간은 출처 커밋과 바이트가 같아야 하고 덧붙이기만 받는다(`scripts/team_layout.py check`). 경로와 이름은 `scripts/team_layout.py` 한 곳에서 나오고 형식은 `references/team-files.md` 가 정본이다.
 - **Law 2 — 결과는 대조한 뒤에만 받는다** — team 형식의 일꾼 보고는 과제 폴더의 결과 파일이다. 일꾼이 쓸 수 있는 파일이라 그대로 믿지 않는다 — 리더가 `scripts/job_results.py check` 로 대조한 뒤에만 받음 줄을 쓰고, 단계 계산은 그 줄이 가리키는 결과 파일로 대조를 다시 계산해 통과할 때만 센다. 받은 뒤 산출물이 바뀌면 그 줄은 낡는다.
 - **Law 2 — 머지 준비 담당자는 통합 리뷰어를 부르기만 하고 리뷰어는 쓰지 못한다** — 머지 준비 담당자(`skills/epic-conductor/references/merge-prep.md`)가 스위트 대조 · 통합 리뷰 · PR 본문을 맡고, 통합 리뷰어(`integration-reviewer`)는 `tools:` allowlist 에 쓰기 도구가 없다.
@@ -134,7 +135,7 @@
 - **P18 (Stagnation detection)** — 라운드 n 의 **열린 계보**(`open_lineages`) 집합이 n−1 과 같고 그 사이 진행이 0 건이면 stagnation 이고, 승인 게이트가 즉시 열린다(`shared/docreview/scripts/docreview_state.py` 의 `gate_summary`). 「진행」은 `check-intent` 를 통과한 fix 적용과 채택 결정의 permit 적용 둘을 센다 — 채택대로 고친 라운드는 계보가 같아도 stagnation 이 아니다.
 - **P18 보강 — must-catch 멈춤 기준** — 프로필이 `must_catch` 로 막는 축을 지목하면 그 밖의 rubric 축 finding 은 참고(advisory)로 라우팅돼 승인을 막지 않고 끝에서 한 번 보인다(`shared/docreview/scripts/docreview_advice.py`). 라운드별 계수 줄이 결정 기록 절에 남아 다음 사이클이 must-catch 축의 수렴 가정을 잰다(Law 3).
 - **P21 (Secret 기록 금지 / untrusted input)** — 컨텍스트 쌓기 상태 파일(커밋되는 파일이다 — `## 풀린 입력` 블록 포함)과 의도 맞추기 기록 파일(`## 원문` 절 · 라운드마다의 `받은 답:` 블록 — 사용자의 말을 적는 두 길)의 token/key/credential placeholder 치환. 옛 framing 기록 파일(seed 의 audit)도 같은 가림 표시를 쓰고, 옛 seed 본문은 줄 안의 가림 표시를 받는다. `audit_file`은 frontmatter에서 오는 신뢰 경계 밖 입력이므로 basename으로 제한한다(`../`·절대경로·서브경로 전부 거부). 끝맺음은 첫 칸에 실을 원자료(framing 기록 파일, 또는 기록으로 시작한 일의 의도 맞추기 기록)에서 비밀값으로 보이는 값을 보면 싣지 않고 멈춰 묻고, 가릴 때는 그 원자료 파일부터 가린다.
-- **P22 (Cost class)** — 모든 skill cost_class 선언 (context-build: variable / roadmap-draft: medium / intent-sync: variable / spec-review: medium / reviewing-brief: medium / epic-conductor: high / roadmap-status: low — 어느 skill 도 지출 승인을 묻지 않고(epic-conductor 의 high 는 시작할 때 규모 줄을 공시한다), 재리뷰 상한은 안전 정지이고 승인 게이트에서 사용자가 연다).
+- **P22 (Cost class)** — 모든 skill cost_class 선언 (context-build: variable / roadmap-draft: medium / intent-sync: variable / spec-review: medium / reviewing-brief: medium / epic-conductor: high / roadmap-status: low / lookout-open: low — 어느 skill 도 지출 승인을 묻지 않고(epic-conductor 의 high 는 시작할 때 규모 줄을 공시한다), 재리뷰 상한은 안전 정지이고 승인 게이트에서 사용자가 연다).
 - **P23 (Decisions Stay Refutable)** — `intent-sync`의 「재결정 규약」 절(정본은 `references/proceed-gate.md`)이 질문 라운드에서 정해진 답을 뒤 라운드나 읽은 사실이 뒤집을 때 임의 변경이 아니라 근거 제시 + 사용자에게 다시 묻기를 요구하고, 다시 정한 답은 그 라운드의 문답으로 덧붙인다(앞 라운드를 고쳐 쓰지 않는다). `context-build`도 하류에서 같은 원칙을 잇는다 — 의도 맞추기 기록(`type: intent-record`)과 옛 seed(`type: intent-seed`, 옛 기록은 `interview-seed`) 입력을 받고(둘 다 아닌 입력에는 한 줄 안내만 내고 막지 않는다), 컨텍스트 쌓기 중 새 발화가 앞 단계의 답을 뒤집으면 조용히 덮어쓰지 않고 새 발화가 이기며, §5 기각에 같은 *원래/재결정/근거* 형태로 남는다.
 
 ### Roadmap absorption (C-numbers)
@@ -193,7 +194,7 @@
 - spec-review 게이트의 「수정 필요」 갈래 — 로드맵 에픽의 설계문서면 「이 에픽 다시 설계」(같은 묶음으로 brainstorming 을 다시) 와 재분해(「로드맵 다시 잡기」) 를 고를 수 있습니다. 재분해 신호는 열린 목록입니다(`references/redecompose.md` 1).
 - `scripts/roadmap_write.py create · update · extract · migrate` — 로드맵 잡기가 승인받은 분해안 표(`## 분해안`, 칸 열하나)로 로드맵과 에픽 묶음을 쓰고(create), 재분해 때 바뀐 블록과 그 묶음만 다시 쓰고(update), 로드맵에서 표를 거꾸로 뽑습니다(extract). update 는 새 에픽 번호가 문자마다 최댓값 다음부터 빈틈없이 이어져야 하고, 「…」 인용은 재분해 이력의 번호 판정에서 뺍니다. create 는 상태 파일 `## 생성 기록` 에 적힌 파일만 덮어쓰고, 자기 것이 아닌 `<id>.md` 를 덮어쓰게 되면 쓰기 전에 거부합니다. 검증이 실패하면 새로 만든 파일은 지웁니다. `--audit` 은 `--brief` 경로의 `.md` 를 `.audit.md` 로 바꾼 파일이어야 하고(아니면 사용법 오류 2), update 는 묶음 번호 순서만 다른 표를 바뀜으로 세지 않습니다. 쓴 직후 `roadmap_status.py --json` 의 `format_errors` · `unassigned` · `orphans` · `unknown_ids` 중 하나라도 비지 않으면 쓴 것을 원래 바이트(파일 모드 포함)로 되돌리고 1 로 끝납니다. 머지된 에픽은 바꾸지 않고 사라진 번호는 다시 쓰지 않습니다. 재분해 절차는 `references/redecompose.md` 에 있습니다. migrate 는 옛 꼴 블록을 새 형식(범위 하위 항목)으로 다시 씁니다 — 각 블록의 `- 범위:` 줄만 고치고 바꿀 수 없는 것은 1 로 거절하며 CRLF 를 지킵니다.
 - `scripts/roadmap_write.py create --layout team · original --brief · job new` — team 형식(로드맵 머리말 `layout: team`)의 팀 폴더를 만듭니다. `create --layout team` 은 로드맵 · `RULES.md` · 원자료 사본 `intent/original.md` · 에픽마다 `jobs/<번호>/INTENT.md` · `sources.md` · `results/` 를 한 거래로 쓰고, 로드맵 폴더에 없으면 역할 문서 둘(`leader` · `worker` 의 `CLAUDE.md`)과 `HANDBOOK.md` 를 틀에서 깝니다(있는 파일은 바이트를 바꾸지 않고 `.claude/` 아래에는 쓰지 않습니다). `original --brief <brief> --out <로드맵 폴더>` 는 framing audit · brief · brief audit 의 사용자 말을 출처 커밋과 함께 `original.md` 끝에 덧붙이고, `job new` 는 단순 작업의 과제 폴더를 만듭니다(지시 원문은 표준 입력 그대로). team 형식의 `update` 는 있던 INTENT.md 를 다시 쓰지 않습니다 — 과제의 목표 · 범위 · 지시 원문 범위가 바뀌어 손으로 고칠 것이 있으면 그 글을 내고 4 로, 없으면 0 으로 끝납니다(지시 원문 범위만 다르면 아무것도 쓰지 않고 4 입니다). team 형식의 `update` 도 머지되거나 끝난 에픽은 바꾸거나 지우지 않습니다 — 지시 원문 범위만 바꾼 표도 같습니다. 지휘 절차는 아직 옛 형식(묶음 파일)을 쓰고, 새 형식을 기본으로 켜는 일은 지휘 절차 개편이 합니다. 역할 문서는 알림이고 지킬 파일 셋은 결과를 받을 때 스크립트가 거절한다 — 역할 문서의 하지 않을 일은 도구를 막지 않습니다. 형식은 `references/team-files.md` 에 있습니다.
-- `scripts/team_layout.py check --roadmap <로드맵>` — team 팀 폴더의 구조와 원자료 사본의 세 검사(줄 범위 · 덧붙이기만 · 출처와 바이트 같음)를 한 번에 봅니다. 읽기만 합니다. 종료 코드 0 통과 · 1 어긋남 · 2 사용법 · 3 검사 불가(어긋남보다 앞섭니다). 출처와 바이트 같음은 원자료 사본의 출처 줄이 적은 커밋을 읽어 견줍니다. squash · rebase 머지나 고쳐 쓴 브랜치로 그 커밋을 읽지 못하면 덧붙이기 검사와 같은 기준(`--base <ref>`, 없으면 기본 브랜치)의 같은 파일 · 같은 줄과 견줘, 같으면 통과하고 알림 줄을 냅니다. 다르거나 기준에 그 파일이 없거나 기준을 모르면 검사 불가(3)이고 무엇과 견줬는지를 적습니다. 덧붙이기 검사도 기본 기준을 모르면(`origin/HEAD` 가 없다) 검사 불가입니다 — `--base <ref>` 로 기준을 주거나 `git remote set-head origin -a` 로 기본 브랜치를 정합니다. 생성기 명령도 `--base <ref>` 를 받고(`update` 는 검사 앞의 머지 상태 계산이 기본 브랜치를 써서 기본 브랜치를 모르면 `--base` 를 줘도 멈춥니다), 검사 불가면 `create --layout team` · `update` · `original` 은 쓰지 않고 멈추며(종료 코드 1) `job new` 는 검사 불가 줄을 화면에 내고 끝납니다. 원자료 사본을 만들기 전에 출처 파일을 기본 브랜치에 커밋해 두거나 머지 커밋으로 머지하면 출처 커밋이 남습니다.
+- `scripts/team_layout.py check --roadmap <로드맵>` — team 팀 폴더의 구조와 원자료 사본의 세 검사(줄 범위 · 덧붙이기만 · 출처와 바이트 같음)를 한 번에 봅니다. 읽기만 합니다. 종료 코드 0 통과 · 1 어긋남 · 2 사용법 · 3 검사 불가(어긋남보다 앞섭니다). 출처와 바이트 같음은 원자료 사본의 출처 줄이 적은 커밋을 읽어 견줍니다. squash · rebase 머지나 고쳐 쓴 브랜치로 그 커밋을 읽지 못하면 덧붙이기 검사와 같은 기준(`--base <ref>`, 없으면 기본 브랜치)의 같은 파일 · 같은 줄과 견줘, 같으면 통과하고 알림 줄을 냅니다. 다르거나 기준에 그 파일이 없거나 기준을 모르면 검사 불가(3)이고 무엇과 견줬는지를 적습니다. 덧붙이기 검사도 기본 기준을 모르면(`origin/HEAD` 가 없다) 검사 불가입니다 — `--base <ref>` 로 기준을 주거나 `git remote set-head origin -a` 로 기본 브랜치를 정합니다. 생성기 명령도 `--base <ref>` 를 받고(`update` 는 검사 앞의 머지 상태 계산이 기본 브랜치를 써서 기본 브랜치를 모르면 `--base` 를 줘도 멈춥니다), 검사 불가면 `create --layout team` · `update` · `original` 은 쓰지 않고 멈추며(종료 코드 1) `job new` 는 검사 불가 줄을 화면에 내고 끝납니다. 원자료 사본을 만들기 전에 출처 파일을 기본 브랜치에 커밋해 두거나 머지 커밋으로 머지하면 출처 커밋이 남습니다. 출처 커밋이 지금 HEAD 의 이력에는 있고 기준의 이력에는 없으면 지금 HEAD 의 그 파일에도 같은 줄이 있어야 받습니다.
 - `scripts/roadmap_write.py job sync --result <결과 파일>` — team 형식의 결과 파일을 맞춥니다. 없으면 머리를 만들고(`--role` · `--bundle-at` · `--job-at`), 끝 줄이 없는 파일에 `--bundle-at` · `--job-at` 을 함께 주면 머리의 두 커밋을 새 값으로 고치고(`--rules-at` — 팀 규칙을 읽은 상태 브랜치 커밋 — 은 그 둘과 함께만 받아 머리 `rules_at` 에 적고, 둘만 주면 옛 `rules_at` 줄을 지웁니다), `--ledger` · `--plan-file` 을 주면 superpowers 구현 원장의 끝난 Task · `Ruling:` 줄 가운데 없는 것만 덧붙이며, `--end <커밋>` 이면 끝 줄을 답니다. 끝 줄이 있는 파일은 고치지 않습니다. 종료 코드 0 · 1 쓰지 않음 · 2 사용법.
 - `scripts/job_results.py check --roadmap <로드맵> --job <과제> --result <결과 파일 이름>` — 결과 대조. 과제 브랜치 끝의 결과 파일을 아홉 가지(끝 줄 · head · 더 새 시도 · 수용 기준 줄 또는 산출물 줄 등)로 봅니다. 종료 코드 0 통과 · 1 거절 · 2 사용법 · 3 검사 불가이고, 통과하면 리더가 그 과제 INTENT.md 의 결정 기록에 적을 받음 줄(`- 결과 받음 · …`)을 냅니다. 읽기만 합니다.
 - `scripts/team_rules.py check --roadmap <로드맵> [--ref <ref>]` · `candidates` — 팀 규칙 파일과 공통 규칙 파일의 줄 꼴 · 조건 값 · 바이트 예산 · 같은 규칙 글의 중복을 검사하고(`check`), 출처가 둘 이상인 승격 후보를 냅니다(`candidates`). 읽기만 합니다. 기본은 작업 폴더의 파일을 읽고 `--ref` 를 주면 그 커밋의 파일을 읽습니다. 종료 코드 0 통과 · 1 어긋남 · 2 사용법 · 3 검사 불가입니다. 리더가 규칙을 고친 뒤 돌립니다(리더 역할 문서 틀의 한 줄 — 이미 깐 레포는 손으로 더합니다).
@@ -261,6 +262,30 @@ in=$(cat); a=$(printf '%s' "$in" | <기존 명령>); b=$(printf '%s' "$in" | sh 
 캐시는 `<git 공용 디렉토리>/devbrew/control-plane.json` 하나이고 레포 파일과 git 상태는 바꾸지 않습니다. 상태 계산이 실패하면 `검사 불가` 조각이 붙습니다 — 「없음」과 섞지 않습니다.
 
 상태줄 한 번은 3초 안에 끝납니다. 넘으면 그 레포에서 마지막으로 낸 줄 뒤에 ` · 시간 초과` 를 붙여 내고, 낸 적이 없으면 `상태줄 — 시간 초과` 를 냅니다. 로드맵이 많거나 커서 첫 계산이 3초를 넘으면 `/spec-distill:roadmap-status` 를 한 번 부르면(30초 안) 같은 캐시가 채워집니다 — 다만 캐시는 브랜치나 origin/main 이 움직일 때마다 다시 계산되므로, 계산이 늘 3초를 넘는 레포에서는 상태줄에 ` · 시간 초과` 가 자주 붙습니다. 스크립트는 자기 하위 프로세스에 시간 제한을 두어 스스로 묶습니다. Claude Code 가 상태줄 실행을 도중에 버릴 때 그 자식을 끝내는지는 재지 않았습니다. 컨텍스트 쌓기 상태 파일은 일반 파일만 64 KiB 까지 읽고, 넘거나 링크 · 파이프면 `셀 수 없음` 으로 보입니다.
+
+## Lookout
+
+Lookout 은 herdr 앱 안에서 뜨는 현황 화면입니다. 레포 · 로드맵 · 에픽 · 세션의 지금 상태를 보입니다.
+
+- 보이는 것 — 화면 넷
+  - 홈 — 가장 오래 기다린 세션, 에픽 진행(단계 막대 · 로드맵별 점), 작업 중인 세션, 레포마다 GitHub 의 열린 PR(고칠 것 · 리뷰할 것 · 머지 준비 · 기다리는 중 · 초안).
+  - 입력 대기 — 사람을 기다리는 세션을 오래 기다린 차례로. 고른 세션의 대기 사유 · 기다린 시간 · 질문의 선택지가 보입니다. 선택지는 보이기만 하고 세션에 입력을 보내지 않습니다.
+  - 전체 보드 — 로드맵마다 단계 칸(대기 · 설계 · 계획 · 구현 · 완료)에 에픽 카드(번호 · 제목 · 단계 · 머지 수 · 맡은 세션).
+  - 세션 — 레포 › 로드맵마다 세션의 상태 · 역할 · 모델과 effort · 컨텍스트 · 마지막 답의 첫 줄.
+  - 레포가 여럿이거나 다른 머신에 있어도 같은 화면에 보입니다.
+- 여는 법
+  - `/spec-distill:lookout-open` — Lookout mod 가 없으면 herdr 의 mod 폴더(`<herdr 홈>/mods/lookout`)에 넣고, 깔린 판이 플러그인 판과 다르면 새 판으로 바꾼 뒤 엽니다. 이미 떠 있으면 그대로 둡니다. Lookout 이 넣지 않은 같은 이름의 폴더가 있으면 건드리지 않고 멈춥니다.
+  - 한 번 넣은 뒤에는 herdr 명령 창에서도 엽니다 — 「Lookout 열기」(덮개로) · 「Lookout — 탭으로 열기」(탭으로).
+- 떠 있는 블록으로 두기 — 플러그인이 레이아웃을 고치지 않습니다. 쓰는 레이아웃 파일의 `floating` 목록에 직접 넣습니다.
+
+  ```json
+  "floating": [ { "id": "lookout", "content": { "mod": "lookout" }, "edge": "right", "align": "start" } ]
+  ```
+
+  - `edge` 는 `top` · `right` · `bottom` · `left`, `align` 은 그 가장자리를 따라 `start` · `center` · `end` 입니다. 옆 가장자리(`left` · `right`)에서는 `"peek": <px>` 로 서랍처럼 둘 수 있습니다.
+  - 꼴은 herdr 설치본의 `AGENTS.md` 「Floating blocks」 절이 정본입니다.
+- 다른 머신의 레포 — Lookout 은 그 머신에서 수집기를 돌려 읽습니다. 그 머신에도 spec-distill 과 `python3` 가 있어야 합니다.
+- herdr 앱(`herdr-app`)이 필요합니다 — 아래 「Prerequisites」 의 herdr 앱 줄을 봅니다. 없으면 `/spec-distill:lookout-open` 이 진입에서 멈춥니다.
 
 ## Hooks Installed
 
@@ -455,6 +480,7 @@ state_branch: 켬
 - **project-init** (같은 마켓플레이스, optional) — 리더 상태 브랜치를 만들기 전에 그 플러그인이 두는 브랜치 규칙 문서(`docs/git-workflow/branch-strategy.md`)의 이름 정규식을 읽는다. 문서가 없으면 그대로 만든다.
 - **gh CLI** (외부, 필수) — 리더가 PR 캐시를 채우고(`ledger pr-refresh`) 머지됨을 판정할 때 쓴다. 호출마다 `origin` 에서 도출한 `<호스트>/<owner>/<repo>` 를 명시한다(`-R`, `-R` 을 받지 않는 레포 조회는 인자로). 스크립트와 문서의 bash 펜스가 gh 를 찾고 부르는 자리는 `scripts/gh_repo.py` 하나다(지휘 절차서가 글로 적은 PR 열기는 gh 를 직접 부르고, 레포는 그 모듈의 `slug` 로 준다). 없으면 gh 를 쓰는 진입(리더 · 분해 뒤 로드맵 흐름)에서 멈추고 설치 방법을 보인다. 나누지 않은 일의 게이트는 멈추지 않는다 — 리더 대신 brainstorming · 계획 작성으로 이어 가고 그 이유를 보인다. 인증이 안 됐으면 첫 gh 호출에서 `gh auth login --hostname <호스트>` 를 보이고 멈춘다. 지원하는 레포는 `origin` 이 GitHub(gh 가 다루는 호스트)인 레포다 — `origin` 을 읽지 못하거나 gh 가 그 레포를 다루지 못하면 이유를 보이고 멈춘다. 상태줄과 `/spec-distill:roadmap-status` 는 gh 를 부르지 않고 PR 캐시만 읽는다. 나눈 일은 로드맵 잡기가 끝맺음에서 커밋 뒤 브랜치를 push 하고 gh 로 PR 을 열고, 사용자가 고르면 PR 주소의 레포가 `origin` 인지 대조하고 CI 검사가 끝난 뒤 PR 을 열 때 push 한 끝 커밋에 묶어 머지한 다음, PR 이 실제로 머지됐는지 확인하고 `origin` 을 받는다 — 리더가 로드맵을 기본 브랜치에서 읽기 때문이다. 나누지 않은 일도 에픽 하나짜리 로드맵의 PR 을 같은 펜스로 열고 머지한다 — 머지까지 밝힌 선택지를 골랐고 PR 이 의도 폴더와 로드맵 폴더의 파일만 바꾸면 묻지 않고 머지한다. 나눈 일은 gh 가 없거나 실패하면 그 걸음만 건너뛰고 직접 머지하라고 알린다. 나누지 않은 일은 gh 가 실패하면 사유와 다음에 칠 줄을 보이고 멈춘다.
 - **herdr-core** (외부, 권장) — 있으면 리더가 계획 · 구현 담당자를 `hc` 로 따로 띄운 세션으로 돌린다. 없으면 계획 · 구현 담당자는 하위 agent 로 돈다 — 설치를 요구하지 않고 알린다. 명령 문법은 판마다 바뀌므로 매번 `hc --skill` 에서 읽는다.
+- **herdr 앱** (`herdr-app`, 외부, Lookout 에 필요) — Lookout 화면은 herdr 앱 안에서 뜬다. 없으면 `/spec-distill:lookout-open` 이 진입에서 멈추고 herdr 앱이 필요하다고 보인다 — 다른 진입은 이 앱 없이 돈다.
 - **codex CLI** (외부, optional) — 있으면 문서 리뷰 엔진 라운드(design doc · context brief)에 병렬 독립 co-reviewer로 참여(model diversity). 없거나 auth 미설정이면 Claude-only로 graceful degrade + loud advisory(crash 없음). kill switch `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1`.
 
 ## License
