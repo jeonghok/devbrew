@@ -59,6 +59,7 @@ ADOPTED = "원격의 것을 받아 왔다 — %s(%s)"
 REMAKE_GAVE_UP = "세 번 다시 만들어도 올리지 못했다 — 로컬 커밋은 남겼다"
 HAND_MERGE = "손으로 만든 머지 커밋이 있다 — 상태 브랜치는 스크립트만 쓴다: %s"
 TRUST_NOT_CLEARED = "기계 상태의 확인한 끝 절을 비우지 못했다 — 다시 만든 상태 브랜치는 confirm 으로 확인받는다 — %s: %s"
+MESSAGE = "chore(conductor): %s · 세션 %s"   # 상태 브랜치 커밋의 글 — 한 일 · 세션 앞 8자
 ZERO_OID = "0" * 40
 WRITE_ATTEMPTS = 3
 REMAKE_ATTEMPTS = 3
@@ -724,8 +725,8 @@ def _replay(root, team: team_layout.Team, commit: str, onto: str, built: list, o
     changes = {}
     changed, pair = _changed(root, parent, commit), rules_copy.rules_paths(team)
     if any(path in pair for _status, path in changed):   # 규칙 사본과 그 출발 기록은 한 번에 정한다
-        old = (rules_copy.copy_text(root, onto, team), read(root, onto, pair[1]))
-        new = rules_copy.replayed(root, team, parent, commit, *old)
+        old = (rules_copy.copy_text(root, onto, team, rules_copy.ONTO), read(root, onto, pair[1]))
+        new = rules_copy.replayed(root, team, parent, commit, *old, message=message)
         changes.update({path: text for path, was, text in zip(pair, old, new) if text != was})
 
     def now(path):
@@ -886,7 +887,7 @@ def _write_attempts(root, team: team_layout.Team, session: str, edit, what: str,
     tip = local_tip(root, name)
     if tip is None and not creating:
         raise BranchError(1, "상태 브랜치가 없다 — 먼저 ensure 를 돌린다")
-    message = "chore(conductor): %s · 세션 %s" % (" ".join(what.split()), session[:8])
+    message = MESSAGE % (" ".join(what.split()), session[:8])
     if edit is None and not creating:   # 새로 쓸 것 없이 로컬 끝만 올린다(`push_local`)
         return _publish(root, team, None, message, None, built, own, None)
     for _attempt in range(WRITE_ATTEMPTS):

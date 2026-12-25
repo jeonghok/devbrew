@@ -297,7 +297,7 @@ def _reset(root, roadmap_rel: str, session: str, team, base_path: str) -> CB.Res
             return None
         return {team.rules: None, base_path: None}
 
-    res = CB.write(root, roadmap_rel, session, edit, "규칙 되돌림")
+    res = CB.write(root, roadmap_rel, session, edit, rules_copy.RESET_WHAT)
     res = res._replace(notes=moved + res.notes)   # 앞당긴 알림이 먼저다 — 아래 갈래의 알림은 뒤에 붙는다
     if res.commit is None:
         return res._replace(notes=res.notes + (NO_COPY,))
@@ -330,7 +330,7 @@ def _rules_state(root, team, tip: str, main: Optional[str], here: Optional[rules
     start = rules_copy.at(root, base, team.rules) if base else None
     unread = [label % commit[:8] for label, commit, got in ((MAIN_AT, main, here), (BASE_AT, base, start))
               if got is not None and got.state == rules_copy.STATES[2]]
-    no_base = BASE_MANY % " · ".join(c[:8] if c else rules_copy.UNKNOWN for c in starts) if len(starts) > 1 else BASE_UNKNOWN
+    no_base = BASE_MANY % " · ".join(c[:8] if c else TS.UNKNOWN for c in starts) if len(starts) > 1 else BASE_UNKNOWN
     why = [text for text, hit in ((MAIN_UNKNOWN, here is None), (RULES_UNREAD % " · ".join(unread), unread), (no_base, base is None)) if hit]
     if why:   # 견주지 못하면 갈라짐으로 닫는다 — 까닭을 모두 적는다
         return RulesState(copy, base, now, VERDICTS[3], " · ".join(why))

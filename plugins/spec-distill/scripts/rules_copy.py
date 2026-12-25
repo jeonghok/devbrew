@@ -15,11 +15,15 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from team_status import rules_paths  # noqa: E402
+from team_status import UNKNOWN, rules_paths  # noqa: E402
 
 BASE_HEAD = "기본 브랜치 커밋: "
-UNKNOWN = "알 수 없음"
-UNREAD = "규칙 파일을 읽지 못해 규칙 고침을 다시 얹지 않았다(%s)"
+RESET_WHAT = "규칙 되돌림"   # `rules-reset` 이 만드는 커밋의 글 — 다시 얹을 때 이 글로 되돌리기를 알아본다
+UNREAD = ("규칙 파일을 읽지 못해 규칙 고침을 다시 얹지 않았다(%s %s) — 이 기계의 커밋은 로컬에 남아 있다. "
+          "읽을 수 있게 된 뒤 conductor_status.py sync 로 올린다")
+MINE = "이 기계의 올리지 못한 커밋"
+PARENT = "이 기계의 올리지 못한 커밋의 부모"
+ONTO = "다시 얹을 자리의 커밋"
 STATES = ("있음", "없음", "읽지 못함")
 _BASE_RE = re.compile(re.escape(BASE_HEAD) + "([0-9a-f]{40})\n?")
 
@@ -56,13 +60,13 @@ def at(root, commit: str, path: str) -> At:
     return At(STATES[1] if rc == 0 and not out else STATES[2], None)
 
 
-def copy_text(root, commit: str, team) -> Optional[str]:
-    """다시 얹을 때 읽는 그 커밋의 규칙 사본 — 없으면 None, 읽지 못하면 BranchError(3). 읽지 못한 것을 없는 것으로 보면
+def copy_text(root, commit: str, team, which: str) -> Optional[str]:
+    """다시 얹을 때 읽는 그 커밋(`which` — 어느 쪽인지)의 규칙 사본 — 없으면 None, 읽지 못하면 BranchError(3). 읽지 못한 것을 없는 것으로 보면
     되돌리기가 되거나 있는 사본을 덮어 규칙을 지운다."""
     import conductor_branch as CB
     got = at(root, commit, team.rules)
     if got.state == STATES[2]:
-        raise CB.BranchError(3, UNREAD % commit[:8])
+        raise CB.BranchError(3, UNREAD % (which, commit[:8]))
     return got.text
 
 
@@ -82,19 +86,24 @@ def _both(a: Optional[str], b: Optional[str]) -> str:
     return "".join(line + "\n" for text in (a, b) for line in ((text or "").splitlines() or [BASE_HEAD + UNKNOWN]))
 
 
-def replayed(root, team, parent: Optional[str], commit: str, onto_copy: Optional[str], onto_base: Optional[str]) -> tuple:
+def replayed(root, team, parent: Optional[str], commit: str, onto_copy: Optional[str], onto_base: Optional[str],
+             message: str = "") -> tuple:
     """올리지 못한 `commit` 의 규칙 고침을 `onto_copy` · `onto_base` 가 있는 자리에 다시 얹은 (사본 글, 출발 기록 글) — None 은 파일 없음.
     사본을 처음 만든 커밋은 빈 글이 아니라 그 사본이 출발한 기본 브랜치 커밋의 규칙 글과 견준다 — 빈 글과 견주면 사본 전체가
     더한 줄이 되어 저쪽이 뺀 규칙이 되살아난다. 출발이 서로 다르면 오래된 쪽을 남긴다 — 새 쪽을 남기면 그 사이 기본 브랜치에서
-    바뀐 규칙이 드러나지 않는다."""
+    바뀐 규칙이 드러나지 않는다. 사본을 지운 커밋은 그 커밋의 글(`message`)이 되돌리기일 때만 저쪽 고침까지 지운다."""
     import conductor_branch as CB
     rules, base = rules_paths(team)
-    mine, my_base = copy_text(root, commit, team), CB.read(root, commit, base)
-    if mine is None:   # 되돌리기
+    mine, my_base = copy_text(root, commit, team, MINE), CB.read(root, commit, base)
+    if mine is None and message.startswith(CB.MESSAGE % (RESET_WHAT, "")):   # 되돌리기 — 저쪽 고침까지 물린다
         return None, None
-    if onto_copy is None:   # 얹을 자리에 사본이 없다 — 더한 줄만 두면 나머지 규칙이 빠지므로 통째로 옮긴다
+    if mine is not None and onto_copy is None:   # 얹을 자리에 사본이 없다 — 더한 줄만 두면 나머지 규칙이 빠지므로 통째로 옮긴다
         return mine, my_base
-    before = copy_text(root, parent, team) if parent else None
+    before = copy_text(root, parent, team, PARENT) if parent else None
+    if mine is None:
+        # `sync` 가 지웠다 — 기본 브랜치와 같아진 사본만 지우므로, 저쪽이 그 사이 고쳤으면 두고 다음 `sync` 가 다시 판정한다.
+        # 되돌리기와는 커밋의 글로 가른다. `STATUS.md` 도 바꿨는지로는 못 가른다 — 현황이 그대로면 `sync` 도 두 파일만 바꾼다.
+        return (None, None) if onto_copy == before else (onto_copy, onto_base)
     if before is not None:   # 있던 사본의 고침 — 출발 기록은 얹을 자리의 것이다
         return CB._line_edit(before, mine, onto_copy, once=True), CB._line_edit(CB.read(root, parent, base), my_base, onto_base)
     start = base_commit(root, my_base)

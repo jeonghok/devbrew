@@ -751,6 +751,38 @@ class RulesReplay(TeamRepo):   # AC1 — 올리지 못한 규칙 고침을 남�
     def test_an_unreadable_start_stays_diverged_with_both_named(self):
         self.diverged_from("e" * 40)
 
+    def test_a_copy_dropped_by_sync_does_not_take_their_new_rule_with_it(self):   # sync 는 기본 브랜치와 같아진 사본만 지운다
+        now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
+        base = self.team.path(LS.RULES_BASE_FILE)
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        self.put({self.team.rules: TEAM_RULE + "\n" + self.X + "\n"})   # 규칙 PR 이 머지됐다
+        touched = self.foreign_edit("o1", {base: CB.read(str(self.w), self.tip(), base) + "\n"})
+        CST.sync(str(self.w), rm(ALPHA), SID, now=now)   # 확인되지 않은 남의 고침이 있어 지우지 않고 현황만 적는다
+        LS.confirm(str(self.w), rm(ALPHA), SID, self.tip())
+        self.assertEqual(self.rc("merge-base", "--is-ancestor", touched, self.tip()), 0)
+
+        def drop(root):
+            made = CST.sync(root, rm(ALPHA), SID, now=now).result.commit
+            changed = self.g("diff-tree", "-r", "--no-commit-id", "--name-only", made).split()
+            self.assertEqual(sorted(changed), sorted(TS.rules_paths(self.team)))   # 현황이 그대로라 되돌리기와 같은 두 파일만 바꿨다
+
+        def add(root):
+            LS.catch_up(root, ALPHA, self.tip(self.m2))
+            CB.write(root, rm(ALPHA), SID, lambda b: {self.team.rules: b.read(self.team.rules) + self.Y + "\n"}, "시험")
+        lines, state = self.apart(drop, add)
+        self.assertEqual((lines, state.verdict), ([TEAM_RULE, self.X, self.Y], "갈라짐"))
+
+    def test_a_reset_takes_their_new_rule_with_it(self):   # 되돌리기는 새 끝의 사본을 통째로 지운다 — 바로 올라갈 때와 같다
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
+        self.g("remote", "set-url", "origin", url)
+        self.foreign_edit("o1", {self.team.rules: TEAM_RULE + "\n" + self.X + "\n" + self.Y + "\n"}, fetch=False)
+        res = self.write({self.team.status: "다시\n"})
+        self.assertTrue(res.pushed)
+        self.assertEqual([CB.read(str(self.w), res.commit, p) for p in TS.rules_paths(self.team)], [None, None])
+
     def test_an_unreadable_copy_is_not_replayed_as_a_missing_one(self):   # 없는 것으로 보면 되돌리기가 되어 저쪽 규칙까지 지운다
         url = self.g("remote", "get-url", "origin")
         self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
