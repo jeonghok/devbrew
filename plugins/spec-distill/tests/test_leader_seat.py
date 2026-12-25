@@ -6,6 +6,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_l
 """
 from __future__ import annotations
 
+import contextlib
 import datetime
 import os
 import subprocess
@@ -64,6 +65,19 @@ class TeamRepo(StateRepoCopy):
         if fetch:
             self.g("fetch", "-q", "origin", SPEC)
         return commit
+
+    @contextlib.contextmanager
+    def unreadable_rules(self, commit):
+        """그 커밋의 규칙 파일 blob 을 잠시 치운다 — git 이 실제로 읽지 못한다(파일이 없는 것과 다르다)."""
+        oid = self.g("rev-parse", "%s:%s" % (commit, self.team.rules))
+        blob = self.w / ".git" / "objects" / oid[:2] / oid[2:]
+        away = blob.with_name(blob.name + ".away")
+        blob.rename(away)
+        try:
+            self.assertNotEqual(self.rc("cat-file", "blob", oid), 0)   # 양성 대조 — 다른 자리에서 읽히지 않는다
+            yield
+        finally:
+            away.rename(blob)
 
     def ls(self, *args, root=None):
         """명령줄로 conductor_branch.py 를 부른다 — (종료 코드, 표준 출력 + 표준 오류). `root` 를 주면 그 폴더를 `--root` 와 cwd 로 준다."""
@@ -202,6 +216,20 @@ class RulesEdit(TeamRepo):   # R3 AC17 · AC21
         LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
         self.assertIsNone(self.copy())
         self.assertIsNone(self.base_line())
+
+    def test_unreadable_rules_are_not_edited_as_empty(self):   # 3 — 빈 규칙에서 시작하면 있던 규칙을 지운다
+        third = "- [셋] 또 한 줄 · 조건: 역할=worker · 출처: a · 확인: b"
+        for where, line in (("기본 브랜치", NEW), ("사본", third)):   # 첫 사본을 만들 때 · 있는 사본을 고칠 때
+            with self.subTest(where=where):
+                before, text = self.tip(), self.copy()
+                with self.unreadable_rules("origin/trunk" if text is None else before):
+                    for kw in ({"add": line}, {"drop": TEAM_RULE}):
+                        with self.assertRaises(CB.BranchError) as cm:
+                            LS.rules_edit(str(self.w), rm(ALPHA), SID, **kw)
+                        self.assertEqual(cm.exception.rc, 3, kw)
+                self.assertEqual((self.tip(), self.copy()), (before, text))
+                LS.rules_edit(str(self.w), rm(ALPHA), SID, add=line)   # 양성 대조 — 읽히면 있던 줄 뒤에 더한다
+                self.assertEqual(self.copy(), (text or TEAM_RULE + "\n") + line + "\n")
 
     def test_refuses_bad_or_pointless_lines(self):   # 2 — 아무것도 쓰지 않는다
         before = self.tip()
@@ -458,6 +486,25 @@ class RulesBranch(TeamRepo):   # R3 AC17
         self.assertIn("│ +" + NEW, lines)
         self.assertIn("│ -- [다른] 제어\\x1b글자 · 조건: 역할=worker · 출처: a · 확인: b", lines)
         self.assertNotIn("\x1b", str(cm.exception))
+
+    def test_unreadable_default_rules_refuse_without_a_difference(self):   # 읽지 못한 글을 빈 글로 견준 차이를 내지 않는다
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        self.put({"other.txt": "x\n"})   # 지금 커밋과 출발 커밋을 가른다
+        main = self.g("rev-parse", "origin/trunk")
+        for base_known in (True, False):
+            with self.subTest(base_known=base_known):
+                if not base_known:
+                    self.write({self.team.path(LS.RULES_BASE_FILE): None})
+                with self.unreadable_rules(main):
+                    with self.assertRaises(CB.BranchError) as cm:
+                        LS.rules_branch(str(self.w), rm(ALPHA), SID, "chore/alpha-rules")
+                text = str(cm.exception)
+                self.assertEqual((cm.exception.rc, [l for l in text.split("\n") if l.startswith("│ ")]), (1, []))
+                self.assertIn(main[:8], text)   # 까닭이 읽지 못한 커밋을 댄다
+                self.assertEqual(self.rc("rev-parse", "--verify", "-q", "refs/heads/chore/alpha-rules"), 1)
+        with self.assertRaises(CB.BranchError) as cm:   # 양성 대조 — 읽히면 출발 커밋을 몰라도 차이를 낸다
+            LS.rules_branch(str(self.w), rm(ALPHA), SID, "chore/alpha-rules")
+        self.assertIn("│ +" + NEW, str(cm.exception).split("\n"))
 
     def test_command_line_codes(self):   # B2 — 하위 명령의 종료 코드와 마지막 줄 · 올리지 않는다
         args = ("rules-branch", "--roadmap", rm(ALPHA), "--session", SID, "--branch", "chore/alpha-rules")

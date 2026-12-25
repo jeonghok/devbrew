@@ -52,6 +52,9 @@ DIVERGED = "규칙 사본이 기본 브랜치와 갈라졌다"
 MAIN_UNKNOWN = "기본 브랜치를 찾지 못했다"
 BASE_UNKNOWN = "사본이 출발한 기본 브랜치 커밋을 모른다(%s)" % RULES_BASE_FILE
 RULES_UNREAD = "규칙 파일을 읽지 못했다(%s)"
+MAIN_AT = "기본 브랜치의 지금 커밋 %s"
+BASE_AT = "사본이 출발한 커밋 %s"
+COPY_AT = "상태 브랜치 %s"
 NOTHING = "올릴 규칙 고침이 없다"
 BRANCH_MADE = "규칙 고침 브랜치를 만들었다(올리지 않았다) — %s · %s"
 BAD_BRANCH = "규칙 브랜치 이름으로 받지 않는다 — %s"
@@ -229,11 +232,20 @@ def _writable_tip(root, roadmap_rel: str, team, guard: Optional[list] = None) ->
     return seen, catch_up(root, team.name, seen)
 
 
+def _rules_text(root, commit: str, team, where: str) -> Optional[str]:
+    """그 커밋의 규칙 글 — 파일이 없으면 None, 읽지 못하면 BranchError(3)."""
+    got = rules_copy.at(root, commit, team.rules)
+    if got.state == rules_copy.STATES[2]:
+        raise CB.BranchError(3, RULES_UNREAD % (where % commit[:8]) + " — 쓰지 않았다")
+    return got.text
+
+
 def rules_edit(root, roadmap_rel: str, session: str, add: Optional[str] = None, drop: Optional[str] = None,
                reset: bool = False) -> CB.Result:
     """상태 브랜치의 규칙 사본을 줄 하나 더하거나(`add`) 빼거나(`drop`) 사본을 지운다(`reset`).
     사본이 없으면 기본 브랜치 끝의 규칙 글에서 만들고 `rules-base.md` 에 그 커밋을 적는다. `add` · `drop` 은 읽을 끝에서
-    규칙 쪽에 확인되지 않은 남의 고침이 있거나 재지 못하면 쓰지 않는다(BranchError(1)). `reset` 은 그 검사 없이 지우고
+    규칙 쪽에 확인되지 않은 남의 고침이 있거나 재지 못하면 쓰지 않는다(BranchError(1)). 고칠 규칙 글(사본 · 사본이 없으면
+    기본 브랜치의 글)을 읽지 못해도 쓰지 않는다(BranchError(3)) — 빈 규칙에서 시작하면 있던 규칙을 지운다. `reset` 은 그 검사 없이 지우고
     (상태 브랜치가 갈라졌으면 셋 모두 쓰지 않는다 — BranchError(1)),
     규칙 쪽에 남의 고침이 있었으면 대기 줄 쪽이 깨끗할 때만 `확인한 끝` 을 새 끝으로 둔다."""
     CB._need_marker(root, roadmap_rel, session)
@@ -255,8 +267,8 @@ def rules_edit(root, roadmap_rel: str, session: str, add: Optional[str] = None, 
     _seen, moved = _writable_tip(root, roadmap_rel, team, TS.rules_paths(team))   # 읽을 끝에서 잰다
 
     def edit(base):
-        copy = base.read(team.rules)
-        lines = _split(copy if copy is not None else CB.read(root, main, team.rules))
+        copy = _rules_text(root, base.commit, team, COPY_AT)
+        lines = _split(copy if copy is not None else _rules_text(root, main, team, MAIN_AT))
         bare = [_bare(item) for item in lines]
         if add is not None:
             if add in bare:
@@ -304,24 +316,21 @@ def _reset(root, roadmap_rel: str, session: str, team, base_path: str) -> CB.Res
     return res._replace(notes=res.notes + told + (RESET_DONE,))
 
 
-def _rules_state(root, team, tip: str, main: Optional[str]) -> RulesState:
+def _rules_state(root, team, tip: str, main: Optional[str], here: Optional[rules_copy.At]) -> RulesState:
+    """`here` 는 기본 브랜치 끝(`main`)의 규칙 파일 — `RulesState.now` 만으로는 없는 것과 읽지 못한 것이 갈리지 않아 부르는 쪽이 읽어 넘긴다."""
     copy = CB.read(root, tip, team.rules) if tip else None
-    here = rules_copy.at(root, main, team.rules) if main else None
     now = here.text if here else None
     if copy is None:
         return RulesState(None, None, now, VERDICTS[0])
     base = rules_copy.base_commit(root, CB.read(root, tip, team.path(RULES_BASE_FILE)))
     if now == copy:
         return RulesState(copy, base, now, VERDICTS[1])
-    if here is None:
-        return RulesState(copy, base, now, VERDICTS[3], MAIN_UNKNOWN)
-    if base is None:   # 출발한 글을 모르면 갈라짐으로 닫는다
-        return RulesState(copy, base, now, VERDICTS[3], BASE_UNKNOWN)
-    start = rules_copy.at(root, base, team.rules)
-    unread = [label % commit[:8] for label, commit, got in (("기본 브랜치의 지금 커밋 %s", main, here), ("사본이 출발한 커밋 %s", base, start))
-              if got.state == rules_copy.STATES[2]]
-    if unread:
-        return RulesState(copy, base, now, VERDICTS[3], RULES_UNREAD % " · ".join(unread))
+    start = rules_copy.at(root, base, team.rules) if base else None
+    unread = [label % commit[:8] for label, commit, got in ((MAIN_AT, main, here), (BASE_AT, base, start))
+              if got is not None and got.state == rules_copy.STATES[2]]
+    why = [text for text, hit in ((MAIN_UNKNOWN, here is None), (RULES_UNREAD % " · ".join(unread), unread), (BASE_UNKNOWN, base is None)) if hit]
+    if why:   # 견주지 못하면 갈라짐으로 닫는다 — 까닭을 모두 적는다
+        return RulesState(copy, base, now, VERDICTS[3], " · ".join(why))
     return RulesState(copy, base, now, VERDICTS[2] if here == start else VERDICTS[3])   # 둘 다 없음도 같다
 
 
@@ -330,8 +339,8 @@ def rules_state(root, roadmap_rel: str, tip: str) -> RulesState:
     지금 글 == `rules-base.md` 가 적은 커밋의 글(두 커밋에 파일이 모두 없는 것도 같다) 「올릴 것」 · 그 밖 「갈라짐」.
     남의 글을 읽지만 예외로 죽지 않는다 — 견주지 못하면(기본 브랜치를 모름 · `rules-base.md` 가 없거나 꼴 밖이거나 그 커밋을 모름 ·
     규칙 파일을 읽지 못함) 닫는 쪽 「갈라짐」 이고 까닭을 `why` 에 적는다."""
-    main = repo_defaults.default_branch(str(root))[0]
-    return _rules_state(root, CB.team_of(root, roadmap_rel), tip, main)
+    team, main = CB.team_of(root, roadmap_rel), repo_defaults.default_branch(str(root))[0]
+    return _rules_state(root, team, tip, main, rules_copy.at(root, main, team.rules) if main else None)
 
 
 def diverged(state: RulesState, tail: str = "") -> str:
@@ -366,7 +375,8 @@ def _check_branch_name(root, branch) -> None:
 def rules_branch(root, roadmap_rel: str, session: str, branch: str) -> str:
     """기본 브랜치 끝 위에 규칙 파일만 상태 브랜치의 사본 글로 바꾼 커밋 하나를 만들어 로컬 브랜치 `branch` 로 둔다.
     올리지 않는다. 만든 커밋(40자)을 돌려준다. 쓸 수 없으면 BranchError(0, 알림). 규칙 쪽에 확인되지 않은 남의 고침이 있거나
-    재지 못하면 · 올릴 규칙 고침이 없으면 · 갈라졌으면(둘의 차이를 싣는다) BranchError(1). 이름이 맞지 않으면 2 · 이미 있으면 3."""
+    재지 못하면 · 올릴 규칙 고침이 없으면 · 갈라졌으면(둘의 차이를 싣는다 — 기본 브랜치의 규칙을 읽지
+    못했으면 까닭만) BranchError(1). 이름이 맞지 않으면 2 · 이미 있으면 3."""
     CB._need_marker(root, roadmap_rel, session)
     why = CB.availability(root, roadmap_rel)
     if why:
@@ -382,11 +392,13 @@ def rules_branch(root, roadmap_rel: str, session: str, branch: str) -> str:
     main, _short, missing = repo_defaults.default_branch(str(root))
     if main is None:
         raise CB.BranchError(3, missing)
-    state = _rules_state(root, team, seen, main)
+    here = rules_copy.at(root, main, team.rules)
+    state = _rules_state(root, team, seen, main, here)
     if state.verdict in VERDICTS[:2]:
         raise CB.BranchError(1, NOTHING)
     if state.verdict == VERDICTS[3]:
-        raise CB.BranchError(1, "\n".join([diverged(state)] + _diff_lines(state.now, state.copy)))
+        lines = _diff_lines(state.now, state.copy) if here.state != rules_copy.STATES[2] else []   # 읽지 못한 글을 빈 글로 견주지 않는다
+        raise CB.BranchError(1, "\n".join([diverged(state)] + lines))
     commit = CB._build_commit(root, main, {team.rules: state.copy},
                               "chore(conductor): 규칙 고침을 올린다 · 세션 %s" % session[:8], False)
     if commit is None:
