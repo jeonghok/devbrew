@@ -1573,9 +1573,11 @@ class HandMadeMerge(StateRepoCopy):   # M25 ④ — 다시 얹을 커밋에 부�
 class PathShape(unittest.TestCase):   # M26 · S4 — 경계 바로 뒤의 `/` · `~/` 로 시작하는 낱말만 절대경로다
     def test_boundaries_and_components(self):
         for tok in ("/a/b", "(/a/b)", "[/a/b]", "{/a/b}", "\u300c/a/b\u300d", "'/a/b'", '"/a/b"', "`/a/b`", "x:/a/b", "k=/a/b", "a,/a/b",
-                    "x /a/b", "x\t/a/b", "~/k", "(~/k/l)", "key=~/k", "/나의/폴더", "~/나의", "/Users/x/y"):
+                    "x /a/b", "x\t/a/b", "~/k", "(~/k/l)", "key=~/k", "/나의/폴더", "~/나의", "/Users/x/y",
+                    "-/a/b", ";/a/b", ">/a/b", "</a/b", "@/a/b", "*/a/b", "|/a/b", "“/a/b", "‘/a/b", "（/a/b", "［/a/b", "｛/a/b",
+                    "—/a/b", "–/a/b", "·/a/b"):
             self.assertTrue(CB.looks_absolute(tok), tok)
-        for tok in ("/a", "/a/", "~/", "~k/l", "a/b/c", "리더/담당자/일꾼", "설계/계획/구현", "./a/b", "x/a/b", "x~/k", "1/2/3", "", "//a", "-/a/b", "./~/k"):
+        for tok in ("/a", "/a/", "~/", "~k/l", "a/b/c", "리더/담당자/일꾼", "설계/계획/구현", "./a/b", "x/a/b", "x~/k", "1/2/3", "", "//a", "./~/k"):
             self.assertFalse(CB.looks_absolute(tok), tok)
 
     def test_redact_cuts_from_where_the_path_starts(self):

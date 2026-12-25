@@ -817,7 +817,9 @@ def _touch_lines(view: dict) -> list:
         out.append("- 검사 불가: %s — %s" % (name, why))
     if view["version_unreadable"]:
         out.append("- 읽지 못한 판 파일 %d" % view["version_unreadable"])
-    if view["bad_names"]:
+    if view["bad_names"] is None:
+        out.append("- 이름 꼴이 틀린 상태 브랜치를 세지 못했다 — 브랜치 목록(git for-each-ref)을 읽지 못했다")
+    elif view["bad_names"]:
         out.append("- 이름 꼴이 틀린 상태 브랜치 %d" % view["bad_names"])
     return out or ["- 닿는 것 없음"]
 

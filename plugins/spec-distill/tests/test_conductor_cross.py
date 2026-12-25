@@ -361,6 +361,15 @@ class Show(CrossRepo):
         self.assertLess(out.index("다른 로드맵과 닿는 것"), out.index("- 이름 꼴이 틀린 상태 브랜치 1"))
         self.assertLess(out.index("- 이름 꼴이 틀린 상태 브랜치 1"), out.index("사용자를 기다리는 질문"))   # 「다른 로드맵과 닿는 것」 묶음 안
 
+    def test_unreadable_branch_list_is_not_zero(self):
+        real = CB.git
+
+        def fail(root, *args, **kw):
+            return (128, "", "fatal: 시험") if args[:1] == ("for-each-ref",) else real(root, *args, **kw)
+        with mock.patch.object(CB, "git", side_effect=fail):
+            self.assertIsNone(CB.bad_state_names(self.w))
+            self.assertIn("세지 못했다", self.text())
+
     def test_diverged_state_branch_is_unreadable_not_missing(self):
         real = CB.seen_tip
         with mock.patch.object(CB, "seen_tip", lambda root, name: (None, "갈라졌다") if name == BETA else real(root, name)):

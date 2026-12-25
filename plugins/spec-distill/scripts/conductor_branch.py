@@ -4,12 +4,12 @@
 
 작업 폴더 · index · HEAD 를 쓰지 않는다 — 읽기는 읽기 하위 명령으로, 쓰기는 임시 index 위의 배관 명령(`GIT_ALLOWED`)으로
 커밋 하나를 만들어 ref 를 옮기고 올린다. 올리기가 거절되면 받아 와 원격 끝 위에 다시 만든다(덮어 올리지 않는다).
-뒤 과제가 명령줄 `delete` 를 더한다.
 
 종료 코드: 0 · 1(없음/아님) · 2 사용법 · 3 읽기 불가 · 5 다른 세션의 표지.
 
-가져오는 모듈은 `conductor_state` · `repo_defaults` · `state_path` · `team_layout` · `branch_tip` · `roadmap_model` 뿐이다.
-규칙 사본 하위 명령(`rules-add` · `rules-drop` · `rules-reset` · `rules-branch`)과 `confirm` 은 `main()` 안에서 `leader_seat` 를 가져온다.
+가져오는 모듈은 `conductor_state` · `repo_defaults` · `state_path` · `team_layout` · `branch_tip` · `roadmap_model` · `rules_copy` 뿐이다.
+`delete` 안에서는 `conductor_status` 를, 규칙 사본 하위 명령(`rules-add` · `rules-drop` · `rules-reset` · `rules-branch`)과 `confirm` 은
+`main()` 안에서 `leader_seat` 를 가져온다.
 """
 from __future__ import annotations
 
@@ -232,12 +232,13 @@ def visible(text: str) -> str:
     return "".join(out)
 
 
-ABSOLUTE_RE = re.compile(r"(?:^|(?<=[\s(\[{「'\"`:=,]))(?:/[^\s/]+/[^\s/]+|~/[^\s/]+)")   # 경계 바로 뒤의 `/성분/성분` · `~/성분`
+ABSOLUTE_RE = re.compile(r"(?:^|(?<=[\s(\[{「'\"`:=,\-;><@*|“‘（［｛—–·]))(?:/[^\s/]+/[^\s/]+|~/[^\s/]+)")   # 경계 바로 뒤의 `/성분/성분` · `~/성분`
 
 
 def looks_absolute(token: str) -> bool:
-    """절대경로로 보는 낱말이 들었는가 — 글 머리 · 공백 · 여는 괄호 · `「` · 따옴표 · 백틱 · `:` · `=` · `,` 바로 뒤에서 `/` 로 시작해
-    `/` 로 이은 성분(`/` · 공백이 아닌 글자 하나 이상 — 비ASCII 도)이 둘 이상이거나 `~/` 로 시작해 성분이 하나 이상인 것.
+    """절대경로로 보는 낱말이 들었는가 — 글 머리 · 공백 · 여는 괄호(전각 포함) · `「` · 따옴표(굽은 따옴표 포함) · 백틱 · `:` · `=` ·
+    `,` · `-` · `;` · `>` · `<` · `@` · `*` · `|` · 줄표 · `·` 바로 뒤에서 `/` 로 시작해 `/` 로 이은 성분(`/` · 공백이 아닌 글자 하나
+    이상 — 비ASCII 도)이 둘 이상이거나 `~/` 로 시작해 성분이 하나 이상인 것.
     「리더/담당자/일꾼」 · `./a/b` 처럼 `/` 앞이 경계가 아닌 것은 경로가 아니다. 가리는 자리는 `ABSOLUTE_RE` 가 찾은 곳부터다."""
     return isinstance(token, str) and ABSOLUTE_RE.search(token) is not None
 
@@ -406,28 +407,32 @@ def seen_tip(root, name: str) -> tuple:
     return tip, None
 
 
-def _state_tails(root) -> tuple:
-    """(꼴이 맞는 꼬리들, 꼴 밖이라 버린 꼬리들) — 로컬과 origin 추적 ref 의 `conductor/` 브랜치. 두 쪽의 같은 꼬리는 한 번이다."""
+def _state_tails(root) -> Optional[tuple]:
+    """(꼴이 맞는 꼬리들, 꼴 밖이라 버린 꼬리들) — 로컬과 origin 추적 ref 의 `conductor/` 브랜치. 두 쪽의 같은 꼬리는 한 번이다.
+    목록을 읽지 못하면 None — 없는 것과 다르다."""
     rc, out, _e = git(root, "for-each-ref", "--format=%(refname)", "refs/heads/" + STATE_BRANCH_PREFIX,
                       "refs/remotes/origin/" + STATE_BRANCH_PREFIX)
+    if rc != 0:
+        return None
     good, bad = set(), set()
-    if rc == 0:
-        for line in out.splitlines():
-            for head in ("refs/heads/" + STATE_BRANCH_PREFIX, "refs/remotes/origin/" + STATE_BRANCH_PREFIX):
-                if line.startswith(head):
-                    tail = line[len(head):]
-                    (good if name_ok(tail) else bad).add(tail)   # 남이 올린 꼬리는 꼴 밖이면 내지 않는다
+    for line in out.splitlines():
+        for head in ("refs/heads/" + STATE_BRANCH_PREFIX, "refs/remotes/origin/" + STATE_BRANCH_PREFIX):
+            if line.startswith(head):
+                tail = line[len(head):]
+                (good if name_ok(tail) else bad).add(tail)   # 남이 올린 꼬리는 꼴 밖이면 내지 않는다
     return good, bad
 
 
 def state_names(root) -> list:
-    """로컬이나 origin 추적 ref 에 `conductor/` 브랜치가 있는 이름들(정렬)."""
-    return sorted(_state_tails(root)[0])
+    """로컬이나 origin 추적 ref 에 `conductor/` 브랜치가 있는 이름들(정렬). 목록을 읽지 못하면 빈 목록이다."""
+    tails = _state_tails(root)
+    return sorted(tails[0]) if tails is not None else []
 
 
-def bad_state_names(root) -> int:
-    """`state_names` 가 꼴 밖이라 버린 꼬리의 수."""
-    return len(_state_tails(root)[1])
+def bad_state_names(root) -> Optional[int]:
+    """`state_names` 가 꼴 밖이라 버린 꼬리의 수. 목록을 읽지 못하면 None."""
+    tails = _state_tails(root)
+    return None if tails is None else len(tails[1])
 
 
 def read(root, commit: str, path: str) -> Optional[str]:

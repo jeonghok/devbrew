@@ -301,7 +301,8 @@ class Scrub(StatusRepo):
         self.assertEqual(CS.scrub("x=%s/a" % state_root(str(self.w)), self.w), "x=<경로>")
 
     def test_paths_glued_to_a_character_are_covered(self):   # AC5 — 앞 글자가 붙은 절대경로
-        for text in ("(/var/folders/ab/cd)", "경로=/opt/tools/bin", "위치:/private/tmp/x", "(~/notes/a)"):
+        for text in ("(/var/folders/ab/cd)", "경로=/opt/tools/bin", "위치:/private/tmp/x", "(~/notes/a)",
+                     "-/opt/tools/bin", "cd;/private/tmp/x", "->/var/folders/ab/cd", "“/opt/tools/bin", "—~/notes/a"):
             self.assertEqual(CS.scrub(text, self.w).count("<경로>"), 1, text)
             self.assertNotIn("/", CS.scrub(text, self.w).replace("<경로>", ""), text)
         self.assertEqual(CS.scrub("a/b 1/2 and/or", self.w), "a/b 1/2 and/or")   # 양성 대조 — 경로가 아닌 슬래시는 그대로다
