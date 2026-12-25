@@ -55,6 +55,11 @@ TPL="$(sec '## 틀')"
 for lit in '### 계획 agent' '### 구현 agent' '### 이어 부르기'; do
   assert_contains "$TPL" "$lit" "틀: $lit"
 done
+# 이어 부르기의 차례 — 번호를 보기 전에 표시를 지우면 일하는 자리를 다음 시작이 거둔다
+RESUME="$(printf '%s\n' "$TPL" | awk '$0=="### 이어 부르기"{f=1;next} f&&/^### /{exit} f&&/^[0-9]+\. /')"
+for pair in '등록 줄:1' '$CLAUDE_PID:2' 'devbrew-keep.txt:3'; do
+  assert_eq "$(printf '%s\n' "$RESUME" | grep -nF -- "${pair%:*}" | cut -d: -f1 | tr '\n' ' ')" "${pair##*:} " "이어 부르기: 「${pair%:*}」 은 걸음 ${pair##*:} 에만 있다"
+done
 assert_contains "$TPL" 'check_bundle_coverage.py --plan' "계획 틀: --plan 대조"
 once '## 늘 싣는 것' '기계 상태의 `확인한 끝` 절과 상태 브랜치는 쓰지 않는다'
 for t in '### 계획 agent' '### 구현 agent' '### team 형식 — 계획 · 구현 담당자'; do
@@ -111,7 +116,7 @@ assert_eq "$(grep -m1 '^## ' "$F")" "## 무엇으로 돌리나" "무엇으로 �
 assert_not_contains "$(head -3 "$F")" '하위 agent 에게 보내는 글' "제목: 담당자에게(옛 제목 없음)"
 RUN="$(sec '## 무엇으로 돌리나')"
 # Ruling: 옛 문장 그대로 — 「`subagent-driven-development` skill」 을 다른 테스트가 물지 않는다
-for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어)' '품질 게이트 담당자' '다른 모델(codex)' '있는 codex 러너로만' '스크립트 걸음' \
+for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어)' '품질 게이트 담당자' '다른 모델(codex)' '`scripts/codex_review.py` 로만 부른다' '스크립트 걸음' \
            '`$HC_TERMINAL_ID`' '둘 중 하나라도 없으면 하위 agent 길로 간다' '「herdr 가 없어 하위 agent 로 보낸다」' \
            '문서에는 등급 이름만 쓰고 모델 이름은 설정에 둔다' '`python3 "<SD>"/scripts/model_tier.py tier <등급 키> --leader "<리더 모델>"`' \
            '크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다(센 바닥 — `docs/plugin-authoring.md`)' '걸음표에는 칸을 더하지 않는다'; do
@@ -234,7 +239,7 @@ assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '--force' || true)" "0" "AC11: 
 assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- 'git worktree remove <그 서버의 worktree>' || true)" "1" "AC11: 지우는 명령 「git worktree remove <그 서버의 worktree>」 가 한 번(양의 짝)"
 assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '「<그 서버의 묶음 파일> 을 시작 묶음의 출력으로 읽는다 — 시작 묶음 명령을 돌리지 않는다.」' || true)" "1" "AC11: team 틀 대체 줄이 한 번"
 for lit in '명령이 실패하면 그 걸음에서 띄우지 않고 사용자에게 알린다' '새로 만들지 않고 그 worktree 를 쓴다' \
-           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지 명령 줄을 내기 전에' \
+           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지를 묻기 전 · 머지하기 직전에' \
            '(`hc exec --on <서버> rm <그 경로>`)'; do
   assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- "$lit" || true)" "1" "AC11: 다른 서버 지시서에 「${lit}」 가 한 번"
 done

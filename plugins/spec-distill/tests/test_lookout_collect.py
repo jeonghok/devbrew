@@ -26,7 +26,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conductor_branch_fixture import ALPHA, BETA, ENV, StateRepo, rm  # noqa: E402
+from conductor_branch_fixture import ALPHA, BETA, ENV, StateRepo, rm, roadmap_text  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import control_plane as cp  # noqa: E402
 
@@ -135,7 +135,7 @@ class Collect(StateRepo):
         self.assertNotEqual(probe.returncode, 0, "양성 대조: plain 이 정말 git 레포 밖이어야 한다")
         gone = self.t / "gone"
         got = self.status(self.w, wt, two, plain, gone, github=False)
-        self.assertEqual(got["schema"], 1)
+        self.assertEqual(got["schema"], 2)
         self.assertEqual(len(got["repos"]), 2)
         first, second = got["repos"]
         self.assertEqual(first["folders"], [str(self.w), str(wt)])
@@ -291,16 +291,18 @@ class Collect(StateRepo):
                                        "cache_creation": {"ephemeral_5m_input_tokens": 20,
                                                           "ephemeral_1h_input_tokens": 0}, "speed": "standard"}}}]
         record.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-        self.sessions([{"pid": 4242, "sessionId": SID_IN, "cwd": str(self.w), "kind": "interactive"}])
+        self.sessions([{"pid": 4242, "sessionId": SID_IN, "cwd": str(self.w), "kind": "interactive",
+                        "waitingFor": "permission prompt"}])
         got = self.status(self.w, github=False)
         entry = got["repos"][0]["sessions"][0]
-        self.assertEqual(set(entry), {"pid", "session_id", "cwd", "kind", "model", "effort", "context_tokens",
-                                      "last_line", "last_activity_at", "question"})
+        self.assertEqual(set(entry), {"pid", "session_id", "cwd", "kind", "waiting_for", "model", "effort",
+                                      "context_tokens", "last_line", "last_activity_at", "question"})
+        self.assertEqual(entry["waiting_for"], "permission prompt")
         self.assertEqual((entry["model"], entry["effort"], entry["context_tokens"], entry["last_line"],
                           entry["last_activity_at"], entry["question"]),
                          ("m-x", "high", 125, "첫 줄이다", "2026-12-12T01:05:00.000Z", None))
         self.assertEqual(self.parts(got, "session"), [])
-        self.assertEqual(got["schema"], 1)
+        self.assertEqual(got["schema"], 2)
 
     def test_unknown_default_branch(self):                # Review Focus 5
         self.g("remote", "set-head", "origin", "--delete")
@@ -347,12 +349,12 @@ class Collect(StateRepo):
         rc, got = self.out("doc", "--folder", str(self.w), "--branch", "trunk", "--path", rm(ALPHA))
         self.assertEqual(rc, 0)
         self.assertIs(got["ok"], True, got)
-        self.assertEqual(got["schema"], 1)
+        self.assertEqual(got["schema"], 2)
         self.assertIn("# 알파 — 로드맵", got["text"])
         rc, got = self.out("doc", "--folder", str(self.w), "--branch", "trunk", "--path", "../x")
         self.assertEqual(rc, 0)
         self.assertIs(got["ok"], False)
-        self.assertEqual(got["schema"], 1)
+        self.assertEqual(got["schema"], 2)
         self.assertTrue(got["reason"])
 
 
@@ -542,6 +544,165 @@ class InProcess(InProcessRepo):
             got = self.lc.collect([str(self.w)], github=True)
         self.assertEqual([p for p in got["problems"] if p["part"] == "github"], [])
 
+    def test_prs_read_table(self):   # 결정 B49 — 표의 행. 화면 몫은 lookout_store.test.mjs 의 같은 이름 행이다
+        """gh 의 답만 가짜이고 질의를 나누는 일부터 출력까지는 진짜다. 별칭을 하나씩 물어 뒤 질의가 끊기게 한다."""
+        lc, stop = self.lc, self.lc.gh_repo.GhStop("gh 가 멈췄다")
+        self.g("remote", "set-url", "origin", ORIGIN)
+        real_atlas = cp.atlas
+
+        def graphql(fail_at):
+            asked = []
+
+            def answer(_cwd, _query, variables, _timeout, missing_ok=()):
+                asked.append(variables)
+                if fail_at is not None and len(asked) > fail_at:
+                    raise stop
+                repo = {k: {"nodes": []} for k in variables if k.startswith("b")}
+                if len(asked) == 1:
+                    repo.update(issues={"totalCount": 0}, pullRequests={"pageInfo": {"hasNextPage": False}, "nodes": []})
+                return {"viewer": {"login": "me"}, "repository": repo}
+            return answer
+
+        def broken(cwd, deadline):                          # BETA 의 리더 기록만 읽지 못한다
+            atlas = real_atlas(cwd, deadline)
+            for rel, report in atlas["items"]:
+                if rel == rm(BETA):
+                    report["machine"], report["machine_error"] = None, "읽지 못한 줄"
+            return atlas
+
+        def read(github=True, fail_at=None, atlas=real_atlas, holder=None):
+            with mock.patch.object(lc.lg, "ALIAS_MAX", 1), mock.patch.object(lc.cp, "atlas", atlas), \
+                    mock.patch.object(lc.lg.gh_repo, "gh_graphql", side_effect=graphql(fail_at)), \
+                    mock.patch.object(lc.le.cs, "holder", side_effect=holder, return_value=None):
+                got = lc.collect([str(self.w)], github=github)
+            repo = got["repos"][0]
+            return repo["github_state"], {e["id"]: e["prs_read"] for r in repo["roadmaps"] for e in r["epics"]}, got["problems"]
+
+        rows = [
+            ("GitHub 묻지 않음", {"github": False}, "skipped", {"A1": False, "A2": False, "B1": False}),
+            ("첫 질의 실패", {"fail_at": 0}, "failed", {"A1": False, "A2": False, "B1": False}),
+            ("뒤 질의 끊김", {"fail_at": 1}, "ok", {"A1": True, "A2": False, "B1": False}),
+            ("성공", {}, "ok", {"A1": True, "A2": True, "B1": True}),
+            ("machine_error", {"atlas": broken}, "ok", {"A1": True, "A2": True, "B1": False}),
+            ("지휘 표지만 못 읽음", {"holder": lc.le.cs.MachineError("표지가 깨졌다")}, "ok", {"A1": True, "A2": True, "B1": True}),
+        ]
+        for name, how, state, want in rows:
+            with self.subTest(name):
+                got_state, got, problems = read(**how)
+                self.assertEqual((got_state, got), (state, want), problems)
+
+    def test_a_branch_with_more_prs_than_one_page_is_a_github_reason(self):   # 설계 §8(B34 를 넓힌 것) · 결정 B49 — 화면 몫은 lookout_store.test.mjs 의 같은 이름 행이다
+        """gh 의 답만 가짜다. 한 쪽에 다 들어오지 않은 브랜치는 `prs_read` 가 거짓이고 사유가 github 줄로 실린다 — 화면은 그 줄로
+        「이상」 과 까닭을 보인다. 온 PR 은 그대로 싣는다."""
+        lc = self.lc
+        self.g("remote", "set-url", "origin", ORIGIN)
+
+        def read(cut, github=True, recorded=None, stop=False):
+            """recorded: 에픽 PR 절에 (에픽, 브랜치)의 번호를 적어 둔다. stop: 첫 질의 뒤에 끊긴다."""
+            asked = []
+
+            def answer(_cwd, _query, variables, _timeout, missing_ok=()):
+                asked.append(variables)
+                if stop and len(asked) > 1:
+                    raise lc.gh_repo.GhStop("끊김")
+                repo = {"issues": {"totalCount": 0}, "pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": []}}
+                for alias, branch in variables.items():
+                    if alias.startswith("b"):
+                        state = "CLOSED" if branch == "feature/a2" else "MERGED"
+                        repo[alias] = {"pageInfo": {"hasNextPage": branch in cut}, "nodes": [
+                            {"number": n, "state": state, "createdAt": "A", "mergedAt": None, "url": "u", "headRefName": branch,
+                             "baseRefName": "trunk", "isCrossRepository": False} for n in range(1, 11)]}
+                    elif alias.startswith("n"):
+                        repo[alias] = {"__typename": "PullRequest", "number": branch, "state": "MERGED", "createdAt": "A", "mergedAt": "B",
+                                       "url": "u", "headRefName": recorded[1], "baseRefName": "trunk", "isCrossRepository": False}
+                return {"viewer": {"login": "me"}, "repository": repo}
+
+            def atlas(cwd, deadline):
+                out = real(cwd, deadline)
+                for _rel, report in out["items"]:
+                    if recorded and any(b["id"] == recorded[0] for b in report["blocks"]):
+                        report["machine"] = {"PR": [], lc.le.cs.EPIC_PR: [{"에픽": recorded[0], "브랜치": recorded[1], "번호": "#20"}]}
+                return out
+
+            real = cp.atlas
+            with mock.patch.object(lc.lg.gh_repo, "gh_graphql", side_effect=answer), mock.patch.object(lc.cp, "atlas", atlas), \
+                    mock.patch.object(lc.lg, "ALIAS_MAX", 1 if stop else lc.lg.ALIAS_MAX):
+                got = lc.collect([str(self.w)], github=github)
+            repo = got["repos"][0]
+            return (repo["github_state"], {e["id"]: (e["prs_read"], len(e["prs"]), e["merged"]) for r in repo["roadmaps"] for e in r["epics"]},
+                    [(p["repo"], p["ref"], p["reason"]) for p in got["problems"] if p["part"] == "github"], repo["top"])
+
+        state, epics, reasons, top = read({"feature/a1", "feature/a2"})
+        self.assertEqual((state, epics), ("ok", {"A1": (False, 10, 10), "A2": (False, 10, 0), "B1": (True, 10, 10)}))
+        self.assertEqual([(repo, ref) for repo, ref, _why in reasons], [(top, "")], reasons)
+        self.assertEqual([b in reasons[0][2] for b in ("feature/a1", "feature/a2", "feature/b1")], [True, True, False], reasons)
+        _state, epics, reasons, _top = read(set())                        # 짝 — 다 들어오면 줄도 없다
+        self.assertEqual((epics["A1"], reasons), ((True, 10, 10), []))
+        state, epics, reasons, _top = read({"feature/a1"}, github=False)   # 묻지 않은 수집은 사유를 내지 않는다 — 앞 사유는 화면이 간직한다
+        self.assertEqual((state, epics["A1"], reasons), ("skipped", (False, 0, 0), []))
+        # 적힌 번호로 읽는 에픽은 그 목록에 기대지 않는다 — 잘려도 다 읽은 것이라 사유가 없다. 기대는 브랜치의 이름만 실린다
+        _state, epics, reasons, _top = read({"feature/a1"}, recorded=("A1", "feature/a1"))
+        self.assertEqual((epics["A1"], reasons), ((True, 1, 1), []))
+        _state, epics, reasons, _top = read({"feature/a1", "feature/a2"}, recorded=("A1", "feature/a1"))
+        self.assertEqual(([b in reasons[0][2] for b in ("feature/a1", "feature/a2")], len(reasons)), ([False, True], 1), reasons)
+        _state, _epics, reasons, _top = read({"feature/a1"}, stop=True)    # 뒤 질의까지 끊기면 사유가 둘 다 실린다
+        self.assertEqual((len(reasons), "끊김" in reasons[0][2], "feature/a1" in reasons[1][2]), (2, True, True), reasons)
+
+    def test_prs_read_when_the_roadmap_cannot_be_read(self):   # 결정 B49 — 위 표의 이어지는 행. gh 의 답만 가짜다
+        """브랜치를 모르는 블록은 빈 목록으로 온다. 그 블록을 손으로 만들지 않고 로드맵 · 설정을 깨뜨려 진짜 상태 계산이
+        내게 한다. 깨진 동안 거짓이고, 고친 뒤 묻지 않은 수집에서도 거짓이다. 정말 브랜치가 없는 블록(확인 · 결정)은 참이다."""
+        lc = self.lc
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_number": {}, "issues": {},
+                 "missing": [], "cut": 0,
+                 "by_branch": {b: [{"number": n, "state": "merged", "opened_at": "A", "merged_at": "B", "url": None, "branch": b,
+                                    "base": "trunk", "cross_repo": False}]
+                               for n, b in ((1, "feature/a1"), (2, "feature/a2"), (3, "feature/b1"))}}
+        decision = ("### A3 — 정하기\n- 의도: 가\n- 범위:\n  - 한다: x\n  - 안 한다: y\n- 의존: 없음\n- 완료: 결정 기록\n"
+                    "- 묶음: 없음\n- 경로 예약: 없음\n- 발화: S1\n- 항목: K1\n\n")
+        good = roadmap_text("알파 — 로드맵", self.ALPHA_BLOCKS + decision)
+
+        def put(files):                                     # 원격은 file:// 일 때만 받는다
+            self.g("remote", "set-url", "origin", "file://%s" % self.o)
+            self.put(files)
+            self.g("remote", "set-url", "origin", ORIGIN)
+
+        def read(github=True):
+            """{에픽: (단계가 「알 수 없음」 인가, prs_read, 머지된 수, 전체 수)}"""
+            with mock.patch.object(lc.lg, "read", return_value=ok_gh):
+                got = lc.collect([str(self.w)], github=github)
+            return {e["id"]: (e["stage"] == "알 수 없음", e["prs_read"], e["merged"], e["total"])
+                    for r in got["repos"][0]["roadmaps"] for e in r["epics"]}, got["problems"]
+
+        put({rm(ALPHA): good})
+        answered = {"A1": (False, True, 1, 1), "A2": (False, True, 1, 1), "A3": (False, True, 0, 0), "B1": (False, True, 1, 1)}
+        quiet = {"A1": (False, False, 0, 1), "A2": (False, False, 0, 1), "A3": (False, False, 0, 0), "B1": (False, False, 0, 1)}
+        lost = (True, False, 0, 0)
+        only_alpha = {"A1": lost, "A2": lost, "A3": lost, "B1": answered["B1"]}
+        rows = [
+            ("로드맵 형식 깨짐", {rm(ALPHA): good.replace("- 의존: 없음", "- 의존: 없는것", 1)}, only_alpha),
+            ("로드맵 형식 깨짐 — 브랜치 칸이 비었다", {rm(ALPHA): good.replace("- 브랜치: feature/a1", "- 브랜치:", 1)}, only_alpha),
+            ("로드맵 형식 깨짐 — 브랜치 칸이 없다", {rm(ALPHA): good.replace("- 브랜치: feature/a1\n", "", 1)}, only_alpha),
+            # 제목이 깨지면 그 에픽이 실리지 않는다 — 앞 값은 화면이 간직한다(lookout_store.test.mjs 의 같은 이름 행)
+            ("에픽 제목 깨짐", {rm(ALPHA): good.replace("### A1 — ", "### A1 ", 1)}, {k: v for k, v in only_alpha.items() if k != "A1"}),
+            ("모르는 형식", {rm(ALPHA): good.replace("type: roadmap\n", "type: roadmap\nlayout: 처음보는것\n", 1)}, only_alpha),
+            ("설정 오류 — 로드맵 머리말", {rm(ALPHA): good.replace("type: roadmap\n", "type: roadmap\nhuman_gate: 아무거나\n", 1)},
+             only_alpha),
+            # 레포 설정이 깨지면 지도가 없다 — 로드맵을 하나도 싣지 않으므로 참이 나갈 에픽도 없다(결정 B52)
+            ("설정 오류 — 레포 설정", {".devbrew.md": "---\nstate_branch: 아무거나\n---\n"}, {}),
+        ]
+        fixed = {rm(ALPHA): good, ".devbrew.md": "---\nparallel_default: 3\n---\n"}
+        for name, files, want in rows:
+            with self.subTest(name):
+                put(dict(fixed, **{"note.md": name}))
+                got, problems = read()
+                self.assertEqual(got, answered, problems)   # 양성 대조 — 깨지기 전에는 모두 받았다
+                put(files)
+                got, problems = read()
+                self.assertEqual(got, want, problems)
+                put(fixed)
+                got, problems = read(github=False)
+                self.assertEqual(got, quiet, problems)
+
 
 class Budgets(InProcessRepo):
     """지도 · GitHub · 로드맵 문서가 시간 예산을 따로 받는다. 시계는 멈춘 대역이고 몫마다 쓴 시간을 시험이 더한다."""
@@ -612,6 +773,73 @@ class Budgets(InProcessRepo):
         self.assertEqual(self.timeouts(got), [("roadmap", rm(BETA))])
         self.assertEqual(self.paths(got), [rm(ALPHA)])
         self.assertEqual((got["repos"][0]["github_state"], got["repos"][0]["default_branch"]), ("ok", "trunk"))
+
+    def slow_trees(self, spend, seen):
+        """worktree 목록을 읽을 때마다 남은 시간을 seen 에 적고 spend 초를 쓴다."""
+        real = self.lc.worktrees
+
+        def trees(*args):
+            seen.append(args[-1].left("worktrees"))
+            self.now += spend
+            return real(*args)
+        return mock.patch.object(self.lc, "worktrees", trees)
+
+    def test_a_later_repo_gets_only_what_is_left_of_the_total(self):
+        self.assertEqual(self.lc.TOTAL_BUDGET, 150)
+        w2, seen = self.clone("w2"), []
+        with self.slow_trees(130, seen):                       # 첫 레포가 130초를 쓴다
+            self.lc.collect([str(self.w), str(w2)], github=False)
+        self.assertEqual(seen, [60, 20])                       # 둘째 레포의 지도 몫은 60초가 아니라 남은 20초다
+
+    def test_a_repo_after_the_total_budget_is_blank_with_a_reason(self):
+        w2, seen = self.clone("w2"), []
+        with self.slow_trees(150, seen):                       # 첫 레포가 전체 시간을 다 쓴다
+            got = self.lc.collect([str(self.w), str(w2)], github=False)
+        self.assertEqual(len(seen), 1)                         # 둘째 레포는 읽기를 시작하지 않는다
+        second = got["repos"][1]
+        self.assertEqual((second["roadmaps"], second["top"], second["sessions"]), ([], None, []))
+        self.assertEqual({(p["part"], p["ref"]) for p in got["problems"] if p["repo"] == str(w2)},
+                         {("roadmap", ""), ("sessions", "")})   # 로드맵도 세션도 읽지 못했다고 싣는다
+
+    def test_a_repo_after_the_total_budget_says_github_was_not_read(self):
+        w2, seen = self.clone("w2"), []
+        ok_gh = {"login": "me", "open_issues": 0, "prs": [], "prs_more": False, "by_branch": {}, "by_number": {},
+                 "issues": {}, "missing": [], "cut": 0}
+        with self.slow_trees(150, seen), mock.patch.object(self.lc.lg, "read", return_value=ok_gh):
+            got = self.lc.collect([str(self.w), str(w2)], github=True)
+        self.assertEqual(len(seen), 1)
+        second = got["repos"][1]
+        self.assertEqual((second["github_state"], second["github"]), ("failed", None))
+        mine = [p for p in got["problems"] if p["repo"] == str(w2)]
+        self.assertEqual({(p["part"], p["ref"]) for p in mine},
+                         {("roadmap", ""), ("sessions", ""), ("github", "")})   # GitHub 도 묻지 못했다고 싣는다
+        self.assertEqual(len({p["reason"] for p in mine}), 1, mine)            # 세 줄 모두 같은 「전체 시간」 사유다
+
+    def test_github_gets_only_what_is_left_of_the_total(self):
+        _got, left = self.collect(worktrees=130)              # 지도 몫에서 130초를 쓴다 — 전체에서 20초가 남는다
+        self.assertEqual(left["wanted"], 20)                  # GitHub 몫은 30초가 아니라 남은 20초다
+        self.assertEqual(left["read"], (20, 20))
+
+    def test_documents_get_only_what_is_left_of_the_total(self):
+        got, left = self.collect(worktrees=55, read=80)       # 지도 55초 · GitHub 80초 — 전체에서 15초가 남는다
+        self.assertEqual(got["repos"][0]["github_state"], "ok")
+        self.assertEqual(left["roadmap_entry"], 15)           # 문서 몫은 30초가 아니라 남은 15초다
+        self.assertEqual(self.paths(got), [rm(ALPHA), rm(BETA)])
+
+    def test_session_records_stop_at_the_total_budget(self):
+        rows = [{"pid": i, "session_id": "s-%d" % i, "cwd": str(self.w), "kind": None, "waiting_for": "input needed"}
+                for i in (1, 2)]
+
+        def slow_record(sid, *rest):
+            self.now += 150
+            return dict(dict.fromkeys(self.lc.ls.FIELDS), model="m-x"), []
+        with mock.patch.object(self.lc.ls, "list_sessions", return_value=rows), \
+                mock.patch.object(self.lc.ls, "read_record", slow_record):
+            got = self.lc.collect([str(self.w)], github=False)
+        sessions = got["repos"][0]["sessions"]
+        self.assertEqual([(s["pid"], s["model"], s["waiting_for"]) for s in sessions],
+                         [(1, "m-x", "input needed"), (2, None, "input needed")])   # 둘째는 목록의 칸만 실린다
+        self.assertEqual([p["ref"].split()[0] for p in got["problems"] if p["part"] == "session"], ["s-2"])
 
 
 if __name__ == "__main__":

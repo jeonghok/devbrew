@@ -1797,7 +1797,7 @@ PY
 # ── codex 산출물의 시점 판별 (prepare-recritic) ────────────────────────────
 # 산출물 경로는 문서의 순수 함수라 같은 문서의 라운드마다 같은 파일이고, 직전 라운드의 산출물과 이번
 # 라운드의 것은 내용으로 못 가른다. `prepare-recritic` 은 `begin-round` 가 기록한 라운드
-# 시작보다 먼저 쓰인 codex 파일을 부재로 읽는다. 그래서 픽스처는 러너가 4단계에서 쓰듯
+# 시작보다 먼저 쓰인 codex 파일을 부재로 읽는다. 그래서 픽스처는 4단계에서 쓰이듯
 # 라운드 시작 «뒤» 에 상태 디렉토리로 복사해 넘긴다 — 커밋된 픽스처의 mtime 은 체크아웃
 # 시각이라 언제나 라운드보다 앞선다.
 codex_now() {   # codex_now <state-dir> <fixture> → 방금 쓴 사본 경로 (없는 경로는 그대로)
@@ -1830,6 +1830,16 @@ case_codex_after_round_start_read() {   # 위 부재 단언의 양의 짝
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
   assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"], len(d["items"])')" "(False, None, 10)" \
     "시점 판별(양의 짝): 라운드 시작 뒤에 쓰인 codex 파일은 이번 라운드의 판정으로 읽힌다 (critic+codex 10건)"
+  rm -rf "$d"
+}
+case_codex_list_of_wrong_shape_is_absent() {
+  local d body want; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
+  for body in '' 'findings: {}' 'findings:' 'findings: 5' 'finding: [{summary: x}]' 'findings: []'; do
+    printf 'meta: {codex_failed: false}\n%s\n' "$body" > "$d/codex.yaml"
+    py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
+    want="(True, 'findings_not_a_list')"; [ "$body" != 'findings: []' ] || want="(False, None)"
+    assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"]')" "$want" "codex 목록의 꼴: 「${body}」"
+  done
   rm -rf "$d"
 }
 case_codex_round_start_unrecorded_absent() {
@@ -2710,7 +2720,7 @@ case_E5_revert_caught_up_by_its_round_snapshot() {
 }
 # ── critic 시점 판별 불가의 이름 ─────────────────────────────────────────────
 # 표식이 없거나 정수가 아니면 critic 을 죽이지 않지만, 시점을 판별하지 못했다는 사실에 codex 경로와 독립으로
-# 이름을 남긴다 — codex 파일을 넘기지 않는 라운드(kill switch · residue_unclearable)에서도. 공시이지 차단이 아니다.
+# 이름을 남긴다 — codex 파일을 넘기지 않는 라운드(kill switch · out_not_cleared)에서도. 공시이지 차단이 아니다.
 case_critic_freshness_unknown_disclosed() {
   local d rc mode want
   for mode in unrecorded garble; do
@@ -4496,6 +4506,67 @@ case_AC38_human_decision_via_engine() {
   assert_eq "$(rk_changed "$d" 2)" "([], [('#결정-기록', 'append-only')])" "결정 줄 명령: 다음 라운드 얼림 diff 에서 엔진 줄 덧붙이기로 지나간다"
   assert_eq "$(fin_frozen "$d")" "[]" "결정 줄 명령: 다음 라운드에 그 결정이 「허가 없이 바뀜」 질문으로 돌아오지 않는다"
   rm -rf "$d"
+}
+fence_doc() {   # fence_doc <이름> — 코드 블록이 든 시험용 문서를 stdout 에
+  case "$1" in
+    comment) printf '# D\n\n## 결정 기록\n\n- 앞 줄\n\n```bash\n# 주석\necho x\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    nested) printf '# D\n\n## 결정 기록\n\n````md\n```bash\n# 예시 제목\n```\n## 예시 절\n````\n\n## 뒤 절\n\n뒤\n' ;;
+    closed-only) printf '# D\n\n```md\n## 결정 기록\n\n- 예시\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    unclosed) printf '# D\n\n```bash\necho x\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
+    unclosed-in) printf '# D\n\n## 결정 기록\n\n```bash\necho x\n\n## 뒤 절\n\n뒤\n' ;;
+    list-item) printf '# D\n\n- ```bash\n  # 주석\n  ```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-wide) printf '# D\n\n10. ```bash\n    # 주석\n    ```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-prose) printf '# D\n\n- ``` 로 여는 줄을 말하는 글\n- 다음 항목\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-next) printf '# D\n\n1. 안내\n\n    ```md\n    ## 결정 기록\n    ```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-ends) printf '# D\n\n- 안내\n  ```bash\n  x\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-nested) printf '# D\n\n- 안내\n  - ```bash\n    x\n    ```\n  ```bash\n  x\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    tab-close) printf '# D\n\n## 결정 기록\n\n```\n\t```\n# 주석\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    nbsp-close) printf '# D\n\n## 결정 기록\n\n```\n```\302\240\n# 주석\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    tab-open) printf '# D\n\n\t```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    lang-line) printf '# D\n\n## 결정 기록\n\n```md\n```bash\n# 예시 제목\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    inline) printf '# D\n\n```한 줄 코드```\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
+  esac
+}
+case_fence_log_decision() {   # 엔진이 쓰는 결정 줄의 자리 — 코드 블록 안의 # 줄은 제목이 아니다(AC1)
+  local src d k got
+  src="$(mktemp "${TMPDIR:-/tmp}/fence-doc.XXXXXX")" || { no "코드 블록: 시험용 문서를 만들지 못했다"; return; }
+  for k in comment nested lang-line tab-close nbsp-close closed-only list-next unclosed unclosed-in inline list-item list-wide list-prose list-ends list-nested tab-open; do
+    fence_doc "$k" > "$src"
+    d="$(mk_doc_state "$src" "$PROF_SD/design-doc.md")" || { no "코드 블록(${k}): init 실패"; continue; }
+    log_dec "$d" '첫 줄' '말' >/dev/null || no "코드 블록(${k}): 결정 줄 쓰기 실패"
+    case "$k" in
+      comment|nested|lang-line|tab-close|nbsp-close)
+        # 마지막 백틱 줄 < 넣은 줄 < 뒤 절
+        got="$(LC_ALL=C awk '/^`{3,}/ { f = NR } $0 == "- 첫 줄 — 「말」" { d = NR } $0 == "## 뒤 절" { n = NR } END { print (f && f < d && d < n) ? "ok" : f " " d " " n }' "$d/doc.md")"
+        assert_eq "$got" "ok" "코드 블록(${k}): 결정 줄이 블록 뒤 · 다음 절 앞에 들어간다" ;;
+      closed-only)
+        assert_eq "$(grep -cxF '## 결정 기록' "$d/doc.md") $(tail -3 "$d/doc.md" | tr '\n' '|')" "2 ## 결정 기록||- 첫 줄 — 「말」|" \
+          "코드 블록(${k}): 제목이 닫힌 블록 안에만 있으면 문서 끝에 새로 만든다" ;;
+      list-next)
+        assert_eq "$(tail -3 "$d/doc.md" | tr '\n' '|')" "## 결정 기록||- 첫 줄 — 「말」|" \
+          "코드 블록(${k}): 제목이 목록 항목 안의 블록에만 있으면 문서 끝에 새로 만든다" ;;
+      *)
+        log_dec "$d" '둘째 줄' '말' >/dev/null || no "코드 블록(${k}): 둘째 결정 줄 쓰기 실패"
+        got="$(LC_ALL=C awk '$0 == "## 결정 기록" { h++ } $0 == "- 첫 줄 — 「말」" { a = NR } $0 == "- 둘째 줄 — 「말」" { b = NR } $0 == "## 뒤 절" { n = NR } END { print (h == 1 && a && a < b && b < n) ? "ok" : h " " a " " b " " n }' "$d/doc.md")"
+        assert_eq "$got" "ok" "코드 블록(${k}): 제목은 하나고 두 줄이 차례대로 뒤 절 앞에 있다" ;;
+    esac
+    rm -rf "$d"
+  done
+  rm -f "$src"
+}
+case_anchor_fence_kinds() {   # 절 목록 — 네 백틱 안의 세 백틱 · 한 줄에서 여닫는 백틱 · 물결 블록(AC1)
+  local f k; f="$(mktemp "${TMPDIR:-/tmp}/fence-doc.XXXXXX")" || { no "절 목록: 시험용 문서를 만들지 못했다"; return; }
+  for k in nested inline lang-line tab-close nbsp-close; do
+    fence_doc "$k" > "$f"
+    assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#결정-기록,#뒤-절" "절 목록: 코드 블록(${k}) 안의 # 줄은 절이 아니다"
+  done
+  for k in list-item list-wide list-prose list-ends list-nested tab-open; do
+    fence_doc "$k" > "$f"
+    assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#결정-기록,#예,#뒤-절" "절 목록: 목록 · 들여쓴 줄의 백틱(${k})이 뒤 제목을 삼키지 않는다"
+  done
+  printf '~~~\n# a\n```\n# b\n~~~\n# 진짜\n' > "$f"
+  assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#__preamble__,#진짜" "절 목록: 물결 블록은 백틱 줄로 닫히지 않는다"
+  rm -f "$f"
 }
 case_AC38_human_decision_by_hand_still_frozen() {
   # 양성 짝 — 울타리는 그대로다: 명령 없이 손으로 덧붙인 같은 줄은 다음 라운드에 frozen_change 결정이다.

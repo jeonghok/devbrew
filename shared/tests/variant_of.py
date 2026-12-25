@@ -28,11 +28,6 @@ frontmatter 를 어떻게 읽는가 — 보장하는 것 셋과 보장하지 않
   보장하지 않는 것 — 런타임(Claude Code)이 frontmatter 를 읽는 파서 · YAML 판본을 모형화하지 않는다(대조
   기준은 PyYAML = YAML 1.1 하나다). 값의 의미(도구 이름이 실재하는가 등)와 본문의 의미는 판정하지 않는다.
 
-규칙의 뜻은 형제 러너(`shared/docreview/scripts/run_docreview_codex_reviewer.sh` 의 `_parse_frontmatter`
-— 「값은 한 줄에서 끝난다」 · LF 밖 줄바꿈 거절)와 같다. 코드는 나눠 쓰지 않는다: 그쪽은 셸 스크립트 안의
-인라인 빌더라 import 할 모듈이 없고, 받는 모양도 다르다(프로필의 flow 목록 · 큰따옴표 값 ↔ agent 의
-블록 시퀀스 · 접힘 블록).
-
 범위 — 마커는 agent 정의에만 쓴다. 변형은 `shared/<x>/agents/*.md`(정본) 또는
 `plugins/<x>/agents/*.md`(그 배포 사본)이고, 대상은 `shared/<x>/agents/*.md` 정본이다.
 

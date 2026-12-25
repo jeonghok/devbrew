@@ -12,8 +12,18 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
 명령줄(모두 `--root <레포>` 선택. `--session` 을 빼면 이 세션의 번호를 환경에서 읽고, 얻지 못하면 쓰지 않고 rc 3):
   roadmaps                                             끝나지 않은 로드맵 찾기(frontmatter `type: roadmap`)
   claim | takeover | release --roadmap R [--session S]    세션 표지
-  add  --roadmap R [--session S] --section 절 --cells "칸 · 칸 …"
+  add  --roadmap R [--session S] --section 절 --cells "칸 · 칸 …" [--tmp 절대경로]
+                                                       「살아 있는 agent」 절이면 담당자의 워크트리를 찾아 worktree 칸 · `## 자원` ·
+                                                       주인 기록에도 적는다. --tmp 는 그 담당자의 임시 폴더다(이 절에만). 줄을 적은 뒤의
+                                                       실패는 표준 오류 한 줄이고 0 이다
   drop --roadmap R [--session S] --section 절 --where 칸=값
+  cleanup --roadmap R [--session S] --path 경로 [--unlock]   워크트리나 일회용 하나를 지우고 자원 줄을 뺀다
+  cleanup --roadmap R [--session S] --epic E           그 에픽 몫 일회용을 지운다. 살아 있는 agent 의 임시 폴더는 남긴다
+  cleanup --roadmap R [--session S] --agent 이름 [--abandon]
+                                                       최종 보고를 받은 담당자의 워크트리 · 짝 임시 폴더 · 주인 기록 · 자원 줄 · agent
+                                                       줄을 한 번에 거둔다. --abandon 은 멈춘 담당자를 이어 부르지 않을 때 준다 — 남김
+                                                       표시 파일 하나만 넘어간다. 0 거둠 · 1 남김(까닭 줄 — 지운 것이 없다) ·
+                                                       2 사용법 · 3 지우다 실패 · 5 표지 없음
   pr-refresh --roadmap R [--session S] [--epic E] [--reset]   PR 캐시를 head 이름의 PR 전부로 채운다(적은 번호는 따로 받는다)
   pr-record  --roadmap R [--session S] --epic E --pr <PR> [--drop]   대조한 에픽 PR 번호 줄과 PR 캐시 줄을 쓴다(--drop 은 지운다)
   (Task 5~7 이 자원 · 기록 절 · 감사 명령을 더한다)
@@ -26,6 +36,9 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   handoff-confirm --spec <받는 쪽 설계문서> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
                                                        둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함(옛 형식에만 쓴다)
   finish-check --roadmap R                             0 남은 넘김 없음 · 1 남은 넘김이 있다 · 3 읽지 못함
+  resource-dir --roadmap R [--session S] --kind tmp|relay|report --name 이름 [--epic E] [--purpose 용도]
+                                                       자원 폴더를 만들고 경로 한 줄을 낸다. tmp 는 부를 때마다 새 폴더이고 `## 자원` 에
+                                                       스스로 적는다 — 적지 못해도 폴더는 만들고 0 (까닭은 표준 오류)
   suite-lock --roadmap R                               공유 스위트 잠금 경로 · 주인 · 잡은 시각
   progress   --roadmap R                               실행 원장마다 마지막 고친 시각 · 마지막 줄
 
@@ -44,6 +57,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -59,12 +73,18 @@ import branch_tip  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
+import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
+from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
+                     is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
+                     uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
+import resume_notice  # noqa: E402
 import session_record  # noqa: E402
 import suite_lock  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
+import workspace  # noqa: E402
 from roadmap_model import (ANSWER_PREFIX, APPROVAL_PREFIX, DEFAULT_REF, IMPL_PREFIX, RECEIVER_DROP,  # noqa: E402
                            RECEIVER_NEW, RECORD_HEADING, RULINGS_HEADING, FormatError, approval_date, blob_reader,
                            field_list, find_roadmaps, frontmatter, parse_roadmap, role_folder_entries,
@@ -75,12 +95,6 @@ DONE = ("머지됨", "끝남")
 GIT = shutil.which("git") or "git"
 if os.path.isabs(GIT):  # 이 스크립트가 찾은 git 을 해결자의 git 호출도 쓰게 한다
     repo_defaults.git_bin_dir = os.path.dirname(GIT)
-
-
-class Fail(Exception):
-    def __init__(self, rc: int, msg: str):
-        super().__init__(msg)
-        self.rc = rc
 
 
 def session_or_fail(given: Optional[str]) -> str:
@@ -128,32 +142,59 @@ def mdir_for_write(root, roadmap: str) -> Path:
     return path.parent
 
 
-def load(root, roadmap: str, skip: tuple = ()) -> dict:
+def _load_at(path: Path, roadmap: str, skip: tuple) -> dict:
     try:
-        return cs.load(mpath(root, roadmap), roadmap, skip)
+        return cs.load(path, roadmap, skip)
     except cs.OldPrRows as exc:
         raise Fail(3, str(exc))
     except cs.MachineError as exc:
         raise Fail(3, "기계 상태를 읽지 못했다 — 덮어쓰지 않는다: %s" % exc)
 
 
-def need_holder(root, roadmap: str, session: str) -> None:
-    owner = cs.holder(mpath(root, roadmap).parent)
+def load(root, roadmap: str, skip: tuple = ()) -> dict:
+    return _load_at(mpath(root, roadmap), roadmap, skip)
+
+
+def _need_holder_at(path: Path, session: str) -> None:
+    owner = cs.holder(path.parent)
     if owner != session:
         raise Fail(5, "읽기 전용 — 표지를 쥔 세션: %s" % (owner or "없음(먼저 claim)"))
 
 
+def need_holder(root, roadmap: str, session: str) -> None:
+    _need_holder_at(mpath(root, roadmap), session)
+
+
+class LedgerBusy(Fail):
+    """남이 쥔 잠금을 기다리다 그만뒀다. why 는 까닭만이다 — 글(str)에는 다시 부르라는 말이 붙는데, 다시 부르면 안 되는 명령도 있다."""
+
+    def __init__(self):
+        self.why = ("다른 명령이 기계 상태를 쓰는 중이라 %g초를 기다리고 그만뒀다 — 이 줄은 쓰지 않았다"
+                    % ledger_lock.WAIT_SECONDS)
+        super().__init__(3, self.why + ". 다시 부른다")
+
+
 def update(root, roadmap: str, session: str, change, skip: tuple = ()) -> dict:
-    """표지를 쥔 세션만 쓴다. 깨진 기계 상태는 읽기에서 멈춘다(빈 상태로 덮어쓰지 않는다)."""
+    """표지를 쥔 세션만 쓴다. 깨진 기계 상태는 읽기에서 멈춘다(빈 상태로 덮어쓰지 않는다).
+
+    표지 확인 · 읽기 · change · 쓰기는 기계 상태 폴더의 잠금(`ledger_lock`) 안이다 — 겹쳐 부른 명령이 서로의 줄을 지우지
+    않는다. change 는 받은 값만 고친다 — 그 안에서 update 를 다시 부르거나 git · 네트워크를 부르지 않는다.
+    `cs.save` 를 직접 부르는 자리(`conductor_branch.py` · `leader_seat.py`)는 같은 폴더를 `cs.locked` 로 잠근다 — 서로 막고, 겹쳐
+    잡으면 자기를 기다린다."""
     path = mpath(root, roadmap)
-    need_holder(root, roadmap, session)
-    old_settings = cs.has_old_repo_settings(path)   # 다시 쓰면 옛 절이 사라진다 — 조용히 버리지 않는다
-    data = load(root, roadmap, skip)
-    change(data)
+    _need_holder_at(path, session)   # 쥐지 않은 쪽은 잠금을 기다리지 않는다
     try:
-        cs.save(path, roadmap, data, session)
-    except cs.MachineError as exc:
-        raise Fail(3, "기계 상태를 쓰지 못했다: %s" % exc)
+        with ledger_lock.held(path.parent):
+            _need_holder_at(path, session)   # 기다리는 사이에 표지가 넘어갔을 수 있다
+            old_settings = cs.has_old_repo_settings(path)   # 다시 쓰면 옛 절이 사라진다 — 조용히 버리지 않는다
+            data = _load_at(path, roadmap, skip)
+            change(data)
+            try:
+                cs.save(path, roadmap, data, session)
+            except cs.MachineError as exc:
+                raise Fail(3, "기계 상태를 쓰지 못했다: %s" % exc)
+    except ledger_lock.Busy:
+        raise LedgerBusy()
     if old_settings:
         print("[spec-distill] " + cs.OLD_REPO_SETTINGS_DROPPED)
     return data
@@ -169,126 +210,10 @@ def split_cells(section: str, text: str) -> dict:
     return dict(zip(cols, cells))
 
 
-def worktrees(root) -> list:
-    rc, out, err = git(root, "worktree", "list", "--porcelain")
-    if rc:
-        raise Fail(3, "worktree 목록을 읽지 못했다: %s" % err)
-    items, cur = [], None
-    for line in out.splitlines() + [""]:
-        if line.startswith("worktree "):
-            cur = {"path": str(Path(line[len("worktree "):]).resolve()), "branch": "detached", "head": "", "locked": None}
-        elif cur is not None and (line == "locked" or line.startswith("locked ")):
-            cur["locked"] = line[len("locked "):]
-        elif cur is not None and line.startswith("branch "):
-            cur["branch"] = line[len("branch "):].split("refs/heads/", 1)[-1]
-        elif cur is not None and line.startswith("HEAD "):
-            cur["head"] = line[len("HEAD "):]
-        elif not line and cur is not None:
-            items.append(cur)
-            cur = None
-    return items
-
-
-_AGENT_LOCK = re.compile(r"claude agent \S+ \(pid (\d{1,10}) start .+\)", re.ASCII)
-
-
-def agent_lock_owner(reason: str) -> Optional[int]:
-    """Claude agent 가 건 잠금 사유(`claude agent <이름> (pid <N> start <시각>)`)면 N, 아니면 None. 시각은 쓰지 않는다."""
-    m = _AGENT_LOCK.fullmatch(reason)
-    return int(m.group(1)) if m else None
-
-
-def pid_alive(pid: int) -> bool:
-    """프로세스가 살아 있나 — 없으면 False, 권한이 없어도 있는 것이니 True, 그 밖의 오류는 예외(호출자가 모름으로 읽는다)."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bool = False,
-               own: bool = True) -> Tuple[bool, str]:
-    """잠금을 풀어도 되나. Claude agent 잠금이 아니면 어떤 경우에도 풀지 않는다. 주인이 죽었으면 푼다. 살아 있으면
-    explicit(리더가 agent 가 돌아온 것을 알고 --unlock 을 준 것)일 때만 푼다. alive 가 예외를 내면 풀지 않는다.
-    own 이 False(중첩 worktree 의 잠금 — --unlock 이 닿지 않는다)면 사유에 --unlock 을 권하지 않는다."""
-    if reason is None:
-        return True, "잠기지 않음"
-    pid = agent_lock_owner(reason)
-    if pid is None:
-        return False, "Claude agent 잠금이 아니다 — 풀지 않는다: %s" % reason
-    try:
-        up = alive(pid)
-    except Exception as exc:
-        return False, "pid %d 가 있는지 확인하지 못했다(%s: %s) — 풀지 않는다" % (pid, type(exc).__name__, exc)
-    if not up:
-        return True, "pid %d 인 프로세스가 없다" % pid
-    if explicit:
-        return True, "pid %d 인 프로세스가 있으나 --unlock 을 받았다" % pid
-    if not own:
-        return False, "pid %d 인 프로세스가 있다(잠근 프로세스인지는 확인하지 못했다)" % pid
-    return False, ("pid %d 인 프로세스가 있다(잠근 프로세스인지는 확인하지 못했다) — agent 가 돌아온 것을 알면 "
-                   "--unlock 으로 푼다" % pid)
-
-
-def dirty_lines(path: Path, planned: frozenset = frozenset()) -> list:
-    """지우기 전에 보일 것 — 수정 · 추적 안 된 파일, git 밖 실행 기록 폴더(SDD 원장 등), 어느 ref 에도 닿지 않는 detached
-    HEAD 의 올리지 않은 커밋. planned 는 이 지움에서 함께 지울 worktree 의 경로 — 그 HEAD 는 커밋을 지켜 주지 않는다."""
-    rc, out, _e = git(path, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all")
-    if rc:
-        raise Fail(2, "git status 가 실패해 확인하지 못했다(%s): %s" % (path, _e.strip()))
-    lines = ["바뀐 파일: %s" % l[3:] for l in out.splitlines() if l.strip()]
-    work = path / repo_defaults.SDD_WORKSPACE
-    if work.is_dir() and any(work.iterdir()):
-        lines.append("실행 방식 작업 폴더(git 밖 기록 — 남길 것은 설계문서 절로 옮긴다): %s" % work)
-    lines.extend(unreachable_head_lines(path, planned))
-    return lines
-
-
-def unreachable_head_lines(path: Path, planned: frozenset = frozenset()) -> list:
-    """HEAD 가 detached 이고 그 커밋이 어느 ref 에도 다른 worktree 의 HEAD 에도 닿지 않으면 한 줄 — 지우면 잃는다.
-    planned(함께 지울 worktree)의 HEAD 는 커밋을 지켜 주는 뿌리로 치지 않는다.
-    git 이 하나라도 실패하면 확인하지 못한 것이므로 「깨끗하다」로 두지 않고 Fail(2) 로 멈춘다."""
-    def need(*args, stdin=None):
-        p = subprocess.run([GIT, *args], cwd=str(path), capture_output=True, encoding="utf-8",
-                           errors="replace", input=stdin)
-        if p.returncode:
-            raise Fail(2, "git %s 가 실패해 확인하지 못했다: %s" % (args[0], p.stderr.strip()))
-        return p.stdout
-    p = subprocess.run([GIT, "symbolic-ref", "-q", "HEAD"], cwd=str(path), capture_output=True,
-                       encoding="utf-8", errors="replace")
-    if p.returncode == 0:
-        return []                                # 브랜치에 서 있다
-    if p.returncode != 1:
-        raise Fail(2, "git symbolic-ref 가 실패해 확인하지 못했다: %s" % p.stderr.strip())
-    head = need("rev-parse", "HEAD").strip()
-    roots = []
-    fmt = "%(objecttype) %(objectname) %(*objecttype) %(*objectname)"
-    for l in need("for-each-ref", "--format=" + fmt).splitlines():
-        f = l.split()
-        if f and f[0] == "commit":
-            roots.append(f[1])
-        elif f and f[0] == "tag" and len(f) >= 4 and f[2] == "commit":
-            roots.append(f[3])                   # 커밋이 아닌 것(블롭 · 트리를 가리키는 태그)은 닿을 커밋이 없다
-    me = path.resolve()
-    cur = None
-    for l in need("worktree", "list", "--porcelain").splitlines():
-        if l.startswith("worktree "):
-            cur = Path(l[9:]).resolve()
-        elif l.startswith("HEAD ") and cur != me and cur not in planned and l[5:].strip("0"):
-            roots.append(l[5:])
-    left = need("rev-list", "-n1", head, "--stdin", stdin="--not\n" + "".join(r + "\n" for r in roots))
-    if not left.strip():
-        return []
-    short = need("rev-parse", "--short", head).strip()
-    return ["올리지 않은 커밋: %s — 어느 브랜치에도 없다" % short]
-
-
 REVIEW_PACK_DIR = "review"
 FILES_DIR = "files"                      # 기계 상태 자원 폴더 — <기계 상태 폴더>/files/<종류>/<이름>
 FILE_KINDS = ("tmp", "relay", "report")  # agent 몫 임시 폴더 · 옮김 기록 · 하위 보고
+TMP_DRAWS = 5                            # 새 임시 폴더 이름이 이미 있을 때 다시 뽑는 횟수까지
 def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
     """리더가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
     항목 — `resource-dir` 이 만든 것) — 그 밖은 None. follow=False 면 마지막 이름의 링크를 따라가지 않고 링크 자리로 판정한다."""
@@ -973,7 +898,142 @@ def add_resource(root, roadmap: str, session: str, cells: str) -> None:
     update(root, roadmap, session, lambda d: d[RESOURCES].append(row))
 
 
+AGENTS = "살아 있는 agent"
+
+
+def _numbered_spot(scan, name: str) -> Optional[str]:
+    """이름이 하니스의 agent 번호일 때 그 워크트리가 있을 자리 — 메인 체크아웃의 `agent-<번호>`. 다른 폴더를 가리키는 이름이면 None."""
+    folder = name if name.startswith("agent-") else "agent-" + name
+    return None if "/" in folder else os.path.join(scan.main, repo_defaults.WORKTREE_HOME, folder)
+
+
+def _spots(scan, name: str, cells: list) -> List[str]:
+    """담당자의 워크트리가 있을 만한 자리 — 번호의 자리, worktree 칸들의 절대경로. 겹친 것은 뺀다."""
+    numbered = _numbered_spot(scan, name)
+    return list(dict.fromkeys(([numbered] if numbered else []) + [c for c in cells if os.path.isabs(c)]))
+
+
+def agent_worktree(root, name: str, cell: str) -> Optional[Path]:
+    """담당자가 일하는 등록된 워크트리 — git 이 등록한 표기 그대로다. 없으면 None, 확인하지 못하면 예외.
+
+    이름이 하니스의 agent 번호면 메인 체크아웃의 `agent-<번호>` 를 먼저 보고, 없으면 worktree 칸의 절대경로를 본다. 메인 체크아웃 ·
+    워크트리가 아닌 폴더 · 다른 서버의 자리(`<서버>:<경로>`)는 어느 쪽으로도 나오지 않는다."""
+    return _agent_worktree(Scan(root), name, cell)
+
+
+def _agent_worktree(scan, name: str, cell: str) -> Optional[Path]:
+    numbered = _numbered_spot(scan, name)
+    spots = [] if numbered is None or os.path.islink(numbered) else [numbered]   # 링크는 번호가 아니다
+    for spot in spots + ([cell] if os.path.isabs(cell) else []):
+        w = owner_record.registered(scan, spot)
+        if w is not None:
+            return Path(w["listed"])
+    return None
+
+
+def record_worktree(root, roadmap: str, session: str, row: dict, path: Path, tmp: Optional[str],
+                    pid: Optional[str] = None) -> None:
+    """담당자 줄 row 의 워크트리 path(`agent_worktree` 가 낸 것)를 worktree 칸 · 자원 줄 · 주인 기록에 적는다. pid 는
+    `owner_record.assign` 과 같다. 어떤 실패도 표준 오류 한 줄이고, 장부에 적지 못해도 주인 기록은 적는다.
+
+    폴더를 남기는 일이 쓴 임시 폴더는 그 자원 줄의 용도에 그 일을 앞에 붙여 둔다 — 주인 기록은 마지막 일만 안다."""
+    where, used, noted, seen = str(path), [], False, {}
+
+    def change(data):
+        used[:] = [r["용도"] for r in _tmp_rows(data, tmp) if _names_a_keeper(r["용도"])] if tmp else []
+        seen.update({section: [dict(r) for r in data[section]] for section in (RESOURCES, AGENTS)})
+        for r in data[AGENTS]:
+            if r == row:
+                r["worktree"] = where
+        if not any(owner_record.same_folder(r["경로"], where) for r in data[RESOURCES]):
+            data[RESOURCES].append({"종류": "worktree", "경로": where, "에픽": row["에픽"], "용도": row["일"], "만든 때": now()})
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            update(root, roadmap, session, change)
+        noted = True
+    except Exception as exc:
+        print("[spec-distill] 담당자의 워크트리를 장부에 적지 못했다 — %s: %s" % (_why(exc), where), file=sys.stderr)
+
+    def unmark(spot, owner):   # 장부를 읽지 못했으면 표시인지 확실하지 않다
+        return _unmarked(seen, [r for r in seen[AGENTS] if _same_worker(r["이름"], row["이름"])], spot, owner) if noted else owner
+    kept = owner_record.assign(
+        root, path, roadmap, row["에픽"], row["일"], pid, tmp, row["이름"], next(iter(used), None), unmark)
+    if noted:
+        _note_tmp_use(root, roadmap, session, kept)
+
+
+def _tmp_rows(data: dict, folder: str) -> list:
+    """임시 폴더 folder 의 자원 줄들."""
+    return [r for r in data[RESOURCES] if r["종류"] == "tmp" and owner_record.same_spot(r["경로"], folder)]
+
+
+def _note_tmp_use(root, roadmap: str, session: str, used: list) -> None:
+    """(임시 폴더, 그것을 쓴 일)들 가운데 폴더를 남기는 일을 그 자원 줄의 용도 앞에 붙인다. 실패는 표준 오류 한 줄이다."""
+    used = [(folder, work) for folder, work in used if _names_a_keeper(work)]
+
+    def note(data):
+        for folder, work in used:
+            for r in _tmp_rows(data, folder):
+                if not _names_a_keeper(r["용도"]):
+                    r["용도"] = owner_record.with_text(work, r["용도"])
+    if used:
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                update(root, roadmap, session, note)
+        except Exception as exc:
+            print("[spec-distill] 임시 폴더를 쓴 일을 자원 줄에 적지 못했다 — %s: %s"
+                  % (_why(exc), ", ".join(folder for folder, _work in used)), file=sys.stderr)
+
+
+def _names_a_keeper(use: Optional[str]) -> bool:
+    """자원 줄의 용도가 임시 폴더를 남기는 일을 대나. 빈 용도는 아무것도 말하지 않는다."""
+    return bool(owner_record.work_text(use)) and owner_record.keeps_tmp(use)
+
+
+def _names_a_place(cell: str) -> bool:
+    """worktree 칸이 스스로 자리를 대나 — 절대경로 · 상대경로 · `~…` · `<서버>:<경로>`. `agent 격리 worktree` 같은 글은 아니다."""
+    return "/" in cell or cell.startswith("~") or re.match(r"[^\s:/]+:\S", cell) is not None
+
+
+def _record_agent_seat(root, a, row: dict, replaced: list) -> None:
+    """방금 적은 담당자 줄의 워크트리를 찾아 적는다. 등록은 이미 끝났다 — 어떤 실패도 그것을 되돌리거나 막지 않는다.
+
+    이름과 칸으로 찾지 못했고 칸이 자리를 대지 않거나 앞 자리의 안을 대면, 그 줄이 바꾼 줄들(replaced)의 칸으로 찾는다 — 이어
+    부른 담당자의 끝난 번호가 기록에 남지 않게 한다. 칸이 다른 자리를 대면 옮긴 것이라 떠난 자리에는 아무것도 적지 않는다."""
+    lost = path = None
+    try:
+        path = agent_worktree(root, row["이름"], row["worktree"])
+        if path is None:
+            before = [r["worktree"] for r in reversed(replaced) if os.path.isabs(r["worktree"])]
+            elsewhere = _names_a_place(row["worktree"])
+            if elsewhere and before:   # 앞 자리의 안이면 떠난 것이 아니다 — 같은 칸으로 다시 등록한 것과 같다
+                scan = Scan(root)
+                before = [c for c in before if owner_record.lies_in(scan, row["worktree"], c)]
+            path = next(filter(None, (agent_worktree(root, row["이름"], c) for c in before)), None)
+            if path is not None and not elsewhere:
+                print("[spec-distill] 받은 칸에 자리가 없어 같은 등록의 앞 줄에 적힌 워크트리로 적는다: %s" % path, file=sys.stderr)
+            elif path is None and not elsewhere:   # 워크트리였다는 증거는 등록할 때 함께 적은 자원 줄이다
+                known = {r["경로"] for r in load(root, a.roadmap)[RESOURCES] if r["종류"] == "worktree"} if before else ()
+                lost = next((c for c in before if c in known), None)
+        if path is not None:
+            record_worktree(root, a.roadmap, a.session, row, path, a.tmp)
+        elif lost is not None:
+            print("[spec-distill] 담당자의 워크트리를 찾지 못해 주인 기록을 새로 고치지 않았다 — 앞서 적힌 자리: %s%s"
+                  % (lost, " · 받은 임시 폴더도 적지 않았다: %s" % a.tmp if a.tmp else ""), file=sys.stderr)
+        elif a.tmp:
+            print("[spec-distill] 담당자의 워크트리를 찾지 못해 임시 폴더의 짝을 적지 않았다: %s" % a.tmp, file=sys.stderr)
+    except Exception as exc:
+        print("[spec-distill] 담당자의 워크트리를 적지 못했다 — %s" % _why(exc), file=sys.stderr)
+    if path is None and a.tmp:   # 주인 기록에 짝으로 적지 못했어도 그가 쓴 폴더다
+        _note_tmp_use(root, a.roadmap, a.session, [(a.tmp, row["일"])])
+
+
 def c_add(root, a) -> int:
+    if a.tmp is not None:
+        if a.section != AGENTS:
+            raise Fail(2, "--tmp 는 %s 절에만 준다" % AGENTS)
+        if not os.path.isabs(a.tmp):
+            raise Fail(2, "--tmp 는 절대경로다: %r" % a.tmp)
     a.session = session_or_fail(a.session)
     if a.section == RESOURCES:
         add_resource(root, a.roadmap, a.session, a.cells)
@@ -986,7 +1046,7 @@ def c_add(root, a) -> int:
                       "레포 설정 파일(%s)에 올리자고 알린다" % repo_defaults.SETTINGS_FILE)
     if a.section in cs.RETIRED_SECTIONS:
         raise Fail(2, "%s 절은 옛 절이라 쓰지 않는다(읽을 때 버린다)" % a.section)
-    told = ()
+    told, replaced = (), []
     if a.section == PENDING:
         _CB, LS = _seat()
         if LS.pending_on_branch(root, a.roadmap):   # M14 — 상태 브랜치 자리
@@ -1005,11 +1065,32 @@ def c_add(root, a) -> int:
             _refuse_answer(row["글"])
 
     def change(d):
+        if a.section == AGENTS:   # 같은 등록(이름 · 에픽 · 일)을 다시 부른 것이면 줄을 새것으로 바꾼다
+            replaced[:] = [r for r in d[AGENTS] if all(r[c] == row[c] for c in ("이름", "에픽", "일"))]
+            d[AGENTS] = [r for r in d[AGENTS] if r not in replaced]
         d[a.section].append(row)
     update(root, a.roadmap, a.session, change)
     print("적었다 — %s: %s" % (a.section, a.cells))
     _tell(told)
+    if a.section == AGENTS:
+        _record_agent_seat(root, a, row, replaced)
+        _notice(lambda: resume_notice.sent_line(row, load(root, a.roadmap)[AGENTS]))
     return 0
+
+
+def _notice(build: Callable[[], Optional[str]]) -> None:
+    """끊기 좋은 자리의 안내 한 줄을 표준 오류로 낸다. 할 일은 이미 끝났다 — 안내를 짓지 못하면 까닭만 알리고, 표준 오류에 쓸 수
+    없으면 내지 않는다."""
+    try:
+        line = build()
+    except Exception as exc:  # noqa: BLE001
+        line = "[spec-distill] 이을 지시서 안내를 짓지 못했다 — %s" % _why(exc)
+    if not line or sys.stderr is None:   # None 에 쓰면 `print` 가 표준 출력으로 낸다
+        return
+    try:
+        print(line, file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")   # 남은 글을 끝날 때 다시 쓰다 종료 코드가 120 이 되지 않게
 
 
 def c_drop(root, a) -> int:
@@ -1050,11 +1131,6 @@ def c_resources(root, a) -> int:
     return 0
 
 
-def _is_nested_folder_line(rp: Path, line: str, inner: set) -> bool:
-    """계획에 든 worktree(rp) 의 「바뀐 파일」 줄이 등록된 중첩 worktree 폴더 자체(정확히 그 경로)인가."""
-    return line.startswith("바뀐 파일: ") and str((rp / line[len("바뀐 파일: "):].rstrip("/")).resolve()) in inner
-
-
 def _plan_and_held(root, path: Path, unlock: bool):
     """path(사용자 worktree)와 그 아래 중첩 worktree 를 지울 계획(안쪽부터)과 남은 것 줄을 낸다 — 아무것도 지우지 않는다.
     cleanup 과 cleanup-check 가 같은 확인을 쓴다. unlock 은 대상 worktree 자신의 잠금과, 같은 주인 pid 의 중첩 agent 잠금에 듣는다."""
@@ -1072,9 +1148,11 @@ def _plan_and_held(root, path: Path, unlock: bool):
         wp = Path(w["path"])
         require_user_worktree(root, wp)
         for l in dirty_lines(wp, planned):
-            if _is_nested_folder_line(wp, l, inner):
+            if is_nested_folder_line(wp, l, inner):
                 continue                          # 중첩 worktree 폴더 자체 — 따로 살핀다
             held.append("%s: %s" % (wp, l) if wp != rp else l)
+        if AGENT_FOLDER.fullmatch(wp.name):   # git 이 무시하는 것이라 위의 확인에 보이지 않을 수 있다
+            held.extend("%s: %s" % (wp, l) if wp != rp else l for l in uncollected_lines(wp))
         same = wp == rp or (outer_owner is not None and w["locked"] is not None
                             and agent_lock_owner(w["locked"]) == outer_owner)   # 바깥과 같은 주인의 중첩 agent 잠금
         ok, why = may_unlock(w["locked"], pid_alive, unlock and same, own=same)
@@ -1212,15 +1290,56 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
 
 
 def _drop_resource_rows(root, a, gone: set) -> None:
-    update(root, a.roadmap, a.session,
-           lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+    """이제 없는 폴더들(gone — 링크를 푼 경로)의 자원 줄을 뺀다. 빼지 못했으면 폴더가 없다는 것과 남은 줄을 함께 알린다 —
+    사용자 worktree 는 다시 부르면 「폴더가 없다」 로 거절되어, 남은 줄은 `drop` 으로만 뺄 수 있다."""
+    try:
+        update(root, a.roadmap, a.session,
+               lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+    except Exception as exc:   # 폴더는 이미 없다 — 까닭이 무엇이든 남은 줄을 알린다
+        try:
+            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if Path(r["경로"]).resolve() in gone]
+        except Exception as unread:
+            raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 남은 줄은 확인하지 못했다(%s). 없는 폴더: %s"
+                       % (_why(exc), _why(unread), ", ".join(sorted(map(str, gone)))))
+        if left:
+            raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 줄마다 `conductor_ledger.py drop --section \"자원\" "
+                               "--where \"경로=<경로>\"` 로 뺀다: %s" % (_why(exc), ", ".join("경로=%s" % p for p in left)))
+
+
+def _named_by_live(root, rows: list) -> Callable[[Path], set]:
+    """임시 폴더를 받아, 그 폴더나 그 안을 짝으로 가리키는 주인 기록을 가진 살아 있는 agent 들의 이름을 내는 함수. 워크트리가 먼저
+    사라진 담당자의 기록도 보고, 기록이 오래됐는지는 보지 않는다 — 남기는 데만 쓴다. 확인하지 못하면 그 함수가 예외를 낸다."""
+    try:
+        if not rows:
+            return lambda path: set()
+        scan, found = Scan(root), []
+        if scan.records is None:
+            raise Fail(3, "주인 기록을 읽지 못했다")
+        for r in rows:
+            for spot in _spots(scan, r["이름"], [r["worktree"]]):
+                w = _registered_at(scan, spot)
+                tmp = scan.records.get(scan.name(w["path"]) if w else os.path.basename(spot), {}).get("tmp")
+                if tmp and not os.path.isabs(tmp):
+                    raise Fail(3, "%s 의 주인 기록에 적힌 임시 폴더가 절대경로가 아니다: %s" % (r["이름"], tmp))
+                found += [(r["이름"], tmp)] if tmp else []
+        return lambda path: {name for name, tmp in found if owner_record.lies_in(scan, tmp, str(path))}
+    except Exception as exc:
+        failed = exc
+
+        def unread(path):
+            raise failed
+        return unread
 
 
 def c_cleanup_epic(root, a) -> int:
-    """그 에픽 몫 일회용을 한 번에 지운다. 대상은 줄마다 따로 정한다 — 막힌 대상이 다른 대상을 막지 않는다."""
+    """그 에픽 몫 일회용을 한 번에 지운다. 대상은 줄마다 따로 정한다 — 막힌 대상이 다른 대상을 막지 않는다.
+
+    그 에픽에 살아 있는 agent 줄이 하나라도 있으면 임시 폴더를 모두 둔다 — 담당자가 지금 어느 폴더를 쓰는지 장부와 주인 기록은 모른다.
+    다른 에픽의 살아 있는 agent 는 그의 주인 기록이 대는 폴더만 막는다."""
     rows = load(root, a.roadmap)
-    live = {r["이름"] for r in rows["살아 있는 agent"] if r["에픽"] == a.epic}
-    n = {"지움": 0, "건너뜀": 0, "못 지움": 0}
+    live = sorted({r["이름"] for r in rows[AGENTS] if r["에픽"] == a.epic})
+    named = _named_by_live(root, rows[AGENTS])
+    count = {"지움": 0, "건너뜀": 0, "못 지움": 0}
     gone: set = set()
     if not any(r["에픽"] == a.epic for r in rows["자원"]):
         print("`## 자원` 에 에픽 %s 의 줄이 없다 — 지울 것을 찾지 못했다(에픽 이름이 맞는지는 확인하지 못했다)" % a.epic)
@@ -1231,14 +1350,22 @@ def c_cleanup_epic(root, a) -> int:
         kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
         if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
             continue
-        if kind == "file" and path.name in live:
-            status, why = "건너뜀", "살아 있는 agent 절에 같은 이름이 있다(그 agent 가 지금 도는지는 확인하지 않았다)"
+        owners, unread = [], ""
+        if kind == "file":
+            try:
+                owners = live or sorted(named(path))
+            except Exception as exc:
+                unread = _why(exc)
+        if unread:
+            status, why = "건너뜀", "살아 있는 agent 의 것인지 확인하지 못했다(%s)" % unread
+        elif owners:
+            status, why = "건너뜀", "살아 있는 agent 절에 %s 줄이 있다(그 agent 가 지금 도는지는 확인하지 않았다)" % " · ".join(owners)
         else:
             try:
                 status, why = _cleanup_one(root, a, path)
             except Exception as exc:   # 한 대상의 뜻밖의 오류가 다른 대상과 줄 정리를 막지 않는다
                 status, why = "못 지움", "뜻밖의 오류(%s: %s)" % (type(exc).__name__, exc)
-        n[status] += 1
+        count[status] += 1
         if status == "지움":
             gone.add(path.resolve())
             print("지움 — %s" % path if not why else "지움 — %s: %s" % (why, path))
@@ -1248,22 +1375,248 @@ def c_cleanup_epic(root, a) -> int:
         if gone:
             _drop_resource_rows(root, a, gone)
     finally:
-        print("정리 — 지움 %d · 건너뜀 %d · 못 지움 %d" % (n["지움"], n["건너뜀"], n["못 지움"]))
-    return 3 if n["못 지움"] else 1 if n["건너뜀"] else 0
+        print("정리 — 지움 %d · 건너뜀 %d · 못 지움 %d" % (count["지움"], count["건너뜀"], count["못 지움"]))
+    if count["못 지움"] or count["건너뜀"]:
+        return 3 if count["못 지움"] else 1
+    _notice(lambda: resume_notice.merged_line(a.epic, rows[AGENTS]))
+    return 0
+
+
+KEEP_TMP_WORKS = owner_record.KEEP_TMP_WORKS   # 이 일의 임시 폴더는 남긴다 — 판정은 `owner_record.keeps_tmp`
+
+
+class _Seat(NamedTuple):
+    """담당자 하나의 것 — 디스크와 장부에서 찾은 것."""
+    rows: list                 # 그의 agent 줄
+    worktree: Optional[dict]   # 등록된 워크트리(`reclaim.worktrees` 의 한 줄)
+    left: list                 # 워크트리가 이미 없는데 주인 기록이 남은 관리 이름
+    with_tmp: bool             # 짝 임시 폴더도 지우나
+    keepers: list              # 폴더를 남기라는 장부의 일들 — agent 줄의 일, 자원 줄의 용도의 차례
+    spots: list                # 이것들이 없어지면 자원 줄을 뺄 경로
+
+
+def _is_in(scan, path: str, folder: str) -> bool:
+    """절대경로 path 가 folder 이거나 그 안인가. 폴더가 이미 없으면 견줄 신원이 없어 글자로 본다. 확인하지 못하면 예외."""
+    if owner_record.lies_in(scan, path, folder):
+        return True
+    path, folder = os.path.realpath(path), os.path.realpath(folder)
+    return path == folder or path.startswith(folder.rstrip("/") + "/")
+
+
+def _registered_at(scan, spot: str) -> Optional[dict]:
+    """spot 에 등록된 워크트리 — 폴더가 없고 등록만 남은 것도 든다(그것은 없어진 것이 아니다)."""
+    return owner_record.registered(scan, spot) or next(
+        (w for w in scan.items[1:] if is_gone(spot) and w["path"] == os.path.realpath(spot)), None)
+
+
+def _same_worker(a: str, b: str) -> bool:
+    """이름이 같은 담당자인가 — 하니스의 번호는 `<번호>` 로도 `agent-<번호>` 로도 적힌다."""
+    a, b = (n[len("agent-"):] if n.startswith("agent-") else n for n in (a, b))
+    return owner_record.same_text(a, b)
+
+
+def _find_seat(scan, roadmap: str, name: str, data: dict) -> Tuple[_Seat, List[str]]:
+    """담당자 name 의 것과, 장부와 디스크가 맞지 않아 아무것도 거두지 않을 까닭들."""
+    rows = [r for r in data[AGENTS] if _same_worker(r["이름"], name)]
+    cells = [r["worktree"] for r in rows]
+    held = ["worktree 칸이 이 기계의 절대경로가 아니다: %s" % c for c in cells if _names_a_place(c) and not os.path.isabs(c)]
+    numbered = _numbered_spot(scan, name)
+    folder = os.path.basename(numbered or "")   # `be` 처럼 지어 준 이름도 번호의 꼴이다 — 그 워크트리나 기록이 있을 때만 번호로 본다
+    by_number = AGENT_FOLDER.fullmatch(folder) is not None and (
+        folder in (scan.records or {}) or not os.path.islink(numbered) and _registered_at(scan, numbered) is not None)
+    if not by_number and len({r["에픽"] for r in rows}) > 1:   # 번호는 겹치지 않지만 지어 준 이름은 겹칠 수 있다
+        held.append("같은 이름의 줄이 여러 에픽에 있다 — 한 담당자인지 모른다: %s" % ", ".join(sorted({r["에픽"] for r in rows})))
+    known = [r["경로"] for r in data[RESOURCES] if r["종류"] == "worktree"]
+    found, gone = {}, []
+    for spot in _spots(scan, name, cells):
+        w = None if spot == numbered and os.path.islink(spot) else _registered_at(scan, spot)
+        if w is not None:
+            found[w["path"]] = w
+        elif is_gone(spot):
+            gone.append(spot)
+        elif spot == numbered or AGENT_FOLDER.fullmatch(os.path.basename(spot)) or any(
+                owner_record.same_folder(spot, k) for k in known):
+            held.append("등록된 워크트리가 아닌 것이 그 자리에 있다: %s" % spot)   # 지우다 만 폴더일 수 있다. 그 밖의 폴더는 담당자의 것이 아니다
+    if len(found) > 1:
+        held.append("이 담당자의 워크트리가 둘 이상이다: %s" % ", ".join(sorted(found)))
+    w = next(iter(found.values()), None)
+    if w is None and not by_number:
+        held += ["worktree 칸의 글로는 어느 자리인지 모른다: %s" % c for c in cells
+                 if not _names_a_place(c) and any(x.isalnum() for x in c)]
+    if scan.records is None:
+        held.append("주인 기록을 읽지 못했다")
+    records = scan.records or {}
+    left = [n for n in dict.fromkeys(map(os.path.basename, gone)) if AGENT_FOLDER.fullmatch(n) and n in records]
+    at = {os.path.basename(g): g for g in gone}
+    seats = ([(scan.name(w["path"]), w["path"])] if w else []) + [(n, at[n]) for n in left]
+    mine = [records[n] for n, _path in seats if n in records]
+    held += ["주인 기록의 에픽이 이 로드맵의 것이 아니다(%s)" % (r.get("epic") or "빈 칸")
+             for r in mine if not owner_record.of_roadmap(scan, r.get("epic"), roadmap)]
+    held += ["다른 agent 의 자리이고 주인 기록이 이 담당자의 일이 아니다(%s: %s · %s)" % (
+        n, records[n].get("epic") or "빈 칸", records[n].get("purpose") or "빈 칸") for n, path in seats if n in records
+             and not owner_record.handed_over(scan, path, _unmarked(data, rows, path, records[n]), name, roadmap,
+                                              [(r["에픽"], r["일"]) for r in rows])]
+    places = ([w["path"]] if w else []) + [g for g in gone if os.path.basename(g) in left]
+    held += ["다른 담당자의 줄이 이 자리를 가리킨다(%s · %s)" % (r["이름"], r["일"]) for r in data[AGENTS]
+             if r not in rows and any(_is_in(scan, s, p) for s in _spots(scan, r["이름"], [r["worktree"]]) for p in places)]
+    tmps = [r["tmp"] for r in mine if os.path.isabs(r.get("tmp") or "")]
+    evidence = {"worktree": places, "tmp": tmps}
+    keepers = [r["일"] for r in rows if owner_record.keeps_tmp(r["일"])] + [
+        r["용도"] for r in data[RESOURCES] if _names_a_keeper(r["용도"])
+        and any(owner_record.same_spot(r["경로"], p) for p in evidence.get(r["종류"], ()))]
+    with_tmp = not keepers and not any(owner_record.keeps_tmp(r.get("purpose")) for r in mine)
+    return _Seat(rows, w, left, with_tmp, keepers, ([w["path"]] if w else []) + gone + (tmps if with_tmp else [])), held
+
+
+def cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool = False) -> Tuple[int, List[str]]:
+    """최종 보고를 받은 담당자 name 의 워크트리 · 짝 임시 폴더 · 주인 기록 · 자원 줄 · agent 줄을 한 번에 거둔다. 부르는 것이 보고를
+    받았다고 알리는 것이다. abandon 은 멈춘 담당자를 이어 부르지 않기로 했다는 뜻이다. (종료 코드, 알릴 줄들) — 0 거둠 · 1 남김 ·
+    2 이름이 비었다 · 3 지우다 실패했거나 장부를 읽지 못했다 · 5 표지 없음. 예상한 실패로는 예외를 내지 않는다.
+
+    먼저 모두 판정한다. 하나라도 어긋나거나 확인하지 못하면 아무것도 바꾸지 않는다. 줄 때문에 임시 폴더를 남기면 지우기 전에
+    주인 기록의 목적부터 맞춘다(`_mark_kept`) — 그 뒤에 조건이 바뀌어 1 로 남겨도 바꾼 목적은 둔다. 장부는 디스크의 결과를 본 뒤에, 정말 없어진
+    것의 줄만 뺀다 — 다 거두지 못했으면 agent 줄을 남겨 다시 부를 수 있게 한다."""
+    if not name.strip():
+        return 2, ["담당자의 이름이 비었다"]
+    lines = []   # type: List[str]
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            return _cleanup_agent(root, roadmap, session, name, abandon, lines), [" ".join(l.splitlines()) for l in lines]
+    except Exception as exc:
+        rc = exc.rc if isinstance(exc, Fail) else 3
+        return rc, [" ".join(l.splitlines()) for l in lines] + [_why(exc)]
+
+
+def _cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool, lines: List[str]) -> int:
+    need_holder(root, roadmap, session)
+    data = load(root, roadmap)
+    try:
+        scan = Scan(root)
+        seat, held = _find_seat(scan, roadmap, name, data)
+        if seat.worktree is not None:
+            held += reported_reasons(scan, seat.worktree, abandon, seat.with_tmp)
+        for n in seat.left:
+            held += left_reasons(scan, n, seat.with_tmp)
+        rows = [r["경로"] for r in data[RESOURCES] if os.path.isabs(r["경로"]) and any(
+            _is_in(scan, r["경로"], s) for s in seat.spots)]
+    except Exception as exc:
+        held = ["확인하지 못했다(%s)" % _why(exc)]
+    if held:
+        lines += ["남김 — %s" % why for why in dict.fromkeys(held)]
+        return 1
+    if not (seat.rows or seat.worktree or seat.left or rows):
+        lines.append("거둘 것 없음 — 이 이름의 agent 줄 · 워크트리 · 주인 기록이 없다(이름이 맞는지는 확인하지 못했다): %s" % name)
+        return 0
+    need_holder(root, roadmap, session)   # 판정하는 사이에 표지가 넘어갔거나 담당자를 이어 불렀을 수 있다
+    if load(root, roadmap)[AGENTS] != data[AGENTS]:
+        lines.append("남김 — 판정하는 사이에 agent 줄이 바뀌었다")
+        return 1
+    if not _mark_kept(scan, seat, lines):
+        return 1
+    done, logs = True, [Log()]
+    if seat.worktree is not None:
+        done, said = remove(scan, seat.worktree, reported=True, abandon=abandon, with_tmp=seat.with_tmp, log=logs[0])
+        lines += said
+    for n in seat.left if done else ():
+        logs.append(Log())
+        lines += remove_left(scan, n, seat.with_tmp, logs[-1])
+    done = done and _all_put_away(root, scan, seat, lines)
+    if not done and not any(log.began for log in logs):
+        return 1   # 판정한 뒤에 조건이 바뀌어 남겼다 — 지우기를 시작하지 않았다
+    gone = {p for p in rows if is_gone(p)}
+
+    def change(d):
+        d[AGENTS] = [r for r in d[AGENTS] if r not in dropped]
+        d[RESOURCES] = [r for r in d[RESOURCES] if r["경로"] not in gone]
+    dropped = seat.rows if done else []
+    if gone or dropped:
+        try:
+            update(root, roadmap, session, change)
+            lines.append("장부에서 뺌 — agent 줄 %d · 자원 줄 %d" % (len(dropped), sum(r["경로"] in gone for r in data[RESOURCES])))
+        except Exception as exc:
+            lines.append("장부의 줄을 빼지 못했다 — %s" % _why(exc))
+            return 3
+    return 0 if done else 3
+
+
+def _unmarked(data: dict, rows: list, path: str, owner: dict) -> dict:
+    """주인 기록 owner 의 목적 앞에 붙은 일이 `_mark_kept` 가 붙인 것이면 그것을 뗀 기록, 아니거나 확실하지 않으면 그대로. rows 는 담당자의
+    agent 줄이고 path 는 그 자리다.
+
+    리더도 일 칸에 같은 꼴(`구현 — qg 리뷰`)을 적으므로 꼴만으로는 가리지 못한다. 남기는 일의 등록은 쓴 임시 폴더의 용도에 그 일을
+    적는다 — 기록의 폴더가 장부에 있는데 남기는 일을 대지 않으면 이 목적은 등록이 적은 것이 아니다. 붙은 일도 정리가 읽는 장부의
+    일이어야 한다."""
+    tmp = owner.get("tmp")
+    uses = [r["용도"] for r in _tmp_rows(data, tmp)] if tmp else []
+    if not uses or any(map(_names_a_keeper, uses)):
+        return owner
+    works = [r["일"] for r in rows] + [r["용도"] for r in data[RESOURCES] if r["종류"] == "worktree"
+                                      and owner_record.same_spot(r["경로"], path)]
+    for work in filter(_names_a_keeper, works):
+        was = owner_record.without_work(owner.get("purpose"), work)
+        if was and not owner_record.keeps_tmp(was):
+            return dict(owner, purpose=was)
+    return owner
+
+
+def _record_names(scan, seat: _Seat) -> List[str]:
+    return ([scan.name(seat.worktree["path"])] if seat.worktree else []) + seat.left
+
+
+def _mark_kept(scan, seat: _Seat, lines: List[str]) -> bool:
+    """장부의 줄 때문에 남기는 임시 폴더의 주인 기록이 스스로는 폴더를 남기지 않는 목적이면 그 줄의 일을 앞에 붙인다(빈 일이면 비운다).
+    앞 목적은 뒤에 남아, 도중에 남긴 뒤의 다음 부름도 이 담당자의 자리로 본다.
+    장부를 읽지 않는 `sweep` 과, 줄이 빠진 뒤의 다음 부름은 기록만 보고 지운다. 워크트리를 지우기 전에 부른다. 바꾸지 못했으면 거짓."""
+    if not seat.keepers:
+        return True
+    work = next(filter(None, map(owner_record.work_text, seat.keepers)), "")
+    for name in _record_names(scan, seat):
+        owner = scan.records.get(name, {})
+        if owner_record.keeps_tmp(owner.get("purpose")) or not owner.get("tmp") or is_gone(owner["tmp"]):
+            continue
+        purpose = owner_record.with_text(work, owner["purpose"])
+        rc, why = workspace.set_owner_field_by_name(name, "purpose", purpose, scan.main)
+        if rc != workspace.OK:
+            lines.append("남김 — 임시 폴더를 남기려면 주인 기록 %s 의 목적을 「%s」 로 바꿔야 하는데 바꾸지 못했다(%s)" % (name, purpose or "빈 칸", why))
+            return False
+        lines.append("주인 기록 %s 의 목적을 「%s」 에서 「%s」 로 바꿨다 — 임시 폴더를 남긴다: %s" % (
+            name, owner["purpose"], purpose or "빈 칸", owner["tmp"]))
+    return True
+
+
+def _all_put_away(root, scan, seat: _Seat, lines: List[str]) -> bool:
+    """거두기로 한 주인 기록이 모두 없어졌나 — 짝 임시 폴더가 남으면 그 기록도 남는다. 폴더를 남기기로 했으면 기록은 있어야 한다."""
+    names = _record_names(scan, seat)
+    try:
+        now = Scan(root).records
+    except Exception as exc:
+        lines.append("주인 기록이 없어졌는지 확인하지 못했다(%s)" % _why(exc))
+        return False
+    if now is None:
+        lines.append("주인 기록이 없어졌는지 확인하지 못했다")
+        return False
+    return all(n not in now or not seat.with_tmp and now[n].get("tmp") and not is_gone(now[n]["tmp"]) for n in names)
 
 
 def c_cleanup(root, a) -> int:
-    if a.epic is not None:
-        if not a.epic:
-            raise Fail(2, "--epic 이 비었다 — 에픽 이름을 준다")
-        if a.unlock:
-            raise Fail(2, "--unlock 은 --path 와 함께만 준다 — --epic 은 worktree 를 지우지 않아 풀 잠금이 없다")
+    if a.epic is not None and not a.epic:
+        raise Fail(2, "--epic 이 비었다 — 에픽 이름을 준다")
+    if a.agent is not None and not a.agent.strip():
+        raise Fail(2, "--agent 가 비었다 — 담당자의 이름을 준다")
+    if a.unlock and a.path is None:
+        raise Fail(2, "--unlock 은 --path 와 함께만 준다 — --epic 은 worktree 를 지우지 않고, --agent 는 풀어도 되는 잠금을 스스로 푼다")
+    if a.abandon and a.agent is None:
+        raise Fail(2, "--abandon 은 --agent 와 함께만 준다")
     a.session = session_or_fail(a.session)
     owner = cs.holder(mpath(root, a.roadmap).parent)
     if owner != a.session:
         raise Fail(5, "읽기 전용 — 표지를 쥔 세션: %s" % (owner or "없음(먼저 claim)"))
     if a.epic is not None:
         return c_cleanup_epic(root, a)
+    if a.agent is not None:
+        rc, lines = cleanup_agent(root, a.roadmap, a.session, a.agent, a.abandon)
+        print("\n".join(lines))
+        return rc
     path = Path(a.path)
     if path.is_symlink():
         raise Fail(3, "심볼릭 링크는 지우지 않는다: %s" % path)
@@ -1271,8 +1624,13 @@ def c_cleanup(root, a) -> int:
         done: list = []
         try:
             ok = _remove_user_worktree(root, path, a.unlock, done)
-        finally:
-            _report_done(root, a, done, path)
+        except BaseException as exc:
+            try:
+                _report_done(root, a, done, path)
+            except Fail as also:   # 지우지 못한 까닭을 남은 줄의 안내로 덮지 않는다
+                raise Fail(exc.rc if isinstance(exc, Fail) else 3, "%s · 지운 안쪽 것: %s" % (_why(exc), also))
+            raise
+        _report_done(root, a, done, path)
         if not ok:
             return 1
         if path.exists():
@@ -1292,6 +1650,90 @@ def _merge_copy(conductor: Path, path: Path) -> bool:
     run = path.parent
     return (path.name in ("base", "merged") and run.name.startswith("run-")
             and run.parent.name == repo_defaults.MERGE_CHECK_DIR and run.parent.parent.parent == conductor)
+
+
+def adopt_worktrees(root, roadmap: str, session: str) -> List[str]:
+    """등록할 때 아직 없던 담당자의 워크트리를 찾아 자원 줄과 주인 기록을 적는다 — 살아 있는 agent 줄 가운데 워크트리의 자원 줄이 없는
+    것만이다. 알릴 줄들(적지 못한 까닭)을 낸다.
+
+    없는 것만 더한다. 있는 주인 기록은 고치지 않고, 이 로드맵의 것이 아니거나 이 워크트리의 것인지 모르는 기록이면 자원 줄도 적지 않는다.
+    만든 세션과 짝 임시 폴더는 모르므로 비운다. 한 자리에 줄이 여럿이면 거두기가 지우지 않을 일로 적는다."""
+    data = load(root, roadmap)
+    if not data[AGENTS]:
+        return []
+    scan, seats, lines = Scan(root), {}, io.StringIO()
+    with contextlib.redirect_stderr(lines):
+        for row in data[AGENTS]:
+            try:
+                path = _agent_worktree(scan, row["이름"], row["worktree"])
+                if path is not None and not any(owner_record.same_folder(r["경로"], str(path)) for r in data[RESOURCES]):
+                    seats.setdefault(path, []).append(row)
+            except Exception as exc:
+                print("담당자 %s 의 워크트리를 확인하지 못했다 — %s" % (row["이름"], _why(exc)), file=sys.stderr)
+        for path, rows in seats.items():
+            try:
+                _adopt(root, roadmap, session, scan, path, rows)
+            except Exception as exc:
+                print("담당자의 워크트리를 적지 못했다 — %s: %s" % (_why(exc), path), file=sys.stderr)
+    return lines.getvalue().splitlines()
+
+
+def _adopt(root, roadmap: str, session: str, scan, path: Path, rows: list) -> None:
+    """agent 줄 rows 가 가리키는 워크트리 path 를 적는다 — `adopt_worktrees` 의 한 자리."""
+    owner = scan.owner(str(path))
+    if owner["state"] == "unknown" or owner["reason"]:
+        print("담당자의 워크트리를 적지 않았다 — %s: %s" % (owner["reason"], path), file=sys.stderr)
+    elif (owner["state"] == "none" or owner["state"] == "known" and owner_record.of_roadmap(scan, owner["epic"], roadmap)) \
+            and any(owner_record.own_seat(str(path), r["이름"]) for r in rows):
+        rows = sorted(rows, key=lambda r: (not owner_record.keeps_tmp(r["일"]), owner_record.same_text(r["일"], QG_WORK)))
+        record_worktree(root, roadmap, session, rows[0], path, None, pid="")
+
+
+def _own_place(root, roadmap: str, scan, row: dict) -> bool:
+    """자원 줄의 경로가 이 플러그인이 스스로 만드는 자리인가 — 메인 체크아웃의 `agent-<번호>` 워크트리(그 안의 것도)와 이 로드맵의
+    `files/tmp/` 바로 아래뿐이다. 이름을 붙인 워크트리 · 다른 서버의 자리 · 그 밖의 폴더는 아니다."""
+    path = row["경로"].rstrip("/")
+    if not os.path.isabs(path) or os.path.normpath(path) != path:
+        return False
+    if row["종류"] == "tmp":
+        return owner_record.same_spot(os.path.dirname(path), str(mpath(root, roadmap).parent / FILES_DIR / "tmp"))
+    home = os.path.join(scan.main, repo_defaults.WORKTREE_HOME)
+    return row["종류"] == "worktree" and any(
+        AGENT_FOLDER.fullmatch(up.name) and owner_record.same_spot(str(up.parent), home) for up in (Path(path), *Path(path).parents))
+
+
+def settle_resources(root, roadmap: str, session: str) -> List[str]:
+    """없어진 자리의 자원 줄을 빼고, 남은 것 가운데 알릴 줄들을 낸다 — 에픽이 `-` 인 임시 폴더는 에픽 정리가 보지 않는다.
+
+    `_own_place` 의 줄만, 그것이 없는 것을 확인했을 때만 뺀다. 워크트리는 git 등록과 주인 기록도 없어야 한다 — 기록이 남았으면 짝 임시
+    폴더도 남아 있고, 그 폴더를 남길지는 이 줄의 용도도 말한다(`_find_seat`)."""
+    rows = load(root, roadmap)[RESOURCES]
+    scan, gone, lines = Scan(root) if rows else None, [], []
+    for r in rows:
+        path = r["경로"]
+        if _own_place(root, roadmap, scan, r):
+            if is_gone(path):
+                if r["종류"] == "tmp" or _registered_at(scan, path) is None and _unowned(scan, path):
+                    gone.append(r)
+                continue
+            if not os.path.lexists(path):
+                lines.append("남김 — 없어졌는지 확인하지 못한 자원 줄: %s" % path)
+                continue
+        if r["종류"] == "tmp" and r["에픽"] == "-" and not is_gone(path):
+            lines.append("남김 — 에픽이 적히지 않은 임시 폴더: %s" % path)
+
+    def change(data):   # 명령은 줄을 적은 뒤에 폴더를 만든다 — 판정하는 사이에 생긴 폴더의 줄은 둔다
+        data[RESOURCES] = [r for r in data[RESOURCES] if r not in gone or not is_gone(r["경로"])]
+    if gone:
+        update(root, roadmap, session, change)
+    return lines
+
+
+def _unowned(scan, path: str) -> bool:
+    """없어진 워크트리 path 의 주인 기록이 남지 않았나. 기록을 읽지 못했으면 예외."""
+    if scan.records is None:
+        raise Fail(3, "주인 기록을 읽지 못했다")
+    return os.path.basename(path.rstrip("/")) not in scan.records
 
 
 def c_orphans(root, a) -> int:
@@ -1871,7 +2313,7 @@ def c_flush(root, a) -> int:
         if moved:
             write_atomic(intent, text)
         update(root, a.roadmap, a.session, lambda d: d.__setitem__(
-            "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
+            "쌓인 기록", [r for r in d["쌓인 기록"] if r not in rows]))
         print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s 의 결정 기록"
               % (moved, len(rows) - moved, intent))
         return 0
@@ -1888,7 +2330,7 @@ def c_flush(root, a) -> int:
             moved += 1
     write_atomic(path, text)
     update(root, a.roadmap, a.session, lambda d: d.__setitem__(
-        "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
+        "쌓인 기록", [r for r in d["쌓인 기록"] if r not in rows]))
     print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s"
           % (moved, len(rows) - moved, path))
     return 0
@@ -2409,27 +2851,115 @@ def c_worktree_path(root, a) -> int:
     return 0
 
 
-def resource_dir(root, roadmap: str, kind: str, name: str) -> Path:
-    """기계 상태 자원 폴더 `<기계 상태 폴더>/files/<종류>/<이름>` 을 만들고 그 경로를 낸다 — `cleanup` 이 확인 없이 치우는 자리."""
+def _resource_name(name: str) -> None:
     if not name or not set(name) <= NAME_CHARS or name in (".", ".."):
         raise Fail(2, "자원 이름은 영숫자 · . · _ · - 만 쓴다: %r" % name)
+
+
+def _resource_place(root, roadmap: str, kind: str, name: str) -> Path:
+    """이름 · 링크 검사를 지난 자원 폴더 자리 `<기계 상태 폴더>/files/<종류>/<이름>` — 폴더를 만들지는 않는다."""
+    _resource_name(name)
     mdir = mdir_for_write(root, roadmap)
     base = mdir / FILES_DIR / kind
     out = base / name
     for p in (mdir, mdir / FILES_DIR, base, out):
         if p.is_symlink():
             raise Fail(3, "자원 폴더 경로에 심볼릭 링크가 있다 — 만들지 않는다: %s" % p)
-    try:
-        out.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        raise Fail(3, "자원 폴더를 만들지 못했다: %s (%s)" % (out, type(exc).__name__))
-    if disposable_kind(root, roadmap, out) != "file":
-        raise Fail(3, "만든 폴더가 자원 폴더 자리가 아니다: %s" % out)
     return out
 
 
+def _resource_mkdir(out: Path, exist_ok: bool) -> None:
+    """자원 폴더를 만든다 — Fail 이면 만들지 못한 것이다. exist_ok 가 아닌데 이미 있으면 FileExistsError 를 그대로 낸다."""
+    try:
+        out.mkdir(parents=True, exist_ok=exist_ok)
+    except OSError as exc:
+        if isinstance(exc, FileExistsError) and not exist_ok:
+            raise
+        raise Fail(3, "자원 폴더를 만들지 못했다: %s (%s)" % (out, type(exc).__name__))
+
+
+def _confirm_made(root, roadmap: str, out: Path) -> None:
+    """만든 폴더가 `cleanup` 이 치우는 자리에 있나 — 만드는 사이에 가는 길이 링크로 바뀌었을 수 있다."""
+    try:
+        kind = disposable_kind(root, roadmap, out)
+    except Exception as exc:
+        raise Fail(3, "만든 폴더의 자리를 확인하지 못했다(%s): %s" % (_why(exc), out))
+    if kind != "file":
+        raise Fail(3, "만든 폴더가 자원 폴더 자리가 아니다: %s" % out)
+
+
+def resource_dir(root, roadmap: str, kind: str, name: str) -> Path:
+    """기계 상태 자원 폴더 `<기계 상태 폴더>/files/<종류>/<이름>` 을 만들고 그 경로를 낸다 — `cleanup` 이 확인 없이 치우는 자리."""
+    out = _resource_place(root, roadmap, kind, name)
+    _resource_mkdir(out, exist_ok=True)
+    _confirm_made(root, roadmap, out)
+    return out
+
+
+def _why(exc: Exception) -> str:
+    if isinstance(exc, LedgerBusy):
+        text = exc.why
+    else:
+        text = str(exc) if isinstance(exc, (Fail, cs.MachineError, resume_notice.Unread)) else "%s: %s" % (type(exc).__name__, exc)
+    return " ".join(text.splitlines())
+
+
+def _change_resources(root, a, change) -> None:
+    """`resource-dir` 의 `## 자원` 쓰기 — 그 명령의 표준 출력은 경로 한 줄이라 쓰기가 내는 줄은 표준 오류로 돌린다."""
+    with contextlib.redirect_stdout(sys.stderr):
+        update(root, a.roadmap, session_or_fail(a.session), lambda d: change(d[RESOURCES]))
+
+
+def _record_tmp(root, a, path: Path) -> Optional[str]:
+    """임시 폴더의 자원 줄을 적는다 — 적었으면 None, 적지 못했으면 까닭. 어떤 실패도 폴더 만들기를 막지 않는다."""
+    try:
+        row = {"종류": "tmp", "경로": str(path), "에픽": (a.epic or "").strip() or "-",
+               "용도": (a.purpose or "").strip() or "-", "만든 때": now()}
+        for column, value in row.items():
+            _one_line(value, column)   # 쓰기가 받아 주면 그 줄이 갈라져 장부가 읽히지 않는다
+        _change_resources(root, a, lambda rows: rows.append(row))
+    except Exception as exc:
+        return _why(exc)
+    return None
+
+
+def _unrecord_tmp(root, a, path: Path) -> None:
+    """방금 적은 줄 하나를 뺀다 — 경로가 같은 마지막 줄만이다(같은 경로의 앞 줄은 먼저 있던 폴더의 것이다)."""
+    def change(rows):
+        at = [i for i, r in enumerate(rows) if r["경로"] == str(path)]
+        if at:   # 그 사이에 누가 뺐으면 뺄 것이 없다
+            del rows[at[-1]]
+    try:
+        _change_resources(root, a, change)
+    except Exception as exc:
+        print("[spec-distill] 만들지 못한 폴더의 자원 줄을 빼지 못했다 — %s: %s" % (_why(exc), path), file=sys.stderr)
+
+
+def _new_tmp_dir(root, a) -> Path:
+    """부를 때마다 새 임시 폴더 `<이름>-<겹치지 않는 값>`. 먼저 적고 만든다 — 사이에 끊기면 없는 폴더의 줄만 남는다.
+    적은 줄은 폴더를 만들지 못했을 때만 도로 뺀다 — 폴더가 생겼으면 그 줄이 폴더를 찾을 실마리다."""
+    _resource_name(a.name)
+    for _draw in range(TMP_DRAWS):
+        out = _resource_place(root, a.roadmap, "tmp", "%s-%s" % (a.name, secrets.token_hex(8)))
+        unrecorded = _record_tmp(root, a, out)
+        try:
+            _resource_mkdir(out, exist_ok=False)
+        except (FileExistsError, Fail) as exc:
+            if unrecorded is None:
+                _unrecord_tmp(root, a, out)
+            if isinstance(exc, FileExistsError):
+                continue
+            raise
+        if unrecorded is not None:
+            print("[spec-distill] 임시 폴더를 `## 자원` 에 적지 못했다 — %s: %s" % (unrecorded, out), file=sys.stderr)
+        _confirm_made(root, a.roadmap, out)
+        return out
+    raise Fail(3, "자원 폴더를 만들지 못했다 — 새 이름 %d개가 모두 이미 있었다: %s" % (TMP_DRAWS, a.name))
+
+
 def c_resource_dir(root, a) -> int:
-    print(resource_dir(root, a.roadmap, a.kind, a.name))
+    """`tmp` 는 새 폴더를 만들어 스스로 적는다. `relay` · `report` 는 같은 이름이면 같은 폴더이고 적지 않는다."""
+    print(_new_tmp_dir(root, a) if a.kind == "tmp" else resource_dir(root, a.roadmap, a.kind, a.name))
     return 0
 
 
@@ -2477,10 +3007,12 @@ def _rs(p):
     p.add_argument("--session", default=None)
 
 
-def _path_or_epic(p):
+def _cleanup_target(p):
     g = p.add_mutually_exclusive_group(required=True)
-    g.add_argument("--path")
-    g.add_argument("--epic")
+    for name in ("--path", "--epic", "--agent"):
+        g.add_argument(name)
+    p.add_argument("--unlock", action="store_true")
+    p.add_argument("--abandon", action="store_true")
 
 
 def _rows(p):
@@ -2498,12 +3030,12 @@ COMMANDS = {
     "claim": (c_claim, _rs),
     "takeover": (c_takeover, _rs),
     "release": (c_release, _rs),
-    "add": (c_add, lambda p: (_rows(p), p.add_argument("--cells", required=True))),
+    "add": (c_add, lambda p: (_rows(p), p.add_argument("--cells", required=True), p.add_argument("--tmp"))),
     "drop": (c_drop, lambda p: (_rows(p), p.add_argument("--where", required=True))),
     "resources": (c_resources, lambda p: p.add_argument("--roadmap", required=True)),
     "cleanup-check": (c_cleanup_check, lambda p: (p.add_argument("--path", required=True),
                                                   p.add_argument("--roadmap", default=None))),
-    "cleanup": (c_cleanup, lambda p: (_rs(p), _path_or_epic(p), p.add_argument("--unlock", action="store_true"))),
+    "cleanup": (c_cleanup, lambda p: (_rs(p), _cleanup_target(p))),
     "orphans": (c_orphans, lambda p: p.add_argument("--roadmap", required=True)),
     "ask-head": (c_ask_head, lambda p: (p.add_argument("--human", required=True), p.add_argument("--roadmap", required=True),
                                         p.add_argument("--job", required=True), p.add_argument("--plan"))),
@@ -2539,9 +3071,9 @@ COMMANDS = {
                                               p.add_argument("--branch", required=True), p.add_argument("--merged"),
                                               p.add_argument("--out"))),
     "worktree-path": (c_worktree_path, lambda p: p.add_argument("--name", required=True)),
-    "resource-dir": (c_resource_dir, lambda p: (p.add_argument("--roadmap", required=True),
-                                                p.add_argument("--kind", required=True, choices=FILE_KINDS),
-                                                p.add_argument("--name", required=True))),
+    "resource-dir": (c_resource_dir, lambda p: (_rs(p), p.add_argument("--kind", required=True, choices=FILE_KINDS),
+                                                p.add_argument("--name", required=True), p.add_argument("--epic"),
+                                                p.add_argument("--purpose"))),
     "version": (c_version, lambda p: p.add_argument("--plugin-json", required=True)),
     "suite-lock": (c_suite_lock, lambda p: p.add_argument("--roadmap", required=True)),
     "progress": (c_progress, lambda p: p.add_argument("--roadmap", required=True)),

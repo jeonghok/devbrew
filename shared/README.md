@@ -9,7 +9,7 @@
 
 | 무엇이 쓰나 | 방식 |
 |---|---|
-| **배포되는 것** (`plugins/*/{scripts,hooks,skills,agents}`) | 완전 동일 파일은 `shared/`의 정본을 가리키는 **상대 심볼릭 링크**(기본 — 2026-08-17 실측, `docs/superpowers/specs/2026-08-16-devbrew-weight-reduction-design.md` §16.1). 런타임(`${CLAUDE_PLUGIN_ROOT}`)에서는 `shared/`에 도달할 수 없지만, **설치 시점**에 링크가 실제 내용으로 역참조된다. 링크를 못 쓰는 잔여만 **바이트 동일 사본 + `copy-of:` 마커** |
+| **배포되는 것** (`plugins/*/{scripts,hooks,skills,agents}`) | 완전 동일 파일은 `shared/`의 정본을 가리키는 **상대 심볼릭 링크**(기본 — 2026-08-17 실측, `docs/superpowers/specs/2026-08-16-devbrew-weight-reduction-design.md` §16.1). 런타임(`${CLAUDE_PLUGIN_ROOT}`)에서는 `shared/`에 도달할 수 없지만, git 으로 받은 마켓플레이스에서는 **설치 시점**에 링크가 실제 내용으로 역참조된다(로컬 폴더로 등록한 마켓플레이스는 파일을 그 자리에서 바로 읽는다). 링크를 못 쓰는 잔여만 **바이트 동일 사본 + `copy-of:` 마커** |
 | **리포에서만 도는 것** (`plugins/*/tests/`) | `shared/`의 파일을 **직접 source**한다. 사본도 링크도 필요 없다 |
 
 경계의 기준은 "리포를 떠나는가"가 아니라 **"`${CLAUDE_PLUGIN_ROOT}`에서 도달 가능한가"** 이다. 심볼릭 링크는 이 경계 자체를 바꾸지 않는다 — 넘는 시점을 런타임에서 설치 시점으로 옮길 뿐이다.
@@ -20,21 +20,22 @@
 
 `shared/tests/test_no_new_duplication.sh` — 20줄 이상 완전히 같은 블록이 2개 이상 파일에 있는데 그 파일들이 심볼릭 링크나 `copy-of`로 설명되지 않으면 RED.
 
-두 락 모두 `/quality-gates:quality-pipeline` 의 차등 테스트가 고를 때만 돈다 (실행 지점을 새로 만들지 않는다 — 설계 C16).
+두 락 모두 전체 테스트에서 돈다. `/quality-gates:quality-pipeline` 의 차등 테스트가 고르면 거기서도 돈다.
 
 ## 디렉토리
 
 | | |
 |---|---|
 | `adjudication/` | subagent 발견의 처분 회계 (수용·기각·보류 + 흡수·강제·입력실패·원리적 미상) |
-| `codex/` | codex 가용성 판정 · 출력 변환 · 러너 공통 조각 · P21 프롬프트 프리앰블 |
+| `codex/` | codex 가용성 판정 · codex 리뷰를 띄우고 기다리고 닫는 `codex_review.py` 와 그 지시 파일 |
 | `entry/` | 진입 skill 사전 검사(`entry_preflight.py`, 세 플러그인에 심볼릭 링크) · 호출 표면 정합 락(`check_invocation_surface.py`) |
 | `deps/` | 진입의 의존 확인 — 깔려 있는지만 본다(`check_deps.py`, 세 플러그인에 심볼릭 링크) |
-| `test-selection/` | qg 차등 테스트 실행 공유본(스크립트 넷 · 소비자 규칙은 그 폴더 README) |
+| `test-selection/` | qg 차등 테스트 실행 공유본(spec-distill · quality-gates 에 심볼릭 링크 · 소비자 규칙은 그 폴더 README) |
 | `suite-lock/` | 공유 스위트 잠금(`suite_lock.py`, spec-distill · quality-gates 에 심볼릭 링크 · 소비자 규칙은 그 폴더 README) |
 | `settings/` | 레포 설정 해결자 묶음(`repo_defaults.py` 와 그것이 가져오는 `legacy_names.py` · `roadmap_model.py` · `team_layout.py` · `section6.py` · `brief_body.py` · `plugin_tag.py`)와 모델 등급을 읽는 `model_tier.py` — spec-distill · quality-gates 의 `scripts/` 에 심볼릭 링크. 여기 파일을 바꾸면 두 플러그인 판을 함께 올린다 |
 | `python/` | 훅의 Python 인터프리터 해석기. 세 플러그인에 **물리 사본**으로 배포된다 |
 | `gc/` | TTL-GC 공통 조각 |
-| `docreview/` | 문서 리뷰 엔진 — 탐지·재비판 agent 둘, 앵커·라우팅·상태 스크립트 넷, 절차 reference 하나 (호스트가 프로필로 특화) |
-| `workspace/` | 작업 자리 약속 — 모듈(`workspace.py`: 뿌리 · 레포 자리 · 주인 기록 · 목록)과 약속 문서(`workspace-convention.md`). spec-distill · quality-gates 가 `scripts/` · `references/` 에 심볼릭 링크로 싣는다 |
-| `tests/` | 판정 헬퍼 · 트리거 모듈(`abort_trigger.sh` — 러너를 SIGTERM 으로 실제 중단시켜 EXIT 트랩 degrade 계약을 잰다) + 크로스-플러그인 락 |
+| `docreview/` | 문서 리뷰 엔진 — 탐지·재비판 agent, 앵커·라우팅·상태 스크립트, 절차 reference (호스트가 프로필로 특화) |
+| `workspace/` | 작업 자리 약속 — 모듈(`workspace.py`: 뿌리 · 레포 자리 · 주인 기록 · 목록)과 약속 문서(`workspace-convention.md`), worktree 를 지워도 되는지 보는 함수(`reclaim.py`). spec-distill · quality-gates 가 `scripts/` · `references/` 에 심볼릭 링크로 싣는다 |
+| `worktree/` | 커밋하지 않은 변경까지 담은 봉인 커밋(`seal-worktree.sh`)과 버릴 git worktree(`qg-worktree.sh`) — quality-gates · spec-distill 의 `scripts/` 에 심볼릭 링크. 둘은 서로를 부르므로 함께 링크하고, `workspace.py` 도 같은 폴더에 있어야 한다 |
+| `tests/` | 판정 헬퍼 + 크로스-플러그인 락 |
