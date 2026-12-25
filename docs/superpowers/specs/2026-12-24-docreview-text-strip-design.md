@@ -30,7 +30,7 @@ next_phase: superpowers:writing-plans
 
 ## Non-goals
 
-- 지휘 문서(E8) · 앞단 skill(E9) · quality-gates(E11)의 화면 글. 예외는 질문 재료에 기대던 구절이다: `reviewing-brief/SKILL.md` · `context-build/references/finishing.md` · `proceed-gate.md`(§3). 뒤에 사용자 답과 앞 에픽의 넘김으로 더한 지휘 문서의 자리도 예외다 — 파일은 「Files to Modify」 의 지휘 문서 행, 근거는 지휘 기록 2026-12-24 와 결정 기록 B8 이다.
+- 지휘 문서(E8) · 앞단 skill(E9) · quality-gates(E11)의 화면 글. 예외는 질문 재료에 기대던 구절이다: `reviewing-brief/SKILL.md` · `context-build/references/finishing.md` · `proceed-gate.md`(§3). 뒤에 더한 자리도 예외다. 파일과 근거는 「Files to Modify」 에 있다 — 지휘 문서 여섯(`conductor-dispatch.md` · `epic-handoff.md` · `brief-handoff.md` · `team-files.md` · `redecompose.md` · `qg-review.md`)은 지휘 기록 2026-12-24 와 결정 기록 B8, `conducting-manual.md` 와 `README.md` 의 앞단 skill 설명은 E9 가 넘긴 자리다.
 - 레포 말투 고치기(E6) · 나아졌는지 재는 수단(E7).
 - 펜스와 스크립트가 스스로 내는 실패 · 경고 · 판정 줄 고치기. §7 에 적은 것만 예외다.
 - 리뷰의 판정 기준 · 처분 규칙 · 얼림 검사 · 재리뷰 상한 · codex 를 부르는 조건.
@@ -335,13 +335,14 @@ E8 · E9 의 기준을 그대로 쓴다(사용자 2026-12-23 「권장대로」)
 | `references/conductor-dispatch.md` · `references/epic-handoff.md` · `references/brief-handoff.md` · `references/team-files.md` · `skills/epic-conductor/references/qg-review.md` | 고침 — 옮기기 전 등급을 알린다. `team-files.md` 는 없어진 규칙을 가리키던 구절을 뺀다 | 지휘 기록 2026-12-24 |
 | `references/redecompose.md` | 고침 — 끝 문장의 괄호를 뺀다 | 결정 기록 B8 |
 | `references/conducting-manual.md` | 고침 — 걸음 3 의 「질문의 경고 줄」 구절 | E9 가 넘긴 자리(계획의 새-RB-21) |
-| `README.md` | 고침 — 설정 표와 설명 | §7 |
-| spec-distill 과 quality-gates 의 `CHANGELOG.md` · `.claude-plugin/plugin.json` | 고침 | §10 |
+| `README.md` | 고침 — 설정 표와 설명, 앞단 skill 을 설명하는 줄 일곱 | §7 · E9 가 넘긴 자리(계획의 새-RB-22 – 27 · 32) |
+| `scripts/brief_review_state.py` · `scripts/check_bundle_coverage.py` | 고침 — 없앤 「질문의 경고 줄」 을 가리키던 주석과 설명글 한 줄씩. 동작과 내는 글은 그대로다 | 머지 앞 리뷰(`75119a699`) |
+| spec-distill 과 quality-gates 의 `CHANGELOG.md` · `.claude-plugin/plugin.json` | 고침 — `plugin.json` 의 판은 이 브랜치가 아니라 머지할 때 올린다 | §10 |
 | spec-distill 의 `tests/` · `shared/tests/` | 고침 · 케이스 지움 · 정답 다시 뽑기 | 테스트 |
 | `docs/removed-tests.md` | 고침 | 테스트 |
-| `docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md` | 고침 — 따로 된 PR | §10 |
+| `docs/superpowers/roadmaps/2026-11-29-obvious-tradeoff-text-brief/roadmap.md` | 고침 — 따로 된 PR(#523) | §10 |
 
-조사가 훑었지만 고치지 않는 파일: `docs/testing.md` · `docreview_anchor.py` · `nofollow_write.py` · 로드맵과 번호 대조 스크립트 · quality-gates 의 `docreview-profiles/generic.md`.
+조사가 훑었지만 고치지 않는 파일: `docs/testing.md` · `docreview_anchor.py` · `nofollow_write.py` · 로드맵 스크립트 · quality-gates 의 `docreview-profiles/generic.md`.
 
 ## Verification Plan
 
