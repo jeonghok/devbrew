@@ -2268,10 +2268,11 @@ def _first_line(g) -> str:
 
 
 def _decision_fact_lines(f) -> list:
-    """결정 행의 네 줄 — 열린 결정(`_rg_decide`)과 기한이 지나 막힌 결정(`_rg_expired`)이 같이 쓴다."""
+    """결정 행의 네 줄 — 열린 결정(`_rg_decide`)과 기한이 지나 막힌 결정(`_rg_expired`)이 같이 쓴다.
+    앞의 두 칸은 `decision_view` 에 없으면 지적의 같은 이름 칸을 보고, 그것도 없을 때만 부재 표기를 낸다."""
     dv = f.get("decision_view") or {}
-    lines = ["  그대로 두면: %s" % _one(dv.get("if_unfixed", "(리뷰어가 안 적음)")),
-             "  고치면: %s" % _one(dv.get("replacement", "(대체안 미작성)")),
+    lines = ["  그대로 두면: %s" % _one(dv.get("if_unfixed", f.get("if_unfixed") or "(리뷰어가 안 적음)")),
+             "  고치면: %s" % _one(dv.get("replacement", f.get("replacement") or "(대체안 미작성)")),
              "  근거: %s" % _one(dv.get("basis", f.get("evidence") or "—")),
              "  자리: %s" % _one(dv.get("impact", f.get("anchor")))]
     return lines

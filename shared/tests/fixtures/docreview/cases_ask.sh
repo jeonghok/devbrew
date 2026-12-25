@@ -90,6 +90,34 @@ case_gate_render_absent_fields() {            # case_decision_view_absence_is_li
   assert_contains "$r" "그대로 두면: (리뷰어가 안 적음)" "결과 글: 그대로 두면이 없으면 부재 표기"
   rm -rf "$d"
 }
+case_gate_render_fields_without_view() {      # 라우터를 거치지 않은 행(decision_view 없음) — 지적 자체의 두 칸을 보고, 그것도 없을 때만 부재 표기
+  local d r own none view
+  own="$(printf '%s' "$F_DEC" | jgets 'json.dumps(dict(d, if_unfixed="지적이 적은 결과", replacement="지적이 적은 대체안"), ensure_ascii=False)')"
+  none='{"id":"eeee0001#r1.1","lineage":"eeee0001#r1.1","bucket":"eeee0001","origin":"reviewer","layer":2,"category":"ambiguity","anchor":"#2-goals","edit_scope":"#2-goals","disposition":"decide","summary":"두 칸이 없는 지적","evidence":"3행","blocks":[],"kind":"pre"}'
+  view="$(printf '%s' "$none" | jgets 'json.dumps(dict(d, id="ffff0001#r1.1", lineage="ffff0001#r1.1", bucket="ffff0001", summary="보기가 있는 지적", if_unfixed="안 쓰는 값", replacement="안 쓰는 값", decision_view={"if_unfixed": "보기의 결과", "replacement": "보기의 대체안"}), ensure_ascii=False)')"
+  d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")" && seed_findings "$d" "[$own,$none,$view]" || { no "case_gate_render_fields_without_view: 준비 실패"; return; }
+  r="$(gtext "$d")"
+  assert_contains "$r" "- 파일 목록이 두 가지로 읽힌다 (aaaa0001#r1.1)
+  그대로 두면: 지적이 적은 결과
+  고치면: 지적이 적은 대체안
+" "결과 글: decision_view 가 없어도 지적에 적힌 두 칸이 나온다"
+  assert_contains "$r" "- 두 칸이 없는 지적 (eeee0001#r1.1)
+  그대로 두면: (리뷰어가 안 적음)
+  고치면: (대체안 미작성)
+" "결과 글: decision_view 도 지적의 두 칸도 없으면 부재 표기"
+  assert_contains "$r" "- 보기가 있는 지적 (ffff0001#r1.1)
+  그대로 두면: 보기의 결과
+  고치면: 보기의 대체안
+" "결과 글: decision_view 가 있으면 그 값이 그대로 나온다"
+  py docreview_state.py decide --state-dir "$d" --id 'aaaa0001#r1.1' --choice adopt --quote '채택' >/dev/null
+  next_round "$d" "$FX/design-sample.md" >/dev/null
+  r="$(gtext "$d")"
+  assert_contains "$r" "기한이 지나 막힌 결정 1개" "결과 글: 기한이 지난 결정이 섰다"
+  assert_contains "$r" "  그대로 두면: 지적이 적은 결과
+  고치면: 지적이 적은 대체안
+" "결과 글: 기한이 지난 결정도 지적에 적힌 두 칸이 나온다"
+  rm -rf "$d"
+}
 case_gate_text_gate_file_failed() {
   local d m; d="$(ask_prep_fields)" || { no "case_gate_text_gate_file_failed: 준비 실패"; return; }
   m="$(gtext "$d" --gate-file-result '{"ok": false, "reason": "gate_file_write_failed", "detail": "Permission denied"}')"

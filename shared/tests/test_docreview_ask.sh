@@ -23,6 +23,7 @@ SCRIPTS="${SCRIPTS:-$REPO_ROOT/plugins/spec-distill/scripts}"
 r1_templates_on
 ask_prep_template_on
 case_gate_render_absent_fields
+case_gate_render_fields_without_view
 case_gate_text_gate_file_failed
 case_gate_text_module_missing
 case_gate_file_two_zones_match_render
