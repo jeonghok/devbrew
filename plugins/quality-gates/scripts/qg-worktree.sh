@@ -219,7 +219,7 @@ make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워
   # 새 자리의 같은 이름은 일회용이다. 앞 실행이 남긴 것은 지우고 다시 만든다 —
   # 남겨 두면 그 세션은 다음 차등에서 트리를 못 만든다(R23).
   clear_stale_copy "$wt" "$parent"
-  err=$(mktemp) || die "임시 파일을 만들지 못했다"   # 파이프로 받으면, 훅이 남긴 배경 프로세스가 끝날 때까지 멈춘다
+  err=$(mktemp "${TMPDIR:-/tmp}/qg-worktree-err.XXXXXX") || die "임시 파일을 만들지 못했다"   # 파이프로 받으면, 훅이 남긴 배경 프로세스가 끝날 때까지 멈춘다
   if add_worktree "$wt" "$sha" "$prefix" >/dev/null 2>"$err"; then
     rm -f -- "$err"
   else
