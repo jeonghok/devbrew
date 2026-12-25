@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# guards: plugins/*/skills/*/SKILL.md
 # 모든 skill 진입에 의존 확인 펜스가 있고, 진입마다 `--need` 목록이 정해진 대로다.
 #  · gh 는 gh 를 쓰는 진입(epic-conductor · quality-pipeline)에만 있다 — 양 · 음 짝.
 #  · 펜스 자리 — 번호 걸음이 있는 진입은 `### 1.5 의존 확인`, 표만 있는 진입은 감시줄 표 바로 뒤,
@@ -6,6 +7,8 @@
 #  · 펜스를 잘라 돌린다 — 가짜 check_deps.py 가 받은 인자를 적고 그 rc 를 펜스가 그대로 낸다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
+SKILLS="$(cd "$ROOT" && git ls-files -- 'plugins/*/skills/*/SKILL.md')"
+if [ "${1:-}" = "--emit-scanned" ]; then printf '%s\n' "$SKILLS"; exit 0; fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -39,7 +42,6 @@ shape() {   # shape <플러그인/skill> → numbered | table | gate
   esac
 }
 
-SKILLS="$(cd "$ROOT" && git ls-files -- 'plugins/*/skills/*/SKILL.md')"
 n_skill="$(printf '%s\n' "$SKILLS" | grep -c .)"
 assert_eq "$n_skill" "11" "대상: 추적된 SKILL.md 가 열한 개다(도출)"
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# guards: plugins/spec-distill/skills/** plugins/spec-distill/references/** plugins/quality-gates/skills/** plugins/quality-gates/references/** plugins/quality-gates/README.md docs/plugin-authoring.md shared/tests/model-tier-sites.tsv shared/settings/*.py
 # dispatch 자리마다 등급 모듈이 낸 모델 · 추론 강도를 싣는지 잰다(설계
 # docs/superpowers/specs/2026-12-06-model-routing-design.md §5 · §7).
 #
@@ -33,13 +34,22 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 TSV="$HERE/model-tier-sites.tsv"
 cd "$ROOT" || exit 1
+scan_files() {
+  git ls-files -- 'plugins/spec-distill/skills/*.md' 'plugins/spec-distill/references/*.md' \
+    'plugins/quality-gates/skills/*.md' 'plugins/quality-gates/references/*.md'
+}
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일
+  scan_files
+  printf '%s\n' plugins/quality-gates/README.md docs/plugin-authoring.md shared/tests/model-tier-sites.tsv
+  for f in model_tier repo_defaults legacy_names roadmap_model section6 brief_body team_layout plugin_tag; do echo "shared/settings/$f.py"; done
+  exit 0
+fi
 
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/model-tier-sites.XXXXXX")" || exit 1
 [ -n "$TMPD" ] && [ -d "$TMPD" ] || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
-git ls-files -- 'plugins/spec-distill/skills/*.md' 'plugins/spec-distill/references/*.md' \
-  'plugins/quality-gates/skills/*.md' 'plugins/quality-gates/references/*.md' > "$TMPD/scan.txt"
+scan_files > "$TMPD/scan.txt"
 n_scan="$(grep -c . "$TMPD/scan.txt" || true)"
 n_qg="$(grep -c '^plugins/quality-gates/' "$TMPD/scan.txt" || true)"
 if [ "${n_qg:-0}" -ge 5 ]; then ok "훑는 범위: quality-gates 파일 ${n_qg}개"

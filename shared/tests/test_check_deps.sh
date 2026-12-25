@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# guards: shared/deps/check_deps.py plugins/*/dependencies.md plugins/*/scripts/check_deps.py
 # shared/deps/check_deps.py entry · 플러그인 배포 링크 · 플러그인 의존 목록.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
@@ -7,6 +8,11 @@ S="$ROOT/shared/deps/check_deps.py"
 export PYTHONDONTWRITEBYTECODE=1
 PY="$(command -v python3)"
 PLUGINS="spec-distill quality-gates project-init"
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일
+  echo "shared/deps/check_deps.py"
+  for p in $PLUGINS; do printf '%s\n' "plugins/$p/dependencies.md" "plugins/$p/scripts/check_deps.py"; done
+  exit 0
+fi
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/checkdeps.XXXXXX")" || exit 1
 [ -n "$TMP" ] && [ -d "$TMP" ] || exit 1

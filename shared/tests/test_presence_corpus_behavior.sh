@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 # guards: shared/tests/** plugins/spec-distill/tests/*.sh
 #
-# `presence_corpus.sh` 헬퍼의 **행동**을 고정한다 — 그리고 그것을 쓰는 세 락이 실제로
+# `presence_corpus.sh` 헬퍼의 **행동**을 고정한다 — 그리고 그것을 쓰는 락들이 실제로
 # 그것을 통해 이빨을 갖는지까지 잰다.
 #
-# 왜 필요한가 (Task 33 fix round 5): fix round 4 가 24줄 중복을 지우면서 세 락
-# (`test_conducting_interview_stage.sh` · `test_brief_review_entry.sh` ·
-# `test_proceed_gate_adopters.sh`)의 presence 코퍼스 가드를 이 헬퍼 **한 파일**로 모았다.
-# 이빨이 한 곳에 모이면 그 한 곳이 조용히 무력화될 때 **세 락이 동시에** 이빨을 잃는다.
+# 왜 필요한가: 여러 락의 presence 코퍼스 가드가 이 헬퍼 **한 파일**에 모여 있다(아래 `CONSUMERS`).
+# 이빨이 한 곳에 모이면 그 한 곳이 조용히 무력화될 때 **그 락들이 동시에** 이빨을 잃는다.
 # 헬퍼는 라이브러리라 `# guards:` 도 `--emit-scanned` 도 없다 — `assert.sh` 와 같은
 # 상황이고, 이 리포는 그것을 `test_assert_behavior.sh` 로 답했다. 이 파일이 그 짝이다.
 #
 # 호출 수로는 부족하다(`test_assert_behavior.sh` 헤더와 같은 이유): 분류기의 판정을
-# 반전시켜도 "세 소비자가 헬퍼를 부른다"는 사실은 불변이다. 그래서 여기서는
+# 반전시켜도 "소비자가 헬퍼를 부른다"는 사실은 불변이다. 그래서 여기서는
 #  (1) 분류기의 **판정**을 rc 로 직접 관측하고(픽스처 probe),
-#  (2) 세 소비자를 **실제로 돌려** 헬퍼의 판정 줄이 나오는지와 코퍼스 크기를 읽고,
+#  (2) 소비자를 **실제로 돌려** 헬퍼의 판정 줄이 나오는지와 코퍼스 크기를 읽고,
 #  (3) 채택자 락의 **격리 불변식**(각 채택자는 자기 파일만 본다)을 산술로 잰다.
 #
 # (2)·(3)은 fix round 4 에서 **한 번 손으로 돌린 통제**다 — 매 실행마다 돌게 여기 옮겼다.
@@ -22,13 +20,15 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 
-# `# guards:` 선언의 짝. 이 파일이 실제로 읽는 것: 헬퍼 하나 + 그것을 쓰는 소비자 셋
+# `# guards:` 선언의 짝. 이 파일이 실제로 읽는 것: 헬퍼 하나 + 그것을 쓰는 소비자들
 # (소비자를 실행해 출력을 판정하므로 진짜 의존이다 — 소비자가 헬퍼 호출을 잃으면 이
 # 락이 발화해야 한다). 빈 출력으로 답하면 bidirectional 락이 "미지원"으로 분류해
 # 선언이 검증되지 않은 채 남는다(test_assert_behavior.sh:20 관례).
 CONSUMERS="plugins/spec-distill/tests/test_conducting_interview_stage.sh
 plugins/spec-distill/tests/test_brief_review_entry.sh
-plugins/spec-distill/tests/test_proceed_gate_adopters.sh"
+plugins/spec-distill/tests/test_proceed_gate_adopters.sh
+plugins/spec-distill/tests/test_compression_adopters.sh
+plugins/spec-distill/tests/test_next_session_command.sh"
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "shared/tests/presence_corpus.sh"
   printf '%s\n' "$CONSUMERS"
@@ -71,7 +71,7 @@ probe "plugins/p/skills/s/references/x.md" >/dev/null 2>&1
 
 # ★ load-bearing: **플러그인 레벨 공유 계약**은 코퍼스에 들어오면 안 된다. 그 파일은
 # 계약을 서술하느라 각 skill 의 앵커 어휘를 그대로 담고 있어, 코퍼스에 들어오는 순간
-# 세 락이 전부 "그 파일 하나로" 만족된다. 대상은 열거하지 않고 git 에서 **도출**한다.
+# 소비자들이 전부 "그 파일 하나로" 만족된다. 대상은 열거하지 않고 git 에서 **도출**한다.
 n_canon=0
 while IFS= read -r c; do
   [ -n "$c" ] || continue
@@ -79,7 +79,7 @@ while IFS= read -r c; do
   n_canon=$((n_canon + 1))
   probe "$c" >/dev/null 2>&1
   [ $? -ne 0 ] && t_ok "분류: 플러그인 레벨 공유 계약 거절 — $c" \
-               || t_no "분류: 플러그인 레벨 공유 계약을 소유로 통과시킨다 ($c) — 세 락이 이 파일 하나로 만족된다"
+               || t_no "분류: 플러그인 레벨 공유 계약을 소유로 통과시킨다 ($c) — 소비자들이 이 파일 하나로 만족된다"
 done < <(cd "$ROOT" && git ls-files -- 'plugins/*/references/*.md')
 [ "$n_canon" -ge 1 ] \
   && t_ok "도출: 플러그인 레벨 공유 계약 ${n_canon}건을 실제로 검사했다 (vacuous 아님)" \
@@ -99,11 +99,11 @@ probe "docs/x.md" >/dev/null 2>&1
 # 존재 검사가 전부 vacuous 해지는데, 앞 판본은 여기에 ok 를 냈다(fix round 5 실측).
 probe >/dev/null 2>&1
 [ $? -ne 0 ] && t_ok "vacuity: 빈 코퍼스를 시끄럽게 실패시킨다" \
-             || t_no "vacuity: 빈 코퍼스를 조용히 통과시킨다 — 세 락이 동시에 vacuous 해진다"
+             || t_no "vacuity: 빈 코퍼스를 조용히 통과시킨다 — 소비자들이 동시에 vacuous 해진다"
 
-echo "=== (2) 세 소비자가 실제로 이 헬퍼를 통해 판정받는가 ==="
+echo "=== (2) 소비자가 실제로 이 헬퍼를 통해 판정받는가 ==="
 
-# fix round 4 의 통제 ①("헬퍼의 ok 를 지우면 세 소비자 전부 단언 −1")을 상설화한 것.
+# fix round 4 의 통제 ①("헬퍼의 ok 를 지우면 소비자 전부 단언 −1")을 상설화한 것.
 # 소비자의 GREEN/RED 자체는 보지 않는다 — 다른 이유로 RED 인 소비자와 이 락을 묶지 않는다.
 CORPUS_RE='presence 대상 [0-9][0-9]*개가 전부 skill 소유 표면'
 while IFS= read -r rel; do
@@ -117,8 +117,8 @@ while IFS= read -r rel; do
   fi
   t_ok "소비자: $name 이 헬퍼를 통해 판정한다"
   n="$(printf '%s\n' "$line" | sed -E 's/.*presence 대상 ([0-9]+)개가.*/\1/')"
-  # 하한 2 는 구조에서 나온다: 두 CI 소비자는 SKILL.md + 참조 파일 ≥1, 채택자 락은
-  # 채택자 ≥2 × 파일 ≥1. 1 이하면 도출이 무너진 것이다("짧은 코퍼스").
+  # 하한 2 는 구조에서 나온다: 소비자는 SKILL.md + 참조 파일 ≥1 이거나 채택자 ≥2 × 파일 ≥1 을
+  # 본다. 1 이하면 도출이 무너진 것이다("짧은 코퍼스").
   [ "${n:-0}" -ge 2 ] \
     && t_ok "소비자: $name 의 presence 코퍼스 ${n}개 (구조적 하한 2 충족)" \
     || t_no "소비자: $name 의 presence 코퍼스가 ${n}개뿐 — 도출이 조용히 좁아졌다"

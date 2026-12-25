@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# guards: plugins/*/skills/*/SKILL.md CLAUDE.md
+# guards: plugins/*/skills/*/SKILL.md plugins/*/references/*.md plugins/*/skills/*/references/*.md CLAUDE.md
 # 지출 승인 대신 규모 공시.
-#  (가) 모든 SKILL.md 와 CLAUDE.md 에 지출 승인 문구가 없다 — 대상은 도출한다.
+#  (가) 모든 SKILL.md 와 reference, CLAUDE.md 에 지출 승인 문구가 없다 — 대상은 도출한다.
 #  (나) 게이트가 있던 두 skill 의 공시 절에 「지출 승인을 묻지 않는다」 가 있다.
 #  RC14 — 두 skill 의 루프 상한은 남는다.
 # Run (리포 루트에서): bash shared/tests/test_cost_disclosure.sh
@@ -10,8 +10,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 BANNED=('지출 동의' '지출 전 명시' '지출-전 명시' '지출 승인 게이트' '승인 전에는 agent 를 보내지 않는다' '이름 붙인 예외')
 
-derive_git() { git -C "$1" ls-files -- 'plugins/*/skills/*/SKILL.md' | sort; }
-derive_find() { ( cd "$1" && find plugins -path '*/skills/*/SKILL.md' | sort ); }
+derive_git() { git -C "$1" ls-files -- 'plugins/*/skills/*/SKILL.md' \
+  'plugins/*/references/*.md' 'plugins/*/skills/*/references/*.md' | sort; }
+derive_find() { ( cd "$1" && find plugins -path 'plugins/*/skills/*/SKILL.md' \
+  -o -path 'plugins/*/references/*.md' -o -path 'plugins/*/skills/*/references/*.md' | sort ); }
 derive_rules() { ( cd "$1" && ls CLAUDE.md 2>/dev/null ); }
 
 # scan <root> <목록 파일> — 걸린 파일마다 <파일>\t<문구>. 읽지 못한 파일도 낸다(조용한 통과 금지).
@@ -45,9 +47,9 @@ derive_rules "$ROOT" > "$TMP/rules.lst"
 n_git="$(grep -c . "$TMP/git.lst")"
 n_find="$(grep -c . "$TMP/find.lst")"
 if [ "$n_git" -gt 0 ] && cmp -s "$TMP/git.lst" "$TMP/find.lst"; then
-  ok "도출: git ls-files 와 find 가 같은 SKILL.md ${n_git}개를 낸다"
+  ok "도출: git ls-files 와 find 가 같은 SKILL.md · reference ${n_git}개를 낸다"
 else
-  no "도출: git ls-files(${n_git}) 와 find(${n_find}) 가 다르거나 0 이다 — 추적되지 않은 SKILL.md 가 있거나 도출이 비었다"
+  no "도출: git ls-files(${n_git}) 와 find(${n_find}) 가 다르거나 0 이다 — 추적되지 않은 SKILL.md · reference 가 있거나 도출이 비었다"
   diff "$TMP/git.lst" "$TMP/find.lst" | sed 's/^/      /'
 fi
 assert_eq "$(grep -cxF 'CLAUDE.md' "$TMP/rules.lst")" "1" "도출: 규칙 문서에 CLAUDE.md 가 든다"
@@ -55,7 +57,7 @@ assert_eq "$(grep -cxF 'CLAUDE.md' "$TMP/rules.lst")" "1" "도출: 규칙 문서
 # ── (가) 실제 레포 — 지출 승인 문구 0 ───────────────────────────────────────
 cat "$TMP/find.lst" "$TMP/rules.lst" > "$TMP/all.lst"
 hits="$(scan "$ROOT" "$TMP/all.lst")"
-assert_eq "$hits" "" "(가) SKILL.md · CLAUDE.md 에 지출 승인 문구가 없다"
+assert_eq "$hits" "" "(가) SKILL.md · reference · CLAUDE.md 에 지출 승인 문구가 없다"
 
 # 양성 — 상한을 여는 질문은 걸리지 않는다(훑은 목록에 들었고 문구가 있고 scan 이 내지 않는다).
 for pair in 'plugins/spec-distill/skills/context-build/SKILL.md|닿으면 연장을 묻는다' \
@@ -87,6 +89,14 @@ mkdir -p "$C/$(dirname "$ZZ")" && printf '%s\n' '이름 붙인 예외' > "$C/$ZZ
 derive_find "$C" > "$TMP/c1.lst"
 assert_eq "$(grep -c . "$TMP/c1.lst")" "$((n_find + 1))" "대조 (2): 새 skill 을 더하면 find 도출이 하나 는다"
 assert_eq "$(scan "$C" "$TMP/c1.lst")" "$(printf '%s\t%s' "$ZZ" '이름 붙인 예외')" "대조 (2): 새 skill 의 지출 승인 문구가 걸린다"
+RP='plugins/spec-distill/skills/context-build/references/finishing.md'
+if [ -f "$C/$RP" ]; then
+  printf '%s\n' '지출 동의' >> "$C/$RP"
+  assert_eq "$(scan "$C" "$TMP/c0.lst")" "$(printf '%s\t%s' "$RP" '지출 동의')" "대조 (3): reference 사본에 「지출 동의」 를 붙이면 그 파일 한 줄이 걸린다"
+  cp "$ROOT/$RP" "$C/$RP"
+else
+  no "대조 (3): 사본에 ${RP} 가 없다 — 도출이 그 reference 를 놓쳤다"
+fi
 
 # ── (나) 두 skill 의 공시 절 ────────────────────────────────────────────────
 # win <파일> <시작 줄 머리> <끝 줄 머리> — 시작 줄부터 끝 줄 앞까지(머리는 줄 맨 앞 ERE). 끝을 못 찾으면 rc 3.
