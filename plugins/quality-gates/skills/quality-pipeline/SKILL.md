@@ -1154,7 +1154,7 @@ printf 'qg-verdict-args: --e2e %s%s\n' '<e2e 칸>' '<뒤집음>'
 |---|---|---|
 | `QG_ARGS_R` 리뷰 | Step 3.9 펜스가 처음 낸 줄(되올리기 전) | 최종 판정 펜스는 판정 없이 멈춘다 · 나머지 두 펜스는 `--blocking 0 --optional 0` |
 | `QG_ARGS_RR` 되올린 뒤 리뷰(최종 판정 펜스만) | 「되올려 다시 합성하기」가 돌았으면 그때 다시 돈 Step 3.9 펜스가 낸 줄 · 그 펜스를 다시 돌지 않았으면(되올리기를 적용하지 못한 경우 포함) `되올림 없음` | `되올림 없음` 이면 리뷰 자리의 줄을 쓴다 · 빈 줄이면 판정 없이 멈춘다 |
-| `QG_ARGS_D` 차등 | ② 의 차등 결과 줄 — D5 펜스(flaky 재실행으로 다시 불렀으면 마지막 호출) · D7 펜스 · kill switch 펜스 중 돈 것 | 최종 판정 펜스는 판정 없이 멈춘다 · 나머지 두 펜스는 `--new-failures 0` |
+| `QG_ARGS_D` 차등 | ② 의 차등 결과 줄 — D5 펜스(flaky 재실행으로 다시 불렀으면 마지막 호출) · D7 펜스 · kill switch 펜스 중 돈 것 | 최종 판정 펜스는 판정 없이 멈춘다 · 나머지 두 펜스는 `--new-failures unmeasured` |
 | `QG_ARGS_S` 범위 | 범위 모드면 Preflight 의 리뷰 트리 펜스가 낸 줄 | `--sha` = 지금 HEAD |
 | `QG_ARGS_E` e2e | `## e2e` E6 펜스가 낸 줄 — 걷지 않은 실행(범위 모드 · kill switch 등)도 E6 을 돈다 | 최종 판정 펜스는 판정 없이 멈춘다 · 나머지 두 펜스는 `--e2e '안 함'` |
 
@@ -1273,7 +1273,7 @@ QG_ARGS_S_<8 hex>
 IFS= read -r E_LINE <<'QG_ARGS_E_<8 hex>'
 <e2e 결과 줄 — 없으면 빈 줄>
 QG_ARGS_E_<8 hex>
-R_ARGS=(--blocking 0 --optional 0); D_ARGS=(--new-failures 0); S_ARGS=(--sha "$(git rev-parse --short HEAD)"); E_ARGS=(--e2e '안 함')
+R_ARGS=(--blocking 0 --optional 0); D_ARGS=(--new-failures unmeasured); S_ARGS=(--sha "$(git rev-parse --short HEAD)"); E_ARGS=(--e2e '안 함')
 for AX in R D S; do
   case "$AX" in
     R) L="$R_LINE"; NAME="리뷰"; OK=" --blocking --optional --defect --review-blocked --angle-absent --reason " ;;
@@ -1318,7 +1318,7 @@ echo "verdict rc=$?"; cat "$RD/verdict.out"
 
 걸러진 diff 가 빈 실행(Step 1c 에서 `files:` 가 0 보다 크고 `filtered_files: 0`)도 `$RV` 와 e2e 걷기가 없다 — 같은 네 자리로
 판정을 바로 만든다. 리뷰 · 차등 · e2e 결과 줄은 없다 — 범위 결과 줄만 넣는다.
-차등 자리의 기본값 `--new-failures 0` 은 차등 테스트를 돌지 않았기 때문이다. 같은 이유로 판정 펜스 앞에서 남아 있는 차등 사본
+차등 자리의 기본값 `--new-failures unmeasured` 은 차등 테스트를 돌지 않았기 때문이다. 같은 이유로 판정 펜스 앞에서 남아 있는 차등 사본
 (`differential.yaml` · `differential-not-counted.md`)을 먼저 지운다 — 남겨 두면 아래 기록 펜스가 그것을 이번 판정의 `## 차등 테스트` 로 옮긴다:
 
 ```bash
@@ -1346,7 +1346,7 @@ QG_ARGS_S_<8 hex>
 IFS= read -r E_LINE <<'QG_ARGS_E_<8 hex>'
 <e2e 결과 줄 — 없으면 빈 줄>
 QG_ARGS_E_<8 hex>
-R_ARGS=(--blocking 0 --optional 0); D_ARGS=(--new-failures 0); S_ARGS=(--sha "$(git rev-parse --short HEAD)"); E_ARGS=(--e2e '안 함')
+R_ARGS=(--blocking 0 --optional 0); D_ARGS=(--new-failures unmeasured); S_ARGS=(--sha "$(git rev-parse --short HEAD)"); E_ARGS=(--e2e '안 함')
 for AX in R D S; do
   case "$AX" in
     R) L="$R_LINE"; NAME="리뷰"; OK=" --blocking --optional --defect --review-blocked --angle-absent --reason " ;;

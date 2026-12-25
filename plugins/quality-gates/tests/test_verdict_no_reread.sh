@@ -146,6 +146,25 @@ case_positive_control_slots_are_used() {
   assert_eq "$(printf '%s\n' "$fvs" | grep -cE 'QG_ARGS_X|X_ARGS|--excluded|--iter')" "0" "판정 펜스에 제외 · 반복 번호 자리가 없다"
 }
 
+# 차등을 다 재지 못한 두 꼴(`<수>-partial` · `unmeasured`)의 결과 줄을 최종 판정 펜스가 받아 판정 줄에 싣는다.
+case_unmeasured_forms_reach_the_verdict_line() {
+  local sh label d reason cell
+  for sh in $SHELLS; do
+    while IFS='|' read -r label d reason cell; do
+      [ -n "$label" ] || continue
+      run_verdict "$sh" final-verdict "QG_ARGS_R=qg-verdict-args: --blocking 0 --optional 0" "QG_ARGS_D=$d" \
+        "QG_ARGS_S=" "QG_ARGS_E=$E_OK"
+      assert_eq "$RC" "0" "[$sh] $label: 최종 판정 펜스 rc 0 (stderr: ${ERR})"
+      assert_eq "$LINE" "qg: not-certified ($reason) · 막는 지적 0 · 선택 0 · 차등 새 실패 $cell · e2e 안 함 · $HEADSHA" \
+        "[$sh] $label: 판정 줄"
+      assert_eq "$(grep '^reasons: ' "$RD/verdict.out" 2>/dev/null)" "reasons: [$reason]" "[$sh] $label: 판정의 사유"
+    done <<EOF
+일부만 쟀다|qg-verdict-args: --new-failures 0-partial --reason baseline-unrunnable|baseline-unrunnable|0(확인 못 한 것 있음)
+재지 않았다|qg-verdict-args: --new-failures unmeasured --reason kill-switch|kill-switch|안 잼
+EOF
+  done
+}
+
 # 막는 길 — 자리가 비었거나 모양 밖이면 판정 줄 없이 멈춘다(fail-closed).
 case_bad_lines_fail_closed() {
   local sh label r d s e want
@@ -279,22 +298,22 @@ EOF
   done
 }
 
-# trivia · 걸러진 diff 빈 실행 — 같은 네 자리, 빈 자리는 0 기본값이고 세션 폴더를 읽지 않는다.
+# trivia · 걸러진 diff 빈 실행 — 같은 네 자리, 빈 자리는 기본값(지적 0 · 차등 안 잼)이고 세션 폴더를 읽지 않는다.
 case_trivia_and_scope_empty_fences() {
   local sh
   for sh in $SHELLS; do
     tamper_session
     run_verdict "$sh" trivia-verdict "QG_ARGS_R=" "QG_ARGS_D=" "QG_ARGS_S=" "QG_ARGS_E="
     assert_eq "$RC" "0" "[$sh] trivia 펜스 rc 0 (stderr: ${ERR})"
-    assert_eq "$LINE" "qg: not-certified (trivia) · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e 안 함 · $HEADSHA" \
+    assert_eq "$LINE" "qg: not-certified (trivia) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · $HEADSHA" \
       "[$sh] trivia 판정 줄 — 범위 파일 · 차등 사본을 읽지 않는다"
     run_verdict "$sh" trivia-verdict "QG_ARGS_R=" "QG_ARGS_D=" "QG_ARGS_S=qg-verdict-args: --sha abc1234" "QG_ARGS_E="
-    assert_eq "$LINE" "qg: not-certified (trivia) · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e 안 함 · abc1234" \
+    assert_eq "$LINE" "qg: not-certified (trivia) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · abc1234" \
       "[$sh] trivia 판정 줄 — 범위 줄의 커밋을 쓴다(양성 짝)"
     tamper_session
     run_verdict "$sh" scope-empty-verdict "QG_ARGS_R=" "QG_ARGS_D=" "QG_ARGS_S=" "QG_ARGS_E="
     assert_eq "$RC" "0" "[$sh] 걸러진 diff 빈 실행 펜스 rc 0 (stderr: ${ERR})"
-    assert_eq "$LINE" "qg: not-certified (scope-empty) · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e 안 함 · $HEADSHA" \
+    assert_eq "$LINE" "qg: not-certified (scope-empty) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · $HEADSHA" \
       "[$sh] 걸러진 diff 빈 실행 판정 줄 — 차등 사본의 99 · 범위 파일의 끝이 아니다"
   done
 }
@@ -401,7 +420,7 @@ case_readme_limits() {
     "README 한계 음성: 게시 여부를 결과 파일의 게시 줄로 정한다던 옛 문장이 없다(양성 짝: GitHub 에 같은 본문의 댓글)"
 }
 
-for c in case_final_verdict_ignores_tampered_session case_positive_control_slots_are_used case_bad_lines_fail_closed \
+for c in case_final_verdict_ignores_tampered_session case_positive_control_slots_are_used case_unmeasured_forms_reach_the_verdict_line case_bad_lines_fail_closed \
          case_forged_line_is_not_expanded case_restore_line_cannot_loosen case_trivia_and_scope_empty_fences \
          case_review_axis_synthesis_precedes_the_differential_test case_differential_line_producers \
          case_scope_e2e_producers case_readme_limits; do
