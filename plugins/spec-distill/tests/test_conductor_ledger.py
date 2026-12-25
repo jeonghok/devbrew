@@ -1359,16 +1359,18 @@ class Pending(Repo):
 
     def test_ruling_with_a_line_separator_reaches_the_spec_whole(self):
         spec, led, rep, out = (self.w / n for n in ("s.md", "progress.md", "report.md", "r.md"))
-        spec.write_text(SPEC_DOC, encoding="utf-8")
-        led.write_text("Ruling 3: 앞\u2028뒤쪽 글\n", encoding="utf-8")
         rep.write_text("끝\n", encoding="utf-8")
-        rc, _o = self.cli("rulings", "--report", str(rep), "--ledger", str(led), "--out", str(out))
-        self.assertEqual(rc, 0)
-        rc, _o = self.cli("write-sections", "--spec", str(spec), "--plan", "plans/p1.md", "--rulings", str(out),
-                          "--impl-line", "x", "--counts", "y")
-        self.assertEqual(rc, 0)
-        got = L.section_lines(spec.read_text(encoding="utf-8"), "## 판정")
-        self.assertEqual([l for l in got if l.startswith("- ")], ["- Ruling 3: 앞\\u2028뒤쪽 글"])
+        for sep, shown in (("\u2028", "\\u2028"), ("\r", "\\r")):   # `\r` 는 원장을 읽을 때 개행으로 바꾸면 사라진다
+            with self.subTest(sep=repr(sep)):
+                spec.write_text(SPEC_DOC, encoding="utf-8")
+                led.write_bytes(("Ruling 3: 앞%s뒤쪽 글\n" % sep).encode("utf-8"))
+                rc, _o = self.cli("rulings", "--report", str(rep), "--ledger", str(led), "--out", str(out))
+                self.assertEqual(rc, 0)
+                rc, _o = self.cli("write-sections", "--spec", str(spec), "--plan", "plans/p1.md", "--rulings", str(out),
+                                  "--impl-line", "x", "--counts", "y")
+                self.assertEqual(rc, 0)
+                got = L.section_lines(spec.read_text(encoding="utf-8"), "## 판정")
+                self.assertEqual([l for l in got if l.startswith("- ")], ["- Ruling 3: 앞%s뒤쪽 글" % shown])
 
     def test_record_rejects_bad_date_and_writes_good_one(self):
         spec = self.w / "s.md"

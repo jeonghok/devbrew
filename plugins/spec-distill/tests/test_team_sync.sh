@@ -195,6 +195,13 @@ assert_eq "$(sync E1 implement-plan-1-11.md --ledger "$T/ledger0.md" --plan-file
 assert_eq "$(grep -cx 'Task 1/3: 끝 — 1b1b1b1' "$F11")" "2" "펜스: 인용 한 줄 + 진짜 한 줄"
 assert_eq "$(rattr "$F11" tasks)" "[(1, 3, '끝', '1b1b1b1'), (2, 3, '끝', '없음')]" "펜스: 읽기는 펜스 밖의 두 줄만 센다"
 
+# ── 원장의 줄 안 `\r` 은 판정을 자르지 않는다 ──────────────────────────────────
+F60="$RES/implement-plan-1-60.md"
+assert_eq "$(sync E1 implement-plan-1-60.md --role worker --bundle-at "$B" --job-at "$J0")" "0" "줄 안 CR: 준비"
+printf -- '- Ruling: front\rback\n' > "$T/ledger-cr.md"
+assert_eq "$(sync E1 implement-plan-1-60.md --ledger "$T/ledger-cr.md" --plan-file "$T/plan.md")" "0" "줄 안 CR: 원장에서 줄을 낸다"
+assert_eq "$(grep '^Ruling: ' "$F60")" 'Ruling: front\rback' "줄 안 CR: 뒤쪽 글이 남는다"
+
 # ── 계획과 원장이 어긋나면 진행 줄을 쓰지 않는다 ──────────────────────────────────
 printf '# 계획 없음\n\n내용뿐\n' > "$T/plan0.md"
 printf '# 한 단계\n\n### Task 1: 하나\n' > "$T/plan1.md"

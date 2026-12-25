@@ -471,8 +471,11 @@ def write_atomic(path: Path, text: str) -> None:
         raise
 
 
-def _read(path: Path) -> str:
+def _read(path: Path, keep_newlines: bool = False) -> str:
+    """keep_newlines 면 줄바꿈을 바꾸지 않는다 — 원장의 줄 안 `\\r` 이 개행이 되면 판정이 거기서 잘린다."""
     try:
+        if keep_newlines:
+            return path.read_bytes().decode("utf-8")
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise Fail(3, "읽지 못했다: %s (%s)" % (path, type(exc).__name__))
@@ -1884,7 +1887,8 @@ def c_human_check(root, a) -> int:
 
 
 def c_rulings(root, a) -> int:
-    got = harvest(_read(Path(a.report)), [_read(Path(p)) for p in a.ledger or []])
+    got = harvest(_read(Path(a.report), keep_newlines=True),
+                  [_read(Path(p), keep_newlines=True) for p in a.ledger or []])
     if not got["lines"]:
         print("판정 줄 — 셀 수 없음(보고에도 원장에도 판정이 없다)")
         return 3
