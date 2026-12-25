@@ -41,7 +41,7 @@ assert_contains "$E3" '**실행**' "E3 선택지 실행"
 assert_contains "$E3" '**대상 변경**' "E3 선택지 대상 변경"
 assert_contains "$E3" '**취소**' "E3 선택지 취소"
 assert_not_contains "$E3" '이유(사용자가 부른 대상 · 모드 그대로다)는 질문 위 글에 쓴다' "E3 첫째 질문: 이유를 질문 위 글에 쓰라는 옛 문장이 없다"
-assert_contains "$E3" '「실행」의 설명에는 codex 를 쓸 수 있으면 대상 파일 내용이 바깥 프로그램에 넘어간다는 사실을 싣는다.' "E3 첫째 질문: 「실행」 설명의 알림 문장(바깥 전송)"
+assert_contains "$E3" '「실행」의 설명에는 codex 를 쓸 수 있으면 레포 전체의 내용이 바깥 프로그램에 넘어갈 수 있다는 사실을 싣는다.' "E3 첫째 질문: 「실행」 설명의 알림 문장(바깥 전송)"
 assert_contains "$E3" '「1명」' "E3 비평자 수 선택지"
 # E3 의 두 자리를 각각 문다 — 한도를 읽는 문장(콜론 꼴)과 질문 틀의 상한 자리(꺾쇠 꼴). 하나를 지우면 다른 하나로 통과하지 않는다.
 assert_contains "$E3" '`effective_max_rounds:` 값을 읽어' "E3 effective_max_rounds: 한도 값을 읽는 문장"
@@ -190,7 +190,8 @@ assert_not_contains "$(cat "$S")" 'symlink 와 그 대상' "E2c: 링크와 그 �
 assert_not_contains "$(cat "$S")" 'symlink 와 그것이 가리키는 파일을' "E1: 링크와 원본을 함께 적으면 합친다고 말하지 않는다"
 assert_contains "$(cat "$S")" '`reason: symlink_target` 이면 `> [quality-gates] '"'"'<path>'"'"'는 링크(symlink)라 비평하지 않습니다' "E2c: 링크 거절은 링크라고 안내한다"
 assert_contains "$(cat "$S")" '`reason: escapes_project_dir` 이면 `> [quality-gates] '"'"'<path>'"'"'가 project_dir 밖을 가리킵니다' "E2c: project_dir 밖 거절은 그 사유로 안내한다(양성 짝)"
-assert_contains "$(cat "$S")" '대상 파일의 내용이 codex(바깥' "E3 이 codex 에 파일 내용이 넘어간다고 알린다"
+assert_contains "$E3" '대상 파일만이 아니라 레포 전체의 복사본에서 일한다. 레포의 모든 파일을 커밋하지 않은 것까지 읽을 수 있고' "E3 첫째 질문이 codex 가 레포 전체를 읽을 수 있다고 알린다"
+assert_contains "$E3" '`~/.ssh` · codex 로그인 파일 · git 이 무시하는 `.env` · `.env.*` 는 읽지 못하게 막는다' "E3 첫째 질문이 막는 비밀 파일을 알린다"
 assert_grep "$(cat "$S")" '부르는 수는 비평자 수 \+ 2\([^)]*\), codex 를 못 쓰면 \+ 1' "비평자 수 질문이 라운드당 부르는 총수를 알린다"
 # 지적만 받기 보고가 판정 못 한 지적을 숨기지 않는다.
 assert_contains "$(cat "$S")" '「지적만 받기」: `> [quality-gates] 반박자가 판정 못 한 지적 <N>건' "미판정 loud log 가 지적만 받기에서는 편집 제외라고 말하지 않는다"
