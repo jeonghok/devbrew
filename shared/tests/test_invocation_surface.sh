@@ -33,6 +33,7 @@ def head(plugin, skill):
                           capture_output=True, text=True, check=True).stdout
 ENTRY = [("spec-distill", "intent-sync", False), ("spec-distill", "context-build", False), ("spec-distill", "roadmap-draft", False),
          ("spec-distill", "spec-review", False), ("spec-distill", "roadmap-status", False), ("spec-distill", "epic-conductor", False),
+         ("spec-distill", "lookout-open", False),
          ("project-init", "project-init", True),
          ("quality-gates", "quality-pipeline", False), ("quality-gates", "artifact-critique", False)]
 for p, s, user_only in ENTRY:

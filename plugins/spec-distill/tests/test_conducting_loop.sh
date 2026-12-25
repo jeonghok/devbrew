@@ -33,7 +33,7 @@ print("yes")' "$@"
 }
 for lit in 'control_plane.py show --tasks <로드맵>' 'conductor_sync.py --roadmap <로드맵>' '읽기 전용으로 보이며' \
            '덮어쓰지 않는다' '주인을 믿고 캐시를 고친 뒤 알린다' '놀고 있는 agent 는 내린다' '기억에 기대지 않는다' \
-           'ledger orphans' '처음일 때만 주인 모를 worktree · 판 차이' '같은 명령에 `--takeover` 를 붙여 다시 부른다'; do once 1 "$lit"; done
+           'ledger orphans' '처음일 때만 거두기 · 주인 모를 worktree · 판 차이' '같은 명령에 `--takeover` 를 붙여 다시 부른다'; do once 1 "$lit"; done
 for lit in '「지금 답할 수 있나」' '배경과 함께 하나씩' '어느 에픽의 질문인지 알린다' '그 답에 기대는 일' '무관하다고 본 이유를 적는다' \
            '그 리뷰 게이트의 질문 호출에 섞지 않고' 'ledger audit' 'brainstorming 을 거친다' \
            '그 대화의 메시지와' '따로 된 메시지로' 'brainstorming 의 첫 메시지부터 spec 리뷰의 승인 게이트까지'; do once 2 "$lit"; done
@@ -49,7 +49,8 @@ for lit in '한 번에 한 에픽씩' '다른 세션을 열라는 줄을 주지 
            '`git -C <에픽 worktree> switch --detach` 로 그 브랜치를 놓는다' '깨끗하지 않으면 보내지 않고 보인다' \
            'agent 가 쓴 worktree 를 `## 자원` 의 그 에픽 worktree 로 바꿔 적고' '그 브랜치를 체크아웃한 worktree 가 둘 이상이면 쓰지 않고 멈춰 보인다' \
            '놓은 옛 worktree 에서는 커밋하지 않는다' '`ledger add --section "쌓인 기록"` 으로 쌓았다가 돌아온 뒤 `ledger flush` 로 옮기고'; do once 3 "$lit"; done
-once 3 '세션이 격리된 worktree 안이어서 그 경로에 만드는 것이 거절되면 자기 worktree 안쪽에 만든다 — 위 명령이 낸 경로에서 메인 체크아웃 꼭대기를 자기 worktree 꼭대기로 바꾼 경로다'
+once 3 '거절되거나 그 자리의 git 이 막히면'
+once 3 '메인 체크아웃 꼭대기를 자기 worktree 꼭대기로 바꾼 경로다'
 for old in '절별 승인' '이 턴에는 계획 agent 를 띄우지 않는다' '턴을 끝낸다' '「여기서 계속」'; do
   assert_not_contains "$(step 3)" "$old" "걸음 3: 옛 문장 「${old}」 이 없다(양성 짝: 승인 질문 하나 · 같은 턴 계획 agent)"
 done
