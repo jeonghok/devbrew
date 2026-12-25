@@ -89,6 +89,41 @@ class SecretScanTeeth(unittest.TestCase):
         self.assertTrue(blocked(out), out)
         self.assertIn("corpus degraded", out)
 
+    GH = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+    GOOGLE = "AIza" + "Sy__B1c2D3e4F5g6H7i8J9k0L1m2N3o4P5q"   # 키 자체에 __ 가 든다
+
+    def test_split_known_keys_block(self):
+        g, a = self.GH, self.GOOGLE
+        cases = {
+            "comment": g[:12] + "<!-- x -->" + g[12:],
+            "comment over lines": g[:12] + "<!-- x\ny -->" + g[12:],
+            "bold **": g[:12] + "**" + g[12:],
+            "bold __": g[:12] + "__" + g[12:],
+            "entity": g[:12] + "&#%d;" % ord(g[12]) + g[13:],
+            "backslash": g.replace("_", "\\_"),
+            "mixed": g[:8] + "<!-- -->" + g[8:14] + "**" + g[14:].replace("K", "&#75;"),
+            "own __ split by **": a[:12] + "**" + a[12:],
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                self.assertTrue(blocked(run(payload, "")))
+
+    def test_split_by_empty_comment_blocks(self):
+        # `<!-->` and `<!--->` are whole comments too: they render as nothing.
+        for mark in ("<!-->", "<!--->"):
+            with self.subTest(mark):
+                self.assertTrue(blocked(run(self.GH[:12] + mark + self.GH[12:], "")))
+
+    def test_unsplit_keys_still_block(self):   # 양성 대조
+        for key in (self.GH, self.GOOGLE):
+            with self.subTest(key[:4]):
+                self.assertTrue(blocked(run(key, "")))
+
+    def test_plain_text_with_same_marks_passes(self):
+        text = ("**`authenticateUserWithToken`** 는 `src/__init__.py` 에 있다 <!-- 메모 --> A &amp; B, "
+                "별표는 \\* 로 쓴다. **password**: 문자열, commit df4e6d247c0a")
+        self.assertTrue(scan_ok(run(text, text)))
+
 
 if __name__ == "__main__":
     unittest.main()

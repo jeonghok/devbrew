@@ -5,12 +5,22 @@ Targets VALUES, not identifiers (design §7). FAIL CLOSED: any error/unreadable
 → scan_ok: no. The orchestrator gates on the literal `scan_ok: yes` line, NEVER
 on exit code (a pipe can swallow the code — v2.7.0 fail-open lesson).
 
+The raw payload is scanned first. If that finds nothing, the same rules run over
+the payload with four split marks undone — HTML comments, bold `**` / `__`,
+character entities, backslashes before ASCII punctuation — so a key split by them
+is still caught. A key split by any other mark (HTML tags, italics,
+strikethrough, zero-width characters) is NOT caught. Nor is a split key that sits
+between a literal `<!--` and `-->` (e.g. both written in code spans): the views
+drop that stretch as a comment.
+
 Usage: secret-scan.py --payload <file> --corpus <file>
 """
 from __future__ import annotations
 import argparse
+import html
 import math
 import re
+import string
 import sys
 from collections import Counter
 
@@ -40,6 +50,9 @@ QUOTED = re.compile(r"""(['"])([^'"]{8,})\1""")
 # SECRET_TOKEN excludes '/' and '.' so file paths (src/x.ts) tokenize into their
 # short segments and are never treated as one high-entropy blob (design §8).
 SECRET_TOKEN = re.compile(r"[A-Za-z0-9_+=-]{16,}")
+# `<!-->` and `<!--->` are whole (empty) comments too.
+HTML_COMMENT = re.compile(r"<!--(?:-?>|.*?-->)", re.DOTALL)
+MD_ESCAPE = re.compile(r"\\([" + re.escape(string.punctuation) + r"])")
 
 
 def shannon(s: str) -> float:
@@ -52,6 +65,15 @@ def shannon(s: str) -> float:
 def normalize(text: str) -> str:
     text = re.sub(r"```[a-zA-Z0-9]*", "", text)   # markdown-unwrap code fences
     return text.replace("`", "")
+
+
+def rendered_views(text: str) -> list[str]:
+    """The text as it reads on screen, with the split marks undone. Two views:
+    `**` removed, then `**` and `__` removed — a key may carry `__` itself."""
+    text = HTML_COMMENT.sub("", text)
+    bold_stars = text.replace("**", "")
+    return [html.unescape(MD_ESCAPE.sub(r"\1", view))
+            for view in (bold_stars, bold_stars.replace("__", ""))]
 
 
 def _known(s: str):
@@ -135,6 +157,11 @@ def main() -> int:
             print("finding: corpus degraded (no merge-base or corpus build failed) — fail-closed")
             return 2
         findings = scan(payload, corpus)
+        if not findings:                               # views only ever add a block
+            for view in rendered_views(payload):
+                findings = scan(view, corpus)
+                if findings:
+                    break
     except Exception as e:                             # FAIL CLOSED
         print("scan_ok: no")
         print(f"finding: scan error ({type(e).__name__}) — fail-closed")
