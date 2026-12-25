@@ -5,13 +5,13 @@
 # 판정으로 새지 않는지 잰다.
 #
 # ── 무엇을 지키는가 ──────────────────────────────────────────────────────────
-# 진입 중화를 가용성 분기 «안»으로 되돌리면 skip 경로마다 직전 라운드 finding 이 섭취되는
+# `start` 가 앞 목록을 지우는 자리를 가용성 판정 뒤로 옮기면 건너뛰는 경로마다 직전 라운드 finding 이 섭취되는
 # 보안 결함이 되살아나는데, 산문을 읽는 락으로는 잡히지 않는다 — 이 파일이 실행으로 잰다.
 #
 # 펜스는 그 파일을 읽지 않는다 — 소비자는 절차서 5단계의 `docreview_route.py prepare-recritic` 이다. 그래서 둘을 잰다:
 #   · A) 디스크의 사후상태 — 직전 라운드의 목록이 이번 라운드의 실패 기록(사유)으로 바뀌었는가.
 #   · D · A3) 하류가 실제로 무엇을 보는가 — 직전 라운드의 지적이 섭취되지 않는다.
-# 실제로 띄운 라운드(답을 받는 자리 · 라운드 사이)는 `test_doc_review_codex_rounds.py` 가 잰다.
+# 실제로 띄운 라운드(답을 받는 자리 · 라운드 사이)는 `shared/tests/test_codex_rounds.py` 가 잰다.
 #
 # ── 판정 방식 ────────────────────────────────────────────────────────────────
 # 리터럴 존재가 아니라 **관측된 사후상태**로 판정한다. 주석·산문·죽은 분기는 스텁에
@@ -108,8 +108,8 @@ BASE="/usr/bin:/bin"
 
 # ── 하니스 전제 — sid 가 «도출»을 통과하는가 (이 락 자신의 vacuity 바닥) ─────
 # `state_path.py` 의 세션 이름 검사는 **8자 이상**을 요구한다. 짧은 sid 를 쓰면 도출이
-# 조용히 실패해 `$CODEX_YAML` 이 비고, 그러면 진입 중화는 **설계상 no-op** 이 된다 —
-# 아래 케이스는 「중화가 안 됐다」가 아니라 「아무것도 재지 않았다」가 되는데 둘의 겉모습이
+# 조용히 실패해 `$CODEX_YAML` 이 비고, 그러면 게이트가 `start` 를 부르지 않아 앞 목록도 그대로다 —
+# 아래 케이스는 「지우지 않았다」가 아니라 「아무것도 재지 않았다」가 되는데 둘의 겉모습이
 # 같다. 쓰는 이름을 전부 미리 통과시켜, 계측기가 죽은 채로 판정이 나오는 것을 막는다.
 SIDS="rs01kill rs02noin rs03noip rs04nodt rs09down rs10ctlx
       rs12pred rs21kill rs22noin rs23noip rs24nodt rs30plce
@@ -301,8 +301,8 @@ else
 fi
 
 # ── E) 셸 옵션 상속 — `set -euo pipefail` 을 앞에 붙여도 같은 사후상태인가 ──────
-# 앞 블록의 errexit 는 실패한 명령 하나로 펜스를 죽인다. 중화 명령이 실패하는 권한 조합이나
-# 러너의 non-zero 에서 펜스가 죽으면 잔존물이 살고 SKIPPED 공시조차 안 난다. 판정은 평상시
+# 앞 블록의 errexit 는 실패한 명령 하나로 펜스를 죽인다. 앞 목록을 못 지우는 권한 조합이나
+# `start` 의 0 아닌 종료 코드에서 펜스가 죽으면 잔존물이 살고 SKIPPED 공시조차 안 난다. 판정은 평상시
 # 실행(A 의 쌍둥이 셀)과 **같은 디스크 사후상태** + 판결 줄이다.
 errexit_case() {   # errexit_case <라벨> <sid> <쌍둥이 sid> <bin> <기대 판결> [env…]
   local label="$1" sid="$2" twin="$3" bin="$4" want="$5"; shift 5
@@ -363,7 +363,7 @@ OBS_LINE='printf "ROOT=%s\nSID=%s\nSTATE_DIR=%s\nCODEX_YAML=%s\n" "${ROOT:-}" "$
 { cat "$FENCE"; printf '%s\n' "$OBS_LINE"; } > "$SCRATCH/fence-only.sh"
 mkdir -p "$SCRATCH/other"; cp "$DOC_D" "$SCRATCH/other/design-sample.md"
 DOC_B="$SCRATCH/other/design-sample.md"
-place() {   # place <sid> <doc> <script> <관측 파일> — codex 는 kill switch 로 끈다(러너 무관)
+place() {   # place <sid> <doc> <script> <관측 파일> — codex 는 kill switch 로 끈다
   local home="$SCRATCH/$1"; mkdir -p "$home"
   ( cd "$home" && env -i PATH="$BIN_OK:$BASE" HOME="$home" PYTHONDONTWRITEBYTECODE=1 \
       CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID="$1" \

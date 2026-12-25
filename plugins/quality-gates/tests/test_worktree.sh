@@ -117,7 +117,7 @@ for agent in security-reviewer code-recritic; do
   fi
 done
 
-# --- Test 7: codex-reviewer is a script, not an agent ---
+# --- Test 7: codex 는 agent 가 아니라 codex_review.py 가 띄운다 ---
 if [[ -f "$PLUGIN_DIR/agents/codex-reviewer.md" ]]; then
   no "T7: codex-reviewer.md should be absent (codex-reviewer is a script now)"
 else

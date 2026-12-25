@@ -21,7 +21,7 @@
 #     치우는가(M2), 상태 디렉토리 부재의 사유를 가르는가, 따로 돈 degrade-append 의 record 가 원장 또는
 #     두 번째 채널에 닿는가(M3).
 #   · Q 재비판을 건너뛴 라운드(`finalize --recritic-skipped`)를 엔진이 게이트 첫 줄 경고로 내는가(brief 프로필).
-# 실제로 띄운 라운드와 모델 판단 건너뜀은 `test_doc_review_codex_rounds.py` 가 잰다.
+# 실제로 띄운 라운드와 모델 판단 건너뜀은 `shared/tests/test_codex_rounds.py` 가 잰다.
 # 스크립트는 모두 리포 정본을 복사해 쓴다. PATH 는 진짜 `$PATH` 를
 # 이어붙이지 않는다 — 실제 codex 로 새는 경로를 막는다. 리포의 배포 지점은 건드리지 않는다.
 set -u
@@ -326,7 +326,7 @@ SEEN='printf "STATE=%s\nSTATE_DIR=%s\nCODEX_YAML=%s\nBUNDLE=%s\n" "${STATE:-}" "
 { cat "$INPUT"; cat "$FENCE"; printf '%s\n' "$SEEN"; } > "$SCRATCH/b-input-fence.sh"
 { cat "$FENCE"; printf '%s\n' "$SEEN"; } > "$SCRATCH/b-fence-only.sh"
 { cat "$S_INPUT"; cat "$S_FENCE"; printf '%s\n' "$SEEN"; } > "$SCRATCH/s-input-fence.sh"
-place() {   # place <sid> <script> <관측 파일> [env…] — codex 는 kill switch 로 끈다(러너 무관)
+place() {   # place <sid> <script> <관측 파일> [env…] — codex 는 kill switch 로 끈다
   local sid="$1" script="$2" obs="$3"; shift 3
   mkdir -p "$SCRATCH/$sid"
   ( cd "$SCRATCH/$sid" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/$sid" PYTHONDONTWRITEBYTECODE=1 \
@@ -447,18 +447,18 @@ if [ "$rc" = "0" ] && ! grep -q "$OLD" "$b" 2>/dev/null && grep -qF '둘째 발�
 else
   no "B(잠긴 번들): rc=$rc 이거나 직전 번들이 남았거나 새 번들이 없다($(state_of "$b")) — 다음 셸의 fence 가 그것을 이번 번들로 codex 에 넘긴다"
 fi
-# 그 뒤 같은 자리에서 fence 가 돈다면 codex 를 건너뛰어야 한다 — 없는 번들로 러너를 부르지 않는다.
+# 그 뒤 같은 자리에서 fence 가 돈다면 codex 를 건너뛰어야 한다 — 없는 번들로 `start` 를 부르지 않는다.
 fire_at="$(where rb41bndf "$DOC_B")"
 ( cd "$SCRATCH/rb41bndf" && env -i PATH="$BIN_OK:$BASE" HOME="$SCRATCH/rb41bndf" CODEX_API_KEY=t PYTHONDONTWRITEBYTECODE=1 \
     CLAUDE_PLUGIN_ROOT="$PR" DEVBREW_SPEC_DISTILL_SESSION_ID=rb41bndf PAYLOAD="$DOC_B" \
     bash "$FENCE" ) >"$SCRATCH/rb41bndf.out" 2>"$SCRATCH/rb41bndf.fence.err"
 verdict rb41bndf "FAILED gate_inputs_missing" \
-  && ok "B→fence: 번들 실패 라운드 뒤의 fence 는 러너를 부르지 않고 gate_inputs_missing 으로 공시한다" \
-  || no "B→fence: 번들 실패 라운드 뒤에 러너가 불렸거나 공시가 없다 ($(state_of "$fire_at/brief-bundle.md") 번들)"
+  && ok "B→fence: 번들 실패 라운드 뒤의 fence 는 start 를 부르지 않고 gate_inputs_missing 으로 공시한다" \
+  || no "B→fence: 번들 실패 라운드 뒤에 start 가 불렸거나 공시가 없다 ($(state_of "$fire_at/brief-bundle.md") 번들)"
 
 # ── H) 따로 도는 블록 — Bash 도구는 호출마다 새 셸이다 ─────────────────────────────
 # 진입 게이트·degrade 원장은 check_brief.py · brief_review_state.py 의 형제 모듈이 필요해 리포의 배포
-# 루트를 쓴다(상태 루트는 cwd 가 git 밖인 스크래치라 그 안에 생긴다). 러너가 없는 블록이라 스텁이 필요 없다.
+# 루트를 쓴다(상태 루트는 cwd 가 git 밖인 스크래치라 그 안에 생긴다). codex 를 부르지 않는 블록이라 스텁이 필요 없다.
 RPR="$ROOT/plugins/spec-distill"
 APPEND_BLK="$SCRATCH/append.sh"; cut_block "$SKILL" '^## kill switch' > "$APPEND_BLK"
 GATE_BLK="$SCRATCH/gate.sh";     cut_block_with "$SKILL" '^## 진입 게이트' 'check_brief\.py" gate' > "$GATE_BLK"   # 절의 첫 펜스는 의존 확인이다

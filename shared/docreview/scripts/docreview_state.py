@@ -172,9 +172,7 @@ def load_profile(path) -> dict:
     lr_extra = [k for k in lr if k not in ("layer1", "layer2")]
     if lr_extra:
         raise ProfileError("layer_rubric_fields_unknown:%s" % ",".join(lr_extra))
-    # 층 항목은 문자열이다 — 러너도 문자열 목록이 아니면 멈춘다(한 판정, Task 3c R43). 층 범주명은
-    # 정규식이 아니므로 컴파일하지 않는다 — 러너는 문자열이면 그대로 싣는다(`"c++"` 를 게이트만
-    # `bad_regex` 로 거절하던 반대 방향 발산).
+    # 층 범주명은 정규식이 아니라 문자열이다. `"c++"` 같은 이름을 받으려고 컴파일하지 않는다.
     _str_list(lr["layer1"], "layer_rubric.layer1", regex=False)
     _str_list(lr["layer2"], "layer_rubric.layer2", regex=False)
     # must_catch — 승인을 막는 축. 그 밖의 rubric 축이 advisory 다(정의상 fail-closed: rubric 밖 category ·

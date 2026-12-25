@@ -122,7 +122,7 @@ else
   no "양성 짝: design-doc 이 거절됐다 — $(cat "$TMPD/err5")"
 fi
 
-# ⑥ (Task 3c R34) 본문 — 탐지·재비판 agent 와 codex 가 함께 읽는 루브릭. 공백뿐이면 멈춘다. 양의 짝은 ③
+# ⑥ (Task 3c R34) 본문 — 탐지 · 재비판 agent 가 함께 읽는 루브릭. 공백뿐이면 멈춘다. 양의 짝은 ③
 # (본문이 있는 배포 프로필 셋 통과).
 python3 - "$DD" "$TMPD/body-empty.md" <<'PY'
 import sys
