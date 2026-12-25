@@ -358,6 +358,15 @@ class Usable(unittest.TestCase):
         (self.work / "sub").mkdir(exist_ok=True)
         self.assertEqual(self.of_spec(self.work / "s-design.md", root=self.work / "sub"), (0, "leader-usable: YES"))    # 같은 트리의 안쪽 폴더
 
+    def test_a_session_outside_any_work_tree_still_gets_a_verdict(self):
+        # 깨지면: bare 저장소에서 부른 리뷰가 판결 줄 없이 사용법 오류만 받는다
+        self.github_origin()
+        bare = self.root.parent / "b.git"
+        git(self.root, "clone", "-q", "--bare", str(self.root), str(bare))
+        git(bare, "remote", "set-url", "origin", "https://github.com/o/r.git")
+        rc, line = self.of_spec(self.work / "s-design.md", root=bare)
+        self.assertEqual((rc, line[:len("leader-usable: NO ")], str(bare) in line), (3, "leader-usable: NO ", True), line)
+
     def test_a_design_without_a_branch_is_not_called_the_default_branch(self):
         self.github_origin()
         git(self.work, "switch", "-q", "--detach", "trunk")
@@ -839,6 +848,16 @@ class Release(unittest.TestCase):
         self.assertEqual((rc, out[:len("release: KEPT ")]), (1, "release: KEPT "), self.err)
         self.assertEqual(("worktrees/left.txt" in out, "worktrees/other/" in out, path.name in out), (True, True, False), out)
         self.assertEqual((self.head(), path.exists()), ("refs/heads/feature/work", True))
+
+    def test_a_roadmap_worktree_that_cannot_be_looked_at_is_not_called_missing(self):
+        # 깨지면: 있는 worktree 를 없다고 말해, 남은 자리를 아무도 치우지 않는다
+        shut = self.t / "shut"
+        shut.mkdir()
+        shut.chmod(0)
+        self.addCleanup(shut.chmod, 0o700)
+        rc, out = self.release("--roadmap-worktree", str(shut / "rm"))
+        self.assertEqual((rc, out[:len("release: DONE ")]), (0, "release: DONE "), out)
+        self.assertEqual((str(shut / "rm") in out, "아무것도 없" in out), (True, False), out)
 
     def failing_git(self, words, said):
         """그 낱말이 든 git 명령만 실패하는 환경."""

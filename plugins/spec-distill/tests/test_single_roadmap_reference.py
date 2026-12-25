@@ -187,7 +187,8 @@ class Reference(unittest.TestCase):
         # 깨지면: 「두 에픽으로 나눈다」 는 옛 요구가 되비춤만 거쳐 하나짜리 설계에 그대로 들어간다
         judge = paragraph_with(STEP3, "- 판단: 조사")
         ask = sentence_with(judge, "나누는 것을 전제한")
-        self.assertIn("첫 설계 질문", ask)
+        self.assertRegex(ask, r"첫 설계 질문에서 .*묻는다")
+        self.assertIn("걸음 3", sentence_with(text("references/conducting-manual.md"), "나누는 것을 전제한"))      # 손 절차로 가도 같다
         self.assertLess(judge.index("되비춤으로 확인한다"), judge.index(ask))
         back = item_with(section(DRAFT_SKILL, "## 되돌아가는 길"), "- `leader-usable: YES`")
         self.assertIn("고치지 않", sentence_with(back, "나누는 것을 전제한"))
