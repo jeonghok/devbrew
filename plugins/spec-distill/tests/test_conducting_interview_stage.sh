@@ -114,9 +114,10 @@ b2_block="$(awk '/^#### B-2/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
 { [[ -n "$b2_block" ]] && grep -qF '`AskUserQuestion` 으로 묻고 하나를 고르게 합니다' <<<"$b2_block"; } \
   && ok "AC20: Step B proceed 게이트가 AskUserQuestion 으로 묻는다 (B-2 스코프)" \
   || no "AC20: B-2 블록이 AskUserQuestion 으로 묻지 않는다"
-grep -qF '「확정하고 이어서 brainstorming」 · 「확정 목록 수정」 · 「brief만 종료」 셋이고' <<<"$b2_block" \
-  && ok "AC5 · AC2 · AC20: B-2 게이트의 갈래 셋과 그 이름 (확정하고 이어서 brainstorming · 확정 목록 수정 · brief만 종료)" \
+grep -qF '「확정하고 이어서 리더 — 로드맵 PR 머지까지」 · 「확정 목록 수정」 · 「brief만 종료」 셋이고' <<<"$b2_block" \
+  && ok "AC5 · AC2 · AC20: B-2 게이트의 갈래 셋과 그 이름 (확정하고 이어서 리더 — 로드맵 PR 머지까지 · 확정 목록 수정 · brief만 종료)" \
   || no "AC5 · AC2 · AC20: B-2 게이트의 갈래 셋 이름이 없다"
+# 리더로 넘길 수 없는 레포의 이름(확정하고 이어서 brainstorming)은 이름 표에 있다 — test_end_gates.sh 가 본다.
 grep -qF '「확정하고 /compact 후' <<<"$b2_block" \
   && no "AC5: 옛 「확정하고 /compact 후 …」 라벨이 B-2 게이트에 남았다" \
   || ok "AC5: 옛 압축 라벨이 B-2 게이트에 없다 (양성 짝: 위 이어서 라벨)"
@@ -131,7 +132,7 @@ grep -qF -- '- **하나짜리 일 — 기타 칸 「/new 후」**: ' <<<"$b3_blo
 grep -qE -- '^- \*\*[①②]' <<<"$b3_block" \
   && no "AC5: B-3 에 옛 ①/② 번호 불릿이 남았다" \
   || ok "AC5: B-3 에 옛 ①/② 번호 불릿이 없다 (양성 짝: 위 두 불릿)"
-grep -qF '바로' <<< "$(grep -F '갈래는 「확정하고 이어서 brainstorming」' <<<"$b2_block")" \
+grep -qF '바로' <<< "$(grep -F '갈래는 「확정하고 이어서 리더 — 로드맵 PR 머지까지」' <<<"$b2_block")" \
   && no "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 남았다" \
   || ok "AC4(next-session): B-2 옵션 라벨에 「바로」 진행이 없다 (양성 짝: 위 라벨 단언)"
 grep -qF '두 줄 명령을 노출하지 *않고*' <<<"$b2_block" \
@@ -598,7 +599,7 @@ for tok in 'provisional_on' '블록 없이' '직전 답에서'; do
     && no "AC3: 라운드 규약 절에 «${tok}» 잔존" || ok "AC3: 라운드 규약 절에 «${tok}» 없음"
 done
 # SKILL.md 자기 줄 수 상한 = 실측 + 8. 로드 표면이 순증하는 편집은 그 편집에서 실측 + 8 로 올리고, 순감이면 올리지 않는다.
-SKILL_LINE_CAP=671
+SKILL_LINE_CAP=672
 [[ "$(skill_own_lines "$SKILL")" -lt "$SKILL_LINE_CAP" ]] \
   && ok "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") < $SKILL_LINE_CAP (조사 특화 순증 + 진입 단계 흡수)" \
   || no "AC3/C9: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") ≥ $SKILL_LINE_CAP"
