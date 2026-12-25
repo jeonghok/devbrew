@@ -47,6 +47,7 @@ ROLE_DOC = "리더 역할 문서의 고유 글 7f3a"   # 리더 묶음 본문에
 NOTE_BODY = ("## 지금 자리\n\n- E1 — 걸음 3 · 계획 담당자를 보낸다\n\n## 아직 문서에 없는 것\n\n- 없음\n\n"
              "## 열어 둔 질문\n\n- 없음\n\n## 들고 있는 것\n\n- 없음\n")
 TIME_LINE = re.compile(r"맞추기 — [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} 기준")
+RESUME_TAIL = " · 지시서: " + str(SCRIPTS.parent / "references" / "conducting-resume.md")
 ELAPSED_LINE = re.compile(r"지난 시간 — 기계 상태를 마지막으로 쓴 때부터 .+")   # 둘째 시각 줄 — 벽시계로 바뀐다
 
 GH = """#!/bin/sh
@@ -275,8 +276,21 @@ class Repeat(SyncRepo):
         rc, out, err = self.sync()   # 이 실행이 표지를 잡고 캐시를 쓴다
         self.assertEqual(rc, 0, out + err)
         self.assertIn("\n표지 — 새로 잡았다\n", out)
-        self.assertIn("지난 시간 — 기계 상태를 마지막으로 쓴 때부터 2시간 0분", out.splitlines())
+        self.assertIn("지난 시간 — 기계 상태를 마지막으로 쓴 때부터 2시간 0분" + RESUME_TAIL, out.splitlines())
         self.assertGreater(machine.stat().st_mtime, then + 3600)   # 이 실행이 기계 상태를 썼다 — 끝에서 쟀다면 0분이다
+
+    def test_long_rest_shows_doc_without_anomaly(self):   # 설계 §7 · AC20
+        self.sync()
+        fresh = self.sync()[1]
+        then = time.time() - 2 * 3600 - 5
+        for e in self.mdir().iterdir():
+            if e.is_file() and not e.is_symlink():
+                os.utime(str(e), (then, then))
+        rc, rested, err = self.sync()
+        self.assertEqual((rc, err), (0, ""), rested)
+        said = [[l for l in out.splitlines() if l.startswith("지난 시간 — ")] for out in (fresh, rested)]
+        self.assertEqual([l.count(RESUME_TAIL) for ls in said for l in ls], [0, 1], said)
+        self.assertEqual(rested.count("이상:"), fresh.count("이상:"))
 
 
 class Stops(SyncRepo):
