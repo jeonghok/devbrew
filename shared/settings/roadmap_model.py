@@ -885,9 +885,7 @@ def handoff_rows(givers, stages: dict, records: dict, record_label=None, before=
                 row.update(state="이슈", basis="GitHub 이슈 %s — 처리 여부는 GitHub 이 안다" % recv)
             elif recv in (RECEIVER_DROP, RECEIVER_NEW):   # 사용자의 답 줄이 있어야 받는 곳이다
                 got = answered((giver,), spec, item, items, records.get(giver, ""), recv)
-                if got is None and record_label:   # team 문서에는 답 줄을 적는 길이 없다
-                    row.update(state="받는 곳 없음", basis=NOT_RECEIVER % recv)
-                elif got is None:
+                if got is None:
                     row.update(state="받는 곳 없음", basis="%s에 이 항목의 %s 답 줄로 읽히는 줄이 없다"
                                % (record_of(giver), recv) if _sole(items, item) else SAME_TEXT)
                 elif recv == RECEIVER_DROP:

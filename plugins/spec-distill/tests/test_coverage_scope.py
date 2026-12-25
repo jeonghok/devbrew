@@ -114,6 +114,13 @@ class Acs(unittest.TestCase):
         r = cbc.check_impl(spec_with(rows, record=line), "AC1: 구현됨 — x", epic_ids={"E1", "E2"}, spec_rel="docs/s.md")
         self.assertEqual(r["no_receiver"], ["다"])
 
+    def test_given_record_is_read_instead_of_the_design(self):   # team 형식 — 답 줄은 INTENT.md 의 결정 기록에 있다
+        line = M.answer_line("2026-12-23", M.handoff_key("E1", "docs/s.md", "나"), "버림", "버린다")
+        for design, given, want in ((None, line, []), (line, "", ["나"]), (line, None, [])):
+            r = cbc.check_impl(spec_with([("나", "버림")], record=design), "AC1: 구현됨 — x", epic_ids={"E1"}, spec_rel="docs/s.md",
+                               record=given)
+            self.assertEqual((r["no_receiver"], r["receiver_unknown"]), (want, []))
+
     def test_unreadable_roadmap_leaves_only_the_empty_receiver(self):   # 로드맵 형식을 모른다 — 버림 · 새 에픽도 단정하지 않는다
         r = cbc.check_impl(spec_with(ROWS), "AC1: 구현됨 — x", receiver_problem="로드맵을 못 읽었다")
         self.assertEqual((r["no_receiver"], r["receiver_unknown"]), (["다"], ["로드맵을 못 읽었다"]))
@@ -165,7 +172,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(r["no_receiver"], ["AC3 넘김"])
         self.assertEqual(rc, 1)
 
-    def test_impl_drop_and_new_epic_count_only_in_the_old_layout(self):
+    def test_impl_drop_and_new_epic_count(self):
         self.git("init", "-q")   # 답 줄의 경로는 설계문서의 worktree 에서 잰다
         line = M.answer_line("2026-12-23", M.handoff_key("R5", "docs/s.md", "나"), "버림", "버린다")
         (self.tmp / "docs").mkdir()
@@ -174,12 +181,13 @@ class Cli(unittest.TestCase):
                         encoding="utf-8")
         (self.tmp / "one.md").write_text("AC1: 구현됨 — x\n", encoding="utf-8")
         team = ROADMAP.replace("type: roadmap\n", "type: roadmap\nlayout: team\n").replace("묶음: R5.md", "묶음: jobs/R5/sources.md")
-        for text, want in ((ROADMAP, ["다"]), (team, ["가", "나", "다"])):
+        unknown = "로드맵의 산출물 칸에 docs/s.md 가 있는 에픽이 0개라 버림 의 답 줄을 읽을 INTENT.md 를 정하지 못했다"
+        for text, want, why in ((ROADMAP, ["다"], []), (team, [], [unknown])):   # 이 문서는 team 과제 폴더 밖이다
             (self.tmp / "rm" / "roadmap.md").write_text(text, encoding="utf-8")
             rc, out, _err = self.run_cbc("--impl", str(spec), str(self.tmp / "one.md"), "--json")
             r = json.loads(out)
-            self.assertEqual((rc, r["no_receiver"], r["receiver_unknown"]), (1, want, []))
-            self.assertEqual("새 에픽" in r["receiver_rule"], text is ROADMAP)
+            self.assertEqual((rc, r["no_receiver"], r["receiver_unknown"]), (1, want, why))
+            self.assertIn("새 에픽", r["receiver_rule"])
 
     def git(self, *args):
         subprocess.run(["git", "-c", "user.email=x@y", "-c", "user.name=x", *args], cwd=str(self.tmp), check=True,

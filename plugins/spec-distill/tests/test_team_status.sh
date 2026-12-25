@@ -681,6 +681,16 @@ assert_eq "$(js "$T/s.json" "$HO")" "[('E1', 'E3', '확인됨', 'E3 INTENT.md �
 sub "$TM/jobs/E3/INTENT.md" "## 결정 기록" "## 결정 기록 아님" && step "E3 결정 기록 칸 깨짐" || fail_step "E3 결정 기록 칸 깨짐"
 assert_eq "$(js "$T/s.json" "$HO")" "[('E1', 'E3', '셀 수 없음', 'E3 INTENT.md 의 결정 기록 읽기 불가')]" "넘김: 받는 과제의 결정 기록을 못 읽으면 셀 수 없음"
 back "$MAIN_AT"
+# 미룸 답 줄 — 준 과제(E1)의 INTENT.md 에서 읽는다
+DO="[(h['state'], h['basis']) for h in r['handoffs'] if h['item']=='버릴 일']"
+g checkout -q feature/tm-e1 && printf '| 버릴 일 | 이유 | 버림 |\n' >> "$W/$J1/design.md" && step "E1 버림 한 행" || fail_step "E1 버림 한 행"
+assert_eq "$(js "$T/s.json" "$DO")" "[('받는 곳 없음', 'E1 INTENT.md 의 결정 기록에 이 항목의 버림 답 줄로 읽히는 줄이 없다')]" "미룸 답: 답 줄이 없는 버림은 받는 곳 없음"
+DROPPED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import roadmap_model as M; print(M.answer_line("2026-12-23", M.handoff_key("E1", sys.argv[2], "버릴 일"), "버림", "버린다"))' "$S" "$J1/design.md")"
+printf '%s\n' "$DROPPED" >> "$W/$J1/INTENT.md" && step "E1 버림 답 줄" || fail_step "E1 버림 답 줄"
+assert_eq "$(js "$T/s.json" "$DO")" "[('버림', 'E1 INTENT.md 의 결정 기록')]" "미룸 답: 준 과제 INTENT.md 의 답 줄을 읽는다"
+sub "$J1/INTENT.md" "## 결정 기록" "## 결정 기록 아님" && step "E1 결정 기록 칸 깨짐" || fail_step "E1 결정 기록 칸 깨짐"
+assert_eq "$(js "$T/s.json" "$DO")" "[('셀 수 없음', 'E1 INTENT.md 의 결정 기록 읽기 불가')]" "미룸 답: 준 과제의 결정 기록을 못 읽으면 셀 수 없음"
+back "$RECEIVED_AT"
 # 판정 — 결과 파일의 Ruling 줄 · 결과 파일이 없는 과제 · 결정 블록 · 읽지 못한 결과 파일
 g checkout -q feature/tm-e1 && back "$RECEIVED_AT" && sub "$R1" "끝 — $CODE" $'Ruling: 알림 픽스처의 판정 — 읽는 자리는 결과 파일이다\n끝 — '"$CODE" \
   && step "결과 파일의 판정 줄" || fail_step "결과 파일의 판정 줄"

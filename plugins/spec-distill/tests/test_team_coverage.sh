@@ -246,6 +246,33 @@ printf -- '---\ntype: job-result\nstage: implement\nplan: 1\nattempt: 1\nrole: w
 assert_contains "$(cat "$T/out.txt")" "보고에 없는 AC — AC2" "--impl: 닫히지 않은 펜스 뒤의 AC2 는 보고에 없다"
 assert_eq "$(sed -n '$p' "$T/out.txt")" "알림 — 결과 파일의 AC 줄을 다 읽지 못했다: result-open.md — 본문의 코드 펜스가 닫히지 않았다 — 끝까지 펜스 안으로 읽어 기계 줄을 읽지 않았다" "--impl: 기계 줄을 빠뜨린 결과 파일은 첫 사유를 알림 끝 줄로"
 
+# ── --impl 의 받는 곳 — 답 줄은 그 과제 INTENT.md 의 결정 기록에서 읽는다 ──────
+deferring() { printf -- '---\nroadmap: %s\n---\n\n# 미룸 픽스처\n\n## Acceptance Criteria\n\n- AC1: 하나\n\n## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|\n%s\n' "$RM" "$1"; }   # deferring <미룸 행들>
+drop_answer() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import roadmap_model as M; print(M.answer_line("2026-12-23", M.handoff_key(*sys.argv[2:5]), "버림", "버린다"))' "$S" "$@"; }   # drop_answer <준 과제> <문서> <항목>
+received() { (cd "$W" && python3 "$C" --impl "$1" "$T/one.md" --json) > "$T/out.txt" 2>&1; jsf "(r['status'], r['no_receiver'], r['receiver_unknown'])"; }   # received <문서>
+printf 'AC1: 구현됨 — a\n' > "$T/one.md"
+cp "$W/$J1/INTENT.md" "$T/intent-e1"
+deferring "$(printf '| 가 | 이유 | 새 에픽 |\n| 나 | 이유 | 버림 |\n| 다 | 이유 | E9 |')" > "$W/$J1/design.md"
+assert_eq "$(received "$J1/design.md")" "(1, ['나', '다'], [])" "--impl: 새 형식의 「새 에픽」 은 받는 곳이고 답 줄이 없는 「버림」 은 아니다"
+drop_answer E1 "$J1/design.md" 나 >> "$W/$J1/INTENT.md"
+assert_eq "$(received "$J1/design.md")" "(1, ['다'], [])" "--impl: INTENT.md 에 답 줄이 있는 「버림」 은 받는 곳 없는 미룸이 아니다"
+sed 's/^## 결정 기록$/## 결정 기록 아님/' "$W/$J1/INTENT.md" > "$T/broken" && cp "$T/broken" "$W/$J1/INTENT.md"
+assert_eq "$(received "$J1/design.md")" "(1, ['다'], ['$J1/INTENT.md 의 결정 기록을 읽지 못했다: 칸이 없다: ## 결정 기록'])" "--impl: 결정 기록 칸을 못 읽으면 「버림」 은 검사 불가"
+rm "$W/$J1/INTENT.md"
+assert_eq "$(received "$J1/design.md")" "(1, ['다'], ['$J1/INTENT.md 를 읽지 못해 버림 의 답 줄을 맞추지 못했다'])" "--impl: INTENT.md 를 못 읽으면 「버림」 은 검사 불가"
+cp "$T/intent-e1" "$W/$J1/INTENT.md"
+# 과제 폴더 밖 산출물 — 로드맵의 산출물 칸으로 과제를 찾는다
+cp "$W/$RM" "$T/roadmap-before"; cp "$W/$TM/jobs/E2/INTENT.md" "$T/intent-e2"
+deferring "| 나 | 이유 | 버림 |" > "$W/docs/tv/survey.md"
+NOJOB="로드맵의 산출물 칸에 docs/tv/survey.md 가 있는 에픽이 %d개라 버림 의 답 줄을 읽을 INTENT.md 를 정하지 못했다"
+drop_answer E2 docs/tv/survey.md 나 >> "$W/$TM/jobs/E2/INTENT.md"
+assert_eq "$(received docs/tv/survey.md)" "(1, [], ['$(printf "$NOJOB" 0)'])" "--impl: 산출물 칸에 없는 과제 폴더 밖 파일의 「버림」 은 검사 불가"
+sed "s|^- 산출물: .*|- 산출물: docs/tv/survey.md|" "$T/roadmap-before" > "$W/$RM"
+assert_eq "$(received docs/tv/survey.md)" "(0, [], [])" "--impl: 과제 폴더 밖 산출물은 그 칸을 가진 과제의 INTENT.md 에서 답 줄을 읽는다"
+cp "$T/intent-e2" "$W/$TM/jobs/E2/INTENT.md"
+assert_eq "$(received docs/tv/survey.md)" "(1, ['나'], [])" "--impl: 그 과제의 INTENT.md 에 답 줄이 없으면 받는 곳 없는 미룸"
+cp "$T/roadmap-before" "$W/$RM"; rm "$W/docs/tv/survey.md"
+
 # ── 옛 형식 — notices 칸 · 알림 줄이 없다 ──────────────────────────────────
 mkdir -p "$T/old"
 printf -- '---\ntype: epic-bundle\nepic: X1\nroadmap: docs/none/roadmap.md\nids: [C1]\n---\n\n# X1 — 옛 묶음\n' > "$T/old/X1.md"

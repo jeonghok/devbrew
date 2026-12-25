@@ -1243,7 +1243,7 @@ def _read_sections(block: dict, heading: str, label: str):
 
 
 def _team_sections(team, block: dict, label: str, report: dict, records: dict, bad_records: dict, rulings: dict):
-    """team 블록의 넘김 확인 글(INTENT.md 결정 기록)과 판정(결과 파일의 `Ruling:` 줄). 결정 블록은 옛 형식처럼 빈 글 · 판정 없음.
+    """team 블록의 미룸 답 · 넘김 확인 글(INTENT.md 결정 기록)과 판정(결과 파일의 `Ruling:` 줄). 결정 블록은 옛 형식처럼 빈 글 · 판정 없음.
     읽지 못하면 옛 형식처럼 그 블록의 경고와 검사 불가 사유로 낸다 — 다만 단계가 이미 「알 수 없음」 인 블록은 그 사유가
     같은 사실을 말하고 종료 코드도 이미 3 이라 겹쳐 내지 않는다(넘김은 그래도 셀 수 없음이 된다)."""
     bid, tree = block["id"], block.get("tip")
@@ -1387,7 +1387,7 @@ def build(git: Git, args) -> dict:
     record_label = team_layout.INTENT_FILE + " 의 결정 기록" if team else None
     told_failures = len(git.failures)
     for b in blocks:
-        if team:   # 넘김 확인 줄은 INTENT.md 결정 기록에서, 판정은 결과 파일에서 읽는다
+        if team:   # 미룸 답 줄 · 넘김 확인 줄은 INTENT.md 결정 기록에서, 판정은 결과 파일에서 읽는다
             _team_sections(team, b, record_label, report, records, bad_records, rulings)
             continue
         got, errs = _read_sections(b, RECORD_HEADING, "지휘 기록")
@@ -1406,8 +1406,8 @@ def build(git: Git, args) -> dict:
     report["handoffs"] = handoff_rows(givers, stages, records, record_label=record_label,
                                       before=frozenset() if team else unconfirmed_before(meta))
     for h in report["handoffs"]:
-        # 확인 줄은 받는 에픽의, 버림 · 새 에픽의 답 줄은 준 에픽의 기록에 있다(team 형식에는 답 줄이 없다)
-        keeper = h["giver"] if not team and h["receiver"] in (RECEIVER_DROP, RECEIVER_NEW) else h["receiver"]
+        # 확인 줄은 받는 에픽의, 버림 · 새 에픽의 답 줄은 준 에픽의 기록에 있다
+        keeper = h["giver"] if h["receiver"] in (RECEIVER_DROP, RECEIVER_NEW) else h["receiver"]
         if keeper in bad_records:
             h.update(state="셀 수 없음", basis="%s %s 읽기 불가" % (keeper, record_label or "지휘 기록"), old=False, bundle=None)
     for b in blocks:

@@ -361,7 +361,7 @@ class Reader:
         return ["%s 가 로드맵 블록과 다르다: %s — %s" % (team_layout.INTENT_FILE, block["id"], line) for line in lines]
 
     def record_text(self, tree, block: dict) -> str:
-        """그 트리의 INTENT.md 결정 기록 칸의 줄들 — 넘김 확인 줄을 읽는 글. INTENT.md 가 없으면(확인된 없음) 빈 글 —
+        """그 트리의 INTENT.md 결정 기록 칸의 줄들 — 미룸 답 줄 · 넘김 확인 줄을 읽는 글. INTENT.md 가 없으면(확인된 없음) 빈 글 —
         옛 형식에서 설계문서가 없는 블록과 같다(없음은 drift 의 알림이 알린다). 있는데 읽지 못하면 FormatError."""
         path = self.team.intent(block["id"])
         text = self.read(tree, path)
