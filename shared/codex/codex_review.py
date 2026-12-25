@@ -1087,6 +1087,7 @@ class Turn:
     state: str   # running · complete · aborted
     answer: str = ""
     error: str = ""   # 오류의 종류. 오류 없이 끝났으면 빈 글
+    message: str = ""   # 오류와 함께 온 글. 사람에게 보이기만 한다
 
 
 def _error_name(error: dict) -> str:
@@ -1095,6 +1096,15 @@ def _error_name(error: dict) -> str:
     if isinstance(info, dict) and len(info) == 1:
         info = next(iter(info))
     return info if isinstance(info, str) and re.fullmatch(r"[A-Za-z0-9_]+", info) else "turn_error"
+
+
+def _error_message(error: dict) -> str:
+    """codex 가 오류에 붙인 글(한도가 언제 풀리는지 등). 바깥에서 온 글이라 한 줄로 만들고, 토큰처럼 생긴 것을 가리고, 짧게 자른다."""
+    text = error.get("message")
+    if not isinstance(text, str):
+        return ""
+    line = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    return re.sub(r"(?<![A-Za-z0-9])(?:sk-|eyJ)[\w.*-]+", "<REDACTED>", line)[:300]
 
 
 def read_turns(record: Path) -> list:
@@ -1126,7 +1136,7 @@ def read_turns(record: Path) -> list:
                         raise TypeError("task_complete")
                     ended = turn(event)
                     ended.state, ended.answer = "complete", answer or ""
-                    ended.error = "" if error is None else _error_name(error)
+                    ended.error, ended.message = ("", "") if error is None else (_error_name(error), _error_message(error))
                 elif event["type"] == "turn_aborted" and turn(event).state == "running":
                     turn(event).state = "aborted"
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
@@ -1209,21 +1219,22 @@ def _turn_running(run: Run, hc: str, limit: float) -> bool:
 
 
 def _look(run: Run, record, alive: bool) -> tuple:
-    """지금의 판정. 기록을 읽지 못해도 앞서 쌓은 답이 있으면 성공이다."""
+    """지금의 판정과 실패한 사유, codex 가 그 오류에 붙인 글. 기록을 읽지 못해도 앞서 쌓은 답이 있으면 성공이다."""
     try:
         turns = _read(run, record)
     except Stop as exc:
         if not (run.answers and os.path.isfile(run.raw)):
             raise
         say("기록을 다시 읽지 못해 앞서 쌓은 답까지만 쓴다 — " + exc.detail)
-        return "done", ""
+        return "done", "", ""
     _keep(run, turns)
     answers = _answered(turns)
-    verdict = judge(turns, run.started_at, alive, time.time())
-    if verdict[0] == "done" and turns[-1] is not answers[-1]:
+    verdict, reason = judge(turns, run.started_at, alive, time.time())
+    if verdict == "done" and turns[-1] is not answers[-1]:
         why = {"complete": "empty_answer", "aborted": "끊김", "running": "끝나지 않음"}
-        say("마지막 답 뒤의 턴에는 답이 없다 — " + " · ".join(t.error or why[t.state] for t in turns[turns.index(answers[-1]) + 1:]))
-    return verdict
+        say("마지막 답 뒤의 턴에는 답이 없다 — " + " · ".join(
+            (t.error or why[t.state]) + (" %r" % t.message if t.message else "") for t in turns[turns.index(answers[-1]) + 1:]))
+    return verdict, reason, turns[-1].message if turns else ""
 
 
 def _clear_failure(run: Run, run_dir: Path) -> None:
@@ -1292,9 +1303,9 @@ def wait(args) -> int:
             run = None   # 여기서 멈추면 목록에 손대지 않는다 — 그 사이 `start` 가 불렸으면 새 라운드의 것이다
             _still_ours(last)
             run = last
-            verdict, reason = _look(run, record, state not in ("finished", "gone"))
+            verdict, reason, told = _look(run, record, state not in ("finished", "gone"))
             if verdict == "failed":
-                raise Stop(reason, "창 %s · 기록 %r" % (run.window, run.record))
+                raise Stop(reason, "창 %s · 기록 %r" % (run.window, run.record) + (" · codex 가 낸 오류 %r" % told if told else ""))
             if verdict == "done":
                 run = None
                 _clear_failure(last, run_dir)
