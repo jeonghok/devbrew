@@ -31,10 +31,15 @@ LP="$RD/suite-lock-path.txt"
 [ -e "$LP" ] || exec "$@"
 
 overlap() {   # overlap <busy|unusable> <주인> <잡은 시각> — 기록에 덧붙이고, 이 실행의 첫 겹침이거나 덧붙이지 못했으면 화면 줄을 낸다
-  local ov="$RD/suite-overlap.txt" first=0 inner err why=""
+  local ov="$RD/suite-overlap.txt" first=0 inner err why="" rc
   [ -s "$ov" ] || first=1
-  # 리다이렉트 실패는 셸이 직접 알린다 — 묶음 바깥에서 받아 마지막 `: ` 뒤(까닭)만 쓴다
-  err="$( { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$ov"; } 2>&1 )" || why=" 겹침을 기록하지 못했다 — ${err##*: }"
+  # 리다이렉트 실패는 셸이 직접 알리므로 묶음 바깥에서 받는다. 오류 글은 첫 줄이다 — 쓰기가 실패하면 bash 3.2 는
+  # 쓰지 못한 기록을 그 뒤에 붙인다. 첫 줄의 마지막 `: ` 뒤가 까닭이다.
+  err="$( { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$ov"; } 2>&1 )" || {
+    rc=$?
+    err="${err%%$'\n'*}"; why="${err##*: }"
+    why=" 겹침을 기록하지 못했다 — ${why:-까닭을 얻지 못했다(종료 코드 ${rc})}"
+  }
   if [ "$first" = 1 ] || [ -n "$why" ]; then
     if [ "$1" = busy ]; then inner="잠금 주인: ${2} · ${3}"; else inner="잠금을 쓸 수 없었다"; fi
     printf '> [quality-gates] 차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — 결과가 경합일 수 있다(%s).%s\n' "$inner" "$why" >&2
