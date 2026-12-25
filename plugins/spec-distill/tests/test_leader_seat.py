@@ -845,6 +845,28 @@ class RulesReplay(TeamRepo):   # AC1 — 올리지 못한 규칙 고침을 남�
     def test_an_unreadable_start_stays_diverged_with_both_named(self):
         self.diverged_from("e" * 40)
 
+    def test_an_unreadable_start_stays_diverged_when_replayed_again(self):
+        """출발한 규칙 글을 읽지 못해 같은 출발을 두 줄로 남긴 뒤 올리지 못했고, 저쪽이 같은 출발의 사본을 또 고쳤다."""
+        base, hook = self.team.path(LS.RULES_BASE_FILE), self.o / "hooks" / "update"
+
+        def starts():
+            return CB.read(str(self.w), self.tip(), base).splitlines()
+
+        def theirs(root):
+            LS.rules_edit(root, rm(ALPHA), SID, drop=TEAM_RULE)
+            LS.rules_edit(root, rm(ALPHA), SID, add=self.Y)
+            hook.parent.mkdir(exist_ok=True)
+            hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            hook.chmod(0o755)
+        with self.unreadable_rules("origin/trunk"):
+            _lines, state = self.apart(lambda root: self.write(
+                {self.team.rules: TEAM_RULE + "\n" + self.X + "\n", base: LS.BASE_HEAD + self.g("rev-parse", "origin/trunk") + "\n"}), theirs)
+        hook.unlink()
+        self.assertEqual((state.verdict, len(starts()), len(set(starts()))), ("갈라짐", 2, 1))   # 양성 대조 — 같은 줄 둘
+        LS.rules_edit(str(self.m2), rm(ALPHA), SID, drop=self.Y)
+        self.assertTrue(self.write({self.team.status: "또 다시\n"}).pushed)
+        self.assertEqual(LS.rules_state(str(self.w), rm(ALPHA), self.tip()).verdict, "갈라짐", starts())
+
     def test_a_copy_dropped_by_sync_does_not_take_their_new_rule_with_it(self):   # sync 는 기본 브랜치와 같아진 사본만 지운다
         now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
         base = self.team.path(LS.RULES_BASE_FILE)

@@ -661,11 +661,13 @@ def pending_drop(root, roadmap_rel: str, session: str, rows: list, what: str = "
 
 def pending_left(root, roadmap_rel: str, before: list, rows: list) -> Optional[int]:
     """`rows` 를 빼다가 실패한 뒤 상태 브랜치에 남은 수(다중집합) — `before` 는 빼기 전의 모든 줄이다. 그때처럼 읽을 끝에서
-    읽는다 — 로컬 끝이 뒤처졌으면 처음부터 없던 줄을 지운 것으로 센다. 다시 읽지 못하면 None."""
-    team = CB.team_of(root, roadmap_rel)
-    tip = CB.seen_tip(root, team.name)[0] or CB.local_tip(root, team.name)
-    got = rules_copy.at(root, tip, team.path(CB.PENDING_FILE)) if tip else None
-    if got is None or got.state == rules_copy.STATES[2]:
+    읽는다 — 로컬 끝이 뒤처졌으면 처음부터 없던 줄을 지운 것으로 센다. 그 끝을 정하지 못하거나 읽지 못하면 까닭을 가리지 않고 None."""
+    try:
+        team = CB.team_of(root, roadmap_rel)
+        got = rules_copy.at(root, _read_tip(root, team.name), team.path(CB.PENDING_FILE))
+    except Exception:  # noqa: BLE001 — 실패를 알리는 길에서 부른다. 여기서 난 오류가 처음 사유를 가리지 않게 한다
+        return None
+    if got.state == rules_copy.STATES[2]:
         return None
     was, now = (collections.Counter(_row_key(r) for r in some) for some in (before, _parse_pending(got.text)[0]))
     return sum(max(0, n - max(0, was[key] - now[key])) for key, n in collections.Counter(_row_key(r) for r in rows).items())

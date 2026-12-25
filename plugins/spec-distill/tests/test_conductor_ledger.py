@@ -6416,6 +6416,78 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
                 self.assertNotIn("상태 브랜치의 2줄", out)
                 self.assertIn(L.BRANCH_GONE % 2, out)
 
+    def each_branch_only(self, check):
+        """줄이 상태 브랜치에만 있어 그 커밋이 첫 쓰기인 두 명령마다 `check(부르는 함수)` — `flush` 의 줄은 INTENT.md 에 이미 있다."""
+        intent, design = self.intent()
+        text = "결정 · 2026-12-25 · 줄"
+        self.add("A1 · 지휘 기록 · " + text)
+        self.assertEqual(self.flush(design)[0], 0)
+        self.assertIn(text, intent.read_text(encoding="utf-8"))
+        for call in (lambda: self.drop(text), lambda: self.flush(design)):
+            with self.subTest():
+                self.add("A1 · 지휘 기록 · " + text)
+                self.assertEqual((self.machine(), text in self.pending_text()), ([], True))   # 양성 대조 — 상태 브랜치에만 있다
+                check(call)
+
+    def test_a_failure_after_the_only_write_on_the_branch_says_the_lines_are_gone(self):
+        def check(call):
+            with mock.patch.object(LS.CB, "record_own", side_effect=cs.MachineError("시험")):
+                rc, out = call()
+            self.assertEqual((rc, self.pending_text(), self.remote_pending()), (3, "", ""), out)
+            self.assertIn(L.BRANCH_GONE % 1, out)
+        self.each_branch_only(check)
+
+    def test_a_failure_before_anything_changed_is_told_as_it_is(self):
+        def check(call):
+            with mock.patch.object(LS, "pending_drop", side_effect=LS.CB.BranchError(3, "시험")):
+                rc, out = call()
+            self.assertEqual((rc, out.strip().endswith("시험")), (3, True), out)
+            self.assertEqual(self.drop("결정 · 2026-12-25 · 줄")[0], 0)
+        self.each_branch_only(check)
+
+    def unseen_after(self, broken):
+        """`broken`(mock patch)이 상태 브랜치를 읽지 못하게 한 뒤의 실패 — 사유와 앞서 바꾼 자리는 남고 지운 수는 말하지 않는다."""
+        for on_machine, text in ((False, "지울 줄"), (True, "지울 다른 줄")):
+            with self.subTest(on_machine=on_machine):
+                self.add("A1 · 지휘 기록 · " + text)
+                if on_machine:
+                    self.on_machine(text)
+
+                def fail(*_a, **_k):   # 지우는 걸음부터 읽지 못한다
+                    broken.start()
+                    raise LS.CB.BranchError(3, "시험")
+                try:
+                    with mock.patch.object(LS, "pending_drop", side_effect=fail):
+                        rc, out = self.drop(text)
+                finally:
+                    broken.stop()
+                self.assertEqual((rc, "시험" in out, L.BRANCH_UNSEEN % 1 in out, L.CALL_AGAIN in out), (3, True, True, True), out)
+                self.assertEqual("기계 상태에서 1줄을 지웠다" in out, on_machine, out)
+                self.assertNotIn(L.BRANCH_GONE % 1, out)
+
+    def test_an_error_while_counting_again_keeps_the_first_reason(self):
+        self.unseen_after(mock.patch.object(LS.CB, "team_of", side_effect=LS.CB.BranchError(3, "설정")))
+
+    def test_a_tip_that_cannot_be_compared_is_not_counted(self):
+        self.unseen_after(mock.patch.object(LS.CB, "seen_tip", return_value=(None, "잴 수 없다")))
+
+    def test_lines_on_a_tracked_tip_that_diverged_meanwhile_are_not_told_as_gone(self):
+        text, behind = "지울 줄", self.tip()
+        self.add("A1 · 지휘 기록 · " + text)
+        self.g("update-ref", LS.CB.ref_of(TLS.ALPHA), behind)   # 줄은 받아 둔 끝에만 있다
+        self.on_machine(text)
+        real = LS.pending_drop
+
+        def diverge(*args, **kwargs):   # 읽은 뒤 지우기 직전에 로컬이 갈라졌다
+            other = self.g("commit-tree", behind + "^{tree}", "-p", behind, "-m", "갈라짐")
+            self.g("update-ref", LS.CB.ref_of(TLS.ALPHA), other)
+            return real(*args, **kwargs)
+        with mock.patch.object(LS, "pending_drop", side_effect=diverge):
+            rc, out = self.drop(text)
+        self.assertEqual((rc, text in self.remote_pending()), (1, True), out)
+        self.assertIn(L.BRANCH_UNSEEN % 1, out)
+        self.assertNotIn(L.BRANCH_GONE % 1, out)
+
     def test_lines_on_a_newer_tracked_tip_are_still_left_when_the_local_branch_cannot_move(self):
         _intent, design = self.intent()
         text = "결정 · 2026-12-25 · 줄"

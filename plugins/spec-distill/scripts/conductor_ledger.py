@@ -839,21 +839,22 @@ CALL_AGAIN = "막은 까닭이 풀리면 같은 명령을 다시 부른다(남�
 @contextlib.contextmanager
 def _after_first_write(done: list, left: list, branch=None):
     """첫 쓰기 뒤의 걸음 — 실패하면 되돌리지 않고, 사유 뒤에 바꾼 자리(`done`)와 다 지우지 못한 자리(`left`)를 적어 그 종료 코드로 끝낸다.
-    `done` 이 비었으면(아직 바꾼 것이 없으면) 사유 그대로다. 상태 브랜치에서 지우는 걸음이면 `branch` 로 (지우려던 줄 수, 남은 줄 수를
-    다시 세는 함수)를 준다 — 줄을 지운 커밋을 올린 뒤에도 실패할 수 있다."""
+    바꾼 것이 없으면 사유 그대로다. 상태 브랜치에서 지우는 걸음이면 `branch` 로 (지우려던 줄 수, 남은 줄 수를 다시 세는 함수 — 셀 수
+    없으면 None)를 준다 — 줄을 지운 커밋을 올린 뒤에도 실패할 수 있어, 바꾼 것이 있는지를 세어 본 뒤에 정한다."""
     try:
         yield
     except Exception as exc:   # 디스크 · 권한의 OSError 도 — 반만 바뀐 것을 말하지 않고 지나가지 않는다
-        if not done:
-            raise
+        want, still = (branch[0], branch[1]()) if branch is not None else (0, 0)
+        if still is None:
+            tail = "%s — %s" % (BRANCH_UNSEEN % want, CALL_AGAIN)
+        else:
+            if branch is not None:
+                done, left = done + ([BRANCH_GONE % (want - still)] if want > still else []), [BRANCH_LINES % still] if still else []
+            if not done:
+                raise
+            tail = "%s은 다 지우지 못했다 — %s" % (" · ".join(left), CALL_AGAIN) if left else "지울 줄은 남지 않았다"
         why = _why(exc) if isinstance(exc, (Fail, cs.MachineError)) else "쓰지 못했다(%s: %s)" % (type(exc).__name__, exc)
-        if branch is not None:
-            want, still = branch[0], branch[1]()
-            if still is None:
-                raise Fail(getattr(exc, "rc", 3), "%s — %s. %s — %s" % (why, " · ".join(done), BRANCH_UNSEEN % want, CALL_AGAIN)) from exc
-            done, left = done + ([BRANCH_GONE % (want - still)] if want > still else []), [BRANCH_LINES % still] if still else []
-        tail = "%s은 다 지우지 못했다 — %s" % (" · ".join(left), CALL_AGAIN) if left else "지울 줄은 남지 않았다"
-        raise Fail(getattr(exc, "rc", 3), "%s — %s. %s" % (why, " · ".join(done), tail)) from exc
+        raise Fail(getattr(exc, "rc", 3), "%s — %s" % (why, ". ".join(([" · ".join(done)] if done else []) + [tail]))) from exc
 
 
 def _take_out(rows: list):

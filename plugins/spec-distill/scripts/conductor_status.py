@@ -715,14 +715,15 @@ def _fetch_skips_state_branches(root) -> bool:
 
 def _waiting_rows(status: Status) -> tuple:
     """남이 쓴 STATUS 의 「기다리는 질문」 절 — (닫힌 꼴인 줄들, 꼴 밖이라 내지 않은 줄 수). 세 칸이 모두 닫힌 꼴일 때만 낸다.
-    과제 이름에 쓴 쪽의 기계 이름이 들었으면 `scrub` 이 그 자리를 `MACHINE_MARK` 로 바꿔 두었다 — 글자 하나로 보고 꼴을 본다."""
+    로드맵 밖 과제의 이름에 쓴 쪽의 기계 이름이 들었으면 `scrub` 이 그 자리를 `MACHINE_MARK` 로 바꿔 두었다 — 그 이름 안에서만 글자 하나로 본다."""
     rows, bad = [], 0
+    task = cs.ASK_NO_EPIC + "("
     for line in status.sections["기다리는 질문"]:
         if line == NONE_LINE:
             continue
         cells = line.split(SEP)
-        if (len(cells) == 3 and cs.ask_epic_ok(cells[0].replace(MACHINE_MARK, "x")) and cells[1] in cs.ASK_KINDS
-                and CB.parse_stamp(cells[2]) is not None):
+        epic = cells[0].replace(MACHINE_MARK, "x") if cells[0].startswith(task) else cells[0]
+        if len(cells) == 3 and cs.ask_epic_ok(epic) and cells[1] in cs.ASK_KINDS and CB.parse_stamp(cells[2]) is not None:
             rows.append({"epic": cells[0], "kind": cells[1], "since": cells[2]})
         else:
             bad += 1

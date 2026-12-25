@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -92,8 +93,8 @@ def _both(a: Optional[str], b: Optional[str]) -> str:
 
 
 def _start(root, onto_base: Optional[str], my_base: Optional[str]) -> str:
-    """다시 얹은 사본의 출발 기록 — 얹을 자리의 기록이 이 커밋의 기록을 이미 담았으면 그대로, 둘이 다르면 오래된 쪽 하나, 하나로 정하지 못하면 둘 다."""
-    if onto_base and set(_named(my_base)) <= set(_named(onto_base)):
+    """다시 얹은 사본의 출발 기록 — 얹을 자리의 기록이 이 커밋의 기록을 이미 담았으면(같은 줄의 수까지) 그대로, 둘이 다르면 오래된 쪽 하나, 하나로 정하지 못하면 둘 다."""
+    if onto_base and not Counter(_named(my_base)) - Counter(_named(onto_base)):
         return onto_base
     mine, theirs = base_commit(root, my_base), base_commit(root, onto_base)
     kept = older(root, theirs, mine) if mine and theirs else None
