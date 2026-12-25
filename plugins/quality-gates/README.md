@@ -477,6 +477,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 | `DEVBREW_QUALITY_GATES_DISABLE_CRITIQUE` | 문서 비평 | 은퇴 | `/quality-gates:artifact-critique` 를 부르지 않는다 |
 | `DEVBREW_QUALITY_GATES_DISABLE_E2E` | e2e 걷기 | 은퇴 | e2e 질문에 「아니오」 로 답한다. 실행 자체를 막으려면 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST` |
 | `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` | 의도 점검 | 은퇴 | 없음 — 단계를 지웠다(19.0.0) |
+| `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` | 의도 입력을 codex 에 싣는 것 | 은퇴 | 없음 — 의도는 늘 실린다. codex 를 끄려면 `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` |
 | `DEVBREW_SKIP_HOOKS=quality-gates:qg-gc` | 남의 세션 폴더 정리 | 은퇴 | 유예 시간 `DEVBREW_QUALITY_GATES_TTL_HOURS` 를 크게 준다 |
 <!-- switches:end -->
 
@@ -554,7 +555,6 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 
 | Env var | 효과 |
 |---|---|
-| `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` | **제거됨(13.0.0)** — 의도 입력은 언제나 codex 에 실린다. codex 를 끄려면 `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` 을 쓴다. 이 변수를 `1` 로 두어도 달라지는 것이 없고 알림도 나오지 않는다. |
 | `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` | ② 차등 테스트를 통째로 건너뛴다(리뷰 대상 저장소의 코드를 호스트 권한으로 돌리지 않는다). 판정은 `not-certified (kill-switch)` 다 — `clean` 도 실패도 아니다. `run-test-selection.sh` 도 집행한다(`run` 이 저장소 코드를 돌리지 않는다). 같은 약속으로 e2e 부팅도 막는다 — `e2e-state.sh` 가 지문 · 부팅을 거부하고 판정 줄의 e2e 칸이 `꺼짐(kill switch)` 이다. 코드 리뷰와 문서 비평, spec-distill 문서 리뷰의 codex 에게는 첫 글에 테스트와 재현 코드를 돌리지 말라고 적고 쓰기 자리를 주지 않지만, 명령 실행 자체는 막지 못한다. |
 
 자체 테스트 격리용 샌드박스(`create-sandbox` · `mutation-guard`)와 그 스위치는 v10.0.0 에서

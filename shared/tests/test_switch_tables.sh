@@ -95,7 +95,7 @@ if not bad: ok("두 표에 실린 이름은 두 표의 상태가 같다")
 '
 
 note "B2. names_pinned"
-# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 17 행은 상태가 「은퇴」 다.
+# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 18 행은 상태가 「은퇴」 다.
 # DEVBREW_QUALITY_GATES_DISABLE_WEB 은 다르다. 2026-12-24-codex-dispatch-check-design.md 가 되살려 quality-gates 표에 「남음」 으로
 # 더하고, spec-distill 표의 은퇴 행을 지웠다.
 run_section B2 '
@@ -111,6 +111,7 @@ EXPECT = {
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_CRITIQUE"): ("은퇴", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_E2E"): ("은퇴", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC"): ("은퇴", ()),
+    ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE"): ("은퇴", ()),
     ("quality-gates", "DEVBREW_SKIP_HOOKS=quality-gates:qg-gc"): ("은퇴", ()),
     ("spec-distill", "DEVBREW_SPEC_DISTILL_DISABLE_CODEX"): ("남음", ()),
     ("spec-distill", "DEVBREW_SPEC_DISTILL_DISABLE_WEB"): ("남음", ()),
