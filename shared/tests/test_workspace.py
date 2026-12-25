@@ -211,6 +211,19 @@ class RootTests(IsolatedGit):
         self.assertEqual(out.strip(), "/srv/root")
         self.assertEqual(self.cli("root")[1].strip(), "/local/root")
 
+    def test_root_not_absolute_is_rc4_with_value(self):
+        for value in ("~/ws", "ws"):
+            self.git_global("devbrew.workspaceRoot", value)
+            self.server_set("devbrew.workspaceRoot", value)
+            for args in (("root",), ("root", "--on", "box"), ("repo-path", "devbrew")):
+                rc, out, err = self.cli(*args)
+                self.assertEqual((rc, out), (4, ""), (value, args))
+                self.assertIn("절대경로가 아니다: " + value, err)
+            rc, out, _ = self.cli("list", "--json")
+            root = json.loads(out)["root"]
+            self.assertEqual((rc, root["state"]), (0, "unknown"))
+            self.assertIn("절대경로가 아니다: " + value, root["reason"])
+
     def test_root_on_server_without_key_is_rc1(self):
         self.git_global("devbrew.workspaceRoot", "/local/root")
         self.server_gitconfig.write_text("", encoding="utf-8")
