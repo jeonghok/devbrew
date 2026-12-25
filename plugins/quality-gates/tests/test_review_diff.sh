@@ -651,9 +651,9 @@ case_grammar_covers_critique_names() {
   rm -rf -- "$S"/review-i1.* "$S"/.review-i1-* "$S"/.findings-pre-merge.* "$S/artifact-critique" "$S/codex"; mkdir -p "$S/artifact-critique" "$S/codex"
   for file in artifact-critique/critic-3-t2-r14.py artifact-critique/verdicts-t2.yaml artifact-critique/findings-t2-r14.yaml \
               codex/findings-t2-r14.yaml.sh codex/prompt-t2-rx.md codex/.codex-review-ab_9xy01.py codex/.devbrew-denied-x \
-              artifact-critique/.merged-t2-r14-slot.txt.ab12cd34.tmp.sh; do echo x > "$S/$file"; done
+              artifact-critique/.merged-t2-r14-slot.txt.ab12cd34.tmp.sh .evil.py.ab12cd34.tmp; do echo x > "$S/$file"; done
   rdd "$S" --mode session
-  assert_eq "$(field self_state "$OUT"):$(field files "$OUT")" "0:8" "비슷하지만 다른 이름 여덟은 리뷰한다"
+  assert_eq "$(field self_state "$OUT"):$(field files "$OUT")" "0:9" "비슷하지만 다른 이름 아홉은 리뷰한다"
 }
 
 # 락 — 이 스크립트가 임시 폴더($T)에 쓰는 이름 전부를 문법이 받는다(끊긴 실행이 남긴 것도 자기 산출물이다).
@@ -667,6 +667,10 @@ case_grammar_covers_temp_names() {
   local S="$R/.claude/quality-gates/sess12345" name
   mkdir -p "$S/.review-diff.abc123"
   for name in $names; do printf 'left\0over\0' > "$S/.review-diff.abc123/$name"; done
+  # 그 이름을 쓰다 끊기면 남는 임시 이름도 — 짓는 것은 그 스크립트에 맡긴다
+  python3 -I -c 'import os, sys; sys.path.insert(0, sys.argv[1]); import nofollow_write
+for name in sys.argv[3:]: os.close(nofollow_write._new_temp(os.path.join(sys.argv[2], name))[0])' "$PLUGIN_DIR/scripts" "$S/.review-diff.abc123" $names
+  n=$((n * 2))
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
   assert_eq "$(field self_state "$OUT")" "$n" "남은 임시 파일 전부가 self_state ($n)"
