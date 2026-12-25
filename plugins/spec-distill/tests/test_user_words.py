@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -3386,6 +3387,52 @@ class Team(test_leader_seat.TeamRepo):
         self.assertNotIn(LS.NO_STATE_BRANCH, out)
         self.assertEqual(self.here(), [])
         self.assert_still_deleted(tracked)
+
+    def test_words_left_only_in_an_old_tracking_ref(self):
+        """상태 브랜치에만 쌓였던 말 — 다루지 않지만, 남아 있다고 말한다. 알린 명령으로 그 글이 보인다."""
+        items = said("말"), said("둘째 말")
+        for item in items:
+            self.add("A1", 0, item.text)
+        tracked = self.deleted_on_the_remote()
+        told = U.OLD_COPY_LEFT % ("A1", 2, TEAM_RM, "A1")
+        for cmd, epic, args in (("move", "", ("--from", "A1", "--rest-to", "A2")), ("drop", "A1", ())):
+            with self.subTest(cmd):
+                out = self.call(cmd, epic, 0, "--session", self.HOLDER, *args)
+                self.assertEqual(out.count(told), 1, out)
+        out = self.call("move", "", 2, "--session", self.HOLDER, "--from", "A1", "--to", M.item_key(items[0]) + "=A2")
+        self.assertEqual(out.count(told), 1, out)
+        self.assertEqual(self.here(), [])
+        self.assert_still_deleted(tracked)
+        script = str(Path(U.__file__).with_name("conductor_ledger.py"))
+        shown = subprocess.run([sys.executable, script, *shlex.split(told.rpartition("conductor_ledger.py ")[2])], cwd=str(self.w),
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(shown.returncode, 0)
+        for item in items:
+            self.assertIn(M.to_cell(item), shown.stdout.decode("utf-8"))
+
+    def test_old_tracking_ref_without_words(self):
+        """그 에픽의 말이 없거나 다른 자리에도 있으면 말하지 않는다. 읽지 못했으면 없다고 하지 않고 그렇다고 말한다."""
+        self.add("A2", 0, "다른 에픽의 말")
+        self.both_places(said("두 자리의 말"))
+        self.deleted_on_the_remote()
+        runs = (("drop", "A1", ()), ("move", "", ("--from", "A1", "--rest-to", "A2")))
+        marks = [text.partition("%s")[0] for text in (U.OLD_COPY_LEFT, U.OLD_COPY_UNREAD)]
+        real, unread = U._read_tree, []
+
+        def broken(top, commit, rel):
+            if rel != self.PENDING:
+                return real(top, commit, rel)
+            unread.append(rel)
+            return None, "시험"
+        for cmd, epic, args in runs:
+            with self.subTest(cmd, unread=True), mock.patch.object(U, "_read_tree", broken):
+                out = self.call(cmd, epic, 1 if cmd == "drop" else 0, "--session", self.HOLDER, *args)
+                self.assertEqual([out.count(m) for m in marks], [0, 1], out)
+        self.assertEqual(len(unread), 2)
+        for cmd, epic, args in runs:
+            with self.subTest(cmd):
+                out = self.call(cmd, epic, 0, "--session", self.HOLDER, *args)
+                self.assertEqual([out.count(m) for m in marks], [0, 0], out)
 
     def test_drop_that_could_not_write_the_branch(self):
         """상태 브랜치에 쓰지 못했다 — 뺀 커밋이 없으므로 그 커밋이 안 올라왔다고 하지 않는다."""

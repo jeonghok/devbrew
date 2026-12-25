@@ -45,6 +45,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 from collections import Counter
@@ -77,6 +78,9 @@ LOCAL, REMOTE = "refs/heads/", "refs/remotes/origin/"
 PAST_DESIGN = ("계획", "구현 중", "구현 끝", "일부 머지")
 FETCH_TIMEOUT = 60
 LIVING, NEW = "있음", "새 에픽"   # 에픽의 상태 — `_known`
+OLD_COPY_LEFT = ("원격에서 지워진 상태 브랜치의 옛 추적 기록에 %s 의 하신 말 %d개가 남아 있다 — 이 명령은 다루지 않았다. 추적 기록이 정리되면"
+                 "(git fetch --prune 등) 그 사본은 없어진다. 보는 명령: conductor_ledger.py pending --roadmap %s --epic %s")
+OLD_COPY_UNREAD = "원격에서 지워진 상태 브랜치의 옛 추적 기록을 다 읽지 못해, 거기에만 남은 %s 의 하신 말이 있는지 모른다 — %s"
 NOT_REGULAR = "일반 파일이 아니다(링크 · 폴더 등)"
 
 
@@ -1073,6 +1077,21 @@ def _seat_to_drop(place: Place, a, session: str, what: str) -> tuple:
     return place._replace(deleted=seat.state == "없음"), seat, a.seat_notes + ([LS.PENDING_MACHINE_ONLY] if seat.state == "모름" else [])
 
 
+def _old_copy(place: Place, *read: _Heard) -> List[str]:
+    """`place.deleted` 일 때 옛 추적 기록에 남은 그 에픽의 말을 알리는 줄들 — `read` 에서 읽은 말은 다른 자리에 있으므로 세지 않는다."""
+    tip = CB.tracked_tip(place.top, place.name) if place.deleted else None
+    if tip is None:
+        return []
+    data, why = _read_tree(place.top, tip, "%s/%s" % (place.folder, CB.PENDING_FILE))
+    rows, bad = LS._parse_pending((data or b"").decode("utf-8", "replace"))
+    old = _Heard(place)
+    old.pending(ON_BRANCH, rows, [])
+    count = len([d for d in old.homes.get(place.epic, {}) if not any(d in heard.items for heard in read)])
+    broken = [w for w in [why, "꼴이 틀린 줄 %d개" % bad if bad else None] + [w for _where, w in old.unread] if w]
+    return ([OLD_COPY_LEFT % (place.epic, count, shlex.quote(place.roadmap), place.epic)] if count else []) + (
+        [OLD_COPY_UNREAD % (place.epic, " · ".join(one_line(w) for w in broken))] if broken else [])
+
+
 def _to_ledger(place: Place, session: str, item: M.Item, seat: Optional[CB.Adopted]) -> tuple:
     """쌓인 기록에 더한다 → (더했나, 있는 곳의 줄). 이미 있는 말은 더하지 않는다. `seat` 는 `_seat` 의 결과이고, 그 알림은 부르는 쪽이 낸다."""
     row, added = {"에픽": place.epic, "절": M.SECTION, "글": M.to_cell(item)}, []
@@ -1350,6 +1369,7 @@ def c_drop(a) -> int:
     if folder:
         raise L.Fail(3, "빼지 않았다 — 기본 브랜치의 하신 말 파일을 읽지 못했다: " + " · ".join(folder))
     base.files("기본 브랜치 " + name, files, merged=True)
+    told += _old_copy(place, heard, base)
     own = place.said()[len(place.folder) + 1:]
     merged = {d for d, names in base.homes.get(epic, {}).items() if own in names and d in base.merged}
     broken = [u for u in base.unread if u[0].startswith(own + "(")]
@@ -1459,6 +1479,9 @@ def c_move(a) -> int:
     place, epics = place._replace(epic=a.source), _receivers(place, report)
     others, heard = [e for e in epics if e != a.source], _Heard(place)
     trusted, _read = _hear(place, _default_branch(place.top), report, heard, notices)
+    old = _old_copy(place, heard)
+    a.seat_notes = a.seat_notes + old   # 옮길 말을 찾지 못해 거절할 때도 말한다
+    notices += old
     _need_open(heard, "옮기지 않았다")
     mine, items = heard.homes.get(a.source, {}), heard.items
     if a.source not in epics + [b["id"] for b in report["blocks"]] and not mine and not wanted:
