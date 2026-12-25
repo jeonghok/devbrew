@@ -40,6 +40,7 @@ RULES_BASE_FILE = TS.RULES_BASE_FILE
 BASE_HEAD = rules_copy.BASE_HEAD
 FOREIGN = TS.FOREIGN
 FOREIGN_UNMEASURED = TS.FOREIGN_UNMEASURED
+SYNC_FIRST = " — 먼저 conductor_status.py sync 로 맞춘다"   # 상태 브랜치가 갈라져 거절할 때 글 끝에
 REFUSE_TAIL = " — confirm 으로 확인받거나 rules-reset 으로 물린다"
 NO_COPY = "되돌릴 사본이 없다"
 RESET_DONE = "남의 규칙 고침을 물렸다 — 규칙은 기본 브랜치의 글로 돌아갔다"
@@ -86,6 +87,7 @@ LONG_FOREIGN = "확인되지 않은 남의 고침이 오래 남아 있다 — co
 PENDING_NO_BRANCH = "상태 브랜치가 없어 기계 상태에 쌓았다 — ensure 뒤의 줄부터 상태 브랜치에 쌓는다"
 PENDING_HUMAN = "사람 줄이라 옮기지 않은 대기 줄 %d — record --human 으로 적고 drop 으로 지운다"
 PENDING_FOREIGN = "확인되지 않은 남의 고침이 더한 대기 줄 %d — 옮기지 않았다"
+PENDING_ODD = "꼴이 틀려 읽지 못한 대기 줄 %d"
 PENDING_UNCONFIRMED_TAIL = "   (확인되지 않은 남의 고침)"
 PENDING_COLUMNS = cs.COLUMNS["쌓인 기록"]   # 에픽 · 절 · 글 — 기계 상태 줄과 같은 꼴
 _SEGMENT = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
@@ -222,7 +224,7 @@ def _read_tip(root, name: str) -> str:
     seen, split = CB.seen_tip(root, name)
     if seen is None:
         if split:
-            raise CB.BranchError(1, "%s — %s" % (FOREIGN_UNMEASURED, CB.visible(split)))
+            raise CB.BranchError(1, "%s — %s" % (FOREIGN_UNMEASURED, CB.visible(split)) + SYNC_FIRST)
         raise CB.BranchError(1, NO_STATE_BRANCH)
     return seen
 
@@ -529,6 +531,13 @@ def pending_rows(root, roadmap_rel: str) -> tuple:
     return rows, unconfirmed, bad
 
 
+def pending_malformed(root, roadmap_rel: str) -> int:
+    """읽을 끝의 `pending.md` 에 있는 꼴이 틀린 줄의 총수 — 누가 더했는지 · 확인했는지는 보지 않는다(그것은 `pending_rows` 가 센다).
+    상태 브랜치가 갈라졌거나 없으면 BranchError(1)."""
+    team = CB.team_of(root, roadmap_rel)
+    return _parse_pending(CB.read(root, _read_tip(root, team.name), team.path(CB.PENDING_FILE)))[1]
+
+
 def _check_pending_row(row) -> None:
     """대기 줄 하나 — 칸 셋이 비지 않고 앞뒤 공백 · 줄 가름 글자가 없으며, 에픽 · 절에는 칸 구분자가 없다. 아니면 BranchError(2)."""
     cells = [row.get(c) for c in PENDING_COLUMNS] if isinstance(row, dict) else [None]
@@ -725,7 +734,7 @@ def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = Non
     seen, split = CB.seen_tip(root, team.name)
     if seen is None:
         if split:
-            raise CB.BranchError(3, "%s — %s" % (FOREIGN_UNMEASURED, CB.visible(split)))
+            raise CB.BranchError(3, "%s — %s" % (FOREIGN_UNMEASURED, CB.visible(split)) + SYNC_FIRST)
         raise CB.BranchError(1, NO_STATE_BRANCH)
     if confirmed == seen:
         try:

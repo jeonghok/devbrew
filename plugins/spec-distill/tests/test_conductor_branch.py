@@ -859,6 +859,28 @@ class Publish(StateRepoCopy):
         self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 저쪽 줄\n")
         self.assertEqual(len(calls), 3)                                                  # 옮기기 실패도 한 번으로 센다
 
+    def test_a_refusal_tells_when_its_commit_could_not_be_undone(self):
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        for moved in (True, False):
+            with self.subTest(moved):
+                CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 %s" % moved), "받음")
+                calls = []
+
+                def edit(base):
+                    calls.append(base.commit)
+                    if len(calls) == 1:
+                        return {self.lines: "- 이쪽 %s\n" % moved}
+                    if moved:   # 되돌리기 직전에 다른 쓰기가 로컬 끝을 옮긴다
+                        local = CB.local_tip(self.w, ALPHA)
+                        side = self.g("commit-tree", local + "^{tree}", "-p", local, "-m", "곁")
+                        self.g("update-ref", CB.ref_of(ALPHA), side, local)
+                    raise CB.BranchError(2, "거절")
+                with self.assertRaises(CB.BranchError) as cm:
+                    CB.write(self.w, rm(ALPHA), SID, edit, "받음")
+                self.assertEqual((cm.exception.rc, str(cm.exception) != "거절"), (2, moved))
+                left = CB.read(self.w, CB.local_tip(self.w, ALPHA), self.lines) or ""
+                self.assertEqual("- 이쪽 %s\n" % moved in left, moved)   # 글이 말한 대로 커밋이 남았다 · 되돌렸으면 없다
+
     def test_push_outcome_needs_the_bang_flag_and_the_third_cell(self):
         ref = "refs/heads/conductor/x:refs/heads/conductor/x"
         for text in (" \t%s\t[rejected] (fetch first)\n" % ref, "=\t%s\t[rejected] (non-fast-forward)\n" % ref,

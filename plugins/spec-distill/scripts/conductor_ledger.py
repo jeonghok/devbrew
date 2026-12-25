@@ -873,6 +873,13 @@ def _tell(notes) -> None:
         print(NOTE_MARK + line)
 
 
+def _odd_told(root, roadmap: str) -> tuple:
+    """상태 브랜치의 대기 줄에 꼴이 틀려 읽지 못한 줄이 있으면 그 수를 알리는 줄 — 없으면 빈 튜플."""
+    LS = _seat()[1]
+    odd = _ls(LS.pending_malformed, root, roadmap)
+    return (LS.PENDING_ODD % odd,) if odd else ()
+
+
 def _key(row: dict) -> tuple:
     return tuple(row[c] for c in cs.COLUMNS[PENDING])
 
@@ -1023,12 +1030,13 @@ def c_drop(root, a) -> int:
         raise Fail(2, "--where 는 <칸>=<값> 모양이다: %r" % a.where)
     if key not in cs.COLUMNS.get(a.section, ()):
         raise Fail(2, "%s 절에 %r 칸이 없다" % (a.section, key))
-    gone, hit = [], []
+    gone, hit, odd = [], [], ()
     if a.section == PENDING:
         _CB, LS = _seat()
         if LS.pending_on_branch(root, a.roadmap):   # M14 — 두 자리를 함께(S8 — 남은 사람 줄을 지우는 길). 읽지 못하면 아무것도 지우지 않는다
             rows, _unconfirmed, _bad = _ls(LS.pending_rows, root, a.roadmap)
             hit = [r for r in rows if r[key] == value]
+            odd = _odd_told(root, a.roadmap)
 
     def change(d):
         keep = [r for r in d[a.section] if r[key] != value]
@@ -1041,7 +1049,7 @@ def c_drop(root, a) -> int:
         dropped += len(hit) if res.commit is not None else 0
         told = res.notes
     print("지웠다 %d줄 — %s: %s=%s" % (dropped, a.section, key, value))
-    _tell(told)
+    _tell(told + odd)
     return 0 if dropped else 1
 
 
@@ -1904,6 +1912,7 @@ def _flush_seat(root, a, intent: Path, machine: list) -> int:
     INTENT.md 에 먼저 쓰고 그 뒤 옮긴 줄만 두 자리에서 뺀다 — 건너뛴 줄은 두 자리에 그대로 남는다(I6)."""
     CB, LS = _seat()
     rows, unconfirmed, bad = _ls(LS.pending_rows, root, a.roadmap)
+    odd = _odd_told(root, a.roadmap)
     pend = [r for r in rows if r["에픽"] == a.epic and r["절"] == FLUSHED]
     gate = _gate_on(root)
 
@@ -1938,7 +1947,7 @@ def _flush_seat(root, a, intent: Path, machine: list) -> int:
     print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s 의 결정 기록"
           % (moved, len(texts) - moved, intent))
     _tell(([LS.PENDING_HUMAN % skipped] if skipped else []) + ([LS.FOREIGN_UNMEASURED] if unconfirmed is None else [])
-          + ([LS.PENDING_FOREIGN % foreign] if foreign else []))
+          + ([LS.PENDING_FOREIGN % foreign] if foreign else []) + list(odd))
     _tell(told)
     return 0
 
@@ -1958,7 +1967,7 @@ def _pending_report(seen: Optional[str], epic: Optional[str]) -> str:
 def c_pending(root, a) -> int:
     rows = [r for r in load(root, a.roadmap)["쌓인 기록"] if not a.epic or r["에픽"] == a.epic]
     lines = ["- %s · %s" % (r["에픽"], r["글"]) if not a.epic else "- " + r["글"] for r in rows]
-    told, seen, foreign = (), None, 0
+    told, seen, foreign, unmeasured = (), None, 0, False
     CB, LS = _seat()
     if LS.pending_on_branch(root, a.roadmap):   # M14 — 기계 상태 줄 먼저, 그 뒤 pending.md(남의 글은 보이는 글자로)
         branch, unconfirmed, _bad = _ls(LS.pending_rows, root, a.roadmap)
@@ -1974,12 +1983,12 @@ def c_pending(root, a) -> int:
                 line = "- %s · %s" % (CB.visible(r["에픽"]), text) if not a.epic else "- " + text
                 lines.append(line + (LS.PENDING_UNCONFIRMED_TAIL if mark else ""))
                 foreign += mark
-        if unconfirmed is None:   # I11 — 남의 줄로 잘못 적지 않고 재지 못했다고 한 번 알린다
-            told = (LS.FOREIGN_UNMEASURED,)
+        unmeasured = unconfirmed is None   # I11 — 남의 줄로 잘못 적지 않고 재지 못했다고 한 번 알린다
+        told = ((LS.FOREIGN_UNMEASURED,) if unmeasured else ()) + _odd_told(root, a.roadmap)
     path = spill(root, a.roadmap, _pending_report(seen, a.epic), lines, lines + [NOTE_MARK + n for n in told],
                  ["에픽 %s 로 거른 대기 줄이다" % CB.visible(a.epic) if a.epic else "모든 에픽의 대기 줄이다"])
     if path is not None:   # 재지 못했으면 수를 대지 않는다 — 아래 알림이 말한다
-        lines = ["쌓인 기록 %d줄" % len(lines) + ("" if told else " · 그 가운데 확인되지 않은 남의 고침 %d줄" % foreign), REPORT_AT % path]
+        lines = ["쌓인 기록 %d줄" % len(lines) + ("" if unmeasured else " · 그 가운데 확인되지 않은 남의 고침 %d줄" % foreign), REPORT_AT % path]
     for line in lines:
         print(line)
     if not lines:

@@ -3491,6 +3491,13 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         found = [w for w in out.split() if w.endswith("report.txt")]
         self.assertIn("줄 2999", Path(found[0]).read_text(encoding="utf-8"))
 
+    def test_a_large_pending_list_still_tells_the_malformed_lines_and_the_foreign_count(self):
+        self.plant("- 칸이 하나뿐인 줄", *["- A1 · 지휘 기록 · 줄 %d" % n for n in range(3000)])
+        out = self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA))[1]
+        self.assertIn("report.txt", out)   # 양성 대조 — 목록은 파일로 갔다
+        self.assertIn(LS.PENDING_ODD % 1, out)
+        self.assertIn("남의 고침 3000줄", out.splitlines()[0])   # 꼴 틀린 줄의 알림은 재지 못했다는 뜻이 아니다
+
     def test_large_pending_lists_of_different_epics_do_not_share_a_file(self):
         epics = ("A1", "A2", "로드맵 밖", "로드맵/밖")
         self.plant(*["- %s · 지휘 기록 · 줄 %d" % (epic, n) for n in range(2000) for epic in epics])
@@ -3571,6 +3578,17 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual(rc, 0, out)
         self.assertEqual(TF.decision_lines(intent.read_text(encoding="utf-8")), ["- 결정 · 2026-11-20 · 내 줄"])
         self.assertNotIn("확인되지 않은 남의 고침이 더한", out)
+
+    def test_malformed_lines_stay_counted_after_confirm(self):
+        _intent, design = self.intent()
+        self.plant("- 칸이 하나뿐인 줄")
+        LS.confirm(str(self.w), TLS.rm(TLS.ALPHA), TLS.SID, self.tip())
+        self.add("A1 · 지휘 기록 · 지울 줄")
+        told = LS.PENDING_ODD % 1
+        self.assertIn(told, self.cli("pending", "--roadmap", TLS.rm(TLS.ALPHA))[1])
+        self.assertIn(told, self.cli("drop", "--roadmap", TLS.rm(TLS.ALPHA), "--session", TLS.SID,
+                                     "--section", "쌓인 기록", "--where", "글=지울 줄")[1])
+        self.assertIn(told, self.flush(design)[1])
 
     def test_flush_moves_no_pending_line_when_unmeasured(self):   # I11 — 대기 줄 쪽 판정이 None 이면 pending.md 줄은 하나도 옮기지 않는다
         intent, design = self.intent()

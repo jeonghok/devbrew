@@ -394,7 +394,7 @@ class RulesEditForeign(TeamRepo):   # R3 AC21 · M36 — 남의 고침은 읽을
         remote = self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA)
         with self.assertRaises(CB.BranchError) as cm:
             LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
-        self.assertEqual((cm.exception.rc, str(cm.exception)), (1, "%s — %s" % (LS.FOREIGN_UNMEASURED, CB.visible(split))))
+        self.assertEqual((cm.exception.rc, str(cm.exception)), (1, "%s — %s" % (LS.FOREIGN_UNMEASURED, CB.visible(split)) + LS.SYNC_FIRST))
         self.assertEqual((self.local(), self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA)), (mine, remote))
         self.assertIsNotNone(CB.read(str(self.w), remote, self.team.rules))
         self.assertEqual(self.g("ls-remote", str(self.o), "refs/heads/conductor/" + ALPHA).split()[0], remote)
@@ -590,7 +590,7 @@ class RulesBranch(TeamRepo):   # R3 AC17
         self.assertEqual((seen, bool(split)), (None, True))   # 양성 대조 — 정말 갈라졌다
         rc, out = self.ls("rules-branch", "--roadmap", rm(ALPHA), "--session", SID, "--branch", "chore/alpha-rules")
         self.assertEqual((rc, out.strip().splitlines()[-1:]),
-                         (1, ["[spec-distill] %s — %s" % (LS.FOREIGN_UNMEASURED, CB.visible(split))]), out)
+                         (1, ["[spec-distill] %s — %s" % (LS.FOREIGN_UNMEASURED, CB.visible(split)) + LS.SYNC_FIRST]), out)
         self.assertEqual(self.rc("rev-parse", "--verify", "-q", "refs/heads/chore/alpha-rules"), 1)
 
     def test_off_switch_tells_and_makes_nothing(self):   # 0 — 쓸 수 없어 알리고 넘어간다
