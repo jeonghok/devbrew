@@ -398,7 +398,7 @@ def next_lines(cwd: str, roadmap: str, job: str) -> list:
     block = start_bundle._block(blocks, job)
     rel = base.team.roadmap
     report = roadmap_status.build(git, argparse.Namespace(roadmap=rel, roadmap_file=None, json=False))
-    failed = [r for r in report.get("unknown_reasons") or [] if r.startswith(GIT_FAILED)]
+    failed = [r for r in report.get("unknown_reasons") or [] if r.startswith((GIT_FAILED, roadmap_status.NOT_A_FILE_HEAD))]
     if failed:
         raise Unchecked(failed[0])
     reader = start_bundle._reader(git, base)

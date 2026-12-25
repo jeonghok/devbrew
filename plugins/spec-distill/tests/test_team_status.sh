@@ -10,6 +10,30 @@ trap 'rm -rf "$T"' EXIT
 . "$ROOT/plugins/spec-distill/tests/fixtures/team_repo.sh"
 repo_copy "$T" team && ok "팀 레포를 세웠다(${TM})" || { no "팀 레포를 세우지 못했다 — $(cat "$T/out.txt")"; finish; }
 
+# 작업 트리에서 읽지 못한 까닭 — 과제 브랜치가 아직 없어 로드맵을 읽은 작업 트리 사본을 읽는다. 바꾼 파일 · 권한은 되돌린다
+J="$TM/jobs/E1"; I="$W/$J/INTENT.md"; N="$W/$J/sources.md"; cp "$I" "$T/keep"; cp "$N" "$T/keep-n"
+wt() { local rc=0; (cd "$W" && python3 "$RS" --roadmap-file "$RM" --json) > "$T/wt.json" 2> /dev/null || rc=$?; echo "$rc"; }
+said() { js "$T/wt.json" "r['format_errors'] + r['unknown_reasons'] + [n for b in r['blocks'] if b['id'] == 'E1' for n in b['notes']]"; }
+rm "$I" && ln -s nowhere.md "$I"; assert_eq "$(wt)" "0" "까닭: 끊어진 링크인 INTENT.md — 종료 코드는 그대로"
+assert_contains "$(said)" "$J/INTENT.md 를 읽지 못했다 — 가리키는 파일이 없는 링크" "까닭: 끊어진 링크라고 말한다"
+rm "$I"; assert_eq "$(wt)" "0" "까닭: 없는 INTENT.md — 종료 코드는 그대로"
+assert_not_contains "$(said)" "가리키는 파일이 없는 링크" "까닭: 없는 파일을 링크라고 하지 않는다"
+cp "$T/keep" "$I"; rm "$N" && ln -s nowhere.md "$N"; assert_eq "$(wt)" "3" "까닭: 끊어진 링크인 번호 파일 — 종료 코드는 그대로"
+assert_contains "$(said)" "E1 번호 파일을 읽지 못했다: $J/sources.md — 가리키는 파일이 없는 링크" "까닭: 번호 파일도 링크라고 말한다"
+rm "$N"; assert_eq "$(wt)" "3" "까닭: 없는 번호 파일 — 종료 코드는 그대로"
+assert_contains "$(said)" "E1 번호 파일이 없다: $J/sources.md" "까닭: 없는 번호 파일은 없다고 한다"; cp "$T/keep-n" "$N"
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$I"; assert_eq "$(wt)" "3" "까닭: 읽을 수 없는 INTENT.md — 3"; chmod 644 "$I"
+  assert_contains "$(said)" "$J/INTENT.md 를 읽지 못했다 — Permission denied" "까닭: 읽지 못한 까닭을 말한다"
+  chmod 000 "$W/$J"; assert_eq "$(wt)" "3" "까닭: 읽을 수 없는 과제 폴더 — 3"; chmod 755 "$W/$J"
+  assert_contains "$(said)" "$J/sources.md — Permission denied" "까닭: 폴더를 읽지 못한 까닭을 말한다"
+  assert_not_contains "$(said)" "내부 오류" "까닭: 폴더를 읽지 못해도 내부 오류가 아니다"
+  mkdir "$T/shut" && rm "$I" && ln -s "$T/shut/INTENT.md" "$I" && chmod 000 "$T/shut"; assert_eq "$(wt)" "3" "까닭: 읽을 수 없는 폴더를 가리키는 INTENT.md — 3"; chmod 755 "$T/shut"
+  assert_contains "$(said)" "E1 INTENT.md 의 결정 기록 읽기 불가 — $J/INTENT.md 를 읽지 못했다 — Permission denied" "까닭: 있는지 모르는 INTENT.md 를 없음으로 세지 않는다"
+  rm "$I" && cp "$T/keep" "$I"
+else ok "까닭: root 로 돌아 권한 사례를 건너뛰었다"; fi
+assert_eq "$(wt)" "0" "까닭: 되돌리면 통과"
+
 tipof() {  # tipof <브랜치> — read_tip 의 세 값을 <커밋 8자 또는 None>|<알림 yes/no>|<갈라짐 yes/no> 로 낸다
   python3 - "$S" "$W" "$1" <<'PY'
 import sys
@@ -322,6 +346,13 @@ back "$RECEIVED_AT"
 drop "$R1" "AC2:" && step "받은 뒤 결과 파일이 대조를 못 넘는다" || fail_step "받은 뒤 결과 파일이 대조를 못 넘는다"
 assert_eq "$(st E1)" "구현 중" "받음: 받음 줄이 가리키는 결과 파일이 대조를 못 넘으면 구현 중"
 assert_contains "$(notes E1)" "받음 줄을 세지 않았다: implement-plan-1-1.md — 보고에 없는 AC — AC2" "받음: 대조 불통을 알린다"
+back "$RECEIVED_AT"
+
+# 받음 줄이 가리키는 결과 파일 자리가 폴더다 — git 이 실패한 것이 아니라 파일이 아닌 경로다(머리말이 붙는 짝은 아래 「git cat-file 실패」)
+g rm -q -- "$R1" && put "$R1/x.txt" "폴더인 결과 파일" && step "결과 파일 자리가 폴더" || fail_step "결과 파일 자리가 폴더"
+assert_eq "$(js "$T/s.json" "[u for u in r['unknown_reasons'] if '파일이 아닌 경로다' in u]")" "['파일이 아닌 경로다(블롭이 아니다): $R1']" \
+  "까닭: 결과 파일 자리가 폴더면 사유가 그 글 그대로다(git 읽기 실패라고 하지 않는다)"
+assert_eq "$(rc)" "3" "까닭: 결과 파일 자리가 폴더 — 3"
 back "$RECEIVED_AT"
 
 # 못 읽는 것 — INTENT.md 가 없는 끝 · 결정 기록의 승인 줄 꼴이 깨진 끝

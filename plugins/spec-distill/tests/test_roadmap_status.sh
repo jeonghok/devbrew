@@ -430,6 +430,18 @@ printf '\377\376\n' > "$W/docs/rm4/A1.md"
 (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm4/roadmap.md > "$T/unread.json"); rc=$?
 assert_eq "$rc" "3" "읽을 수 없는 묶음(비UTF-8) → rc 3"
 assert_contains "$(js "$T/unread.json" "r['format_errors']")" "A1 묶음을 읽지 못했다: docs/rm4/A1.md" "읽기 실패는 「묶음 없음」이 아니라 읽지 못했다고 보고한다"
+# 옛 형식의 종료 코드 · 글은 그대로 — 가리키는 파일이 없는 링크인 묶음은 「묶음 없음」 경고다. 읽을 수 없는 폴더의 묶음은 내부 오류가 아니라 그 묶음의 사유다
+rm "$W/docs/rm4/A1.md"; (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm4/roadmap.md > "$T/gone-bundle.json"); rc=$?
+ln -s nowhere.md "$W/docs/rm4/A1.md"; (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm4/roadmap.md > "$T/dangling.json"); rc2=$?
+assert_eq "${rc2} · $(js "$T/dangling.json" "r['format_errors']")" "${rc} · []" "옛 형식: 가리키는 파일이 없는 링크인 묶음의 종료 코드는 묶음이 없을 때와 같다"
+assert_contains "$(warns "$T/dangling.json" A1)" "묶음 없음: docs/rm4/A1.md" "옛 형식: 그 묶음은 「묶음 없음」 경고다"
+if [ "$(id -u)" != 0 ]; then
+  mkdir "$W/docs/rm4/shut" && rm "$W/docs/rm4/A1.md" && ln -s shut/A1.md "$W/docs/rm4/A1.md" && chmod 000 "$W/docs/rm4/shut"
+  (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm4/roadmap.md > "$T/shut.json"); rc=$?
+  chmod 755 "$W/docs/rm4/shut"
+  assert_eq "${rc} · $(js "$T/shut.json" "(r['format_errors'], r['unknown_reasons'])")" "3 · (['A1 묶음을 읽지 못했다: docs/rm4/A1.md'], [])" "옛 형식: 읽을 수 없는 폴더의 묶음 — 3 · 내부 오류가 아니다"
+else ok "옛 형식: root 로 돌아 권한 사례를 건너뛰었다"; fi
+rm -rf "$W/docs/rm4/shut" "$W/docs/rm4/A1.md"; printf '\377\376\n' > "$W/docs/rm4/A1.md"
 (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm2/없음.md > "$T/none.json"); rc=$?
 assert_eq "$rc" "3" "로드맵 없음 → rc 3"
 (cd "$W" && python3 "$RS" >/dev/null 2>&1); rc=$?

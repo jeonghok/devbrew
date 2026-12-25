@@ -107,6 +107,10 @@ starts "$(line '다음 걸음')" "머지 — 누가 사람" "w7: 다음 걸음�
 assert_eq "$(line '보낼 인자')" "없음 — 머지" "w7: 다음 걸음이 머지면 없음과 그 걸음 이름"
 
 TIP1="$(g rev-parse feature/tm-e1)"
+g rm -q -- "$E1/results/implement-plan-1-1.md" && put "$E1/results/implement-plan-1-1.md/x.txt" "폴더인 결과 파일" && g commit -qm "결과 파일 자리가 폴더" && push_br feature/tm-e1
+assert_eq "$(wn --job E3)" "3" "w7b: 받음 줄이 가리키는 결과 파일 자리가 폴더면 다른 블록의 걸음 보기도 3"
+assert_contains "$(cat "$T/w.err")" "파일이 아닌 경로다(블롭이 아니다): $E1/results/implement-plan-1-1.md" "w7b: 그 사유"
+g reset -q --hard "$TIP1" && g push -q -f origin feature/tm-e1 && g fetch -q origin
 assert_eq "$(led add --roadmap "$RM" --session "$SID" --section PR --cells "feature/tm-e1 · #1 · 열림 · 2026-11-20T00:00:00Z · ${TIP1} · 아니오 · main · - · ${SID}")" "0" \
   "w8: 준비 — PR 캐시에 열림 줄 $(cat "$T/led.txt")"
 assert_eq "$(wn --job E1)" "0" "w8: 0"

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import errno
 import json
 import os
 import re
@@ -47,6 +48,7 @@ from conductor_state import EPIC_PR, RECORDED_MISSING, recorded_cache_row, recor
 from conductor_state import TRUST  # noqa: E402 — 확인한 끝 읽기만(규칙을 읽을 끝)
 from gh_repo import GhStop, origin_slug  # noqa: E402 — origin 소유자 읽기만
 from state_path import state_root_for_common  # noqa: E402
+import job_results  # noqa: E402
 import legacy_names  # noqa: E402
 import team_layout  # noqa: E402
 import team_status  # noqa: E402
@@ -90,7 +92,15 @@ FETCH_HINT = "git fetch 뒤 다시 계산한다"
 PR_UNCHECKED = "PR 상태 미확인 — 리더를 돌려라"
 HOLD = "머지 판정 보류 — 기계 상태를 읽지 못해 PR 번호 기록이 있는지 모른다"
 BACKTICK_RE = re.compile(r"`([^`]+)`")
+NOT_A_FILE_HEAD = job_results.NOT_A_FILE.split("%s")[0]   # git 이 실패한 것이 아니라 경로가 파일이 아니라는 failures 줄의 앞머리
+DANGLING = "가리키는 파일이 없는 링크"
+MISSING_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})   # 그 경로에 파일이 없다는 오류 — 그 밖은 있는지 모른다
 PATH_NOT_IN_TREE_RE = re.compile(r"^fatal: path '.*' (?:does not exist in|exists on disk, but not in) '", re.M)   # LC_ALL=C
+
+
+def unread_line(failure: str) -> str:
+    """Git.failures 한 줄의 검사 불가 사유 — 파일이 아닌 경로는 git 이 실패한 것이 아니라서 그 글 그대로다."""
+    return failure if failure.startswith(NOT_A_FILE_HEAD) else "git 읽기 실패 — %s" % failure
 
 
 # ── git (읽기 전용) ──────────────────────────────────────────────────────────
@@ -347,16 +357,37 @@ class Source:
             return None
 
     def exists(self, path: str) -> bool:
-        """사본에 그 경로가 있는가 — 읽을 수 있는지와는 따로 묻는다."""
+        """사본에 그 경로가 있는가 — 읽을 수 있는지와는 따로 묻는다. 작업 트리에서는 가리키는 파일이 없는 링크도, 권한 같은
+        오류로 있는지 알 수 없는 경로도 참이다(「없다」 가 아니라 「읽지 못했다」 다)."""
         if self.rev:
             return self.git.exists(self.rev, path)
-        return Path(self.root, path).exists()
+        return not self.absent(path) or Path(self.root, path).is_symlink()
 
     def absent(self, path: str) -> bool:
-        """사본에 그 경로가 없다고 확인됐는가 — 기본 브랜치 사본은 git.absent(다른 git 실패는 거짓 · failures 에 남는다)."""
+        """사본에 그 경로의 파일이 없다고 확인됐는가 — 기본 브랜치 사본은 git.absent(다른 git 실패는 거짓 · failures 에 남는다).
+        작업 트리에서는 가리키는 파일이 없는 링크도 참이고, 권한 같은 오류로 알 수 없으면 거짓이다."""
         if self.rev:
             return self.git.absent(self.rev, path)
-        return not Path(self.root, path).exists()
+        try:
+            Path(self.root, path).stat()   # Path.exists 는 파이썬 판에 따라 권한 오류를 「없음」 으로 낸다
+        except OSError as exc:
+            return exc.errno in MISSING_ERRNOS
+        return False
+
+    def why(self, path: str) -> str:
+        """작업 트리 사본에서 그 경로를 읽지 못한 까닭. 까닭이 없거나 git 커밋을 읽는 사본이면 빈 글."""
+        if self.rev:
+            return ""
+        target = Path(self.root, path)
+        try:
+            target.read_text(encoding="utf-8")
+        except FileNotFoundError as exc:
+            return DANGLING if target.is_symlink() else exc.strerror
+        except OSError as exc:
+            return exc.strerror or ""
+        except UnicodeDecodeError:
+            return ""
+        return ""
 
 
 # ── 단계 · 경고 ──────────────────────────────────────────────────────────────
@@ -1336,7 +1367,12 @@ def build(git: Git, args) -> dict:
         return report
 
     roadmap_dir = rel.rsplit("/", 1)[0] if "/" in rel else "."
-    bundles, union, errs = collect_assigned(blocks, meta, rel, src.read, src.exists)
+    exists, why = src.exists, src.why
+    if layout != team_layout.LAYOUT_TEAM:   # 옛 형식의 출력은 그대로다 — 가리키는 파일이 없는 링크인 묶음은 「묶음 없음」 경고다
+        why = None
+        if not src.rev:
+            exists = lambda path: not src.absent(path)  # noqa: E731
+    bundles, union, errs = collect_assigned(blocks, meta, rel, src.read, exists, why=why)
     report["format_errors"].extend(errs)
     if report["format_errors"]:
         return report
@@ -1370,7 +1406,7 @@ def build(git: Git, args) -> dict:
         # 규칙을 읽을 끝 — 알림은 상태 계산에 싣지 않는다(sync · show · 시작 묶음이 낸다)
         lead_tip = team_status.rules_tip(git, where, state_branch_on(settings) and not resolved["errors"],
                                          machine[TRUST] if machine is not None else None)[0]
-        team = team_status.Reader(git, main, where, src.read, src.absent, lead_tip=lead_tip)
+        team = team_status.Reader(git, main, where, src.read, src.absent, lead_tip=lead_tip, why_default=src.why)
         report["layout"] = layout
 
     pr_rows, epic_pr_rows, pr_reason = pr_cache_of((machine, machine_reason))
@@ -1380,7 +1416,7 @@ def build(git: Git, args) -> dict:
     report["unknown_reasons"] += ["번호 대조 검사 불가 — %s" % c for c in cov_unknown]
     if team:
         report["unknown_reasons"] += [b["uncounted"] for b in blocks if b.get("uncounted")]
-    report["unknown_reasons"] += ["git 읽기 실패 — %s" % f for f in git.failures]
+    report["unknown_reasons"] += [unread_line(f) for f in git.failures]
     report["overlaps"] = overlaps(blocks, settings.get("shared_files") or SHARED_BASENAMES)
     stages = dict((b["id"], b["stage"]) for b in blocks)
     records, bad_records, rulings = {}, {}, {}
@@ -1401,7 +1437,7 @@ def build(git: Git, args) -> dict:
         elif any(lines is not None for _spec, lines in got):
             rulings[b["id"]] = [l for _spec, lines in got for l in (lines or []) if l.startswith("- ")]
     if team:   # team 의 결정 기록 · 판정 읽기가 git 을 부른다 — 그 실패도 검사 불가 사유로(옛 형식은 여기서 git 을 부르지 않는다)
-        report["unknown_reasons"] += ["git 읽기 실패 — %s" % f for f in git.failures[told_failures:]]
+        report["unknown_reasons"] += [unread_line(f) for f in git.failures[told_failures:]]
     givers = [(b["id"], spec, rows) for b in blocks for spec, rows in b.get("deferred", [])]
     report["handoffs"] = handoff_rows(givers, stages, records, record_label=record_label,
                                       before=frozenset() if team else unconfirmed_before(meta))
@@ -1446,7 +1482,7 @@ def build(git: Git, args) -> dict:
         for j in report["jobs"]:
             j["task_status"] = task_status(j["stage"])
         for f in git.failures[told_failures:]:   # 과제 폴더 읽기 · 과제 훑기의 git 읽기 실패 — 블록의 것과 같은 길 · 같은 줄은 한 번
-            line = "git 읽기 실패 — %s" % f
+            line = unread_line(f)
             if line not in report["unknown_reasons"]:
                 report["unknown_reasons"].append(line)
     return report

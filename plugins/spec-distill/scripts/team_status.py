@@ -209,11 +209,12 @@ def outside(team, block: dict, blocks: list, changed: list, shared, reserves) ->
 class Reader:
     """team 로드맵 블록의 과제 폴더를 읽어 단계를 센다. tree 는 커밋이고, None 이면 로드맵을 읽은 사본(read_default)이다.
     absent_default(경로) 는 그 사본에 그 경로가 없다고 확인됐는가(git 실패는 거짓) — 주지 않으면 사본에서의 없음을
-    확인하지 못한 것으로 본다."""
+    확인하지 못한 것으로 본다. why_default(경로) 는 그 사본에서 그 경로를 읽지 못한 까닭(모르면 빈 글)이다."""
 
-    def __init__(self, git, main, team, read_default, absent_default=None, lead_tip=None):
+    def __init__(self, git, main, team, read_default, absent_default=None, lead_tip=None, why_default=None):
         self.git, self.main, self.team, self.read_default = git, main, team, read_default
         self.absent_default = absent_default
+        self.why_default = why_default
         self.lead_tip = lead_tip   # 규칙을 읽을 상태 브랜치 끝(rules_tip 이 준 것) — None 이면 기본 브랜치
         self._shallow = []
         self._gate = []
@@ -299,6 +300,11 @@ class Reader:
             return self.absent_default is not None and self.absent_default(path)
         return self.git.absent(tree, path)
 
+    def _unread(self, tree, path: str) -> str:
+        """「<경로> 를 읽지 못했다」 — 로드맵을 읽은 사본에서 그 까닭을 알면 끝에 붙인다."""
+        why = self.why_default(path) if tree is None and self.why_default is not None else ""
+        return "%s 를 읽지 못했다" % path + (" — %s" % why if why else "")
+
     def flow(self, block: dict) -> str:
         """산출물 칸이 있는 블록과 로드맵 밖 과제(kind: task)는 설계 없는 흐름이다(Q5)."""
         return PLAIN_FLOW if "산출물" in block["fields"] or block["kind"] == team_files.KIND_TASK else DESIGN_FLOW
@@ -352,7 +358,7 @@ class Reader:
         path = self.team.intent(block["id"])
         text = self.read(tree, path)
         if text is None:
-            return ["%s 를 읽지 못했다" % path]
+            return [self._unread(tree, path)]
         fields = block["fields"]
         try:
             lines = team_files.intent_drift(text, field_text(fields.get("의도", "")), team_files.scope_line(fields.get("범위", "")))
@@ -368,7 +374,7 @@ class Reader:
         if text is None:
             if self._absent(tree, path):
                 return ""
-            raise FormatError("%s 를 읽지 못했다" % path)
+            raise FormatError(self._unread(tree, path))
         return "\n".join(team_files.decision_lines(text))
 
     def rulings(self, tree, block: dict) -> list:

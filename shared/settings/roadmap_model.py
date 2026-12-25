@@ -665,13 +665,13 @@ def brief_universe(brief: str, audit: str):
     return non_s, s_ids, k_expected
 
 
-def collect_assigned(blocks: list, meta: dict, roadmap_rel: str, read, exists):
+def collect_assigned(blocks: list, meta: dict, roadmap_rel: str, read, exists, why=None):
     """묶음 블록의 `assigned` 를 그 묶음 `ids:` 로 채운다. 반환 (bundles, union, errors).
     team 형식이면 묶음 값이 가리키는 번호 파일(머리 `type: job-sources` · `job: <블록 번호>`)의 `ids:` 다.
 
     bundles 는 블록 번호 → 묶음 글(못 읽으면 None), union 은 모든 블록의 배정 번호 합집합,
     errors 는 형식 깨짐 사유들. read(path) 는 글 또는 None, exists(path) 는 참/거짓 — 경로는 로드맵과
-    같은 기준(레포 상대)이다.
+    같은 기준(레포 상대)이다. why(path) 는 읽지 못한 까닭(모르면 빈 글) — 주면 「읽지 못했다」 사유 끝에 붙인다.
     """
     roadmap_dir = roadmap_rel.rsplit("/", 1)[0] if "/" in roadmap_rel else "."
     team = is_team(meta)
@@ -686,7 +686,8 @@ def collect_assigned(blocks: list, meta: dict, roadmap_rel: str, read, exists):
         bundles[b["id"]] = btext
         if btext is None:
             if exists(bpath):
-                errors.append("%s %s을 읽지 못했다: %s" % (b["id"], label, bpath))
+                reason = why(bpath) if why is not None else ""
+                errors.append("%s %s을 읽지 못했다: %s" % (b["id"], label, bpath) + (" — %s" % reason if reason else ""))
             elif team:   # 번호 파일은 로드맵과 함께 만든다 — 없으면 「아직」 이 아니라 형식 깨짐이다
                 errors.append("%s 번호 파일이 없다: %s" % (b["id"], bpath))
             continue

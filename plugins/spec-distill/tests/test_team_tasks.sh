@@ -477,6 +477,13 @@ assert_eq "$SHOW_RC" "0" "끝에서 끝: 현황 rc 0"
 assert_grep "$(cat "$T/show.txt")" "^로드맵 밖 과제:$" "끝에서 끝: 현황에 「로드맵 밖 과제:」 절"
 assert_contains "$(cat "$T/show.txt")" "    e2e-job 끝에서 끝 문서 하나 — 결과 받음 · 결과 받음 줄 있음: implement-1.md" "끝에서 끝: 현황에 그 과제의 줄"
 
+# ── 받음 줄이 가리키는 결과 파일 자리가 폴더인 과제 — 사유는 파일이 아닌 경로라는 글 그대로다 ──
+E2E_AT="$(g rev-parse HEAD)"
+g rm -q -- "$E2E/results/implement-1.md" && put "$E2E/results/implement-1.md/x.txt" "폴더인 결과 파일" && g commit -qm "결과 파일 자리가 폴더" && g push -q origin fix/e2e && again || failed "결과 파일 자리가 폴더"
+assert_eq "$RC · $(js "$T/s.json" "r['unknown_reasons']")" "3 · ['파일이 아닌 경로다(블롭이 아니다): $E2E/results/implement-1.md']" \
+  "과제: 결과 파일 자리가 폴더면 검사 불가(3)이고 사유가 그 글 그대로다"
+g reset -q --hard "$E2E_AT" && g push -q -f origin fix/e2e || failed "결과 파일 자리 되돌림"
+
 # ── 과제 훑기의 진짜 git 실패 — 브랜치 끝의 과제 폴더 트리 객체를 치운다: 실제 보고가 3 과 사유를 내고 현황이 그 사유를 보인다 ──
 g checkout -q -b fix/e2e-gone "$E2E_BASE" && printf '트리를 치울 과제\n' > "$T/said.txt" \
   && (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name e2e-gone --branch fix/e2e-gone --paths docs/gone.md --goal "치울 트리" < "$T/said.txt") > "$T/out.txt" 2>&1 \
