@@ -94,6 +94,9 @@ class Repo(unittest.TestCase):
         self.addCleanup(shutil.rmtree, str(self.t), True)   # 가장 먼저 건다 — 가장 늦게(chmod 되돌리기 뒤) 돈다
         copy_repo(self._tpl, self.t)
         self.o, self.w = self.t / "o.git", self.t / "w"
+        path = mock.patch.dict(os.environ, {"PATH": ENV["PATH"]})   # `cli` 는 이 프로세스에서 돈다
+        path.start()
+        self.addCleanup(path.stop)
 
     def cli(self, *args):
         buf = io.StringIO()
@@ -6430,9 +6433,9 @@ class ResumeNotice(EpicFolders):
                            env=dict(ENV, PATH="%s:/usr/bin:/bin:/usr/sbin:/sbin" % self.bin))
         return p.returncode, p.stdout, p.stderr
 
-    def register(self, name="w1", work="구현", **kw):
+    def register(self, name="w1", work="구현", epic="A1", **kw):
         return self.call("add", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent",
-                         "--cells", "%s · A1 · %s · - · t" % (name, work), **kw)
+                         "--cells", "%s · %s · %s · - · t" % (name, epic, work), **kw)
 
     def clean(self, epic="A1", **kw):
         return self.call("cleanup", "--roadmap", RM, "--session", SID, "--epic", epic, **kw)
@@ -6456,8 +6459,10 @@ class ResumeNotice(EpicFolders):
                                    "--cells", "w1 · /x/w1 · A1 · 구현 · t"), 0, 0)
 
     def test_note_counts_rows_of_the_whole_ledger(self):
-        self.register("a0123456789abcdef", "조사")
-        self.assertIn("하위 agent 1 · ", self.register()[2])
+        self.register("a0123456789abcdef", "조사", "A2")
+        self.assertIn("확인되지 않은 것 1 · ", self.register()[2])
+        self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--where", "이름=w1")
+        self.assertIn("확인되지 않은 것 1 · ", self.clean()[2])
 
     def test_add_stdout_is_unchanged_by_note(self):
         noted = self.register()
@@ -6522,7 +6527,7 @@ class ResumeNotice(EpicFolders):
                 self.assertEqual((got[0][:2], got[1], got[2][:2], got[3]), (want[0][:2], want[1], want[2][:2], want[3]))
                 self.assertNoted(got[0], 0, 0)
         self.assertEqual((without_doc[0][2], without_doc[2][2]), ("", ""))
-        self.assertIn("하위 agent 모름", self.clean("NOPE9")[2])
+        self.assertIn("확인되지 않은 것 모름", self.clean("NOPE9")[2])
 
 
 if __name__ == "__main__":

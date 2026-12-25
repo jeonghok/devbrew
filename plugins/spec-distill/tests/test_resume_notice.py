@@ -24,8 +24,8 @@ import resume_notice as R  # noqa: E402
 DOC = str(SCRIPTS.parent / "references" / "conducting-resume.md")
 
 
-def row(name, work="구현", epic="A1"):
-    return {"이름": name, "에픽": epic, "일": work, "브랜치": "-", "worktree": "-", "보고 경로": "-", "띄운 때": "-"}
+def row(name, work="구현", epic="A1", seat="-"):
+    return {"이름": name, "에픽": epic, "일": work, "브랜치": "-", "worktree": seat, "보고 경로": "-", "띄운 때": "-"}
 
 
 class Notice(unittest.TestCase):
@@ -58,7 +58,7 @@ class Notice(unittest.TestCase):
             with self.subTest(work):
                 me = row("w1", work)
                 self.assertEqual(R.sent_line(me, [me]), "[spec-distill] 자리 — 세션 담당자(A1, %s)를 보낸 직후 · "
-                                 "장부의 살아 있는 하위 agent 0 · 지시서: %s" % (work, DOC))
+                                 "장부의 agent 가운데 세션 담당자로 확인되지 않은 것 0 · 지시서: %s" % (work, DOC))
 
     def test_subagent_gets_none(self):
         self.terminals(("w1", "live"))
@@ -82,6 +82,19 @@ class Notice(unittest.TestCase):
             with self.subTest(work):
                 self.assertIsNone(R.sent_line(row("w1", work), [row("w1", work)]))
 
+    def test_worker_on_another_server_gets_a_line(self):
+        """다른 서버의 담당자는 이 컴퓨터의 hc 에 없지만 장부의 worktree 칸이 `<서버>:<경로>` 다."""
+        self.terminals()
+        me = row("w9", seat="server1:/home/u/wt")
+        self.assertIn("세션 담당자(A1, 구현)를 보낸 직후 · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 0 · ", R.sent_line(me, [me]) or "")
+        self.assertIsNone(R.sent_line(row("w9", "조사", seat="server1:/home/u/wt"), [me]))
+
+    def test_same_name_counts_as_live_if_any_is(self):
+        for states in (("live", "finished"), ("finished", "live")):
+            with self.subTest(states):
+                self.terminals(*(("w1", s) for s in states))
+                self.assertIsNotNone(R.sent_line(row("w1"), [row("w1")]))
+
     def test_unreadable_hc_gets_none(self):
         me = row("w1")
         self.assertIsNone(R.sent_line(me, [me]), "hc 가 없다")
@@ -101,19 +114,20 @@ class Notice(unittest.TestCase):
 
     def test_count_excludes_session_workers(self):
         self.terminals(("w1", "live"), ("w2", "finished"))
-        rows = [row("w1"), row("w2"), row("a1", "qg 리뷰"), row("a2", "조사", "B2")]   # w2 는 끝났는데 줄이 남은 세션 담당자다
-        self.assertIn(" · 장부의 살아 있는 하위 agent 2 · ", R.sent_line(rows[0], rows))
-        self.assertIn(" · 장부의 살아 있는 하위 agent 2 · ", R.merged_line("A1", rows))
+        rows = [row("w1"), row("w2"), row("a1", "qg 리뷰"), row("a2", "조사", "B2", "/w/a2"),   # w2 는 끝났는데 줄이 남은 세션 담당자다
+                row("w3", seat="server1:/home/u/wt")]
+        self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 2 · ", R.sent_line(rows[0], rows))
+        self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 2 · ", R.merged_line("A1", rows))
 
     def test_merged_line(self):
         self.terminals()
         self.assertEqual(R.merged_line("A1", [row("a1")]), "[spec-distill] 자리 — A1 의 정리 명령이 끝났다 · "
-                         "장부의 살아 있는 하위 agent 1 · 걸음 6 의 남은 일을 끝낸 뒤 읽을 지시서: " + DOC)
+                         "장부의 agent 가운데 세션 담당자로 확인되지 않은 것 1 · 걸음 6 의 남은 일을 끝낸 뒤 읽을 지시서: " + DOC)
 
     def test_merged_line_says_unknown(self):
-        self.assertIn(" · 장부의 살아 있는 하위 agent 모름 · ", R.merged_line("A1", [row("a1")]), "hc 가 없다")
+        self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 모름 · ", R.merged_line("A1", [row("a1")]), "hc 가 없다")
         self.hc("exit 1")
-        self.assertIn(" · 장부의 살아 있는 하위 agent 모름 · ", R.merged_line("A1", [row("a1")]))
+        self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 모름 · ", R.merged_line("A1", [row("a1")]))
 
     def test_elapsed_tail_boundary(self):
         for elapsed in (None, -5, 0, 3600):

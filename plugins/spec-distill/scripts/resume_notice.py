@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
 """resume_notice.py — 끊기 좋은 자리에서 「끊고 잇기」 지시서의 경로를 알리는 줄을 짓는다(설계 §7). 명령줄은 없다 — 부르는 쪽이 낸다.
 
-줄에는 확인한 사실만 싣는다: 어느 자리인지 · 장부의 살아 있는 하위 agent 수 · 읽을 지시서 경로. 끊기를 권할지는 리더가 그 지시서의
-조건으로 정한다. 장부의 이름이 `hc ls` 의 터미널 이름에 있으면 세션 담당자이고(끝난 터미널이면 끝난 담당자다), 나머지 줄이 하위 agent 다.
+줄에는 확인한 사실만 싣는다: 어느 자리인지 · 장부의 agent 가운데 세션 담당자로 확인되지 않은 줄 수 · 읽을 지시서 경로. 끊기를 권할지는
+리더가 그 지시서의 조건으로 정한다. 장부의 이름이 `hc ls` 의 터미널 이름에 있거나(끝난 터미널이면 끝난 담당자다) worktree 칸이
+`<서버>:<경로>` 면 세션 담당자다. 나머지는 하위 agent 이거나 터미널이 지워진 담당자다 — 장부만으로는 가르지 못한다.
 지시서가 그 자리에 없으면 `sent_line` · `merged_line` 은 `FileNotFoundError` 를 낸다 — 부르는 쪽이 접는다.
 """
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -46,9 +48,14 @@ def terminals() -> Optional[Dict[str, bool]]:
         return None
 
 
-def _subagents(rows: List[dict], terms: Optional[Dict[str, bool]]) -> str:
-    count = "모름" if terms is None else sum(r["이름"] not in terms for r in rows)
-    return "장부의 살아 있는 하위 agent %s" % count
+def _on_server(row: dict) -> bool:
+    """다른 서버에 띄운 담당자의 줄인가 — 이 컴퓨터의 `hc ls` 에는 없고 worktree 칸이 `<서버>:<경로>` 다."""
+    return re.match(r"[^\s:/]+:\S", row["worktree"]) is not None
+
+
+def _unconfirmed(rows: List[dict], terms: Optional[Dict[str, bool]]) -> str:
+    count = "모름" if terms is None else sum(r["이름"] not in terms and not _on_server(r) for r in rows)
+    return "장부의 agent 가운데 세션 담당자로 확인되지 않은 것 %s" % count
 
 
 def sent_line(row: dict, rows: List[dict]) -> Optional[str]:
@@ -57,15 +64,15 @@ def sent_line(row: dict, rows: List[dict]) -> Optional[str]:
     if not owner_record.work_text(row["일"]).startswith(owner_record.KEEP_TMP_WORKS):
         return None
     terms = terminals()
-    if not terms or not terms.get(row["이름"]):
+    if not _on_server(row) and not (terms or {}).get(row["이름"]):
         return None
-    return "%s세션 담당자(%s, %s)를 보낸 직후 · %s · 지시서: %s" % (PREFIX, row["에픽"], row["일"], _subagents(rows, terms), resume_doc())
+    return "%s세션 담당자(%s, %s)를 보낸 직후 · %s · 지시서: %s" % (PREFIX, row["에픽"], row["일"], _unconfirmed(rows, terms), resume_doc())
 
 
 def merged_line(epic: str, rows: List[dict]) -> str:
     """에픽 epic 의 정리 명령이 종료 코드 0 으로 끝난 자리의 줄. 무엇을 지웠는지는 그 명령의 표준 출력이 말한다."""
     return "%s%s 의 정리 명령이 끝났다 · %s · 걸음 6 의 남은 일을 끝낸 뒤 읽을 지시서: %s" % (
-        PREFIX, epic, _subagents(rows, terminals()), resume_doc())
+        PREFIX, epic, _unconfirmed(rows, terminals()), resume_doc())
 
 
 def elapsed_tail(elapsed: Optional[float]) -> str:
