@@ -263,6 +263,10 @@ LOAD_TIER = ("하위 agent 를 띄울 때마다 python3 {root}/scripts/model_tie
 # 그 절의 count == 1 락(PRESENT)은 절 범위 안에서만 센다 — 틀 펜스의 이 문장과 겹치지 않는다.
 TIER_MOVE = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
              "옮겼을 때만 고른 등급과 이유를 한 줄 알린다.")
+# brief 지시 파일의 셋째 문장 — 알릴 것(고른 등급과 이유)만 적고 줄 수는 정하지 않는다
+TIER_MOVE_BH = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
+                "옮겼을 때만 고른 등급과 이유를 알린다.")
+BH_PLACE = "brief-handoff brainstorming 지시"
 # 에픽 넘김 줄 둘의 셋째 문장 — 사용자 세션에서 도는 줄이라 알릴 것(어느 agent · 어느 등급 · 이유)을 적는다
 TIER_MOVE_LINE = ("기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
                   "옮겼을 때만 어느 agent 를 어느 등급으로 왜 옮겼는지 알린다.")
@@ -339,7 +343,8 @@ def missing(over: dict | None = None) -> list:
     """다섯 문장이 정확히 한 번씩, 그 차례로 있지 않은 자리 목록."""
     bad = []
     for name, (body, root) in places(over).items():
-        sents = five(root, TIER_MOVE_LINE if name in LINE_PLACES else TIER_MOVE)
+        move = TIER_MOVE_LINE if name in LINE_PLACES else TIER_MOVE_BH if name == BH_PLACE else TIER_MOVE
+        sents = five(root, move)
         if not body or any(body.count(s) != 1 for s in sents):
             bad.append(name)
             continue
@@ -375,12 +380,12 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
         for name in ("spec-review 다음 단계 줄", "에픽 넘김 줄", "team 형식 넘김 줄"):
             body = p[name][0]
             self.assertNotIn("`", body, name)
-        for s in five(ROOT_TOKEN) + five(SD_TOKEN) + (TIER_MOVE_LINE,):
+        for s in five(ROOT_TOKEN) + five(SD_TOKEN) + (TIER_MOVE_BH, TIER_MOVE_LINE):
             self.assertNotIn("`", s)
             self.assertIsNone(re.search(r"<(?!SD>)[^<>]+>", s), s)
 
     def test_no_model_names(self):
-        for s in five(ROOT_TOKEN) + (TIER_MOVE_LINE,):
+        for s in five(ROOT_TOKEN) + (TIER_MOVE_BH, TIER_MOVE_LINE):
             self.assertIsNone(re.search(r"(?i)opus|sonnet|haiku|fable|claude-[a-z]+-\d", s), s)
 
     def test_mutations_are_caught(self):
@@ -402,7 +407,7 @@ class SuperpowersWordsInHandoffs(unittest.TestCase):
             "루트 토큰(지휘 틀에 넘김 줄 루트)": ({CD: replace_nth(cd, s2d, s2r, 3)}, "지휘 틀 — team 형식"),
             # 넷째 문장(AC11 — 등급 옮기기)
             "삭제(구현 틀의 등급 옮기기)": ({CD: replace_nth(cd, s4 + " ", "", 2)}, "지휘 틀 — 구현 agent"),
-            "차례(brief: 등급 옮기기 ↔ 가벼운 등급)": ({BH: bh.replace("- %s\n- %s" % (s4, s3), "- %s\n- %s" % (s3, s4), 1)},
+            "차례(brief: 등급 옮기기 ↔ 가벼운 등급)": ({BH: bh.replace("- %s\n- %s" % (TIER_MOVE_BH, s3), "- %s\n- %s" % (s3, TIER_MOVE_BH), 1)},
                                                 "brief-handoff brainstorming 지시"),
             "차례(team 줄: 등급 옮기기를 두 칸 문장 앞으로)": ({EH: replace_nth(eh, s2r + " " + TIER_MOVE_LINE, TIER_MOVE_LINE + " " + s2r, 2)},
                                                      "team 형식 넘김 줄"),
