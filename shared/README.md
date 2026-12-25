@@ -38,4 +38,4 @@
 | `docreview/` | 문서 리뷰 엔진 — 탐지·재비판 agent 둘, 앵커·라우팅·상태 스크립트 넷, 절차 reference 하나 (호스트가 프로필로 특화) |
 | `workspace/` | 작업 자리 약속 — 모듈(`workspace.py`: 뿌리 · 레포 자리 · 주인 기록 · 목록)과 약속 문서(`workspace-convention.md`). spec-distill · quality-gates 가 `scripts/` · `references/` 에 심볼릭 링크로 싣는다 |
 | `worktree/` | 커밋하지 않은 변경까지 담은 봉인 커밋(`seal-worktree.sh`)과 버릴 git worktree(`qg-worktree.sh`) — quality-gates · spec-distill 의 `scripts/` 에 심볼릭 링크. 둘은 서로를 부르므로 함께 링크하고, `workspace.py` 도 같은 폴더에 있어야 한다 |
-| `tests/` | 판정 헬퍼 · 트리거 모듈(`abort_trigger.sh` — 러너를 SIGTERM 으로 실제 중단시켜 EXIT 트랩 degrade 계약을 잰다) + 크로스-플러그인 락 |
+| `tests/` | 판정 헬퍼 · 트리거 모듈(`abort_trigger.sh` — 셸 러너를 SIGTERM 으로 중단시킨다. 지금 쓰는 테스트는 없다) + 크로스-플러그인 락 |

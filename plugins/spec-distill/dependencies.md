@@ -14,7 +14,7 @@ plugin: spec-distill
 | gh | gh 를 쓰는 진입(리더 · 분해 뒤 로드맵 흐름)에서 멈추고 gh 설치 방법을 보인다. 인증은 첫 gh 호출이 실패할 때 `gh auth login` 을 보이고 멈춘다. 로드맵 잡기 끝맺음의 PR 열기 · 머지는 멈추지 않고 건너뛴 뒤 직접 PR 을 열어 머지하라고 알린다 |
 | superpowers | 없으면 컨텍스트 쌓기는 brief 까지 만들고 끝 질문으로 끝내며(「확정하고 끝낸다」 는 확정한 뒤 커밋하고 하나짜리 일이면 끝에 superpowers 를 설치한 뒤 새 세션에서 이을 줄을 보이며 「brief만 종료」 는 확정하지 않고 커밋한다 — 어느 쪽도 설계(brainstorming)로 넘기지 않고, 나눈 일이면 커밋한 뒤 같은 턴에 로드맵 잡기를 부른다), 리더는 진입에서 멈춘다 — 로드맵 잡기는 superpowers 없이도 돈다(「spec 하나로」 의 다음 단계 줄만 superpowers 를 부른다) |
 | quality-gates | 리더의 품질 게이트 자리 둘(머지 앞 · 이름으로 청한 리뷰)이 자리마다 「품질 게이트 없이 간다」를 알리고 진행한다 |
-| herdr-core | 하위 agent 길로 돈다 |
+| herdr-core | 리더의 계획 · 구현 담당자는 하위 agent 길로 돈다. 문서 리뷰의 codex 는 띄우지 못한다 — 사유 `hc_missing` 을 알리고 codex 없이 나머지 리뷰를 잇는다 |
 
 ## 부르는 바깥 skill
 
@@ -38,4 +38,4 @@ team 형식 로드맵의 사람 줄(`references/team-files.md` §2)은 Claude Co
 
 ## 권장 도구
 
-herdr-core(`hc`) — 권장. 있으면 리더가 계획 · 구현 담당자를 따로 띄운 세션으로 돌린다. 없을 때는 하위 agent 길 그대로 돈다.
+herdr-core(`hc`) — 권장. 있으면 리더가 계획 · 구현 담당자를 따로 띄운 세션으로 돌리고, 문서 리뷰가 codex 를 창으로 띄운다. 없을 때는 위 표와 같다.

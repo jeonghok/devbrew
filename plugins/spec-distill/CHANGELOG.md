@@ -2,13 +2,23 @@
 
 ## [Unreleased]
 
-호출 이름(slash 명령 · skill 이름)은 그대로다. 문서 리뷰가 codex 를 부르는 방식도 그대로이고, 새로 할 일은 없다.
+호출 이름(slash 명령 · skill 이름)은 그대로다. 설계문서 리뷰와 brief 리뷰에서 codex 가 도는 방식이 바뀌었다.
+
+**할 일**
+- codex 리뷰를 계속 받으려면 [herdr-core](https://github.com/herdrdev/herdr-core)를 설치해 `hc` 명령이 PATH 에 있게 한다. 없으면 사유 `hc_missing` 을 알리고 codex 없이 나머지 리뷰를 잇는다.
+- API 키를 환경 변수로만 주던 사용자는 `printenv OPENAI_API_KEY | codex login --with-api-key` 로 한 번 저장한다. 저장하지 않으면 codex 리뷰가 실패한다.
 
 ### Fixed
 - codex 설정 폴더를 `CODEX_HOME` 으로 옮긴 사용자의 로그인을 알아본다. 전에는 홈의 `.codex` 만 보아 로그인이 없다고 하고 codex 리뷰를 건너뛰었다.
 
 ### Changed
-- 끄기 변수 표에서 은퇴한 `DEVBREW_QUALITY_GATES_DISABLE_WEB` 을 뺐다. 이 이름은 이제 quality-gates 의 codex 웹 검색을 끄는 데 쓰고, spec-distill 은 읽지 않는다. brief 리뷰의 웹 검색은 전처럼 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 으로 끈다.
+- **문서 리뷰의 codex 가 herdr 창에서 돈다** — 창을 열어 지켜보고 직접 말을 걸 수 있다. 라운드마다 창을 새로 띄우고 앞 창을 닫는다. 리뷰가 끝나면 마지막 창도 닫는다.
+- **codex 가 버릴 복사본 안에서 파일을 고치고 테스트를 돌릴 수 있다** — 전에는 읽기만 했다. 복사본 밖에 쓰기, 명령의 인터넷 접속, `~/.ssh` · codex 로그인 파일 · 문서가 있는 레포의 `.env` 읽기는 막고, 앱 · MCP 서버 · 개인 훅은 끈다. 막히는지 확인하지 못하면 codex 를 띄우지 않는다.
+- **설계문서 리뷰의 codex 도 웹을 검색한다** — brief 리뷰는 전부터 했다. 둘 다 `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 로 끈다.
+- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 문서 리뷰의 codex 에도 쓸 자리를 주지 않고 테스트를 돌리지 말라고 알린다. 명령 실행 자체는 막지 못한다.
+- codex 가 전보다 한도와 시간을 더 쓸 수 있다. 문서 리뷰에서 얼마나 더 쓰는지는 재지 않았다.
+- 알려진 한계는 README 의 「문서 리뷰의 codex」 절에 있다.
+- 끄기 변수 표에서 은퇴한 `DEVBREW_QUALITY_GATES_DISABLE_WEB` 을 뺐다. 이 이름은 이제 quality-gates 의 codex 웹 검색을 끄는 데 쓰고, spec-distill 은 읽지 않는다.
 
 ## [13.13.0] — 2026-12-25
 
