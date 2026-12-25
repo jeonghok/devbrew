@@ -346,7 +346,7 @@ def _reset(root, roadmap_rel: str, session: str, team, base_path: str) -> CB.Res
     try:
         told = confirm_at(root, roadmap_rel, session, res.commit).notes
     except cs.NotHolder as exc:
-        return res._replace(notes=res.notes + (RESET_DONE,), lost=not_holder(exc))
+        raise CB.BranchError(3, ("\n" + CB.NOTE_MARK).join((not_holder(exc),) + res.notes + (RESET_DONE,)))   # 앞의 알림도 함께 낸다
     except (cs.MachineError, OSError) as exc:   # 규칙은 이미 물렸다
         told = (_not_written(exc),)
     return res._replace(notes=res.notes + told + (RESET_DONE,))

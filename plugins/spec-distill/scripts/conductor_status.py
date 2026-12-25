@@ -77,7 +77,7 @@ class Synced(NamedTuple):
     result: Optional[CB.Result]
     notes: tuple
     wrote: bool
-    lost: Optional[str] = None   # `CB.Result.lost` 와 같다
+    lost: Optional[str] = None   # 앞의 쓰기를 마친 뒤 지휘 표지가 이 세션 것이 아니어서 `확인한 끝` 절을 고치지 못한 까닭 — 있으면 명령은 3 이다
 
 
 # ── 꼴 ───────────────────────────────────────────────────────────────────────

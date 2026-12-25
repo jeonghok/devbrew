@@ -1013,7 +1013,8 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
                         contextlib.redirect_stderr(told), contextlib.redirect_stdout(io.StringIO()):
                     rc = main(["--root", str(self.w), cmd, "--roadmap", rm(ALPHA), "--session", SID])
                 self.assertEqual(rc, 3, told.getvalue())
-                self.assertIn(LS.TRUST_NOT_WRITTEN, told.getvalue())
+                self.assertIn(LS.TRUST_NOT_WRITTEN, told.getvalue().splitlines()[0])   # 맞추기 명령이 첫 줄을 까닭으로 읽는다
+                self.assertEqual(LS.RESET_DONE in told.getvalue(), cmd == "rules-reset")
                 self.assertNotEqual(self.tip(), before)
                 self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), self.tip())
                 self.assertEqual([r for r in self.rows() if r["까닭"] == "확인"], [r for r in rows if r["까닭"] == "확인"])
