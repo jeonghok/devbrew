@@ -375,6 +375,8 @@ PR 1 은 quality-gates 와 spec-distill 의 설치본을 바꾼다. `shared/work
 
 ## 지휘 기록
 
+- spec 승인 · 2026-12-25 · 「승인 — 계획 담당자에게 (Recommended)」
+
 ## 결정 기록
 
 - 2026-12-25 · 사용자 · PR 을 둘로 나눈다 — 동작 먼저, 글 · 안 쓰는 코드 · 테스트 나중(「둘 — 버그 먼저, 나머지 (Recommended)」).
