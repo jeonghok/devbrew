@@ -316,7 +316,6 @@ qg 가 막음 ─ back ─ next: 「돌려보낸다」
 
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
-| AC11 · AC12 · AC13 — 설계와 구현의 글(§4) | 다른 에픽이 고치는 파일과 겹친다(§5) | 둘째 PR(`feature/consumer-principles-pr2`)에서 구현함 — 계획은 `docs/superpowers/plans/2026-12-24-consumer-principles-pr2.md` |
 | qg 의 테스트 배정(`run-test-selection.sh`)이 `fixtures` 아래 파일을 테스트로 맡는다 | 있던 동작이고 이 설계의 범위 밖이다. 첫 PR 은 예제 자료의 이름과 실행 비트로 피했다. `tests/fixtures/e2e-app/make-repo.sh` 도 같은 꼴이다 | 이슈 #512 |
 | 새로 깨진 테스트만 남은 채 재리뷰 상한에 닿으면 「두 번까지」 의 답으로 그 테스트를 남겨 qg 관문을 열 수 있다 | 있던 동작이고 긴급 배포 요청이 없을 때는 「지금과 같다」 로 정했다(§2). 머지 준비의 스위트 대조가 뒤에서 막는다 | 이슈 #514 |
 
@@ -427,6 +426,7 @@ qg 가 막음 ─ back ─ next: 「돌려보낸다」
 - D1.3 · r1 · adopt · f60e0e89#r1.1 · "고친다 — 기존 질문 하나로 받기" — 재리뷰 횟수가 상한에 닿으면 기존 질문이 먼저 열려 긴급 배포를 묻는 흐름이 성립하지 않는다.
 - D1.4 · r1 · adopt · fc922757#r1.1 · "고친다 — 고른 답과 남긴 지적만" — 긴급 배포를 요청한 대화 원문을 PR 본문에 공개하는 결정은 사용자 요청에 근거가 없고 작성자 제안으로도 표시되지 않았다.
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-consumer-principles-design-3b46fee4ad8f0847 r1: advice_new=4 · advice_repeat=0 · mc_preexisting_new=0
+- 2026-12-26 구현: 미뤄 두었던 AC11 · AC12 · AC13 을 둘째 PR(`feature/consumer-principles-pr2`)에서 구현해 미룸 표에서 뺐다. 계획은 `docs/superpowers/plans/2026-12-24-consumer-principles-pr2.md` 다.
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-consumer-principles-design-3b46fee4ad8f0847 r2: advice_new=2 · advice_repeat=1 · mc_preexisting_new=0
 
 ### Deferred to plan

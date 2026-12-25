@@ -130,14 +130,14 @@ assert_not_contains "$BL" "$USED" "있는 것 먼저: 그 묻는 구절은 brief
 assert_contains "$EL" "$USED" "있는 것 먼저: 에픽 넘김 줄의 마지막 전체 리뷰가 고른 것을 썼는지 묻는다"
 # 근본 해결 — 설계를 여는 글 셋이 고치는 일에서 근본 원인을 먼저 보고, 요청 범위를 넘으면 멈춘다
 TL="$(nsl "$EH" '**team 형식 넘김 줄**')"
-for lit in '고치는 일이면 근본 원인과 그것을 없애는 안을 먼저' '남는 실패를 적는다' '요청 범위를 넘으면 멈추고'; do
+for lit in '고치는 일이면 근본 원인과 그것을 없애는 안을 먼저' '남는 실패를 적는다' '요청 범위를 넘으면 멈추고' '어디까지 할지 묻는다'; do
   assert_contains "$BSS" "$lit" "근본 해결: brief 지시 절 — $lit"
   assert_contains "$EL" "$lit" "근본 해결: 에픽 넘김 줄 — $lit"
   assert_contains "$TL" "$lit" "근본 해결: team 넘김 줄 — $lit"
 done
 # 근본 해결 — 구현을 여는 글이 버그 · 테스트 실패에서 원인을 먼저 찾고, 승인된 요청의 범위를 넘으면 고치지 않고 멈춘다(지휘 틀 둘: test_conductor_dispatch_reference.sh)
 RL="$(nsl "$SD/skills/spec-review/SKILL.md" '**다음 단계 줄**')"
-for lit in 'superpowers:systematic-debugging 으로 원인을 먼저' '승인된 요청의 범위를 넘으면 고치지 않고 멈춰' '계획을 바꾸는 지금의 절차로'; do
+for lit in '버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저' '승인된 요청의 범위를 넘으면 고치지 않고 멈춰' '근본 해결안을 보이고 묻는다' '계획을 바꾸는 지금의 절차로 간다.'; do
   assert_contains "$BSS" "$lit" "근본 해결: brief 지시 절 — $lit"
   assert_contains "$RL" "$lit" "근본 해결: spec-review 다음 단계 줄 — $lit"
 done

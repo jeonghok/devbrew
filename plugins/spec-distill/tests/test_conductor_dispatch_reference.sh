@@ -265,9 +265,14 @@ for t in '### 구현 agent' '### team 형식 — 계획 · 구현 담당자'; do
   blk="$(printf '%s\n' "$TPL" | awk -v h="$t" '$0==h{f=1;next} f&&/^### /{exit} f')"
   # team 틀은 계획 걸음과 한 틀을 쓴다 — 구현 걸음 줄 안에서만 본다
   case "$t" in *team*) blk="$(printf '%s\n' "$blk" | grep '^구현 걸음이면: ' || true)" ;; esac
-  for lit in 'superpowers:systematic-debugging 으로 원인을 먼저' '승인된 요청의 범위를 넘으면 고치지 않고 멈춰' '요약에 적어 돌려보낸다' \
+  for lit in '버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저' '승인된 요청의 범위를 넘으면 고치지 않고 멈춰' '요약에 적어 돌려보낸다' \
+             '계획에 있어도 사용자가 뒤에 뺀 수정은 하지 않는다' '계획을 바꾸는 지금의 절차로 간다.' \
              'qg 지적을 돌려받아 고치는 중이면 멈추지 않고' '사유로 적고 나머지를 계속한다'; do
     assert_contains "$blk" "$lit" "근본 해결: ${t} 틀 — $lit"
   done
 done
+# 승인 뒤 사용자가 좁힌 범위 — 구현 agent 는 새로 보내므로 그 말이 보낸 글에 실려야 닿는다(team 틀은 과제의 결정 기록이 싣는다)
+IMPL="$(printf '%s\n' "$TPL" | awk '$0=="### 구현 agent"{f=1;next} f&&/^### /{exit} f')"
+assert_contains "$IMPL" '<사용자가 따로 정한 말이 있을 때만> 사용자가 정한 말' "구현 agent 틀에 사용자가 따로 정한 말을 싣는 칸이 있다"
+assert_contains "$(grep '^- 구현 agent 는 새로 보낸다' "$F")" '사용자가 따로 정한 말' "구현 agent 의 입력에 사용자가 따로 정한 말이 든다"
 finish
