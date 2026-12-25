@@ -331,7 +331,7 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 **Interfaces:**
 - `team_files.DECISION_KINDS` 의 **끝**에 `미룸 답` 을 더한다 — 앞 번호 [3] · [5] · [6] 을 다른 모듈이 쓴다. `decision_problem` 은 이 종류를 `roadmap_model.ANSWER_RE` 로 본다.
 - `team_files.append_decision(intent_text: str, line: str, again: bool = False) -> str` — `again` 이면 같은 줄이 앞에 있어도 끝에 더한다.
-- `deferral` 이 줄을 쓰는 자리: `--spec` 이 과제 폴더 안이면 그 과제의 INTENT.md(`conductor_ledger.team_intent`). 과제 폴더 밖 산출물 파일이면 새 인자 `defer-answer --roadmap <로드맵>` 이 새 형식일 때 `team.intent(<--giver>)`. 둘 다 아니면 지금처럼 그 문서의 `## 지휘 기록`.
+- `deferral` 이 줄을 쓰는 자리: `--spec` 이 과제 폴더 안이면 그 과제의 INTENT.md(`conductor_ledger.team_intent`). 과제 폴더 밖 산출물 파일이면 새 인자 `defer-answer --roadmap <로드맵>` 이 새 형식일 때 `team.intent(<--giver>)`. `--roadmap` 이 없으면 문서 머리의 `roadmap:` 을 준 것처럼 쓴다. 그것도 없거나 옛 형식이면 지금처럼 그 문서의 `## 지휘 기록`. 문서의 `roadmap:` 이 가리키는 로드맵을 읽지 못하면 자리와 종료 코드는 지금과 같고, 형식을 확인하지 못했다는 것과 까닭을 한 줄로 말한다.
 - `check_impl(…, record=None)` — 답 줄을 읽을 글. None 이면 지금처럼 설계문서의 `## 지휘 기록`. `receiver_ids` 는 새 형식에서도 답 줄이 쓰는 설계문서 경로를 주고, 다섯째 값으로 그 글을 준다(옛 형식은 None). 과제 폴더 밖 파일이면 로드맵 블록의 `산출물` 칸으로 과제를 찾는다. 찾지 못하거나 INTENT.md 를 못 읽으면 경로를 모르는 사유 자리에 까닭을 준다 — `버림` 행이 검사 불가가 된다.
 
 - [ ] **Step 1: 읽는 쪽의 실패하는 테스트** — `test_handoff_states.py` 의 `test_team_basis_does_not_point_at_an_answer_line` 을 아래로 바꾼다.
@@ -359,6 +359,8 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
   - 버림 → 새 에픽 → 버림으로 세 번 부르면 줄이 셋이고 `roadmap_model.answers` 가 버림을 준다(Review Focus 4). 바로 이어 같은 답을 부르면 늘지 않는다.
   - `--giver E2 --spec <E1 의 design.md>` 는 2 이고 아무것도 쓰지 않는다(Review Focus 5).
   - 과제 폴더 밖 산출물 파일과 `--roadmap` 이면 `--giver` 과제의 INTENT.md 에 적힌다.
+  - `--roadmap` 이 없어도 문서의 `roadmap:` 이 새 형식이면 같다. 산출물 파일은 바뀌지 않고 상태 계산이 그 답을 읽는다. 옛 형식과 `roadmap:` 없는 문서는 지금과 같다.
+  - 로드맵의 `산출물` 칸이 그 문서를 다른 에픽에만 적었으면 `defer-answer` · `handoff-confirm` 은 2 이고 아무것도 쓰지 않는다.
   - `handoff-confirm --spec <받는 과제의 INTENT.md>`: 그 INTENT.md 에 `넘김 확인` 줄.
   - `handoff-confirm --giver E2 --giver-spec <E1 의 design.md>` 는 2 이고 아무것도 쓰지 않는다.
   - `record --line '- 미룸 답 · …'` 은 새 형식에서도 2 다(`test_conductor_ledger.py`).
