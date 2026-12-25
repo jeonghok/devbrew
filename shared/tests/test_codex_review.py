@@ -810,6 +810,7 @@ class Start(StartBase):
         subprocess.run(git + ["init", "-q", str(linked)], check=True)
         (linked / ".git").rename(self.top / "linked.git")
         (linked / ".git").symlink_to(self.top / "linked.git")
+        self.put(self.home / ".gitconfig", "[safe]\n\tbareRepository = explicit\n")   # 켠 사용자에게도 같다
         for main in (apart, linked):
             tree, store = self.top / (main.name + " tree"), self.top / (main.name.split()[0] + ".git")
             subprocess.run(git + ["-C", str(main), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
@@ -820,6 +821,11 @@ class Start(StartBase):
                     self.assertEqual(r.code, 0, r.err)
                     self.assertEqual(r.err.count("본 checkout"), told, r.err)
                     self.assertEqual(r.err.count(repr(str(store))), told, r.err)
+            secret = self.put(main / ".env")
+            subprocess.run(git + ["--git-dir", str(store), "config", "core.worktree", str(main)], check=True)   # 알림이 시킨 대로
+            r = self.start("--session-dir", str(tree))
+            self.assertEqual((r.code, r.err.count("본 checkout")), (0, 0), r.err)
+            self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
 
     def test_every_session_folder_is_looked_at(self):
         secrets = [self.put(self.top / name) for name in (".env", "일/.env", "home/.env")]
