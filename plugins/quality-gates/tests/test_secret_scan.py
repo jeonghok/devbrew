@@ -208,5 +208,60 @@ class SecretScanTeeth(unittest.TestCase):
         self.assertTrue(scan_ok(run(text, text)))
 
 
+    # One made-up key per rule with a word boundary, built from pieces.
+    KEYS = {
+        "aws-access-key": "AKIA" + "IOSFODNN7EXAMPLE",
+        "github-token": GH,
+        "github-pat": "github_" + "pat_" + "11ABCDE0000aaaaBBBBccccDDDD",
+        "slack-token": "xox" + "b-" + "1234567890abcdefghij",   # no `-` to back off to
+        "google-api-key": GOOGLE,
+        "stripe-key": "sk_" + "live_" + "4eC39HqLyjWZp7dpBTM0zq1k",
+        "jwt": ".".join(["eyJ" + "hbGciOiJIUzI1NiJ9", "eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0",
+                         "dozjgNryP4J3jVmNHl0w5N"]),
+        "credential-url": "postgres://" + "user:" + "s3cr3tpassword" + "@db:5432/app",
+    }
+
+    def test_known_key_with_hangul_attached_blocks(self):
+        # A Unicode `\b` reads Hangul as part of the word.
+        for rule, key in self.KEYS.items():
+            for where, payload in (("before", "값은" + key), ("after", key + "를 쓴다")):
+                with self.subTest(rule=rule, hangul=where):
+                    out = run(payload, "")
+                    self.assertTrue(blocked(out), out)
+                    self.assertIn("finding: " + rule + " ", out)
+
+    def test_key_ending_in_hyphen_blocks(self):
+        # No ASCII word boundary follows `-`; before Hangul, a space or the end the
+        # key must still block, and before a letter it keeps blocking.
+        keys = {
+            "google-api-key": self.GOOGLE[:-1] + "-",
+            "slack-token": "xox" + "b-" + "123456789-",   # exactly the 10-char minimum
+        }
+        for rule, key in keys.items():
+            for where, tail in (("hangul", "를 쓴다"), ("space", " 이다"), ("end", ""), ("letter", "x")):
+                with self.subTest(rule=rule, followed_by=where):
+                    out = run(key + tail, "")
+                    self.assertTrue(blocked(out), out)
+                    self.assertIn("finding: " + rule + " ", out)
+
+    def test_keyword_with_hangul_attached_blocks(self):
+        # `password=X` is one token on the line; only the keyword rule reads X alone.
+        secret = "Kj8xQvN2mZ4pR7wL9tB3cF6yD1sA5gH0uE"
+        cases = {
+            "before": "비밀번호password=" + secret,
+            "after": "password를=" + secret,
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                out = run(payload, secret)
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: keyword+", out)
+
+    def test_plain_text_with_hangul_attached_passes(self):
+        text = ("함수authenticateUserWithToken는 src/__init__.py에 있고 ghp_로 시작하는 토큰과 "
+                "AKIA라는 접두사, xoxb-뒤의 값, github_pat_이라는 이름, sk_live_키, eyJ로 시작하는 글, "
+                "AIza도 말한다. 주소postgres://db:5432/app를 쓴다. 비밀번호password를: 문자열")
+        self.assertTrue(scan_ok(run(text, text)))
+
 if __name__ == "__main__":
     unittest.main()

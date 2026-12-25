@@ -28,24 +28,35 @@ from collections import Counter
 ENTROPY_THRESHOLD = 4.0   # bits/char. Shannon H ≤ log2(len); len<16 ⇒ H<4.0
 MIN_ENTROPY_LEN = 16      # (log2(15)=3.907) ⇒ entropy path unreachable <16 chars.
 
+# Word boundaries around keys are read as ASCII: to a Unicode `\b` Hangul is part
+# of the word, so a key with a particle stuck to it passed.
+# The end is `\b` or "no ASCII word character next": a key ending in `-` has no
+# ASCII `\b` before Hangul or a space, and still needs `\b` before a letter.
+KEY_END = r"(?:\b|(?!\w))"
 KNOWN_PATTERNS = [
-    ("aws-access-key", re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b")),
-    ("github-token", re.compile(r"\b(ghp|gho|ghs|ghu)_[A-Za-z0-9]{36,}\b")),
-    ("github-pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{22,}\b")),
-    ("slack-token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
-    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
-    ("stripe-key", re.compile(r"\b(sk|rk)_live_[0-9A-Za-z]{24,}\b")),
+    ("aws-access-key", re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}" + KEY_END, re.ASCII)),
+    ("github-token", re.compile(r"\b(ghp|gho|ghs|ghu)_[A-Za-z0-9]{36,}" + KEY_END, re.ASCII)),
+    ("github-pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{22,}" + KEY_END, re.ASCII)),
+    ("slack-token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}" + KEY_END, re.ASCII)),
+    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}" + KEY_END, re.ASCII)),
+    ("stripe-key", re.compile(r"\b(sk|rk)_live_[0-9A-Za-z]{24,}" + KEY_END, re.ASCII)),
     ("pem-private-key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}")),
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}",
+                       re.ASCII)),
     # Scheme-AGNOSTIC credential-in-URL: any `scheme://[user]:pass@host`, not just
     # http(s) — DB/broker connection strings (postgres://, mysql://, redis://:pass@,
     # mongodb://, amqp://) leak low-entropy passwords the entropy heuristic misses.
     # userinfo user part is OPTIONAL (`[^\s/:@]*`) so password-only `redis://:pass@`
     # is caught. This is a KNOWN pattern (corpus-independent) precisely because a
     # low-entropy URL password can never cross the entropy floor.
-    ("credential-url", re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s/:@]*:[^\s/:@]+@")),
+    # ASCII for the `\b` alone: `\s` below keeps its Unicode meaning.
+    ("credential-url", re.compile(r"(?a:\b)[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s/:@]*:[^\s/:@]+@")),
 ]
-KEYWORD = re.compile(r"(?i)\b(password|passwd|secret|token|api[_-]?key|apikey|access[_-]?key)\b")
+# The same ASCII boundaries, written out: an ASCII flag here would also narrow (?i),
+# which lets `ſ` and the Kelvin sign stand for `s` and `k`.
+KEYWORD = re.compile(r"(?<![A-Za-z0-9_])"
+                     r"(?i:password|passwd|secret|token|api[_-]?key|apikey|access[_-]?key)"
+                     r"(?![A-Za-z0-9_])")
 ASSIGN = re.compile(r"[:=]\s*(.+)$")
 QUOTED = re.compile(r"""(['"])([^'"]{8,})\1""")
 # SECRET_TOKEN excludes '/' and '.' so file paths (src/x.ts) tokenize into their
