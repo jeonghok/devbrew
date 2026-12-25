@@ -54,7 +54,8 @@ def _on_server(row: dict) -> bool:
 
 
 def _unconfirmed(rows: List[dict], terms: Optional[Dict[str, bool]]) -> str:
-    count = "모름" if terms is None else sum(r["이름"] not in terms and not _on_server(r) for r in rows)
+    here = [r["이름"] for r in rows if not _on_server(r)]
+    count = "모름" if here and terms is None else sum(name not in (terms or {}) for name in here)
     return "장부의 agent 가운데 세션 담당자로 확인되지 않은 것 %s" % count
 
 

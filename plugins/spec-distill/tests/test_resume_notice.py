@@ -84,8 +84,9 @@ class Notice(unittest.TestCase):
 
     def test_worker_on_another_server_gets_a_line(self):
         """다른 서버의 담당자는 이 컴퓨터의 hc 에 없지만 장부의 worktree 칸이 `<서버>:<경로>` 다."""
-        self.terminals()
         me = row("w9", seat="server1:/home/u/wt")
+        self.assertIsNotNone(R.sent_line(me, [me]), "hc 가 없다")
+        self.terminals()
         self.assertIn("세션 담당자(A1, 구현)를 보낸 직후 · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 0 · ", R.sent_line(me, [me]) or "")
         self.assertIsNone(R.sent_line(row("w9", "조사", seat="server1:/home/u/wt"), [me]))
 
@@ -128,6 +129,7 @@ class Notice(unittest.TestCase):
         self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 모름 · ", R.merged_line("A1", [row("a1")]), "hc 가 없다")
         self.hc("exit 1")
         self.assertIn(" · 장부의 agent 가운데 세션 담당자로 확인되지 않은 것 모름 · ", R.merged_line("A1", [row("a1")]))
+        self.assertIn(" 확인되지 않은 것 0 · ", R.merged_line("A1", [row("w9", seat="server1:/home/u/wt")]), "hc 없이도 안다")
 
     def test_elapsed_tail_boundary(self):
         for elapsed in (None, -5, 0, 3600):

@@ -1954,8 +1954,8 @@ class RegisterWorktree(Seats):
 
     def test_add_remote_cell_only_registers(self):   # AC24
         wt = self.wt("../wt", "-b", "feature/a1").resolve()
-        self.only_registered("far-a · A1 · 구현 · srv:/x/y · t")
-        self.only_registered("far-b · A1 · 구현 · srv:%s · t" % wt)   # 이 기계에 같은 글자의 워크트리가 있다
+        self.only_registered("far-a · A1 · 조사 · srv:/x/y · t")
+        self.only_registered("far-b · A1 · 조사 · srv:%s · t" % wt)   # 이 기계에 같은 글자의 워크트리가 있다
 
     def test_add_number_wins_over_the_cell(self):
         by_number, by_cell = self.wt(self.HOME + "/agent-a1"), self.wt("../other").resolve()
@@ -6497,11 +6497,14 @@ class ResumeNotice(EpicFolders):
     def test_note_ignores_last_write_time(self):
         for age in (0, 7200):
             with self.subTest(age):
-                then = time.time() - age
-                for p in L.mpath(self.w, RM).parent.iterdir():
-                    os.utime(str(p), (then, then))
+                def written(ago):
+                    then = time.time() - ago
+                    for p in L.mpath(self.w, RM).parent.iterdir():
+                        os.utime(str(p), (then, then))
+                written(age)
                 self.assertNoted(self.register(), 0, 1)
                 self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "살아 있는 agent", "--where", "이름=w1")
+                written(age)
                 self.assertNoted(self.clean(), 0, 1)
 
     def test_note_failure_changes_nothing(self):
@@ -6526,7 +6529,9 @@ class ResumeNotice(EpicFolders):
             with self.subTest(name):
                 self.assertEqual((got[0][:2], got[1], got[2][:2], got[3]), (want[0][:2], want[1], want[2][:2], want[3]))
                 self.assertNoted(got[0], 0, 0)
-        self.assertEqual((without_doc[0][2], without_doc[2][2]), ("", ""))
+        for got in (without_doc[0], without_doc[2]):
+            self.assertRegex(got[2], r"\A\[spec-distill\] 이을 지시서 안내를 짓지 못했다 — .+\n\Z")
+        self.register("a0123456789abcdef", "조사")
         self.assertIn("확인되지 않은 것 모름", self.clean("NOPE9")[2])
 
 

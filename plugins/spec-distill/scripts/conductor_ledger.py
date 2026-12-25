@@ -1078,13 +1078,13 @@ def c_add(root, a) -> int:
 
 
 def _notice(build: Callable[[], Optional[str]]) -> None:
-    """끊기 좋은 자리의 안내 한 줄을 표준 오류로 낸다. 할 일은 이미 끝났다 — 안내를 짓지 못하면 내지 않을 뿐이다."""
+    """끊기 좋은 자리의 안내 한 줄을 표준 오류로 낸다. 할 일은 이미 끝났다 — 안내를 짓지 못하면 까닭만 알린다."""
     try:
         line = build()
         if line:
             print(line, file=sys.stderr)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        print("[spec-distill] 이을 지시서 안내를 짓지 못했다 — %s" % _why(exc), file=sys.stderr)
 
 
 def c_drop(root, a) -> int:
