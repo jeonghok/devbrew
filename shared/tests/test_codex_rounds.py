@@ -283,6 +283,7 @@ class Critique(Fences):
         self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
         self.assertEqual(self.start_round(1, 2)[0], "STARTED", self.err)
         self.finish_turn("둘째 라운드의 지적")
+        self.assertEqual(self.wait_round(1, 1), ["FAILED", "not_started"], self.err)   # 둘째의 답을 첫 라운드의 것으로 내지 않는다
         second = self.wait_round(1, 2)
         self.assertEqual(second, ["DONE", self.states()[-1]["raw"]], self.err)
         self.assertNotIn("첫 라운드의 지적", Path(second[1]).read_text(encoding="utf-8"))
