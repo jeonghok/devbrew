@@ -33,7 +33,8 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
                                                        0 모두 지남 · 1 그 밖 · 2 사용법 · 3 읽지 못함
   defer-answer --spec <설계문서 | 산출물> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글 [--roadmap R]
-                                                       미룸 답 줄. --roadmap 은 새 형식에서 과제 폴더 밖 산출물일 때 준다
+                                                       미룸 답 줄. 과제 폴더 밖 산출물의 형식은 --roadmap 으로, 안 주면 문서
+                                                       머리말의 roadmap: 으로 가른다
   handoff-confirm --spec <받는 쪽 설계문서 | INTENT.md> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
                                                        둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함.
                                                        새 형식이면 그 과제 INTENT.md 의 결정 기록에 적는다

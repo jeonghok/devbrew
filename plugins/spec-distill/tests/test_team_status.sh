@@ -999,6 +999,13 @@ g checkout -q -b feature/tm-e2 main && put "$SURVEY8" "$(printf -- '---\nroadmap
 printf 'AC1: 구현됨 — 하나\n' > "$T/one8.md"
 IMPL8() { (cd "$W" && python3 "$S/check_bundle_coverage.py" --impl "$SURVEY8" "$T/one8.md" --json) > "$T/i.json" 2>/dev/null; js "$T/i.json" "(r['status'], r['no_receiver'], r['receiver_unknown'])"; }
 assert_eq "$(IMPL8)" "(1, ['버릴 조사'], [])" "s8: 답하기 전 산출물의 버림은 받는 곳 없는 미룸"
+DA8() { led defer-answer --spec "$W/$SURVEY8" --item "버릴 조사" --to 버림 --date 2026-12-23 --choice "버린다" "$@"; }   # DA8 <인자…>
+assert_eq "$(DA8 --giver E1 --roadmap "$RM") · $(DA8 --giver E1) · $(g status --porcelain)" "2 · 2 · " "s8: E2 의 산출물에 --giver E1 이면 쓰지 않는다"
+assert_eq "$(led handoff-confirm --spec "$W/$TM/jobs/E3/INTENT.md" --giver E1 --giver-spec "$W/$SURVEY8" --item "버릴 조사" --basis "a.txt") · $(g status --porcelain)" "2 · " "s8: 넘김 확인도 그 산출물이 E1 의 것이 아니면 쓰지 않는다"
+assert_eq "$(DA8 --giver E2) · $(g status --porcelain)" "0 ·  M $TM/jobs/E2/INTENT.md" "s8: --roadmap 이 없으면 문서의 roadmap: 으로 E2 의 INTENT.md 에 적는다"
+g add -- "$TM/jobs/E2" && g commit -qm "E2 미룸 답" && push_br feature/tm-e2 || fail_step "s8: E2 미룸 답"
+assert_contains "$(HS)" "('버릴 조사', '버림', 'E2 INTENT.md 의 결정 기록')" "s8: --roadmap 없이 적은 답 줄을 상태 계산이 읽는다"
+g revert --no-edit HEAD > /dev/null && push_br feature/tm-e2 || fail_step "s8: E2 미룸 답 되돌리기"
 assert_eq "$(led defer-answer --roadmap "$RM" --spec "$W/$SURVEY8" --giver E2 --item "버릴 조사" --to 버림 --date 2026-12-23 --choice "버린다")" "0" "s8: 과제 폴더 밖 산출물의 defer-answer"
 assert_eq "$(g status --porcelain)" " M $TM/jobs/E2/INTENT.md" "s8: 산출물이 아니라 E2 의 INTENT.md 만 바뀐다"
 g add -- "$TM/jobs/E2" && g commit -qm "E2 미룸 답" && push_br feature/tm-e2 || fail_step "s8: E2 미룸 답"

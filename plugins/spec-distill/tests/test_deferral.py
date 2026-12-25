@@ -206,6 +206,23 @@ class Docs(TCL.Repo):
             path.write_text(SPEC, encoding="utf-8")
         return intent, design, other, job / design.name
 
+    def outputs(self, intent, broken="", **cells):
+        """그 팀의 로드맵을 에픽 E1 · E2 · E3 으로 다시 쓴다 — cells 는 에픽마다의 `산출물` 칸 값, broken 은 형식을 깨는 줄. 로드맵의
+        레포 상대경로를 돌려준다."""
+        blocks = "".join("### %s — 가\n- 의도: 가\n- 범위:\n  - 한다: x\n  - 안 한다: y\n- 의존: 없음\n- 브랜치: feature/%s\n"
+                         "- 묶음: jobs/%s/sources.md\n- 경로 예약: 없음\n%s\n"
+                         % (e, e.lower(), e, "- 산출물: %s\n" % cells[e] if e in cells else "") for e in ("E1", "E2", "E3"))
+        text = TCL.roadmap(blocks + broken).replace("type: roadmap\n", "type: roadmap\nlayout: team\n")
+        self.assertEqual(bool(M.parse_roadmap(text)[4]), bool(broken))
+        path = intent.parent.parent.parent / "roadmap.md"
+        path.write_text(text, encoding="utf-8")
+        return path.relative_to(self.w).as_posix()
+
+    def named(self, roadmap, name="named.md"):
+        """머리말 `roadmap:` 이 그 로드맵인, 과제 폴더 밖 문서 — (경로, 글)."""
+        text = "---\nroadmap: %s\n---\n\n%s" % (roadmap, SPEC)
+        return self.doc(name, text), text
+
     def key(self, path, item, giver="E1"):
         return M.handoff_key(giver, path.relative_to(self.w).as_posix(), item)
 
@@ -307,6 +324,63 @@ class DeferAnswer(Docs):
         self.assertEqual(self.decisions(other), ["- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」" % self.key(self.spec, "항목 하나", "E2")])
         self.assertEqual((self.spec.read_text(encoding="utf-8"), intent.read_bytes()), (SPEC, before))
 
+    def test_output_of_another_epic_is_refused(self):   # 적으면 준 에픽의 INTENT.md 에 아무도 찾지 않는 키가 남는다
+        intent, _design, other, _ = self.team()
+        doc, _text = self.named(intent.parent.parent.parent.joinpath("roadmap.md").relative_to(self.w).as_posix())
+        rel = doc.relative_to(self.w).as_posix()
+        for name, cells, writes in (("다른 에픽 하나의 산출물", dict(E2=rel), False),
+                                    ("다른 에픽 둘의 산출물", dict(E2="docs/x.md, " + rel, E3="`%s`" % rel), False),
+                                    ("준 에픽의 산출물", dict(E1=rel), True),
+                                    ("준 에픽과 다른 에픽의 산출물", dict(E1=rel, E2=rel), True),
+                                    ("어느 칸에도 없음", dict(E2="docs/x.md"), True),
+                                    ("로드맵 형식이 깨짐", dict(E2=rel, broken="- 엉뚱\n"), True)):
+            roadmap = self.outputs(intent, **cells)
+            for how, more in (("--roadmap", ("--roadmap", roadmap)), ("문서의 roadmap:", ())):
+                with self.subTest(name, how=how):
+                    kept, before = intent.read_bytes(), self.files()
+                    rc, out = self.answer(*more, spec=doc)
+                    self.assertEqual(rc, 0 if writes else 2, out)
+                    if writes:
+                        self.assertEqual(len(self.decisions(intent)), 1)
+                        intent.write_bytes(kept)
+                    else:
+                        self.assertIn("E2", out)
+                    self.assertEqual(self.files(), before)
+
+    def test_team_roadmap_named_by_the_document_is_used(self):   # --roadmap 을 안 주어도 준 것과 같다
+        intent, _design, _other, _ = self.team()
+        doc, text = self.named(self.outputs(intent, E1="docs/named.md"))
+        rc, out = self.answer(spec=doc)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.decisions(intent), ["- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」" % self.key(doc, "항목 하나")])
+        self.assertEqual(doc.read_text(encoding="utf-8"), text)
+
+    def test_roadmap_argument_wins_over_the_one_in_the_document(self):
+        intent, _design, _other, _ = self.team()
+        doc, text = self.named(self.outputs(intent, E2="docs/named.md"))   # 이 로드맵을 보면 2 로 멈춘다
+        rc, out = self.answer("--roadmap", TCL.RM, spec=doc)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(doc.read_text(encoding="utf-8"), text + "- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」\n" % self.key(doc, "항목 하나"))
+
+    def test_old_roadmap_named_by_the_document_keeps_the_record_in_the_design(self):
+        doc, text = self.named(TCL.RM)
+        rc, out = self.answer(spec=doc)
+        line = "- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」" % self.key(doc, "항목 하나")
+        self.assertEqual((rc, doc.read_text(encoding="utf-8")), (0, text + line + "\n"), out)
+        self.assertEqual(out.strip(), "적었다(커밋은 리더가) — %s: %s" % (doc, line))   # 덧붙는 줄이 없다
+
+    def test_unread_roadmap_named_by_the_document_adds_one_line(self):   # 형식을 모른다 — 자리와 종료 코드는 그대로다
+        (self.w / "plan/bad.md").write_bytes(b"\xff\xfe")
+        for name in ("plan/none/roadmap.md", "plan/bad.md"):
+            with self.subTest(name):
+                doc, text = self.named(name)
+                rc, out = self.answer(spec=doc)
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(doc.read_text(encoding="utf-8"),
+                                 text + "- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」\n" % self.key(doc, "항목 하나"))
+                self.assertEqual(len(out.strip().splitlines()), 2, out)
+                self.assertIn(name, out.strip().splitlines()[1])
+
     def test_old_roadmap_argument_keeps_the_record_in_the_design(self):
         rc, out = self.answer("--roadmap", TCL.RM)
         self.assertEqual(rc, 0, out)
@@ -334,10 +408,7 @@ class DeferAnswer(Docs):
         _intent, design, _other, _ = self.team()
         before = self.files()
         with mock.patch.object(TCL.L.os, "replace", side_effect=OSError("흉내")):
-            try:
-                self.assertNotEqual(self.answer(spec=design)[0], 0)
-            except OSError:
-                pass
+            self.assertEqual(self.answer(spec=design)[0], 3)
         self.assertEqual(self.files(), before)
 
     def test_document_of_another_checkout_is_refused(self):   # 레포 상대경로가 달라 상태 계산이 찾을 수 없는 키가 된다
@@ -427,6 +498,49 @@ class HandoffConfirm(Docs):
                 self.assertEqual(rc, 2, out)
                 self.assertIn(word, out)
                 self.assertEqual(self.files(), before)
+
+    def test_output_of_another_epic_is_refused(self):
+        intent, _design, other, _ = self.team()
+        rel, kept = "docs/s.md", other.read_bytes()
+        for name, cells, writes, seen in (("다른 에픽의 산출물", dict(E3=rel), False, None),
+                                          ("준 에픽의 산출물", dict(E1=rel), True, True),
+                                          ("어느 칸에도 없음", {}, True, False),
+                                          ("로드맵 형식이 깨짐", dict(E3=rel, broken="- 엉뚱\n"), True, False)):
+            with self.subTest(name):
+                self.outputs(intent, **cells)
+                before = self.files()
+                rc, out = self.confirm(spec=other)
+                self.assertEqual(rc, 0 if writes else 2, out)
+                if writes:
+                    self.assertEqual(self.decisions(other), ["- 넘김 확인 · E1 · %s · tests/t.py" % self.key(self.spec, "넘길 일")])
+                    self.assertEqual("--giver" in out.strip().splitlines()[-1], not seen)   # 견준 것을 확인하지 않았다고 말하지 않는다
+                    other.write_bytes(kept)
+                else:
+                    self.assertIn("E3", out)
+                self.assertEqual(self.files(), before)
+
+    def test_giver_document_of_a_team_roadmap_needs_a_receiving_job(self):   # 두 문서가 모두 과제 폴더 밖이다
+        intent, _design, other, _ = self.team()
+        doc, _text = self.named(self.outputs(intent, E1="docs/named.md"))
+        before = self.files()
+        rc, out = self.confirm(giver_spec=doc)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("INTENT.md", out)
+        self.assertEqual(self.files(), before)
+        rc, out = self.confirm(giver_spec=doc, spec=other)
+        self.assertEqual((rc, len(self.decisions(other))), (0, 1), out)
+
+    def test_giver_document_of_an_old_or_unread_roadmap_is_as_before(self):
+        for roadmap, lines in ((TCL.RM, 2), ("plan/none/roadmap.md", 3)):   # 읽지 못한 로드맵이면 그 사실 한 줄이 더 있다
+            with self.subTest(roadmap):
+                doc, _text = self.named(roadmap)
+                self.recv.write_text(self.RECEIVED, encoding="utf-8")
+                rc, out = self.confirm(giver_spec=doc)
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(self.recv.read_text(encoding="utf-8"), self.RECEIVED + "\n## 지휘 기록\n\n- 넘김 확인 · E1 · %s · tests/t.py\n"
+                                 % self.key(doc, "넘길 일"))
+                self.assertEqual(len(out.strip().splitlines()), lines, out)
+                self.assertEqual("plan/none/roadmap.md" in out, lines == 3)
 
     def test_refused(self):
         intent, design = TCL.team_tree(self)

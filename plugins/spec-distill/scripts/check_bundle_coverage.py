@@ -797,6 +797,11 @@ def _answer_path(spec_path: str) -> tuple:
     return Path(os.path.relpath(real, os.path.realpath(top))).as_posix(), None, top
 
 
+def output_epics(blocks: list, rel: str) -> list:
+    """`산출물` 칸에 그 파일(레포 상대경로)을 적은 에픽 번호들."""
+    return [b["id"] for b in blocks if rel in field_list(b["fields"].get("산출물", ""))]
+
+
 def _team_record(roadmap_rel: str, blocks: list, spec_rel: str, top: str) -> tuple:
     """(답 줄을 읽을 글, 사유) — 그 문서를 쓴 과제의 INTENT.md 결정 기록 줄들. 과제 폴더 밖 산출물이면 로드맵 블록의 `산출물` 칸으로
     과제를 찾는다. 과제를 하나로 정하지 못하거나 그 INTENT.md 를 읽지 못하면 글이 None 이고 사유가 있다."""
@@ -806,7 +811,7 @@ def _team_record(roadmap_rel: str, blocks: list, spec_rel: str, top: str) -> tup
     except ValueError as exc:
         return None, "team 로드맵의 자리가 아니다 — %s" % exc
     hit = team_layout.job_of_path(roadmaps_dir, spec_rel)
-    jobs = [hit[1]] if hit and hit[0] == team else [b["id"] for b in blocks if spec_rel in field_list(b["fields"].get("산출물", ""))]
+    jobs = [hit[1]] if hit and hit[0] == team else output_epics(blocks, spec_rel)
     if len(jobs) != 1:
         return None, ("로드맵의 산출물 칸에 %s 가 있는 에픽이 %d개라 버림 의 답 줄을 읽을 INTENT.md 를 정하지 못했다"
                       % (spec_rel, len(jobs)))
