@@ -29,6 +29,8 @@ SEAL_INDEX=$(git -C "$main_root" rev-parse --git-path "qg-seal-${sid_short}.$$.i
   || die "cannot resolve git dir for the seal index"
 case "$SEAL_INDEX" in /*) ;; *) SEAL_INDEX="$main_root/$SEAL_INDEX" ;; esac
 
+# 강제로 끊긴 봉인은 아래 trap 이 돌지 못해 인덱스를 남긴다. 하루 넘은 것만 지운다 — 새것은 지금 도는 봉인의 것일 수 있다
+find "$(dirname "$SEAL_INDEX")" -maxdepth 1 -type f \( -name 'qg-seal-*.index' -o -name 'qg-seal-*.index.lock' \) -mmin +1440 -exec rm -f {} + 2>/dev/null
 rm -f "$SEAL_INDEX" "$SEAL_INDEX.lock"
 trap 'rm -f "$SEAL_INDEX" "$SEAL_INDEX.lock"' EXIT
 
