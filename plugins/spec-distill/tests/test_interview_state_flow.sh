@@ -28,6 +28,20 @@ for tok in 'PN1' 'per-session' 'Bash 로만' 'SessionEnd' 'Bash write contract';
     && no "AC2(별칭): 인터뷰 표면에 「${tok}」 이 남았다" || ok "AC2(별칭): 인터뷰 표면에 「${tok}」 없음"
 done
 
+# 경로 적기 — 커밋되는 상태 파일에 이 컴퓨터의 홈 경로가 남지 않게 한다. 조사 agent 가 돌려준 글도 같다.
+# 깨지면: 공개 레포에 올린 상태 파일에 사용자의 홈 폴더 이름이 실린다
+paths="$(awk '/^\*\*경로 적기\*\*/{f=1} f&&/^$/{exit} f' "$SK")"
+for w in '상대경로' '`~/' '조사'; do
+  case "$paths" in *"$w"*) ok "경로 적기: 「${w}」 가 있다" ;; *) no "경로 적기: 「${w}」 가 없다" ;; esac
+done
+# 깨지면: 사용자의 말까지 고쳐, 끝맺음의 원문 대조가 어긋난다
+for w in 'user_statements' '풀린 입력'; do
+  case "$(grep -F '바꾸지 않는다' <<<"$paths")" in *"$w"*) ok "경로 적기: ${w} 는 바꾸지 않는다" ;; *) no "경로 적기: ${w} 를 바꾸지 않는다는 말이 없다" ;; esac
+done
+# 깨지면: 조사 원문을 옮기는 걸음이 경로까지 글자 그대로 옮기라고 해, 위 규칙과 부딪친다
+copies="$(grep -E 'verbatim 으로 남기|아래 verbatim' "$SK")"; n="$(grep -c . <<<"$copies")"; m="$(grep -c '경로 적기' <<<"$copies")"
+{ [ "$n" -gt 0 ] && [ "$n" = "$m" ]; } && ok "경로 적기: 조사 원문을 옮기는 자리마다 가리킨다(${m}/${n})" || no "경로 적기: 가리키지 않는 자리가 있다(${m}/${n})"
+
 # AC3 — 진입 펜스 판결 · 상태 파일 첫 키
 iv="$T/iv"; mkdir -p "$iv/docs/superpowers/interview" && git -C "$iv" init -q
 D="$iv/docs/superpowers/interview"

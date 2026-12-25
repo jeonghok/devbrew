@@ -160,6 +160,38 @@ class Reference(unittest.TestCase):
         self.assertIn("비밀값을 가린", sentence_with(DOC, "첫 펜스 앞에는 `approval_choice`"))
         self.assertIn("비밀값을 가린", paragraph_with(section(DOC, "## 되지 않을 때"), "이으라는 줄에 싣는"))
 
+    def test_the_other_places_that_copy_what_the_user_typed_mask_it_too(self):
+        # 깨지면: 기타 칸에 붙인 비밀값이 설계문서의 결정 기록 · 승인 줄이나 로드맵에 실려 커밋되고 push 된다
+        places = {"spec-review 결정 줄": paragraph_with(SPEC_REVIEW, "**결정 줄 펜스.**"),
+                  "리더의 승인 줄": item_with(STEP3, "- 승인 게이트:"),
+                  "로드맵 잡기 승인 원문": paragraph_with(DRAFT_SKILL, "5. **기록.**")}
+        for name, para in places.items():
+            with self.subTest(name):
+                masked = sentence_with(para, "`<REDACTED>`")
+                self.assertRegex(masked, r"token · key · credential 로 보이는 값[은을] .*`<REDACTED:라벨>` 로 가린다")
+        self.assertIn("가린 글", sentence_with(section(DRAFT_SKILL, "## 5. 생성"), "제목과 승인 원문은"))
+
+    def test_a_brief_that_already_made_a_roadmap_points_to_the_leader(self):
+        # 깨지면: 이미 있는 로드맵으로 이어 가면 되는 일이 「사유를 고치라」 는 말만 받고 멈춘다
+        rows = [line for line in section(DOC, "## 되지 않을 때").split("\n") if line.startswith("| ")]
+        row = only([r for r in rows if "생성 기록에 적힌 파일이 남아 있다" in r], "이미 로드맵을 만든 brief 의 행")
+        self.assertIn("/spec-distill:epic-conductor", row)
+        self.assertIn("source_intent", row)
+        self.assertLess(rows.index(row), rows.index(only([r for r in rows if r.startswith("| 그 밖에 로드맵 PR 이")], "그 밖의 행")))
+
+    def test_what_the_cleanup_left_is_said_again_at_the_end(self):
+        # 깨지면: 남은 worktree 를 알리는 줄이 리더가 낸 긴 글에 묻혀 사용자가 보지 못한다
+        self.assertIn("마지막 글", paragraph_with(section(DOC, "## 리더로 넘기기"), "- `release: DONE`"))
+
+    def test_requirements_that_no_longer_fit_one_epic_are_asked_first(self):
+        # 깨지면: 「두 에픽으로 나눈다」 는 옛 요구가 되비춤만 거쳐 하나짜리 설계에 그대로 들어간다
+        judge = paragraph_with(STEP3, "- 판단: 조사")
+        ask = sentence_with(judge, "나누는 것을 전제한")
+        self.assertIn("첫 설계 질문", ask)
+        self.assertLess(judge.index("되비춤으로 확인한다"), judge.index(ask))
+        back = item_with(section(DRAFT_SKILL, "## 되돌아가는 길"), "- `leader-usable: YES`")
+        self.assertIn("고치지 않", sentence_with(back, "나누는 것을 전제한"))
+
     def test_the_design_must_be_in_this_work_tree(self):
         # 깨지면: 로드맵이 설계문서가 없는 브랜치를 가리킨다
         made = section(DOC, "## 만들기")
