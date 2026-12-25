@@ -1437,10 +1437,13 @@ QG_CODEX_RECORD_<8 hex>
 QG_FIX_LIST_<8 hex>
   printf '\n## 차등 테스트\n\n'; if [ -f "$RD/differential.yaml" ]; then cat "$RD/differential.yaml"; else echo "(이번 실행에 차등 출력 없음)"; fi
   OV="$RD/suite-overlap.txt"
-  if [ -s "$OV" ]; then
+  if [ -f "$OV" ] && [ -r "$OV" ] && [ -s "$OV" ]; then
     IFS="$(printf '\t')" read -r OV_KIND OV_WHO OV_AT < "$OV"
     if [ "$OV_KIND" = busy ]; then OV_IN="잠금 주인: ${OV_WHO} · ${OV_AT}"; else OV_IN="잠금을 쓸 수 없었다"; fi
     printf '\n- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다(%s)\n' "$OV_IN"
+  elif [ -e "$OV" ] || [ -L "$OV" ]; then
+    if [ -f "$OV" ] && [ ! -s "$OV" ]; then OV_IN="겹침 기록이 비어 있다"; else OV_IN="겹침 기록을 읽지 못했다"; fi
+    printf '\n- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았는지 확인하지 못했다(%s)\n' "$OV_IN"
   fi
   if [ -s "$RD/differential-not-counted.md" ]; then printf '\n커버리지로 세지 않은 테스트:\n\n'; cat "$RD/differential-not-counted.md"; fi
   if [ -s "$RD/e2e-record.md" ]; then printf '\n## e2e\n\n'; cat "$RD/e2e-record.md"; fi
