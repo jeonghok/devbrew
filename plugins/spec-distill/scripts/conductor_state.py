@@ -170,6 +170,10 @@ def no_pr_row(branch: str, when: str, session: str) -> dict:
     return row
 
 
+def _task_letter(ch: str) -> bool:   # `\w` 는 ½ · ① 같은 숫자 꼴 기호까지 받는다
+    return (ch.isalpha() or ch.isdecimal()) and ch not in _BLANK_LETTERS
+
+
 def ask_epic_ok(cell: str) -> bool:
     """「지금 묻는 질문」 의 에픽 칸 — 에픽 이름 · 로드맵 밖 · 로드맵 밖(<과제 이름>). 과제 이름은 원격에 올라가고 남이 쓴 STATUS 에서도 읽는다."""
     if ASK_EPIC_RE.fullmatch(cell) or cell == ASK_NO_EPIC:
@@ -178,10 +182,7 @@ def ask_epic_ok(cell: str) -> bool:
     if not (cell.startswith(head) and cell.endswith(")")):
         return False
     name = cell[len(head):-1]
-
-    def word(ch):   # `\w` 는 ½ · ① 같은 숫자 꼴 기호까지 받는다
-        return (ch.isalpha() or ch.isdecimal()) and ch not in _BLANK_LETTERS
-    return 0 < len(name) <= ASK_TASK_MAX and word(name[0]) and all(word(ch) or ch in "_.-" for ch in name)
+    return 0 < len(name) <= ASK_TASK_MAX and _task_letter(name[0]) and all(_task_letter(ch) or ch in "_.-" for ch in name)
 
 
 def _check_row(section: str, row: dict, where: str):
