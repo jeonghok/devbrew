@@ -134,7 +134,7 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 
 - 파일이 아닌 경로를 「git 읽기 실패」 로 부르는 것. `job_results.py` 의 문구는 맞지만 git 실패 목록에 실려 `roadmap_status.py` 가 그 머리말을 붙인다
 - `job_results.py`: 「검사 불가」 첫 줄이 두 꼴인 것
-- `job_results.py`: 수용 기준 절이 없을 때(3)와 계획 없는 과제에서 절이 빌 때(1)의 사유가 무엇이 다른지 말하게
+- `job_results.py`: 빈 수용 기준 절의 사유와 판정은 정비 E7 둘째 PR(45-RC2)이 고치고 여기서는 고치지 않는다. 절이 아예 없을 때의 지금 동작(3)은 그대로다
 - `roadmap_status.py` · `team_check.py`: 끊어진 링크와 읽기 실패를 「없음」 으로 읽는 것. 끊어진 링크는 확인한 잘못이므로 「가리키는 파일이 없는 링크」 라고 말하고 지금처럼 1 이다. 권한 같은 읽기 실패는 확인하지 못한 것이므로 까닭과 함께 3 이다. 역할 문서 · 원자료 · 과제 파일에 똑같이 쓴다(작성자 제안)
 
 같은 git 실패 줄이 두 번 나올 수 있는 것은 고치지 않는다(같은 답).
@@ -304,6 +304,7 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 - 2026-12-25 사용자 · 승인 뒤 바뀐 설계를 다시 승인받는 때 — 구현이 끝난 뒤에는 묻지 않는다(끝난 뒤 본문을 고치면 구현을 다시 보내야 한다) — 「구현이 끝나기 전에만 묻는다 (Recommended)」
 - docreview 계수 — spec-distill-59ec298a/2026-12-25-team-layout-default-design-b6d5612f6199468e r1: advice_new=1 · advice_repeat=0 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-25-team-layout-default-design-b6d5612f6199468e r2: advice_new=6 · advice_repeat=3 · mc_preexisting_new=0
+- 2026-12-25 사용자 · 정비 E7 과 겹치는 오류 이유를 나누기 — 빈 수용 기준 절만 정비 E7 이 고친다 — 「그래」
 
 ## 지휘 기록
 

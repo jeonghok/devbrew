@@ -14,8 +14,12 @@
 
 ## Global Constraints
 
-- **시작 조건.** #553 · #547 · #557 · #540 · #549 · #550 과 그다음 #548 이 머지된 기본 브랜치를 이 브랜치에 합친 뒤 Task 1 을 한다. 이 계획의 「지금 글」 은 앞 여섯을 합친 커밋 `2a53b888f` 의 것이다. 줄 번호는 쓰지 않는다 — 구절로 찾는다.
-- **정비 E7 과의 경계.** Task 12 의 걷기와 이 PR 의 머지만 정비 E7 첫 PR(새 형식 수리 아홉 · 막힘 파일의 정본 경로)이 머지된 뒤다. 나머지 과제는 기다리지 않는다. Task 10 은 정비 E7 둘째 PR 과 겹친다 — 그 과제의 첫 걸음이 가른다.
+- **실행 방식.** Subagent-driven(사용자 2026-12-25 「그래」) — `superpowers:subagent-driven-development`. 과제마다 새 구현 agent 와 새 리뷰어, 끝에 브랜치 전체 리뷰다.
+- **시작 조건.** 이 계획의 「지금 글」 은 커밋 `2a53b888f` 의 것이다. 줄 번호는 쓰지 않는다 — 구절로 찾는다.
+  - Task 1 · 7 · 10: #553 · #547 · #549 · #557 이 머지된 기본 브랜치(`acb7f9189` 이후)를 이 브랜치에 합친 뒤 시작한다. 셋 가운데 7 → 10 은 차례로 한다(같은 파일을 고친다).
+  - 나머지: #540 · #550 · #548 이 머지된 기본 브랜치를 한 번 더 합친 뒤 시작한다.
+- **정비 E7 과의 경계.** Task 12 의 걷기와 이 PR 의 머지만 정비 E7 첫 PR(새 형식 수리 아홉 · 막힘 파일의 정본 경로)이 머지된 뒤다. 나머지 과제는 기다리지 않는다. 45-RC3 · 45-RC4 는 이 계획이 고치고(Task 10), 빈 수용 기준 절(45-RC2)은 정비 E7 둘째 PR 이 고친다.
+- **설계에 없어 계획이 정한 다섯**(사용자 2026-12-25 「그래」 로 승인): `check --out` 이 에픽마다의 원문과 맡지 않은 줄을 낸다(Task 1) · `common-docs` 명령(Task 2) · 하나짜리 길에서 짧은 brief 를 먼저 커밋한다(Task 3) · `defer-answer --roadmap`(Task 7) · 「검사 불가」 첫 줄은 결과 파일 이름(Task 9).
 - 새 형식은 사용자가 말했을 때만이다. 말하지 않았으면 옛 형식이고 묻지 않는다. 옛 형식의 명령 · 산출물 · 출력은 바뀌지 않는다.
 - `REVIEW.md` 의 글, `job_guard.py`, `roadmap_write.py update` 의 동작, 넘김 줄의 첨부는 고치지 않는다. 종료 코드는 `team_check.py` 의 읽기 실패만 바꾼다.
 - 스크립트의 출력과 오류에는 확인한 사실만 담는다. 모델이 사용자에게 말하는 방식을 정하는 글, 지침 글을 글자로 확인하는 테스트를 새로 더하지 않는다.
@@ -47,7 +51,8 @@
 | `start_bundle.py` 의 관문 | `결정` 줄은 승인을 낡게 하지 않고 본문은 낡게 한다 | 판의 셈을 잡는다 | `test_human_gate.sh` |
 | `ledger defer-answer` · `handoff-confirm` · `finish-check` | 새 형식의 자리에 적고 0 · 1 · 3 을 낸다 | 적은 줄을 상태 계산이 읽는지까지 잡는다 | `test_deferral.py` · `test_handoff_states.py` · `test_team_status.sh` · `test_team_coverage.sh` |
 | `team_layout.py check` | 끊어진 링크 1 · 읽기 실패 3, 까닭 | 권한 · 링크를 잡는다 · 디스크 고장은 못 잡는다 | `test_team_write.sh` |
-| `job_results.py check` · `roadmap_status.py --json` | 사유가 실제 까닭이다 | 사유 글과 종료 코드를 잡는다 | `test_job_results.sh` · `test_team_status.sh` |
+| `job_results.py check` | 「검사 불가」 의 첫 줄이 한 꼴이다 | 첫 줄과 사유 줄을 잡는다 | `test_job_results.sh` |
+| `roadmap_status.py --json` | 파일이 아닌 경로 · 끊어진 링크 · 읽기 실패의 사유가 실제 까닭이다 | 사유 글과 종료 코드를 잡는다 · 디스크 고장은 못 잡는다 | `test_team_status.sh` |
 
 ## 할 것 없음 — 지금 코드가 이미 하는 것
 
@@ -63,10 +68,10 @@
 | 재분해 | 4 | `redecompose.md` |
 | 전하기 | 5 → 6 | `start_bundle.py` · 역할 문서 · `conducting-team.md` · `conductor-dispatch.md` |
 | 미룬 일 | 7 → 8 | `deferral.py` · `roadmap_model.py` · 걸음 지시서 |
-| 까닭 | 9 → 10 | `team_check.py` · `job_results.py` · `roadmap_status.py` |
+| 까닭 | 9 · 10 | `team_check.py` · `job_results.py` / `roadmap_status.py` · `team_status.py` |
 | 끝 | 11 → 12 | CHANGELOG · README · 걷기 |
 
-다섯 무리는 서로 기다리지 않는다. 다만 `team-files.md` 를 5 · 8 · 9 · 10 이, `team_layout.py` 를 2 · 5 가, `conducting-team.md` 를 6 · 8 이, `roadmap_status.py` 를 7 · 10 이 함께 고친다(절과 함수는 다르다). 따로 브랜치를 나눠 함께 하려면 {1 · 2 · 3} 과 {4} 와 {7} 이 가장 덜 닿는다.
+시작 조건이 갈라 놓은 것 말고는 무리끼리 기다리지 않는다. 다만 `team-files.md` 를 5 · 7 · 8 · 9 가, `team_layout.py` 를 2 · 5 가, `conducting-team.md` 를 6 · 8 이, `roadmap_status.py` · `roadmap_model.py` · `test_team_status.sh` 를 7 · 10 이 함께 고친다(절과 함수는 다르다).
 
 ---
 
@@ -320,8 +325,8 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 **AC:** AC10
 
 **Files:**
-- Modify: `shared/settings/roadmap_model.py`(`handoff_rows`) · `plugins/spec-distill/scripts/team_files.py` · `deferral.py` · `conductor_ledger.py`(`c_record` · `defer-answer` 인자) · `check_bundle_coverage.py`(`receiver_ids` · `_without_receiver` · `check_impl`) · `roadmap_status.py`(넘김을 만드는 자리의 `keeper`)
-- Test: `test_handoff_states.py` · `test_deferral.py` · `test_coverage_scope.py` · `test_team_coverage.sh` · `test_team_results.py` · `test_team_status.sh` · `test_conductor_ledger.py`
+- Modify: `shared/settings/roadmap_model.py`(`handoff_rows`) · `plugins/spec-distill/scripts/team_files.py` · `deferral.py` · `conductor_ledger.py`(`c_record` · `defer-answer` 인자) · `check_bundle_coverage.py`(`receiver_ids` · `_without_receiver` · `check_impl`) · `roadmap_status.py`(넘김을 만드는 자리의 `keeper`) · `plugins/spec-distill/references/team-files.md`(결정 기록의 종류를 세는 두 곳)
+- Test: `test_handoff_states.py` · `test_deferral.py` · `test_coverage_scope.py` · `test_team_coverage.sh` · `test_team_results.py` · `test_team_status.sh` · `test_conductor_ledger.py` · `test_team_docs.py`
 
 **Interfaces:**
 - `team_files.DECISION_KINDS` 의 **끝**에 `미룸 답` 을 더한다 — 앞 번호 [3] · [5] · [6] 을 다른 모듈이 쓴다. `decision_problem` 은 이 종류를 `roadmap_model.ANSWER_RE` 로 본다.
@@ -357,8 +362,8 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
   - `handoff-confirm --spec <받는 과제의 INTENT.md>`: 그 INTENT.md 에 `넘김 확인` 줄.
   - `record --line '- 미룸 답 · …'` 은 새 형식에서도 2 다(`test_conductor_ledger.py`).
   - `finish-check`: 새 형식 보고서에 남은 넘김이 있으면 1, 없으면 0, 단계를 못 센 에픽이 있으면 3. 끝에서 끝 하나는 `test_team_status.sh` 에서 `led finish-check` 로 본다.
-- [ ] **Step 4: 실패를 보고 구현한다.** `deferral._old_layout` 과 `_unread` 의 「아직 지원하지 않는다」 를 지운다. 첫 docstring 의 「옛 형식 로드맵에만 쓴다」 와 `check_bundle_coverage.receiver_ids` 의 docstring 도 맞춘다.
-- [ ] **Step 5: 통과를 본다** — Files 의 일곱과 `test_bundle_coverage.sh` · `test_roadmap_status.sh`(옛 형식이 그대로인지) · `test_gone_specs.py` · `test_human_lines.py`. `roadmap_model.py` 는 quality-gates 도 실으므로 `grep -rl roadmap_model plugins/quality-gates/tests` 가 낸 것도 돌린다.
+- [ ] **Step 4: 실패를 보고 구현한다.** `deferral._old_layout` 과 `_unread` 의 「아직 지원하지 않는다」 를 지운다. 첫 docstring 의 「옛 형식 로드맵에만 쓴다」 와 `check_bundle_coverage.receiver_ids` 의 docstring 도 맞춘다. `team-files.md` 의 「종류는 아홉」 두 곳을 열로 고치고 끝에 `미룸 답` 과 그 줄의 꼴, `defer-answer` 로만 적는다는 것을 더한다 — `test_team_docs.py` 가 코드의 종류 이름을 이 글에서 찾는다.
+- [ ] **Step 5: 통과를 본다** — Files 의 여덟과 `test_bundle_coverage.sh` · `test_roadmap_status.sh`(옛 형식이 그대로인지) · `test_gone_specs.py` · `test_human_lines.py`. `roadmap_model.py` 는 quality-gates 도 실으므로 `grep -rl roadmap_model plugins/quality-gates/tests` 가 낸 것도 돌린다.
 - [ ] **Step 6: 커밋** — `feat(spec-distill): 미룸 답 · 넘김 확인 · 끝내기 관문을 새 형식에서 쓴다`
 
 뒤집힐 것
@@ -389,7 +394,7 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
   본문의 「`## 지휘 기록` 에 적힌다」 문장들은 이 표를 가리키게 한다. `handoff-confirm` 의 `--spec` 은 새 형식이면 받는 과제의 INTENT.md, 과제 폴더 밖 산출물의 `defer-answer` 에는 `--roadmap` 을 준다. 받는 에픽이 먼저 머지됐으면 과제 PR 에 싣지 않고 로드맵 수정 PR 에서 받는 에픽의 INTENT.md 에 적는다 — 과제 브랜치가 다른 과제의 INTENT.md 를 고치면 결과 대조가 거절한다.
 - [ ] **Step 2: 걸음 지시서.** 4 · 5 · 6 · 7 과 `conducting.md` 의 표, `conducting-step-1.md` 의 「모자라면 채우기」, `conducting-manual.md` 의 6 · 8 · 9, `qg-review.md` 의 「관문」 끝 문장에서 `deferrals.md` 를 옛 형식에서만 읽게 하는 말을 뺀다. 걸음 6 의 「넘김(team 형식)」 · 「넘김 확인(team 형식)」 두 줄은 옛 형식 줄과 합친다. PR 본문에 적으라는 말은 남기지 않는다. 줄 머리를 합치면 아래 표의 단언이 바뀐다.
 - [ ] **Step 3: 걸음 7 의 차례.** 두 형식 모두 「끝내기 관문」(`finish-check`)이 0 이어야 끝낸다. 새 형식의 차례는 ① `finish-check` 0 ② `conducting-team.md` 의 「로드맵을 닫을 때(걸음 7)」 — 열린 규칙 PR 과 올리지 않은 규칙 고침 ③ 그 때문에 PR 이 더 머지됐으면 `finish-check` 를 한 번 더 ④ 상태 브랜치 지우기 ⑤ 표지 풀기다. `conducting-team.md` 의 그 글머리에도 「`finish-check` 가 0 인 뒤」 를 적는다.
-- [ ] **Step 4: 정본.** `team-files.md` 의 결정 기록 두 곳(종류는 열 — 끝에 `미룸 답`, 그 줄의 꼴과 `defer-answer` 로만 적는다는 것)과 「넘김 · 미룸 · 판정」(답 줄도 결정 기록에서 읽는다). `roadmap-ontology.md` 의 「넘김 확인 줄」 · 「미룸 답 줄」 · 「지휘 기록」 행에 새 형식의 자리.
+- [ ] **Step 4: 정본.** `team-files.md` 의 「넘김 · 미룸 · 판정」(답 줄도 결정 기록에서 읽는다). `roadmap-ontology.md` 의 「넘김 확인 줄」 · 「미룸 답 줄」 · 「지휘 기록」 행에 새 형식의 자리.
 - [ ] **Step 5: 테스트** — `test_deferrals_reference.py` 를 먼저, 그다음 `test_team_docs.py` · `test_roadmap_ontology.py` · `test_conducting_loop.sh` · `test_plain_gate_templates` · `test_conductor_state_branch_docs.py` · `test_merge_prep.py` · `test_qg_review_reference`.
 - [ ] **Step 6: 커밋** — `docs(spec-distill): 미룬 일과 끝내기 절차를 두 형식에서 쓴다`
 
@@ -398,7 +403,6 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 | 파일과 단언 | 옛 기대 | 새 기대 |
 |---|---|---|
 | `test_deferrals_reference.py` `confirm_sentence` · `test_step_six_adds_the_new_epic` 이 줄을 찾는 머리 | `  - 넘김 확인(옛 형식)` · `  - 넘김(옛 형식)` | 합친 줄의 머리 `  - 넘김 확인` · `  - 넘김`. 보는 뜻(어디에 적나 · 무엇을 부르나)은 그대로 |
-| `test_team_docs.py` 가 `DECISION_KINDS` 를 도는 단언 | 아홉 이름이 글에 있다 | 열 이름(코드의 상수에서 읽으므로 글만 고치면 통과) |
 
 ### Task 9: 나무 검사와 결과 대조의 까닭
 
@@ -441,29 +445,54 @@ assert_not_contains "$(cat "$T/chk.txt")" "Traceback" "까닭: 과제 폴더를 
 | `test_job_results.sh` 「검사 불가: 기본 브랜치를 모를 때의 첫 줄과 사유」 | 첫 줄에 「기본 브랜치를 알 수 없다 …」 | 첫 줄은 결과 파일 이름, 까닭은 `검사 불가 사유:` 줄 |
 | 같은 파일 「AC7 지킬: 합친 자리가 없으면 그 사유가 첫 줄이다」 · 「AC7 지킬: 읽지 못함의 첫 줄」 | 첫 줄이 까닭 | 위와 같다 |
 
-### Task 10: 정비 E7 과 겹치는 세 까닭
+### Task 10: 상태 계산이 읽지 못한 까닭을 말한다
 
 **AC:** AC11
 
-정비 E7 의 둘째 PR(45-RC2 · 45-RC3 · 45-RC4)이 같은 세 자리를 고친다. 누가 고치는지는 계획 검토 때 리더가 정한 답을 따른다.
+정비 E7 의 45-RC3 · 45-RC4 자리다. 이 계획이 고친다.
 
 **Files:**
-- Modify: `plugins/spec-distill/scripts/job_results.py`(`NOT_A_FILE` · `_ac_check`) · `plugins/spec-distill/scripts/roadmap_status.py`(`git 읽기 실패 — ` 를 붙이는 세 자리 · `Source.absent`)
-- Test: `test_job_results.sh` · `test_team_status.sh`
+- Modify: `plugins/spec-distill/scripts/roadmap_status.py`(`git 읽기 실패 — ` 를 붙이는 세 자리 · `Source` · `team_status.Reader` 와 `collect_assigned` 를 부르는 자리) · `plugins/spec-distill/scripts/team_status.py`(`Reader.__init__` · `drift` · `record_text`) · `shared/settings/roadmap_model.py`(`collect_assigned`)
+- Test: `plugins/spec-distill/tests/test_team_status.sh`
 
 **Interfaces:**
-- Produces: `roadmap_status.unread_line(failure: str) -> str` — `job_results.NOT_A_FILE` 의 앞머리로 시작하면 그 글 그대로, 아니면 `git 읽기 실패 — <글>`. 세 자리가 모두 이것을 쓴다.
+- Consumes: `job_results.NOT_A_FILE`(글은 고치지 않는다)
+- Produces: `roadmap_status.unread_line(failure: str) -> str` — `NOT_A_FILE` 의 앞머리로 시작하면 그 글 그대로, 아니면 `git 읽기 실패 — <글>`. 세 자리가 모두 이것을 쓴다.
+- Produces: `Source.why(path: str) -> str` — 작업 트리 사본에서 「가리키는 파일이 없는 링크」 또는 `OSError.strerror`. 까닭이 없거나 git 커밋을 읽는 사본이면 빈 글. `Reader(…, why_default=None)` 과 `collect_assigned(…, why=None)` 이 받아, 지금 글 「… 를 읽지 못했다」 끝에 ` — <까닭>` 을 붙인다. 빈 글이면 지금 글 그대로다.
+- `Source.absent` 는 권한 오류에 거짓을 낸다(지금은 예외가 새어 「내부 오류」 가 된다). `Source.exists` 는 끊어진 링크와 권한 오류에 참을 낸다 — 번호 파일이 「없다」 가 아니라 「읽지 못했다」 가 된다.
+- 종료 코드는 지금 그대로다: 끊어진 INTENT.md 0(알림) · 끊어진 번호 파일 3 · 읽기 실패 3.
 
-- [ ] **Step 1: 이미 고쳐졌는지 본다** — 기본 브랜치에 정비 E7 둘째 PR 이 있으면 아래 동작을 테스트로 확인한다. 셋 다 그러면 「할 것 없음 — <커밋>」 을 보고하고 이 과제를 끝낸다. 하나라도 다르면 고치지 말고 물음으로 돌려보낸다.
-- [ ] **Step 2: 실패하는 테스트를 쓴다**
-  - 받음 줄이 가리키는 결과 파일 자리가 폴더면 `unknown_reasons` 에 `파일이 아닌 경로다(블롭이 아니다): <경로>` 가 있고 `git 읽기 실패` 는 없다. 짝: 있는 「git cat-file 실패」 사례는 머리말이 그대로다.
-  - 설계문서에 절이 없으면 3 · 「설계문서에 수용 기준 절이 없다: <경로>」. 절은 있고 AC 항목이 없으면 「설계문서의 수용 기준 절에 AC 항목이 없다: <경로>」 이고, 종료 코드는 지금대로 계획 없는 과제 1 · 계획 있는 과제 3 이다.
-  - `--roadmap-file` 로 작업 트리를 읽을 때 E1 의 INTENT.md 가 끊어진 링크면 사유가 「가리키는 파일이 없는 링크」 를, 읽을 수 없으면 「읽지 못했다」 와 OSError 의 글을 말한다. 상태 계산의 종료 코드는 지금 그대로다.
-- [ ] **Step 3: 실패를 보고 구현한다.** `test_roadmap_status.sh` 의 「읽기 전용」 검사가 이 파일이 부를 수 있는 이름을 정해 둔다 — `Path.is_symlink` 는 되고 `os.lstat` 은 걸린다.
-- [ ] **Step 4: 통과를 본다** — 두 파일 · `test_roadmap_status.sh` · `test_team_docs.py` · `test_team_tasks.sh`.
-- [ ] **Step 5: 커밋** — `fix(spec-distill): 파일이 아닌 경로와 빈 수용 기준 절의 까닭을 말한다`
+- [ ] **Step 1: 실패하는 테스트를 쓴다** — `test_team_status.sh` 의 `tipof` 앞에(아직 과제 브랜치가 없어 작업 트리를 읽는다).
 
-뒤집힐 것: 없음. 「빈 범위의 사유가 계획 파일을 댄다(plan-noac)」 는 설계에 AC 가 있고 계획에 없는 경우라 그대로다. `git 읽기 실패` 를 보는 단언은 모두 git 명령이 실패한 사례다.
+```bash
+J="$TM/jobs/E1"; I="$W/$J/INTENT.md"; N="$W/$J/sources.md"; cp "$I" "$T/keep"; cp "$N" "$T/keep-n"
+wt() { local rc=0; (cd "$W" && python3 "$RS" --roadmap-file "$RM" --json) > "$T/wt.json" 2> /dev/null || rc=$?; echo "$rc"; }
+said() { js "$T/wt.json" "r['format_errors'] + r['unknown_reasons'] + [n for b in r['blocks'] if b['id'] == 'E1' for n in b['notes']]"; }
+rm "$I" && ln -s nowhere.md "$I"; assert_eq "$(wt)" "0" "까닭: 끊어진 링크인 INTENT.md — 종료 코드는 그대로"
+assert_contains "$(said)" "$J/INTENT.md 를 읽지 못했다 — 가리키는 파일이 없는 링크" "까닭: 끊어진 링크라고 말한다"
+rm "$I"; assert_eq "$(wt)" "0" "까닭: 없는 INTENT.md — 종료 코드는 그대로"
+assert_not_contains "$(said)" "가리키는 파일이 없는 링크" "까닭: 없는 파일을 링크라고 하지 않는다"
+cp "$T/keep" "$I"; rm "$N" && ln -s nowhere.md "$N"; assert_eq "$(wt)" "3" "까닭: 끊어진 링크인 번호 파일 — 종료 코드는 그대로"
+assert_contains "$(said)" "E1 번호 파일을 읽지 못했다: $J/sources.md — 가리키는 파일이 없는 링크" "까닭: 번호 파일도 링크라고 말한다"
+rm "$N"; assert_eq "$(wt)" "3" "까닭: 없는 번호 파일 — 종료 코드는 그대로"
+assert_contains "$(said)" "E1 번호 파일이 없다: $J/sources.md" "까닭: 없는 번호 파일은 없다고 한다"; cp "$T/keep-n" "$N"
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$I"; assert_eq "$(wt)" "3" "까닭: 읽을 수 없는 INTENT.md — 3"; chmod 644 "$I"
+  assert_contains "$(said)" "$J/INTENT.md 를 읽지 못했다 — Permission denied" "까닭: 읽지 못한 까닭을 말한다"
+  chmod 000 "$W/$J"; assert_eq "$(wt)" "3" "까닭: 읽을 수 없는 과제 폴더 — 3"; chmod 755 "$W/$J"
+  assert_contains "$(said)" "$J/sources.md — Permission denied" "까닭: 폴더를 읽지 못한 까닭을 말한다"
+  assert_not_contains "$(said)" "내부 오류" "까닭: 폴더를 읽지 못해도 내부 오류가 아니다"
+else ok "까닭: root 로 돌아 권한 사례를 건너뛰었다"; fi
+assert_eq "$(wt)" "0" "까닭: 되돌리면 통과"
+```
+
+  받음 줄이 가리키는 결과 파일 자리가 폴더인 경우도 더한다: `unknown_reasons` 에 `파일이 아닌 경로다(블롭이 아니다): <경로>` 가 있고 그 줄에 `git 읽기 실패` 가 없다. 있는 「git cat-file 실패」 사례의 머리말이 그대로인 것이 짝이다.
+- [ ] **Step 2: 실패를 본다** — `bash plugins/spec-distill/tests/test_team_status.sh`. 기대: 위 조각에서 「링크라고 말한다」 둘 · 「까닭을 말한다」 둘 · 「내부 오류가 아니다」 가 실패하고(사본에서 돌려 봤다), 종료 코드 단언은 처음부터 통과한다.
+- [ ] **Step 3: 구현한다.** `test_roadmap_status.sh` 의 「읽기 전용」 검사가 `roadmap_status.py` 가 부를 수 있는 이름을 정해 둔다 — `Path.is_symlink` 는 되고 `os.lstat` 은 걸린다.
+- [ ] **Step 4: 통과를 본다** — `test_team_status.sh` · `test_roadmap_status.sh` · `test_team_docs.py` · `test_team_tasks.sh`. `roadmap_model.py` 는 quality-gates 도 실으므로 `grep -rl roadmap_model plugins/quality-gates/tests` 가 낸 것도 돌린다.
+- [ ] **Step 5: 커밋** — `fix(spec-distill): 상태 계산이 끊어진 링크와 읽기 실패의 까닭을 말한다`
+
+뒤집힐 것: 없음. `git 읽기 실패` 를 보는 단언은 모두 git 명령이 실패한 사례다.
 
 ### Task 11: 바뀐 점 적기와 마지막 확인
 
@@ -471,7 +500,7 @@ assert_not_contains "$(cat "$T/chk.txt")" "Traceback" "까닭: 과제 폴더를 
 
 **Files:** Modify — `plugins/spec-distill/CHANGELOG.md` · `plugins/quality-gates/CHANGELOG.md` · `plugins/spec-distill/README.md`(`deferrals.md` · `single-roadmap.md` · `conductor_ledger.py` · `roadmap_write.py` 를 말하는 줄)
 
-- [ ] **Step 1: 두 `CHANGELOG.md` 의 `## [Unreleased]`** 에 사용자가 보는 바뀐 점을 적는다. spec-distill: 새 형식을 말하면 로드맵 잡기와 하나짜리 길이 새 형식으로 만든다 · 하신 말 파일이 담당자에게 간다 · 미룸 답과 `finish-check` 가 새 형식에서 돈다 · `team_layout.py check` 가 읽기 실패에 3 을 낸다 · 결과 대조의 「검사 불가」 첫 줄 꼴. quality-gates: 링크로 싣는 `roadmap_model.py` · `team_layout.py` 의 바뀐 점과, 이 플러그인의 skill 이 그것을 쓰는지. README 의 「옛 형식 로드맵에서만」 을 맞춘다.
+- [ ] **Step 1: 두 `CHANGELOG.md` 의 `## [Unreleased]`** 에 사용자가 보는 바뀐 점을 적는다. spec-distill: 새 형식을 말하면 로드맵 잡기와 하나짜리 길이 새 형식으로 만든다 · 하신 말 파일이 담당자에게 간다 · 미룸 답과 `finish-check` 가 새 형식에서 돈다 · `team_layout.py check` 가 읽기 실패에 3 을 낸다 · 상태 계산이 끊어진 링크와 읽기 실패의 까닭을 말한다 · 결과 대조의 「검사 불가」 첫 줄 꼴. quality-gates: 링크로 싣는 `roadmap_model.py` · `team_layout.py` 의 바뀐 점과, 이 플러그인의 skill 이 그것을 쓰는지. README 의 「옛 형식 로드맵에서만」 을 맞춘다.
 - [ ] **Step 2: 마지막 전체 리뷰에 이 목록을 준다.** AC1 – AC12 를 싣고 AC 마다 `AC1: 구현됨 — <근거>` 꼴(구현됨 · 미룸 · 빠짐) 한 줄로 보고하게 한다. AC12 는 걷기 전이면 `미룸` 이다. 설계의 「있는 것 검토」 절이 고른 것을 실제로 썼는지도 묻는다. 보고는 git 이 추적하지 않는 파일에 적는다.
 - [ ] **Step 3: 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계문서의 `## 미룸` 표에 올린다.** 받는 곳은 정해진 번호만 적고 아니면 `없음` 이다.
 - [ ] **Step 4: PR 을 열기 전에** `check_bundle_coverage.py --impl <설계문서> <보고 파일>` 을 돌려 경고를 사용자에게 보인다.
