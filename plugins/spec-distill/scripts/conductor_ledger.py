@@ -302,11 +302,12 @@ def _drop_command(a, text: str) -> str:
 
 
 def _shell_word(word: str) -> str:
-    """셸 낱말 하나. visible 이 바꿔 보이는 글자가 있으면 그 글자를 바이트로 적은 `$'…'` 꼴이다 — 화면의 글을 그대로 돌려도 같은 값이 된다."""
+    """셸 낱말 하나. visible 이 바꿔 보이는 글자가 있으면 그 글자를 바이트로 적은 `$'…'` 꼴이다 — 화면의 글을 그대로 돌려도 같은 값이 된다.
+    작은따옴표 · 역슬래시도 바이트로 적는다 — 대화형 bash 3.2 의 `!` 확장은 `\\'` 를 따옴표의 끝으로 보고 그 뒤를 펼친다."""
     CB, _LS = _seat()
     if CB.visible(word) == word:
         return shlex.quote(word)
-    return "$'%s'" % "".join("\\" + c if c in "\\'" else c if CB.visible(c) == c
+    return "$'%s'" % "".join(c if CB.visible(c) == c and c not in "\\'"
                              else "".join("\\%03o" % b for b in c.encode("utf-8")) for c in word)
 
 

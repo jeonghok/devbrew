@@ -5902,6 +5902,15 @@ class TeamRecords(Repo):   # R1 AC16
         self.assertEqual(rc, 2, out)
         self.assertNotIn("drop", out)   # 쌓인 줄이 아니다
 
+    def test_told_answer_line_word_has_no_escaped_quote(self):   # 대화형 bash 3.2 의 `!` 확장은 `$'…'` 안의 `\'` 를 따옴표의 끝으로 본다
+        for text in ("\u200d' !?drop? ' ; touch CANARY #", "it's \\ !x 👩\u200d💻"):
+            with self.subTest(text):
+                word = L._shell_word("글=" + text)
+                self.assertTrue(word.startswith("$'") and word.endswith("'"), word)   # 양성 대조 — 바이트 꼴이다
+                self.assertNotIn("'", word[2:-1])
+                p = subprocess.run(["bash", "-c", "printf %s " + word], capture_output=True, encoding="utf-8")
+                self.assertEqual(p.stdout, "글=" + text)
+
     def test_flush_refuses_a_line_outside_the_kinds_and_keeps_pending(self):
         intent, design = team_tree(self)
         self.pend("- 결정 · 2026-11-20 · 하나", "메모 한 줄")
