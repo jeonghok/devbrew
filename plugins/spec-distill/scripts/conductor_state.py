@@ -461,8 +461,8 @@ def save(path: Path, roadmap_rel: str, data: dict, session: str) -> None:
 # ── 설계문서의 절 ────────────────────────────────────────────────────────────
 
 def ledger_rulings(text: str) -> list:
-    """실행 방식 원장의 판정 줄 — `Ruling:` 이 든 줄."""
-    return [l.strip() for l in text.splitlines() if workflow_superpowers.ruling_said(l) is not None]
+    """실행 방식 원장의 판정 줄 — 줄 나눔과 판정 규칙은 `workflow_superpowers` 의 것이다."""
+    return [l.strip() for l in workflow_superpowers.ledger_text_lines(text) if workflow_superpowers.ruling_said(l) is not None]
 
 
 # ── 넘김 ─────────────────────────────────────────────────────────────────────

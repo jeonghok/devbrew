@@ -1357,6 +1357,19 @@ class Pending(Repo):
             self.assertEqual(rc, want, body)
             self.assertEqual(spec.read_text(encoding="utf-8"), SPEC_DOC)
 
+    def test_ruling_with_a_line_separator_reaches_the_spec_whole(self):
+        spec, led, rep, out = (self.w / n for n in ("s.md", "progress.md", "report.md", "r.md"))
+        spec.write_text(SPEC_DOC, encoding="utf-8")
+        led.write_text("Ruling 3: 앞\u2028뒤쪽 글\n", encoding="utf-8")
+        rep.write_text("끝\n", encoding="utf-8")
+        rc, _o = self.cli("rulings", "--report", str(rep), "--ledger", str(led), "--out", str(out))
+        self.assertEqual(rc, 0)
+        rc, _o = self.cli("write-sections", "--spec", str(spec), "--plan", "plans/p1.md", "--rulings", str(out),
+                          "--impl-line", "x", "--counts", "y")
+        self.assertEqual(rc, 0)
+        got = L.section_lines(spec.read_text(encoding="utf-8"), "## 판정")
+        self.assertEqual([l for l in got if l.startswith("- ")], ["- Ruling 3: 앞\\u2028뒤쪽 글"])
+
     def test_record_rejects_bad_date_and_writes_good_one(self):
         spec = self.w / "s.md"
         spec.write_text(SPEC_DOC, encoding="utf-8")
