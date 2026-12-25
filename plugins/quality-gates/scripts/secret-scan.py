@@ -12,7 +12,8 @@ is still caught. A bold mark may split a key, part it from the letters around it
 or belong to the value, so it is read as nothing, as a space and as itself
 (`rendered_views`). NOT caught: a key split by any other mark (HTML tags, italics,
 strikethrough, zero-width characters), and a key with letters stuck to its marks
-that the same kind of mark also splits (`is**AK**IA…**is`). Markdown is not parsed: a
+that the same kind of mark also splits (`is**AK**IA…**is`), and a key with its own
+`__` wrapped in `__` and split again right next to its own. Markdown is not parsed: a
 `<!--` written as text is told apart only in code fences, code spans and after a
 backslash. Elsewhere (an indented code block, a fence inside a quote) a split
 that depends on telling them apart can still pass.
