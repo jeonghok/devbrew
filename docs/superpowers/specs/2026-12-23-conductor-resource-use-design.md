@@ -571,6 +571,7 @@ PR 2
 - D31 넓히기 — 같은 답(잠금이 없는 agent 워크트리도 만든 세션이 끝났으면 자동으로 지운다. agent 용으로 저절로 만들어진 것만이고, 커밋하지 않은 변경이나 옮기지 않은 결과가 있으면 남긴다)
 - 쌓인 것을 치운 결과 — 2026-12-23 사용자가 목록을 보고 「그래」. 지운 것: agent 워크트리 64개, PR 이 머지된 이름 있는 워크트리 4개, 지휘 임시 폴더 26개, 끝난 세션의 임시 폴더 28개와 코드 사본 4개, 빈 임시 폴더 7,578개, agent 브랜치 9개. 합 약 8.9GB. 지휘 임시 폴더의 작업 기록 274개는 보고 폴더로 옮겨 내용을 대조한 뒤 지웠다
 - 치우며 안 것 — 다른 세션이 같은 시간에 따로 정리해, 목록에 있던 워크트리 14개와 agent 브랜치 322개가 먼저 사라져 있었다. 거두기는 지우기 직전에 다시 보고, 이미 없는 것을 실패로 치지 않는다
+- 지워지는 줄 모르는 내용 — 2026-12-25 사용자가 고름: git 이 무시하는 폴더에 다른 git 레포가 있는 워크트리는 이 PR 에서 남기고, git 에게 숨기라고 표시한 수정(skip-worktree)은 지금대로 둔다
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-conductor-resource-use-design-3c813f3b15d6f038 r1: advice_new=6 · advice_repeat=2 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-conductor-resource-use-design-3c813f3b15d6f038 r2: advice_new=7 · advice_repeat=1 · mc_preexisting_new=1
 - docreview 계수 — spec-distill-59ec298a/2026-12-23-conductor-resource-use-design-3c813f3b15d6f038 r3: advice_new=5 · advice_repeat=11 · mc_preexisting_new=0
