@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/* plugins/quality-gates/references/* plugins/quality-gates/scripts/*
+# guards: plugins/quality-gates/skills/* plugins/quality-gates/references/* plugins/quality-gates/scripts/* shared/worktree/*
 # test_one_pipeline_surface.sh — 한 파이프라인의 표면 (설계 §6.1 · §6.4.4 · §6.5.1, AC1 · AC2).
 #
 # 음의 락(옛 게이트 · verifier 토큰 부재)은 대상을 통째로 지워도 GREEN 이다 — 그래서 양의
@@ -9,10 +9,10 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
-# 옛 세션 파일 셋의 부재 코퍼스 — 본문 · 걷기 reference · 스크립트(리포 상대, 추적 파일).
+# 옛 세션 파일 셋의 부재 코퍼스 — 본문 · 걷기 reference · 스크립트 · 스크립트가 링크로 싣는 shared/worktree(리포 상대, 추적 파일).
 old_session_corpus() {
   git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard -- \
-    plugins/quality-gates/skills plugins/quality-gates/references plugins/quality-gates/scripts | LC_ALL=C sort -u
+    plugins/quality-gates/skills plugins/quality-gates/references plugins/quality-gates/scripts shared/worktree | LC_ALL=C sort -u
 }
 # test_guards_coverage_bidirectional.sh 가 읽는다 — 이 락이 여는 파일(리포 상대)을 낸다.
 [ "${1:-}" = "--emit-scanned" ] && { old_session_corpus; exit 0; }

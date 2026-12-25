@@ -129,7 +129,7 @@ sys.exit(1 if bad else 0)' "$ROOT_REPO"
 }
 GUARDED="$(derive_guarded 2>"$T/derive-guarded.err")" && DERIVE_RC=0 || DERIVE_RC=$?
 # 읽기 전용 하위 명령 — 이 락의 유일한 목록이다(정적 검사와 아래 쓰기 명령 문단 대조가 함께 쓴다).
-AC8_READ_ONLY="advice-list ask-material gate related-changes state-dir-for profile-check gate-rows exempt-anchors"
+AC8_READ_ONLY="this-round advice-list ask-material gate related-changes state-dir-for profile-check gate-rows exempt-anchors"
 ac8_scan_many() {   # ac8_scan_many <파일>… → 파일마다 «<rc>\t<파일>» 한 줄. rc 0 이면 확인 없는 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출이 없다 · 1 이면 있다 · 3 이면 스캐너가 예외로 멈췄다. 사유는 stderr
   python3 -I - "$AC8_READ_ONLY" "$@" <<'PY'
 import re, sys, traceback
@@ -761,7 +761,7 @@ bash_with() {   # bash_with <파일> <고정 문자열> → 그 문자열을 담
 }
 
 # ── T8 fix1 — 도출 지점의 관문: 링크된 .docreview 면 STATE_DIR 이 비고 어느 펜스도 링크 너머에 쓰지 않는다 ──────
-cgate() { awk '/codex-gate:begin[[:space:]]+runner=run_docreview_codex_reviewer\.sh/ {g=1; next} /codex-gate:end/ {g=0} g && /^```bash$/ {b=1; next} g && b && /^```$/ {b=0; next} g && b' "$1"; }
+cgate() { awk '/codex-gate:begin[[:space:]]+runner=codex_review\.py/ {g=1; next} /codex-gate:end/ {g=0} g && /^```bash$/ {b=1; next} g && b && /^```$/ {b=0; next} g && b' "$1"; }
 crashy() { printf '%s\n' "$1" | grep -E 'unbound variable|syntax error|Traceback|command not found' || true; }
 SRIN="$(bash_with "$SR" '# 엔진 상태 — 이 문서만의 디렉토리')"; SRCX="$(cgate "$SR")"
 RBBU="$(bash_with "$RB" 'nofollow_write.py" run --out "$BUNDLE" -- python3 "$PR/scripts/build_brief_bundle.py" "$PAYLOAD" "$AUDIT"')"; RBCX="$(cgate "$RB")"
@@ -813,11 +813,12 @@ assert_eq "$(crashy "$o")" "" "T8 관문(c): reviewing-brief codex 펜스가 링
 assert_eq "$(ls -A "$lko")" "" "T8 관문(c): reviewing-brief 펜스 뒤 링크 너머 폴더가 비어 있다"
 # 양성 대조 — 링크가 없으면 같은 펜스가 원장 자리에 산출물을 만든다
 lpr="$T/lkp"; lk_setup "$lpr" "$T/lkp-outside"
+LP_SR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$lpr/.claude/spec-distill" --doc "$lpr/docs/d-design.md")"
+mkdir -p "$LP_SR"; python3 "$SD/scripts/ledger_marker.py" acquire --dir "$LP_SR" --session sess-lk000001 >/dev/null
 o="$(cd "$lpr" && lk_env sess-lk000001 "spec_path='$lpr/docs/d-design.md'
 $SRIN
 $SRCX")"
-LP_SR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$lpr/.claude/spec-distill" --doc "$lpr/docs/d-design.md")"
-[ -d "$LP_SR" ] && ok "T8 관문 양성 대조(b): 링크가 없으면 spec-review codex 펜스가 원장 자리를 만든다" || no "T8 관문 양성 대조(b): 원장 자리가 없다: $o"
+[ -d "$LP_SR/codex" ] && ok "T8 관문 양성 대조(b): 링크가 없으면 spec-review codex 펜스가 원장 자리에 실행 폴더를 만든다" || no "T8 관문 양성 대조(b): 원장 자리에 실행 폴더가 없다: $o"
 o="$(cd "$lpr" && lk_env sess-lk000001 "PAYLOAD='$lpr/docs/b-interview.md'; AUDIT='$lpr/docs/b-interview.audit.md'
 $RBBU")"
 LP_RB="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$lpr/.claude/spec-distill" --doc "$lpr/docs/b-interview.md")"
