@@ -55,6 +55,11 @@ TPL="$(sec '## 틀')"
 for lit in '### 계획 agent' '### 구현 agent' '### 이어 부르기'; do
   assert_contains "$TPL" "$lit" "틀: $lit"
 done
+# 이어 부르기의 차례 — 번호를 보기 전에 표시를 지우면 일하는 자리를 다음 시작이 거둔다
+RESUME="$(printf '%s\n' "$TPL" | awk '$0=="### 이어 부르기"{f=1;next} f&&/^### /{exit} f&&/^[0-9]+\. /')"
+for pair in '등록 줄:1' '$CLAUDE_PID:2' 'devbrew-keep.txt:3'; do
+  assert_eq "$(printf '%s\n' "$RESUME" | grep -nF -- "${pair%:*}" | cut -d: -f1 | tr '\n' ' ')" "${pair##*:} " "이어 부르기: 「${pair%:*}」 은 걸음 ${pair##*:} 에만 있다"
+done
 assert_contains "$TPL" 'check_bundle_coverage.py --plan' "계획 틀: --plan 대조"
 once '## 늘 싣는 것' '기계 상태의 `확인한 끝` 절과 상태 브랜치는 쓰지 않는다'
 for t in '### 계획 agent' '### 구현 agent' '### team 형식 — 계획 · 구현 담당자'; do

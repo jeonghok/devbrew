@@ -79,7 +79,8 @@ if [ -f "$RD/run-tmp.txt" ]; then RVP="$(head -n 1 "$RD/run-tmp.txt")"; case "${
 if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$QG/scripts/setup-qg.sh" --session-id "<session-id>" $ARGUMENTS || exit; fi
 bash "$QG/scripts/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"
 rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out" "$RD/intent.md" "$RD/topic-scope.txt" "$RD/range-scope.txt" "$RD/review-tree.txt" "$RD/run-tmp.txt" "$RD/comment-head.md" "$RD/comment.md" "$RD/publish.out" "$RD/publish.err" "$RD/publish-at.txt" "$RD/e2e-record.md" "$RD/e2e-flip.md" "$RD/e2e-evidence.tsv" "$RD/e2e-cmd.txt" "$RD/e2e-gate.txt" "$RD/e2e-before.txt" "$RD/e2e-after.txt" "$RD/findings-pre-merge.yaml" "$RD/suite-overlap.txt"
-( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + )
+( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + ) || exit
+python3 -I -X utf8 "$QG/scripts/reclaim.py" sweep --repo "$TOP" || echo "[quality-gates] 거두기가 끝까지 돌지 못했다(종료 코드 $?) — 계속한다" >&2
 ```
 
 `--ensure` keeps this session's folder `.claude/quality-gates/<session-id>/` when an earlier
@@ -98,7 +99,12 @@ the run does not start. When setup refuses because `--session-id` differs from t
 with `이 세션의 id: <id>` — the id you filled in is stale (a resumed session gets a new id). Do not stop: take that `<id>`
 as this run's `<session-id>`, tell the user that the session id changed and that the run starts again with `<id>` filled in, and run
 P2 once more with it — every later fence uses it too. If that second P2 is refused again, show its output verbatim and stop.
-Any other non-zero exit → show its output (stdout and stderr) verbatim and stop.
+Any other non-zero exit → show its output (stdout and stderr) verbatim and stop. The one exception is a
+fence that did not exit by itself: when the Bash tool reports that its time limit cut the fence off and `preflight-stop rc=`
+is already printed, only the reclaim on the last line was cut off — go on with the run (a non-zero exit of the fence's own
+lines, the `find` line after `preflight-stop` included, still stops it). In the reclaim's lines `지움` is a worktree or temp
+folder a finished session left behind, now removed, and `남김` is something it left in
+place, with the reason — `남김` needs no action in this run.
 Below, `RD` is that folder under the **repo root** — setup moves to the git top level itself, so a
 session started in a subdirectory uses the same folder. Every fence that needs it assigns it the
 way P2 does (`TOP` from `git rev-parse --show-toplevel`, stop when that fails, then

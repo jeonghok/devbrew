@@ -33,7 +33,7 @@ print("yes")' "$@"
 }
 for lit in 'control_plane.py show --tasks <로드맵>' 'conductor_sync.py --roadmap <로드맵>' '읽기 전용으로 보이며' \
            '덮어쓰지 않는다' '주인을 믿고 캐시를 고친 뒤 알린다' '놀고 있는 agent 는 내린다' '기억에 기대지 않는다' \
-           'ledger orphans' '처음일 때만 주인 모를 worktree · 판 차이' '같은 명령에 `--takeover` 를 붙여 다시 부른다'; do once 1 "$lit"; done
+           'ledger orphans' '처음일 때만 거두기 · 주인 모를 worktree · 판 차이' '같은 명령에 `--takeover` 를 붙여 다시 부른다'; do once 1 "$lit"; done
 for lit in '「지금 답할 수 있나」' '배경과 함께 하나씩' '어느 에픽의 질문인지 알린다' '그 답에 기대는 일' '무관하다고 본 이유를 적는다' \
            '그 리뷰 게이트의 질문 호출에 섞지 않고' 'ledger audit' 'brainstorming 을 거친다' \
            '그 대화의 메시지와' '따로 된 메시지로' 'brainstorming 의 첫 메시지부터 spec 리뷰의 승인 게이트까지'; do once 2 "$lit"; done
@@ -49,7 +49,8 @@ for lit in '한 번에 한 에픽씩' '다른 세션을 열라는 줄을 주지 
            '`git -C <에픽 worktree> switch --detach` 로 그 브랜치를 놓는다' '깨끗하지 않으면 보내지 않고 보인다' \
            'agent 가 쓴 worktree 를 `## 자원` 의 그 에픽 worktree 로 바꿔 적고' '그 브랜치를 체크아웃한 worktree 가 둘 이상이면 쓰지 않고 멈춰 보인다' \
            '놓은 옛 worktree 에서는 커밋하지 않는다' '`ledger add --section "쌓인 기록"` 으로 쌓았다가 돌아온 뒤 `ledger flush` 로 옮기고'; do once 3 "$lit"; done
-once 3 '세션이 격리된 worktree 안이어서 그 경로에 만드는 것이 거절되면 자기 worktree 안쪽에 만든다 — 위 명령이 낸 경로에서 메인 체크아웃 꼭대기를 자기 worktree 꼭대기로 바꾼 경로다'
+once 3 '거절되거나 그 자리의 git 이 막히면'
+once 3 '메인 체크아웃 꼭대기를 자기 worktree 꼭대기로 바꾼 경로다'
 for old in '절별 승인' '이 턴에는 계획 agent 를 띄우지 않는다' '턴을 끝낸다' '「여기서 계속」'; do
   assert_not_contains "$(step 3)" "$old" "걸음 3: 옛 문장 「${old}」 이 없다(양성 짝: 승인 질문 하나 · 같은 턴 계획 agent)"
 done
@@ -556,4 +557,17 @@ overlaps() { PYTHONIOENCODING=utf-8 python3 -I -c "$OVERLAP_PY" "$@"; }   # over
 assert_eq "$(overlaps real $(printf '%s\n' "$GUIDES"))" "" "지시서 둘에 같은 문장(마침표로 끝나는 80자 이상)이 없다"
 # shellcheck disable=SC2046
 assert_contains "$(overlaps control $(printf '%s\n' "$GUIDES"))" "conducting-step-1.md · conducting-step-5.md — " "양성 대조: 걸음 1 의 문장을 걸음 5 에 붙이면 잡는다"
+# 에픽 맥락 이어받기 AC9 — 설계로 가는 길과 말을 쌓고 올리고 옮기는 자리가 하신 말 지시를 가리키고, 가리킨 절이 있다
+UW="$ROOT/plugins/spec-distill/references/user-words.md"
+[ -s "$UW" ] && ok "AC9: user-words.md 가 있다" || no "AC9: user-words.md 가 없다"
+RD="$ROOT/plugins/spec-distill/references/redecompose.md"
+for f in "$TOC" "$(guide 3)" "$(guide 6)" "$(guide 7)" "$(cd_manual_file)" "$(cd_team_file)" "$RD"; do
+  assert_contains "$(cat "$f")" 'references/user-words.md`' "AC9: ${f##*/} 가 user-words.md 를 가리킨다"
+  named="$(grep -oE 'user-words\.md` 의 「[^」]+」' "$f" | sed -e 's/.*「//' -e 's/」$//')"
+  [ -n "$named" ] || no "AC9: ${f##*/} 가 user-words.md 의 절을 이름으로 가리키지 않는다"
+  while IFS= read -r h; do
+    [ -z "$h" ] || { grep -qxF -- "## $h" "$UW" 2>/dev/null && ok "AC9: ${f##*/} → 「${h}」 절이 있다" || no "AC9: ${f##*/} → 「${h}」 절이 없다"; }
+  done <<< "$named"
+done
+for n in 6 7; do assert_contains "$(step "$n")" '`사용자 말`' "AC9: 걸음 ${n} 이 「사용자 말」 줄을 따로 다룬다"; done
 finish

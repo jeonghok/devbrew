@@ -22,7 +22,7 @@ case "$LINE" in
 esac
 ONE="$(printf '%s' "$LINE" | sed -e 's/^> `//' -e 's/`$//')"
 case "$ONE" in
-  "@<bundle-abs> 이 에픽 묶음으로 Skill superpowers:brainstorming 을 시작하라."*) ok "AC2: 줄이 @<bundle-abs> 첨부로 시작해 brainstorming 을 부른다" ;;
+  '@<bundle-abs> 이 에픽 묶음을 읽고 ${CLAUDE_PLUGIN_ROOT}/references/epic-briefing.md 대로 에픽을 먼저 설명하고, 사용자가 시작하자고 하면 Skill superpowers:brainstorming 을 시작하라(흐름: 칸의 흐름을 따르는 에픽이면 설명 없이 바로 간다).'*) ok "AC2: 줄이 @<bundle-abs> 첨부로 시작해 설명을 먼저 하고 brainstorming 을 부른다" ;;
   *) no "AC2: 줄의 머리가 다르다: $ONE" ;;
 esac
 for n in '승인된 로드맵 <roadmap-rel> 의 에픽 <epic-id> 다' '번호째' '## 번호 대조 표' 'source_intent 에 <bundle-rel>' \
@@ -74,7 +74,7 @@ assert_not_contains "$ONE" '묶음을 다시 나누지 않는다' "AC31: 나누�
 assert_contains "$ONE" '모델이 판단해 맞추거나 건너뛰고 그 이유를 보고한다' "AC31: 흐름에 없는 단계는 모델이 판단하고 이유를 보고한다"
 assert_not_contains "$ONE" '그 흐름이 정한 대로 한다' "AC31: 순환 문구가 없다(양성 짝: 위 줄)"
 # 계획 2 AC17 — team 형식의 넘김 줄(설계 §12 의 지시 넷). 「있는 넘김 줄은 하나 그대로」 는 위 인용 줄 수 단언이 잰다.
-assert_eq "$(grep -c '^> `@<intent-abs> 이 과제 파일로 Skill superpowers:brainstorming 을 시작하라' "$EH")" "1" "AC17: team 형식의 넘김 줄이 하나 있다"
+assert_eq "$(grep -cF '> `@<intent-abs> 이 과제 파일을 읽고 ${CLAUDE_PLUGIN_ROOT}/references/epic-briefing.md 대로 에픽을 먼저 설명하고, 사용자가 시작하자고 하면 Skill superpowers:brainstorming 을 시작하라(흐름: 칸의 흐름을 따르는 에픽이면 설명 없이 바로 간다).' "$EH")" "1" "AC17: team 형식의 넘김 줄이 하나 있다"
 TEAM_LINE="$(grep -m1 '^> `@<intent-abs> ' "$EH")"
 for lit in '원자료 <original-rel> 전체와 번호 파일 <sources-rel> 을 읽는다' '설계문서에 ## 원문 대조 표(칸: 원문 요소 · 설계 요소 · 그대로/바꿈 · 근거)를 두어' \
            '바꾼 것은 근거를 적거나 「작성자 제안」 으로 표시한다' 'source_intent 에 <intent-rel> 을' '--bundle <intent-rel>' '<place-sentence>' \
@@ -100,7 +100,7 @@ team_expected() { OLD="$LINE" python3 -I -c '
 import os, sys
 line = os.environ["OLD"]
 subs = [
-    ("@<bundle-abs> 이 에픽 묶음으로", "@<intent-abs> 이 과제 파일로"),
+    ("@<bundle-abs> 이 에픽 묶음을 읽고", "@<intent-abs> 이 과제 파일을 읽고"),
     ("이 묶음은 승인된 로드맵 <roadmap-rel> 의 에픽 <epic-id> 다",
      "이 과제 파일은 승인된 로드맵 <roadmap-rel>(team 형식)의 에픽 <epic-id> 다"),
     ("묶음을 다시 나눌 근거가 보이면", "과제를 다시 나눌 근거가 보이면"),
@@ -123,7 +123,7 @@ subs = [
     ("--bundle <bundle-rel>", "--bundle <intent-rel>"),
     # 받는 곳 칸 문장은 옛 형식 줄에만 있다 — 미룬 것을 묻는 절차(deferrals.md)가 옛 형식의 것이다
     (" 받는 곳 칸에는 같은 로드맵의 에픽 번호나 GitHub 이슈 번호(#123 꼴)를 적고, 정하지 못했으면 없음으로 적는다"
-     "(리더가 머지 준비 전에 사용자에게 묻는다).", ""),
+     "(리더가 머지 준비 전에 사용자에게 묻는다). 번호는 사용자나 설계문서가 이미 정한 것만 적고, 짐작이면 없음으로 적는다.", ""),
 ]
 for old, new in subs:
     if line.count(old) != 1:
@@ -141,4 +141,9 @@ assert_eq "$TEAM_LINE" "$(team_expected)" "AC17: team 넘김 줄 전체가 있�
 for lit in '셋째 칸은 그대로 · 바꿈 · 넘김 가운데 하나이고' '넘김 은 근거 칸에 받는 곳을 적는다'; do
   assert_contains "$TEAM_LINE" "$lit" "리더 답 여덟째: team 넘김 줄 — 원문 대조 값 셋 · $lit"
 done
+# 에픽 맥락 이어받기 AC9 — 직접 연 세션도 하신 말을 쌓고 대조하는 지시를 받는다
+UW='references/user-words.md'
+assert_contains "$ONE" "\${CLAUDE_PLUGIN_ROOT}/$UW" "AC9: 에픽 넘김 줄이 하신 말 지시를 가리킨다"
+assert_contains "$TEAM_LINE" "\${CLAUDE_PLUGIN_ROOT}/$UW" "AC9: team 넘김 줄이 하신 말 지시를 가리킨다"
+[ -s "$ROOT/plugins/spec-distill/$UW" ] && ok "AC9: 가리킨 파일이 있다" || no "AC9: 가리킨 파일이 없다: $UW"
 finish

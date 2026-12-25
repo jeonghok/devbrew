@@ -22,6 +22,29 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
 - 발화: S1
 - 항목: C1
 
+### E2 — spec 하나짜리 길을 실제로 끝까지 해 보기
+- 의도: 리더가 하나짜리 일을 정말 끝까지 이끄는지 실제 세션과 실제 GitHub 에서 보고, 찾은 것을 고친다
+- 범위:
+  - 한다: 비공개 시험용 레포에서 상황마다 해 보고 결과 문서 남기기, 찾은 것과 PR #534 재리뷰의 제안 고치기, devbrew 의 실제 일(#533 · #529)을 새 길로 끝내 보기
+  - 안 한다: 이미 커밋된 절대 경로 바꾸기(다른 에픽이 한다), 새 형식(layout: team) 로드맵 보기(#499)
+- 의존: E1
+- 브랜치: docs/single-spec-walkthrough, feature/single-spec-fixes
+- 묶음: 없음
+- 경로 예약: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/walkthrough.md, plugins/spec-distill/README.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/deferrals.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/single-roadmap.md, plugins/spec-distill/scripts/single_roadmap.py, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/context-build/references/steelman.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md
+- spec: docs/superpowers/specs/2026-12-24-single-spec-walkthrough-design.md
+- 발화: S1
+- 항목: C1
+
+### E3 — 이미 커밋된 절대 경로 바꾸기
+- 의도: 공개 레포의 문서에 홈 폴더 이름이 든 절대 경로가 남지 않게 한다
+- 범위:
+  - 한다: 기본 브랜치의 파일에 든 홈 폴더 경로를 레포 기준 경로로 바꾸기(2026-12-25 기준 파일 180개 2,002줄, 컨텍스트 쌓기 상태 파일 16개 809줄 포함), 사용자의 말을 옮긴 기록에서도 경로만 바꾸고 나머지 글자는 그대로 두기, 지금 열린 PR 들이 머지된 뒤에 시작하기
+  - 안 한다: git 이력 다시 쓰기, 비공개 시험용 레포의 경로 바꾸기, 앞으로 만드는 상태 파일의 경로 고치기(앞 에픽이 한다)
+- 의존: E2
+- 브랜치: docs/repo-relative-paths
+- 묶음: E3.md
+- 경로 예약: docs/archive/, docs/superpowers/interview/, plugins/quality-gates/tests/test_verdict_vocabulary.sh, plugins/spec-distill/tests/test_conductor_branch.py, plugins/spec-distill/tests/test_conductor_status.py, plugins/spec-distill/tests/test_session_fixture.py, tools/suite/test_suite_timing.py
+
 ## 지휘 절차
 
 이 로드맵은 지휘자가 이끈다 — `/spec-distill:epic-conductor docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md`. 다시 불러도 git 과 기계 상태에서 상태를 다시 계산해 같은 자리에서 잇는다. 지휘자 없이 진행하려면 지휘자를 부르지 않은 채 spec-distill 의 `references/conducting.md` 끝 절 「손으로 따르는 절차」 를 따른다.
@@ -44,6 +67,18 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
 - 바뀜: 바뀐 에픽 E1 「둘로」
 - 원문:
   - 「둘로」
+
+### 2026-12-25 · 미룸 답 「spec 하나짜리 길 실제로 끝까지 해 보기」 → E2 · 새 에픽 「이미 커밋된 절대 경로 바꾸기」 → E3
+- 바뀜: 새 에픽 E2 · E3 「그래 넣어」 · 「이미 있는 것도 바꾸기」 · 「둘 다 더하고 머지까지 (Recommended)」
+- 원문:
+  - 「그래 넣어」
+  - 「이미 있는 것도 바꾸기」
+  - 「둘 다 더하고 머지까지 (Recommended)」
+
+### 2026-12-25 · E3 범위에 사용자의 말을 옮긴 기록 안의 경로도 바꾸는 것을 더한다
+- 바뀜: 바뀐 에픽 E3 「그래」
+- 원문:
+  - 「그래」
 
 ## 위험 번호표
 
