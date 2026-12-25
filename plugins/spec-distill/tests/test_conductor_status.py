@@ -472,6 +472,29 @@ class Waiting(StatusRepo):
         CS.waiting_add(self.w, rm(ALPHA), SID, "로드맵 밖", "그 밖", "턴 끝", now=at(30))
         self.assertEqual([r[3] for r in self.rows()], ["2026-11-19 02:30 +0900"])
 
+    def test_two_tasks_outside_the_roadmap_are_two_rows(self):   # AC6
+        one, two = "로드맵 밖(fix-login)", "로드맵 밖(문서-정리)"
+        for epic in (one, two, "로드맵 밖"):
+            CS.waiting_add(self.w, rm(ALPHA), SID, epic, "그 밖", "턴 끝", now=at(0))
+        self.assertEqual([r[0] for r in self.rows()], [one, two, "로드맵 밖"])
+        for epic in (one, two):                                  # 원격에 올라가는 글에도 이름이 그대로다
+            self.assertIn("\n- %s · 그 밖 · " % epic, self.status_text())
+        CS.waiting_clear(self.w, rm(ALPHA), SID, "로드맵 밖", now=at(1))
+        self.assertEqual([r[0] for r in self.rows()], [one, two])
+        CS.waiting_clear(self.w, rm(ALPHA), SID, one, now=at(2))
+        self.assertEqual([r[0] for r in self.rows()], [two])
+
+    def test_a_task_name_outside_the_shape_is_refused(self):
+        for name in ("", "가 나", "가 · 나", "a\u200bb", "a" * 41, "-a", "a)b", "a/b", "a\n", "\u3164", "a\u115fb", "½", "a①"):
+            with self.assertRaises(CB.BranchError, msg=repr(name)) as cm:
+                CS.waiting_add(self.w, rm(ALPHA), SID, "로드맵 밖(%s)" % name, "그 밖", "턴 끝", now=at(0))
+            self.assertEqual(cm.exception.rc, 2, repr(name))
+        for epic in ("로드맵 밖(a)\n", "로드맵 밖 (a)", "A1(a)", "A1\n"):
+            with self.assertRaises(CB.BranchError, msg=repr(epic)) as cm:
+                CS.waiting_add(self.w, rm(ALPHA), SID, epic, "그 밖", "턴 끝", now=at(0))
+            self.assertEqual(cm.exception.rc, 2, repr(epic))
+        self.assertEqual(self.rows(), [])
+
     def test_window_question_over_a_turn_end_row_keeps_the_time_and_the_next_sync_lowers_it(self):   # M24 · S9 — 원장 P2 를 고친다
         """뒤집으면 붉다 — 건 길을 바꾸지 않으면 줄이 「턴 끝」 으로 남아 sync 가 내리지 않는다."""
         CS.waiting_add(self.w, rm(ALPHA), SID, "A1", "머지", "턴 끝", now=at(0))

@@ -388,8 +388,8 @@ def waiting_add(root, roadmap_rel: str, session: str, epic: str, kind: str, via:
     이 세션이 건 것이면 앞 질문은 답을 받은 것이라 새 줄로 바꾸고(언제부터 지금), 그 밖(턴 끝 · 다른 세션의 줄)은 아직 기다리는
     질문이라 언제부터를 두고 건 길 · 세션만 새 값으로 바꾼다(M24 — 턴 끝 줄을 질문 창으로 다시 물으면 다음 sync 가 내린다)."""
     now = now or datetime.datetime.now().astimezone()
-    if not (cs.ASK_EPIC_RE.fullmatch(epic) or epic == cs.ASK_NO_EPIC):
-        raise CB.BranchError(2, "에픽은 에픽 이름이거나 %s 다: %s" % (cs.ASK_NO_EPIC, CB.visible(repr(epic))))
+    if not cs.ask_epic_ok(epic):
+        raise CB.BranchError(2, "%s: %s" % (cs.ASK_EPIC_WANT, CB.visible(repr(epic))))
     if kind not in cs.ASK_KINDS:
         raise CB.BranchError(2, "종류는 %s 중 하나다: %s" % (SEP.join(cs.ASK_KINDS), CB.visible(repr(kind))))
     if via not in cs.ASK_VIA:
@@ -553,7 +553,7 @@ def version_claims(root, git, main: str, open_by_roadmap: dict, shared) -> tuple
     """(같은 판을 둘 이상이 잡은 것, 읽지 못한 판 파일 수). 판 파일 이름이 공유 파일 목록에 없으면 ([], 0)."""
     if repo_defaults.VERSION_FILE not in shared:
         return [], 0
-    rc, out, err = git.run_err("ls-tree", "-r", "-z", "--name-only", main)
+    rc, out, err = git.run_err("ls-tree", "-r", "-z", "--full-tree", "--name-only", main)   # 하위 폴더에서 불러도 레포 전체를 센다
     if rc != 0:
         git.fail("ls-tree", rc, err)
         return [], 0
@@ -713,7 +713,7 @@ def _waiting_rows(status: Status) -> tuple:
         if line == NONE_LINE:
             continue
         cells = line.split(SEP)
-        if (len(cells) == 3 and (cs.ASK_EPIC_RE.fullmatch(cells[0]) or cells[0] == cs.ASK_NO_EPIC) and cells[1] in cs.ASK_KINDS
+        if (len(cells) == 3 and cs.ask_epic_ok(cells[0]) and cells[1] in cs.ASK_KINDS
                 and CB.parse_stamp(cells[2]) is not None):
             rows.append({"epic": cells[0], "kind": cells[1], "since": cells[2]})
         else:

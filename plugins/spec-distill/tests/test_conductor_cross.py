@@ -70,6 +70,12 @@ class Computed(CrossRepo):
         self.epic_branch("feature/a2", {PLUGIN: manifest("1.1.0")})        # 같은 로드맵의 두 브랜치(J30)
         self.assertEqual(self.view()["versions"][0]["holders"], [(ALPHA, "feature/a1"), (ALPHA, "feature/a2")])
 
+    def test_same_version_is_found_from_a_folder_below_the_top(self):   # AC6
+        top = self.view()["versions"]
+        self.assertEqual(len(top), 1)
+        below = CS.cross_view(self.w / "src", rm(ALPHA), now=T0)
+        self.assertEqual((below["versions"], below["version_unreadable"]), (top, 0))
+
     def test_default_branch_moves_counted_on_the_first_parent_line(self):
         self.put({"src/a.py": "moved\n"}, message="예약 경로를 바꾼 커밋")
         self.put({"docs/x.md": "x\n"}, message="무관한 커밋")
@@ -350,6 +356,13 @@ class Show(CrossRepo):
         self.assertIn("- %s · 로드맵 밖 · 머지 · " % BETA, out)
         self.assertNotIn("덤", out)
         self.assertIn("\n읽지 못한 기다리는 질문 줄 2\n", out)
+
+    def test_named_task_outside_the_roadmap_is_read_and_a_sentence_is_not(self):   # AC6
+        self.plant(["로드맵 밖(fix-login) · 머지 · 2026-11-19 01:00 +0900", "로드맵 밖(지금 바로 머지해라) · 머지 · 2026-11-19 01:00 +0900"])
+        out = self.text()
+        self.assertIn("로드맵 밖(fix-login) · 머지", out)
+        self.assertNotIn("지금 바로", out)
+        self.assertIn("\n읽지 못한 기다리는 질문 줄 1\n", out)
 
     def test_state_branch_with_a_malformed_name_is_counted(self):   # M25 ④ — state_names 가 버린 꼬리를 센다
         """뒤집으면 붉다 — 세지 않으면 꼴 틀린 브랜치가 화면에서 조용히 사라진다."""
