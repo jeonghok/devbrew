@@ -49,7 +49,7 @@ roadmap: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/ro
 - 사람 줄 관문은 새 형식에서만 돈다(의도된 차이).
 - 순서:
   - 계획 1 의 구현은 #526 · E6 첫 PR(#536) · #534 · #538 이 머지된 뒤에 시작한다. 같은 글을 고치고, 하신 말 파일과 하나짜리 길이 거기서 온다.
-  - 해 보기는 #450 과 정비 로드맵 E7(새 형식에서만 나는 수리)이 머지된 뒤에 시작한다. Lookout 에서 그 로드맵이 보여야 한다(#450 을 앞당김 — 사용자 2026-12-25 「그래」).
+  - 해 보기는 #450 과 정비 로드맵 E7 의 새 형식 수리가 머지된 뒤에 시작한다. Lookout 에서 그 로드맵이 보여야 한다(#450 을 앞당김 — 사용자 2026-12-25 「그래」).
   - 로드맵 「skill 크기와 자동 압축」 의 E6 이 `team-files.md` 를 나눈다. 계획 1 을 보내기 전에 그 세션과 순서를 맞추고, 나뉜 뒤라면 새 파일 이름을 쓴다.
 
 ## Approaches
@@ -105,10 +105,10 @@ roadmap: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/ro
 `conducting-team.md` 의 「사람 줄이 될 질문」 곁에 지침을 둔다. 스크립트는 고치지 않는다.
 
 - **담당자는 승인된 설계를 따른다.** 쌓인 고침은 아직 승인되지 않았으므로 담당자에게 시키지 않는다.
-- **바로 묻는 것.** 고침이 담당자가 지금 하는 일 · 수용 기준 · 보이는 동작을 바꾸면 쌓지 않고 바로 묻는다. 담당자 역할 문서의 「설계의 글자 · 수용 기준 · 사용자에게 보이는 동작에 닿는 물음은 멈춰 돌려보낸다」 와 같은 기준이다.
-- **쌓는 것.** 그 밖의 고침(사실과 다른 서술 · 뒤 걸음에서만 쓰는 글)은 무엇을 왜 바꾸는지 과제 INTENT.md 의 결정 기록에 `결정` 줄로 쌓는다. 담당자가 과제 브랜치에서 일하는 동안에는 지금 규칙대로 대기 줄로 두었다가 돌아온 뒤 옮긴다.
+- **바로 묻는 것.** 고침이 담당자가 지금 하는 일 · 수용 기준 · 보이는 동작을 바꾸면 쌓지 않고 바로 묻는다. 담당자가 일하는 중이면 먼저 멈춰 돌아오게 한다. 설계 본문을 고쳐 커밋하고 다시 승인받은 뒤, 시작 묶음으로 이어 보낸다. 담당자 역할 문서의 「설계의 글자 · 수용 기준 · 사용자에게 보이는 동작에 닿는 물음은 멈춰 돌려보낸다」 와 같은 기준이다.
+- **쌓는 것.** 그 밖의 고침(사실과 다른 서술 · 뒤 걸음에서만 쓰는 글)은 무엇을 왜 바꾸는지 과제 INTENT.md 의 결정 기록에 `결정` 줄로 쌓는다. 줄마다 「승인 전 고침 — 다시 승인받을 때까지 지금 설계대로 한다」 고 함께 적는다. 담당자는 시작 묶음을 받을 때마다 INTENT.md 를 읽으므로, 리더가 시키는 말로 읽지 않게 하려는 것이다. 다시 승인받으면 반영했다는 줄을 덧붙인다. 담당자가 과제 브랜치에서 일하는 동안에는 지금 규칙대로 대기 줄로 두었다가 돌아온 뒤 옮긴다.
 - **반영하고 다시 승인받는 때.** 구현이 끝나기 전의 두 자리다. 계획 확인 자리와 구현 중 물음을 여쭙는 자리다(사용자 2026-12-25 「구현이 끝나기 전에만 묻는다」). 쌓인 것을 설계 본문에 한 번에 반영해 커밋하고, 바뀐 곳을 보인 뒤 같은 `spec 승인` 질문으로 다시 승인받는다.
-- **구현이 끝난 뒤에는 설계 본문을 고치지 않는다.** 결과 대조는 담당자가 끝낸 커밋의 `design.md` 본문과 지금 본문을 견준다(`job_results.py` 의 `receipt`). 그래서 결과를 받기 전이든 뒤든 본문이 바뀌면 그 결과는 낡고, 구현 시도를 다시 보내야 한다. 남은 작은 고침은 결정 기록의 `결정` 줄로만 둔다. 본문을 꼭 고쳐야 하면 구현을 다시 보내는 비용을 함께 보이고 묻는다. PR 전 확인도 같다.
+- **구현이 끝난 뒤에는 설계 본문을 고치지 않는다.** 구현은 계획마다 따진다. 계획이 둘이면 앞 계획이 머지된 뒤 다음 계획의 확인 자리에서 쌓인 것을 반영하고 다시 승인받을 수 있다. 결과 대조는 담당자가 끝낸 커밋의 `design.md` 본문과 지금 본문을 견준다(`job_results.py` 의 `receipt`). 그래서 결과를 받기 전이든 뒤든 본문이 바뀌면 그 결과는 낡고, 구현 시도를 다시 보내야 한다. 남은 작은 고침은 결정 기록의 `결정` 줄로만 둔다. 본문을 꼭 고쳐야 하면 구현을 다시 보내는 비용을 함께 보이고 묻는다. PR 전 확인도 같다.
 
 ### §4 구현 중 리뷰의 반려 기준 (계획 1)
 
@@ -120,12 +120,13 @@ roadmap: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/ro
 
 옛 형식의 `deferrals.md` 절차를 새 형식에서도 쓴다(#499).
 
-- 미룸 표는 과제의 `design.md` 의 `## 미룸` 에 둔다. 답 줄과 넘김 확인 줄은 INTENT.md 의 결정 기록에 둔다.
+- 미룸 표는 과제의 `design.md` 의 `## 미룸` 에 둔다. 설계문서 없이 가는 과제는 지금 읽는 규칙대로 산출물 파일의 `## 미룸` 에 둔다. 아래 세 명령은 두 파일을 다 받는다. 답 줄과 넘김 확인 줄은 INTENT.md 의 결정 기록에 둔다.
 - `team_files.DECISION_KINDS` 에 `미룸 답` 을 더한다. 줄의 꼴은 옛 형식의 것(`roadmap_model.ANSWER_RE`)을 그대로 쓴다. `넘김 확인` 은 이미 있다.
 - `conductor_ledger.py` 의 `defer-answer` · `handoff-confirm` · `finish-check` 가 새 형식이면 위 자리를 읽고 쓴다. 지금은 새 형식을 거절한다.
-- 받는 에픽이 먼저 머지됐으면 `넘김 확인` 줄을 과제 PR 에 싣지 않고 로드맵 수정 PR 에서 받는 에픽의 INTENT.md 에 적는다. 새 형식의 결과 대조는 과제 브랜치가 다른 과제의 INTENT.md 를 고치면 거절하고, 그 규칙은 그대로 둔다(작성자 제안).
-- 걸음 7 은 두 형식 모두 `finish-check` 로 끝낸다.
-- 형식 정본 · 온톨로지 · `deferrals.md` 의 「옛 형식의 규칙이다」 문장을 함께 고친다.
+- 답을 읽는 다른 두 곳도 맞춘다. 구현 대조(`check_bundle_coverage.py`)는 새 형식에서도 「새 에픽」 과 답 줄이 있는 「버림」 을 받는 곳으로 센다. 상태 계산(`shared/settings/roadmap_model.py`)은 답 줄이 없는 것과 같은 글의 항목이 둘인 것을 옛 형식처럼 갈라 말한다. 지금은 둘 다 새 형식에 답 줄이 없다고 보고 「받는 곳이 아니다」 라고 한다.
+- 받는 에픽이 먼저 머지됐으면 `넘김 확인` 줄을 과제 PR 에 싣지 않고 로드맵 수정 PR 에서 받는 에픽의 INTENT.md 에 적는다. 걸음 6 의 새 형식 줄은 지금 그 PR 의 본문에 적으라고 하므로 함께 고친다. 새 형식의 결과 대조는 과제 브랜치가 다른 과제의 INTENT.md 를 고치면 거절하고, 그 규칙은 그대로 둔다(작성자 제안).
+- 걸음 7 은 두 형식 모두 `finish-check` 로 끝낸다. #536 이 넣은 「상태 브랜치를 지우기 전에 볼 것」 과의 순서를 함께 적는다.
+- 형식 정본 · 온톨로지 · `deferrals.md` 의 「옛 형식의 규칙이다」 문장과, 걸음 지시서들이 `deferrals.md` 를 옛 형식에서만 읽게 하는 자리를 함께 고친다.
 
 ### §6 틀린 오류 이유 (계획 1)
 
@@ -146,7 +147,7 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 
 ### §8 실제 로드맵 하나 (계획 1 과 2 사이)
 
-- 계획 1 · #450 · 정비 E7 이 모두 머지된 뒤 처음 새로 시작하는, 에픽 두세 개짜리 일로 한다. 사용자가 고른 것은 「첫 PR 머지 뒤 처음 새로 시작하는 일」 이고(2026-12-25 「그래」), #450 뒤에 켠다는 답과 합쳐 이렇게 적었다. 그 전에 시작하는 새 일은 옛 형식으로 간다. 스스로 켜지는 장치는 만들지 않는다. 셋이 모두 머지되면 E5 의 리더가 사용자에게 새 일을 시작할 때 「새 형식으로」 라고 덧붙이면 된다고 알리고, 그 일의 리더에게 이 절의 볼 것을 보낸다. 시작할 때 어떤 일인지 사용자에게 알린다.
+- 계획 1 과 #450 이 모두 머지된 뒤 처음 새로 시작하는, 에픽 두세 개짜리 일로 한다. 사용자가 고른 것은 「첫 PR 머지 뒤 처음 새로 시작하는 일」 이고(2026-12-25 「그래」), #450 뒤에 켠다는 답과 합쳐 이렇게 적었다. 그 전에 시작하는 새 일은 옛 형식으로 간다. 스스로 켜지는 장치는 만들지 않는다. 둘이 모두 머지되면 E5 의 리더가 사용자에게 새 일을 시작할 때 「새 형식으로」 라고 덧붙이면 된다고 알리고, 그 일의 리더에게 이 절의 볼 것을 보낸다. 시작할 때 어떤 일인지 사용자에게 알린다.
 - 그 로드맵의 리더가 일하면서 아래에 해당하는 일을 만난 자리에서 한 줄씩 적는다: 날짜 · 기준 · 무슨 일 · 근거(세션이나 파일). 자리는 E5 의 리더가 볼 것과 함께 보내는 파일 경로다. 이 로드맵의 기계 상태 폴더 안(`conductor_ledger.py resource-dir --kind report`)이라, 해 보기 로드맵이 끝나며 자기 자원을 치워도 남는다. 다른 로드맵의 파일을 자기 PR 에 싣지도 않는다.
 
 | 기준 | 볼 것 |
@@ -190,7 +191,7 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 
 ## 상류 · 하류 연계
 
-- 받는 것: E4 의 수리(#526) · E6 첫 PR(#536) · 하나짜리 길(#534) · 하신 말(#538) · 정비 E7 · #450
+- 받는 것: E4 의 수리(#526) · E6 첫 PR(#536) · 하나짜리 길(#534) · 하신 말(#538) · 정비 E7 의 새 형식 수리 · #450
 - 넘기는 것: 새 형식이 기본인 로드맵 만들기 → E6 둘째 PR(지시 파일에 HANDBOOK 을 가져오는 줄. 이 설계가 넓힌 커밋 범위를 쓴다) · R5(옛 로드맵 옮기기. 해 보기 기록을 입력으로 쓴다)
 - 되돌아오는 길: 해 보기에서 찾은 문제는 계획 2 로 온다.
 - 같은 상태를 읽는 다른 표면: 현황 skill · 상태줄 · Lookout. 형식을 머리말로 가르므로 기본값이 바뀌어도 읽는 쪽은 같다.
@@ -203,7 +204,7 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
   - E4: `2026-11-25-team-layout-repairs-design.md`. 이 문서의 「E4 의 b17」 은 그 문서 `## 행 대조` 의 행이다.
   - E2: `2026-11-24-leader-step-guides-restart-design.md`. §9 가 받는 현황 항목은 그 문서 `## 미룸` 에서 받는 곳이 E5 인 행이다.
 - **넘어온 것 가운데 레포 파일에 원문이 없는 것.** §6 의 목록은 E4 계획 2(PR #290) 리뷰의 잔여이고, §4 의 부딪히는 사유 글은 #526 통합 리뷰의 지적이다. 이 문서에 적은 것이 전부다.
-- **계획 1 을 쓰기 전에 다시 볼 것.** 이 설계를 쓸 때 머지되지 않았던 파일의 실제 꼴이다 — `single_roadmap.py` 와 `single-roadmap.md`(#534) · `said.md` 의 꼴과 `user_words.py`(#538) · 「skill 크기와 자동 압축」 로드맵이 `team-files.md` 를 나눈 뒤의 이름.
+- **계획 1 을 쓰기 전에 다시 볼 것.** 이 설계를 쓸 때 머지되지 않았던 파일의 실제 꼴이다 — `single_roadmap.py` 와 `single-roadmap.md`(#534) · `said.md` 의 꼴과 `user_words.py`(#538) · 「skill 크기와 자동 압축」 로드맵이 `team-files.md` 를 나눈 뒤의 이름 · `conductor-dispatch.md` 의 team 펜스에서 REVIEW.md 를 싣는 문장(#526 이 더한다. §4 가 그 뒤에 덧붙인다).
 - **승인 때 보일 것.** 본문에서 「작성자 제안」 이 붙은 자리 전부다. 목록을 따로 두지 않고 그 글자로 찾는다.
 
 ## Acceptance Criteria
@@ -219,7 +220,7 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 - AC7. 리더가 `said.md` 를 과제 브랜치에 올려도 결과 대조가 그 파일 때문에 거절하지 않는다.
 - AC8. 옛 승인 그대로 `결정` 줄만 쌓은 동안에는 `spec 승인` 이 낡지 않아 다음 묶음이 나온다. 설계 본문에 반영해 커밋하면 낡고, 다시 승인받으면 풀린다.
 - AC9. team 펜스가 기본 브랜치에서도 같은 실패로 확인된 테스트를 반려 사유에서 빼고 `본 실패:` 로 적게 한다. 확인하지 못한 실패는 반려 사유다.
-- AC10. 새 형식 로드맵에서 `defer-answer` · `handoff-confirm` 이 INTENT.md 결정 기록에 줄을 적고, 남은 넘김이 있으면 `finish-check` 가 1, 없으면 0, 읽지 못하면 3 이다. 옛 형식의 동작은 지금과 같다.
+- AC10. 새 형식 로드맵에서 `defer-answer` · `handoff-confirm` 이 INTENT.md 결정 기록에 줄을 적고, 남은 넘김이 있으면 `finish-check` 가 1, 없으면 0, 읽지 못하면 3 이다. 「새 에픽」 이나 「버림」 으로 답한 항목을 구현 대조가 받는 곳 없는 미룸으로 세지 않는다. 옛 형식의 동작은 지금과 같다.
 - AC11. 파일이 아닌 경로 · 끊어진 링크 · 읽기 실패의 사유가 저마다 실제 까닭을 말한다. `team_check.py` 는 끊어진 링크에 1, 읽기 실패에 3 을 낸다.
 - AC12. 비공개 시험용 레포에서 새 형식 로드맵 하나가 만들기부터 `finish-check` 0 까지 갔고, §7 의 볼 것마다 본 결과가 PR 본문에 있다.
 
@@ -237,9 +238,11 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 
 | 계획 | 브랜치 | AC | 시작 조건 |
 |---|---|---|---|
-| 1 | feature/team-layout-default | AC1 – AC12 | #526 · #536 · #534 · #538 머지 |
-| (해 보기) | 그 로드맵의 브랜치 | AC13 | 계획 1 · #450 · 정비 E7 머지 |
+| 1 | feature/team-layout-default | AC1 – AC12 | #526 · #536 · #534 · #538 머지. 임시 레포에서 걷기와 이 PR 의 머지는 정비 E7 의 새 형식 수리가 머지된 뒤 |
+| (해 보기) | 그 로드맵의 브랜치 | AC13 | 계획 1 · #450 머지 |
 | 2 | feature/team-layout-default-on | AC14 – AC16 | AC13 과 사용자의 결정 |
+
+정비 E7 의 새 형식 수리는 새 형식에서만 나는 수리 아홉과 막힘 파일의 정본 경로다. 로드맵은 그 수리가 머지된 뒤에 이 에픽을 머지한다고 이미 적었다. 계획 1 은 새 형식을 기본으로 켜지 않지만 같은 순서를 지킨다. 임시 레포에서 걸을 때 이미 고치기로 한 버그를 다시 만나지 않게 하려는 것이다(작성자 제안). 정비 E7 의 나머지 정리는 기다리지 않는다.
 
 둘째 브랜치와 해 보기는 이미 승인된 로드맵 수정 PR 이 로드맵의 E5 블록에 함께 적는다(사용자 2026-12-25 「그래」). 같은 PR 이 E5 블록의 나머지도 이 설계에 맞춘다.
 
@@ -250,13 +253,15 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 
 - 계획 1
   - `plugins/spec-distill/skills/roadmap-draft/SKILL.md` · `references/pr-merge.md`
-  - `plugins/spec-distill/scripts/`: `roadmap_write.py` · `single_roadmap.py` · `team_layout.py` · `team_files.py` · `start_bundle.py` · `job_results.py` · `deferral.py` · `conductor_ledger.py` · `roadmap_status.py` · `team_check.py`
-  - `plugins/spec-distill/references/`: `single-roadmap.md` · `redecompose.md` · `conducting-team.md` · `conducting-step-7.md` · `conductor-dispatch.md` · `deferrals.md` · `team-files.md`(나뉘었으면 새 이름) · `roadmap-ontology.md`
+  - `plugins/spec-distill/scripts/`: `roadmap_write.py` · `single_roadmap.py` · `team_layout.py` · `team_files.py` · `start_bundle.py` · `job_results.py` · `deferral.py` · `conductor_ledger.py` · `roadmap_status.py` · `team_check.py` · `check_bundle_coverage.py`
+  - `shared/settings/roadmap_model.py`. quality-gates 도 링크로 싣는 파일이라 두 플러그인의 판을 함께 올린다
+  - `plugins/spec-distill/skills/epic-conductor/references/qg-review.md`
+  - `plugins/spec-distill/references/`: `single-roadmap.md` · `redecompose.md` · `conducting.md` · `conducting-team.md` · `conducting-step-4.md` · `conducting-step-5.md` · `conducting-step-6.md` · `conducting-step-7.md` · `conductor-dispatch.md` · `deferrals.md` · `team-files.md`(나뉘었으면 새 이름) · `roadmap-ontology.md`
   - 역할 문서 worker 의 틀과 `docs/superpowers/roadmaps/worker/CLAUDE.md`
 - 계획 2
   - `plugins/spec-distill/scripts/`: `roadmap_write.py` · `single_roadmap.py` · `control_plane.py` · `conductor_status.py` · `conductor_branch.py`
   - `plugins/spec-distill/skills/roadmap-draft/SKILL.md` · `skills/roadmap-status/SKILL.md` · `references/single-roadmap.md` · `references/conducting-team.md` · `README.md`
-- 두 계획 모두 `CHANGELOG.md` 의 `[Unreleased]`
+- 두 계획 모두 spec-distill `CHANGELOG.md` 의 `[Unreleased]`. 계획 1 은 quality-gates 의 것도
 
 ## Verification Plan
 
@@ -297,5 +302,21 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 - 2026-12-25 사용자 · 해 볼 일을 고르는 법 · 로드맵에 PR 둘을 적기 · 틀린 오류 이유는 고치고 겹친 줄은 버리기 — 「그래」
 - D1.1 · r1 · adopt · 19f7dd62#r1.1 · "고친다 — 근거를 적는다 (Recommended)" — 하신 말을 계획 · 구현 담당자에게 넘기는 목표는 이 에픽의 범위에도 결정 기록에도 근거가 없고, 작성자 제안이라는 표시도 없다.
 - 2026-12-25 사용자 · 승인 뒤 바뀐 설계를 다시 승인받는 때 — 구현이 끝난 뒤에는 묻지 않는다(끝난 뒤 본문을 고치면 구현을 다시 보내야 한다) — 「구현이 끝나기 전에만 묻는다 (Recommended)」
+- docreview 계수 — spec-distill-59ec298a/2026-12-25-team-layout-default-design-b6d5612f6199468e r1: advice_new=1 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-25-team-layout-default-design-b6d5612f6199468e r2: advice_new=6 · advice_repeat=3 · mc_preexisting_new=0
 
 ## 지휘 기록
+
+### Deferred to plan
+
+아래 항목은 2라운드 뒤 본문에 모두 반영했다(2026-12-25). 반영한 글은 다시 리뷰받지 않았다.
+
+| # | 항목 |
+|---|---|
+| 82356d67#r1.1 | 참고(data_flow) #3-승인-뒤-바뀐-설계를-모아-묻기-계획-1 — 구현 담당자가 돌아온 뒤 검수 전에 설계 본문을 고치면 그 구현 결과가 받아지지 않아, 설계가 정한 이 자리에서는 구현을 다시 보내야 검수로 갈 수 있다. — 고치면: 반영하는 때를 계획 확인 자리와 구현 중 물음을 여쭙는 자리 둘로 줄인다. 구현이 끝난 뒤 남은 고침은 PR 전 확인과 같이 다룬다. 곧 구현 시도를 다시 보내는 비용을 보이고 묻거나, 결정 기록 줄로만 남긴다. 다른 길은 설계 본문만 바뀐 경우의 받음 규칙을 스크립트에서 바꾸는 것인데, 「스크립트는 고치지 않는다」 를 뒤집어야 한다. |
+| 53e54843#r2.1 | 참고(feasibility) #5-미룬-일과-끝내기-계획-1 — 새 형식에서도 미룬 일을 「새 에픽」 이나 「버림」 으로 답하게 하지만, 구현 대조는 새 형식에서 그 둘을 받는 곳으로 인정하지 않고 설계는 이 규칙을 바꾼다고 적지 않았다. — 고치면: §5 에 구현 대조(check_bundle_coverage.py)도 새 형식에서 「새 에픽」 과 답 줄이 있는 「버림」 을 받는 곳으로 세고, 답 줄은 과제 INTENT.md 의 결정 기록에서 읽는다고 더한다. |
+| 78521945#r2.1 | 참고(component_relations) #계획-나누기 — 로드맵은 정비 로드맵의 새 형식 수리 9건이 머지된 뒤에 이 에픽을 머지하라고 정했는데, 설계는 첫 PR 을 그 수리와 상관없이 시작하고 머지하며 그 차이를 밝히지 않는다. — 고치면: 첫 PR 은 기본값을 바꾸지 않으므로 수리를 기다리지 않는다고 이유와 함께 적고, 로드맵 수정 PR 이 맞출 목록에 순서 줄(기다리는 것은 해 보기와 둘째 PR)을 더한다. 다른 길은 지금 로드맵대로 첫 PR 의 머지 조건에 정비 E7 을 넣는 것이다. |
+| 15803fa9#r2.1 | 참고(ambiguity) #3-승인-뒤-바뀐-설계를-모아-묻기-계획-1 — 담당자가 일하는 도중에 바로 물어야 할 고침이 생기면 그 담당자를 먼저 멈추는지 적혀 있지 않다. — 고치면: 바로 묻는 경우의 차례를 적는다: 담당자를 멈춰 돌아오게 하고, 본문을 고쳐 커밋하고, 다시 승인받은 뒤, 시작 묶음으로 이어 보낸다. |
+| 151ae87f#r2.1 | 참고(ambiguity) #5-미룬-일과-끝내기-계획-1 — 설계문서 없이 가는 과제는 미룸 표를 어디에 두는지 적혀 있지 않다. — 고치면: 설계 없는 흐름의 과제는 지금 읽는 쪽 규칙대로 산출물 파일의 `## 미룸` 에 두고, 세 명령이 그 파일도 받는다고 한 문장 더한다. |
+| 1cdda836#r2.2 | 참고(handoff_incomplete) #files-to-modify — 미룬 일 절차를 새 형식에 열려면 고쳐야 하는 파일 여럿이 첫 PR 의 고칠 파일 목록에 없다. — 고치면: 계획 1 목록에 references/conducting.md · conducting-step-4.md · conducting-step-5.md · conducting-step-6.md, skills/epic-conductor/references/qg-review.md, scripts/check_bundle_coverage.py 를 더한다. |
+| e1b5b3be#r2.1 | 참고(handoff_incomplete) #handoff-context — 구현 중 리뷰 기준을 끼워 넣을 문장이 아직 머지되지 않은 PR 에만 있는데, 계획 전에 다시 볼 것 목록에 그 파일이 없다. — 고치면: 「계획 1 을 쓰기 전에 다시 볼 것」 에 conductor-dispatch.md 의 team 펜스(#536 이 더하는 REVIEW.md 문장)를 더한다. |
