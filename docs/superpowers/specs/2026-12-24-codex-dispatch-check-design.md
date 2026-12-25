@@ -490,9 +490,9 @@ skill 은 리뷰가 어느 경로로 끝나든 `close` 를 부른다. 그래도 
 
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
-| AC1 의 나머지 셋 — `artifact-critique` · `spec-review` · `reviewing-brief` 도 `codex_review.py` 로 codex 를 부르고, `codex exec` 를 부르는 제품 코드를 지운다 | PR 1 은 코드 리뷰만 옮긴다 | PR 2 |
-| AC14 — 쓸모없어진 스크립트와 테스트를 지운다 | 나머지 셋이 아직 옛 스크립트를 쓴다 | PR 2 |
-| AC17 — 라운드가 여럿인 리뷰에서 열린 창이 하나이고 라운드마다의 원문이 남는 것 | 코드 리뷰는 라운드가 하나다. 문서 리뷰를 두 라운드 돌려 본다 | PR 2 |
+| AC1 의 나머지 셋 — `artifact-critique` · `spec-review` · `reviewing-brief` 도 `codex_review.py` 로 codex 를 부르고, `codex exec` 를 부르는 제품 코드를 지운다 | PR 1 은 코드 리뷰만 옮긴다 | #557 |
+| AC14 — 쓸모없어진 스크립트와 테스트를 지운다 | 나머지 셋이 아직 옛 스크립트를 쓴다 | #557 |
+| AC17 — 라운드가 여럿인 리뷰에서 열린 창이 하나이고 라운드마다의 원문이 남는 것 | 코드 리뷰는 라운드가 하나다. 문서 리뷰를 두 라운드 돌려 본다 | #557 |
 
 ## 결정 기록
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-codex-dispatch-check-design-da5e3d781961a530 r1: advice_new=6 · advice_repeat=0 · mc_preexisting_new=0

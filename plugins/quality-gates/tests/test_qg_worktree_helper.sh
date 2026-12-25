@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
+# guards: shared/worktree/*
 # Unit tests for qg-worktree.sh — the subcommand surface and `remove`.
 # (create-baseline · create-head 의 동작은 test_runtime_contract_invariance.sh 가 잰다.)
 set -u
+
+# test_guards_coverage_bidirectional.sh 가 읽는다 — 이 시험이 돌리는 두 스크립트를 낸다.
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' shared/worktree/qg-worktree.sh shared/worktree/seal-worktree.sh; exit 0; }
 
 PLUGIN_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 WT="$PLUGIN_DIR/scripts/qg-worktree.sh"

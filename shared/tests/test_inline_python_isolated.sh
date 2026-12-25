@@ -335,8 +335,7 @@ for f in \
   plugins/quality-gates/scripts/publish-comment.sh \
   shared/test-selection/run-test-selection.sh \
   plugins/spec-distill/skills/reviewing-brief/SKILL.md \
-  plugins/spec-distill/skills/spec-review/SKILL.md \
-  shared/docreview/scripts/run_docreview_codex_reviewer.sh; do
+  plugins/spec-distill/skills/spec-review/SKILL.md; do
   n="$(printf '%s\n' "$report" | awk -F'\t' -v p="$ROOT/$f:" 'index($1, p) == 1 && $2 == "isolated"' | grep -c .)"
   assert_eq "$([ "$n" -ge 1 ] && echo ok || echo 0)" ok "$f — 격리된 인라인 호출 ${n}개"
 done

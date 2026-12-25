@@ -91,8 +91,6 @@ for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-criti
   assert_file_grep "$f" 'evidence`? ?는 문서 인용이라 원문 그대로' "쉬운 말 칸: $f 가 근거는 원문 그대로라고 적는다"
   assert_file_absent "$f" '그대로 읽는다 — 처음 보는 사람이 읽는다' "쉬운 말 칸: $f 가 「읽는다」를 두 번 잇지 않는다"
 done
-assert_file_grep shared/docreview/scripts/run_docreview_codex_reviewer.sh 'read by a first-time reader' \
-  "쉬운 말 칸: 문서 리뷰 codex 프롬프트도 같은 한 줄을 싣는다"
 
 # ── AC39 · AC41(persona 부분) — 결정 반대 키 · 첫 줄 규칙 · 함께 바뀐 절 슬롯 ─────────────
 # 각 단언은 사는 자리 안에서 잰다: 키는 출력 형식 문단(재비판자는 `added` 문단), 첫 줄 문장은 본문,

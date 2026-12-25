@@ -619,6 +619,43 @@ case_grammar_covers_p2_names() {
   done
 }
 
+# 락 — 문서 비평과 codex_review.py 가 세션 폴더에 쓰는 이름 전부를 문법이 받는다. 비평이 쓰는 이름은 그 SKILL.md 의
+# `$AC/` · `$RD/codex/` 경로에서 뽑는다 — 새 파일을 더하고 문법이나 state-file-format.md 에 빠뜨리면 여기서 빨개진다.
+# codex_review.py 가 도중에 죽으면 남는 임시 이름 셋은 손으로 적었다(`_write` · `preflight` · `_always_denied`).
+case_grammar_covers_critique_names() {
+  echo "[문법이 문서 비평과 codex_review.py 의 파일 이름을 전부 받는다]"
+  local names name file n doc
+  names=$(grep -oE '\$(AC|RD/codex)/[a-z][A-Za-z0-9<>${}-]*\.(yaml|txt|md|json)' "$PLUGIN_DIR/skills/artifact-critique/SKILL.md" \
+    | sed -E 's/^\$AC/artifact-critique/; s/^\$RD\///; s/\$\{([TR])\}/<\1>/g; s/critic-(1|k)-/critic-<i>-/' | sort -u)
+  n=$(printf '%s\n' "$names" | grep -c .)
+  assert_eq "$n" 7 "SKILL.md 에서 파일 이름 일곱을 읽었다"
+  doc=$(grep '^`artifact-critique/`' "$PLUGIN_DIR/skills/quality-pipeline/references/state-file-format.md")
+  mkfix
+  local S="$R/.claude/quality-gates/sess12345"
+  mkdir -p "$S/artifact-critique" "$S/codex"
+  for name in $names; do
+    assert_contains "$doc" "\`${name#artifact-critique/}\`" "state-file-format.md 의 문서 비평 문단에 ${name}"
+    file=$(printf '%s' "$name" | sed 's/<i>/3/; s/<T>/2/; s/<R>/14/'); : > "$S/$file"
+  done
+  for file in run-0a1b2c3d.json raw-0a1b2c3d.md .codex-review-ab_9xy01 .devbrew-probe-0a1b2c3dab_9xy01 .devbrew-denied-0a1b2c3d; do
+    : > "$S/codex/$file"; n=$((n + 1))
+  done
+  # 링크를 따라가지 않는 쓰기가 끊겨 남긴 임시 파일 — 이름은 그 스크립트가 짓게 한다
+  for file in findings-pre-merge.yaml artifact-critique/merged-t2-r14-slot.txt codex/prompt-t2-r14.md review-i1-slot-ext-code-reviewer-b2-t1-intent.txt; do
+    python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import nofollow_write; nofollow_write._new_temp(sys.argv[2])' "$PLUGIN_DIR/scripts" "$S/$file"; n=$((n + 1))
+  done
+  rdd "$S" --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field self_state "$OUT")" "$n" "모두 self_state ($n)"
+  assert_eq "$(cat "$S/review-i1.names")" "" "리뷰 대상으로 새 나간 이름 없음"
+  rm -rf -- "$S"/review-i1.* "$S"/.review-i1-* "$S"/.findings-pre-merge.* "$S/artifact-critique" "$S/codex"; mkdir -p "$S/artifact-critique" "$S/codex"
+  for file in artifact-critique/critic-3-t2-r14.py artifact-critique/verdicts-t2.yaml artifact-critique/findings-t2-r14.yaml \
+              codex/findings-t2-r14.yaml.sh codex/prompt-t2-rx.md codex/.codex-review-ab_9xy01.py codex/.devbrew-denied-x \
+              artifact-critique/.merged-t2-r14-slot.txt.ab12cd34.tmp.sh .evil.py.ab12cd34.tmp; do echo x > "$S/$file"; done
+  rdd "$S" --mode session
+  assert_eq "$(field self_state "$OUT"):$(field files "$OUT")" "0:9" "비슷하지만 다른 이름 아홉은 리뷰한다"
+}
+
 # 락 — 이 스크립트가 임시 폴더($T)에 쓰는 이름 전부를 문법이 받는다(끊긴 실행이 남긴 것도 자기 산출물이다).
 # 이름은 스크립트에서 뽑는다 — 새 임시 파일을 더하고 문법에 빠뜨리면 여기서 빨개진다.
 case_grammar_covers_temp_names() {
@@ -630,6 +667,13 @@ case_grammar_covers_temp_names() {
   local S="$R/.claude/quality-gates/sess12345" name
   mkdir -p "$S/.review-diff.abc123"
   for name in $names; do printf 'left\0over\0' > "$S/.review-diff.abc123/$name"; done
+  # 그 이름을 쓰다 끊기면 남는 임시 이름도 — 짓는 것은 그 스크립트에 맡긴다
+  python3 -I -c 'import os, sys; sys.path.insert(0, sys.argv[1]); import nofollow_write
+for name in sys.argv[3:]: os.close(nofollow_write._new_temp(os.path.join(sys.argv[2], name))[0])' "$PLUGIN_DIR/scripts" "$S/.review-diff.abc123" $names
+  n=$((n * 2))
+  local fp; fp=$(grep -rhoE 'fingerprint --out "\$[A-Z]+/[^"]+"' "$PLUGIN_DIR/skills" | sed 's/.*\///; s/"$//' | sort -u)   # e2e-state.sh 는 <지문>.tmp 에 쓴다
+  [ -n "$fp" ] && ok "e2e 지문 이름을 뽑았다 ($(echo $fp))" || no "e2e 지문 이름이 비었다 — 뽑는 꼴을 확인한다"
+  for name in $fp; do : > "$S/$name.tmp"; n=$((n + 1)); done
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
   assert_eq "$(field self_state "$OUT")" "$n" "남은 임시 파일 전부가 self_state ($n)"
@@ -2268,6 +2312,7 @@ case_self_state_not_reviewed
 case_self_state_grammar
 case_grammar_covers_state_file_format
 case_grammar_covers_p2_names
+case_grammar_covers_critique_names
 case_grammar_covers_temp_names
 case_self_state_bound_to_run_dir
 case_unregistered_worktree_folder_disclosed

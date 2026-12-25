@@ -91,8 +91,8 @@ EDITED = (
     f"{SD}/.claude-plugin/plugin.json", f"{SD}/hooks/hooks.json",
     f"{SD}/hooks/session-end-cleanup.py", HOOK_COMMON,
     f"{SD}/scripts/state_path.py", f"{SD}/scripts/check_brief.py",
-    f"{SD}/scripts/codex_prompt_common.py",
-    # 역사 커밋 BASE 의 경로 — 옛 이름 그대로(락 I 를 피해 조각으로 잇는다)
+    # 역사 커밋 BASE 의 경로 — 옛 이름 그대로(락 I · 지운 이름 검색을 피해 조각으로 잇는다)
+    f"{SD}/scripts/codex_prompt" "_common.py",
     f"{SD}/skills/reviewing" "-spec/SKILL.md", f"{SD}/skills/reviewing-brief/SKILL.md",
     f"{SD}/skills/conducting" "-interview/references/finishing.md",
     f"{SD}/templates/interview-brief-template.md", f"{SD}/README.md",
@@ -104,8 +104,8 @@ EDITED = (
     f"{SD}/tests/test_handoff_context_empty_subsections.sh",
     f"{SD}/tests/test_handoff_conversation_reference.sh",
     "plugins/quality-gates/.claude-plugin/plugin.json",
-    "plugins/quality-gates/scripts/codex_prompt_common.py",
-    "shared/codex/codex_prompt_common.py", "shared/docreview/scripts/docreview_state.py",
+    "plugins/quality-gates/scripts/codex_prompt" "_common.py",
+    "shared/codex/codex_prompt" "_common.py", "shared/docreview/scripts/docreview_state.py",
     "shared/tests/test_adjudication_consumed.sh",
     "shared/tests/test_adjudication_wiring.sh",
     "tools/adjudication/check_wiring.py", "tools/adjudication/check_names.py",
@@ -135,7 +135,6 @@ README = f"{SD}/README.md"
 README_RETIRED_HEADING = re.compile(r"^### 은퇴한 스위치")
 
 ALIAS_SCOPE_EXTRA = (
-    "shared/codex/codex_prompt_common.py", "plugins/quality-gates/scripts/codex_prompt_common.py",
     "shared/docreview/scripts/docreview_state.py", "tools/adjudication/check_names.py",
 )
 #: (별칭 정규식, 그것이 실제로 매치하는 표본) — 표본은 계측기 확인용.

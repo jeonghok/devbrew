@@ -91,12 +91,12 @@
 - **Law 2 (brief 자리)** — brief 를 쓴 쪽이 자기 brief 를 승인하지 못하도록 읽기만 하는 리뷰어가 따로 검토한다. `reviewing-brief` 가 `shared/docreview/` 엔진의 두 번째 껍데기다. 탐지 `doc-critic-web` → 재비판 `doc-recritic` 이 층 1(방향성) · 층 2(충실도)를 한 라운드에서 보고, 둘 다 `tools:` 에 쓰기 · 실행 · 위임이 없다. 3중 분리: (a) **리뷰어 도구 분리** — `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이면 선택 펜스가 웹 도구 없는 `doc-critic` 을 지명한다(dispatch 는 지명된 블록을 따르고 그 선택을 강제하는 훅은 없다 — 물리적인 것은 그 사본의 `tools:` 에 웹 도구가 없다는 것뿐이다), (b) **입력 격리** — 탐지 · 재비판은 번들의 내용을 받고, 세 페르소나 모두 원문 블록을 데이터로 읽는다(주입 경계), (c) **수정 후 재리뷰** — 저자 수정은 다음 라운드의 fresh 탐지를 거친다(재리뷰 상한 2, 라운드 4 이상은 사용자 문구로 승인) — writer 가 자기 수정을 승인하는 경로가 없다.
 - **Law 3 (brief 자리)** — 리뷰가 놓친 결함은 다음 리뷰가 잡도록 검사 기준 자체를 고쳐 쌓는다. brief 프로필(`references/docreview-profiles/brief.md`)의 충실도 범주 여섯(`layer_rubric.layer2`)이
   compounding substrate다. 리뷰가 놓친 결함류가 나오면 그 프로필과 페르소나를 편집하는 것이
-  compounding 이벤트다 — codex 도 같은 프로필 본문을 받으므로 한 곳을 고치면 두 판정자가 함께 바뀐다(persona = 보안-민감 코드).
+  compounding 이벤트다(persona = 보안-민감 코드). codex 는 프로필을 받지 않으므로 이 편집으로 바뀌지 않는다.
 - **Law 1 · P17 (의도 맞추기) — 사용자의 글자를 고치지 않는다** — 의도 맞추기(`intent-sync`)는 줄여 쓴 글을 만들거나 리뷰하지 않고, 원문과 라운드마다 받은 답을 기록 파일(`type: intent-record`)에 글자 그대로 남긴다. 질문 라운드는 `mattpocock-skills:grilling` 이 돌고, 이 skill 은 규칙 넷(조사가 드는 결정은 뒤 단계로 넘긴다 · 추천마다 내주는 것과 근거를 밝힌다 · 지금 답이 필요한 것만 묻는다 · 읽어서 아는 사실은 묻지 않는다)을 얹는다. 기록에서 사용자의 말과 모델의 글(질문 · 추천 · 넘김 · 메모)은 절 제목 · 펜스 · 답 표시로 갈리고, 컨텍스트 쌓기가 그 꼴대로 읽는다(`skills/context-build/references/record-input.md`). 기록에 brief 첫 칸에 싣지 못할 줄(목록 머리가 S 와 숫자로 시작하는 줄 등)이 있으면 컨텍스트 쌓기가 들어설 때 걸러 고친다 — 모델의 글이면 모델이 고치고, 사용자의 글이면 바꿔 적을 말을 사용자에게 받아 그 줄만 바꾼다(사용자의 글자가 바뀌는 예외는 이것과 비밀값 가리기뿐이다). 옛 seed(`type: intent-seed`)로 시작한 일도 그대로 받는다.
 - **「공시와 차단은 다른 술어」 — 리뷰되지 않은 라운드** — 리뷰가 제대로 돌지 못한 라운드는 «통과» 처럼 보이지 않게 그 사실을 맨 앞에 알리되, 알린다고 해서 모두 진행을 막지는 않는다. 엔진이 critic 사망 두 번 · `finalize` 실패 · 라우팅 보고서가 없는 라운드를 결정론으로 알고 게이트 요약에 싣는다(`unverified` · `approval_label` · `round_reviewed` · `unreviewed_reason`). 「미검증」(critic 사망 · `finalize` 실패)은 승인 게이트를 그 라벨로 연다. 「미검증」이 아닌 `unrouted` 는 공시만 한다: 게이트 첫 줄이 「이상 없음」·「경고 없음」일 수 없고 「다음:」 줄에 꼬리가 붙는다. brief 자리는 같은 값을 Step B 로 싣고, 엔진 밖의 강등(진입 게이트 강등 · 번들 위생 미달 등)은 state 의 `brief_review_degradations` 원장으로 함께 싣는다 — 돌지 못한 검사가 통과한 검사로 집계되지 않는다.
 - **Law 3 (Compounding) — 문서 리뷰 엔진** — 문서 리뷰 자리(design doc · brief)가 같은 공용 엔진 `shared/docreview/` 를 쓴다. 처분(decide·ask·fix·defer·drop)이 finding 의 수신자를 정하고, 회귀는 편집 범위·얼림·보호 부류로 막는다. 한 번 보호된 절은 다른 절 밑으로 밀려나도 보호가 이어지고 이후 변경마다 다시 묻는다. 보호된 절의 제목을 바꾸거나 절을 지우면 그 바꿈을 보호 절의 변경으로 묻는다. 엔진 값이 허용 범위를 넘으면 라운드를 시작하지 않고, 불변 절의 「추가만」 면제는 새 목록 항목(`- `)을 더할 때만 받으며, 닫힌 리뷰의 결정 기록 끝에 손으로 쓴 줄은 기록으로 읽고, 원장 쓰기 순서 락은 절차 산문까지 본다. 집행은 `shared/tests/test_docreview_*.sh` + 변이 매트릭스.
 - **「판정기가 항목을 버리면 센다」 + fail-closed** — 엔진은 항목을 조용히 버리지 않고 검사를 열린 채 통과시키지 않는다. 승인 차단은 역방향 스캔이 아니라 **전방 포인터**(`superseded_by`)로 판정하고, 소비되지 못한 재상승 예약·어휘 밖 재비판 verdict·`same_as` 허상 타겟은 버리지 않고 `reraise_unconsumed`/`coerced` 로 **센다**. 영구 차단에는 사용자 탈출구를 주되 「보류」는 거부한다 — 재상승 후속에도 같은 가드가 걸리고(제안하는 선택지와 받아주는 선택지가 한 함수에서 나온다), 후속은 원본의 `kind`·`prev_hash` 를 물려받아 원복 의무가 강등되지 않는다. `escalated` 예약도 재상승 예약과 같은 누적·dedup·계수 규칙을 따르고, 상태 축의 정본 표(`is_open`·`gate_summary`·`render_gate` 를 한 표에서 도출)가 «막는 집합 ⊆ 그리는 집합»을 구조로 보장한다. 집행: 실제 `fin.json`+state 골든 동치(`shared/tests/test_docreview_golden.sh`) · 단언 수까지 대조하는 전수 스위트 · 셀마다 diff 규모를 선언해 앵커 소실을 계측기 고장으로 잡는 변이 매트릭스.
-- **Law 2 (Writer/Reviewer 분리) — design doc 자리** — 설계문서 리뷰는 공용 문서 리뷰 엔진 위에서 돌고, 리뷰어는 문서를 고칠 수 없다. `spec-review` 가 `shared/docreview/` 엔진의 껍데기다. 리뷰어는 `doc-critic`→`doc-recritic`(둘 다 `agents/*.md` 에 `# copy-of:` 마커로 바이트 동일 배포, `tools: Read, Grep, Glob` 뿐 — 심볼릭 링크 agent 는 dispatch 되지 않는다는 실측 때문에 사본이다) 이고, 승인은 verdict 없이 게이트 판정(`approval_gate_open`)의 집계로 도출된다. **능력의 빈자리를 공시한다** — design-doc 리뷰에는 외부 prior-art 대조가 Claude·codex 양쪽 모두 없다(`design-doc.md` 프로필 `web: false`). **집행 없는 kill switch 는 이름조차 남기지 않는다(P21)** — 집행 지점이 없는 옛 handoff 우회 스위치(이름은 `CHANGELOG.md` `[1.0.0]` Removed)는 이 README 에 적지 않고, `test_handoff_kill_switch.sh` 의 부재 판정 코퍼스가 이 README 를 포함해 그 이름이 design 자리 표면에 다시 나타나면 RED 가 난다 — 그래서 이 README 는 그 이름을 리터럴로 쓰지 않는다.
+- **Law 2 (Writer/Reviewer 분리) — design doc 자리** — 설계문서 리뷰는 공용 문서 리뷰 엔진 위에서 돌고, 리뷰어는 문서를 고칠 수 없다. `spec-review` 가 `shared/docreview/` 엔진의 껍데기다. 리뷰어는 `doc-critic`→`doc-recritic`(둘 다 `agents/*.md` 에 `# copy-of:` 마커로 바이트 동일 배포, `tools: Read, Grep, Glob` 뿐 — 심볼릭 링크 agent 는 dispatch 되지 않는다는 실측 때문에 사본이다) 이고, 승인은 verdict 없이 게이트 판정(`approval_gate_open`)의 집계로 도출된다. **능력의 빈자리를 공시한다** — design-doc 리뷰의 Claude 리뷰어는 웹을 보지 않는다(`design-doc.md` 프로필 `web: false`). codex 는 웹을 검색할 수 있지만 외부 prior-art 대조를 맡기지는 않는다. **집행 없는 kill switch 는 이름조차 남기지 않는다(P21)** — 집행 지점이 없는 옛 handoff 우회 스위치(이름은 `CHANGELOG.md` `[1.0.0]` Removed)는 이 README 에 적지 않고, `test_handoff_kill_switch.sh` 의 부재 판정 코퍼스가 이 README 를 포함해 그 이름이 design 자리 표면에 다시 나타나면 RED 가 난다 — 그래서 이 README 는 그 이름을 리터럴로 쓰지 않는다.
 - **Law 1 (Clarity) — 조사가 방향에 닿는가** — 웹 조사에서 나온 주장이 실제로 방향 결정에 쓰였는지 확인한다. 조사 주장의 계약(`references/research-claims.md`)이
   네 자리에 걸리고 검문소 셋(라운드 안 V1 · 종료 누락 대조 V2 · 게이트 V3)이 그것을 집행한다. 게이트의
   술어 다섯은 **전부 ∀ 형태**이고 차단 판정에 개수가 없다 — 재서 **막으면** 사후 장치이고 재서
@@ -401,8 +401,8 @@ state_branch: 켬
 | 이름 | 끄는 것 | 상태 | 대신할 길 |
 |---|---|---|---|
 | `DEVBREW_SPEC_DISTILL_DISABLE_CODEX` | codex 리뷰 | 남음 | — |
-| `DEVBREW_SPEC_DISTILL_DISABLE_WEB` | 컨텍스트 쌓기와 brief 리뷰의 웹 조사 | 남음 | — |
-| `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST` | 리더의 스위트 대조가 저장소 테스트를 돌리기 | 남음 | — |
+| `DEVBREW_SPEC_DISTILL_DISABLE_WEB` | 컨텍스트 쌓기와 brief 리뷰의 웹 조사, 설계문서 리뷰의 codex 웹 검색 | 남음 | — |
+| `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST` | 리더의 스위트 대조가 저장소 테스트를 돌리기. 문서 리뷰의 codex 에게는 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행 자체는 막지 못한다 | 남음 | — |
 | `DEVBREW_SPEC_DISTILL_DISABLE` | spec-distill 전체 | 은퇴 | Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다 |
 | `DEVBREW_SPEC_DISTILL_DISABLE_RECRITIC` | 문서 리뷰의 재비판 | 은퇴 | 없음 — 작은 일에서 건너뛰는 것은 모델 판단이 이유를 적고 한다 |
 | `DEVBREW_SPEC_DISTILL_DISABLE_BRIEF_REVIEW` | brief 리뷰 | 은퇴 | 없음 — 첫 검토는 늘 돈다. 작은 일에서 재비판 · codex 를 건너뛰는 것은 모델 판단이 이유를 적고 한다 |
@@ -426,18 +426,18 @@ state_branch: 켬
 
 ### 스위치 목록
 
-- `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` — codex 병렬 co-review만 skip. Claude 리뷰(탐지 · 재비판)는 정상 동작하고, codex 부재는 엔진이 `fin.json` 의 `advisory[]` 와 게이트 첫 줄로 loud 하게 공시한다. **적용 범위는 문서 리뷰 엔진 자리 둘 전부**: (a) design-doc 리뷰(`spec-review`), (b) brief 리뷰(`reviewing-brief`) — 두 자리 모두 codex 호출은 SKILL 의 리터럴 게이트 펜스(`codex-gate` 표지) 하나이고 매 라운드 4단계에서 돈다. 게이트는 **호출자 책임**이다 — `detect_codex.sh`가 이 스위치를 `codex_available: false`(`skip_reason: kill_switch`)로 옮기고 펜스가 그 값으로 러너 호출을 가르며, 러너(`run_docreview_codex_reviewer.sh`)는 이 변수를 보지 않는다. 펜스 밖에서 러너를 부르면 opt-out이 무시된 채 지출이 나간다.
+- `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` — codex 병렬 co-review만 skip. Claude 리뷰(탐지 · 재비판)는 정상 동작하고, codex 부재는 엔진이 `fin.json` 의 `advisory[]` 와 게이트 첫 줄로 loud 하게 공시한다. **적용 범위는 문서 리뷰 엔진 자리 둘 전부**: (a) design-doc 리뷰(`spec-review`), (b) brief 리뷰(`reviewing-brief`) — 두 자리 모두 codex 호출은 SKILL 의 리터럴 게이트 펜스(`codex-gate` 표지) 하나이고 매 라운드 4단계에서 돈다. 펜스가 부르는 `codex_review.py start` 가 라운드마다 이 스위치를 읽고, 켜져 있으면 아무것도 띄우지 않고 `UNAVAILABLE kill_switch` 로 끝난다.
 - `DEVBREW_SPEC_DISTILL_RESEARCH_LIMIT=<n>` — context-build 조사 agent 호출 상한의 시작값(기본 60, 양의 정수가 아니면 60 과 한 줄 공시). 띄운 agent 수만 센다 — agent 안의 검색 · 출처 수는 세지 않는다. 닿으면 연장 · 판정 · 종료를 묻는다. 끄는 스위치가 아니다. 이 상한이 사슬 전체의 바깥 조사 중 띄운 agent 몫을 묶고(Phase 0 은 레포를 읽고 웹은 이름 확인에만 쓰며 조사 agent 를 띄우지 않는다), 본체 직접 웹 검색은 라운드 규약(라운드마다 질문 호출 하나 · 질문마다 답 하나)이 묶는다.
 - `DEVBREW_SPEC_DISTILL_SATURATION_LIMIT=<n>` — 포화 판정자 호출 상한의 시작값(기본 5). floor 가 닫힌 뒤 판정 고리가 사용자 턴 없이 도는 것을 묶는다.
 - `DEVBREW_SPEC_DISTILL_TTL_HOURS=<int>` — 리뷰 진입의 원장 정리가 두 자리에 쓰는 시간(기본 24, 0 이하이거나 정수가 아니면 24): ① 기록된 문서가 사라진 원장의 삭제 유예 — 원장 폴더에 이 시간 동안 쓰기가 없어야 지운다(다른 브랜치로 옮겨 문서가 잠시 없는 동안 원장이 남는 창이다), ② 옛 버전 세션 폴더의 정리 판정 — 이 시간을 넘은 폴더만 지운다. `state.local.md` 가 있는 옛 폴더는 이 값과 무관하게 지우지 않는다. 짧게 잡으면 다른 브랜치에 오래 있다 돌아온 문서의 원장이 사라져 리뷰가 라운드 1 부터 다시 센다(사용자 결정은 문서의 결정 절에 남는다).
 - `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` — 이 kill switch 가
-  **두 자리**의 웹 접근을 끈다: context-build 웹 리서치(landscape · 웹 agent dispatch · 만들어 보낸 조사 `open-researcher`), 그리고
-  brief 리뷰 자리의 웹 둘 — codex 웹 검색과 Claude 쪽 탐지(선택 펜스가 웹 사본
+  **세 자리**의 웹 접근을 끈다: context-build 웹 리서치(landscape · 웹 agent dispatch · 만들어 보낸 조사 `open-researcher`),
+  design-doc 리뷰의 codex 웹 검색, 그리고 brief 리뷰 자리의 웹 둘 — codex 웹 검색과 Claude 쪽 탐지(선택 펜스가 웹 사본
   `doc-critic-web` 대신 웹 도구 없는 `doc-critic` 을 **지명**한다 — dispatch 는 지명된 블록을 따르고,
   그 선택을 강제하는 훅은 없다). 구조 게이트 `check_brief.py` 도 §4 sentinel 하나를 완화하며 자기
   advisory 로 공시한다. 어느 쪽이든 loud log(brief 자리는 degrade record 도)와 함께 생략, crash
-  없음 (graceful degradation). **design-doc 리뷰는 이 스위치의 대상이 아니다** — `doc-critic`·
-  `doc-recritic` 은 `tools:` 에 웹 도구가 아예 없고 `design-doc.md` 프로필이 `web: false` 를
+  없음 (graceful degradation). design-doc 리뷰의 Claude 리뷰어(`doc-critic`·
+  `doc-recritic`)는 `tools:` 에 웹 도구가 아예 없고 `design-doc.md` 프로필이 `web: false` 를
   고정해서 켜고 끌 것이 없다. 이 스위치는 `intent-sync` 의 이름 조회(웹을 이름 확인에만 쓰는
   자리)도 끈다 — 조회 직전마다 정확히 `1` 인지 보고, 켜져 있으면 조회를 건너뛴다.
   설계 세션이 `references/existing-first.md` 를 따라 바깥을 찾는 일도 이 스위치를 보게 적혀 있다 — 그 글의 문장이 전부이고, 막는 펜스나 훅은 없다.
@@ -452,6 +452,21 @@ state_branch: 켬
 - `DEVBREW_SPEC_DISTILL_SKIP_AUTOREVIEW=1` (v0.36.0) — 읽는 곳이 없다. 설계문서 리뷰를 끄려면 `/spec-distill:spec-review` 를 부르지 않는다.
 - `DEVBREW_SPEC_DISTILL_GC_VERBOSE=1` (6.0.0) — TTL-GC 의 진단 출력 변수였다(끄는 스위치가 아니다). 읽던 TTL-GC 스크립트가 지워져 읽는 곳이 없다. 진입 검사는 이 이름을 알리지 않는다. 원장 정리는 한 일을 늘 한 줄로 낸다.
 
+## 문서 리뷰의 codex
+
+설계문서 리뷰와 brief 리뷰의 codex 는 herdr 창에서 돈다. 창 이름을 알려 주므로 열어서 지켜보고 직접 말을 걸 수 있다. codex 는 문서가 있는 작업 폴더를 담은 버릴 복사본(`.claude/worktrees/qg-codex-…`) 안에서 일하고, 거기서는 파일을 고치고 테스트를 돌려도 된다. 웹 검색도 켜져 있다. 라운드마다 창을 새로 띄우면서 앞 라운드의 창과 복사본을 치우고, 마지막 것은 리뷰가 끝날 때 치운다.
+
+첫 답은 한 시간까지 기다린다. 한도에 걸리면 풀리기를 기다리지 않고 codex 없이 나머지 리뷰를 잇는다. 읽기만 하던 전보다 한도와 시간을 더 쓸 수 있다 — 문서 리뷰에서 얼마나 더 쓰는지는 재지 않았다.
+
+막는 것(복사본 밖에 쓰기 · 명령의 인터넷 접속 · 비밀 파일 등)과 알려진 한계는 코드 리뷰와 같다 — [quality-gates README](../quality-gates/README.md) 의 「codex 리뷰」 절에 있다. 끄는 스위치는 이 플러그인의 것을 쓴다(위 「스위치 목록」). 먼저 알아 둘 것은 이렇다.
+
+- `~/.ssh` · codex 로그인 파일 · 문서가 있는 레포와 세션 폴더의 `.env` · `.env.*` 밖의 디스크는 모두 읽힌다. 읽은 값이 codex 로 전송되고 지적에 실릴 수 있다. `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` 은 codex 를 아예 부르지 않는다.
+- git 이 무시하지 않는 `.env` 는 리뷰용 커밋에 들어가 codex 가 읽을 수 있다. 비밀이 든 `.env` 는 `.gitignore` 에 넣는다.
+- git 레포가 아닌 홈이나 그 위 폴더에서 연 세션이 어떤 레포의 문서를 리뷰하면, 그 레포의 `.env` 말고는 세션 폴더와 홈 바로 안의 `.env` 만 막는다. 더 깊은 곳의 `.env` 는 codex 가 읽을 수 있고, codex 를 띄울 때 그렇다고 한 줄로 알린다.
+- API 키를 환경 변수로만 주면 codex 리뷰가 실패한다. `printenv OPENAI_API_KEY | codex login --with-api-key` 로 한 번 저장한다.
+- 커밋이 하나도 없는 레포에서는 복사본을 만들지 못해 codex 없이 리뷰한다.
+- 세션이 도중에 죽으면 창과 복사본이 남는다. 같은 문서를 다시 리뷰할 때 닫히고, 다른 문서의 것은 하루쯤 지난 뒤 같은 작업 폴더에서 문서 리뷰를 시작할 때 닫힌다.
+
 ## 한계
 
 리뷰 기록과 그 안의 사용자 말은 이 대화가 직접 쓴다 — 기록을 리뷰 명령 밖에서 고치면 확인값이 안 맞는 경우만 잡히고, 확인값까지 맞춰 그럴듯하게 고친 것은 잡히지 않는다
@@ -464,7 +479,7 @@ state_branch: 켬
 - `declare-related` · `log-decision` 이 표지 확인 없이 불리거나 리뷰 명령을 거치지 않고 리뷰 기록을 쓰는 길도 위 공시로 다룬다 — 리뷰 명령은 그런 쓰기를 거부하지 않는다.
 - 에픽 PR 번호 기록은 이 기계의 지휘 기계 상태에만 있다 — 다른 기계나 새 클론에서는 머지 판정이 브랜치 이름과 이력 추정으로 돌아가고, 같은 이름의 옛 브랜치 틈이 다시 열린다.
 - 리더가 연 PR 은 열 때(쌓아 연 PR 은 바탕을 기본 브랜치로 바꾼 직후) 번호가 적힌다. 그 밖의 PR(손으로 연 PR · 이 판 전에 연 PR)은 리더 세션에서 `ledger pr-record --roadmap <로드맵> --session <세션> --epic <에픽> --pr <번호>` 를 한 번 부르면 된다(번호는 숫자만) — 그 명령이 PR 캐시 줄까지 써서 바로 그 번호로 판정된다. 적기 전까지 그 PR 의 에픽은 브랜치 이름과 이력으로 판정된다. 쓰기는 지휘 표지를 쥔 세션만 한다.
-- **한계 — 상태 폴더 쓰기의 링크 (P21)** — 펜스의 상태 폴더 쓰기는 writer(`scripts/nofollow_write.py`)를 거쳐 링크를 따라가지 않는다. 다만 Write 도구로 쓰는 상태 폴더 파일(`note-<id>.txt` · `critic*.txt` · `recritic.txt`)은 writer 로 감싸지 못하고, writer 는 마지막 경로 성분만 지키며, 실행 중 다시 심는 링크는 지키지 않는다. 러너의 `write_failclosed` · `_degrade_if_empty` 는 첫 쓰기 뒤라 그대로다.
+- **한계 — 상태 폴더 쓰기의 링크 (P21)** — 펜스의 상태 폴더 쓰기는 writer(`scripts/nofollow_write.py`)를 거쳐 링크를 따라가지 않는다. 다만 Write 도구로 쓰는 상태 폴더 파일(`note-<id>.txt` · `critic*.txt` · `recritic.txt`)은 writer 로 감싸지 못하고, writer 는 마지막 경로 성분만 지키며, 실행 중 다시 심는 링크는 지키지 않는다.
 - **한계 — 원장 정리의 뿌리 (P14)** — 원장 정리는 리뷰하는 문서가 사는 레포에서만 돈다 — 다른 레포의 문서를 리뷰하는 동안에는 지금 작업 폴더 레포의 원장이 그때 정리되지 않는다. 리더는 지금 작업 폴더 레포의 뿌리를 쓴다.
 - **한계 — 리뷰 상태 파일을 같은 사용자 권한의 담당자가 고치는 것** — 머지 앞 리뷰의 상태 파일은 리더 기계 상태와 같은 폴더 나무(지휘 자원)에 있고, 구현 담당자에게 건네는 처리 파일 경로(그 에픽의 보고 폴더)의 옆 폴더다. 같은 컴퓨터 · 같은 사용자 권한으로 도는 담당자가 건네받지 않은 그 파일을 고치는 것은 막지 못한다. 꾸민 답 · 남김 · 지워진 지적을 머지 앞 화면에서 드러내는 확인은 없다 — 사용자 답과 남긴 지적은 PR 본문 `## qg 리뷰` 절에 실린다.
 
@@ -483,9 +498,9 @@ state_branch: 켬
 - **quality-gates** (같은 마켓플레이스, optional) — 리더가 자리 둘(머지 앞 · 이름으로 청한 리뷰)에서 담당자를 시켜 `/quality-gates:quality-pipeline range <시작>..<끝> --suite-lock '<잠금 경로>'` 를 부른다. `--suite-lock` 은 그 로드맵의 공유 스위트 잠금 자리(`ledger suite-lock --roadmap <로드맵>` 의 첫 줄)이고, qg 의 차등 테스트가 테스트 명령마다 그 잠금을 쥐어 스위트 대조 · 하위 agent 의 전체 스위트와 겹치지 않는다. qg 가 겹쳐 돌았다고 낸 줄은 그대로 보인다. 옛 qg 가 `--suite-lock` 을 모르면 담당자가 멈춘 줄이 이름으로 든 인자와 그 값을 빼고 다시 부른다(많아야 한 번) — 「잠금 없이 돌았다」 를 알린다. 리더는 리뷰 결과를 보인 뒤 묻는다. 설치돼 있지 않으면 그 자리마다 「품질 게이트 없이 간다 — quality-gates 가 설치돼 있지 않다」를 알리고 진행한다. 두 플러그인을 함께 올린다 — 새 qg 와 옛 리더면 리더 qg 리뷰가 셀 수 없음으로 끝난다. qg 의 문서 경로 설정이 `docs/` 를 거르는 레포에서는 이름으로 청한 리뷰가 「리뷰할 diff 없음」 건너뜀으로 끝날 수 있다.
 - **project-init** (같은 마켓플레이스, optional) — 리더 상태 브랜치를 만들기 전에 그 플러그인이 두는 브랜치 규칙 문서(`docs/git-workflow/branch-strategy.md`)의 이름 정규식을 읽는다. 문서가 없으면 그대로 만든다.
 - **gh CLI** (외부, 필수) — 리더가 PR 캐시를 채우고(`ledger pr-refresh`) 머지됨을 판정할 때 쓴다. 호출마다 `origin` 에서 도출한 `<호스트>/<owner>/<repo>` 를 명시한다(`-R`, `-R` 을 받지 않는 레포 조회는 인자로). 스크립트와 문서의 bash 펜스가 gh 를 찾고 부르는 자리는 `scripts/gh_repo.py` 하나다(지휘 절차서가 글로 적은 PR 열기는 gh 를 직접 부르고, 레포는 그 모듈의 `slug` 로 준다). 없으면 gh 를 쓰는 진입(리더 · 분해 뒤 로드맵 흐름)에서 멈추고 설치 방법을 보인다. 나누지 않은 일의 게이트는 멈추지 않는다 — 리더 대신 brainstorming · 계획 작성으로 이어 가고 그 이유를 보인다. 인증이 안 됐으면 첫 gh 호출에서 `gh auth login --hostname <호스트>` 를 보이고 멈춘다. 지원하는 레포는 `origin` 이 GitHub(gh 가 다루는 호스트)인 레포다 — `origin` 을 읽지 못하거나 gh 가 그 레포를 다루지 못하면 이유를 보이고 멈춘다. 상태줄과 `/spec-distill:roadmap-status` 는 gh 를 부르지 않고 PR 캐시만 읽는다. 나눈 일은 로드맵 잡기가 끝맺음에서 커밋 뒤 브랜치를 push 하고 gh 로 PR 을 열고, 사용자가 고르면 PR 주소의 레포가 `origin` 인지 대조하고 CI 검사가 끝난 뒤 PR 을 열 때 push 한 끝 커밋에 묶어 머지한 다음, PR 이 실제로 머지됐는지 확인하고 `origin` 을 받는다 — 리더가 로드맵을 기본 브랜치에서 읽기 때문이다. 나누지 않은 일도 에픽 하나짜리 로드맵의 PR 을 같은 펜스로 열고 머지한다 — 머지까지 밝힌 선택지를 골랐고 PR 이 의도 폴더와 로드맵 폴더의 파일만 바꾸면 묻지 않고 머지한다. 나눈 일은 gh 가 없거나 실패하면 그 걸음만 건너뛰고 직접 머지하라고 알린다. 나누지 않은 일은 gh 가 실패하면 사유와 다음에 칠 줄을 보이고 멈춘다.
-- **herdr-core** (외부, 권장) — 있으면 리더가 계획 · 구현 담당자를 `hc` 로 따로 띄운 세션으로 돌린다. 없으면 계획 · 구현 담당자는 하위 agent 로 돈다 — 설치를 요구하지 않고 알린다. 명령 문법은 판마다 바뀌므로 매번 `hc --skill` 에서 읽는다.
+- **herdr-core** (외부, 권장) — 있으면 리더가 계획 · 구현 담당자를 `hc` 로 따로 띄운 세션으로 돌린다. 없으면 계획 · 구현 담당자는 하위 agent 로 돈다 — 설치를 요구하지 않고 알린다. 문서 리뷰의 codex 도 `hc` 로 창을 띄운다. 없으면 사유 `hc_missing` 을 알리고 codex 없이 나머지 리뷰를 잇는다 — [herdr-core](https://github.com/herdrdev/herdr-core)를 설치해 `hc` 가 PATH 에 있게 한 뒤 리뷰를 다시 부른다. 명령 문법은 판마다 바뀌므로 매번 `hc --skill` 에서 읽는다.
 - **herdr 앱** (`herdr-app`, 외부, Lookout 에 필요) — Lookout 화면은 herdr 앱 안에서 뜬다. 없으면 `/spec-distill:lookout-open` 이 진입에서 멈추고 herdr 앱이 필요하다고 보인다 — 다른 진입은 이 앱 없이 돈다.
-- **codex CLI** (외부, optional) — 있으면 문서 리뷰 엔진 라운드(design doc · context brief)에 병렬 독립 co-reviewer로 참여(model diversity). 없거나 auth 미설정이면 Claude-only로 graceful degrade + loud advisory(crash 없음). kill switch `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1`.
+- **codex CLI** (외부, optional) — 있으면 문서 리뷰 엔진 라운드(design doc · context brief)에 병렬 독립 co-reviewer로 참여(model diversity). herdr-core 도 있어야 돈다. 없거나 auth 미설정이면 Claude-only로 graceful degrade + loud advisory(crash 없음). kill switch `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1`.
 
 ## License
 

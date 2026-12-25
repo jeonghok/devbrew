@@ -1797,7 +1797,7 @@ PY
 # ── codex 산출물의 시점 판별 (prepare-recritic) ────────────────────────────
 # 산출물 경로는 문서의 순수 함수라 같은 문서의 라운드마다 같은 파일이고, 직전 라운드의 산출물과 이번
 # 라운드의 것은 내용으로 못 가른다. `prepare-recritic` 은 `begin-round` 가 기록한 라운드
-# 시작보다 먼저 쓰인 codex 파일을 부재로 읽는다. 그래서 픽스처는 러너가 4단계에서 쓰듯
+# 시작보다 먼저 쓰인 codex 파일을 부재로 읽는다. 그래서 픽스처는 4단계에서 쓰이듯
 # 라운드 시작 «뒤» 에 상태 디렉토리로 복사해 넘긴다 — 커밋된 픽스처의 mtime 은 체크아웃
 # 시각이라 언제나 라운드보다 앞선다.
 codex_now() {   # codex_now <state-dir> <fixture> → 방금 쓴 사본 경로 (없는 경로는 그대로)
@@ -1830,6 +1830,16 @@ case_codex_after_round_start_read() {   # 위 부재 단언의 양의 짝
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
   assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"], len(d["items"])')" "(False, None, 10)" \
     "시점 판별(양의 짝): 라운드 시작 뒤에 쓰인 codex 파일은 이번 라운드의 판정으로 읽힌다 (critic+codex 10건)"
+  rm -rf "$d"
+}
+case_codex_list_of_wrong_shape_is_absent() {
+  local d body want; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
+  for body in '' 'findings: {}' 'findings:' 'findings: 5' 'finding: [{summary: x}]' 'findings: []'; do
+    printf 'meta: {codex_failed: false}\n%s\n' "$body" > "$d/codex.yaml"
+    py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
+    want="(True, 'findings_not_a_list')"; [ "$body" != 'findings: []' ] || want="(False, None)"
+    assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"]')" "$want" "codex 목록의 꼴: 「${body}」"
+  done
   rm -rf "$d"
 }
 case_codex_round_start_unrecorded_absent() {
@@ -2710,7 +2720,7 @@ case_E5_revert_caught_up_by_its_round_snapshot() {
 }
 # ── critic 시점 판별 불가의 이름 ─────────────────────────────────────────────
 # 표식이 없거나 정수가 아니면 critic 을 죽이지 않지만, 시점을 판별하지 못했다는 사실에 codex 경로와 독립으로
-# 이름을 남긴다 — codex 파일을 넘기지 않는 라운드(kill switch · residue_unclearable)에서도. 공시이지 차단이 아니다.
+# 이름을 남긴다 — codex 파일을 넘기지 않는 라운드(kill switch · out_not_cleared)에서도. 공시이지 차단이 아니다.
 case_critic_freshness_unknown_disclosed() {
   local d rc mode want
   for mode in unrecorded garble; do

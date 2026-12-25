@@ -128,6 +128,7 @@ def codex_args(run: Run, denied: list, profile: str) -> list:
     trusted = dict.fromkeys([run.copy, os.path.realpath(run.copy)])
     config = [
         "check_for_update_on_startup=false",
+        "notice.hide_rate_limit_model_nudge=true",   # 한도에 가까우면 뜨는 모델 바꾸기 선택 화면. 거기에 `hc send` 로 말을 걸면 골라질 수 있다
         "projects={%s}" % ",".join('%s={trust_level="trusted"}' % _toml(p) for p in trusted),
         "project_doc_max_bytes=0",
         'permissions.%s.extends="%s"' % (run.permission, ":read-only" if run.read_only else ":workspace"),
@@ -217,7 +218,7 @@ def codex_profile(repo: Path, codex_home: Path) -> str:
         if why or code != 1:
             say("codex_profile 을 읽지 못해 -p 없이 돈다 — " + (" · ".join(why) or "종료 코드 %d" % code))
         return ""
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):   # 정규식과 경로에 넣지 않는다(runner_common.sh 와 같다)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):   # 정규식과 경로에 넣지 않는다
         return name
     try:
         old = (codex_home / "config.toml").read_text(encoding="utf-8", errors="replace")
@@ -240,25 +241,52 @@ def git_variables() -> list:
     return os.fsdecode(done[1]).split()
 
 
-def project_roots(project: Path) -> list:
-    """비밀 파일을 찾을 폴더 — 세션이 도는 작업 폴더와 본 checkout."""
+def _without_git_variables() -> dict:
+    names = git_variables()
+    return {k: v for k, v in os.environ.items() if k not in names}
+
+
+def project_roots(project: Path, env: dict = None) -> list:
+    """비밀 파일을 찾을 폴더 — `project` 의 작업 폴더와 본 checkout. `env` 를 주지 않으면 지금 환경의 git 변수를 따른다."""
     found = []
     for ask, head in ((["rev-parse", "--show-toplevel"], ""), (["worktree", "list", "--porcelain"], "worktree ")):
-        done = _run(["git", "-C", str(project)] + ask, str(project), dict(os.environ))
+        done = _run(["git", "-C", str(project)] + ask, str(project), env or dict(os.environ))
         first = os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else ""
         if not first.startswith(head) or not os.path.isdir(first[len(head):]):
             raise Stop("roots_unknown", "%r — git: %s" % (str(project), _how(done)))
         found.append(Path(first[len(head):]))
     # GIT_DIR 만 켜져 있으면 git 은 지금 폴더를 맨 위라고 한다. 폴더로만 찾은 맨 위도 본다 — 폴더로는 레포가 아닐 수도 있다
-    names = git_variables()
-    done = _run(["git", "-C", str(project), "rev-parse", "--show-toplevel"], str(project), {k: v for k, v in os.environ.items() if k not in names})
+    done = _run(["git", "-C", str(project), "rev-parse", "--show-toplevel"], str(project), _without_git_variables())
     if done and done[0] == 0:
         found.append(Path(os.fsdecode(done[1]).split("\n")[0]))
     return list(dict.fromkeys(found))
 
 
-def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir: Path) -> list:
-    """codex 가 읽지 못할 경로(§4 「읽기」). 있는 것만 넣고, 링크면 가리키는 실제 경로도 넣는다."""
+def session_roots(folder: Path, home: Path) -> tuple:
+    """`start` 를 다른 폴더에서 부른 세션이 원래 일하던 폴더 쪽에서, 비밀 파일을 찾을 (안까지 볼 폴더들, 바로 안만 볼 폴더들)."""
+    env = _without_git_variables()   # 남은 GIT_DIR 은 `start` 를 부른 레포를 가리킬 수 있다. 그러면 git 은 이 폴더를 그 레포로 안다
+    try:
+        return project_roots(folder, env), []
+    except Stop:   # 레포가 아니라고 git 이 말했을 때만 넘어간다. 다른 실패에서 넘어가면 본 checkout 의 비밀 파일이 열린다
+        done = _run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], str(folder), {**env, "LC_ALL": "C"})
+        # 괄호까지 본다 — 깨진 worktree 도 「not a git repository: <경로>」 라고 한다
+        if not done or done[0] == 0 or b"not a git repository (or any " not in done[2]:
+            raise
+        # 레포 안인데도 같은 말을 할 때가 있다. 홈에 `.git` 이 있을 때도 같으므로 아래의 홈 규칙보다 먼저 본다
+        here = Path(os.path.realpath(str(folder)))
+        for place in (here, *here.parents):
+            if os.path.lexists(str(place / ".git")):
+                raise Stop("roots_unknown", "git 은 %r 가 레포 안이 아니라고 하는데 %r 가 있다. 그 `.git` 이 깨졌거나 읽을 수 없거나, "
+                           "GIT_CEILING_DIRECTORIES 가 찾기를 막았을 수 있다" % (str(folder), str(place / ".git")))
+    if any(os.path.samefile(str(folder), str(place)) for place in (home, *home.parents)):
+        say("세션의 폴더 %r 는 홈을 품고 있어 .env 를 그 바로 안과 홈 바로 안에서만 막았다. 더 깊은 곳은 찾지 않아 codex 가 읽을 수 있다" % str(folder))
+        return [], list(dict.fromkeys([folder, home]))
+    return [folder], []
+
+
+def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir: Path, shallow=()) -> list:
+    """codex 가 읽지 못할 경로(§4 「읽기」). 있는 것만 넣고, 링크면 가리키는 실제 경로도 넣는다.
+    `shallow` 는 하위 폴더까지 훑지 않고 바로 안의 비밀 파일만 볼 폴더들이다."""
     inside = os.path.realpath(str(copy))
     found = {}
     # 레포 · 복사본 · 실행 폴더와 그 위의 폴더들. 이름이 아니라 파일 번호로 견준다 — 대소문자만 다른 경로도 같은 폴더다
@@ -305,7 +333,7 @@ def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir:
                         todo.append(path)
     add(os.path.join(str(codex_home), "auth.json"))
     ours_real, told = tuple(os.path.realpath(str(root)) + "/" for root in roots), set()
-    for root in roots:
+    for root in [*roots, *shallow]:
         for base, dirs, names in os.walk(str(root), onerror=shut):
             for path in (os.path.join(base, name) for name in dirs + names if name.lower() == ".env" or name.lower().startswith(".env.")):
                 if ours_behind(path):
@@ -316,7 +344,7 @@ def secret_paths(roots: list, copy: Path, home: Path, codex_home: Path, run_dir:
                     told.add(to)
                     say("%r 이 레포 밖의 폴더를 가리켜 codex 가 그 폴더를 읽지 못한다. 거기 있는 도구도 쓰지 못한다: %r" % (path, to))
             # `.git` 안도 본다. git 은 `.` 으로 시작하는 브랜치 이름을 받지 않아 브랜치의 파일은 걸리지 않는다. 다른 git 자료가 걸리면 `hides_git_data` 가 멈춘다
-            dirs[:] = [d for d in dirs if not (d == Path(inside).name and os.path.realpath(os.path.join(base, d)) == inside)]
+            dirs[:] = [d for d in dirs if root not in shallow and not (d == Path(inside).name and os.path.realpath(os.path.join(base, d)) == inside)]
     return list(found)
 
 
@@ -790,9 +818,9 @@ def _not_of_this_repo(run: Run) -> str:
     return "" if run.copy.rpartition("/.claude/worktrees/")[0] == here else "복사본은 이 레포 밖에 있다고 적혀 있고, 만든 레포에서 불러야 지워진다"
 
 
-def _close_all(run_dir: Path, now: bool) -> bool:
+def _close_all(run_dir: Path, now: bool, session: str = "") -> bool:
     """이 폴더의 열린 실행을 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓 — 다시 부르면 이어서 닫는다.
-    하나가 깨졌거나 닫히지 않아도 나머지는 닫고, 더 기다릴 것이 없을 때 첫 문제를 올린다.
+    하나가 깨졌거나 닫히지 않아도 나머지는 닫고, 더 기다릴 것이 없을 때 첫 문제를 올린다. `session` 을 주면 그 세션이 띄운 것만 닫는다.
     표준 출력에는 확인한 창 이름과 우리 글만 싣는다 — 세션 폴더를 지우는 두 스크립트가 그대로 옮긴다."""
     limit, problem, running, failed, stopped = time.monotonic() + WAIT_LIMIT, None, [], [], False
     try:
@@ -800,7 +828,9 @@ def _close_all(run_dir: Path, now: bool) -> bool:
             run = None
             try:
                 run = _load_run(path)
-                if close_run(run, now, limit) == "pending":
+                if session not in ("", run.session_id):
+                    say("다른 세션이 띄운 창이라 닫지 않았다: " + run.window)
+                elif close_run(run, now, limit) == "pending":
                     running.append(run.window)
             except (Stop, OSError) as exc:
                 if run:
@@ -826,11 +856,13 @@ def _close_all(run_dir: Path, now: bool) -> bool:
     return True
 
 
-def _give_up(run_dir: Path) -> None:
+def _give_up(run_dir: Path, session: str = "") -> None:
     """열린 실행마다 답을 더 받지 않는다고 적는다. 닫기 전에 모두 적는다 — 닫지 못하거나 닫다가 죽어도 `wait` 가 그 답을 이번 것으로 내지 않는다."""
     for path in _open_states(run_dir):
         try:
             run = _load_run(path)
+            if session not in ("", run.session_id):
+                continue
             run.replaced = True
             try:
                 _save(run)
@@ -970,7 +1002,11 @@ def _launch(args, run_dir: Path) -> Run:
         raise Stop("bad_session", "세션 id 의 앞 8자는 영문 · 숫자 · - · _ 여야 한다")
     home = Path(os.path.expanduser("~"))
     codex_home = _codex_home()
-    roots = project_roots(project)
+    roots, shallow = project_roots(project), []   # 첫째가 복사본을 두는 곳이다
+    if args.session_dir:
+        more, shallow = session_roots(Path(args.session_dir), home)
+        roots = list(dict.fromkeys(roots + more))
+        shallow = [place for place in shallow if place not in roots]
     run_id = secrets.token_hex(4)
     run = Run(run_id=run_id, window="codex-review-" + run_id, permission=permission_name(),
               copy="%s/.claude/worktrees/qg-codex-%s-%s" % (os.path.realpath(str(roots[0])), session, run_id),
@@ -990,7 +1026,7 @@ def _launch(args, run_dir: Path) -> Run:
         # 띄우기 전 확인도 띄울 때와 같은 환경 변수로 한다. HOME 은 hc 가 스스로 넣어 주므로 띄우는 줄에는 싣지 않는다
         given = {"PATH": os.environ.get("PATH", os.defpath), "TMPDIR": run.tmp, "CODEX_HOME": str(codex_home)}
         env = {**given, "HOME": str(home)}
-        denied = secret_paths(roots, Path(run.copy), home, codex_home, run_dir)
+        denied = secret_paths(roots, Path(run.copy), home, codex_home, run_dir, shallow)
         words = codex_args(run, denied, codex_profile(project, codex_home))
         words += mcp_off_args(codex, words, env)
         preflight(codex, run, words, denied, env)
@@ -1061,6 +1097,7 @@ class Turn:
     state: str   # running · complete · aborted
     answer: str = ""
     error: str = ""   # 오류의 종류. 오류 없이 끝났으면 빈 글
+    message: str = ""   # 오류와 함께 온 글. 사람에게 보이기만 한다
 
 
 def _error_name(error: dict) -> str:
@@ -1069,6 +1106,15 @@ def _error_name(error: dict) -> str:
     if isinstance(info, dict) and len(info) == 1:
         info = next(iter(info))
     return info if isinstance(info, str) and re.fullmatch(r"[A-Za-z0-9_]+", info) else "turn_error"
+
+
+def _error_message(error: dict) -> str:
+    """codex 가 오류에 붙인 글(한도가 언제 풀리는지 등). 바깥에서 온 글이라 한 줄로 만들고, 토큰처럼 생긴 것을 가리고, 짧게 자른다."""
+    text = error.get("message")
+    if not isinstance(text, str):
+        return ""
+    line = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    return re.sub(r"(?<![A-Za-z0-9])(?:sk-|eyJ)[\w.*-]+", "<REDACTED>", line)[:300]
 
 
 def read_turns(record: Path) -> list:
@@ -1100,7 +1146,7 @@ def read_turns(record: Path) -> list:
                         raise TypeError("task_complete")
                     ended = turn(event)
                     ended.state, ended.answer = "complete", answer or ""
-                    ended.error = "" if error is None else _error_name(error)
+                    ended.error, ended.message = ("", "") if error is None else (_error_name(error), _error_message(error))
                 elif event["type"] == "turn_aborted" and turn(event).state == "running":
                     turn(event).state = "aborted"
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
@@ -1183,21 +1229,22 @@ def _turn_running(run: Run, hc: str, limit: float) -> bool:
 
 
 def _look(run: Run, record, alive: bool) -> tuple:
-    """지금의 판정. 기록을 읽지 못해도 앞서 쌓은 답이 있으면 성공이다."""
+    """지금의 판정과 실패한 사유, codex 가 그 오류에 붙인 글. 기록을 읽지 못해도 앞서 쌓은 답이 있으면 성공이다."""
     try:
         turns = _read(run, record)
     except Stop as exc:
         if not (run.answers and os.path.isfile(run.raw)):
             raise
         say("기록을 다시 읽지 못해 앞서 쌓은 답까지만 쓴다 — " + exc.detail)
-        return "done", ""
+        return "done", "", ""
     _keep(run, turns)
     answers = _answered(turns)
-    verdict = judge(turns, run.started_at, alive, time.time())
-    if verdict[0] == "done" and turns[-1] is not answers[-1]:
+    verdict, reason = judge(turns, run.started_at, alive, time.time())
+    if verdict == "done" and turns[-1] is not answers[-1]:
         why = {"complete": "empty_answer", "aborted": "끊김", "running": "끝나지 않음"}
-        say("마지막 답 뒤의 턴에는 답이 없다 — " + " · ".join(t.error or why[t.state] for t in turns[turns.index(answers[-1]) + 1:]))
-    return verdict
+        say("마지막 답 뒤의 턴에는 답이 없다 — " + " · ".join(
+            (t.error or why[t.state]) + (" · codex 가 낸 오류 %r" % t.message if t.message else "") for t in turns[turns.index(answers[-1]) + 1:]))
+    return verdict, reason, turns[-1].message if turns else ""
 
 
 def _clear_failure(run: Run, run_dir: Path) -> None:
@@ -1232,6 +1279,14 @@ def _still_ours(run: Run) -> None:
         raise Stop("no_run", "기다리는 사이에 닫은 실행이다: " + run.window)
 
 
+def _launched_with(run: Run, prompt: str) -> bool:
+    """이 첫 글이 쓰인 뒤에 그것으로 띄운 실행인가. 라운드마다 첫 글을 새로 쓰므로, 쓰기만 하고 `start` 에 닿지 못했으면 거짓이다."""
+    try:
+        return run.prompt == os.path.abspath(prompt) and os.stat(prompt).st_mtime <= run.started_at
+    except OSError:
+        return False
+
+
 def wait(args) -> int:
     run_dir, run = Path(os.path.realpath(args.run_dir)), None
     try:
@@ -1244,6 +1299,8 @@ def wait(args) -> int:
         if not (record or _own_tmp(last)) or not _out_allowed(Path(last.out), run_dir) or os.path.islink(last.out):
             raise Stop("not_started", "`start` 가 띄운 실행이 아니다: %r" % str(_state_path(last)))
         _still_ours(last)
+        if args.prompt and not _launched_with(last, args.prompt):
+            raise Stop("not_started", "마지막 실행 %s 은 지금의 %r 로 띄운 것이 아니다" % (last.window, args.prompt))
         if not os.access(_state_path(last), os.W_OK):   # 앞 실행이라는 표시도 적지 못했을 수 있다
             raise Stop("state_unwritable", "앞 실행의 답인지 알 수 없다: %r" % str(_state_path(last)))
         run = last
@@ -1256,9 +1313,9 @@ def wait(args) -> int:
             run = None   # 여기서 멈추면 목록에 손대지 않는다 — 그 사이 `start` 가 불렸으면 새 라운드의 것이다
             _still_ours(last)
             run = last
-            verdict, reason = _look(run, record, state not in ("finished", "gone"))
+            verdict, reason, told = _look(run, record, state not in ("finished", "gone"))
             if verdict == "failed":
-                raise Stop(reason, "창 %s · 기록 %r" % (run.window, run.record))
+                raise Stop(reason, "창 %s · 기록 %r" % (run.window, run.record) + (" · codex 가 낸 오류 %r" % told if told else ""))
             if verdict == "done":
                 run = None
                 _clear_failure(last, run_dir)
@@ -1309,9 +1366,11 @@ def close(args) -> int:
                 raise Stop("still_open", "닫지 않은 실행이 있다: %r" % str(run_dir))
             print("codex-review: CLOSED")
             return 0
+        if args.session == "":   # 셸 변수가 비었다. 모두 닫으라는 뜻으로 읽지 않는다
+            raise Stop("bad_session", "--session 이 비어 있다")
         if args.now:   # 답을 받을 곳이 없다는 뜻이다
-            _give_up(run_dir)
-        if _close_all(run_dir, args.now):
+            _give_up(run_dir, args.session or "")
+        if _close_all(run_dir, args.now, args.session or ""):
             print("codex-review: CLOSED")
             return 0
     except Exception as exc:
@@ -1362,15 +1421,18 @@ def main(argv=None) -> int:
         begin.add_argument(name, required=True)
     begin.add_argument("--link", action="append", default=[])
     begin.add_argument("--skip")
+    begin.add_argument("--session-dir")   # 세션이 일하는 폴더. 거기와 그 본 checkout 의 비밀 파일도 막는다
     begin.set_defaults(call=start)
     waiting = commands.add_parser("wait", allow_abbrev=False)
     waiting.add_argument("--run-dir", required=True)
+    waiting.add_argument("--prompt")   # 이 첫 글로 띄운 실행의 답만 받는다
     waiting.set_defaults(call=wait)
     closing = commands.add_parser("close", allow_abbrev=False)
     closing.add_argument("--run-dir", required=True)
     how = closing.add_mutually_exclusive_group()
     how.add_argument("--now", action="store_true")
     how.add_argument("--check", action="store_true")   # 닫지 않고, 모두 이미 닫혔는지만 본다
+    closing.add_argument("--session")   # 이 세션이 띄운 실행만 닫는다. 없으면 모두 닫는다
     closing.set_defaults(call=close)
     args = parser.parse_args(argv)
     return args.call(args)

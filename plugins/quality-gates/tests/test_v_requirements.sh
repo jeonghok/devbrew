@@ -61,8 +61,8 @@ case_v6_codex_output_cleared_and_degrade_disclosed() {
   assert_not_grep "$(cat "$rd/findings.yaml" 2>/dev/null)" 'codex_failed: false' "V6 — 앞 실행의 성공 표시가 남지 않는다"
   assert_grep "$(cat "$rd/findings.yaml" 2>/dev/null)" 'codex_failed: true' "V6 — 띄우지 못하면 실패로 적힌다"
   assert_grep "$(flat '#### codex 결과 판정')" \
-    '그 키가 없거나 읽을 수 없으면 실패다 — `findings: \[\]` 만 보고 clean 으로 읽지 않는다' \
-    "V6 — codex_failed 키 부재는 실패"
+    '그 키가 없거나 읽을 수 없거나, `findings` 가 목록이 아니면 실패다 — `findings: \[\]` 만 보고 clean 으로 읽지 않는다' \
+    "V6 — codex_failed 키가 없거나 findings 가 목록이 아니면 실패"
 }
 
 case_v7_scope_count_is_independent() {
