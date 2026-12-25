@@ -129,7 +129,7 @@ class Base(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
 
-    def run_check(self, brief_text, audit_text, table_text):
+    def run_check(self, brief_text, audit_text, table_text, *extra):
         b, a = self.dir / "brief.md", self.dir / "brief.audit.md"
         b.write_text(brief_text, encoding="utf-8")
         a.write_text(audit_text, encoding="utf-8")
@@ -138,12 +138,31 @@ class Base(unittest.TestCase):
             t = self.dir / "state.md"
             t.write_text(table_text, encoding="utf-8")
             cmd += ["--plan-table", str(t)]
+        cmd += extra
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=env)
         return p.returncode, p.stdout
 
 
 class Check(Base):
+    TEAM_HEAD = HEAD + " 지시 원문 범위 |"
+
+    def team_table(self, *rows):
+        return "# state\n\n## 분해안\n\n%s\n%s---|\n%s\n" % (self.TEAM_HEAD, SEP, "\n".join(rows))
+
+    def test_team_table_is_counted(self):
+        text = self.team_table(P1 + " 없음 |", E1 + " 2–4 |", E2 + " 5–5 |")
+        rc, out = self.run_check(brief(), AUDIT, text, "--layout", "team")
+        self.assertEqual((rc, out.splitlines()[1]), (0, "roadmap-table: OK 미배정 0 · 고아 0 · 모르는 번호 0"), out)
+
+    def test_team_table_without_the_flag_is_unknown(self):   # 지금 그대로
+        rc, out = self.run_check(brief(), AUDIT, self.team_table(P1 + " 없음 |", E1 + " 2–4 |", E2 + " 5–5 |"))
+        self.assertEqual(rc, 1)
+        self.assertIn("roadmap-table: UNKNOWN", out)
+
+    def test_out_needs_the_team_layout(self):
+        self.assertEqual(self.run_check(brief(), AUDIT, TABLE_ALL, "--out", str(self.dir))[0], 2)
+
     def test_risk_ok_and_table_ok(self):
         rc, out = self.run_check(brief(), AUDIT, TABLE_ALL)
         self.assertEqual(rc, 0, out)

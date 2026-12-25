@@ -622,6 +622,47 @@ assert_eq "$(grep '^| P1 ' "$T/x1.md" | awk -F' [|] ' '{print NF, $NF}')" "12 �
 assert_eq "$(tupdate "$T/x1.md")" "0" "AC6: 뽑은 표를 그대로 받는다"
 assert_contains "$(cat "$T/out.txt")" "바뀐 에픽이 없다" "뽑은 표 그대로면 쓰지 않는다"
 
+# ── check --layout team --out: 과제마다 그 범위의 원문 · 맡지 않은 줄 (AC1 · AC2) ──────────
+tcheck() {  # tcheck <표> [팀 이름] — 셈 줄 뒤에 원문을 내는 check, rc 를 echo 한다
+  (cd "$W" && python3 "$RW" check --layout team --out "${RD}${2:-t1}" --brief docs/iv/t-brief-interview.md \
+     --audit docs/iv/t-brief-interview.audit.md --plan-table "$1") > "$T/out.txt" 2>&1; echo $?
+}
+after_line() { awk -v head="$1" 'on {print} index($0, head) {on = 1}' "$T/out.txt"; }   # after_line <글> — 화면에서 그 글이 든 줄 뒤의 줄들
+ck_before="$(snap "$W")"
+ck_total="$(($(wc -l < "$O")))"
+cell "$T/x1.md" "$T/ck0.md" E1 "지시 원문 범위" "2–4"
+cell "$T/ck0.md" "$T/ck-all.md" E2 "지시 원문 범위" "5–8 · 9–${ck_total}"
+cell "$T/ck-all.md" "$T/ck-less.md" E1 "지시 원문 범위" "2–3"
+assert_eq "$(tcheck "$T/ck-all.md")" "0" "check --out: 모두 맡은 표 rc 0"
+assert_eq "$(sed -n 1,2p "$T/out.txt")" "$(printf 'brief-risk: OK\nroadmap-table: OK 미배정 0 · 고아 0 · 모르는 번호 0')" "check --out: 앞 두 줄은 위험 줄과 셈 줄이다"
+assert_eq "$(after_line "E1 지시 원문 2–4행" | sed -n 1,3p)" "$(sed -n 2,4p "$O")" "check --out: E1 의 범위 줄 바로 뒤가 원자료 사본의 그 줄이다"
+assert_eq "$(after_line "E2 지시 원문 5–8 · 9–${ck_total}행")" "$(sed -n "5,${ck_total}p" "$O")" "check --out: E2 의 두 범위의 줄을 차례로 낸다"
+assert_not_contains "$(cat "$T/out.txt")" "맡지 않은 줄" "check --out: 남은 것이 출처 줄(1행)뿐이면 맡지 않은 줄 머리가 없다"
+assert_eq "$(tcheck "$T/ck-less.md")" "0" "check --out: 한 줄 줄인 표도 종료 코드는 그대로 0"
+assert_eq "$(after_line "맡지 않은 줄 4–4행")" "$(sed -n 4p "$O")" "check --out: 줄인 한 줄의 글이 맡지 않은 줄 머리 아래에 있다"
+assert_eq "$(tcheck "$T/x1.md")" "0" "check --out: 여러 구간에 남은 줄이 있는 표 rc 0"
+assert_eq "$(after_line "맡지 않은 줄 ")" "$(sed -e 2,4d -e 9,12d "$O" | grep -v '^<!-- 출처: ' | grep -v '^[[:space:]]*$')" "check --out: 맡지 않은 줄은 출처 줄 · 빈 줄을 뺀 나머지 전부다"
+[ "$(sed -e 2,4d -e 9,12d "$O" | grep -c '^<!-- 출처: ')" -gt 1 ] && [ "$(sed -e 2,4d -e 9,12d "$O" | grep -c '^[[:space:]]*$')" -gt 0 ] && ok "픽스처: 범위 밖에 출처 줄 여럿과 빈 줄이 있다" || no "픽스처: 범위 밖에 출처 줄이나 빈 줄이 없다"
+cell "$T/ck-less.md" "$T/ck-un.md" E1 "배정 번호" "D2 · «ext-a» · S1"
+assert_eq "$(tcheck "$T/ck-un.md")" "1" "check --out: 미배정이 있으면 rc 1"
+assert_contains "$(cat "$T/out.txt")" "roadmap-table: FAIL 미배정 1" "check --out: 미배정 셈 줄"
+assert_eq "$(after_line "맡지 않은 줄 4–4행")" "$(sed -n 4p "$O")" "check --out: 셈이 FAIL 이어도 원문과 맡지 않은 줄을 낸다"
+ck_unknown() {  # ck_unknown <라벨> — 화면이 위험 줄과 UNKNOWN 한 줄뿐이다
+  assert_eq "$(sed 's/^\(roadmap-table: UNKNOWN\) ..*/\1/' "$T/out.txt")" "$(printf 'brief-risk: OK\nroadmap-table: UNKNOWN')" "$1"
+}
+cell "$T/x1.md" "$T/ck-far.md" E2 "지시 원문 범위" "9–$((ck_total + 1))"
+assert_eq "$(tcheck "$T/ck-far.md")" "1" "check --out: 범위가 사본 밖이면 rc 1"
+ck_unknown "check --out: 범위가 사본 밖이면 UNKNOWN 한 줄뿐이다"
+assert_contains "$(cat "$T/out.txt")" "E2: 지시 원문 범위 9–$((ck_total + 1))" "check --out: 사본 밖인 행과 범위를 짚는다"
+assert_eq "$(tcheck "$T/x1.md" t-none)" "1" "check --out: 원자료 사본이 없으면 rc 1"
+ck_unknown "check --out: 원자료 사본이 없으면 UNKNOWN 한 줄뿐이다"
+assert_contains "$(cat "$T/out.txt")" "${RD}t-none/intent/original.md" "check --out: 읽지 못한 사본의 경로를 짚는다"
+[ "$(snap "$W")" = "$ck_before" ] && ok "check --out 은 아무것도 쓰지 않는다" || no "check --out 이 나무를 바꿨다"
+mkdir -p "$W/${RD}t-broken/intent" && printf '출처 줄이 없는 글\n' > "$W/${RD}t-broken/intent/original.md"
+assert_eq "$(tcheck "$T/x1.md" t-broken)" "1" "check --out: 구간으로 읽히지 않는 사본 rc 1"
+ck_unknown "check --out: 구간으로 읽히지 않는 사본이면 UNKNOWN 한 줄뿐이다"
+rm -r "$W/${RD}t-broken"
+
 # 번호만 옮긴다(E1 의 D2 를 E2 로) — 목표 · 범위는 그대로
 cell "$T/x1.md" "$T/m0.md" E1 "배정 번호" "C1 · «ext-a» · S1"
 cell "$T/m0.md" "$T/moved.md" E2 "배정 번호" "D2 · ST1 · K1 · RC1 · S3 · S4"

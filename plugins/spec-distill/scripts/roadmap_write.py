@@ -599,11 +599,11 @@ def cmd_migrate(a) -> int:
     return 0
 
 
-def check_counts(brief: str, audit: str, table_text: str) -> dict:
+def check_counts(brief: str, audit: str, table_text: str, layout=None) -> dict:
     """분해안 표의 미배정 · 고아 · 모르는 번호(정렬된 목록). 셈은 roadmap_status 와 같다. 셀 수 없으면 FormatError ·
     TableError."""
     non_s, s_ids, _k = brief_universe(brief, audit)
-    union = {i for row in R.parse_table(table_text) for i in row.ids}
+    union = {i for row in R.parse_table(table_text, layout) for i in row.ids}
     return {"unassigned": sorted(non_s - union, key=id_sort_key),
             "orphans": sorted(s_ids - union, key=id_sort_key),
             "unknown_ids": sorted(union - non_s - s_ids, key=id_sort_key)}
@@ -612,7 +612,12 @@ def check_counts(brief: str, audit: str, table_text: str) -> dict:
 def cmd_check(a) -> int:
     """파일을 쓰지 않는다 — brief 위험 줄 번호와(`--plan-table` 이 있으면) 표의 번호 셈만 줄로 낸다.
     결과물 · audit · 상태 파일 쪽 결함(못 읽음 · 번호를 셀 수 없음)은 표를 고쳐도 낫지 않으므로 첫 줄
-    `brief-risk: FAIL 못 읽었다: <사유>` 로 내고, `roadmap-table: UNKNOWN` 은 표 자체의 결함에만 남긴다."""
+    `brief-risk: FAIL 못 읽었다: <사유>` 로 내고, `roadmap-table: UNKNOWN` 은 표 자체의 결함과(`--out` 이 있으면) 표의 범위를
+    원자료 사본에서 찾지 못할 때만 남긴다. `--out` 은 셈 줄 뒤에 과제마다 그 범위의 원문과 맡지 않은 줄을 낸다."""
+    if a.out is not None and a.layout != team_layout.LAYOUT_TEAM:
+        raise Usage("--out 은 --layout %s 과 함께만 쓴다" % team_layout.LAYOUT_TEAM)
+    out_dir = Path(os.path.realpath(a.out)) if a.out is not None else None
+    top = git_top(out_dir) if out_dir else None
     try:
         brief, audit = read(a.brief), read(a.audit)
     except Refused as exc:
@@ -641,8 +646,10 @@ def cmd_check(a) -> int:
     ok = True
     if table_text is not None:
         try:
-            counts = check_counts(brief, audit, table_text)
-        except R.TableError as exc:
+            counts = check_counts(brief, audit, table_text, a.layout)
+            screen = team_write.original_screen(top, out_dir, R.parse_table(table_text, a.layout),
+                                                sys.modules[__name__]) if out_dir else []
+        except (R.TableError, Refused) as exc:
             ok = False
             print("roadmap-table: UNKNOWN %s" % exc)
         else:
@@ -656,6 +663,8 @@ def cmd_check(a) -> int:
                         print("  %s: %s" % (label, " · ".join(counts[key])))
             else:
                 print("roadmap-table: OK %s" % tally)
+            for line in screen:
+                print(line)
     return 0 if ok else 1
 
 
@@ -674,6 +683,8 @@ def build_parser() -> argparse.ArgumentParser:
     for flag in ("--brief", "--audit"):
         k.add_argument(flag, required=True)
     k.add_argument("--plan-table")
+    k.add_argument("--layout", choices=team_layout.LAYOUTS)
+    k.add_argument("--out")
     e = sub.add_parser("extract")
     e.add_argument("--roadmap", required=True)
     m = sub.add_parser("migrate")

@@ -413,6 +413,13 @@ def hand_fix(team, r) -> list:
             + indented(team_files.not_text(r.scope)))
 
 
+def _refuse_far_ranges(team, r, total: int, W):
+    """묶음 행의 지시 원문 범위가 원자료 사본의 total 줄 밖이면 Refused."""
+    far = ["%d–%d" % ab for ab in r.ranges if ab[1] > total]
+    if far:
+        raise W.Refused("%s: 지시 원문 범위 %s 가 %s 의 %d줄 밖이다" % (r.id, " · ".join(far), team.original, total))
+
+
 def hand_fixes(top: Path, team, old: dict, new: dict, W) -> tuple:
     """(손으로 고칠 과제 번호들, 화면 줄들) — 있던 과제(옛 행 · 새 행 모두 묶음) 가운데 의도 · 범위 · 지시 원문 범위가 옛 행
     (지시 원문 범위는 INTENT.md 에서 읽은 것)과 다른 것. 지시 원문 범위는 차례를 무시하고 견준다. 범위가 다른 과제가 있으면
@@ -425,9 +432,7 @@ def hand_fixes(top: Path, team, old: dict, new: dict, W) -> tuple:
     for r in new.values():
         if r.kind != R.KIND_BUNDLE:
             continue
-        far = ["%d–%d" % ab for ab in r.ranges if ab[1] > total]
-        if far:
-            raise W.Refused("%s: 지시 원문 범위 %s 가 %s 의 %d줄 밖이다" % (r.id, " · ".join(far), team.original, total))
+        _refuse_far_ranges(team, r, total, W)
         before = old.get(r.id)
         if before is None or before.kind != R.KIND_BUNDLE:
             continue
@@ -498,6 +503,42 @@ def range_screen(top: Path, team, rows) -> list:
         for a, z in r.ranges:
             out.extend(line.decode("utf-8").rstrip("\n") for line in lines[a - 1:z])
     return out
+
+
+def unclaimed_screen(top: Path, team, rows) -> list:
+    """`맡지 않은 줄 <범위>행:` 줄과 그 줄들 — 원자료 사본에서 어느 묶음 행의 범위에도 들지 않은 줄 가운데 구간의 출처 줄과
+    빈 줄을 뺀 것. 하나도 없으면 []."""
+    data = (top / team.original).read_bytes()
+    lines = team_files.byte_lines(data)
+    claimed = {n for r in rows if r.kind == R.KIND_BUNDLE for a, z in r.ranges for n in range(a, z + 1)}
+    markers = {s.start - 1 for s in team_files.parse_original(data)}
+    left = [n for n, line in enumerate(lines, 1) if n not in claimed and n not in markers and line.strip()]
+    if not left:
+        return []
+    runs = []
+    for n in left:
+        if runs and runs[-1][1] == n - 1:
+            runs[-1] = (runs[-1][0], n)
+        else:
+            runs.append((n, n))
+    return ([PREFIX + "맡지 않은 줄 %s행:" % team_files.format_ranges(runs)]
+            + [lines[n - 1].decode("utf-8").rstrip("\n") for n in left])
+
+
+def original_screen(top: Path, out_dir: Path, rows, W) -> list:
+    """표 세기가 셈 줄 뒤에 낼 줄들 — range_screen 과 unclaimed_screen. 원자료 사본을 읽지 못하거나 묶음 행의 범위가 사본 밖이면
+    Refused."""
+    team = team_for(top, out_dir, W)
+    try:
+        data = (top / team.original).read_bytes()
+        team_files.parse_original(data)
+    except (OSError, team_files.FormatError) as exc:
+        raise W.Refused("원자료 사본을 읽지 못했다: %s (%s)" % (team.original, exc))
+    total = team_files.line_count(data)
+    for r in rows:
+        if r.kind == R.KIND_BUNDLE:
+            _refuse_far_ranges(team, r, total, W)
+    return range_screen(top, team, rows) + unclaimed_screen(top, team, rows)
 
 
 # ── 명령 ─────────────────────────────────────────────────────────────────────
