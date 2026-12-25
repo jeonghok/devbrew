@@ -149,9 +149,9 @@ want("state_section", placed
      and all(any(r.startswith(h) for r in rows) for h in row_heads)
      and 'locate --interview "$STATE" --absolute' in sec
      and 'locate --seed "$SEED_ABS"' in sec
-     and "원자료: 읽음 — " in sec and "원자료: 찾지 못함 — " in sec
-     and "원자료: 없음 — " in sec
-     and "원자료를 찾지 못했다(<사유>) — seed 만 읽는다" in sec
+     and "원자료를 읽었다는 것과 그 절대경로를 알린다" in sec and "원자료를 찾지 못했다는 것과 그 사유를 알린다" in sec
+     and "framing 없는 컨텍스트 쌓기라 원자료가 없다는 것을 알린다" in sec
+     and "원자료를 찾지 못했다는 것과 그 사유, seed 만 읽는다는 것을 알린다" in sec
      and "막지 않고" in sec)
 resume_row = [r for r in rows if r.startswith("| `RESUME`(`LEGACY` 를 옮긴 뒤 포함) |")]
 want("state_resume", len(resume_row) == 1 and "`STATE` 를 채워 돌린다" in resume_row[0])
@@ -160,7 +160,7 @@ want("state_resume_seed", len(resume_row) == 1
      and "「seed 원문 대조」 줄" in resume_row[0]
      and "`STATE` 만 채워" not in resume_row[0])
 want("state_no_verdict",
-     "`[spec-distill] 원자료: 찾지 못함 — 판결 줄이 없다(종료 코드 <n>: <[raw_source] 줄 — 없으면 오류 출력의 마지막 줄>)`" in sec  # Ruling: 옛 문장 그대로 — 「원자료: 찾지 못함 — 」 · 「<[raw_source] 줄 — 」 을 다른 테스트가 물지 않는다
+     "판결 줄이 없어 원자료를 찾지 못했다는 것과 종료 코드, `[raw_source]` 줄(없으면 오류 출력의 마지막 줄)을 알린다" in sec
      and "끝맺음은 같은 판결 없이는 멈추므로(`finishing.md` Step A 3) 그 사유를 첫 라운드에 함께 밝힌다" in sec)  # Ruling: 옛 문장 그대로 — 대상 「그 사유를」 을 다른 테스트가 물지 않는다
 stf = re.sub(r"\n[ \t]*", " ", st_raw)
 want("state_sentences",
@@ -171,7 +171,7 @@ want("state_sentences",
 
 si = flat("skills/context-build/references/seed-input.md")
 want("seed_input_s1", "「풀린 입력」 원문 그대로다" not in si
-     and "원자료: 찾지 못함 — 붙여 넣은 seed" in si)
+     and "붙여 넣은 seed 라 원자료를 찾지 못했다는 것" in si)
 want("seed_input_paths", "그 dispatch 에는 원자료의 경로도 함께 준다" in si  # Ruling: 옛 문장 그대로 — 받는 곳 「그 dispatch 에는」 을 다른 테스트가 물지 않는다
      and "audit 경로는 `raw_source.py` 의 판결 줄에서 받은 것이다" in si)
 
@@ -252,8 +252,8 @@ B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '`NEW-SEED` 또는 `ASK` 의 「새로 시작」 — ' '`NEW-SEED` — ' \
   && bites state_section "$B" "ASK 새로 시작 갈래 삭제" || no "변이 준비 실패: state_section(ASK)"
 B="$(bundle)"
-break_at "$B/skills/context-build/references/state-file.md" '판결 줄이 없다(종료 코드 <n>: ' '판결 줄이 없다(종료 코드 <n>)' \
-  && bites state_no_verdict "$B" "판결 없음 줄의 사유 칸 여는 글자 삭제" || no "변이 준비 실패: state_no_verdict"
+break_at "$B/skills/context-build/references/state-file.md" '판결 줄이 없어 원자료를 찾지 못했다는 것과 종료 코드' '원자료를 찾지 못했다는 것' \
+  && bites state_no_verdict "$B" "판결 없음 줄의 종료 코드 삭제" || no "변이 준비 실패: state_no_verdict"
 B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '「판결 줄이 없다」 갈래대로 간다' '위 판결 줄대로 간다(멈추지 않는다)' \
   && bites fence_crash:bash "$B" "0 · 3 밖의 종료 코드를 옛 「멈추지 않는다」 로" || no "변이 준비 실패: fence_crash"

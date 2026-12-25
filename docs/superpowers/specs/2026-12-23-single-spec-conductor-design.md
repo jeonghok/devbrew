@@ -88,7 +88,7 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 | 파일 | 바꾸는 것 |
 |---|---|
 | `scripts/single_roadmap.py` (새 파일) | 하나짜리 표 · 짧은 brief 짝 · 상태 파일을 만들고 생성기를 부른다 |
-| `skills/context-build/references/finishing.md` | 끝 게이트의 첫 선택지와 새 세션 갈래 |
+| `skills/context-build/references/finishing.md` | 끝 게이트의 「이어서」 갈래와 새 세션 갈래 |
 | `skills/spec-review/SKILL.md` | `roadmap:` 없는 문서의 승인 선택지와 새 세션 갈래 |
 | `skills/roadmap-draft/SKILL.md` · `skills/roadmap-draft/references/pr-merge.md` | 「spec 하나로」 로 돌아온 일 · `분해됨` 줄이 없을 때의 폴더 찾기 · 묻지 않는 머지 |
 | `references/proceed-gate.md` | 넘김 표의 두 행 |
@@ -132,12 +132,12 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 
 이 문서의 「지휘자」 는 spec-distill 13.4.0 의 「리더」(로드맵을 이끄는 세션)다. 화면에 보이는 글은 13.4.0 을 따라 「리더」 로 쓴다.
 
-**컨텍스트 쌓기의 끝.** 「분해 판단」 질문은 그대로다. 「spec 하나로」 를 고른 일의 끝 게이트에서 첫 선택지를 바꾼다.
+**컨텍스트 쌓기의 끝.** 「분해 판단」 질문은 그대로다. 「spec 하나로」 를 고른 일의 끝 게이트에서 「이어서」 갈래를 바꾼다.
 
 - 이름: 「확정하고 이어서 리더 — 로드맵 PR 머지까지」
 - 고르면: brief 커밋 → 로드맵 만들기 · 커밋 → PR → 머지 → 지휘자
 
-**spec-review 의 승인.** 설계문서에 `roadmap:` 줄이 없을 때의 첫 선택지를 바꾼다.
+**spec-review 의 승인.** 설계문서에 `roadmap:` 줄이 없을 때의 「이어서」 갈래를 바꾼다.
 
 - 이름: 「승인 — 이어서 리더, 로드맵 PR 머지까지」
 - 고르면: 설계문서 승인 줄 · 커밋 → 짧은 brief → 로드맵 만들기 · 커밋 → PR → 머지 → 지휘자. 지휘자는 계획 담당자부터 보낸다.
@@ -146,7 +146,7 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 
 **끝 게이트의 기타 칸.** 앞의 두 자리에 똑같이 건다.
 
-- 「여기서 계속」 은 같은 세션에서 첫 선택지처럼 가되, 로드맵 PR 의 머지는 묻는다. 기타 칸에 머지해도 된다고 함께 적었으면 묻지 않는다.
+- 「여기서 계속」 은 같은 세션에서 「이어서」 갈래처럼 가되, 로드맵 PR 의 머지는 묻는다. 기타 칸에 머지해도 된다고 함께 적었으면 묻지 않는다.
 - 「/new 후」 는 문서 커밋 · 로드맵 만들기 · PR 열기까지 하고, 머지는 기타 칸에 동의가 없으면 지금처럼 묻는다. 머지되면 지휘자를 부를 때와 같은 정리(작업 브랜치 놓기 · 로드맵용 worktree 지우기)를 하고, 지휘자를 부르는 대신 `/new` 와 `/spec-distill:epic-conductor <로드맵 절대경로>` 두 줄을 보이고 멈춘다. 로드맵 경로는 정리 뒤에도 남는 자리로 적는다. 머지되지 않았으면 머지한 뒤에 그 두 줄을 치라고 알린다.
 
 **머지.** 지금 있는 PR 열기 · 검사 기다리기 · 머지 펜스를 쓴다.
@@ -251,7 +251,7 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 
 ## Acceptance Criteria
 
-- **AC1** — 「spec 하나로」 를 고른 일의 끝 게이트에서 첫 선택지를 고르면, 에픽을 나눈 표를 묻지 않고 로드맵이 만들어져 머지되고 같은 흐름에서 지휘자가 시작한다. 지휘자는 그 에픽을 「준비」 로 센다.
+- **AC1** — 「spec 하나로」 를 고른 일의 끝 게이트에서 「이어서」 갈래를 고르면, 에픽을 나눈 표를 묻지 않고 로드맵이 만들어져 머지되고 같은 흐름에서 지휘자가 시작한다. 지휘자는 그 에픽을 「준비」 로 센다.
 - **AC2** — `roadmap:` 없는 설계문서를 spec-review 에서 승인하면 짧은 brief(이미 온전한 brief 가 있으면 그것)로 로드맵이 만들어져 머지되고 지휘자가 시작한다. 지휘자는 spec 승인을 다시 묻지 않고 계획 담당자부터 보낸다.
 - **AC3** — 두 선택지의 이름이 로드맵 PR 을 머지한다는 것을 밝힌다. 「여기서 계속」 과 「/new 후」 는 기타 칸에서 머지에 동의하지 않았으면 머지를 묻고, 로드맵 잡기에서 돌아온 일은 늘 묻는다. 의도 · 로드맵 폴더 밖 파일이 섞이거나 세지 못한 PR 은 묻기 전에 머지하지 않는다.
 - **AC4** — 만들기부터 지휘자 부르기까지 어느 걸음이 실패해도 사유와 다음에 칠 줄이 보이고, brainstorming 이나 writing-plans 로 이어 가지 않는다.
@@ -351,6 +351,7 @@ roadmap: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/roadmap.md
 - 미룸 답 · 2026-12-24 · d8a9fb41 · 새 에픽 spec 하나짜리 길 실제로 끝까지 해 보기 · 「그래 넣어」
 - 미룸 답 · 2026-12-24 · 0fc7dded · 버림 · 「그래 둘 다 그대로 두자」
 - 미룸 답 · 2026-12-24 · 528a1d4e · 버림 · 「그래 둘 다 그대로 두자」
+- 2026-12-25 · #524 가 선택지 순서를 풀어 「첫 선택지」 를 「이어서」 갈래로 고쳤다 — 사용자 「#534에서 고치기 (Recommended)」
 
 ## 결정 기록
 
