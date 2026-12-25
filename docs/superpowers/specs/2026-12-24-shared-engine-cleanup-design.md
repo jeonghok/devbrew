@@ -65,7 +65,7 @@ next_phase: superpowers:writing-plans
 | `tools/suite/run-all.sh` — 대상 0개 | 종료 코드 0 | 전체 실행에서 돈 대상이 없으면 `FAILED` 줄을 내고 1 로 끝난다. `test_*.py` 가 없는 폴더는 파이썬 대상으로 돌지도 세지도 않는다(`tools/` 는 지금도 그렇다). 실패만 다시 도는 실행은 0개여도 0 이다 |
 | 같은 파일 — 대상 임시 폴더 | 테스트가 폴더를 지우거나 잠그면 남긴 것 0개로 센다 | 폴더를 읽지 못했다는 `FAILED` 줄을 낸다 |
 | 같은 파일 — 실패 목록 알림 | 잘못된 줄의 원문을 싣는다 | 줄 번호만 싣는다 |
-| 같은 파일 — 로케일 | 부른 셸의 것을 물려받아, `en_US.UTF-8` 이면 awk 가 한글 제목을 서로 같다고 읽는다 | 머리에서 `LC_ALL=C` 를 준다 |
+| 같은 파일 — 로케일 | 부른 셸의 것을 물려받아, `en_US.UTF-8` 이면 awk 가 한글 제목을 서로 같다고 읽는다 | 머리에서 정렬만 `C` 로 두고(`LC_COLLATE=C`) 글자는 UTF-8 로 읽게 한다(`LC_CTYPE`). `LC_ALL=C` 로 두면 grep · sed 가 한글을 바이트로 읽어 멀쩡한 테스트 넷이 실패한다 |
 | 같은 파일 — `chmod … --` | macOS 에서 오류를 낸다(결과에는 해가 없다) | `--` 를 뺀다 |
 | `shared/workspace/workspace.py` 의 `get_root` | `~/…` 나 상대경로를 그대로 낸다 | 절대경로가 아니면 값과 사유를 대고 실패한다 |
 | `tools/plain-language/token_boundary.py` | 기준 커밋에 없던 `SKILL.md` 가 있으면 예외로 끝난다 | 「기준에 없음」 으로 적고 나머지를 잰다 |
@@ -122,7 +122,7 @@ PR 1 의 브랜치는 `feature/stale-shared-engine`, PR 2 의 브랜치는 `feat
 | `docreview_route.py prepare-recritic` 의 degrade 사유 | AC2 | 분류가 있을 때와 없을 때 · `unreadable` · 못 잡음: codex 가 글을 바꾼 때 | 같은 곳 |
 | `codex_findings_to_yaml.py` 의 `meta.stderr_kind` | AC3 | 새 인증 글 셋과 한도 글 · 못 잡음: 모르는 새 글 | `plugins/quality-gates/tests/test_codex_exit_meta.sh` |
 | `detect_codex.sh` 의 출력 | AC4 | `CODEX_HOME` 이 있음 · 없음 · 빈 폴더 · 못 잡음: OS 저장소의 로그인 | 지금 `detect_codex.sh` 를 보는 테스트 |
-| `run-all.sh` 의 종료 코드와 `FAILED` 줄 | AC5 · AC6 | 임시 레포에서 0개 · 지운 폴더 · 잠근 폴더 · 잘못된 목록 줄 · 못 잡음: 실제 스위트가 `C` 로케일에서 다 통과하는지(머지 전 전체 테스트가 본다) | `tools/suite/` 의 테스트 |
+| `run-all.sh` 의 종료 코드와 `FAILED` 줄 | AC5 · AC6 | 임시 레포에서 0개 · 지운 폴더 · 잠근 폴더 · 잘못된 목록 줄 · 부른 셸의 로케일이 달라도 한글 awk · grep 이 같음 · 못 잡음: 실제 스위트가 이 로케일에서 다 통과하는지(머지 전 전체 테스트가 본다) | `tools/suite/` 의 테스트 |
 | `suite_lock.py` 의 상태 줄 | AC7 | 다른 파일이 든 폴더 | `plugins/spec-distill/tests/test_suite_lock.py` |
 | `workspace.py root` 의 종료 코드와 사유 | AC8 | `~/…` · 상대경로 | `shared/tests/test_workspace.py` |
 | `token_boundary.py --base` 의 출력 | AC9 | 기준에 없는 파일 | `tools/plain-language/` 의 테스트 |
@@ -279,6 +279,7 @@ PR 1 의 브랜치는 `feature/stale-shared-engine`, PR 2 의 브랜치는 `feat
 - 2026-12-24 · 작성자 제안 · 남은 시험용 폴더는 PR 1 뒤에 목록을 보이고 물은 다음 한 번 지운다.
 - 2026-12-24 · 작성자 제안 · #527 이 늦으면 codex 사유 · 분류 고침을 PR 2 로 옮긴다.
 - 2026-12-24 · 작성자 제안 · 설계 점검에서 나온 것: 닫히지 않은 코드 블록이면 제목을 지금처럼 찾는다 · 테스트 파일이 없는 폴더는 대상으로 세지 않는다 · 잠금 보기의 글은 `qg-review.md` 와 함께 PR 2 로 옮긴다 · artifact-critique 의 실패 줄도 사유를 싣는다 · 루트 변수 목록에 `PI` 를 더하지 않는다.
+- 2026-12-25 · 사용자 · 전체 테스트 실행기는 LC_ALL=C 대신 정렬만 C 로 두고 글자는 UTF-8 로 읽는다(「좋아」). LC_ALL=C 면 멀쩡한 테스트 넷이 실패한다.
 - D1.1 · r1 · adopt · 1f4565be#r1.1 · "고친다 — 코드 블록 안 예시는 제외 (Recommended)" — 찾는 제목이 닫힌 코드 블록 안에만 있으면 여전히 그 제목을 결정 기록의 자리로 잘못 고릅니다.
 - D1.2 · r1 · adopt · 450ea0a9#r1.1 · "고친다 — 절차서와 스크립트도 포함 (Recommended)" — 원칙 번호를 걷는 대상에서 공용 리뷰 절차서의 보안 설명이 빠졌습니다.
 - D1.3 · r1 · adopt · 89a93115#r1.1 · "고친다 — 완료 기준에 둘 다 추가 (Recommended)" — 삭제 전 확인하겠다고 한 진행 중인 로드맵과 아직 PR이 없는 브랜치가 완료 기준에서는 빠집니다.

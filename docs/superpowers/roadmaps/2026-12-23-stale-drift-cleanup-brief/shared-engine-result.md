@@ -66,7 +66,7 @@
 | 41-RC6 | 테스트가 임시 폴더를 지우거나 잠그면 남긴 것 0개로 센다 | tools/suite/run-all.sh:59 | 고침 — `ls` 가 실패하면 FAILED 줄을 낸다 | PR #540 |
 | 36-RC4 | 버린 목록 줄의 원문을 알림에 싣는다 | tools/suite/run-all.sh:213 | 고침 — 원문 대신 줄 번호 | PR #540 |
 | 46-RC7 | macOS 에서 `chmod … --` 가 오류를 낸다 | tools/suite/run-all.sh:37 · 65 | 고침 — `--` 를 뺀다. 해는 없었다 | PR #540 |
-| 31-RC48 | 로케일이 `en_US.UTF-8` 이면 awk 가 한글 제목을 서로 같다고 읽는다 | tools/suite/run-all.sh | 고침 — 머리에 `export LC_ALL=C` 한 줄 | PR #540 |
+| 31-RC48 | 로케일이 `en_US.UTF-8` 이면 awk 가 한글 제목을 서로 같다고 읽는다 | tools/suite/run-all.sh | 고침 — 머리에서 정렬만 `C` 로 두고 글자는 UTF-8 로 읽게 한다 | PR #540 |
 | 16-RC15 | node 갈래가 돌릴 파일이 없다 | tools/suite/run-all.sh:265 | 이유 적고 닫음 — 지금은 0개지만 #495 가 `.test.mjs` 를 열 개 이상 더한다 | 닫음 |
 | 16-RC17 | 테스트만 부르는 옵션이 있다 | tools/suite/suite_peers.py:109 | 이유 적고 닫음 — 겹친 테스트를 재는 손 도구이고 잠금 결정(#321)에 쓴다 | 닫음 |
 | 36-RC5 | 시험이 0.25 · 0.65초 위쪽 문턱에 기댄다 | tools/suite/test_suite_timing.py:479 · 481 · 491 | 고침 — 문턱을 넉넉히 올린다 | PR 2 |

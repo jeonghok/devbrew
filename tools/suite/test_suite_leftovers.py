@@ -213,12 +213,16 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out.count("FAILED plugins/p/tests")), (1, 1), out)
 
-    def test_korean_awk_same_in_utf8_locale(self):
-        repo = self.make_repo({"shared/tests/test_awk.sh":
+    def test_korean_patterns_same_in_any_caller_locale(self):
+        """awk 는 한글 제목을 가르고, grep 은 한글을 바이트가 아니라 글자로 센다 — 부른 셸의 로캘과 상관없이."""
+        repo = self.make_repo({"shared/tests/test_ko.sh":
                                'n="$(printf "## 가나\\n## 다라\\n" | awk \'$0 == "## 가나"\' | wc -l | tr -d " ")"\n'
-                               '[ "$n" = 1 ] || { echo "  ✗ awk $n"; exit 1; }\n'})
-        rc, out, err = self.run_all(repo, {"LC_ALL": "en_US.UTF-8"})
-        self.assertEqual((rc, out), (0, ""))
+                               '[ "$n" = 1 ] || echo "  ✗ awk $n"\n'
+                               'echo "「이어서 계획」" | grep -qE "「[^」]*이어서 [^」]*」" || echo "  ✗ grep class"\n'
+                               'echo "차단하지 않는다" | grep -qE "차단.{0,4}않는다" || echo "  ✗ grep count"\n'})
+        for caller in ("en_US.UTF-8", "ko_KR.UTF-8", "C"):
+            rc, out, err = self.run_all(repo, {"LC_ALL": caller})
+            self.assertEqual((rc, out), (0, ""), caller)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,14 @@
 # PYTHONDONTWRITEBYTECODE=1 을 준다 — 임시 사본의 .pyc 가 python 캐시 폴더에 남지 않게 한다.
 # SUITE_ONLY_FAILED_FILE=<절대 경로> 가 있으면 그 목록(`<대상>: <이름>` 줄)의 대상만 돈다 — 목록을 읽지 못하면 알리고 전부 돈다. 두 변수는 테스트에게 물려주지 않는다.
 set -u
-export LC_ALL=C   # UTF-8 로캘의 macOS awk 는 서로 다른 한글 글자열을 같다고 읽는다
+# 정렬만 C 로 둔다 — UTF-8 정렬의 macOS awk 는 서로 다른 한글 글자열을 같다고 읽는다. 글자까지 C 면 grep · sed 가 한글을
+# 바이트로 세어 `[^」]` · `.{0,4}` 가 어긋난다. 두 UTF-8 로캘이 다 없는 기계에서는 글자도 C 다.
+CTYPE=C
+for l in en_US.UTF-8 C.UTF-8; do
+  if [ "$(LC_ALL="$l" locale charmap 2>/dev/null)" = UTF-8 ]; then CTYPE="$l"; break; fi
+done
+unset LC_ALL
+export LC_COLLATE=C LC_CTYPE="$CTYPE"
 cd "$(git rev-parse --show-toplevel)" || exit 2
 TOP="$(pwd)"
 SELF_PID=$$
