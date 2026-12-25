@@ -133,7 +133,8 @@ digest() { (cd "$1" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do
 # 기준 값 갱신(front-stage-restructure 계획 2): 묶음 §0 의 설계문서 머리 키 안내 한 문장(source_interview: → source_intent:)만 달라졌고 나무의 나머지는 그대로다.
 # 기준 값 갱신(official-switches-state 계획 2): 로드맵 템플릿 「지휘 절차」 첫 문단에서 은퇴한 통째 끄기 안내 한 문장만 빠졌고 나무의 나머지는 그대로다.
 # 기준 값 갱신(leader-step-guides 계획 4): 로드맵 템플릿에서 로드맵을 이끄는 세션을 가리키는 낱말 세 줄만 「리더」 · 「리더 세션」 으로 달라졌고 나무의 나머지는 그대로다.
-assert_eq "$(digest "$W/docs/rm")" "666916b94970c31ea3cd6312d613e13c9be88d7b8138affbc2c2a8c799030f6f" "R1 AC3: 옛 형식 create 의 나무가 변경 전과 바이트가 같다"
+# 기준 값 갱신(leader-merge-coordination): 로드맵 템플릿의 머지 한 줄(사용자가 한다 → 사용자가 승인한다)만 달라졌고 나무의 나머지는 그대로다.
+assert_eq "$(digest "$W/docs/rm")" "8908e2efb3066b8f8b073e09f50a9be978999b9f7f1da15555796f380fcc6dda" "R1 AC3: 옛 형식 create 의 나무가 변경 전과 바이트가 같다"
 assert_file_grep "$W/docs/rm/E1.md" 'frontmatter `source_intent:` 에 이 묶음 경로를' "묶음 본문이 설계문서 머리 키로 source_intent 를 일러 준다(AC20)"
 assert_file_absent "$W/docs/rm/E1.md" 'source_interview' "묶음 본문에 옛 머리 키가 없다(양성 짝: 위 단언)"
 assert_eq "$(four_empty docs/rm/roadmap.md)" "ok" "create: 검사기 네 목록이 빈 목록"
