@@ -616,6 +616,9 @@ class StartBase(Base):
                       mock.patch.object(self.cr, "POLL", 0.05)):
             patch.start()
             self.addCleanup(patch.stop)
+        # 임시 폴더 경로에 콜론이 있으면 PATH 가 거기서 갈려 가짜를 못 찾는다 — 실제 codex 나 hc 를 부르지 않고 멈춘다.
+        for name in ("codex", "hc"):
+            self.assertEqual(shutil.which(name), str(self.bin / name), "PATH 의 %s 가 가짜가 아니다" % name)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(str(self.repo))
 
