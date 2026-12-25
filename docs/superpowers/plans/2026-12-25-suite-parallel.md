@@ -63,7 +63,7 @@
 
 **Files:** 없음(임시 스크립트는 세션의 scratchpad 에 둔다). 부딪치는 테스트가 나오면 그 테스트 파일만 고친다.
 
-- [ ] **Step 1:** 임시 스크립트로 셸 · node 파일과 파이썬 파일(`python3 tools/suite/run_unittest_dir.py <폴더> <파일 이름>`)을 이름순으로 `xargs -0 -n 1 -P 4` 에 넣는다. 파일마다 빈 `TMPDIR` · 빈 `CLAUDE_CONFIG_DIR` · `PYTHONDONTWRITEBYTECODE=1` · `LC_ALL=C` 를 주고 종료 코드 · 출력 · 걸린 초를 파일로 남긴다.
+- [ ] **Step 1:** 임시 스크립트로 셸 · node 파일과 파이썬 파일(`python3 tools/suite/run_unittest_dir.py <폴더> <파일 이름>`)을 이름순으로 `xargs -0 -n 1 -P 4` 에 넣는다. 파일마다 빈 `TMPDIR` · 빈 `CLAUDE_CONFIG_DIR` · `PYTHONDONTWRITEBYTECODE=1` 과 지금 `run-all.sh` 머리와 같은 로캘(`LC_COLLATE=C` · UTF-8 `LC_CTYPE`, `LC_ALL` 없음)을 주고 종료 코드 · 출력 · 걸린 초를 파일로 남긴다.
 - [ ] **Step 2:** 배경에서 한 바퀴 돈다(1시간 안팎). 끝나면 `git status --short` 가 비었는지 본다.
 - [ ] **Step 3:** 실패한 파일을 하나씩 다시 돈다. 혼자서는 통과한 것이 「부딪치는 테스트」 후보다. 출력으로 원인을 찾아 함께 쓰는 자리(고정된 `/tmp` 이름 · 레포 안에 쓰는 파일 · 시간 여유)를 고친다. 임시 파일 이름이나 폴더가 겹치는 단순한 원인이면 모두 합쳐 열 개까지 고치고 계속한다. 그 밖의 원인으로 고칠 파일이 셋을 넘거나, 검사를 약하게 해야 하거나, 모두 합쳐 열 개를 넘으면 멈추고 목록과 원인을 사용자에게 보인다(설계문서 B3).
 - [ ] **Step 4:** 고친 것이 있으면 파일마다 커밋한다: `git commit -m "fix(tests): <파일> 이 다른 테스트와 함께 돌아도 통과하게 한다"`. 잰 시간과 실패 목록은 진행 기록에 적는다.
