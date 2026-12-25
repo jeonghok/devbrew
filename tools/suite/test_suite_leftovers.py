@@ -162,6 +162,68 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         self.assertIn(DETAIL % ("shared/tests/test_ro.sh", "1개: ro"), err)
         self.assertEqual(self.outer_target_dirs(), [])
 
+    def _unreadable_tmpdir(self, name, body):
+        repo = self.make_repo({"shared/tests/%s" % name: body})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, "FAILED shared/tests/%s: 대상 임시 폴더를 읽지 못했다(지웠거나 잠갔다)\n" % name))
+        self.assertEqual(self.outer_target_dirs(), [])
+
+    def test_removed_target_tmpdir_fails(self):
+        self._unreadable_tmpdir("test_gone.sh", 'rm -rf "${TMPDIR%/}"\n')
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
+    def test_locked_target_tmpdir_fails(self):
+        self._unreadable_tmpdir("test_lock.sh", 'touch "$TMPDIR/x"; chmod 000 "${TMPDIR%/}"\n')
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
+    def test_unreadable_python_tests_dir_fails(self):
+        """읽지 못한 테스트 폴더는 「파이썬 테스트가 없는 폴더」 가 아니다 — 다른 대상이 통과해도 실패다."""
+        only = os.path.join(self.tmp, "only.txt")
+        with open(only, "w", encoding="utf-8") as fh:
+            fh.write("plugins/p/tests: x\n")
+        for locked in ("plugins/p/tests", "plugins/p/tests/sub"):
+            repo = self.make_repo({"shared/tests/test_ok.sh": "true\n",
+                                   "plugins/p/tests/test_u.py": CLEAN_PY,
+                                   "plugins/p/tests/sub/test_v.py": CLEAN_PY})
+            path = os.path.join(repo, locked)
+            os.chmod(path, 0)
+            self.addCleanup(os.chmod, path, 0o700)
+            for env in ({}, {"SUITE_ONLY_FAILED_FILE": only}):
+                rc, out, err = self.run_all(repo, env)
+                self.assertEqual((rc, out), (1, "FAILED plugins/p/tests: 테스트 폴더를 읽지 못했다\n"), (locked, env))
+
+    def test_no_targets_fails_full_run_only(self):
+        only = os.path.join(self.tmp, "only.txt")
+        with open(only, "w", encoding="utf-8") as fh:
+            fh.write("shared/tests/test_gone.sh: x\n")
+        for files in ({}, {"plugins/p/tests/readme.txt": "x\n", "shared/tests/readme.txt": "x\n"},
+                      {"plugins/p/tests/test_dir.py/readme.txt": "x\n"}):
+            repo = self.make_repo(files)
+            rc, out, err = self.run_all(repo)
+            self.assertEqual((rc, out), (1, "FAILED tools/suite/run-all.sh: 돌릴 테스트를 하나도 찾지 못했다\n"))
+            rc, out, err = self.run_all(repo, {"SUITE_ONLY_FAILED_FILE": only})
+            self.assertEqual((rc, out), (0, ""))
+
+    def test_python_tests_only_in_subpackage_still_run(self):
+        repo = self.make_repo({
+            "plugins/p/tests/sub/__init__.py": "",
+            "plugins/p/tests/sub/test_deep.py":
+                "import unittest\n\n\nclass D(unittest.TestCase):\n    def test_1(self): self.fail('deep')\n",
+        })
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out.count("FAILED plugins/p/tests")), (1, 1), out)
+
+    def test_korean_patterns_same_in_any_caller_locale(self):
+        """awk 는 한글 제목을 가르고, grep 은 한글을 바이트가 아니라 글자로 센다 — 부른 셸의 로캘과 상관없이."""
+        repo = self.make_repo({"shared/tests/test_ko.sh":
+                               'n="$(printf "## 가나\\n## 다라\\n" | awk \'$0 == "## 가나"\' | wc -l | tr -d " ")"\n'
+                               '[ "$n" = 1 ] || echo "  ✗ awk $n"\n'
+                               'echo "「이어서 계획」" | grep -qE "「[^」]*이어서 [^」]*」" || echo "  ✗ grep class"\n'
+                               'echo "차단하지 않는다" | grep -qE "차단.{0,4}않는다" || echo "  ✗ grep count"\n'})
+        for caller in ("en_US.UTF-8", "ko_KR.UTF-8", "C"):
+            rc, out, err = self.run_all(repo, {"LC_ALL": caller})
+            self.assertEqual((rc, out), (0, ""), caller)
+
 
 if __name__ == "__main__":
     unittest.main()
