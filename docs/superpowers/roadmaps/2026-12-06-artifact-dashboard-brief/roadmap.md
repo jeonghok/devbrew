@@ -25,9 +25,9 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
   - 한다: 진입에서 hc 설치와 herdr 터미널 안인지 확인하고 멈춰 안내하기, 하위 agent 로 가는 대체 경로와 그것을 고정한 문서 · 테스트 걷어 내기, herdr 쪽으로 옮길 것 옮기기, herdr 앱을 필수로 할지 E1 결과에 맞춰 정하기
   - 안 한다: 리뷰어를 세션으로 옮길지 정하기(E4), 화면 만들기
 - 의존: E1
-- 브랜치: feature/herdr-required-entry
+- 브랜치: feature/herdr-required-entry, feature/herdr-worker-cleanup
 - 묶음: E2.md
-- 경로 예약: plugins/spec-distill/dependencies.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/scripts/conductor_note.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/README.md, shared/deps/check_deps.py
+- 경로 예약: plugins/spec-distill/dependencies.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/conducting-step-4.md, plugins/spec-distill/skills/epic-conductor/SKILL.md, plugins/spec-distill/skills/epic-conductor/references/qg-review.md, plugins/spec-distill/scripts/conductor_note.py, plugins/spec-distill/scripts/qg_review_state.py, plugins/spec-distill/README.md, shared/deps/check_deps.py, plugins/spec-distill/references/conducting.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-resume.md, plugins/spec-distill/references/conducting-team.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/conducting-step-5.md, plugins/spec-distill/references/conducting-step-6.md, plugins/spec-distill/skills/epic-conductor/references/merge-prep.md, plugins/spec-distill/scripts/merge_prep.py, plugins/spec-distill/scripts/conductor_sync.py, plugins/quality-gates/dependencies.md, plugins/quality-gates/README.md, plugins/project-init/dependencies.md, plugins/project-init/README.md, shared/README.md, README.md, tools/plugin-evals/
 
 ### E3 — 도표와 같은 이해
 - 의도: 설계문서와 로드맵을 사용자가 보는 것과 에이전트가 이해하는 것이 같게 한다 — 도표를 필수로 요구하고, 에이전트가 읽는 지침을 사용자가 화면에서 본다
@@ -102,6 +102,11 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### 2026-12-24 · E1 경로 예약에 이미 머지된 계획 1(PR #477)과 열린 PR #495 가 만들고 고치는 자리 열을 더한다 — 에픽 경계 · 범위 · 의존 · 브랜치는 그대로
 - 바뀜: 바뀐 에픽 E1
 - 원문: 없음 — 승인된 계획이 이미 고치는 파일을 경로 예약에 옮겨 적은 것이다
+
+### 2026-12-25 · E2 를 PR 둘로 나눈 설계대로 둘째 브랜치를 더하고 경로 예약에 빠진 파일을 더함
+- 바뀜: 바뀐 에픽 E2 「추가한다 (Recommended)」
+- 원문:
+  - 「추가한다 (Recommended)」
 
 ## 위험 번호표
 
