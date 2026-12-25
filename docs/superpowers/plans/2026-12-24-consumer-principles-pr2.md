@@ -29,11 +29,11 @@
 
 **문장 B — 구현을 여는 글(글자 그대로)**
 
-> 버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. 근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 보이고 묻는다. 요청 안에서 계획만 바꾸면 되는 일은 계획을 바꾸는 지금의 절차로 간다. 고치는 일을 하위 agent 에게 맡기면 보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다.
+> 버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. 근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 보이고 묻는다. 요청 안에서 계획만 바꾸면 되는 일은 계획을 바꾸는 지금의 절차로 간다. 구현을 하위 agent 에게 맡기면 보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다.
 
 **문장 B′ — 담당자에게 보내는 틀 둘(글자 그대로)**
 
-> 버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. 근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 요약에 적어 돌려보낸다. 계획에 있어도 사용자가 뒤에 뺀 수정은 하지 않는다. 요청 안에서 계획만 바꾸면 되는 일은 계획을 바꾸는 지금의 절차로 간다. qg 지적을 돌려받아 고치는 중이면 멈추지 않고, 범위를 넘는 지적은 「손대지 않음」 과 사유로 적고 나머지를 계속한다. 고치는 일을 하위 agent 에게 맡기면 보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다.
+> 버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. 근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 요약에 적어 돌려보낸다. 계획에 있어도 사용자가 뒤에 뺀 수정은 하지 않는다. 요청 안에서 계획만 바꾸면 되는 일은 계획을 바꾸는 지금의 절차로 간다. qg 지적을 돌려받아 고치는 중이면 멈추지 않고, 범위를 넘는 지적은 「손대지 않음」 과 사유로 적고 나머지를 계속한다. 구현을 하위 agent 에게 맡기면 보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다.
 
 B′ 가 B 와 다른 까닭은 셋이다. 담당자는 사람에게 직접 묻지 않는다. 같은 틀로 qg 지적도 돌려보내므로 AC10 과 부딪치지 않게 예외를 함께 적는다. 담당자는 새로 보내므로 승인 뒤 사용자가 좁힌 범위를 모른다. 구현 agent 틀에는 「사용자가 정한 말」 칸을 두고, team 틀에서는 과제의 결정 기록이 그 말을 싣는다.
 
@@ -221,7 +221,7 @@ git commit -m "feat(spec-distill): 설계 리뷰가 근본 원인을 없애는�
 
 - [ ] **Step 6: 프로필을 읽는 테스트를 돌린다**
 
-Run: `for t in test_design_profile_source test_dispatch_profile_inline test_distortion_devices test_handoff_design_mode test_overdesign_rubric test_brief_review_ng3; do bash plugins/spec-distill/tests/$t.sh >/dev/null 2>&1 && echo "ok $t" || echo "FAIL $t"; done; for t in test_docreview_profile_schema test_docreview_profiles test_docreview_codex; do bash shared/tests/$t.sh >/dev/null 2>&1 && echo "ok $t" || echo "FAIL $t"; done`
+Run: `for t in test_design_profile_source test_dispatch_profile_inline test_distortion_devices test_handoff_design_mode test_overdesign_rubric test_brief_review_ng3; do bash plugins/spec-distill/tests/$t.sh >/dev/null 2>&1 && echo "ok $t" || echo "FAIL $t"; done; for t in test_docreview_profile_schema test_docreview_profiles; do bash shared/tests/$t.sh >/dev/null 2>&1 && echo "ok $t" || echo "FAIL $t"; done`
 Expected: `FAIL` 없음
 
 ---
