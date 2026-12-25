@@ -77,7 +77,7 @@ bh_sec() { awk -v h="## $2" '$0==h{f=1;next} f&&/^## /{exit} f' "$1"; }   # bh_s
 bh_items() { bh_sec "$1" "$2" | sed -n 's/^- //p'; }                        # 그 절의 불릿 문장(불릿을 뗀 글)
 POINT_BS='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## brainstorming 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
 POINT_CM='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## 공통 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
-# 지시 문장 스물 — 옛 다음 단계 줄의 열다섯(그 순서, 「사용자 선호:」 라벨만 뗐다 — 아래 낱말 대조는 문장마다 뜻 낱말 하나 또는 그 문장 전체를 본다)과, --plan 문장 뒤에 끼운 superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 · 리더 모델 문장 다섯(모델 등급 설계 §6 — 같은 글자: test_model_routing_docs.py · test_end_gates.sh). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
+# 지시 문장 열아홉 — 옛 다음 단계 줄의 열넷(그 순서, 「사용자 선호:」 라벨만 뗐다 — 아래 낱말 대조는 문장마다 뜻 낱말 하나 또는 그 문장 전체를 본다)과, --plan 문장 뒤에 끼운 superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 · 리더 모델 문장 다섯(모델 등급 설계 §6 — 같은 글자: test_model_routing_docs.py · test_end_gates.sh). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
 cat > "$TMP/want_bs.txt" <<'WANT'
 confirmed 항목은 근거 있으면 보고 후 재결정 가능, 임의 변경은 금지.
 brief 의 §2 확정 항목뿐 아니라 §3 열린 질문 · §4 조사 · §5 위험을 번호째 설계의 입력으로 읽는다 — 압축 요약에 기대지 말고 첨부한 brief 를 다시 읽는다.
@@ -93,12 +93,11 @@ spec-review 가 게이트 없이 끝나면 brainstorming 의 문서 승인 자�
 writing-plans 가 계획을 쓴 뒤 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --plan 에 설계문서와 계획 경로를 넘겨 돌리고, 계획에 없는 AC 는 계획에 더한다.
 superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.
 하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 --leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다).
-기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 한 줄 알린다.
+기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 알린다.
 가벼운 등급은 사람이 명시한 일에만 쓴다.
 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.
 고른 실행 방식의 마지막 전체 리뷰에 설계문서 ## Acceptance Criteria 의 AC 목록을 싣고, 리뷰가 AC 마다 한 줄씩 AC1: 구현됨 — 근거 꼴(판정은 구현됨 · 미룸 · 빠짐 중 하나)로 보고하게 해 그 보고를 git 이 추적하지 않는 파일에 적는다. 그 리뷰가 설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다.
 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 ## 미룸 표(항목 · 이유 · 받는 곳)에 올리고, PR 을 만들기 전에 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --impl 에 설계문서와 보고 파일 경로를 넘겨 돌려 경고를 사용자에게 보인다.
-메시지 모양(첫 메시지 · 질문 하나 · 되비춤)은 brainstorming 을 따른다.
 WANT
 # 「다른 다음 단계의 줄」 이 글자로 싣던 문장 가운데 남은 세 문장.
 cat > "$TMP/want_cm.txt" <<'WANT'
@@ -127,7 +126,6 @@ builder check
 (want_bs 의 그 문장 전체)
 (want_bs 의 그 문장 전체)
 ## 미룸 표
-메시지 모양
 WANT
 ONE="$(nsl "$FIN")"
 n1="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
@@ -139,10 +137,10 @@ if nonempty "다음 단계 줄" "$ONE"; then
   assert_eq "$(lead_only "$ONE")" "ok" "다음 단계 줄 안의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름뿐이다"
   assert_eq "$(lead_only '@<a> x <a> y')" "ok" "꺾쇠 규칙: 줄 앞 토큰의 이름은 줄 안에 다시 쓸 수 있다"
   assert_eq "$(lead_only '@<a> x <b> y')" "no" "꺾쇠 규칙 양성 대조: 줄 앞 토큰에 없는 이름은 거부한다"
-  # F4 AC2 — 지시 파일의 brainstorming 절의 k 번째 문장이 k 번째 뜻 낱말(want_bs_words)을 싣는다 — 빠짐 · 순서 바뀜은 차례 대조가, 더해짐은 문장 수 20 이 잡는다
+  # F4 AC2 — 지시 파일의 brainstorming 절의 k 번째 문장이 k 번째 뜻 낱말(want_bs_words)을 싣는다 — 빠짐 · 순서 바뀜은 차례 대조가, 더해짐은 문장 수 19 가 잡는다
   [ -f "$BH" ] && ok "지시 파일이 있다: references/brief-handoff.md" || no "지시 파일이 없다: references/brief-handoff.md"
   GOT_BS="$(bh_items "$BH" 'brainstorming 지시')"
-  assert_eq "$(printf '%s\n' "$GOT_BS" | grep -c .)" "20" "F4 AC2(양성 대조): brainstorming 지시 절에서 문장 스물을 읽었다"
+  assert_eq "$(printf '%s\n' "$GOT_BS" | grep -c .)" "19" "F4 AC2(양성 대조): brainstorming 지시 절에서 문장 열아홉을 읽었다"
   bs_miss=""; k=0
   while IFS= read -r w; do
     k=$((k + 1))
@@ -150,7 +148,7 @@ if nonempty "다음 단계 줄" "$ONE"; then
     case "$w" in '') bs_miss="${bs_miss} ${k}(빈 낱말)"; continue ;; esac
     case "$(printf '%s\n' "$GOT_BS" | sed -n "${k}p")" in *"$w"*) ;; *) bs_miss="${bs_miss} ${k}" ;; esac
   done < "$TMP/want_bs_words.txt"
-  assert_eq "${k}:${bs_miss}" "20:" "F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다"
+  assert_eq "${k}:${bs_miss}" "19:" "F4 AC2: brainstorming 지시 절이 옛 줄의 지시 문장을 순서대로 모두 싣는다"
   assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '사용자 선호:' "F4 AC2: 「사용자 선호:」 라벨이 없다(양성 짝: 라벨 뗀 그 문장은 위 낱말 대조가 본다)"
   # F4 AC1 — 옛 지시 문장은 줄에 하나도 없다(양성 짝: 같은 문장이 지시 파일에 있다 — 위 낱말 대조)
   k=0
@@ -158,7 +156,7 @@ if nonempty "다음 단계 줄" "$ONE"; then
     k=$((k + 1))
     assert_not_contains "$ONE" "$s" "F4 AC1: 지시 문장 ${k} 이 다음 단계 줄에 없다"
   done < "$TMP/want_bs.txt"
-  assert_eq "$k" "20" "F4 AC1(양성 대조): 지시 문장 스물을 줄과 대조했다"
+  assert_eq "$k" "19" "F4 AC1(양성 대조): 지시 문장 열아홉을 줄과 대조했다"
   # AC8 · AC16 — 순서는 지시 절 안에서 잰다
   INS="$(printf '%s\n' "$GOT_BS" | tr '\n' ' ')"
   order "brainstorming 지시 절" "$INS" "spec-distill:spec-review" "writing-plans"
@@ -166,7 +164,7 @@ if nonempty "다음 단계 줄" "$ONE"; then
   order "brainstorming 지시 절" "$INS" "이 brief 의 설계는 설계문서를 쓰는 크기다" "spec-distill:spec-review"
   assert_not_contains "$INS" "보다 이 순서가 우선한다" "AC1: 지시 절에 brainstorming 지시를 덮어쓰는 문장이 없다(D42)"
   assert_not_contains "$ONE" "보다 이 순서가 우선한다" "AC1: 다음 단계 줄에 brainstorming 지시를 덮어쓰는 문장이 없다(D42)"
-  # 두 절은 서로를 가리키지 않는다(양성 짝: 두 절을 읽었다 — 위 문장 수 스물 · 아래 공통 지시 등호)
+  # 두 절은 서로를 가리키지 않는다(양성 짝: 두 절을 읽었다 — 위 문장 수 열아홉 · 아래 공통 지시 등호)
   assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '공통 지시' "F4: brainstorming 지시 절이 공통 지시 절을 가리키지 않는다"
   assert_not_contains "$(bh_sec "$BH" '공통 지시')" 'brainstorming 지시' "F4: 공통 지시 절이 brainstorming 지시 절을 가리키지 않는다"
   # F4 AC3 — 「다른 다음 단계의 줄」 이 공통 지시를 지시 파일의 절로 가리킨다
