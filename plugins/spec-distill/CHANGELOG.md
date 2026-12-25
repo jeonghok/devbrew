@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [13.14.0] — 2026-12-25
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 아래는 모두 team 형식 로드맵(머리말 `layout: team`)에 해당한다.
 
