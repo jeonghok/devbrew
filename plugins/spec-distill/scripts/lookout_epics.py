@@ -207,18 +207,22 @@ def _from_cache(row: dict) -> dict:
             "merged_at": None, "url": None, "branch": row.get("브랜치")}
 
 
-def epic_prs(epic: str, branches: list, machine, gh, default_branch) -> list:
-    """에픽에 귀속한 PR — 브랜치마다 적힌 번호가 있으면 그 PR 하나(GitHub 결과, 없으면 PR 캐시 줄, 둘 다 없으면 상태 unknown),
-    없으면 같은 레포에서 그 브랜치로 기본 브랜치에 연 PR 전부(GitHub 결과, 그 브랜치의 답이 없으면 — 묻지 않았거나
-    답을 받지 못했으면 — PR 캐시 줄)."""
+def epic_prs(epic: str, branches: list, machine, gh, default_branch) -> tuple:
+    """(에픽에 귀속한 PR, 모든 브랜치의 답을 받아 귀속까지 했는가 — 출력의 `prs_read`).
+
+    귀속: 브랜치마다 적힌 번호가 있으면 그 PR 하나(GitHub 결과, 없으면 PR 캐시 줄, 둘 다 없으면 상태 unknown), 없으면 같은
+    레포에서 그 브랜치로 기본 브랜치에 연 PR 전부(GitHub 결과, 그 브랜치의 답이 없으면 — 묻지 않았거나 답을 받지 못했으면 —
+    PR 캐시 줄). 「그런 PR 없음」(찾지 못한 번호 · 빈 목록)도 받은 답이다."""
     rows = (machine or {}).get("PR") or []
     epic_rows = (machine or {}).get(cs.EPIC_PR) or []
     by_number = (gh or {}).get("by_number") or {}
     by_branch = (gh or {}).get("by_branch") or {}
-    out = []
+    more = (gh or {}).get("branch_more") or []   # PR 이 많아 일부만 온 브랜치 — 온 것은 귀속하되 다 읽은 것이 아니다
+    out, read = [], gh is not None
     for br in branches:
         number, row = cs.recorded_cache_row(epic_rows, rows, epic, br)
         if number is not None:
+            read = read and _number(number) in by_number
             got = by_number.get(_number(number))
             if got:
                 out.append(_from_gh(got))
@@ -227,6 +231,7 @@ def epic_prs(epic: str, branches: list, machine, gh, default_branch) -> list:
             else:
                 out.append(dict(dict.fromkeys(PR_KEYS), number=_number(number), state="unknown", branch=br))
             continue
+        read = read and bool(default_branch) and br in by_branch and br not in more
         if not default_branch:
             continue
         if gh is not None and br in by_branch:
@@ -234,7 +239,7 @@ def epic_prs(epic: str, branches: list, machine, gh, default_branch) -> list:
         else:
             out.extend(_from_cache(r) for r in rows if r.get("브랜치") == br and r.get("번호") != cs.NO_PR
                        and r.get("교차 레포") == "아니오" and r.get("baseRefName") == default_branch)
-    return out
+    return out, read
 
 
 # ── 두 입구 ──────────────────────────────────────────────────────────────────
@@ -253,6 +258,17 @@ def wanted(cwd: str, atlas: dict, deadline) -> tuple:
                 numbers.append(n)
         issues.update(doc_issue_numbers(_show(cwd, deadline, atlas.get("default_commit"), rel), repo))
     return branches, numbers, sorted(issues)
+
+
+def partly_read(atlas: dict, gh: dict) -> list:
+    """PR 이 많아 일부만 온 브랜치(`branch_more`) 가운데 그 목록으로 PR 을 읽는 에픽이 있는 것. 적힌 번호로 읽는 에픽뿐이면
+    그 PR 은 다 읽은 것이라 뺀다(`epic_prs` 의 귀속과 같은 가름)."""
+    leaning = set()
+    for _rel, report in atlas.get("items") or []:
+        recorded = (report.get("machine") or {}).get(cs.EPIC_PR) or []
+        for b in report.get("blocks") or []:
+            leaning.update(br for br in b.get("branches") or [] if cs.recorded_number(recorded, b.get("id"), br) is None)
+    return [br for br in gh.get("branch_more") or [] if br in leaning]
 
 
 def _spec(cwd, deadline, tree, path, ref, problems):
@@ -312,10 +328,12 @@ def _epic(cwd, deadline, b, fields, atlas, report, gh, rel, problems) -> dict:
         if bundle_text is None and not _absent(cwd, deadline, atlas.get("default_commit"), b["bundle"]):
             problems.append(("epic", ref, "묶음을 읽지 못했다: %s" % b["bundle"]))
     branches = b.get("branches") or []
-    if report.get("machine_error"):   # 적힌 번호를 확인하지 못했다 — 귀속하지 않는다(사유는 로드맵 줄)
-        prs = []
+    # 상태 계산이 풀지 못한 블록(로드맵 형식 깨짐 · 모르는 형식 · 설정 오류)의 빈 목록은 「브랜치 없음」 이 아니라 「모름」 이다
+    branches_unknown = not branches and b.get("stage") == RS.team_status.UNKNOWN
+    if report.get("machine_error") or branches_unknown:   # 적힌 번호나 브랜치를 모른다 — 귀속하지 않는다(사유는 로드맵 줄)
+        prs, read = [], False
     else:
-        prs = epic_prs(b.get("id"), branches, report.get("machine"), gh, atlas.get("default_branch"))
+        prs, read = epic_prs(b.get("id"), branches, report.get("machine"), gh, atlas.get("default_branch"))
     plans = b.get("plans") or []
     if not plans and specs and not b.get("tip"):   # 상태 계산은 끝 브랜치가 없는 블록의 계획을 내지 않는다
         plans, why = plans_on_default(cwd, atlas.get("default_commit"), specs, (report.get("settings") or {}).get("plans_dir"),
@@ -332,7 +350,7 @@ def _epic(cwd, deadline, b, fields, atlas, report, gh, rel, problems) -> dict:
         "intent": R.field_text(fields["의도"]) if "의도" in fields else None,
         "does": does, "does_not": does_not,
         "receives": interface_items(bundle_text, RECEIVES), "gives": interface_items(bundle_text, GIVES),
-        "prs": prs, "merged": sum(1 for p in prs if p["state"] == "merged"), "total": len(branches),
+        "prs": prs, "prs_read": read, "merged": sum(1 for p in prs if p["state"] == "merged"), "total": len(branches),
     }
 
 

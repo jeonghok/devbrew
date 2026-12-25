@@ -111,6 +111,10 @@ class Reference(unittest.TestCase):
         self.assertIn("roadmap-pr-files: ONLY", para)
         self.assertIn("둘 다", para)
         self.assertIn("묻는다", paragraph_with(section(DOC, "## 올리기와 머지"), "- `MIXED` · `UNKNOWN`"))
+        skip = sentence_with(PR_MERGE, "이 질문을 건너뛰고")
+        self.assertIn("「올리기와 머지」", skip)
+        self.assertIn("조건이 맞으면", skip)
+        self.assertIn("늘 묻는다", paragraph_with(DOC, "- 로드맵 잡기에서 「spec 하나로」 로 돌아온 일은"))
 
     def test_free_text_answers_still_ask_before_the_merge(self):
         # 깨지면: 머지에 동의하지 않은 사용자의 로드맵 PR 이 묻지 않고 머지된다
@@ -148,6 +152,29 @@ class Reference(unittest.TestCase):
         stopped = section(DOC, "## 되지 않을 때")
         self.assertIn("이어 가지 않는다", paragraph_with(stopped, "brainstorming"))
         self.assertIn("턴을 끝낸다", paragraph_with(stopped, "하나라도 되지 않으면"))
+
+    def test_what_the_user_typed_is_masked_before_it_is_written(self):
+        # 깨지면: 기타 칸에 붙인 비밀값이 상태 파일 · 로드맵 · 설계문서에 실려 커밋되고 push 된다
+        row = paragraph_with(DOC, "| `--approval` |")
+        self.assertRegex(row, r"token · key · credential .*`<REDACTED>`")
+        self.assertIn("비밀값을 가린", sentence_with(DOC, "첫 펜스 앞에는 `approval_choice`"))
+        self.assertIn("비밀값을 가린", paragraph_with(section(DOC, "## 되지 않을 때"), "이으라는 줄에 싣는"))
+
+    def test_the_design_must_be_in_this_work_tree(self):
+        # 깨지면: 로드맵이 설계문서가 없는 브랜치를 가리킨다
+        made = section(DOC, "## 만들기")
+        direct = made[made.index("### 바로 설계한 일"):]
+        check = paragraph_with(direct, "두 경로가 다르거나")
+        self.assertIn("하나도 하지 않고", check)
+        self.assertIn("「되지 않을 때」", check)
+        self.assertLess(direct.index(check), direct.index("branch --show-current"))
+        paragraph_with(section(DOC, "## 되지 않을 때"), "다른 작업 트리에 있어 시작하지 않았다 |")
+
+    def test_the_roadmap_worktree_gets_an_owner(self):
+        # 깨지면: 끊긴 일이 남긴 로드맵 worktree 가 누구 것인지 알 수 없다
+        for sub in ("own", "disown"):
+            shown = only(re.findall(r'workspace\.py" (%s [^`\n]*)' % sub, DOC), sub)
+            self.assertEqual(workspace.build_parser().parse_args(shlex.split(shown)).command, sub)
 
     def test_the_current_branch_is_checked_before_anything_is_made(self):
         # 깨지면: 기본 브랜치나 떨어진 HEAD 에서 설계한 일이 worktree · brief 를 만들고 설계문서를 고친 뒤에야 멈춘다
@@ -190,7 +217,7 @@ class Reference(unittest.TestCase):
     def test_a_stopped_handover_carries_the_chosen_answer(self):
         # 깨지면: 새 세션에서 이은 일이 승인 줄과 `make --approval` 에 넣을 글을 몰라 멈추거나 지어낸다
         stopped = section(DOC, "## 되지 않을 때")
-        for row in ("기본 브랜치라 시작하지 않았다 |", "알 수 없어 시작하지 않았다 |", "| 그 밖에 로드맵 PR 이 열리기 전 |"):
+        for row in ("다른 작업 트리에 있어 시작하지 않았다 |", "기본 브랜치라 시작하지 않았다 |", "알 수 없어 시작하지 않았다 |", "| 그 밖에 로드맵 PR 이 열리기 전 |"):
             with self.subTest(row=row):
                 self.assertRegex(sentence_with(paragraph_with(stopped, row), "고른 글"), r"고른 글과 .*담는다")
         self.assertIn("고른 글을 넣는다", paragraph_with(stopped, "- `approval_choice` 와 `make --approval`"))

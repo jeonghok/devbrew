@@ -7,6 +7,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_c
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -154,7 +155,8 @@ class Cli(unittest.TestCase):
 
     def run_cbc(self, *args):
         proc = subprocess.run([sys.executable, str(SCRIPTS / "check_bundle_coverage.py")] + list(args),
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(self.tmp.resolve().parent)))   # 임시 폴더가 어느 레포 안에 있어도 그 위를 찾지 않는다
         return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
 
     def test_impl_reads_roadmap_from_spec(self):

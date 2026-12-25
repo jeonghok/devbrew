@@ -7,6 +7,7 @@
        [--paths <경로 예약>] [--branch <에픽 브랜치>] [--flow <흐름> --output <산출물>]
        --approval <고른 글> --date <YYYY-MM-DD>
       --spec 이 있으면 설계문서를 가리키는 브랜치 에픽(--branch 가 있어야 한다), 없으면 묶음 에픽이다.
+      그 설계문서가 --branch 의 로컬 브랜치 끝 커밋에 없으면 거절한다.
       묶음 에픽의 브랜치는 --branch 가 없으면 `<지금 브랜치>-e1` 이다. 에픽 브랜치가 기본 브랜치면 거절하고,
       기본 브랜치를 알 수 없으면 확인하지 못했다고 stderr 로 내고 만든다.
       brief 옆 상태 파일의 `## 분해안` 절에 한 줄짜리 표를 쓰고 `roadmap_write.py create` 를 부른다.
@@ -26,8 +27,10 @@
       첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1 — 설계문서 · 그 브랜치 · 기본 브랜치를 읽지 못했으면 3)
   short-brief --spec <설계문서 절대경로> [--origin <첫 요청 글 파일>] [--from <작업 브랜치>]
       설계문서만 있는 일의 짧은 brief · audit · 상태 파일을 --root 의 의도 폴더에 쓴다. 커밋하지 않는다.
-      설계문서의 `source_intent` 가 온전한 brief 면 새로 만들지 않는다. 그것이 가리키는 파일은 --root 에서 찾고,
-      없으면 --from 의 로컬 브랜치 끝 커밋에서 읽는다(온전한 brief 셋은 --root 로 옮긴다).
+      설계문서의 `source_intent` 가 `type: context-brief`(옛 이름 포함)인 파일이면 새로 만들지 않고 그것을 쓴다.
+      brief 와 audit 를 읽을 수 있어야 하고 내용은 검사하지 않는다. 가리키는 파일은 --root 에서 찾고, 없으면 --from 의
+      로컬 브랜치 끝 커밋에서 읽어 --root 로 옮긴다. 상태 파일만 두 곳에 다 없으면 새로 만들고 stderr 로 알린다.
+      상태 파일의 생성 기록에 적힌 파일이 --root 에 남아 있으면(이미 로드맵을 만든 brief) 거절한다.
       원문은 받은 글자 그대로 싣는다 — 비밀값은 부르기 전에 가려져 있어야 한다.
       첫 줄: `short-brief: CREATED|EXISTING <brief 레포 상대경로>` | `short-brief: REFUSED <사유>`
   link-spec --spec <설계문서> --roadmap <로드맵 레포 상대경로>
@@ -36,7 +39,8 @@
   release --branch <에픽 브랜치> [--state <상태 파일 레포 상대경로>] [--roadmap-worktree <경로>]
       --root 의 worktree 가 쥔 그 브랜치를 놓는다(떨어진 HEAD). 브랜치는 지우지 않고 원격에 쓰지 않는다.
       --state 가 기본 브랜치(로컬에 받아 둔 `origin` 의 것 — 여기서 받아 오지 않는다)의 것과 다르면 그것으로 맞춰
-      그 파일만 커밋한 뒤 놓는다. 놓은 뒤 --roadmap-worktree 를 지운다. 놓지 않았으면 건드리지 않는다.
+      그 파일만 커밋한 뒤 놓는다. 놓은 뒤, 또는 이 worktree 가 그 브랜치를 쥐고 있지 않아 놓을 것이 없을 때
+      (stderr 로 알린다) --roadmap-worktree 를 지운다. KEPT 로 멈췄으면 건드리지 않는다.
       첫 줄: `release: DONE`(로드맵 worktree 를 지우지 않았으면 ` — ` 뒤에 그 경로와 이유) | `release: KEPT <사유>`
 
 종료 코드: 0 했다 · 1 하지 않았다 · 2 사용법 · 3 읽지 못함(사유에 「되돌리지 못했다」 가 있으면 하다가 실패했고
@@ -266,6 +270,8 @@ def cmd_make(a, root: Path) -> int:
         print("[spec-distill] 에픽 브랜치 %s 가 기본 브랜치인지 확인하지 못했다 — %s" % (branch, why), file=sys.stderr)
     elif branch == default:   # 리더가 지금 자리에서 그 브랜치를 놓고, 에픽의 커밋이 기본 브랜치에 쌓인다
         raise Stop(1, "에픽 브랜치가 기본 브랜치다: %s" % branch)
+    if a.spec is not None and _committed(top, branch, a.spec) is None:   # 리더는 이 브랜치에서 설계문서를 찾는다
+        raise Stop(1, "브랜치 %s 에 커밋된 설계문서가 없다: %s" % (branch, a.spec))
     try:
         non_s, s_ids, _k = M.brief_universe(brief_text, audit_text)
     except M.FormatError as exc:
@@ -344,16 +350,21 @@ def _committed(top: Path, branch: str, path: str) -> Optional[str]:
         raise Stop(3, "브랜치 %s 의 %s 가 UTF-8 글이 아니다" % (branch, path))
 
 
-def _here_or_committed(top: Path, path: str, branch: Optional[str]) -> tuple:
-    """(글, 이 worktree 에 있나) — 이 worktree 의 파일이 먼저고, 없으면 그 브랜치에 커밋된 것이다."""
+def _find(top: Path, path: str, branch: Optional[str]) -> tuple:
+    """(글, 이 worktree 에 있나) — 이 worktree 의 파일이 먼저고, 없으면 그 브랜치에 커밋된 것이다. 두 곳에 다 없으면 글이 None."""
     if os.path.lexists(str(top / path)):
         return _read(str(top / path), keep_newlines=True), True
     if branch is None:
         raise Stop(3, "이 worktree 에 없다: %s (--from 을 주지 않아 다른 브랜치는 보지 않았다)" % path)
-    text = _committed(top, branch, path)
+    return _committed(top, branch, path), False
+
+
+def _here_or_committed(top: Path, path: str, branch: Optional[str]) -> tuple:
+    """`_find` 와 같되, 두 곳에 다 없으면 멈춘다."""
+    text, here = _find(top, path, branch)
     if text is None:
         raise Stop(3, "이 worktree 에도 브랜치 %s 에도 없다: %s" % (branch, path))
-    return text, False
+    return text, here
 
 
 def _original_section(record: str, what: str) -> Optional[str]:
@@ -390,6 +401,11 @@ def _s1_item(original: Optional[str]) -> str:
     return record_source.first_cell_item(original)
 
 
+def _state_text(title: str, made: str) -> str:
+    """새 상태 파일의 글. made 는 무엇에서 만들었는지 적는 한 줄이다."""
+    return "---\ntype: %s\n---\n\n# %s — 상태\n\n%s" % (legacy_names.CONTEXT_STATE, title, made)
+
+
 def _short_texts(spec: str, title: str, stem: str, original: Optional[str]) -> tuple:
     """(brief, audit, 상태 파일) 의 글. 설계문서에 있는 내용은 옮기지 않고 가리킨다."""
     follow = "설계문서 %s 대로 한다" % spec
@@ -405,26 +421,31 @@ def _short_texts(spec: str, title: str, stem: str, original: Optional[str]) -> t
         brief += "\n## %s\n\n%s\n" % (head, body)
     audit = ("---\ntype: %s\n---\n\n# %s — audit\n\n%s\n## 6. 사용자 원문\n\nbrief 의 같은 절이 전부다.\n"
              % (legacy_names.CONTEXT_AUDIT, title, made))
-    state = "---\ntype: %s\n---\n\n# %s — 상태\n\n%s" % (legacy_names.CONTEXT_STATE, title, made)
     try:
         non_s, s_ids, _k = M.brief_universe(brief, audit)
     except M.FormatError as exc:
         raise Stop(1, "만들 brief 의 번호를 셀 수 없다: %s" % exc)
     if (non_s, s_ids) != ({"C1"}, {"S1"}):
         raise Stop(1, "만들 brief 의 번호가 C1 · S1 만이 아니다: %s" % " · ".join(sorted(non_s | s_ids, key=M.id_sort_key)))
-    return brief, audit, state
+    return brief, audit, _state_text(title, made)
 
 
 def _existing(top: Path, brief: str, branch: Optional[str]) -> int:
-    """온전한 brief 가 있다 — 새로 만들지 않고, 셋 가운데 이 worktree 에 없는 것만 그 브랜치에서 옮긴다."""
+    """온전한 brief 가 있다 — 새로 만들지 않고, 셋 가운데 이 worktree 에 없는 것만 그 브랜치에서 옮긴다.
+    상태 파일은 brief 보다 늦게 생긴 형식이라 옛 일에는 없다. 그것만 두 곳에 다 없으면 새로 만든다."""
     if not brief.endswith(".md"):
         raise Stop(3, "설계문서가 가리키는 brief 가 .md 파일이 아니다: %s" % brief)
-    missing = {}
-    for path in (brief,) + legacy_names.siblings(brief):
-        text, here = _here_or_committed(top, path, branch)
-        if not here:
-            missing[top / path] = text
-    _write_all(missing)
+    audit, state = legacy_names.siblings(brief)
+    found = {path: _here_or_committed(top, path, branch) for path in (brief, audit)}
+    found[state] = _find(top, state, branch)
+    made = found[state][0] is None
+    if made:
+        title = doc_title(found[brief][0], posixpath.basename(brief)[:-len(".md")])
+        found[state] = _state_text(title, "> %s 의 상태 파일이 없어 새로 만들었다.\n" % brief), False
+    _check_record(top, found[state][0])   # `make` 가 거절할 brief 다 — 설계문서를 고치기 전에 멈춘다
+    _write_all({top / path: text for path, (text, here) in found.items() if not here})
+    if made:
+        print("[spec-distill] 상태 파일이 이 worktree 에도 브랜치 %s 에도 없어 새로 만들었다: %s" % (branch, state), file=sys.stderr)
     print("short-brief: EXISTING " + brief)
     return 0
 
@@ -452,7 +473,8 @@ def cmd_short_brief(a, root: Path) -> int:
                 print("[spec-distill] 의도 기록에 `%s` 절이 없거나 비었다: %s" % (ORIGINAL_HEADING, path), file=sys.stderr)
     if original is None and a.origin is not None:
         original = _read(str(root / a.origin)).strip("\n")
-        original = original if original.strip() else None
+        if not original.strip():   # 원문이 없으면 --origin 을 빼고 부른다 — 빈 파일은 옮겨 적다 실패한 것이다
+            raise Stop(3, "--origin 파일이 비었다: %s" % a.origin)
     stem = spec_path.stem
     stem = (stem[:-len(DESIGN_TAIL)] if stem.endswith(DESIGN_TAIL) else stem) + legacy_names.CONTEXT_TAIL
     brief = _folder(top, legacy_names.SETTING_KEY) + stem + ".md"
@@ -510,8 +532,9 @@ def _changes(top: Path) -> list:
     entries = [e for e in p.stdout.decode("utf-8", "replace").split("\0") if e]
     try:
         others = {w["path"] for w in L.worktrees(top)}
-    except L.Fail:   # 목록을 모르면 거르지 않는다 — 안쪽 worktree 도 변경으로 보인다
+    except L.Fail as exc:   # 목록을 모르면 거르지 않는다
         others = set()
+        print("[spec-distill] worktree 목록을 읽지 못해 안쪽 worktree 도 변경으로 셌다 — %s" % exc, file=sys.stderr)
     # git 은 안쪽 저장소를 펼치지 않고 `?? <경로>/` 한 줄로 낸다
     return [e[3:] for e in entries
             if not (e.startswith("?? ") and e.endswith("/") and str((top / e[3:]).resolve()) in others)]
@@ -544,6 +567,7 @@ def _align_state(top: Path, state: str) -> None:
 def _drop_worktree(top: Path, path: Path) -> Optional[str]:
     """그 worktree 를 지우고 None, 지우지 않았으면 그 사유. 살피고 지우는 일은 리더의 정리와 같은 함수가 한다."""
     if not os.path.lexists(str(path)):
+        print("[spec-distill] 로드맵 worktree 자리에 아무것도 없다 — 지운 것이 없다: %s" % path, file=sys.stderr)
         return None
     try:
         L.require_user_worktree(top, path)
@@ -553,7 +577,7 @@ def _drop_worktree(top: Path, path: Path) -> Optional[str]:
             held.insert(0, "안에 다른 worktree 가 있다: %s" % " · ".join(inner))
         if not held:
             L._remove_worktree(top, plan[0], [])
-    except Exception as exc:   # 브랜치는 이미 놓았다 — 여기서 무엇이 실패해도 「놓지 않았다」 가 되지 않는다
+    except Exception as exc:   # 브랜치는 이미 놓았거나 쥐고 있지 않았다 — 여기서 무엇이 실패해도 「놓지 않았다」 가 되지 않는다
         return str(exc) if isinstance(exc, L.Fail) else "%s: %s" % (type(exc).__name__, exc)
     return " / ".join(held) or None
 

@@ -133,7 +133,7 @@ case "$o" in *"커밋하지 않았다 — 지금 기본 브랜치(main)에 있�
 c="$(mk nodec "분해됨 — ")"; generated "$c"
 o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "2" "분해됨 줄에 경로 없음: 커밋하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — 결과물 §7 에 분해됨 줄이 없다" "분해됨 줄에 경로 없음: 사유를 보인다"
+assert_contains "$o" "커밋하지 않았다 — 결과물 §7 의 분해됨 줄에 로드맵 경로가 없다" "분해됨 줄에 경로 없음: 사유를 보인다"
 
 # 4. §7 의 파일이 로드맵이 아니면(roadmap-check) 커밋하지 않는다
 c="$(mk notrm "분해됨 — $RREL/R1.md")"; generated "$c"

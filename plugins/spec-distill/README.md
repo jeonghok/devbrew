@@ -8,13 +8,14 @@
 
 ## 쓰는 법
 
-사용자가 부르는 진입 skill 은 여섯입니다.
+사용자가 부르는 진입 skill 은 일곱입니다.
 
 - `/intent-sync` — 요청이 아직 흐릿해서 방향부터 맞추고 싶을 때. 질문 라운드로 방향을 맞추고, 원문과 문답을 글자 그대로 담은 기록 파일(`<날짜>-<주제>-intent.md`)을 남겨 컨텍스트 쌓기로 넘깁니다. 질문 라운드는 mattpocock-skills 플러그인의 `grilling` skill 이 돕니다 — 설치는 아래 「Prerequisites」 에 있습니다.
 - `/context-build` — 요청을 질문과 조사로 다듬고 싶을 때(컨텍스트 쌓기). 그 결과를 정리한 문서(context brief)가 나옵니다.
 - `/roadmap-draft` — 나누기로 정한 brief 를 에픽 표와 로드맵으로 만들고 싶을 때. 로드맵 폴더가 나옵니다. 완전명은 `/spec-distill:roadmap-draft @<결과물 경로>` 입니다.
 - `/spec-review` — brainstorming 이 설계문서를 쓴 뒤 검토하고 싶을 때. 문서 리뷰 결과와 다음 단계를 고르는 질문이 나옵니다.
 - `/roadmap-status` — 로드맵의 에픽 지도(단계 · 기다리는 에픽 · 경고 · 진행 중 컨텍스트 쌓기의 조사 수)를 보고 싶을 때. 읽기만 합니다.
+- `/lookout-open` — 레포 · 에픽 · 세션의 지금 상태를 herdr 앱 안의 화면(Lookout)으로 보고 싶을 때. Lookout 을 herdr 에 넣고 엽니다. 아래 「Lookout」 절에 있습니다.
 - `/spec-distill:epic-conductor [<로드맵 경로>]` — 승인된 로드맵의 에픽을 이 세션에서 끝까지 지휘합니다(cost_class high — 시작할 때 규모를 한 줄로 알리고 진행합니다 · 지출 승인을 묻지 않습니다).
 
 ```
@@ -134,7 +135,7 @@
 - **P18 (Stagnation detection)** — 라운드 n 의 **열린 계보**(`open_lineages`) 집합이 n−1 과 같고 그 사이 진행이 0 건이면 stagnation 이고, 승인 게이트가 즉시 열린다(`shared/docreview/scripts/docreview_state.py` 의 `gate_summary`). 「진행」은 `check-intent` 를 통과한 fix 적용과 채택 결정의 permit 적용 둘을 센다 — 채택대로 고친 라운드는 계보가 같아도 stagnation 이 아니다.
 - **P18 보강 — must-catch 멈춤 기준** — 프로필이 `must_catch` 로 막는 축을 지목하면 그 밖의 rubric 축 finding 은 참고(advisory)로 라우팅돼 승인을 막지 않고 끝에서 한 번 보인다(`shared/docreview/scripts/docreview_advice.py`). 라운드별 계수 줄이 결정 기록 절에 남아 다음 사이클이 must-catch 축의 수렴 가정을 잰다(Law 3).
 - **P21 (Secret 기록 금지 / untrusted input)** — 컨텍스트 쌓기 상태 파일(커밋되는 파일이다 — `## 풀린 입력` 블록 포함)과 의도 맞추기 기록 파일(`## 원문` 절 · 라운드마다의 `받은 답:` 블록 — 사용자의 말을 적는 두 길)의 token/key/credential placeholder 치환. 옛 framing 기록 파일(seed 의 audit)도 같은 가림 표시를 쓰고, 옛 seed 본문은 줄 안의 가림 표시를 받는다. `audit_file`은 frontmatter에서 오는 신뢰 경계 밖 입력이므로 basename으로 제한한다(`../`·절대경로·서브경로 전부 거부). 끝맺음은 첫 칸에 실을 원자료(framing 기록 파일, 또는 기록으로 시작한 일의 의도 맞추기 기록)에서 비밀값으로 보이는 값을 보면 싣지 않고 멈춰 묻고, 가릴 때는 그 원자료 파일부터 가린다.
-- **P22 (Cost class)** — 모든 skill cost_class 선언 (context-build: variable / roadmap-draft: medium / intent-sync: variable / spec-review: medium / reviewing-brief: medium / epic-conductor: high / roadmap-status: low — 어느 skill 도 지출 승인을 묻지 않고(epic-conductor 의 high 는 시작할 때 규모 줄을 공시한다), 재리뷰 상한은 안전 정지이고 승인 게이트에서 사용자가 연다).
+- **P22 (Cost class)** — 모든 skill cost_class 선언 (context-build: variable / roadmap-draft: medium / intent-sync: variable / spec-review: medium / reviewing-brief: medium / epic-conductor: high / roadmap-status: low / lookout-open: low — 어느 skill 도 지출 승인을 묻지 않고(epic-conductor 의 high 는 시작할 때 규모 줄을 공시한다), 재리뷰 상한은 안전 정지이고 승인 게이트에서 사용자가 연다).
 - **P23 (Decisions Stay Refutable)** — `intent-sync`의 「재결정 규약」 절(정본은 `references/proceed-gate.md`)이 질문 라운드에서 정해진 답을 뒤 라운드나 읽은 사실이 뒤집을 때 임의 변경이 아니라 근거 제시 + 사용자에게 다시 묻기를 요구하고, 다시 정한 답은 그 라운드의 문답으로 덧붙인다(앞 라운드를 고쳐 쓰지 않는다). `context-build`도 하류에서 같은 원칙을 잇는다 — 의도 맞추기 기록(`type: intent-record`)과 옛 seed(`type: intent-seed`, 옛 기록은 `interview-seed`) 입력을 받고(둘 다 아닌 입력에는 한 줄 안내만 내고 막지 않는다), 컨텍스트 쌓기 중 새 발화가 앞 단계의 답을 뒤집으면 조용히 덮어쓰지 않고 새 발화가 이기며, §5 기각에 같은 *원래/재결정/근거* 형태로 남는다.
 
 ### Roadmap absorption (C-numbers)
@@ -146,7 +147,7 @@
 ### Anti-pattern 회피
 
 - **AP3 (Self-approval)** — writer/reviewer 물리적 분리 (frontmatter scoping).
-- **AP2 (Polite stop)** — **정본은 `references/proceed-gate.md`**. 두 proceed 게이트(spec-review 의 `## 게이트` 절 · context-build 종료 Step B)가 그 파일의 골격·두 가드·예외 경로를 공유하며, 각 skill 은 자기 어휘(옵션 라벨 · 다음 단계 줄 · 고유 스텝)만 인라인으로 갖는다. 아래는 그 계약의 **요약**이지 별개 저술이 아니다 — 계약이 바뀌면 정본을 고치고 여기를 따라 고친다. 다음 단계 추천은 hook(텍스트 주입만 가능)이 아니라 `AskUserQuestion` proceed 게이트로 전한다 — 사용자가 redirect 가능한 approval gate(P17)다. approve tail = proceed 게이트(AskUserQuestion) → 미커밋 확인(`spec-review` `## 게이트` 의 리터럴 펜스 — 미커밋이거나 git 이 확인에 실패하면 advisory 만 내고 아무것도 기록하지 않는다). 게이트를 skip한 narrate-only 종료 금지. 넘김 게이트는 모두 이어 가는 게이트 하나다 — 「이어서 <다음 단계>」 · 「수정 필요」 · 「멈춤」 이고, 승인하면 고유 단계를 마친 뒤 같은 턴에 다음 skill 을 부른다. 부르지 못하면 사유 · 다음 단계 줄 · 위치를 보이고 끝낸다. 「이어서」 를 승인하고 다음 skill 을 부르지 않은 채 요약만 하고 끝내는 것이 polite stop 이다. context-build Step B 도 같은 셋이다(하나짜리 brief 의 첫 이름은 「확정하고 이어서 리더 — 로드맵 PR 머지까지」, 리더를 쓸 수 없는 레포면 「확정하고 이어서 brainstorming」 — 둘째 질문이 붙으면 「확정하고 이어서 다음 단계로」). 기타 칸에 「/new 후」 를 적으면 고유 단계를 마친 뒤 `/new` 와 다음 단계 줄을 두 줄로 보이고 턴을 끝낸다 — 명령 노출 뒤 같은 턴에 다음 단계로 직진하는 것(가드 2 「명령 노출 뒤 조기 진행 금지」)도 게이트 P17 우회의 대칭 실패로 금지. 다음 단계 줄은 `@<brief 절대경로>` 로 시작해 새 세션이 brief 를 붙여 읽는다(정본 `## 다음 단계 명령`) — 전용 handoff 스크립트를 호출하지 않음(brief는 막 검증됨). 리더로 넘기는 일이면 다음 단계 줄은 `/spec-distill:epic-conductor <로드맵 절대경로>` 다. 「여기서 계속」 은 「이어서」 로 읽는다 — 첫 이름이 로드맵 PR 의 머지까지 밝히는 게이트에서는 이어 가되 그 머지는 묻는다.
+- **AP2 (Polite stop)** — **정본은 `references/proceed-gate.md`**. 두 proceed 게이트(spec-review 의 `## 게이트` 절 · context-build 종료 Step B)가 그 파일의 골격·두 가드·예외 경로를 공유하며, 각 skill 은 자기 어휘(옵션 라벨 · 다음 단계 줄 · 고유 스텝)만 인라인으로 갖는다. 아래는 그 계약의 **요약**이지 별개 저술이 아니다 — 계약이 바뀌면 정본을 고치고 여기를 따라 고친다. 다음 단계 추천은 hook(텍스트 주입만 가능)이 아니라 `AskUserQuestion` proceed 게이트로 전한다 — 사용자가 redirect 가능한 approval gate(P17)다. approve tail = proceed 게이트(AskUserQuestion) → 미커밋 확인(`spec-review` `## 게이트` 의 리터럴 펜스 — 미커밋이거나 git 이 확인에 실패하면 advisory 만 내고 아무것도 기록하지 않는다). 게이트를 skip한 narrate-only 종료 금지. 넘김 게이트는 모두 이어 가는 게이트 하나다 — 「이어서 <다음 단계>」 · 「수정 필요」 · 「멈춤」 이고, 승인하면 고유 단계를 마친 뒤 같은 턴에 다음 skill 을 부른다. 부르지 못하면 사유 · 다음 단계 줄 · 위치를 보이고 끝낸다. 「이어서」 를 승인하고 다음 skill 을 부르지 않은 채 요약만 하고 끝내는 것이 polite stop 이다. context-build Step B 도 같은 셋이다(하나짜리 brief 에서 이어 가는 갈래의 이름은 「확정하고 이어서 리더 — 로드맵 PR 머지까지」, 리더를 쓸 수 없는 레포면 「확정하고 이어서 brainstorming」 — 둘째 질문이 붙으면 「확정하고 이어서 다음 단계로」). 기타 칸에 「/new 후」 를 적으면 고유 단계를 마친 뒤 `/new` 와 다음 단계 줄을 두 줄로 보이고 턴을 끝낸다 — 명령 노출 뒤 같은 턴에 다음 단계로 직진하는 것(가드 2 「명령 노출 뒤 조기 진행 금지」)도 게이트 P17 우회의 대칭 실패로 금지. 다음 단계 줄은 `@<brief 절대경로>` 로 시작해 새 세션이 brief 를 붙여 읽는다(정본 `## 다음 단계 명령`) — 전용 handoff 스크립트를 호출하지 않음(brief는 막 검증됨). 리더로 넘기는 일이면 다음 단계 줄은 `/spec-distill:epic-conductor <로드맵 절대경로>` 다. 「여기서 계속」 은 「이어서」 로 읽는다 — 그 갈래의 이름이 로드맵 PR 의 머지까지 밝히는 게이트에서는 이어 가되 그 머지는 묻는다.
 - **AP5 (Trivia ceremony)** — `/context-build` first-step trivia escape (한 문장 기준 · 예시 다섯, 정본 `references/trivia-escape.md` — `/intent-sync` 도 가리킨다).
 - **AP9 (Subagent spray)** — `plugins/spec-distill/agents/` 10종(doc-critic·doc-critic-web·doc-recritic·steelman-builder·coverage-mapper·blind-spot-prober·repo-researcher·open-researcher·saturation-judge·integration-reviewer). 리더(`epic-conductor`)는 fan-out 앞에 규모(남은 에픽 · agent 약 · 순서 · 리뷰 라운드 상한 · 상한 없는 부분)를 보이고 진행한다 — 지출 승인을 묻지 않는다. 상한이 선언된 것: 조사 subagent 는 조사 호출 상한 하나(기본 60, 사용자 연장) · 문서 리뷰 엔진의 탐지 dispatch 는 라운드당 한 번(critic 사망이면 재dispatch 1회)이고 라운드 수는 재리뷰 상한 2 가 막는다(spec-review · reviewing-brief).
 - **Law 1 (Clarity) — `steelman-builder` 의심 게이트** — 의심 방향에 대해 builder 가 원안·대안 **양쪽**의 최강 케이스를 사용자 goal 기준으로 쓰고 근거가 핵심 전제에 닿는지 판정한다. 재검토를 여는 열쇠는 전제 충돌 하나 — 그 외 근거는 원안 강화·경계 다듬기에 쓴다. 판정 어휘 유지/보완/전환/보류(kept/refined/switched/deferred), 선택은 사용자.
@@ -262,6 +263,30 @@ in=$(cat); a=$(printf '%s' "$in" | <기존 명령>); b=$(printf '%s' "$in" | sh 
 캐시는 `<git 공용 디렉토리>/devbrew/control-plane.json` 하나이고 레포 파일과 git 상태는 바꾸지 않습니다. 상태 계산이 실패하면 `검사 불가` 조각이 붙습니다 — 「없음」과 섞지 않습니다.
 
 상태줄 한 번은 3초 안에 끝납니다. 넘으면 그 레포에서 마지막으로 낸 줄 뒤에 ` · 시간 초과` 를 붙여 내고, 낸 적이 없으면 `상태줄 — 시간 초과` 를 냅니다. 로드맵이 많거나 커서 첫 계산이 3초를 넘으면 `/spec-distill:roadmap-status` 를 한 번 부르면(30초 안) 같은 캐시가 채워집니다 — 다만 캐시는 브랜치나 origin/main 이 움직일 때마다 다시 계산되므로, 계산이 늘 3초를 넘는 레포에서는 상태줄에 ` · 시간 초과` 가 자주 붙습니다. 스크립트는 자기 하위 프로세스에 시간 제한을 두어 스스로 묶습니다. Claude Code 가 상태줄 실행을 도중에 버릴 때 그 자식을 끝내는지는 재지 않았습니다. 컨텍스트 쌓기 상태 파일은 일반 파일만 64 KiB 까지 읽고, 넘거나 링크 · 파이프면 `셀 수 없음` 으로 보입니다.
+
+## Lookout
+
+Lookout 은 herdr 앱 안에서 뜨는 현황 화면입니다. 레포 · 로드맵 · 에픽 · 세션의 지금 상태를 보입니다.
+
+- 보이는 것 — 화면 넷
+  - 홈 — 가장 오래 기다린 세션, 에픽 진행(단계 막대 · 로드맵별 점), 작업 중인 세션, 레포마다 GitHub 의 열린 PR(고칠 것 · 리뷰할 것 · 머지 준비 · 기다리는 중 · 초안).
+  - 입력 대기 — 사람을 기다리는 세션을 오래 기다린 차례로. 고른 세션의 대기 사유 · 기다린 시간 · 질문의 선택지가 보입니다. 선택지는 보이기만 하고 세션에 입력을 보내지 않습니다.
+  - 전체 보드 — 로드맵마다 단계 칸(대기 · 설계 · 계획 · 구현 · 완료)에 에픽 카드(번호 · 제목 · 단계 · 머지 수 · 맡은 세션).
+  - 세션 — 레포 › 로드맵마다 세션의 상태 · 역할 · 모델과 effort · 컨텍스트 · 마지막 답의 첫 줄.
+  - 레포가 여럿이거나 다른 머신에 있어도 같은 화면에 보입니다.
+- 여는 법
+  - `/spec-distill:lookout-open` — Lookout mod 가 없으면 herdr 의 mod 폴더(`<herdr 홈>/mods/lookout`)에 넣고, 깔린 판이 플러그인 판과 다르면 새 판으로 바꾼 뒤 엽니다. 이미 떠 있으면 그대로 둡니다. Lookout 이 넣지 않은 같은 이름의 폴더가 있으면 건드리지 않고 멈춥니다.
+  - 한 번 넣은 뒤에는 herdr 명령 창에서도 엽니다 — 「Lookout 열기」(덮개로) · 「Lookout — 탭으로 열기」(탭으로).
+- 떠 있는 블록으로 두기 — 플러그인이 레이아웃을 고치지 않습니다. 쓰는 레이아웃 파일의 `floating` 목록에 직접 넣습니다.
+
+  ```json
+  "floating": [ { "id": "lookout", "content": { "mod": "lookout" }, "edge": "right", "align": "start" } ]
+  ```
+
+  - `edge` 는 `top` · `right` · `bottom` · `left`, `align` 은 그 가장자리를 따라 `start` · `center` · `end` 입니다. 옆 가장자리(`left` · `right`)에서는 `"peek": <px>` 로 서랍처럼 둘 수 있습니다.
+  - 꼴은 herdr 설치본의 `AGENTS.md` 「Floating blocks」 절이 정본입니다.
+- 다른 머신의 레포 — Lookout 은 그 머신에서 수집기를 돌려 읽습니다. 그 머신에도 spec-distill 과 `python3` 가 있어야 합니다.
+- herdr 앱(`herdr-app`)이 필요합니다 — 아래 「Prerequisites」 의 herdr 앱 줄을 봅니다. 없으면 `/spec-distill:lookout-open` 이 진입에서 멈춥니다.
 
 ## Hooks Installed
 
@@ -456,6 +481,7 @@ state_branch: 켬
 - **project-init** (같은 마켓플레이스, optional) — 리더 상태 브랜치를 만들기 전에 그 플러그인이 두는 브랜치 규칙 문서(`docs/git-workflow/branch-strategy.md`)의 이름 정규식을 읽는다. 문서가 없으면 그대로 만든다.
 - **gh CLI** (외부, 필수) — 리더가 PR 캐시를 채우고(`ledger pr-refresh`) 머지됨을 판정할 때 쓴다. 호출마다 `origin` 에서 도출한 `<호스트>/<owner>/<repo>` 를 명시한다(`-R`, `-R` 을 받지 않는 레포 조회는 인자로). 스크립트와 문서의 bash 펜스가 gh 를 찾고 부르는 자리는 `scripts/gh_repo.py` 하나다(지휘 절차서가 글로 적은 PR 열기는 gh 를 직접 부르고, 레포는 그 모듈의 `slug` 로 준다). 없으면 gh 를 쓰는 진입(리더 · 분해 뒤 로드맵 흐름)에서 멈추고 설치 방법을 보인다. 나누지 않은 일의 게이트는 멈추지 않는다 — 리더 대신 brainstorming · 계획 작성으로 이어 가고 그 이유를 보인다. 인증이 안 됐으면 첫 gh 호출에서 `gh auth login --hostname <호스트>` 를 보이고 멈춘다. 지원하는 레포는 `origin` 이 GitHub(gh 가 다루는 호스트)인 레포다 — `origin` 을 읽지 못하거나 gh 가 그 레포를 다루지 못하면 이유를 보이고 멈춘다. 상태줄과 `/spec-distill:roadmap-status` 는 gh 를 부르지 않고 PR 캐시만 읽는다. 나눈 일은 로드맵 잡기가 끝맺음에서 커밋 뒤 브랜치를 push 하고 gh 로 PR 을 열고, 사용자가 고르면 PR 주소의 레포가 `origin` 인지 대조하고 CI 검사가 끝난 뒤 PR 을 열 때 push 한 끝 커밋에 묶어 머지한 다음, PR 이 실제로 머지됐는지 확인하고 `origin` 을 받는다 — 리더가 로드맵을 기본 브랜치에서 읽기 때문이다. 나누지 않은 일도 에픽 하나짜리 로드맵의 PR 을 같은 펜스로 열고 머지한다 — 머지까지 밝힌 선택지를 골랐고 PR 이 의도 폴더와 로드맵 폴더의 파일만 바꾸면 묻지 않고 머지한다. 나눈 일은 gh 가 없거나 실패하면 그 걸음만 건너뛰고 직접 머지하라고 알린다. 나누지 않은 일은 gh 가 실패하면 사유와 다음에 칠 줄을 보이고 멈춘다.
 - **herdr-core** (외부, 권장) — 있으면 리더가 계획 · 구현 담당자를 `hc` 로 따로 띄운 세션으로 돌린다. 없으면 계획 · 구현 담당자는 하위 agent 로 돈다 — 설치를 요구하지 않고 알린다. 명령 문법은 판마다 바뀌므로 매번 `hc --skill` 에서 읽는다.
+- **herdr 앱** (`herdr-app`, 외부, Lookout 에 필요) — Lookout 화면은 herdr 앱 안에서 뜬다. 없으면 `/spec-distill:lookout-open` 이 진입에서 멈추고 herdr 앱이 필요하다고 보인다 — 다른 진입은 이 앱 없이 돈다.
 - **codex CLI** (외부, optional) — 있으면 문서 리뷰 엔진 라운드(design doc · context brief)에 병렬 독립 co-reviewer로 참여(model diversity). 없거나 auth 미설정이면 Claude-only로 graceful degrade + loud advisory(crash 없음). kill switch `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1`.
 
 ## License

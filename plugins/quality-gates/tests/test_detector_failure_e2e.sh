@@ -90,7 +90,7 @@ pin_line() { assert_eq "$(grep -cxF -- "$1" "$SKILL")" "1" "$2"; }
 note "── rule_pins"
 pin_line '응답의 지적은 대조 결과와 무관하게 지적 목록으로 옮긴다 — 끝 값이 맞지 않은 응답의 지적도 옮긴다. 나눠 돌렸으면 모든 묶음 응답의 지적을, 한 번 다시 불렀으면 앞 응답의 지적도 옮긴다(겹치면 합성기가 흡수한다).' \
   "SKILL 의 옮기기 규칙 — 대조 결과와 무관하게 지적을 옮긴다(아래 케이스가 쓰는 findings.yaml 의 근거)"
-pin_line '- `fail: 끝 값 없음` · `fail: 읽지 못함` — 그 리뷰어의 지금 실패 길이다. 보안은 각도 파일에 `security: absent(source-failed)`(아래 fail-closed), 외부는 끝 줄의 「실패」다. 끝 줄에 사유를 괄호로 붙인다 — `실패: <리뷰어>(끝 값 없음)` · `실패: <리뷰어>(읽지 못함)`.' \
+pin_line '- `fail: 끝 값 없음` · `fail: 읽지 못함` — 그 리뷰어의 지금 실패 길이다. 보안은 각도 파일에 `security: absent(source-failed)`(아래 fail-closed), 외부는 끝 줄의 「실패」다. 끝 줄에서 그 사유(끝 값 없음 · 읽지 못함)도 함께 알린다.' \
   "SKILL 의 대응 — security: fail 이면 각도 파일에 absent(source-failed)(아래 케이스가 쓰는 angles.txt 의 근거)"
 
 note "── security_failed_findings_kept"
@@ -193,7 +193,7 @@ chmod 700 "$RDIR"
 assert_eq "$rc" "4" "세션 폴더를 읽지 못하면 리뷰어 대조가 rc 4"
 assert_contains "$out" "[qg_nonce] 읽지 못했다" "그때 stderr 에 읽지 못했다 줄"
 assert_not_contains "$out" "security: " "그때 리뷰어 판정 줄이 없다"
-pin_line '- 마지막 줄이 `<리뷰어 이름>: …` 이 아니고 펜스가 0 이 아닌 값으로 끝나면(rc 4 `[qg_nonce] 읽지 못했다 — <경로>` · rc 2 「리뷰어 이름이 꼴 밖이다」) stderr 줄을 그대로 보이고 그 리뷰어를 `fail: 응답 없음` 과 같이 센다 — 지금의 죽은 리뷰어 길이다(끝 줄에 괄호 없음). 대조를 다시 돌리지 않는다.' \
+pin_line '- 마지막 줄이 `<리뷰어 이름>: …` 이 아니고 펜스가 0 이 아닌 값으로 끝나면(rc 4 `[qg_nonce] 읽지 못했다 — <경로>` · rc 2 「리뷰어 이름이 꼴 밖이다」) stderr 줄을 그대로 보이고 그 리뷰어를 `fail: 응답 없음` 과 같이 센다 — 지금의 죽은 리뷰어 길이다(끝 줄에서 위 두 사유를 대지 않는다). 대조를 다시 돌리지 않는다.' \
   "SKILL — 판정 줄 없이 0 이 아닌 대조는 그 리뷰어를 응답 없음으로 센다"
 
 note "── no_session_copies_of_responses"
