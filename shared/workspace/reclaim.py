@@ -620,7 +620,7 @@ def _commit(scan: Scan, oid: str) -> Tuple[str, List[str]]:
 def _merged_tree(scan: Scan, parents: List[str]) -> str:
     """두 커밋을 combine-tips.sh 와 같은 호출로 다시 합친 트리."""
     rc, out, err = scan.git(scan.main, "merge-tree", "--write-tree", *parents)
-    if rc == 1:
+    if rc == 1 and out:   # 읽지 못한 커밋에도 1 이다 — 충돌이면 트리를 함께 낸다
         raise Fail(2, "두 부모를 다시 합치면 충돌한다")
     if rc:
         raise Fail(2, "git merge-tree: %s" % workspace._one_line(err or out))

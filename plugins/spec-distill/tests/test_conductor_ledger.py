@@ -881,6 +881,45 @@ class Resources(Repo):
         self.assertTrue(outer.exists())
         self.assertEqual([r["경로"] for r in self._rows()], [str(outer)])
 
+    def test_cleanup_says_both_the_failed_removal_and_the_rows_left(self):
+        """안쪽만 지우고 바깥을 못 지운 뒤 장부까지 바쁘다 — 바깥의 까닭이 남은 줄의 안내에 가려지지 않는다."""
+        outer = self._owned_wt("wt-h6", "feature/h6")
+        inner = self._nested(outer)
+        self._row(inner)
+        real, before = L.git, self._rows()
+
+        def fake(root, *args):
+            if args[:2] == ("worktree", "remove") and args[2] == str(outer.resolve()):
+                return 1, "", "forced failure"
+            return real(root, *args)
+        fd = os.open(str(self._mdir()), os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        with mock.patch.object(L, "git", fake), mock.patch.object(L.ledger_lock, "WAIT_SECONDS", 0.1):
+            rc, out = self._cleanup(outer)
+        self.assertEqual((rc, inner.exists(), outer.exists(), self._rows()), (3, False, True, before), out)
+        self.assertIn("forced failure", out)
+        self.assertIn("경로=%s" % inner, out)
+        self.assertEqual(out.rpartition("로 뺀다: ")[2].strip(), "경로=%s" % inner, out)
+
+    def test_rows_that_could_not_be_read_are_not_called_left(self):   # 읽지 못한 장부의 줄을 있다고 하지 않는다
+        gone = self._owned_wt("wt-h8", "feature/h8").resolve()
+        args = mock.Mock(roadmap=RM, session=SID)
+        with mock.patch.object(L, "update", side_effect=L.Fail(3, "쓰지 못했다")), \
+                mock.patch.object(L, "load", side_effect=L.Fail(2, "장부를 읽지 못했다")), self.assertRaises(L.Fail) as failed:
+            L._drop_resource_rows(str(self.w), args, {gone})
+        self.assertIn("남은 줄은 확인하지 못했다(장부를 읽지 못했다)", str(failed.exception))
+        self.assertIn(str(gone), str(failed.exception))
+
+    def test_cleanup_that_cannot_write_says_the_folder_is_gone(self):   # 장부가 바쁜 때만의 일이 아니다
+        p = self._owned_wt("wt-h7", "feature/h7")
+        os.chmod(str(self._mdir()), 0o500)
+        self.addCleanup(os.chmod, str(self._mdir()), 0o755)
+        rc, out = self._cleanup(p)
+        self.assertEqual((rc, p.exists(), len(self._rows())), (3, False, 1), out)
+        self.assertIn("경로=%s" % p, out)
+        self.assertIn("Permission denied", out)
+
     def test_cleanup_planned_worktree_head_is_not_a_safe_root(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         outer = self.add_wt("wt-i2")
@@ -2377,6 +2416,15 @@ exec "%s" "$@"
         self.assertEqual(len(err.splitlines()), 1, err)
         self.assertIn(self.dead, err)   # 끝난 번호가 그대로라는 사실을 말한다
         self.assertIn("받은 임시 폴더도 적지 않았다: /t/a", err)
+        self.assertEqual(self.owners(), {"agent-a1": before})
+
+    def test_folder_already_recorded_is_not_called_unrecorded(self):
+        wt = self.wt(self.HOME + "/agent-a1")
+        before = self.own(wt, epic="rm/A1", purpose="구현", pid=self.dead, tmp="/t/a")
+        with self.broken_git('[[ "$key" = *.pid ]]', "could not write config file"):
+            _out, err = self.register(self.AGAIN, "--tmp", "/t/a")
+        self.assertIn(self.dead, err)
+        self.assertNotIn("적지 않았다", err)
         self.assertEqual(self.owners(), {"agent-a1": before})
 
     def test_rewriting_never_reads_as_a_finished_review(self):   # 쓰는 도중 어디서 끊겨도

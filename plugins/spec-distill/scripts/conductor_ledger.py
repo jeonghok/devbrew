@@ -1272,16 +1272,20 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
 
 
 def _drop_resource_rows(root, a, gone: set) -> None:
-    """이미 지운 것(gone — 링크를 푼 경로)의 자원 줄을 뺀다. 장부가 바빠 못 빼면 다시 부르라고 하지 않는다 — 폴더가 이미 없어
-    거절된다. 남은 일은 그 줄을 빼는 것뿐이다."""
+    """이제 없는 폴더들(gone — 링크를 푼 경로)의 자원 줄을 뺀다. 빼지 못했으면 폴더가 없다는 것과 남은 줄을 함께 알린다 —
+    사용자 worktree 는 다시 부르면 「폴더가 없다」 로 거절되어, 남은 줄은 `drop` 으로만 뺄 수 있다."""
     try:
         update(root, a.roadmap, a.session,
                lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
-    except LedgerBusy as exc:
-        left = [r["경로"] for r in load(root, a.roadmap)["자원"] if Path(r["경로"]).resolve() in gone]
+    except Exception as exc:   # 폴더는 이미 없다 — 까닭이 무엇이든 남은 줄을 알린다
+        try:
+            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if Path(r["경로"]).resolve() in gone]
+        except Exception as unread:
+            raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 남은 줄은 확인하지 못했다(%s). 없는 폴더: %s"
+                       % (_why(exc), _why(unread), ", ".join(sorted(map(str, gone)))))
         if left:
-            raise Fail(3, "폴더는 지웠고 자원 줄 %d개를 빼지 못했다 — %s. 줄마다 `conductor_ledger.py drop --section \"자원\" --where \"경로=<경로>\"` 로 뺀다: %s"
-                       % (len(left), exc.why, ", ".join("경로=%s" % p for p in left)))
+            raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 줄마다 `conductor_ledger.py drop --section \"자원\" "
+                               "--where \"경로=<경로>\"` 로 뺀다: %s" % (_why(exc), ", ".join("경로=%s" % p for p in left)))
 
 
 def _named_by_live(root, rows: list) -> Callable[[Path], set]:
@@ -1599,8 +1603,13 @@ def c_cleanup(root, a) -> int:
         done: list = []
         try:
             ok = _remove_user_worktree(root, path, a.unlock, done)
-        finally:
-            _report_done(root, a, done, path)
+        except BaseException as exc:
+            try:
+                _report_done(root, a, done, path)
+            except Fail as also:   # 지우지 못한 까닭을 남은 줄의 안내로 덮지 않는다
+                raise Fail(exc.rc if isinstance(exc, Fail) else 3, "%s · 지운 안쪽 것: %s" % (_why(exc), also))
+            raise
+        _report_done(root, a, done, path)
         if not ok:
             return 1
         if path.exists():

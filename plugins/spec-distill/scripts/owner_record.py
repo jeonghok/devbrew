@@ -209,10 +209,10 @@ def assign(root, worktree, roadmap: str, epic: str, purpose: str, pid: Optional[
         if owner["state"] in ("known", "unknown") and _kept_from(scan, w["path"], judged, roadmap, purpose, agent):
             was = "목적 %s" % (owner["purpose"] or "없음") if owner["state"] == "known" else "목적을 읽지 못했다"
             _say("다른 agent 의 자리라 있는 주인 기록을 그대로 뒀다", " · ".join(
-                [w["listed"], was] + ([owner["reason"]] if owner["reason"] else [])) + _untold(tmp))
+                [w["listed"], was] + ([owner["reason"]] if owner["reason"] else [])) + _untold(tmp, owner))
             return kept
         if owner["state"] == "unknown" or owner["reason"]:
-            _say("있는 주인 기록을 가리지 못해 그대로 뒀다", (owner["reason"] or "") + _untold(tmp))
+            _say("있는 주인 기록을 가리지 못해 그대로 뒀다", (owner["reason"] or "") + _untold(tmp, owner))
             return kept
         current = owner["state"] == "known"
         fits = current and _fits(scan, judged, roadmap, epic, purpose)
@@ -253,9 +253,10 @@ def same_text(a: Optional[str], b: str) -> bool:
     return a is not None and unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)
 
 
-def _untold(tmp: Optional[str]) -> str:
-    """받은 임시 폴더를 적지 않고 돌아갈 때 까닭 뒤에 붙이는 말 — 짝이 적히지 않은 폴더는 담당자의 정리가 보지 않는다."""
-    return " · 받은 임시 폴더도 적지 않았다: %s" % tmp if tmp else ""
+def _untold(tmp: Optional[str], owner: dict) -> str:
+    """받은 임시 폴더를 적지 않고 돌아갈 때 까닭 뒤에 붙이는 말 — 짝이 적히지 않은 폴더는 담당자의 정리가 보지 않는다. 있는
+    기록 owner 에 이미 같은 폴더가 적혀 있으면 빈 글이다."""
+    return " · 받은 임시 폴더도 적지 않았다: %s" % tmp if tmp and not same_text(owner.get("tmp"), tmp) else ""
 
 
 def _left(root, w: dict) -> str:
@@ -283,7 +284,7 @@ def _refresh(root, w: dict, owner: dict, pid: Optional[str], tmp: Optional[str])
     if now != (owner["pid"] or ""):
         rc, why = workspace.set_owner_field(w["listed"], "pid", now)
         if rc != workspace.OK:
-            return _say("주인 기록의 프로세스 번호를 고치지 못했다", why + _left(root, w) + _untold(tmp))
+            return _say("주인 기록의 프로세스 번호를 고치지 못했다", why + _left(root, w) + _untold(tmp, owner))
     if tmp and not owner["tmp"]:
         rc, why = workspace.set_owner_field(w["listed"], "tmp", tmp)
         if rc != workspace.OK:

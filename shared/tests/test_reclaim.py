@@ -818,6 +818,12 @@ class CopyKeptTests(SweepCase):
         oid = rig.commit_tree(p.stdout.splitlines()[0], b1, b2, title="qg: combine step 1")
         self.kept(rig.copy(self.outer, "qg-head-x1", oid, "qg-head"), "다른 브랜치에 없는 커밋", "견주지 못했다(두 부모를 다시 합치면 충돌한다)")
 
+    def test_unreadable_parent_is_not_called_a_conflict(self):   # git 은 읽지 못한 커밋에도 충돌과 같은 종료 코드 1 을 낸다
+        out, _took = self.rig.python("try:\n    reclaim._merged_tree(reclaim.Scan(sys.argv[2]), ['main', '1' * 40])\n"
+                                     "except reclaim.Fail as exc:\n    print(exc)")
+        self.assertIn("git merge-tree: ", "\n".join(out))
+        self.assertNotIn("충돌한다", "\n".join(out))
+
     def test_sealed_chain_longer_than_the_limit_is_kept(self):
         # 봉인 63개와 브랜치에 있는 부모 하나까지 64개를 본다. 하나 더 쌓은 것은 남긴다
         rig = self.rig
@@ -1797,7 +1803,7 @@ class LeftoverTests(SweepCase):
     def test_orphan_tmp_of_other_work_says_whether_its_creator_is_alive(self):
         # `cleanup --path` 는 이 폴더를 확인 없이 지운다 — 고르는 사용자에게 산 세션의 것인 것이 보여야 한다
         rig = self.rig
-        for num, pid, word in (("a1", rig.live(), "pid "), ("a2", None, "끝났는지 모른다")):
+        for num, pid, word in (("a1", rig.live(), "인 프로세스가 있다(만든 세션인지는"), ("a2", None, "끝났는지 모른다")):
             with self.subTest(word):
                 tmp = rig.tmp_dir(num)
                 self.record_kept(rig.forgotten(num, purpose="계획", pid=pid, tmp=tmp), tmp,
