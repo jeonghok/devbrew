@@ -45,7 +45,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         proc = subprocess.Popen(
             [BASH, "tools/suite/run-all.sh"], cwd=repo, env=clean_env(TMPDIR=self.tmp, **extra),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, start_new_session=True,
-            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+            preexec_fn=lambda: [signal.signal(s, signal.SIG_DFL) for s in (signal.SIGINT, signal.SIGHUP)])
         self.addCleanup(self._end, proc)
         return proc
 
@@ -213,7 +213,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         self.assertEqual(self.outer_dirs(), [])
 
     def test_stop_leaves_no_process(self):
-        for sig, code in ((signal.SIGINT, 130), (signal.SIGTERM, 143)):
+        for sig, code in ((signal.SIGHUP, 129), (signal.SIGINT, 130), (signal.SIGTERM, 143)):
             names = [self.mark("%d-%s" % (code, n)) for n in ("main", "stubborn", "py")]
             repo = self.make_repo({
                 "shared/tests/test_long.sh":

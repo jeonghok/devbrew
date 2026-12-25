@@ -719,7 +719,6 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
             "open(%r, 'w').write(str(n))\n"
             "print('%%d.000 0' %% n)\n"
             "if n == 8:\n"   # 시작 1 + 대상 셋 × 2 + 끝 1
-           
             "    os.remove(%r)\n"
             "    os.mkdir(%r)\n" % (counter, counter, counter, path, path))
         repo = self.stamp_fails_repo(fake)

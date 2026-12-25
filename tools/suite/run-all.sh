@@ -66,11 +66,11 @@ kill_group() {
 
 # stop <종료 코드> — 띄운 테스트를 끝내고 나간다.
 stop() {
-  trap '' INT TERM
+  trap '' HUP INT TERM
   [ -z "$XP" ] || kill_group
   exit "$1"
 }
-trap 'stop 130' INT; trap 'stop 143' TERM
+trap 'stop 129' HUP; trap 'stop 130' INT; trap 'stop 143' TERM
 
 # launch <동시에 도는 수> < <번호 파일> — NUL 로 끊은 번호를 run_one.sh 로 띄우고 끝날 때까지 기다린다.
 # 파이프로 넘기면 하위 셸에서 돌아 trap 이 듣지 않는다. 배경 작업은 SIGINT 를 무시하므로 set -m 으로 묶음을 따로 만든다.
