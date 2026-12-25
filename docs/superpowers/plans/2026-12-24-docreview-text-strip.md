@@ -575,7 +575,7 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 |---|---|---|---|---|
 | B6 · 절차서 `reviewing-document.md` 8단계 · `spec-review/SKILL.md` `## 게이트` · `reviewing-brief/SKILL.md` `## 게이트` | 없음(질문 재료의 `EXTRA_SUMMARY` 가 싣던 사실이다 — #L315) | 더함 | 「추가 라운드를 열지 묻는 질문에서는 재리뷰 상한에 닿았다는 것도 알린다.」 세 파일이 같은 글자다 | 없음 |
 | B8 · `plugins/spec-distill/references/redecompose.md` 의 끝 문장 | 「(기본 하나 — 여럿이거나 병렬이면 밝힌다)」 | 지움 | 남는 알림: 다음 할 일 | 없음 |
-| B9 · `reviewing-brief/SKILL.md` `## 게이트` 의 펜스 뒤와 「polite stop 금지」 | 결과 글을 내지 못했을 때 어디로 가는지가 절차서와 어긋난다 | 더함 | 리뷰가 끝나지 않았다는 것과 사유를 알리고, 기록을 남긴 뒤 Step B 로 돌아간다. 예외 목록에 「결과 글을 내지 못함」 을 더한다 | `test_reviewing_brief_skill.sh` 16절에 확인 둘(갈 곳 · 앞서 받은 값을 넘기지 않는 것)을 더하고, 예외 목록의 확인에 이 경로를 넣음 |
+| B9 · `reviewing-brief/SKILL.md` `## 게이트` 의 펜스 뒤와 「polite stop 금지」 | 결과 글을 내지 못했을 때 어디로 가는지가 절차서와 어긋난다 | 더함 | 리뷰가 끝나지 않았다는 것과 사유를 알리고, 기록을 남긴 뒤 Step B 로 돌아간다. 예외 목록에 「결과 글을 내지 못함」 을 더한다 | `test_reviewing_brief_skill.sh` 16절에 확인 셋(갈 곳 · 앞서 받은 값을 넘기지 않는 것 · 기록에 완료로 적지 않는 것)을 더하고, 예외 목록의 확인에 이 경로를 넣음 |
 | 머지 앞 리뷰 · 절차서 `reviewing-document.md` 의 「기타 칸의 「전문」」 | 「「전문」 줄이 가리키는 파일의 글」 · 「다시 띄운 질문에도 「전문」 줄이 있다」 | 줄임 | 「전문 파일의 글」 · 「다시 띄운 질문에서도 전문 파일의 경로를 알린다」<br>남는 알림: 전문 파일의 글 · 전문 파일의 경로 | 없음 |
 | B10 · `docreview_state.py` 의 `_decision_fact_lines` | 표시용 칸(`decision_view`)이 없으면 지적에 고치면 · 그대로 두면이 있어도 적지 않았다고 표시한다 | 고침 | 지적에 적힌 두 칸을 보이고, 그것도 없을 때만 적지 않았다고 표시한다. 라우팅을 거친 결정에는 늘 표시용 칸이 있어 리뷰에서 보는 글은 같다 | `cases_ask.sh` 에 `case_gate_render_fields_without_view` 를 더함 |
 
@@ -1010,7 +1010,7 @@ README 의 바뀌는 문장(새-RB-22 – 32)을 무는 테스트는 찾지 못�
 - 한 행이 케이스 하나일 때도, 한 파일의 줄 묶음일 때도 있다. 사라지는 확인은 32행(지움 29 · 합침 1 · 줄임 2)이다.
 - 통째로 지우는 케이스 함수는 19개다: `cases_ask.sh` 의 18개와 `cases.sh` 의 `case_category_unglossed_disclosed`. `test_docreview_ask.sh` 가 부르는 케이스는 34개에서 16개가 된다(이름을 바꾸는 넷 포함). 머지 앞 리뷰 뒤에 하나를 더해 지금은 17개다.
 - 지우는 준비 파일은 하나다: `shared/tests/fixtures/docreview/critic-unglossed.txt`. 지우는 변이는 하나다: `summary_width_changed`.
-- 과제 안에서는 새 테스트 파일 · 새 케이스 함수를 만들지 않는다. 있는 케이스의 기댓값에 더하는 것은 설계 `## 테스트` 가 정한 둘이다(`case_choices_offered_equal_accepted` · `test_docreview_gate_plain.sh` 의 `blocked_expired` — 기한이 지나 막힌 결정의 줄). 머지 앞 리뷰 뒤에 있는 케이스와 파일에 확인을 더했다(2026-12-25): 앞의 케이스에 「반대라고 한 결정」 줄, `case_AC38_r4_m1_revert_target_flagged` 에 원복하면 돌아갈 글의 줄, `test_gate_text_wiring.sh` 에 결과 글을 내지 못했을 때의 종료 코드. 재리뷰 뒤에 셋을 더했다(2026-12-26): `test_reviewing_brief_skill.sh` 에 결과 글을 내지 못했을 때 갈 곳과 앞서 받은 값을 넘기지 않는 것, `test_plain_gate_templates.sh` 에 `spec-review` 가 경고를 빠뜨리지 않고 알리는 것. B10 의 고침에는 새 케이스 함수 하나(`case_gate_render_fields_without_view`)를 더했다.
+- 과제 안에서는 새 테스트 파일 · 새 케이스 함수를 만들지 않는다. 있는 케이스의 기댓값에 더하는 것은 설계 `## 테스트` 가 정한 둘이다(`case_choices_offered_equal_accepted` · `test_docreview_gate_plain.sh` 의 `blocked_expired` — 기한이 지나 막힌 결정의 줄). 머지 앞 리뷰 뒤에 있는 케이스와 파일에 확인을 더했다(2026-12-25): 앞의 케이스에 「반대라고 한 결정」 줄, `case_AC38_r4_m1_revert_target_flagged` 에 원복하면 돌아갈 글의 줄, `test_gate_text_wiring.sh` 에 결과 글을 내지 못했을 때의 종료 코드. 재리뷰 뒤에 다섯을 더했다(2026-12-26): `test_reviewing_brief_skill.sh` 에 결과 글을 내지 못했을 때 갈 곳, 앞서 받은 값을 넘기지 않는 것, 기록에 완료로 적지 않는 것, `test_gate_text_wiring.sh` 에 두 펜스가 첫 줄에서 플러그인 루트 변수를 정하고 마지막 줄이 그 변수를 쓰는 것, `test_plain_gate_templates.sh` 에 `spec-review` 가 경고를 빠뜨리지 않고 알리는 것. B10 의 고침에는 새 케이스 함수 하나(`case_gate_render_fields_without_view`)를 더했다.
 
 ### 표에서 따로 볼 것
 
