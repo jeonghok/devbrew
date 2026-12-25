@@ -22,8 +22,9 @@
   usable [--spec <설계문서 절대경로>]
       origin 이 저장소로 읽히고 gh 가 있는가. 호스트(SSH 별칭은 푼다)가 github.com 이 아니면 gh 의 로그인 목록
       (hosts.yml)에 있어야 한다. 토큰이 지금 통하는지는 보지 않는다.
-      --spec 이 있으면 그 설계문서가 있는 작업 트리의 지금 브랜치도 본다 — 기본 브랜치이거나, 기본 브랜치를 알 수 없어
-      그런지 확인하지 못했으면 NO 다. 브랜치 위가 아니면(detached HEAD) 거르지 않는다. 원격에 묻지 않는다.
+      --spec 이 있으면 그 설계문서가 있는 작업 트리도 본다 — --root 의 작업 트리와 다르거나, 지금 브랜치가 기본
+      브랜치이거나, 기본 브랜치를 알 수 없어 그런지 확인하지 못했으면 NO 다. 브랜치 위가 아니면(detached HEAD)
+      브랜치로는 거르지 않는다. 원격에 묻지 않는다.
       첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1 — 설계문서 · 그 브랜치 · 기본 브랜치를 읽지 못했으면 3)
   short-brief --spec <설계문서 절대경로> [--origin <첫 요청 글 파일>] [--from <작업 브랜치>]
       설계문서만 있는 일의 짧은 brief · audit · 상태 파일을 --root 의 의도 폴더에 쓴다. 커밋하지 않는다.
@@ -41,7 +42,8 @@
       --state 가 기본 브랜치(로컬에 받아 둔 `origin` 의 것 — 여기서 받아 오지 않는다)의 것과 다르면 그것으로 맞춰
       그 파일만 커밋한 뒤 놓는다. 놓은 뒤, 또는 이 worktree 가 그 브랜치를 쥐고 있지 않아 놓을 것이 없을 때
       (stderr 로 알린다) --roadmap-worktree 를 지운다. KEPT 로 멈췄으면 건드리지 않는다.
-      첫 줄: `release: DONE`(로드맵 worktree 를 지우지 않았으면 ` — ` 뒤에 그 경로와 이유) | `release: KEPT <사유>`
+      첫 줄: `release: DONE`(로드맵 worktree 를 지우지 않았거나 그 자리에 아무것도 없었으면 ` — ` 뒤에 그 경로와
+      이유. 지우려고 잠금을 푼 뒤에 실패했으면 그것도) | `release: KEPT <사유>`
 
 종료 코드: 0 했다 · 1 하지 않았다 · 2 사용법 · 3 읽지 못함(사유에 「되돌리지 못했다」 가 있으면 하다가 실패했고
           그 파일이 남았다). 레포 설정의 알림과 경고는 stderr 로 낸다.
@@ -565,10 +567,10 @@ def _align_state(top: Path, state: str) -> None:
 
 
 def _drop_worktree(top: Path, path: Path) -> Optional[str]:
-    """그 worktree 를 지우고 None, 지우지 않았으면 그 사유. 살피고 지우는 일은 리더의 정리와 같은 함수가 한다."""
+    """그 worktree 를 지우고 None, 지우지 않았으면 판정 줄에 붙일 글. 살피고 지우는 일은 리더의 정리와 같은 함수가 한다."""
     if not os.path.lexists(str(path)):
-        print("[spec-distill] 로드맵 worktree 자리에 아무것도 없다 — 지운 것이 없다: %s" % path, file=sys.stderr)
-        return None
+        return "로드맵 worktree 자리에 아무것도 없다 — 지운 것이 없다: %s" % path
+    done = []
     try:
         L.require_user_worktree(top, path)
         plan, held = L._plan_and_held(top, path, False)
@@ -576,10 +578,14 @@ def _drop_worktree(top: Path, path: Path) -> Optional[str]:
         if inner:   # 받은 경로 하나만 지운다 — 안의 것은 남의 자리일 수 있다
             held.insert(0, "안에 다른 worktree 가 있다: %s" % " · ".join(inner))
         if not held:
-            L._remove_worktree(top, plan[0], [])
+            L._remove_worktree(top, plan[0], done)
     except Exception as exc:   # 브랜치는 이미 놓았거나 쥐고 있지 않았다 — 여기서 무엇이 실패해도 「놓지 않았다」 가 되지 않는다
-        return str(exc) if isinstance(exc, L.Fail) else "%s: %s" % (type(exc).__name__, exc)
-    return " / ".join(held) or None
+        held = [str(exc) if isinstance(exc, L.Fail) else "%s: %s" % (type(exc).__name__, exc)]
+        if any(unlocked and not removed for _path, unlocked, removed in done):
+            held.append("잠금은 풀었고 다시 잠그지 않았다")
+    if not held:
+        return None
+    return "로드맵 worktree 를 지우지 않았다: %s (%s)" % (path, " / ".join(" / ".join(held).splitlines()))
 
 
 def cmd_release(a, root: Path) -> int:
@@ -603,24 +609,26 @@ def cmd_release(a, root: Path) -> int:
             raise Stop(1, "브랜치를 놓지 못했다: %s" % _said(done))
     line = "release: DONE"
     if a.roadmap_worktree is not None:
-        path = root / a.roadmap_worktree
-        why = _drop_worktree(top, path)
-        if why:
-            line += " — 로드맵 worktree 를 지우지 않았다: %s (%s)" % (path, " / ".join(why.splitlines()))
+        left = _drop_worktree(top, root / a.roadmap_worktree)
+        if left:
+            line += " — " + left
     print(line)
     return 0
 
 
 # ── 갈 수 있는 일 ────────────────────────────────────────────────────────────
 
-def _check_spec_branch(spec: Path) -> None:
-    """설계문서가 있는 작업 트리가 기본 브랜치 위이거나 그런지 확인하지 못했으면 멈춘다."""
+def _check_spec_tree(root: Path, spec: Path) -> None:
+    """설계문서가 있는 작업 트리가 root 의 것과 다르거나, 기본 브랜치 위이거나, 그런지 확인하지 못했으면 멈춘다."""
     if not spec.is_file():
         raise Stop(3, "설계문서를 찾지 못했다: %s" % spec)
     try:
         top = W.git_top(spec.parent)
     except W.Usage:
         raise Stop(3, "설계문서가 있는 git 작업 트리를 찾지 못했다: %s" % spec)
+    here = W.git_top(root)
+    if top != here:
+        raise Stop(1, "설계문서가 이 세션과 다른 작업 트리에 있다: %s (이 세션 %s)" % (top, here))
     branch = _current_branch(top)
     if not branch:
         return
@@ -644,7 +652,7 @@ def cmd_usable(a, root: Path) -> int:
         raise Stop(1, "origin 의 호스트 %s 를 gh 의 로그인 목록(hosts.yml)에서 찾지 못했다 — GitHub Enterprise 면 "
                       "gh auth login --hostname %s 뒤 다시 부른다" % (host, host))
     if a.spec is not None:
-        _check_spec_branch(root / a.spec)
+        _check_spec_tree(root, root / a.spec)
     print("leader-usable: YES")
     return 0
 
