@@ -334,7 +334,7 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 - `deferral` 이 줄을 쓰는 자리: `--spec` 이 과제 폴더 안이면 그 과제의 INTENT.md(`conductor_ledger.team_intent`). 과제 폴더 밖 산출물 파일이면 새 인자 `defer-answer --roadmap <로드맵>` 이 새 형식일 때 `team.intent(<--giver>)`. `--roadmap` 이 없으면 문서 머리의 `roadmap:` 을 준 것처럼 쓴다. 그것도 없거나 옛 형식이면 지금처럼 그 문서의 `## 지휘 기록`. 문서의 `roadmap:` 이 가리키는 로드맵을 읽지 못하면 자리와 종료 코드는 지금과 같고, 형식을 확인하지 못했다는 것과 까닭을 한 줄로 말한다.
 - `check_impl(…, record=None)` — 답 줄을 읽을 글. None 이면 지금처럼 설계문서의 `## 지휘 기록`. `receiver_ids` 는 새 형식에서도 답 줄이 쓰는 설계문서 경로를 주고, 다섯째 값으로 그 글을 준다(옛 형식은 None). 과제 폴더 밖 파일이면 로드맵 블록의 `산출물` 칸으로 과제를 찾는다. 찾지 못하거나 INTENT.md 를 못 읽으면 경로를 모르는 사유 자리에 까닭을 준다 — `버림` 행이 검사 불가가 된다.
 
-- [ ] **Step 1: 읽는 쪽의 실패하는 테스트** — `test_handoff_states.py` 의 `test_team_basis_does_not_point_at_an_answer_line` 을 아래로 바꾼다.
+- [x] **Step 1: 읽는 쪽의 실패하는 테스트** — `test_handoff_states.py` 의 `test_team_basis_does_not_point_at_an_answer_line` 을 아래로 바꾼다.
 
 ```python
     def test_team_reads_answers_like_the_old_layout(self):
@@ -353,8 +353,8 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 ```
 
   `test_team_coverage.sh`: 받는 곳이 「새 에픽」 이거나 답 줄이 있는 「버림」 인 행은 `--impl` 이 받는 곳 없는 미룸으로 세지 않고, 답 줄이 없는 「버림」 은 센다. `test_team_status.sh`: E1 의 INTENT.md 에 답 줄이 있으면 넘김이 `버림` 이고 근거가 `E1 INTENT.md 의 결정 기록`, INTENT.md 를 못 읽으면 `셀 수 없음` 이다.
-- [ ] **Step 2: 실패를 보고 읽는 쪽을 구현한다** — 첫 테스트는 지금 「받는 곳 '버림' 이 로드맵의 에픽도 `#<n>` 도 아니다」 로 실패한다(돌려 봤다). `handoff_rows` 의 `got is None and record_label` 갈래와 `keeper` 의 `not team and` 를 지운다. 커밋: `fix(spec-distill): 새 형식의 미룸 답을 읽는다`
-- [ ] **Step 3: 쓰는 쪽의 실패하는 테스트** — `test_deferral.py`. `TCL.team_tree(self)` 의 E1 에 `SPEC` 의 표를 쓴다.
+- [x] **Step 2: 실패를 보고 읽는 쪽을 구현한다** — 첫 테스트는 지금 「받는 곳 '버림' 이 로드맵의 에픽도 `#<n>` 도 아니다」 로 실패한다(돌려 봤다). `handoff_rows` 의 `got is None and record_label` 갈래와 `keeper` 의 `not team and` 를 지운다. 커밋: `fix(spec-distill): 새 형식의 미룸 답을 읽는다`
+- [x] **Step 3: 쓰는 쪽의 실패하는 테스트** — `test_deferral.py`. `TCL.team_tree(self)` 의 E1 에 `SPEC` 의 표를 쓴다.
   - `defer-answer`: INTENT.md 의 `team_files.decision_lines` 마지막이 답 줄이고 `design.md` 의 바이트는 그대로다.
   - 버림 → 새 에픽 → 버림으로 세 번 부르면 줄이 셋이고 `roadmap_model.answers` 가 버림을 준다(Review Focus 4). 바로 이어 같은 답을 부르면 늘지 않는다.
   - `--giver E2 --spec <E1 의 design.md>` 는 2 이고 아무것도 쓰지 않는다(Review Focus 5).
@@ -365,9 +365,9 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
   - `handoff-confirm --giver E2 --giver-spec <E1 의 design.md>` 는 2 이고 아무것도 쓰지 않는다.
   - `record --line '- 미룸 답 · …'` 은 새 형식에서도 2 다(`test_conductor_ledger.py`).
   - `finish-check`: 새 형식 보고서에 남은 넘김이 있으면 1, 없으면 0, 단계를 못 센 에픽이 있으면 3. 끝에서 끝 하나는 `test_team_status.sh` 에서 `led finish-check` 로 본다.
-- [ ] **Step 4: 실패를 보고 구현한다.** `deferral._old_layout` 과 `_unread` 의 「아직 지원하지 않는다」 를 지운다. 첫 docstring 의 「옛 형식 로드맵에만 쓴다」 와 `check_bundle_coverage.receiver_ids` 의 docstring 도 맞춘다. `team-files.md` 의 「종류는 아홉」 두 곳을 열로 고치고 끝에 `미룸 답` 과 그 줄의 꼴, `defer-answer` 로만 적는다는 것을 더한다 — `test_team_docs.py` 가 코드의 종류 이름을 이 글에서 찾는다.
-- [ ] **Step 5: 통과를 본다** — Files 의 여덟과 `test_bundle_coverage.sh` · `test_roadmap_status.sh`(옛 형식이 그대로인지) · `test_gone_specs.py` · `test_human_lines.py`. `roadmap_model.py` 는 quality-gates 도 실으므로 `grep -rl roadmap_model plugins/quality-gates/tests` 가 낸 것도 돌린다.
-- [ ] **Step 6: 커밋** — `feat(spec-distill): 미룸 답 · 넘김 확인 · 끝내기 관문을 새 형식에서 쓴다`
+- [x] **Step 4: 실패를 보고 구현한다.** `deferral._old_layout` 과 `_unread` 의 「아직 지원하지 않는다」 를 지운다. 첫 docstring 의 「옛 형식 로드맵에만 쓴다」 와 `check_bundle_coverage.receiver_ids` 의 docstring 도 맞춘다. `team-files.md` 의 「종류는 아홉」 두 곳을 열로 고치고 끝에 `미룸 답` 과 그 줄의 꼴, `defer-answer` 로만 적는다는 것을 더한다 — `test_team_docs.py` 가 코드의 종류 이름을 이 글에서 찾는다.
+- [x] **Step 5: 통과를 본다** — Files 의 여덟과 `test_bundle_coverage.sh` · `test_roadmap_status.sh`(옛 형식이 그대로인지) · `test_gone_specs.py` · `test_human_lines.py`. `roadmap_model.py` 는 quality-gates 도 실으므로 `grep -rl roadmap_model plugins/quality-gates/tests` 가 낸 것도 돌린다.
+- [x] **Step 6: 커밋** — `feat(spec-distill): 미룸 답 · 넘김 확인 · 끝내기 관문을 새 형식에서 쓴다`
 
 뒤집힐 것
 
