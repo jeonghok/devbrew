@@ -9,12 +9,19 @@
 #
 # 케이스: rv_records_path · rv_remove_deletes_and_clears · rv_remove_noop_without_record ·
 #         rv_guard_refuses_foreign_dir · p2_sweeps_stale_rv
+#
+# 차등 테스트의 메모도 RV 안에 만들어 같은 정리가 치운다. 메모 지우기의 자리 검사는 TMPDIR 바로 아래만 받으므로
+# 만드는 펜스(D0)와 지우는 펜스(D8)가 같은 폴더를 TMPDIR 로 준다. 메모는 공유 임시 폴더로 되돌아가지 않는다.
+#
+# 케이스: memo_lives_in_run_tmp · memo_dropped_at_end · memo_of_dead_run_swept ·
+#         memo_refused_without_run_tmp · memo_drop_without_run_tmp
 set -u
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$REPO/shared/tests/assert.sh"
 SKILLF="$REPO/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 QGP="$REPO/plugins/quality-gates"
 FENCE="$REPO/plugins/quality-gates/tests/lib/skill_fence.py"
+PROCF="$REPO/plugins/quality-gates/skills/quality-pipeline/references/differential-test.md"
 RV_MARK='RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")"'
 RM_MARK='echo "run-tmp: removed"'
 P2_MARK='"$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit'
@@ -44,8 +51,18 @@ fence_run() {
   ( cd "$G" && TMPDIR="$T/td" CLAUDE_PLUGIN_ROOT="$QGP" CLAUDE_CODE_SESSION_ID="$SID" bash "$T/$n.sh" ) > "$T/$n.out" 2> "$T/$n.err"
 }
 
+# memo_run <표지> <스크립트 이름> <자리표> <값> — 차등 테스트 절차의 메모 펜스를 채워 임시 리포에서 돌린다.
+memo_run() {
+  python3 "$FENCE" "$PROCF" "$1" --sub "$3" "$4" | sed "s/<session-id>/$SID/g" > "$T/$2.sh"
+  [ -s "$T/$2.sh" ] || { echo "FENCE-EXTRACT-FAILED" > "$T/$2.err"; : > "$T/$2.out"; return 99; }
+  ( cd "$G" && TMPDIR="$T/td" CLAUDE_PLUGIN_ROOT="$QGP" bash "$T/$2.sh" ) > "$T/$2.out" 2> "$T/$2.err"
+}
+memo_init() { memo_run 'memo-init "<project_dir>"' "$1" '<project_dir>' "$G"; }
+memo_drop() { memo_run 'memo-drop "<memo>"' "$1" '<memo>' "$2"; }
+new_rv() { fence_run "$RV_MARK" "$1" --sub '<8 hex>' 0a1b2c3d --sub '<P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>' 'intent: spec docs/x.md — 설계'; }
+
 note "── rv_records_path"
-fence_run "$RV_MARK" rv --sub '<8 hex>' 0a1b2c3d --sub '<P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>' 'intent: spec docs/x.md — 설계'
+new_rv rv
 assert_eq "$?" "0" "RV 펜스가 rc 0 으로 끝난다"
 RVD="$(sed -n 's/^RV: //p' "$T/rv.out" | tail -1)"
 assert_eq "$(cat "$RDIR/run-tmp.txt" 2>/dev/null)" "$RVD" "run-tmp.txt 에 RV 경로가 적혔다"
@@ -82,6 +99,60 @@ p2rc=$?
 [ "$p2rc" -eq 0 ] && ok "P2 펜스가 rc 0" || { no "P2 펜스 rc $p2rc"; sed 's/^/      /' "$T/p2.err" | head -5; }
 [ ! -e "$STALE" ] && ok "P2 가 앞 실행이 남긴 RV 를 지웠다" || no "P2 뒤에도 앞 실행의 RV 가 남았다"
 [ ! -e "$RDIR/run-tmp.txt" ] && ok "P2 뒤 run-tmp.txt 가 없다" || no "P2 뒤 run-tmp.txt 가 남았다"
+
+note "── memo_lives_in_run_tmp"
+new_rv rv2
+assert_eq "$?" "0" "준비: 실행 임시 폴더를 만들었다"
+RVD="$(cat "$RDIR/run-tmp.txt" 2>/dev/null)"
+RVR="$(cd "${RVD:-/nonexistent}" 2>/dev/null && pwd -P)"
+memo_init init1
+assert_eq "$?" "0" "메모 만들기 펜스가 rc 0"
+MEMO="$(cat "$T/init1.out")"
+[ -n "$MEMO" ] && [ -d "$MEMO" ] && ok "낸 경로에 메모가 있다" || no "메모가 없다: ${MEMO:-없음}"
+assert_eq "${MEMO%/*}" "${RVR:-실행 임시 폴더 없음}" "메모의 부모가 run-tmp.txt 의 폴더다"
+assert_eq "$(find "$T/td" -maxdepth 1 -name 'qg-memo.*')" "" "공유 임시 폴더 바로 아래에 메모가 없다"
+
+note "── memo_dropped_at_end"
+: > "${MEMO:-$T/none}/baseline-shell.tsv"
+case "$MEMO" in "${RVR:-실행 임시 폴더 없음}"/*) ok "지우기 전의 메모가 실행 임시 폴더 안에 있다" ;; *) no "지우기 전의 메모가 실행 임시 폴더 밖이다: ${MEMO:-없음}" ;; esac
+memo_drop drop1 "$MEMO"
+assert_eq "$?" "0" "메모 지우기 펜스가 rc 0"
+[ -n "$MEMO" ] && [ ! -e "$MEMO" ] && ok "메모를 지웠다" || no "메모가 남았다: ${MEMO:-없음}"
+[ -n "$RVD" ] && [ -d "$RVD" ] && ok "실행 임시 폴더는 남는다" || no "실행 임시 폴더까지 지웠다"
+
+note "── memo_of_dead_run_swept"
+OTHER="$T/td/qg-memo.other1"; mkdir -p "$OTHER"; : > "$OTHER/.qg-memo"
+memo_init init2
+MEMO="$(cat "$T/init2.out")"
+[ -n "$MEMO" ] && [ -d "$MEMO" ] && ok "준비: 메모를 만들고 아무것도 지우지 않았다" || no "준비: 메모가 없다"
+fence_run "$P2_MARK" p2b --sub '$ARGUMENTS' ''
+assert_eq "$?" "0" "다음 시작의 P2 펜스가 rc 0"
+[ -n "$MEMO" ] && [ ! -e "$MEMO" ] && ok "다음 시작이 죽은 실행의 메모를 치웠다" || no "죽은 실행의 메모가 남았다: ${MEMO:-없음}"
+[ -n "$RVD" ] && [ ! -e "$RVD" ] && ok "다음 시작이 실행 임시 폴더를 치웠다" || no "실행 임시 폴더가 남았다: ${RVD:-없음}"
+[ -f "$OTHER/.qg-memo" ] && ok "공유 임시 폴더에 있던 남의 메모는 그대로다" || no "남의 메모를 지웠다"
+
+note "── memo_refused_without_run_tmp"
+for rec in 없음 "빈 기록" "없는 폴더"; do
+  case "$rec" in
+    없음) rm -f "$RDIR/run-tmp.txt" ;;
+    "빈 기록") : > "$RDIR/run-tmp.txt" ;;
+    "없는 폴더") printf '%s\n' "$T/td/qg-run.gone1" > "$RDIR/run-tmp.txt" ;;
+  esac
+  memo_init init3
+  assert_eq "$?" "2" "기록 ${rec}: 메모 만들기 펜스가 rc 2"
+  [ -s "$T/init3.err" ] && ok "기록 ${rec}: 까닭을 stderr 에 낸다" || no "기록 ${rec}: stderr 가 비었다"
+  assert_eq "$(cat "$T/init3.out")" "" "기록 ${rec}: stdout 이 비었다(메모를 만들지 않았다)"
+done
+
+note "── memo_drop_without_run_tmp"
+rm -f "$RDIR/run-tmp.txt"
+memo_drop drop2 "$MEMO"
+assert_eq "$?" "0" "메모가 실행 임시 폴더와 함께 이미 없으면 rc 0"
+assert_eq "$(cat "$T/drop2.out" "$T/drop2.err")" "" "이미 없으면 아무것도 내지 않는다"
+memo_drop drop3 "$OTHER"
+assert_eq "$?" "2" "기록 없이 남은 메모는 rc 2"
+assert_contains "$(cat "$T/drop3.err")" "$OTHER" "지우지 않은 메모의 경로를 낸다"
+[ -f "$OTHER/.qg-memo" ] && ok "기록 없이는 메모를 지우지 않는다" || no "기록 없이 메모를 지웠다"
 
 note "── 자리"
 FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILLF")"

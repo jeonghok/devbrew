@@ -39,11 +39,16 @@ R2~R5 · R7 · R9~R11 · R14 · R15 · R17 · R19~R21 은 `run-test-selection.sh
 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 이 절차 전체를 건너뛰고 판정 입력은
 `--reason kill-switch` 다(R22). 차등 결과 줄은 SKILL 의 kill switch 문단 펜스가 낸다. 러너도 같은 스위치를 보고 저장소 코드를 돌리지 않는다.
 
-실행 안 메모를 만든다. 경로를 기억해 두고 실행이 끝날 때까지 같은 메모를 쓴다(R6):
+실행 안 메모를 실행 임시 폴더(세션 폴더의 `run-tmp.txt` 첫 줄) 안에 만든다. 경로를 기억해 두고
+실행이 끝날 때까지 같은 메모를 쓴다(R6):
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-"$QG/scripts/qg-worktree.sh" memo-init "<project_dir>"
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+RD="${TOP}/.claude/quality-gates/<session-id>"
+RVP="$(head -n 1 "$RD/run-tmp.txt" 2>/dev/null)"
+[ -d "$RVP" ] || { echo "[quality-gates] 메모를 둘 실행 임시 폴더를 찾지 못했다 — ${RD}/run-tmp.txt 의 첫 줄: ${RVP:-읽은 값 없음}" >&2; exit 2; }
+TMPDIR="$RVP" "$QG/scripts/qg-worktree.sh" memo-init "<project_dir>"
 ```
 
 exit 2 면 stderr 를 그대로 보이고 이 실행에서는 차등 테스트를 하지 않는다 —
@@ -337,9 +342,16 @@ python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis
 ## D8 실행 끝 — 메모 지우기
 
 파이프라인이 어느 경로로 끝나든(최종 판정 · Stop · 중단) 마지막에 메모를 지운다(R6). 최종 판정으로 끝나면 SKILL 의
-`## Final verdict` 기록 펜스 바로 뒤, 게시 앞이다 — 기록은 메모가 아니라 세션 폴더의 사본을 읽는다:
+`## Final verdict` 기록 펜스 바로 뒤, 게시 앞이다 — 기록은 메모가 아니라 세션 폴더의 사본을 읽는다.
+어느 경로든 SKILL 의 「실행 임시 폴더 지우기」 펜스 앞에 돈다 — 메모가 그 폴더 안에 있고, 이 펜스가 그 폴더의 기록(`run-tmp.txt`)을 읽는다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-"$QG/scripts/qg-worktree.sh" memo-drop "<memo>"
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+RD="${TOP}/.claude/quality-gates/<session-id>"
+RVP="$(head -n 1 "$RD/run-tmp.txt" 2>/dev/null)"
+if [ -d "$RVP" ]; then TMPDIR="$RVP" "$QG/scripts/qg-worktree.sh" memo-drop "<memo>"
+elif [ -e "<memo>" ]; then echo "[quality-gates] 메모를 지우지 않았다: <memo> — 실행 임시 폴더를 찾지 못했다(${RD}/run-tmp.txt 의 첫 줄: ${RVP:-읽은 값 없음})" >&2; exit 2; fi
 ```
+
+exit 2 면 stderr 를 그대로 보이고 실행은 이어 간다.
