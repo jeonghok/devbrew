@@ -292,3 +292,11 @@ E2 는 머지됐고(#539 · #565) project-init 을 말하는 줄은 E3 몫으로
 
 - 2026-12-25 · 사용자 · 이미 설치한 사람에게 남는 파일은 강제로 지우지 않는다(「강제로 지우지 않는다 (Recommended)」).
 - 2026-12-25 · 사용자 · PR 을 하나로 하고, 지우거나 줄이는 테스트 표 13행을 승인한다(「PR 하나, 표대로 승인 (Recommended)」).
+- docreview 계수 — spec-distill-59ec298a/2026-12-24-remove-project-init-design-7ec4fd6defc3e691 r1: advice_new=0 · advice_repeat=0 · mc_preexisting_new=0
+- docreview 계수 — spec-distill-59ec298a/2026-12-24-remove-project-init-design-7ec4fd6defc3e691 r2: advice_new=1 · advice_repeat=0 · mc_preexisting_new=0
+
+### Deferred to plan
+
+| # | 항목 |
+|---|---|
+| 73743bb0#r2.1 | 참고(ambiguity) #공용-테스트 — 훅 호출 자리의 수를 3에서 2로 바꾸는 행이 기대값만 말하고, 같은 줄의 「3건」 라벨 둘은 고치라고 적지 않았다. 옆 행들은 라벨까지 적어 두어, 이 행만 라벨을 그대로 두라는 뜻으로 읽힐 수 있다. — 고치면: 그 행의 고친 뒤 칸을 「2. 두 라벨의 「3건」 도 「2건」 으로 고친다」 로 적는다. |
