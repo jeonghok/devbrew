@@ -353,9 +353,10 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
         claimed, at = _claimed_at(root, roadmap_rel), CB.parse_stamp(old.computed)
         if old.session != session[:8] and claimed is not None and at is not None and at > claimed:
             notes.append("%s — 세션 %s · %s" % (OTHER_SESSION, old.session, old.computed))
-    rules = LS.rules_state(root, roadmap_rel, tip)
-    if rules.verdict == LS.VERDICTS[3]:
-        notes.append(LS.diverged(rules, " — conductor_branch.py rules-branch 는 만들지 않는다"))
+
+    def rules_apart():   # 쓴 뒤의 끝에서 본다 — 남의 끝 위에 다시 얹으며 갈라질 수 있다
+        rules = LS.rules_state(root, roadmap_rel, CB.seen_tip(root, team.name)[0] or CB.local_tip(root, team.name))
+        return (LS.diverged(rules, " — conductor_branch.py rules-branch 는 만들지 않는다"),) if rules.verdict == LS.VERDICTS[3] else ()
 
     def droppable(commit):   # 머지된 사본 — 지금 글과 같고 규칙 쪽 남의 고침이 0 일 때만(재지 못함도 남긴다)
         return (commit is not None and LS.rules_state(root, roadmap_rel, commit).verdict == LS.VERDICTS[1]
@@ -370,7 +371,7 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
             if left is None or left.onto is None:
                 notes.extend((UNCHANGED,) + _track(root, team.name))
                 apart_now, (told, lost) = still_apart(), _settled(LS, root, roadmap_rel, session, team.name)
-                return Synced(None, apart_now + tuple(notes) + told, False, lost)
+                return Synced(None, apart_now + rules_apart() + tuple(notes) + told, False, lost)
             tip, split = CB.seen_tip(root, team.name)   # 원격 끝 위에 다시 얹었다 — 아래에서 새 끝 위에 다시 계산한다
     if split is None:   # 받아 온 끝 위에서 쓴다 — 로컬 끝에서 고침을 셈하면 남의 끝을 못 보고 「바뀐 것 없음」 으로 끝날 수 있다
         notes.extend(LS.catch_up(root, team.name, tip))   # 앞당겼으면 「다른 곳에서 이 브랜치에 썼다」 — 다시 만들 때와 같은 알림
@@ -384,7 +385,7 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
     res = CB.write(root, roadmap_rel, session, edit, "STATUS")
     notes.extend(res.notes + _track(root, team.name))
     apart_now, (told, lost) = still_apart(), _settled(LS, root, roadmap_rel, session, team.name)
-    return Synced(res, apart_now + tuple(notes) + told, res.commit is not None, lost)
+    return Synced(res, apart_now + rules_apart() + tuple(notes) + told, res.commit is not None, lost)
 
 
 # ── waiting ──────────────────────────────────────────────────────────────────
@@ -713,13 +714,14 @@ def _fetch_skips_state_branches(root) -> bool:
 
 
 def _waiting_rows(status: Status) -> tuple:
-    """남이 쓴 STATUS 의 「기다리는 질문」 절 — (닫힌 꼴인 줄들, 꼴 밖이라 내지 않은 줄 수). 세 칸이 모두 닫힌 꼴일 때만 낸다."""
+    """남이 쓴 STATUS 의 「기다리는 질문」 절 — (닫힌 꼴인 줄들, 꼴 밖이라 내지 않은 줄 수). 세 칸이 모두 닫힌 꼴일 때만 낸다.
+    과제 이름에 쓴 쪽의 기계 이름이 들었으면 `scrub` 이 그 자리를 `MACHINE_MARK` 로 바꿔 두었다 — 글자 하나로 보고 꼴을 본다."""
     rows, bad = [], 0
     for line in status.sections["기다리는 질문"]:
         if line == NONE_LINE:
             continue
         cells = line.split(SEP)
-        if (len(cells) == 3 and cs.ask_epic_ok(cells[0]) and cells[1] in cs.ASK_KINDS
+        if (len(cells) == 3 and cs.ask_epic_ok(cells[0].replace(MACHINE_MARK, "x")) and cells[1] in cs.ASK_KINDS
                 and CB.parse_stamp(cells[2]) is not None):
             rows.append({"epic": cells[0], "kind": cells[1], "since": cells[2]})
         else:

@@ -6358,6 +6358,22 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual(self.add("A1 · 지휘 기록 · 새 줄")[0], 0)
         self.assertEqual([r["글"] for r in self.machine()], ["지울 줄", "새 줄"])
 
+    def test_a_tracked_branch_stops_drop_and_flush_even_when_origin_cannot_be_read(self):   # 추적 ref 가 있으면 있는 것을 아는 때다
+        intent, design = self.intent()
+        self.on_machine("지울 줄")
+        before, text = self.machine(), intent.read_text(encoding="utf-8")
+        self.fresh()
+        real = LS.CB.git
+
+        def broken(root, *a, **k):
+            return (128, "", "fatal: 시험\n") if a == ("config", "--get", "remote.origin.url") else real(root, *a, **k)
+        with mock.patch.object(LS.CB, "git", side_effect=broken):
+            self.assertEqual((self.drop("지울 줄")[0], self.flush(design)[0]), (3, 3))
+            self.assertEqual((self.machine(), intent.read_text(encoding="utf-8")), (before, text))
+            self.fresh(tracked=False)
+            self.assertEqual(self.drop("지울 줄")[0], 0)   # 추적 ref 도 없으면 있는지 모르는 때다
+        self.assertEqual(self.machine(), [])
+
     def test_an_unreachable_unknown_remote_uses_the_machine_seat_and_says_so(self):
         self.on_machine("지울 줄")
         self.fresh(tracked=False)
@@ -6385,6 +6401,38 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual((self.machine(), "지울 줄" in self.pending_text()), ([], True))
         self.assertEqual(self.drop("지울 줄")[0], 0)
         self.assertNotIn("지울 줄", self.pending_text())
+
+    def test_a_failure_after_the_branch_lines_are_gone_does_not_say_they_are_left(self):
+        """줄을 지운 커밋을 올린 뒤 그 커밋을 기계 상태에 적지 못한 때 — 남은 줄 수는 다시 읽어 센다."""
+        _intent, design = self.intent()
+        for call in (lambda: self.drop("결정 · 2026-12-25 · 줄"), lambda: self.flush(design)):
+            with self.subTest():
+                for _ in range(2):   # 같은 줄 둘
+                    self.add("A1 · 지휘 기록 · 결정 · 2026-12-25 · 줄")
+                self.on_machine("결정 · 2026-12-25 · 줄")
+                with mock.patch.object(LS.CB, "record_own", side_effect=cs.MachineError("시험")):
+                    rc, out = call()
+                self.assertEqual((rc, self.machine(), self.pending_text(), self.remote_pending()), (3, [], "", ""), out)
+                self.assertNotIn("상태 브랜치의 2줄", out)
+                self.assertIn(L.BRANCH_GONE % 2, out)
+
+    def test_a_failure_on_the_branch_says_how_many_lines_are_left(self):
+        for _ in range(2):
+            self.add("A1 · 지휘 기록 · 지울 줄")
+        self.on_machine("지울 줄")
+        path = self.team.path(LS.CB.PENDING_FILE)
+
+        def one_gone(*_a, **_k):   # 하나만 빠진 채 실패했다
+            self.write({path: "- A1 · 지휘 기록 · 지울 줄\n"})
+            raise LS.CB.BranchError(3, "시험")
+        with mock.patch.object(LS, "pending_drop", side_effect=one_gone):
+            rc, out = self.drop("지울 줄")
+        self.assertEqual((rc, "상태 브랜치의 1줄" in out, L.BRANCH_GONE % 1 in out), (3, True, True), out)
+        self.on_machine("지울 줄")
+        with mock.patch.object(LS, "pending_drop", side_effect=LS.CB.BranchError(3, "시험")), \
+                mock.patch.object(LS, "pending_left", return_value=None):
+            rc, out = self.drop("지울 줄")
+        self.assertEqual((rc, L.BRANCH_UNSEEN % 1 in out), (3, True), out)
 
     def test_another_session_in_a_fresh_clone_gets_five_and_no_branch(self):
         self.fresh()

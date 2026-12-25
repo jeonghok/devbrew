@@ -80,10 +80,24 @@ def older(root, a: str, b: str) -> Optional[str]:
     return None
 
 
+def _named(record: Optional[str]) -> list:
+    """출발 기록의 줄들 — 기록이 없으면 「알 수 없음」 한 줄."""
+    return (record or "").splitlines() or [BASE_HEAD + UNKNOWN]
+
+
 def _both(a: Optional[str], b: Optional[str]) -> str:
     """하나로 정하지 못한 두 출발 기록 — 줄을 차례로 모두 둔다(같은 줄도 합치지 않는다). 늘 두 줄 이상이라 `base_commit` 이 None 이고
     판정은 「갈라짐」 이다."""
-    return "".join(line + "\n" for text in (a, b) for line in ((text or "").splitlines() or [BASE_HEAD + UNKNOWN]))
+    return "".join(line + "\n" for text in (a, b) for line in _named(text))
+
+
+def _start(root, onto_base: Optional[str], my_base: Optional[str]) -> str:
+    """다시 얹은 사본의 출발 기록 — 얹을 자리의 기록이 이 커밋의 기록을 이미 담았으면 그대로, 둘이 다르면 오래된 쪽 하나, 하나로 정하지 못하면 둘 다."""
+    if onto_base and set(_named(my_base)) <= set(_named(onto_base)):
+        return onto_base
+    mine, theirs = base_commit(root, my_base), base_commit(root, onto_base)
+    kept = older(root, theirs, mine) if mine and theirs else None
+    return BASE_HEAD + kept + "\n" if kept else _both(onto_base, my_base)
 
 
 def replayed(root, team, parent: Optional[str], commit: str, onto_copy: Optional[str], onto_base: Optional[str],
@@ -91,25 +105,24 @@ def replayed(root, team, parent: Optional[str], commit: str, onto_copy: Optional
     """올리지 못한 `commit` 의 규칙 고침을 `onto_copy` · `onto_base` 가 있는 자리에 다시 얹은 (사본 글, 출발 기록 글) — None 은 파일 없음.
     사본을 처음 만든 커밋은 빈 글이 아니라 그 사본이 출발한 기본 브랜치 커밋의 규칙 글과 견준다 — 빈 글과 견주면 사본 전체가
     더한 줄이 되어 저쪽이 뺀 규칙이 되살아난다. 출발이 서로 다르면 오래된 쪽을 남긴다 — 새 쪽을 남기면 그 사이 기본 브랜치에서
-    바뀐 규칙이 드러나지 않는다. 사본을 지운 커밋은 그 커밋의 글(`message`)이 되돌리기일 때만 저쪽 고침까지 지운다."""
+    바뀐 규칙이 드러나지 않는다. 있던 사본의 고침인데 얹을 자리의 사본이 없어졌으면 이쪽 사본을 통째로 두고 「갈라짐」 으로 남긴다 —
+    저쪽이 뺀 규칙이 그 안에 있을 수 있다. 사본을 지운 커밋은 그 커밋의 글(`message`)이 되돌리기일 때만 저쪽 고침까지 지운다."""
     import conductor_branch as CB
     rules, base = rules_paths(team)
     mine, my_base = copy_text(root, commit, team, MINE), CB.read(root, commit, base)
     if mine is None and message.startswith(CB.MESSAGE % (RESET_WHAT, "")):   # 되돌리기 — 저쪽 고침까지 물린다
         return None, None
-    if mine is not None and onto_copy is None:   # 얹을 자리에 사본이 없다 — 더한 줄만 두면 나머지 규칙이 빠지므로 통째로 옮긴다
-        return mine, my_base
     before = copy_text(root, parent, team, PARENT) if parent else None
+    if mine is not None and onto_copy is None:   # 얹을 자리에 사본이 없다 — 더한 줄만 두면 나머지 규칙이 빠지므로 통째로 옮긴다
+        return mine, my_base if before is None else _both(None, my_base)
     if mine is None:
         # `sync` 가 지웠다 — 기본 브랜치와 같아진 사본만 지우므로, 저쪽이 그 사이 고쳤으면 두고 다음 `sync` 가 다시 판정한다.
         # 되돌리기와는 커밋의 글로 가른다. `STATUS.md` 도 바꿨는지로는 못 가른다 — 현황이 그대로면 `sync` 도 두 파일만 바꾼다.
         return (None, None) if onto_copy == before else (onto_copy, onto_base)
-    if before is not None:   # 있던 사본의 고침 — 출발 기록은 얹을 자리의 것이다
-        return CB._line_edit(before, mine, onto_copy, once=True), CB._line_edit(CB.read(root, parent, base), my_base, onto_base)
+    if before is not None:   # 있던 사본의 고침
+        return CB._line_edit(before, mine, onto_copy, once=True), _start(root, onto_base, my_base)
     start = base_commit(root, my_base)
     text = at(root, start, rules) if start else None
     if text is None or text.state == STATES[2]:   # 무엇을 뺐는지 모른다 — 두 사본의 줄을 모두 남기고 갈라짐으로 둔다
         return CB._line_edit(None, mine, onto_copy, once=True), _both(onto_base, my_base)
-    theirs = base_commit(root, onto_base)
-    kept = older(root, theirs, start) if theirs else None
-    return CB._line_edit(text.text, mine, onto_copy, once=True), BASE_HEAD + kept + "\n" if kept else _both(onto_base, my_base)
+    return CB._line_edit(text.text, mine, onto_copy, once=True), _start(root, onto_base, my_base)

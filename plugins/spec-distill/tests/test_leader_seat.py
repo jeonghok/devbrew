@@ -763,6 +763,71 @@ class RulesReplay(TeamRepo):   # AC1 — 올리지 못한 규칙 고침을 남�
         _lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y))
         self.assertEqual(state.verdict, "갈라짐")
 
+    def test_sync_tells_a_copy_that_diverged_while_it_was_replayed(self):
+        now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
+        self.put({self.team.rules: TEAM_RULE + "\n- [새] 새 줄 · 출처: a · 확인: b\n"})   # 저쪽은 옛 기본 브랜치에서 출발한다
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        before = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        self.assertEqual([n for n in before.notes if n.startswith(LS.DIVERGED)], [])   # 양성 대조 — 아직 갈라지지 않았다
+        self.g("remote", "set-url", "origin", url)
+        LS.rules_edit(str(self.m2), rm(ALPHA), SID, add=self.Y)
+        after = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        self.assertEqual(LS.rules_state(str(self.w), rm(ALPHA), self.tip()).verdict, "갈라짐")
+        self.assertEqual(len([n for n in after.notes if n.startswith(LS.DIVERGED)]), 1, after.notes)
+        again = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        self.assertEqual(len([n for n in again.notes if n.startswith(LS.DIVERGED)]), 1, again.notes)
+
+    def later_edit_onto_no_copy(self, theirs):   # 저쪽이 뺀 규칙이 되살아나면 갈라짐으로 나온다
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        lines, state = self.apart(self.edit(add=self.Y), theirs)
+        self.assertEqual((lines, state.verdict), ([TEAM_RULE, self.X, self.Y], "갈라짐"))
+
+    def test_a_later_edit_does_not_bring_back_a_rule_they_dropped_unsaid(self):
+        def drop_and_sync(root):
+            LS.confirm(root, rm(ALPHA), SID, self.tip(self.m2))
+            LS.rules_edit(root, rm(ALPHA), SID, drop=self.X)
+            CST.sync(root, rm(ALPHA), SID)
+            self.assertIsNone(CB.read(root, self.tip(self.m2), self.team.rules))   # 양성 대조 — 기본 브랜치와 같아져 지웠다
+        self.later_edit_onto_no_copy(drop_and_sync)
+
+    def test_a_later_edit_onto_a_copy_they_reset_is_diverged(self):
+        self.later_edit_onto_no_copy(self.edit(reset=True))
+
+    def later_edit_onto_another_start(self, files, verdict):
+        z, old = "- [제트] 제트 줄 · 출처: a · 확인: b", self.g("rev-parse", "origin/trunk")
+
+        def anew(root):
+            LS.rules_edit(root, rm(ALPHA), SID, reset=True)
+            LS.confirm(root, rm(ALPHA), SID, self.tip(self.m2))
+            LS.rules_edit(root, rm(ALPHA), SID, add=z)
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        lines, state = self.apart(self.edit(add=self.Y), anew, self.main_moves(files))
+        self.assertEqual((state.base, state.verdict), (old, verdict))
+        self.assertEqual((self.Y in lines, z in lines, self.X in lines), (True, True, False))
+
+    def test_a_later_edit_onto_a_copy_from_a_newer_start_keeps_the_older_one(self):
+        self.later_edit_onto_another_start({"other.md": "x\n"}, "올릴 것")
+
+    def test_a_later_edit_is_diverged_when_the_rules_changed_between_the_starts(self):
+        self.later_edit_onto_another_start({self.team.rules: TEAM_RULE + "\n- [새] 새 줄 · 출처: a · 확인: b\n"}, "갈라짐")
+
+    def two_edits_name_the_start_once(self, start):
+        base = self.team.path(LS.RULES_BASE_FILE)
+
+        def mine(root):
+            self.write({self.team.rules: TEAM_RULE + "\n", base: start})
+            LS.rules_edit(root, rm(ALPHA), SID, add=self.X)
+        _lines, state = self.apart(mine, self.edit(add=self.Y))
+        self.assertEqual((state.verdict, len(CB.read(str(self.w), self.tip(), base).splitlines())), ("갈라짐", 2))
+
+    def test_two_edits_from_an_unrelated_start_name_it_once(self):
+        self.two_edits_name_the_start_once(LS.BASE_HEAD + "e" * 40 + "\n")
+
+    def test_two_edits_without_a_start_record_name_it_once(self):
+        self.two_edits_name_the_start_once(None)
+
     def diverged_from(self, start):   # 62d33b33#r3.2
         base = self.team.path(LS.RULES_BASE_FILE)
 

@@ -830,18 +830,30 @@ def _pending_seat(root, a) -> tuple:
     return seat.state == "받음", seat.notes + ((LS.PENDING_MACHINE_ONLY,) if seat.state == "모름" else ())
 
 
+BRANCH_LINES = "상태 브랜치의 %d줄"
+BRANCH_GONE = "로컬 상태 브랜치에서 %d줄을 지웠다"
+BRANCH_UNSEEN = "상태 브랜치에서 %d줄을 지웠는지는 확인하지 못했다"
+CALL_AGAIN = "막은 까닭이 풀리면 같은 명령을 다시 부른다(남은 줄만 다룬다)"
+
+
 @contextlib.contextmanager
-def _after_first_write(done: list, left: list):
+def _after_first_write(done: list, left: list, branch=None):
     """첫 쓰기 뒤의 걸음 — 실패하면 되돌리지 않고, 사유 뒤에 바꾼 자리(`done`)와 다 지우지 못한 자리(`left`)를 적어 그 종료 코드로 끝낸다.
-    `done` 이 비었으면(아직 바꾼 것이 없으면) 사유 그대로다."""
+    `done` 이 비었으면(아직 바꾼 것이 없으면) 사유 그대로다. 상태 브랜치에서 지우는 걸음이면 `branch` 로 (지우려던 줄 수, 남은 줄 수를
+    다시 세는 함수)를 준다 — 줄을 지운 커밋을 올린 뒤에도 실패할 수 있다."""
     try:
         yield
     except Exception as exc:   # 디스크 · 권한의 OSError 도 — 반만 바뀐 것을 말하지 않고 지나가지 않는다
         if not done:
             raise
         why = _why(exc) if isinstance(exc, (Fail, cs.MachineError)) else "쓰지 못했다(%s: %s)" % (type(exc).__name__, exc)
-        raise Fail(getattr(exc, "rc", 3), "%s — %s. %s은 다 지우지 못했다 — 막은 까닭이 풀리면 같은 명령을 다시 부른다(남은 줄만 다룬다)"
-                   % (why, " · ".join(done), " · ".join(left))) from exc
+        if branch is not None:
+            want, still = branch[0], branch[1]()
+            if still is None:
+                raise Fail(getattr(exc, "rc", 3), "%s — %s. %s — %s" % (why, " · ".join(done), BRANCH_UNSEEN % want, CALL_AGAIN)) from exc
+            done, left = done + ([BRANCH_GONE % (want - still)] if want > still else []), [BRANCH_LINES % still] if still else []
+        tail = "%s은 다 지우지 못했다 — %s" % (" · ".join(left), CALL_AGAIN) if left else "지울 줄은 남지 않았다"
+        raise Fail(getattr(exc, "rc", 3), "%s — %s. %s" % (why, " · ".join(done), tail)) from exc
 
 
 def _take_out(rows: list):
@@ -1160,7 +1172,7 @@ def c_drop(root, a) -> int:
         raise Fail(2, "--where 는 <칸>=<값> 모양이다: %r" % a.where)
     if key not in cs.COLUMNS.get(a.section, ()):
         raise Fail(2, "%s 절에 %r 칸이 없다" % (a.section, key))
-    gone, hit, odd, seen = [], [], (), ()
+    gone, hit, odd, seen, rows = [], [], (), (), []
     if a.section == PENDING:
         LS = _seat()[1]
         on_branch, seen = _pending_seat(root, a)
@@ -1176,7 +1188,8 @@ def c_drop(root, a) -> int:
     update(root, a.roadmap, a.session, change)
     dropped, told = len(gone), ()
     if hit:
-        with _after_first_write(["기계 상태에서 %d줄을 지웠다" % len(gone)] if gone else [], ["상태 브랜치의 %d줄" % len(hit)]):
+        with _after_first_write(["기계 상태에서 %d줄을 지웠다" % len(gone)] if gone else [], [],
+                               (len(hit), lambda: LS.pending_left(root, a.roadmap, rows, hit))):
             res = _ls(LS.pending_drop, root, a.roadmap, a.session, hit)
         dropped += len(hit) if res.commit is not None else 0
         told = res.notes
@@ -2434,14 +2447,14 @@ def _flush_seat(root, a, intent: Path, machine: list, seen: tuple) -> int:
         raise Fail(exc.rc, CB.visible(str(exc)))
     if moved:
         write_atomic(intent, text)
-    done, left = [FLUSH_WROTE % moved] if moved else [], ["상태 브랜치의 %d줄" % len(from_pending)] if from_pending else []
+    done, left = [FLUSH_WROTE % moved] if moved else [], [BRANCH_LINES % len(from_pending)] if from_pending else []
     if from_machine:
         with _after_first_write(done, ["기계 상태의 %d줄" % len(from_machine)] + left):
             update(root, a.roadmap, a.session, _take_out(from_machine))
         done.append("기계 상태에서 %d줄을 지웠다" % len(from_machine))
     told = ()
     if from_pending:
-        with _after_first_write(done, left):
+        with _after_first_write(done, left, (len(from_pending), lambda: LS.pending_left(root, a.roadmap, rows, from_pending))):
             told = _ls(LS.pending_drop, root, a.roadmap, a.session, from_pending, "대기 줄 옮김").notes
     print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s 의 결정 기록"
           % (moved, len(texts) - moved, intent))

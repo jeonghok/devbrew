@@ -232,11 +232,11 @@ def visible(text: str) -> str:
     return "".join(out)
 
 
-ABSOLUTE_RE = re.compile(r"(?:^|(?<=[\s(\[{「'\"`:=,\-;><@*|“‘（［｛—–·]))(?:/[^\s/]+/[^\s/]+|~/[^\s/]+)")   # 경계 바로 뒤의 `/성분/성분` · `~/성분`
+ABSOLUTE_RE = re.compile(r"(?:^|(?<=[\s(\[{「『«‹„‚'\"`:=,\-;><@*|“‘（［｛—–·]))(?:/[^\s/]+/[^\s/]+|~/[^\s/]+)")   # 경계 바로 뒤의 `/성분/성분` · `~/성분`
 
 
 def looks_absolute(token: str) -> bool:
-    """절대경로로 보는 낱말이 들었는가 — 글 머리 · 공백 · 여는 괄호(전각 포함) · `「` · 따옴표(굽은 따옴표 포함) · 백틱 · `:` · `=` ·
+    """절대경로로 보는 낱말이 들었는가 — 글 머리 · 공백 · 여는 괄호(전각 포함) · 여는 따옴표(`「` · `『` · `«` · `‹` · 굽은 것 · 아래에 붙는 것) · 곧은 따옴표 · 백틱 · `:` · `=` ·
     `,` · `-` · `;` · `>` · `<` · `@` · `*` · `|` · 줄표 · `·` 바로 뒤에서 `/` 로 시작해 `/` 로 이은 성분(`/` · 공백이 아닌 글자 하나
     이상 — 비ASCII 도)이 둘 이상이거나 `~/` 로 시작해 성분이 하나 이상인 것.
     「리더/담당자/일꾼」 · `./a/b` 처럼 `/` 앞이 경계가 아닌 것은 경로가 아니다. 가리는 자리는 `ABSOLUTE_RE` 가 찾은 곳부터다."""
@@ -779,8 +779,9 @@ def _remake(root, team: team_layout.Team, edit, message: str, mine: Optional[str
         changes = edit(_base(root, new)) if edit else None
     except Exception as exc:
         undone = _undo_write(root, team.name, before, mine, built)
-        if isinstance(exc, BranchError) and mine:
-            raise BranchError(exc.rc, str(exc) + ("" if undone else _left_told(root, team.name, mine, UNDO_LEFT)), told=True) from exc
+        if mine and (isinstance(exc, BranchError) or not undone):   # 되돌리지 못했으면 무엇이 던졌든 남은 커밋을 말한다
+            why = str(exc) if hasattr(exc, "rc") else visible("%s: %s" % (type(exc).__name__, exc))
+            raise BranchError(getattr(exc, "rc", 3), why + ("" if undone else _left_told(root, team.name, mine, UNDO_LEFT)), told=True) from exc
         raise
     made = None
     if changes:
@@ -1010,8 +1011,9 @@ def adopt_remote(root, roadmap_rel: str, session: str) -> Adopted:
         return Adopted("받음", ())
     origin = _origin_exists(root)
     if origin is None:
-        return Adopted("모름", (REMOTE_UNSEEN % "origin 원격이 있는지 알 수 없다",))
-    there, why = _on_remote(root, name) if origin else (False, None)
+        there, why = None, "origin 원격이 있는지 알 수 없다"
+    else:
+        there, why = _on_remote(root, name) if origin else (False, None)
     if there is False:
         return Adopted("없음", ())
     if there:

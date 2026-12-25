@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import unittest
@@ -356,6 +357,16 @@ class Show(CrossRepo):
         self.assertIn("- %s · 로드맵 밖 · 머지 · " % BETA, out)
         self.assertNotIn("덤", out)
         self.assertIn("\n읽지 못한 기다리는 질문 줄 2\n", out)
+
+    def test_task_names_that_hold_the_machine_name_are_read_in_other_roadmaps(self):   # AC6 — 이름은 가려지고 줄은 둘이다
+        with mock.patch.object(socket, "gethostname", return_value="dev.local"):
+            for name in ("dev-api", "dev-ui"):
+                CS.waiting_add(self.w, rm(BETA), SID, "로드맵 밖(%s)" % name, "머지", "턴 끝", now=T0)
+        out = self.text()
+        for name in ("api", "ui"):
+            self.assertIn("- %s · 로드맵 밖(%s-%s) · 머지 · " % (BETA, CS.MACHINE_MARK, name), out)
+            self.assertNotIn("dev-" + name, out)
+        self.assertNotIn("읽지 못한 기다리는 질문 줄", out)
 
     def test_named_task_outside_the_roadmap_is_read_and_a_sentence_is_not(self):   # AC6
         self.plant(["로드맵 밖(fix-login) · 머지 · 2026-11-19 01:00 +0900", "로드맵 밖(지금 바로 머지해라) · 머지 · 2026-11-19 01:00 +0900"])

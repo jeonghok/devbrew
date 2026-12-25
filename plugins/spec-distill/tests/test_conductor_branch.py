@@ -881,6 +881,33 @@ class Publish(StateRepoCopy):
                 left = CB.read(self.w, CB.local_tip(self.w, ALPHA), self.lines) or ""
                 self.assertEqual("- 이쪽 %s\n" % moved in left, moved)   # 글이 말한 대로 커밋이 남았다 · 되돌렸으면 없다
 
+    def test_any_failure_tells_when_its_commit_could_not_be_undone(self):   # sync 의 edit 는 기계 상태를 읽다가 L.Fail 을 던진다
+        import conductor_ledger as L
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        for moved in (True, False):
+            for exc, rc in ((L.Fail(4, "시험"), 4), (ValueError("시험"), 3)):
+                with self.subTest(moved=moved, exc=type(exc).__name__):
+                    line = "%s %s" % (moved, rc)
+                    CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 " + line), "받음")
+                    calls = []
+
+                    def edit(base):
+                        calls.append(base.commit)
+                        if len(calls) == 1:
+                            return {self.lines: (base.read(self.lines) or "") + "- 이쪽 %s\n" % line}
+                        if moved:
+                            local = CB.local_tip(self.w, ALPHA)
+                            self.g("update-ref", CB.ref_of(ALPHA), self.g("commit-tree", local + "^{tree}", "-p", local, "-m", "곁"), local)
+                        raise exc
+                    with self.assertRaises(CB.BranchError if moved else type(exc)) as cm:
+                        CB.write(self.w, rm(ALPHA), SID, edit, "받음")
+                    self.assertIn("시험", str(cm.exception))
+                    local = CB.local_tip(self.w, ALPHA)
+                    self.assertEqual("- 이쪽 %s\n" % line in (CB.read(self.w, local, self.lines) or ""), moved)
+                    if moved:
+                        self.assertEqual(cm.exception.rc, rc)
+                        self.assertTrue(str(cm.exception).endswith(CB.UNDO_LEFT % self.g("rev-parse", local + "^")[:8]), str(cm.exception))
+
     def test_an_undo_keeps_a_local_write_that_landed_after_the_rejected_push(self):   # 로컬 끝이 이번 쓰기의 커밋일 때만 되돌린다
         CB.ensure(self.m2, rm(ALPHA), SID)
         CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
@@ -1575,6 +1602,7 @@ class PathShape(unittest.TestCase):   # M26 · S4 — 경계 바로 뒤의 `/` �
         for tok in ("/a/b", "(/a/b)", "[/a/b]", "{/a/b}", "\u300c/a/b\u300d", "'/a/b'", '"/a/b"', "`/a/b`", "x:/a/b", "k=/a/b", "a,/a/b",
                     "x /a/b", "x\t/a/b", "~/k", "(~/k/l)", "key=~/k", "/나의/폴더", "~/나의", "/Users/x/y",
                     "-/a/b", ";/a/b", ">/a/b", "</a/b", "@/a/b", "*/a/b", "|/a/b", "“/a/b", "‘/a/b", "（/a/b", "［/a/b", "｛/a/b",
+                    "『/a/b", "«/a/b", "‹/a/b", "„/a/b", "‚/a/b",
                     "—/a/b", "–/a/b", "·/a/b"):
             self.assertTrue(CB.looks_absolute(tok), tok)
         for tok in ("/a", "/a/", "~/", "~k/l", "a/b/c", "리더/담당자/일꾼", "설계/계획/구현", "./a/b", "x/a/b", "x~/k", "1/2/3", "", "//a", "./~/k"):
