@@ -898,9 +898,12 @@ class Start(StartBase):
         for words in (["add", "-A"], ["commit", "-qm", "z"], ["config", "filter.slow.smudge", "touch '%s'; sleep 20" % note]):
             subprocess.run(git + words, check=True)
         self.put(self.out, self.STALE)
-        with mock.patch.object(self.cr, "COPY_TIMEOUT", 3):
+        scratch = self.top / "tmpdir"
+        scratch.mkdir()
+        with mock.patch.object(self.cr, "COPY_TIMEOUT", 3), mock.patch.dict(os.environ, {"TMPDIR": str(scratch)}):
             r = self.start()
         self.assertTrue(note.exists())
+        self.assertEqual(os.listdir(scratch), [])   # 끊긴 스크립트는 뒷정리를 하지 못한다
         self.assert_failed(r, "copy_failed")
         self.assertEqual((r.state["closed"], self.left(), self.hc_calls("run")), (True, [], []))
         listed = subprocess.run(git + ["worktree", "list", "--porcelain"], stdout=subprocess.PIPE, check=True).stdout.decode("utf-8")
