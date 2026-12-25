@@ -582,6 +582,7 @@ case_grammar_covers_state_file_format() {
   for name in result.md $listed; do
     for f in "${name//review-i1./review-i7.}" "${name//review-i1./review-i12.}"; do
       [ -e "$S/$f" ] && continue
+      mkdir -p "$(dirname "$S/$f")"
       : > "$S/$f"; expect=$((expect + 1))
     done
   done
@@ -618,6 +619,43 @@ case_grammar_covers_p2_names() {
   done
 }
 
+# 락 — 문서 비평과 codex_review.py 가 세션 폴더에 쓰는 이름 전부를 문법이 받는다. 비평이 쓰는 이름은 그 SKILL.md 의
+# `$AC/` · `$RD/codex/` 경로에서 뽑는다 — 새 파일을 더하고 문법이나 state-file-format.md 에 빠뜨리면 여기서 빨개진다.
+# codex_review.py 가 도중에 죽으면 남는 임시 이름 셋은 손으로 적었다(`_write` · `preflight` · `_always_denied`).
+case_grammar_covers_critique_names() {
+  echo "[문법이 문서 비평과 codex_review.py 의 파일 이름을 전부 받는다]"
+  local names name file n doc
+  names=$(grep -oE '\$(AC|RD/codex)/[a-z][A-Za-z0-9<>${}-]*\.(yaml|txt|md|json)' "$PLUGIN_DIR/skills/artifact-critique/SKILL.md" \
+    | sed -E 's/^\$AC/artifact-critique/; s/^\$RD\///; s/\$\{([TR])\}/<\1>/g; s/critic-(1|k)-/critic-<i>-/' | sort -u)
+  n=$(printf '%s\n' "$names" | grep -c .)
+  assert_eq "$n" 7 "SKILL.md 에서 파일 이름 일곱을 읽었다"
+  doc=$(grep '^`artifact-critique/`' "$PLUGIN_DIR/skills/quality-pipeline/references/state-file-format.md")
+  mkfix
+  local S="$R/.claude/quality-gates/sess12345"
+  mkdir -p "$S/artifact-critique" "$S/codex"
+  for name in $names; do
+    assert_contains "$doc" "\`${name#artifact-critique/}\`" "state-file-format.md 의 문서 비평 문단에 ${name}"
+    file=$(printf '%s' "$name" | sed 's/<i>/3/; s/<T>/2/; s/<R>/14/'); : > "$S/$file"
+  done
+  for file in run-0a1b2c3d.json raw-0a1b2c3d.md .codex-review-ab_9xy01 .devbrew-probe-0a1b2c3dab_9xy01 .devbrew-denied-0a1b2c3d; do
+    : > "$S/codex/$file"; n=$((n + 1))
+  done
+  # 링크를 따라가지 않는 쓰기가 끊겨 남긴 임시 파일 — 이름은 그 스크립트가 짓게 한다
+  for file in findings-pre-merge.yaml artifact-critique/merged-t2-r14-slot.txt codex/prompt-t2-r14.md review-i1-slot-ext-code-reviewer-b2-t1-intent.txt; do
+    python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import nofollow_write; nofollow_write._new_temp(sys.argv[2])' "$PLUGIN_DIR/scripts" "$S/$file"; n=$((n + 1))
+  done
+  rdd "$S" --mode session
+  assert_eq "$RC" 0 "rc 0"
+  assert_eq "$(field self_state "$OUT")" "$n" "모두 self_state ($n)"
+  assert_eq "$(cat "$S/review-i1.names")" "" "리뷰 대상으로 새 나간 이름 없음"
+  rm -rf -- "$S"/review-i1.* "$S"/.review-i1-* "$S"/.findings-pre-merge.* "$S/artifact-critique" "$S/codex"; mkdir -p "$S/artifact-critique" "$S/codex"
+  for file in artifact-critique/critic-3-t2-r14.py artifact-critique/verdicts-t2.yaml artifact-critique/findings-t2-r14.yaml \
+              codex/findings-t2-r14.yaml.sh codex/prompt-t2-rx.md codex/.codex-review-ab_9xy01.py codex/.devbrew-denied-x \
+              artifact-critique/.merged-t2-r14-slot.txt.ab12cd34.tmp.sh .evil.py.ab12cd34.tmp; do echo x > "$S/$file"; done
+  rdd "$S" --mode session
+  assert_eq "$(field self_state "$OUT"):$(field files "$OUT")" "0:9" "비슷하지만 다른 이름 아홉은 리뷰한다"
+}
+
 # 락 — 이 스크립트가 임시 폴더($T)에 쓰는 이름 전부를 문법이 받는다(끊긴 실행이 남긴 것도 자기 산출물이다).
 # 이름은 스크립트에서 뽑는다 — 새 임시 파일을 더하고 문법에 빠뜨리면 여기서 빨개진다.
 case_grammar_covers_temp_names() {
@@ -629,6 +667,13 @@ case_grammar_covers_temp_names() {
   local S="$R/.claude/quality-gates/sess12345" name
   mkdir -p "$S/.review-diff.abc123"
   for name in $names; do printf 'left\0over\0' > "$S/.review-diff.abc123/$name"; done
+  # 그 이름을 쓰다 끊기면 남는 임시 이름도 — 짓는 것은 그 스크립트에 맡긴다
+  python3 -I -c 'import os, sys; sys.path.insert(0, sys.argv[1]); import nofollow_write
+for name in sys.argv[3:]: os.close(nofollow_write._new_temp(os.path.join(sys.argv[2], name))[0])' "$PLUGIN_DIR/scripts" "$S/.review-diff.abc123" $names
+  n=$((n * 2))
+  local fp; fp=$(grep -rhoE 'fingerprint --out "\$[A-Z]+/[^"]+"' "$PLUGIN_DIR/skills" | sed 's/.*\///; s/"$//' | sort -u)   # e2e-state.sh 는 <지문>.tmp 에 쓴다
+  [ -n "$fp" ] && ok "e2e 지문 이름을 뽑았다 ($(echo $fp))" || no "e2e 지문 이름이 비었다 — 뽑는 꼴을 확인한다"
+  for name in $fp; do : > "$S/$name.tmp"; n=$((n + 1)); done
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
   assert_eq "$(field self_state "$OUT")" "$n" "남은 임시 파일 전부가 self_state ($n)"
@@ -879,6 +924,35 @@ case_other_session_worktree_degraded() {
   assert_eq "$(field self_state "$OUT")" 0 "8자 미만 세션 폴더: self_state: 0"
   assert_eq "$(field degraded "$OUT")" yes "8자 미만 세션 폴더: degraded: yes"
   assert_line "$ROOT/err" "$(stale_line "$R" worktrees/qg-base-sessAAAA)" "8자 미만 세션 폴더: 이 세션 트리도 이유 줄로 알린다"
+}
+
+# codex 복사본과 원문 파일 — 이 세션 것은 건너뛰고, 다른 세션의 복사본은 알리고, codex/ 의 다른 이름은 리뷰한다.
+case_codex_copy_and_files() {
+  echo "[codex 복사본 · 원문 파일]"
+  mkfix
+  local S="$R/.claude/quality-gates/sessAAAA0000" n
+  mkdir -p "$S/codex" "$R/.claude/worktrees"
+  for n in run-0a1b2c3d.json raw-0a1b2c3d.md findings.yaml prompt.md; do echo x > "$S/codex/$n"; done
+  git -C "$R" worktree add -q --detach "$R/.claude/worktrees/qg-codex-sessAAAA-0a1b2c3d" "$C0" \
+    || no "이 세션의 codex 복사본을 만들지 못했다"
+  echo 'new = 1' > "$R/new.py"
+  rdd "$S" --mode session
+  assert_eq "$RC:$(field degraded "$OUT")" "0:no" "이 세션 것만 있으면 rc 0 · degraded: no"
+  assert_eq "$(cat "$S/review-i1.names")" "new.py" "names 에는 사용자의 변경만 있다"
+  assert_eq "$(LC_ALL=C sort "$S/review-i1.self-state")" ".claude/quality-gates/sessAAAA0000/codex/findings.yaml
+.claude/quality-gates/sessAAAA0000/codex/prompt.md
+.claude/quality-gates/sessAAAA0000/codex/raw-0a1b2c3d.md
+.claude/quality-gates/sessAAAA0000/codex/run-0a1b2c3d.json
+.claude/worktrees/qg-codex-sessAAAA-0a1b2c3d/" "self_state 에 원문 파일 넷과 복사본이 든다"
+  rm -rf -- "$S"/review-i1.*
+  echo 'evil = 1' > "$S/codex/evil.py"
+  git -C "$R" worktree add -q --detach "$R/.claude/worktrees/qg-codex-zzzzzzzz-0a1b2c3d" "$C0" \
+    || no "다른 세션의 codex 복사본을 만들지 못했다"
+  rdd "$S" --mode session
+  assert_eq "$RC:$(field degraded "$OUT")" "0:yes" "다른 세션의 복사본이 있으면 degraded: yes"
+  assert_line "$ROOT/err" "$(stale_line "$R" worktrees/qg-codex-zzzzzzzz-0a1b2c3d)" "다른 세션의 복사본 이름을 알린다"
+  assert_file_grep "$S/review-i1.diff" '^\+\+\+ b/\.claude/quality-gates/sessAAAA0000/codex/evil\.py$' "codex/ 의 다른 이름은 리뷰한다"
+  assert_eq "$(field self_state "$OUT")" 5 "self_state 는 그대로 5"
 }
 
 # 새 자리의 사용자 worktree(feat-x)는 지금처럼 중첩 레포로 알린다 — 새로 빠지지 않는다.
@@ -2238,6 +2312,7 @@ case_self_state_not_reviewed
 case_self_state_grammar
 case_grammar_covers_state_file_format
 case_grammar_covers_p2_names
+case_grammar_covers_critique_names
 case_grammar_covers_temp_names
 case_self_state_bound_to_run_dir
 case_unregistered_worktree_folder_disclosed
@@ -2246,6 +2321,7 @@ case_excluded_prefix_not_swallowed
 case_name_reconcile_catches_missing
 case_all_excluded_no_pathspec
 case_other_session_worktree_degraded
+case_codex_copy_and_files
 case_user_worktree_still_disclosed
 case_branch_holding_same_name_worktree
 case_branch_holding_other_session_name_worktree

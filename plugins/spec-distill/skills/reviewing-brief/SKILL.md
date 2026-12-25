@@ -70,10 +70,10 @@ advisory(`[spec-distill] brief 리뷰 degrade 원장 기록 불가 (<reason>) �
 
 전부 dispatch 직전에 확인하고 캐시하지 않는다. 발화한 스위치는 `## degrade 채널` 로 공시한다.
 
-- `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` → codex 만 끈다(아래 codex 게이트가 집행한다). 탐지·재비판은 그대로.
+- `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` → codex 만 끈다(`codex_review.py start` 가 읽는다). 탐지·재비판은 그대로.
 - `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` → 이 자리의 웹 둘에 걸린다 — `## dispatch 블록 둘` 의 선택 펜스가 탐지
   dispatch 대상으로 웹 도구가 없는 `spec-distill:doc-critic` 을 지명하고(dispatch 는 지명된 블록을 따른다 — 그
-  선택을 강제하는 훅은 없다), 러너가 codex 의 웹 검색을 끈다(`## 절차` 의 「웹」).
+  선택을 강제하는 훅은 없다), `codex_review.py start` 가 codex 의 웹 검색을 끈다(`## 절차` 의 「웹」).
 
 record 의 필드는 `component` · `affected_axis` · `verification_status` · `reason` 넷이고(이 문서의
 `a` / `b` / `c` 표기가 앞의 셋이다), 종료 코드를 그 자리에서 잡아 실패하면 두 번째 채널 — Bash 도구는
@@ -98,7 +98,7 @@ python3 "$PR/scripts/brief_review_state.py" degrade-append "$STATE" --component 
 ### 표지와 원장 열기 — 라운드마다 선결 앞
 
 절차서의 선결(`mkdir -p` · `init`) 앞에 매 라운드 이 펜스를 같은 Bash 호출 앞에 이어 붙여 돈다(`$PAYLOAD` · `$AUDIT`
-대입이 먼저다). 마지막 줄이 판결이고, `HELD` 가 아니면 펜스가 rc 3 으로 끝나 같은 호출의 뒤 명령이 돌지 않는다. 원장 자리가 레포 밖이거나 레포 꼭대기 아래에서 링크(`.claude` · `spec-distill` · `.docreview` 포함)를
+대입이 먼저다). 정리가 남은 codex 창을 닫을 수 있으니 Bash 제한 시간을 600초(`timeout: 600000`)로 준다. 마지막 줄이 판결이고, `HELD` 가 아니면 펜스가 rc 3 으로 끝나 같은 호출의 뒤 명령이 돌지 않는다. 원장 자리가 레포 밖이거나 레포 꼭대기 아래에서 링크(`.claude` · `spec-distill` · `.docreview` 포함)를
 지나면 만들지 않는다. 원장 정리는
 이 세션이 이미 표지를 쥔 다음 라운드가 아니면 원장 자리를 만들기 전에 한 번 돈다.
 
@@ -183,7 +183,7 @@ STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROO
   이 줄은 호출자(`finishing.md` B-A 끝)가 audit §2 를 다시 지어 구조 게이트에 닿게 하고 끝 질문 앞에서 사용자에게 보인다.
 - **재비판** — 6단계 dispatch 를 하지 않고 7단계 라우팅을 `--recritic` 대신 `--recritic-skipped` 로 돌린다(엔진에 있는 길). 엔진이 재비판이 돌지 않았다는 경고를 낸다.
 - **codex** — codex 펜스를 통째로 건너뛰지 않고 그대로 돌린다. 펜스 머리의 `DEVBREW_MODEL_SKIP_EOF` 두 줄 사이 빈 줄을 이유 한 줄로 바꿔 돌린다 — 따옴표로 감싸지 않고 글자 그대로, 그 밖의 줄은 고치지 않는다(이유에 그 구분 줄과 똑같은 줄을 쓰지 않는다).
-  펜스가 직전 산출물을 지운 뒤 러너만 부르지 않는다. 펜스가 `(reason: model_skip)` 을 냈을 때만 건너뜀 줄을 더한다 — 다른 사유가 나왔으면 모델이 건너뛴 라운드가 아니다.
+  펜스가 이유를 `--skip` 으로 넘긴다. 판결이 `SKIPPED` 일 때만 건너뜀 줄을 더한다 — 다른 판결이 나왔으면 모델이 건너뛴 라운드가 아니다.
 - 끄기 스위치로 꺼진 부품에는 건너뜀 줄을 쓰지 않는다 — 스위치가 끈 것과 모델이 건너뛴 것은 다른 사실이고, 스위치 쪽은 지금의 degrade 기록이 말한다. 그 기록은 그대로 남긴다.
 - 건너뛴 것을 나중에 돌리는 길은 호출자의 `#### B-S` 가 정한다.
 
@@ -258,7 +258,7 @@ fi
 |---|---|---|
 | `0` | 위반 없음 | 번들로. **단 `advisories` 가 비어 있지 않으면** 그 줄들을 record(`verbatim_coverage` / `completeness` / `degraded`)로 남긴다 — 「이 발화는 대조하지 못했다」가 사람에게 닿지 않으면 강등이 통과로 보인다 |
 | `1` | 위반(`missing_ids`/`not_contained`) | **차단.** payload §6 · audit §6 에 **추가만** 해서(같은 글자로) 보완하고 이 절을 다시 탄다 |
-| `1`(`not_chosen`) | 컨텍스트 쌓기를 닫은 답(외부 선례 무관 · 사용자 판단 포화)의 S 가 state 에 고른 선택지(`source: chosen`)로 기록돼 있지 않다 | **차단 — 건너뛰지 않는다.** 리뷰를 멈추고 검사 출력 `advisories` 의 「컨텍스트 쌓기를 닫은 답 …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 그 닫힌 질문을 `AskUserQuestion` 선택지로 다시 묻는다(닫는 선택지 · 「조사 계속」). **닫는 선택지**면 새 `chosen` S 를 state `user_statements` 에 기록하고, 닫힌 답의 종류에 따라 한 곳만 바꾼다 — **사용자 판단 포화**였으면 그 S 를 가리키는 새 포화 판정 줄을 state `## audit §2 대기 줄` 블록 **한 곳에만** 덧붙인다(옛 줄은 고치지 않고 기록으로 남긴다 — 게이트는 마지막 줄을 본다). **외부 선례 무관**이었으면 포화 줄은 건드리지 않고 brief §4 그 줄의 `@S` 만 새 S 로 바꾼다(외부 선례 답을 조사 전체를 끝내는 승인으로 읽지 않게). 그다음 Step A 에서 state 로부터 다시 짓는 걸음(payload §6 · audit §6 · audit §2 옮기기)과 7 게이트 · 8 위험 번호 검사(「나눈다」 를 고른 결과물만)를 다시 돈 뒤 Step A.5 로 돌아간다 — audit §2 는 대기 줄 블록에서 다시 지어지므로 줄이 두 번 실리지 않고, §6 들은 state 에서 다시 지어져 새 S 가 더해질 뿐이다. **「조사 계속」**이면 같은 세션의 라운드 루프로 돌아가고, 다시 닫을 때 finishing 을 처음부터 돈다 |
+| `1`(`not_chosen`) | 컨텍스트 쌓기를 닫은 답(외부 선례 무관 · 사용자 판단 포화)의 S 가 state 에 고른 선택지(`source: chosen`)로 기록돼 있지 않다 | **차단 — 건너뛰지 않는다.** 리뷰를 멈추고 검사 출력 `advisories` 의 「컨텍스트 쌓기를 닫은 답 …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 그 닫힌 질문을 `AskUserQuestion` 선택지로 다시 묻는다(닫는 선택지 · 「조사 계속」). **닫는 선택지**면 새 `chosen` S 를 state `user_statements` 에 기록하고, 닫힌 답의 종류에 따라 한 곳만 바꾼다 — **사용자 판단 포화**였으면 그 S 를 가리키는 새 포화 판정 줄을 state `## audit §2 대기 줄` 블록 **한 곳에만** 덧붙인다(옛 줄은 고치지 않고 기록으로 남긴다 — 게이트는 마지막 줄을 본다). **외부 선례 무관**이었으면 포화 줄은 건드리지 않고 brief §4 그 줄의 `@S` 만 새 S 로 바꾼다(외부 선례 답을 조사 전체를 끝내는 승인으로 읽지 않게). 그다음 Step A 에서 state 로부터 다시 짓는 걸음(payload §6 · audit §6 · audit §2 옮기기)과 7 게이트 · 8 위험 번호 검사(그 걸음의 대상만)를 다시 돈 뒤 Step A.5 로 돌아간다 — audit §2 는 대기 줄 블록에서 다시 지어지므로 줄이 두 번 실리지 않고, §6 들은 state 에서 다시 지어져 새 S 가 더해질 뿐이다. **「조사 계속」**이면 같은 세션의 라운드 루프로 돌아가고, 다시 닫을 때 finishing 을 처음부터 돈다 |
 | `1`(`first_cell`) | 첫 칸(`S1`)이 원자료 판결과 맞지 않는다 — 글자가 framing 기록과 다르거나 라벨이 판결과 어긋난다 | **차단 — 건너뛰지 않는다.** 검사 출력 `advisories` 의 「첫 칸 위반 — …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 판결대로 Step A 3 의 갈래를 다시 탄다(찾음이면 `place`, 아니면 그 갈래의 앵커 줄로 고쳐 쓴다). 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 고치지 않는다 |
 | `1`(`source_mismatch`) | 결과물 §6 의 표시(☑ · 🗣)가 상태 파일의 `source`(`chosen` · `verbatim`)와 다른 S 가 있다(첫 칸이 새 라벨인 결과물) | **차단 — 건너뛰지 않는다.** 검사 출력 `advisories` 의 「표시 위반 — …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. 같은 세션의 끝맺음(finishing Step A.5 가 부른 리뷰 — 아직 커밋 전이다)이면 그 S 의 앵커 줄 표시만 상태 파일의 `source` 에 맞게 고친다 — 표시는 출처 표기이고 원문 글자가 아니다. payload §6 과 audit §6 의 같은 앵커를 함께 고치고 이 절을 다시 탄다. 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 표시를 고치지 않는다 — 위반 줄을 보이기만 한다 |
 | `1` + `not_contained: ["§6"]` | 구조 위반(한 §6 안 `S<N>` 앵커 중복, 같은 앵커의 글자가 payload §6 과 audit §6 에서 다름, 또는 문법 밖 앵커 줄) | **차단.** append 로는 못 고친다 — 잘못 추가된 중복 항목을 **제거**하거나, 고쳐진 사본을 원래 글자로 **되돌리거나**, 문법 밖 앵커 줄을 열 0 의 `- **S<N>** ` 꼴로 **옮기거나 지운다** |
@@ -279,7 +279,7 @@ PROFILE="${CLAUDE_PLUGIN_ROOT}/references/docreview-profiles/brief.md"
 ## 번들 — 라운드마다 한 번
 
 충실도의 정답은 payload §6 의 사용자 줄과 원자료 블록의 사용자 줄이고(프로필의 `ground_truth`) audit §6 은 §6 의 S2 이상의 같은 글자 사본이다. 탐지·재비판의
-`<document>` 와 codex 러너의 `<doc>` 에는 payload 가 아니라 **번들**(`build_brief_bundle.py` 가 payload +
+`<document>` 와 codex 의 첫 글에는 payload 가 아니라 **번들**(`build_brief_bundle.py` 가 payload +
 audit 원문을 조립한 한 문서)을 넘긴다 — 사본이 어긋난 곳도 리뷰어에게 보인다. 진입 게이트 뒤에서 라운드마다 한 번 조립해 `$BUNDLE` 파일로 둔다 — 한 라운드의
 소비자 셋이 같은 바이트를 보고, 저자 수정 뒤 다음 라운드는 새 번들을 본다.
 
@@ -347,7 +347,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/reviewing-document.md
 그 파일의 여덟 단계를 **한 턴 안에서** 돈다. 절차를 여기 복사하지 않는다. 이 자리의 슬롯:
 
 - `--state-dir` = `$STATE_DIR` · `--profile` = `$PROFILE` · `--doc` = `$PAYLOAD`
-- 탐지·재비판의 `<document>` = `$BUNDLE` 의 내용 · codex 러너의 `<doc>` = `$BUNDLE`
+- 탐지·재비판의 `<document>` = `$BUNDLE` 의 내용 · codex 가 읽을 문서 = `$BUNDLE` 의 절대 경로
 - 결정 기록의 `--log-file` = `$AUDIT` — 프로필 `decision_log` 이 audit 의 `## 8. 리뷰 결정` 을 가리킨다
 - 엔진 호출마다 `## 입력` 의 머리를 앞에 붙인다 — `$PAYLOAD` 는 머리가 절대화한 값이고 `$STATE_DIR` 은 그 문서의 자리다
 
@@ -366,14 +366,18 @@ g_out="$(python3 "$PR/scripts/ledger_marker.py" check --dir "$STATE_DIR" --sessi
 상한은 그 문서가 정하는 재리뷰 상한(기본 2 — 게이트 둘째 줄이 알린다)이다. 재리뷰 상한은 안전 정지이고 승인 게이트에서 사용자가 연다 — 라운드 4 이상은
 사용자가 승인 게이트에서 고른 선택지 이름이나 기타 칸에 쓴 말을 승인으로 남겨(출처와 함께 기록) 열어야만 돈다.
 
-4단계 codex 는 이 자리의 리터럴 게이트다. 조건을 산문으로 적지 않는다 — 산문 조건은 집행되지 않고,
-kill switch 는 P21 보안 컨트롤이라 그 공백은 "껐다고 믿게만" 만든다.
+**4단계 codex.** `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 를 읽고 그 절차를 따른다(도중에 맥락을 잃었으면 다시 읽는다). 절차에 줄 것은
+절차서 4단계와 아래 두 펜스가 정한다. 담을 커밋은 띄우기 펜스가 payload 가 사는 작업 폴더를 `scripts/seal-worktree.sh` 로 담아 만들고, 견줄 커밋은
+없다. 복사본은 `scripts/qg-worktree.sh` 가 만든다. 리뷰할 문서는 복사본 밖의 번들이라 펜스가 절대 경로로 적는다. `<첫 글의 나머지>` 만 쓴다 —
+번들이 payload 와 audit(있으면 원자료 블록)을 합친 글이고 왜 만들었나는 그 안의 `## 6. 사용자 원문` 에 있다는 것을 적고, 앞 라운드의 지적이나 결론은
+적지 않는다. 글에 구분 줄(`DEVBREW_CODEX_PROMPT_EOF`)과 똑같은 줄이 있으면 여는 줄과 닫는 줄의 구분자를 함께 바꾼다. codex 펜스마다 앞에 `PAYLOAD`
+대입 줄을 붙이고, Bash 제한 시간을 600초(`timeout: 600000`)로 준다.
 
-<!-- codex-gate:begin runner=run_docreview_codex_reviewer.sh -->
+띄우기 — 탐지 dispatch 와 나란히, 라운드마다 한 번. 끄는 스위치는 `start` 가 읽으므로 조건을 따로 보지 않고 그대로 돌린다:
+
+<!-- codex-gate:begin runner=codex_review.py -->
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-# `## 프로필` 과 같은 한 줄 — Bash 도구는 호출마다 새 셸이라 앞 펜스의 대입이 여기로 오지 않는다.
-PROFILE="${CLAUDE_PLUGIN_ROOT}/references/docreview-profiles/brief.md"
 # 모델 판단으로 이 라운드의 codex 를 건너뛸 때만 아래 두 구분 줄 사이의 빈 줄을 이유 한 줄로 바꾼다 — 따옴표로
 # 감싸지 않고 글자 그대로. 비워 두면 건너뛰지 않는다. 건너뛰는 라운드도 이 펜스를 끝까지 돌린다.
 model_skip_codex=""   # 아래 읽기가 실패해도(heredoc 임시 파일을 못 만드는 셸) 빈 값 — 환경의 같은 이름을 물려받지 않는다
@@ -382,88 +386,74 @@ IFS= read -r -d '' model_skip_codex <<'DEVBREW_MODEL_SKIP_EOF' || true
 DEVBREW_MODEL_SKIP_EOF
 model_skip_codex="${model_skip_codex//$'\n'/ }"
 model_skip_codex="${model_skip_codex#"${model_skip_codex%%[![:space:]]*}"}"; model_skip_codex="${model_skip_codex%"${model_skip_codex##*[![:space:]]}"}"
-# 러너 인자 넷(프로필 · 번들 · 프로젝트 · 산출물)이 이 호출 안에서 선다. `$CODEX_YAML`·`$BUNDLE` 은
-# `$STATE_DIR`(payload 의 순수 함수) 안의 파일이라 `## 입력` 과 같은 도출로 어느 셸에서나
-# 같은 파일이다. `## 입력` 을 앞에 이어 붙여 한 호출로 도는 것이 정상 경로다.
 case "${PAYLOAD:-}" in ""|/*) ;; *) PAYLOAD="$(pwd)/$PAYLOAD" ;; esac
-if [ -z "${CODEX_YAML:-}" ]; then
-  harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
-  ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${PAYLOAD:-}" || true)}"
-  STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
-  [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-  if [ -n "$harness_sid" ] && [ -n "$STATE_DIR" ] && mkdir -p "$STATE_DIR" 2>/dev/null; then
-    CODEX_YAML="$STATE_DIR/docreview-codex.yaml"
-  fi
-fi
+harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
+ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${PAYLOAD:-}" || true)}"
+STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
+[ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
 BUNDLE="${BUNDLE:-${STATE_DIR:+$STATE_DIR/brief-bundle.md}}"
-# ── 잔존물 중화는 가용성 판정보다 «앞» 이다. 근거는 절차서 4단계의 불릿 넷 — 판별자는 내용이 아니라
-# 시점이고, 중화는 시도가 아니라 보장이며(못 지우면 절단, 둘 다 못 하면 codex 축을 끈다), 러너 뒤에는
-# rc 3 만 치운다. 이 줄들을 아래 `if` 의 참 분기 안으로 옮기면 codex 를 건너뛴 라운드(kill switch ·
-# 미설치 · 감지기 부재 · 게이트 입력 부재)가 직전 라운드의 판정을 이번 것으로 남긴다. 앞 블록의
-# `set -e` 가 따라와도 죽지 않도록 실패할 수 있는 명령은 rc 를 삼키거나 잡는다.
-residue_unclear=0; residue_left=""
-neutralise() {   # `$NEUTRALISE_TARGET` 을 지운다 — 못 지우면 0바이트로 절단한다. 둘 다 못 하면 rc 1
-  rm -f "$NEUTRALISE_TARGET" 2>/dev/null || true
-  if [ -e "$NEUTRALISE_TARGET" ]; then
-    python3 "$SD/scripts/nofollow_write.py" empty --out "$NEUTRALISE_TARGET" 2>/dev/null || true
-    if [ -s "$NEUTRALISE_TARGET" ]; then return 1; fi
-  fi
-  return 0
-}
-# 문서를 모르면(`$PAYLOAD` 가 비어 경로를 도출하지 못했다) 지울 것이 없다 — 원장은 문서 단위라 세션을 넘어
-# 공유되고(`.docreview/`), 다른 문서의 codex 산출물은 다른 리뷰의 것이다. 그 라운드는 아래에서 codex 축을 건너뛴다.
-if [ -n "${CODEX_YAML:-}" ]; then
-  NEUTRALISE_TARGET="$CODEX_YAML"; neutralise || { residue_unclear=1; residue_left="$CODEX_YAML"; }
-fi
-DETECT_OUT="$(bash "$SD/scripts/detect_codex.sh")" || true
-codex_avail="$(printf '%s\n' "$DETECT_OUT" | sed -n 's/^codex_available: //p')"
-skip_reason="$(printf '%s\n' "$DETECT_OUT" | sed -n 's/^skip_reason: //p')"
-# 감지기가 안 돈 것과 codex 가 없는 것을 가른다 — 정상 실행된 감지기는 늘 codex_available: 줄을 낸다.
-if [[ -z "$codex_avail" ]]; then skip_reason="detector_not_runnable"; fi
-# `$PAYLOAD` 는 호출자 인자라 디스크에서 도출되지 않고, 번들은 진입 게이트를 통과한 라운드에만 있다 —
-# 셋 중 하나라도 없으면 소리를 내고 codex 없이 간다(빈 채로 러너에 넘기면 사유가 남지 않는다).
-if [[ -z "${PAYLOAD:-}" || -z "${CODEX_YAML:-}" || ! -s "${BUNDLE:-}" ]]; then
-  echo "[spec-distill] codex 게이트 입력 부재 — PAYLOAD='${PAYLOAD:-}' CODEX_YAML='${CODEX_YAML:-}' BUNDLE='${BUNDLE:-}'. PAYLOAD 에 Skill 인자 1(payload 경로)을 대입하고 「## 입력」 머리를 이 펜스 앞에 이어 붙여 같은 Bash 호출 안에서 돌려라. 「## 번들」 이 이번 라운드 번들을 조립했는지 확인하라. 이 라운드의 codex 축은 없이 간다." >&2
-  codex_avail=""; skip_reason="gate_inputs_missing"
-fi
-# 진입 중화가 실패했으면 그 사실이 다른 어떤 사유보다 앞선다.
-if [[ "$residue_unclear" == "1" ]]; then
-  echo "[spec-distill] codex 산출물 경로를 비우지 못했다 — 지우지도 절단하지도 못했다: ${residue_left}. 이 라운드의 codex 축은 없이 간다. 5단계의 --codex 에 이 경로를 넘기지 마라 — 이번 라운드의 1단계 begin-round 가 rc 0 으로 끝났다면 prepare-recritic 이 이 파일을 부재(codex_predates_round)로 읽지만, 그 전제가 없으면 직전 라운드의 codex finding 이 이번 라운드 판정으로 섭취된다. 해소: 그 파일을 직접 지우거나 상태 디렉토리의 쓰기 권한을 복구하라." >&2
-  codex_avail=""; skip_reason="residue_unclearable"; CODEX_YAML=""
-fi
-# 모델 판단 건너뜀은 «돌 수 있던» codex 만 건너뛴다. 위에서 다른 사유(끄기 스위치 · 미설치 · 게이트 입력 부재 ·
-# 중화 실패)가 섰으면 그 사유가 남고, 적은 이유는 건너뜀 공시 끝에 함께 실린다.
-model_skip_note=""
-if [[ -n "$model_skip_codex" ]]; then
-  if [[ "$codex_avail" == "true" ]]; then
-    codex_avail=""; skip_reason="model_skip"
-    model_skip_note=" 모델 판단으로 건너뛰었다 — 이유: ${model_skip_codex}"
-  else
-    model_skip_note=" 모델 판단 건너뜀(이유: ${model_skip_codex})보다 위 사유가 앞선다 — 모델이 건너뛴 라운드가 아니다"
-  fi
-fi
-if [[ "$codex_avail" == "true" ]]; then
-  runner_rc=0
-  bash "$SD/scripts/run_docreview_codex_reviewer.sh" "$PROFILE" "$BUNDLE" "$(pwd)" "$CODEX_YAML" || runner_rc=$?
-  # rc 3 은 러너가 산출물을 못 쓰고 죽어 호출 전 것이 남은 자리다. `-ne 0` 으로 넓히면 EXIT 트랩이
-  # 원래 실패의 rc 를 단 채 남긴 이번 라운드의 정직한 기록을 지운다.
-  if [[ "$runner_rc" -eq 3 ]]; then rm -f "$CODEX_YAML" || true; fi
+RD="$STATE_DIR/codex"
+CODEX_YAML="$STATE_DIR/docreview-codex.yaml"
+if [ -z "${PAYLOAD:-}" ] || [ -z "$harness_sid" ] || [ -z "$STATE_DIR" ] || [ ! -s "${BUNDLE:-}" ]; then
+  echo "[spec-distill] codex 게이트 입력 부재 — PAYLOAD='${PAYLOAD:-}' 세션='$harness_sid' STATE_DIR='$STATE_DIR' BUNDLE='${BUNDLE:-}'. PAYLOAD 에 Skill 인자 1(payload 경로)을 대입해 같은 Bash 호출로 돌리고, 「## 번들」 이 이번 라운드 번들을 조립했는지 본다." >&2
+  echo "codex-review: FAILED gate_inputs_missing"
+elif ! held="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)"; then
+  echo "[spec-distill] 이 문서의 리뷰 표지가 이 세션 것임을 확인하지 못해 codex 를 띄우지 않았다: ${held}" >&2; case "$held" in *"다른 세션"*) echo "codex-review: FAILED other_session" ;; *) echo "codex-review: FAILED marker_missing" ;; esac
+elif [ -L "$RD" ] || ! mkdir -p "$RD" 2>/dev/null; then
+  echo "[spec-distill] codex 의 실행 폴더가 링크이거나 만들 수 없다: $RD" >&2; echo "codex-review: FAILED run_dir_unusable"
 else
-  printf '%s\n' "[spec-distill] codex 리뷰를 건너뛰었다 (reason: ${skip_reason:-unknown}) — 이번 리뷰는 Claude 만 봤다. 다른 모델의 시각과 codex 쪽 웹 근거가 없다 (degraded).${model_skip_note}" >&2
+  SESSION_DIR="$PWD"
+  DOC_DIR="$(dirname "$PAYLOAD")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"   # 복사본은 문서가 사는 레포에서 뜬다
+  COMMIT="$(cd "$TOP" && bash "$SD/scripts/seal-worktree.sh" seal "$harness_sid")" || COMMIT=""
+  FIRST_MSG="$RD/prompt.md"
+  { printf '리뷰할 문서: %s\n\n' "$BUNDLE"; cat <<'DEVBREW_CODEX_PROMPT_EOF'
+<첫 글의 나머지>
+DEVBREW_CODEX_PROMPT_EOF
+  } | python3 "$SD/scripts/nofollow_write.py" run --out "$RD/prompt.md" -- cat || FIRST_MSG=""   # 쓰지 못했으면 앞 라운드의 글을 보내지 않고 start 가 실패로 끝낸다
+  command -v hc >/dev/null 2>&1 || model_skip_codex=""
+  # 돌 수 있던 codex 만 건너뛴다 — 끄는 스위치나 미설치로 못 도는 라운드에는 그 사유가 남는다
+  [ -z "$model_skip_codex" ] || case "$(bash "$SD/scripts/detect_codex.sh" 2>/dev/null || true)" in *"codex_available: true"*) ;; *) model_skip_codex="" ;; esac
+  ( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$FIRST_MSG" \
+    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" ${model_skip_codex:+"--skip=$model_skip_codex"} ) || echo "codex rc=$?"
 fi
 ```
 <!-- codex-gate:end -->
 
-**웹 — Claude 쪽과 codex 쪽 둘 다 프로필의 `web` 을 따른다.** Claude 쪽은 탐지 리뷰어다. 프로필이 웹을
+기다리기 — `STARTED` 면 배경으로 돌린다. 이번 라운드가 `STARTED` 였고 `FAILED` 로 끝나지 않았으면 5단계 바로 앞에서 한 번 더 돌린다:
+
+<!-- codex-wait:begin -->
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+case "${PAYLOAD:-}" in ""|/*) ;; *) PAYLOAD="$(pwd)/$PAYLOAD" ;; esac
+harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
+ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${PAYLOAD:-}" || true)}"
+STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
+[ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
+[ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD='${PAYLOAD:-}'" >&2; exit 1; }
+held="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" || { echo "[spec-distill] 이 문서의 리뷰 표지가 이 세션 것임을 확인하지 못해 codex 의 답을 받지 않았다: ${held}" >&2; case "$held" in *"다른 세션"*) echo "codex-review: FAILED other_session" ;; *) echo "codex-review: FAILED marker_missing" ;; esac; exit 1; }
+DOC_DIR="$(dirname "$PAYLOAD")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
+if ! python3 "$SD/scripts/docreview_route.py" this-round --state-dir "$STATE_DIR" --file "$STATE_DIR/codex/prompt.md"; then
+  echo "[spec-distill] 이번 라운드에 codex 를 띄운 흔적을 확인하지 못했다(위 사유) — 앞 라운드의 답을 받지 않도록 기다리지 않았다. 띄우기 펜스를 아직 돌리지 않았으면 돌리고, 돌렸는데 실패했으면 그 사유로 codex 없이 잇는다" >&2
+  echo "codex-review: FAILED not_started"; exit 1
+fi
+( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" wait --run-dir "$STATE_DIR/codex" --prompt "$STATE_DIR/codex/prompt.md" ) || echo "codex rc=$?"
+```
+<!-- codex-wait:end -->
+
+다음 라운드의 띄우기가 앞 라운드의 답을 원문 파일에 더 쌓았다고 알리면 그 파일을 읽고, 지적이 있으면 재비판을 거치지 않았다고 밝혀 따로 보인다.
+
+마지막 창은 Step B 의 답을 받은 뒤 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/finishing.md` 의 「codex 창 닫기」 펜스가 닫는다. Step B 로
+돌아가지 않고 멈추면 여기서 그 펜스를 돈다 — 게이트의 답을 받고 멈춘 것이면 그대로, 답 없이 멈춘 것이면 `close` 에 `--now` 를 붙인다.
+
+**웹 — 프로필의 `web` 은 Claude 쪽에만 걸린다.** Claude 쪽은 탐지 리뷰어다. 프로필이 웹을
 허용하면 `## dispatch 블록 둘` 의 선택 펜스가 웹 도구(`WebSearch`·`WebFetch`)를 가진 `spec-distill:doc-critic-web`
 을 고르고, 그 리뷰어가 층 1(방향)의 외부 근거를 URL 로 인용한다. 재비판자 `doc-recritic` 은 웹이 없다
-(`tools: Read, Grep, Glob`). codex 쪽은 러너가 프로필 frontmatter 의 `web:` 을 읽어 codex 웹 검색을 켜고,
-호스트 스위치 `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이
-켜져 있으면 끈다. `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 은 그에 더해
+(`tools: Read, Grep, Glob`). codex 는 웹 검색을 켜고 돌고, 호스트 스위치 `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이
+켜져 있으면 끄고 돈다. `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 은 그에 더해
 선택 펜스가 탐지 dispatch 대상으로 웹 도구 없는 `spec-distill:doc-critic` 을 **지명**하게 한다 — 스위치가 켜져
 있거나 프로필이 웹을 허용하지 않으면 펜스는 웹 사본을 지명하지 않고, dispatch 는 지명된 블록을 따른다. 그 선택을
 강제하는 훅은 없다 — 물리적인 것은 웹 없는 사본의 `tools:` 에 웹 도구가 없다는 것뿐이다(진입 게이트의
-`check_brief.py` 도 같은 스위치로 §4 sentinel 하나를 완화하며 자기 advisory 로 공시한다). 둘 다 꺼진 라운드에는 외부 근거가 0 이다. 그 사실은 `## degrade 채널` 의 웹 줄로 매번
+`check_brief.py` 도 같은 스위치로 §4 sentinel 하나를 완화하며 자기 advisory 로 공시한다). 둘 다 꺼진 라운드에는 외부 근거가 0 이다. 그 사실은 `## degrade 채널` 의 웹 알림으로 매번
 공시한다.
 
 ## dispatch 블록 둘
@@ -559,7 +549,7 @@ echo "CRITIC_AGENT=$CRITIC_AGENT"
 오염원이다). 1단계 출력의 `config.detectors.value`(N) 만큼 dispatch 한다(한 메시지에 Agent 호출 여럿 — 병렬). 리뷰어 i 의
 출력을 요약·전사 없이 verbatim 파일 `$STATE_DIR/critic-<i>.txt`(i = 1…N)로 저장한다. N 명이라는 규모는 게이트 둘째
 줄이 알린다 — 선언된 fan-out 이다. 파싱은 `docreview_route.py` 가 그 파일들에서 한다. 두 블록은 `description`·`subagent_type` 만 다르다.
-`RELATED_CHANGES` 는 `python3 "$PR/scripts/docreview_state.py" related-changes --state-dir "$STATE_DIR"` 출력이다 — 이번 라운드에 사용자가 고친다로 정한 결정 때문에 함께 바뀐 절의 제목과 앵커뿐이고, 없으면 빈 값이다(명령이 실패하면 빈 값으로 두되 그 사실을 한 줄 알린다).
+`RELATED_CHANGES` 는 `python3 "$PR/scripts/docreview_state.py" related-changes --state-dir "$STATE_DIR"` 출력이다 — 이번 라운드에 사용자가 고친다로 정한 결정 때문에 함께 바뀐 절의 제목과 앵커뿐이고, 없으면 빈 값이다(명령이 실패하면 빈 값으로 두되 그 사실을 알린다).
 
 `CRITIC_AGENT=spec-distill:doc-critic-web` 이면:
 
@@ -574,7 +564,7 @@ Agent({
   description: "Document review detection with web evidence (layer 1 then layer 2)",
   subagent_type: "spec-distill:doc-critic-web",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic-web: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-critic-web` 을 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -598,7 +588,7 @@ Agent({
   description: "Document review detection (layer 1 then layer 2)",
   subagent_type: "spec-distill:doc-critic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-critic` 을 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -626,7 +616,7 @@ Agent({
   description: "Framing-blind re-critique of the finding list",
   subagent_type: "spec-distill:doc-recritic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-open
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-recritic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-recritic` 을 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -702,7 +692,7 @@ python3 "$PR/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
 ```
 <!-- ask-material:end -->
 
-**라운드 게이트의 경고 줄.** 라운드 게이트 질문에도 brief 경고 원장의 짧은 줄(`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄)을 「상태」 줄 뒤에 「 · 」로 잇는다. 그 줄이 있으면(경고가 있으면) 「상태」 줄의 「이상 없음」·「경고 없음」은 쓰지 않는다.
+**라운드 게이트의 경고 줄.** 라운드 게이트 질문에도 brief 경고 원장의 짧은 줄(`brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄)을 함께 싣는다. 그 줄이 있으면(경고가 있으면) 「상태」 줄의 「이상 없음」·「경고 없음」은 쓰지 않는다.
 
 **승인 게이트 2단계(진행 옵션)는 이 skill 이 띄우지 않는다.** 진행 결정은 호출자
 `context-build` 종료 Step B 의 몫이다 — 같은 공통 계약(`proceed-gate.md`)을 쓰는 그 게이트가
@@ -731,9 +721,9 @@ python3 "$PR/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
 
 1. **엔진 게이트 결과** — 마지막 `gate --render` 전문 · 승인 게이트에 도달한 사유(열린 것 없음 · 상한 ·
    stagnation · 「미검증」 — 「미검증」은 마지막 요약의 `approval_label` 과 사유 `unverified` 그대로) · 리뷰 완료 여부(마지막 요약의 `round_reviewed` —
-   거짓이면 `unreviewed_reason` 과 함께) · 1단계에서의 사용자 선택 · 열린 채 남은 항목(`ask`·`decide`)과 미반영
+   거짓이면 `unreviewed_reason` 과 함께) · 1단계에서의 사용자 선택 · codex 가 답한 라운드마다의 원문 경로와 옮긴 개수 · 열린 채 남은 항목(`ask`·`decide`)과 미반영
    findings 목록(각각 이유와 함께).
-2. **degrade** — 아래 채널 전부를 한 줄씩.
+2. **degrade** — 아래 채널 전부.
 
 **다음 단계 질문의 두 줄 — 돌아가기 직전에 한 번.** 마지막 게이트가 닫힌 뒤 Step B 로 돌아가기 직전에 `## 게이트` 의 질문 재료 펜스를 한 번 더 돈다 — 두 인자의 대입 줄과 `channel_lines` 대입(아래 `## degrade 채널` 의 brief 경고 원장 줄 전체)을 붙인다. Step B 의 다음 단계 질문의 경고 줄과 「전문」 줄은 이 출력에서 받으므로, 그 「상태」 · 「전문」 줄을 위 둘과 함께 넘긴다. 질문으로 뜨는 행이 없으면 펜스는 머리 줄(「질문으로 뜨는 행 없음 — …」)과 그 두 줄만 낸다. Step B 의 참고 목록 펜스(B-A)가 표지를 풀기 때문에 이 한 번이 표지를 푸는 펜스보다 먼저 돈 마지막 출력이다 — B-A 뒤에는 이 펜스를 돌리지 않고, 그 때문에 원장 열기를 다시 돌리지도 않는다.
 
@@ -751,16 +741,17 @@ Step B(`context-build` `finishing.md` 의 `#### B-A`)가 끝에서 한 번 보�
   degrade 사유) · `fin.json` 의 `blocks`(참/거짓 하나 — critic 사망 · 항목 소실 · 셀 수 없음일 때만 참, 사유는 `advisory[]`) ·
   `docreview_state.py gate --render` 의 **첫 줄**(그 라운드의 상태와 경고(렌더 첫 줄) — 「미검증」 라운드면 그 공시가 맨 앞이다).
   `advisory[]` 원문은 하나하나가 이 첫 줄의 경고 줄 중 하나에 대응한다(같은 사실을 두 출처가 말한 원문은 한 줄로 합친다).
-  게이트 앞 글에는 이 첫 줄을 그대로 쓰고 `advisory[]` 원문을 다시 늘어놓지 않는다. 질문의 경고 줄은
-  엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다. 렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)는 문서 리뷰 엔진 몫의 결론이다. 다른 채널에 경고가 있으면 첫 줄 아래에 그 줄들을 따로 쓴다.
+  게이트 앞 글에는 이 첫 줄을 그대로 쓰고 `advisory[]` 원문을 다시 늘어놓지 않는다. 질문에서는
+  엔진의 상태 줄과 다른 채널의 짧은 줄을 알린다 — 개수를 더하지 않는다. 렌더 첫 줄의 끝 문구(이상 없음 · 경고 없음 · 경고 K개)는 문서 리뷰 엔진 몫의 결론이다. 다른 채널에 경고가 있으면 그 줄들도 알린다.
 - 이 자리의 둘 — `brief_review_state.py get "$STATE"` 의 `brief_review_degradations`(진입 게이트 강등 ·
   번들 위생 미달 · 원장 기록 불가처럼 엔진 밖의 사건) · 그 기록이
   실패했을 때의 `$DEGRADE_FALLBACK_FILE` 줄들(머리가 매 호출 같은 파일로 다시 도출한다).
 
-그리고 매번 싣는 한 줄(경고가 아니라 질문의 경고 줄에는 싣지 않는다) — `웹: Claude <doc-critic-web | doc-critic(DISABLE_WEB) | doc-critic(프로필 판독 불가)> ·
-codex <켜짐 | 꺼짐(DISABLE_WEB) | codex 부재>`. Claude 쪽 값은 그 라운드 선택 펜스가 낸 `CRITIC_AGENT=` 와
+그리고 매번 알리는 웹 사실(경고가 아니라 질문의 경고 줄에는 싣지 않는다) — Claude 쪽은 웹을 쓸 수 있는 리뷰어(`doc-critic-web`)가 골라졌는지와
+아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · 프로필을 읽지 못했다), codex 쪽은 웹 검색이 켜졌는지와
+아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · codex 가 없다). Claude 쪽 값은 그 라운드 선택 펜스가 낸 `CRITIC_AGENT=` 와
 advisory 에서 온다.
 
-Step B 게이트를 띄우기 **직전에** 이 채널들을 읽어 하나도 빠뜨리지 않고 게이트 앞 글에 쓴다. 질문 본문은 정본(`proceed-gate.md`)의 본문 규칙대로 싣는다. `brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄을 질문의 경고 줄에 잇고, 그 원장의 줄 전체는 `## Step B 로 돌아간다` 의 마지막 질문 재료 펜스에 `channel_lines` 로 넣는다 — Step B 에는 그 값을 받을 펜스가 없다. 전부 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는
+Step B 게이트를 띄우기 **직전에** 이 채널들을 읽어 하나도 빠뜨리지 않고 게이트 앞 글에 쓴다. 질문 본문은 정본(`proceed-gate.md`)의 본문 규칙대로 싣는다. `brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄을 질문에 싣고, 그 원장의 줄 전체는 `## Step B 로 돌아간다` 의 마지막 질문 재료 펜스에 `channel_lines` 로 넣는다 — Step B 에는 그 값을 받을 펜스가 없다. 전부 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는
 **채널을 실제로 읽었다는 주장**이므로 읽지 않은 채 쓰지 않는다. `get` 이 실패하면(`ok: false`) 원장은 비어 있는
-것이 아니라 **알 수 없는** 것이므로 `degrade 원장 판독 불가 — <get 이 낸 reason>` 을 한 줄로 쓴다.
+것이 아니라 **알 수 없는** 것이므로 `degrade 원장 판독 불가 — <get 이 낸 reason>` 을 쓴다.

@@ -263,7 +263,9 @@ assert_eq "$(chain "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 새로 채�
 # 걸음 5 의 스위트 대조 글은 머지 준비 담당자 틀의 「맡는 일 — 처음」 에 산다(설계 §4)
 MP="$SD/skills/epic-conductor/references/merge-prep.md"
 MP_FIRST="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^## /{exit} f' "$MP")"
-assert_contains "$MP_FIRST" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged --test-command "<명령>"`' "머지 준비 틀(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
+assert_contains "$MP_FIRST" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged{{구현 결과 인자}} --test-command "<명령>"`' "머지 준비 틀(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
+MP_AGAIN="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 다시 대조"{f=1;next} f&&/^## /{exit} f' "$MP")"
+for m in "$MP_FIRST" "$MP_AGAIN"; do assert_contains "$m" "실패 항목과 글자가 같지 않은 것" "머지 준비 틀(AC46): 두 모드 모두 대조와 글자가 같지 않은 본 실패를 적게 한다"; done
 assert_contains "$MP_FIRST" "답은 기계 상태에 적지 않는다" "머지 준비 틀(rc 6): 답을 기계 상태에 적지 않는다"
 assert_contains "$MP_FIRST" "압축 · 새 세션 뒤에는 그 답을 기억하지 못하니 다시 묻는다" "머지 준비 틀(rc 6): 압축 · 새 세션 뒤에는 답을 다시 묻는다"
 assert_not_contains "$(cyc 5)$MP_FIRST" '--section "레포 설정"' "지휘 걸음 5 · 머지 준비 틀(rc 6): 기계 상태 레포 설정 절에 쓰라는 명령이 없다"
@@ -309,13 +311,13 @@ assert_eq "$(chain '종료 코드 4 — 예상된 결과. `baseRefName` 하나�
 assert_eq "$(chain '종료 코드 4 는 `baseRefName` 하나뿐일 때만 예상된 결과다. 그 밖의 0 아닌 종료 코드는 사유를 그대로 보이고 번호 적기를 멈춘다 — `pr-refresh` 는 그대로 부른다.' "${RC4[@]}")" "yes" "양성 짝: 조건 · 그 밖 · pr-refresh 가 차례로 있으면 yes"
 assert_eq "$(chain 'gh pr create 로 연다. pr-refresh --roadmap 을 부른다. pr-record --roadmap 을 부른다.' 'gh pr create' 'pr-record --roadmap' 'pr-refresh --roadmap')" "no" "양성 대조(AC2): pr-refresh 가 pr-record 앞이면 no"
 assert_eq "$(chain 'pr-record --roadmap 을 부른다. gh pr create 로 연다. pr-refresh --roadmap 을 부른다.' 'gh pr create' 'pr-record --roadmap' 'pr-refresh --roadmap')" "no" "양성 대조(AC2): PR 을 열기 전에 적으면 no"
-STACK=('바탕을 기본 브랜치로 바꾼 직후' 'pr-record --roadmap' 'pr-refresh --roadmap' '머지 명령 줄만 준비하고')
+STACK=('바탕을 기본 브랜치로 바꾼 직후' 'pr-record --roadmap' 'pr-refresh --roadmap' '사용자가 PR 마다 승인하고 리더가 머지한다')
 for where in "cyc 5" "step 8"; do
   assert_eq "$(chain "$($where)" "${STACK[@]}")" "yes" "${where}: 바탕을 바꾼 직후 → pr-record → pr-refresh → 머지 명령 순서(AC17)"
 done
-assert_eq "$(chain '바탕을 기본 브랜치로 바꾼 직후 pr-refresh --roadmap 을 부르고 pr-record --roadmap 을 부른다. 머지 명령 줄만 준비하고' "${STACK[@]}")" "no" "양성 대조(AC17): pr-refresh 가 pr-record 앞이면 no"
-assert_eq "$(chain '머지 명령 줄만 준비하고 바탕을 기본 브랜치로 바꾼 직후 pr-record --roadmap → pr-refresh --roadmap' "${STACK[@]}")" "no" "양성 대조(AC17): 머지 명령이 번호 적기 앞이면 no"
-assert_eq "$(chain 'pr-record --roadmap → pr-refresh --roadmap. 바탕을 기본 브랜치로 바꾼 직후. 머지 명령 줄만 준비하고' "${STACK[@]}")" "no" "양성 대조(AC17): 바탕을 바꾸기 전에 적으면 no"
+assert_eq "$(chain '바탕을 기본 브랜치로 바꾼 직후 pr-refresh --roadmap 을 부르고 pr-record --roadmap 을 부른다. 사용자가 PR 마다 승인하고 리더가 머지한다' "${STACK[@]}")" "no" "양성 대조(AC17): pr-refresh 가 pr-record 앞이면 no"
+assert_eq "$(chain '사용자가 PR 마다 승인하고 리더가 머지한다 바탕을 기본 브랜치로 바꾼 직후 pr-record --roadmap → pr-refresh --roadmap' "${STACK[@]}")" "no" "양성 대조(AC17): 머지 명령이 번호 적기 앞이면 no"
+assert_eq "$(chain 'pr-record --roadmap → pr-refresh --roadmap. 바탕을 기본 브랜치로 바꾼 직후. 사용자가 PR 마다 승인하고 리더가 머지한다' "${STACK[@]}")" "no" "양성 대조(AC17): 바탕을 바꾸기 전에 적으면 no"
 records() {  # records <글> — 번호를 적는 명령(pr-record)의 출현
   printf '%s\n' "$1" | grep -oF -- 'pr-record' || true
 }
