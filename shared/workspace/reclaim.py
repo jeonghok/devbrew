@@ -427,7 +427,7 @@ def _alive_lines(pids: List[int]) -> List[str]:
     for pid in pids:
         try:
             if pid_alive(pid):
-                return ["만든 세션이 살아 있다(pid %d)" % pid]
+                return ["pid %d 인 프로세스가 있다(만든 세션인지는 확인하지 못했다)" % pid]
         except (OSError, OverflowError) as exc:
             return ["만든 세션이 끝났는지 확인하지 못했다(pid %d: %s)" % (pid, exc)]
     return []
@@ -576,10 +576,10 @@ def held_by_branch(scan: Scan, oid: str, own: frozenset) -> bool:
     return False
 
 
-def lossless(scan: Scan, oid: str, own: frozenset) -> bool:
-    """없어져도 잃는 내용이 없는 커밋인가. qg 가 봉인하거나 합쳐 만든 커밋은 어느 브랜치에도 없으므로 내용을 견준다 —
-    own 밖의 브랜치에서 닿거나, 하나뿐인 부모와 트리가 같거나, 두 부모를 git 이 다시 합친 트리와 같다. 뒤의 둘은 부모들도
-    모두 그래야 한다. 그 밖의 꼴이거나 확인하지 못하면 거짓이고, 본 커밋이 LOSSLESS_MAX 를 넘어도 거짓이다.
+def lossless(scan: Scan, oid: str, own: frozenset) -> Tuple[bool, str]:
+    """(없어져도 잃는 내용이 없는 커밋인가, 견주지 못한 까닭 — 견주었으면 빈 글). qg 가 봉인하거나 합쳐 만든 커밋은 어느
+    브랜치에도 없으므로 내용을 견준다 — own 밖의 브랜치에서 닿거나, 하나뿐인 부모와 트리가 같거나, 두 부모를 git 이 다시
+    합친 트리와 같다. 뒤의 둘은 부모들도 모두 그래야 한다. 그 밖의 꼴이거나 본 커밋이 LOSSLESS_MAX 를 넘으면 견주지 못한 것이다.
     `git merge-tree --write-tree` 는 합친 트리를 레포의 객체 저장소에 남긴다(--dry-run 에서도) — ref 를 얻지 않아 git 이
     스스로 거둔다. ref · 워크트리 · 설정 · 잠금은 건드리지 않는다."""
     todo, seen = [oid], set()
@@ -589,7 +589,7 @@ def lossless(scan: Scan, oid: str, own: frozenset) -> bool:
             if at in seen:
                 continue
             if len(seen) == LOSSLESS_MAX:
-                return False
+                return False, "커밋 %d개까지만 본다" % LOSSLESS_MAX
             seen.add(at)
             if held_by_branch(scan, at, own):
                 continue
@@ -599,13 +599,13 @@ def lossless(scan: Scan, oid: str, own: frozenset) -> bool:
             elif len(parents) == 2:
                 same = _merged_tree(scan, parents)
             else:
-                return False
+                return False, "부모가 %d개인 커밋이다" % len(parents)
             if same != tree:
-                return False
+                return False, ""
             todo += parents
-    except (Fail, OSError):
-        return False
-    return True
+    except (Fail, OSError) as exc:
+        return False, workspace._one_line(str(exc))
+    return True, ""
 
 
 def _commit(scan: Scan, oid: str) -> Tuple[str, List[str]]:
@@ -620,6 +620,8 @@ def _commit(scan: Scan, oid: str) -> Tuple[str, List[str]]:
 def _merged_tree(scan: Scan, parents: List[str]) -> str:
     """두 커밋을 combine-tips.sh 와 같은 호출로 다시 합친 트리."""
     rc, out, err = scan.git(scan.main, "merge-tree", "--write-tree", *parents)
+    if rc == 1:
+        raise Fail(2, "두 부모를 다시 합치면 충돌한다")
     if rc:
         raise Fail(2, "git merge-tree: %s" % workspace._one_line(err or out))
     return out.partition("\n")[0]
@@ -708,7 +710,9 @@ def _holder_lines(scan: Scan, path: str) -> List[str]:
 
 def _copy_commit_lines(scan: Scan, w: dict, own: frozenset) -> List[str]:
     """봉인 · 합친 커밋은 어느 브랜치에도 없으므로 내용까지 견준다."""
-    return [] if lossless(scan, w["head"], own) else _commit_lines(scan, w, own)
+    same, why = lossless(scan, w["head"], own)
+    lines = [] if same else _commit_lines(scan, w, own)
+    return ["%s — 그 내용을 브랜치의 것과 견주지 못했다(%s)" % (l, why) for l in lines] if why else lines
 
 
 def _place_lines(scan: Scan, path: str) -> List[str]:

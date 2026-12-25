@@ -761,9 +761,12 @@ class TestQgReviewState(unittest.TestCase):
 
         def taken_over(wt):
             self.assertEqual(self.rig.ledger("takeover", "--roadmap", ROADMAP, "--session", "session-bbbb2222")[0], 0)
-        for case, spoil, env, word in (("고친 파일", changed, {}, "src/a.py"), ("다른 세션의 표지", taken_over, {}, "session-bbbb2222"),
-                                       ("세션 번호를 모른다", None, {"CLAUDE_CODE_SESSION_ID": ""}, "세션"),
-                                       ("장부를 읽지 못한다", lambda wt: self.rig.machine.write_text("깨진 글", encoding="utf-8"), {}, "")):
+        for case, spoil, env, words in (   # 리더는 정리의 종료 코드로 다음 일을 고른다 — 정리를 부르지 못했으면 코드가 없다
+                ("고친 파일", changed, {}, ("종료 코드 1", "src/a.py")),
+                ("다른 세션의 표지", taken_over, {}, ("종료 코드 5", "session-bbbb2222")),
+                ("세션 번호를 모른다", None, {"CLAUDE_CODE_SESSION_ID": ""}, ("세션",)),
+                ("장부를 읽지 못한다", lambda wt: self.rig.machine.write_text("깨진 글", encoding="utf-8"), {},
+                 ("종료 코드 3", "기계 상태를 읽지 못했다"))):
             with self.subTest(case=case):
                 self.setUp()
                 wt, folder = self.came_home()
@@ -772,7 +775,7 @@ class TestQgReviewState(unittest.TestCase):
                     spoil(wt)
                 said = self.back_both(folder, env=env)
                 self.rig.machine.write_text(good, encoding="utf-8")
-                self.assertStays(wt, said, word)
+                self.assertStays(wt, said, *words)
 
     def test_back_survives_a_cleanup_that_is_cut_off(self):
         """정리 도중의 Ctrl-C 와 SystemExit — 상태 파일은 그때 이미 다 적혔고 종료 코드는 같다."""

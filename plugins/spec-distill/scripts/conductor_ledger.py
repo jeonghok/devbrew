@@ -1272,8 +1272,16 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
 
 
 def _drop_resource_rows(root, a, gone: set) -> None:
-    update(root, a.roadmap, a.session,
-           lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+    """이미 지운 것(gone — 링크를 푼 경로)의 자원 줄을 뺀다. 장부가 바빠 못 빼면 다시 부르라고 하지 않는다 — 폴더가 이미 없어
+    거절된다. 남은 일은 그 줄을 빼는 것뿐이다."""
+    try:
+        update(root, a.roadmap, a.session,
+               lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+    except LedgerBusy as exc:
+        left = [r["경로"] for r in load(root, a.roadmap)["자원"] if Path(r["경로"]).resolve() in gone]
+        if left:
+            raise Fail(3, "폴더는 지웠고 자원 줄 %d개를 빼지 못했다 — %s. 줄마다 `conductor_ledger.py drop --section \"자원\" --where \"경로=<경로>\"` 로 뺀다: %s"
+                       % (len(left), exc.why, ", ".join("경로=%s" % p for p in left)))
 
 
 def _named_by_live(root, rows: list) -> Callable[[Path], set]:
