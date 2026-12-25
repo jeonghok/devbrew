@@ -94,6 +94,7 @@
 | `SD/skills/roadmap-draft/SKILL.md` · `references/pr-merge.md` · `SD/skills/roadmap-status/SKILL.md` | 알림과 질문 | 6 |
 | `SD/references/docreview-profiles/design-doc.md` · `brief.md` | 과한 설계가 없을 때의 문장 | 7 |
 | `SD/README.md` | 설정 표와 설명(과제 4) · E9 가 넘긴 줄(과제 5) | 4 · 5 |
+| `SD/scripts/brief_review_state.py` · `check_bundle_coverage.py` | 없앤 「질문의 경고 줄」 을 가리키던 주석과 설명글 한 줄씩(머지 앞 리뷰 뒤 — 동작은 그대로) | 과제 뒤 |
 | `SD/tests/` · `shared/tests/` · `shared/tests/fixtures/docreview/` | 테스트 표대로 고침 · 케이스 지움 · 정답 다시 뽑기 | 2 – 7 |
 | `SD/CHANGELOG.md` · `plugins/quality-gates/CHANGELOG.md` · 두 `.claude-plugin/plugin.json` | 판과 기록 | 9 |
 | `docs/removed-tests.md` | 사라진 확인 | 9 |
@@ -568,7 +569,7 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 
 ### 구현 뒤에 더한 자리
 
-구현하며, 그리고 머지 앞 리뷰 뒤에 더한 자리다(2026-12-25). 근거는 설계 `## 결정 기록` 의 B6 · B8 · B9 와 §3 표의 「기타 칸의 「전문」」 행이고, 아래 「자리 표의 수」 에는 넣지 않았다.
+구현하며, 그리고 머지 앞 리뷰 뒤에 더한 자리다(2026-12-25). 근거는 설계 `## 결정 기록` 의 B6 · B8 · B9 · B10 과 §3 표의 「기타 칸의 「전문」」 행이고, 아래 「자리 표의 수」 에는 넣지 않았다.
 
 | 자리 | 지금 문장 | 판정 | 고친 문장이나 남는 알림 | 함께 고칠 테스트 |
 |---|---|---|---|---|
@@ -576,6 +577,7 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 | B8 · `plugins/spec-distill/references/redecompose.md` 의 끝 문장 | 「(기본 하나 — 여럿이거나 병렬이면 밝힌다)」 | 지움 | 남는 알림: 다음 할 일 | 없음 |
 | B9 · `reviewing-brief/SKILL.md` `## 게이트` 의 펜스 뒤와 「polite stop 금지」 | 결과 글을 내지 못했을 때 어디로 가는지가 절차서와 어긋난다 | 더함 | 리뷰가 끝나지 않았다는 것과 사유를 알리고, 기록을 남긴 뒤 Step B 로 돌아간다. 예외 목록에 「결과 글을 내지 못함」 을 더한다 | 없음 |
 | 머지 앞 리뷰 · 절차서 `reviewing-document.md` 의 「기타 칸의 「전문」」 | 「「전문」 줄이 가리키는 파일의 글」 · 「다시 띄운 질문에도 「전문」 줄이 있다」 | 줄임 | 「전문 파일의 글」 · 「다시 띄운 질문에서도 전문 파일의 경로를 알린다」<br>남는 알림: 전문 파일의 글 · 전문 파일의 경로 | 없음 |
+| B10 · `docreview_state.py` 의 `_decision_fact_lines` | 표시용 칸(`decision_view`)이 없으면 지적에 고치면 · 그대로 두면이 있어도 적지 않았다고 표시한다 | 고침 | 지적에 적힌 두 칸을 보이고, 그것도 없을 때만 적지 않았다고 표시한다. 라우팅을 거친 결정에는 늘 표시용 칸이 있어 리뷰에서 보는 글은 같다 | `cases_ask.sh` 에 `case_gate_render_fields_without_view` 를 더함 |
 
 ### 자리 표의 수
 
@@ -789,7 +791,7 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 함께 고칠 도우미와 머리 글:
 
 - CA 1–3 머리 주석 · 5–6 `status_of` · 14–33 의 함수 넷(`case_ask_short_warn_line_unit` · `…unknown_warn_counted` · `…warn_gloss_short_names_total` · `…plain_warns_unchanged`) · 「여섯」 이라고 적은 주석 둘 → 「둘」 · 132–134 절 제목 · `unset DEVBREW_DOCREVIEW_ASK_WIDTH`. `mat` 은 `gtext() { py docreview_state.py gate --state-dir "$1" --render "${@:2}"; }` 로 바꾼다(남는 케이스 넷이 쓴다).
-- T/test_docreview_ask.sh 4행 설명과 24–57 의 호출 목록. 34개 → 16개(이름을 바꾼 것 포함).
+- T/test_docreview_ask.sh 4행 설명과 24–57 의 호출 목록. 34개 → 16개(이름을 바꾼 것 포함). 머지 앞 리뷰 뒤에 하나를 더해 지금은 17개다.
 - 케이스를 지우고 호출만 남기면 `command not found` 가 stderr 로만 나가고 실패로 세지 않을 수 있다. 정의와 호출을 같은 커밋에서 지운다.
 
 #### C — 결과 글과 설정(`T/test_docreview_route.sh` · `T/test_docreview_state.sh` 가 부른다)
@@ -1006,9 +1008,9 @@ README 의 바뀌는 문장(새-RB-22 – 32)을 무는 테스트는 찾지 못�
 | **모두** | **182** | **76** | **29** | **1** | **2** | **74** |
 
 - 한 행이 케이스 하나일 때도, 한 파일의 줄 묶음일 때도 있다. 사라지는 확인은 32행(지움 29 · 합침 1 · 줄임 2)이다.
-- 통째로 지우는 케이스 함수는 19개다: `cases_ask.sh` 의 18개와 `cases.sh` 의 `case_category_unglossed_disclosed`. `test_docreview_ask.sh` 가 부르는 케이스는 34개에서 16개가 된다(이름을 바꾸는 넷 포함).
+- 통째로 지우는 케이스 함수는 19개다: `cases_ask.sh` 의 18개와 `cases.sh` 의 `case_category_unglossed_disclosed`. `test_docreview_ask.sh` 가 부르는 케이스는 34개에서 16개가 된다(이름을 바꾸는 넷 포함). 머지 앞 리뷰 뒤에 하나를 더해 지금은 17개다.
 - 지우는 준비 파일은 하나다: `shared/tests/fixtures/docreview/critic-unglossed.txt`. 지우는 변이는 하나다: `summary_width_changed`.
-- 새 테스트 파일 · 새 케이스 함수는 없다. 있는 케이스의 기댓값에 더하는 것은 설계 `## 테스트` 가 정한 둘이다(`case_choices_offered_equal_accepted` · `test_docreview_gate_plain.sh` 의 `blocked_expired` — 기한이 지나 막힌 결정의 줄). 머지 앞 리뷰 뒤에 있는 케이스와 파일에 확인을 더했다(2026-12-25): 앞의 케이스에 「반대라고 한 결정」 줄, `case_AC38_r4_m1_revert_target_flagged` 에 원복하면 돌아갈 글의 줄, `test_gate_text_wiring.sh` 에 결과 글을 내지 못했을 때의 종료 코드.
+- 과제 안에서는 새 테스트 파일 · 새 케이스 함수를 만들지 않는다. 있는 케이스의 기댓값에 더하는 것은 설계 `## 테스트` 가 정한 둘이다(`case_choices_offered_equal_accepted` · `test_docreview_gate_plain.sh` 의 `blocked_expired` — 기한이 지나 막힌 결정의 줄). 머지 앞 리뷰 뒤에 있는 케이스와 파일에 확인을 더했다(2026-12-25): 앞의 케이스에 「반대라고 한 결정」 줄, `case_AC38_r4_m1_revert_target_flagged` 에 원복하면 돌아갈 글의 줄, `test_gate_text_wiring.sh` 에 결과 글을 내지 못했을 때의 종료 코드. B10 의 고침에는 새 케이스 함수 하나(`case_gate_render_fields_without_view`)를 더했다.
 
 ### 표에서 따로 볼 것
 
