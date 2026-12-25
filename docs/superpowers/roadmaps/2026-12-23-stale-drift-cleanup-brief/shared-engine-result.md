@@ -87,13 +87,13 @@
 
 | 번호 | 무엇이 틀렸나 | 자리 | 처리 | 어디서 |
 |---|---|---|---|---|
-| 36-RC19 | 가짜 codex 를 만들다 실패하면 실제 codex 를 부를 수 있다 | shared/tests/test_docreview_codex.sh:51–52 | 이유 적고 닫음 — `test_codex_review.py` 의 `setUp` 이 PATH 의 codex · hc 가 가짜인지 먼저 확인한다 | 닫음 |
+| 36-RC19 | 가짜 codex 를 만들다 실패하면 실제 codex 를 부를 수 있다 | shared/tests/test_docreview_codex.sh:51–52 | 이유 적고 닫음 — `test_codex_review.py` 의 `setUp` 이 PATH 의 codex · hc 가 가짜인지 먼저 확인한다. PR #540 이 한 번 고쳤고, 고친 파일은 #557 이 지웠다 | 닫음 |
 | 24-RC4 · 26-RC19 | 하한 44 인데 지금은 142곳이라 백 곳 가까이 사라져도 통과한다 | shared/tests/test_plugin_root_no_cwd_fallback.sh:507 | 고침 — 하한을 142 로, 축 2 하한 19 는 38 로 | PR 2 |
 | 24-RC5 | 루트 변수 이름 목록이 낡았다 | shared/tests/test_plugin_root_no_cwd_fallback.sh:85 | 고침 — 이름은 코드가 모으므로 머리말의 이름 목록을 뺀다. PR 이 안 쓰인다는 말은 틀렸다(reviewing-brief 에 14곳) | PR 2 |
 | 26-RC18 | 같은 목록에 `PI` 가 없고 `commands` 글롭이 비었다 | shared/tests/test_plugin_root_no_cwd_fallback.sh:85 · 82 · 131 | 고침 — 위와 함께 `commands` 글롭을 지운다. `PI` 는 더하지 않는다 — 쓰는 곳이 E3 이 지울 project-init 뿐이다 | PR 2 |
 | 24-RC1 | 부르는 곳이 없다고 적은 러너를 skill 둘이 부른다 | shared/tests/test_runner_disposition.sh:40 | 이유 적고 닫음 — 대상이 지워져 닫음 — #557 | 닫음 |
 | 24-RC2 | 대상만 고치면 차등 테스트가 이 테스트를 고르지 않는다 | shared/tests/test_runner_disposition.sh:2 | 이유 적고 닫음 — 대상이 지워져 닫음 — #557 | 닫음 |
-| 24-RC3 | 대상만 고치면 차등 테스트가 이 테스트들을 고르지 않는다 | shared/tests/test_nofollow_write.sh 등 일곱 | 고침 — `# guards:` 줄을 채운다 | PR 2 |
+| 24-RC3 | 대상만 고치면 차등 테스트가 이 테스트들을 고르지 않는다 | shared/tests/test_nofollow_write.sh 등 | 고침 — `# guards:` 줄을 채운다 | PR 2 |
 | 23-RC18 · 24-RC7 | 두 케이스를 변이 테스트만 부른다 | shared/tests/test_docreview_mutations.sh:296 · 415 | 고침 — test_docreview_state.sh 의 목록에 더한다 | PR 2 |
 | 24-RC8 | 헬퍼를 쓰는 테스트가 다섯인데 셋만 본다 | shared/tests/test_presence_corpus_behavior.sh:29 | 고침 — 목록에 둘을 더하고 수를 뺀다 | PR 2 |
 | 31-RC21 | SKILL.md 만 보고 references 는 보지 않는다 | shared/tests/test_cost_disclosure.sh:2 · 13 | 고침 — 훑는 글롭에 references 를 더한다 | PR 2 |
@@ -102,7 +102,7 @@
 | 21-RC18 | 지워진 옛 스크립트를 꺼내 돌리는 테스트 | plugins/spec-distill/tests/test_ledger_sweep.py:381–420 | 이유 적고 닫음 — 늘 같은 결과라는 이유가 틀렸다. 지금 코드의 모듈 셋(`state_path.py` · `legacy_names.py` · `gc_common.py`)을 함께 써서 그 코드가 바뀌면 실패할 수 있다 | 닫음 |
 | 19-RC29 | 싣지 않는 seed 프로필의 사본으로 잰다 | plugins/spec-distill/tests/test_begin_round_snapshot.sh:21 | 이유 적고 닫음 — 제목 없는 문서용 재료라고 주석에 적혀 있다 | 닫음 |
 | 22-RC13 | 없는 테스트를 형제로 가리킨다 | plugins/spec-distill/tests/test_reviewing_spec_residue.sh:10–16 | 이유 적고 닫음 — #557 이 그 머리말을 다시 쓰며 비교 글도 없앴다 | 닫음 |
-| 31-RC77 | #487 이 적은 낡은 글 네 자리 | 절차서:23 · test_reviewing_spec_residue.sh:10 · plugins/spec-distill/scripts/seed_review_log.py:2 · plugins/quality-gates/tests/test_codex_gate_observation.sh:272 | 다른 에픽으로 — 앞의 둘은 위 행에서 E5 가 고친다. 뒤의 둘은 정비 E6 | 넘김 |
+| 31-RC77 | #487 이 적은 낡은 글 네 자리 | 절차서:23 · test_reviewing_spec_residue.sh:10 · plugins/spec-distill/scripts/seed_review_log.py:2 · plugins/quality-gates/tests/test_codex_gate_observation.sh:272 | 다른 에픽으로 — 첫째는 06-RC1 행의 몫이고, 둘째는 22-RC13 행에서 닫았다. 뒤의 둘은 정비 E6 | 넘김 |
 | 23-RC1 | 쓰지 않는 재료 파일 | shared/tests/fixtures/adjudication/block_disposition_good.py | 지움 — 파일 하나 | PR 2 |
 | 23-RC2 · 16-RC12 · 23-RC14 | 판정 소비자를 여섯이라 적었다(실제 경로 넷) | shared/tests/test_adjudication_consumed.sh:32 · tools/adjudication/check_consumed.py:12 · fixtures/adjudication/{run_consumed,consumed_partial}.py | 고침 — 수를 뺀다 | PR 2 |
 | 23-RC3 · 16-RC13 | 앵커 수와 나눔이 옛 값이다 | shared/tests/test_adjudication_wiring.sh:26 | 고침 — 수를 뺀다 | PR 2 |
