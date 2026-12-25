@@ -132,6 +132,14 @@ assert_contains "$DEG" '이때는 아래 문서 경로 공시 · 상태 파일 �
 assert_contains "$DEG" '차등 테스트의 D2 가 같은 기준선을 풀지 못해 exit 4 로 멈추므로 판정 입력이 error-axis 가 된다' \
   "1c: degraded 의 빈 diff 실행은 차등 테스트에서 error-axis — clean 이 아니다"
 
+# Step 4.5 — 범위를 확인하지 못했다는 알림은 두 경우에 뜬다. 둘째가 빠지면 변경이 있는지 재지 못한 실행이 말없이 clean 으로 간다.
+S45="$(awk '/^### Step 4\.5/{f=1;next} f&&/^##/{exit} f' "$SKILL")"
+ADV="$(printf '%s\n' "$S45" | awk '/one advisory:$/{f=1} f; f&&/범위를 확인하지 못했다/{exit}')"
+assert_contains "$ADV" '범위를 확인하지 못했다' "Step 4.5: 범위 확인 실패 알림과 그 조건 창을 찾았다"
+assert_grep "$ADV" 'Step 1c.*`degraded: yes` 이고 `files: -`' "Step 4.5: 기준선을 풀지 못한 실행에 알린다"
+assert_grep "$ADV" 'Step 1c.*`files: 0` 인데 Step 1b.*`degraded: yes`.*Step 1b 출력의 `degraded_reason:`' \
+  "Step 4.5: 파일이 0개인데 변경 유무를 재지 못한 실행에 그 까닭과 함께 알린다"
+
 # Step 3.5 — 재비판 diff 사본을 못 만들면 펜스가 멈춘다(빈 사본으로 재비판하지 않는다).
 S35="$(awk '/^### Step 3\.5/{f=1;next} f&&/^### Step 4/{exit} f' "$SKILL")"
 assert_grep "$S35" '^[[:space:]]*cp "\$RD/review-i1\.diff" "\$RV/recritic\.diff" \|\| \{ echo "\[quality-gates\] [^"]+" >&2; exit 1; \}$' \

@@ -865,7 +865,10 @@ The verdict is the **one** `verdict:` line at the tail of `$RV/synth.out` (with 
 - 본 보고서의 `판정 degrade` 줄은 **그대로 보인다** — 차단이면 `**이 실행은 clean이 아니다**`,
   아니면 `공시(판정을 막지 않음)`. 판정은 바꾸지 않는다(그 사실은 이미 `verdict:` 에
   반영돼 있다). `dropped as malformed` 줄도 같다(V3).
-- Step 1c 의 출력이 `degraded: yes` 이고 `files: -` → one advisory:
+- 아래 둘 가운데 하나면 → one advisory:
+  - Step 1c 의 출력이 `degraded: yes` 이고 `files: -` 다. `<$degraded_reason>` 은 Step 1c 출력의 `degraded_reason:` 값이다.
+  - Step 1c 가 `files: 0` 인데 Step 1b 의 `check-review-scope.sh` 출력이 `degraded: yes` 다(그 `changes_exist: no` 는 잰 값이 아니다). `<$degraded_reason>` 은 Step 1b 출력의 `degraded_reason:` 값이다.
+
   `> [quality-gates] 범위를 확인하지 못했다(scope check degraded — detached HEAD / no base branch / unrelated history / shallow) — 바뀐 파일이 0개인지 보는 검사를 건너뛰었다(fail-open). 기준선 사유: <$degraded_reason>. Step 4 표의 다른 사유는 그대로 적용된다.`
 - A `granularity: bulk` adapter ran → also show `커버리지 미보장(러너가 선택을 무시함)`.
 - **차등 요약.** ② 가 D5 의 사본(`$RD/differential.yaml`)을 남겼으면 보인다 — 요약·재서술 없이:
