@@ -73,7 +73,6 @@ PENDING = "쌓인 기록"
 ON_BRANCH = PENDING + "(상태 브랜치)"
 HERE = "작업 트리"
 LOCAL, REMOTE = "refs/heads/", "refs/remotes/origin/"
-NO_LOCAL_BRANCH = "상태 브랜치가 origin 에는 있으나 이 컴퓨터의 로컬에는 없어 기계 상태에 쌓았다 — ensure 뒤의 줄부터 상태 브랜치에 쌓는다"
 # 새 형식의 이 단계들은 승인 관문을 지난 것이다 — 승인 줄 없이 건너뛴 설계도 든다. 「일부 머지」 뒤에는 수가 붙는다
 PAST_DESIGN = ("계획", "구현 중", "구현 끝", "일부 머지")
 FETCH_TIMEOUT = 60
@@ -1049,14 +1048,6 @@ def _to_branch(place: Place, row: dict, session: str) -> tuple:
     return added, ["남은 자리: %s — %s" % (ON_BRANCH, CB.branch_of(place.name)), reach] + notes
 
 
-def _why_not_branch(place: Place) -> str:
-    """새 형식인데 상태 브랜치에 쌓지 못하는 까닭."""
-    if LS.pending_team(place.top, place.roadmap):
-        remote = branch_tip.resolve(place.top, REMOTE + CB.branch_of(place.name))
-        return NO_LOCAL_BRANCH if remote else LS.PENDING_NO_BRANCH
-    return CB.availability(place.top, place.roadmap) or "작업 트리에서 새 형식의 로드맵을 읽지 못해 상태 브랜치에 쌓지 않았다"
-
-
 def _to_ledger(place: Place, session: str, item: M.Item) -> tuple:
     """쌓인 기록에 더한다 → (더했나, 있는 곳의 줄). 이미 있는 말은 더하지 않는다. 표지가 이 세션 것이 아니면 Fail(5)."""
     row, added = {"에픽": place.epic, "절": M.SECTION, "글": M.to_cell(item)}, []
@@ -1068,12 +1059,17 @@ def _to_ledger(place: Place, session: str, item: M.Item) -> tuple:
             added.append(row)
     if place.team:
         L._ls(CB._need_marker, place.top, place.roadmap, session)
-        if LS.pending_on_branch(place.top, place.roadmap):
-            # 상태 브랜치가 생기기 전에 이 컴퓨터에 쌓은 말은 다시 더하지 않는다
-            if row not in L.load(place.top, place.roadmap)[PENDING] or _on_branch(place, row, LOCAL, REMOTE):
-                return _to_branch(place, row, session)
+        seat = L._ls(LS.pending_seat, place.top, place.roadmap, session)   # 로컬에 상태 브랜치가 없으면 원격에서 받아 본다
+        if seat is None:
+            here.append(CB.availability(place.top, place.roadmap) or "작업 트리에서 새 형식의 로드맵을 읽지 못해 상태 브랜치에 쌓지 않았다")
         else:
-            here.append(_why_not_branch(place))
+            here += seat.notes
+            if seat.state != "받음":
+                here.append(LS.PENDING_NO_BRANCH if seat.state == "없음" else LS.PENDING_ON_MACHINE)
+            # 상태 브랜치가 생기기 전에 이 컴퓨터에 쌓은 말은 다시 더하지 않는다
+            elif row not in L.load(place.top, place.roadmap)[PENDING] or _on_branch(place, row, LOCAL, REMOTE):
+                new, reach = _to_branch(place, row, session)
+                return new, reach + list(seat.notes)
     L.update(place.top, place.roadmap, session, put)
     return bool(added), ["남은 자리: %s — %s" % (PENDING, L.mpath(place.top, place.roadmap))] + here
 

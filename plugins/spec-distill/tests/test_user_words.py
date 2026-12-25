@@ -3082,15 +3082,45 @@ class Team(test_leader_seat.TeamRepo):
         self.assertEqual((self.here(), self.on_branch()), (["말"], [""]))
 
     def test_branch_only_on_the_remote(self):
-        """원격에 있는 상태 브랜치를 없다고 하지 않는다."""
+        """로컬에 상태 브랜치가 없는 새 클론 — 원격의 것을 받아 와 거기에 쌓는다. 추적 ref 가 없어도 같다."""
+        for text, gone in (("말", ("refs/heads/",)), ("둘째", ("refs/heads/", "refs/remotes/origin/"))):
+            with self.subTest(gone):
+                for ref in gone:
+                    self.g("update-ref", "-d", ref + "conductor/" + ALPHA)
+                self.assertNotIn(LS.PENDING_NO_BRANCH, self.add("A1", 0, text))
+                self.assertIn(self.line(said(text)), self.on_branch(repo=self.o))
+        self.assertEqual(self.here(), [])
+
+    def test_known_branch_that_cannot_be_fetched(self):
+        """원격에 있는 상태 브랜치를 받아 오지 못했다 — 이 컴퓨터에 쌓고, 브랜치가 없다고 하지 않는다."""
         self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA)
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", str(self.t / "none"))
         out = self.add("A1", 0, "말")
         self.assertNotIn(LS.PENDING_NO_BRANCH, out)
-        self.assertIn(U.NO_LOCAL_BRANCH, out)
+        self.assertIn(LS.PENDING_ON_MACHINE, out)
         self.assertEqual((self.here(), self.on_branch(repo=self.o)), (["말"], [""]))
+        self.g("remote", "set-url", "origin", url)
         CB.ensure(str(self.w), TEAM_RM, self.HOLDER)   # 까닭이 말하는 대로 하면 다음 말은 브랜치에 쌓인다
-        self.assertNotIn(U.NO_LOCAL_BRANCH, self.add("A1", 0, "둘째"))
+        self.assertNotIn(LS.PENDING_ON_MACHINE, self.add("A1", 0, "둘째"))
         self.assertEqual(self.on_branch(), [self.line(said("둘째"))])
+
+    def test_document_fence_takes_a_word_out_of_a_long_list(self):
+        """`user-words.md` 의 빼기 블록 — 대기 줄이 많아 `pending` 이 전문을 파일로 내도 그 말을 찾아 뺀다."""
+        text = (Path(U.__file__).resolve().parents[1] / "references" / "user-words.md").read_text(encoding="utf-8")
+        fence, = [b for b in re.findall(r"```bash\n(.*?)```", text, re.S) if "ROW=" in b]
+        for size in (10, L.SCREEN_MAX_BYTES):
+            with self.subTest(size):
+                word, other = said("뺄 말 %d" % size), said("가" * size)
+                L.update(self.w, TEAM_RM, self.HOLDER, lambda d: d.__setitem__("쌓인 기록", [
+                    {"에픽": "A1", "절": "사용자 말", "글": M.to_cell(i)} for i in (other, word)]))
+                code = fence
+                for name, value in (("<SD>", str(Path(U.__file__).resolve().parents[1])), ("<로드맵>", TEAM_RM), ("<그 에픽>", "A1"),
+                                    ("<열쇠>", M.item_key(word)), ("<세션>", self.HOLDER)):
+                    code = code.replace(name, value)
+                got = subprocess.run(["bash", "-c", code], cwd=str(self.w), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(got.returncode, 0, got.stdout.decode("utf-8"))
+                self.assertEqual(self.here(), [other.text])
 
     def test_both_places_are_read(self):
         self.add("A1", 0, "브랜치의 말")
