@@ -648,7 +648,7 @@ case_grammar_covers_critique_names() {
   assert_eq "$RC" 0 "rc 0"
   assert_eq "$(field self_state "$OUT")" "$n" "모두 self_state ($n)"
   assert_eq "$(cat "$S/review-i1.names")" "" "리뷰 대상으로 새 나간 이름 없음"
-  rm -rf -- "$S"/review-i1.* "$S/artifact-critique" "$S/codex"; mkdir -p "$S/artifact-critique" "$S/codex"
+  rm -rf -- "$S"/review-i1.* "$S"/.review-i1-* "$S/artifact-critique" "$S/codex"; mkdir -p "$S/artifact-critique" "$S/codex"
   for file in artifact-critique/critic-3-t2-r14.py artifact-critique/verdicts-t2.yaml artifact-critique/findings-t2-r14.yaml \
               codex/findings-t2-r14.yaml.sh codex/prompt-t2-rx.md codex/.codex-review-ab_9xy01.py codex/.devbrew-denied-x \
               artifact-critique/.merged-t2-r14-slot.txt.ab12cd34.tmp.sh; do echo x > "$S/$file"; done

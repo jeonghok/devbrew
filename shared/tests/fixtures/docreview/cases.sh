@@ -1838,7 +1838,7 @@ case_codex_list_of_wrong_shape_is_absent() {
     printf 'meta: {codex_failed: false}\n%s\n' "$body" > "$d/codex.yaml"
     py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
     want="(True, 'findings_not_a_list')"; [ "$body" != 'findings: []' ] || want="(False, None)"
-    assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"]')" "$want" "codex 목록의 꼴: 「$body」"
+    assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"]')" "$want" "codex 목록의 꼴: 「${body}」"
   done
   rm -rf "$d"
 }
