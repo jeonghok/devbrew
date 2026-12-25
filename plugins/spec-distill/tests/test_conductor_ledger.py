@@ -245,6 +245,13 @@ class Together(TLS.TeamRepo):
             self.assertEqual(self.cli("pending", "--roadmap", self.rm)[0], 0)
         self.assertEqual(self.path.read_bytes(), before)
 
+    def test_file_system_without_locks(self):
+        """파일 잠금이 안 되는 파일 시스템 — 한 줄을 알리고 잠금 없이 쓴다."""
+        with mock.patch.object(cs.fcntl, "flock", side_effect=OSError("unsupported")), redirect_stderr(io.StringIO()) as err:
+            LS.CB.record_own(str(self.w), self.rm, TLS.SID, ["a" * 40])
+        self.assertEqual(len(err.getvalue().splitlines()), 1, err.getvalue())
+        self.assertIn("a" * 40, [r["끝"] for r in self.load()[cs.TRUST]])
+
     def test_a_killed_command_leaves_no_lock(self):
         code = "import sys, time; sys.path.insert(0, sys.argv[1]); import conductor_state as cs\nwith cs.locked(sys.argv[2]): print('ok', flush=True); time.sleep(60)"
         with subprocess.Popen([sys.executable, "-c", code, str(SCRIPTS), str(self.path.parent)], stdout=subprocess.PIPE) as p:
