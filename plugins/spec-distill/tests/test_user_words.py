@@ -652,6 +652,13 @@ def command(worktree, roadmap: str, status, cmd: str, epic: str, *args) -> tuple
     return rc, out.getvalue()
 
 
+def tearDownModule():
+    """견본을 지운다. python 3.9 는 이 함수가 없는 모듈의 `addModuleCleanup` 을 부르지 않는다."""
+    if Repo._tpl is not None:
+        shutil.rmtree(str(Repo._tpl), True)
+        Repo._tpl = None
+
+
 class Repo(unittest.TestCase):
     """원격(bare, 기본 브랜치 trunk)과 클론 하나. 견본은 클래스 묶음에 한 번 짓고 케이스마다 사본을 받는다.
 
@@ -663,7 +670,6 @@ class Repo(unittest.TestCase):
         super().setUpClass()
         if Repo._tpl is None:
             Repo._tpl = Path(tempfile.mkdtemp())
-            unittest.addModuleCleanup(shutil.rmtree, str(Repo._tpl), True)
             init_bare(Repo._tpl / "o.git")
             w = Repo._tpl / "w"
             cls.git(Repo._tpl, "clone", "-q", str(Repo._tpl / "o.git"), str(w))

@@ -144,7 +144,7 @@ python3 "<SD>"/scripts/conductor_ledger.py drop --roadmap <로드맵> --session 
 
 ```bash
 F='<하신 말 파일의 레포 루트 기준 경로>'
-T="$(mktemp -d)"
+T="$(mktemp -d "${TMPDIR:-/tmp}/said.XXXXXX")"
 git show ":2:$F" > "$T/2" && git show ":3:$F" > "$T/3" && sed '1,/^---$/d' "$T/3" >> "$T/2" && cp "$T/2" "$F"
 user_words post --roadmap <로드맵> --epic <그 파일의 에픽>
 ```
