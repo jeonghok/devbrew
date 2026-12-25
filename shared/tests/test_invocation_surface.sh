@@ -168,8 +168,6 @@ variant i_pl2; put "$TMP/v-i_pl2/plugins/spec-distill/templates/x.md" "/spec-dis
 expect_red "$TMP/v-i_pl2" I "축 I 자리: templates 의 옛 완전명" "옛 이름 'pm-interview'"
 variant i_pl3; put "$TMP/v-i_pl3/plugins/spec-distill/README.md" '`pm-interview`'
 expect_red "$TMP/v-i_pl3" I "축 I 자리: README 의 옛 이름" "옛 이름 'pm-interview'"
-variant i_pl4; put "$TMP/v-i_pl4/docs/philosophy/x.md" "request-framing"
-expect_red "$TMP/v-i_pl4" I "축 I 자리: docs/philosophy 의 옛 이름" "옛 이름 'request-framing'"
 # 제외 자리
 variant i_ex1; put "$TMP/v-i_ex1/plugins/spec-distill/CHANGELOG.md" "pm-interview"
 expect_green "$TMP/v-i_ex1" "축 I 제외 대조: CHANGELOG 의 옛 이름"

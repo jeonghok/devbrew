@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """T4-2 판정기 — 백틱으로 불린 `<plugin>:<name>` 이 실재 정의를 갖는지.
 
-정의 집합은 셋이다 — agent · skill · command.
+정의 집합은 둘이다 — agent · skill.
 
 기존 dispatch 락의 표기 필터(subagent_type:|agentType:|Agent\\(|^\\s*agent:)를
 «빼지 않는다». 그 필터는 산문 속 맨 영어 단어가 dispatch 로 잡히는 것을 막고
@@ -17,8 +17,8 @@ from pathlib import Path
 # 이력 문서는 과거 이름을 legitimately 담는다. 지운 이름을 CHANGELOG 가
 # 말하지 못하게 되면 그것이야말로 이력의 소실이다.
 #
-# **오늘은 비활성이다** — 아래 `references()` 의 글롭 넷(skills/·commands/·
-# agents/·README.md)이 플러그인 루트의 `CHANGELOG.md` 에 닿지 않는다. 글롭을
+# **오늘은 비활성이다** — 아래 `references()` 의 글롭(skills/·agents/·
+# README.md)이 플러그인 루트의 `CHANGELOG.md` 에 닿지 않는다. 글롭을
 # 넓히는 날을 위한 가드로 남긴다. 죽은 코드처럼 보이지만 «지금 닿지 않을 뿐»
 # 이라는 사실을 여기 적어 둔다.
 EXEMPT_FILES = ("CHANGELOG.md",)
@@ -26,15 +26,15 @@ EXEMPT_FILES = ("CHANGELOG.md",)
 # 백틱 안, `<plugin>:<name>` 꼴. 양쪽 다 kebab-case 만.
 _REF_RE = re.compile(r'`([a-z][a-z0-9-]*):([a-z][a-z0-9-]*)`')
 
-# `references()` 가 실제로 여는 코퍼스 — README.md 포함 넷. `scanned_paths()`
+# `references()` 가 실제로 여는 코퍼스. `scanned_paths()`
 # 가 같은 튜플을 재사용한다(재도출 아님) — `--emit-scanned` 가 이 함수와
 # 다른 글롭을 내면 낸 것과 읽은 것이 갈린다.
-_REF_GLOBS = ("plugins/*/skills/**/*.md", "plugins/*/commands/**/*.md",
-              "plugins/*/agents/*.md", "plugins/*/README.md")
+_REF_GLOBS = ("plugins/*/skills/**/*.md", "plugins/*/agents/*.md",
+              "plugins/*/README.md")
 
 
 def defined(repo_root):
-    """실재하는 `<plugin>:<name>` — agent · skill · command."""
+    """실재하는 `<plugin>:<name>` — agent · skill."""
     repo = Path(repo_root)
     out = set()
     for pdir in sorted(repo.glob("plugins/*")):
@@ -48,8 +48,6 @@ def defined(repo_root):
                 out.add("%s:%s" % (plugin, m.group(1).split(":")[-1]))
         for f in sorted(pdir.glob("skills/*/SKILL.md")):
             out.add("%s:%s" % (plugin, f.parent.name))
-        for f in sorted(pdir.glob("commands/*.md")):
-            out.add("%s:%s" % (plugin, f.stem))
     return out
 
 

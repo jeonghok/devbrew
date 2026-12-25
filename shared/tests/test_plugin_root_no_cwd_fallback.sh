@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/*/skills/*.md plugins/*/references/*.md
 #
-# skill · command · reference 마크다운이 모델에게 건네는 플러그인 루트는 cwd 로 풀리지 않는다.
+# skill · reference 마크다운이 모델에게 건네는 플러그인 루트는 cwd 로 풀리지 않는다.
 #
 # 치환은 SKILL.md 본문을 로드할 때 글자 그대로의 `${CLAUDE_PLUGIN_ROOT}` 토큰에만 온다. Bash 도구
 # 환경에는 그 변수가 없고, `Read` 로 연 reference 파일은 글자 그대로 온다(2.1.270 실측 — 설계
@@ -79,7 +79,7 @@
 #    `` `pwd` `` · `$(git rev-parse --show-toplevel)` · `$( pwd )` 는 지나간다. 우변 포착이 공백에서
 #    끊기는 것(`\S*`)이 그 절반의 이유다.
 #  - C6 의 후보 집합이 정본 접두사 표기 자신이라, 접두사를 바꾼 재작성은 못 본다(위 C6 절).
-#  - 코퍼스의 범위. 글롭은 skills · commands · references 뿐이다 — `agents/` · `hooks/` 는 밖이다.
+#  - 코퍼스의 범위. 글롭은 skills · references 뿐이다 — `agents/` · `hooks/` 는 밖이다.
 #  - 이름의 전역성. 루트 변수 이름은 코퍼스 «전역»으로 예약되고 축 2b 뿐 아니라 **축 2** 에도 먹인다 —
 #    축 2 에서 더 세게 문다: reference 펜스에서는 예약된 이름을 «언급»하는 것만으로 가드를 요구받는다
 #    (`echo "PR #$PR"` 한 줄이 그 펜스를 축 2 대상으로 만든다). 예약된 이름 가운데 `PR` 은 pull request
@@ -124,11 +124,11 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 1
 
-# 대상은 열거가 아니라 도출이다. pathspec 의 `*` 는 `/` 를 넘으므로 세 글롭이 모든 깊이를 덮고,
+# 대상은 열거가 아니라 도출이다. pathspec 의 `*` 는 `/` 를 넘으므로 두 글롭이 모든 깊이를 덮고,
 # 심볼릭 링크로 배포된 파일(mode 120000)도 경로로 나온다 — 읽기는 링크를 따라간다.
 # 추적 전인 새 파일도 대상이다(`--others --exclude-standard`) — 스캔도 계수도 같은 모집단이다.
 CORPUS="$(git ls-files --cached --others --exclude-standard -- \
-  'plugins/*/skills/*.md' 'plugins/*/commands/*.md' 'plugins/*/references/*.md' | LC_ALL=C sort -u)"
+  'plugins/*/skills/*.md' 'plugins/*/references/*.md' | LC_ALL=C sort -u)"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' "$CORPUS"
   exit 0

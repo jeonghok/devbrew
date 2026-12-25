@@ -76,7 +76,7 @@ _OLD_TRAIL = r"(?![-A-Za-z0-9_/]|\.[A-Za-z0-9])"
 OLD_CALL_RE = re.compile(_LEAD + r"/(?:interview|qg)" + _OLD_TRAIL)
 MACHINE_DIRS = frozenset({"skills", "hooks", "scripts", "templates", "references", "agents"})
 LIVE_TOP = frozenset({"CLAUDE.md", "README.md", "docs/plugin-authoring.md", ".claude-plugin/marketplace.json"})
-LIVE_PREFIX = ("plugins/", "shared/", "docs/philosophy/", "docs/git-workflow/")
+LIVE_PREFIX = ("plugins/", "shared/", "docs/git-workflow/")
 
 
 class Ledger:
