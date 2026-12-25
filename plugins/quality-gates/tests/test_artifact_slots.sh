@@ -224,7 +224,7 @@ for body in "" "  	"; do
 done
 
 note "── QG_NAMES"
-assert_eq "$(grep -c -F -- "artifact-critique/(merged-t[0-9]+-r[0-9]+(\\.yaml|-slot\\.txt)|adversarial-t[0-9]+-r[0-9]+\\.txt)" "$PLUGIN_ROOT/scripts/review-diff.sh")" 1 "QG_NAMES: artifact-critique 몫 폴더 꼴"
+assert_eq "$(grep -c -F -- "|merged-t[0-9]+-r[0-9]+(\\.yaml|-slot\\.txt)|adversarial-t[0-9]+-r[0-9]+\\.txt|" "$PLUGIN_ROOT/scripts/review-diff.sh")" 1 "QG_NAMES: artifact-critique 몫 폴더 꼴"
 assert_contains "$(cat "$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md")" '`artifact-critique/`' "상태 문서: 몫 폴더"
 
 finish
