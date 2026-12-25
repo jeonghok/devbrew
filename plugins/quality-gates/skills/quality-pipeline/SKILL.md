@@ -649,7 +649,7 @@ RD="${TOP}/.claude/quality-gates/<session-id>"
 
 그 밖의 실행은 판결 줄과 `$RD/codex/findings.yaml` 의 `meta.codex_failed` 로 정한다.
 
-- 판결이 `FAILED` 거나, 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키가 없거나 읽을 수 없으면 실패다 —
+- 판결이 `FAILED` 거나, 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키가 없거나 읽을 수 없거나, `findings` 가 목록이 아니면 실패다 —
   `findings: []` 만 보고 clean 으로 읽지 않는다(`indeterminate ≠ clean`). 다른 리뷰어의 지적은 그대로 간다.
 - `codex_failed: false` 일 때만 그 지적을 Step 3.5 의 `$RV/findings.yaml` 에 더한다.
 
