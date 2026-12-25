@@ -351,4 +351,12 @@ for v in b d; do
   fi
 done
 
+# 근본 해결(2026-12-23-consumer-principles AC13) — 설계 리뷰가 근본 원인을 없애는 안인지 보고, 그 안을 증상만 막는 안으로 줄이라고 하지 않는다
+PD="$(printf '%s\n' "$DB" | grep -m1 '^- `problem_definition`')"
+KEEP="$(printf '%s\n' "$DB" | awk '$0=="### 자르지 않는 것"{f=1;next} f&&/^#/{exit} f')"
+has "$PD" '근본 원인을 없애는가' "AC13: problem_definition 이 근본 원인을 없애는지 본다"
+has "$PD" '남는 실패와 그 안을 고른 이유' "AC13: 없애지 않는 안이면 남는 실패와 이유를 본다"
+has "$KEEP" '증상만 막는 안으로 줄이라고 권하지 않는다' "AC13: overdesign 이 근본 해결안을 줄이지 않는다"
+has "$KEEP" '같은 원인을 없애는 더 단순한 안은' "AC13: 더 단순한 근본 해결안은 지금처럼 권한다"
+
 finish
