@@ -69,6 +69,7 @@ import roadmap_model as M  # noqa: E402
 import roadmap_render as R  # noqa: E402
 import roadmap_write as W  # noqa: E402
 import section6  # noqa: E402
+import state_path  # noqa: E402
 from check_brief import SPLIT_LINE_PREFIX, payload_is_split  # noqa: E402
 from lookout_epics import doc_title  # noqa: E402
 
@@ -624,7 +625,7 @@ def cmd_release(a, root: Path) -> int:
 # ── 갈 수 있는 일 ────────────────────────────────────────────────────────────
 
 def _check_spec_tree(root: Path, spec: Path) -> None:
-    """설계문서가 있는 작업 트리가 root 의 것과 다르거나, 기본 브랜치 위이거나, 그런지 확인하지 못했으면 멈춘다."""
+    """설계문서가 있는 작업 트리가 root 의 것과 다르거나, 링크를 거치거나, 기본 브랜치 위이거나, 그런지 확인하지 못했으면 멈춘다."""
     if not spec.is_file():
         raise Stop(3, "설계문서를 찾지 못했다: %s" % spec)
     try:
@@ -637,6 +638,9 @@ def _check_spec_tree(root: Path, spec: Path) -> None:
         raise Stop(3, "이 세션의 git 작업 트리를 찾지 못했다: %s" % root)
     if top != here:
         raise Stop(1, "설계문서가 이 세션과 다른 작업 트리에 있다: %s (이 세션 %s)" % (top, here))
+    why = state_path.inside_root(state_path.physical_cwd_prefix(str(spec), os.getcwd()), str(top))   # 승인 줄 · 커밋 펜스와 같은 판정
+    if why:
+        raise Stop(1, "설계문서가 작업 트리 밖이거나 링크를 거친다 — %s: %s" % (spec, why))
     branch = _current_branch(top)
     if not branch:
         return

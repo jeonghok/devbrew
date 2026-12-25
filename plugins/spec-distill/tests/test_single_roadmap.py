@@ -358,6 +358,17 @@ class Usable(unittest.TestCase):
         (self.work / "sub").mkdir(exist_ok=True)
         self.assertEqual(self.of_spec(self.work / "s-design.md", root=self.work / "sub"), (0, "leader-usable: YES"))    # 같은 트리의 안쪽 폴더
 
+    def test_a_design_reached_through_a_link_does_not_go_to_the_leader(self):
+        # 깨지면: 링크가 가리키는 다른 작업 트리의 설계문서에 로드맵 줄이 적힌다
+        self.github_origin()
+        for name, target in (("to-other-tree.md", self.root / "s-design.md"), ("to-same-tree.md", self.work / "s-design.md")):
+            with self.subTest(name):
+                link = self.work / name
+                link.symlink_to(target)
+                self.addCleanup(link.unlink)
+                rc, line = self.of_spec(link)
+                self.assertEqual((rc, line[:len("leader-usable: NO ")], name in line), (1, "leader-usable: NO ", True), line)
+
     def test_a_session_outside_any_work_tree_still_gets_a_verdict(self):
         # 깨지면: bare 저장소에서 부른 리뷰가 판결 줄 없이 사용법 오류만 받는다
         self.github_origin()

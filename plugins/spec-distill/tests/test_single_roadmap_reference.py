@@ -164,12 +164,21 @@ class Reference(unittest.TestCase):
         # 깨지면: 기타 칸에 붙인 비밀값이 설계문서의 결정 기록 · 승인 줄이나 로드맵에 실려 커밋되고 push 된다
         places = {"spec-review 결정 줄": paragraph_with(SPEC_REVIEW, "**결정 줄 펜스.**"),
                   "리더의 승인 줄": item_with(STEP3, "- 승인 게이트:"),
-                  "로드맵 잡기 승인 원문": paragraph_with(DRAFT_SKILL, "5. **기록.**")}
+                  "로드맵 잡기 승인 원문": paragraph_with(DRAFT_SKILL, "5. **기록.**"),
+                  "손 절차의 승인 줄": paragraph_with(text("references/conducting-manual.md"), "3. **흐름과 설계.**"),
+                  "재분해의 사용자 말": paragraph_with(text("references/redecompose.md"), "승인된 새 표(첫 절"),
+                  "미룸 답": paragraph_with(text("references/deferrals.md"), "- `--choice` 에는")}
         for name, para in places.items():
             with self.subTest(name):
                 masked = sentence_with(para, "`<REDACTED>`")
                 self.assertRegex(masked, r"token · key · credential 로 보이는 값[은을] .*`<REDACTED:라벨>` 로 가린다[.)]")
         self.assertIn("가린 글", sentence_with(section(DRAFT_SKILL, "## 5. 생성"), "제목과 승인 원문은"))
+
+    def test_the_leader_does_not_let_the_shell_read_the_approval_text(self):
+        # 깨지면: 기타 칸에 적은 `$이름` 이나 백틱을 셸이 풀어, 환경변수의 값이 승인 줄에 적혀 커밋된다
+        gate = item_with(STEP3, "- 승인 게이트:")
+        self.assertIn("--choice='<", gate)
+        self.assertNotIn('--choice "', gate)
 
     def test_a_brief_that_already_made_a_roadmap_points_to_the_leader(self):
         # 깨지면: 이미 있는 로드맵으로 이어 가면 되는 일이 「사유를 고치라」 는 말만 받고 멈춘다
