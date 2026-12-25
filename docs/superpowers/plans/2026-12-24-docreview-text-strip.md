@@ -655,7 +655,7 @@ E9 가 넘긴 자리(603 · 681 · 683 · 693 · 776 · 935행)는 같은 줄의
 7. **`roadmap-draft` 의 근거 줄.** 설계 §5 는 에픽마다의 근거와 대화에서만 온 근거를 화면 글로 보고 「표 아래 · 한 줄」 을 걷는다. 지금 글과 실제 상태 파일은 그 줄을 상태 파일의 `## 분해안` 절에 적는다. 남김으로 두었다(끝의 물음 7).
 8. **설계 `## 테스트` 표의 어림.** 진입 문장 행이 든 테스트 셋(`test_reviewing_spec_entry_fence.sh` · `test_spec_review_bundle.sh` 의 진입 쪽 · `test_team_review_entry.sh`)은 걷는 글자를 물지 않는다. 실제로 무는 줄은 「테스트 표」 에 있다.
 9. **이름.** 조사 표가 적은 「지휘자」 는 지금 글에서 모두 「리더」 다. 조사의 글자로 찾으면 0건이다 — 자리 표의 「지금 문장」 은 지금 글자다.
-10. **`feature/single-spec-conductor-entry`.** 설계 「상류 · 하류 연계」 는 이 브랜치가 `proceed-gate.md` · `finishing.md` 도 바꾼다고 적었다. 지금 그 브랜치의 diff 에는 두 파일이 없다. `spec-review` 의 게이트 문단과 `roadmap-draft` · `pr-merge.md` 는 바꾼다(「겹치는 일」 표).
+10. **`feature/single-spec-conductor-entry`.** 설계 「상류 · 하류 연계」 는 이 브랜치가 `proceed-gate.md` · `finishing.md` 도 바꾼다고 적었고, 그 글이 맞다. 처음에는 여기에 그 브랜치의 diff 에 두 파일이 없다고 적었는데 틀려서 2026-12-26 에 바로잡았다 — 계획을 쓸 때의 그 브랜치(로컬 `a256509f4`)가 이미 두 파일을 바꾸고 있었고, #534 로 2026-12-25 에 머지된 글도 두 파일을 바꾼다. `spec-review` 의 게이트 문단과 `roadmap-draft` · `pr-merge.md` 도 바꾼다(「겹치는 일」 표 — 그 행에는 두 파일이 빠져 있다).
 
 ---
 
