@@ -1,7 +1,7 @@
 # STATUS — 병렬로 흩어진 작업을 한 자리에서 따라가기 — herdr 기반 현황 · 산출물 · 리뷰 배경 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md
-- 계산: 2026-12-25 16:42 +0900 · 기준 커밋 0a0b6810 · 지휘 세션 a1fe46f8
+- 계산: 2026-12-25 16:48 +0900 · 기준 커밋 0a0b6810 · 지휘 세션 a1fe46f8
 
 ## 에픽
 - E1 큰 그림과 현황 화면(칸반) · 산출물 · 일부 머지 1/4 · feature/lookout-screen-shell — 설계 중 · spec 승인됨(2026-12-12) · 계획 없음
@@ -14,7 +14,7 @@
 - E1 · #495 · feature/lookout-screen-shell
 
 ## 기다리는 질문
-- 없음
+- E4 · 설계 대화 · 2026-12-25 16:48 +0900
 
 ## 작업
 - 에픽 · 큰 그림과 현황 화면 — Lookout · 담당자 1 · -
