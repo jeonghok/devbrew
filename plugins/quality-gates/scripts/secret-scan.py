@@ -9,7 +9,10 @@ The raw payload is scanned first. If that finds nothing, the same rules run over
 the payload with four split marks undone — HTML comments, bold `**` / `__`,
 character entities, backslashes before ASCII punctuation — so a key split by them
 is still caught. A key split by any other mark (HTML tags, italics,
-strikethrough, zero-width characters) is NOT caught.
+strikethrough, zero-width characters) is NOT caught. Markdown is not parsed: a
+`<!--` written as text is told apart only in code fences, code spans and after a
+backslash. Elsewhere (an indented code block, a fence inside a quote) a split
+that depends on telling them apart can still pass.
 
 Usage: secret-scan.py --payload <file> --corpus <file>
 """
@@ -53,6 +56,16 @@ HTML_COMMENT = re.compile(r"<!--(?:-?>|.*?-->)", re.DOTALL)
 # The same, but never running across a second `<!--`: a `<!--` written as text
 # must not take the start of a key that a real comment splits further on.
 INNER_COMMENT = re.compile(r"<!--(?:-?>|(?:(?!<!--).)*?-->)", re.DOTALL)
+# Left to right, whatever opens first wins: a `<!--` after a backslash, in a fence
+# or in a code span is text ("kept"), any other runs to the first `-->`. "unclosed"
+# takes the rest at once, so repeated openers with no `-->` are not each rescanned.
+READ_IN_ORDER = re.compile(
+    r"(?P<kept>\\."
+    r"|^ {0,3}(?P<fence>`{3,}(?=[^`\n]*$)|~{3,}).*?(?:^ {0,3}(?P=fence)[`~]*[ \t]*$|\Z)"
+    r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)(?P=ticks)(?!`))"
+    r"|<!--(?:-?>|.*?-->)"
+    r"|(?P<unclosed><!--.*)",
+    re.MULTILINE | re.DOTALL)
 # `__` with no ASCII letter or digit on one side — where bold opens or closes.
 EDGE_UNDERSCORES = re.compile(r"(?<![A-Za-z0-9])__|__(?![A-Za-z0-9])")
 MD_ESCAPE = re.compile(r"\\([" + re.escape(string.punctuation) + r"])")
@@ -75,12 +88,16 @@ def rendered_views(text: str) -> list[str]:
     does not say which `<!--` opens a comment or which `__` is bold, so each
     reading is its own view:
 
-    - comments removed; only the innermost removed; none removed (written as text)
+    - comments removed; only the innermost removed; removed as read in order;
+      none removed (written as text)
     - and for each: `**` removed; `**` and every `__`; `**` and the `__` at word
       edges — a key may carry `__` itself
     """
     views = []
-    for base in (HTML_COMMENT.sub("", text), INNER_COMMENT.sub("", text), text):
+    for base in (HTML_COMMENT.sub("", text),
+                 INNER_COMMENT.sub("", text),
+                 READ_IN_ORDER.sub(lambda m: m["kept"] or m["unclosed"] or "", text),
+                 text):
         stars = base.replace("**", "")
         for view in (stars, stars.replace("__", ""), EDGE_UNDERSCORES.sub("", stars)):
             views.append(html.unescape(MD_ESCAPE.sub(r"\1", view)))

@@ -151,6 +151,9 @@ class SecretScanTeeth(unittest.TestCase):
             with self.subTest(name):
                 payload = "`<!--` 는 주석을 연다. " + inner + " `-->` 는 닫는다."
                 self.assertTrue(blocked(run(payload, "")))
+        with self.subTest("indented code"):
+            payload = "    <!--\n\n__" + a + "__\n\n    -->"
+            self.assertTrue(blocked(run(payload, "")))
 
     def test_comment_split_after_a_literal_opener_blocks(self):
         g = self.GH
@@ -161,10 +164,47 @@ class SecretScanTeeth(unittest.TestCase):
         for name, inner in cases.items():
             with self.subTest(name):
                 self.assertTrue(blocked(run("`<!--` 는 주석을 연다. " + inner, "")))
+        with self.subTest("indented code"):
+            payload = "    <!--\n\n" + cases["comment"]
+            self.assertTrue(blocked(run(payload, "")))
 
     def test_plain_text_with_literal_marks_and_edge_underscores_passes(self):
         text = ("`<!--` 로 열고 __주의__ `__init__` 과 `__main__` 을 본 뒤 `-->` 로 닫는다. "
                 "__token__: RequestHandler <!-- 바깥 <!-- 안 --> 메모")
+        self.assertTrue(scan_ok(run(text, text)))
+
+    def test_comment_holding_an_opener_blocks(self):
+        g = self.GH
+        split = g[:12] + "<!-- <!-- x -->" + g[12:]
+        cases = {
+            "alone": split,
+            # the backticks sit in two list items: on screen they pair nothing
+            "between stray backticks": "- ` 하나\n- " + split + "\n- 둘 `",
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                self.assertTrue(blocked(run(payload, "")))
+
+    def test_literal_opener_then_comment_holding_an_opener_blocks(self):
+        # The first `<!--` is text; the later one opens a comment with `<!--` in it.
+        g = self.GH
+        split = g[:12] + "<!-- x <!-- y -->" + g[12:]
+        cases = {
+            "code span": "`<!--` a " + split,
+            "double backticks": "`` ` <!-- `` a " + split,
+            "backslash": "\\<!-- a " + split,
+            "backtick fence": "```html\n<!--\n\n```\n" + split,
+            "tilde fence": "~~~\n<!--\n~~~\n" + split,
+            "triple backticks in a line": "``` <!-- ``` a " + split,
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                self.assertTrue(blocked(run(payload, "")))
+
+    def test_plain_text_with_comment_examples_in_code_passes(self):
+        text = ("예시는 `<!-- 메모 -->` 이고 짝 없는 ` 백틱 하나가 있다.\n\n"
+                "```html\n<!-- 머리말 -->\n\n<p>본문</p>\n```\n\n~~~\n<!-- 끝 -->\n~~~\n\n"
+                "\\<!-- 는 글자다. `` ` `` 와 <!-- 닫지 않은 표시 ` 도 있다.")
         self.assertTrue(scan_ok(run(text, text)))
 
 
