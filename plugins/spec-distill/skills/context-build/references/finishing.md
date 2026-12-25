@@ -453,7 +453,7 @@ python3 "$SD/scripts/single_roadmap.py" usable
 
 게이트를 띄우기 *전에* Step A.5 리뷰 산출물을 알립니다:
 
-1. **리뷰 게이트 결과** — 엔진의 마지막 게이트의 첫 줄을 뺀 렌더(첫 줄은 목록 3 에 쓴다) · 승인 게이트 도달 사유(열린 것 없음 · 상한 · stagnation · 「미검증」) · 리뷰 완료 여부 · 1단계에서의 사용자 선택. 방향(direction)은 라운드 게이트에서 물었고, overdesign(참고 축)은 라운드 게이트에 오지 않았습니다 — B-A 가 낸 것을 싣습니다: 참고 목록과 §3 · §5 박제 결과, 또는 B-A 의 부재 · 실패 공시(`[spec-distill]` 줄).
+1. **리뷰 게이트 결과** — 엔진의 마지막 게이트의 첫 줄을 뺀 렌더(첫 줄은 목록 3 에 쓴다) · 승인 게이트 도달 사유(열린 것 없음 · 상한 · stagnation · 「미검증」) · 리뷰 완료 여부 · 1단계에서의 사용자 선택 · codex 가 답한 라운드마다의 원문 경로와 옮긴 개수. 방향(direction)은 라운드 게이트에서 물었고, overdesign(참고 축)은 라운드 게이트에 오지 않았습니다 — B-A 가 낸 것을 싣습니다: 참고 목록과 §3 · §5 박제 결과, 또는 B-A 의 부재 · 실패 공시(`[spec-distill]` 줄).
    「미검증」 라벨과 리뷰 완료 여부의 출처는 **엔진 게이트 요약**입니다 — `reviewing-brief` 가 넘기는 마지막 요약의 `approval_label` · `round_reviewed` · `unreviewed_reason` 을 그대로 싣고, critic 사망 횟수나 `finalize` 결과를 기억해 라벨을 붙이지 않습니다. `round_reviewed` 가 거짓이면 그 라운드는 리뷰 완료가 아니고, 사유(`unreviewed_reason`)는 다음 중 하나입니다:
    - 「미검증」 — critic 사망(`critic_dead`) · `finalize` 실패(`finalize_incomplete`). `approval_label` 이 「미검증」이고 승인 게이트를 그 라벨로 연 라운드입니다.
    - 라운드 미완(`unrouted`) — 이번 라운드의 라우팅 보고서가 없다(`finalize` 를 거치지 않았다). 라벨도 승인 게이트 강제도 없지만 리뷰 완료가 아니므로, 이 사유를 도달 사유와 함께 싣습니다.
@@ -508,6 +508,31 @@ state 의 `brief_review_degradations` 원장·두 번째 채널 파일 — 과 �
 **나눈 일 — 이어 가는 게이트(선택지 셋).** 「나눈다」 로 끝난 일은 위 질문 대신 정본의 「이어 가는 게이트 — 선택지 셋」 으로 묻는다 — 함께 알릴 것과 게이트 앞 글은 위와 같고 갈래만 다르다: 「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」 · 「brief만 종료」. 응답은 B-3 의 「나눈 일 ①」 · 「나눈 일 ② · ③」 이다.
 
 **둘째 질문 — 다른 다음 단계.** 하나짜리 brief 의 일이 brainstorming 보다 다른 다음 단계에 맞으면(예: 조사만 하는 일) 그 제안을 `${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md` 의 「둘째 질문(선택)」 대로 같은 호출에 더한다 — 선택지는 「<모델의 제안>」 과 기본 다음 단계다. 기본 다음 단계의 이름은 판결이 `YES` 면 「리더 — 기본 설계 흐름으로」, 아니면 「brainstorming」 이다. 판결이 `YES` 면 남기는 파일을 댈 수 있는 단계만 제안하고, 그 파일의 레포 상대경로를 함께 정한다. 제안이 없으면 둘째 질문도 없다. 분해된 일에는 둘째 질문을 두지 않는다 — 에픽마다의 흐름은 리더가 로드맵 `흐름:` 칸으로 정한다.
+
+#### codex 창 닫기 — B-1 · B-2 의 답 다음
+
+끝 질문의 답을 받으면 어느 답이든 그 답의 절차보다 먼저 한 번 돈다(brief 리뷰가 codex 를 띄우지 않았으면 닫을 것 없이 끝난다). Bash 제한 시간을
+600초(`timeout: 600000`)로 주고, 판결은 `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 대로 읽는다. 재비판 뒤에 나온 답에 지적이 있으면 재비판을
+거치지 않았다고 밝혀 따로 보인다. 끝 질문의 답 없이 멈추면 `close` 에 `--now` 를 붙여 돈다(brief 리뷰의 게이트에서 답을 받고 멈춘 것이면 붙이지 않는다).
+
+<!-- codex-close:begin -->
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+IFS= read -r PAYLOAD <<'DEVBREW_PATH_EOF'
+<Step A.5 의 PAYLOAD 절대경로>
+DEVBREW_PATH_EOF
+harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
+DOC_DIR="$(dirname "${PAYLOAD:-}")"
+while [ ! -d "$DOC_DIR" ]; do DOC_DIR="$(dirname "$DOC_DIR")"; done   # 문서의 폴더가 지워졌으면 남아 있는 위 폴더의 레포에서 찾는다
+ROOT="${ROOT:-$(PAYLOAD="$DOC_DIR/x"; python3 "$SD/scripts/state_path.py" state-root-for "$PAYLOAD" || true)}"
+STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
+[ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
+[ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD='${PAYLOAD:-}'" >&2; exit 1; }
+[ -d "$(dirname "$PAYLOAD")" ] || [ -d "$STATE_DIR/codex" ] || { echo "[spec-distill] 문서의 폴더가 지워졌고 codex 의 실행 폴더도 찾지 못했다 — 이 리뷰의 창(codex-review-…)이 남아 있을 수 있다. 문서가 살던 레포에서 다시 돌린다" >&2; exit 1; }
+TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
+( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" close --run-dir "$STATE_DIR/codex" --session "$harness_sid" ) || echo "codex rc=$?"
+```
+<!-- codex-close:end -->
 
 #### B-3 — 응답 처리
 

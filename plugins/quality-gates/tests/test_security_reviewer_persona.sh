@@ -162,21 +162,6 @@ assert_line "$(external_prompt)" 'When this change claims to fix a problem, also
   "SKILL 외부 리뷰어 프롬프트가 남은 실패를 보고하게 한다"
 assert_line "$(external_prompt)" 'Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
   "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
-# codex 프롬프트와 외부 리뷰어 프롬프트가 같은 글자로 찾게 한다 — 템플릿의 첫 문단과 심각도 규칙 사이 문단(한 줄에 하나)이
-# 외부 리뷰어 프롬프트에 줄 전체로 있어야 한다. 한쪽만 고치면 RED. 이 대조는
-# 글자를 템플릿에서 읽는다 — 바로 위 두 단언과 test_build_codex_prompt.sh 는 글자를 따로 고정하므로, 글을 바꾸면 그 둘도 고친다.
-FIND_LINES="$(PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8 python3 -c '
-import sys
-sys.path.insert(0, sys.argv[1])
-from build_codex_prompt import PROMPT_TEMPLATE as t
-print("\n".join(x for x in t[t.index("\n\n"):t.index("\nSet each finding")].splitlines() if x.strip()))' \
-  "$REPO_ROOT/plugins/quality-gates/scripts")"
-assert_eq "$(printf '%s\n' "$FIND_LINES" | grep -c .)" "2" "codex 템플릿에서 찾기 문단 둘을 읽었다 (비면 아래 대조가 공허하다)"
-while IFS= read -r line; do
-  [ -n "$line" ] && assert_line "$(external_prompt)" "$line" "codex 템플릿의 찾기 문단이 외부 리뷰어 프롬프트에 같은 글자로 있다"
-done <<EOF
-$FIND_LINES
-EOF
 assert_contains "$(cat "$PERSONA")" 'do not re-apply your own exclusion' "filtered_diff: 제외 정의를 다시 갖지 않는다"
 
 finish

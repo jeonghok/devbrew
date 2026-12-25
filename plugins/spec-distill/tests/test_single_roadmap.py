@@ -303,7 +303,8 @@ class Usable(unittest.TestCase):
         return p.returncode, p.stdout.splitlines()[0] if p.stdout else p.stderr
 
     def of_spec(self, spec, root=None):
-        return self.usable(self.gh_path, self.bare_path, root=root, spec=spec)
+        """root 를 주지 않으면 설계문서가 있는 폴더에서 부른다."""
+        return self.usable(self.gh_path, self.bare_path, root=root or spec.parent, spec=spec)
 
     def github_origin(self, default=True):
         git(self.root, "remote", "add", "origin", "https://github.com/o/r.git")
@@ -342,12 +343,40 @@ class Usable(unittest.TestCase):
 
     def test_a_design_on_the_default_branch_does_not_go_to_the_leader(self):
         self.github_origin()
-        # 재는 것은 설계문서가 있는 작업 트리의 브랜치다 — 부른 자리(--root)의 것이 아니다.
-        rc, line = self.of_spec(self.root / "s-design.md", root=self.work)
+        rc, line = self.of_spec(self.root / "s-design.md")
         self.assertEqual((rc, line[:len("leader-usable: NO ")]), (1, "leader-usable: NO "), line)
         self.assertIn("trunk", line)
         self.assertEqual(self.of_spec(self.work / "s-design.md"), (0, "leader-usable: YES"))
         self.assertEqual(self.usable(self.gh_path, self.bare_path), (0, "leader-usable: YES"))    # 설계문서가 없는 두 자리
+
+    def test_a_design_in_another_work_tree_does_not_go_to_the_leader(self):
+        # 깨지면: 고르면 첫 걸음에서 반드시 멈출 「이어서 리더」 가 게이트에 뜬다
+        self.github_origin()
+        rc, line = self.of_spec(self.work / "s-design.md", root=self.root)
+        self.assertEqual((rc, line[:len("leader-usable: NO ")]), (1, "leader-usable: NO "), line)
+        self.assertIn(str(self.work), line)
+        (self.work / "sub").mkdir(exist_ok=True)
+        self.assertEqual(self.of_spec(self.work / "s-design.md", root=self.work / "sub"), (0, "leader-usable: YES"))    # 같은 트리의 안쪽 폴더
+
+    def test_a_design_reached_through_a_link_does_not_go_to_the_leader(self):
+        # 깨지면: 링크가 가리키는 다른 작업 트리의 설계문서에 로드맵 줄이 적힌다
+        self.github_origin()
+        for name, target in (("to-other-tree.md", self.root / "s-design.md"), ("to-same-tree.md", self.work / "s-design.md")):
+            with self.subTest(name):
+                link = self.work / name
+                link.symlink_to(target)
+                self.addCleanup(link.unlink)
+                rc, line = self.of_spec(link)
+                self.assertEqual((rc, line[:len("leader-usable: NO ")], name in line), (1, "leader-usable: NO ", True), line)
+
+    def test_a_session_outside_any_work_tree_still_gets_a_verdict(self):
+        # 깨지면: bare 저장소에서 부른 리뷰가 판결 줄 없이 사용법 오류만 받는다
+        self.github_origin()
+        bare = self.root.parent / "b.git"
+        git(self.root, "clone", "-q", "--bare", str(self.root), str(bare))
+        git(bare, "remote", "set-url", "origin", "https://github.com/o/r.git")
+        rc, line = self.of_spec(self.work / "s-design.md", root=bare)
+        self.assertEqual((rc, line[:len("leader-usable: NO ")], str(bare) in line), (3, "leader-usable: NO ", True), line)
 
     def test_a_design_without_a_branch_is_not_called_the_default_branch(self):
         self.github_origin()
@@ -378,11 +407,11 @@ class Usable(unittest.TestCase):
         outside.write_text("# 일\n", encoding="utf-8")
         for spec in (outside, self.root / "none-design.md"):
             with self.subTest(spec.name):
-                rc, line = self.of_spec(spec)
+                rc, line = self.of_spec(spec, root=self.root)
                 self.assertEqual((rc, line[:len("leader-usable: NO ")]), (3, "leader-usable: NO "), line)
                 self.assertIn(str(spec), line)
                 self.assertNotIn("기본 브랜치", line)
-        self.assertEqual(self.of_spec("")[0], 2)      # 펜스에 경로를 대입하지 않았다 — 레포의 사정이 아니다
+        self.assertEqual(self.of_spec("", root=self.root)[0], 2)      # 펜스에 경로를 대입하지 않았다 — 레포의 사정이 아니다
 
 
 class ShortBrief(unittest.TestCase):
@@ -799,8 +828,14 @@ class Release(unittest.TestCase):
         self.assertEqual(self.release("--roadmap-worktree", str(self.rm)), (0, "release: DONE"), self.err)
         self.assertNotIn("worktree %s\n" % self.rm, git(self.main, "worktree", "list", "--porcelain"))
         self.assertIn("feature/roadmap-x", git(self.main, "branch"))
-        self.assertEqual(self.release("--roadmap-worktree", str(self.rm)), (0, "release: DONE"), self.err)
-        self.assertIn("지운 것이 없다: %s" % self.rm, self.err)      # 경로를 잘못 적은 것과 지운 것이 갈린다
+
+    def test_nothing_at_the_roadmap_worktree_path_is_said_in_the_verdict(self):
+        # 깨지면: 경로를 잘못 적어 진짜 로드맵 worktree 가 남았는데 다 치운 것으로 읽힌다
+        gone = self.t / "typo"
+        rc, out = self.release("--roadmap-worktree", str(gone))
+        self.assertEqual((rc, out[:len("release: DONE ")], len(out.splitlines())), (0, "release: DONE ", 1), out)
+        self.assertEqual(("지운 것이 없다" in out, str(gone) in out), (True, True), out)
+        self.assertEqual((self.head(), self.rm.exists()), ("", True))
 
     def inside(self):
         """작업 worktree 안쪽에 단 로드맵용 worktree. 이 레포는 `.claude/` 를 무시하지 않는다."""
@@ -824,6 +859,50 @@ class Release(unittest.TestCase):
         self.assertEqual((rc, out[:len("release: KEPT ")]), (1, "release: KEPT "), self.err)
         self.assertEqual(("worktrees/left.txt" in out, "worktrees/other/" in out, path.name in out), (True, True, False), out)
         self.assertEqual((self.head(), path.exists()), ("refs/heads/feature/work", True))
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 폴더 권한에 막히지 않는다")
+    def test_a_roadmap_worktree_that_cannot_be_looked_at_is_not_called_missing(self):
+        # 깨지면: 있는 worktree 를 없다고 말해, 남은 자리를 아무도 치우지 않는다
+        shut = self.t / "shut"
+        shut.mkdir()
+        shut.chmod(0)
+        self.addCleanup(shut.chmod, 0o700)
+        rc, out = self.release("--roadmap-worktree", str(shut / "rm"))
+        self.assertEqual((rc, out[:len("release: DONE ")]), (0, "release: DONE "), out)
+        self.assertEqual((str(shut / "rm") in out, "아무것도 없" in out), (True, False), out)
+
+    def failing_git(self, words, said):
+        """그 낱말이 든 git 명령만 실패하는 환경."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fake = Path(tmp.name) / "git"
+        fake.write_text('#!/bin/sh\ncase " $* " in *" %s "*) echo "%s" >&2; exit 1 ;; esac\nexec "%s" "$@"\n'
+                        % (words, said, shutil.which("git")), encoding="utf-8")
+        fake.chmod(0o755)
+        return dict(self.ENV, PATH="%s%s%s" % (tmp.name, os.pathsep, self.ENV["PATH"]))
+
+    def test_a_lock_taken_off_before_a_failed_removal_is_told(self):
+        # 깨지면: 잠겨 있던 worktree 가 잠금 없이 남았는데 그 사실을 아무도 모른다
+        done = subprocess.Popen([sys.executable, "-c", ""])     # 끝난 프로세스의 pid — 죽은 주인의 잠금
+        done.wait()
+        git(self.main, "worktree", "lock", "--reason",
+            "claude agent agent-x (pid %d start Thu Jan  1 00:00:00 2026)" % done.pid, str(self.rm))
+        p = run(self.work, "release", "--branch", "feature/work", "--roadmap-worktree", str(self.rm),
+                env=self.failing_git("worktree remove", "remove broken"))
+        self.assertEqual((p.returncode, p.stdout[:len("release: DONE ")]), (0, "release: DONE "), p.stdout + p.stderr)
+        self.assertEqual(("remove broken" in p.stdout, "잠금은 풀" in p.stdout), (True, True), p.stdout)
+        self.assertNotIn("\nlocked", git(self.main, "worktree", "list", "--porcelain"))
+        p = run(self.work, "release", "--branch", "feature/work", "--roadmap-worktree", str(self.rm),
+                env=self.failing_git("worktree remove", "remove broken"))
+        self.assertEqual(("remove broken" in p.stdout, "잠금은 풀" in p.stdout), (True, False), p.stdout)     # 풀 잠금이 없었다
+
+    def test_an_unreadable_worktree_list_is_told_and_nothing_is_let_go(self):
+        path = self.inside()
+        p = run(self.work, "release", "--branch", "feature/work", env=self.failing_git("worktree list", "list broken"))
+        self.assertEqual((p.returncode, p.stdout[:len("release: KEPT ")]), (1, "release: KEPT "), p.stderr)
+        self.assertIn(path.name, p.stdout)
+        self.assertIn("list broken", p.stderr)       # 깨지면: 안쪽 worktree 때문에 놓지 못한 까닭이 보이지 않는다
+        self.assertEqual(self.head(), "refs/heads/feature/work")
 
     def test_a_roadmap_worktree_holding_another_worktree_stays(self):
         exclude = self.main / ".git/info/exclude"

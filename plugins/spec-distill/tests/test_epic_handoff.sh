@@ -123,7 +123,7 @@ subs = [
     ("--bundle <bundle-rel>", "--bundle <intent-rel>"),
     # 받는 곳 칸 문장은 옛 형식 줄에만 있다 — 미룬 것을 묻는 절차(deferrals.md)가 옛 형식의 것이다
     (" 받는 곳 칸에는 같은 로드맵의 에픽 번호나 GitHub 이슈 번호(#123 꼴)를 적고, 정하지 못했으면 없음으로 적는다"
-     "(리더가 머지 준비 전에 사용자에게 묻는다).", ""),
+     "(리더가 머지 준비 전에 사용자에게 묻는다). 번호는 사용자나 설계문서가 이미 정한 것만 적고, 짐작이면 없음으로 적는다.", ""),
 ]
 for old, new in subs:
     if line.count(old) != 1:
@@ -141,4 +141,9 @@ assert_eq "$TEAM_LINE" "$(team_expected)" "AC17: team 넘김 줄 전체가 있�
 for lit in '셋째 칸은 그대로 · 바꿈 · 넘김 가운데 하나이고' '넘김 은 근거 칸에 받는 곳을 적는다'; do
   assert_contains "$TEAM_LINE" "$lit" "리더 답 여덟째: team 넘김 줄 — 원문 대조 값 셋 · $lit"
 done
+# 에픽 맥락 이어받기 AC9 — 직접 연 세션도 하신 말을 쌓고 대조하는 지시를 받는다
+UW='references/user-words.md'
+assert_contains "$ONE" "\${CLAUDE_PLUGIN_ROOT}/$UW" "AC9: 에픽 넘김 줄이 하신 말 지시를 가리킨다"
+assert_contains "$TEAM_LINE" "\${CLAUDE_PLUGIN_ROOT}/$UW" "AC9: team 넘김 줄이 하신 말 지시를 가리킨다"
+[ -s "$ROOT/plugins/spec-distill/$UW" ] && ok "AC9: 가리킨 파일이 있다" || no "AC9: 가리킨 파일이 없다: $UW"
 finish

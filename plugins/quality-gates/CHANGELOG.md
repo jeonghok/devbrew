@@ -3,6 +3,59 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.19.1] — 2026-12-25
+
+### Fixed
+- **문서 리뷰 엔진이 코드 블록 안의 `#` 줄을 제목으로 읽지 않는다** — 결정 기록 줄이 코드 블록 안에 들어가거나, 네 백틱 블록 안의 예시가 절로 잡히던 것이 없어졌다. 진행 중인 리뷰의 문서에 코드 블록이 겹쳐 있거나, 한 줄에서 여닫는 세 백틱이나 목록 안의 코드 블록, 탭으로 들여쓴 세 백틱이 있으면 「허가 없이 바뀜」 이 한 번 뜰 수 있고, 「고친 대로 둠」 으로 닫는다.
+- **`workspace.py` 는 작업 폴더 뿌리가 절대경로가 아니면 사유와 함께 실패한다** — `~/…` 나 상대경로가 적혀 있으면 전에는 그대로 냈다. `set-root` 로 다시 적으면 된다.
+
+## [19.19.0] — 2026-12-25
+
+호출 이름(slash 명령 · skill 이름)은 그대로다. 문서 비평(`/quality-gates:artifact-critique`)의 codex 도 코드 리뷰의 codex 와 같은 방식으로 돈다.
+
+**할 일**
+- 문서 비평에서도 codex 를 계속 받으려면 [herdr-core](https://github.com/herdrdev/herdr-core)를 설치해 `hc` 명령이 PATH 에 있게 한다. 없으면 사유 `hc_missing` 을 알리고 codex 없이 나머지 리뷰를 잇는다.
+- API 키를 환경 변수로만 주던 사용자는 `printenv OPENAI_API_KEY | codex login --with-api-key` 로 한 번 저장한다. 저장하지 않으면 codex 리뷰가 실패한다.
+
+### Changed
+- **문서 비평의 codex 가 herdr 창에서 돈다** — 창을 열어 지켜보고 직접 말을 걸 수 있다. 라운드마다 창을 새로 띄우고 앞 창을 닫는다. 정해진 형식 대신 자유롭게 답하고, 오케스트레이터가 지적을 옮긴다.
+- **문서 비평의 codex 가 버릴 복사본 안에서 파일을 고치고 테스트를 돌릴 수 있다** — 전에는 읽기만 했다. 복사본 밖에 쓰기, 명령의 인터넷 접속, `~/.ssh` · codex 로그인 파일 · `.env` 읽기는 막고, 앱 · MCP 서버 · 개인 훅은 끈다. 막히는지 확인하지 못하면 codex 를 띄우지 않는다. 웹 검색은 새로 켜졌다.
+- `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` 과 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이 문서 비평의 codex 에도 걸린다.
+- **문서 비평의 첫 질문** — codex 가 대상 파일만이 아니라 레포 전체를 읽을 수 있고 읽은 내용이 바깥으로 넘어간다는 것과, 막는 비밀 파일을 알린다.
+- 문서 비평의 codex 가 전보다 한도와 시간을 더 쓸 수 있다. 얼마나 더 쓰는지는 재지 않았다.
+
+### Fixed
+- codex 가 한도 등으로 실패하면 codex 가 낸 오류 글(한도가 풀리는 시각 등)을 까닭에 함께 보인다. 코드 리뷰에도 해당한다.
+- 차등 테스트가 `.py` 테스트의 `# guards:` 선언도 읽어, 그 파일이 바뀌면 그 테스트를 고른다. 전에는 `.sh` 의 선언만 읽었다.
+- 대상 레포가 `.claude/quality-gates/` 를 무시하지 않을 때, 같은 세션의 코드 리뷰가 문서 비평과 codex 의 세션 파일, 끊긴 실행이 남긴 임시 파일을 사용자의 변경으로 세지 않는다.
+
+알려진 한계는 README 의 「codex 리뷰」 절에 있다.
+
+## [19.18.0] — 2026-12-25
+
+호출 이름(slash 명령 · skill 이름)은 그대로다. 아래는 `CODEX_HOME` 고침을 빼면 `/quality-gates:quality-pipeline` 의 코드 리뷰에만 해당한다. 문서 비평의 codex 는 전처럼 읽기 전용으로 돌고 herdr-core 도 필요 없다.
+
+**할 일**
+- codex 리뷰를 계속 받으려면 [herdr-core](https://github.com/herdrdev/herdr-core)를 설치해 `hc` 명령이 PATH 에 있게 한다. 없으면 사유 `hc_missing` 을 알리고 codex 없이 나머지 리뷰를 잇는다.
+- API 키를 환경 변수로만 주던 사용자는 `printenv OPENAI_API_KEY | codex login --with-api-key` 로 한 번 저장한다. 저장하지 않으면 codex 리뷰가 실패한다.
+
+### Added
+- **`DEVBREW_QUALITY_GATES_DISABLE_WEB=1`** — 코드 리뷰의 codex 가 하는 웹 검색을 끈다. 전에 brief 리뷰의 웹 검색을 끄던, 은퇴한 이름을 새 뜻으로 다시 쓴다.
+- 결과 파일에 `## codex` 절이 생긴다 — 답의 원문 파일 경로와 옮긴 지적의 개수를 적는다.
+
+### Changed
+- **코드 리뷰의 codex 가 herdr 창에서 돈다** — 창을 열어 지켜보고 직접 말을 걸 수 있다. 재비판 전에 더 물어 나온 지적은 판정에 들어가고, 그 뒤에 나온 지적은 따로 보인다. 리뷰가 끝나면 창을 닫는다.
+- **codex 가 버릴 복사본 안에서 파일을 고치고 테스트를 돌릴 수 있다** — 복사본 밖에 쓰기, 명령의 인터넷 접속, `~/.ssh` · codex 로그인 파일 · `.env` 읽기는 막고, 앱 · MCP 서버 · 개인 훅은 끈다. 막히는지 확인하지 못하면 codex 를 띄우지 않는다. 웹 검색은 새로 켜졌다.
+- codex 가 정해진 형식 대신 자유롭게 답하고, 오케스트레이터가 지적을 옮긴다. 원문은 세션 폴더의 `codex/` 에 남는다.
+- **한도와 시간을 더 쓴다** — 전의 읽기 전용 방식의 두 배쯤이다(한 번씩 견준 어림값).
+- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 이 codex 에도 쓸 자리를 주지 않고 테스트를 돌리지 말라고 알린다. 명령 실행 자체는 막지 못한다.
+- 없어진 `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` 를 켜 두어도 알림이 더는 나오지 않는다.
+
+### Fixed
+- codex 설정 폴더를 `CODEX_HOME` 으로 옮긴 사용자의 로그인을 알아본다. 전에는 홈의 `.codex` 만 보아 로그인이 없다고 했다. 문서 비평에도 해당한다.
+
+알려진 한계는 README 의 「codex 리뷰」 절에 있다.
+
 ## [19.17.0] — 2026-12-25
 
 ### Added

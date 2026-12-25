@@ -75,13 +75,7 @@ class ProfileError(Exception):
 if yaml is not None:
     class _UniqueKeyLoader(yaml.SafeLoader):
         """중복 키를 거절하는 SafeLoader. PyYAML 기본은 같은 키가 두 번 나오면 나중 값으로
-        조용히 덮는다. codex 러너의 stdlib 파서는 모양이 다른 중복(`k: [a]` 뒤 `k:` + `- b`)
-        에서 앞의 flow 값을 읽어, 같은 프로필을 두 파서가 다른 값으로 읽었다(실측, Task 3c
-        R37). 중복 키가 있는 프로필은 이 로더가 진입에서 멈춘다. 러너는 이 로더를 쓰지 않는다
-        (PyYAML 을 쓸 수 없다 — T6b) — 대신 허용 목록 줄 문법(러너의 `_parse_frontmatter`)만 받고
-        그 밖의 모양과 중복 키에서 `profile_parse_ambiguous` 로 멈춘다. 두 쪽이 같은 값을 읽는다는
-        보장은 그 문법의 범위(그 주석이 적는 것)까지이고, 배포 프로필은 러너·게이트 등식 대조
-        (test_docreview_codex.sh)가 따로 잰다. 서로 다른 매핑의 같은 이름(`decision_log.heading` ·
+        조용히 덮는다. 중복 키가 있는 프로필은 이 로더가 진입에서 멈춘다. 서로 다른 매핑의 같은 이름(`decision_log.heading` ·
         `defer_target.heading`)은 중복이 아니다 — 매핑마다 따로 센다."""
 
         def construct_mapping(self, node, deep=False):
@@ -178,9 +172,7 @@ def load_profile(path) -> dict:
     lr_extra = [k for k in lr if k not in ("layer1", "layer2")]
     if lr_extra:
         raise ProfileError("layer_rubric_fields_unknown:%s" % ",".join(lr_extra))
-    # 층 항목은 문자열이다 — 러너도 문자열 목록이 아니면 멈춘다(한 판정, Task 3c R43). 층 범주명은
-    # 정규식이 아니므로 컴파일하지 않는다 — 러너는 문자열이면 그대로 싣는다(`"c++"` 를 게이트만
-    # `bad_regex` 로 거절하던 반대 방향 발산).
+    # 층 범주명은 정규식이 아니라 문자열이다. `"c++"` 같은 이름을 받으려고 컴파일하지 않는다.
     _str_list(lr["layer1"], "layer_rubric.layer1", regex=False)
     _str_list(lr["layer2"], "layer_rubric.layer2", regex=False)
     # must_catch — 승인을 막는 축. 그 밖의 rubric 축이 advisory 다(정의상 fail-closed: rubric 밖 category ·
@@ -209,8 +201,7 @@ def load_profile(path) -> dict:
         raise ProfileError("web_not_bool")
     if not isinstance(data["ground_truth"], str) or not data["ground_truth"].strip():
         raise ProfileError("ground_truth_empty")
-    # 본문(검토 항목)은 탐지·재비판 agent 와 codex 러너가 함께 읽는 루브릭이다. 러너는 빈
-    # 본문이면 `profile_body_empty` 로 fail-closed 한다 — 게이트도 같은 판정을 낸다(한 판정).
+    # 본문(검토 항목)은 탐지·재비판 agent 가 함께 읽는 루브릭이다 — 비면 볼 항목이 없다.
     if not body.strip():
         raise ProfileError("profile_body_empty")
     out = dict(data)
@@ -374,7 +365,9 @@ PREAMBLE = "#__preamble__"
 # (레벨 무관) 직전까지(평면) · 해시는 우측 공백 제거 본문의 sha1 앞 12자. `begin-round` 가 원장의 문서로 라운드
 # 스냅숏을 만들 때와 `docreview_anchor.py snapshot` 이 같은 함수를 부른다.
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
-FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"`{3,}(?=[^`]*$)|~{3,}")   # 여는 백틱 뒤에 백틱이 또 있으면 한 줄 코드다
+ITEM_RE = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?: +|$)")
+RULE_RE = re.compile(r"([-*])(?: *\1){2,}$")   # 「- - -」 는 목록이 아니라 가로줄이다
 
 
 def _after_frontmatter(lines) -> int:
@@ -385,24 +378,50 @@ def _after_frontmatter(lines) -> int:
     return 0
 
 
+def fence_scan(lines) -> "tuple[set[int], int | None]":
+    """코드 블록의 (닫힌 블록의 줄 번호 — 여닫는 줄 포함, 끝까지 닫히지 않은 블록을 연 줄 번호 또는 None). 여는 줄과
+    같은 글자이고, 개수가 같거나 많고, 뒤에 다른 글이 없는 줄만 닫는다. 한 줄에서 여닫는 백틱은 블록을 열지 않는다.
+    들여쓰기는 탭을 네 칸 자리로 편 칸 수이고, 줄이 든 목록 항목의 글 자리에서 잰다 — 거기서 네 칸 넘게 들어간 줄은
+    여닫지 않는다. 항목 안의 블록은 그보다 덜 들여쓴 줄이 나오면 항목과 함께 끝난다."""
+    closed, tok, at, items = set(), "", None, []   # items — 열린 목록 항목들의 글 자리(바깥부터)
+    for i in range(_after_frontmatter(lines), len(lines)):
+        row = lines[i].expandtabs(4).rstrip(" ")
+        pos = len(row) - len(row.lstrip(" "))
+        if not row:
+            continue
+        if at is not None and items and pos < items[-1]:
+            closed.update(range(at, i))
+            at = None
+        if at is not None:
+            if pos - (items[-1] if items else 0) < 4 and set(row[pos:]) == {tok[0]} and len(row) - pos >= len(tok):
+                closed.update(range(at, i + 1))
+                at = None
+            continue
+        while items and pos < items[-1]:
+            items.pop()
+        while pos - (items[-1] if items else 0) < 4:
+            m = ITEM_RE.match(row, pos)
+            if not m or RULE_RE.match(row, pos):
+                m = FENCE_RE.match(row, pos)
+                if m:
+                    tok, at = m.group(), i
+                break
+            mark = len(m.group().rstrip(" "))
+            gap = m.end() - pos - mark
+            items.append(pos + mark + (gap if 1 <= gap <= 4 else 1))
+            pos = m.end()
+    return closed, at
+
+
 def parse_sections(text: str, keep_body: bool = False) -> dict:
     lines = text.split("\n")
     start = _after_frontmatter(lines)
     heads = []
-    fence = None
-    for i in range(start, len(lines)):
-        line = lines[i]
-        fm = FENCE_RE.match(line)
-        if fm:
-            tok = fm.group(1)[0]
-            if fence is None:
-                fence = tok
-            elif tok == fence:
-                fence = None
+    fenced, unclosed = fence_scan(lines)
+    for i in range(start, len(lines) if unclosed is None else unclosed):
+        if i in fenced:
             continue
-        if fence:
-            continue
-        hm = HEADING_RE.match(line)
+        hm = HEADING_RE.match(lines[i])
         if hm:
             heads.append((i, len(hm.group(1)), hm.group(2).strip()))
     sections = []
@@ -1337,13 +1356,17 @@ def record_findings(st, findings, n) -> dict:
 
 def _section_span(lines, heading, own=False):
     """그 헤딩 절의 (헤딩 줄 번호, 끝 줄 번호) — 끝은 절 끝의 빈 줄을 걷은 자리다. 헤딩이 없으면 None.
-    `own` 이면 절은 첫 하위 헤딩에서 끊긴다(헤딩 자신의 본문만)."""
+    `own` 이면 절은 첫 하위 헤딩에서 끊긴다(헤딩 자신의 본문만). 닫힌 코드 블록 안의 줄은 헤딩이 아니다. 끝까지 닫히지
+    않은 블록 안의 줄은 헤딩으로 본다 — 안 그러면 쓸 때마다 같은 헤딩이 새로 생기고, 줄이 뒤 절에 들어간다."""
     level = len(heading) - len(heading.lstrip("#"))
-    idx = next((i for i, l in enumerate(lines) if l.strip() == heading.strip()), None)
+    fenced = fence_scan(lines)[0]
+    idx = next((i for i, l in enumerate(lines) if i not in fenced and l.strip() == heading.strip()), None)
     if idx is None:
         return None
     end = len(lines)
     for j in range(idx + 1, len(lines)):
+        if j in fenced:
+            continue
         m = re.match(r"^(#{1,6})[ \t]+", lines[j])
         if m and (own or len(m.group(1)) <= level):
             end = j
