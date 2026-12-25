@@ -223,19 +223,20 @@ make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워
   # 남겨 두면 그 세션은 다음 차등에서 트리를 못 만든다(R23).
   clear_stale_copy "$wt" "$parent"
   err=$(mktemp "${TMPDIR:-/tmp}/qg-worktree-err.XXXXXX") || die "임시 파일을 만들지 못했다"   # 파이프로 받으면, 훅이 남긴 배경 프로세스가 끝날 때까지 멈춘다
-  if add_worktree "$wt" "$sha" "$prefix" >/dev/null 2>"$err"; then
-    rm -f -- "$err"
-  else
+  # 열자마자 이름을 지운다 — 부른 쪽이 제한 시간에 SIGKILL 로 끊으면 뒤의 지우는 줄도 trap 도 돌지 못한다
+  exec 8>"$err" 9<"$err" || { rm -f -- "$err"; die "임시 파일을 열지 못했다"; }
+  rm -f -- "$err"
+  if ! add_worktree "$wt" "$sha" "$prefix" >/dev/null 2>&8 8>&- 9<&-; then
     # git 과 훅이 쓴 글이라 끝 한 줄만 따옴표로 묶어 옮긴다
     echo "qg-worktree: git worktree add failed (${prefix}: $wt) — $(python3 -I -X utf8 -c '
 import sys
-lines = [l for l in open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines() if l.strip()]
-print(repr(lines[-1].strip()[:300] if lines else ""))' "$err")" >&2
-    rm -f -- "$err"
+lines = [l for l in sys.stdin.buffer.read().decode("utf-8", "replace").splitlines() if l.strip()]
+print(repr(lines[-1].strip()[:300] if lines else ""))' <&9)" >&2
     # post-checkout 훅이 실패하면 git 은 실패를 내면서도 worktree 를 남긴다. 치우지 못하면 clear_stale_copy 가 알리고 끝낸다
     clear_stale_copy "$wt" "$parent"
     exit 2
   fi
+  exec 8>&- 9<&-
   ws_record own "$wt" "qg-${prefix}"
   printf '%s\n' "$wt"
 }
