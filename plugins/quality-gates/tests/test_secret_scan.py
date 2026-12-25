@@ -389,5 +389,57 @@ class SecretScanTeeth(unittest.TestCase):
                 self.assertTrue(blocked(out), out)
                 self.assertIn("finding: aws-access-key ", out)
 
+    BREAKS = {   # how a key can be cut without the reader seeing it
+        "backslash": lambda k, i: k[:i] + "\\" + k[i:],
+        "entity": lambda k, i: k[:i] + "&#%d;" % ord(k[i]) + k[i + 1:],
+        "comment": lambda k, i: k[:i] + "<!-- x -->" + k[i:],
+        "backticks": lambda k, i: k[:i] + "```" + k[i:],
+    }
+
+    def test_bold_key_with_a_letter_attached_and_split_blocks(self):
+        # The bold marks part the key from the letters around it: taking them out
+        # glues it to those letters, leaving them in hides what they split.
+        for rule, key in self.KEYS.items():
+            cut = next((i for i, c in enumerate(key) if c in "_-.:"), None)
+            for name, split in self.BREAKS.items():
+                if name == "backslash" and cut is None:
+                    continue                    # a backslash only hides before punctuation
+                inner = split(key, cut if name == "backslash" else 5)
+                for where, payload in (("before", "key**" + inner + "**"), ("both sides", "is**" + inner + "**is"),
+                                       ("code span", "is`" + inner + "`is")):
+                    if name == "backticks" and where == "code span":
+                        continue                # two runs of backticks: the test below
+                    with self.subTest(rule=rule, split=name, attached=where):
+                        self.assertTrue(blocked(run(payload, "")))
+
+    def test_key_in_a_code_span_split_by_a_longer_run_blocks(self):
+        for rule, key in self.KEYS.items():
+            with self.subTest(rule):
+                self.assertTrue(blocked(run("is`" + key[:8] + "```" + key[8:] + "`is", "")))
+
+    def test_marks_that_belong_to_the_value_block(self):
+        three = "AIza" + "Sy___B1c2D3e4F5g6H7i8J9k0L1m2N3o4P5"
+        ends = "AIza" + "Sy__B1c2D3e4F5g6H7i8J9k0L1m2N3o4P5_"
+        url = "redis" + "://:"
+        cases = {
+            "password of stars, entity": url + "**&#64;localhost",
+            "password of stars, backslash": url + "**\\@localhost",
+            "password of stars, comment": url + "**<!-- x -->@localhost",
+            "password of underscores, entity": url + "__&#64;localhost",
+            "three underscores in a bold key": "__" + three + "__",
+            "same, in a sentence and split": "키는 __" + three[:20] + "&#%d;" % ord(three[20]) + three[21:] + "__ 이다",
+            "bold key ending in an underscore": "__" + ends + "__",
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                self.assertTrue(blocked(run(payload, "")))
+
+    def test_plain_text_with_marks_stuck_to_words_passes(self):
+        text = ("is**authenticateUserWithToken**의 값, get**Stripe\\_Webhook\\_Handler**is, __init__&#46;py, "
+                "test__plain__case__name, `__main__`과 **`src/__init__.py`**is, ___강조___, a ** b ** c, "
+                "주소는 is**redis://localhost:6379/0**is, key**ghp\\_**is, **AKIA**is")
+        self.assertTrue(scan_ok(run(text, text)))
+
+
 if __name__ == "__main__":
     unittest.main()

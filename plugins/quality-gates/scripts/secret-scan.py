@@ -8,13 +8,16 @@ on exit code (a pipe can swallow the code — v2.7.0 fail-open lesson).
 The raw payload is scanned first. If that finds nothing, the same rules run over
 the payload with four split marks undone — HTML comments, bold `**` / `__`,
 character entities, backslashes before ASCII punctuation — so a key split by them
-is still caught. A key split by any other mark (HTML tags, italics,
-strikethrough, zero-width characters) is NOT caught. Markdown is not parsed: a
+is still caught. A bold mark may split a key, part it from the letters around it
+or belong to the value, so it is read as nothing, as a space and as itself
+(`rendered_views`). NOT caught: a key split by any other mark (HTML tags, italics,
+strikethrough, zero-width characters), and a key with letters stuck to its marks
+that the same kind of mark also splits (`is**AK**IA…**is`). Markdown is not parsed: a
 `<!--` written as text is told apart only in code fences, code spans and after a
 backslash. Elsewhere (an indented code block, a fence inside a quote) a split
 that depends on telling them apart can still pass.
 
-Each line of these texts is scanned with its backticks removed, in four readings
+Each line of these texts is scanned with its backticks removed, in six readings
 (`fence_readings`): backticks either join what is on their two sides or stand for a
 space, and a word stuck after ``` is either dropped as a language name or kept. If
 none hits, a known key stuck to a language name right after ``` is looked for.
@@ -90,8 +93,13 @@ READ_IN_ORDER = re.compile(
     r"|<!--(?:-?>|.*?-->)"
     r"|(?P<unclosed><!--.*)",
     re.MULTILINE | re.DOTALL)
-# `__` with no ASCII letter or digit on one side — where bold opens or closes.
-EDGE_UNDERSCORES = re.compile(r"(?<![A-Za-z0-9])__|__(?![A-Za-z0-9])")
+# Which `__` are bold marks: every one; those with no ASCII letter or digit on one
+# side; only the outer two of a run at a word edge, so that in `__a___b__` the
+# value keeps its own three.
+UNDERSCORES = [re.compile(p) for p in (
+    r"__",
+    r"(?<![A-Za-z0-9])__|__(?![A-Za-z0-9])",
+    r"(?<![A-Za-z0-9_])__|__(?![A-Za-z0-9_])")]
 MD_ESCAPE = re.compile(r"\\([" + re.escape(string.punctuation) + r"])")
 
 
@@ -108,39 +116,39 @@ def normalize(text: str) -> str:
 
 
 def fence_readings(line: str) -> list[str]:
-    """The line without its backticks, read four ways, since a key may touch them:
-
-    - the word after ``` dropped as a language name, the rest joined (`normalize`)
-    - ``` as a space, shorter runs joined: the word stays and stands on its own
-    - every run joined: a key split by ``` is whole again
-    - every run as a space: a key in a code span is not glued to letters around it
+    """The line without its backticks, since a key may touch them. A run of three or
+    more is dropped with the word after it (a language name), is a space, or joins its
+    two sides; each of these with the shorter runs joining and with them as a space.
     """
-    readings = (normalize(line),
-                re.sub(r"`{3,}", " ", line).replace("`", ""),
-                line.replace("`", ""),
-                re.sub(r"`+", " ", line))
+    if "`" not in line:
+        return [line.strip()]
+    readings = [normalize(line), re.sub(r"`+", " ", re.sub(r"`{3,}[a-zA-Z0-9]*", "", line))]
+    for mark in (" ", ""):
+        long_read = re.sub(r"`{3,}", mark, line)
+        readings += [long_read.replace("`", ""), re.sub(r"`+", " ", long_read)]
     return list(dict.fromkeys(r.strip() for r in readings))
 
 
 def rendered_views(text: str) -> list[str]:
     """The text as it may read on screen, with the split marks undone. Text alone
-    does not say which `<!--` opens a comment or which `__` is bold, so each
-    reading is its own view:
+    does not say which `<!--` opens a comment or what a bold mark does, so every
+    combination of these readings is its own view:
 
     - comments removed; only the innermost removed; removed as read in order;
       none removed (written as text)
-    - and for each: `**` removed; `**` and every `__`; `**` and the `__` at word
-      edges — a key may carry `__` itself
+    - `**` removed (it split a key), as a space (it parted the key from a letter
+      next to it), kept (it is part of the value)
+    - `__` the same three ways, for each guess at which ones are bold (UNDERSCORES)
     """
-    views = []
-    for base in (HTML_COMMENT.sub("", text),
-                 INNER_COMMENT.sub("", text),
-                 READ_IN_ORDER.sub(lambda m: m["kept"] or m["unclosed"] or "", text),
-                 text):
-        stars = base.replace("**", "")
-        for view in (stars, stars.replace("__", ""), EDGE_UNDERSCORES.sub("", stars)):
-            views.append(html.unescape(MD_ESCAPE.sub(r"\1", view)))
-    return list(dict.fromkeys(views))                  # same text, one scan
+    texts = [HTML_COMMENT.sub("", text),
+             INNER_COMMENT.sub("", text),
+             READ_IN_ORDER.sub(lambda m: m["kept"] or m["unclosed"] or "", text),
+             text]
+    texts = [t.replace("**", mark) for t in dict.fromkeys(texts) for mark in ("", " ", "**")]
+    texts = [v for t in dict.fromkeys(texts)
+             for v in (t, *(p.sub(mark, t) for p in UNDERSCORES for mark in ("", " ")))]
+    # same text, one scan
+    return list(dict.fromkeys(html.unescape(MD_ESCAPE.sub(r"\1", t)) for t in dict.fromkeys(texts)))
 
 
 def _known(s: str, patterns=KNOWN_PATTERNS):
@@ -185,9 +193,14 @@ def value_shaped(rhs: str, corpus: str):
     return _known(rhs) or _high_entropy_in_corpus(rhs, corpus) or _quoted_source_value(rhs, corpus)
 
 
-def scan(payload: str, corpus: str):
+def scan(payload: str, corpus: str, clean: set | None = None):
+    """`clean` holds lines already found clean against this corpus: most lines read
+    the same in every view, and are scanned once."""
     findings = []
+    clean = set() if clean is None else clean
     for raw in payload.splitlines():
+        if raw in clean:
+            continue
         for line in fence_readings(raw):
             hit = _known(line) or _high_entropy_in_corpus(line, corpus) or _quoted_source_value(line, corpus)
             if not hit and KEYWORD.search(line):          # keyword = subordinate refinement
@@ -203,6 +216,8 @@ def scan(payload: str, corpus: str):
             hit = _known(raw, KNOWN_AFTER_LANGUAGE)
             if hit:
                 findings.append(f"finding: {hit} [redacted]")
+            else:
+                clean.add(raw)
     return findings
 
 
@@ -226,10 +241,11 @@ def main() -> int:
             print("scan_ok: no")
             print("finding: corpus degraded (no merge-base or corpus build failed) — fail-closed")
             return 2
-        findings = scan(payload, corpus)
+        clean: set = set()
+        findings = scan(payload, corpus, clean)
         if not findings:                               # views only ever add a block
             for view in rendered_views(payload):
-                findings = scan(view, corpus)
+                findings = scan(view, corpus, clean)
                 if findings:
                     break
     except Exception as e:                             # FAIL CLOSED
