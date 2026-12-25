@@ -2,7 +2,7 @@
 
 지운 테스트마다 한 줄을 남기는 파일이다. 언제 적는지는 [`docs/testing.md`](testing.md) 의 「지우기 · 합치기 · 줄이기의 승인과 기록」 을 따른다. 테스트를 빠져나간 실수를 고칠 때는 새 테스트를 쓰기 전에 그것을 지키던 테스트가 있었는지 여기서 먼저 찾는다.
 
-「지금 지키는 것」 은 그 줄을 적은 때의 사실이다. 거기 적힌 테스트가 뒤에 지워졌으면 그 이름으로 이 파일을 다시 찾는다. 줄은 날짜가 아니라 합쳐진 차례로 쌓인다.
+「지금 지키는 것」 은 그 줄을 적은 때의 사실이다. 거기 적힌 테스트가 뒤에 지워졌으면 그 이름으로 이 파일을 다시 찾는다. 줄은 날짜 차례가 아니다 — 새 줄은 파일 끝에 더한다.
 
 줄의 꼴:
 
@@ -589,8 +589,8 @@
 - 2026-12-25 · plugins/spec-distill/tests/test_web_kill_switch.sh 의 러너 관측 · AC21 표 · 지키던 것: codex 호출 자리마다 웹 검색을 켤지 끌지가 표대로이고, 끄는 변수는 정확히 `1` 일 때만 듣는다 · 판정: 줄이기(지키던 대상인 옛 러너가 사라짐) · 지금 지키는 것: `shared/tests/test_codex_review.py` 의 `Switches` · `Args.test_web_switch`. `1` 과 `0` 이 아닌 값은 없음 — 받아들임 · PR #557
 - 2026-12-25 · plugins/spec-distill/tests/test_yaml_scalar_single_definition.py `TestCanonicalAgreesWithSharedCodex` · 지키던 것: 이 플러그인의 따옴표 규칙이 공용 codex 변환기와 같다 · 판정: 줄이기(지키던 대상인 옛 러너가 사라짐) · 지금 지키는 것: 없음 — 받아들임(견줄 짝이 없다. 두 글자 집합이 겹치지 않는 것은 같은 파일의 `test_the_two_unsafe_sets_do_not_overlap`) · PR #557
 - 2026-12-10 · plugins/spec-distill/tests/test_framing_raw_source.sh `pre_write_stop_action` · `pre_write_stop_resume` · 지키던 것: 쓰기 전 겹침 물음에서 「멈춘다」 를 고르면 받은 글을 기록 파일에 쓰지 않고 멈추고, 고친 글을 다시 주면 한 글자도 바꾸지 않고 이어 간다 · 판정: 지우기(다른 방법으로 같은 위험을 막는다 — 그 물음이 사라졌다) · 지금 지키는 것: `plugins/spec-distill/tests/test_intent_sync_wrap.sh` 의 「기록: 물결표 펜스는 받은 글의 가장 긴 물결표 줄보다 길게(걸음 2)」 · 「기록: 사용자의 글자를 고치거나 줄이지 않는다(걸음 2)」 단언 · PR #475
-- 2026-12-25 · plugins/quality-gates/tests/test_governance_no_capability_caps.sh 「CLAUDE.md 에 「지출 전 명시적 …」 없음」 · 「CLAUDE.md 에 「이름 붙인 예외」 없음」 · 지키던 것: CLAUDE.md 에 지출 승인을 묻게 하던 옛 문구가 돌아오지 않는다 · 판정: 둘째 줄(같은 것을 다른 테스트가 지킨다) · 지금 지키는 것: `shared/tests/test_cost_disclosure.sh` 「(가) SKILL.md · CLAUDE.md 에 지출 승인 문구가 없다」 · PR #<번호>
-- 2026-12-25 · plugins/quality-gates/tests/test_governance_no_capability_caps.sh 「CLAUDE.md 에 「worst-case 가 high 인 …」 없음」 · 「CLAUDE.md 강제 구 없음」 · 「옛 kill switch 글머리가 없다」 · 지키던 것: CLAUDE.md 에 규칙을 바꾸며 버린 문구가 들어오지 않는다 · 판정: 첫째 줄(규칙을 바꾸던 때의 확인이고 다시 넣을 일이 없다) · 지금 지키는 것: 없음 — 받아들임 · PR #<번호>
-- 2026-12-25 · plugins/quality-gates/tests/test_governance_no_capability_caps.sh 「HANDBOOK 에 「…」 없음」 셋 · 「HANDBOOK 강제 구 없음」 · 「HANDBOOK 에도 옛 kill switch 글머리가 없다」 · 지키던 것: HANDBOOK 에 규칙을 바꾸며 버린 문구가 들어오지 않는다 · 판정: 첫째 줄(그 문구가 든 적이 없다) · 지금 지키는 것: 없음 — 받아들임 · PR #<번호>
-- 2026-12-25 · shared/tests/test_charter_citations.sh 빈 면제 목록(`UNTRACKED_CITED`)의 세 단언 · 지키던 것: 못 댐(2026-12-05 에 목록이 빈 뒤로 늘 통과했다) · 판정: 첫째 줄 · 지금 지키는 것: 없는 경로의 인용은 같은 파일의 「그 경로가 리포에 없다」 · PR #<번호>
-- 2026-12-25 · shared/tests/test_charter_citations.sh marketplace.json 의 quality-gates 항목 수 · 문구 읽기 · 지키던 것: 마켓플레이스에 quality-gates 항목이 하나다 · 판정: 둘째 줄(같은 것을 다른 테스트가 지킨다) · 지금 지키는 것: `shared/tests/test_plugin_description_parity.sh` · PR #<번호>
+- 2026-12-25 · plugins/quality-gates/tests/test_governance_no_capability_caps.sh 「CLAUDE.md 에 「지출 전 명시적 …」 없음」 · 「CLAUDE.md 에 「이름 붙인 예외」 없음」 · 지키던 것: CLAUDE.md 에 지출 승인을 묻게 하던 옛 문구가 돌아오지 않는다 · 판정: 둘째 줄(같은 것을 다른 테스트가 지킨다) · 지금 지키는 것: `shared/tests/test_cost_disclosure.sh` 「(가) SKILL.md · CLAUDE.md 에 지출 승인 문구가 없다」 · PR #565
+- 2026-12-25 · plugins/quality-gates/tests/test_governance_no_capability_caps.sh 「CLAUDE.md 에 「worst-case 가 high 인 …」 없음」 · 「CLAUDE.md 강제 구 없음」 · 「옛 kill switch 글머리가 없다」 · 지키던 것: CLAUDE.md 에 규칙을 바꾸며 버린 문구가 들어오지 않는다 · 판정: 첫째 줄(규칙을 바꾸던 때의 확인이고 다시 넣을 일이 없다) · 지금 지키는 것: 없음 — 받아들임 · PR #565
+- 2026-12-25 · plugins/quality-gates/tests/test_governance_no_capability_caps.sh 「HANDBOOK 에 「…」 없음」 셋 · 「HANDBOOK 강제 구 없음」 · 「HANDBOOK 에도 옛 kill switch 글머리가 없다」 · 지키던 것: HANDBOOK 에 규칙을 바꾸며 버린 문구가 들어오지 않는다 · 판정: 첫째 줄(그 문구가 든 적이 없다) · 지금 지키는 것: 없음 — 받아들임 · PR #565
+- 2026-12-25 · shared/tests/test_charter_citations.sh 빈 면제 목록(`UNTRACKED_CITED`)의 세 단언 · 지키던 것: 못 댐(2026-12-05 에 목록이 빈 뒤로 늘 통과했다) · 판정: 첫째 줄 · 지금 지키는 것: 없는 경로의 인용은 같은 파일의 「그 경로가 리포에 없다」 · PR #565
+- 2026-12-25 · shared/tests/test_charter_citations.sh marketplace.json 의 quality-gates 항목 수 · 문구 읽기 · 지키던 것: 마켓플레이스에 quality-gates 항목이 하나다 · 판정: 둘째 줄(같은 것을 다른 테스트가 지킨다) · 지금 지키는 것: `shared/tests/test_plugin_description_parity.sh` · PR #565
