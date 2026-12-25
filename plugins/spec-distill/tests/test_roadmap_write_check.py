@@ -160,8 +160,8 @@ class Check(Base):
         self.assertEqual(rc, 1)
         self.assertIn("roadmap-table: UNKNOWN", out)
 
-    def test_out_needs_the_team_layout(self):
-        self.assertEqual(self.run_check(brief(), AUDIT, TABLE_ALL, "--out", str(self.dir))[0], 2)
+    def test_out_needs_the_team_layout(self):   # git 밖의 폴더는 그 까닭만으로도 2 라 레포 안의 폴더를 준다
+        self.assertEqual(self.run_check(brief(), AUDIT, TABLE_ALL, "--out", str(REPO))[0], 2)
 
     def test_risk_ok_and_table_ok(self):
         rc, out = self.run_check(brief(), AUDIT, TABLE_ALL)
