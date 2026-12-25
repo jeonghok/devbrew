@@ -41,7 +41,7 @@
 | 뒤 | `docs/removed-tests.md` | 6 | AC9 |
 | 끝 | 처분표 | 7 | AC10 |
 
-뒤 묶음이 기다리는 것: 로컬 브랜치 `feature/codex-doc-reviews`(두 파일 모두)와 #548(`docs/removed-tests.md`)이 `origin/main` 에 들어오는 것.
+뒤 묶음이 기다리는 것: #557(`feature/codex-doc-reviews`, 두 파일 모두)이 `origin/main` 에 들어오는 것. #548(`docs/removed-tests.md`)은 기다리지 않는다(사용자 2026-12-25). 나중에 머지하는 쪽이 두 묶음의 줄을 다 남겨 푼다.
 
 ## 설계에 없던 결정
 
@@ -208,7 +208,7 @@ Expected: `quality-gates` 와 `spec-distill` 이 `True`. `project-init` 은 `Fal
 - Modify: `docs/plugin-authoring.md`
 - Test: 설계 「테스트할 자리」 의 열두 테스트
 
-- [ ] **Step 1: 겹치는 일이 들어왔는지 보고 main 을 합친다** — #548 과 `feature/codex-doc-reviews` 의 PR 이 `MERGED` 인지 본다(둘째 브랜치는 2026-12-25 에 PR 이 없다 — 리더에게 번호를 받는다). 아니면 멈추고 기다린다고 보고한다. 들어왔으면 `git fetch origin && git merge --no-edit origin/main` 뒤, 아래 「지금」 여섯과 Task 6 의 셋이 그 파일에 꼭 한 번씩 있는지 센다. 아니면 멈추고 보고한다.
+- [ ] **Step 1: 겹치는 일이 들어왔는지 보고 main 을 합친다** — #557(`feature/codex-doc-reviews`)이 `MERGED` 인지 본다. #548 은 기다리지 않는다(사용자 2026-12-25). 아니면 멈추고 기다린다고 보고한다. 들어왔으면 `git fetch origin && git merge --no-edit origin/main` 뒤, 아래 「지금」 여섯과 Task 6 의 셋이 그 파일에 꼭 한 번씩 있는지 센다. 아니면 멈추고 보고한다.
 
 - [ ] **Step 2: 문장 조각만 바꾼다** — 줄 전체를 덮어쓰지 않는다. `feature/codex-doc-reviews` 가 quality-gates 본보기 줄의 앞부분을 고친다.
 
