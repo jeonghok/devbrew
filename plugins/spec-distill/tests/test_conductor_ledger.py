@@ -3766,6 +3766,57 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertIn(LS.PENDING_ODD % 1, out)
         self.assertIn(LS.PENDING_FROM_TRACKED % seen[:8], out)
 
+    def test_a_flush_that_cannot_write_the_machine_state_says_what_is_left(self):
+        intent, design = self.intent()
+        self.on_machine("결정 · 2026-12-25 · 옮길 줄")
+        real = tempfile.mkstemp
+
+        def full_disk(*a, **k):
+            if k.get("prefix") == ".machine.":
+                raise OSError(28, "시험")
+            return real(*a, **k)
+        with mock.patch.object(tempfile, "mkstemp", side_effect=full_disk):
+            rc, out = self.flush(design)
+        self.assertEqual((rc, "INTENT.md" in out, "기계 상태의 1줄" in out, "다시" in out), (3, True, True, True), out)
+        self.assertEqual(len(self.machine()), 1)
+        self.assertEqual(self.flush(design)[0], 0)
+        self.assertEqual((self.machine(), TF.decision_lines(intent.read_text(encoding="utf-8"))),
+                         ([], ["- 결정 · 2026-12-25 · 옮길 줄"]))
+
+    def test_a_flush_keeps_lines_added_while_it_waits_for_the_remote(self):
+        intent, design = self.intent()
+        self.on_machine("결정 · 2026-12-25 · 먼저")
+        self.fresh(tracked=False)
+        self.cut()
+        git, append = LS.CB.git, L._append_decisions
+
+        def slow_remote(root, *a, **k):
+            if a[:1] == ("ls-remote",):
+                self.on_machine("결정 · 2026-12-25 · 기다리는 동안")
+            return git(root, *a, **k)
+
+        def after_reading(*a, **k):
+            self.on_machine("결정 · 2026-12-25 · 읽은 뒤")
+            return append(*a, **k)
+        with mock.patch.object(LS.CB, "git", side_effect=slow_remote), mock.patch.object(L, "_append_decisions", side_effect=after_reading):
+            self.assertEqual(self.flush(design)[0], 0)
+        self.assertEqual(TF.decision_lines(intent.read_text(encoding="utf-8")),
+                         ["- 결정 · 2026-12-25 · 먼저", "- 결정 · 2026-12-25 · 기다리는 동안"])
+        self.assertEqual([r["글"] for r in self.machine()], ["결정 · 2026-12-25 · 읽은 뒤"])
+
+    def test_a_refused_add_still_tells_what_happened_with_the_remote(self):
+        human = "spec 승인 · 2026-12-25 · 이대로 승인"
+        self.fresh(tracked=False)
+        rc, out = self.add("A1 · 지휘 기록 · " + human)
+        self.assertEqual((rc, LS.CB.branch_of(TLS.ALPHA) in out), (2, True), out)   # 로컬 브랜치가 생겼다고 말한다
+        self.assertIsNotNone(self.tip())
+        _intent, design = self.intent()
+        self.on_machine(human)
+        self.fresh(tracked=False)
+        self.cut()
+        rc, out = self.flush(design)
+        self.assertEqual((rc, "확인하지 못" in out), (2, True), out)
+
 
 class TeamRulingsInReports(TLS.TeamRepo):   # AC28 — team 형식의 audit · review-pack 은 판정을 결과 파일에서 싣는다
     RULING = "Ruling: R-A — 하나로 간다 — 둘이 비싸다 — 셋은 미룬다"

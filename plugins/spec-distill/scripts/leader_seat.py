@@ -442,6 +442,11 @@ def _pending_team(root, roadmap_rel: str):
         return None
 
 
+def pending_team(root, roadmap_rel: str) -> bool:   # 이 트리에는 부르는 곳이 없다 — 열린 PR #538 의 `user_words.py` 가 부른다
+    """team 형식이고 상태 브랜치가 켜져 있는가 — 브랜치가 아직 없어도 참이다(그때 대기 줄은 기계 상태에 쌓고 알린다)."""
+    return _pending_team(root, roadmap_rel) is not None
+
+
 def pending_on_branch(root, roadmap_rel: str) -> bool:
     """대기 줄을 상태 브랜치에서 읽을 수 있는가 — team 형식 · 쓸 수 있음 · 로컬 끝이나 받아 둔 추적 ref 가 있음. 네트워크를 쓰지 않는다."""
     team = _pending_team(root, roadmap_rel)

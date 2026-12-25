@@ -882,14 +882,22 @@ def _odd_told(root, roadmap: str) -> tuple:
     return (LS.PENDING_ODD % odd,) if odd else ()
 
 
+def _ask_seat(root, a):
+    """`LS.pending_seat` 의 결과 — 무엇이든 쓰기 전에 부른다. 알림은 `a.seat_notes` 에도 둔다: 뒤 걸음이 실패하면 `main` 이 거절 글 앞에 낸다."""
+    seat = _ls(_seat()[1].pending_seat, root, a.roadmap, a.session)
+    a.seat_notes = seat.notes if seat is not None else ()
+    return seat
+
+
 def _pending_seat(root, a) -> tuple:
     """(대기 줄을 지우고 옮길 때 상태 브랜치도 다루는가, 알릴 줄들) — 무엇이든 쓰기 전에 부른다. 원격에 있는 것을 아는데
     받아 오지 못했으면 Fail(3) — 한 자리만 고치면 다른 자리의 같은 줄이 남는다."""
     LS = _seat()[1]
-    seat = _ls(LS.pending_seat, root, a.roadmap, a.session)
+    seat = _ask_seat(root, a)
     if seat is None:
         return False, ()
     if seat.state == "받지 못함":
+        a.seat_notes = ()   # 거절 글이 싣는다
         raise Fail(3, " · ".join(seat.notes) + LS.PENDING_UNTOUCHED)
     return seat.state == "받음", seat.notes + ((LS.PENDING_MACHINE_ONLY,) if seat.state == "모름" else ())
 
@@ -900,11 +908,21 @@ def _after_first_write(done: list, left: list):
     `done` 이 비었으면(아직 바꾼 것이 없으면) 사유 그대로다."""
     try:
         yield
-    except (Fail, cs.MachineError) as exc:
+    except Exception as exc:   # 디스크 · 권한의 OSError 도 — 반만 바뀐 것을 말하지 않고 지나가지 않는다
         if not done:
             raise
+        why = str(exc) if isinstance(exc, (Fail, cs.MachineError)) else "쓰지 못했다(%s: %s)" % (type(exc).__name__, exc)
         raise Fail(getattr(exc, "rc", 3), "%s — %s. %s은 다 지우지 못했다 — 막은 까닭이 풀리면 같은 명령을 다시 부른다(남은 줄만 다룬다)"
-                   % (exc, " · ".join(done), " · ".join(left))) from exc
+                   % (why, " · ".join(done), " · ".join(left))) from exc
+
+
+def _take_out(rows: list):
+    """읽어서 옮긴 `rows` 만 대기 줄에서 하나씩 빼는 `update` 의 고침 — 읽은 뒤에 더해진 줄은 남는다."""
+    def change(d):
+        for r in rows:
+            if r in d[PENDING]:
+                d[PENDING].remove(r)
+    return change
 
 
 def _key(row: dict) -> tuple:
@@ -1027,7 +1045,7 @@ def c_add(root, a) -> int:
     told = ()
     if a.section == PENDING:
         _CB, LS = _seat()
-        seat = _ls(LS.pending_seat, root, a.roadmap, a.session)
+        seat = _ask_seat(root, a)
         if seat is None:
             _refuse_answer(row["글"])
         elif seat.state == "받음":   # M14 — 상태 브랜치 자리
@@ -1904,18 +1922,18 @@ def c_flush(root, a) -> int:
     owner = cs.holder(mpath(root, a.roadmap).parent)
     if owner != a.session:
         raise Fail(5, "읽기 전용 — 표지를 쥔 세션: %s" % (owner or "없음(먼저 claim)"))
-    rows = [r for r in load(root, a.roadmap)["쌓인 기록"] if r["에픽"] == a.epic and r["절"] == "지휘 기록"]
     intent = team_intent(root, path)
+    on_branch, seen = _pending_seat(root, a) if intent is not None else (False, ())
+    # 자리를 정한 뒤에 읽는다 — 원격을 기다리는 동안 더해진 줄도 옮긴다
+    rows = [r for r in load(root, a.roadmap)[PENDING] if r["에픽"] == a.epic and r["절"] == FLUSHED]
     if intent is not None:
-        on_branch, seen = _pending_seat(root, a)
         if on_branch:
             return _flush_seat(root, a, intent, rows, seen)
         text, moved = _append_decisions(root, intent, [r["글"] for r in rows])
         if moved:
             write_atomic(intent, text)
         with _after_first_write([FLUSH_WROTE % moved] if moved else [], ["기계 상태의 %d줄" % len(rows)]):
-            update(root, a.roadmap, a.session, lambda d: d.__setitem__(
-                "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
+            update(root, a.roadmap, a.session, _take_out(rows))
         print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s 의 결정 기록"
               % (moved, len(rows) - moved, intent))
         _tell(seen)
@@ -1932,8 +1950,7 @@ def c_flush(root, a) -> int:
             text = insert_record(text, r["글"])
             moved += 1
     write_atomic(path, text)
-    update(root, a.roadmap, a.session, lambda d: d.__setitem__(
-        "쌓인 기록", [r for r in d["쌓인 기록"] if not (r["에픽"] == a.epic and r["절"] == "지휘 기록")]))
+    update(root, a.roadmap, a.session, _take_out(rows))
     print("쌓인 기록 %d줄을 옮겼고 %d줄은 이미 있어 건너뛰었다(커밋은 리더가) — %s"
           % (moved, len(rows) - moved, path))
     return 0
@@ -1973,12 +1990,8 @@ def _flush_seat(root, a, intent: Path, machine: list, seen: tuple) -> int:
         write_atomic(intent, text)
     done, left = [FLUSH_WROTE % moved] if moved else [], ["상태 브랜치의 %d줄" % len(from_pending)] if from_pending else []
     if from_machine:
-        def change(d):
-            for r in from_machine:
-                if r in d[PENDING]:
-                    d[PENDING].remove(r)
         with _after_first_write(done, ["기계 상태의 %d줄" % len(from_machine)] + left):
-            update(root, a.roadmap, a.session, change)
+            update(root, a.roadmap, a.session, _take_out(from_machine))
         done.append("기계 상태에서 %d줄을 지웠다" % len(from_machine))
     told = ()
     if from_pending:
@@ -2653,7 +2666,11 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     try:
         root = Path(a.root) if a.root else top()
-        return COMMANDS[a.cmd][0](root, a)
+        try:
+            return COMMANDS[a.cmd][0](root, a)
+        except Exception:
+            _tell(getattr(a, "seat_notes", ()))   # 이미 받아 온 브랜치 · 확인하지 못한 원격은 실패로 끝나도 말한다
+            raise
     except Fail as exc:
         print("[spec-distill] %s" % exc)
         return exc.rc
