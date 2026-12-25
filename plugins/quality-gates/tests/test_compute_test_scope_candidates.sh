@@ -899,6 +899,16 @@ case_guards_any_glob_matches() {
   lack "$out" "lib/tests/test_multi.sh" "multi_glob: 어느 글롭도 걸리지 않으면 후보가 아니다(짝)"
   rmrepo
 }
+# Python 테스트의 선언도 읽는다 — 이름이 바뀐 파일과 맞지 않는 테스트를 고르는 길은 선언뿐이다.
+py_lock_layout() { { printf '"""글"""\n'; printf '# %s: src/*\n' guards; } > lib/tests/test_flow.py; }
+case_guards_in_a_python_test() {
+  mkrepo py_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py && git commit -qam c1 )
+  want "$(cands)" "lib/tests/test_flow.py" "py_guards: 선언이 걸린 .py 테스트도 후보다"
+  want "$(cands --topic main HEAD)" "lib/tests/test_flow.py" "py_guards: 트리에서 읽을 때도 같다"
+  ( cd "$R" && git checkout -q main && git checkout -q -b other && echo x > web/bar.ts )
+  lack "$(cands)" "lib/tests/test_flow.py" "py_guards: 글롭이 걸리지 않으면 후보가 아니다(짝)"
+  rmrepo
+}
 # 계산 부분(옆 파일 compute-test-scope-candidates.py)이 없는 사본은 「후보 없음」이 아니라 exit 4 다(R17).
 case_missing_python_part_is_exit_4() {
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
@@ -1004,7 +1014,7 @@ for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration
          case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
          case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_topic_short_guards_lock_body_is_exit_4 case_topic_git_failure_names_the_lock case_topic_git_answer_names_the_lock case_repo_module_is_not_imported \
-         case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
+         case_guards_any_glob_matches case_guards_in_a_python_test case_missing_python_part_is_exit_4 \
          case_baseline_failure_states_reason case_nul_guards_declaration_names_the_lock \
          case_guards_bash_failure_is_exit_4 case_missing_python3_is_exit_4 \
          case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \
