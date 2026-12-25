@@ -849,6 +849,7 @@ class Release(unittest.TestCase):
         self.assertEqual(("worktrees/left.txt" in out, "worktrees/other/" in out, path.name in out), (True, True, False), out)
         self.assertEqual((self.head(), path.exists()), ("refs/heads/feature/work", True))
 
+    @unittest.skipIf(os.geteuid() == 0, "root 는 폴더 권한에 막히지 않는다")
     def test_a_roadmap_worktree_that_cannot_be_looked_at_is_not_called_missing(self):
         # 깨지면: 있는 worktree 를 없다고 말해, 남은 자리를 아무도 치우지 않는다
         shut = self.t / "shut"

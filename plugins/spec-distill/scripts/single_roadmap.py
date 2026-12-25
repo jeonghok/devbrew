@@ -25,7 +25,8 @@
       --spec 이 있으면 그 설계문서가 있는 작업 트리도 본다 — --root 의 작업 트리와 다르거나, 지금 브랜치가 기본
       브랜치이거나, 기본 브랜치를 알 수 없어 그런지 확인하지 못했으면 NO 다. 브랜치 위가 아니면(detached HEAD)
       브랜치로는 거르지 않는다. 원격에 묻지 않는다.
-      첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1 — 설계문서 · 그 브랜치 · 기본 브랜치를 읽지 못했으면 3)
+      첫 줄: `leader-usable: YES`(0) | `leader-usable: NO <이유>`(1 — 설계문서 · 그 브랜치 · 기본 브랜치 ·
+      --root 의 작업 트리를 읽지 못했으면 3)
   short-brief --spec <설계문서 절대경로> [--origin <첫 요청 글 파일>] [--from <작업 브랜치>]
       설계문서만 있는 일의 짧은 brief · audit · 상태 파일을 --root 의 의도 폴더에 쓴다. 커밋하지 않는다.
       설계문서의 `source_intent` 가 `type: context-brief`(옛 이름 포함)인 파일이면 새로 만들지 않고 그것을 쓴다.
