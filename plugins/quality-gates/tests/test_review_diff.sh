@@ -640,15 +640,20 @@ case_grammar_covers_critique_names() {
   for file in run-0a1b2c3d.json raw-0a1b2c3d.md .codex-review-ab_9xy01 .devbrew-probe-0a1b2c3dab_9xy01 .devbrew-denied-0a1b2c3d; do
     : > "$S/codex/$file"; n=$((n + 1))
   done
+  # 링크를 따라가지 않는 쓰기가 끊겨 남긴 임시 파일 — 이름은 그 스크립트가 짓게 한다
+  for file in artifact-critique/merged-t2-r14-slot.txt codex/prompt-t2-r14.md review-i1-slot-ext-code-reviewer-b2-t1-intent.txt; do
+    python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import nofollow_write; nofollow_write._new_temp(sys.argv[2])' "$PLUGIN_DIR/scripts" "$S/$file"; n=$((n + 1))
+  done
   rdd "$S" --mode session
   assert_eq "$RC" 0 "rc 0"
   assert_eq "$(field self_state "$OUT")" "$n" "모두 self_state ($n)"
   assert_eq "$(cat "$S/review-i1.names")" "" "리뷰 대상으로 새 나간 이름 없음"
   rm -rf -- "$S"/review-i1.* "$S/artifact-critique" "$S/codex"; mkdir -p "$S/artifact-critique" "$S/codex"
   for file in artifact-critique/critic-3-t2-r14.py artifact-critique/verdicts-t2.yaml artifact-critique/findings-t2-r14.yaml \
-              codex/findings-t2-r14.yaml.sh codex/prompt-t2-rx.md codex/.codex-review-ab_9xy01.py codex/.devbrew-denied-x; do echo x > "$S/$file"; done
+              codex/findings-t2-r14.yaml.sh codex/prompt-t2-rx.md codex/.codex-review-ab_9xy01.py codex/.devbrew-denied-x \
+              artifact-critique/.merged-t2-r14-slot.txt.ab12cd34.tmp.sh; do echo x > "$S/$file"; done
   rdd "$S" --mode session
-  assert_eq "$(field self_state "$OUT"):$(field files "$OUT")" "0:7" "비슷하지만 다른 이름 일곱은 리뷰한다"
+  assert_eq "$(field self_state "$OUT"):$(field files "$OUT")" "0:8" "비슷하지만 다른 이름 여덟은 리뷰한다"
 }
 
 # 락 — 이 스크립트가 임시 폴더($T)에 쓰는 이름 전부를 문법이 받는다(끊긴 실행이 남긴 것도 자기 산출물이다).

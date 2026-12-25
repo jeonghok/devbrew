@@ -161,7 +161,7 @@ artifact_max_rounds.sh
 (1) 대상 목록 · 모드 · 상한:
 > *"대상 `<대상 목록>` 을 「<모드>」로 돌릴까요? (고치며 돌기: 대상마다 최대 `<effective_max_rounds>`라운드 · 브랜치 `<branch>` 에
 > 라운드마다 커밋 / 지적만 받기: 대상마다 한 라운드 · 편집 · 커밋 없음). codex 를 쓸 수 있으면 codex(바깥
-> 프로그램)가 대상 파일만이 아니라 레포 전체의 복사본에서 일한다. 레포의 모든 파일을 커밋하지 않은 것까지 읽을 수 있고, 읽은
+> 프로그램)가 대상 파일만이 아니라 레포 전체의 복사본에서 일하고, 꺼 두지 않았으면 웹 검색도 한다. 레포의 모든 파일을 커밋하지 않은 것까지 읽을 수 있고, 읽은
 > 내용은 바깥으로 넘어간다. `~/.ssh` · codex 로그인 파일 · git 이 무시하는 `.env` · `.env.*` 는 읽지 못하게 막는다. 레포 밖의 다른 파일은
 > 막지 않는다."* — 옵션: **실행** / **대상 변경**(→ E1 재진입) /
 > **지적만 받기로 바꾸기**(지금 고치며 돌기일 때 — 편집 · 커밋 없이 한 라운드 지적만) 또는 **고치며 돌기로 바꾸기**(지금 지적만
@@ -203,7 +203,7 @@ if [ "$T" = 1 ]; then
   rm -rf -- "$AC"
   if [ -d "$RD/codex" ] && [ ! -L "$RD/codex" ]; then
     ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" close --now --run-dir "$RD/codex" ); echo "앞 실행의 codex 닫기 rc=$?"
-    find "$RD/codex" -type f \( -name 'prompt-t*' -o -name 'findings-t*' \) -exec rm -f {} +
+    find "$RD/codex" \( -type f -o -type l \) \( -name 'prompt-t*' -o -name 'findings-t*' \) -exec rm -f {} +
   fi
 fi
 mkdir -p "$AC" || { echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다" >&2; exit 1; }
@@ -251,7 +251,8 @@ Agent({
   아직 돌리지 않았으면 돌리고, 돌렸는데 실패했으면 그 사유로 codex 없이 잇는다.
 - 담을 커밋은 펜스가 지금의 작업 폴더를 담아 만든다. 견줄 커밋은 없다.
 - 첫 글의 문서 경로는 펜스가 적는다 — 복사본에 있으면 그 안의 경로, 없으면(git 이 무시하는 파일, `.agents` · `.codex` 아래) 원본의 절대
-  경로다. 커밋하지 않은 `.env` · `.env.*` 는 codex 가 어디서도 읽지 못해 띄우지 않는다(`FAILED doc_not_readable`).
+  경로다. 커밋하지 않은 `.env` · `.env.*` 는 복사본에 없고 원본은 막혀 있어 띄우지 않는다(`FAILED doc_not_readable`). git 이
+  무시하지 않는 것이면 담은 커밋에는 들어 있어 `git show` 로 읽힌다 — 비밀을 막는 확인이 아니다.
   나머지 글만 `<첫 글의 나머지>` 에 쓴다. 앞 라운드의 지적이나 결론은 적지 않는다.
 
 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 네 자리에 넣는다.
@@ -278,12 +279,13 @@ case "/$(printf '%s' "$REL" | tr '[:upper:]' '[:lower:]')/" in
   *) AT="$COMMIT" ;;
 esac
 if [ -n "$AT" ] && git -C "$TOP" cat-file -e "$AT:$REL" 2>/dev/null; then DOC="$REL (이 폴더 기준)"
-elif [ "$AT" = HEAD ]; then echo "[quality-gates] '$REL' 은 커밋하지 않은 .env 파일이라 codex 가 읽을 수 없다" >&2; echo "codex-review: FAILED doc_not_readable"; exit 1; fi
+elif [ "$AT" = HEAD ]; then echo "[quality-gates] '$REL' 은 커밋하지 않은 .env 파일이라 복사본에 없고, 원본은 codex 가 읽지 못하게 막는다" >&2; echo "codex-review: FAILED doc_not_readable"; exit 1; fi
+FIRST_MSG="$RD/codex/prompt-t${T}-r${R}.md"
 { printf '리뷰할 문서: %s\n\n' "$DOC"; cat <<'QG_CODEX_PROMPT_<8 hex>'
 <첫 글의 나머지>
 QG_CODEX_PROMPT_<8 hex>
-} > "$RD/codex/prompt-t${T}-r${R}.md"
-( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$RD/codex/prompt-t${T}-r${R}.md" \
+} | python3 -I "$QG/scripts/nofollow_write.py" run --out "$FIRST_MSG" -- cat || FIRST_MSG=""   # 쓰지 못했으면 남아 있던 글을 보내지 않고 start 가 실패로 끝낸다
+( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$FIRST_MSG" \
   --run-dir "$RD/codex" --out "$RD/codex/findings-t${T}-r${R}.yaml" --session "<session-id>" ); echo "codex rc=$?"
 ```
 
@@ -308,7 +310,7 @@ codex 의 지적을 쓰지 못하는 경우는 둘이고, 서로 다른 줄로 �
 - `UNAVAILABLE <사유>` — 이 환경에서 codex 를 쓰지 않는다. 실패가 아니다. 판결 줄을 잃었으면 `<목록>` 의 `reason` 이 `not_installed` ·
   `auth_missing` · `hc_missing` · `killswitch_config_…` · `kill_switch` · `inside_codex_sandbox` 인지로 안다(`hc_missing` 은 `run-*.json` 에
   `"closed": false` 가 있으면 실패다): `> [quality-gates] codex 미가용(<사유>) — codex 없이 비평자만으로 비평.`
-- 그 밖에 판결이 `FAILED` 거나, 목록 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키를 읽을 수 없다 — 실패다. 「지적 없음」으로 읽지 않는다:
+- 그 밖에 판결이 `FAILED` 거나, 목록 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키를 읽을 수 없거나, `findings` 가 목록이 아니다 — 실패다. 「지적 없음」으로 읽지 않는다:
   `> [quality-gates] codex 리뷰 실패(<사유>) — degraded, codex 없이 비평자만으로 비평.`
 
 **2.5 merge + key** — 이번 라운드의 codex 가 `STARTED` 였고 `FAILED` 로 끝나지 않았으면, 합치기 바로 앞에서 `wait` 펜스를 한 번 더 돌려 늘어난 답이
