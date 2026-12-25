@@ -289,7 +289,7 @@ added:
     confidence: 9
     sources: [security-reviewer, code-reviewer]'
 out10e="$(rf_synth "$tmp/empty" 2>/dev/null)"
-# 표의 행만 본다 — 질문 줄(`질문 줄: … evil.py:1 …`)도 위치를 싣지만 낸 곳 칸은 표에만 있다.
+# 표의 행만 본다 — 「고칠 방법」 목록도 위치를 싣지만 낸 곳 칸은 표에만 있다.
 row10e="$(echo "$out10e" | grep '^| .*evil\.py' | head -1)"
 if echo "$row10e" | grep -q '| code-recritic |' \
    && ! echo "$row10e" | grep -q 'security-reviewer'; then
