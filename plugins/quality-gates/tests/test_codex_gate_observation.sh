@@ -93,6 +93,14 @@ else
   no "마킹된 게이트가 ${#GATED_RUNNER[@]}곳뿐 — 계측기 붕괴, 아래 판정 무의미"
 fi
 
+# ── 수집기의 양성 대조 ──────────────────────────────────────────────────────
+# 지금은 후보가 0이라 아래 루프가 돌지 않는다 — 수집기가 망가져도 같은 모양이므로, 심은 호출을 찾는지 먼저 본다.
+# 호출 글자는 나눠 적는다. 붙여 적으면 이 파일이 후보가 된다.
+mkdir -p "$SCRATCH/planted/plugins/x"
+printf 'codex %s -s read-only -\n' exec > "$SCRATCH/planted/plugins/x/run.sh"
+found="$(OBS_REPO="$SCRATCH/planted"; codex_candidates)"
+assert_eq "$found" "$SCRATCH/planted/plugins/x/run.sh" "수집기가 심은 codex 호출을 찾는다"
+
 # ── 후보 러너마다: 게이트가 있거나, 원장에 있거나 ────────────────────────────
 while IFS= read -r cand; do
   [ -n "$cand" ] || continue
