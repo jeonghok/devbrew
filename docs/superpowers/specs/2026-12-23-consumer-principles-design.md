@@ -316,7 +316,7 @@ qg 가 막음 ─ back ─ next: 「돌려보낸다」
 
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
-| AC11 · AC12 · AC13 — 설계와 구현의 글(§4) | 다른 에픽이 고치는 파일과 겹친다(§5) | 둘째 PR — conductor-context-economy E4 가 머지된 뒤 |
+| AC11 · AC12 · AC13 — 설계와 구현의 글(§4) | 다른 에픽이 고치는 파일과 겹친다(§5) | 둘째 PR(`feature/consumer-principles-pr2`)에서 구현함 — 계획은 `docs/superpowers/plans/2026-12-24-consumer-principles-pr2.md` |
 | qg 의 테스트 배정(`run-test-selection.sh`)이 `fixtures` 아래 파일을 테스트로 맡는다 | 있던 동작이고 이 설계의 범위 밖이다. 첫 PR 은 예제 자료의 이름과 실행 비트로 피했다. `tests/fixtures/e2e-app/make-repo.sh` 도 같은 꼴이다 | 이슈 #512 |
 | 새로 깨진 테스트만 남은 채 재리뷰 상한에 닿으면 「두 번까지」 의 답으로 그 테스트를 남겨 qg 관문을 열 수 있다 | 있던 동작이고 긴급 배포 요청이 없을 때는 「지금과 같다」 로 정했다(§2). 머지 준비의 스위트 대조가 뒤에서 막는다 | 이슈 #514 |
 
