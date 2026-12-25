@@ -394,6 +394,9 @@ class _Heard:
 def _statements(place: Place, main: str, block: dict, unread: list, notices: list) -> list:
     """묶음이나 원자료 사본의 원문 줄. 작업 트리의 것을 읽고, 없으면 기본 브랜치의 것을 읽는다."""
     top, folder, epic, path = place.top, place.folder, place.epic, place.original(block)
+    if not path and block.get("kind") in ("branch", "decision"):   # 로드맵이 `묶음: 없음` 이라 적은 에픽 — 읽지 못한 것이 아니다
+        notices.append("%s 는 로드맵에 `묶음: 없음` 인 에픽이라 읽을 묶음이 없다 — 원본 결과물 §6 의 번호 붙은 원문은 이 표에 싣지 않는다" % epic)
+        return []
     if not path:
         why = "로드맵에서 묶음 경로를 얻지 못했다(%s)" % (block.get("reason") or "묶음 칸이 없다")
         content = _git(top, "rev-parse", "%s:%s" % (main, folder))[1] + _disk_id(top, "%s/%s.md" % (folder, epic))

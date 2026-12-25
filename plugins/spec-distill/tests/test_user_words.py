@@ -909,6 +909,18 @@ class ListLegacy(Repo):
         self.run_list(rc=3)
         self.assertEqual(self.path().read_bytes(), b"\xff\xfe")
 
+    def test_epic_without_a_bundle(self):
+        """`묶음: 없음` 은 로드맵이 정한 정상 상태다 — 묶음 칸을 읽지 못한 것과 가른다."""
+        none = (block("E1", "이름", "feature/e1").replace("- 묶음: E1.md\n", "- 묶음: 없음\n").rstrip("\n")
+                + "\n- spec: docs/e1-design.md\n- 발화: S1\n- 항목: C1\n\n")
+        for text, rc in ((none, 0), (none.replace("- 묶음: 없음\n", ""), 3)):
+            with self.subTest(rc=rc):
+                self.commit(self.w, {RM: roadmap_text("견본", text)})
+                self.git(self.w, "push", "-q", "origin", "HEAD:trunk")
+                out = self.run_list(rc=rc, status=True)
+                self.assertEqual("읽지 못한 출처:" in out, rc == 3, out)
+                self.assertEqual("`묶음: 없음`" in out, rc == 0, out)
+
     def test_unread_source(self):
         self.put(self.w, FOLDER + "E1.said.md", b"\xff\xfe")
         self.assertIn("E1.said.md", self.run_list(rc=3))
