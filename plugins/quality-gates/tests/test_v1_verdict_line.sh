@@ -50,9 +50,9 @@ assert_eq "$?" "4" "sha 는 fullmatch 로 검사한다 — 개행 꼬리로 둘�
 # 판정 펜스는 이 줄의 `qg-verdict-args: ` 뒤 글자를 bash 배열 자리에 그대로 붙인다.
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 [ -n "$T" ] || { echo "mktemp 실패" >&2; exit 1; }
-# per_adapter <still_green> <new_regression> <silent_drop> <baseline_unrunnable> — 진짜 결과 파일의 어댑터 덩어리
+# per_adapter <still_green> <new_regression> <silent_drop> <baseline_unrunnable> [<pre_existing>] — 진짜 결과 파일의 어댑터 덩어리
 per_adapter() {
-  printf 'per_adapter:\n  - runner: bash\n    counts: {still_green: %s, new_regression: %s, pre_existing: 0, fixed: 0, new_test_green: 0, new_test_red: 0, silent_drop: %s, baseline_unrunnable: %s}\n' "$@"
+  printf 'per_adapter:\n  - runner: bash\n    counts: {still_green: %s, new_regression: %s, pre_existing: %s, fixed: 0, new_test_green: 0, new_test_red: 0, silent_drop: %s, baseline_unrunnable: %s}\n' "$1" "$2" "${5:-0}" "$3" "$4"
 }
 # diff_yaml <파일> <confirmed_product_defect> <degrade_causes 안쪽> <new_failures 줄들...>
 # 어댑터 덩어리는 PA 로 준다. 없으면 new_failures · degrade_causes 와 맞는 덩어리다.
@@ -108,8 +108,10 @@ assert_eq "$raw" "$(printf 'qg-verdict-args: --new-failures 1 --defect\nx')" "�
 
 # 결과 파일이 있어도 하나도 못 쟀으면 재지 않은 것이고, 일부만 쟀으면 수 뒤에 표시가 붙는다.
 PA="$(per_adapter 0 0 1 0)" diff_yaml "$T/nothing.yaml" false "silent-drop" "new_failures: 0"
+PA="$(per_adapter 0 0 0 1)" diff_yaml "$T/baseline.yaml" false "baseline-unrunnable" "new_failures: 0"
 PA="per_adapter: []" diff_yaml "$T/noadapter.yaml" false "no-adapters" "new_failures: 0"
 PA="$(per_adapter 3 0 0 0)" diff_yaml "$T/error.yaml" false "error-axis" "new_failures: 0"
+PA="$(per_adapter 0 0 0 0 3)" diff_yaml "$T/all-error.yaml" false "error-axis" "new_failures: 0"
 PA="$(per_adapter 3 0 0 0)" diff_yaml "$T/unclaimed.yaml" false "silent-drop" "new_failures: 0"
 PA="$(per_adapter 0 0 0 0)" diff_yaml "$T/zero-closed.yaml" false "" "new_failures: 0"
 PA="$(per_adapter 0 0 1 0)" diff_yaml "$T/zero-counted.yaml" false "silent-drop" "new_failures: 1"
@@ -118,8 +120,10 @@ while IFS='|' read -r f want label; do
   assert_eq "$(python3 "$V" --emit-args --differential "$T/$f.yaml" 2>/dev/null)" "qg-verdict-args: $want" "$label"
 done <<'CASES'
 nothing|--new-failures unmeasured --reason silent-drop|고른 테스트가 하나도 돌지 못했으면 재지 않음
+baseline|--new-failures unmeasured --reason baseline-unrunnable|기준선이 하나도 돌지 못했으면 재지 않음
 noadapter|--new-failures unmeasured --reason scope-empty|어댑터가 없으면 재지 않음
 error|--new-failures 0-partial --reason error-axis|오류로 끝난 테스트가 있으면 표시가 붙는다
+all-error|--new-failures 0-partial --reason error-axis|모두 오류로 끝난 실행(pre_existing 에만 세어진다)도 표시가 붙는다
 unclaimed|--new-failures 0-partial --reason silent-drop|맡을 러너가 없는 파일이 섞였으면 표시가 붙는다
 CASES
 
