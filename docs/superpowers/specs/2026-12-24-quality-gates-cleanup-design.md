@@ -272,6 +272,7 @@ PR 1 은 quality-gates 와 spec-distill 의 설치본을 바꾼다. `shared/work
 | 두 `SKILL.md` | E5(codex 실패 줄) · E9(진입 질문) | 그 두 자리 밖의 글(PR 1 · PR 2) |
 | `shared/tests/test_switch_tables.sh` | E3 · E9 | 은퇴 행 하나의 기대값(PR 1) |
 | `shared/tests/test_charter_citations.sh` · `.claude-plugin/marketplace.json` | E2(앞의 것) · E3(뒤의 것) | quality-gates 소개 글(PR 2) |
+| 루트 `README.md` | E2(#565 가 넘김) | 플러그인 표의 quality-gates 소개 글(PR 2) |
 | `plugins/spec-distill/tests/mocks/` 의 넷 | E6 | 쓰지 않는 가짜 codex 를 짝과 함께 지움(PR 2) |
 | `tests/test_detect_codex.sh` | E5 | 제목의 낱말 하나(PR 2) |
 | `tests/test_codex_gate_observation.sh` 의 한 갈래(31-RC77 의 한 자리) | E5 가 E6 에 넘김 | 걷은 게이트의 이름 갈래(PR 2). E6 에 알린다 |
@@ -374,6 +375,8 @@ PR 1 은 quality-gates 와 spec-distill 의 설치본을 바꾼다. `shared/work
 | 공용 스크립트와 공용 테스트의 주석 두 줄(05-RC12 · 17-RC24 의 한 몫) | 그 폴더를 E5 가 예약했다. 정비 E5 의 둘째 PR 에서 한다 | E5 |
 | AC9 — 산 글에 남은 원칙 번호 · 절 번호 · 옛 표시를 걷는 것 | 글 정리라 동작을 고치는 PR 1 과 나눴다. PR 2 에서 한다 | E4 |
 | AC10 — 고친 테스트가 심은 고장에 실패하는지 보는 것 | 대상 테스트를 PR 2 에서 고친다. PR 2 에서 한다 | E4 |
+| AC11 — 지운 것을 부르는 곳이 없고 사라진 확인을 기록하는 것 | PR 1 은 파일 · 함수 · 옵션을 지우지 않았다. 지우는 일이 PR 2 에 있어 거기서 끝난다 | E4 |
+| AC12 — 처분표의 모든 행에 끝난 자리를 적는 것 | PR 1(#567)의 행까지는 끝났다. 남은 행은 PR 2 에서 끝난다 | E4 |
 | 겹침 기록의 첫 줄이 비었거나 쓰다 만 줄이면 까닭이 「잠금을 쓸 수 없었다」 로 나오는 것 | 드물고 전부터 있던 동작이다. PR 2 에서 한다 | E4 |
 | 차등 절차 D6 에서 사본 지우기가 거절됐을 때 그 줄을 사용자에게 보이라는 말이 없는 것 | 까닭과 경로는 이미 나온다. PR 2 에서 한다 | E4 |
 | `test_qg_worktree_helper.sh` 의 `own_copy` 가 사본을 만들었는지 확인하지 않는 것 | 지금은 만들어지는 것을 따로 확인했다. PR 2 에서 한다 | E4 |
