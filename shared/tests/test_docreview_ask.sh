@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # guards: shared/docreview/scripts/docreview_ask.py shared/docreview/scripts/docreview_advice.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_config.py shared/docreview/scripts/nofollow_write.py plugins/*/references/docreview-profiles/*.md shared/tests/fixtures/docreview/**
 #
-# 전문 파일 · 결과 글의 전문 줄 · 부재 표기의 행동 — 설계 2026-11-15-present-tradeoffs AC4–AC6.
+# 전문 파일 · 결과 글의 전문 줄 · 부재 표기의 행동 — 전문 파일은 설계 2026-11-15-present-tradeoffs AC5,
+# 결과 글의 전문 줄과 그 사유는 설계 2026-12-24-docreview-text-strip §3.
 # 케이스 본문은 fixtures/docreview/cases_ask.sh 에 있다.
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then

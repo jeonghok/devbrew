@@ -856,7 +856,7 @@ SHORT_KINDS = (("missing", "빠진 번호"), ("shallow", "얕은 답"),
 
 
 def short_line(result: dict) -> str:
-    """질문의 경고 줄에 이을 짧은 줄 — 경고가 없으면 빈 글."""
+    """질문에서 알리는 짧은 줄 — 경고가 없으면 빈 글."""
     n = warning_count(result)
     if n == 0:
         return ""

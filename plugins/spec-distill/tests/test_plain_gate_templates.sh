@@ -33,9 +33,11 @@ assert_not_contains "$ASKB2" 'degrade:' "AC7: B-2 끝 질문이 degrade 줄 목�
 assert_not_contains "$ASKB2" '게이트 advisory:' "AC7: B-2 끝 질문이 advisory 목록 자리를 싣지 않는다"
 
 # ③ 경고는 앞 글로 — 채택 skill 의 degrade 자리가 「게이트 앞 글」을 이름으로 댄다.
-for f in "$FIN" "$RS" "$RB" "$FR" "$PG"; do
+#    spec-review 는 본문의 지시에 그 자리가 없다 — 펜스가 내는 안내의 글자만 본다.
+for f in "$FIN" "$RB" "$FR" "$PG"; do
   assert_file_grep "$f" '게이트 앞 글' "AC7: $(basename "$(dirname "$f")")/$(basename "$f") 가 경고를 게이트 앞 글에 쓰라고 지시한다"
 done
+assert_file_grep "$RS" '게이트 앞 글' "AC7: spec-review 의 펜스 안내에 「게이트 앞 글」 이 있다"
 
 # ④ 「채널을 읽은 뒤에만 없음」 문장이 넷 모두에 남는다.
 for f in "$FIN" "$RS" "$RB" "$FR"; do

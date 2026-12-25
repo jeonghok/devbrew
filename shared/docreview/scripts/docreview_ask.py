@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 
-# 리뷰어가 칸을 비웠을 때의 부재 표기 — 게이트 렌더(`_rg_decide`) · 라우터(`_decision_view`)와 같은 글자다.
+# 리뷰어가 칸을 비웠을 때의 부재 표기 — 게이트 렌더(`_decision_fact_lines`) · 라우터(`_decision_view`)와 같은 글자다.
 ABSENT = {"replacement": "(대체안 미작성)", "if_unfixed": "(리뷰어가 안 적음)"}
 FULL_TEXT_HEAD = "전문: "
 FULL_TEXT_FAILED = "전문: 전문 파일을 쓰지 못했다 — "

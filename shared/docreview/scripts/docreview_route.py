@@ -752,7 +752,7 @@ def _classify_items(items, st, prof, sections, n, L, lineage):
             v = it.get(k)
             collapsed = re.sub(r"\s+", " ", v).strip() if v else v
             if v and collapsed != v:
-                # I4 — 두 칸은 렌더에서 한 줄 슬롯이다(docreview_state.py `_rg_decide` 의
+                # I4 — 두 칸은 렌더에서 한 줄 슬롯이다(docreview_state.py `_decision_fact_lines` 의
                 # 「고치면: %s」·「그대로 두면: %s」). 리뷰어가 프로필 펜스(`### 판정 한 줄`)를
                 # 옛 두 줄 모양대로 베끼거나 YAML 블록 스칼라로 적으면 개행이 끼고, 그 조각이
                 # 다음 줄 첫 칸에 떨어져 최상위 게이트 줄과 구별이 안 된다. 공백뿐인 값은 None

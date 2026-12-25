@@ -493,10 +493,10 @@ case_advice_odd_text_one_line() {
   doc="$(mktemp "${TMPDIR:-/tmp}/odd.XXXXXX")"; cp "$FX/design-sample.md" "$doc"
   out="$(py docreview_state.py advice --state-dir "$d" --sink "$doc" --render)"
   assert_eq "$out" "참고(advisory) 1건 — 게이트 질문이 아니고 승인을 막지 않는다 · 전문: ### Deferred to plan · 참고 목록 8줄(기본)
-- [tradeoffs] #1-context — 파이프 | 가 든 요약이고 둘째 줄로 이어지며 한 줄 폭 예순 자를 넘기도록 길게 늘인 문장이다 — 끝에서 잘려야 하고 그 뒤로도 계속 이어진다" \
+- [tradeoffs] #1-context — 파이프 | 가 든 요약이고 둘째 줄로 이어지며 한 줄 폭 예순 자를 넘기도록 길게 늘인 문장이다 — 끝까지 그대로 실리고 그 뒤로도 계속 이어진다" \
     "Review Focus: 개행이 든 긴 요약도 렌더 항목은 한 줄이고 잘리지 않는다(전문 대조)"
   id="$(st_yaml "$d" 'list(st["advice"].values())[0]["id"]')"
-  row="| $id | 참고(tradeoffs) #1-context — 파이프 \\| 가 든 요약이고 둘째 줄로 이어지며 한 줄 폭 예순 자를 넘기도록 길게 늘인 문장이다 — 끝에서 잘려야 하고 그 뒤로도 계속 이어진다 — 고치면: 고치면 A \\| B 로 나눈다 |"
+  row="| $id | 참고(tradeoffs) #1-context — 파이프 \\| 가 든 요약이고 둘째 줄로 이어지며 한 줄 폭 예순 자를 넘기도록 길게 늘인 문장이다 — 끝까지 그대로 실리고 그 뒤로도 계속 이어진다 — 고치면: 고치면 A \\| B 로 나눈다 |"
   assert_eq "$(adv_deferred "$doc" | sed '/^$/d')" "| # | 항목 |
 |---|---|
 $row" \

@@ -1,5 +1,5 @@
 # docreview 전문 파일과 결과 글의 전문 줄 케이스. 행동 락(test_docreview_ask.sh)이 쓴다.
-# 계약: cases.sh 를 먼저 source 한다(헬퍼 route_r1 · next_round · critic_now · codex_now · $FX · $PROF_SD · $SCRIPTS).
+# 계약: cases.sh 를 먼저 source 한다(여기서 쓰는 헬퍼와 $FX · $PROF_* · $SCRIPTS 가 거기서 온다).
 #       각 case_* 는 자기 임시 디렉토리를 만들고 끝에 지운다. 관측은 assert_* 로만 낸다.
 
 # 순수 함수 케이스 둘의 python — 케이스 이름이 함수 이름이다. 인자: <출력 폴더> → 둘을 이름마다 파일 하나로,
@@ -206,7 +206,7 @@ case_gate_file_success_feeds_gate_text() {
   assert_contains "$(gtext "$d" --gate-file-result "$out")" "전문: gate-r1.md" "전문 파일: 성공 결과를 넘기면 보이는 경로가 전문 줄이 된다"
   rm -rf "$d"
 }
-case_gate_file_module_missing() {              # 원장 스크립트와 질문 모듈만 복사한 트리 — gate-file 만 사유를 내고 멈춘다
+case_gate_file_module_missing() {              # 원장 스크립트와 전문 파일 모듈(docreview_ask.py)만 복사한 트리 — gate-file 만 사유를 내고 멈춘다
   local d fid t rc; gfile_prep || { no "case_gate_file_module_missing: 준비 실패"; return; }
   t="$(mktemp -d "${TMPDIR:-/tmp}/gfclone.XXXXXX")"
   cp -L "$SCRIPTS/docreview_state.py" "$SCRIPTS/docreview_config.py" "$SCRIPTS/docreview_ask.py" "$t/"

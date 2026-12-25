@@ -5,6 +5,7 @@
 #   부재    — 문구 목록(tools/plain-language/window_phrases.txt)의 문구마다 코퍼스의 어느 파일에도 없다.
 #   양의 짝 — 옛 문구가 있던 자리마다 새 문장이나 그 자리를 가리키는 낱말이 있다. 부재만 보면 그 절을 통째로 지워도 통과한다.
 #            낱말만 남긴 짝의 조건 · 규칙 절은 그 문장 전체를 무는 다른 테스트(plain_gate_templates · lowered_gate_wiring)가 문다.
+#            예외: 절차서 8단계의 「질문마다 결정 하나를 묻고 함께 알린다」 뒤에 이어지는 알릴 것의 목록은 어느 테스트도 보지 않는다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PHRASES="tools/plain-language/window_phrases.txt"
