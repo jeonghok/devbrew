@@ -25,13 +25,18 @@ import team_files  # noqa: E402
 import team_layout  # noqa: E402
 
 
+def _job_is_giver(L, intent: Path, giver: str, arg: str, path: Path) -> None:
+    """준 문서의 과제가 giver 가 아니면 Fail(2) — 상태 계산이 찾지 않는 키가 된다."""
+    if intent.parent.name != giver:
+        raise L.Fail(2, "쓰지 않았다 — --giver 는 %s 인데 %s 은 과제 %s 의 폴더 안에 있다: %s" % (giver, arg, intent.parent.name, path))
+
+
 def _answer_intent(L, root, spec: Path, giver: str, roadmap) -> Optional[Path]:
     """답 줄을 적을 INTENT.md, 옛 형식처럼 문서의 `## 지휘 기록` 에 적으면 None. 과제 폴더 밖 산출물은 그 문서만으로 형식을 알 수
-    없어 roadmap 으로 가른다. 문서의 과제가 giver 가 아니면 Fail(2) — 상태 계산이 찾지 않는 키가 된다."""
+    없어 roadmap 으로 가른다."""
     intent = L.team_intent(root, spec)
     if intent is not None:
-        if intent.parent.name != giver:
-            raise L.Fail(2, "쓰지 않았다 — --giver 는 %s 인데 --spec 은 과제 %s 의 폴더 안에 있다: %s" % (giver, intent.parent.name, spec))
+        _job_is_giver(L, intent, giver, "--spec", spec)
         return intent
     if roadmap is None:
         return None
@@ -44,13 +49,17 @@ def _answer_intent(L, root, spec: Path, giver: str, roadmap) -> Optional[Path]:
     return Path(root) / team.intent(giver)
 
 
-def _confirm_intent(L, root, spec: Path, giver_spec: Path) -> Optional[Path]:
-    """확인 줄을 적을 INTENT.md, 옛 형식처럼 문서의 `## 지휘 기록` 에 적으면 None."""
-    intent = L.team_intent(root, spec)
-    if intent is None and L.team_intent(root, giver_spec) is not None:
-        raise L.Fail(3, "쓰지 않았다 — 준 쪽 문서는 새 형식(layout: team)의 과제 폴더 안인데 --spec 은 %s 의 과제 폴더 안이 아니라 적을 "
-                        "INTENT.md 를 찾지 못했다: %s" % (root, spec))
-    return intent
+def _confirm_intents(L, root, spec: Path, giver: str, giver_spec: Path) -> tuple:
+    """(확인 줄을 적을 INTENT.md, 준 문서의 과제 INTENT.md) — 과제 폴더 밖 문서면 None 이다. 적을 자리가 None 이면 옛 형식처럼 문서의
+    `## 지휘 기록` 에 적는다. 준 문서의 과제가 giver 가 아니면 Fail(2), 준 문서가 새 형식의 과제 폴더 안인데 받는 쪽이
+    아니면 Fail(2) — 그 문서에 적은 줄은 상태 계산이 읽지 않는다."""
+    intent, from_job = L.team_intent(root, spec), L.team_intent(root, giver_spec)
+    if from_job is not None:
+        _job_is_giver(L, from_job, giver, "--giver-spec", giver_spec)
+        if intent is None:
+            raise L.Fail(2, "쓰지 않았다 — 준 문서가 새 형식(layout: team)의 과제 폴더 안인데 --spec 은 %s 의 과제 폴더 밖이다. "
+                            "--spec 에 받는 과제의 INTENT.md 를 준다: %s" % (root, spec))
+    return intent, from_job
 
 
 def _giver_doc(L, root, path: Path) -> tuple:
@@ -141,7 +150,7 @@ def confirm(L, root, a) -> int:
     _one_lines(L, a, "giver", "item", "basis")
     _giver_id(L, a.giver)
     path, giver_path = Path(a.spec), Path(a.giver_spec)
-    intent = _confirm_intent(L, root, path, giver_path)
+    intent, from_job = _confirm_intents(L, root, path, a.giver, giver_path)
     text, rel = _giver_doc(L, root, giver_path)
     line = confirm_line(a.giver, rel, a.item, a.basis)
     if (a.giver, handoff_key(a.giver, rel, a.item)) not in confirmed_keys(line):
@@ -149,8 +158,8 @@ def confirm(L, root, a) -> int:
     cell = _receiver(L, giver_path, text, a.item)
     rc = _write(L, path, intent, line, lambda l: l == line)
     # 칸이 달라도 막지 않는다 — 이 사본의 칸이 기본 브랜치보다 낡았을 수 있고, 확인 줄의 키는 칸과 상관없다
-    print("표의 받는 곳 칸: %s. --giver 가 이 표의 에픽인지, --spec 이 받는 에픽의 설계문서인지는 확인하지 않았다 — "
-          "커밋한 뒤 상태 계산에서 이 행이 「확인됨」 인지 본다" % cell)
+    unseen = "--spec 이 받는 에픽의 과제인지는" if from_job else "--giver 가 이 표의 에픽인지, --spec 이 받는 에픽의 설계문서인지는"
+    print("표의 받는 곳 칸: %s. %s 확인하지 않았다 — 커밋한 뒤 상태 계산에서 이 행이 「확인됨」 인지 본다" % (cell, unseen))
     return rc
 
 

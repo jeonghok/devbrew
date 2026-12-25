@@ -411,14 +411,29 @@ class HandoffConfirm(Docs):
             rc, out = self.confirm(spec=spec, giver_spec=design)
             self.assertEqual(rc, 0, out)
             self.assertEqual(self.decisions(other), want)
+            last = out.strip().splitlines()[-1]   # 준 문서의 과제는 견줬으므로 확인하지 않았다고 말하지 않는다
+            self.assertIn("--spec", last)
+            self.assertNotIn("--giver", last)
         self.assertEqual((intent.read_bytes(), design.read_bytes(), other_design.read_bytes()), before)
+
+    def test_team_line_without_a_place_or_a_giver_is_not_written(self):   # 짝 — 맞는 인자면 적는 것은 위 테스트, 옛 형식은 그 앞의 테스트들이 본다
+        _intent, design, other, other_design = self.team()
+        before = self.files()
+        for name, word, args in (("--spec 이 과제 폴더 밖", "INTENT.md", dict(giver_spec=design)),
+                                 ("준 문서가 다른 과제의 것", "--giver-spec", dict(giver_spec=other_design, spec=other)),
+                                 ("준 에픽이 다른 과제", "--giver-spec", dict(giver="E2", giver_spec=design, spec=other))):
+            with self.subTest(name):
+                rc, out = self.confirm(**args)
+                self.assertEqual(rc, 2, out)
+                self.assertIn(word, out)
+                self.assertEqual(self.files(), before)
 
     def test_refused(self):
         intent, design = TCL.team_tree(self)
         design.write_text(SPEC, encoding="utf-8")
         for want, got in ((1, self.confirm(item="넘길 일.")), (2, self.confirm(basis="")), (2, self.confirm(basis="가\n나")),
                           (2, self.confirm(giver="에픽 하나")),
-                          (3, self.confirm(giver_spec=self.w / "docs/none.md")), (3, self.confirm(giver_spec=design))):
+                          (3, self.confirm(giver_spec=self.w / "docs/none.md")), (2, self.confirm(giver_spec=design))):
             self.refused(want, got, path=self.recv, text=self.RECEIVED)
         rc, out = self.confirm(spec=design)   # 준 문서가 과제 폴더 밖이어도 받는 쪽이 과제 폴더 안이면 INTENT.md 에 적는다
         self.assertEqual((rc, design.read_text(encoding="utf-8")), (0, SPEC), out)
