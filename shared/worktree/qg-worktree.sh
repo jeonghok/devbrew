@@ -94,6 +94,7 @@ foreign_copy_reason() {   # <path>
     [[ -f "$dot" && ! -L "$dot" ]] || { echo "폴더의 .git 이 보통 파일이 아니다(따로 된 저장소일 수 있다)"; return 0; }
     [[ -r "$dot" ]] || { echo "폴더의 .git 을 읽을 수 없어 이 저장소의 사본인지 모른다"; return 0; }
     IFS= read -r link < "$dot"
+    while [[ "$link" == *$'\r' ]]; do link="${link%?}"; done   # git 처럼 줄 끝의 CR 을 뗀다
     admin="${link#gitdir: }"
     if [[ -z "$admin" || "$admin" == "$link" ]]; then
       unsure="폴더의 .git 파일이 worktree 의 꼴이 아니"
@@ -550,10 +551,17 @@ case "${1:-}" in
     fi
     holds_branch "$target_real" && die "브랜치를 쥔 worktree 라 지우지 않는다: $target"
     t_why=$(foreign_copy_reason "$target_real") && die "${t_why} — 지우지 않는다: $target"
-    # 들어갈 수 없는 폴더는 git 도 아래의 find 도 열지 못한다. 위에서 링크가 아니고 이 저장소에 등록된 자리인 것을 봤다
-    [[ ! -O "$target_real" ]] || chmod u+rwx "$target_real" 2>/dev/null
+    # 들어갈 수 없는 폴더는 git 도 아래의 find 도 열지 못한다. 위에서 링크가 아니고 이 저장소에 등록된 자리인 것을 봤다.
+    # 꺼져 있던 소유자 권한(읽기 · 들어가기)만 켠다 — 남의 폴더로 드러나면 그것을 도로 끈다
+    t_mode=$(ls -ld "$target_real") t_opened=""
+    [[ "${t_mode:1:1}" == r ]] || t_opened=r
+    [[ "${t_mode:3:1}" == [xs] ]] || t_opened+=x
+    [[ -z "$t_opened" ]] || chmod "u+$t_opened" "$target_real" 2>/dev/null || t_opened=""
     # 한 번 더 부른다 — 열 수 없던 폴더는 등록만 보고 넘어왔고, 옛 등록이 남은 자리의 남의 폴더일 수 있다. 이제는 .git 을 읽는다
-    t_why=$(foreign_copy_reason "$target_real") && die "${t_why} — 지우지 않는다: $target"
+    if t_why=$(foreign_copy_reason "$target_real"); then
+      [[ -z "$t_opened" ]] || chmod "u-$t_opened" "$target_real"
+      die "${t_why} — 지우지 않는다: $target"
+    fi
     t_admin=$(ws_admin_name "$target_real") || t_admin=""   # 지우기 전에 관리 이름을 잡아 둔다
     # 테스트나 모듈 캐시가 남긴 읽기 전용 폴더는 그대로는 지워지지 않는다. find 는 링크를 따라가지 않으므로 이은 폴더는 건드리지 않는다
     find "$target_real" -type d -user "$(id -u)" ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null
