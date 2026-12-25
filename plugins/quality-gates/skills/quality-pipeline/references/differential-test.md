@@ -73,9 +73,8 @@ elif [ -f "$S" ] && [ "$(sed -n 's/^status: //p' "$S")" = ok ]; then printf 'sco
   돌리지 못한다. `degraded_reason:` 값과 stderr 의 `[resolve-baseline]` 줄(있으면)을 그대로 사용자에게 보인다. session 스코프에서는 D2 가 같은 기준선을 풀다가 exit 4 로 멈추므로 판정 입력은 error-axis 가 된다.
 
 `scope0` 와 기준선 커밋을 기억해 둔다 — D1 이 대조한다. 스코프가 session ↔ topic 으로
-바뀌거나 경계가 달라지면 기준선이 어긋나 판정하지 않는다(error-axis, D1). 한 줄로 알린다:
-`> [quality-gates] baseline: <base 또는 topic 키> @ <기준선 커밋 앞 12자> (<ahead>커밋 앞섬)`.
-범위면 키 칸은 `range` 이고 앞섬 칸은 범위 파일의 `commits:` 값이다.
+바뀌거나 경계가 달라지면 기준선이 어긋나 판정하지 않는다(error-axis, D1). 기준선을 알린다 —
+무엇을 기준으로 삼았는지(base 또는 topic 키, 범위면 `range`), 기준선 커밋, 앞선 커밋 수(`ahead:` 값, 범위면 범위 파일의 `commits:` 값).
 
 ## D1 HEAD 축 트리
 
@@ -162,7 +161,7 @@ cat > "<memo>/not-counted-i1.md" <<'QG_NOT_COUNTED_<8 hex>'
 QG_NOT_COUNTED_<8 hex>
 ```
 
-D3/D4 밖에서 스위트나 테스트를 돌릴 수 있다 — 원인을 찾는 조사용이다. 돌리기 전에 `> [quality-gates] 조사용 실행 — 판정에 안 씀: <명령>` 한 줄을 내고, 결과를 판정 입력 어디에도(배정 · 커버리지로 세지 않을 목록 · 행 파일 · D5 · 합성기) 넣지 않고, D3/D4 의 트리(기준선 · head 트리)에서는 돌리지 않는다. `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 조사용 실행도 하지 않는다 — 저장소 코드를 호스트에서 돌리기 때문이다.
+D3/D4 밖에서 스위트나 테스트를 돌릴 수 있다 — 원인을 찾는 조사용이다. 돌리기 전에 조사용 실행이고 판정에 쓰지 않는다는 것과 돌릴 명령을 알리고, 결과를 판정 입력 어디에도(배정 · 커버리지로 세지 않을 목록 · 행 파일 · D5 · 합성기) 넣지 않고, D3/D4 의 트리(기준선 · head 트리)에서는 돌리지 않는다. `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 조사용 실행도 하지 않는다 — 저장소 코드를 호스트에서 돌리기 때문이다.
 
 고른 파일을 배정 파일로 바꾼다. unit 변환(파일 → 패키지 · bulk 흡수)은 스크립트가 한다:
 
@@ -179,13 +178,10 @@ printf '%s\n' <고른 파일들> | "$QG/scripts/run-test-selection.sh" assign "<
 맡은 테스트가 같은 배정에 있다(경로 성분 가운데 `spike` 나 `fixtures` 와 정확히 같은 것이 든 길 위 폴더는 넓히지도 보지도 않는다 — `spikes/` 처럼 이름 일부만 맞는 폴더는 넓힌다). 후보의 바닥이 그 길 위 폴더들의 테스트를 이미 더했다. 지원 파일 자신은 러너가 아니라 돌리지 않고,
 unit 전체와 silent-drop 에서 빠진다. 그 폴더들에 맡은 테스트가 없으면 `unclaimed` 다.
 
-계획을 한 줄로 알린다. 분모는 `--total` 의 출력이다(토픽 · 범위 스코프면 `--total --tree <tree>` — 범위면 `--total --tree <end>`):
-
-> `> Differential scope: 영향 테스트 <N>개 선택 (전체 <M>개 중), 러너 <runners> — 이번 변경의 영향분만 기준선 대비로 돌린다.`
-
-`<N>` 은 배정 파일의 행 가운데 `support` 행을 뺀 수다. 분모 `<M>` 은 그대로 `--total` 의 출력이다.
-`granularity: bulk` 러너가 하나라도 있으면 같은 줄 뒤에 `커버리지 미보장(러너가 선택을 무시함)` 을 붙인다.
-배정 파일에 `support` 행이 `<n>`개 있으면 같은 줄 끝에 `· 테스트 폴더의 테스트 아닌 파일 <n>개가 바뀌어 그 폴더의 테스트를 함께 돌린다` 를 붙인다 — 0 이면 붙이지 않는다.
+계획을 알린다 — 고른 영향 테스트의 수와 전체 테스트의 수, 러너, 이번 변경의 영향분만 기준선 대비로 돌린다는 것.
+고른 수는 배정 파일의 행 가운데 `support` 행을 뺀 수다. 전체 수는 `--total` 의 출력이다(토픽 · 범위 스코프면 `--total --tree <tree>` — 범위면 `--total --tree <end>`).
+`granularity: bulk` 러너가 하나라도 있으면 `커버리지 미보장(러너가 선택을 무시함)` 도 알린다.
+배정 파일에 `support` 행이 있으면 테스트 폴더의 테스트 아닌 파일이 그 행 수만큼 바뀌어 그 폴더의 테스트를 함께 돌린다는 것도 알린다 — 0 이면 알리지 않는다.
 
 ## D3 HEAD 축 실행
 
@@ -325,7 +321,7 @@ python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis
 커버리지로 세지 않은 테스트 목록(`$RD/differential-not-counted.md`)을 덧붙인다. 그 사본의 `support:` 는 바뀐 지원 파일의
 경로, `support_tests:` 는 그 때문에 더한 테스트 수(지원 파일의 길 위 폴더 — `spike` · `fixtures` 성분 폴더 제외 — 에 바로 든, 러너가 맡은 unit 수)다 — 사본을 붙이면
 함께 실린다. 양측 빨강을 공시하는
-`resolution_disclosure:` 줄이 있으면 판정 줄 옆에도 그대로 보인다(R10). bulk 러너가 양측 red 면 이 문장을 그대로 쓴다:
+`resolution_disclosure:` 줄이 있으면 사용자에게도 그대로 보인다(R10). bulk 러너가 양측 red 면 이 문장을 그대로 쓴다:
 
 > `기준선도 빨간 상태입니다. 이 러너(<runner>)는 파일 단위 지목이 안 되므로 그 안에 새 회귀가 숨었는지 구분하지 못했습니다.`
 
