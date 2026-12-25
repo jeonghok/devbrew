@@ -27,7 +27,7 @@ fi
 . "$ROOT/shared/tests/assert.sh"
 [ -s "$ROOT/$P/references/epic-briefing.md" ] && ok "공용 문서가 있다" || no "공용 문서가 없다: references/epic-briefing.md"
 assert_eq "$(grep -cxF '## 다른 다섯 자리' "$ROOT/$P/references/epic-briefing.md")" "1" "자리들이 이름으로 가리키는 절이 공용 문서에 하나 있다"
-POINTER='(<SD>/references/|\$\{CLAUDE_PLUGIN_ROOT\}/references/|같은 폴더 `)epic-briefing\.md'
+POINTER='(<SD>/references/|\$\{CLAUDE_PLUGIN_ROOT\}/references/|같은 폴더 `)epic-briefing\.md(`|[[:space:]]|$)'
 while IFS= read -r row; do
   name="${row%%|*}"; rest="${row#*|}"; file="${rest%%|*}"; key="${rest#*|}"
   hit="$(grep -F -- "$key" "$ROOT/$P/$file" || true)"
