@@ -1,30 +1,25 @@
 #!/usr/bin/env python3
-"""원자료(framing 기록 파일)를 찾아 판결 한 줄을 내고, 결과물 첫 칸에 싣는 글과 리뷰 번들 블록을 낸다.
+"""원자료(framing 기록 파일)를 찾아 판결 한 줄을 내고, 결과물 첫 칸에 싣는 글(`first_cell_item`)과 리뷰 번들 블록(`review_block`)을 만든다.
 
-CLI
-raw_source.py locate (--seed S | --interview P) [--absolute]
-    --absolute: FOUND 의 경로를 절대경로로 낸다(--seed 는 os.path.abspath, --interview 는 상태 파일의 작업 트리 루트에 이은 것). 링크는 풀지 않는다.
-raw_source.py first-cell --interview P
-    stdout = first_cell_item 의 글 + 줄바꿈 하나(그 밖의 줄은 내지 않는다). 판결 줄은 stderr 마지막 줄.
+CLI — P 는 brief 나 상태 파일이다
+raw_source.py locate --interview P [--absolute]
+    --absolute: FOUND 의 경로를 절대경로로 낸다(상태 파일의 작업 트리 루트에 이은 것). 링크는 풀지 않는다.
 raw_source.py place --interview P
     결과물의 S1 항목을 first_cell_item 으로 바꿔 쓴다. stdout 마지막 줄이 판결이다.
-raw_source.py review-block --interview P [--with-sections]
-    stdout = review_block 의 글(없으면 빈 출력). 판결 줄은 stderr 마지막 줄.
 
-판결 줄(새 것): raw-source: PLACED <결과물 경로 — 받은 글자에서 도출한 것>
-              raw-source: UNLOADABLE <n>줄 — 첫 줄 <절 이름> <k>째 줄(<사유 이름>)
-종료 코드: 글을 냈거나 써 넣었다 · NO-FRAMING 0 / LOST 3 / UNLOADABLE 4 / 인자 오류 · 읽지 못함 · 쓰지 못함 2
+place 만 내는 판결 줄: raw-source: PLACED <결과물 경로 — 받은 글자에서 도출한 것>
+                   raw-source: UNLOADABLE <n>줄 — 첫 줄 <절 이름> <k>째 줄(<사유 이름>)
+종료 코드: 찾았거나 써 넣었다 · NO-FRAMING 0 / LOST 3 / UNLOADABLE 4 / 인자 오류 · 읽지 못함 · 쓰지 못함 2
 
 locate 의 판결 줄 — stdout 마지막 줄이다(다른 줄은 stdout 에 내지 않는다)
     raw-source: FOUND <framing 기록 파일 경로>
     raw-source: NO-FRAMING
     raw-source: LOST <사유>
-인자 오류 · 읽지 못함 · 쓰지 못함은 stderr `[raw_source] …` 한 줄이다(판결 줄은 내지 않는다). 새 명령 셋의 P 는 있는 파일이어야 한다.
+인자 오류 · 읽지 못함 · 쓰지 못함은 stderr `[raw_source] …` 한 줄이다(판결 줄은 내지 않는다). place 의 P 는 있는 파일이어야 한다.
 
-찾는 길: seed 이름 끝의 `.md` 를 `.audit.md` 로 바꾼 파일이다. 받은 글자에서 도출하고 받은 경로를 풀지 않으며, seed 머리의
-`audit_file:` 은 읽지 않는다. `--interview` 는 상태 파일 `seed:` 값(작업 트리 루트 기준 상대 경로)에서 같은 길로 간다 —
-상태 파일 길은 seed 와 기록 파일이 작업 트리 안이고 링크를 거치지 않을 때만 따라간다(쓰는 쪽 `seed_value` 와 같은
-`state_path.inside_root`). 아니면 LOST 다. `--seed` 길은 받은 경로를 그대로 따른다.
+찾는 길: 상태 파일 `seed:` 값(작업 트리 루트 기준 상대 경로) 끝의 `.md` 를 `.audit.md` 로 바꾼 파일이다. 적힌 글자에서
+도출하고, seed 머리의 `audit_file:` 은 읽지 않는다. seed 와 기록 파일이 작업 트리 안이고 링크를 거치지 않을 때만
+따라간다(쓰는 쪽 `seed_value` 와 같은 `state_path.inside_root`). 아니면 LOST 다.
 
 옆 생성기(`team_write._framing_from_state`)와 다른 갈래 둘:
 - `seed:` 가 `없음` 이거나 비었는데 `## 풀린 입력` 이 seed 인 컨텍스트 쌓기를 옆 생성기는 framing 없는 컨텍스트 쌓기로 읽고
@@ -131,35 +126,26 @@ def _is_file(p: "Path") -> bool:
     return mode is not None and stat.S_ISREG(mode)
 
 
-def _chain(seed: str, base: "Path | None") -> Verdict:
-    """seed 문자열에서 넷을 잰다. 파일 검사는 base 기준, 보고하는 글자는 seed 그대로다."""
-    def at(s: str) -> Path:
-        return Path(s) if base is None else base / s
-
-    if base is not None:   # 상태 파일 길만 — --seed 길은 받은 경로를 그대로 따른다
-        why = inside_root(at(seed), base)
-        if why:
-            return _lost(R_SEED_UNSAFE.format(seed=seed, why=why))
-    if not _is_file(at(seed)):
+def _chain(seed: str, base: Path) -> Verdict:
+    """상태 파일의 seed 문자열에서 넷을 잰다. 파일 검사는 base 기준, 보고하는 글자는 seed 그대로다."""
+    why = inside_root(base / seed, base)
+    if why:
+        return _lost(R_SEED_UNSAFE.format(seed=seed, why=why))
+    if not _is_file(base / seed):
         return _lost(R_SEED_MISSING.format(seed=seed))
     if not seed.endswith(".md"):
         return _lost(R_SEED_NOT_MD.format(seed=seed))
     audit = seed[:-3] + ".audit.md"
-    if base is not None:
-        why = inside_root(at(audit), base)
-        if why:
-            return _lost(R_AUDIT_UNSAFE.format(audit=audit, why=why))
-    if not _is_file(at(audit)):
+    why = inside_root(base / audit, base)
+    if why:
+        return _lost(R_AUDIT_UNSAFE.format(audit=audit, why=why))
+    if not _is_file(base / audit):
         return _lost(R_AUDIT_MISSING.format(audit=audit))
-    fm = frontmatter_scalars(at(audit))
+    fm = frontmatter_scalars(base / audit)
     kind = "읽지 못함" if fm is None else fm.get("type") or "없음"
     if not legacy_names.kind_matches(kind, AUDIT_TYPE):
         return _lost(R_AUDIT_TYPE.format(audit=audit, kind=kind))
     return _found(audit)
-
-
-def locate_from_seed(seed: str) -> Verdict:
-    return _chain(seed, None)
 
 
 def _solved_input_is_seed(text: str) -> bool:
@@ -264,7 +250,7 @@ _SEPARATOR_TO_SPACE = {ord(c): " " for c in srl.LINE_BREAK_CHARS}
 
 
 def _refuse_ambiguous_structure(text: str) -> None:
-    """`seed_review_log.require_unambiguous` 의 구조 거절 셋을 탄다 — 일곱 제목의 겹침 · 순서(`heading_structure`) ·
+    """기록의 구조가 한 가지로 읽히지 않으면 거절한다 — 일곱 제목의 겹침(`duplicate_headings`) · 순서(`heading_structure`) ·
     절 시작으로 읽히지 않는 제목 줄(`heading_lines`). 어긋나면 `SectionsUnreadable` — 심긴 제목이 절의 시작과 끝을 가린다.
     다른 줄 나눔 글자는 거절하지 않는다(두 절은 `load_problems` 의 `line_separator` 로, 결정 줄은 번들의 `\\uXXXX` 로
     받는다) — 순서는 그 글자를 빈칸으로 바꾼 글에서 잰다(`\\n` 으로 나눈 줄과 제목 판정은 그대로다).
@@ -455,54 +441,35 @@ def _rc(v: Verdict) -> int:
 
 
 def _cmd_locate(a) -> int:
-    if a.seed is not None:
-        v = locate_from_seed(a.seed)
-        if a.absolute and v.kind == "FOUND":
-            v = _found(os.path.abspath(v.audit))
-    else:
-        state = state_of(a.interview)
-        v = locate_from_state(state)
-        if a.absolute and v.kind == "FOUND":
-            v = _found(str(audit_file(state, v)))
+    state = state_of(a.interview)
+    v = locate_from_state(state)
+    if a.absolute and v.kind == "FOUND":
+        v = _found(str(audit_file(state, v)))
     print(verdict_line(v))
     return _rc(v)
 
 
-def _cmd_text(a) -> int:
-    """first-cell · place · review-block."""
+def _cmd_place(a) -> int:
     if not _is_file(Path(a.interview)):
         return _err(E_NO_FILE % a.interview)
     state = state_of(a.interview)
-    out = sys.stderr if a.cmd in ("first-cell", "review-block") else sys.stdout
-    brief = brief_s = None
-    if a.cmd == "place":
-        brief_s = a.interview[:-len(".state.md")] + ".md" if a.interview.endswith(".state.md") else a.interview
-        brief = Path(brief_s)
-        if brief.is_symlink():
-            return _err("결과물이 링크다 — %s" % brief_s)
+    brief_s = a.interview[:-len(".state.md")] + ".md" if a.interview.endswith(".state.md") else a.interview
+    brief = Path(brief_s)
+    if brief.is_symlink():
+        return _err("결과물이 링크다 — %s" % brief_s)
     v = locate_from_state(state)
     if v.kind != "FOUND":
-        print(verdict_line(v), file=out)
+        print(verdict_line(v))
         return _rc(v)
     try:
         text = srl.read_audit_text(audit_file(state, v))
     except (OSError, UnicodeDecodeError):
         return _err("framing 기록 파일을 읽지 못했다 — %s" % v.audit)
-    if a.cmd == "review-block":
-        block = review_block(text, a.with_sections)
-        if block:
-            print(block)
-        print(verdict_line(v), file=out)
-        return 0
     problems = load_problems(text)
     if problems:
-        print(unloadable_line(problems), file=out)
+        print(unloadable_line(problems))
         return 4
     item = first_cell_item(text)
-    if a.cmd == "first-cell":
-        print(item)
-        print(verdict_line(v), file=out)
-        return 0
     if not _is_file(brief):
         return _err(E_NO_FILE % brief_s)
     try:
@@ -515,7 +482,7 @@ def _cmd_text(a) -> int:
             _write_atomic(brief, new)
         except OSError:
             return _err("결과물을 쓰지 못했다 — %s" % brief_s)
-    print("raw-source: PLACED %s" % brief_s, file=out)
+    print("raw-source: PLACED %s" % brief_s)
     return 0
 
 
@@ -523,21 +490,15 @@ def main(argv: "list[str] | None" = None) -> int:
     ap = argparse.ArgumentParser(prog="raw_source.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
     loc = sub.add_parser("locate")
-    grp = loc.add_mutually_exclusive_group(required=True)
-    grp.add_argument("--seed")
-    grp.add_argument("--interview")
+    loc.add_argument("--interview", required=True)
     loc.add_argument("--absolute", action="store_true")
-    for name in ("first-cell", "place", "review-block"):
-        p = sub.add_parser(name)
-        p.add_argument("--interview", required=True)
-        if name == "review-block":
-            p.add_argument("--with-sections", action="store_true")
+    sub.add_parser("place").add_argument("--interview", required=True)
     try:
         a = ap.parse_args(argv)
     except SystemExit as exc:
         return 2 if exc.code not in (0, None) else 0
     try:
-        return _cmd_locate(a) if a.cmd == "locate" else _cmd_text(a)
+        return _cmd_locate(a) if a.cmd == "locate" else _cmd_place(a)
     except (ValueError, OSError) as exc:   # StateUnreadable · SectionsUnreadable · PlaceRefused · 인자 꼴 · 읽을 수 없는 경로
         return _err(" ".join(str(exc).splitlines()))
 

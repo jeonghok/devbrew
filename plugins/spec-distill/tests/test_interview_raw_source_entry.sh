@@ -2,10 +2,10 @@
 # guards: plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/agents/blind-spot-prober.md plugins/spec-distill/skills/intent-sync/SKILL.md
 #
 # 인터뷰 진입이 원자료를 찾아 읽고, seed 를 사용자의 말이 아니라 모델이 줄인 글로 부른다(원자료 정본 사슬 AC7 · AC12 · AC22).
-#   - 인터뷰 본문: audit 경로는 raw_source.py 판결 줄에서 받는다 · 한 답의 라벨과 적은 말은 S 둘 · coverage-mapper 첫 입력에
+#   - 인터뷰 본문: 한 답의 라벨과 적은 말은 S 둘 · coverage-mapper 첫 입력에
 #     원자료 경로 · 자기 줄 수는 SKILL_LINE_CAP 미만.
 #   - 네 파일(본문 · 두 agent · steelman)에서 seed 를 S1 · 사용자 원문으로 부르는 옛 낱말이 사라지고 새 낱말이 선다.
-#   - state-file.md 「원자료 — 판결 뒤」 절: 다섯 자리 표 · 펜스 · 출력 줄 · 막지 않음. 펜스는 임시 레포에서 실제로 돈다.
+#   - state-file.md 「원자료 — 판결 뒤」 절: 자리 표 · 펜스 · 출력 줄 · 막지 않음. 펜스는 임시 레포에서 실제로 돈다.
 #   - seed-input.md 의 S1 항목 · intent-sync 의 문장.
 #   변이 — 한 자리씩 깬 사본 묶음을 같은 판정에 먹여 그 이름이 실패로 나오는지 본다.
 set -u
@@ -26,8 +26,8 @@ trap 'rm -rf "$W"' EXIT
 fx_get() { grep -E "^$2=" "$1" | head -n 1 | cut -d= -f2-; }
 python3 -I "$SDP/tests/raw_source_fixture.py" make "$W/rec" --mode recorded > "$W/rec.keys" || { no "픽스처(recorded)를 짓지 못했다"; finish; }
 python3 -I "$SDP/tests/raw_source_fixture.py" make "$W/lost" --mode lost > "$W/lost.keys" || { no "픽스처(lost)를 짓지 못했다"; finish; }
-REC_SEED="$(fx_get "$W/rec.keys" seed)"; REC_STATE="$(fx_get "$W/rec.keys" state)"; LOST_STATE="$(fx_get "$W/lost.keys" state)"
-[ -f "$REC_SEED" ] && [ -f "$REC_STATE" ] && [ -f "$LOST_STATE" ] && ok "픽스처 경로가 실재한다" || no "픽스처 경로가 비었다"
+REC_STATE="$(fx_get "$W/rec.keys" state)"; LOST_STATE="$(fx_get "$W/lost.keys" state)"
+[ -f "$REC_STATE" ] && [ -f "$LOST_STATE" ] && ok "픽스처 경로가 실재한다" || no "픽스처 경로가 비었다"
 # 머리말을 UTF-8 로 읽을 수 없는 상태 파일 — locate 가 판결 줄 없이 종료 코드 2 로 끝난다.
 BAD_STATE="$W/rec/docs/iv/깨진-interview.state.md"
 printf -- '---\ntype: interview-state\nseed: \377\376\n---\n' > "$BAD_STATE"
@@ -41,18 +41,18 @@ printf 'raise PermissionError(13, "가짜")\n' > "$CRASH_ROOT/scripts/raw_source
 SHELLS="/bin/bash"
 [ -x /bin/zsh ] && SHELLS="$SHELLS /bin/zsh"
 
-# run_fence <state-file.md> <셸> <SEED_ABS> <STATE> <꼬리표> — $W/<꼬리표>.{out,err,rc}
+# run_fence <state-file.md> <셸> <STATE> <꼬리표> — $W/<꼬리표>.{out,err,rc}
 run_fence() {
-  local body="$W/$5.sh" sh="$2" flag=""
-  printf "SEED_ABS='%s'\nSTATE='%s'\n" "$3" "$4" > "$body"
+  local body="$W/$4.sh" sh="$2" flag=""
+  printf "STATE='%s'\n" "$3" > "$body"
   awk '$0=="### 원자료 — 판결 뒤"{inside=1; next}
        inside && /^#/ {exit}
        inside && $0=="```bash" {grab=1; next}
        grab && $0=="```" {exit}
        grab {print}' "$1" >> "$body"
   case "$sh" in */zsh) flag="-f" ;; esac
-  env -i PATH="$PATH" CLAUDE_PLUGIN_ROOT="${FENCE_ROOT:-$SDP}" PYTHONDONTWRITEBYTECODE=1 "$sh" $flag "$body" > "$W/$5.out" 2> "$W/$5.err"
-  echo "$?" > "$W/$5.rc"
+  env -i PATH="$PATH" CLAUDE_PLUGIN_ROOT="${FENCE_ROOT:-$SDP}" PYTHONDONTWRITEBYTECODE=1 "$sh" $flag "$body" > "$W/$4.out" 2> "$W/$4.err"
+  echo "$?" > "$W/$4.rc"
 }
 verdicts() { grep -c '^raw-source: ' "$W/$1.out"; }
 
@@ -61,25 +61,20 @@ fence_fails() {
   local sf="$1" sh tag nm
   for sh in $SHELLS; do
     nm="${sh##*/}"
-    tag="both-$nm"; run_fence "$sf" "$sh" "$REC_SEED" "$REC_STATE" "$tag"
-    { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 2 ] \
-      && [ "$(grep '^raw-source: FOUND ' "$W/$tag.out" | wc -l | tr -d ' ')" = 2 ] \
-      && grep '^raw-source: ' "$W/$tag.out" | sed -n 2p | grep -q '^raw-source: FOUND /'; } || echo "fence_both:$nm"
-    tag="lost-$nm"; run_fence "$sf" "$sh" "" "$LOST_STATE" "$tag"
+    tag="found-$nm"; run_fence "$sf" "$sh" "$REC_STATE" "$tag"
+    { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 1 ] && grep -q '^raw-source: FOUND /' "$W/$tag.out"; } || echo "fence_found:$nm"
+    tag="lost-$nm"; run_fence "$sf" "$sh" "$LOST_STATE" "$tag"
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 1 ] && grep -q '^raw-source: LOST ' "$W/$tag.out" \
       && grep -qF '판결 종료 코드 3' "$W/$tag.err"; } || echo "fence_lost:$nm"
-    tag="nostate-$nm"; run_fence "$sf" "$sh" "" "$W/rec/docs/iv/없는-interview.state.md" "$tag"
+    tag="nostate-$nm"; run_fence "$sf" "$sh" "$W/rec/docs/iv/없는-interview.state.md" "$tag"
     { [ "$(cat "$W/$tag.rc")" = 1 ] && [ "$(verdicts "$tag")" = 0 ] && grep -qF '상태 파일이 없다(' "$W/$tag.err"; } || echo "fence_no_state:$nm"
-    tag="seed-$nm"; run_fence "$sf" "$sh" "$REC_SEED" "" "$tag"
-    { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 1 ] && grep -q '^raw-source: FOUND ' "$W/$tag.out"; } || echo "fence_seed_only:$nm"
-    tag="noverdict-$nm"; run_fence "$sf" "$sh" "" "$BAD_STATE" "$tag"
+    tag="noverdict-$nm"; run_fence "$sf" "$sh" "$BAD_STATE" "$tag"
     # Ruling: 옛 문장 그대로 — 「판결 종료 코드 2 — 판결 줄이 없다」(코드 바로 뒤의 « — » 까지)를 다른 테스트가 물지 않는다
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 0 ] \
       && grep -qF '[spec-distill] 판결 종료 코드 2 — 판결 줄이 없다. 아래 「판결 줄이 없다」 갈래대로 간다' "$W/$tag.err"; } || echo "fence_no_verdict:$nm"
-    tag="crash-$nm"; FENCE_ROOT="$CRASH_ROOT" run_fence "$sf" "$sh" "$REC_SEED" "$REC_STATE" "$tag"
-    # Ruling: 옛 문장 그대로(두 줄) — 「판결 종료 코드 1 — 판결 줄이 없다」(코드 바로 뒤의 « — » 까지)를 다른 테스트가 물지 않는다
+    tag="crash-$nm"; FENCE_ROOT="$CRASH_ROOT" run_fence "$sf" "$sh" "$REC_STATE" "$tag"
+    # Ruling: 옛 문장 그대로 — 「판결 종료 코드 1 — 판결 줄이 없다」(코드 바로 뒤의 « — » 까지)를 다른 테스트가 물지 않는다
     { [ "$(cat "$W/$tag.rc")" = 0 ] && [ "$(verdicts "$tag")" = 0 ] && ! grep -qF '멈추지 않는다' "$W/$tag.err" \
-      && grep -qF '[spec-distill] 판결 종료 코드 1 — 판결 줄이 없다. 「seed 원문 대조」 줄은 audit=없음(' "$W/$tag.err" \
       && grep -qF '[spec-distill] 판결 종료 코드 1 — 판결 줄이 없다. 아래 「판결 줄이 없다」 갈래대로 간다' "$W/$tag.err"; } || echo "fence_crash:$nm"
   done
 }
@@ -118,9 +113,6 @@ def want(name, cond):
 
 
 skill = flat("skills/context-build/SKILL.md")
-want("skill_module", "`scripts/raw_source.py` 가 낸 판결 줄에서 받는다" in skill
-     and "읽은 파일의 절대경로에서 audit 경로를 도출한다" not in skill)
-want("skill_no_verdict", "판결이 찾음이 아니면 `audit=없음(<판결 줄의 사유>)` 로 낸다" in skill)  # Ruling: 옛 문장 그대로 — 「판결이 찾음이 아니면」 과 「`audit=없음(…)` 로 낸다」 의 이음(조건이 거는 동작) 을 다른 테스트가 물지 않는다
 want("skill_two_s", "한 답에 고른 것과 적은 말이 섞였으면 S 둘로 적는다" in skill)  # Ruling: 옛 문장 그대로 — 주어 「한 답에 고른 것과 적은 말이」 · 동작 「적는다」 을 다른 테스트가 물지 않는다
 want("skill_first_input", "원자료의 경로(진입 단계의 원자료 판결이 찾음일 때" in skill  # Ruling: 옛 문장 그대로 — 조건 「진입 단계의 원자료 판결이 찾음일 때」 을 다른 테스트가 물지 않는다
      and "그 파일의 `## 1. 원문` 절과 `## 2. 질문 전체` 절을 Read 로 읽는다" in skill)  # Ruling: 옛 문장 그대로 — 지시 「그 파일의 … 두 절을 Read 로 읽는다」 을 다른 테스트가 물지 않는다
@@ -141,24 +133,17 @@ j = st_raw.find("\n#", i + len(head)) if i >= 0 else -1
 sec_raw = st_raw[i:j] if 0 <= i < j else ""
 sec = re.sub(r"\n[ \t]*", " ", sec_raw)
 rows = [ln for ln in sec_raw.split("\n") if ln.startswith("| ")]
-row_heads = ("| `NEW-SEED` 또는 `ASK` 의 「새로 시작」 — 상태 파일을 만든 직후 |", "| `RESUME`(`LEGACY` 를 옮긴 뒤 포함) |",
-             "| `NEW` 인데 seed 를 경로로 받았다", "| `NEW` 인데 seed 를 붙여 넣었다 |",
-             "| `NEW` 이고 seed 가 아니다 |")
+row_heads = ("| `RESUME`(`LEGACY` 를 옮긴 뒤 포함) |", "| `NEW` 이고 seed 가 아니다 |")
 placed = (0 <= st_raw.find("\n### 이어 갈 때\n") < i < st_raw.find("\n### 옛 자리의 진행 기록\n"))
 want("state_section", placed
      and all(any(r.startswith(h) for r in rows) for h in row_heads)
      and 'locate --interview "$STATE" --absolute' in sec
-     and 'locate --seed "$SEED_ABS"' in sec
      and "원자료를 읽었다는 것과 그 절대경로를 알린다" in sec and "원자료를 찾지 못했다는 것과 그 사유를 알린다" in sec
      and "framing 없는 컨텍스트 쌓기라 원자료가 없다는 것을 알린다" in sec
      and "원자료를 찾지 못했다는 것과 그 사유, seed 만 읽는다는 것을 알린다" in sec
      and "막지 않고" in sec)
 resume_row = [r for r in rows if r.startswith("| `RESUME`(`LEGACY` 를 옮긴 뒤 포함) |")]
 want("state_resume", len(resume_row) == 1 and "`STATE` 를 채워 돌린다" in resume_row[0])
-want("state_resume_seed", len(resume_row) == 1
-     and "진입 인자가 seed 경로였으면(`ASK` 의 「이어 감」 등) `SEED_ABS` 도 채운다" in resume_row[0]  # Ruling: 옛 문장 그대로 — 주어 「진입 인자가」 을 다른 테스트가 물지 않는다
-     and "「seed 원문 대조」 줄" in resume_row[0]
-     and "`STATE` 만 채워" not in resume_row[0])
 want("state_no_verdict",
      "판결 줄이 없어 원자료를 찾지 못했다는 것과 종료 코드, `[raw_source]` 줄(없으면 오류 출력의 마지막 줄)을 알린다" in sec
      and "끝맺음은 같은 판결 없이는 멈추므로(`finishing.md` Step A 3) 그 사유를 첫 라운드에 함께 밝힌다" in sec)  # Ruling: 옛 문장 그대로 — 대상 「그 사유를」 을 다른 테스트가 물지 않는다
@@ -187,7 +172,7 @@ ENTRY_WORDS_PY
 }
 
 EF="$(entry_fails "$SDP")"
-[ -z "$EF" ] && ok "entry_fails: 실제 파일 전 항목 통과(펜스 실행 여섯 × 셸 $(echo $SHELLS | wc -w | tr -d ' '))" \
+[ -z "$EF" ] && ok "entry_fails: 실제 파일 전 항목 통과(펜스 실행 다섯 × 셸 $(echo $SHELLS | wc -w | tr -d ' '))" \
   || no "entry_fails 실패 항목: $(printf '%s' "$EF" | tr '\n' ' ')"
 
 # ── 변이 — 묶음 사본을 만들고 한 자리를 깨 같은 판정에 먹인다 ─────────────────────
@@ -234,9 +219,6 @@ B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '| `RESUME`(`LEGACY` 를 옮긴 뒤 포함) |' --drop-line \
   && bites state_section "$B" "RESUME 행 삭제" || no "변이 준비 실패: state_section"
 B="$(bundle)"
-break_at "$B/skills/context-build/references/state-file.md" '`SEED_ABS` 도 채운다' '' \
-  && bites state_resume_seed "$B" "RESUME 행의 SEED_ABS 구절 삭제" || no "변이 준비 실패: state_resume_seed"
-B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '[ -f "$STATE" ]' --drop-line \
   && bites fence_no_state:bash "$B" "펜스의 상태 파일 확인 줄 삭제" || no "변이 준비 실패: fence_no_state"
 B="$(bundle)"
@@ -244,13 +226,10 @@ break_at "$B/skills/context-build/references/seed-input.md" 'seed 가 아니라 
   && bites seed_input_s1 "$B" "seed-input 옛 S1 문장" || no "변이 준비 실패: seed_input_s1"
 B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '--interview "$STATE" --absolute' '--interview "$STATE"' \
-  && bites fence_both:bash "$B" "펜스의 --absolute 삭제" || no "변이 준비 실패: fence_both"
+  && bites fence_found:bash "$B" "펜스의 --absolute 삭제" || no "변이 준비 실패: fence_found"
 B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '갈래대로 간다' '갈래대로 멈춘다' \
   && bites fence_no_verdict:bash "$B" "종료 코드 2 줄을 멈춘다로" || no "변이 준비 실패: fence_no_verdict"
-B="$(bundle)"
-break_at "$B/skills/context-build/references/state-file.md" '`NEW-SEED` 또는 `ASK` 의 「새로 시작」 — ' '`NEW-SEED` — ' \
-  && bites state_section "$B" "ASK 새로 시작 갈래 삭제" || no "변이 준비 실패: state_section(ASK)"
 B="$(bundle)"
 break_at "$B/skills/context-build/references/state-file.md" '판결 줄이 없어 원자료를 찾지 못했다는 것과 종료 코드' '원자료를 찾지 못했다는 것' \
   && bites state_no_verdict "$B" "판결 없음 줄의 종료 코드 삭제" || no "변이 준비 실패: state_no_verdict"

@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""spec-distill — 컨텍스트 쌓기 상태 파일(`<줄기>-context.state.md` 와 옛 꼴 이름)의 진입 판정 · 옛 자리 이월 · seed audit 이름 되찾기.
+"""spec-distill — 컨텍스트 쌓기 상태 파일(`<줄기>-context.state.md` 와 옛 꼴 이름)의 진입 판정 · 옛 자리 이월.
 
 CLI (판결은 stdout 마지막 줄):
   interview_state.py entry --arg <경로|""> --session <sid> [--cwd <dir>]
+    rc: 0 · 2 `context-state: REJECT …`(옛 seed 로 부른 것 포함)
   interview_state.py migrate-legacy --session <sid> --topic <kebab> [--seed <경로>] [--date D] [--cwd <dir>]
     rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음 · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
-  interview_state.py seed-audit-for-session --session <sid> [--topic <kebab>] [--cwd <dir>]
-    rc: 0 이름 하나 · 1 없음 · 2 둘 이상 · 3 의도 폴더를 정하지 못함(레포 설정이 깨짐)
-    새 의도 폴더에서만 찾는다(옛 폴더는 보지 않는다). --topic 이면 그 주제(`<날짜>-<주제>-intent`)의 audit 만 센다 — 다른 주제의 것만 있으면 알리고 1.
 """
 from __future__ import annotations
 
@@ -20,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import legacy_names  # noqa: E402
 import record_source  # noqa: E402
-from legacy_names import CONTEXT_STATE, INTENT_SEED, INTENT_SEED_AUDIT, kind_matches  # noqa: E402
+from legacy_names import CONTEXT_STATE, INTENT_SEED, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
     SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
     physical_cwd_prefix, state_root, worktree_root,
@@ -28,6 +26,7 @@ from state_path import (  # noqa: E402
 from gc_common import root_escapes  # noqa: E402
 
 LEGACY_NAME = "state.local.md"
+SEED_REFUSED = "옛 seed 로는 시작하지 않는다 — /spec-distill:intent-sync 로 새 기록을 만든다. 이미 시작한 일이면 {0}"
 # 상태 파일 경로는 펜스의 셸 리터럴(`ARG_PATH='<경로>'`)에 붙는다 — 작업 트리 안 상대 경로는 이 글자만 받는다.
 _SAFE_REL = re.compile(r"[\w./ -]+")
 _UNSAFE_ROOT_CHARS = frozenset("'\x7f").union(chr(c) for c in range(0x20))   # 작업 트리 루트 경로에서 받지 않는 글자
@@ -79,7 +78,7 @@ def tree_rel(path: str, cwd: str | None) -> tuple[str | None, str | None]:
 
 
 def unchecked_tree_reason(path: str, cwd: str | None) -> str | None:
-    """지금(cwd) 폴더나 기록이 있는 폴더의 작업 트리를 확인하지 못했으면 git 의 말, 아니면 None. 기록 갈래만 쓴다.
+    """지금(cwd) 폴더나 기록 · seed 가 있는 폴더의 작업 트리를 확인하지 못했으면 git 의 말, 아니면 None.
     뒤의 확인들이 쓰는 `worktree_root` 는 git 의 실패를 «git 이 아니다» 로 읽어, 견준 적 없는 까닭을 댄다."""
     cwd = cwd or os.getcwd()
     abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
@@ -109,7 +108,7 @@ def nongit_record_reason(path: str, cwd: str | None) -> str | None:
 
 
 def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
-    """경로의 작업 트리가 지금(cwd) 작업 트리와 다르면 사유, 같으면 None. 기록 갈래만 쓴다 — seed 는 견주지 않는다.
+    """경로의 작업 트리가 지금(cwd) 작업 트리와 다르면 사유, 같으면 None.
     상태 파일은 cwd 의 작업 트리에 만들어지고 `intent_record:` 도 그 트리 루트 기준으로 풀리므로, 다른 트리의 기록은 못 싣는다.
     git 이면 두 루트의 실제 경로가 같아야 한다(링크된 worktree · 하위 폴더 cwd 를 갈라 본다). git 이 아니면(루트가 cwd 자신)
     기록도 git 이 아니고 cwd 아래에 있어야 한다."""
@@ -125,6 +124,27 @@ def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
     else:
         same = False
     return None if same else "지금 작업 트리 {0} 밖이다".format(real_cwd_root)
+
+
+def refuse_seed(arg: str, cwd: str | None) -> int:
+    """옛 seed 로 부른 진입 — 시작하지 않고, 그 seed 로 시작한 끝나지 않은 상태 파일을 `candidate:` 로 알린다. 쓰는 것은 없다.
+    seed 가 링크이거나 작업 트리 밖 · 다른 작업 트리면 후보를 찾지 않는다 — 그 트리의 후보는 지금 트리에서 거절된다."""
+    cwd = cwd or os.getcwd()
+    how = "그 상태 파일의 경로로 부른다"
+    said = unchecked_tree_reason(arg, cwd)
+    if said:
+        folder = os.path.dirname(physical_cwd_prefix(os.path.abspath(os.path.join(cwd, arg)), cwd))
+        if os.path.realpath(folder) != folder:   # git 의 말에 링크 너머의 경로가 들어 있을 수 있다
+            said = "seed 의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
+        print("[spec-distill] 작업 트리를 확인하지 못해 후보를 찾지 않았다 — {0}".format(said), file=sys.stderr)
+    elif foreign_tree_reason(arg, cwd):
+        how = "그 seed 가 있는 작업 트리에서 상태 파일의 경로로 부른다"
+    else:
+        rel, _why = tree_rel(arg, cwd)
+        for c in resume_candidates(arg, rel) if rel is not None else []:
+            print("candidate: {0}".format(c))
+    print("context-state: REJECT {0} ({1})".format(arg, SEED_REFUSED.format(how)))
+    return 2
 
 
 def seed_value(seed: str, cwd: str | None) -> str:
@@ -214,7 +234,7 @@ def cmd_entry(a) -> int:
             print("context-state: REJECT {0} (작업 트리를 확인하지 못했다 — {1})".format(arg, said))
             return 2
         rel, why = tree_rel(arg, a.cwd)
-        if rel is None:   # seed 는 `없음` 으로 적고 이어 가지만, 기록은 판결로 멈춘다
+        if rel is None:
             print("context-state: REJECT {0} (기록 파일이 링크이거나 작업 트리 밖이다 — {1})".format(arg, why))
             return 2
         why = foreign_tree_reason(arg, a.cwd)
@@ -240,19 +260,7 @@ def cmd_entry(a) -> int:
         print("context-state: NEW")
         return 0
     if arg and kind_matches((frontmatter_scalars(arg) or {}).get("type"), INTENT_SEED):
-        sv = seed_value(arg, a.cwd)
-        cands = [] if sv == "없음" else resume_candidates(arg, sv)
-        if cands:
-            for c in cands:
-                print("candidate: {0}".format(c))
-            print("context-state: ASK")
-            return 0
-        topic = legacy_names.seed_topic(os.path.basename(arg))
-        if topic:
-            print("context-state: NEW-SEED {0}-brief seed={1}".format(topic, sv))
-            return 0
-        print("[spec-distill] seed 이름에서 주제를 떼지 못했다 — 첫 라운드에서 정한다: {0}".format(arg),
-              file=sys.stderr)
+        return refuse_seed(arg, a.cwd)
     if arg and os.path.isfile(arg) and frontmatter_scalars(arg) is None:
         # 머리를 읽지 못했다(권한 · UTF-8 아님) — 기록 · seed 가 아니라고 확인한 것이 아니다. 판결은 그대로 두고 사실을 알린다.
         print("[spec-distill] 진입 인자의 머리를 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — 기록 · seed 인지 확인하지 못했다: {0}".format(arg),
@@ -308,37 +316,6 @@ def cmd_migrate(a) -> int:
     return 0
 
 
-def cmd_seed_audit(a) -> int:
-    root, is_git = worktree_root(a.cwd)
-    d, _old, why = intent_dirs(root, is_git)
-    if d is None:
-        print(why, file=sys.stderr)
-        return 3
-    hits = []
-    for p in sorted(q for tail in (legacy_names.SEED_TAIL, legacy_names.OLD_TAIL) for q in d.glob("*" + tail + ".audit.md")):
-        fm = frontmatter_scalars(p) or {}
-        if kind_matches(fm.get("type"), INTENT_SEED_AUDIT) and fm.get("session_id") == a.session:
-            hits.append(p)
-    if a.topic:
-        # 이름에서 주제를 떼지 못하는 audit 은 주제를 모른다 — 다른 주제로 단정하지 않고 후보에 남긴다
-        mine = [p for p in hits if not (m := legacy_names.seed_audit_topic(p.name)) or m == a.topic]
-        if hits and not mine:
-            print("[spec-distill] 이 세션에 다른 주제의 seed audit 이 있다 — 주제 {0} 는 새 이름으로 연다. 같은 회의를 잇는 "
-                  "것이면 TOPIC 을 그 주제로 바꿔 다시 돌린다:".format(a.topic), file=sys.stderr)
-            for h in hits:
-                print("  {0}".format(h), file=sys.stderr)
-        hits = mine
-    if not hits:
-        return 1
-    if len(hits) > 1:
-        print("[spec-distill] 이 세션의 seed audit 이 둘 이상이다 — 이름을 고르지 않고 멈춘다:", file=sys.stderr)
-        for h in hits:
-            print("  {0}".format(h), file=sys.stderr)
-        return 2
-    print(hits[0].name[:-len(".audit.md")])
-    return 0
-
-
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="interview_state.py")
     sp = p.add_subparsers(dest="cmd", required=True)
@@ -354,11 +331,6 @@ def main(argv=None) -> int:
     x.add_argument("--date", default=None)
     x.add_argument("--cwd", default=None)
     x.set_defaults(fn=cmd_migrate)
-    x = sp.add_parser("seed-audit-for-session")
-    x.add_argument("--session", required=True)
-    x.add_argument("--topic", default="")
-    x.add_argument("--cwd", default=None)
-    x.set_defaults(fn=cmd_seed_audit)
     a = p.parse_args(argv)
     return a.fn(a)
 

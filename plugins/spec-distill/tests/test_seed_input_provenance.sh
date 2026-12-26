@@ -2,14 +2,12 @@
 # guards: plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/scripts/seed_review_log.py
 #
 # Phase 1 의 seed 출처 규약 — 출처와 확인을 두 축으로 가르고(설계 2026-09-16-framing-intent-drift
-# §5.6 · AC7), 그 가름을 audit 원문 대조로 한다. audit 경로는 seed frontmatter 의 포인터(파일
-# 이름뿐)를 따라가지 않고 context-build `## 진입 단계` 2 가 seed 의 경로에서 도출해 낸다. `S1` 은 바뀌지 않는다.
+# §5.6 · AC7), 그 가름을 audit 원문 대조로 한다. seed frontmatter 의 포인터(파일 이름뿐)는 따라가지 않는다.
 # 규약이 가리키는 분류기가 두 경우(사용자 원문 · 저자 문장)를 실제로 가르는지는 test_seed_provenance.sh 가 돌려 잰다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SI="$ROOT/plugins/spec-distill/skills/context-build/references/seed-input.md"
 CI="$ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
-IV="$ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
 if [ "${1:-}" = "--emit-scanned" ]; then
   for f in plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/SKILL.md \
            plugins/spec-distill/scripts/seed_review_log.py; do
@@ -31,10 +29,6 @@ assert_contains "$(bash_lines "$SIB")" 'seed_provenance.py" classify' "가름은
 assert_contains "$SIB" '`audit_file:` 은 따라가지 않는다' "seed frontmatter 포인터를 따라가지 않는다"
 assert_contains "$SIB" "audit: unavailable" "audit 이 없으면 보수적으로 떨어지고 그 사실을 밝힌다"
 assert_contains "$SIB" '`--audit` 을 넘겼어도' "T11-a: --audit 을 넘겼어도 unavailable 이면 전부 저자 · 미확인"
-IVT="$(cat "$IV")"
-assert_contains "$IVT" "[spec-distill] seed 원문 대조: seed=" "진입 단계가 seed · audit 경로를 한 줄로 낸다"
-assert_contains "$IVT" '`.audit.md`' "audit 경로는 seed 경로에서 도출한다"
-assert_contains "$IVT" "「풀린 입력」에 넣지 않는다" "그 줄은 풀린 입력 밖 — S1 이 바뀌지 않는다"
 assert_contains "$(cat "$CI")" 'Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/seed-input.md' "seed-input 을 여는 줄이 절대 형태다(펜스가 루트를 쓰므로)"
 
 finish

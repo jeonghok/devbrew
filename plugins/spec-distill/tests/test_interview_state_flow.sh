@@ -59,7 +59,7 @@ t = open(sys.argv[1], encoding="utf-8").read()
 i = t.find("### 진입 판결")
 print(t[i:t.find("\n### ", i + 1)] if i >= 0 else "")' "$SF")"
 printf '%s\n' "$SF_VERDICT" | grep -qF '`context-state: RESUME <경로>`' && ok "AC3: state-file.md 판결 표에 RESUME 행" || no "AC3: state-file.md 판결 표에 RESUME 행이 없다"
-for v in 'context-state: ASK`' 'context-state: LEGACY <경로>`' 'context-state: NEW-SEED <주제> seed=<경로>`' 'context-state: NEW`'; do
+for v in 'context-state: ASK`' 'context-state: LEGACY <경로>`' 'context-state: NEW`'; do
   printf '%s\n' "$SF_VERDICT" | grep -qF -- "$v" && ok "AC3: state-file.md 판결 표에 「${v}」" || no "AC3: state-file.md 판결 표에 「${v}」 이 없다"
 done
 grep -qF 'context-state: REJECT …' "$SK" && ok "AC3: SKILL 이 REJECT 에서 멈춘다" || no "AC3: SKILL 에 REJECT 판결이 없다"
@@ -88,9 +88,9 @@ rm -f "$D2/2026-10-15-l-interview.audit.md" "$D2/2026-10-15-l-interview.state.md
 printf -- '---\ntype: interview-seed\n---\n' > "$D/2026-10-15-s-interview.md"
 printf -- '---\ntype: interview-seed-audit\n---\n' > "$D/2026-10-15-s-interview.audit.md"
 v="$(ent "$D/2026-10-15-s-interview.md")"
-assert_eq "$v" "context-state: NEW-SEED s-brief seed=docs/superpowers/interview/2026-10-15-s-interview.md" "AC3: seed 로 시작하면 주제에 -brief 꼬리"
+assert_eq "$v" "context-state: REJECT $D/2026-10-15-s-interview.md (옛 seed 로는 시작하지 않는다 — /spec-distill:intent-sync 로 새 기록을 만든다. 이미 시작한 일이면 그 상태 파일의 경로로 부른다)" "AC3: 옛 seed 로는 시작하지 않는다"
 p="$(cd "$iv" && python3 "$SD/scripts/state_path.py" context-state --topic s-brief --date 2026-10-15)"
-case "$p" in "$iv/docs/superpowers/intent/2026-10-15-s-brief-context.state.md") ok "AC3: 옛 seed 로 시작해도 새 폴더 · 새 꼴 경로(seed 와 겹치지 않는다)";; *) no "AC3: 경로 $p";; esac
+case "$p" in "$iv/docs/superpowers/intent/2026-10-15-s-brief-context.state.md") ok "AC3: 옛 폴더에 같은 날짜의 파일이 있어도 새 폴더 · 새 꼴 경로";; *) no "AC3: 경로 $p";; esac
 grep -qF 'type: context-state' "$SF" && grep -qF 'seed: <' "$SF" && ok "AC3: state-file.md 가 첫 두 키를 정한다" || no "AC3: 첫 두 키 문면"
 grep -qF 'state_path.py" context-state --topic' "$SF" && grep -qF '그 출력 경로에만' "$SF" \
   && ok "AC3: 상태 파일은 스크립트가 낸 경로에만 만든다(문면)" || no "AC3: 상태 파일 자리를 스크립트 출력으로 묶지 않았다"

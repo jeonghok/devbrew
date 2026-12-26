@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **옛 seed 로는 새 일을 시작하지 않는다** — `/spec-distill:context-build @<옛 seed 경로>`(`type: intent-seed` · `interview-seed`)나 붙여 넣은 옛 seed 는 거절한다. 할 일은 둘 가운데 하나다. 새로 시작하려면 `/spec-distill:intent-sync` 로 기록을 만들고 그 기록의 경로로 부른다. 그 seed 로 이미 시작한 일이면 상태 파일(`….state.md`)의 경로로 부른다 — seed 가 지금 작업 트리에 있으면 거절할 때 끝나지 않은 상태 파일을 `candidate:` 줄로 보인다. 이어 가기와, 옛 상태 파일의 `seed:` 칸으로 원문 기록을 찾는 것은 그대로다. 쓰는 곳이 없어진 `raw_source.py` 의 `locate --seed` · `first-cell` · `review-block` 과 `interview_state.py` 의 `seed-audit-for-session` 은 없앴다.
+
 ### Fixed
 - **의도 맞추기 · 컨텍스트 쌓기의 워크트리 확인과 기록 커밋이 git 의 거부를 바르게 알린다** — git 이 저장소 판을 모르거나 워크트리 연결이 깨져 실패하면 「git 저장소가 아니다」 대신 「작업 트리를 확인하지 못했다」 와 git 의 말을 낸다. 워크트리를 묻기 전의 로컬 커밋 수는 기본 브랜치를 `repo_defaults.py` 로 정해 원격 `origin/<기본>` 과 견준다. 의도 맞추기의 워크트리 절은 지금의 걸음 · 기록 파일 이름으로 고쳐 썼다.
 - **로드맵 잡기가 의도 맞추기 기록을 원자료로 알린다** — 기록으로 시작한 일은 진입 검사가 `raw-source: NO-FRAMING` 다음 줄에 `intent-record: <절대경로>` 를 낸다. 그 기록이 커밋된 적이 없거나 커밋하지 않은 변경이 있으면 멈추고, 없음 · 링크 · 작업 트리 밖 · `type` 다름이면 사유를 내고 멈춘다. 권한이 없거나 이름이 너무 길어 확인하지 못하는 기록은 3.9–3.14 어느 판에서든 「없다」 가 아니라 「기록 파일을 확인하지 못했다」 다(`record_source.py` 의 `check` · `place` 도 같고, `place` 의 자리 확인은 파이썬 오류 전체 대신 `[record_source]` 한 줄이다). git 이 거부한 폴더는 「git 저장소가 아니다」 대신 「작업 트리를 확인하지 못했다」 와 git 의 말을 내고, `raw_source.py` 가 판결 없이 끝나면 그 사유를 함께 낸다.
