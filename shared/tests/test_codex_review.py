@@ -868,14 +868,38 @@ class Start(StartBase):
                 self.assertEqual(told(self.top / (how + "-tree"))[0], 0)
 
     def test_a_git_that_does_not_answer_is_told(self):
-        store, real = self.top / "slow.git", self.cr._run
-        subprocess.run(["git", "init", "-q", "--separate-git-dir", str(store), str(self.top / "slow")], check=True)
-        self.assertEqual(self.cr.lost_main_checkouts([store]), [store])
-        for unanswered in ("--is-bare-repository", "--absolute-git-dir"):
-            with self.subTest(unanswered), mock.patch.object(self.cr, "_run", lambda argv, *more: None if unanswered in argv else real(argv, *more)):
-                self.assertEqual(self.cr.lost_main_checkouts([store]), [store])
-        with mock.patch.object(self.cr, "_run", lambda argv, *more: None if "-C" in argv else real(argv, *more)):   # `.git` 이 든 폴더는 그 자체가 checkout 이고, 거기의 비밀은 막았다
-            self.assertEqual(self.cr.lost_main_checkouts([self.repo]), [])
+        def git(*words):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *map(str, words)], check=True)
+
+        def lost(roots, *silent):
+            """`silent` 의 낱말이 모두 든 물음에는 git 이 답하지 않는다."""
+            with mock.patch.object(self.cr, "_run", lambda argv, *more: None if silent and all(str(w) in argv for w in silent) else real(argv, *more)):
+                return self.cr.lost_main_checkouts(roots)
+        real, main, store, held = self.cr._run, self.top / "main", self.top / "store.git", self.top / "held"
+        held.mkdir()
+        git("init", "-q", "--separate-git-dir", store, main)
+        git("init", "-q", "--separate-git-dir", held / ".git", self.top / "far")
+        self.put(self.top / "far/a.txt")
+        git("-C", self.top / "far", "add", "a.txt")
+        for silent in ((), ("--show-toplevel",), ("--is-bare-repository",), ("--absolute-git-dir",)):
+            with self.subTest(silent):
+                self.assertEqual(lost([store], *silent), [store])
+        for silent in ((), ("--show-toplevel",), ("ls-files",)):   # 이름이 .git 인 기록 폴더의 위다
+            with self.subTest("held", silent=silent):
+                self.assertEqual(lost([held], *silent), [held])
+        held.chmod(0o300)
+        self.addCleanup(held.chmod, 0o755)
+        self.assertEqual(lost([held]), [])   # 읽지 못하는 폴더에서 죽지 않는다
+        held.chmod(0o755)
+        git("--git-dir", held / ".git", "config", "core.worktree", held)   # 정말 거기인 레포는 알림이 시킨 대로 적으면 조용하다
+        self.assertEqual(lost([held]), [])
+        self.assertEqual(lost([main, store], store, "--absolute-git-dir"), [])   # 본 checkout 이 이미 막을 폴더에 있다
+        # git 이 답한 본 checkout 이 막을 폴더에 없다. 폴더를 찾을 때는 답하지 않았던 것이다
+        git("--git-dir", store, "config", "core.worktree", main)
+        self.assertEqual((lost([store]), lost([store, main])), ([store], []))
+        # 작업 폴더에 `.git` 이 없는 배치다. 그 폴더도 막았다
+        (main / ".git").unlink()
+        self.assertEqual(lost([main, store]), [])
 
     def test_every_session_folder_is_looked_at(self):
         secrets = [self.put(self.top / name) for name in (".env", "일/.env", "home/.env")]

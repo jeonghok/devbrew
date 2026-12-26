@@ -272,27 +272,35 @@ def project_roots(project: Path, env: dict = None) -> list:
 
 
 def lost_main_checkouts(roots: list) -> list:
-    """본 checkout 을 찾지 못한 기록 폴더들. 기록을 다른 곳에 둔 레포(`--separate-git-dir` · `.git` 이 링크)의 연결된 worktree 에서는 git 도 모른다.
-    git 이 묻는 데 답하지 않아도 찾지 못한 것이다."""
-    env = _without_git_variables()
+    """`roots` 가운데, 본 checkout 도 막을 폴더에 들었는지 확인하지 못한 레포의 기록이 있는 폴더들. 기록을 다른 곳에 둔 레포(`--separate-git-dir` ·
+    `.git` 이 링크)의 연결된 worktree 에서는 git 도 모른다. git 이 답하지 않아도 확인하지 못한 것이다."""
+    env, blocked = _without_git_variables(), {os.path.realpath(place) for place in roots}
 
     def ask(place, *question):
+        """첫 줄. 빈 답은 빈 글이고, 답하지 않았으면 None 이다."""
         done = _run([*IN_STORE, "-C", str(place), *question], str(place), env)
-        return os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else ""
+        return os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else None
 
-    def checkout(place) -> bool:
-        """git 이 답한 자리가 진짜인가. git 은 없는 폴더도 답하고, 기록 폴더의 이름이 `.git` 이면 그 위 폴더를 답한다."""
+    def sure(place) -> bool:
         top = ask(place, "rev-parse", "--show-toplevel")
-        if not top:
-            return os.path.lexists(os.path.join(str(place), ".git"))
+        if not top or os.path.realpath(top) not in blocked:   # git 은 설정에 적힌 자리를, 그 폴더가 없어져도 답한다
+            return False
         try:
-            return os.listdir(top) != [".git"] or not ask(top, "ls-files")
-        except OSError as exc:
-            return not isinstance(exc, (FileNotFoundError, NotADirectoryError))
-    stores = {place: os.path.realpath(ask(place, "rev-parse", "--absolute-git-dir") or str(place)) for place in roots}
-    known = {place: checkout(place) for place in roots}
-    found = {stores[place] for place in roots if known[place]}
-    return [place for place in roots if not known[place] and stores[place] not in found and ask(place, "rev-parse", "--is-bare-repository") != "true"]
+            names = os.listdir(top)
+        except OSError:   # 우리가 읽지 못하면 codex 도 읽지 못한다
+            return True
+        # 기록 폴더의 이름이 `.git` 이면 git 은 그 위 폴더를 답한다. 기록에는 파일이 있는데 거기에는 없다
+        return names != [".git"] or not os.path.isdir(os.path.join(top, ".git")) or ask(top, "ls-files") == "" \
+            or bool(ask(top, "config", "core.worktree"))
+
+    def store(place) -> str:
+        return next((p for p in (str(place), os.path.join(str(place), ".git")) if os.path.isdir(os.path.join(p, "objects"))), "")
+
+    def record(place) -> str:
+        return os.path.realpath(ask(place, "rev-parse", "--absolute-git-dir") or store(place))
+    unsure = [place for place in roots if not sure(place)]
+    found = {record(place) for place in roots if place not in unsure}
+    return [place for place in unsure if store(place) and record(place) not in found and ask(place, "rev-parse", "--is-bare-repository") != "true"]
 
 
 def session_roots(folder: Path, home: Path) -> tuple:
@@ -924,7 +932,7 @@ def _last_try(run: Run) -> int:
 
 
 def _mark_try(run: Run) -> None:
-    """닫아 본 것을 뒤로 보낸다 — 닫히지 않는 하나가 늘 앞에서 나머지를 막지 않게. 시각을 그대로 다시 적으면 ctime 만 바뀐다."""
+    """이제 닫아 볼 것을 뒤로 보낸다 — 닫히지 않는 하나가 늘 앞에서 나머지를 막지 않게. 시각을 그대로 다시 적으면 ctime 만 바뀐다."""
     try:
         info = os.lstat(_state_path(run))
         os.utime(_state_path(run), ns=(info.st_atime_ns, info.st_mtime_ns), follow_symlinks=False)
@@ -948,11 +956,11 @@ def _close_leftovers(run_dir: Path) -> bool:
                 say("다른 세션이 남긴 실행을 읽지 못했다 — %s" % exc)
     old.sort(key=_last_try)
     for i, run in enumerate(old):
+        _mark_try(run)
         try:
             close_run(run, True)
         except (Stop, OSError) as exc:
             say("다른 세션이 남긴 실행을 치우지 못했다 — %r: %s" % (str(_state_path(run)), exc))
-            _mark_try(run)
             if _reason(exc) not in ("window_alive", "hc_missing"):   # 바로 실패한 것이다 — 늘 못 치우는 하나가 뒤의 것까지 남기지 않게 한다
                 continue
             if old[i + 1:]:   # 끝나지 않는 창은 하나에 10초쯤 든다. 부른 쪽의 시간을 다 쓰지 않게 멈춘다
@@ -1059,7 +1067,7 @@ def _launch(args, run_dir: Path) -> Run:
         roots, shallow = list(dict.fromkeys(roots + more)), shallow + narrow
     shallow = [place for place in dict.fromkeys(shallow) if place not in roots]
     for store in lost_main_checkouts(roots):
-        say("기록이 %r 에 있는 레포의 본 checkout 이 어디인지 git 이 모른다. 남아 있으면 거기의 .env 는 막지 못했고 codex 가 읽을 수 있다. "
+        say("기록이 %r 에 있는 레포의 본 checkout 을 확인하지 못했다. 다른 폴더에 있으면 거기의 .env 는 막지 못했고 codex 가 읽을 수 있다. "
             "그 레포의 git 설정 core.worktree 에 자리를 적으면 막는다" % str(store))
     run_id = secrets.token_hex(4)
     run = Run(run_id=run_id, window="codex-review-" + run_id, permission=permission_name(),

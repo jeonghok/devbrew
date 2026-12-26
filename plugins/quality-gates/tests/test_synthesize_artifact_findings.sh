@@ -236,6 +236,11 @@ for value in "" null 0 true '"false"' false; do
   want=1; [ "$value" = false ] && want=0
   grep -q "^sources_failed: $want$" "$tmp/mark_merged.yaml" || bad="$bad [$value]"
 done
+for doc in 'meta: {raw: x}' 'meta:' 'meta: failed' 'codex_failed: true'; do
+  printf '%s\nfindings: []\n' "$doc" > "$tmp/codex_mark.yaml"
+  python3 "$S" --phase key --findings "$tmp/critic.yaml" --findings "$tmp/codex_mark.yaml" > "$tmp/mark_merged.yaml"
+  grep -q '^sources_failed: 1$' "$tmp/mark_merged.yaml" || bad="$bad [$doc]"
+done
 [ -z "$bad" ] && ok "codex 목록은 codex_failed 가 false 일 때만 센다" || no "codex_failed 를 잘못 읽은 값:$bad"
 
 # --- F-B: an off-vocabulary severity fails CLOSED to CRITICAL (blocks convergence) ---
