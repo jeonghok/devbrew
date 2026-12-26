@@ -18,6 +18,7 @@ from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import repo_defaults  # noqa: E402
+import section6  # noqa: E402
 import team_layout  # noqa: E402
 
 TASK_HEAD = "### Task"
@@ -30,11 +31,26 @@ _BULLETS = ("- ", "* ")
 _RULING_RE = re.compile(r"Ruling(?: (?=[\w-]*\d)[\w-]+(?: \([^()]*\))?)?:")
 
 
-def _fenced(lines):
-    """(줄, 펜스 안 · 펜스 줄 자신이면 True) 짝들."""
+def _closed_block_lines(lines) -> set:
+    """닫힌 코드 블록에 든 줄(여는 줄 · 닫는 줄 포함)의 번호, 0부터."""
+    text = "\n".join(lines) + "\n"
+    out = set()
+    for start, end in section6.fence_spans_in(text):
+        if end < len(text):   # 닫히지 않은 블록의 구간은 글 끝까지다
+            first = text.count("\n", 0, start)
+            out.update(range(first, first + text.count("\n", start, end) + 1))
+    return out
+
+
+def fenced_lines(lines):
+    """(줄, 펜스 안 · 펜스 줄 자신이면 True) 짝들. 닫힌 블록은 section6 이 읽고, 나머지 줄(닫히지 않은 블록 · 네 칸 넘게 들여 쓴
+    펜스)은 ``` 로 시작하는 줄마다 열고 닫는다."""
+    closed = _closed_block_lines(lines)
     inside = False
-    for line in lines:
-        if line.lstrip().startswith("```"):
+    for i, line in enumerate(lines):
+        if i in closed:
+            yield line, True
+        elif line.lstrip().startswith("```"):
             inside = not inside
             yield line, True
         else:
@@ -43,11 +59,9 @@ def _fenced(lines):
 
 def task_text(plan_text: str) -> str:
     """task 절들(머리 줄 포함)을 이어 붙인 글. 펜스 안 줄은 절 경계가 아니지만 본문에는 든다."""
-    out, on, in_fence = [], False, False
-    for line in plan_text.splitlines():
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-        elif not in_fence and (line.startswith("## ") or line.startswith("### ")):
+    out, on = [], False
+    for line, fenced in fenced_lines(plan_text.splitlines()):
+        if not fenced and (line.startswith("## ") or line.startswith("### ")):
             on = line.startswith(TASK_HEAD)
         if on:
             out.append(line)
@@ -56,7 +70,7 @@ def task_text(plan_text: str) -> str:
 
 def task_total(plan_text: str) -> int:
     """펜스 밖에서 task 절 머리로 시작하는 줄의 수."""
-    return sum(1 for line, fenced in _fenced(plan_text.splitlines()) if not fenced and line.startswith(TASK_HEAD))
+    return sum(1 for line, fenced in fenced_lines(plan_text.splitlines()) if not fenced and line.startswith(TASK_HEAD))
 
 
 _HEAD_NUMBER_RE = re.compile(r"\s*([0-9]+)\s*(?:[:.—-]\s*)?(.*)")
@@ -65,7 +79,7 @@ _HEAD_NUMBER_RE = re.compile(r"\s*([0-9]+)\s*(?:[:.—-]\s*)?(.*)")
 def task_heads(plan_text: str) -> list:
     """`task_total` 이 세는 줄마다 (번호 int 또는 None, 제목). `### Task 3: 가 나` 는 (3, "가 나"), 번호가 없으면 (None, 나머지)."""
     out = []
-    for line, fenced in _fenced(plan_text.splitlines()):
+    for line, fenced in fenced_lines(plan_text.splitlines()):
         if fenced or not line.startswith(TASK_HEAD):
             continue
         rest = line[len(TASK_HEAD):].rstrip()

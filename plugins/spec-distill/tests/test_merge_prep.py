@@ -431,6 +431,12 @@ class TemplateMatchesConstants(unittest.TestCase):
         self.assertEqual(sorted(tpl.sections), ["가", "나"])
         self.assertEqual(tpl.sections["가"], "## 안")
 
+    def test_headings_inside_a_four_backtick_block_are_not_sections(self):   # 닫히지 않은 물결표 줄은 뒤를 가리지 않는다
+        block = "````md\n```bash\necho hi\n```\n## 안\n- 예시\n````\n"
+        tpl = M.parse_template("# t\n\n## 가\n\n%s\n## 나\n\n~~~\n\n## 다\n" % block)
+        self.assertEqual(sorted(tpl.sections), ["가", "나", "다"])
+        self.assertEqual(tpl.sections["가"], block.strip())
+
 
 class Paths(FillRepo):
     def test_read_paths_do_not_create_and_refuse_links(self):
@@ -1038,6 +1044,27 @@ class CheckTests(CheckRepo):
         self.assertEqual(rc, 0, out + err)
         self.assertNotIn("펜스가 닫히지 않았다", out)
 
+    def test_four_backtick_quote_in_review_section(self):   # 네 백틱 블록 안의 세 백틱 줄 하나는 블록을 닫지 않는다
+        valid = "- 리뷰어 원문: %s\n" % self.review
+        quote = "````md\n```text\n### 이 PR 이 고침\n- %s: 예시\n````\n" % M.REVIEWER_DOWN
+        self.write_all(review=valid + quote)
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.write_all(review=valid + quote + "- %s: 사용 한도\n" % M.REVIEWER_DOWN)   # 짝 — 블록 뒤의 보고는 소절 앞의 것으로 읽는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any("사용 한도" in ln and "첫 소절 앞" in ln for ln in out.splitlines()), out)
+
+    def test_four_backtick_quote_of_a_section_head(self):   # 블록 안의 `## 막힘` 은 절이 아니고, 블록 뒤의 절은 절이다
+        text = self.result.read_text(encoding="utf-8")
+        quote = "````md\n```bash\necho hi\n```\n## 막힘\n- 예시\n````\n"
+        self.result.write_text(text.replace("## 막힘\n", quote + "## 막힘\n", 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.result.write_text(text.replace("## 막힘\n", "~~~\n## 막힘\n", 1), encoding="utf-8")   # 닫히지 않은 물결표 줄은 뒤를 가리지 않는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+
     def test_blocked_section_is_a_mismatch(self):
         text = self.result.read_text(encoding="utf-8")
         for body in ("- 막힌 곳: 테스트 명령을 모른다\n", "스위트가 멈췄다\n"):
@@ -1054,6 +1081,10 @@ class CheckTests(CheckRepo):
         text = self.result.read_text(encoding="utf-8")
         fenced = "## 리뷰 뒤 반영\n```text\n- 고친 것: 예시\n- 쓴 절: 예시\n```\n"
         self.result.write_text(text.replace("## 리뷰 뒤 반영\n", fenced, 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        nested = "## 리뷰 뒤 반영\n````md\n```text\n- 고친 것: 예시\n```\n- 쓴 절: 예시\n````\n"
+        self.result.write_text(text.replace("## 리뷰 뒤 반영\n", nested, 1), encoding="utf-8")
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
         # 짝 — 펜스 밖이면 겹친 키로 잡힌다

@@ -500,6 +500,15 @@ class Epics(StateRepoCopy):
         e, problems = self.epic_problems(atlas)
         self.assertEqual((e["receives"], e["gives"], problems), ([], [], []))
 
+    def test_interface_lines_inside_a_four_backtick_block_are_examples(self):
+        block = "````md\n```bash\n- 받는 것: 예시\n```\n- 넘기는 것: 예시\n## 다른 절\n```text\n- 받는 것: 예시\n````\n"
+        self.commit_at(T_PLAN, {BUNDLE: "# B1\n\n## 7. 인터페이스\n\n%s- 받는 것: 설정\n- 넘기는 것:\n  - 현황 자료\n    ```text\n    예\n"
+                                        "    ```\n  - 로그\n" % block})
+        atlas = self.atlas()
+        atlas["default_commit"] = self.g("rev-parse", "HEAD")
+        e, problems = self.epic_problems(atlas)
+        self.assertEqual((e["receives"], e["gives"], problems), (["설정"], ["현황 자료", "로그"], []))
+
     # ── 사용자 답 3 — 로드맵 형식 ──
 
     def test_layout_is_copied_from_the_report(self):

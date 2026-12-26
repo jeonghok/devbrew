@@ -48,6 +48,26 @@ class Plan(unittest.TestCase):
         self.assertEqual(WS.task_heads(odd), [(3, "가 나"), (None, "번호 없음"), (12, "줄표")])
         self.assertEqual(len(WS.task_heads(odd)), WS.task_total(odd))
 
+    # 네 백틱 블록 안에 세 백틱 블록 하나와 짝 없는 세 백틱 줄 하나
+    NESTED = ("### Task 1: 앞 (AC1)\n\n````md\n```bash\n### Task 7: 예시\n```\n### Task 8: 예시\n## 예시 절\n```text\n### Task 9: 예시\n````\n\n"
+              "AC2\n\n### Task 2: 뒤 (AC3)\n\n## 다른 절\n\nAC4\n")
+
+    def test_task_heads_skip_a_four_backtick_block(self):   # AC12
+        for plan in (self.NESTED, self.NESTED.replace("\n", "\r\n"), self.NESTED.replace("````md", "~~~~md").replace("````", "~~~~")):
+            self.assertEqual(WS.task_heads(plan), [(1, "앞 (AC1)"), (2, "뒤 (AC3)")])
+            self.assertEqual(WS.task_total(plan), 2)
+
+    def test_task_text_reads_past_a_four_backtick_block(self):   # AC12 — 블록 안 머리는 절을 끊지 않고 블록 뒤 머리는 끊는다
+        text = WS.task_text(self.NESTED)
+        for inside in ("### Task 8: 예시", "## 예시 절", "AC2", "AC3"):
+            self.assertIn(inside, text)
+        self.assertNotIn("AC4", text)
+
+    def test_unclosed_blocks_read_as_before(self):   # 닫히지 않은 물결표 줄은 뒤를 가리지 않고, 닫히지 않은 백틱 블록은 끝까지 가린다
+        self.assertEqual(WS.task_total("### Task 1: 가\n~~~\n### Task 2: 나\n"), 2)
+        self.assertEqual(WS.task_total("### Task 1: 가\n```\n### Task 2: 나\n"), 1)
+        self.assertEqual(WS.task_total("### Task 1: 가\n````md\n```\n```\n### Task 2: 나\n"), 1)
+
 
 class Ledger(unittest.TestCase):
     def test_lines_in_ledger_order(self):

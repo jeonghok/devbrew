@@ -40,6 +40,7 @@ import nofollow_write  # noqa: E402
 import team_layout  # noqa: E402
 import job_results  # noqa: E402
 import repo_defaults  # noqa: E402
+import section6  # noqa: E402
 import roadmap_status  # noqa: E402 — 읽기 전용 Git
 import team_status  # noqa: E402
 from roadmap_model import DEFAULT_REF  # noqa: E402
@@ -93,13 +94,29 @@ class Template(NamedTuple):
 
 # ── 틀 읽기 ──
 
+def _closed_block_lines(lines: List[str]) -> set:
+    """닫힌 코드 블록에 든 줄(여는 줄 · 닫는 줄 포함)의 번호, 0부터. 나머지 줄(닫히지 않은 블록 · 네 칸 넘게 들여 쓴 펜스)은
+    부르는 쪽이 ``` 줄로 가른다."""
+    text = "\n".join(lines) + "\n"
+    out = set()
+    for start, end in section6.fence_spans_in(text):
+        if end < len(text):   # 닫히지 않은 블록의 구간은 글 끝까지다
+            first = text.count("\n", 0, start)
+            out.update(range(first, first + text.count("\n", start, end) + 1))
+    return out
+
+
 def _split_sections(text: str) -> Dict[str, List[str]]:
-    """`## ` 머리로 가른 절의 줄들. ``` 펜스 안의 `## ` 줄은 머리가 아니다."""
+    """`## ` 머리로 가른 절의 줄들. 코드 블록 안의 `## ` 줄은 머리가 아니다."""
     out: Dict[str, List[str]] = {}
     cur: Optional[List[str]] = None
     in_fence = False
-    for line in text.split("\n"):
-        if in_fence:
+    lines = text.split("\n")
+    closed = _closed_block_lines(lines)
+    for i, line in enumerate(lines):
+        if i in closed:
+            pass
+        elif in_fence:
             in_fence = line.strip() != "```"
         elif line.startswith("```"):
             in_fence = True
@@ -374,12 +391,16 @@ _KEY_RE = re.compile(r"- ([^:]+):(.*)")
 
 
 def parse_result(text: str):
-    """(절 이름 → 줄들, 어긋남 줄 목록). 절은 `## ` 머리로 가르고 ``` 펜스 안은 머리가 아니다 — 없거나 겹친 절은 어긋남이다."""
+    """(절 이름 → 줄들, 어긋남 줄 목록). 절은 `## ` 머리로 가르고 코드 블록 안은 머리가 아니다 — 없거나 겹친 절은 어긋남이다."""
     found: Dict[str, List[List[str]]] = {}
     cur: Optional[List[str]] = None
     in_fence = False
-    for line in text.split("\n"):
-        if in_fence:
+    lines = text.split("\n")
+    closed = _closed_block_lines(lines)
+    for i, line in enumerate(lines):
+        if i in closed:
+            pass
+        elif in_fence:
             in_fence = line.strip() != "```"
         elif line.startswith("```"):
             in_fence = True
@@ -400,10 +421,13 @@ def parse_result(text: str):
 
 
 def unfenced(lines: List[str]) -> List[str]:
-    """``` 펜스 밖의 줄 — 펜스 안의 `- 키:` 예시는 키가 아니다."""
+    """코드 블록 밖의 줄 — 블록 안의 `- 키:` 예시는 키가 아니다."""
     out: List[str] = []
     in_fence = False
-    for ln in lines:
+    closed = _closed_block_lines(lines)
+    for i, ln in enumerate(lines):
+        if i in closed:
+            continue
         if ln.strip().startswith("```"):
             in_fence = not in_fence
         elif not in_fence:
@@ -548,12 +572,15 @@ _REVIEW_NUM_RE = re.compile(r"-review-([0-9]+)\.md")
 
 
 def _review_places(lines: List[str]):
-    """(자리, 줄) 목록과 펜스가 닫히지 않았는지. ``` 펜스 안 줄은 빼고, 자리는 「첫 소절 앞」 이나 그 줄이 든 `### ` 소절 머리다
+    """(자리, 줄) 목록과 펜스가 닫히지 않았는지. 코드 블록 안 줄은 빼고, 자리는 「첫 소절 앞」 이나 그 줄이 든 `### ` 소절 머리다
     (펜스 안의 `### ` 줄은 소절 머리가 아니다). 펜스가 열린 채 절이 끝나면 둘째 값이 참이다 — 뒤 줄을 건너뛴 허가가 아니다."""
     out: List[Tuple[str, str]] = []
     place = "첫 소절 앞"
     in_fence = False
-    for ln in lines:
+    closed = _closed_block_lines(lines)
+    for i, ln in enumerate(lines):
+        if i in closed:
+            continue
         if ln.strip().startswith("```"):
             in_fence = not in_fence
         elif not in_fence:
