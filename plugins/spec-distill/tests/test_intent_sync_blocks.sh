@@ -188,4 +188,24 @@ else
   no "git 아님(전제): 임시 폴더가 git 안에 있다 — 아래 단언을 건너뛴다"
 fi
 
+# git 이 다른 이유로 거부한 폴더(모르는 저장소 판 · 연결이 깨진 워크트리) — 저장소가 아니라고 하지 않고 git 의 말을 싣는다
+git init -q "$T/rej" && git -C "$T/rej" config core.repositoryformatversion 99
+git -C "$repo" worktree add -q --detach "$T/bwt"
+[ -f "$T/bwt/.git" ] && ok "git 거부(전제): 끊을 워크트리가 만들어졌다" || no "git 거부(전제): git worktree add 가 워크트리를 만들지 못했다"
+rm -rf "$repo/.git/worktrees/bwt"
+for d in "$T/rej" "$T/bwt"; do
+  why="$(cd "$d" && LC_ALL=C git rev-parse --show-toplevel 2>&1)" && why=""
+  case "$why" in
+    *"not a git repository (or any "*) no "git 거부(전제 ${d##*/}): git 이 저장소가 아니라고 답한다 — 거부를 내는 준비물이 아니다: ${why}" ;;
+    *fatal:*) ok "git 거부(전제 ${d##*/}): git 이 다른 이유로 거부한다" ;;
+    *) no "git 거부(전제 ${d##*/}): git 이 거부하지 않는다: ${why}" ;;
+  esac
+  rc=0; o="$(cd "$d" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "RECORD='${d}/r.md'
+$(fence "$S" record-commit)" 2>&1)" || rc=$?
+  assert_eq "$rc" "1" "git 거부(${d##*/}): 커밋 블록이 rc 1 로 멈춘다"
+  assert_contains "$o" "미커밋 — 작업 트리를 확인하지 못했다 — " "git 거부(${d##*/}): 확인하지 못했다고 한다"
+  assert_contains "$o" "fatal:" "git 거부(${d##*/}): git 의 말을 싣는다"
+  assert_not_contains "$o" "git 저장소가 아니다" "git 거부(${d##*/}): 저장소가 아니라고 하지 않는다"
+done
+
 finish

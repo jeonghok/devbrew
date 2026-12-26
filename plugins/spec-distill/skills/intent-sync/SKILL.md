@@ -111,8 +111,12 @@ tracking branch(`@{u}`)를 재면 **자기 remote 를 추적하는 브랜치가 
 그러면 경고가 0 건으로 뜨고 워크트리가 조용히 커밋을 빠뜨린다. 그래서 base 를 도출해서 잰다:
 
 ```bash
-base="$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)"
-case "$base" in refs/remotes/origin/?*) ;; *) base="" ;; esac
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
+def=""
+[ -z "$top" ] || def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --root "$top")" || def=""
+base=""
+[ -z "$def" ] || base="refs/remotes/origin/${def}"
 if [ -n "$base" ]; then
   local_only_n="$(git rev-list --count "$base"..HEAD 2>/dev/null)"
 else
@@ -321,7 +325,14 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || { echo "[spec-distill] 미커밋 — git 저장소가 아니다" >&2; exit 1; }
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || why=""
+  case "$why" in
+    *"not a git repository (or any "*) echo "[spec-distill] 미커밋 — git 저장소가 아니다" >&2 ;;
+    *) echo "[spec-distill] 미커밋 — 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" >&2 ;;
+  esac
+  exit 1
+fi
 python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RECORD" || { echo "[spec-distill] 미커밋 — 위 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" && [ -n "$def" ] || { echo "[spec-distill] 미커밋 — 기본 브랜치를 판정하지 못했다(위 사유)" >&2; exit 1; }
 cur="$(git branch --show-current 2>/dev/null)" || cur=""

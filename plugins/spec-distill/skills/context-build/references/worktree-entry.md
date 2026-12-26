@@ -18,14 +18,21 @@
 `SEED_ABS` 자리표를 seed 절대경로(진입 단계 2 에서 Read 한 경로)로 바꿔 돌린다. seed 로 시작하지 않았으면 빈 값으로 둔다. 마지막 줄이 판결이다.
 
 - `worktree-ask: ASK` — 아래 질문을 띄운다.
-- `worktree-ask: SKIP <사유>` — 묻지 않고 진행한다. 사유가 「기본 브랜치를 판정하지 못했다」 일 때만 그 줄(과 위 사유 줄)을 보인다. 끝의 커밋 펜스가 같은 판정으로 다시 거절하므로 main 커밋은 생기지 않는다.
+- `worktree-ask: SKIP <사유>` — 묻지 않고 진행한다. 사유가 「기본 브랜치를 판정하지 못했다」 나 「작업 트리를 확인하지 못했다」 일 때만 그 줄(과 위 사유 줄)을 보인다. 끝의 커밋 펜스가 같은 판정으로 다시 거절하므로 main 커밋은 생기지 않는다.
 
 <!-- context-worktree-check:begin -->
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 SEED_ABS='<seed 절대경로 — seed 로 시작하지 않았으면 빈 값>'
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || { echo "worktree-ask: SKIP git 저장소가 아니다"; exit 0; }
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || why=""
+  case "$why" in
+    *"not a git repository (or any "*) echo "worktree-ask: SKIP git 저장소가 아니다" ;;
+    *) echo "worktree-ask: SKIP 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
+  esac
+  exit 0
+fi
 d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "worktree-ask: SKIP 기본 브랜치를 판정하지 못했다(위 사유)"; exit 0; }
@@ -64,8 +71,12 @@ echo "$BP"
 새 워크트리의 기본 base(`worktree.baseRef=fresh` — origin 의 기본 브랜치)에 없는 로컬 커밋 수 — 못 재면 0 이 아니라 「확인 못함」 이다:
 
 ```bash
-base="$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null)"
-case "$base" in refs/remotes/origin/?*) ;; *) base="" ;; esac
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
+def=""
+[ -z "$top" ] || def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --root "$top")" || def=""
+base=""
+[ -z "$def" ] || base="refs/remotes/origin/${def}"
 local_only_n=""
 [ -z "$base" ] || local_only_n="$(git rev-list --count "$base"..HEAD 2>/dev/null)"
 case "$local_only_n" in

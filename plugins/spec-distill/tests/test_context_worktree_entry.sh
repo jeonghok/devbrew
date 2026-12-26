@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 컨텍스트 쌓기 진입의 워크트리 질문(이슈 #401, 2026-12-15 설계 AC1–AC4).
 # 판정 펜스(context-worktree-check)를 임시 레포에서 돌려 판결 줄을 보고, 들어가는 줄 · 절차 글을 잠근다.
+# 의도 맞추기 글도 함께 본다 — 두 skill 의 브랜치 접두 펜스(P) · 로컬 커밋 수 펜스를 돌리고, 워크트리 만들기가 실패하면
+# 멈추는 문장과 `git branch -m` 의 따옴표를 문다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_context_worktree_entry.sh
 set -u
 ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -48,6 +50,28 @@ mkseed() {
 # C1 — git 저장소가 아니다
 mkdir -p "$T/plain"
 assert_eq "$(run_fence "$T/plain" "")" "worktree-ask: SKIP git 저장소가 아니다" "C1: git 저장소 밖이면 묻지 않는다"
+# C1b — git 이 다른 이유로 거부한 폴더(모르는 저장소 판 · 연결이 깨진 워크트리)는 저장소가 아니라고 하지 않고 git 의 말을 싣는다
+git init -q "$T/rej" && git -C "$T/rej" config core.repositoryformatversion 99
+mkrepo "$T/bwm"; git -C "$T/bwm" worktree add -q --detach "$T/bwt"
+[ -f "$T/bwt/.git" ] && ok "C1b(전제): 끊을 워크트리가 만들어졌다" || no "C1b(전제): git worktree add 가 워크트리를 만들지 못했다"
+rm -rf "$T/bwm/.git/worktrees/bwt"
+for d in "$T/rej" "$T/bwt"; do
+  why="$(cd "$d" && LC_ALL=C git rev-parse --show-toplevel 2>&1)" && why=""
+  case "$why" in
+    *"not a git repository (or any "*) no "C1b(전제 ${d##*/}): git 이 저장소가 아니라고 답한다 — 거부를 내는 준비물이 아니다: ${why}" ;;
+    *fatal:*) ok "C1b(전제 ${d##*/}): git 이 다른 이유로 거부한다" ;;
+    *) no "C1b(전제 ${d##*/}): git 이 거부하지 않는다: ${why}" ;;
+  esac
+  d_rc=0; d_out="$(cd "$d" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${FENCE//<seed 절대경로 — seed 로 시작하지 않았으면 빈 값>/}" 2>/dev/null)" || d_rc=$?
+  d_line="$(printf '%s\n' "$d_out" | tail -n 1)"
+  case "$d_line" in
+    "worktree-ask: SKIP 작업 트리를 확인하지 못했다 — "*) ok "C1b(${d##*/}): 확인하지 못했다고 하고 묻지 않는다" ;;
+    *) no "C1b(${d##*/}): 판결이 다르다: ${d_line}" ;;
+  esac
+  assert_contains "$d_line" "fatal:" "C1b(${d##*/}): git 의 말을 싣는다"
+  assert_not_contains "$d_line" "git 저장소가 아니다" "C1b(${d##*/}): 저장소가 아니라고 하지 않는다"
+  assert_eq "$d_rc" "0" "C1b(${d##*/}): rc 0"
+done
 # C2 — 기본 브랜치 위
 mkrepo "$T/r2"
 assert_eq "$(run_fence "$T/r2" "")" "worktree-ask: ASK" "C2: 기본 브랜치(main) 위면 묻는다"
@@ -129,11 +153,42 @@ for who in context-build intent-sync; do
     fi
   done
   # 양성 짝 — 같은 접두라도 합친 이름이 맞으면 낸다 · 자리표를 채우지 않으면 검사하지 않은 채 넘어가지 않는다
+  # 앞 루프의 마지막 설정에 기대지 않고 여기서 다시 쓴다. 판정은 기본 브랜치의 설정을 읽으므로 커밋 · push 까지 한다.
+  printf -- '---\nbranch_prefix: "demo."\n---\n' > "$T/rp/.devbrew.md"
+  git -C "$T/rp" add .devbrew.md; git -C "$T/rp" commit -q --allow-empty -m cfg; git -C "$T/rp" push -q origin main
   p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${pf//<kebab-topic>/t}" 2>/dev/null)" || p_rc=$?
   assert_eq "${p_rc}:${p_out}" "0:demo." "P ${who}: 접두 «demo.» 도 주제와 합친 이름이 맞으면 낸다"
   p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$pf" 2>"$T/p.err")" || p_rc=$?
   assert_eq "${p_rc}:${p_out}" "1:" "P ${who}: 주제 자리표를 채우지 않으면 멈춘다"
   assert_contains "$(cat "$T/p.err")" "BR_TOPIC 이 비었거나 자리표 그대로다" "P ${who}: 자리표로 멈춘 사유를 보인다"
+done
+
+# 로컬 커밋 수 블록(두 skill) — 기본 브랜치 이름은 repo_defaults.py 가 정하고, 견주는 것은 원격 참조다
+# count_fence <파일> — rev-list 로 커밋을 세는 bash 펜스 본문
+count_fence() { awk '/^```bash$/{b="";f=1;next} /^```$/{if(f&&b~/rev-list --count/){printf "%s",b;exit} f=0} f{b=b $0 "\n"}' "$1"; }
+# run_count <dir> <펜스> — 펜스 stdout
+run_count() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$2" 2>/dev/null ); }
+git init -q -b main "$T/n0"; git -C "$T/n0" config user.email t@t.t; git -C "$T/n0" config user.name t; git -C "$T/n0" commit -q --allow-empty -m init
+for f in "$WE" "$SD/skills/intent-sync/SKILL.md"; do
+  case "$f" in "$WE") who=context-build ;; *) who=intent-sync ;; esac
+  cf="$(count_fence "$f")"
+  [ -n "$cf" ] && ok "수(양성 대조) ${who}: 로컬 커밋 수 펜스를 떴다" || no "수 ${who}: 로컬 커밋 수 펜스를 뜨지 못했다"
+  assert_contains "$(run_count "$T/n0" "$cf")" "확인 못함" "수 ${who}: origin 이 없으면 0 이 아니라 「확인 못함」"
+  # git 이 거부한 폴더 — stderr 까지 본다. 저장소가 아니라는 말이 새지 않는다
+  rej_out="$(cd "$T/rej" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$cf" 2>&1)"
+  assert_contains "$rej_out" "확인 못함" "수 ${who}: git 이 거부하면 「확인 못함」"
+  assert_not_contains "$rej_out" "git 레포가 아니다" "수 ${who}: git 이 거부한 폴더를 레포가 아니라고 하지 않는다"
+  mkrepo "$T/n-$who"
+  assert_eq "$(run_count "$T/n-$who" "$cf")" "origin/main 에 없는 커밋 0개" "수 ${who}: push 직후면 0개"
+  git -C "$T/n-$who" checkout -q -b fix/t
+  git -C "$T/n-$who" commit -q --allow-empty -m a; git -C "$T/n-$who" commit -q --allow-empty -m b
+  assert_eq "$(run_count "$T/n-$who" "$cf")" "origin/main 에 없는 커밋 2개 — 워크트리 기본 base 엔 안 들어온다" "수 ${who}: 빈 커밋 둘이면 2개"
+  # 로컬 main 이 원격보다 하나 앞선 채 그 위 — 짧은 이름(main)과 견주면 0개가 된다
+  mkrepo "$T/n1-$who"; git -C "$T/n1-$who" commit -q --allow-empty -m a
+  assert_eq "$(run_count "$T/n1-$who" "$cf")" "origin/main 에 없는 커밋 1개 — 워크트리 기본 base 엔 안 들어온다" "수 ${who}: 로컬 main 이 아니라 원격 origin/main 과 견준다"
+  # 기본 브랜치가 main 이 아닌 레포 — 이름을 박지 않고 도출한다
+  mkrepo "$T/nt-$who" trunk; git -C "$T/nt-$who" checkout -q -b main; git -C "$T/nt-$who" commit -q --allow-empty -m a
+  assert_eq "$(run_count "$T/nt-$who" "$cf")" "origin/trunk 에 없는 커밋 1개 — 워크트리 기본 base 엔 안 들어온다" "수 ${who}: 기본 브랜치가 trunk 면 origin/trunk 와 견준다"
 done
 
 # 「만들고 시작」 4 — seed 가져오기는 펜스가 아니라 지침이다(qg 5차 뒤 걷음): 늘 복사 · 붙여 넣은 seed 는 가져올 것이 없다
