@@ -139,13 +139,13 @@ tcheck() { (cd "$W" && python3 "$RW" check --layout team --out "${RD}t1" --brief
 - Produces: `team_layout.common_docs(roadmaps_dir: str) -> tuple` — 역할 문서 둘과 `HANDBOOK.md` 의 레포 상대 경로. `seed_common` 과 `team_check.check_tree` 의 공통 셋도 이것을 쓴다.
 - Produces: `roadmap_write.py common-docs --roadmap <로드맵 경로> --base <ref>` — 로드맵 머리말이 `layout: team` 이면 공통 셋 가운데 작업 트리에 있고 `<ref>` 에 없는 것을 레포 상대 경로로 한 줄씩 낸다. 옛 형식이면 아무 줄도 없다. 0 · 읽지 못하면(로드맵 · `<ref>` · git) 표준 오류에 까닭과 3.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다**
+- [x] **Step 1: 실패하는 테스트를 쓴다**
   - `test_team_write.sh`: 공통 셋이 기본 브랜치에 없으면 세 줄 · `worker/CLAUDE.md` 만 올린 뒤에는 나머지 두 줄이고 그 파일은 없다(Review Focus 1) · 옛 형식 로드맵이면 빈 출력과 0 · 없는 `--base` 면 3.
   - `test_finish_commit_roadmap.sh`: 새 형식 로드맵에서 커밋 펜스를 돌리면 `git show --name-only HEAD` 에 공통 셋이 있다 · 다시 돌리면 「이미 커밋돼 있다」 · 생성만 하고 끊긴 뒤 새 셸에서 돌려도 셋이 있다 · 옛 형식 로드맵 옆에 손으로 둔 `HANDBOOK.md` 는 커밋되지 않는다(짝).
   - `test_finish_pr_merge.sh`(bash · zsh 두 셸의 루프 안): 그 커밋의 PR 펜스가 `roadmap-pr-files: ONLY` · 생성기가 쓰지 않은 파일 하나를 더하면 `MIXED` 이고 그 파일 이름이 나온다 · 공통 셋이 이미 기본 브랜치에 있는데 이 PR 이 고쳤으면 `MIXED`.
-- [ ] **Step 2: 실패를 본다** — 세 파일을 하나씩 `bash plugins/spec-distill/tests/<파일>`. 기대: 명령 없음(2)과 커밋에 셋이 없음, `MIXED`.
-- [ ] **Step 3: `common_docs` 와 `common-docs` 를 만든다.** 기본 브랜치에 있는지는 `team_check._has_path` 처럼 그 ref 의 트리로 본다.
-- [ ] **Step 4: 두 펜스에 넣는다.** 경로 목록을 위치 인자에 담는다 — bash 와 zsh 가 낱말을 다르게 나누므로 따옴표 없는 변수로 넘기지 않는다. 아래 꼴은 두 셸에서 빈칸 든 경로와 빈 목록으로 돌려 봤다.
+- [x] **Step 2: 실패를 본다** — 세 파일을 하나씩 `bash plugins/spec-distill/tests/<파일>`. 기대: 명령 없음(2)과 커밋에 셋이 없음, `MIXED`.
+- [x] **Step 3: `common_docs` 와 `common-docs` 를 만든다.** 기본 브랜치에 있는지는 `team_check._has_path` 처럼 그 ref 의 트리로 본다.
+- [x] **Step 4: 두 펜스에 넣는다.** 경로 목록을 위치 인자에 담는다 — bash 와 zsh 가 낱말을 다르게 나누므로 따옴표 없는 변수로 넘기지 않는다. 아래 꼴은 두 셸에서 빈칸 든 경로와 빈 목록으로 돌려 봤다.
 
 ```bash
 set --
@@ -156,14 +156,14 @@ DEVBREW_COMMON_EOF
 
   - `roadmap-commit`: `common` 은 기본 브랜치 판정 뒤 `common-docs --roadmap "$r7" --base "refs/remotes/origin/${def}"` 의 출력이다. 3 이면 다른 멈춤과 같은 꼴로 「커밋하지 않았다」 를 낸다. `"$@"` 를 `path-inside` · `status` · `add` · `commit --only` 네 곳과 `FILES` 에 더한다.
   - `roadmap-pr`: 같은 목록을 `":(exclude,literal)${p}"` 로 담아 `extra=` 의 `diff` 끝에 더한다. 3 이면 `roadmap-pr-files: UNKNOWN` 갈래로 간다. 목록이 비지 않았으면 `ONLY` 의 사람 줄은 「이 PR 은 의도 폴더와 로드맵 폴더의 파일, 새로 까는 공통 문서만 담는다.」 이다. 비었으면 지금 줄 그대로다.
-- [ ] **Step 5: `SKILL.md` 의 글을 고친다**(새 형식에서만 더하는 일로 쓴다. 옛 형식의 걸음은 그대로 둔다).
+- [x] **Step 5: `SKILL.md` 의 글을 고친다**(새 형식에서만 더하는 일로 쓴다. 옛 형식의 걸음은 그대로 둔다).
   - 고르는 법: 사용자가 새 형식(`layout: team`)으로 해 달라고 말했을 때만 새 형식이다. 말하지 않았으면 옛 형식이고 묻지 않는다. 「다시 불렀을 때」 는 표에 「지시 원문 범위」 칸이 있으면 새 형식으로 잇는다.
   - 나누기 전: `roadmap_write.py original --brief … --out <로드맵 폴더>`. 이미 있으면 같은 명령이 쓰지 않고 0 을 낸다.
   - 표: 끝에 「지시 원문 범위」 칸을 더해 에픽마다 `intent/original.md` 의 줄 범위를 적는다. 결정 행은 「없음」. 「브랜치」 종류를 쓰지 않는다.
   - 표 세기: `check` 에 `--layout team --out <로드맵 폴더>`. 승인 화면에 그 출력의 에픽마다의 원문과 맡지 않은 줄을 표와 함께 보인다.
   - 생성: `create` 에 `--layout team`. 「spec 하나로」 를 골랐으면 `single_roadmap.py make` 에 `--layout team`.
-- [ ] **Step 6: 통과를 본다** — Step 2 의 셋, 그다음 `test_roadmap_draft_skill.sh` · `test_stage_prose_trim.sh` · `test_stage_read_budget.sh` · `python3 -m unittest plugins/spec-distill/tests/test_team_layout.py`. 줄 수 상한은 1587 이고 지금 두 파일은 566 줄이다.
-- [ ] **Step 7: 커밋** — `feat(spec-distill): 로드맵 잡기가 새 형식으로 만들고 공통 문서를 함께 올린다`
+- [x] **Step 6: 통과를 본다** — Step 2 의 셋, 그다음 `test_roadmap_draft_skill.sh` · `test_stage_prose_trim.sh` · `test_stage_read_budget.sh` · `python3 -m unittest plugins/spec-distill/tests/test_team_layout.py`. 줄 수 상한은 1587 이고 지금 두 파일은 566 줄이다.
+- [x] **Step 7: 커밋** — `feat(spec-distill): 로드맵 잡기가 새 형식으로 만들고 공통 문서를 함께 올린다`
 
 뒤집힐 것
 
