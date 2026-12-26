@@ -49,7 +49,7 @@ python3 "<SD>/scripts/single_roadmap.py" usable --spec '<설계문서 절대경�
 | `--name` | brief 나 설계문서의 제목에서 딴 짧은 에픽 이름 |
 | `--intent` · `--scope` | brief 의 Goal · Non-goal, 또는 설계문서의 제목과 목표에서 각각 한 줄로 쓴다. 범위는 `한다 … / 안 한다 …` 꼴이다(예: `한다 글자 수를 세는 명령 하나 / 안 한다 저장 꼴 바꾸기` — 「한다」 뒤에 쌍점이나 줄표를 넣지 않는다) |
 | `--paths` | brief 의 조사 근거나 설계문서가 고친다고 적은 경로(쉼표로 잇는다). 모르면 `없음` |
-| `--approval` | 사용자가 게이트에서 고른 선택지 글자. 기타 칸이면 적은 글이다. 이 글은 커밋되어 PR 로 올라가므로, 넣기 전에 token · key · credential 로 보이는 값을 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다. 여러 줄이면 줄바꿈을 빈칸으로 바꾼다. 아래의 「고른 글」 은 모두 이렇게 바꾼 글이다 |
+| `--approval` | 사용자가 게이트에서 고른 선택지 글자. 기타 칸이면 적은 글이다. 이 글은 커밋되어 PR 로 올라가므로, 넣기 전에 token · key · credential 로 보이는 값을 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다. 전체 경로는 레포 루트 기준이나 `~/` 로 시작하게 바꾼다. 여러 줄이면 줄바꿈을 빈칸으로 바꾼다. 그 밖의 글자는 그대로 둔다. 아래의 「고른 글」 은 모두 이렇게 바꾼 글이다 |
 | `--date` | 오늘 날짜(`YYYY-MM-DD`) |
 | `--flow` · `--output` | 끝 게이트의 둘째 질문에서 다른 다음 단계를 골랐을 때만 함께 더한다. 산출물은 그 단계가 남기는 파일의 레포 상대경로이고(계획부터 시작하면 계획 파일), 제안을 낼 때 함께 정한다. 댈 수 없는 제안을 골랐으면 `make` 를 부르지 않고 「되지 않을 때」 로 간다 |
 
@@ -112,7 +112,7 @@ python3 "<SD>/scripts/single_roadmap.py" --root '<로드맵 worktree>' short-bri
 ```
 
 - `--from` 은 늘 준다. 가리키는 파일이 로드맵 worktree 에 없으면 작업 브랜치의 커밋에서 읽는다.
-- `--origin` 은 이 대화에서 사용자가 이 일을 처음 청한 글을 그대로 옮긴 임시 파일이다. 스크립트는 받은 글자 그대로 싣는다. 그러니 파일에 쓰기 전에 token · key · credential 로 보이는 값을 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다. 그런 글이 이 대화에 없으면 지어내지 않고 `--origin` 을 뺀다.
+- `--origin` 은 이 대화에서 사용자가 이 일을 처음 청한 글을 그대로 옮긴 임시 파일이다. 스크립트는 받은 글자 그대로 싣는다. 그러니 파일에 쓰기 전에 token · key · credential 로 보이는 값을 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다. 전체 경로는 레포 루트 기준이나 `~/` 로 시작하게 바꾼다. 그런 글이 이 대화에 없으면 지어내지 않고 `--origin` 을 뺀다.
 - 첫 줄 `short-brief: CREATED <brief>` 나 `short-brief: EXISTING <brief>` 의 경로가 아래의 `<brief>` 다.
 - 새로 만든 짧은 brief 는 `check_brief.py gate` 를 지나지 못한다. 그 관문이나 `reviewing-brief` 로 보내지 않는다.
 
