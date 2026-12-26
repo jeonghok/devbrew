@@ -5,6 +5,7 @@
 #   부재    — 문구 목록(tools/plain-language/window_phrases.txt)의 문구마다 코퍼스의 어느 파일에도 없다.
 #   양의 짝 — 옛 문구가 있던 자리마다 새 문장이나 그 자리를 가리키는 낱말이 있다. 부재만 보면 그 절을 통째로 지워도 통과한다.
 #            낱말만 남긴 짝의 조건 · 규칙 절은 그 문장 전체를 무는 다른 테스트(plain_gate_templates · lowered_gate_wiring)가 문다.
+#            예외: 절차서 8단계의 「질문마다 결정 하나를 묻고 함께 알린다」 뒤에 이어지는 알릴 것의 목록은 어느 테스트도 보지 않는다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PHRASES="tools/plain-language/window_phrases.txt"
@@ -49,9 +50,9 @@ has() {   # has <파일> <글자>
   if [ ! -f "$ROOT/$1" ]; then no "양의 짝: $1 파일이 없다"; return; fi
   if grep -qF -- "$2" "$ROOT/$1"; then ok "양의 짝: $1 에 「${2}」"; else no "양의 짝: $1 에 「${2}」가 없다"; fi
 }
-BODY='질문 재료가 낸'
+BODY='결과 글 펜스가 낸 글을 읽고 쓴다'
 FIN=plugins/spec-distill/skills/context-build/references/finishing.md
-has shared/docreview/references/reviewing-document.md '질문마다 엔진의 질문 재료(`docreview_state.py ask-material`) 한 묶음을 쓴다.'  # Ruling: 옛 문장 그대로 — 「한 묶음을 쓴다」 를 다른 테스트가 물지 않는다
+has shared/docreview/references/reviewing-document.md '질문마다 결정 하나를 묻고 함께 알린다'
 has plugins/spec-distill/references/proceed-gate.md '질문 본문은 결정 하나를 묻고'
 has "$FIN" '덩어리 수 · 파일 영역 수 · 원문 갈래 수를 함께 알리고'
 has "$FIN" '`proceed-gate.md`)의 본문'

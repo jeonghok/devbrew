@@ -267,7 +267,7 @@ anti-corollary(subagent spray) instantiation은 규모를 두 번 알리는 **tr
 
 ## 파이프라인 흐름 (single-turn)
 
-파이프라인은 한 턴 안에서 끝까지 돈다(`quality-pipeline` SKILL 이 리뷰어를 차례로 부른다). 막는 지적이 남아도 묻지 않고 고칠 목록을 result.md 에 남긴다 — 사용자가 고친 뒤 `/quality-gates:quality-pipeline` 을 다시 부른다. 남은 질문은 낮춘 지적을 되올릴지와 e2e 를 걸을지 · 걷기 직후 게이트뿐이다 — 이 질문들은 진행만 정하고 리뷰어 수를 막지 않는다. 리뷰어 수는 위 「Fan-out」 대로 두 번 알린다.
+파이프라인은 한 턴 안에서 끝까지 돈다(`quality-pipeline` SKILL 이 리뷰어를 차례로 부른다). 막는 지적이 남아도 묻지 않고 고칠 목록을 result.md 에 남긴다 — 사용자가 고친 뒤 `/quality-gates:quality-pipeline` 을 다시 부른다. 이때 기본은 고친 부분만 `range <판정한 커밋>..<고친 끝 커밋>` 으로 보는 것이다. 지우기 · 덮어쓰기 · 권한 · 보안을 다루는 변경이거나 그 사이에 기본 브랜치를 합쳤으면 전체를 다시 본다. 막는 지적이 없으면 제안을 고치려고 다시 돌리지 않는다. 남은 질문은 낮춘 지적을 되올릴지와 e2e 를 걸을지 · 걷기 직후 게이트뿐이다 — 이 질문들은 진행만 정하고 리뷰어 수를 막지 않는다. 리뷰어 수는 위 「Fan-out」 대로 두 번 알린다.
 
 ```
 /quality-gates:quality-pipeline  (single assistant turn)
@@ -350,7 +350,7 @@ anti-corollary(subagent spray) instantiation은 규모를 두 번 알리는 **tr
 
 | 이럴 때 | 친다 | 나오는 것 |
 |---|---|---|
-| 지금 바꾼 것을 내보내기 전에 | `/quality-gates:quality-pipeline` | 브랜치에서 바뀐 것과 커밋 안 된 변경의 판정 하나와 고칠 목록(막는 지적 · 제안 · 차등 회귀). 코드는 고치지 않는다 — 고친 뒤 다시 부른다. 판정 전에 앱을 띄워 걸어 볼지 묻는다. 열린 PR 이 있으면 코멘트 하나를 단다 |
+| 지금 바꾼 것을 내보내기 전에 | `/quality-gates:quality-pipeline` | 브랜치에서 바뀐 것과 커밋 안 된 변경의 판정 하나와 고칠 목록(막는 지적 · 제안 · 차등 회귀). 코드는 고치지 않는다 — 고친 뒤 다시 부르고, 기본은 고친 부분만 `range` 로 본다. 판정 전에 앱을 띄워 걸어 볼지 묻는다. 열린 PR 이 있으면 코멘트 하나를 단다 |
 | 커밋된 것만 볼 때 | `/quality-gates:quality-pipeline branch` | 기본 브랜치 대비 이 브랜치에 커밋된 변경의 판정. 커밋 안 된 변경은 보지 않는다 |
 | 일부 경로만 볼 때 | `/quality-gates:quality-pipeline --paths <glob>...` | 바뀐 파일 중 그 glob 에 맞는 것만 리뷰한 판정 |
 | 지난 커밋들을 한꺼번에 볼 때 | `/quality-gates:quality-pipeline range <시작>[..<끝>]` | 시작 커밋부터 끝 커밋까지 변경의 판정. 끝을 생략하면 기본 브랜치 끝(`origin/HEAD`)이다. 앱을 걷지 않고 PR 코멘트도 달지 않는다 |

@@ -327,8 +327,8 @@ for v in b d; do
   done
   has "$GT" 'Law 1·2·3' "AC9: $N 「자르지 않는 것」절에 devbrew 자리의 가드가 있다"
   # ── AC10 : 0건 출구 ─────────────────────────────────────────────────────
-  has   "$ET" '이 문서는 이미 최소다' "AC10: $N 「0건 출구」절에 0건 출구 문구가 있다"
-  has   "$ET" '근거를 한두 줄 붙일 수 있다' "AC10: $N 「0건 출구」절이 근거를 허용한다"
+  has   "$ET" '없으면 없다고 적는다' "AC10: $N 「0건 출구」절이 0건이면 없다고 적게 한다"
+  has   "$ET" '근거를 붙일 수 있다' "AC10: $N 「0건 출구」절이 근거를 허용한다"
   hasnt "$ET" '정당화'                "AC10(부재): $N 「0건 출구」절에 옛 정당화 금지가 없다"
   # AC10 의 실제 보장은 이 has 다 — doc-critic 이 두 sentinel 블록을 항상 낸다는 «긍정»
   # 서술이 critic_dead(`docreview_route.cmd_prepare` 의 `if critic_why or not isinstance(l1, list)`
@@ -350,5 +350,13 @@ for v in b d; do
     ok "AC11(부재): $N 「개수」절에 숫자 건수 상한이 없다"
   fi
 done
+
+# 근본 해결(2026-12-23-consumer-principles AC13) — 설계 리뷰가 근본 원인을 없애는 안인지 보고, 그 안을 증상만 막는 안으로 줄이라고 하지 않는다
+PD="$(printf '%s\n' "$DB" | grep -m1 '^- `problem_definition`')"
+KEEP="$(printf '%s\n' "$DB" | awk '$0=="### 자르지 않는 것"{f=1;next} f&&/^#/{exit} f')"
+has "$PD" '고치는 일의 설계가 그 근본 원인을 없애는가.' "AC13: problem_definition 이 근본 원인을 없애는지 본다"
+has "$PD" '없애지 않는 안이면 남는 실패와 그 안을 고른 이유가 적혀 있는가.' "AC13: 없애지 않는 안이면 남는 실패와 이유를 본다"
+has "$KEEP" '근본 원인을 없애는 안을 증상만 막는 안으로 줄이라고 권하지 않는다' "AC13: overdesign 이 근본 해결안을 줄이지 않는다"
+has "$KEEP" '같은 원인을 없애는 더 단순한 안은 지금처럼 권한다.' "AC13: 더 단순한 근본 해결안은 지금처럼 권한다"
 
 finish

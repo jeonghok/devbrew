@@ -42,10 +42,10 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### E4 — 리뷰 배경과 리뷰어가 herdr 에서 보이게 하기
 - 의도: 리뷰 넷에서 사용자가 상황을 이해하고 고를 수 있게 배경의 핵심을 보이고, 리뷰어가 도는 것이 herdr 에서 보이게 한다
 - 범위:
-  - 한다: 리뷰 넷(문서 리뷰 · 옮긴 질문 · 코드 리뷰 · 승인과 머지)의 배경을 핵심으로 보이는 꼴과 자리를 사용자와 정해 만들기, 리뷰어를 세션으로 옮길지 확인 뒤 사용자와 정하기(품질 게이트 담당자도 함께)
+  - 한다: 리뷰 넷(문서 리뷰 · 옮긴 질문 · 코드 리뷰 · 승인과 머지)의 배경을 핵심으로 보이는 꼴과 자리를 사용자와 정해 만들기, 리뷰어를 세션으로 옮길지 확인 뒤 사용자와 정하기(품질 게이트 담당자도 함께), 질문 카드 하나를 A2UI 로 그려 Lookout 과 공식 웹 화면에 나란히 견주는 시험(둘째 PR)
   - 안 한다: 전문을 그대로 보이기, 패널에서 답 받기를 조사 없이 정하기
 - 의존: E3
-- 브랜치: feature/review-background-view
+- 브랜치: feature/review-background-view, feature/a2ui-question-card
 - 묶음: E4.md
 - 경로 예약: shared/docreview/scripts/docreview_ask.py, shared/docreview/scripts/docreview_state.py, shared/docreview/references/reviewing-document.md, plugins/spec-distill/references/conducting-step-5.md, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md
 
@@ -112,6 +112,11 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 - 바뀜: 바뀐 에픽 E1 「좋아」
 - 원문:
   - 「좋아」
+
+### 2026-12-26 · E4 에 질문 카드를 A2UI 로 그려 보는 시험을 둘째 PR 로 더함 — 첫 PR 이 머지된 뒤에 하고, E5 는 이것을 기다리지 않음
+- 바뀜: 바뀐 에픽 E4 「그래」
+- 원문:
+  - 「그래」
 
 ## 위험 번호표
 

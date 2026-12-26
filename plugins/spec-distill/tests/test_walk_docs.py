@@ -32,7 +32,7 @@ MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
               "--leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 "
               "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다). "
               "기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
-              "옮겼을 때만 고른 등급과 이유를 한 줄 알린다. "
+              "옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 한 줄 알린다. "
               "가벼운 등급은 사람이 명시한 일에만 쓴다. "
               "등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 "
               "모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. "
@@ -40,6 +40,13 @@ MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
               "올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.")
 # 리더 모델(설계 2026-12-23-leader-model-cap AC6) — 옛 두 틀의 첫 줄 뒤에 끼운 줄과, 구현 틀의 보고 목록에 더한 구절
 LEADER_LINE = "리더 모델: <리더 모델> — 네가 다시 보내는 글에도 이 줄을 그대로 싣는다."
+SCOPE_LINE = "<사용자가 따로 정한 말이 있을 때만> 사용자가 정한 말(계획보다 앞선다): 「<글자 그대로>」"
+FIX_LINE = ("버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. "
+            "근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 요약에 적어 돌려보낸다. "
+            "계획에 있어도 사용자가 뒤에 뺀 수정은 하지 않는다. "
+            "요청 안에서 계획만 바꾸면 되는 일은 계획을 바꾸는 지금의 절차로 간다. "
+            "qg 지적을 돌려받아 고치는 중이면 멈추지 않고, 범위를 넘는 지적은 「손대지 않음」 과 사유로 적고 나머지를 계속한다. "
+            "구현을 하위 agent 에게 맡기면 보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다.")
 REPORT_WAS = "본 테스트 실패 이름을 싣는다."
 REPORT_NOW = "본 테스트 실패 이름 · 등급 모듈이 낸 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)(나왔으면 글자 그대로)을 싣는다."
 
@@ -117,6 +124,9 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                 want = want.replace("\n", "\n" + LEADER_LINE + "\n", 1)   # 첫 줄 바로 뒤에 리더 모델 줄 하나
                 self.assertEqual(want.count(REPORT_WAS), 1 if heading == "### 구현 agent" else 0, heading)
                 want = want.replace(REPORT_WAS, REPORT_NOW)
+                if heading == "### 구현 agent":   # 사용자가 정한 말 칸과 근본 해결 줄을 과제 경계 줄 바로 앞에 끼운다
+                    self.assertEqual(want.count("\n과제 경계마다 "), 1, heading)
+                    want = want.replace("\n과제 경계마다 ", "\n" + SCOPE_LINE + "\n" + FIX_LINE + "\n과제 경계마다 ", 1)
             # 기준 커밋의 글은 「리더」 로 바꾸기 전의 낱말로 쓰였다 — 기준 글에만 같은 치환을 얹는다(지금 글에 옛 낱말이 돌아오면 붉다)
             want = re.sub(r"지휘(?:자|(?= 세션))", "리더", want)
             self.assertEqual(fence_under(self.TEXT, heading), want, heading)

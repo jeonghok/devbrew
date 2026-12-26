@@ -1,4 +1,3 @@
-import io
 import os
 import re
 import shutil
@@ -22,6 +21,7 @@ def clean_env(**extra):
     env.pop("SUITE_TIMING_FILE", None)
     env.pop("SUITE_PEERS_PS_FILE", None)
     env.pop("SUITE_ONLY_FAILED_FILE", None)
+    env.pop("SUITE_JOBS", None)
     env.update(extra)
     return env
 
@@ -327,11 +327,11 @@ class PeerCountTests(unittest.TestCase):
                     kill_tree_if_ours(read_pid(f), self.tmp)
 
 
-class UnittestDirTimingTests(unittest.TestCase):
+class UnittestDirTests(unittest.TestCase):
     RUNNER = os.path.join(HERE, "run_unittest_dir.py")
 
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="suite-pymod-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="suite-dir-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         os.makedirs(os.path.join(self.tmp, "pkg", "tests"))
 
@@ -341,93 +341,11 @@ class UnittestDirTimingTests(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(body)
 
-    def run_runner(self, timing=None, start="pkg/tests"):
-        env = clean_env()
-        if timing is not None:
-            env["SUITE_TIMING_FILE"] = timing
-        proc = subprocess.run([sys.executable, self.RUNNER, start], cwd=self.tmp, env=env,
+    def run_dir(self, runner):
+        proc = subprocess.run([sys.executable, runner, "pkg/tests"], cwd=self.tmp, env=clean_env(),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               universal_newlines=True, timeout=120)
         return proc.returncode, re.sub(r"in \d+\.\d+s", "in Xs", proc.stdout), proc.stderr
-
-    def timing_lines(self, path):
-        with open(path, encoding="utf-8") as fh:
-            return [l for l in fh.read().split("\n") if l]
-
-    def run_timed(self, start="pkg/tests"):
-        """기록 변수 없이 한 번 · 있이 한 번 돌려 표준 출력 · 오류 · 종료 코드가 같은지 보고 (rc, 출력, secs)."""
-        out = os.path.join(self.tmp, "timing.tsv")
-        plain = self.run_runner(start=start)
-        timed = self.run_runner(out, start=start)
-        self.assertEqual(timed, plain)
-        secs = {}
-        for line in self.timing_lines(out):
-            sec, kind, key = line.split("\t")
-            self.assertEqual(kind, "pymod")
-            secs[key] = float(sec)
-        return timed[0], timed[1], secs
-
-    def test_pymod_lines_per_module(self):
-        self.write("test_a.py", "import unittest\n\nclass A(unittest.TestCase):\n"
-                   "    def test_1(self): pass\n    def test_2(self): pass\n")
-        self.write("test_b.py", "import time\nimport unittest\n\nclass B(unittest.TestCase):\n"
-                   "    def test_1(self): time.sleep(0.2)\n")
-        out = os.path.join(self.tmp, "timing.tsv")
-        rc, _, err = self.run_runner(out)
-        self.assertEqual(rc, 0, err)
-        lines = self.timing_lines(out)
-        self.assertEqual([l.split("\t")[2] for l in lines], ["pkg/tests/test_a.py", "pkg/tests/test_b.py"])
-        self.assertTrue(all(l.split("\t")[1] == "pymod" for l in lines))
-        self.assertTrue(all(re.fullmatch(r"\d+\.\d{3}", l.split("\t")[0]) for l in lines))
-        b_line = [l for l in lines if l.endswith("test_b.py")][0]
-        self.assertGreaterEqual(float(b_line.split("\t")[0]), 0.2)
-
-    def test_stdout_and_rc_same_with_and_without_var(self):
-        self.write("test_mix.py", "import unittest\n\nclass M(unittest.TestCase):\n"
-                   "    def test_ok(self): pass\n    def test_bad(self): self.fail('boom')\n")
-        out = os.path.join(self.tmp, "timing.tsv")
-        without = self.run_runner()
-        empty = self.run_runner("")
-        with_var = self.run_runner(out)
-        self.assertEqual(without[0], 1)
-        self.assertIn("FAIL: test_bad", without[1])
-        self.assertEqual(with_var[:2], without[:2])
-        self.assertEqual(empty, without)
-        self.assertTrue(os.path.exists(out))
-
-    def test_var_not_inherited_by_tests(self):
-        self.write("test_env.py", "import os\nimport unittest\n\nclass E(unittest.TestCase):\n"
-                   "    def test_env(self):\n"
-                   "        self.assertNotIn('SUITE_TIMING_FILE', os.environ)\n")
-        out = os.path.join(self.tmp, "timing.tsv")
-        rc, stdout, err = self.run_runner(out)
-        self.assertEqual(rc, 0, stdout + err)
-
-    def test_relative_path_refused(self):
-        self.write("test_a.py", "import unittest\n\nclass A(unittest.TestCase):\n    def test_1(self): pass\n")
-        without = self.run_runner()
-        rc, stdout, err = self.run_runner("rel.tsv")
-        self.assertEqual(err.strip().split("\n"),
-                         ["run_unittest_dir: SUITE_TIMING_FILE 은 절대 경로여야 한다 — 기록하지 않는다: rel.tsv"])
-        self.assertFalse(os.path.exists(os.path.join(self.tmp, "rel.tsv")))
-        self.assertEqual((rc, stdout), without[:2])
-
-    def test_unwritable_path_noted_once(self):
-        self.write("test_a.py", "import unittest\n\nclass A(unittest.TestCase):\n    def test_1(self): pass\n")
-        bad = os.path.join(self.tmp, "no-such-dir", "t.tsv")
-        without = self.run_runner()
-        rc, stdout, err = self.run_runner(bad)
-        self.assertEqual(err.strip().split("\n"),
-                         ["run_unittest_dir: 시간 기록 파일에 쓸 수 없다 — 기록하지 않는다: " + bad])
-        self.assertEqual((rc, stdout), without[:2])
-
-    def test_import_failure_module_keyed_by_file(self):
-        self.write("test_broken.py", "raise ImportError('x')\n")
-        out = os.path.join(self.tmp, "timing.tsv")
-        rc, _, _ = self.run_runner(out)
-        self.assertEqual(rc, 1)
-        keys = [l.split("\t")[2] for l in self.timing_lines(out)]
-        self.assertEqual(keys, ["pkg/tests/test_broken.py"])
 
     OLD_RUNNER = (
         "import sys, unittest\n"
@@ -443,106 +361,9 @@ class UnittestDirTimingTests(unittest.TestCase):
         old = os.path.join(self.tmp, "old_runner.py")
         with open(old, "w", encoding="utf-8") as fh:
             fh.write(self.OLD_RUNNER)
-        proc = subprocess.run([sys.executable, old, "pkg/tests"], cwd=self.tmp, env=clean_env(),
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              universal_newlines=True, timeout=120)
-        base = (proc.returncode, re.sub(r"in \d+\.\d+s", "in Xs", proc.stdout), proc.stderr)
+        base = self.run_dir(old)
         self.assertEqual(base[0], 0, base)
-        self.assertEqual(self.run_runner(), base)
-        self.assertEqual(self.run_runner(""), base)
-        out = os.path.join(self.tmp, "timing.tsv")
-        timed = self.run_runner(out)
-        self.assertEqual(timed[:2], base[:2], timed)
-        self.assertEqual(timed[2], "", timed)
-        self.assertEqual([l.split("\t")[2] for l in self.timing_lines(out)], ["pkg/tests/test_gone.py"])
-
-    def test_unencodable_key_notes_once_and_does_not_raise(self):
-        import contextlib
-        import run_unittest_dir
-        path = os.path.join(self.tmp, "t.tsv")
-        buf = io.StringIO()
-        with contextlib.redirect_stderr(buf):
-            run_unittest_dir.write_timing(path, {"\udcff": 1.0})
-        self.assertEqual(buf.getvalue().strip().split("\n"),
-                         ["run_unittest_dir: 시간 기록 파일에 쓸 수 없다 — 기록하지 않는다: " + path])
-
-    def test_teardown_time_charged_to_own_module(self):
-        self.write("test_a.py", "import time\nimport unittest\n\n"
-                   "def tearDownModule():\n    time.sleep(0.2)\n\n"
-                   "class A(unittest.TestCase):\n"
-                   "    @classmethod\n    def tearDownClass(cls):\n        time.sleep(0.3)\n\n"
-                   "    def test_1(self): pass\n")
-        self.write("test_b.py", PASS_PY)
-        rc, _, secs = self.run_timed()
-        self.assertEqual(rc, 0)
-        self.assertGreaterEqual(secs["pkg/tests/test_a.py"], 0.5)
-        self.assertLess(secs["pkg/tests/test_b.py"], 0.25)
-        # 준비 몫에서 안에 든 모듈 정리를 빼지 않으면 그 0.2 초가 두 번 세어진다
-        self.assertLess(sum(secs.values()), 0.65)
-
-    def test_last_module_teardown_kept(self):
-        self.write("test_a.py", PASS_PY)
-        self.write("test_z.py", "import time\nimport unittest\n\n"
-                   "def tearDownModule():\n    time.sleep(0.3)\n\n"
-                   "class Z(unittest.TestCase):\n    def test_1(self): pass\n")
-        rc, _, secs = self.run_timed()
-        self.assertEqual(rc, 0)
-        self.assertGreaterEqual(secs["pkg/tests/test_z.py"], 0.3)
-        self.assertLess(secs["pkg/tests/test_a.py"], 0.25)
-
-    def test_setupclass_failure_module_has_line(self):
-        self.write("test_c.py", "import time\nimport unittest\n\nclass C(unittest.TestCase):\n"
-                   "    @classmethod\n    def setUpClass(cls):\n        time.sleep(0.2)\n"
-                   "        raise RuntimeError('boom')\n\n    def test_1(self): pass\n")
-        rc, stdout, secs = self.run_timed()
-        self.assertEqual(rc, 1)
-        self.assertIn("ERROR: setUpClass (test_c.C)", stdout)
-        self.assertGreaterEqual(secs["pkg/tests/test_c.py"], 0.2)
-
-    def test_nested_package_import_failure_key(self):
-        self.write("sub/__init__.py", "")
-        self.write("sub/test_bad.py", "raise ImportError('x')\n")
-        rc, _, secs = self.run_timed()
-        self.assertEqual(rc, 1)
-        self.assertIn("pkg/tests/sub/test_bad.py", secs)
-
-    def test_dot_slash_start_same_keys(self):
-        self.write("test_a.py", PASS_PY)
-        self.write("test_broken.py", "raise ImportError('x')\n")
-        rc, _, secs = self.run_timed(start="./pkg/tests")
-        self.assertEqual(rc, 1)
-        self.assertEqual(sorted(secs), ["pkg/tests/test_a.py", "pkg/tests/test_broken.py"])
-
-    def test_module_without_file_key(self):
-        self.write("test_nofile.py", "del __file__\nimport unittest\n\n"
-                   "class N(unittest.TestCase):\n    def test_1(self): pass\n")
-        rc, _, secs = self.run_timed()
-        self.assertEqual(rc, 0)
-        self.assertIn("pkg/tests/test_nofile.py", secs)
-
-    def test_write_timing_encoding_failure_writes_nothing(self):
-        import contextlib
-        import run_unittest_dir
-        path = os.path.join(self.tmp, "t.tsv")
-        buf = io.StringIO()
-        with contextlib.redirect_stderr(buf):
-            run_unittest_dir.write_timing(path, {"a.py": 1.0, "\udcff": 1.0})
-        self.assertEqual(buf.getvalue().strip().split("\n"),
-                         ["run_unittest_dir: 시간 기록 파일에 쓸 수 없다 — 기록하지 않는다: " + path])
-        self.assertTrue(not os.path.exists(path) or os.path.getsize(path) == 0)
-
-    def test_result_class_usable_without_runner(self):
-        import run_unittest_dir
-
-        class P(unittest.TestCase):
-            def test_1(self):
-                pass
-
-        cls = run_unittest_dir.timed_result_class(self.tmp, self.tmp)
-        r = cls(io.StringIO(), True, 1)
-        unittest.TestSuite([P("test_1")]).run(r)
-        self.assertTrue(r.wasSuccessful())
-        self.assertEqual(len(r.module_secs), 1)
+        self.assertEqual(self.run_dir(self.RUNNER), base)
 
 
 PASS_PY = "import unittest\n\nclass T(unittest.TestCase):\n    def test_1(self): pass\n"
@@ -552,11 +373,11 @@ BASE = {
     "plugins/p/tests/test_u.py": PASS_PY,
     "tools/x/test_t.py": PASS_PY,
 }
-SLOW_SH = {"shared/tests/test_slow.sh": "sleep 0.4\n"}
+SLOW_SH = {"shared/tests/test_slow.sh": "sleep 3\n"}
 BASE_WITHOUT_FAIL = {k: v for k, v in BASE.items() if k != "plugins/p/tests/test_fail.sh"}
 NODE_TEST = 'import test from "node:test";\ntest("ok", () => {});\n'
 BASH = "/bin/bash" if os.path.exists("/bin/bash") else shutil.which("bash")
-SUITE_FILES = ("run-all.sh", "run_unittest_dir.py", "suite_peers.py")
+SUITE_FILES = ("run-all.sh", "run_one.sh", "suite_lib.sh", "run_unittest_dir.py", "suite_peers.py")
 NODE = 1 if shutil.which("node") else 0
 FAIL_OUT = "FAILED plugins/p/tests/test_fail.sh: broke\n    |   ✗ broke\n"
 
@@ -687,16 +508,18 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         for l in targets:
             cols = l.split("\t")
             if cols[1] == "sh" and cols[2] == "shared/tests/test_slow.sh":
-                self.assertGreaterEqual(float(cols[0]), 0.4, l)
+                self.assertGreaterEqual(float(cols[0]), 3, l)
             elif cols[1] == "sh":
-                self.assertLess(float(cols[0]), 0.4, l)
+                self.assertLess(float(cols[0]), 3, l)
         for l in targets:
             cols = l.split("\t")
             self.assertEqual(len(cols), 4)
             self.assertRegex(cols[0], r"^\d+\.\d{3}$")
         self.assertRegex(lines[0], r"^start\t\d+\.\d{3}\t[0-9?]+\t")
         self.assertRegex(lines[-1], r"^end\t\d+\.\d{3}\t[0-9?]+$")
-        self.assertTrue(any(l.split("\t")[1] == "pymod" for l in lines))
+        self.assertFalse([l for l in lines if l.split("\t")[1] == "pymod"])
+        self.assertEqual(sorted(l.split("\t")[2] for l in targets if l.split("\t")[1] == "py"),
+                         ["plugins/p/tests/test_u.py", "tools/x/test_t.py"])
 
     def test_ac3_start_count_from_fake_ps(self):
         repo = self.make_repo(BASE_WITHOUT_FAIL)
@@ -720,7 +543,7 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         files["plugins/p/tests/test_2_down.sh"] = ": > '%s'\n" % ps
         repo = self.make_repo(files)
         path = self.out_file()
-        self.run_all(repo, {"SUITE_TIMING_FILE": path, "SUITE_PEERS_PS_FILE": ps})
+        self.run_all(repo, {"SUITE_TIMING_FILE": path, "SUITE_PEERS_PS_FILE": ps, "SUITE_JOBS": "1"})
         lines = self.lines(path)
         by_target = {l.split("\t")[2]: l.split("\t")[3] for l in self.target_lines(lines)}
         self.assertEqual(lines[0].split("\t")[2], "0")
@@ -779,7 +602,7 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
             cols = l.split("\t")
             if cols[0] in ("start", "end"):
                 counts.append(cols[2])
-            elif cols[1] != "pymod":
+            else:
                 counts.append(cols[3])
         self.assertTrue(counts)
         self.assertEqual(set(counts), {"?"})
@@ -844,7 +667,7 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         notice = "run-all: 시간 기록 파일에 쓸 수 없다 — 기록하지 않는다: %s" % path
         err_lines = [l for l in err.split("\n") if l.startswith("run-all: ")]
         self.assertEqual(err_lines, [notice], err)
-        self.assertEqual([l for l in err.split("\n") if l and not l.startswith(("run-all: ", "run_unittest_dir: "))], [])
+        self.assertEqual([l for l in err.split("\n") if l and not l.startswith("run-all: ")], [])
         self.assertNotIn("No such file", err)
         self.assertEqual((rc, out), without[:2])
 
@@ -861,7 +684,7 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, out, err),
                          (0, "", "run-all: 다른 스위트 수를 세지 못했다 — %s\n" % reason))
         lines = self.lines(path)
-        self.assertEqual(lines[0], "start\t?\t?\t" + repo)
+        self.assertEqual(lines[0], "start\t?\t?\t" + repo + "\t4")
         self.assertEqual(lines[-1], "end\t?\t?")
         targets = self.target_lines(lines)
         self.assertEqual(len(targets), 1 + 2)
@@ -885,19 +708,6 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         self.assertEqual(err, "run-all: 다른 스위트 수를 세지 못했다 — suite_peers: 프로세스 표를 "
                               "읽지 못했다 — 표 파일을 열지 못했다: %s\n" % missing)
 
-    def test_python_runner_notice_surfaced(self):
-        repo = self.make_repo(BASE_WITHOUT_FAIL)
-        line = "run_unittest_dir: 시간 기록 파일에 쓸 수 없다 — 기록하지 않는다: X"
-        with open(os.path.join(repo, "tools", "suite", "run_unittest_dir.py"), "w",
-                  encoding="utf-8") as fh:
-            fh.write("import sys\nprint(%r, file=sys.stderr)\n" % line)
-        without = self.run_all(repo)
-        self.assertEqual(without[2], "")
-        rc, out, err = self.run_all(repo, {"SUITE_TIMING_FILE": self.out_file()})
-        self.assertEqual((rc, out), without[:2])
-        self.assertEqual([l for l in err.split("\n") if l.startswith("run_unittest_dir:")],
-                         [line] * 2)
-
     def test_only_end_line_write_fails_still_notes_once(self):
         path = self.out_file()
         counter = self.out_file("stamp-count")
@@ -908,11 +718,11 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
             "    n = int(open(%r).read()) + 1\n"
             "open(%r, 'w').write(str(n))\n"
             "print('%%d.000 0' %% n)\n"
-            "if n == 5:\n"
+            "if n == 8:\n"   # 시작 1 + 대상 셋 × 2 + 끝 1
             "    os.remove(%r)\n"
             "    os.mkdir(%r)\n" % (counter, counter, counter, path, path))
         repo = self.stamp_fails_repo(fake)
-        rc, out, err = self.run_all(repo, {"SUITE_TIMING_FILE": path})
+        rc, out, err = self.run_all(repo, {"SUITE_TIMING_FILE": path, "SUITE_JOBS": "1"})
         notice = "run-all: 시간 기록 파일에 쓸 수 없다 — 기록하지 않는다: %s\n" % path
         self.assertEqual((rc, out, err), (0, "", notice))
 
@@ -932,10 +742,9 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
             "if n == 2:\n"
             "    os.rmdir(%r)\n" % (counter, counter, counter, path, path, path))
         repo = self.stamp_fails_repo(fake)
-        rc, out, err = self.run_all(repo, {"SUITE_TIMING_FILE": path})
+        rc, out, err = self.run_all(repo, {"SUITE_TIMING_FILE": path, "SUITE_JOBS": "1"})
         notice = "run-all: 시간 기록 파일에 쓸 수 없다 — 기록하지 않는다: %s\n" % path
         self.assertEqual((rc, out, err), (0, "", notice))
-
 
 
 if __name__ == "__main__":

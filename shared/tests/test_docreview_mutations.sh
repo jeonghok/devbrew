@@ -589,7 +589,7 @@ mut 1/1 rg_decide_post_tail_unwired case_AC22c_reraise_inherits_post_kind sed_st
 # ── 쉬운 말 렌더 (AC3) ──────────────────────────────────────────────────────
 # 0 인 집계 되살리기 — 0 을 거르는 조건을 지운다.
 mut 1/1 zero_counts_revived case_plain_render_nothing_left sed_state \
-  's/^    parts = \[t % c\[k\] for k, t, scope in COUNT_GLOSS if c\[k\] and scope == "round"\]$/    parts = [t % c[k] for k, t, scope in COUNT_GLOSS if scope == "round"]/'
+  's/^    parts = \["%s %d" % (k, c\[k\]) for k in COUNT_ROUND if c\[k\]\]$/    parts = ["%s %d" % (k, c[k]) for k in COUNT_ROUND]/'
 # codex 없음 상태에서 「이상 없음」 — 경고 가지를 끈다.
 mut 1/1 warns_hidden_as_clean case_T40_codex_absent_first_line sed_state \
   's/^    if warns:$/    if False:/'
@@ -605,9 +605,9 @@ mut 1/1 state_gloss_row_missing case_state_gloss_covers_gate_rows sed_state \
 # 근거 줄의 한 줄 접기를 떼기 — 근거 속 개행이 열 0 에 가짜 항목 머리를 세운다.
 mut 1/1 evidence_line_unfolded case_I4_evidence_newline_collapsed sed_state \
   's/^             "  근거: %s" % _one(dv\.get("basis", f\.get("evidence") or "—")),$/             "  근거: %s" % dv.get("basis", f.get("evidence") or "—"),/'
-# 사람말 사상 없음 줄의 한 줄 접기를 떼기 — category 속 개행이 열 0 에 가짜 항목 머리를 세운다.
-mut 1/1 category_line_unfolded case_I4_category_newline_collapsed sed_state \
-  's/^        lines\.append("  ↳ 사람말 사상 없음: %s — 원래 이름 그대로 낸다" % _one(dv\["category_unglossed"\]))$/        lines.append("  ↳ 사람말 사상 없음: %s — 원래 이름 그대로 낸다" % dv["category_unglossed"])/'
+# 자리 줄의 한 줄 접기를 떼기 — 종류 이름 속 개행이 열 0 에 가짜 항목 머리를 세운다.
+mut 1/1 impact_line_unfolded case_I4_category_newline_collapsed sed_state \
+  's/^             "  자리: %s" % _one(dv\.get("impact", f\.get("anchor")))\]$/             "  자리: %s" % dv.get("impact", f.get("anchor"))]/'
 # 같은 자리 표지의 한 줄 접기를 떼기 — anchor 속 개행이 열 0 에 가짜 항목 머리를 세운다.
 mut 1/1 anchor_marker_unfolded case_I4_anchor_newline_collapsed sed_state \
   's/^                out\.append("  ┆ 같은 자리(%s)" % _one(anchor))$/                out.append("  ┆ 같은 자리(%s)" % anchor)/'
@@ -731,9 +731,7 @@ mut 1/1 blocks_coercion_gate_dropped case_advice_blocks_coercion_flips_gate sed_
 mut 1/1 blocking_ask_single_pass case_advice_step2_order_independent sed_advice \
   's/^    for _ in range(len(pending)):$/    for _ in range(1):/'
 # (78) cap 상수를 바꾼다 — 기본 호출이 9줄을 내고 「외 2건」이 된다.
-mut 1/1 render_cap_changed case_AC6_render_cap sed_config 's/"render_cap": 8,/"render_cap": 9,/'
-# (79) 요약 폭을 넓힌다 — 80자 요약이 다른 자리에서 잘려 렌더 항목 전문이 어긋난다.
-mut 1/1 summary_width_changed case_advice_odd_text_one_line sed_config 's/"summary_width": 60}/"summary_width": 74}/'
+mut 1/1 render_cap_changed case_AC6_render_cap sed_config 's/"render_cap": 8}/"render_cap": 9}/'
 # (80) 원자 쓰기를 `write_text` 로 되돌린다 — 인코딩 전에 파일을 잘라 인코딩 실패가 사용자 문서를 0 바이트로 만든다.
 mut 1/1 atomic_write_reverted case_advice_surrogate_sink_atomic sed_state \
   's/^    data = text\.encode("utf-8")$/    path.write_text(text, encoding="utf-8"); data = text.encode("utf-8")/'
