@@ -1264,6 +1264,337 @@ class CheckFetchTests(CheckRepo):
         self.assertTrue(any("스위트 대조 없음" in ln and self.NOTE in ln for ln in out.splitlines()[1:]), out)
 
 
+class StackRepo(CheckRepo):
+    """기본 브랜치 위에 a1 과 b1 을 차례로 합친 묶음 — mid 는 a1 까지, top 은 b1 까지. 출력 파일은 top 에서 한 번 돌린 것이다."""
+    GITHUB = False
+
+    def setUp(self):
+        super().setUp()
+        self.set_layout("team")
+        self.STEM, self.HEAD, self.TARGET = "J1-plan2", "J1 계획 2", ("--job", "J1", "--plan", "2")
+        self.a1 = self.tip
+        self.b1 = self.new_branch("feature/b1", "b1.txt")
+        self.mid, self.top = self.stack(self.a1, self.b1)
+        self.head_line = self.head_of("feature/b1", self.b1, self.top)
+        self.write_all()
+
+    def new_branch(self, name, path, start="origin/main"):
+        """새 worktree 에서 한 커밋짜리 브랜치를 올리고 그 끝을 낸다."""
+        d = self.t / name.replace("/", "-")
+        git(self.w, "worktree", "add", "-q", "-b", name, str(d), start)
+        self.commit(d, path, name)
+        return self.rev("origin/" + name)
+
+    def commit(self, d, path, branch):
+        (d / path).write_text(path + "\n", encoding="utf-8")
+        git(d, "add", "-A", "--", path)
+        git(d, "commit", "-qm", path)
+        git(d, "push", "-q", "origin", "HEAD:refs/heads/" + branch)
+
+    def stack(self, *tips):
+        """지금 기본 브랜치 끝에 tips 를 차례로 합치고 단계마다의 커밋을 낸다."""
+        d = self.t / ("stack-%s" % tips[0][:8])
+        git(self.w, "worktree", "add", "-q", "--detach", str(d), "origin/main")
+        out = []
+        for tip in tips:
+            git(d, "merge", "-q", "--no-ff", "--no-edit", tip)
+            out.append(subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(d), env=env(), check=True,
+                                      capture_output=True, encoding="utf-8").stdout.strip())
+        git(self.w, "worktree", "remove", "--force", str(d))
+        return out
+
+    def head_of(self, branch, tip, top, base=None):
+        return ("[spec-distill] 스위트 대조 — %s(%s) 를 기본 브랜치 main(%s) 에 합친 사본(%s)%s"
+                % (branch, tip[:8], (base or self.base)[:8], top[:8], merge_check.HEAD_TAILS["skipped"]))
+
+    def suite_head(self, tip8=None, base8=None):
+        return getattr(self, "head_line", None) or super().suite_head(tip8, base8)
+
+    def write_all(self, **over):
+        super().write_all(**dict({"body": M.NO_PR_BODY}, **over))
+
+    def merge_to_main(self, tip):
+        """남이 GitHub 에서 머지한 것처럼 원격 main 에 tip 을 합치고 새 끝을 낸다."""
+        d = self.t / ("land-%s" % tip[:8])
+        git(self.w, "worktree", "add", "-q", "--detach", str(d), "origin/main")
+        git(d, "merge", "-q", "--no-ff", "--no-edit", tip)
+        git(d, "push", "-q", "origin", "HEAD:refs/heads/main")
+        git(self.w, "worktree", "remove", "--force", str(d))
+        git(self.w, "fetch", "-q", "origin")
+        return self.rev("origin/main")
+
+
+class CheckTestedTests(StackRepo):
+    """여러 PR 을 합쳐 한 번 돌린 전체 테스트 — `--tested <이 PR 까지 합친 커밋>`."""
+
+    def run_tested(self, commit, *extra):
+        rc, out, err = self.check("--tested", commit, *extra)
+        self.assertEqual(err, "")
+        return rc, out.splitlines()
+
+    def differing(self, lines):
+        got = [ln for ln in lines if ln.startswith("시험한 커밋과 지금 브랜치 끝에서 다른 파일")]
+        self.assertEqual(len(got), 1, lines)
+        return got[0]
+
+    def refused_once(self, commit, *words):
+        rc, lines = self.run_tested(commit)
+        self.assertEqual(rc, 1, lines)
+        self.assertTrue(lines[0].endswith("어긋남 1개"), lines)
+        for w in words:
+            self.assertIn(w, lines[1])
+
+    def test_one_output_is_accepted_for_a_lower_pr(self):
+        rc, lines = self.run_tested(self.mid)
+        self.assertEqual(rc, 0, lines)
+        self.assertTrue(self.differing(lines).endswith(": 없음"), lines)
+
+    def test_without_tested_it_is_still_refused(self):
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertNotIn("시험한 커밋과", out)
+
+    def test_top_commit_itself_is_accepted_for_the_last_pr(self):
+        self.tip = self.b1
+        self.write_all()
+        rc, lines = self.run_tested(self.top, "--branch", "feature/b1")
+        self.assertEqual(rc, 0, lines)
+        self.assertIn("a1.txt", self.differing(lines))   # 앞 PR 이 아직 머지되지 않았다 — 막지 않고 보인다
+
+    def test_output_of_another_stack_is_refused(self):
+        c1 = self.new_branch("feature/c1", "c1.txt")
+        other = self.stack(c1)[0]
+        self.head_line = self.head_of("feature/c1", c1, other)
+        self.write_all()
+        self.refused_once(self.mid, other[:8], self.mid[:8])
+
+    def test_tip_or_base_outside_the_tested_commit_is_refused(self):
+        self.tip = self.b1   # mid 에는 b1 이 없다
+        self.write_all()
+        rc, lines = self.run_tested(self.mid, "--branch", "feature/b1")
+        self.assertEqual(rc, 1, lines)
+        self.assertTrue(any(self.b1[:8] in ln and "들어 있지 않다" in ln for ln in lines[1:]), lines)
+        self.tip = self.a1
+        moved = self.merge_to_main(self.new_branch("feature/c1", "c1.txt"))
+        self.base = moved
+        self.head_line = self.head_of("feature/b1", self.b1, self.top, moved)
+        self.write_all()
+        self.refused_once(self.mid, moved[:8], "들어 있지 않다")
+
+    def test_missing_stack_commit_is_not_called_absent(self):
+        self.head_line = self.head_of("feature/b1", self.b1, "1234567890")
+        self.write_all()
+        self.refused_once(self.mid, "12345678", "확인하지 못했다")
+        self.head_line = self.head_of("feature/b1", self.b1, self.top)
+        self.write_all()
+        self.refused_once("1234567890" * 4, "확인하지 못했다")
+
+    def test_head_line_base_must_match_the_result(self):
+        self.head_line = self.head_of("feature/b1", self.b1, self.top, "deadbeef")
+        self.write_all()
+        self.refused_once(self.mid, "deadbeef")
+
+    def test_new_failure_is_still_refused(self):
+        self.write_all(verdict="판정: 새 실패 1개", code="1", newfail="a")
+        self.suite.write_text("%s\n판정: 새 실패 1개\n" % self.head_line, encoding="utf-8")
+        self.refused_once(self.mid, "새 실패가 남았다")
+
+    def test_two_runs_in_one_output_are_refused(self):
+        self.suite.write_text("%s\n판정: 새 실패 1개\n%s" % (self.head_line, self.suite_text), encoding="utf-8")
+        self.refused_once(self.mid, "머리 줄이 2개")
+
+    def test_a_tag_named_like_the_commit_does_not_stand_in(self):
+        c1 = self.new_branch("feature/c1", "c1.txt")
+        other = self.stack(c1)[0]   # 이 PR 이 들지 않은 묶음
+        self.head_line = self.head_of("feature/c1", c1, other)
+        self.write_all()
+        git(self.w, "tag", other[:8], self.top)
+        self.refused_once(self.mid, other[:8], "들어 있지 않다")
+
+    def test_a_tip_that_is_already_in_the_base_is_refused(self):
+        c1 = self.new_branch("feature/c1", "c1.txt")
+        other = self.stack(c1)[0]
+        self.head_line = self.head_of("feature/c1", c1, other)
+        self.tip = self.base   # 담당자가 브랜치 끝을 잘못 적었다
+        self.write_all()
+        rc, lines = self.run_tested(other, "--judged-base", self.base)
+        self.assertEqual(rc, 1, lines)
+        self.assertIn("이미 들어 있다", lines[1])
+
+    def test_a_commit_added_after_the_test_is_shown(self):
+        self.commit(self.w, "late.txt", "feature/a1")
+        rc, lines = self.run_tested(self.mid)
+        self.assertEqual(rc, 1, lines)   # 판단 없이는 움직인 끝을 받지 않는다
+        self.assertIn("late.txt", self.differing(lines))
+        rc, lines = self.run_tested(self.mid, "--judged-base", self.base)
+        self.assertEqual(rc, 0, lines)
+        self.assertIn("late.txt", self.differing(lines))
+
+    def test_after_the_front_pr_is_merged(self):
+        now = self.merge_to_main(self.a1)
+        d = self.t / "feature-b1"
+        git(d, "merge", "-q", "--no-edit", "origin/main")
+        git(d, "push", "-q", "origin", "feature/b1")
+        self.tip = self.b1
+        self.write_all()
+        rc, lines = self.run_tested(self.top, "--branch", "feature/b1", "--judged-base", now)
+        self.assertEqual(rc, 0, lines)
+        self.assertTrue(self.differing(lines).endswith(": 없음"), lines)
+
+    def test_tested_must_be_a_full_commit(self):
+        for value in ("", self.mid[:8], "feature/a1", "--all"):
+            rc, out, err = self.check("--tested=" + value)
+            self.assertEqual((rc, out), (2, ""), (value, err))
+            self.assertIn("40자", err, value)
+
+
+class FillTestedTests(StackRepo):
+    """묶음 시험을 쓰는 PR 의 보내는 글 — `--tested` · `--tested-output`."""
+    NOT_AGAIN = "`merge_check.py` 를 돌리지 않는다"
+
+    def setUp(self):
+        super().setUp()
+        self.relay = self.report.parent.parent / "relay" / "A1"
+        self.output = self.t / "bundle.txt"
+        self.output.write_text(self.suite_text, encoding="utf-8")
+        self.suite.unlink()
+
+    def fill(self, *extra, branch="feature/a1", target=None):
+        args = ["--root", str(self.w), "fill", "--roadmap", RM, "--epic", "A1", "--branch", branch,
+                *(target or self.TARGET), "--worktree", "/w/a1", *extra]
+        p = subprocess.run([sys.executable, str(SCRIPT), *args], env=env(HC_TERMINAL_ID="t9"), capture_output=True, encoding="utf-8")
+        return p.returncode, p.stdout, p.stderr
+
+    def sent(self, *extra, **kv):
+        rc, out, err = self.fill(*extra, **kv)
+        self.assertEqual(rc, 0, out + err)
+        return Path(out.splitlines()[0][len(FIRST_LINE):]).read_text(encoding="utf-8")
+
+    def refused(self, rc_want, *extra):
+        rc, out, err = self.fill(*extra)
+        self.assertEqual((rc, out), (rc_want, ""), err)
+        self.assertFalse(self.relay.exists() and list(self.relay.iterdir()), err)
+        self.assertFalse(self.suite.exists(), err)
+        return err
+
+    def test_tested_goes_into_the_suite_command(self):
+        text = self.sent("--tested", self.mid)
+        first = text.split("merge_check.py run", 1)[1].split("`", 1)[0]
+        again = text.split("`… --keep-merged", 1)[1].split("`", 1)[0]   # 6 의 답을 받아 다시 돌리는 명령
+        for command in (first, again):
+            self.assertEqual(command.count(" --tested " + self.mid), 1, command)
+        self.assertEqual(text.count(" --tested " + self.mid), 2)
+        self.assertNotIn(self.NOT_AGAIN, text)
+
+    def test_output_is_copied_and_the_run_is_replaced(self):
+        text = self.sent("--tested", self.mid, "--tested-output", str(self.output))
+        self.assertEqual(self.suite.read_bytes(), self.output.read_bytes())
+        self.assertIn(self.NOT_AGAIN, text)
+        for want in (self.a1, self.base, "git worktree add --detach <새 폴더> " + self.mid):
+            self.assertIn(want, text)
+
+    def test_without_the_arguments_nothing_is_said(self):
+        text = self.sent()
+        self.assertNotIn("--tested", text)
+        self.assertNotIn(self.NOT_AGAIN, text)
+
+    def test_unreadable_output_writes_nothing(self):
+        empty, headless = self.t / "empty.txt", self.t / "headless.txt"
+        empty.write_text("", encoding="utf-8")
+        headless.write_text("판정: 새 실패 없음\n", encoding="utf-8")
+        cut, stopped, mixed = self.t / "cut.txt", self.t / "stopped.txt", self.t / "mixed.txt"
+        cut.write_text(self.head_line + "\n", encoding="utf-8")   # 도는 중이거나 끊겼다
+        stopped.write_text(self.head_line + "\n[spec-distill] 스위트 대조 — 테스트 명령을 실행하지 못했다(rc 127): x\n", encoding="utf-8")
+        mixed.write_text(self.head_line + "\n판정: 새 실패 1개\n" + self.suite_text, encoding="utf-8")   # 두 번 돌린 출력
+        for path in (self.t / "none.txt", empty, headless, cut, stopped, mixed):
+            self.assertIn(str(path), self.refused(3, "--tested", self.mid, "--tested-output", str(path)))
+
+    def test_a_run_without_tests_is_finished(self):
+        self.output.write_text("%s\n[spec-distill] 스위트 대조 — %s: 돌릴 테스트가 없다\n" % (self.head_line, M.NO_SUITE), encoding="utf-8")
+        self.assertIn(self.NOT_AGAIN, self.sent("--tested", self.mid, "--tested-output", str(self.output)))
+
+    def test_a_branch_pushed_from_another_clone_writes_nothing(self):
+        other = self.t / "other"
+        subprocess.run(["git", "clone", "-q", "-b", "feature/a1", str(self.bare), str(other)], env=env(), check=True)
+        self.commit(other, "late.txt", "feature/a1")
+        self.assertIn("들어 있지 않다", self.refused(1, "--tested", self.mid, "--tested-output", str(self.output)))
+
+    def test_seen_failures_are_compared_by_hand(self):
+        """묶음 시험은 `--result` 없이 돈다 — 구현 담당자가 본 실패를 견줄 파일과 자리를 글이 알린다."""
+        d = self.t / "settings"
+        git(self.w, "worktree", "add", "-q", "--detach", str(d), "origin/main")
+        (d / ".devbrew.md").write_text("---\nroadmaps_dir: docs/r/\n---\n", encoding="utf-8")
+        git(d, "add", "-A")
+        git(d, "commit", "-qm", "settings")
+        git(d, "push", "-q", "origin", "HEAD:refs/heads/main")
+        self.base = self.rev("origin/main")
+        res = "docs/r/rm/jobs/J1/results/implement-plan-2-1.md"
+        (self.w / res).parent.mkdir(parents=True)
+        self.commit(self.w, res, "feature/a1")
+        self.a1 = self.rev("origin/feature/a1")
+        self.mid = self.stack(self.a1)[0]
+        self.output.write_text(self.head_of("feature/a1", self.a1, self.mid) + "\n판정: 새 실패 없음\n", encoding="utf-8")
+        text = self.sent("--tested", self.mid, "--tested-output", str(self.output))
+        note = next(ln for ln in text.split("\n") if self.NOT_AGAIN in ln)
+        for want in (res, "`본 실패:`", "`## 리더가 할 것`"):
+            self.assertIn(want, note)
+        self.assertNotIn("`본 실패:`", self.sent("--tested", self.mid))   # 담당자가 직접 돌리면 `--result` 가 견준다
+
+    def test_output_that_does_not_cover_the_pr_writes_nothing(self):
+        c1 = self.new_branch("feature/c1", "c1.txt")
+        other = self.stack(c1)[0]
+        self.output.write_text(self.head_of("feature/c1", c1, other) + "\n판정: 새 실패 없음\n", encoding="utf-8")
+        self.assertIn(other[:8], self.refused(1, "--tested", self.mid, "--tested-output", str(self.output)))
+
+    def test_a_branch_that_moved_after_the_test_writes_nothing(self):
+        self.commit(self.w, "late.txt", "feature/a1")
+        self.assertIn("들어 있지 않다", self.refused(1, "--tested", self.mid, "--tested-output", str(self.output)))
+
+    def test_wrong_combinations_are_usage_errors(self):
+        for extra in (("--tested-output", str(self.output)), ("--tested", self.mid, "--mode", "recheck"), ("--tested", self.mid[:8])):
+            self.assertIn("--tested", self.refused(2, *extra), extra)
+
+    def test_both_texts_say_what_to_do_after_a_fix(self):
+        """고친 뒤의 길 — 다시 돌리지 않고, 머리에는 시험한 끝을 그대로 두고, 기본 브랜치를 합쳐 다시 대조할 때만 `--tested` 를 뗀다."""
+        for extra in ((), ("--tested-output", str(self.output))):
+            text = self.sent("--tested", self.mid, *extra)
+            for want in ("1 이나 3 에서 고친 것이 있으면", "고친 뒤에도 시험한 끝", "`--tested` 를 떼고"):
+                self.assertEqual(text.count(want), 1, (extra, want))
+
+    def test_a_failed_bundle_leaves_only_the_new_failure_after_the_fix(self):
+        """지시서의 차례 그대로 — 실패한 묶음의 출력으로 보내고, 고침을 올린 뒤, 묶음의 커밋과 `--judged-base` 로 받는다."""
+        self.output.write_text("%s\n- 이 브랜치에만 있는 실패 1개: x\n판정: 새 실패 1개\n" % self.head_line, encoding="utf-8")
+        self.sent("--tested", self.mid, "--tested-output", str(self.output))
+        copied = self.suite.read_text(encoding="utf-8")
+        self.commit(self.w, "a1.txt.fix", "feature/a1")
+        self.write_all(verdict="판정: 새 실패 1개", code="1", newfail="x")
+        self.suite.write_text(copied, encoding="utf-8")
+        rc, out, err = self.check("--tested", self.mid, "--judged-base", self.base)
+        lines = out.splitlines()
+        self.assertEqual((rc, lines[0]), (1, "머지 준비 결과 대조: 받지 않음 — 어긋남 1개"), out + err)
+        self.assertIn("새 실패가 남았다", lines[1])
+        self.assertTrue(any("a1.txt.fix" in ln for ln in lines[2:]), lines)
+
+    def test_two_prs_share_one_run(self):
+        """진짜 `merge_check.py run --tested` 를 한 번만 돌리고, 묶음 속 두 PR 이 모두 그 결과로 받아진다."""
+        p = subprocess.run([sys.executable, str(SCRIPTS / "merge_check.py"), "run", "--roadmap", RM, "--branch", "feature/b1", "--root", str(self.w),
+                            "--tested", self.top, "--test-command", "test -f a1.txt && test -f b1.txt"],
+                           env=env(SPEC_DISTILL_MERGE_CHECK_FREE_BYTES="1000000000000000"), capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.output.write_text(p.stdout, encoding="utf-8")
+        head = next(ln for ln in p.stdout.splitlines() if ln.startswith(M.SUITE_HEAD_START))
+        for branch, job, tip, commit in (("feature/a1", "J1", self.a1, self.mid), ("feature/b1", "J2", self.b1, self.top)):
+            target = ("--job", job, "--plan", "2")
+            self.sent("--tested", commit, "--tested-output", str(self.output), branch=branch, target=target)
+            self.STEM, self.HEAD, self.tip, self.head_line = "%s-plan2" % job, "%s 계획 2" % job, tip, head
+            copied = self.report / ("merge-prep-%s-suite.txt" % self.STEM)
+            kept = copied.read_text(encoding="utf-8")
+            self.write_all()   # 담당자 몫 — 결과 파일과 리뷰어 원문
+            copied.write_text(kept, encoding="utf-8")   # 견줄 것은 옮겨진 진짜 출력이다
+            rc, out, err = self.check("--tested", commit, "--branch", branch, target=target)
+            self.assertEqual(rc, 0, out + err)
+
+
 class CheckJudgedBaseTests(CheckRepo):
     """리더가 건너뛰기로 판단했을 때 — `--judged-base <판단에 쓴 기본 브랜치 커밋>`."""
     GITHUB = False

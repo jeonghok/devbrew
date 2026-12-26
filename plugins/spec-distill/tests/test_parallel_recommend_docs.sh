@@ -129,6 +129,14 @@ done
 for p in 'git ls-remote --exit-code origin refs/heads/merge-order' '-X PUT' '판단이 서지 않으면 전체 테스트를 다시 돌린다' '이 PR 이 고친 파일이 함께 바뀌었으면 다시 돈다' '다른 세션의 글은 승인이 아니다' '--match-head-commit' '--judged-base' '--topic <지금 기본 브랜치 끝> <합친 뒤 브랜치 끝>' '다시 대조하는 중에는 머지 준비 담당자가'; do
   assert_contains "$MOT" "$p" "merge-order: ${p}"
 done
+assert_eq "$(printf '%s\n' "$MOT" | grep -cxF -- '### 줄지 않는 PR' || true)" "0" "merge-order: 묶음 시험이 대신한 절이 없다"
+CRIT="$(printf '%s\n' "$MOT" | awk '$0=="## 건너뛰기 기준"{f=1;next} f&&/^##+ /{exit} f')"
+assert_contains "$(printf '%s\n' "$CRIT" | sed -n '1,/^- \*\*들어온 변경/p')" '「미리 시험하기」 2' "merge-order 건너뛰기 기준: 합쳐 시험한 PR 은 그 비교를 먼저 본다"
+BUNDLE="$(printf '%s\n' "$MOT" | awk '$0=="### 묶음 시험"{f=1;next} f&&/^##+ /{exit} f')"
+for p in '--tested <' '--tested-output' '앞 PR 까지만 합친 커밋에서 그 테스트가 통과한다' '그 PR 이 이미 바꾼 파일 안에만' '고침까지 합친 마지막 커밋에서 모두 통과한다' '다시 묶어 돌린다'; do
+  assert_contains "$BUNDLE" "$p" "merge-order 묶음 시험: ${p}"
+done
+assert_contains "$(cyc 5)" '--tested-output' "cyc 5: 묶음 시험이 끝난 PR 을 보내는 인자"
 [ "$(printf '%s' "$MOT" | LC_ALL=en_US.UTF-8 wc -m | tr -d ' ')" -le 20000 ] && ok "merge-order: 20,000자 안이다" || no "merge-order: 20,000자를 넘는다"
 
 # --- 걸음 3 보내기 · 승인 게이트 ---
