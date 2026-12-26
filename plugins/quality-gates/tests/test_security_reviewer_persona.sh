@@ -148,7 +148,7 @@ assert_file_absent "$PERSONA" "No findings outside the diff's actual code change
 assert_file_grep "$PERSONA" 'Do not report hardening for code whose behavior this change did not affect' "hardening 금지는 남는다(약화 아님 — 양성 짝)"
 assert_file_grep "$PERSONA" '^tools: Read, Grep, Glob$' "도구 allowlist 그대로"
 assert_file_grep "$PERSONA" 'you have no web tools' "AC27: 웹 금지 문장 그대로"
-assert_file_grep "$PERSONA" 'would create an exfiltration channel \(P21\)' "AC27: 웹 금지 근거(exfiltration P21) 그대로"
+assert_file_grep "$PERSONA" 'would create an exfiltration channel, so the capability is withheld by design' "AC27: 웹 금지 근거(코드를 빼돌리는 길이 된다) 그대로"
 assert_file_grep "$PERSONA" 'Do not run audit commands yourself' "AC27: 실행 금지 문장 그대로"
 assert_file_grep "$PERSONA" 'A finding this change caused that is not one of the blocking conditions is `SUGGESTION`' "Severity 꼬리: 이 변경이 낳은 지적 (넓힌 범위와 일치)"
 assert_file_absent "$PERSONA" 'tied to a changed line' "Severity 꼬리: 옛 「바뀐 줄에 묶인」 문구가 없다"

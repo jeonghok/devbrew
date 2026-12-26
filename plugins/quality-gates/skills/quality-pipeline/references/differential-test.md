@@ -40,7 +40,7 @@ R2~R5 · R7 · R9~R11 · R14 · R15 · R17 · R19~R21 은 `run-test-selection.sh
 `--reason kill-switch` 다(R22). 차등 결과 줄은 SKILL 의 kill switch 문단 펜스가 낸다. 러너도 같은 스위치를 보고 저장소 코드를 돌리지 않는다.
 
 실행 안 메모를 실행 임시 폴더(세션 폴더의 `run-tmp.txt` 첫 줄) 안에 만든다. 경로를 기억해 두고
-실행이 끝날 때까지 같은 메모를 쓴다(R6):
+이 실행이 끝날 때까지 이 메모만 쓴다(R6):
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -218,7 +218,7 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 
 ## D4 기준선 축 — 아직 돌지 않은 unit 만
 
-같은 실행 안에서 기준선 커밋은 바뀌지 않는다 — 아래 `<기준선 커밋>` 은 D0 이 정한 값이다. D3 과 같이 배정 파일의 러너마다
+이 실행의 기준선 커밋은 하나다 — 아래 `<기준선 커밋>` 은 D0 이 정한 값이다. D3 과 같이 배정 파일의 러너마다
 (unclaimed · support 제외) 메모에 관측된 행이 없는 unit 만 돌린다:
 
 ```bash
@@ -294,7 +294,7 @@ RD="${TOP}/.claude/quality-gates/<session-id>"
 
 ## D6 트리 정리 — 모든 종료 경로
 
-이 실행에서 만든 트리는 결과가 어떻든 지운다(R23). `remove` 는 만들 때 적은 주인 기록도 함께 지운다(약속은 `${CLAUDE_PLUGIN_ROOT}/references/workspace-convention.md`). 지울 트리가 없으면 건너뛴다:
+이 실행에서 만든 트리는 결과가 어떻든 지운다(R23). `remove` 는 만들 때 적은 주인 기록도 함께 지운다(약속은 `${CLAUDE_PLUGIN_ROOT}/references/workspace-convention.md`). 지울 트리가 없으면 건너뛴다. `remove` 가 거절하거나 지우지 못했다고 낸 줄이 있으면 그 줄을 사용자에게 그대로 보인다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -307,7 +307,7 @@ done
 
 Step 4 의 합성기에 싣는 판정 입력은 아래 표가 정한다. 실행 끝의 판정 줄은 차등 결과 줄을 쓴다(R24) — 이 절차는 값을 옮겨 적지 않는다.
 
-| 이 절차의 결과 | `verdict.py` 에 |
+| 이 절차의 결과 | 합성기에 |
 |---|---|
 | D0 의 kill switch | `--reason kill-switch` |
 | `diff_rc=0` 이고 `$RD/differential.yaml` 이 있다 | `--differential "$RD/differential.yaml"` |
@@ -341,7 +341,7 @@ python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis
 
 ## D8 실행 끝 — 메모 지우기
 
-파이프라인이 어느 경로로 끝나든(최종 판정 · Stop · 중단) 마지막에 메모를 지운다(R6). 최종 판정으로 끝나면 SKILL 의
+파이프라인이 어느 경로로 끝나든(최종 판정 · 중단) 마지막에 메모를 지운다(R6). 최종 판정으로 끝나면 SKILL 의
 `## Final verdict` 기록 펜스 바로 뒤, 게시 앞이다 — 기록은 메모가 아니라 세션 폴더의 사본을 읽는다.
 어느 경로든 SKILL 의 「실행 임시 폴더 지우기」 펜스 앞에 돈다 — 메모가 그 폴더 안에 있고, 이 펜스가 그 폴더의 기록(`run-tmp.txt`)을 읽는다:
 
