@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: CLAUDE.md docs/superpowers/roadmaps/HANDBOOK.md docs/plugin-authoring.md docs/git-workflow/commit-conventions.md shared/README.md plugins/**
+# guards: CLAUDE.md docs/superpowers/roadmaps/HANDBOOK.md docs/plugin-authoring.md docs/git-workflow/commit-conventions.md docs/git-workflow/branch-strategy.md shared/README.md plugins/**
 # 규약 정렬: CLAUDE.md · HANDBOOK.md(원칙 줄) · plugin-authoring.md에 능력
 # 상한(N≥5 하드 게이트 · 기본값 편향 · wall-clock budget)이
 # 없고, 저술 가이드가 agent model 규약 · 끄는 길 · 트리 주석을 지금 장치대로 말하는지 검증한다.
@@ -18,6 +18,7 @@ CLAUDE_MD="CLAUDE.md"
 HANDBOOK="docs/superpowers/roadmaps/HANDBOOK.md"
 AUTHORING="docs/plugin-authoring.md"
 CC="docs/git-workflow/commit-conventions.md"
+BS="docs/git-workflow/branch-strategy.md"
 
 # plugins/ 에서 읽는 경로 — 아래 단언과 --emit-scanned 가 같은 함수를 쓴다.
 cite_files()  { find plugins -name '*.md' -not -path '*/tests/*' -not -name 'CHANGELOG.md' 2>/dev/null; }
@@ -25,7 +26,7 @@ entry_links() { find plugins/*/scripts -name entry_preflight.py -type l; }
 py_copies()   { grep -rl --exclude-dir=tests 'copy-of: shared/python/devbrew-python.sh' plugins; }
 
 if [ "${1:-}" = "--emit-scanned" ]; then
-  printf '%s\n' "$CLAUDE_MD" "$HANDBOOK" "$AUTHORING" "$CC" shared/README.md
+  printf '%s\n' "$CLAUDE_MD" "$HANDBOOK" "$AUTHORING" "$CC" "$BS" shared/README.md
   cite_files; entry_links; py_copies
   exit 0
 fi
@@ -214,6 +215,9 @@ assert_contains "$BUMP_C" '`plugins/<X>/tests/` · `CHANGELOG.md` · `README.md`
 assert_contains "$BUMP_C" 'X 가 심볼릭 링크로 싣는 `shared/` 파일' "CLAUDE.md 판 올림 규칙: 링크로 싣는 shared 파일"
 assert_contains "$BUMP_C" '`## [Unreleased]` 에만 적는다' "CLAUDE.md 판 올림 규칙: 브랜치는 Unreleased 에만"
 assert_contains "$BUMP_C" 'tools/release/merge_pr.py' "CLAUDE.md 판 올림 규칙: 머지 명령을 가리킨다"
+
+# 이 레포의 브랜치 규칙 문서는 rebase 금지를 원문 그대로 둔다
+assert_contains "$(cat "$BS" 2>/dev/null)" '`git rebase`는 절대 안 됨' "branch-strategy: rebase 금지 원문이 있다"
 
 # 저술 가이드가 공식 플러그인 끄기와 끄기 변수 규칙을 말한다
 for tok in 'per-plugin kill switch' 'hooks kill switch' '어떤 훅도 inspect해서 거부할 수 없고' 'DEVBREW_<PLUGIN>_DISABLE=1'; do
