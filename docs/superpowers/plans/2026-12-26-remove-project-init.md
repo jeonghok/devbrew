@@ -59,6 +59,13 @@
    - `test_changelog_integrity.sh` 의 「둘 다 실제로 배포된 버전인데」 · 「이쪽은 아무 주석도 없다」 를 하나를 말하는 문장으로 고친다.
 4. **PR 번호와 처분표의 끝난 자리(AC7 · AC8)는 PR 을 연 뒤 리더가 채운다.** 기록 줄에는 `PR #<번호>` 로 둔다.
 
+## 지우면 깨지는 테스트 — 2026-12-26 에 다시 센 것
+
+`7a633906a` 의 사본에서 플러그인과 마켓플레이스 항목만 고치고 관련 테스트 열다섯을 돌렸다. 열하나가 깨졌고 설계의 옛 수와 같다. 나머지 테스트는 다시 돌리지 않았다.
+
+- 깨짐: `test_check_deps` · `test_entry_dep_needs` · `test_entry_preflight` · `test_switch_tables` · `test_skill_cost_class_place` · `test_inline_python_isolated` · `test_python_floor` · `test_charter_citations` · `test_invocation_surface` · `test_governance_no_capability_caps` · `test_no_write_matcher_hooks_repo`
+- 통과: `test_changelog_integrity` · `test_plugin_description_parity` · `test_utf8_explicit` · `test_guards_coverage_bidirectional`
+
 ---
 
 ### Task 1: 가벼운 다시 확인 (AC9)
