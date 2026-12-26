@@ -1386,6 +1386,20 @@ class Leftovers(StartBase):
                 self.assertEqual([json.loads(path.read_text(encoding="utf-8"))["closed"] for _, path in made], closed, r.err)
         self.assertEqual(made[0][1].stat().st_mtime_ns, written)   # 새것으로 보이면 세션 폴더의 정리가 밀린다
 
+    def test_a_sweep_cut_short_does_not_start_with_the_same_leftover(self):
+        made = [self.other(n, started_at=time.time()) for n in ("session-a", "session-b")]
+        for state, path in made:
+            path.write_text(json.dumps({**state, "started_at": time.time() - 2 * 86400}), encoding="utf-8")
+        tried = []
+
+        def cut(run, *more):
+            tried.append(run.run_id)
+            raise KeyboardInterrupt
+        with mock.patch.object(self.cr, "close_run", cut):
+            for _ in made:
+                self.assertEqual(self.start().last, "codex-review: FAILED interrupted")
+        self.assertEqual(tried, [state["run_id"] for state, _ in made])
+
     def test_a_leftover_that_can_never_be_removed_does_not_keep_the_later_ones(self):
         made = [self.other(n, started_at=time.time()) for n in ("session-a", "session-b")]
         foreign = self.put(self.top / ("other/.claude/worktrees/qg-codex-a-" + made[0][0]["run_id"]) / "keep").parent
