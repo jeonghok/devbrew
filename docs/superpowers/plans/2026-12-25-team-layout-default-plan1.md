@@ -304,7 +304,7 @@ done
 - Modify: `plugins/spec-distill/references/conducting-team.md`(「사람 줄이 될 질문」 곁 · 「검수 걸음의 qg」) · `plugins/spec-distill/references/conductor-dispatch.md`(`### team 형식 — 계획 · 구현 담당자` 펜스)
 - Test: `plugins/spec-distill/tests/test_human_gate.sh`
 
-- [ ] **Step 1: 테스트를 더한다** — 파일 끝(`finish` 앞)에 새 레포로 한 묶음. 스크립트를 고치지 않으므로 처음부터 통과한다(사본에서 돌려 봤다). 망가뜨려 보기: 둘째 `approved` 를 빼면 마지막 단언이 붉다.
+- [x] **Step 1: 테스트를 더한다** — 파일 끝(`finish` 앞)에 새 레포로 한 묶음. 스크립트를 고치지 않으므로 처음부터 통과한다(사본에서 돌려 봤다). 망가뜨려 보기: 둘째 `approved` 를 빼면 마지막 단언이 붉다.
 
 ```bash
 repo_copy "$T0/m" new && ok "M: 팀 레포를 세웠다(${TM})" || { no "M: 팀 레포를 세우지 못했다"; finish; exit 1; }
@@ -319,12 +319,12 @@ approved "spec 승인" E1 - - 2026-11-23 && push_br feature/tm-e1
 check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 ```
 
-- [ ] **Step 2: 돌린다** — `bash plugins/spec-distill/tests/test_human_gate.sh`. 기대: 통과.
-- [ ] **Step 3: `conducting-team.md` 에 「승인 뒤 바뀐 설계」 글머리를 둔다.** 설계 §3 의 다섯을 그 뜻 그대로 옮긴다: 담당자는 승인된 설계를 따른다 · 바로 묻는 것과 그 차례 · 쌓는 것(`결정` 줄마다 「승인 전 고침 — 다시 승인받을 때까지 지금 설계대로 한다」, 담당자가 일하는 동안은 대기 줄) · 반영하고 다시 승인받는 두 자리(계획 확인 · 구현 중 물음) · 구현이 끝난 뒤에는 본문을 고치지 않는다(결과 대조가 담당자가 끝낸 커밋의 본문과 견준다).
-- [ ] **Step 4: 같은 파일의 「검수 걸음의 qg」 끝 문장에 예외를 더한다.** 「검수 반려로 다시 보낸 시도가 돌아온 때에는 … 합치기를 하지 않는다」 뒤에: 결과 대조가 합친 자리가 여럿이라 기본 브랜치를 한 번 더 합치라는 사유로 멈췄을 때는 합친다.
-- [ ] **Step 5: `conductor-dispatch.md` 의 team 펜스에서 REVIEW.md 문장 바로 뒤에 더한다.** 「기본 브랜치에서도 똑같이 실패하는 것을 돌려서 확인한 테스트는 반려 사유가 아니다. 그 이름은 결과 파일의 `본 실패:` 줄에 적는다. 확인하지 못했으면 반려 사유로 둔다.」 AC9 는 Task 12 의 걷기에서 본다.
-- [ ] **Step 6: 두 파일을 읽는 테스트를 돌린다** — `test_human_lines` · `test_qg_review_reference` · `test_conductor_dispatch_reference` · `test_plain_gate_templates` · `test_walk_docs` · `test_model_tier_sites`.
-- [ ] **Step 7: 커밋** — `docs(spec-distill): 승인 뒤 고침을 모아 묻고 원래 실패로 반려하지 않는다`
+- [x] **Step 2: 돌린다** — `bash plugins/spec-distill/tests/test_human_gate.sh`. 기대: 통과.
+- [x] **Step 3: `conducting-team.md` 에 「승인 뒤 바뀐 설계」 글머리를 둔다.** 설계 §3 의 다섯을 그 뜻 그대로 옮긴다: 담당자는 승인된 설계를 따른다 · 바로 묻는 것과 그 차례 · 쌓는 것(`결정` 줄마다 「승인 전 고침 — 다시 승인받을 때까지 지금 설계대로 한다」, 담당자가 일하는 동안은 대기 줄) · 반영하고 다시 승인받는 두 자리(계획 확인 · 구현 중 물음) · 구현이 끝난 뒤에는 본문을 고치지 않는다(결과 대조가 담당자가 끝낸 커밋의 본문과 견준다).
+- [x] **Step 4: 같은 파일의 「검수 걸음의 qg」 끝 문장에 예외를 더한다.** 「검수 반려로 다시 보낸 시도가 돌아온 때에는 … 합치기를 하지 않는다」 뒤에: 결과 대조가 합친 자리가 여럿이라 기본 브랜치를 한 번 더 합치라는 사유로 멈췄을 때는 합친다.
+- [x] **Step 5: `conductor-dispatch.md` 의 team 펜스에서 REVIEW.md 문장 바로 뒤에 더한다.** 「기본 브랜치에서도 똑같이 실패하는 것을 돌려서 확인한 테스트는 반려 사유가 아니다. 그 이름은 결과 파일의 `본 실패:` 줄에 적는다. 확인하지 못했으면 반려 사유로 둔다.」 AC9 는 Task 12 의 걷기에서 본다.
+- [x] **Step 6: 두 파일을 읽는 테스트를 돌린다** — `test_human_lines` · `test_qg_review_reference` · `test_conductor_dispatch_reference` · `test_plain_gate_templates` · `test_walk_docs` · `test_model_tier_sites`.
+- [x] **Step 7: 커밋** — `docs(spec-distill): 승인 뒤 고침을 모아 묻고 원래 실패로 반려하지 않는다`
 
 ### Task 7: 미룸 답 · 넘김 확인 · 끝내기 관문이 새 형식에서 돈다
 
