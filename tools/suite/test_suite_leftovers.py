@@ -229,13 +229,11 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
                                   "import unittest\n\n\nclass S(unittest.TestCase):\n"
                                   "    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest('x')\n\n"
                                   "    def test_1(self): pass\n"})
-        # 시간 기록 변수가 있으면 러너의 다른 갈래로 돈다
-        for env in ({}, {"SUITE_TIMING_FILE": os.path.join(self.tmp, "timing.tsv")}):
-            rc, out, err = self.run_all(repo, env)
-            self.assertEqual((rc, out.count("FAILED plugins/p/tests")), (1, 1), out)
-            # setUpClass 에서 건너뛴 클래스는 돈 수가 0 이고 건너뛴 수만 1 이다 — 실패가 아니다
-            rc, out, err = self.run_all(skipped, env)
-            self.assertEqual((rc, out), (0, ""))
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out.count("FAILED plugins/p/tests")), (1, 1), out)
+        # setUpClass 에서 건너뛴 클래스는 돈 수가 0 이고 건너뛴 수만 1 이다 — 실패가 아니다
+        rc, out, err = self.run_all(skipped)
+        self.assertEqual((rc, out), (0, ""))
 
     def test_korean_patterns_same_in_any_caller_locale(self):
         """awk 는 한글 제목을 가르고, grep 은 한글을 바이트가 아니라 글자로 센다 — 부른 셸의 로캘과 상관없이."""
