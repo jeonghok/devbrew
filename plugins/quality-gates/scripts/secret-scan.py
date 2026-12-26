@@ -18,10 +18,10 @@ after ```, which may be a language name (`line_readings`), are read more than on
 
 NOT caught: a key split by any other mark (HTML tags, italics, strikethrough,
 zero-width characters) or by a line break, and a key wrapped in a single `_`. Three
-rare shapes: a corpus value with three or more `_` in a row, only part of it bold by
+rare shapes: a corpus value with two or more `_` in a row, only part of it bold by
 `__`; a Google key with `__` of its own that `__` also splits, stuck to a word with
 some 60 underscores before it (MAX_PAIRS); a corpus value of much repeated characters
-cut by mixed marks into more than MAX_PIECES pieces.
+that marks join to other letters and cut into more than MAX_PIECES pieces.
 Markdown is not parsed: a `<!--` written as text is told apart only in code fences,
 code spans and after a backslash. Elsewhere (an indented code block, a fence inside a
 quote) a split that depends on telling them apart can still pass.
@@ -93,9 +93,9 @@ KNOWN_RULES = [
     # of a word, so the rule starts again from it instead of rescanning. `(?=(?P<s>…))(?P=s)`
     # takes the run whole: giving back its characters one by one cannot help.
     # The password holds at least one character that is neither a mark nor a backtick:
-    # those alone show nothing.
-    ("credential-url", rf"[a-zA-Z](?=(?P<s>[a-zA-Z0-9+.\-]*))(?P=s)(?:[{MARKS}]+[0-9+.\-][a-zA-Z0-9+.\-]*)*[{MARKS}]*" + _word("://")
-                       + rf"[^\s/:@]*:[`{MARKS}]*[^\s/:@`{MARKS}][^\s/:@]*@", 0),
+    # those alone show nothing, and neither does emphasis around a comment (`**<!-- -->**`).
+    ("credential-url", rf"[a-zA-Z](?=(?P<s>[a-zA-Z0-9+.\-]*))(?P=s)(?:[{MARKS}]+[0-9+.\-][a-zA-Z0-9+.\-]*)*[`{MARKS}]*" + _word("://")
+                       + rf"[^\s/:@]*:(?![*_~]*[{MARKS}]+[*_~][*_~{MARKS}]*@)[`{MARKS}]*[^\s/:@`{MARKS}][^\s/:@]*@", 0),
 ]
 KNOWN_PATTERNS = [(name, re.compile(("" if name.startswith("pem") else r"(?a:\b)") + rule, flags))
                   for name, rule, flags in KNOWN_RULES]

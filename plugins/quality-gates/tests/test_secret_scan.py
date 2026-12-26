@@ -422,6 +422,8 @@ class SecretScanTeeth(unittest.TestCase):
         ends = "AIza" + "Sy__B1c2D3e4F5g6H7i8J9k0L1m2N3o4P5_"
         url = "redis" + "://:"
         cases = {
+            "password of stars": url + "**@localhost",
+            "password of stars, scheme in backticks": "`redis" + "`://user:**@localhost",
             "password of stars, entity": url + "**&#64;localhost",
             "password of stars, backslash": url + "**\\@localhost",
             "password of stars, comment": url + "**<!-- x -->@localhost",
@@ -446,6 +448,9 @@ class SecretScanTeeth(unittest.TestCase):
             "three backticks": head + "user:```@cache",
             "comment in backticks": head + "user:`" + note + "`@cache",
             "bold user": head + "**user**:" + note + "@cache",
+            "comment in bold": head + "user:**" + note + "**@cache",
+            "comment in bold underscores": head + "user:__" + note + "__@cache",
+            "comment in italics": head + "user:*" + note + "*@cache",
             "bold address": "**" + head + "user:" + note + "@cache**",
             "backslash": "redis\\://user:" + note + "\\@cache",
             "backslash before the comment": head + "user:\\" + note + "@cache",
