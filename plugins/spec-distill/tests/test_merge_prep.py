@@ -1495,6 +1495,27 @@ class FillTestedTests(StackRepo):
         for extra in (("--tested-output", str(self.output)), ("--tested", self.mid, "--mode", "recheck"), ("--tested", self.mid[:8])):
             self.assertIn("--tested", self.refused(2, *extra), extra)
 
+    def test_both_texts_say_what_to_do_after_a_fix(self):
+        """고친 뒤의 길 — 다시 돌리지 않고, 머리에는 시험한 끝을 그대로 두고, 기본 브랜치를 합쳐 다시 대조할 때만 `--tested` 를 뗀다."""
+        for extra in ((), ("--tested-output", str(self.output))):
+            text = self.sent("--tested", self.mid, *extra)
+            for want in ("1 이나 3 에서 고친 것이 있으면", "고친 뒤에도 시험한 끝", "`--tested` 를 떼고"):
+                self.assertEqual(text.count(want), 1, (extra, want))
+
+    def test_a_failed_bundle_leaves_only_the_new_failure_after_the_fix(self):
+        """지시서의 차례 그대로 — 실패한 묶음의 출력으로 보내고, 고침을 올린 뒤, 묶음의 커밋과 `--judged-base` 로 받는다."""
+        self.output.write_text("%s\n- 이 브랜치에만 있는 실패 1개: x\n판정: 새 실패 1개\n" % self.head_line, encoding="utf-8")
+        self.sent("--tested", self.mid, "--tested-output", str(self.output))
+        copied = self.suite.read_text(encoding="utf-8")
+        self.commit(self.w, "a1.txt.fix", "feature/a1")
+        self.write_all(verdict="판정: 새 실패 1개", code="1", newfail="x")
+        self.suite.write_text(copied, encoding="utf-8")
+        rc, out, err = self.check("--tested", self.mid, "--judged-base", self.base)
+        lines = out.splitlines()
+        self.assertEqual((rc, lines[0]), (1, "머지 준비 결과 대조: 받지 않음 — 어긋남 1개"), out + err)
+        self.assertIn("새 실패가 남았다", lines[1])
+        self.assertTrue(any("a1.txt.fix" in ln for ln in lines[2:]), lines)
+
     def test_two_prs_share_one_run(self):
         """진짜 `merge_check.py run --tested` 를 한 번만 돌리고, 묶음 속 두 PR 이 모두 그 결과로 받아진다."""
         p = subprocess.run([sys.executable, str(SCRIPTS / "merge_check.py"), "run", "--roadmap", RM, "--branch", "feature/b1", "--root", str(self.w),

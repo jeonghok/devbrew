@@ -247,8 +247,10 @@ def check_tested(root: Path, tested: str, inside) -> None:
     for name, commit in inside:
         rc, _o, err = git(root, "merge-base", "--is-ancestor", commit, tested)
         if rc:
+            whole = rc == 1 and git(root, "rev-parse", "--is-shallow-repository")[1].strip() == "false"
             raise Stop(3, "--tested 커밋 %s 에 %s(%s)이 %s" % (
-                tested[:8], name, commit[:8], "들어 있지 않다" if rc == 1 else "들어 있는지 확인하지 못했다: %s" % err[-200:]))
+                tested[:8], name, commit[:8], "들어 있지 않다" if whole
+                else "들어 있는지 확인하지 못했다: %s" % (err[-200:] or "이력이 잘린 얕은 클론이거나 그런지 알 수 없다")))
 
 
 def make_copies(root: Path, work: Path, branch: str, tested=None):

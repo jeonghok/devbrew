@@ -521,6 +521,11 @@ for v in "" "${TOP:0:8}" feature/s2 "$(printf '%040d' 0)"; do
   out="$(mc --branch feature/s2 --tested "$v")"; rc=$?
   assert_eq "$rc $(headline "$out" feature/s2 '.*')" "3 0" "쌓은 커밋: 쓸 수 없는 값 「${v}」 이면 시험하지 않는다"
 done
+printf '%s\n' "$TOP" > "$W/.git/shallow"   # 이력이 잘린 클론 — 조상이 아니라는 git 의 답을 믿을 수 없다
+out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?; rm -f "$W/.git/shallow"
+assert_eq "$rc" "3" "쌓은 커밋: 얕은 클론이면 멈춘다"
+assert_contains "$out" "확인하지 못했다" "쌓은 커밋: 얕은 클론이면 확인하지 못했다고 한다"
+assert_not_contains "$out" "들어 있지 않다" "쌓은 커밋: 얕은 클론이면 들어 있지 않다고 하지 않는다"
 put more.txt more; g add -A; g commit -qm more; g push -q origin trunk
 out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?
 assert_eq "$rc" "3" "쌓은 커밋: 지금 기본 브랜치 끝이 들어 있지 않으면 멈춘다"
