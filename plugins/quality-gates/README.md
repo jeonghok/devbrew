@@ -191,7 +191,7 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 
 **게시** (v10 ③) — 판정 뒤 파이프라인이 sink `scripts/publish-comment.sh` 를 한 번 부른다. PR 은 지금 브랜치의 것을 origin 에서 찾는다(gh 호출마다 `-R <host>/<owner>/<repo>` — upstream 원격이 있는 fork 에서도 origin 의 PR). 열린 PR 이 origin 안의 PR 이고(fork PR 이 아니고) 그 head 가 지금 HEAD 와 같으면 새 코멘트 하나(이해글 + 판정 줄)를 남기고, 없거나 · 닫혔거나 · fork PR 이거나 head 가 다르거나 · kill switch · scan 실패 · 65,536자 초과면 `skipped: <사유>` 한 줄로 알린다(판정은 그대로). 사유 리터럴은 `kill-switch` · `no-pr` · `pr-closed` · `pr-mismatch` · `already-posted` · `too-long` · `gh-unavailable` · `scan-failed` 이다. `skipped: already-posted` 는 이 PR 에 지금 gh 계정이 이번 본문과 같은 댓글을 이미 달았다는 뜻이다 — sink 가 게시 전에 GitHub 의 댓글 목록(모든 쪽)에 묻는다. 묻지 못하면 게시하고 `> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).` 를 보인다. `skipped: gh-unavailable` 은 PR 조회 실패 · 코멘트 쓰기 실패를, `scan-failed` 는 비밀값 의심 · 이미지·HTML 태그 · merge-base 없음 · corpus 생성 실패 · 길이 측정 실패를 뜻한다. gh 가 없으면 `failed: gh-unavailable`, gh 가 origin 호스트에 로그인돼 있지 않으면(활성 계정 기준 — `gh auth status --active --hostname <origin 호스트>`) `failed: gh-unauthenticated`, origin 이 없거나 그 URL 에서 레포를 못 읽거나 gh 가 그 레포를 다루지 못하면(GitHub 이 아니거나 접근 권한이 없다) `failed: no-origin` 으로 건너뛰지 않고 실패를 알린다 — 설치 · 확인 안내는 sink 의 stderr 에 있고 파이프라인이 그대로 보인다. 게시는 판정 그대로 한다 — 막는 지적으로 끝난 직접 호출도 판정을 게시한다. 커밋 안 된 추적 변경이 있는 실행도 sink 를 부르지 않고 `게시 안 함 — 커밋 안 된 변경이 있다(판정이 PR 의 커밋과 다르다 — 커밋·푸시 뒤 다시 /quality-gates:quality-pipeline)` 를 낸다 — 판정이 본 코드가 PR 의 커밋에 없어서다(qg 세션 폴더 `.claude/quality-gates/` 와 untracked 파일은 보지 않는다). 같은 실행에서 게시 펜스를 다시 돌리면 거절하지 않고 처음과 같은 길을 다시 탄다 — 첫 번째가 코멘트를 달았으면 sink 가 `skipped: already-posted` 로 끝내고, 건너뛰었거나 실패했으면 다시 게시를 시도한다. result.md 의 `## 게시` 절은 하나뿐이고 마지막으로 돌린 실행의 줄로 바뀐다(펜스가 덧붙인 자리를 세션 파일 `publish-at.txt` 에 적어 두고 그 자리를 바꿔 쓴다). 「이미 게시함」 은 GitHub 이 정한다 — result.md 의 `## 게시` 줄이나 세션 폴더의 파일은 게시 여부를 정하지 않는다. 오케스트레이터는 gh 를 직접 부르지 않는다. 지적 목록 · SUGGESTION 은 로컬 결과(`.claude/quality-gates/<sid>/result.md`)에만 남는다.
 
-**게시의 알려진 한계** — secret-scan 이 보는 글은 git 이 보여 주는 `merge-base..HEAD` 의 텍스트 변경(커밋 메시지 포함), 작업 트리의 변경, 그리고 바뀐 텍스트 파일의 현재 내용이다. 아래는 그 밖이라 보지 못한다. 알려진 패턴의 비밀값은 코멘트 안 어디에 있든 막는다. 낯선 고엔트로피 값은 코멘트에 든 값이 위 글 안에도 있을 때만 막는다.
+**게시의 알려진 한계** — secret-scan 이 보는 글은 git 이 보여 주는 `merge-base..HEAD` 의 텍스트 변경(커밋 메시지 포함), 작업 트리의 변경, 그리고 바뀐 텍스트 파일의 현재 내용이다. 아래는 그 밖이라 보지 못한다. 알려진 패턴의 비밀값은 위 글에 없어도 막는다 — HTML 주석 · 굵게 표시(`**` · `__`) · 문자 엔티티 · 역슬래시로 쪼갠 키, 한글이 바로 붙은 키, 백틱에 붙거나 백틱으로 쪼갠 키, 같은 표시가 키를 쪼개면서 옆 글자와도 가르는 것(`is**AK**IA…**is`)도 그렇다. 그 밖의 표시(HTML 태그 · 기울임 · 취소선 · 폭 없는 글자)나 줄바꿈으로 쪼갠 키, 밑줄 하나로 감싸 기울임으로 쓴 키(`_AKIA…_`)는 지나갈 수 있다. 드문 꼴 넷은 이 목록 뒤에 적었다. 처음 보는 꼴의 낯선 고엔트로피 값은 코멘트에 든 값이 위 글 안에도 있을 때만 막는다.
 
 - `.env` 같은 무시된 파일, 그리고 변경 밖에서 오케스트레이터가 읽은 것(e2e 로그 · 환경 파일 등)
 - 토픽 스코프의 형제 브랜치에만 있는 내용(`/quality-gates:quality-pipeline` 은 함께 리뷰하지만 이 브랜치의 글이 아니다)
@@ -202,6 +202,13 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 - 병합 충돌 해소에만 있는 줄
 - qg 세션 폴더 `.claude/quality-gates/` 의 파일(게시 본문 자신이 거기 산다)
 - 한 가지는 일부러 막는다: 위 글 어디든(바뀐 파일 · 커밋 메시지) `=== QG CORPUS (degraded` 로 시작하는 줄이 있으면 게시하지 않는다(fail-closed).
+
+비밀값이 지나갈 수 있는 드문 꼴 넷:
+
+- 값 안에 밑줄이 둘 이상 이어진 처음 보는 값의 일부만 `__` 로 굵게 한 것
+- `__` 로 쪼갠 Google 키(키에도 `__` 가 있는 것)의 바로 앞에 밑줄이 수십 개(60개쯤) 든 글자가 띄어쓰기 없이 붙은 것
+- 같은 글자가 많이 되풀이되는 처음 보는 값을 옆 글자에 표시로 붙인 채 64조각 넘게 쪼갠 것
+- 접속 주소의 비밀번호가 `*` · `_` · `~` 뿐이고 그 주소에 굵게 표시 · 백틱 · 주석이 겹친 것, 또는 비밀번호가 백틱뿐인 것. 꾸밈 없이 적은 `*` · `_` · `~` 와, 글자나 숫자가 하나라도 든 것은 막는다
 
 판정과 PR 의 어긋남 — 커밋 안 된 추적 변경은 펜스가 막는다. 푸시하지 않은 로컬 커밋이 있으면 PR 의 head 가 지금 HEAD 와 달라 sink 가 `skipped: pr-mismatch` 로 건너뛴다(같은 이름의 옛 PR · fork PR 도 같다 — 브랜치 이름으로 찾은 PR 에는 head 와 레포가 맞을 때만 단다). untracked 파일은 게시를 막지 않는다(추적 파일 변경만 본다).
 
@@ -350,15 +357,15 @@ anti-corollary(subagent spray) instantiation은 규모를 두 번 알리는 **tr
 
 | 이럴 때 | 친다 | 나오는 것 |
 |---|---|---|
-| 지금 바꾼 것을 내보내기 전에 | `/quality-gates:quality-pipeline` | 판정 하나와 고칠 목록(막는 지적 · 제안 · 차등 회귀). 코드는 고치지 않는다 — 고친 뒤 다시 부르고, 기본은 고친 부분만 `range` 로 본다. 판정 전에 앱을 띄워 걸어 볼지 묻는다. 열린 PR 이 있으면 코멘트 하나를 단다 |
-| 브랜치 전체를 보고 싶을 때 | `/quality-gates:quality-pipeline branch` | 기본 브랜치 대비 브랜치 전체 diff 의 판정 |
+| 지금 바꾼 것을 내보내기 전에 | `/quality-gates:quality-pipeline` | 브랜치에서 바뀐 것과 커밋 안 된 변경의 판정 하나와 고칠 목록(막는 지적 · 제안 · 차등 회귀). 코드는 고치지 않는다 — 고친 뒤 다시 부르고, 기본은 고친 부분만 `range` 로 본다. 판정 전에 앱을 띄워 걸어 볼지 묻는다. 열린 PR 이 있으면 코멘트 하나를 단다 |
+| 커밋된 것만 볼 때 | `/quality-gates:quality-pipeline branch` | 기본 브랜치 대비 이 브랜치에 커밋된 변경의 판정. 커밋 안 된 변경은 보지 않는다 |
 | 일부 경로만 볼 때 | `/quality-gates:quality-pipeline --paths <glob>...` | 바뀐 파일 중 그 glob 에 맞는 것만 리뷰한 판정 |
 | 지난 커밋들을 한꺼번에 볼 때 | `/quality-gates:quality-pipeline range <시작>[..<끝>]` | 시작 커밋부터 끝 커밋까지 변경의 판정. 끝을 생략하면 기본 브랜치 끝(`origin/HEAD`)이다. 앱을 걷지 않고 PR 코멘트도 달지 않는다 |
 | 문서 · 설계 · 설정을 비평받을 때 | `/quality-gates:artifact-critique <path>` | 비평 · 수정 라운드(라운드마다 커밋). 경로를 여럿 적을 수 있고, `--findings-only` 를 붙이면 고치지 않고 지적만 받는다. 코드는 `/quality-gates:quality-pipeline` 로 본다 |
 
 `/quality-gates:quality-pipeline critique …` 는 실행하지 않고 위 새 이름을 안내한다(종료 코드 2).
 
-**`--suite-lock <잠금 폴더의 절대경로>`.** 지휘하는 쪽이 다른 전체 테스트와 겹치지 않게 부를 때 위 표의 `/quality-gates:quality-pipeline …` 명령 끝에 붙인다(범위를 고르는 인자가 아니다). 차등 테스트가 테스트 명령마다 그 잠금을 쥐고, 명령을 하나씩 돌린다. 잠금이 잡혀 있거나 쓸 수 없으면 기다리지 않고 잠금 없이 돌리며 `> [quality-gates] 차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — 결과가 경합일 수 있다(잠금 주인: <이름> · <잡은 시각>).` 를 한 번 보이고 결과 파일의 `## 차등 테스트` 에도 남긴다 — 판정은 그대로다. 값이 없거나 `-` 로 시작하거나 절대경로가 아니거나 부모 폴더가 없으면 시작에서 멈춘다. 붙이지 않으면 출력이 전과 같다.
+**`--suite-lock <잠금 폴더의 절대경로>`.** 지휘하는 쪽이 다른 전체 테스트와 겹치지 않게 부를 때 위 표의 `/quality-gates:quality-pipeline …` 명령 끝에 붙인다(범위를 고르는 인자가 아니다). 차등 테스트가 테스트 명령마다 그 잠금을 쥐고, 명령을 하나씩 돌린다. 잠금이 잡혀 있거나 쓸 수 없으면 기다리지 않고 잠금 없이 돌리며 `> [quality-gates] 차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — 결과가 경합일 수 있다(잠금 주인: <이름> · <잡은 시각>).` 를 한 번 보이고 결과 파일의 `## 차등 테스트` 에도 남긴다 — 판정은 그대로다. 겹침을 기록하지 못하면 그 줄이 명령마다 까닭과 함께 나오고, 그 겹침은 결과 파일에 남지 않는다. 겹침 기록이 있는데 비었거나 읽지 못하면 결과 파일에는 겹쳤는지 확인하지 못했다고 적는다. 값이 없거나 `-` 로 시작하거나 절대경로가 아니거나 부모 폴더가 없으면 시작에서 멈춘다. 붙이지 않으면 출력이 전과 같다.
 
 `both` · `review` · `runtime` · `--skip-runtime` 은 제거됐다 — 한 줄 공지 후 그대로 진행한다(한 파이프라인이라 게이트 범위가 없다).
 
@@ -388,9 +395,9 @@ git 이 바이너리로 보는 파일(이미지 · 폰트 같은 진짜 바이�
 - 범위는 이미 있는 커밋이라 지금 체크아웃과 다를 수 있다. 그래서 범위 모드는 앱을 걷지 않고 PR 코멘트도 달지 않는다(게시 펜스가 범위 모드를 거절한다). 고칠 목록은 다른 모드처럼 남긴다.
 - 범위를 풀지 못하면(시작 · 끝을 못 찾음 · 시작이 끝의 조상이 아님 · 빈 범위 · `-` 로 시작하거나 `...` 를 쓴 모양) 그 사유를 알리고 판정 없이 멈춘다. `range` 는 `branch` · `--paths` 와 함께 줄 수 없다.
 
-암묵 session 범위로 돌 때는 이번 세션에서 바뀐 파일을 리뷰한다는 것과 그 수를 밝힌다. 토픽이면 토픽 키 · 바뀐 파일 수 · 구성원 브랜치를, 범위 모드면 시작과 끝 · 커밋 수 · 바뀐 파일 수 · 리뷰어가 읽는 트리(끝 커밋의 임시 트리)를 밝힌다. 자연어로 브랜치 전체 리뷰 의도를 말하면 모델이 `branch` 범위로 해석한다.
+암묵 session 범위로 돌 때는 브랜치에서 바뀐 것과 커밋 안 된 변경을 리뷰한다는 것과 그 파일 수, 커밋된 것만 보려면 `branch` 를 쓴다는 것을 밝힌다. 토픽이면 토픽 키 · 바뀐 파일 수 · 구성원 브랜치를, 범위 모드면 시작과 끝 · 커밋 수 · 바뀐 파일 수 · 리뷰어가 읽는 트리(끝 커밋의 임시 트리)를 밝힌다. 자연어로 브랜치 전체 리뷰 의도를 말하면 모델이 `branch` 범위로 해석한다(커밋 안 된 변경은 빠진다).
 
-판정은 `clean` · `defect` · `not-certified (<사유>)` 중 하나다. 판정 줄은 `qg: <판정> · 막는 지적 B · 선택 O · 차등 새 실패 F[ · e2e E] · <sha>` 꼴이다 — `B` 는 막는 지적(CRITICAL · IMPORTANT) 수, `O` 는 선택 사항(SUGGESTION) 수, `F` 는 차등 테스트의 새 실패 수다. e2e 칸은 걷기 직후 게이트의 결과(`pass` · `fail` · `미확인` · `무효`)이거나 걷지 않은 까닭(`안 함` · `걸을 것 없음` · `걸을 도구 없음` · `꺼짐(kill switch)`)이다. 막는 지적이나 차등 defect 가 있어도 qg 는 코드를 고치지 않는다. 고칠 것은 `result.md` 의 `## 고칠 목록`(`### 막는 지적` · `### 제안` · `### 차등 회귀`)에 남고, 사용자가 고친 뒤 qg 를 다시 부른다.
+판정은 `clean` · `defect` · `not-certified (<사유>)` 중 하나다. 판정 줄은 `qg: <판정> · 막는 지적 B · 선택 O · 차등 새 실패 F[ · e2e E] · <sha>` 꼴이다 — `B` 는 막는 지적(CRITICAL · IMPORTANT) 수, `O` 는 선택 사항(SUGGESTION) 수다. `F` 는 차등 테스트의 새 실패 칸이고 셋 중 하나다 — 새 실패 수(고른 테스트를 모두 쟀다), `수(확인 못 한 것 있음)`(잰 테스트는 있지만 돌지 못했거나, 맡을 러너가 없거나, 오류로 끝났거나, 새 실패를 가를 수 없는 테스트가 있다), `안 잼`(차등 테스트를 돌지 않았거나 하나도 재지 못했다). e2e 칸은 걷기 직후 게이트의 결과(`pass` · `fail` · `미확인` · `무효`)이거나 걷지 않은 까닭(`안 함` · `걸을 것 없음` · `걸을 도구 없음` · `꺼짐(kill switch)`)이다. 막는 지적이나 차등 defect 가 있어도 qg 는 코드를 고치지 않는다. 고칠 것은 `result.md` 의 `## 고칠 목록`(`### 막는 지적` · `### 제안` · `### 차등 회귀`)에 남고, 사용자가 고친 뒤 qg 를 다시 부른다.
 
 차단 스위치: `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 은 차등 테스트를 건너뛴다(판정은 `not-certified (kill-switch)`).
 
@@ -477,6 +484,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 | `DEVBREW_QUALITY_GATES_DISABLE_CRITIQUE` | 문서 비평 | 은퇴 | `/quality-gates:artifact-critique` 를 부르지 않는다 |
 | `DEVBREW_QUALITY_GATES_DISABLE_E2E` | e2e 걷기 | 은퇴 | e2e 질문에 「아니오」 로 답한다. 실행 자체를 막으려면 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST` |
 | `DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC` | 의도 점검 | 은퇴 | 없음 — 단계를 지웠다(19.0.0) |
+| `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` | 의도 입력을 codex 에 싣는 것 | 은퇴 | 없음 — 의도는 늘 실린다. codex 를 끄려면 `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` |
 | `DEVBREW_SKIP_HOOKS=quality-gates:qg-gc` | 남의 세션 폴더 정리 | 은퇴 | 유예 시간 `DEVBREW_QUALITY_GATES_TTL_HOURS` 를 크게 준다 |
 <!-- switches:end -->
 
@@ -554,7 +562,6 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 
 | Env var | 효과 |
 |---|---|
-| `DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE` | **제거됨(13.0.0)** — 의도 입력은 언제나 codex 에 실린다. codex 를 끄려면 `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` 을 쓴다. 이 변수를 `1` 로 두어도 달라지는 것이 없고 알림도 나오지 않는다. |
 | `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` | ② 차등 테스트를 통째로 건너뛴다(리뷰 대상 저장소의 코드를 호스트 권한으로 돌리지 않는다). 판정은 `not-certified (kill-switch)` 다 — `clean` 도 실패도 아니다. `run-test-selection.sh` 도 집행한다(`run` 이 저장소 코드를 돌리지 않는다). 같은 약속으로 e2e 부팅도 막는다 — `e2e-state.sh` 가 지문 · 부팅을 거부하고 판정 줄의 e2e 칸이 `꺼짐(kill switch)` 이다. 코드 리뷰와 문서 비평, spec-distill 문서 리뷰의 codex 에게는 첫 글에 테스트와 재현 코드를 돌리지 말라고 적고 쓰기 자리를 주지 않지만, 명령 실행 자체는 막지 못한다. |
 
 자체 테스트 격리용 샌드박스(`create-sandbox` · `mutation-guard`)와 그 스위치는 v10.0.0 에서

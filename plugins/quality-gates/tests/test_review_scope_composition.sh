@@ -132,6 +132,14 @@ assert_contains "$DEG" '이때는 아래 문서 경로 공시 · 상태 파일 �
 assert_contains "$DEG" '차등 테스트의 D2 가 같은 기준선을 풀지 못해 exit 4 로 멈추므로 판정 입력이 error-axis 가 된다' \
   "1c: degraded 의 빈 diff 실행은 차등 테스트에서 error-axis — clean 이 아니다"
 
+# Step 4.5 — 범위를 확인하지 못했다는 알림은 두 경우에 뜬다. 둘째가 빠지면 변경이 있는지 재지 못한 실행이 말없이 clean 으로 간다.
+S45="$(awk '/^### Step 4\.5/{f=1;next} f&&/^##/{exit} f' "$SKILL")"
+ADV="$(printf '%s\n' "$S45" | awk '/one advisory:$/{f=1} f; f&&/범위를 확인하지 못했다/{exit}')"
+assert_contains "$ADV" '범위를 확인하지 못했다' "Step 4.5: 범위 확인 실패 알림과 그 조건 창을 찾았다"
+assert_grep "$ADV" 'Step 1c.*`degraded: yes` 이고 `files: -`' "Step 4.5: 기준선을 풀지 못한 실행에 알린다"
+assert_grep "$ADV" 'Step 1c.*`files: 0` 인데 Step 1b.*`degraded: yes`.*Step 1b 출력의 `degraded_reason:`' \
+  "Step 4.5: 파일이 0개인데 변경 유무를 재지 못한 실행에 그 까닭과 함께 알린다"
+
 # Step 3.5 — 재비판 diff 사본을 못 만들면 펜스가 멈춘다(빈 사본으로 재비판하지 않는다).
 S35="$(awk '/^### Step 3\.5/{f=1;next} f&&/^### Step 4/{exit} f' "$SKILL")"
 assert_grep "$S35" '^[[:space:]]*cp "\$RD/review-i1\.diff" "\$RV/recritic\.diff" \|\| \{ echo "\[quality-gates\] [^"]+" >&2; exit 1; \}$' \
@@ -144,7 +152,7 @@ FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SKILL")"
 assert_contains "$FV" '--reason scope-empty' "걸러진 diff 가 빈 실행은 scope-empty 판정 펜스로 끝난다"
 assert_contains "$FV" '걸러진 diff 가 빈 실행(Step 1c 에서 `files:` 가 0 보다 크고 `filtered_files: 0`)' \
   "Final verdict 의 받는 자리가 1c 와 같은 이름 · 같은 조건이다"
-assert_contains "$FV" '`--new-failures 0` 은 차등 테스트를 돌지 않았기 때문이다' "scope-empty 펜스의 차등 새 실패 0 은 차등을 돌지 않아서임을 밝힌다"
+assert_contains "$FV" '`--new-failures unmeasured` 는 차등 테스트를 돌지 않았기 때문이다' "scope-empty 펜스의 차등 새 실패 「안 잼」 은 차등을 돌지 않아서임을 밝힌다"
 # 그 펜스를 실제로 돌린다 — 판정 줄이 not-certified (scope-empty) 이고 e2e 는 안 함이다(제외 · 반복 번호 칸이 없다).
 SEF="$(awk '$0 == "<!-- scope-empty-verdict:begin -->" {on=1; next} $0 == "<!-- scope-empty-verdict:end -->" {exit} on' "$SKILL")"
 RMF="$(printf '%s\n' "$FV" | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{if(b ~ /rm -f "\$RD\/differential\.yaml"/) printf "%s", b; f=0; next} f{b=b $0 "\n"}')"
@@ -160,7 +168,7 @@ else
   seo="$(cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/run.sh" 2>&1)"
   assert_contains "$seo" 'verdict rc=0' "scope-empty 펜스가 verdict.py 를 rc 0 으로 끝낸다"
   assert_grep "$(tail -n 1 "$SET/.claude/quality-gates/scopeempty01/verdict.out" 2>/dev/null)" \
-    '^qg: not-certified \(scope-empty\) · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e 안 함 · [0-9a-f]+$' \
+    '^qg: not-certified \(scope-empty\) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · [0-9a-f]+$' \
     "scope-empty 펜스의 판정 줄 — not-certified (scope-empty) · e2e 안 함 · 커밋(제외 · 반복 번호 칸 없음)"
 
   # N>1 의 빈 diff 반복은 차등 테스트를 돌지 않는다. 앞 반복의 차등 사본이 남아
