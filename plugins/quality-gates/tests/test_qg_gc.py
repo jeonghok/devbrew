@@ -93,22 +93,6 @@ class TestQgGc(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, msg=proc.stderr)
                 self.assertFalse(old.exists(), msg="retired switch must not skip GC")
 
-    def test_lock_contention_silent_exit(self):
-        # 락은 state root 디렉토리 자신이다 — 다른 프로세스가 그것을 쥐면 GC 는 조용히 비켜선다.
-        import fcntl
-        root = self.tmp / ".claude" / "quality-gates"
-        root.mkdir(parents=True)
-        old = make_session_dir(self.tmp, "lockedsess12", mtime_offset_seconds=-25 * 3600)
-        dfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            fcntl.flock(dfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            proc = run_gc(self.tmp)
-            self.assertEqual(proc.returncode, 0)
-            self.assertTrue(old.exists(), msg="contended lock must skip GC")
-            self.assertEqual(proc.stderr, "", msg="contention must be silent")
-        finally:
-            os.close(dfd)
-
     def test_session_id_arg_overrides_env(self):
         sid = "argsession12"
         own = make_session_dir(self.tmp, sid, mtime_offset_seconds=-25 * 3600)

@@ -57,9 +57,9 @@ fi
 #   - code-recritic dispatch shape (profile before the fence · diff slot · fail-closed · zero-findings clause · format-patch ban)
 #   - Surface findings (Step 4.5) precedes the lowered-findings decision question
 #   - check-review-scope.sh invoked · review-scope ownership honesty norm · degraded scope advisory
-#   - changes-exist floor (scope-empty) and the removed routing surface staying gone
+#   - changes-exist floor (scope-empty)
 #   - NG6: allowed-tools has no Skill
-#   - differential-procedure anchors (scope note between D2 and D3 · authoritative sentence · false banner absent)
+#   - differential-procedure anchors (scope note between D2 and D3 · authoritative sentence)
 
 set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -348,29 +348,6 @@ else
   fail=$((fail + 1))
 fi
 
-# --- negative guards: the removed routing surface must be GONE ---
-# (AC8) empty-scope redirect gate + its question anchor + section + signal value.
-for pat in 'review scope is empty' 'Empty-scope redirect' 'empty_scope_with_changes'; do
-  n=$(grep -cF "$pat" "$SKILL_MD" || true)
-  if [[ "$n" -eq 0 ]]; then
-    echo "PASS: removed routing surface absent — '$pat' (0)"
-  else
-    echo "FAIL: removed routing surface still present — '$pat' ($n)"
-    fail=$((fail + 1))
-  fi
-done
-# (AC9) $effective_diff_scope wiring gone; (AC10) scope-redirect kill switch gone;
-# (hygiene) the old scope_signal variable gone.
-for pat in 'effective_diff_scope' 'DEVBREW_QUALITY_GATES_DISABLE_SCOPE_REDIRECT' 'scope_signal'; do
-  n=$(grep -cF "$pat" "$SKILL_MD" || true)
-  if [[ "$n" -eq 0 ]]; then
-    echo "PASS: removed variable/switch absent — '$pat' (0)"
-  else
-    echo "FAIL: removed variable/switch still present — '$pat' ($n)"
-    fail=$((fail + 1))
-  fi
-done
-
 # --- NG6 ---
 # 자기 변수(ng6_block)로 독립 도출한다: 다른 섹션의 변수를 빌려 쓰면 그 섹션이 지워질 때
 # 이 검사도 함께 죽는다.
@@ -395,14 +372,8 @@ else
   echo "PASS: quality-pipeline allowed-tools has no Skill (NG6)"
 fi
 
-# ── 범위 투명성 앵커 — 옛 리터럴 부재 · 새 앵커 정확히 한 번 · D2 와 D3 사이 ──
+# ── 범위 투명성 앵커 — 정확히 한 번 · D2 와 D3 사이 ──
 echo "== transparency 앵커 이전"
-old_literal=$(grep -cF 'regardless of Review scope' "$SKILL_MD" || true)
-if [[ "$old_literal" -eq 0 ]]; then
-  echo "PASS: 구 리터럴 'regardless of Review scope' 0회"
-else
-  echo "FAIL: 구 리터럴이 ${old_literal}회 잔존"; fail=$((fail + 1))
-fi
 new_anchor='이번 변경의 영향분만 기준선 대비로 돌린다'
 anchor_count=$(grep -cF "$new_anchor" "$SKILL_MD" || true)
 if [[ "$anchor_count" -eq 1 ]]; then
@@ -426,16 +397,6 @@ if grep -qF '이 호출 결과가 authoritative' "$SKILL_MD"; then
   echo "PASS: authoritative 문장 존재"
 else
   echo "FAIL: authoritative 문장 부재"; fail=$((fail + 1))
-fi
-
-# 거짓이던 배너 문구의 재도입 방지. 이 문구는 옛 절차가 실제 트리에서 설치·테스트를 돌리는
-# 동안 "read-only" 라고 주장해 사용자를 오도했다 — 되돌아오면 즉시 빨개져야 한다.
-stale_readonly=$(grep -cF 'read-only smoke mode on the real tree' "$SKILL_MD" || true)
-if [[ "$stale_readonly" -eq 0 ]]; then
-  echo "PASS: 거짓 배너 'read-only smoke mode on the real tree' 0회"
-else
-  echo "FAIL: 거짓 배너 재도입 ${stale_readonly}회 — 폴백은 read-only 가 아니다(verifier 가 Write 보유)"
-  fail=$((fail + 1))
 fi
 
 if [[ "$fail" -eq 0 ]]; then

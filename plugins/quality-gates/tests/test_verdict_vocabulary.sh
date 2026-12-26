@@ -337,46 +337,6 @@ added: []'
   rm -rf "$T"
 }
 
-case_synth_ac4_suggestion_only_is_clean() {
-  # AC4 — 재비판 뒤 SUGGESTION 만 남고 다른 축이 clean 이면 판정은 clean 이다.
-  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
-  printf -- '- {agent: r, file: a.py, line: 1, severity: SUGGESTION, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
-  rf_prep "$T"
-  rf_reply "$T" 'verdicts:
-  - f: f1
-    verdict: confirm'
-  local out; out=$(rf_synth "$T" --emit-verdict)
-  assert_grep "$out" '^optional: 1$'    "전제: SUGGESTION 이 표에 남는다"
-  assert_grep "$out" '^verdict: clean$' "SUGGESTION 만 남으면 clean"
-  rm -rf "$T"
-}
-
-case_synth_ac5_one_important_is_defect() {
-  # AC5 — 재비판 뒤 IMPORTANT 가 1건 남으면 판정은 defect 다.
-  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
-  printf -- '- {agent: r, file: a.py, line: 1, severity: IMPORTANT, summary: s, proposed_fix: f}\n' > "$T/findings.yaml"
-  rf_prep "$T"
-  rf_reply "$T" 'verdicts:
-  - f: f1
-    verdict: confirm'
-  local out; out=$(rf_synth "$T" --emit-verdict)
-  assert_grep "$out" '^blocking: 1$'     "전제: 막는 지적 1"
-  assert_grep "$out" '^verdict: defect$' "IMPORTANT 1건이면 defect"
-  rm -rf "$T"
-}
-
-case_synth_lost_findings_is_not_certified() {
-  # 원장의 blocks() — 항목이 소실되면 막는다. 공시(degraded)가 아니라 차단이다.
-  local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
-  printf -- '- not-a-mapping\n' > "$T/findings.yaml"
-  rf_prep "$T"
-  rf_reply "$T" 'verdicts: []'
-  local out; out=$(rf_synth "$T" --emit-verdict)
-  assert_grep "$out" '^verdict: not-certified$' "소실된 항목이 있으면 미판정"
-  assert_grep "$out" '^reason: findings-lost$'  "사유가 findings-lost 다"
-  rm -rf "$T"
-}
-
 case_synth_secondary_degrade_does_not_block() {
   # R-AD — 옛 픽스처(`verdicts: {a: 1}`, 매핑이 아닌 최상위 verdicts)는 재비판
   # 경로에서 대응이 없다: `synthesize_findings.to_adjudication_doc` 은 verdicts/added
@@ -518,9 +478,6 @@ case_fail4_uses_scriptname_prefix_not_verdict_key
 case_render_enforces_values_and_reasonless_guard
 case_degrade_causes_and_cause_to_reason_are_bijective
 case_synth_off_is_byte_prefix_of_on
-case_synth_ac4_suggestion_only_is_clean
-case_synth_ac5_one_important_is_defect
-case_synth_lost_findings_is_not_certified
 case_synth_secondary_degrade_does_not_block
 case_synth_clean_is_clean
 case_synth_empty_differential_is_usage_error

@@ -399,7 +399,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 의도 본문은 codex 도 언제나 받는다(첫 글에 파일 경로로) — 이것만 따로 끄는 스위치는 없다. codex 로 아무것도 보내지
 않으려면 `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` 로 codex 리뷰를 끈다(아래 kill switch 표).
 
-검증은 `tests/test_discover_spec.sh` · `tests/test_discover_spec_keys.sh`.
+검증은 `tests/test_discover_spec.sh`.
 
 ## 사전 요건
 

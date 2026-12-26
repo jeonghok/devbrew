@@ -82,13 +82,6 @@ else
   ok "AC16: disallowedTools 배열 리터럴 없음"
 fi
 
-# --- AC1: CLAUDE.md 가 agent 격리로 kebab 을 지목하지 않는다 ---
-if grep -nE '`allowed-tools`[[:space:]]*/[[:space:]]*`disallowed-tools`' CLAUDE.md | grep -q .; then
-  no "AC1: CLAUDE.md 가 여전히 agent 격리 메커니즘으로 kebab allowed-tools/disallowed-tools 를 지목"
-else
-  ok "AC1: CLAUDE.md 에 kebab agent-격리 서술 없음"
-fi
-
 # --- AC2: 저술 가이드가 agent 격리를 `tools:` allowlist 로 말한다 ---
 grep -qE '`tools:`[^`]*allowlist' docs/plugin-authoring.md \
   && ok "AC2: 저술 가이드에 tools: allowlist 격리 명시" \

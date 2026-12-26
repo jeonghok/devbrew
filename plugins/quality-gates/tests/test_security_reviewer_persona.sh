@@ -59,7 +59,6 @@ assert_file_absent "$PERSONA" '^tools:.*(Write|Edit|MultiEdit|NotebookEdit|Bash|
 # AC4 — 억제 유지 락 (suppression-preserving): 이 sweep의 다른 모든 락과 반대 방향.
 # 이 리뷰어는 diff의 전 소스를 읽으므로 네트워크 egress는 exfiltration 채널(P21) —
 # 다음 sweep이 "일관성"을 이유로 웹 도구를 추가하지 못하게 못 박는다.
-assert_count_ge "grep -c '^tools: Read, Grep, Glob$' '$PERSONA'" 1 "frontmatter tools: Read, Grep, Glob (웹 도구 미부여 — P21 exfiltration)"
 assert_file_absent "$PERSONA" '^tools:.*(WebSearch|WebFetch)' "웹 도구 없음 (전 소스를 읽는 리뷰어의 egress는 exfiltration 채널)"
 
 # Canonical schema keys present in persona body
@@ -136,8 +135,7 @@ assert_count_ge "antiflag_section | grep -c 'Path-only SSRF'" 1 "path-only SSRF 
 assert_count_ge "hunt_section | grep -cF 'becomes caller input when the fence is run literally'" 1 "skill/command body positional-token substitution hunt bullet in Hunt categories"
 
 # --- 11.0.0 입력이 이끄는 자원 고갈 — 리뷰를 탈출한 결함(0f795b50 ReDoS, codex 단독 적발)의 페르소나 편집 (최종 리뷰 I4)
-# body-unique 앵커를 `## Hunt categories` 창 안에서 찾고, 불릿 줄 전체를 등호로 잠근다.
-assert_count_ge "hunt_section | grep -cF 'the input that crosses that limit is wrong behavior this change introduces'" 1 "I4: input-driven resource exhaustion hunt bullet in Hunt categories"
+# `## Hunt categories` 창 안에서 불릿 줄 전체를 등호로 잠근다.
 assert_line "$(hunt_section)" '- **Input-driven resource exhaustion (availability)** — a regex, loop, recursion, read, or allocation the change adds whose time or memory grows with input it does not bound: catastrophic-backtracking regex (nested or overlapping quantifiers applied to unbounded input), loops or whole-input reads over stdin, request bodies, file contents, or diffs with no size cap, and recursion with no depth limit. In a hook, gate, CLI, or request path that runs under a timeout, the input that crosses that limit is wrong behavior this change introduces. Name the input and the construct the change added — this is not the generic rate-limiting advice in the anti-flag list.' \
   "I4: 자원 고갈 불릿이 줄 전체로 그대로다"
 

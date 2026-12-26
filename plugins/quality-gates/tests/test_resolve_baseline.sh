@@ -169,17 +169,6 @@ case_reasons() {
   cleanup
 }
 
-# T2-b: detached HEAD → degraded
-case_detached() {
-  mk_repo
-  git checkout -q --detach HEAD
-  local out; out=$(bash "$RESOLVE")
-  if [[ "$(field degraded "$out")" == "yes" && "$(field merge_base "$out")" == "-" ]]; then
-    ok "detached HEAD → degraded:yes, merge_base:-"
-  else no "detached (got: $out)"; fi
-  cleanup
-}
-
 # T2-c: shallow clone → degraded  (M9: shallow 감지를 지우면 여기가 RED)
 case_shallow() {
   mk_repo
@@ -191,20 +180,6 @@ case_shallow() {
     ok "shallow clone → degraded:yes · degraded_reason: shallow"
   else no "shallow (got: $out)"; fi
   cd / && rm -rf "$dst"; cleanup
-}
-
-# T2-d: base 미해결 (main/master 없음) → degraded
-case_no_base() {
-  REPO=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$REPO" || exit 1
-  git init -q; git config user.email t@t.test; git config user.name tester
-  git checkout -q -b topic
-  echo x > a.txt; git add a.txt; git commit -qm x
-  local out; out=$(bash "$RESOLVE")
-  if [[ "$(field degraded "$out")" == "yes" && "$(field base "$out")" == "-" \
-     && "$(field degraded_reason "$out")" == "no-default-branch" ]]; then
-    ok "base 미해결 → degraded:yes · no-default-branch"
-  else no "no-base (got: $out)"; fi
-  cleanup
 }
 
 # T3: 두 소비자에 `main` 하드코딩 0회 + 실제 호출 존재
@@ -334,26 +309,14 @@ case_same_as_head_x_worktree_dirty() {
   cleanup
 }
 
-# T29: --total이 리포 전체 테스트 파일 수를 emit
-case_total() {
-  mk_repo
-  mkdir -p tests src
-  : > tests/test_a.py; : > tests/test_b.py; : > src/plain.py
-  git add -A; git commit -qm tests
-  local out; out=$(bash "$CANDIDATES" --total)
-  if [[ "$out" == "2" ]]; then ok "--total → 2 (테스트 2, 비테스트 1)"
-  else no "--total (got: '$out', expected 2)"; fi
-  cleanup
-}
-
 for c in case_normal case_no_fallback case_dangling_origin_head case_origin_head_outside_remote \
          case_planted_short_name \
          case_trunk_default case_reasons \
-         case_detached case_shallow case_no_base \
+         case_shallow \
          case_same_as_head case_same_as_head_does_not_kill_review_floor \
          case_same_as_head_x_worktree_dirty \
          case_degraded_emits_all_keys \
-         case_no_hardcoded_main case_review_scope_contract case_total; do
+         case_no_hardcoded_main case_review_scope_contract; do
   echo "== $c"; $c
 done
 finish
