@@ -110,6 +110,30 @@ assert_eq "$(cat "$T/outside-rm/roadmap.md")" "밖" "보안: 링크 너머 파�
 ng="$T/nogit"; mkdir -p "$ng/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$ng/$STEM$s"; done
 if git -C "$ng" rev-parse --show-toplevel >/dev/null 2>&1; then no "전제: $ng 가 git 저장소 안이다 — 아래 칸이 공허하다"; else ok "전제: $ng 는 git 저장소 밖이다"; fi
 assert_contains "$(runc "$ng")" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다" "git 밖: 펜스가 「커밋하지 않았다 — git 저장소가 아니다」 줄을 낸다(B-3 이 부르는 두 줄 중 하나)"
+# 3b-2. git 이 작업 트리를 거부한 자리(형식 판이 새것인 저장소 · 등록이 사라진 worktree)는 저장소가 아니라고 단정하지 않는다. 종료 코드는 3b 와 같다
+rejected() {   # rejected <이름> → 결과물 셋이 있고 git 이 거부하는 폴더 둘의 경로(한 줄에 하나)
+  local v="$T/$1-v99" b="$T/$1-base" w="$T/$1-cut" d s
+  git init -q "$v"; git -C "$v" config core.repositoryformatversion 99
+  git init -q -b main "$b"; git -C "$b" -c user.name=t -c user.email=t@t.t commit -q --allow-empty -m init
+  git -C "$b" worktree add -q --detach "$w" 2>/dev/null; rm -rf "$b/.git/worktrees/$1-cut"
+  for d in "$v" "$w"; do
+    mkdir -p "$d/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$d/$STEM$s"; done
+    printf '%s\n' "$d"
+  done
+}
+cannot_tell() {   # cannot_tell <출력> <rc> <저장소가 아닌 폴더의 rc> <라벨> <손 목록의 첫 파일>
+  assert_contains "$1" "[spec-distill] 커밋하지 않았다 — 작업 트리를 확인하지 못했다 — fatal:" "$4: 확인하지 못했다는 것과 git 의 말을 낸다"
+  assert_not_contains "$1" "git 저장소가 아니다" "$4: 저장소가 아니라고 하지 않는다"
+  assert_contains "$1" "확인한 뒤 직접 커밋하라: $5" "$4: 손 목록을 낸다"
+  assert_eq "$2" "$3" "$4: 종료 코드가 저장소가 아닌 폴더와 같다"
+}
+runc "$ng" >/dev/null; ng_rc=$?
+while IFS= read -r d; do
+  o="$(runc "$d")"; rc=$?
+  cannot_tell "$o" "$rc" "$ng_rc" "git 이 거부함(${d##*-})" "$d/$STEM.md"
+done <<EOF_R
+$(rejected fin)
+EOF_R
 # 3c. 잘못 채운 BRIEF — 파일이 없는 경로는 「git 저장소가 아니다」(부르는 근거) 가 아니라 「커밋 입력 부재」 다(양성 짝: 3b — 파일이 있는 git 밖)
 runp() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$2}" 2>&1 ); }   # runp <cwd> <BRIEF 값>
 c="$(mk badbrief)"; git -C "$c" switch -q main
@@ -126,6 +150,15 @@ RPH='<결과물 절대경로>'
 rcf="$(fence "$SD/skills/roadmap-draft/SKILL.md" roadmap-commit)"
 case "$rcf" in *"BRIEF=\"$RPH\""*) ok "전제: 로드맵 잡기의 커밋 펜스에 BRIEF 자리표" ;; *) no "전제: 로드맵 잡기의 커밋 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 runr() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${rcf//"$RPH"/$1/$STEM.md}" 2>&1 ); }   # runr <클론> → 그 펜스의 출력
+# git 저장소 밖과 git 이 거부한 자리 — 끝내기 커밋 펜스(3b · 3b-2)와 같은 두 갈래다
+o="$(runr "$ng")"; ng_rc=$?
+assert_contains "$o" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 확인한 뒤 직접 커밋하라: $ng/$STEM.state.md" "로드맵 잡기 · git 밖: 저장소가 아니라는 줄과 손 목록을 낸다"
+while IFS= read -r d; do
+  o="$(runr "$d")"; rc=$?
+  cannot_tell "$o" "$rc" "$ng_rc" "로드맵 잡기 · git 이 거부함(${d##*-})" "$d/$STEM.state.md"
+done <<EOF_R
+$(rejected rd)
+EOF_R
 kept() { git -C "$1" add -- "$STEM.md" "$STEM.audit.md" "$STEM.state.md"; git -C "$1" commit -q -m context; printf '## 분해안\n' >> "$1/$STEM.state.md"; }   # 앞 단계가 세 파일을 커밋했고 생성기가 상태 파일을 고쳤다
 NODEC="superpowers:brainstorming 으로 간다."
 RMFILES="$STEM.state.md $RREL/R1.md $RREL/roadmap.md "

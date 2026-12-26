@@ -27,7 +27,13 @@ case "$BRIEF" in ""|*"<"*) none "BRIEF 가 비었거나 자리표 그대로다(�
 cwd_l="$(pwd -L)"
 case "$BRIEF" in "$cwd_l"/*) BRIEF="$(pwd -P)/${BRIEF#"$cwd_l"/}" ;; esac
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || none "git 저장소가 아니다"
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || why=""
+  case "$why" in
+    *"not a git repository (or any "*) none "git 저장소가 아니다" ;;
+    *) none "작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
+  esac
+fi
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || def=""
 [ -n "$cur" ] && [ -n "$def" ] && [ "$cur" != "$def" ] || none "지금 브랜치(${cur:-없음})나 기본 브랜치(${def:-없음})를 가르지 못했다"
@@ -130,7 +136,7 @@ echo "roadmap-pr: OPEN $url"
 <!-- roadmap-pr:end -->
 
 2. **머지 묻기.** 하나짜리 일은 `${CLAUDE_PLUGIN_ROOT}/references/single-roadmap.md` 「올리기와 머지」 의 조건이 맞으면 이 질문을 건너뛰고 3 으로 간다. 그 밖에는 `AskUserQuestion` 하나로 묻는다. 질문 앞 글에서 머지가 확인되면 이 세션이 바로 지휘를 시작한다는 것과, 빈 맥락에서 시작하려면 기타 칸에 「`/new` 후」 를 적으면 된다는 것을 알린다. 질문 「<주제> — 리더는 로드맵을 기본 브랜치에서 읽어, 이 PR(<PR 주소>)이 머지돼야 에픽을 시작할 수 있다. 지금 머지할까?」, 선택지 「머지」 · 「직접 머지」. 1 의 펜스가 `roadmap-pr-files: ONLY` 를 냈으면 「머지」를 권한다 — 그 두 폴더(의도 폴더 바로 아래 · 로드맵 폴더)의 파일만 바꾸는 PR 이다. `MIXED` 나 `UNKNOWN` 이면 권하지 않고, 질문 앞 글에 1 의 펜스가 보인 파일 목록(세지 못했으면 그 줄)을 다시 보인다 — 무엇이 함께 머지되는지 보고 고르게 한다. 기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 머지는 하고, 머지가 확인된 뒤 리더를 부르지 않고 `/new` 줄과 리더 줄을 보인다(「머지 뒤」). 「여기서 계속」(같은 뜻의 말 포함)은 「머지」 로 읽는다. 머지는 하되 바로 지휘를 시작하지 말라는 뜻의 다른 말이면 머지는 하고, 머지가 확인된 뒤 리더를 부르지 않고 리더 줄과 위치를 보인다. 머지를 하겠다는 뜻인지 불분명하면 다시 묻는다.
-3. **머지.** 「머지」면 아래 펜스의 `BRIEF` 자리표를 1 과 같은 값으로, `URL` 자리표를 1 의 PR 주소로, `HEAD_SHA` 자리표를 1 의 `roadmap-pr-head:` 값으로 바꿔 Bash 도구의 백그라운드 실행으로 돌린다(CI 를 기다리는 동안 도구 시간 상한에 걸리지 않게 — 끝나면 알림이 온다). 띄운 턴에는 `[spec-distill] PR 머지를 기다린다 — CI 검사가 끝나면 머지하고 이어 간다(검사는 30분까지 기다린다): <PR 주소> · 머지 뒤 할 일: <바로 지휘를 시작한다 | /new 와 리더 줄을 보인다 | 리더 줄과 위치를 보인다>` 한 줄을 보이고 턴을 끝낸다(머지 뒤 할 일은 2 의 답이 정한다 — 「머지」 면 첫째, 기타 칸 「`/new` 후」 면 둘째, 바로 지휘를 시작하지 말라는 다른 말이면 셋째. 판결이 오는 턴까지 화면에 남긴다) — 리더 줄은 아직 보이지 않는다. 알림이 온 턴에 출력의 `[spec-distill]` 줄을 그대로 보이고 「머지 뒤」 대로 잇는다. 앞선 턴(먼저 말을 건 턴 · 그만둔 턴)에서 판결을 읽어 「머지 뒤」 대로 끝냈으면, 이미 처리한 판결은 늦게 온 알림에 다시 잇지 않는다 — 그 알림 턴에는 리더를 부르지도 줄을 다시 보이지도 않는다. 알림보다 먼저 사용자가 말을 걸면 그 턴에 백그라운드 출력을 읽어, 판결 줄이 있으면 「머지 뒤」 대로 잇고(판결만 물은 턴 · 다른 일을 시킨 턴은 「머지 뒤」 의 그 갈래) 없으면 아직 기다리는 중이라고 답한다. 사용자가 그만두라고 하면 그 백그라운드 작업을 끝낸다(작업을 끝내면 펜스가 기다리던 gh 도 함께 끝나 머지로 가지 않는다) — 끝낸 출력에 판결 줄이 이미 있으면 「머지 뒤」 의 그만두라고 한 턴 갈래대로 잇는다. 판결 줄이 없고 `roadmap-merge-requested:` 표시 줄이 있으면 머지 요청이 이미 나갔을 수 있다 — `NONE` 으로 읽지 않고 머지 펜스 아래의 다시 확인 펜스를 돌려 그 판결대로 잇는다. 표시 줄도 없으면 `roadmap-merge: NONE` 으로 읽어 잇는다. 이 기다림은 polite stop 이 아니다 — 완료 동작(같은 턴에 리더를 부른다 · 「`/new` 후」 면 두 줄을 보이고 턴을 끝낸다)은 판결을 받은 턴에 한다. 펜스는 PR 주소의 레포가 origin 인지 대조하고, 그 PR 이 열려 있고 이 레포 안의 지금 브랜치에서 기본 브랜치로 가는 PR 이며 끝 커밋이 1 에서 push 한 커밋 그대로인지 먼저 확인한다. 그 PR 이 이미 머지돼 있으면(상태가 머지됨이고 이 레포 안의 지금 브랜치에서 기본 브랜치로 간 PR) 검사를 기다리지도 머지를 요청하지도 않고 머지됨으로 읽는다 — origin 을 받고 판결은 `MERGED` 다. 머지도 그 커밋에 묶어 요청한다 — 묻고 난 뒤(CI 를 기다리는 사이 포함) PR 에 다른 커밋이 올라오면 머지하지 않는다. 막 연 PR 은 CI 가 아직 붙지 않았을 수 있어 「검사 없음」을 1분 동안 다시 본 뒤에야 받아들이고, 검사가 있으면 끝나길 30분까지 기다린다 — 실패한 검사가 있거나 30분을 넘기면 머지하지 않는다. 머지 방식은 그 레포가 허용하는 것 가운데 merge commit → squash → rebase 순서로 시도하고, 하나가 거절되면(보호 규칙 등) 다음 것을 시도한다. 방식마다 요청을 보내기 직전에 표시 줄 `roadmap-merge-requested: <PR 번호>` 를 낸다. gh 의 머지 명령이 실패로 끝났어도 다시 읽은 PR 이 머지돼 있으면 다음 방식을 시도하지 않고 머지됨으로 읽는다. gh 가 머지를 받아들이면 PR 상태를 다시 읽는다 — 머지 대기열이나 자동 머지를 쓰는 레포에서는 gh 가 요청만 걸어 두고 성공으로 끝나므로, 상태가 `MERGED` 가 아니면 판결은 `NONE` 이다. `MERGED` 면 origin 을 받아 리더가 읽는 로컬의 기본 브랜치 ref 를 맞춘다 — 받지 못하면 그 사실을 알리고 판결은 `MERGED` 그대로다. 마지막 줄이 무엇이든 「머지 뒤」 대로 끝낸다 — `roadmap-merge: MERGED` 면 그 갈래대로(머지 안내 없이), `roadmap-merge: NONE` 이거나 「직접 머지」면 리더 줄 · PR 주소와 함께, 리더 세션을 이 PR 이 기본 브랜치에 머지된 뒤 열라고 알린다(「`/new` 후」 를 적은 대화면 리더 줄 앞에 `/new` 줄도).
+3. **머지.** 「머지」면 아래 펜스의 `BRIEF` 자리표를 1 과 같은 값으로, `URL` 자리표를 1 의 PR 주소로, `HEAD_SHA` 자리표를 1 의 `roadmap-pr-head:` 값으로 바꿔 Bash 도구의 백그라운드 실행으로 돌린다(CI 를 기다리는 동안 도구 시간 상한에 걸리지 않게 — 끝나면 알림이 온다). 띄운 턴에는 `[spec-distill] PR 머지를 기다린다 — CI 검사가 끝나면 머지하고 이어 간다(검사는 30분까지 기다린다): <PR 주소> · 머지 뒤 할 일: <바로 지휘를 시작한다 | /new 와 리더 줄을 보인다 | 리더 줄과 위치를 보인다>` 한 줄을 보이고 턴을 끝낸다(머지 뒤 할 일은 2 의 답이 정한다 — 「머지」 면 첫째, 기타 칸 「`/new` 후」 면 둘째, 바로 지휘를 시작하지 말라는 다른 말이면 셋째. 판결이 오는 턴까지 화면에 남긴다) — 리더 줄은 아직 보이지 않는다. 알림이 온 턴에 출력의 `[spec-distill]` 줄을 그대로 보이고 「머지 뒤」 대로 잇는다. 앞선 턴(먼저 말을 건 턴 · 그만둔 턴)에서 판결을 읽어 「머지 뒤」 대로 끝냈으면, 이미 처리한 판결은 늦게 온 알림에 다시 잇지 않는다 — 그 알림 턴에는 리더를 부르지도 줄을 다시 보이지도 않는다. 알림보다 먼저 사용자가 말을 걸면 그 턴에 백그라운드 출력을 읽어, 판결 줄이 있으면 「머지 뒤」 대로 잇고(판결만 물은 턴 · 다른 일을 시킨 턴은 「머지 뒤」 의 그 갈래) 없으면 아직 기다리는 중이라고 답한다. 사용자가 그만두라고 하면 그 백그라운드 작업을 끝낸다(작업을 끝내면 펜스가 기다리던 gh 도 함께 끝나 머지로 가지 않는다) — 끝낸 출력에 판결 줄이 이미 있으면 「머지 뒤」 의 그만두라고 한 턴 갈래대로 잇는다. 판결 줄이 없고 `roadmap-merge-requested:` 표시 줄이 있으면 머지 요청이 이미 나갔을 수 있다 — `NONE` 으로 읽지 않고 머지 펜스 아래의 다시 확인 펜스를 돌려 그 판결대로 잇는다. 표시 줄도 없으면 `roadmap-merge: NONE` 으로 읽어 잇는다. 이 기다림은 polite stop 이 아니다 — 완료 동작(같은 턴에 리더를 부른다 · 「`/new` 후」 면 두 줄을 보이고 턴을 끝낸다)은 판결을 받은 턴에 한다. 펜스는 PR 주소의 레포가 origin 인지 대조하고, 그 PR 이 열려 있고 이 레포 안의 지금 브랜치에서 기본 브랜치로 가는 PR 이며 끝 커밋이 1 에서 push 한 커밋 그대로인지 먼저 확인한다. 그 PR 이 이미 머지돼 있으면(상태가 머지됨이고 이 레포 안의 지금 브랜치에서 기본 브랜치로 간 PR) 검사를 기다리지도 머지를 요청하지도 않고 머지됨으로 읽는다 — origin 을 받고 판결은 `MERGED` 다. 머지도 그 커밋에 묶어 요청한다 — 묻고 난 뒤(CI 를 기다리는 사이 포함) PR 에 다른 커밋이 올라오면 머지하지 않는다. 막 연 PR 은 CI 가 아직 붙지 않았을 수 있어 「검사 없음」을 1분 동안 다시 본 뒤에야 받아들이고, 검사가 있으면 끝나길 30분까지 기다린다 — 실패한 검사가 있거나 30분을 넘기면 머지하지 않는다. 머지 방식은 그 레포가 허용하는 것 가운데 merge commit → squash → rebase 순서로 시도하고, 하나가 거절되면(보호 규칙 등) 다음 것을 시도한다. 방식마다 요청을 보내기 직전에 표시 줄 `roadmap-merge-requested: <PR 번호>` 를 낸다. gh 의 머지 명령이 실패로 끝났어도 다시 읽은 PR 이 머지돼 있으면 다음 방식을 시도하지 않고 머지됨으로 읽는다. gh 가 머지를 받아들이면 PR 상태를 다시 읽는다 — 머지 대기열이나 자동 머지를 쓰는 레포에서는 gh 가 요청만 걸어 두고 성공으로 끝나므로, 상태가 `MERGED` 가 아니면 판결은 `NONE` 이다. 머지를 요청한 뒤(받아들였든 거절했든) PR 을 다시 읽지 못하면 머지됐는지 모른다 — 머지됐는지 확인하지 못했다고 알리고 다음 방식을 시도하지 않으며 판결은 `NONE` 이다. `MERGED` 면 origin 을 받아 리더가 읽는 로컬의 기본 브랜치 ref 를 맞춘다 — 받지 못하면 그 사실을 알리고 판결은 `MERGED` 그대로다. 마지막 줄이 무엇이든 「머지 뒤」 대로 끝낸다 — `roadmap-merge: MERGED` 면 그 갈래대로(머지 안내 없이), `roadmap-merge: NONE` 이거나 「직접 머지」면 리더 줄 · PR 주소와 함께, 리더 세션을 이 PR 이 기본 브랜치에 머지된 뒤 열라고 알린다(「`/new` 후」 를 적은 대화면 리더 줄 앞에 `/new` 줄도).
 
 <!-- roadmap-merge:begin -->
 ```bash
@@ -139,12 +145,19 @@ BRIEF="<결과물 절대경로>"
 URL="<roadmap-pr 이 낸 PR 주소>"
 HEAD_SHA="<roadmap-pr 이 낸 끝 커밋>"
 none() { echo "[spec-distill] 머지하지 않았다 — $1. 직접 머지한 뒤 리더를 부른다: ${URL}"; echo "roadmap-merge: NONE"; exit 0; }
+unread() { echo "[spec-distill] 머지됐는지 확인하지 못했다(PR 을 읽지 못했다) — 머지된 것을 확인한 뒤 리더를 부른다: ${URL}"; echo "roadmap-merge: NONE"; exit 0; }
 merged() { git -C "$top" fetch -q origin || echo "[spec-distill] 머지 뒤 origin 을 받지 못했다(위 사유) — 리더를 부르기 전에 git fetch origin 을 돌린다. 받기 전에는 리더가 이 로드맵을 기본 브랜치에서 찾지 못한다."; echo "roadmap-merge: MERGED"; exit 0; }
 case "$BRIEF" in ""|*"<"*) none "BRIEF 가 비었거나 자리표 그대로다" ;; esac
 case "$URL" in https://*/pull/[0-9]*) ;; *) none "PR 주소가 비었거나 자리표 그대로다" ;; esac
 case "$HEAD_SHA" in ""|*[!0-9a-f]*) none "끝 커밋이 비었거나 자리표 그대로다" ;; esac
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || none "git 저장소가 아니다"
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || why=""
+  case "$why" in
+    *"not a git repository (or any "*) none "git 저장소가 아니다" ;;
+    *) none "작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
+  esac
+fi
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || def=""
 [ -n "$cur" ] && [ -n "$def" ] || none "지금 브랜치(${cur:-없음})나 기본 브랜치(${def:-없음})를 가르지 못했다"
@@ -195,8 +208,9 @@ for how in --merge --squash --rebase; do
       [ "$st" != "MERGED" ] && [ "$n" -lt 4 ] || break
       sleep 5
     done
+    [ -n "$st" ] || unread
     if [ "$st" != "MERGED" ]; then
-      echo "[spec-distill] gh 는 머지 요청을 받았지만 PR 이 아직 머지되지 않았다(읽은 상태: ${st:-읽지 못함}) — 머지 대기열이나 자동 머지를 쓰는 레포면 조건이 채워진 뒤 머지된다. 머지된 것을 확인한 뒤 리더를 부른다: ${URL}"
+      echo "[spec-distill] gh 는 머지 요청을 받았지만 PR 이 아직 머지되지 않았다(읽은 상태: ${st}) — 머지 대기열이나 자동 머지를 쓰는 레포면 조건이 채워진 뒤 머지된다. 머지된 것을 확인한 뒤 리더를 부른다: ${URL}"
       echo "roadmap-merge: NONE"
       exit 0
     fi
@@ -204,8 +218,9 @@ for how in --merge --squash --rebase; do
     merged
   fi
   pr="$(python3 "$SD/scripts/gh_repo.py" pr-identity "$num" --root "$top")" || pr=""
+  [ -n "$pr" ] || unread
   case "$pr" in "MERGED $def $cur false "*) echo "[spec-distill] gh 의 머지 명령은 실패로 끝났지만(위 사유) PR 은 머지돼 있다 — ${URL}"; merged ;; esac
-  [ "$pr" = "OPEN $def $cur false $HEAD_SHA" ] || none "머지가 거절됐고(위 사유) PR 이 물을 때와 달라졌다 — 끝 커밋이 바뀌었거나 닫혔다(읽은 것: ${pr:-읽지 못함} · 물을 때의 끝 커밋: ${HEAD_SHA})"
+  [ "$pr" = "OPEN $def $cur false $HEAD_SHA" ] || none "머지가 거절됐고(위 사유) PR 이 물을 때와 달라졌다 — 끝 커밋이 바뀌었거나 닫혔다(읽은 것: ${pr} · 물을 때의 끝 커밋: ${HEAD_SHA})"
   echo "[spec-distill] ${how#--} 머지가 거절됐다(위 사유) — 다음 방식을 시도한다."
 done
 none "허용된 머지 방식이 모두 거절됐다(위 사유 — 충돌 · 보호 규칙 · 권한)"
@@ -223,7 +238,13 @@ none() { echo "[spec-distill] 머지됐는지 다시 확인하지 못했다 — 
 case "$BRIEF" in ""|*"<"*) none "BRIEF 가 비었거나 자리표 그대로다" ;; esac
 case "$URL" in https://*/pull/[0-9]*) ;; *) none "PR 주소가 비었거나 자리표 그대로다" ;; esac
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || none "git 저장소가 아니다"
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || why=""
+  case "$why" in
+    *"not a git repository (or any "*) none "git 저장소가 아니다" ;;
+    *) none "작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
+  esac
+fi
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || def=""
 [ -n "$cur" ] && [ -n "$def" ] || none "지금 브랜치(${cur:-없음})나 기본 브랜치(${def:-없음})를 가르지 못했다"

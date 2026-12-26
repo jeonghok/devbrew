@@ -142,6 +142,7 @@ case "$1 $2" in
     v=$(( $(cat "$FAKE_GH_DIR/views" 2>/dev/null || echo 0) + 1 )); echo "$v" > "$FAKE_GH_DIR/views"   # 이 실행의 몇 번째 읽기인가
     [ -z "${FAKE_VIEW_MERGED_AT:-}" ] || [ "$v" -lt "$FAKE_VIEW_MERGED_AT" ] || s=MERGED   # n 번째 읽기부터 MERGED(요청 직후의 늦은 반영)
     [ -z "${FAKE_HEAD_FROM2:-}" ] || [ "$v" -lt 2 ] || h="$FAKE_HEAD_FROM2"                # 둘째 읽기부터 다른 브랜치
+    [ -z "${FAKE_VIEW_FAIL_FROM2:-}" ] || [ "$v" -lt 2 ] || { echo 'error connecting to api.github.com' >&2; exit 1; }   # 둘째 읽기부터 읽지 못한다
     printf '{"number":%s,"state":"%s","headRefName":"%s","headRefOid":"%s","isCrossRepository":%s,"baseRefName":"%s","mergeCommit":null}\n' \
       "$3" "$s" "$h" "$(git --git-dir="$FAKE_REMOTE" rev-parse refs/heads/feature/x)" "${FAKE_CROSS:-false}" "${FAKE_BASE:-main}" ;;
   "pr checks")
@@ -458,6 +459,28 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_contains "$o" "  - $IDIR/notes.md" "old_seed_pr_files_only(짝): 그 파일을 목록에 보인다"
   assert_not_contains "$o" "  - $IDIR/2026-10-01-s-interview" "old_seed_pr_files_only(짝): 원자료 두 파일은 목록에 없다"
 
+  # 3g. git 저장소 밖과 git 이 거부한 자리 — 세 펜스가 두 갈래를 가른다. 마지막 판결 줄과 종료 코드는 둘이 같고 gh 를 부르지 않는다
+  n="${P}reject"; mkdir -p "$T/gh-$n" "$T/$n-dir" "$T/remotes/$n"
+  git init -q -b main "$T/$n-base"; git -C "$T/$n-base" -c user.name=t -c user.email=t@t.t commit -q --allow-empty -m init
+  git init -q "$T/$n-v99"; git -C "$T/$n-v99" config core.repositoryformatversion 99
+  git -C "$T/$n-base" worktree add -q --detach "$T/$n-cut" 2>/dev/null; rm -rf "$T/$n-base/.git/worktrees/$n-cut"
+  for d in dir v99 cut; do mkdir -p "$T/$n-$d/$IDIR"; printf 'x\n' > "$T/$n-$d/$STEM.md"; done
+  if git -C "$T/$n-dir" rev-parse --show-toplevel >/dev/null 2>&1; then no "전제: $T/$n-dir 가 git 저장소 안이다 — 아래 칸이 공허하다"; fi
+  U0="https://github.com/$n/r/pull/7"; H0=0000000000000000000000000000000000000000
+  for f in "pf|PR 을 열지 않았다|roadmap-pr: NONE" "mf|머지하지 않았다|roadmap-merge: NONE" "rf|머지됐는지 다시 확인하지 못했다|roadmap-merge: NONE"; do
+    IFS='|' read -r fv said verdict <<<"$f"
+    o="$(RUN_AT="$T/$n-dir" run "$n" "${!fv}" "$U0" "$H0")"; rc0=$?
+    assert_eq "$(last "$o")" "$verdict" "git 밖(${fv}): 판결"
+    assert_contains "$o" "[spec-distill] ${said} — git 저장소가 아니다. " "git 밖(${fv}): 저장소가 아니라는 줄"
+    for d in v99 cut; do
+      o="$(RUN_AT="$T/$n-$d" run "$n" "${!fv}" "$U0" "$H0")"; rc=$?
+      assert_eq "$rc|$(last "$o")" "$rc0|$verdict" "git 이 거부함(${fv} · ${d}): 종료 코드와 판결이 git 밖과 같다"
+      assert_contains "$o" "[spec-distill] ${said} — 작업 트리를 확인하지 못했다 — fatal:" "git 이 거부함(${fv} · ${d}): 확인하지 못했다는 것과 git 의 말"
+      assert_not_contains "$o" "git 저장소가 아니다" "git 이 거부함(${fv} · ${d}): 저장소가 아니라고 하지 않는다"
+      assert_eq "$(ghlog "$n")" "" "git 이 거부함(${fv} · ${d}): gh 를 부르지 않는다"
+    done
+  done
+
   # 4. gh 실패(인증) — push 하기 전에 멈춘다
   n="${P}auth"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
   o="$(FAKE_AUTH=1 run "$n" "$pf")"
@@ -519,6 +542,23 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_eq "$Q_SLEEPS" "5 5 5 " "대기열: 머지 뒤 상태 읽기 사이를 5초씩 세 번 쉰다"
   assert_eq "$(printf '%s\n' "$o" | grep -c "^${MARK}\$")" "1" "대기열: 요청 표시 줄은 하나다"
   assert_eq "$(git -C "$c" rev-parse refs/remotes/origin/main)" "$before" "대기열: 머지 전이라 origin 을 받지 않는다"
+
+  # 7b. 머지 요청 뒤 PR 을 다시 읽지 못함 — 머지됐는지 모른다. gh 가 받아들인 뒤(ok) · 거절한 뒤(reject)
+  # 짝: 읽은 값이 있을 때는 7(대기열) · 12b(다른 브랜치)
+  for how in ok reject; do
+    n="${P}noread-$how"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
+    o="$(run "$n" "$pf")"; URL="https://github.com/$n/r/pull/7"; H="$(head_of "$o")"
+    before="$(omain "$n")"
+    o="$(FAKE_MERGE=$how FAKE_VIEW_FAIL_FROM2=1 run "$n" "$mf" "$URL" "$H")"
+    assert_eq "$(last "$o")" "roadmap-merge: NONE" "다시 읽지 못함(${how}): 마지막 줄이 판결(NONE)"
+    assert_contains "$o" "머지됐는지 확인하지 못했다(PR 을 읽지 못했다)" "다시 읽지 못함(${how}): 확인하지 못했다고 한다"
+    assert_grep "$o" "확인하지 못했다.*${URL}\$" "다시 읽지 못함(${how}): 그 줄에 PR 주소가 있다"
+    for w in "머지하지 않았다" "아직 머지되지 않았다" "PR 을 머지했다" "다음 방식을 시도한다"; do
+      assert_not_contains "$o" "$w" "다시 읽지 못함(${how}): 「${w}」 고 하지 않는다"
+    done
+    assert_eq "$(ghlog "$n" | grep -c "^pr merge ")" "1" "다시 읽지 못함(${how}): 다음 머지 방식을 시도하지 않는다"
+    assert_eq "$(omain "$n")" "$before" "다시 읽지 못함(${how}): origin 을 받지 않는다"
+  done
 
   # 8. 머지 뒤 origin 을 받지 못함 — 알리고 판결은 MERGED
   n="${P}nofetch"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }

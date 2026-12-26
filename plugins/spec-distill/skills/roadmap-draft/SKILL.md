@@ -182,7 +182,14 @@ stem="${BRIEF%.md}"
 STATE_F="${stem}.state.md"
 FILES="${STATE_F}"
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || { echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || why=""
+  case "$why" in
+    *"not a git repository (or any "*) echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 확인한 뒤 직접 커밋하라: ${FILES}" ;;
+    *) echo "[spec-distill] 커밋하지 않았다 — 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}. 확인한 뒤 직접 커밋하라: ${FILES}" ;;
+  esac
+  exit 0
+fi
 python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 결과물이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 # 로드맵 폴더 — 결과물 §7 의 첫 `분해됨 — <로드맵 경로>` 줄. 그 줄이 없으면(에픽 하나짜리) 결과물 이름에서 얻는다.
 r7="$(sed -n '/^## 7\./,${/^## 7\./d;/^## /q;s/^[[:space:]]*\(- \)\{0,1\}`\{0,1\}//;/^분해됨 — /{s/^분해됨 — //;s/`.*$//;s/[[:space:]]*$//;p;q;};}' "$BRIEF" 2>/dev/null)" || r7=""
