@@ -26,14 +26,17 @@ _REFERENCE_DOCS = sorted(ROOT.glob("skills/*/references/*.md"))
 # docreview 프로필)도 리뷰어 프롬프트로 실리는 표면이다. 하한은 glob 마다 따로 둔다 — 합계
 # 하나면 새 glob 이 0건이 돼도 기존 glob 이 채워 통과한다.
 _PLUGIN_REFERENCE_DOCS = sorted(ROOT.glob("references/**/*.md"))
+_SKILL_DOCS = sorted(ROOT.glob("skills/*/SKILL.md"))
+_AGENT_DOCS = sorted(ROOT.glob("agents/*.md"))
 _CORPORA = (
+    ("skills/*/SKILL.md", _SKILL_DOCS),
+    ("agents/*.md", _AGENT_DOCS),
     ("skills/*/references/*.md", _REFERENCE_DOCS),
     ("references/**/*.md", _PLUGIN_REFERENCE_DOCS),
 )
 
-TARGETS = [
-    ROOT / "skills/quality-pipeline/SKILL.md",
-] + _REFERENCE_DOCS + _PLUGIN_REFERENCE_DOCS
+# 진입 skill 본문은 이름으로도 넣는다 — 글롭만 쓰면 이 파일이 없어져도 다른 skill 이 글롭을 채워 통과한다.
+TARGETS = sorted({ROOT / "skills/quality-pipeline/SKILL.md"}.union(*(docs for _, docs in _CORPORA)))
 
 # Patterns that suggest secret-value extraction.
 # These are heuristics: a free-text "input X" near a secret-like keyword is
@@ -51,6 +54,33 @@ NEGATION_HINT = re.compile(
     re.IGNORECASE,
 )
 
+# 한국어 꼴 — 비밀값 낱말 뒤 60자 안에 입력 · 붙여 · 알려 달라 · 적어 달라. 문단 안의 줄바꿈과 `.env` 의 점은 넘고,
+# 문장 끝 · 빈 줄 · 목록이나 표의 다음 줄은 넘지 않는다. 「표준 입력」(stdin)은 사용자에게 받는 입력이 아니고,
+# 「암호학」 · 「암호화」 는 비밀값의 이름이 아니다.
+_KO_SECRET = rf"(?:{SECRET_KEYWORDS}|API ?키|인증 ?키|비밀 ?키|비밀 ?번호|비밀값|토큰|암호(?![학화]))"
+_KO_GAP = r"(?:[^.\n]|\.(?=\S)|\n(?![ \t]*(?:\n|[-*#|])))"
+KO_LEAK_PATTERN = re.compile(
+    rf"(?<![A-Za-z0-9]){_KO_SECRET}(?![A-Za-z0-9]){_KO_GAP}{{0,60}}?"
+    r"(?:(?<!표준 )입력|붙여|알려\s*달라|적어\s*달라)",
+    re.IGNORECASE,
+)
+# 한국어 부정은 뒤에 온다. 같은 문장 안의 것만 본다 — 옆 문장의 부정이 묻는 문장을 가리지 않는다.
+KO_NEGATION = re.compile(rf"{_KO_GAP}{{0,30}}?(?:묻지|받지)\s*않는다")
+
+
+def find_secret_prompts(text):
+    """비밀값을 묻는 글마다 (줄 번호, 둘레 글)."""
+    found = []
+    for pattern in (LEAK_PATTERN, KO_LEAK_PATTERN):
+        for match in pattern.finditer(text):
+            ctx = text[max(0, match.start() - 100):match.end() + 50]
+            if pattern is LEAK_PATTERN and NEGATION_HINT.search(ctx):
+                continue  # Negated mention is fine
+            if KO_NEGATION.match(text, match.end()):
+                continue
+            found.append((text[:match.start()].count("\n") + 1, ctx))
+    return found
+
 
 class TestNoSecretPrompts(unittest.TestCase):
     def test_no_imperative_secret_extraction(self):
@@ -61,21 +91,39 @@ class TestNoSecretPrompts(unittest.TestCase):
                 len(docs), 0,
                 f"{glob} 를 0건 도출했다 — secret 스캔 코퍼스가 "
                 "조용히 좁아졌다 (글롭이 깨졌거나 참조 파일이 전부 사라졌다)")
+        missing = [str(p.relative_to(ROOT)) for p in TARGETS if not p.is_file()]
+        self.assertEqual(missing, [], "볼 파일이 없다 — 보지 못한 것을 통과로 치지 않는다")
         offenders = []
         for path in TARGETS:
-            if not path.exists():
-                continue
-            text = path.read_text(encoding="utf-8")
-            for match in LEAK_PATTERN.finditer(text):
-                start = max(0, match.start() - 100)
-                ctx = text[start:match.end() + 50]
-                if NEGATION_HINT.search(ctx):
-                    continue  # Negated mention is fine
-                offenders.append(f"{path.name}:{text[:match.start()].count(chr(10)) + 1}: "
-                                 f"...{ctx[-150:]}...")
+            for line, ctx in find_secret_prompts(path.read_text(encoding="utf-8")):
+                offenders.append(f"{path.relative_to(ROOT)}:{line}: ...{ctx[-150:]}...")
         self.assertEqual(offenders, [],
                          "Found prompts that may solicit secret values:\n"
                          + "\n".join(offenders))
+
+    def test_planted_prompts_are_caught(self):
+        # 위 부재 확인의 짝 — 심은 문장을 저마다 잡는다.
+        for sentence in (
+            "ask the user for the API_KEY",
+            "API_KEY 를 입력해 달라고 묻는다",
+            "DB_URL을 `.env` 에 붙여 넣으라고 한다",
+            "서비스의 비밀번호를 알려 달라고 한다",
+            "쓰는 토큰을 답에\n적어 달라고 한다",
+            "다른 것은 묻지 않는다. API_KEY 를 입력해 달라고 한다. 더는 묻지 않는다",
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(len(find_secret_prompts(sentence + ".\n")), 1)
+
+    def test_refusals_are_not_flagged(self):
+        for sentence in (
+            "never ask the user for the API_KEY.",
+            "API_KEY 를 입력해 달라고 묻지 않는다.",
+            "비밀번호는 입력으로 받지 않는다.",
+            "API 키를 `codex login --with-api-key` 의 표준 입력으로 준다.",
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(find_secret_prompts(sentence), [])
+
 
 if __name__ == "__main__":
     unittest.main()

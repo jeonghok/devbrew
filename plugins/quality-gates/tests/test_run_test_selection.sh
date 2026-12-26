@@ -7,9 +7,10 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RTS="$(cd -- "$SCRIPT_DIR/.." && pwd)/scripts/run-test-selection.sh"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
+. "$SCRIPT_DIR/lib/rts_leftovers.sh"
 # 이 테스트와 하위 프로세스(uv · 픽스처의 tempfile)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
 _OWN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-rts-test.XXXXXX")" || exit 1
-trap 'rm -rf -- "$_OWN_TMP"' EXIT
+trap own_tmp_done EXIT
 export TMPDIR="$_OWN_TMP"
 
 REPO=""; TREE=""
@@ -29,7 +30,6 @@ mktree() {
   git -C "$REPO/main" worktree add -q --detach "$REPO/wt" HEAD || { no "픽스처 worktree 실패"; return 1; }
   TREE="$REPO/wt"
 }
-rmrepo() { cd / && rm -rf "$REPO"; }
 row_of() { awk -F'\t' -v u="$2" '$1 == u { print $2 "\t" $3 "\t" $4 }' "$1"; }
 trailer() { tail -n 1 "$1"; }
 assign() { printf '%s\n' "$@" | bash "$RTS" assign "$TREE" "$REPO/assign.tsv" 2>/dev/null; }

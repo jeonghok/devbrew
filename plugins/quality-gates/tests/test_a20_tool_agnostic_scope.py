@@ -295,7 +295,7 @@ class ShippedSignalSeesShellWrites(unittest.TestCase):
 class RetiredSessionArtifactStaysGone(unittest.TestCase):
     """축 3 — 은퇴한 세션 산출물이 모델이 읽는 표면으로 돌아오지 않는다."""
 
-    CORPUS_DIRS = ("skills", "commands", "agents", "hooks", "scripts")
+    CORPUS_DIRS = ("skills", "references", "agents", "hooks", "scripts")
 
     def _corpus(self) -> list:
         files = []

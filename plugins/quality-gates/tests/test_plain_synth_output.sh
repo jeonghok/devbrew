@@ -8,15 +8,20 @@
 set -u
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$PLUGIN_ROOT/../.." && pwd)"
-if [ "${1:-}" = "--emit-scanned" ]; then
-  sed -n '2s/^# guards: //p' "$0" | tr ' ' '\n'
-  exit 0
-fi
+# 본문이 여는 파일(리포 상대). 본문의 경로 변수와 --emit-scanned 가 이 배열 하나를 쓴다 — 새 파일은 여기에 더하고 위 guards 선언에도 적는다.
+Q="plugins/quality-gates"
+SCANNED=(
+  "$Q/scripts/synthesize_findings.py"
+  "$Q/scripts/setup-qg.sh"
+  "$Q/skills/quality-pipeline/SKILL.md"
+  "$Q/tests/lib/recritic_fixture.sh"
+)
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; exit 0; }
 . "$REPO_ROOT/shared/tests/assert.sh"
-. "$PLUGIN_ROOT/tests/lib/recritic_fixture.sh"
-SYNTH="$PLUGIN_ROOT/scripts/synthesize_findings.py"
-SETUP="$PLUGIN_ROOT/scripts/setup-qg.sh"
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+SYNTH="$REPO_ROOT/${SCANNED[0]}"
+SETUP="$REPO_ROOT/${SCANNED[1]}"
+SKILL="$REPO_ROOT/${SCANNED[2]}"
+. "$REPO_ROOT/${SCANNED[3]}"
 export PYTHONDONTWRITEBYTECODE=1
 unset CLAUDE_CODE_SESSION_ID
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1

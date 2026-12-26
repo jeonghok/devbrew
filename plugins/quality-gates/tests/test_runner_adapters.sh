@@ -6,9 +6,10 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 RTS="$PLUGIN_ROOT/scripts/run-test-selection.sh"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
+. "$SCRIPT_DIR/lib/rts_leftovers.sh"
 # 이 테스트와 하위 프로세스(uv · 픽스처의 tempfile)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
 _OWN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-adapters-test.XXXXXX")" || exit 1
-trap 'rm -rf -- "$_OWN_TMP"' EXIT
+trap own_tmp_done EXIT
 export TMPDIR="$_OWN_TMP"
 
 W=""
@@ -30,7 +31,6 @@ mkrepo() {
   git -C "$REPO/main" config user.email t@t; git -C "$REPO/main" config user.name t
   git -C "$REPO/main" config commit.gpgsign false
 }
-rmrepo() { cd / && rm -rf "$REPO"; }
 row_of() { awk -F'\t' -v u="$2" '$1 == u { print $2 "\t" $3 }' "$1"; }
 
 # ── detect: 어댑터 표 ────────────────────────────────────────────────────────────
@@ -127,13 +127,15 @@ case_R22_detect_imports_no_repo_module() { mkw; printf '{"scripts":{"test":"node
   [ ! -e "$W/PWNED" ] && ok "감지가 저장소의 json.py 를 import 하지 않는다" || no "저장소 모듈이 detect 중 실행됐다"; rmw; }
 # 어댑터 개수를 적은 문서 주장은 닫힌 집합과 같아야 한다.
 case_adapter_count_claims_match() {
-  local n found=0 bad=0 hit claimed
+  local n found=0 bad=0 f claimed
   n=$(sed -n '/^granularity_of() {/,/^}/p' "$RTS" | grep -oE '^[[:space:]]+[a-z|-]+\)' | tr -d ' )' | tr '|' '\n' | grep -c .)
-  while IFS= read -r hit; do
-    found=$((found + 1))
-    claimed=$(sed -E 's/.*러너 어댑터 ([0-9]+)종.*/\1/' <<<"$hit")
-    [ "$claimed" = "$n" ] || { bad=1; echo "    불일치 ${claimed}≠${n}: ${hit:0:110}"; }
-  done < <(grep -rnE "러너 어댑터 [0-9]+종" "$PLUGIN_ROOT" --include='*.md' --include='*.sh' --include='*.py' 2>/dev/null | grep -v '/CHANGELOG.md:')
+  # 글이 두 줄로 나뉘어 있어도 견준다 — 파일마다 줄바꿈을 빈칸으로 편다.
+  while IFS= read -r f; do
+    while IFS= read -r claimed; do
+      found=$((found + 1))
+      [ "$claimed" = "$n" ] || { bad=1; echo "    불일치 ${claimed}≠${n}: ${f#"$PLUGIN_ROOT"/}"; }
+    done < <(LC_ALL=C tr -s '\n ' ' ' < "$f" | grep -oE "러너 어댑터 [0-9]+종" | grep -oE '[0-9]+')
+  done < <(grep -rlE "[0-9]+종" "$PLUGIN_ROOT" --include='*.md' --include='*.sh' --include='*.py' 2>/dev/null | grep -v '/CHANGELOG.md$')
   [ "$n" -eq 10 ] && ok "닫힌 집합 10종" || no "닫힌 집합 파싱 n=$n"
   [ "$found" -gt 0 ] && [ "$bad" -eq 0 ] && ok "어댑터 개수 주장 ${found}곳 일치" || no "어댑터 개수 주장 불일치 또는 0건(found=$found)"
 }

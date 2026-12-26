@@ -7,14 +7,18 @@
 set -u
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$PLUGIN_ROOT/../.." && pwd)"
-if [ "${1:-}" = "--emit-scanned" ]; then
-  sed -n '2s/^# guards: //p' "$0" | tr ' ' '\n'
-  exit 0
-fi
+# 본문이 여는 파일(리포 상대). 본문의 경로 변수와 --emit-scanned 가 이 배열 하나를 쓴다 — 새 파일은 여기에 더하고 위 guards 선언에도 적는다.
+Q="plugins/quality-gates"
+SCANNED=(
+  "$Q/skills/quality-pipeline/SKILL.md"
+  "$Q/skills/artifact-critique/SKILL.md"
+  "$Q/references/e2e.md"
+)
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; exit 0; }
 . "$REPO_ROOT/shared/tests/assert.sh"
-S="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
-CA="$PLUGIN_ROOT/skills/artifact-critique/SKILL.md"
-E2R="$PLUGIN_ROOT/references/e2e.md"
+S="$REPO_ROOT/${SCANNED[0]}"
+CA="$REPO_ROOT/${SCANNED[1]}"
+E2R="$REPO_ROOT/${SCANNED[2]}"
 # 산문은 줄바꿈을 지운 본문에서 잰다 — 다시 쓰일 때 문장이 줄을 넘을 수 있다.
 flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 SF="$(flat "$S")"
