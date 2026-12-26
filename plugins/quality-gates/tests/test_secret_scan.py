@@ -440,6 +440,51 @@ class SecretScanTeeth(unittest.TestCase):
                 "주소는 is**redis://localhost:6379/0**is, key**ghp\\_**is, **AKIA**is")
         self.assertTrue(scan_ok(run(text, text)))
 
+    def test_key_that_the_same_mark_splits_and_parts_from_letters_blocks(self):
+        # One mark is inside the key and its twin stands between the key and a word:
+        # reading both the same way either glues the word on or leaves the key cut.
+        for rule, key in self.KEYS.items():
+            for mark in ("**", "```") + (("`", "__") if rule in ("aws-access-key", "google-api-key") else ()):
+                cut = key[:6] + mark + key[6:]
+                for where, payload in (("after", cut + mark + "end"), ("both sides", "is" + mark + cut + mark + "is")):
+                    with self.subTest(rule=rule, mark=mark, letters=where):
+                        out = run(payload, "")
+                        self.assertTrue(blocked(out), out)
+                        self.assertIn("finding: " + rule + " ", out)
+
+    def test_key_split_after_a_language_name_blocks(self):
+        for rule, key in self.KEYS.items():
+            with self.subTest(rule):
+                self.assertTrue(blocked(run("```bash" + key[:6] + "```" + key[6:] + "```end", "")))
+
+    def test_google_key_with_own_and_bold_underscores_blocks(self):
+        # The key has a fixed length, so which `__` are its own has to come out right.
+        a, b = self.GOOGLE, "AIza" + "Sy-__1c2D3e4F5g6H7__J9k0L1m2N3o4P5_"
+        cases = {
+            "escaped, entity after": "__" + a.replace("__B", "\\__&#66;") + "__",
+            "split next to a hyphen of its own": "__" + b[:7] + "__" + b[7:] + "__",
+            "split by a comment inside its own": "__" + a.replace("__", "_<!-- x -->_") + "__",
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                out = run(payload, "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: google-api-key ", out)
+
+    def test_corpus_value_that_the_same_mark_splits_and_parts_blocks(self):
+        secret = "Kj8xQvN2mZ4pR7wL9tB3cF6yD1sA5gH0uE"
+        for mark in ("**", "```", "__"):
+            with self.subTest(mark):
+                out = run("is" + mark + secret[:9] + mark + secret[9:] + mark + "is", secret)
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: high-entropy-in-corpus", out)
+
+    def test_plain_text_with_marks_inside_words_passes(self):
+        text = ("get**Stripe**Webhook**Handler, `src`/`__init__`.py, authenticate```User```With```Token, "
+                "AKIA**라는** 접두사, sk_**live**_ 와 eyJ**로** 시작하는 글, __token__: Request**Handler**, "
+                "is**redis**://localhost:6379/0**is, | " + "`__init__` | " * 40 + "AIza__키__")
+        self.assertTrue(scan_ok(run(text, text)))
+
 
 if __name__ == "__main__":
     unittest.main()
