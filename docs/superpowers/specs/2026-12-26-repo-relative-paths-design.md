@@ -74,11 +74,19 @@ devbrew 는 다른 사람이 가져다 쓰는 레포다. 한 사람의 컴퓨터
 - 이름으로 적은 자리를 어디서 얻는지 계획 앞머리에 적는다. 얻는 방법은 `## 상류 · 하류 연계` 의 것이다.
 - 폴더 이름에 섞인 사용자 이름(`-Users-<이름>-…`)도 적지 않는다. 자리표나 실행할 때 구하는 이름을 쓴다. (작성자 제안, 2026-12-26 사용자가 받아들임)
 
-사용자의 말을 커밋되는 파일로 옮기는 규칙 세 자리도 고친다. 사용자의 말에서도 전체 경로만은 바꾼다. 작업 트리 안이면 레포 루트 기준 경로로, 그 밖의 홈 폴더 아래면 `~/` 로 시작하게 적고, 나머지 글자는 그대로 옮긴다.
+사용자의 말을 커밋되는 파일로 옮기는 규칙 열두 자리도 고친다. 사용자의 말에서도 전체 경로만은 바꾼다. 작업 트리 안이면 레포 루트 기준 경로로, 그 밖의 홈 폴더 아래면 `~/` 로 시작하게 적고, 나머지 글자는 그대로 옮긴다.
 
 - `plugins/spec-distill/skills/context-build/SKILL.md` 의 「경로 적기」
 - `plugins/spec-distill/references/user-words.md` 의 「쌓기」 1번. 쌓기 전에 바꾸므로 번호는 바꾼 글로 계산된다
 - `plugins/spec-distill/skills/intent-sync/SKILL.md` 의 「사용자의 글자가 사는 자리는 둘이다」 (작성자 제안: 이 기록도 커밋되고 같은 규칙이 있다)
+- 비밀값을 가리라는 말이 이미 있는 아홉 자리에는 그 말 옆에 전체 경로도 바꾸라는 짧은 말을 더한다(2026-12-26 계획 검토에서 사용자가 정함):
+  - `references/conducting-manual.md` 의 승인한 선택지 원문을 적는 줄
+  - `references/conducting-step-3.md` 의 승인 줄 기록
+  - `references/deferrals.md` 의 `--choice`
+  - `references/redecompose.md` 의 사용자 말
+  - `references/single-roadmap.md` 의 `--approval` 과 `--origin`(두 자리)
+  - `skills/roadmap-draft/SKILL.md` 의 「기록」
+  - `skills/spec-review/SKILL.md` 의 `approval_choice` 와 결정 줄 펜스(두 자리)
 
 `$SD` 는 글자 그대로 계획에 남는 표기다. 보내는 틀의 `<SD>` 는 리더가 전체 경로로 채우는 자리라서 이 규칙에 쓰지 않는다. 다음 단계 줄에 꺾쇠 자리표를 더하면 `test_next_session_command.sh` 도 실패한다. 채운 뒤의 글에도 `$SD` 가 그대로 남아 있는지 확인한다.
 
@@ -115,11 +123,11 @@ PR 1 과, 2026-12-26 에 열려 있던 PR 들(#566 ~ #571)이 모두 머지되�
 - AC3: PR 2 를 머지한 main 에서 이 레포를 만든 사람의 전체 경로와, 폴더 이름에 섞인 꼴이 0곳이다. 예외는 `E5.said.md` · `R5.said.md` 의 말 `U-49f95ded` 한 줄씩이다.
 - AC4: PR 2 에서 옛 기록을 바꾼 커밋은 경로 말고 한 글자도 다르지 않고, 파일마다 줄 수가 같다. 예외는 테스트 주석 한 곳이다. `E5.said.md` · `R5.said.md` 는 바뀌지 않는다. 새로 더한 계획과 지휘 기록에는 이 기준을 적용하지 않는다(AC3 은 적용한다).
 - AC5: LICENSE · 플러그인 정보의 만든 사람 이름과, 테스트가 예로 쓰는 `/Users/x` 같은 경로는 바뀌지 않는다.
-- AC6: 사용자의 말을 옮기는 규칙 세 자리가 전체 경로만 바꾸고 나머지 글자는 그대로 옮기라고 적는다. 전체 경로가 든 말을 `user_words.py` 로 쌓는 시험에서, 규칙대로 적은 글이 파일에 들어가고 `parse_file` 이 문제를 내지 않는다.
+- AC6: 사용자의 말을 옮기는 규칙 열두 자리가 전체 경로만 바꾸고 나머지 글자는 그대로 옮기라고 적는다. 전체 경로가 든 말을 `user_words.py` 로 쌓는 시험에서, 규칙대로 적은 글이 파일에 들어가고 `parse_file` 이 문제를 내지 않는다.
 
 ## 있는 것 검토
 
-레포 안에서 `/Users/` 를 다루는 글과 스크립트를 찾았고 아래 둘이 나왔다. 바깥 도구는 찾지 않았다. 옛것 바꾸기는 한 번 쓰고 버리는 글자 바꾸기이고, 새것 막기는 계획을 쓰게 하는 글 일곱 자리와 사용자의 말을 옮기는 규칙 세 자리를 고치는 일이다.
+레포 안에서 `/Users/` 를 다루는 글과 스크립트를 찾았고 아래 둘이 나왔다. 바깥 도구는 찾지 않았다. 옛것 바꾸기는 한 번 쓰고 버리는 글자 바꾸기이고, 새것 막기는 계획을 쓰게 하는 글 일곱 자리와 사용자의 말을 옮기는 규칙 열두 자리를 고치는 일이다.
 
 - `context-build/SKILL.md` 의 「경로 적기」(#554): 같은 뜻의 규칙이라 이것을 바탕으로 쓴다. 그 규칙은 홈 폴더 아래를 `~/` 로 적는데, 계획은 다른 컴퓨터에서도 실행되므로 플러그인과 잠금 자리는 이름으로 적게 한다.
 - `scripts/conductor_status.py` 의 `scrub`: 상태 브랜치에 올릴 글에서 이 컴퓨터의 경로를 가린다. 경로를 통째로 가려서 파일 이름이 남지 않으므로 옛 기록에는 쓰지 않는다.
@@ -137,7 +145,7 @@ PR 1 과, 2026-12-26 에 열려 있던 PR 들(#566 ~ #571)이 모두 머지되�
 - 로드맵: 이 설계가 승인되면 E3 에 아래를 로드맵 수정 PR 로 올린다.
   - 범위: 「새 계획 문서와 새로 옮겨 적는 사용자의 말에 전체 경로가 들어가지 않게 하기」 를 더한다. 「지금 열린 PR 들이 머지된 뒤에 시작하기」 는 옛것 바꾸기의 조건으로 적는다.
   - 브랜치: `fix/plan-relative-paths`, `docs/repo-relative-paths` 순서로 적는다.
-  - 경로 예약: PR 1 이 고치는 플러그인 파일 여덟(`skills/` 의 `spec-review/SKILL.md` · `context-build/SKILL.md` · `intent-sync/SKILL.md` 와 `references/` 의 `conductor-dispatch.md` · `brief-handoff.md` · `epic-handoff.md` · `conducting-manual.md` · `user-words.md`)과 `CHANGELOG.md` 를 더한다. PR 2 몫은 `docs/archive/` 와 `docs/superpowers/` 의 `intent/` · `interview/` · `plans/` · `roadmaps/` · `specs/`, `test_verdict_vocabulary.sh` 로 맞춘다. 지금 예약에 든 나머지 테스트 파일 넷은 `/Users/x` 같은 예시라 바꾸지 않으므로 뺀다.
+  - 경로 예약: PR 1 이 고치는 플러그인 파일 열셋(`skills/` 의 `spec-review/SKILL.md` · `context-build/SKILL.md` · `intent-sync/SKILL.md` · `roadmap-draft/SKILL.md` 와 `references/` 의 `conductor-dispatch.md` · `brief-handoff.md` · `epic-handoff.md` · `conducting-manual.md` · `user-words.md` · `conducting-step-3.md` · `deferrals.md` · `redecompose.md` · `single-roadmap.md`)과 `CHANGELOG.md` 를 더한다. PR 2 몫은 `docs/archive/` 와 `docs/superpowers/` 의 `intent/` · `interview/` · `plans/` · `roadmaps/` · `specs/`, `test_verdict_vocabulary.sh` 로 맞춘다. 지금 예약에 든 나머지 테스트 파일 넷은 `/Users/x` 같은 예시라 바꾸지 않으므로 뺀다.
 
 ## 번호 대조
 
@@ -185,6 +193,9 @@ PR 1 과, 2026-12-26 에 열려 있던 PR 들(#566 ~ #571)이 모두 머지되�
 | 0dc75b00#r3.1 | 참고(data_flow) #상류--하류-연계 — 리더가 있는 경우에도 보고 폴더를 전달받지 못하는 실행 방식이 있다. — 고치면: 리더가 보낸 글에 보고 파일 경로가 있으면 그 자리를 쓴다. 기존 형식의 하위 담당자가 별도 보고 파일을 써야 하는데 경로를 받지 못했으면 로드맵과 에픽 이름으로 보고 폴더를 구한다. team 형식은 시작 묶음이 지정한 결과 파일을 쓴다. 계획 앞머리에는 해당 실행 방식에서 자리를 찾는 방법을 적는다. |
 | eeb8de1f#r3.1 | 참고(ambiguity) #pr-2--옛것-바꾸기 — 작업 폴더 이름 뒤에 슬래시만 남은 경로를 어떻게 바꾸는지 명확하지 않다. — 고치면: 작업 폴더 뒤에 파일 이름 없이 슬래시만 있으면 폴더로 끝난 경우와 같이 처리하고 끝의 슬래시를 보존한다. 예를 들어 `…/.claude/worktrees/a/` 는 `.claude/worktrees/a/` 로 바꾼다. |
 | d8091a83#r3.1 | 참고(ambiguity) #상류--하류-연계 — 공유 잠금 조회 명령의 두 출력 줄 가운데 어느 줄을 경로로 쓰는지 빠졌다. — 고치면: 명령이 성공하면 표준 출력의 첫 줄만 잠금 경로로 쓴다. 둘째 줄은 현재 잠금 상태를 설명하는 글이다. 명령이 실패하거나 첫 줄을 얻지 못하면 전체 스위트를 돌리지 않는다. |
+
+- 2026-12-26 · 사용자의 말을 옮기는 자리를 셋에서 열둘로 넓힌다. 계획을 쓰다가 비밀값을 가리라는 말이 있는 자리 아홉이 더 있는 것을 찾았다 — 「아홉 곳 모두 넣기」
+- 재분해 · 2026-12-26 · E3 범위에 새로 생기는 것 막기를 더하고 브랜치 둘 · 경로 예약을 맞춘다(PR #572)
 
 ## 지휘 기록
 
