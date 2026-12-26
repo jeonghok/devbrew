@@ -155,7 +155,6 @@ assert_contains "$FV" '걸러진 diff 가 빈 실행(Step 1c 에서 `files:` 가
 assert_contains "$FV" '`--new-failures unmeasured` 는 차등 테스트를 돌지 않았기 때문이다' "scope-empty 펜스의 차등 새 실패 「안 잼」 은 차등을 돌지 않아서임을 밝힌다"
 # 그 펜스를 실제로 돌린다 — 판정 줄이 not-certified (scope-empty) 이고 e2e 는 안 함이다(제외 · 반복 번호 칸이 없다).
 SEF="$(awk '$0 == "<!-- scope-empty-verdict:begin -->" {on=1; next} $0 == "<!-- scope-empty-verdict:end -->" {exit} on' "$SKILL")"
-RMF="$(printf '%s\n' "$FV" | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{if(b ~ /rm -f "\$RD\/differential\.yaml"/) printf "%s", b; f=0; next} f{b=b $0 "\n"}')"
 if [ -z "$SEF" ] || ! printf '%s\n' "$SEF" | grep -q -- '--reason scope-empty'; then
   no "Final verdict 에 --reason scope-empty 를 부르는 표지 펜스가 없다"
 else
@@ -163,44 +162,30 @@ else
   git -C "$SET" init -q -b trunk \
     && git -C "$SET" -c commit.gpgsign=false -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
   mkdir -p "$SET/.claude/quality-gates/scopeempty01"
-  python3 -I "$QG/tests/lib/verdict_fence.py" "$SKILL" scope-empty-verdict "$SET/run.sh" "<session-id>=scopeempty01" \
-    "QG_ARGS_R=" "QG_ARGS_D=" "QG_ARGS_S=" "QG_ARGS_E="
+  python3 -I "$QG/tests/lib/verdict_fence.py" "$SKILL" scope-empty-verdict "$SET/run.sh" "<session-id>=scopeempty01" "QG_ARGS_S="
   seo="$(cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/run.sh" 2>&1)"
   assert_contains "$seo" 'verdict rc=0' "scope-empty 펜스가 verdict.py 를 rc 0 으로 끝낸다"
   assert_grep "$(tail -n 1 "$SET/.claude/quality-gates/scopeempty01/verdict.out" 2>/dev/null)" \
     '^qg: not-certified \(scope-empty\) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · [0-9a-f]+$' \
     "scope-empty 펜스의 판정 줄 — not-certified (scope-empty) · e2e 안 함 · 커밋(제외 · 반복 번호 칸 없음)"
 
-  # N>1 의 빈 diff 반복은 차등 테스트를 돌지 않는다. 앞 반복의 차등 사본이 남아
-  # 이번 판정의 「## 차등 테스트」로 기록되지 않게 판정 펜스 앞의 펜스가 지운다. 기록 펜스까지 실제로 돌린다.
+  # 기록 펜스까지 실제로 돌린다. 앞 실행의 차등 사본은 준비 단계(P2)가 지운다 — test_skill_run_contract.sh 가 잰다.
   SED="$SET/.claude/quality-gates/scopeempty01"
-  printf 'new_failures: 3\nattribution_status: stale-from-iter-1\n' > "$SED/differential.yaml"
-  printf -- '- tests/test_old.sh\n' > "$SED/differential-not-counted.md"
-  if [ -z "$RMF" ]; then
-    no "Final verdict 에 앞 반복의 차등 사본을 지우는 펜스가 없다"
-  else
-    printf '%s\n' "$RMF" | sed 's/<session-id>/scopeempty01/g' > "$SET/rm.sh"
-    (cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/rm.sh" >/dev/null 2>&1)
-  fi
-  seo="$(cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/run.sh" 2>&1)"
-  assert_contains "$seo" 'verdict rc=0' "scope-empty 펜스 rc 0 (앞 반복의 차등 사본을 지운 뒤)"
-  [ ! -e "$SED/differential.yaml" ] && ok "지우기 펜스가 앞 반복의 differential.yaml 을 지운다" || no "앞 반복의 differential.yaml 이 남았다"
-  [ ! -e "$SED/differential-not-counted.md" ] && ok "지우기 펜스가 앞 반복의 differential-not-counted.md 를 지운다" || no "앞 반복의 differential-not-counted.md 가 남았다"
   REC="$(printf '%s\n' "$FV" | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{if(b ~ /printf .\\n## 판정/) printf "%s", b; f=0; next} f{b=b $0 "\n"}')"
   if [ -z "$REC" ]; then
     no "Final verdict 에 기록 펜스(## 판정)가 없다"
   else
     printf -- '---\nsession_id: "scopeempty01"\n---\n\n# qg result\n' > "$SED/result.md"
-    # 마지막 반복의 문서 경로 요약 줄을 result.md 에 남긴다(파일 목록은 싣지 않는다)
+    # 이 실행의 문서 경로 요약 줄을 result.md 에 남긴다(파일 목록은 싣지 않는다)
     printf 'doc_paths_source: env\ndoc_paths: README*,docs/human/**\nbad_patterns: [x\nexcluded: 2\nkept_model: 1\nexclude\tREADME.md\nexclude\tdocs/human/a.md\nkept\tdocs/human/SKILL.md\n' > "$SED/review-i1.doc-paths"
     printf '.claude/quality-gates/scopeempty01/a\n.claude/quality-gates/scopeempty01/b\n' > "$SED/review-i1.self-state"
     printf '%s\n' "$REC" | sed -e 's/<session-id>/scopeempty01/g' -e 's|^SYN=.*$|SYN=""|' > "$SET/rec.sh"
     rco="$(cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/rec.sh" 2>&1)"; rcr=$?
     assert_eq "$rcr" "0" "기록 펜스 rc 0 (빈 diff 실행)"
     res="$(cat "$SED/result.md")"
-    assert_contains "$(printf '%s\n' "$res" | sed -n '/^## 차등 테스트$/,/^## /p')" '(이번 실행에 차등 출력 없음)' "빈 diff 반복의 ## 차등 테스트 는 차등 출력 없음이다"
-    assert_not_contains "$res" 'stale-from-iter-1' "앞 반복의 차등 사본이 result.md 에 들지 않는다"
-    assert_not_contains "$res" 'tests/test_old.sh' "앞 반복의 커버리지 밖 목록이 result.md 에 들지 않는다"
+    assert_contains "$(printf '%s\n' "$res" | sed -n '/^## 차등 테스트$/,/^## /p')" '(이번 실행에 차등 출력 없음)' "빈 diff 실행의 ## 차등 테스트 는 차등 출력 없음이다"
+    assert_not_contains "$res" 'new_failures:' "빈 diff 실행의 result.md 에 차등 사본이 없다"
+    assert_not_contains "$res" '커버리지로 세지 않은 테스트' "빈 diff 실행의 result.md 에 커버리지 밖 목록이 없다"
     DPS="$(printf '%s\n' "$res" | awk '/^## 문서 경로$/{f=1;next} f&&/^## /{exit} f')"
     for l in 'doc_paths_source: env' 'doc_paths: README*,docs/human/**' 'bad_patterns: [x' 'excluded: 2' 'kept_model: 1' 'self_state: 2'; do
       assert_eq "$(printf '%s\n' "$DPS" | grep -cxF -- "$l")" "1" "## 문서 경로: 요약 줄 $l"

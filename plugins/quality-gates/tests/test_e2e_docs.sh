@@ -136,22 +136,19 @@ marked() {    # marked <표지> — SKILL 의 `<!-- 표지:begin -->` 과 `<!-- 
 case_final_verdict_goes_through_verdict_py_with_e2e() {
   # R24 · K-3 — 판정 펜스 셋(최종 · trivia · 걸러진 diff 빈 실행)은 세션 폴더를 다시 읽지 않는다. 판정 인자는
   # 숫자를 만든 직후의 펜스가 낸 `qg-verdict-args:` 줄이고, 펜스는 그 줄을 따옴표 heredoc 자리에 받아 검사한 뒤 배열로 넘긴다.
-  local s m f ax
+  # 최종 판정 펜스는 네 줄(R · D · S · E)을, 나머지 둘은 범위 줄(S)만 받는다.
+  local s m f ax axes
   s=$(section "$SKILL" "## Final verdict")
   for m in final-verdict trivia-verdict scope-empty-verdict; do
     f=$(marked "$m")
     [ -n "$f" ] && ok "R24: 판정 펜스 $m 을 표지로 찾았다(아래 부재 단언이 공허하지 않다)" || no "R24: 판정 펜스 $m 이 없다"
     assert_contains "$s" "<!-- $m:begin -->" "R24: $m 표지가 ## Final verdict 안에 있다"
-    for ax in R D S E; do
+    case "$m" in final-verdict) axes="R D S E" ;; *) axes="S" ;; esac
+    for ax in $axes; do
       assert_contains "$f" "<<'QG_ARGS_${ax}_<8 hex>'" "R24($m): $ax 결과 줄은 따옴표 heredoc 자리로 받는다"
-    done
-    assert_not_contains "$f" "QG_ARGS_X" "R24($m): 제외 결과 줄 자리가 없다(한 실행은 고치지 않는다 — 위 양성 짝)"
-    for ax in R D S; do
       assert_contains "$f" "\"\${${ax}_ARGS[@]}\"" "R24($m): $ax 결과 줄은 배열 \"\${${ax}_ARGS[@]}\" 로 넘긴다"
     done
-    assert_contains "$f" '"${E_ARGS[@]}"' "R24($m): e2e 결과 줄은 배열로 넘긴다"
-    assert_contains "$f" "grep -Eqx 'qg-verdict-args:( --[a-z][a-z-]*( [0-9a-z][0-9a-z-]*)?)+'" "R24($m): 결과 줄의 모양을 검사한다"
-    assert_contains "$f" 'pass|fail|미확인|무효|"안 함"|"걸을 것 없음"|"걸을 도구 없음"|"꺼짐(kill switch)") ;;' "R24($m): e2e 칸은 닫힌 열거로 검사한다(verdict.py 의 칸 값과 같다 — 무효 포함)"
+    assert_not_contains "$f" "QG_ARGS_X" "R24($m): 제외 결과 줄 자리가 없다(한 실행은 고치지 않는다 — 위 양성 짝)"
     assert_contains "$f" 'python3 "$QG/scripts/verdict.py" ' "R24($m): 판정은 verdict.py 가 낸다(양성 짝)"
     for ax in synth.out synth-review.out differential.yaml new_failures: excluded.md range-scope.txt --prior 'sed -n' eval; do
       assert_not_contains "$f" "$ax" "R24($m): 판정 펜스가 '$ax' 를 쓰지 않는다(세션 폴더를 다시 읽지 않는다)"
@@ -174,11 +171,15 @@ case_final_verdict_goes_through_verdict_py_with_e2e() {
   assert_contains "$(marked final-verdict)" '[ -n "$R_LINE" ] && [ -n "$D_LINE" ] ||' "R24: 최종 판정 펜스는 리뷰 · 차등 결과 줄이 없으면 멈춘다"
   assert_contains "$(marked final-verdict)" '[ -n "$E_LINE" ] || {' "R24: 최종 판정 펜스는 e2e 결과 줄이 없으면 멈춘다(기본값 안 함 없음)"
   assert_not_contains "$(marked final-verdict)" "E_ARGS=(--e2e '안 함')" "R24: 최종 판정 펜스에 e2e 기본값이 없다"
+  assert_contains "$(marked final-verdict)" "grep -Eqx 'qg-verdict-args:( --[a-z][a-z-]*( [0-9a-z][0-9a-z-]*)?)+'" "R24(final-verdict): 결과 줄의 모양을 검사한다"
+  assert_contains "$(marked final-verdict)" 'pass|fail|미확인|무효|"안 함"|"걸을 것 없음"|"걸을 도구 없음"|"꺼짐(kill switch)") ;;' "R24(final-verdict): e2e 칸은 닫힌 열거로 검사한다(verdict.py 의 칸 값과 같다 — 무효 포함)"
   assert_contains "$(marked final-verdict)" "<<'QG_ARGS_RR_<8 hex>'" "R24: 최종 판정 펜스는 되올린 뒤 리뷰 결과 줄을 따로 받는다"
   assert_contains "$(marked final-verdict)" '[ "$B1" -ge "$B0" ]' "R24: 되올린 뒤 줄의 막는 지적 수가 앞 줄보다 적으면 멈춘다"
   assert_contains "$(marked trivia-verdict)" '--reason trivia --line' "trivia 펜스는 trivia 사유로 판정한다"
   assert_contains "$(marked scope-empty-verdict)" '--reason scope-empty --line' "걸러진 diff 빈 실행 펜스는 scope-empty 사유로 판정한다"
-  assert_contains "$s" "E_ARGS=(--e2e '안 함')" "e2e 결과 줄이 없으면 e2e 칸은 안 함"
+  for m in trivia-verdict scope-empty-verdict; do
+    assert_contains "$(marked "$m")" "--e2e '안 함'" "$m: 걷지 않은 실행의 e2e 칸은 안 함"
+  done
   assert_contains "$s" '판정값 · 사유 · 우선순위는 `verdict.py` 가 정하고, 판정 인자는 결과 줄의 글자 그대로다 (V1 · R24).' \
     "V1 · R24: 첫 문단이 새 뜻을 말한다"
   assert_not_contains "$s" 'you do not retype the verdict, the counts' "옛 「(V1 · R24)」 문장이 없다"

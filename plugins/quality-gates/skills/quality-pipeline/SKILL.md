@@ -1155,14 +1155,15 @@ printf 'qg-verdict-args: --e2e %s%s\n' '<e2e 칸>' '<뒤집음>'
 다른 줄 · 설명 · 여러 줄을 넣지 않고, 줄이 없으면 그 자리를 빈 줄로 둔다 — `QG_ARGS_RR` 자리만은 비우지 않고 `되올림 없음` 을 넣는다.
 줄은 그 줄을 낸 펜스의 출력에서만 가져온다 — 표 · 보고서 ·
 요약의 글에서 다시 만들지 않는다.
+trivia 와 걸러진 diff 가 빈 실행의 두 펜스는 `QG_ARGS_S` 자리만 받는다 — 나머지 값은 펜스에 정해져 있다.
 
 | 자리 | 넣을 줄 | 없으면 |
 |---|---|---|
-| `QG_ARGS_R` 리뷰 | Step 3.9 펜스가 처음 낸 줄(되올리기 전) | 최종 판정 펜스는 판정 없이 멈춘다 · 나머지 두 펜스는 `--blocking 0 --optional 0` |
+| `QG_ARGS_R` 리뷰 | Step 3.9 펜스가 처음 낸 줄(되올리기 전) | 판정 없이 멈춘다 |
 | `QG_ARGS_RR` 되올린 뒤 리뷰(최종 판정 펜스만) | 「되올려 다시 합성하기」가 돌았으면 그때 다시 돈 Step 3.9 펜스가 낸 줄 · 그 펜스를 다시 돌지 않았으면(되올리기를 적용하지 못한 경우 포함) `되올림 없음` | `되올림 없음` 이면 리뷰 자리의 줄을 쓴다 · 빈 줄이면 판정 없이 멈춘다 |
-| `QG_ARGS_D` 차등 | ② 의 차등 결과 줄 — D5 펜스(flaky 재실행으로 다시 불렀으면 마지막 호출) · D7 펜스 · kill switch 펜스 중 돈 것 | 최종 판정 펜스는 판정 없이 멈춘다 · 나머지 두 펜스는 `--new-failures unmeasured` |
+| `QG_ARGS_D` 차등 | ② 의 차등 결과 줄 — D5 펜스(flaky 재실행으로 다시 불렀으면 마지막 호출) · D7 펜스 · kill switch 펜스 중 돈 것 | 판정 없이 멈춘다 |
 | `QG_ARGS_S` 범위 | 범위 모드면 Preflight 의 리뷰 트리 펜스가 낸 줄 | `--sha` = 지금 HEAD |
-| `QG_ARGS_E` e2e | `## e2e` E6 펜스가 낸 줄 — 걷지 않은 실행(범위 모드 · kill switch 등)도 E6 을 돈다 | 최종 판정 펜스는 판정 없이 멈춘다 · 나머지 두 펜스는 `--e2e '안 함'` |
+| `QG_ARGS_E` e2e | `## e2e` E6 펜스가 낸 줄 — 걷지 않은 실행(범위 모드 · kill switch 등)도 E6 을 돈다 | 판정 없이 멈춘다 |
 
 되올린 뒤 리뷰 결과 줄이 있으면 최종 판정 펜스가 그 줄을 쓰되, 리뷰 자리의 줄보다 느슨하면(막는 지적 수가 적거나 `--defect` ·
 `--review-blocked` · `--angle-absent` · `--reason` 중 하나가 빠졌다) 판정 없이 멈춘다.
@@ -1258,139 +1259,50 @@ echo "verdict rc=$?"; cat "$RD/verdict.out"
 ```
 <!-- final-verdict:end -->
 
-trivia 실행에는 리뷰 · 차등 · e2e 결과 줄이 없다 — 범위 모드면 범위 결과 줄만 넣고 같은 네 자리로 판정을 바로 만든다:
+trivia 실행에는 리뷰 · 차등 · e2e 결과 줄이 없다 — 범위 모드면 범위 결과 줄만 넣고 판정을 바로 만든다:
 
-값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 자리에 넣는다 — here-doc 이 여럿인 이 펜스는 값 하나를 모든 자리에 함께 써도 된다.
+값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 자리에 넣는다.
 
 <!-- trivia-verdict:begin -->
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/<session-id>"
-IFS= read -r R_LINE <<'QG_ARGS_R_<8 hex>'
-<리뷰 결과 줄 — 없으면 빈 줄>
-QG_ARGS_R_<8 hex>
-IFS= read -r D_LINE <<'QG_ARGS_D_<8 hex>'
-<차등 결과 줄 — 없으면 빈 줄>
-QG_ARGS_D_<8 hex>
 IFS= read -r S_LINE <<'QG_ARGS_S_<8 hex>'
 <범위 결과 줄 — 없으면 빈 줄>
 QG_ARGS_S_<8 hex>
-IFS= read -r E_LINE <<'QG_ARGS_E_<8 hex>'
-<e2e 결과 줄 — 없으면 빈 줄>
-QG_ARGS_E_<8 hex>
-R_ARGS=(--blocking 0 --optional 0); D_ARGS=(--new-failures unmeasured); S_ARGS=(--sha "$(git rev-parse --short HEAD)"); E_ARGS=(--e2e '안 함')
-for AX in R D S; do
-  case "$AX" in
-    R) L="$R_LINE"; NAME="리뷰"; OK=" --blocking --optional --defect --review-blocked --angle-absent --reason " ;;
-    D) L="$D_LINE"; NAME="차등 테스트"; OK=" --new-failures --defect --reason " ;;
-    S) L="$S_LINE"; NAME="범위"; OK=" --sha " ;;
-  esac
-  [ -n "$L" ] || continue
-  printf '%s\n' "$L" | grep -Eqx 'qg-verdict-args:( --[a-z][a-z-]*( [0-9a-z][0-9a-z-]*)?)+' \
-    || { echo "[quality-gates] ${NAME} 결과 줄이 정해진 모양(qg-verdict-args: --이름 값 …)이 아니다 — 판정 줄을 만들지 않는다" >&2; exit 4; }
-  A=(); SEEN=" "; NEED=""; REST="${L#qg-verdict-args: }"
-  while [ -n "$REST" ]; do
-    W="${REST%% *}"; case "$REST" in *" "*) REST="${REST#* }" ;; *) REST="" ;; esac
-    case "$W" in
-      --*)
-        [ -z "$NEED" ] || { echo "[quality-gates] ${NAME} 결과 줄의 ${NEED} 에 값이 없다 — 판정 줄을 만들지 않는다" >&2; exit 4; }
-        case "$OK" in *" $W "*) ;; *) echo "[quality-gates] ${NAME} 결과 줄에 이 줄에 올 수 없는 값(${W})이 있다 — 판정 줄을 만들지 않는다" >&2; exit 4 ;; esac
-        case "$SEEN" in *" $W "*) [ "$W" = --reason ] || { echo "[quality-gates] ${NAME} 결과 줄에 같은 값(${W})이 두 번 있다 — 판정 줄을 만들지 않는다" >&2; exit 4; } ;; esac
-        SEEN="$SEEN$W "
-        case "$W" in --defect|--review-blocked|--angle-absent) ;; *) NEED="$W" ;; esac ;;
-      -*) echo "[quality-gates] ${NAME} 결과 줄에 - 로 시작하는 값(${W})이 있다 — 판정 줄을 만들지 않는다" >&2; exit 4 ;;
-      *) [ -n "$NEED" ] || { echo "[quality-gates] ${NAME} 결과 줄에 이름 없는 값(${W})이 있다 — 판정 줄을 만들지 않는다" >&2; exit 4; }; NEED="" ;;
-    esac
-    A+=("$W")
-  done
-  [ -z "$NEED" ] || { echo "[quality-gates] ${NAME} 결과 줄의 ${NEED} 에 값이 없다 — 판정 줄을 만들지 않는다" >&2; exit 4; }
-  case "$AX" in R) R_ARGS=("${A[@]}") ;; D) D_ARGS=("${A[@]}") ;; S) S_ARGS=("${A[@]}") ;; esac
-done
-if [ -n "$E_LINE" ]; then
-  case "$E_LINE" in "qg-verdict-args: --e2e "*) ;; *) echo "[quality-gates] e2e 결과 줄이 정해진 모양(qg-verdict-args: --e2e <칸>)이 아니다 — 판정 줄을 만들지 않는다" >&2; exit 4 ;; esac
-  E_STATE="${E_LINE#qg-verdict-args: --e2e }"; E_OV=""
-  case "$E_STATE" in *" --e2e-overridden") E_STATE="${E_STATE% --e2e-overridden}"; E_OV="--e2e-overridden" ;; esac
-  case "$E_STATE" in
-    pass|fail|미확인|무효|"안 함"|"걸을 것 없음"|"걸을 도구 없음"|"꺼짐(kill switch)") ;;
-    *) echo "[quality-gates] e2e 결과 줄의 칸이 정해진 값이 아니다 — 판정 줄을 만들지 않는다" >&2; exit 4 ;;
-  esac
-  E_ARGS=(--e2e "$E_STATE"); [ -z "$E_OV" ] || E_ARGS+=("$E_OV")
+S_ARGS=(--sha "$(git rev-parse --short HEAD)")
+if [ -n "$S_LINE" ]; then
+  printf '%s\n' "$S_LINE" | grep -Eqx 'qg-verdict-args: --sha [0-9a-f]+' \
+    || { echo "[quality-gates] 범위 결과 줄이 정해진 모양(qg-verdict-args: --sha 커밋)이 아니다 — 판정 줄을 만들지 않는다" >&2; exit 4; }
+  S_ARGS=(--sha "${S_LINE#qg-verdict-args: --sha }")
 fi
-python3 "$QG/scripts/verdict.py" --reason trivia --line "${R_ARGS[@]}" "${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}" > "$RD/verdict.out"
+python3 "$QG/scripts/verdict.py" --reason trivia --line --blocking 0 --optional 0 --new-failures unmeasured "${S_ARGS[@]}" --e2e '안 함' > "$RD/verdict.out"
 echo "verdict rc=$?"; cat "$RD/verdict.out"
 ```
 <!-- trivia-verdict:end -->
 
-걸러진 diff 가 빈 실행(Step 1c 에서 `files:` 가 0 보다 크고 `filtered_files: 0`)도 `$RV` 와 e2e 걷기가 없다 — 같은 네 자리로
+걸러진 diff 가 빈 실행(Step 1c 에서 `files:` 가 0 보다 크고 `filtered_files: 0`)도 `$RV` 와 e2e 걷기가 없다 —
 판정을 바로 만든다. 리뷰 · 차등 · e2e 결과 줄은 없다 — 범위 결과 줄만 넣는다.
-차등 자리의 기본값 `--new-failures unmeasured` 는 차등 테스트를 돌지 않았기 때문이다. 같은 이유로 판정 펜스 앞에서 남아 있는 차등 사본
-(`differential.yaml` · `differential-not-counted.md`)을 먼저 지운다 — 남겨 두면 아래 기록 펜스가 그것을 이번 판정의 `## 차등 테스트` 로 옮긴다:
+판정 명령의 `--new-failures unmeasured` 는 차등 테스트를 돌지 않았기 때문이다.
 
-```bash
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md"
-```
-
-값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 자리에 넣는다 — here-doc 이 여럿인 이 펜스는 값 하나를 모든 자리에 함께 써도 된다.
+값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 자리에 넣는다.
 
 <!-- scope-empty-verdict:begin -->
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/<session-id>"
-IFS= read -r R_LINE <<'QG_ARGS_R_<8 hex>'
-<리뷰 결과 줄 — 없으면 빈 줄>
-QG_ARGS_R_<8 hex>
-IFS= read -r D_LINE <<'QG_ARGS_D_<8 hex>'
-<차등 결과 줄 — 없으면 빈 줄>
-QG_ARGS_D_<8 hex>
 IFS= read -r S_LINE <<'QG_ARGS_S_<8 hex>'
 <범위 결과 줄 — 없으면 빈 줄>
 QG_ARGS_S_<8 hex>
-IFS= read -r E_LINE <<'QG_ARGS_E_<8 hex>'
-<e2e 결과 줄 — 없으면 빈 줄>
-QG_ARGS_E_<8 hex>
-R_ARGS=(--blocking 0 --optional 0); D_ARGS=(--new-failures unmeasured); S_ARGS=(--sha "$(git rev-parse --short HEAD)"); E_ARGS=(--e2e '안 함')
-for AX in R D S; do
-  case "$AX" in
-    R) L="$R_LINE"; NAME="리뷰"; OK=" --blocking --optional --defect --review-blocked --angle-absent --reason " ;;
-    D) L="$D_LINE"; NAME="차등 테스트"; OK=" --new-failures --defect --reason " ;;
-    S) L="$S_LINE"; NAME="범위"; OK=" --sha " ;;
-  esac
-  [ -n "$L" ] || continue
-  printf '%s\n' "$L" | grep -Eqx 'qg-verdict-args:( --[a-z][a-z-]*( [0-9a-z][0-9a-z-]*)?)+' \
-    || { echo "[quality-gates] ${NAME} 결과 줄이 정해진 모양(qg-verdict-args: --이름 값 …)이 아니다 — 판정 줄을 만들지 않는다" >&2; exit 4; }
-  A=(); SEEN=" "; NEED=""; REST="${L#qg-verdict-args: }"
-  while [ -n "$REST" ]; do
-    W="${REST%% *}"; case "$REST" in *" "*) REST="${REST#* }" ;; *) REST="" ;; esac
-    case "$W" in
-      --*)
-        [ -z "$NEED" ] || { echo "[quality-gates] ${NAME} 결과 줄의 ${NEED} 에 값이 없다 — 판정 줄을 만들지 않는다" >&2; exit 4; }
-        case "$OK" in *" $W "*) ;; *) echo "[quality-gates] ${NAME} 결과 줄에 이 줄에 올 수 없는 값(${W})이 있다 — 판정 줄을 만들지 않는다" >&2; exit 4 ;; esac
-        case "$SEEN" in *" $W "*) [ "$W" = --reason ] || { echo "[quality-gates] ${NAME} 결과 줄에 같은 값(${W})이 두 번 있다 — 판정 줄을 만들지 않는다" >&2; exit 4; } ;; esac
-        SEEN="$SEEN$W "
-        case "$W" in --defect|--review-blocked|--angle-absent) ;; *) NEED="$W" ;; esac ;;
-      -*) echo "[quality-gates] ${NAME} 결과 줄에 - 로 시작하는 값(${W})이 있다 — 판정 줄을 만들지 않는다" >&2; exit 4 ;;
-      *) [ -n "$NEED" ] || { echo "[quality-gates] ${NAME} 결과 줄에 이름 없는 값(${W})이 있다 — 판정 줄을 만들지 않는다" >&2; exit 4; }; NEED="" ;;
-    esac
-    A+=("$W")
-  done
-  [ -z "$NEED" ] || { echo "[quality-gates] ${NAME} 결과 줄의 ${NEED} 에 값이 없다 — 판정 줄을 만들지 않는다" >&2; exit 4; }
-  case "$AX" in R) R_ARGS=("${A[@]}") ;; D) D_ARGS=("${A[@]}") ;; S) S_ARGS=("${A[@]}") ;; esac
-done
-if [ -n "$E_LINE" ]; then
-  case "$E_LINE" in "qg-verdict-args: --e2e "*) ;; *) echo "[quality-gates] e2e 결과 줄이 정해진 모양(qg-verdict-args: --e2e <칸>)이 아니다 — 판정 줄을 만들지 않는다" >&2; exit 4 ;; esac
-  E_STATE="${E_LINE#qg-verdict-args: --e2e }"; E_OV=""
-  case "$E_STATE" in *" --e2e-overridden") E_STATE="${E_STATE% --e2e-overridden}"; E_OV="--e2e-overridden" ;; esac
-  case "$E_STATE" in
-    pass|fail|미확인|무효|"안 함"|"걸을 것 없음"|"걸을 도구 없음"|"꺼짐(kill switch)") ;;
-    *) echo "[quality-gates] e2e 결과 줄의 칸이 정해진 값이 아니다 — 판정 줄을 만들지 않는다" >&2; exit 4 ;;
-  esac
-  E_ARGS=(--e2e "$E_STATE"); [ -z "$E_OV" ] || E_ARGS+=("$E_OV")
+S_ARGS=(--sha "$(git rev-parse --short HEAD)")
+if [ -n "$S_LINE" ]; then
+  printf '%s\n' "$S_LINE" | grep -Eqx 'qg-verdict-args: --sha [0-9a-f]+' \
+    || { echo "[quality-gates] 범위 결과 줄이 정해진 모양(qg-verdict-args: --sha 커밋)이 아니다 — 판정 줄을 만들지 않는다" >&2; exit 4; }
+  S_ARGS=(--sha "${S_LINE#qg-verdict-args: --sha }")
 fi
-python3 "$QG/scripts/verdict.py" --reason scope-empty --line "${R_ARGS[@]}" "${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}" > "$RD/verdict.out"
+python3 "$QG/scripts/verdict.py" --reason scope-empty --line --blocking 0 --optional 0 --new-failures unmeasured "${S_ARGS[@]}" --e2e '안 함' > "$RD/verdict.out"
 echo "verdict rc=$?"; cat "$RD/verdict.out"
 ```
 <!-- scope-empty-verdict:end -->
