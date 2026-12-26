@@ -519,7 +519,8 @@ METHOD_OK = {"strip", "lstrip", "rstrip", "split", "rsplit", "partition", "rpart
              "upper", "casefold", "join", "format", "encode", "decode", "splitlines", "count", "find", "index", "get",
              "items", "keys", "values", "append", "extend", "add", "update", "pop", "setdefault", "copy", "group", "groups",
              "match", "fullmatch", "search", "finditer", "findall", "sub", "resolve", "exists", "is_file", "is_dir",
-             "is_symlink", "read_text", "relative_to", "with_suffix", "insert", "isascii", "isalnum", "isdigit"}
+             "is_symlink", "read_text", "relative_to", "with_suffix", "insert", "isascii", "isalnum", "isalpha",
+             "isdigit", "isdecimal"}
 _MODS, _IMPORT_SCANNED = {}, set()
 
 

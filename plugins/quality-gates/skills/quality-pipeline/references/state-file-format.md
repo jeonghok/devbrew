@@ -62,9 +62,11 @@ started_at: "<ISO-8601 UTC>"
 
 <`differential.yaml` 의 attribution_status · degrade_causes · resolution_disclosure · per_adapter 원문과
  `differential-not-counted.md`(커버리지로 세지 않은 테스트), 없으면 (이번 실행에 차등 출력 없음).
- 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면(`suite-overlap.txt` 가 비어 있지 않으면) 차등 출력 뒤 · 세지 않은 테스트 앞에 겹침 줄 하나 —
+ 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면(`suite-overlap.txt` 를 읽을 수 있고 비어 있지 않으면) 차등 출력 뒤 · 세지 않은 테스트 앞에 겹침 줄 하나 —
  `- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다(잠금 주인: <이름> · <잡은 시각>)`,
- 잠금을 쓸 수 없었으면 괄호 안이 `잠금을 쓸 수 없었다`>
+ 잠금을 쓸 수 없었으면 괄호 안이 `잠금을 쓸 수 없었다`.
+ `suite-overlap.txt` 가 있는데(링크 포함) 읽을 수 없거나 비었으면 같은 자리의 줄은
+ `- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았는지 확인하지 못했다(<까닭>)` 이고, 까닭은 `겹침 기록이 비어 있다` 나 `겹침 기록을 읽지 못했다` 다>
 
 ## e2e
 
@@ -106,7 +108,7 @@ started_at: "<ISO-8601 UTC>"
 `codex/prompt.md` 와 `codex/findings.yaml` 은 그때도 P2 가 지운다 — 이번 실행의 것으로 읽히지 않게 한다.
 
 합치기 전 지적 목록 `findings-pre-merge.yaml` 은 합성기 `--pre-merge-out` 이 쓴다 —
-합성 단계에 닿지 않은 실행과 합성기가 쓰지 못한 실행(표준 오류에 「합치기 전 목록을 쓰지 못했다」 한 줄)에는 없다.
+합성 단계에 닿지 않은 실행과 합성기가 쓰지 못한 실행(표준 오류에 「합치기 전 목록을 쓰지 못했다」 한 줄)에는 없다. 다만 옛 파일을 지우지도 못하면 남을 수 있고, 그때는 그 줄에 그렇다고 붙는다.
 맨 위 키 `findings` 아래 지적마다 `severity` · `file` · `summary` 칸이 있고, `line` · `proposed_fix` 는 없을 수 있다.
 막는 지적은 `severity` 가 `CRITICAL` · `IMPORTANT` 인 항목이다.
 

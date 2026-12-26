@@ -805,16 +805,20 @@ def _write_pre_merge(path, items):
     """dedup 앞의 목록을 같은 폴더의 임시 파일(링크를 따라가지 않는다)에 쓰고 자리를 바꾼다.
 
     못 쓰면 옛 파일을 지우고(없으면 무시) 한 줄만 내고 지나간다 — 앞 실행의 목록이 이 실행의 것으로 읽히지 않게.
+    지우지도 못하면 같은 줄에 그렇다고 붙인다. 옛 파일이 없어도 지우기가 실패할 수 있어 「있을 수 있다」 로 적는다.
     """
     try:
         text = yaml.safe_dump({"findings": items}, allow_unicode=True, sort_keys=False)
         nofollow_write.replace_bytes(path, text.encode("utf-8"))
     except Exception as exc:   # 판정은 이 파일에 기대지 않는다 — rc · stdout 을 바꾸지 않는다
+        left = ""
         try:
             os.unlink(path)
-        except OSError:
+        except FileNotFoundError:
             pass
-        print("[synthesize_findings] 합치기 전 목록을 쓰지 못했다 — " + type(exc).__name__,
+        except OSError as unlink_exc:
+            left = " · 앞 실행의 목록이 남아 있을 수 있다(지우기 실패: %s)" % type(unlink_exc).__name__
+        print("[synthesize_findings] 합치기 전 목록을 쓰지 못했다 — " + type(exc).__name__ + left,
               file=sys.stderr)
 
 

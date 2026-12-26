@@ -44,7 +44,7 @@ assert_not_contains "$SF" "intent-critic" "SKILL 에 게시 뒤 단계 이름이
 assert_contains "$SF" '작은 수정이라 파이프라인을 건너뛰었다(trivia diff)' "AC6: trivia 줄이 한국어다"
 assert_contains "$SF" '작은 수정이라 파이프라인을 건너뛰었다(trivia diff — <토픽 전체 | 범위 전체>)' "AC6 · AC28: 토픽 · 범위 전체 trivia 줄이 한국어다"
 assert_file_absent "$S" 'Trivia diff — pipeline skipped' "AC6: 옛 trivia 줄이 없다"
-assert_grep "$SF" '리뷰 범위가 이번 세션에서 바뀐 파일이라는 것[^.]*사용자에게 알린다' "AC6: session 범위 줄"
+assert_grep "$SF" '리뷰 범위가 브랜치에서 바뀐 것과 커밋 안 된 변경이라는 것[^.]*사용자에게 알린다' "AC6: session 범위 줄"
 assert_grep "$SF" '리뷰 범위가 토픽이라는 것[^.]*구성원\(`branches:` 값\)을 알린다' "AC6: topic 범위 줄"
 assert_file_absent "$S" 'Review scope: (session|topic)' "AC6: 옛 범위 줄이 SKILL 에 없다"
 assert_file_grep "$S" '범위를 확인하지 못했다' "AC6: 범위 경고가 쉬운 말로 시작한다"
