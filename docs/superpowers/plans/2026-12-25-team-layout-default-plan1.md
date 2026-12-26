@@ -396,7 +396,7 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 
 **Test:** `plugins/spec-distill/tests/test_job_results.sh` · `test_team_status.sh`(Step 7)
 
-- [ ] **Step 1: `deferrals.md`.** 첫 문단의 「옛 형식 로드맵의 규칙이다 …」 를 지우고 두 형식의 자리를 한 표로 둔다.
+- [x] **Step 1: `deferrals.md`.** 첫 문단의 「옛 형식 로드맵의 규칙이다 …」 를 지우고 두 형식의 자리를 한 표로 둔다.
 
 | | 옛 형식 | 새 형식 |
 |---|---|---|
@@ -405,12 +405,12 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 | 넘김 확인 줄 | 받는 설계문서의 `## 지휘 기록` | 받는 과제 INTENT.md 의 결정 기록 |
 
   본문의 「`## 지휘 기록` 에 적힌다」 문장들은 이 표를 가리키게 한다. `handoff-confirm` 의 `--spec` 은 새 형식이면 받는 과제의 INTENT.md, 과제 폴더 밖 산출물의 `defer-answer` 에는 `--roadmap` 을 준다. 받는 에픽이 먼저 머지됐으면 과제 PR 에 싣지 않고 로드맵 수정 PR 에서 받는 에픽의 INTENT.md 에 적는다 — 과제 브랜치가 다른 과제의 INTENT.md 를 고치면 결과 대조가 거절한다.
-- [ ] **Step 2: 걸음 지시서.** 4 · 5 · 6 · 7 과 `conducting.md` 의 표, `conducting-step-1.md` 의 「모자라면 채우기」, `conducting-manual.md` 의 6 · 8 · 9, `qg-review.md` 의 「관문」 끝 문장에서 `deferrals.md` 를 옛 형식에서만 읽게 하는 말을 뺀다. 걸음 6 의 「넘김(team 형식)」 · 「넘김 확인(team 형식)」 두 줄은 옛 형식 줄과 합친다. PR 본문에 적으라는 말은 남기지 않는다. 줄 머리를 합치면 아래 표의 단언이 바뀐다.
-- [ ] **Step 3: 걸음 7 의 차례.** 두 형식 모두 「끝내기 관문」(`finish-check`)이 0 이어야 끝낸다. 새 형식의 차례는 ① `finish-check` 0 ② `conducting-team.md` 의 「로드맵을 닫을 때(걸음 7)」 — 열린 규칙 PR 과 올리지 않은 규칙 고침 ③ 그 때문에 PR 이 더 머지됐으면 `finish-check` 를 한 번 더 ④ 상태 브랜치 지우기 ⑤ 표지 풀기다. `conducting-team.md` 의 그 글머리에도 「`finish-check` 가 0 인 뒤」 를 적는다.
-- [ ] **Step 4: 정본.** `team-files.md` 의 「넘김 · 미룸 · 판정」(답 줄도 결정 기록에서 읽는다). `roadmap-ontology.md` 의 「넘김 확인 줄」 · 「미룸 답 줄」 · 「지휘 기록」 행에 새 형식의 자리.
-- [ ] **Step 5: 테스트** — `test_deferrals_reference.py` 를 먼저, 그다음 `test_team_docs.py` · `test_roadmap_ontology.py` · `test_conducting_loop.sh` · `test_plain_gate_templates` · `test_conductor_state_branch_docs.py` · `test_merge_prep.py` · `test_qg_review_reference`.
-- [ ] **Step 6: 커밋** — `docs(spec-distill): 미룬 일과 끝내기 절차를 두 형식에서 쓴다`
-- [ ] **Step 7: 산출물의 미룸 표만 고친 것은 결과를 낡게 하지 않는다**(물음 3 의 답, 사용자 2026-12-27). 실패하는 테스트부터 쓴다. `job_results.py` 의 `_same_since` 가 그 과제의 블록에 적힌 마크다운 산출물도 기록 절(정본 `team-files.md` §2 「본문과 판」 의 설계문서 목록)을 뺀 본문으로 견주고, `team-files.md` 「받음 줄 다시 계산」 을 함께 고친다. 볼 것: 받은 뒤 `## 미룸` 만 고치면 「결과 받음」 으로 남고 `walk_table.py next` 가 「결과 확인」 을 되풀이하지 않는다 · 본문을 고치거나 미룸과 본문을 함께 고치면 낡는다 · 마크다운이 아닌 산출물과 블록에 적히지 않은 파일은 지금처럼 글 전체로 견준다 · 설계문서 있는 과제와 읽지 못하는 갈래는 그대로다. 커밋 — `fix(spec-distill): 산출물의 미룸 표만 고치면 받은 결과가 낡지 않는다`
+- [x] **Step 2: 걸음 지시서.** 4 · 5 · 6 · 7 과 `conducting.md` 의 표, `conducting-step-1.md` 의 「모자라면 채우기」, `conducting-manual.md` 의 6 · 8 · 9, `qg-review.md` 의 「관문」 끝 문장에서 `deferrals.md` 를 옛 형식에서만 읽게 하는 말을 뺀다. 걸음 6 의 「넘김(team 형식)」 · 「넘김 확인(team 형식)」 두 줄은 옛 형식 줄과 합친다. PR 본문에 적으라는 말은 남기지 않는다. 줄 머리를 합치면 아래 표의 단언이 바뀐다.
+- [x] **Step 3: 걸음 7 의 차례.** 두 형식 모두 「끝내기 관문」(`finish-check`)이 0 이어야 끝낸다. 새 형식의 차례는 ① `finish-check` 0 ② `conducting-team.md` 의 「로드맵을 닫을 때(걸음 7)」 — 열린 규칙 PR 과 올리지 않은 규칙 고침 ③ 그 때문에 PR 이 더 머지됐으면 `finish-check` 를 한 번 더 ④ 상태 브랜치 지우기 ⑤ 표지 풀기다. `conducting-team.md` 의 그 글머리에도 「`finish-check` 가 0 인 뒤」 를 적는다.
+- [x] **Step 4: 정본.** `team-files.md` 의 「넘김 · 미룸 · 판정」(답 줄도 결정 기록에서 읽는다). `roadmap-ontology.md` 의 「넘김 확인 줄」 · 「미룸 답 줄」 · 「지휘 기록」 행에 새 형식의 자리.
+- [x] **Step 5: 테스트** — `test_deferrals_reference.py` 를 먼저, 그다음 `test_team_docs.py` · `test_roadmap_ontology.py` · `test_conducting_loop.sh` · `test_plain_gate_templates` · `test_conductor_state_branch_docs.py` · `test_merge_prep.py` · `test_qg_review_reference`.
+- [x] **Step 6: 커밋** — `docs(spec-distill): 미룬 일과 끝내기 절차를 두 형식에서 쓴다`
+- [x] **Step 7: 산출물의 미룸 표만 고친 것은 결과를 낡게 하지 않는다**(물음 3 의 답, 사용자 2026-12-27). 실패하는 테스트부터 쓴다. `job_results.py` 의 `_same_since` 가 그 과제의 블록에 적힌 마크다운 산출물도 기록 절(정본 `team-files.md` §2 「본문과 판」 의 설계문서 목록)을 뺀 본문으로 견주고, `team-files.md` 「받음 줄 다시 계산」 을 함께 고친다. 볼 것: 받은 뒤 `## 미룸` 만 고치면 「결과 받음」 으로 남고 `walk_table.py next` 가 「결과 확인」 을 되풀이하지 않는다 · 본문을 고치거나 미룸과 본문을 함께 고치면 낡는다 · 마크다운이 아닌 산출물과 블록에 적히지 않은 파일은 지금처럼 글 전체로 견준다 · 설계문서 있는 과제와 읽지 못하는 갈래는 그대로다. 커밋 — `fix(spec-distill): 산출물의 미룸 표만 고치면 받은 결과가 낡지 않는다`
 
 뒤집힐 것
 
