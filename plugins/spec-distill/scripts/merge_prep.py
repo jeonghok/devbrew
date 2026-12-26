@@ -11,11 +11,14 @@
       team 형식이면 스위트 대조 명령에 `--branch` 끝 커밋의 그 과제 · 그 계획의 가장 새 implement 결과 파일을
       ` --result <레포 상대 경로>` 로 싣는다 — 찾지 못하면 싣지 않고 그 사유를 `알림:` 한 줄로 낸다(종료 코드는 그대로).
       종료 코드 0 씀 · 1 채우지 못한 자리(파일을 쓰지 않는다) · 2 사용법 · 3 읽지 못함(틀 · 꼬리 · 로드맵 · 링크 자리)
-  check --roadmap R --epic E --branch B --pr N [--no-fetch] [--judged-base <커밋 40자>]
+  check --roadmap R --epic E --branch B --pr N [--no-fetch] [--judged-base <커밋 40자>] [--tested <커밋 40자>]
       담당자가 쓴 결과 파일을 원천(스위트 출력 · 리뷰어 원문 · 브랜치 끝 · PR 본문)과 견준다. 어긋남은 한 줄씩 낸다.
       `--judged-base` 는 리더가 전체 테스트를 건너뛰기로 판단했을 때(`references/merge-order.md`) 그 판단에 쓴 기본 브랜치 커밋이다.
       주면 두 끝이 결과 파일과 같은지 대신, 그 커밋이 지금 기본 브랜치 끝이고 브랜치에 합쳐졌고 테스트한 커밋이 브랜치에 남았는지 본다.
       겹친 파일과 테스트 뒤 PR 에서 바뀐 파일도 보인다 — 사실일 뿐 어긋남으로 세지 않는다.
+      `--tested` 는 여러 PR 을 합쳐 한 번 돌린 전체 테스트를 쓸 때 이 PR 까지 합친 커밋이다. 주면 머리 줄의 브랜치 끝이 결과 파일과
+      같은지 대신, 전체 테스트를 돌린 커밋에 그 커밋이 들었고 그 커밋에 결과 파일의 두 끝이 들었는지 본다.
+      그 커밋과 지금 브랜치 끝에서 다른 파일도 보인다 — 사실일 뿐 어긋남으로 세지 않는다.
       스위트 출력의 테스트 명령 알림은 받든 받지 않든 맨 끝에 보인다 — 어긋남으로 세지 않는다.
       스위트 출력 파일과 리뷰어 원문 파일도 담당자가 쓴다 — 받음 다음 줄(`WORKER_FILES`)이 그 사실을 밝힌다.
       종료 코드 0 받음 · 1 받지 않음(어긋남 줄을 낸다) · 2 사용법 · 3 읽지 못함(결과 파일 · 원천 · git · 링크 자리)
@@ -463,7 +466,25 @@ _ALARM_RE = re.compile(r"- 알림\((합친 사본|기본 브랜치 사본)\): (.
 _BASELINE_RE = re.compile(r"- 양쪽 다 있는 실패 [0-9]+개(?:: (.*))?")
 
 
-def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str], notes: List[str], alarms: List[str]) -> None:
+def tested_problems(git, tested: str, top8: str, tip: str, base: str) -> List[str]:
+    """묶음 시험의 결과를 이 PR 의 것으로 쓸 수 없는 까닭 줄들(없으면 쓴다). tested 는 이 PR 까지 합친 커밋, top8 은 전체 테스트를
+    돌린 커밋의 앞 8자(머리 줄의 합친 사본), tip · base 는 시험한 브랜치 끝과 기본 브랜치다. 커밋의 포함 관계만 본다."""
+    if git.commit(tested) is None:
+        return ["- 시험한 커밋: %s — 확인하지 못했다(git 이 그 커밋을 읽지 못했다)" % _short(tested)]
+    bad = []
+    top = git.commit(top8)
+    pairs = [("시험한 커밋", tested, "전체 테스트를 돌린 커밋", top or top8), ("브랜치 끝", tip, "시험한 커밋", tested),
+             ("기본 브랜치", base, "시험한 커밋", tested)]
+    for name, inner, where, outer in pairs:
+        got = _ancestor(git, inner, outer)
+        if got is not True:
+            bad.append("- %s: %s — %s %s 에 %s" % (name, _short(inner), where, _short(outer), "들어 있지 않다" if got is False
+                       else "들어 있는지 확인하지 못했다(git 이 읽지 못했거나 얕은 클론이다)"))
+    return bad
+
+
+def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str], notes: List[str], alarms: List[str],
+                tested: Optional[str] = None) -> None:
     """결과 파일의 `## 스위트 대조` 를 스위트 출력 파일(원천)과 견준다. 어긋남은 bad 에, 받을 때 사용자에게 따로 보일 줄
     (기준선에도 있는 실패 · 스위트 대조 없음 · 이름 대조 불가 단위)은 notes 에 모은다. 테스트 명령의 알림은 받지 않을 때도
     보여야 해 alarms 에 따로 모은다."""
@@ -489,7 +510,11 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
         bad.append("- 스위트 대조: 출력 파일의 머리 줄을 읽지 못했다 — %s" % first)
         return
     tip, base = head.get("브랜치 끝", [""])[0], head.get("기본 브랜치", [""])[0]
-    if not tip.startswith(m.group(1)) or not base.startswith(m.group(2)):
+    if tested is not None:   # 머리 줄의 브랜치 끝은 묶음에서 전체 테스트를 부른 PR 의 것이다 — 이 PR 과 견주지 않는다
+        bad.extend(tested_problems(roadmap_status.Git(str(root)), tested, m.group(3), tip, base))
+        if not base.startswith(m.group(2)):
+            bad.append("- 스위트 대조: 머리 줄의 기본 브랜치(%s)가 결과 파일 머리의 것(%s)과 다르다 — %s" % (m.group(2), _short(base), path))
+    elif not tip.startswith(m.group(1)) or not base.startswith(m.group(2)):
         bad.append("- 스위트 대조: 머리 줄의 커밋(브랜치 끝 %s · 기본 브랜치 %s)이 결과 파일 머리의 것(%s · %s)과 다르다 — %s"
                    % (m.group(1), m.group(2), _short(tip), _short(base), path))
     judged = suite.get("판정 줄", [""])[0]
@@ -678,10 +703,12 @@ def judged_facts(git, tip: str, base: str, tip_now: str, judged: str) -> List[st
 
 
 def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True, notes: Optional[List[str]] = None,
-          judged: Optional[str] = None, facts: Optional[List[str]] = None, alarms: Optional[List[str]] = None) -> List[str]:
+          judged: Optional[str] = None, facts: Optional[List[str]] = None, alarms: Optional[List[str]] = None,
+          tested: Optional[str] = None) -> List[str]:
     """결과 파일을 원천(지금의 원격 · 스위트 출력 파일 · 리뷰어 원문 · PR 본문)과 견준다. 어긋남 줄 목록(없으면 받는다).
     `notes` 목록을 주면 받을 때 사용자에게 따로 보일 줄을, `alarms` 목록을 주면 받든 받지 않든 보일 스위트 알림 줄을 거기에 담는다.
-    `judged`(건너뛰기 판단에 쓴 기본 브랜치 커밋)를 주면 두 끝의 비교가 `check_judged` 로 바뀌고 `facts` 에 사실 두 줄을 담는다."""
+    `judged`(건너뛰기 판단에 쓴 기본 브랜치 커밋)를 주면 두 끝의 비교가 `check_judged` 로 바뀌고 `facts` 에 사실 두 줄을 담는다.
+    `tested`(묶음 시험에서 이 PR 까지 합친 커밋)를 주면 스위트 출력을 `tested_problems` 로 견주고 `facts` 에 사실 한 줄을 더한다."""
     text = _read_file(result_read_path(root, roadmap, epic, pr))
     sections, bad = parse_result(text)
     head = section_keys("머리", sections["머리"], HEAD_KEYS, bad)
@@ -700,9 +727,12 @@ def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True, no
         if base != base_now:
             bad.append("- 기본 브랜치: 결과 파일 %s · 지금 %s — 건너뛸 수 있는지 먼저 판단한다(references/merge-order.md 「건너뛰기 기준」). "
                        "아니면 「다시 대조」 담당자를 보낸다" % (_short(base), _short(base_now)))
+    if tested is not None and facts is not None:
+        rc, files = roadmap_status.Git(str(root)).diff_names(tested, tip_now, [""])
+        facts.append(_fact("시험한 커밋과 지금 브랜치 끝에서 다른 파일", files if rc == 0 else None, "git diff 가 실패했다(rc %d)" % rc))
     section_keys("리뷰 뒤 반영", sections["리뷰 뒤 반영"], AFTER_KEYS, bad)
     check_suite(root, roadmap, epic, pr, sections, head, bad, notes if notes is not None else [],
-                alarms if alarms is not None else [])
+                alarms if alarms is not None else [], tested)
     check_review(root, roadmap, epic, pr, sections, bad)
     check_blocked(sections, bad)
     body = section_keys("PR 본문", sections["PR 본문"], BODY_KEYS, bad)
@@ -750,6 +780,7 @@ def main(argv=None) -> int:
         c.add_argument("--" + name)
     c.add_argument("--no-fetch", action="store_true")
     c.add_argument("--judged-base", help="건너뛰기 판단에 쓴 기본 브랜치 커밋 40자")
+    c.add_argument("--tested", help="여러 PR 을 합쳐 시험했을 때 이 PR 까지 합친 커밋 40자")
     a = ap.parse_args(argv)
     try:
         check_args(a)
@@ -758,10 +789,12 @@ def main(argv=None) -> int:
         if a.cmd == "check":
             if a.judged_base is not None and not _COMMIT_RE.fullmatch(a.judged_base):
                 raise L.Fail(2, "--judged-base 는 커밋 40자다: %r" % a.judged_base)
+            if a.tested is not None and not _COMMIT_RE.fullmatch(a.tested):
+                raise L.Fail(2, "--tested 는 커밋 40자다: %r" % a.tested)
             notes: List[str] = []
             facts: List[str] = []
             alarms: List[str] = []
-            bad = check(root, a.roadmap, a.epic, a.branch, who, not a.no_fetch, notes, a.judged_base, facts, alarms)
+            bad = check(root, a.roadmap, a.epic, a.branch, who, not a.no_fetch, notes, a.judged_base, facts, alarms, a.tested)
             if not bad:
                 print("머지 준비 결과 대조: 받음 — %s" % result_read_path(root, a.roadmap, a.epic, who))
                 print(WORKER_FILES)
