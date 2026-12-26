@@ -248,6 +248,11 @@ def git_tree(cwd: str | os.PathLike | None = None, timeout: float | None = 5) ->
     return None, "unknown", _one_line(cp.stderr) or "git rc {0}, 출력 없음".format(cp.returncode)
 
 
+def said_at(folder: str, said: str) -> str:
+    """`folder` 에서 `git_tree` 가 받은 git 의 말 — 폴더가 링크를 거치면 싣지 않는다. 링크 너머의 경로가 들어 있을 수 있다."""
+    return said if os.path.realpath(folder) == folder else "그 파일의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
+
+
 def worktree_root(cwd: str | None = None) -> tuple[Path, bool]:
     """(작업 트리 루트, git 인가). 메인 레포가 아니라 이 cwd 가 속한 worktree 의 루트다."""
     cwd = cwd or os.getcwd()

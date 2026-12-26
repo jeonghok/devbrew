@@ -59,6 +59,11 @@ def lock_folder(case, root, rel):
     case.addCleanup(os.chmod, folder, 0o755)
 
 
+def refuse_git(root):
+    """git 이 이 레포를 거부하게 한다 — 저장소 판이 git 이 아는 것보다 높다."""
+    subprocess.run(["git", "-C", root, "config", "core.repositoryformatversion", "99"], check=True)
+
+
 def unchecked_values(case, root):
     """확인하지 못하는 기록 값 — 너무 긴 이름, 권한 없는 폴더 안(root 로 도는 자리에서는 권한이 막지 않아 뺀다)."""
     os.makedirs(os.path.join(root, "docs/i"), exist_ok=True)     # 부모가 없으면 긴 이름도 그냥 「없다」 다
@@ -208,6 +213,78 @@ class Recorded(RepoCase):
             RS2.recorded(st)
         self.assertIn("가리키는 기록 파일이 없다", str(cm.exception))
 
+    def _why(self, st):
+        with self.assertRaises(RS2.RecordRefused) as cm:
+            RS2.recorded(st)
+        return str(cm.exception)
+
+    def test_missing_when_git_refuses_is_not_called_missing(self):
+        """git 이 거부하면 상태 파일의 폴더가 기준이 된다 — 레포 루트 기준 값을 거기서 못 찾아도 「없다」 · 「밖이다」 가 아니다."""
+        record = put(self.root, REC_REL, REC)
+        st = put(self.root, "docs/j/b.state.md", STATE)                 # 다른 폴더 — 절대 경로 값도 그 폴더의 밖이다
+        for value in (REC_REL, str(record)):
+            st.write_text(state_with(" " + value), encoding="utf-8")
+            self.assertEqual(RS2.recorded(st), record)                  # 전제 — git 이 되면 찾는다
+        refuse_git(self.root)
+        for value in (REC_REL, str(record)):
+            with self.subTest(value=value):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                why = self._why(st)
+                self.assertTrue(why.startswith("작업 트리를 확인하지 못했다 — "), why)
+                self.assertIn("Expected git repo version", why)
+                self.assertIn(value, why)
+                self.assertNotIn("\n", why)
+                self.assertNotIn("없다", why)
+                self.assertNotIn("밖이", why)
+
+    def test_what_is_found_when_git_refuses_is_judged_as_before(self):
+        """찾은 것은 git 이 거부해도 그대로 판정한다 — 기록이면 그 경로, 아니면 그것을 거절하는 사유다."""
+        refuse_git(self.root)
+        record = put(self.root, "r.md", REC)
+        put(self.root, "seed.md", "---\ntype: intent-seed\n---\n")
+        os.symlink(str(record), os.path.join(self.root, "link.md"))
+        st = Path(self.root) / "b.state.md"
+        for value in ("r.md", str(record)):
+            with self.subTest(value=value):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                self.assertEqual(RS2.recorded(st), record)
+        for value, want in (("seed.md", "type 이 intent-record 가 아니다"), ("link.md", "링크를 거친다 (link.md)"),
+                            ("../r.md", "'..' 성분이 있다")):
+            with self.subTest(value=value):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                why = self._why(st)
+                self.assertIn(want, why)
+                self.assertNotIn("확인하지 못했다", why)
+
+    def test_unchecked_path_when_git_refuses_keeps_its_own_reason(self):
+        refuse_git(self.root)
+        st = put(self.root, "b.state.md", STATE)
+        for value in unchecked_values(self, self.root):
+            with self.subTest(value=value[-20:]):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                self.assertIn("기록 파일을 확인하지 못했다 — %s: " % value, self._why(st))
+
+    def test_outside_git_missing_is_missing(self):
+        """짝 — git 이 저장소가 아니라고 답한 폴더에서는 상태 파일 폴더가 기준이라 「없다」 가 맞다."""
+        top = self.outside_dir()
+        st = put(top, "b.state.md", state_with(" r.md"))
+        self.assertEqual(self._why(st), "상태 파일이 가리키는 기록 파일이 없다 — r.md")
+        record = put(top, "r.md", REC)
+        self.assertEqual(RS2.recorded(st), record)
+
+    def test_linked_state_folder_shows_no_outside_path(self):
+        bad = self.outside_dir()
+        put(bad, "wt/.git", "깨진 연결\n")
+        put(bad, "wt/b.state.md", STATE)
+        said = subprocess.run(["git", "rev-parse"], cwd=os.path.join(bad, "wt"), capture_output=True, text=True,
+                              env=dict(os.environ, LC_ALL="C")).stderr
+        self.assertIn(bad, said, "전제: git 의 말에 링크 너머의 경로가 들어 있다")
+        os.symlink(os.path.join(bad, "wt"), os.path.join(self.root, "lnk"))
+        why = self._why(Path(self.root) / "lnk/b.state.md")
+        self.assertIn("작업 트리를 확인하지 못했다 — 그 파일의 폴더가 링크를 거친다", why)
+        self.assertNotIn(bad, why)
+        self.assertIn(bad, self._why(Path(bad) / "wt/b.state.md"))      # 짝 — 링크가 아니면 git 의 말을 그대로 싣는다
+
 
 class PlaceCli(RepoCase):
     def lay(self, state=STATE, record=REC):
@@ -268,6 +345,16 @@ class PlaceCli(RepoCase):
         cp = run_place(self.root, "--interview", "docs/i/b.md")
         self.assertEqual(cp.returncode, 2)
         self.assertIn("[record_source] ", cp.stderr)
+        self.assertEqual(brief.read_bytes(), before)
+
+    def test_git_refusal_is_rc2_and_says_so(self):
+        brief = self.lay()
+        refuse_git(self.root)
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+        self.assertTrue(cp.stderr.startswith("[record_source] 작업 트리를 확인하지 못했다 — "), cp.stderr)
+        self.assertEqual(len(cp.stderr.splitlines()), 1, cp.stderr)
         self.assertEqual(brief.read_bytes(), before)
 
     def test_linked_brief_is_rc2(self):
@@ -567,7 +654,7 @@ class NonGitCheckCli(unittest.TestCase):
         os.mkdir(sub)
         for value in (NG_REC, str(record)):
             self.assertEqual(run_check(sub, "--record", value).returncode, 0)       # 전제 — git 이 되면 찾는다
-        subprocess.run(["git", "-C", self.top, "config", "core.repositoryformatversion", "99"], check=True)
+        refuse_git(self.top)
         for value in (NG_REC, str(record)):
             with self.subTest(value=value):
                 cp = run_check(sub, "--record", value)

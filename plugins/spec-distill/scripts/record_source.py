@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from state_path import frontmatter_scalars, git_tree, inside_root, intent_dirs, worktree_root  # noqa: E402
+from state_path import frontmatter_scalars, git_tree, inside_root, intent_dirs, physical_cwd_prefix, said_at  # noqa: E402
 import brief_body  # noqa: E402
 import raw_source as rs  # noqa: E402
 import section6  # noqa: E402
@@ -68,6 +68,7 @@ R_UNSAFE_UNCHECKED = "작업 트리를 확인하지 못했다 — %s (기록 경
 R_MISSING_UNCHECKED = ("기록 파일을 찾지 못했다 — %s (작업 트리를 확인하지 못했다 — %s. "
                        "의도 폴더 %s 와 작업 폴더 기준으로만 찾았다)")
 R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
+R_STATE_UNCHECKED = "작업 트리를 확인하지 못했다 — %s (상태 파일의 기록 경로 %s 를 상태 파일 폴더 기준으로만 찾았다)"
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
 R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
 R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
@@ -92,7 +93,9 @@ def is_record(path: str) -> bool:
 
 
 def recorded(state_path: Path) -> "Path | None":
-    """상태 파일 머리의 `intent_record:` 가 가리키는 기록 파일. 칸이 없거나 비었거나 `없음` 이면 None."""
+    """상태 파일 머리의 `intent_record:` 가 가리키는 기록 파일. 칸이 없거나 비었거나 `없음` 이면 None.
+    git 의 작업 트리가 아니면 기준은 상태 파일의 폴더다. git 이 거부해 그 폴더를 쓴 때는 그것이 작업 트리의 루트인지 모르므로,
+    거기서 찾지 못한 기록을 「없다」 · 「밖이다」 라고 하지 않고 git 의 말을 낸다."""
     state_path = Path(state_path)
     fm = frontmatter_scalars(state_path)
     if fm is None:
@@ -100,7 +103,23 @@ def recorded(state_path: Path) -> "Path | None":
     value = fm.get(STATE_KEY, "")
     if not value or value == RECORD_NONE:
         return None
-    return record_at(worktree_root(str(state_path.parent))[0], value, R_UNSAFE, R_MISSING)
+    top, kind, said = git_tree(state_path.parent)
+    root = Path(top) if kind == "ok" else state_path.parent.resolve()
+    if kind == "unknown" and not _found_below(root, value):
+        folder = physical_cwd_prefix(os.path.abspath(str(state_path.parent)), os.getcwd())
+        raise RecordRefused(R_STATE_UNCHECKED % (said_at(folder, said), value))
+    return record_at(root, value, R_UNSAFE, R_MISSING)
+
+
+def _found_below(root: Path, value: str) -> bool:
+    """`root` 아래의 `value` 자리에 무엇이든(끊긴 링크도) 있는가. `..` 이 든 값은 자리를 보지 않고 거절할 값이라 참으로 둔다.
+    확인하지 못한 자리는 `_checked_mode` 가 거절한다."""
+    path = root / value
+    if ".." in path.parts:
+        return True
+    if root != path and root not in path.parents:
+        return False
+    return os.path.lexists(str(path)) or _checked_mode(path, value) is not None
 
 
 def _checked_mode(path: Path, value: str) -> "int | None":

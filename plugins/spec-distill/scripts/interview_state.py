@@ -21,7 +21,7 @@ import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
     SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
-    physical_cwd_prefix, state_root, worktree_root,
+    physical_cwd_prefix, said_at, state_root, worktree_root,
 )
 from gc_common import root_escapes  # noqa: E402
 
@@ -89,7 +89,7 @@ def unchecked_tree_reason(path: str, cwd: str | None) -> str | None:
     _root, kind, said = git_tree(folder)
     if kind != "unknown":
         return None
-    return said if os.path.realpath(folder) == folder else "그 파일의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
+    return said_at(folder, said)
 
 
 def nongit_record_reason(path: str, cwd: str | None) -> str | None:
