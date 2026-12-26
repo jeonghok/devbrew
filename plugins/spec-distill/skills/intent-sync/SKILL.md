@@ -81,24 +81,14 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 
 쓸 수 있는 skill 목록에 `mattpocock-skills:grilling` 이 있는지 본다. 없으면 설치 명령 `/plugin install mattpocock-skills@claude-plugins-official` 을 알리고 멈춘다 — 워크트리와 브랜치를 만들기 전에 멈추려고 워크트리 절보다 먼저 본다. 확인하는 스크립트는 없다. 있으면 아래 워크트리 절로 간다.
 
-워크트리 절은 앞 판의 글 그대로라 앞 판의 이름을 쓴다. 이렇게 읽는다.
-
-- audit · seed → 걸음 2 의 기록 파일 하나(옆에 audit 파일을 두지 않는다).
-- `## 확산` 1번 · `## 1. 원문` → 걸음 2 의 `## 원문` 절. 주제 질문의 답처럼 기록보다 먼저 온 사용자의 말도 그 절에 요약 없이 싣는다.
-- `## 상태` 의 경로 → 걸음 2 의 경로 블록.
-- 진행 게이트 · `## 확정 — proceed 게이트` → 걸음 5 의 끝 질문과 커밋.
-- audit §5 → 기록의 `## 모델의 메모`.
-- `@<seed 경로>` → `@<기록 경로>`.
-- 「이 skill 에 들어온 **첫 행동**」 → 걸음 1(grilling 확인) 다음의 첫 행동. 빈 요청이면 주제 질문이 그 앞에 온다.
-
 ## 워크트리 — 진입 직후
 
-이 skill 에 들어온 **첫 행동**이다(빈 요청일 때만 아래 주제 질문 하나가 앞선다) — `## 확산` 1번(audit
-첫 write) **전**에 묻는다.
+걸음 1(grilling 확인) 다음의 **첫 행동**이다(빈 요청일 때만 아래 주제 질문 하나가 앞선다) — 걸음 2 에서
+기록을 쓰기 **전**에 묻는다.
 
 **요청이 비어 있으면 이 질문보다 먼저** 무엇을 맡길지 물어 주제부터 정한다. 답으로도 주제를 못 대면 좁혀 다시 묻는다. 주제가 정해지면 아래로 간다.
-워크트리 질문을 건너뛰는 경우도 같다 — audit 이름에 주제가 필요하다. 그 답들은 audit 보다 먼저 온
-원문이므로 `## 확산` 1번에서 `## 1. 원문` 의 **첫 항목**부터 요약 없이 옮긴다.
+워크트리 질문을 건너뛰는 경우도 같다 — 기록 이름에 주제가 필요하다. 그 답들은 기록보다 먼저 온
+사용자의 말이므로 걸음 2 에서 `## 원문` 절의 **맨 앞**부터 요약 없이 싣는다.
 
 `EnterWorktree` 도구가 없으면 **묻지 않고** 현재
 디렉토리에서 진행한다. 그 밖에는 **질문을 띄우기 전에** 로컬 전용 커밋 여부부터 확인한다 —
@@ -107,7 +97,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 **기준은 워크트리가 실제로 쓰는 base 다** — `EnterWorktree` 의 기본(`worktree.baseRef=fresh`)은
 origin 의 **기본 브랜치**이므로, 재야 할 것은 「HEAD 에 있는데 `origin/<기본>` 에 없는 커밋」이다.
 tracking branch(`@{u}`)를 재면 **자기 remote 를 추적하는 브랜치가 0 을 보고하면서 실제로는
-`origin/<기본>` 과 발산해 있을 수 있다** — push 를 마쳤어도 그 커밋들은 새 워크트리에 안 들어온다.
+`origin/<기본>` 과 발산해 있을 수 있다** — push 를 마쳤어도 그 커밋들은 기본 base 엔 안 들어온다.
 그러면 경고가 0 건으로 뜨고 워크트리가 조용히 커밋을 빠뜨린다. 그래서 base 를 도출해서 잰다:
 
 ```bash
@@ -163,13 +153,13 @@ echo "$BP"
 
 1. `EnterWorktree(name=<kebab-topic>)` — native 도구 우선. 요청한 이름 그대로가 아니라 `worktree-` 접두가 붙은 브랜치가 된다 — 그래서 2단계의 rename 이 항상 필요하다.
 2. `git branch -m '<접두><kebab-topic>'` — `<접두>` 는 질문 앞 펜스가 낸 값. 이름을 따옴표로 묶어 한 인자로 넘긴다(접두에 공백이 섞여도 다른 브랜치의 이름을 바꾸지 않는다).
-3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose intent-sync` — 1단계가 들어간 워크트리의 맨 위 폴더(지금 폴더)에서 부른다. 주인 기록이다(`${CLAUDE_PLUGIN_ROOT}/references/workspace-convention.md`). 실패해도 seed 작성을 막지 않고 다음 단계로 간다.
-4. audit·seed 를 그 워크트리 안의 의도 폴더(`intent_dir`)에 쓴다(`## 상태` 의 경로 그대로).
-5. 진행 게이트에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회(`## 확정 — proceed 게이트` 의 절차).
-6. 진행 게이트에서 기타 칸 「/new 후」 를 고르면 «다음 세션 첫 턴» 안내에 워크트리 **절대경로**를 함께 낸다 — 다른 터미널에서 새 세션을
-   열 때 그 디렉토리에서 열어야 `/spec-distill:context-build @<seed 경로>` 가 그 파일을 찾는다.
+3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose intent-sync` — 1단계가 들어간 워크트리의 맨 위 폴더(지금 폴더)에서 부른다. 주인 기록이다(`${CLAUDE_PLUGIN_ROOT}/references/workspace-convention.md`). 실패해도 기록 작성을 막지 않고 다음 단계로 간다.
+4. 기록 파일을 그 워크트리 안의 의도 폴더(`intent_dir`)에 쓴다(경로는 걸음 2 의 블록이 낸다).
+5. 걸음 5 의 끝 질문에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회(`## 걸음 5 — 끝` 의 절차).
+6. 걸음 5 의 끝 질문에서 기타 칸 「/new 후」 를 고르면 «다음 세션 첫 턴» 안내에 워크트리 **절대경로**를 함께 낸다 — 다른 터미널에서 새 세션을
+   열 때 그 디렉토리에서 열어야 `/spec-distill:context-build @<기록 경로>` 가 그 파일을 찾는다.
 
-거절·도구 부재 → 현재 디렉토리에서 진행하고, audit §5 에 «워크트리 없음 — <거절|EnterWorktree 부재>» 한 줄을 남기며, 어느 경우도 seed 작성을 막지 않는다.
+거절·도구 부재 → 현재 디렉토리에서 진행하고, 걸음 5 에서 쓰는 기록의 `## 모델의 메모` 에 «워크트리 없음 — <거절|EnterWorktree 부재>» 한 줄을 남기며, 어느 경우도 기록 작성을 막지 않는다.
 
 `worktree.baseRef` 를 자동으로 `head` 로 바꾸지 않는다 — 로컬에만 있는 커밋이 필요한지는 사용자가 정한다. 필요하면 사용자 설정 `worktree.baseRef=head` 로 로컬 HEAD 기준으로 바꾼다.
 
@@ -262,12 +252,12 @@ type: intent-record
 (does not — cannot 이 아닙니다. `allowed-tools` 는 제한이 아니고, 이 skill 은 도구를 빼는 키를 쓰지 않습니다.
 이 경계를 지키는 것은 이 문장과 그것을 읽는 쪽입니다.)
 
-조회 직전마다 아래 블록으로 웹 스위치를 본다(세션 시작에 캐시하지 않는다). `name_lookup=skip` 이면 조회하지 않고, 사용자에게 묻거나 `## 모델의 메모` 의 이름 조회 자리에 웹이 꺼져 확인하지 못했다고 적는다 — 블록 글의 「audit ### 이름 조회」 가 그 자리다.
+조회 직전마다 아래 블록으로 웹 스위치를 본다(세션 시작에 캐시하지 않는다). `name_lookup=skip` 이면 조회하지 않고, 사용자에게 묻거나 `## 모델의 메모` 의 이름 조회 자리에 웹이 꺼져 확인하지 못했다고 적는다.
 
 <!-- framing-web:begin -->
 ```bash
 if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
-  echo "[spec-distill] web 비활성 — 이름을 웹에서 조회하지 않는다. 사용자에게 묻거나 audit ### 이름 조회 에 「웹이 꺼져 확인하지 못함」으로 적는다." >&2
+  echo "[spec-distill] web 비활성 — 이름을 웹에서 조회하지 않는다. 사용자에게 묻거나 기록의 ## 모델의 메모 이름 조회 자리에 「웹이 꺼져 확인하지 못함」으로 적는다." >&2
   echo "name_lookup=skip"
 else
   echo "name_lookup=go"
