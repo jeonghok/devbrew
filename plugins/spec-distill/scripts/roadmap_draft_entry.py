@@ -184,7 +184,7 @@ def run(brief: str) -> int:
         print("[roadmap_draft_entry] --brief 는 있는 .md 파일이어야 한다: %s" % brief, file=sys.stderr)
         return 2
     folder = os.path.dirname(os.path.realpath(brief))
-    top, kind, said = git_tree(folder)
+    top, kind, said = git_tree(folder, timeout=30)
     if kind != "ok":
         why = "git 저장소가 아니다: %s" % folder if kind == "not_repo" else "작업 트리를 확인하지 못했다 — %s" % said
         print("[roadmap_draft_entry] %s" % why, file=sys.stderr)
@@ -244,8 +244,6 @@ def run(brief: str) -> int:
             record = recorded(Path(state))
         except RecordRefused as exc:
             stops.append(str(exc))
-        except OSError as exc:   # 확인하지 못한 경로(권한 · 너무 긴 이름) — 3.13 까지의 exists() 는 올려 보낸다
-            stops.append("기록 파일을 확인하지 못했다: %s" % exc)
         else:
             if record is not None:
                 print("intent-record: %s" % record)

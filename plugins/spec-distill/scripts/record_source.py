@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -67,6 +68,7 @@ R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
 R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
 R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
+R_UNCHECKED = "기록 파일을 확인하지 못했다 — %s: %s"
 R_SHAPE = "첫 칸 꼴 자체가 brief 문법에 걸린다 — %s"
 E_NO_FILE = "파일이 없다 — %s"
 E_NO_STATE = "상태 파일이 없다 — %s"
@@ -98,6 +100,14 @@ def recorded(state_path: Path) -> "Path | None":
     return record_at(worktree_root(str(state_path.parent))[0], value, R_UNSAFE, R_MISSING)
 
 
+def _checked_mode(path: Path, value: str) -> "int | None":
+    """`path` 의 `st_mode`, 없으면 None. 확인하지 못하면(권한 · 너무 긴 이름) 「없다」 가 아니라 거절이다."""
+    try:
+        return rs._mode(path)
+    except OSError as exc:
+        raise RecordRefused(R_UNCHECKED % (value, exc.strerror))
+
+
 def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str = R_MISSING_ARG,
               path: "Path | None" = None) -> Path:
     """작업 트리 루트 `root` 기준 `value`(절대 경로도 받는다)의 기록 파일 — 안전 · 있음 · 읽힘 · type 을 확인한다.
@@ -106,9 +116,10 @@ def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str =
     why = inside_root(path, root)
     if why:
         raise RecordRefused(unsafe % (value, why))
-    if not path.exists():
+    mode = _checked_mode(path, value)
+    if mode is None:
         raise RecordRefused(missing % value)
-    if not path.is_file():
+    if not stat.S_ISREG(mode):
         raise RecordRefused(R_NOT_FILE % value)
     head = frontmatter_scalars(path)
     if head is None:   # 읽지 못한 것(권한 · UTF-8 아님)을 type 이 다른 것으로 알리지 않는다
@@ -221,7 +232,7 @@ def _brief_of(interview: str) -> str:
 
 
 def _cmd_place(interview: str) -> int:
-    if not Path(interview).is_file():
+    if not rs._is_file(Path(interview)):
         return _err(E_NO_FILE % interview)
     try:
         state = rs.state_of(interview)
@@ -231,7 +242,7 @@ def _cmd_place(interview: str) -> int:
     brief = Path(brief_s)
     if brief.is_symlink():
         return _err("결과물이 링크다 — %s" % brief_s)
-    if not state.is_file():
+    if not rs._is_file(state):
         return _err(E_NO_STATE % state)
     record = recorded(state)
     if record is None:
@@ -244,7 +255,7 @@ def _cmd_place(interview: str) -> int:
     found = problems(text)
     if found:
         return _unloadable(text, found)
-    if not brief.is_file():
+    if not rs._is_file(brief):
         return _err(E_NO_FILE % brief_s)
     try:
         old = rs._read_keep_newlines(brief)
@@ -288,6 +299,9 @@ def _check_target(record_arg: str) -> Path:
     why = inside_root(in_cwd, root)                                    # 두 자리를 다 봤는데 없다
     if why:
         raise RecordRefused(R_UNSAFE_ARG % (record_arg, why))
+    for spot in (in_intent, in_cwd):                                    # 확인하지 못한 자리가 있으면 「없다」 라고 하지 않는다
+        if spot is not None:
+            _checked_mode(spot, record_arg)
     raise RecordRefused(R_MISSING_NONGIT % (record_arg, intent))
 
 
@@ -317,7 +331,8 @@ def main(argv: "list[str] | None" = None) -> int:
         if a.cmd == "check":
             return _cmd_check(a.record)
         return _cmd_place(a.interview)
-    except (RecordRefused, rs.PlaceRefused) as exc:   # 의도한 거절만 — 그 밖의 예외는 결함이라 traceback 으로 둔다
+    # 의도한 거절과 확인하지 못한 경로(OSError)만 — 그 밖의 예외는 결함이라 traceback 으로 둔다
+    except (RecordRefused, rs.PlaceRefused, OSError) as exc:
         return _err(str(exc))
 
 

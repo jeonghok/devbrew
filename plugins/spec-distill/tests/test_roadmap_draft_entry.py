@@ -700,7 +700,7 @@ class TestRecord(Base):
                 self.assertEqual(out.strip().split("\n")[-1], "roadmap-entry: STOP")
 
     def test_record_path_that_cannot_be_checked_stops_with_reason(self):
-        # 너무 긴 이름 — 3.9 의 exists() 는 OSError 를 올린다. 어느 판에서든 파이썬 오류 전체가 아니라 STOP 한 줄이다
+        # 너무 긴 이름 — 어느 판에서든 「없다」 도 파이썬 오류 전체도 아니고, 확인하지 못했다는 STOP 한 줄이다
         self.build()
         value = "docs/iv/%s.md" % ("a" * 300)
         self.start_from(value=value, body=None)
@@ -708,7 +708,8 @@ class TestRecord(Base):
         self.assertEqual(rc, 1, out + err)
         self.assertNotIn("Traceback", err)
         self.assertEqual(len(self.stops(out)), 1, out)
-        self.assertIn("a" * 300, self.stops(out)[0])
+        self.assertTrue(self.stops(out)[0].startswith(self.STOP + "기록 파일을 확인하지 못했다 — %s: " % value), out)
+        self.assertNotIn("없다", self.stops(out)[0])
         self.assertEqual(out.strip().split("\n")[-1], "roadmap-entry: STOP")
 
     def test_no_record_field_goes_on(self):

@@ -52,6 +52,24 @@ def last(cp):
     return lines[-1] if lines else ""
 
 
+def lock_folder(case, root, rel):
+    """rel 폴더를 권한 없이 만든다 — 끝나면 되돌린다."""
+    folder = os.path.join(root, rel)
+    os.chmod(folder, 0)
+    case.addCleanup(os.chmod, folder, 0o755)
+
+
+def unchecked_values(case, root):
+    """확인하지 못하는 기록 값 — 너무 긴 이름, 권한 없는 폴더 안(root 로 도는 자리에서는 권한이 막지 않아 뺀다)."""
+    os.makedirs(os.path.join(root, "docs/i"), exist_ok=True)     # 부모가 없으면 긴 이름도 그냥 「없다」 다
+    values = ["docs/i/%s.md" % ("a" * 300)]
+    if os.geteuid() != 0:
+        put(root, "docs/locked/r.md", REC)
+        lock_folder(case, root, "docs/locked")
+        values.append("docs/locked/r.md")
+    return values
+
+
 class RepoCase(unittest.TestCase):
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
@@ -174,6 +192,22 @@ class Recorded(RepoCase):
         self.assertIn("읽지 못했다", str(cm.exception))
         self.assertNotIn("type", str(cm.exception))
 
+    def test_path_that_cannot_be_checked_is_not_called_missing(self):
+        st = put(self.root, "docs/i/b.state.md", STATE)
+        for value in unchecked_values(self, self.root):
+            with self.subTest(value=value[-20:]):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                with self.assertRaises(RS2.RecordRefused) as cm:
+                    RS2.recorded(st)
+                self.assertIn("기록 파일을 확인하지 못했다 — %s: " % value, str(cm.exception))
+                self.assertNotIn("없다", str(cm.exception))
+        # 양의 짝 — 파일 아래의 이름(ENOTDIR)은 그대로 「없다」 다
+        put(self.root, "docs/i/seed.md", "x\n")
+        st.write_text(state_with(" docs/i/seed.md/x.md"), encoding="utf-8")
+        with self.assertRaises(RS2.RecordRefused) as cm:
+            RS2.recorded(st)
+        self.assertIn("가리키는 기록 파일이 없다", str(cm.exception))
+
 
 class PlaceCli(RepoCase):
     def lay(self, state=STATE, record=REC):
@@ -271,6 +305,26 @@ class PlaceCli(RepoCase):
         self.assertEqual(cp.returncode, 2)
         self.assertIn("[record_source] ", cp.stderr)
         self.assertNotIn("Traceback", cp.stderr)
+
+    def test_interview_or_state_path_that_cannot_be_checked_is_one_line(self):
+        # 248자 이름은 brief 는 있고 `.state.md` 로 바꾼 상태 파일 자리만 너무 길다
+        fits = "docs/i/%s.md" % ("a" * 248)
+        put(self.root, fits, BRIEF)
+        args = ["docs/i/%s.md" % ("a" * 300), fits]
+        if os.geteuid() != 0:
+            put(self.root, "docs/locked/b.md", BRIEF)
+            lock_folder(self, self.root, "docs/locked")
+            args.append("docs/locked/b.md")
+        for arg in args:
+            with self.subTest(arg=arg[-20:]):
+                cp = run_place(self.root, "--interview", arg)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                self.assertEqual(len(cp.stderr.splitlines()), 1, cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[record_source] "), cp.stderr)
+                self.assertNotIn("없다", cp.stderr)
+        put(self.root, "docs/i/b.md", BRIEF)      # 양의 짝 — 없는 상태 파일은 그대로 「없다」 다
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertIn("[record_source] 상태 파일이 없다 — ", cp.stderr)
 
     def test_non_utf8_record_is_rc2_without_traceback(self):
         brief = self.lay(record=None)
@@ -414,6 +468,14 @@ class CheckCli(RepoCase):
         self.assertEqual((rc, out.getvalue()), (2, ""))
         self.assertIn("읽지 못했다", err.getvalue())
 
+    def test_path_that_cannot_be_checked_is_not_called_missing(self):
+        for value in unchecked_values(self, self.root):
+            with self.subTest(value=value[-20:]):
+                cp = run_check(self.root, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[record_source] 기록 파일을 확인하지 못했다 — "), cp.stderr)
+                self.assertNotIn("없다", cp.stderr)
+
     def test_directory_at_record_path_is_not_called_missing(self):
         (Path(self.root) / "docs/i/dir-intent.md").mkdir(parents=True)
         cp = run_check(self.root, "--record", "docs/i/dir-intent.md")
@@ -493,6 +555,14 @@ class NonGitCheckCli(unittest.TestCase):
         self.assertIn("[record_source] 기록 파일이 없다", cp.stderr)
         self.assertIn("2026-12-19-none-intent.md", cp.stderr)
         self.assertIn("의도 폴더", cp.stderr)          # 어디서 찾았는지를 싣는다
+
+    def test_path_that_cannot_be_checked_is_not_called_missing(self):
+        for value in unchecked_values(self, self.top):
+            with self.subTest(value=value[-20:]):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[record_source] 기록 파일을 확인하지 못했다 — "), cp.stderr)
+                self.assertNotIn("없다", cp.stderr)
 
     # 의도 폴더가 없는 git 아님 폴더 — 옛 코드가 받던 cwd 기준 값은 그대로 받고, 없는 이름에 「밖」 사유를 내지 않는다
     def test_no_intent_dir_cwd_values_stay_loadable(self):

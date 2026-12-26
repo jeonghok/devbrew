@@ -112,17 +112,23 @@ def _lost(reason: str) -> Verdict:
 _ABSENT = (errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP)   # 3.13 까지의 `Path.is_file()` 이 «없음» 으로 보는 것
 
 
-def _is_file(p: "Path") -> bool:
-    """`p` 가 보통 파일인가. 확인하지 못한 경로(권한 · 너무 긴 이름)는 「아니다」 가 아니라 `OSError` 다 — 3.14 의
-    `Path.is_file()` 은 그것도 삼킨다."""
+def _mode(p: "Path") -> "int | None":
+    """`p` 의 `st_mode`, 없으면 None. 확인하지 못한 경로(권한 · 너무 긴 이름)는 「없다」 가 아니라 `OSError` 다 — 3.14 의
+    `Path.is_file()` · `exists()` 는 그것도 삼킨다. `record_source` 도 이 판정을 쓴다."""
     try:
-        return stat.S_ISREG(p.stat().st_mode)
+        return p.stat().st_mode
     except OSError as exc:
         if exc.errno in _ABSENT:
-            return False
+            return None
         raise
     except ValueError:   # NUL · 인코딩할 수 없는 경로
-        return False
+        return None
+
+
+def _is_file(p: "Path") -> bool:
+    """`p` 가 보통 파일인가 — 확인하지 못하면 `_mode` 처럼 `OSError` 다."""
+    mode = _mode(p)
+    return mode is not None and stat.S_ISREG(mode)
 
 
 def _chain(seed: str, base: "Path | None") -> Verdict:
