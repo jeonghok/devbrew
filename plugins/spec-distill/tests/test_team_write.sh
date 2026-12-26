@@ -1587,6 +1587,13 @@ assert_contains "$(cat "$T/out.txt")" "아무것도 쓰지 않았다" "머지 �
 assert_contains "$(cat "$T/out.txt")" "[spec-distill] 지시 원문 범위는 이 브랜치의 INTENT.md 에서 읽는다 — 과제 브랜치의 INTENT.md 를 고쳤으면 그 브랜치가 이 브랜치에 합쳐진 뒤에 같은 표로 다시 돌아야 0 이다(그 전에는 같은 고칠 글을 다시 내고 종료 코드 4 다)" "넘김 C: 범위를 고칠 때 어느 INTENT.md 를 읽는지와 0 이 되는 때를 말한다"
 assert_eq "$(grep -c '손으로 고칠 것 — ' "$T/out.txt")" "1" "넘김 C: 덧붙인 줄은 고칠 것 머리 줄로 세지 않는다"
 [ "$(snap "$MG")" = "$b_mg" ] && ok "머지 보호 양의 짝: 범위만 바꾼 표 — 쓰지 않았다" || no "머지 보호 양의 짝: 범위만 바꾼 표인데 나무가 바뀌었다"
+# 범위를 과제 브랜치의 INTENT.md 에서만 고쳤다 — 그 브랜치가 합쳐지기 전에는 4, 합쳐진 뒤 같은 표는 0. 뒤 단언이 mg 의 지금 상태에 기대므로 사본에서 한다
+MG0="$MG"; cp -R "$MG" "$T/mg5"; MG="$T/mg5"; I5="$MG/${RD}mg/jobs/E2/INTENT.md"
+gx "$MG" checkout -qb feature/t-e2-range && sed 's/9–12행/9–13행/' "$MG0/${RD}mg/jobs/E2/INTENT.md" > "$I5" && gx "$MG" commit -qam "E2 범위" && gx "$MG" checkout -q main
+assert_eq "$(mgupdate "$T/mg-range2.md")" "4" "재분해: 과제 브랜치에서만 고쳤으면 4"
+gx "$MG" merge -q --no-edit feature/t-e2-range
+assert_eq "$(mgupdate "$T/mg-range2.md")" "0" "재분해: 그 브랜치가 합쳐진 뒤 같은 표는 0"
+MG="$MG0"
 cell "$T/mgx.md" "$T/mg-goal2.md" E2 "의도" "머지 안 된 E2 의 새 의도"
 assert_eq "$(mgupdate "$T/mg-goal2.md")" "4" "넘김 C 음의 짝: 범위가 같고 의도만 바뀐 표는 종료 코드 4"
 assert_not_contains "$(cat "$T/out.txt")" "지시 원문 범위는 이 브랜치의 INTENT.md 에서 읽는다" "넘김 C 음의 짝: 범위가 같으면 그 줄을 내지 않는다"

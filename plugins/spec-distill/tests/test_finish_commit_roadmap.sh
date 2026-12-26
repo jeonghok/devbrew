@@ -509,7 +509,7 @@ PY
 TBL='## 분해안
 
 | 번호 | 이름 |'
-s="${rf//'<승인된 새 표 — `## 분해안` 머리와 열한 칸 표>'/$TBL}"
+s="${rf//'<승인된 새 표 — `## 분해안` 머리와, 2 의 지금 표와 칸이 같은 표>'/$TBL}"
 mkdir -p "$T/rtmp"
 rc=0; o="$(cd "$T" && TMPDIR="$T/rtmp" STUB_OUT="$T/stub.out" CLAUDE_PLUGIN_ROOT="$STUB" bash -c "$s" 2>&1)" || rc=$?
 assert_eq "$rc" "3" "재분해: 생성기의 rc 를 그대로 넘긴다"
@@ -538,7 +538,7 @@ PY
 red_fill() {   # red_fill <사용자 말> <사유> <경로 머리> → 표 · 사용자 말 · 사유 · 세 경로 자리를 채운 적용 펜스
   printf '%s' "$rf" | python3 -I -c 'import sys
 t = sys.stdin.read()
-for k, v in (("<승인된 새 표 — `## 분해안` 머리와 열한 칸 표>", sys.argv[1]), ("<사용자 말 그대로>", sys.argv[2]), ("<사유 한 줄>", sys.argv[3]),
+for k, v in (("<승인된 새 표 — `## 분해안` 머리와, 2 의 지금 표와 칸이 같은 표>", sys.argv[1]), ("<사용자 말 그대로>", sys.argv[2]), ("<사유 한 줄>", sys.argv[3]),
              ("<로드맵 경로>", sys.argv[4] + "/roadmap.md"), ("<원본 brief>", sys.argv[4] + "/b.md"), ("<원본 audit>", sys.argv[4] + "/b.audit.md")):
     if k not in t:
         sys.exit("자리표 없음: " + k)
