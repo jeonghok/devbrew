@@ -261,6 +261,7 @@ class TestEntry(Base):
         rc, out, _ = self.run_entry()
         self.assertEqual(rc, 1, out)
         self.assertIn("roadmap-entry: STOP 상태 파일이 커밋된 뒤 작업 트리에서 지워졌다: ", out)
+        self.assertNotIn("상태 파일을 읽지 못했다", out)          # 없는 상태 파일의 기록은 묻지 않는다
         self.assertEqual(out.strip().split("\n")[-1], "roadmap-entry: STOP")
 
     def test_resume_on_approved_table(self):
@@ -589,11 +590,144 @@ class TestEntry(Base):
         self.assertIn("roadmap-entry: STOP 원자료에 커밋하지 않은 변경이 있다: " + self.p["seed"], out)
 
 
+    def test_git_refusal_is_told(self):
+        # git 이 저장소를 거부한 것은 「저장소가 아니다」 가 아니다 — git 의 말을 보인다
+        self.build()
+        git(self.repo, "config", "core.repositoryformatversion", "99")
+        rc, out, err = self.run_entry()
+        self.assertEqual((rc, out), (2, ""), err)
+        self.assertIn("[roadmap_draft_entry] 작업 트리를 확인하지 못했다 — ", err)
+        self.assertIn("Expected git repo version", err)
+        self.assertNotIn("git 저장소가 아니다", err)
+
+    def test_not_a_repo_keeps_words(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.realpath(tmp)
+            brief = Path(folder) / "t.md"
+            brief.write_text("# t\n", encoding="utf-8")
+            rc, out, err = self.run_entry(brief=str(brief), cwd=folder)
+        self.assertEqual((rc, out, err), (2, "", "[roadmap_draft_entry] git 저장소가 아니다: %s\n" % folder))
+
+    def test_raw_source_failure_carries_its_reason(self):
+        # raw_source.py 가 판결 없이 끝나면(읽지 못하는 상태 파일) 그 stderr 의 사유를 함께 낸다
+        self.build()
+        with open(self.state, "ab") as fh:
+            fh.write(b"\xff\n")
+        rc, out, err = self.run_entry()
+        self.assertEqual((rc, out), (2, ""), err)
+        self.assertIn("raw_source.py locate 가 판결 줄을 내지 않았다 (rc 2): [raw_source] 상태 파일을 읽지 못했다 — ", err)
+
     def test_bad_args_rc2(self):
         p = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
         p = subprocess.run([sys.executable, str(SCRIPT), "--brief", "/nonexistent/x.md"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
+
+
+class TestRecord(Base):
+    """의도 맞추기 기록으로 시작한 일 — 상태 파일 머리의 `intent_record:` 가 가리키는 기록이 원자료다."""
+    REL = "docs/iv/t-intent.md"
+    RECORD = "---\ntype: intent-record\n---\n\n# 기록\n"
+    STOP = "roadmap-entry: STOP "
+
+    def start_from(self, value=REL, body=RECORD):
+        """상태 파일 머리에 `intent_record: <value>` 를 넣고 기본 자리의 기록과 함께 커밋한다. body 가 None 이면 기록을 두지 않는다."""
+        state = Path(self.state)
+        text = state.read_text(encoding="utf-8")
+        self.assertEqual(text.count("\nseed: "), 1)
+        state.write_text(text.replace("\nseed: ", "\nintent_record: %s\nseed: " % value), encoding="utf-8")
+        record = self.repo / self.REL
+        if body is not None:
+            record.write_text(body, encoding="utf-8")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "record")
+        return str(record)
+
+    def stops(self, out):
+        return [ln for ln in out.split("\n") if ln.startswith(self.STOP)]
+
+    def test_record_is_shown(self):
+        self.build()
+        record = self.start_from()
+        rc, out, err = self.run_entry()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(out.split("\n"), ["raw-source: NO-FRAMING", "intent-record: " + record,
+                                           "roadmap-entry: OK", ""])
+
+    def test_record_never_committed(self):
+        self.build()
+        record = self.start_from(body=None)
+        Path(record).write_text(self.RECORD, encoding="utf-8")
+        rc, out, err = self.run_entry()
+        self.assertEqual(rc, 1, out + err)
+        self.assertEqual(self.stops(out), [self.STOP + "원자료가 커밋된 적이 없다: " + record], out)
+
+    def test_record_dirty(self):
+        self.build()
+        record = self.start_from()
+        self.append(record, "덧붙임\n")
+        rc, out, err = self.run_entry()
+        self.assertEqual(rc, 1, out + err)
+        self.assertEqual(self.stops(out), [self.STOP + "원자료에 커밋하지 않은 변경이 있다: " + record], out)
+
+    def test_record_refused(self):
+        def link():
+            (self.repo / "docs/iv/real.md").write_text(self.RECORD, encoding="utf-8")
+            os.symlink("real.md", str(self.repo / self.REL))
+            return self.REL, None
+
+        def outside():
+            far = Path(self.tmp.name) / "outside.md"
+            far.write_text(self.RECORD, encoding="utf-8")
+            return os.path.realpath(str(far)), None
+
+        cases = (
+            ("없음", lambda: (self.REL, None), "상태 파일이 가리키는 기록 파일이 없다 — {v}"),
+            ("링크", link, "상태 파일의 기록 경로가 작업 트리 밖이거나 링크를 거친다 — {v}: 링크를 거친다 (" + self.REL + ")"),
+            ("작업 트리 밖", outside, "상태 파일의 기록 경로가 작업 트리 밖이거나 링크를 거친다 — {v}: 작업 트리 밖이다"),
+            ("type 이 다름", lambda: (self.REL, "---\ntype: note\n---\n"),
+             "기록 파일 머리의 type 이 intent-record 가 아니다 — {v}"),
+        )
+        for label, prepare, why in cases:
+            with self.subTest(label):
+                self.build()
+                value, body = prepare()
+                self.start_from(value=value, body=body)
+                rc, out, err = self.run_entry()
+                self.assertEqual(rc, 1, out + err)
+                self.assertEqual(self.stops(out), [self.STOP + why.format(v=value)], out)
+                self.assertNotIn("\nintent-record:", out)
+                self.assertEqual(out.strip().split("\n")[-1], "roadmap-entry: STOP")
+
+    def test_record_path_that_cannot_be_checked_stops_with_reason(self):
+        # 너무 긴 이름 — 3.9 의 exists() 는 OSError 를 올린다. 어느 판에서든 파이썬 오류 전체가 아니라 STOP 한 줄이다
+        self.build()
+        value = "docs/iv/%s.md" % ("a" * 300)
+        self.start_from(value=value, body=None)
+        rc, out, err = self.run_entry()
+        self.assertEqual(rc, 1, out + err)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(len(self.stops(out)), 1, out)
+        self.assertIn("a" * 300, self.stops(out)[0])
+        self.assertEqual(out.strip().split("\n")[-1], "roadmap-entry: STOP")
+
+    def test_no_record_field_goes_on(self):
+        for label, value in (("칸 없음", None), ("없음", "없음")):
+            with self.subTest(label):
+                self.build()
+                if value is not None:
+                    self.start_from(value=value, body=None)
+                rc, out, err = self.run_entry()
+                self.assertEqual(rc, 0, out + err)
+                self.assertEqual(out, "raw-source: NO-FRAMING\nroadmap-entry: OK\n")
+
+    def test_old_seed_brief_unchanged(self):
+        # 원자료를 찾은 옛 seed 갈래 — 상태 파일에 기록 칸이 있어도 그 줄을 내지 않는다
+        self.build(mode="recorded")
+        self.start_from()
+        rc, out, err = self.run_entry()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(out, "raw-source: FOUND %s\nroadmap-entry: OK\n" % self.p["framing"])
 
 
 class TestSource(unittest.TestCase):

@@ -6,6 +6,7 @@ roadmap_draft_entry.py --brief <결과물 경로>
 
 출력(차례대로, 각 한 줄)
   raw-source: FOUND <경로> | LOST <사유> | NO-FRAMING     (raw_source.py locate 의 줄 그대로)
+  intent-record: <절대경로>                               (NO-FRAMING 이고 상태 파일의 `intent_record:` 가 기록을 가리킬 때)
   roadmap-entry: STOP <사유>                              (멈출 사유마다 — 모두 낸다)
   roadmap-entry: RESUME <무엇이 있는가>                   (멈출 사유가 없고 상태 파일에 분해안 표나 생성 기록이 있을 때)
   roadmap-entry: OK | RESUME | STOP                       (마지막 줄 — 늘 판결 하나)
@@ -23,7 +24,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from check_brief import SPLIT_LINE_PREFIX, payload_is_split  # noqa: E402
 import legacy_names  # noqa: E402
-from state_path import frontmatter_scalars  # noqa: E402
+from record_source import RecordRefused, recorded  # noqa: E402
+from state_path import frontmatter_scalars, git_tree  # noqa: E402
 
 PLAN_HEADING = "## 분해안"
 LOG_HEADING = "## 생성 기록"
@@ -182,17 +184,17 @@ def run(brief: str) -> int:
         print("[roadmap_draft_entry] --brief 는 있는 .md 파일이어야 한다: %s" % brief, file=sys.stderr)
         return 2
     folder = os.path.dirname(os.path.realpath(brief))
-    rc, top = _git(folder, "rev-parse", "--show-toplevel")
-    top = top.strip()
-    if rc != 0 or not top:
-        print("[roadmap_draft_entry] git 저장소가 아니다: %s" % folder, file=sys.stderr)
+    top, kind, said = git_tree(folder)
+    if kind != "ok":
+        why = "git 저장소가 아니다: %s" % folder if kind == "not_repo" else "작업 트리를 확인하지 못했다 — %s" % said
+        print("[roadmap_draft_entry] %s" % why, file=sys.stderr)
         return 2
     audit, state = legacy_names.siblings(brief)
 
-    rc, out = _run([sys.executable, str(HERE / "raw_source.py"), "locate", "--interview", brief, "--absolute"])
+    rc, out, err = _run_err([sys.executable, str(HERE / "raw_source.py"), "locate", "--interview", brief, "--absolute"])
     raw_line = _first_line(out, "raw-source: ")
     if raw_line is None:
-        raise InternalError("raw_source.py locate 가 판결 줄을 내지 않았다 (rc %d)" % rc)
+        raise InternalError("raw_source.py locate 가 판결 줄을 내지 않았다 (rc %d): %s" % (rc, err.strip()))
     print(raw_line)
 
     stops: "list[str]" = []
@@ -236,6 +238,18 @@ def run(brief: str) -> int:
         for p in (raw_audit, raw_seed):
             if p and os.path.exists(p):
                 check(p, "원자료가", "원자료에")
+    elif raw_line == "raw-source: NO-FRAMING" and os.path.isfile(state):
+        # 의도 맞추기 기록으로 시작한 일은 seed 가 없어 NO-FRAMING 이다 — 원자료는 `intent_record:` 의 기록이다.
+        try:
+            record = recorded(Path(state))
+        except RecordRefused as exc:
+            stops.append(str(exc))
+        except OSError as exc:   # 확인하지 못한 경로(권한 · 너무 긴 이름) — 3.13 까지의 exists() 는 올려 보낸다
+            stops.append("기록 파일을 확인하지 못했다: %s" % exc)
+        else:
+            if record is not None:
+                print("intent-record: %s" % record)
+                check(str(record), "원자료가", "원자료에")
 
     brief_text = _read(brief)
     if not payload_is_split(brief_text):
