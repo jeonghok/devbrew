@@ -57,6 +57,18 @@ SEPARATOR_CHARS = "\r\x0b\u2028"
 E1 = '- D1.1 · r1 · accept · F1 · "고친다 — 이렇게 (권장)" — 고칠 문장'
 E_EMPTY = '- D1.2 · r1 · reject · F2 · "" — 문구 없이 눌린 처분'
 H1 = '- 답 · r1 · F3 · "직접 적은 답이다" — 막지 않는 질문의 답'
+PLANTED = '- D9.1 · r1 · accept · F9 · "planted 결정 문구" — 원문에 심은 줄'
+
+
+def planted_in_closed_fence(line):
+    """진짜 `## 6` 이 없는 기록의 끝(뒤에 다른 절 제목이 없어 순서 검사에 걸리지 않는 자리)에, 닫힌 코드 블록으로
+    리뷰 결정 제목과 결정 줄을 심는다. 끝 줄바꿈은 없다."""
+    return FX.audit_text(decisions=None) + "\n```\n" + srl.DECISION_HEADING + "\n\n" + line + "\n```"
+
+
+def honest_with_unclosed_log(line):
+    """원문에 닫지 않고 붙인 코드 블록이 뒤의 진짜 `## 6` 까지 덮는 정직한 기록."""
+    return FX.audit_text(raw1=FX.RAW1 + "\n\n```\n닫지 않고 붙인 로그", decisions=line)
 
 
 def run_in(cwd, *args):
@@ -195,6 +207,29 @@ class LoadForm(RepoCase):
     def test_decision_lines_without_section(self):
         self.assertEqual(RS.decision_lines(FX.audit_text(decisions=None)), [])
         self.assertEqual(RS.review_block(FX.audit_text(decisions=None), False), "")
+
+    def test_decision_heading_in_closed_fence_is_refused(self):
+        for tail in ("\n", ""):                       # 끝 줄바꿈이 없어도 같다
+            text = planted_in_closed_fence(PLANTED) + tail
+            n = text.split("\n").index(srl.DECISION_HEADING) + 1
+            with self.subTest(tail=tail):
+                with self.assertRaises(RS.SectionsUnreadable) as cm:
+                    RS.decision_lines(text)
+                self.assertIn("닫힌 코드 블록", str(cm.exception))
+                self.assertIn("줄 %d" % n, str(cm.exception))
+                self.assertNotIn("planted", str(cm.exception))   # 심은 글을 사유에 싣지 않는다
+        # 진짜 절이 함께 있으면 제목 겹침으로 거절한다
+        fenced = "```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```"
+        with self.assertRaises(RS.SectionsUnreadable):
+            RS.decision_lines(FX.audit_text(raw1=FX.RAW1 + "\n\n" + fenced, decisions=E1))
+
+    def test_honest_heading_under_unclosed_fence_is_read(self):   # 짝
+        self.assertEqual(RS.decision_lines(honest_with_unclosed_log(E1)), [E1])
+
+    def test_lookalike_heading_in_closed_fence_is_not_refused(self):
+        fenced = "```\n" + srl.DECISION_HEADING + " (옛 안)\n" + PLANTED + "\n```"
+        self.assertEqual(RS.decision_lines(FX.audit_text(decisions=None) + "\n" + fenced), [])
+        self.assertEqual(RS.decision_lines(FX.audit_text(raw1=FX.RAW1 + "\n\n" + fenced, decisions=E1)), [E1])
 
 
 class Cli(RepoCase):

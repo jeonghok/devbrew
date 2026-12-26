@@ -302,6 +302,24 @@ class InterviewMode(RepoCase):
         self.assertIn("[raw_source]", cp.stderr)
         self.assertNotIn("raw-source:", cp.stdout)
 
+    def test_unreadable_path_is_one_line(self):
+        """파일 검사가 OSError 를 내는 경로 — 300자 이름, 권한 0 인 폴더 안(root 로 돌면 뒤의 것은 건너뛴다)."""
+        long = "a" * 300 + ".md"
+        cases = [("--seed", long), ("--interview", long)]
+        if os.geteuid() != 0:
+            put(self.repo, "shut/s.md", SEED)
+            shut = os.path.join(self.repo, "shut")
+            os.chmod(shut, 0)
+            self.addCleanup(os.chmod, shut, 0o755)
+            cases += [("--seed", "shut/s.md"), ("--interview", "shut/s.md")]
+        for args in cases:
+            with self.subTest(flag=args[0], path=args[1][:12]):
+                cp = run_in(self.repo, *args)
+                self.assertEqual(cp.returncode, 2, cp.stderr)
+                self.assertEqual(cp.stdout, "")
+                self.assertEqual(len(cp.stderr.strip().splitlines()), 1, cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[raw_source] "), cp.stderr)
+
 
 class _W:
     class Refused(Exception):

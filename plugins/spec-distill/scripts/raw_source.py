@@ -333,12 +333,26 @@ def unloadable_line(problems: "list[tuple[str, int, str]]") -> str:
 
 # ── 리뷰 번들 블록 ───────────────────────────────────────────────────────────────
 
+def _refuse_fenced_decision_heading(text: str) -> None:
+    """`section_body` 가 고를 `## 6` 제목 줄이 닫힌 코드 블록 안이면 `SectionsUnreadable` — 원문에 붙여 넣은 블록의 줄이다.
+    닫히지 않은 코드 블록 안이면 거절하지 않는다(닫지 않고 붙인 로그 뒤의 진짜 절)."""
+    found = [i for i, ok in srl.heading_lines(text, srl.DECISION_HEADING) if ok]
+    if not found:
+        return
+    pos = sum(len(line) + 1 for line in text.split("\n")[:found[0]])
+    t = text + "\n"   # 끝 줄바꿈이 없으면 닫힌 블록과 닫히지 않은 블록의 끝이 같다
+    if any(a <= pos < b and b != len(t) for a, b in section6.fence_spans_in(t)):
+        raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안에 있다 — 줄 %d"
+                                 % (srl.DECISION_HEADING, found[0] + 1))
+
+
 def decision_lines(audit_text: str) -> "list[str]":
     """리뷰 결정 줄 가운데 큰따옴표 안 문구가 비지 않은 줄, 글자 그대로. 절이 없으면 빈 목록 · 기록 꼴이 아닌 줄은
     건너뛴다(옛 기록). 일곱 제목의 구조가 어긋나면 `section_texts` 와 같이 `SectionsUnreadable` — 원문 절에 심긴
-    제목과 기록 줄이 사용자 결정 문구로 실린다."""
+    제목과 기록 줄이 사용자 결정 문구로 실린다. 제목 줄이 닫힌 코드 블록 안이어도 같다."""
     text = _lf(audit_text)
     _refuse_ambiguous_structure(text)
+    _refuse_fenced_decision_heading(text)
     body = srl.section_body(text, srl.DECISION_HEADING)
     if body is None:
         return []
@@ -501,8 +515,8 @@ def main(argv: "list[str] | None" = None) -> int:
         return 2 if exc.code not in (0, None) else 0
     try:
         return _cmd_locate(a) if a.cmd == "locate" else _cmd_text(a)
-    except ValueError as exc:   # StateUnreadable · SectionsUnreadable · PlaceRefused · 인자 꼴
-        return _err(str(exc))
+    except (ValueError, OSError) as exc:   # StateUnreadable · SectionsUnreadable · PlaceRefused · 인자 꼴 · 읽을 수 없는 경로
+        return _err(" ".join(str(exc).splitlines()))
 
 
 if __name__ == "__main__":
