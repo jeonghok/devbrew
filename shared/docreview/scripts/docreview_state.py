@@ -7,9 +7,8 @@ state_root(hook_input, hook_name)). 파일은 `<state-dir>/docreview-state.md` �
 frontmatter 의 `docreview:` 트리가 원장, 본문은 사람이 읽는 사건 로그다. 컨텍스트 쌓기 상태 파일은
 건드리지 않는다 — 그 파일은 brief 파이프라인의 줄 파서가 소유한다.
 
-서브커맨드: state-dir-for · init · begin-round · exempt-anchors · decide · fix · ask · defer ·
-observe-diff · gate · gate-file · advice · log-decision
-전이 규칙의 정본은 plan(2026-09-06-document-review-engine.md)의 D13 표다.
+서브커맨드 목록은 `--help` 가 낸다. 상태의 정본은 이 파일의 `GATE_ROWS`(열림 · 차단 · 보임)이고, 재결정
+선택지의 정본은 `_decide_choices_for` 다.
 
 상태 디렉토리는 **문서별**이다 — 한 디렉토리의 원장(라운드 · 재리뷰 상한 · finding · permit ·
 스냅샷)은 한 문서의 것이다. `state-dir-for` 가 상태 루트와 문서 경로에서 그 자리를
@@ -484,7 +483,7 @@ def read_ledger_doc(doc) -> "tuple[str | None, str | None]":
 
 def resolve_scope(scope: str, old_secs, new_secs) -> set:
     """scope → 앵커 집합. `insert-after:#x` 는 new 에서 #x 바로 다음이고 old 에 없던 앵커 하나."""
-    if scope.startswith("related:") and "=" in scope:   # 「related:<D id>=<앵커 또는 insert-after:#x>」 — 결정에 묶인 절(AC38)
+    if scope.startswith("related:") and "=" in scope:   # 「related:<D id>=<앵커 또는 insert-after:#x>」 — 결정에 묶인 절
         return resolve_scope(scope.split("=", 1)[1], old_secs, new_secs)
     if not scope.startswith("insert-after:"):
         return {scope}
@@ -863,7 +862,7 @@ def _permit_fields(did, p):
 
 
 def exempt_scopes(st, prof, r) -> list:
-    """라운드 r 의 얼림 면제 집합(설계 §7 예외 ①②③) — 라운드 r−1 에 통과한 fix 의 범위 ∪ 라운드 r 의 **모든**
+    """라운드 r 의 얼림 면제 집합 — 라운드 r−1 에 통과한 fix 의 범위 ∪ 라운드 r 의 **모든**
     permit 앵커(와 거기 묶인 신고 절) ∪ 프로필 `decision_log` · `defer_target` 절을 «만드는» 라운드의 헤딩 앵커.
     permit 은 소비 여부와 무관하다: 라운드 r 의 diff 가 정의되는 시점(라운드 r 시작)에는 전부 미소비였고, `finalize` 는
     관측으로 소비한 **뒤** 얼림 diff 를 계산하므로 소비된 permit 을 빼면 허가된 편집이 `frozen_change` 로 둔갑한다.
@@ -1140,7 +1139,7 @@ def cmd_begin_round(a) -> int:
 # ── 전이 ────────────────────────────────────────────────────────────────
 PUBLIC_FIELDS = ("id", "lineage", "bucket", "supersedes", "origin", "layer", "category", "anchor",
                  "disposition", "summary", "edit_scope", "blocks", "evidence",
-                 # 갈래 2 — top-level 이다. `decision_view` 통로는 disposition == "decide"
+                 # 대체안 칸 둘은 top-level 이다. `decision_view` 통로는 disposition == "decide"
                  # 에만 열리므로(docreview_route.py `_remap_blocks` 의
                  # `if it["disposition"] == "decide":` 게이트) 그쪽에만
                  # 실으면 fix·defer·ask 로 난 항목의 대체안이 원장에 한 글자도 안 남는다.
@@ -1153,17 +1152,17 @@ GateRow = collections.namedtuple("GateRow", "name ledger pred open blocks render
 
 # ── 상태 축의 정본 ──────────────────────────────────────────────────────────
 # 한 항목이 「열려 있는가(계보·stagnation) · 승인을 막는가 · 게이트에 보이는가」는
-# 이 표 하나가 정한다. 설계 §6.4 「공통 뿌리 — 상태 축의 열거」: 같은 사실을 세 곳이
+# 이 표 하나가 정한다. 같은 사실을 세 곳이
 # 각자 열거하면 그 열거들이 어긋나고 어긋난 자리가 곧 fail-open 이다. 상태를 늘리는
 # 사람은 이 표에 행을 더하고, 차단 행이면 렌더러 이름을 반드시 채운다 —
 # test_docreview_gate_visibility.sh 가 「차단 집합 ⊆ 가시성 집합」을 별도 단언으로
-# 재므로(Ruling 26/29 — C1 재발 방지: 가시성 코퍼스 등식 하나만으로는 이 포함관계를
-# 안 잰다, 실측으로 걸렸다) 렌더러 없는 차단 행은 그 락에서 즉시 RED 다. 표 자체의
+# 재므로(가시성 코퍼스 등식 하나만으로는 이 포함관계를
+# 안 잰다) 렌더러 없는 차단 행은 그 락에서 즉시 RED 다. 표 자체의
 # 다섯 열(name·ledger·open·blocks·render) 이 흔들리는 것은 같은 락의 리터럴 증인
-# 표(Ruling 29)가 잡는다.
+# 표가 잡는다.
 #
 # `render` 가 None 인 행은 «보이지 않아도 되는» 행이다. 오늘 그런 행은 없다 —
-# 비차단 행도 승인 게이트가 한 번은 보여준다(설계 §8.2). None 을 남겨 두는 것은
+# 비차단 행도 승인 게이트가 한 번은 보여준다. None 을 남겨 두는 것은
 # 미래에 정말로 안 보여도 되는 상태가 생겼을 때의 자리다.
 GATE_ROWS = (
     GateRow("open_decide", "decides", lambda r: r["state"] == "open", True, True, "decide"),
@@ -1206,19 +1205,18 @@ def _is_reraise_successor(st, fid) -> bool:
     return any(d.get("superseded_by") == fid for d in st["decides"].values())
 
 
-# ── 선택지 축의 정본 (설계 §6.4 알려진 한계 (a)) ───────────────────────────────
+# ── 선택지 축의 정본 ─────────────────────────────────────────────────────────
 # 상태 축(GATE_ROWS)이 「열려 있는가·막는가·보이는가」를 한 표로 모으듯, 이 함수쌍은
 # 「이 decide 에 실제로 받아들여지는 재결정이 무엇인가」를 한 곳으로 모은다. 순수
 # 부분(`_decide_choices_for`)과 원장을 읽는 래퍼(`decide_choices`)로 가른다 —
-# [Task 4 fix round 1 — 리뷰 I1 정정] 원안은 래퍼 하나뿐이었고 `docreview_route.py`
-# 의 `_decision_view` 는 "원장에 이 id 가 아직 없다"는 이유로 아예 안 썼다. 그런데
-# 그 함수가 정말 못 보는 것은 **이 id 자신의 원장 레코드**뿐이다 — 승계 여부
-# (`_is_reraise_successor`)는 전방 포인터가 **바로 그 직전 줄**(`_resolve_ids_and_
-# lineage`)에서 이미 대상 레코드(원본, 이 id 가 아니다)에 찍히므로 라우팅 시점에도
-# 계산 가능하고, 상태는 `record_findings` 가 몇 줄 뒤 무조건 "open" 으로 적을 값이라
-# 호출부가 이미 알고 있다. 순수 부분을 갈라내면 `_decision_view` 는 원장을 몰라도
-# `_decide_choices_for("open", _is_reraise_successor(st, it["id"]))` 로 같은 답을
-# 낼 수 있다 — 선택지 로직은 여전히 한 곳(이 함수)뿐이고, `decide_choices`(원장
+# `docreview_route.py` 의 `_decision_view` 는 이 id 가 아직 원장에 없을 때 불리는데,
+# 못 보는 것은 **이 id 자신의 원장 레코드**뿐이다 — 승계 여부
+# (`_is_reraise_successor`)는 전방 포인터가 그 전에(`_resolve_ids_and_lineage`)
+# 이미 대상 레코드(원본, 이 id 가 아니다)에 찍히므로 라우팅 시점에도
+# 계산 가능하고, 상태는 `record_findings` 가 곧 무조건 "open" 으로 적을 값이라
+# 호출부가 이미 알고 있다. 그래서 `_decision_view` 는 원장을 몰라도 순수 부분 위의
+# `offered_choices_for` 로 같은 답을
+# 낼 수 있다 — 선택지 로직은 한 곳(이 함수)뿐이고, `decide_choices`(원장
 # 래퍼)는 원장에 없는 id 를 «open 인 셈 치는» 승격을 하지 않는다(그 승격은 나중에
 # 진짜 모르는 상태를 감추는 쪽으로 작동한다 — 실패는 닫힌 채로 둔다).
 def _decide_choices_for(state, is_successor) -> list:
@@ -1491,7 +1489,7 @@ DECLARE_REFUSALS = (
 
 
 def cmd_declare_related(a) -> int:
-    """「고친다」 결정 때문에 함께 고친 절을 그 결정의 permit 에 묶는다(AC38). 묶인 절은 permit 라운드의 얼림 면제에
+    """「고친다」 결정 때문에 함께 고친 절을 그 결정의 permit 에 묶는다. 묶인 절은 permit 라운드의 얼림 면제에
     들되 게이트 · 다음 리뷰어 입력에 보인다 — 숨기는 면제가 아니다."""
     st = load_state(a.state_dir)
     did = a.decision
@@ -1593,16 +1591,16 @@ def cmd_decide(a) -> int:
     d = st["decides"].get(a.id)
     if not d:
         return fail("unknown_decide", id=a.id)
-    # 수용 술어는 `decide_choices` 하나로 모은다(설계 §6.4 한계 (a)). rejected · held ·
+    # 수용 술어는 `decide_choices` 하나로 모은다. rejected · held ·
     # applied 는 이미 누군가 의무를 졌거나 소멸한 것이라 다시 열지 않는다. adopted 도
     # 거부한다 — 그 라운드에 이미 연 permit 이 아직 관측을 기다리는 중이라, 다음
     # 라운드가 스스로 applied 나 expired 로 답한다(재결정할 대상이 아니라 결과를
-    # 기다리는 중인 것뿐이다). open·expired 만 재결정을 받되(설계 §6.4 탈출구 — 후속이
+    # 기다리는 중인 것뿐이다). open·expired 만 재결정을 받되(탈출구 — 후속이
     # 끝내 안 생기는 입력에 사용자의 길이 없으면 영구 차단이다), expired 와 재상승
     # 후속(승계된 의무를 진 open)은 「보류」가 빠진다 — 「보류」는 항목을 held 로 내려
     # 어떤 차단 목록에도 안 들게 만들어 «한 번의 보류로 승인이 열린다», expired 에선
     # 탈출구가 아니라 구멍이고 재상승 후속에선 그 구멍이 원본의 차단을 한 홉 건너에서
-    # 푼다(§6.4 한계 (a) 그 자체 — 「만료라서 못 한다」와 「승계 의무를 지고 있어서 못
+    # 푼다(「만료라서 못 한다」와 「승계 의무를 지고 있어서 못
     # 한다」는 다른 사실이라 사유 리터럴도 갈린다).
     allowed = decide_choices(st, a.id)
     if not allowed:
@@ -1656,12 +1654,11 @@ def cmd_decide(a) -> int:
         st["permits"][entry["decision_id"]] = permit
     d["decision_id"] = entry["decision_id"]
     st["decision_log"].append(entry)
-    # 예약과 사용자 결정 중 «먼저 온 하나만» 후속을 만든다(설계 §6.4). 재결정이 왔으므로
+    # 예약과 사용자 결정 중 «먼저 온 하나만» 후속을 만든다. 재결정이 왔으므로
     # 이 finding 의 미소비 예약은 폐기한다 — 안 그러면 뒤늦게 소비된 예약이 이미 처리된
     # 계보에 후속을 또 만들어 한 계보에 병렬 의무가 선다.
     st["reraise"] = [r for r in (st.get("reraise") or []) if r["finding_id"] != a.id]
-    # 항목이 expired 를 벗어났다 — 낡은 포인터를 지운다(설계 §6.4 규칙②: 사용자
-    # 재결정, 그 계보에 새 permit 이 열릴 때 포인터를 비운다). 안 그러면 이 재결정이
+    # 항목이 expired 를 벗어났다 — 낡은 포인터를 지운다. 안 그러면 이 재결정이
     # 다시 만료했을 때 옛 포인터가 그 새 만료를 조용히 풀어버린다.
     d.pop("superseded_by", None)
     if a.log_file:
@@ -1700,14 +1697,11 @@ def cmd_fix(a) -> int:
                               _log_line(st["decision_log"][-1], st["findings"][a.id]))
     elif ev == "hold":
         fx["state"] = "held"
-    elif ev == "unhold":
-        if fx["state"] == "held":
-            fx["state"] = "pending"
     elif ev == "escalate":
         fx["state"] = "escalated"
         reason = a.reason or "check-intent 거부"
-        # [Fix round 1 — M7/Ruling 30] 원장(`st["escalated"]`)이 아니라 fix 레코드
-        # 자신에도 사유를 남긴다 — 원장은 소비되면 비므로(Task 2) 렌더가 나중 라운드에
+        # 원장(`st["escalated"]`)만이 아니라 fix 레코드
+        # 자신에도 사유를 남긴다 — 원장은 소비되면 비므로 렌더가 나중 라운드에
         # 읽을 자리가 없어진다(`_rg_escalated_fix` 참조).
         fx["escalate_reason"] = reason
         st["escalated"].append({"finding_id": a.id, "reason": reason, "round": n})
@@ -1759,7 +1753,7 @@ _DECISION_LINE_FORGED = re.compile(r"(?:D\d+\.\d+ · |\*\*S\d+\*\*|[-*+#>|]|\d+[
 
 def decision_line_problem(line, quote):
     """`log-decision` 입력의 거부 사유(rc 2) 또는 None. 줄은 모델이 쓰는 구조라 엔진이 고칠 글자가 하나라도 있으면
-    고치지 않고 거부한다(AC15 의 한 줄 문법을 쓰는 쪽에서 지킨다). 사용자 말은 그대로 싣되 한 줄로 접는다. 계수 줄 머리는
+    고치지 않고 거부한다(한 줄 문법을 쓰는 쪽에서 지킨다). 사용자 말은 그대로 싣되 한 줄로 접는다. 계수 줄 머리는
     줄에도 말에도 들이지 않는다 — 그 정본(형제 모듈)이 없으면 `count_prefix_check_unavailable`(호출자가 rc 1)."""
     if _adv is None:   # 계수 줄 머리의 정본이 없으면 그 검사를 건너뛰지 않는다(fail-closed)
         return "count_prefix_check_unavailable"
@@ -1808,10 +1802,10 @@ def observe_ledger(st, prof, n) -> dict:
     건너뛴 라운드(critic 사망으로 6~7단계를 건너뛴 라운드 · finalize 가 거부된 라운드)의 permit 을 뒤 라운드가 그
     라운드의 스냅숏 쌍으로 따라잡는다. `apply` 는 앵커가 그 diff 에 닿았는가, `revert` 는 그 permit 라운드 스냅숏의
     앵커 해시가 `expect_hash` 와 같은가. `intent_passed` fix 도 같다 — 라운드 r(< n)에 통과한 것을 `round_diff(r+1)`
-    로 본다. 관측 없이는 만료하지 않는다(R70): 필요한 스냅숏이 없거나 permit 이 파손이면 `LedgerCorrupt` 로 멈추고,
+    로 본다. 관측 없이는 만료하지 않는다: 필요한 스냅숏이 없거나 permit 이 파손이면 `LedgerCorrupt` 로 멈추고,
     호출자는 저장하지 않으므로 아무것도 소비되지 않는다.
 
-    따라잡은 `applied` 는 관측한 라운드(n)의 `progress` 로 센다(선택) — stagnation 입력(설계 §8.4)은 「이번 라운드에
+    따라잡은 `applied` 는 관측한 라운드(n)의 `progress` 로 센다(선택) — stagnation 입력은 「이번 라운드에
     진행이 관측됐는가」이고, 지난 라운드 자리에 적으면 이번 라운드가 진행 0 으로 읽혀 거짓 stagnation 이 선다.
 
     관측할 것이 없으면 원장을 바꾸지 않는다(`observed` 거짓) — 같은 라운드에 두 번 불려도 둘째는 무동작이다.
@@ -1870,24 +1864,19 @@ def observe_ledger(st, prof, n) -> dict:
             fx["state"] = "applied"
             r["progress"] += 1
             applied.append(fid)
-    # 재상승 예약은 누적한다(설계 §6.4) — `finalize` 가 재상승 루프 전에 빠져나간 라운드의
+    # 재상승 예약은 누적한다 — `finalize` 가 재상승 루프 전에 빠져나간 라운드의
     # 예약이 살아남아야 그것을 «소비하는» finalize 가 후속을 만든다. 대입으로 덮어쓰면
     # 다음 라운드 observe-diff 가 그 예약을 지워 후속이 영영 안 생긴다.
-    # dedup 은 `finding_id` 로 한다 — 같은 계보에 라운드당 후속 하나(AC21).
-    # 리뷰 R1(fix round 1) — 지금 CLI 경로로는 이 dedup 이 실제로 걸릴 상태를 만들 수
+    # dedup 은 `finding_id` 로 한다 — 같은 계보에 라운드당 후속 하나.
+    # 지금 CLI 경로로는 이 dedup 이 실제로 걸릴 상태를 만들 수
     # 없다: permit 은 `decision_id` 로 유일하고 한 번만(`consumed=True`) 처리되며, 같은
     # finding 이 다시 만료해도 그 후속은 `cmd_finalize` 의 id 배정 루프(`it["id"] = "%s#r%d.%d"`)가
-    # 매번 새로 발급하는 id 를 쓰므로 `finding_id` 가 절대 겹치지 않는다(Task 3 의 재만료가
-    # 실측 — 원 라운드 id 와 후속 라운드 id 는 항상 다르다). Task 4 의 만료 재결정 탈출구도
+    # 매번 새로 발급하는 id 를 쓰므로 `finding_id` 가 겹치지 않는다. 만료 재결정도
     # 같은 id 에 새 permit 을 여는 것과 그 id 의 미소비 예약을 폐기하는 것을 **같은 호출
-    # 안에서 함께** 하므로(§`docreview_state.cmd_decide`, 그 사이 어떤 observe-diff 도
-    # 끼어들 수 없다) 충돌이 생기지 않는다. 그래서 이 가드는 **지금 도달 가능한 상태를
-    # 막는 살아있는 불변식이 아니라 defense-in-depth** 다 — [Task 4 fix round 1 정정]
-    # 유일한 도달 경로는 픽스처(`st_open_permit.py`)로 `cmd_decide` 를 완전히 우회해
-    # 같은 id 에 두 번째 permit 을 직접 여는 것이다. `record-findings` 재심기 뒤 실제
-    # `cmd_decide` 로 재채택하는 경로(Task 2/3 원안)는 그 재채택 자체가 첫 예약을 먼저
-    # 지워버려 이 상태에 이르지 못한다(`case_AC21_reraise_dedup` 이 이제 그 픽스처로 이
-    # 상태를 만든다).
+    # 안에서 함께** 하므로(`cmd_decide`) 충돌이 생기지 않는다. 그래서 이 가드는 **지금
+    # 도달 가능한 상태를 막는 살아있는 불변식이 아니라 defense-in-depth** 다. 도달 경로는
+    # 픽스처(`st_open_permit.py`)로 `cmd_decide` 를 완전히 우회해 같은 id 에 두 번째 permit 을
+    # 직접 여는 것뿐이고, `case_AC21_reraise_dedup` 이 그렇게 이 상태를 만든다.
     pending = list(st.get("reraise") or [])
     seen = {p0["finding_id"] for p0 in pending}
     for r0 in reraise:
@@ -1919,7 +1908,7 @@ def cmd_observe_diff(a) -> int:
     return 0
 
 
-# ── 「미검증」 라운드 — 이번 라운드의 판정이 원장에 없다는 사실 (설계 §9 degrade 표 critic 사망 행) ──
+# ── 「미검증」 라운드 — 이번 라운드의 판정이 원장에 없다는 사실 ──────────────────────────
 # 엔진이 이 사실을 스스로 안다. 같은 턴 모델의 기억에 맡기면 다음 턴·compact 뒤에는 그 라운드가
 # 리뷰된 것처럼 보인다. 사유 키는 둘이다 — `critic_dead`(주 판정자 doc-critic 사망) ·
 # `finalize_incomplete`(7단계 라우팅이 끝나지 않았다). 읽는 자리는 셋이고 전부 라운드 번호에 묶인다:
@@ -1937,7 +1926,7 @@ UNVERIFIED_TEXT = {
 }
 # 「미검증」 사유가 없어도 이번 라운드의 finalize 보고서가 없으면 `round_reviewed` 는 거짓이다(양의 증거).
 # 그 라운드는 라벨 없이 공시만 한다 — 「미검증」(라벨 · 승인 게이트 강제)과 다른 공시 사유 `unrouted`.
-# 5단계가 rc 0·4 밖으로 끝나고 7단계를 건너뛴 라운드가 여기 온다(Task 7b fix, R54).
+# 5단계가 rc 0·4 밖으로 끝나고 7단계를 건너뛴 라운드가 여기 온다.
 UNROUTED_TEXT = "리뷰를 마치지 못했다 — 이번 라운드의 판정 기록이 없다(finalize 를 거치지 않았다)"
 
 
@@ -2024,7 +2013,7 @@ def gate_summary(st) -> dict:
     rr = int(st["rereview_count"])
     fx = st["fixes"]
     asks = st["asks"]
-    # 만료가 승인을 막는지는 «전방» 포인터 하나가 정한다(설계 §6.4). 역방향으로 세면
+    # 만료가 승인을 막는지는 «전방» 포인터 하나가 정한다. 역방향으로 세면
     # (「나를 가리키는 finding 이 있다」) 의무를 안 지는 후속 — 비차단 ask · drop ·
     # defer · 재비판 reject — 이 하나만 와도 차단이 풀린다. 라우터의 자동 계보 연결이
     # 지목 없는 finding 에도 supersedes 를 붙이기 때문이다. superseded_by 를 쓰는 곳은
@@ -2088,14 +2077,13 @@ def gate_summary(st) -> dict:
     unv = round_unverified(st)
     g["approval_ready"] = not any(g[row.name] for row in GATE_ROWS if row.blocks)
     g["round_gate_needed"] = bool(g["open_decide"] or g["blocking_ask_open"])
-    # 「미검증」 라운드는 승인 게이트를 그 라벨로 연다(설계 §9 — critic 사망 두 번). 열린 것이 남아
+    # 「미검증」 라운드는 승인 게이트를 그 라벨로 연다. 열린 것이 남아
     # 있으면 stagnation 과 같이 두 단계다(아래 `two_stage`).
     g["approval_gate_open"] = g["approval_ready"] or g["cap_reached"] or g["stagnation"] or bool(unv)
-    # 상한 도달이면 열린 것이 0 이어도 두 단계다(Park P3·D-U3) — 1단계가 「추가 라운드
-    # 1회 열기」(§8.2)를 실어야 하고, 그 문구가 성립하려면 `next_round_mode` 가
+    # 상한 도달이면 열린 것이 0 이어도 두 단계다 — 1단계가 「추가 라운드
+    # 1회 열기」를 실어야 하고, 그 문구가 성립하려면 `next_round_mode` 가
     # `extra_approval` 이어야 한다(`approval_ready` 와 무관). 상한 전(`cap_reached`
-    # False)은 이 조건이 원래 식으로 접혀 동작이 그대로다 — `budget`/`None` 분기는
-    # 손대지 않는다.
+    # False)에는 승인 게이트가 열렸는데 열린 것이 남았을 때만 두 단계다.
     g["two_stage"] = g["cap_reached"] or (g["approval_gate_open"] and not g["approval_ready"])
     g["next_round_mode"] = ("extra_approval" if g["cap_reached"]
                              else (None if g["approval_ready"] else "budget"))
@@ -2143,13 +2131,11 @@ def choice_label(choice, kind) -> str:
 
 def _post_kind_notice(d) -> str:
     """사후(`post`) 결정에만 붙는 고지 꼬리 — 「채택」이 원복 의무를 관측 없이
-    종결한다는 뜻이 성립하는 «모든» 렌더러가 같은 문장을 낸다(설계 §6.4 — 규범
+    종결한다는 뜻이 성립하는 «모든» 렌더러가 같은 문장을 낸다(규범
     문장은 렌더러가 아니라 그 뜻이 성립하는가에 묶인다). 리터럴은 여기 한 곳뿐 —
-    `_rg_decide`·`_rg_expired` 둘 다 이 함수를 부른다. [fix round 1 — 리뷰 I1] 전엔
-    `_rg_expired` 안에 인라인으로만 있어, 재상승 후속이 (이 태스크 이후) `post` 를
-    물려받아도 그 후속이 아직 열린 decide 인 동안(`_rg_decide` 로 렌더되는 동안)은
-    이 뜻이 사용자에게 안 닿았다 — §6.4 한계 (b) 의 절반이 렌더 축에서 그대로
-    열려 있던 자리."""
+    `_rg_decide`·`_rg_expired` 둘 다 이 함수를 부른다. 재상승 후속도 `post` 를
+    물려받으므로 그 후속이 아직 열린 decide 인 동안(`_rg_decide` 로 렌더되는 동안)에도
+    이 뜻이 사용자에게 닿아야 한다."""
     return " — 「채택」은 원복 의무를 관측 없이 종결한다" if d.get("kind") == "post" else ""
 
 
@@ -2168,7 +2154,7 @@ STATE_GLOSS = {
     "blocking_ask_open": "수정의 전제가 되는 질문",
     "ask_open": "답을 기다리는 질문",
 }
-# 집계 두 줄의 키와 순서 — 0 은 내지 않는다(쉬운 말 출력 설계 §3 원칙 3).
+# 집계 두 줄의 키와 순서 — 0 은 내지 않는다.
 # 줄마다 범위가 다르다: COUNT_ROUND 는 이번 라운드의 라우팅 보고에서 오고, COUNT_TOTAL 은 원장 전체의 누계다
 # (`rejected_lineages` · 버린 fix 는 `init` 에서만 비워진다) — 누계를 「이번 라운드」로 내면 거짓이다.
 COUNT_ROUND = ("rejected", "bucket_conflicts", "lineage_mismatch", "revived", "reraise_unconsumed", "escalated_unconsumed")
@@ -2177,12 +2163,12 @@ APPROVE_WITH_OPEN = "열린 지적 %d개를 두고 진행"
 NEXT_MODE_GLOSS = {"budget": "재리뷰 횟수 안에서", "extra_approval": "사용자가 연 추가 라운드"}
 # 쓰는 세션을 믿는 한계의 공시 — 게이트 렌더 셋째 줄 · `gate` JSON `writer_trust_notice` · spec-distill README `## 한계` 가 같은 글이다.
 WRITER_TRUST_NOTICE = "리뷰 기록과 그 안의 사용자 말은 이 대화가 직접 쓴다 — 기록을 리뷰 명령 밖에서 고치면 확인값이 안 맞는 경우만 잡히고, 확인값까지 맞춰 그럴듯하게 고친 것은 잡히지 않는다"
-# 렌더 첫 줄 경고의 사람말(쉬운 말 출력 설계 §3 · 계획 Q9). advisory 원문은 기계가 읽는 값이라(`fin.json` · 원장의
+# 렌더 첫 줄 경고의 사람말. advisory 원문은 기계가 읽는 값이라(`fin.json` · 원장의
 # `route_report` · 테스트) 그대로 두고 렌더에서만 바꾼다. 행: (원문 정규식, 괄호 이름, 쉬운 문장) — 위에서부터
 # 첫 일치.
 # 괄호 이름과 문장이 같은 행은 같은 사실을 두 출처가 말한 것이라 한 줄로 합치고, 사유(`why`)는 그 줄 괄호에 모은다.
 # 괄호 이름이 None 인 행은 원문의 나머지(`why`)를 괄호에 그대로 싣는다. 어느 행에도 안 맞는 원문은 그대로 낸다 —
-# 버리지 않는다(계획 P6).
+# 버리지 않는다.
 WARN_GLOSS = (
     (r"codex 없음 — 모델 다양성 0 \((?P<why>.*)\)", "codex", "codex 리뷰가 없어 다른 모델의 시각이 빠졌다"),
     (r"입력 실패\(보조\): codex — (?P<why>.*)", "codex", "codex 리뷰가 없어 다른 모델의 시각이 빠졌다"),
@@ -2270,12 +2256,12 @@ def _gate_warns(g) -> list:
 
 
 def _first_line(g) -> str:
-    """첫 줄 = 그 라운드의 상태와 경고 공시 한 문장(쉬운 말 출력 설계 §3).
+    """첫 줄 = 그 라운드의 상태와 경고 공시 한 문장.
     「이상 없음」은 리뷰를 마친 라운드에 남은 행도 경고도 없을 때만, 「경고 없음」은 남은 것은 있고
     경고가 없을 때만 쓴다. 「미검증」·라운드 미완이면 그 공시가 맨 앞이고 두 문구 어느 것도 쓰지 않는다.
     경고는 advisory 를 전부 싣는다 — codex 부재만 싣고 나머지를 버리지 않는다. 원문은 `_plain_warns` 가 쉬운 줄로
-    바꾸고, 같은 사실을 두 출처가 말한 원문은 한 줄로 합친다(계획 Q9). 「미검증」·라운드 미완이면 「남은 것 없음」도
-    쓰지 않는다 — 세지 못한 라운드다(계획 Q10)."""
+    바꾸고, 같은 사실을 두 출처가 말한 원문은 한 줄로 합친다. 「미검증」·라운드 미완이면 「남은 것 없음」도
+    쓰지 않는다 — 세지 못한 라운드다."""
     lead = _gate_lead(g)
     warns = _plain_warns(_gate_warns(g))
     left = ["%s %d개" % (STATE_GLOSS.get(r.name, r.name), len(g[r.name])) for r in GATE_ROWS if g[r.name]]
@@ -2302,15 +2288,13 @@ def _decision_fact_lines(f) -> list:
 
 
 def _rg_decide(st, g, fid):
-    # [Task 4 — §6.4 한계 (a)] 「대안:」 줄은 `dv.get("alternatives")` 가 아니라
+    # 「대안:」 줄은 `dv.get("alternatives")` 가 아니라
     # `decide_choices` 로 낸다 — 그쪽은 라우팅 시점에 이 id 를 못 보므로 여기가
     # «제안 = 수용» 이 실제로 성립하는 유일한 자리다. 항목별 서술 네 줄은
     # `_decision_fact_lines` 가 내고, 여기서 `dv` 는 「자동」 표시에만 쓴다.
-    # [갈래 2] 「변경」이 사라지고 「그대로 두면 / 고치면」 둘로 갈린다 — 헤더가 이미
-    # 「무엇이 문제인가」를 내므로 동어반복이 원리적으로 불가능해진다. 「영향」은
-    # 「자리」다(anchor + 인용수는 영향이 아니라 위치다). **「대안」 줄은 조건부로
-    # 내지 않는다** — 그 줄이 `cases.sh` 의 「제안 = 수용」 락의 발동 조건이고,
-    # 형제 `_rg_expired` 가 똑같은 실패를 이미 한 번 고쳤다.
+    # 「변경」 줄은 없다 — 헤더가 이미 「무엇이 문제인가」를 내므로 동어반복이 된다. 대신
+    # 「그대로 두면 / 고치면」 둘을 낸다. 「자리」는 영향이 아니라 위치다(anchor + 인용수).
+    # **「대안」 줄은 조건부로 내지 않는다** — 그 줄이 `cases.sh` 의 「제안 = 수용」 락의 발동 조건이다.
     f = st["findings"][fid]
     dv = f.get("decision_view") or {}
     d = st["decides"].get(fid) or {}
@@ -2379,13 +2363,9 @@ def _rg_adopted(st, g, fid):
 
 
 def _rg_expired(st, g, fid):
-    # [Task 4 fix round 1 — 리뷰 I4 정정] 예전엔 여기 "(채택 / 기각%s)" 를 직접
-    # 하드코딩했다 — `_rg_decide` 를 고치면서 남긴 **두 번째, 안 이어진 열거**였다.
-    # `decide_choices` 가 expired 에 항상 내는 값과 우연히 일치했을 뿐 그 함수를
-    # 쓰지 않았으므로, 둘이 갈려도(예: `decide_choices` 가 언젠가 expired 에 대안
-    # 선택지를 더 낸다면) 이 줄은 조용히 낡은 채로 남았을 것이다 — 이 태스크가
-    # 닫으려던 「제안 ≠ 수용」이 형제 렌더러에 그대로 있었다. `decide_choices` 로
-    # 통일한다(M3 부산물 — `_rg_decide` 와 라벨 어휘도 이제 같다).
+    # 선택지는 `decide_choices` 로 낸다(`_rg_decide` 와 같은 라벨 어휘). 여기에 따로 적으면
+    # `decide_choices` 가 expired 에 다른 선택지를 내게 돼도 이 줄은 조용히 낡아
+    # 「제안 ≠ 수용」이 된다.
     f = st["findings"][fid]
     d = st["decides"].get(fid) or {}
     alt = " / ".join(choice_label(c, d.get("kind")) for c in decide_choices(st, fid))
@@ -2404,16 +2384,12 @@ def _rg_superseded(st, g, fid):
 
 
 def _rg_held_decide(st, g, fid):
-    # [Fix round 1 — I3/Ruling 28] 원래 문구("승인 게이트에서 답하거나 기각한다")는
-    # 실측으로 둘 다 거짓이었다 — `ask --answered` 는 이 항목을 안 닫고(hold 가 심은
-    # ask 는 blocks 가 비어 있어 `cmd_ask` 의 unhold 루프가 아무 fix 도 안 건드리고,
+    # 사실만 적는다: 존재는 렌더되고 승인은 막지 않는다. 「승인 게이트에서 답하거나 기각한다」는
+    # 안내는 둘 다 거짓이다 — `ask --answered` 는 이 항목을 안 닫고(hold 가 심은
+    # ask 는 blocks 가 비어 있어 `cmd_ask` 의 held 를 푸는 루프가 아무 fix 도 안 건드리고,
     # decides 레코드는 여전히 state=="held" 로 남는다) `decide --choice reject` 는
-    # `decide_not_open`(§`cmd_decide`, held 는 재결정 대상이 아니다)으로 거부된다.
-    # §8.1 은 「보류」를 decide 를 ask 로 내리는 **사용자 자신의 선택**으로 규정하고
-    # §8.2 는 그것을 승인 게이트의 「남은 ask 목록」에서 보여준다고만 한다 — 되돌리는
-    # 절차는 설계에 없다. 그래서 사실만 적는다: 존재는 렌더되고 승인은 막지 않는다.
-    # 새 전이를 만들지 않는다(룰링 28 — `decide --choice reject` 를 held 에 허용하는
-    # 것은 spec 근거 없는 행동 변경이다).
+    # `decide_not_open`(held 는 재결정 대상이 아니다)으로 거부된다.
+    # 「보류」는 decide 를 ask 로 내리는 **사용자 자신의 선택**이고, 되돌리는 절차는 없다.
     return ["- %s — 사용자가 미뤘다. 승인을 막지 않는다 (%s)" % (_one(st["findings"][fid].get("summary")), fid)]
 
 
@@ -2422,18 +2398,13 @@ def _rg_unapplied_fix(st, g, fid):
 
 
 def _rg_escalated_fix(st, g, fid):
-    # [Fix round 1 — I2/M7/Ruling 27·30] `st["escalated"]` 는 소비되면 빈다(Task 2,
-    # round>=n 수명) — 그 리스트를 스캔해 사유를 얻던 원래 코드는 소비 뒤 하드코딩
-    # 기본값("check-intent 거부")으로 조용히 대체되어, `anchor_protected` 같은 진짜
-    # 사유가 둘째 라운드부터 거짓 일반화됐다(M7 실측). 사유는 escalate 시점에
-    # `cmd_fix`/`docreview_anchor.escalate()` 가 fix 레코드 자신에 `escalate_reason`
-    # 으로 함께 남긴다(아래 두 자리) — 원장이 아니라 레코드에 있으므로 예약 소비와
-    # 무관하게 남는다. 값이 없으면(도달 불가하지만) 있는 척 지어내지 않고 「사유
-    # 불명」이라 말한다(룰링 30 — 그럴듯한 기본값을 지어내는 것은 모른다고 인정하는
-    # 것보다 나쁘다). `escalated` 는 그대로 차단·가시 유지(룰링 27 — §6.4 한계 (c) 는
-    # 비차단·비가시 둘 다를 결함으로 지목했다, 비차단으로 만드는 것은 수선이 아니다) —
-    # 다만 `cmd_fix --event drop` 이 상태 가드 없이 이미 이 상태에서 동작하므로(AC23
-    # 이 연 탈출구, 새 전이 아님) 렌더가 그 사실을 `_rg_unapplied_fix` 처럼 알려준다.
+    # 사유는 `st["escalated"]` 가 아니라 fix 레코드의 `escalate_reason` 에서 읽는다 — 그 리스트는
+    # 소비되면 비므로, 거기서 찾으면 `anchor_protected` 같은 진짜 사유가 둘째 라운드부터 사라진다.
+    # 레코드의 사유는 escalate 시점에 `cmd_fix` 와 `docreview_anchor.py` 의 `escalate()` 가 남긴다.
+    # 값이 없으면(도달 불가하지만) 있는 척 지어내지 않고 「사유
+    # 불명」이라 말한다 — 그럴듯한 기본값을 지어내는 것은 모른다고 인정하는
+    # 것보다 나쁘다. `escalated` 는 승인을 막고 게이트에 보인다. `cmd_fix --event drop` 은
+    # 상태 가드 없이 이 상태에서도 동작하므로 렌더가 그 탈출구를 `_rg_unapplied_fix` 처럼 알려준다.
     fx = st["fixes"].get(fid) or {}
     why = fx.get("escalate_reason") or "사유 불명"
     return ["- %s — 막힌 이유: %s. 버리면(drop) 이 차단이 풀린다 (%s)" % (_one(st["findings"][fid].get("summary")), _one(why), fid)]
@@ -2460,7 +2431,7 @@ GATE_RENDERERS = {"decide": _rg_decide, "adopted": _rg_adopted, "expired": _rg_e
 
 
 def _has_advisory_axis(st) -> bool:
-    """원장 프로필의 advisory 축이 비어 있지 않은가 — seed 처럼 must_catch 가 층 1 ∪ 층 2 전체인 프로필은 참고 항목이
+    """원장 프로필의 advisory 축이 비어 있지 않은가 — 참고 축이 빈 프로필(must_catch 가 층 1 ∪ 층 2 전체)은 참고 항목이
     생길 수 없어 게이트 렌더에 참고 줄을 내지 않는다. 형제 모듈 · 프로필을 못 읽으면 참(줄을 낸다)."""
     if _adv is None:
         return True
@@ -2471,7 +2442,7 @@ def _has_advisory_axis(st) -> bool:
 
 
 def render_gate(st, g) -> str:
-    """사람이 읽는 게이트 글(쉬운 말 출력 설계 §3). 기계가 읽는 것은 `gate` JSON 이고 이 글이 아니다.
+    """사람이 읽는 게이트 글. 기계가 읽는 것은 `gate` JSON 이고 이 글이 아니다.
 
     행 묶음은 GATE_ROWS 순서다 — 열린 결정 → 반영 확인 대기 → 막힌 결정 → 고칠 곳 → 질문. 순서를 바꾸려면
     GATE_ROWS 를 옮긴다(이 함수는 순서를 따로 정하지 않는다)."""
@@ -2500,8 +2471,8 @@ def render_gate(st, g) -> str:
         out.append("%s %d개" % (STATE_GLOSS.get(row.name, row.name), len(g[row.name])))
         if row.name not in STATE_GLOSS:
             out.append("  ↳ 상태 이름에 사람말이 없다: %s — 원래 이름 그대로 낸다" % row.name)
-        # 묶음은 «표시»다 — 질문 수도 항목별 선택권도 안 바꾼다(D24). 같은 자리를 건드리는 항목이 한 묶음 안에서
-        # 연달아 오면 그 사실만 한 줄로 보인다. 묶음마다 새로 센다 — 표지가 묶음 제목 너머를 가리키지 않는다(계획 Q11).
+        # 묶음은 «표시»다 — 질문 수도 항목별 선택권도 안 바꾼다. 같은 자리를 건드리는 항목이 한 묶음 안에서
+        # 연달아 오면 그 사실만 한 줄로 보인다. 묶음마다 새로 센다 — 표지가 묶음 제목 너머를 가리키지 않는다.
         prev_anchor = None
         for fid in g[row.name]:
             anchor = (st["findings"].get(fid) or {}).get("anchor")
@@ -2539,7 +2510,7 @@ def render_gate(st, g) -> str:
         out.append("지금까지 집계: " + " · ".join(totals))
     if g.get("advice") is not None and _has_advisory_axis(st):   # 게이트 질문이 아니다 — 목록은 끝에서 한 번(`advice --render`)
         adv_g = g["advice"]
-        # 참고 축을 셌다는 공시는 남긴다 — 0 이면 0 을 늘어놓지 않고 쉬운 한 문장으로(설계 §3 원칙 3 · AC3②).
+        # 참고 축을 셌다는 공시는 남긴다 — 0 이면 0 을 늘어놓지 않고 쉬운 한 문장으로.
         if adv_g["total"] == 0:
             line = "참고 항목은 없다 — 이번 라운드에 세어 봤다."
             if adv_g["mc_preexisting_new"] > 0:
@@ -2627,7 +2598,7 @@ def _read_old_gate_file(path):
 
 
 def cmd_gate_file(a) -> int:
-    """전문 파일 — `<state-dir>/gate-r<라운드>.md` 를 쓴다(설계 §3-2). **쓰기 명령**이지만 원장은 바꾸지 않는다.
+    """전문 파일 — `<state-dir>/gate-r<라운드>.md` 를 쓴다. **쓰기 명령**이지만 원장은 바꾸지 않는다.
     「지금 게이트 글」 구역은 부를 때마다 `gate --render` 글로 새로 쓰고, 「이 라운드의 지적 원문」 구역은 옛 파일의
     글을 그대로 잇는다(없으면 새로 짓는다). 펜스가 덧붙인 「다른 채널의 경고」 구역은 다시 쓰면 사라진다.
     마지막 경로 성분이 링크면 쓰지 않는다 — writer 는 링크를 따라가지 않지만 그 이름을 새 파일로 바꾸기 때문이다."""
@@ -2785,7 +2756,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="docreview_state.py", allow_abbrev=False)
     sp = p.add_subparsers(dest="cmd", required=True)
 
-    def P(name):   # 하위 명령마다 줄인 플래그를 거부한다 — 줄인 플래그가 쓰기 플래그로 읽히지 않게(R2 인계)
+    def P(name):   # 하위 명령마다 줄인 플래그를 거부한다 — 줄인 플래그가 쓰기 플래그로 읽히지 않게
         return sp.add_parser(name, allow_abbrev=False)
     x = P("state-dir-for"); x.add_argument("--root", required=True)
     x.add_argument("--doc", required=True)
@@ -2810,7 +2781,7 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--choice", required=True, choices=("adopt", "reject", "hold"))
     x.add_argument("--quote", required=True); x.add_argument("--log-file", default=None); x.set_defaults(fn=cmd_decide)
     x = sd(P("fix")); x.add_argument("--id", required=True)
-    x.add_argument("--event", required=True, choices=("intent-pass", "drop", "hold", "unhold", "escalate"))
+    x.add_argument("--event", required=True, choices=("intent-pass", "drop", "hold", "escalate"))
     x.add_argument("--scope", default=None); x.add_argument("--reason", default=None)
     x.add_argument("--log-file", default=None); x.set_defaults(fn=cmd_fix)
     x = sd(P("ask")); x.add_argument("--id", required=True)

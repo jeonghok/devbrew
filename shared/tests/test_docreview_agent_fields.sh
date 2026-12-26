@@ -9,8 +9,9 @@
 #
 # 각 단언은 그 요구가 사는 자리 안에서만 잰다 — 예시 줄은 층 1 펜스 안, 산문은 그 절·문단
 # 안. 파일 전체에서 재면 다른 자리의 언급이 락을 만족시킨다. 부분 문자열 핀이라 문장 뒤에
-# 붙인 부정은 못 잡는다. 사본 코퍼스는 열거가 아니라 `git ls-files` 도출이고, 개수 하한이
-# 양의 짝이다.
+# 붙인 부정은 못 잡는다. 앞의 두 묶음(AC19 · AC19″)은 사본 코퍼스를 `git ls-files` 로 도출하고,
+# 개수 하한이 양의 짝이다. 뒤의 두 묶음(근거 인용 · AC39/AC41)은 경로를 손으로 적었다 — 사본이
+# 늘면 그 목록에도 더해야 한다.
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
   git ls-files -- 'shared/docreview/agents/doc-critic*.md' 'shared/docreview/agents/doc-recritic.md' \

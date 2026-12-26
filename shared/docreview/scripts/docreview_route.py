@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """docreview_route.py — critic · codex · recritic 세 원장을 합쳐 finding 별 최종 처분을 확정한다.
 
-결정론은 설계 §6.3 표뿐이다. 회계는 형제 `adjudication.py` 의 Ledger 에 위임한다.
+처분을 합치는 규칙은 이 파일에 고정돼 있다. 회계는 형제 `adjudication.py` 의 Ledger 에 위임한다.
 서브커맨드: prepare-recritic(익명화 + degrade 판정) · finalize(재비판 반영 · 프로필 강제 · 보호/불변 ·
 id/계보 · 사후 auto decide · 원장 기록).
 
@@ -230,9 +230,9 @@ def normalize(item, layer_default, prefix, idx, ledger):
         # 이미 내린 결정과 반대인 본문 — 가리킨 결정 id(`D<r>.<n>`). 형식은 아래에서, 실재 · 묶임은 `_classify_items` 가 본다.
         "contradicts": contradicts, "_contradicts_malformed": malformed,
         "evidence": (str(item["evidence"]) if item.get("evidence") else None),
-        # 갈래 2 의 칸 둘. 여기 없으면 리뷰어가 무엇을 적든 «조용히» 버려진다 —
+        # 대체안 칸 둘. 여기 없으면 리뷰어가 무엇을 적든 «조용히» 버려진다 —
         # 이 dict 는 입력을 갱신하는 것이 아니라 처음부터 새로 짓는다. 두 칸의 개행·공백
-        # 강제는 여기가 아니라 `_classify_items`(I4) — 모든 출처(critic/codex 와 recritic added)가
+        # 강제는 여기가 아니라 `_classify_items` — 모든 출처(critic/codex 와 recritic added)가
         # 합류하고 same_as 흡수가 끝난 뒤 한 번만 도는 자리라서다.
         "replacement": (str(item["replacement"]) if item.get("replacement") else None),
         "if_unfixed": (str(item["if_unfixed"]) if item.get("if_unfixed") else None),
@@ -246,10 +246,10 @@ def _bucket(it) -> str:
 def _permit_covers(st, n, anchor) -> bool:
     """이 라운드에 그 앵커를 겨눈 permit 이 있었는가.
 
-    실행 노트(R1) — `consumed` 로 걸러지지 않는다. `finalize` 는 분류 전에 이번 라운드
+    `consumed` 로 걸러지지 않는다. `finalize` 는 분류 전에 이번 라운드
     관측(`docreview_state.observe_ledger`)을 마치므로, 분류가 도는 시점엔 이번
-    라운드에 실제로 적용된 permit 은 이미 `consumed: True` 다(T21). `not consumed` 로
-    거르면 그 라운드에 열린 «유효한 편집 창» 안에서 나온 새 finding(T11)이 매번
+    라운드에 실제로 적용된 permit 은 이미 `consumed: True` 다. `not consumed` 로
+    거르면 그 라운드에 열린 «유효한 편집 창» 안에서 나온 새 finding 이 매번
     엄격 존재검사를 실패해 보호 승격에 삼켜진다 — permit 이 있었다는 사실 자체가
     승격을 막아야 할 이유이고, 그 permit 이 이미 관측을 마쳤다는 사실은 무관하다.
     """
@@ -452,7 +452,7 @@ def cmd_prepare(a) -> int:
         else:
             deduped.append((src, it))
     items = deduped
-    # 익명화 — 출처 순서를 복원할 수 없게 정렬한다(P9)
+    # 익명화 — 출처 순서를 복원할 수 없게 정렬한다
     items.sort(key=lambda t: (t[1]["layer"], t[1]["anchor"], t[1]["category"],
                               hashlib.sha1(t[1]["summary"].encode("utf-8")).hexdigest()))
     ref2f = {(src, it["ref"]): "f%d" % k for k, (src, it) in enumerate(items, 1)}
@@ -468,7 +468,7 @@ def cmd_prepare(a) -> int:
                 mapped.append(ref2f[(src, r)])
             else:
                 # 없는 항목을 막는다는 참조 — 리뷰어(@d)·블록(@b) 꼬리표를 떼고 싣는다. 풀리지 않는 참조는
-                # finalize 의 `_remap_blocks` 가 어차피 버린다(계수 없음 — 예전과 같다).
+                # finalize 의 `_remap_blocks` 가 어차피 버린다(세지 않는다).
                 mapped.append(r.split("@")[0])
         deduped_refs = []
         for m in mapped:
@@ -496,18 +496,18 @@ def cmd_prepare(a) -> int:
 
 # ── finalize ─────────────────────────────────────────────────────────────
 def _decision_view(it, doc, st):
-    # [Task 4 fix round 1 — 리뷰 I1 정정] 이 함수는 `_remap_blocks` 를 거쳐
+    # 이 함수는 `_remap_blocks` 를 거쳐
     # `cmd_finalize` 가 `record_findings` 를 부르기 «전에» 불린다 — 이 라운드의
     # 어떤 id 도 아직 `st["decides"]` 에 없다(그래서 `decide_choices(st, it["id"])`
     # 처럼 원장을 조회하는 래퍼는 여기서 못 쓴다, 전부 빈 리스트가 된다). 그러나
-    # **원장을 몰라도 되는 두 사실**을 이미 다른 데서 안다: ① 이 id 는 몇 줄 뒤
-    # `record_findings` 가 무조건 "open" 으로 적는다(§`record_findings`) — 상태를
+    # **원장을 몰라도 되는 두 사실**을 이미 다른 데서 안다: ① 이 id 는 곧
+    # `record_findings` 가 무조건 "open" 으로 적는다 — 상태를
     # «지어내는» 게 아니라 곧 쓰일 값을 앞당겨 아는 것이다. ② 승계 여부
-    # (`_is_reraise_successor`)는 전방 포인터가 **바로 앞 줄**
-    # (`_resolve_ids_and_lineage`, 이 함수 호출 직전)에서 이미 원본 레코드에
+    # (`_is_reraise_successor`)는 전방 포인터가 이 함수 호출 전에
+    # (`_resolve_ids_and_lineage`) 이미 원본 레코드에
     # 찍히므로 지금 계산 가능하다 — 대상은 이 id 자신이 아니라 그 id 를 가리키는
     # «다른» 레코드라서 이 id 가 원장에 없어도 무관하다. 그래서 원장 래퍼가 아니라
-    # 순수 함수 `_decide_choices_for` 위의 `offered_choices_for` 를 쓴다 — 선택지 로직은 여전히
+    # 순수 함수 `_decide_choices_for` 위의 `offered_choices_for` 를 쓴다 — 선택지 로직은
     # `docreview_state.py` 한 곳뿐이고(`decide_choices`·`_rg_decide`·`_rg_expired`
     # 와 같은 원본 · 같은 채택 거름), 이 자리가 `decide_choices` 를 재구현하지 않는다.
     choices = offered_choices_for(st, it)
@@ -517,15 +517,15 @@ def _decision_view(it, doc, st):
     basis = it.get("evidence")
     if not basis:
         basis = "finding 없이 바뀜" if it["category"] == "frozen_change" else "(근거 없음)"
-    # [갈래 2] `change` 를 «내지 않는다» — 그 값은 it["summary"] 였고 헤더가 이미 그
+    # `change` 칸은 «내지 않는다» — 그 값은 it["summary"] 이고 헤더가 이미 그
     # 문자열을 낸다(동어반복). 대신 두 칸을 낸다. **부재를 summary 로 메우지 않는다**:
     # 메우면 「리뷰어가 안 적었다」는 사실이 필드가 비어 있지 않다는 이유로 관측되지
     # 않는다. 그리고 두 부재 리터럴은 서로 다르다 — 침묵(`(대체안 미작성)`)과 판정
     # (`대체안 없음 — 그냥 뺀다`, 리뷰어가 그 문자열을 실제로 냈을 때만)은 다른
     # 사실이다. 같은 글자를 내면 아무도 제안하지 않은 삭제가 제안으로 전달된다.
-    # 「영향」 → 「자리」: anchor + 인용수는 영향이 아니라 위치다. 종류는 원래 이름
-    # 그대로 `인용` **앞**에 넣는다 — `cases.sh` 가 `인용 1 섹션` 을 부분 문자열로 잰다
-    # (T35), 종류를 뒤로 옮기면 그 단언이 깨진다.
+    # `impact` 는 영향이 아니라 위치다(anchor + 인용수) — 게이트는 「자리」로 낸다. 종류는 원래 이름
+    # 그대로 `인용` **앞**에 넣는다 — `cases.sh` 가 `인용 1 섹션` 을 부분 문자열로 재므로
+    # (`case_T35_frozen_change_auto_decide`) 그 사이에 끼우면 단언이 깨진다.
     return {"if_unfixed": it.get("if_unfixed") or "(리뷰어가 안 적음)",
             "replacement": it.get("replacement") or "(대체안 미작성)",
             "basis": basis,
@@ -602,8 +602,7 @@ def _apply_recritic(items, verdicts, added, L):
         else:
             if vd != "confirm":
                 # 어휘 밖 값을 조용히 confirm 으로 흘리지 않는다 — 형제 normalize() 가
-                # 처분(disp not in RANK)에 대해 하는 것과 같은 계약(CLAUDE.md
-                # 「판정기가 항목을 버리면 센다」).
+                # 처분(disp not in RANK)에 대해 하는 것과 같다. 판정기가 값을 바꾸면 센다.
                 L.coerced("verdict", vd, "confirm")
             if it["disposition"] is None and to in RANK:
                 it["disposition"] = to
@@ -654,7 +653,7 @@ def _absorb_same_as(items, same_as, L):
             # 병합 지시 자체가 허상을 가리켰을 뿐 `x` 항목은 이미 정상 처분으로
             # 처리가 끝났다. "병합하라"를 "병합하지 않는다"(None)로 대체한
             # coerced 이고, 형제는 어휘 밖 verdict 를 confirm 으로 대체한 위쪽의
-            # `L.coerced("verdict", vd, "confirm")`(Task 7)다. 다음 소비자가 셀
+            # `L.coerced("verdict", vd, "confirm")` 다. 다음 소비자가 셀
             # 결론 — coerced 건수는 "이 라운드 재비판이 존재하지 않는 항목을
             # 겨눴다"는 뜻일 뿐 그 지목이 병합 없이 무시된 것으로 이미 처리가
             # 끝났다는 뜻이다(hold 처럼 사람의 추가 판단을 기다리는 게 아니다).
@@ -677,7 +676,7 @@ def _absorb_same_as(items, same_as, L):
         # 생존자는 처분 순위와 f «문자열»로 갈리고(critic/codex 는 출처와 무관한 정렬 순의 f<k>,
         # 재비판 added 는 a<i>) 산문 칸을 적은 쪽이 흡수될 수 있다. 생존자의 빈 칸만
         # 형제에게서 채운다 — 적힌 칸은 덮지 않는다. 오름차순이라 마지막에 쓴 값(처분이 가장
-        # 높은 형제의 것)이 남는다. 공백뿐인 값은 빈 칸으로 친다(뒤의 I4 접기가 대체안 칸 둘을
+        # 높은 형제의 것)이 남는다. 공백뿐인 값은 빈 칸으로 친다(`_classify_items` 의 한 줄 접기가 대체안 칸 둘을
         # None 으로 만드는 것과 같은 판정이다).
         for k in ("evidence", "replacement", "if_unfixed", "contradicts"):
             if not (items[keep].get(k) or "").strip():
@@ -761,13 +760,13 @@ def _classify_items(items, st, prof, sections, n, L, lineage):
             v = it.get(k)
             collapsed = re.sub(r"\s+", " ", v).strip() if v else v
             if v and collapsed != v:
-                # I4 — 두 칸은 렌더에서 한 줄 슬롯이다(docreview_state.py `_decision_fact_lines` 의
-                # 「고치면: %s」·「그대로 두면: %s」). 리뷰어가 프로필 펜스(`### 판정 한 줄`)를
-                # 옛 두 줄 모양대로 베끼거나 YAML 블록 스칼라로 적으면 개행이 끼고, 그 조각이
+                # 두 칸은 렌더에서 한 줄 슬롯이다(docreview_state.py `_decision_fact_lines` 의
+                # 「고치면: %s」·「그대로 두면: %s」). 리뷰어가 값을
+                # 두 줄로 적거나 YAML 블록 스칼라로 적으면 개행이 끼고, 그 조각이
                 # 다음 줄 첫 칸에 떨어져 최상위 게이트 줄과 구별이 안 된다. 공백뿐인 값은 None
                 # 으로 — 참으로 읽히면 부재 리터럴 대신 값이 빈 줄이 선다. 항목이 아니라 값을 바꾸는
-                # 것이므로 hold 가 아니라 coerced 다(CLAUDE.md 「강제는 계수하되 소실이
-                # 아니다」) — 게이트 판정 자체를 바꾸지는 않으므로 gate=False(기본값).
+                # 것이므로 hold 가 아니라 coerced 다(강제는 세되 버린 것이
+                # 아니다) — 게이트 판정 자체를 바꾸지는 않으므로 gate=False(기본값).
                 # 여기서 하는 이유는 모든 출처가 합류하고 same_as 흡수가 끝난 뒤라서다 — 생존자가
                 # 물려받은 값을 한 번만 접는다.
                 L.coerced(k, v, collapsed)
@@ -830,9 +829,8 @@ def _auto_decides(a, diff, st, prof, sections, n, L, lineage):
     낸 값은 (새 항목들, 미소비 재상승 예약 수, 미소비 escalated 예약 수).
 
     이 함수에 `items` 가 없다는 것이 설계다 — 재상승 후속이 same_as 흡수 · 재비판
-    reject · 처분 강제를 지나지 않는다는 불변식이 여기서는 스코프로 보장된다(분해
-    전에는 「이 줄이 그 셋보다 아래에 있다」는 위치로만 보장됐다). `L` 은 escalated
-    dedup 흡수 하나만 쓴다(F-2 재리뷰 Ruling 21) — `items` 파이프라인을 통째로 넘기지
+    reject · 처분 강제를 지나지 않는다는 불변식이 여기서는 스코프로 보장된다. `L` 은 escalated
+    dedup 흡수 하나만 쓴다 — `items` 파이프라인을 통째로 넘기지
     않으므로 위 불변식은 그대로다.
     """
     extra = []
@@ -847,14 +845,12 @@ def _auto_decides(a, diff, st, prof, sections, n, L, lineage):
                           "prev_hash": c.get("old_hash"), "immutable": cls["immutable"], "_source": "diff"})
     prev = st["findings"]
     keep_esc = []
-    esc_seen = {}   # finding_id → 이긴 예약의 라운드(먼저 온 것 — Ruling 22, 최신이 아니다)
+    esc_seen = {}   # finding_id → 이긴 예약의 라운드(먼저 온 것 — 최신이 아니다)
     esc_unconsumed = 0
-    # Task 2 — 형제 재상승(AC21)과 대칭으로 맞춘다. 이전엔 `!= n - 1`(정확히 직전
-    # 라운드의 예약만 소비)이라 `finalize` 가 이 루프 전에 조기 반환한 라운드가 하나라도
-    # 끼면 그 예약의 라운드 번호가 영원히 어긋나 소비도 계수도 안 됐다(escalated 예약
-    # 자체는 사라지지 않았지만 — keep_esc 가 보존한다 — 다음 라운드에도 다시 `!= n-1`
-    # 검사에 걸려 영원히 kept 로만 남았다). `>= n` 은 「이번 라운드 이후에 생긴 예약만
-    # 보류」로 바꿔 그 앞의 예약을 전부 소비 대상으로 삼는다.
+    # 형제 재상승과 대칭이다. `>= n` 은 「이번 라운드 이후에 생긴 예약만 보류」라서 그 앞의
+    # 예약을 전부 소비 대상으로 삼는다. `!= n - 1`(정확히 직전 라운드의 예약만 소비)로 두면
+    # `finalize` 가 이 루프 전에 조기 반환한 라운드가 하나라도 낄 때 그 예약의 라운드 번호가
+    # 영원히 어긋나, keep_esc 로 이월되기만 하고 소비도 계수도 안 된다.
     for e in st.get("escalated") or []:
         if int(e["round"]) >= n:
             keep_esc.append(e)   # 이번 라운드 이후에 생긴 예약 — 아직 자기 차례가 아니다
@@ -864,26 +860,25 @@ def _auto_decides(a, diff, st, prof, sections, n, L, lineage):
         if not f0:
             esc_unconsumed += 1   # 대상 finding 부재 — 버리지 않고 센다(공시는 게이트가, 재상승과 같은 규칙)
             continue
-        # F-3 재리뷰(Ruling 20) — 형제 재상승(이 함수의 reraise 순회, `if not d0 or d0.get("state") != "expired"`)
+        # 형제 재상승(이 함수의 reraise 순회, `if not d0 or d0.get("state") != "expired"`)
         # 과 같은 모양. `f0` 존재만으로는 이 fix 가 «지금도» escalated 상태인지 모른다 —
         # 예약이 만들어진 뒤 사용자가 drop 하거나(cmd_fix event=drop, 상태 검사 없이
         # 무조건 대입) 보류했을 수 있다(cmd_fix event=hold — 둘 다 `st["fixes"][fid]["state"]`
-        # 를 escalated 밖으로 옮긴다). 누적(`>= n`)이 이 창을 1 라운드에서 무한대로
-        # 넓혔으므로, 지금 상태가 여전히 "escalated" 인 예약만 후속을 낸다 — 아니면
+        # 를 escalated 밖으로 옮긴다). 예약은 누적되므로(`>= n`) 이 창은 한 라운드로
+        # 끝나지 않는다. 그래서 지금 상태가 여전히 "escalated" 인 예약만 후속을 낸다 — 아니면
         # 사용자가 이미 다른 처분을 내린 것이고 그 처분이 의무를 진다(형제와 같은 이유,
         # 버려지는 새 항목이 없다).
         fx0 = st["fixes"].get(fid)
         if not fx0 or fx0.get("state") != "escalated":
             continue
         if fid in esc_seen:
-            # 한 계보에 라운드당 후속 하나(재상승 dedup, cmd_observe_diff 와 같은 규칙).
-            # 흡수이지 소실이 아니다 — `esc_seen` 에 먼저 들어간 예약이 바로 아래서
-            # 이미 후속을 만들었다. F-2 재리뷰(Ruling 21) — CLAUDE.md 「흡수(dedup)…
-            # 계수하되 그 자체로 degrade 는 아니다」를 그대로 따라 `L.absorbed` 로
+            # 한 계보에 라운드당 후속 하나(재상승 dedup, `observe_ledger` 와 같은 규칙).
+            # 흡수이지 소실이 아니다 — `esc_seen` 에 먼저 들어간 예약이
+            # 이미 후속을 만들었다. 흡수는 세되 그 자체로 결함이 아니므로 `L.absorbed` 로
             # 센다(면제가 아니다). 승자는 항상 먼저 온 예약이다 — `st["escalated"]` 는
             # append-only 라 리스트 순서가 곧 escalate 된 순서이므로, 라운드가 다른
-            # 사유 둘이 충돌해도 **먼저** 온 사유가 남는다(최신이 아니다) — 행동
-            # 변경 없음, `case_escalated_dedup` 이 이 사실을 단언으로 못 박는다.
+            # 사유 둘이 충돌해도 **먼저** 온 사유가 남는다(최신이 아니다).
+            # `case_escalated_dedup` 이 이 사실을 단언으로 못 박는다.
             L.absorbed("escalated:%s#r%d" % (fid, int(e["round"])),
                       into="escalated:%s#r%d" % (fid, esc_seen[fid]))
             continue
@@ -892,10 +887,10 @@ def _auto_decides(a, diff, st, prof, sections, n, L, lineage):
                       "disposition": "decide", "summary": "check-intent 거부 후 상향: " + (f0.get("summary") or ""),
                       "edit_scope": f0.get("edit_scope") or f0["anchor"], "blocks": [],
                       "supersedes": fid, "evidence": e.get("reason"), "origin": "auto",
-                      # [fix I1] 원본(f0)이 갈래 2 두 칸을 갖고 있으면 후속도 물려받는다 — 안 그러면
+                      # 원본(f0)이 대체안 칸 둘을 갖고 있으면 후속도 물려받는다 — 안 그러면
                       # 렌더가 「(대체안 미작성)」(침묵 리터럴)을 내는데, 실제로는 리뷰어가 적은 값이
-                      # `st["findings"]`(f0) 에 한 줄 옆에 있다. 「값이 있는데 못 읽었다」를 「리뷰어가
-                      # 안 적었다」로 보고하는 것은 이 기능 전체가 없애려던 그 혼동이다.
+                      # `st["findings"]`(f0) 에 있다. 「값이 있는데 못 읽었다」를 「리뷰어가
+                      # 안 적었다」로 보고하게 된다.
                       "replacement": f0.get("replacement"), "if_unfixed": f0.get("if_unfixed"),
                       "kind": "pre", "immutable": bool(f0.get("immutable")), "_source": "escalated"})
     st["escalated"] = keep_esc
@@ -908,9 +903,9 @@ def _auto_decides(a, diff, st, prof, sections, n, L, lineage):
         d0 = st["decides"].get(r["finding_id"])
         # `not d0` 와 `state != "expired"` 는 다른 사실이다 — 후자(재결정됨)만 게이트가
         # 공시할 값이 있다. `not d0` 는 `f0`(위에서 확인)는 있는데 그 decides 레코드가
-        # 없는 경우인데, `st["decides"]` 항목은 지워지는 코드 경로가 없으므로(설계는
-        # 여섯 상태로 닫혀 있고 전이만 한다 — open + 대입되는 다섯(adopted·rejected·
-        # held·applied·expired), 설계 §6.4) `f0` 가 있으면 `d0` 도 항상 있다 — 지금은
+        # 없는 경우인데, `st["decides"]` 항목은 지워지는 코드 경로가 없으므로(상태
+        # 여섯 — open · adopted · rejected · held · applied · expired — 사이를 전이만
+        # 한다) `f0` 가 있으면 `d0` 도 항상 있다 — 지금은
         # 도달 불가라 계수하지 않는다. 도달 가능해지면(예: 항목 삭제 경로가 생기면)
         # `reraise_unconsumed` 와는 다른 카운터로 새로 공시해야 한다 — 「대상 자체가
         # 없다」와 「대상은 있는데 이미 재결정됐다」를 같은 숫자로 뭉개면 안 된다.
@@ -918,20 +913,18 @@ def _auto_decides(a, diff, st, prof, sections, n, L, lineage):
             continue          # 사용자가 이미 재결정했다 — 의무는 그 결정이 진다
         # 후속은 원본의 «성격»을 물려받는다. `pre`(아직 안 한 편집)와 `post`(이미
         # 일어난 변경의 원복 의무)는 permit 의 종류가 다르고, `post` 만 해시 대조를
-        # 한다 — 하드코딩하면 원복 의무가 「앵커가 닿기만 하면 통과」로 강등된다
-        # (설계 §6.4 알려진 한계 (b)).
-        # [fix round 1 — 리뷰 M3] `d0.get("kind")` 에 `or "pre"` fallback 을 안
+        # 한다 — 하드코딩하면 원복 의무가 「앵커가 닿기만 하면 통과」로 강등된다.
+        # `d0.get("kind")` 에 `or "pre"` fallback 을 안
         # 붙인다 — d0 는 위 가드(`if not d0 …`)를 지났으므로 이미 존재하고,
         # `st["decides"]` 레코드를 만드는 유일한 자리(`record_findings`,
         # docreview_state.py)가 `"kind": it.get("kind") or "pre"` 로 «기록 시점에»
         # 이미 강제해 `d0.get("kind")` 는 항상 truthy 다 — 도달 불가능한 자리에
-        # 조용한 기본값을 또 놓으면 CLAUDE.md 「강제는 계수하되 소실이 아니다」를
-        # 어기는 uncounted coercion 이 된다.
+        # 조용한 기본값을 또 놓으면 세지 않는 강제가 된다. 강제는 세되 버린 것이 아니다.
         extra.append({"f": None, "layer": f0["layer"], "category": f0["category"], "anchor": f0["anchor"],
                       "disposition": "decide", "summary": "채택 후 미적용(expired): " + (f0.get("summary") or ""),
                       "edit_scope": f0.get("edit_scope") or f0["anchor"], "blocks": [],
                       "supersedes": r["finding_id"], "evidence": r.get("reason"), "origin": "auto",
-                      # [fix I1] 위 escalated 갈래와 같은 이유 — f0 의 갈래 2 두 칸을 후속이 물려받는다.
+                      # 위 escalated 갈래와 같은 이유 — f0 의 대체안 칸 둘을 후속이 물려받는다.
                       "replacement": f0.get("replacement"), "if_unfixed": f0.get("if_unfixed"),
                       "kind": d0.get("kind"), "prev_hash": d0.get("prev_hash"),
                       "immutable": bool(f0.get("immutable")), "_source": "reraise"})
@@ -965,7 +958,7 @@ def _resolve_ids_and_lineage(st, final, rejected_items, n):
         counters[b] = k
         it["bucket"] = b
         it["id"] = "%s#r%d.%d" % (b, n, k)
-    # 전방 포인터(설계 §6.4) — 후속의 최종 id 가 확정된 뒤에만 쓸 수 있다. 쓰는 곳은
+    # 전방 포인터 — 후속의 최종 id 가 확정된 뒤에만 쓸 수 있다. 쓰는 곳은
     # 여기 하나뿐이고, 대상이 지금 expired 인 경우로 이미 좁혀져 있다(위 가드).
     for it in everything:
         if it.get("_source") != "reraise":
@@ -1009,14 +1002,14 @@ def _resolve_ids_and_lineage(st, final, rejected_items, n):
                                     "why": rj.get("why"), "by": rj.get("by")})
         it["lineage"] = lin
 
-    # 실행 노트(R1) — id/bucket 은 f 순(원본 `everything` 순서)으로 매기지만, 계보
+    # id/bucket 은 f 순(원본 `everything` 순서)으로 매기지만, 계보
     # 연결은 **명시 `supersedes` 를 먼저** 해소한 뒤에 자동 연결(같은 bucket 의 열린
     # 이전 finding 하나씩)을 돌린다. 익명화 정렬(anchor·category·hash) 이 f-번호를
     # 정하므로, 같은 라운드에 명시 지목 하나 + 무지목 하나가 같은 bucket 에 들어오면
     # f-번호 순서가 "무지목이 먼저" 가 될 수 있다 — 단일 패스로 처리하면 무지목 항목이
     # 큐가 아직 안 비었다고 보고 지목된 조상에 먼저 연결해 버리고(명시 지목 쪽은
     # `prev` 직접 조회라 그래도 같은 조상에 도달은 하지만), 결과적으로 둘 다 같은
-    # 계보에 몰린다(T14·T15 가 기대하는 "지목된 조상은 자동 연결에서 빠진다" 위반).
+    # 계보에 몰린다(`case_T14_T15_lineage` 가 기대하는 "지목된 조상은 자동 연결에서 빠진다" 위반).
     # 명시 지목을 먼저 큐에서 제거하면 무지목 항목은 그 다음 열린 항목(없으면 새
     # 계보)으로 정확히 갈린다.
     for it in everything:
@@ -1111,10 +1104,10 @@ def _build_report(L, st, n, final, rejected_items, degrade, stats, advice_stats=
         out["advice"] = advice_ids(final)
         out.update(advice_stats)
     # 키를 «이름으로» 편다 — `render_disposition.disposition_report()` 의 같은
-    # 결정과 같은 이유다(그 파일 :66-68): `report["counts"]` 를 `.items()` 로
+    # 결정과 같은 이유다: `report["counts"]` 를 `.items()` 로
     # 통째로 넘기면 카운트 이름이 이 파일에 문자열로 한 번도 안 나타나서,
     # 어휘가 늘어도 이 소비자는 조용하다 — `tools/adjudication/check_consumed.py`
-    # 가 막으려는 바로 그 침묵이다(L2, 리터럴 첨자·튜플 원소만 소비로 센다).
+    # 가 막으려는 바로 그 침묵이다(리터럴 첨자·튜플 원소만 소비로 센다).
     for k in ("accepted", "rejected", "held", "absorbed", "coerced",
               "sources_failed", "suppressed"):
         out["adjudication_" + k] = report["counts"][k]
