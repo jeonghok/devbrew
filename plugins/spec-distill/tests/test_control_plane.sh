@@ -33,11 +33,11 @@ show() { (cd "$W" && python3 "$S/control_plane.py" show "$@" </dev/null); }
 age()  { python3 -I -c 'import os,sys,time; t=time.time()-int(sys.argv[2]); os.utime(sys.argv[1],(t,t))' "$1" "$2"; }
 
 echo "=== 상태줄 도우미 — 실패를 숨기지 않는다 ==="
-stub_cp() { mkdir -p "$T/$1" && printf '%s\n' "$2" 'def main(argv):' '    print("상태줄 — 시간 초과")' '    return 0' > "$T/$1/control_plane.py"; }
+stub_cp() { mkdir -p "$T/$1" && printf '%s\n' "$2" 'def main(argv):' '    print("상태줄 — 시간 초과", globals().get("STATUSLINE_BUDGET"))' '    return 0' > "$T/$1/control_plane.py"; }
 long_fail() { STATUSLINE_LONG_FAILS="$T/$1.fails" python3 "$SLONG" "$T/$1/control_plane.py" </dev/null 2>/dev/null; echo "rc $?"; }
 stub_cp h-late 'STATUSLINE_BUDGET = 3.0'
-assert_eq "$(long_fail h-late)" "상태줄 — 시간 초과
-rc 97" "늘린 제한에서도 시간 초과면 출력은 그대로 내고 rc 97"
+assert_eq "$(long_fail h-late)" "상태줄 — 시간 초과 300.0
+rc 97" "제한을 300초로 늘려 부르고, 그래도 시간 초과면 출력은 그대로 내고 rc 97"
 assert_eq "$(wc -l < "$T/h-late.fails" | tr -d ' ')" "1" "그 실패가 기록 파일에 한 줄 남는다(양성 짝: 끝의 빈 기록 확인)"
 stub_cp h-renamed 'BUDGET = 3.0'
 assert_eq "$(long_fail h-renamed)" "rc 2" "제한 값의 이름이 바뀌면 3초로 돌지 않고 실패한다"
