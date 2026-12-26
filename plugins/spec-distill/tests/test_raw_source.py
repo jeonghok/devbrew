@@ -292,6 +292,8 @@ class InterviewMode(RepoCase):
             cp = run_in(self.repo, *args)
             self.assertEqual(cp.returncode, 2, args)
             self.assertNotIn("raw-source:", cp.stdout, args)
+        cp = run_in(self.repo, "--interview", "docs/x\ny.txt")   # 사유에 실린 경로의 줄바꿈도 한 줄로 편다
+        self.assertEqual((cp.returncode, len(cp.stderr.splitlines())), (2, 1), cp.stderr)
 
     def test_state_unreadable(self):
         p = Path(self.repo) / "docs"
