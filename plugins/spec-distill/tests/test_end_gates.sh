@@ -146,13 +146,13 @@ done
 n_mt=0
 for lit in 'superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.' \
            '하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 --leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다).' \
-           '기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 알린다.' \
+           '기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 알린다.' \
            '가벼운 등급은 사람이 명시한 일에만 쓴다.' \
            '등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.'; do
   n_mt=$((n_mt + 1))
   assert_contains "$BSS" "$lit" "모델 등급: brief 지시 파일의 문장 ${n_mt}"
   # 셋째는 에픽 넘김 줄이 brief 지시 파일과 글자가 다르다 — 옮겼을 때 알릴 것을 따로 적는다
-  el_lit="$lit"; [ "$n_mt" = 3 ] && el_lit='옮겼을 때만 어느 agent 를 어느 등급으로 왜 옮겼는지 알린다.'
+  el_lit="$lit"; [ "$n_mt" = 3 ] && el_lit='옮겼을 때만 어느 agent 를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.'
   assert_contains "$EL" "$el_lit" "모델 등급: 에픽 넘김 줄의 문장 ${n_mt}"
   assert_not_contains "$BL" "$lit" "모델 등급: brief 줄은 지시 파일을 가리킬 뿐 문장 ${n_mt} 을 글자로 싣지 않는다(양성 짝: 위 단언)"
 done
@@ -332,9 +332,9 @@ for lit in '줄은 그 블록에서 지우고 audit §2 를 그 블록에서 다
            '라운드가 끝나면 Step B 를 B-0 부터 다시 돈다(B-A 의 다시 짓기 · 게이트 포함).'; do
   assert_contains "$BSW" "$lit" "F4 AC14: B-S «${lit}»"
 done
-# 재리뷰 상한이 찬 길의 「추가 라운드 1회 열기」 질문은 B-A 가 표지를 푼 뒤라 질문 재료 펜스를 다시 돌리지 않는다
-BS_NOFENCE='이 질문은 B-A 가 표지를 푼 뒤라 질문 재료 펜스를 돌리지 않고, 앞서 받은 「상태」 · 「전문」 줄과 게이트 글(`gate --render`)로 짠다.'
-assert_contains "$BSW" "$BS_NOFENCE" "B-S: 재리뷰 상한이 찬 길의 추가 라운드 질문은 질문 재료 펜스를 다시 돌리지 않고 앞서 받은 두 줄과 게이트 글로 짠다"
+# 재리뷰 상한이 찬 길의 「추가 라운드 1회 열기」 질문은 B-A 가 표지를 푼 뒤라 결과 글 펜스를 다시 돌리지 않는다
+BS_NOFENCE='이 질문은 B-A 가 표지를 푼 뒤라 결과 글 펜스를 돌리지 않고, 앞서 받은 결과 글의 첫 줄과 전문 파일의 경로(쓰지 못했으면 그 사유), 게이트 글(`gate --render`)로 짠다.'
+assert_contains "$BSW" "$BS_NOFENCE" "B-S: 재리뷰 상한이 찬 길의 추가 라운드 질문은 결과 글 펜스를 다시 돌리지 않고 앞서 받은 첫 줄 · 경로와 게이트 글로 짠다"
 assert_eq "$(grep -oF -- "$BS_NOFENCE" "$FIN" | wc -l | tr -d ' ')" "1" "B-S: 그 문장은 끝맺음 절차 파일에 한 번만 있다"
 assert_contains "$SA" '사유가 「나눈 일은 건너뛸 수 없다」 면 건너뜀 줄만 지워 통과시키지 않는다 — B-S 대로 건너뛴 조사 · 리뷰를 돌린 뒤에 지운다.' "F4 AC14: Step A 의 게이트 걸음이 나눈 일 사유를 줄 지우기로 넘기지 않는다"  # Ruling: 옛 문장 그대로 — 「B-S 대로 건너뛴 조사 · 리뷰를 돌린 뒤에 지운다」 을 다른 테스트가 물지 않는다
 # F4 AC10 — superpowers 가 없을 때의 끝 질문: B-0 · B-3 · B-R · B-4 가 새 동작에 맞는다
