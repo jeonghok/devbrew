@@ -123,9 +123,10 @@ class SnapshotUnstable(OSError):
 def folder_mtime_ns(folder: Path, skip: str = "") -> int:
     """폴더 나이 = 폴더 자신과 그 아래 **모든 항목**(깊이 무관)의 최신 mtime.
 
-    세션 폴더의 하위 디렉토리에도 파일이 있다 — 지금 쓰는 codex 실행 기록(`<sid>/codex/`)과 옛 판이 남긴
-    상태(`<sid>/docreview/<문서별>/`)다. 직속 파일만 재면 하위에 방금 쓴 파일이 있는 폴더가 늙어 보여
-    수집된다. 재는 집합은 예전(직속 파일, 없으면 폴더 자신)의 상위집합이라 나이는 같거나 젊어진다 —
+    재는 폴더의 하위 디렉토리에도 파일이 있다 — codex 실행 기록은 quality-gates 에서는 세션 폴더의
+    `<sid>/codex/`, spec-distill 에서는 원장의 `.docreview/<키>/codex/` 에 있고, spec-distill 의 옛 세션 폴더에는
+    옛 판이 남긴 상태(`<sid>/docreview/<문서별>/`)가 있다. 직속 파일만 재면 하위에 방금 쓴 파일이 있는 폴더가
+    늙어 보여 수집된다. 재는 집합은 예전(직속 파일, 없으면 폴더 자신)의 상위집합이라 나이는 같거나 젊어진다 —
     GC 는 덜 지우는 쪽으로만 바뀐다. 예외 하나: 예전에는 직속 **링크**를 `stat()` 으로 따라가 링크 너머 파일의 mtime 을 썼다.
 
     **링크는 따라가지 않는다.** `os.walk(followlinks=False)` 로 걷고 항목마다 `os.lstat` 만 쓴다 — 폴더

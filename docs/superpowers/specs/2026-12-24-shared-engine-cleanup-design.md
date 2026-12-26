@@ -260,7 +260,7 @@ PR 1 의 브랜치는 `feature/stale-shared-engine`, PR 2 의 브랜치는 `feat
 |---|---|---|
 | 설계문서의 `## 미룸` 뒤에 붙은 참고 표를 미룸 표로 읽는 것(새-1) | 읽는 쪽을 고치는 편이 작고, 그 파일은 #507 과 E7 의 것이다 | E7 |
 | `seed_review_log.py` · `test_codex_gate_observation.sh` 의 낡은 글(31-RC77 의 반) | 그 파일이 앞단 에픽의 것이다 | E6 |
-| AC9 — tools/plain-language/token_boundary.py | 하지 않음 — 화면 글 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E7 이 폴더째 지운다(사용자 2026-12-24). 마무리 때 지워졌는지 본다 | E9 |
+| AC9 — tools/plain-language/token_boundary.py | 하지 않음 — #570 이 `tools/plain-language/` 를 폴더째 지웠다 | E9 |
 | AC11 — 남은 시험용 폴더 지우기 | PR 1 이 머지된 뒤 리더가 목록을 보이고 사용자가 승인해야 한다 | E5 |
 | 전체 실행기의 작은 빈틈 — `tests` 폴더가 심볼릭 링크면 그 안의 테스트가 빠짐 | 지금 레포에 그런 폴더가 없다. 생기면 그때 본다 | E5 |
 | `spec-review` · `reviewing-brief` 의 SKILL.md 에 남은 「싣는 것은 코드 경로뿐이고」(06-RC14 · 06-RC15 · 10-RC9 의 반) | 재비판 입력 `diff` 를 싣는 코드 경로가 없어 틀린 말인데, 두 파일이 앞단 에픽의 것이다 | E6 |

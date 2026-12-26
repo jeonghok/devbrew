@@ -8,7 +8,7 @@
 링크로 싣는 공용 스크립트(문서 리뷰 엔진 · 전체 테스트 잠금 등)가 바뀌었다(spec-distill 과 같은 변경). `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 그 스크립트를 직접 부르는 때에 해당한다.
 
 ### Changed
-- 공용 스크립트의 주석에서 낡거나 코드와 다른 말을 고쳤다. 동작은 그대로다.
+- 공용 스크립트의 주석과 작업 폴더 약속에서 낡거나 코드와 다른 말을 고쳤다. 동작은 그대로다.
 
 ### Removed
 - `docreview_state.py fix --event unhold` — 부르는 곳이 없던 이벤트다. 주면 사용법 오류로 끝난다.
