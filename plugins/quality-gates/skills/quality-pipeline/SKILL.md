@@ -1447,7 +1447,7 @@ cat > "$TOP/.claude/quality-gates/$SID/comment-head.md" <<'QG_COMMENT_HEAD_<8 he
 QG_COMMENT_HEAD_<8 hex>
 ```
 
-**2. 게시** — `OUTCOME` 에 `## Final verdict` 표의 결과 칸 값(Outcome)을, `<session-id>` 에 이 세션의 id 를 그대로 넣고 돌린다. sink 는 리포 루트에서 돈다(펜스가 `cd` 한다). 마지막 줄을 그대로 보인다.
+**2. 게시** — `<session-id>` 에 이 세션의 id 를 그대로 넣고 돌린다. sink 는 리포 루트에서 돈다(펜스가 `cd` 한다). 마지막 줄을 그대로 보인다.
 펜스가 `result.md` 의 `## 게시` 절에 같은 줄을 남긴다(K-2). sink 가 이미 단 댓글을 확인하지 못하고 게시했으면 펜스가
 sink 의 그 한 줄(`> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).`)을
 결과 줄 앞에 보인다 — 그대로 보인다.
@@ -1457,7 +1457,6 @@ sink 의 그 한 줄(`> [quality-gates] 이미 단 댓글을 확인하지 못했
 <!-- publish-fence:begin -->
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-OUTCOME="<Final verdict 표의 결과 칸 값 그대로>"
 SID="<session-id>"
 [[ "$SID" =~ ^[A-Za-z0-9_-]{8,}$ ]] || { echo "[quality-gates] 세션 id 가 패턴 밖이다 — 게시하지 않는다" >&2; exit 1; }
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] 리포 루트를 못 찾았다 — 게시하지 않는다" >&2; exit 1; }
@@ -1503,14 +1502,6 @@ if [ -f "$D/range-scope.txt" ]; then
   put_section
   exit 0
 fi
-case "$OUTCOME" in
-  finished) ;;
-  *)
-    line="게시 안 함 — OUTCOME 이 형식 밖이다"
-    put_section
-    exit 0
-    ;;
-esac
 vline="$(awk '/^## 판정$/{if(seen)exit; seen=1; f=1; next} f&&/^## /{exit} f' "$RESULT" | grep '^qg: ' | tail -n 1)"
 # 실행 블록(`## 판정` · 빈 줄 · `verdict: `)의 수 — 둘 이상이면 판정이 쌓였다(앞 실행 · 같은 실행의 두 번째 기록). e2e 기록 속 `## 판정` 줄만으로는 세지 않는다.
 runs="$(awk '{ if (b && /^verdict: /) n++; b = (h && /^$/); h = /^## 판정$/ } END { print n+0 }' "$RESULT" 2>/dev/null)"

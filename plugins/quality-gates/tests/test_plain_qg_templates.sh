@@ -28,9 +28,8 @@ assert_contains "$SF" '판정 값을 알리고, `not-certified` 면 그 사유�
 # ④ 완료 표 · 완료 보고
 assert_file_grep "$S" 'render-terminal\.py" table --title "Quality Gates — 끝"' "AC6: 완료 표 제목이 한국어다"
 assert_file_absent "$S" 'Quality Gates — Complete' "AC6: 옛 완료 표 제목이 없다"
-assert_file_grep "$S" "^printf '판정\\\\t%s\\\\n결과\\\\tfinished\\\\n'" "AC6 · R15: 완료 표 칸 이름이 한국어이고 결과 칸은 게시 펜스가 읽는 토큰(finished) 그대로다"
+assert_file_grep "$S" "^printf '판정\\\\t%s\\\\n결과\\\\tfinished\\\\n'" "AC6 · R15: 완료 표 칸 이름이 한국어이고 결과 칸은 finished 다"
 assert_file_absent "$S" "^printf 'Verdict" "AC6: 옛 영어 칸 이름이 없다"
-assert_file_grep "$S" '^  finished\) ;;$' "R15: 게시 펜스가 같은 결과 토큰 하나(finished)를 받는다(양성 짝)"
 # 완료 보고가 알릴 것 — 「The completion report tells the user」 로 여는 문장만 잘라 사실마다 짧게 잰다. 알리라는 말이 바뀌면 창이 비어 모두 실패한다.
 REP="$(grep -oE 'The completion report tells the user[^.]*\.' <<< "$SF" | head -1)"
 assert_contains "$REP" 'looked once and ended' "완료 보고가 한 번 보고 끝났다는 것을 알린다"
@@ -73,10 +72,8 @@ CAF="$(flat "$CA")"
 assert_contains "$CAF" '할 일이 여럿이거나 함께(병렬로) 할 수 있으면 그것도 밝힌다' "AC2: 비평 최종 보고 할 일 — 여럿이면 밝힘"
 assert_not_contains "$CAF" '할 일 하나를 쓴다' "AC2: 비평 보고에 옛 「할 일 하나를 쓴다」 없음"
 
-# ⑪ 게시 게이트가 완료 표의 바뀐 칸 이름을 부른다(OUTCOME 변수 이름과 값은 그대로)
+# ⑪ 게시 절에 완료 표의 옛 칸 이름이 없다
 PB="$(awk '/^## Publish$/{f=1;next} f&&/^## /{exit} f' "$S")"
-assert_grep "$PB" '^OUTCOME="' "Publish 절을 잘랐다(양성 짝)"
-assert_contains "$(printf '%s\n' "$PB" | tr '\n' ' ' | tr -s ' ')" '`OUTCOME` 에 `## Final verdict` 표의 결과 칸 값(Outcome)을' "AC6: 게시 게이트 OUTCOME 출처가 결과 칸을 부른다"
-assert_grep "$PB" '^OUTCOME="<Final verdict 표의 결과 칸 값 그대로>"$' "AC6: 게시 펜스 OUTCOME 자리표시가 결과 칸을 부른다"
+assert_grep "$PB" '^SID="<session-id>"$' "Publish 절을 잘랐다(양성 짝)"
 assert_not_grep "$PB" 'Outcome 값' "AC6: 게시 게이트에 옛 칸 이름(Outcome 값)이 없다"
 finish
