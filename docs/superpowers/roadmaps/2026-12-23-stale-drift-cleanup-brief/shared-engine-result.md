@@ -52,8 +52,8 @@
 | 06-RC20 · 07-RC18 · 15-RC7 · 26-RC21 · 29-RC16 | 부르는 곳이 없는 함수 `codex_extract_or_fallback` | shared/codex/runner_common.sh:176–210 과 사본 둘 | 이유 적고 닫음 — 대상이 지워져 닫음 — #557 | 닫음 |
 | 15-RC8 | spec-distill 의 프롬프트 조각 사본을 쓰는 코드가 없다 | plugins/spec-distill/scripts/codex_prompt_common.py | 이유 적고 닫음 — 대상이 지워져 닫음 — #557 | 닫음 |
 | 15-RC9 | 쓰는 곳이 없는 design 출력 갈래 | shared/codex/codex_findings_to_yaml.py:67 | 이유 적고 닫음 — 대상이 지워져 닫음 — #557 | 닫음 |
-| 36-RC6 | 깨진 바이트를 바꾼 사실을 남기지 않는다 | shared/codex/codex_findings_to_yaml.py:296 | 이유 적고 닫음 — 설계가 알고 둔 한계이고 실제 사례가 없다 | 닫음 |
-| 14-RC23 | 옛 codex 출력 꼴을 읽는 갈래 | shared/codex/codex_jsonl.py:13 | 이유 적고 닫음 — 지원할 codex 최소 판을 정하기 전에는 걷지 않는다 | 닫음 |
+| 36-RC6 | 깨진 바이트를 바꾼 사실을 남기지 않는다 | shared/codex/codex_findings_to_yaml.py:296 | 이유 적고 닫음 — 대상이 지워져 닫음 — #557 | 닫음 |
+| 14-RC23 | 옛 codex 출력 꼴을 읽는 갈래 | shared/codex/codex_jsonl.py:13 | 이유 적고 닫음 — 대상이 지워져 닫음 — #557 | 닫음 |
 | 25-RC17 · 53-RC10 | P21 이 자리마다 다른 뜻으로 쓰인다 | shared/codex/prompt-preamble.md:14 · codex_prompt_common.py:40 · shared/docreview/references/reviewing-document.md:20 · shared/docreview/scripts/run_docreview_codex_reviewer.sh:100 · 112–114 · 411–428(P11 은 102 · 469) · shared/docreview/scripts/docreview_route.py:446(P9) · shared/codex/codex_findings_to_yaml.py:393 | 고침 — 글에서는 뜻을 쓴다. 코드 이름 `P21_PREAMBLE_PATH` 는 둔다 | PR 2 |
 | 25-RC21 | agent 13개가 「Law 2」 꼬리표를 단다 | shared/docreview/agents/ 셋과 사본 | 고침 — 문서 리뷰어 셋만 「읽기 전용」 으로. 나머지 agent 는 E4 · E6 · E7 | PR 2 |
 
