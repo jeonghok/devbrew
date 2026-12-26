@@ -14,6 +14,8 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/claude-config" && export CLAUDE_CONFIG_DIR="$T/claude-config"   # 개발자 홈의 사용자 설정(devbrew.md)을 읽지 않는다
 W="$T/work"; U="$T/up"; S="$T/scripts"; LOG="$S/calls.log"; CACHE="$W/.git/devbrew/control-plane.json"
+SLONG="$ROOT/plugins/spec-distill/tests/fixtures/statusline_long.py"   # 상태줄의 내용을 볼 때 — 제한 300초. 걸린 시간을 보는 확인은 control_plane.py 를 직접 부른다
+export STATUSLINE_LONG_FAILS="$T/statusline-long-fails"   # 도우미의 실패가 모이는 곳 — 끝에서 비었는지 본다
 RM="docs/superpowers/roadmaps/rm/roadmap.md"
 sp_off() {  # 인터뷰 상태 파일 지원이 꺼진 state_path.py — 진짜 모듈에서 지원 표지만 지운다
   sed 's/context-state/context_state/g' "$REAL/state_path.py" > "$1"
@@ -29,6 +31,18 @@ calls() { if [ -f "$LOG" ]; then wc -l < "$LOG" | tr -d ' '; else echo 0; fi; }
 sl()   { (cd "$W" && python3 "$S/control_plane.py" statusline </dev/null); }
 show() { (cd "$W" && python3 "$S/control_plane.py" show "$@" </dev/null); }
 age()  { python3 -I -c 'import os,sys,time; t=time.time()-int(sys.argv[2]); os.utime(sys.argv[1],(t,t))' "$1" "$2"; }
+
+echo "=== 상태줄 도우미 — 실패를 숨기지 않는다 ==="
+stub_cp() { mkdir -p "$T/$1" && printf '%s\n' "$2" 'def main(argv):' '    print("상태줄 — 시간 초과")' '    return 0' > "$T/$1/control_plane.py"; }
+long_fail() { STATUSLINE_LONG_FAILS="$T/$1.fails" python3 "$SLONG" "$T/$1/control_plane.py" </dev/null 2>/dev/null; echo "rc $?"; }
+stub_cp h-late 'STATUSLINE_BUDGET = 3.0'
+assert_eq "$(long_fail h-late)" "상태줄 — 시간 초과
+rc 97" "늘린 제한에서도 시간 초과면 출력은 그대로 내고 rc 97"
+assert_eq "$(wc -l < "$T/h-late.fails" | tr -d ' ')" "1" "그 실패가 기록 파일에 한 줄 남는다(양성 짝: 끝의 빈 기록 확인)"
+stub_cp h-renamed 'BUDGET = 3.0'
+assert_eq "$(long_fail h-renamed)" "rc 2" "제한 값의 이름이 바뀌면 3초로 돌지 않고 실패한다"
+assert_eq "$(long_fail h-none)" "rc 1" "받은 경로에 파일이 없으면 실패한다"
+assert_eq "$(cat "$T/h-renamed.fails" "$T/h-none.fails" | wc -l | tr -d ' ')" "2" "두 실패도 기록에 남는다"
 
 # ── 픽스처 ────────────────────────────────────────────────────────────────────
 git init -q --bare -b main "$T/origin.git"
