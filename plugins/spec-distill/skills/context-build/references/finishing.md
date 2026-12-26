@@ -63,7 +63,7 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    - id: S1
      source: verbatim
      round: 0
-     text: "<「풀린 입력」 원문 그대로>"    # P21 secret placeholder 치환 적용
+     text: "<「풀린 입력」 원문 그대로>"    # P21 secret placeholder 치환 · SKILL 의 「경로 적기」 적용
    ```
    존재하면(인자 있음) `user_statements`의 id 번호도 이 예약을 반영해 `S1`이 아니라
    `S2`부터 시작합니다 — 최초 요청 원문 있으면 1, 없으면 0 을 더해 SKILL.md `사용자 발화
