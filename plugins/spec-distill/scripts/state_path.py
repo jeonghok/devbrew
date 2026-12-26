@@ -21,11 +21,13 @@ CLI:
   python3 state_path.py payload-root <PAYLOAD>
                                               → prints the root PAYLOAD's writes are measured against: the git
                                                 toplevel of its folder; if git sees no tree there but a lexical
-                                                ancestor has `.git`, exit 2 (the folder goes through a link);
-                                                else (not a repository) the lexical folder
+                                                ancestor has `.git`, exit 2 — git says it is not a repository:
+                                                the folder goes through a link; any other git failure: the tree
+                                                could not be checked (git's message). No `.git` above: the lexical
+                                                folder
   python3 state_path.py state-root-for <DOC> [--ensure]
                                               → prints the state root of the repository DOC lives in; empty DOC is
-                                                `state-root`; DOC's folder through a link → exit 2 (payload-root's
+                                                `state-root`; payload-root refuses DOC's folder → exit 2 (its
                                                 reason); DOC outside any git tree → `state-root` + one stderr notice.
                                                 --ensure ensures that same root (DOC's repository) as `state-root --ensure`
 """
@@ -221,18 +223,37 @@ _SLOTS = ((".state.md", CONTEXT_STATE), (".md", CONTEXT_BRIEF), (".audit.md", CO
 _HHMM = re.compile(r"^([01]\d|2[0-3])[0-5]\d$")
 
 
-def worktree_root(cwd: str | None = None) -> tuple[Path, bool]:
-    """(작업 트리 루트, git 인가). 메인 레포가 아니라 이 cwd 가 속한 worktree 의 루트다."""
+def _one_line(text: str) -> str:
+    return " ".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def git_tree(cwd: str | os.PathLike | None = None, timeout: float | None = 5) -> tuple[str | None, str, str]:
+    """(작업 트리 루트, 종류, git 의 말). 종류는 "ok" · "not_repo"(git 이 저장소를 찾지 못했다고 답했다) ·
+    "unknown"(거부 · 시간 초과 · git 을 부르지 못함). ok 가 아니면 루트는 None, unknown 이 아니면 말은 ""."""
     cwd = cwd or os.getcwd()
     try:
         cp = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            cwd=cwd, capture_output=True, text=True, timeout=5, check=False,
+            ["git", "-C", os.fspath(cwd), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, timeout=timeout, check=False,
+            env=dict(os.environ, LC_ALL="C"),
         )
-        if cp.returncode == 0 and cp.stdout.strip():
-            return Path(cp.stdout.strip()), True
-    except (subprocess.TimeoutExpired, OSError):
-        pass
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return None, "unknown", _one_line(str(exc))
+    top = cp.stdout.strip()
+    if cp.returncode == 0 and top:
+        return top, "ok", ""
+    # 괄호까지 본다 — 연결이 깨진 워크트리에서도 git 은 `not a git repository: <경로>` 라고 한다.
+    if cp.returncode != 0 and "not a git repository (or any " in cp.stderr:
+        return None, "not_repo", ""
+    return None, "unknown", _one_line(cp.stderr) or "git rc {0}, 출력 없음".format(cp.returncode)
+
+
+def worktree_root(cwd: str | None = None) -> tuple[Path, bool]:
+    """(작업 트리 루트, git 인가). 메인 레포가 아니라 이 cwd 가 속한 worktree 의 루트다."""
+    cwd = cwd or os.getcwd()
+    top, kind, _said = git_tree(cwd)
+    if kind == "ok":
+        return Path(top), True
     return Path(cwd).resolve(), False
 
 
@@ -355,9 +376,13 @@ def interview_state_path(topic: str, date: str | None = None, cwd: str | None = 
         return None, ["[spec-distill] 날짜가 YYYY-MM-DD 가 아니다: {0!r}".format(date)]
     if hhmm is not None and not _HHMM.fullmatch(hhmm):
         return None, ["[spec-distill] 시각이 HHMM 이 아니다: {0!r}".format(hhmm)]
-    root, is_git = worktree_root(cwd)
-    if not is_git:
+    top, kind, said = git_tree(cwd)
+    is_git = kind == "ok"
+    root = Path(top) if is_git else Path(cwd or os.getcwd()).resolve()
+    if kind == "not_repo":
         msgs.append("[spec-distill] git 저장소가 아니다 — {0} 기준으로 경로를 냈다".format(root))
+    elif kind == "unknown":
+        msgs.append("[spec-distill] 작업 트리를 확인하지 못했다 — {0} — {1} 기준으로 경로를 냈다".format(said, root))
     new_d, _old_d, why = intent_dirs(root, is_git)
     d, tail = new_d, CONTEXT_TAIL
     if d is None:
@@ -390,19 +415,17 @@ def interview_state_path(topic: str, date: str | None = None, cwd: str | None = 
 
 def payload_root(payload: str) -> tuple[str | None, bool, str | None]:
     """(뿌리, git 인가, 거부 사유). 뿌리는 payload 폴더의 git 최상위; git 이 못 보는데 어휘적 조상에
-    `.git` 이 있으면 (None, False, 사유) — 폴더가 링크를 거친다; 저장소가 아니면 (그 폴더, False, None)."""
+    `.git` 이 있으면 (None, False, 사유) — git 이 저장소가 아니라고 답했으면 폴더가 링크를 거친다, 그 밖의
+    실패면 확인하지 못했다(git 의 말); 조상에 `.git` 이 없으면 (그 폴더, False, None)."""
     d = os.path.dirname(os.path.abspath(payload))
-    try:
-        cp = subprocess.run(["git", "-C", d, "rev-parse", "--show-toplevel"],
-                            capture_output=True, text=True, timeout=5, check=False)
-        top = cp.stdout.strip() if cp.returncode == 0 else ""
-    except (subprocess.TimeoutExpired, OSError):
-        top = ""
-    if top:
+    top, kind, said = git_tree(d)
+    if kind == "ok":
         return top, True, None
     cur = d
     while True:
         if os.path.lexists(os.path.join(cur, ".git")):
+            if kind == "unknown":
+                return None, False, "[spec-distill] 작업 트리를 확인하지 못했다 — {0}: {1}".format(said, d)
             return None, False, ("[spec-distill] payload 폴더가 저장소({0}) 안인데 git 은 그 밖으로 본다 — "
                                  "링크를 거친다: {1}".format(cur, d))
         parent = os.path.dirname(cur)
@@ -413,7 +436,7 @@ def payload_root(payload: str) -> tuple[str | None, bool, str | None]:
 
 
 def _root_for_doc(doc: str) -> tuple[str | None, Path | None]:
-    """(상태 루트를 고른 cwd, 상태 루트) — DOC 가 사는 레포. 링크를 거치면 사유를 내고 (None, None)."""
+    """(상태 루트를 고른 cwd, 상태 루트) — DOC 가 사는 레포. `payload_root` 가 거부하면 사유를 내고 (None, None)."""
     if not doc:
         return None, state_root()
     _root, is_git, why = payload_root(doc)

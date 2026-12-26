@@ -260,7 +260,11 @@ cmp_old "$B" state-root "$A"
 cmp_old "$B" state-root "$T/nogit"
 cmp_old "$B" payload-root "$A/docs/x.md"
 cmp_old "$B" payload-root "$T/nogit/x.md"
-cmp_old "$B" payload-root "$A/nodir/x.md"
+# 없는 폴더는 전과 다르다 — git 이 「저장소가 아니다」 라고 답한 것이 아니어서 링크를 까닭으로 대지 않는다. 거절은 그대로다.
+run "$B" payload-root "$A/nodir/x.md"
+assert_eq "$SRF_RC|$SRF_OUT" "2|" "없는 폴더: rc 2 · stdout 비움"
+assert_contains "$SRF_ERR" "작업 트리를 확인하지 못했다" "없는 폴더: 확인하지 못했다고 한다"
+assert_not_contains "$SRF_ERR" "링크를 거친다" "없는 폴더: 링크를 까닭으로 대지 않는다"
 cmp_old "$B" payload-root "$A/linkdir/x.md"
 cmp_old "$B" payload-root ""
 cmp_old "$B" payload-root

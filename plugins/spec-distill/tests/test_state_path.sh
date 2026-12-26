@@ -119,6 +119,18 @@ out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$NG" 2>
 got=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$NG" 2>/dev/null)
 assert_eq "$got" "$NG/docs/superpowers/intent/2026-10-15-t-context.state.md" "§1-2: git 이 아니면 --cwd 기준 경로"
 assert_contains "$out" "git 저장소가 아니다" "§1-2: git 이 아니면 그 사실을 stderr 로 낸다"
+# git 이 다른 이유로 거부한 폴더(모르는 저장소 판 · 연결이 깨진 워크트리) — 저장소가 아니라고 하지 않고 git 의 말을 싣는다
+REJ="$WORK/rejected-repo"; git init -q "$REJ" && git -C "$REJ" config core.repositoryformatversion 99
+BWT="$WORK/broken-wt"; git -C "$WORK/main-repo" worktree add -q --detach "$BWT" && rm -rf "$WORK/main-repo/.git/worktrees/broken-wt"
+for d in "$REJ" "$BWT"; do
+  out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$d" 2>&1 >/dev/null)
+  got=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$d" 2>/dev/null); rc=$?
+  assert_contains     "$out" "작업 트리를 확인하지 못했다" "git 거부(${d}): 확인하지 못했다고 한다"
+  assert_contains     "$out" "fatal:" "git 거부(${d}): git 의 말을 싣는다"
+  assert_not_contains "$out" "git 저장소가 아니다" "git 거부(${d}): 저장소가 아니라고 하지 않는다"
+  assert_eq "$rc" "0" "git 거부(${d}): 종료 코드는 그대로다"
+  assert_eq "$got" "$d/docs/superpowers/intent/2026-10-15-t-context.state.md" "git 거부(${d}): 경로는 그대로다"
+done
 # 옛 종류 글자는 새 줄기 자리에서도 그 자리의 종류다 — 끝난 일로 보고 남의 파일로 막지 않는다
 put_type "$D/2026-10-16-o-context.md" interview-brief
 out=$(python3 "$HELPER" context-state --topic o --date 2026-10-16 --time 0930 --cwd "$IV" 2>/dev/null); rc=$?
@@ -196,6 +208,11 @@ assert_eq "$rc" "2" "payload-root: 인터뷰 폴더가 끊긴 링크면 rc 2"
 PNG="$WORK/pr-nongit/sub"; mkdir -p "$PNG"
 got=$(python3 "$HELPER" payload-root "$PNG/x-interview.md" 2>/dev/null); rc=$?
 assert_eq "$rc:$got" "0:$PNG" "payload-root: 저장소가 아니면 payload 의 폴더(양성 대조)"
+mkdir -p "$REJ/docs"
+pout=$(python3 "$HELPER" payload-root "$REJ/docs/x-interview.md" 2>&1 >/dev/null); rc=$?
+assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(거부): 확인하지 못했다고 한다"
+assert_not_contains "$pout" "링크를 거친다" "payload-root(거부): 링크를 까닭으로 대지 않는다"
+assert_eq "$rc" "2" "payload-root(거부): 멈추는 종료 코드는 그대로다"
 python3 "$HELPER" payload-root >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "2" "payload-root: 인자가 없으면 rc 2"
 LV="$WORK/iv-link"; mkdir -p "$LV/docs/superpowers" && git -C "$LV" init -q
