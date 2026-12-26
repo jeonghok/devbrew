@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 배포 지점
 from adjudication import Ledger  # noqa: E402
 from docreview_anchor import classify_anchor, refs_of  # noqa: E402
 from docreview_state import (  # noqa: E402
-    RANK, LedgerCorrupt, _SLUG_STRIP, _log_section_anchors, offered_choices_for, category_gloss, choice_label, fail, lineage_anchors,
+    RANK, LedgerCorrupt, _SLUG_STRIP, _log_section_anchors, offered_choices_for, choice_label, fail, lineage_anchors,
     load_profile, load_state, observe_ledger, open_lineages, pending_mismatch, record_findings, round_diff, save_state, yaml,
 )
 from docreview_advice import (  # noqa: E402
@@ -263,12 +263,11 @@ def _permit_covers(st, n, anchor) -> bool:
 def _round_staleness(st, path, predates):
     """이 리뷰어 산출물 파일이 이번 라운드의 것이 아닐 사유 — 이번 라운드 것이면 None.
 
-    codex · critic 두 산출물이 같은 규칙을 쓴다(사유 이름 `predates` 만 다르다). 산출물 경로는 세션과
+    codex · critic 두 산출물과 `this-round` 가 같은 규칙을 쓴다(사유 이름 `predates` 만 다르다). 산출물 경로는 세션과
     문서의 순수 함수라 같은 문서의 라운드마다 같은 파일이고, 직전 라운드의 산출물과 이번 라운드의 것은
     내용(스키마·마커)으로 못 가른다. 판별자는 시점이다: `begin-round` 가 남긴 라운드 시작 표식보다 먼저
-    쓰인 파일은 직전 라운드 것이다. codex 쪽은 진입 중화가 불가능한 권한 조합(상태 디렉토리와 그 파일이
-    둘 다 쓰기 불가, 상태 파일은 쓰기 가능)에서도 1단계가 통과하므로 그 조합의 집행이 여기 하나고,
-    critic 쪽은 탐지를 dispatch 하지 못한 라운드(프로필 판독 실패 등)에 직전 라운드의 탐지 출력이 같은
+    쓰인 파일은 직전 라운드 것이다. codex 쪽은 앞 라운드의 목록을 지우지 못했거나 이번 라운드에 `start` 를
+    부르지 않은 경우, critic 쪽은 탐지를 dispatch 하지 못한 라운드(프로필 판독 실패 등)에 직전 라운드의 탐지 출력이 같은
     자리에 남을 수 있다. 표식이 없거나 정수가 아니면 판별할 수 없어 그 사유를 내고, 표식과 같은 시각도
     앞뒤를 가를 수 없으므로 `predates` 쪽으로 닫는다.
     """
@@ -280,6 +279,13 @@ def _round_staleness(st, path, predates):
     if path.stat().st_mtime_ns <= started:
         return predates
     return None
+
+
+def cmd_this_round(a) -> int:
+    """`--file` 이 이번 라운드가 시작된 뒤에 쓰였으면 rc 0. 진입 skill 이 앞 라운드의 codex 답을 받지 않으려고 `wait` 앞에서 묻는다."""
+    st, path = load_state(a.state_dir), Path(a.file)
+    why = _round_staleness(st, path, "predates_round") if path.is_file() else "missing"
+    return fail("not_this_round", why=why, file=str(path)) if why else 0
 
 
 def _read_one_critic(st, path, i, ev, rec, prof):
@@ -403,12 +409,15 @@ def cmd_prepare(a) -> int:
             except Exception:
                 cx = None
     meta = cx.get("meta") if isinstance(cx, dict) and isinstance(cx.get("meta"), dict) else {}
-    if stale or not isinstance(cx, dict) or meta.get("codex_failed", True):
+    failed = meta.get("codex_failed") is not False   # 성공 표시는 false 뿐이다 — 비었거나 null · 0 이면 모델이 결과를 적지 못한 것이다
+    if not stale and not failed and not isinstance(cx.get("findings"), list):
+        stale = "findings_not_a_list"   # 「지적 없음」 은 `findings: []` 뿐이다
+    if stale or failed:
         degrade["codex_absent"] = True
-        degrade["codex_reason"] = stale or str(meta.get("reason") or "yaml_missing_or_broken")
+        degrade["codex_reason"] = stale or str(meta.get("reason") or ("codex_failed_unreadable" if meta else "yaml_missing_or_broken"))
         ev("source_failed", "codex", degrade["codex_reason"], False)
     else:
-        for i, it in enumerate(cx.get("findings") or [], 1):
+        for i, it in enumerate(cx["findings"], 1):
             nx = normalize(it, 2, "x", i, rec)
             if nx:
                 items.append(("codex", nx))
@@ -514,19 +523,15 @@ def _decision_view(it, doc, st):
     # 않는다. 그리고 두 부재 리터럴은 서로 다르다 — 침묵(`(대체안 미작성)`)과 판정
     # (`대체안 없음 — 그냥 뺀다`, 리뷰어가 그 문자열을 실제로 냈을 때만)은 다른
     # 사실이다. 같은 글자를 내면 아무도 제안하지 않은 삭제가 제안으로 전달된다.
-    # 「영향」 → 「자리」: anchor + 인용수는 영향이 아니라 위치다. category 의 사람말을
-    # `인용` **앞**에 넣는다 — `cases.sh` 가 `인용 1 섹션` 을 부분 문자열로 잰다
-    # (T35), 사람말을 뒤로 옮기면 그 단언이 깨진다. 사상 없는 category 는 원래
-    # 이름을 그대로 싣고 `category_unglossed` 로 그 사실을 공시한다(조용히 빈칸으로
-    # 두지 않는다 — `category_gloss` 의 계약).
-    gloss = category_gloss(it["category"])
+    # 「영향」 → 「자리」: anchor + 인용수는 영향이 아니라 위치다. 종류는 원래 이름
+    # 그대로 `인용` **앞**에 넣는다 — `cases.sh` 가 `인용 1 섹션` 을 부분 문자열로 잰다
+    # (T35), 종류를 뒤로 옮기면 그 단언이 깨진다.
     return {"if_unfixed": it.get("if_unfixed") or "(리뷰어가 안 적음)",
             "replacement": it.get("replacement") or "(대체안 미작성)",
             "basis": basis,
             "alternatives": [choice_label(c, it.get("kind")) for c in choices],
-            "impact": "%s (%s) · 인용 %s 섹션" % (it["anchor"], gloss or it["category"],
+            "impact": "%s (%s) · 인용 %s 섹션" % (it["anchor"], it["category"],
                                                 nref if nref is not None else "?"),
-            "category_unglossed": None if gloss else it["category"],
             "auto": it.get("origin") == "auto"}
 
 
@@ -756,7 +761,7 @@ def _classify_items(items, st, prof, sections, n, L, lineage):
             v = it.get(k)
             collapsed = re.sub(r"\s+", " ", v).strip() if v else v
             if v and collapsed != v:
-                # I4 — 두 칸은 렌더에서 한 줄 슬롯이다(docreview_state.py `_rg_decide` 의
+                # I4 — 두 칸은 렌더에서 한 줄 슬롯이다(docreview_state.py `_decision_fact_lines` 의
                 # 「고치면: %s」·「그대로 두면: %s」). 리뷰어가 프로필 펜스(`### 판정 한 줄`)를
                 # 옛 두 줄 모양대로 베끼거나 YAML 블록 스칼라로 적으면 개행이 끼고, 그 조각이
                 # 다음 줄 첫 칸에 떨어져 최상위 게이트 줄과 구별이 안 된다. 공백뿐인 값은 None
@@ -1227,6 +1232,8 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--recritic", default=None); x.add_argument("--recritic-skipped", action="store_true")
     x.add_argument("--doc", default=None)
     x.set_defaults(fn=cmd_finalize)
+    x = P("this-round"); x.add_argument("--state-dir", required=True); x.add_argument("--file", required=True)
+    x.set_defaults(fn=cmd_this_round)
     return p
 
 

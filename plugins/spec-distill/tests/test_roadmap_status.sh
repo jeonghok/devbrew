@@ -1635,6 +1635,20 @@ sub_file docs/rm3/roadmap.md ' · docs/research/o2.md\n' '\n'
 g add -- docs && g commit -qm "o1 산출물 하나"; rm3_status "$T/rm3m.json"
 out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
 assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "0:finish-check: DONE" "산출물이 모두 있으면 finish-check 는 DONE"
+# 남은 브랜치가 첫 머지 전에 갈라졌으면 상태 계산은 머지된 산출물을 그 브랜치 끝에서 찾지 못한다 — 사유가 그 자리를 말한다
+g checkout -q -b feature/o1b "$(g log -1 --merges --grep='#32 ' --format=%H main)^1"; commit_file src/o1b.txt o1b "o1 둘째 브랜치"
+g checkout -q main; sub_file docs/rm3/roadmap.md '브랜치: feature/o1\n' '브랜치: feature/o1 · feature/o1b\n'
+g add -- docs && g commit -qm "o1 브랜치 둘"; rm3_status "$T/rm3m.json"
+assert_eq "$(stage "$T/rm3m.json" O1):$(g cat-file -t origin/main:docs/research/o1.md)" "일부 머지 1/2:blob" "픽스처: O1 은 일부 머지이고 산출물은 기본 브랜치에 있다"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc" "3" "남은 브랜치 끝에 머지된 산출물이 없으면 finish-check 는 UNKNOWN(rc 3)"
+line="$(printf '%s\n' "$out" | grep -F docs/research/o1.md)"
+assert_contains "$line" "feature/o1b" "사유가 산출물을 찾은 브랜치를 말한다"
+assert_not_contains "$line" "잃" "기본 브랜치에 있는 산출물을 잃었다고 말하지 않는다"
+g checkout -q feature/o1b; g merge -q -m "기본 브랜치 합침" main; g checkout -q main
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "0:finish-check: DONE" "남은 브랜치에 기본 브랜치를 합치면 산출물을 찾는다"
+g branch -q -D feature/o1b; g revert --no-edit HEAD >/dev/null
 mkdir -p "$W/docs/archive"; g mv "$K2SPEC" docs/archive/k2-design.md; g commit -qm "k2 설계문서 옮김"; rm3_status "$T/rm3m.json"
 out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
 assert_eq "$rc" "3" "머지된 에픽의 설계문서를 옮겨 찾지 못하면 finish-check 는 UNKNOWN(rc 3)"

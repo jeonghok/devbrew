@@ -121,7 +121,7 @@ class SnapshotUnstable(OSError):
     """나이 스냅숏을 재는 동안 폴더 아래의 항목이나 하위 디렉토리가 사라졌다 — 이번 실행은 그 나이를 모른다."""
 
 
-def folder_mtime_ns(folder: Path) -> int:
+def folder_mtime_ns(folder: Path, skip: str = "") -> int:
     """폴더 나이 = 폴더 자신과 그 아래 **모든 항목**(깊이 무관)의 최신 mtime.
 
     엔진 상태는 세션 폴더의 하위 디렉토리(`<sid>/docreview/<문서별>/`)에 산다 — 직속 파일만 재면
@@ -140,6 +140,8 @@ def folder_mtime_ns(folder: Path) -> int:
     **읽지 못하면**(권한 등 그 밖의 `OSError`) 잴 수 없는 폴더라 예외를 그대로 올린다 — 호출자가 수집하지
     않는다. 폴더 자신이 사라졌거나 권한이 없을 때도 `OSError` 를 올린다 — 호출자가 "폴더가 사라졌다"와
     "권한이 없다"를 구분해 처리한다.
+
+    `skip` 은 재지 않을 직속 항목의 이름이다 — 정리 자신이 거기에 쓴다.
     """
     newest = os.lstat(folder).st_mtime_ns
 
@@ -149,6 +151,8 @@ def folder_mtime_ns(folder: Path) -> int:
         raise exc
 
     for dirpath, dirnames, filenames in os.walk(folder, onerror=_walk_error, followlinks=False):
+        if dirpath == os.fspath(folder) and skip in dirnames:
+            dirnames.remove(skip)
         for name in dirnames + filenames:
             path = os.path.join(dirpath, name)
             try:
@@ -158,6 +162,27 @@ def folder_mtime_ns(folder: Path) -> int:
             if m > newest:
                 newest = m
     return newest
+
+
+def make_old(top: Path, age: int) -> None:
+    """닫다가 쓴 것의 시각을 되돌린다. 새 폴더처럼 보이면, 닫지 못한 만료 폴더를 다음 정리가 하루 뒤에야 다시 본다."""
+    for path in [os.path.join(base, name) for base, dirs, names in os.walk(top) for name in dirs + names] + [top]:
+        try:
+            info = os.lstat(path)
+            os.utime(path, ns=(info.st_atime_ns, min(info.st_mtime_ns, age)), follow_symlinks=False)
+        except OSError:   # 정리가 하루 늦을 뿐이다
+            pass
+
+
+def by_last_try(folders) -> list:
+    """codex 닫기를 해 본 지 오래된 폴더부터. 닫히지 않는 폴더가 늘 앞에서 예산을 다 써 뒤의 것이 밀리지 않게 한다.
+    `make_old` 가 mtime 은 되돌려도 ctime 은 그때로 바뀌므로, 해 본 때는 ctime 에 남는다."""
+    def tried(folder):
+        try:
+            return os.lstat(os.path.join(folder, "codex")).st_ctime_ns
+        except OSError:
+            return 0
+    return sorted(folders, key=tried)
 
 
 def within_grace(folder: Path) -> bool:
@@ -210,13 +235,16 @@ def safe_rmtree(target, root) -> bool:
     return True
 
 
-def gc_one(folder: Path, ttl: int, root) -> bool:
+def gc_one(folder: Path, ttl: int, root, before_remove=None) -> bool:
     """폴더 하나를 TTL 기준으로 수집. 실제로 걷어냈으면 True.
 
     레이스 가드 2층(호출자의 `locked_root` 락까지 합쳐 3층): ① `DOUBLE_STAT_DELAY_S`
     간격의 double-stat 로 "지금 쓰이는 중"을 걸러내고, ② rename 을 먼저 해
     사라짐을 원자적으로 만든 뒤 지운다. rename 이 성공한 시점에 그 폴더는 이미
     root 에서 사라졌으므로, 뒤이은 삭제가 실패해도 True 다.
+
+    `before_remove(folder)` 는 나이 판정을 다 지나 지우기로 한 폴더에서만 부른다. 거짓을 내면 지우지 않는다.
+    부른 뒤에는 나이를 다시 재지 않는다 — 도는 동안 그 폴더가 다시 쓰였는지는 부른 함수가 스스로 보고 거짓을 낸다.
     """
     if within_grace(folder):
         return False
@@ -232,6 +260,8 @@ def gc_one(folder: Path, ttl: int, root) -> bool:
     except OSError:
         return False
     if snap1 != snap2:
+        return False
+    if before_remove is not None and not before_remove(folder):
         return False
     pending = folder.parent / "{0}{1}".format(GC_PENDING_PREFIX, uuid.uuid4().hex)
     try:

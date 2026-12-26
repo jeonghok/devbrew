@@ -367,7 +367,7 @@ grep -qF '다음 질문의 선택지에 「이 주제를 더 파기」를 둔다
 # --- V15: /compact 권유 · 압축 게이트 꼴 부재 락 (AC1 · AC9) ---
 # 스코프 = prod_files 그대로(README.md 포함, CHANGELOG.md · tests/ 제외) + spec-distill 이 심볼릭 링크로 싣는
 # 공용 파일 전부(tests/ 밖). prod_files 의 find 는 `-type f` 라 링크를 건너뛰므로 `-type l` 로 따로 모은다 —
-# 질문 글을 만드는 docreview_ask.py 도 링크로 실린다.
+# 전문 파일을 만드는 docreview_ask.py 도 링크로 실린다.
 # grep 은 인자로 받은 링크를 따라 읽고, 링크와 실파일은 겹치지 않는다(실파일은 shared/ 에 있어 prod_files 밖).
 SHARED_RD="$REPO_ROOT/shared/docreview/references/reviewing-document.md"
 if [[ -f "$SHARED_RD" && ! -L "$SHARED_RD" && "$SD/references/reviewing-document.md" -ef "$SHARED_RD" ]]; then
@@ -453,8 +453,8 @@ ac9_opts=(
   '1|references/proceed-gate.md|「이어서 <다음 단계>」 · 「수정 필요」'
   '1|references/proceed-gate.md|「이어서 다음 단계로」'
   '1|skills/intent-sync/SKILL.md|「이어서 컨텍스트 쌓기」 · 「수정 필요」'
-  '1|skills/intent-sync/SKILL.md|「이어서 다음 단계로」 이다 — 정본 예시처럼 단계를 가리키지 않는 이름이다'
-  '1|skills/context-build/references/finishing.md|첫 선택지를 「확정하고 이어서 로드맵 잡기」로 바꿔 띄운다'
+  '1|skills/intent-sync/SKILL.md|「이어서」 갈래(「이어서 다음 단계로」)는 특정 단계를 가리키지 않는다'
+  '1|skills/context-build/references/finishing.md|「확정하고 끝낸다」 대신 「확정하고 이어서 로드맵 잡기」 를 둔다'
   '1|skills/context-build/references/finishing.md|「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 계획 작성」 · 「수정 필요」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 리더」 · 「수정 필요」'
@@ -502,7 +502,7 @@ if [[ -n "$AC9_PROBE" && -d "$AC9_PROBE" ]]; then
 else
   no "V15/AC9 양성 대조: 임시 폴더를 만들지 못해 대조를 돌리지 못했다"
 fi
-# 하나짜리 brief 의 brainstorming 선택지 줄 — 위 목록 핀이 로드맵 게이트만 재므로 B-2 호출의 첫 선택지 줄을 따로 뜬다.
-bs_opt="$(grep -F 'label: "확정하고 이어서 brainstorming"' "$SD/skills/context-build/references/finishing.md")"
-[[ -n "$bs_opt" ]] && ok "V15/AC9(양성 대조): 하나짜리 brief 의 brainstorming 선택지 줄을 떴다" || no "V15/AC9: 하나짜리 brief 의 brainstorming 선택지 줄이 없다"
+# 하나짜리 brief 의 리더 갈래 — 위 목록 핀이 로드맵 게이트만 재므로 B-2 의 갈래 이름 줄을 따로 뜬다.
+one_opt="$(grep -F '「확정하고 이어서 리더 — 로드맵 PR 머지까지」 · 「확정 목록 수정」' "$SD/skills/context-build/references/finishing.md")"
+[[ -n "$one_opt" ]] && ok "V15/AC9(양성 대조): 하나짜리 brief 의 리더 갈래 줄을 떴다" || no "V15/AC9: 하나짜리 brief 의 리더 갈래 줄이 없다"
 finish

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-critic-web.md plugins/spec-distill/agents/doc-recritic.md shared/docreview/scripts/docreview_state.py shared/docreview/scripts/run_docreview_codex_reviewer.sh plugins/spec-distill/templates/interview-audit-template.md plugins/spec-distill/README.md
+# guards: plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-critic-web.md plugins/spec-distill/agents/doc-recritic.md shared/docreview/scripts/docreview_state.py plugins/spec-distill/scripts/codex-killswitch.conf plugins/spec-distill/templates/interview-audit-template.md plugins/spec-distill/README.md
 #
 # `reviewing-brief` 껍데기의 **계약** 락 — 문서 리뷰 엔진의 brief 자리.
 #
@@ -25,7 +25,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/agents/doc-critic-web.md"
   echo "plugins/spec-distill/agents/doc-recritic.md"
   echo "shared/docreview/scripts/docreview_state.py"
-  echo "shared/docreview/scripts/run_docreview_codex_reviewer.sh"
+  echo "plugins/spec-distill/scripts/codex-killswitch.conf"
   echo "plugins/spec-distill/templates/interview-audit-template.md"
   echo "plugins/spec-distill/README.md"
   exit 0
@@ -115,10 +115,10 @@ first_line() { grep -nE -- "$1" <<<"$ALL_RUN" | head -1 | cut -d: -f1; }
 i_gate="$(first_line 'check_brief\.py" gate "\$PAYLOAD"')"
 i_cov="$(first_line 'check_verbatim_coverage\.py" "\$PAYLOAD" "\$STATE" "\$AUDIT"')"
 i_bnd="$(first_line 'nofollow_write\.py" run --out "\$BUNDLE" -- python3 "\$PR/scripts/build_brief_bundle\.py" "\$PAYLOAD" "\$AUDIT"')"
-i_run="$(first_line 'run_docreview_codex_reviewer\.sh" "\$PROFILE" "\$BUNDLE"')"
+i_run="$(first_line 'codex_review\.py" start ')"
 if [ -n "$i_gate" ] && [ -n "$i_cov" ] && [ -n "$i_bnd" ] && [ -n "$i_run" ] \
    && [ "$i_gate" -lt "$i_cov" ] && [ "$i_cov" -lt "$i_bnd" ] && [ "$i_bnd" -lt "$i_run" ]; then
-  ok "순서: 구조 게이트 → 원문 완전성 → 번들 조립 → codex 러너 (실행 라인 순서)"
+  ok "순서: 구조 게이트 → 원문 완전성 → 번들 조립 → codex 띄우기 (실행 라인 순서)"
 else
   no "순서 위반 또는 부재 (gate=${i_gate:-없음} coverage=${i_cov:-없음} bundle=${i_bnd:-없음} runner=${i_run:-없음}) — 엔진은 게이트를 통과한 문서만 받아야 한다"
 fi
@@ -245,14 +245,14 @@ for d in doc-critic doc-critic-web doc-recritic; do
   n="$(grep -cE "^[[:space:]]*subagent_type: \"spec-distill:${d}\"" "$SKILL" || true)"
   [ "$n" = "1" ] && ok "배선: $d dispatch 가 정확히 하나" || no "배선: $d dispatch 가 ${n}개 (기대 1)"
 done
-grep -qE '^bash "\$SD/scripts/run_docreview_codex_reviewer\.sh"' <<<"$ALL_RUN" \
-  && ok "배선: codex 는 엔진의 단일 러너로 간다 (실행 라인)" || no "배선: 엔진 codex 러너 호출 라인이 없다"
+grep -qF 'python3 -I -X utf8 "$SD/scripts/codex_review.py" start ' <<<"$ALL_RUN" \
+  && ok "배선: codex 는 codex_review.py 로 띄운다 (실행 라인)" || no "배선: codex_review.py start 호출 라인이 없다"
 
 # ── 8. 게이트 — 절차서 문면 + 2단계는 Step B 의 몫 ─────────────────────────────
 W_G="$(section '게이트')"
 lines_ge "$W_G" 15 && ok "게이트: 절 윈도우 확보" || no "게이트: 절이 비었거나 잘렸다 — 아래 단언이 공허하다"
 G_BODY="$(grep -vE '^#' <<<"$W_G")"
-for p in '최대 4개씩' '상한 도달이면 열린 것이 0 이어도 항상 두 단계다' '별개 항목' '열기 / 열지 않음' '--extra-approval'; do
+for p in '최대 4개씩' '상한 도달이면 열린 것이 0 이어도 항상 두 단계다' '별개 항목' '--extra-approval'; do
   has "$G_BODY" "$p" && ok "게이트 문면: '$p'" || no "게이트 문면: '$p' 가 사라졌다 (절차서와 갈렸다)"
 done
 { has "$G_BODY" '2단계' && has "$G_BODY" '이 skill 이 띄우지 않는다' && has "$G_BODY" 'Step B'; } \
@@ -293,7 +293,7 @@ W_ED="$(section '수정 권한')"
 
 # ── 11. 웹 공시 — 문면이 사실과 맞는가 ─────────────────────────────────────────
 { has "$W_PROC" '`spec-distill:doc-critic-web`' && has "$W_PROC" '**지명**' && has "$W_PROC" '강제하는 훅은 없다' \
-  && has "$W_PROC" 'codex 웹 검색'; } \
+  && has "$W_PROC" 'codex 는 웹 검색을 켜고 돌고'; } \
   && ok "웹: Claude 쪽 웹(doc-critic-web) · DISABLE_WEB 의 두 효과(펜스가 웹 없는 사본을 지명 · codex 웹 끔) · 지명을 강제하는 훅이 없음을 공시한다" \
   || no "웹: 웹 공시가 빠졌다 — Claude 쪽 웹 근거를 누가 지고, 스위치가 무엇을 하고, 무엇이 강제되지 않는지 안 보인다"
 # 막지 않는 것을 막는다고 믿게 만드는 선언은 없는 것보다 나쁘다(CLAUDE.md) — 블록 선택은 모델이 펜스 출력을
@@ -315,13 +315,16 @@ web_tools="$(fm_tools "$SD/agents/doc-critic-web.md")"
   && ok "웹(사실): doc-critic-web 의 tools 에 WebSearch·WebFetch 가 있다 — Claude 쪽 웹 공시가 참이다" \
   || no "웹(사실): doc-critic-web 의 tools 에 웹 도구가 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
 grep -qxE 'web: true' <<< "$prof_fm" \
-  && ok "웹(사실): 프로필 brief.md 가 web: true — codex 러너가 이 자리에서 웹을 켠다" \
-  || no "웹(사실): 프로필이 web: true 가 아니다 — 「스위치가 codex 웹을 끈다」 공시가 거짓이 됐다"
+  && ok "웹(사실): 프로필 brief.md 가 web: true — 이 자리의 탐지 리뷰어가 웹을 쓴다" \
+  || no "웹(사실): 프로필이 web: true 가 아니다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
 
 # ── 12. degrade 채널 ──────────────────────────────────────────────────────────
 W_DG="$(section 'degrade 채널')"
-for ch in 'advisory[]' 'blocks' 'gate --render' 'brief_review_degradations' '$DEGRADE_FALLBACK_FILE' '웹:'; do
-  has "$W_DG" "$ch" && ok "degrade 채널: '$ch' 를 이름으로 댄다" || no "degrade 채널: '$ch' 가 절에서 사라졌다"
+W_DG_F="$(printf '%s' "$W_DG" | tr '\n' ' ' | tr -s ' ')"   # 웹 두 문장은 줄을 걸친다
+for ch in 'advisory[]' 'blocks' 'gate --render' 'brief_review_degradations' '$DEGRADE_FALLBACK_FILE' \
+  '웹을 쓸 수 있는 리뷰어(`doc-critic-web`)가 골라졌는지와 아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · 프로필을 읽지 못했다)' \
+  'codex 쪽은 웹 검색이 켜졌는지와 아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · codex 가 없다)'; do
+  has "$W_DG_F" "$ch" && ok "degrade 채널: '$ch' 를 이름으로 댄다" || no "degrade 채널: '$ch' 가 절에서 사라졌다"
 done
 { has "$W_DG" '「경고 없음」' && has "$W_DG" '실제로 읽었다는 주장' && has "$W_DG" '알 수 없는'; } \
   && ok "degrade 채널: 「없음」은 읽었다는 주장이고, 판독 실패는 「알 수 없음」이다" \
@@ -447,18 +450,27 @@ branch="$(P='^if \[ "\$blob_rc" -ne 0 \]' awk '!inb && $0 ~ ENVIRON["P"] {inb=1;
 { grep -qF 'PAYLOAD 가 비었다' <<<"$BD_RUN" && grep -qF '세션 id 미해석' <<<"$BD_RUN" && grep -qF 'record 후 Step B' <<<"$BD_RUN"; } \
   && ok "번들: 상태 디렉토리 부재의 사유를 가르고(빈 payload · sid) 목적지를 댄다" \
   || no "번들: 상태 디렉토리 부재 공시가 사유를 가르지 않거나 목적지가 없다"
-{ has "$G_BODY" '엔진 상태 디렉토리 없음' && has "$G_BODY" '엔진 init 거부'; } \
-  && ok "게이트: polite stop 금지 목록에 두 예외 경로(상태 디렉토리 없음 · init 거부)" \
+{ has "$G_BODY" '엔진 상태 디렉토리 없음' && has "$G_BODY" '엔진 init 거부' && has "$G_BODY" '결과 글을 내지 못함'; } \
+  && ok "게이트: polite stop 금지 목록에 세 예외 경로(상태 디렉토리 없음 · init 거부 · 결과 글을 내지 못함)" \
   || no "게이트: polite stop 금지 목록에서 예외 경로가 빠졌다"
+NO_TEXT="$(grep -F '**결과 글을 내지 못했으면**' <<<"$G_BODY")"
+{ grep -qF '`unavailable`' <<<"$NO_TEXT" && grep -qF '를 남긴 뒤 Step B 로 돌아간다' <<<"$NO_TEXT"; } \
+  && ok "게이트: 결과 글을 내지 못했을 때의 목적지 — record 후 Step B" \
+  || no "게이트: 결과 글을 내지 못한 뒤 어디로 가는지 적혀 있지 않다"
+grep -qF '앞서 받은 결과 글과 요약 값(`round_reviewed` · `approval_label` · 남은 항목)은 지금 값으로 넘기지 않고, 알 수 없다고 알린다' <<<"$NO_TEXT" \
+  && ok "게이트: 결과 글을 내지 못했으면 앞서 받은 값을 지금 값으로 넘기지 않는다" \
+  || no "게이트: 앞서 받은 리뷰 완료 · 남은 항목이 지금 값으로 넘어갈 수 있다"
+grep -qF 'audit §5 의 리뷰 완료는 「아니오」 와 그 사유로 적는다' <<<"$NO_TEXT" \
+  && ok "게이트: 결과 글을 내지 못한 리뷰는 기록에 완료로 적지 않는다" \
+  || no "게이트: 결과 글을 내지 못한 리뷰가 기록에 완료로 남을 수 있다"
 
-# ── 17. 웹 공시 — 러너가 보는 스위치 둘 ────────────────────────────────────────
+# ── 17. 웹 공시 — codex 의 웹 스위치 ────────────────────────────────────────
 has "$W_PROC" 'DEVBREW_SPEC_DISTILL_DISABLE_WEB=1' \
-  && ok "웹: 러너가 웹을 끄는 호스트 스위치를 공시한다" \
-  || no "웹: 공시가 러너의 웹 스위치를 대지 않는다"
-RUNNER="$ROOT/shared/docreview/scripts/run_docreview_codex_reviewer.sh"
-{ grep -qF '"${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" != "1"' "$RUNNER" && ! grep -qF 'DEVBREW_QUALITY_GATES_DISABLE_WEB' "$RUNNER"; } \
-  && ok "웹(사실): 러너의 웹 조건이 spec-distill 스위치를 보고 은퇴한 qg 스위치는 읽지 않는다 — 공시가 참이다" \
-  || no "웹(사실): 러너의 웹 조건이 바뀌었다 — 스위치 공시가 거짓이 됐다"
+  && ok "웹: codex 의 웹을 끄는 호스트 스위치를 공시한다" \
+  || no "웹: 공시가 codex 의 웹 스위치를 대지 않는다"
+grep -qx 'WEB_KILL_SWITCH_VAR=DEVBREW_SPEC_DISTILL_DISABLE_WEB' "$SD/scripts/codex-killswitch.conf" \
+  && ok "웹(사실): codex 의 웹 끄기 변수가 공시한 이름과 같다" \
+  || no "웹(사실): codex 의 웹 끄기 변수 이름이 바뀌었다 — 스위치 공시가 거짓이 됐다"
 
 # F4 AC9 · AC14 — 건너뜀 규칙(리뷰 부품 둘): 탐지는 건너뛰지 않는다 · 줄은 대기 줄 블록에 · 끄기 스위치와 다른 사실
 W_SKIP="$(section '건너뜀 — 모델 판단' | tr '\n' ' ' | tr -s ' ')"
@@ -475,8 +487,7 @@ for lit in '이 자리의 부품 둘 — 재비판 · codex — 을 이유를 �
            'codex 펜스를 통째로 건너뛰지 않고 그대로 돌린다.' \
            '펜스 머리의 `DEVBREW_MODEL_SKIP_EOF` 두 줄 사이 빈 줄을 이유 한 줄로 바꿔 돌린다' \
            '따옴표로 감싸지 않고 글자 그대로, 그 밖의 줄은 고치지 않는다' \
-           '펜스가 직전 산출물을 지운 뒤 러너만 부르지 않는다.' \
-           '펜스가 `(reason: model_skip)` 을 냈을 때만 건너뜀 줄을 더한다' \
+           '판결이 `SKIPPED` 일 때만 건너뜀 줄을 더한다' \
            '끄기 스위치로 꺼진 부품에는 건너뜀 줄을 쓰지 않는다' \
            '그 기록은 그대로 남긴다.' \
            '건너뛴 것을 나중에 돌리는 길은 호출자의 `#### B-S` 가 정한다.'; do

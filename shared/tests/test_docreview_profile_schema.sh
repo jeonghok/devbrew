@@ -2,16 +2,14 @@
 # guards: shared/docreview/scripts/docreview_state.py plugins/*/references/docreview-profiles/*.md
 #
 # `load_profile()` 은 최상위 키만 여분 키를 검사하고 `layer_rubric` 자신의 키는
-# 열거하지 않았다(Park P1 — 확인된 익스플로잇). codex 러너의 `_block_span("layer_rubric", …)`
-# 은 블록으로 옳게 좁히지만 그 블록 안에서 `_flow_list` 가 다시 무제한 last-match 를 하므로,
-# `layer_rubric` 밑에 더 깊이 들여쓴 셋째 키(블록 스칼라)의 미끼 `layer1`/`layer2` 가
-# 조용히 이긴다 — rc 0, 가드 미발동. 이 락은 `layer_rubric` 의 허용 키를 {layer1, layer2}
-# 로 닫는 게이트를 고정한다.
+# 열거하지 않았다(Park P1 — 확인된 익스플로잇). `layer_rubric` 밑에 더 깊이 들여쓴 셋째
+# 키(블록 스칼라)의 미끼 `layer1`/`layer2` 를 진짜 층 목록으로 읽는 쪽이 있으면 rc 0 으로
+# 조용히 이긴다. 이 락은 `layer_rubric` 의 허용 키를 {layer1, layer2} 로 닫는 게이트를 고정한다.
 #
 # 넷: ① 셋째 키(foo, 블록 스칼라 미끼) 거부(음) ② layer1·layer2 만 있는 정상 프로필은
 # 통과(양성 짝 — 이게 없으면 「전부 거부」로 구현해도 ①이 통과한다) ③ 실사용 프로필
 # 셋(design-doc·brief·generic)이 전부 통과(배포 회귀 방지) ④(컨트롤러 결의) 함수
-# 단위 검증만으로는 codex 러너 앞에 게이트가 실제로 서는지 증명하지 않으므로,
+# 단위 검증만으로는 라운드 앞에 게이트가 실제로 서는지 증명하지 않으므로,
 # `docreview_state.py init`(reviewing-document.md 「선결」의 라운드 진입 실경로)도 같은
 # 익스플로잇 프로필을 거부하는지 잰다.
 set -u
@@ -72,7 +70,7 @@ assert_eq "$n" "3" "배포 프로필은 정확히 셋(design-doc·brief·generic
 # ④ (컨트롤러 결의) 라운드 진입 실경로 — `docreview_state.py init` 이 reviewing-document.md
 # 「선결(1단계 앞, 매 라운드)」에 적힌 그대로다: `init --state-dir D --doc <doc> --profile
 # <profile>`. 이 경로가 같은 익스플로잇 프로필을 거부하지 못하면, load_profile() 을 닫아도
-# codex 러너 앞에 실제 게이트가 서지 않는다(함수 단위 단언만으로는 증명이 안 된다).
+# 라운드 앞에 실제 게이트가 서지 않는다(함수 단위 단언만으로는 증명이 안 된다).
 STATED="$TMPD/state-dir"
 mkdir -p "$STATED"
 DOCFAKE="$TMPD/fake-doc.md"
@@ -89,9 +87,7 @@ else
 fi
 
 # ⑤ (Task 3c R37) 중복 키. PyYAML 기본은 같은 키가 두 번 나오면 나중 값으로 조용히 덮고,
-# codex 러너의 stdlib 파서는 모양이 다른 중복(`[a]` 뒤 `- b`)에서 앞의 flow 값을 읽었다
-# (실측: 게이트 rc 0 · layer1 = ['marker_block_last'] — 러너 층 1 = 원래 여덟). 판정 지점을
-# 게이트 하나로 둔다: 중복 키가 있으면 진입에서 멈춘다. 모양이 다른 중복 둘(중첩·최상위) +
+# 어느 값을 읽을지는 읽는 쪽마다 갈린다. 판정 지점을 게이트 하나로 둔다: 중복 키가 있으면 진입에서 멈춘다. 모양이 다른 중복 둘(중첩·최상위) +
 # 같은 모양 중복 둘(web · ground_truth).
 python3 - "$DD" "$TMPD" <<'PY'
 import re, sys
@@ -126,8 +122,7 @@ else
   no "양성 짝: design-doc 이 거절됐다 — $(cat "$TMPD/err5")"
 fi
 
-# ⑥ (Task 3c R34) 본문 — 탐지·재비판 agent 와 codex 러너가 함께 읽는 루브릭. 공백뿐이면
-# 러너가 `profile_body_empty` 로 fail-closed 하고 게이트도 같은 판정을 낸다. 양의 짝은 ③
+# ⑥ (Task 3c R34) 본문 — 탐지 · 재비판 agent 가 함께 읽는 루브릭. 공백뿐이면 멈춘다. 양의 짝은 ③
 # (본문이 있는 배포 프로필 셋 통과).
 python3 - "$DD" "$TMPD/body-empty.md" <<'PY'
 import sys
@@ -140,8 +135,7 @@ rc=$?
 assert_eq "$rc" "2" "빈 본문(공백뿐) → profile-check rc 2"
 assert_file_grep "$TMPD/err6" 'profile_body_empty' "빈 본문 → 사유가 profile_body_empty 다"
 
-# ⑦ (Task 3c R43) 층 항목의 타입 — 러너는 문자열 목록이 아니면 멈춘다. 게이트도 같은 판정을 낸다
-# (`_str_list`). 양의 짝은 ③(배포 프로필 셋의 문자열 층 목록 통과).
+# ⑦ (Task 3c R43) 층 항목의 타입 — 문자열 목록이 아니면 멈춘다(`_str_list`). 양의 짝은 ③(배포 프로필 셋의 문자열 층 목록 통과).
 for lk in layer1 layer2; do
   python3 - "$DD" "$TMPD/l-$lk.md" "$lk" <<'PY'
 import re, sys
@@ -159,8 +153,7 @@ PY
 done
 
 # ⑧ (Task 3c 재리뷰 2 Minor 1) 층 범주명은 정규식이 아니다 — 게이트가 컴파일하지 않는다. `"c++"` 를
-# 게이트만 `bad_regex` 로 거절하고 러너는 받던 반대 방향 발산이었다(러너 쪽 셀은
-# test_docreview_codex.sh 의 l1-regexy). 양의 짝: 정규식 필드(fix_anchors)는 여전히 컴파일한다 —
+# `bad_regex` 로 거절하면 안 된다. 양의 짝: 정규식 필드(fix_anchors)는 여전히 컴파일한다 —
 # 층에서 푼 검사가 정규식 필드까지 번지면 거기서 RED.
 python3 - "$DD" "$TMPD/l1-regexy.md" "$TMPD/fa-badre.md" <<'PY'
 import re, sys
@@ -184,49 +177,6 @@ python3 "$SCRIPTS/docreview_state.py" profile-check "$TMPD/fa-badre.md" >/dev/nu
 rc=$?
 assert_eq "$rc" "2" "양의 짝: 정규식 필드 fix_anchors 에 못 여는 괄호 → profile-check rc 2"
 assert_file_grep "$TMPD/err8b" 'bad_regex:fix_anchors' "양의 짝: 사유가 bad_regex:fix_anchors 다"
-
-# ── category 사람말 사상 커버리지 (AC19') ──────────────────────────────────
-# 렌더는 프로필별이 아니라 «엔진 하나»다. 그래서 사상 코퍼스는 세 배포 프로필의 층 1·2 축
-# 전부 + 엔진이 직접 만드는 category(frozen_change 등)다. 두 프로필로 좁히면 가장 흔한
-# 항목(얼림 검사가 잡은 변경)이 상시 advisory 경로가 된다.
-#
-# 방향은 ∀ 다: 도출한 이름 «전부»가 사상에 있어야 한다. 여분 사상은 무해하다 — 방향은
-# ∀(도출 → 사상)만 잰다.
-note "── category 사람말 사상 — 코퍼스는 열거가 아니라 프로필에서 도출한다"
-MISSING="$(python3 - "$REPO_ROOT" <<'PY'
-import pathlib, sys, yaml
-root = pathlib.Path(sys.argv[1])
-sys.path.insert(0, str(root / "plugins" / "spec-distill" / "scripts"))
-from docreview_state import category_gloss
-names = set()
-profs = sorted(root.glob("plugins/*/references/docreview-profiles/*.md"))
-for p in profs:
-    fm = p.read_text(encoding="utf-8").split("---")[1]
-    lr = yaml.safe_load(fm)["layer_rubric"]
-    names |= set(lr.get("layer1") or []) | set(lr.get("layer2") or [])
-# 엔진이 직접 만드는 category — docreview_route.py 가 손으로 짓는 자리에서 온다.
-names |= {"frozen_change", "other"}
-print(len(profs), len(names))
-for n in sorted(names):
-    if category_gloss(n) is None:
-        print("MISSING", n)
-PY
-)"
-head_line="$(printf '%s\n' "$MISSING" | head -1)"
-n_prof_seen="$(printf '%s' "$head_line" | cut -d' ' -f1)"
-n_names="$(printf '%s' "$head_line" | cut -d' ' -f2)"
-# 배포 프로필은 셋이다(design-doc · brief · generic) — seed 프로필은 플러그인이 더는 싣지 않는다.
-if [ "${n_prof_seen:-0}" -ge 3 ] && [ "${n_names:-0}" -ge 25 ]; then
-  ok "사상: 프로필 ${n_prof_seen}개에서 category ${n_names}개를 도출했다 (양의 짝 — 아래 판정이 공허하지 않다)"
-else
-  no "사상: 프로필 ${n_prof_seen}개 · category ${n_names}개 — 도출이 무너졌다. 아래 판정이 공허하다"
-fi
-miss="$(printf '%s\n' "$MISSING" | grep -c '^MISSING ' || true)"
-if [ "${miss:-0}" -eq 0 ]; then
-  ok "사상: 도출한 category 전부에 사람말이 있다"
-else
-  no "사상: 사람말 없는 category ${miss}개 — $(printf '%s\n' "$MISSING" | sed -n 's/^MISSING //p' | tr '\n' ' ')"
-fi
 
 # ⑨ must_catch (설계 2026-09-27-review-stopping-criterion AC4) — 선택 필드. 지목한 축은 layer_rubric 안에
 # 있어야 하고(rubric 밖 → must_catch_unknown_axis), 빈 목록은 「무엇으로도 멈춘다」라 거부한다(must_catch_empty).

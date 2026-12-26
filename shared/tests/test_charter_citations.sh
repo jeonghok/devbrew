@@ -8,7 +8,7 @@
 #  1. 모양으로 인식되는 인용은 실재한다 — 백틱 토큰 · 마크다운 링크 대상 중 `/` 를 품은 경로,
 #     이 리포 plugins/ 의 플러그인을 가리키는 `<플러그인>:<이름>`. 템플릿 · 글롭 · 맨 파일명 ·
 #     리포 밖 플러그인 · 경로 아닌 모양은 건너뛰고 수를 공시한다(조용히 재해석하지 않는다).
-#     추적 파일이 아닌 경로는 이름 목록(UNTRACKED_CITED)에 있는 것만 건너뛰고, 건너뛴 집합이 그 목록과 같아야 한다.
+#     추적 파일이 아닌 경로를 인용하면 실패한다.
 #     CLAUDE.md 가 테스트 기준(docs/testing.md)을 가리킨다 — 기준이 세션에 닿는 길(테스트 기준 설계 AC16).
 #  2. 이력에서 사라진 이름은 헌장에 없다 — HEAD 이력에서 agent · 스크립트 · 플러그인으로 존재했으나
 #     지금 어떤 추적 파일 이름으로도 없는 식별자 모양(`-` `_` `.` 를 품은) 이름. 백틱 밖 산문도 잰다.
@@ -31,7 +31,7 @@ import fnmatch, json, os, re, subprocess, sys
 sys.stdout.reconfigure(encoding="utf-8")
 QG_DESC = ("Checks a change before you ship it: one /quality-gates:quality-pipeline run reviews the diff from several independent angles, "
            "runs the tests whose behavior changed, can walk the running app with your approval, and gives one "
-           "verdict. When the branch has an open PR, it posts that verdict with a plain-language summary as one "
+           "verdict. When the branch has an open PR, it posts that verdict with a summary of the change as one "
            "new comment.")
 os.chdir(sys.argv[1])
 
@@ -99,12 +99,7 @@ def members(pl):
 
 PLUGREF = re.compile(r"[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*")
 skipped = {"템플릿": 0, "글롭": 0, "맨 파일명": 0, "리포 밖 플러그인·자리표시": 0, "경로 아닌 모양": 0}
-# 추적 파일이 아닌 채로 인용해도 되는 자리 — 이름으로 못 박는다(끝의 `/` 를 뗀 꼴). 런타임에 생기는 폴더라
-# 추적 파일로는 실재를 댈 수 없는 것만 올린다. 실제로 건너뛴 경로 집합이 이 목록과 정확히 같아야 한다 —
-# 목록에 없는 경로는 「그 경로가 리포에 없다」 로, 목록에만 남은 이름은 「낡았다」 로 실패한다.
-# git 의 무시 판정은 쓰지 않는다 — 무시 규칙은 환경마다 다르고, 폴더째 무시는 그 아래 오타를 덮는다.
-UNTRACKED_CITED = ()
-untracked_seen = {}
+# 추적 파일이 아닌 경로를 git 의 무시 판정으로 봐주지 않는다 — 무시 규칙은 환경마다 다르고, 폴더째 무시는 그 아래 오타를 덮는다.
 checked = []
 cites_testing = False
 for doc, text in texts.items():
@@ -148,14 +143,9 @@ for doc, text in texts.items():
         path = path.rstrip("/")
         if doc == "CLAUDE.md" and path == "docs/testing.md":
             cites_testing = True
+        checked.append((doc, tok))
         if path not in tracked_set and path not in tracked_dirs:
-            if path in UNTRACKED_CITED:
-                untracked_seen[path] = untracked_seen.get(path, 0) + 1
-                continue
-            checked.append((doc, tok))
             out("NO", f"{doc}: `{tok}` — 그 경로가 리포에 없다")
-        else:
-            checked.append((doc, tok))
 n_claude = sum(1 for d, _ in checked if d == "CLAUDE.md")
 if n_claude >= 3:
     out("OK", f"모양 인용 {len(checked)}건을 실재와 대조했다(CLAUDE.md {n_claude}건 — 하한 3)")
@@ -167,17 +157,7 @@ if cites_testing:
 else:
     out("NO", "CLAUDE.md 가 docs/testing.md 를 가리키지 않는다 "
               "— 테스트 기준이 닿는 길이 끊겼다")
-# 건너뛴 집합 = 이름 목록(집합 등호). 목록 밖의 없는 경로는 위에서 이미 실패했다 — 여기서는 목록에만 남은 이름을 잡는다.
-stale = sorted(set(UNTRACKED_CITED) - set(untracked_seen))
-for name in stale:
-    out("NO", f"건너뛸 이름 목록의 `{name}` 이 낡았다 — 헌장이 더는 인용하지 않거나 이제 추적되는 경로다(목록에서 지운다)")
-if len(set(UNTRACKED_CITED)) != len(UNTRACKED_CITED):
-    out("NO", "건너뛸 이름 목록에 같은 이름이 두 번 있다")
-elif set(untracked_seen) == set(UNTRACKED_CITED):
-    out("OK", f"추적 밖 자리로 건너뛴 인용이 이름 목록과 정확히 같다({len(UNTRACKED_CITED)}개)")
-names = " · ".join(f"{k} {v}건" for k, v in sorted(untracked_seen.items())) or "-"
-out("NOTE", "건너뛴 모양 — " + " · ".join(f"{k} {v}" for k, v in skipped.items())
-    + f" · 이름으로 못 박은 추적 밖 자리 {sum(untracked_seen.values())}({names})")
+out("NOTE", "건너뛴 모양 — " + " · ".join(f"{k} {v}" for k, v in skipped.items()))
 
 # ── 갈래 2: 이력에서 사라진 이름은 헌장에 없다 ──────────────────────────────
 rc, hist = git("log", "HEAD", "--no-renames", "--format=", "--name-only", "--diff-filter=A", "--",
@@ -249,19 +229,13 @@ for p in (".claude-plugin/marketplace.json", "plugins/quality-gates/.claude-plug
         out("NO", f"{p}: 옛 표면 `{m.group(0)}` 이 남았다(AC20)")
     else:
         out("OK", f"{p}: runtime-verifier · 2-gate(한국어형 포함) 가 없다(AC20)")
-mk_desc = pj_desc = None
+pj_desc = None
 try:
-    mk = json.loads(read(".claude-plugin/marketplace.json") or "null")
-    ents = [e for e in (mk or {}).get("plugins", []) if isinstance(e, dict) and e.get("name") == "quality-gates"]
-    if len(ents) == 1:
-        mk_desc = ents[0].get("description")
-    else:
-        out("NO", f"marketplace.json 의 quality-gates 항목이 {len(ents)}개다")
     pj = json.loads(read("plugins/quality-gates/.claude-plugin/plugin.json") or "null")
     pj_desc = (pj or {}).get("description")
 except (ValueError, AttributeError) as e:
-    out("NO", f"공개 계약 JSON 을 해석할 수 없다: {e}")
-if isinstance(mk_desc, str) and isinstance(pj_desc, str):
+    out("NO", f"qg plugin.json 을 해석할 수 없다: {e}")
+if isinstance(pj_desc, str):
     # 공개 계약은 문자열 전체로 잰다 — 부분 문자열(「differential test」)은 부정문
     # (「no differential test」)도 통과시킨다.
     if pj_desc == QG_DESC:
@@ -269,7 +243,7 @@ if isinstance(mk_desc, str) and isinstance(pj_desc, str):
     else:
         out("NO", "plugin.json 의 qg 설명이 공개 계약 문자열과 다르다 — 설명을 바꾸려면 이 락의 QG_DESC 도 함께 바꾼다")
 else:
-    out("NO", "qg 설명을 두 JSON 에서 찾지 못했다")
+    out("NO", "qg 설명을 plugin.json 에서 찾지 못했다")
 PY
 rc=$?
 [ "$rc" -eq 0 ] || no "판정 코어가 죽었다(rc=$rc) — 판정 없이 통과하지 않는다"

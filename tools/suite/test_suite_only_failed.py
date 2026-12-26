@@ -12,7 +12,7 @@ from test_suite_timing import (  # noqa: E402
     RepoMixin, BASE, BASE_WITHOUT_FAIL, NODE, NODE_TEST, FAIL_OUT, clean_env)
 
 NODE_PATH = "plugins/p/tests/n.test.mjs"
-ALL_TARGETS = 2 + 3   # BASE 의 셸 둘 · python 셋(node 없는 레포)
+ALL_TARGETS = 2 + 2   # BASE 의 셸 둘 · python 둘(node 없는 레포 — shared/tests 는 셸 테스트뿐이다)
 PARTIAL = "run-all: 일부만 돌았다 — 대상 %d개(SUITE_ONLY_FAILED_FILE)\n"
 DROPPED = "run-all: 실패 목록을 읽지 못해 전부 돈다 — %s: %s\n"
 
@@ -73,12 +73,18 @@ class OnlyFailedTests(RepoMixin, unittest.TestCase):
     def test_ac24_unreadable_line_runs_all(self):
         repo = self.make_repo(BASE)
         only = self.list_file("broke\nplugins/p/tests/test_fail.sh: broke\n")
-        self.check_runs_all(repo, only, "대상 경로 꼴이 아닌 줄이 있다", "broke")
+        self.check_runs_all(repo, only, "대상 경로 꼴이 아닌 줄이 있다", "1번째 줄")
+
+    def test_bad_line_reported_by_number_not_text(self):
+        only = self.list_file("shared/tests/test_pass.sh: x\n\nsecret-looking text\n")
+        rc, out, err, ran = self.run_listed(self.make_repo(BASE), only)
+        self.assertEqual(err, DROPPED % ("대상 경로 꼴이 아닌 줄이 있다", "3번째 줄"))
+        self.assertNotIn("secret-looking", err + out)
 
     def test_ac24_placeholder_target_unreadable(self):
         repo = self.make_repo(BASE)
         line = "<tree>/shared/tests/test_pass.sh: x"
-        self.check_runs_all(repo, self.list_file(line + "\n"), "대상 경로 꼴이 아닌 줄이 있다", line)
+        self.check_runs_all(repo, self.list_file(line + "\n"), "대상 경로 꼴이 아닌 줄이 있다", "1번째 줄")
 
     def test_shape_edges(self):
         # 꼴 밖: <p> · <d> 에 / · 이름이 test_*.sh 가 아님 · 접두가 다름 / 꼴 안: … 에 / 가 있는 셸 대상
@@ -87,11 +93,11 @@ class OnlyFailedTests(RepoMixin, unittest.TestCase):
                      "plugins/p/tests/footest_x.sh: x", "plugins/p/test_x.sh: x",
                      "tools/: x", "plugins//tests: x", "plugins/p/tests/x.mjs: x"):
             rc, out, err, ran = self.run_listed(repo, self.list_file(line + "\n"))
-            self.assertEqual(err, DROPPED % ("대상 경로 꼴이 아닌 줄이 있다", line), line)
+            self.assertEqual(err, DROPPED % ("대상 경로 꼴이 아닌 줄이 있다", "1번째 줄"), line)
             self.assertEqual(len(ran), ALL_TARGETS, line)
         only = self.list_file("shared/tests/sub/test_deep.sh: x\nshared/tests: FAIL: a (m.C)\n")
         rc, out, err, ran = self.run_listed(repo, only)
-        self.assertEqual((rc, out, err, ran), (0, "", PARTIAL % 1, ["shared/tests"]))
+        self.assertEqual((rc, out, err, ran), (0, "", PARTIAL % 0, []))
 
     def test_unreadable_file_and_relative_path_run_all(self):
         repo = self.make_repo(BASE)

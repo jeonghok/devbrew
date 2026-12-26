@@ -3,7 +3,7 @@
 #
 #   fingerprint --out <file>        코드 상태 지문(HEAD · 추적 파일 변경 · 무시되지 않는 untracked)
 #   fingerprint 는 --out 이 <top>/.claude/quality-gates/<sid>/ 아래일 때만 그 세션의 등록된 일회용 사본
-#   (.claude/worktrees/qg-(base|head)-<sid 8자>)을 지문에서 뺀다 — 그 밖의 --out 은 새로 빼지 않는다.
+#   (.claude/worktrees/ 의 qg-(base|head)-<sid 8자> · qg-codex-<sid 8자>-<실행 id>)을 지문에서 뺀다 — 그 밖의 --out 은 새로 빼지 않는다.
 #   fingerprint 는 마지막 줄에 `sha256: <지문 파일의 해시>` 를 낸다 — 부른 쪽이 그 값을 리포 밖(대화)에 들고 있다가
 #   compare 에 넘기면, 걷는 사이 리포 안의 before 지문을 고쳐 쓴 것이 드러난다.
 #   compare [--before-sha256 <hex>] <before> <after>

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
+# guards: shared/worktree/seal-worktree.sh shared/worktree/qg-worktree.sh
 # test_seal_no_side_effects.sh — scripts/seal-worktree.sh (설계 §6.4.1, AC14).
 #
 # 회귀 락의 핵심은 **봉인 트리에 임시 인덱스 파일이 없다** 이다 — 설계의 실측이
 # 정확히 그 결함(인덱스를 리포 안 추적 자리에 두면 봉인 트리에 들어간다)을 잡았다.
 # 위치가 아니라 **결과**를 잰다.
 set -u
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' shared/worktree/seal-worktree.sh shared/worktree/qg-worktree.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 SEAL="$PLUGIN_ROOT/scripts/seal-worktree.sh"
@@ -105,6 +107,23 @@ case_index_file_cleaned_up() {
   local left; left=$(find "$(git rev-parse --git-dir)" -name 'qg-seal-*' 2>/dev/null | grep -c .)
   assert_eq "$left" "0" "봉인 후 임시 인덱스 파일이 남지 않는다"
   cleanup
+}
+
+# 강제로 끊긴 봉인이 남긴 것은 하루 뒤의 봉인이 치운다. 새것(도는 봉인의 것일 수 있다)과 다른 이름은 그대로다.
+case_old_leftovers_are_removed() {
+  local name kind
+  for kind in "보통 레포" "\`.git\` 이 링크인 레포"; do
+    mk_repo
+    for name in qg-seal-aaaaaaaa.1.index qg-seal-aaaaaaaa.1.index.lock qg-seal-bbbbbbbb.2.index qg-seal-notes index.old; do
+      : > ".git/$name"
+      case "$name" in *bbbbbbbb*) ;; *) touch -t 202001010000 ".git/$name" ;; esac
+    done
+    [ "$kind" = "보통 레포" ] || { mv .git "$REPO.git" && ln -s "$REPO.git" .git; }
+    assert_grep "$(bash "$SEAL" seal "$SID")" '^[0-9a-f]{40}$' "남은 것이 있어도 봉인한다(${kind})"
+    assert_eq "$(cd .git && ls -d qg-seal-* index.old | tr '\n' ' ')" "index.old qg-seal-bbbbbbbb.2.index qg-seal-notes " "하루 넘은 봉인 인덱스와 lock 만 지운다(${kind})"
+    rm -rf "$REPO.git"
+    cleanup
+  done
 }
 
 # 흔한 사용자 리포 — .claude/ 를 무시하지 않는다(.claude/settings.json 을 커밋한다).
@@ -249,7 +268,7 @@ case_usage() {
 }
 
 for c in case_seal_content case_no_index_in_tree case_no_side_effects \
-         case_index_file_cleaned_up case_seal_succeeds_when_claude_dir_not_ignored \
+         case_index_file_cleaned_up case_old_leftovers_are_removed case_seal_succeeds_when_claude_dir_not_ignored \
          case_seal_excludes_qg_namespace case_seal_excludes_qg_namespace_when_ignored \
          case_seal_succeeds_with_unreadable_file_in_namespace \
          case_seal_preserves_head_tracked_file_in_namespace \

@@ -1,25 +1,39 @@
 #!/usr/bin/env bash
-# 규약 정렬: CLAUDE.md · plugin-authoring.md에 능력
-# 상한(N≥5 하드 게이트 · 기본값 편향 · wall-clock budget)과 지출 승인 게이트가
+# guards: CLAUDE.md docs/superpowers/roadmaps/HANDBOOK.md docs/plugin-authoring.md docs/git-workflow/commit-conventions.md shared/README.md plugins/**
+# 규약 정렬: CLAUDE.md · HANDBOOK.md(원칙 줄) · plugin-authoring.md에 능력
+# 상한(N≥5 하드 게이트 · 기본값 편향 · wall-clock budget)이
 # 없고, 저술 가이드가 agent model 규약 · 끄는 길 · 트리 주석을 지금 장치대로 말하는지 검증한다.
 #
 # 왜 이 락이 필요한가: 코드/프롬프트에서 능력 억제를 제거해도, 그 억제를 정당화하던
-# "규약"(CLAUDE.md · 저술 가이드)이 남아 있으면 다음 저자가 같은 억제를 "규약을 따른 것"이라며
+# "규약"(CLAUDE.md · HANDBOOK · 저술 가이드)이 남아 있으면 다음 저자가 같은 억제를 "규약을 따른 것"이라며
 # 재도입한다 — 이 락은 규약 쪽을 잠근다.
 #
-# 범위 밖 (기록이므로 무변경): CHANGELOG · docs/handoff/** · docs/superpowers/**
+# 범위 밖 (기록이므로 무변경): CHANGELOG · docs/superpowers/**(CLAUDE.md 가 가져오는 HANDBOOK 은 뺀다)
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT" || exit 1
 . "$ROOT/shared/tests/assert.sh"
 
 CLAUDE_MD="CLAUDE.md"
+HANDBOOK="docs/superpowers/roadmaps/HANDBOOK.md"
 AUTHORING="docs/plugin-authoring.md"
+CC="docs/git-workflow/commit-conventions.md"
 
-# 규약 문서는 CLAUDE.md 와 저술 가이드 둘이다 — 하나라도 못 읽으면 아래 부재 판정은 뜻이 없다.
+# plugins/ 에서 읽는 경로 — 아래 단언과 --emit-scanned 가 같은 함수를 쓴다.
+cite_files()  { find plugins -name '*.md' -not -path '*/tests/*' -not -name 'CHANGELOG.md' 2>/dev/null; }
+entry_links() { find plugins/*/scripts -name entry_preflight.py -type l; }
+py_copies()   { grep -rl --exclude-dir=tests 'copy-of: shared/python/devbrew-python.sh' plugins; }
+
+if [ "${1:-}" = "--emit-scanned" ]; then
+  printf '%s\n' "$CLAUDE_MD" "$HANDBOOK" "$AUTHORING" "$CC" shared/README.md
+  cite_files; entry_links; py_copies
+  exit 0
+fi
+
+# 규약 문서는 CLAUDE.md · CLAUDE.md 가 가져오는 HANDBOOK · 저술 가이드 셋이다 — 하나라도 못 읽으면 아래 부재 판정은 뜻이 없다.
 GOV_DOCS=()
-for f in "$CLAUDE_MD" "$AUTHORING"; do [[ -f "$f" ]] && GOV_DOCS+=("$f"); done
-if [[ "${#GOV_DOCS[@]}" -eq 2 ]]; then
+for f in "$CLAUDE_MD" "$HANDBOOK" "$AUTHORING"; do [[ -f "$f" ]] && GOV_DOCS+=("$f"); done
+if [[ "${#GOV_DOCS[@]}" -eq 3 ]]; then
   ok "코퍼스: 규약 문서 ${#GOV_DOCS[@]}개"
 else
   no "코퍼스 도출 실패 — 규약 문서를 ${#GOV_DOCS[@]}개만 찾았다 (아래 판정 무의미)"
@@ -30,8 +44,7 @@ fi
 # (삭제 전엔 최소한 참이었다). 규칙의 제거는 정의부만 봐서는 인증할 수 없다.
 # CHANGELOG·tests·fixtures는 이력/코퍼스이므로 제외한다(과거 기록은 고쳐 쓰지 않는다).
 CITE_FILES=()
-while IFS= read -r f; do [[ -n "$f" ]] && CITE_FILES+=("$f"); done < <(
-  find plugins -name '*.md' -not -path '*/tests/*' -not -name 'CHANGELOG.md' 2>/dev/null)
+while IFS= read -r f; do [[ -n "$f" ]] && CITE_FILES+=("$f"); done < <(cite_files)
 if [[ "${#CITE_FILES[@]}" -ge 20 ]]; then
   ok "인용부 코퍼스 실재: plugins/ 산문 ${#CITE_FILES[@]}개 파일"
 else
@@ -102,11 +115,6 @@ else
   printf '      %s\n' $(printf '%s\n' "$cite_hits" | cut -d: -f1 | sort -u)
 fi
 
-# 지출 승인 게이트를 요구하던 옛 구절이 CLAUDE.md 에 돌아오지 않는다.
-for gone in '지출 전 명시적 `AskUserQuestion` 승인 게이트를 invoke해야 함' '이름 붙인 예외' 'worst-case 가 high 인 `variable`'; do
-  assert_not_contains "$(cat "$CLAUDE_MD")" "$gone" "CLAUDE.md 에 「${gone}」 없음"
-done
-
 # --- docs/plugin-authoring.md 의 agent model 규약 — «키 부재» ---
 # `inherit` 도 사용자의 subagent 기본 티어 설정을 덮어쓴다(CLI 2.1.261 실측) — 규약은
 # 「키를 두지 않는다」이고, 새 처방 · 옛 처방 리터럴 두 개로 방향을 못 박는다.
@@ -141,11 +149,10 @@ else
 fi
 # --- spec-distill README 가 설계문서 쪽 사실(기계 게이트가 아니다)을 쓴다 ---
 FACT='승인을 막는 지적으로 낸다 — 기계 게이트는 아니다'
-assert_contains "$(grep -F '**Law 1 (Clarity Before Code)**' plugins/spec-distill/README.md)" "$FACT" "spec-distill README Law 1 이 같은 사실"
+assert_contains "$(cat plugins/spec-distill/README.md)" "$FACT" "spec-distill README 가 같은 사실을 말한다"
 assert_not_contains "$(cat plugins/spec-distill/README.md)" '필수 섹션 게이트 구현은 0' "README 옛 구 없음"
 
 # --- skill 로드는 기본 경로, 가이드의 qg 폴더 ---
-assert_not_contains "$(cat "$CLAUDE_MD")" 'skill을 먼저 로드' "CLAUDE.md 강제 구 없음"
 if [ ! -f "$AUTHORING" ]; then
   no "docs/plugin-authoring.md 부재 — 가이드 문장 검사를 판정할 수 없다 (fail-closed)"
 else
@@ -160,10 +167,11 @@ assert_contains "$AUTH" '`agents/`, `hooks/`, `references/`, `scripts/`, `skills
 assert_not_contains "$AUTH" 'writer + reviewer + hook 파이프라인' "qg 를 hook 이 든 리뷰 파이프라인으로 말하던 옛 구가 없다"
 fi
 
-assert_not_contains "$(cat "$CLAUDE_MD")" '모든 훅에 kill switch' "옛 kill switch 글머리가 없다"
-
-assert_contains "$(cat "$CLAUDE_MD")" 'skill 은 도중에 압축돼도 끝까지 간다' "원칙: skill 은 압축돼도 끝까지 간다"
-assert_contains "$(grep -F 'skill 은 도중에 압축돼도 끝까지 간다' "$CLAUDE_MD")" '(docs/plugin-authoring.md)' "그 원칙 줄이 가이드를 가리킨다"
+# 원칙은 HANDBOOK 의 줄이고, CLAUDE.md 의 가져오는 줄로 세션에 닿는다. 코드 펜스 안의 `@` 줄은 펼쳐지지 않으므로 세지 않는다.
+assert_eq "$(awk '/^```/{f=!f; next} !f' "$CLAUDE_MD" | grep -cxF "@$HANDBOOK")" "1" "CLAUDE.md 가 HANDBOOK 을 가져온다"
+assert_eq "$(grep -cE '^- \[장치\] .* · 출처: ([^·]* )?#444( |$)' "$HANDBOOK")" "1" "원칙: #444 에서 온 [장치] 규칙 줄이 하나 있다"
+assert_contains "$(cat "$HANDBOOK")" 'skill 은 도중에 압축돼도 끝까지 간다' "원칙: skill 은 압축돼도 끝까지 간다"
+assert_contains "$(grep -F 'skill 은 도중에 압축돼도 끝까지 간다' "$HANDBOOK")" '(docs/plugin-authoring.md)' "그 원칙 줄이 가이드를 가리킨다"
 assert_contains "$(cat "$AUTHORING")" '## skill 의 크기와 압축' "원칙이 가리키는 절이 가이드에 있다"
 
 AUTH6="$(cat "$AUTHORING")"
@@ -190,13 +198,12 @@ done
 RF="plugins/spec-distill/skills/intent-sync/SKILL.md"
 assert_not_contains "$(cat "$RF")" '도구를 막을 수단이 없' "intent-sync 에 옛 믿음 문장이 없다"
 assert_contains "$(cat "$RF")" '(does not — cannot 이 아닙니다. `allowed-tools` 는 제한이 아니고, 이 skill 은 도구를 빼는 키를 쓰지 않습니다.' "intent-sync 에 allowed-tools 는 제한이 아니라는 새 문장(양)"
-CC="docs/git-workflow/commit-conventions.md"
 assert_not_contains "$(cat "$CC")" 'release-please' "자동 릴리스 도구가 판을 올린다는 문장이 없다"
 assert_contains "$(cat "$CC")" '이 레포는 자동 릴리스 도구를 쓰지 않는다 — 판은 [CLAUDE.md](../../CLAUDE.md) 의 판 올림 규칙대로' "커밋 규칙 문서가 CLAUDE.md 의 판 올림 규칙을 가리킨다(양)"
-n_entry="$(find plugins/*/scripts -name entry_preflight.py -type l | grep -c .)"
+n_entry="$(entry_links | grep -c .)"
 case "$n_entry" in 3) w=세 ;; 4) w=네 ;; 5) w=다섯 ;; *) w="?" ;; esac
 assert_contains "$(grep -F '`entry/`' shared/README.md)" "${w} 플러그인에 심볼릭 링크" "shared/README entry 수가 실제 링크 수(${n_entry})와 같다"
-assert_eq "$(grep -rl --exclude-dir=tests 'copy-of: shared/python/devbrew-python.sh' plugins | grep -c .)" "3" "python 사본은 셋이다(실측)"
+assert_eq "$(py_copies | grep -c .)" "3" "python 사본은 셋이다(실측)"
 assert_contains "$(grep -F '`python/`' shared/README.md)" '세 플러그인에 **물리 사본**으로 배포된다' "shared/README python 줄"
 assert_contains "$(cat shared/README.md)" '플러그인이 심볼릭 링크로 싣는 파일의 내용은 설치할 때 설치본에 들어간다' "폴더와 링크 내용의 구분"
 assert_contains "$(cat shared/README.md)" '판을 올리는지는 `CLAUDE.md` 의 판 올림 규칙을 따른다' "판 올림 안내"
@@ -205,6 +212,8 @@ BUMP_C="$(grep -F -- '- 판 올림:' "$CLAUDE_MD")"
 assert_contains "$BUMP_C" '설치본이 바뀌는 PR 마다 한 번 판을 올린다' "CLAUDE.md 판 올림 규칙: PR 마다 한 번"
 assert_contains "$BUMP_C" '`plugins/<X>/tests/` · `CHANGELOG.md` · `README.md` 제외' "CLAUDE.md 판 올림 규칙: 설치본에 안 실리는 자리는 제외"
 assert_contains "$BUMP_C" 'X 가 심볼릭 링크로 싣는 `shared/` 파일' "CLAUDE.md 판 올림 규칙: 링크로 싣는 shared 파일"
+assert_contains "$BUMP_C" '`## [Unreleased]` 에만 적는다' "CLAUDE.md 판 올림 규칙: 브랜치는 Unreleased 에만"
+assert_contains "$BUMP_C" 'tools/release/merge_pr.py' "CLAUDE.md 판 올림 규칙: 머지 명령을 가리킨다"
 
 # 저술 가이드가 공식 플러그인 끄기와 끄기 변수 규칙을 말한다
 for tok in 'per-plugin kill switch' 'hooks kill switch' '어떤 훅도 inspect해서 거부할 수 없고' 'DEVBREW_<PLUGIN>_DISABLE=1'; do

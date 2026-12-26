@@ -1,5 +1,6 @@
 """R7 §3-2 · §3-3 — ledger_sweep.py (AC9) + 옛 GC 가 .docreview 를 지우지 않음(AC6 픽스처, R-g)."""
 import fcntl
+import io
 import os
 import shutil
 import subprocess
@@ -8,11 +9,13 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 SWEEP = SCRIPTS / "ledger_sweep.py"
 sys.path.insert(0, str(SCRIPTS))
 import docreview_state  # noqa: E402
+import ledger_sweep  # noqa: E402
 REPO = Path(__file__).resolve().parents[3]
 OLD_GC_COMMIT = "9b7a5e07"
 OLD = time.time() - 30 * 3600          # TTL(24h) 너머
@@ -110,12 +113,92 @@ class LedgerRootTest(Base):
         self.assertTrue(d.exists())
         self.assertIn("읽지 못한 원장 1개 남김 — %s" % d, out)
 
+    def test_unreadable_ledgers_named_up_to_three(self):
+        ds = [self.root / ".docreview" / ("x%d-0000000000000000" % i) for i in range(5)]
+        for n, tail in ((3, ""), (5, " 외 2개")):
+            for d in ds[:n]:
+                d.mkdir(parents=True, exist_ok=True)
+            _, out, _ = self.sweep()
+            self.assertIn("읽지 못한 원장 %d개 남김 — %s%s\n" % (n, " · ".join(map(str, ds[:3])), tail), out)
+
     def test_relative_doc_path_is_unreadable(self):
         d = self.root / ".docreview" / "rel-0000000000000000"
         write_ledger(d, "docs/gone.md"); age(d)
         rc, out, _ = self.sweep()
         self.assertTrue(d.exists())
         self.assertIn("읽지 못한 원장 1개 남김 — %s" % d, out)
+
+    def test_one_ledger_that_does_not_close_does_not_keep_the_later_ones(self):
+        ledgers = []
+        for i in range(5):
+            ledger = self.root / ".docreview" / ("l%d-0000000000000000" % i)
+            write_ledger(ledger, str(self.docs / "gone.md"))
+            (ledger / "codex").mkdir()
+            (ledger / "codex/run-0a1b2c3d.json").write_text("{}", encoding="utf-8")
+            ledgers.append(ledger)
+        clock, asked, real = [0.0], [], subprocess.run
+
+        def fake(argv, **more):
+            if "close" not in argv:
+                return real(argv, **more)
+            asked.append(argv[argv.index("close") + 1])
+            clock[0] += 25
+            return subprocess.CompletedProcess(argv, 1, ("codex-review: FAILED %s\n" % verdict).encode())
+        for verdict, want in (("state_unreadable", ["--now"] * 5), ("cleanup_failed", ["--now"] * 5),
+                              ("window_alive", ["--now"] * 3 + ["--check"] * 2), ("hc_missing", ["--now"] + ["--check"] * 4)):
+            with self.subTest(verdict), mock.patch.object(ledger_sweep.subprocess, "run", fake), \
+                    mock.patch.object(ledger_sweep.time, "monotonic", lambda: clock[0]), mock.patch("sys.stderr", io.StringIO()) as told:
+                asked.clear()
+                close = ledger_sweep.CodexCloser(self.root)
+                self.assertEqual(([close(ledger) for ledger in ledgers], asked), ([False] * 5, want))
+                # 닫아 본 원장만 닫지 못한 까닭을 싣는다
+                self.assertEqual([verdict in line for line in told.getvalue().splitlines()], [how == "--now" for how in want])
+
+    def ledger_with_run(self, name):
+        ledger = self.root / ".docreview" / (name + "-0000000000000000")
+        write_ledger(ledger, str(self.docs / "gone.md"))
+        (ledger / "codex").mkdir()
+        (ledger / "codex/run-0a1b2c3d.json").write_text("{}", encoding="utf-8")
+        age(ledger)
+        return ledger
+
+    def sweep_with(self, close):
+        """`close(원장, --now 나 --check)` 가 내는 (종료 코드, 판결) 로 닫기를 대신해 정리를 한 번 돌린다."""
+        real = subprocess.run
+
+        def fake(argv, **more):
+            if "close" not in argv:
+                return real(argv, **more)
+            code, verdict = close(Path(argv[-1]).parent, argv[argv.index("close") + 1])
+            return subprocess.CompletedProcess(argv, code, ("codex-review: %s\n" % verdict).encode())
+        with mock.patch.object(ledger_sweep.subprocess, "run", fake), mock.patch("sys.stderr", io.StringIO()):
+            ledger_sweep.sweep_ledgers(self.root, 24 * 3600 * 10**9, ledger_sweep.Report())
+
+    def test_ledgers_that_never_close_do_not_starve_the_later_ones(self):
+        for i in range(6):
+            self.ledger_with_run("a%d" % i)
+        last, clock = self.ledger_with_run("z"), [0.0]
+
+        def close(ledger, how):
+            if how == "--check":
+                return 1, "FAILED still_open"
+            clock[0] += 11
+            return (0, "CLOSED") if ledger == last else (1, "FAILED window_alive")
+        with mock.patch.object(ledger_sweep.time, "monotonic", lambda: clock[0]):
+            self.sweep_with(close)
+            self.assertTrue(last.exists())   # 첫 정리의 예산은 앞의 여섯이 쓴다
+            self.sweep_with(close)
+        self.assertFalse(last.exists())
+
+    def test_a_ledger_used_again_while_closing_stays_new(self):
+        ledger = self.ledger_with_run("a")
+
+        def close(_, how):
+            (ledger / "codex/run-0a1b2c3d.json").write_text("{ }", encoding="utf-8")
+            (ledger / "critic.txt").write_text("새 라운드", encoding="utf-8")
+            return 1, "FAILED window_alive"
+        self.sweep_with(close)
+        self.assertGreater((ledger / "codex/run-0a1b2c3d.json").stat().st_mtime, time.time() - 3600)
 
     def test_docreview_symlink_uncountable(self):
         outside = self.tmp / "outside"; outside.mkdir()

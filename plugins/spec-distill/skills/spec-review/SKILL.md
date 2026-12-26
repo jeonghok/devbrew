@@ -4,13 +4,13 @@ description: >
   Use right after superpowers:brainstorming writes and commits a design doc
   (`...-design.md` in the design-doc folder `specs_dir`), before superpowers:writing-plans — this review takes the
   place where brainstorming, after its builder check and that check's questions, hands the document
-  over for approval. Pass the design doc path as the argument. Optionally pass `--bundle <epic bundle or context brief>` — it must be the file the design doc's `source_intent` names. Runs the shared
+  over for approval. Pass the design doc path as the argument. Optionally pass `--bundle <epic bundle, context brief, or job file (INTENT.md)>` — it must be the file the design doc's `source_intent` names. Runs the shared
   document-review engine with the design-doc profile (snapshot → detection → codex → anonymize →
   re-critique → freeze-check and routing → gate) inside a single turn and closes with the shared
   proceed gate. Design-mode only — the context brief has its own reviewers (reviewing-brief).
 metadata:
   cost_class: medium
-argument-hint: <설계문서 경로> [--bundle <에픽 묶음|context brief>]
+argument-hint: <설계문서 경로> [--bundle <에픽 묶음|context brief|과제 파일>]
 allowed-tools:
   - Bash(python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill spec-review)
 ---
@@ -29,9 +29,9 @@ allowed-tools:
 | 그 자리의 내용 | 동작 |
 |---|---|
 | `[devbrew-entry] ok …` | 아래 의존 확인 펜스로 간다. 그 줄의 `root=` 값을 `## 입력` 에서 쓴다 |
-| `[devbrew-entry] error …` | `[spec-distill] spec-review 사전 검사 실패 — <reason= 값>.` 과 `[spec-distill] 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리).` 를 내고 멈춘다 |
-| `[shell command execution disabled by policy]` | `[spec-distill] spec-review 사전 검사 불가(정책) — disableSkillShellExecution 이 사전 검사를 막았다.` 와 위 복귀 문장을 내고 멈춘다 |
-| 감시줄 없음 · 그 밖 | `[spec-distill] spec-review 사전 검사 결과 없음 — 그 자리에 감시줄이 없다(치환 실패 · 출력 소실). 정책 설정과는 무관하다.` 와 위 복귀 문장을 내고 멈춘다 |
+| `[devbrew-entry] error …` | 사전 검사가 실패했다는 것과 `reason=` 값을 알리고, `[spec-distill] 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리).` 를 내고 멈춘다 |
+| `[shell command execution disabled by policy]` | `disableSkillShellExecution` 정책이 사전 검사를 막았다는 것을 알리고, 위 복귀 문장을 내고 멈춘다 |
+| 감시줄 없음 · 그 밖 | 그 자리에 감시줄이 없어(치환 실패 · 출력 소실) 사전 검사 결과가 없다는 것과 정책 설정과는 무관하다는 것을 알리고, 위 복귀 문장을 내고 멈춘다 |
 
 의존 확인 — 아래 펜스를 Bash 로 한 번 돌린다.
 
@@ -44,7 +44,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 |---|---|
 | rc 0 (`[devbrew-deps] ok …`) | 아래 `## 진입 검사`(1.5)로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 — 위 복귀 문장을 덧붙인다 |
-| 그 밖 | `[spec-distill] spec-review 의존 확인 실패 — 필요한 프로그램을 확인하지 못했다(rc <값>).` 과 위 복귀 문장, 펜스 출력을 내고 멈춘다 |
+| 그 밖 | 의존 확인이 실패해 필요한 프로그램을 확인하지 못했다는 것과 rc 값을 알리고, 위 복귀 문장과 펜스 출력을 내고 멈춘다 |
 
 ## 진입 검사
 
@@ -101,7 +101,7 @@ printf '%s\n' "$verdict"
 
 마지막 줄이 정확히 `review-entry: PROCEED` 일 때만 `## 입력` 을 거쳐 `## 절차` 로 간다.
 그 밖이면 — `review-entry: DISABLED:<사유>` — 펜스가 낸 `[spec-distill]` 줄(실패 사유 ·
-advisory · 복귀 지시)을 **그대로** 한 단락으로 보이고 게이트 없이 끝난다(그 단락의 마지막 문장이 복귀
+advisory · 복귀 지시)을 **그대로** 보이고 게이트 없이 끝난다(그 줄들의 마지막이 복귀
 지시다). `PROCEED` 여도 `[spec-distill]` 줄(은퇴
 스위치 공시)이 있으면 그대로 보인다.
 
@@ -119,7 +119,7 @@ advisory · 복귀 지시)을 **그대로** 한 단락으로 보이고 게이트
 - `bundle_arg` — `--bundle` 값(없으면 빈 값)
 - `repo_root` — 진입 단계 감시줄의 `root=` 값
 - `bundle_path` — 아래 번호 대조 진입 펜스가 낸 `bundle-entry: PROCEED` 뒤 경로
-- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글 그대로). 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 리더 부르기는 그대로 잇는다
+- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글. token · key · credential 로 보이는 값은 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다). `single-roadmap.md` 를 따르는 일은 그 파일이 정한 고른 글을 넣는다. 그 밖에 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 리더 부르기는 그대로 잇는다
 
 <!-- path-assign:begin -->
 ```bash
@@ -129,7 +129,7 @@ DEVBREW_PATH_EOF
 ```
 <!-- path-assign:end -->
 
-인자에 `--bundle <에픽 묶음|context brief>` 가 붙으면 그 값을 `bundle_arg` 로 뗀다 — 설계문서 경로는 첫 인자다. 상태 디렉토리 블록 다음, 엔진 라운드 전에 아래 펜스를 한 번 돌린다. 펜스 앞에 `spec_path` · `bundle_arg` · `repo_root` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다. `--bundle` 은 리뷰어에게 가지 않는다 — 리뷰어는 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 로 정답 출처에 닿고, 이 펜스는 그 값이 그 머리 키와 같은 파일인지 확인해 진입 대조와 승인 때 로드맵 위치의 입력으로 쓴다.
+인자에 `--bundle <에픽 묶음|context brief|과제 파일>` 가 붙으면 그 값을 `bundle_arg` 로 뗀다 — 설계문서 경로는 첫 인자다. 상태 디렉토리 블록 다음, 엔진 라운드 전에 아래 펜스를 한 번 돌린다. 펜스 앞에 `spec_path` · `bundle_arg` · `repo_root` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다. `--bundle` 은 리뷰어에게 가지 않는다 — 리뷰어는 설계문서 frontmatter `source_intent`(옛 문서는 `source_interview`) 로 정답 출처에 닿고, 이 펜스는 그 값이 그 머리 키와 같은 파일인지 확인해 진입 대조와 승인 때 로드맵 위치의 입력으로 쓴다.
 
 <!-- bundle-entry:begin -->
 ```bash
@@ -207,18 +207,19 @@ fi
 ### 대상 부재 — 게이트 없이 끝나는 경로 (정본 Step A)
 
 `$spec_path` 가 working-tree 에 없거나(삭제된 워크트리 경로 등) 인자 없이 불려 후보를 고르지
-않았으면 게이트를 띄우지 않고 이 문면 그대로 끝낸다. 승인 게이트 직전에도 같은 확인을 한 번 더
-한다.
+않았으면 게이트를 띄우지 않는다. 어느 설계문서 경로가 없는지와 그 까닭(working-tree 에 없거나 후보를 고르지
+않았다), handoff 를 진행하지 않는다는 것을 알리고, 아래 복귀 문장을 그대로 내고 끝낸다. 승인 게이트 직전에도 같은
+확인을 한 번 더 한다.
 
-> `[spec-distill] current_spec '<path>' 부재 (working-tree 에 없거나 후보를 고르지 않았다) — handoff 진행 안 함. 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리).`
+> `[spec-distill] 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리).`
 
-원장 열기가 표지를 잡은 뒤 이 경로로 끝나면 `## 표지와 원장 열기` 의 해제 펜스(`ledger-release`)로 푼다(남의 표지는
-풀지 않는다).
+원장 열기가 표지를 잡은 뒤 이 경로로 끝나면 `### codex 창 닫기` 펜스를 `--now` 로 돈 다음 `## 표지와 원장 열기` 의 해제
+펜스(`ledger-release`)로 푼다(남의 표지는 풀지 않는다).
 
 ## 표지와 원장 열기 — 라운드마다 선결 앞
 
 절차서의 선결(`mkdir -p` · `init`) 앞에 매 라운드 이 펜스를 같은 Bash 호출 앞에 이어 붙여 돈다. 펜스 앞에
-`spec_path` 의 경로 대입 줄을 붙인다. 마지막 줄이 판결이고, `HELD` 가 아니면 펜스가 rc 3 으로 끝나 같은 호출의 뒤 명령이 돌지 않는다.
+`spec_path` 의 경로 대입 줄을 붙이고, 정리가 남은 codex 창을 닫을 수 있으니 Bash 제한 시간을 600초(`timeout: 600000`)로 준다. 마지막 줄이 판결이고, `HELD` 가 아니면 펜스가 rc 3 으로 끝나 같은 호출의 뒤 명령이 돌지 않는다.
 원장 자리가 레포 밖이거나 레포 꼭대기 아래에서 링크(`.claude` · `spec-distill` · `.docreview` 포함)를
 지나면 만들지 않는다. 원장 정리는 이 세션이 이미 표지를 쥔 다음 라운드가 아니면 원장 자리를 만들기
 전에 한 번 돈다.
@@ -274,7 +275,7 @@ echo "ledger-open: ${lo}"
 | 마지막 줄 | 동작 |
 |---|---|
 | `ledger-open: HELD` | 선결로 간다 |
-| `ledger-open: OTHER:<sid>` · `OTHER:(알 수 없는 표지)` | 멈추고 `AskUserQuestion` 하나 — 「그만둠」/「이어 씀 — 표지를 내 것으로 바꾼다」. 「그만둠」을 권한다. 이어 씀이면 아래 넘겨받기 펜스를 돈 뒤 이 펜스를 다시 돈다. 그만둠이면 `[spec-distill] 다른 세션이 이 문서를 리뷰하고 있어 그만뒀다 — 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리).` 한 줄을 보이고 게이트 없이 끝난다(남의 표지라 풀지 않는다) |
+| `ledger-open: OTHER:<sid>` · `OTHER:(알 수 없는 표지)` | 멈추고 `AskUserQuestion` 하나로 그만둘지 이어 쓸지 묻는다. 이어 쓰는 선택지의 이름은 「이어 씀」 이고, 이어 쓰면 표지가 이 세션 것으로 바뀐다는 것을 알린다. 그만두는 쪽을 권한다. 「이어 씀」 이면 아래 넘겨받기 펜스를 돈 뒤 이 펜스를 다시 돈다. 그만두면 다른 세션이 이 문서를 리뷰하고 있어 그만뒀다는 것을 알리고, `[spec-distill] 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리).` 를 보이고 게이트 없이 끝난다(남의 표지라 풀지 않는다) |
 | `ledger-open: NO_SESSION` · `NO_DIR` · `ERROR` | 그 `[spec-distill]` 줄을 보이고 게이트 없이 끝난다(`### 대상 부재` 의 하위 경우) |
 
 <!-- ledger-takeover:begin -->
@@ -335,116 +336,78 @@ g_out="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --sessi
 ```
 <!-- ledger-guard:end -->
 
-4단계 codex 는 이 자리의 리터럴 게이트다. 조건을 산문으로 적지 않는다 — 산문 조건은 집행되지 않고,
-kill switch 는 P21 보안 컨트롤이라 그 공백은 "껐다고 믿게만" 만든다.
-펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다.
+**4단계 codex.** `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 를 읽고 그 절차를 따른다(도중에 맥락을 잃었으면 다시 읽는다). 절차에 줄 것은
+절차서 4단계와 아래 두 펜스가 정한다. 담을 커밋은 띄우기 펜스가 문서가 사는 작업 폴더를 `scripts/seal-worktree.sh` 로 담아 만들고, 견줄 커밋은
+없다. 복사본은 `scripts/qg-worktree.sh` 가 만든다. 문서 경로는 펜스가 적으니 `<첫 글의 나머지>` 만 쓴다 — 왜 바꿨나에는 설계문서 머리의
+`source_intent`(옛 문서는 `source_interview`) 경로를 적고, 앞 라운드의 지적이나 결론은 적지 않는다. 글에 구분 줄(`DEVBREW_CODEX_PROMPT_EOF`)과
+똑같은 줄이 있으면 여는 줄과 닫는 줄의 구분자를 함께 바꾼다. codex 펜스마다 앞에 `spec_path` 의 경로 대입 줄을 붙이고, Bash 제한 시간을 600초(`timeout: 600000`)로 준다.
 
-<!-- codex-gate:begin runner=run_docreview_codex_reviewer.sh -->
+띄우기 — 탐지 dispatch 와 나란히, 라운드마다 한 번. 끄는 스위치는 `start` 가 읽으므로 조건을 따로 보지 않고 그대로 돌린다:
+
+<!-- codex-gate:begin runner=codex_review.py -->
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라 — 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)." >&2; exit 1; }
-# `## 프로필` 과 **같은 두 줄**(`SD=` · `PROFILE=`)이다. Bash 도구는 호출마다 새 셸이라 앞 펜스의
-# 대입이 여기로 오지 않는다 — `SD=` 를 펜스마다 다시 세우는 것과 같은 이유다.
-PROFILE="${CLAUDE_PLUGIN_ROOT}/references/docreview-profiles/design-doc.md"
-# 러너의 네 인자는 전부 이 호출 안에서 서야 한다. 같은 이유(새 셸)로 여기서 함께 세운다 —
-# `$CODEX_YAML` 은 `## 입력` 의 `$STATE_DIR`(문서의 **순수 함수**) 안의 한 파일이라
-# 어느 셸에서 다시 도출해도 같은 파일을 가리킨다. 도출은 `## 입력` 과 같은 `state-dir-for`
-# 한 줄이다. `mktemp` 은 `$$` 와 같은 결함이다 — 다음 호출이 그 파일을 재발견하지 못한다.
-# 이미 값이 있으면 그것을 쓴다: `## 입력` 을 이 펜스 앞에 이어 붙여 한 호출로 도는 것이
-# 정상 경로이고, 그때 두 번 도출하지 않는다.
-if [ -z "${CODEX_YAML:-}" ]; then
-  harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
-  ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${spec_path:-}" || true)}"
-  STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${spec_path:-}" || true)}"
-  [ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-  if [ -n "$harness_sid" ] && [ -n "$STATE_DIR" ] && mkdir -p "$STATE_DIR" 2>/dev/null; then
-    CODEX_YAML="$STATE_DIR/docreview-codex.yaml"
-  fi
-fi
-# ── 잔존물 제거는 **여기**다 — 가용성 판정보다 «앞». ─────────────────────────
-# 이 경로는 문서의 순수 함수라 같은 문서의 라운드마다 같은 파일이다. 직전 라운드가
-# 성공했으면 그 YAML 은 `codex_failed: false` 를 달고 있어 내용만으로는 이번 라운드의 판정과 구별되지
-# 않는다 — 남은 파일이 5단계에서 이번 라운드의 codex 판정으로 읽히면 직전 라운드의
-# finding 이 이번 것으로 삼켜지고 `codex_absent: false`, degrade 없음으로 보고된다.
-# 위험한 자리는 **codex 를 건너뛴 라운드**다: kill switch·미설치·감지기 부재·게이트 입력
-# 부재 — 넷 다 아래 `if` 의 참 분기에 들어가지 않으므로, 그 안에만 제거가 있으면 넷 다
-# 잔존물을 그대로 남긴다. 그 결과가 「사용자가 codex 를 껐는데 모델 다양성 정상으로
-# 보고되는 라운드」다. 끈 것이 꺼진 것으로 보이지 않는 switch 는 없는 것보다 나쁘다(P21 —
-# kill switch 는 보안 컨트롤이다).
-# **판별자는 파일의 내용이 아니라 시점이다.** 직전 라운드의 산출물과 이번 라운드의 정직한
-# 실패 기록은 스키마도 마커도 같아서 내용으로는 못 가른다(둘 다 이 러너가 쓴 같은 형식이고,
-# 어느 필드도 라운드를 담지 않는다). 진입에서 지우면 그 뒤 그 자리에 있는 것은 **이 실행이
-# 쓴 것**뿐이다 — 러너가 `trap … EXIT`·`emit_fallback` 으로 남기는 이번 라운드의 degrade
-# 기록(`codex_failed: true` + 실제 사유)은 이 지움 **뒤에** 쓰이므로 살아남아 하류에 사유를
-# 그대로 전한다. 이 줄을 아래 분기 안으로 옮기면 그 보장이 깨진다. 5단계 `prepare-recritic`
-# 도 같은 판별자로 라운드 시작보다 먼저 쓰인 파일을 부재로 읽지만, 그 판별은 1단계가 이번
-# 라운드 시작을 기록했다는 전제 위에 있다 — 이 지움은 그 전제에 기대지 않는다.
-# **그리고 지움은 «시도» 가 아니라 «보장» 이어야 한다.** unlink 는 **디렉토리** 권한을,
-# 절단은 **파일** 권한을 요구한다 — 지우지 못하면 0바이트로 절단한다(0바이트는 하류에서
-# fail-closed 다: `codex_absent: true`). 둘 다 막힌 조합(디렉토리·파일 모두 쓰기 불가)에서도
-# 상태 파일이 쓰기 가능하면 1단계 `begin-round` 는 통과한다(상태 파일은 제자리 덮어쓰기다) —
-# 그 조합의 집행은 여기가 아니라 5단계의 시점 판별이다(`codex_predates_round`). 여기서는
-# 조용히 넘어가지 않고 아래에서 codex 축을 **끈다**.
-# 앞 블록을 이어 붙이면 그 셸 옵션(`set -e`)도 따라온다 — 실패할 수 있는 명령은 rc 를
-# 삼키거나 잡는다. 여기서 펜스가 죽으면 잔존물이 살고 SKIPPED 공시도 나지 않는다.
-# **문서를 모르면**(`$spec_path` 가 비어 경로를 도출하지 못했다) 지울 것이 없다 — 원장은 문서 단위라 세션을 넘어
-# 공유되고(`.docreview/`), 다른 문서의 codex 산출물은 다른 리뷰의 것이다. 그 라운드는 `init` 이 `state_dir_missing`
-# 으로 멈추고 아래에서 codex 축도 건너뛴다.
-residue_unclear=0; residue_left=""
-neutralise() {   # `$NEUTRALISE_TARGET` 을 지운다 — 못 지우면 0바이트로 절단한다. 둘 다 못 하면 rc 1
-  rm -f "$NEUTRALISE_TARGET" 2>/dev/null || true
-  if [ -e "$NEUTRALISE_TARGET" ]; then
-    python3 "$SD/scripts/nofollow_write.py" empty --out "$NEUTRALISE_TARGET" 2>/dev/null || true
-    if [ -s "$NEUTRALISE_TARGET" ]; then return 1; fi
-  fi
-  return 0
-}
-if [ -n "${CODEX_YAML:-}" ]; then
-  NEUTRALISE_TARGET="$CODEX_YAML"; neutralise || { residue_unclear=1; residue_left="$CODEX_YAML"; }
-fi
-DETECT_OUT="$(bash "$SD/scripts/detect_codex.sh")" || true
-codex_avail="$(printf '%s\n' "$DETECT_OUT" | sed -n 's/^codex_available: //p')"
-skip_reason="$(printf '%s\n' "$DETECT_OUT" | sed -n 's/^skip_reason: //p')"
-# "감지기를 못 돌렸다"와 "codex가 없다"를 구별한다: 정상 실행된 감지기는 항상 exit 0 이고
-# codex_available: 줄을 낸다(false 여도). 그 줄이 없으면 감지기 자체가 안 돈 것이다 —
-# skip_reason: unknown 으로 뭉개지 않는다.
-if [[ -z "$codex_avail" ]]; then skip_reason="detector_not_runnable"; fi
-# `$spec_path` 는 호출 인자(`## 입력`)라 디스크에서 도출되지 않는다 — 값이 없으면 소리를
-# 내고 이 라운드의 codex 축을 건너뛴다(러너에 빈 인자를 넘기면 usage rc 2 로 죽는다). 잔존물은
-# 위 진입 중화가 이미 지웠다. 처방은 「앞에 이어 붙여라」다 — 별개 호출로 다시 돌려도 같은
-# 빈 상태가 재생산된다.
-if [[ -z "${spec_path:-}" || -z "${CODEX_YAML:-}" ]]; then
-  echo "[spec-distill] codex 게이트 입력 부재 — spec_path='${spec_path:-}' CODEX_YAML='${CODEX_YAML:-}'. 「## 입력」 블록을 이 펜스 앞에 이어 붙여 같은 Bash 호출 안에서 함께 돌리고, spec_path 에는 이 skill 의 호출 인자(설계문서 경로)를 「## 입력」의 경로 대입 줄로 대입해라. 이 라운드의 codex 축은 없이 간다." >&2
-  codex_avail=""; skip_reason="gate_inputs_missing"
-fi
-# 진입 중화가 실패했으면 그 사실이 다른 어떤 사유보다 앞선다 — 이 라운드는 codex 를
-# 돌리지 않을 뿐 아니라, 하류가 그 자리의 파일을 이번 라운드 판정으로 읽으면 안 된다.
-if [[ "$residue_unclear" == "1" ]]; then
-  echo "[spec-distill] codex 산출물 경로를 비우지 못했다 — 지우지도 절단하지도 못했다: ${residue_left}. 이 라운드의 codex 축은 없이 간다. 5단계의 --codex 에 이 경로를 넘기지 마라 — 이번 라운드의 1단계 begin-round 가 rc 0 으로 끝났다면 prepare-recritic 이 이 파일을 부재(codex_predates_round)로 읽지만, 그 전제가 없으면 직전 라운드의 codex finding 이 이번 라운드 판정으로 섭취된다. 해소: 그 파일을 직접 지우거나 상태 디렉토리의 쓰기 권한을 복구하라." >&2
-  codex_avail=""; skip_reason="residue_unclearable"; CODEX_YAML=""
-fi
-if [[ "$codex_avail" == "true" ]]; then
-  runner_rc=0
-  bash "$SD/scripts/run_docreview_codex_reviewer.sh" "$PROFILE" "$spec_path" "$(pwd)" "$CODEX_YAML" || runner_rc=$?
-  # 껍데기 정리 — 형제 `reviewing-brief` 와 같은 `-eq 3` 이다. `-ne 0` 은 틀리다: EXIT 트랩은
-  # «자기 rc 를 갖는 종료 지점»이 아니라 모든 종료에 얹혀 **원래 실패의 rc 를 그대로 두고**
-  # 이번 라운드의 정직한 기록을 남긴다 — 실측: 트랩 무장 뒤 SIGTERM 이면 `rc 143` +
-  # `reason: aborted_before_completion` 인 기록이 함께 나온다. `-ne 0` 은 바로 그 기록을 지운다.
-  # 그리고 `-ne 0` 이 대신 막아 주는 것은 없다: 0바이트 껍데기는 러너가 출력 경로를 절단한 뒤
-  # EXIT 트랩이 기록을 끝내기 전에 죽으면 생기고, 그 죽음은 rc 하나로 좁혀지지 않는다(실측:
-  # 트랩 자체가 못 뜨는 신호 종료 SIGKILL·SIGXFSZ 가 같은 껍데기를 남겼다) — 빈 파일은 하류가
-  # 이미 fail-closed 로 읽는다(`codex_absent: true`). `rc 3` 이 디스크에 남기는 것은 새 껍데기가
-  # 아니라 호출 전에 그 자리에 있던 것 그대로이고, 아래 `rm` 이 그것을 치운다. 넓은 술어가
-  # 사는 것은 없고 잃는 것은 정직한 사유다 — `-eq 3` 이 지배한다.
-  if [[ "$runner_rc" -eq 3 ]]; then rm -f "$CODEX_YAML" || true; fi
+harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
+ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${spec_path:-}" || true)}"
+STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${spec_path:-}" || true)}"
+[ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
+RD="$STATE_DIR/codex"
+CODEX_YAML="$STATE_DIR/docreview-codex.yaml"
+if [ -z "${spec_path:-}" ] || [ -z "$harness_sid" ] || [ -z "$STATE_DIR" ]; then
+  echo "[spec-distill] codex 게이트 입력 부재 — spec_path='${spec_path:-}' 세션='$harness_sid' STATE_DIR='$STATE_DIR'. spec_path 의 경로 대입 줄을 이 펜스 앞에 붙여 같은 Bash 호출로 돌린다." >&2
+  echo "codex-review: FAILED gate_inputs_missing"
+elif ! held="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)"; then
+  echo "[spec-distill] 이 문서의 리뷰 표지가 이 세션 것임을 확인하지 못해 codex 를 띄우지 않았다: ${held}" >&2; case "$held" in *"다른 세션"*) echo "codex-review: FAILED other_session" ;; *) echo "codex-review: FAILED marker_missing" ;; esac
+elif [ -L "$RD" ] || ! mkdir -p "$RD" 2>/dev/null; then
+  echo "[spec-distill] codex 의 실행 폴더가 링크이거나 만들 수 없다: $RD" >&2; echo "codex-review: FAILED run_dir_unusable"
 else
-  echo "[spec-distill] codex 리뷰를 건너뛰었다 (reason: ${skip_reason:-unknown}) — 이번 리뷰는 Claude 만 봤다. 다른 모델의 시각이 없다 (degraded)." >&2
+  SESSION_DIR="$PWD"
+  DOC_DIR="$(dirname "$spec_path")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"   # 복사본은 문서가 사는 레포에서 뜬다
+  COMMIT="$(cd "$TOP" && bash "$SD/scripts/seal-worktree.sh" seal "$harness_sid")" || COMMIT=""
+  REL="$(git -C "$DOC_DIR" rev-parse --show-prefix 2>/dev/null || true)$(basename "$spec_path")"; DOC="$spec_path"
+  case "/$(printf '%s' "$REL" | tr '[:upper:]' '[:lower:]')/" in
+    */.agents/*|*/.codex/*) AT="" ;;   # 복사본에서 빠진다
+    */.env/*|*/.env.*) AT=HEAD ;;      # 커밋한 것만 복사본에 있다
+    *) AT="$COMMIT" ;;
+  esac
+  # git 변수가 다른 레포를 가리키면 TOP 이 그 레포라, 같은 이름의 다른 문서일 수 있다
+  if [ -n "$AT" ] && [ "$TOP/$REL" -ef "$spec_path" ] && git -C "$TOP" cat-file -e "$AT:$REL" 2>/dev/null; then DOC="$REL (이 폴더 기준)"
+  elif [ "$AT" = HEAD ]; then echo "[spec-distill] '$REL' 은 커밋하지 않은 .env 파일이라 복사본에 없고, 원본은 codex 가 읽지 못하게 막는다" >&2; echo "codex-review: FAILED doc_not_readable"; exit 1; fi
+  FIRST_MSG="$RD/prompt.md"
+  { printf '리뷰할 설계문서: %s\n\n' "$DOC"; cat <<'DEVBREW_CODEX_PROMPT_EOF'
+<첫 글의 나머지>
+DEVBREW_CODEX_PROMPT_EOF
+  } | python3 "$SD/scripts/nofollow_write.py" run --out "$RD/prompt.md" -- cat || FIRST_MSG=""   # 쓰지 못했으면 앞 라운드의 글을 보내지 않고 start 가 실패로 끝낸다
+  ( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$FIRST_MSG" \
+    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" --session-dir "$DOC_DIR" ) || echo "codex rc=$?"
 fi
 ```
 <!-- codex-gate:end -->
 
-`DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` 은 codex 만 끄고 탐지 리뷰는 그대로 돈다.
-이 스위치는 dispatch 직전에 확인하고
-캐시하지 않으며, 발화한 스위치는 아래 degrade 채널로 공시한다.
+기다리기 — `STARTED` 면 배경으로 돌린다. 이번 라운드가 `STARTED` 였고 `FAILED` 로 끝나지 않았으면 5단계 바로 앞에서 한 번 더 돌린다:
+
+<!-- codex-wait:begin -->
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
+ROOT="${ROOT:-$(python3 "$SD/scripts/state_path.py" state-root-for "${spec_path:-}" || true)}"
+STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${spec_path:-}" || true)}"
+[ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
+[ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — spec_path='${spec_path:-}'" >&2; exit 1; }
+held="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" || { echo "[spec-distill] 이 문서의 리뷰 표지가 이 세션 것임을 확인하지 못해 codex 의 답을 받지 않았다: ${held}" >&2; case "$held" in *"다른 세션"*) echo "codex-review: FAILED other_session" ;; *) echo "codex-review: FAILED marker_missing" ;; esac; exit 1; }
+DOC_DIR="$(dirname "$spec_path")"; TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
+if ! python3 "$SD/scripts/docreview_route.py" this-round --state-dir "$STATE_DIR" --file "$STATE_DIR/codex/prompt.md"; then
+  echo "[spec-distill] 이번 라운드에 codex 를 띄운 흔적을 확인하지 못했다(위 사유) — 앞 라운드의 답을 받지 않도록 기다리지 않았다. 띄우기 펜스를 아직 돌리지 않았으면 돌리고, 돌렸는데 실패했으면 그 사유로 codex 없이 잇는다" >&2
+  echo "codex-review: FAILED not_started"; exit 1
+fi
+( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" wait --run-dir "$STATE_DIR/codex" --prompt "$STATE_DIR/codex/prompt.md" ) || echo "codex rc=$?"
+```
+<!-- codex-wait:end -->
+
+마지막 창은 `### codex 창 닫기` 가 닫는다.
+
+`DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` 은 codex 만, `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 은 codex 의 웹 검색만 끄고 탐지 리뷰는 그대로 돈다.
+스위치는 캐시하지 않고 `start` 마다 다시 읽는다. codex 가 돌지 않은 사유는 아래 degrade 채널로 공시한다.
 
 ## dispatch 블록 둘
 
@@ -483,7 +446,7 @@ printf '%s\n' "$PROFILE_TEXT" | sed -e '2,/^---$/{' -e '/^must_catch:/d' -e '}'
 3단계 탐지 — 1단계 출력의 `config.detectors.value`(N) 만큼 아래 블록을 dispatch 한다(한 메시지에 Agent 호출 여럿 —
 병렬). 리뷰어 i 의 출력을 요약·전사 없이 verbatim 파일 `$STATE_DIR/critic-<i>.txt`(i = 1…N)로 저장한다. N 명이라는
 규모는 게이트 둘째 줄이 알린다 — 선언된 fan-out 이다. 파싱은 `docreview_route.py` 가 그 파일들에서 한다.
-`RELATED_CHANGES` 는 `python3 "$SD/scripts/docreview_state.py" related-changes --state-dir "$STATE_DIR"` 출력이다 — 이번 라운드에 사용자가 고친다로 정한 결정 때문에 함께 바뀐 절의 제목과 앵커뿐이고, 없으면 빈 값이다(명령이 실패하면 빈 값으로 두되 그 사실을 한 줄 알린다).
+`RELATED_CHANGES` 는 `python3 "$SD/scripts/docreview_state.py" related-changes --state-dir "$STATE_DIR"` 출력이다 — 이번 라운드에 사용자가 고친다로 정한 결정 때문에 함께 바뀐 절의 제목과 앵커뿐이고, 없으면 빈 값이다(명령이 실패하면 빈 값으로 두되 그 사실을 알린다).
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -496,7 +459,7 @@ Agent({
   description: "Document review detection (layer 1 then layer 2)",
   subagent_type: "spec-distill:doc-critic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-critic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-critic` 을 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -524,7 +487,7 @@ Agent({
   description: "Framing-blind re-critique of the finding list",
   subagent_type: "spec-distill:doc-recritic",
   // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-open
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `[모델 등급] doc-recritic: 센 → <고른 등급> — <이유>` 한 줄을 알린다.
+  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-recritic` 을 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
   // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
@@ -546,15 +509,15 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md
 엔진 8단계의 `docreview_state.py gate --state-dir "$STATE_DIR" --render` 가 어느 게이트인지 정한다.
 `round_gate_needed` 면 라운드 게이트(결정 묶음 + 차단 `ask`, 렌더 순서)를 **`AskUserQuestion` 최대 4개씩
 연속 호출**로 나눠 띄운다 — 도구가 호출당 질문을 4개로 제한하고, 한 결정을 다른 결정의
-질문에 묶으면 그 결정의 선택지가 사라지기 때문이다. 렌더 첫 줄(상태와 경고)은 첫 호출 **앞 글**에 한 번 쓴다. 질문 본문은 엔진의 질문 재료가 낸 「본문」 · 「상태」 · 「덧줄」 · 「전문」 줄을 싣고(「상태」 · 「덧줄」 · 「전문」 줄은 글자 그대로), 선택지 설명 · 줄일 때의 규칙 넷 · 기타 칸의 「전문」은 절차서 8단계대로 한다 — 질문을 띄우기 직전마다 아래 질문 재료 펜스를 돈다. 한 호출에 묶는 질문은 서로의 답에 기대지 않는 결정이다 — 다른 결정의 답에 따라 달라지는 결정은 다음 호출로 미룬다. 응답을 `decide`·`fix`·`ask` 서브커맨드로 반영한다. `approval_gate_open` 이면 승인
+질문에 묶으면 그 결정의 선택지가 사라지기 때문이다. 렌더 첫 줄(상태와 경고)은 글자 그대로 알린다. 질문은 아래 결과 글 펜스가 낸 글을 읽고 쓴다 — 질문마다 결정 하나를 묻고(경고 줄과 전문 파일의 경로는 글자 그대로), 함께 알릴 것 · 선택지 설명 · 줄일 때의 규칙 넷 · 기타 칸의 「전문」은 절차서 8단계대로 한다. 질문을 띄우기 직전마다 그 펜스를 돈다. 한 호출에 묶는 질문은 서로의 답에 기대지 않는 결정이다 — 다른 결정의 답에 따라 달라지는 결정은 다음 호출로 미룬다. 응답을 `decide`·`fix`·`ask` 서브커맨드로 반영한다. `approval_gate_open` 이면 승인
 게이트다. 열린 것이 남아 있으면 두 단계다(**1단계는 라운드 게이트와 같은 형태라 같은 분할이
 적용된다**). **상한 도달이면 열린 것이 0 이어도 항상 두 단계다** — 그때 1단계는 열린 것의 유무로
-갈린다: **열린 것이 0 이면 1단계 선택지는 「추가 라운드 1회 열기」와 「진행 옵션으로」 둘뿐인
+갈린다: **열린 것이 0 이면 1단계는 「추가 라운드 1회 열기」와 「진행 옵션으로」 두 갈래뿐인
 질문 하나다.** **열린 것이 있으면 그 열린 항목들과 함께 「추가 라운드 1회 열기」가 별개 항목으로
-렌더 순서 맨 끝에 서고, 같은 4개씩 분할에 함께 세어지며, 선택지 「열기 / 열지 않음」 둘뿐인 그
+렌더 순서 맨 끝에 서고, 같은 4개씩 분할에 함께 세어지며, 열지 말지 두 갈래뿐인 그
 자신의 질문이다**(열린 항목을 마저 처리하는 것과는 독립적으로 고른다 — 다른 항목의 질문에
-얹지 않는다). 「추가 라운드 1회 열기」를 고르면
-다음 라운드 1단계의 `begin-round` 에 `--extra-approval="$extra_approval" --extra-approval-source label|typed` 를 붙여 돈다 — 선택지를 골랐으면 `label`, 기타 칸에 썼으면 `typed`. 둘이 `extra_rounds` 에 함께 기록된다. 고른 선택지는 라벨 끝의 「(권장)」 · 「(Recommended)」 꼬리를 뗀 이름으로 읽는다. 그 Bash 호출 앞에 아래 펜스를 붙이고, 자리에 고른 선택지 이름 또는 기타 칸에 쓴 말을 따옴표로 감싸지 않고 글자 그대로 넣는다. 말에 구분 줄(`DEVBREW_EXTRA_APPROVAL_EOF`)과 똑같은 줄이 있으면 여는 줄과 닫는 줄의 구분자를 말에 없는 다른 낱말로 함께 바꾼다.
+얹지 않는다). 추가 라운드를 열지 묻는 질문에서는 재리뷰 상한에 닿았다는 것도 알린다. 「추가 라운드 1회 열기」를 고르면
+다음 라운드 1단계의 `begin-round` 에 `--extra-approval="$extra_approval" --extra-approval-source label|typed` 를 붙여 돈다 — 선택지를 골랐으면 `label`, 기타 칸에 썼으면 `typed`. 둘이 `extra_rounds` 에 함께 기록된다. 그 Bash 호출 앞에 아래 펜스를 붙이고, 자리에 고른 선택지 이름 또는 기타 칸에 쓴 말을 따옴표로 감싸지 않고 글자 그대로 넣는다. 말에 구분 줄(`DEVBREW_EXTRA_APPROVAL_EOF`)과 똑같은 줄이 있으면 여는 줄과 닫는 줄의 구분자를 말에 없는 다른 낱말로 함께 바꾼다.
 
 <!-- extra-approval:begin -->
 ```bash
@@ -565,9 +528,9 @@ extra_approval="${extra_approval%$'\n'}"
 ```
 <!-- extra-approval:end -->
 
-질문을 띄우기 직전마다 — 첫 호출 앞과, 답을 반영한 뒤 다음 호출 앞에 — 아래 펜스를 돈다. 펜스 앞에 `spec_path` 의 경로 대입 줄과 `channel_lines` 대입을 붙여 같은 Bash 호출로 돌린다. `channel_lines` 에는 이 skill 의 다른 채널이 낸 경고 줄 전체를 글자 그대로 넣고, 없으면 빈 값으로 둔다. 펜스는 그 라운드의 게이트 전문 파일을 다시 쓰고(이 라운드의 지적 원문 구역은 그대로 둔다) 질문마다 한 묶음을 낸다. 이 펜스는 8단계 게이트에서만 돈다 — 7단계가 끝나기 전에는 돌리지 않는다. `channel_lines` 대입은 따옴표 heredoc 꼴이다: `IFS= read -r -d '' channel_lines <<'DEVBREW_CHANNEL_EOF' || true` 다음 줄부터 경고 줄을 글자 그대로 넣고 `DEVBREW_CHANNEL_EOF` 한 줄로 닫은 뒤 `channel_lines="${channel_lines%$'\n'}"` 를 둔다. 경고 줄에 구분 줄과 똑같은 줄이 있으면 여는 줄과 닫는 줄의 구분자를 줄에 없는 다른 낱말로 함께 바꾼다.
+질문을 띄우기 직전마다 — 첫 호출 앞과, 답을 반영한 뒤 다음 호출 앞에 — 아래 펜스를 돈다. 펜스 앞에 `spec_path` 의 경로 대입 줄과 `channel_lines` 대입을 붙여 같은 Bash 호출로 돌린다. `channel_lines` 에는 이 skill 의 다른 채널이 낸 경고 줄 전체를 글자 그대로 넣고, 없으면 빈 값으로 둔다. 펜스는 그 라운드의 게이트 전문 파일을 다시 쓰고(이 라운드의 지적 원문 구역은 그대로 둔다) 결과 글(`gate --render`)과 전문 파일의 경로(쓰지 못했으면 그 사유)를 낸다. 이 펜스는 8단계 게이트에서만 돈다 — 7단계가 끝나기 전에는 돌리지 않는다. `channel_lines` 대입은 따옴표 heredoc 꼴이다: `IFS= read -r -d '' channel_lines <<'DEVBREW_CHANNEL_EOF' || true` 다음 줄부터 경고 줄을 글자 그대로 넣고 `DEVBREW_CHANNEL_EOF` 한 줄로 닫은 뒤 `channel_lines="${channel_lines%$'\n'}"` 를 둔다. 경고 줄에 구분 줄과 똑같은 줄이 있으면 여는 줄과 닫는 줄의 구분자를 줄에 없는 다른 낱말로 함께 바꾼다.
 
-<!-- ask-material:begin -->
+<!-- gate-text:begin -->
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라 — 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)." >&2; exit 1; }
 harness_sid="$(python3 "$SD/scripts/state_path.py" session-id || true)"
@@ -586,11 +549,11 @@ if [ -n "$gf_path" ] && [ -n "${channel_lines:-}" ]; then
   printf '\n## 다른 채널의 경고\n%s\n' "$channel_lines" | python3 "$SD/scripts/nofollow_write.py" append --out "$gf_path" \
     || echo "[spec-distill] 다른 채널의 경고 줄을 전문 파일에 덧붙이지 못했다 — 질문에 싣는 경고 줄은 그대로다."
 fi
-python3 "$SD/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" --gate-file-result "$gf"
+python3 "$SD/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render --gate-file-result "$gf"
 ```
-<!-- ask-material:end -->
+<!-- gate-text:end -->
 
-**`AskUserQuestion` 라벨의 항목별 내용** — 각 선택지 `label` 은 **상태별 라벨 + `— <replacement 를 1–5 낱말로 압축>`** 이다. 상태별 라벨만 담으면 같은 라운드의 여러 항목이 전부 같은 글자가 되어 「라벨만 읽고 고른다」가 원리적으로 안 닫힌다. 같은 라운드의 두 항목이 **같은 라벨을 갖지 않는다.** 단 `replacement` 가 둘 다 부재면 그 부재 표기(`(대체안 미작성)`)가 같을 수 있고, 그때는 이 규약이 공허해지지 않도록 **부재 건수를 함께 공시한다**(「대체안 미작성 N건」). `label` 예산은 1–5 낱말이므로 압축은 필수다 — 렌더의 「고치면」 줄이 전문을 이미 내므로 라벨은 그 줄을 가리키는 손잡이다. 질문 · 선택지 이름에 AC 번호 · 지적 id · § 를 쓰지 않고 설명 괄호에만 쓴다 — 선택지 이름만 보고 무엇을 고르는지 알 수 있어야 한다. 상한 · 정체로 열린 승인 게이트의 승인 선택지 이름은 엔진 렌더의 「열린 지적 N개를 두고 진행」을 그대로 쓴다.
+리뷰어가 대체안을 적지 않은 결정(렌더의 `(대체안 미작성)`)은 그렇다고 알리고, 같은 라운드에 그런 결정이 둘 이상이면 그 수도 알린다. 상한 · 정체로 열린 승인 게이트에서 열린 지적을 두고 진행하는 갈래는 열린 지적의 수를 알린다.
 
 **「미검증」 라운드** — 라벨의 정본은 엔진 출력이다. 요약(`gate --state-dir "$STATE_DIR"`, `--render` 없이)의
 `approval_label` 이 「미검증」이면 승인 게이트를 그 라벨로 연다(엔진이 `approval_gate_open` 을 참으로 내고, 사유는
@@ -600,7 +563,7 @@ python3 "$SD/scripts/docreview_state.py" ask-material --state-dir "$STATE_DIR" -
 「미검증」이 아니어도 `round_reviewed` 가 거짓이면(`unreviewed_reason: unrouted` — 이번 라운드의 finalize 보고서가 없다)
 라벨은 붙지 않지만 렌더 첫 줄이 그 사실을 공시하고 「다음:」 줄에 리뷰 완료가 아니라는 꼬리가 붙는다.
 
-**다음 단계 질문의 두 줄 — 참고 목록 펜스보다 먼저.** 승인 게이트 2단계 질문(리더 세션이 돌린 리뷰면 아래 승인 질문 하나)의 경고 줄과 「전문」 줄은 표지를 푸는 펜스(아래 참고 목록 펜스)보다 먼저 돈 질문 재료 펜스의 마지막 출력에서 받는다. 그래서 승인 게이트에 닿으면 — 1단계가 있었으면 그 마지막 답을 반영한 뒤 — 참고 목록 펜스보다 먼저 위 질문 재료 펜스를 한 번 더 돈다(경로 대입 줄과 `channel_lines` 대입도 같다). 그 한 번이 전문 파일의 「지금 게이트 글」 구역을 마지막 답까지 반영해 다시 쓴다. 질문으로 뜨는 행이 없으면 펜스는 머리 줄(「질문으로 뜨는 행 없음 — …」)과 「상태」 · 「전문」 두 줄만 낸다 — 묶음이 남아 있으면 어느 묶음의 두 줄이든 같다. 2단계 질문의 경고 줄은 그 「상태」 줄에 정본의 본문 규칙대로 다른 채널의 짧은 줄을 이은 것이고, 「전문」 줄은 질문 재료 펜스가 낸 「전문:」 줄 그대로다 — 참고 목록 펜스의 머리 줄 안에 있는 「전문: ### Deferred to plan」 같은 글이 아니다. 참고 목록 펜스 뒤에는 질문 재료 펜스를 돌리지 않는다 — 표지가 풀려 rc 3 과 「원장 열기 펜스(ledger-open)를 먼저 다시 돌려라」가 나오는데, 그 안내를 따르면 표지를 다시 쥔 채 리뷰가 끝난다. 그때는 원장 열기를 다시 돌리지 않고 앞서 받은 두 줄을 쓴다. 원장 열기를 다시 도는 자리는 「수정 필요」 의 수정 · 다음 라운드 앞이다.
+**다음 단계 질문이 받는 것 — 참고 목록 펜스보다 먼저.** 승인 게이트 2단계 질문(리더 세션이 돌린 리뷰면 아래 승인 질문 하나)에서 알릴 결과 글의 첫 줄과 전문 파일의 경로(쓰지 못했으면 그 사유)는 표지를 푸는 펜스(아래 참고 목록 펜스)보다 먼저 돈 결과 글 펜스의 마지막 출력에서 받는다. 그래서 승인 게이트에 닿으면 — 1단계가 있었으면 그 마지막 답을 반영한 뒤 — 참고 목록 펜스보다 먼저 위 결과 글 펜스를 한 번 더 돈다(경로 대입 줄과 `channel_lines` 대입도 같다). 그 한 번이 전문 파일의 「지금 게이트 글」 구역을 마지막 답까지 반영해 다시 쓴다. 질문으로 뜨는 행이 없어도 펜스는 결과 글과 전문 파일 줄을 낸다. 2단계 질문에서는 그 첫 줄과 다른 채널의 짧은 줄을 정본의 본문 규칙대로 알리고, 전문 파일의 경로는 결과 글 펜스가 낸 「전문:」 줄 그대로 알린다 — 참고 목록 펜스의 머리 줄 안에 있는 「전문: ### Deferred to plan」 같은 글이 아니다. 참고 목록 펜스 뒤에는 결과 글 펜스를 돌리지 않는다 — 표지가 풀려 rc 3 과 「원장 열기 펜스(ledger-open)를 먼저 다시 돌려라」가 나오는데, 그 안내를 따르면 표지를 다시 쥔 채 리뷰가 끝난다. 그때는 원장 열기를 다시 돌리지 않고 앞서 받은 첫 줄과 전문 파일의 경로를 쓴다. 원장 열기를 다시 도는 자리는 「수정 필요」 의 수정 · 다음 라운드 앞이다.
 
 **참고(advisory) 목록 — 2단계 앞에서 한 번.** 승인 게이트 2단계(진행 옵션)를 띄우기 직전에 아래 펜스를 한 번 돌리고
 출력을 보인다. 1단계가 있었으면 그것이 진행 쪽으로 닫힌 뒤다.
@@ -652,8 +615,8 @@ fi
 ```
 <!-- advice-display:end -->
 
-펜스 출력에 접는 줄(`… 외 K건`)이 있으면 2단계 게이트를 띄우기 전에 `AskUserQuestion` 한 번 — 「참고 전부 보기」 ·
-「접은 채로 둔다」. 「접은 채로 둔다」면 접은 목록 그대로 2단계 게이트로 간다. 「참고 전부 보기」면 아래 펜스로 엔진 목록 전부를 요약 전문으로 보인다(박제된 표는 설계문서의
+펜스 출력에 접는 줄(`… 외 K건`)이 있으면 2단계 게이트를 띄우기 전에 전부 볼지(「참고 전부 보기」) 접은 채로 둘지(「접은 채로 둔다」)
+`AskUserQuestion` 으로 묻는다. 「접은 채로 둔다」면 접은 목록 그대로 2단계 게이트로 간다. 「참고 전부 보기」면 아래 펜스로 엔진 목록 전부를 요약 전문으로 보인다(박제된 표는 설계문서의
 `### Deferred to plan` 에 이미 있다 — 이 펜스는 원장을 읽기만 하고, 앞 펜스가 표지를 풀었으므로 원장 폴더에 아무것도
 쓰지 않는다 — 목록은 `advice-list` 가 읽기 전용으로 내고 `$(…)` 로 받는다). 앞 펜스와 같이 `spec_path` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다:
 
@@ -678,9 +641,9 @@ for it in items:
 ```
 <!-- advice-all:end -->
 
-**번호 대조 경고 — 라운드 · 승인 게이트 모두.** `## 입력` 의 진입 펜스가 낸 번호 대조 줄은 게이트 앞 글에 엔진 렌더 첫 줄 다음으로 그대로 다시 싣고, 진입 펜스가 낸 `질문 줄:` 뒤의 글을 질문의 경고 줄에 그대로 잇고, 번호 대조 줄 전체를 `channel_lines` 에 넣는다. `질문 줄:` 이 있으면(경고가 있으면) 「이상 없음」·「경고 없음」을 쓰지 않는다. 번호 대조 경고는 degrade 가 아니라 정답 출처 대조의 경고다 — 채널은 진입 펜스의 출력이다.
+**번호 대조 경고 — 라운드 · 승인 게이트 모두.** `## 입력` 의 진입 펜스가 낸 번호 대조 줄은 그대로 다시 알리고, 진입 펜스가 낸 `질문 줄:` 뒤의 글을 질문에서 그대로 알리고, 번호 대조 줄 전체를 `channel_lines` 에 넣는다. `질문 줄:` 이 있으면(경고가 있으면) 「이상 없음」·「경고 없음」을 쓰지 않는다. 번호 대조 경고는 degrade 가 아니라 정답 출처 대조의 경고다 — 채널은 진입 펜스의 출력이다.
 
-**기각한 번호 — 2단계 질문 앞(N18).** 2단계 질문 앞 글에, 이 설계가 받지 않기로 한 번호(`## 번호 대조` 표의 「기각」 행)의 수와 목록을 아래 펜스 출력으로 싣는다 — 로드맵 속 위치 줄들 바로 앞에. 출력이 없으면(번호 대조 표가 없는 설계문서) 아무것도 싣지 않는다. 이 수는 질문의 경고 줄에 싣지 않는다 — 경고가 아니라 사용자가 되돌릴 수 있는 결정이다. 되돌리는 길은 아래 `**기타 칸 — 기각 번호 되돌리기.**` 문단이다. 펜스 앞에 `spec_path` · `repo_root` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다.
+**기각한 번호 — 2단계 질문 앞(N18).** 2단계 질문 앞에서, 이 설계가 받지 않기로 한 번호(`## 번호 대조` 표의 「기각」 행)의 수와 목록을 아래 펜스 출력으로 알린다. 출력이 없으면(번호 대조 표가 없는 설계문서) 아무것도 알리지 않는다. 이 수는 경고로 알리지 않는다 — 경고가 아니라 사용자가 되돌릴 수 있는 결정이다. 되돌리는 길은 아래 `**기타 칸 — 기각 번호 되돌리기.**` 문단이다. 펜스 앞에 `spec_path` · `repo_root` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다.
 
 <!-- rejected-numbers:begin -->
 ```bash
@@ -690,7 +653,7 @@ python3 "$SD/scripts/spec_review_bundle.py" rejected --spec "${spec_path:-}" --r
 ```
 <!-- rejected-numbers:end -->
 
-**로드맵 속 위치와 이웃 결정 — 2단계 질문 바로 앞.** 진입 펜스의 `PROCEED` 뒤 경로가 `-` 가 아니면 아래 펜스를 돌려 출력을 게이트 앞 글의 맨 끝(질문 바로 앞)에 싣는다. 출력이 없으면(brief · 로드맵 밖) 아무것도 싣지 않는다. 펜스 앞에 `bundle_path` · `repo_root` 의 경로 대입 줄을 붙인다. 출력에 `[spec-distill] 로드맵 속 위치를 보일 수 없다` 로 시작하는 줄이 있으면 그 줄을 `channel_lines` 에 넣고 그 뒤의 글을 질문의 경고 줄에 그대로 잇는다 — 그때 「이상 없음」·「경고 없음」을 쓰지 않는다.
+**로드맵 속 위치와 이웃 결정 — 2단계 질문 바로 앞.** 진입 펜스의 `PROCEED` 뒤 경로가 `-` 가 아니면 2단계 질문 앞에서 아래 펜스를 돌려 출력을 알린다. 출력이 없으면(brief · 로드맵 밖) 아무것도 알리지 않는다. 펜스 앞에 `bundle_path` · `repo_root` 의 경로 대입 줄을 붙인다. 출력에 `[spec-distill] 로드맵 속 위치를 보일 수 없다` 로 시작하는 줄이 있으면 그 줄을 `channel_lines` 에 넣고 그 뒤의 글을 질문에서 그대로 알린다 — 그때 「이상 없음」·「경고 없음」을 쓰지 않는다.
 
 <!-- roadmap-position:begin -->
 ```bash
@@ -702,12 +665,38 @@ fi
 ```
 <!-- roadmap-position:end -->
 
+설계문서 머리에 `user_words` 칸이 있으면 승인 게이트를 띄우기 전에 `${CLAUDE_PLUGIN_ROOT}/references/user-words.md` 의 「다시 대조」 가운데 승인을 묻기 직전의 일을 먼저 한다. 그 대조로 설계가 바뀌면 묻지 않고 원장 열기(`ledger-open`)부터 다시 돌아 바뀐 곳을 리뷰한다.
+
 승인 게이트를 띄우기 직전에 `$spec_path` 가 working-tree 에 있는지 다시 본다 — 없으면
-`### 대상 부재` 문면으로 끝낸다(게이트 없음).
+`### 대상 부재` 대로 끝낸다(게이트 없음).
 
-**로드맵 에픽이 아니면 — 이어 가는 게이트(선택지 셋).** 설계문서 frontmatter 에 `roadmap:` 줄이 없고 리더 세션 없이 부른 리뷰면 2단계 질문은 정본의 「이어 가는 게이트 — 선택지 셋」 이다 — 「승인 — 이어서 계획 작성」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고, 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 같은 턴에 Skill 도구로 `superpowers:writing-plans` 를 부른다 — 아래 다음 단계 줄의 지시를 따르되 `@<spec_path>` 는 이 세션에서 그 파일을 읽는 것으로 갈음하고, 부른 뒤 운반 문장의 지시를 따른다. 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없거나 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄 · 손으로 커밋할 설계문서 경로(커밋하지 못했을 때) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 계획 작성을 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 미커밋 확인 · 커밋 펜스를 돈 뒤 `/new` 와 다음 단계 줄 두 줄을 따로 입력하라는 안내 · 위치와 함께 보이고 턴을 끝낸다(아래 정지 요건이 선다). 「여기서 계속」 은 승인으로 읽는다. 맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.
+**로드맵 에픽이 아니면 — 리더로 넘길 수 있는 일인가.** 설계문서 frontmatter 에 `roadmap:` 줄이 없고 리더 세션 없이 부른 리뷰면 2단계 질문을 띄우기 전에 아래 펜스를 돌린다. 레포와 함께, 설계문서가 이 세션의 작업 트리에 있는지와 그 작업 트리가 지금 기본 브랜치 위인지도 본다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌린다.
 
-**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 리더.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 리더 세션 없이 부른 리뷰면 2단계 질문도 정본의 「이어 가는 게이트 — 선택지 셋」 이다(리더 세션이 돌린 로드맵 에픽은 아래 「리더 세션이 돌린 리뷰면 — 승인 질문 하나」) — 「승인 — 이어서 리더」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고(로드맵 에픽이라 갈래가 넷이다), 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 승인 줄 — 리더 없이 승인한 로드맵 에픽` 펜스로 설계문서 `## 지휘 기록` 에 승인 줄을 적고(판결이 무엇이든 잇는다 — 적지 못했으면 그 줄을 보인다), 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 아래 writing-plans 줄을 「계획 agent 의 입력(리더가 넘긴다 — 리더 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 보인 뒤, 같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다(`<roadmap 절대경로>` 는 아래 「로드맵 에픽이면 — 둘째 줄은 리더 호출」 의 것). 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 리더를 부르지 않는다 — 리더는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 한 줄 · 리더 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 한 줄 · 다음 단계 줄(리더 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 리더를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 리더 줄이다. 그 갈래에서도 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 손으로 커밋할 설계문서 경로를 함께 보이고, 그 문서를 커밋한 뒤 두 줄을 입력하라고 알린다 — 리더는 커밋되지 않은 설계문서를 보지 못한다. 「`/new` 후」 갈래도 커밋 펜스 앞에 승인 줄 펜스를 돈다 — 리더는 그 줄로 spec 승인을 센다.
+<!-- leader-usable:begin -->
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+python3 "$SD/scripts/single_roadmap.py" usable --spec "${spec_path:-}"
+```
+<!-- leader-usable:end -->
+
+이유가 기본 브랜치인지 확인하지 못했다는 것이면 아래 `ask-default-branch` 펜스를 한 번 돌리고 `leader-usable` 펜스를 다시 돌려 새 판결을 따른다. 이 펜스는 원격에 물어 이 레포의 `origin/HEAD` 를 정한다. 그래도 확인하지 못했으면 되풀이하지 않고 새 이유로 아래 `NO` 로 간다 — 이 펜스가 실패했으면 그 출력도 이유와 함께 보인다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙인다.
+
+<!-- ask-default-branch:begin -->
+```bash
+: "${spec_path:?설계문서의 절대경로를 대입한다}" && git -C "$(dirname -- "$spec_path")" remote set-head origin --auto
+```
+<!-- ask-default-branch:end -->
+
+- `leader-usable: YES` — 2단계 질문은 정본의 「이어 가는 게이트 — 선택지 셋」 이다 — 「승인 — 이어서 리더, 로드맵 PR 머지까지」 · 「수정 필요」 · 「멈춤」. 뒤의 둘은 아래 문단과 같다. 승인이면 `### 미커밋 확인` 을 돈 뒤 같은 턴에 아래 파일을 Read 로 읽고 「바로 설계한 일」 로 「만들기」 부터 따른다 — 승인 줄과 설계문서 커밋도 그 파일의 차례대로 한다. 기타 칸의 「`/new` 후」 · 「여기서 계속」 도 미커밋 확인까지 같고, 그 뒤는 그 파일의 「기타 칸」 을 따른다. 아래에서 계획 작성으로 넘기는 글은 이 갈래에 쓰지 않는다. 따르지 않은 채 설명만 하고 끝내면 polite stop 이다.
+- `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 그 이유(줄이 없으면 받은 출력)를 게이트 앞 글에 보이고 아래 문단대로 묻는다. 다만 그 줄이 없고 출력이 펜스를 다시 돌리라고 하면(`spec_path` 를 대입하지 않은 종료 코드 2 · 플러그인 루트 미해석) 그 값을 고쳐 한 번 더 돌리고, 그래도 없을 때 이 갈래로 온다.
+
+```
+Read ${CLAUDE_PLUGIN_ROOT}/references/single-roadmap.md
+```
+
+**로드맵 에픽이 아니면 — 이어 가는 게이트(선택지 셋).** 설계문서 frontmatter 에 `roadmap:` 줄이 없고 리더 세션 없이 부른 리뷰이고 위 판결이 `YES` 가 아니면 2단계 질문은 정본의 「이어 가는 게이트 — 선택지 셋」 이다 — 「승인 — 이어서 계획 작성」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고, 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 같은 턴에 Skill 도구로 `superpowers:writing-plans` 를 부른다 — 아래 다음 단계 줄의 지시를 따르되 `@<spec_path>` 는 이 세션에서 그 파일을 읽는 것으로 갈음하고, 부른 뒤 운반 문장의 지시를 따른다. 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없거나 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄 · 손으로 커밋할 설계문서 경로(커밋하지 못했을 때) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 계획 작성을 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 미커밋 확인 · 커밋 펜스를 돈 뒤 `/new` 와 다음 단계 줄 두 줄을 따로 입력하라는 안내 · 위치와 함께 보이고 턴을 끝낸다(아래 정지 요건이 선다). 「여기서 계속」 은 승인으로 읽는다. 맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.
+
+**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 리더.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 리더 세션 없이 부른 리뷰면 2단계 질문도 정본의 「이어 가는 게이트 — 선택지 셋」 이다(리더 세션이 돌린 로드맵 에픽은 아래 「리더 세션이 돌린 리뷰면 — 승인 질문 하나」) — 「승인 — 이어서 리더」 · 「수정 필요」 · 「멈춤」. 「수정 필요」 는 아래 「수정 필요」 의 후속 갈래 그대로이고(로드맵 에픽이라 갈래가 넷이다), 「멈춤」 은 리뷰 상태를 보존하고 끝낸다. 승인이면 `### 미커밋 확인` 을 돈 뒤 아래 `### 승인 줄 — 리더 없이 승인한 로드맵 에픽` 펜스로 설계문서 `## 지휘 기록` 에 승인 줄을 적고(판결이 무엇이든 잇는다 — 적지 못했으면 그 줄을 보인다), 아래 `### 커밋 — 이어 가는 게이트의 승인` 펜스를 돈다. 판결이 `spec-commit: CLEAN` 이나 `spec-commit: COMMITTED` 면 아래 writing-plans 줄을 보이며 그 줄은 계획 agent 의 입력이라 리더가 넘기고 리더 없이 이 세션에서 이어 갈 때만 친다는 것을 알린 뒤, 같은 턴에 Skill 도구로 `spec-distill:epic-conductor` 를 `<roadmap 절대경로>` 인자로 부른다(`<roadmap 절대경로>` 는 아래 「로드맵 에픽이면 — 둘째 줄은 리더 호출」 의 것). 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 리더를 부르지 않는다 — 리더는 git 에서 상태를 다시 계산하므로 커밋되지 않은 설계문서를 보지 못한다. 그때는 사유 · 리더 줄(`/spec-distill:epic-conductor <roadmap 절대경로>`) · 손으로 커밋할 설계문서 경로 · 위치를 보이고 턴을 끝낸다. 부르기 실패 — Skill 도구가 `spec-distill:epic-conductor` 를 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄(리더 줄) · 위치를 보이고 턴을 끝낸다. 승인을 고르고 리더를 부르지 않은 채 설명만 하고 끝내면 polite stop 이다. 기타 칸은 위 문단과 같다 — 「`/new` 후」 면 둘째 줄이 리더 줄이다. 그 갈래에서도 판결이 `spec-commit: REFUSED` 이거나 판결 줄이 없으면 손으로 커밋할 설계문서 경로를 함께 보이고, 그 문서를 커밋한 뒤 두 줄을 입력하라고 알린다 — 리더는 커밋되지 않은 설계문서를 보지 못한다. 「`/new` 후」 갈래도 커밋 펜스 앞에 승인 줄 펜스를 돈다 — 리더는 그 줄로 spec 승인을 센다.
 
 **「수정 필요」 의 후속 갈래와 로드맵 에픽.** 「수정 필요」 를 고르면 후속 질문 하나로 갈래를 묻는다 — 「지적대로 고치기」(revise per findings) · 「컨텍스트 쌓기 다시 열기」(`context-build` 재진입) · 「직접 편집」(사용자 직접 편집). 수정 · `check-intent` · 다음 라운드 전에 원장 열기(`ledger-open`)를 먼저 다시 돈다(끝맺음 펜스가 표지를 풀었다). 설계문서 frontmatter 에 `roadmap:` 줄이 있으면 그 문서는 로드맵 에픽이고, 갈래가 넷이다:
 
@@ -722,9 +711,9 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/redecompose.md
 
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
-**기타 칸 — 기각 번호 되돌리기.** 후속 질문의 기타 칸에 사용자가 게이트 앞 글의 기각 번호(N18)를 적으면 그 번호를 「반영」으로 되돌린다 — 먼저 원장 열기를 다시 돈다(어느 편집보다 앞). 표 행을 고치기 전에 — 이 라운드 게이트에서 이 되돌림의 근거가 된 채택 결정이 있으면 `docreview_state.py declare-related --state-dir D --decision <D#> --anchors '<번호 대조 절 앵커>' '<내용을 더한 절 앵커>'` 로 이 되돌림이 고칠 절을 모두 결정에 묶는다(원장 쓰기 — 진입 skill 의 표지 확인 줄 다음에만, 같은 Bash 호출에서). 내용을 더한 절은 아래 「자리가 없으면 그 내용을 설계에 더한다」 의 절이다 — 더할 절이 없으면 번호 대조 절만 묶고, 새 절을 만들면 그 자리를 `insert-after:<그 앞 절 앵커>` 로 묶는다. `declare-related` 가 rc 0 이 아니면(묶지 못했다) 엔진이 낸 사유를 그대로 보이고, 채택한 결정이 없을 때와 같이 사용자에게 먼저 알린다. 채택한 결정이 없으면 고친 행과 내용을 더한 절은 다음 게이트에 「허가 없이 바뀜」 결정으로 다시 온다 — 그 사실을 사용자에게 먼저 알리고, 그 게이트에서 「고친 대로 둠」으로 닫는다. 그다음 `## 번호 대조` 표의 그 행을 「반영」 과 설계문서의 자리로 고치고(자리가 없으면 그 내용을 설계에 더한다), `## 결정 기록` 에 `- B<n> · 결정 · <YYYY-MM-DD> · 기각 되돌림 <번호> — 「<사용자가 적은 글 그대로>」` 한 줄을 남긴다(`B<n>` 은 그 문서 `## 결정 기록` 의 다음 B 번호). 이 줄은 손으로 쓰지 않고 아래 결정 줄 펜스로 쓴다 — 손으로 쓴 줄은 다음 라운드에 「허가 없이 바뀜」 질문으로 돌아온다. 그 뒤 「지적대로 고치기」 와 같은 길로 다음 라운드를 돈다. 로드맵 에픽이 아니어도 같다. 적은 번호가 기각 목록에 없으면 그 사실을 보이고 다시 묻는다. 기각 사유가 다른 에픽을 가리키는 번호는 되돌리면 그 에픽의 경계에 닿으니 재분해 신호로 보고, 바로 되돌리지 말고 「컨텍스트 쌓기 다시 열기」(재분해, 로드맵 에픽이면 「로드맵 다시 잡기」) 갈래를 권한다.
+**기타 칸 — 기각 번호 되돌리기.** 후속 질문의 기타 칸에 사용자가 위에서 알린 기각 번호(N18)를 적으면 그 번호를 「반영」으로 되돌린다 — 먼저 원장 열기를 다시 돈다(어느 편집보다 앞). 표 행을 고치기 전에 — 이 라운드 게이트에서 이 되돌림의 근거가 된 채택 결정이 있으면 `docreview_state.py declare-related --state-dir D --decision <D#> --anchors '<번호 대조 절 앵커>' '<내용을 더한 절 앵커>'` 로 이 되돌림이 고칠 절을 모두 결정에 묶는다(원장 쓰기 — 진입 skill 의 표지 확인 줄 다음에만, 같은 Bash 호출에서). 내용을 더한 절은 아래 「자리가 없으면 그 내용을 설계에 더한다」 의 절이다 — 더할 절이 없으면 번호 대조 절만 묶고, 새 절을 만들면 그 자리를 `insert-after:<그 앞 절 앵커>` 로 묶는다. `declare-related` 가 rc 0 이 아니면(묶지 못했다) 엔진이 낸 사유를 그대로 보이고, 채택한 결정이 없을 때와 같이 사용자에게 먼저 알린다. 채택한 결정이 없으면 고친 행과 내용을 더한 절은 다음 게이트에 「허가 없이 바뀜」 결정으로 다시 온다 — 그 사실을 사용자에게 먼저 알리고, 그 게이트에서 「고친 대로 둠」으로 닫는다. 그다음 `## 번호 대조` 표의 그 행을 「반영」 과 설계문서의 자리로 고치고(자리가 없으면 그 내용을 설계에 더한다), `## 결정 기록` 에 `- B<n> · 결정 · <YYYY-MM-DD> · 기각 되돌림 <번호> — 「<사용자가 적은 글 그대로>」` 한 줄을 남긴다(`B<n>` 은 그 문서 `## 결정 기록` 의 다음 B 번호). 이 줄은 손으로 쓰지 않고 아래 결정 줄 펜스로 쓴다 — 손으로 쓴 줄은 다음 라운드에 「허가 없이 바뀜」 질문으로 돌아온다. 그 뒤 「지적대로 고치기」 와 같은 길로 다음 라운드를 돈다. 로드맵 에픽이 아니어도 같다. 적은 번호가 기각 목록에 없으면 그 사실을 보이고 다시 묻는다. 기각 사유가 다른 에픽을 가리키는 번호는 되돌리면 그 에픽의 경계에 닿으니 재분해 신호로 보고, 바로 되돌리지 말고 「컨텍스트 쌓기 다시 열기」(재분해, 로드맵 에픽이면 「로드맵 다시 잡기」) 갈래를 권한다.
 
-**결정 줄 펜스.** 사람이 내린 결정 한 줄(기각 되돌림 · 재결정 · 재분해)을 설계문서 `## 결정 기록` 끝에 엔진이 쓴다 — 엔진이 쓴 줄이라 다음 라운드의 얼림 검사를 지난다. 원장 열기 다음에 돈다. 펜스는 그 문서가 사는 레포의 원장으로 쓰고, 지금 작업 폴더가 다른 레포면 그 사실을 알린다(같은 레포의 다른 worktree 는 원장이 같아 알리지 않는다). 문서가 git 작업 트리 밖이면 지금 작업 폴더 레포의 원장에 쓴다 — 원장 열기와 같은 원장이고, 쓸 때마다 git 밖이라는 줄이 난다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙이고, 두 heredoc 자리에 글을 그대로 넣는다 — `<결정 줄>` 자리에는 줄(앞의 「- 」 와 끝의 「 — 「…」」 를 뺀 것), `<사용자가 적은 글 그대로>` 자리에는 사용자가 적은 글. 줄도 말도 따옴표 안에 넣지 않는다(heredoc 이 글자 그대로 넘긴다). 넣는 글에 구분 줄(`DEVBREW_DECISION_LINE_EOF` · `DEVBREW_DECISION_QUOTE_EOF`)과 똑같은 줄이 있으면 그 자리의 여는 줄과 닫는 줄의 구분자를 글에 없는 다른 낱말로 함께 바꾼다. 엔진이 `- <줄> — 「<사용자 말>」` 한 줄을 쓴다. 결과는 셋이다.
+**결정 줄 펜스.** 사람이 내린 결정 한 줄(기각 되돌림 · 재결정 · 재분해)을 설계문서 `## 결정 기록` 끝에 엔진이 쓴다 — 엔진이 쓴 줄이라 다음 라운드의 얼림 검사를 지난다. 원장 열기 다음에 돈다. 펜스는 그 문서가 사는 레포의 원장으로 쓰고, 지금 작업 폴더가 다른 레포면 그 사실을 알린다(같은 레포의 다른 worktree 는 원장이 같아 알리지 않는다). 문서가 git 작업 트리 밖이면 지금 작업 폴더 레포의 원장에 쓴다 — 원장 열기와 같은 원장이고, 쓸 때마다 git 밖이라는 줄이 난다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙이고, 두 heredoc 자리에 글을 그대로 넣는다 — `<결정 줄>` 자리에는 줄(앞의 「- 」 와 끝의 「 — 「…」」 를 뺀 것), `<사용자가 적은 글 그대로>` 자리에는 사용자가 적은 글. 이 줄은 설계문서와 함께 커밋되므로, 넣기 전에 사용자가 적은 글에서 token · key · credential 로 보이는 값을 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다. 그 밖의 글자는 바꾸지 않는다. 줄도 말도 따옴표 안에 넣지 않는다(heredoc 이 글자 그대로 넘긴다). 넣는 글에 구분 줄(`DEVBREW_DECISION_LINE_EOF` · `DEVBREW_DECISION_QUOTE_EOF`)과 똑같은 줄이 있으면 그 자리의 여는 줄과 닫는 줄의 구분자를 글에 없는 다른 낱말로 함께 바꾼다. 엔진이 `- <줄> — 「<사용자 말>」` 한 줄을 쓴다. 결과는 셋이다.
 
 - rc 2 — 넣은 글이 거부됐다. 줄은 이미 한 줄이어야 하고 엔진 줄 · 목록 · 제목 표지로 시작하지 못한다 — 사유가 줄이면(`line_*`) 줄을 고쳐 다시 돈다. 사유가 사용자 말이면(`quote_*`) 멈추고 사유를 사용자에게 보인다.
 - rc 1 · rc 3 — 쓰지 않았다. 원장 자리를 찾지 못했거나(`spec_path` 가 절대 경로가 아니다 · 문서의 폴더로 들어가지 못했다 · 상태 루트를 얻지 못했다 · 원장 자리가 레포 밖이거나 링크를 지난다), 엔진이 거부했거나(`profile_decision_log_not_doc_section` · `log_file_not_ledger_doc` · `state_missing` · 손상된 원장 등), 표지 확인이 멈췄다(rc 3). 사유와 값을 보이고 멈춘다 — 결정 줄을 손으로 쓰지 않는다(손으로 쓴 줄은 열린 리뷰의 다음 라운드에 「허가 없이 바뀜」 질문으로 돌아온다).
@@ -769,22 +758,22 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
 
 **다음 단계 줄**
 
-> `@<spec_path> 이 설계문서로 Skill superpowers:writing-plans 를 시작하라. confirmed 항목은 근거 있으면 보고 후 재결정 가능하고 임의 변경은 금지다. 계획을 쓴 뒤 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --plan <spec_path> 뒤에 계획 경로를 붙여 돌리고, 계획에 없는 AC 는 계획에 더한다. 고른 실행 방식의 마지막 전체 리뷰에 이 설계문서 ## Acceptance Criteria 의 AC 목록을 싣고, 리뷰가 AC 마다 한 줄씩 AC1: 구현됨 — 근거 꼴(판정은 구현됨 · 미룸 · 빠짐 중 하나)로 보고하게 해 그 보고를 git 이 추적하지 않는 파일에 적는다. 그 리뷰가 설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 ## 미룸 표(항목 · 이유 · 받는 곳)에 올리고, PR 을 만들기 전에 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --impl <spec_path> 뒤에 보고 파일 경로를 붙여 돌려 경고를 사용자에게 보인다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 --leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다). 기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 고른 등급과 이유를 한 줄 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다. 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.`
+> `@<spec_path> 이 설계문서로 Skill superpowers:writing-plans 를 시작하라. confirmed 항목은 근거 있으면 보고 후 재결정 가능하고 임의 변경은 금지다. 계획을 쓴 뒤 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --plan <spec_path> 뒤에 계획 경로를 붙여 돌리고, 계획에 없는 AC 는 계획에 더한다. 버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. 근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 보이고 묻는다. 요청 안에서 계획만 바꾸면 되는 일은 계획을 바꾸는 지금의 절차로 간다. 구현을 하위 agent 에게 맡기면 보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다. 고른 실행 방식의 마지막 전체 리뷰에 이 설계문서 ## Acceptance Criteria 의 AC 목록을 싣고, 리뷰가 AC 마다 한 줄씩 AC1: 구현됨 — 근거 꼴(판정은 구현됨 · 미룸 · 빠짐 중 하나)로 보고하게 해 그 보고를 git 이 추적하지 않는 파일에 적는다. 그 리뷰가 설계문서 ## 있는 것 검토 절이 고른 것을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻게 한다. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 ## 미룸 표(항목 · 이유 · 받는 곳)에 올리고, PR 을 만들기 전에 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_bundle_coverage.py --impl <spec_path> 뒤에 보고 파일 경로를 붙여 돌려 경고를 사용자에게 보인다. 받는 곳 칸에는 로드맵이 있으면 같은 로드맵의 에픽 번호나 GitHub 이슈 번호(#123 꼴)를 적고, 정하지 못했으면 없음으로 적는다(리더가 머지 준비 전에 사용자에게 묻는다). 번호는 사용자나 설계문서가 이미 정한 것만 적고, 짐작이면 없음으로 적는다. 로드맵이 없으면 GitHub 이슈 번호(#123 꼴)만 받는 곳으로 센다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 standard 가 아니라 strong 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 하위 agent 를 띄울 때마다 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/model_tier.py tier 뒤에 등급 키(최상은 top · 센은 strong · 표준은 standard · 가벼운은 light)와 --leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다). 기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 한 줄 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다. 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. 모듈이 낮춘 일에 더 높은 모델은 사용자가 쓰라고 말했을 때만 싣고, 막혀서 올릴 한 칸 위를 모듈이 낮추면 올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.`
 
 `<spec_path>` 는 세 자리 모두 `## 입력` 에서 바꾼 설계문서의 절대경로로 치환한 뒤 노출한다. 치환하지 않은 자리표가
 남으면 노출하지 않는다 — 줄을 만들지 못한 사유와 설계문서의 경로(`<spec_path>` 값)를 알리고,
-그 아래에 다음 단계 줄에서 `@` 토큰을 뗀 나머지 문장을 그대로 보인 뒤 멈춘다(정본 `## 다음 단계 명령` 규칙 5). 기타 칸 「`/new` 후」 는 첫 줄 `/new` 와 이 줄을
+다음 단계 줄에서 `@` 토큰을 뗀 나머지 문장을 그대로 보인 뒤 멈춘다(정본 `## 다음 단계 명령` 규칙 5). 기타 칸 「`/new` 후」 는 첫 줄 `/new` 와 이 줄을
 노출하고, 두 줄을 따로 입력하라는 안내와 git 작업 트리 루트의 절대경로를 함께 낸다(규칙 1 · 7). 이어 가는 게이트의 「승인」 은 이 줄의 지시를 같은 턴에 따르고, 부르지 못할 때 이 줄을 보인다.
 
-**로드맵 에픽이면 — 둘째 줄은 리더 호출.** 설계문서 frontmatter 에 `roadmap:` 줄이 있으면 「승인 — 이어서 리더」 가 같은 턴에 따르고 기타 칸 「`/new` 후」 가 치게 하는 둘째 줄은 위 줄 대신 `/spec-distill:epic-conductor <roadmap 절대경로>` 다(`<roadmap 절대경로>` 는 `roadmap:` 값을 git 작업 트리 루트에 붙인 것) — 계획은 리더가 계획 agent 로 보낸다. 위 writing-plans 줄은 지우지 않고 「계획 agent 의 입력(리더가 넘긴다 — 리더 없이 이 세션에서 이어 갈 때만 친다)」 머리 아래 그대로 보인다 — 리더가 그 줄을 계획 agent 에게 넘긴다. 노출하지 못하면 줄을 만들지 못한 사유와, `/spec-distill:epic-conductor` 를 인자 없이 부르면 로드맵을 찾는다는 것을 알린 뒤 멈춘다. 이 갈래는 리더 세션 없이 이 리뷰를 부른 경우다 — 리더 세션이 돌린 리뷰는 아래 문단이다. `roadmap:` 줄이 없으면 위 줄 그대로다.
+**로드맵 에픽이면 — 둘째 줄은 리더 호출.** 설계문서 frontmatter 에 `roadmap:` 줄이 있으면 「승인 — 이어서 리더」 가 같은 턴에 따르고 기타 칸 「`/new` 후」 가 치게 하는 둘째 줄은 위 줄 대신 `/spec-distill:epic-conductor <roadmap 절대경로>` 다(`<roadmap 절대경로>` 는 `roadmap:` 값을 git 작업 트리 루트에 붙인 것) — 계획은 리더가 계획 agent 로 보낸다. 위 writing-plans 줄은 지우지 않고 그대로 보이며, 그 줄은 계획 agent 의 입력이라 리더가 넘기고 리더 없이 이 세션에서 이어 갈 때만 친다는 것을 알린다 — 리더가 그 줄을 계획 agent 에게 넘긴다. 노출하지 못하면 줄을 만들지 못한 사유와, `/spec-distill:epic-conductor` 를 인자 없이 부르면 로드맵을 찾는다는 것을 알린 뒤 멈춘다. 이 갈래는 리더 세션 없이 이 리뷰를 부른 경우다 — 리더 세션이 돌린 리뷰는 아래 문단이다. `roadmap:` 줄이 없으면 위 줄 그대로다.
 
-**리더 세션이 돌린 리뷰면 — 승인 질문 하나.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 리더 세션(`/spec-distill:epic-conductor`, 또는 그 손 절차를 따르는 세션)이 이 리뷰를 돌렸으면, 2단계 질문은 위 「승인 — 이어서 리더」 의 이어 가는 게이트 대신 정본의 「리더 아래 — 승인 질문 하나」 셋이다 — 「승인 — 계획 담당자에게」 · 「수정 필요」 · 「멈춤」. 계획부터는 리더 세션이 보내는 계획 담당자(계획 agent)가 하므로 리더를 부르는 「이어서」 도, 다음 단계 줄을 보이는 기타 칸 「`/new` 후」 도 없다. 「수정 필요」 는 위 「수정 필요」 의 후속 갈래 그대로이고, 「멈춤」 은 상태를 보존하고 끝낸다. 같은 호출에 지휘 순환 걸음 3 의 병렬 질문이 둘째 질문으로 붙을 수 있다(지휘 절차 걸음 3). 승인이면 `### 미커밋 확인` → 승인 줄 기록(고른 선택지 원문)과 그 에픽 worktree 의 커밋 → 기계 상태 저장(위 writing-plans 줄을 계획 agent 의 입력 줄로 둔다)을 마친 뒤, 같은 턴에 리더 세션이 계획 agent 를 보낸다(지휘 절차의 걸음 3). 이 갈래는 명령 두 줄을 노출하지 않고 여기서 턴을 끝내지도 않는다 — 아래 정지 요건은 기타 칸 「`/new` 후」 의 것이다. 승인을 고르고 기록과 계획 agent 보내기 없이 설명만 하고 끝내면 polite stop 이다. team 형식 로드맵의 과제(설계 파일 옆에 INTENT.md 가 있는 과제 폴더)면 질문 글은 `conductor_ledger.py ask-head --human "spec 승인" --roadmap <로드맵> --job <과제>` 가 낸 머리로 시작하고, 승인 줄은 고른 글을 넘기지 않고 `conductor_ledger.py record --human "spec 승인" --roadmap <로드맵> --job <과제>` 가 쓴다 — 그 줄을 쓴 뒤 커밋한다. 레포 설정이 `human_gate: 끔` 이면 형식 정본(`team-files.md`) §5 의 꺼졌을 때 길로 적는다.
+**리더 세션이 돌린 리뷰면 — 승인 질문 하나.** 설계문서 frontmatter 에 `roadmap:` 줄이 있고 리더 세션(`/spec-distill:epic-conductor`, 또는 그 손 절차를 따르는 세션)이 이 리뷰를 돌렸으면, 2단계 질문은 위 「승인 — 이어서 리더」 의 이어 가는 게이트 대신 정본의 「리더 아래 — 승인 질문 하나」 셋이다 — 「승인 — 계획 담당자에게」 · 「수정 필요」 · 「멈춤」. 계획부터는 리더 세션이 보내는 계획 담당자(계획 agent)가 하므로 리더를 부르는 「이어서」 도, 다음 단계 줄을 보이는 기타 칸 「`/new` 후」 도 없다. 「수정 필요」 는 위 「수정 필요」 의 후속 갈래 그대로이고, 「멈춤」 은 상태를 보존하고 끝낸다. 같은 호출에 지휘 순환 걸음 3 의 병렬 질문이 둘째 질문으로 붙을 수 있다(지휘 절차 걸음 3). 승인이면 `### 미커밋 확인` → 승인 줄 기록(고른 선택지 원문)과 그 에픽 worktree 의 커밋 → 기계 상태 저장(위 writing-plans 줄을 계획 agent 의 입력 줄로 둔다)을 마친 뒤, 같은 턴에 리더 세션이 계획 agent 를 보낸다(지휘 절차의 걸음 3). 이 갈래는 명령 두 줄을 노출하지 않고 여기서 턴을 끝내지도 않는다 — 아래 정지 요건은 기타 칸 「`/new` 후」 의 것이다. 승인을 고르고 기록과 계획 agent 보내기 없이 설명만 하고 끝내면 polite stop 이다. team 형식 로드맵의 과제(설계 파일 옆에 INTENT.md 가 있는 과제 폴더)면 질문 글은 `conductor_ledger.py ask-head --human "spec 승인" --roadmap <로드맵> --job <과제>` 가 낸 머리로 시작하고, 승인 줄은 고른 글을 넘기지 않고 `conductor_ledger.py record --human "spec 승인" --roadmap <로드맵> --job <과제>` 가 쓴다 — 그 줄을 쓴 뒤 커밋한다. 레포 설정이 `human_gate: 끔` 이면 형식 정본(`team-files.md`) §10 의 「꺼진 대조」 글머리를 따라 적는다.
 
 - **명령 노출 뒤 조기 진행 금지 — 「/new 후」 의 정지 요건** — 기타 칸 「/new 후」 로 두 줄을 노출한 자리에만 선다. 그 자리에서 **턴 종료(STOP)** 한다. 같은 턴에서 `writing-plans` 를
   호출하지 않는다(로드맵 에픽이면 리더도 — 명령 전 진입은 「/new 후」 를 무력화한다). 진입은 사용자가 두 줄을 실제로 입력한
   **다음 턴**에 사용자 트리거로만 일어나고, 사용자가 redirect 하면 미진입한다(P17).
 - **polite stop 금지 (AP2)** — 기타 칸 「/new 후」 를 골랐는데 narrate 만 하고 `### 미커밋 확인` 과 두 줄 명령 노출을
-  skip 하면 polite stop 이다. 「/new 후」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다. 이어 가는 게이트의 「승인」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다.
+  skip 하면 polite stop 이다. 「/new 후」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다. 이어 가는 게이트의 「승인」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다. 리더로 넘기는 일(위 판결이 `YES`)은 둘 다 미커밋 확인 뒤 `single-roadmap.md` 를 끝까지 따르는 것이 완료다.
   이 skill 을 종료하는 모든 경로는 이 게이트를 거치거나, 게이트를
   거치지 않는 예외 경로(`### 대상 부재` — `## 입력` 의 상태 리졸버·session id 출구는 그 하위 경우다 ·
   `## 진입 검사` 의 끔)면 명시적 advisory 단락을 동반한다 —
@@ -795,10 +784,31 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
   확정이 실제로 뒤집히는 자리는 이 승인 게이트 하나다 — 사용자가 판정한다. 하류의 반증은 보고의
   근거이지 임의 변경의 근거가 아니다. 정본은 `proceed-gate.md` 의 「재결정 규약」 절.
 
+### codex 창 닫기
+
+승인 게이트의 답을 받으면 어느 답이든 그 답의 절차보다 먼저 돈다. 다만 「추가 라운드 1회 열기」 면 다음 라운드의 띄우기가 닫는다. 라운드 게이트에서 멈출 때도 `--now` 없이 돈다. 리뷰가 게이트에
+닿지 못하고 멈추면 `close` 에 `--now` 를 붙여 돈다. 이 펜스나 다음 라운드의 띄우기가 알린, 재비판 뒤에 나온 답에 지적이 있으면 재비판을 거치지 않았다고 밝혀 따로 보인다.
+
+<!-- codex-close:begin -->
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
+DOC_DIR="$(dirname "${spec_path:-}")"
+while [ ! -d "$DOC_DIR" ]; do DOC_DIR="$(dirname "$DOC_DIR")"; done   # 문서의 폴더가 지워졌으면 남아 있는 위 폴더의 레포에서 찾는다
+ROOT="${ROOT:-$(spec_path="$DOC_DIR/x"; python3 "$SD/scripts/state_path.py" state-root-for "$spec_path" || true)}"
+STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${spec_path:-}" || true)}"
+[ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
+[ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — spec_path='${spec_path:-}'" >&2; exit 1; }
+[ -d "$(dirname "$spec_path")" ] || [ -d "$STATE_DIR/codex" ] || { echo "[spec-distill] 문서의 폴더가 지워졌고 codex 의 실행 폴더도 찾지 못했다 — 이 리뷰의 창(codex-review-…)이 남아 있을 수 있다. 문서가 살던 레포에서 다시 돌린다" >&2; exit 1; }
+TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
+( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" close --run-dir "$STATE_DIR/codex" --session "$harness_sid" ) || echo "codex rc=$?"
+```
+<!-- codex-close:end -->
+
 ### 미커밋 확인 — 진행 직전
 
 사용자가 진행을 고르면 다음 단계로 가기 전에 이 펜스를 돌리고, 나온 `[spec-distill]` 줄을 그대로
-보인다. 이어 가는 게이트의 「승인」 이나 기타 칸 「`/new` 후」 면 이 펜스 다음에(로드맵 에픽이면 아래 승인 줄 펜스를 거쳐) 아래 커밋 펜스를 돈다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여
+보인다. 이어 가는 게이트의 「승인」 이나 기타 칸 「`/new` 후」 면 이 펜스 다음에(로드맵 에픽이면 아래 승인 줄 펜스를 거쳐) 아래 커밋 펜스를 돈다. 리더로 넘기는 일은 `single-roadmap.md` 의 차례로 커밋한다. 펜스 앞에 `spec_path` 의 경로 대입 줄을 붙여
 같은 Bash 호출로 돌린다 — 호출마다 새 셸이라 앞 대입이 오지 않는다.
 
 <!-- uncommitted-check:begin -->
@@ -822,7 +832,7 @@ fi
 
 ### 승인 줄 — 리더 없이 승인한 로드맵 에픽
 
-「로드맵 에픽이면 — 이어 가는 게이트」 에서 승인으로 읽는 답(「승인 — 이어서 리더」 · 기타 칸 「여기서 계속」 · 기타 칸 「`/new` 후」)이면 미커밋 확인 다음, 아래 커밋 펜스 앞에 이 펜스를 돈다 — 리더는 설계문서 `## 지휘 기록` 의 승인 줄로 spec 승인을 세므로, 이 줄이 없으면 이어 부른 리더가 승인을 다시 묻는다. 펜스 앞에 `spec_path` · `approval_choice` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌리고 나온 `[spec-distill]` 줄을 그대로 보인다. 판결이 무엇이든 이어서 커밋 펜스를 돈다.
+「로드맵 에픽이면 — 이어 가는 게이트」 에서 승인으로 읽는 답(「승인 — 이어서 리더」 · 기타 칸 「여기서 계속」 · 기타 칸 「`/new` 후」)이면 미커밋 확인 다음, 아래 커밋 펜스 앞에 이 펜스를 돈다 — 리더는 설계문서 `## 지휘 기록` 의 승인 줄로 spec 승인을 세므로, 이 줄이 없으면 이어 부른 리더가 승인을 다시 묻는다. 펜스 앞에 `spec_path` · `approval_choice` 의 경로 대입 줄을 붙여 같은 Bash 호출로 돌리고 나온 `[spec-distill]` 줄을 그대로 보인다. 판결이 무엇이든 이어서 커밋 펜스를 돈다. 리더로 넘기는 일(`leader-usable: YES`)은 `single-roadmap.md` 의 「바로 설계한 일」 4 가 `roadmap:` 줄을 더한 뒤 이 펜스를 부른다.
 
 <!-- roadmap-approval:begin -->
 ```bash
@@ -924,16 +934,16 @@ fi
   사유가 전부 이 한 채널로 온다. 사람에게는 아래 렌더 첫 줄이 이 원문을 싣는다.
 - `fin.json` 의 `blocks` — 막는지를 참/거짓 하나로 말한다. critic 사망(주 판정자) · 항목 소실 · 셀 수 없음일
   때만 참이고, 무엇이 막는지는 위 `advisory[]` 에 함께 실린다.
-- `docreview_state.py gate --render` 의 **첫 줄** — 그 라운드의 상태와 경고 한 문장이다. 라운드 번호 · 남은 항목 수와
-  함께, 경고가 있으면 `경고 N개:` 뒤에 `advisory[]` 의 사실을 전부(쉬운 줄로, 사유 토큰은 괄호에) 싣는다. 남은 것은 있고 경고가 없으면
+- `docreview_state.py gate --render` 의 **첫 줄** — 그 라운드의 상태와 경고다. 라운드 번호 · 남은 항목 수와
+  함께, 경고가 있으면 그 수와 `advisory[]` 의 사실을 전부 싣는다. 남은 것은 있고 경고가 없으면
   「경고 없음」, 남은 것도 경고도 없으면 「이상 없음」이 온다. 이번 라운드가 「미검증」이면(요약의 `unverified` — critic
   사망 · `finalize` 실패, `fin.json` 이 없는 라운드 포함) 그 공시가, 「미검증」은 아니지만 리뷰 완료가 아닌 라운드(요약의
-  `round_reviewed` 거짓 · `unreviewed_reason: unrouted`)면 판정 기록 부재 공시가 맨 앞에 오고 「이상 없음」·「경고 없음」은
-  나올 수 없다. 재리뷰 횟수는 **둘째 줄**이다(상한 도달·stagnation 도 그 줄에 붙는다).
+  `round_reviewed` 거짓 · `unreviewed_reason: unrouted`)면 판정 기록 부재 공시가 오고 「이상 없음」·「경고 없음」은
+  나올 수 없다. 재리뷰 횟수와 상한 도달·stagnation 은 첫 줄이 아니라 그다음 줄에 있다.
   `advisory[]` 원문은 하나하나가 이 첫 줄의 경고 줄 중 하나에 대응한다 — 같은 사실을 두 출처가 말한 원문은 한 줄로
-  합치므로 `경고 N개` 의 N 은 원문 수가 아니라 사실 수다. 게이트 앞 글에는 이 첫 줄을 그대로 쓰고
-  `advisory[]` 원문을 다시 늘어놓지 않는다. `--bundle` 로 불렀으면 진입 펜스의 `질문 줄:` 뒤의 글을 질문의 경고 줄에 그대로 잇고 번호 대조 줄 전체를 `channel_lines` 에 넣는다(`## 게이트` 의 번호 대조 경고 문단). 질문의 경고 줄은 엔진의 상태 줄과 다른 채널의 짧은 줄을 이은 것이다 — 개수를 더하지 않는다.
+  합치므로 `경고 N개` 의 N 은 원문 수가 아니라 사실 수다. 이 첫 줄을 글자 그대로 알리고
+  `advisory[]` 원문을 다시 늘어놓지 않는다. `--bundle` 로 불렀으면 진입 펜스의 `질문 줄:` 뒤의 글을 질문에서 그대로 알리고 번호 대조 줄 전체를 `channel_lines` 에 넣는다(`## 게이트` 의 번호 대조 경고 문단). 질문에서는 렌더 첫 줄과 다른 채널의 짧은 줄을 알린다 — 개수를 더하지 않는다.
 
-게이트를 띄우기 **직전에** 이 셋을 읽어 하나도 빠뜨리지 않고 게이트 앞 글에 쓰고, 승인 게이트 질문의
+게이트를 띄우기 **직전에** 이 셋을 읽어 하나도 빠뜨리지 않고 알리고, 승인 게이트 질문의
 본문은 정본(`proceed-gate.md`)의 본문 규칙대로 싣는다. 셋 다 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다
 — 그 문구는 **채널을 실제로 읽었다는 주장**이므로, 읽지 않은 채 쓰지 않는다. 번호 대조 경고가 있으면 셋이 비었어도 「이상 없음」·「경고 없음」은 쓰지 않는다. 「로드맵 속 위치를 보일 수 없다」 줄이 있어도 같다.

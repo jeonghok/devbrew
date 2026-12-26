@@ -8,10 +8,10 @@ devbrew의 새 플러그인 스캐폴딩 워크스루.
 plugins/<your-plugin>/
 ├── .claude-plugin/
 │   └── plugin.json           # 필수 키는 name 하나 — version · description · author 를 빼면 claude plugin validate 가 경고. version 을 적으면 0.1.0 에서 시작
-├── README.md                 # 필수 — "Principles Instantiated" 섹션 포함
+├── README.md                 # 필수 — "Principles Instantiated" 섹션 포함. 지키는 규칙과 지키는 장치를 말로 적는다
 ├── dependencies.md           # 기대는 도구 · 다른 플러그인의 표(이름 · 없을 때)
 ├── switches.md             # 진입 skill 이 있으면 필수 — 끄기 변수 표(이름 · 끄는 것 · 상태 · 대신할 길). 진입 사전 검사가 읽고 README 「끄는 길」 이 같다. 끄기 변수가 없으면 머리줄 둘만. 끄기 변수는 보안 컨트롤이다 — 이름마다 읽는 코드가 있어야 한다
-├── CHANGELOG.md              # version ≥ v1.0.0이면 필수
+├── CHANGELOG.md              # version ≥ v1.0.0이면 필수. 그보다 낮은 판도 판을 올려 머지할 때는 새 절이 있어야 한다(새 절이 없으면 머지 명령이 멈춘다)
 ├── skills/<name>/            # 진입 skill 은 짧은 kebab(spec-review), 내부 skill(user-invocable: false)은 동명사(reviewing-brief)
 │   └── SKILL.md              # frontmatter metadata 아래 cost_class 선언 · trigger. 진입 skill 의 꼴(allowed-tools 한 줄 · ! 사전 검사 줄 · ## 진입 단계)은 있는 진입 skill(plugins/spec-distill/skills/spec-review/SKILL.md)을 본보기로
 ├── agents/                   # optional — 각각 tools: allowlist 선언 (fail-closed)
@@ -22,15 +22,15 @@ plugins/<your-plugin>/
 └── tests/                    # optional — 테스트는 여기 하나로. hooks/tests·scripts/tests 신설 금지
 ```
 
-- **agent frontmatter 에 `model` 키를 두지 않는다.** 리터럴 티어(`opus`/`sonnet`/`haiku`)는 세션의 모델 선택을 덮어쓰고, `inherit` 는 사용자의 subagent 기본 티어 설정(`CLAUDE_CODE_SUBAGENT_MODEL`)을 덮어쓴다 — CLI 2.1.261 실측(2026-09-06, `docs/superpowers/specs/2026-09-06-agent-model-unpin-design.md` §A). 키가 없으면 하니스는 (dispatch 인자가 없을 때) 「사용자 설정 → 세션 모델」 순으로 위임한다. 어느 값이든 하니스가 티어를 정하는 것이라 P8(Determinism Economy) 위반이다. reference: `plugins/spec-distill/agents/*.md`.
+- **agent frontmatter 에 `model` 키를 두지 않는다.** 리터럴 티어(`opus`/`sonnet`/`haiku`)는 세션의 모델 선택을 덮어쓰고, `inherit` 는 사용자의 subagent 기본 티어 설정(`CLAUDE_CODE_SUBAGENT_MODEL`)을 덮어쓴다 — CLI 2.1.261 실측(2026-09-06, `docs/superpowers/specs/2026-09-06-agent-model-unpin-design.md` §A). 키가 없으면 하니스는 (dispatch 인자가 없을 때) 「사용자 설정 → 세션 모델」 순으로 위임한다. 어느 값이든 하니스가 사용자 대신 등급을 정하는 것이다. reference: `plugins/spec-distill/agents/*.md`.
   - **dispatch 시점의 모델은 오케스트레이터가 등급으로 고른다.** frontmatter 에 키가 없는 대신, 띄우는 자리가 등급 모듈(Claude Code 설정 폴더 — `CLAUDE_CONFIG_DIR` 이 있으면 그 폴더, 없으면 홈의 `.claude` — 의 `devbrew.md` 나 레포 `.devbrew.md` 의 `model_strong` 같은 키, 같은 키면 레포 쪽이 덮는다)이 낸 모델 · 추론 강도를 Agent 호출에 싣는다. `CLAUDE_CODE_SUBAGENT_MODEL` 로 리뷰어 모델을 정하지 않는다. 일의 모양이 다르면 모델이 등급(최상 · 센 · 표준 · 가벼운)을 옮길 수 있다. 등급의 모델이 리더의 모델보다 높으면 리더의 모델로 낮춘다 — 리더는 사용자가 직접 연 맨 위 세션이고, 띄우는 자리는 그 모델을 `--leader` 로 등급 모듈에 넘기며, 보내는 글은 `리더 모델:` 줄로 그 값을 내려보낸다. 예외는 사용자가 쓰라고 말한 일뿐이고 설정 파일에 적은 값은 예외가 아니다. 리더 모델을 모르면 표대로 띄우고 비교하지 못했다고 알린다. 설정을 읽지 못했을 때 리더가 Opus 면 모델 칸을 비우지 않고 Opus 와 기본 추론 강도로 띄우고 그렇다고 알린다.
-  - **판정에 들어가는 agent 도 모델이 diff 크기 · 위험에 맞춰 등급을 고르되 센 등급 아래로는 고르지 않는다.** 출력이 게이트 판정(verdict·findings)에 들어가는 agent 는 기본이 센이고 바닥도 센이다. 기본(센)에서 옮겼으면 고른 등급과 이유를 판정 줄이나 리뷰어 모델 알림 줄(qg 의 `리뷰어 모델: …` 줄)에 보이거나, dispatch 자리에서는 옮긴 등급과 이유를 보인다. 이유: 결과를 만든 쪽(writer)인 오케스트레이터가 자기 리뷰어를 약하게 고르지 못하게 하는 것이 옛 규칙의 목적이었고, 바닥이 그 목적을 지키면서 등급은 모델이 고르게 한다. 사용자 설정 파일을 agent 가 고쳐 바닥을 낮출 수 있다는 위험은 받아들인다 — 실제 모델은 알림 줄과 대시보드로 보인다. 재량이 센 아래까지 내려가는 쪽은 프로브·생성기처럼 사람이 읽는 출력만 내는 agent 에 한한다. **바닥이 걸리는 쪽의 예**로 `spec-distill:doc-recritic`(문서 리뷰 엔진의 재비판, 공유 정본의 copy-of 사본)이 있다: 출력이 문서 리뷰의 판정에 들어가므로 dispatch 자리(spec-review · reviewing-brief · intent-sync)가 센 등급 값을 싣고 센 바닥 문장을 둔다. frontmatter 에는 `model` 키가 없다. 정본
+  - **판정에 들어가는 agent 도 모델이 diff 크기 · 위험에 맞춰 등급을 고르되 센 등급 아래로는 고르지 않는다.** 출력이 게이트 판정(verdict·findings)에 들어가는 agent 는 기본이 센이고 바닥도 센이다. 기본(센)에서 옮겼으면 고른 등급과 이유를 판정 줄이나 리뷰어 모델 알림 줄(qg 의 `리뷰어 모델: …` 줄)에 보이거나, dispatch 자리에서는 옮긴 등급과 이유를 보인다. 이유: 결과를 만든 쪽(writer)인 오케스트레이터가 자기 리뷰어를 약하게 고르지 못하게 하는 것이 옛 규칙의 목적이었고, 바닥이 그 목적을 지키면서 등급은 모델이 고르게 한다. 사용자 설정 파일을 agent 가 고쳐 바닥을 낮출 수 있다는 위험은 받아들인다 — 실제 모델은 알림 줄과 대시보드로 보인다. 재량이 센 아래까지 내려가는 쪽은 프로브·생성기처럼 사람이 읽는 출력만 내는 agent 에 한한다. **바닥이 걸리는 쪽의 예**로 `spec-distill:doc-recritic`(문서 리뷰 엔진의 재비판, 공유 정본의 copy-of 사본)이 있다: 출력이 문서 리뷰의 판정에 들어가므로 dispatch 자리(spec-review · reviewing-brief)가 센 등급 값을 싣고 센 바닥 문장을 둔다. frontmatter 에는 `model` 키가 없다. 정본
 frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-distill 의
 사본이 그 정본과 바이트 동일함은 `shared/tests/test_copy_of_contract.sh` 가 잰다.
 
 **Reference 구현** — 본인 플러그인의 형태와 맞는 것을 읽으세요:
 
-- [`plugins/quality-gates/`](../plugins/quality-gates/) — **writer + reviewer 파이프라인**. 보안·판정 두 각도는 `tools:` allowlist 격리(qg 자체 agent 는 모두 쓰기 권한 없음), 다른 전제 각도(codex)는 OS-level read-only 샌드박스 + 별도 프로세스로 Laws 1–2를 embody. `agents/`, `hooks/`, `references/`, `scripts/`, `skills/`를 shipping.
+- [`plugins/quality-gates/`](../plugins/quality-gates/) — **writer + reviewer 파이프라인**. 보안·판정 두 각도는 `tools:` allowlist 격리(qg 자체 agent 는 모두 쓰기 권한 없음), 다른 전제 각도(codex)는 버릴 복사본에만 쓰는 OS-level 샌드박스 + 별도 프로세스로 나눈다. 그래서 결과를 쓴 쪽이 자기 결과를 판정하지 못한다. `agents/`, `hooks/`, `references/`, `scripts/`, `skills/`를 shipping.
 - [`plugins/project-init/`](../plugins/project-init/) — **git-workflow enforcement**. Compounding hook과 branching-strategy 템플릿으로 Law 3를 embody. 사용자 전용 진입 skill 하나(`skills/project-init/`)와 `hooks/`, `templates/`를 shipping. `agents/` 없음 — skill 하나 + hooks-and-templates 도 유효한 형태.
 
 > **새 agent 를 dispatch 하는 자리를 만들면 처분 앵커 한 줄이 함께 온다** —
@@ -57,13 +57,13 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 - skill · agent · reference 를 고치면 그 플러그인의 `tests/evals` 에서 고친 파일의 경로를 찾아본다. 나오면 [`docs/testing.md`](testing.md#글자-대조-말고-쓰는-확인) 의 「글자 대조 말고 쓰는 확인」 대로 그 케이스를 돌린다.
 - 새 파일 · 문면을 쓰기 전에 그 경로를 코퍼스로 삼는 락(`# guards:` 글롭 · 부재 스캔)을 찾는다.
 - 새 셸 테스트는 실행 비트를 붙여(`100755`) 커밋한다.
-- CLAUDE.md 「원칙」 의 첫 줄(장치는 틀린 정보나 불필요한 오류를 넘기지 않는다)을 장치에 적용하는 법: 장치가 아는 것보다 큰 결론(「끝났다」 · 「안전하다」 · 「아직 쓰고 있다」)을 쓰지 않고, 아는 것(「pid 가 살아 있다」)을 쓴다. 실례: 잠금 사유의 시작 시각(하니스는 UTC 로 적는다)을 지역 시각의 `ps` 출력과 견준 판정이, 살아 있는 세션을 「잠근 세션이 끝났다」로 읽었다(`docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md` §2 「잠금」). 검사가 실패해 결론을 낼 수 없을 때도, 막아야 하는 경우(지우기 같은 되돌릴 수 없는 일)가 아니면 실행을 멈추기보다 「확인하지 못함」과 그 이유를 보고해 모델이 다음 걸음을 고르게 한다.
+- [HANDBOOK](superpowers/roadmaps/HANDBOOK.md) 의 `[장치]` 원칙 줄을 장치에 적용하는 법: 스크립트 · 훅 · 검사가 모델에게 넘기는 출력과 오류에는 확인한 사실만 담는다. 확인하지 못한 것은 확인하지 못했다고, 이유와 함께 넘긴다. 근거가 모자라면 장치가 결론을 내지 말고 판단을 모델에게 남긴다 — 모델이 대응할 수 있는 일을 장치가 그르치거나 막지 않는다. 장치가 아는 것보다 큰 결론(「끝났다」 · 「안전하다」 · 「아직 쓰고 있다」)을 쓰지 않고, 아는 것(「pid 가 살아 있다」)을 쓴다. 실례: 잠금 사유의 시작 시각(하니스는 UTC 로 적는다)을 지역 시각의 `ps` 출력과 견준 판정이, 살아 있는 세션을 「잠근 세션이 끝났다」로 읽었다(`docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md` §2 「잠금」). 검사가 실패해 결론을 낼 수 없을 때도, 막아야 하는 경우(지우기 같은 되돌릴 수 없는 일)가 아니면 실행을 멈추기보다 「확인하지 못함」과 그 이유를 보고해 모델이 다음 걸음을 고르게 한다.
 - 플러그인 파일을 subagent 에 넘길 때는 경로가 아니라 내용으로 싣는다 — 설치본 캐시는 작업 폴더 밖이라 subagent 가 못 읽을 수 있다.
-- 모든 실패에 대비하지 않는다 — 안 되면 모델이 대처한다. 확인하지 않은 조건(필요 판 같은 것)을 검사나 안내로 만들지 않는다. 틀린 정보가 된다. 보안 경계와 사람이 승인하는 자리는 이 원칙의 대상이 아니다.
+- 모든 실패에 대비하지 않는다 — 안 되면 모델이 대처한다. 확인하지 않은 조건(필요 판 같은 것)을 검사나 안내로 만들지 않는다. 틀린 정보가 된다. 보안 경계와 사람이 승인하는 자리는 이 원칙의 대상이 아니다. 이 원칙은 확인하지 않은 조건에 새 장치를 더하지 말라는 것이다. 있는 검사에서 재현된 구멍과 잘못된 거절은 고친다.
 
 ## skill 의 크기와 압축
 
-skill 이 도는 도중에 대화가 압축되면 본문이 잘려서 다시 붙거나 아예 붙지 않을 수 있다. 그래도 남은 절차를 잃지 않게 skill 을 이렇게 쓴다.
+skill 이 도는 도중에 대화가 압축되면 본문이 잘려서 다시 붙거나 아예 붙지 않을 수 있다. skill 의 크기와 구조는 자동 압축이 일어나도 남은 절차를 잃지 않게 정한다.
 
 - **크기.** SKILL.md 본문, 단계 파일, 참고 파일을 저마다 20,000자 안에 둔다. 압축 뒤 다시 붙는 글이 이 길이에서 잘리는 경우가 있다. 본문의 한도는 파일이 아니라 모델에게 실제로 실리는 글, 곧 플러그인 경로가 채워지고 호출 인자가 붙은 글에 걸린다. 늘어나는 양은 설치 경로와 인자에 따라 다르다. skill 셋을 쟀을 때 682~2,260자였는데, 이 값을 고정된 여유로 쓰지 않는다. 20,000자를 넘어도 막는 검사는 없다.
 - **먼저 줄이기.** 나누기 전에 줄인다. 셸 코드는 스크립트로 옮기고, 같은 말의 되풀이와 실행에 쓰이지 않는 유지보수용 글은 뺀다. 본문에는 흐름을 둔다. 단계의 순서, 단계마다 끝나는 조건, 부를 것이다. 그러고도 남는 글 가운데 한 단계나 갈래만 쓰는 것을 파일로 옮긴다. 기능과 판정은 바꾸지 않고, 줄이기 전과 뒤를 실제로 돌려 견준다.

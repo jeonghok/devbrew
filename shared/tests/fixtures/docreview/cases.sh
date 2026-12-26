@@ -25,7 +25,7 @@ fi
 PROF_QG="$REPO_ROOT/plugins/quality-gates/references/docreview-profiles"
 export PYTHONDONTWRITEBYTECODE=1
 # 개발자 환경의 엔진 값이 케이스에 새지 않게 한다 — 값을 따지는 케이스는 호출마다 직접 지정한다.
-unset DEVBREW_DOCREVIEW_DETECTORS DEVBREW_DOCREVIEW_REREVIEW_CAP DEVBREW_DOCREVIEW_RENDER_CAP DEVBREW_DOCREVIEW_SUMMARY_WIDTH
+unset DEVBREW_DOCREVIEW_DETECTORS DEVBREW_DOCREVIEW_REREVIEW_CAP DEVBREW_DOCREVIEW_RENDER_CAP
 
 py()   { python3 "$SCRIPTS/$1" "${@:2}"; }                      # py <script> <args…>
 jget() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
@@ -1040,6 +1040,13 @@ case_AC38_r4_m1_revert_target_flagged() {
   py docreview_state.py decide --state-dir "$d" --id 'dddd0001#r2.1' --choice adopt --quote '이 변경 승인' >/dev/null
   assert_not_contains "$(py docreview_state.py gate --state-dir "$d" --render)" "원복하면 원래 글이 아니라" "AC38 4차m1 양성 짝: 앞 변경을 사용자가 받아들였으면 알리지 않는다"
   rm -rf "$d"
+  # 원복을 골랐는데 다음 라운드까지 되돌리지 않아 기한이 지난 결정에도 같은 줄이 선다
+  d="$(revert_target_flagged_state)"
+  py docreview_state.py decide --state-dir "$d" --id 'dddd0002#r2.1' --choice reject --quote '되돌린다' >/dev/null
+  next_round "$d" "$d/r3.md" '열기' >/dev/null   # 라운드 4 는 상한 밖이라 추가 승인이 든다
+  assert_eq "$(st_yaml "$d" 'st["decides"]["dddd0002#r2.1"]["state"]')" "expired" "AC38 4차m1 전제: 되돌리지 않은 원복 결정은 기한이 지났다"
+  assert_contains "$(item_block "$(py docreview_state.py gate --state-dir "$d" --render)" 'dddd0002#r2.1' 5)" "원복하면 원래 글이 아니라 라운드 2 에 허가 없이 바뀐 글로 돌아간다" "AC38 4차m1: 기한이 지나 막힌 결정의 행에도 원복하면 돌아갈 글을 알린다"
+  rm -rf "$d"
 }
 snap_edit() {   # snap_edit <snapshot.json> <python-stmt over d> — 스냅숏을 고쳐 쓴다(위조 흉내)
   python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p,encoding="utf-8")); exec(sys.argv[2]); json.dump(d, open(p,"w",encoding="utf-8"), ensure_ascii=False)' "$1" "$2"
@@ -1464,7 +1471,7 @@ for i, l in enumerate(ls):
 # 바꾼 뒤» 비교한다(라벨 문자열이 아니라 집합 — 순서 무관). fid 는 hash 파생이라
 # item_block 이 그 id 의 항목 머리(끝 괄호)만 잡는다.
 # 「대안:」 줄은 `_rg_decide` 의 여섯 줄 렌더에서 헤더 뒤 5번째(그대로 두면·고치면·근거·자리·대안) 줄이라 `-A5` 로 읽는다 — 더 좁으면 「대안: 」 이
-# 빈 채로 돌아 이 함수가 늘 False 를 낸다. 대안 줄은 항상 이 오프셋에 있으므로(사람말 미사상 7번째 줄은 대안 «뒤») category 사상 여부와 무관하게 정확하다.
+# 빈 채로 돌아 이 함수가 늘 False 를 낸다. 대안 줄은 항상 이 오프셋에 있으므로 정확하다.
 choices_match() {   # choices_match <render-text> <fid> <state-dir> → True/False
   local alt; alt="$(item_block "$1" "$2" 5 | grep '대안: ' | head -1)"
   python3 -c '
@@ -1529,7 +1536,7 @@ case_choices_offered_equal_accepted() {
   normal="$(jget "$d/fin2.json" '[x["id"] for x in d["findings"] if x["disposition"]=="decide" and "expired" not in x["summary"]][0]')"
   # 「expired(비후속)」 — 새 decide 를 이번 라운드(2)에 심어 채택 → 다음 라운드
   # 무변경 → expired, 후속은 만들지 않는다(finalize 를 다시 안 부른다).
-  seed_findings "$d" '[{"id":"ffff0001#r2.1","lineage":"ffff0001#r2.1","bucket":"ffff0001","origin":"reviewer","layer":2,"category":"ambiguity","anchor":"#2-goals","edit_scope":"#2-goals","disposition":"decide","summary":"막힌 만료 테스트용","evidence":null,"blocks":[],"kind":"pre"}]'
+  seed_findings "$d" '[{"id":"ffff0001#r2.1","lineage":"ffff0001#r2.1","bucket":"ffff0001","origin":"reviewer","layer":2,"category":"ambiguity","anchor":"#2-goals","edit_scope":"#2-goals","disposition":"decide","summary":"막힌 만료 테스트용","evidence":null,"blocks":[],"kind":"pre","contradicts":"D1.1","decision_view":{"if_unfixed":"막힌 채 남는다","replacement":"막힌 것을 고친다","basis":"12행","impact":"#2-goals (ambiguity) · 인용 0 섹션"}}]'
   py docreview_state.py decide --state-dir "$d" --id 'ffff0001#r2.1' --choice adopt --quote '채택' >/dev/null
   next_round "$d" "$FX/design-sample.md" >/dev/null        # 라운드 3 — 변경 없음 → ffff expired(후속 없음)
   local blocked="ffff0001#r2.1"
@@ -1544,6 +1551,13 @@ case_choices_offered_equal_accepted() {
   assert_eq "$(dc_choices "$d" "$blocked")" "['adopt', 'reject']" "제안=수용: expired(비후속) — decide_choices 도 보류 없이 둘"
   assert_eq "$(choices_match_expired "$render" "$blocked" "$d")" "True" \
     "제안=수용: expired(비후속) — 렌더의 괄호 열거와 decide_choices 가 같은 집합(I4 — 렌더 텍스트로도 잰다)"
+  assert_eq "$(item_block "$render" "$blocked" 5 | tail -n +2)" "  그대로 두면: 막힌 채 남는다
+  고치면: 막힌 것을 고친다
+  근거: 12행
+  자리: #2-goals (ambiguity) · 인용 0 섹션
+  반대라고 한 결정: D1.1" "기한이 지나 막힌 결정: 첫 줄 뒤에 그대로 두면 · 고치면 · 근거 · 자리 · 반대라고 한 결정이 이 차례로 선다"
+  assert_eq "$(item_block "$render" "$blocked" 6 | sed -n 7p | grep -c '^  대안: ')" "0" \
+    "기한이 지나 막힌 결정: 그 아래에 「대안:」 을 더하지 않는다(첫 줄에 이미 있다)"
 
   # 양성 짝 — `_is_reraise_successor` 가 `== fid`(대상 특정) 대신
   # `is not None`(존재만) 으로 넓어지면, 이 state 안에 재상승 사슬이 살아 있다는
@@ -1797,7 +1811,7 @@ PY
 # ── codex 산출물의 시점 판별 (prepare-recritic) ────────────────────────────
 # 산출물 경로는 문서의 순수 함수라 같은 문서의 라운드마다 같은 파일이고, 직전 라운드의 산출물과 이번
 # 라운드의 것은 내용으로 못 가른다. `prepare-recritic` 은 `begin-round` 가 기록한 라운드
-# 시작보다 먼저 쓰인 codex 파일을 부재로 읽는다. 그래서 픽스처는 러너가 4단계에서 쓰듯
+# 시작보다 먼저 쓰인 codex 파일을 부재로 읽는다. 그래서 픽스처는 4단계에서 쓰이듯
 # 라운드 시작 «뒤» 에 상태 디렉토리로 복사해 넘긴다 — 커밋된 픽스처의 mtime 은 체크아웃
 # 시각이라 언제나 라운드보다 앞선다.
 codex_now() {   # codex_now <state-dir> <fixture> → 방금 쓴 사본 경로 (없는 경로는 그대로)
@@ -1830,6 +1844,27 @@ case_codex_after_round_start_read() {   # 위 부재 단언의 양의 짝
   py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
   assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"], len(d["items"])')" "(False, None, 10)" \
     "시점 판별(양의 짝): 라운드 시작 뒤에 쓰인 codex 파일은 이번 라운드의 판정으로 읽힌다 (critic+codex 10건)"
+  rm -rf "$d"
+}
+case_codex_list_of_wrong_shape_is_absent() {
+  local d body want; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
+  for body in '' 'findings: {}' 'findings:' 'findings: 5' 'finding: [{summary: x}]' 'findings: []'; do
+    printf 'meta: {codex_failed: false}\n%s\n' "$body" > "$d/codex.yaml"
+    py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
+    want="(True, 'findings_not_a_list')"; [ "$body" != 'findings: []' ] || want="(False, None)"
+    assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"]')" "$want" "codex 목록의 꼴: 「${body}」"
+  done
+  rm -rf "$d"
+}
+case_codex_failed_must_say_false() {
+  local d value want; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
+  for value in 'codex_failed:' 'codex_failed: null' 'codex_failed: 0' 'codex_failed: ""' 'reason: x' 'codex_failed: false'; do
+    printf 'meta:\n  %s\nfindings: []\n' "$value" > "$d/codex.yaml"
+    py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
+    want="(True, 'codex_failed_unreadable')"
+    case "$value" in 'codex_failed: false') want="(False, None)" ;; 'reason: x') want="(True, 'x')" ;; esac
+    assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"]')" "$want" "codex 가 성공했다는 표시는 false 뿐이다: 「${value}」"
+  done
   rm -rf "$d"
 }
 case_codex_round_start_unrecorded_absent() {
@@ -2710,7 +2745,7 @@ case_E5_revert_caught_up_by_its_round_snapshot() {
 }
 # ── critic 시점 판별 불가의 이름 ─────────────────────────────────────────────
 # 표식이 없거나 정수가 아니면 critic 을 죽이지 않지만, 시점을 판별하지 못했다는 사실에 codex 경로와 독립으로
-# 이름을 남긴다 — codex 파일을 넘기지 않는 라운드(kill switch · residue_unclearable)에서도. 공시이지 차단이 아니다.
+# 이름을 남긴다 — codex 파일을 넘기지 않는 라운드(kill switch · out_not_cleared)에서도. 공시이지 차단이 아니다.
 case_critic_freshness_unknown_disclosed() {
   local d rc mode want
   for mode in unrecorded garble; do
@@ -3022,7 +3057,7 @@ case_escalated_unconsumed_counted() {
   # render_gate 의 계수 줄 「미소비 상향 예약 %d」(escalated_unconsumed)를 게이트 **렌더 본문**에서 재는 자리다(위 두 단언은 JSON 의
   # escalated_unconsumed 만 본다). 이 카운터는 GATE_ROWS 행이 아니다(어떤 상태 하나가 아니라 route 리포트의 집계값이라 행 모델에 안 맞는다) —
   # 행 기반인 가시성 락(test_docreview_gate_visibility.sh)이 이 줄을 흡수하지 못하므로, 그 값을 이미 만들어 둔 이 케이스가 렌더 단언을 맡는다.
-  assert_grep "$(py docreview_state.py gate --state-dir "$d" --render)" '결정으로 올릴 대상이 없는 예약 1건' \
+  assert_grep "$(py docreview_state.py gate --state-dir "$d" --render)" '^이번 라운드 집계: (.* · )?escalated_unconsumed 1( ·|$)' \
     "escalated: 그 계수가 게이트 렌더 본문에도 보인다(Ruling 24 — Task 2 가 늘린 줄의 유일한 렌더 커버리지)"
   rm -rf "$d"
 }
@@ -3327,7 +3362,7 @@ case_labels_are_kind_dependent() {
   local fid; fid="$(jget "$d/fin.json" '[x["id"] for x in d["findings"] if x["category"]=="frozen_change"][0]')"
   assert_eq "$(st_yaml "$d" 'st["decides"]["'"$fid"'"]["kind"]')" "post" \
     "라벨 kind: 선결조건 — 이 항목은 kind=post 다(공허하지 않음의 증거)"
-  # 여섯 줄 렌더에서 이 항목(frozen_change, 항상 사상됨)의 블록은 헤더+5 = 6줄이다. -A6 은 다음 블록의 헤더 한 줄까지 삼킨다 — 대안 줄까지는 닿으면서
+  # 여섯 줄 렌더에서 이 항목(frozen_change)의 블록은 헤더+5 = 6줄이다. -A6 은 다음 블록의 헤더 한 줄까지 삼킨다 — 대안 줄까지는 닿으면서
   # «자기 블록만» 잡도록 -A5 를 쓴다.
   local blk; blk="$(item_block "$render" "$fid" 5)"
   assert_grep "$blk" '현재 변경 유지\(채택\)' "AC17: post 의 adopt 라벨은 「현재 변경 유지(채택)」"
@@ -3358,8 +3393,8 @@ case_gate_render_six_lines() {
   assert_grep "$blk" '^  그대로 두면: 설계 전체가' "AC16: 「그대로 두면」 줄이 if_unfixed 를 낸다"
   assert_grep "$blk" '^  고치면: §2 를 브리프'      "AC16: 「고치면」 줄이 replacement 를 낸다"
   assert_grep "$blk" '^  근거: '                     "AC16: 「근거」 줄이 있다"
-  assert_grep "$blk" '^  자리: #2-goals \(목표가 다른 것을 겨눔\) · 인용 ' \
-    "AC16·AC19': 「자리」 줄이 anchor · category 사람말 · 인용 수를 함께 낸다"
+  assert_grep "$blk" '^  자리: #2-goals \(goal_fit\) · 인용 ' \
+    "AC16·AC19': 「자리」 줄이 anchor · 종류 키 · 인용 수를 함께 낸다"
   assert_grep "$blk" '^  대안: '                     "AC16: 「대안」 줄은 항상 난다"
   case "$blk" in
     *'  변경: '*) no "AC16: 「변경」 줄이 아직 난다 — 헤더 복사(동어반복)" ;;
@@ -3579,6 +3614,8 @@ case_plain_render_nothing_left() {
   assert_not_grep "$gr" '^이번 라운드 집계' "AC3②: 전부 0 인 집계 줄이 나가지 않는다"
   assert_eq "$(printf '%s\n' "$gr" | grep -cE ' 0(건|개)( |$|·|\(|\))' || true)" "0" \
     "AC3②: 0 인 정상 집계 항목이 어디에도 없다"
+  assert_eq "$(printf '%s\n' "$gr" | grep -cE '^(이번 라운드|지금까지) 집계: .* 0( ·|$)' || true)" "0" \
+    "AC3②: 0 인 집계가 집계 줄에 없다"
   assert_not_grep "$gr" '^지금까지 집계' "AC3②: 전부 0 인 누계 줄이 나가지 않는다"
   assert_not_contains "$gr" "degrade 없음" "AC3: 옛 첫 줄 「degrade 없음」이 남지 않는다"
   rm -rf "$d"
@@ -3625,15 +3662,15 @@ case_I4_evidence_newline_collapsed() {
     "I4 evidence: 원장 값은 그대로다(접기는 렌더에서만 — 근거는 원문 인용)"
   rm -rf "$d"
 }
-# 같은 구멍의 category 칸 — 사람말 사상이 없는 category 는 「↳ 사람말 사상 없음」 줄에 원래 이름 그대로
-# 실린다. 리뷰어가 쓴 이름에 개행이 있으면 다음 줄 열 0 에 가짜 항목 머리가 선다 — 렌더가 접는다.
+# 같은 구멍의 category 칸 — 종류는 「자리」 줄에 리뷰어가 적은 이름 그대로 실린다.
+# 그 이름에 개행이 있으면 다음 줄 열 0 에 가짜 항목 머리가 선다 — 렌더가 접는다.
 case_I4_category_newline_collapsed() {
   local d gr; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-category-newline.txt" "$FX/codex-failed.yaml" --skip)" \
     || { no "I4 category: route_r1 실패"; return; }
   gr="$(py docreview_state.py gate --state-dir "$d" --render)"
   assert_not_grep "$gr" '^- 가짜' "I4 category: category 속 항목 머리 모양이 렌더의 열 0 에 서지 않는다"
-  assert_grep "$gr" '^  ↳ 사람말 사상 없음: zzz - 가짜 항목 \(bbbb0002#r1\.1\) — 원래 이름 그대로 낸다$' \
-    "I4 category 양의 짝: 그 이름은 「사람말 사상 없음」 줄 안에 한 줄로 산다"
+  assert_grep "$gr" '^  자리: .*\(zzz - 가짜 항목 \(bbbb0002#r1\.1\)\) · 인용' \
+    "I4 category 양의 짝: 그 이름은 「자리」 줄 안에 한 줄로 산다"
   rm -rf "$d"
 }
 # 같은 구멍의 자리(anchor) 칸 — 같은 자리가 이어지면 「┆ 같은 자리(…)」 표지가 anchor 를 싣는다.
@@ -3714,12 +3751,12 @@ case_count_line_scope() {
     || { no "집계 줄 범위: seed 실패"; rm -rf "$d"; return; }
   py docreview_state.py decide --state-dir "$d" --id 'aaaa0001#r1.1' --choice reject --quote '기각한다' >/dev/null
   gr="$(py docreview_state.py gate --state-dir "$d" --render)"
-  assert_grep "$gr" '^지금까지 집계: 사용자가 기각한 지적 1건$' "집계 줄 범위: 사용자 기각은 「지금까지 집계」 줄에 선다"
-  assert_not_grep "$gr" '^이번 라운드 집계: .*사용자가 기각' "집계 줄 범위: 사용자 기각을 「이번 라운드」로 세지 않는다"
+  assert_grep "$gr" '^지금까지 집계: user_rejected 1$' "집계 줄 범위: 사용자 기각은 「지금까지 집계」 줄에 선다"
+  assert_not_grep "$gr" '^이번 라운드 집계: .*user_rejected' "집계 줄 범위: 사용자 기각을 「이번 라운드」로 세지 않는다"
   next_round "$d" "$FX/design-sample.md" >/dev/null
   gr="$(py docreview_state.py gate --state-dir "$d" --render)"
-  assert_grep "$gr" '^지금까지 집계: 사용자가 기각한 지적 1건$' "집계 줄 범위: 2라운드에도 1라운드의 사용자 기각은 「지금까지」에 남는다"
-  assert_not_grep "$gr" '^이번 라운드 집계: .*사용자가 기각' "집계 줄 범위: 2라운드 화면이 1라운드의 기각을 「이번 라운드」로 세지 않는다(Review Focus)"
+  assert_grep "$gr" '^지금까지 집계: user_rejected 1$' "집계 줄 범위: 2라운드에도 1라운드의 사용자 기각은 「지금까지」에 남는다"
+  assert_not_grep "$gr" '^이번 라운드 집계: .*user_rejected' "집계 줄 범위: 2라운드 화면이 1라운드의 기각을 「이번 라운드」로 세지 않는다(Review Focus)"
   rm -rf "$d"
 }
 # 같은 글자의 경고 둘은 둘로 센다 — 같은 사실을 두 출처가 말한 행(괄호 이름이 있는 행)만 한 줄로 합친다.
@@ -3777,7 +3814,7 @@ case_T46_unverified_no_nothing_left() {
     "T46 양의 짝: 첫 줄은 「미검증」 공시와 라운드 번호다"
   rm -rf "$d"
 }
-# STATE_GLOSS 의 ∀ 커버리지 — 행 이름은 `gate-rows` 에서 도출한다(CATEGORY_GLOSS 락과 같은 모양).
+# STATE_GLOSS 의 ∀ 커버리지 — 행 이름은 `gate-rows` 에서 도출한다.
 case_state_gloss_covers_gate_rows() {
   local rows gl; rows="$(py docreview_state.py gate-rows | python3 -c 'import json, sys; print(" ".join(sorted(r["name"] for r in json.load(sys.stdin))))')"
   gl="$(PYTHONPATH="$SCRIPTS" python3 -c 'from docreview_state import STATE_GLOSS; print(" ".join(sorted(STATE_GLOSS)))')"
@@ -3793,29 +3830,6 @@ del m.STATE_GLOSS[row]
 out = m.render_gate(st, g).split("\n")
 print(row in out[0], sum(1 for l in out if l == "  ↳ 상태 이름에 사람말이 없다: %s — 원래 이름 그대로 낸다" % row))
 ' "$d")" "True 1" "STATE_GLOSS: 짝이 없는 행은 원래 이름으로 나가고 그 사실을 한 줄로 공시한다"
-  rm -rf "$d"
-}
-
-# ── AC19′ — 사람말 사상이 없는 category 는 원래 이름으로 나가고 그 사실을 공시한다 ─────────
-# normalize() 는 임의 category 를 받는다 — rubric 밖 값을 내는 리뷰어가 실제로 이 갈래를 태운다.
-# fixture 의 이름(`zz_unmapped_axis`)은 어느 축과도 겹치지 않게 골랐다 — 실제 축 이름을 쓰면 그 축이
-# 생길 때 비회귀로 RED 가 된다. 그 전제를 먼저 잰다. 양의 짝(goal_fit)은 공시 줄이 없어야 한다 —
-# 두 항목의 공시 줄 합계가 정확히 1 이다.
-case_category_unglossed_disclosed() {
-  assert_eq "$(PYTHONPATH="$SCRIPTS" python3 -c 'from docreview_state import category_gloss; print(category_gloss("zz_unmapped_axis"))')" "None" \
-    "AC19′ 전제: fixture 의 category 가 정말 사상 밖이다(사상이 생기면 이 case 가 아니라 fixture 를 바꾼다)"
-  local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-unglossed.txt" "$FX/codex-failed.yaml" --skip)" \
-    || { no "AC19′ 공시: route_r1 실패"; return; }
-  assert_eq "$(fsum "$d" '신뢰 경계를' '["decision_view"]["category_unglossed"]')" "zz_unmapped_axis" \
-    "AC19′: 사상 없는 category 가 category_unglossed 로 공시된다"
-  assert_contains "$(fsum "$d" '신뢰 경계를' '["decision_view"]["impact"]')" "#2-goals (zz_unmapped_axis) · 인용" \
-    "AC19′: 사상 없는 category 는 「자리」에 원래 이름 그대로 실린다(빈칸이 아니다)"
-  assert_eq "$(fsum "$d" '다른 것을 겨눈다' '["decision_view"]["category_unglossed"]')" "None" \
-    "AC19′ 양의 짝: 사상 있는 category(goal_fit)는 공시하지 않는다"
-  local gr; gr="$(py docreview_state.py gate --state-dir "$d" --render)"
-  assert_grep "$gr" '^  ↳ 사람말 사상 없음: zz_unmapped_axis' "AC19′: 게이트 렌더에 사상 부재 공시 줄이 선다"
-  assert_eq "$(printf '%s\n' "$gr" | grep -c '↳ 사람말 사상 없음')" "1" \
-    "AC19′ 양의 짝: 공시 줄은 사상 없는 항목에만 — 렌더 전체에 정확히 하나"
   rm -rf "$d"
 }
 
@@ -3996,11 +4010,11 @@ case_AC15_defer_row_one_line_escaped() {
 case_config_defaults_disclosed() {
   local d; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")" || { no "config: r1 실패"; return; }
   assert_eq "$(st_yaml "$d" 'tuple((k, v["value"], v["source"]) for k, v in sorted(st["rounds"]["1"]["config"].items()))')" \
-    "(('detectors', 1, '프로필'), ('render_cap', 8, '기본'), ('rereview_cap', 2, '기본'), ('summary_width', 60, '기본'))" \
+    "(('detectors', 1, '프로필'), ('render_cap', 8, '기본'), ('rereview_cap', 2, '기본'))" \
     "config: 프로필 탐지 1 · 나머지 기본값과 출처가 라운드 1 에 적힌다"
   assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 2p)" "재리뷰 0/2회 썼다(상한 2 — 기본)" "config: 게이트 둘째 줄이 상한과 출처를 공시한다"
   assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 2p)" "탐지 리뷰어 1명(프로필)" "config: 탐지 수와 출처도 같은 줄에"
-  assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 2p)" "참고 목록 8줄(기본) · 요약 60자(기본)" "config: 참고 목록 줄 수와 요약 폭도 출처와 함께 같은 줄에"
+  assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 2p)" "참고 목록 8줄(기본)" "config: 참고 목록 줄 수도 출처와 함께 같은 줄에"
   rm -rf "$d"
 }
 case_config_env_wins() {
@@ -4048,11 +4062,11 @@ case_config_maximum_refused() {
   assert_contains "$err" '"allowed": "1~6"' "max: 허용 범위를 낸다"
   assert_contains "$err" 'DEVBREW_DOCREVIEW_DETECTORS' "max: 출처(변수 이름)를 낸다"
   assert_eq "$(st_yaml "$d" 'st["round"]')" "0" "max: 거부는 원장을 바꾸지 않는다"
-  for kv in DEVBREW_DOCREVIEW_REREVIEW_CAP=11 DEVBREW_DOCREVIEW_RENDER_CAP=101 DEVBREW_DOCREVIEW_SUMMARY_WIDTH=501; do
+  for kv in DEVBREW_DOCREVIEW_REREVIEW_CAP=11 DEVBREW_DOCREVIEW_RENDER_CAP=101; do
     put_snap "$d" "$s" && env "$kv" python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d" >/dev/null 2>&1; rc=$?
     assert_eq "$rc" "2" "max: ${kv} 는 최댓값+1 이라 거부된다"
   done
-  for kv in DEVBREW_DOCREVIEW_DETECTORS=6 DEVBREW_DOCREVIEW_REREVIEW_CAP=10 DEVBREW_DOCREVIEW_RENDER_CAP=100 DEVBREW_DOCREVIEW_SUMMARY_WIDTH=500; do
+  for kv in DEVBREW_DOCREVIEW_DETECTORS=6 DEVBREW_DOCREVIEW_REREVIEW_CAP=10 DEVBREW_DOCREVIEW_RENDER_CAP=100; do
     local d2; d2="$(mk_state "$FX/design-sample.md" "$PROF_SD/design-doc.md")"
     put_snap "$d2" "$s" && env "$kv" python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d2" >/dev/null 2>&1; rc=$?
     assert_eq "$rc" "0" "max 양성 짝: ${kv} 는 최댓값 그대로라 받는다"; rm -rf "$d2"
@@ -4084,11 +4098,11 @@ case_config_changes_between_rounds() {
 }
 case_config_profile_fields() {
   local p; p="$(mktemp -d "${TMPDIR:-/tmp}/prof.XXXXXX")"
-  python3 -I -c 'import sys; t=open(sys.argv[1],encoding="utf-8").read(); t=t.replace("detectors: 1\n","detectors: 2\nrereview_cap: 4\nrender_cap: 12\nsummary_width: 80\n",1); open(sys.argv[2],"w",encoding="utf-8").write(t)' "$PROF_SD/design-doc.md" "$p/design-doc.md"
+  python3 -I -c 'import sys; t=open(sys.argv[1],encoding="utf-8").read(); t=t.replace("detectors: 1\n","detectors: 2\nrereview_cap: 4\nrender_cap: 12\n",1); open(sys.argv[2],"w",encoding="utf-8").write(t)' "$PROF_SD/design-doc.md" "$p/design-doc.md"
   local d s; d="$(mk_state "$FX/design-sample.md" "$p/design-doc.md")" || { no "config: init 실패"; rm -rf "$p"; return; }
   s="$d/s1.json"; snap "$FX/design-sample.md" "$s"
-  put_snap "$d" "$s" && assert_eq "$(env -u DEVBREW_DOCREVIEW_DETECTORS -u DEVBREW_DOCREVIEW_REREVIEW_CAP -u DEVBREW_DOCREVIEW_RENDER_CAP -u DEVBREW_DOCREVIEW_SUMMARY_WIDTH python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d" | jgets 'tuple((k, v["value"], v["source"]) for k, v in sorted(d["config"].items()))')" \
-    "(('detectors', 2, '프로필'), ('render_cap', 12, '프로필'), ('rereview_cap', 4, '프로필'), ('summary_width', 80, '프로필'))" "config: 프로필 필드 넷이 먹는다"
+  put_snap "$d" "$s" && assert_eq "$(env -u DEVBREW_DOCREVIEW_DETECTORS -u DEVBREW_DOCREVIEW_REREVIEW_CAP -u DEVBREW_DOCREVIEW_RENDER_CAP python3 "$SCRIPTS/docreview_state.py" begin-round --state-dir "$d" | jgets 'tuple((k, v["value"], v["source"]) for k, v in sorted(d["config"].items()))')" \
+    "(('detectors', 2, '프로필'), ('render_cap', 12, '프로필'), ('rereview_cap', 4, '프로필'))" "config: 프로필 필드 셋이 먹는다"
   rm -rf "$d" "$p"
 }
 case_config_profile_string_refused() {
@@ -4496,6 +4510,67 @@ case_AC38_human_decision_via_engine() {
   assert_eq "$(rk_changed "$d" 2)" "([], [('#결정-기록', 'append-only')])" "결정 줄 명령: 다음 라운드 얼림 diff 에서 엔진 줄 덧붙이기로 지나간다"
   assert_eq "$(fin_frozen "$d")" "[]" "결정 줄 명령: 다음 라운드에 그 결정이 「허가 없이 바뀜」 질문으로 돌아오지 않는다"
   rm -rf "$d"
+}
+fence_doc() {   # fence_doc <이름> — 코드 블록이 든 시험용 문서를 stdout 에
+  case "$1" in
+    comment) printf '# D\n\n## 결정 기록\n\n- 앞 줄\n\n```bash\n# 주석\necho x\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    nested) printf '# D\n\n## 결정 기록\n\n````md\n```bash\n# 예시 제목\n```\n## 예시 절\n````\n\n## 뒤 절\n\n뒤\n' ;;
+    closed-only) printf '# D\n\n```md\n## 결정 기록\n\n- 예시\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    unclosed) printf '# D\n\n```bash\necho x\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
+    unclosed-in) printf '# D\n\n## 결정 기록\n\n```bash\necho x\n\n## 뒤 절\n\n뒤\n' ;;
+    list-item) printf '# D\n\n- ```bash\n  # 주석\n  ```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-wide) printf '# D\n\n10. ```bash\n    # 주석\n    ```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-prose) printf '# D\n\n- ``` 로 여는 줄을 말하는 글\n- 다음 항목\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-next) printf '# D\n\n1. 안내\n\n    ```md\n    ## 결정 기록\n    ```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-ends) printf '# D\n\n- 안내\n  ```bash\n  x\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    list-nested) printf '# D\n\n- 안내\n  - ```bash\n    x\n    ```\n  ```bash\n  x\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    tab-close) printf '# D\n\n## 결정 기록\n\n```\n\t```\n# 주석\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    nbsp-close) printf '# D\n\n## 결정 기록\n\n```\n```\302\240\n# 주석\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    tab-open) printf '# D\n\n\t```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    lang-line) printf '# D\n\n## 결정 기록\n\n```md\n```bash\n# 예시 제목\n```\n\n## 뒤 절\n\n뒤\n' ;;
+    inline) printf '# D\n\n```한 줄 코드```\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
+  esac
+}
+case_fence_log_decision() {   # 엔진이 쓰는 결정 줄의 자리 — 코드 블록 안의 # 줄은 제목이 아니다(AC1)
+  local src d k got
+  src="$(mktemp "${TMPDIR:-/tmp}/fence-doc.XXXXXX")" || { no "코드 블록: 시험용 문서를 만들지 못했다"; return; }
+  for k in comment nested lang-line tab-close nbsp-close closed-only list-next unclosed unclosed-in inline list-item list-wide list-prose list-ends list-nested tab-open; do
+    fence_doc "$k" > "$src"
+    d="$(mk_doc_state "$src" "$PROF_SD/design-doc.md")" || { no "코드 블록(${k}): init 실패"; continue; }
+    log_dec "$d" '첫 줄' '말' >/dev/null || no "코드 블록(${k}): 결정 줄 쓰기 실패"
+    case "$k" in
+      comment|nested|lang-line|tab-close|nbsp-close)
+        # 마지막 백틱 줄 < 넣은 줄 < 뒤 절
+        got="$(LC_ALL=C awk '/^`{3,}/ { f = NR } $0 == "- 첫 줄 — 「말」" { d = NR } $0 == "## 뒤 절" { n = NR } END { print (f && f < d && d < n) ? "ok" : f " " d " " n }' "$d/doc.md")"
+        assert_eq "$got" "ok" "코드 블록(${k}): 결정 줄이 블록 뒤 · 다음 절 앞에 들어간다" ;;
+      closed-only)
+        assert_eq "$(grep -cxF '## 결정 기록' "$d/doc.md") $(tail -3 "$d/doc.md" | tr '\n' '|')" "2 ## 결정 기록||- 첫 줄 — 「말」|" \
+          "코드 블록(${k}): 제목이 닫힌 블록 안에만 있으면 문서 끝에 새로 만든다" ;;
+      list-next)
+        assert_eq "$(tail -3 "$d/doc.md" | tr '\n' '|')" "## 결정 기록||- 첫 줄 — 「말」|" \
+          "코드 블록(${k}): 제목이 목록 항목 안의 블록에만 있으면 문서 끝에 새로 만든다" ;;
+      *)
+        log_dec "$d" '둘째 줄' '말' >/dev/null || no "코드 블록(${k}): 둘째 결정 줄 쓰기 실패"
+        got="$(LC_ALL=C awk '$0 == "## 결정 기록" { h++ } $0 == "- 첫 줄 — 「말」" { a = NR } $0 == "- 둘째 줄 — 「말」" { b = NR } $0 == "## 뒤 절" { n = NR } END { print (h == 1 && a && a < b && b < n) ? "ok" : h " " a " " b " " n }' "$d/doc.md")"
+        assert_eq "$got" "ok" "코드 블록(${k}): 제목은 하나고 두 줄이 차례대로 뒤 절 앞에 있다" ;;
+    esac
+    rm -rf "$d"
+  done
+  rm -f "$src"
+}
+case_anchor_fence_kinds() {   # 절 목록 — 네 백틱 안의 세 백틱 · 한 줄에서 여닫는 백틱 · 물결 블록(AC1)
+  local f k; f="$(mktemp "${TMPDIR:-/tmp}/fence-doc.XXXXXX")" || { no "절 목록: 시험용 문서를 만들지 못했다"; return; }
+  for k in nested inline lang-line tab-close nbsp-close; do
+    fence_doc "$k" > "$f"
+    assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#결정-기록,#뒤-절" "절 목록: 코드 블록(${k}) 안의 # 줄은 절이 아니다"
+  done
+  for k in list-item list-wide list-prose list-ends list-nested tab-open; do
+    fence_doc "$k" > "$f"
+    assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#결정-기록,#예,#뒤-절" "절 목록: 목록 · 들여쓴 줄의 백틱(${k})이 뒤 제목을 삼키지 않는다"
+  done
+  printf '~~~\n# a\n```\n# b\n~~~\n# 진짜\n' > "$f"
+  assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#__preamble__,#진짜" "절 목록: 물결 블록은 백틱 줄로 닫히지 않는다"
+  rm -f "$f"
 }
 case_AC38_human_decision_by_hand_still_frozen() {
   # 양성 짝 — 울타리는 그대로다: 명령 없이 손으로 덧붙인 같은 줄은 다음 라운드에 frozen_change 결정이다.

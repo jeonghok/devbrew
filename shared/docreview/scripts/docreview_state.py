@@ -8,7 +8,7 @@ frontmatter 의 `docreview:` 트리가 원장, 본문은 사람이 읽는 사건
 건드리지 않는다 — 그 파일은 brief 파이프라인의 줄 파서가 소유한다.
 
 서브커맨드: state-dir-for · init · begin-round · exempt-anchors · decide · fix · ask · defer ·
-observe-diff · gate · ask-material · gate-file · advice · log-decision
+observe-diff · gate · gate-file · advice · log-decision
 전이 규칙의 정본은 plan(2026-09-06-document-review-engine.md)의 D13 표다.
 
 상태 디렉토리는 **문서별**이다 — 한 디렉토리의 원장(라운드 · 재리뷰 상한 · finding · permit ·
@@ -39,8 +39,8 @@ try:
     import docreview_advice as _adv
 except ImportError:  # pragma: no cover
     _adv = None
-# 형제 모듈 — 질문 재료(`status_line` 의 짧은 경고 줄 · `ask-material`)만 쓴다. 없으면 None 이고 다른 서브커맨드는
-# 그대로 돈다(`ask-material` 은 `ask_module_missing` 으로 멈춘다).
+# 형제 모듈 — 전문 파일(`gate-file`)과 결과 글의 전문 줄(`gate --render --gate-file-result`)만 쓴다. 없으면 None 이고
+# 다른 서브커맨드는 그대로 돈다(그 둘은 `ask_module_missing` 으로 멈춘다).
 try:
     import docreview_ask as _ask
 except ImportError:  # pragma: no cover
@@ -75,13 +75,7 @@ class ProfileError(Exception):
 if yaml is not None:
     class _UniqueKeyLoader(yaml.SafeLoader):
         """중복 키를 거절하는 SafeLoader. PyYAML 기본은 같은 키가 두 번 나오면 나중 값으로
-        조용히 덮는다. codex 러너의 stdlib 파서는 모양이 다른 중복(`k: [a]` 뒤 `k:` + `- b`)
-        에서 앞의 flow 값을 읽어, 같은 프로필을 두 파서가 다른 값으로 읽었다(실측, Task 3c
-        R37). 중복 키가 있는 프로필은 이 로더가 진입에서 멈춘다. 러너는 이 로더를 쓰지 않는다
-        (PyYAML 을 쓸 수 없다 — T6b) — 대신 허용 목록 줄 문법(러너의 `_parse_frontmatter`)만 받고
-        그 밖의 모양과 중복 키에서 `profile_parse_ambiguous` 로 멈춘다. 두 쪽이 같은 값을 읽는다는
-        보장은 그 문법의 범위(그 주석이 적는 것)까지이고, 배포 프로필은 러너·게이트 등식 대조
-        (test_docreview_codex.sh)가 따로 잰다. 서로 다른 매핑의 같은 이름(`decision_log.heading` ·
+        조용히 덮는다. 중복 키가 있는 프로필은 이 로더가 진입에서 멈춘다. 서로 다른 매핑의 같은 이름(`decision_log.heading` ·
         `defer_target.heading`)은 중복이 아니다 — 매핑마다 따로 센다."""
 
         def construct_mapping(self, node, deep=False):
@@ -178,9 +172,7 @@ def load_profile(path) -> dict:
     lr_extra = [k for k in lr if k not in ("layer1", "layer2")]
     if lr_extra:
         raise ProfileError("layer_rubric_fields_unknown:%s" % ",".join(lr_extra))
-    # 층 항목은 문자열이다 — 러너도 문자열 목록이 아니면 멈춘다(한 판정, Task 3c R43). 층 범주명은
-    # 정규식이 아니므로 컴파일하지 않는다 — 러너는 문자열이면 그대로 싣는다(`"c++"` 를 게이트만
-    # `bad_regex` 로 거절하던 반대 방향 발산).
+    # 층 범주명은 정규식이 아니라 문자열이다. `"c++"` 같은 이름을 받으려고 컴파일하지 않는다.
     _str_list(lr["layer1"], "layer_rubric.layer1", regex=False)
     _str_list(lr["layer2"], "layer_rubric.layer2", regex=False)
     # must_catch — 승인을 막는 축. 그 밖의 rubric 축이 advisory 다(정의상 fail-closed: rubric 밖 category ·
@@ -209,8 +201,7 @@ def load_profile(path) -> dict:
         raise ProfileError("web_not_bool")
     if not isinstance(data["ground_truth"], str) or not data["ground_truth"].strip():
         raise ProfileError("ground_truth_empty")
-    # 본문(검토 항목)은 탐지·재비판 agent 와 codex 러너가 함께 읽는 루브릭이다. 러너는 빈
-    # 본문이면 `profile_body_empty` 로 fail-closed 한다 — 게이트도 같은 판정을 낸다(한 판정).
+    # 본문(검토 항목)은 탐지·재비판 agent 가 함께 읽는 루브릭이다 — 비면 볼 항목이 없다.
     if not body.strip():
         raise ProfileError("profile_body_empty")
     out = dict(data)
@@ -374,7 +365,9 @@ PREAMBLE = "#__preamble__"
 # (레벨 무관) 직전까지(평면) · 해시는 우측 공백 제거 본문의 sha1 앞 12자. `begin-round` 가 원장의 문서로 라운드
 # 스냅숏을 만들 때와 `docreview_anchor.py snapshot` 이 같은 함수를 부른다.
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
-FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"`{3,}(?=[^`]*$)|~{3,}")   # 여는 백틱 뒤에 백틱이 또 있으면 한 줄 코드다
+ITEM_RE = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?: +|$)")
+RULE_RE = re.compile(r"([-*])(?: *\1){2,}$")   # 「- - -」 는 목록이 아니라 가로줄이다
 
 
 def _after_frontmatter(lines) -> int:
@@ -385,24 +378,50 @@ def _after_frontmatter(lines) -> int:
     return 0
 
 
+def fence_scan(lines) -> "tuple[set[int], int | None]":
+    """코드 블록의 (닫힌 블록의 줄 번호 — 여닫는 줄 포함, 끝까지 닫히지 않은 블록을 연 줄 번호 또는 None). 여는 줄과
+    같은 글자이고, 개수가 같거나 많고, 뒤에 다른 글이 없는 줄만 닫는다. 한 줄에서 여닫는 백틱은 블록을 열지 않는다.
+    들여쓰기는 탭을 네 칸 자리로 편 칸 수이고, 줄이 든 목록 항목의 글 자리에서 잰다 — 거기서 네 칸 넘게 들어간 줄은
+    여닫지 않는다. 항목 안의 블록은 그보다 덜 들여쓴 줄이 나오면 항목과 함께 끝난다."""
+    closed, tok, at, items = set(), "", None, []   # items — 열린 목록 항목들의 글 자리(바깥부터)
+    for i in range(_after_frontmatter(lines), len(lines)):
+        row = lines[i].expandtabs(4).rstrip(" ")
+        pos = len(row) - len(row.lstrip(" "))
+        if not row:
+            continue
+        if at is not None and items and pos < items[-1]:
+            closed.update(range(at, i))
+            at = None
+        if at is not None:
+            if pos - (items[-1] if items else 0) < 4 and set(row[pos:]) == {tok[0]} and len(row) - pos >= len(tok):
+                closed.update(range(at, i + 1))
+                at = None
+            continue
+        while items and pos < items[-1]:
+            items.pop()
+        while pos - (items[-1] if items else 0) < 4:
+            m = ITEM_RE.match(row, pos)
+            if not m or RULE_RE.match(row, pos):
+                m = FENCE_RE.match(row, pos)
+                if m:
+                    tok, at = m.group(), i
+                break
+            mark = len(m.group().rstrip(" "))
+            gap = m.end() - pos - mark
+            items.append(pos + mark + (gap if 1 <= gap <= 4 else 1))
+            pos = m.end()
+    return closed, at
+
+
 def parse_sections(text: str, keep_body: bool = False) -> dict:
     lines = text.split("\n")
     start = _after_frontmatter(lines)
     heads = []
-    fence = None
-    for i in range(start, len(lines)):
-        line = lines[i]
-        fm = FENCE_RE.match(line)
-        if fm:
-            tok = fm.group(1)[0]
-            if fence is None:
-                fence = tok
-            elif tok == fence:
-                fence = None
+    fenced, unclosed = fence_scan(lines)
+    for i in range(start, len(lines) if unclosed is None else unclosed):
+        if i in fenced:
             continue
-        if fence:
-            continue
-        hm = HEADING_RE.match(line)
+        hm = HEADING_RE.match(lines[i])
         if hm:
             heads.append((i, len(hm.group(1)), hm.group(2).strip()))
     sections = []
@@ -1337,13 +1356,17 @@ def record_findings(st, findings, n) -> dict:
 
 def _section_span(lines, heading, own=False):
     """그 헤딩 절의 (헤딩 줄 번호, 끝 줄 번호) — 끝은 절 끝의 빈 줄을 걷은 자리다. 헤딩이 없으면 None.
-    `own` 이면 절은 첫 하위 헤딩에서 끊긴다(헤딩 자신의 본문만)."""
+    `own` 이면 절은 첫 하위 헤딩에서 끊긴다(헤딩 자신의 본문만). 닫힌 코드 블록 안의 줄은 헤딩이 아니다. 끝까지 닫히지
+    않은 블록 안의 줄은 헤딩으로 본다 — 안 그러면 쓸 때마다 같은 헤딩이 새로 생기고, 줄이 뒤 절에 들어간다."""
     level = len(heading) - len(heading.lstrip("#"))
-    idx = next((i for i, l in enumerate(lines) if l.strip() == heading.strip()), None)
+    fenced = fence_scan(lines)[0]
+    idx = next((i for i, l in enumerate(lines) if i not in fenced and l.strip() == heading.strip()), None)
     if idx is None:
         return None
     end = len(lines)
     for j in range(idx + 1, len(lines)):
+        if j in fenced:
+            continue
         m = re.match(r"^(#{1,6})[ \t]+", lines[j])
         if m and (own or len(m.group(1)) <= level):
             end = j
@@ -2100,47 +2123,6 @@ def gate_summary(st) -> dict:
     return g
 
 
-# category 의 사람말 — 렌더가 쓰는 유일한 자리. 코퍼스는 네 프로필(brief · design-doc ·
-# seed · generic)의 층 1·2 축 전부 + 엔진이 직접 만드는 category 다. 렌더는 프로필별이
-# 아니라 엔진 하나이므로 두 프로필로 좁히면 가장 흔한 항목(frozen_change)이 상시
-# advisory 경로가 된다. `shared/tests/test_docreview_profile_schema.sh` 가 «프로필에서
-# 도출한 이름 전부에 사상이 있는가»를 ∀ 로 재므로, 새 축이 사상 없이 들어오면 RED 다.
-CATEGORY_GLOSS = {
-    # brief · design-doc 공유 층 1
-    "overdesign": "goal 대비 과함",
-    # brief 층 1·2
-    "direction": "방향의 반증", "distortion": "원문의 뜻이 바뀜",
-    "omission": "원문에 있는 것이 빠짐", "invention": "원문에 없는 것이 들어옴",
-    "provenance_mislabel": "출처 표기가 틀림", "authority_syntax": "열린 것을 확정으로 못박음",
-    "evidence_unsupported": "근거가 요약을 안 받침",
-    # design-doc 층 1·2
-    "goal_fit": "목표가 다른 것을 겨눔", "problem_definition": "문제 정의가 어긋남",
-    "scope": "범위가 넓어지거나 좁아짐", "architecture": "확정 제약 위반",
-    "component_relations": "의존 방향이 안 닫힘", "data_flow": "데이터가 끊김",
-    "tradeoffs": "기각 사유가 확정과 모순", "feasibility": "단정한 리포 사실이 없음",
-    "placeholder": "TBD·빈 절", "ambiguity": "두 가지로 읽힘",
-    "scope_creep": "분해 안 되는 묶음", "approaches_comparison": "대안 비교 없는 단정",
-    "isolation": "컴포넌트 경계가 흐림", "testing": "검증 전략 부재",
-    "handoff_incomplete": "이어갈 컨텍스트 부족",
-    "required_sections": "필수 섹션 누락",
-    # seed 층 1
-    "unfounded_addition": "원문에 없는 요구가 더해짐", "example_as_requirement": "예시가 요구로 승격됨",
-    "premature_closure": "열어 둔 선택이 닫힘", "inference_as_decision": "추론이 결정처럼 쓰임",
-    # generic 층 1·2
-    "logic": "결론이 전제에서 안 따라 나옴", "assumption": "말해지지 않은 전제",
-    "completeness": "약속하고 안 채운 자리", "evidence": "근거 없는 단정",
-    "actionability": "무엇을 할지 알 수 없음", "structure": "목차와 본문의 불일치",
-    # 엔진이 직접 만드는 것
-    "frozen_change": "얼림 검사가 잡은 변경", "other": "분류 없음",
-}
-
-
-def category_gloss(cat):
-    """사람말 또는 None. **없으면 조용히 빈칸으로 두지 않는다** — 부르는 쪽이
-    원래 이름을 그대로 내고 그 사실을 렌더에 한 줄로 공시한다."""
-    return CATEGORY_GLOSS.get(cat)
-
-
 # 선택지 라벨은 **상태의 함수**다. `cmd_decide` 가 kind=post 에서 reject 에 revert
 # permit 을 만드므로(위 `cmd_decide` 의 post 분기 — `kind: "revert"` permit 을 여는
 # 자리) 고정 라벨을 사람말로 바꾸면 그 자리에서 «동작을 반대로 설명»하게 된다.
@@ -2172,7 +2154,7 @@ def _post_kind_notice(d) -> str:
 
 
 # 게이트 렌더의 사람말 — GATE_ROWS 행마다 묶음 제목. 짝이 없는 행은 원래 이름으로 내고 그 사실을
-# 렌더에 한 줄로 공시한다(CATEGORY_GLOSS 와 같은 방식). ∀ 커버리지는
+# 렌더에 한 줄로 공시한다. ∀ 커버리지는
 # `cases.sh:case_state_gloss_covers_gate_rows` 가 `gate-rows` 에서 도출해 잰다.
 STATE_GLOSS = {
     "open_decide": "정할 것",
@@ -2186,64 +2168,42 @@ STATE_GLOSS = {
     "blocking_ask_open": "수정의 전제가 되는 질문",
     "ask_open": "답을 기다리는 질문",
 }
-# 집계 줄의 사람말 — 0 은 내지 않는다(쉬운 말 출력 설계 §3 원칙 3). 순서는 옛 집계 줄과 같다.
-# 셋째 칸이 범위다: "round" 는 이번 라운드의 라우팅 보고에서 오고, "total" 은 원장 전체의 누계다
+# 집계 두 줄의 키와 순서 — 0 은 내지 않는다(쉬운 말 출력 설계 §3 원칙 3).
+# 줄마다 범위가 다르다: COUNT_ROUND 는 이번 라운드의 라우팅 보고에서 오고, COUNT_TOTAL 은 원장 전체의 누계다
 # (`rejected_lineages` · 버린 fix 는 `init` 에서만 비워진다) — 누계를 「이번 라운드」로 내면 거짓이다.
-COUNT_GLOSS = (
-    ("rejected", "재비판이 기각한 지적 %d건", "round"),
-    ("user_rejected", "사용자가 기각한 지적 %d건", "total"),
-    ("dropped", "버린 지적(drop) %d건", "total"),
-    ("bucket_conflicts", "같은 자리·같은 종류로 겹친 묶음 %d개", "round"),
-    ("lineage_mismatch", "없는 이전 지적을 가리킨 것 %d건", "round"),
-    ("revived", "기각했던 지적이 다시 나온 것 %d건", "round"),
-    ("reraise_unconsumed", "다시 올릴 대상이 없는 예약 %d건", "round"),
-    ("escalated_unconsumed", "결정으로 올릴 대상이 없는 예약 %d건", "round"),
-)
+COUNT_ROUND = ("rejected", "bucket_conflicts", "lineage_mismatch", "revived", "reraise_unconsumed", "escalated_unconsumed")
+COUNT_TOTAL = ("user_rejected", "dropped")
 APPROVE_WITH_OPEN = "열린 지적 %d개를 두고 진행"
 NEXT_MODE_GLOSS = {"budget": "재리뷰 횟수 안에서", "extra_approval": "사용자가 연 추가 라운드"}
 # 쓰는 세션을 믿는 한계의 공시 — 게이트 렌더 셋째 줄 · `gate` JSON `writer_trust_notice` · spec-distill README `## 한계` 가 같은 글이다.
 WRITER_TRUST_NOTICE = "리뷰 기록과 그 안의 사용자 말은 이 대화가 직접 쓴다 — 기록을 리뷰 명령 밖에서 고치면 확인값이 안 맞는 경우만 잡히고, 확인값까지 맞춰 그럴듯하게 고친 것은 잡히지 않는다"
 # 렌더 첫 줄 경고의 사람말(쉬운 말 출력 설계 §3 · 계획 Q9). advisory 원문은 기계가 읽는 값이라(`fin.json` · 원장의
-# `route_report` · 테스트) 그대로 두고 렌더에서만 바꾼다. 행: (원문 정규식, 괄호 이름, 쉬운 문장, 짧은 이름) — 위에서부터
-# 첫 일치. 짧은 이름은 질문의 상태 줄(`status_line`)이 쓴다 — 게이트 렌더에는 나가지 않는다.
+# `route_report` · 테스트) 그대로 두고 렌더에서만 바꾼다. 행: (원문 정규식, 괄호 이름, 쉬운 문장) — 위에서부터
+# 첫 일치.
 # 괄호 이름과 문장이 같은 행은 같은 사실을 두 출처가 말한 것이라 한 줄로 합치고, 사유(`why`)는 그 줄 괄호에 모은다.
 # 괄호 이름이 None 인 행은 원문의 나머지(`why`)를 괄호에 그대로 싣는다. 어느 행에도 안 맞는 원문은 그대로 낸다 —
 # 버리지 않는다(계획 P6).
 WARN_GLOSS = (
-    (r"codex 없음 — 모델 다양성 0 \((?P<why>.*)\)", "codex", "codex 리뷰가 없어 다른 모델의 시각이 빠졌다",
-     "codex 리뷰 없음"),
-    (r"입력 실패\(보조\): codex — (?P<why>.*)", "codex", "codex 리뷰가 없어 다른 모델의 시각이 빠졌다",
-     "codex 리뷰 없음"),
+    (r"codex 없음 — 모델 다양성 0 \((?P<why>.*)\)", "codex", "codex 리뷰가 없어 다른 모델의 시각이 빠졌다"),
+    (r"입력 실패\(보조\): codex — (?P<why>.*)", "codex", "codex 리뷰가 없어 다른 모델의 시각이 빠졌다"),
     (r"기각 경로 0 — 오탐이 걸러지지 않았다 \(doc-recritic (?P<why>.*)\)", "doc-recritic",
-     "재비판이 돌지 않아 잘못된 지적을 걸러 내지 못했다", "재비판 없음"),
-    (r"입력 실패\(보조\): doc-recritic — (?P<why>.*)", "doc-recritic", "재비판이 돌지 않아 잘못된 지적을 걸러 내지 못했다",
-     "재비판 없음"),
-    (r"셀 수 없음: layer2 — (?P<why>.*)", "layer2", "세부 검토 결과(층 2)가 없어 세부 지적을 셀 수 없다",
-     "세부 검토 없음"),
-    (r"상세 미검증 — 층 2 블록 없음", "layer2", "세부 검토 결과(층 2)가 없어 세부 지적을 셀 수 없다",
-     "세부 검토 없음"),
-    (re.escape("앵커 불가 — 얼림·보호 부류 비활성, 모든 fix 가 문서 전체 범위"), "앵커 불가", "문서에 제목이 없어 지적의 자리를 가리키지 못한다 — 얼림·보호 검사가 꺼졌고 모든 수정이 문서 전체 범위다",
-     "제목 없는 문서"),
-    (r"critic 시점 판별 불가 \((?P<why>.*)\)", "critic 시점", "리뷰어 결과가 이번 라운드 것인지 확인하지 못했다",
-     "리뷰어 결과 시점 모름"),
+     "재비판이 돌지 않아 잘못된 지적을 걸러 내지 못했다"),
+    (r"입력 실패\(보조\): doc-recritic — (?P<why>.*)", "doc-recritic", "재비판이 돌지 않아 잘못된 지적을 걸러 내지 못했다"),
+    (r"셀 수 없음: layer2 — (?P<why>.*)", "layer2", "세부 검토 결과(층 2)가 없어 세부 지적을 셀 수 없다"),
+    (r"상세 미검증 — 층 2 블록 없음", "layer2", "세부 검토 결과(층 2)가 없어 세부 지적을 셀 수 없다"),
+    (re.escape("앵커 불가 — 얼림·보호 부류 비활성, 모든 fix 가 문서 전체 범위"), "앵커 불가", "문서에 제목이 없어 지적의 자리를 가리키지 못한다 — 얼림·보호 검사가 꺼졌고 모든 수정이 문서 전체 범위다"),
+    (r"critic 시점 판별 불가 \((?P<why>.*)\)", "critic 시점", "리뷰어 결과가 이번 라운드 것인지 확인하지 못했다"),
     (r"탐지 (?P<n>\d+) 중 (?P<k>\d+) 사망 \((?P<why>.*)\)", "탐지",
-     "탐지 리뷰어 {n}명 중 {k}명이 결과를 내지 못했다 — 남은 리뷰어 결과로 갔다", "탐지 리뷰어 일부 없음"),
-    (r"입력 실패\(주\): (?P<why>.*)", None, "꼭 있어야 할 리뷰어 결과를 읽지 못했다",
-     "주 리뷰어 결과 없음"),
-    (r"입력 실패\(보조\): (?P<why>.*)", None, "보조 리뷰어 결과를 읽지 못했다",
-     "보조 리뷰어 결과 없음"),
-    (r"셀 수 없음: (?P<why>.*)", None, "셀 수 없는 것이 있다",
-     "셀 수 없는 것"),
-    (r"보류: (?P<why>.*)", None, "판정하지 못하고 보류한 지적이 있다",
-     "보류한 지적"),
-    (r"없는 결정 id (?P<why>.*) — 참고로 둠", "결정 id", "지적이 가리킨 결정을 기록에서 찾지 못해 참고로 두었다",
-     "결정 id 못 찾음"),
+     "탐지 리뷰어 {n}명 중 {k}명이 결과를 내지 못했다 — 남은 리뷰어 결과로 갔다"),
+    (r"입력 실패\(주\): (?P<why>.*)", None, "꼭 있어야 할 리뷰어 결과를 읽지 못했다"),
+    (r"입력 실패\(보조\): (?P<why>.*)", None, "보조 리뷰어 결과를 읽지 못했다"),
+    (r"셀 수 없음: (?P<why>.*)", None, "셀 수 없는 것이 있다"),
+    (r"보류: (?P<why>.*)", None, "판정하지 못하고 보류한 지적이 있다"),
+    (r"없는 결정 id (?P<why>.*) — 참고로 둠", "결정 id", "지적이 가리킨 결정을 기록에서 찾지 못해 참고로 두었다"),
     (r"이 자리의 결정이 아닌 id (?P<why>.*) — 참고로 둠", "결정 id",
-     "지적이 가리킨 결정이 이 자리를 다룬 사용자의 채택이 아니라서 참고로 두었다", "결정 id 자리 다름"),
-    (re.escape("형식이 아닌 결정 id — 참고로 둠"), "결정 id", "지적에 붙은 결정 id 의 모양이 틀려 참고로 두었다",
-     "결정 id 모양 틀림"),
-    (r"강제\(게이트 변경\): (?P<why>.*)", None, "판정 값을 강제로 바꿨고 그 때문에 게이트 결과가 달라졌다",
-     "판정 강제 변경"),
+     "지적이 가리킨 결정이 이 자리를 다룬 사용자의 채택이 아니라서 참고로 두었다"),
+    (re.escape("형식이 아닌 결정 id — 참고로 둠"), "결정 id", "지적에 붙은 결정 id 의 모양이 틀려 참고로 두었다"),
+    (r"강제\(게이트 변경\): (?P<why>.*)", None, "판정 값을 강제로 바꿨고 그 때문에 게이트 결과가 달라졌다"),
 )
 
 
@@ -2252,11 +2212,11 @@ def _one(s) -> str:
     return " ".join(str(s).split())
 
 
-def _warn_entries(warns) -> list:
-    """advisory 원문 목록 → (짧은 이름, 쉬운 경고 줄) 목록(WARN_GLOSS). 순서는 원문이 처음 나온 순서다.
+def _plain_warns(warns) -> list:
+    """advisory 원문 목록 → 첫 줄에 싣는 쉬운 경고 줄 목록(WARN_GLOSS). 순서는 원문이 처음 나온 순서다.
     한 줄로 합치는 것은 괄호 이름이 있는 행 — 같은 사실을 두 출처가 말한 것 — 뿐이다. 괄호 이름이 없는 행과
     표에 없는 원문은 글자가 같아도 사건마다 한 줄이다(같은 모양의 깨진 항목 둘을 하나로 세면 경고 수가 준다).
-    표에 없는 원문의 짧은 이름은 None 이다 — 버리지 않고 그대로 싣는다."""
+    표에 없는 원문도 버리지 않고 그대로 싣는다."""
     lines, why_of = [], {}
     for w in map(str, warns):
         m = row = None
@@ -2265,7 +2225,7 @@ def _warn_entries(warns) -> list:
             if m:
                 break
         if m and "{n}" in row[2]:   # 숫자를 싣는 행 — 문장의 {n}·{k} 를 원문의 값으로 채운다
-            row = (row[0], row[1], row[2].format(**m.groupdict()), row[3])
+            row = (row[0], row[1], row[2].format(**m.groupdict()))
         if not m:
             k = w
         elif row[1] is None:
@@ -2274,25 +2234,20 @@ def _warn_entries(warns) -> list:
             k = (row[1], row[2])
         if k not in why_of or not isinstance(k, tuple):
             why_of[k] = []
-            lines.append((k, row[3] if m else None))
+            lines.append(k)
         why = m.groupdict().get("why") if m and row[1] else None
         if why and why not in why_of[k]:
             why_of[k].append(why)
     out = []
-    for k, short in lines:
+    for k in lines:
         if isinstance(k, tuple):
             k = "%s (%s)" % (k[1], k[0] + (": " + ", ".join(why_of[k]) if why_of[k] else ""))
-        out.append((short, _one(k)))
+        out.append(_one(k))
     return out
 
 
-def _plain_warns(warns) -> list:
-    """advisory 원문 목록 → 첫 줄에 싣는 쉬운 경고 줄 목록 — `_warn_entries` 의 줄만."""
-    return [line for _, line in _warn_entries(warns)]
-
-
 def _gate_lead(g):
-    """첫 줄 · 상태 줄 맨 앞의 공시 — 「미검증」이면 그 사유 문장, 라운드 미완이면 미완 문장, 아니면 None."""
+    """첫 줄 맨 앞의 공시 — 「미검증」이면 그 사유 문장, 라운드 미완이면 미완 문장, 아니면 None."""
     if g.get("unverified"):
         return UNVERIFIED_TEXT.get(g["unverified"], "「미검증」 (%s)" % g["unverified"])
     if g.get("unreviewed_reason"):
@@ -2312,22 +2267,6 @@ def _gate_warns(g) -> list:
         if cl not in warns:
             warns.insert(0, cl)
     return warns
-
-
-def status_line(g) -> str:
-    """질문의 상태 줄 — 공시가 있으면 공시 문장(+ 짧은 경고 줄), 없으면 짧은 경고 줄.
-    공시도 경고도 없으면 남은 행이 없을 때 「이상 없음」, 있을 때 「경고 없음」. 경고 수는 게이트 첫 줄과
-    같은 목록(`_gate_warns` → `_warn_entries`)에서 센다. 형제 `docreview_ask` 가 없으면 경고를 빼고 내지 않고
-    멈춘다(fail-closed)."""
-    if _ask is None:
-        raise RuntimeError("docreview_ask.py 형제 사본이 이 스크립트 옆에 없다")
-    lead = _gate_lead(g)
-    short = _ask.short_warn_line(_warn_entries(_gate_warns(g)))
-    if lead:
-        return lead + "." + (" " + short if short else "")
-    if short:
-        return short
-    return "경고 없음" if any(g[r.name] for r in GATE_ROWS) else "이상 없음"
 
 
 def _first_line(g) -> str:
@@ -2351,11 +2290,22 @@ def _first_line(g) -> str:
     return lead + ". " + s if lead else s
 
 
+def _decision_fact_lines(f) -> list:
+    """결정 행의 네 줄 — 열린 결정(`_rg_decide`)과 기한이 지나 막힌 결정(`_rg_expired`)이 같이 쓴다.
+    앞의 두 칸은 `decision_view` 에 없으면 지적의 같은 이름 칸을 보고, 그것도 없을 때만 부재 표기를 낸다."""
+    dv = f.get("decision_view") or {}
+    lines = ["  그대로 두면: %s" % _one(dv.get("if_unfixed", f.get("if_unfixed") or "(리뷰어가 안 적음)")),
+             "  고치면: %s" % _one(dv.get("replacement", f.get("replacement") or "(대체안 미작성)")),
+             "  근거: %s" % _one(dv.get("basis", f.get("evidence") or "—")),
+             "  자리: %s" % _one(dv.get("impact", f.get("anchor")))]
+    return lines
+
+
 def _rg_decide(st, g, fid):
     # [Task 4 — §6.4 한계 (a)] 「대안:」 줄은 `dv.get("alternatives")` 가 아니라
     # `decide_choices` 로 낸다 — 그쪽은 라우팅 시점에 이 id 를 못 보므로 여기가
-    # «제안 = 수용» 이 실제로 성립하는 유일한 자리다. `dv` 는 항목별 서술 네 필드에
-    # 여전히 쓴다.
+    # «제안 = 수용» 이 실제로 성립하는 유일한 자리다. 항목별 서술 네 줄은
+    # `_decision_fact_lines` 가 내고, 여기서 `dv` 는 「자동」 표시에만 쓴다.
     # [갈래 2] 「변경」이 사라지고 「그대로 두면 / 고치면」 둘로 갈린다 — 헤더가 이미
     # 「무엇이 문제인가」를 내므로 동어반복이 원리적으로 불가능해진다. 「영향」은
     # 「자리」다(anchor + 인용수는 영향이 아니라 위치다). **「대안」 줄은 조건부로
@@ -2367,15 +2317,8 @@ def _rg_decide(st, g, fid):
     alternatives = [choice_label(c, d.get("kind")) for c in decide_choices(st, fid)]
     cited = " (반대라고 한 결정: %s)" % _one(f["contradicts"]) if f.get("contradicts") else ""
     lines = ["- %s%s (%s%s)%s" % (_one(f.get("summary")), _post_kind_notice(d), fid, " · 자동" if dv.get("auto") else "", cited),
-             "  그대로 두면: %s" % _one(dv.get("if_unfixed", "(리뷰어가 안 적음)")),
-             "  고치면: %s" % _one(dv.get("replacement", "(대체안 미작성)")),
-             "  근거: %s" % _one(dv.get("basis", f.get("evidence") or "—")),
-             "  자리: %s" % _one(dv.get("impact", f.get("anchor"))),
+             *_decision_fact_lines(f),
              "  대안: %s" % " / ".join(alternatives)]
-    # 사람말이 없는 category 는 원래 이름으로 나가되 그 사실을 «말한다». 조용히
-    # 빈칸으로 두면 사상이 낡았다는 것이 아무 데도 안 남는다(D13-③ 이 안 닫힌다).
-    if dv.get("category_unglossed"):
-        lines.append("  ↳ 사람말 사상 없음: %s — 원래 이름 그대로 낸다" % _one(dv["category_unglossed"]))
     lines.extend(_adopt_unavailable_line(st, fid))
     lines.extend(_revert_target_flagged_line(st, fid))
     return lines
@@ -2443,10 +2386,16 @@ def _rg_expired(st, g, fid):
     # 선택지를 더 낸다면) 이 줄은 조용히 낡은 채로 남았을 것이다 — 이 태스크가
     # 닫으려던 「제안 ≠ 수용」이 형제 렌더러에 그대로 있었다. `decide_choices` 로
     # 통일한다(M3 부산물 — `_rg_decide` 와 라벨 어휘도 이제 같다).
+    f = st["findings"][fid]
     d = st["decides"].get(fid) or {}
     alt = " / ".join(choice_label(c, d.get("kind")) for c in decide_choices(st, fid))
-    return (["- %s — 고를 수 있는 것: %s%s (%s)" % (_one(st["findings"][fid].get("summary")), alt, _post_kind_notice(d), fid)]
-            + _adopt_unavailable_line(st, fid))
+    lines = ["- %s — 고를 수 있는 것: %s%s (%s)" % (_one(f.get("summary")), alt, _post_kind_notice(d), fid)]
+    lines.extend(_adopt_unavailable_line(st, fid))
+    lines.extend(_decision_fact_lines(f))
+    if f.get("contradicts"):
+        lines.append("  반대라고 한 결정: %s" % _one(f["contradicts"]))
+    lines.extend(_revert_target_flagged_line(st, fid))
+    return lines
 
 
 def _rg_superseded(st, g, fid):
@@ -2582,10 +2531,10 @@ def render_gate(st, g) -> str:
     if closed:
         out.append("리뷰가 닫힌 뒤 손으로 더한 결정 줄 %d개 — 기록으로 읽었다" % len(closed))
         out.extend("  - " + _one(x[2:] if x.startswith("- ") else x) for x in closed)
-    parts = [t % c[k] for k, t, scope in COUNT_GLOSS if c[k] and scope == "round"]
+    parts = ["%s %d" % (k, c[k]) for k in COUNT_ROUND if c[k]]
     if parts:
         out.append("이번 라운드 집계: " + " · ".join(parts))
-    totals = [t % c[k] for k, t, scope in COUNT_GLOSS if c[k] and scope == "total"]
+    totals = ["%s %d" % (k, c[k]) for k in COUNT_TOTAL if c[k]]
     if totals:
         out.append("지금까지 집계: " + " · ".join(totals))
     if g.get("advice") is not None and _has_advisory_axis(st):   # 게이트 질문이 아니다 — 목록은 끝에서 한 번(`advice --render`)
@@ -2618,23 +2567,26 @@ def render_gate(st, g) -> str:
 
 
 def cmd_gate(a) -> int:
+    """게이트 요약(JSON) 또는 결과 글(`--render`). `--render` 에 `--gate-file-result`(`gate-file` 이 낸 JSON 글)를 함께
+    주면 결과 글 뒤에 전문 줄 하나를 낸다."""
+    with_full_text = a.render and a.gate_file_result is not None
+    if with_full_text and _ask is None:   # 원장을 읽기 전에 — 결과 글을 반만 내지 않는다
+        return fail("ask_module_missing", detail="docreview_ask.py 형제 사본이 이 스크립트 옆에 없다")
     st = load_state(a.state_dir)
     g = gate_summary(st)
     if a.render:
-        print(render_gate(st, g))
+        text = render_gate(st, g)
+        if with_full_text:
+            text += "\n" + _ask.full_text_line(a.gate_file_result)
+        print(text)
     else:
         print(json.dumps(dict(g, writer_trust_notice=WRITER_TRUST_NOTICE), ensure_ascii=False))
     return 0
 
 
-# 질문 재료의 고정 설명 키 — 사후(post) 결정은 선택지마다, 사전(pre) 결정은 「보류」만 결과가 정해져 있다.
-_ASK_FIXED_KEY = {"pre": {"hold": "hold"},
-                  "post": {"adopt": "post_adopt", "reject": "post_reject", "hold": "hold"}}
-
-
 def _ask_fields(f) -> dict:
-    """질문 재료의 두 칸 — `decision_view` 의 값, 없으면 finding 의 같은 이름 칸. 비었거나 라우터가 채운 부재 표기면
-    None(리뷰어가 그 글자를 직접 적었으면 그대로 둔다)."""
+    """전문 파일의 두 칸(고치면 · 그대로 두면) — `decision_view` 의 값, 없으면 finding 의 같은 이름 칸. 비었거나
+    라우터가 채운 부재 표기면 None(리뷰어가 그 글자를 직접 적었으면 그대로 둔다)."""
     dv = f.get("decision_view") or {}
     out = {}
     for k in ("replacement", "if_unfixed"):
@@ -2645,82 +2597,12 @@ def _ask_fields(f) -> dict:
     return out
 
 
-def _ask_notes(st, fid) -> list:
-    """덧줄 — 게이트 렌더가 그 결정에 붙이는 줄을 같은 글자로(앞의 이음 표지만 뗀다). 순서: 사후 채택의 뜻 ·
-    반대라고 한 결정 · 「고친다」를 고를 수 없는 이유 · 원복이 돌아갈 글."""
-    f, d = st["findings"][fid], st["decides"].get(fid) or {}
-    notes = []
-    post = _post_kind_notice(d)
-    if post:
-        notes.append(post[len(" — "):])
-    if f.get("contradicts"):
-        notes.append("반대라고 한 결정: " + _one(f["contradicts"]))
-    for ln in _adopt_unavailable_line(st, fid) + _revert_target_flagged_line(st, fid):
-        notes.append(ln[len("  ↳ "):] if ln.startswith("  ↳ ") else ln)
-    return notes
-
-
-def _ask_bundles(st, g, fix_rows, ask_rows) -> list:
-    """질문으로 뜨는 행 → 묶음 dict 목록(GATE_ROWS 렌더 순서). 결정 꼴의 행은 전체 묶음, 적용 여부를 묻는 수정 행은
-    `fix_rows` 일 때만 전체 묶음, 수정의 전제가 되는 질문은 짧은 묶음, 답을 기다리는 질문은 `ask_rows` 일 때만 짧은
-    묶음. 그 밖의 행은 내지 않는다. 상한에 닿은 두 단계 게이트면 맨 끝에 추가 라운드 묶음."""
-    out = []
-    blank = {"replacement": None, "if_unfixed": None, "notes": [], "fixed": [], "render": None}
-    for row in GATE_ROWS:
-        for fid in g[row.name]:
-            f = st["findings"][fid]
-            b = dict(blank, id=fid, summary=f.get("summary"), choices=[])
-            if row.name in ("open_decide", "blocked_expired"):
-                kind = (st["decides"].get(fid) or {}).get("kind")
-                keys = _ASK_FIXED_KEY["post" if kind == "post" else "pre"]
-                ch = decide_choices(st, fid)
-                b.update(_ask_fields(f), kind="full", choices=[choice_label(c, kind) for c in ch],
-                         notes=_ask_notes(st, fid),
-                         fixed=[(choice_label(c, kind), keys[c]) for c in ch if c in keys])
-            elif row.name == "unapplied_fix" and fix_rows:
-                b.update(_ask_fields(f), kind="full", choices=list(_ask.FIX_CHOICES))
-            elif row.name == "blocking_ask_open" or (row.name == "ask_open" and ask_rows):
-                ln = GATE_RENDERERS[row.render](st, g, fid)[0]
-                b.update(kind="short", render=ln[2:] if ln.startswith("- ") else ln)
-            else:
-                continue
-            out.append(b)
-    if g["two_stage"] and g["next_round_mode"] == "extra_approval":
-        ch = _ask.EXTRA_CHOICES_READY if g["approval_ready"] else _ask.EXTRA_CHOICES_OPEN
-        out.append(dict(blank, kind="extra", id=None, summary=_ask.EXTRA_SUMMARY,
-                        choices=[label for label, _ in ch], fixed=list(ch)))
-    return out
-
-
-def cmd_ask_material(a) -> int:
-    """질문 재료 — 질문으로 뜨는 행마다 진입 skill 이 질문 창에 싣는 재료(설계 §3-1). **읽기 전용** — 원장도 파일도
-    쓰지 않는다. 「전문」 줄은 `--gate-file-result`(쓰는 명령 `gate-file` 이 낸 JSON 글)에서 온다."""
-    if _ask is None:
-        return fail("ask_module_missing", detail="docreview_ask.py 형제 사본이 이 스크립트 옆에 없다")
-    try:
-        width = _cfg.ask_width(os.environ)
-    except _cfg.ConfigInvalid as e:
-        fail("config_invalid", name=e.name, value=str(e.raw), where=e.where,
-             allowed=_cfg.ask_width_range())
-        return 2
-    st = load_state(a.state_dir)
-    g = gate_summary(st)
-    tail = []
-    if g["two_stage"] and not g["approval_ready"]:
-        n = g["open_total"]
-        tail.append(_ask.APPROVE_TAIL_HEAD
-                    + _ask.fixed_desc_line(APPROVE_WITH_OPEN % n, "approve_with_open", n))
-    print(_ask.render_material(_ask_bundles(st, g, a.fix_rows, a.ask_rows), status_line(g),
-                               _ask.full_text_line(a.gate_file_result), width, tail))
-    return 0
-
-
 GATE_FILE_LINK = "링크다 — 따라가지 않는다"
 
 
 def _gate_file_items(st, n) -> list:
     """이번 라운드(`#r<n>.`)에 판정을 지난 지적(`rejected` 가 아닌 것 — 참고로 간 항목 포함) → 원문 항목 목록, id 순.
-    두 칸은 질문 재료와 같은 값(`_ask_fields`)이다."""
+    두 칸은 `_ask_fields` 의 값이다."""
     tag = "#r%d." % n
     out = []
     for fid in sorted(st["findings"]):
@@ -2817,7 +2699,6 @@ def cmd_advice(a) -> int:
         return 2
     cap = cfg["render_cap"]["value"] if a.cap is None else a.cap   # --cap 은 진입의 명시 값이다
     cap_src = cfg["render_cap"]["source"] if a.cap is None else "진입"
-    width = cfg["summary_width"]["value"]
     if cap < 1:
         return fail("cap_invalid", cap=cap)
     dt = prof["defer_target"]
@@ -2859,8 +2740,7 @@ def cmd_advice(a) -> int:
     shown =[it for it in items if not it.get("shown")] if a.render else []
     if a.render:
         where = a.where or (dt["heading"] if dt.get("kind") == "doc_section" else "advice 목록(JSON)")
-        print("\n".join(adv.render_lines(shown, cap, where, width,
-                                        _cfg.advice_note(cap, cap_src, width, cfg["summary_width"]["source"]))))
+        print("\n".join(adv.render_lines(shown, cap, where, _cfg.advice_note(cap, cap_src))))
     for it in shown:
         it["shown"] = True
     if shown:
@@ -2944,10 +2824,8 @@ def build_parser() -> argparse.ArgumentParser:
     x.set_defaults(fn=cmd_log_decision)
     x = sd(P("related-changes")); x.set_defaults(fn=cmd_related_changes)
     x = sd(P("observe-diff")); x.set_defaults(fn=cmd_observe_diff)
-    x = sd(P("gate")); x.add_argument("--render", action="store_true"); x.set_defaults(fn=cmd_gate)
-    x = sd(P("ask-material")); x.add_argument("--gate-file-result", default=None)
-    x.add_argument("--fix-rows", action="store_true")
-    x.add_argument("--ask-rows", action="store_true"); x.set_defaults(fn=cmd_ask_material)
+    x = sd(P("gate")); x.add_argument("--render", action="store_true")
+    x.add_argument("--gate-file-result", default=None); x.set_defaults(fn=cmd_gate)
     x = sd(P("gate-file")); x.set_defaults(fn=cmd_gate_file)
     x = sd(P("advice")); x.add_argument("--render", action="store_true")
     x.add_argument("--cap", type=_ascii_int, default=None); x.add_argument("--where", default=None)

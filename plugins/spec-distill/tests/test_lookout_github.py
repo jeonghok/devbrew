@@ -255,6 +255,17 @@ class LookoutGithub(unittest.TestCase):
         self.assertIs(got["prs_more"], False)
         self.assertIs(got["prs"][0]["threads_more"], False)
 
+    def test_a_branch_with_more_prs_says_so(self):   # 한 쪽에 다 들어오지 않은 브랜치 — 받은 것은 싣고 덜 읽었다고 알린다
+        body = {"nodes": [epic_pr()]}
+        self.answer(response(b0=dict(body, pageInfo={"hasNextPage": True}), b1=dict(body, pageInfo={"hasNextPage": False})))
+        got = self.read(branches=[BRANCH, "other"])
+        self.assertEqual((got["branch_more"], [len(got["by_branch"][b]) for b in (BRANCH, "other")]), ([BRANCH], [1, 1]))
+        self.answer(response(b0=dict(body, pageInfo={"hasNextPage": True})))
+        with mock.patch.object(lookout_github, "ALIAS_MAX", 1):                   # 뒤 질의의 것도 모은다
+            self.assertEqual(self.read(branches=[BRANCH, "other"])["branch_more"], [BRANCH, "other"])
+        query, _vars = lookout_github.build_query([BRANCH], [], [], first=False)
+        self.assertIn("states:[OPEN,MERGED,CLOSED]){pageInfo{hasNextPage} nodes{", query)
+
     def test_epic_pr_times(self):
         self.answer(response(b0={"nodes": [epic_pr()]}))
         got = self.read(branches=[BRANCH])["by_branch"][BRANCH][0]
