@@ -364,6 +364,24 @@ for sh_name in bash zsh; do
   assert_contains "$o" "[raw_source] 상태 파일을 읽지 못했다" "RC73: locate 가 표준 오류로 실패하면 그 줄이 출력에 있다"
   assert_eq "$(last "$o")" "roadmap-pr: OPEN https://github.com/$n/r/pull/7" "RC73: 읽지 못한 뒤에도 PR 을 연다(흐름 그대로)"
 
+  # 1c. 의도 맞추기 기록으로 시작한 일 — PR 본문이 상태 파일의 `intent_record:` 값을 댄다. 기록은 결과물과 같은 의도 폴더에 있어 밖의 파일로 세지 않는다
+  n="${P}record"; c="$(mknew "$n")" || { no "픽스처 $n"; continue; }
+  NB=docs/superpowers/intent/2026-10-15-t-context.md; RECREL=docs/superpowers/intent/2026-10-14-t-intent.md
+  git -C "$c" rm -q -r "$IDIR"; printf -- '---\ntype: intent-record\n---\n' > "$c/$RECREL"
+  printf -- '---\ntype: context-state\nseed: 없음\nintent_record: %s\n---\n' "$RECREL" > "$c/${NB%.md}.state.md"
+  git -C "$c" add -- docs; git -C "$c" commit -q -m "docs: record"
+  rm -f "$T/gh-$n/body"; o="$(BRIEF_REL="$NB" run "$n" "$pf")"
+  B="$(cat "$T/gh-$n/body" 2>/dev/null)"
+  assert_contains "$B" "$RECREL" "PR 본문(기록으로 시작함): 의도 맞추기 기록을 댄다"
+  assert_not_contains "$B" "framing 기록" "PR 본문(기록으로 시작함): framing 기록을 대지 않는다"
+  assert_contains "$o" "roadmap-pr-files: ONLY" "PR 본문(기록으로 시작함): 기록을 밖의 파일로 세지 않는다"
+  # 짝 — 그 값이 가리키는 파일이 없으면 대지 않는다
+  git -C "$c" rm -q "$RECREL"; git -C "$c" commit -q -m "docs: record gone"
+  rm -f "$T/gh-$n/body"; o="$(BRIEF_REL="$NB" run "$n" "$pf")"
+  B="$(cat "$T/gh-$n/body" 2>/dev/null)"
+  assert_contains "$B" "$NB" "PR 본문(기록 파일 없음): 결과물은 댄다"
+  assert_not_contains "$B" "$RECREL" "PR 본문(기록 파일 없음): 없는 기록을 대지 않는다"
+
   # 2. 이 레포 안 브랜치의 열린 PR 이 있으면 그것을 쓴다 — 다른 레포의 브랜치에서 온 PR 은 세지 않는다
   n="${P}reuse"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
   o="$(FAKE_PR_LIST='[{"url":"https://github.com/fork/r/pull/3","isCrossRepository":true},{"url":"https://github.com/'"$n"'/r/pull/5","isCrossRepository":false}]' run "$n" "$pf")"

@@ -66,6 +66,9 @@ case "$rv" in "raw-source: FOUND "*)
   sv="$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^seed:/{sub(/^seed:[ \t]*/,""); print; exit}' "${BRIEF%.md}.state.md" 2>/dev/null | tr -d "\"'")" || sv=""
   case "$sv" in ""|"없음") ;; *) RAW_S="${top}/${sv}" ;; esac ;;
 esac
+# 기록으로 시작한 일의 의도 맞추기 기록 — 상태 파일의 intent_record 값(레포 상대). 파일이 있을 때만 PR 본문에 댄다. 결과물과 같은 의도 폴더에 살아 파일 세기는 폴더째 빠진다.
+rr="$(awk '{sub(/\r$/,"")} NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^intent_record:/{sub(/^intent_record:[ \t]*/,""); sub(/[ \t]+$/,""); print; exit}' "${BRIEF%.md}.state.md" 2>/dev/null | tr -d "\"'")" || rr=""
+[ -n "$rr" ] && [ -f "${top}/${rr}" ] || rr=""
 if [ -z "$url" ]; then
   bf="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || none "PR 본문 임시 파일을 만들지 못했다"
   rel="${BRIEF#"$top"/}"
@@ -73,6 +76,7 @@ if [ -z "$url" ]; then
   more=""
   [ -z "$RAW_A" ] || more="${more} · framing 기록 \`${RAW_A#"$top"/}\`"
   [ -z "$RAW_S" ] || more="${more} · seed \`${RAW_S#"$top"/}\`"
+  [ -z "$rr" ] || more="${more} · 의도 맞추기 기록 \`${rr}\`"
   printf '## Summary\n- 결과물 · audit · 상태 파일과 로드맵 폴더를 올린다(앞 단계의 커밋과 로드맵 잡기의 커밋이 함께 실린다): `%s`%s\n- 머지되면 리더(`/spec-distill:epic-conductor`)가 이 로드맵을 기본 브랜치에서 읽어 에픽을 시작한다.\n' "$rel" "$more" > "$bf"
   url="$(python3 "$SD/scripts/gh_repo.py" pr-create --head "$cur" --base "$def" --title "$(git -C "$top" log -1 --format=%s)" --body-file "$bf" --root "$top")" || url=""
   rm -f "$bf"
