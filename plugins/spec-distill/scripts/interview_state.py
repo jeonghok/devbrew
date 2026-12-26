@@ -22,8 +22,8 @@ import legacy_names  # noqa: E402
 import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, INTENT_SEED_AUDIT, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
-    SESSION_PATTERN, frontmatter_scalars, inside_root, intent_dirs, interview_state_path, physical_cwd_prefix,
-    state_root, worktree_root,
+    SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
+    physical_cwd_prefix, state_root, worktree_root,
 )
 from gc_common import root_escapes  # noqa: E402
 
@@ -76,6 +76,18 @@ def tree_rel(path: str, cwd: str | None) -> tuple[str | None, str | None]:
     if rel is None or rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
         return None, why or "작업 트리 밖이다"
     return rel, None
+
+
+def unchecked_tree_reason(path: str, cwd: str | None) -> str | None:
+    """지금(cwd) 폴더나 기록이 있는 폴더의 작업 트리를 확인하지 못했으면 git 의 말, 아니면 None. 기록 갈래만 쓴다.
+    뒤의 확인들이 쓰는 `worktree_root` 는 git 의 실패를 «git 이 아니다» 로 읽어, 견준 적 없는 까닭을 댄다."""
+    cwd = cwd or os.getcwd()
+    abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
+    for d in (cwd, os.path.dirname(abs_path)):
+        _root, kind, said = git_tree(d)
+        if kind == "unknown":
+            return said
+    return None
 
 
 def nongit_record_reason(path: str, cwd: str | None) -> str | None:
@@ -147,6 +159,9 @@ def resume_candidates(seed: str, want: str, key: str = "seed") -> list[Path]:
     for p in found:
         if inside_root(p, root):   # 링크이거나 작업 트리 밖이면 후보로 내지 않는다
             continue
+        fm = frontmatter_scalars(p) or {}
+        if not kind_matches(fm.get("type"), CONTEXT_STATE) or fm.get(key) != want:
+            continue   # 다른 일의 파일 — 아래의 «뺐다» 알림을 내지 않는다
         why = unsafe_name(p, root)
         if why:
             print("[spec-distill] 이어 갈 후보에서 뺐다 — {0!r} ({1})".format(str(p), why), file=sys.stderr)
@@ -154,9 +169,6 @@ def resume_candidates(seed: str, want: str, key: str = "seed") -> list[Path]:
         why = sibling_reason(p, root)
         if why:   # 짝 brief · audit 가 링크면 끝낼 때의 쓰기가 그 링크를 따라간다
             print("[spec-distill] 이어 갈 후보에서 뺐다 — {0} ({1})".format(p, why), file=sys.stderr)
-            continue
-        fm = frontmatter_scalars(p) or {}
-        if not kind_matches(fm.get("type"), CONTEXT_STATE) or fm.get(key) != want:
             continue
         if p.with_name(p.name[:-len(".state.md")] + ".md").exists():
             continue
@@ -197,6 +209,10 @@ def cmd_entry(a) -> int:
         print("context-state: LEGACY {0}".format(leg))
         return 0
     if arg and record_source.is_record(arg):
+        said = unchecked_tree_reason(arg, a.cwd)
+        if said:
+            print("context-state: REJECT {0} (작업 트리를 확인하지 못했다 — {1})".format(arg, said))
+            return 2
         rel, why = tree_rel(arg, a.cwd)
         if rel is None:   # seed 는 `없음` 으로 적고 이어 가지만, 기록은 판결로 멈춘다
             print("context-state: REJECT {0} (기록 파일이 링크이거나 작업 트리 밖이다 — {1})".format(arg, why))

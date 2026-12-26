@@ -544,6 +544,67 @@ class EntryTest(Base):
                       "(record=docs/superpowers/intent/notes.md)" % p, err)
         self.assertNotIn("Traceback", err)
 
+    # ── git 이 작업 트리를 확인해 주지 않을 때 — 「다른 작업 트리」 라고 읽지 않는다 ──
+    def test_record_when_git_refuses(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        subprocess.run(["git", "config", "core.repositoryformatversion", "99"], cwd=self.tmp, check=True)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual(rc, 2, out)
+        self.assertTrue(last(out).startswith("context-state: REJECT %s (" % p), last(out))
+        self.assertIn("작업 트리를 확인하지 못했다 — ", last(out))
+        self.assertIn("Expected git repo version", last(out))
+        self.assertNotIn("다른 작업 트리에 있다", out)
+
+    def test_record_when_git_refuses_one_side(self):
+        """지금 폴더와 기록이 있는 폴더 중 한쪽만 거부돼도 같다 — 두 쪽을 다 잰다."""
+        bad, bad_rec = self._git_repo_with_record()
+        subprocess.run(["git", "config", "core.repositoryformatversion", "99"], cwd=bad, check=True)
+        good_rec = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        for label, arg, cwd in (("기록 폴더만 거부", bad_rec, self.tmp), ("지금 폴더만 거부", good_rec, bad)):
+            with self.subTest(label):
+                rc, out, _ = run("entry", "--arg", str(arg), "--session", SID, cwd=cwd)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("작업 트리를 확인하지 못했다 — ", last(out))
+                self.assertNotIn("다른 작업 트리에 있다", out)
+
+    def test_record_outside_git_still_starts(self):
+        """짝 — 저장소가 아니라는 답은 거절이 아니다. 의도 폴더 바로 아래의 기록은 지금처럼 시작한다."""
+        top = self._outside()
+        d = top / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True)
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=d)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=top)
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(last(out).startswith("context-state: NEW-RECORD "), last(out))
+
+    # ── 후보에서 뺐다는 줄은 이 기록의 상태 파일에만 낸다 ──
+    def _odd_named_state(self, record_of_state):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-c++-context.state.md", "context-state",
+                 "seed: 없음\nintent_record: %s\n" % record_of_state, where=self.new)
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("candidate:", out)
+        self.assertTrue(last(out).startswith("context-state: NEW-RECORD "), last(out))
+        return err
+
+    def test_other_work_with_odd_name_is_silent(self):
+        err = self._odd_named_state("docs/superpowers/intent/2026-12-08-u-intent.md")
+        self.assertNotIn("이어 갈 후보에서 뺐다", err)
+
+    def test_same_work_with_odd_name_is_told(self):
+        err = self._odd_named_state("docs/superpowers/intent/2026-12-09-t-intent.md")
+        self.assertIn("이어 갈 후보에서 뺐다", err)
+
+    def test_other_work_with_linked_brief_is_silent(self):
+        p = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        self.put("2026-12-09-u-brief-context.state.md", "context-state",
+                 "seed: 없음\nintent_record: docs/superpowers/intent/2026-12-08-u-intent.md\n", where=self.new)
+        os.symlink(str(self._outside() / "not-yet.md"), str(self.new / "2026-12-09-u-brief-context.md"))
+        rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("이어 갈 후보에서 뺐다", err)
+
     def test_seed_entry_is_unchanged(self):
         """회귀 — 기록 갈래가 seed 를 가로채지 않는다."""
         p = self.put("2026-12-09-t-intent.md", "intent-seed", where=self.new)
