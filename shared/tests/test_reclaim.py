@@ -64,6 +64,8 @@ class Rig:
         done.wait()
         self.dead = done.pid                     # 실제로 띄웠다 끝낸 프로세스의 번호
         self.git("init", "-q", "-b", "main")
+        self.git("config", "maintenance.auto", "false")   # 커밋 뒤의 자동 묶기를 끈다 — 낱개 객체 파일을 치우는 테스트가 있다(#529)
+        self.git("config", "gc.auto", "0")
         (self.repo / ".gitignore").write_text(ignore, encoding="utf-8")
         (self.repo / "a.txt").write_text("a\n", encoding="utf-8")
         self.git("add", "-A")

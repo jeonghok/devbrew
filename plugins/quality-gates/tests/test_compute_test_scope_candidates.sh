@@ -14,6 +14,7 @@ mkrepo() {   # mkrepo [<함수>] — main 에 기준 커밋(origin/HEAD → orig
   R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
   git init -q -b main "$R" || exit 1
   git -C "$R" config user.email t@t; git -C "$R" config user.name t; git -C "$R" config commit.gpgsign false
+  git -C "$R" config maintenance.auto false; git -C "$R" config gc.auto 0   # 커밋 뒤의 자동 묶기를 끈다 — 낱개 객체 파일을 치우는 케이스가 있다(#529)
   mkdir -p "$R/src" "$R/tests" "$R/web" "$R/lib/tests" "$R/cmd"
   echo 'x=1' > "$R/src/foo.py"; echo x > "$R/tests/test_foo.py"; echo x > "$R/web/bar.ts"; echo x > "$R/web/bar.test.ts"
   echo x > "$R/cmd/plain.go"
