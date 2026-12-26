@@ -45,7 +45,7 @@ for fence in [fences[int(nth) - 1]] if int(nth) else fences:
     left = re.search(r"<[^>]+>", fence)
     if left:
         sys.exit("채우지 못한 자리표: " + left.group())
-    print("\n".join(l.strip() for l in fence.split("\n")[:int(count) or None]))
+    print(re.sub(r" &&$", "", "\n".join(l.strip() for l in fence.split("\n")[:int(count) or None])))   # 잘린 끝의 잇는 글자는 뗀다
 PY
   bash -e "$T/step.sh" > "$T/sr.txt" 2> "$T/sr.err" || rc=$?
   echo "$rc"
@@ -120,6 +120,14 @@ walk() {
   git -C "$WT" push -q origin feature/roadmap-small:main && g fetch -q origin && g cat-file -e "origin/main:$J/sources.md" 2>/dev/null \
     && ok "${is}: 로드맵이 기본 브랜치에 있다" || { no "${is}: 로드맵을 기본 브랜치에 합치지 못했다"; return; }
 
+  if [ "$kind" = "existing" ]; then   # 브랜치를 놓지 못했다 — 한 줄이 실패해도 이어 도는 셸에 붙여 넣어도 뒤의 명령이 돌지 않는다
+    : > "$W/dirty.txt"
+    step "$NEW" "합치기." > /dev/null
+    bash "$T/step.sh" > "$T/sr.txt" 2> "$T/sr.err"
+    assert_contains "$(cat "$T/sr.txt")" "release: KEPT" "${is}: 커밋하지 않은 파일이 있으면 브랜치를 놓지 않는다"
+    assert_eq "$(g status --porcelain)" "?? dirty.txt" "${is}: 놓지 않았으면 합치기도 시작하지 않는다"
+    rm -f "$W/dirty.txt"
+  fi
   if [ "$kind" = "existing" ]; then   # 작업 브랜치를 놓은 뒤에 끊겼다 — 아래에서 처음부터 다시 돈다
     step "$NEW" "합치기." 1 3 > /dev/null
     assert_eq "$(g symbolic-ref --short -q HEAD)" "" "${is}: 끊긴 자리는 작업 브랜치를 놓은 뒤다"

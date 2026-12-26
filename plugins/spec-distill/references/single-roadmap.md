@@ -169,13 +169,13 @@ python3 "<SD>/scripts/single_roadmap.py" --root '<로드맵 worktree>' make --br
 
    첫 명령이 아무것도 내지 않으면 이미 커밋돼 있으므로 뒤의 둘은 건너뛴다.
 2. **승인 줄 없는 커밋.** 「4. 설계문서」 에서는 `link-spec` 이 적은 `roadmap:` 줄만 `spec-commit` 펜스로 커밋한다. `roadmap-approval` 펜스는 돌지 않는다. 승인은 5 에서 받는다.
-3. **합치기.** 로드맵 PR 이 머지되고 「리더로 넘기기」 의 1(받기)까지 한 뒤, 2(정리) 앞에 한다. 정리는 작업 브랜치를 놓으므로 4 까지 커밋한 다음에 한다. 새 세션에서 이은 일이면 먼저 `git fetch origin` 을 돈다. 아래는 끊겼으면 처음부터 다시 돌아도 된다.
+3. **합치기.** 로드맵 PR 이 머지되고 「리더로 넘기기」 의 1(받기)까지 한 뒤, 2(정리) 앞에 한다. 정리는 작업 브랜치를 놓으므로 4 까지 커밋한 다음에 한다. 새 세션에서 이은 일이면 먼저 `git fetch origin` 을 돈다. 첫 명령을 먼저 돌려 아래대로 가른 뒤 나머지를 이어 돈다. 끊겼으면 처음부터 다시 돌아도 된다.
 
    ```bash
    git -C '<지금 자리>' branch --show-current
-   git -C '<지금 자리>' cat-file -e 'origin/<기본 브랜치>:<과제 폴더>/sources.md'
-   python3 "<SD>/scripts/single_roadmap.py" --root '<지금 자리>' release --branch '<작업 브랜치>' --state '<상태 파일>'
-   git -C '<지금 자리>' switch '<작업 브랜치>'
+   git -C '<지금 자리>' cat-file -e 'origin/<기본 브랜치>:<과제 폴더>/sources.md' &&
+   python3 "<SD>/scripts/single_roadmap.py" --root '<지금 자리>' release --branch '<작업 브랜치>' --state '<상태 파일>' &&
+   git -C '<지금 자리>' switch '<작업 브랜치>' &&
    git -C '<지금 자리>' merge --no-edit 'origin/<기본 브랜치>'
    ```
 

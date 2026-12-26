@@ -69,8 +69,8 @@ def item_with(doc, start):
 
 
 def commands(doc):
-    """글이 보이는 single_roadmap.py 호출의 인자 목록들."""
-    return [shlex.split(line)[2:] for line in map(str.strip, doc.split("\n")) if line.startswith(COMMAND)]
+    """글이 보이는 single_roadmap.py 호출의 인자 목록들. 다음 줄로 잇는 `&&` 는 인자가 아니다."""
+    return [shlex.split(re.sub(r" &&$", "", line))[2:] for line in map(str.strip, doc.split("\n")) if line.startswith(COMMAND)]
 
 
 def run_help(sub):
