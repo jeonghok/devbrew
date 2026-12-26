@@ -2,7 +2,6 @@
 
 | PR | 세션 | 승인 | 테스트 | 이유 |
 |---|---|---|---|---|
-| #568 | t116 | 받음: 새 실패 없음 | 끝남 2cb83a2a9 + #562 #564 #548 | 440개 가운데 새 실패 없음(test_codex_review.py 하나가 동시에 돌 때만 실패했고 혼자 다시 돌아 통과했다). feature/suite-parallel, 이슈 #405(전체 테스트를 넷씩 동시에). spec-distill 의 설치본이 바뀐다(minor). 끝 2674d4cdb(main 1c8b0864d 포함). 머지 앞 리뷰 네 번의 막는 지적을 모두 고쳤고 전체 테스트만 남았다. 겹치는 파일: CHANGELOG(#548 · #566 · #567 · #562) · docs/removed-tests.md(#548) — 뒤에 들어가는 쪽이 푼다. 머지되면 전체 테스트가 넷씩 동시에 돈다(138.6분 → 54.3분) |
 | #569 | t11q | 받음: 문서만 바뀜(사용자) | 필요 없음 | feature/roadmap-stale-paths, 정비 로드맵의 문서 다섯. 설치본은 바뀌지 않는다. 끝 ba43e1f3a. #548 · #568 과 함께 바꾼 파일은 없지만 그 둘을 합쳐 시험했으므로 앞지르지 않고 #568 다음에 머지한다 |
 | #571 | t1f0 | 받음(사용자) | 필요 없음 | feature/false-failing-tests, 헛실패 테스트(#533 · #529)를 고칠 로드맵과 의도 문서만 담는다. 설치본은 바뀌지 않는다. 끝 955ec303d. 다른 PR 과 함께 바꾼 파일은 없지만 #568 이 앞 PR 까지 합친 사본에서 시험 중이라 앞지르지 않고 그 뒤에 머지한다 |
 | #566 | t11q | 조건이 맞으면 머지(사용자) | 안 돌림 | feature/stale-conducting, 정비 E7 첫 PR. spec-distill 의 설치본이 바뀐다(minor 권함). 끝 9cf2e303f. 머지 앞 리뷰(qg)의 셋째 재리뷰가 도는 중이다 — 앞 재리뷰의 막는 지적 하나는 고쳐 올렸다. 머지된 #548 과 겹친 파일(CHANGELOG · README · conductor-dispatch.md · team-files.md)을 합친 뒤 다시 확인한다. 겹치는 파일: #568(CHANGELOG). main 과 CHANGELOG 충돌을 풀어야 한다. t4c 의 feature/team-layout-default 가 이 PR 의 머지를 기다린다 |
