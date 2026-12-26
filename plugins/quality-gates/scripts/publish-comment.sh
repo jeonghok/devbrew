@@ -5,7 +5,7 @@
 # → corpus + secret-scan → 이미지·HTML 태그 → 길이 → 이미 단 댓글 확인 → 코멘트.
 # gh 호출은 전부 origin 을 밝힌다 — `gh pr` 은 `-R <origin>`, `gh auth status` 와 확인의 `gh api` 읽기 둘(계정 ·
 # 댓글 목록)은 `--hostname <origin 호스트>` 이고 목록 경로는 origin 의 `repos/<owner>/<repo>` 다.
-# 마지막 stdout 줄은 `posted: <url>` · `skipped: <사유>` · `failed: <사유>` 리터럴 하나다(P6). 진단은 전부 stderr —
+# 마지막 stdout 줄은 `posted: <url>` · `skipped: <사유>` · `failed: <사유>` 리터럴 하나다. 진단은 전부 stderr —
 # 하나 예외: 이미 단 댓글을 묻지 못하고 게시할 때 결과 줄 바로 앞 stdout 에
 # `> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).` 한 줄.
 # 사유 리터럴: no-pr · pr-closed · pr-mismatch · kill-switch · scan-failed · gh-unavailable · too-long ·
@@ -35,7 +35,7 @@ done
 skip() { echo "skipped: $1"; exit 0; }
 fail() { echo "failed: $1"; exit 1; }
 
-# 1. kill switch — 어떤 gh 호출보다 먼저(P3 · AC14).
+# 1. kill switch — 어떤 gh 호출보다 먼저(AC14).
 if [ "${DEVBREW_QUALITY_GATES_DISABLE_PUBLISH:-}" = "1" ]; then
   skip kill-switch
 fi
@@ -63,7 +63,7 @@ fi
 [ "$slug_rc" -eq 0 ] && [ -n "$slug" ] \
   || { echo "publish-comment: origin 의 레포를 정하지 못해 PR 코멘트를 달지 못했다(gh-repo.sh rc ${slug_rc})" >&2; fail no-origin; }
 host="${slug%%/*}"
-# 인증 — 부작용 전(P5). origin 호스트의 활성 계정만 본다 — 다른 호스트·두 번째 계정이 깨졌다고 게시를 잃지 않는다.
+# 인증 — 부작용 전. origin 호스트의 활성 계정만 본다 — 다른 호스트·두 번째 계정이 깨졌다고 게시를 잃지 않는다.
 auth_err="$(gh auth status --active --hostname "$host" 2>&1 >/dev/null)" \
   || { echo "publish-comment: gh 미인증(인증 확인 실패 — 로그인 안 됨 또는 ${host} 에 닿지 못함) — 로그인이 안 됐으면 gh auth login --hostname ${host} 를 돈다" >&2
        printf '%s\n' "$auth_err" | tail -n 3 >&2; fail gh-unauthenticated; }
@@ -141,7 +141,7 @@ elif ! build_corpus >"$CORPUS" 2>"$WORK/corpus.err"; then
   echo "=== QG CORPUS (degraded: corpus build failed) ===" >"$CORPUS"
 fi
 python3 "$SCRIPT_DIR/secret-scan.py" --payload "$body" --corpus "$CORPUS" >"$WORK/scan.out" 2>"$WORK/scan.err" || true
-# 통과는 첫 줄 리터럴 하나로만 본다 — exit code 는 보지 않는다(P1).
+# 통과는 첫 줄 리터럴 하나로만 본다 — exit code 는 보지 않는다.
 first="$(head -n 1 "$WORK/scan.out")"
 if [ "$first" != "scan_ok: yes" ]; then
   sed -n '2,20p' "$WORK/scan.out" >&2
@@ -184,7 +184,7 @@ else
   else
     # 견주기 — 양쪽에서 \r\n → \n, 끝의 \r · \n 을 떼고 바이트 그대로. rc 0 같음 · 1 없음 · 3 읽지 못함,
     # 그리고 그 뜻의 리터럴 한 줄(same · none). rc 와 리터럴이 함께 맞을 때만 읽는다 — 죽은 python 의 rc 1 을
-    # 「없음」 으로 읽지 않는다(P1 과 같은 꼴).
+    # 「없음」 으로 읽지 않는다.
     cmp_rc=0
     python3 -I -X utf8 -c '
 import base64, binascii, os, sys
@@ -237,7 +237,7 @@ if [ -n "$check_note" ]; then
   echo "> [quality-gates] 이미 단 댓글을 확인하지 못했다(${check_note}) — 게시한다(같은 판정이 두 번 달릴 수 있다)."
 fi
 
-# 7. 새 코멘트 하나. 본문은 불투명 바이트로만 넘긴다(P4).
+# 7. 새 코멘트 하나. 본문은 불투명 바이트로만 넘긴다.
 post_rc=0
 gh pr comment "$pr_num" --body-file "$body" -R "$slug" >"$WORK/post.out" 2>"$WORK/post.err" || post_rc=$?
 if [ "$post_rc" -ne 0 ]; then

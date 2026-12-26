@@ -2,9 +2,8 @@
 """artifact_path_auth.py — canonicalize the single E3-fixed target and reject
 symlink / `..` escapes out of project_dir (§7 path-auth, AC17). Exit 0 always.
 
-Mirrors the realpath-under-root guard used by the code pipeline SKILL: a target
-whose realpath is not project_dir itself nor under project_dir + os.sep is
-rejected, defeating symlink or traversal escape of the single-target invariant.
+A target whose realpath is not project_dir itself nor under project_dir + os.sep
+is rejected, defeating symlink or traversal escape of the single-target invariant.
 """
 import os
 import sys

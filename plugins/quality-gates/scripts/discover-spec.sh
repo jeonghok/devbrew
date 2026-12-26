@@ -14,6 +14,7 @@
 #
 # 사용 (리포 루트에서):
 #   discover-spec.sh --intent-out <file> [--base <sha> | --range <start> <end>]
+#   `--base` 는 테스트용이다 — SKILL 은 주지 않는다.
 #
 # stdout 한 줄 JSON:
 #   {"intent_source": "spec-trailer|commits+pr|commits",

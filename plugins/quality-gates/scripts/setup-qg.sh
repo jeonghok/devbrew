@@ -1,6 +1,7 @@
 #!/bin/bash
 
-# Quality Gates — 진입 setup. 두 가지만 한다: 세션 폴더(SID 가드) · 인자 거부.
+# Quality Gates — 진입 setup. 하는 일: 인자 거부 · 세션 폴더 만들기(SID 가드) · `--suite-lock` 의 잠금 자리 적기 ·
+# 앞 실행이 남긴 e2e 앱 내리기와 codex 닫기 · 오래된 세션 폴더 정리(`qg-gc.py`).
 # 파일 I/O 는 여기(bash)에서 한다 — SKILL 의 Write 도구를 거치지 않아 권한 질문이 뜨지 않는다.
 
 set -euo pipefail
@@ -13,7 +14,7 @@ critique_notice() {
 
 # --- 인자 ---
 REMOVED_ARGS=""   # v9 에서 없앤 게이트 인자 — 공지 후 진행
-GONE_ARGS=""      # v10 에서 없앤 인자 — 공지 후 실행하지 않음
+GONE_ARGS=""      # 없앤 인자 — 공지 후 실행하지 않음
 ENSURE_MODE="false"
 SESSION_ID=""
 SCOPE_ARGS=0      # 범위 인자(branch · --paths · range) 개수
@@ -145,7 +146,7 @@ OPTIONS:
   --ensure             Keep this session's folder if it already exists (skill preflight)
   -h, --help           Show this help message
 
-REMOVED (v10): branch <name> · --reset · --gc · --pr-url · --plan — one notice line each, then exit 2.
+REMOVED:       branch <name> · --reset · --gc · --pr-url · --plan — one notice line each, then exit 2.
 REMOVED:       critique (→ /quality-gates:artifact-critique) — one notice line, then exit 2.
 REMOVED (v9):  review · runtime · both · --skip-runtime — one notice line each, the run proceeds.
 HELP_EOF

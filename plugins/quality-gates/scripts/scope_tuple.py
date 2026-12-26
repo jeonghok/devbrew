@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """스코프 튜플 — `topic-head.sh` 산출물을 판정 꼬리의 `scope:` 블록으로 (설계 §6.2.6).
 
 `clean` 은 이 튜플에 대한 clean 이다 — 본 커밋 · 끝점 · 경계 · 합친 트리가 판정과 한

@@ -13,6 +13,7 @@
   --recritic PATH      재비판자 응답 원문 — `--recritic-map` 과 함께
   --recritic-map PATH  `prepare` 가 쓴 역매핑 JSON
   --recritic-diff PATH 재비판자에게 준 diff (선택 — added 의 file 도출에만)
+  --recritic-slot PATH 재비판자에게 경로로 준 칸 사본(반복 가능, `--recritic` 과 함께) — 응답이 그 끝 값과 맞지 않으면 재비판을 쓰지 않는다
   --emit-verdict       본 보고서 뒤에 `scope:`·`angles:`(있으면) · `verdict:` 꼬리를 싣는다
   --verdict-args       (`--emit-verdict` 와 함께) 마지막 줄로 리뷰 축 인자 줄 `qg-verdict-args: …`
   --differential PATH  diff-test-results.py 의 집계 YAML
