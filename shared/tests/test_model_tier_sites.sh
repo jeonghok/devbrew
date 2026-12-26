@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# guards: plugins/spec-distill/skills/** plugins/spec-distill/references/** plugins/quality-gates/skills/** plugins/quality-gates/references/** plugins/quality-gates/README.md docs/plugin-authoring.md shared/tests/model-tier-sites.tsv shared/settings/*.py
 # dispatch 자리마다 등급 모듈이 낸 모델 · 추론 강도를 싣는지 잰다(설계
 # docs/superpowers/specs/2026-12-06-model-routing-design.md §5 · §7).
 #
@@ -18,8 +19,7 @@
 # 훑는 범위(SCAN)는 `git ls-files` 로 모은다 — Grep · Glob 은 심볼릭 링크를 건너뛴다.
 # spec-distill · quality-gates 의 skills · references 를 본다. `subagent_type` 값은 따옴표가 없어도 센다.
 # qg 외부 리뷰어(pr-review-toolkit)는 구성표의 리뷰어마다 같은 펜스 하나(`pr-review-toolkit:<리뷰어>`)로 띄워 한 행이다.
-# 지휘의 담당자 대체 틀(conductor-dispatch.md)은 `subagent_type` 펜스가 아니라 이 락이 세지 않는다 —
-# 그 자리는 과제 8 이 따로 잰다.
+# 지휘의 담당자 대체 틀(conductor-dispatch.md)은 `subagent_type` 펜스가 아니라 이 락이 세지 않는다.
 #
 # 양성 대조는 같은 판정기를 바꾼 사본에 돌려 RED 가 나는지 본다(effort 줄 삭제 · tsv 밖 펜스 ·
 # 틀린 등급 · 뒤집힌 판정 표지 · 앞 bash 펜스의 등급 불일치 · 둘째 model 줄 · 따옴표 없는 tsv 밖 펜스 ·
@@ -33,13 +33,22 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 TSV="$HERE/model-tier-sites.tsv"
 cd "$ROOT" || exit 1
+scan_files() {
+  git ls-files -- 'plugins/spec-distill/skills/*.md' 'plugins/spec-distill/references/*.md' \
+    'plugins/quality-gates/skills/*.md' 'plugins/quality-gates/references/*.md'
+}
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일
+  scan_files
+  printf '%s\n' plugins/quality-gates/README.md docs/plugin-authoring.md shared/tests/model-tier-sites.tsv
+  for f in model_tier repo_defaults legacy_names roadmap_model section6 brief_body team_layout plugin_tag; do echo "shared/settings/$f.py"; done
+  exit 0
+fi
 
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/model-tier-sites.XXXXXX")" || exit 1
 [ -n "$TMPD" ] && [ -d "$TMPD" ] || exit 1
 trap 'rm -rf "$TMPD"' EXIT
 
-git ls-files -- 'plugins/spec-distill/skills/*.md' 'plugins/spec-distill/references/*.md' \
-  'plugins/quality-gates/skills/*.md' 'plugins/quality-gates/references/*.md' > "$TMPD/scan.txt"
+scan_files > "$TMPD/scan.txt"
 n_scan="$(grep -c . "$TMPD/scan.txt" || true)"
 n_qg="$(grep -c '^plugins/quality-gates/' "$TMPD/scan.txt" || true)"
 if [ "${n_qg:-0}" -ge 5 ]; then ok "훑는 범위: quality-gates 파일 ${n_qg}개"

@@ -25,11 +25,10 @@
 #
 # **모집단의 범위 — 「모든 자리」가 아니다.** 이 락(과 L2)이 겨누는 것은
 # `Ledger` 를 import 하는 `.py` 소비자와 `consumer=<.py 경로>` 앵커뿐이다.
-# 실측: `plugins/*/{skills,commands,agents}/**.md` 의 처분 앵커 17 개 중
-# `consumer=` 가 `.py` 경로인 것은 **6**, 나머지 11 은 `human` 6 · `orchestrator`
-# 5 로 이 락 «밖»이다(65%). 그 11 에 대한 집행은 `test_dispatch_disposition.sh`
-# 축 C 의 `disclosure=` 리터럴 실재뿐이고, 그 축은 채널 «이름»의 실재까지만
-# 재고 그 채널이 실제로 읽히는지는 못 잰다(CLAUDE.md 가 그 한계를 규정한다).
+# `consumer=` 가 `.py` 가 아닌 앵커(`orchestrator` · `human`)는 이 락 «밖»이다.
+# 그 앵커에 대한 집행은 `test_dispatch_disposition.sh` 축 C 의 `disclosure=`
+# 리터럴 실재뿐이고, 그 축은 채널 «이름»의 실재까지만 재고 그 채널이 실제로
+# 읽히는지는 못 잰다.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/assert.sh"

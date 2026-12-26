@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# guards: plugins/*/skills/*/SKILL.md plugins/*/skills/*/references/*.md plugins/*/references/*.md plugins/*/scripts/entry_preflight.py
+# guards: plugins/*/skills/*/SKILL.md plugins/*/skills/*/references/*.md plugins/*/references/*.md
 #
 # 모든 `plugins/*/skills/*/SKILL.md` 가 `references/<file>.md` 형태로 가리키는
 # 경로가 실제로 존재하는가(정방향) — 그리고 그 역방향: 모든 git-tracked
 # `references/*.md` 가 어떤 SKILL.md 로부터든 가리켜지는가(고아 없음).
 #
-# 왜 필요한가 (Task 31, 무게 감축): quality-pipeline SKILL.md 의 `## Runtime gate`
-# 절차를 조건부 로드를 위해 `references/runtime-gate.md` 로 쪼갰다. 이 분리가
-# 만드는 새 fail-open을 지금까지 아무 테스트도 안 지킨다 — 나중에 그 참조 파일이
-# 삭제되거나 이름이 바뀌면 SKILL.md 는 존재하지 않는 파일을 가리키게 되고,
-# Runtime 게이트를 실제로 돌 때 모델이 Read 할 대상이 없어 절차 전문이 조용히
-# 사라진다. 정적 문자열이 어딘가에 있다는 것과 그 문자열이 **가리키는 파일이
-# 실재한다**는 것은 다른 사실이다 — 이 락은 후자만 잰다.
+# 왜 필요한가: quality-pipeline SKILL.md 는 차등 테스트 절차를
+# `references/differential-test.md` 에 따로 두고 그 걸음에서 Read 로 읽는다. 이 분리는
+# fail-open 을 만든다 — 그 참조 파일이 삭제되거나 이름이 바뀌면 SKILL.md 는 존재하지
+# 않는 파일을 가리키게 되고, 차등 테스트를 돌 때 모델이 Read 할 대상이 없어 절차
+# 전문이 조용히 사라진다. 정적 문자열이 어딘가에 있다는 것과 그 문자열이
+# **가리키는 파일이 실재한다**는 것은 다른 사실이다 — 이 락은 후자만 잰다.
 #
 # 왜 역방향도 필요한가 (Task 31 fix round 1, F6): 정방향만 재면 **고아**
 # (아무 SKILL.md 도 안 가리키는 references/*.md)는 안 잡힌다 — 이 branch 의
@@ -159,12 +158,9 @@ REF_CORPUS="$(git ls-files -- 'plugins/*/skills/*/references/*.md' ':(glob)plugi
 # 포인터 **출처** 코퍼스 = 둘의 합집합. 참조 파일도 포인터를 담을 수 있다(위 헤더).
 SRC_CORPUS="$CORPUS
 $REF_CORPUS"
-# 플러그인 레벨 참조 파일을 읽는 스크립트 — 역방향의 스크립트 소비자 증거가 읽는다(아래 「역방향」).
-READER_CORPUS="$(git ls-files -- ':(glob)plugins/*/scripts/entry_preflight.py')"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' "$CORPUS"
   printf '%s\n' "$REF_CORPUS"
-  printf '%s\n' "$READER_CORPUS"
   exit 0
 fi
 
@@ -290,11 +286,6 @@ assert_eq "$(resolve_target "plugins/quality-gates/skills/quality-pipeline/SKILL
 #  - **플러그인 레벨** (`plugins/<p>/references/<f>.md`): 소유 스킬이 정의상 없다.
 #    그래서 정방향이 **실제로 해석해 낸 대상 집합**에 드는지로 판정한다 — 정방향의
 #    정확한 쌍대(dual)이며, 어느 SKILL.md 가 가리키든 한 곳이면 충분하다.
-#    포인터가 없으면 스크립트 소비자를 하나 더 본다 — 같은 플러그인의 git 추적
-#    `scripts/entry_preflight.py` 의 글에 이어 쓴 리터럴 `"references", "<f>"`(`os.path.join` 에
-#    넘기는 꼴)가 있으면 그 스크립트가 읽는 파일이다 — 두 리터럴을 따로 찾으면 다른 자리의
-#    `"switches.md"` 같은 이름이 증거로 새므로 이어 쓴 꼴만 본다(지금은 이 갈래를 지나는 파일이
-#    없다 — 사전 검사는 `references/` 의 파일을 읽지 않는다). 파일마다 이름을 박지 않고 파일 이름에서 도출한다.
 #
 # 코퍼스 자체가 0 이면(추출 실패든 정말 없든) 아래 대조가 공허해지므로,
 # 정방향과 같은 규율로 무조건 loud FAIL 한다 — "역방향 검사 자체가 vacuous
@@ -342,11 +333,6 @@ while IFS= read -r reffile; do
     *)
       if printf '%s\n' "$RESOLVED" | grep -qxF -- "$(norm_path "$reffile")"; then
         ok "orphan: $reffile ← 어떤 출처(SKILL.md 또는 references/*.md)의 포인터가 실제로 이 경로로 해석됨 (플러그인 레벨)"
-      elif reader="${reffile%/references/*}/scripts/entry_preflight.py" \
-           && printf '%s\n' "$READER_CORPUS" | grep -qxF -- "$reader" \
-           && [ -f "$reader" ] \
-           && grep -qF -- "\"references\", \"${reffile##*/}\"" "$reader"; then
-        ok "orphan: $reffile ← $reader 가 읽는다 (플러그인 레벨, 스크립트 소비자: \"references\", \"${reffile##*/}\" 리터럴)"
       else
         no "orphan: $reffile (플러그인 레벨) 로 해석되는 포인터가 어느 출처에도 없다"
         orphans=$((orphans + 1))

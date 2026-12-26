@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # guards: shared/docreview/agents/*.md shared/tests/variant_of.py
 #
-# 리뷰어 agent 정본의 frontmatter 계약 — 도구 표면(AC16, allowlist 단독) · recritic 슬롯 셋(AC9) ·
-# model 키 부재(main 규약) · 두 agent 의 kind 어휘(대칭) · sentinel 펜스 이름·순서.
+# 리뷰어 agent 정본의 frontmatter 계약 — 도구 표면(AC16, allowlist 단독) ·
+# recritic 입력 슬롯(필수 셋 · 선택 둘, AC9) · model 키 부재(main 규약) · 두 agent 의 kind 어휘(대칭) · sentinel 펜스 이름·순서.
 # 웹 사본 doc-critic-web — 도구 표면이 doc-critic 의 것 + WebSearch·WebFetch 뿐이고, 본문이 doc-critic
 # 과 웹 근거 절 하나만 다르다(variant-of 관계, 한쪽 규칙만 고치면 RED). 정본 전부의 주입 경계 규칙.
 set -u
@@ -27,8 +27,8 @@ for a in doc-critic doc-recritic; do
   assert_eq "$(fm "$f" 'yaml.safe_load(t[4:t.find(chr(10)+"---"+chr(10),4)])["tools"]')" "Read, Grep, Glob" "$a: tools = Read, Grep, Glob (Write/Edit/Bash 없음, AC16)"
   assert_not_grep "$(sed -n '/^---$/,/^---$/p' "$f")" '^model:' "$a: frontmatter 에 model 키 없음(main 규약)"
   # disallowedTools 는 tools: allowlist 와 나란히 있어도 금지다 — 그 키의 존재 자체가
-  # 나중에 allowlist 를 지우고 denylist 만 남기는 경로를 연다(CLAUDE.md 컴포넌트 격리:
-  # denylist 단독은 공간·시간 양쪽으로 fail-open). 양의 짝은 같은 루프의 "name 일치" —
+  # 나중에 allowlist 를 지우고 denylist 만 남기는 경로를 연다(denylist 단독은
+  # 공간·시간 양쪽으로 fail-open). 양의 짝은 같은 루프의 "name 일치" —
   # frontmatter 가 실제로 파싱됐고 기대 이름을 담고 있음을 그 단언이 요구한다.
   assert_not_grep "$(sed -n '/^---$/,/^---$/p' "$f")" '^disallowedTools:' "$a: frontmatter 에 disallowedTools 키 없음(allowlist 단독 원칙)"
   assert_grep "$(sed -n '/^---$/,/^---$/p' "$f")" '^name: '"$a"'$' "$a: name 일치"
@@ -40,7 +40,7 @@ OPT="$(fm "$A/doc-recritic.md" '[s["tag"] for s in yaml.safe_load(t[4:t.find(chr
 assert_eq "$OPT" "['diff', 'related_changes']" "doc-recritic: optional 인 슬롯은 diff · related_changes 둘뿐 (나머지 셋은 필수)"
 KINDS="$(fm "$A/doc-recritic.md" 'sorted(set(s["kind"] for s in yaml.safe_load(t[4:t.find(chr(10)+"---"+chr(10),4)])["input_slots"]))')"
 assert_eq "$KINDS" "['artifact', 'repo_context']" "doc-recritic: kind 는 artifact·repo_context 만 (prior_verdict·orchestrator_framing 없음)"
-# critic 은 문서·프로필·(선택)이력 셋
+# critic 은 문서·프로필·(선택)이력·(선택)함께 바뀐 절 넷
 CS="$(fm "$A/doc-critic.md" '[s["tag"] for s in yaml.safe_load(t[4:t.find(chr(10)+"---"+chr(10),4)])["input_slots"]]')"
 assert_eq "$CS" "['document', 'profile', 'prior_finding_ids', 'related_changes']" "doc-critic: 문서·프로필·이력(선택)·함께 바뀐 절(선택) 슬롯"
 # critic 의 kind 어휘도 recritic 과 같은 강도로 잰다(대칭) — 이전에는 태그만 봐서

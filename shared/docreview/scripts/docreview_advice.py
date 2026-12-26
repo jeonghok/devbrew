@@ -20,7 +20,6 @@ from docreview_config import table_cell   # 표 행 한 줄 문법 — 표준 �
 
 ENGINE_SOURCES = frozenset(("diff", "reraise", "escalated"))
 ROUTE_ADVICE = "advice"
-RENDER_CAP = 8          # 끝의 한 번 표시 — 머리 1 + 항목 8 + 접는 줄 1 = 10줄(⟨D9⟩)
 COUNT_PREFIX = "docreview 계수 — "
 SINK_TABLE_HEAD = ("| # | 항목 |", "|---|---|")   # 박제처 절이 표로 끝나지 않을 때 한 번 여는 머리
 _TABLE_SEP = re.compile(r"\|(\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?")   # 표 구분 줄(`|---|` · `| --- |` · `|:--|`)
@@ -124,7 +123,7 @@ def _subtree(snap, anchor) -> dict:
 def mc_preexisting_new(final, snapshots, n, axes) -> int:
     """라운드 n ≥ 2 에서 must-catch 로 분류된 리뷰어 finding 중 새 계보(`lineage == id`)이고 앵커 절과 그 하위 절
     전부의 해시가 스냅숏 n−1 과 n 에서 같은 것의 수. 동작을 바꾸지 않는 관측값이다 — 전문 재대조에서 재샘플링이
-    잦아든다는 가정(RC31)을 다음 사이클이 센다. drop · 엔진 자동 생성 · advisory 는 세지 않는다."""
+    잦아든다는 가정을 다음 사이클이 센다. drop · 엔진 자동 생성 · advisory 는 세지 않는다."""
     if n < 2:
         return 0
     prev, cur = (snapshots or {}).get(str(n - 1)), (snapshots or {}).get(str(n))
@@ -173,7 +172,7 @@ def render_lines(items, cap, where, note="") -> list:
 
 
 def sink_row(it) -> str:
-    """박제처 절(`defer_target`)의 표 행 한 줄 — 칸마다 한 줄로 접고 `|` 를 이스케이프한다(AC15)."""
+    """박제처 절(`defer_target`)의 표 행 한 줄 — 칸마다 한 줄로 접고 `|` 를 이스케이프한다."""
     text = table_cell(_safe(it.get("summary") or ""))
     if it.get("replacement"):
         text += " — 고치면: " + table_cell(_safe(it["replacement"]))
@@ -205,7 +204,7 @@ _IDENT_UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
 
 def _ident_part(name) -> str:
     """정체의 한 조각 — `state-dir-for` 의 이름표 글자(영문 · 숫자 · `.` `_` `-`) 밖은 전부 `-` 로 바꾼다. 상태 디렉토리가
-    이름에 줄 구분자 · 공백이 든 심볼릭 링크를 거쳐 와도 계수 줄의 정체는 한 토큰이다(AC15)."""
+    이름에 줄 구분자 · 공백이 든 심볼릭 링크를 거쳐 와도 계수 줄의 정체는 한 토큰이다."""
     return _IDENT_UNSAFE.sub("-", name)
 
 
