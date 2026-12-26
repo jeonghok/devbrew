@@ -1662,6 +1662,7 @@ assert_not_contains "$(cat "$T/out.txt")" "손으로 고칠 것" "단계를 셀 
 # 출처는 로드맵 source_brief · 그 audit · framing audit(견주는 파일의 머리 type 이 intent-seed-audit — 옛 기록은 interview-seed-audit) 가운데 하나다.
 fresh src
 SRC="$T/src"
+gx "$SRC" config maintenance.auto false && gx "$SRC" config gc.auto 0   # 커밋 뒤의 자동 묶기를 끈다 — 아래에서 낱개 객체 파일을 치운다(#529)
 assert_eq "$(ttc "$SRC" "$T/src.md" "${RD}src")" "0" "출처 픽스처: create --layout team rc 0"
 gx "$SRC" add -- "${RD}src" && gx "$SRC" commit -qm src-team && gx "$SRC" push -q origin main
 SRCO="$SRC/${RD}src/intent/original.md"
