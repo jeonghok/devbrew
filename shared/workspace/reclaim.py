@@ -142,18 +142,20 @@ def dirty_lines(path: Path, planned: frozenset = frozenset()) -> list:
 
 
 def ignored_lines(path: Path) -> list:
-    """git 이 무시하는 파일 — 통째로 무시되는 폴더는 폴더 이름 하나로 묶는다. `git worktree remove` 는 이것을 묻지 않고 함께
-    지운다. 지우기를 막는 `dirty_lines` 와 섞지 않는다. 확인하지 못하면 예외 대신 그렇다는 한 줄을 낸다."""
+    """git 이 무시하는 파일 — 무시된 것만 든 폴더는 무시 규칙에 없어도 폴더 이름 하나로 묶인다. `git worktree remove` 는
+    이것을 묻지 않고 함께 지운다. 지우기를 막는 `dirty_lines` 와 섞지 않는다. 확인하지 못한 것이 있으면 예외 대신 그렇다는 한
+    줄을 끝에 낸다."""
     try:
         rc, out, err = git(path, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=normal",
                            "--ignored", "-z")   # -z 는 빈칸 · 따옴표가 든 이름도 감싸지 않고 낸다
     except OSError as exc:
         rc, out, err = 1, "", str(exc)
-    if rc:
-        return ["무시된 파일을 확인하지 못했다(%s): %s" % (path, " ".join(err.split()))]
     # 줄바꿈 같은 제어 글자는 `\n` 꼴로 바꾼다 — 이름 하나가 여러 줄로 보이지 않게
-    return ["무시된 파일: %s" % "".join(c if c.isprintable() else repr(c)[1:-1] for c in l[3:])
-            for l in out.split("\0") if l.startswith("!! ")]
+    lines = ["무시된 파일: %s" % "".join(c if c.isprintable() else repr(c)[1:-1] for c in l[3:])
+             for l in out.split("\0") if l.startswith("!! ")]
+    if rc or err:   # 열지 못한 폴더는 경고만 나오고 0 으로 끝난다
+        lines.append("무시된 파일을 %s확인하지 못했다(%s): %s" % ("" if rc else "모두 ", path, " ".join(err.split())))
+    return lines
 
 
 def unreachable_head_lines(path: Path, planned: frozenset = frozenset()) -> list:

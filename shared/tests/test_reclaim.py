@@ -2261,6 +2261,20 @@ class IgnoredLinesTests(unittest.TestCase):
                 self.assertIn("확인하지 못했다", out[0])
                 self.assertIn(str(path), out[0])
 
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한 없는 폴더도 읽는다")
+    def test_a_folder_git_could_not_open_is_said(self):
+        w = self.rig.repo
+        locked = w / "locked"
+        locked.mkdir()
+        for path in (w / ".env", locked / "s.env"):
+            path.write_text("x", encoding="utf-8")
+        self.addCleanup(locked.chmod, 0o755)
+        locked.chmod(0)
+        out = self.lines("ignored_lines", w)
+        self.assertEqual((len(out), out[0]), (2, "무시된 파일: .env"), out)   # 읽은 것은 그대로 보인다
+        self.assertIn("확인하지 못했다", out[1])
+        self.assertIn("locked/", out[1])
+
 
 class NotTargetTests(SweepCase):
     def test_unrecorded_agents_are_grouped(self):

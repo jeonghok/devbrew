@@ -1255,7 +1255,7 @@ def _note_outer_live_lock(root, path: Path) -> None:
 
 
 def _show_ignored(plan: list, outer: Path) -> bool:
-    """지울 worktree 마다 git 이 무시하는 파일을 보인다 — 지우면 함께 없어지지만 지우기를 막지는 않는다. 보인 줄이 있으면 True."""
+    """지울 worktree 마다 git 이 무시하는 파일과 확인하지 못한 것을 보인다 — 지우기를 막지는 않는다. 보인 줄이 있으면 True."""
     shown = False
     for w in plan:
         for l in ignored_lines(Path(w["path"])):
@@ -1282,7 +1282,7 @@ def c_cleanup_check(root, a) -> int:
         print(l)
     ignored = _show_ignored(plan, path)
     if not held:
-        print(("바뀐 파일은 없다. 지우면 git 이 무시하는 파일도 함께 없어진다: %s" if ignored else "깨끗하다 — 지워도 된다: %s") % path)
+        print(("지우기를 막는 것은 찾지 못했다. 위에 적은 것을 보고 지울지 정한다: %s" if ignored else "깨끗하다 — 지워도 된다: %s") % path)
         _note_outer_live_lock(root, path)
     return 1 if held else 0
 

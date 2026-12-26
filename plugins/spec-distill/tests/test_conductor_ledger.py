@@ -1083,6 +1083,18 @@ class Resources(Repo):
         self.assertEqual((rc, ".env" in out, "깨끗하다" in out), (0, True, False), out)
         self.assertIn("--unlock", out)   # 무시된 파일이 있어도 바깥 잠금은 알린다
 
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한 없는 폴더도 읽는다")
+    def test_cleanup_check_does_not_call_a_folder_git_could_not_open_clean(self):
+        self._ignore("*.env")
+        p = self.add_wt("wt-ig4", "feature/ig4")
+        locked = p / "locked"
+        locked.mkdir()
+        (locked / "s.env").write_text("x", encoding="utf-8")
+        self.addCleanup(locked.chmod, 0o755)
+        locked.chmod(0)
+        rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual((rc, "locked/" in out, "깨끗하다" in out), (0, True, False), out)
+
     def test_cleanup_shows_ignored_files_before_removing(self):
         self._ignore("*.env")
         p = self._owned_wt("wt-ig2", "feature/ig2")
