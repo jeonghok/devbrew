@@ -8,7 +8,7 @@
 `degrade_causes` · `verdict_input`), 그리고 호출자만 아는 사유(kill switch ·
 trivia · 합치기 충돌 · 선언 무효 · 스코프 0 · 각도 부재).
 e2e 걷기의 결과는 `--e2e` 로 들어온다. 최종 판정은 숫자를 만든 직후의 펜스가 낸 결과 줄(`qg-verdict-args:`)의 인자로만
-부른다(R24). `--prior` 는 합성기 출력(`$RV/synth.out`)의 판정을 잇는 옛 호출 길이다 — SKILL 은 더 부르지 않는다.
+부른다(R24).
 `--emit-args` 는 판정 대신 차등 축 인자 줄(`qg-verdict-args: --new-failures K …`, `render_args`) 한 줄만 낸다.
 
 `--new-failures` 의 값은 셋 중 하나다 — 모두 쟀으면 `<수>`, 재지 못했거나 가르지 못한 것이 있으면 `<수>-partial`,
@@ -70,7 +70,7 @@ CAUSE_TO_REASON = {
 
 def fail4(msg):
     # `verdict:` 를 쓰지 않는다 — 그것은 성공 출력의 판정 키다. `field verdict
-    # "$text"`(shared/tests/assert.sh:95) 같은 순진한 파서가 이 오류 문장을 넷째
+    # "$text"`(shared/tests/assert.sh) 같은 순진한 파서가 이 오류 문장을 넷째
     # 판정값으로 읽는다. 형제 `diff-test-results.py` 의 `print(f"diff-test-results:
     # {msg}", ...)` 와 같은 모양으로 스크립트 이름을 접두사로 쓴다.
     print(f"verdict.py: {msg}", file=sys.stderr)
@@ -93,7 +93,7 @@ def read_or_none(path):
         # UnicodeDecodeError 는 ValueError 의 하위이지 OSError 가 아니다 — 위 절만
         # 두면 비-UTF-8 입력이 raw traceback + exit 1 로 이 docstring 이 금지한
         # 0/2/4 계약을 그대로 탈출한다. 형제 `diff-test-results.py` 의
-        # `read_text_or_fail4`(75-82행)는 이미 이 절을 갖고 있다(qg iter-7 M2) —
+        # `read_text` 는 이미 이 절을 갖고 있다(qg iter-7 M2) —
         # 여기만 없었던 것이 이번 라운드에서 잡힌 결함이다.
         fail4(f"차등 산출물이 UTF-8 이 아님: {path} ({exc})")
 
@@ -160,36 +160,6 @@ def defect_flag_of(differential_text):
     if len(hits) != 1:
         fail4(f"confirmed_product_defect 줄이 {len(hits)}회 (정확히 1회여야 함)")
     return hits[0] == "true"
-
-
-def prior_of(text):
-    """앞 판정(`verdict:` · `reason:` · `reasons:` 줄)을 (defect 여부, 사유 목록)으로 되읽는다.
-
-    e2e 를 최종 판정에 더할 때 리뷰·차등 축의 입력을 다시 모으지 않고 마지막 iteration 의
-    판정 출력을 그대로 잇는다. 읽은 것이 스스로 모순이면 낙관값으로 채우지 않고 exit 4 다(V8).
-    """
-    verdicts = re.findall(r"^verdict: (\S+)$", text, re.M)
-    if len(verdicts) != 1:
-        fail4(f"앞 판정의 verdict 줄이 {len(verdicts)}회 (정확히 1회여야 함)")
-    value = verdicts[0]
-    if value not in VALUES:
-        fail4(f"앞 판정값 '{value}' 가 어휘 밖이다")
-    lists = re.findall(r"^reasons: \[(.*)\]$", text, re.M)
-    if len(lists) > 1:
-        fail4(f"앞 판정의 reasons 줄이 {len(lists)}회")
-    reasons = [r.strip() for r in lists[0].split(",") if r.strip()] if lists else []
-    for r in reasons:
-        if r not in REASONS:
-            fail4(f"앞 판정의 사유 '{r}' 가 열거 밖이다")
-    heads = re.findall(r"^reason: (\S+)$", text, re.M)
-    if value == "not-certified":
-        if not reasons or heads != [reasons[0]]:
-            fail4("앞 판정이 not-certified 인데 reason 과 reasons 가 맞지 않는다")
-    elif heads:
-        fail4(f"앞 판정이 {value} 인데 reason 줄이 있다")
-    if value == "clean" and reasons:
-        fail4("앞 판정이 clean 인데 사유가 있다")
-    return value == "defect", reasons
 
 
 def decide(*, defect=False, review_blocked=False, angle_absent=False,
@@ -346,30 +316,15 @@ def main():
     ap.add_argument("--optional", type=_count, default=None)
     ap.add_argument("--new-failures", type=_count, default=None)
     ap.add_argument("--sha", default=None)
-    ap.add_argument("--prior", default=None)
     ap.add_argument("--e2e", default=None, choices=E2E_STATES)
     ap.add_argument("--e2e-overridden", action="store_true")
     # 판정 줄 대신 차등 축 인자 줄만 낸다 — `--differential` · `--reason` 만 받는다.
     ap.add_argument("--emit-args", action="store_true")
-    args, rest = ap.parse_known_args()
-    # 판정 줄에서 빠진 두 칸의 인자는 argparse 의 일반 사유로 떨어지지 않고 이름을 짚어 거절한다.
-    for tok in rest:
-        name = tok.split("=", 1)[0]
-        if name == "--excluded":
-            print("verdict.py: --excluded 는 받지 않는다 — 판정 줄에 제외 패치 칸이 없다",
-                  file=sys.stderr)
-            return 2
-        if name == "--iter":
-            print("verdict.py: --iter 는 받지 않는다 — 판정 줄에 반복 번호 칸이 없다",
-                  file=sys.stderr)
-            return 2
-    if rest:
-        ap.error("unrecognized arguments: " + " ".join(rest))
-    if args.emit_args and (args.line or args.prior is not None or args.e2e is not None
-                           or args.e2e_overridden or args.defect or args.review_blocked
-                           or args.angle_absent):
+    args = ap.parse_args()
+    if args.emit_args and (args.line or args.e2e is not None or args.e2e_overridden
+                           or args.defect or args.review_blocked or args.angle_absent):
         print("verdict.py: --emit-args 는 --differential · --reason 만 받는다 "
-              "(--line · --prior · --e2e · --defect · --review-blocked · --angle-absent 와 함께 쓰지 않는다)",
+              "(--line · --e2e · --defect · --review-blocked · --angle-absent 와 함께 쓰지 않는다)",
               file=sys.stderr)
         return 2
     line_vals = (args.blocking, args.optional, args.new_failures, args.sha)
@@ -379,14 +334,6 @@ def main():
         return 2
     if not args.line and any(v is not None for v in line_vals):
         print("verdict.py: 판정 줄 값은 --line 없이는 의미가 없다", file=sys.stderr)
-        return 2
-    # `--prior` 는 마지막 iteration 의 판정 출력을 잇는다 — 리뷰·차등 축 입력이나 그 판정의 결과
-    # (`--defect` · `--reason`)를 함께 주면 같은 축이 두 번 들어간다. 잘못된 호출(2)이다.
-    if args.prior is not None and (args.prior == "" or args.differential is not None
-                                   or args.review_blocked or args.angle_absent
-                                   or args.defect or args.reason):
-        print("verdict.py: --prior 는 빈 문자열을 받지 않고 --differential · --review-blocked · "
-              "--angle-absent · --defect · --reason 과 함께 쓰지 않는다", file=sys.stderr)
         return 2
     if (args.e2e is not None or args.e2e_overridden) and not args.line:
         print("verdict.py: --e2e · --e2e-overridden 는 --line 과 함께 쓴다", file=sys.stderr)
@@ -418,8 +365,6 @@ def main():
         sys.stdout.write(render_args(new_failures=new_failures, defect=defect, reasons=reasons))
         return 0
     defect, extra = args.defect, list(args.reason)
-    if args.prior is not None:
-        defect, extra = prior_of(read_or_none(args.prior))
     if args.e2e is not None:
         defect = defect or args.e2e in E2E_DEFECT
         if args.e2e in E2E_TO_REASON:

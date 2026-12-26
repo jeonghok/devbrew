@@ -2,7 +2,7 @@
 """secret-scan.py — the sole content hard-block for the publish sink of qg (publish-comment.sh).
 
 Targets VALUES, not identifiers (design §7). FAIL CLOSED: any error/unreadable
-→ scan_ok: no. The orchestrator gates on the literal `scan_ok: yes` line, NEVER
+→ scan_ok: no. publish-comment.sh gates on the literal `scan_ok: yes` line, NEVER
 on exit code (a pipe can swallow the code — v2.7.0 fail-open lesson).
 
 The raw payload is scanned first. If that finds nothing, the same rules run over
@@ -34,6 +34,7 @@ Usage: secret-scan.py --payload <file> --corpus <file>
 """
 from __future__ import annotations
 import argparse
+import functools
 import html
 import math
 import re
@@ -101,7 +102,12 @@ KNOWN_RULES = [
     ("credential-url", rf"[a-zA-Z](?=(?P<s>[a-zA-Z0-9+.\-]*))(?P=s)(?:[{MARKS}]+[0-9+.\-][a-zA-Z0-9+.\-]*)*[`{MARKS}]*" + _word("://")
                        + rf"[^\s/:@]*:(?![*_~]*[{MARKS}]+[*_~][*_~{MARKS}]*@)[`{MARKS}]*[^\s/:@`{MARKS}][^\s/:@]*@", 0),
 ]
-KNOWN_PATTERNS = [(name, re.compile(("" if name.startswith("pem") else r"(?a:\b)") + rule, flags))
+# What stands in front of a rule: a word boundary, except for these two. A URL scheme can
+# start at every word of a run like `a.a.a`, and all those starts end at the same place, so
+# only the first one is tried.
+URL_START = r"(?<![a-zA-Z0-9+.\-])(?=(?P<b>[a-zA-Z0-9+.\-]*?(?a:\b)(?=[a-zA-Z])))(?P=b)"
+STARTS = {"pem-private-key": "", "credential-url": URL_START}
+KNOWN_PATTERNS = [(name, re.compile(STARTS.get(name, r"(?a:\b)") + rule, flags))
                   for name, rule, flags in KNOWN_RULES]
 # What a line must hold for the rule to match at all. These two rules can start almost
 # anywhere, so a long line without it is not read from each of its characters.
@@ -233,19 +239,27 @@ def _opaque(tok: str) -> bool:
                 and len(tok) >= MIN_ENTROPY_LEN and shannon(tok) >= ENTROPY_THRESHOLD)
 
 
+@functools.lru_cache(maxsize=None)
+def _joined_in_corpus(pieces: tuple, corpus: str) -> bool:
+    """Whether the first few pieces, joined until they look opaque, are in the corpus.
+    A line of many marks holds the same pieces again and again: each group is tried once."""
+    tok, seen = "", set()
+    for piece in pieces:
+        tok += piece
+        seen.update(piece)
+        if len(seen) >= 2 ** ENTROPY_THRESHOLD and _opaque(tok):     # known keys hit before this
+            return tok in corpus          # nothing longer is in the corpus either
+    return False
+
+
 def _high_entropy_in_corpus(s: str, corpus: str):
     for run in MARKED_TOKEN.findall(s):
         pieces = [p for p in re.split(f"[{MARKS}]+", run) if p]
         if len(set("".join(pieces))) < 2 ** ENTROPY_THRESHOLD:
             continue                          # too few different characters for the threshold
         for i in range(len(pieces)):          # a mark may be inside the value or its edge
-            tok = ""
-            for piece in pieces[i:i + MAX_PIECES]:
-                tok += piece
-                if len(tok) >= MIN_ENTROPY_LEN and _opaque(tok):     # known keys hit before this
-                    if tok in corpus:
-                        return "high-entropy-in-corpus"
-                    break                     # nor is anything longer in the corpus
+            if _joined_in_corpus(tuple(pieces[i:i + MAX_PIECES]), corpus):
+                return "high-entropy-in-corpus"
         tok = "".join(pieces)
         if len(pieces) > MAX_PIECES and _opaque(tok) and tok in corpus:
             return "high-entropy-in-corpus"

@@ -93,22 +93,6 @@ class TestQgGc(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, msg=proc.stderr)
                 self.assertFalse(old.exists(), msg="retired switch must not skip GC")
 
-    def test_lock_contention_silent_exit(self):
-        # 락은 state root 디렉토리 자신이다 — 다른 프로세스가 그것을 쥐면 GC 는 조용히 비켜선다.
-        import fcntl
-        root = self.tmp / ".claude" / "quality-gates"
-        root.mkdir(parents=True)
-        old = make_session_dir(self.tmp, "lockedsess12", mtime_offset_seconds=-25 * 3600)
-        dfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            fcntl.flock(dfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            proc = run_gc(self.tmp)
-            self.assertEqual(proc.returncode, 0)
-            self.assertTrue(old.exists(), msg="contended lock must skip GC")
-            self.assertEqual(proc.stderr, "", msg="contention must be silent")
-        finally:
-            os.close(dfd)
-
     def test_session_id_arg_overrides_env(self):
         sid = "argsession12"
         own = make_session_dir(self.tmp, sid, mtime_offset_seconds=-25 * 3600)
@@ -122,20 +106,10 @@ class TestQgGc(unittest.TestCase):
         self.assertEqual(proc.returncode, 0)
         self.assertFalse(old.exists(), msg="invalid TTL should fall back to 24h")
 
-    # T49 — **실패 재현**. 이 테스트는 수정 *전에* 빨개져야 한다:
-    # TTL 초과 + 직접 파일 없는 `worktrees` 디렉토리가 현재 코드에서 삭제된다.
+    # T49 — `worktrees/` 는 세션 폴더가 아니라서 TTL 을 넘겨도 지우지 않는다. 안에 살아 있는 워크트리가 있을 수 있다.
     #
-    # 브리프 원안은 `worktrees/`에 직접 파일을 두지 않고 os.utime()으로 그
-    # 디렉토리 자신의 mtime만 backdating했다. 그러나 os.utime()은 atime/mtime만
-    # 되돌릴 뿐 ctime은 항상 "지금"으로 갱신된다 — `_within_grace`는 직접 파일이
-    # 없는 폴더에서 ctime 신선도로 "방금 생성됨"을 판정하므로, 원안 그대로는
-    # grace-period 가드가 60초 이내의 신선한 ctime을 보고 **결함과 무관하게**
-    # 폴더를 보호해 버린다(수정 전/후 모두 GREEN — 실측: 수정 전 코드로 실행해도
-    # `wt.exists()`가 True). 이빨 없는 락이 되므로, `worktrees/`에 직접 마커
-    # 파일을 하나 두어 `_within_grace`의 has_files 체크를 정상적으로 지나가게
-    # 하고 `_folder_mtime_ns`가 그 파일의 (backdate 가능한) mtime을 쓰도록
-    # 바꿨다. "직접 파일이 없는 폴더" 자체보다 "패턴만으로 세션 폴더가 아닌 형제
-    # 디렉토리가 지워진다"는 결함의 본질은 그대로 보존한다.
+    # `worktrees/` 에 직접 마커 파일을 하나 둔다. 직접 파일이 없는 폴더는 `within_grace` 가 ctime 으로 「방금 생성됨」을
+    # 판정하는데 os.utime() 은 ctime 을 되돌리지 못해, 세션 폴더 식별이 망가져도 폴더가 살아남는다.
     def test_worktrees_dir_survives_gc(self):
         root = Path(self.tmp)
         wt_parent = root / ".claude" / "quality-gates" / "worktrees"

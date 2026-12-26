@@ -4,7 +4,6 @@
 명령:
   hex                                   소문자 16진수 8자 한 줄
   attach <원본> <사본>                  원본 + 끝 줄 `qg-slot-end: <16 hex>` 을 사본에 쓴다
-  split <리뷰 diff> <사본> -- <경로>... 경로들의 `diff --git` 조각만 원본 차례로 + 끝 줄
   check --response <응답> --slot <사본>...
                                         칸마다 끝 값이 응답에 있으면 `ok`, 아니면 `fail: <사유>`
   check-reviewer --rd <RD> --rv <RV> --reviewer <이름>
@@ -192,10 +191,6 @@ def select_chunks(diff: bytes, paths: list) -> bytes:
     return b"".join(b"".join(c) for p, c in found if p in wanted)
 
 
-def split(diff_path, out, paths: list) -> str:
-    return _write_slot(select_chunks(_read_bytes(diff_path), paths), out)
-
-
 UNREADABLE = "QG_INPUT_UNREADABLE:"
 END_LINE_RE = re.compile(r"qg-slot-end: ([0-9a-f]{16})")
 NO_VALUE = "끝 값 없음"
@@ -344,17 +339,10 @@ def main(argv: list) -> int:
             attach(rest[0], rest[1])
             _say_path(rest[1])
             return EXIT_OK
-        if cmd == "split" and len(rest) >= 4 and rest[2] == "--":
-            split(rest[0], rest[1], rest[3:])
-            _say_path(rest[1])
-            return EXIT_OK
         if cmd == "check":
             return _check_cli(rest)
         if cmd == "check-reviewer":
             return _check_reviewer_cli(rest)
-    except NotInDiff as exc:
-        sys.stderr.write("[qg_nonce] 리뷰 diff 에 없는 경로 — %s\n" % exc.path)
-        return EXIT_IO
     except IoFail as exc:
         sys.stderr.write("[qg_nonce] %s — %s\n" % (exc.reason, exc.path))
         return EXIT_IO

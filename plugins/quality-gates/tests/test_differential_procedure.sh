@@ -41,7 +41,7 @@ case_R24_differential_line_comes_from_the_machine() {
   local d5; d5=$(section "$REF" '## D5 짝짓기')
   assert_contains "$d5" $'echo "diff_rc=$diff_rc"\nif [ "$diff_rc" -eq 0 ] && [ -f "$RD/differential.yaml" ]; then\n  python3 "$QG/scripts/verdict.py" --emit-args --differential "$RD/differential.yaml"\nelse\n  python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis\nfi' \
     "R24: D5 펜스 끝이 그 사본으로 차등 결과 줄을 내고, 사본이 없으면 error-axis 줄을 낸다"
-  assert_contains "$(section "$REF" '## D7 판정 입력')" 'python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis' "R24: D7 이 D5 에 닿지 못한 반복의 차등 결과 줄을 낸다"
+  assert_contains "$(section "$REF" '## D7 판정 입력')" 'python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis' "R24: D7 이 D5 에 닿지 못한 실행의 차등 결과 줄을 낸다"
   assert_eq "$(grep -c '<memo>' "$SKILL")" "0" "R24 · K-3: SKILL 어디에도 메모 경로 자리표시가 없다(합성기도 사본을 읽는다)"
   local s4; s4=$(awk '/^### Step 4 /{f=1} /^### Step 4\.5/{f=0} f' "$SKILL")
   assert_contains "$s4" '| `--differential "$RD/differential.yaml"` |' "Step 4: 합성기의 차등 입력은 세션 폴더 사본이다"
@@ -290,6 +290,8 @@ case_overlap_line_in_result() {
   assert_contains "$out" "new_failures: 0" "overlap_line_in_result: 겹침 기록이 없을 때도 기록 펜스가 돌았다(양성 짝)"
   assert_eq "$(printf '%s\n' "$out" | grep -cF -- '- 겹침:')" "0" "overlap_line_in_result: 겹치지 않았으면 겹침 줄이 없다"
   assert_overlap_unconfirmed "$(run_record "$T/empty" '')" "빈 겹침 기록"
+  assert_overlap_unconfirmed "$(run_record "$T/blank" "$(printf '\nbusy\tx\t2026-11-27 01:02:03')")" "첫 줄이 빈 겹침 기록"
+  assert_overlap_unconfirmed "$(run_record "$T/cut" bus)" "첫 줄이 쓰다 끊긴 겹침 기록"
   mkdir -p "$T/link/.claude/quality-gates/sidrec0001" && ln -s "$T/link/nowhere" "$T/link/.claude/quality-gates/sidrec0001/suite-overlap.txt"
   assert_overlap_unconfirmed "$(run_record "$T/link" -)" "가리키는 곳이 없는 링크인 겹침 기록"
   if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽는다)"

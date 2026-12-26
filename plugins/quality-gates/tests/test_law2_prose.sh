@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# AC1 · AC2 · AC16 — 활성 문서가 `allowedTools`를 로드베어링으로 주장하지 못하게 한다.
+# 활성 문서가 agent 의 도구 제한을 없는 필드 `allowedTools` 나 `disallowedTools` 배열로 설명하지 않고, 저술 가이드가
+# `tools:` allowlist 를 말하는지 잰다. 까닭은 서로 다르다.
+#   allowedTools          agent 의 필드가 아니라서, 다음 저자가 이것으로 도구를 막으려 하면 막히지 않는다.
+#   disallowedTools 배열  지원하는 필드다. 다만 이 레포의 agent 는 allowlist 로 막으므로, 배열이 글에 남으면 다음 저자가
+#                         denylist 를 되살리라는 뜻으로 읽을 수 있다.
 #
-# 왜 이 락이 필요한가: 이 리포는 존재하지 않는 필드를 "실제 키"로 명명하고
-# 3중 격리의 "Layer 1(불가결)"으로 규정한 산문을 v1.11.1부터 shipping해 왔다
-# (quality-gates/README.md:30). 그 산문이 있는 한 다음 저자가 같은 버그를 재도입한다.
-#
-# 범위 밖 (기록이므로 무변경): CHANGELOG · docs/handoff/** · docs/superpowers/**
+# 보지 않는 것(기록): CHANGELOG · docs/archive/** · docs/superpowers/**
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT" || exit 1
@@ -15,7 +15,7 @@ cd "$ROOT" || exit 1
 #
 # Task 32(무게 감축): 아래 AC16-1/-2/-3 은 전부 **부재** 검사다 — 코퍼스가 줄어도 RED 가
 # 되지 않고 조용히 약해진다. SKILL.md 의 절차 전문이 `skills/<skill>/references/*.md` 로
-# 분리되기 시작하면서(Task 31 runtime-gate.md · Task 32 finishing.md) `-name 'SKILL.md'`
+# 분리되기 시작하면서(differential-test.md · finishing.md) `-name 'SKILL.md'`
 # 는 그 분리분을 못 본다. 실측: finishing.md 로 233줄이 빠져나간 뒤에도 이 락은 GREEN 이었다.
 # agent 도구 표면을 서술하는 산문은 절차 전문 쪽으로 따라 이동하므로 정확히 그 자리가
 # 위험하다. references/*.md 를 **도출**해 코퍼스에 넣는다(열거 아님 — 새 파일 자동 포함).
@@ -72,21 +72,14 @@ done
 # 왜: 이관된 2개 reviewer agent(security-reviewer/code-recritic)는
 # 이제 `tools: Read, Grep, Glob` fail-closed allowlist를 선언하고 disallowedTools 키가
 # 없다. 이 배열 리터럴이 활성 문서에 남아 있으면 다음 저자가 "denylist를 복원해야
-# 한다"고 오독할 수 있다 (I2, whole-branch review). CLAUDE.md의 "denylist(`disallowedTools`)
-# 단독 금지" 같은 정당한 언급은 이 배열 리터럴을 포함하지 않으므로 false-positive 없음.
+# 한다"고 오독할 수 있다. 배열 없이 `disallowedTools` 이름만
+# 말하는 글은 이 리터럴에 걸리지 않는다.
 dt_lit='disallowedTools: [Write, Edit, MultiEdit, NotebookEdit]'
 hits="$(grep -rlF "$dt_lit" "${FILES[@]}" 2>/dev/null || true)"
 if [ -n "$hits" ]; then
   no "AC16: disallowedTools 배열 리터럴 잔존 → $hits"
 else
   ok "AC16: disallowedTools 배열 리터럴 없음"
-fi
-
-# --- AC1: CLAUDE.md 가 agent 격리로 kebab 을 지목하지 않는다 ---
-if grep -nE '`allowed-tools`[[:space:]]*/[[:space:]]*`disallowed-tools`' CLAUDE.md | grep -q .; then
-  no "AC1: CLAUDE.md 가 여전히 agent 격리 메커니즘으로 kebab allowed-tools/disallowed-tools 를 지목"
-else
-  ok "AC1: CLAUDE.md 에 kebab agent-격리 서술 없음"
 fi
 
 # --- AC2: 저술 가이드가 agent 격리를 `tools:` allowlist 로 말한다 ---

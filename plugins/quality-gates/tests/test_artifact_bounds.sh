@@ -21,7 +21,11 @@ st() { python3 "$ST" --this "$1" --prev "$2" --changed "$3" | sed -n 's/^stagnan
 # F-F: leading-zero values must be base-10 normalized, not octal/raw passthrough.
 [ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=010 mr)" = "10" ] && ok "leading-zero 010 -> 10 (not octal 8)" || no "010 normalize (F-F)"
 [ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=08 mr)" = "8" ] && ok "leading-zero 08 -> 8 (not invalid-octal error)" || no "08 normalize (F-F)"
-[ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=0 mr)" = "0" ] && ok "0 allowed (floor)" || no "0 floor"
+# 0 이면 비평이 한 라운드도 돌지 않으므로 가장 작은 값 1 로 올린다. 앞자리 0 을 떼면 비는 값(00 · 000)도 같다.
+[ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=0 mr)" = "1" ] && ok "0 -> 1 (floor)" || no "0 must be raised to 1"
+[ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=00 mr)" = "1" ] && ok "00 -> 1 (floor)" || no "00 must be raised to 1"
+[ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=000 mr)" = "1" ] && ok "000 -> 1 (floor)" || no "000 must be raised to 1"
+[ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=1 mr)" = "1" ] && ok "boundary 1 -> 1" || no "boundary 1"
 [ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=abc mr)" = "5" ] && ok "non-integer -> default 5" || no "non-integer default"
 [ "$(DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS=-4 mr)" = "5" ] && ok "negative -> default 5" || no "negative default"
 

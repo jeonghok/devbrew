@@ -27,8 +27,6 @@ Two phases (the same dedup_key/stagnation_key algorithm lives once here):
       is `adversarial`, and the extra last key `adversarial_slot` is
       `끝 값 없음` | `읽지 못함` | `응답 없음` (empty or missing response — a dead
       adversary; `ok` when the check passes; absent without --slot).
-
-Schema: see plan Global Constraints "데이터 계약".
 """
 import argparse
 import hashlib

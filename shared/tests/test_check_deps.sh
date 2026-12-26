@@ -34,7 +34,7 @@ done
 expected_names() {
   case "$1" in
     spec-distill)  echo "python python-hook PyYAML git gh superpowers quality-gates herdr-core herdr-app" ;;
-    quality-gates) echo "python python-hook git gh pr-review-toolkit herdr-core" ;;
+    quality-gates) echo "python python-hook git gh pr-review-toolkit herdr-core codex curl pgrep/ps 브라우저 MCP" ;;
   esac
 }
 for p in $PLUGINS; do

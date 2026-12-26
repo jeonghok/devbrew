@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# Task 9 (S3e) — adversarial `new_findings:` promotion into synthesize_findings.py
-# output. Persona-independent: feeds fixture YAML straight into the synthesizer,
-# never reads agents/adversarial.md. If a run of this file could be made green
-# by editing the persona prose alone, the read-side wiring could rot unnoticed
-# (see task-9 brief). This file must not `grep`/`cat`/`Read` any *.md persona.
+# 재비판자(code-recritic)가 `added:` 로 낸 지적이 synthesize_findings.py 의 결과에 승격되는지, 같은 자리의 기존
+# 지적과 합쳐져 사라지지 않는지, 낸 곳이 섞이지 않는지, 형식이 깨진 항목이 세어져 보이고 다른 지적까지 없애지 않는지 잰다.
+# 픽스처를 재비판 경로나 `--findings` 로 합성기에 바로 먹인다. agent 정의(*.md)는 읽지 않는다 — 읽으면 그 글만
+# 고쳐도 통과해 합성기의 고장을 놓친다.
 set -u
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 SCRIPT="plugins/quality-gates/scripts/synthesize_findings.py"
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
-. "$SCRIPT_DIR/lib/recritic_fixture.sh"
+PLUGIN_ROOT="$PWD/plugins/quality-gates"
+. shared/tests/assert.sh
+. "$PLUGIN_ROOT/tests/lib/recritic_fixture.sh"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/empty"
@@ -78,7 +77,7 @@ fi
 # ── Case 5/6: dedup 좌표 충돌 봉쇄 (Task 13 — codex block #1 재현 후 추가) ──
 # 승격 이전에는 (file,line,severity) 충돌이 언제나 "두 리뷰어가 같은 것을 봤다"였고
 # 병합이 옳았다. 승격이 생기면서 충돌이 "같은 줄의 *다른* 결함"일 수 있게 됐다.
-# 병합되면 (a) 발견 하나가 조용히 사라지고 (b) 살아남은 행의 Source에 adversarial이
+# 병합되면 (a) 발견 하나가 조용히 사라지고 (b) 살아남은 행의 Source에 code-recritic이
 # 붙어 하지 않은 주장을 보증한 것처럼 렌더된다 — 소실보다 허위 귀속이 더 나쁘다.
 
 mkdir -p "$tmp/collide"
@@ -250,17 +249,6 @@ else
   echo "$out10b" | sed 's/^/      /'
 fi
 
-# 10c — R-AD: 대상 소멸. `new_findings: 5`(스칼라)는 옛 --adversarial 문서를
-# 직접 읽던 시절의 모양이다. 재비판 경로에서는 `synthesize_findings.to_adjudication_doc`
-# 가 `added` 가 list 가 아니면 그 자리에서 판정자 사망(`_dead`)으로 돌려버려 이
-# doc 이 옛 모양 그대로 CLI 로 다시 나타날 수 없다 — 그러나 그 방어 «자체»는
-# 재비판 경로에서 여전히 도달 가능하다(옛 malformed 값이 아니라 진짜 재비판자
-# 응답의 `added: 5` 로). 그 살아 있는 방어를 재는 CLI 락은
-# test_synthesize_recritic.sh::case_malformed_top_level_container_kills_adjudicator_not_the_run 다.
-# `extract_new_findings` 의 비-list 방어 자체(그 함수 호출부만)는 추가로
-# test_synthesize_findings_adjudication.py::
-# TestMalformedContainerAtDocLevel.test_new_findings_scalar_is_not_a_crash 가 잰다.
-
 # 10d — severity가 비-스칼라여도 죽지 않는다(`_norm_sev`의 멤버십 검사가 unhashable).
 cat > "$tmp/findings_listsev.yaml" <<'Y'
 findings:
@@ -345,15 +333,6 @@ else
   no "12 — 비-해시가능 file이 리뷰 전체를 죽이지 않고 두 발견 모두 살아남는다 (rc=$rc12)"
 fi
 
-# --- 13 — R-AD: 대상 소멸. `new_findings:` 가 매핑(`first:`·`second:`)인 옛
-# --adversarial 문서 모양이다. 재비판 경로는 `added` 가 매핑이면 판정자 사망으로
-# 돌려버려 이 doc 이 옛 모양 그대로 CLI 로 다시 나타날 수 없다 — 그 살아 있는
-# 방어를 재는 CLI 락은
-# test_synthesize_recritic.sh::case_malformed_top_level_container_kills_adjudicator_not_the_run
-# (mapping_added 갈래). 후속 단위 테스트(그 함수 호출부만):
-# test_synthesize_findings_adjudication.py::
-# TestMalformedContainerAtDocLevel.test_new_findings_mapping_is_counted_dropped
-
 # --- 14 — 스칼라 `findings:`가 글자 단위로 순회되지 않는다 (라운드 3) ---
 # load_yaml이 `_as_list` 초크포인트를 우회해서, 문자열 하나가 문자당 드롭 1건으로
 # 보고됐다(39건). 주장 하나는 1건이다.
@@ -365,11 +344,4 @@ else
   no "14 — 스칼라 findings는 1건 소실로 집계된다(글자 수 아님)"
 fi
 
-# --- 15 — R-AD: 대상 소멸. `verdicts:` 가 매핑인 옛 --adversarial 문서 모양이다.
-# 재비판 경로는 `verdicts` 가 매핑이면 판정자 사망으로 돌려버려 이 doc 이 옛 모양
-# 그대로 CLI 로 다시 나타날 수 없다 — 그 살아 있는 방어를 재는 CLI 락은
-# test_synthesize_recritic.sh::case_malformed_top_level_container_kills_adjudicator_not_the_run
-# (mapping_verdicts 갈래). 후속 단위 테스트(그 함수 호출부만):
-# test_synthesize_findings_adjudication.py::
-# TestMalformedContainerAtDocLevel.test_verdicts_mapping_is_counted_dropped
 finish

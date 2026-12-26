@@ -74,8 +74,8 @@ for f in differential.yaml differential-not-counted.md verdict.out intent.md top
   [ -e "$RDIR/$f" ] && no "(b) $f 가 남았다" || ok "(b) $f 가 없다"
 done
 
-# (b2) 앞 실행의 리뷰 diff 파일(review-i<N>.*, Step 1c)도 지운다 — 앞 실행이 더 많은 iteration 을
-#      돌았으면 이번 실행이 쓰지 않는 번호의 파일이 남아 이번 것처럼 읽힌다. 같은 폴더의
+# (b2) 앞 실행의 리뷰 diff 파일(review-i<N>.*, Step 1c)도 지운다 — 남으면 이번 실행의 것처럼
+#      읽힌다. 지금 실행은 1번만 쓰지만, 번호가 다른 파일도 지우는지 review-i3.diff 로 함께 잰다. 같은 폴더의
 #      다른 파일(e2e-app.pgid)은 남긴다 — 지우는 범위가 review-i 이름으로 한정된다.
 seed_prev 0
 for f in review-i1.names review-i1.full.diff review-i1.diff review-i1.doc-paths review-i1.self-state review-i3.diff e2e-app.pgid; do echo old > "$RDIR/$f"; done

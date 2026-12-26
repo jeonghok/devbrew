@@ -4,13 +4,16 @@
 #
 # Subcommands:
 #   detect                -> key: value 4줄 (topic_key · status · reason · base_ref) — 현재 브랜치의 토픽 키
-#   resolve <topic-key>   -> key: value 요약 11줄
-#   commits <topic-key>   -> T 의 커밋 SHA (topo-order), 한 줄에 하나
+#   resolve <topic-key> [--seal <commit>]
+#                         -> key: value 요약 11줄. `--seal` 은 워킹트리를 봉인한 커밋이다 — 끝점 후보에 넣는다
+#   commits <topic-key> [--seal <commit>]
+#                         -> T 의 커밋 SHA (topo-order), 한 줄에 하나. 봉인 커밋은 넣지 않는다
 #
 # **사실만 낸다 — 판정하지 않는다.** `resolve-baseline.sh` 와 같은 계약이다:
 # 고정 키 집합 · 없는 값은 `-`. `resolve` 는 정상 경로에서 언제나 exit 0(판정은 `status:`
 # 값으로 낸다) — `commits` 는 다르다, status != ok 이면 fail-closed 로 exit 3 이다(emit() 첫머리).
-# `not-certified` 같은 판정 어휘는 이 층에 없다 — 소비자(PR4)가 `status:` 를 판정으로 옮긴다.
+# `not-certified` 같은 판정 어휘는 이 층에 없다 — `topic-head.sh` 를 거쳐
+# `scope_tuple.py` 가 `status:` 를 판정 사유로 옮긴다.
 #
 #   status: ok                  선언 경로로 진행
 #   status: no-declaration      선언 0 · 또는 선언이 전부 base_ref 에 있다 — 기존 세 모드로 fallback (판정 아님)
@@ -36,7 +39,7 @@ case "$SUB" in
     [ $# -eq 1 ] || die "usage: resolve-topic.sh detect" ;;
   resolve|commits)
     [ -n "$TOPIC" ] || die "empty topic key" ;;
-  *) die "usage: resolve-topic.sh {detect | resolve <topic-key> | commits <topic-key>}" ;;
+  *) die "usage: resolve-topic.sh {detect | resolve <topic-key> [--seal <commit>] | commits <topic-key> [--seal <commit>]}" ;;
 esac
 
 SEAL=""
@@ -118,7 +121,7 @@ C=$(git log --all --grep="^Spec: ${esc}\$" --format='%H' 2>/dev/null)
 DECLARED=$(printf '%s\n' "$C" | grep -c . )
 [ "$DECLARED" -gt 0 ] || { DECLARED=0; IN_BASE=0; emit no-declaration "no commit carries this topic key"; }
 
-# ── C_live = 아직 base_ref 에 안 든 선언 커밋 (§6.2.2 · 재결정 P23 2026-09-27) ──
+# ── C_live = 아직 base_ref 에 안 든 선언 커밋 (§6.2.2 · 2026-09-27 재결정) ──
 # base_ref 에 이미 든 선언은 판정 대상이 아니라 기준선이다(AC4). 그것을 구성원 근거로
 # 쓰면 그 뒤 base 에서 딴 모든 브랜치가 구성원이 된다. 그 수는 in_base 로 공시한다.
 # 조상 검사가 실패(rc 128)하면 «살아 있음» 쪽으로 센다 — 구성원을 넓히는 방향이다.
@@ -175,7 +178,7 @@ for ref in $(git for-each-ref --sort=refname --format='%(refname:short)' refs/he
 done
 
 # ── 고아 — C_live 원소가 1단계의 어느 ref 에도 없다 (§6.2.2 3단계) ──────────────
-# 머지된 구성원(옛 2단계)은 없다 — base 에 든 선언은 기준선이다(재결정 P23 2026-09-27).
+# 머지된 구성원(옛 2단계)은 없다 — base 에 든 선언은 기준선이다(2026-09-27 재결정).
 ORPHANS=""
 for c in $C_LIVE; do
   in_bt=no
@@ -196,7 +199,7 @@ BRANCHES=$(printf '%s\n' $BR_NAMES | sort -u | paste -sd, -)
 # ── 봉인이 토픽 위에 있는가 (D1 disclosure) ─────────────────────────────────
 # 봉인은 끝점이지만(§6.2.4) `B_t` 의 원소가 아니다 — 그 부모가 `B_t` 어느 구성원에도
 # 안 담기면 봉인은 토픽 밖 브랜치에서 갈라진 것이다. 이것은 판정을 막지 않는다
-# (`status:` 는 여전히 `ok`) — 드러낼 뿐이다. PR4 가 이 disclosure 로 무엇을 할지 정한다.
+# (`status:` 는 여전히 `ok`) — 드러낼 뿐이다. `scope_tuple.py` 가 이 값을 `scope:` 블록에 싣는다.
 if [ -n "$SEAL" ]; then
   SEAL_PARENT=$(git rev-parse "$SEAL^1" 2>/dev/null)
   SEAL_ON_TOPIC=no
@@ -209,7 +212,7 @@ fi
 
 # ── 경계 = fork 들의 merge-base (§6.2.3 · AC5) ─────────────────────────────
 # 구성원은 전부 base_ref 의 조상이 아닌 살아 있는 ref 다 — fork(b) = merge-base(base_ref, b).
-# 머지된 구성원의 fork 보정은 없다(재결정 P23 2026-09-27 — 옛 분기점이 경계가 되면 그 뒤
+# 머지된 구성원의 fork 보정은 없다(2026-09-27 재결정 — 옛 분기점이 경계가 되면 그 뒤
 # base 이력이 리뷰 대상에 흡수된다).
 FORKS=""
 for tip in $BR_TIPS; do

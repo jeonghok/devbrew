@@ -369,12 +369,11 @@ echo "$out" | grep -q "degraded: true" && echo "$out" | grep -q "converged: fals
   && ok "non-mapping new_findings ELEMENT degrades (fail-closed)" || no "scalar new_findings element must degrade ($out)"
 
 note "── 처분 회계 (T1-B)"
-# kept finding 은 리터럴 dedup_key 를 빼서 :151 의 setdefault 가 내용(category+target_anchor+
-# summary)에서 해시를 만들게 한다. :234(new_findings)는 echo 된 dedup_key 를 신뢰하지 않고
+# kept finding 은 리터럴 dedup_key 를 빼서 `phase_synth` 의 setdefault 가 내용(category+target_anchor+
+# summary)에서 해시를 만들게 한다. `phase_synth` 는 new_findings 가 echo 한 dedup_key 를 신뢰하지 않고
 # 항상 그 셋을 재계산하므로, 아래 new_findings 항목이 같은 target_anchor/summary(카테고리
-# 없음도 동일)를 가져야 «내용으로» 충돌해 실제 absorbed 흡수가 일어난다 — 수정 라운드 1
-# (판정 ①): 리터럴 dedup_key 로 맞추려던 원래 fixture 는 :234 의 방어적 재계산과 만나
-# 절대 충돌하지 않았다.
+# 없음도 동일)를 가져야 «내용으로» 충돌해 실제 absorbed 흡수가 일어난다 — 리터럴 dedup_key 로는
+# 맞출 수 없다.
 AKEY="$(python3 -c "import hashlib
 def n(s):return ' '.join(str(s).strip().lower().split())
 raw=''+chr(0)+n('#a')+chr(0)+n('kept');print(hashlib.sha1(raw.encode()).hexdigest()[:12])")"
@@ -401,16 +400,13 @@ assert_grep "$OUT" 'absorbed: *[1-9]'  "kept_keys 중복 흡수가 세어진다"
 assert_grep "$OUT" 'sources_failed: *[1-9]' "입력 실패가 원장에 실린다"
 
 note "── 처분 회계 (T1-C, key 단계)"
-# R3 (adjudication-topology Task 15c) — 위 T1-B 는 `--phase synth` 의 원장(YAML
-# stdout, disposition_report())만 값으로 잰다. `main()` 의 `key` 분기(:306-322)가
-# `disposition_lines()` 로 stderr 에 내는 처분 세 줄(**처분:**/**배관 손실:**/풀이줄)은
-# 이 파일 어디서도 검사되지 않았다 — 두 렌더 분기 중 한쪽만 잠겨 있던 Critical
-# (synth 의 :625 clean 분기)과 같은 부류, `key`/`synth` 축으로 다른 자리다.
+# 위 T1-B 는 `--phase synth` 의 원장(YAML stdout, disposition_report())만 값으로 잰다. 여기서는 `main()` 의
+# `key` 분기가 `disposition_lines()` 로 stderr 에 내는 처분 세 줄(**처분:**/**배관 손실:**/풀이줄)을 잰다.
 # 실패 소스(findings 문서 아님 — codex_failed 뿐인 dict) 하나 + 파손 항목
-# (findings 리스트 안의 non-dict 스칼라) 하나를 넣어 :113 의 hold("항목 파손: …")
-# 와 :107 의 source_failed 를 함께 태운다. key 단계엔 "판정자 부재" hold 가
+# (findings 리스트 안의 non-dict 스칼라) 하나를 넣어 `phase_key` 의 hold("항목 파손: …")
+# 와 source_failed 를 함께 태운다. key 단계엔 "판정자 부재" hold 가
 # 원리적으로 없으므로(그 축은 synth 의 verdict 적용 몫) 미판정은 항상 0 —
-# 이것도 값으로 못박아, 두 렌더 분기가 서로 다른 신뢰 축을 잰다는 것을 드러낸다.
+# 이것도 값으로 못박아, 두 단계가 서로 다른 신뢰 축을 잰다는 것을 드러낸다.
 cat > "$tmp/keybad_source.yaml" <<'YAML'
 codex_failed: true
 YAML
@@ -433,7 +429,7 @@ assert_grep "$KEY_ERR" '↳ 억제=규칙이 자른 것' \
 
 # 수정 라운드 1 (m1) — 위 KEY_ERR 는 (실행 차단: 예) 방향만 잠근다. `report["degraded"]`
 # 를 무조건 True 로 뒤집는 변이(M7)는 그 자리만으로는 안 잡힌다 — 참값도 True 라
-# 우연히 통과한다. clean 입력(critic.yaml+codex.yaml, 위 :40-49 — source_failed
+# 우연히 통과한다. clean 입력(위에서 만든 critic.yaml+codex.yaml — source_failed
 # 도 malformed 항목도 없다)으로 (실행 차단: 아니오) 방향도 같은 자리에서 잠근다.
 KEY_CLEAN="$(PYTHONDONTWRITEBYTECODE=1 python3 "$S" --phase key \
         --findings "$tmp/critic.yaml" --findings "$tmp/codex.yaml" \
@@ -445,8 +441,8 @@ assert_grep "$KEY_CLEAN" '\*\*배관 손실:\*\*.*\(실행 차단: 아니오\)' 
 
 # 최종 fix wave (m2) — 위 KEY_ERR 는 hold(항목 파손 1건)를 함께 가져서 `L.blocks()`
 # 도 참이다 — key 단계 셋째 인자를 `report["degraded"]` 대신 `L.blocks()` 로 바꾸는
-# 오답이 그 자리만으로는 안 잡힌다. codex_failed 문서(keybad_source.yaml, 위 :383-385
-# 재사용) 하나 + 정상 critic 문서(critic.yaml, 위 :40-43 재사용) — 항목 파손 없이
+# 오답이 그 자리만으로는 안 잡힌다. 위에서 만든 codex_failed 문서(keybad_source.yaml)
+# 하나 + 정상 critic 문서(critic.yaml) — 항목 파손 없이
 # source_failed 만 1건(전부 secondary) 세워 `L.blocks()`(False, primary 아님)와
 # `report["degraded"]`(True, sources_failed 존재) 를 갈라낸다.
 KEY_SEC="$(PYTHONDONTWRITEBYTECODE=1 python3 "$S" --phase key \

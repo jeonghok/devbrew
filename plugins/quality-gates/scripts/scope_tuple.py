@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """스코프 튜플 — `topic-head.sh` 산출물을 판정 꼬리의 `scope:` 블록으로 (설계 §6.2.6).
 
 `clean` 은 이 튜플에 대한 clean 이다 — 본 커밋 · 끝점 · 경계 · 합친 트리가 판정과 한
@@ -114,15 +113,3 @@ def render(d):
     for c in d["commit"]:
         out.append(f"  commit: {c}")
     return "\n".join(out) + "\n"
-
-
-def main():
-    if len(sys.argv) != 2 or not sys.argv[1]:
-        print("scope_tuple.py: usage: scope_tuple.py <스코프 파일>", file=sys.stderr)
-        return 2
-    sys.stdout.write(render(parse(read_or_fail4(sys.argv[1]))))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

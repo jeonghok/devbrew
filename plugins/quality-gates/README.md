@@ -1,123 +1,84 @@
 # Quality Gates 플러그인
 
-바뀐 코드를 내보내기 전에 확인한다. `/quality-gates:quality-pipeline` 한 번이 diff 를 여러 독립 각도에서 리뷰하고, 동작이 바뀐 테스트를 기준선과 지금 트리 양쪽에서 돌려, 판정 하나(`clean` · `defect` · `not-certified (<사유>)`)를 낸다. 원하면 판정 전에 사람이 승인한 명령으로 앱을 띄워 직접 걸어 본다(e2e 걷기). 브랜치에 열린 PR 이 있으면 판정 뒤 변경 설명과 판정 줄을 코멘트 하나로 단다(`DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1` 로 끈다).
+바뀐 코드를 내보내기 전에 확인한다. `/quality-gates:quality-pipeline` 한 번이 diff 를 여러 독립 각도에서 리뷰하고, 변경에 영향받는 테스트를 기준선과 지금 트리 양쪽에서 돌려, 판정 하나(`clean` · `defect` · `not-certified (<사유>)`)를 낸다. 원하면 판정 전에 사람이 승인한 명령으로 앱을 띄워 직접 걸어 본다(e2e 걷기). 브랜치에 열린 PR 이 있으면 판정 뒤 변경 설명과 판정 줄을 코멘트 하나로 단다(`DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1` 로 끈다).
 
 ## Principles Instantiated
 
-이 플러그인은 다음 devbrew 법칙·원칙을 인스턴스화합니다:
+이 플러그인이 지키는 규칙과, 그 규칙을 지키는 스크립트 · agent · 테스트다. `shared/` 는 레포 맨 위의 폴더이고, 나머지 경로는 이 플러그인 폴더 기준이다.
 
-- **Law 3 (Compounding) — 처분 회계(adjudication `Ledger`)** (v7.1.0) — 리뷰 findings 가 버려지는 자리가 `shared/adjudication/adjudication.py` 의 처분(`accept`/`reject`/`hold`/`absorbed`/`coerced`/`source_failed`/`uncountable`/`suppressed`)을 부르고, 그 배선을 `tools/adjudication/` 의 판정기와 `shared/tests/test_adjudication_{wiring,consumed}.sh` 가 강제한다. 소비자는 `synthesize_findings.py`·`synthesize_artifact_findings.py`. **범위**: 강제되는 것은 `.py` 소비자와 `Ledger` import 가 있는 자리이고, `consumer=orchestrator`/`human` 인 dispatch 자리는 `disclosure=` 리터럴 실재까지만 검사된다(CLAUDE.md 축 C 한계).
-- **Law 2 (입력 오염 차단) — `input_slots`** (v7.1.0) — 이 플러그인의 agent 넷(`security-reviewer`·`code-recritic`·`artifact-critic`·`artifact-adversarial`)이 frontmatter 에 받는 입력의 `tag`/`var`/`kind` 를 선언하고, 금지 종류(`prior_verdict`·`score`·`orchestrator_framing`)는 C6 인용과 함께 면제 등재를 요구한다. 집행은 `shared/tests/test_agent_input_slots.sh`. 앞 리뷰어의 판정이 다음 리뷰어의 전제가 되는 것이 Law 2 가 도구로 못 막는 구멍이다.
-- **Law 2 (Writer ≠ Reviewer)** — 순수 read-only reviewer agent(`security-reviewer`/`code-recritic`)가 `tools: Read, Grep, Glob` fail-closed allowlist 선언 (frontmatter scoping으로 물리적 격리 — write/exec/delegation 도구는 목록에 없어 물리적으로 부재; 이름 기반 denylist는 시간에 대해 fail-open이라 대체됨). qg 자체 agent 는 모두 쓰기 권한이 없다. 외부 추가 리뷰어(`pr-review-toolkit` 등)는 쓰기 가능할 수 있으나 advisory 이다. qg 는 코드를 고치지 않는다. 테스트는 오케스트레이터가 자기가 만든 트리에서 직접 돌린다.
-- **Law 3 (Compounding)** — 기본 substrate 는 reviewer-persona 편집이다 — 그 버그를 더 잘 잡는 자리가 락 · 스크립트 · skill 이면 그것을 고친다.
-- **P12 anti-corollary (former AP5, trivia ceremony) 회피** — 한 문장으로 설명되는 diff(typo · rename · 주석만 · 포매팅 — 파일 수와 무관)를 오케스트레이터가 판단해 trivia 로 닫는다(판정 `not-certified (trivia)`). 토픽 · 범위면 그 전체 diff 로 판단하고, 선언이 깨졌으면(`declaration-invalid`) trivia escape 를 쓰지 않는다.
-- **P22 anti-corollary (former AP9, over-dispatching / subagent spray) 회피** — 파이프라인은 fan-out consent 게이트를 fire하지 않고(documented-not-implemented였음), 리뷰어 상한 없이 실행마다 규모를 두 번 알려(dispatch 전 시작 줄: 계획한 수와 더한 수 · 모두 돌아온 뒤 끝 줄: 다시 부른 수와 실패) subagent spray를 드러낸다.
-- **P18 — 루프 상한은 남기고 넘는 길은 사용자 승인 하나(문서 비평 라운드)** — 코드 파이프라인(`/quality-gates:quality-pipeline`)은 한 번 보고 끝나는 흐름이라 되풀이도 상한도 없다. 상한이 있는 루프는 문서 비평(`/quality-gates:artifact-critique`)뿐이고, 상한 라운드에서 사용자가 라운드를 하나씩 더 연다.
-- **P5 (Filesystem as Memory) + P14 (State Survives Compaction)** — `.claude/quality-gates/<session-id>/` 하위 per-session markdown state (따로 무시되지 않는다 — 「파이프라인 state」 절; `/quality-gates:quality-pipeline` 시작마다 자기 폴더를 다시 만들고 TTL sweep 으로 폴더 GC).
-- **P8 determinism-economy (harness lightness — trust the model)** (v2.5.0) — 암묵 session scope로 파이프라인이 돌 때 그 사실을 사용자에게 밝히는 **scope 투명성**. 버려진 결정론적 under-coverage 경고를 결정론 가드가 아니라 *모델 행동*으로 대체(git 비교·차단 없음). 자연어 scope 의도는 별도 parser 없이 모델이 branch scope로 해석 — `/quality-gates:quality-pipeline branch`는 결정론적 escape hatch로 유지. devbrew P8 determinism-economy refinement("Zero hooks" 일반화) instantiation.
-- **P8 determinism-economy — self-honest verdict floor** (v2.6.0; routing 제거·단순화 v2.7.0) — 파이프라인이 *검토받았다고 믿는 scope*와 *resolve한 scope*가 발산할 때(빈 세션 → resolved scope 0 → "clean"의 false-clean)를 봉쇄. read-only `scripts/check-review-scope.sh`가 `changes_exist`를 결정론으로 emit하고, SKILL이 실행마다 1회 호출·캐시해 **정직-verdict floor**(load-bearing, kill 불가)가 `resolved scope 0 AND changes_exist == yes`이면 판정이 `not-certified (scope-empty)` 가 된다. **무엇을 리뷰할지(routing)는 모델이 소유** — v2.7.0에서 v2.6.0의 redirect 게이트·`$effective_diff_scope` 배선·redirect kill switch를 제거하고 `/quality-gates:quality-pipeline branch` escape hatch + honesty norm 한 줄로 대체(dogfood 5버그가 전부 routing 재구성에서 나왔고 floor의 load-bearing 입력 `changes_exist`는 틀린 적 없음). 결정론은 무결성 floor 한 점에만; routing/자연어는 모델 신뢰. session 기본값·`/quality-gates:quality-pipeline branch` 자체의 스코프 **선택**(routing)은 무변경이지만, 이 floor 가 보는 것과 **별개로** ② 차등 테스트가 상시 도는 v9.0.0 이후는 차등 테스트가 고르는 test unit 이 0개인 실행도 `expected-empty` → `not-certified (scope-empty)` 다(관측 없음은 음성 결과가 아니다 — §6.4.3 P23 재결정, 2026-09-26) — **진짜 무변경(genuine no-op)과 docs/config-only 변경을 포함한다.** regression: `tests/test_check_review_scope.sh`, `tests/test_qg_false_clean_floor.sh`.
-- **P21 (Secret이 prompt context에 들어가지 않음)** — 결정 도구는 결정과 포인터만 묻고 secret 값은 받지 않는다(SKILL Rules R4). regression test: `tests/test_no_secret_prompts.py`.
-- **P2 (Categorical signal, no numeric scoring)** (v1.9.0; 13.0.0 에서 차등 귀속으로) — 차등 테스트는 unit 마다 범주 여덟(`STILL_GREEN` · `NEW_REGRESSION` · `PRE_EXISTING` · `FIXED` · `NEW_TEST_GREEN` · `NEW_TEST_RED` · `SILENT_DROP` · `BASELINE_UNRUNNABLE`) 중 하나만 낸다(`scripts/diff-test-results.py`). 점수 · 확신도 · 비율은 없다. 범주별 개수는 허용. devbrew P2 "수치 스코어링 ban" instantiation.
-- **Law 2 (codex 격리)** — 코드 리뷰와 문서 비평의 codex(`scripts/codex_review.py`)는 버릴 복사본과 전용 임시 폴더에만 쓸 수 있는 OS-level 샌드박스 + 별도 프로세스 · 모델 패밀리로 격리한다(「codex 리뷰」 절). agent 파일이 아니라 스크립트라 frontmatter 가 없다(`tests/test_worktree.sh` 가 agent 파일이 없는지 본다).
-- **Law 2 (Writer ≠ Reviewer, frontmatter scoping)** (v1.13.0) — `security-reviewer` agent가 `tools: Read, Grep, Glob` fail-closed allowlist 선언. 보안 각도 구성원이다. 디스패치는 `quality-pipeline` SKILL의 보안 각도 지점에 있다.
-- **Law 3 (Compounding — drift 재발 차단, v1.12.0)** — `tests/test_agent_frontmatter_keys.sh` (AC15): repo-wide deny-list bash test — C1 종류 (kebab-case 잘못된 키) frontmatter drift를 자동 차단. "리뷰를 탈출한 버그 → reviewer persona 편집 + compounding linter 신설" Law 3 instantiation.
-- **Law 1 — Clarity Before Code (좌표 계약 측면)**: pipeline 의 단일 좌표 `project_dir` 가 SKILL preflight 에서 frozen 되어 모든 subagent 에 명시적으로 propagate(codex 는 리뷰하는 커밋을 담은 자기 복사본에서 본다). cwd 재계산은 frontmatter Forbidden + grep-anchored drift guard 로 mechanically 차단. (v1.14.0)
-- **Law 3 (Compounding) — worktree path 컨벤션** (v1.15.0) — 플러그인이 스스로 만드는 일회용 worktree 는 작업 트리 꼭대기의 `.claude/worktrees/` 에 플러그인이 드러나는 이름(`qg-base-<sid 8자>`)으로 만든다 — CLAUDE.md 상태 글머리 ②.
-- **Law 1 (Clarity Before Code) — single-turn dispatch contract** (v1.32.0) — pipeline progression이 `quality-pipeline` SKILL의 단일 assistant turn 내 serial dispatch로 일원화. cross-turn state machine (transition compute helpers, no-signal counter, 시간 기반 guard) 전부 삭제 — 진행 결정은 SKILL의 명시적 boundary + AskUserQuestion으로만 발생. 로컬 결과(`result.md`)가 세션 폴더 마커 · GC mtime anchor 이고, setup 은 그 frontmatter(session_id · started_at)와 제목만 쓴다.
-- **P22 generalization (consent gate → progression gate):** AskUserQuestion
-  is reused as a **progression primitive** at the two decision points that
-  remain (the lowered-findings gate and the e2e questions). It does NOT gate
-  subagent fan-out — that consent gate was never implemented; fan-out is
-  disclosed by the two lines per run, start line before dispatch and end line after; there is no reviewer cap — no new principle ID needed.
-- **C66 (Linked Artifact Flow) — 의도 출처** (v2.1.0; v10 에서 D13 사슬로; 14.1.0 에서 설계문서 여럿) — `scripts/discover-spec.sh` 가 의도 출처를 정한다: 범위 안 커밋의 `Spec:` 트레일러가 가리키는 설계문서 전부, 없으면 브랜치 커밋 메시지 + 열린 PR 본문. 그 내용이 모든 리뷰어 dispatch 에 같은 기준 블록(`references/review-criteria.md`)과 함께 가고, codex 에게는 첫 글에 그 파일의 경로로 간다. 파일 mtime 은 읽지 않는다.
-- **P21 (Untrusted input — diff is data, not instructions)** (v2.8.0) — 파이프라인의 두 diff-reading reviewer(`security-reviewer`/재비판 `code-recritic`)가 attacker-influenced `filtered_diff`(및 finding 텍스트)를 데이터로만 다루고 그 안의 prompt-injection·안전성 주장을 verdict 근거로 삼지 않도록 명시. 더해 언어/프레임워크 FP precedent 5건을 기능별 단일 배치(DRY)로 흡수 — suppress-at-source 3(security-reviewer anti-flag) + reject-at-verify 2(재비판 코드 프로필 관문 C, PR4a 부터 `references/recritic-code-profile.md`가 싣는다). 섹션-스코프 grep 회귀 락(`test_security_reviewer_persona.sh` · `test_code_recritic_frontmatter.sh`)으로 persona 약화 검출. 신규 P# 0, 결정론 가드 0 (Anthropic *"Using LLMs to Secure Source Code"* 평가 Tier-1; design-lightness).
-- **P21 (출력값 유출 차단 · kill switch 는 가장 안쪽 sink 에서) — 게시 sink** (v10 ③) — `scripts/publish-comment.sh` 하나가 게시의 통제를 모두 쥔다: kill switch(`DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1`) → gh 존재 · origin(`scripts/gh-repo.sh`) → 인증 → 열린 PR → corpus(변경 파일 내용 + 커밋 메시지) 위의 `secret-scan.py`(첫 줄 리터럴 `scan_ok: yes` 로만 통과 · degraded corpus 는 fail-closed) → 이미지·HTML 태그 차단(`![` · `<img` · `<image` · `<picture` · `<source` · `<svg` · `<video` · `<audio` — 렌더링이 본문 속 URL 을 클릭 없이 불러 값이 밖으로 새는 길이라 `scan-failed`) → 65,536자 상한 → 이미 단 댓글 확인(같은 본문이면 `skipped: already-posted`) → `gh pr comment --body-file`. 마지막 줄은 `posted: <url>` · `skipped: <사유>` · `failed: gh-unavailable`(gh 없음) · `failed: gh-unauthenticated`(gh 미로그인) · `failed: no-origin`(origin 없음 · 못 읽음 · gh 가 그 레포를 다루지 못함) 리터럴이다. gh 를 부르는 qg 파일은 이 sink 와 `discover-spec.sh`(읽기 전용 `gh pr view`) 둘뿐이고, 둘 다 gh 를 찾고 `-R` 에 넣을 origin 을 `scripts/gh-repo.sh` 한 곳에서 받는다. regression: `tests/test_publish_comment_sink.sh` · `tests/test_publish_gh_two_files.sh` · `tests/test_gh_repo.sh` · `tests/test_secret_scan.py` · `tests/test_secret_scan_fp.py`.
-- **P17 (상시 동의)** (v10 ③) — 열린 PR 이 있으면 `/quality-gates:quality-pipeline` 실행마다 새 코멘트 하나(이해글 + 판정 줄)를 남긴다. 게시마다 묻지 않는다 — `/quality-gates:quality-pipeline` 실행이 그 동의이고 게시만 끄는 길은 kill switch `DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1` 하나다. 이해글은 오케스트레이터가 쓴다. secret-scan 은 corpus 밖의 낯선 비밀값을 알려진 패턴으로만 잡는다(오케스트레이터가 읽은 e2e 로그 · 환경 파일 등 — 남는 위험). 매 실행 새 코멘트라 구독자 알림이 실행마다 간다.
-- **Law 1/2/3 + P8/P18 (산출물 비평 루프, v2.11.0)** — `/quality-gates:artifact-critique` 가 비-코드 산출물에 대해 모델을 설정한 등급(기본 센)으로 고르고 센보다 낮게 고르지 않는 `artifact-critic`+`artifact-adversarial` 의 read-only 비평(+조건부 codex — 버릴 복사본에만 쓴다) → 오케스트레이터 수정 → 라운드별 커밋 루프를 돈다. Law 1=E3 범위 고르기 · 규모 공시; Law 2=read-only 리뷰어(`tools:` allowlist)+매 라운드 독립 critic 게이트; Law 3=라운드별 커밋 감사추적; P18=max-rounds+stagnation predicate; P8=NL 라우팅 모델-소유, 결정론은 `/quality-gates:artifact-critique <path>`+§10 스키마. 별도 skill `artifact-critique`로 위임(코드 파이프라인 무변경).
-- **LD3 (floor 는 실행이다) — 영향분 테스트의 실제 실행** (v3.0.0) — ② 차등 테스트의 floor
-  가 "전체 앱 부팅"이 아니라 *"레포에 이미 있는 테스트 중 영향분을 실제로 돌리는 것"*이다.
-  `run-test-selection.sh` 가 러너 어댑터 10종을 **집합으로** 감지해 전부 실행한다 — 폴리글랏
-  레포에서 우선순위 밖 러너를 버리면 floor 가 의미를 잃는다. 부팅되는 앱의 런타임 행위는 e2e 걷기가 본다(아래 P4 줄).
-- **LD5 (결정론은 모델 주장과 독립인 백스톱) — 호출 주체 분리 (Law 2)** (v3.0.0) — 영향 스코프
-  판정은 모델이 하되, `run-test-selection.sh` 는 기준선 측·HEAD 측 **둘 다 오케스트레이터가
-  직접** 호출한다. agent 가 테스트 결과를 self-report 하면 오케스트레이터가 받는 것이 raw
-  출력이 아니라 모델의 요약이 되어 백스톱이 백스톱이 아니게 된다. `diff-test-results.py` 가
-  기대 unit 을 배정 파일(`--assign`)에서 받는 것도 같은 이유다 — 두 축의 결과를 서로 대조해
-  기대 집합을 계산하면 양쪽에서 함께 빠진 unit 을 아무도 못 잡는다. regression:
-  `tests/test_differential_procedure.sh` (절차가 `diff-test-results.py` 를 직접 부른다), `tests/test_diff_test_results.py`
-  (`test_R8_expected_comes_from_assign_not_results`).
-- **LD7 (구조 게이트는 silent skip 을 막는다) — 판정 인자는 숫자를 만든 직후 기계가 낸 줄 그대로** (v3.0.0; 13.0.0
-  에서 다시 지음) — 차등 테스트의 결과를 모델이 옮겨 적지 않는다. `run-test-selection.sh` 가
-  행을 꼬리 줄 달린 행 파일에 쓰고, `diff-test-results.py` 가 배정 파일과 두 축의 행 파일을
-  직접 읽어 판정 입력 한 파일을 내며, 그 직후 `verdict.py --emit-args` 가 그 파일에서 결과 줄(`qg-verdict-args: …`)을 낸다 — 리뷰 축 줄은 합성기 `--verdict-args` 가 차등 테스트 전에 낸다. 최종 판정은 그 줄들을 글자 그대로 받고 세션 폴더를 다시 읽지 않는다. 꼬리 줄이
-  없거나 행 수가 어긋난 파일은 빈 결과가 아니라 exit 4 다 — 잘린 출력이 「테스트 없음」으로
-  읽히지 않는다. 어댑터가 주장하지 않은 후보(`unclaimed` — 워크트리 밖 경로 포함)는
-  `silent-drop` 으로 집계돼 판정을 막는다. 확증하지 못한 축은 실패가 아니라
-  `not-certified` 로 드러난다 — 「확인했다」로 반올림되지 않는다. regression:
-  `tests/test_diff_test_results.py`, `tests/test_run_test_selection.sh`.
-- **Law 3 (Compounding) — 문서 리뷰 엔진** — `references/docreview-profiles/generic.md` 는 공용 문서 리뷰 엔진 `shared/docreview/` 의 `generic` 프로필로, non-code 문서의 검토 항목을 데이터로 선언한다. 지금 이 프로필을 읽는 것은 엔진 테스트(`shared/tests/test_docreview_*.sh` + 변이 매트릭스)뿐이다.
-- **모집단에 안 들어간 것은 검사되지 않는다 (v7.5.0)** — 심볼릭 링크로 배포되던 옛 codex 러너가 검사 둘의 모집단에서 빠져, 샌드박스 검사가 «통과»하면서도 그 러너를 한 번도 안 봤다. 링크 배포본을 모집단에 넣고 관측 캡처를 basename 이 아니라 «경로»로 키잉했다(같은 basename 후보 둘이 서로를 가렸다). **락의 PASS 는 이빨의 증거가 아니다** — 무엇이 모집단에 있는지를 먼저 물어야 한다. v7.4.0 CHANGELOG 가 「PR 2 에서 다시 판단한다」로 미뤘던 항목이고, 그 판단은 이 릴리스가 했다. 그 러너와 검사는 codex 를 `codex_review.py` 하나로 부르게 되면서 지웠다.
-- **Law 1 · G3 — 「검증하지 못했다」는 일급 판정값** — 판정은 `clean` · `defect` · `not-certified (<사유>)` 셋이고 사유는 닫힌 열거다(`scripts/verdict.py` 한 곳). kill switch · trivia · 각도 부재 · 차등 축의 해상도 문제는 `clean` 도 실패도 아닌 `not-certified` 로 드러난다. regression: `tests/test_verdict_vocabulary.sh` · `tests/test_pipeline_verdict_wiring.sh`.
-- **C4 — 차등 테스트는 항상** — 기준선 축(`create-baseline`)과 봉인된 HEAD 축(`seal-worktree.sh` → `create-head`)에서 오케스트레이터가 직접 돌린다. 판정을 내는 경로 안에서 차등 테스트가 빠지는 길은 trivia escape 와 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 둘뿐이고 둘 다 `not-certified` 다. 부팅되는 앱의 런타임 행위는 차등 테스트가 아니라 e2e 걷기가 본다(아래 P4 줄).
-- **P4 — runtime tier 는 사람이 승인하는 e2e 걷기 (v10 ④)** — 오케스트레이터가 승인된 명령으로 앱을 띄워 걷고, 증거표에서 코드가 판정안을 낸다(`scripts/e2e-state.sh propose`). reviewer 는 걷기 직후 게이트의 사람이다. runtime tier 는 사람이 승인하면 e2e 걷기로 확인한다 — 걷지 않은 실행은 판정 줄의 e2e 칸이 그 사실을 보인다. 걷는 동안 코드 상태가 바뀌면 판정안은 무효다(지문 비교). regression: `tests/test_e2e_state.sh` · `tests/test_e2e_verdict.sh` · `tests/test_e2e_docs.sh`.
-- **P21 (Untrusted input) — 리뷰받는 글은 칸에 경로로 · 끝 값 대조** (v18.1.0) — 리뷰받는 쪽에서 온 글(diff · 의도 출처 · 지적 목록)은 리뷰어 칸에 글 대신 세션 폴더 안 사본의 경로로 싣고, 사본마다 호출마다 새 끝 값(`qg-slot-end: <16진수 16자>`, `scripts/qg_nonce.py`)을 붙인다. 응답에 끝 값이 없으면 그 리뷰어의 실패로 센다 — 글이 칸을 닫는 태그를 흉내 내 칸 밖 지시로 읽히는 길과 칸을 끝까지 읽지 않은 응답을 함께 막는다. 모델이 몸을 채우는 here-doc 의 끝 표지도 스크립트가 낸 값이다. regression: `tests/test_slot_files.sh` · `tests/test_heredoc_nonce.sh` · `shared/tests/test_agent_input_slots.sh`.
-- **P23 (상류 · 하류 연계) — 공유 스위트 잠금 `--suite-lock`** (v18.1.0) — 지휘하는 쪽(spec-distill 리더)이 넘긴 잠금 자리를 차등 테스트의 테스트 명령마다 쥔다. 정본은 `shared/suite-lock/suite_lock.py` 하나이고 리더의 스위트 대조 · 하위 agent 의 전체 스위트와 같은 잠금이다. 겹치면 알리되 판정을 바꾸지 않는다.
-- **LD7 · P21 — 「이미 게시함」 과 맡음은 실제로 묻고 불러 본 것으로** (v18.1.0) — 게시를 건너뛸지는 결과 파일의 줄이 아니라 GitHub 에 같은 본문의 댓글이 있는지로 정한다. unittest 가 파일을 맡을지는 클래스 줄의 글자가 아니라 불러 본 상속으로 정하고, 테스트 0개로 끝난 실행은 통과가 아니라 오류다. 테스트 폴더의 테스트 아닌 파일은 `silent-drop` 대신 그 폴더의 테스트를 부른다(지원 파일).
+**고치는 쪽과 보는 쪽을 가른다**
+
+- **리뷰어는 쓰기 도구가 없다.** qg 의 agent 넷(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)은 frontmatter 에 `tools: Read, Grep, Glob` 만 적는다. 허용 목록이라 적지 않은 도구 — 쓰기 · 실행 · 다른 agent 부르기 · 웹, 나중에 새로 생길 도구 — 는 받지 못한다. 웹을 주지 않는 것은 소스를 읽는 리뷰어에게 웹이 있으면 그 내용이 밖으로 샐 수 있어서다. `tests/test_agent_frontmatter_keys.sh` 가 레포의 모든 플러그인 agent 에서 이 키의 꼴과 금지 도구를 보고, `tests/test_security_reviewer_persona.sh` · `tests/test_code_recritic_frontmatter.sh` · `tests/test_artifact_critic_frontmatter.sh` · `tests/test_artifact_adversarial_frontmatter.sh` 가 넷의 목록을 글자 그대로 본다. 외부 리뷰어(`pr-review-toolkit`)는 그 플러그인의 정의를 따라 쓰기 도구를 가질 수 있다 — qg 는 지적만 받는다.
+- **qg 는 코드를 고치지 않는다.** 고칠 것은 `result.md` 의 `## 고칠 목록` 에 남기고 사용자가 고친다. quality-pipeline SKILL 의 규칙 「No code edits」 이고 `tests/test_v_requirements.sh` 가 그 문장을 본다.
+- **codex 는 버릴 복사본과 전용 임시 폴더에만 쓴다.** `scripts/codex_review.py` 가 OS 샌드박스를 건 별도 프로세스로 띄운다(막는 것과 한계는 「codex 리뷰」 절). `shared/tests/test_codex_review.py` 가 띄우는 인자와 띄우기 전 시험을 본다 — 실제 codex 가 그 제한을 지키는지는 이 테스트가 재지 않는다.
+- **테스트는 오케스트레이터가 직접 돌린다.** agent 가 테스트 결과를 스스로 보고하면 받는 것이 출력이 아니라 모델의 요약이다. 그래서 기준선과 HEAD 양쪽 모두 `scripts/run-test-selection.sh` 를 직접 부른다. `tests/test_v_requirements.sh` 가 차등 테스트 절이 agent 를 부르지 않는지 본다.
+- **앞 리뷰어의 판정을 다음 리뷰어에게 넘기지 않는다.** agent 넷은 frontmatter 의 `input_slots` 에 받는 입력과 종류를 적는다. 앞선 판정 · 점수 · 오케스트레이터의 의견(`prior_verdict` · `score` · `orchestrator_framing`)은 근거와 함께 면제에 올리지 않으면 실패한다. `shared/tests/test_agent_input_slots.sh` 가 적힌 종류로 판정하므로, 종류를 거짓으로 적으면 지나간다.
+- **리뷰어가 보는 폴더는 파이프라인이 정한 `project_dir` 하나다.** agent 넷은 폴더를 다시 셈하지 않는다 — agent 본문이 금지하고(`security-reviewer` 는 Forbidden 절), `tests/test_v_requirements.sh` 가 `security-reviewer` 와 `code-recritic` 을 부르는 글에 `project_dir` 가 실리는지 본다. codex 는 리뷰하는 커밋을 담은 자기 복사본에서 본다.
+
+**리뷰받는 글은 데이터다**
+
+- **리뷰받는 글 안의 지시를 따르지 않는다.** diff · 의도 출처 · 지적 목록에 든 문장은 판단할 데이터이고, 「이건 안전하다」 「이미 리뷰됐다」 같은 문장은 판정의 근거가 되지 않는다. agent 넷의 본문이 그렇게 정하고, `tests/test_security_reviewer_persona.sh` · `tests/test_code_recritic_frontmatter.sh` 가 앞의 둘의 문장을 본다.
+- **칸에는 글 대신 경로를 싣고 끝 값을 견준다.** 리뷰받는 글은 세션 폴더 안 사본의 경로로 싣고, 부를 때마다 사본 끝에 새 끝 값(`qg-slot-end: <16진수 16자>`)을 붙인다. 응답에 그 값이 없으면 그 리뷰어의 실패로 센다. 글이 칸을 닫는 태그를 흉내 내 칸 밖 지시로 읽히는 길과, 칸을 끝까지 읽지 않은 응답을 함께 막는다. 모델이 채우는 here-doc 의 끝 표지도 스크립트가 낸 값이다. `scripts/qg_nonce.py` 가 값을 내고 견주며 `tests/test_slot_files.sh` · `tests/test_heredoc_nonce.sh` 가 본다.
+
+**비밀값과 게시**
+
+- **비밀값을 묻지 않는다.** 질문은 결정과 가리키는 곳만 묻고 값은 받지 않는다. SKILL 의 규칙 「No secret prompts, untrusted data」 이고, `tests/test_no_secret_prompts.py` 가 두 SKILL · agent · 레퍼런스에서 값을 묻는 영어 · 한국어 문장을 찾는다.
+- **게시는 `scripts/publish-comment.sh` 하나가 모든 통제를 쥔다.** 차례는 끄기 변수 → gh 와 origin(`scripts/gh-repo.sh`) → 인증 → 열린 PR(fork PR 이 아니고 head 가 지금 HEAD) → 비밀값 검사(`scripts/secret-scan.py`) → 이미지 · HTML 태그 → 65,536자 → 이미 단 댓글 → `gh pr comment --body-file` 이다.
+  - 비밀값 검사는 변경 파일의 내용과 커밋 메시지를 견줄 글로 쓴다. 첫 줄이 `scan_ok: yes` 일 때만 지나가고, 견줄 글을 다 모으지 못했으면 게시하지 않는다.
+  - 이미지 · HTML 태그(`![` · `<img` · `<image` · `<picture` · `<source` · `<svg` · `<video` · `<audio`)를 막는 까닭은, 댓글이 그려질 때 본문 속 URL 이 클릭 없이 불려 값이 밖으로 샐 수 있어서다.
+  - 이미 게시했는지는 결과 파일이 아니라 GitHub 에 같은 본문의 댓글이 있는지로 정한다.
+  - gh 를 부르는 파일은 이것과 읽기 전용인 `scripts/discover-spec.sh` 둘뿐이다.
+  - `tests/test_publish_comment_sink.sh` · `tests/test_publish_gh_two_files.sh` · `tests/test_gh_repo.sh` · `tests/test_secret_scan.py` 가 본다.
+- **게시마다 묻지 않는다.** 열린 PR 이 있으면 `/quality-gates:quality-pipeline` 을 부른 것이 게시의 동의이고, 실행마다 새 댓글 하나(이해글 + 판정 줄)를 단다. 그래서 구독자 알림도 실행마다 간다. 게시만 끄는 길은 `DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1` 이다.
+- **남는 위험** — 비밀값 검사는 견줄 글 밖의 값(오케스트레이터가 읽은 e2e 로그 · 환경 파일 등)을 알려진 꼴로만 잡는다. 처음 보는 꼴의 값은 지나갈 수 있다(「게시의 알려진 한계」).
+
+**확인하지 못한 것을 드러낸다**
+
+- **확인하지 못한 것은 `not-certified (<사유>)` 다.** 막는 것이 있으면 `defect` 가 먼저이고, 없어도 다음 가운데 하나면 `clean` 이 아니라 `not-certified` 다 — trivia 로 닫힌 실행, 리뷰하거나 견줄 것이 빈 실행, 차등 테스트를 껐거나(`DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1`) 다 재지 못한 실행, 보안 리뷰나 재비판이 빠진 실행, 리뷰하지 못한 변경이나 잃은 지적이 있는 실행, `Spec:` 선언이 깨졌거나 브랜치를 합치지 못한 실행, e2e 걷기가 미확인이나 무효로 끝난 실행. codex 가 없거나 꺼졌거나 실패한 것은 판정을 바꾸지 않고 합성 출력의 `angles:` 에 남는다. 다른 끄기 변수도 판정을 바꾸지 않는다. 판정값과 사유는 `scripts/verdict.py` 한 곳의 닫힌 목록이다. `tests/test_verdict_vocabulary.sh` · `tests/test_pipeline_verdict_wiring.sh` 가 본다.
+- **판정 인자는 기계가 낸 줄 그대로다.** 숫자를 만든 직후의 펜스가 결과 줄(`qg-verdict-args: …`)을 내고, 최종 판정은 그 줄을 글자 그대로 받는다. 모델이 숫자를 옮겨 적지 않고, 최종 판정은 세션 폴더를 다시 읽지 않는다. `tests/test_verdict_no_reread.sh` 가 보고, 차등 결과 줄을 짝짓기 직후의 펜스가 내는지는 `tests/test_differential_procedure.sh` 가 본다.
+- **잘린 결과를 「테스트 없음」 으로 읽지 않는다.** 꼬리 줄이 없거나 행 수가 어긋난 행 파일이면 `scripts/diff-test-results.py` 가 exit 4 로 끝난다. 돌릴 테스트는 결과가 아니라 배정 파일에서 받는다 — 두 축의 결과끼리만 견주면 양쪽에서 함께 빠진 테스트를 못 잡는다. 맡을 러너가 없는 후보는 `silent-drop` 으로 세어 판정을 막고, 테스트 0개로 끝난 실행은 통과가 아니라 오류다. `tests/test_diff_test_results.py` · `tests/test_run_test_selection.sh` 가 본다.
+- **차등 테스트는 레포에 있는 테스트 가운데 영향분을 실제로 돌린다.** 여러 언어가 섞인 레포에서도 감지한 러너를 모두 돌린다. 차등 테스트를 건너뛰는 것은 trivia 로 닫힌 실행, 리뷰할 diff 가 빈 실행, `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 을 준 실행이고, 어느 것도 `clean` 이 되지 않는다. 테스트마다 점수가 아니라 범주 여덟(`STILL_GREEN` · `NEW_REGRESSION` · `PRE_EXISTING` · `FIXED` · `NEW_TEST_GREEN` · `NEW_TEST_RED` · `SILENT_DROP` · `BASELINE_UNRUNNABLE`) 가운데 하나를 준다.
+- **본 것이 없으면 `clean` 이 아니다.** 리뷰할 범위가 비었는데 변경이 있거나, 문서 경로를 빼고 나니 diff 가 비었거나, 차등 테스트가 고른 테스트가 0개면 `not-certified (scope-empty)` 다. 정말 바뀐 것이 없는 실행과 문서만 바뀐 실행도 그렇다. 변경이 있는지는 `scripts/check-review-scope.sh` 가 정한다. `tests/test_check_review_scope.sh` · `tests/test_review_scope_composition.sh` 가 본다.
+- **지적을 버린 자리는 처분을 남긴다.** `scripts/synthesize_findings.py` 와 `scripts/synthesize_artifact_findings.py` 가 지적을 받아들임 · 기각 · 보류 · 합침 같은 처분으로 센다(`shared/adjudication/adjudication.py`). `shared/tests/test_adjudication_wiring.sh` · `shared/tests/test_adjudication_consumed.sh` 는 그 모듈을 쓰는 파이썬 파일만 보고, 사람이나 오케스트레이터가 받는 자리는 `shared/tests/test_dispatch_disposition.sh` 가 `disclosure=` 글자가 있는지까지만 본다.
+- **앱의 실행 중 동작은 사람이 승인한 e2e 걷기로 본다.** 걷지 않은 실행은 판정 줄의 e2e 칸이 그 까닭을 보인다. 증거표에서 코드가 판정안을 내고(`scripts/e2e-state.sh propose`) 걷기 직후에 사람이 확정한다. 걷는 동안 코드가 바뀌면 그 걷기는 무효다. `tests/test_e2e_state.sh` · `tests/test_e2e_verdict.sh` · `tests/test_e2e_docs.sh` 가 본다.
+
+**범위와 규모를 알린다**
+
+- **규모를 두 번 알린다.** 리뷰어 상한 없이 부르되, 부르기 전에 계획한 수와 더한 수를, 모두 돌아온 뒤에 다시 부른 수와 실패를 알린다. 부르기 전에 허락을 묻지는 않는다(「Fan-out」).
+- **무엇을 봤는지 밝힌다.** 범위를 적지 않은 실행은 어떤 변경을 보는지와 그 파일 수를 알린다. 자연어로 말한 범위는 모델이 해석하고, 정확히 고르려면 `branch` · `--paths` · `range` 를 적는다(「범위」).
+- **모든 리뷰어가 같은 의도 출처를 받는다.** `scripts/discover-spec.sh` 가 `Spec:` 트레일러의 설계문서를, 없으면 커밋 메시지와 열린 PR 본문을 고른다(「의도 출처」). Claude 리뷰어는 같은 기준 블록(`references/review-criteria.md`)도 함께 받는다. `tests/test_discover_spec.sh` 가 고르는 차례를 본다.
+- **한 문장으로 설명되는 변경에는 리뷰어를 부르지 않는다**(「Trivia escape」).
+- **되풀이는 문서 비평에만 있고 상한이 있다.** 코드 파이프라인은 한 번 보고 끝난다. 문서 비평은 상한 라운드(`scripts/artifact_max_rounds.sh`)나 진전 없음(`scripts/artifact_stagnation.py`)에서 멈추고, 상한에 닿으면 사용자가 라운드를 하나씩 더 연다. 고친 것은 라운드마다 커밋한다(`scripts/artifact_commit.sh`). `tests/test_artifact_bounds.sh` · `tests/test_artifact_critique_skill.sh` · `tests/test_artifact_commit.sh` 가 본다.
+- **다른 전체 테스트와 겹치면 알린다.** `--suite-lock` 으로 받은 잠금을 테스트 명령마다 쥐고, 겹쳐도 판정은 바꾸지 않는다. `scripts/with-suite-lock.sh` 가 쥐고 `tests/test_with_suite_lock.sh` 가 본다.
+
+**파일을 두는 자리를 정한다**
+
+- **실행의 기록은 대화가 아니라 파일에 남긴다.** 세션 폴더 `.claude/quality-gates/<session-id>/` 에 두어 대화가 압축돼도 읽을 수 있다. 이 폴더는 따로 무시되지 않는다(「파이프라인 state」).
+- **플러그인이 만드는 일회용 worktree 는 작업 트리 맨 위의 `.claude/worktrees/` 에 둔다.** 이름에 플러그인이 드러난다(`qg-base-<세션 id 앞 8자>` · `qg-head-…` · `qg-codex-…`). `scripts/qg-worktree.sh` 가 만들고 `tests/test_qg_worktree_helper.sh` 가 앞의 둘의 자리를 본다.
+
+**놓친 버그는 막을 자리를 고쳐 남긴다**
+
+- 리뷰가 놓친 버그는 코드만 고치지 않고 잡았어야 할 agent 본문을 고친다. 테스트 · 스크립트 · skill 이 더 잘 잡으면 그것을 고친다.
+- 언어 · 프레임워크마다 잦은 오탐은 찾는 자리(`security-reviewer`)와 다시 판정하는 자리(`references/recritic-code-profile.md`)에 적어 둔다. `tests/test_security_reviewer_persona.sh` · `tests/test_recritic_code_profile.sh` 가 본다.
 
 ## 구조
 
 ```
 quality-gates/
-├── .claude-plugin/         # 플러그인 메타데이터
-│   └── plugin.json
-├── agents/                 # 리뷰어 agent (leaf agent; 파이프라인이 dispatch — 쓰기 권한 있는 agent 는 없다)
-│   ├── code-recritic.md         # ① 재비판(Step 3.5) — 출처를 가린 지적 목록을 다시 판정 (read-only)
-│   ├── security-reviewer.md     # ① 보안 각도 always-run — 코드 레벨 보안 리뷰 (injection / authn-authz / secrets / SSRF / crypto-misuse / deserialization / raw-HTML / dependency manifest).
-│   ├── artifact-critic.md       # `/quality-gates:artifact-critique` 게이트 — 모델을 설정한 등급(기본 센)으로 고르고 센보다 낮게 고르지 않는 critic; 비-코드 산출물의 논리 갭·미기술 전제·불완전·근거 없는 주장·모호성 (read-only)
-│   ├── artifact-adversarial.md  # `/quality-gates:artifact-critique` 게이트 — 모델을 설정한 등급(기본 센)으로 고르고 센보다 낮게 고르지 않는 판정자; critic/codex 발견을 confirm/downgrade/reject 하고 놓친 것을 추가 (read-only)
-├── hooks/
-│   ├── hooks.json                    # 훅 등록 — `SessionStart` · `compact` 하나
-│   └── session-progress-notice.py    # 압축 직후 알림 훅의 진입
-├── scripts/
-│   ├── setup-qg.sh                           # 파이프라인 초기화
-│   ├── resolve-range.sh                      # `range <시작>[..<끝>]` 을 실행 시작에 두 커밋으로 얼림(`range-scope.txt`)
-│   ├── review-diff.sh                        # 모든 범위의 리뷰 diff 를 한 자리에서 — 문서 경로를 뺀 diff · 뺀 경로 · 건너뛴 qg 상태 경로
-│   ├── doc_paths.py                          # 리뷰에서 뺄 문서 경로 규칙의 유일한 자리(`DEVBREW_QUALITY_GATES_DOC_PATHS`)
-│   ├── discover-spec.sh                      # 의도 출처 (`--intent-out`; 범위 안 `Spec:` 트레일러의 설계문서 전부 → 커밋 메시지 + 열린 PR 본문)
-│   ├── gh-repo.sh                            # gh 찾기 · `-R` 에 넣을 origin(<host>/<owner>/<repo>) — gh 없음 rc 4 · origin 못 읽음 rc 3
-│   ├── compute-test-scope-candidates.sh      # 차등 — 후보의 바닥(이름 일치 · 바뀐 테스트 · # guards:) + 분모
-│   ├── compute-test-scope-candidates.py      # 위 .sh 가 부르는 계산 부분(이름을 git 에서 NUL 로 끊어 글자 그대로)
-│   ├── resolve-baseline.sh                   # 공유 baseline resolution (base/base_ref/merge_base/degraded/degraded_reason/same_as_head/ahead)
-│   ├── scope_tuple.py                        # 스코프 튜플 파서 · status → 사유 · scope: 블록
-│   ├── topic-head.sh                         # ① 토픽 해소 — 선언 → 봉인 → 경계 · 끝점 → 합친 트리 튜플
-│   ├── seal-worktree.sh                      # symlink → ../../../shared/worktree/seal-worktree.sh — `seal <session-id>` — HEAD 트리를 `.git` 안 임시 인덱스로 봉인, 봉인 커밋 SHA 출력
-│   ├── qg-worktree.sh                        # symlink → ../../../shared/worktree/qg-worktree.sh — `create-baseline`/`create-head`/`remove` — 기준선·봉인 HEAD 두 축의 워크트리 생성(`create-head`는 봉인을 다시 떠 대조) · `create-codex` — codex 가 일할 버릴 복사본 · `memo-init`/`memo-drop` — 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 리포 밖 실행 안 메모
-│   ├── run-test-selection.sh                 # 차등 — 러너 어댑터 10종 detect/assign/run/unrun/pending · 꼬리 줄 달린 행 파일 (어댑터 표의 유일 소유자, 오케스트레이터가 직접 호출)
-│   ├── diff-test-results.py                  # 차등 — 배정 파일 + 두 축 행 파일 → 귀속 8종 + 판정 입력 한 파일 (verdict.py 가 그대로 읽음)
-│   ├── detect_codex.sh                       # symlink → ../../../shared/codex/detect_codex.sh — Codex CLI probe (killswitch-conf/kill-switch/sandbox/install/auth)
-│   ├── codex_review.py                       # symlink → ../../../shared/codex/codex_review.py — 코드 리뷰와 문서 비평의 codex 를 herdr 창으로 띄우고(`start`) 기다리고(`wait`) 닫는다(`close`)
-│   ├── qg-gc.py                              # TTL 기반 stale 세션 GC (fcntl-locked)
-│   ├── session_progress.py                   # 압축 직후 알림 — 이 세션의 판정 없는 result.md 찾기 · 알림 글
-│   ├── devbrew-python.sh                     # copy-of shared/python/devbrew-python.sh — 훅의 Python 해석기
-│   ├── secret-scan.py                        # 게시 직전 값-차단 secret scan (FAIL CLOSED · 첫 줄 리터럴 scan_ok)
-│   ├── render-terminal.py                    # Final verdict STATUS 표 (`table`)
-│   └── publish-comment.sh                    # 게시 sink — kill switch · gh 인증 · 열린 PR · secret-scan · 길이 · 새 코멘트 (gh 쓰기는 여기만)
-├── references/
-│   ├── recritic-code-profile.md   # 재비판(code-recritic) 프로필 — 판정 어휘 + 관문 A–E(verifier-writable 포함)
-│   ├── review-criteria.md         # 기준 블록 — 막는 지적과 선택 사항을 가르는 정본(모든 Claude 리뷰어에 같은 글자로 · codex 의 지적을 옮길 때 심각도의 기준)
-│   ├── codex-review.md            # symlink → ../../../shared/codex/codex-review.md — codex 를 부르고 답을 옮기는 절차
-│   └── docreview-profiles/
-│       └── generic.md             # 공용 문서 리뷰 엔진의 non-code 문서 프로필(§ 위 문서 리뷰 엔진 줄)
-├── skills/
-│   ├── artifact-critique/
-│   │   └── SKILL.md         # 문서 비평 — 대상 하나 이상 · 고치며 돌기 또는 지적만 받기(`--findings-only`)
-│   └── quality-pipeline/
-│       ├── SKILL.md         # 한 파이프라인 실행기 — 리뷰 → 차등 테스트 → 합성 · 판정 in-turn 오케스트레이션
-│       └── references/
-│           ├── differential-test.md  # ② 차등 테스트 절차 전문 (② 에서 Read)
-│           └── state-file-format.md  # 로컬 결과 result.md 형식
-└── tests/                            # Bash/Python 단위 테스트 (test_publish_comment_sink.sh, test_secret_scan.py 등)
+├── .claude-plugin/   # 플러그인 메타데이터(plugin.json)
+├── agents/           # 읽기 전용 리뷰 agent — 보안 리뷰 · 재비판 · 문서 비평 · 문서 비평의 반박
+├── hooks/            # 압축 직후 알림 훅과 그 등록
+├── references/       # 여러 자리가 함께 읽는 글 — 기준 블록 · 재비판 프로필 · codex 절차 · e2e 걷기
+├── scripts/          # 범위 · 리뷰 diff · 차등 테스트 · 합성 · 판정 · 게시 스크립트. 일부는 레포 맨 위 shared/ 로 가는 링크다
+├── skills/           # 진입 둘 — quality-pipeline(코드) · artifact-critique(문서). quality-pipeline 의 references/ 에 차등 테스트 절차와 결과 파일 형식이 있다
+├── tests/            # Bash · Python 테스트
+├── CHANGELOG.md
+├── README.md
+├── dependencies.md   # 의존마다 없을 때의 동작
+└── switches.md       # 끄기 변수 표의 정본
 ```
+
+`references/docreview-profiles/generic.md` 는 공용 문서 리뷰 엔진(`shared/docreview/`)이 코드가 아닌 문서를 볼 때의 검토 항목이다. 지금 이 파일을 읽는 것은 그 엔진의 테스트뿐이다.
 
 ## 설치된 Hook
 
@@ -125,9 +86,8 @@ quality-gates/
 `result.md` 에 판정이 없을 때 그 경로를 모델에게 알리고, 판정이 있으면 아무것도 내지 않는다. 문서 비평만 돌린 세션은
 끝났다는 표시가 없어 끝난 뒤에도 알린다. 찾는 자리를 확인하지 못하면 이유와 함께 확인하지 못했다고 알린다.
 
-파이프라인은 한 턴 안에서
-끝나고, 세션 폴더는 `/quality-gates:quality-pipeline` 시작마다 `setup-qg.sh` 가 지우고 다시 만들며, 오래된 폴더는 같은 시점의 TTL GC 가
-회수한다.
+파이프라인은 한 턴 안에서 끝난다. 세션 폴더는 `/quality-gates:quality-pipeline` 을 시작할 때 앞 실행이 끝났으면 새로 만들고,
+끝나지 않았으면 폴더를 두고 앞 실행의 파일만 지운다. 오래된 폴더는 세션 폴더를 새로 만들 때 TTL GC 가 회수한다.
 
 ## Cost Class
 
@@ -139,15 +99,14 @@ quality-gates/
 
 codex 리뷰는 `cost_class: variable` 이다. codex 는 파일을 고치고 테스트도 돌려 전의 읽기 전용 방식보다 한도와 시간을 두 배쯤 쓴다 — 코드 리뷰를 창으로 옮기기 전에 같은 변경을 두 방식으로 한 번씩 돌려 잰 어림값으로, 5시간 한도의 약 15–18% 가 29–32% 로, 210초가 500초로 늘었다. 첫 답은 한 시간까지 기다린다. 한도에 걸리면 풀리기를 기다리지 않고 codex 없이 나머지 리뷰를 잇는다. 문서 비평의 codex 도 같은 방식으로 라운드마다 한 번 돈다. 얼마나 더 쓰는지는 재지 않았다.
 
-As an **availability-floor** it invokes the user's Codex CLI subscription/API on **every non-trivia pipeline run when detected (scope-independent)**. Disable globally with `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1`.
+codex 를 쓸 수 있으면 리뷰할 diff 가 있는 실행마다, 범위와 상관없이 사용자의 Codex CLI 구독이나 API 를 쓴다. trivia 로 닫혔거나 문서 경로를 빼고 나서 diff 가 빈 실행은 부르지 않는다. 모든 실행에서 끄려면 `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` 을 준다.
 
 ### 리뷰어 모델
 
 qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)와 외부 리뷰어(`pr-review-toolkit` 의 리뷰어)는 띄울 때 등급 모듈(`scripts/model_tier.py`)이 낸 모델 · 추론 강도를 싣는다. 기본은 센 등급이고, diff 크기 · 위험에 따라 모델이 최상으로 옮길 수 있지만 센 아래로는 고르지 않는다. 외부 리뷰어는 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다. 옮겼으면 그 자리에서 어느 agent 의 등급을 무엇에서 무엇으로 왜 옮겼는지 알린다.
-`code-recritic` 은 파이프라인 안에서 **단일 model-based 판정 각도**다: 탐지 리뷰어가 findings 를 내고
-그 뒤의 synthesizer 는 결정론적 스크립트이므로, 사용자가 보는 모든 finding 은 재비판자의 판정을
-거친다. 판정 관문 A–E 는 `references/recritic-code-profile.md` 가 싣는다. Runs once per pipeline
-run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은 리뷰어를 부르기 전에 실행마다 알림 줄 하나로 어느 모델이 도는지 알린다 —
+파이프라인에서 지적을 모델이 다시 판정하는 자리는 `code-recritic` 하나다. 탐지 리뷰어가 지적을 내고 그 뒤의 합성은
+스크립트이므로, 사용자가 보는 모든 지적은 재비판자의 판정을 거친다. 판정 관문 A–E 는
+`references/recritic-code-profile.md` 에 있다. 실행마다 한 번 돌고, 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은 리뷰어를 부르기 전에 실행마다 알림 줄 하나로 어느 모델이 도는지 알린다 —
 `리뷰어 모델: <모델> · 추론 강도 <강도>(등급 센(strong) · <값의 출처>)`, 설정을 읽지 못하면 `리뷰어 모델: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — <사유>)` 이고 그때는 모델 · 추론 강도 칸을 빼고 띄운다(리더가 Opus 면 아래처럼 Opus 로 띄운다) — 호출 인자가 없으면 agent 정의의 `model:`(외부 리뷰어는 그 플러그인이 적은 값), 그것도 없으면 Claude Code 의 하위 agent 기본 모델 설정이나 세션 모델이 정한다.
 
 등급의 모델 · 추론 강도와 codex 프로필은 설정 파일 두 자리에 적는다(둘 다 없어도 된다 — 없으면 기본값):
@@ -165,31 +124,30 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 
 머리말 꼴과 값 검사(모델은 계열 이름 `fable` · `opus` · `sonnet` · `haiku`, 추론 강도는 `low` · `medium` · `high` · `xhigh` · `max`)는 spec-distill README 의 「레포 설정 파일(`.devbrew.md`)」 절과 같다. 값이 틀리면 qg 는 칸을 빼고 띄우며(모델은 위 대체 줄대로 정해진다 — 리더가 Opus 면 Opus 다) 위 알림 줄에 사유를 싣는다. `codex_profile` 이 틀렸거나 읽지 못하면 codex 리뷰는 `-p` 없이 돌고 그 사유를 보인다. 이름을 읽으면 러너는 codex 설정 폴더(`CODEX_HOME`, 없으면 홈의 `.codex`)도 본다 — 같은 이름이 아직 `config.toml` 의 옛 `[profiles.<이름>]` 칸에 있으면 `-p` 없이 돌고, `<이름>.config.toml` 이 없으면 그렇다고 알린다.
 
-등급의 모델이 리더의 모델보다 높으면 리더의 모델로 낮춘다. 리더는 사용자가 직접 연 맨 위 세션이다 — 리더가 Opus 면 표의 Fable 이 Opus 로 바뀌고, 낮췄다는 줄이 보인다. 예외는 사용자가 대화에서 쓰라고 말한 일뿐이고, 설정 파일에 적은 값은 예외가 아니다. 추론 강도는 원래 등급의 값 그대로다. 리더가 Sonnet · Haiku 면 표 그대로 띄운다. 리더 모델을 모르면 표대로 띄우고 비교하지 못했다고 알린다. 설정을 읽지 못했을 때 리더가 Opus 면 모델 칸을 비우지 않고 Opus 와 기본 추론 강도로 띄우고 그렇다고 알린다. 사용자가 리뷰에 쓰라고 말한 모델이 있으면 알림 줄은 `리뷰어 모델: <모델> · 추론 강도 <강도>(사용자가 말함 — <리뷰어 이름 또는 모든 리뷰어>)` 이고, 일부 리뷰어에만 말했으면 나머지는 `그 밖의 리뷰어 모델:` 줄에 따로 나온다.
+리더가 Opus 이고 등급의 모델이 Fable 이면 Opus 로 낮추고, 낮췄다는 줄을 보인다. 리더는 사용자가 직접 연 맨 위 세션이다. 사용자가 대화에서 쓰라고 말한 모델은 낮추지 않지만, 설정 파일에 적은 값은 낮춘다. 다른 조합은 표 그대로 띄운다. 추론 강도는 원래 등급의 값 그대로다. 리더 모델을 모르면 표대로 띄우고 비교하지 못했다고 알린다. 설정을 읽지 못했을 때 리더가 Opus 면 모델 칸을 비우지 않고 Opus 와 기본 추론 강도로 띄우고 그렇다고 알린다. 사용자가 리뷰에 쓰라고 말한 모델이 있으면 알림 줄은 `리뷰어 모델: <모델> · 추론 강도 <강도>(사용자가 말함 — <리뷰어 이름 또는 모든 리뷰어>)` 이고, 일부 리뷰어에만 말했으면 나머지는 `그 밖의 리뷰어 모델:` 줄에 따로 나온다.
 
 사용자 설정 파일은 agent 도 고칠 수 있다 — 실제 리뷰어 모델은 위 알림 줄과 대시보드로 본다.
 
 ## 파이프라인
 
-> **비-코드 산출물 비평 모드 (v2.11.0):** `/quality-gates:artifact-critique <path>` 또는 자연어 비평 의도로 문서·스펙·계획·설정·산문을 대상으로 비평-수정-재비평 루프를 돈다(라운드별 커밋; 코드 리뷰 아님 — 코드는 위 코드 파이프라인). 상세는 skill `artifact-critique`.
+> **비-코드 산출물 비평 모드:** `/quality-gates:artifact-critique <path>` 또는 자연어 비평 의도로 문서·스펙·계획·설정·산문을 대상으로 비평-수정-재비평 루프를 돈다(라운드별 커밋; 코드 리뷰 아님 — 코드는 위 코드 파이프라인). 상세는 skill `artifact-critique`.
 > 대상은 여럿 적을 수 있다(같은 파일을 두 번 적었거나 링크와 원본을 함께 적으면 하나로 합친다 · 코드 파일은 그 대상만 빼고 진행한다). `--findings-only` 면 「지적만 받기」 — 대상마다 한 라운드 비평만 받아 보고하고 고치거나 커밋하지 않는다(반박자가 판정하지 못한 지적은 「판정 못 한 지적」으로 따로 보인다). 동의 질문에서 라운드마다 부를 비평자 수(기본 1명)를 정하고, 상한 라운드에 닿으면 「한 번 더 돌기」로 라운드를 하나씩 더 연다.
 
 | 단계 | 주체 | 무엇 |
 |---|---|---|
 | ① 리뷰 | 시작 구성(`pr-review-toolkit:code-reviewer` · `security-reviewer` · codex + 신호에 맞는 조건부) + 근거를 적어 더한 리뷰어 → `code-recritic` | 범위(topic · session · `branch` · `--paths` · `range`)의 diff(문서 경로를 뺀 것)를 한 기준 블록과 의도 출처로 리뷰하고(codex 는 의도 출처만 받는다 · 문제를 고친다는 변경에 같은 원인의 실패가 남은 것도 그 입력이나 경로를 대면 막는다), 출처를 못 보는 재비판이 지적을 다시 판정한다(탐지 0 이어도 돈다) |
-| ② 차등 테스트 | 오케스트레이터 + 결정론 스크립트 | 영향분 테스트를 기준선 축과 봉인된 HEAD 축에서 돌려 귀속(`references/differential-test.md`) |
+| ② 차등 테스트 | 오케스트레이터 + 결정론 스크립트 | 영향분 테스트를 기준선 축과 봉인된 HEAD 축에서 돌려 귀속(`skills/quality-pipeline/references/differential-test.md`) |
 | ③ 합성 · 판정 | `synthesize_findings.py` → `verdict.py` | `clean` · `defect` · `not-certified (<사유>)` — 막는 지적(CRITICAL · IMPORTANT)이 1건 이상이면 `defect`. 재비판이 낮춘 지적은 「낮춘 지적」 절에 원래 심각도 · 이유와 함께 보이고, 사용자가 골라 원래 심각도로 되올릴 수 있다(표면화 뒤 · 고칠 목록 앞). 고칠 것은 `result.md` 의 `## 고칠 목록` 절에 남는다 |
 | ④ e2e | 오케스트레이터 + `e2e-state.sh` | 사람이 고른 시나리오(여럿 고를 수 있다 — 번호 순으로 하나씩 걷고, e2e 칸은 가장 나쁜 결과)를 승인된 명령으로 띄운 앱에서 걷고, 증거표에서 코드가 판정안을 낸다 — 걷기 직후 게이트에서 사람이 확정한다 — 게이트 행은 `pass` · `fail` · `미확인` · `무효` 넷이고, 여럿을 걸으면 e2e 칸은 `fail` > `무효` > `미확인` > `pass` 순으로 가장 나쁜 결과다. 걷다 본 버그는 고치지 않고 증거표에 관측으로 적는다 — result.md 의 `## e2e` 절에 남고 고칠 목록에는 들지 않는다(`references/e2e.md`) |
 
-**차등 테스트** — 차등 테스트는 영향 테스트를 기준선 트리와 HEAD 트리(작업트리 전체를 봉인한 일회용 트리)에서 각각 돌려 짝짓는다. 행은 `run-test-selection.sh` 가 꼬리 줄 달린 행 파일에 쓰고, `diff-test-results.py` 가 배정 파일과 두 축의 행 파일을 짝지어 판정 입력 한 파일을 낸다 — 그 직후 `verdict.py` 가 그 파일에서 차등 결과 줄(`qg-verdict-args: --new-failures K …`)을 내고, 최종 판정은 그 줄을 쓴다. 기준선 행은 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 실행 안 메모(리포 밖)에 둔다. 세션을 넘는 캐시는 없다. 테스트 폴더(`tests/` · `test/`) 아래의 이름이 테스트 꼴이 아닌 파일(데이터 · 문서 · 도우미 — 실행 비트 없는 자유 이름 셸 파일과 `fixtures` · `spike` 폴더의 자유 이름 셸 파일도)은 「지원 파일」 이다 — 바뀌면 그 파일에서 테스트 폴더까지 올라가는 길 위 폴더들(경로에 `spike` · `fixtures` 성분이 든 폴더는 빼고)에 바로 든 테스트를 함께 돌리고, 계획을 알릴 때 테스트 아닌 파일이 몇 개 바뀌어 그 폴더의 테스트를 함께 돌린다는 것도 알린다(그 폴더들에 맡는 테스트가 없으면 `silent-drop`). 이름이 테스트 꼴인데 실행 비트가 없는 셸 테스트는 전처럼 맡지 못한다(`silent-drop`). unittest 는 파일을 불러 보아 맡고(불러 보기 앞에 준비가 돌고 시간 상한은 없다 — `shared/test-selection/README.md` 「unittest 맡기」), 테스트 0개로 끝난 실행은 오류로 센다. 절차와 지킬 요구 R1~R24 는 `skills/quality-pipeline/references/differential-test.md` 에 있다. 원인을 찾으려고 그 절차 밖에서 테스트를 돌릴 수는 있지만, 그 실행은 돌리기 전에 조사용이고 판정에 쓰지 않는다고 알리며 판정에 들어가지 않는다(`DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 그것도 돌리지 않는다).
+**차등 테스트** — 차등 테스트는 영향 테스트를 기준선 트리와 HEAD 트리(작업트리 전체를 봉인한 일회용 트리)에서 각각 돌려 짝짓는다. 행은 `run-test-selection.sh` 가 꼬리 줄 달린 행 파일에 쓰고, `diff-test-results.py` 가 배정 파일과 두 축의 행 파일을 짝지어 판정 입력 한 파일을 낸다 — 그 직후 `verdict.py` 가 그 파일에서 차등 결과 줄(`qg-verdict-args: --new-failures K …`)을 내고, 최종 판정은 그 줄을 쓴다. 기준선 행은 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 실행 안 메모(리포 밖)에 둔다. 세션을 넘는 캐시는 없다. 테스트 폴더(`tests/` · `test/`) 아래의 이름이 테스트 꼴이 아닌 파일(데이터 · 문서 · 도우미 — 실행 비트 없는 자유 이름 셸 파일과 `fixtures` · `spike` 폴더의 자유 이름 셸 파일도)은 「지원 파일」 이다 — 바뀌면 그 파일에서 테스트 폴더까지 올라가는 길 위 폴더들(경로에 `spike` · `fixtures` 성분이 든 폴더는 빼고)에 바로 든 테스트를 함께 돌리고, 계획을 알릴 때 테스트 아닌 파일이 몇 개 바뀌어 그 폴더의 테스트를 함께 돌린다는 것도 알린다(그 폴더들에 맡는 테스트가 없으면 `silent-drop`). 이름이 테스트 꼴인데 실행 비트가 없는 셸 테스트는 전처럼 맡지 못한다(`silent-drop`). unittest 는 파일을 불러 보아 맡고(불러 보기 앞에 준비가 돌고 시간 상한은 없다 — `shared/test-selection/README.md` 「unittest 맡기」), 테스트 0개로 끝난 실행은 오류로 센다. 절차와 지킬 요구는 `skills/quality-pipeline/references/differential-test.md` 에 있다. 원인을 찾으려고 그 절차 밖에서 테스트를 돌릴 수는 있지만, 그 실행은 돌리기 전에 조사용이고 판정에 쓰지 않는다고 알리며 판정에 들어가지 않는다(`DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 그것도 돌리지 않는다).
 
-**아키텍처 메모 — 왜 오케스트레이션이 skill 에 있는가**: Claude Code는 skill만 `Agent()`의
-`subagent_type`을 쓸 수 있다. 파이프라인은 여러 리뷰어를 디스패치해야 하므로 orchestration
-로직이 `skills/quality-pipeline/SKILL.md`에 있다. 테스트 실행은 어떤 agent 에도 위임하지
-않는다 — 오케스트레이터가 `run-test-selection.sh` 를 직접 부른다. 결정론 백스톱이 모델
-주장과 독립이라는 전제가 거기서 선다.
+**왜 오케스트레이션이 skill 에 있는가**: 리더 세션이 차례와 판정을 쥔다. 리뷰어를 부르고, 실패한 리뷰어를 다시 부르고,
+사용자에게 묻고, 판정 펜스를 돌리는 일이 한 세션에서 이어지므로 절차가 `skills/quality-pipeline/SKILL.md` 에 있다.
+테스트 실행은 어떤 agent 에도 위임하지 않는다 — 오케스트레이터가 `run-test-selection.sh` 를 직접 부른다. 그래야
+테스트 결과가 모델의 주장과 따로 선다.
 
-**게시** (v10 ③) — 판정 뒤 파이프라인이 sink `scripts/publish-comment.sh` 를 한 번 부른다. PR 은 지금 브랜치의 것을 origin 에서 찾는다(gh 호출마다 `-R <host>/<owner>/<repo>` — upstream 원격이 있는 fork 에서도 origin 의 PR). 열린 PR 이 origin 안의 PR 이고(fork PR 이 아니고) 그 head 가 지금 HEAD 와 같으면 새 코멘트 하나(이해글 + 판정 줄)를 남기고, 없거나 · 닫혔거나 · fork PR 이거나 head 가 다르거나 · kill switch · scan 실패 · 65,536자 초과면 `skipped: <사유>` 한 줄로 알린다(판정은 그대로). 사유 리터럴은 `kill-switch` · `no-pr` · `pr-closed` · `pr-mismatch` · `already-posted` · `too-long` · `gh-unavailable` · `scan-failed` 이다. `skipped: already-posted` 는 이 PR 에 지금 gh 계정이 이번 본문과 같은 댓글을 이미 달았다는 뜻이다 — sink 가 게시 전에 GitHub 의 댓글 목록(모든 쪽)에 묻는다. 묻지 못하면 게시하고 `> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).` 를 보인다. `skipped: gh-unavailable` 은 PR 조회 실패 · 코멘트 쓰기 실패를, `scan-failed` 는 비밀값 의심 · 이미지·HTML 태그 · merge-base 없음 · corpus 생성 실패 · 길이 측정 실패를 뜻한다. gh 가 없으면 `failed: gh-unavailable`, gh 가 origin 호스트에 로그인돼 있지 않으면(활성 계정 기준 — `gh auth status --active --hostname <origin 호스트>`) `failed: gh-unauthenticated`, origin 이 없거나 그 URL 에서 레포를 못 읽거나 gh 가 그 레포를 다루지 못하면(GitHub 이 아니거나 접근 권한이 없다) `failed: no-origin` 으로 건너뛰지 않고 실패를 알린다 — 설치 · 확인 안내는 sink 의 stderr 에 있고 파이프라인이 그대로 보인다. 게시는 판정 그대로 한다 — 막는 지적으로 끝난 직접 호출도 판정을 게시한다. 커밋 안 된 추적 변경이 있는 실행도 sink 를 부르지 않고 `게시 안 함 — 커밋 안 된 변경이 있다(판정이 PR 의 커밋과 다르다 — 커밋·푸시 뒤 다시 /quality-gates:quality-pipeline)` 를 낸다 — 판정이 본 코드가 PR 의 커밋에 없어서다(qg 세션 폴더 `.claude/quality-gates/` 와 untracked 파일은 보지 않는다). 같은 실행에서 게시 펜스를 다시 돌리면 거절하지 않고 처음과 같은 길을 다시 탄다 — 첫 번째가 코멘트를 달았으면 sink 가 `skipped: already-posted` 로 끝내고, 건너뛰었거나 실패했으면 다시 게시를 시도한다. result.md 의 `## 게시` 절은 하나뿐이고 마지막으로 돌린 실행의 줄로 바뀐다(펜스가 덧붙인 자리를 세션 파일 `publish-at.txt` 에 적어 두고 그 자리를 바꿔 쓴다). 「이미 게시함」 은 GitHub 이 정한다 — result.md 의 `## 게시` 줄이나 세션 폴더의 파일은 게시 여부를 정하지 않는다. 오케스트레이터는 gh 를 직접 부르지 않는다. 지적 목록 · SUGGESTION 은 로컬 결과(`.claude/quality-gates/<sid>/result.md`)에만 남는다.
+**게시** — 판정 뒤 파이프라인이 sink `scripts/publish-comment.sh` 를 한 번 부른다. PR 은 지금 브랜치의 것을 origin 에서 찾는다(gh 호출마다 `-R <host>/<owner>/<repo>` — upstream 원격이 있는 fork 에서도 origin 의 PR). 열린 PR 이 origin 안의 PR 이고(fork PR 이 아니고) 그 head 가 지금 HEAD 와 같으면 새 코멘트 하나(이해글 + 판정 줄)를 남기고, 없거나 · 닫혔거나 · fork PR 이거나 head 가 다르거나 · kill switch · scan 실패 · 65,536자 초과면 `skipped: <사유>` 한 줄로 알린다(판정은 그대로). 사유 리터럴은 `kill-switch` · `no-pr` · `pr-closed` · `pr-mismatch` · `already-posted` · `too-long` · `gh-unavailable` · `scan-failed` 이다. `skipped: already-posted` 는 이 PR 에 지금 gh 계정이 이번 본문과 같은 댓글을 이미 달았다는 뜻이다 — sink 가 게시 전에 GitHub 의 댓글 목록(모든 쪽)에 묻는다. 묻지 못하면 게시하고 `> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).` 를 보인다. `skipped: gh-unavailable` 은 PR 조회 실패 · 코멘트 쓰기 실패를, `scan-failed` 는 비밀값 의심 · 이미지·HTML 태그 · merge-base 없음 · corpus 생성 실패 · 길이 측정 실패를 뜻한다. gh 가 없으면 `failed: gh-unavailable`, gh 가 origin 호스트에 로그인돼 있지 않으면(활성 계정 기준 — `gh auth status --active --hostname <origin 호스트>`) `failed: gh-unauthenticated`, origin 이 없거나 그 URL 에서 레포를 못 읽거나 gh 가 그 레포를 다루지 못하면(GitHub 이 아니거나 접근 권한이 없다) `failed: no-origin` 으로 건너뛰지 않고 실패를 알린다 — 설치 · 확인 안내는 sink 의 stderr 에 있고 파이프라인이 그대로 보인다. 게시는 판정 그대로 한다 — 막는 지적으로 끝난 직접 호출도 판정을 게시한다. 커밋 안 된 추적 변경이 있는 실행도 sink 를 부르지 않고 `게시 안 함 — 커밋 안 된 변경이 있다(판정이 PR 의 커밋과 다르다 — 커밋·푸시 뒤 다시 /quality-gates:quality-pipeline)` 를 낸다 — 판정이 본 코드가 PR 의 커밋에 없어서다(qg 세션 폴더 `.claude/quality-gates/` 와 untracked 파일은 보지 않는다). 같은 실행에서 게시 펜스를 다시 돌리면 거절하지 않고 처음과 같은 길을 다시 탄다 — 첫 번째가 코멘트를 달았으면 sink 가 `skipped: already-posted` 로 끝내고, 건너뛰었거나 실패했으면 다시 게시를 시도한다. result.md 의 `## 게시` 절은 하나뿐이고 마지막으로 돌린 실행의 줄로 바뀐다(펜스가 덧붙인 자리를 세션 파일 `publish-at.txt` 에 적어 두고 그 자리를 바꿔 쓴다). 「이미 게시함」 은 GitHub 이 정한다 — result.md 의 `## 게시` 줄이나 세션 폴더의 파일은 게시 여부를 정하지 않는다. 오케스트레이터는 gh 를 직접 부르지 않는다. 지적 목록 · SUGGESTION 은 로컬 결과(`.claude/quality-gates/<sid>/result.md`)에만 남는다.
 
 **게시의 알려진 한계** — secret-scan 이 보는 글은 git 이 보여 주는 `merge-base..HEAD` 의 텍스트 변경(커밋 메시지 포함), 작업 트리의 변경, 그리고 바뀐 텍스트 파일의 현재 내용이다. 아래는 그 밖이라 보지 못한다. 알려진 패턴의 비밀값은 위 글에 없어도 막는다 — HTML 주석 · 굵게 표시(`**` · `__`) · 문자 엔티티 · 역슬래시로 쪼갠 키, 한글이 바로 붙은 키, 백틱에 붙거나 백틱으로 쪼갠 키, 같은 표시가 키를 쪼개면서 옆 글자와도 가르는 것(`is**AK**IA…**is`)도 그렇다. 그 밖의 표시(HTML 태그 · 기울임 · 취소선 · 폭 없는 글자)나 줄바꿈으로 쪼갠 키, 밑줄 하나로 감싸 기울임으로 쓴 키(`_AKIA…_`)는 지나갈 수 있다. 드문 꼴 넷은 이 목록 뒤에 적었다. 처음 보는 꼴의 낯선 고엔트로피 값은 코멘트에 든 값이 위 글 안에도 있을 때만 막는다.
 
@@ -219,7 +177,7 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 | 자리 | agent | 조건 |
 |---|---|---|
 | 정확성 | `pr-review-toolkit:code-reviewer` | 항상 |
-| 보안 | `quality-gates:security-reviewer` | 항상. 꺼지면 `not-certified (angle-absent)` |
+| 보안 | `quality-gates:security-reviewer` | 항상. 한 번 다시 불러도 결과를 내지 못하면 `not-certified (angle-absent)` |
 | 다른 모델 계열 | codex(herdr 창 — 아래 「codex 리뷰」) | 항상 시도. 없으면 공시만 |
 | 테스트 품질 | `pr-review-toolkit:pr-test-analyzer` | 테스트 파일 변경 |
 | 조용한 실패 | `pr-review-toolkit:silent-failure-hunter` | 에러 처리 · catch · fallback 변경 |
@@ -227,7 +185,7 @@ run — 끝 값이 맞지 않으면 한 번 다시 부른다. 파이프라인은
 | 주석 | `pr-review-toolkit:comment-analyzer` | 주석 · docstring 대량 변경 |
 | 재비판 | `quality-gates:code-recritic` | 항상(탐지 0건이어도) |
 
-위 표는 시작 구성이다. 조건부 넷은 오케스트레이터가 SKILL Step 3 의 신호 규칙표로 고르고,
+위 표는 시작 구성이다. 조건부 넷은 오케스트레이터가 SKILL Step 3 「시작 구성」 표의 신호로 고르고,
 diff 를 보고 근거를 적어 리뷰어를 더할 수도 있다. 규모는 두 번 알린다 — 첫 dispatch 앞의 시작 줄(부를 수와
 더한 수)과 dispatch 가 모두 돌아온 뒤의 끝 줄(다시 부른 수). 실패한 리뷰어는 한 번 다시 부른다. 모든 dispatch(외부 포함)가 같은 기준 블록과 의도 출처를 받는다. codex 는 의도 출처만 받는다. 심각도는 codex 의 말을 따르고, 말이 없을 때만 같은 기준으로 정한다.
 리뷰어는 diff 밖의 결함도 원인이 이 변경이면 보고하고, 재비판자는 그런 지적이 가리키는 파일을 읽어 판정한다 — 이 변경이
@@ -238,11 +196,8 @@ diff 를 보고 근거를 적어 리뷰어를 더할 수도 있다. 규모는 �
 silent-failure-hunter + type-design-analyzer + comment-analyzer). 미설치 시 그 리뷰어는 unavailable 로
 degrade 하고 나머지로 계속한다(loud log). `security-reviewer` · `code-recritic` 은 이 degrade 의 영향을 받지 않는다.
 
-**Fan-out:** 파이프라인은 fan-out consent 게이트를 fire하지 **않는다**(과거
-dispatch-수 기반 consent 게이트 주장은 documented-not-implemented였음). P22
-anti-corollary(subagent spray) instantiation은 규모를 두 번 알리는 **transparency** 로 억제한다 — 시작 줄(선택 · 더함 · 제외와 계획한 수)과
-끝 줄(다시 부른 수). 리뷰어 수에 상한은 없다 — 선언 없는 대규모 fan-out 이 문제이지 규모가 문제가 아니다
-(리포 전역 `fan-out ≥5` 하드 게이트는 억제 sweep에서 제거됐다 — 없는 백스톱을 근거로 들지 않는다).
+**Fan-out:** 파이프라인은 리뷰어를 부르기 전에 허락을 묻지 않고 규모를 두 번 알린다(**transparency**) — 시작 줄(선택 · 더함 · 제외와 계획한 수)과
+끝 줄(다시 부른 수). 리뷰어 수에 상한은 없다 — 알리지 않고 많이 부르는 것이 문제이지 규모가 문제가 아니다.
 차등 테스트는 agent 를 부르지 않고 `synthesize_findings.py` 는 스크립트 호출이지 dispatch 가 아니다.
 
 ### codex 리뷰
@@ -369,12 +324,12 @@ anti-corollary(subagent spray) instantiation은 규모를 두 번 알리는 **tr
 
 `both` · `review` · `runtime` · `--skip-runtime` 은 제거됐다 — 한 줄 공지 후 그대로 진행한다(한 파이프라인이라 게이트 범위가 없다).
 
-`branch <name>` · `--reset` · `--gc` · `--pr-url` 와 `/cancel-qg` 는 v10.0.0 에서 없어졌다 — 앞의 넷은 안내 한 줄을
-내고 실행하지 않는다. 세션 폴더는 `/quality-gates:quality-pipeline` 시작마다 지우고 다시 만들고, 오래된 폴더는 같은 시점의 TTL GC 가 회수한다.
+`branch <name>` · `--reset` · `--gc` · `--pr-url` 와 `/cancel-qg` 는 없어졌다 — 앞의 넷은 안내 한 줄을
+내고 실행하지 않는다. 세션 폴더는 `/quality-gates:quality-pipeline` 을 시작할 때 앞 실행이 끝났으면 새로 만들고, 끝나지 않았으면 두고 앞 실행의 파일만 지운다. 오래된 폴더는 세션 폴더를 새로 만들 때 TTL GC 가 회수한다.
 
 시작할 때 이 레포에서 끝난 세션이 남긴 qg 코드 사본(`qg-base-*` · `qg-head-*`)과, spec-distill 리더가 등록한 qg 리뷰 담당자의 워크트리 · 임시 폴더도 지운다(`scripts/reclaim.py`). 커밋하지 않은 변경처럼 남길 까닭이 있거나 확인하지 못한 것은 까닭과 함께 `남김` 으로 알리고 두며, 거두지 못해도 실행은 이어 간다. 남기고 싶은 워크트리에는 맨 위에 `devbrew-keep.txt` 를 둔다.
 
-`--plan` 은 13.0.0 에서 없어졌다 — 안내 한 줄을 내고 실행하지 않는다. 차등 테스트는 계획 파일을 읽지 않는다.
+`--plan` 은 없어졌다 — 안내 한 줄을 내고 실행하지 않는다. 차등 테스트는 계획 파일을 읽지 않는다.
 
 ## 범위
 
@@ -382,11 +337,11 @@ anti-corollary(subagent spray) instantiation은 규모를 두 번 알리는 **tr
 
 모든 범위의 리뷰 diff 는 `scripts/review-diff.sh` 한 자리가 만든다. 문서 경로(기본 `README*` · `CHANGELOG*` — 「설정」 절)에 맞는 문서 파일은 리뷰어에게 가는 diff 에서 빠지고, 실행마다 문서 경로와 리뷰에서 뺀 경로의 수를 알린다. 패턴에 걸려도 모델이 읽는 파일(`CLAUDE.md` · `SKILL.md` · `agents/` · `references/` 아래 등)과 코드는 빼지 않고 이름만 알린다. 문서를 빼고 나니 리뷰할 diff 가 비면 리뷰어 · 차등 테스트 · e2e 를 부르지 않고 `not-certified (scope-empty)` 로 끝난다.
 
-이 실행의 세션 폴더 안에 qg 가 쓴 추적 안 되는 상태 파일은 리뷰에서 건너뛰되, 그 수와 경로를 알린다(`review-i<N>.self-state`). 다른 세션 폴더의 파일 · qg 가 쓰지 않는 이름 · 추적되는 변경 · 커밋된 변경은 그 폴더 아래여도 리뷰한다.
+이 실행의 세션 폴더 안에 qg 가 쓴 추적 안 되는 상태 파일은 리뷰에서 건너뛰되, 그 수와 경로를 알린다(`review-i1.self-state`). 다른 세션 폴더의 파일 · qg 가 쓰지 않는 이름 · 추적되는 변경 · 커밋된 변경은 그 폴더 아래여도 리뷰한다.
 
 git 이 바이너리로 보는 파일(이미지 · 폰트 같은 진짜 바이너리, `.gitattributes` 의 `-diff` · `binary`, 앞 8KB 에 NUL 바이트가 든 파일)은 리뷰 diff 에 「Binary files … differ」 한 줄로만 든다 — 그 파일의 바이트는 리뷰어에게 넣지 않는다. 그 파일은 지운 경우에도(지운 줄이 같은 한 줄 뒤에 가려진다) 리뷰한 것으로 세지 않고 경로마다 `바뀐 경로 <이름> 는 바이너리로 보여(.gitattributes 의 -diff · binary 이거나 NUL 바이트) 리뷰 diff 에 내용이 없어 리뷰하지 않았다` 를 내며, 리뷰 diff 가 `degraded: yes` 가 되어 그 실행은 인증되지 않는다(`not-certified (error-axis)`) — 이미지가 든 변경도 그렇다. 모드만 바뀐 바이너리는 diff 에 전부 보이므로 알리지 않는다.
 
-생성 파일은 리뷰 diff 에서 빠진다 — 이름 규칙(`scripts/gen_files.py` 의 닫힌 목록)에 맞고 기준에도 있던 파일과, 기준 브랜치의 `.gitattributes` 에 `linguist-generated` 로 적힌 파일이다. 뺀 경로와 그 diff 는 `review-i<N>.gen-files` · `review-i<N>.gen.diff` 에 남고 결과 파일의 `## 생성 파일` 절에 적힌다. 속성은 기준 브랜치에서 읽으므로 리뷰하는 변경이 스스로 `.gitattributes` 를 고쳐 파일을 빼지는 못한다 — 변경이 그 표시를 달거나 뗀 파일은 리뷰에 남기고, 새로 생긴 이름 규칙 파일도 표시만 달고 리뷰한다. 기준에 있던 파일이라도 종류나 모드가 바뀌었으면(링크로 바뀜 · 실행 비트) 표시만 달고 리뷰한다. 범위 모드(`range`)의 시작이 기본 브랜치(`origin/HEAD`)에 머지된 커밋이 아니면 — 좁은 재리뷰나 쌓인 PR — 근거를 시작이 아니라 시작과 기본 브랜치의 머지 기준에서 읽고, `origin/HEAD` 가 없으면 빼지 않고 표시만 단다. 바뀐 파일이 생성 파일뿐이면 아무것도 빼지 않는다. 이름 규칙에 걸리는 파일을 리뷰에 되돌리려면 기준 브랜치의 `.gitattributes` 에 `<경로> -linguist-generated` 를 적는다. 바뀐 파일 하나가 너무 커서(기준은 `scripts/review_batches.py`) 리뷰 diff 에 본문을 싣지 못하면 그 경로는 머리 줄과 알림 한 줄만 들고 리뷰하지 않은 것으로 세어, 리뷰 diff 가 `degraded: yes` 가 되고 그 실행은 인증되지 않는다(`not-certified (error-axis)`).
+생성 파일은 리뷰 diff 에서 빠진다 — 이름 규칙(`scripts/gen_files.py` 의 닫힌 목록)에 맞고 기준에도 있던 파일과, 기준 브랜치의 `.gitattributes` 에 `linguist-generated` 로 적힌 파일이다. 뺀 경로와 그 diff 는 `review-i1.gen-files` · `review-i1.gen.diff` 에 남고 결과 파일의 `## 생성 파일` 절에 적힌다. 속성은 기준 브랜치에서 읽으므로 리뷰하는 변경이 스스로 `.gitattributes` 를 고쳐 파일을 빼지는 못한다 — 변경이 그 표시를 달거나 뗀 파일은 리뷰에 남기고, 새로 생긴 이름 규칙 파일도 표시만 달고 리뷰한다. 기준에 있던 파일이라도 종류나 모드가 바뀌었으면(링크로 바뀜 · 실행 비트) 표시만 달고 리뷰한다. 범위 모드(`range`)의 시작이 기본 브랜치(`origin/HEAD`)에 머지된 커밋이 아니면 — 좁은 재리뷰나 쌓인 PR — 근거를 시작이 아니라 시작과 기본 브랜치의 머지 기준에서 읽고, `origin/HEAD` 가 없으면 빼지 않고 표시만 단다. 바뀐 파일이 생성 파일뿐이면 아무것도 빼지 않는다. 이름 규칙에 걸리는 파일을 리뷰에 되돌리려면 기준 브랜치의 `.gitattributes` 에 `<경로> -linguist-generated` 를 적는다. 바뀐 파일 하나가 너무 커서(기준은 `scripts/review_batches.py`) 리뷰 diff 에 본문을 싣지 못하면 그 경로는 머리 줄과 알림 한 줄만 들고 리뷰하지 않은 것으로 세어, 리뷰 diff 가 `degraded: yes` 가 되고 그 실행은 인증되지 않는다(`not-certified (error-axis)`).
 
 추적 안 되는 중첩 레포(바깥 레포 안에 든 다른 git 레포)와 기준의 `.gitmodules` 에 선언되지 않은 새 · 바뀐 gitlink(스테이지 · 커밋한 중첩 레포, 토픽 봉인이 만든 gitlink 포함 — 모든 범위)는 리뷰하지 않는다. 그 안의 파일을 안전하게 읽을 길이 없어서다 — 그 레포의 무시 규칙대로 파일을 고르려면 그 안에서 git 을 돌리거나 그 레포 설정을 믿어야 하는데, 그 설정이 명령을 돌리거나 링크가 레포 밖 파일을 리뷰에 싣는다. 그래서 그 안에서 git 프로세스나 그 레포 설정이 고른 명령을 돌리지 않고 그 안의 파일을 리뷰에 싣지 않는다(git 은 gitlink 의 커밋 줄을 보이려고 그 HEAD 만 읽는다). 대신 그 경로마다 중첩 레포면 `추적 안 되는 중첩 레포 <이름> 는 리뷰하지 않았다 — 그 레포 설정을 믿지 않고는 안을 안전하게 읽을 수 없다. .gitignore 에 넣거나 레포 밖으로 옮긴 뒤 다시 돌려라` 를, gitlink 면 `기준의 .gitmodules 에 선언되지 않은 gitlink <이름> 는 리뷰하지 않았다 — diff 에는 커밋 줄만 있다. 그 안의 변경은 따로 리뷰하고, 하위 모듈로 들일 것이 아니면 git rm --cached 로 빼라` 를 내고(찍는 이름은 이스케이프하고 백틱은 `\x60` 으로 바꾼다), 리뷰 diff 가 `degraded: yes` 가 되어 그 실행은 인증되지 않는다(`not-certified (error-axis)`). 리뷰하는 변경이 더한 `.gitmodules` 의 `ignore = all` 이나 사용자 설정 `diff.ignoreSubmodules` 는 gitlink 를 숨기지 못한다(`--ignore-submodules=none`). 선언된 하위 모듈의 커밋 변경은 그대로 둔다. 하위 모듈은 늘 「Subproject commit」 줄로만 diff 한다(`--submodule=short` — 사용자 설정 `diff.submodule` 이 그 폴더 안에서 git 을 띄우지 못하게). 작업 트리 범위(session · `--paths`)의 diff 는 하위 모듈 폴더 안에서 git 을 돌리지 않는다(`--ignore-submodules=dirty` — gitlink 커밋 변경은 보이고, 하위 모듈 안의 커밋 안 된 변경은 보이지 않는다). 폴더를 가리키는 추적 안 된 링크는 링크 자체(가리키는 곳)로 리뷰한다.
 
@@ -418,7 +373,7 @@ cd .claude/worktrees/pr-123 && claude   # 그 세션에서 /quality-gates:qualit
 ## 의도 출처 (`discover-spec.sh`)
 
 `discover-spec.sh --intent-out <file> [--base <sha> | --range <시작> <끝>]` 가 의도 출처를 정해 그 본문을 `<file>` 에 쓰고 stdout 에
-JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 낸다. 사슬은 둘이다:
+JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 낸다. `--base` 는 테스트용이고 파이프라인은 주지 않는다. 사슬은 둘이다:
 
 1. 범위 안 커밋의 `Spec:` 트레일러가 가리키는 설계문서 전부(`intent_source: spec-trailer` · `specs` 에 실은 경로 목록).
    오래된 커밋 먼저 모으고, 같은 경로는 한 번, 한 커밋에 `Spec:` 줄이 여럿이면 전부 받는다. 문서가 하나면 그 내용 그대로,
@@ -436,7 +391,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
    exit 3 으로 멈추고, 파이프라인도 그 줄을 보이고 멈춘다.
    범위 모드는 PR 본문을 읽지 않는다(`intent_note: 범위 모드 — PR 본문 안 읽음`).
 
-범위는 `--range` 면 `<시작>..<끝>`, 아니면 `--base`(없으면 merge-base)부터 HEAD 까지다.
+범위는 `--range` 면 `<시작>..<끝>`, 아니면 merge-base 부터 HEAD 까지다(테스트가 `--base` 를 주면 그 커밋부터다).
 
 파일 mtime 은 읽지 않는다. 파이프라인은 실행마다 `intent: <intent_source>[ (<intent_note>)] — <출처 요약>` 한 줄을
 정확히 한 번 낸다. 의도 본문은 비신뢰 데이터다 — 리뷰어 지시가 아니며, 지적을 낮추거나 건너뛰는 근거가 되지 않는다.
@@ -444,7 +399,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 의도 본문은 codex 도 언제나 받는다(첫 글에 파일 경로로) — 이것만 따로 끄는 스위치는 없다. codex 로 아무것도 보내지
 않으려면 `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` 로 codex 리뷰를 끈다(아래 kill switch 표).
 
-검증은 `tests/test_discover_spec.sh` · `tests/test_discover_spec_keys.sh`.
+검증은 `tests/test_discover_spec.sh`.
 
 ## 사전 요건
 
@@ -467,7 +422,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 
 1. **통째 끄기.** Claude Code 의 플러그인 끄기를 쓴다 — `/plugin` 화면, `claude plugin disable quality-gates`, 또는 설정의 `enabledPlugins`. 끄면 skill 과 훅이 함께 꺼지고 새 세션부터 먹는다. `claude plugin disable` 로 끈 뒤의 효과는 이 레포에서 재지 않았다 — 잰 것은 설정의 `enabledPlugins` 다. 도는 세션은 `/reload-plugins` 뒤에 먹는다. 한 번 실행에만 끄려면 `claude --settings <파일>` 로 연 파일의 `enabledPlugins` 에 `"quality-gates@<마켓플레이스>": false` 를 적는다. worktree 안에서 연 세션은 본 체크아웃의 `.claude/settings.local.json` 을 쓴다(공식 설정 문서 기준이다 — 이 레포에서 재지 않았다).
 
-2. **끄기 변수를 주는 두 길.** 셸 환경변수로 주거나, Claude Code 설정(`settings.json`)의 `env` 칸에 적는다. `env` 칸의 값이 Bash 로 도는 스크립트에 닿는지는 재지 않았다. 확인하는 법: 적은 뒤 이 플러그인의 진입 skill 을 부르면 첫머리에 `[devbrew-switch] 꺼져 있다 — …` 줄이 보인다. 보이지 않으면 셸 환경변수로 준다. 이 줄은 사전 검사가 값을 본 것이다 — 같은 세션의 Bash 로 도는 스크립트가 같은 환경을 물려받는다는 전제에 선다. 실제로 건너뛰었는지는 그 단계의 건너뜀 알림으로 본다.
+2. **끄기 변수를 주는 두 길.** 셸 환경변수로 주거나, Claude Code 설정(`settings.json`)의 `env` 칸에 적는다. 설정 파일의 `env` 값은 세션 환경 변수로 실린다 — Claude Code 2.1.303 에서 `.claude/settings.json` 과 `.claude/settings.local.json` 에 하나씩 따로 두고 헤드리스로 한 번씩 돌려 쟀고, 대화형 세션은 재지 않았다. 확인하는 법: 적은 뒤 이 플러그인의 진입 skill 을 부르면 첫머리에 `[devbrew-switch] 꺼져 있다 — …` 줄이 보인다. 보이지 않으면 셸 환경변수로 준다. 이 줄은 사전 검사가 값을 본 것이다 — 같은 세션의 Bash 로 도는 스크립트가 같은 환경을 물려받는다는 전제에 선다. 실제로 건너뛰었는지는 그 단계의 건너뜀 알림으로 본다.
    사전 검사 스크립트(`scripts/entry_preflight.py`)나 `python3` 가 없으면 플랫폼이 호출을 끊는다(헤드리스에서는 출력 없이 끝난다).
 
 3. **표.**
@@ -498,8 +453,9 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 
 - `DEVBREW_QUALITY_GATES_DOC_PATHS`: `README*,CHANGELOG*` (리뷰에서 뺄 문서 경로 — 아래 「문서 경로」)
 - `DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT`: 90 (e2e 부팅의 준비 신호를 기다리는 초 — 넘으면 판정안이 「미확인(부팅 실패)」)
-- `DEVBREW_QUALITY_GATES_TTL_HOURS`: 24 (sibling 세션 폴더 TTL; 더 오래된 폴더는 `/quality-gates:quality-pipeline` 시작마다 GC)
-- `DEVBREW_QUALITY_GATES_GC_VERBOSE`: unset (`1`로 설정 시 GC sweep 진단을 stderr로)
+- `DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS`: 5 (문서 비평이 대상마다 도는 라운드의 상한, 범위 1–10 — 0 은 1 로, 10 보다 크면 10 으로 맞춘다)
+- `DEVBREW_QUALITY_GATES_TTL_HOURS`: 24 (sibling 세션 폴더 TTL; 더 오래된 폴더는 `/quality-gates:quality-pipeline` 이 세션 폴더를 새로 만들 때 GC)
+- `DEVBREW_QUALITY_GATES_GC_VERBOSE`: unset (`1`로 설정 시 GC 가 지운 것을 stdout 으로 알린다)
 
 ### 문서 경로 (`DEVBREW_QUALITY_GATES_DOC_PATHS`)
 
@@ -513,24 +469,22 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 - **빼는 것은 문서 파일뿐** — 확장자가 `.md` · `.markdown` · `.rst` · `.txt` · `.adoc` 이거나 이름이 `README` ·
   `CHANGELOG` 인 파일만 빠진다. `.mdx` 는 코드를 실행하므로 코드로 리뷰한다. 어떤 도구(예: Docusaurus)는 `.md` 도 MDX 로 읽어 실행하므로, 그런 레포에서는 패턴이 코드를 담은 `.md` 를 리뷰에서 뺄 수 있다 — 패턴을 그에 맞게 고른다. 그중 모델이 읽는 파일(`CLAUDE.md` · `AGENTS.md` · `SKILL.md`, 또는 경로에 `agents` · `skills` ·
   `commands` · `references` · `templates` · `hooks` · `.claude` · `.claude-plugin` 이 든 파일)과 코드는 패턴에 걸려도 남기고 이름을 알린다.
-- **어디에 두나** — 셸 환경 변수로 두거나, `.claude/settings.json` · `.claude/settings.local.json` 의 `env` 에 둔다. 설정 파일의
-  `env` 는 세션 환경 변수로 실린다(실측: Claude Code 2.1.303, 두 파일을 하나씩 따로 둔 헤드리스 실행 각 한 번 — 대화형 세션은 재지 않았다).
+- **어디에 두나** — 셸 환경 변수로 두거나, `.claude/settings.json` · `.claude/settings.local.json` 의 `env` 에 둔다.
+  설정 파일의 `env` 값은 세션 환경 변수로 실린다 — Claude Code 2.1.303 에서 `.claude/settings.json` 과 `.claude/settings.local.json` 에 하나씩 따로 두고 헤드리스로 한 번씩 돌려 쟀고, 대화형 세션은 재지 않았다.
 - **리뷰 대상이 자기 범위를 못 정한다** — 리뷰하는 변경이 두 설정 파일 중 하나에서 이 키를 바꾸면 이 값을 쓰지 않고 기본 목록으로
   돌아가며, 공시 줄의 출처가 「기본 — 이 변경이 설정을 바꿨다」가 된다. git 이 무시하는 추적 안 된 `settings.local.json` 은
   변경에 들지 않으므로 그대로 쓴다.
 
-**`.claude/quality-gates/baseline-cache/`** — 12.x 까지의 판이 남긴 기준선 캐시 폴더다. 13.0.0 은 이 폴더를
-쓰지도 읽지도 않고 GC 도 지우지 않는다 — 남아 있으면 직접 지워도 된다.
+**`.claude/quality-gates/baseline-cache/`** — 옛 판이 남긴 기준선 캐시 폴더다. 지금은 쓰지도 읽지도 않고 GC 도
+지우지 않는다 — 남아 있으면 직접 지워도 된다.
 
 ### Kill switches (보안 컨트롤)
 
-끄기 변수는 보안 컨트롤이다. 아래는 source-of-truth 인벤토리.
+끄기 변수는 보안 컨트롤이다. 아래는 변수마다 자세한 동작이다. 이름 · 끄는 것 · 상태의 정본은 [`switches.md`](switches.md) 다.
 
-**보안 — 기본값이 대상 저장소의 코드를 호스트 권한으로 실행한다.** ② 차등 테스트가 매
-`/quality-gates:quality-pipeline` 마다 상시 도는 v9.0.0 이후,
-기준선·HEAD 두 트리에서 어댑터의 `setup_cmd`(`npm ci` 등 install lifecycle 스크립트) ·
-테스트 스위트가 **기본으로, 별도 동의 질문 없이** 호스트 권한으로 돈다 — 이전에는 게이트
-범위 질문에서 "Run both gates" 를 골라야만 닿던 표면이다. 그 실행(setup · 러너 · 테스트)을
+**보안 — 기본값이 대상 저장소의 코드를 호스트 권한으로 실행한다.** ② 차등 테스트까지 간 실행은
+기준선·HEAD 두 트리에서 어댑터의 `setup_cmd`(`npm ci` 등 install lifecycle 스크립트)와
+테스트 스위트를 **기본으로, 별도 동의 질문 없이** 호스트 권한으로 돌린다. 그 실행(setup · 러너 · 테스트)을
 끄는 스위치는 아래 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이다. e2e 는 사람이 고른 시나리오의 부팅
 명령을 호스트 권한으로 실행한다 — 시나리오를 고르는 것이 그 실행의 승인이고, 같은 스위치가
 그 실행을 막는다(`e2e-state.sh` — CLI 직접 걷기에서는 그 게이트가 명령마다의
@@ -564,9 +518,6 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 |---|---|
 | `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` | ② 차등 테스트를 통째로 건너뛴다(리뷰 대상 저장소의 코드를 호스트 권한으로 돌리지 않는다). 판정은 `not-certified (kill-switch)` 다 — `clean` 도 실패도 아니다. `run-test-selection.sh` 도 집행한다(`run` 이 저장소 코드를 돌리지 않는다). 같은 약속으로 e2e 부팅도 막는다 — `e2e-state.sh` 가 지문 · 부팅을 거부하고 판정 줄의 e2e 칸이 `꺼짐(kill switch)` 이다. 코드 리뷰와 문서 비평, spec-distill 문서 리뷰의 codex 에게는 첫 글에 테스트와 재현 코드를 돌리지 말라고 적고 쓰기 자리를 주지 않지만, 명령 실행 자체는 막지 못한다. |
 
-자체 테스트 격리용 샌드박스(`create-sandbox` · `mutation-guard`)와 그 스위치는 v10.0.0 에서
-plugin-audit 로 옮겼다가 2026-12-05 플러그인째 지웠다.
-
 **게시 disable (판정에는 영향 없음):**
 
 | Env var | 효과 |
@@ -577,8 +528,8 @@ plugin-audit 로 옮겼다가 2026-12-05 플러그인째 지웠다.
 
 qg 는 최종 판정 수치를 레포 코드가 돌기 전 또는 만든 직후에 읽어 지킨다. 중간 단계와 레포 코드가 남긴 프로세스의 영향은 막지 않는다. 판정 뒤 게시 단계(게시를 시도할지는 `range-scope.txt` 유무로 정하고, 이미 게시했는지는 GitHub 에 같은 본문의 댓글이 있는지로 정한다 — result.md 의 `## 게시` 줄은 읽지 않는다)도 같다.
 
-- 최종 판정 줄의 수치 · 축은 숫자를 만든 직후의 펜스가 낸 결과 줄(`qg-verdict-args: …`)에서 온다 — 리뷰 축은 차등 테스트 전(Step 3.9), 차등 축은 차등 테스트 직후(D5), 범위는 얼린 직후, e2e 칸은 `## e2e` 를 떠나 판정으로 가기 직전(E6 — 걷지 않은 실행도 낸다)이다. 판정 펜스는 세션 폴더를 다시 읽지 않는다.
-- 중간 단계 — Step 4.5 의 표면화, 「낮춘 지적」 게이트와 되올려 다시 합성하기, 고칠 목록 · `result.md` 기록 — 는 차등 테스트 뒤에 세션 폴더를 다시 읽는다. 되올려 다시 합성하기가 낸 리뷰 결과 줄은 차등 테스트 뒤의 세션 폴더에서 만들어진다 — 그래서 최종 판정 펜스는 그 줄이 차등 테스트 전의 리뷰 결과 줄보다 느슨하면(막는 지적 수가 적거나 결함 · 사유가 빠지면) 판정 없이 멈춘다.
+- 최종 판정 줄의 수치 · 축은 숫자를 만든 직후의 펜스가 낸 결과 줄(`qg-verdict-args: …`)에서 온다 — 리뷰 축은 차등 테스트 전, 차등 축은 차등 테스트 직후, 범위는 얼린 직후, e2e 칸은 `## e2e` 를 떠나 판정으로 가기 직전(걷지 않은 실행도 낸다)이다. 판정 펜스는 세션 폴더를 다시 읽지 않는다.
+- 중간 단계 — 지적을 사용자에게 보이기, 「낮춘 지적」 게이트와 되올려 다시 합성하기, 고칠 목록 · `result.md` 기록 — 는 차등 테스트 뒤에 세션 폴더를 다시 읽는다. 되올려 다시 합성하기가 낸 리뷰 결과 줄은 차등 테스트 뒤의 세션 폴더에서 만들어진다 — 그래서 최종 판정 펜스는 그 줄이 차등 테스트 전의 리뷰 결과 줄보다 느슨하면(막는 지적 수가 적거나 결함 · 사유가 빠지면) 판정 없이 멈춘다.
 - 재비판자 꼬리표를 붙인 diff(`qg_nonce.py`) · 묶음 배정(`review_batches.py`) · 합성 결과(`synthesize_findings.py`)와 문서 비평이 codex 에게 보내는 첫 글은 `scripts/nofollow_write.py` 로 써서 마지막 경로 성분의 링크를 따라가지 않는다. 실행 중 다시 심는 링크는 지키지 않는다.
 - 판정 줄의 「선택 N」 칸은 합성기가 낸 인자를 묶지 않고 옮긴다 — 같은 세션이 낮춰 적을 수 있다. 판정값(통과 · 막음)은 이 칸에 기대지 않는다.
 
@@ -595,17 +546,17 @@ state는 Claude Code 세션마다 `.claude/quality-gates/<session-id>/`에 추�
 - `codex/` — 코드 리뷰와 문서 비평에서 codex 에게 준 첫 글 · 실행 기록 · 답의 원문 · 옮긴 지적 목록. 시작 때 남은 창을 닫고 지운다. 창을 닫지 못하면 실행 기록과 원문은 남기고 알린다.
 - `artifact-critique/` — 문서 비평(`/quality-gates:artifact-critique`) 몫 폴더. 병합된 지적과 그 끝 값 사본 · 반박자 응답을 대상 · 라운드마다 둔다.
 
-`result.md` 를 빼고 위 파일은 `/quality-gates:quality-pipeline` 시작 때 지운다(`suite-lock-path.txt` 는 시작 스크립트가 다시 쓴다). `artifact-critique/` 는 세션 폴더와 수명이 같다.
+`result.md` 와 `artifact-critique/` 는 세션 폴더와 수명이 같다. 나머지 파일은 `/quality-gates:quality-pipeline` 시작마다 지운다(`suite-lock-path.txt` 는 시작 스크립트가 다시 쓴다).
 
 Review scope 자체는 세션 state 로 추적되지 않는다 — `/quality-gates:quality-pipeline` 매 턴 git 에서 직접
 도출된다(branch diff against base, worktree 자체 변경분과 union).
 
-stale sibling 폴더(mtime이 `DEVBREW_QUALITY_GATES_TTL_HOURS`(기본 24h)보다 오래된)는
-`/quality-gates:quality-pipeline` 실행 시 garbage-collect됩니다. 자기 세션 폴더는 `/quality-gates:quality-pipeline` 시작마다 `setup-qg.sh` 가 지우고
-다시 만든다(SID 패턴을 통과한 값으로만 지운다 — E1). 같은 세션에서 게시 펜스가 그 폴더에 쓴
-파일(`comment.md` 등)도 함께 지워진다. `CLAUDE_CODE_SESSION_ID` 가 있으면 그와 다른
+다른 세션의 폴더는 그 안의 가장 새 파일 시각이 `DEVBREW_QUALITY_GATES_TTL_HOURS`(기본 24시간)보다 오래되면
+`/quality-gates:quality-pipeline` 실행 때 지워진다. 자기 세션 폴더는 앞 실행이 끝났으면(`result.md` 에 `## 판정` 이 있으면)
+`setup-qg.sh` 가 새로 만들고, 끝나지 않았으면 폴더와 `result.md` 를 두고 앞 실행의 파일만 지운다. 폴더를 지울 때는 세션 id 꼴
+검사를 통과한 값만 쓴다. 게시 펜스가 그 폴더에 쓴 파일(`comment.md` 등)은 어느 쪽이든 지워진다. `CLAUDE_CODE_SESSION_ID` 가 있으면 그와 다른
 `--session-id` 는 거부한다 — 다른 세션의 폴더를 지우지 않는다. 거부 글 끝에 이 세션의 id 를
-적는다 — 파이프라인 진입(P2)은 그 값으로 한 번 다시 돈다.
+적고, 파이프라인은 그 값으로 한 번 다시 시작한다.
 
 **`.claude` 나 `.claude/quality-gates` 가 심볼릭 링크면 `/quality-gates:quality-pipeline` 은 돌지 않는다** — 링크가 리포 안을
 가리켜도 setup 이 거부 줄 하나를 내고 exit 1 로 멈춘다(링크 너머를 지울 수 있어서다). 해법은 그 자리를

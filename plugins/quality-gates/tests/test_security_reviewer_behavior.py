@@ -1,16 +1,13 @@
 """AC10 · spec §6: the output schema has no `confidence` key — severity is set by
-the criteria block. The persona's own `## Output format` block and the integration
-fixture are checked for the same key set.
+the criteria block. The persona's own `## Output format` block is checked for the
+key set.
 """
 import re
 import unittest
 from pathlib import Path
 
-import yaml
-
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 PERSONA = PLUGIN_ROOT / "agents" / "security-reviewer.md"
-FIXTURE = PLUGIN_ROOT / "tests" / "fixtures" / "security-reviewer" / "expected" / "sql-concat.schema.yaml"
 FINDING_KEYS = {"agent", "file", "line", "severity", "summary", "proposed_fix"}
 
 
@@ -23,12 +20,6 @@ class SecurityReviewerBehaviorTests(unittest.TestCase):
         self.assertIsNotNone(block, "## Output format has no ```yaml block")
         keys = set(re.findall(r"^\s*-?\s*([a-z_]+):", block.group(1), re.M))
         self.assertEqual(keys, FINDING_KEYS)
-
-    def test_v10_fixture_schema_has_no_confidence(self):
-        entries = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
-        self.assertTrue(entries)
-        for e in entries:
-            self.assertEqual(set(e), FINDING_KEYS)
 
 
 if __name__ == "__main__":

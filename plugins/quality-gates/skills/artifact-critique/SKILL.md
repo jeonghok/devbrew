@@ -26,7 +26,7 @@ allowed-tools:
 | `[devbrew-entry] ok …` | 아래 의존 확인 펜스로 간다 |
 | `[devbrew-entry] error …` | artifact-critique 사전 검사가 실패했다는 것과 `reason=` 값을 알리고 멈춘다 |
 | `[shell command execution disabled by policy]` | `disableSkillShellExecution` 정책이 artifact-critique 사전 검사를 막았다는 것을 알리고 멈춘다 |
-| 감시줄 없음 · 그 밖 | 그 자리에 감시줄이 없어(치환 실패 · 출력 소실) artifact-critique 사전 검사 결과가 없다는 것을 알리고 멈춘다 |
+| 감시줄 없음 · 그 밖 | 그 자리에 감시줄이 없어(치환 실패 · 출력 소실) artifact-critique 사전 검사 결과가 없다는 것과 정책 설정과는 무관하다는 것을 알리고 멈춘다 |
 
 의존 확인 — 아래 펜스를 Bash 로 한 번 돌린다.
 
@@ -44,8 +44,8 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 # Artifact Critique (`/quality-gates:artifact-critique`)
 
 비-코드 산출물 하나 이상을 대상으로 **비평 → 수정 → 재비평**을 자율 반복한다(「고치며 돌기」). 판정은
-산문이 아니라 결정론 헬퍼(§10 스키마 위 순수 함수)가 내리고, 리뷰어는 산출물을 고치지 못한다
-— 비평자와 반박자는 read-only 이고 codex 는 버릴 복사본에서만 쓴다. 수정·커밋은 이 오케스트레이터(writer)만 한다 (Law 2). 라운드마다 git 커밋으로 버저닝.
+산문이 아니라 결정론 헬퍼(비평자 · 반박자의 `## Output` 스키마 위 순수 함수)가 내리고, 리뷰어는 산출물을 고치지 못한다
+— 비평자와 반박자는 read-only 이고 codex 는 버릴 복사본에서만 쓴다. 수정·커밋은 이 오케스트레이터(writer)만 한다. 라운드마다 git 커밋으로 버저닝.
 「지적만 받기」(`--findings-only`)는 대상마다 한 라운드 비평만 받아 보고하고 편집 · 커밋을 하지 않는다.
 
 ## kill switch
@@ -239,7 +239,7 @@ Agent({
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact critique round N critic i",
-  prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n그 경로의 지금 산출물을 비평하고 §10 Finding YAML을 emit하라."
+  prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n그 경로의 지금 산출물을 비평하고 네 지침의 `## Output` 의 Finding YAML을 emit하라."
 })
 ```
 
@@ -339,13 +339,13 @@ python3 -I "$QG/scripts/qg_nonce.py" attach "$M" "$AC/merged-t${T}-r${R}-slot.tx
 
 **3. adversarial** — `artifact-adversarial`(반박자) 디스패치(read-only). 2.5 의 끝 값 사본 경로
    (`MERGED_FINDINGS_FILE` = `$AC/merged-t<T>-r<R>-slot.txt`)를 칸에 싣는다 — 내용을 싣지 않는다. 반박자는 그 파일을
-   끝까지 읽고 끝 값을 응답 맨 앞에 적은 뒤 §10 verdict를 낸다(`finding_key`=각 finding의 `dedup_key`). 파일을 읽지
+   끝까지 읽고 끝 값을 응답 맨 앞에 적은 뒤 `## Output` 의 verdict를 낸다(`finding_key`=각 finding의 `dedup_key`). 파일을 읽지
    못한 반박자는 `QG_INPUT_UNREADABLE: <읽지 못한 경로>` 한 줄만 답한다.
    `project_dir` + E2c 가 인가한 `canonical`(raw `<path>` 아님)을 스레딩한다. adversarial 은 egress 도구가 없다(`tools: Read, Grep, Glob`)
    — 그래도 산출물을 read 하므로 E2c 가 인가한 그 경로로 읽게 critic · codex 와 같은 canonical 을 넘긴다.
    **병합 사본 경로(각 finding의 `dedup_key` 가 그 파일에 있다)를 칸에 싣는 것이 빠지면** adversarial이
-   `finding_key`를 echo할 수 없어 모든 finding이 미판정(unadjudicated) 처리된다(§10 fail-closed
-   경로, Issue 1의 false-convergence 가드가 막아주는 케이스와 직결):
+   `finding_key`를 echo할 수 없어 모든 finding이 미판정(unadjudicated) 처리된다(합성기의 fail-closed
+   경로, false-convergence 가드가 막아주는 케이스와 직결):
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -362,7 +362,7 @@ Agent({
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact adversarial review round N",
-  prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n병합된 keyed findings 는 아래 경로의 파일이다 — 끝까지 읽고, 각 finding의 dedup_key를 finding_key로 echo하며 §10 verdict(confirm/downgrade/reject)를 매겨라:\n<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>"
+  prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n병합된 keyed findings 는 아래 경로의 파일이다 — 끝까지 읽고, 각 finding의 dedup_key를 finding_key로 echo하며 네 지침의 `## Output` 의 verdict(confirm/downgrade/reject)를 매겨라:\n<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>"
 })
 ```
 
@@ -423,7 +423,7 @@ python3 "$QG/scripts/synthesize_artifact_findings.py" --phase synth --findings "
 
 **5. 수렴 체크** — `converged: true`(kept CRITICAL/IMPORTANT == 0, degraded 아님)면 **수렴,
    루프 종료**. SUGGESTION만 남으면 수렴으로 간주(목록만 surface, 수정 안 함). 수렴 판정은
-   독립 kept 집합이 결정(오케스트레이터 자기판단 아님 — Law 2).
+   독립 kept 집합이 결정(자기가 고친 것을 스스로 판정하지 않는다 — 오케스트레이터 자기판단 아님).
 
 **6. 수정 적용** — 미수렴이면, 편집 *직전* 대상 경로를 다시 인가한다(E2c가 read 前
 primary 인가를 했고, 이 재확인은 라운드 간 symlink swap을 잡는 TOCTOU 재검증):
@@ -477,7 +477,7 @@ artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnat
 히스토리에 이 줄로 남긴다 — 선택지를 골랐으면 `label` 과 선택지 이름, 기타 칸에 썼으면 `typed` 와 그 글 그대로:
 `추가 라운드 승인: <label | typed> · <원문>`
 
-## 종료 & 최종 요약 (AC11)
+## 종료 & 최종 요약
 
 **codex 창 닫기.** 그 대상에서 `start` 를 불렀으면 루프가 어느 경로로 끝나든(수렴 · 상한 · 지적만 받기 · 인가 거부나 커밋 실패 같은 중간 멈춤) 요약을
 쓰기 전에 이 펜스를 돈다. 중간 멈춤이면 `close` 에 `--now` 를 붙인다. 판결은 `codex-review.md` 대로 읽는다. 반박자에게 넘긴 뒤에 나온 답의
@@ -502,7 +502,7 @@ RD="$TOP/.claude/quality-gates/<session-id>"
 - **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관): 그 수와, 마지막 라운드의
   `unadjudicated_items` 를 하나씩 판정하지 못한 지적이라는 것과 함께.
 
-## Law 2 보증
+## 리뷰어는 읽기만 한다
 
 critic·adversarial 은 read-only 다(`tools:` allowlist). codex 는 버릴 복사본과 자기 임시 폴더에만 쓸 수 있고, 거기서 고친 것은
 원래 레포에 오지 않는다. 산출물의 수정·커밋은 이 오케스트레이터만. **매 라운드 독립 critic이 게이트**: 라운드 N의 수정을 라운드 N+1의

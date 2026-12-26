@@ -72,8 +72,6 @@ WTPATH=$(cd "$REPO" && "$WT" create-baseline "$base_sha" "remove-test12345" 2>/d
 rm -rf "$REPO"
 
 # --- 새 자리 · 자기 것만 지운다 (AC11 · AC12 · AC13 · AC15) ---
-head_rel() { printf '.claude/worktrees/qg-%s-%s' "$1" "${2:0:8}"; }
-
 echo "[new_location]"
 for mode in plain ignore; do
   mk_repo "$mode"; TOP=$(cd "$REPO" && pwd -P); sha=$(cd "$REPO" && git rev-parse HEAD)
@@ -540,7 +538,10 @@ empty_slot() {   # <자리> — 앞 케이스가 남긴 것과 두 레포의 등
   git -C "$A" worktree prune; git -C "$B" worktree prune
 }
 b_worktree() { empty_slot "$1"; git -C "$B" worktree add -q --detach "$1" && echo mine > "$1/precious"; }   # <자리>
-own_copy() { empty_slot "$1"; (cd "${1%/.claude/worktrees/*}" && "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt" >/dev/null); }
+own_copy() {   # <자리>
+  empty_slot "$1"; (cd "${1%/.claude/worktrees/*}" && "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt" >/dev/null)
+  [ -f "$1/.git" ] || no "준비: own_copy 가 사본을 만들지 못했다: $1"
+}
 run_in() { local d="$1"; shift; out=$(cd "$d" && env "$@" 2>"$ISO_HOME/err"); rc=$?; }   # <폴더> [이름=값...] <명령...> — out · rc · $ISO_HOME/err
 kept() {   # <이름> <자리>
   assert_eq "$rc:$out" "2:" "[$1] rc 2 이고 표준 출력은 비었다"
@@ -571,8 +572,19 @@ for how in remove create-head; do
 done
 own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$B" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '# 메모\n' >> "$HEAD_SLOT/.git"
 run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · .git 에 줄이 덧붙었다 · 옛 등록" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$B" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '%s\r\n# 메모\r\n' "$(cat "$HEAD_SLOT/.git")" > "$HEAD_SLOT/.git"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · .git 이 CRLF 이고 줄이 덧붙었다 · 옛 등록" "$HEAD_SLOT"
 own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$C" worktree prune; git -C "$C" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '# 메모\n' >> "$HEAD_SLOT/.git"
 run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · 저장소 경로에 줄바꿈 · .git 에 줄이 덧붙었다" "$HEAD_SLOT"
+# 읽다가 실패한 .git 을 가리키는 곳이 없는 것으로 보면 옛 등록이 자기 사본으로 만든다
+FAKECAT="$ISO_HOME/fakecat"; mkdir -p "$FAKECAT"
+for how in "아무것도 못 읽음|exit 1" "앞부분만 읽음|printf 'gitdir: /no'; exit 1"; do
+  printf '#!/bin/bash\n%s\n' "${how#*|}" > "$FAKECAT/cat"; chmod +x "$FAKECAT/cat"
+  own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$B" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"
+  run_in "$A" "PATH=$FAKECAT:$PATH" "$WT" remove "$HEAD_SLOT"
+  kept "남의 worktree · .git 읽기 실패(${how%%|*})" "$HEAD_SLOT"
+  assert_contains "$(cat "$ISO_HOME/err")" "읽지 못해" "[.git 읽기 실패(${how%%|*})] 까닭을 댄다"
+done
 b_worktree "$WTS/qg-base-abcdefgh"; run_in "$A" "$WT" create-baseline "$start" abcdefgh1234; kept "create-baseline" "$WTS/qg-base-abcdefgh"
 b_worktree "$HEAD_SLOT"; run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "create-head" "$HEAD_SLOT"
 b_worktree "$WTS/qg-codex-abcdefgh-0a1b2c3d"; run_in "$A" "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d; kept "create-codex" "$WTS/qg-codex-abcdefgh-0a1b2c3d"
@@ -695,7 +707,6 @@ out=$(cd "$REPO" && "$WT" create-baseline "$sha" "ownrec1234567" 2>/dev/null); r
 assert_eq "$rc" "0" "create-baseline rc 0"
 assert_eq "$out" "$(cd "$REPO" && pwd -P)/.claude/worktrees/qg-base-ownrec12" "표준 출력은 만든 경로 한 줄 그대로다"
 assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-ownrec12.purpose)" "qg-base" "만들면 기준선 사본의 주인 기록이 적힌다"
-printf 'mode: range\nstatus: ok\nstart: %s\nend: %s\n' "$sha" "$sha" > "$REPO/range.txt"
 (cd "$REPO" && git commit -q --allow-empty -m second); sha2=$(cd "$REPO" && git rev-parse HEAD)
 printf 'mode: range\nstatus: ok\nstart: %s\nend: %s\n' "$sha" "$sha2" > "$REPO/range.txt"
 hout=$(cd "$REPO" && "$WT" create-head "$sha2" "ownrec1234567" --range "$REPO/range.txt" 2>/dev/null)

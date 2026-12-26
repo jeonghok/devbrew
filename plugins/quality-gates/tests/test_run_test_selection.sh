@@ -7,9 +7,10 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RTS="$(cd -- "$SCRIPT_DIR/.." && pwd)/scripts/run-test-selection.sh"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
+. "$SCRIPT_DIR/lib/rts_leftovers.sh"
 # 이 테스트와 하위 프로세스(uv · 픽스처의 tempfile)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
 _OWN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qg-rts-test.XXXXXX")" || exit 1
-trap 'rm -rf -- "$_OWN_TMP"' EXIT
+trap own_tmp_done EXIT
 export TMPDIR="$_OWN_TMP"
 
 REPO=""; TREE=""
@@ -29,7 +30,6 @@ mktree() {
   git -C "$REPO/main" worktree add -q --detach "$REPO/wt" HEAD || { no "픽스처 worktree 실패"; return 1; }
   TREE="$REPO/wt"
 }
-rmrepo() { cd / && rm -rf "$REPO"; }
 row_of() { awk -F'\t' -v u="$2" '$1 == u { print $2 "\t" $3 "\t" $4 }' "$1"; }
 trailer() { tail -n 1 "$1"; }
 assign() { printf '%s\n' "$@" | bash "$RTS" assign "$TREE" "$REPO/assign.tsv" 2>/dev/null; }
@@ -836,10 +836,10 @@ case_probe_keeps_env_prefix_modules() {
 
 # #392 — 준비 명령(venv · pip)과 러너가 만드는 바이트코드 캐시는 일회용 트리의 git-dir 아래로 간다. 시스템 Python 의
 # 기본 캐시(~/Library/Caches/com.apple.python)에 트리 경로를 본뜬 사본이 남지 않는다. 사용자가 정한 값은 덮지 않는다.
-pyc_fixture() {   # pyc_fixture — venv 준비가 도는 unittest 트리. 테스트는 그때의 sys.pycache_prefix 를 $REPO/probe 에 적는다
+pyc_fixture() {   # pyc_fixture — venv 준비가 도는 unittest 트리. 테스트는 그때의 sys.pycache_prefix 를 $REPO/probe 에, TMPDIR 을 $REPO/probe.tmpdir 에 적는다
   mkrepo
   printf '# 빈 요구 파일 — 준비는 .venv 만 만든다\n' > "$REPO/main/requirements.txt"; printf '.venv/\n' > "$REPO/main/.gitignore"
-  printf 'import os, sys, unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        with open(os.environ["PROBE_OUT"], "w", encoding="utf-8") as fh:\n            fh.write(sys.pycache_prefix or "")\n' > "$REPO/main/tests/test_pyc.py"
+  printf 'import os, sys, unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        with open(os.environ["PROBE_OUT"], "w", encoding="utf-8") as fh:\n            fh.write(sys.pycache_prefix or "")\n        with open(os.environ["PROBE_OUT"] + ".tmpdir", "w", encoding="utf-8") as fh:\n            fh.write(os.environ.get("TMPDIR", ""))\n' > "$REPO/main/tests/test_pyc.py"
   mktree
 }
 pyc_run() { PROBE_OUT="$REPO/probe" bash "$RTS" run "$TREE" unittest per-unit "$REPO/rows.tsv" tests/test_pyc.py 2>/dev/null; }
@@ -876,6 +876,7 @@ case_setup_tmp_in_tree_gitdir() {
   assert_eq "$(ls -A "$REPO/usertmp" | grep -c 'cacert\.pem$')" "0" "setup_tmp_in_tree_gitdir: 사용자 TMPDIR 에 cacert.pem 이 남지 않는다"
   [ -n "$(ls -A "$gd/qg-tmp" 2>/dev/null)" ] && ok "setup_tmp_in_tree_gitdir 양성 짝: 준비가 트리의 git-dir 아래 임시 자리를 썼다" \
     || no "setup_tmp_in_tree_gitdir 양성 짝: $gd/qg-tmp 가 비었거나 없다"
+  assert_eq "$(cat "$REPO/probe.tmpdir" 2>/dev/null)" "$REPO/usertmp" "setup_tmp_in_tree_gitdir: 러너가 받은 TMPDIR 은 부른 쪽의 값이다(준비 단계의 자리가 아니다)"
   rmrepo
 }
 

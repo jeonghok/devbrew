@@ -89,23 +89,14 @@ reconstruct_skill_md() {   # $1 = SKILL.md 절대경로
       }
     }
   ' "$skill" > "$out"; then
-    # ── 스플라이스 후 잔존 포인터 검사 (Task 33 fix round 4, F4) ──────────────
+    # ── 스플라이스 후 잔존 포인터 검사 ──────────────────────────────────────
     #
-    # 위 awk 는 **하드코딩된 한 섹션**(`## Differential test`)만 되접고, 그 헤딩이 없을 때만
-    # 시끄럽게 죽는다. quality-pipeline/SKILL.md 가 **또** 쪼개지면(아직 906줄이다)
-    # 재구성은 여전히 성공하고, 소비자들에게 **새 섹션이 조용히 빠진 문서**를 넘긴다 —
-    # 모든 소비자의 `if ! reconstruct_skill_md` 가드는 "성공"을 보고한다. 이 브랜치의
-    # 헤드라인 실패 클래스가, 그것을 막으려고 만든 수리 뒤에 숨는 것이다.
+    # 위 awk 는 정해 둔 자리(`## Differential test` · `## e2e` 의 Read 펜스)만 되접는다. SKILL.md 가 또 쪼개져도
+    # 재구성은 성공하므로, 소비자는 새 섹션이 빠진 문서를 성공으로 받는다. 그래서 되접히지 않은 포인터가 남았는지 본다.
     #
-    # 판정 술어는 "references 토큰이 남았는가"가 **아니다** — 그러면 오늘 당장 거짓 RED 다.
-    # 재구성 출력에는 `[state-file-format](references/state-file-format.md#history)` 같은
-    # **인라인 상호참조 링크**가 정당하게 남는다(실측: 재구성본 552행). 그것은 되접을
-    # 대상이 아니라 보조 문서 링크다.
-    #
-    # 되접혀야 하는 것은 이 리포가 **조건부 로드 포인터**에 쓰는 관용구다: 자기 줄에 홀로
-    # 선 `Read <…references/x.md>` 지시(quality-pipeline · context-build ·
-    # spec-review 전부 이 형태를 쓴다 — 실측 4곳). 그 줄이 출력에 남았다는 것은 곧
-    # **아직 포인터인 채로 남은 섹션이 있다**는 뜻이다.
+    # 「references 토큰이 남았는가」로는 재지 않는다 — 보조 문서로 가는 인라인 링크는 되접을 대상이 아니라 남아도 된다.
+    # 되접혀야 하는 것은 조건부 로드 포인터, 곧 자기 줄에 홀로 선 `Read <…references/x.md>` 지시다. 그 줄이 출력에
+    # 남았으면 아직 포인터인 채로 남은 섹션이 있다.
     local leftover
     leftover="$(grep -nE '^[[:space:]]*Read[[:space:]]+[^[:space:]]*references/[A-Za-z0-9_./-]+\.md' "$out" || true)"
     if [ -n "$leftover" ]; then
