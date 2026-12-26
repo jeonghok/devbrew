@@ -530,6 +530,40 @@ put more.txt more; g add -A; g commit -qm more; g push -q origin trunk
 out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?
 assert_eq "$rc" "3" "쌓은 커밋: 지금 기본 브랜치 끝이 들어 있지 않으면 멈춘다"
 assert_contains "$out" "$(g rev-parse trunk | cut -c1-8)" "쌓은 커밋: 들어 있지 않은 기본 브랜치 끝을 보인다"
+# 잠금을 기다리는 동안 남이 기본 브랜치를 옮긴다 — 시작할 때 받은 것이 아니라 잠금을 잡은 뒤의 끝과 견준다
+g checkout -q --detach trunk; for n in s1 s2; do g merge -q --no-ff --no-edit "feature/$n"; done
+TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
+live() { (cd "$W" && python3 "$MC" run --roadmap "$RM" --branch feature/s2 --tested "$TOP" "$@" 2>&1); }   # 원격을 받는 실행
+out="$(live)"; rc=$?
+assert_eq "$rc" "0" "쌓은 커밋: 원격을 받아도 그대로면 시험한다"
+(cd "$W" && exec python3 - "$ROOT/plugins/spec-distill/scripts" "$RM" "$T/st-held" "$T/st-go" <<'PY'
+import os, sys, time
+sys.path.insert(0, sys.argv[1])
+import conductor_state as cs, suite_lock as sl, state_path as sp
+lock = sl.lock_path(cs.machine_dir(sp.state_root(), sys.argv[2]))
+sl.take(lock, "other", 0)
+open(sys.argv[3], "w").close()
+end = time.time() + 120
+while not os.path.exists(sys.argv[4]) and time.time() < end:
+    time.sleep(0.1)
+sl.drop(lock)
+PY
+) & holder=$!
+i=0; while [ ! -e "$T/st-held" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+PYTHONUNBUFFERED=1 live --wait 120 > "$T/st-out" & waiter=$!   # 기다린다는 줄을 바로 읽는다
+i=0; while ! grep -q '기다린다(줄)' "$T/st-out" && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+assert_contains "$(cat "$T/st-out")" "기다린다(줄)" "쌓은 커밋: 바탕 — 잠금을 기다리는 중이다"
+git clone -q "$T/st.git" "$T/st-other"
+git -C "$T/st-other" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -q --allow-empty -m moved
+git -C "$T/st-other" push -q origin trunk; : > "$T/st-go"
+wait "$waiter"; rc=$?; wait "$holder"
+assert_eq "$rc" "3" "쌓은 커밋: 잠금을 기다리는 동안 기본 브랜치가 움직였으면 멈춘다"
+assert_contains "$(cat "$T/st-out")" "$(git -C "$T/st-other" rev-parse HEAD | cut -c1-8)" "쌓은 커밋: 움직인 기본 브랜치 끝을 보인다"
+g reset -q --hard origin/trunk; g checkout -q --detach trunk; for n in s1 s2; do g merge -q --no-ff --no-edit "feature/$n"; done
+TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
+g remote set-url origin "$T/none.git"; out="$(live)"; rc=$?; g remote set-url origin "$T/st.git"
+assert_eq "$rc" "3" "쌓은 커밋: 원격을 받지 못하면 멈춘다"
+assert_contains "$out" "원격을 다시 받지 못해" "쌓은 커밋: 원격을 받지 못했다고 한다"
 assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "쌓은 커밋: 멈춘 뒤에도 사본이 남지 않는다"
 
 # 10 — names_in: 알려진 모양 · 모양 없음

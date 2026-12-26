@@ -881,6 +881,10 @@ def run(root: Path, a) -> int:
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))
     keep, tmps = None, {}
     try:
+        if a.tested is not None and not a.no_fetch:   # 잠금을 기다리는 동안 움직였을 수 있다 — 새로 합치지 않으니 옛 끝으로 시험하지 않는다
+            rc, _o, err = git(root, "fetch", "--quiet", "origin")
+            if rc:
+                raise Stop(3, "원격을 다시 받지 못해 --tested 커밋에 지금 기본 브랜치 끝이 들었는지 확인하지 못했다(%s)" % err[-200:])
         work.mkdir(parents=True)
         base, merged, base_sha, tip, merged_sha = make_copies(root, work, a.branch, a.tested)
         tmps, note = side_tmps(work)
