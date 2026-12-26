@@ -129,7 +129,7 @@ cannot_tell() {   # cannot_tell <출력> <rc> <저장소가 아닌 폴더의 rc>
 }
 runp() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$2}" 2>&1 ); }   # runp <cwd> <BRIEF 값>
 # 저장소 밖에서 돌린다 — git 이 말하는 까닭을 결과물의 폴더가 아니라 cwd 에서 받으면 「저장소가 아니다」 가 된다
-runc "$ng" >/dev/null; ng_rc=$?
+runc "$ng" >/dev/null; ng_rc=$?; assert_eq "$ng_rc" "0" "git 밖: 종료 코드 0"
 while IFS= read -r d; do
   o="$(runp "$ng" "$d/$STEM.md")"; rc=$?
   cannot_tell "$o" "$rc" "$ng_rc" "git 이 거부함(${d##*-})" "$d/$STEM.md"
@@ -152,7 +152,7 @@ rcf="$(fence "$SD/skills/roadmap-draft/SKILL.md" roadmap-commit)"
 case "$rcf" in *"BRIEF=\"$RPH\""*) ok "전제: 로드맵 잡기의 커밋 펜스에 BRIEF 자리표" ;; *) no "전제: 로드맵 잡기의 커밋 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 runr() { ( cd "${2:-$1}" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${rcf//"$RPH"/$1/$STEM.md}" 2>&1 ); }   # runr <클론> [<cwd>] → 그 펜스의 출력
 # git 저장소 밖과 git 이 거부한 자리 — 끝내기 커밋 펜스(3b · 3b-2)와 같은 두 갈래다
-o="$(runr "$ng")"; ng_rc=$?
+o="$(runr "$ng")"; ng_rc=$?; assert_eq "$ng_rc" "0" "로드맵 잡기 · git 밖: 종료 코드 0"
 assert_contains "$o" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 확인한 뒤 직접 커밋하라: $ng/$STEM.state.md" "로드맵 잡기 · git 밖: 저장소가 아니라는 줄과 손 목록을 낸다"
 while IFS= read -r d; do
   o="$(runr "$d" "$ng")"; rc=$?

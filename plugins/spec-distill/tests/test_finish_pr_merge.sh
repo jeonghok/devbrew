@@ -488,7 +488,7 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   for f in "pf|PR 을 열지 않았다|roadmap-pr: NONE" "mf|머지하지 않았다|roadmap-merge: NONE" "rf|머지됐는지 다시 확인하지 못했다|roadmap-merge: NONE"; do
     IFS='|' read -r fv said verdict <<<"$f"
     o="$(RUN_AT="$T/$n-dir" run "$n" "${!fv}" "$U0" "$H0")"; rc0=$?
-    assert_eq "$(last "$o")" "$verdict" "git 밖(${fv}): 판결"
+    assert_eq "$rc0|$(last "$o")" "0|$verdict" "git 밖(${fv}): 종료 코드와 판결"
     assert_contains "$o" "[spec-distill] ${said} — git 저장소가 아니다. " "git 밖(${fv}): 저장소가 아니라는 줄"
     for d in v99 cut; do
       o="$(RUN_AT="$T/$n-$d" RUN_FROM="$T/$n-dir" run "$n" "${!fv}" "$U0" "$H0")"; rc=$?
