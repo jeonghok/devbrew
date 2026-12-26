@@ -2,10 +2,10 @@
 # devbrew 전체 스위트 — 실패마다 `FAILED <파일>: <이름>` 한 줄, 그 뒤에 그 대상의 출력을 `    | ` 를 붙여 싣는다(대조의 실패 이름 정규식에 걸리지 않게). 하나라도 있으면 rc 1.
 # 셸 테스트(실행 비트와 무관)의 「  ✗ 」 · 「  FAIL: 」 줄 · python unittest 의 FAIL: · ERROR: 줄 · node --test 의 not ok 줄.
 # 실패 표시 줄 없이 rc≠0 인 파일은 `FAILED <대상>: rc <n>(실패 표시 줄 없음)`.
-# 파이썬은 대상이 폴더이고 파일마다 따로 돈다 — 이름이 없는 실패(rc 줄 · 임시 폴더 줄 · 결과 없음)에는 이름 앞에 파일 이름을 붙인다.
+# 파이썬은 대상이 폴더이고 파일마다 따로 돈다 — 이름이 없는 실패(rc 줄 · 임시 폴더 줄 · 결과 없음)에는 이름 앞에 파일 이름(폴더 기준 경로)을 붙인다.
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
 # SUITE_JOBS=<1 이상의 정수> 만큼 파일을 동시에 돌린다(기본 4). 출력은 모두 끝난 뒤 늘 같은 차례로 낸다. 파일 하나를 돌리는 것은 run_one.sh 다.
-# 동시에 돌았으면 실패한 파일을 끝에 하나씩 다시 돌린다 — 혼자 돌 때 난 이름이 FAILED 이고, 동시에 돌 때만 난 이름은 stderr 에
+# 둘 이상을 동시에 돌았으면 실패한 파일을 끝에 하나씩 다시 돌린다 — 혼자 돌 때 난 이름이 FAILED 이고, 처음에만 난 이름은 stderr 에
 # `알림: ` 줄과 그때의 출력으로 낸다. 실패한 파일이 10개를 넘으면 다시 돌리지 않는다. 결과를 남기지 못한 파일은 다시 돌리지 않고
 # FAILED 이고, 다시 돌 때 결과를 남기지 못하면 처음 결과를 그대로 낸다. 스위트 대조가 `알림: ` 줄을 옮긴다.
 # SUITE_TIMING_FILE=<절대 경로> 가 있으면 시작 · 파일마다 · 끝에 걸린 시간과 다른 스위트 수 줄을 덧붙인다(없으면 아무것도 쓰지 않는다). 시작 줄 끝은 동시에 돌리는 수이고, 다시 돈 파일은 종류가 retry 다.
@@ -57,12 +57,19 @@ export PYTHONDONTWRITEBYTECODE=1
 . tools/suite/suite_lib.sh
 
 XP=""   # 지금 도는 xargs 묶음
-# kill_group — 그 묶음을 TERM 으로 끝내고, 2초 안에 안 끝나면 KILL 로 끝낸다. 테스트가 새 세션으로 띄운 자식은 묶음 밖이라 남는다.
+# kill_group — 그 묶음과, 테스트가 새 세션 · 새 묶음으로 띄운 자손을 TERM 으로 끝내고, 2초 안에 안 끝나면 KILL 로 끝낸다.
+# 자손은 부모를 거슬러 묶음에 닿는 프로세스다 — 부모가 먼저 끝나면 이어진 자취가 없어져 찾지 못한다.
 kill_group() {
-  local i=0
-  kill -TERM -- "-$XP" 2>/dev/null
-  while kill -0 -- "-$XP" 2>/dev/null && [ "$i" -lt 20 ]; do sleep 0.1; i=$((i+1)); done
-  kill -KILL -- "-$XP" 2>/dev/null
+  local i=0 away
+  away="$(ps -Ao pid=,ppid=,pgid= | awk -v g="$XP" '
+    { up[$1] = $2; group[$1] = $3 }
+    END { for (p in up) if (group[p] != g) {
+            for (q = up[p]; q in up && q > 1 && group[q] != g; q = up[q]) ;
+            if (q > 1 && group[q] == g) print p } }')"
+  # $away 는 번호 여럿이라 따옴표 없이 낱말로 나눈다. kill 은 하나라도 닿으면 0 이다.
+  kill -TERM -- "-$XP" $away 2>/dev/null
+  while kill -0 -- "-$XP" $away 2>/dev/null && [ "$i" -lt 20 ]; do sleep 0.1; i=$((i+1)); done
+  kill -KILL -- "-$XP" $away 2>/dev/null
 }
 
 # stop <종료 코드> — 띄운 테스트를 끝내고 나간다.
@@ -113,15 +120,15 @@ only_kind() {
   return 0
 }
 
-# has_py_tests <폴더> — 그 폴더에서 돌릴 파이썬 테스트 파일의 이름을 PY_NAMES 에 겹침 없이 이름순으로 둔다(하위 폴더까지).
-# 0 있다 · 1 없다 · 2 다 읽지 못했다. discover 가 이름 하나로 하위 패키지까지 찾으므로 같은 이름은 한 번이면 된다.
+# has_py_tests <폴더> — 그 폴더에서 돌릴 파이썬 테스트 파일의 경로(폴더 기준)를 PY_NAMES 에 차례대로 둔다(하위 폴더까지).
+# 0 있다 · 1 없다 · 2 다 읽지 못했다.
 has_py_tests() {
   local found
   PY_NAMES=""
   [ -d "$1" ] || return 1
   found="$(find "$1" -name 'test_*.py' -not -type d -not -path '*/fixtures/*' -not -path '*/spike/*')" || return 2
   [ -n "$found" ] || return 1
-  PY_NAMES="$(printf '%s\n' "$found" | sed 's|.*/||' | LC_ALL=C sort -u)"
+  PY_NAMES="$(printf '%s\n' "$found" | sed "s|^$1/||" | LC_ALL=C sort)"
 }
 
 # add_unit <종류> <대상> <파일> — 돌릴 파일 한 줄을 더한다. 번호는 결과를 내는 차례다.
@@ -140,7 +147,7 @@ add_py_dir() {
     0) while IFS= read -r name; do add_unit py "$1" "$name"; done < <(printf '%s\n' "$PY_NAMES") ;;
     1) ;;
     *) add_unit py "$1" ""
-       echo "FAILED $1: 테스트 폴더를 읽지 못했다" > "$STATE/$ID.out"
+       echo "FAILED $1: 테스트 폴더를 읽지 못했다" | cat > "$STATE/$ID.out" || exit 2
        : > "$STATE/$ID.err"; : > "$STATE/$ID.done" ;;
   esac
 }
@@ -218,13 +225,16 @@ for f in $(git ls-files 'plugins/*/tests/*.test.mjs'); do
   add_unit node "$f" "$f"
 done
 
+STARTED_N=0
 while IFS=$'\t' read -r id _; do
-  [ -e "$STATE/$id.done" ] || printf '%s\0' "$id"
+  [ ! -e "$STATE/$id.done" ] || continue
+  printf '%s\0' "$id"
+  STARTED_N=$((STARTED_N+1))
 done < "$STATE/units" > "$STATE/todo"
 [ ! -s "$STATE/todo" ] || launch "$JOBS" < "$STATE/todo"
 
 RETRY_MAX=10
-if [ "$JOBS" -ne 1 ]; then
+if [ "$JOBS" -ne 1 ] && [ "$STARTED_N" -gt 1 ]; then
   failed=0
   : > "$STATE/todo"
   while IFS=$'\t' read -r id kind target file; do
@@ -240,6 +250,9 @@ if [ "$JOBS" -ne 1 ]; then
     echo "알림: 실패했거나 결과를 남기지 못한 파일이 ${failed}개라 다시 돌리지 않았다(한도 ${RETRY_MAX}개) — 동시에 돌아서 난 실패인지는 가리지 못했다" >&2
   elif [ -s "$STATE/todo" ]; then
     launch 1 < "$STATE/todo"
+    lost=0
+    while IFS= read -r -d '' id; do [ -e "$STATE/$id.done" ] || lost=$((lost+1)); done < "$STATE/todo"
+    [ "$lost" -eq 0 ] || echo "알림: 다시 돌 때 결과를 남기지 못한 파일이 ${lost}개다 — 동시에 돌아서 난 실패인지는 가리지 못했다" >&2
   fi
 fi
 
@@ -247,10 +260,10 @@ fi
 # 이름에 돌 때마다 바뀌는 글자(테스트가 스스로 만든 무작위 이름 · 시각)가 들어 있으면 늘 나는 실패도 알림으로 나온다.
 alarms() {
   local line only
-  only="$(LC_ALL=C awk 'FILENAME == ARGV[1] { seen[$0] = 1; next } /^FAILED / && !seen[$0]++' "$STATE/$1.r.out" "$STATE/$1.out")"
+  only="$(LC_ALL=C awk 'FILENAME == ARGV[1] { seen[$0] = 1; next } /^FAILED / && !seen[$0]++' "$STATE/$1.r.out" "$STATE/$1.out")" || exit 2
   [ -n "$only" ] || return 0
   while IFS= read -r line; do
-    printf '알림: 동시에 돌 때만 실패했다 — %s: %s\n' "$3" "${line#"FAILED $2: "}"
+    printf '알림: 동시에 돌 때 실패했고 혼자 다시 돌 때는 나지 않았다 — %s: %s\n' "$3" "${line#"FAILED $2: "}"
   done < <(printf '%s\n' "$only")
   LC_ALL=C grep '^    | ' "$STATE/$1.out"
   LC_ALL=C sed 's/^/    | /' "$STATE/$1.err"
@@ -279,7 +292,7 @@ if [ "$SEEN" -ne "$UNITS" ]; then
   exit 2
 fi
 if [ -z "$ONLY_ON" ] && [ "$UNITS" -eq 0 ]; then
-  echo "FAILED tools/suite/run-all.sh: 돌릴 테스트를 하나도 찾지 못했다" > "$LIST"
+  echo "FAILED tools/suite/run-all.sh: 돌릴 테스트를 하나도 찾지 못했다" | cat > "$LIST" || exit 2
 fi
 if [ -n "$TIMING" ]; then
   stamp_read

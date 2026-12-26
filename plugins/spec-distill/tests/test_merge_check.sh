@@ -1096,7 +1096,7 @@ out="$(mc --branch feature/al3)"; rc=$?
 assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림(합친 사본): FAILED sample$')" "0 1" "알림(느슨한 정규식): 알림 글을 실패 이름으로 읽지 않는다"
 mkrepo al4 'test_command: bash run.sh\ntest_failure_pattern: "FAILED (.+)$"\n'
 put run.sh 'cat side; ! grep -q "^FAILED" side'; put side "알림: FAILED sample"; push_base; put side "FAILED sample"; branch_with feature/al4
-out="$(mc --branch feature/al4)"
-assert_not_contains "$out" "양쪽 다 있는 실패 1개" "알림(기준 쪽 · 느슨한 정규식): 기준 쪽 알림 글을 있던 실패로 읽어 새 실패를 놓치지 않는다"
+out="$(mc --branch feature/al4)"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -cxE -- '- (이 브랜치에만 있는 실패 1개: sample|양쪽 다 있는 실패 0개)')" "1 2" "알림(기준 쪽 · 느슨한 정규식): 기준 쪽 알림 글을 있던 실패로 읽어 새 실패를 놓치지 않는다"
 
 finish

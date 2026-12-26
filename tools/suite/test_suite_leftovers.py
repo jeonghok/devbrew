@@ -60,7 +60,7 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         return [n for n in os.listdir(self.tmp) if n.startswith("run-all.")]
 
     def test_sh_leftover_fails(self):
-        repo = self.make_repo({"shared/tests/test_left.sh": 'touch "$TMPDIR/left"\n'})
+        repo = self.make_repo({"shared/tests/test_left.sh": 'touch "$TMPDIR/left"\n', "shared/tests/test_ok.sh": "exit 0\n"})
         for jobs in ("4", "1"):   # 1 이면 다시 돌지 않은 첫 결과를 낸다
             rc, out, err = self.run_all(repo, {"SUITE_JOBS": jobs})
             self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_left.sh"))

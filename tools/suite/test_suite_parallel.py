@@ -16,7 +16,8 @@ from test_suite_timing import (  # noqa: E402
     RepoMixin, BASE_WITHOUT_FAIL, BASH, PASS_PY, clean_env, read_pid, wait_for_files)
 
 NO_RESULT = "결과를 남기지 못했다"
-ALARM = "알림: 동시에 돌 때만 실패했다 — %s: %s\n"
+ALARM = "알림: 동시에 돌 때 실패했고 혼자 다시 돌 때는 나지 않았다 — %s: %s\n"
+OK_SH = {"shared/tests/test_zz.sh": "exit 0\n"}   # 하나만 돌면 다시 돌지 않는다 — 곁에 둘 통과하는 파일
 # 이 테스트를 돌리는 run_one.sh 를 죽인다 — 하위 셸도 명령줄이 같으므로 가장 바깥 것까지 올라간다
 KILL_RUN_ONE = (
     'p=$PPID; top=""\n'
@@ -152,6 +153,17 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out), (1, "FAILED plugins/p/tests: test_dead.py rc 3(실패 표시 줄 없음)\n"))
 
+    def test_same_name_in_subfolders_stays_apart(self):
+        path = self.out_file()
+        repo = self.make_repo({"plugins/p/tests/sub1/__init__.py": "", "plugins/p/tests/sub2/__init__.py": "",
+                               "plugins/p/tests/sub1/test_same.py": "import os\nos._exit(3)\n",
+                               "plugins/p/tests/sub2/test_same.py": PASS_PY})
+        rc, out, err = self.run_all(repo, {"SUITE_JOBS": "1", "SUITE_TIMING_FILE": path,
+                                           "SUITE_PEERS_PS_FILE": self.ps_file("")})
+        self.assertEqual((rc, out), (1, "FAILED plugins/p/tests: sub1/test_same.py rc 3(실패 표시 줄 없음)\n"), err)
+        self.assertEqual([l.split("\t")[1:3] for l in self.lines(path)[1:-1]],
+                         [["py", "plugins/p/tests/sub%d/test_same.py" % n] for n in (1, 2)])
+
     def test_filename_with_space(self):
         repo = self.make_repo({"shared/tests/test_a b.sh":
                                'echo x >> "%s"; echo "  ✗ broke"; exit 1\n' % self.mark("runs")})
@@ -182,7 +194,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         """xargs 가 죽으면 돌던 테스트가 남는다 — 남기지 않고 끝내고, 통과로 보이지 않는다."""
         pid = self.mark("neighbour")
         repo = self.make_repo({
-            "shared/tests/test_kill.sh": 'while [ ! -s "%s" ]; do sleep 0.1; done\n%s' % (pid, KILL_XARGS),
+            "shared/tests/test_kill.sh": 'while [ ! -s "%s" ]; do sleep 0.1; done\n%ssleep 40\n' % (pid, KILL_XARGS),
             "shared/tests/test_long.sh": 'echo $$ > "%s"; sleep 40\n' % pid})
         proc = self.start(repo)
         out, err = proc.communicate(timeout=30)
@@ -247,6 +259,17 @@ class ParallelTests(RepoMixin, unittest.TestCase):
             })
             self.check_stop(repo, names, sig, code)
 
+    def test_stop_reaches_child_in_new_session(self):
+        """테스트가 새 세션으로 띄운 자식은 묶음 밖이다 — 그것도 남기지 않는다. TERM 을 무시해도 같다."""
+        for sig, code in ((signal.SIGINT, 130), (signal.SIGTERM, 143)):
+            pids = [self.mark("%d-new-%s" % (code, n)) for n in ("plain", "stubborn")]
+            repo = self.make_repo({"plugins/p/tests/test_u.py": (
+                "import subprocess, time\nfor body, path in ((%r, %r), (%r, %r)):\n"
+                "    subprocess.Popen(['/bin/sh', '-c', body, 'x', path], start_new_session=True)\ntime.sleep(40)\n"
+                % ('echo $$ > "$1"; sleep 40', pids[0],
+                   'trap "" TERM; echo $$ > "$1"; while :; do sleep 0.2; done', pids[1]))})
+            self.check_stop(repo, pids, sig, code)
+
     def test_only_concurrent_failure_is_notice(self):
         repo = self.make_repo({"shared/tests/test_once.sh": self.once("a"), "shared/tests/test_ok.sh": "true\n"})
         rc, out, err = self.run_all(repo)
@@ -255,14 +278,14 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         self.assertEqual(self.runs(), 2)
 
     def test_leftover_only_when_concurrent_is_notice(self):
-        repo = self.make_repo({"shared/tests/test_left.sh": self.once("a", 'touch "$TMPDIR/x"')})
+        repo = self.make_repo({"shared/tests/test_left.sh": self.once("a", 'touch "$TMPDIR/x"'), **OK_SH})
         rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out), (0, ""), err)
         self.assertIn(ALARM % ("shared/tests/test_left.sh", "임시 파일을 남겼다")
                       + "    | run-all: shared/tests/test_left.sh 이 남긴 것 1개: x\n", err)
 
     def test_real_failure_stays_failed(self):
-        repo = self.make_repo({"shared/tests/test_bad.sh": 'echo "  ✗ bad"; exit 1\n'})
+        repo = self.make_repo({"shared/tests/test_bad.sh": 'echo "  ✗ bad"; exit 1\n', **OK_SH})
         rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out), (1, "FAILED shared/tests/test_bad.sh: bad\n    |   ✗ bad\n"))
         self.assertNotIn("알림: ", err)
@@ -270,7 +293,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
     def test_mixed_names_in_one_file(self):
         """처음 a · b, 혼자 돌 때 b · c — 혼자 돌 때의 이름이 실패이고, 처음에만 난 이름은 알림이다."""
         body = self.once("m", 'echo "  ✗ a"; echo "  ✗ b"; exit 1') + 'echo "  ✗ b"; echo "  ✗ c"; exit 1\n'
-        rc, out, err = self.run_all(self.make_repo({"shared/tests/test_mix.sh": body}))
+        rc, out, err = self.run_all(self.make_repo({"shared/tests/test_mix.sh": body, **OK_SH}))
         self.assertEqual((rc, out), (1, "FAILED shared/tests/test_mix.sh: b\nFAILED shared/tests/test_mix.sh: c\n"
                                         "    |   ✗ b\n    |   ✗ c\n"))
         self.assertIn(ALARM % ("shared/tests/test_mix.sh", "a") + "    |   ✗ a\n    |   ✗ b\n", err)
@@ -280,20 +303,21 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         body = ("import os\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_1(self):\n"
                 "        if not os.path.exists(%r):\n            open(%r, 'w').close()\n"
                 "            self.fail('boom')\n") % (self.mark("py"), self.mark("py"))
-        rc, out, err = self.run_all(self.make_repo({"tools/x/test_t.py": body}))
+        rc, out, err = self.run_all(self.make_repo({"tools/x/test_t.py": body, **OK_SH}))
         self.assertEqual((rc, out), (0, ""), err)
-        self.assertIn("알림: 동시에 돌 때만 실패했다 — tools/x/test_t.py: FAIL: test_1 (test_t.T", err)
+        self.assertIn((ALARM % ("tools/x/test_t.py", "FAIL: test_1 (test_t.T")).rstrip("\n"), err)
         self.assertIn("    | FAILED (failures=1)\n", err)
         self.assertEqual([l for l in err.split("\n") if l.startswith("FAILED")], [])
 
     def test_missing_result_is_not_retried(self):
-        repo = self.make_repo({"shared/tests/test_kill.sh": self.once("k", KILL_RUN_ONE.rstrip("\n"))})
+        repo = self.make_repo({"shared/tests/test_kill.sh": self.once("k", KILL_RUN_ONE.rstrip("\n")),
+                               "shared/tests/test_aa.sh": "exit 0\n"})
         out, err = self.start(repo).communicate(timeout=60)
         self.assertEqual(out, "FAILED shared/tests/test_kill.sh: %s\n" % NO_RESULT)
         self.assertEqual(self.runs(), 1)
 
     def test_result_that_cannot_be_written_fails(self):
-        """결과 파일을 열지 못한 테스트는 돌지 않았다 — 통과로 세지 않는다."""
+        """결과 파일을 쓰지 못한 테스트는 결과를 남기지 못한 것이다 — 통과로 세지 않는다."""
         repo = self.make_repo({"shared/tests/test_a.sh": 'mkdir "${TMPDIR%.t.*}.s/0002.out"\n',
                                "shared/tests/test_b.sh": 'echo "  ✗ b"; exit 1\n'})
         rc, out, err = self.run_all(repo, {"SUITE_JOBS": "1"})
@@ -355,22 +379,24 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         self.assertEqual(self.lines(log), ["a+", "a-", "b+", "b-", "c+", "c-"])
 
     def test_retry_without_result_keeps_first_failure(self):
-        repo = self.make_repo({"shared/tests/test_a.sh": self.once("a") + KILL_RUN_ONE})
+        repo = self.make_repo({"shared/tests/test_a.sh": self.once("a") + KILL_RUN_ONE,
+                               "shared/tests/test_b.sh": self.once("b")})
         out, err = self.start(repo).communicate(timeout=60)
-        self.assertEqual(out, "FAILED shared/tests/test_a.sh: once\n    |   ✗ once\n", err)
-        self.assertNotIn("알림: ", err)
+        self.assertEqual(out, "".join("FAILED shared/tests/test_%s.sh: once\n    |   ✗ once\n" % n for n in "ab"), err)
+        self.assertEqual([l for l in err.split("\n") if l.startswith("알림: ")],
+                         ["알림: 다시 돌 때 결과를 남기지 못한 파일이 2개다 — 동시에 돌아서 난 실패인지는 가리지 못했다"])
 
     def test_folder_path_in_name_is_not_a_notice(self):
-        """실패 이름에 우리가 준 폴더 경로가 들어도, 늘 나는 실패를 「동시에 돌 때만」 이라고 하지 않는다."""
+        """실패 이름에 우리가 준 폴더 경로가 들어도, 늘 나는 실패를 알림으로 내지 않는다."""
         repo = self.make_repo({"shared/tests/test_a.sh":
-                               'echo "  ✗ got ${TMPDIR}x"; echo "  ✗ cfg $CLAUDE_CONFIG_DIR"; exit 1\n'})
+                               'echo "  ✗ got ${TMPDIR}x"; echo "  ✗ cfg $CLAUDE_CONFIG_DIR"; exit 1\n', **OK_SH})
         rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out.count("FAILED ")), (1, 2))
         self.assertNotIn("알림: ", err)
 
     def test_similar_names_stay_apart(self):
         repo = self.make_repo({"shared/tests/test_a.sh":
-                               self.once("a", 'echo "  ✗ api.t.create"; exit 1') + 'echo "  ✗ api.t.delete"; exit 1\n'})
+                               self.once("a", 'echo "  ✗ api.t.create"; exit 1') + 'echo "  ✗ api.t.delete"; exit 1\n', **OK_SH})
         rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out), (1, "FAILED shared/tests/test_a.sh: api.t.delete\n    |   ✗ api.t.delete\n"))
         self.assertIn(ALARM % ("shared/tests/test_a.sh", "api.t.create"), err)
@@ -379,9 +405,17 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         log = self.mark("log")
         repo = self.make_repo({"shared/tests/test_a.sh":
                                '(ls -A "$TMPDIR"; ls -A "$CLAUDE_CONFIG_DIR"; echo end) >> "%s"\n'
-                               'touch "$TMPDIR/t" "$CLAUDE_CONFIG_DIR/c"\n' % log + self.once("a") + 'rm "$TMPDIR/t"\n'})
+                               'touch "$TMPDIR/t" "$CLAUDE_CONFIG_DIR/c"\n' % log + self.once("a") + 'rm "$TMPDIR/t"\n', **OK_SH})
         rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out, self.lines(log)), (0, "", ["end", "end"]), err)
+
+    def test_late_child_of_first_run_does_not_fail_retry(self):
+        """처음 돈 테스트의 자식이 뒤늦게 임시 폴더를 다시 만들어도, 다시 도는 테스트는 빈 폴더를 받는다."""
+        repo = self.make_repo({
+            "shared/tests/test_a.sh": self.once("a", '( sleep 1; mkdir -p "$TMPDIR/late" ) > /dev/null 2>&1 & exit 1'),
+            "shared/tests/test_b.sh": "sleep 3\n"})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out, self.runs()), (0, "", 2), err)
 
     def once_repo(self, n):
         return self.make_repo({"shared/tests/test_%02d.sh" % i: self.once("n%d" % i) for i in range(n)})
@@ -405,24 +439,33 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, out, self.runs(), err.count("알림: ")), (0, "", 20, 10))
 
     def test_jobs_one_does_not_retry(self):
-        rc, out, err = self.run_all(self.once_repo(1), {"SUITE_JOBS": "1"})
+        rc, out, err = self.run_all(self.once_repo(2), {"SUITE_JOBS": "1"})
+        self.assertEqual((rc, out.count("FAILED "), self.runs()), (1, 2, 2))
+        self.assertNotIn("알림: ", err)
+
+    def test_single_file_is_not_retried(self):
+        """하나만 돌았으면 동시에 돈 것이 없다 — 그 실패는 동시에 돌아서 난 것이 아니다."""
+        rc, out, err = self.run_all(self.once_repo(1))
         self.assertEqual((rc, out, self.runs()), (1, "FAILED shared/tests/test_00.sh: once\n    |   ✗ once\n", 1))
         self.assertNotIn("알림: ", err)
 
     def test_retry_timing_line(self):
         path = self.out_file()
-        repo = self.once_repo(1)
+        repo = self.make_repo({"shared/tests/test_00.sh": self.once("a"), **OK_SH})
         self.run_all(repo, {"SUITE_TIMING_FILE": path, "SUITE_PEERS_PS_FILE": self.ps_file("")})
         rows = [l.split("\t") for l in self.lines(path)]
-        self.assertEqual([r[0] if len(r) < 4 or r[0] == "start" else r[1:3] for r in rows],
-                         ["start", ["sh", "shared/tests/test_00.sh"], ["retry", "shared/tests/test_00.sh"], "end"])
+        self.assertEqual((rows[0][0], rows[-1][0], len(rows)), ("start", "end", 5))
+        self.assertEqual(sorted(r[1:3] for r in rows[1:3]),
+                         [["sh", "shared/tests/test_00.sh"], ["sh", "shared/tests/test_zz.sh"]])
+        self.assertEqual(rows[3][1:3], ["retry", "shared/tests/test_00.sh"])
 
     def test_timing_note_from_retried_file_is_kept(self):
         """시간 기록 알림은 바퀴에 한 번뿐이다 — 다시 돌 파일이 처음 돌 때 냈어도 사라지지 않는다."""
         tdir = os.path.join(self.tmp, "tdir")
         os.makedirs(tdir)
         path = os.path.join(tdir, "t.tsv")
-        repo = self.make_repo({"shared/tests/test_bad.sh": "rm -rf '%s'; echo '  ✗ bad'; exit 1\n" % tdir})
+        repo = self.make_repo({"shared/tests/test_bad.sh": "rm -rf '%s'; echo '  ✗ bad'; exit 1\n" % tdir,
+                               "shared/tests/test_zz.sh": 'while [ -e "%s" ]; do sleep 0.1; done; sleep 0.5\n' % tdir})
         rc, out, err = self.run_all(repo, {"SUITE_TIMING_FILE": path, "SUITE_PEERS_PS_FILE": self.ps_file("")})
         self.assertEqual(rc, 1)
         self.assertEqual([l for l in err.split("\n") if l.startswith("run-all: ")],
@@ -431,7 +474,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
     def test_stop_during_retry_leaves_no_process(self):
         pid = self.mark("pid")
         repo = self.make_repo({"shared/tests/test_long.sh":
-                               self.once("a") + 'echo $$ > "%s"; sleep 40\n' % pid})
+                               self.once("a") + 'echo $$ > "%s"; sleep 40\n' % pid, **OK_SH})
         self.check_stop(repo, [pid], signal.SIGTERM, 143)
 
 

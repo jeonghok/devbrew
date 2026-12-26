@@ -21,13 +21,19 @@ case "$KIND" in
   *)  LABEL=""; FULL="$TARGET" ;;
 esac
 
+# fresh <폴더> — 빈 폴더를 만든다. 다시 돌 때는 처음에 쓰고 남은 것을 먼저 지운다.
+fresh() {
+  [ "$ID" = "${ID%.r}" ] || { chmod -R u+rwx "$1"; rm -rf -- "$1"; } 2>/dev/null
+  mkdir -m 700 -- "$1"
+}
+
 # tmp_open — 테스트에 줄 빈 폴더를 TD 에 둔다. 만들지 못하면 TD 는 빈 값이다. 다시 돌 때도 이름이 같다 — 실패 이름에 이 경로가
 # 들어 있어도 처음과 글자가 같아야 견줄 수 있다.
 # 테스트에게는 끝에 / 를 붙여 준다(TMPDIR="$TD/") — macOS 기본 TMPDIR 처럼 `"${TMPDIR:-/tmp}/x"` 가 // 를
 # 만드는 조건이라, 직접 돌릴 때만 깨지는 경로 비교를 스위트도 본다.
 tmp_open() {
   TD="$LIST.t.${ID%.r}"
-  mkdir -m 700 -- "$TD" || TD=""
+  fresh "$TD" || TD=""
   if [ -n "$TD" ]; then TT="$TD/"; else TT="${TMPDIR:-/tmp}"; fi
 }
 
@@ -97,10 +103,9 @@ record_time() {
 }
 
 # 개발자 홈의 Claude Code 설정 폴더(사용자 설정 devbrew.md · 세션 기록)가 테스트 결과에 새지 않게 빈 폴더를 준다.
-# 이름은 다시 돌 때도 같다(tmp_open 과 같은 까닭) — 처음에 쓴 것은 지우고 새로 만든다.
+# 이름은 다시 돌 때도 같다(tmp_open 과 같은 까닭).
 export CLAUDE_CONFIG_DIR="$STATE/${ID%.r}.config"
-[ "$ID" = "${ID%.r}" ] || { chmod -R u+rwx "$CLAUDE_CONFIG_DIR"; rm -rf -- "$CLAUDE_CONFIG_DIR"; } 2>/dev/null
-mkdir -- "$CLAUDE_CONFIG_DIR" || exit 0
+fresh "$CLAUDE_CONFIG_DIR" || exit 0
 # 시간 기록의 알림은 바퀴에 한 번뿐이라 .err 에 담지 않고 바로 낸다 — 다시 돈 파일의 첫 .err 는 버려질 수 있다.
 [ -z "$TIMING" ] || { stamp_read; STARTED="$NOW"; }
 # 결과를 다 쓰지 못했으면(디스크가 찼다) .done 을 만들지 않는다 — 실패한 테스트가 통과로 세어지지 않게 한 번에 쓰고 확인한다.

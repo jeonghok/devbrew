@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """디렉토리 하나의 unittest 를 찾아 돌린다 — 실패마다 unittest 의 `FAIL:` · `ERROR:` 줄, 하나라도 있으면 rc 1.
 
-사용: python3 tools/suite/run_unittest_dir.py <디렉토리> [패턴]   (패턴 기본 test_*.py — 파일 이름을 주면 그 이름의 파일만 돈다)
+사용: python3 tools/suite/run_unittest_dir.py <디렉토리> [파일]   (파일은 디렉토리 기준 경로 — 주면 그 파일만, 없으면 test_*.py 를 모두 돈다)
 스크립트 파일 호출이라 sys.path 맨 앞은 이 폴더이고, 사용자 site-packages 는 그대로 남는다.
 SUITE_ONLY_FAILED_FILE(run-all.sh 의 실패 목록)은 읽지 않고 테스트에게 물려주지 않는다.
 """
@@ -10,13 +10,24 @@ import sys
 import unittest
 
 
+class OneFileLoader(unittest.TestLoader):
+    """discover 가 파일 하나만 고르게 한다 — 하위 폴더에 이름이 같은 파일이 있어도 섞이지 않고, 모듈 이름은 폴더째 돌 때와 같다."""
+
+    def __init__(self, path):
+        super().__init__()
+        self.path = os.path.abspath(path)
+
+    def _match_path(self, path, full_path, pattern):   # unittest 가 고르는 법을 바꾸라고 둔 자리
+        return os.path.abspath(full_path) == self.path
+
+
 def main(argv):
     os.environ.pop("SUITE_ONLY_FAILED_FILE", None)
     if len(argv) < 2:
-        print("사용: run_unittest_dir.py <디렉토리> [패턴]", file=sys.stderr)
+        print("사용: run_unittest_dir.py <디렉토리> [파일]", file=sys.stderr)
         return 2
-    pattern = argv[2] if len(argv) > 2 else "test_*.py"
-    suite = unittest.defaultTestLoader.discover(argv[1], pattern=pattern)
+    loader = OneFileLoader(os.path.join(argv[1], argv[2])) if len(argv) > 2 else unittest.defaultTestLoader
+    suite = loader.discover(argv[1], pattern="test_*.py")
     result = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(suite)
     return 0 if result.wasSuccessful() else 1
 
