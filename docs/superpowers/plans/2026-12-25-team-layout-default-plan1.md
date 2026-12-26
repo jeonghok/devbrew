@@ -240,7 +240,7 @@ DEVBREW_COMMON_EOF
 - Modify: `plugins/spec-distill/references/redecompose.md`(「2. 지금 표」 · 「5. 적용」)
 - Test: `plugins/spec-distill/tests/test_team_write.sh`
 
-- [ ] **Step 1: 테스트를 더한다** — 「머지 보호 양의 짝: 범위만 바꾼 표 — 쓰지 않았다」 단언 바로 뒤에, 아직 머지되지 않은 E2 로. 지금 코드가 이미 이렇게 하므로 처음부터 통과한다(같은 차례를 사본에서 돌려 4 → 0 을 봤다). 망가뜨려 보기로 확인한다: 합치는 줄을 빼면 둘째 단언이 4 로 붉다.
+- [x] **Step 1: 테스트를 더한다** — 「머지 보호 양의 짝: 범위만 바꾼 표 — 쓰지 않았다」 단언 바로 뒤에, 아직 머지되지 않은 E2 로. 지금 코드가 이미 이렇게 하므로 처음부터 통과한다(같은 차례를 사본에서 돌려 4 → 0 을 봤다). 망가뜨려 보기로 확인한다: 합치는 줄을 빼면 둘째 단언이 4 로 붉다.
 
 ```bash
 # 범위를 과제 브랜치의 INTENT.md 에서만 고쳤다 — 그 브랜치가 합쳐지기 전에는 4, 합쳐진 뒤 같은 표는 0. 뒤 단언이 mg 의 지금 상태에 기대므로 사본에서 한다
@@ -252,14 +252,14 @@ assert_eq "$(mgupdate "$T/mg-range2.md")" "0" "재분해: 그 브랜치가 합�
 MG="$MG0"
 ```
 
-- [ ] **Step 2: 돌린다** — `bash plugins/spec-distill/tests/test_team_write.sh`. 기대: 통과. 위 망가뜨려 보기를 한 번 하고 되돌린다.
-- [ ] **Step 3: 글을 고친다.**
+- [x] **Step 2: 돌린다** — `bash plugins/spec-distill/tests/test_team_write.sh`. 기대: 통과. 위 망가뜨려 보기를 한 번 하고 되돌린다.
+- [x] **Step 3: 글을 고친다.**
   - 「2. 지금 표」: 새 형식이면 상태 파일의 표가 아니라 `extract` 로 뽑는다(표 끝에 「지시 원문 범위」 칸이 있다). 표를 넣는 자리의 「열한 칸 표」 도 함께 맞춘다.
   - 「5. 적용」 의 종료 코드 목록에: 4 는 실패가 아니라 손으로 고칠 INTENT.md 가 남았다는 뜻이다. 나온 글대로 고치고 `결정` 줄을 남긴 뒤 같은 표로 다시 돌려 0 을 본다.
   - 과제 브랜치가 이미 있는 과제는 일꾼이 돌아온 뒤 그 브랜치의 INTENT.md 를 고친다. 남은 4 가 그 과제들 때문이면 이어 가고, 그 브랜치가 합쳐진 뒤 같은 표로 다시 돌려 0 을 본다.
   - 「미룸 답에서 온 새 에픽」 의 답 줄 자리에 새 형식(과제 INTENT.md 의 결정 기록)을 더한다.
-- [ ] **Step 4: 이 파일을 읽는 테스트를 돌린다** — `test_conducting_reference` · `test_deferrals_reference` · `test_epic_handoff` · `test_finishing_block_scope` · `test_decompose_surface`(확장자는 폴더에서 본다).
-- [ ] **Step 5: 커밋** — `docs(spec-distill): 재분해에 새 형식 갈래를 둔다`
+- [x] **Step 4: 이 파일을 읽는 테스트를 돌린다** — `test_conducting_reference` · `test_deferrals_reference` · `test_epic_handoff` · `test_finishing_block_scope` · `test_decompose_surface`(확장자는 폴더에서 본다).
+- [x] **Step 5: 커밋** — `docs(spec-distill): 재분해에 새 형식 갈래를 둔다`
 
 정비 E7 둘째 PR 도 이 파일을 고치지만 「새 형식의 칸과 종료 코드 4」 는 이 에픽의 몫으로 남겼다.
 
