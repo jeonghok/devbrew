@@ -160,6 +160,7 @@ case_reasons() {
   mk_repo; git checkout -q --detach HEAD
   out=$(bash "$RESOLVE" 2>/dev/null)
   assert_eq "$(field degraded_reason "$out")" detached "detached HEAD → detached"
+  assert_eq "$(field degraded "$out"):$(field merge_base "$out")" "yes:-" "detached HEAD → degraded: yes · merge_base: -"
   cleanup
   mk_repo
   git update-ref refs/remotes/origin/main "$(git commit-tree "$(git write-tree)" -m orphan </dev/null)"

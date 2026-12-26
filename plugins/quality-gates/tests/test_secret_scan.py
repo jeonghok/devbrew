@@ -560,6 +560,22 @@ class SecretScanTeeth(unittest.TestCase):
                 self.assertTrue(blocked(out), out)
                 self.assertIn("finding: high-entropy-in-corpus", out)
 
+    def test_corpus_value_after_64_marked_pieces_blocks(self):
+        secret = "Kj8xQvN2mZ4pR7wL9tB3cF6yD1sA5gH0uE"
+        line = "a**" * 70 + "**".join(secret[i:i + 5] for i in range(0, len(secret), 5))
+        out = run(line, secret)
+        self.assertTrue(blocked(out), out)
+        self.assertIn("finding: high-entropy-in-corpus", out)
+
+    def test_corpus_value_split_into_more_than_64_pieces_blocks(self):
+        # Only the whole value looks opaque. The first 65 pieces have too few different
+        # characters, and without the first piece there is no digit.
+        head, tail = "7" + ("qwertyuiopasdf" * 5)[:64], "GHJKLZXCVBNM"
+        value = head + tail
+        out = run("**".join([*head, tail]), value)
+        self.assertTrue(blocked(out), out)
+        self.assertIn("finding: high-entropy-in-corpus", out)
+
     def test_corpus_value_with_own_and_bold_underscores_blocks(self):
         # Own `__` between letters, a bold one next to the hyphen.
         out = run("__6jgD2cu__vxpL0__-Rt1BEKNy", "6jgD2cu__vxpL0-Rt1BEKNy")

@@ -51,6 +51,9 @@ assert_eq "$(printf '%s' "$out" | key intent_source)" "spec-trailer" "의도 출
 assert_file_grep "$T/intent.md" '^- new$' "의도 본문에 최신 커밋의 트레일러가 가리키는 spec 이 있다"
 # 「앞 커밋의 spec 은 의도가 아니다」 부재 단언은 지웠다 — AC22 가 뒤집는다(범위 안 설계문서를 전부 싣는다).
 assert_eq "$(printf '%s' "$out" | key intent_file)" "$T/intent.md" "intent_file 은 --intent-out 경로"
+assert_eq "$(printf '%s' "$out" | python3 -I -c 'import json,sys; print(" ".join(sorted(json.loads(sys.stdin.read()))))' 2>/dev/null)" \
+  "intent_file intent_note intent_source specs" "출력의 칸은 이 넷뿐이다"
+assert_not_contains "$out" "spec_path" "출력에 spec_path 가 없다"
 
 spec_list() { python3 -I -c 'import json,sys; print(" ".join(json.loads(sys.stdin.read())["specs"]))'; }
 # AC22 — 트레일러 둘은 둘 다, 커밋 순서(오래된 것 먼저)
