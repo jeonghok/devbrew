@@ -271,7 +271,7 @@ def _joined_in_corpus(pieces: tuple, corpus: str) -> bool:
 - [ ] **Step 4: 남은 번호가 없는지 본다.** `grep -nwE 'Law [0-9]|(AP|P|LD|G)[0-9]+' scripts/*.py scripts/*.sh` 의 남은 줄이 모두 준비 단계 이름(P0–P6 · P2b)인지 읽는다. 링크(`shared/`)는 뺀다.
 - [ ] **Step 5: 통과를 보고 커밋한다.** 고친 스크립트마다 `grep -l <스크립트 이름> tests/*` 로 찾은 테스트를 돌린다. 커밋 둘 — `fix(qg): 문서 비평의 라운드 상한 0 을 1 로 올린다` · `docs(qg): 스크립트의 낡은 설명과 뜻을 알 수 없는 번호를 고친다`
 
-### Task 6: quality-pipeline 펜스 (AC2 를 지킨다 · AC11)
+### Task 6: quality-pipeline 펜스 (AC2 를 지킨다 · AC6 의 남은 몫 · AC11)
 
 **Files:**
 - Modify: `SKILL`
@@ -494,14 +494,15 @@ def _joined_in_corpus(pieces: tuple, corpus: str) -> bool:
 
 - [ ] **Step 1: CHANGELOG 를 적는다.** quality-gates `Unreleased` 에 쓰는 사람에게 달라지는 것만: 표시 많은 긴 줄에서 게시 전 검사가 오래 걸리지 않음 · 라운드 상한 0 은 1 · 지우지 못한 리뷰 트리와 깨진 겹침 기록을 사실대로 알림 · 「지금 브랜치」 로 말하면 커밋 안 된 변경이 빠진다는 알림. 지운 옵션(`publish-comment.sh --base` 등)은 한 줄로. 커밋 — `docs(changelog): 품질 게이트 정비 둘째 PR 의 변화를 적는다`
 - [ ] **Step 2: AC9 를 기계로 본다.** 두 SKILL · 레퍼런스 · agent · README 에 과제 5 와 7 의 검색을 돌려 남은 줄을 하나씩 읽는다. 공용 파일의 링크는 뺀다. 「두는 것」 이 남아 있는지도 본다.
-- [ ] **Step 3: AC12 를 적는다.** 처분표에서 끝 칸이 `PR 2` 인 행을 모두 뽑아 결과 파일에 「행 — 커밋 해시」 또는 「행 — 닫음(까닭)」 으로 한 줄씩 적는다. 빠진 행이 없어야 한다. 처분표는 리더가 고친다.
-- [ ] **Step 4: 마지막 전체 리뷰를 받는다.** 리뷰어에게 설계문서의 AC 목록을 함께 싣고 아래를 물어, git 이 추적하지 않는 파일에 보고를 받는다.
+- [ ] **Step 3: PR 1 의 것을 되돌리지 않았는지 돌려 본다.** 앞 과제에서 마지막 고침 뒤에 이미 돌린 것은 다시 돌리지 않는다. AC1 `test_plain_qg_templates.sh` · AC2 `test_v1_verdict_line.sh` 와 `test_verdict_no_reread.sh` · AC3 `test_qg_worktree_helper.sh` · AC4 `test_secret_scan.py` · AC5 `test_run_tmp_cleanup.sh` · AC6 `test_setup_qg.sh` 와 `test_e2e_state.sh` 와 `test_with_suite_lock.sh` · AC7 `shared/tests/test_switch_tables.sh` · AC8 `test_artifact_slots.sh`. Expected: 모두 rc 0.
+- [ ] **Step 4: AC12 를 적는다.** 처분표에서 끝 칸이 `PR 2` 인 행을 모두 뽑아 결과 파일에 「행 — 커밋 해시」 또는 「행 — 닫음(까닭)」 으로 한 줄씩 적는다. 빠진 행이 없어야 한다. 처분표는 리더가 고친다.
+- [ ] **Step 5: 마지막 전체 리뷰를 받는다.** 리뷰어에게 설계문서의 AC 목록을 함께 싣고 아래를 물어, git 이 추적하지 않는 파일에 보고를 받는다.
   - AC 마다 한 줄, `AC1: 구현됨 — 근거` 꼴(구현됨 · 미룸 · 빠짐). AC1–AC8 은 PR 1(#567)에서 끝났으므로 이 PR 이 되돌리지 않았는지를 본다.
   - 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는가.
   - 과제 사이: 지운 테스트의 확인이 적힌 자리에 정말 있는가 · 과제 4 가 지운 인자를 과제 6 의 펜스가 부르지 않는가 · 글에서 번호를 빼며 규칙이 약해진 문장이 없는가.
-- [ ] **Step 5: 미룸을 올린다.** 미룸 · 빠짐 · 리뷰 후속은 설계문서의 `## 미룸` 표에 올릴 글로 리더에게 보낸다. 담당자가 설계문서를 직접 고치지 않는다.
-- [ ] **Step 6: 구현 대조를 돌린다.** PR 을 만들기 전에 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-quality-gates-cleanup-design.md <Step 4 의 보고 파일>` 을 돌리고, 경고를 그대로 리더에게 보내 사용자에게 보이게 한다.
-- [ ] **Step 7: 넘긴다.** 전체 테스트 · qg 리뷰 · PR 은 리더가 한다. 보고에 적는다: 판을 올릴 플러그인은 둘(quality-gates · spec-distill)이다 · PR 본문에 승인받은 지움 표와 과제 10 · 11 의 고장 목록을 싣는다 · 알릴 곳은 E6(31-RC77 의 한 자리는 #557 로 이미 끝났다)과 skill 크기 줄이기 로드맵(두 SKILL 의 글이 끝났다)이다.
+- [ ] **Step 6: 미룸을 올린다.** 미룸 · 빠짐 · 리뷰 후속은 설계문서의 `## 미룸` 표에 올릴 글로 리더에게 보낸다. 담당자가 설계문서를 직접 고치지 않는다.
+- [ ] **Step 7: 구현 대조를 돌린다.** PR 을 만들기 전에 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-quality-gates-cleanup-design.md <Step 5 의 보고 파일>` 을 돌리고, 경고를 그대로 리더에게 보내 사용자에게 보이게 한다.
+- [ ] **Step 8: 넘긴다.** 전체 테스트 · qg 리뷰 · PR 은 리더가 한다. 보고에 적는다: 판을 올릴 플러그인은 둘(quality-gates · spec-distill)이다 · PR 본문에 승인받은 지움 표와 과제 10 · 11 의 고장 목록을 싣는다 · 알릴 곳은 E6(31-RC77 의 한 자리는 #557 로 이미 끝났다)과 skill 크기 줄이기 로드맵(두 SKILL 의 글이 끝났다)이다.
 
 ## AC 와 과제
 
@@ -511,11 +512,11 @@ def _joined_in_corpus(pieces: tuple, corpus: str) -> bool:
 | AC2 | PR 1 에서 끝났다. 과제 4 · 6 이 `verdict.py` 와 판정 펜스를 다시 만지므로 「안 잼」 이 그대로인지 테스트로 본다 |
 | AC3 | PR 1 에서 끝났고, 과제 2 가 남은 구멍(읽기 실패)을 막는다 |
 | AC4 | PR 1 에서 끝났다. 과제 3 이 판정을 바꾸지 않는 것을 옛 판과 견줘 본다 |
-| AC5 | PR 1 에서 끝났다. 이 PR 은 메모와 실행 임시 폴더의 코드를 고치지 않는다 |
+| AC5 | PR 1 에서 끝났다. 이 PR 은 메모와 실행 임시 폴더의 코드를 고치지 않는다. 확인은 과제 14 Step 3 |
 | AC6 | PR 1 에서 끝났다. 과제 6 Step 6 이 겹침 기록의 깨진 첫 줄을 더한다 |
 | AC7 | PR 1 에서 끝났다. 이 PR 은 `switches.md` 의 은퇴 행을 고치지 않는다 |
 | AC8 | PR 1 에서 끝났다. 과제 8 은 문서 비평 SKILL 의 글만 고친다 |
 | AC9 | 과제 5 · 7 · 8 · 9, 확인은 과제 14 Step 2 |
 | AC10 | 과제 10 · 11 과 각 과제의 고장 심기 |
 | AC11 | 과제 4 · 6 · 13 |
-| AC12 | 「이미 끝나 닫는 행」 표와 과제 14 Step 3 |
+| AC12 | 「이미 끝나 닫는 행」 표와 과제 14 Step 4 |
