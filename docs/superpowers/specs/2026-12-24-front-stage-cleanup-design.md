@@ -77,7 +77,9 @@ next_phase: superpowers:writing-plans
 | 로드맵 잡기의 STOP 행과 되돌아가는 길 | 폴더가 링크여도 결과물을 고치는 두 길을 권한다 | 사유가 「링크를 거친다」 면 폴더 배치 문제라고 보이고 멈춘다 |
 | `pr-merge.md` 의 머지 블록(199 · 208행) | PR 을 다시 읽지 못해도 「머지하지 않았다」 · 「아직 머지되지 않았다」 | 두 갈래 모두 읽은 값이 비면 「머지됐는지 확인하지 못했다」 |
 | `spec_review_bundle.py` 의 이웃 에픽 | 형식이 깨진 로드맵에서 「이웃 에픽 없음」 | 「셀 수 없음: <사유>」. 두 형식 모두 |
-| `interview_state.py` 의 작업 트리 확인 | git 이 실패하면 「다른 작업 트리에 있다」 | 「작업 트리를 확인하지 못했다」 와 git 의 말 |
+| `interview_state.py` 의 작업 트리 확인(기록으로 시작할 때) | git 이 실패하면 「다른 작업 트리에 있다」 | 저장소가 아니라는 답이면 지금처럼 git 이 아닌 폴더의 길로 간다. 그 밖의 실패(거부 · 시간 초과 · git 을 부르지 못함)면 「작업 트리를 확인하지 못했다」 와 git 의 말로 `REJECT` 한다 |
+| `roadmap_draft_entry.py` 185–189행 | git 이 어떤 이유로 실패하든 「git 저장소가 아니다」 라고 하고 멈춘다 | 저장소가 아니라는 답일 때만 지금 글자. 그 밖에는 「작업 트리를 확인하지 못했다」 와 git 의 말. 둘 다 지금처럼 멈춘다 |
+| `state_path.py` 358–360행(새 상태 파일의 경로) | 같은 단정을 하고 지금 폴더 기준의 경로를 낸다 | 글자만 같은 기준으로 가른다. 경로와 종료 코드는 그대로다 |
 | 글 속 명령 블록의 `rev-parse` 여덟 자리 — `intent-sync/SKILL.md` 323 · `finishing.md` 628 · `worktree-entry.md` 27 · `roadmap-draft/SKILL.md` 184 · `pr-merge.md` 29 · 146 · 225 · `spec-review/SKILL.md` 900 | git 이 거부한 이유를 숨기고 늘 「git 저장소가 아니다」 라고 단정한다 | git 이 저장소가 아니라고 답한 때(`LC_ALL=C` 로 부른 오류에 `not a git repository` 가 있을 때)만 지금 글자를 낸다. 그 밖의 실패는 같은 자리에서 「작업 트리를 확인하지 못했다」 와 git 의 말을 낸다. 다음 걸음을 정하는 글(`finishing.md` 578 · 587 · 619, `intent-sync/SKILL.md` 305)과 테스트 다섯은 「git 저장소가 아니다」 글자를 읽으므로 고치지 않는다 — 새 줄은 그 글의 「그 밖의 결과」 에 들어 다음 단계를 부르지 않는다. 지금도 커밋하지 못한 까닭과 상관없이 이어 가는 자리 둘은 그대로 이어 가고 사유만 바르게 적는다: `worktree-entry.md` 의 물음 건너뛰기, 의도 맞추기가 컨텍스트 쌓기를 부르는 것 |
 | `interview_state.py` 의 이어 갈 후보 | 다른 일의 파일도 「후보에서 뺐다」 고 알린다 | 이름 확인과 짝 파일의 링크 확인을 「이 기록의 상태 파일인가」 뒤로 옮긴다. 상태 파일 자신의 링크 확인은 맨 앞에 그대로 둔다 |
 | `roadmap_render.py` 의 묶음 위험 칸 | 같은 위험이 두 번, 들여쓰기가 바뀐다 | 한 번, 원문 그대로 |
@@ -85,7 +87,11 @@ next_phase: superpowers:writing-plans
 | `raw_source.py` · `roadmap_write.py` 의 실패 글 | 파이썬 오류 전체 · 하지 않은 일을 대는 글 | 한 줄 사유 · 대상을 틀리게 대지 않는 글 |
 | 설계문서 리뷰의 진입 검사 | 알림 스크립트가 깨지면 리뷰가 멈춘다. 은퇴한 이름의 자리가 둘이다 | 이름 일곱을 `switches.md` 에 「은퇴」 행으로 옮긴다. `review_entry.py` 와 `## 진입 검사` 블록을 지운다. 알림은 사전 검사 줄이 낸다. 함께 고칠 곳은 아래 표에 있다 |
 
-**새-3 에서 닫히지 않은 코드 블록은 거절하지 않는다.** 붙여 넣은 로그의 코드 블록이 닫히지 않으면 정직한 기록의 진짜 `## 6` 도 코드 블록 안으로 잡히고, 그런 기록을 읽는 것이 앞선 결정이다(처분표의 「앞선 결정」). `## 6` 은 마지막 절이라 정직한 기록에서는 닫힌 블록 안에 들지 않는다.
+**git 의 실패를 가르는 기준은 하나다.** `LC_ALL=C` 로 부른 git 의 오류에 `not a git repository` 가 있으면 「저장소가 아니다」, 그 밖은 「확인하지 못했다」 다. 지금 `state_path.worktree_root` 는 두 경우를 모두 `False` 로 돌려주고 git 의 말을 버린다. 그 함수의 반환값은 부르는 곳이 많으므로 그대로 두고, 같은 파일에 실패의 종류와 git 의 말까지 주는 함수를 두어 `worktree_root` 와 위 표의 세 스크립트가 함께 쓴다. 명령 블록 여덟 자리는 셸이라 같은 기준을 블록 안에 적는다. `worktree-entry.md` 21행의 보일 사유에 「작업 트리를 확인하지 못했다」 를 더한다 — 지금 글은 다른 사유 하나만 보이라고 해서 새 줄이 숨는다.
+
+**처분표와 이 절이 다르면 이 절을 따른다.** 처분표에는 자리와 처분이, 여기에는 고치는 법이 있다.
+
+**새-3 에서 닫히지 않은 코드 블록은 거절하지 않는다.** 로드맵 잡기와 이어 가기의 글에 더하는 문장(「상류 · 하류 연계」)도 같은 기준이다 — 닫힌 코드 블록 안에 든 제목만 읽지 않는다고 적는다. 붙여 넣은 로그의 코드 블록이 닫히지 않으면 정직한 기록의 진짜 `## 6` 도 코드 블록 안으로 잡히고, 그런 기록을 읽는 것이 앞선 결정이다(처분표의 「앞선 결정」). `## 6` 은 마지막 절이라 정직한 기록에서는 닫힌 블록 안에 들지 않는다.
 
 진입 검사를 옮기면 표를 읽는 다른 진입 skill 에서도 같은 알림이 나온다. 사용자가 2026-12-25 에 이 길을 골랐다(「이름을 표로 옮기고 지운다 (Recommended)」).
 
@@ -123,7 +129,8 @@ context-state: REJECT <경로> (옛 seed 로는 시작하지 않는다 — /spec
 
 - 종료 코드는 2 다. 지금 갈래가 알아보는 `intent-seed` · `interview-seed` 를 모두 거절한다. 그 seed 로 시작한 끝나지 않은 상태 파일이 있어도 seed 경로로 부르면 거절한다. 그때는 지금 있는 후보 찾기(`resume_candidates`)가 찾은 상태 파일을 `REJECT` 줄 앞에 `candidate: <경로>` 로 한 줄씩 낸다 — 기록으로 부른 `ASK` 와 같은 꼴이다. 고르라고 묻지 않고, 사유의 끝 문장이 그 경로로 부르는 길을 알린다. 후보가 없으면 `REJECT` 줄만 낸다.
 - 판결 표(`state-file.md`)에서 `NEW-SEED` 를 지운다. `REJECT` 를 받으면 지금처럼 그 줄을 보이고 멈추되, 앞에 `candidate:` 줄이 있으면 함께 보인다(`context-build/SKILL.md` 3.6 의 문장을 그렇게 고친다).
-- **붙여 넣은 옛 seed 도 시작하지 않는다.** 경로가 없어 스크립트는 `NEW` 를 낸다. `state-file.md` 79행(「`NEW` 인데 seed 를 붙여 넣었다」)을 같은 거절 글로 바꾸고, 78행은 지운다.
+- 후보를 찾을 상대 경로는 `tree_rel` 로 얻는다. seed 가 링크이거나 작업 트리 밖이면 후보를 찾지 않고 `REJECT` 줄만 낸다. `seed_value` 는 상태 파일에 적는 값이라 「seed 를 없음으로 적는다」 는 줄을 함께 내는데, 거절에서는 아무것도 적지 않는다.
+- **붙여 넣은 옛 seed 도 시작하지 않는다.** 경로가 없어 스크립트는 `NEW` 를 낸다. 판결 표(`state-file.md`)의 `NEW` 행에 「풀린 입력의 머리가 `type: intent-seed` 나 `interview-seed` 면 같은 거절 글을 보이고 멈춘다」 를 먼저 할 일로 적는다. 첫 라운드 · 워크트리 물음 · 상태 파일보다 앞이다. 같은 말을 하던 79행과 78행은 지운다.
 - **옛 상태가 있는 세션** — `LEGACY` 판결이 먼저 나오는 지금 차례를 둔다. 그 세션에서는 seed 를 넣어도 옛 진행 기록을 옮기는 길로 간다.
 - `context-build/SKILL.md` 의 3(trivia) · 3.5(조언) 단계는 seed 머리를 보면 질문 없이 3.6 으로 가는 조건을 남긴다. 지우면 거절할 입력에 질문을 먼저 한다.
 - 짝 상태 파일로 이어 가는 길(`@<상태 파일>`)은 바뀌지 않는다. 사용자가 2026-12-25 에 정했다(「이어 가는 길은 남긴다 (Recommended)」).
@@ -136,12 +143,12 @@ context-state: REJECT <경로> (옛 seed 로는 시작하지 않는다 — /spec
 | `seed-input.md`(53줄) | 문장마다 출처를 가르는 규칙과 그 명령, 붙여 넣은 seed | 이어 갈 때의 규칙 10줄 — `S1` 은 원자료다 · 「다시 검증할 것」 문단의 쓰임 · seed 문장은 모두 미확인이다 · seed 를 뒤집는 법 |
 | `raw_source.py` | `locate_from_seed` · `--seed` · 명령 `first-cell` · `review-block` | 상태 파일과 brief 에서 찾는 길 · 명령 `place` · 같은 이름의 함수 |
 | `seed_review_log.py` | 명령 다섯과 도우미(266–466행). 그러면 쓰는 곳이 없어지는 `require_unambiguous` · `decision_line_problems` · `_template_guidance` · `AuditAmbiguous` · `AuditUnknownLine` · `separator_message` · `fold_for_match` · `HOST_KINDS` · `TEMPLATE_PATH` · `EMPTY_SECTION` | 정규식 셋(`ENGINE` · `HOST` · `COUNT`. `COUNT` 는 `shared/tests/fixtures/docreview/ac15_ident.py` 가 쓴다) · `AUDIT_HEADINGS` · `LINE_BREAK_CHARS` · `read_audit_text` · `separator_lines` · `heading_lines` · `section_body` · `duplicate_headings` · `heading_structure` · `one_line` 과 그것이 쓰는 `to_newlines`(`user_words.py` 와 `user_words_model.py` 가 쓴다). 파일 설명과, 지우는 `require_unambiguous` 를 드는 `raw_source.py` 244행의 설명을 다시 쓴다 |
-| `interview_state.py` | `seed-audit-for-session` 과 그 인자 | `migrate-legacy --seed` 와 `seed_value` · `seed_rel` · `tree_rel` · 거절할 때 `seed_value` 로 이어 갈 후보를 찾는 부름 |
+| `interview_state.py` | `seed-audit-for-session` 과 그 인자 | `migrate-legacy --seed` 와 `seed_value` · `seed_rel` · `tree_rel` · 거절할 때 이어 갈 후보를 찾는 부름(`tree_rel` 로) |
 | `brief_review_state.py` | `--ledger-key` · `framing_degradations` · `suppression` · `direction_reviewer` | brief 리뷰의 원장 |
 | `shared/settings/legacy_names.py` | `seed_audit_topic` · `head_keys`. `head_keys` 를 쓰는 `test_roadmap_ontology.py` 65행에는 두 이름을 직접 적는다 | 나머지 이름 대응 |
 | `interview-seed-audit-template.md` | 작성 지시와 안내 괄호 글자 | 제목 순서와 꼴, `user_words_model.py` 가 읽는 줄 꼴(`### 받은 글 — ` · `### 라운드 ` · `- 물은 것:` · `- 내가 읽은 것:`). 머리에 「옛 기록을 읽을 때만 보는 틀」 |
 | `context-build/SKILL.md` | 설명과 인자 안내의 옛 seed(4 · 13행), 「seed 원문 대조」 줄(58–62행), 3.6 의 `NEW-SEED`(93행) | 3 · 3.5 단계의 조건 · 「풀린 입력」 의 풀이(112행) · 조사 agent 에 보내는 seed 쪽 설명(452 · 493 · 507–511행) · `seed-input.md` 를 가리키는 절(615–624행) |
-| `state-file.md` | `NEW-SEED` 를 말하는 글(16 · 32 · 37–38행), seed 로 부른 `ASK`(57–63행의 seed 쪽 말), 72행의 마지막 문장(`SEED_ABS` 설명), 「원자료 — 판결 뒤」 표의 76 · 78행과 77행의 `SEED_ABS` 문장, 블록의 `SEED_ABS` 절반(83 · 87–92행)과 102행 | 기록으로 부른 `ASK` · 이어 갈 때(`RESUME`) 원자료를 찾는 행 · 블록 · 판결 줄 풀이 · 머리의 `seed:` 칸(새로 만들 때는 늘 `없음`) |
+| `state-file.md` | `NEW-SEED` 를 말하는 글(16 · 32 · 37–38행), seed 로 부른 `ASK`(57–63행의 seed 쪽 말), 72행의 마지막 문장(`SEED_ABS` 설명), 「원자료 — 판결 뒤」 표의 76 · 78 · 79행과 77행의 `SEED_ABS` 문장, 블록의 `SEED_ABS` 절반(83 · 87–92행)과 102행 | 기록으로 부른 `ASK` · 이어 갈 때(`RESUME`) 원자료를 찾는 행 · 블록 · 판결 줄 풀이 · 머리의 `seed:` 칸(새로 만들 때는 늘 `없음`) |
 | `finishing.md` | 붙여 넣은 seed(281–282 · 286–287행) | 첫 칸에 원자료를 싣는 갈래(73 · 84–86 · 96행. `test_handover_repairs.sh` 72 · 81행이 잰다), 옛 기록과 seed 를 함께 커밋하는 갈래 |
 | `worktree-entry.md` | `SEED_ABS` 와 거절 기록을 읽는 갈래(18 · 26 · 34–40 · 45행), 「언제」 표의 `NEW-SEED`(9행), seed 복사(88–89행), 90행의 마지막 문장(「seed 경로로 다시 부르면 …」) | 물음과 판정 · 상태 파일 경로로 이어 가는 안내 |
 | `compression.md` · README | seed 를 만드는 절과 표 이야기 · seed 전용 문장. README 는 45행의 옛 seed 안내, 78행의 `seed_body.py`, 171행의 `locate --seed` · `first-cell` · `review-block` 설명 | — |
@@ -155,7 +162,7 @@ context-state: REJECT <경로> (옛 seed 로는 시작하지 않는다 — /spec
 
 - 없는 절과 파일(`## 확산` · `## 상태` · audit · seed)로 된 글을 지금 걸음 이름으로 고쳐 쓰고, 앞의 대응 목록을 지운다.
 - 물음 · 선택지 · 순서는 바꾸지 않는다. 명령은 아래의 기본 브랜치 찾기만 바꾼다. 사전 검사 표지 앞 구간(5,000토큰 안)을 늘리지 않는다.
-- 두 펜스의 기본 브랜치 찾기를 `repo_defaults.py default-branch` 로 맞춘다. #480 · #488 의 남은 문장을 함께 고친다.
+- 두 펜스의 기본 브랜치 찾기를 `repo_defaults.py default-branch` 로 맞춘다. 지금 명령은 원격 참조 전체(`refs/remotes/origin/main`)를, 새 명령은 짧은 이름(`main`)을 준다. 커밋 수는 지금처럼 원격 참조(`refs/remotes/origin/<이름>`)와 견준다 — 짧은 이름을 그대로 쓰면 로컬 브랜치와 견주게 된다. 로컬 `main` 이 원격보다 앞선 케이스에서 원격 기준의 수가 나오는 것과, 이름을 얻지 못하면 「확인 못함」 이 나오는 것을 두 펜스의 테스트에서 잰다. #480 · #488 의 남은 문장을 함께 고친다.
 
 **옮겨 남길 확인** — 지우기 전에 옮기고, 옮긴 자리마다 일부러 깨뜨려(삭제 · 추가 · 반전 · 꼴 바꾸기) 실패하는지와 정상 입력이 통과하는지를 본다.
 
@@ -172,6 +179,7 @@ context-state: REJECT <경로> (옛 seed 로는 시작하지 않는다 — /spec
 | `test_seed_trust_boundary.sh` 의 코드 블록 안 `## 6` | 심은 결정 줄이 읽히지 않고 사유가 나온다(믿지 않는 입력) | `test_raw_source_text.py` |
 | `test_seed_grammar_crosscheck.py` 335–394행의 틀린 줄 | 결정 줄과 비슷하기만 한 줄은 결정 줄이 아니다(믿지 않는 입력) | `test_raw_source_text.py` |
 | `test_r2_bypass_residue.py` 141–143 · 238–246행 | 홀로 선 CR 을 남겨 읽는다. 제목이 코드 블록에 덮인 정직한 기록도 읽는다 | `test_raw_source_text.py` |
+| `test_r2_bypass_residue.py` 388–395행(`test_one_line_collapses_every_line_break`) | 줄바꿈 여섯 종류가 한 줄로 합쳐져 뒤에 붙은 글이 새 줄이 되지 않는다(믿지 않는 입력). 지우는 명령 `one-line` 대신 `seed_review_log.one_line` 을 직접 부른다 | `test_raw_source_text.py` |
 | `test_seed_cut_table.sh` 47–51행 | `## 3` 본문에 다음 절이 섞이지 않는다 | `test_raw_source_text.py` |
 
 **테스트 삭제 표 — 옛 seed** · 판정의 「줄」 은 `docs/testing.md` 「값 대비 비용」 의 줄이다.
@@ -185,7 +193,7 @@ context-state: REJECT <경로> (옛 seed 로는 시작하지 않는다 — /spec
 | `test_seed_cut_table.sh`(76줄) 파일째 | 한 케이스 옮기고 지움(대상이 없어짐) | 덜어 낸 것 표의 꼴, 고르지 않은 풀이가 확인이 되지 않는 것 | 남는 `section_body` 가 `## 3` 의 끝을 맞게 자르는 확인(47–51행)은 짝이 없어 옮긴다 | **예** — 64–74행(확인받지 않은 글이 확인으로 읽히지 않음) |
 | `test_seed_input_provenance.sh`(40줄) 파일째 | 지움(줄 2, 나머지는 대상이 없어짐) | `seed-input.md` 의 글 | 열어 봤다. 남는 `S1` 규칙은 `test_conducting_interview_stage.sh` 1236–1238행이 같은 글자로 잰다 | **예** — 31행(기록이 가리키는 다른 파일을 따라가지 않음). 그 칸을 읽는 코드가 남지 않는다 |
 | `test_seed_review_log.sh`(344줄) — 29–36행(제목 목록 = 틀)과 274–331행(결정 줄 왕복)을 뺀 나머지 | 지움(대상이 없어짐) | 명령 다섯 | 상대 없음. 남기는 두 묶음은 `raw_source.decision_lines` 로 재게 고친다 | **예** — 121–139(심은 줄이 기록이 되지 않음) · 168–190(절 범위) · 203–205(명령 치환) · 249–272행(인용으로 붙임). 모두 쓰는 명령의 확인이다 |
-| `test_r2_bypass_residue.py` 의 클래스 아홉 — SeedFrontmatterGrammar(62) · SeedSection2LineAllowlist(106) · AppendVerbatimSectionChecked(192) · AuditTemplateH1H3(225) · ConfirmationMarkVariants(269) · CharRefsMailtoBareDomain(319) · QuoteFileWrittenByModel(354) · Section2MultiLineAnswerWriterContract(375) · VerbatimUnitsSection1(464) — 과 InlineCodeHeading 의 172–173행 | 두 케이스 옮기고 지움(대상이 없어짐) | seed 를 쓰고 읽는 명령이 틀린 꼴을 거절하는 것 | 클래스마다 열어 봤다. 141–143행(홀로 선 CR 을 남겨 읽음)과 238–246행(제목이 코드 블록에 덮인 정직한 기록)은 남는 함수를 재므로 옮긴다. AuditWholeBodySubsetRules 와 InlineCodeHeading 의 나머지는 둔다 | **예** — 클래스 전체(우회 막기) |
+| `test_r2_bypass_residue.py` 의 클래스 아홉 — SeedFrontmatterGrammar(62) · SeedSection2LineAllowlist(106) · AppendVerbatimSectionChecked(192) · AuditTemplateH1H3(225) · ConfirmationMarkVariants(269) · CharRefsMailtoBareDomain(319) · QuoteFileWrittenByModel(354) · Section2MultiLineAnswerWriterContract(375) · VerbatimUnitsSection1(464) — 과 InlineCodeHeading 의 172–173행 | 세 케이스 옮기고 지움(대상이 없어짐) | seed 를 쓰고 읽는 명령이 틀린 꼴을 거절하는 것 | 클래스마다 열어 봤다. 141–143행(홀로 선 CR 을 남겨 읽음)과 238–246행(제목이 코드 블록에 덮인 정직한 기록), 388–395행(줄바꿈 여섯 종류를 한 줄로)은 남는 함수를 재므로 옮긴다. AuditWholeBodySubsetRules 와 InlineCodeHeading 의 나머지는 둔다 | **예** — 클래스 전체(우회 막기) |
 | `test_raw_source.py` SeedMode(63–124행) · 291행의 `--seed` 인자 | 다섯 케이스 옮기고 지움(줄 2) | `locate --seed` 의 판결 | 열어 봤다. 상태 파일 쪽 케이스에 없는 것은 다섯이다(깨진 바이트 · 빈 `type:` · 머리말 없음 · 이름 꼴 · `.md` 아님의 사유). 291행은 옵션이 사라지면 다른 이유로 통과하므로 뺀다 | **예** — 105–123행(링크 · 트리 밖). 짝은 226–279행 |
 | `test_raw_source_text.py` 의 `first-cell` · `review-block` 명령줄 — 176 · 203 · 212 · 220 · 365 · 384 · 387 · 395 · 399 · 406 · 409 · 416 · 418 · 423 · 437 · 463행 | 줄임(줄 1) | 두 명령의 출력 | 열어 봤다. 같은 함수를 직접 부르게 바꾼다. 384 · 387행의 `locate --seed` 는 상태 파일로 바꾼다 | **예** — 437 · 463행은 심은 제목 케이스 안에 있다. 거절과 「심은 문구가 나오지 않음」 을 함수로 그대로 잰다 |
 | `test_interview_state.py` SeedAuditTest(706–768행) · 824행 케이스 · 853행 케이스의 뒤 세 줄 | 지움(대상이 없어짐) | `seed-audit-for-session` | 상대 없음. 853행 케이스의 앞 절반(깨진 설정이면 상태 경로를 내지 않음)은 둔다 | 아니오 |
@@ -318,19 +326,21 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 
 | 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 파일 |
 |---|---|---|---|
-| `interview_state.py entry` 의 판결과 종료 코드 | AC1 · AC5 | 두 type 의 seed · 상태 파일이 있는 seed(그 경로가 함께 나온다) · 옛 진행 기록이 있는 세션의 seed(`LEGACY` 가 먼저) · 새 기록 · 후보에 링크 · 못 잡음: 붙여 넣은 seed 의 거절(글이 정한다), 모델이 거절 줄을 읽고 하는 일 | `test_interview_state.py` · `test_resume_candidate_names.sh` |
+| `interview_state.py entry` 의 판결과 종료 코드 | AC1 · AC5 | 두 type 의 seed · 상태 파일이 있는 seed(그 경로가 함께 나온다) · 옛 진행 기록이 있는 세션의 seed(`LEGACY` 가 먼저) · 링크인 seed(「없음으로 적는다」 줄이 없다) · 새 기록 · git 이 거부한 폴더의 기록(확인하지 못했다와 git 의 말) · git 이 아닌 폴더의 기록(지금처럼 시작) · 이름 꼴이 다른 다른 일의 상태 파일(알림 줄이 없다) · 후보에 링크 · 못 잡음: 붙여 넣은 seed 의 거절(글이 정한다), 모델이 거절 줄을 읽고 하는 일 | `test_interview_state.py` · `test_resume_candidate_names.sh` |
+| `state_path.py context-state` 의 알림 줄 | AC5 | 저장소가 아닌 폴더는 지금 글자, git 이 거부한 폴더는 「확인하지 못했다」 와 git 의 말. 두 경우 모두 경로와 종료 코드는 같다 | `test_state_path.sh` |
 | `raw_source.py locate` 의 판결 | AC2 · AC6 | 깨진 바이트 · 빈 type · 이름 꼴 · 머리말 없음 · 권한 없음 · 긴 이름 | `test_raw_source.py` |
+| `seed_review_log.one_line` | AC2 | 줄바꿈 여섯 종류 뒤에 붙은 결정 줄 모양의 글 | `test_raw_source_text.py` |
 | `seed_review_log.parse_reading_line`(옮긴 자리) | AC2 · AC10 | 판정을 흉내 낸 글자 · 꼴이 어긋난 줄 | `test_raw_source_text.py` |
 | `raw_source.decision_lines` | AC2 · AC14 | 코드 블록 안에 심은 제목(진짜 절이 없음 · 있음) · 비슷하기만 한 줄 · 못 잡음: 닫히지 않은 코드 블록에 심은 제목 | `test_raw_source_text.py` |
 | `check_brief.py gate` 의 통과 | AC3 | SKILL 의 글자를 그대로 넣은 근거 줄 · 못 잡음: 모델이 다른 글로 적는 것 | `test_check_brief.sh` |
-| `roadmap_draft_entry.py` 의 출력 | AC4 | 기록 있음 · 커밋 전 · 기록이 없음 · 링크 · 트리 밖 · 종류 다름 · 칸 없음 · 옛 seed 로 끝난 brief | `test_roadmap_draft_entry.py` |
+| `roadmap_draft_entry.py` 의 출력 | AC4 · AC5 | 저장소가 아닌 폴더와 git 이 거부한 폴더의 사유 · 기록 있음 · 커밋 전 · 기록이 없음 · 링크 · 트리 밖 · 종류 다름 · 칸 없음 · 옛 seed 로 끝난 brief | `test_roadmap_draft_entry.py` |
 | `pr-merge.md` 의 머지 블록 | AC5 | 머지 실패 뒤 읽기도 실패 · 자동 머지 뒤 읽기 실패 · 읽기는 성공 | `test_finish_pr_merge.sh` |
 | `spec_review_bundle.py neighbors` | AC5 | 의존 칸이 깨진 로드맵, 두 형식 | `test_spec_review_bundle.sh` |
 | 글 속 명령 블록의 `rev-parse` 여덟 자리 | AC5 | 블록마다 저장소가 아닌 폴더에서는 지금 글자가, git 이 다른 이유로 거부한 폴더에서는 「확인하지 못했다」 와 git 의 말이 나오고 「git 저장소가 아니다」 는 나오지 않는 것 · 못 잡음: 모델이 그 줄을 읽고 하는 일 | `test_context_worktree_entry.sh` · `test_finish_commit_roadmap.sh` · `test_intent_sync_blocks.sh` · `test_finish_pr_merge.sh` · `test_spec_review_commit_fence.sh` |
 | `roadmap_write.py` 의 실패 글 | AC6 | 쓰기 앞에서 멈춤 · 검사에서 멈춤 — 하지 않은 다른 일을 대지 않는다 | `test_team_sync.sh` · `test_team_write.sh` |
 | `spec_review_bundle.py entry` 의 거절 글 | AC6 | 받지 않는 종류의 파일을 줌 — 받는 종류를 모두 댄다 | `test_spec_review_bundle.sh` |
 | `roadmap_render.bundle_parts` | AC7 | 같은 위험이 두 번호로 옴 · 네 칸 들여쓰기 | `test_roadmap_render.py` |
-| 진입 skill 의 `[devbrew-switch]` 줄 | AC8 | 이름 일곱이 각각 켜짐 · 변수 값이 `0` · 이름의 일부만 같음 | `shared/tests/test_switch_tables.sh` |
+| 진입 skill 의 `[devbrew-switch]` 줄 | AC8 | 이름 일곱이 각각 켜짐 · 같은 행의 이름 둘이 함께 켜짐 · 변수 값이 `0` · 이름의 일부만 같음 | `shared/tests/test_switch_tables.sh` |
 | 프로필 둘의 보호 문장 | AC9 | 뜻 넷이 모두 있음 | 위 표의 테스트 셋 |
 
 새 테스트 파일은 만들지 않는다. 케이스는 지금 그 자리를 재는 파일에 더한다.
@@ -383,10 +393,10 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 - **AC2** — 「옮겨 남길 확인」 표의 모든 행이 남는 테스트에 있고, 각각 대상 코드를 깨뜨리면 실패한다. 옮긴 커밋이 지우는 커밋보다 앞에 있다.
 - **AC3** — `context-build/SKILL.md` 가 적으라는 글자를 그대로 넣은 brief 가 구조 검사를 통과한다(일찍 끝낸 근거 · 조사 agent 부재 · 템플릿의 이름). 비밀값을 다른 꼴로 가리면 막히는 자리가 글과 같다.
 - **AC4** — 새 기록으로 시작한 결과물에서 로드맵 잡기가 기록 경로를 보이고, 기록이 커밋되지 않았으면 멈춘다. `intent_record:` 가 가리키는 기록이 없음 · 링크 · 작업 트리 밖 · 종류 다름이면 사유를 말하고 멈춘다. 기록 없이 시작한 일은 지금처럼 간다. 로드맵 폴더가 링크면 폴더 배치 문제라고 말하고 결과물을 고치라고 하지 않는다.
-- **AC5** — 확인하지 못한 것을 없다고 하지 않는다. 머지 명령 뒤 PR 을 읽지 못한 때(두 갈래), 로드맵 형식이 깨진 때, git 이 실패한 때(명령 블록 여덟 자리와 `interview_state.py`) 각각 확인하지 못했다는 말과 사유가 나온다. 명령 블록이 「git 저장소가 아니다」 라고 하는 것은 git 이 그렇게 답한 때뿐이다. 다른 일의 파일 때문에 「후보에서 뺐다」 는 줄이 나오지 않고, 링크인 후보는 지금처럼 걸러진다.
+- **AC5** — 확인하지 못한 것을 없다고 하지 않는다. 머지 명령 뒤 PR 을 읽지 못한 때(두 갈래), 로드맵 형식이 깨진 때, git 이 실패한 때(명령 블록 여덟 자리와 스크립트 셋 `interview_state.py` · `roadmap_draft_entry.py` · `state_path.py context-state`) 각각 확인하지 못했다는 말과 사유가 나온다. 이 자리들이 「git 저장소가 아니다」 라고 하는 것은 git 이 그렇게 답한 때뿐이다. git 이 아닌 폴더에서 기록으로 시작하는 길은 지금과 같다. 다른 일의 파일 때문에 「후보에서 뺐다」 는 줄이 나오지 않고, 링크인 후보는 지금처럼 걸러진다.
 - **AC6** — `raw_source.py` 는 읽을 수 없는 경로에서 `[raw_source]` 한 줄과 종료 코드 2 로 끝난다. `roadmap_write.py` 의 실패 글은 하지 않은 다른 일을 대지 않는다. `--bundle` 의 거절 글은 받는 종류를 모두 댄다.
 - **AC7** — 에픽 묶음의 위험 칸에 같은 위험이 한 번만 나오고 원문의 들여쓰기가 그대로다.
-- **AC8** — 은퇴한 이름 일곱을 켜면 이름마다 알림 줄이 나오고 리뷰는 그대로 돈다. 값이 `0` 이면 나오지 않는다. `review_entry.py` 를 부르는 곳이 없다.
+- **AC8** — 은퇴한 이름 일곱 가운데 켜진 것은 모두 알림에 나오고 리뷰는 그대로 돈다. 표의 한 행에 든 이름은 한 줄에 함께 나온다(지금 사전 검사의 꼴). 값이 `0` 이면 나오지 않는다. `review_entry.py` 를 부르는 곳이 없다.
 - **AC9** — 이 에픽이 맡은 skill · reference · agent · 템플릿 · README 의 글에 뜻을 풀지 않은 원칙 번호가 남지 않는다. README 의 절 제목과 코드 이름은 뺀다. 문서 리뷰어의 보호 문장은 뜻 셋과 끄기 스위치를 모두 댄다. 리뷰어의 도구 제한, 비밀값, 믿지 않는 입력에 관한 문장은 범위가 줄지 않는다.
 - **AC10** — 끝난 옛 brief(`interview-brief`)의 구조 검사 · 원문 대조 · 로드맵 상태가 PR 1 앞뒤로 같다. 옛 seed 로 시작한 상태 파일로 이어 가는 판결(`RESUME`)과 원자료 찾기도 같다. 사용자의 말을 모으는 `user_words.py` 가 옛 기록에서 읽는 답과 풀이도 앞뒤로 같다. 옛 seed 로 끝난 brief 의 첫 칸 대조도 돈다.
 - **AC11** — 처분표의 모든 행에 끝난 자리(PR 번호 · 닫은 이유 · 받은 곳)가 있다. 고침 · 지움 행이 가리킨 낡은 글은 산 파일에 남지 않는다.
@@ -491,3 +501,5 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 - 2026-12-26 · 작성자 제안 · `parse_reading_line` 과 `one_line` 은 남긴다. 표를 만든 뒤 #538 이 둘을 쓰기 시작했다.
 - D1.1 · r1 · adopt · 3a029ee9#r1.1 · "그래" — 끝나지 않은 일이 있는 옛 seed 를 경로로 넣으면 이어 갈 후보를 찾지 않고 거절한다. 지금은 찾아서 묻는 길인데, 이 길을 닫는 결정에 사용자 근거도 작성자 제안 표시도 없다.
 - D1.2 · r1 · adopt · a51b51d5#r1.1 · "그래" — git 이 다른 이유로 거부한 때에도 명령 블록 여덟 자리가 「git 저장소가 아니다」 라고 계속 단정한다. 수용 기준은 같은 때에 「확인하지 못했다」 는 말이 나오라고 해서 설계와 수용 기준이 서로 어긋난다.
+- D2.3 · r2 · adopt · 3a029ee9#r2.1 · "고친다 — 확인을 옮긴다 (Recommended)" — 옛 seed 명령을 지우면서 지금도 사용자의 말을 읽는 함수의 줄바꿈 검증까지 잃는다.
+- D2.4 · r2 · adopt · 89a93115#r2.1 · "고친다 — 스크립트 둘도 포함 (Recommended)" — git 이 다른 이유로 거부해도 「git 저장소가 아니다」 라고 단정하는 자리가 스크립트 두 곳에 더 있는데, 설계와 수용 기준은 글 속 명령 블록 여덟 자리와 상태 파일 스크립트 하나만 고친다.
