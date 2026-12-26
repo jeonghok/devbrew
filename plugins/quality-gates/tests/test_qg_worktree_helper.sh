@@ -571,6 +571,8 @@ for how in remove create-head; do
 done
 own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$B" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '# 메모\n' >> "$HEAD_SLOT/.git"
 run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · .git 에 줄이 덧붙었다 · 옛 등록" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$C" worktree prune; git -C "$C" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '# 메모\n' >> "$HEAD_SLOT/.git"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · 저장소 경로에 줄바꿈 · .git 에 줄이 덧붙었다" "$HEAD_SLOT"
 b_worktree "$WTS/qg-base-abcdefgh"; run_in "$A" "$WT" create-baseline "$start" abcdefgh1234; kept "create-baseline" "$WTS/qg-base-abcdefgh"
 b_worktree "$HEAD_SLOT"; run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "create-head" "$HEAD_SLOT"
 b_worktree "$WTS/qg-codex-abcdefgh-0a1b2c3d"; run_in "$A" "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d; kept "create-codex" "$WTS/qg-codex-abcdefgh-0a1b2c3d"

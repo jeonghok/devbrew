@@ -100,14 +100,14 @@ foreign_copy_reason() {   # <path>
     [[ -f "$dot" && ! -L "$dot" ]] || { echo "폴더의 .git 이 보통 파일이 아니다(따로 된 저장소일 수 있다)"; return 0; }
     [[ -r "$dot" ]] || { echo "폴더의 .git 을 읽을 수 없어 이 저장소의 사본인지 모른다"; return 0; }
     link=$(cat -- "$dot")
-    while [[ "$link" == *[$'\r\n'] ]]; do link="${link%?}"; done   # git 처럼 끝의 CR · LF 를 뗀다
-    if [[ "$link" == *$'\n'* ]]; then   # 줄바꿈이 든 경로거나, 줄이 덧붙어 깨진 것이다. 전체가 가리키는 곳이 없을 때만 첫 줄로 본다
+    while :; do
+      while [[ "$link" == *[$'\r\n'] ]]; do link="${link%?}"; done   # git 처럼 끝의 CR · LF 를 뗀다
+      # 여러 줄이면 줄바꿈이 든 경로거나, 줄이 덧붙어 깨진 것이다. 가리키는 곳이 없으면 끝줄을 떼고 다시 본다
+      [[ "$link" == *$'\n'* ]] || break
       admin="${link#gitdir: }"; [[ "$admin" == /* ]] || admin="$1/$admin"
-      if confirmed_gone "$admin"; then
-        link="${link%%$'\n'*}"
-        while [[ "$link" == *$'\r' ]]; do link="${link%?}"; done
-      fi
-    fi
+      confirmed_gone "$admin" || break
+      link="${link%$'\n'*}"
+    done
     admin="${link#gitdir: }"
     if [[ -z "$admin" || "$admin" == "$link" ]]; then
       unsure="폴더의 .git 파일이 worktree 의 꼴이 아니"
