@@ -186,7 +186,7 @@ DEVBREW_COMMON_EOF
 - Consumes: Task 2 의 `team_layout.common_docs` · `roadmap_write.py original --brief --out` · `create --layout team` · `roadmap_render.format_table(rows, layout)`(`## 분해안` 머리까지 낸다)
 - Produces: `single_roadmap.py make … --layout team` — 첫 줄은 지금처럼 `single-roadmap: CREATED <로드맵 레포 상대경로>`
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다** — `test_single_roadmap.py` 에 `class MakeTeam`. 픽스처는 `Make` 의 `place` · `make` · `refused` · `on_branch` 를 쓰되, `init_bare` 로 만든 origin(기본 브랜치 `trunk`, `origin/HEAD` 를 세운다)에 첫 커밋을 올리고 brief · audit · 상태 파일을 작업 브랜치에 커밋한 레포를 사례마다 새로 세운다 — origin 이 없으면 `create` 가 「기본 브랜치를 몰라」 로 멈춘다.
+- [x] **Step 1: 실패하는 테스트를 쓴다** — `test_single_roadmap.py` 에 `class MakeTeam`. 픽스처는 `Make` 의 `place` · `make` · `refused` · `on_branch` 를 쓰되, `init_bare` 로 만든 origin(기본 브랜치 `trunk`, `origin/HEAD` 를 세운다)에 첫 커밋을 올리고 brief · audit · 상태 파일을 작업 브랜치에 커밋한 레포를 사례마다 새로 세운다 — origin 이 없으면 `create` 가 「기본 브랜치를 몰라」 로 멈춘다.
 
 ```python
     def test_make_team(self):
@@ -216,9 +216,9 @@ DEVBREW_COMMON_EOF
 
 `test_single_roadmap_team.sh` 는 `fixtures/team_repo.sh` 의 도우미로 끝에서 끝을 걷는다: 작업 브랜치에 설계문서 → 로드맵 worktree 에서 `short-brief` → 커밋 → `make --spec --layout team` → 커밋 · 기본 브랜치에 합침 → 작업 브랜치에 기본 브랜치 합침 → `git mv` → 머리와 번호 대조 표 → 커밋 → `claim` → `approved "spec 승인" E1`. 단언: 옮긴 뒤 승인 전 `bundle --job E1 --stage plan --plan 1` 은 1 이고, 승인 뒤 0 이며 `읽을 것` 에 `design.md` 가 있다 · `check_bundle_coverage.py <sources.md> <design.md>` 가 0 이다.
 
-- [ ] **Step 2: 실패를 본다** — `python3 -m unittest plugins/spec-distill/tests/test_single_roadmap.py`. 기대: `unrecognized arguments: --layout team`.
-- [ ] **Step 3: 구현한다.** 한 거래 안에서 `original` → 사본의 줄 수 n → 행 하나(`KIND_BUNDLE`, 범위 `[(1, n)]`) → 상태 파일 → `create --layout team` 차례로 간다. 되돌릴 새 파일에 `original` 과 `create` 가 만들 수 있는 것을 모두 적는다: 팀 폴더 아래 전부와 `common_docs` 가운데 부르기 전에 없던 것. 실패 사유는 부른 명령의 글 그대로다. `--layout` 이 없으면 지금 길 그대로다.
-- [ ] **Step 4: `single-roadmap.md` 를 고친다.**
+- [x] **Step 2: 실패를 본다** — `python3 -m unittest plugins/spec-distill/tests/test_single_roadmap.py`. 기대: `unrecognized arguments: --layout team`.
+- [x] **Step 3: 구현한다.** 한 거래 안에서 `original` → 사본의 줄 수 n → 행 하나(`KIND_BUNDLE`, 범위 `[(1, n)]`) → 상태 파일 → `create --layout team` 차례로 간다. 되돌릴 새 파일에 `original` 과 `create` 가 만들 수 있는 것을 모두 적는다: 팀 폴더 아래 전부와 `common_docs` 가운데 부르기 전에 없던 것. 실패 사유는 부른 명령의 글 그대로다. `--layout` 이 없으면 지금 길 그대로다.
+- [x] **Step 4: `single-roadmap.md` 를 고친다.**
   - 두 길의 `make` 에: 사용자가 새 형식을 말했으면 `--layout team` 을 붙인다.
   - 「바로 설계한 일」 의 새 형식 차례를 한 절로 둔다.
     1. 「2. 짧은 brief」 뒤, `make` 앞에 로드맵 worktree 에서 brief · audit · 상태 파일을 커밋한다. 원자료 사본이 커밋된 출처만 받는다.
@@ -227,8 +227,8 @@ DEVBREW_COMMON_EOF
     4. 설계문서를 `git mv` 로 `jobs/E1/design.md` 로 옮기고 머리의 `source_intent` 를 그 과제의 INTENT.md 로 바꾼다. `## 번호 대조` 표가 없고 번호 파일(`sources.md`)에 번호가 있으면 표를 채운다. 번호가 없으면 만들지 않는다. `check_bundle_coverage.py <sources.md> <design.md>` 로 빠진 번호를 보고 커밋한다.
     5. 리더가 옮긴 문서로 `spec 승인` 을 묻는다. 이미 승인된 문서여도 한 번 더 묻는다 — 승인은 파일의 판에 묶이고 이름이 바뀐 것을 따라가지 않는다.
   - 끝 문장 「바로 설계한 일은 설계문서에 승인 줄이 있으므로 …」 를 옛 형식의 것으로 한정하고, 새 형식은 옮기기 · 승인부터라고 적는다.
-- [ ] **Step 5: 통과를 본다** — `test_single_roadmap.py` · `test_single_roadmap_team.sh` · `python3 -m unittest plugins/spec-distill/tests/test_single_roadmap_reference.py`(글이 보이는 명령을 실제 파서에 넣는다).
-- [ ] **Step 6: 커밋** — `feat(spec-distill): 하나짜리 로드맵을 새 형식으로도 만든다`
+- [x] **Step 5: 통과를 본다** — `test_single_roadmap.py` · `test_single_roadmap_team.sh` · `python3 -m unittest plugins/spec-distill/tests/test_single_roadmap_reference.py`(글이 보이는 명령을 실제 파서에 넣는다).
+- [x] **Step 6: 커밋** — `feat(spec-distill): 하나짜리 로드맵을 새 형식으로도 만든다`
 
 뒤집힐 것: 없음(`--layout` 없는 `make` 의 사례는 모두 그대로 통과해야 한다).
 
