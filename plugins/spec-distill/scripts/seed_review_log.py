@@ -215,6 +215,34 @@ def heading_structure(text: str) -> list[str]:
             % (b, at[b], a, at[a]) for a, b in zip(present, present[1:]) if at[a] > at[b]]
 
 
+# 풀이 줄 — `parse_reading_line` 이 읽는다. 끝의 선택 꼬리는 사용자가 «기타» 로 적은 말 · 「아니다」 뒤에
+# 덧붙인 말(N19)이다. 꼬리 안의 글자는 비신뢰 요청문이라 판정에 쓰지 않는다 — 줄 모양만 받는다.
+READING_HEAD = "- 내가 읽은 것: 「"
+VERDICT_SEPS = ("」 — 고름", "」 — 고르지 않음")
+SAID_HEAD = " — 사용자가 적은 말: 「"
+
+
+def parse_reading_line(line: str) -> tuple[str, str, str | None] | None:
+    """풀이 줄 하나 → `(풀이 글자, 고름|고르지 않음, 적은 말 또는 None)`. 모양이 아니면 None.
+    판정은 왼쪽에서 처음 나오는 판정 구분자 하나다(풀이 글자는 그 앞까지 — 비탐욕)."""
+    s = line.strip()
+    if not s.startswith(READING_HEAD):
+        return None
+    rest = s[len(READING_HEAD):]
+    hits = [(rest.find(v), v) for v in VERDICT_SEPS if v in rest]
+    if not hits:
+        return None
+    at, sep = min(hits)
+    after = rest[at + len(sep):]
+    if after == "":
+        said = None
+    elif after.startswith(SAID_HEAD) and after.endswith("」") and len(after) > len(SAID_HEAD):
+        said = after[len(SAID_HEAD):-1]
+    else:
+        return None
+    return rest[:at], sep[len("」 — "):], said
+
+
 def _template_guidance() -> list[str]:
     """템플릿 `## 6` 의 안내 괄호 줄(앞뒤 공백 제외). 템플릿을 못 읽으면 빈 목록 — 안내 괄호를 받지 않는 쪽(엄격)."""
     try:

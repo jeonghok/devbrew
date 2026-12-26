@@ -19,10 +19,9 @@ import record_source
 import roadmap_model
 import roadmap_render
 import section6
-import seed_provenance
 import team_check
 import team_files
-from seed_review_log import AUDIT_HEADINGS, one_line
+from seed_review_log import AUDIT_HEADINGS, one_line, parse_reading_line
 
 KINDS = ("직접", "고름", "알림")
 SECTION = "사용자 말"
@@ -382,7 +381,7 @@ def _asked_rows(lines: list) -> list:
     """framing 기록의 질문 전체 절 — 답과 고른 풀이만 하신 말이다. 고르지 않은 풀이는 사용자가 적은 말만 싣는다."""
     out, question = [], ""
     for line in _texts(lines):
-        answer, reading = _ANSWER_RE.fullmatch(line), seed_provenance.parse_reading_line(line)
+        answer, reading = _ANSWER_RE.fullmatch(line), parse_reading_line(line)
         if line.startswith(("- 물은 것:", "- 확인 질문:")):
             question = line.partition(":")[2].strip()
         elif answer:

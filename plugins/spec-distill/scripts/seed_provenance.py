@@ -48,14 +48,10 @@ import sys
 
 from seed_body import (MARK, fold_flat, mark_spans, marks_in_flat, parse_seed,  # noqa: F401
                        rejected_lines_message, split_front, split_paragraphs)
-from seed_review_log import heading_structure, read_audit_text, section_body, separator_lines, separator_message
+from seed_review_log import (heading_structure, parse_reading_line, read_audit_text, section_body,
+                             separator_lines, separator_message)
 
 REVERIFY_PREFIX = "다시 검증할 것 —"
-# 풀이 줄 — `parse_reading_line` 이 읽는다. 끝의 선택 꼬리는 사용자가 «기타» 로 적은 말 · 「아니다」 뒤에
-# 덧붙인 말(N19)이다. 꼬리 안의 글자는 비신뢰 요청문이라 판정에 쓰지 않는다 — 줄 모양만 받는다.
-READING_HEAD = "- 내가 읽은 것: 「"
-VERDICT_SEPS = ("」 — 고름", "」 — 고르지 않음")
-SAID_HEAD = " — 사용자가 적은 말: 「"
 READING_PREFIX_RE = re.compile(r"^\s*- 내가 읽은 것:")
 # 템플릿이 예시로 담은 자리표 줄 — 아무것도 채우지 않은 것, 즉 **두 자리가 모두** 꺾쇠이고 줄
 # 전체가 그 모양이다. 이것은 모양이 어긋난 풀이가 아니라 저자가 아직 손대지 않은 예시다(템플릿을
@@ -66,27 +62,6 @@ PLACEHOLDER_READING_RE = re.compile(
     r"^\s*- 내가 읽은 것:\s*「\s*<[^<>」]*>\s*」\s*—\s*<[^<>]*>"
     r"(?:\s*\[\s*—\s*사용자가 적은 말:\s*「\s*<[^<>」]*>\s*」\s*\])?\s*$")
 SENT_SPLIT_RE = re.compile(r"(?<=[.!?。])\s+|(?<=" + re.escape(MARK) + r")\s+")
-
-
-def parse_reading_line(line: str) -> tuple[str, str, str | None] | None:
-    """풀이 줄 하나 → `(풀이 글자, 고름|고르지 않음, 적은 말 또는 None)`. 모양이 아니면 None.
-    판정은 왼쪽에서 처음 나오는 판정 구분자 하나다(풀이 글자는 그 앞까지 — 비탐욕)."""
-    s = line.strip()
-    if not s.startswith(READING_HEAD):
-        return None
-    rest = s[len(READING_HEAD):]
-    hits = [(rest.find(v), v) for v in VERDICT_SEPS if v in rest]
-    if not hits:
-        return None
-    at, sep = min(hits)
-    after = rest[at + len(sep):]
-    if after == "":
-        said = None
-    elif after.startswith(SAID_HEAD) and after.endswith("」") and len(after) > len(SAID_HEAD):
-        said = after[len(SAID_HEAD):-1]
-    else:
-        return None
-    return rest[:at], sep[len("」 — "):], said
 
 
 def mark_positions_ok(body: str, segs: list[dict]) -> bool:
