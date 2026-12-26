@@ -218,7 +218,8 @@ def cmd_degrade_append(args) -> int:
     raw_ledger = m.group(1).strip()
     if raw_ledger and raw_ledger not in ("[]", "[ ]"):
         # 스칼라 값 아래에 record를 splice하면 무효 YAML을 frontmatter에 써 넣고도
-        # `{"ok": true}`를 반환한다 — 훅과 state_path.py 소비자가 읽는 파일이다.
+        # `{"ok": true}`를 반환한다. 이 원장은 `get` · `short` 가 읽고, 같은 frontmatter 의 다른 칸은
+        # 이어 가기 진입(`interview_state.py`)과 압축 알림 훅(`session_progress.py`)이 읽는다.
         return _fail(
             f"{KEY_DEGRADE} 값이 리스트가 아니다: {raw_ledger!r} — 손상된 원장에 append하지 않는다")
     if raw_ledger in ("[]", "[ ]"):

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/**
 #
-# seed `@경로` 핸드오프 — framing 게이트(이어 가는 게이트 · 기타 칸 `/new` 후 → `/spec-distill:context-build @<기록 경로>`) ·
+# 기록 `@경로` 핸드오프 — 의도 맞추기 게이트(이어 가는 게이트 · 기타 칸 `/new` 후 → `/spec-distill:context-build @<기록 경로>`) ·
 # 공유 계약의 이어 가는 게이트 · 기타 칸 「/new 후」 · context-build `## 진입 단계` 2 · 옛 호출 모양 부재 · 이름 가드 공백 거부.
 #
 # 정본 `references/proceed-gate.md` 에 대한 단언은 **정본 자체**를 대상으로 한다 — 채택자

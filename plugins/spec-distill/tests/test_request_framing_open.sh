@@ -48,11 +48,11 @@ KS="$(awk '/^## kill switch/{f=1;next} /^## /{f=0} f' "$RF")"
 assert_contains "$KS" 'DEVBREW_SPEC_DISTILL_DISABLE_WEB=1' "AC16: kill switch 목록에 웹 스위치"
 
 # 펜스 실행 — 정확히 "1" 만 끈다(인터뷰 중간에 켠 스위치도 다음 조회 직전에 읽힌다 — 값마다 새 셸), zsh 도
-WF="$SCRATCH/fw.sh"; cut_marked_by framing-web "$RF" > "$WF"
+WF="$SCRATCH/fw.sh"; cut_marked_by name-lookup-web "$RF" > "$WF"
 bash -n "$WF" && [ -s "$WF" ] && ok "AC16(양성대조): 펜스를 떴다" || no "AC16: 펜스 부재 또는 구문 오류"
 # 펜스는 탐색 경계 절(걸음 3) 안에 있다(다른 절로 옮겨지면 「조회 직전」 문장과 떨어진다)
 BND_RAW="$(step3)"
-case "$BND_RAW" in *'<!-- framing-web:begin -->'*'<!-- framing-web:end -->'*) ok "AC16: 펜스가 탐색 경계 절 안에 있다" ;;
+case "$BND_RAW" in *'<!-- name-lookup-web:begin -->'*'<!-- name-lookup-web:end -->'*) ok "AC16: 펜스가 탐색 경계 절 안에 있다" ;;
   *) no "AC16: 펜스가 탐색 경계 절 밖이다" ;; esac
 for v in 1 yes '' 0 2 01 10; do
   want=go; [ "$v" = 1 ] && want=skip
@@ -62,7 +62,7 @@ done
 out="$(env -i PATH=/usr/bin:/bin bash "$WF" 2>/dev/null)"
 assert_eq "$(tail -1 <<<"$out")" "name_lookup=go" "AC16: 스위치 미설정 → go"
 env -i PATH=/usr/bin:/bin DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 bash "$WF" >/dev/null 2>"$SCRATCH/w.err"
-assert_contains "$(cat "$SCRATCH/w.err")" '확인하지 못함' "AC16: 꺼지면 audit 에 「확인하지 못함」으로 적으라고 말한다"
+assert_contains "$(cat "$SCRATCH/w.err")" '확인하지 못함' "AC16: 꺼지면 기록의 「## 모델의 메모」 에 「확인하지 못함」으로 적으라고 말한다"
 zsh_bin="$(command -v zsh || true)"
 if [ -n "$zsh_bin" ]; then
   for v in 1 yes; do

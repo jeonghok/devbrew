@@ -85,7 +85,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/state-file.md
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
 판결이 `NEW` 면 상태 파일을 만들기 직전에 아래 파일을 읽고 따른다 — 기본 브랜치나 detached HEAD 위면 워크트리를 한 번 묻는다. 루트 변수 · 절대 경로 확인은 위 `Read` 줄과 같다.
-의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 `worktree-entry.md` 를 따르지 않는다 — 의도 맞추기가 이미 워크트리를 물었다. 기록으로 시작했는지는 판결 줄(또는 그 stderr 줄)의 `record=` 나 풀린 입력 머리의 `type: intent-record` 로 안다.
+의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 `worktree-entry.md` 를 따르지 않는다 — 워크트리를 물을지는 의도 맞추기가 이미 정했다. 기록으로 시작했는지는 판결 줄(또는 그 stderr 줄)의 `record=` 나 풀린 입력 머리의 `type: intent-record` 로 안다.
 
 ```
 Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/worktree-entry.md
@@ -577,10 +577,10 @@ brief 작성(+ optional brainstorming invoke)은 다음 5 의례를 **모두 통
 ### R2 — 웹 Landscape
 
 **탐색 경계** — `intent-sync` 은 **레포는 읽되 웹은 기본으로 보지 않는다** — 레포로 설명이 안 되는 이름만 짧게 조회해
-기록의 `## 모델의 메모` 에 한 줄로 남긴다(URL 은 싣지 않는다). framing 의 공백은 사용자에게 물어서 메운다. 바깥에서 찾는 것은 이 단계(context-build)의
+기록의 `## 모델의 메모` 에 한 줄로 남긴다(URL 은 싣지 않는다). 의도 맞추기의 공백은 사용자에게 물어서 메운다. 바깥에서 찾는 것은 이 단계(context-build)의
 R&R 이다 — landscape · steelman · blind-spot premortem · coverage-mapper · `open-researcher` 다섯이 전부 그 장치다.
 
-**질문 라우팅** — 답을 사용자만 알 수 있으면 framing, 사용자 밖에서 찾아야 하면 context-build.
+**질문 라우팅** — 답을 사용자만 알 수 있으면 의도 맞추기(intent-sync), 사용자 밖에서 찾아야 하면 context-build.
 같은 주제도 이 기준으로 갈린다.
 
 토픽이 잡히면, 그리고 결정에 닿을 때마다 landscape sweep을 수행합니다(의례 R2 의 «≥1회» 는 하한이고, 사용자가 고른 「외부 선례 무관」 닫힘이 그 하한을 대신한다). 각 web 검색 *직전에* kill switch를

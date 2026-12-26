@@ -254,7 +254,7 @@ type: intent-record
 
 조회 직전마다 아래 블록으로 웹 스위치를 본다(세션 시작에 캐시하지 않는다). `name_lookup=skip` 이면 조회하지 않고, 사용자에게 묻거나 `## 모델의 메모` 의 이름 조회 자리에 웹이 꺼져 확인하지 못했다고 적는다.
 
-<!-- framing-web:begin -->
+<!-- name-lookup-web:begin -->
 ```bash
 if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
   echo "[spec-distill] web 비활성 — 이름을 웹에서 조회하지 않는다. 사용자에게 묻거나 기록의 ## 모델의 메모 이름 조회 자리에 「웹이 꺼져 확인하지 못함」으로 적는다." >&2
@@ -263,7 +263,7 @@ else
   echo "name_lookup=go"
 fi
 ```
-<!-- framing-web:end -->
+<!-- name-lookup-web:end -->
 
 ## 걸음 4 — 질문 라운드
 
