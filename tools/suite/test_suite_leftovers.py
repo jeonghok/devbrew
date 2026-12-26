@@ -222,7 +222,7 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, out.count("FAILED plugins/p/tests")), (1, 1), out)
 
     def test_no_tests_run_is_a_failure(self):
-        """`__init__.py` 없는 하위 폴더의 테스트는 찾지 못한다 — 0개를 돌고 성공하지 않는다."""
+        """`__init__.py` 없는 하위 폴더의 파일은 러너가 고르지 못해 rc 2 로 실패한다 — 0개를 돌고 성공하지 않는다."""
         repo = self.make_repo({"plugins/p/tests/sub/test_deep.py":
                                "import unittest\n\n\nclass D(unittest.TestCase):\n    def test_1(self): pass\n"})
         skipped = self.make_repo({"plugins/p/tests/test_s.py":

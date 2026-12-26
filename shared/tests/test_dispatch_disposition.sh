@@ -89,8 +89,8 @@ for pat in ("plugins/*/skills/**/*", "plugins/*/commands/**/*",
 corpus = sorted(set(corpus))
 
 # ── 3) **표기 필터가 이름 매칭보다 먼저** 걸린다. 순서를 뒤집으면 산문 속
-#       영어 단어가 dispatch 로 잡힌다 (artifact-critique/SKILL.md 에는 맨
-#       `adversarial` 이 dispatch 가 아닌 줄에 여러 번 나온다).
+#       이름이 dispatch 로 잡힌다 (reviewing-brief/SKILL.md 에는 `doc-critic` 이
+#       dispatch 가 아닌 줄에도 나온다).
 #       **콜론까지 포함**해야 한다. `agentType`(콜론 없음)으로 쓰면
 #       주석 속 `agentType` 이 dispatch 로 잡힌다.
 NOTATION = re.compile(r'subagent_type:|agentType:|Agent\(|^\s*agent:\s')
@@ -110,7 +110,7 @@ def name_re(n):
 
 # ── 4) 앵커 «검출»은 느슨하다 (주석 접두사 허용). 서식 검증은 축 A④ 가 한다.
 #       검출을 서식 정규식으로 하면 서식 위반 앵커가 «아예 검출되지 않아»
-#       A①(17 != 18) 로 RED 가 나고 A④ 를 한 번도 재지 못한다.
+#       A①(앵커 수 != dispatch 수) 로 RED 가 나고 A④ 를 한 번도 재지 못한다.
 ANCHOR_DETECT = re.compile(r'^\s*(?:\S+\s+)?\*\*처분\*\*\s+—')
 
 dispatch = []   # (relpath, lineno, agent)

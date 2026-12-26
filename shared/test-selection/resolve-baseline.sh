@@ -16,7 +16,7 @@
 # no-default-branch 면 stderr 에 고치는 법 한 줄(`[resolve-baseline] …`)을 낸다.
 #
 # `same_as_head` 는 merge_base 가 HEAD 인지, `ahead` 는 merge_base 뒤 HEAD 까지의 커밋 수다.
-# 둘 다 `degraded` 와 별개 키다 — 기준선이 풀려도(`degraded: no`) HEAD 와 같을 수 있다.
+# 둘 다 `degraded` 와 별개 키다 — 기준선을 구해도(`degraded: no`) HEAD 와 같을 수 있다.
 # merge_base == HEAD 는 두 가지로 생긴다:
 #
 #   - 정상 — 기본 브랜치 위에서 커밋 없이 워킹트리만 고친 상태.

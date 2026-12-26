@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """docreview_route.py — critic · codex · recritic 세 원장을 합쳐 finding 별 최종 처분을 확정한다.
 
-처분을 합치는 규칙은 이 파일에 고정돼 있다. 회계는 형제 `adjudication.py` 의 Ledger 에 위임한다.
+세 원장의 처분을 합치는 규칙은 이 파일에 있다. 처분의 순위는 `docreview_state.RANK`, 허용 처분은 프로필이 정한다.
+회계는 형제 `adjudication.py` 의 Ledger 에 위임한다.
 서브커맨드: prepare-recritic(익명화 + degrade 판정) · finalize(재비판 반영 · 프로필 강제 · 보호/불변 ·
 id/계보 · 사후 auto decide · 원장 기록).
 
@@ -525,7 +526,7 @@ def _decision_view(it, doc, st):
     # 사실이다. 같은 글자를 내면 아무도 제안하지 않은 삭제가 제안으로 전달된다.
     # `impact` 는 영향이 아니라 위치다(anchor + 인용수) — 게이트는 「자리」로 낸다. 종류는 원래 이름
     # 그대로 `인용` **앞**에 넣는다 — `cases.sh` 가 `인용 1 섹션` 을 부분 문자열로 재므로
-    # (`case_T35_frozen_change_auto_decide`) 그 사이에 끼우면 단언이 깨진다.
+    # (`case_T35_frozen_change_auto_decide`) `인용` 과 `섹션` 사이에 끼우면 단언이 깨진다.
     return {"if_unfixed": it.get("if_unfixed") or "(리뷰어가 안 적음)",
             "replacement": it.get("replacement") or "(대체안 미작성)",
             "basis": basis,
@@ -761,12 +762,11 @@ def _classify_items(items, st, prof, sections, n, L, lineage):
             collapsed = re.sub(r"\s+", " ", v).strip() if v else v
             if v and collapsed != v:
                 # 두 칸은 렌더에서 한 줄 슬롯이다(docreview_state.py `_decision_fact_lines` 의
-                # 「고치면: %s」·「그대로 두면: %s」). 리뷰어가 값을
-                # 두 줄로 적거나 YAML 블록 스칼라로 적으면 개행이 끼고, 그 조각이
-                # 다음 줄 첫 칸에 떨어져 최상위 게이트 줄과 구별이 안 된다. 공백뿐인 값은 None
-                # 으로 — 참으로 읽히면 부재 리터럴 대신 값이 빈 줄이 선다. 항목이 아니라 값을 바꾸는
-                # 것이므로 hold 가 아니라 coerced 다(강제는 세되 버린 것이
-                # 아니다) — 게이트 판정 자체를 바꾸지는 않으므로 gate=False(기본값).
+                # 「고치면: %s」·「그대로 두면: %s」). 리뷰어가 값을 두 줄로 적거나 YAML 블록 스칼라로
+                # 적으면 개행이 끼고, 그 조각이 다음 줄 첫 칸에 떨어져 최상위 게이트 줄과 구별이 안 된다.
+                # 공백뿐인 값은 None 으로 — 참으로 읽히면 부재 리터럴 대신 값이 빈 줄이 선다. 항목이
+                # 아니라 값을 바꾸는 것이므로 hold 가 아니라 coerced 다(강제는 세되 버린 것이 아니다) —
+                # 게이트 판정 자체를 바꾸지는 않으므로 gate=False(기본값).
                 # 여기서 하는 이유는 모든 출처가 합류하고 same_as 흡수가 끝난 뒤라서다 — 생존자가
                 # 물려받은 값을 한 번만 접는다.
                 L.coerced(k, v, collapsed)
@@ -914,12 +914,11 @@ def _auto_decides(a, diff, st, prof, sections, n, L, lineage):
         # 후속은 원본의 «성격»을 물려받는다. `pre`(아직 안 한 편집)와 `post`(이미
         # 일어난 변경의 원복 의무)는 permit 의 종류가 다르고, `post` 만 해시 대조를
         # 한다 — 하드코딩하면 원복 의무가 「앵커가 닿기만 하면 통과」로 강등된다.
-        # `d0.get("kind")` 에 `or "pre"` fallback 을 안
-        # 붙인다 — d0 는 위 가드(`if not d0 …`)를 지났으므로 이미 존재하고,
-        # `st["decides"]` 레코드를 만드는 유일한 자리(`record_findings`,
+        # `d0.get("kind")` 에 `or "pre"` fallback 을 안 붙인다 — d0 는 위 가드(`if not d0 …`)를
+        # 지났으므로 이미 존재하고, `st["decides"]` 레코드를 만드는 유일한 자리(`record_findings`,
         # docreview_state.py)가 `"kind": it.get("kind") or "pre"` 로 «기록 시점에»
         # 이미 강제해 `d0.get("kind")` 는 항상 truthy 다 — 도달 불가능한 자리에
-        # 조용한 기본값을 또 놓으면 세지 않는 강제가 된다. 강제는 세되 버린 것이 아니다.
+        # 조용한 기본값을 또 놓으면 세지 않는 강제가 된다.
         extra.append({"f": None, "layer": f0["layer"], "category": f0["category"], "anchor": f0["anchor"],
                       "disposition": "decide", "summary": "채택 후 미적용(expired): " + (f0.get("summary") or ""),
                       "edit_scope": f0.get("edit_scope") or f0["anchor"], "blocks": [],

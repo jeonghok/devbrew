@@ -2131,8 +2131,8 @@ def choice_label(choice, kind) -> str:
 
 def _post_kind_notice(d) -> str:
     """사후(`post`) 결정에만 붙는 고지 꼬리 — 「채택」이 원복 의무를 관측 없이
-    종결한다는 뜻이 성립하는 «모든» 렌더러가 같은 문장을 낸다(규범
-    문장은 렌더러가 아니라 그 뜻이 성립하는가에 묶인다). 리터럴은 여기 한 곳뿐 —
+    종결한다는 뜻이 성립하는 «모든» 렌더러가 같은 문장을 낸다(규범 문장은
+    렌더러가 아니라 그 뜻이 성립하는가에 묶인다). 리터럴은 여기 한 곳뿐 —
     `_rg_decide`·`_rg_expired` 둘 다 이 함수를 부른다. 재상승 후속도 `post` 를
     물려받으므로 그 후속이 아직 열린 decide 인 동안(`_rg_decide` 로 렌더되는 동안)에도
     이 뜻이 사용자에게 닿아야 한다."""
@@ -2401,10 +2401,10 @@ def _rg_escalated_fix(st, g, fid):
     # 사유는 `st["escalated"]` 가 아니라 fix 레코드의 `escalate_reason` 에서 읽는다 — 그 리스트는
     # 소비되면 비므로, 거기서 찾으면 `anchor_protected` 같은 진짜 사유가 둘째 라운드부터 사라진다.
     # 레코드의 사유는 escalate 시점에 `cmd_fix` 와 `docreview_anchor.py` 의 `escalate()` 가 남긴다.
-    # 값이 없으면(도달 불가하지만) 있는 척 지어내지 않고 「사유
-    # 불명」이라 말한다 — 그럴듯한 기본값을 지어내는 것은 모른다고 인정하는
-    # 것보다 나쁘다. `escalated` 는 승인을 막고 게이트에 보인다. `cmd_fix --event drop` 은
-    # 상태 가드 없이 이 상태에서도 동작하므로 렌더가 그 탈출구를 `_rg_unapplied_fix` 처럼 알려준다.
+    # 값이 없으면(도달 불가하지만) 있는 척 지어내지 않고 「사유 불명」이라 말한다 — 그럴듯한
+    # 기본값을 지어내는 것은 모른다고 인정하는 것보다 나쁘다. `escalated` 는 승인을 막고 게이트에
+    # 보인다. `cmd_fix --event drop` 은 상태 가드 없이 이 상태에서도 동작하므로 렌더가 그 탈출구를
+    # `_rg_unapplied_fix` 처럼 알려준다.
     fx = st["fixes"].get(fid) or {}
     why = fx.get("escalate_reason") or "사유 불명"
     return ["- %s — 막힌 이유: %s. 버리면(drop) 이 차단이 풀린다 (%s)" % (_one(st["findings"][fid].get("summary")), _one(why), fid)]
