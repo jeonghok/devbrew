@@ -150,22 +150,40 @@ python3 "<SD>/scripts/single_roadmap.py" --root '<로드맵 worktree>' make --br
 
 1. **brief 커밋.** 「2. 짧은 brief」 뒤, `make` 앞에 한다. `make` 가 만드는 원자료 사본은 커밋된 출처만 받는다. `<audit>` 와 `<상태 파일>` 은 `<brief>` 의 끝 `.md` 를 `.audit.md` · `.state.md` 로 바꾼 것이다.
 
+   상태 파일 머리의 `seed:` 가 파일을 가리키면 그 파일과 framing audit 을 작업 브랜치에서 먼저 가져온다. 원자료 사본은 framing audit 의 원문도 싣고, 둘 가운데 하나라도 없으면 만들어지지 않는다. `short-brief` 는 이 둘을 옮기지 않는다. `seed:` 줄이 없거나 값이 비었거나 `없음` 이면 이 펜스를 돌지 않는다. `<seed>` 는 그 값이고 `<framing audit>` 은 그 끝 `.md` 를 `.audit.md` 로 바꾼 것이다.
+
    ```bash
-   git -C '<로드맵 worktree>' status --short -- '<brief>' '<audit>' '<상태 파일>'
-   git -C '<로드맵 worktree>' add -- '<brief>' '<audit>' '<상태 파일>'
-   git -C '<로드맵 worktree>' commit -q -m 'docs(intent): <주제> brief' -- '<brief>' '<audit>' '<상태 파일>'
+   git -C '<로드맵 worktree>' ls-files -- '<seed>' '<framing audit>'
+   git -C '<로드맵 worktree>' checkout '<작업 브랜치>' -- '<seed>' '<framing audit>'
    ```
 
-   첫 명령이 아무것도 내지 않으면 셋이 이미 커밋돼 있으므로 뒤의 둘은 건너뛴다.
+   첫 명령이 낸 파일은 이미 있으므로 둘째 명령에서 뺀다. 둘 다 나왔으면 둘째 명령을 건너뛴다. 둘째 명령이 실패하면 「되지 않을 때」 로 간다.
+
+   이어서 커밋한다. 가져온 파일은 이미 올라가 있어(staged) 같은 커밋에 들어간다.
+
+   ```bash
+   git -C '<로드맵 worktree>' status --short
+   git -C '<로드맵 worktree>' add -- '<brief>' '<audit>' '<상태 파일>'
+   git -C '<로드맵 worktree>' commit -q -m 'docs(intent): <주제> brief'
+   ```
+
+   첫 명령이 아무것도 내지 않으면 이미 커밋돼 있으므로 뒤의 둘은 건너뛴다.
 2. **승인 줄 없는 커밋.** 「4. 설계문서」 에서는 `link-spec` 이 적은 `roadmap:` 줄만 `spec-commit` 펜스로 커밋한다. `roadmap-approval` 펜스는 돌지 않는다. 승인은 5 에서 받는다.
-3. **합치기.** 로드맵 PR 이 머지되고 「리더로 넘기기」 의 1(받기)까지 한 뒤, 2(정리) 앞에 한다. 정리는 작업 브랜치를 놓으므로 4 까지 커밋한 다음에 한다. 새 세션에서 이은 일이면 먼저 `git fetch origin` 을 돈다. `<지금 자리>` 가 작업 브랜치 위인지 보고 기본 브랜치를 합친다.
+3. **합치기.** 로드맵 PR 이 머지되고 「리더로 넘기기」 의 1(받기)까지 한 뒤, 2(정리) 앞에 한다. 정리는 작업 브랜치를 놓으므로 4 까지 커밋한 다음에 한다. 새 세션에서 이은 일이면 먼저 `git fetch origin` 을 돈다. 아래는 끊겼으면 처음부터 다시 돌아도 된다.
 
    ```bash
    git -C '<지금 자리>' branch --show-current
+   git -C '<지금 자리>' cat-file -e 'origin/<기본 브랜치>:<과제 폴더>/sources.md'
+   python3 "<SD>/scripts/single_roadmap.py" --root '<지금 자리>' release --branch '<작업 브랜치>' --state '<상태 파일>'
+   git -C '<지금 자리>' switch '<작업 브랜치>'
    git -C '<지금 자리>' merge --no-edit 'origin/<기본 브랜치>'
    ```
 
-   충돌로 멈추면 `git -C '<지금 자리>' merge --abort` 로 되돌리고 「되지 않을 때」 로 간다. 지금 브랜치가 작업 브랜치가 아니거나, 합친 뒤에도 `<과제 폴더>/sources.md` 가 없으면(로드맵 PR 이 아직 머지되지 않았다) 옮기지 않고 「되지 않을 때」 로 간다.
+   - 첫 명령이 작업 브랜치를 내면 이어 간다. 아무것도 내지 않으면 앞서 셋째 명령 뒤에 끊긴 것이므로 그대로 이어 간다. 다른 브랜치면 「되지 않을 때」 로 간다.
+   - 둘째 명령이 실패하면 로드맵 PR 이 아직 머지되지 않았거나 받지 않은 것이다. 뒤의 명령을 돌지 않고 「되지 않을 때」 로 간다.
+   - 셋째 명령은 작업 브랜치의 상태 파일을 기본 브랜치의 것으로 맞춰 커밋하고 브랜치를 놓는다. `make` 가 로드맵 쪽 상태 파일에 표를 넣었으므로, 작업 브랜치에도 그 파일이 있으면 맞추지 않은 합치기는 충돌한다. 로드맵 worktree 는 2(정리)가 지우므로 여기서 `--roadmap-worktree` 를 붙이지 않는다. `release: KEPT` 면 「되지 않을 때」 로 간다.
+   - 넷째 명령이 놓은 브랜치로 돌아온다. 실패하면 「되지 않을 때」 로 간다.
+   - 합치기가 충돌로 멈추면 `git -C '<지금 자리>' merge --abort` 로 되돌리고 「되지 않을 때」 로 간다.
 4. **옮기기.** 설계문서를 과제 폴더로 옮긴다.
 
    ```bash

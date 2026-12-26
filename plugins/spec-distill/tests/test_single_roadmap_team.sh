@@ -1,75 +1,163 @@
 #!/usr/bin/env bash
-# 바로 설계한 일을 새 형식(`layout: team`)의 하나짜리 로드맵으로 넘기는 길 — `references/single-roadmap.md` 의 차례 그대로
-# 짧은 brief · `make --layout team` · 설계문서 옮기기 · 승인을 지나 계획 걸음의 시작 묶음이 나올 때까지 걷는다.
+# 바로 설계한 일을 새 형식(`layout: team`)의 하나짜리 로드맵으로 넘기는 길을 brief 부터 계획 걸음의 시작 묶음까지 걷는다.
+# 새 형식에서 달라지는 걸음과 정리는 `references/single-roadmap.md` 의 펜스를 꺼내 자리표만 채워 그대로 돌린다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_single_roadmap_team.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
-trap 'rm -rf "$T"' EXIT
+T0="$T"
+trap 'rm -rf "$T0"' EXIT
 . "$ROOT/plugins/spec-distill/tests/fixtures/team_repo.sh"
-team_repo && ok "팀 레포를 세웠다(${TM})" || { no "팀 레포를 세우지 못했다 — $(cat "$T/out.txt")"; finish; }
-# 공통 문서는 이 로드맵이 처음 까는 것이 되게 한다 — 픽스처가 커밋하지 않고 남긴 것을 치운다.
-rm -rf "$W/${RD}leader" "$W/${RD}worker" "$W/${RD}HANDBOOK.md"
 
-WT="$T/roadmap-small"                                   # 로드맵 worktree
 WORK="feature/small"                                    # 작업 브랜치 — 에픽 브랜치가 된다
 OLD_SPEC="docs/superpowers/specs/2026-01-05-small-design.md"
+NEW="### 바로 설계한 일 — 새 형식"
 sr() { python3 "$S/single_roadmap.py" "$@" > "$T/sr.txt" 2> "$T/sr.err"; echo $?; }
 first() { head -n 1 "$T/sr.txt"; }
-done0() { if [ "$1" = "0" ]; then ok "$2"; else no "$2 — $(cat "$T/sr.txt" "$T/sr.err")"; fi; }   # done0 <rc> <메시지>
-w() { git -C "$WT" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
+done0() { if [ "$1" = "0" ]; then ok "$2"; else no "$2 — rc $1 $(cat "$T/sr.txt" "$T/sr.err")"; fi; }   # done0 <rc> <메시지>
 
-g checkout -q -b "$WORK"
-put "$OLD_SPEC" "$(printf '# 글자 수 세기\n\n### §1 세는 명령\n\n글자 수를 세는 명령 하나를 둔다.\n\n## Acceptance Criteria\n\n- AC1: 글자 수를 낸다')"
-g commit -qm "설계"
-printf '글자 수를 세는 명령을 만들어 줘\n' > "$T/origin.txt"
+# step <절 제목> <항목 이름> [펜스 번호 [줄 수]] — 문서의 그 번호 항목에 든 펜스를 차례로 돌린다(번호를 주면 그 펜스만, 줄 수를 주면 앞의 그만큼만).
+# 한 줄이라도 실패하면 거기서 멈추고 그 rc 를 echo 한다. 출력은 $T/sr.txt · $T/sr.err. 값이 빈 자리표(seed 가 없는 일의 seed)가 든 펜스는 돌지 않는다.
+step() {
+  local rc=0
+  python3 - "$ROOT/plugins/spec-distill/references/single-roadmap.md" "$1" "$2" "${3:-0}" "${4:-0}" \
+    "<SD>=$ROOT/plugins/spec-distill" "<지금 자리>=$W" "<로드맵 worktree>=$WT" "<작업 브랜치>=$WORK" "<기본 브랜치>=main" "<주제>=small" \
+    "<brief>=$BRIEF" "<audit>=${BRIEF%.md}.audit.md" "<상태 파일>=${BRIEF%.md}.state.md" "<과제 폴더>=$J" \
+    "<설계문서 레포 상대경로>=$OLD_SPEC" "<seed>=$SEED" "<framing audit>=${SEED:+${SEED%.md}.audit.md}" \
+    > "$T/step.sh" 2> "$T/sr.err" <<'PY' || { : > "$T/sr.txt"; echo 99; return; }
+import re, sys
+doc, heading, item, nth, count = sys.argv[1:6]
+values = dict(a.split("=", 1) for a in sys.argv[6:])
+lines = open(doc, encoding="utf-8").read().split("\n")
+start = next(i for i, l in enumerate(lines) if l == heading)
+start = next(i for i in range(start, len(lines)) if re.match(r"\d+\. \*\*" + re.escape(item), lines[i]))
+end = next((i for i in range(start + 1, len(lines)) if re.match(r"\d+\. |#+ ", lines[i])), len(lines))
+fences = re.findall(r"^ *```bash\n(.*?)\n *```$", "\n".join(lines[start:end]), re.S | re.M)
+if not fences:
+    sys.exit("펜스가 없다: " + item)
+for fence in [fences[int(nth) - 1]] if int(nth) else fences:
+    if any(not v and k in fence for k, v in values.items()):
+        continue
+    for key, value in values.items():
+        fence = fence.replace(key, value)
+    left = re.search(r"<[^>]+>", fence)
+    if left:
+        sys.exit("채우지 못한 자리표: " + left.group())
+    print("\n".join(l.strip() for l in fence.split("\n")[:int(count) or None]))
+PY
+  bash -e "$T/step.sh" > "$T/sr.txt" 2> "$T/sr.err" || rc=$?
+  echo "$rc"
+}
 
-g worktree add -q "$WT" -b feature/roadmap-small origin/main
-done0 "$(sr --root "$WT" short-brief --spec "$W/$OLD_SPEC" --from "$WORK" --origin "$T/origin.txt")" "짧은 brief 를 만든다"
-BRIEF="$(sed -n 's/^short-brief: CREATED //p' "$T/sr.txt")"
 make_team() {
   sr --root "$WT" make --brief "$BRIEF" --spec "$OLD_SPEC" --branch "$WORK" --name "글자 수 세기" --intent "글자 수를 센다" \
     --scope "한다 세는 명령 하나 / 안 한다 저장 꼴 바꾸기" --approval "승인 — 이어서 리더" --date 2026-01-05 --layout team
 }
-assert_eq "$(make_team)" "1" "커밋하지 않은 brief 로는 만들지 않는다"
-w add -- "$BRIEF" "${BRIEF%.md}.audit.md" "${BRIEF%.md}.state.md" && w commit -qm "짧은 brief"
 
-done0 "$(sr --root "$WT" path --brief "$BRIEF")" "로드맵 경로를 얻는다"
-RM="$(sed -n 's/^roadmap-path: NAMED //p' "$T/sr.txt")"
-TM="${RM%/roadmap.md}"
-done0 "$(sr --root "$W" link-spec --spec "$W/$OLD_SPEC" --roadmap "$RM")" "설계문서에 로드맵을 적는다"
-g commit -qm "roadmap 줄" -- "$OLD_SPEC"
-
-done0 "$(make_team)" "새 형식으로 만든다"
-assert_eq "$(first)" "single-roadmap: CREATED ${RM}" "첫 줄은 로드맵 경로다"
-w add -- docs && w commit -qm "로드맵" && w push -q origin feature/roadmap-small:main && g fetch -q origin \
-  && ok "로드맵이 기본 브랜치에 있다" || no "로드맵을 기본 브랜치에 합치지 못했다"
-
-# 옮기기 — 작업 브랜치에서
-J="$TM/jobs/E1"
-g merge -q --no-edit origin/main && [ -f "$W/$J/sources.md" ] && [ -f "$W/${RD}HANDBOOK.md" ] \
-  && ok "작업 브랜치에 과제 폴더와 공통 문서가 들어왔다" || no "작업 브랜치에 과제 폴더나 공통 문서가 없다"
-g mv "$OLD_SPEC" "$J/design.md"
-python3 - "$W/$J/design.md" "$J/INTENT.md" <<'PY'
+# head_line <파일> <줄> — 머리의 끝에 그 줄을 더한다(머리가 없으면 만든다)
+head_line() {
+  python3 - "$1" "$2" <<'PY'
 import sys
-path, intent = sys.argv[1:]
+path, line = sys.argv[1:]
 text = open(path, encoding="utf-8").read()
-head, body = text.split("\n---\n", 1)
-rows = "## 번호 대조\n\n| 번호 | 처리 | 자리 · 이유 |\n|---|---|---|\n| C1 · S1 | 반영 | §1 |\n"
-open(path, "w", encoding="utf-8").write(head + "\nsource_intent: " + intent + "\n---\n" + body.rstrip("\n") + "\n\n" + rows)
+new = text.replace("\n---\n", "\n%s\n---\n" % line, 1) if text.startswith("---\n") else "---\n%s\n---\n\n%s" % (line, text)
+open(path, "w", encoding="utf-8").write(new)
 PY
-rc=0; (cd "$W" && python3 "$S/check_bundle_coverage.py" "$J/sources.md" "$J/design.md") > "$T/cov.txt" 2>&1 || rc=$?
-[ "$rc" = "0" ] && ok "번호 파일의 번호가 옮긴 설계문서에 모두 있다" || no "번호 대조 rc ${rc} — $(cat "$T/cov.txt")"
-g add -- "$J/design.md" && g commit -qm "설계문서를 과제 폴더로 옮긴다" -- "$OLD_SPEC" "$J/design.md"
-assert_eq "$(g status --porcelain)" "" "옮긴 커밋에 빠진 것이 없다"
+}
 
-# 승인 — 옮긴 문서로
-claim && ok "지휘 표지를 쥔다" || no "지휘 표지를 쥐지 못했다 — $(cat "$T/led.txt")"
-check 1 "승인 전에는 계획 묶음이 나오지 않는다" --job E1 --stage plan --plan 1
-assert_contains "$(cat "$T/b.err")" "spec 승인" "멈춘 까닭은 승인이다"
-approved "spec 승인" E1 && ok "옮긴 문서로 승인받는다" || no "승인 줄을 적지 못했다 — $(cat "$T/led.txt")"
-check 0 "승인 뒤 계획 묶음이 나온다" --job E1 --stage plan --plan 1
-assert_contains "$(sed -n '/읽을 것/,/^쓸 것/p' "$T/b.txt")" "$J/design.md" "읽을 것에 옮긴 설계문서가 있다"
+# walk <이름> <new|existing|seed> — new: 설계문서만 있다 · existing: 설계문서가 가리키는 brief 가 작업 브랜치에만 있다 ·
+# seed: 거기에 그 brief 의 seed 와 framing audit 도 작업 브랜치에만 있다
+walk() {
+  local is="$1" kind="$2" said=EXISTING state
+  repo_copy "$T0/$kind" team || { no "${is}: 팀 레포를 세우지 못했다"; return; }
+  # 새로 받은 레포에서 한다 — 픽스처가 커밋하지 않고 남긴 공통 문서가 없어, 이 로드맵이 처음 깐다.
+  W="$T/work"; WT="$T/roadmap-small"; J=""; SEED=""; BRIEF=""
+  git clone -q "$T/origin.git" "$W" && g config user.name t && g config user.email t@example.invalid && g config commit.gpgsign false \
+    && [ ! -e "$W/${RD}HANDBOOK.md" ] && ok "${is}: 팀 레포를 세웠다" || { no "${is}: 팀 레포를 받지 못했다"; return; }
+  printf '글자 수를 세는 명령을 만들어 줘\n' > "$T/origin.txt"
+  g checkout -q -b "$WORK"
+  put "$OLD_SPEC" "$(printf '# 글자 수 세기\n\n### §1 세는 명령\n\n글자 수를 세는 명령 하나를 둔다.\n\n## Acceptance Criteria\n\n- AC1: 글자 수를 낸다')"
+  if [ "$kind" = "new" ]; then
+    said=CREATED
+  else
+    done0 "$(sr --root "$W" short-brief --spec "$W/$OLD_SPEC" --origin "$T/origin.txt")" "${is}: brief 를 작업 브랜치에 둔다"
+    BRIEF="$(sed -n 's/^short-brief: CREATED //p' "$T/sr.txt")"
+    head_line "$W/$OLD_SPEC" "source_intent: $BRIEF"
+    if [ "$kind" = "seed" ]; then
+      SEED="${BRIEF%/*}/2026-01-05-small-intent.md"
+      put "$SEED" "$(printf -- '---\ntype: intent-seed\n---\n\n글자 수를 센다')"
+      put "${SEED%.md}.audit.md" "$(printf -- '---\ntype: intent-seed-audit\n---\n\n## 1. 원문\n\n처음 청한 글의 전문\n\n## 2. 질문 전체\n\n물은 것\n\n## 3. 긴 초안\n\n없음')"
+      head_line "$W/${BRIEF%.md}.state.md" "seed: $SEED"
+    fi
+    g add -- docs/superpowers
+  fi
+  g commit -qm "설계"
+
+  g worktree add -q "$WT" -b feature/roadmap-small origin/main
+  done0 "$(sr --root "$WT" short-brief --spec "$W/$OLD_SPEC" --from "$WORK" --origin "$T/origin.txt")" "${is}: 로드맵 worktree 에 brief 를 둔다"
+  BRIEF="$(sed -n 's/^short-brief: [A-Z]* //p' "$T/sr.txt")"; state="${BRIEF%.md}.state.md"
+  assert_eq "$(first)" "short-brief: ${said} ${BRIEF}" "${is}: brief 가 어디서 왔는지 낸다"
+  [ "$kind" != "new" ] || assert_eq "$(make_team)" "1" "${is}: 커밋하지 않은 brief 로는 만들지 않는다"
+  done0 "$(step "$NEW" "brief 커밋.")" "${is}: brief 를 커밋한다"
+  assert_eq "$(git -C "$WT" status --porcelain)" "" "${is}: brief 커밋에 빠진 것이 없다"
+
+  done0 "$(sr --root "$WT" path --brief "$BRIEF")" "${is}: 로드맵 경로를 얻는다"
+  RM="$(sed -n 's/^roadmap-path: NAMED //p' "$T/sr.txt")"
+  TM="${RM%/roadmap.md}"; J="$TM/jobs/E1"
+  done0 "$(sr --root "$W" link-spec --spec "$W/$OLD_SPEC" --roadmap "$RM")" "${is}: 설계문서에 로드맵을 적는다"
+  g commit -qm "roadmap 줄" -- "$OLD_SPEC"
+
+  done0 "$(make_team)" "${is}: 새 형식으로 만든다"
+  assert_eq "$(first)" "single-roadmap: CREATED ${RM}" "${is}: 첫 줄은 로드맵 경로다"
+  [ "$kind" != "seed" ] || assert_contains "$(cat "$WT/$TM/intent/original.md" 2>/dev/null)" "처음 청한 글의 전문" "${is}: 원자료 사본에 framing 원문이 있다"
+  git -C "$WT" add -- docs && git -C "$WT" commit -qm "로드맵"
+  if [ "$kind" = "existing" ]; then
+    [ "$(step "$NEW" "합치기.")" != "0" ] && [ "$(g symbolic-ref --short -q HEAD)" = "$WORK" ] \
+      && ok "${is}: 로드맵이 머지되기 전에는 합치지 않고 작업 브랜치에 머문다" || no "${is}: 로드맵이 머지되기 전인데 합치기가 지나갔거나 작업 브랜치를 놓았다"
+  fi
+  git -C "$WT" push -q origin feature/roadmap-small:main && g fetch -q origin && g cat-file -e "origin/main:$J/sources.md" 2>/dev/null \
+    && ok "${is}: 로드맵이 기본 브랜치에 있다" || { no "${is}: 로드맵을 기본 브랜치에 합치지 못했다"; return; }
+
+  if [ "$kind" = "existing" ]; then   # 작업 브랜치를 놓은 뒤에 끊겼다 — 아래에서 처음부터 다시 돈다
+    step "$NEW" "합치기." 1 3 > /dev/null
+    assert_eq "$(g symbolic-ref --short -q HEAD)" "" "${is}: 끊긴 자리는 작업 브랜치를 놓은 뒤다"
+  fi
+  done0 "$(step "$NEW" "합치기.")" "${is}: 기본 브랜치를 작업 브랜치에 합친다"
+  [ "$(g symbolic-ref --short -q HEAD)" = "$WORK" ] && [ -f "$W/$J/sources.md" ] && [ -f "$W/${RD}HANDBOOK.md" ] \
+    && [ -z "$(g ls-files -u)" ] && ok "${is}: 작업 브랜치에 과제 폴더와 공통 문서가 들어왔다" || { no "${is}: 작업 브랜치에 과제 폴더나 공통 문서가 없거나 충돌이 남았다"; return; }
+  assert_eq "$(g rev-parse -q --verify "HEAD:$state")" "$(g rev-parse "origin/main:$state")" "${is}: 상태 파일은 기본 브랜치의 것이다"
+  done0 "$(step "$NEW" "합치기.")" "${is}: 합친 뒤에 다시 돌아도 된다"
+
+  done0 "$(step "$NEW" "옮기기." 1)" "${is}: 설계문서를 과제 폴더로 옮긴다"
+  python3 - "$W/$J/design.md" "$J/INTENT.md" <<'PY'
+import re, sys
+path, intent = sys.argv[1:]
+head, body = open(path, encoding="utf-8").read().split("\n---\n", 1)
+head = re.sub(r"\nsource_intent: .*", "", head) + "\nsource_intent: " + intent
+rows = "## 번호 대조\n\n| 번호 | 반영/기각 | 자리 또는 이유 |\n|---|---|---|\n| C1 · S1 | 반영 | §1 |\n"
+open(path, "w", encoding="utf-8").write(head + "\n---\n" + body.rstrip("\n") + "\n\n" + rows)
+PY
+  done0 "$(step "$NEW" "옮기기." 2)" "${is}: 번호 대조를 지나 옮긴 문서를 커밋한다"
+  assert_eq "$(g status --porcelain)" "" "${is}: 옮긴 커밋에 빠진 것이 없다"
+
+  done0 "$(step "## 리더로 넘기기" "정리")" "${is}: 정리한다"
+  assert_eq "$(first)" "release: DONE" "${is}: 정리의 첫 줄에 남긴 것이 없다"
+  [ ! -e "$WT" ] && [ -z "$(g symbolic-ref --short -q HEAD)" ] && ok "${is}: 로드맵 worktree 를 지우고 작업 브랜치를 놓았다" \
+    || no "${is}: 로드맵 worktree 가 남았거나 작업 브랜치를 놓지 않았다"
+
+  # 승인 — 옮긴 문서로, 에픽 브랜치가 된 작업 브랜치에서
+  g checkout -q "$WORK"
+  claim && ok "${is}: 지휘 표지를 쥔다" || no "${is}: 지휘 표지를 쥐지 못했다 — $(cat "$T/led.txt")"
+  check 1 "${is}: 승인 전에는 계획 묶음이 나오지 않는다" --job E1 --stage plan --plan 1
+  assert_contains "$(cat "$T/b.err")" "spec 승인" "${is}: 멈춘 까닭은 승인이다"
+  approved "spec 승인" E1 && ok "${is}: 옮긴 문서로 승인받는다" || no "${is}: 승인 줄을 적지 못했다 — $(cat "$T/led.txt")"
+  check 0 "${is}: 승인 뒤 계획 묶음이 나온다" --job E1 --stage plan --plan 1
+  assert_contains "$(sed -n '/읽을 것/,/^쓸 것/p' "$T/b.txt")" "$J/design.md" "${is}: 읽을 것에 옮긴 설계문서가 있다"
+}
+
+walk "설계문서만" new
+walk "있던 brief" existing
+walk "seed 를 거친 brief" seed
 finish
