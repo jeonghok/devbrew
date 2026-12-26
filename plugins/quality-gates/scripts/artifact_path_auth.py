@@ -5,9 +5,9 @@ and `..` escapes out of project_dir (§7 path-auth, AC17). Exit 0 always.
 artifact-critique runs it once per target before any reviewer reads the file, and
 again right before each edit to check that the canonical path has not changed.
 
-A target is rejected when its path, after `.` and `..` are collapsed as text,
-still goes through a symlink, and so is one whose realpath is neither
-project_dir itself nor under project_dir + os.sep.
+A target is rejected when its realpath differs from its path with `.` and `..`
+collapsed as text (a symlink changes where it leads), or when its realpath is
+neither project_dir itself nor under project_dir + os.sep.
 """
 import os
 import sys
