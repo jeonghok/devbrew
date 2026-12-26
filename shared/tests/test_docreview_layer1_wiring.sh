@@ -2,16 +2,15 @@
 # guards: shared/docreview/agents/doc-critic*.md plugins/*/agents/doc-critic*.md plugins/*/references/docreview-profiles/*.md
 #
 # 층 1 의 «판정 관계»를 누가 소유하는가. 탐지 리뷰어 본문이 축 이름과 판정 관계를
-# 리터럴로 쥐면 그 문장은 네 자리 중 하나에만 맞는다 — brief 는 ground_truth 를 안 쓰고,
-# seed 는 정합이 아니라 뺄셈을 재며, generic 은 외부 정답이 없어 「문서와 문서가 정합한가」
-# 로 공허해진다. 그래서 축 이름은 프로필 `layer_rubric.layer1` 이, 판정 관계는 각 프로필
-# 본문의 「**층 1 판정 관계** —」 줄이 소유한다.
+# 리터럴로 쥐면 그 문장은 일부 프로필에만 맞는다 — brief 의 `direction` 축은 ground_truth 를
+# 안 쓰고, generic 은 외부 정답이 없어 「문서와 문서가 정합한가」 로 공허해진다. 그래서 축 이름은
+# 프로필 `layer_rubric.layer1` 이, 판정 관계는 각 프로필 본문의 「**층 1 판정 관계** —」 줄이 소유한다.
 #
 # 이 락이 두 축을 «함께» 재는 이유: 한쪽만 재면 다른 쪽이 조용히 빈다. agent 에서 리터럴을
 # 걷어내고 프로필에 관계를 안 적으면 리뷰어는 무엇과 대조할지 어디서도 못 읽는다(부재 락
 # 단독의 공허함 — 리포 기록: feedback_negative_locks_need_positive_pair).
 #
-# 프로필 코퍼스는 **열거가 아니라 글롭 도출**이다. 다섯째 자리가 생기면 그 자리도 자동으로
+# 프로필 코퍼스는 **열거가 아니라 글롭 도출**이다. 자리가 새로 생기면 그 자리도 자동으로
 # 이 계약에 든다.
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
@@ -92,7 +91,7 @@ for f in $AGENTS; do
   if [ "${n_rel:-0}" -eq 0 ]; then
     ok "A5: $f 에 ground_truth 정합을 단정하는 문장이 0건"
   else
-    no "A5: $f 에 ground_truth 정합 단정이 ${n_rel}건 남아 있다 (design-doc 자리의 관계이지 네 자리 공통이 아니다)"
+    no "A5: $f 에 ground_truth 정합 단정이 ${n_rel}건 남아 있다 (design-doc 자리의 관계이지 프로필 공통이 아니다)"
   fi
 done
 

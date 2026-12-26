@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
+# guards: shared/docreview/scripts/nofollow_write.py plugins/*/scripts/nofollow_write.py
 # 링크를 따라가지 않는 공용 writer(nofollow_write.py)의 동작과 두 플러그인 링크를 잰다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 1
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일
+  echo "shared/docreview/scripts/nofollow_write.py"
+  git ls-files -- 'plugins/*/scripts/nofollow_write.py'
+  exit 0
+fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 

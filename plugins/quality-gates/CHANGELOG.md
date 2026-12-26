@@ -3,6 +3,28 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.22.2] — 2026-12-27
+
+링크로 싣는 공용 스크립트(문서 리뷰 엔진 · 전체 테스트 잠금 등)가 바뀌었다(spec-distill 과 같은 변경). `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 그 스크립트를 직접 부르는 때에 해당한다.
+
+### Changed
+- 공용 스크립트의 주석과 작업 폴더 약속에서 낡거나 코드와 다른 말을 고쳤다. 동작은 그대로다.
+
+### Removed
+- `docreview_state.py fix --event unhold` — 부르는 곳이 없던 이벤트다. 주면 사용법 오류로 끝난다.
+
+### Fixed
+- `suite_lock.py show` 가 전체 테스트 잠금 자리에 잠금이 아닌 폴더나 파일이 있으면 잠겨 있다고 하지 않고 잠금이 아닌 것이 있다고 경로와 함께 알린다.
+
+## [19.22.1] — 2026-12-26
+
+### Fixed
+- **git 설정 `core.worktree` 에 적힌 폴더가 없어졌어도 codex 리뷰가 시작된다** — 19.19.2 부터 「알 수 없는 오류」 로 끝났다. 이제 본 checkout 을 확인하지 못했다고 알리고 이어 간다.
+- **레포 밖에 둔 기록 폴더의 이름이 `.git` 일 때도 본 checkout 의 `.env` 를 막지 못했다고 알린다.** git 이 본 checkout 이라고 답한 폴더에 `.git` 말고 다른 것도 있으면 알리지 못한다. 본 checkout 을 비우고 worktree 만 쓰는 레포에도 같은 알림이 나온다 — git 설정 `core.worktree` 에 그 자리를 적으면 나오지 않는다.
+- **git 이 답하지 않아 본 checkout 을 찾지 못했을 때도 알린다.**
+- **새 codex 리뷰를 시작할 때 닫히지 않는 창 하나가 다른 세션의 하루 넘은 창을 계속 남기지 않는다** — 닫아 본 지 오래된 것부터 치운다.
+- **artifact-critique 가 실패한 codex 목록을 「지적 없음」 으로 합치지 않는다** — `codex_failed` 가 비었거나 `null` 이어도 실패로 센다.
+
 ## [19.22.0] — 2026-12-26
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.

@@ -13,7 +13,7 @@
 
 **왜 배포 경로에서 부르는가.** 스크립트는 배포 경로(`<플러그인 루트>/scripts/…`)에서 부른다. 정본(`shared/docreview/scripts/`)에서 부르면 안 된다 — 스크립트는 형제 파일에 의존하는데(`docreview_route.py` 는 `adjudication` 모듈을, `codex_review.py` 는 플러그인마다 다른 설정 파일을) 그 형제는 배포 디렉토리에만 있다(정본 트리에서는 다른 자리에 산다). 정본에서 부르면 `docreview_route.py` 는 `ModuleNotFoundError` 로 rc 1 에 죽는다.
 
-1. **스냅샷** — `docreview_state.py begin-round --state-dir D` (라운드 4 이상은 `--extra-approval="$extra_approval" --extra-approval-source label|typed` — `extra_approval` 은 부른 skill 이 따옴표 heredoc 으로 읽은 말이다; rc 3 이면 상한 — 승인 없이 진행하지 않는다). **rc 가 0 이 아니면 값과 무관하게 이 라운드를 진행하지 않는다** — rc 3 밖의 non-zero 는 이번 라운드 시작 표식이 기록됐다고 믿을 수 없다는 뜻이고, 4 · 5단계의 시점 판별(앞 라운드의 codex 결과를 이번 것으로 읽지 않기)이 그 표식에 기댄다. 엔진은 원장에 적힌 문서를 읽어 이번 라운드 스냅숏을 원장에 저장한다 — 그 문서를 읽지 못하면(없음 · 링크 · UTF-8 아님) 원장을 바꾸지 않고 `doc_unreadable` rc 2 다.
+1. **스냅샷** — `docreview_state.py begin-round --state-dir D` (기본값이면 라운드 4 이상은 `--extra-approval="$extra_approval" --extra-approval-source label|typed` — `extra_approval` 은 부른 skill 이 따옴표 heredoc 으로 읽은 말이다; rc 3 이면 상한 — 승인 없이 진행하지 않는다). **rc 가 0 이 아니면 값과 무관하게 이 라운드를 진행하지 않는다** — rc 3 밖의 non-zero 는 이번 라운드 시작 표식이 기록됐다고 믿을 수 없다는 뜻이고, 4 · 5단계의 시점 판별(앞 라운드의 codex 결과를 이번 것으로 읽지 않기)이 그 표식에 기댄다. 엔진은 원장에 적힌 문서를 읽어 이번 라운드 스냅숏을 원장에 저장한다 — 그 문서를 읽지 못하면(없음 · 링크 · UTF-8 아님) 원장을 바꾸지 않고 `doc_unreadable` rc 2 다.
 2. **kill switch** — dispatch 직전에 확인하고 캐시하지 않는다. `…_DISABLE_CODEX`·`…_DISABLE_WEB` 둘. 프로필의 `web:` 은 Claude 리뷰어에만 걸린다 — codex 의 웹 검색은 `…_DISABLE_WEB` 만 끈다.
 3. **탐지** — 1단계 `begin-round` 출력의 `config.detectors.value`(N) 만큼 진입 skill 이 고른 탐지 리뷰어를 dispatch 한다(한 메시지에 Agent 호출 여럿 — 병렬). 리뷰어 i 의 출력은 문서별 상태 디렉토리의 `critic-<i>.txt`(i = 1…N)에 verbatim 으로 저장한다 — N 과 그 출처는 게이트 둘째 줄이 공시한다. 기본은 `doc-critic` 이고, 프로필이 `web: true` 인 자리는 자기 선택 펜스로 웹 사본 `doc-critic-web` 을 지명할 수 있다(어느 쪽인지는 진입 skill 이 정한다). 입력 슬롯: 문서(또는 번들) · 프로필 · (있으면) 같은 출처의 이전 라운드 finding id. (있으면) `docreview_state.py related-changes --state-dir D` 출력 — 이 라운드에 결정 때문에 함께 바뀐 절의 제목과 앵커만. 결정 이유는 싣지 않는다. 리뷰어마다 출력을 verbatim 파일로 저장한다.
 4. **codex** — 이 파일 옆의 `codex-review.md` 절차를 진입 skill 의 띄우기 · 기다리기 · 닫기 펜스로 돈다. 도중에 맥락을 잃었으면 두 문서를 다시 읽는다. 띄우기는 3단계와 나란히, 기다리기는 배경으로 돌린다. 이 절차가 그 문서에 주는 것:
@@ -22,14 +22,14 @@
    - `DONE` 이면 지적을 `<목록>` 의 `findings:` 에 옮긴다. 항목의 칸은 플러그인 루트의 `agents/doc-critic.md` 에 있는 출력 꼴과 같고(`layer` 도 적는다) `agent: codex-reviewer` 를 더한다. 분류 · 처분에 쓸 수 있는 값과 앵커는 프로필과 문서를 따르고, 처분을 정하기 어려우면 비운다(6단계가 붙인다). `meta:` 에 `raw: "<DONE 이 댄 원문 파일>"` 도 적고, 게이트 앞 글에 라운드마다의 원문 경로와 옮긴 개수를 적는다.
    - `UNAVAILABLE` · `SKIPPED` 는 리뷰의 실패가 아니다. `FAILED` 는 `codex-review.md` 의 「실패」 를 먼저 따른다(`empty_answer` 면 말을 한 번 걸 수 있다). 그래도 답이 없으면 셋 다 codex 없이 5단계로 가고, 엔진이 목록의 사유를 경고로 낸다. `FAILED out_not_cleared` 면 5단계에 `--codex` 를 넘기지 않고 그 사유를 알린다.
 5. **익명화** — `docreview_route.py prepare-recritic --state-dir D --critic critic-1.txt [--critic critic-2.txt …] --codex <목록> > prep.json`. 4단계가 `STARTED` 였고 `FAILED` 로 끝나지 않았으면 바로 앞에서 `wait` 를 한 번 더 부른다. `<목록>` 이 1단계 `begin-round` 가 기록한 이번 라운드 시작보다 먼저(또는 같은 시각에) 쓰였으면 내용과 무관하게 부재로 읽는다(`codex_predates_round`; 기록이 없으면 `round_start_unrecorded`, 정수가 아니면 `round_start_unreadable`) — 앞 라운드의 목록을 지우지 못했거나 이번 라운드에 codex 를 부르지 않은 것을 여기서 거른다. `critic-<i>.txt`(진입 skill 이 문서별 상태 디렉토리 안에 둔 절대 경로 — 파일마다 따로 잰다)도 같은 표식보다 먼저(또는 같은 시각에) 쓰였으면 내용과 무관하게 부재로 읽어 critic 사망이다(`critic_predates_round`) — 탐지를 dispatch 하지 못한 라운드에 같은 자리에 남은 직전 라운드의 탐지 출력을 이번 라운드 것으로 섭취하지 않는다. 일부 리뷰어만 죽으면(`degrade.detectors`) 그 리뷰어만 재dispatch 1회, 또 실패면 「탐지 N 중 k 사망」으로 공시하고 남은 결과로 간다 — 전부 죽어야 「미검증」이다. rc 4 면 critic 사망(탐지 전부 사망) — 라운드를 세지 않고 재dispatch 1회, 또 실패면 6~7단계를 건너뛰고 8단계로 가 승인 게이트를 「미검증」으로 연다. 그 사실은 엔진이 안다 — 이 단계가 이번 라운드의 준비에 critic 사망을 남기고 그 준비는 7단계의 성공만 치우므로, 8단계 요약이 `unverified: critic_dead` 를 내고 렌더 첫 줄이 그 공시로 시작한다. `prep.json` 의 `items` 가 재비판 입력이다.
-6. **재비판** — 부른 skill 이 건너뜀을 정한 자리(brief 리뷰의 「건너뜀 — 모델 판단」 절)에서 건너뛴 것이 아니면 `doc-recritic` 을 한 번 dispatch. 입력 슬롯 셋: 문서 · `prep.json` 의 items(출처 라벨 없음) · 프로필. 여기에 (있으면) `related-changes` 출력 — 함께 바뀐 절의 제목과 앵커만 — 을 더한다. 그 외 아무것도 넣지 않는다(프레이밍 차단 — 결정 이유는 싣지 않는다). 출력을 verbatim 파일로.
+6. **재비판** — 부른 skill 이 건너뜀을 정한 자리(brief 리뷰의 「건너뜀 — 모델 판단」 절)에서 건너뛴 것이 아니면 `doc-recritic` 을 한 번 dispatch. 입력 슬롯은 필수 셋과 선택 둘이다. 필수: 문서 · `prep.json` 의 items(출처 라벨 없음) · 프로필. 선택: `diff`(지금 문서 리뷰는 싣지 않는다) · `related_changes`(있으면 — `related-changes` 출력, 함께 바뀐 절의 제목과 앵커만). 그 외 아무것도 넣지 않는다(프레이밍 차단 — 결정 이유는 싣지 않는다). 출력을 verbatim 파일로.
 7. **얼림 검사 + 라우팅** — `docreview_route.py finalize --state-dir D [--recritic recritic.txt | --recritic-skipped] --doc <doc> > fin.json`. 얼림 검사와 permit · fix 적용 관측은 엔진이 1단계 `begin-round` 가 원장에 저장한 라운드별 스냅숏으로 계산한다 — 오케스트레이터는 diff 를 만들지 않는다. 관측을 건너뛴 라운드(5단계 critic 사망으로 6~7단계를 건너뛴 라운드 등)의 permit 은 뒤 라운드의 `finalize` 가 그 라운드의 스냅숏 쌍으로 따라잡는다. **따라잡는 것은 permit · fix 관측뿐이다** — 그 라운드 자신의 얼림 검사(직전 스냅숏 → 그 라운드 스냅숏의 허가 없는 변경 → 자동 `decide`)는 따라잡지 않는다. 뒤 라운드는 자기 창만 보므로 그 창의 변경은 결정으로 올라오지 않는다(알려진 한계). 필요한 스냅숏이 원장에 없으면 `finalize` 가 빈 diff 로 넘어가지 않고 rc ≠ 0 이다(`snapshot_missing`). **`finalize` 의 rc 가 0 이 아니면 값과 무관하게 이 라운드를 정상 게이트로 넘기지 않는다** — 그 `fin.json` 은 비었거나 직전 라운드 것이라 판정에 쓰지 않고, 8단계는 엔진이 「미검증」으로 낸 게이트다(`unverified: finalize_incomplete`): 실패한 `finalize` 는 이번 라운드의 준비를 치우지 못했거나(라우팅 전에 죽었다) 이번 라운드 자리에 거부 표지를 남긴다(준비가 없거나 다른 라운드 것이라 소비하지 않았다). 모양은 선결 `init` · 1단계의 rc 규칙(값과 무관하게)과 같되, 탐지가 이미 돈 뒤라 라운드를 되돌리지 않고 critic 사망과 같은 「미검증」 게이트로 닫는다 — 둘 다 이번 라운드의 판정이 원장에 없다는 같은 사실이라 막는 것은 같고, 공시하는 사유만 다르다.
 8. **게이트** — `docreview_state.py gate --state-dir D --render`. `round_gate_needed` 면 라운드
 게이트(`decide` 묶음 + 차단 `ask`, 렌더 순서)를 **`AskUserQuestion` 최대 4개씩 연속 호출**로 나눠
 띄운다 — 도구가 호출당 질문을 4개로 제한하고, 한 결정을 다른 결정의 질문에 묶으면 그 결정의
 선택지가 사라지기 때문이다. 렌더 첫 줄(상태와 경고)은 글자 그대로 알린다. 질문을 띄우기 직전마다 진입 skill 의 결과 글 펜스가 표지를 확인하고 전문 파일을 다시 쓴 뒤 결과 글(`gate --render`)과 전문 파일의 경로(쓰지 못했으면 그 사유)를 낸다 — 질문은 그 글을 읽고 쓴다. 질문마다 결정 하나를 묻고 함께 알린다: 무엇이 문제인지, 그 라운드의 경고, 「고친다」 를 고를 수 없으면 그 까닭, 되돌리면 어느 글로 가는지, 반대라고 한 결정, 전문 파일의 경로. 경고 줄과 경로는 글자 그대로다. 진입 skill 에 다른 경고 채널이 있고 거기 경고가 있으면 그 채널의 짧은 줄을 함께 알린다 — 글자와 개수를 바꾸지 않고 개수를 더하지 않는다. 첫 줄 끝의 「경고 없음」 · 「이상 없음」 은 문서 리뷰 엔진 몫의 결론이다 — 다른 채널에 경고가 있거나 읽지 못한 채널이 있으면 질문에서는 그 두 문구를 쓰지 않고 그 채널의 경고나 읽지 못했다는 것을 알린다(둘을 함께 쓰면 서로 부딪힌다). 「미검증」이나 리뷰를 마치지 못한 라운드의 공시는 빼지 않는다. 결과 글 펜스가 전문 파일만 쓰지 못했으면(펜스는 rc 0 이고 「전문:」 줄이 그 사유를 낸다) 그 사실과 사유를 알리고 펜스가 낸 결과 글로 질문한다. 결과 글을 내지 못했으면(rc 가 0 도 3 도 아니다 — 원장이 없다 등) 사유를 사용자에게 그대로 알리고 멈춘다 — 앞서 받은 결과 글로 질문하지 않는다(마지막 답이 들어 있지 않다). 조용히 건너뛰지 않는다. 표지 확인이 멈춘 rc 3 은 그 펜스의 안내를 따른다 — 단 표지를 푸는 펜스가 이미 돈 뒤면 그 펜스를 다시 돌리지 않는다(아래 2단계 문장). 한 호출에 묶는 질문은 서로의 답에 기대지 않는 결정이다 — 다른 결정의 답에 따라 달라지는 결정은 다음 호출로 미룬다. 사용자
 응답을 `decide`·`fix`·`ask` 서브커맨드로 반영. `approval_gate_open` 이면 승인 게이트. 열린 것이
-남아 있으면 두 단계다(**1단계는 라운드 게이트와 같은 형태라 같은 분할이 적용된다**, §6.4).
+남아 있으면 두 단계다(**1단계는 라운드 게이트와 같은 형태라 같은 분할이 적용된다**).
 **상한 도달이면 열린 것이 0 이어도 항상 두 단계다** — 그때 1단계는 열린 것의 유무로 갈린다:
 **열린 것이 0 이면 1단계는 「추가 라운드 1회 열기」와 「진행 옵션으로」 두 갈래뿐인 질문
 하나다.** **열린 것이 있으면 그 열린 항목들과 함께 「추가 라운드 1회 열기」가 별개 항목으로
@@ -71,18 +71,17 @@ advice 로 간 항목이나 적용 · drop 된 fix 를 `supersedes` 로 이은 �
 적용한다. fixes 에 남는 항목을 막는 `ask` 는 축과 무관하게 asks 에 남는다. 엔진 자동 생성 항목(얼림 · 재상승 · 상향)은 언제나 must-catch 다.
 `fin.json` 은 `advice`(id 목록) · `advice_new` · `advice_repeat` · `mc_preexisting_new` 를 싣고, advice 항목은
 `findings` 에 `decision_view` 를 단 채 남을 수 있어도 게이트 질문이 아니며 `advice` 로만 보인다. 8단계 렌더는
-`참고 N건(…) — 끝에 한 목록으로 보인다` 한 줄(참고 항목이 0 이면 `참고 항목은 없다 — 이번 라운드에 세어 봤다.` — 전부터 있던 절의 새 필수 지적이 있으면 그 수가 뒤에 붙는다)만 싣는다 — advisory 축이 공집합인 프로필(seed)은 그 줄도 없고 gate JSON 의
+`참고 N건(…) — 끝에 한 목록으로 보인다` 한 줄(참고 항목이 0 이면 `참고 항목은 없다 — 이번 라운드에 세어 봤다.` — 전부터 있던 절의 새 필수 지적이 있으면 그 수가 뒤에 붙는다)만 싣는다 — advisory 축이 공집합인 프로필은 그 줄도 없고 gate JSON 의
 `advice` 계수만 선다. 목록은 **끝에서 한 번** 보인다. 이 절차서가 부르지 않고
 진입 자리가 부른다:
 
 - design doc — `spec-review` 승인 게이트 2단계 앞
 - brief — 호출자 Step B
-- seed — 계수만
 
     docreview_state.py advice --state-dir D [--render [--cap <n>] [--where <박제처>]] [--sink <doc>] [--log-file <decision_log 목적지>]
 
 - `--cap` 을 주지 않으면 줄 수는 환경 변수 > 프로필 > 8 순으로 정해진다(머리 줄이 값과 출처를 밝힌다).
-- `--render` 는 아직 안 보인 항목을 머리 한 줄 + 항목 한 줄씩(최대 cap) + `외 K건` 한 줄로 낸다(≤10줄).
+- `--render` 는 아직 안 보인 항목을 머리 한 줄 + 항목 한 줄씩(최대 cap) + `외 K건` 한 줄로 낸다(기본값이면 ≤10줄).
 - `--sink` 는 프로필 `defer_target` 절에 아직 박제하지 않은 항목을 표 행으로 적는다. `defer_target` 이 없으면
   rc 1 `profile_has_no_defer_target` 이다.
 - `--log-file` 은 라운드별 계수 줄(`docreview 계수 — <리뷰 정체> r<n>: …`)을 프로필 `decision_log` 절에 한 번씩

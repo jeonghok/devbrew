@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# guards: shared/deps/check_deps.py plugins/*/dependencies.md plugins/*/scripts/check_deps.py
 # shared/deps/check_deps.py entry · 플러그인 배포 링크 · 플러그인 의존 목록.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
@@ -6,7 +7,12 @@ S="$ROOT/shared/deps/check_deps.py"
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 PY="$(command -v python3)"
-PLUGINS="spec-distill quality-gates project-init"
+PLUGINS="spec-distill quality-gates"
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일
+  echo "shared/deps/check_deps.py"
+  for p in $PLUGINS; do printf '%s\n' "plugins/$p/dependencies.md" "plugins/$p/scripts/check_deps.py"; done
+  exit 0
+fi
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/checkdeps.XXXXXX")" || exit 1
 [ -n "$TMP" ] && [ -d "$TMP" ] || exit 1
@@ -14,7 +20,7 @@ TMP="$(cd "$TMP" && pwd -P)" || exit 1
 case "$TMP" in /*/checkdeps.*) ;; *) echo "임시 폴더 경로가 이상하다: $TMP" >&2; exit 1 ;; esac
 trap 'rm -rf "$TMP"' EXIT
 
-# ── 1. 배포 지점 셋이 정본을 가리키는 추적된 심볼릭 링크다 ─────────────────
+# ── 1. 배포 지점 둘이 정본을 가리키는 추적된 심볼릭 링크다 ─────────────────
 for p in $PLUGINS; do
   link="plugins/$p/scripts/check_deps.py"
   mode="$(cd "$ROOT" && git ls-files -s -- "$link" | awk '{print $1}')"
@@ -29,7 +35,6 @@ expected_names() {
   case "$1" in
     spec-distill)  echo "python python-hook PyYAML git gh superpowers quality-gates herdr-core herdr-app" ;;
     quality-gates) echo "python python-hook git gh pr-review-toolkit herdr-core" ;;
-    project-init)  echo "python python-hook" ;;
   esac
 }
 for p in $PLUGINS; do

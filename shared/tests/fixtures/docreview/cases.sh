@@ -17,10 +17,9 @@ else
 fi
 # 위 서브셸의 실패(빈 PROF_SD)를 그냥 넘기면 "$PROF_SD/design-doc.md" 가 "/design-doc.md" 로
 # 풀려 아래 모든 케이스가 무관한 방식으로 조용히 깨진다 — 여기서 바로 죽는다. `exit` 를 쓰는
-# 이유: 이 파일을 source 하는 모든 자리(anchor·gate_visibility·intent·route·state·
-# capture_finalize_golden.sh)가 `set -e` 없이 최상위에서 source 하고 리턴값을 안 보므로
-# `return` 은 조용히 넘어간다 — `test_docreview_mutations.sh` 의 `run_case` 만 서브셸
-# 안에서 source 하므로 그 한 자리에서는 `exit` 가 서브셸만 끝낸다(전체 스위트는 안 죽는다).
+# 이유: 이 파일을 최상위에서 source 하는 자리는 `set -e` 없이 부르고 리턴값을 안 보므로
+# `return` 은 조용히 넘어간다. `test_docreview_mutations.sh` 의 `run_case` 는 서브셸
+# 안에서 source 하므로 거기서는 `exit` 가 서브셸만 끝낸다(전체 스위트는 안 죽는다).
 [ -n "$PROF_SD" ] && [ -d "$PROF_SD" ] || { echo "[cases.sh] 사본 프로필 디렉토리 없음: '${PROF_SD}'" >&2; exit 1; }
 PROF_QG="$REPO_ROOT/plugins/quality-gates/references/docreview-profiles"
 export PYTHONDONTWRITEBYTECODE=1
@@ -4529,6 +4528,8 @@ fence_doc() {   # fence_doc <이름> — 코드 블록이 든 시험용 문서�
     tab-open) printf '# D\n\n\t```\n\n## 결정 기록\n\n- 앞 줄\n\n## 예\n\n```\nx\n```\n\n## 뒤 절\n\n뒤\n' ;;
     lang-line) printf '# D\n\n## 결정 기록\n\n```md\n```bash\n# 예시 제목\n```\n\n## 뒤 절\n\n뒤\n' ;;
     inline) printf '# D\n\n```한 줄 코드```\n\n## 결정 기록\n\n- 앞 줄\n\n## 뒤 절\n\n뒤\n' ;;
+    list-out) printf '# D\n\n- a\n  - b\n\n```bash\n# c\n```\n\n## E\n' ;;
+    close-longer) printf '# D\n\n```\n# c\n````\n\n## E\n' ;;
   esac
 }
 case_fence_log_decision() {   # 엔진이 쓰는 결정 줄의 자리 — 코드 블록 안의 # 줄은 제목이 아니다(AC1)
@@ -4567,6 +4568,10 @@ case_anchor_fence_kinds() {   # 절 목록 — 네 백틱 안의 세 백틱 · �
   for k in list-item list-wide list-prose list-ends list-nested tab-open; do
     fence_doc "$k" > "$f"
     assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#결정-기록,#예,#뒤-절" "절 목록: 목록 · 들여쓴 줄의 백틱(${k})이 뒤 제목을 삼키지 않는다"
+  done
+  for k in list-out close-longer; do
+    fence_doc "$k" > "$f"
+    assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#d,#e" "절 목록: 목록 뒤 · 더 긴 백틱으로 닫은 블록(${k}) 안의 # 줄은 절이 아니고 뒤 제목은 절이다"
   done
   printf '~~~\n# a\n```\n# b\n~~~\n# 진짜\n' > "$f"
   assert_eq "$(py docreview_anchor.py snapshot "$f" | jgets '",".join(s["anchor"] for s in d["sections"])')" "#__preamble__,#진짜" "절 목록: 물결 블록은 백틱 줄로 닫히지 않는다"

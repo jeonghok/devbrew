@@ -20,7 +20,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   # 경로를 낸다(가드 커버리지 락의 방향 A 가 자기 반복으로 GREEN 이 되지 않게).
   _R="$(cd "$(dirname "$0")/../.." && pwd)"
   git -C "$_R" ls-files --cached --others --exclude-standard -- \
-    'plugins/*/agents/*.md' 'plugins/*/skills/**' 'plugins/*/commands/**' \
+    'plugins/*/agents/*.md' 'plugins/*/skills/**' \
     'plugins/*/hooks/**' 'plugins/*/scripts/*.js' 'shared/docreview/agents/*.md'
   exit 0
 fi
@@ -90,7 +90,7 @@ if canon:
     def name_re(n):
         return re.compile(PRE + r'(?:([A-Za-z0-9_-]+):)?' + re.escape(n) + POST)
     for f in files:
-        m = re.fullmatch(r"plugins/([^/]+)/(?:skills|commands|hooks)/.+", f) or \
+        m = re.fullmatch(r"plugins/([^/]+)/(?:skills|hooks)/.+", f) or \
             re.fullmatch(r"plugins/([^/]+)/scripts/[^/]+\.js", f)
         if not m:
             continue
