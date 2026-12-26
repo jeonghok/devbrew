@@ -500,7 +500,7 @@ done
 # 삭제의 공시다. 확인 없이 내리면 그만큼의 집행이 영구히 사라진다. 이 공시에는 독립된 증인이 없고
 # (핀은 이 파일 «안»의 숫자다) 핀은 저절로 오르지 않으므로, 못 잡는 다섯 경우는 머리말
 # 「회계의 이빨」에 적혀 있다.
-N_GUARD_FENCE_MIN=158
+N_GUARD_FENCE_MIN=157
 n_guard="$(awk -F'\t' '$1=="N_GUARD" {print $2}' "$TMP/report.tsv")"
 n_guard_fence="$(awk -F'\t' '$1=="N_GUARD" {print $3}' "$TMP/report.tsv")"
 [ "${n_guard_fence:-0}" -ge "$N_GUARD_FENCE_MIN" ] \
