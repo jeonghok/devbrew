@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [Unreleased]
+
+### Fixed
+- **사본 자리의 `.git` 을 읽지 못하면 지우지 않고 까닭을 알린다** — 전에는 읽다가 실패하면 그 자리에 있는 다른 저장소의 작업 폴더를 자기 사본으로 보고, 커밋하지 않은 파일까지 지울 수 있었다.
+
 ## [19.22.0] — 2026-12-26
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.
