@@ -270,6 +270,30 @@ class EntryTest(Base):
         self.assertEqual(len([l for l in out.splitlines() if l.startswith("candidate: ")]), 1)
         self.assertEqual(last(out), REJECT_SEED.format(seed))
 
+    def test_seed_in_no_worktree(self):
+        """seed 가 어느 작업 트리에도 없으면 있지 않은 작업 트리를 가리키지 않는다. 후보도 찾지 않는다."""
+        loose, plain = self._outside(), self._outside()
+        name = "2026-10-15-t-intent.md"
+        seed = self.put(name, "intent-seed", where=loose)
+        self._seed_state_everywhere(name, loose, self.new)
+        for label, cwd in (("git 저장소에서", self.tmp), ("git 이 아닌 폴더에서", plain)):
+            with self.subTest(cwd=label):
+                out, err = self.enter_seed(seed, cwd=cwd)
+                self.assertEqual(out.strip(), REJECT_SEED.format(seed))
+                self.assertNotIn("후보", err)
+        out, _ = self.enter_seed(seed, cwd=loose)           # 양성 대조 — 깔아 둔 상태 파일은 찾으면 나온다
+        self.assertEqual(len([l for l in out.splitlines() if l.startswith("candidate: ")]), 1)
+
+    def test_seed_in_worktree_from_non_git_cwd(self):
+        """짝 — 지금 폴더가 git 이 아니어도 seed 가 작업 트리 안이면 그 작업 트리를 가리킨다."""
+        name = "2026-10-15-t-intent.md"
+        seed = self.put(name, "intent-seed", where=self.new)
+        self._seed_state_everywhere(name, self.new)
+        out, err = self.enter_seed(seed, cwd=self._outside())
+        self.assertNotIn("candidate:", out)
+        self.assertIn("그 seed 가 있는 작업 트리에서 상태 파일의 경로로 부른다", last(out))
+        self.assertNotIn("후보", err)
+
     def test_seed_when_git_refuses(self):
         name = "2026-10-15-t-intent.md"
         seed = self.put(name, "intent-seed", where=self.new)

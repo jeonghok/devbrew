@@ -128,17 +128,19 @@ def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
 
 def refuse_seed(arg: str, cwd: str | None) -> int:
     """옛 seed 로 부른 진입 — 시작하지 않고, 그 seed 로 시작한 끝나지 않은 상태 파일을 `candidate:` 로 알린다. 쓰는 것은 없다.
-    seed 가 링크이거나 작업 트리 밖 · 다른 작업 트리면 후보를 찾지 않는다 — 그 트리의 후보는 지금 트리에서 거절된다."""
+    작업 트리를 확인하지 못했거나 seed 가 링크 · 지금 작업 트리 밖이면 후보를 찾지 않는다. 다른 작업 트리의 seed 면 그 트리에서
+    부르라고 하고, 어느 작업 트리에도 없는 seed 면 가리킬 트리가 없으므로 정해진 글자 그대로다."""
     cwd = cwd or os.getcwd()
+    folder = os.path.dirname(physical_cwd_prefix(os.path.abspath(os.path.join(cwd, arg)), cwd))
     how = "그 상태 파일의 경로로 부른다"
     said = unchecked_tree_reason(arg, cwd)
     if said:
-        folder = os.path.dirname(physical_cwd_prefix(os.path.abspath(os.path.join(cwd, arg)), cwd))
         if os.path.realpath(folder) != folder:   # git 의 말에 링크 너머의 경로가 들어 있을 수 있다
             said = "seed 의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
         print("[spec-distill] 작업 트리를 확인하지 못해 후보를 찾지 않았다 — {0}".format(said), file=sys.stderr)
     elif foreign_tree_reason(arg, cwd):
-        how = "그 seed 가 있는 작업 트리에서 상태 파일의 경로로 부른다"
+        if worktree_root(folder)[1]:
+            how = "그 seed 가 있는 작업 트리에서 상태 파일의 경로로 부른다"
     else:
         rel, _why = tree_rel(arg, cwd)
         for c in resume_candidates(arg, rel) if rel is not None else []:
