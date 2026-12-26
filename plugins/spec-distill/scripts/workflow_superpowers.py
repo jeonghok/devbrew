@@ -31,29 +31,41 @@ _BULLETS = ("- ", "* ")
 _RULING_RE = re.compile(r"Ruling(?: (?=[\w-]*\d)[\w-]+(?: \([^()]*\))?)?:")
 
 
-def _closed_block_lines(lines) -> set:
-    """닫힌 코드 블록에 든 줄(여는 줄 · 닫는 줄 포함)의 번호, 0부터."""
+def _long_blocks(lines) -> dict:
+    """백틱 넷 이상이나 물결표로 연 닫힌 코드 블록 — {여는 줄 번호: 닫는 줄 번호}, 0부터. 여는 줄보다 덜 들여 쓴 줄이 든 블록은
+    뺀다 — 목록 안의 블록이면 그 줄에서 목록과 함께 끝난다."""
     text = "\n".join(lines) + "\n"
-    out = set()
+    out = {}
     for start, end in section6.fence_spans_in(text):
-        if end < len(text):   # 닫히지 않은 블록의 구간은 글 끝까지다
+        block = text[start:end].split("\n")
+        opener = block[0].lstrip(" ")
+        indent = block[0][:len(block[0]) - len(opener)]
+        closed = end < len(text)   # 닫히지 않은 구간은 글 끝까지다
+        if closed and opener.startswith(("````", "~~~")) and all(ln.startswith(indent) for ln in block if ln.strip()):
             first = text.count("\n", 0, start)
-            out.update(range(first, first + text.count("\n", start, end) + 1))
+            out[first] = first + len(block) - 1
     return out
 
 
-def fenced_lines(lines):
-    """(줄, 펜스 안 · 펜스 줄 자신이면 True) 짝들. 닫힌 블록은 section6 이 읽고, 나머지 줄(닫히지 않은 블록 · 네 칸 넘게 들여 쓴
-    펜스)은 ``` 로 시작하는 줄마다 열고 닫는다."""
-    closed = _closed_block_lines(lines)
-    inside = False
+def _fence_mark(line: str) -> bool:
+    return line.lstrip().startswith("```")
+
+
+def fenced_lines(lines, opens=_fence_mark, closes=_fence_mark):
+    """(줄, 펜스 안 · 펜스 줄 자신이면 True) 짝들. 펜스는 `opens` 인 줄에서 열고 `closes` 인 줄에서 닫는다. 그 밖에서 여는
+    `_long_blocks` 의 블록은 통째로 펜스다 — 안의 ``` 줄은 열지도 닫지도 않는다."""
+    long_blocks = _long_blocks(lines)
+    inside, until = False, -1
     for i, line in enumerate(lines):
-        if i in closed:
+        if not inside:
+            until = long_blocks.get(i, until)
+        if i <= until:
             yield line, True
-        elif line.lstrip().startswith("```"):
-            inside = not inside
+        elif inside:
+            inside = not closes(line)
             yield line, True
         else:
+            inside = opens(line)
             yield line, inside
 
 

@@ -437,6 +437,11 @@ class TemplateMatchesConstants(unittest.TestCase):
         self.assertEqual(sorted(tpl.sections), ["가", "나", "다"])
         self.assertEqual(tpl.sections["가"], block.strip())
 
+    def test_odd_blocks_hide_no_later_heading(self):
+        for block in (CheckTests.LIST_BLOCK, CheckTests.ONE_LINE):
+            tpl = M.parse_template("# t\n\n## 가\n\n%s\n## 나\n\n```bash\n## 안\n```\n\n## 다\n" % block)
+            self.assertEqual(sorted(tpl.sections), ["가", "나", "다"], block)
+
 
 class Paths(FillRepo):
     def test_read_paths_do_not_create_and_refuse_links(self):
@@ -1064,6 +1069,27 @@ class CheckTests(CheckRepo):
         self.result.write_text(text.replace("## 막힘\n", "~~~\n## 막힘\n", 1), encoding="utf-8")   # 닫히지 않은 물결표 줄은 뒤를 가리지 않는다
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
+
+    LIST_BLOCK = "1. 단계\n\n    ```text\n    x\n   ```\n"   # 네 칸 들여 열고 세 칸에서 닫은 블록
+    ONE_LINE = "```x``` 는 값이다\n```text\ny\n```\n"   # 줄 머리의 한 줄 인라인 코드와 보통 블록
+
+    def test_odd_blocks_hide_no_later_section(self):
+        """앞 절에 이런 블록이 있고 뒤 절에 보통 블록이 있어도 절과 키를 다 읽는다."""
+        for after, block in (("## 통합 리뷰\n", self.LIST_BLOCK), ("## 통합 리뷰\n", self.ONE_LINE), ("## 리뷰 뒤 반영\n", self.LIST_BLOCK)):
+            self.write_all()
+            text = self.result.read_text(encoding="utf-8").replace("## 막힘\n", "```text\n예\n```\n\n## 막힘\n", 1)
+            self.result.write_text(text.replace(after, block + after, 1), encoding="utf-8")   # 블록은 앞 절의 맨 끝에 온다
+            rc, out, err = self.check()
+            self.assertEqual(rc, 0, (after, block, out + err))
+
+    def test_unclosed_list_fence_names_its_reason_with_a_later_block(self):   # 뒤 절의 블록과 짝지어 「절이 없다」 고 하지 않는다
+        self.write_all(review="- 리뷰어 원문: %s\n  ```text\n- 다른 말\n" % self.review)
+        text = self.result.read_text(encoding="utf-8")
+        self.result.write_text(text.replace("## 막힘\n", "```text\n예\n```\n\n## 막힘\n", 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "펜스가 닫히지 않았다" in ln for ln in out.splitlines()), out)
+        self.assertFalse(any(ln.startswith("- 결과 파일: ") for ln in out.splitlines()), out)
 
     def test_blocked_section_is_a_mismatch(self):
         text = self.result.read_text(encoding="utf-8")

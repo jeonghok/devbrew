@@ -63,6 +63,17 @@ class Plan(unittest.TestCase):
             self.assertIn(inside, text)
         self.assertNotIn("AC4", text)
 
+    def test_a_list_block_closed_at_another_depth_hides_nothing_after_it(self):   # 네 칸 들여 열고 세 칸에서 닫은 블록
+        plan = ("### Task 1: 가\n1. 단계\n\n    ```text\n    x\n   ```\n### Task 2: 나\n```bash\ny\n```\n### Task 3: 다\n\nAC3\n\n"
+                "## 다른 절\n\nAC4\n")
+        self.assertEqual(WS.task_heads(plan), [(1, "가"), (2, "나"), (3, "다")])
+        self.assertIn("AC3", WS.task_text(plan))
+        self.assertNotIn("AC4", WS.task_text(plan))
+
+    def test_a_list_block_ends_with_its_list(self):   # 목록 안에서 연 블록은 들여 쓰지 않은 줄에서 목록과 함께 끝난다
+        self.assertEqual(WS.task_total("- 항목\n  ~~~\n  x\n### Task 1: 가\n\n- 항목\n  ~~~\n  y\n  ~~~\n### Task 2: 나\n"), 2)
+        self.assertEqual(WS.task_total("- 항목\n  ````md\n  ```\n  ### Task 9: 예시\n  ````\n### Task 1: 가\n"), 1)
+
     def test_unclosed_blocks_read_as_before(self):   # 닫히지 않은 물결표 줄은 뒤를 가리지 않고, 닫히지 않은 백틱 블록은 끝까지 가린다
         self.assertEqual(WS.task_total("### Task 1: 가\n~~~\n### Task 2: 나\n"), 2)
         self.assertEqual(WS.task_total("### Task 1: 가\n```\n### Task 2: 나\n"), 1)
