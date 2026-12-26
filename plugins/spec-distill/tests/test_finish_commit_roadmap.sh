@@ -191,6 +191,9 @@ assert_eq "$(git -C "$c" status --porcelain --untracked-files=all)" "" "새 형�
 n="$(nhead "$c")"; o="$(runr "$c")"
 assert_eq "$(nhead "$c")" "$n" "새 형식 · 다시 돌림: 새 커밋이 생기지 않는다"
 assert_contains "$o" "로드맵 폴더 · 상태 파일은 이미 커밋돼 있다" "새 형식 · 다시 돌림: 이미 커밋돼 있다는 줄을 낸다"
+# 이 브랜치가 커밋했고 기본 브랜치에는 아직 없는 공통 문서를 고쳤으면 그 파일만 새로 커밋한다
+printf '고침\n' >> "$c/$RMS/leader/CLAUDE.md"; o="$(runr "$c")"
+assert_eq "$(files_of_head "$c")" "$RMS/leader/CLAUDE.md " "새 형식 · 커밋한 공통 문서를 고침: 이미 커밋돼 있다로 끝내지 않고 그 파일을 커밋한다"
 # 로드맵 폴더 · 상태 파일만 앞서 커밋됐으면 남은 셋을 커밋한다(「이미 커밋돼 있다」 로 끝내지 않는다)
 c="$(mk team-rest)"; team_mk "$c" || no "픽스처 team-rest"
 git -C "$c" add -- "$RREL" "$STEM.state.md"; git -C "$c" commit -q -m roadmap
