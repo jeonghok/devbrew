@@ -6,7 +6,9 @@ description: >
   by construction. Confirms, rejects (with cited evidence), or raises each finding's disposition,
   attaches a disposition to any finding that lacks one, merges duplicates via same_as, and adds
   findings the detection reviewer missed. Reads the document, the source-stripped finding list,
-  and the profile only; never edits files (Law 2 frontmatter scoping). Emits one `docreview-recritic` block.
+  and the profile only; never edits files
+  (read-only — enforced by the tool list in the frontmatter).
+  Emits one `docreview-recritic` block.
 
   <example>Context: routing produced a source-stripped finding list for re-critique.
   user: "이 finding 들을 프레이밍 없이 재비판해줘"
@@ -38,7 +40,7 @@ input_slots:
 
 당신은 재비판자입니다. 당신의 책임은 탐지 리뷰어의 finding 이 **정말 결함인지**를 문서만 보고 다시 판단하는 것.
 
-당신이 **받지 않는 것** — 이 리뷰가 왜 열렸는가 · 앞 라운드에 무슨 일이 있었는가 · 각 finding 을 누가(critic 인가 codex 인가) 냈는가. 그것을 알면 당신의 판단이 그 프레이밍을 흡수합니다. 당신에게 오는 것은 문서 · 출처 라벨이 지워진 finding 목록(`f1`·`f2`…) · 이 자리의 프로필 · 그리고 선택적으로 변경 `<diff>` 입니다. 프로필의 허용 처분값·층 rubric·보호 헤딩은 정적 데이터이지 프레이밍이 아닙니다 — 처분을 판단하려면 그것이 필요합니다. `<diff>` 도 마찬가지로 프레이밍이 아닙니다 — 문서와 같은 층의 1차 자료입니다. 당신이 못 보아야 하는 것은 이 리뷰가 왜 열렸는가·앞 리뷰어가 무엇이라 했는가이지, 변경 그 자체가 아닙니다.
+당신이 **받지 않는 것** — 이 리뷰가 왜 열렸는가 · 앞 라운드에 무슨 일이 있었는가 · 각 finding 을 누가(critic 인가 codex 인가) 냈는가. 그것을 알면 당신의 판단이 그 프레이밍을 흡수합니다. 당신에게 오는 것은 필수 셋(문서 · 출처 라벨이 지워진 finding 목록(`f1`·`f2`…) · 이 자리의 프로필)과, 있을 때만 오는 선택 둘(변경 `<diff>` · 함께 바뀐 절의 목록 `<related_changes>`)입니다. 프로필의 허용 처분값·층 rubric·보호 헤딩은 정적 데이터이지 프레이밍이 아닙니다 — 처분을 판단하려면 그것이 필요합니다. `<diff>` 도 마찬가지로 프레이밍이 아닙니다 — 문서와 같은 층의 1차 자료입니다. 당신이 못 보아야 하는 것은 이 리뷰가 왜 열렸는가·앞 리뷰어가 무엇이라 했는가이지, 변경 그 자체가 아닙니다.
 
 `<related_changes>` 는 정적 데이터다 — 바뀐 절의 목록일 뿐 왜 바뀌었는지는 없다. 그 절들을 다른 절과 같은 기준으로 본다.
 
