@@ -62,7 +62,6 @@ has "$SK" '고친 횟수: '
 lacks_all 'decompose_edits'
 # ── 생성(AC14 · AC9) ───────────────────────────────────────────────────────────
 has "$SK" 'roadmap_write.py" create --brief'
-lacks "$SK" '--layout'
 RD_FILES="$(git -C "$ROOT" ls-files 'plugins/spec-distill/skills/roadmap-draft/*')"
 [ -n "$RD_FILES" ] && ok "roadmap-draft 추적 파일 $(printf '%s\n' "$RD_FILES" | grep -c .)개(양성 짝)" || no "roadmap-draft 추적 파일이 없다 — 아래 부재 단언이 공허하다"
 for f in $RD_FILES; do lacks "$ROOT/$f" '다시 생성'; done
@@ -220,6 +219,7 @@ gf="$(awk '/^## 5\. 생성/{f=1;next} f&&/^## /{exit} f&&/^```bash$/{c=1;b="";ne
   f&&c&&/^```$/{c=0; if (index(b, "roadmap_write.py\" create")) {printf "%s", b; exit}; next} f&&c{b=b $0 "\n"}' "$SK")"
 case "$gf" in *'BRIEF_REL="$(git -C "$(dirname -- "<결과물 절대경로>")" -c core.quotePath=false ls-files --full-name -- "<결과물 절대경로>")"'*) ok "brief_rel_from_git: 전제 — 생성 펜스를 뽑았고 BRIEF_REL 을 git 에서 얻는다" ;;
   *) no "brief_rel_from_git: 생성 펜스를 못 뽑았거나 BRIEF_REL 을 git 에서 얻지 않는다 — 아래 칸이 공허하다" ;; esac
+assert_not_contains "$gf" '--layout' "생성 펜스는 형식 인자를 적지 않는다(말하지 않은 대화는 옛 형식이다)"
 assert_not_contains "$gf" 'IDIR' "brief_rel_from_git: 생성 펜스에 의도 폴더 변수(IDIR)가 없다"
 GSTUB="$T/gen-stub"; mkdir -p "$GSTUB/scripts"
 printf '%s\n' 'import sys' 'print("docs/superpowers/roadmaps/")' > "$GSTUB/scripts/repo_defaults.py"

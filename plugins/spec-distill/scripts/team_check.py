@@ -267,7 +267,7 @@ def check_tree(top: Path, team, base=None) -> tuple:
             errors.append("%s: %s" % (team.original, exc))
 
     # 3. 로드맵 폴더 바로 아래의 공통 문서
-    for path in [L.role_doc(team.roadmaps_dir, r) for r in L.ROLES] + [L.handbook(team.roadmaps_dir)]:
+    for path in L.common_docs(team.roadmaps_dir):
         if not (top / path).is_file():
             errors.append("%s: 없다" % path)
 

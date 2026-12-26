@@ -295,13 +295,30 @@ def render_team_roadmap(template: str, rows, idx, title, brief_rel, roadmap_rel,
 
 def seed_common(top: Path, roadmaps_dir: str, W) -> dict:
     """로드맵 폴더 바로 아래의 공통 문서(역할 문서 둘 · HANDBOOK) 가운데 없는 것의 {Path: 틀 글}. 있는 것은 건드리지 않는다."""
-    pairs = [(team_layout.role_doc(roadmaps_dir, r), team_files.role_template(r)) for r in team_layout.ROLES]
-    pairs.append((team_layout.handbook(roadmaps_dir), team_files.TEMPLATES / team_layout.HANDBOOK_FILE))
+    templates = [team_files.role_template(r) for r in team_layout.ROLES] + [team_files.TEMPLATES / team_layout.HANDBOOK_FILE]
     out = {}
-    for rel, template in pairs:
+    for rel, template in zip(team_layout.common_docs(roadmaps_dir), templates):
         _refuse_links(top, rel, W)
         if not os.path.lexists(str(top / rel)):
             out[top / rel] = W.read(template, keep_newlines=True)
+    return out
+
+
+def new_common_docs(top: Path, roadmaps_dir: str, base: str, W) -> list:
+    """공통 문서 가운데 작업 트리에 있고 base 의 트리에 없는 것. base 가 커밋이 아니거나 git 의 종료 코드가 0 · 1 밖이면
+    Refused."""
+    commit = team_check._commit_of(top, base)
+    if commit is None:
+        raise W.Refused("%s 를 커밋으로 읽지 못했다" % base)
+    out = []
+    for rel in team_layout.common_docs(roadmaps_dir):
+        if not os.path.lexists(str(top / rel)):
+            continue
+        rc, _out = team_check.git_bytes(top, "rev-parse", "--verify", "--quiet", "%s:%s" % (commit, rel))
+        if rc not in (0, 1):   # 0 있다 · 1 없다
+            raise W.Refused("%s 에 %s 가 있는지 git 에서 읽지 못했다(종료 코드 %d)" % (base, rel, rc))
+        if rc == 1:
+            out.append(rel)
     return out
 
 
@@ -594,6 +611,23 @@ def cmd_original(a, W) -> int:
     print(PREFIX + "원자료 사본을 썼다: %s — 구간 %d개를 끝에 더했다" % (team.original, added))
     for line in said + shown:
         print(line)
+    return 0
+
+
+def cmd_common_docs(a, W) -> int:
+    """team 형식이면 new_common_docs 를 한 줄씩 낸다. 옛 형식이면 아무 줄도 없다. 읽지 못하면 표준 오류에 까닭을 내고 3."""
+    base = base_arg(a.base, W)
+    roadmap = Path(os.path.realpath(a.roadmap))
+    try:
+        if W.roadmap_layout(W.read(roadmap)) is None:
+            return 0
+        top = W.git_top(roadmap)
+        docs = new_common_docs(top, roadmaps_dir_of(top, W), base, W)
+    except (W.Refused, W.Usage, OSError) as exc:
+        print(PREFIX + "공통 문서를 가리지 못했다 — %s" % exc, file=sys.stderr)
+        return 3
+    for rel in docs:
+        print(rel)
     return 0
 
 

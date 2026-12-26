@@ -259,6 +259,29 @@ js() {   # js <json 파일> <파이썬 식 — r 이 보고서>. 식은 이 테�
   python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1],encoding="utf-8")); print(eval(sys.argv[2]))' "$1" "$2"
 }
 status_of() { ( cd "$1" && git fetch -q origin && python3 "$SD/scripts/roadmap_status.py" --json "$ONE_RM" ) > "$T/single.json"; }   # status_of <작업 트리> → 받은 뒤의 상태 계산을 $T/single.json 에
+TRM="docs/road maps"   # 새 형식 픽스처의 로드맵 폴더 — 빈칸이 든 이름
+team_of() {   # team_of <owner> [기본 브랜치에 먼저 있는 공통 문서…] → 새 형식 일의 클론: 결과물 셋은 커밋됐고 팀 폴더는 생성기가 막 만들었다(커밋 전)
+  local n="$1" c d; shift
+  c="$(mk "$n")" || return 1
+  git -C "$c" switch -q main || return 1
+  printf -- '---\nroadmaps_dir: %s/\n---\n' "$TRM" > "$c/.devbrew.md"
+  for d in "$@"; do mkdir -p "$(dirname "$c/$TRM/$d")"; printf '# 우리 문서\n' > "$c/$TRM/$d"; done
+  git -C "$c" add -A && git -C "$c" commit -q -m "chore: settings" && git -C "$c" push -q origin main 2>/dev/null || return 1
+  git -C "$c" switch -q -C feature/x main || return 1
+  mkdir -p "$c/$IDIR"
+  python3 -B -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import test_roadmap_write_check as F
+stem, rm = sys.argv[2:]
+def put(ext, text):
+    open(stem + ext, "w", encoding="utf-8").write(text)
+put(".md", F.brief().replace("## 7. Next Action\n\n", "## 7. Next Action\n\n분해됨 — " + rm + "/2026-10-15-t/roadmap.md\n\n"))
+put(".audit.md", F.AUDIT)
+rows = [F.HEAD + " 지시 원문 범위 |", F.SEP + "---|", F.P1 + " 없음 |", F.E1 + " 2–4 |", F.E2 + " 5–5 |"]
+put(".state.md", "---\ntype: context-state\nseed: 없음\n---\n\n## 분해안\n\n" + "\n".join(rows) + "\n")' "$SD/tests" "$c/$STEM" "$TRM" || return 1
+  git -C "$c" add -- "$IDIR" && git -C "$c" commit -q -m "docs(context): 결과물" || return 1
+  ( cd "$c" && python3 "$SD/scripts/roadmap_write.py" create --layout team --brief "$STEM.md" --audit "$STEM.audit.md" --plan-table "$STEM.state.md" \
+      --out "$TRM/2026-10-15-t" --title "팀" --date 2026-10-15 --approval "승인" ) > "$T/gh-$n/create" 2>&1 || { cat "$T/gh-$n/create" >&2; return 1; }
+  printf '%s' "$c"
+}
 SHELL_ARGV=()
 run() {   # run <owner> <펜스 본문> [<PR 주소> [<끝 커밋>]] → 자리표를 바꿔 지금 셸(SHELL_ARGV)로 돈 출력. gh 호출은 $T/gh-<owner>/log 에 쌓인다
   # BRIEF_REL 을 주면 brief 자리를 그 레포 상대 경로로 바꾼다. RUN_AT 을 주면 클론 대신 그 worktree 에서 돈다.
@@ -833,6 +856,35 @@ $mf" "$URL" "$H" 2>/dev/null)"
     no_pr "$n" "$o" "꼴이 틀린 줄(${bad})"
     assert_contains "$o" "「${bad}」" "꼴이 틀린 줄(${bad}): PR 펜스가 그 줄을 보인다"
   done
+  # 15e. 새 형식(layout: team) — 생성기가 로드맵 폴더 밖에 새로 까는 공통 문서는 밖의 파일로 세지 않는다. 로드맵 폴더 이름에 빈칸이 있어도 같다
+  n="${P}team"; c="$(team_of "$n")" || { no "픽스처 $n"; continue; }
+  o="$(run "$n" "$cf")"
+  assert_contains "$o" "로드맵 폴더 · 상태 파일을 커밋했다" "새 형식: 커밋 펜스를 지난다"
+  assert_eq "$(git -C "$c" status --porcelain --untracked-files=all)" "" "새 형식: 생성기가 만든 파일이 모두 커밋됐다"
+  o="$(run "$n" "$pf")"
+  assert_eq "$(printf '%s\n' "$o" | grep '^roadmap-pr-files: ')" "roadmap-pr-files: ONLY" "새 형식: 공통 문서 셋이 실린 PR 은 ONLY"
+  assert_contains "$o" "이 PR 은 의도 폴더와 로드맵 폴더의 파일, 새로 까는 공통 문서만 담는다." "새 형식: ONLY 의 사람 줄"
+  mkdir -p "$c/src"; printf 'x\n' > "$c/src/app.py"; git -C "$c" add -- src; git -C "$c" commit -q -m "feat: code"
+  o="$(run "$n" "$pf")"
+  assert_contains "$o" "roadmap-pr-files: MIXED" "새 형식: 생성기가 쓰지 않은 파일이 있으면 MIXED"
+  assert_eq "$(printf '%s\n' "$o" | grep '^  - ')" "  - src/app.py" "새 형식: 목록은 그 파일 하나뿐이다"
+  # 공통 문서를 가리지 못하면 세지 못한 것이다
+  printf -- '---\ntype: roadmap\nlayout: nope\n---\n' > "$c/$TRM/2026-10-15-t/roadmap.md"
+  o="$(run "$n" "$pf")"
+  assert_eq "$(printf '%s\n' "$o" | grep '^roadmap-pr-files: ')" "roadmap-pr-files: UNKNOWN" "새 형식 · 로드맵의 형식을 모름: UNKNOWN 하나뿐이다"
+  assert_contains "$o" "layout: nope" "새 형식 · 로드맵의 형식을 모름: 그 까닭을 보인다"
+  # 15f. 기본 브랜치에 이미 있는 공통 문서를 이 PR 이 고쳤으면 밖의 파일이다 — 없던 하나는 목록에 없다
+  n="${P}teamhas"; c="$(team_of "$n" HANDBOOK.md worker/CLAUDE.md)" || { no "픽스처 $n"; continue; }
+  printf '고친 줄\n' >> "$c/$TRM/HANDBOOK.md"
+  o="$(run "$n" "$cf")"
+  assert_eq "$(git -C "$c" status --porcelain | sed 's/"//g')" " M $TRM/HANDBOOK.md" "새 형식 · 기본 브랜치에 있는 문서: 커밋 펜스가 고친 것을 끌어들이지 않는다"
+  assert_eq "$(git -C "$c" cat-file -t "HEAD:$TRM/leader/CLAUDE.md" 2>&1)" "blob" "새 형식 · 기본 브랜치에 없는 문서: 커밋 펜스가 커밋했다"
+  o="$(run "$n" "$pf")"
+  assert_contains "$o" "roadmap-pr-files: ONLY" "새 형식 · 고친 것을 커밋하기 전: ONLY"
+  git -C "$c" commit -q -m "docs: 규칙" -- "$TRM/HANDBOOK.md"
+  o="$(run "$n" "$pf")"
+  assert_contains "$o" "roadmap-pr-files: MIXED" "새 형식 · 기본 브랜치에 있는 문서를 고친 PR: MIXED"
+  assert_eq "$(printf '%s\n' "$o" | grep '^  - ')" "  - $TRM/HANDBOOK.md" "새 형식 · 기본 브랜치에 있는 문서를 고친 PR: 목록은 그 문서 하나뿐이다"
   # 16. 바로 설계한 일(AC2 · AC16) — references/single-roadmap.md 의 차례 그대로다. 설계문서는 작업 브랜치에, 짧은 brief 와 로드맵은
   # 기본 브랜치에서 만든 안쪽 worktree 에 있고, 작업 브랜치는 push 하지 않는다
   n="${P}spec"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }

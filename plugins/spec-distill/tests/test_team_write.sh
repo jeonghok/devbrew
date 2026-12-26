@@ -455,6 +455,33 @@ assert_eq "$(cd "$T/w4" && python3 "$S/repo_defaults.py" get roadmaps_dir 2>/dev
 assert_eq "$(ttc "$T/w4" "$T/w4.md" .claude/roadmaps/t1)" "1" "roadmaps_dir 이 .claude 아래: rc 1"
 assert_contains "$(cat "$T/out.txt")" ".claude" "roadmaps_dir 이 .claude 아래: 그 자리를 짚는다"
 [ ! -e "$T/w4/.claude" ] && ok "roadmaps_dir 이 .claude 아래: .claude 아래에 아무것도 없다" || no "roadmaps_dir 이 .claude 아래인데 .claude 가 생겼다"
+# common-docs — 커밋 · PR 펜스가 함께 실을 공통 문서: 작업 트리에 있고 그 ref 에 없는 것만
+commons() {  # commons <레포> <로드맵(레포 상대)> <ref> — rc 를 echo 하고 표준 출력은 $T/cd.out, 표준 오류는 $T/cd.err
+  (cd "$1" && python3 "$RW" common-docs --roadmap "$2" --base "$3") > "$T/cd.out" 2> "$T/cd.err"; echo $?
+}
+refused_commons() {  # refused_commons <rc> <라벨> <사유 조각> — 3 · 표준 출력 없음 · 표준 오류에 사유
+  assert_eq "$1|$(cat "$T/cd.out")" "3|" "$2: rc 3 이고 표준 출력이 비었다"
+  assert_contains "$(cat "$T/cd.err")" "$3" "$2: 표준 오류에 까닭"
+}
+fresh cm
+assert_eq "$(ttc "$T/cm" "$T/cm.md" "${RD}t1")" "0" "common-docs(전제): 팀 폴더를 만들었다"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main)" "0" "common-docs: rc 0"
+assert_eq "$(cat "$T/cd.out")" "$(printf '%s\n' "${RD}leader/CLAUDE.md" "${RD}worker/CLAUDE.md" "${RD}HANDBOOK.md")" "common-docs: 기본 브랜치에 하나도 없으면 셋을 한 줄씩"
+gx "$T/cm" add -- "${RD}worker/CLAUDE.md" && gx "$T/cm" commit -qm worker && gx "$T/cm" push -q origin HEAD:main
+printf '사용자가 고친 줄\n' >> "$T/cm/${RD}worker/CLAUDE.md"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main)" "0" "common-docs · 하나만 기본 브랜치에: rc 0"
+assert_eq "$(cat "$T/cd.out")" "$(printf '%s\n' "${RD}leader/CLAUDE.md" "${RD}HANDBOOK.md")" "common-docs: 기본 브랜치에 있는 worker/CLAUDE.md 는 고쳤어도 내지 않는다"
+rm -f "$T/cm/${RD}HANDBOOK.md"
+commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main >/dev/null
+assert_eq "$(cat "$T/cd.out")" "${RD}leader/CLAUDE.md" "common-docs: 작업 트리에 없는 문서는 내지 않는다"
+mkdir -p "$T/cm/${RD}old"; printf -- '---\ntype: roadmap\n---\n# 로드맵\n' > "$T/cm/${RD}old/roadmap.md"
+assert_eq "$(commons "$T/cm" "${RD}old/roadmap.md" refs/remotes/origin/main)|$(cat "$T/cd.out" "$T/cd.err")" "0|" "common-docs · 옛 형식: 아무 줄도 없이 rc 0(leader/CLAUDE.md 는 기본 브랜치에 없는데도)"
+refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/nope)" "common-docs · 없는 --base" "refs/remotes/origin/nope"
+refused_commons "$(commons "$T/cm" "${RD}none/roadmap.md" refs/remotes/origin/main)" "common-docs · 없는 로드맵" "none/roadmap.md"
+printf -- '---\ntype: roadmap\nlayout: nope\n---\n' > "$T/cm/${RD}old/roadmap.md"
+refused_commons "$(commons "$T/cm" "${RD}old/roadmap.md" refs/remotes/origin/main)" "common-docs · 모르는 형식" "nope"
+mkdir -p "$T/nogit"; cp "$T/cm/${RD}t1/roadmap.md" "$T/nogit/roadmap.md"
+refused_commons "$(commons "$T/nogit" roadmap.md refs/remotes/origin/main)" "common-docs · git 밖" "git"
 # 걷은 역할 이름은 팀 이름으로 다시 받는다 — 새 사본에서(이 파일의 뒤 행들은 $W 에 다른 로드맵이 없다고 본다)
 fresh rn
 assert_eq "$(ttc "$T/rn" "$T/rn.md" "${RD}designer")" "0" "AC38: 걷은 역할 이름 designer 를 팀 이름으로 받는다"

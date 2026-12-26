@@ -16,6 +16,9 @@
   roadmap_write.py original --brief <brief> --out <로드맵 폴더> [--framing-audit <경로>]
                           team 형식의 원자료 사본(original.md)을 만들거나 끝에 덧붙인다(분해안을 쓰기 전에 부른다).
                           audit 은 brief 경로의 `.md` 를 `.audit.md` 로 바꾼 파일이다
+  roadmap_write.py common-docs --roadmap <로드맵> --base <ref>
+                          team 형식이면 로드맵 폴더 바로 아래의 공통 문서 셋 가운데 작업 트리에 있고 <ref> 에 없는 것을
+                          레포 상대 경로로 한 줄씩 낸다(옛 형식이면 아무 줄도 없다). 읽기만 한다
   roadmap_write.py job new --roadmap <team 로드맵> --name <이름> --branch <브랜치> --paths <쉼표 목록> --goal <한 줄>
                           [--not <한 줄>]…   단순 작업(kind: task)의 과제 폴더를 만든다 — 지시 원문은 표준 입력의
                           바이트 그대로다. 브랜치를 만들거나 커밋하지 않는다
@@ -29,6 +32,7 @@
                           git 은 레포 뿌리 · 레포 설정을 읽을 때만 부른다
 
 종료 코드: 0 성공 · 1 쓰지 않음(표 오류 · 덮어쓰기 거부 · 검증 실패 — 쓴 것은 모두 되돌렸다) · 2 사용법 오류 ·
+          3 읽지 못했다(common-docs — 로드맵 · <ref> · git. 까닭은 표준 오류에) ·
           4 사람이 손으로 고칠 것이 남았다(update · team 형식 — 손으로 고칠 INTENT.md 를 화면에 냈다. 다른 바뀜은 썼고,
           지시 원문 범위만 다르면 아무것도 쓰지 않았다).
 
@@ -699,6 +703,9 @@ def build_parser() -> argparse.ArgumentParser:
         o.add_argument(flag, required=True)
     o.add_argument("--framing-audit")
     o.add_argument("--base")
+    d = sub.add_parser("common-docs")
+    for flag in ("--roadmap", "--base"):
+        d.add_argument(flag, required=True)
     j = sub.add_parser("job").add_subparsers(dest="job_cmd")
     j.required = True
     n = j.add_parser("new")
@@ -717,12 +724,16 @@ def cmd_original(a) -> int:
     return team_write.cmd_original(a, sys.modules[__name__])
 
 
+def cmd_common_docs(a) -> int:
+    return team_write.cmd_common_docs(a, sys.modules[__name__])
+
+
 def cmd_job(a) -> int:
     return {"new": team_write.cmd_job_new, "sync": team_write.cmd_job_sync}[a.job_cmd](a, sys.modules[__name__])
 
 
 COMMANDS = {"check": cmd_check, "create": cmd_create, "update": cmd_update, "extract": cmd_extract, "migrate": cmd_migrate,
-            "original": cmd_original, "job": cmd_job}
+            "original": cmd_original, "common-docs": cmd_common_docs, "job": cmd_job}
 
 
 def main(argv=None) -> int:

@@ -195,6 +195,11 @@ def role_doc(roadmaps_dir: str, role: str) -> str:
     return roadmaps_dir + role + "/" + ROLE_DOC
 
 
+def common_docs(roadmaps_dir: str) -> tuple:
+    """로드맵 폴더 바로 아래의 공통 문서 셋 — 역할 문서 둘과 공통 규칙 파일의 레포 상대 경로."""
+    return tuple(role_doc(roadmaps_dir, r) for r in ROLES) + (handbook(roadmaps_dir),)
+
+
 def default_role(stage: str) -> Optional[str]:
     """단계의 기본 역할. review 는 None(역할 문서를 주지 않는다). STAGES 밖이면 ValueError."""
     if stage not in _DEFAULT_ROLES:
