@@ -65,7 +65,7 @@ check_render "adopted" "$d" "고치기로 했고 반영 확인을 기다리는 �
 d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"; seed_findings "$d" "[$F_DEC]"
 py docreview_state.py decide --state-dir "$d" --id "$D1" --choice adopt --quote '채택' >/dev/null
 next_round "$d" "$FX/design-sample.md" >/dev/null
-check_render "blocked_expired" "$d" "기한이 지나 막힌 결정 1개"
+check_render "blocked_expired" "$d" "기한이 지나 막힌 결정 1개" "그대로 두면: (리뷰어가 안 적음)" "고치면: (대체안 미작성)" "근거: 12행" "자리: #12-files-to-modify"
 python3 "$FX/st_set_stale_pointer.py" "$d/docreview-state.md" "$D1" 'dddd9999#r9.9' '#12-files-to-modify'
 check_render "superseded_expired" "$d" "다른 결정으로 넘어간 것 1개" "이어받은 것 dddd9999#r9.9"; rm -rf "$d"
 

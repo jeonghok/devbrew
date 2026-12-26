@@ -7,7 +7,7 @@ codex 를 버릴 복사본 안의 herdr 창에 띄우고, 답을 받아 지적 �
 ## 명령과 판결
 
 ```
-codex_review.py start --commit <커밋> --prompt <첫 글 파일> --run-dir <run-dir> --out <목록> --session <세션 id> [--link <경로>]… [--skip <이유>] [--session-dir <폴더>]
+codex_review.py start --commit <커밋> --prompt <첫 글 파일> --run-dir <run-dir> --out <목록> --session <세션 id> [--link <경로>]… [--skip <이유>] [--session-dir <폴더>]…
 codex_review.py wait  --run-dir <run-dir> [--prompt <첫 글 파일>]
 codex_review.py close --run-dir <run-dir> [--session <세션 id>] [--now]
 ```
