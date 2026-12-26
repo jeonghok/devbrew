@@ -162,3 +162,16 @@ OQ1 · OQ2: 설계에서 정하도록 넘길지 · 추천: 설계로 넘긴다
 - 모델 판단으로 건너뜀 — 포화 판정: 두 원인으로 보이는 조건을 만들어 확인했고 남은 결정 둘은 설계에서 정하기로 했다(@S4)
 - 모델 판단으로 건너뜀 — codex: 테스트 파일만 고치는 작은 일의 brief 이고, 설계문서 리뷰에서 codex 가 다시 본다
 - 모델 판단으로 건너뜀 — 재비판: 나누지 않은 작은 일이고, 지적마다 근거를 본체가 레포에서 직접 확인했다
+
+## 분해안
+
+| 번호 | 이름 | 종류 | 의도 | 범위 | 의존 | 브랜치 | 경로 예약 | 배정 번호 | 받는 것 | 넘기는 것 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 헛실패 테스트 고치기 | 묶음 | 컴퓨터가 바쁘거나 git 이 배경에서 객체를 묶어도 상태줄의 내용을 보는 확인과 git 객체 파일을 치우는 확인이 헛실패하지 않는다 | 한다 이슈 #533 · #529 의 테스트와 같은 약점이 있는 테스트 고치기 / 안 한다 상태줄 명령의 3초 제한 바꾸기 · 걸린 시간을 재는 확인을 느슨하게 하기 · 전체 테스트 시간 줄이기(#405) | 없음 | feature/false-failing-tests-e1 | plugins/spec-distill/tests/test_workspace_invariance.sh,plugins/spec-distill/tests/test_control_plane.sh,plugins/spec-distill/tests/test_default_branch.sh,plugins/spec-distill/tests/test_status_split_brief_without_roadmap.sh,plugins/spec-distill/tests/test_team_write.sh,plugins/spec-distill/tests/fixtures/team_repo.sh,plugins/quality-gates/tests/test_compute_test_scope_candidates.sh,shared/tests/test_reclaim.py | C1 · C2 · C3 · C4 · C5 · OQ1 · OQ2 · OQ3 · OQ4 · RC1 · RC2 · RC3 · RC4 · RC5 · RC6 · RC7 · K1 · K2 · K3 · K4 · K5 · S1 · S2 · S3 · S4 · S5 · S6 | 없음 | 없음 |
+
+승인: 「확정하고 이어서 리더 — 로드맵 PR 머지까지」
+
+## 생성 기록
+
+- docs/superpowers/roadmaps/2026-12-26-false-failing-tests-brief/E1.md
+- docs/superpowers/roadmaps/2026-12-26-false-failing-tests-brief/roadmap.md
