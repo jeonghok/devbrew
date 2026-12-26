@@ -119,22 +119,32 @@ assert_contains "$(cat "$S")" 'canonical mismatch' "step-6 rejects on canonical 
 # final summary contract
 assert_file_grep "$S" '라운드.*히스토리|round.*history|커밋 SHA|commit SHA' "final summary: rounds + commit SHAs"
 
-# 사전 검사 줄 자리에 감시줄을 끼운 글에서 kill switch 목록 절이 압축 뒤 다시 붙는 앞 5,000토큰 안에서 시작한다.
-# 근사는 보수(cons) 쪽으로 잰다 — tools/plain-language/token_boundary.py 의 같은 함수다.
+# 사전 검사 줄 자리에 감시줄을 끼운 글에서 kill switch 목록 절이 앞 5,000토큰(어림) 안에서 시작한다.
+# 어림: frontmatter 를 빼고, ASCII 는 3자에 1토큰 · 그 밖의 글자는 1자에 1토큰으로 센다(많게 잡는 쪽).
 ks_lines="$(grep -n '^## kill switch$' "$S" | cut -d: -f1)"
 gate_line="$(grep -n '^## 진입 게이트' "$S" | head -1 | cut -d: -f1)"
 assert_eq "$(printf '%s\n' "$ks_lines" | grep -c .)" "1" "kill switch 목록 절은 하나다"
 loaded="$(PYTHONDONTWRITEBYTECODE=1 python3 -c '
 import io, sys
-sys.path.insert(0, "tools/plain-language")
-import token_boundary as tb
+LIMIT = 5000
+def toks(s):
+    a = sum(1 for c in s if ord(c) < 128)
+    return (len(s) - a) + a / 3.0
+def boundary(lines):
+    start = lines.index("---", 1) + 1 if lines and lines[0] == "---" else 0
+    cum = 0.0
+    for i in range(start, len(lines)):
+        cum += toks(lines[i] + "\n")
+        if cum > LIMIT:
+            return i
+    return None
 L = io.open(sys.argv[1], encoding="utf-8").read().split("\n")
 pre = [i for i, l in enumerate(L) if l.startswith("!") and "entry_preflight.py" in l]
 if len(pre) != 1:
     print("no"); sys.exit(0)
 M = L[:pre[0]] + ["[devbrew-entry] ok plugin=quality-gates skill=artifact-critique root=/r"] + L[pre[0] + 1:]
 ks = [i + 1 for i, l in enumerate(M) if l == "## kill switch"]
-b = tb.boundary(M, "cons", True)
+b = boundary(M)
 print((ks[0] if len(ks) == 1 else 0), len(M) + 1 if b is None else b + 1)
 ' "$S")"
 ks_loaded="${loaded%% *}"
