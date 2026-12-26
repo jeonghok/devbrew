@@ -869,7 +869,8 @@ def cmd_job_sync(a, W) -> int:
     new_lines, total = [], 0
     if a.ledger:
         total = workflow_superpowers.task_total(W.read(Path(a.plan_file)))
-        new_lines = workflow_superpowers.ledger_lines(W.read(Path(a.ledger)), total)
+        # 줄바꿈을 바꾸지 않고 읽는다 — 원장의 줄 안 `\r` 이 개행이 되면 판정이 거기서 잘린다
+        new_lines = workflow_superpowers.ledger_lines(W.read(Path(a.ledger), keep_newlines=True), total)
     done = []
     if path.exists():
         old = W.read(path, keep_newlines=True)

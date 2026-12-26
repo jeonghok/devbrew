@@ -600,7 +600,7 @@ start_bundle.py --roadmap <로드맵> --role leader
 쓸 것: <결과 파일 경로>
 맞추는 명령: python3 <roadmap_write.py 의 절대 경로> job sync --result <쓸 것> --role <역할> --bundle-at <기준 커밋> --job-at <과제 브랜치 커밋> [--rules-at <팀 규칙을 읽은 커밋>]
 쓸 때: 결과 파일의 글 줄은 기계 줄 머리로 시작하지 않는다(들여 쓴 목록의 수용 기준 줄도 기계 줄로 읽힌다) · 글은 「끝」 줄 앞에 쓴다 · `본 실패:` · `미리 받은 답:` 은 줄 맨 앞에서 시작하고, 없으면 쓰지 않는다   ← implement 만
-막히면: 막힘 파일 <결과 폴더>/BLOCKED.md 을 형식 정본의 꼴로 쓰고 과제 브랜치에 커밋 · push 한다   ← implement 만
+막히면: 막힘 파일 <결과 폴더>/BLOCKED.md 을 형식 정본(<team-files.md 의 절대 경로> 의 `## §5 결과 파일` 안 「막힘 파일」 문단)의 꼴로 쓰고 과제 브랜치에 커밋 · push 한다   ← implement 만
 쓸 자리: <설계 또는 계획 파일>   ← design · plan 만
 역할 문서 (<기준 커밋>):          ← review 에는 없다
 <그 역할 문서의 내용>

@@ -206,6 +206,13 @@ sys.exit(1 if changed else 0)
 PY
 }
 
+# 부팅이 실패한 뒤의 정리 — 정리까지 실패하면 그 출력(까닭)을 내고 같은 종료 코드로 끝낸다. 성공하면 아무것도 내지 않는다.
+stop_after_failed_boot() {
+  local out rc=0
+  out=$(cmd_stop --dir "$1" 2>&1) || rc=$?
+  if [ "$rc" -ne 0 ]; then printf '%s\n' "$out"; exit "$rc"; fi
+}
+
 cmd_boot() {
   local dir="" cmd="" port="" logre="" timeout="${DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT:-90}"
   local timeout_from="DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT"
@@ -243,7 +250,8 @@ cmd_boot() {
   # 새 세션(setsid)으로 띄워 그 프로세스 그룹 전체를 stop 이 한 번에 내린다. 표준 입출력을
   # 전부 떼어야 호출한 셸이 앱의 종료를 기다리지 않는다.
   : >"$log"
-  trap 'cmd_stop --dir "$dir" >/dev/null 2>&1; echo "boot-failed: interrupted"; exit 4' INT TERM HUP
+  # 신호를 먼저 무시한다 — 정리는 하위 셸에서 돌아, 그룹에 신호가 또 오면 그 셸이 죽고 앱이 남는다.
+  trap 'trap "" INT TERM HUP; stop_after_failed_boot "$dir"; echo "boot-failed: interrupted"; exit 4' INT TERM HUP
   python3 -I -X utf8 -c 'import os, sys
 os.setsid()
 fd = os.open(os.devnull, os.O_RDONLY)
@@ -270,7 +278,7 @@ os.execvp("bash", ["bash", "-c", sys.argv[1]])' "$cmd" >"$log" 2>&1 &
   trap - INT TERM HUP
   echo "--- 부팅 출력 끝부분 ($log)"
   tail -n 40 "$log" 2>/dev/null
-  cmd_stop --dir "$dir" >/dev/null 2>&1
+  stop_after_failed_boot "$dir"
   echo "boot-failed: $reason"
   exit 4
 }

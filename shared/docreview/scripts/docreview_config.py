@@ -84,7 +84,7 @@ _BREAKS = re.compile("[\\n\\r\\x0b\\x0c\\x1c\\x1d\\x1e\\x85\\u2028\\u2029]")
 def one_line_field(s) -> str:
     """엔진이 쓰는 줄의 한 칸 — 줄 구분자 · 제어 · 서식 문자를 공백으로, 공백 연속을 하나로, 앞뒤 공백을 걷는다.
     칸 값은 줄 머리에 올 수 없다(엔진이 늘 자기 머리로 줄을 연다) — 칸 안의 목록 · 제목 · 인용 표지는 그 줄 안의
-    글자일 뿐이다(AC15)."""
+    글자일 뿐이다."""
     t = _BREAKS.sub(" ", str(s if s is not None else ""))
     t = "".join(" " if unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") else ch for ch in t)
     return " ".join(t.split())

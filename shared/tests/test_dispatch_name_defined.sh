@@ -9,15 +9,7 @@
 # 결함이 check_*.py 가 아니라 그것을 부르는 러너의 print 루프에 있었던
 # 것과 같은 자리라, F6 이 check_names.py 만 덮고 이 러너를 무방비로 남겼다.
 #
-# `commands/*.md` — 단일 `*` 다(`**` 아님). 이 락이 실제로 읽는 명령 파일은
-# 전부 flat(`commands/<name>.md`) 인데, `# guards:` 를 소비하는 bash `case`
-# 패턴에서 `**` 는 인접한 리터럴 `/` 를 요구해 flat 경로를 구조적으로 못
-# 맞춘다 — `*` 는 이미 `/` 를 넘으므로(기존 test_skill_reference_pointers.sh
-# 관례) flat·중첩 양쪽을 다 잡는다. 파이썬 쪽 `check_names._REF_GLOBS` 는
-# `**` 그대로 둔다(pathlib 의 `**` 는 zero-or-more 라 flat 도 이미 맞는다) —
-# 어긋나는 쪽은 이 bash 선언뿐이었다.
-# `README.md` — `check_names.references()` 가 넷째 글롭으로 읽는다 — 기존
-# 선언에 빠져 있었다.
+# `README.md` 도 `check_names.references()` 가 읽는 코퍼스다.
 #
 # 백틱으로 불린 `<plugin>:<name>` 이 실재 정의를 갖는지 검사한다.
 #
@@ -59,7 +51,7 @@ assert_contains "$OUT" "fx_prose=0"  "산문 속 맨 단어와 백틱 없는 콜
 note "── 정의 집합"
 ndef="$(printf '%s\n' "$OUT" | sed -n 's/^defined=//p')"
 if [ "${ndef:-0}" -gt 0 ] 2>/dev/null; then
-  ok "정의 $ndef 개 (agent + skill + command)"
+  ok "정의 $ndef 개 (agent + skill)"
 else
   no "정의 도출이 0 이다 — 락이 vacuous 하다"
 fi
