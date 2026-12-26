@@ -430,7 +430,7 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 - Produces: `team_check.read_file(path: Path) -> tuple` — `(바이트 | None, 까닭 | None, 확인하지 못했나)`. 까닭은 「없다」 · 「가리키는 파일이 없는 링크」 · 「파일이 아니다」(셋째 값 거짓) · 「읽지 못했다 — <OSError 의 글>」(참). 참이면 `unknown` 에, 거짓이면 `errors` 에 `<경로>: <까닭>` 으로 싣는다. UTF-8 이 아닌 것은 `errors` 다.
 - `job_results.py check` 의 「검사 불가」 첫 줄은 늘 `결과 대조: 검사 불가 — <결과 파일 이름>` 이고, 까닭은 늘 그 아래 `검사 불가 사유: …` 줄이다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다** — `test_team_write.sh` 의 `t1` 에서. root 로 돌면 권한이 막지 않으므로 `[ "$(id -u)" != 0 ]` 일 때만 권한 사례를 돌리고 아니면 건너뛰었다고 알린다.
+- [x] **Step 1: 실패하는 테스트를 쓴다** — `test_team_write.sh` 의 `t1` 에서. root 로 돌면 권한이 막지 않으므로 `[ "$(id -u)" != 0 ]` 일 때만 권한 사례를 돌리고 아니면 건너뛰었다고 알린다.
 
 ```bash
 why() {  # why <기대 rc> <경로> <까닭의 앞> <라벨>
@@ -446,11 +446,11 @@ chmod 000 "$W/${RD}t1/jobs/E1"; assert_eq "$(check)" "3" "까닭: 과제 폴더�
 assert_not_contains "$(cat "$T/chk.txt")" "Traceback" "까닭: 과제 폴더를 읽지 못해도 죽지 않는다"; chmod 755 "$W/${RD}t1/jobs/E1"
 ```
 
-- [ ] **Step 2: 실패를 본다.** 지금은(사본에서 돌려 봤다) 끊어진 `RULES.md` 가 1 · 「없다」, 읽을 수 없는 `original.md` 가 1 · 「없다」, 읽을 수 없는 `RULES.md` 가 0 · 통과, 읽을 수 없는 과제 폴더가 1 · traceback 이다.
-- [ ] **Step 3: 구현한다.** `RULES.md` 와 공통 셋도 `is_file` 이 아니라 `read_file` 로 본다. 폴더 훑기(`os.listdir`)와 `is_dir` 의 권한 오류도 `unknown` 에 싣는다. `create` · `update` · `original` 은 `unknown` 이면 지금도 쓰지 않고 멈춘다.
-- [ ] **Step 4: 첫 줄을 한 꼴로.** `main` 의 `Unchecked` 와 내부 오류 갈래가 `a.result` 로 첫 줄을 내고 까닭을 다음 줄에 낸다.
-- [ ] **Step 5: 통과를 본다** — 두 파일 · `test_team_docs.py` · `test_user_words.py`(`check_tree` 를 부른다) · `test_human_gate_e2e.sh`.
-- [ ] **Step 6: 커밋** — `fix(spec-distill): 나무 검사가 끊어진 링크와 읽기 실패를 가른다`
+- [x] **Step 2: 실패를 본다.** 지금은(사본에서 돌려 봤다) 끊어진 `RULES.md` 가 1 · 「없다」, 읽을 수 없는 `original.md` 가 1 · 「없다」, 읽을 수 없는 `RULES.md` 가 0 · 통과, 읽을 수 없는 과제 폴더가 1 · traceback 이다.
+- [x] **Step 3: 구현한다.** `RULES.md` 와 공통 셋도 `is_file` 이 아니라 `read_file` 로 본다. 폴더 훑기(`os.listdir`)와 `is_dir` 의 권한 오류도 `unknown` 에 싣는다. `create` · `update` · `original` 은 `unknown` 이면 지금도 쓰지 않고 멈춘다.
+- [x] **Step 4: 첫 줄을 한 꼴로.** `main` 의 `Unchecked` 와 내부 오류 갈래가 `a.result` 로 첫 줄을 내고 까닭을 다음 줄에 낸다.
+- [x] **Step 5: 통과를 본다** — 두 파일 · `test_team_docs.py` · `test_user_words.py`(`check_tree` 를 부른다) · `test_human_gate_e2e.sh`.
+- [x] **Step 6: 커밋** — `fix(spec-distill): 나무 검사가 끊어진 링크와 읽기 실패를 가른다`
 
 뒤집힐 것
 
