@@ -17,7 +17,7 @@ set -u
 # 커버리지 대조 대상 아님"으로 분류해 선언(`# guards:`)이 검증되지 않은 채 남는다
 # 〔실측: 2026-08-17 리뷰 라운드 1 I1 — 그 결과 선언 보유 3파일이 전부 자기제외돼
 # bidirectional 락의 방향 A(:76-89)·방향 B(:91-102)가 산 대상 0개였다〕. 관례는
-# test_guards_coverage_bidirectional.sh:23 · test_guards_declaration_mapping.sh.
+# test_guards_coverage_bidirectional.sh:23.
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "shared/tests/assert.sh"
   exit 0
@@ -28,9 +28,8 @@ t_ok() { pass=$((pass+1)); echo "  ✓ $1"; }
 t_no() { fail=$((fail+1)); echo "  ✗ $1"; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/assert-behav.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
-# 파일 대상 헬퍼의 픽스처. `absent-file` 은 **만들지 않는다** — 부재 시 fail-closed 인지가
-# 아래 probe 목록의 마지막 항목이고, 그 이빨은 이관 전 test_adversarial_model_consistency.sh:39
-# 의 주석이 실측으로 기록한 것이다("없는 파일에 grep 하면 부재 검사가 vacuous 하게 통과한다").
+# 파일 대상 헬퍼의 픽스처. `absent-file` 은 **만들지 않는다** — 부재 시 fail-closed 인지를
+# 아래에서 잰다. 없는 파일에 grep 하면 부재 검사가 vacuous 하게 통과하기 때문이다.
 printf 'NEEDLE here\n' > "$TMP/present.txt"
 printf 'prefix -v suffix\n' > "$TMP/dashpattern.txt"
 
