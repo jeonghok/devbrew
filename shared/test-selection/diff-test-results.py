@@ -6,8 +6,8 @@
 
 읽는 것 (전부 run-test-selection.sh 가 쓴 파일이다):
     <배정 파일>                         기대 unit 의 유일한 출처(R8)
-    <메모>/baseline-<runner>.tsv        기준선 축 행 — 같은 실행의 iteration 사이에 재사용된다
-    <메모>/head-<runner>-i<N>.tsv       이번 iteration 의 HEAD 축 행
+    <메모>/baseline-<runner>.tsv        기준선 축 행 — 한 실행 안에서 이미 관측한 unit 은 다시 돌리지 않는다
+    <메모>/head-<runner>-i<N>.tsv       HEAD 축 행 — <N> 은 --iter 값이다
 
 출력은 verdict.py --differential 이 그대로 읽는다. 판정 펜스에는 verdict.py --emit-args 가
 이 출력에서 낸 차등 결과 줄(qg-verdict-args:)이 글자 그대로 간다(R24).

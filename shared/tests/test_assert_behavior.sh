@@ -17,7 +17,7 @@ set -u
 # 커버리지 대조 대상 아님"으로 분류해 선언(`# guards:`)이 검증되지 않은 채 남는다
 # 〔실측: 2026-08-17 리뷰 라운드 1 I1 — 그 결과 선언 보유 3파일이 전부 자기제외돼
 # bidirectional 락의 방향 A(:76-89)·방향 B(:91-102)가 산 대상 0개였다〕. 관례는
-# test_guards_coverage_bidirectional.sh:23 · test_guards_declaration_mapping.sh:13.
+# test_guards_coverage_bidirectional.sh:23 · test_guards_declaration_mapping.sh.
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "shared/tests/assert.sh"
   exit 0

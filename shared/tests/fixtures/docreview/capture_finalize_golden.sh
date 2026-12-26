@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # capture_finalize_golden.sh — `cmd_finalize` 의 실제 산출물(있는 그대로의 `fin.json` 과
-# 그 결과 `docreview-state.md`)을 대표 케이스 셋에서 그대로 뽑아 golden/ 에 고정한다.
+# 그 결과 `docreview-state.md`)과 `gate` 출력을 대표 케이스에서 그대로 뽑아 golden/ 에 고정한다.
 #
-# 왜 assert 통과/실패 줄이 아니라 이 둘인가 — `test_docreview_route.sh` 가 이미 이
-# 케이스 셋을 매번 돌리고 그 assert 줄을 이미 찍는다(assert.sh 의 ok() 는 성공 시
+# 왜 assert 통과/실패 줄이 아니라 산출물 자체인가 — `test_docreview_route.sh` 가 이미 이
+# 케이스들을 매번 돌리고 그 assert 줄을 이미 찍는다(assert.sh 의 ok() 는 성공 시
 # 고정 메시지만 찍는다). 통과/실패 줄만 고정한 골든은 그 출력의 부분집합이라 —
 # route.sh 가 잡는 회귀는 이 골든도 항상 잡고, route.sh 가 못 잡는 회귀는 이 골든도
 # 못 잡는다(리뷰 실측: `diff` 가 완전히 일치). AC26 이 필요한 것은 어떤 assert 도
