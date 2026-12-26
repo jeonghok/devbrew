@@ -2229,6 +2229,39 @@ class RemoveTests(SweepCase):
         self.assertIn("안쪽 워크트리 %s: " % copy, self.remove(other, ", abandon=True")[1][0])
 
 
+class IgnoredLinesTests(unittest.TestCase):
+    """`ignored_lines` — 지우기 전에 보일, git 이 무시하는 파일."""
+
+    def setUp(self):
+        self.rig = Rig(self, ignore="*.env\nnode_modules/\n")
+
+    def lines(self, name, path):
+        out, _took = self.rig.python("import json\nprint(json.dumps(reclaim.%s(reclaim.Path(%r))))" % (name, str(path)))
+        return json.loads(out[0])
+
+    def test_ignored_files_are_listed_by_folder(self):
+        w = self.rig.repo
+        (w / "node_modules").mkdir()
+        for name in (".env", "비밀 값.env", 'q"b\\s.env', "node_modules/a", "node_modules/b"):
+            (w / name).write_text("x", encoding="utf-8")
+        self.assertEqual(sorted(self.lines("ignored_lines", w)),
+                         sorted(["무시된 파일: .env", "무시된 파일: 비밀 값.env", '무시된 파일: q"b\\s.env',
+                                 "무시된 파일: node_modules/"]))
+        self.assertEqual(self.lines("dirty_lines", w), [])   # 섞으면 지우기가 막힌다
+
+    def test_a_name_with_control_characters_stays_on_one_line(self):
+        (self.rig.repo / "a\tb\n무시된 파일: c.env").write_text("x", encoding="utf-8")
+        self.assertEqual(self.lines("ignored_lines", self.rig.repo), ["무시된 파일: a\\tb\\n무시된 파일: c.env"])
+
+    def test_ignored_files_unread_is_said(self):
+        for path in (self.rig.t / "home", self.rig.t / "nothing"):   # git 레포가 아니다 · 폴더가 없다
+            with self.subTest(path):
+                out = self.lines("ignored_lines", path)
+                self.assertEqual(len(out), 1, out)
+                self.assertIn("확인하지 못했다", out[0])
+                self.assertIn(str(path), out[0])
+
+
 class NotTargetTests(SweepCase):
     def test_unrecorded_agents_are_grouped(self):
         paths = [self.rig.agent(num, purpose=None) for num in ("a1", "a2", "a3")]

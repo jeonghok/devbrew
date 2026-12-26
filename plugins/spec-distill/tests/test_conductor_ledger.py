@@ -1067,6 +1067,50 @@ class Resources(Repo):
         self.assertEqual(rc, 0, out)
         self.assertFalse(outer.exists())
 
+    def _ignore(self, *patterns):
+        exclude = self.w / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        exclude.write_text("".join(p + "\n" for p in patterns), encoding="utf-8")
+
+    def test_cleanup_check_shows_ignored_files_and_does_not_call_it_clean(self):
+        self._ignore("*.env")
+        p = self.add_wt("wt-ig1", "feature/ig1")
+        rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual((rc, "깨끗하다" in out), (0, True), out)
+        (p / ".env").write_text("x", encoding="utf-8")
+        self._lock(p, self._live_pid())
+        rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual((rc, ".env" in out, "깨끗하다" in out), (0, True, False), out)
+        self.assertIn("--unlock", out)   # 무시된 파일이 있어도 바깥 잠금은 알린다
+
+    def test_cleanup_shows_ignored_files_before_removing(self):
+        self._ignore("*.env")
+        p = self._owned_wt("wt-ig2", "feature/ig2")
+        (p / ".env").write_text("x", encoding="utf-8")
+        seen = []
+        real = L._remove_worktree
+
+        def removing(*args, **kw):
+            seen.append(sys.stdout.getvalue())
+            return real(*args, **kw)
+        with mock.patch.object(L, "_remove_worktree", removing):
+            rc, out = self._cleanup(p)
+        self.assertEqual((rc, p.exists()), (0, False), out)
+        self.assertEqual((len(seen), ".env" in seen[0]), (1, True), out)
+
+    def test_ignored_files_of_a_nested_worktree_name_that_worktree(self):
+        self._ignore("*.env")
+        outer = self._owned_wt("wt-ig3", "feature/ig3")
+        inner = self._nested(outer, "agent-ig3")
+        (inner / "비밀 값.env").write_text("x", encoding="utf-8")
+        (outer / "바깥.env").write_text("x", encoding="utf-8")
+        for call in (lambda: self.cli("cleanup-check", "--path", str(outer)), lambda: self._cleanup(outer)):
+            rc, out = call()
+            self.assertEqual(rc, 0, out)
+            self.assertEqual([str(inner.resolve()) in l for l in out.splitlines() if "비밀 값.env" in l], [True], out)
+            self.assertEqual([str(inner.resolve()) in l for l in out.splitlines() if "바깥.env" in l], [False], out)
+        self.assertFalse(outer.exists())
+
     def test_may_unlock_live_reason_hints_unlock_only_for_own_lock(self):
         reason = "claude agent agent-x (pid 4242 start Thu Dec  3 10:33:06 2026)"
         _ok, own = L.may_unlock(reason, lambda pid: True)

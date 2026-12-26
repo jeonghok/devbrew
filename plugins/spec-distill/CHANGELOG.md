@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **작업 폴더를 지우기 전에 git 이 무시하는 파일을 보인다** — `conductor_ledger.py cleanup-check --path` 와 `cleanup --path` 가 `.env` 처럼 git 이 무시하는 파일과 폴더의 이름을 보인다. 안쪽에 다른 작업 폴더가 있으면 어느 폴더의 것인지도 함께 보인다. 전에는 `cleanup-check` 가 이런 폴더를 「깨끗하다」 고 했다. 종료 코드와 지우는 조건은 그대로다 — 무시된 파일이 있어도 지우기를 막지 않는다.
+
 ## [13.28.1] — 2026-12-26
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.

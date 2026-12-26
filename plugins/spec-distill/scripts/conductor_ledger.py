@@ -77,9 +77,9 @@ import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
 import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
-from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
-                     is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
-                     uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
+from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, ignored_lines,  # noqa: E402
+                     is_gone, is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left,
+                     reported_reasons, uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
 import resume_notice  # noqa: E402
 import session_record  # noqa: E402
@@ -1254,6 +1254,16 @@ def _note_outer_live_lock(root, path: Path) -> None:
                 print("이 worktree 의 잠금 주인(pid %d)인 프로세스가 있다 — cleanup 은 --unlock 이 있어야 지운다" % pid)
 
 
+def _show_ignored(plan: list, outer: Path) -> bool:
+    """지울 worktree 마다 git 이 무시하는 파일을 보인다 — 지우면 함께 없어지지만 지우기를 막지는 않는다. 보인 줄이 있으면 True."""
+    shown = False
+    for w in plan:
+        for l in ignored_lines(Path(w["path"])):
+            print(l if w["path"] == str(outer.resolve()) else "%s: %s" % (w["path"], l))
+            shown = True
+    return shown
+
+
 def c_cleanup_check(root, a) -> int:
     path = Path(a.path)
     if not path.is_dir():
@@ -1267,11 +1277,12 @@ def c_cleanup_check(root, a) -> int:
     except Fail as exc:
         print(exc)
         return exc.rc
-    _plan, held = _plan_and_held(root, path, True)
+    plan, held = _plan_and_held(root, path, True)
     for l in held:
         print(l)
+    ignored = _show_ignored(plan, path)
     if not held:
-        print("깨끗하다 — 지워도 된다: %s" % path)
+        print(("바뀐 파일은 없다. 지우면 git 이 무시하는 파일도 함께 없어진다: %s" if ignored else "깨끗하다 — 지워도 된다: %s") % path)
         _note_outer_live_lock(root, path)
     return 1 if held else 0
 
@@ -1302,6 +1313,7 @@ def _remove_user_worktree(root, path: Path, unlock: bool, done: list) -> bool:
         raise Fail(2, "폴더가 없다: %s" % path)
     require_user_worktree(root, path)
     plan, held = _plan_and_held(root, path, unlock)
+    _show_ignored(plan, path)
     if held:
         for l in held:
             print(l)
