@@ -173,7 +173,7 @@ State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조
 다른 형태로 치환하면 정당한 치환이 red로 잡혀 사용자가 Step B에서 판정해야 합니다(fail-closed 방향).
 
 **경로 적기**: 상태 파일과 audit 은 커밋된다. 파일 경로는 지금 작업 트리 안이면 레포 루트 기준 상대경로로, 그 밖의 홈 폴더 아래면 `~/` 로 시작하게 적는다. 조사 agent 가 돌려준 글도 경로만 이렇게 바꾸고 나머지는 글자 그대로 옮긴다.
-사용자의 말(`user_statements` · `## 풀린 입력`)은 바꾸지 않는다.
+사용자의 말(`user_statements` · `## 풀린 입력`)도 전체 경로만 이렇게 바꾸고, 나머지 글자는 바꾸지 않는다.
 
 ## 라운드 규약 — 지금 이해 · 다음 결정 · 질문
 
@@ -412,7 +412,7 @@ dispatch 하지 않고 본체가 직접 조사한다 — 공시는 loud advisory
 - id: S<N>                 # N = user_statements.length + 1 + (최초 요청 원문 있으면 1, 없으면 0 — finishing.md S1 예약과 합의)
   source: verbatim         # verbatim(발화 그대로) | chosen(고른 선택지 라벨 + 요지)
   round: <int>
-  text: "<사용자가 실제로 한 말>"    # P21 secret placeholder 치환 적용
+  text: "<사용자가 실제로 한 말>"    # P21 secret placeholder 치환 · 「경로 적기」 적용
 ```
 
 `status` 필드는 없습니다. `section:` 해답공간 앵커도 없습니다 — 문제공간의 답변을 답이

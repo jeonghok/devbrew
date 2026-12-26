@@ -34,9 +34,9 @@ paths="$(awk '/^\*\*경로 적기\*\*/{f=1} f&&/^$/{exit} f' "$SK")"
 for w in '상대경로' '`~/' '조사 agent 가 돌려준 글도 경로만'; do
   case "$paths" in *"$w"*) ok "경로 적기: 「${w}」 가 있다" ;; *) no "경로 적기: 「${w}」 가 없다" ;; esac
 done
-# 깨지면: 사용자의 말까지 고쳐, 끝맺음의 원문 대조가 어긋난다
+# 깨지면: 사용자의 말에 든 홈 폴더 경로가 커밋되거나, 경로 말고 다른 글자까지 고친다
 for w in 'user_statements' '풀린 입력'; do
-  case "$(grep -F '바꾸지 않는다' <<<"$paths")" in *"$w"*) ok "경로 적기: ${w} 는 바꾸지 않는다" ;; *) no "경로 적기: ${w} 를 바꾸지 않는다는 말이 없다" ;; esac
+  case "$(grep -F '전체 경로만' <<<"$paths" | grep -F '바꾸지 않는다')" in *"$w"*) ok "경로 적기: ${w} 는 전체 경로만 바꾼다" ;; *) no "경로 적기: ${w} 는 전체 경로만 바꾼다는 말이 없다" ;; esac
 done
 # 깨지면: 조사 원문을 옮기는 걸음이 경로까지 글자 그대로 옮기라고 해, 위 규칙과 부딪친다
 copies="$(grep -E 'verbatim 으로 남기|아래 verbatim' "$SK")"; n="$(grep -c . <<<"$copies")"; m="$(grep -c '경로 적기' <<<"$copies")"
