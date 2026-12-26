@@ -31,13 +31,12 @@ def w(rel, text):
 def head(plugin, skill):
     return subprocess.run([sys.executable, lock, "--print-head", plugin, skill],
                           capture_output=True, text=True, check=True).stdout
-ENTRY = [("spec-distill", "intent-sync", False), ("spec-distill", "context-build", False), ("spec-distill", "roadmap-draft", False),
-         ("spec-distill", "spec-review", False), ("spec-distill", "roadmap-status", False), ("spec-distill", "epic-conductor", False),
-         ("spec-distill", "lookout-open", False),
-         ("project-init", "project-init", True),
-         ("quality-gates", "quality-pipeline", False), ("quality-gates", "artifact-critique", False)]
-for p, s, user_only in ENTRY:
-    fm = "---\nname: %s\ndescription: x\nmetadata:\n  cost_class: low\n%s" % (s, "disable-model-invocation: true\n" if user_only else "")
+ENTRY = [("spec-distill", "intent-sync"), ("spec-distill", "context-build"), ("spec-distill", "roadmap-draft"),
+         ("spec-distill", "spec-review"), ("spec-distill", "roadmap-status"), ("spec-distill", "epic-conductor"),
+         ("spec-distill", "lookout-open"),
+         ("quality-gates", "quality-pipeline"), ("quality-gates", "artifact-critique")]
+for p, s in ENTRY:
+    fm = "---\nname: %s\ndescription: x\nmetadata:\n  cost_class: low\n" % s
     rows = ("\n| `[devbrew-entry] ok …` | 간다 |\n"
             "| `[devbrew-entry] error …` | 멈춘다 |\n| `[shell command execution disabled by policy]` | 멈춘다 |\n"
             "| 감시줄 없음 · 그 밖 | 멈춘다 |\n")
@@ -81,7 +80,6 @@ put() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" >> "$1"; }
 # ── 1부: 합성 리포 ──────────────────────────────────────────────
 mk_repo "$TMP/good"
 SR="plugins/spec-distill/skills/spec-review/SKILL.md"
-PI="plugins/project-init/skills/project-init/SKILL.md"
 out="$(run_lock "$TMP/good")"; rc=$?
 if [ "$rc" != "0" ]; then
   no "양성 대조: 좋은 리포가 GREEN 이 아니다 (rc=$rc) — 아래 변이 RED 는 증거가 아니다"
@@ -125,12 +123,10 @@ expect_red "$TMP/v-d3" D "D 표기: 공백 뒤 사전 검사 줄의 \$1" "사용
 variant e1; edit "$TMP/v-e1/$SR" "cost_class: low" "cost_class: low
 bogus_key: 1"; expect_red "$TMP/v-e1" E "E 추가: 미지 키" "공식 키"
 variant f1; edit "$TMP/v-f1/$SR" "cost_class: low" "cost_class: low
-disable-model-invocation: true"; expect_red "$TMP/v-f1" F "F 추가: spec-review 를 사용자 전용으로" "project-init 에만 둔다"
-variant f2; edit "$TMP/v-f2/$PI" "disable-model-invocation: true
-" ""; expect_red "$TMP/v-f2" F "F 반전: project-init 에서 제거" "disable-model-invocation: true 가 없다"
+disable-model-invocation: true"; expect_red "$TMP/v-f1" F "F 추가: spec-review 를 사용자 전용으로" "disable-model-invocation: true 를 두지 않는다"
 variant g1; put "$TMP/v-g1/plugins/spec-distill/scripts/hint.py" "print('run /spec-review now')"; expect_red "$TMP/v-g1" G "G 추가: bare 진입 이름" "bare /"
 variant g2; put "$TMP/v-g2/plugins/spec-distill/skills/spec-review/references/h.md" '`/spec-distill:nonexistent` 로'; expect_red "$TMP/v-g2" G "G 표기: 풀리지 않는 완전명" "풀리지 않는다"
-variant g3; put "$TMP/v-g3/plugins/project-init/templates/t.md" '`/project-init` step'; expect_red "$TMP/v-g3" G "G 추가: 템플릿의 bare 이름" "bare /"
+variant g3; put "$TMP/v-g3/plugins/spec-distill/templates/t.md" '`/spec-review` step'; expect_red "$TMP/v-g3" G "G 추가: 템플릿의 bare 이름" "bare /"
 variant h1; put "$TMP/v-h1/plugins/spec-distill/commands/x.md" "---"; expect_red "$TMP/v-h1" H "H 추가: qg 밖 commands/" "commands/ 층"
 variant i1; put "$TMP/v-i1/plugins/spec-distill/README.md" "conducting-interview 를 부른다"; expect_red "$TMP/v-i1" I "I 추가: 옛 skill 이름" "옛 이름"
 variant i2; put "$TMP/v-i2/plugins/spec-distill/README.md" '`/interview@x`'; expect_red "$TMP/v-i2" I "I 표기: 옛 호출 토큰" "옛 호출 토큰"
@@ -168,8 +164,6 @@ variant i_pl2; put "$TMP/v-i_pl2/plugins/spec-distill/templates/x.md" "/spec-dis
 expect_red "$TMP/v-i_pl2" I "축 I 자리: templates 의 옛 완전명" "옛 이름 'pm-interview'"
 variant i_pl3; put "$TMP/v-i_pl3/plugins/spec-distill/README.md" '`pm-interview`'
 expect_red "$TMP/v-i_pl3" I "축 I 자리: README 의 옛 이름" "옛 이름 'pm-interview'"
-variant i_pl4; put "$TMP/v-i_pl4/docs/philosophy/x.md" "request-framing"
-expect_red "$TMP/v-i_pl4" I "축 I 자리: docs/philosophy 의 옛 이름" "옛 이름 'request-framing'"
 # 제외 자리
 variant i_ex1; put "$TMP/v-i_ex1/plugins/spec-distill/CHANGELOG.md" "pm-interview"
 expect_green "$TMP/v-i_ex1" "축 I 제외 대조: CHANGELOG 의 옛 이름"
@@ -221,7 +215,7 @@ edit "$TMP/v-c8/$SR" "## 진입 단계" "## 진입 단계
 
 $BANG_SR"
 expect_red "$TMP/v-c8" C "C 순서: 사전 검사 줄이 진입 단계 아래" "위에 있지 않다"
-variant c9; rm -f "$TMP/v-c9/plugins/project-init/scripts/entry_preflight.py"; expect_red "$TMP/v-c9" C "C 삭제: 사전 검사 스크립트" "스크립트"
+variant c9; rm -f "$TMP/v-c9/plugins/quality-gates/scripts/entry_preflight.py"; expect_red "$TMP/v-c9" C "C 삭제: 사전 검사 스크립트" "스크립트"
 variant c10; edit "$TMP/v-c10/$SR" "$BANG_SR" "foo $BANG_SR"; expect_red "$TMP/v-c10" C "C 표기: 사전 검사 줄 앞 접두" "기대 모양"
 variant c11; edit "$TMP/v-c11/$SR" "## 진입 단계" "산문 한 줄
 
@@ -293,10 +287,8 @@ RBANG="$(python3 "$LOCK" --print-head spec-distill spec-review | sed -n '5p')"
 part3_mutations() {   # 변이 → 판정 → 되돌리기를 차례로. 되돌리기가 실패하면 그 자리에서 멈춘다
 edit "$CL/$RSR" "$RBANG" "";                                    expect_red "$CL" C "실제 C 삭제: spec-review 사전 검사 줄" "정확히 하나"; reset_cl || return 1
 edit "$CL/$RSR" "spec-distill spec-review\`" "spec-distill spec-review \$ARGUMENTS\`"; expect_red "$CL" D "실제 D 추가: 사전 검사 줄에 \$ARGUMENTS" "사용자 인자"; reset_cl || return 1
-edit "$CL/plugins/project-init/skills/project-init/SKILL.md" "disable-model-invocation: true
-" "";                                                            expect_red "$CL" F "실제 F 반전: project-init 사용자 전용 해제" "disable-model-invocation: true 가 없다"; reset_cl || return 1
 put "$CL/plugins/spec-distill/skills/intent-sync/SKILL.md" "다음은 /context-build 다"; expect_red "$CL" G "실제 G 추가: bare 진입 이름" "bare /context-build"; reset_cl || return 1
-put "$CL/plugins/project-init/commands/project-init.md" "---";  expect_red "$CL" H "실제 H 추가: 명령 층 부활" "commands/ 층"; reset_cl || return 1
+put "$CL/plugins/spec-distill/commands/x.md" "---";             expect_red "$CL" H "실제 H 추가: 명령 층 부활" "commands/ 층"; reset_cl || return 1
 put "$CL/CLAUDE.md" "reviewing-spec";                           expect_red "$CL" I "실제 I 추가: 옛 이름 재삽입" "옛 이름 'reviewing-spec'"; reset_cl || return 1
 put "$CL/plugins/spec-distill/README.md" "/spec-distill:spec-interview"; expect_red "$CL" I "실제 I 추가: 옛 진입 이름 재삽입" "옛 이름 'spec-interview'"; reset_cl || return 1
 rm -rf "$CL/plugins/spec-distill/skills/context-build"; expect_red "$CL" I "실제 I 삭제: 새 이름 skill 디렉토리(양성 짝)" "'context-build'"; reset_cl || return 1
@@ -310,8 +302,6 @@ assert_eq "$(git -C "$CL" status --porcelain 2>&1 || echo 'git status 실패')" 
 fi
 
 # ── 4부: manifest — claude plugin validate --strict ─────────────
-# 면제는 하나다: hooks 명령의 따옴표 없는 ${CLAUDE_PLUGIN_ROOT} 경고(선재).
-# 그 면제는 qg 핸드오프 보고서 3부의 행이다.
 # manifest_bad [stderr-file] — stdin 의 validate JSON 을 판정한다. 출력 없음 = 통과, 한 줄이라도 있으면 RED 사유.
 # 실측 모양(CLI 2.1.294): 최상위 키는 {success, strict, target, manifest, contents} 정확히 다섯(뒤에 advice · directory 가 더해졌다),
 # success 는 errors · warnings 가 모두 없을 때만 true.
@@ -396,8 +386,6 @@ if not isinstance(d.get("success"), bool):
 if d.get("strict") is not True:
     out.append("shape: strict 가 true 가 아니다")
 items = ([m] if isinstance(m, dict) else []) + (list(c) if isinstance(c, list) else [])
-EXEMPT = "Shell command uses ${CLAUDE_PLUGIN_ROOT} without quotes"
-exempt = 0
 for i, it in enumerate(items):
     if not isinstance(it, dict):
         out.append("shape: 항목 %d 가 객체가 아니다" % i)
@@ -411,12 +399,9 @@ for i, it in enumerate(items):
         out.append("error %s %s %s" % (it.get("file", "?"), e.get("path"), e.get("message")))
     for w in ws:
         w = w if isinstance(w, dict) else {"message": repr(w)}
-        if str(w.get("path", "")).startswith("hooks.") and str(w.get("message", "")).startswith(EXEMPT):
-            exempt += 1
-            continue
         out.append("warning %s %s %s" % (it.get("file", "?"), w.get("path"), w.get("message")))
-if d.get("success") is False and exempt == 0:
-    out.append("success: false 인데 그것을 설명하는 면제 경고가 없다")
+if d.get("success") is False and not out:
+    out.append("success: false 인데 그것을 설명하는 error · warning 이 없다")
 if out and any(o.startswith("shape:") for o in out):
     out[0] += stderr_tail()
 print("\n".join(out))
@@ -433,18 +418,15 @@ assert_contains "$o_sf" "shape: contents 가 배열이 아니다" "manifest_bad:
 assert_contains "$o_sf" "shape: strict 가 true 가 아니다" "manifest_bad: {success:false} 만 — strict 사유"
 assert_not_contains "$o_sf" "Traceback" "manifest_bad: {success:false} 만 — 판정기가 죽지 않는다"
 o_f="$(mb '{"success":false,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[{"file":"h/hooks.json","type":"hooks","errors":[],"warnings":[],"notes":[]}]}')"
-assert_eq "$o_f" "success: false 인데 그것을 설명하는 면제 경고가 없다" "manifest_bad: 모양은 온전하고 목록이 빈 success:false 는 미설명 실패로 RED"
+assert_eq "$o_f" "success: false 인데 그것을 설명하는 error · warning 이 없다" "manifest_bad: 모양은 온전하고 목록이 빈 success:false 는 미설명 실패로 RED"
 assert_not_contains "$o_f" "Traceback" "manifest_bad: 미설명 실패 사례 — 판정기가 죽지 않는다"
 assert_eq "$(mb '{"success":true,"strict":false,"target":"t","manifest":'"$MOK"',"contents":[]}')" "shape: strict 가 true 가 아니다" "manifest_bad: strict:false 는 RED"
 assert_grep "$(mb '{"success":true,"strict":true,"target":"t","manifest":'"$MOK"',"contents":["x"]}')" '^shape: 항목 1 가 객체가 아니다$' "manifest_bad: 객체가 아닌 contents 항목은 RED"
 assert_grep "$(mb '{"success":false,"strict":true,"target":"t","manifest":{"file":"m","type":"plugin","errors":[{"path":"version","message":"bad"}],"warnings":[],"notes":[],"gatingHooks":[]},"contents":[]}')" '^error ' "manifest_bad: error 항목은 RED"
-assert_grep "$(mb '{"success":false,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[{"file":"h/hooks.json","type":"hooks","errors":[],"warnings":[{"path":"hooks","message":"hooks.PostToolUse.0.hooks.0: Invalid command hook"}]}]}')" '^warning ' "manifest_bad: 면제 밖 hooks 경고는 RED"
-# 면제는 두 조건의 «둘 다» 다 — 경로 조건만 · 메시지 조건만 맞는 경고는 각각 RED 여야 한다.
-assert_grep "$(mb '{"success":false,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[{"file":"h/hooks.json","type":"hooks","errors":[],"warnings":[{"path":"hooks.SessionEnd","message":"Hook timeout is not a number"}]}]}')" '^warning h/hooks.json hooks.SessionEnd ' "manifest_bad: hooks. 경로라도 면제 문구가 아닌 경고는 RED"
-assert_grep "$(mb '{"success":false,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[{"file":"s/SKILL.md","type":"skill","errors":[],"warnings":[{"path":"skills.x","message":"Shell command uses ${CLAUDE_PLUGIN_ROOT} without quotes: /bin/sh x"}]}]}')" '^warning s/SKILL.md skills.x ' "manifest_bad: 면제 문구라도 hooks. 밖 경로의 경고는 RED"
+assert_grep "$(mb '{"success":false,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[{"file":"h/hooks.json","type":"hooks","errors":[],"warnings":[{"path":"hooks","message":"hooks.PostToolUse.0.hooks.0: Invalid command hook"}]}]}')" '^warning ' "manifest_bad: hooks 경고는 RED"
 assert_grep "$(printf '' | manifest_bad)" '^unusable:' "manifest_bad: 빈 출력은 RED"
 assert_grep "$(mb '{"success":true,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[],"extra":1}')" '모르는 최상위 키' "manifest_bad: 모르는 최상위 키는 RED"
-assert_eq "$(mb '{"success":false,"strict":true,"target":"t","manifest":'"$MOK"',"contents":['"$MHK_EX"']}')" "" "manifest_bad: 면제 경고만 있는 success:false 는 통과"
+assert_grep "$(mb '{"success":false,"strict":true,"target":"t","manifest":'"$MOK"',"contents":['"$MHK_EX"']}')" '^warning h/hooks.json hooks.SessionEnd ' "manifest_bad: 따옴표 없는 훅 경로 경고는 RED"
 assert_eq "$(mb '{"success":true,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[]}')" "" "manifest_bad: 깨끗한 success:true 는 통과"
 assert_eq "$(mb '{"success":true,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[],"advice":[{"file":"x","message":"m","installLine":"/plugin install p"}]}')" "" "manifest_bad: advice 배열은 비게이팅 — 통과"
 assert_grep "$(mb '{"success":true,"strict":true,"target":"t","manifest":'"$MOK"',"contents":[],"advice":"oops"}')" '^shape: advice 가 배열이 아니다$' "manifest_bad: advice 가 배열이 아니면 모양 사유로 RED"
@@ -499,10 +481,10 @@ elif [ "$CLONE_OK" != "1" ]; then
   MANIFEST_SKIP="⚠ SKIPPED manifest 실측 — 커밋 상태의 사본이 없다(clone 실패)."
 fi
 if [ -z "$MANIFEST_SKIP" ]; then
-  for p in spec-distill project-init; do
+  for p in spec-distill quality-gates; do
     v="$(claude plugin validate --strict --json "$CL/plugins/$p" 2>"$TMP/validate-$p.err")"
     bad="$(printf '%s' "$v" | manifest_bad "$TMP/validate-$p.err")"
-    assert_eq "$bad" "" "manifest: $p (커밋 상태) 가 validate --strict 를 통과한다(hooks 따옴표 경고 면제)"
+    assert_eq "$bad" "" "manifest: $p (커밋 상태) 가 validate --strict 를 통과한다"
   done
 else
   note "  ${MANIFEST_SKIP}"
