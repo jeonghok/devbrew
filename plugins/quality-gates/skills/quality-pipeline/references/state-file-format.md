@@ -4,7 +4,8 @@
 코멘트에 실리지 않는 것 — 지적 전부(SUGGESTION 포함) · 고칠 목록 · 차등 요약 — 이 여기 남는다.
 
 `<session-id>` 는 `$CLAUDE_CODE_SESSION_ID` 이고 `[A-Za-z0-9_-]{8,}` 를 통과해야 한다. 형제 폴더는
-다른 세션의 것이다 — 건드리지 않는다.
+다른 세션의 것이다 — 건드리지 않는다. 같은 세션에서 qg 를 다시 부르면 앞 실행이 끝났을 때(`result.md` 에
+`## 판정` 이 있을 때)만 이 폴더를 새로 만든다 — 아래 `## 생명주기`.
 
 qg 밖에서 이 폴더의 파일을 이름으로 읽는 쪽이 있다 — spec-distill 리더의 머지 앞 리뷰가 `result.md` 의
 `## 판정` · `## 범위` · `## 고칠 목록`(`### 막는 지적` · `### 차등 회귀`) 와
@@ -62,10 +63,10 @@ started_at: "<ISO-8601 UTC>"
 
 <`differential.yaml` 의 attribution_status · degrade_causes · resolution_disclosure · per_adapter 원문과
  `differential-not-counted.md`(커버리지로 세지 않은 테스트), 없으면 (이번 실행에 차등 출력 없음).
- 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면(`suite-overlap.txt` 를 읽을 수 있고 비어 있지 않으면) 차등 출력 뒤 · 세지 않은 테스트 앞에 겹침 줄 하나 —
+ 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면(`suite-overlap.txt` 첫 줄의 첫 칸이 busy 나 unusable 이면) 차등 출력 뒤 · 세지 않은 테스트 앞에 겹침 줄 하나 —
  `- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다(잠금 주인: <이름> · <잡은 시각>)`,
  잠금을 쓸 수 없었으면 괄호 안이 `잠금을 쓸 수 없었다`.
- `suite-overlap.txt` 가 있는데(링크 포함) 읽을 수 없거나 비었으면 같은 자리의 줄은
+ `suite-overlap.txt` 가 있는데(링크 포함) 읽을 수 없거나, 비었거나, 첫 칸이 그 둘이 아니면 같은 자리의 줄은
  `- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았는지 확인하지 못했다(<까닭>)` 이고, 까닭은 `겹침 기록이 비어 있다` 나 `겹침 기록을 읽지 못했다` 다>
 
 ## e2e
@@ -78,7 +79,7 @@ started_at: "<ISO-8601 UTC>"
 
 ## 게시
 
-<게시 펜스가 낸 줄 하나 — `posted: <url>` · `skipped: <사유>` · `게시 안 함 — …` ·
+<게시 펜스가 낸 줄 하나 — `posted: <url>` · `skipped: <사유>` · `failed: <사유>` · `게시 안 함 — …` ·
  `게시 결과 불명 — sink 출력 계약 위반(rc N)`. `게시 안 함 — …` 에는
  `게시 안 함 — 커밋 안 된 변경이 있다(판정이 PR 의 커밋과 다르다 — 커밋·푸시 뒤 다시 /quality-gates:quality-pipeline)` 와
  범위 모드의 `게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)` 가 든다>
@@ -86,14 +87,14 @@ started_at: "<ISO-8601 UTC>"
 
 ## 생명주기
 
-1. **만든다** — `scripts/setup-qg.sh` 가 매 실행 세션 폴더를 새로 만들고 frontmatter 와 `# qg result`
-   제목만 쓴다.
+1. **만든다** — qg 를 시작할 때 `result.md` 가 없거나 앞 실행이 끝났으면(`## 판정` 이 있으면) `scripts/setup-qg.sh` 가 세션 폴더를 새로 만들고
+   frontmatter 와 `# qg result` 제목만 쓴다. 앞 실행이 끝나지 않았으면 폴더와 `result.md` 를 그대로 두고, Preflight P2 가 지우기 목록에 든 앞 실행의 파일과, 닫지 못한 codex 창이 없으면 `codex/` 폴더를 지운다.
 2. **덧붙인다** — 파이프라인이 Final verdict 에서 위 순서로 절을 `>>` 로 덧붙인다. frontmatter 는
    고치지 않는다. `## 범위` 는 세션 폴더에 `range-scope.txt` 가 있을 때(범위 모드)만 쓴다. `## 문서 경로` 는 `review-i1.doc-paths` 가 비어 있지 않을 때만 쓴다(trivia 로 Step 1c 전에 끝난 실행 · 기준선을 풀지 못한 실행에는 없다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다(같은 두 실행에는 없다) — `gen_files.py section` 이 실패하면 수 여섯 줄만 옮긴다. `## 낮춘 지적` 은 마지막 합성 출력에 「낮춘 지적」 표가 있을 때만 쓴다. `## codex` 는 이 실행이 codex 를 불렀을 때(`codex/prompt.md` 가 있을 때)만 쓴다. `## e2e` · `## 뒤집기` 는 `## e2e` 절이 세션 폴더의 `e2e-record.md` · `e2e-flip.md` 에
    쌓아 둔 것을 옮기고, 비었으면 절을 쓰지 않는다. 그 뒤 `## Publish` 의 게시 펜스가 끝에 `## 게시` 를 덧붙인다. `## 게시` 는 하나뿐이다 — 다시 돌리면 펜스가 그 절을 그 실행의 결과로 바꿔 쓴다.
    바꿔 쓸 자리는 처음 덧붙일 때 `publish-at.txt` 에 적은 자리이고(결과 파일 안의 `## 게시` 글자로 찾지 않는다), 그 자리가 결과 파일과 맞지 않으면 덧붙이지도 바꿔 쓰지도 않고 알림 한 줄을 낸다.
    「이미 게시함」 은 GitHub 에서 정한다 — 게시 sink 가 이 PR 에 지금 gh 계정이 단 같은 본문의 댓글을 찾으면 `skipped: already-posted` 다. 결과 파일의 `## 게시` 절은 사람이 읽게 남기는 것이고 게시 여부를 정하지 않는다.
-3. **지운다** — 세션 폴더는 같은 세션의 다음 qg 시작에 지워진다(`scripts/setup-qg.sh`). 그 세션이 qg 를 다시 부르지 않으면, 폴더가 정리 기한(기본 24시간)보다 오래된 뒤 어느 세션이든 qg 를 시작할 때 지워진다(`scripts/qg-gc.py`). `result.md` 가 세션 폴더의 표지다.
+3. **지운다** — 같은 세션의 다음 qg 시작은 앞 실행이 끝났으면 세션 폴더를 지우고 새로 만들고(`scripts/setup-qg.sh`), 끝나지 않았으면 폴더를 두고 지우기 목록에 든 파일과, 닫지 못한 codex 창이 없으면 `codex/` 폴더를 지운다(Preflight P2). 그 세션이 qg 를 다시 부르지 않으면, 폴더가 정리 기한(기본 24시간)보다 오래된 뒤 어느 세션이든 qg 가 세션 폴더를 새로 만들 때 지워진다(`scripts/qg-gc.py`). `result.md` 가 세션 폴더의 표지다.
 
 같은 폴더의 다른 파일 — `intent.md`(의도 출처 본문) ·
 `differential.yaml`(차등 출력 사본) · `differential-not-counted.md`(커버리지로 세지 않은 테스트) ·
@@ -122,4 +123,4 @@ started_at: "<ISO-8601 UTC>"
 
 `review-i1-slot-<리뷰어>-b<B>-t<T>-<칸>.txt`(Review Step 3 · 3.5 가 리뷰어에게 경로로 넘기는 칸 사본 — 원본 끝에 `qg-slot-end: <값>` 줄을 붙였다. 리뷰어는 `security` · `ext-<짧은 이름>` · `recritic`, 칸은 `intent` · `diff` · `findings` · `scope`)도 같은 생명주기를 따른다 — Preflight P2 의 `review-i*` 지우기가 지운다. 리뷰어 응답 사본은 세션 폴더가 아니라 실행 임시 폴더 `RV` 에 있다.
 
-`artifact-critique/`(문서 비평 `/quality-gates:artifact-critique` 의 몫 폴더 — 대상 `T` · 라운드 `R` 마다 비평자 `i` 의 지적 `critic-<i>-t<T>-r<R>.yaml`, 병합된 지적 원본 `merged-t<T>-r<R>.yaml`, 반박자에게 경로로 넘기는 끝 값 사본 `merged-t<T>-r<R>-slot.txt`, 반박자 응답 전체 `adversarial-t<T>-r<R>.txt`, 그 안의 판정 `verdicts-t<T>-r<R>.yaml`)는 문서 비평이 `setup-qg.sh --ensure` 로 얻은 세션 폴더 아래에 산다 — 세션 마커 `result.md` 가 선 폴더라 정리(`qg-gc.py`) · 같은 세션의 다음 qg 시작이 폴더째 지운다. Preflight P2 의 지우기 목록에는 들지 않는다. 문서 비평이 codex 에게 준 첫 글 `codex/prompt-t<T>-r<R>.md` 와 옮긴 지적 목록 `codex/findings-t<T>-r<R>.yaml` 은 codex 리뷰와 같은 `codex/` 에 있다.
+`artifact-critique/`(문서 비평 `/quality-gates:artifact-critique` 의 몫 폴더 — 대상 `T` · 라운드 `R` 마다 비평자 `i` 의 지적 `critic-<i>-t<T>-r<R>.yaml`, 병합된 지적 원본 `merged-t<T>-r<R>.yaml`, 반박자에게 경로로 넘기는 끝 값 사본 `merged-t<T>-r<R>-slot.txt`, 반박자 응답 전체 `adversarial-t<T>-r<R>.txt`, 그 안의 판정 `verdicts-t<T>-r<R>.yaml`)는 문서 비평이 `setup-qg.sh --ensure` 로 얻은 세션 폴더 아래에 산다 — 세션 마커 `result.md` 가 선 폴더라 정리(`qg-gc.py`)가 폴더째 지우고, 같은 세션의 다음 qg 시작은 그 `result.md` 에 `## 판정` 이 있을 때만 폴더째 지운다. Preflight P2 의 지우기 목록에는 들지 않는다. 문서 비평이 codex 에게 준 첫 글 `codex/prompt-t<T>-r<R>.md` 와 옮긴 지적 목록 `codex/findings-t<T>-r<R>.yaml` 은 codex 리뷰와 같은 `codex/` 에 있다.

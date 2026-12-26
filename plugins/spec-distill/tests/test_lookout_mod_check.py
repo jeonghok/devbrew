@@ -41,19 +41,26 @@ SEED 의 선택 칸 `pick`(주소)은 main.js 가 첫 길의 `pick` 으로 쓴�
 
 `check(..., stub_views=True)` 는 사본의 화면 파일(`view_*.js`)을 빈 화면으로 바꾼다 — 틀(frame.js)의 시험이 고른 화면이
 같은 값을 먼저 그리다 터지는 것과 섞이지 않게 한다.
+점검이 `interrupted` 로 끊기면 두 번까지 다시 한다(`ask_herdr`, 시험은 `Retry`). 다시 해서 답을 받으면 끊긴 수를 stderr 에 한 줄 적고,
+세 번 모두 끊기면 던진다 — 그래서 `check` 가 돌려준 실패는 끊긴 것이 아니다.
 
 Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_lookout_mod_check.py
 """
 from __future__ import annotations
 
+import contextlib
 import copy as _copy
+import io
 import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 MOD = "plugins/spec-distill/herdr/lookout"
@@ -186,6 +193,24 @@ def agent_of(seed: dict, address: str) -> dict:
     return next(a for a in seed["raw"]["agents"] if a["address"] == address)
 
 
+TRIES = 3
+
+
+def ask_herdr(copy: Path, home: Path):
+    """사본을 점검한 (종료 코드, stdout + stderr). herdr 는 한 번 그리는 데 50ms 가 넘으면 `interrupted` 로 끊는다. 점검은 낮은
+    우선순위로 돌아 바쁜 기기에서는 코드와 상관없이 끊기므로, 끊겼을 때만 다시 한다 — 모두 TRIES 번까지. 다른 실패는 다시 하지 않는다.
+    모두 끊기면 던진다 — 답을 받지 못한 것을 실패한 점검으로 돌려주면 「터져야 통과」 인 시험이 통과한다."""
+    env = dict(os.environ, HERDR_APP_HOME=str(home))
+    for cut in range(TRIES):
+        done = subprocess.run(["herdr-app", "check", str(copy)], env=env, capture_output=True, text=True, timeout=120)
+        out = done.stdout + done.stderr
+        if done.returncode == 0 or not re.search(r"^interrupted$", out, re.M):
+            if cut:
+                print("점검이 interrupted 로 %d번 끊겨 다시 했다" % cut, file=sys.stderr)
+            return done.returncode, out
+    raise AssertionError("점검이 %d번 모두 interrupted 로 끊겼다\n%s" % (TRIES, out))
+
+
 def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple = (), stub_views: bool = False):
     """(종료 코드, 점검의 stdout + stderr). `poison_words` 에 든 `W` 의 열쇠는 사본의 words.js 에서 글이 아닌 값
     (함수면 그 값을 내는 함수)으로 바꾼다 — 그 값은 글로 바꾸려 하면 던진다. 그 글을 그리는 갈래를 타면 바로 그리든
@@ -212,11 +237,41 @@ def check(seed: dict, start: str, break_main: bool = False, poison_words: tuple 
                         "const key = b === undefined ? a : b; if (!(key in box)) throw new Error(\"words.js 에 없는 열쇠: \" + k); "
                         "box[key] = typeof box[key] === \"function\" ? () => p : p; }\n"
                         % (json.dumps(list(poison_words)), json.dumps(POISON, ensure_ascii=False)))
-        env = dict(os.environ, HERDR_APP_HOME=str(home))
-        done = subprocess.run(["herdr-app", "check", str(copy)], env=env, capture_output=True, text=True, timeout=120)
-        return done.returncode, done.stdout + done.stderr
+        return ask_herdr(copy, home)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+class Retry(unittest.TestCase):
+    """점검이 바빠서 끊겼을 때만 다시 한다 — herdr-app 대신 정해 둔 답을 차례로 내준다."""
+    CUT = (1, "", "interrupted\n    at render (/tmp/mods/lookout/main.js?v=1:440:47)\n\ncheck failed: /tmp/mods/lookout\n")
+    FINE = (0, "ok\n", "")
+    WRONG = (1, "", "Error: x interrupted\n    at render (/tmp/mods/lookout/main.js?v=1:440:47)\n")      # 끊긴 것이 아니라 그 낱말이 든 다른 실패
+
+    def ask(self, *answers):
+        """(종료 코드, 출력, herdr-app 을 부른 수, stderr 에 적은 끊긴 수들)."""
+        done, said = [subprocess.CompletedProcess([], *a) for a in answers], io.StringIO()
+        with mock.patch.object(subprocess, "run", side_effect=done) as asked, contextlib.redirect_stderr(said):
+            rc, out = check(FIXTURE, "home")
+        return rc, out, asked.call_count, re.findall(r"(\d+)번", said.getvalue())
+
+    def test_an_answer_is_taken_at_once(self):
+        self.assertEqual(self.ask(self.FINE, self.CUT), (0, "ok\n", 1, []))
+
+    def test_a_cut_check_is_asked_again(self):
+        self.assertEqual(self.ask(self.CUT, self.FINE), (0, "ok\n", 2, ["1"]))
+        self.assertEqual(self.ask(self.CUT, self.CUT, self.FINE), (0, "ok\n", 3, ["2"]))
+
+    def test_a_check_cut_every_time_raises(self):               # 실패로 돌려주면 「터져야 통과」 인 시험이 통과한다
+        cut = subprocess.CompletedProcess([], *self.CUT)
+        with mock.patch.object(subprocess, "run", return_value=cut) as asked, \
+                self.assertRaisesRegex(AssertionError, "3번 모두 interrupted"):
+            check(FIXTURE, "home")
+        self.assertEqual(asked.call_count, 3)
+
+    def test_a_real_failure_is_not_asked_again(self):
+        self.assertEqual(self.ask(self.WRONG, self.FINE), (1, self.WRONG[2], 1, []))
+        self.assertEqual(self.ask(self.CUT, self.WRONG, self.FINE), (1, self.WRONG[2], 2, ["1"]))
 
 
 PENDING = only(FIXTURE, docs=False)

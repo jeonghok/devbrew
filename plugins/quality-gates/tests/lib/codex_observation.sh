@@ -10,7 +10,7 @@
 #
 # 수집기가 실제로 찾는지는 test_codex_gate_observation.sh 가 심어 둔 호출들로 본다.
 
-OBS_REPO="${OBS_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+OBS_REPO="${OBS_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}"
 
 # ── (1) 후보 수집 ────────────────────────────────────────────────────────────
 # `plugins/` · `shared/` · `tools/` 에서 codex 를 띄우는 파일을 낸다. 모델을 부르지 않는 명령(SAFE)과 문서의

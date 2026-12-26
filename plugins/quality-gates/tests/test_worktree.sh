@@ -5,8 +5,10 @@
 # so a worktree run cannot leak into (or read from) its origin repo.
 #
 # Uses bash assertions; no external test framework. Mirrors test_setup_qg.sh
-# style. All side effects are confined to a per-test mktemp dir which acts
-# as both a throwaway git repo and a $HOME for legacy-fallback isolation.
+# style. All side effects are confined to a per-test mktemp dir that holds a
+# throwaway git repo. HOME points into it only while setup-qg.sh runs, so
+# that git inside setup does not read the user's ~/.gitconfig. Creating the
+# throwaway repo (make_repo_with_worktree) still reads it.
 
 set -u
 
