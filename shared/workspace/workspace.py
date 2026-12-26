@@ -12,9 +12,11 @@
       그 자리에 폴더가 아닌 것(파일 등)이 있으면 rc 3. 폴더가 있고 --origin 을 주었는데 그 폴더가
       레포의 맨 위가 아니거나 · origin 이 없거나 · --origin 과 다르면 폴더를 건드리지 않고 rc 3.
 
-  own --worktree <경로> [--session <id>] [--epic <로드맵/에픽>] [--purpose <글>]
+  own --worktree <경로> [--session <id>] [--epic <로드맵/에픽>] [--purpose <글>] [--pid <번호>] [--tmp <절대경로>]
       그 worktree 의 주인을 레포의 공유 설정에 `devbrew.worktree.<관리 이름>.*` 로 적는다.
       `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID`, 그것도 없으면 session 칸을 쓰지 않는다.
+      `--pid`(만든 세션의 프로세스 번호)가 없으면 `CLAUDE_PID` 를 쓴다. 빈 값이거나 숫자가 아니면 pid 칸을
+      쓰지 않는다. `--tmp` 는 짝 임시 폴더의 절대경로다.
       메인 체크아웃이거나 worktree 의 맨 위가 아니면(안쪽 폴더) rc 3.
   disown --worktree <경로> [--repo <레포>]
       그 worktree 의 주인 기록을 지운다. 지울 기록이 없으면 rc 0.
@@ -52,13 +54,16 @@ from typing import Dict, List, Optional, Tuple
 
 ROOT_KEY = "devbrew.workspaceRoot"
 OWNER_SECTION = "devbrew.worktree"
-OWNER_FIELDS = ("session", "epic", "purpose", "created")
+OWNER_FIELDS = ("session", "epic", "purpose", "created", "pid", "tmp")
 SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
+PID_ENV = "CLAUDE_PID"  # 만든 Claude 세션의 프로세스 번호
 
 # 설정 파일 잠금이 잡혀 있으면 20–120ms 쉬고 다시 한다 — 여럿이 함께 써도 키가 사라지지 않게.
 LOCK_RETRIES = 30
 LOCK_SLEEP_MS = (20, 120)
 LOCK_ERROR = "could not lock config file"
+
+HC_ABSENT = "hc 없음"  # `hc` 명령이 없을 때의 사유 — 부르는 쪽이 「hc 실패」 와 이 글로 가른다
 
 OK, NONE, USAGE, REFUSED, FAILED = 0, 1, 2, 3, 4
 
@@ -109,7 +114,7 @@ def hc_exec(
     """`hc exec --on <서버> [--cwd D] [--timeout N] <argv…>`. hc 는 명령의 종료 코드를 그대로 낸다."""
     hc = shutil.which("hc")
     if hc is None:
-        return FAILED, "", "hc 없음"
+        return FAILED, "", HC_ABSENT
     cmd = [hc, "exec", "--on", server]
     if cwd is not None:
         cmd += ["--cwd", cwd]
@@ -131,9 +136,11 @@ def get_root(on: Optional[str] = None) -> Tuple[int, Optional[str], str]:
     rc, out, err = _git_on(on, ["config", "--global", "--get", ROOT_KEY])
     if rc == 0:
         value = out.strip()
-        if value:
-            return OK, value, ""
-        return NONE, None, "기록 없음"
+        if not value:
+            return NONE, None, "기록 없음"
+        if not value.startswith("/"):
+            return FAILED, None, "절대경로가 아니다: {} — set-root 로 다시 적는다".format(value)
+        return OK, value, ""
     # git config --get 은 키가 없을 때 말없이 1 을 낸다. 말이 있는 1 은 다른 실패다.
     if rc == 1 and not err.strip():
         return NONE, None, "기록 없음"
@@ -330,11 +337,17 @@ def _remove_section(prefix: List[str], name: str) -> Tuple[int, str]:
 
 
 def own(
-    worktree: str, session: Optional[str], epic: Optional[str], purpose: Optional[str]
+    worktree: str,
+    session: Optional[str],
+    epic: Optional[str],
+    purpose: Optional[str],
+    pid: Optional[str] = None,
+    tmp: Optional[str] = None,
 ) -> Tuple[int, str]:
     """worktree 의 주인을 적는다. (rc, 관리 이름 또는 사유).
 
-    session 이 None 이면 `CLAUDE_CODE_SESSION_ID` 를 쓰고, 빈 값인 칸은 적지 않는다.
+    session 이 None 이면 `CLAUDE_CODE_SESSION_ID` 를, pid 가 None 이면 `CLAUDE_PID` 를 쓰고, 빈 값인 칸은
+    적지 않는다.
     쓰기 전에 그 절을 통째로 지워, 다시 쓰인 관리 이름이 옛 주인의 칸을 물려받지 않게 한다.
     칸을 쓰다 실패하면 그 절을 다시 지워 반쪽 기록을 남기지 않는다(그 지우기도 실패하면 사유에 함께 적는다).
     """
@@ -343,12 +356,19 @@ def own(
         return (FAILED if rc == NONE else rc), why
     if session is None:
         session = os.environ.get(SESSION_ENV)
+    if pid is None:
+        pid = os.environ.get(PID_ENV)
+    if pid and not (pid.isascii() and pid.isdigit()):
+        pid = None  # 프로세스 번호가 아닌 값은 적지 않는다 — 읽는 쪽에는 「모름」 이 된다
     prefix = ["-C", os.path.abspath(os.path.expanduser(worktree))]
     rc, why = _remove_section(prefix, name)
     if rc != OK:
         return FAILED, why
     created = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    values = {"session": session, "epic": epic, "purpose": purpose, "created": created}
+    values = {
+        "session": session, "epic": epic, "purpose": purpose, "created": created,
+        "pid": pid, "tmp": tmp,
+    }
     for field in OWNER_FIELDS:
         value = values[field]
         if not value:
@@ -360,6 +380,37 @@ def own(
             if undo_rc != OK:
                 why += " — 반쪽 기록도 지우지 못했다: " + undo_why
             return FAILED, why
+    return OK, name
+
+
+def set_owner_field(worktree: str, field: str, value: str) -> Tuple[int, str]:
+    """있는 주인 기록의 칸 하나만 바꾼다. (rc, 관리 이름 또는 사유).
+
+    기록이 없으면 rc 1 — 칸 하나짜리 기록을 새로 만들지 않는다.
+    """
+    rc, common, name, why = _locate(worktree)
+    if rc != OK:
+        return (FAILED if rc == NONE else rc), why
+    return _set_field(["-C", os.path.abspath(os.path.expanduser(worktree))], common, name, field, value)
+
+
+def set_owner_field_by_name(name: str, field: str, value: str, repo: str) -> Tuple[int, str]:
+    """`set_owner_field` 와 같되 관리 이름으로 고른다 — 워크트리가 이미 없어도 된다. 틀린 꼴의 이름은 rc 2."""
+    if not valid_admin_name(name):
+        return USAGE, "관리 이름의 꼴이 아니다: {!r}".format(name)
+    rc, common, why = _repo_common(os.path.abspath(os.path.expanduser(repo)))
+    return _set_field(["--git-dir=" + common], common, name, field, value) if rc == OK else (FAILED, why)
+
+
+def _set_field(prefix: List[str], common: str, name: str, field: str, value: str) -> Tuple[int, str]:
+    rc, records, why = _owner_records(common)
+    if rc != OK:
+        return FAILED, why
+    if name not in records:
+        return NONE, "주인 기록이 없다: {}".format(name)
+    rc, err = _config_write(prefix, ["{}.{}.{}".format(OWNER_SECTION, name, field), value])
+    if rc != 0:
+        return FAILED, _one_line(err) or "rc {}".format(rc)
     return OK, name
 
 
@@ -535,7 +586,7 @@ def disown(worktree: str, repo: Optional[str] = None) -> Tuple[int, str]:
 
 
 def cmd_own(args: argparse.Namespace) -> int:
-    rc, msg = own(args.worktree, args.session, args.epic, args.purpose)
+    rc, msg = own(args.worktree, args.session, args.epic, args.purpose, args.pid, args.tmp)
     if rc == OK:
         print("{}.{}".format(OWNER_SECTION, msg))
     elif rc == REFUSED:
@@ -578,7 +629,7 @@ def hc_sessions() -> Tuple[Optional[List[dict]], str]:
     """`hc ls --json --all` 의 live 터미널 [{address, cwd}]. 원천 없음 · 실패 → (None, 사유)."""
     hc = shutil.which("hc")
     if hc is None:
-        return None, "hc 없음"
+        return None, HC_ABSENT
     rc, out, err = _run([hc, "ls", "--json", "--all"])
     if rc != 0:
         return None, "hc ls 실패: {}".format(_one_line(err) or "rc {}".format(rc))
@@ -659,6 +710,7 @@ def process_cwds() -> Tuple[Optional[List[dict]], str]:
 
 def _repos_under(root: str) -> Tuple[Optional[List[str]], str]:
     """뿌리 바로 아래에서 `.git` 이 있는 폴더들. 뿌리를 못 읽으면 (None, 사유).
+    뿌리 폴더가 없으면 `([], 사유)`.
 
     `.git` 을 확인하지 못한 폴더(권한)는 넣는다 — 레포 단위 오류로 드러나게.
     """
@@ -824,7 +876,7 @@ def _is_unborn(head: Optional[str]) -> bool:
 def _dirty_cell(wt: dict) -> dict:
     """안 커밋한 변경 — `status` 대신 필터 · fsmonitor 를 돌리지 않는 배관 명령 셋으로 본다.
 
-    `status` 는 core.fsmonitor 명령과 .gitattributes 가 고른 clean 필터를 돌린다(리뷰 재현).
+    `status` 는 core.fsmonitor 명령과 .gitattributes 가 고른 clean 필터를 돌린다.
     작업 트리 쪽(diff-files)은 보통 stat 으로 견주고 racy 항목만 내용을 다시 읽는다 — 그래서 필터를 끈다.
     stat 으로 견주므로 시각만 바뀐 파일도 변경으로 본다 — 변경 쪽으로 틀리는 것은 괜찮다.
     --ignore-submodules=dirty: 하위 모듈 안의 작업 트리는 들여다보지 않는다(그 안에서 다시 필터가 돌 수 있다).
@@ -1178,6 +1230,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--session", default=None, help="세션 id(없으면 CLAUDE_CODE_SESSION_ID)")
     p.add_argument("--epic", default=None, help="로드맵/에픽")
     p.add_argument("--purpose", default=None, help="쓰임")
+    p.add_argument("--pid", default=None, help="만든 세션의 프로세스 번호(없으면 CLAUDE_PID)")
+    p.add_argument("--tmp", default=None, help="짝 임시 폴더의 절대경로")
     p.set_defaults(func=cmd_own)
 
     p = sub.add_parser("disown", help="worktree 의 주인 기록을 지운다")

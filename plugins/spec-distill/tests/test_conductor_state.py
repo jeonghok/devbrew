@@ -544,6 +544,15 @@ class AskingNow(unittest.TestCase):   # R3 AC6
         data[cs.ASKING].append(dict(self.ROW, 에픽="로드맵 밖", 종류="그 밖", **{"건 길": "턴 끝"}))
         cs.parse_machine(cs.render_machine(RM, data), RM)   # 양성 대조 — 닫힌 목록의 다른 값은 받는다
 
+    def test_named_task_outside_the_roadmap_is_a_closed_shape(self):   # AC6
+        for name in ("fix-login", "문서-정리", "v1.2_x", "3", "가" * 40):
+            data = cs.empty()
+            data[cs.ASKING].append(dict(self.ROW, 에픽="로드맵 밖(%s)" % name))
+            self.assertEqual(cs.parse_machine(cs.render_machine(RM, data), RM)[cs.ASKING], data[cs.ASKING], name)
+        for epic in ("로드맵 밖()", "로드맵 밖(가 나)", "로드맵 밖(%s)" % ("a" * 41), "로드맵 밖(_a)", "로드맵 밖(a)b)", "로드맵 밖(a)\n",
+                     "로드맵 밖(a", "로드맵 밖(\u3164)", "지시(a)"):
+            self.assertFalse(cs.ask_epic_ok(epic), repr(epic))
+
     def test_closed_lists(self):
         self.assertEqual(cs.ASK_KINDS, ("설계 대화", "spec 승인", "계획 검토", "흐름 승인", "걸음 건너뜀", "옮긴 질문", "머지", "그 밖"))
         self.assertEqual((cs.ASK_VIA, cs.ASK_WINDOW, cs.ASK_NO_EPIC), (("질문 창", "턴 끝"), "질문 창", "로드맵 밖"))

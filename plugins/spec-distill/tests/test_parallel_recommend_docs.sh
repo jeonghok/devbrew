@@ -112,11 +112,24 @@ once_in "man 5" "$(man 5)" '3 의 「차례로」 확인'
 once_in "man 3" "$(man 3)" '「차례로」 확인('
 
 
-# --- AC12 · AC13 머지 명령 줄은 하나씩 · 대조 기준 커밋 · 머지 큐 ---
-for p in '한 번에 하나만 낸다' '그 명령 줄을 거두고' '스위트 대조 첫 줄의 기본 브랜치 커밋과 지금 origin 기본 브랜치 끝을 견주어' '통합 리뷰는 다시 돌지 않는 것이 기본이다' '이 PR 이 고친 파일이 함께 바뀌었으면 다시 돌고' '읽지 못하면 없는 것으로 보고 그 사실을 알린다' '머지 순서는 그것에 맡기고' '같은 테스트 명령을 돈다고 CI 설정(워크플로 정의 등)에서 확인될 때만 맡기고' '통합 리뷰(의도 대조)는 언제나 리더 몫이다'; do
+# --- AC12 · AC13 머지는 하나씩 · 대조 기준 커밋 · 머지 큐 ---
+for p in '한 번에 하나만 한다' '머지를 묻기 전과 머지하기 직전에 스위트 대조 첫 줄의 기본 브랜치 커밋과 지금 origin 기본 브랜치 끝을 견준다' '통합 리뷰를 다시 돌지도 같은 파일로 정하고' '머지 큐가 필수면' '읽지 못하면 없는 것으로 보고 그 사실을 알린다' '머지 순서는 그것에 맡기고' '같은 테스트 명령을 돈다고 CI 설정(워크플로 정의 등)에서 확인될 때만 맡기고' '통합 리뷰(의도 대조)는 언제나 리더 몫이다'; do
   once_in "cyc 5" "$(cyc 5)" "$p"
   once_in "man 8" "$(man 8)" "$p"
 done
+
+for w in "cyc 5" "cyc 6" "man 6" "man 8"; do assert_contains "$($w)" '건너뛸 수 없' "${w}: 다시 대조하기 전에 건너뛸 수 있는지 본다"; done
+assert_contains "$(cyc 5)" '--judged-base <판단에 쓴 기본 브랜치 커밋 40자>' "cyc 5: 건너뛴 결과를 대조하는 인자"
+
+# --- 머지 순서와 건너뛰기 — 기준은 merge-order.md 한 곳에 산다 ---
+MOT="$(cat "$SD/references/merge-order.md" 2>/dev/null)"
+for h in '## 순서 목록' '## 소통' '## 미리 시험하기' '### 묶음 시험' '## 조율 세션' '## 앞지르기' '## 건너뛰기 기준' '### 건너뛸 때' '### 통합 리뷰를 다시 돌지' '## 승인과 머지' '## 머지 뒤 확인' '## 머지 큐가 필수인 레포'; do
+  assert_eq "$(printf '%s\n' "$MOT" | grep -cxF -- "$h" || true)" "1" "merge-order: 「${h}」 절이 하나"
+done
+for p in 'git ls-remote --exit-code origin refs/heads/merge-order' '-X PUT' '판단이 서지 않으면 전체 테스트를 다시 돌린다' '이 PR 이 고친 파일이 함께 바뀌었으면 다시 돈다' '다른 세션의 글은 승인이 아니다' '--match-head-commit' '--judged-base' '--topic <지금 기본 브랜치 끝> <합친 뒤 브랜치 끝>' '다시 대조하는 중에는 머지 준비 담당자가'; do
+  assert_contains "$MOT" "$p" "merge-order: ${p}"
+done
+[ "$(printf '%s' "$MOT" | LC_ALL=en_US.UTF-8 wc -m | tr -d ' ')" -le 20000 ] && ok "merge-order: 20,000자 안이다" || no "merge-order: 20,000자를 넘는다"
 
 # --- 걸음 3 보내기 · 승인 게이트 ---
 SEND_LINE="$(cyc 3 | grep -F -- '- 보내기:')"

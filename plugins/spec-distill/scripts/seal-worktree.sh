@@ -1,0 +1,1 @@
+../../../shared/worktree/seal-worktree.sh

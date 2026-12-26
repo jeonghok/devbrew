@@ -27,8 +27,6 @@ Two phases (the same dedup_key/stagnation_key algorithm lives once here):
       is `adversarial`, and the extra last key `adversarial_slot` is
       `끝 값 없음` | `읽지 못함` | `응답 없음` (empty or missing response — a dead
       adversary; `ok` when the check passes; absent without --slot).
-
-Schema: see plan Global Constraints "데이터 계약".
 """
 import argparse
 import hashlib
@@ -99,9 +97,13 @@ def _is_findings_doc(doc):
     # dict without a findings list (a bare `codex_failed: true`, or reviewer prose
     # parsed to a scalar) -- is malformed and must be counted as a load failure,
     # never silently read as a genuine zero-findings source (fail-closed).
+    # `meta` 가 있으면 codex 의 목록이고, `meta.codex_failed` 가 false 일 때만 성공이다. 없거나 비었거나 null 이면 결과를 적지 못한 것이다.
     if isinstance(doc, list):
         return True
-    return isinstance(doc, dict) and isinstance(doc.get("findings"), list)
+    if not isinstance(doc, dict) or not isinstance(doc.get("findings"), list):
+        return False
+    meta = doc.get("meta", doc if "codex_failed" in doc else {"codex_failed": False})
+    return isinstance(meta, dict) and meta.get("codex_failed") is False
 
 
 def phase_key(paths, ledger=None):

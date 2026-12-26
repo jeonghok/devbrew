@@ -306,7 +306,7 @@ fi
 #    플러그인으로 풀려야 리뷰가 돈다. 무치환이면 `## 입력` 은 가드에서 멈추고 cwd 의 미끼를 돌리지 않는다.
 INST="$SCRATCH/installed/spec-distill"
 mkdir -p "$INST/scripts" "$INST/references/docreview-profiles"
-cp -L "$SD_SCRIPTS/review_entry.py" "$SD_SCRIPTS/state_path.py" "$SD_SCRIPTS/legacy_names.py" "$SD_SCRIPTS/docreview_state.py" "$SD_SCRIPTS/docreview_config.py" "$INST/scripts/"
+cp -L "$SD_SCRIPTS/review_entry.py" "$SD_SCRIPTS/state_path.py" "$SD_SCRIPTS/legacy_names.py" "$SD_SCRIPTS/docreview_state.py" "$SD_SCRIPTS/docreview_config.py" "$SD_SCRIPTS/codex_review.py" "$INST/scripts/"
 cp -L "$ROOT/plugins/spec-distill/references/docreview-profiles/design-doc.md" "$INST/references/docreview-profiles/"
 UREPO="$SCRATCH/userrepo"
 mkdir -p "$UREPO"
@@ -368,21 +368,21 @@ out="$(run_inst "$INST_PROF" 'printf "PROFILE=[%s]\n" "$PROFILE"; [ -f "$PROFILE
 assert_contains "$out" "PROFILE=[$INST/references/docreview-profiles/design-doc.md]" "설치본: 「## 프로필」 — PROFILE 이 설치된 플러그인의 프로필이다"
 assert_contains "$out" "PROFILE_FILE_OK" "설치본: 「## 프로필」 — PROFILE 이 실재하는 파일이다"
 
-# codex 게이트 펜스는 앞머리(`SD=` ~ 첫 `PROFILE=`)만 잘라 돌린다 — codex 를 부르지 않는다.
+# codex 게이트 펜스는 앞머리(`SD=` ~ `RD=`)만 잘라 돌린다 — codex 를 부르지 않는다.
 CG_FENCE="$SCRATCH/codex_gate.sh"
 extract '<!-- codex-gate:begin' '<!-- codex-gate:end -->' "$CG_FENCE"
 CG_HEAD="$SCRATCH/codex_gate_head.sh"
-awk '{print} /^PROFILE=/{exit}' "$CG_FENCE" > "$CG_HEAD"
-if [ "$(grep -c '^SD=' "$CG_HEAD" || true)" = "1" ] && tail -n 1 "$CG_HEAD" | grep -q '^PROFILE='; then
-  ok "추출(codex 게이트 앞머리): SD= 한 줄 ~ PROFILE= 줄"
+awk '{print} /^RD=/{exit}' "$CG_FENCE" > "$CG_HEAD"
+if [ "$(grep -c '^SD=' "$CG_HEAD" || true)" = "1" ] && tail -n 1 "$CG_HEAD" | grep -q '^RD='; then
+  ok "추출(codex 게이트 앞머리): SD= 한 줄 ~ RD= 줄"
 else
-  no "추출(codex 게이트 앞머리): SD= 줄이나 PROFILE= 줄을 못 찾았다 — 아래 판정은 무의미하다"
+  no "추출(codex 게이트 앞머리): SD= 줄이나 RD= 줄을 못 찾았다 — 아래 판정은 무의미하다"
 fi
 INST_CG="$SCRATCH/inst_codex_gate_head.sh"
 assert_eq "$(subst_bare "$CG_HEAD" "$INST_CG")" "CHANGED" "설치본: codex 게이트 앞머리에 치환될 bare 참조가 있다"
-out="$(run_inst "$INST_CG" 'printf "SD=[%s]\n" "$SD"; [ -f "$PROFILE" ] && echo PROFILE_FILE_OK')"
+out="$(run_inst "$INST_CG" 'printf "SD=[%s]\n" "$SD"; [ -f "$SD/scripts/codex_review.py" ] && echo SCRIPT_FILE_OK')"
 assert_contains "$out" "SD=[$INST]" "설치본: codex 게이트 — SD 가 설치된 플러그인으로 풀린다"
-assert_contains "$out" "PROFILE_FILE_OK" "설치본: codex 게이트 — PROFILE 이 실재하는 파일이다"
+assert_contains "$out" "SCRIPT_FILE_OK" "설치본: codex 게이트 — codex_review.py 가 실재하는 파일이다"
 
 # 무치환 — 같은 설치본에서 하니스가 아무것도 치환하지 않고, cwd(사용자 저장소)에 미끼
 # `./plugins/spec-distill/scripts/state_path.py` 가 있다. `## 입력` 은 가드에서 멈춘다 — 미끼를 돌리지 않고,

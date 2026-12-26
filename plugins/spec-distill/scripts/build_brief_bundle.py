@@ -63,8 +63,8 @@ def own_audit_re(audit_name: str):
 
 # 번들 안에서 비신뢰 verbatim이 "여기서부터 시작한다"고 알리는 리터럴 표지 — 이 번들을
 # 받는 리뷰어에게 원문 자리를 알려 주는 문면(지금은 brief 프로필
-# `references/docreview-profiles/brief.md` 의 층 2 절 — 탐지·재비판 agent 와 codex 러너가 함께
-# 싣는다)은 반드시 **전부** 이름으로 가리켜야 한다. 하나만 가리키면 다른 쪽 원문에는 injection
+# `references/docreview-profiles/brief.md` 의 층 2 절 — 탐지·재비판 agent 에게 싣는다. codex 는
+# 프로필을 받지 않는다)은 반드시 **전부** 이름으로 가리켜야 한다. 하나만 가리키면 다른 쪽 원문에는 injection
 # 경계가 없어진다(task-10 fix round 2 실측 — 라벨 토큰만 가리키고 payload 쪽 §6은 빠뜨린 결함).
 #
 # 왜 앞의 둘인가: `<<<PAYLOAD>>>` 다음에 실리는 payload 본문은 자신의 `## 6. 사용자 원문`
@@ -136,7 +136,7 @@ def _label_lines(text: str):
 
 def escape_breaks(text: str) -> "tuple[str, int]":
     """`\\n` 밖의 줄 나눔 글자(`seed_review_log.LINE_BREAK_CHARS` — 홀로 선 `\\r` 포함)를 `\\uXXXX` 꼴로 적는다 -> (글, 개수).
-    범용 줄바꿈으로 읽는 쪽(codex 러너의 `read_text` 등)은 그 글자를 열 0 의 새 줄로 나눠, 비신뢰 글이 표지 · 펜스 줄을
+    범용 줄바꿈으로 읽는 쪽(Python 의 `read_text` 등)은 그 글자를 열 0 의 새 줄로 나눠, 비신뢰 글이 표지 · 펜스 줄을
     꾸밀 수 있다 — 이 블록들은 뜻으로 읽는 데이터라 글자를 보이는 꼴로 남긴다."""
     n = sum(text.count(c) for c in seed_review_log.LINE_BREAK_CHARS)
     if not n:

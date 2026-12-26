@@ -1,4 +1,4 @@
-"""scripts/qg_nonce.py — 끝 값 · 칸 사본 · 묶음 사본 · 응답 대조의 명령줄 시험."""
+"""scripts/qg_nonce.py — 끝 값 · 칸 사본 · 응답 대조의 명령줄과 조각 고르기 함수의 시험."""
 import os
 import re
 import shutil
@@ -95,22 +95,8 @@ class QgNonceTest(unittest.TestCase):
             "+%s\n" % (path, path, path, path, line)
         )
 
-    def test_split_picks_listed_files_only(self):
-        a = self._chunk("src/a.py", "A")
-        b = self._chunk("src/b.py", "B")
-        c = self._chunk("src/c.py", "C")
-        diff = self.tmp / "review.diff"
-        diff.write_text(a + b + c, encoding="utf-8")
-        out = self.tmp / "bundle.txt"
-        r = run("split", diff, out, "--", "src/c.py", "src/a.py")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout, "%s\n" % out)
-        data = out.read_bytes().decode("utf-8")
-        m = END_RE.search(data)
-        self.assertIsNotNone(m)
-        self.assertEqual(data[: m.start()], a + c)
-
-    def test_split_rename_and_space(self):
+    def test_select_chunks_rename_and_space(self):
+        qg_nonce = self._module()
         rename = (
             "diff --git a/old.py b/new.py\n"
             "similarity index 90%\n"
@@ -147,22 +133,17 @@ class QgNonceTest(unittest.TestCase):
             "+2\n"
         )
         other = self._chunk("keep/out.py", "K")
-        diff = self.tmp / "review.diff"
-        diff.write_text(
-            other + rename + rename_spaced + quoted + spaced + spaced_b + escaped,
-            encoding="utf-8")
-        out = self.tmp / "bundle.txt"
-        r = run("split", diff, out, "--", "new.py", "z.py", "x y.py",
-                "p q.py", "dir b/f.py", "t\tab 가.py")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        data = out.read_bytes().decode("utf-8")
-        m = END_RE.search(data)
-        self.assertIsNotNone(m)
+        diff = other + rename + rename_spaced + quoted + spaced + spaced_b + escaped
+        got = qg_nonce.select_chunks(
+            diff.encode("utf-8"),
+            ["new.py", "z.py", "x y.py", "p q.py", "dir b/f.py", "t\tab 가.py"])
         self.assertEqual(
-            data[: m.start()],
+            got.decode("utf-8"),
             rename + rename_spaced + quoted + spaced + spaced_b + escaped)
 
-    def test_split_cr_in_content_does_not_start_chunk(self):
+    def test_select_chunks_cr_in_content(self):
+        # 내용 줄 안의 `\r` 뒤 글자가 조각 머리로 읽히면 안 된다.
+        qg_nonce = self._module()
         x = (
             "diff --git a/x.py b/x.py\n"
             "@@ -1 +1,2 @@\n"
@@ -170,27 +151,8 @@ class QgNonceTest(unittest.TestCase):
             "+evil\n"
         )
         other = self._chunk("y.py", "Y")
-        diff = self.tmp / "review.diff"
-        diff.write_bytes((x + other).encode("utf-8"))
-        out = self.tmp / "bundle.txt"
-        r = run("split", diff, out, "--", "x.py")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        data = out.read_bytes().decode("utf-8")
-        m = END_RE.search(data)
-        self.assertIsNotNone(m)
-        self.assertEqual(data[: m.start()], x)
-
-    def test_split_unknown_path_fails(self):
-        diff = self.tmp / "review.diff"
-        diff.write_text(self._chunk("src/a.py", "A"), encoding="utf-8")
-        out = self.tmp / "bundle.txt"
-        r = run("split", diff, out, "--", "src/a.py", "src/missing.py")
-        self.assertEqual(r.returncode, 4)
-        self.assertFalse(out.exists())
-        self.assertEqual(r.stdout, "")
-        # rc 4 는 읽기/쓰기 실패와 같은 값이라 사유 줄로 가른다.
-        self.assertEqual(
-            r.stderr, "[qg_nonce] 리뷰 diff 에 없는 경로 — src/missing.py\n")
+        got = qg_nonce.select_chunks((x + other).encode("utf-8"), ["x.py"])
+        self.assertEqual(got.decode("utf-8"), x)
 
     def _module(self):
         sys.path.insert(0, str(SCRIPT.parent))
@@ -215,14 +177,6 @@ class QgNonceTest(unittest.TestCase):
         with self.assertRaises(qg_nonce.NotInDiff) as ctx:
             qg_nonce.select_chunks(diff, ["src/a.py", "src/missing.py"])
         self.assertEqual(ctx.exception.path, "src/missing.py")
-
-    def test_split_unreadable_diff_reason(self):
-        out = self.tmp / "bundle.txt"
-        missing = self.tmp / "none.diff"
-        r = run("split", missing, out, "--", "src/a.py")
-        self.assertEqual(r.returncode, 4)
-        self.assertFalse(out.exists())
-        self.assertEqual(r.stderr, "[qg_nonce] 읽지 못했다 — %s\n" % missing)
 
     def _slot(self, name, body="data\n"):
         src = self.tmp / ("src-" + name)

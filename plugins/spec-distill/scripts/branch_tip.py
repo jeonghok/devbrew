@@ -27,6 +27,19 @@ def _env():
     return env
 
 
+class Reason(str):
+    """사유 글. `cause` 는 같은 사유에서 「다시 돈다」 를 뺀 글이다 — 다시 돌리면 안 되는 자리는 그것을 쓴다(`cause()`)."""
+    def __new__(cls, text: str, cause: str):
+        made = super().__new__(cls, text)
+        made.cause = cause
+        return made
+
+
+def cause(text: str) -> str:
+    """다시 돌리라는 말이 없는 사유 — 따로 든 것이 없으면 글 그대로다."""
+    return getattr(text, "cause", text)
+
+
 class TipError(Exception):
     pass
 
@@ -73,5 +86,5 @@ def tip(root, branch: str):
     if _is_ancestor(root, remote, local):
         return local, ("[spec-distill] origin/%s 가 로컬보다 뒤라(push 하지 않았거나 받아 오지 않은 커밋) 로컬 %s(%s) 를 썼다%s"
                        % (branch, branch, local[:8], _both(local, remote)))
-    raise TipError("로컬 브랜치 %s(%s) 와 origin/%s(%s) 가 갈라졌다 — 한쪽으로 맞춘 뒤 다시 돈다"
-                   % (branch, local[:8], branch, remote[:8]))
+    apart = "로컬 브랜치 %s(%s) 와 origin/%s(%s) 가 갈라졌다" % (branch, local[:8], branch, remote[:8])
+    raise TipError(Reason(apart + " — 한쪽으로 맞춘 뒤 다시 돈다", apart))

@@ -41,7 +41,7 @@ case_R24_differential_line_comes_from_the_machine() {
   local d5; d5=$(section "$REF" '## D5 짝짓기')
   assert_contains "$d5" $'echo "diff_rc=$diff_rc"\nif [ "$diff_rc" -eq 0 ] && [ -f "$RD/differential.yaml" ]; then\n  python3 "$QG/scripts/verdict.py" --emit-args --differential "$RD/differential.yaml"\nelse\n  python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis\nfi' \
     "R24: D5 펜스 끝이 그 사본으로 차등 결과 줄을 내고, 사본이 없으면 error-axis 줄을 낸다"
-  assert_contains "$(section "$REF" '## D7 판정 입력')" 'python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis' "R24: D7 이 D5 에 닿지 못한 반복의 차등 결과 줄을 낸다"
+  assert_contains "$(section "$REF" '## D7 판정 입력')" 'python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis' "R24: D7 이 D5 에 닿지 못한 실행의 차등 결과 줄을 낸다"
   assert_eq "$(grep -c '<memo>' "$SKILL")" "0" "R24 · K-3: SKILL 어디에도 메모 경로 자리표시가 없다(합성기도 사본을 읽는다)"
   local s4; s4=$(awk '/^### Step 4 /{f=1} /^### Step 4\.5/{f=0} f' "$SKILL")
   assert_contains "$s4" '| `--differential "$RD/differential.yaml"` |' "Step 4: 합성기의 차등 입력은 세션 폴더 사본이다"
@@ -92,7 +92,7 @@ case_skill_section_wires_the_reference() {
   local sec; sec=$(section "$SKILL" '## Differential test')
   assert_contains "$sec" 'Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.md' "SKILL: reference 를 읽는다"
   assert_contains "$sec" 'D8' "SKILL: 실행 끝 메모 지우기(D8)를 가리킨다"
-  assert_contains "$sec" 'new_failures:' "SKILL: 판정 줄의 차등 새 실패는 new_failures: 에서 온다"
+  assert_contains "$sec" 'new_failures:' "SKILL: 판정 줄의 차등 새 실패를 정하는 값에 new_failures: 가 든다"
   assert_contains "$sec" '`> [quality-gates] 차등 테스트가 DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1 로 꺼져 있다 — 이 실행은 not-certified (kill-switch) 다.`' \
     "SKILL: kill switch 공지 줄이 그대로 남았다(R22 오케스트레이터 쪽 공시)"
   assert_not_grep "$sec" 'probe|usable: no' "SKILL: 지운 probe 하위명령을 말하지 않는다"
@@ -263,7 +263,7 @@ case_two_runners_sequential_no_overlap() {
 }
 # 기록 펜스를 뽑아 겹침 기록 있음 · 없음으로 돌린다 — `## 차등 테스트` 에 겹침 줄이 하나 · 없다.
 record_fence() { section "$SKILL" '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /## 판정/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}'; }
-run_record() {   # run_record <디렉토리> <겹침 기록 내용 | -> [절 머리] → 그 디렉토리 result.md 의 그 절(기본 `## 차등 테스트`)을 낸다
+run_record() {   # run_record <디렉토리> <겹침 기록 내용 | -> [절 머리] [겹침 기록 권한] → 그 디렉토리 result.md 의 그 절(기본 `## 차등 테스트`)을 낸다
   local d="$1" sid=sidrec0001 rd
   mkdir -p "$d"; git -C "$d" init -q && git -C "$d" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
   rd="$d/.claude/quality-gates/$sid"; mkdir -p "$rd"
@@ -272,6 +272,7 @@ run_record() {   # run_record <디렉토리> <겹침 기록 내용 | -> [절 머
   printf -- '---\nsession_id: "%s"\n---\n\n# qg result\n' "$sid" > "$rd/result.md"
   printf 'new_failures: 0\n' > "$rd/differential.yaml"
   [ "$2" = "-" ] || printf '%s' "$2" > "$rd/suite-overlap.txt"
+  [ -z "${4:-}" ] || chmod "$4" "$rd/suite-overlap.txt"
   (cd "$d" && CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$d/rec.sh") >/dev/null 2>&1
   awk -v h="${3:-## 차등 테스트}" '$0==h{f=1;next} f&&/^## /{exit} f' "$rd/result.md"
 }
@@ -288,7 +289,20 @@ case_overlap_line_in_result() {
   out=$(run_record "$T/none" -)
   assert_contains "$out" "new_failures: 0" "overlap_line_in_result: 겹침 기록이 없을 때도 기록 펜스가 돌았다(양성 짝)"
   assert_eq "$(printf '%s\n' "$out" | grep -cF -- '- 겹침:')" "0" "overlap_line_in_result: 겹치지 않았으면 겹침 줄이 없다"
+  assert_overlap_unconfirmed "$(run_record "$T/empty" '')" "빈 겹침 기록"
+  assert_overlap_unconfirmed "$(run_record "$T/blank" "$(printf '\nbusy\tx\t2026-11-27 01:02:03')")" "첫 줄이 빈 겹침 기록"
+  assert_overlap_unconfirmed "$(run_record "$T/cut" bus)" "첫 줄이 쓰다 끊긴 겹침 기록"
+  mkdir -p "$T/link/.claude/quality-gates/sidrec0001" && ln -s "$T/link/nowhere" "$T/link/.claude/quality-gates/sidrec0001/suite-overlap.txt"
+  assert_overlap_unconfirmed "$(run_record "$T/link" -)" "가리키는 곳이 없는 링크인 겹침 기록"
+  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽는다)"
+  else assert_overlap_unconfirmed "$(run_record "$T/noperm" "$(printf 'busy\tx\t2026-11-27 01:02:03\n')" '' 000)" "읽을 수 없는 겹침 기록"
+  fi
   rm -rf "$T"
+}
+assert_overlap_unconfirmed() {   # assert_overlap_unconfirmed <## 차등 테스트 절> <경우>
+  assert_eq "$(printf '%s\n' "$1" | grep -cF -- '- 겹침:')" "1" "overlap_line_in_result: $2 — 겹침 줄이 하나다"
+  assert_eq "$(printf '%s\n' "$1" | grep -F -- '- 겹침:' | grep -cF -- '확인하지 못했다')" "1" "overlap_line_in_result: $2 — 그 줄은 확인하지 못했다고 말한다"
+  assert_contains "$1" "new_failures: 0" "overlap_line_in_result: $2 — 차등 사본은 그대로 붙는다"
 }
 # 결과 파일 꼴의 정본(state-file-format.md 「## 형식」)도 기록 펜스가 쓰는 겹침 줄을 `## 차등 테스트` 에 적는다.
 case_overlap_line_in_state_file_format() {

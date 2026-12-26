@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # T1/AC15/AC22 — E1 code/non-code/ambiguous classifier. 3분기 계약 + 정규화 + fail-safe.
 set -u
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 SCRIPT="plugins/quality-gates/scripts/classify_artifact_target.py"
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. shared/tests/assert.sh
 check() { # <label> <path> <expected-classification>
   local label="$1" path="$2" want="$3"
   local got; got="$(python3 "$SCRIPT" "$path" | sed -n 's/^classification: //p')"

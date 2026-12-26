@@ -89,6 +89,8 @@ case_T45_decision_log_append_only
 case_T12_immutable_permit_targets_summary
 case_AC21_reraise_accumulates
 case_AC21_reraise_dedup
+case_AC21_unconsumed_counted
+case_reraise_successor_immune_to_recritic
 case_AC20_nonobligation_successors_still_block
 case_AC20_reexpiry_blocks_again
 case_AC20_stale_pointer_cleared_on_reobserve
@@ -148,6 +150,7 @@ case_AC17_legacy_disclosed_on_every_load
 case_AC17_misplaced_or_malformed_digest_stops
 # AC38 · AC15 — 사람이 내린 결정 줄은 엔진 명령(log-decision)으로 쓰고, 울타리는 그대로다.
 case_AC38_human_decision_via_engine
+case_fence_log_decision
 case_AC38_human_decision_by_hand_still_frozen
 case_AC38_human_decision_creates_section
 case_AC38_human_decision_quote_one_line

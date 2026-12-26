@@ -7,6 +7,7 @@
 나머지 넷은 받은 글이고 절마다 `- ` 줄이 하나 이상, 그 밖의 줄은 빈 줄만 받는다. 쓰기는 표지를 쥔 세션만 하고
 `nofollow_write.replace_bytes` 를 거친다(통째로 바꿔 쓴다). 폴더를 만들지 않는다.
 지난 시간은 기계 상태 폴더 바로 아래의 일반 파일(링크 · 폴더 · 점으로 시작하는 파일은 빼고) 가운데 가장 늦은 수정 시각부터다.
+한 시간을 넘게 쉬었으면 그 줄 끝에 이을 지시서의 경로가 붙는다(`resume_notice.elapsed_tail`).
 맞추기 명령은 `last_write` · `view_lines` 를 가져다 같은 줄을 낸다.
 
 명령줄(모두 `--root <레포>` 선택):
@@ -28,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import conductor_ledger as L  # noqa: E402
 import nofollow_write  # noqa: E402
+import resume_notice  # noqa: E402
 
 NOTE_FILE = "position.md"
 SECTIONS = ("머리", "지금 자리", "아직 문서에 없는 것", "열어 둔 질문", "들고 있는 것")
@@ -168,7 +170,8 @@ def view_lines(mdir: Path, elapsed: Optional[float], here: str) -> list:
     if elapsed is None:
         lines = ["지난 시간 — 모름(기계 상태 파일이 없다)"]
     else:
-        lines = ["지난 시간 — 기계 상태를 마지막으로 쓴 때부터 " + fmt_elapsed(elapsed)]
+        lines = ["지난 시간 — 기계 상태를 마지막으로 쓴 때부터 " + fmt_elapsed(elapsed)
+                 + resume_notice.elapsed_tail(elapsed)]
     try:
         text = _read_note(Path(mdir) / NOTE_FILE)
         if text is None:

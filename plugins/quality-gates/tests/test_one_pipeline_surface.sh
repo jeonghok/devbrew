@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/* plugins/quality-gates/references/* plugins/quality-gates/scripts/*
+# guards: plugins/quality-gates/skills/* plugins/quality-gates/references/* plugins/quality-gates/scripts/* shared/worktree/*
 # test_one_pipeline_surface.sh — 한 파이프라인의 표면 (설계 §6.1 · §6.4.4 · §6.5.1, AC1 · AC2).
 #
 # 음의 락(옛 게이트 · verifier 토큰 부재)은 대상을 통째로 지워도 GREEN 이다 — 그래서 양의
@@ -9,10 +9,10 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
-# 옛 세션 파일 셋의 부재 코퍼스 — 본문 · 걷기 reference · 스크립트(리포 상대, 추적 파일).
+# 옛 세션 파일 셋의 부재 코퍼스 — 본문 · 걷기 reference · 스크립트 · 스크립트가 링크로 싣는 shared/worktree(리포 상대, 추적 파일).
 old_session_corpus() {
   git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard -- \
-    plugins/quality-gates/skills plugins/quality-gates/references plugins/quality-gates/scripts | LC_ALL=C sort -u
+    plugins/quality-gates/skills plugins/quality-gates/references plugins/quality-gates/scripts shared/worktree | LC_ALL=C sort -u
 }
 # test_guards_coverage_bidirectional.sh 가 읽는다 — 이 락이 여는 파일(리포 상대)을 낸다.
 [ "${1:-}" = "--emit-scanned" ] && { old_session_corpus; exit 0; }
@@ -44,10 +44,8 @@ case_old_surface_absent() {
   done
 
   # 나머지 토큰은 다단어 식별자/아키텍처 이름이라 대소문자 충돌 위험이 낮다 — -i 로 대소문자
-  # 변형(RUNTIME GATE · runtime gate 등)도 잡는다. 'review gate'/'runtime gate' 만은
-  # 경계를 보강한다 — SKILL.md 의 "hard-review gate"(CLAUDE.md 의 무관한 fan-out
-  # 합의 게이트 역사 서술)가 하이픈 앞 소문자 'review gate' 로 -i 하에서 오탐되기 때문에
-  # 앞이 `[-A-Za-z]` 가 아니어야 한다는 경계를 둔다.
+  # 변형(RUNTIME GATE · runtime gate 등)도 잡는다. 'review gate'/'runtime gate' 는
+  # 앞 글자가 영문자나 하이픈이 아닐 때만 잡는다 — 다른 낱말에 이어 붙은 꼴은 다른 말이다.
   for tok in 'runtime-verifier' 'detect-runtime' 'create-sandbox' 'mutation-guard' \
              'effective_skip_runtime' 'block_policy' 'approved_surfaces' 'resolution_iter' \
              'NEEDS_RESOLUTION' 'SKIP_WITH_EVIDENCE' 'Decision [12]' \
@@ -81,7 +79,7 @@ case_new_skeleton_present() {
   assert_file_grep "$REF"   'scripts/qg-worktree\.sh" create-head'  "HEAD 축 트리를 만든다"
   assert_file_grep "$REF"   'scripts/qg-worktree\.sh" create-baseline' "기준선 축 트리를 만든다"
   assert_file_grep "$REF"   'scripts/diff-test-results\.py" --assign' "짝짓기는 배정 파일을 받아 diff-test-results.py 가 한다"
-  # qg.md 자체의 양의 짝 — 세 파일 중 하나가 지워져도 이 절대 안 걸리던 공백을 메운다.
+  # SKILL 자체의 양의 짝 — 세 파일 중 하나가 지워져도 이 절대 안 걸리던 공백을 메운다.
   assert_file_grep "$SKILL" 'one pipeline'                          "SKILL 이 '한 파이프라인' 정체성을 말한다"
   assert_file_grep "$SKILL" '^## 진입 단계$'                         "SKILL 이 진입 단계를 가진다(명령 층이 없다)"
   assert_file_grep "$SKILL" 'not-certified'                         "SKILL 이 새 판정 어휘를 쓴다"

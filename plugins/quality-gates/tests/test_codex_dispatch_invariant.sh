@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# AC2 — codex is a Tier B availability-floor: dispatched whenever
-# detect_codex is true, regardless of diff scope. SKILL.md prose invariant
-# (proxy — real LLM dispatch is manual self-dogfood).
+# AC2 — 다른 모델의 각도(codex)는 쓸 수 있으면 리뷰 범위와 상관없이 부르고, 없으면 알리기만 하고 계속 간다.
+# SKILL.md 의 글을 잰다 — 모델이 실제로 부르는지는 여기서 재지 않는다.
 set -u
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
@@ -39,12 +38,14 @@ else
   no "2: codex-angle window lacks a scope-independence claim (s=$tb_start e=$tb_end)"
 fi
 
-# 3. codex dispatched via run_codex_reviewer.sh (script-based).
-if grep -qF 'run_codex_reviewer.sh' "$SKILL"; then
-  ok "3: run_codex_reviewer.sh invocation present"
-else
-  no "3: SKILL missing run_codex_reviewer.sh invocation"
-fi
+# 3. codex 는 스크립트로 띄우고, 띄운 창을 닫는 자리도 있다. 닫기는 P2 의 `close --now`(앞 실행의 창)로 채워지지 않는다.
+for verb in "start --commit" "wait --run-dir" "close --run-dir"; do
+  if grep -qF "codex_review.py\" $verb " "$SKILL"; then
+    ok "3: codex_review.py $verb 를 부른다"
+  else
+    no "3: SKILL 에 codex_review.py $verb 호출이 없다"
+  fi
+done
 
 # 4. Floor dispatch blocks thread project_dir.
 # The re-critic (code-recritic, Step 3.5) is not in this loop: it

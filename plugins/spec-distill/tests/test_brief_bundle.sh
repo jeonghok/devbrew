@@ -419,12 +419,12 @@ case "$(r10 forged_cr)" in
 esac
 
 # RS11 — framing 기록 파일의 바이트에 홀로 선 \r 을 넣는다(`read_audit_text` 는 그 글자를 남긴다). 번들은 rc 0 으로
-# 조립되고, 범용 줄바꿈으로 나눠도(codex 러너의 `read_text`) 새 줄이 생기지 않으며, 그 사실을 알린다.
+# 조립되고, 범용 줄바꿈으로 나눠도(Python 의 `read_text`) 새 줄이 생기지 않으며, 그 사실을 알린다.
 universal_check() {   # universal_check <번들 파일> → "<표지 수> <범용 줄 수> <\n 수>"
   python3 - "$1" <<'PY'
 import sys
 from pathlib import Path
-b = Path(sys.argv[1]).read_text(encoding="utf-8")   # 범용 줄바꿈 — 러너가 읽는 길
+b = Path(sys.argv[1]).read_text(encoding="utf-8")   # 범용 줄바꿈으로 읽는다
 raw = Path(sys.argv[1]).read_bytes().decode("utf-8")
 labels = [l for l in b.splitlines() if l.rstrip() in ("<<<PAYLOAD>>>", "<<<AUDIT-VERBATIM>>>", "<<<RAW-SOURCE>>>")]
 fences = [l for l in b.splitlines() if l.startswith("~")]

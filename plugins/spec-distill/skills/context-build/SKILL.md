@@ -117,8 +117,8 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md
 포화 판정자가 «포화»를 내거나 사용자가 종료를 고를 때, 또는 모델 판단으로 건너뛸 때(건너뜀 줄을 남긴다)만 허용됩니다(`## 조사 상한 · 포화 판정`) — landscape·skepticism 등
 통과 의례 메커니즘이 각 차원을 채우는 수단이며, `check_brief.py`가 이를 기계적으로 검증합니다(Law 1 구조 게이트).
 
-산출물은 `spec.md`가 아니라 **context brief**(기본 다음 단계가 brainstorming 인 meta-prompt)이며, 이
-brief는 **단독 완결 terminal 산출물**입니다 — superpowers가 있으면 기본으로 brainstorming으로
+산출물은 `spec.md`가 아니라 **context brief**(다음 단계에 넘기는 meta-prompt)이며, 이
+brief는 **단독 완결 terminal 산출물**입니다 — superpowers가 있으면 하나짜리 일을 리더로 넘길 수 있는 레포에서는 리더로, 아니면 기본으로 brainstorming으로
 넘기고(optional — 일의 모양이 다르면 끝 게이트의 둘째 질문으로 다른 다음 단계를 고른다), 없으면 brief 자체로 완료합니다.
 
 ## State location
@@ -157,7 +157,7 @@ confirm_repost_count: 0              # 종료 확정 확인 재제시 횟수 (�
 ---
 ```
 
-State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조사 산출 원문(`### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim — 포화 판정자의 입력이라 요약으로 바꾸지 않는다) + `## audit §2 대기 줄`(게이트가 읽는 사건 줄 — `references/saturation.md` 가 정한다).
+State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조사 산출 원문(`### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim, 경로만 아래 「경로 적기」 대로 — 포화 판정자의 입력이라 요약으로 바꾸지 않는다) + `## audit §2 대기 줄`(게이트가 읽는 사건 줄 — `references/saturation.md` 가 정한다).
 
 **`open_decisions[]` 의 생명주기.** 발급은 orchestrator 가 «다음 결정» 블록을 쓸 때 그 문장에
 `OQ<n>` 을 붙이는 것이다(새 결정이면 새 번호 — 순증, 컨텍스트 쌓기 안에서만 유일 — 이어가는 결정이면 기존 번호).
@@ -171,6 +171,9 @@ State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조
 `<SECRET:...>` · `<TOKEN:...>` · `<KEY:...>` · `<CREDENTIAL:...>` · `<PLACEHOLDER:...>`).
 `check_verbatim_coverage.py`가 payload §6 ∪ audit §6 원문 대조에서 **이 토큰 집합**을 보고 L2를 advisory로 강등하므로,
 다른 형태로 치환하면 정당한 치환이 red로 잡혀 사용자가 Step B에서 판정해야 합니다(fail-closed 방향).
+
+**경로 적기**: 상태 파일과 audit 은 커밋된다. 파일 경로는 지금 작업 트리 안이면 레포 루트 기준 상대경로로, 그 밖의 홈 폴더 아래면 `~/` 로 시작하게 적는다. 조사 agent 가 돌려준 글도 경로만 이렇게 바꾸고 나머지는 글자 그대로 옮긴다.
+사용자의 말(`user_statements` · `## 풀린 입력`)은 바꾸지 않는다.
 
 ## 라운드 규약 — 지금 이해 · 다음 결정 · 질문
 
@@ -205,6 +208,7 @@ OQ<n>: <무엇을 정하는지 한 줄> · 추천: <권한 선택지 이름 | �
 ```
 
 - `## R<n>` 은 1부터 순증한다.
+- 이슈나 문서로 시작했으면 첫 라운드의 질문 본문에 배경을 붙인다. 의도 맞추기 기록으로 시작했으면 붙이지 않는다(`${CLAUDE_PLUGIN_ROOT}/references/epic-briefing.md` 「다른 다섯 자리」).
 - 라운드마다 AskUserQuestion 1회다. 기본은 질문 1개이고, 서로 기대지 않는 결정이 둘 이상이면 같은 호출에
   질문을 여럿 묶을 수 있다(질문 도구가 받는 수까지) — 묶으면 «다음 결정»에 그 OQ 를 모두 적고 답마다
   `S<m>` 을 하나씩 기록한다.
@@ -387,7 +391,7 @@ Agent({ description: "Run an open research order", subagent_type: "spec-distill:
 ```
 
 출력은 다른 조사 출력과 같은 길을 탄다 — 산출 원문을 state 본문 조사 블록(`## 조사 상한 · 포화 판정`)에
-verbatim 으로 남기고 → V1(웹 주장 포함) → «지금 이해» → `research_log`. `repo_claims[]` 의 첫 산출이면
+verbatim 으로 남기고(경로만 「경로 적기」 대로) → V1(웹 주장 포함) → «지금 이해» → `research_log`. `repo_claims[]` 의 첫 산출이면
 3-path routing 절의 internal_research admit 이 여기서도 돈다. 계약 펜스 · 요약 펜스 중 하나라도 rc 가 0 이 아니면
 dispatch 하지 않고 본체가 직접 조사한다 — 공시는 loud advisory + 본체 직접 조사로 강등 이다.
 
@@ -428,7 +432,7 @@ state 를 처음 만들 때(첫 조사 알림보다 앞) 아래 `Read` 줄의 �
 컨텍스트 쌓기의 첫 조사 agent dispatch 직전에 조사 agent 를 최대 `research_limit` 번까지 부른다는 것 · agent 안의 검색 · 출처 수는 세지 않는다는 것 · 멈춤은 포화 판정이 정하고 이 수는 비상 끝이라는 것 · 승인 없이 진행하고 닿으면 연장을 묻는다는 것을 알리고, 승인은 묻지 않는다.
 
 dispatch 마다 `research_dispatches` 의 그 장치 칸을 +1 한다 — 한 메시지에서 여럿을 띄우면 띄운 수만큼, 끝난 agent 를 `SendMessage` 로 이어 부르면 새 조사라 1 이다. agent 안의 검색 횟수 · 출처 수는 세지 않는다.
-산출 원문을 state 본문 `### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim 으로 남기고(dispatch 가 실패 · 거부돼도 그 오류 원문을 같은 블록 꼴로 남긴다), «지금 이해»에 실은 뒤(V1 확인 뒤) `research_log` 에 한 항목을 더한다. 실패 · 거부된 조사도 `research_log` 에 같은 번호로 한 항목을 더한다 — `changed` · `opened` 는 `[]`, `summary` 는 실패 사유 한 줄이다(V1 확인 · «지금 이해» 싣기는 없다).
+산출 원문을 state 본문 `### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim 으로 남기고(경로만 「경로 적기」 대로 바꾼다. dispatch 가 실패 · 거부돼도 그 오류 원문을 같은 블록 꼴로 남긴다), «지금 이해»에 실은 뒤(V1 확인 뒤) `research_log` 에 한 항목을 더한다. 실패 · 거부된 조사도 `research_log` 에 같은 번호로 한 항목을 더한다 — `changed` · `opened` 는 `[]`, `summary` 는 실패 사유 한 줄이다(V1 확인 · «지금 이해» 싣기는 없다).
 `<b>` 는 컨텍스트 쌓기 안 1부터 순증하는 묶음 번호다 — 한 메시지에서 함께 띄운 조사는 같은 `<b>` 이고, 하나만 띄운 조사와 본체 직접 조사 블록은 각자 한 묶음이다. `research_log` 항목의 `batch` 도 같은 값이다. 본체의 직접 조사(경로 (a)
 확인 · web sweep)도 «지금 이해»에 실을 때 같은 두 자리에 `device: orchestrator` 로 남기되(`device: orchestrator` 의 원문 블록은 V1 확인 줄(`- 확인 RC<n> — …`)과
 웹 항목 줄 그대로다 — 산문 요약을 넣지 않는다) 상한에는 세지 않는다 — 판정자 호출도 세지 않는다. 본체 직접 조사는 라운드 규약(라운드마다 질문 호출 하나 · 질문마다 답 하나)이 묶는다. 합이 `research_limit` 에 닿을 때,

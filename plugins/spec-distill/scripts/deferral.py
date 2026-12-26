@@ -128,12 +128,28 @@ def _line(h: dict) -> str:
     return "%s · %s → %s · %s · %s" % (h["state"], h["giver"], h["receiver"], h["item"], h["basis"])
 
 
+def _looked_at(b: dict) -> tuple:
+    """그 에픽의 문서를 찾은 자리 — (사유에 넣는 말, 덧붙이는 말). 남은 브랜치가 있으면 상태 계산은 그 브랜치 끝만 본다."""
+    if not b.get("tip"):
+        return ("%s에서 " % b["read_tree"] if b.get("read_tree") else ""), ""
+    names = [s["branch"] for s in b.get("branch_states") or [] if s["tip"] == b["tip"] and not s["merged"]]
+    return "%s(%s)에서 " % (names[0] + " 의 끝" if names else "에픽 끝", b["tip"][:8]), "(기본 브랜치에 있는지는 보지 않았다)"
+
+
 def _lost_documents(b: dict) -> list:
     """머지된(일부 머지 포함) 에픽인데 찾지 못한 문서의 사유. 결정 에픽은 설계문서 없이 끝나므로 보지 않는다."""
-    if b["kind"] == "decision" or not (b["stage"] in ("머지됨", "끝남") or b["stage"].startswith("일부 머지")):
+    partial = b["stage"].startswith("일부 머지")
+    if b["kind"] == "decision" or not (partial or b["stage"] in ("머지됨", "끝남")):
         return []
-    listed = field_list(b["extras"].get("산출물", ""))   # 이 칸이 있으면 specs 는 그 가운데 찾은 경로다
-    lost = [p for p in listed if p not in b["specs"]]
+    # 이 칸이 있으면 specs 는 그 가운데 찾은 경로다. 칸은 하위 항목이 한 줄로 합쳐진 글이라 이름 안의 구분자와 이름 사이의
+    # 구분자를 가를 수 없다 — 양쪽을 같은 규칙으로 쪼개 조각의 개수를 뺀다. 남는 조각이 있으면 찾지 못한 이름이 있다.
+    found = collections.Counter(piece for p in b["specs"] for piece in field_list(p))
+    lost = list(collections.Counter(field_list(b["extras"].get("산출물", ""))) - found)
+    if partial and (lost or not b["specs"]):   # 왜 없는지는 모른다 — 본 자리만 말한다
+        where, unseen = _looked_at(b)
+        if lost:
+            return ["%s 의 산출물 가운데 %s찾지 못한 것이 있다%s — %s" % (b["id"], where, unseen, " · ".join(lost))]
+        return ["%s 의 설계문서를 %s찾지 못해 미룸 표를 읽지 못했다%s" % (b["id"], where, unseen)]
     if lost:
         return ["%s 의 산출물을 찾지 못해 미룸 표를 읽지 못했다 — %s" % (b["id"], " · ".join(lost))]
     return [] if b["specs"] else ["%s 의 설계문서를 찾지 못해 미룸 표를 읽지 못했다" % b["id"]]
@@ -151,14 +167,15 @@ def _unread(report: dict) -> list:
     return out + [_line(h) for h in report["handoffs"] or [] if h["state"] == UNCOUNTED]
 
 
-def finish_verdict(report: dict) -> tuple:
-    """상태 계산의 JSON 으로 (종료 코드, 줄 목록). 읽지 못한 것이 있으면 막는 행이 있어도 3 이다."""
+def finish_verdict(report: dict, gone=(), notes=()) -> tuple:
+    """상태 계산의 JSON 으로 (종료 코드, 줄 목록). 읽지 못한 것이 있으면 막는 행이 있어도 3 이다. gone 은 사라진 설계문서의
+    사유들, notes 는 종료 코드를 바꾸지 않는 알림들(`gone_specs.unread`)."""
     rows = report["handoffs"] or []
-    unread = _unread(report)
+    unread = _unread(report) + list(gone)
     old = collections.Counter(h["receiver"] for h in rows if h["old"] and h["state"] == "처리됨")
     blocking = [h for h in rows if h["state"] in BLOCKING and not h["old"]]
     head = "UNKNOWN " + unread[0] if unread else "OPEN %d" % len(blocking) if blocking else "DONE"
-    lines = ["finish-check: " + head] + ["읽지 못함 · " + why for why in unread[1:]] + [_line(h) for h in blocking]
+    lines = ["finish-check: " + head] + ["읽지 못함 · " + why for why in unread[1:]] + list(notes) + [_line(h) for h in blocking]
     lines += ["옛 처리됨(unconfirmed_before) · %s · %d개" % kv for kv in old.items()]
     lines += ["%s · %s · %s" % (h["state"], h["item"], h["reason"]) for h in rows if h["state"] == RECEIVER_DROP]
     return (3 if unread else 1 if blocking else 0), lines
@@ -166,6 +183,9 @@ def finish_verdict(report: dict) -> tuple:
 
 def finish(L, root, a) -> int:
     """finish-check — 로드맵을 끝내도 되는지 넘김으로 본다."""
-    rc, lines = finish_verdict(L._status(root, a.roadmap))
+    import gone_specs
+    import roadmap_status
+    report = L._status(root, a.roadmap)
+    rc, lines = finish_verdict(report, *gone_specs.unread(roadmap_status.Git(str(root)), report, lambda b: _looked_at(b)[0]))
     print("\n".join(lines))
     return rc

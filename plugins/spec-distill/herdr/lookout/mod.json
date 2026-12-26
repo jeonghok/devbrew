@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "focusable": true,
+  "overlay": { "width": 0.96, "height": 0.94 },
+  "palette": [
+    { "title": "Lookout 열기", "command": "mod.open", "args": { "name": "lookout" } },
+    { "title": "Lookout — 탭으로 열기", "command": "tab.new", "args": { "mod": "lookout", "name": "Lookout" } }
+  ]
+}

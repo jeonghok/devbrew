@@ -32,7 +32,7 @@ MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
               "--leader 리더 모델(보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름)을 붙여 읽어 "
               "그 등급의 모델과 추론 강도를 Agent 호출의 model · effort 칸에 함께 싣는다(모듈이 값을 내지 못하면 두 칸을 빼고 그 사유 줄을 보인다). "
               "기본은 그 자리의 기본 등급이고, 일의 모양이 다르면 모델이 판단해 등급을 옮기며 "
-              "옮겼을 때만 고른 등급과 이유를 한 줄 알린다. "
+              "옮겼을 때만 옮기기 전 등급과 고른 등급과 이유를 한 줄 알린다. "
               "가벼운 등급은 사람이 명시한 일에만 쓴다. "
               "등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 "
               "모듈이 낸 값을 쓰고 그 줄을 사용자에게 보인다. "
@@ -40,6 +40,13 @@ MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
               "올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.")
 # 리더 모델(설계 2026-12-23-leader-model-cap AC6) — 옛 두 틀의 첫 줄 뒤에 끼운 줄과, 구현 틀의 보고 목록에 더한 구절
 LEADER_LINE = "리더 모델: <리더 모델> — 네가 다시 보내는 글에도 이 줄을 그대로 싣는다."
+SCOPE_LINE = "<사용자가 따로 정한 말이 있을 때만> 사용자가 정한 말(계획보다 앞선다): 「<글자 그대로>」"
+FIX_LINE = ("버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. "
+            "근본 해결이 승인된 요청의 범위를 넘으면 고치지 않고 멈춰, 원인과 근본 해결안을 요약에 적어 돌려보낸다. "
+            "계획에 있어도 사용자가 뒤에 뺀 수정은 하지 않는다. "
+            "요청 안에서 계획만 바꾸면 되는 일은 계획을 바꾸는 지금의 절차로 간다. "
+            "qg 지적을 돌려받아 고치는 중이면 멈추지 않고, 범위를 넘는 지적은 「손대지 않음」 과 사유로 적고 나머지를 계속한다. "
+            "구현을 하위 agent 에게 맡기면 보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다.")
 REPORT_WAS = "본 테스트 실패 이름을 싣는다."
 REPORT_NOW = "본 테스트 실패 이름 · 등급 모듈이 낸 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)(나왔으면 글자 그대로)을 싣는다."
 
@@ -73,6 +80,20 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
         self.assertNotIn("`## 마지막 보고` 절을 펜스 뒤에 그대로 붙인다", section)
         self.assertIn("펜스 뒤에 `## 마지막 보고` 절을 붙이지 않는다 — 보고는 과제 폴더 `results/` 의 결과 파일 줄이다(세션 길 · 하위 agent 길 모두).", section)
 
+    def test_team_template_lines_keep_their_places(self):   # a12.9a
+        heads = ('python3 "<SD>"/scripts/start_bundle.py ', "위 명령을 첫 걸음으로", "작업 방식: ", "자리: ", "리더 모델: ", "미리 받은 답: ", "설계의 글자 · 수용 기준",
+                 "계획 걸음이면: ", "구현 걸음이면: ", "등급 모듈이 낸 ", "과제 경계마다 ", "네 맥락은 ", "superpowers 의 ", "금지: ")
+        lines = fence_under(self.TEXT, "### team 형식 — 계획 · 구현 담당자").splitlines()
+        self.assertEqual([next((h for h in heads if l.startswith(h)), l) for l in lines], list(heads))
+
+    def test_team_seats_review_criteria_reapproval_and_resume(self):   # AC32
+        section = self.TEXT.split("\n### team 형식 — 계획 · 구현 담당자\n", 1)[1].split("\n## ", 1)[0]
+        build = next(l for l in fence_under(self.TEXT, "### team 형식 — 계획 · 구현 담당자").splitlines() if l.startswith("구현 걸음이면: "))
+        self.assertIn("REVIEW.md", build)
+        self.assertIn("### 이어 부르기", section)
+        leader = self.TEXT.split("\n### 리더 쪽\n", 1)[1].split("\n### ", 1)[0].split("\n## ", 1)[0]
+        self.assertIn("다시 승인받는다", leader)
+
     def test_no_slot_for_describing_the_job(self):
         block = fence_under(self.TEXT, "### team 형식 — 계획 · 구현 담당자")
         self.assertEqual(set(re.findall(r"<[^<>\n]+>", block)) - ALLOWED - {"<번호>"}, set())
@@ -103,6 +124,9 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                 want = want.replace("\n", "\n" + LEADER_LINE + "\n", 1)   # 첫 줄 바로 뒤에 리더 모델 줄 하나
                 self.assertEqual(want.count(REPORT_WAS), 1 if heading == "### 구현 agent" else 0, heading)
                 want = want.replace(REPORT_WAS, REPORT_NOW)
+                if heading == "### 구현 agent":   # 사용자가 정한 말 칸과 근본 해결 줄을 과제 경계 줄 바로 앞에 끼운다
+                    self.assertEqual(want.count("\n과제 경계마다 "), 1, heading)
+                    want = want.replace("\n과제 경계마다 ", "\n" + SCOPE_LINE + "\n" + FIX_LINE + "\n과제 경계마다 ", 1)
             # 기준 커밋의 글은 「리더」 로 바꾸기 전의 낱말로 쓰였다 — 기준 글에만 같은 치환을 얹는다(지금 글에 옛 낱말이 돌아오면 붉다)
             want = re.sub(r"지휘(?:자|(?= 세션))", "리더", want)
             self.assertEqual(fence_under(self.TEXT, heading), want, heading)
@@ -160,12 +184,12 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
 
     def test_one_pointer_per_step_before_the_skill_cell(self):   # AC21 · K17 — 걸음마다 「- 부를 skill:」 바로 앞
         self.assertIn("ledger record --spec <설계문서> --approval --date <YYYY-MM-DD> --choice", self.TEXT)   # 옛 형식 줄은 그대로
-        for n in (2, 3, 4, 5):
+        for n in (2, 3, 4, 5, 6, 7):
             lines = step(self.TEXT, n).splitlines()
             at = [i for i, l in enumerate(lines) if POINTER in l]
             self.assertEqual(len(at), 1, n)
             self.assertTrue(lines[at[0] + 1].startswith("- 부를 skill:"), n)
-        for n in (1, 6, 7):
+        for n in (1,):
             self.assertNotIn(POINTER, step(self.TEXT, n), n)
 
     def test_gate_docs_carry_the_head_record_human_and_the_off_path(self):
@@ -175,6 +199,7 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
             text = path.read_text(encoding="utf-8")
             self.assertIn('record --human "spec 승인"', text, path.name)
             self.assertIn("human_gate: 끔", text, path.name)
+            self.assertIn("§10 의 「꺼진 대조」", text, path.name)
 
     def test_team_guide_carries_the_three_handed_over_items(self):   # R3 설계 §1.7 — 넘겨받은 셋
         team = _TEAM_FILE.read_text(encoding="utf-8")
@@ -184,6 +209,21 @@ class ConductingTeam(unittest.TestCase):   # R2 AC17 · AC16 · AC23
                      "작업 방식과 도구는 걸음 보기(`walk_table.py next`)가 낸 칸을 쓴다 — 걸음 지시서의 부를 skill 칸은 옛 형식의 값이다"):
             self.assertIn(word, team, word)
         self.assertIn("남의 고침 확인", step(self.TEXT, 5))   # 가리키는 자리가 실재한다
+
+    def test_team_guide_says_the_five_fixes(self):   # AC33
+        for word in ("§10 의 「꺼진 대조」", "`다시 시도 plan <n> 시도 <k>`", "`다시 시도 구현 시도 <k>`", "`walk_table.py check`",
+                     "`record --human` 으로만", "이미 머지됨"):
+            self.assertIn(word, self.TEAM, word)
+        blocked = next(l for l in self.TEAM.splitlines() if l.startswith("- **관문이 정당한 길을 막으면.** "))
+        self.assertIn("§10 의 「꺼진 대조」", blocked)   # 같은 말이 「사람 줄이 될 질문.」 에도 있어 그 글머리 안에서 본다(a12.10a)
+        self.assertIn("\n- 꺼진 대조 — ", (REF / "team-files.md").read_text(encoding="utf-8").split("\n## §10 ", 1)[1].split("\n## ", 1)[0])   # 가리키는 자리가 실재한다
+
+    def test_named_bullets_of_the_team_guide_exist(self):   # 다른 지시서가 「…」 로 가리키는 글머리가 실재한다
+        heads = set(re.findall(r"^ *- \*\*(.+?)\.\*\*", _TEAM_FILE.read_text(encoding="utf-8"), re.M))
+        docs = sorted(REF.rglob("*.md")) + sorted((PLUGIN / "skills").rglob("*.md"))
+        named = {(p.name, n) for p in docs for n in re.findall(r"conducting-team\.md` 의 「([^」]+)」", p.read_text(encoding="utf-8"))}
+        self.assertLessEqual({"conductor-state-branch.md", "team-files.md"}, {p for p, _n in named})   # 가리키는 글을 실제로 찾았다
+        self.assertEqual(sorted((p, n) for p, n in named if n not in heads), [])
 
     def test_conducting_team_is_named_only_under_the_team_condition(self):   # AC5 — 옛 형식 로드맵에서는 읽으라고 하지 않는다
         self.assertEqual(unconditioned(self.TEXT), [])
@@ -199,17 +239,20 @@ class ReviewProfile(unittest.TestCase):   # R2 AC18 · K19
     def test_scope_axis_flags_unmarked_decisions(self):
         text = (REF / "docreview-profiles/design-doc.md").read_text(encoding="utf-8")
         scope = next(l for l in text.splitlines() if l.startswith("- `scope` — "))
-        for word in ("「작성자 제안」", "근거가 없", "표시도 없는 결정"):
+        for word in ("「작성자 제안」", "근거가 없", "표시도 없는 결정", "`scope` 로 낸다", "`decide`"):
             self.assertIn(word, scope, word)
 
 
 class Docs(unittest.TestCase):   # R2 AC22
     def test_team_files_documents_the_walk_table(self):
-        text = (REF / "team-files.md").read_text(encoding="utf-8")
-        for word in ("### 걸음표", "references/walk-table.md", "walk_table", "walk_table.py next --roadmap <로드맵> --job <과제>",
+        whole = (REF / "team-files.md").read_text(encoding="utf-8")
+        text = whole.split("\n### 걸음표\n", 1)[1].split("\n### ", 1)[0].split("\n## ", 1)[0]   # a12.13a — 그 절만
+        for word in ("references/walk-table.md", "walk_table", "walk_table.py next --roadmap <로드맵> --job <과제>",
                      "walk_table.py check", "관문은 이 표로 바뀌지 않는다", "기본 표로 넘어가지 않는다", "계획 n/m",
-                     H.LATER_ANSWER, H.NOT_TOUCHED, "(끝남)", "다음 걸음의 칸으로") + W.COLUMNS:
+                     "(끝남)", "다음 걸음의 칸으로") + W.COLUMNS:
             self.assertIn(word, text, word)
+        for word in (H.LATER_ANSWER, H.NOT_TOUCHED):   # 사람 줄의 알림 — §2 에 산다
+            self.assertIn(word, whole.split("\n## §2 ", 1)[1].split("\n## ", 1)[0], word)
 
 
 if __name__ == "__main__":

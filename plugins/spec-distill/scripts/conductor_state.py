@@ -13,12 +13,15 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
+import fcntl
 import json
 import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -63,6 +66,10 @@ ASK_NO_EPIC = "로드맵 밖"
 # 시각 꼴 하나 — `\d` 를 쓰지 않는다(다른 문자 체계의 숫자가 지나간다). 꼴만 본다: 달력 검사는 parse_stamp 몫이다.
 STAMP_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} [+-][0-9]{4}")
 ASK_EPIC_RE = re.compile(r"[A-Z][0-9]+[a-z]?")
+ASK_TASK_MAX = 40   # 로드맵 밖 과제 이름의 길이
+ASK_EPIC_WANT = ("에픽은 에픽 이름 · %s · %s(<과제 이름>) 가운데 하나다 — 과제 이름은 글자나 숫자로 시작하고 "
+                 "글자 · 숫자 · _ · . · - 만 쓰는 %d자 이하의 한 낱말" % (ASK_NO_EPIC, ASK_NO_EPIC, ASK_TASK_MAX))
+_BLANK_LETTERS = "\u115f\u1160\u3164\uffa0"   # 한글 채움 글자 — 글자로 분류되지만 화면에는 빈칸이다
 OPTIONAL_SECTIONS = ("작업", EPIC_PR, ASKING, TRUST, HOLDERS)
 RETIRED_SECTIONS = ("레포 설정", "시작 승인")  # 읽기에서 줄 검사 없이 버리고 쓰기에서 머리를 쓰지 않는 옛 절
 RECORDED_MISSING = "PR %s 이 PR 캐시에 없다 — 리더를 돌려 캐시를 채운다"
@@ -91,6 +98,10 @@ class OldPrRows(MachineError):
 class WriterStop(MachineError):
     """판 · writer 문장 — 메시지 끝이 할 일(업데이트 · 다시 설치 · writer 줄 확인)이다."""
     action_in_message = True
+
+
+class NotHolder(MachineError):
+    """지휘 표지가 이 세션 것이 아니다 — 다시 해도 쓸 수 없다."""
 
 
 # ── 경로 ─────────────────────────────────────────────────────────────────────
@@ -166,6 +177,21 @@ def no_pr_row(branch: str, when: str, session: str) -> dict:
     return row
 
 
+def _task_letter(ch: str) -> bool:   # `\w` 는 ½ · ① 같은 숫자 꼴 기호까지 받는다
+    return (ch.isalpha() or ch.isdecimal()) and ch not in _BLANK_LETTERS
+
+
+def ask_epic_ok(cell: str) -> bool:
+    """「지금 묻는 질문」 의 에픽 칸 — 에픽 이름 · 로드맵 밖 · 로드맵 밖(<과제 이름>). 과제 이름은 원격에 올라가고 남이 쓴 STATUS 에서도 읽는다."""
+    if ASK_EPIC_RE.fullmatch(cell) or cell == ASK_NO_EPIC:
+        return True
+    head = ASK_NO_EPIC + "("
+    if not (cell.startswith(head) and cell.endswith(")")):
+        return False
+    name = cell[len(head):-1]
+    return 0 < len(name) <= ASK_TASK_MAX and _task_letter(name[0]) and all(_task_letter(ch) or ch in "_.-" for ch in name)
+
+
 def _check_row(section: str, row: dict, where: str):
     if section == "PR" and row["번호"] == NO_PR:
         if row["상태"] != NO_PR_STATE or any(row[c] != "-" for c in NO_PR_BLANK):
@@ -188,8 +214,8 @@ def _check_row(section: str, row: dict, where: str):
         if not PR_NUMBER_RE.fullmatch(row["번호"]):
             raise MachineError("%s: PR 번호는 `#<숫자>` 다: %r" % (where, row["번호"]))
     if section == ASKING:
-        if not ASK_EPIC_RE.fullmatch(row["에픽"]) and row["에픽"] != ASK_NO_EPIC:
-            raise MachineError("%s: 에픽은 에픽 이름이거나 %s 다: %r" % (where, ASK_NO_EPIC, row["에픽"]))
+        if not ask_epic_ok(row["에픽"]):
+            raise MachineError("%s: %s: %r" % (where, ASK_EPIC_WANT, row["에픽"]))
         if row["종류"] not in ASK_KINDS:
             raise MachineError("%s: 종류는 %s 중 하나다: %r" % (where, " · ".join(ASK_KINDS), row["종류"]))
         if row["건 길"] not in ASK_VIA:
@@ -417,13 +443,44 @@ def takeover(d: Path, session: str):
     return prev
 
 
+LOCK_WAIT = 10   # 다른 쓰기가 끝나기를 기다리는 초
+
+
+@contextlib.contextmanager
+def locked(d: Path, what: str = "기계 상태"):
+    """폴더 `d` 의 파일을 읽고 고쳐 저장하는 동안 다른 명령의 쓰기를 막는다 — 읽기부터 저장까지 이 안에서 한다. 폴더 자신에 잠금을
+    걸어 새 파일이 생기지 않고, 프로세스가 죽으면 풀린다. LOCK_WAIT 초 안에 잡지 못하면 MachineError 다. 파일 잠금이
+    안 되는 파일 시스템이면 한 줄을 알리고 잠금 없이 간다. 겹쳐 잡으면 자기를 기다린다.
+    `what` 은 오류 글에서 부르는 이름이다."""
+    try:
+        fd = os.open(str(d), os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as exc:
+        raise MachineError("%s 폴더를 열지 못했다: %s (%s)" % (what, d, exc.strerror))
+    try:
+        end = time.monotonic() + LOCK_WAIT
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    raise MachineError("다른 명령이 %s에 쓰고 있어 %s초를 기다렸으나 끝나지 않았다" % (what, LOCK_WAIT))
+                time.sleep(0.05)
+            except OSError as exc:   # 파일 잠금이 안 되는 파일 시스템
+                print("[spec-distill] %s 폴더를 잠그지 못해 잠금 없이 간다 — %s: %s" % (what, d, exc), file=sys.stderr)
+                break
+        yield
+    finally:
+        os.close(fd)
+
+
 def save(path: Path, roadmap_rel: str, data: dict, session: str) -> None:
-    """표지를 쥔 세션만 쓴다. 임시 파일 + os.replace 로 원자적으로."""
+    """표지를 쥔 세션만 쓴다. 임시 파일 + os.replace 로 원자적으로. 읽은 것을 고쳐 쓰는 것이면 읽기부터 `locked` 안에서 한다."""
     path = Path(path)
     _need_session(session)
     owner = holder(path.parent)
     if owner != session:
-        raise MachineError("표지가 이 세션 것이 아니다(쥔 세션: %s) — 읽기 전용이다" % (owner or "없음"))
+        raise NotHolder("표지가 이 세션 것이 아니다(쥔 세션: %s) — 읽기 전용이다" % (owner or "없음"))
     text = render_machine(roadmap_rel, data)
     if parse_machine(text, roadmap_rel) != _normalized(data):
         raise MachineError("쓴 글을 다시 읽으면 넣은 값과 다르다 — 칸 값에 구분자가 섞였다")
@@ -443,8 +500,8 @@ def save(path: Path, roadmap_rel: str, data: dict, session: str) -> None:
 # ── 설계문서의 절 ────────────────────────────────────────────────────────────
 
 def ledger_rulings(text: str) -> list:
-    """실행 방식 원장의 판정 줄 — `Ruling:` 이 든 줄."""
-    return [l.strip() for l in text.splitlines() if workflow_superpowers.ruling_said(l) is not None]
+    """실행 방식 원장의 판정 줄 — 줄 나눔과 판정 규칙은 `workflow_superpowers` 의 것이다."""
+    return [l.strip() for l in workflow_superpowers.ledger_text_lines(text) if workflow_superpowers.ruling_said(l) is not None]
 
 
 # ── 넘김 ─────────────────────────────────────────────────────────────────────

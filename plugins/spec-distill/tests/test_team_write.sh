@@ -1757,7 +1757,7 @@ gx "$SRC" rm -q -- docs/x/gone-seed.audit.md && gx "$SRC" commit -qm gone-seed-r
 plant "$SRC" "$SRCO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
 assert_eq "$(srccheck)" "1" "AC1 넣었다 지운 기록: 커밋했다 지운 framing 꼴 파일의 줄은 rc 1"
 assert_contains "$(cat "$T/chk.txt")" "출처 docs/x/gone-seed.audit.md 가 지금 HEAD 에 없고 출처 커밋 ${gone_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 넣었다 지운 기록: 사유"
-assert_contains "$(cat "$T/chk.txt")" "그 파일을 되살리거나 기본 브랜치에 먼저 머지한다" "AC1 넣었다 지운 기록: 할 일"
+assert_contains "$(cat "$T/chk.txt")" "그 파일을 되살리거나 기본 브랜치에 먼저 머지 커밋으로 머지한다" "AC1 넣었다 지운 기록: 할 일"
 # 얕은 복제 — 지운 커밋과 그 앞 커밋만 든 복제에서는 기준 이력을 읽을 수 없어 검사 불가다(--no-local 이 아니면 depth 를 무시한다)
 rm -rf "$T/shal"
 git clone -q --no-local --depth 2 "file://$T/src" "$T/shal"
@@ -2050,7 +2050,7 @@ edit_plant_revert docs/iv/t-brief-interview.md "  > 팀 폴더를 만들어 달�
 gx "$SRC" rm -q -- docs/iv/t-brief-interview.md && gx "$SRC" commit -qm brief-removed || no "픽스처: brief 를 지워 커밋하지 못했다"
 assert_eq "$(srccheck)" "1" "AC41 조상이 아닌 커밋에서 옮긴 뒤 brief 를 지움: rc 1"
 gx "$SRC" cat-file -e refs/remotes/origin/HEAD:docs/iv/t-brief-interview.md 2>/dev/null && ok "픽스처: 지운 brief 는 기준에 있던 파일이다" || no "픽스처: 지운 brief 가 기준에 없다"
-assert_contains "$(cat "$T/chk.txt")" "출처 docs/iv/t-brief-interview.md 가 지금 HEAD 에 없고 출처 커밋 ${EPR:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다 — 기준 이력 밖의 출처는 지금 HEAD 에도 있어야 받는다. 그 파일을 되살리거나 기본 브랜치에 먼저 머지한다" "AC41 기준에 있던 brief 를 고쳐 옮긴 뒤 지움: 사유가 확인한 것만 말한다"
+assert_contains "$(cat "$T/chk.txt")" "출처 docs/iv/t-brief-interview.md 가 지금 HEAD 에 없고 출처 커밋 ${EPR:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다 — 기준 이력 밖의 출처는 지금 HEAD 에도 있어야 받는다. 그 파일을 되살리거나 기본 브랜치에 먼저 머지 커밋으로 머지한다" "AC41 기준에 있던 brief 를 고쳐 옮긴 뒤 지움: 사유가 확인한 것만 말한다"
 gx "$SRC" checkout -q "$brief_before" -- docs/iv/t-brief-interview.md && gx "$SRC" commit -qm brief-back || no "픽스처: 지운 brief 를 되살리지 못했다"
 cp "$T/src.o" "$SRCO"
 assert_eq "$(srccheck)" "0" "AC41 brief 를 되살린 뒤의 사본은 rc 0(양성 짝)"

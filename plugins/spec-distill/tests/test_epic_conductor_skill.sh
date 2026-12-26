@@ -31,7 +31,7 @@ assert_contains "$(sec '### 2. 로드맵 정하기')" '둘째 칸이 `검사 불
 assert_not_contains "$(sec '### 2. 로드맵 정하기')" '줄마다 `<경로><탭><끝나지 않은 에픽 수>` 다. 하나면' "로드맵 정하기: 검사 불가 칸 없이 하나면으로 잇던 옛 문장이 없다"
 S3="$(sec '### 3. 맞추기 명령')"
 for lit in 'conductor_sync.py" --roadmap "<로드맵>"' '세션 번호는 스스로 읽는다' '읽기 전용' '`--takeover`' '「읽기만」 을 권한다' '넘겨받기 — 그 세션은 쓰기를 멈춘다' \
-           '`AskUserQuestion`' '옛 판이 쓴 PR 캐시 줄' '「옛 PR 캐시 다시 채우기」' '그 밖 모두' '기본 브랜치 확인 실패' '표지를 풀고'; do
+           '`AskUserQuestion`' '옛 판이 쓴 PR 캐시 줄' '「옛 PR 캐시 다시 채우기」' '실행 원장 · 거두기' '시간 제한' '그 밖 모두' '기본 브랜치 확인 실패' '표지를 풀고'; do
   assert_contains "$S3" "$lit" "맞추기 명령 절: $lit"
 done
 for lit in 'conductor_ledger.py" claim' 'conductor_ledger.py" takeover' 'state_path.py" session-id' 'control_plane.py" show "<로드맵>"' 'claim_rc' 'default_rc' 'repo_defaults.py'; do

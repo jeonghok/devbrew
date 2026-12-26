@@ -9,8 +9,13 @@
 종료 코드: 0 됨(관문 열림 포함) · 1 관문 닫힘 · 2 사용법 · 3 파일을 읽거나 쓰지 못함(상태 파일을 읽지 못함 포함) ·
 4 받지 않음(`open` 거절 · 그 상태에서 할 수 없는 쓰기).
 
-쓰기 명령은 그 대상의 마지막 리뷰에만 쓴다 — 상태 파일 경로를 인자로 받지 않는다. 보는 것은 상태 파일 · 거기 적힌
+쓰기 명령은 그 대상의 마지막 리뷰에만 쓴다 — 상태 파일 경로를 인자로 받지 않는다. 판정에 보는 것은 상태 파일 · 거기 적힌
 경로의 파일 · 보관 폴더 · git · 인자뿐이다.
+
+`back --reported` 는 리더가 담당자의 최종 보고를 받았다고 알리는 것이다. 결과를 얻었고 보관 폴더에 끝남 표시(`worker-done`)도 있으면
+상태 파일을 쓴 뒤 그 담당자의 자리를 `conductor_ledger.cleanup_agent` 로 거두고, 그 일을 첫 줄 뒤에 `담당자의 자리 · ` 줄로 낸다.
+이 정리는 지휘 장부 · 주인 기록 · 담당자의 워크트리 · 보이는 세션도 보고, 장부와 주인 기록을 고친다.
+거두지 못해도 판정과 종료 코드는 같다.
 """
 from __future__ import annotations
 
@@ -20,8 +25,10 @@ import copy
 import datetime
 import functools
 import json
+import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -49,6 +56,7 @@ FIRST_AFTER = ("막는 지적 없음", "사용자가 남김", "리뷰 없이 감
 FAILED_CLOSES = ("다시 보냄", "리뷰 없이 감")
 OPEN_HANDLINGS = (F.NO_HANDLING, F.RETURNED_AGAIN)
 
+WORKER_DONE = "worker-done"   # 담당자가 끝에 보관 폴더에 두는 끝남 표시
 REPORT_KIND = "report"
 RESOURCE_KIND = "qg 보관"
 LEGACY_TRACES = ("pr-body", "ledger")
@@ -499,8 +507,37 @@ def apply_outcome(reviews: List[F.Review], out: A.Outcome) -> F.Review:
     return review
 
 
+def _worker_done(folder: Path) -> bool:
+    """보관 폴더에 끝남 표시가 보통 파일로 있나 — 링크와 폴더는 표시가 아니다."""
+    try:
+        return stat.S_ISREG(os.lstat(str(folder / WORKER_DONE)).st_mode)
+    except FileNotFoundError:
+        return False
+
+
+def _put_worker_away(ctx: Ctx, review: F.Review, folder: Path) -> List[str]:
+    """최종 보고를 받은 담당자의 자리를 거두고 알릴 줄들을 낸다. 결과나 끝남 표시가 없으면 부르지 않는다. 거두지 않은 까닭은 모두 한
+    줄이다. 상태 파일은 이미 썼으므로 어떤 예외도(Ctrl-C 와 SystemExit 도) 밖으로 내지 않는다."""
+    try:
+        missing = [] if is_obtained(review) else ["보관 폴더에서 얻은 결과"]
+        missing += [] if _worker_done(folder) else ["끝남 표시 %s" % WORKER_DONE]
+        name = _worker_name(review)
+        if missing:
+            said = ["거두지 않았다 — 없는 것: %s" % " · ".join(missing)]
+        elif name != name.strip() or L.cs.SEP in name or not any(c.isalnum() for c in name):
+            said = ["거두지 않았다 — 상태 파일에서 담당자의 이름을 얻지 못했다: %r" % name]
+        else:
+            rc, said = L.cleanup_agent(ctx.root, ctx.a.roadmap, L.session_or_fail(None), name)
+            said = said if rc == RC_OK else ["다 거두지 못했다(종료 코드 %d) — %s" % (rc, " · ".join(said) or "까닭을 받지 못했다")]
+    except BaseException as exc:   # noqa: BLE001 — 이 뒤에 하는 일은 줄을 내는 것뿐이다
+        said = ["거두다 멈췄다 — %s: %s" % (type(exc).__name__, exc)]
+        if not isinstance(exc, Exception):   # 중간에 끊겼다 — 어디까지 지웠는지 정리가 말하지 못했다
+            said = [said[0] + " · 자리가 어떤 상태인지는 확인하지 못했다"]
+    return ["담당자의 자리 · " + " ".join(x.splitlines()).encode("utf-8", "backslashreplace").decode("utf-8") for x in said]
+
+
 def c_back(ctx: Ctx) -> int:
-    """보내는 중 · 보냄 → 돌아옴(또는 바로 닫힘). 보관 폴더의 파일만 본다."""
+    """보내는 중 · 보냄 → 돌아옴(또는 바로 닫힘). 판정은 보관 폴더의 파일만 본다 — `--reported` 의 정리는 판정을 쓴 뒤의 일이다."""
     reviews, path = ctx.last()
     review = reviews[-1]
     if review.stage not in ("보내는 중", "보냄"):
@@ -509,7 +546,9 @@ def c_back(ctx: Ctx) -> int:
     out = A.read_archive(path.parent, review)
     apply_outcome(reviews, out)
     _write(path, review)
-    print("\n".join([BACK_NEXT] + out.notices))
+    print("\n".join([BACK_NEXT] + out.notices), flush=ctx.a.reported)   # 정리는 오래 걸릴 수 있다 — 판정부터 낸다
+    if ctx.a.reported:
+        print("\n".join(_put_worker_away(ctx, review, path.parent)))
     return RC_OK
 
 
@@ -1613,7 +1652,8 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("send", parents=parents["send"])
     p.add_argument("--phase", required=True, choices=("start", "done"))
     p.add_argument("--worker")
-    sub.add_parser("back", parents=parents["back"])
+    p = sub.add_parser("back", parents=parents["back"])
+    p.add_argument("--reported", action="store_true")
     p = sub.add_parser("record", parents=parents["record"])
     p.add_argument("--input")
     p = sub.add_parser("next", parents=parents["next"])

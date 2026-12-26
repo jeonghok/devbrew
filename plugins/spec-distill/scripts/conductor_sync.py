@@ -3,7 +3,7 @@
 """conductor_sync.py — 지휘 걸음 1(맞추기)의 정해진 차례를 명령 하나로 돈다.
 
 차례: 자리 → 원격 받기 → 작업 목록 → 표지 → 기본 브랜치 → 앞 세션의 질문 창 → PR 캐시 → 상태 브랜치 → 세션 담당자
-→ 스위트 잠금 → 실행 원장 → (표지를 새로 잡았거나 넘겨받았을 때만) 주인 모를 worktree · 판 차이 → 차례 표 읽기
+→ 스위트 잠금 → 실행 원장 → (표지를 새로 잡았거나 넘겨받았을 때만) 거두기 · 주인 모를 worktree · 판 차이 → 차례 표 읽기
 → 지난 시간 · 자리 글 → 끝 묶음.
 지난 시간은 어느 구간보다 먼저(표지를 잡거나 캐시를 쓰기 전에) 읽어 두었다가 자리 글 구간에서 낸다.
 앞 세션의 질문 창 구간은 다른 세션이 「질문 창」 으로 건 줄을 `conductor_status.py waiting lower-others` 로 내린다(돌 때마다).
@@ -19,7 +19,9 @@ live 가 있으면 내 자식 · finished 뿐이면 지울 줄. 내 것이 없�
 보고 폴더의 파일 수, team 형식은 과제 폴더의 결과 폴더를 가리키는 글, 형식을 모르면 그 사실.
 
 기계 상태 · 상태 브랜치는 직접 쓰지 않는다 — 쓰는 일은 부르는 스크립트(원장 · 상태 브랜치 · 현황)가 한다.
-표의 줄을 지우거나 터미널을 닫지 않는다 — 어긋난 줄을 낼 뿐이다.
+세션 담당자 표의 줄을 지우거나 터미널을 닫지 않는다 — 어긋난 줄을 낼 뿐이다.
+거두기 구간은 끊겨 남은 qg 담당자의 워크트리와 qg 코드 사본을 `reclaim.py sweep` 으로 지운다. 그 조건은 그 파일이 정한다. 거두지 못해도
+맞추기는 이어지고 종료 코드도 같다.
 
 명령줄: conductor_sync.py --roadmap <로드맵> [--session <세션>] [--takeover]
 종료 코드: 0 · 멈춤이면 그 구간의 종료 코드(세션 번호 없음 3 · 다른 세션이 쥠 5 · 기계 상태 읽기 불가 3 …) · 2 사용법.
@@ -49,6 +51,7 @@ import conductor_state as cs  # noqa: E402
 import conductor_status as CS  # noqa: E402
 import conductor_toc as TOC  # noqa: E402
 import control_plane as CP  # noqa: E402
+import reclaim  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_status as RS  # noqa: E402
 import team_layout as TL  # noqa: E402
@@ -86,6 +89,10 @@ WAITING_HEAD = "사용자를 기다리는 질문 (오래된 순)"
 QUIET_TAIL = " · 기다리는 질문 없음   (STATUS "
 RULES_ZERO = "0줄"
 NEEDED = ("STATUS", "다른 로드맵과 닿는 것", "사용자를 기다리는 질문")   # 이상 없음 꼴의 현황 화면에 있어야 할 줄
+NOTHING_TO_RECLAIM = "거둘 것 없음"   # `reclaim.py sweep` 이 지울 것도 남길 것도 없을 때 내는 한 줄
+RECLAIM_UNREAD = 4   # `reclaim.py` 가 레포를 읽지 못했을 때의 종료 코드
+# 거두기가 스스로 정한 시간에 마지막 지우기와 그 뒤의 확인을 더한 것 — 이보다 먼저 끊으면 지우는 도중에 끊긴다
+RECLAIM_WAIT = reclaim.BUDGET_S + reclaim.REMOVE_S + 3 * reclaim.COMMAND_S
 LOWERED = PREFIX + "내린 줄 "   # `waiting lower-others` 가 끝에 내는 한 줄의 머리
 
 
@@ -113,17 +120,23 @@ def anomaly(name, text, raw):
     indented(raw)
 
 
-def run(argv):
-    """(rc, 표준 출력 줄들, 표준 오류 줄들) — 부른 곳을 작업 폴더로."""
+CUT_OFF, NOT_RUN = 124, 127   # 자식의 종료 코드가 없을 때 `run` 이 내는 것
+
+
+def run(argv, timeout=None):
+    """(rc, 표준 출력 줄들, 표준 오류 줄들) — 부른 곳을 작업 폴더로. timeout(초)을 넘기면 끝내고 CUT_OFF 와 그때까지 낸 줄이다."""
     try:
-        p = subprocess.run(argv, capture_output=True, encoding="utf-8", errors="replace")
+        p = subprocess.run(argv, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired as exc:   # 낸 글은 encoding 을 줘도 바이트로 온다
+        out, err = ((t or b"").decode("utf-8", "replace").splitlines() for t in (exc.stdout, exc.stderr))
+        return CUT_OFF, out, err + ["%g초 안에 끝나지 않아 멈췄다" % timeout]
     except OSError as exc:
-        return 127, [], ["실행하지 못했다 — %s" % exc]
+        return NOT_RUN, [], ["실행하지 못했다 — %s" % exc]
     return p.returncode, p.stdout.splitlines(), p.stderr.splitlines()
 
 
-def script(name, *args):
-    return run([sys.executable, str(HERE / name), *args])
+def script(name, *args, timeout=None):
+    return run([sys.executable, str(HERE / name), *args], timeout)
 
 
 def reason_of(lines, rc):
@@ -532,6 +545,38 @@ def seg_progress(roadmap):
         segment("실행 원장", "%d개 · 가장 늦은 고침 %s — 다시 보기: %s" % (len(stamps), max(stamps), again))
 
 
+def _told(fn, *args):
+    """fn 이 낸 줄들과 그것이 화면에 낸 줄들. 어떤 실패도 한 줄이다 — 거두기는 맞추기를 멈추지 않는다."""
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            lines = fn(*args)
+    except Exception as exc:  # noqa: BLE001
+        lines = ["장부의 자원 줄을 맞추지 못했다 — " + " ".join(("%s: %s" % (type(exc).__name__, exc)).split())]
+    return said.getvalue().splitlines() + lines
+
+
+def seg_reclaim(root, roadmap, sid):
+    """끊겨 남은 자리를 거두고, 늦게 생긴 워크트리를 적고, 없어진 자리의 자원 줄을 뺀다. 거두기가 먼저다 — 주인 기록이 없던 자리는 이번에
+    지우지 않고, 지금 적은 기록으로 다음 시작부터 가린다(AC11)."""
+    rc, out, err = script("reclaim.py", "sweep", "--repo", root, timeout=RECLAIM_WAIT)
+    said = _told(L.adopt_worktrees, root, roadmap, sid) + _told(L.settle_resources, root, roadmap, sid)
+    raw = out + err + list(dict.fromkeys(said))   # 장부를 읽지 못하면 둘이 같은 까닭을 낸다
+    if raw == [NOTHING_TO_RECLAIM] and not rc:
+        return segment("거두기", NOTHING_TO_RECLAIM)
+    if rc in (RECLAIM_UNREAD, NOT_RUN) and not out:
+        text = "거두지 못했다(종료 코드 %d)" % rc
+    elif rc == CUT_OFF:
+        text = "도중에 끊었다 — 아래 줄 말고 더 거둔 것이 있는지는 모른다"
+    elif rc or not out:
+        text = "끝까지 돌았는지 모른다(종료 코드 %d) — 아래 줄 말고 더 거둔 것이 있는지도 모른다" % rc
+    elif out == [NOTHING_TO_RECLAIM]:
+        text = "%s · 알릴 줄 %d" % (NOTHING_TO_RECLAIM, len(raw) - 1)
+    else:
+        text = "거둔 것이나 남긴 것이 있다"
+    anomaly("거두기", text, raw)
+
+
 def seg_orphans(roadmap):
     rc, out, err = script("conductor_ledger.py", "orphans", "--roadmap", roadmap)
     if rc or err or len(out) != 1 or "\t" in out[0]:
@@ -690,6 +735,8 @@ def sync(roadmap, given, takeover) -> int:
     seg_suite(roadmap)
     seg_progress(roadmap)
     if first:
+        seg_reclaim(root, roadmap, sid)
+        machine = machine_of(root, roadmap)[0]   # 거두기가 자원 줄을 뺐을 수 있다 — 끝 묶음이 그 줄을 센다
         seg_orphans(roadmap)
         seg_version()
     toc = seg_toc()

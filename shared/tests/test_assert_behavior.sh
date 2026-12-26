@@ -17,7 +17,7 @@ set -u
 # 커버리지 대조 대상 아님"으로 분류해 선언(`# guards:`)이 검증되지 않은 채 남는다
 # 〔실측: 2026-08-17 리뷰 라운드 1 I1 — 그 결과 선언 보유 3파일이 전부 자기제외돼
 # bidirectional 락의 방향 A(:76-89)·방향 B(:91-102)가 산 대상 0개였다〕. 관례는
-# test_guards_coverage_bidirectional.sh:23 · test_guards_declaration_mapping.sh:13.
+# test_guards_coverage_bidirectional.sh:23.
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "shared/tests/assert.sh"
   exit 0
@@ -28,9 +28,8 @@ t_ok() { pass=$((pass+1)); echo "  ✓ $1"; }
 t_no() { fail=$((fail+1)); echo "  ✗ $1"; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/assert-behav.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
-# 파일 대상 헬퍼의 픽스처. `absent-file` 은 **만들지 않는다** — 부재 시 fail-closed 인지가
-# 아래 probe 목록의 마지막 항목이고, 그 이빨은 이관 전 test_adversarial_model_consistency.sh:39
-# 의 주석이 실측으로 기록한 것이다("없는 파일에 grep 하면 부재 검사가 vacuous 하게 통과한다").
+# 파일 대상 헬퍼의 픽스처. `absent-file` 은 **만들지 않는다** — 부재 시 fail-closed 인지를
+# 아래에서 잰다. 없는 파일에 grep 하면 부재 검사가 vacuous 하게 통과하기 때문이다.
 printf 'NEEDLE here\n' > "$TMP/present.txt"
 printf 'prefix -v suffix\n' > "$TMP/dashpattern.txt"
 
@@ -106,16 +105,13 @@ out="$(probe 'assert_eq "a" "a" "성공"')"; rc=$?
   || t_no "행동: 성공 경로가 non-zero — 항상-실패 헬퍼"
 
 # 실패 줄의 **접두**를 못박는다. 위 루프의 `*"의도적 실패"*` 검사는 메시지가 나오는지만
-# 보므로 **접두 변경에 완전히 불변**이다. 그런데 이 계획의 여러 자리가 `^  ✗ ` 로 실패 줄을
-# 골라낸다 — Task 16 의 변이 B `report()` · 카나리아 mutation E · Step 3 무변이 진단,
-# Task 35 의 변이 6b, 그리고 Task 35 콜아웃의 샘플 출력 줄(문서가 약속하는 기대 출력).
-# 접두가 바뀌면 그 다섯 자리가 **조용히 0건**이 된다. 실제로 그런 판본이 있었다: 넷이
-# 이 리포 어디에도 없는 `NO:` 를 찾고 있었고, 실행자는 아무 줄도 못 받았다(2026-08-17
-# fix round 5 실측). 그래서 접두 자체가 락 대상이다.
+# 보므로 **접두 변경에 완전히 불변**이다. 그런데 `tools/suite/run-all.sh` 와 spec-distill 의
+# `merge_check.py` 는 실패 이름을 `✗ ` 줄에서 뽑는다 — 접두가 바뀌면 어느 단언이 실패했는지
+# 그 두 자리가 이름을 뽑지 못한다. 그래서 접두 자체가 락 대상이다.
 out="$(probe 'no "접두 프로브"')"
 grep -q '^  ✗ 접두 프로브$' <<< "$out" \
-  && t_ok "출력: 실패 줄 접두가 '  ✗ ' 다 (진단 grep 다섯 자리의 계약)" \
-  || t_no "출력: 실패 줄 접두가 '  ✗ ' 가 아니다 — 그 다섯 자리가 조용히 0건이 된다"
+  && t_ok "출력: 실패 줄 접두가 '  ✗ ' 다 (run-all.sh · merge_check.py 가 읽는 접두)" \
+  || t_no "출력: 실패 줄 접두가 '  ✗ ' 가 아니다 — run-all.sh · merge_check.py 가 실패 이름을 못 뽑는다"
 # 음의 짝 — 성공 줄도 함께 잰다. 실패 줄만 보면 "모든 줄이 ✗ 로 시작"하는 판본도 통과한다.
 out="$(probe 'ok "접두 프로브"')"
 grep -q '^  ✓ 접두 프로브$' <<< "$out" \

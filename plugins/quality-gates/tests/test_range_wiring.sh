@@ -154,14 +154,12 @@ case_text_locks() {
   local S3W; S3W="$(awk '/^### Step 3 — reviewers$/{f=1;next} f&&/^### Step 3\.5/{exit} f' "$SK")"
   assert_contains "$S3W" '- `PROJECT_DIR` = P0 의 `project_dir` — 범위 모드에서 P2b 의 리뷰 트리 펜스가 `review_tree: <경로>` 를 냈으면 그 경로다.' \
     "Step 3: 모든 dispatch 의 PROJECT_DIR 는 범위 모드의 리뷰 트리 경로"
-  assert_contains "$(awk '/^\*\*다른 전제 각도 — codex/{f=1} f&&/^\*\*Capture the runner/{exit} f' "$SK")" '`<project_dir>` 는 Step 3 의 `PROJECT_DIR` 다(범위 모드의 리뷰 트리면 그 경로 — 러너가 그리로 `cd` 한다)' \
-    "Step 3: codex 러너의 project_dir 도 리뷰 트리"
   assert_contains "$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### Step 4 /{exit} f' "$SK")" '`<project_dir>` = Step 3 의 `PROJECT_DIR`' "Step 3.5: 재비판의 project_dir 도 리뷰 트리"
-  # 지우기 실패 안내 — 세션 정리(qg-gc.py)는 worktrees/ 를 건드리지 않는다. 거짓 약속이 없고 직접 지우는 명령이 있다(양의 짝).
+  # 지우기 실패 안내 — 세션 정리(qg-gc.py)는 worktrees/ 를 건드리지 않는다. 거짓 약속이 없고, 강제로 지우는 명령을 권하지 않는다(실제로 돌린 짝은 case_review_tree 에).
   local RMF; RMF="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SK" | fence_with 'review-tree.txt')"
   assert_not_contains "$RMF" '세션 정리가 회수' "Final verdict: 지우기 실패 안내가 세션 정리가 회수한다고 약속하지 않는다"
   assert_not_contains "$(cat "$SK" "$RM" "$SF")" '오래된 세션 정리가 회수' "SKILL · README · state-file-format: 리뷰 트리를 세션 정리가 회수한다는 문장이 없다"
-  assert_contains "$RMF" "git worktree remove --force \\\"\$(cat \"\$RD/review-tree.txt\")\\\"" "Final verdict: 실패 안내가 git worktree remove 와 큰따옴표로 감싼 실제 경로를 보인다(공백 경로)"
+  assert_not_contains "$RMF" 'git worktree remove --force' "Final verdict: 실패 안내가 강제로 지우는 명령을 권하지 않는다"
   assert_not_contains "$RMF" "--force \$(cat" "Final verdict: 실패 안내의 경로가 따옴표 없이 펼쳐지지 않는다"
 
   local P3W; P3W="$(awk '/^\*\*P3 — /{f=1} /^## Flow/{f=0} f' "$SK")"
@@ -177,7 +175,21 @@ case_text_locks() {
   # 한 실행은 한 번 지난다 — 캐시는 이 실행 동안만 쓰고, 뒤 반복이 다시 쓴다는 문구가 없다
   assert_contains "$(awk '/^### Step 1b /{f=1;next} f&&/^### Step 3 /{exit} f' "$SK")" '`$degraded_reason`, `$degraded` for the turn.' "Step 1b: 캐시는 이 실행(턴) 동안 쓴다"
   assert_not_contains "$(awk '/^### Step 1b /{f=1;next} f&&/^### Step 3 /{exit} f' "$SK")" 'later iterations' "Step 1b: 뒤 반복이 캐시를 다시 쓴다는 옛 문구가 없다(위 양성 짝)"
-  assert_contains "$(awk '/^\*\*다른 전제 각도 — codex/{f=1} f&&/^\*\*Capture the runner/{exit} f' "$SK")" '<산출물 경로> --range "$(sed -n '"'s/^start: //p'"' "$RD/range-scope.txt")" "$(sed -n '"'s/^end: //p'"' "$RD/range-scope.txt")"' "Step 3: codex 러너에 범위 파일의 두 커밋을 sed 로 넘긴다"
+  # codex 가 읽는 트리 — 표의 네 칸을 커밋하지 않은 변경이 있는 레포에서 실제로 돌린다
+  local CX RDX RX mode sealed; RDX="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; RX="$RDX/repo"
+  printf 'status: ok\nstart: aaa111\nend: bbb222\n' > "$RDX/range-scope.txt"; printf 'status: ok\nhead_commit: ccc333\n' > "$RDX/topic-scope.txt"
+  git init -q "$RX"; echo old > "$RX/a.txt"; git -C "$RX" add -A; git -C "$RX" -c user.name=t -c user.email=t@t commit -qm x; echo new > "$RX/a.txt"
+  codex_commit() {   # <표의 첫 칸> → 그 줄의 COMMIT= 값을 돌린 결과
+    CX="$(awk '/^\*\*다른 전제 각도 — codex/{f=1} f&&/^#### /{exit} f' "$SK" | awk -v m="| $1 | " 'index($0, m)==1{sub(/^.*\| `/, ""); sub(/` \|$/, ""); print}' | sed 's/<session-id>/tablesess01/')"
+    ( cd "$RX" && QG="$PLUGIN_ROOT" RD="$RDX" bash -c "printf '%s' ${CX:-없음}" )
+  }
+  assert_eq "$(codex_commit range)" "bbb222" "Step 3: 범위 모드의 codex 는 범위 파일의 끝 커밋을 읽는다"
+  assert_eq "$(codex_commit 'topic (`status: ok`)')" "ccc333" "Step 3: 토픽 모드의 codex 는 합친 커밋을 읽는다"
+  assert_contains "$(codex_commit branch)" 'Step 1c' "Step 3: branch 모드의 codex 는 Step 1c 가 낸 커밋을 읽는다"
+  assert_contains "$(codex_commit branch)" 'head:' "Step 3: 그 커밋은 head: 값이다 — HEAD 를 다시 풀지 않는다"
+  sealed="$(codex_commit 'session · paths · 그 밖')"
+  assert_eq "$(git -C "$RX" show "$sealed:a.txt" 2>&1)" "new" "Step 3: 세션 모드의 codex 는 커밋하지 않은 변경까지 담은 커밋을 읽는다"
+  rm -rf -- "$RDX"
   assert_contains "$(awk '/^### Step 4\.5 /{f=1;next} f&&/^---$/{exit} f' "$SK")" '`$RD/range-scope.txt` 를 보인다' "Step 4.5: 범위 모드면 범위 파일을 판정 꼬리 뒤에 보인다"
 
   # 범위 모드도 한 번 지나고 묻지 않는다 — 끝내기 질문(범위 모드 갈래)이 없고, 고칠 목록은 다른 실행과 같다
@@ -188,7 +200,7 @@ case_text_locks() {
   assert_not_contains "$P2W" '고치고 다시 돌지 않고' "P2b: 고치고 다시 돌지 않는다는 옛 갈래 안내가 없다"
 
   local E2; E2="$(awk '/^## e2e$/{f=1;next} f&&/^\*\*E0/{exit} f' "$SK")"
-  assert_contains "$E2" '범위 모드도 질문 없이 걷기를 건너뛰' "e2e: 범위 모드는 걷지 않는다"
+  assert_contains "$E2" '범위 모드는 질문 없이 걷기를 건너뛰' "e2e: 범위 모드는 걷지 않는다"
   assert_contains "$E2" '[quality-gates] 범위 모드라 앱을 걷지 않는다' "e2e: 걷지 않는 이유를 공시한다"
 
   local FV; FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SK")"
@@ -200,16 +212,16 @@ case_text_locks() {
 
   local PB; PB="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK")"
   assert_contains "$PB" '펜스가 sink 를 부르지 않고' "게시: 범위 모드는 달지 않고 공시한다"
-  # 범위 거절은 게시 펜스 하나 안에 있다 — OUTCOME 갈래 앞(범위 공시 · sink 에 닿지 않음). 결과 파일의 `## 게시` 줄로
+  # 범위 거절은 게시 펜스 하나 안에 있다 — sink 를 부르는 줄 앞(범위 공시 · sink 에 닿지 않음). 결과 파일의 `## 게시` 줄로
   # 건너뛰는 첫 검사는 없다(R7 §2 — 심은 줄이 게시를 막지 못한다).
   local pf; pf="$(printf '%s\n' "$PB" | fence_with 'scripts/publish-comment.sh')"
-  local l_rng l_case
+  local l_rng l_sink
   assert_not_contains "$pf" "grep -qx '## 게시'" "게시 펜스: 결과 파일의 \`## 게시\` 줄로 건너뛰는 첫 검사가 없다"
   l_rng="$(printf '%s\n' "$pf" | grep -nxF 'if [ -f "$D/range-scope.txt" ]; then' | head -n 1 | cut -d: -f1)"
-  l_case="$(printf '%s\n' "$pf" | grep -nxF 'case "$OUTCOME" in' | head -n 1 | cut -d: -f1)"
-  if [ -n "$l_rng" ] && [ -n "$l_case" ] && [ "$l_rng" -lt "$l_case" ]; then
-    ok "게시 펜스: 범위 거절이 OUTCOME 갈래 앞에 있다"
-  else no "게시 펜스: 범위 거절 위치 (range=$l_rng case=$l_case)"; fi
+  l_sink="$(printf '%s\n' "$pf" | grep -nF 'bash "$QG/scripts/publish-comment.sh"' | head -n 1 | cut -d: -f1)"
+  if [ -n "$l_rng" ] && [ -n "$l_sink" ] && [ "$l_rng" -lt "$l_sink" ]; then
+    ok "게시 펜스: 범위 거절이 publish-comment.sh 를 부르는 줄 앞에 있다"
+  else no "게시 펜스: 범위 거절 위치 (range=$l_rng sink=$l_sink)"; fi
   assert_eq "$(printf '%s\n' "$PB" | grep -c '범위 모드라 PR 코멘트를 달지 않는다(범위에는')" "2" "게시: 범위 문구는 설명 한 줄 + 게시 펜스 한 줄뿐이다(따로 떨어진 범위 펜스가 없다)"
 
   echo "[문면 — differential-test.md · state-file-format.md]"
@@ -278,6 +290,37 @@ case_review_tree() {
   assert_contains "$(cat "$ROOT/rt.err")" '지금 체크아웃으로 대신하지 않고 멈춘다' "못 만들면 멈춤 줄을 낸다"
   rm -f "$D/review-tree.txt"; rt_run "$rmf"
   assert_eq "$rc" "0" "지울 트리가 없으면 지우기 펜스는 아무 일 없이 끝난다"
+
+  # 그 자리가 다른 저장소(A)의 worktree 면 남기고, 스크립트의 까닭과 폴더의 경로를 보인다
+  local slot; slot="$(cd "$R" && pwd -P)/.claude/worktrees/qg-head-$sid"
+  mkdir -p "${slot%/*}"; git -C "$A" worktree add -q --detach "$slot" && echo mine > "$slot/precious"
+  printf '%s\n' "$slot" > "$D/review-tree.txt"; rt_run "$rmf"
+  assert_eq "$(cat "$slot/precious" 2>/dev/null)" "mine" "남의 폴더면 지우기 펜스가 남긴다"
+  assert_contains "$(grep '^qg-worktree: ' "$ROOT/rt.err")" "지우지 않는다: $slot" "남의 폴더면 스크립트의 까닭이 보인다"
+  assert_contains "$(grep '^\[quality-gates\] ' "$ROOT/rt.err")" "$slot" "남의 폴더면 안내가 그 폴더의 경로를 보인다"
+  assert_not_contains "$(cat "$ROOT/rt.err")" 'worktree remove' "남의 폴더를 강제로 지우라고 권하지 않는다"
+
+  # 리뷰 트리의 경로를 기록하지 못하면(그 자리가 폴더라 쓰지 못한다) 멈춘다 — 트리를 지웠는지는 사실대로 말한다
+  mkfix; slot="$(cd "$R" && pwd -P)/.claude/worktrees/qg-head-$sid"
+  rt_run "$(printf '%s\n' "$p2b" | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s/\\\$ARGUMENTS/range $S/g")"
+  mkdir "$D/review-tree.txt"
+  rt_run "$tree"
+  assert_eq "$rc" "6" "경로를 기록하지 못하면 6 으로 멈춘다"
+  assert_not_contains "$out" 'review_tree:' "경로를 기록하지 못하면 리뷰 트리 줄을 내지 않는다"
+  [ ! -e "$slot" ] && ok "경로를 기록하지 못하면 만든 트리를 지운다" || no "경로를 기록하지 못했는데 트리가 남았다: $slot"
+  assert_contains "$(cat "$ROOT/rt.err")" '트리를 지우고 멈춘다' "트리를 지웠으면 지웠다고 말한다"
+  # 만든 트리의 .git 이 그 사이 다른 저장소(A)를 가리키게 바뀌면 remove 가 거절한다 — 진짜 스크립트를 부르고 .git 만 바꾸는 루트로 돌린다
+  mkdir -p "$ROOT/swap/scripts"
+  printf '#!/bin/bash\nout=$("%s" "$@"); rc=$?\n[ "$1" != create-head ] || [ "$rc" != 0 ] || printf "gitdir: %%s\\n" "%s" > "$out/.git"\n[ -z "$out" ] || printf "%%s\\n" "$out"\nexit "$rc"\n' \
+    "$PLUGIN_ROOT/scripts/qg-worktree.sh" "$A/.git" > "$ROOT/swap/scripts/qg-worktree.sh"; chmod +x "$ROOT/swap/scripts/qg-worktree.sh"
+  printf '%s\n' "$tree" > "$ROOT/rt.sh"
+  out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$ROOT/swap" bash "$ROOT/rt.sh" 2>"$ROOT/rt.err"); rc=$?
+  assert_eq "$rc" "6" "지우기가 거절돼도 6 으로 멈춘다"
+  assert_not_contains "$out" 'review_tree:' "지우기가 거절돼도 리뷰 트리 줄을 내지 않는다"
+  [ -d "$slot" ] && ok "거절된 트리는 남아 있다(전제)" || no "거절된 트리가 없다 — 아래가 공허하다"
+  assert_contains "$(grep '^\[quality-gates\] ' "$ROOT/rt.err")" "$slot" "지우지 못한 트리의 경로를 보인다"
+  assert_not_contains "$(cat "$ROOT/rt.err")" '지우고 멈춘다' "지우지 못했으면 지웠다고 말하지 않는다"
+  assert_not_grep "$(cat "$ROOT/rt.err")" 'worktree remove|rm -rf|--force' "지우지 못한 트리를 강제로 지우라고 권하지 않는다"
 }
 
 
@@ -416,9 +459,9 @@ case_fences_agree() {
   printf '#!/bin/sh\necho called >> "%s"\necho "posted: x"\n' "$ROOT/sink.log" > "$ROOT/fakeplug/scripts/publish-comment.sh"
   chmod +x "$ROOT/fakeplug/scripts/publish-comment.sh"; : > "$ROOT/sink.log"
   body="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK" | fence_with 'scripts/publish-comment.sh' \
-    | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s|\${CLAUDE_PLUGIN_ROOT}|$ROOT/fakeplug|" -e 's/^OUTCOME=".*"$/OUTCOME="finished"/')"
+    | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s|\${CLAUDE_PLUGIN_ROOT}|$ROOT/fakeplug|")"
   run_fence "$body"
-  assert_eq "$out" "게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)" "게시 펜스: 범위 모드면 결과가 finished 여도 범위 공시 줄"
+  assert_eq "$out" "게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)" "게시 펜스: 범위 모드면 범위 공시 줄"
   assert_eq "$(grep -cx '## 게시' "$D/result.md")" "1" "게시 펜스: ## 게시 절을 남긴다"
   assert_eq "$(cat "$ROOT/sink.log")" "" "게시 펜스: 범위 모드면 sink 를 부르지 않는다"
   run_fence "$body"

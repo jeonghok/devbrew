@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# guards: tools/suite/run-all.sh shared/tests/** plugins/*/tests/**
 # 스위트가 고르는 셸 테스트는 전부 git 인덱스에서 100755 여야 한다.
 # 고르는 규칙은 run-all.sh 의 find 명령에서 꺼낸다(사본을 두지 않는다).
 # 환경: RUNALL=<run-all.sh 경로> 로 다른 사본을 겨눌 수 있다(변이용).
@@ -15,6 +16,7 @@ if [ -z "$find_cmd" ]; then
   exit $?
 fi
 selected="$(bash -c "$find_cmd" 2>/dev/null | LC_ALL=C sort)"
+if [ "${1:-}" = "--emit-scanned" ]; then printf '%s\n' tools/suite/run-all.sh "$selected"; exit 0; fi
 n_sel="$(printf '%s' "$selected" | grep -c .)"
 if [ "$n_sel" -eq 0 ]; then
   no "뽑은 find 명령이 셸 테스트를 0개 골랐다: $find_cmd"

@@ -244,14 +244,18 @@ if [ "${#GLOBS[@]}" -gt 0 ]; then PS=("${GLOBS[@]}"); else PS=(.); fi
 #   이름      references/state-file-format.md 「같은 폴더의 다른 파일」 + result.md,
 #             SKILL.md 의 $RD/ 쓰기(range-scope.txt · review-tree.txt · run-tmp.txt), 이 스크립트의 review-i<N>.*,
 #             임시 이름(setup-qg.sh result.md.tmp.<pid> · e2e-state.sh <지문>.tmp · resolve-range.sh
-#             .resolve-range.XXXXXX · 이 스크립트가 끊겨 남긴 .review-diff.XXXXXX/ 안의 임시 이름)
-#   하위 폴더 qg-worktree.sh 의 <리포 최상위>/.claude/worktrees/qg-(base|head)-<sid 앞 8자> —
+#             .resolve-range.XXXXXX · 이 스크립트가 끊겨 남긴 .review-diff.XXXXXX/ 안의 임시 이름 ·
+#             codex_review.py 가 끊겨 codex/ 에 남긴 .codex-review-* · .devbrew-probe-* · .devbrew-denied-* ·
+#             nofollow_write.py 로 쓰다 끊겨 남은 .<이름>.<8자>.tmp — 여기 적지 않고 is_qg_name 이 <이름> 으로 가른다)
+#   하위 폴더 qg-worktree.sh 의 <리포 최상위>/.claude/worktrees/ 아래 qg-(base|head)-<sid 앞 8자> ·
+#             qg-codex-<sid 앞 8자>-<실행 id 16진수 8자> —
 #             git worktree 라 ls-files 가 폴더 한 줄(끝 /)로만 낸다. 8자가 이 실행의 세션 폴더(--dir)
 #             이름의 앞 8자(SID8 — 영숫자 · _ · - 여덟 자가 아니면 건너뛰기 없음)와 같고 `git worktree list`
 #             에 같은 물리 경로로 등록된(브랜치를 쥐지 않은 detached) 것만 건너뛴다. 다른 세션 접미의 등록된 트리는 리뷰하지 않고 이전 qg
 #             실행이 남긴 트리로 알린다(say_stale_wt · degraded: yes). 등록되지 않은 같은 이름 폴더(안에 든
 #             다른 레포)는 중첩 레포로 크게 알린다.
-#   테스트    test_review_diff.sh 가 state-file-format.md 의 목록과 SKILL.md P2 의 지우기 목록 전부를 이 문법이 받는지 잰다.
+#   테스트    test_review_diff.sh 가 state-file-format.md 의 목록, SKILL.md P2 의 지우기 목록, 문서 비평 SKILL.md 가 쓰는
+#             파일 이름 전부를 이 문법이 받는지 잰다.
 QG_NAMES='result\.md|intent\.md|differential\.yaml|differential-not-counted\.md|verdict\.out'
 QG_NAMES="$QG_NAMES"'|topic-scope\.txt|range-scope\.txt|review-tree\.txt|run-tmp\.txt'
 QG_NAMES="$QG_NAMES"'|comment-head\.md|comment\.md|publish\.out|publish\.err|publish-at\.txt'
@@ -261,22 +265,29 @@ QG_NAMES="$QG_NAMES"'|e2e-record\.md|e2e-flip\.md|e2e-evidence\.tsv|e2e-cmd\.txt
 QG_NAMES="$QG_NAMES"'|e2e-before\.txt|e2e-after\.txt|e2e-app\.pgid|e2e-app\.log'
 QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*\.(names|full\.diff|diff|doc-paths|self-state|gen-files|gen\.diff|batches)'
 QG_NAMES="$QG_NAMES"'|review-i[1-9][0-9]*-slot-(security|recritic|ext-[a-z0-9-]+)-b[1-9][0-9]*-t[1-9]-(intent|diff|findings|scope)\.txt'
-QG_NAMES="$QG_NAMES"'|artifact-critique/(merged-t[0-9]+-r[0-9]+(\.yaml|-slot\.txt)|adversarial-t[0-9]+-r[0-9]+\.txt)'
-QG_NAMES="$QG_NAMES"'|result\.md\.tmp\.[0-9]+|e2e-(before|after)\.txt\.tmp|\.resolve-range\.[A-Za-z0-9]{6}'
+QG_NAMES="$QG_NAMES"'|artifact-critique/(critic-[0-9]+-t[0-9]+-r[0-9]+\.yaml|merged-t[0-9]+-r[0-9]+(\.yaml|-slot\.txt)|adversarial-t[0-9]+-r[0-9]+\.txt|verdicts-t[0-9]+-r[0-9]+\.yaml)'
+QG_NAMES="$QG_NAMES"'|codex/(run-[0-9a-f]{8}\.json|raw-[0-9a-f]{8}\.md|findings(-t[0-9]+-r[0-9]+)?\.yaml|prompt(-t[0-9]+-r[0-9]+)?\.md)'
+QG_NAMES="$QG_NAMES"'|codex/\.(codex-review-[a-z0-9_]{8}|devbrew-probe-[0-9a-f]{8}[a-z0-9_]{8}|devbrew-denied-[0-9a-f]{8})'
+QG_NAMES="$QG_NAMES"'|result\.md\.tmp\.[0-9]+|e2e-(before|after|gate)\.txt\.tmp|\.resolve-range\.[A-Za-z0-9]{6}'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(tracked|untracked|filtered|raw|gitmodules|all|excl|excl2|prefix|keep|roots|seen|files|missing|untr|ukeep|numstat|bin|nbin|reviewed|mother|mbin|cand|battr|hattr|gdec|gexcl|gjoin|gtrk|guntr|gnum|marks|eraw)\.z'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/(names|full\.diff|diff|doc-paths|doc-paths\.new|self-state|gen-files|gen\.diff|batches|diff\.sized)'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/link\.(tmp|patch|out)'
 QG_NAMES="$QG_NAMES"'|\.review-diff\.[A-Za-z0-9]{6}/settings(-local)?-(base|head)'
 QG_NAMES_RE="^($QG_NAMES)\$"
+QG_TEMP_RE='^((.*/)?)\.([^/]+)\.[a-z0-9_]{8}\.tmp$'
+is_qg_name() {   # <세션 폴더 기준 이름> — 위 문법의 이름이거나, 그 이름을 쓰다 끊겨 같은 폴더에 남은 임시 파일인가
+  [[ "$1" =~ $QG_NAMES_RE ]] && return 0
+  [[ "$1" =~ $QG_TEMP_RE ]] && [[ "${BASH_REMATCH[1]}${BASH_REMATCH[3]}" =~ $QG_NAMES_RE ]]
+}
 # qg 일회용 트리 이름 꼴 전부(qg-worktree.sh 는 sid 앞 1~8자를 쓴다)와 이 세션의 것.
-QG_WT_ANY_RE='^\.claude/worktrees/qg-(base|head)-[A-Za-z0-9_-]{1,8}/$'
+QG_WT_ANY_RE='^\.claude/worktrees/qg-((base|head)-[A-Za-z0-9_-]{1,8}|codex-[A-Za-z0-9_-]{1,8}-[0-9a-f]{8})/$'
 QG_WT_RE=""
 SID8="${DIR##*/}"; SID8="${SID8:0:8}"
 case "$SID8" in
   ????????)
     case "$SID8" in
       *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]*) ;;
-      *) QG_WT_RE='^\.claude/worktrees/qg-(base|head)-'"$SID8"'/$' ;;
+      *) QG_WT_RE='^\.claude/worktrees/qg-((base|head)-'"$SID8"'|codex-'"$SID8"'-[0-9a-f]{8})/$' ;;
     esac ;;
 esac
 DIR_REL=""
@@ -301,7 +312,7 @@ is_registered_wt() {   # <리포 기준 폴더 경로/> — 이 리포에 등록
 is_qg_state() {   # <path>
   [ -n "$DIR_REL" ] || return 1
   case "$1" in
-    "$DIR_REL"/*) [[ "${1#"$DIR_REL"/}" =~ $QG_NAMES_RE ]] && return 0 ;;
+    "$DIR_REL"/*) is_qg_name "${1#"$DIR_REL"/}" && return 0 ;;
   esac
   [ -n "$QG_WT_RE" ] && [[ "$1" =~ $QG_WT_RE ]] && is_registered_wt "$1" && return 0
   return 1

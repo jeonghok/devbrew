@@ -87,7 +87,7 @@ def reason(e):
 
 
 def unreadable_lock(name, why=None):
-    die4("`# guards:` 를 확인하지 못한 tests/ 아래 .sh 가 있다 — 읽지 못한다"
+    die4("`# guards:` 를 확인하지 못한 tests/ 아래 .sh · .py 가 있다 — 읽지 못한다"
          + ("(" + why + ")" if why else "") + ": " + show(name))
 
 
@@ -226,7 +226,7 @@ def guarded_locks(decls, changed):
         return set()
     for n, d in decls:
         if "\0" in d:   # 명령 인자에 실을 수 없다 — 어느 락인지 대고 멈춘다
-            die4("`# guards:` 선언에 NUL 글자가 든 tests/ 아래 .sh 가 있다 — 선언을 글롭으로 나누지 못한다: " + show(n))
+            die4("`# guards:` 선언에 NUL 글자가 든 tests/ 아래 .sh · .py 가 있다 — 선언을 글롭으로 나누지 못한다: " + show(n))
     feed = b"".join(os.fsencode(p) + b"\0" for p in sorted(changed, key=os.fsencode))
     try:
         res = subprocess.run(["bash", "-c", BASH_MATCH, "bash"] + [d for _, d in decls],
@@ -364,7 +364,7 @@ def candidates(script_dir, argv):
                 if "/" in n and IS_TEST.search(base_of(n)) and n.rsplit("/", 1)[0] in dirs}
 
     # `# guards:` — 확장자와 무관하게 선언 글롭이 바뀐 파일에 걸리면 그 락을 후보에 넣는다.
-    locks = sorted(n for n in universe if n.endswith(".sh") and LOCK_DIR.search(n))
+    locks = sorted(n for n in universe if n.endswith((".sh", ".py")) and LOCK_DIR.search(n))
     if mode == "worktree":
         heads = {n: read_head_worktree(n) for n in locks}
     else:

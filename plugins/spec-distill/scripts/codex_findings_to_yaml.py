@@ -1,1 +1,0 @@
-../../../shared/codex/codex_findings_to_yaml.py
