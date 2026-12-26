@@ -17,11 +17,15 @@ key from the letters around it). One reading so covers every mix of the two. Onl
 after ```, which may be a language name (`line_readings`), are read more than once.
 
 NOT caught: a key split by any other mark (HTML tags, italics, strikethrough,
-zero-width characters) or by a line break, and a key wrapped in a single `_`. Three
-rare shapes: a corpus value with two or more `_` in a row, only part of it bold by
-`__`; a Google key with `__` of its own that `__` also splits, stuck to a word with
-some 60 underscores before it (MAX_PAIRS); a corpus value of much repeated characters
-that marks join to other letters and cut into more than MAX_PIECES pieces.
+zero-width characters) or by a line break, and a key wrapped in a single `_`. Four
+rare shapes:
+- a corpus value with two or more `_` in a row, only part of it bold by `__`
+- a Google key with `__` of its own that `__` also splits, stuck to a word with some
+  60 underscores before it (MAX_PAIRS)
+- a corpus value of much repeated characters that marks join to other letters and cut
+  into more than MAX_PIECES pieces
+- a URL whose password is only `*`, `_` or `~` and that also holds bold marks, backticks
+  or a comment, or whose password is only backticks
 Markdown is not parsed: a `<!--` written as text is told apart only in code fences,
 code spans and after a backslash. Elsewhere (an indented code block, a fence inside a
 quote) a split that depends on telling them apart can still pass.
