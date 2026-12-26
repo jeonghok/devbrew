@@ -584,6 +584,16 @@ class TeamParts(unittest.TestCase):
         rest = self.parts(["RC1"], s5=s5)["기각 · 위험"]
         self.assertEqual(sum("위험 — " in line for line in rest), 2)
 
+    UNNUMBERED_RISKS = "- 위험 — 숨은 가정: 가정 하나 [RC1]\n- 위험 — 실패 양식: 실패 하나\n"   # 줄 순서로 K1 · K2
+
+    def test_unnumbered_risk_carried_by_its_k_appears_once(self):
+        rest = self.parts(["RC1", "K1"], s5=self.UNNUMBERED_RISKS)["기각 · 위험"]
+        self.assertEqual(rest, ["- K1 — 위험 — 숨은 가정: 가정 하나 [RC1]"])
+
+    def test_unnumbered_risk_with_another_k_assigned_stays(self):
+        rest = self.parts(["RC1", "K2"], s5=self.UNNUMBERED_RISKS)["기각 · 위험"]
+        self.assertEqual(rest, ["- 위험 — 숨은 가정: 가정 하나 [RC1]", "- K2 — 위험 — 실패 양식: 실패 하나"])
+
     def test_section4_body_keeps_indent(self):
         got = self.parts(["«alpha»"], s4="    네 칸 본문\n")["웹 근거"]
         self.assertIn("\n    네 칸 본문", "\n".join(got))

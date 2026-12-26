@@ -425,9 +425,9 @@ def bundle_parts(r: Row, idx: BriefIndex) -> tuple:
             keys.append(idx.lines[t])
     c_d = pick(lambda t: t[:1] in ("C", "D") and t[1:].isdigit())
     oq = pick(lambda t: t.startswith("OQ"))
-    def carried_by_k(line):   # 번호가 박힌 §5 위험 줄이고 그 K 번호도 배정됐다 — K 줄이 같은 위험을 싣는다
+    def carried_by_k(line):   # 배정된 K 줄이 이 §5 위험 줄의 글을 싣는다 — 번호를 박지 않은 옛 brief 의 줄도 글로 맞춘다
         m = RISK_LINE_RE.match(line)
-        return bool(m) and m.group(1) in ids
+        return bool(m) and any(idx.k_lines.get(t) == "- %s — 위험 — %s" % (t, line[m.end():]) for t in ids)
 
     def cited(prefix):   # §4 머리의 항목 · §5 의 줄들 — brief 에 나온 차례(§4 가 §5 앞)
         return [line for t in ids if t.startswith(prefix) for line in ([idx.lines[t]] if t in idx.lines else [])
