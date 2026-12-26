@@ -49,7 +49,7 @@
 | 07-RC8 | SKILL 의 옛 걸음 이름(Step 4.5)을 가리킨다 | scripts/check-review-scope.sh:7 · 10 · 53 | 고침 | Step 1b · Step 4 로 고친다. **끝난 자리** — `aee6dc488` | #581 |
 | 07-RC11 | 이미 있는 소비자를 앞으로 올 것(PR4)으로 말하고, 받는 옵션 `--seal` 이 사용법에 없다 | scripts/resolve-topic.sh:13 · 39 · 199 | 고침 | 소비자를 `scope_tuple.py` 로 적고 사용법에 옵션을 더한다. **끝난 자리** — `aee6dc488` | #581 |
 | 07-RC13 | 코드 파이프라인 SKILL 의 경로 가드를 본떴다고 하지만 거기에 그런 가드가 없다 | scripts/artifact_path_auth.py:5 | 고침 | 그 문장을 빼고 규칙만 남긴다. **끝난 자리** — `aee6dc488` | #581 |
-| 07-RC14 | 라운드 상한을 동의 문구에 싣는다고 하지만 지금은 알리기만 한다 | scripts/artifact_max_rounds.sh:3 | 고침 | 「알림에 싣는다」 로 고친다. **끝난 자리** — `aee6dc488` | #581 |
+| 07-RC14 | 라운드 상한을 동의 문구에 싣는다고 하지만 지금은 알리기만 한다 | scripts/artifact_max_rounds.sh:3 · README.md:134 · tests/test_artifact_critique_skill.sh:28 | 고침 | 「알림에 싣는다」 로 고친다. README 와 테스트 주석의 「동의 질문」 도 지금 이름으로 고친다. **끝난 자리** — `aee6dc488` · `24f5298b7` | #581 |
 | 07-RC15 | 검사 줄로 거르는 것이 오케스트레이터라 하지만 게시 스크립트가 거른다 | scripts/secret-scan.py:5 | 고침 | 주어를 `publish-comment.sh` 로 바꾼다. **끝난 자리** — `0c070a577` | #581 |
 | 07-RC17 | 스키마의 출처로 이름 없는 계획을 가리킨다 | scripts/synthesize_artifact_findings.py:31 | 고침 | 그 줄을 지운다. 칸은 agent 글과 코드에 있다. **끝난 자리** — `aee6dc488` | #581 |
 | 새-2 | 스크립트의 주석과 오류 글이 정의 없는 원칙 번호를 쓴다(「Law 2 위반이다」 · 「P18」 · 「재결정 P23」 · 게시 요구 P1–P6) | scripts/angles.py:193 · 201 · scripts/artifact_branch_guard.sh:44 · scripts/artifact_max_rounds.sh:13 · scripts/resolve-topic.sh:121 · 178 · 212 · scripts/publish-comment.sh:8 · 39 · 67 · 147 · 190 · 243 | 고침 | 번호를 빼고 뜻을 짧은 말로 적는다. 오류 글은 같은 문장에 이미 있는 「자기 finding 자기 판정은」 뒤를 「허용하지 않는다」 로 맺는다. 준비 단계를 뜻하는 P2 · P2b 와 스크립트 주석의 「§」 · `AC` · `C` 번호는 둔다. codex 프롬프트 스크립트 셋의 P21 은 옮기는 작업이 그 파일을 지우며 없어진다. **끝난 자리** — `aee6dc488` | #581 |
@@ -63,7 +63,7 @@
 | 25-RC5 · 25-RC6 · 25-RC19 · 05-RC24 | 한 문서에서 P 가 준비 단계 · 게시 요구 · 옛 원칙 셋을, R 과 E 가 둘씩을 뜻한다. 요구 색인이 가리키는 자리도 틀렸다 | skills/quality-pipeline/SKILL.md:146 · 1620 · 1642 · 1662 | 고침 | P 는 준비 단계에만 남기고 게시 요구는 말로 푼다. 규칙 R1–R6 은 이름으로 부른다. 준비 단계 제목은 테스트 10여 개가 찾으므로 두고, `test_v_requirements.sh:80–85` 를 같은 커밋에서 고친다. **끝난 자리** — `141efa4ab` | #581 |
 | 25-RC10 · 28-RC12 | 어느 문서인지 대지 않고 「spec §5」 · 「spec §알려진 한계」 · `AC9` · `C1` 을 가리킨다 | skills/quality-pipeline/SKILL.md:142 · 167 · 202 · 1474 · 1489 | 고침 | 괄호를 빼고 필요한 것은 한 줄로 푼다. `(AC9)` 를 재는 `test_v_requirements.sh:145` 를 함께. **끝난 자리** — `141efa4ab` | #581 |
 | 25-RC9 · 04-RC28 | 지적의 꼴을 「§10」 이라 부르는데 어느 문서에도 10절이 없다. `C7` · `AC11` 도 풀 곳이 없다 | skills/artifact-critique/SKILL.md:47 · 229 · 245 · 290 · 295 · 313 · 428 · agents/artifact-critic.md:3 · 45 · agents/artifact-adversarial.md:55 · README.md:36 | 고침 | 실제 제목(`## Output`)으로 바꾸고 번호를 뺀다. **끝난 자리** — `24c5b344a` · `6d935a663` | #581 |
-| 05-RC6 | 세션 폴더가 매 실행 새로 만들어진다고 적는다 | skills/quality-pipeline/references/state-file-format.md:83 · 90 · 116 | 고침 | 「끝난 실행이면 새로 만들고, 아니면 두고 실행 파일만 지운다」 로 고친다. **끝난 자리** — `24c5b344a` · `6d935a663` | #581 |
+| 05-RC6 | 세션 폴더가 매 실행 새로 만들어진다고 적는다 | skills/quality-pipeline/references/state-file-format.md:83 · 90 · 116 · skills/quality-pipeline/SKILL.md:87 · README.md:549 | 고침 | 「끝난 실행이면 새로 만들고, 아니면 두고 실행 파일만 지운다」 로 고친다. **끝난 자리** — `24c5b344a` · `6d935a663` · `24f5298b7` | #581 |
 | 05-RC7 · 04-RC16 | `## 게시` 에 올 수 있는 줄 목록에 `failed: <사유>` 가 없다 | skills/quality-pipeline/references/state-file-format.md:73–78 | 고침 | 더한다. **끝난 자리** — `24c5b344a` | #581 |
 | 05-RC10 | 게시 펜스의 `OUTCOME` 은 늘 같은 값이다 | skills/quality-pipeline/SKILL.md:1504 · 1514 · 1560 | 지움 | 자리 · 갈래 · 설명과 그것을 재는 테스트 줄을 지운다. 테스트 줄은 `test_publish_pipeline_wiring.sh:58 · 120 · 320 · 349–352` · `test_range_wiring.sh:203–213 · 419` · `test_plain_qg_templates.sh:71–75` 다. **끝난 자리** — `f804cfbbe`. 이 칸을 재던 단언 하나를 더 지우는 것은 사용자가 2026-12-27 에 승인했다 | #581 |
 | 05-RC11 | 결과 줄을 검사하는 40줄이 세 펜스에 되풀이된다. 뒤의 둘에는 범위 줄만 온다 | skills/quality-pipeline/SKILL.md:1170–1392 | 고침 | 뒤의 두 펜스가 범위 줄만 받게 줄인다. 셋을 스크립트 하나로 모으는 것은 skill 크기 줄이기 E5 가 나눌 때 정한다. **끝난 자리** — `63217c753` | #581 |
@@ -82,7 +82,7 @@
 
 | 번호 | 발견 | 자리 | 처분 | 고치는 법이나 이유 | 어느 PR |
 |---|---|---|---|---|---|
-| 04-RC1 · 25-RC11 | README · 스크립트 주석 · 테스트 이름표가 CLAUDE.md 에 없는 조항(축 C 한계 · 상태 글머리 ②)을 근거로 든다 | README.md:9 · 25 · scripts/qg-gc.py:45 · tests/test_plain_readme.sh:15 | 고침 | 인용을 빼고 한계와 규칙을 그 자리에서 말한다. **끝난 자리** — `6d935a663` · `fc97d8b76` | #581 |
+| 04-RC1 · 25-RC11 | README · 스크립트 주석 · 테스트 이름표가 CLAUDE.md 에 없는 조항(축 C 한계 · 상태 글머리 ②)을 근거로 든다 | README.md:9 · 25 · scripts/qg-gc.py:45 · scripts/angles.py:30 · scripts/verdict.py:183 · tests/test_plain_readme.sh:15 · tests/test_angle_coverage.sh:759 · tests/test_synthesize_recritic.sh:831 · 863 | 고침 | 인용을 빼고 한계와 규칙을 그 자리에서 말한다. **끝난 자리** — `6d935a663` · `fc97d8b76` · `24f5298b7` | #581 |
 | 04-RC2 · 25-RC12 · 34-RC12 · 31-RC22 · 47-RC5 | 원칙 절이 정의 없는 번호로 규칙을 부른다 | README.md:5–65 | 고침 | 제목은 두고(테스트가 잰다) 본문을 「지키는 규칙과 지키는 장치」 로 다시 쓴다. 보안 보호 문장은 뜻을 줄이지 않는다. 이슈 #266 의 24번. 번호를 남기자던 앞선 결정보다 사용자의 S4 가 늦다. **끝난 자리** — `6d935a663` | #581 |
 | 04-RC29 | 원칙 절과 그 뒤 몇 문단이 영어다 | README.md:27–31 · 141 · 148–149 | 고침 | 한국어로 옮긴다. **끝난 자리** — `6d935a663` | #581 |
 | 04-RC30 | 같은 도구 목록을 두 번 적고, 지난 판의 경위를 길게 푼다 | README.md:18 · 22 · 59 | 고침 | 한 번만 적고 지금 동작만 남긴다. 리뷰어 표는 둔다. **끝난 자리** — `6d935a663` | #581 |
@@ -90,7 +90,7 @@
 | 04-RC13 | 폴더를 다시 셈하지 말라는 금지가 frontmatter 에 있다고 적는다 | README.md:24 | 고침 | 「agent 본문의 Forbidden 절과 테스트」 로 고친다. **끝난 자리** — `6d935a663` | #581 |
 | 04-RC10 | 파일 트리가 많은 파일을 빠뜨린다 | README.md:67 | 고침 | 폴더마다 한 줄로 줄인다. 다 채우면 다시 낡는다. **끝난 자리** — `6d935a663` | #581 |
 | 04-RC11 · 15-RC10 | codex 변환기의 출력 이름 셋 가운데 `docreview` 가 빠졌다 | README.md:99 | 고침 | 괄호를 뺀다. 정비 E5 가 `design` 갈래를 지우므로 값을 적지 않는다. **끝난 자리** — `6d935a663` | #581 |
-| 04-RC3 | 세션 폴더를 시작마다 지우고 다시 만든다고 적는다. 같은 README 안에서도 갈린다 | README.md:130 · 338 · 551 · 561 · scripts/setup-qg.sh:96 · 100 | 고침 | 05-RC6 과 같은 말로 고친다. 오래된 폴더 정리(GC)가 도는 때도 「세션 폴더를 새로 만들 때」 로 맞춘다. **끝난 자리** — `6d935a663` · `fc97d8b76` | #581 |
+| 04-RC3 | 세션 폴더를 시작마다 지우고 다시 만든다고 적는다. 같은 README 안에서도 갈린다 | README.md:130 · 338 · 551 · 561 · scripts/setup-qg.sh:96 · 100 · scripts/qg-gc.py:5 · skills/artifact-critique/SKILL.md:192 · tests/test_qg_gc.py:857 · 900 · tests/test_skill_run_contract.sh:4 | 고침 | 05-RC6 과 같은 말로 고친다. 오래된 폴더 정리(GC)가 도는 때도 「세션 폴더를 새로 만들 때」 로 맞춘다. **끝난 자리** — `6d935a663` · `fc97d8b76` · `24f5298b7` | #581 |
 | 04-RC5 · 07-RC9 · 29-RC1 | 정리 진단이 stderr 로 간다고 적는다(실제 stdout) | README.md:460 | 고침 | stdout 으로 고친다. **끝난 자리** — `6d935a663` | #581 |
 | 04-RC6 · 29-RC3 | 문서 비평의 라운드 상한 변수 이름이 어디에도 없다. 값이 0 이면 한 라운드도 돌지 않는데 그때 할 일이 SKILL 에 없다 | README.md:455 · scripts/artifact_max_rounds.sh:2 · 6 · tests/test_artifact_bounds.sh:24 | 고침 | README 의 조절 값 목록에 이름 · 기본 5 · 범위 1–10 한 줄. 0 은 1 로 올린다. **끝난 자리** — `afb324c01` | #581 |
 | 04-RC7 · 29-RC13 | 끄기 변수의 정본이 이 절이라고 적는다. 도구가 읽는 정본은 `switches.md` 다 | README.md:485 | 고침 | 「변수마다 자세한 동작」 으로 바꾸고 정본을 가리킨다. **끝난 자리** — `6d935a663` | #581 |
@@ -124,7 +124,7 @@
 | 17-RC6 · 18-RC10 | 고정 파일이 자기 자신을 검사하고, diff 둘은 읽는 곳이 없다 | tests/fixtures/security-reviewer/ · tests/test_security_reviewer_behavior.py:13 | 지움 | 폴더와 그 케이스를 지운다. agent 본문을 재는 케이스는 남긴다(그쪽은 사본을 고장 내면 잡는다). 지움 표. **끝난 자리** — `13ce6e3aa` | #581 |
 | 17-RC7 · 18-RC9 · 26-RC22 | 가짜 codex 여덟 개를 쓰는 테스트가 없다 | tests/mocks/mock-codex-{hang,auth-stderr,bad-json,exit1}.sh 와 spec-distill 의 넷 | 닫음 | 이미 고쳐짐(#557) — 가짜 codex 여덟을 지웠고 하한도 이미 2 다 | — |
 | 17-RC17 | 없앤 표면의 이름 여덟이 없는지만 잰다 | tests/harness/test_skill_orchestration_behavior.sh:353 · 364 · 400 · 433 | 지움 | 그 단언만 지운다. 지움 표. **끝난 자리** — `13ce6e3aa` | #581 |
-| 17-RC11 · 02-RC22 · 알림-1 | 머리의 근거가 모두 없어졌다(없는 폴더 `docs/handoff/` 포함). CLAUDE.md 를 보는 단언은 늘 통과한다 | tests/test_law2_prose.sh:6 · 18 · 75 · 86 | 지움 | CLAUDE.md 단언을 지우고 머리 글을 고친다. `test_governance_no_capability_caps.sh` 의 같은 꼴은 정비 E2 가 맡는다. 지움 표. **끝난 자리** — `aaf2d0cc1` · `13ce6e3aa` · `fc97d8b76` | #581 |
+| 17-RC11 · 02-RC22 · 알림-1 | 머리의 근거가 모두 없어졌다(없는 폴더 `docs/handoff/` 포함). CLAUDE.md 를 보는 단언은 늘 통과한다 | tests/test_law2_prose.sh:6 · 18 · 75 · 86 | 지움 | CLAUDE.md 단언을 지우고 머리 글을 고친다. `test_governance_no_capability_caps.sh` 의 같은 꼴은 정비 E2 가 맡는다. 지움 표. **끝난 자리** — `aaf2d0cc1` · `13ce6e3aa` · `fc97d8b76` · `24f5298b7` | #581 |
 | 18-RC15 | 없어진 상태 키가 없는지 재는 단언이 대상째 사라져 통과한다 | tests/test_setup_qg.sh:34 · tests/test_removed_plan_arg.sh | 지움 | 그 단언과 Case 3 을 지우고 머리 글을 고친다. 지움 표. **끝난 자리** — `aaf2d0cc1` · `13ce6e3aa` | #581 |
 | 18-RC23 | 스스로 늘 참이라고 적은 단언이 있다 | tests/test_seal_no_side_effects.sh:47 | 지움 | `case_no_index_in_tree` 를 지운다. 지움 표. **끝난 자리** — `13ce6e3aa` | #581 |
 | 18-RC28 | 비밀값 검사 테스트 둘이 도우미와 케이스를 나눠 갖는다 | tests/test_secret_scan_fp.py | 지움 | 겹친 케이스를 빼고 `test_secret_scan.py` 로 합친다. 보안 확인이라 고유 케이스는 모두 옮긴다. 지움 표. **끝난 자리** — `baa42539c` · `13ce6e3aa`. 앞의 것이 케이스를 옮긴 커밋이다 | #581 |
@@ -134,14 +134,14 @@
 | 18-RC21 | 보안 리뷰어의 같은 줄을 세 번 잰다 | tests/test_security_reviewer_persona.sh:54 · 62 · 149 | 지움 | `tools:` 줄을 재는 셋 가운데 하나(62행)와, 줄 전체 확인이 덮는 자원 고갈 확인 하나(140행)를 지운다. `tools:` 확인 둘(지금 54 · 147행)과 Severity 의 부분 글자 확인 여덟(지금 70–77행)은 그대로 두었다 — 보안 리뷰어의 확인이고 승인된 지움 표에 없다. 웹 도구 부재 단언(63행)은 그대로 둔다. 지움 표. **끝난 자리** — `13ce6e3aa` | #581 |
 | 17-RC26 | agent 넷의 도구와 모델을 레포 전체 테스트와 겹쳐 잰다 | tests/test_artifact_critic_frontmatter.sh 등 넷 | 닫음 | 다 겹치지는 않는다. 사본에서 `artifact-critic` 의 도구 목록에 `WebFetch` 를 더하면 이 테스트만 잡고, 견준 레포 전체 테스트 셋은 통과한다. `Bash` 와 `model:` 은 겹친다. 도구 목록을 지키는 보안 확인이라 그대로 둔다 | — |
 | 18-RC17 | 주석이 낡았고 한 사람 컴퓨터의 경로를 증거로 든다. 같은 확인이 두 번 있다 | tests/test_verdict_vocabulary.sh:51 · 83 | 고침 | 주석을 몇 줄로 줄이고 경로를 뺀다. 사유 없는 not-certified 를 재는 단언 둘(86 · 280행)은 그대로 두었다 — 하나를 지우는 것은 승인된 지움 표에 없다. **끝난 자리** — `aaf2d0cc1` | #581 |
-| 18-RC20 | 머리 글과 뒤 주석이 반대로 말하고, 단언 넷이 같은 줄을 잰다 | tests/test_skill_drop_notice_consumed.sh:4 | 지움 | 머리 글을 고치고 같은 줄을 재는 단언 넷(b1 · c · d3 · d5)을 둘(c · d5)로 줄인다. 지움 표. **끝난 자리** — `aaf2d0cc1` · `13ce6e3aa` | #581 |
+| 18-RC20 | 머리 글과 뒤 주석이 반대로 말하고, 단언 넷이 같은 줄을 잰다 | tests/test_skill_drop_notice_consumed.sh:4 · 113 · 118 · 125 · tests/test_synthesize_promoted_findings.sh:188 | 지움 | 머리 글을 고치고 같은 줄을 재는 단언 넷(b1 · c · d3 · d5)을 둘(c · d5)로 줄인다. 지움 표. **끝난 자리** — `aaf2d0cc1` · `13ce6e3aa` · `24f5298b7` | #581 |
 | 17-RC8 | 없어진 구조로 창을 설명한다 | tests/test_codex_result_banner.sh:28 | 고침 | 지금 제목으로 고친다. **끝난 자리** — `aaf2d0cc1` | #581 |
 | 17-RC10 | 경계의 이유로 든 줄이 없어졌고, 두 파일이 같은 낱말을 겹쳐 잰다 | tests/test_gate_era_prose_absent.sh:8 · 47 · tests/test_one_pipeline_surface.sh:48 | 고침 | 주석과 이름표를 고친다. 낱말은 모으지 않는다 — 소문자 `runtime gate` 를 SKILL 에 심으면 뒤의 파일만 잡는다. **끝난 자리** — `aaf2d0cc1` · `fc97d8b76` | #581 |
 | 17-RC13 | 중단 방법이 러너마다 다르다고 적지만 셋이 같다 | tests/test_codex_runner_degrade_contract.sh:257 · 301 · 341 | 닫음 | 이미 고쳐짐(#557) — 이 테스트를 지웠다 | — |
 | 17-RC14 | 따옴표가 엇갈려, 임시 폴더 이름에 빈칸이 있으면 깨진다 | tests/test_codex_runner_degrade_contract.sh:368 · 385 · tests/test_artifact_codex_reviewer.sh:164 · 181 | 닫음 | 이미 고쳐짐(#557) — 두 테스트를 지웠다 | — |
 | 17-RC15 | 다른 두 테스트가 백스톱이 못 된다는 설명이 낡았다 | tests/test_codex_runner_no_effort_pin.sh:110 | 닫음 | 이미 고쳐짐(#557) — 이 테스트를 지웠다 | — |
 | 17-RC19 | 레포 루트의 기본값이 한 칸 모자란다. 지금은 쓰는 곳이 모두 값을 넣어 드러나지 않는다 | tests/lib/codex_observation.sh:13 | 고침 | 한 칸 더하고 개수와 줄 번호를 뺀다. **끝난 자리** — `c932eb29f` | #581 |
-| 17-RC20 | 주석의 실측값과 예가 낡았다 | tests/lib/reconstruct-skill.sh:95 | 고침 | 규칙만 남긴다. **끝난 자리** — `aaf2d0cc1` | #581 |
+| 17-RC20 | 주석의 실측값과 예가 낡았다 | tests/lib/reconstruct-skill.sh:12 · 18 · 31 · 95 | 고침 | 규칙만 남긴다. **끝난 자리** — `aaf2d0cc1` · `24f5298b7` | #581 |
 | 17-RC22 | agent 수가 낡았다(지금 14개). 「도구 목록이 빈 agent」 도 없다 | tests/test_agent_frontmatter_keys.sh:453 · tests/test_agent_tools_lock_mutation.sh:94 · 162 · 192 | 고침 | 수를 뺀다. 조사가 적은 15도 지금은 틀리다. **끝난 자리** — `aaf2d0cc1` | #581 |
 | 17-RC27 | 파일 이름이 옛 skill 이름이다 | tests/test_critiquing_artifacts_skill.sh | 고침 | `test_artifact_critique_skill.sh` 로 이름만 바꾼다. 안의 글은 04-RC33 이 고치는 두 줄(PR 1) 말고 건드리지 않는다. 간결한 글 로드맵 E7 도 이 파일을 고친다. 그때 그쪽이 열려 있으면 기다리지 않고 알리고, 뒤에 머지하는 쪽이 새 이름의 파일에서 합친다. **끝난 자리** — `aaf2d0cc1` | #581 |
 | 17-RC28 | 걷은 게이트의 이름 갈래가 남아 있다 | tests/test_codex_gate_observation.sh:272 | 닫음 | 이미 고쳐짐(#557) — 그 갈래를 지웠다. 정비 E5 가 E6 으로 넘긴 31-RC77 의 한 자리도 함께 끝났다 | — |
@@ -156,7 +156,7 @@
 | 18-RC26 | 주석이 스크립트의 낡은 줄 번호를 댄다 | tests/test_synthesize_artifact_findings.sh:357 · tests/test_synthesize_findings_adjudication.py:49 · 61 | 고침 | 함수 이름으로 바꾼다. 같은 꼴인 `test_verdict_vocabulary.sh` · `test_angle_coverage.sh` · `scripts/verdict.py` 의 줄 번호도 뺀다. **끝난 자리** — `aaf2d0cc1` · `fc97d8b76` | #581 |
 | 18-RC27 | 머리 글 120여 줄이 고친 내력이고 지금 파일과 어긋난다 | tests/test_recritic_code_profile.sh:4 | 고침 | 무엇을 재는지 몇 줄로 줄인다. **끝난 자리** — `aaf2d0cc1` | #581 |
 | 18-RC30 | V1 부터 V12 까지 잰다고 하지만 V3 · V8 이 없다 | tests/test_v_requirements.sh:2 | 고침 | 둘이 사는 파일을 적는다. **끝난 자리** — `aaf2d0cc1` | #581 |
-| 18-RC32 | 없어진 commands 층을 전제하는 말이 셋, 없어진 옛 fallback 을 말하는 머리 글이 하나 있다 | tests/test_publish_surface_removed.sh:6 · tests/test_review_scope_composition.sh:271 · tests/test_one_pipeline_surface.sh:82 · tests/test_worktree.sh:8 | 고침 | 빼거나 지금 말로 고친다. `test_worktree.sh` 의 `HOME` 은 사용자의 git 설정을 읽지 않게 하는 것이라 두고 그 까닭을 적는다. **끝난 자리** — `aaf2d0cc1` · `fc97d8b76` | #581 |
+| 18-RC32 | 없어진 commands 층을 전제하는 말이 셋, 없어진 옛 fallback 을 말하는 머리 글이 하나 있다 | tests/test_publish_surface_removed.sh:6 · tests/test_review_scope_composition.sh:271 · tests/test_one_pipeline_surface.sh:82 · tests/test_worktree.sh:8 | 고침 | 빼거나 지금 말로 고친다. `test_worktree.sh` 의 `HOME` 은 `setup-qg.sh` 를 부르는 동안만 사용자의 git 설정을 읽지 않게 하는 것이라(임시 레포를 만드는 단계는 읽는다) 두고 그 까닭을 적는다. **끝난 자리** — `aaf2d0cc1` · `fc97d8b76` · `24f5298b7` | #581 |
 | 26-RC6 | SSH 별칭을 푸는 곳이 이 스크립트뿐이라고 적는다 | tests/test_gh_repo.sh:3 | 고침 | 「만」 을 빼고 짝을 가리킨다. **끝난 자리** — `aaf2d0cc1` | #581 |
 | 41-RC12 | 제목이 걷어낸 최소 판 검사를 말한다 | tests/test_detect_codex.sh:19 | 고침 | 제목에서 뺀다. 정비 E5 도 이 파일에 케이스를 더한다. **끝난 자리** — `aaf2d0cc1` | #581 |
 | 41-RC7 | `foo_test.py` · `bar.spec.ts` 이름과 머리 30줄 규칙을 직접 재는 케이스가 없다 | tests/test_compute_test_scope_candidates.sh:153 | 고침 | 케이스 셋을 더한다. **끝난 자리** — `15e528b65` | #581 |
