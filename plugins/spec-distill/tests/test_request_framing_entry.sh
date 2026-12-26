@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/references/compression.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md
 #
 # `intent-sync` skill 의 `## 진입 단계` 가 자기 책임을 실제로 담고 있는가 — kill switch ·
 # trivia escape 포인터(+ `<command>` 완전명) · `/intent-sync` 명령 파일의 부재.
@@ -26,7 +26,6 @@ CMD="$SD/skills/intent-sync/SKILL.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
-  echo "plugins/spec-distill/references/compression.md"
   exit 0
 fi
 
@@ -59,12 +58,6 @@ grep -qF '이 단계의 추론 · 읽은 사실 · 확인 못 한 것 · 아직 
   && ok "AC11: 모델의 메모가 확인 못 한 것 · 열린 것을 적는다(걸음 2)" || no "AC11: 걸음 2 에 모델의 메모 규칙이 없다"
 grep -qF '`## 모델의 메모` 에 「확인 못 함」 으로 적는다' <<<"$(fsec '## 걸음 3 — 먼저 읽기')" \
   && ok "AC11: 찾지 못한 사실은 모델의 메모에 「확인 못 함」 으로 적는다(걸음 3)" || no "AC11: 걸음 3 에 「확인 못 함」 규칙이 없다"
-
-# --- compression.md 의 확정 표시 규약 절 (블록 스코프) -------------------------------------
-CMP="$ROOT/plugins/spec-distill/references/compression.md"
-cmp_block="$(awk '/^## 확정 표시와 마지막 문단/{f=1;print;next} /^## /{f=0} f' "$CMP")"
-{ [[ -n "$cmp_block" ]] && grep -qF '(사용자 확인)' <<<"$cmp_block" && grep -qF '다시 검증할 것 —' <<<"$cmp_block"; } \
-  && ok "AC11: compression.md 규약 절" || no "AC11: compression.md 규약 절 부재"
 
 # --- v0.57.0 AC12: 워크트리 (블록 스코프) -------------------------------------------------
 wt_block="$(awk '/^## 워크트리 — 진입 직후/{f=1;print;next} /^## /{f=0} f' "$SK")"

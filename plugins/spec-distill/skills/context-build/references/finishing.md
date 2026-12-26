@@ -124,16 +124,18 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    실패 양식 처분 S · open_questions = OQ 목록 확인 S. 사용자-승인 박제 행은 앵커가 접두 **뒤**에
    옵니다: `사용자-승인 박제(@S12) — §Open Questions 참조`. 재개방된 차원은 행 끝에
    `(재개방 <n>회 — <마지막 사유>)` 접미를 붙입니다(state `reopen_log` 의 마지막 항목).
-   같은 시점에 **audit §2 Budget** 의 **불릿(데이터) 줄**에 `coverage-mapper <k>` 를 씁니다
+   같은 시점에 **audit §2 Budget** 의 **불릿(데이터) 줄**에 `coverage-mapper <k>` 를 **한 줄만** 씁니다
    (state `orchestration.research_dispatches.coverage_mapper`) — 게이트는 `- ` 로 시작하는 줄만 읽으므로
-   설명 산문에 적은 숫자는 세어지지 않습니다. dispatch 가 불가능했던 환경이면
-   `coverage-mapper 0 (unavailable: <이유>)` — 게이트는 이를 advisory 로 통과시키고 Step B 가
-   사람에게 보입니다.
+   설명 산문에 적은 숫자는 세어지지 않고, mapper 줄이 둘이면 앞의 것만 봅니다.
+   `<k>` 가 1 이상이면 그 수를 씁니다 — 대기 줄 블록에 앞서 실패한 `coverage-mapper 0 (unavailable: …)` 줄이 남아 있어도 그 줄은 옮기지 않습니다.
+   `<k>` 가 0 이고 대기 줄 블록에 그 줄이 있으면 새로 짓지 않고 그 줄을 글자 그대로 여기 씁니다(둘 이상이면 마지막 것).
+   그 줄도 없는데 dispatch 가 불가능했던 환경이면 `coverage-mapper 0 (unavailable: <이유>)` 를 씁니다. 사유가 있는 0 은 게이트가 advisory 로
+   통과시키고 Step B 가 사람에게 보입니다.
    모델 판단으로 첫 범위 조사를 건너뛰었으면 `coverage-mapper 0` 으로 적는다 — 대기 줄 블록의
    `- 모델 판단으로 건너뜀 — 범위 조사: <이유>` 줄이 그 0 을 받친다(줄이 없으면 게이트가 막는다).
    그 아래에 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/saturation.md` 의 `### audit §2 줄` 형식으로 조사 호출 줄
    한 줄을 쓰고(state `research_dispatches` · `research_limit` · `research_log` 의 `device: orchestrator` 수), 이어서 state 본문
-   `## audit §2 대기 줄` 블록을 글자 그대로 순서대로 옮겨 씁니다 — 상한 도달 · 판정 상한 도달 · 포화 판정 · 사용자 종료 · 모델 판단으로 건너뜀 줄이
+   `## audit §2 대기 줄` 블록을 글자 그대로 순서대로 옮겨 씁니다(위에서 다룬 `coverage-mapper 0 (unavailable: …)` 줄은 뺍니다 — 이 블록에서 audit §2 를 다시 지을 때도 같습니다) — 상한 도달 · 판정 상한 도달 · 포화 판정 · 사용자 종료 · 모델 판단으로 건너뜀 줄이
    사건 순간 거기 쌓였습니다. 다시 짓거나 요약하지 않고, 블록에 없는 줄을 기억으로 보태지 않습니다.
    게이트는 `포화 판정 <k>:` · `사용자 종료(@S<n>)` 줄의 **마지막**을 봅니다.
    같은 때에 state 본문 각 `## R<n>` 의 `- 대체됨: <앞 믿음> → <바로잡은 사실> (조사 <n>)` 줄을 라운드 순서대로 audit
@@ -278,13 +280,10 @@ Step A가 끝난 시점에 `user_sourced_items`는 **전부 `provisional`**입�
 - 확정으로 올리지 않은 발화의 수와, 발화마다의 번호(`S<n>`)와 이유 — state `user_statements` 중 어느 `user_sourced_items`
   의 `evidence` 에도 쓰이지 않은 발화다. 0개면 0개라고 알린다.
 - 위험으로 보낸 참고의 수와, 항목마다의 id 와 이유 — B-A 가 §5 `위험 — 리뷰 참고` 로 보낸 항목이다.
-- (붙여넣은 seed 로 시작한 세션만) 출처를 가르지 못한 seed 문장의 수와 그 까닭(붙여넣기라 분류기를 돌리지 못했다) —
-  이 폴더의 `seed-input.md` 가 R1 에서 알린 것을 다시 알립니다.
 
-「확정 목록 수정」에서 사용자는 이 다섯을 고칠 수 있습니다 — §1 줄을 고치거나 빼고(출처 표시도 함께, 줄 끝
+「확정 목록 수정」에서 사용자는 이 넷을 고칠 수 있습니다 — §1 줄을 고치거나 빼고(출처 표시도 함께, 줄 끝
 `⟨S<n>⟩` | `⟨모델 추론⟩` 모양을 지킨다), 안 올린 발화를 확정 후보에 더하고, 위험으로 보낸 참고를 §3 열린 질문으로
-올리고(§0 에도 `[열림]` 으로 — §0 · §3 이 같은 OQ 집합을 갖는다. 올린 항목의 §5 `위험 — 리뷰 참고` 줄은 같은 write 에서 지운다), 붙여넣은 seed 의 문장 중 자기 말을 사용자 출처로
-표시해 확정 후보에 더합니다(`source: verbatim` · `evidence: S1`). 고친 뒤 `check_brief.py gate` 를 다시 돕니다.
+올리고(§0 에도 `[열림]` 으로 — §0 · §3 이 같은 OQ 집합을 갖는다. 올린 항목의 §5 `위험 — 리뷰 참고` 줄은 같은 write 에서 지운다). 고친 뒤 `check_brief.py gate` 를 다시 돕니다.
 
 **재제시 상한**: 최초 제시는 0회째입니다. 사용자가 「확정 목록
 수정」을 고를 때마다 state 의 `confirm_repost_count` 를 +1 합니다. 2회에 닿은 뒤 다시 「확정 목록 수정」 을 고르면 강등하지 않고,

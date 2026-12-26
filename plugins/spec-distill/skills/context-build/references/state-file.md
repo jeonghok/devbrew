@@ -114,7 +114,7 @@ rc 0 이면 옮긴 경로로 RESUME 과 같다. 0 이 아니면 그 사유를 �
 - `## 풀린 입력` — 진입 단계 2 의 결과(위 「처음 만들 때」). framing 없이 시작한 컨텍스트 쌓기면 Step A 가 결과물 §6 의 `S1` 로 쓴다. seed 로 시작한 컨텍스트 쌓기의 `S1` 은 이 블록이 아니라 원자료다(`finishing.md` Step A 3).
   기록으로 시작한 컨텍스트 쌓기의 `S1` 도 이 블록이 아니다 — 끝맺음이 `intent_record:` 칸의 기록 파일에서 스크립트로 싣는다(`finishing.md` Step A 3).
 - `## R<n>` — 라운드 기록(SKILL 의 라운드 규약 절). 대체됨 · 확인 줄은 Step A 4 가 audit §5 로 옮긴다.
-- `## audit §2 대기 줄` — 상한 도달 · 포화 판정 · 사용자 종료 · 건너뜀 줄. Step A 4 가 audit §2 로 옮긴다.
+- `## audit §2 대기 줄` — 상한 도달 · 판정 상한 도달 · 포화 판정 · 사용자 종료 · 건너뜀 줄과, 범위 조사 agent 를 띄우지 못한 `coverage-mapper 0 (unavailable: <이유>)` 줄. Step A 4 가 audit §2 로 옮긴다 — mapper 줄은 부른 수가 0 일 때만 옮긴다(`finishing.md` Step A 4).
 - `## 반대 논거 기록 대기` — 반대 논거를 세운 기록의 재료(넘긴 입력 · 확인한 것 · 사용자 선택)를 `#### ST<N> — <요지>` 블록으로(`steelman.md` Step 4). Step A 4 가 audit §3 으로 옮긴다.
 - `## 위험 줄 대기` — 맹점 조사가 낸 위험 줄(번호 없이 — SKILL 의 blind-spot-prober dispatch 절). Step A 4 가 결과물 §5 로 옮기며 번호를 박는다.
 - `## 워크트리 대기 줄` — 진입의 워크트리 질문을 거절했거나 도구가 없을 때의 한 줄(`worktree-entry.md`). Step A 4 가 audit §5 로 옮긴다.
