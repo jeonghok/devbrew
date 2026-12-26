@@ -28,12 +28,12 @@
 |---|---|
 | `adjudication/` | subagent 발견의 처분 회계 (수용·기각·보류 + 흡수·강제·입력실패·원리적 미상) |
 | `codex/` | codex 가용성 판정 · codex 리뷰를 띄우고 기다리고 닫는 `codex_review.py` 와 그 지시 파일 |
-| `entry/` | 진입 skill 사전 검사(`entry_preflight.py`, 세 플러그인에 심볼릭 링크) · 호출 표면 정합 락(`check_invocation_surface.py`) |
-| `deps/` | 진입의 의존 확인 — 깔려 있는지만 본다(`check_deps.py`, 세 플러그인에 심볼릭 링크) |
+| `entry/` | 진입 skill 사전 검사(`entry_preflight.py`, 두 플러그인에 심볼릭 링크) · 호출 표면 정합 락(`check_invocation_surface.py`) |
+| `deps/` | 진입의 의존 확인 — 깔려 있는지만 본다(`check_deps.py`, 두 플러그인에 심볼릭 링크) |
 | `test-selection/` | qg 차등 테스트 실행 공유본(spec-distill · quality-gates 에 심볼릭 링크 · 소비자 규칙은 그 폴더 README) |
 | `suite-lock/` | 공유 스위트 잠금(`suite_lock.py`, spec-distill · quality-gates 에 심볼릭 링크 · 소비자 규칙은 그 폴더 README) |
 | `settings/` | 레포 설정 해결자 묶음(`repo_defaults.py` 와 그것이 가져오는 `legacy_names.py` · `roadmap_model.py` · `team_layout.py` · `section6.py` · `brief_body.py` · `plugin_tag.py`)와 모델 등급을 읽는 `model_tier.py` — spec-distill · quality-gates 의 `scripts/` 에 심볼릭 링크. 여기 파일을 바꾸면 두 플러그인 판을 함께 올린다 |
-| `python/` | 훅의 Python 인터프리터 해석기. 세 플러그인에 **물리 사본**으로 배포된다 |
+| `python/` | 훅의 Python 인터프리터 해석기. 두 플러그인에 **물리 사본**으로 배포된다 |
 | `gc/` | TTL-GC 공통 조각 |
 | `docreview/` | 문서 리뷰 엔진 — 탐지·재비판 agent, 앵커·라우팅·상태 스크립트, 절차 reference (호스트가 프로필로 특화) |
 | `workspace/` | 작업 자리 약속 — 모듈(`workspace.py`: 뿌리 · 레포 자리 · 주인 기록 · 목록)과 약속 문서(`workspace-convention.md`), worktree 를 지워도 되는지 보는 함수(`reclaim.py`). spec-distill · quality-gates 가 `scripts/` · `references/` 에 심볼릭 링크로 싣는다 |

@@ -202,10 +202,10 @@ assert_contains "$(cat "$RF")" '(does not — cannot 이 아닙니다. `allowed-
 assert_not_contains "$(cat "$CC")" 'release-please' "자동 릴리스 도구가 판을 올린다는 문장이 없다"
 assert_contains "$(cat "$CC")" '이 레포는 자동 릴리스 도구를 쓰지 않는다 — 판은 [CLAUDE.md](../../CLAUDE.md) 의 판 올림 규칙대로' "커밋 규칙 문서가 CLAUDE.md 의 판 올림 규칙을 가리킨다(양)"
 n_entry="$(entry_links | grep -c .)"
-case "$n_entry" in 3) w=세 ;; 4) w=네 ;; 5) w=다섯 ;; *) w="?" ;; esac
+case "$n_entry" in 2) w=두 ;; 3) w=세 ;; 4) w=네 ;; 5) w=다섯 ;; *) w="?" ;; esac
 assert_contains "$(grep -F '`entry/`' shared/README.md)" "${w} 플러그인에 심볼릭 링크" "shared/README entry 수가 실제 링크 수(${n_entry})와 같다"
-assert_eq "$(py_copies | grep -c .)" "3" "python 사본은 셋이다(실측)"
-assert_contains "$(grep -F '`python/`' shared/README.md)" '세 플러그인에 **물리 사본**으로 배포된다' "shared/README python 줄"
+assert_eq "$(py_copies | grep -c .)" "2" "python 사본은 둘이다(실측)"
+assert_contains "$(grep -F '`python/`' shared/README.md)" '두 플러그인에 **물리 사본**으로 배포된다' "shared/README python 줄"
 assert_contains "$(cat shared/README.md)" '플러그인이 심볼릭 링크로 싣는 파일의 내용은 설치할 때 설치본에 들어간다' "폴더와 링크 내용의 구분"
 assert_contains "$(cat shared/README.md)" '판을 올리는지는 `CLAUDE.md` 의 판 올림 규칙을 따른다' "판 올림 안내"
 # 두 문서가 가리키는 판 올림 규칙이 CLAUDE.md 에 실재한다
