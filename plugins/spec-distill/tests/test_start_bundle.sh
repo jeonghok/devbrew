@@ -172,6 +172,18 @@ assert_eq "$(line 6)" "맞추는 명령: python3 ${S}/roadmap_write.py job sync 
 assert_eq "$(line 7)" "쓸 자리: 계획은 기본 자리 대신 ${E1}/plan-1.md 에 쓴다." "과제: plan 의 쓸 자리"
 assert_eq "$(line 8)" "역할 문서 (${B}):" "과제: plan 의 역할 문서 머리"
 assert_eq "$(sed -n '9,$p' "$T/job.txt" | head -n "$(doc_lines worker)")" "$(g show "$B:${RD}worker/CLAUDE.md")" "과제: plan 의 역할 문서는 worker 의 것"
+# 하신 말 파일 — 과제 브랜치 끝에 있을 때만 plan · implement · review 의 읽을 것에 싣는다(이 파일의 읽을 것 등호 단언들이 없을 때의 짝)
+g checkout -q feature/tm-e1 && put "$E1/said.md" "# E1 의 사용자 말" && put "$E1/said-table.md" "# E1 의 쓴 자리 표"   # 작업 폴더 · 인덱스에만 있다
+assert_eq "$(job --job E1 --stage plan --plan 1)" "0" "하신 말: 커밋되지 않은 파일이 있는 plan 묶음"
+assert_eq "$(line 4)" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md" "하신 말: 커밋되지 않은 파일은 싣지 않는다"
+g commit -qm "E1 하신 말" && jpush
+for st in plan implement review; do
+  assert_eq "$(job --job E1 --stage "$st" --plan 1)" "0" "하신 말: ${st} 묶음이 나간다"
+  assert_eq "$(line 4)" "읽을 것: ${E1}/INTENT.md · ${E1}/design.md · ${E1}/said.md · ${E1}/plan-1.md" "하신 말: ${st} 묶음은 설계 뒤 · 계획 앞에 싣는다"
+done
+assert_eq "$(job --job E1 --stage design)" "0" "하신 말: design 묶음이 나간다"
+assert_eq "$(grep '^읽을 것: ' "$T/job.txt")" "읽을 것: ${B}:${E1}/sources.md · ${E1}/INTENT.md · ${E1}/design.md · ${E1}/plan-1.md" "하신 말: design 묶음에는 싣지 않는다"
+g revert --no-edit HEAD > /dev/null && jpush && g checkout -q main || no "하신 말: 되돌리지 못했다"
 # 둘째 브랜치도 설계 파일이 있어야 spec 승인 줄을 대조한다 — 첫 브랜치의 끝에서 갈라 계획 2 를 더해 올린다
 g checkout -q -b feature/tm-e1b feature/tm-e1 && put "$E1/plan-2.md" "E1 계획 둘" && g commit -qm "E1 계획 2" && g push -q origin feature/tm-e1b && g fetch -q origin
 E1B="$(g rev-parse feature/tm-e1b)"; g checkout -q main

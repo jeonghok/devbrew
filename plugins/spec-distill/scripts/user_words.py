@@ -106,10 +106,10 @@ class Place(NamedTuple):
         return "%s/%s.%s" % (self.folder, self.epic, name)
 
     def said(self) -> str:
-        return self._file("said.md")
+        return self._file(team_layout.SAID_FILE)
 
     def table(self) -> str:
-        return self._file("said-table.md")
+        return self._file(team_layout.SAID_TABLE_FILE)
 
     def said_parts(self) -> tuple:
         """하신 말 파일 경로에서 에픽의 앞과 뒤 — 옛 형식은 `<폴더>/` 와 `.said.md`, 새 형식은 과제 폴더들의 자리와 `/said.md`."""

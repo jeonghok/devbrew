@@ -6,7 +6,7 @@
 `team_layout.leader_ref` 가 말하는 커밋에서 읽는다(리더가 쓰는 파일) — 상태 브랜치가 켜져 있고 남의 고침 없는
 규칙 사본이 있으면 그 끝, 아니면 기본 브랜치(`team_status.rules_tip`).
 
-과제 폴더(INTENT.md · 설계 · 계획 · 결과 파일)는 과제 브랜치의 끝에서 읽는다 — 끝은 `team_status.read_tip` 이 고르고,
+과제 폴더(INTENT.md · 설계 · 하신 말 · 계획 · 결과 파일)는 과제 브랜치의 끝에서 읽는다 — 끝은 `team_status.read_tip` 이 고르고,
 브랜치가 아직 없으면 기준 커밋에서 읽고 알린다.
 
 명령줄: start_bundle.py --roadmap <로드맵 레포 상대경로> --role <리더 역할>
@@ -300,7 +300,8 @@ def _review_block(git, base: Base) -> list:
 
 
 def _read_list(git, base: Base, job: str, stage: str, names: list) -> list:
-    """`읽을 것` 의 앞부분 — design 의 번호 파일(기준 커밋에 있을 때만, I5) · INTENT.md · 설계 파일 · 계획 파일들(번호 차례)."""
+    """`읽을 것` 의 앞부분 — design 의 번호 파일(기준 커밋에 있을 때만, I5) · INTENT.md · 설계 파일 ·
+    하신 말 파일(plan · implement · review 에서 과제 브랜치 끝에 있을 때만) · 계획 파일들(번호 차례)."""
     team, read = base.team, []
     if stage == DESIGN:
         sources = team.sources(job)
@@ -311,6 +312,8 @@ def _read_list(git, base: Base, job: str, stage: str, names: list) -> list:
     read.append(team.intent(job))
     if team_layout.DESIGN_FILE in names:
         read.append(team.design(job))
+    if stage in team_layout.PLANNED_STAGES and team_layout.SAID_FILE in names:
+        read.append(team.job(job, team_layout.SAID_FILE))
     return read + [team.plan(job, n) for n in sorted(n for n in map(team_layout.plan_number, names) if n is not None)]
 
 
