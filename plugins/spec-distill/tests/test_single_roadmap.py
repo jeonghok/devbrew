@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -322,6 +323,19 @@ class MakeTeam(unittest.TestCase):
         self.assertIn("생성기가 실패했다", self.refused("--layout", "team"))
         self.assertEqual(self.folders(), before)
         self.assertEqual(git(self.root, "status", "--porcelain", "--ignored"), "")
+
+    def test_a_killed_generator_leaves_nothing(self):
+        # 생성기가 파일을 다 쓴 뒤 되돌리지 못하고 죽는다 — 공통 문서가 생긴 다음 처음 부르는 git 이 그 프로세스를 죽인다
+        fake = self.root.parent / "bin/git"
+        fake.parent.mkdir()
+        fake.write_text("#!/bin/sh\nif [ -e '%s' ] && ps -o command= -p $PPID | grep -q 'roadmap_write.py create'; then\n"
+                        "  kill -9 $PPID; exit 1\nfi\nexec '%s' \"$@\"\n"
+                        % (self.root / ROADMAPS / "HANDBOOK.md", shutil.which("git")), encoding="utf-8")
+        fake.chmod(0o755)
+        before = self.folders()
+        with mock.patch.dict(ENV, PATH="%s%s%s" % (fake.parent, os.pathsep, os.environ["PATH"])):
+            self.assertIn("생성기가 실패했다(rc -9)", self.refused("--layout", "team"))
+        self.assertEqual(self.folders(), before)
 
     def test_make_team_failure_keeps_what_was_there(self):
         # 앞서 만든 원자료 사본에는 이번 brief 의 말이 덧붙었다가, 생성이 실패하면 원래 바이트로 돌아온다
