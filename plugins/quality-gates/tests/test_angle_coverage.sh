@@ -41,7 +41,7 @@ print('\n'.join(angles.ABSENT_REASONS))")"
 # 침묵하지 않고 여기서 먼저 밝힌다 — vacuous 락은 통과가 곧 증거가 아니다.
 if [ -z "$ANGLES" ] || [ -z "$BLOCKING" ] || [ -z "$REASONS" ]; then
   no "angles.py 에서 열거를 도출하지 못했다 — 아래 단언은 아무것도 재지 않는다"
-  # `finish` 는 «종료하지 않는다» — 값을 반환할 뿐이다(`shared/tests/assert.sh:111-114`).
+  # `finish` 는 «종료하지 않는다» — 값을 반환할 뿐이다(`shared/tests/assert.sh`).
   # 뒤에 `exit` 가 없으면 스크립트가 그대로 계속 돌아 빈 코퍼스 위에서 단언을 쌓는다.
   # 인자 없는 `exit` 는 직전 명령(`finish`)의 상태로 나간다.
   finish; exit

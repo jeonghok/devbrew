@@ -87,7 +87,7 @@ quality-gates/
 끝났다는 표시가 없어 끝난 뒤에도 알린다. 찾는 자리를 확인하지 못하면 이유와 함께 확인하지 못했다고 알린다.
 
 파이프라인은 한 턴 안에서 끝난다. 세션 폴더는 `/quality-gates:quality-pipeline` 을 시작할 때 앞 실행이 끝났으면 새로 만들고,
-끝나지 않았으면 폴더를 두고 앞 실행의 파일만 지운다. 오래된 폴더는 같은 시점의 TTL GC 가 회수한다.
+끝나지 않았으면 폴더를 두고 앞 실행의 파일만 지운다. 오래된 폴더는 세션 폴더를 새로 만들 때 TTL GC 가 회수한다.
 
 ## Cost Class
 
@@ -325,7 +325,7 @@ degrade 하고 나머지로 계속한다(loud log). `security-reviewer` · `code
 `both` · `review` · `runtime` · `--skip-runtime` 은 제거됐다 — 한 줄 공지 후 그대로 진행한다(한 파이프라인이라 게이트 범위가 없다).
 
 `branch <name>` · `--reset` · `--gc` · `--pr-url` 와 `/cancel-qg` 는 없어졌다 — 앞의 넷은 안내 한 줄을
-내고 실행하지 않는다. 세션 폴더는 `/quality-gates:quality-pipeline` 을 시작할 때 앞 실행이 끝났으면 새로 만들고, 끝나지 않았으면 두고 앞 실행의 파일만 지운다. 오래된 폴더는 같은 시점의 TTL GC 가 회수한다.
+내고 실행하지 않는다. 세션 폴더는 `/quality-gates:quality-pipeline` 을 시작할 때 앞 실행이 끝났으면 새로 만들고, 끝나지 않았으면 두고 앞 실행의 파일만 지운다. 오래된 폴더는 세션 폴더를 새로 만들 때 TTL GC 가 회수한다.
 
 시작할 때 이 레포에서 끝난 세션이 남긴 qg 코드 사본(`qg-base-*` · `qg-head-*`)과, spec-distill 리더가 등록한 qg 리뷰 담당자의 워크트리 · 임시 폴더도 지운다(`scripts/reclaim.py`). 커밋하지 않은 변경처럼 남길 까닭이 있거나 확인하지 못한 것은 까닭과 함께 `남김` 으로 알리고 두며, 거두지 못해도 실행은 이어 간다. 남기고 싶은 워크트리에는 맨 위에 `devbrew-keep.txt` 를 둔다.
 
@@ -454,7 +454,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 - `DEVBREW_QUALITY_GATES_DOC_PATHS`: `README*,CHANGELOG*` (리뷰에서 뺄 문서 경로 — 아래 「문서 경로」)
 - `DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT`: 90 (e2e 부팅의 준비 신호를 기다리는 초 — 넘으면 판정안이 「미확인(부팅 실패)」)
 - `DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS`: 5 (문서 비평이 대상마다 도는 라운드의 상한, 범위 1–10 — 0 은 1 로, 10 보다 크면 10 으로 맞춘다)
-- `DEVBREW_QUALITY_GATES_TTL_HOURS`: 24 (sibling 세션 폴더 TTL; 더 오래된 폴더는 `/quality-gates:quality-pipeline` 시작마다 GC)
+- `DEVBREW_QUALITY_GATES_TTL_HOURS`: 24 (sibling 세션 폴더 TTL; 더 오래된 폴더는 `/quality-gates:quality-pipeline` 이 세션 폴더를 새로 만들 때 GC)
 - `DEVBREW_QUALITY_GATES_GC_VERBOSE`: unset (`1`로 설정 시 GC 가 지운 것을 stdout 으로 알린다)
 
 ### 문서 경로 (`DEVBREW_QUALITY_GATES_DOC_PATHS`)

@@ -70,7 +70,7 @@ CAUSE_TO_REASON = {
 
 def fail4(msg):
     # `verdict:` 를 쓰지 않는다 — 그것은 성공 출력의 판정 키다. `field verdict
-    # "$text"`(shared/tests/assert.sh:95) 같은 순진한 파서가 이 오류 문장을 넷째
+    # "$text"`(shared/tests/assert.sh) 같은 순진한 파서가 이 오류 문장을 넷째
     # 판정값으로 읽는다. 형제 `diff-test-results.py` 의 `print(f"diff-test-results:
     # {msg}", ...)` 와 같은 모양으로 스크립트 이름을 접두사로 쓴다.
     print(f"verdict.py: {msg}", file=sys.stderr)
@@ -93,7 +93,7 @@ def read_or_none(path):
         # UnicodeDecodeError 는 ValueError 의 하위이지 OSError 가 아니다 — 위 절만
         # 두면 비-UTF-8 입력이 raw traceback + exit 1 로 이 docstring 이 금지한
         # 0/2/4 계약을 그대로 탈출한다. 형제 `diff-test-results.py` 의
-        # `read_text_or_fail4`(75-82행)는 이미 이 절을 갖고 있다(qg iter-7 M2) —
+        # `read_text` 는 이미 이 절을 갖고 있다(qg iter-7 M2) —
         # 여기만 없었던 것이 이번 라운드에서 잡힌 결함이다.
         fail4(f"차등 산출물이 UTF-8 이 아님: {path} ({exc})")
 

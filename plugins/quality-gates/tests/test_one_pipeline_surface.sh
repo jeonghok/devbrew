@@ -79,7 +79,7 @@ case_new_skeleton_present() {
   assert_file_grep "$REF"   'scripts/qg-worktree\.sh" create-head'  "HEAD 축 트리를 만든다"
   assert_file_grep "$REF"   'scripts/qg-worktree\.sh" create-baseline' "기준선 축 트리를 만든다"
   assert_file_grep "$REF"   'scripts/diff-test-results\.py" --assign' "짝짓기는 배정 파일을 받아 diff-test-results.py 가 한다"
-  # qg.md 자체의 양의 짝 — 세 파일 중 하나가 지워져도 이 절대 안 걸리던 공백을 메운다.
+  # SKILL 자체의 양의 짝 — 세 파일 중 하나가 지워져도 이 절대 안 걸리던 공백을 메운다.
   assert_file_grep "$SKILL" 'one pipeline'                          "SKILL 이 '한 파이프라인' 정체성을 말한다"
   assert_file_grep "$SKILL" '^## 진입 단계$'                         "SKILL 이 진입 단계를 가진다(명령 층이 없다)"
   assert_file_grep "$SKILL" 'not-certified'                         "SKILL 이 새 판정 어휘를 쓴다"

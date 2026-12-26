@@ -216,7 +216,7 @@ case_non_utf8_differential_is_fail_closed() {
   # Important 2 — UnicodeDecodeError 는 ValueError 의 하위이지 OSError 가 아니다.
   # read_or_none() 이 OSError 만 잡던 상태에서는 비-UTF-8 바이트가 raw traceback +
   # exit 1 로 0/2/4 계약을 그대로 탈출했다(실측). 형제 diff-test-results.py 의
-  # read_text_or_fail4(75-82행)가 이미 같은 결함을 잡아 뒀던 자리인데
+  # read_text 가 이미 같은 결함을 잡아 뒀던 자리인데
   # (qg iter-7 M2) 이 모듈만 없었다. 이 케이스가 그 문을 못박는다 — 바로 위
   # case_unreadable_differential_is_fail_closed 옆에 둔다.
   #
@@ -252,7 +252,7 @@ case_empty_differential_flag_is_usage_error() {
 
 case_fail4_uses_scriptname_prefix_not_verdict_key() {
   # Minor 1 (라운드 1) 회귀 방지 — fail4() 가 `verdict:` 키로 에러를 내면
-  # `field verdict "$text"`(shared/tests/assert.sh:95) 같은 순진한 파서가 에러
+  # `field verdict "$text"`(shared/tests/assert.sh) 같은 순진한 파서가 에러
   # 문장을 넷째 판정값으로 읽을 수 있다. 라운드 1 은 접두사를 `verdict.py:` 로
   # 고쳤지만 그 수정을 지키는 락이 없었다 — `print(f"verdict: {msg}")` 로
   # 되돌려도(라운드 2 리뷰 실측) 이전까지는 어떤 단언도 RED 가 안 됐다. 이제

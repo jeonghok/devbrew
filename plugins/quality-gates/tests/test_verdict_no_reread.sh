@@ -388,11 +388,11 @@ case_differential_line_producers() {
   assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "qg-verdict-args: --new-failures 2-partial --defect --reason silent-drop" "D5 실행: 마지막 줄이 사본에서 낸 차등 결과 줄"
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$fake" STUB_RC=4 bash "$T/d5.sh" 2>/dev/null)
   assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "qg-verdict-args: --new-failures unmeasured --reason error-axis" "D5 실행: 짝짓기가 실패하면 error-axis 차등 결과 줄"
-  # D7 — D5 에 닿지 못한 반복의 줄, SKILL 의 kill switch 펜스의 줄
+  # D7 — D5 에 닿지 못한 실행의 줄, SKILL 의 kill switch 펜스의 줄
   local d7 ks
   d7=$(section "$REF" '## D7 판정 입력' | fence_with '--emit-args')
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash -c "$d7" 2>/dev/null)
-  assert_eq "$out" "qg-verdict-args: --new-failures unmeasured --reason error-axis" "D7 펜스: D5 전에 끝난 반복의 차등 결과 줄"
+  assert_eq "$out" "qg-verdict-args: --new-failures unmeasured --reason error-axis" "D7 펜스: D5 전에 끝난 실행의 차등 결과 줄"
   ks=$(section "$SKILL" '## Differential test' | fence_with '--emit-args')
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash -c "$ks" 2>/dev/null)
   assert_eq "$out" "qg-verdict-args: --new-failures unmeasured --reason kill-switch" "kill switch 펜스: 차등 결과 줄"

@@ -15,7 +15,7 @@ cd "$ROOT" || exit 1
 #
 # Task 32(무게 감축): 아래 AC16-1/-2/-3 은 전부 **부재** 검사다 — 코퍼스가 줄어도 RED 가
 # 되지 않고 조용히 약해진다. SKILL.md 의 절차 전문이 `skills/<skill>/references/*.md` 로
-# 분리되기 시작하면서(Task 31 runtime-gate.md · Task 32 finishing.md) `-name 'SKILL.md'`
+# 분리되기 시작하면서(differential-test.md · finishing.md) `-name 'SKILL.md'`
 # 는 그 분리분을 못 본다. 실측: finishing.md 로 233줄이 빠져나간 뒤에도 이 락은 GREEN 이었다.
 # agent 도구 표면을 서술하는 산문은 절차 전문 쪽으로 따라 이동하므로 정확히 그 자리가
 # 위험하다. references/*.md 를 **도출**해 코퍼스에 넣는다(열거 아님 — 새 파일 자동 포함).

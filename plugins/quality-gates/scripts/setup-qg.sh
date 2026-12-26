@@ -94,11 +94,11 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --reset)
-      gone "--reset" "세션 폴더는 /quality-gates:quality-pipeline 을 시작할 때마다 지우고 다시 만든다"
+      gone "--reset" "/quality-gates:quality-pipeline 을 시작할 때 앞 실행이 끝났으면 세션 폴더를 새로 만들고, 끝나지 않았으면 폴더를 두고 앞 실행의 파일만 지운다"
       shift
       ;;
     --gc)
-      gone "--gc" "TTL GC 는 /quality-gates:quality-pipeline 을 시작할 때마다 자동으로 돈다"
+      gone "--gc" "TTL GC 는 /quality-gates:quality-pipeline 이 세션 폴더를 새로 만들 때 자동으로 돈다"
       shift
       ;;
     --pr-url)

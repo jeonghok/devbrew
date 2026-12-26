@@ -77,7 +77,7 @@ fi
 # ── Case 5/6: dedup 좌표 충돌 봉쇄 (Task 13 — codex block #1 재현 후 추가) ──
 # 승격 이전에는 (file,line,severity) 충돌이 언제나 "두 리뷰어가 같은 것을 봤다"였고
 # 병합이 옳았다. 승격이 생기면서 충돌이 "같은 줄의 *다른* 결함"일 수 있게 됐다.
-# 병합되면 (a) 발견 하나가 조용히 사라지고 (b) 살아남은 행의 Source에 adversarial이
+# 병합되면 (a) 발견 하나가 조용히 사라지고 (b) 살아남은 행의 Source에 code-recritic이
 # 붙어 하지 않은 주장을 보증한 것처럼 렌더된다 — 소실보다 허위 귀속이 더 나쁘다.
 
 mkdir -p "$tmp/collide"
