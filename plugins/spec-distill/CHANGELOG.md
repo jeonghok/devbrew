@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [13.28.1] — 2026-12-26
 
 호출 이름(slash 명령 · skill 이름)은 그대로다.
 
