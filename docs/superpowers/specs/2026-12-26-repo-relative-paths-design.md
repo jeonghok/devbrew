@@ -209,3 +209,19 @@ PR 1 과, 2026-12-26 에 열려 있던 PR 들(#566 ~ #571)이 모두 머지되�
 
 - spec 승인 · 2026-12-26 · 「열린 지적 2개를 두고 진행」
 - 재분해 · 2026-12-26 · 새로 생기는 것 막기를 E3 범위에 더하고 브랜치 둘 · 경로 예약을 맞춘다(PR #572)
+- 계획 검토 · 2026-12-26 · 「이대로 진행」
+- 예약 밖 변경 · 2026-12-26 · 사용자가 자리를 열여덟으로 넓히면서 로드맵의 경로 예약에 없는 파일 다섯을 함께 고친다: `shared/docreview/references/reviewing-document.md` · `plugins/spec-distill/references/conducting-step-4.md` · `plugins/spec-distill/references/team-files.md` · `plugins/spec-distill/skills/context-build/references/finishing.md` · 같은 폴더의 `state-file.md`. 바뀐 글에 맞춘 테스트 셋(`test_interview_state_flow.sh` · `test_spec_review_commit_fence.sh` · `test_walk_docs.py`)도 예약에 없다
+
+## 판정
+
+### docs/superpowers/plans/2026-12-26-plan-relative-paths.md
+
+- 테스트를 하나씩이 아니라 네 묶음으로 함께 돌렸다. 1분 부하 25 아래 조건은 묶음마다 지켰고 임시 폴더를 묶음별로 갈랐다. 틀리면 부하로 거짓 실패가 난다 — 실패는 없었다.
+- 시험 agent 에게 보낼 글을 붙여 넣지 않고 파일로 읽게 했다. 틀리면 실제로 보내는 방식과 조금 다르다.
+- 마지막 리뷰의 I1(의도 맞추기의 경로 문장이 비밀값 규칙과 부딪침)을 고치며 새 테스트를 남기지 않았다. 문구를 확인하는 테스트를 새로 더하지 않는 레포 규칙 때문이다. 틀리면 같은 충돌이 다시 들어와도 테스트가 알리지 않는다.
+- 계획의 「공통 글」 · 「끝 글」 이 잠금 문장만큼 달라졌다. 계획 문서는 고치지 않았고 정본은 이 설계문서다.
+
+## 구현 대조 — docs/superpowers/plans/2026-12-26-plan-relative-paths.md
+
+- 구현 대조: 구현 대조: 경고 없음 (AC 4개 · 구현됨 4개 · 미룸 0개 · --acs 로 고른 것 · 뺀 AC 2개)
+- 보고: AC 4개(AC1 · AC2 · AC5 · AC6) 중 구현됨 4 · 미룸 0 · 빠짐 0. AC3 · AC4 는 PR 2 의 몫이다
