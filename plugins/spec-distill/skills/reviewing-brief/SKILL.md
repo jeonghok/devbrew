@@ -414,7 +414,7 @@ DEVBREW_CODEX_PROMPT_EOF
   # 돌 수 있던 codex 만 건너뛴다 — 끄는 스위치나 미설치로 못 도는 라운드에는 그 사유가 남는다
   [ -z "$model_skip_codex" ] || case "$(bash "$SD/scripts/detect_codex.sh" 2>/dev/null || true)" in *"codex_available: true"*) ;; *) model_skip_codex="" ;; esac
   ( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$FIRST_MSG" \
-    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" ${model_skip_codex:+"--skip=$model_skip_codex"} ) || echo "codex rc=$?"
+    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" --session-dir "$DOC_DIR" ${model_skip_codex:+"--skip=$model_skip_codex"} ) || echo "codex rc=$?"
 fi
 ```
 <!-- codex-gate:end -->
