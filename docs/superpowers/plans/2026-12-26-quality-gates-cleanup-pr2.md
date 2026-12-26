@@ -23,7 +23,7 @@
 - 낡은 수 · 판 번호 · 줄 번호는 고치지 않고 뺀다. 뜻에 수가 필요한 자리만 지금 값으로 바꾼다.
 - 번호를 걷을 때 그 문장이 정하는 일은 그대로 남긴다. 보안 리뷰어의 도구 목록 `Read, Grep, Glob`, 웹을 주지 않는 까닭, 비신뢰 입력을 지시로 따르지 말라는 문장, 리뷰어가 파일을 고치지 않는다는 문장은 뜻을 줄이지 않는다.
 - 비밀값 검사의 드문 꼴 넷은 사용자가 한계로 남기기로 했으니 고치지 않는다. 막는 것과 지나가는 것은 이 PR 에서 바꾸지 않는다.
-- 테스트를 지우거나 합치거나 줄이는 것은 과제 4 · 6 · 13 의 표에 있는 것뿐이다. 더 나오면 멈추고 물음 파일로 알린다.
+- 테스트를 지우거나 합치거나 줄이는 것은 과제 4 · 6 · 13 에 적힌 것뿐이다. 더 나오면 멈추고 물음 파일로 알린다.
 - 코드 · 파일 · 옵션을 지우기 직전에 부르는 곳을 `main` · 열린 PR · 도는 로드맵 · PR 없는 브랜치에서 다시 찾는다(`git grep -n <이름> <ref> -- . ':!*CHANGELOG.md' ':!docs/superpowers'`). 하나라도 있으면 지우지 않고 알린다.
 - 사라지는 확인은 `docs/removed-tests.md` 의 파일 끝에 적는다. 줄 꼴은 그 파일의 지금 줄을 따른다.
 - `plugin.json` 의 판은 올리지 않는다. 바뀌는 플러그인의 `CHANGELOG.md` `## [Unreleased]` 에만 적는다.
@@ -275,12 +275,15 @@ def _joined_in_corpus(pieces: tuple, corpus: str) -> bool:
 
 **Files:**
 - Modify: `SKILL`
-- Test: `tests/test_review_scope_composition.sh` · `test_range_wiring.sh` · `test_verdict_no_reread.sh` · `test_publish_pipeline_wiring.sh` · `test_plain_qg_templates.sh` · `test_plugin_root_no_cwd_fallback.sh`(루트 `shared/tests/`, 하한이 어긋날 때만)
+- Test: `tests/test_e2e_docs.sh` · `test_review_scope_composition.sh` · `test_range_wiring.sh` · `test_verdict_no_reread.sh` · `test_publish_pipeline_wiring.sh` · `test_plain_qg_templates.sh` · `test_plugin_root_no_cwd_fallback.sh`(루트 `shared/tests/`, 하한이 어긋날 때만)
 
-- [ ] **Step 1: 두 판정 펜스를 범위 줄만 받게 줄인다(05-RC11).** 테스트를 먼저 고친다. `test_verdict_no_reread.sh` 와 `test_review_scope_composition.sh` 가 trivia · scope-empty 펜스에 넣던 `QG_ARGS_R` · `QG_ARGS_D` · `QG_ARGS_E` 를 빼고, 펜스마다 셋을 본다:
-  - 범위 줄이 비면 지금 HEAD 의 커밋이 판정 줄에 실린다.
-  - `qg-verdict-args: --sha 0123abc` 면 그 커밋이 실린다.
-  - `qg-verdict-args: --defect` 와 모양이 틀린 줄이면 rc 4 이고 `verdict.out` 에 판정 줄이 없다.
+- [ ] **Step 1: 두 판정 펜스의 테스트를 먼저 바꾼다(05-RC11).**
+  - `test_verdict_no_reread.sh` · `test_review_scope_composition.sh` 가 trivia · scope-empty 펜스에 넣던 `QG_ARGS_R=` · `QG_ARGS_D=` · `QG_ARGS_E=` 를 뺀다. 셋 다 빈 줄만 넣고 있었다.
+  - 빈 범위 줄 · `--sha abc1234` · 위조 줄 케이스는 trivia 에 이미 있다. scope-empty 에도 `--sha abc1234` 와 위조 줄을 넣는다.
+  - 두 펜스 모두 `qg-verdict-args: --defect` 와 `--sha 0123 --defect` 면 0 이 아닌 값으로 끝나고 `verdict.out` 이 없다.
+  - `test_e2e_docs.sh` 의 `case_final_verdict_goes_through_verdict_py_with_e2e` 는 세 펜스에 같은 단언을 건다. 두 펜스에서는 R · D · E 자리의 단언과, 모양 · e2e 칸 검사의 글자를 재는 단언 둘이 대상을 잃는다. 본 판정 펜스에만 건다. 세션 폴더를 다시 읽지 않는다는 단언은 세 펜스 모두에 남긴다. 이 줄임은 물음 파일의 표에서 사용자가 답한 뒤에 한다.
+
+  Expected: `--defect` 케이스가 FAIL 하지 않을 수 있다(지금도 S 자리는 `--sha` 만 받는다). 그러면 실패를 보는 것은 R · D · E 를 뺀 `run_verdict` 다 — 지금 펜스에는 채우지 않은 자리가 남는다.
 - [ ] **Step 2: 펜스를 고친다.** 두 펜스에서 R · D · E 의 here-doc 과 갈래를 지우고, 판정 명령은 `--blocking 0 --optional 0 --new-failures unmeasured` · `S_ARGS` · `--e2e '안 함'` 을 바로 넘긴다. 범위 줄은 `grep -Eqx 'qg-verdict-args: --sha [0-9a-f]+'` 하나로 본다. here-doc 이 하나가 되니 펜스 앞의 「값 하나를 모든 자리에 함께 써도 된다」 를 뺀다. 본 판정 펜스(`final-verdict`)는 건드리지 않는다.
 - [ ] **Step 3: 되풀이해 지우는 펜스를 지운다(18-RC16).** scope-empty 앞의 `rm -f "$RD/differential.yaml" …` 펜스와 「같은 이유로 … 옮긴다」 글을 지운다. 준비 단계 P2 가 실행마다 두 파일을 지운다(사본에서 P2 의 그 줄을 빼면 `test_skill_run_contract.sh` 가 실패하는 것을 봤다). `test_review_scope_composition.sh` 의 그 펜스 확인(승인된 표)을 지우고, 뒤의 기록 펜스 확인은 앞 기록 없이 돌게 고쳐 남긴다. 같은 절과 테스트의 「N>1」 · 「앞 반복」 은 「앞 실행」 으로 고친다.
 - [ ] **Step 4: 게시 펜스의 `OUTCOME` 을 지운다(05-RC10).** 자리 · `case` 갈래 · 설명을 지운다. 확인은 승인된 표대로 `test_publish_pipeline_wiring.sh:118–122 · 349–352`, `test_plain_qg_templates.sh:71–75`, `test_range_wiring.sh:221–223` 을 지운다. 마지막 것은 「범위 모드의 거절이 `publish-comment.sh` 를 부르는 줄보다 앞이다」 로 바꿔 남긴다. 칸을 채우던 도우미 줄과 320행 근처의 설명은 고친다.
@@ -412,13 +415,13 @@ def _joined_in_corpus(pieces: tuple, corpus: str) -> bool:
 
 ### Task 12: 설명만 낡은 테스트 (AC9 의 뜻 · AC12)
 
-**Files:** Test 만. 재는 것은 바꾸지 않는다. 다른 것은 표에 적은 넷(17-RC10 · 17-RC27 · 17-RC31 · 36-RC16)뿐이다.
+**Files:** Test 만. 재는 것은 바꾸지 않는다. 다른 것은 표에 적은 셋(17-RC27 · 17-RC31 · 36-RC16)뿐이다.
 
 | 행 | 자리 | 고칠 것 |
 |---|---|---|
 | 07-RC3 의 테스트 쪽 · 17-RC9 | `test_codex_dispatch_invariant.sh:2` · `harness/test_skill_orchestration_behavior.sh:315` | 없는 Tier · 「Review gate」 대신 지금 단계 이름 |
 | 17-RC8 | `test_codex_result_banner.sh:28` | 지금 제목으로 |
-| 17-RC10 | `test_gate_era_prose_absent.sh:8` · `test_one_pipeline_surface.sh:48` | 경계의 까닭을 고치고, 두 파일이 함께 재는 낱말은 앞의 파일에만 둔다. 그 낱말을 SKILL 에 심어 앞의 파일이 잡는지 본다 |
+| 17-RC10 | `test_gate_era_prose_absent.sh:8` · `test_one_pipeline_surface.sh:48` | 경계의 까닭으로 든 없는 줄을 뺀다. 낱말은 한쪽에 모으지 않는다 — 소문자 `runtime gate` 를 SKILL 에 심으면 뒤의 파일만 잡는다 |
 | 17-RC20 | `lib/reconstruct-skill.sh:95` | 실측값과 예를 빼고 규칙만 |
 | 17-RC22 | `test_agent_frontmatter_keys.sh:453` · `test_agent_tools_lock_mutation.sh:94 · 162 · 192` | agent 수와 「도구 목록이 빈 agent」 를 뺀다 |
 | 17-RC27 | `test_critiquing_artifacts_skill.sh` | `git mv` 로 `test_artifact_critique_skill.sh`. 이 이름을 부르는 곳도 |
@@ -442,7 +445,7 @@ def _joined_in_corpus(pieces: tuple, corpus: str) -> bool:
 | 18-RC15 | `test_setup_qg.sh` · `test_removed_plan_arg.sh` 머리 | 지울 케이스를 말하지 않게 |
 | 새-1 | `test_plain_qg_templates.sh:4 · 44` | 범위 알림은 알릴 내용이라고 |
 
-- [ ] **Step 1: 고치고 고친 테스트를 하나씩 돌린다.** Expected: 모두 rc 0, `Total` 은 고치기 전과 같다(17-RC10 만 줄어든다).
+- [ ] **Step 1: 고치고 고친 테스트를 하나씩 돌린다.** Expected: 모두 rc 0, `Total` 은 고치기 전과 같다.
 - [ ] **Step 2: 커밋한다.** `test(qg): 테스트의 낡은 설명을 고치고 레포 루트 밖에서도 돌게 한다`
 
 ### Task 13: 아무것도 지키지 않는 테스트를 지운다 (AC11)
