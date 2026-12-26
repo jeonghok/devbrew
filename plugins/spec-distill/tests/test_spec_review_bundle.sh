@@ -117,6 +117,12 @@ assert_eq "$nbr" "" "AC14: brief 로 불리면 내지 않는다"
 put docs/rm/R9.md '---\ntype: epic-bundle\nepic: R9\nroadmap: docs/rm/roadmap.md\nsource_brief: docs/nb/brief.md\nids: [C1]\n---\n'
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R9.md --root "$W")"
 assert_eq "$nbr" "" "AC14: 로드맵 밖 에픽이면 내지 않는다"
+# 셀 수 없음은 형식 문제일 때다 — 다른 검사 불가(brief 의 audit 을 못 읽음)면 이웃의 결정은 그대로 낸다.
+mv "$W/docs/nb/brief.audit.md" "$T/brief.audit.held"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
+mv "$T/brief.audit.held" "$W/docs/nb/brief.audit.md"
+assert_contains "$nbr" "번호 전체 집합을 셀 수 없다" "양성 대조: 형식 문제가 아닌 검사 불가가 있는 로드맵이다"
+assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "AC5: 형식 문제가 아닌 검사 불가에서는 이웃의 결정을 지우지 않는다"
 # AC5 — 의존 칸이 깨진 로드맵은 이웃을 알 수 없다. 「이웃 에픽 없음」 이 아니라 사유를 댄 셀 수 없음이다(두 형식 모두).
 bad_block() {  # bad_block <id> <의존> <묶음 값>
   printf '### %s — 이웃 %s\n- 의도: %s\n- 범위: %s\n- 의존: %s\n- 브랜치: feature/bad-%s\n- 묶음: %s\n- 경로 예약: 없음\n\n' "$1" "$1" "$1" "$1" "$2" "$1" "$3"
