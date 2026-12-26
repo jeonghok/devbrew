@@ -127,15 +127,16 @@ cannot_tell() {   # cannot_tell <출력> <rc> <저장소가 아닌 폴더의 rc>
   assert_contains "$1" "확인한 뒤 직접 커밋하라: $5" "$4: 손 목록을 낸다"
   assert_eq "$2" "$3" "$4: 종료 코드가 저장소가 아닌 폴더와 같다"
 }
+runp() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$2}" 2>&1 ); }   # runp <cwd> <BRIEF 값>
+# 저장소 밖에서 돌린다 — git 이 말하는 까닭을 결과물의 폴더가 아니라 cwd 에서 받으면 「저장소가 아니다」 가 된다
 runc "$ng" >/dev/null; ng_rc=$?
 while IFS= read -r d; do
-  o="$(runc "$d")"; rc=$?
+  o="$(runp "$ng" "$d/$STEM.md")"; rc=$?
   cannot_tell "$o" "$rc" "$ng_rc" "git 이 거부함(${d##*-})" "$d/$STEM.md"
 done <<EOF_R
 $(rejected fin)
 EOF_R
 # 3c. 잘못 채운 BRIEF — 파일이 없는 경로는 「git 저장소가 아니다」(부르는 근거) 가 아니라 「커밋 입력 부재」 다(양성 짝: 3b — 파일이 있는 git 밖)
-runp() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$2}" 2>&1 ); }   # runp <cwd> <BRIEF 값>
 c="$(mk badbrief)"; git -C "$c" switch -q main
 for bad in "$c/gone/$STEM.md" "$c/<wt>/$STEM.md" "~/$STEM.md" "$STEM.md.missing"; do
   o="$(runp "$c" "$bad")"
@@ -149,12 +150,12 @@ assert_eq "$(nhead "$c")" "1" "없는 BRIEF: 커밋하지 않는다"
 RPH='<결과물 절대경로>'
 rcf="$(fence "$SD/skills/roadmap-draft/SKILL.md" roadmap-commit)"
 case "$rcf" in *"BRIEF=\"$RPH\""*) ok "전제: 로드맵 잡기의 커밋 펜스에 BRIEF 자리표" ;; *) no "전제: 로드맵 잡기의 커밋 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
-runr() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${rcf//"$RPH"/$1/$STEM.md}" 2>&1 ); }   # runr <클론> → 그 펜스의 출력
+runr() { ( cd "${2:-$1}" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${rcf//"$RPH"/$1/$STEM.md}" 2>&1 ); }   # runr <클론> [<cwd>] → 그 펜스의 출력
 # git 저장소 밖과 git 이 거부한 자리 — 끝내기 커밋 펜스(3b · 3b-2)와 같은 두 갈래다
 o="$(runr "$ng")"; ng_rc=$?
 assert_contains "$o" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 확인한 뒤 직접 커밋하라: $ng/$STEM.state.md" "로드맵 잡기 · git 밖: 저장소가 아니라는 줄과 손 목록을 낸다"
 while IFS= read -r d; do
-  o="$(runr "$d")"; rc=$?
+  o="$(runr "$d" "$ng")"; rc=$?
   cannot_tell "$o" "$rc" "$ng_rc" "로드맵 잡기 · git 이 거부함(${d##*-})" "$d/$STEM.state.md"
 done <<EOF_R
 $(rejected rd)

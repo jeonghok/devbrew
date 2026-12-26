@@ -262,12 +262,12 @@ js() {   # js <json 파일> <파이썬 식 — r 이 보고서>. 식은 이 테�
 status_of() { ( cd "$1" && git fetch -q origin && python3 "$SD/scripts/roadmap_status.py" --json "$ONE_RM" ) > "$T/single.json"; }   # status_of <작업 트리> → 받은 뒤의 상태 계산을 $T/single.json 에
 SHELL_ARGV=()
 run() {   # run <owner> <펜스 본문> [<PR 주소> [<끝 커밋>]] → 자리표를 바꿔 지금 셸(SHELL_ARGV)로 돈 출력. gh 호출은 $T/gh-<owner>/log 에 쌓인다
-  # BRIEF_REL 을 주면 brief 자리를 그 레포 상대 경로로 바꾼다. RUN_AT 을 주면 클론 대신 그 worktree 에서 돈다.
+  # BRIEF_REL 을 주면 brief 자리를 그 레포 상대 경로로 바꾼다. RUN_AT 을 주면 클론 대신 그 worktree 에서 돈다. RUN_FROM 을 주면 결과물 자리는 그대로 두고 cwd 만 바꾼다.
   local c="${RUN_AT:-$T/$1}"; local body="${2//"$PH"/$c/${BRIEF_REL:-$STEM.md}}"
   body="${body//"$UPH"/${3:-$UPH}}"
   body="${body//"$HPH"/${4:-$HPH}}"
   : > "$T/gh-$1/log"; : > "$T/gh-$1/sleeps"; : > "$T/gh-$1/mktemps"; rm -f "$T/gh-$1/views"
-  ( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" PATH="$T/bin:$PATH" FAKE_GH_LOG="$T/gh-$1/log" FAKE_GH_DIR="$T/gh-$1" \
+  ( cd "${RUN_FROM:-$c}" && CLAUDE_PLUGIN_ROOT="$SD" PATH="$T/bin:$PATH" FAKE_GH_LOG="$T/gh-$1/log" FAKE_GH_DIR="$T/gh-$1" \
       FAKE_SLEEP_LOG="$T/gh-$1/sleeps" FAKE_OWNER="$1" FAKE_REMOTE="$T/remotes/$1/r.git" "${SHELL_ARGV[@]}" "$body" 2>&1 )
 }
 ghlog() { cat "$T/gh-$1/log"; }
@@ -491,7 +491,7 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
     assert_eq "$(last "$o")" "$verdict" "git 밖(${fv}): 판결"
     assert_contains "$o" "[spec-distill] ${said} — git 저장소가 아니다. " "git 밖(${fv}): 저장소가 아니라는 줄"
     for d in v99 cut; do
-      o="$(RUN_AT="$T/$n-$d" run "$n" "${!fv}" "$U0" "$H0")"; rc=$?
+      o="$(RUN_AT="$T/$n-$d" RUN_FROM="$T/$n-dir" run "$n" "${!fv}" "$U0" "$H0")"; rc=$?
       assert_eq "$rc|$(last "$o")" "$rc0|$verdict" "git 이 거부함(${fv} · ${d}): 종료 코드와 판결이 git 밖과 같다"
       assert_contains "$o" "[spec-distill] ${said} — 작업 트리를 확인하지 못했다 — fatal:" "git 이 거부함(${fv} · ${d}): 확인하지 못했다는 것과 git 의 말"
       assert_not_contains "$o" "git 저장소가 아니다" "git 이 거부함(${fv} · ${d}): 저장소가 아니라고 하지 않는다"
