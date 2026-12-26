@@ -379,8 +379,8 @@ fi
 # ── S) payload 미상 — 다른 자리의 산출물을 건드리지 않는다 ────────────────────────
 # brief 쪽 fence 가 `$PAYLOAD` 없이 돌면 경로를 도출하지 못한다. 원장은 문서 단위라 세션을 넘어 공유되고
 # (`.docreview/`), 그 아래 다른 문서의 codex 산출물은 다른 리뷰(다른 세션일 수 있다)의 것이다 — 문서를 모르는
-# 라운드는 아무것도 지우지 않는다. brief 자리와 design doc 자리에 codex 산출물 · 엔진 원장 · critic 원문 · 번들 ·
-# degrade 원장 · 다른 이름의 파일을 심고 전부 바이트 동일로 남는지 잰다(잠근 산출물도).
+# 라운드는 아무것도 지우지 않는다. brief 자리와 design doc 자리에 codex 산출물 · 엔진 원장 · critic 원문 · 번들을,
+# 세션 폴더에 옛 상태 파일 · 다른 이름의 파일을 심고 전부 바이트 동일로 남는지 잰다(잠근 산출물도).
 unknown_payload_case() {   # unknown_payload_case <라벨> <sid> <fence>
   local label="$1" sid="$2" fence="$3" home S AB AD g i f lost=""
   home="$SCRATCH/$sid"; S="$home/.claude/spec-distill/$sid"; mkdir -p "$S"
@@ -409,7 +409,7 @@ unknown_payload_case() {   # unknown_payload_case <라벨> <sid> <fence>
     i=$((i+1)); cmp -s "$g/$i" "$f" 2>/dev/null || lost="$lost ${f#"$home"/}"
   done
   [ -z "$lost" ] \
-    && ok "S($label): 문서를 모르면 두 자리의 codex 산출물 · 엔진 원장 · critic 원문 · 번들 · degrade 원장 · 다른 파일이 바이트 동일로 남는다" \
+    && ok "S($label): 문서를 모르면 두 자리의 codex 산출물 · 엔진 원장 · critic 원문 · 번들 · 세션 폴더의 옛 상태 파일 · 다른 파일이 바이트 동일로 남는다" \
     || no "S($label): 문서를 모르는 라운드가 파일을 지우거나 바꿨다:$lost"
 }
 unknown_payload_case "평상시" rb31swep "$FENCE"

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """디렉토리 하나의 unittest 를 찾아 돌린다 — 실패마다 unittest 의 `FAIL:` · `ERROR:` 줄, 하나라도 있으면 rc 1.
+돈 테스트도 건너뛴 테스트도 없으면 표준 오류에 알리고 rc 1.
 
 사용: python3 tools/suite/run_unittest_dir.py <디렉토리> [파일]   (파일은 디렉토리 기준 경로 — 주면 그 파일만, 없으면 test_*.py 를 모두 돈다. unittest 가 그 파일을 고르지 않으면 2)
 스크립트 파일 호출이라 sys.path 맨 앞은 이 폴더이고, 사용자 site-packages 는 그대로 남는다.
@@ -24,6 +25,16 @@ class OneFileLoader(unittest.TestLoader):
         return hit
 
 
+def exit_code(result, path):
+    """실패가 없어도 돈 테스트와 건너뛴 테스트가 하나도 없으면 1 이다. setUpClass 에서 건너뛴 클래스는 testsRun 에 들지 않는다."""
+    if not result.wasSuccessful():
+        return 1
+    if not result.testsRun and not result.skipped:
+        print("run_unittest_dir: 돌린 테스트가 없다: %s" % path, file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv):
     os.environ.pop("SUITE_ONLY_FAILED_FILE", None)
     if len(argv) < 2:
@@ -36,7 +47,7 @@ def main(argv):
         print("unittest 가 %s 에서 %s 를 고르지 않아 돌지 않았다 — 없는 파일이거나, 하위 폴더에 __init__.py 가 없거나, "
               "그 패키지가 통째로 건너뛰어졌거나, 모듈로 불러올 수 없는 이름이다" % (argv[1], argv[2]))
         return 2
-    return 0 if result.wasSuccessful() else 1
+    return exit_code(result, os.path.join(*argv[1:3]))
 
 
 if __name__ == "__main__":
