@@ -22,7 +22,7 @@
 
 **비밀값과 게시**
 
-- **비밀값을 묻지 않는다.** 질문은 결정과 가리키는 곳만 묻고 값은 받지 않는다. SKILL 의 규칙 「No secret prompts, untrusted data」 이고, `tests/test_no_secret_prompts.py` 가 quality-pipeline SKILL 과 레퍼런스에서 값을 묻는 영어 문장을 찾는다.
+- **비밀값을 묻지 않는다.** 질문은 결정과 가리키는 곳만 묻고 값은 받지 않는다. SKILL 의 규칙 「No secret prompts, untrusted data」 이고, `tests/test_no_secret_prompts.py` 가 두 SKILL · agent · 레퍼런스에서 값을 묻는 영어 · 한국어 문장을 찾는다.
 - **게시는 `scripts/publish-comment.sh` 하나가 모든 통제를 쥔다.** 차례는 끄기 변수 → gh 와 origin(`scripts/gh-repo.sh`) → 인증 → 열린 PR(fork PR 이 아니고 head 가 지금 HEAD) → 비밀값 검사(`scripts/secret-scan.py`) → 이미지 · HTML 태그 → 65,536자 → 이미 단 댓글 → `gh pr comment --body-file` 이다.
   - 비밀값 검사는 변경 파일의 내용과 커밋 메시지를 견줄 글로 쓴다. 첫 줄이 `scan_ok: yes` 일 때만 지나가고, 견줄 글을 다 모으지 못했으면 게시하지 않는다.
   - 이미지 · HTML 태그(`![` · `<img` · `<image` · `<picture` · `<source` · `<svg` · `<video` · `<audio`)를 막는 까닭은, 댓글이 그려질 때 본문 속 URL 이 클릭 없이 불려 값이 밖으로 샐 수 있어서다.
