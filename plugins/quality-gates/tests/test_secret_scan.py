@@ -12,14 +12,14 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = PLUGIN_ROOT / "scripts" / "secret-scan.py"
 
 
-def run(payload: str, corpus: str) -> str:
+def run(payload: str, corpus: str, timeout: float | None = None) -> str:
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "payload"; c = Path(d) / "corpus"
         p.write_text(payload, encoding="utf-8")
         c.write_text(corpus, encoding="utf-8")
         r = subprocess.run(
             [sys.executable, str(SCRIPT), "--payload", str(p), "--corpus", str(c)],
-            capture_output=True, text=True)
+            capture_output=True, text=True, timeout=timeout)
         return r.stdout
 
 
@@ -526,6 +526,17 @@ class SecretScanTeeth(unittest.TestCase):
                 "AKIA**라는** 접두사, sk_**live**_ 와 eyJ**로** 시작하는 글, __token__: Request**Handler**, "
                 "is**redis**://localhost:6379/0**is, | " + "`__init__` | " * 40 + "AIza__키__")
         self.assertTrue(scan_ok(run(text, text)))
+
+    def test_long_lines_with_many_marks_finish(self):
+        big = "word_1 " * 150_000
+        cases = {
+            "many bold underscores": ("abcdefghijklmnop0__" + "a1__" * 1_800 + " AIza", ""),
+            "the same, large corpus": ("abcdefghijklmnop0__" + "a1__" * 1_800 + " AIza", big),
+            "many dots before a url": ("a." * 120_000 + "://u:", ""),
+        }
+        for name, (payload, corpus) in cases.items():
+            with self.subTest(name):
+                self.assertIn("scan_ok:", run(payload, corpus, timeout=10))
 
 
 if __name__ == "__main__":
