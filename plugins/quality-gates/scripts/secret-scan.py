@@ -17,7 +17,7 @@ key from the letters around it). One reading so covers every mix of the two. Onl
 after ```, which may be a language name (`line_readings`), are read more than once.
 
 NOT caught: a key split by any other mark (HTML tags, italics, strikethrough,
-zero-width characters) or by a line break. Markdown is not parsed: a `<!--` written
+zero-width characters) or by a line break, and a key wrapped in a single `_`. Markdown is not parsed: a `<!--` written
 as text is told apart only in code fences, code spans and after a backslash.
 Elsewhere (an indented code block, a fence inside a quote) a split that depends on
 telling them apart can still pass.
@@ -92,6 +92,9 @@ KNOWN_RULES = [
 ]
 KNOWN_PATTERNS = [(name, re.compile(("" if name.startswith("pem") else r"(?a:\b)") + rule, flags))
                   for name, rule, flags in KNOWN_RULES]
+# What a line must hold for the rule to match at all. These two rules can start almost
+# anywhere, so a long line without it is not read from each of its characters.
+NEEDS = {"credential-url": re.compile(f":[{MARKS}]*/[{MARKS}]*/"), "jwt": re.compile(r"\..*\.")}
 # The same rules for a key stuck to a language name (```bashKEY): right after ```,
 # and nowhere else, name characters may stand where the rule wants a word boundary.
 # The length cap is well above any real name and keeps a long line from being
@@ -197,7 +200,7 @@ def rendered_views(text: str) -> list[str]:
 
 def _known(s: str, patterns=KNOWN_PATTERNS):
     for name, pat in patterns:
-        if pat.search(s):
+        if (name not in NEEDS or NEEDS[name].search(s)) and pat.search(s):
             return name
     return None
 
