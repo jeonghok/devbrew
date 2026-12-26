@@ -7,10 +7,14 @@
 
 명령줄(`--root <레포>` 선택):
   fill --roadmap R --epic E --branch B --pr N --worktree W [--leader-model M] [--mode first|recheck] [--via session|agent]
+       [--tested <커밋 40자> [--tested-output <파일>]]
       보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md` 에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
       team 형식이면 스위트 대조 명령에 `--branch` 끝 커밋의 그 과제 · 그 계획의 가장 새 implement 결과 파일을
       ` --result <레포 상대 경로>` 로 싣는다 — 찾지 못하면 싣지 않고 그 사유를 `알림:` 한 줄로 낸다(종료 코드는 그대로).
-      종료 코드 0 씀 · 1 채우지 못한 자리(파일을 쓰지 않는다) · 2 사용법 · 3 읽지 못함(틀 · 꼬리 · 로드맵 · 링크 자리)
+      `--tested` 는 여러 PR 을 합쳐 시험할 때 이 PR 까지 합친 커밋이다 — 스위트 대조 명령에 싣는다. `--tested-output` 은 이미 끝난
+      묶음 시험의 출력이다 — 이 PR 의 스위트 출력 자리에 옮기고, 담당자에게 다시 돌리지 말라고 알린다. 그 출력이 이 PR 의 지금 끝을
+      덮지 않으면 쓰지 않는다. 둘 다 `--mode recheck` 와는 쓰지 않는다.
+      종료 코드 0 씀 · 1 채우지 못한 자리 · 이 PR 을 덮지 않는 출력(파일을 쓰지 않는다) · 2 사용법 · 3 읽지 못함(틀 · 꼬리 · 로드맵 · 묶음 시험의 출력 · 링크 자리)
   check --roadmap R --epic E --branch B --pr N [--no-fetch] [--judged-base <커밋 40자>] [--tested <커밋 40자>]
       담당자가 쓴 결과 파일을 원천(스위트 출력 · 리뷰어 원문 · 브랜치 끝 · PR 본문)과 견준다. 어긋남은 한 줄씩 낸다.
       `--judged-base` 는 리더가 전체 테스트를 건너뛰기로 판단했을 때(`references/merge-order.md`) 그 판단에 쓴 기본 브랜치 커밋이다.
@@ -78,6 +82,14 @@ FORMAT_OLD = "옛 형식이다 — 맡는 일의 걸음을 모두 한다."
 NO_LEADER = "없음(하위 agent 로 띄운다)"
 LEADER_SLOT = "리더 주소"
 RESULT_ARG_SLOT = "구현 결과 인자"
+TESTED_SLOT = "시험한 커밋 인자"
+BUNDLE_SLOT = "묶음 시험 안내"
+AFTER_FIX_NOTE = ("시험하는 커밋 %s 은 앞 PR 까지 합쳐 둔 것이다. 3 에서 고친 것이 있으면 스위트 대조를 다시 돌리지 않는다. 고친 커밋과 돌린 관련 테스트를 "
+                  "`## 리더가 할 것` 에 적는다. 전체를 다시 돌릴지는 리더가 정한다.")
+BUNDLE_NOTE = ("전체 테스트는 여러 PR 을 합친 묶음에서 이미 끝났다. `merge_check.py` 를 돌리지 않는다. 1 은 스위트 출력 파일에서 옮겨 적는 것으로 대신한다. "
+               "`- 종료 코드:` 는 판정이 뜻하는 값이다(새 실패 없음 0 · 새 실패 1 · 이름으로 가르지 못한 단위 4 · 스위트 대조 없음 7). "
+               "새 실패가 있으면 고치지 않고 적은 뒤 2 로 간다. `## 머리` 의 브랜치 끝은 %s, 기본 브랜치는 %s 이다. "
+               "2 의 합친 사본은 `git worktree add --detach <새 폴더> %s` 으로 만들고 그 경로를 `## 리더가 할 것` 에 적는다.")
 NO_RESULT_NOTE = "알림: 구현 결과 파일을 찾지 못해 스위트 대조 명령에 --result 를 싣지 않았다 — %s"
 
 _SLOT_RE = re.compile(r"\{\{([^{}]+)\}\}")
@@ -319,8 +331,29 @@ def implement_result(root, roadmap: str, branch: str, target) -> tuple:
     return team.results(target.job) + "/" + name, None
 
 
+def bundle_values(root, branch: str, tested: str, path: str):
+    """(출력 바이트, 시험한 브랜치 끝, 기본 브랜치) — 끝난 묶음 시험의 출력이 이 PR 의 지금 끝을 덮는지 보고 낸다. 덮지 않으면
+    Fail(1), 읽지 못하면 Fail(3). 쓰는 것은 없다."""
+    try:
+        data = Path(path).read_bytes()
+        _first, m = suite_head(data.decode("utf-8").split("\n"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise L.Fail(3, "묶음 시험의 출력을 읽지 못했다(%s) — %s" % (type(exc).__name__, path))
+    if m is None:
+        raise L.Fail(3, "묶음 시험의 출력에 읽을 수 있는 「스위트 대조 —」 머리 줄이 없다 — %s" % path)
+    git = roadmap_status.Git(str(root))
+    tip, base = current_ends(root, branch, False)[0], git.commit(m.group(2))
+    if base is None:
+        raise L.Fail(3, "묶음 시험이 쓴 기본 브랜치 커밋 %s 을 git 이 읽지 못했다 — %s" % (m.group(2), path))
+    bad = tested_problems(git, tested, m.group(3), tip, base)
+    if bad:
+        raise L.Fail(1, "묶음 시험의 출력을 이 PR 의 결과로 쓸 수 없다: %s" % " / ".join(ln[2:] for ln in bad))
+    return data, tip, base
+
+
 def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: str = "first",
-         via: str = "session", notes: Optional[List[str]] = None, leader_model: str = LEADER_MODEL_UNKNOWN):
+         via: str = "session", notes: Optional[List[str]] = None, leader_model: str = LEADER_MODEL_UNKNOWN,
+         tested: Optional[str] = None, tested_output: Optional[str] = None):
     """보내는 글을 채워 옮김 폴더에 쓴다. (보내는 글 경로, 결과 파일 경로, 물음 파일 경로)를 낸다.
     `notes` 목록을 주면 표준 출력에 낼 알림 줄(구현 결과 파일을 찾지 못함)을 거기에 담는다. 못 채우면 L.Fail(1)."""
     tpl = read_template()
@@ -334,6 +367,10 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
         notes.append(NO_RESULT_NOTE % why)
     if model_tier.leader_family(leader_model) is None and notes is not None:
         notes.append(NO_LEADER_NOTE % leader_model)
+    bundle = bundle_values(root, branch, tested, tested_output) if tested_output is not None else None
+    says_bundle = [] if tested is None else [AFTER_FIX_NOTE % tested]
+    if bundle is not None:
+        says_bundle.insert(0, BUNDLE_NOTE % (bundle[1], bundle[2], tested))
     relay = L.resource_dir(root, roadmap, "relay", epic)
     result = result_path(root, roadmap, epic, pr)
     send = _next_send(relay, pr)
@@ -347,6 +384,8 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
         LEADER_SLOT: leader, "리더 모델": leader_model,
         "형식": FORMAT_TEAM if layout == team_layout.LAYOUT_TEAM else FORMAT_OLD,
         RESULT_ARG_SLOT: " --result %s" % found if found else "",
+        TESTED_SLOT: " --tested %s" % tested if tested is not None else "",
+        BUNDLE_SLOT: "".join("\n" + ln for ln in says_bundle),
     }
     blocks = dict(BLOCK_SLOTS, **{"맡는 일": MODES[mode]})
     main = _SLOT_RE.sub(lambda m: tpl.sections[blocks[m.group(1)]] if m.group(1) in blocks else m.group(0),
@@ -363,6 +402,12 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
     if missing:
         raise L.Fail(1, "채우지 못한 자리: " + " · ".join(missing))
     text = "\n\n".join(parts) + "\n"
+    if bundle is not None:   # 보내는 글보다 먼저 옮긴다 — 글이 있으면 출력도 있다
+        suite = suite_path(root, roadmap, epic, pr)
+        try:
+            nofollow_write.replace_bytes(str(suite), bundle[0])
+        except OSError as exc:
+            raise L.Fail(3, "묶음 시험의 출력을 옮기지 못했다: %s (%s)" % (suite, type(exc).__name__))
     try:
         nofollow_write.replace_bytes(str(send), text.encode("utf-8"))
     except OSError as exc:
@@ -483,6 +528,12 @@ def tested_problems(git, tested: str, top8: str, tip: str, base: str) -> List[st
     return bad
 
 
+def suite_head(lines: List[str]):
+    """(스위트 출력의 머리 줄, 그 줄의 세 커밋을 읽은 match) — 줄이 없거나 꼴이 다르면 그 자리는 None."""
+    first = next((ln.rstrip() for ln in lines if ln.startswith(SUITE_HEAD_START)), None)
+    return first, None if first is None else _SUITE_HEAD_RE.match(first[len(SUITE_HEAD_START):])   # 뒤에 merge_check.HEAD_TAILS 의 꼬리가 붙는다
+
+
 def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str], notes: List[str], alarms: List[str],
                 tested: Optional[str] = None) -> None:
     """결과 파일의 `## 스위트 대조` 를 스위트 출력 파일(원천)과 견준다. 어긋남은 bad 에, 받을 때 사용자에게 따로 보일 줄
@@ -497,7 +548,7 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
         return
     alarms.extend("스위트 알림(%s): %s: %s" % (NOTE_NOT_REJECT, m.group(1), m.group(2))
                   for m in map(_ALARM_RE.fullmatch, lines) if m)
-    first = next((ln.rstrip() for ln in lines if ln.startswith(SUITE_HEAD_START)), None)
+    first, m = suite_head(lines)
     if first is None:
         bad.append("- 스위트 대조: 출력 파일에 「스위트 대조 —」 머리 줄이 없다 — 대조가 멈춘 출력이다(%s)" % path)
         return
@@ -505,7 +556,6 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
     if wrote != first:
         bad.append("- 스위트 대조: 결과 파일의 첫 줄이 출력 파일의 머리 줄과 다르다 — %s" % path)
     code = suite.get("종료 코드", [""])[0]
-    m = _SUITE_HEAD_RE.match(first[len(SUITE_HEAD_START):])   # 뒤에 merge_check.HEAD_TAILS 의 꼬리가 붙는다
     if m is None:
         bad.append("- 스위트 대조: 출력 파일의 머리 줄을 읽지 못했다 — %s" % first)
         return
@@ -773,6 +823,8 @@ def main(argv=None) -> int:
     f.add_argument("--leader-model", default=LEADER_MODEL_UNKNOWN)
     f.add_argument("--mode", choices=sorted(MODES), default="first")
     f.add_argument("--via", choices=("session", "agent"), default="session")
+    f.add_argument("--tested", help="여러 PR 을 합쳐 시험할 때 이 PR 까지 합친 커밋 40자")
+    f.add_argument("--tested-output", help="이미 끝난 묶음 시험의 출력 파일")
     c = sub.add_parser("check", help="결과 파일을 원천과 견준다")
     for name in ("roadmap", "epic", "branch"):
         c.add_argument("--" + name, required=True)
@@ -786,11 +838,11 @@ def main(argv=None) -> int:
         check_args(a)
         root = Path(a.root) if a.root else L.top()
         who = target_of(root, a)
+        if a.tested is not None and not _COMMIT_RE.fullmatch(a.tested):
+            raise L.Fail(2, "--tested 는 커밋 40자다: %r" % a.tested)
         if a.cmd == "check":
             if a.judged_base is not None and not _COMMIT_RE.fullmatch(a.judged_base):
                 raise L.Fail(2, "--judged-base 는 커밋 40자다: %r" % a.judged_base)
-            if a.tested is not None and not _COMMIT_RE.fullmatch(a.tested):
-                raise L.Fail(2, "--tested 는 커밋 40자다: %r" % a.tested)
             notes: List[str] = []
             facts: List[str] = []
             alarms: List[str] = []
@@ -805,8 +857,13 @@ def main(argv=None) -> int:
             for line in bad + facts + alarms:
                 print(line)
             return 1
+        if a.tested_output is not None and a.tested is None:
+            raise L.Fail(2, "--tested-output 은 --tested 와 함께만 쓴다")
+        if a.tested is not None and a.mode != "first":
+            raise L.Fail(2, "--tested 는 --mode %s 와 함께 쓰지 않는다 — 다시 대조는 지금 기본 브랜치에서 새로 시험한다" % a.mode)
         fill_notes: List[str] = []
-        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via, fill_notes, a.leader_model)
+        send, result, ask = fill(root, a.roadmap, a.epic, a.branch, who, a.worktree, a.mode, a.via, fill_notes, a.leader_model,
+                                 a.tested, a.tested_output)
         print("머지 준비 보내는 글 — %s" % send)
         print("결과 파일 — %s" % result)
         print("물음 파일 — %s" % ask)
