@@ -500,6 +500,33 @@ out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
 assert_contains "$out" "origin/HEAD 가 없다" "기본 브랜치 모름 사유"
 
+# 9d — 이미 합쳐 둔 커밋(--tested): 여러 브랜치를 차례로 합친 커밋을 새로 합치지 않고 그대로 시험한다
+mkrepo st 'test_command: test -f s1.txt && test -f s2.txt\n'; put README.md r; push_base
+for n in s1 s2 s3; do put "$n.txt" "$n"; branch_with "feature/$n"; done
+g checkout -q --detach trunk; for n in s1 s2; do g merge -q --no-ff --no-edit "feature/$n"; done
+TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
+out="$(mc --branch feature/s2)"; rc=$?
+[ "$rc" -ne 0 ] && ok "쌓은 커밋: 바탕 — s2 만 합치면 통과하지 못한다" || no "쌓은 커밋: 바탕 — s2 만 합쳐도 통과한다"
+out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?
+assert_eq "$rc" "0" "쌓은 커밋: 그 커밋을 그대로 시험한다"
+assert_eq "$(headline "$out" feature/s2 '.*')" "1" "쌓은 커밋: 머리 줄의 꼴이 그대로다"
+assert_contains "$out" "합친 사본(${TOP:0:8})" "쌓은 커밋: 머리 줄이 그 커밋을 가리킨다"
+out="$(mc --branch feature/s2 --tested "$TOP" --keep-merged)"; kept="$(printf '%s\n' "$out" | sed -n 's/^남긴 사본: //p')"
+assert_eq "$(git -C "$kept" rev-parse HEAD 2>/dev/null)" "$TOP" "쌓은 커밋: 남긴 사본이 그 커밋이다"
+[ -z "$kept" ] || g worktree remove --force "$kept"
+out="$(mc --branch feature/s3 --tested "$TOP")"; rc=$?
+assert_eq "$rc" "3" "쌓은 커밋: 브랜치 끝이 들어 있지 않으면 멈춘다"
+assert_contains "$out" "$(g rev-parse feature/s3 | cut -c1-8)" "쌓은 커밋: 들어 있지 않은 브랜치 끝을 보인다"
+for v in "" "${TOP:0:8}" feature/s2 "$(printf '%040d' 0)"; do
+  out="$(mc --branch feature/s2 --tested "$v")"; rc=$?
+  assert_eq "$rc $(headline "$out" feature/s2 '.*')" "3 0" "쌓은 커밋: 쓸 수 없는 값 「${v}」 이면 시험하지 않는다"
+done
+put more.txt more; g add -A; g commit -qm more; g push -q origin trunk
+out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?
+assert_eq "$rc" "3" "쌓은 커밋: 지금 기본 브랜치 끝이 들어 있지 않으면 멈춘다"
+assert_contains "$out" "$(g rev-parse trunk | cut -c1-8)" "쌓은 커밋: 들어 있지 않은 기본 브랜치 끝을 보인다"
+assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "쌓은 커밋: 멈춘 뒤에도 사본이 남지 않는다"
+
 # 10 — names_in: 알려진 모양 · 모양 없음
 NAMES="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
 for t in ("FAILED a.py::t1 - x", "FAIL: t2 (m.C)", "not ok 3 - t3", "  ✗ t4", "ERROR x.py::t5 - e", "nothing here"):

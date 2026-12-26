@@ -8,7 +8,10 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 
 명령줄:
   merge_check.py run --roadmap <로드맵 레포 상대경로> --branch <브랜치|origin/브랜치> [--keep-merged] [--no-fetch] [--wait <초>] [--root <레포>]
-                    [--test-command <명령>] [--test-failure-pattern <정규식>] [--result <레포 상대경로>]
+                    [--test-command <명령>] [--test-failure-pattern <정규식>] [--result <레포 상대경로>] [--tested <커밋 40자>]
+
+`--tested` 는 여러 브랜치를 이미 합쳐 둔 커밋이다. 주면 새로 합치지 않고 그 커밋을 합친 사본으로 쓴다. 지금 기본 브랜치 끝과
+`--branch` 의 끝이 그 커밋에 들어 있어야 한다 — 아니거나 확인하지 못하면 검사 불가다.
 
 무엇을 돌리나: 해결자(`repo_defaults.resolve`)가 낸 `test_command` 가 있으면 그것 — 실패 이름은 `test_failure_pattern`
 (정규식, 묶음이 있으면 첫 묶음) 또는 알려진 모양. 해결자는 기본 브랜치의 로드맵 · 레포 설정 파일 순으로 찾고 출처를 함께
@@ -99,6 +102,7 @@ SEEN_UNSHOWN = ("- 알림: 담당자가 결과 파일에 적은 실패 가운데
                 " — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)")
 SEEN_UNREAD = "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: %s — %s"
 SEEN_NAMELESS = "- 알림: %s — 그 줄은 이 대조와 견주지 못했다" % team_files.SEEN_UNREAD
+_COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 FAIL_KEYS = ("new", "fixed", "both", "unit_only")   # 대조의 실패 줄 — 이 브랜치에만 · 기본 브랜치에만 · 양쪽 다 · 이름 대조 불가
 TMP_FALLBACK_NOTE = ("[spec-distill] git 작업 트리 밖 임시 폴더를 찾지 못해 실행 폴더 안을 쓴다 — "
                      "임시 폴더가 git 밖이라고 가정한 테스트가 다르게 돌 수 있다")
@@ -238,17 +242,31 @@ def check_space(root: Path, rev: str, where: Path) -> None:
                    % (free, need, rev, SPACE_FACTOR, SPACE_MARGIN))
 
 
-def make_copies(root: Path, work: Path, branch: str):
+def check_tested(root: Path, tested: str, inside) -> None:
+    """이미 합쳐 둔 커밋 tested 에 inside((이름, 커밋) 들)가 모두 들어 있는지 본다 — 아니거나 확인하지 못하면 Stop(3)."""
+    for name, commit in inside:
+        rc, _o, err = git(root, "merge-base", "--is-ancestor", commit, tested)
+        if rc:
+            raise Stop(3, "--tested 커밋 %s 에 %s(%s)이 %s" % (
+                tested[:8], name, commit[:8], "들어 있지 않다" if rc == 1 else "들어 있는지 확인하지 못했다: %s" % err[-200:]))
+
+
+def make_copies(root: Path, work: Path, branch: str, tested=None):
+    """(기준 사본, 합친 사본, 기본 브랜치 끝, 브랜치 끝, 합친 커밋). tested 가 있으면 합치지 않고 그 커밋을 합친 사본으로 쓴다."""
     rc, base_sha, _e = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")
     if rc:
         raise Stop(3, NO_DEFAULT)
     tip = branch_tip(root, branch)
+    if tested is not None:
+        check_tested(root, tested, (("지금 기본 브랜치 끝", base_sha), ("브랜치 끝", tip)))
     base, merged = work / "base", work / "merged"
-    for d in (base, merged):
-        rc, _o, err = git(root, "worktree", "add", "--detach", str(d), base_sha)
+    for d, sha in ((base, base_sha), (merged, tested or base_sha)):
+        rc, _o, err = git(root, "worktree", "add", "--detach", str(d), sha)
         if rc:
             raise Stop(3, "사본을 만들지 못했다(%s): %s" % (d, err))
         owner_record.record("own", d, purpose=repo_defaults.MERGE_CHECK_DIR)
+    if tested is not None:
+        return base, merged, base_sha, tip, tested
     rc, _o, err = git(merged, "-c", "user.name=merge-check", "-c", "user.email=merge-check@invalid",
                       "-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-edit", tip)
     if rc:
@@ -816,6 +834,8 @@ def suite_settings(root: Path, roadmap: str, given=None) -> tuple:
 
 
 def run(root: Path, a) -> int:
+    if a.tested is not None and not _COMMIT_RE.fullmatch(a.tested):
+        raise Stop(3, "--tested 는 커밋 40자다: %r" % a.tested)
     if not a.no_fetch:
         rc, _o, err = git(root, "fetch", "--quiet", "origin")
         if rc:
@@ -853,14 +873,14 @@ def run(root: Path, a) -> int:
         space_rev, _n = branch_tip_mod.tip(root, a.branch)
     except branch_tip_mod.TipError:
         space_rev = None
-    check_space(root, space_rev or a.branch, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
+    check_space(root, a.tested or space_rev or a.branch, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
     lock = suite_lock.lock_path(mroot)
     take_lock(lock, a.branch, a.wait)
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))
     keep, tmps = None, {}
     try:
         work.mkdir(parents=True)
-        base, merged, base_sha, tip, merged_sha = make_copies(root, work, a.branch)
+        base, merged, base_sha, tip, merged_sha = make_copies(root, work, a.branch, a.tested)
         tmps, note = side_tmps(work)
         if note:
             print(note)
@@ -910,6 +930,7 @@ def main(argv=None) -> int:
     r.add_argument("--root")
     r.add_argument("--test-command", help="종료 코드 6 에 사용자가 답한 테스트 명령 — 이 호출에만 쓴다")
     r.add_argument("--test-failure-pattern", help="종료 코드 6 에 사용자가 답한 실패 이름 정규식 — 이 호출에만 쓴다")
+    r.add_argument("--tested", help="여러 브랜치를 이미 합쳐 둔 커밋 40자 — 새로 합치지 않고 이 커밋을 시험한다")
     r.add_argument("--result", help="구현 결과 파일(레포 상대경로) — --branch 의 끝 커밋에서 읽어 담당자가 본 실패를 알림에만 쓴다")
     a = ap.parse_args(argv)
     try:
