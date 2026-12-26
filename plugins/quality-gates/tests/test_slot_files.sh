@@ -620,7 +620,10 @@ for m in 'synth-review.out"' '--pre-merge-out "$RD/findings-pre-merge.yaml"'; do
 done
 
 note "── pre_anon_not_in_session"
-assert_not_grep "$(cat "$SKILLF")" '\$RD/findings\.yaml|\$RD/recritic-map|\$RD/resp-' "본문에 세션 폴더의 익명화 전 목록 · 대응표 · 응답 사본이 없다"
+RD_PRE_ANON='\$(RD|\{RD\})/(findings\.yaml|recritic-map|resp-)'
+assert_grep '"$RD/recritic-map.json"' "$RD_PRE_ANON" "심은 \$RD 표기를 잡는다"
+assert_grep '"${RD}/findings.yaml"' "$RD_PRE_ANON" "심은 \${RD} 표기를 잡는다"
+assert_not_grep "$(cat "$SKILLF")" "$RD_PRE_ANON" "본문에 세션 폴더의 익명화 전 목록 · 대응표 · 응답 사본이 없다"
 assert_count_ge "grep -c '\$RV/recritic-map.json' '$SKILLF'" 1 "대응표는 \$RV 에 있다(양성 짝)"
 
 note "── slot_copies_cleared_next_start"

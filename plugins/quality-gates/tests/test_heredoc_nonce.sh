@@ -82,7 +82,7 @@ def scan(root, rel):
             close = len(lines)
             if in_fence:
                 close = next((k for k in range(n + 1, len(lines)) if FENCE.match(lines[k])), len(lines))
-            if not any(lines[k].strip() == word for k in range(n + 1, close)):
+            if not any(lines[k] == word for k in range(n + 1, close)):
                 viol.append(("end", n, line))
     return viol, new
 
@@ -192,6 +192,10 @@ def mutate(s, name):
         return s.replace(OPEN, "<<QG_FIX_LIST_<8 hex>")
     if name == "endline":
         return s.replace(END, "\nQG_FIX_LIST\n")
+    if name == "endindent":
+        return s.replace(END, "\n  QG_FIX_LIST_<8 hex>\n")
+    if name == "endspace":
+        return s.replace(END, "\nQG_FIX_LIST_<8 hex> \n")
     raise SystemExit("unknown mutation: " + name)
 
 
@@ -237,6 +241,8 @@ case_mutations() {
   expect_red "$(mutate reshape3 "$SK")" form "변이(형태) — 따옴표 없는 꼴(몸이 셸에서 풀린다)"
   # 끝 줄 — 시작만 바꾸고 끝 줄을 옛 이름으로 두면 펜스 끝까지 몸이 된다
   expect_red "$(mutate endline "$SK")" end "변이(끝 줄) — 끝 줄이 끝 표지와 다르다"
+  expect_red "$(mutate endindent "$SK")" end "변이(끝 줄) — 끝 표지 앞에 빈칸이 있다"
+  expect_red "$(mutate endspace "$SK")" end "변이(끝 줄) — 끝 표지 뒤에 빈칸이 있다"
 }
 
 case_corpus_derived

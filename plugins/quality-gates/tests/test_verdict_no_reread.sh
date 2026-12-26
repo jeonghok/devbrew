@@ -138,11 +138,13 @@ case_positive_control_slots_are_used() {
     assert_eq "$RC" "0" "[$sh] e2e 무효 rc 0 (stderr: ${ERR})"
     assert_contains "$LINE" ' · e2e 무효 · ' "[$sh] e2e 무효 칸이 판정 줄에 실린다"
   done
-  # 판정 펜스 셋은 제외 · 반복 번호 자리를 받지 않는다 — 네 자리의 배열만 verdict.py 에 넘긴다
+  # 판정 펜스 셋은 제외 · 반복 번호 자리를 받지 않는다 — 최종 판정은 네 자리의 배열만, 나머지 둘은 정해진 값과 범위 줄만 넘긴다
   local fvs
   fvs=$(section "$SKILL" '## Final verdict')
-  assert_eq "$(printf '%s\n' "$fvs" | grep -cF '"${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}" > "$RD/verdict.out"')" "3" \
-    "판정 펜스 셋이 네 자리의 배열을 verdict.py 에 넘긴다(양성 짝)"
+  assert_eq "$(printf '%s\n' "$fvs" | grep -cF '"${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}" > "$RD/verdict.out"')" "1" \
+    "최종 판정 펜스가 네 자리의 배열을 verdict.py 에 넘긴다(양성 짝)"
+  assert_eq "$(printf '%s\n' "$fvs" | grep -cF -- "--line --blocking 0 --optional 0 --new-failures unmeasured \"\${S_ARGS[@]}\" --e2e '안 함' > \"\$RD/verdict.out\"")" "2" \
+    "trivia · 걸러진 diff 빈 실행 펜스가 정해진 값과 범위 줄만 verdict.py 에 넘긴다(양성 짝)"
   assert_eq "$(printf '%s\n' "$fvs" | grep -cE 'QG_ARGS_X|X_ARGS|--excluded|--iter')" "0" "판정 펜스에 제외 · 반복 번호 자리가 없다"
 }
 
@@ -240,7 +242,7 @@ x"; do
 
 # 위조 줄 — 자리에 셸 확장을 심어도 펼쳐지지 않고 멈춘다(따옴표 heredoc · eval 없음).
 case_forged_line_is_not_expanded() {
-  local sh m1 m2 m3 m4
+  local sh m1 m2 m3 m4 mk
   for sh in $SHELLS; do
     m1="$T/pwned-$sh-1"; m2="$T/pwned-$sh-2"; m3="$T/pwned-$sh-3"; m4="$T/pwned-$sh-4"
     rm -f "$m1" "$m2" "$m3" "$m4"
@@ -259,9 +261,12 @@ case_forged_line_is_not_expanded() {
     run_verdict "$sh" final-verdict "QG_ARGS_R=$R_LINE" "QG_ARGS_D=$D_LINE" \
       "QG_ARGS_S=qg-verdict-args: --sha *" "QG_ARGS_E=$E_OK"
     [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && [ ! -e "$RD/verdict.out" ] && ok "[$sh] 글롭 글자가 든 줄은 판정 없이 멈춘다" || no "[$sh] 글롭 글자가 든 줄로 판정이 나왔다 (rc $RC)"
-    run_verdict "$sh" trivia-verdict "QG_ARGS_R=" "QG_ARGS_D=" "QG_ARGS_S=qg-verdict-args: --sha \$(touch $m4)" "QG_ARGS_E="
-    [ ! -e "$m4" ] && ok "[$sh] trivia 펜스도 위조 줄을 펼치지 않는다" || no "[$sh] trivia 펜스가 위조 줄을 실행했다"
-    [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && [ ! -e "$RD/verdict.out" ] && ok "[$sh] trivia 펜스도 위조 줄로 멈춘다" || no "[$sh] trivia 펜스가 위조 줄로 판정을 냈다 (rc $RC)"
+    for mk in trivia-verdict scope-empty-verdict; do
+      rm -f "$m4"
+      run_verdict "$sh" "$mk" "QG_ARGS_S=qg-verdict-args: --sha \$(touch $m4)"
+      [ ! -e "$m4" ] && ok "[$sh] $mk 펜스도 위조 줄을 펼치지 않는다" || no "[$sh] $mk 펜스가 위조 줄을 실행했다"
+      [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && [ ! -e "$RD/verdict.out" ] && ok "[$sh] $mk 펜스도 위조 줄로 멈춘다" || no "[$sh] $mk 펜스가 위조 줄로 판정을 냈다 (rc $RC)"
+    done
   done
 }
 
@@ -298,23 +303,33 @@ EOF
   done
 }
 
-# trivia · 걸러진 diff 빈 실행 — 같은 네 자리, 빈 자리는 기본값(지적 0 · 차등 안 잼)이고 세션 폴더를 읽지 않는다.
+# trivia · 걸러진 diff 빈 실행 — 범위 줄만 받고 나머지는 정해진 값(지적 0 · 차등 안 잼 · e2e 안 함)이며 세션 폴더를 읽지 않는다.
 case_trivia_and_scope_empty_fences() {
-  local sh
+  local sh mk bad
   for sh in $SHELLS; do
     tamper_session
-    run_verdict "$sh" trivia-verdict "QG_ARGS_R=" "QG_ARGS_D=" "QG_ARGS_S=" "QG_ARGS_E="
+    run_verdict "$sh" trivia-verdict "QG_ARGS_S="
     assert_eq "$RC" "0" "[$sh] trivia 펜스 rc 0 (stderr: ${ERR})"
     assert_eq "$LINE" "qg: not-certified (trivia) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · $HEADSHA" \
       "[$sh] trivia 판정 줄 — 범위 파일 · 차등 사본을 읽지 않는다"
-    run_verdict "$sh" trivia-verdict "QG_ARGS_R=" "QG_ARGS_D=" "QG_ARGS_S=qg-verdict-args: --sha abc1234" "QG_ARGS_E="
+    run_verdict "$sh" trivia-verdict "QG_ARGS_S=qg-verdict-args: --sha abc1234"
     assert_eq "$LINE" "qg: not-certified (trivia) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · abc1234" \
       "[$sh] trivia 판정 줄 — 범위 줄의 커밋을 쓴다(양성 짝)"
     tamper_session
-    run_verdict "$sh" scope-empty-verdict "QG_ARGS_R=" "QG_ARGS_D=" "QG_ARGS_S=" "QG_ARGS_E="
+    run_verdict "$sh" scope-empty-verdict "QG_ARGS_S="
     assert_eq "$RC" "0" "[$sh] 걸러진 diff 빈 실행 펜스 rc 0 (stderr: ${ERR})"
     assert_eq "$LINE" "qg: not-certified (scope-empty) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · $HEADSHA" \
       "[$sh] 걸러진 diff 빈 실행 판정 줄 — 차등 사본의 99 · 범위 파일의 끝이 아니다"
+    run_verdict "$sh" scope-empty-verdict "QG_ARGS_S=qg-verdict-args: --sha abc1234"
+    assert_eq "$LINE" "qg: not-certified (scope-empty) · 막는 지적 0 · 선택 0 · 차등 새 실패 안 잼 · e2e 안 함 · abc1234" \
+      "[$sh] 걸러진 diff 빈 실행 판정 줄 — 범위 줄의 커밋을 쓴다(양성 짝)"
+    for mk in trivia-verdict scope-empty-verdict; do
+      for bad in "qg-verdict-args: --defect" "qg-verdict-args: --sha 0123 --defect"; do
+        run_verdict "$sh" "$mk" "QG_ARGS_S=$bad"
+        if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ]; then ok "[$sh] $mk: 범위 자리의 「${bad}」 는 0 이 아닌 값으로 끝난다"; else no "[$sh] $mk: 범위 자리의 「${bad}」 — rc $RC"; fi
+        [ ! -e "$RD/verdict.out" ] && ok "[$sh] $mk: 범위 자리의 「${bad}」 는 verdict.out 을 쓰지 않는다" || no "[$sh] $mk: 범위 자리의 「${bad}」 로 verdict.out 이 생겼다"
+      done
+    done
   done
 }
 
@@ -373,11 +388,11 @@ case_differential_line_producers() {
   assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "qg-verdict-args: --new-failures 2-partial --defect --reason silent-drop" "D5 실행: 마지막 줄이 사본에서 낸 차등 결과 줄"
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$fake" STUB_RC=4 bash "$T/d5.sh" 2>/dev/null)
   assert_eq "$(printf '%s\n' "$out" | tail -n 1)" "qg-verdict-args: --new-failures unmeasured --reason error-axis" "D5 실행: 짝짓기가 실패하면 error-axis 차등 결과 줄"
-  # D7 — D5 에 닿지 못한 반복의 줄, SKILL 의 kill switch 펜스의 줄
+  # D7 — D5 에 닿지 못한 실행의 줄, SKILL 의 kill switch 펜스의 줄
   local d7 ks
   d7=$(section "$REF" '## D7 판정 입력' | fence_with '--emit-args')
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash -c "$d7" 2>/dev/null)
-  assert_eq "$out" "qg-verdict-args: --new-failures unmeasured --reason error-axis" "D7 펜스: D5 전에 끝난 반복의 차등 결과 줄"
+  assert_eq "$out" "qg-verdict-args: --new-failures unmeasured --reason error-axis" "D7 펜스: D5 전에 끝난 실행의 차등 결과 줄"
   ks=$(section "$SKILL" '## Differential test' | fence_with '--emit-args')
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash -c "$ks" 2>/dev/null)
   assert_eq "$out" "qg-verdict-args: --new-failures unmeasured --reason kill-switch" "kill switch 펜스: 차등 결과 줄"

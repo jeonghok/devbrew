@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/references/e2e.md
 #
-# 쉬운 말 출력 설계 §4 · AC6 — /quality-gates:quality-pipeline 의 질문 · 완료 표 · 모델이 그대로 내는 문구가 한국어이고,
+# 쉬운 말 출력 설계 §4 · AC6 — /quality-gates:quality-pipeline 의 질문 · 완료 표 · trivia 줄 · 범위 경고가 한국어이고, 범위 알림은 알릴 내용이 적혀 있고,
 # 완료 보고와 비평 최종 보고가 사용자가 할 일(여럿이거나 함께 할 수 있으면 밝힘)을 알리라고 지시받는다.
 # 부재 단언마다 양성 짝이 있다 — 같은 자리에 두거나, 짝을 재는 다른 테스트를 그 절 머리에 밝힌다(부재 락은 통째로 지워도 통과한다).
 set -u
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$PLUGIN_ROOT/../.." && pwd)"
-if [ "${1:-}" = "--emit-scanned" ]; then
-  sed -n '2s/^# guards: //p' "$0" | tr ' ' '\n'
-  exit 0
-fi
+# 본문이 여는 파일(리포 상대). 본문의 경로 변수와 --emit-scanned 가 이 배열 하나를 쓴다 — 새 파일은 여기에 더하고 위 guards 선언에도 적는다.
+Q="plugins/quality-gates"
+SCANNED=(
+  "$Q/skills/quality-pipeline/SKILL.md"
+  "$Q/skills/artifact-critique/SKILL.md"
+  "$Q/references/e2e.md"
+)
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; exit 0; }
 . "$REPO_ROOT/shared/tests/assert.sh"
-S="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
-CA="$PLUGIN_ROOT/skills/artifact-critique/SKILL.md"
-E2R="$PLUGIN_ROOT/references/e2e.md"
+S="$REPO_ROOT/${SCANNED[0]}"
+CA="$REPO_ROOT/${SCANNED[1]}"
+E2R="$REPO_ROOT/${SCANNED[2]}"
 # 산문은 줄바꿈을 지운 본문에서 잰다 — 다시 쓰일 때 문장이 줄을 넘을 수 있다.
 flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 SF="$(flat "$S")"
@@ -24,9 +28,8 @@ assert_contains "$SF" '판정 값을 알리고, `not-certified` 면 그 사유�
 # ④ 완료 표 · 완료 보고
 assert_file_grep "$S" 'render-terminal\.py" table --title "Quality Gates — 끝"' "AC6: 완료 표 제목이 한국어다"
 assert_file_absent "$S" 'Quality Gates — Complete' "AC6: 옛 완료 표 제목이 없다"
-assert_file_grep "$S" "^printf '판정\\\\t%s\\\\n결과\\\\tfinished\\\\n'" "AC6 · R15: 완료 표 칸 이름이 한국어이고 결과 칸은 게시 펜스가 읽는 토큰(finished) 그대로다"
+assert_file_grep "$S" "^printf '판정\\\\t%s\\\\n결과\\\\tfinished\\\\n'" "AC6 · R15: 완료 표 칸 이름이 한국어이고 결과 칸은 finished 다"
 assert_file_absent "$S" "^printf 'Verdict" "AC6: 옛 영어 칸 이름이 없다"
-assert_file_grep "$S" '^  finished\) ;;$' "R15: 게시 펜스가 같은 결과 토큰 하나(finished)를 받는다(양성 짝)"
 # 완료 보고가 알릴 것 — 「The completion report tells the user」 로 여는 문장만 잘라 사실마다 짧게 잰다. 알리라는 말이 바뀌면 창이 비어 모두 실패한다.
 REP="$(grep -oE 'The completion report tells the user[^.]*\.' <<< "$SF" | head -1)"
 assert_contains "$REP" 'looked once and ended' "완료 보고가 한 번 보고 끝났다는 것을 알린다"
@@ -40,7 +43,8 @@ assert_contains "$SF" "the publish result line (or its skip notice) is the run's
 assert_not_contains "$SF" "return block" "끝 흐름에 돌려주는 꼴(return block)이 없다(위 양성 짝)"
 assert_not_contains "$SF" "intent-critic" "SKILL 에 게시 뒤 단계 이름이 없다(위 양성 짝)"
 
-# ⑤ 모델이 그대로 내는 문구 — trivia 줄 · 범위 줄 · 범위 경고. 문구마다 옛 영어 부재와 한국어 낱말 하나를 짝으로 잰다.
+# ⑤ 모델이 그대로 내는 문구(trivia 줄 · 범위 경고)와 범위 알림(session · topic). 범위 알림은 정해진 문구가 아니라 알릴
+# 내용이 적혀 있는지 잰다. 셋 다 옛 영어 문구의 부재를 짝으로 잰다.
 assert_contains "$SF" '작은 수정이라 파이프라인을 건너뛰었다(trivia diff)' "AC6: trivia 줄이 한국어다"
 assert_contains "$SF" '작은 수정이라 파이프라인을 건너뛰었다(trivia diff — <토픽 전체 | 범위 전체>)' "AC6 · AC28: 토픽 · 범위 전체 trivia 줄이 한국어다"
 assert_file_absent "$S" 'Trivia diff — pipeline skipped' "AC6: 옛 trivia 줄이 없다"
@@ -68,10 +72,8 @@ CAF="$(flat "$CA")"
 assert_contains "$CAF" '할 일이 여럿이거나 함께(병렬로) 할 수 있으면 그것도 밝힌다' "AC2: 비평 최종 보고 할 일 — 여럿이면 밝힘"
 assert_not_contains "$CAF" '할 일 하나를 쓴다' "AC2: 비평 보고에 옛 「할 일 하나를 쓴다」 없음"
 
-# ⑪ 게시 게이트가 완료 표의 바뀐 칸 이름을 부른다(OUTCOME 변수 이름과 값은 그대로)
+# ⑪ 게시 절에 완료 표의 옛 칸 이름이 없다
 PB="$(awk '/^## Publish$/{f=1;next} f&&/^## /{exit} f' "$S")"
-assert_grep "$PB" '^OUTCOME="' "Publish 절을 잘랐다(양성 짝)"
-assert_contains "$(printf '%s\n' "$PB" | tr '\n' ' ' | tr -s ' ')" '`OUTCOME` 에 `## Final verdict` 표의 결과 칸 값(Outcome)을' "AC6: 게시 게이트 OUTCOME 출처가 결과 칸을 부른다"
-assert_grep "$PB" '^OUTCOME="<Final verdict 표의 결과 칸 값 그대로>"$' "AC6: 게시 펜스 OUTCOME 자리표시가 결과 칸을 부른다"
+assert_grep "$PB" '^SID="<session-id>"$' "Publish 절을 잘랐다(양성 짝)"
 assert_not_grep "$PB" 'Outcome 값' "AC6: 게시 게이트에 옛 칸 이름(Outcome 값)이 없다"
 finish

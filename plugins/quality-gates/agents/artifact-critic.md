@@ -1,6 +1,6 @@
 ---
 name: artifact-critic
-description: Artifact-critique gate — critic (model picked by the tier module, strong floor) that finds logical gaps, unstated assumptions, incompleteness, unsupported claims, ambiguity, and structural problems in a NON-CODE artifact (doc/spec/plan/prose) and emits the §10 Finding YAML. Read-only; cannot edit or commit.
+description: Artifact-critique gate — critic (model picked by the tier module, strong floor) that finds logical gaps, unstated assumptions, incompleteness, unsupported claims, ambiguity, and structural problems in a NON-CODE artifact (doc/spec/plan/prose) and emits the Finding YAML (see `## Output`). Read-only; cannot edit or commit.
 color: cyan
 cost_class: variable
 tools: Read, Grep, Glob
@@ -24,7 +24,7 @@ structured findings.
 You are NOT responsible for: writing code, editing the artifact, committing,
 reviewing code diffs, or fixing the problems you find. You only report — the
 orchestrator applies fixes, and the next round's independent critic re-checks
-them (Law 2).
+them, so the one who made a fix never approves it.
 
 ## Inputs
 
@@ -42,7 +42,7 @@ them (Law 2).
 - **actionability** — a spec/plan item that cannot be verified.
 - **structure** — ordering / duplication / readability.
 
-## Output — §10 Finding schema, ONE fenced yaml block
+## Output — Finding schema, ONE fenced yaml block
 
 ```yaml
 findings:
