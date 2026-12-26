@@ -377,7 +377,7 @@ class MeasuredShapes(Base):
         got = R.answers(path)
         self.assertEqual([(a.label, a.who) for a in got], [("a", R.HUMAN)])   # 답은 결과 항목의 것만 읽는다
 
-    def test_unparsed_input_raw_is_read(self):   # measure_questions 의 입력 풀기와 같다
+    def test_unparsed_input_raw_is_read(self):   # 풀리지 않은 입력은 raw 글에서 읽는다
         path, rows = self.rows()
         inp = rows[0]["message"]["content"][0]["input"]
         rows[0]["message"]["content"][0]["input"] = {"__unparsedToolInput": {"raw": json.dumps({"questions": inp["questions"]})}}
