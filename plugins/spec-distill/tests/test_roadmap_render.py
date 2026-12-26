@@ -588,6 +588,11 @@ class TeamParts(unittest.TestCase):
         got = self.parts(["«alpha»"], s4="    네 칸 본문\n")["웹 근거"]
         self.assertIn("\n    네 칸 본문", "\n".join(got))
 
+    def test_section4_body_is_not_taken_from_outside_the_item(self):   # 항목 밖에 같은 글의 들여 쓴 줄이 앞서 있다
+        head = "- 둘째 «beta» — [중립] — 이유 [→ 없음]"
+        got = self.parts(["«beta»"], s4="산문 줄\n  같은 본문\n" + head + "\n    같은 본문\n")["웹 근거"]
+        self.assertEqual(got, [head + "\n    같은 본문"])
+
     def team_roadmap(self):
         return ("---\ntype: roadmap\nlayout: team\nsource_brief: b.md\n---\n\n## 에픽\n\n" + R.render_block(
             R.parse_table(team_table(TEAM_E), "team")[0], "team") + "\n" + R.render_block(
