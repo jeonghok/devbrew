@@ -1354,17 +1354,43 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
                 self.write({self.team.status: "다시 %d\n" % n})
                 self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID)[1][0], LS.NOTHING_TO_CONFIRM)
 
-    def test_confirm_keeps_a_wrote_row_added_after_reading(self):
-        shown, real, late = self.write({self.team.status: "y\n"}).commit, LS.uploaded_end, []
+    @contextlib.contextmanager
+    def write_before(self, step):
+        """`leader_seat` 의 `step` 바로 앞에서 이 기계의 다른 명령이 규칙을 한 번 고친다 — 그 커밋이 든 목록을 준다."""
+        real, late = getattr(LS, step), []
 
-        def then_write(*args):   # 확인할 끝을 정한 뒤, 끝을 적으려고 잠그기 전에 이 기계의 다른 명령이 썼다
+        def then_write(*args):
             if not late:
                 late.append(self.write({self.team.rules: TEAM_RULE + "\n" + NEW + "\n"}).commit)
             return real(*args)
-        with mock.patch.object(LS, "uploaded_end", then_write):
+        with mock.patch.object(LS, step, then_write):
+            yield late
+
+    def test_confirm_keeps_a_wrote_row_added_after_reading(self):
+        shown = self.write({self.team.status: "y\n"}).commit
+        with self.write_before("uploaded_end") as late:   # 끝을 적으려고 잠그기 전
             LS.confirm(str(self.w), rm(ALPHA), SID, shown)
         self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(shown, "확인"), (late[0], "씀")])   # 읽을 때 있던 줄은 접혔다
         self.assertEqual(LS.foreign(str(self.w), rm(ALPHA), self.tip(), TS.rules_paths(self.team)), [])
+
+    def test_reset_keeps_a_wrote_row_added_before_the_end_is_recorded(self):   # 자기 `씀` 이 접히는 짝은 test_reset_withdraws_a_foreign_rule_edit
+        self.foreign_edit()
+        with self.write_before("uploaded_end") as late:
+            done = LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True).commit
+        self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(done, "확인"), (late[0], "씀")])
+        self.assertEqual(LS.foreign(str(self.w), rm(ALPHA), self.tip(), TS.rules_paths(self.team)), [])
+
+    def test_sync_keeps_a_wrote_row_added_after_the_tip_was_read(self):
+        for foreign in (False, True):   # 확인한 끝을 옮기는 갈래 · `씀` 줄만 줄이는 갈래
+            with self.subTest(foreign=foreign):
+                self.write({self.team.rules: TEAM_RULE + "\n"})
+                LS.confirm(str(self.w), rm(ALPHA), SID, self.tip())
+                if foreign:
+                    self.foreign_edit("pending", {self.team.path(CB.PENDING_FILE): "- A1 · 지휘 기록 · 남의 줄\n"})
+                with self.write_before("settle") as late:
+                    CST.sync(str(self.w), rm(ALPHA), SID)
+                self.assertIn((late[0], "씀"), [(r["끝"], r["까닭"]) for r in self.rows()])
+                self.assertEqual(LS.foreign(str(self.w), rm(ALPHA), self.tip(), TS.rules_paths(self.team)), [])
 
     def test_confirm_records_the_shown_commit_even_when_the_local_branch_is_behind(self):
         theirs = self.foreign_edit()

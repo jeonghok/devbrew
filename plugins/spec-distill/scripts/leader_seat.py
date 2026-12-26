@@ -150,15 +150,22 @@ def uploaded_end(root, name: str, tip: str) -> Optional[str]:
     return tracked if _holds(root, tracked, tip) else None
 
 
-def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optional[list] = None,
-               read: Optional[list] = None) -> Recorded:
+def _since(root, name: str, base: Optional[str], tip: str) -> Optional[set]:
+    """`base` 뒤의 커밋들 — `tip` 까지와 지금 로컬 끝까지를 함께 본다. `tip` 을 정한 뒤 이 기계의 다른 명령이 쓴 커밋도 로컬 끝에 있다.
+    `base` 가 None 이면 이력 전부. 세지 못하면 None. `확인한 끝` 절을 읽은 뒤에 부른다 — `씀` 줄은 로컬 끝이 옮겨진 뒤에 적힌다."""
+    ends = [c for c in (tip, CB.local_tip(root, name)) if c]
+    rc, out, _e = CB.git(root, "rev-list", *ends, *(["^" + base] if base else []))
+    return set(out.split()) if rc == 0 else None
+
+
+def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optional[list] = None) -> Recorded:
     """기계 상태 `확인한 끝` 절의 `확인` 줄을 `tip` 가운데 올라간 끝(`uploaded_end`)으로 둔다 — 올라가지 않은 커밋은 다시 얹으면
     버려져, 적어 두면 다음 판정이 막힌다. 이미 적힌 끝이 더 앞서 있고 `tip` 의 이력에 들어 있으면 그대로 둔다 — 들어 있지 않으면
-    (원격이 되돌려진 때) 두지 않는다. 적은 끝 뒤 `tip` 까지의 `씀` 줄은 남기고 나머지 줄은 지운다.
+    (원격이 되돌려진 때) 두지 않는다. 적은 끝 뒤의 `씀` 줄은 남기고(`_since`) 나머지 줄은 지운다.
     올라간 끝을 모르면 절을 건드리지 않는다. 알릴 줄에는 옛 `## 레포 설정` 절을 지웠다는 것도 든다.
-    `measured`(재고 온 쪽이 읽은 절의 줄들)를 주면, 그 사이 다른 명령이 절을 바꿨을 때도 건드리지 않는다.
-    `read`(부르는 쪽이 읽은 절의 줄들)를 주면, 그 뒤에 더해진 `씀` 줄은 지우지 않는다."""
-    end = uploaded_end(root, CB.team_of(root, roadmap_rel).name, tip)
+    `measured`(재고 온 쪽이 읽은 절의 줄들)를 주면, 그 사이 다른 명령이 절을 바꿨을 때도 건드리지 않는다."""
+    name = CB.team_of(root, roadmap_rel).name
+    end = uploaded_end(root, name, tip)
     if end is None:
         return Recorded(None, (END_UNKNOWN,))
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
@@ -172,11 +179,9 @@ def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optiona
             if (row["까닭"] == cs.TRUST_WHY[0] and row["끝"] != end
                     and _holds(root, end, row["끝"]) and _holds(root, row["끝"], tip)):
                 mark = row
-        rc, out, _e = CB.git(root, "rev-list", "%s..%s" % (mark["끝"], tip))
-        after = set(out.split()) if rc == 0 else None   # 세지 못하면 `씀` 줄을 지우지 않는다
+        after = _since(root, name, mark["끝"], tip)   # 세지 못하면 `씀` 줄을 지우지 않는다
         data[cs.TRUST] = [mark] + [r for r in data[cs.TRUST]
-                                   if r["까닭"] == cs.TRUST_WHY[1] and (after is None or r["끝"] in after
-                                                                      or (read is not None and r not in read))]
+                                   if r["까닭"] == cs.TRUST_WHY[1] and (after is None or r["끝"] in after)]
         cs.save(path, roadmap_rel, data, session)
     return Recorded(mark["끝"], (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ())
 
@@ -827,7 +832,7 @@ def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = Non
         raise CB.BranchError(1, NO_STATE_BRANCH)
     if confirmed == seen:
         try:
-            got = confirm_at(root, roadmap_rel, session, seen, read=rows)
+            got = confirm_at(root, roadmap_rel, session, seen)
             behind = got.end is not None and uploaded_end(root, team.name, seen) != seen
         except Exception as exc:
             raise CB.BranchError(3, "확인한 끝을 기록하지 못했다 — %s: %s" % (type(exc).__name__, CB.visible(CB._first_line(exc))))
@@ -857,11 +862,9 @@ def _narrow(root, roadmap_rel: str, session: str, tip: str, rows: list, clean: b
         told.extend(done.notes)
         if done.end is not None:
             return []
-    base = TS.trust_of(rows)[0]
-    rc, out, _e = Git(str(root)).run_err("log", "--format=%H", "%s..%s" % (base, tip) if base else tip)
-    if rc != 0:
+    inside = _since(root, CB.team_of(root, roadmap_rel).name, TS.trust_of(rows)[0], tip)
+    if inside is None:
         return rows
-    inside = set(out.split())
     keep = [r for r in rows if r["까닭"] == cs.TRUST_WHY[0] or r["끝"] in inside]
     if keep != rows:
         path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
@@ -879,7 +882,7 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     """`tip`(쓴 뒤 읽을 끝)에서 두 쪽의 확인되지 않은 남의 고침 수(규칙 · 대기 줄 경로를 바꾼 서로 다른 커밋)를 세고 `확인한 끝` 절을 줄인다.
     0 이고 같은 범위에 그 경로를 바꾼 `씀` 커밋(이 기계가 쓴 것으로 적힌 고침)도 없으면 확인한 끝을 `tip` 가운데 올라간 데까지
     옮기고(`confirm_at` — 다 올라갔으면 절은 `확인 · <tip>` 한 줄이다),
-    아니거나 올라간 끝을 모르면 `씀` 줄 가운데 `<확인 끝>..<tip>` 에 없는 것(다시 만들기로 버려진 커밋)만 지운다 — 그 목록은 사용자에게 보인 뒤
+    아니거나 올라간 끝을 모르면 `씀` 줄 가운데 확인 끝 뒤에 없는 것(`_since` — 다시 만들기로 버려진 커밋)만 지운다 — 그 목록은 사용자에게 보인 뒤
     `confirm --confirmed <끝>` 으로만 접는다.
     재지 못하면 None — 절을 건드리지 않는다. `notes` 를 주면 알릴 줄을 더한다(옛 `## 레포 설정` 절을 지움 · 올라간 끝을 몰라 옮기지 않음 · 절을 쓰지 못함 ·
     「씀」 줄이 500 을 넘음) — 주지 않으면 절을 쓰지 못한 예외를 그대로 낸다.
