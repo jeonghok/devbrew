@@ -72,6 +72,7 @@ assert_eq "$(last "$out")" "bundle-entry: REFUSE" "AC11: 없는 파일 → 거�
 assert_contains "$out" "[spec-distill] --bundle 'docs/rm/없음.md' 을 정답 출처로 쓸 수 없다 — 파일이 없다." "AC11: 거부 사유 문면"
 out="$(entry "$SPEC" docs/rm/roadmap.md)"
 assert_contains "$out" "frontmatter type 이 epic-bundle · context-brief 가 아니다(roadmap)" "AC11: 틀린 type → 거부"
+assert_contains "$out" "epic-bundle · context-brief · job" "AC6: 거절 글이 받는 종류를 모두 댄다"
 assert_eq "$(last "$out")" "bundle-entry: REFUSE" "AC11: 틀린 type → 거부 종료 줄"
 out="$(entry "$SPEC" docs/rm/R4.md)"
 assert_contains "$out" "설계문서 source_intent(docs/rm/R3.md) 와 다른 파일이다" "AC11: 다른 묶음 → 거부"
@@ -116,6 +117,28 @@ assert_eq "$nbr" "" "AC14: brief 로 불리면 내지 않는다"
 put docs/rm/R9.md '---\ntype: epic-bundle\nepic: R9\nroadmap: docs/rm/roadmap.md\nsource_brief: docs/nb/brief.md\nids: [C1]\n---\n'
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R9.md --root "$W")"
 assert_eq "$nbr" "" "AC14: 로드맵 밖 에픽이면 내지 않는다"
+# AC5 — 의존 칸이 깨진 로드맵은 이웃을 알 수 없다. 「이웃 에픽 없음」 이 아니라 사유를 댄 셀 수 없음이다(두 형식 모두).
+bad_block() {  # bad_block <id> <의존> <묶음 값>
+  printf '### %s — 이웃 %s\n- 의도: %s\n- 범위: %s\n- 의존: %s\n- 브랜치: feature/bad-%s\n- 묶음: %s\n- 경로 예약: 없음\n\n' "$1" "$1" "$1" "$1" "$2" "$1" "$3"
+}
+bad_roadmap() {  # bad_roadmap <경로> <머리에 더할 줄(%b)> <R1 묶음> <R3 묶음>
+  { printf -- '---\ntype: roadmap\nsource_brief: docs/nb/brief.md\n%b---\n\n# 깨진 로드맵\n\n## 에픽\n\n' "$2"
+    bad_block R1 없음 "$3"; bad_block R3 "R1, R99" "$4"
+    printf '## 결정 기록\n\n## 위험 번호표\n\n- K1 — 위험 — 숨은 가정: 이웃이 안 보인다 — 없음 [RC1]\n'
+  } > "$W/$1"
+}
+put docs/rmbad/R3.md '---\ntype: epic-bundle\nepic: R3\nroadmap: docs/rmbad/roadmap.md\n---\n'
+bad_roadmap docs/rmbad/roadmap.md '' R1.md R3.md
+TB=docs/superpowers/roadmaps/tbad
+put "$TB/jobs/R3/INTENT.md" "---\ntype: job\njob: R3\nroadmap: $TB/roadmap.md\n---\n"
+bad_roadmap "$TB/roadmap.md" 'layout: team\n' jobs/R1/sources.md jobs/R3/sources.md
+for c in "한 파일:docs/rmbad/R3.md" "team:$TB/jobs/R3/INTENT.md"; do
+  layout="${c%%:*}"
+  nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle "${c#*:}" --root "$W")"; rc=$?
+  assert_eq "$rc" "0" "AC5(${layout}): 형식이 깨져도 종료 코드는 0"
+  assert_contains "$nbr" "이웃 에픽의 결정 — 셀 수 없음: R3: 의존 'R99' 가 로드맵의 다른 블록이 아니다" "AC5(${layout}): 형식이 깨지면 사유와 함께 셀 수 없다고 한다"
+  assert_not_contains "$nbr" "이웃 에픽 없음" "AC5(${layout}): 이웃이 없다고 하지 않는다"
+done
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────

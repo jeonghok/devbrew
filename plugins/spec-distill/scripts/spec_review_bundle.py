@@ -13,6 +13,7 @@ entry 의 마지막 줄은 `bundle-entry: PROCEED <정답 출처 절대경로 �
 team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 대조는 같은 폴더의 번호 파일로 한다
 (번호 파일이 없는 단순 작업은 건너뜀 한 줄).
 neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 그 에픽이 로드맵에 없으면 아무것도 내지 않는다.
+상태 계산이 로드맵 형식 문제를 냈으면 두 형식 모두 이웃의 결정 대신 「셀 수 없음」 줄에 그 사유를 낸다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
 넘김 확인만 `- 넘김 확인 · <준 에픽> · <8자> · <근거>`(날짜 칸 없음)다. 과제 파일이 없거나 칸을 읽지 못하면 「셀 수 없음」 줄이다.
 rejected 는 설계문서 `## 번호 대조` 표의 「기각」 행을 번호 수와 목록으로 낸다(승인 게이트 2단계 앞 글 — N18).
@@ -75,7 +76,9 @@ def entry(spec: str, bundle: str, root: str) -> list:
     bmeta = frontmatter(btext)
     kind = unquote(bmeta.get("type", ""))
     if kind not in KINDS and kind != JOB_KIND:
-        return refuse("frontmatter type 이 epic-bundle · %s 가 아니다(%s)" % (legacy_names.CONTEXT_BRIEF, kind or "없음"))
+        named = [k for k in KINDS if k not in legacy_names.OLD_KIND.values()] + [JOB_KIND]   # 옛 이름은 읽되 대지 않는다
+        return refuse("frontmatter type 이 epic-bundle · %s 가 아니다(%s) — 받는 종류는 %s"
+                      % (legacy_names.CONTEXT_BRIEF, kind or "없음", " · ".join(named)))
     spath = _resolve(spec, root)
     stext = _read(spath)
     if stext is None:
@@ -148,6 +151,8 @@ def neighbors(bundle: str, root: str) -> list:
     out += ["  함께 진행 중: " + _line(blocks[t]) for t in together]
     if problems:
         out.append("  로드맵 상태 검사 불가 %d개 — 위 단계가 틀릴 수 있다: %s" % (len(problems), " · ".join(problems)))
+    if report["format_errors"]:   # 형식이 깨지면 의존이 비어 올 수 있다 — 「이웃 에픽 없음」 이 아니라 셀 수 없음이다
+        return out + ["이웃 에픽의 결정 — 셀 수 없음: %s" % " · ".join(report["format_errors"])]
     overlap = {x for o in report["overlaps"] if epic in o["blocks"] for x in o["blocks"] if x != epic}
     near = set(deps) | set(dependents) | overlap | set(together)
     main, _name = git.default_branch()
