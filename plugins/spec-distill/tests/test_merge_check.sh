@@ -1098,5 +1098,31 @@ mkrepo al4 'test_command: bash run.sh\ntest_failure_pattern: "FAILED (.+)$"\n'
 put run.sh 'cat side; ! grep -q "^FAILED" side'; put side "알림: FAILED sample"; push_base; put side "FAILED sample"; branch_with feature/al4
 out="$(mc --branch feature/al4)"; rc=$?
 assert_eq "$rc $(printf '%s\n' "$out" | grep -cxE -- '- (이 브랜치에만 있는 실패 1개: sample|양쪽 다 있는 실패 0개)')" "1 2" "알림(기준 쪽 · 느슨한 정규식): 기준 쪽 알림 글을 있던 실패로 읽어 새 실패를 놓치지 않는다"
+# 실제 실행기의 알림이 대조를 거쳐 머지 준비 확인이 읽는 꼴로 나온다
+mkrepo al5 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_ok.sh "exit 0"; push_base
+put shared/tests/test_once.sh "[ -e '$T/al5-ran' ] || { touch '$T/al5-ran'; echo '  ✗ once'; exit 1; }"; branch_with feature/al5
+out="$(mc --branch feature/al5)"; rc=$?
+got="$(printf '%s\n' "$out" | python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import merge_prep
+for m in map(merge_prep._ALARM_RE.fullmatch, sys.stdin.read().split("\n")):
+    if m: print(m[2])' "$ROOT/plugins/spec-distill/scripts")"
+assert_eq "$rc $(printf '%s\n' "$got" | grep -c 'shared/tests/test_once.sh: once$')" "0 1" "알림(실제 러너): 실행기의 알림을 머지 준비 확인까지 읽는다"
+
+# 멈춤 — Ctrl-C 를 받은 테스트 명령이 띄운 것을 치울 시간을 준다(치우는 데 1초)
+mkrepo ci 'test_command: bash run.sh\n'
+put run.sh "trap 'sleep 1; touch \"$T/ci-clean\"; exit 130' INT; touch '$T/ci-up'; while :; do sleep 0.1; done"; push_base; put x.txt x; branch_with feature/ci
+(cd "$W" && exec python3 -c '
+import os, signal, subprocess, sys, time
+p = subprocess.Popen(sys.argv[3:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                     preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+end = time.time() + 60
+while not os.path.exists(sys.argv[1]) and time.time() < end: time.sleep(0.05)
+os.killpg(p.pid, signal.SIGINT)
+p.wait(timeout=30)' "$T/ci-up" - python3 "$MC" run --roadmap "$RM" --no-fetch --branch feature/ci)
+[ -e "$T/ci-clean" ] && ok "멈춤: 테스트 명령이 스스로 치우고 끝난다" || no "멈춤: 테스트 명령을 치우기 전에 강제로 끝냈다"
 
 finish

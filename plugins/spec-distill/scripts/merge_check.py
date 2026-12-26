@@ -429,9 +429,19 @@ def run_command(cmd: str, tree: Path, tmp: Path, only_failed=None):
     env.pop(ONLY_FAILED_ENV, None)
     if only_failed is not None:
         env[ONLY_FAILED_ENV] = str(only_failed)
-    p = subprocess.run(["bash", "-c", cmd], cwd=str(tree), env=env,
-                       capture_output=True, encoding="utf-8", errors="replace")
-    return p.returncode, p.stdout + "\n" + p.stderr
+    p = subprocess.Popen(["bash", "-c", cmd], cwd=str(tree), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         encoding="utf-8", errors="replace")
+    try:
+        out, err = p.communicate()
+    except KeyboardInterrupt:   # 명령도 같은 Ctrl-C 를 받았다 — 띄운 테스트를 스스로 치울 시간을 준다
+        try:
+            p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        raise
+    finally:
+        p.kill()   # 이미 끝났으면 아무 일도 없다
+    return p.returncode, out + "\n" + err
 
 
 def compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmps: dict, sources=None) -> dict:

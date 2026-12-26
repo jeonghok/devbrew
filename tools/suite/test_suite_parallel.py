@@ -164,6 +164,13 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         self.assertEqual([l.split("\t")[1:3] for l in self.lines(path)[1:-1]],
                          [["py", "plugins/p/tests/sub%d/test_same.py" % n] for n in (1, 2)])
 
+    def test_python_file_that_is_not_loaded_fails(self):
+        """unittest 가 찾지 못하는 자리 · 이름의 파일은 돌지 않는다 — 통과로 세지 않는다."""
+        repo = self.make_repo({"plugins/p/tests/sub/test_noinit.py": PASS_PY, "plugins/p/tests/test_a-b.py": PASS_PY})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, [l for l in out.split("\n") if l.startswith("FAILED")]),
+                         (1, ["FAILED plugins/p/tests: %s rc 2(실패 표시 줄 없음)" % n for n in ("sub/test_noinit.py", "test_a-b.py")]))
+
     def test_filename_with_space(self):
         repo = self.make_repo({"shared/tests/test_a b.sh":
                                'echo x >> "%s"; echo "  ✗ broke"; exit 1\n' % self.mark("runs")})
@@ -270,6 +277,14 @@ class ParallelTests(RepoMixin, unittest.TestCase):
                    'trap "" TERM; echo $$ > "$1"; while :; do sleep 0.2; done', pids[1]))})
             self.check_stop(repo, pids, sig, code)
 
+    def test_background_child_ends_with_its_round(self):
+        """테스트가 끝나며 남긴 배경 자식 — 그 바퀴가 끝나면 끝낸다. 다시 도는 중에 멈춰도 남지 않는다."""
+        old, now = self.mark("old"), self.mark("now")
+        repo = self.make_repo({"shared/tests/test_a.sh":
+                               self.once("a", 'sleep 40 > /dev/null 2>&1 & echo $! > "%s"; exit 1' % old)
+                               + 'echo $$ > "%s"; sleep 40\n' % now, **OK_SH})
+        self.check_stop(repo, [old, now], signal.SIGTERM, 143)
+
     def test_only_concurrent_failure_is_notice(self):
         repo = self.make_repo({"shared/tests/test_once.sh": self.once("a"), "shared/tests/test_ok.sh": "true\n"})
         rc, out, err = self.run_all(repo)
@@ -283,6 +298,13 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, out), (0, ""), err)
         self.assertIn(ALARM % ("shared/tests/test_left.sh", "임시 파일을 남겼다")
                       + "    | run-all: shared/tests/test_left.sh 이 남긴 것 1개: x\n", err)
+
+    def test_leftover_notice_carries_test_output(self):
+        """남긴 파일만으로 실패했어도 그때 테스트가 낸 출력이 단서다 — 알림 아래에 싣는다."""
+        repo = self.make_repo({"shared/tests/test_left.sh": self.once("a", 'echo clue; touch "$TMPDIR/x"'), **OK_SH})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (0, ""), err)
+        self.assertIn(ALARM % ("shared/tests/test_left.sh", "임시 파일을 남겼다") + "    | clue\n", err)
 
     def test_real_failure_stays_failed(self):
         repo = self.make_repo({"shared/tests/test_bad.sh": 'echo "  ✗ bad"; exit 1\n', **OK_SH})

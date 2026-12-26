@@ -61,6 +61,7 @@ XP=""   # 지금 도는 xargs 묶음
 # 자손은 부모를 거슬러 묶음에 닿는 프로세스다 — 부모가 먼저 끝나면 이어진 자취가 없어져 찾지 못한다.
 kill_group() {
   local i=0 away
+  kill -TERM "$XP" 2>/dev/null   # 자손을 찾는 사이에 새 테스트를 띄우지 않게 xargs 부터 끝낸다
   away="$(ps -Ao pid=,ppid=,pgid= | awk -v g="$XP" '
     { up[$1] = $2; group[$1] = $3 }
     END { for (p in up) if (group[p] != g) {
@@ -83,13 +84,14 @@ trap 'stop 129' HUP; trap 'stop 130' INT; trap 'stop 143' TERM
 # launch <동시에 도는 수> < <번호 파일> — NUL 로 끊은 번호를 run_one.sh 로 띄우고 끝날 때까지 기다린다.
 # 파이프로 넘기면 하위 셸에서 돌아 trap 이 듣지 않는다. 배경 작업은 SIGINT 를 무시하므로 set -m 으로 묶음을 따로 만든다.
 # macOS 의 bash 는 묶음을 제대로 만들고도 드물게 「child setpgid …」 오류를 낸다 — 거짓이라 xargs 를 띄우는 순간의 stderr 만 버린다.
-# xargs 가 0 이 아니면 run_one.sh 나 xargs 가 도중에 죽은 것이다 — xargs 가 죽었으면 돌던 테스트가 남으므로 묶음을 끝낸다.
+# 끝나면 묶음에 남은 것을 끝낸다 — xargs 가 도중에 죽어 남은 테스트나, 끝난 테스트가 남긴 배경 자식이다.
 launch() {
   set -m
   { xargs -0 -n 1 -P "$1" bash tools/suite/run_one.sh "$STATE" <&0 2>&3 3>&- & } 3>&2 2>/dev/null
   XP=$!
   set +m
-  wait "$XP" || kill_group
+  wait "$XP"
+  kill_group
   XP=""
 }
 
@@ -257,7 +259,7 @@ if [ "$JOBS" -ne 1 ] && [ "$STARTED_N" -gt 1 ]; then
 fi
 
 # alarms <번호> <대상> <파일 경로> — 처음에만 난 실패 이름마다 알림 줄을 내고, 그 뒤에 처음의 출력을 `    | ` 를 붙여 한 번 싣는다.
-# 이름에 돌 때마다 바뀌는 글자(테스트가 스스로 만든 무작위 이름 · 시각)가 들어 있으면 늘 나는 실패도 알림으로 나온다.
+# 이름에 돌 때마다 바뀌는 글자(테스트가 스스로 만든 무작위 이름 · 시각)가 들어 있으면 늘 나는 실패는 FAILED 로도, 처음 이름의 알림으로도 나온다.
 alarms() {
   local line only
   only="$(LC_ALL=C awk 'FILENAME == ARGV[1] { seen[$0] = 1; next } /^FAILED / && !seen[$0]++' "$STATE/$1.r.out" "$STATE/$1.out")" || exit 2
@@ -266,6 +268,7 @@ alarms() {
     printf '알림: 동시에 돌 때 실패했고 혼자 다시 돌 때는 나지 않았다 — %s: %s\n' "$3" "${line#"FAILED $2: "}"
   done < <(printf '%s\n' "$only")
   LC_ALL=C grep '^    | ' "$STATE/$1.out"
+  cat "$STATE/$1.more" 2>/dev/null   # 임시 폴더 때문에만 실패했을 때의 출력
   LC_ALL=C sed 's/^/    | /' "$STATE/$1.err"
 }
 

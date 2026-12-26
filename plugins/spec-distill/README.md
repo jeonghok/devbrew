@@ -346,7 +346,7 @@ state_branch: 켬
 | `plans_dir` | 계획 폴더 | `docs/superpowers/plans/` | 받는다 |
 | `roadmaps_dir` | 로드맵 폴더 | `docs/superpowers/roadmaps/` | 오류 |
 | `intent_dir` | 의도 폴더 | `docs/superpowers/intent/` | 오류 |
-| `test_command` | 스위트 대조가 도는 명령 | 없음(러너를 찾는다) | 받는다 |
+| `test_command` | 스위트 대조가 도는 명령. 출력에서 `알림: ` 으로 시작하는 줄은 판정에 쓰지 않고 결과에 따로 보인다 | 없음(러너를 찾는다) | 받는다 |
 | `test_failure_pattern` | 실패 이름을 뽑는 정규식 | 없음(알려진 모양) | 받는다 |
 | `parallel_default` | 동시에 돌리는 큰 작업의 권장 수(상한이 아니다) | 3 | 받는다 |
 | `branch_prefix` | intent-sync 이 만드는 브랜치와 로드맵 에픽 브랜치의 접두 | `feature/` | 오류 |
