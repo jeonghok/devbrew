@@ -561,7 +561,7 @@ assert_eq "$rc" "3" "쌓은 커밋: 잠금을 기다리는 동안 기본 브랜�
 assert_contains "$(cat "$T/st-out")" "$(git -C "$T/st-other" rev-parse HEAD | cut -c1-8)" "쌓은 커밋: 움직인 기본 브랜치 끝을 보인다"
 g reset -q --hard origin/trunk; g checkout -q --detach trunk; for n in s1 s2; do g merge -q --no-ff --no-edit "feature/$n"; done
 TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
-g remote set-url origin "$T/none.git"; out="$(live)"; rc=$?; g remote set-url origin "$T/st.git"
+g remote set-url origin "$T/st-gone.git"; out="$(live)"; rc=$?; g remote set-url origin "$T/st.git"
 assert_eq "$rc" "3" "쌓은 커밋: 원격을 받지 못하면 멈춘다"
 assert_contains "$out" "원격을 다시 받지 못해" "쌓은 커밋: 원격을 받지 못했다고 한다"
 assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "쌓은 커밋: 멈춘 뒤에도 사본이 남지 않는다"
