@@ -4,7 +4,8 @@
 
 규칙 줄은 줄 머리가 `- [` 인 줄이다. 줄을 ` · ` 로 나누고, 표지(MARKERS)로 시작하는 조각이 칸을 연다.
 표지로 시작하지 않는 조각은 앞 칸(첫 표지 앞이면 규칙 글)에 ` · ` 로 다시 붙는다.
-이 파일은 파일을 쓰지 않고 subprocess 를 쓰지 않는다 — git 은 `roadmap_status.Git` 이 읽는다.
+이 파일은 파일을 쓰지 않고 subprocess 를 쓰지 않는다 — git 은 `roadmap_status.Git` 이, 파일의 바이트는
+`repo_defaults._git` 이 읽는다.
 
 명령줄: team_rules.py check --roadmap <로드맵 레포 상대경로> [--ref <ref>]
         team_rules.py candidates --roadmap <로드맵 레포 상대경로> [--ref <ref>]
@@ -171,10 +172,12 @@ class _Loaded(NamedTuple):
 
 
 def _from_bytes(data: bytes) -> _Loaded:
+    """글은 줄바꿈을 LF 로 바꾼다(CRLF 와 홀로 선 CR 모두). 크기는 받은 바이트 수다."""
     try:
-        return _Loaded(data.decode("utf-8"), len(data), False)
+        text, bad = data.decode("utf-8"), False
     except UnicodeDecodeError:
-        return _Loaded(data.decode("utf-8", "replace"), len(data), True)
+        text, bad = data.decode("utf-8", "replace"), True
+    return _Loaded(text.replace("\r\n", "\n").replace("\r", "\n"), len(data), bad)
 
 
 def _line(label: str, number: int, why: str, raw: str) -> str:
@@ -253,15 +256,15 @@ def read_loaded(opened: Opened, path: str) -> Optional[_Loaded]:
                 return _from_bytes(handle.read())
         except OSError as exc:
             raise Unchecked("읽지 못했다: %s — %s" % (path, exc))
-    text = git.blob(opened.rev, path)
-    if text is None:
-        if git.absent(opened.rev, path):
-            return None
-        raise Unchecked("읽지 못했다: %s — %s" % (path, (git.failures or ["블롭이 아니다"])[-1]))
-    rc, out = git.run("cat-file", "-s", "%s:%s" % (opened.rev, path))
-    if rc != 0 or not out.strip().isdigit():
-        raise Unchecked("크기를 재지 못했다: %s" % path)
-    return _Loaded(text, int(out.strip()), "\ufffd" in text)
+    try:
+        rc, data = repo_defaults._git(git.cwd, "cat-file", "blob", "%s:%s" % (opened.rev, path))
+    except repo_defaults.SettingsError as exc:
+        raise Unchecked("읽지 못했다: %s — %s" % (path, exc))
+    if rc == 0:
+        return _from_bytes(data)
+    if git.absent(opened.rev, path):
+        return None
+    raise Unchecked("읽지 못했다: %s — %s" % (path, (git.failures or ["블롭이 아니다"])[-1]))
 
 
 def open_team(roadmap_arg: str, ref: Optional[str] = None, default_branch: bool = False) -> Opened:

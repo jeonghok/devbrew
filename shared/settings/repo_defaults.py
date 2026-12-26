@@ -530,7 +530,7 @@ def _read_blob(top: str, commit: str, path: str, where: str, run=None):
     if not entry:
         return None
     mode, _type, sha = entry.split("\t", 1)[0].split(" ")
-    if mode != "100644":
+    if mode not in ("100644", "100755"):   # 링크(120000) · 서브모듈은 받지 않는다
         raise SettingsError("not_regular_file", where, "%s 가 기본 브랜치에서 일반 파일이 아니다(mode %s) — 링크가 아닌 일반 파일로 커밋한다"
                             % (path, mode))
     rc, blob = run("cat-file", "blob", sha)

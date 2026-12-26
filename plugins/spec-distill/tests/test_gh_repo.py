@@ -6,7 +6,11 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_g
 """
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -56,6 +60,58 @@ class ParseOriginUrl(unittest.TestCase):
 
     def test_slug_from_url_joins_host(self):
         self.assertEqual(gh_repo.slug_from_url("git@ghe.example.com:o/r.git"), "ghe.example.com/o/r")
+
+
+class GithubHosts(unittest.TestCase):
+    """gh 에 넘길 호스트 — github.com 과 그 하위 도메인만 github.com 이다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.top = os.path.realpath(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, cls.top, True)
+        cls.env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GH_CONFIG_DIR=cls.top)
+        cls.env.pop("GIT_DIR", None)
+        subprocess.run(["git", "init", "-q", cls.top], env=cls.env, check=True)
+
+    def slug(self, url):
+        subprocess.run(["git", "config", "remote.origin.url", url], cwd=self.top, env=self.env, check=True)
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            return gh_repo.gh_slug(self.top)
+
+    def test_https_github_subdomain_is_github_com(self):
+        for url in ("https://www.github.com/o/r.git", "https://WWW.GitHub.com/o/r", "https://www.github.com:443/o/r.git",
+                    "https://token@www.github.com/o/r.git", "https://gist.github.com/o/r", "https://ssh.github.com/o/r",
+                    "http://www.github.com/o/r", "https://github.com/o/r", "ssh://git@ssh.github.com:443/o/r.git"):
+            with self.subTest(url=url):
+                self.assertEqual(self.slug(url), ("github.com", "o", "r"))
+
+    def test_other_hosts_stay_themselves(self):   # 양의 짝
+        for url, host in (("https://github.com.example.org/o/r", "github.com.example.org"),
+                          ("https://www.github.com.example.org/o/r", "www.github.com.example.org"),
+                          ("https://evilgithub.com/o/r", "evilgithub.com"),
+                          ("https://github.com@evil.org/o/r", "evil.org"),
+                          ("https://www.github.com:x@evil.org/o/r", "evil.org"),
+                          ("https://github-com.example.org/o/r", "github-com.example.org"),
+                          ("https://GHE.example.com:8443/o/r", "ghe.example.com")):
+            with self.subTest(url=url):
+                self.assertEqual(self.slug(url), (host, "o", "r"))
+
+    def test_host_with_other_characters_stops(self):   # 실제로 닿는 호스트가 `.github.com` 앞에서 끝나는 주소
+        for url in ("https://evil.org?.github.com/o/r", "https://evil.org#.github.com/o/r", "https://evil.org\\.github.com/o/r",
+                    "https://evil.org%2f.github.com/o/r", "https://-x.github.com/o/r", "git@evil.org?.github.com:o/r"):
+            with self.subTest(url=url):
+                with self.assertRaises(gh_repo.GhStop) as cm:
+                    self.slug(url)
+                self.assertEqual(str(cm.exception), STOP)
+
+    def test_pr_url_with_the_same_subdomain_is_this_repo(self):
+        self.slug("https://www.github.com/o/r.git")
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            for host in ("www.github.com", "github.com"):
+                self.assertEqual(gh_repo.origin_pr_number(self.top, "https://%s/o/r/pull/3" % host), 3, host)
+            for host in ("github.com.example.org", "evilgithub.com", "evil.org?.github.com", "evil.org@github.com"):
+                with self.assertRaises(gh_repo.GhStop, msg=host):
+                    gh_repo.origin_pr_number(self.top, "https://%s/o/r/pull/3" % host)
 
 
 class EnvNotices(unittest.TestCase):

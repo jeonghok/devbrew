@@ -42,6 +42,7 @@ import job_results  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_status  # noqa: E402 — 읽기 전용 Git
 import team_status  # noqa: E402
+from roadmap_model import DEFAULT_REF  # noqa: E402
 
 PREFIX = "[spec-distill] "
 TEMPLATE = PLUGIN / "skills" / "epic-conductor" / "references" / "merge-prep.md"
@@ -424,26 +425,36 @@ def section_keys(name: str, lines: List[str], keys, bad: List[str]) -> Dict[str,
     return out
 
 
-def _git(root, *args: str) -> str:
-    """git 한 줄의 stdout(끝 공백 뺌). 실패하면 Fail(3) — 검사 불가다."""
+def _run_git(root, *args: str, ok=(0,)):
+    """git 한 번의 결과. 종료 코드가 ok 밖이면 Fail(3) — 검사 불가다."""
     try:
         p = subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8", errors="replace",
                            timeout=120)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise L.Fail(3, "git %s 를 돌리지 못했다 (%s)" % (args[0], type(exc).__name__))
-    if p.returncode != 0:
+    if p.returncode not in ok:
         why = next((ln.strip() for ln in p.stderr.splitlines() if ln.strip()), "종료 코드 %d" % p.returncode)
         raise L.Fail(3, "git %s 가 실패했다: %s" % (" ".join(args[:2]), why))
-    return p.stdout.strip()
+    return p
+
+
+def _git(root, *args: str) -> str:
+    """git 한 줄의 stdout(끝 공백 뺌). 실패하면 Fail(3)."""
+    return _run_git(root, *args).stdout.strip()
 
 
 def current_ends(root, branch: str, fetch: bool):
-    """(지금의 origin/<브랜치> 끝, 지금의 기본 브랜치 끝) — `git fetch` 한 번 뒤. 기본 브랜치는 `origin/HEAD`."""
-    default = _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")   # `origin/<이름>`
+    """(지금의 origin/<브랜치> 끝, 지금의 기본 브랜치 끝) — `git fetch` 한 번 뒤. 기본 브랜치는 `origin/HEAD`. 그것이 없으면
+    고치는 법을 담은 Fail(3)."""
+    p = _run_git(root, "symbolic-ref", "-q", DEFAULT_REF, ok=(0, 1))   # 1 은 그 ref 가 없거나 브랜치를 가리키지 않는 것
+    default = repo_defaults.short_default_name(p.returncode, p.stdout)
+    if default is None:
+        origin = _run_git(root, "config", "--get", "remote.origin.url", ok=(0, 1))
+        raise L.Fail(3, repo_defaults.missing_default_reason(origin.returncode))
     if fetch:
-        _git(root, "fetch", "-q", "origin", branch, default.split("/", 1)[1])
+        _git(root, "fetch", "-q", "origin", branch, default)
     return (_git(root, "rev-parse", "--verify", "refs/remotes/origin/%s^{commit}" % branch),
-            _git(root, "rev-parse", "--verify", "refs/remotes/origin/HEAD^{commit}"))
+            _git(root, "rev-parse", "--verify", DEFAULT_REF + "^{commit}"))
 
 
 def _short(sha: str) -> str:

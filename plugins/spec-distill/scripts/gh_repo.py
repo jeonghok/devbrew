@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""gh_repo.py — spec-distill 의 스크립트와 문서 bash 펜스가 gh 를 부르는 한 곳.
+"""gh_repo.py — spec-distill 의 스크립트와 문서 bash 펜스가 gh 를 부르는 한 곳. 레포의 머지 명령
+`tools/release/merge_pr.py` 도 이 모듈을 가져다 쓴다.
 
 모든 호출은 `-R <host>/<owner>/<repo>`(origin URL 에서 호스트까지 도출)를 붙인다 — `-R` 을 받지 않는
 `repo view` 만 같은 값을 인자로 준다. `gh_graphql`(`gh api graphql`)은 `-R` 대신 `--hostname <host>` 와 owner · name
@@ -125,17 +126,29 @@ def gh_knows_host(host: str) -> bool:
     return False
 
 
+def _host_ok(host: str) -> bool:
+    """호스트 글자만 있고 '-' 로 시작하지 않는가 — ssh 인자로 넘어가도 옵션이 되지 못하고, `evil.org?.github.com` 처럼 실제로
+    닿는 호스트가 앞에서 끝나는 값도 걸린다."""
+    return bool(_HOST_RE.fullmatch(host)) and not host.startswith("-")
+
+
+def _gh_host(host: str) -> str:
+    """`*.github.com` 이면 github.com — gh 도 `-R` 의 호스트를 그렇게 읽는다. 그 밖의 호스트와 호스트 글자가 아닌 것이 든 값은
+    그대로 낸다."""
+    return "github.com" if _host_ok(host) and host.endswith(".github.com") else host
+
+
 def resolve_ssh_host(host: str, user: str) -> str:
     """SSH 꼴 origin 의 호스트를 gh 가 쓸 호스트로. ~/.ssh/config 의 별칭이면 `ssh -G` 의 hostname 으로 푼다 — gh 는 -R 에 ssh
     설정을 쓰지 않는다. github.com · *.github.com 과 gh 가 이미 아는 호스트는 풀지 않는다(ssh 설정이 HostName 을 프록시 · IP 로
-    돌려도 gh 의 호스트는 그것이다). 규칙은 quality-gates 의 gh-repo.sh 와 같다. 풀지 못하면 GhStop."""
-    if host == "github.com" or host.endswith(".github.com"):
-        return "github.com"
-    if gh_knows_host(host):
-        return host
-    # 호스트 · 사용자 글자만, '-' 로 시작하지 않게 — ssh 인자로 넘어가도 옵션이 되지 못한다.
-    if not _HOST_RE.fullmatch(host) or host.startswith("-"):
+    돌려도 gh 의 호스트는 그것이다). 풀지 못하면 GhStop. quality-gates 의 gh-repo.sh 도 같은 일을 따로 구현한다 — 한쪽의
+    호스트 규칙을 고치면 다른 쪽도 본다. `ssh -G` 의 5초 상한은 여기에만 있다."""
+    if not _host_ok(host):
         raise GhStop(STOP_SLUG)
+    host = _gh_host(host)
+    if host == "github.com" or gh_knows_host(host):
+        return host
+    # 사용자 이름도 '-' 로 시작하지 않게 — ssh 인자로 넘어가도 옵션이 되지 못한다.
     if user and (not _USER_RE.fullmatch(user) or user.startswith("-")):
         raise GhStop(STOP_SLUG)
     if not shutil.which("ssh"):
@@ -158,8 +171,7 @@ def resolve_ssh_host(host: str, user: str) -> str:
                 break
     if not _RESOLVED_RE.fullmatch(resolved) or resolved.startswith("-"):
         raise failed
-    if resolved.endswith(".github.com"):
-        resolved = "github.com"
+    resolved = _gh_host(resolved)
     if resolved != host and (host, resolved) not in _told:
         _told.add((host, resolved))
         print("[spec-distill] origin 의 SSH 호스트 %s 를 ssh 설정(ssh -G)으로 %s 로 풀었다" % (host, resolved),
@@ -199,14 +211,16 @@ def origin_slug(cwd: str):
 
 def gh_slug(cwd: str):
     """(host, owner, repo) — gh 의 `-R` 에 넘길 값. SSH 꼴 origin 의 호스트는 `resolve_ssh_host` 로 푼다(별칭 → 실제 호스트).
-    origin 이 없거나 URL 을 못 읽거나 호스트를 풀지 못하면 GhStop."""
+    https 꼴도 `*.github.com` 은 github.com 이다. origin 이 없거나 URL 을 못 읽거나 호스트를 풀지 못하면 GhStop."""
     got = _parse_origin(_origin_url(cwd))
     if got is None:
         raise GhStop(STOP_SLUG)
     host, owner, repo, is_ssh, user = got
     if is_ssh:
-        host = resolve_ssh_host(host, user)
-    return host, owner, repo
+        return resolve_ssh_host(host, user), owner, repo
+    if not _host_ok(host):
+        raise GhStop(STOP_SLUG)
+    return _gh_host(host), owner, repo
 
 
 def gh_exe() -> str:
@@ -359,7 +373,8 @@ def pr_view(cwd: str, number: int) -> dict:
 
 
 def parse_pr_ref(text: str):
-    """`(번호, (host 소문자, owner, repo) | None)` 또는 None. `N` · `#N` · PR URL 만 읽는다."""
+    """`(번호, (host 소문자, owner, repo) | None)` 또는 None. `N` · `#N` · PR URL 만 읽는다. 호스트는 `gh_slug` 처럼
+    `*.github.com` 이면 github.com 이다 — 둘을 견준다."""
     t = (text or "").strip()
     m = _PR_NUM_RE.fullmatch(t)
     if m:
@@ -368,7 +383,7 @@ def parse_pr_ref(text: str):
         m = _PR_URL_RE.fullmatch(t)
         if not m:
             return None
-        ref, number = (m.group(1).lower(), m.group(2), m.group(3)), int(m.group(4))
+        ref, number = (_gh_host(m.group(1).lower()), m.group(2), m.group(3)), int(m.group(4))
     return (number, ref) if number >= 1 else None
 
 

@@ -1245,6 +1245,35 @@ class CheckFetchTests(CheckRepo):
         self.assertLess(lines[1].index("먼저 판단"), lines[1].index("「다시 대조」"))   # 기준을 보고 나서 보낸다
         self.assertIn(self.base[:8], lines[1])
 
+    def test_current_ends_says_how_to_set_the_default_branch(self):
+        git(self.w, "remote", "set-head", "origin", "--delete")
+        with self.assertRaises(M.L.Fail) as ctx:
+            M.current_ends(self.w, "feature/a1", False)
+        self.assertEqual(ctx.exception.rc, 3)
+        self.assertIn("git remote set-head origin --auto", str(ctx.exception))
+        rc, out, err = self.check()
+        self.assertEqual((rc, out), (3, ""), err)
+        self.assertIn("git remote set-head origin --auto", err)
+
+    def test_current_ends_without_origin_says_to_add_it(self):
+        git(self.w, "remote", "remove", "origin")
+        with self.assertRaises(M.L.Fail) as ctx:
+            M.current_ends(self.w, "feature/a1", False)
+        self.assertEqual(ctx.exception.rc, 3)
+        self.assertIn("git remote add origin", str(ctx.exception))
+
+    def test_current_ends_reads_a_default_branch_not_named_main(self):
+        git(self.w, "push", "-q", "origin", "origin/main:refs/heads/release/2")
+        git(self.w, "fetch", "-q", "origin")
+        git(self.w, "remote", "set-head", "origin", "release/2")
+        git(self.w, "branch", "origin/release/2", "origin/feature/a1")   # 원격 추적 ref 와 짧은 이름이 같은 로컬 브랜치
+        self.push_from_clone("release/2")
+        old = self.rev("refs/remotes/origin/release/2")
+        tip, base = M.current_ends(self.w, "feature/a1", True)
+        self.assertEqual(tip, self.tip)
+        self.assertEqual(base, self.rev("refs/remotes/origin/release/2"))
+        self.assertNotEqual(base, old)
+
     def test_git_failure_is_3_not_a_verdict(self):
         git(self.w, "remote", "set-url", "origin", str(self.t / "nowhere.git"))
         rc, out, err = self.check()

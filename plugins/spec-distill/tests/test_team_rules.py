@@ -7,13 +7,18 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_t
 from __future__ import annotations
 
 import ast
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "plugins" / "spec-distill" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+import roadmap_status  # noqa: E402
 import team_rules as TR  # noqa: E402
 
 GOOD = ("- [테스트] 고친 곳엔 테스트 먼저 · 조건: 역할=worker, 단계=implement"
@@ -120,6 +125,40 @@ class Files(unittest.TestCase):
         self.assertEqual([(r.line_no, r.tag, r.problems) for r in TR.parse_rules("\ufeff" + GOOD + "\n")], [(1, "테스트", ())])
 
 
+class CommittedAndWorktree(unittest.TestCase):
+    """같은 바이트를 커밋에서 읽으나 작업 폴더에서 읽으나 글 · 크기 · 깨짐이 같다."""
+
+    def both(self, data):
+        """(커밋에서 읽은 것, 작업 폴더에서 읽은 것)."""
+        top = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, top, True)
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        Path(top, "RULES.md").write_bytes(data)
+        for args in (("init", "-q"), ("add", "RULES.md"), ("commit", "-qm", "r")):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                            "-c", "core.autocrlf=false", *args], cwd=top, env=env, check=True, capture_output=True)
+        git = roadmap_status.Git(top)
+        return tuple(TR.read_loaded(TR.Opened(git, top, {}, None, rev, ""), "RULES.md") for rev in (git.commit("HEAD"), None))
+
+    def test_committed_rules_with_a_real_replacement_character_are_read(self):
+        text = "# RULES\n- [태그] \ufffd 를 적은 글 · 출처: a · 확인: b\n"
+        committed, worktree = self.both(text.encode("utf-8"))
+        self.assertEqual((committed.text, committed.size, committed.bad), (text, len(text.encode("utf-8")), False))
+        self.assertEqual(committed, worktree)
+
+    def test_broken_bytes_are_bad_in_both(self):   # 양의 짝
+        data = b"# RULES\n- [\xff] x\n"
+        committed, worktree = self.both(data)
+        self.assertEqual((committed.bad, committed.size), (True, len(data)))
+        self.assertEqual(committed, worktree)
+
+    def test_crlf_reads_the_same_in_both(self):
+        data = ("# RULES\r\n" + GOOD + "\r\n").encode("utf-8")
+        committed, worktree = self.both(data)
+        self.assertEqual((committed.text, committed.size), ("# RULES\n" + GOOD + "\n", len(data)))
+        self.assertEqual(committed, worktree)
+
+
 _FS_ATTRS = frozenset(("write_text", "write_bytes", "mkdir", "makedirs", "touch", "unlink", "rmdir", "rename", "rmtree",
                        "symlink_to", "hardlink_to", "chmod", "truncate"))
 _OS_ONLY = frozenset(("replace", "remove", "symlink", "link", "system", "popen"))
@@ -154,7 +193,7 @@ def side_effects(source: str) -> list:
     return found
 
 
-class ReadOnly(unittest.TestCase):   # 새 스크립트 둘은 파일을 쓰지 않고 git 은 roadmap_status.Git 으로만 부른다
+class ReadOnly(unittest.TestCase):   # 새 스크립트 둘은 파일을 쓰지 않고 git 을 직접 띄우지 않는다
     def test_new_scripts_have_no_side_effects(self):
         for name in ("team_rules.py", "start_bundle.py"):
             source = (SCRIPTS / name).read_text(encoding="utf-8")
