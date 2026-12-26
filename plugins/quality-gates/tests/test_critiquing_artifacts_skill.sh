@@ -120,6 +120,7 @@ assert_contains "$(cat "$S")" 'canonical mismatch' "step-6 rejects on canonical 
 assert_file_grep "$S" '라운드.*히스토리|round.*history|커밋 SHA|commit SHA' "final summary: rounds + commit SHAs"
 
 # 사전 검사 줄 자리에 감시줄을 끼운 글에서 kill switch 목록 절이 앞 5,000토큰(어림) 안에서 시작한다.
+# 압축된 뒤에도 끄기 안내가 모델에게 남게 하려는 것이다. 5,000 은 공식 문서의 값이고 이 레포가 잰 것과는 다르다.
 # 어림: frontmatter 를 빼고, ASCII 는 3자에 1토큰 · 그 밖의 글자는 1자에 1토큰으로 센다(많게 잡는 쪽).
 ks_lines="$(grep -n '^## kill switch$' "$S" | cut -d: -f1)"
 gate_line="$(grep -n '^## 진입 게이트' "$S" | head -1 | cut -d: -f1)"
