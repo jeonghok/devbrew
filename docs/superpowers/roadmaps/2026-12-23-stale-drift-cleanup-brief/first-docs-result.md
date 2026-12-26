@@ -26,15 +26,15 @@
 | 02-RC16 · 03-RC6 · 31-RC18 | main 에서 멈출 때 worktree 로 시작하는 길이 없음(틀에는 있음). L39 가 가리키는 force-push 금지 문장도 이 문서에 없음 | docs/git-workflow/branch-strategy.md:89 · 39 | 고침 — L89 를 「브랜치를 먼저 생성하거나 worktree 를 만든다(위)」 로. L39 는 「rebase 와 force-push 를 하지 않는다」 로 | PR #539 |
 | 34-RC18 | main 에서 멈출 때의 줄(02-RC16 과 같은 줄)과 다른 두 자리(epic-conductor SKILL · test_cost_disclosure 의 검사 범위) | docs/git-workflow/branch-strategy.md:89 | 고침 — 이 문서 몫만 02-RC16 과 함께. 나머지 둘은 epic-conductor SKILL 이 E7(31-RC19), test_cost_disclosure 가 E5(31-RC21) | PR #539 |
 | 01-RC10 | 레포 문서의 rebase 전면 금지가 project-init 틀보다 엄격함 | docs/git-workflow/branch-strategy.md:91 | 이유 적고 닫음 — 일부러 둔 것 — 사용자가 밝힌 선호이고 테스트가 원문을 지킴 | 닫음 |
-| 02-RC7 | doc-recritic 을 띄우는 자리로 intent-sync 를 들지만 거기서는 띄우지 않음 | docs/plugin-authoring.md:27 | 고침 — 괄호에서 `intent-sync` 를 뺌 | #536 뒤 |
-| 02-RC8 · 25-RC22 · 28-RC4 · 01-RC21 | 정의가 사라진 원칙 번호(P8 · Laws 1–2 · Law 3)로 규칙을 말하고, README 의 「Principles Instantiated」 절에 무엇을 적을지 알 수 없음 | docs/plugin-authoring.md:11 · 25 · 33 · 34, docs/testing.md:147, shared/README.md:30, .gitignore:216 | 고침 — 설계의 「원칙 번호」 표대로 | PR #539 · `docs/plugin-authoring.md` 몫은 #536 뒤 |
-| 53-RC12 | 「Principles Instantiated」 절을 필수로 요구함 | docs/plugin-authoring.md:11 | 고침 — 절은 남기고(앞선 결정) 「지키는 규칙과 지키는 장치를 말로 적는다」 를 붙임 | #536 뒤 |
+| 02-RC7 | doc-recritic 을 띄우는 자리로 intent-sync 를 들지만 거기서는 띄우지 않음 | docs/plugin-authoring.md:27 | 고침 — 괄호에서 `intent-sync` 를 뺌 | PR #565 |
+| 02-RC8 · 25-RC22 · 28-RC4 · 01-RC21 | 정의가 사라진 원칙 번호(P8 · Laws 1–2 · Law 3)로 규칙을 말하고, README 의 「Principles Instantiated」 절에 무엇을 적을지 알 수 없음 | docs/plugin-authoring.md:11 · 25 · 33 · 34, docs/testing.md:147, shared/README.md:30, .gitignore:216 | 고침 — 설계의 「원칙 번호」 표대로 | PR #539 · PR #565 |
+| 53-RC12 | 「Principles Instantiated」 절을 필수로 요구함 | docs/plugin-authoring.md:11 | 고침 — 절은 남기고(앞선 결정) 「지키는 규칙과 지키는 장치를 말로 적는다」 를 붙임 | PR #565 |
 | 02-RC24 | project-init 이 싣는 폴더 목록에 scripts/ 가 빠짐 | docs/plugin-authoring.md:34 | 다른 에픽으로 — E3 — 그 줄을 통째로 지움 | 넘김 |
 | 01-RC6 | 잠금 시각을 잘못 읽은 실례가 적혀 있음 | docs/plugin-authoring.md:60 | 이유 적고 닫음 — 맞는 기록이고 고칠 것이 없음 | 닫음 |
-| 16-RC1 | 「지금 지키는 것」 이 뒤에 지워진 테스트를 가리킴 | docs/removed-tests.md:27 · 46–52 · 54 · 55 · 138 · 190 · 221–226 · 228 · 282 | 고침 — 줄마다 고치지 않고 머리에 두 문장: 그 칸은 적은 때의 사실이고, 뒤에 지워졌으면 그 이름으로 이 파일을 다시 찾는다 | #524 · #527 뒤 |
-| 16-RC2 | 가리킨 파일은 있으나 그 단언이 없음. 열한 줄은 뒤 기록이 있고, 306 · 307행이 가리키는 `pre_write_stop_action` · `pre_write_stop_resume` 은 사라진 기록이 없음 | docs/removed-tests.md:32 · 38 · 41 · 58 · 141 · 191 · 192 · 217 · 227 · 285 · 305 · 306 · 307 | 고침 — 16-RC1 의 머리 문장으로 풀고, 빠진 기록 한 줄만 더함(73375805f · PR #475) | #524 · #527 뒤 |
-| 16-RC3 | 인용한 단언 이름의 「지휘자」 가 지금은 「리더」 | docs/removed-tests.md:231 · 356 | 고침 — 두 인용을 지금 글자로 | #524 · #527 뒤 |
-| 16-RC4 · 31-RC84 | 줄이 날짜 차례가 아님 | docs/removed-tests.md:185 · 281 · 290 · 375 | 고침 — 순서를 바꾸지 않고 머리에 「합쳐진 차례로 쌓인다」 한 문장 | #524 · #527 뒤 |
+| 16-RC1 | 「지금 지키는 것」 이 뒤에 지워진 테스트를 가리킴 | docs/removed-tests.md:27 · 46–52 · 54 · 55 · 138 · 190 · 221–226 · 228 · 282 | 고침 — 줄마다 고치지 않고 머리에 두 문장: 그 칸은 적은 때의 사실이고, 뒤에 지워졌으면 그 이름으로 이 파일을 다시 찾는다 | PR #565 |
+| 16-RC2 | 가리킨 파일은 있으나 그 단언이 없음. 열한 줄은 뒤 기록이 있고, 306 · 307행이 가리키는 `pre_write_stop_action` · `pre_write_stop_resume` 은 사라진 기록이 없음 | docs/removed-tests.md:32 · 38 · 41 · 58 · 141 · 191 · 192 · 217 · 227 · 285 · 305 · 306 · 307 | 고침 — 16-RC1 의 머리 문장으로 풀고, 빠진 기록 한 줄만 더함(73375805f · PR #475) | PR #565 |
+| 16-RC3 | 인용한 단언 이름의 「지휘자」 가 지금은 「리더」 | docs/removed-tests.md:231 · 356 | 고침 — 두 인용을 지금 글자로 | PR #565 |
+| 16-RC4 · 31-RC84 | 줄이 날짜 차례가 아님 | docs/removed-tests.md:185 · 281 · 290 · 375 | 고침 — 순서를 바꾸지 않고 머리에 「줄은 날짜 차례가 아니다 — 새 줄은 파일 끝에 더한다」 한 문장 | PR #565 |
 | 55-RC11 | 다른 에픽이 지울 후보 테스트에 기대는 줄 | docs/removed-tests.md:212 · 236 · 375 · 386 · 387 | 다른 에픽으로 — E6 — 다섯 줄이 가리키는 옛 seed 테스트를 E6 의 첫 PR 이 지우고, 그 PR 이 다섯 줄의 「지금 지키는 것」 을 고친다 | 넘김 |
 | 02-RC23 | 이유 문장이 이미 지운 도우미를 떠올리게 함 | docs/testing.md:80 | 이유 적고 닫음 — 규칙은 지금도 맞고, 지난 일을 이유로 든 것 | 닫음 |
 | 16-RC5 | 전체 테스트를 여러 번 말하면서 명령을 적지 않음 | docs/testing.md(「스위트」 가 처음 나오는 곳) | 고침 — 「명령은 `.devbrew.md` 의 `test_command`(`bash tools/suite/run-all.sh`)」 한 줄 | PR #539 |
@@ -49,14 +49,14 @@
 | 31-RC35 | quality-gates 리뷰어가 REVIEW.md 를 읽지 않음(#277) | REVIEW.md | 이유 적고 닫음 — 새 기능이라 이슈 #277 에 그대로 둠 | 닫음 |
 | 02-RC19 | 쓰는 곳이 없는 줄들. `lib/` 와 `reference/` 는 플러그인 안 폴더까지 무시함(재현됨) | .gitignore:17–21 · 215–222 · 225 · 228 | 고침 — `/lib/` · `/reference/` 로 레포 뿌리에만 걸고, 필요 없어진 L19–21 과 L215–220 을 지움. `.worktrees/`(superpowers 의 기본 자리)와 `.omx` · `.understand-anything/`(도구를 다시 돌리면 만들어진 파일이 커밋될 수 있음)는 둠 | PR #539 |
 | 01-RC4 · 38-RC5 | `.claude/` 아래 기록이 git status 에 안 보임 | .gitignore:214–220 | 이유 적고 닫음 — 실행 기록이라 일부러 무시함 | 닫음 |
-| 53-RC2 | spec-distill README 의 「Law 1」 줄을 글자로 찾음 — 번호를 걷으면 깨짐(재현됨) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:144 | 고침 — README 전체에서 그 사실 문장을 찾게 바꿈 | #536 뒤 |
-| 17-RC12 | CLAUDE.md 에 옛 문구가 없다는 단언들과 없는 `docs/handoff/**` 가 남음 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:90 · 105–108 · 148 · 163 과 머리 | 지움 — 부재 단언과 죽은 경로를 지움(PR 에서 표로 승인). 파일은 나누지 않음 | #524 · #527 · #536 뒤 |
+| 53-RC2 | spec-distill README 의 「Law 1」 줄을 글자로 찾음 — 번호를 걷으면 깨짐(재현됨) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:144 | 고침 — README 전체에서 그 사실 문장을 찾게 바꿈 | PR #565 |
+| 17-RC12 | CLAUDE.md 에 옛 문구가 없다는 단언들과 없는 `docs/handoff/**` 가 남음 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh:90 · 105–108 · 148 · 163 과 머리 | 지움 — 부재 단언과 죽은 경로를 지움. `HANDBOOK.md` 의 같은 단언도 지움(PR 에서 표로 승인). 파일은 나누지 않음 | PR #565 |
 | 31-RC14 | 사라진 철학 문서에 걸린 이슈 #266 항목들 | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 이유 적고 닫음 — 대상이 없음 | 닫음 |
-| 24-RC18 | 빈 면제 목록에 딸린 단언이 늘 통과함 | shared/tests/test_charter_citations.sh:102–107 · 152–154 · 170–180 | 지움 — 목록과 딸린 단언을 지움(표로 승인) | #524 · #527 뒤 |
-| 24-RC19 | 옛 낱말 금지 검사가 다른 단언과 겹치고, `mk_desc` 는 비교에 쓰이지 않음 | shared/tests/test_charter_citations.sh:236–264 | 지움 — 비교에 쓰지 않는 `mk_desc` 와 딸린 단언을 지움(표로 승인). 낱말 검사는 남김: 「2-gate」 꼴을 CLAUDE.md 에서 찾는 테스트가 이것뿐임 | #524 · #527 뒤 |
+| 24-RC18 | 빈 면제 목록에 딸린 단언이 늘 통과함 | shared/tests/test_charter_citations.sh:102–107 · 152–154 · 170–180 | 지움 — 목록과 딸린 단언을 지움(표로 승인) | PR #565 |
+| 24-RC19 | 옛 낱말 금지 검사가 다른 단언과 겹치고, `mk_desc` 는 비교에 쓰이지 않음 | shared/tests/test_charter_citations.sh:236–264 | 지움 — 비교에 쓰지 않는 `mk_desc` 와 딸린 단언을 지움(표로 승인). 낱말 검사는 남김: 「2-gate」 꼴을 CLAUDE.md 에서 찾는 테스트가 이것뿐임 | PR #565 |
 | 01-RC14 | 경로가 실제로 있는지 보는 검사의 대상이 CLAUDE.md 하나뿐임 | shared/tests/test_charter_citations.sh | 이유 적고 닫음 — 새 검사를 만들지 않는다는 규칙에 걸림 | 닫음 |
 | 01-RC9 | qg 소개 문구를 바꾸려면 세 자리를 함께 바꿔야 함 | shared/tests/test_charter_citations.sh(`QG_DESC`) | 이유 적고 닫음 — E2 는 그 문구를 바꾸지 않음 | 닫음 |
 | 35-RC11 | description 이 없는 플러그인을 실패로 봄(가이드는 필수 키가 name 하나라고 함) | shared/tests/test_plugin_description_parity.sh:48 | 이유 적고 닫음 — 마켓플레이스 소개가 필요한 이 레포에서는 맞는 검사이고, 해당하는 플러그인도 없음 | 닫음 |
 | 새-1 | 커밋 종류와 판 올림의 짝을 Conventional Commits 「§1」 이 정한다고 적음. 그 짝은 요약과 FAQ 에 있음 | docs/git-workflow/commit-conventions.md:53 | 고침 — 「§1」 을 뺌 | PR #539 |
-| 새-2 | CHANGELOG 를 v1.0.0 부터 필수라고 함. #525 의 머지 명령은 판과 상관없이 새 절이 없으면 멈춤 | docs/plugin-authoring.md:14 | 고침 — 1.0.0 기준은 두고, 낮은 판도 판을 올려 머지하려면 새 절이 있어야 한다고 덧붙임 | #536 뒤 |
-| 새-3 | `# guards:` 선언이 없어, 지키는 문서만 바뀌면 차등 테스트가 고르지 못함(조사 RC23 의 이 에픽 몫) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 고침 — 읽는 문서와 `plugins/**` 를 선언에 적고 `--emit-scanned` 갈래를 더함 | #536 뒤 |
+| 새-2 | CHANGELOG 를 v1.0.0 부터 필수라고 함. #525 의 머지 명령은 판과 상관없이 새 절이 없으면 멈춤 | docs/plugin-authoring.md:14 | 고침 — 1.0.0 기준은 두고, 낮은 판도 판을 올려 머지하려면 새 절이 있어야 한다고 덧붙임 | PR #565 |
+| 새-3 | `# guards:` 선언이 없어, 지키는 문서만 바뀌면 차등 테스트가 고르지 못함(조사 RC23 의 이 에픽 몫) | plugins/quality-gates/tests/test_governance_no_capability_caps.sh | 고침 — 읽는 문서와 `plugins/**` 를 선언에 적고 `--emit-scanned` 갈래를 더함 | PR #565 |
