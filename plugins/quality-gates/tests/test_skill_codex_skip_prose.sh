@@ -3,6 +3,7 @@
 # enum with correct visibility policy (2 visible + 2 silent).
 
 set -euo pipefail
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 SKILL="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 fail=0
 

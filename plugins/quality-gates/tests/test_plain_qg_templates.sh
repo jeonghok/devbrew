@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/references/e2e.md
 #
-# 쉬운 말 출력 설계 §4 · AC6 — /quality-gates:quality-pipeline 의 질문 · 완료 표 · 모델이 그대로 내는 문구가 한국어이고,
+# 쉬운 말 출력 설계 §4 · AC6 — /quality-gates:quality-pipeline 의 질문 · 완료 표 · trivia 줄 · 범위 경고가 한국어이고, 범위 알림은 알릴 내용이 적혀 있고,
 # 완료 보고와 비평 최종 보고가 사용자가 할 일(여럿이거나 함께 할 수 있으면 밝힘)을 알리라고 지시받는다.
 # 부재 단언마다 양성 짝이 있다 — 같은 자리에 두거나, 짝을 재는 다른 테스트를 그 절 머리에 밝힌다(부재 락은 통째로 지워도 통과한다).
 set -u
@@ -44,7 +44,8 @@ assert_contains "$SF" "the publish result line (or its skip notice) is the run's
 assert_not_contains "$SF" "return block" "끝 흐름에 돌려주는 꼴(return block)이 없다(위 양성 짝)"
 assert_not_contains "$SF" "intent-critic" "SKILL 에 게시 뒤 단계 이름이 없다(위 양성 짝)"
 
-# ⑤ 모델이 그대로 내는 문구 — trivia 줄 · 범위 줄 · 범위 경고. 문구마다 옛 영어 부재와 한국어 낱말 하나를 짝으로 잰다.
+# ⑤ 모델이 그대로 내는 문구(trivia 줄 · 범위 경고)와 범위 알림(session · topic). 범위 알림은 정해진 문구가 아니라 알릴
+# 내용이 적혀 있는지 잰다. 셋 다 옛 영어 문구의 부재를 짝으로 잰다.
 assert_contains "$SF" '작은 수정이라 파이프라인을 건너뛰었다(trivia diff)' "AC6: trivia 줄이 한국어다"
 assert_contains "$SF" '작은 수정이라 파이프라인을 건너뛰었다(trivia diff — <토픽 전체 | 범위 전체>)' "AC6 · AC28: 토픽 · 범위 전체 trivia 줄이 한국어다"
 assert_file_absent "$S" 'Trivia diff — pipeline skipped' "AC6: 옛 trivia 줄이 없다"

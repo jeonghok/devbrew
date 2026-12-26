@@ -382,6 +382,7 @@ assert_eq "$([ -e "$M/ran" ] && cat "$M/ran" || echo none)" "none" "E6: topic-he
 assert_grep "$([ -e "$M/ran" ] && cat "$M/ran" || echo none)" '^post-index-change$' \
   "E6: 같은 fixture 에서 git add 를 직접 하면 훅이 돈다 (양의 짝)"
 # 브랜치 둘 — 같은 키를 선언한 topicB 를 더해 합치기 걸음(combine-tips.sh)까지 간다.
+# 지금 합치는 명령(git merge-tree · commit-tree)은 훅을 부르지 않는다 — 합치기가 ref 나 index 를 건드리게 바뀌고 훅 끄기가 빠졌을 때 잡는다.
 (
   cd "$R" || exit 1
   git commit -qm wip

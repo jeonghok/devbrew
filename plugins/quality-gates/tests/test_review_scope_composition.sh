@@ -261,7 +261,7 @@ else no "state-file-format: ## 문서 경로 자리가 틀렸다 (범위 ${a:-0}
 assert_file_grep "$SFF" '`## 문서 경로` 는 `review-i1\.doc-paths` 가 비어 있지 않을 때만 쓴다' "state-file-format: 문서 경로 절의 생명주기"
 
 # AC11 — 옛 구성의 부재(플러그인 표면 전체). 양의 짝은 위 표 행이다.
-hits="$(grep -rlE 'scout\.py|feature-dev:code-architect' "$QG/skills" "$QG/commands" "$QG/agents" "$QG/scripts" "$QG/references" 2>/dev/null)"
+hits="$(grep -rlE 'scout\.py|feature-dev:code-architect' "$QG/skills" "$QG/agents" "$QG/scripts" "$QG/references" 2>/dev/null)"
 assert_eq "$hits" "" "scout.py · feature-dev:code-architect 를 부르는 표면이 없다 (AC11)"
 [ -e "$QG/scripts/scout.py" ] && no "scripts/scout.py 가 남아 있다" || ok "scripts/scout.py 부재"
 assert_not_grep "$(cat "$SKILL")" 'depth|quick-depth|scout' "줄 수 depth 안내가 없다"

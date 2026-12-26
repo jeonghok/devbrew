@@ -48,7 +48,7 @@
 - **무엇을 봤는지 밝힌다.** 범위를 적지 않은 실행은 어떤 변경을 보는지와 그 파일 수를 알린다. 자연어로 말한 범위는 모델이 해석하고, 정확히 고르려면 `branch` · `--paths` · `range` 를 적는다(「범위」).
 - **모든 리뷰어가 같은 의도 출처를 받는다.** `scripts/discover-spec.sh` 가 `Spec:` 트레일러의 설계문서를, 없으면 커밋 메시지와 열린 PR 본문을 고른다(「의도 출처」). Claude 리뷰어는 같은 기준 블록(`references/review-criteria.md`)도 함께 받는다. `tests/test_discover_spec.sh` 가 고르는 차례를 본다.
 - **한 문장으로 설명되는 변경에는 리뷰어를 부르지 않는다**(「Trivia escape」).
-- **되풀이는 문서 비평에만 있고 상한이 있다.** 코드 파이프라인은 한 번 보고 끝난다. 문서 비평은 상한 라운드(`scripts/artifact_max_rounds.sh`)나 진전 없음(`scripts/artifact_stagnation.py`)에서 멈추고, 상한에 닿으면 사용자가 라운드를 하나씩 더 연다. 고친 것은 라운드마다 커밋한다(`scripts/artifact_commit.sh`). `tests/test_artifact_bounds.sh` · `tests/test_critiquing_artifacts_skill.sh` · `tests/test_artifact_commit.sh` 가 본다.
+- **되풀이는 문서 비평에만 있고 상한이 있다.** 코드 파이프라인은 한 번 보고 끝난다. 문서 비평은 상한 라운드(`scripts/artifact_max_rounds.sh`)나 진전 없음(`scripts/artifact_stagnation.py`)에서 멈추고, 상한에 닿으면 사용자가 라운드를 하나씩 더 연다. 고친 것은 라운드마다 커밋한다(`scripts/artifact_commit.sh`). `tests/test_artifact_bounds.sh` · `tests/test_artifact_critique_skill.sh` · `tests/test_artifact_commit.sh` 가 본다.
 - **다른 전체 테스트와 겹치면 알린다.** `--suite-lock` 으로 받은 잠금을 테스트 명령마다 쥐고, 겹쳐도 판정은 바꾸지 않는다. `scripts/with-suite-lock.sh` 가 쥐고 `tests/test_with_suite_lock.sh` 가 본다.
 
 **파일을 두는 자리를 정한다**

@@ -5,8 +5,8 @@
 # `Review gate` · `Runtime gate` · `2-gate`/`two-gate` 는 게이트가 둘이던 시절의 이름이다 — 한 파이프라인
 # 뒤에 남으면 산문이 없는 게이트를 가리킨다. 코퍼스는 qg 의 산문 전체(추적되는 *.md 와 plugin.json)이고
 # tests/ · CHANGELOG.md 는 이력이라 뺀다. 음의 락이라 양의 짝을 둔다 — 코퍼스 하한 · 고친 자리의 새 문구.
-# `Review` · `Runtime` 의 첫 글자는 대문자로 잰다 — 소문자 `hard-review gate`(SKILL 의 제거 이력 한 줄)는
-# 다른 말이다. `Gate`/`gate`, `-`/공백, 복수형 `gates` 는 모두 잡는다(모의 실행이 `Runtime Gate` ·
+# `Review` · `Runtime` 의 첫 글자는 대문자로 잰다 — 소문자 꼴은 test_one_pipeline_surface.sh 가 SKILL 과 차등 테스트
+# 레퍼런스에서 잰다. `Gate`/`gate`, `-`/공백, 복수형 `gates` 는 모두 잡는다(모의 실행이 `Runtime Gate` ·
 # `Two-gate` · `2 gates` 생존을 실측했다).
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

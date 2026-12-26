@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# T2-9 / AC53-AC55: every extant agent file has color frontmatter from
-# the Claude Code 8-color enum. Dynamic — survives T3-1/2/3 refactor
-# that removes scout/synthesizer/codex-reviewer.md.
-
+# AC53 · AC55 — agents/ 의 모든 agent 파일이 frontmatter 에 color 를 적고, 그 값 전체가 Claude Code 의 여덟 색 가운데 하나다.
 set -euo pipefail
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 ALLOWED='cyan|green|yellow|blue|red|purple|orange|pink'
 fail=0
 
@@ -13,8 +11,8 @@ for f in plugins/quality-gates/agents/*.md; do
     fail=1
     continue
   fi
-  val=$(grep '^color:' "$f" | awk '{print $2}')
-  if ! grep -qE "^($ALLOWED)$" <<< "$val"; then
+  val=$(sed -n 's/^color:[[:space:]]*//p' "$f" | sed 's/[[:space:]]*$//')
+  if ! [[ "$val" =~ ^($ALLOWED)$ ]]; then
     echo "FAIL AC55: $f color='$val' not in 8-color enum"
     fail=1
   fi

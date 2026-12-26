@@ -5,9 +5,8 @@
 # finding_id · verdicts · new_findings 로 말한다. 이 락은 그 사이의 번역이 **판정을 바꾸는
 # 모든 자리를 원장에 남기는지**를 잰다 — 근거 없는 기각·하향 · 매핑 못 하는 to · 모르는 f.
 #
-# 판정 값을 직접 보는 케이스는 `--emit-verdict` 를 켠다(오케스트레이터는 PR4b 부터 켠다 —
-# 이 락은 그 경로를 미리 잰다). 본 보고서만 보는 케이스는 오늘 오케스트레이터가 부르는
-# 모양 그대로다.
+# 판정 값을 직접 보는 케이스는 오케스트레이터가 부르는 대로 `--emit-verdict` 를 켠다. 본 보고서만 보는 케이스는
+# 그 인자 없이 부른다.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -633,7 +632,7 @@ case_dead_recritic_is_not_clean() {
   out=$(python3 "$SYNTH" --findings "$T/findings.yaml" --recritic "$T/reply.txt" --recritic-map "$T/gone.json" --emit-verdict 2>/dev/null) || rc=$?
   assert_eq   "$rc" "0" "매핑 파일 부재는 호출 오류가 아니다"
   assert_grep "$out" '^reason: angle-absent$' "매핑이 없으면 아무것도 판정되지 않았다 — 판정 각도 부재"
-  # 오늘 오케스트레이터가 보는 본 보고서에도 막힘이 보인다(R-R — fail-closed 가 사실이다)
+  # 판정 꼬리가 없어도 본 보고서만으로 막힘이 보인다
   rm -f "$T/reply.txt"
   out=$(synth "$T" 2>/dev/null)
   assert_contains "$out" '**이 실행은 clean이 아니다**' "--emit-verdict 없이도 not-clean 마커가 선다"
@@ -644,13 +643,13 @@ case_malformed_top_level_container_kills_adjudicator_not_the_run() {
   # Controller fix round 1, Important 1 — `to_adjudication_doc` 의 이 방어
   # (`if not isinstance(raw_verdicts, list) or not isinstance(raw_added, list):
   # return _dead(...)`)가 옛 --adversarial 문서의 컨테이너-스칼라·컨테이너-매핑
-  # malformed 시나리오(구 test_synthesize_promoted_findings.sh 10c·13·15)를 이제
+  # malformed 시나리오를 이제
   # 재비판 경로에서 재는 «살아 있는» 유일한 자리다. 단위 테스트
   # (test_synthesize_findings_adjudication.py::TestMalformedContainerAtDocLevel)
   # 는 `extract_verdicts`/`extract_new_findings` 의 `_as_list`만 직접 불러 이
   # 방어를 건너뛴다 — 실측(이 줄을 `if False:`로 바꾼 변이): `added: 5` 는
-  # `for a in raw_added`에서 TypeError → rc 1 + 빈 stdout(옛 10c 증상 그대로 —
-  # 계약 위반 + 진짜 CRITICAL 소실), 매핑 모양 둘은 죽지 않고 개별 항목이
+  # `for a in raw_added`에서 TypeError → rc 1 + 빈 stdout(계약 위반 +
+  # 진짜 CRITICAL 소실), 매핑 모양 둘은 죽지 않고 개별 항목이
   # `hold()`(항목 파손 · 판정자 부재)로 새어 `reasons: [angle-absent]`가
   # `reasons: [findings-lost]`로 조용히 바뀐다 — 그런데도 그 단위 테스트 셋
   # 다 GREEN 이었다(별개 함수를 직접 불러 이 방어를 안 거치므로). 여기서 세

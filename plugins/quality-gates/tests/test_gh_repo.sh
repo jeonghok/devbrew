@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # gh-repo.sh — gh 찾기와 `-R` 에 넣을 origin(<host>/<owner>/<repo>)을 정하는 한 곳(R8 AC16 · AC20 · AC29 fork).
-# URL 꼴(일곱 꼴 · 못 뽑는 꼴)은 spec-distill gh_repo.py 와 같다. SSH 별칭 풀기 · 호스트 글자 검사는 이 스크립트만 한다.
+# URL 꼴(일곱 꼴 · 못 뽑는 꼴)은 spec-distill gh_repo.py 와 같다. SSH 별칭 풀기 · 호스트 글자 검사의 짝은 그 파일의
+# `resolve_ssh_host` 다.
 # 픽스처는 임시 레포 + PATH 앞의 가짜 gh(불리면 인자를 파일에 적는다 — gh-repo.sh 는 gh 를 부르지 않는다).
 # Run (리포 루트에서): bash plugins/quality-gates/tests/test_gh_repo.sh
 set -u

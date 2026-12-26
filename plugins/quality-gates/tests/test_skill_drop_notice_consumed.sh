@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# 생산자와 소비자를 **한 락에서 함께** 잰다.
+# 합성기가 내는 통지와 그것을 보이라는 SKILL 의 지시를 **한 락에서 함께** 잰다. 합성기만 재면 SKILL 이 그 줄을 감춰도
+# 통과한다 — 버려진 지적이 있는데 사용자는 clean 으로 읽는다.
 #
-# 2026-08-05 qg 라운드 2가 드러낸 반쪽 수정: `synthesize_findings.py`의 render()가
-# drop 공지를 내도록 고쳤고 그 락(`test_synthesize_promoted_findings.sh` 10/10b)도
-# GREEN이었는데, **유일한 소비자인 SKILL은 그 줄을 읽지 않았다**. step 4.5가 counts
-# line과 `No high-confidence findings…` 두 줄만 보고 분기했으므로, 버려진 CRITICAL
-# 주장 위에 게이트가 `clean`을 찍었다. 스크립트만 재는 락은 이 seam을 볼 수 없다.
-#
-# 그래서 (a) 스크립트가 그 문구를 실제로 낸다 (b) SKILL이 그 문구를 소비하는 분기를
-# 갖는다 (c) 두 문구가 같은 문자열이다 — 셋을 같이 건다. 하나만 어긋나도 RED다.
+# (a) 합성기가 `dropped as malformed` 공지를 stdout 에 낸다 (b) SKILL 의 Step 4.5 가 그 줄과 `clean이 아니다` 마커를 그대로
+# 보이라고 한다 (c) 공지 문구가 양쪽에서 같은 문자열이다 (d) 두 통지가 같은 마커를 달고, 그 마커도 양쪽에서 같다.
+# 판정은 합성기의 `verdict:` 줄이 정한다 — SKILL 은 마커로 판정하지 않고 보이기만 한다.
 set -u -o pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 QG="$ROOT/plugins/quality-gates"
@@ -50,7 +46,7 @@ else
   no "a2 — primary 경로의 소실이 stdout에 없다"; printf '%s\n' "$out_b" | sed 's/^/      /'
 fi
 
-# ── (b) 소비자 — step 4.5에 그 문구를 읽는 분기가 있고 bare clean을 금지한다 ──
+# ── (b) 소비자 — step 4.5 가 그 문구와 마커를 그대로 보이라고 한다 ──
 # 섹션 윈도우로 좁힌다: 파일 아무 데나 단어가 있으면 통과하는 락은 이빨이 없다
 # (헤더-satisfiable 함정 — 이 리포에서 이미 두 번 밟았다).
 window="$(awk '/Step 4.5 — Surface the verdict/,/^## Differential test/' "$SKILL")"
@@ -108,12 +104,9 @@ else
   no "c — 생산자/소비자 문구 불일치 (producer='${producer_phrase:-<none>}')"
 fi
 
-# ── (d) 판정 키가 «인스턴스 리터럴»이 아니라 «공유 마커»인가 ────────────────
-# (a)~(c) 는 통지가 하나뿐이라는 전제 위에 서 있다. 통지가 둘이 되는 순간 그
-# 전제는 열거가 되고, 열거는 시간에 대해 fail-open 이다 — 두 번째 통지
-# (`판정 degrade`, 주 입력 사망)는 `dropped as malformed` 키에 걸리지 않아
-# 같은 반쪽 수정이 대상만 바꿔 재발했다. 그래서 두 통지가 **공유하는 마커**를
-# 판정 키로 쓰는지를 여기서 잰다.
+# ── (d) 두 통지가 같은 마커를 달고, SKILL 이 그 마커를 보이라고 하는가 ────────
+# (a)~(c) 는 `dropped as malformed` 하나만 본다. 둘째 통지(`판정 degrade`, 주 입력 사망)에는 그 문구가 없으므로
+# 두 통지가 함께 다는 마커를 따로 잰다.
 MARKER='**이 실행은 clean이 아니다**'
 
 # d1 — 두 번째 통지(주 입력 사망)가 그 마커를 실제로 단다.

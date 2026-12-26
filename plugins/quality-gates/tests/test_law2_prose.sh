@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# AC1 · AC2 · AC16 — 활성 문서가 `allowedTools`를 로드베어링으로 주장하지 못하게 한다.
+# 활성 문서가 agent 의 도구 제한을 없는 필드 `allowedTools` 나 `disallowedTools` 배열로 설명하지 않고, 저술 가이드가
+# `tools:` allowlist 를 말하는지 잰다. 틀린 설명이 남으면 다음 저자가 듣지 않는 필드로 agent 의 도구를 막으려 한다.
 #
-# 왜 이 락이 필요한가: 이 리포는 존재하지 않는 필드를 "실제 키"로 명명하고
-# 3중 격리의 "Layer 1(불가결)"으로 규정한 산문을 v1.11.1부터 shipping해 왔다
-# (quality-gates/README.md:30). 그 산문이 있는 한 다음 저자가 같은 버그를 재도입한다.
-#
-# 범위 밖 (기록이므로 무변경): CHANGELOG · docs/handoff/** · docs/superpowers/**
+# 보지 않는 것(기록): CHANGELOG · docs/archive/** · docs/superpowers/**
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT" || exit 1
@@ -72,8 +69,8 @@ done
 # 왜: 이관된 2개 reviewer agent(security-reviewer/code-recritic)는
 # 이제 `tools: Read, Grep, Glob` fail-closed allowlist를 선언하고 disallowedTools 키가
 # 없다. 이 배열 리터럴이 활성 문서에 남아 있으면 다음 저자가 "denylist를 복원해야
-# 한다"고 오독할 수 있다 (I2, whole-branch review). CLAUDE.md의 "denylist(`disallowedTools`)
-# 단독 금지" 같은 정당한 언급은 이 배열 리터럴을 포함하지 않으므로 false-positive 없음.
+# 한다"고 오독할 수 있다. 배열 없이 `disallowedTools` 이름만
+# 말하는 글은 이 리터럴에 걸리지 않는다.
 dt_lit='disallowedTools: [Write, Edit, MultiEdit, NotebookEdit]'
 hits="$(grep -rlF "$dt_lit" "${FILES[@]}" 2>/dev/null || true)"
 if [ -n "$hits" ]; then

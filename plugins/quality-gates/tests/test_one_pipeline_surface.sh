@@ -44,10 +44,8 @@ case_old_surface_absent() {
   done
 
   # 나머지 토큰은 다단어 식별자/아키텍처 이름이라 대소문자 충돌 위험이 낮다 — -i 로 대소문자
-  # 변형(RUNTIME GATE · runtime gate 등)도 잡는다. 'review gate'/'runtime gate' 만은
-  # 경계를 보강한다 — SKILL.md 의 "hard-review gate"(CLAUDE.md 의 무관한 fan-out
-  # 합의 게이트 역사 서술)가 하이픈 앞 소문자 'review gate' 로 -i 하에서 오탐되기 때문에
-  # 앞이 `[-A-Za-z]` 가 아니어야 한다는 경계를 둔다.
+  # 변형(RUNTIME GATE · runtime gate 등)도 잡는다. 'review gate'/'runtime gate' 는
+  # 앞 글자가 영문자나 하이픈이 아닐 때만 잡는다 — 다른 낱말에 이어 붙은 꼴은 다른 말이다.
   for tok in 'runtime-verifier' 'detect-runtime' 'create-sandbox' 'mutation-guard' \
              'effective_skip_runtime' 'block_policy' 'approved_surfaces' 'resolution_iter' \
              'NEEDS_RESOLUTION' 'SKIP_WITH_EVIDENCE' 'Decision [12]' \

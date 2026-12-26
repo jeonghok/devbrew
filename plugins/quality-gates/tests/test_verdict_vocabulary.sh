@@ -31,14 +31,8 @@ case_three_values_only() {
 }
 
 case_reason_flag_certifies_known_members() {
-  # Important 1 (재명명) — 이 케이스는 «도달 가능성»을 증명하지 «않는다». `--reason
-  # <x>` 는 decide() 의 add() 가 `x in REASONS` 만 검사하므로, REASONS 의 모든
-  # 원소에 대해 구성상(by construction) 항상 성립한다 — REASONS 에 12번째 값을
-  # 추가하고 decide() 를 전혀 안 고쳐도 이 루프는 GREEN 이다(실측, 이번 라운드
-  # 리뷰가 잡음). 이 케이스가 실제로 재는 것은 그보다 좁다: 열거의 각 값을 CLI 로
-  # 주면 그 값 그대로 `not-certified` 의 `reason:` 이 되는 **동작**뿐이다.
-  # 「열거가 닫혀 있다(크기 고정)」·「각 사유가 산출자 또는 부채로 귀속된다」는
-  # 아래 `case_reason_enum_is_closed_and_accounted` 가 잰다.
+  # 열거의 각 값을 `--reason` 으로 주면 그 값이 그대로 `not-certified` 의 `reason:` 이 되는지만 잰다. 그 값을 실제로 내는
+  # 산출자가 있는지는 아래 `case_reason_enum_is_closed_and_accounted` 가 잰다.
   local r out
   while IFS= read -r r; do
     [ -n "$r" ] || continue
@@ -49,62 +43,15 @@ case_reason_flag_certifies_known_members() {
 }
 
 case_reason_enum_is_closed_and_accounted() {
-  # Important 1 — 11 값 각각이 셋 중 하나에 «속한다», 그리고 그 셋이 서로
-  # «겹치지 않는다»(진짜 partition — 라운드 2 수정). 라운드 1 판은 `covered` 를
-  # 합집합으로만 만들었다: "산출 가능" 과 "부채" 가 같은 이름을 동시에 만족해도
-  # (겹쳐도) MISSING·STALE 둘 다 비어 GREEN 이 났다 — 이것은 *cover* 검사이지
-  # 주석이 주장한 *partition* 이 아니었다. 리뷰가 실측: 나중 PR 이 `decide()`
-  # 안에 `add("angle-absent")` 를 실제로 배선해도, 64행의 `debt` 문자열에서 그
-  # 이름을 안 지우면 라운드 1 케이스는 여전히 전부 GREEN 이었다 — "부채로 적혀
-  # 있다" 가 반증 불가능했다(산출자가 생겨도 부채 목록에 남아 있으면 안 걸림).
+  # 열거의 사유마다 산출자(`produced`)와 부채(`debt`) 가운데 정확히 한쪽에 있다. 어느 쪽에도 없으면 MISSING, 열거 밖 이름이
+  # 있으면 STALE, 산출자가 생겼는데 부채에도 남아 있으면 OVERLAP 이다. 부채는 산출자가 아직 없는 사유다 — 새 사유를 더할 때
+  # 산출자보다 먼저 여기 적는다.
   #
-  # 이번 판은 `produced`(CAUSE_TO_REASON.values() ∪ decide() 소스에서 정규식
-  #으로 **도출한** 리터럴 `add("...")` 호출들) 와 `debt` 가 서로소인지
-  # (OVERLAP 비어 있음)까지 함께 잰다 — 부채로 적어 둔 이름에 실제 산출자가
-  # 생기면 이제 그 자리가 RED 로 알린다("배선했으면 부채 목록에서 지워라").
-  # `findings-lost` 도 이제 하드코딩이 아니라 `decide()` 소스에서 같은 방식으로
-  # 도출된다.
+  # 산출자는 소스에서 도출한다: 차등 축(CAUSE_TO_REASON) · 스코프 축(scope_tuple.STATUS_TO_REASON) · e2e 축(E2E_TO_REASON) ·
+  # `decide()` 본문의 리터럴 `add("…")` · 오케스트레이터(SKILL 과 차등 테스트 레퍼런스의 `--reason` 리터럴).
   #
-  # **이 케이스가 여전히 증명하지 않는 것** — `produced` 는 `decide()` 소스에서
-  # `add("<literal>")` 형태의 호출만 정규식으로 찾는다. `add(CAUSE_TO_REASON[c])`
-  # 처럼 변수를 거쳐 사유를 넣는 경로는 이 정규식에 안 잡힌다 — 그 경로는
-  # `CAUSE_TO_REASON.values()` 로 이미 따로 세고 있어 의도적으로 제외했다.
-  # 하지만 **미래에 어떤 사유가 리터럴이 아닌 다른 방식(딕셔너리 조회·f-string
-  # 조합 등)으로 새로 배선되면 이 케이스는 그것을 "아직 산출자 없음(부채)" 으로
-  # 오판할 수 있다** — 이것은 정적 분석의 근본 한계이고, 여기서는 "오늘 이
-  # 소스가 실제로 갖고 있는 리터럴 add() 호출" 이상을 주장하지 않는다.
-  #
-  # **둘째 스코프 한계(Task 6 mutation 실측, ★NB1) — `inspect.getsource(verdict.
-  # decide)` 는 decide() «자기 본문만» 읽는다.** 리터럴 `add("angle-absent")` 를
-  # decide() 가 호출하는 **헬퍼 함수**로 추출하면(decide() 는 그 헬퍼를 부르기만
-  # 함) 정규식이 그 헬퍼의 소스를 보지 않으므로 이 케이스의 88개 단언이 전부
-  # GREEN 인 채로 남는다 — 그런데 그 상태에서 `decide(angle_absent=True)` 는
-  # 실제로 `reason: angle-absent` 를 낸다(실측: mutant 파일
-  # `/Users/jeonghokim/.claude/jobs/58376a1b/tmp/task6/findingB/apply_helper_mutation.py`,
-  # 결과 로그 `T4_FindingB_run1.log`, MISSING/STALE/OVERLAP 셋 다 빈 채로 88/88
-  # PASS). 이것은 "리터럴이 아닌 형태" 한계(위 문단)와는 **다른 축** 이다 —
-  # 저건 리터럴이되 변수를 거치는 경로, 이건 리터럴이되 **다른 함수 본문에 있는**
-  # 경로다.
-  #
-  # 둘째 독립 증인(아래 `AXES:`) — `decide()` 의 **키워드 전용 파라미터 집합**을
-  # 핀한다. `add()` 호출을 어떻게 감추든, 그 조건을 CLI/호출자가 켤 방법이
-  # 있으려면 거의 항상 새 파라미터가 하나 는다(오늘의 세 배선 방식 — 본문 리터럴
-  # · 변수 경유 · 헬퍼 추출 — 전부 새 파라미터를 요구했다: `angle_absent` 없이는
-  # 어떤 방식으로도 그 사유를 켤 수 없다). **`OVERLAP` 을 대체하지 않는다** —
-  # `CAUSE_TO_REASON` 경유로 배선되는 사유(예: 오늘의 `smeared`)는 새 파라미터가
-  # 필요 없고(기존 `differential_text` 축을 그대로 씀), `OVERLAP` 이 바로 그
-  # 경로를 잡는다. 둘은 상호 보완이다 — 파라미터 축은 헬퍼-추출처럼 **새 축**이
-  # 열리는 배선을, `OVERLAP`은 **기존 축**(차등 산출물)에 얹히는 배선을 잡는다.
-  #
-  # 산출자 셋:
-  #   차등 축(CAUSE_TO_REASON.values()): scope-empty · baseline-unrunnable · silent-drop ·
-  #                                     error-axis · granularity-smear
-  #   decide() 자신의 플래그: findings-lost · angle-absent
-  #   오케스트레이터(SKILL · 레퍼런스의 `--reason` 리터럴): trivia · kill-switch · (차등
-  #                                     축과 겹치는) scope-empty · silent-drop · error-axis
-  #   스코프 축(scope_tuple.STATUS_TO_REASON.values()): declaration-invalid · merge-conflict
-  #   e2e 축(E2E_TO_REASON.values()): e2e-unconfirmed
-  #   부채 — 산출자 없음: (없다 — 새 사유를 더할 때 산출자보다 먼저 여기 적는다)
+  # 못 잡는 것: 리터럴이 아닌 값이나 `decide()` 가 부르는 다른 함수의 본문으로 넣은 사유는 산출자로 보이지 않는다. 그래서
+  # AXES 로 `decide()` 의 인자 집합도 고정한다 — 새 조건을 켜려면 거의 늘 새 인자가 필요하다.
   local debt=""
   local SKILL_MD="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
   local REF_MD="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"

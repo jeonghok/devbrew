@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # artifact-critique SKILL orchestration-shape locks.
 set -u
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 S="plugins/quality-gates/skills/artifact-critique/SKILL.md"
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. shared/tests/assert.sh
 
 # frontmatter + narrow Bash allowlist (no wildcard)
 assert_file_grep "$S" '^name: artifact-critique$' "skill name"

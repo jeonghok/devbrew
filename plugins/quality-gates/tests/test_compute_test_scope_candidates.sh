@@ -945,6 +945,7 @@ case_guards_any_extension_and_tab_separated() {
   done
   assert_eq "$(cands)" "" "guards_kinds: 되돌리면 후보가 없다(앞 파일의 변경이 남지 않았다)"
   echo y > "$R/web/bar.ts"; out=$(cands)
+  want "$out" "web/bar.test.ts" "guards_kinds: 글롭 밖의 변경에도 스크립트는 돌아 제 후보를 낸다(후보 없음 단언들의 짝)"
   lack "$out" "lib/tests/test_space.sh" "guards_kinds: 글롭 밖의 변경에는 후보가 아니다(짝)"
   lack "$out" "lib/tests/test_tab.sh" "guards_kinds: 글롭 밖의 변경에는 탭으로 나눈 락도 후보가 아니다(짝)"
   rmrepo

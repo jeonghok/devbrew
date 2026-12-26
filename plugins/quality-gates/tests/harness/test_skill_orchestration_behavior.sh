@@ -299,7 +299,7 @@ else
   fail=$((fail + 1))
 fi
 
-# --- Review-gate findings surfaced before the decision tool ---
+# --- Step 4.5: findings surfaced before the lowered-findings question ---
 # The Surface-findings step (Step 4.5) must precede the remaining decision
 # tool's question (the lowered-findings gate). Anchor on the surface-step TEXT,
 # NOT the `## Review` section heading — a heading always precedes its
@@ -312,13 +312,13 @@ assert_line "lowered-findings decision question present" "$question_line"
 assert_order "Surface findings precedes lowered-findings decision" "$surface_line" "$question_line"
 
 # --- §5.2-5.4: changes-exist floor (verdict integrity) ---
-# check-review-scope.sh still invoked in the Review gate (call+cache for the floor).
+# Step 1b calls check-review-scope.sh; the floor in Step 4's 「Verdict inputs」 table reads its value.
 assert_line "check-review-scope.sh invoked" "$(first_line 'check-review-scope.sh')"
 
 # AC12: the model-owned routing honesty norm is present.
 assert_line "review-scope ownership honesty norm present" "$(first_line 'You own review-scope resolution')"
 
-# AC5: the floor (a row in Step 4's 판정 입력 table) keys on the two deterministic
+# AC5: the floor (a row in Step 4's 「Verdict inputs」 table) keys on the two deterministic
 # inputs — the resolved scope file count AND the script-emitted changes_exist.
 # Anchor BOTH conditions on a SINGLE line: 'changes_exist == yes' also appears on
 # the honesty-norm line, so a lone `first_line 'changes_exist == yes'` would match

@@ -414,8 +414,8 @@ for f in "$@"; do
   #       "런타임이 읽지 못할 선언" 을 승인하는 것이다(A-2 와 같은 클래스).
   #   (C) 인용 키 `"description": fixture` — 파서는 정상 resolve 하지만, 인용 키를 열면
   #       `"tools":` / `'tools':` / `"\x74ools":` 스펠링이 같이 열린다. 이 화이트리스트가
-  #       존재하는 이유가 바로 그 스펠링 열거를 닫는 것이다(v2.14.1 S-1). 실 agent 17개
-  #       중 인용 키를 쓰는 파일은 0개라 거절 비용도 0이다.
+  #       존재하는 이유가 바로 그 스펠링 열거를 닫는 것이다(v2.14.1 S-1). 인용 키를
+  #       쓰는 실 agent 가 없어 거절 비용도 없다.
   bad_shape="$(awk '
     /^[[:space:]]*$/ { next }
     /^[[:space:]]/   { next }
@@ -450,7 +450,7 @@ for f in "$@"; do
   # ("..."/'...')·block scalar(`>`/`|`)·flow-seq(`[...]`)·anchor/alias(`&a`/`*a`)·tag(`!!seq`) 를
   # 통째로 거절한다: 이들은 값이 다음 줄로 이어지거나(multiline quoted/block scalar), 토큰이
   # 쪼개지거나(flow-seq), 참조/태그/이스케이프로 숨겨(anchor/tag/quoted) 금지 이름 정확매칭을
-  # 피할 수 있다. 실 agent 17개는 전부 plain unquoted 라 이 거절로 잃는 것이 없다.
+  # 피할 수 있다. 실 agent 는 전부 plain unquoted 라 이 거절로 잃는 것이 없다.
   #
   # 🔴 트림 **전에** 락과 파서가 같은 바이트를 다르게 읽게 만드는 문자를 걷어낸다.
   # POSIX `[[:space:]]` 는 이 코드가 주장해 온 "수평 공백"보다 훨씬 넓다 — CR·VT·FF 는

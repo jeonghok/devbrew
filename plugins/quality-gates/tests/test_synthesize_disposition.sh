@@ -94,18 +94,10 @@ assert_not_grep "$OUT" '차단 아님' \
   "라벨 정정 확인 — 처분줄에 옛 문구 「차단 아님」이 남지 않는다 (양의 짝: 바로 위 미판정 단언)"
 assert_grep "$OUT" '\*\*배관 손실:\*\* [1-9]' "항목 파손 + 입력 실패가 배관 칸으로 간다"
 
-# ── clean(kept=0) 렌더 분기 — 수정 라운드 2 (C1) ──────────────────────────
-# `render()` 는 disposition_lines() 를 «두» 자리에서 부른다: :625(findings 가
-# 비었을 때 — "No high-confidence findings" clean 분기)와 :680(kept>0). 도출
-# 확인: 파일 전체에 disposition_lines( 호출이 정확히 이 둘뿐이다(제3의 자리
-# 없음, main() 은 render() 를 한 번만 부른다). 위 여섯 assert_grep 은 전부
-# `$OUT` 하나에 걸려 있고, 그 findings.yaml 은 CRITICAL 등 실채택 항목을
-# 남겨 :680 분기만 태운다 — :625 분기는 이 락이 한 번도 실행한 적이 없었다
-# (코디네이터 재현: :625 에서 plumb_line 을 지워도 이 파일을 코퍼스로 갖는
-# 락 8개 전부 GREEN, 같은 제거를 :680 에서 하면 이 파일이 5/6 RED 로 잡음 —
-# 두 분기 중 하나만 잠겨 있었다는 뜻). 배관 손실이 「clean」위에서 사라지는
-# 것이 가장 위험하다 — 입력 실패·항목 파손이 몇 건이든 화면에서 통째로
-# 증발하는데 게이트는 clean 을 찍는다.
+# ── 남은 지적이 없는(kept=0) 렌더 ──────────────────────────────────────────
+# 처분줄 · 배관줄 · 풀이줄은 `render()` 의 한 자리에서 나오고, 지적이 비면 그 뒤에서 먼저 끝난다. 위 픽스처에는 남은
+# 지적이 있어 kept=0 은 여기서 따로 잰다. 배관 손실이 이 출력에서 사라지는 것이 가장 위험하다 — 입력 실패 · 항목 파손이
+# 몇 건이든 화면에 안 보이는데 사용자는 clean 으로 읽는다.
 mkdir -p "$TMPD/clean"
 cat > "$TMPD/clean/findings.yaml" <<'YAML'
 findings:
@@ -141,7 +133,7 @@ assert_grep "$OUT" '미판정=볼 사람이 없던 것'        "AC21: 풀이 줄
 assert_grep "$OUT" '배관 손실=입력이 죽었거나 항목이 깨졌거나 값을 보정한 것' \
   "AC21: 풀이 줄이 「배관 손실」을 실제 집계대로 푼다(입력 실패 + 항목 파손 + 기타 + coerced)"
 assert_grep "$OUT_CLEAN" '억제=규칙이 자른 것' \
-  "AC21: clean(kept=0) 분기에서도 풀이 줄이 난다 (:625 자리 — 이 락이 한 번 통째로 놓쳤던 분기)"
+  "AC21: clean(kept=0) 분기에서도 풀이 줄이 난다"
 
 # ── 배관줄의 「차단」은 소비자의 blocking 을 따른다 ────────────────────────────
 # (A)(B) 는 공시만 하고 막지 않는 degrade(게이트 변경 강제 · 보조 입력 사망) —
@@ -159,9 +151,7 @@ assert_grep "$OUT_CLEAN" '억제=규칙이 자른 것' \
 # dropped_malformed=0 인 fixture 로 그 오답을 갈라낸다.
 #
 # 최종 fix wave (I-1·m1·m3) — (B′) 는 (B) 와 같은 보조 입력 사망이되 kept=0
-# (재비판 판정을 reject) 이라 :625(clean 분기)만 태운다 — A·B 는 kept>0 이라
-# :680 분기만 태워, :625 에만 `report["degraded"]` 를 넘기는 부분 수정(X1)이
-# 그동안 아무 락에도 안 걸렸다. (E) 는 주 findings 경로 자체가 없는 사망
+# (재비판 판정이 reject)이다 — A·B 는 kept>0 이다. (E) 는 주 findings 경로 자체가 없는 사망
 # (hold 없음·dropped_malformed=0) — `blocking = review_blocked`(items_unaccounted()
 # 만 보고 primary_source_failed() 를 빼먹는 변이, X2)가 그동안 안 걸렸다. (C)·(E)
 # 의 「clean이 아니다」 단언은 `_degrade_block` 의 머리줄 자체(`판정 degrade — **이
@@ -233,7 +223,7 @@ assert_not_grep "$OUT_BP" 'clean이 아니다' \
 assert_grep "$OUT_BP" '\*\*배관 손실:\*\*.*\(실행 차단: 아니오\)' \
   "(B′) 배관줄 — clean(kept=0) 분기에서도 공시만 하는 degrade 는 차단으로 세지 않는다"
 assert_not_grep "$OUT_BP" '차단 아님' \
-  "(B′) 라벨 정정 확인 — clean(:625) 분기에서도 「차단 아님」이 남지 않는다 (양의 짝: 바로 위 배관줄 단언)"
+  "(B′) 라벨 정정 확인 — clean(kept=0) 분기에서도 「차단 아님」이 남지 않는다 (양의 짝: 바로 위 배관줄 단언)"
 assert_grep "$OUT_BP" 'verdict: clean' \
   "(B′) 판정 꼬리 — review_blocked·angle_absent 모두 거짓이라 clean 이다"
 

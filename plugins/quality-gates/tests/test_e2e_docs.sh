@@ -70,7 +70,7 @@ case_I1_cli_direct_walk_is_gated_by_the_fingerprint_rc() {
 }
 
 case_I1_each_walk_starts_without_the_previous_walks_files() {
-  # 같은 실행의 두 번째 걷기(다시 걷기 · 리뷰·테스트부터 다시 · Retry)가 앞 걷기의 증거표로 판정안을 내지 않는다.
+  # 같은 실행의 뒤 걷기(다시 걷기 · 다음 시나리오)가 앞 걷기의 증거표로 판정안을 내지 않는다.
   # 지문을 재는 E1 펜스(부팅 · CLI 직접 실행) 각각에서 지우는 줄이 지문 줄보다 앞이다.
   local s res
   s=$(section "$SKILL" "## e2e")

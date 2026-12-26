@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# test_setup_qg.sh — verify setup-qg.sh --ensure behavior against v1.32.1
-# state schema. Replaces the v1.32.0-era assertions against removed schema
-# keys (runtime_resolution_iter:, project_dir:) and removed stderr warnings.
-
+# test_setup_qg.sh — setup-qg.sh 를 임시 폴더에서 실제로 돌려 잰다: 상태 파일과 세션 폴더를 만드는가, `--ensure` 가 있는
+# 파일을 다시 쓰지 않는가, 범위 인자와 없앤 인자를 어떻게 다루는가, 앞 실행이 남긴 e2e 앱과 codex 창을 정리하는가.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"

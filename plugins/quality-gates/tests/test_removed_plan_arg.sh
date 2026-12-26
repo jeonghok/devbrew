@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test_removed_plan_arg.sh — `--plan` 은 제거 안내 한 줄을 내고 끝난다(AC25). ① 이 지운 `--pr-url` 과 같은 길로 간다.
+# test_removed_plan_arg.sh — `--plan` 은 제거 안내 한 줄을 내고 끝난다(AC25). 먼저 없앤 `--pr-url` 과 같은 길로 가고, 받은 값은 쓰지 않는다.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"

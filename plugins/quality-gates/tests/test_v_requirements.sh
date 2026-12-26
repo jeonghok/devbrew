@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# test_v_requirements.sh — 요구 V1~V12(spec §요구 목록 「리뷰·판정」)를 번호로 잰다.
+# test_v_requirements.sh — 요구 V1~V12(spec §요구 목록 「리뷰·판정」)를 번호로 잰다. V3 · V8 은 여기 없고
+# test_synthesize_findings.sh 가 같은 번호를 단 케이스로 잰다.
 #
 # 케이스 이름이 요구 번호를 싣는다. 각 케이스는 그 교훈이 «지금도 참인지»를 실제 스크립트를
 # 돌리거나 SKILL 의 그 자리를 읽어 잰다. 더 깊은 변이 락은 옆 파일들이 진다 — 여기는 색인이자

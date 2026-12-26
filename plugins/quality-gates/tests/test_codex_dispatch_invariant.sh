@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# AC2 — codex is a Tier B availability-floor: dispatched whenever
-# detect_codex is true, regardless of diff scope. SKILL.md prose invariant
-# (proxy — real LLM dispatch is manual self-dogfood).
+# AC2 — 다른 모델의 각도(codex)는 쓸 수 있으면 리뷰 범위와 상관없이 부르고, 없으면 알리기만 하고 계속 간다.
+# SKILL.md 의 글을 잰다 — 모델이 실제로 부르는지는 여기서 재지 않는다.
 set -u
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
