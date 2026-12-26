@@ -356,12 +356,19 @@ assert_contains "$(cd "$P" && python3 "$S/control_plane.py" show </dev/null)" "t
 echo "=== 레포 밖 · 표준 입력 작업 디렉토리 ==="
 mkdir -p "$T/plain"
 assert_eq "$(cd "$T/plain" && python3 "$SLONG" "$S/control_plane.py" </dev/null)" "" "레포 밖 — 빈 줄"
-# 입력은 부르기 전에 파일로 다 써 둔다 — 파이프로 넘기면 쓰는 쪽이 0.5초(STDIN_WAIT) 넘게 늦을 때 버려지고, 도우미는 이 제한을 늘리지 않는다
+# 입력은 부르기 전에 다 써 둔다(하나는 파일, 하나는 쓰는 쪽을 닫은 파이프) — 쓰면서 부르면 쓰는 쪽이 0.5초(STDIN_WAIT) 넘게 늦을 때 버려지고, 도우미는 이 제한을 늘리지 않는다
+piped() {  # piped <글> <명령…> — 글을 파이프에 다 쓰고 쓰는 쪽을 닫은 뒤에 명령을 부른다. 글은 파이프 버퍼에 들어갈 만큼 짧아야 한다
+  python3 -I -c 'import os, sys
+r, w = os.pipe()
+os.write(w, os.fsencode(sys.argv[1]))
+os.close(w)
+os.dup2(r, 0)
+os.execvp(sys.argv[2], sys.argv[2:])' "$@"
+}
 printf '{"workspace":{"current_dir":"%s"}}' "$W" > "$T/stdin.json"
 out="$(cd "$T/plain" && python3 "$SLONG" "$S/control_plane.py" < "$T/stdin.json")"
 assert_contains "$out" "rm 외 1 · " "표준 입력 JSON 의 workspace.current_dir 를 쓴다"
-printf '{"cwd":"%s"}' "$W" > "$T/stdin.json"
-out="$(cd "$T/plain" && python3 "$SLONG" "$S/control_plane.py" < "$T/stdin.json")"
+out="$(cd "$T/plain" && piped "{\"cwd\":\"$W\"}" python3 "$SLONG" "$S/control_plane.py")"
 assert_contains "$out" "rm 외 1 · " "표준 입력 JSON 의 cwd 도 쓴다"
 git init -q "$T/noorigin"
 assert_eq "$(cd "$T/noorigin" && python3 "$SLONG" "$S/control_plane.py" </dev/null)" "" "origin 없는 레포 — 빈 줄"
