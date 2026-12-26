@@ -17,17 +17,16 @@
 # 사유는 stderr 에 있다(gh-repo.sh 가 낸 설치 · 확인 안내).
 # exit: posted·skipped 는 0, failed 는 1, 잘못된 호출은 2.
 #
-# Usage: publish-comment.sh --body-file <file> [--base <merge-base sha>]
+# Usage: publish-comment.sh --body-file <file>
 set -uo pipefail
 
 MAX_CHARS=65536
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-body=""; base=""
+body=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --body-file) [ $# -ge 2 ] || { echo "publish-comment: --body-file 에 값이 없다" >&2; exit 2; }; body="$2"; shift 2 ;;
-    --base) [ $# -ge 2 ] || { echo "publish-comment: --base 에 값이 없다" >&2; exit 2; }; base="$2"; shift 2 ;;
     *) echo "publish-comment: 알 수 없는 인자: $1" >&2; exit 2 ;;
   esac
 done
@@ -102,9 +101,7 @@ fi
 # 4. corpus — 이 변경 자신의 글: 커밋 메시지·패치, 작업트리 diff, 변경 파일 내용. merge-base 가 없거나 생산자
 #    하나라도 실패하면 degraded 헤더 한 줄만 둔다(secret-scan 이 fail-closed) — 부분 corpus 로 통과시키지 않는다.
 mb=""
-if [ -n "$base" ]; then
-  mb="$(git rev-parse --verify -q "${base}^{commit}" 2>/dev/null || true)"
-elif [[ "${pr_base:-}" =~ ^[A-Za-z0-9._/][A-Za-z0-9._/-]*$ ]]; then
+if [[ "${pr_base:-}" =~ ^[A-Za-z0-9._/][A-Za-z0-9._/-]*$ ]]; then
   # 전체 참조 이름만 쓴다 — 짧은 이름 origin/<base> 는 같은 이름의 태그 · 로컬 브랜치가 가로챈다.
   mb="$(git merge-base "refs/remotes/origin/${pr_base}" HEAD 2>/dev/null || git merge-base "refs/heads/${pr_base}" HEAD 2>/dev/null || true)"
 fi

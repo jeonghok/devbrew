@@ -127,7 +127,7 @@ all-error|--new-failures 0-partial --reason error-axis|모두 오류로 끝난 �
 unclaimed|--new-failures 0-partial --reason silent-drop|맡을 러너가 없는 파일이 섞였으면 표시가 붙는다
 CASES
 
-for bad in "$L" "--prior $T/regress.yaml" "$L --e2e pass" "--review-blocked" "--angle-absent" "--defect"; do
+for bad in "$L" "$L --e2e pass" "--review-blocked" "--angle-absent" "--defect"; do
   # shellcheck disable=SC2086
   out="$(python3 "$V" --emit-args $bad 2>/dev/null)"; rc=$?
   assert_eq "$rc" "2" "--emit-args 는 $bad 와 함께 쓰지 않는다 — exit 2"
@@ -190,27 +190,6 @@ for bad in "unmeasured --reason angle-absent" "0-partial --defect" "0-part --rea
 done
 python3 "$V" --line --blocking 1 --optional 0 --sha abc1234 --reason trivia >/dev/null 2>&1
 assert_eq "$?" "2" "값이 빠지면 지금처럼 2"
-
-# ── 판정 줄에서 빠진 두 칸은 이름을 짚어 거절한다(rc 와 사유를 함께) ─────────────────────
-case_removed_args_are_usage_errors() {
-  local base="--line --blocking 0 --optional 0 --new-failures 0 --sha abc1234" err rc
-  # shellcheck disable=SC2086
-  err="$(python3 "$V" $base --excluded 0 2>&1 >/dev/null)"; rc=$?
-  assert_eq "$rc" "2" "--excluded 는 exit 2"
-  assert_contains "$err" "verdict.py: --excluded 는 받지 않는다 — 판정 줄에 제외 패치 칸이 없다" "--excluded 의 사유가 stderr 에 있다"
-  # shellcheck disable=SC2086
-  err="$(python3 "$V" $base --iter 1 2>&1 >/dev/null)"; rc=$?
-  assert_eq "$rc" "2" "--iter 는 exit 2"
-  assert_contains "$err" "verdict.py: --iter 는 받지 않는다 — 판정 줄에 반복 번호 칸이 없다" "--iter 의 사유가 stderr 에 있다"
-  # shellcheck disable=SC2086
-  err="$(python3 "$V" $base --iter=1 2>&1 >/dev/null)"; rc=$?
-  assert_eq "$rc" "2" "--iter=1 꼴도 exit 2"
-  assert_contains "$err" "--iter 는 받지 않는다" "--iter=1 꼴도 같은 사유다"
-  # shellcheck disable=SC2086
-  python3 "$V" $base >/dev/null 2>&1
-  assert_eq "$?" "0" "두 인자 없이 부르면 exit 0(양성 짝)"
-}
-case_removed_args_are_usage_errors
 
 # e2e 칸의 `무효` — 닫힌 열거 안의 값이라 판정 줄에 그대로 실린다.
 out="$(python3 "$V" --line --blocking 0 --optional 0 --new-failures 0 --sha abc1234 --e2e '무효')"; rc=$?

@@ -114,15 +114,3 @@ def render(d):
     for c in d["commit"]:
         out.append(f"  commit: {c}")
     return "\n".join(out) + "\n"
-
-
-def main():
-    if len(sys.argv) != 2 or not sys.argv[1]:
-        print("scope_tuple.py: usage: scope_tuple.py <스코프 파일>", file=sys.stderr)
-        return 2
-    sys.stdout.write(render(parse(read_or_fail4(sys.argv[1]))))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

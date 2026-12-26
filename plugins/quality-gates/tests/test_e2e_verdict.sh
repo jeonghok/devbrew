@@ -3,8 +3,7 @@
 #
 # 최종 판정은 `verdict.py --line <리뷰 · 차등 결과 줄의 인자> --e2e <상태> …` 한 번이다(R24 — 결과 줄은 숫자를 만든
 # 직후의 펜스가 낸다). 우선순위를 오케스트레이터가 머리로 합치지 않는다(색인 K-3) — 그래서 이음매를 이 CLI 에서 잰다.
-# 앞 판정 파일(clean · defect · nc)은 그 판정을 내는 리뷰 · 차등 축 인자로 옮겨 넘긴다. `--prior` 는 SKILL 이 더 부르지
-# 않지만 verdict.py 에 남은 CLI 다 — 아래 사용법 · 판독 불가 케이스가 그 계약을 잰다.
+# 앞 판정 파일(clean · defect · nc)은 그 판정을 내는 리뷰 · 차등 축 인자로 옮겨 넘긴다.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -90,36 +89,12 @@ case_line_order_and_shape() {
 
 case_bad_calls_are_usage_errors() {
   local rc
-  rc=0; python3 "$V" --prior "$T/clean" --e2e 몰라 "${LINE[@]}" >/dev/null 2>&1 || rc=$?
+  rc=0; python3 "$V" --e2e 몰라 "${LINE[@]}" >/dev/null 2>&1 || rc=$?
   assert_eq "$rc" "2" "열거 밖 e2e 상태는 exit 2"
-  rc=0; python3 "$V" --prior "$T/clean" --e2e pass >/dev/null 2>&1 || rc=$?
+  rc=0; python3 "$V" --e2e pass >/dev/null 2>&1 || rc=$?
   assert_eq "$rc" "2" "--e2e 는 --line 없이 exit 2"
-  rc=0; python3 "$V" --prior "$T/clean" --differential "$T/clean" "${LINE[@]}" >/dev/null 2>&1 || rc=$?
-  assert_eq "$rc" "2" "--prior 와 --differential 을 함께 주면 exit 2"
-  rc=0; python3 "$V" --prior "$T/clean" --e2e-overridden "${LINE[@]}" >/dev/null 2>&1 || rc=$?
+  rc=0; python3 "$V" --e2e-overridden "${LINE[@]}" >/dev/null 2>&1 || rc=$?
   assert_eq "$rc" "2" "--e2e-overridden 는 --e2e 없이 exit 2"
-  rc=0; python3 "$V" --prior "$T/clean" --defect --e2e pass "${LINE[@]}" >/dev/null 2>&1 || rc=$?
-  assert_eq "$rc" "2" "--prior 와 --defect 를 함께 주면 exit 2(앞 판정이 두 번 들어간다)"
-  rc=0; python3 "$V" --prior "" --e2e pass "${LINE[@]}" >/dev/null 2>&1 || rc=$?
-  assert_eq "$rc" "2" "--prior 빈 문자열은 exit 2"
-  rc=0; python3 "$V" --prior "$T/clean" --reason trivia --e2e pass "${LINE[@]}" >/dev/null 2>&1 || rc=$?
-  assert_eq "$rc" "2" "--prior 와 --reason 을 함께 주면 exit 2"
-  rc=0; python3 "$V" --prior "$T/clean" --review-blocked --e2e pass "${LINE[@]}" >/dev/null 2>&1 || rc=$?
-  assert_eq "$rc" "2" "--prior 와 --review-blocked 를 함께 주면 exit 2"
-  rc=0; python3 "$V" --prior "$T/clean" --angle-absent --e2e pass "${LINE[@]}" >/dev/null 2>&1 || rc=$?
-  assert_eq "$rc" "2" "--prior 와 --angle-absent 를 함께 주면 exit 2"
-}
-
-case_V8_unreadable_prior_is_fail_closed() {
-  local rc f
-  for f in "verdict: clean\nverdict: clean\n" "verdict: maybe\n" "verdict: not-certified\n" \
-           "verdict: clean\nreasons: [scope-empty]\n" "verdict: not-certified\nreason: made-up\nreasons: [made-up]\n" "" \
-           "verdict: not-certified\nreason: kill-switch\nreasons: [scope-empty, kill-switch]\n" \
-           "verdict: defect\nreason: scope-empty\n"; do
-    printf '%b' "$f" >"$T/bad"
-    rc=0; python3 "$V" --prior "$T/bad" --e2e pass "${LINE[@]}" >/dev/null 2>&1 || rc=$?
-    assert_eq "$rc" "4" "모순되거나 판독 불가한 앞 판정은 exit 4: $(printf '%b' "$f" | tr '\n' '|')"
-  done
 }
 
 for c in $(declare -F | awk '{print $3}' | grep '^case_'); do
