@@ -244,6 +244,35 @@ class Lock(unittest.TestCase):
     def test_describe_empty(self):
         self.assertEqual(sl.describe(self.d), "스위트 잠금: 비어 있음")
 
+    def test_describe_not_a_lock(self):
+        want = "스위트 잠금: " + sl.not_lock(self.d)
+        self.d.mkdir(parents=True)
+        self.assertNotEqual(sl.describe(self.d), want)      # 막 만들어진 빈 잠금은 잠금이다
+        (self.d / "notes.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(sl.describe(self.d), want)
+        (self.d / "notes.txt").unlink()
+        self.d.rmdir()
+        self.d.write_text("x", encoding="utf-8")            # 폴더가 아닌 파일
+        self.assertEqual(sl.describe(self.d), want)
+        self.d.unlink()
+        self.d.symlink_to(self.d.parent / "gone")           # 끊긴 링크
+        self.assertEqual(sl.describe(self.d), want)
+
+    def test_describe_while_releasing_never_says_not_a_lock(self):
+        """보는 사이에 잠금이 풀리는 중이어도 — `owner` 만 지워졌든 통째로 없어졌든 — 잠금이 아닌 것이라고 말하지 않는다."""
+        real = sl.os.listdir
+        self.addCleanup(setattr, sl.os, "listdir", real)
+        for release in (lambda: os.unlink(str(self.d / "owner")), lambda: shutil.rmtree(str(self.d))):
+            self.own("%d holder t\n" % os.getppid())
+
+            def releasing(path, release=release):
+                names = real(path)
+                sl.os.listdir = real
+                release()
+                return names
+            sl.os.listdir = releasing
+            self.assertNotIn(sl.not_lock(self.d), sl.describe(self.d))
+
 
 class Cli(unittest.TestCase):
     def setUp(self):

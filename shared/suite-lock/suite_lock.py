@@ -91,6 +91,9 @@ def state(d: Path) -> dict:
 
 
 def describe(d: Path) -> str:
+    # 보는 사이에 잠금이 풀리거나 다시 잡혀도 lock_shaped 는 거짓이 될 수 있다 — 자리가 남아 있고 다시 봐도 거짓일 때만이다
+    if os.path.lexists(str(d)) and not lock_shaped(d) and os.path.lexists(str(d)) and not lock_shaped(d):
+        return "스위트 잠금: " + not_lock(d)
     s = state(d)
     if not s["held"]:
         return "스위트 잠금: 비어 있음"
