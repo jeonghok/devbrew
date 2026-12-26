@@ -140,7 +140,8 @@ RS="$RD/range-scope.txt"; rm -f "$RD/review-tree.txt"
 RT="$("$QG/scripts/qg-worktree.sh" create-head "$(sed -n 's/^end: //p' "$RS")" "<session-id>" --range "$RS")" && [ -n "$RT" ] && [ -d "$RT" ] \
   || { echo "[quality-gates] 리뷰어가 읽을 끝 커밋의 임시 트리를 만들지 못했다 — 지금 체크아웃으로 대신하지 않고 멈춘다(판정 없음)." >&2; exit 6; }
 printf '%s\n' "$RT" > "$RD/review-tree.txt" \
-  || { "$QG/scripts/qg-worktree.sh" remove "$RT"; echo "[quality-gates] 리뷰 트리 경로를 기록하지 못했다 — 트리를 지우고 멈춘다(판정 없음)." >&2; exit 6; }
+  || { if "$QG/scripts/qg-worktree.sh" remove "$RT"; then echo "[quality-gates] 리뷰 트리 경로를 기록하지 못했다 — 트리를 지우고 멈춘다(판정 없음)." >&2
+       else echo "[quality-gates] 리뷰 트리 경로를 기록하지 못했고 트리도 지우지 못했다 — ${RT}. 멈춘다(판정 없음)." >&2; fi; exit 6; }
 echo "review_tree: $RT"
 printf 'qg-verdict-args: --sha %s\n' "$(git rev-parse --short "$(sed -n 's/^end: //p' "$RS")")"
 ```
@@ -1353,15 +1354,19 @@ QG_CODEX_RECORD_<8 hex>
 <Step 4.5 의 고칠 목록 — ### 막는 지적 · ### 제안 · ### 차등 회귀 세 절, 빈 절은 (없음). trivia 실행과 걸러진 diff 가 빈 실행은 세 절 모두 (없음)>
 QG_FIX_LIST_<8 hex>
   printf '\n## 차등 테스트\n\n'; if [ -f "$RD/differential.yaml" ]; then cat "$RD/differential.yaml"; else echo "(이번 실행에 차등 출력 없음)"; fi
-  OV="$RD/suite-overlap.txt"
+  OV="$RD/suite-overlap.txt"; OV_IN=""; OV_NO=""
   if [ -f "$OV" ] && [ -r "$OV" ] && [ -s "$OV" ]; then
     IFS="$(printf '\t')" read -r OV_KIND OV_WHO OV_AT < "$OV"
-    if [ "$OV_KIND" = busy ]; then OV_IN="잠금 주인: ${OV_WHO} · ${OV_AT}"; else OV_IN="잠금을 쓸 수 없었다"; fi
-    printf '\n- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다(%s)\n' "$OV_IN"
+    case "$OV_KIND" in
+      busy) OV_IN="잠금 주인: ${OV_WHO} · ${OV_AT}" ;;
+      unusable) OV_IN="잠금을 쓸 수 없었다" ;;
+      *) OV_NO="겹침 기록을 읽지 못했다" ;;
+    esac
   elif [ -e "$OV" ] || [ -L "$OV" ]; then
-    if [ -f "$OV" ] && [ ! -s "$OV" ]; then OV_IN="겹침 기록이 비어 있다"; else OV_IN="겹침 기록을 읽지 못했다"; fi
-    printf '\n- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았는지 확인하지 못했다(%s)\n' "$OV_IN"
+    if [ -f "$OV" ] && [ ! -s "$OV" ]; then OV_NO="겹침 기록이 비어 있다"; else OV_NO="겹침 기록을 읽지 못했다"; fi
   fi
+  if [ -n "$OV_IN" ]; then printf '\n- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다(%s)\n' "$OV_IN"; fi
+  if [ -n "$OV_NO" ]; then printf '\n- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았는지 확인하지 못했다(%s)\n' "$OV_NO"; fi
   if [ -s "$RD/differential-not-counted.md" ]; then printf '\n커버리지로 세지 않은 테스트:\n\n'; cat "$RD/differential-not-counted.md"; fi
   if [ -s "$RD/e2e-record.md" ]; then printf '\n## e2e\n\n'; cat "$RD/e2e-record.md"; fi
   if [ -s "$RD/e2e-flip.md" ]; then printf '\n## 뒤집기\n\n'; cat "$RD/e2e-flip.md"; fi

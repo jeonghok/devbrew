@@ -299,6 +299,28 @@ case_review_tree() {
   assert_contains "$(grep '^qg-worktree: ' "$ROOT/rt.err")" "지우지 않는다: $slot" "남의 폴더면 스크립트의 까닭이 보인다"
   assert_contains "$(grep '^\[quality-gates\] ' "$ROOT/rt.err")" "$slot" "남의 폴더면 안내가 그 폴더의 경로를 보인다"
   assert_not_contains "$(cat "$ROOT/rt.err")" 'worktree remove' "남의 폴더를 강제로 지우라고 권하지 않는다"
+
+  # 리뷰 트리의 경로를 기록하지 못하면(그 자리가 폴더라 쓰지 못한다) 멈춘다 — 트리를 지웠는지는 사실대로 말한다
+  mkfix; slot="$(cd "$R" && pwd -P)/.claude/worktrees/qg-head-$sid"
+  rt_run "$(printf '%s\n' "$p2b" | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s/\\\$ARGUMENTS/range $S/g")"
+  mkdir "$D/review-tree.txt"
+  rt_run "$tree"
+  assert_eq "$rc" "6" "경로를 기록하지 못하면 6 으로 멈춘다"
+  assert_not_contains "$out" 'review_tree:' "경로를 기록하지 못하면 리뷰 트리 줄을 내지 않는다"
+  [ ! -e "$slot" ] && ok "경로를 기록하지 못하면 만든 트리를 지운다" || no "경로를 기록하지 못했는데 트리가 남았다: $slot"
+  assert_contains "$(cat "$ROOT/rt.err")" '트리를 지우고 멈춘다' "트리를 지웠으면 지웠다고 말한다"
+  # 만든 트리의 .git 이 그 사이 다른 저장소(A)를 가리키게 바뀌면 remove 가 거절한다 — 진짜 스크립트를 부르고 .git 만 바꾸는 루트로 돌린다
+  mkdir -p "$ROOT/swap/scripts"
+  printf '#!/bin/bash\nout=$("%s" "$@"); rc=$?\n[ "$1" != create-head ] || [ "$rc" != 0 ] || printf "gitdir: %%s\\n" "%s" > "$out/.git"\n[ -z "$out" ] || printf "%%s\\n" "$out"\nexit "$rc"\n' \
+    "$PLUGIN_ROOT/scripts/qg-worktree.sh" "$A/.git" > "$ROOT/swap/scripts/qg-worktree.sh"; chmod +x "$ROOT/swap/scripts/qg-worktree.sh"
+  printf '%s\n' "$tree" > "$ROOT/rt.sh"
+  out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$ROOT/swap" bash "$ROOT/rt.sh" 2>"$ROOT/rt.err"); rc=$?
+  assert_eq "$rc" "6" "지우기가 거절돼도 6 으로 멈춘다"
+  assert_not_contains "$out" 'review_tree:' "지우기가 거절돼도 리뷰 트리 줄을 내지 않는다"
+  [ -d "$slot" ] && ok "거절된 트리는 남아 있다(전제)" || no "거절된 트리가 없다 — 아래가 공허하다"
+  assert_contains "$(grep '^\[quality-gates\] ' "$ROOT/rt.err")" "$slot" "지우지 못한 트리의 경로를 보인다"
+  assert_not_contains "$(cat "$ROOT/rt.err")" '지우고 멈춘다' "지우지 못했으면 지웠다고 말하지 않는다"
+  assert_not_grep "$(cat "$ROOT/rt.err")" 'worktree remove|rm -rf|--force' "지우지 못한 트리를 강제로 지우라고 권하지 않는다"
 }
 
 

@@ -62,10 +62,10 @@ started_at: "<ISO-8601 UTC>"
 
 <`differential.yaml` 의 attribution_status · degrade_causes · resolution_disclosure · per_adapter 원문과
  `differential-not-counted.md`(커버리지로 세지 않은 테스트), 없으면 (이번 실행에 차등 출력 없음).
- 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면(`suite-overlap.txt` 를 읽을 수 있고 비어 있지 않으면) 차등 출력 뒤 · 세지 않은 테스트 앞에 겹침 줄 하나 —
+ 차등 테스트가 다른 전체 테스트와 겹쳐 돌았으면(`suite-overlap.txt` 첫 줄의 첫 칸이 busy 나 unusable 이면) 차등 출력 뒤 · 세지 않은 테스트 앞에 겹침 줄 하나 —
  `- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다(잠금 주인: <이름> · <잡은 시각>)`,
  잠금을 쓸 수 없었으면 괄호 안이 `잠금을 쓸 수 없었다`.
- `suite-overlap.txt` 가 있는데(링크 포함) 읽을 수 없거나 비었으면 같은 자리의 줄은
+ `suite-overlap.txt` 가 있는데(링크 포함) 읽을 수 없거나, 비었거나, 첫 칸이 그 둘이 아니면 같은 자리의 줄은
  `- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았는지 확인하지 못했다(<까닭>)` 이고, 까닭은 `겹침 기록이 비어 있다` 나 `겹침 기록을 읽지 못했다` 다>
 
 ## e2e
