@@ -75,8 +75,8 @@ if [[ -z "$CODEX_PATH" || "$CODEX_PATH" != /* ]]; then
   exit 0
 fi
 
-# 4. Auth check
-if [[ -z "${CODEX_API_KEY:-}" && -z "${OPENAI_API_KEY:-}" && ! -f "${HOME:-/nonexistent}/.codex/auth.json" ]]; then
+# 4. Auth check — 로그인 파일은 codex 의 설정 폴더(`CODEX_HOME`, 없거나 비면 `$HOME/.codex`)에 있다.
+if [[ -z "${CODEX_API_KEY:-}" && -z "${OPENAI_API_KEY:-}" && ! -f "${CODEX_HOME:-${HOME:-/nonexistent}/.codex}/auth.json" ]]; then
   emit_skip 'auth_missing'
   exit 0
 fi

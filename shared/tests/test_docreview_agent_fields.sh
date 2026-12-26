@@ -83,13 +83,11 @@ else
   no "AC19″ 양의 짝: 재비판자 사본이 ${n}개뿐이다 — 2개 이상이어야 한다"
 fi
 
-# evidence 는 문서 인용이라 원문 그대로 — 역할 파일과 codex 프롬프트가 그렇게 적는다.
+# evidence 는 문서 인용이라 원문 그대로 — 역할 파일이 그렇게 적는다(codex 의 지적도 doc-critic 의 출력 꼴로 옮긴다).
 for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-critic-web.md shared/docreview/agents/doc-recritic.md \
          plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-critic-web.md plugins/spec-distill/agents/doc-recritic.md; do
   assert_file_grep "$f" 'evidence`? ?는 문서 인용이라 원문 그대로' "근거 인용: $f 가 근거는 원문 그대로라고 적는다"
 done
-assert_file_grep shared/docreview/scripts/run_docreview_codex_reviewer.sh 'Keep `evidence` as a verbatim quote of the document.' \
-  "근거 인용: 문서 리뷰 codex 프롬프트가 근거를 원문 그대로 인용하라고 싣는다"
 
 # ── AC39 · AC41(persona 부분) — 결정 반대 키 · 함께 바뀐 절 슬롯 ─────────────
 # 각 단언은 사는 자리 안에서 잰다: 키는 출력 형식 문단(재비판자는 `added` 문단),

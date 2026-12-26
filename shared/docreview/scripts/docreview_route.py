@@ -263,12 +263,11 @@ def _permit_covers(st, n, anchor) -> bool:
 def _round_staleness(st, path, predates):
     """이 리뷰어 산출물 파일이 이번 라운드의 것이 아닐 사유 — 이번 라운드 것이면 None.
 
-    codex · critic 두 산출물이 같은 규칙을 쓴다(사유 이름 `predates` 만 다르다). 산출물 경로는 세션과
+    codex · critic 두 산출물과 `this-round` 가 같은 규칙을 쓴다(사유 이름 `predates` 만 다르다). 산출물 경로는 세션과
     문서의 순수 함수라 같은 문서의 라운드마다 같은 파일이고, 직전 라운드의 산출물과 이번 라운드의 것은
     내용(스키마·마커)으로 못 가른다. 판별자는 시점이다: `begin-round` 가 남긴 라운드 시작 표식보다 먼저
-    쓰인 파일은 직전 라운드 것이다. codex 쪽은 진입 중화가 불가능한 권한 조합(상태 디렉토리와 그 파일이
-    둘 다 쓰기 불가, 상태 파일은 쓰기 가능)에서도 1단계가 통과하므로 그 조합의 집행이 여기 하나고,
-    critic 쪽은 탐지를 dispatch 하지 못한 라운드(프로필 판독 실패 등)에 직전 라운드의 탐지 출력이 같은
+    쓰인 파일은 직전 라운드 것이다. codex 쪽은 앞 라운드의 목록을 지우지 못했거나 이번 라운드에 `start` 를
+    부르지 않은 경우, critic 쪽은 탐지를 dispatch 하지 못한 라운드(프로필 판독 실패 등)에 직전 라운드의 탐지 출력이 같은
     자리에 남을 수 있다. 표식이 없거나 정수가 아니면 판별할 수 없어 그 사유를 내고, 표식과 같은 시각도
     앞뒤를 가를 수 없으므로 `predates` 쪽으로 닫는다.
     """
@@ -280,6 +279,13 @@ def _round_staleness(st, path, predates):
     if path.stat().st_mtime_ns <= started:
         return predates
     return None
+
+
+def cmd_this_round(a) -> int:
+    """`--file` 이 이번 라운드가 시작된 뒤에 쓰였으면 rc 0. 진입 skill 이 앞 라운드의 codex 답을 받지 않으려고 `wait` 앞에서 묻는다."""
+    st, path = load_state(a.state_dir), Path(a.file)
+    why = _round_staleness(st, path, "predates_round") if path.is_file() else "missing"
+    return fail("not_this_round", why=why, file=str(path)) if why else 0
 
 
 def _read_one_critic(st, path, i, ev, rec, prof):
@@ -403,12 +409,14 @@ def cmd_prepare(a) -> int:
             except Exception:
                 cx = None
     meta = cx.get("meta") if isinstance(cx, dict) and isinstance(cx.get("meta"), dict) else {}
+    if not stale and not meta.get("codex_failed", True) and not isinstance(cx.get("findings"), list):
+        stale = "findings_not_a_list"   # 「지적 없음」 은 `findings: []` 뿐이다
     if stale or not isinstance(cx, dict) or meta.get("codex_failed", True):
         degrade["codex_absent"] = True
         degrade["codex_reason"] = stale or str(meta.get("reason") or "yaml_missing_or_broken")
         ev("source_failed", "codex", degrade["codex_reason"], False)
     else:
-        for i, it in enumerate(cx.get("findings") or [], 1):
+        for i, it in enumerate(cx["findings"], 1):
             nx = normalize(it, 2, "x", i, rec)
             if nx:
                 items.append(("codex", nx))
@@ -1223,6 +1231,8 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--recritic", default=None); x.add_argument("--recritic-skipped", action="store_true")
     x.add_argument("--doc", default=None)
     x.set_defaults(fn=cmd_finalize)
+    x = P("this-round"); x.add_argument("--state-dir", required=True); x.add_argument("--file", required=True)
+    x.set_defaults(fn=cmd_this_round)
     return p
 
 

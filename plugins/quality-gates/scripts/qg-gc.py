@@ -16,13 +16,18 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
+import subprocess
 import sys
+import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from gc_common import gc_one, locked_root, root_escapes, ttl_ns  # noqa: E402
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+from gc_common import folder_mtime_ns, gc_one, locked_root, root_escapes, ttl_ns  # noqa: E402
 
 ROOT = Path(".claude/quality-gates")
+CLOSE_BUDGET = 60   # 닫히지 않는 창이 있을 때, 정리 한 번이 닫기에 쓰는 초
 SESSION_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,}$")
 # 이름의 charset만으로는 세션 폴더와 형제 디렉토리를 구분할 수 없다 —
 # `worktrees`(9자)·`baseline-cache`(14자)가 위 패턴을 만족한다. 내용으로 식별한다.
@@ -75,6 +80,61 @@ def _verbose() -> bool:
     return os.environ.get("DEVBREW_QUALITY_GATES_GC_VERBOSE") == "1"
 
 
+class _CodexCloser:
+    """지울 세션 폴더에 적힌 codex 창과 복사본을 먼저 닫는다. 닫지 못하면 거짓 — 상태 파일이 있어야 나중에 치운다."""
+
+    def __init__(self):
+        self.no_hc = self.alive = False
+        self.spent = 0.0
+
+    def __call__(self, folder: Path) -> bool:
+        codex = folder / "codex"
+        if codex.is_symlink() or not any(codex.glob("run-*.json")):
+            return True
+        kept = f"[quality-gates] 만료된 세션 폴더 {folder.name!r} 을 지우지 않았다 — "
+        age, others = folder_mtime_ns(folder), folder_mtime_ns(folder, "codex")
+        # hc 가 없으면 어느 창도 닫을 수 없고, 끝나지 않는 창은 하나에 10초쯤 든다. 더 닫지 않을 때는 이미 다 닫힌 폴더인지만 묻는다
+        given_up = self.no_hc or self.alive and self.spent >= CLOSE_BUDGET
+        how = "--check" if given_up else "--now"
+        started = time.monotonic()
+        # 복사본은 그것을 만든 레포 안에서만 지워진다 — 지금 폴더가 그 레포의 맨 위다(ROOT 가 상대 경로다)
+        done = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "codex_review.py"), "close", how, "--run-dir", str(codex)],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.spent += time.monotonic() - started
+        try:   # 닫는 동안 그 세션이 다시 시작했나. 닫기는 codex/ 안에만 쓴다
+            untouched = folder_mtime_ns(folder, "codex") == others
+        except OSError:
+            untouched = False
+        if done.returncode == 0:
+            return untouched
+        if untouched:
+            _make_old(codex, age)
+        if given_up:
+            print(kept + "앞 폴더의 codex 창이 끝났는지 확인하지 못해 이 폴더의 codex 는 닫아 보지 않았다", file=sys.stderr)
+        else:
+            # 표준 출력만 옮긴다 — 표준 오류에는 레포가 심었을 수 있는 글이 섞이고, 이 줄은 Claude 가 읽는다
+            told = done.stdout.decode("utf-8", "replace").splitlines() or [f"판결 없이 끝났다(rc={done.returncode})"]
+            self.no_hc = told[-1].endswith(" hc_missing")
+            self.alive = self.alive or told[-1].endswith(" window_alive")
+            why = "( cd %s && python3 %s close --now --run-dir %s )" % tuple(
+                shlex.quote(str(p)) for p in (Path.cwd(), SCRIPTS / "codex_review.py", codex.absolute()))
+            if why.isprintable():   # 줄바꿈이 든 폴더 이름은 새 줄을 시작한다
+                told.append("까닭은 이 명령이 보인다: " + why)
+            print(f"{kept}codex 를 닫지 못했다: " + " · ".join(told), file=sys.stderr)
+        return False
+
+
+def _make_old(top: Path, age: int) -> None:
+    """닫다가 쓴 것의 시각을 되돌린다. 새 폴더처럼 보이면, 닫지 못한 만료 폴더를 다음 정리가 하루 뒤에야 다시 본다."""
+    try:
+        for path in [os.path.join(base, name) for base, dirs, names in os.walk(top) for name in dirs + names] + [top]:
+            info = os.lstat(path)
+            if info.st_mtime_ns > age:
+                os.utime(path, ns=(info.st_atime_ns, age), follow_symlinks=False)
+    except OSError:   # 정리가 하루 늦을 뿐이다
+        pass
+
+
 def gc(self_session_id: str | None = None) -> int:
     # 탈출 판정이 존재 검사보다 먼저다 — 매달린 루트 링크나 밖에 루트가 아직 없는 `.claude`
     # 링크에서 조용히 끝나면, 뒤이은 `setup-qg.sh` 의 `mkdir -p` 가 링크 너머에 폴더를 만드는
@@ -91,6 +151,7 @@ def gc(self_session_id: str | None = None) -> int:
         return 0
     ttl = ttl_ns("DEVBREW_QUALITY_GATES_TTL_HOURS")
     removed = 0
+    close_codex = _CodexCloser()
     with locked_root(ROOT, "quality-gates") as held:
         if not held:
             return 0
@@ -106,11 +167,11 @@ def gc(self_session_id: str | None = None) -> int:
             if self_session_id and child.name == self_session_id:
                 continue
             try:
-                if gc_one(child, ttl, ROOT):
+                if gc_one(child, ttl, ROOT, close_codex):
                     removed += 1
             except OSError as exc:
                 print(
-                    f"[quality-gates] GC failed on {child.name}: {exc}",
+                    f"[quality-gates] GC failed on {child.name!r}: {exc}",
                     file=sys.stderr,
                 )
     if _verbose() and removed > 0:

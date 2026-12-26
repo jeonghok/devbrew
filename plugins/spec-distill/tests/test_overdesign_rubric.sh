@@ -40,7 +40,7 @@ for f in "$B" "$D"; do
   n="$(grep -c '^  layer1: .*overdesign' "$f" || true)"
   [ "${n:-0}" -eq 1 ] \
     && ok "AC5: $f 의 layer1 «한 줄»에 overdesign 이 있다" \
-    || no "AC5: $f 의 layer1 한 줄에 overdesign 이 없다 (줄바꿈이면 codex 축이 죽고 lay_of 가 덜 잰다)"
+    || no "AC5: $f 의 layer1 한 줄에 overdesign 이 없다 (줄바꿈이면 lay_of 가 덜 잰다)"
 done
 grep -q '^  layer1: \[direction, overdesign\]$' "$B" \
   && ok "AC5: brief layer1 == [direction, overdesign]" \
@@ -53,11 +53,10 @@ done
 # ── AC5 파서 일치 : layer1 이 «정말» 한 줄인가 (grep -c 는 대리일 뿐이다) ─────
 # grep -c '^  layer1: .*overdesign' == 1 은 "layer1 과 overdesign 이 같은 줄에 있다"만
 # 잰다 — «그 줄이 층 전체다»는 못 잰다. 줄바꿈이 overdesign 뒤에서 일어나면 그 대리는
-# 통과한 채로 통과한다. 위험 자체를 잰다: PyYAML(전체를 본다)과 줄 기반 읽기(러너의
-# _parse_frontmatter 및 T13 의 lay_of 가 쓰는 것과 같은 방식 — 그 줄만 본다)가 같은
+# 통과한 채로 통과한다. 위험 자체를 잰다: PyYAML(전체를 본다)과 줄 기반 읽기(
+# test_brief_review_ng3.sh T13 의 lay_of 와 같은 방식 — 그 줄만 본다)가 같은
 # 목록을 내는지 비교한다. 줄바꿈되면 PyYAML 은 축 전부를 보고 줄 기반은 접두만 봐서
-# 갈라진다 — 그 갈라짐이 codex 러너를 rc 5 profile_parse_ambiguous 로 죽이고 lay_of 를
-# 덜 재게 만드는 바로 그 메커니즘이다.
+# 갈라진다 — 그러면 lay_of 가 축을 덜 잰다.
 pyyaml_layer1() {  # pyyaml_layer1 <파일> — layer_rubric.layer1 전체(줄 수 무관)
   PYTHONDONTWRITEBYTECODE=1 python3 - "$1" <<'PY'
 import sys, yaml
@@ -67,7 +66,7 @@ lr = yaml.safe_load(fm)["layer_rubric"]
 print(",".join(lr["layer1"]))
 PY
 }
-lineparse_layer1() {  # lineparse_layer1 <파일> — lay_of/러너와 같은 방식: layer1: 줄 «하나»만
+lineparse_layer1() {  # lineparse_layer1 <파일> — lay_of 와 같은 방식: layer1: 줄 «하나»만
   sed -n 's/^[[:space:]]*layer1:[[:space:]]*//p' "$1" | head -1 \
     | sed -e 's/^\[//' -e 's/\]$//' | tr ',' '\n' | sed -e 's/^ *//' -e 's/ *$//' | paste -sd, -
 }
@@ -196,8 +195,7 @@ has "$BB" '`대체안 없음 — 그냥 뺀다`' "AC7: brief 본문에 삭제 �
 has "$DB" '`대체안 없음 — 그냥 뺀다`' "AC7: design 본문에 삭제 제안의 명시 문구가 «백틱으로 닫혀» 있다"
 
 # 「└ 천장」은 두 프로필 각각에 두 번 나온다 — 판정 한 줄 «펜스 예시» 안(리뷰어가
-# 실제로 베끼는 템플릿, run_docreview_codex_reviewer.sh:434 가 본문 전체를 그대로
-# inline 한다)과, 그 아래 프로즈 헤딩(**`└ 천장`**, 설명일 뿐 템플릿이 아니다) 둘.
+# 실제로 베끼는 템플릿)과, 그 아래 프로즈 헤딩(**`└ 천장`**, 설명일 뿐 템플릿이 아니다) 둘.
 # 본문 전체에 대고 has 를 걸면 펜스 쪽이 지워져도 프로즈 헤딩이 대신 통과시킨다 —
 # 「grep 락의 헤더-satisfiable 함정」과 같은 모양. 펜스 «안»만 추출해 그 안에서만 잰다
 # (body-unique). 추출 자체가 빈 문자열이면 아래 has 가 공허하게 통과할 수 있으니
