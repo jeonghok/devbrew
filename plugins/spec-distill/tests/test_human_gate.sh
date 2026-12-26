@@ -482,5 +482,18 @@ assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "P: 받음 줄만 �
 assert_contains "$(cat "$T/led.txt")" '줄 없음 — `계획 검토` 줄(계획 1)' "P: 줄 없음"
 assert_contains "$(cat "$T/led.txt")" "    사유: implement-plan-1-1.md 의 받음 줄이 있다" "P: 자취는 받음 줄이다"
 
+# 묶음 Q — 승인 뒤 고침 모으기(AC8): 결정 줄만 쌓은 동안은 승인이 낡지 않고, 설계 본문에 반영하면 낡고, 다시 승인받으면 풀린다
+repo_copy "$T0/q" new && ok "Q: 팀 레포를 세웠다(${TM})" || { no "Q: 팀 레포를 세우지 못했다"; finish; exit 1; }
+E1="$TM/jobs/E1"
+g checkout -q -b feature/tm-e1 main
+put "$E1/design.md" "$(printf '# 설계\n\n본문 하나\n')" && g commit -qm "E1 설계" && approved "spec 승인" E1 && push_br feature/tm-e1
+decide E1 '- 결정 · 2026-11-22 · 「승인 전 고침 — 다시 승인받을 때까지 지금 설계대로 한다」' && g add -- "$E1" && g commit -qm "E1 고침 쌓음" && push_br feature/tm-e1
+assert_eq "$(g show "origin/feature/tm-e1:$E1/INTENT.md" | grep -c '^- 결정 · 2026-11-22 · 「승인 전 고침')" "1" "Q: 준비 — 결정 줄이 브랜치 끝에 있다"
+check 0 "Q: 결정 줄만 쌓으면 승인이 낡지 않는다" --job E1 --stage plan --plan 1
+put "$E1/design.md" "$(printf '# 설계\n\n쌓인 고침을 반영한 본문\n')" && g commit -qm "E1 고침 반영" && push_br feature/tm-e1
+check 1 "Q: 본문에 반영하면 낡는다" --job E1 --stage plan --plan 1
+approved "spec 승인" E1 - - 2026-11-23 && push_br feature/tm-e1
+check 0 "Q: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
+
 use_repo "$T0/a"
 finish
