@@ -318,6 +318,19 @@ class Tasks(unittest.TestCase):
         out, _err, _rc = cp.tasks_output([(RM, r)])
         self.assertEqual([len(x.split("\t")) for x in out], [2])
 
+    def test_tasks_prints_setting_warnings_to_stderr(self):
+        note = "loop_max_rounds 값을 읽지 못했다"
+        for code, extra in ((0, {}), (3, {"format_errors": ["묶음 줄이 없다"]})):
+            with self.subTest(exit=code):
+                plain = report(BASE, code, settings={"warnings": []}, **extra)
+                warned = report(BASE, code, settings={"warnings": [note]}, **extra)
+                out, err, rc = cp.tasks_output([(RM, plain)])
+                got = cp.tasks_output([(RM, warned)])
+                self.assertEqual((got[0], got[2]), (out, rc))
+                self.assertNotIn(note, err)
+                self.assertIn(note, got[1])
+                self.assertTrue(got[1].startswith(err), got[1])   # 검사 불가 사유가 앞에 그대로 있다
+
     def test_not_on_default_prints_nothing(self):
         r = report([blk("R1", "설계 중", "in_progress")], 4)
         out, err, rc = cp.tasks_output([(RM, r)])
@@ -439,6 +452,41 @@ class InterviewFolders(unittest.TestCase):
         iv = self.view(self.OLD, self.OLD)
         self.assertEqual(len(iv["items"]), 1)
         self.assertIn("컨텍스트 쌓기: 진행 중 1개", cp.interview_lines(iv))
+
+    def link(self, rel, target):
+        path = self.top / rel.rstrip("/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(str(self.top / target), str(path))
+
+    def test_same_interview_folder_by_link_is_read_once(self):
+        name = "2026-10-15-t-context.state.md"
+        self.put(self.NEW, name)
+        self.link(self.OLD, self.NEW)
+        iv = self.view(self.NEW, self.OLD)
+        self.assertEqual([i["path"] for i in iv["items"]], [self.NEW + name])
+        self.assertEqual(iv["errors"], [])
+
+    def test_new_folder_linked_to_old_keeps_the_real_folder(self):
+        name = "2026-10-14-u-interview.state.md"
+        self.put(self.OLD, name, "interview-state")
+        self.link(self.NEW, self.OLD)
+        iv = self.view(self.NEW, self.OLD)
+        self.assertEqual([i["path"] for i in iv["items"]], [self.OLD + name])
+        self.assertEqual(iv["errors"], [])
+
+    def test_same_folder_by_other_spelling_counts_once(self):
+        self.put(self.NEW, "2026-10-15-t-context.state.md")
+        self.assertEqual(len(self.view(self.NEW, "./" + self.NEW)["items"]), 1)
+
+    def test_missing_or_unreadable_folder_is_not_compared(self):
+        self.put(self.NEW, "2026-10-15-t-context.state.md")
+        iv = self.view(self.NEW, self.OLD)   # 옛 폴더가 없다
+        self.assertEqual((len(iv["items"]), iv["errors"]), (1, []))
+        (self.top / "locked" / "interview").mkdir(parents=True)
+        os.chmod(str(self.top / "locked"), 0)
+        self.addCleanup(os.chmod, str(self.top / "locked"), 0o700)
+        iv = self.view(self.NEW, "locked/interview/")
+        self.assertEqual((len(iv["items"]), [e["path"] for e in iv["errors"]]), (1, ["locked/interview"]))
 
     def test_both_forms_and_finished_pair(self):
         self.put(self.NEW, "2026-10-15-a-context.state.md")

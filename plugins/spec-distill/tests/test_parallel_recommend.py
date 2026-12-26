@@ -374,9 +374,10 @@ E2_TABLE = _table("«e2e-k»", "K1")
 E2_HEAD = "### E2 plan/specs/E2-design.md(%s)"
 E2_BODY = "- E2 목표"
 UNVERIFIED = "설계 전 바탕인지 확인하지 못함"
-COUNT_LINE = ("머지됨 에픽 %d개는 이 에픽 설계 전에 끝난 바탕인지 확인하지 못해 실었다 — "
+COUNT_LINE = ("머지됨 · 끝남 에픽 %d개는 이 에픽 설계 전에 끝난 바탕인지 확인하지 못해 실었다 — "
               "머릿줄에 「설계 전 바탕인지 확인하지 못함」")
 NONE_LINE = "함께 진행된 에픽 없음"
+E1_ADDED = "\x00" + "c" * 40 + "\n\nA\ts/E1.md\n"   # 가짜 git 의 이력 — E1 설계문서를 더한 커밋
 
 
 class IntentsBuildUnit(unittest.TestCase):
@@ -404,7 +405,7 @@ class IntentsBuildUnit(unittest.TestCase):
                   {"id": "E2", "stage": "구현 중", "specs": ["s/E2.md"], "tip": "b" * 40},
                   {"id": "E3", "stage": "알 수 없음", "reason": "로드맵 형식 깨짐", "specs": []},
                   {"id": "E4", "stage": "설계 중", "specs": []}]
-        text, warns = self.build(blocks, [(("log",), (0, "c" * 40 + "\n", "")),
+        text, warns = self.build(blocks, [(("log",), (0, E1_ADDED, "")),
                                           (("show",), (128, "", "fatal: 경로 없음\n둘째 줄"))])
         lines = text.splitlines()
         self.assertEqual(lines[0], "기준 커밋 cccccccc — E1 의 설계문서를 처음 더한 커밋")
@@ -417,12 +418,27 @@ class IntentsBuildUnit(unittest.TestCase):
         self.assertEqual(len(warns), 2, warns)
         self.assertTrue(all("\n" not in w for w in warns), warns)
 
+    def test_finished_epic_is_not_shown_as_open(self):
+        blocks = [{"id": "E1", "stage": "구현 중", "specs": ["s/E1.md"]},
+                  {"id": "E2", "stage": "끝남", "specs": ["s/E2.md"], "tip": "b" * 40},
+                  {"id": "E3", "stage": "끝남", "kind": "decision", "specs": []}]
+        text, _w = self.build(blocks, [(("log",), (0, E1_ADDED, "")), (("cat-file",), (0, "", "")),
+                                       (("show", DEFAULT_REF + ":s/E2.md"), (0, "기본 브랜치의 글", "")),
+                                       (("show",), (0, "브랜치 끝의 글", ""))])
+        heads = [l for l in text.splitlines() if l.startswith("### ")]
+        self.assertEqual([h.split("(")[0] for h in heads], ["### E2 s/E2.md", "### E3"])
+        for h in heads:
+            self.assertIn("(끝남", h)
+            self.assertNotIn("열림", h)
+        self.assertIn("기본 브랜치의 글", text)
+        self.assertNotIn("브랜치 끝의 글", text)
+
     def test_first_parent_line_unreadable_keeps_partner(self):
         # 끝으로도 · 설계문서가 든 커밋으로도 확인하지 못했다 — 싣고, 머릿줄 표시와 첫 줄 영역의 개수로 알린다
         blocks = [{"id": "E1", "stage": "구현 중", "specs": ["s/E1.md"]},
                   {"id": "E2", "stage": "머지됨", "specs": ["s/E2.md"],
                    "branch_states": [{"branch": "w/e2", "tip": "b" * 40, "merged": "PR #1"}]}]
-        text, warns = self.build(blocks, [(("log",), (0, "c" * 40, "")), (("cat-file",), (0, "", "")),
+        text, warns = self.build(blocks, [(("log",), (0, E1_ADDED, "")), (("cat-file",), (0, "", "")),
                                           (("merge-base", "--is-ancestor"), (0, "", "")), (("show",), (0, "본문", "")),
                                           (("rev-list", "--first-parent"), (128, "", "fatal"))])
         lines = text.splitlines()
@@ -436,7 +452,7 @@ class IntentsBuildUnit(unittest.TestCase):
                   {"id": "E2", "stage": "머지됨", "kind": "bundle", "specs": ["s/E2.md"],
                    "branch_states": [{"branch": "w/e2", "tip": "b" * 40, "merged": "PR #1"}]}]
         events = "\x00" + "d" * 40 + "\n\nA\ts/E2.md\n"
-        answers = [(("log", "--first-parent"), (0, events, "")), (("log",), (0, "c" * 40, "")),
+        answers = [(("log", "--first-parent"), (0, events, "")), (("log",), (0, E1_ADDED, "")),
                    (("cat-file",), (0, "", "")), (("merge-base", "--is-ancestor"), (0, "", "")),
                    (("rev-list", "--first-parent"), (128, "", "fatal"))]
         text, warns = self.build(blocks, answers)
@@ -453,7 +469,7 @@ class IntentsBuildUnit(unittest.TestCase):
                   {"id": "E2", "stage": "머지됨", "kind": "bundle", "specs": ["s/E2.md"],
                    "branch_states": [{"branch": "w/e2", "tip": None, "merged": "PR #1"}]}]
         events = "\x00" + "d" * 40 + "\n\nA\ts/E2.md\n"
-        text, warns = self.build(blocks, [(("log", "--first-parent"), (0, events, "")), (("log",), (0, "c" * 40, "")),
+        text, warns = self.build(blocks, [(("log", "--first-parent"), (0, events, "")), (("log",), (0, E1_ADDED, "")),
                                           (("cat-file",), (0, "", "")), (("merge-base", "--is-ancestor"), (1, "", "")),
                                           (("show",), (0, "본문", ""))])
         self.assertIn("### E2 s/E2.md(머지됨)", text.splitlines())
@@ -772,6 +788,33 @@ class IntentsPack(RoadmapRepo):
         self.assertEqual(lines[1], COUNT_LINE % 1)
         self.assertEqual(lines[2], "")
         self.assertIn(COUNT_LINE % 1, warns)
+
+    def test_base_commit_follows_a_renamed_design_doc(self):
+        e1 = os.path.join(self.tmp, "E1")
+
+        def commit(msg):
+            self.git(e1, "add", "-A")
+            self.git(e1, "commit", "-m", msg)
+            self.git(e1, "push", "origin", "work/e1")
+            return self.git(e1, "rev-parse", "HEAD").strip()
+
+        def base():
+            return self.intents()[0].splitlines()[0].split()[2]
+        body = "".join("같은 틀의 줄 %d\n" % i for i in range(40))
+        # 같은 틀의 다른 문서가 먼저 있고, E1 의 설계문서는 그것을 베껴 더했다 — 베낀 원본의 커밋은 기준이 아니다
+        self.doc_on_trunk_first("plan/specs/other-design.md", text="# 다른 문서\n\n" + body)
+        self.start_design("E1", extra=E1_TABLE + "\n" + body)
+        c1 = self.git(e1, "rev-parse", "HEAD").strip()
+        self.assertEqual(base(), c1[:8])
+        self.git(e1, "mv", "plan/specs/E1-design.md", "plan/specs/E1-design-v2.md")
+        c2 = commit("이름 바꿈")
+        self.assertNotEqual(c1, c2)
+        self.assertEqual(base(), c1[:8])
+        # 거꾸로, 뒤에 E1 의 설계문서를 베껴 더한 다른 문서의 커밋도 기준이 아니다
+        text = Path(e1, "plan/specs/E1-design-v2.md").read_text(encoding="utf-8")
+        self.write(e1, "plan/specs/third-design.md", text.split("---\n", 2)[2])
+        commit("베낀 문서")
+        self.assertEqual(base(), c1[:8])
 
     def test_none(self):
         self.start_design("E1", extra=E1_TABLE)
