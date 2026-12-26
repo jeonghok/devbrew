@@ -189,7 +189,7 @@ def raw_source_block(payload_path: pathlib.Path, payload_text: str, raw_audit):
     try:
         state = raw_source.state_of(str(payload_path))
         v = raw_source.locate_from_state(state)
-    except ValueError as exc:   # 인자 꼴 · StateUnreadable
+    except (ValueError, OSError) as exc:   # 인자 꼴 · StateUnreadable · 확인할 수 없는 경로
         return "", f"원자료 판결을 받지 못했다 — {exc}"
     if v.kind != "FOUND":
         if raw_audit is not None:

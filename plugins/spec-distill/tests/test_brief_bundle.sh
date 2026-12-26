@@ -535,6 +535,15 @@ PY
   done
 done
 [[ $n13 -eq 6 ]] || no "RS13(양성): 갈래를 ${n13}개 돌았다(6 기대)"
+
+# RS14 — 상태 파일에 적힌 seed 경로를 확인할 수 없다(너무 긴 이름) → 파이썬 오류 전체가 아니라 사유 한 줄 · rc 2
+m14="$(rs_make "$RSD/r14" no-framing)"; s14="$(kv state "$m14")"
+sed "s/^seed: .*/seed: $(printf 'a%.0s' {1..300}).md/" "$s14" > "$RSD/s14" && cp "$RSD/s14" "$s14"
+[[ "$(grep -c '^seed: aaaa' "$s14")" = 1 ]] || no "RS14(전제): 상태 파일의 seed 줄을 바꾸지 못했다"
+o14="$(python3 "$B" "$(kv brief "$m14")" "$(kv audit "$m14")" 2>"$RSD/e14")"; r14=$?
+{ [[ $r14 -eq 2 ]] && [[ -z "$o14" ]] && [[ "$(grep -c . "$RSD/e14")" = 1 ]] && grep -q '^원자료 판결을 받지 못했다 — ' "$RSD/e14"; } \
+  && ok "RS14: seed 경로를 확인할 수 없으면 rc 2 · 빈 출력 · 사유 한 줄" \
+  || no "RS14: rc $r14 · 출력 ${#o14}자 — $(tail -n 3 "$RSD/e14")"
 rm -rf "$RSD"
 
 exit $fail
