@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""single_roadmap.py — 나누지 않은 일을 에픽 하나(E1)짜리 로드맵으로 리더에게 넘기는 명령들. 옛 형식 로드맵에만 쓴다.
+"""single_roadmap.py — 나누지 않은 일을 에픽 하나(E1)짜리 로드맵으로 리더에게 넘기는 명령들.
 
 명령줄(모두 앞에 `[--root <레포>]` 를 받는다 — 없으면 지금 폴더이고, 상대 경로는 그 기준이다):
   make --brief <brief> [--spec <설계문서 레포 상대경로>] --name <에픽 이름> --intent <한 줄> --scope <한 줄>
        [--paths <경로 예약>] [--branch <에픽 브랜치>] [--flow <흐름> --output <산출물>]
-       --approval <고른 글> --date <YYYY-MM-DD>
+       --approval <고른 글> --date <YYYY-MM-DD> [--layout team]
       --spec 이 있으면 설계문서를 가리키는 브랜치 에픽(--branch 가 있어야 한다), 없으면 묶음 에픽이다.
       그 설계문서가 --branch 의 로컬 브랜치 끝 커밋에 없으면 거절한다.
       묶음 에픽의 브랜치는 --branch 가 없으면 `<지금 브랜치>-e1` 이다. 에픽 브랜치가 기본 브랜치면 거절하고,
       기본 브랜치를 알 수 없으면 확인하지 못했다고 stderr 로 내고 만든다.
       brief 옆 상태 파일의 `## 분해안` 절에 한 줄짜리 표를 쓰고 `roadmap_write.py create` 를 부른다.
       brief 는 고치지 않는다. 커밋하지 않는다.
+      --layout team 이면 새 형식으로 만든다 — `roadmap_write.py original` 로 원자료 사본을 먼저 만들고(brief · audit 이
+      커밋돼 있어야 한다) 표의 지시 원문 범위에 그 사본 전체를 적는다. 새 형식에는 브랜치 에픽이 없어 --spec 이 있어도
+      묶음 에픽이다 — 설계문서의 경로는 로드맵에 적지 않는다. 실패하면 두 명령이 쓴 것까지 부르기 전대로 되돌린다.
       첫 줄: `single-roadmap: CREATED <로드맵 레포 상대경로>` | `single-roadmap: REFUSED <사유>`
   path --brief <brief>
       그 brief 의 로드맵 경로를 이름에서 얻는다(`make` 가 만드는 자리). 로드맵이 있는지는 보지 않고, 레포 설정의 알림은
@@ -70,6 +73,8 @@ import roadmap_render as R  # noqa: E402
 import roadmap_write as W  # noqa: E402
 import section6  # noqa: E402
 import state_path  # noqa: E402
+import team_files  # noqa: E402
+import team_layout  # noqa: E402
 from check_brief import SPLIT_LINE_PREFIX, payload_is_split  # noqa: E402
 from lookout_epics import doc_title  # noqa: E402
 
@@ -199,6 +204,14 @@ def _transact(txn: W.Txn, body) -> None:
         raise Stop(3, str(exc))
 
 
+def _writer(top: Path, *args: str) -> str:
+    """로드맵 생성기의 명령 하나를 돌려 그 화면 글을 돌려준다."""
+    p = subprocess.run([sys.executable, str(GENERATOR), *args], cwd=str(top), capture_output=True)
+    if p.returncode != 0:
+        raise Stop(1, "생성기가 실패했다(rc %d) — %s" % (p.returncode, _tail(p)))
+    return p.stdout.decode("utf-8", "replace")
+
+
 def _generate(top: Path, out: Path, state: Path, new_state: str, args: list) -> str:
     """상태 파일에 표를 쓰고 생성기를 불러 그 화면 글을 돌려준다. 실패하면 상태 파일은 원래 바이트로, 새 폴더와 새 파일은 없던 대로 되돌린다."""
     txn = W.Txn()
@@ -210,10 +223,45 @@ def _generate(top: Path, out: Path, state: Path, new_state: str, args: list) -> 
             if not os.path.lexists(str(path)):
                 txn.created.append(path)
         txn.write(state, new_state)
-        p = subprocess.run([sys.executable, str(GENERATOR), "create"] + args, cwd=str(top), capture_output=True)
-        if p.returncode != 0:
-            raise Stop(1, "생성기가 실패했다(rc %d) — %s" % (p.returncode, _tail(p)))
-        said.append(p.stdout.decode("utf-8", "replace"))
+        said.append(_writer(top, "create", *args))
+
+    _transact(txn, body)
+    return "".join(said)
+
+
+def _team_paths(top: Path, team: team_layout.Team) -> list:
+    """새 형식의 생성기가 만들 수 있는 자리 가운데 지금 있는 것 — 공통 문서와 그 폴더, 팀 폴더 아래 전부. 폴더가 그 안의 것보다
+    먼저 온다. 링크는 따라가지 않는다."""
+    docs = [top / rel for rel in team_layout.common_docs(team.roadmaps_dir)]
+    found = [p for doc in docs for p in (doc.parent, doc) if os.path.lexists(str(p))]
+    for folder, dirs, files in os.walk(str(top / team.dir)):
+        found += [Path(folder) / name for name in dirs + files]
+    return found
+
+
+def _generate_team(top: Path, team: team_layout.Team, brief: str, state: Path, new_state, args: list) -> str:
+    """원자료 사본을 만들고, 그 줄 수로 new_state 가 지은 상태 파일을 쓰고, 생성기를 불러 두 명령의 화면 글을 돌려준다.
+    실패하면 상태 파일과 있던 원자료 사본은 원래 바이트로, 두 명령이 만든 파일과 폴더는 없던 대로 되돌린다."""
+    txn = W.Txn()
+    said = []
+    out, original = top / team.dir, top / team.original
+    before = set(_team_paths(top, team))
+    copied = original.read_bytes() if original.is_file() and not original.is_symlink() else None
+
+    def body():
+        txn.ensure_dir(out)
+        try:
+            said.append(_writer(top, "original", "--brief", brief, "--out", str(out)))
+            total = team_files.line_count(_read(str(original), keep_newlines=True).encode("utf-8"))
+            txn.write(state, new_state(total))
+            said.append(_writer(top, "create", "--layout", team_layout.LAYOUT_TEAM, *args))
+        except BaseException:   # 앞 명령은 이미 끝났고 뒤 명령은 되돌리지 못하고 죽었을 수 있다 — 생긴 것을 거래에 적는다
+            for path in _team_paths(top, team):
+                if path not in before and path not in txn.dirs:
+                    (txn.dirs if path.is_dir() and not path.is_symlink() else txn.created).append(path)
+            if copied is not None and original.read_bytes() != copied:   # 있던 사본의 끝에 이번 brief 의 말이 붙었다
+                txn.saved[original] = copied
+            raise
 
     _transact(txn, body)
     return "".join(said)
@@ -280,15 +328,25 @@ def cmd_make(a, root: Path) -> int:
         non_s, s_ids, _k = M.brief_universe(brief_text, audit_text)
     except M.FormatError as exc:
         raise Stop(3, "번호를 셀 수 없다: %s" % exc)
-    row = R.Row(EPIC, a.name, R.KIND_BRANCH if a.spec else R.KIND_BUNDLE, a.spec or "", a.intent, a.scope,
+    points = a.spec if a.layout is None else None   # 새 형식에는 설계문서를 가리키는 블록이 없다
+    row = R.Row(EPIC, a.name, R.KIND_BRANCH if points else R.KIND_BUNDLE, points or "", a.intent, a.scope,
                 deps=NONE, branch=branch, reserved=a.paths, ids=sorted(non_s | s_ids, key=M.id_sort_key),
                 extras={"흐름": a.flow, "산출물": a.output} if a.flow else {})
-    section = R.format_table([row]) + "\n승인: 「%s」\n" % a.approval
     roadmap = _roadmap_path(top, brief)
     out = (top / roadmap).parent
-    said = _generate(top, out, Path(state), with_plan(state_text, section),
-                     ["--brief", brief, "--audit", audit, "--plan-table", state, "--out", str(out),
-                      "--title=" + title, "--date", a.date, "--approval=" + a.approval])
+    args = ["--brief", brief, "--audit", audit, "--plan-table", state, "--out", str(out),
+            "--title=" + title, "--date", a.date, "--approval=" + a.approval]
+
+    def new_state(total: Optional[int] = None) -> str:
+        """표를 넣은 상태 파일 글. total 은 원자료 사본의 줄 수다 — 에픽 하나가 그 전부를 맡는다."""
+        row.ranges = [] if total is None else [(1, total)]
+        return with_plan(state_text, R.format_table([row], a.layout) + "\n승인: 「%s」\n" % a.approval)
+
+    if a.layout is None:
+        said = _generate(top, out, Path(state), new_state(), args)
+    else:
+        folder, name = posixpath.split(posixpath.dirname(roadmap))
+        said = _generate_team(top, team_layout.Team(folder + "/", name), brief, Path(state), new_state, args)
     print(VERDICT + "CREATED " + roadmap)
     sys.stdout.write(said)   # 생성기의 알림(위험 번호를 줄 순서로 매겼다 등)을 버리지 않는다
     return 0
@@ -681,6 +739,7 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--paths", default=NONE)
     m.add_argument("--flow")
     m.add_argument("--output")
+    m.add_argument("--layout", choices=team_layout.LAYOUTS)
     p = sub.add_parser("path")
     p.add_argument("--brief", required=True)
     u = sub.add_parser("usable")

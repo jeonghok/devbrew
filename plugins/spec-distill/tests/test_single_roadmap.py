@@ -265,6 +265,88 @@ class Make(unittest.TestCase):
         self.assertIn("origin/HEAD", self.err)
 
 
+class MakeTeam(unittest.TestCase):
+    """새 형식(`--layout team`) — 원자료 사본이 커밋된 출처만 받고 생성기가 기본 브랜치를 읽으므로, 사례마다 원격이 있는 레포에
+    brief · audit · 상태 파일을 커밋해 둔다."""
+    SAY, SPEC = Make.SAY, Make.SPEC
+    place, make, refused, on_branch, block = Make.place, Make.make, Make.refused, Make.on_branch, Make.block
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        t = Path(os.path.realpath(tmp.name))
+        self.root = t / "repo"
+        init_bare(t / "origin.git")
+        git(t, "init", "-q", "-b", "trunk", "repo")
+        git(self.root, "remote", "add", "origin", str(t / "origin.git"))
+        git(self.root, "commit", "-q", "--allow-empty", "-m", "처음")
+        git(self.root, "push", "-q", "origin", "trunk")
+        git(self.root, "remote", "set-head", "origin", "trunk")
+        git(self.root, "switch", "-q", "-c", "feature/topic")
+        self.place("2026-01-02-topic-context")
+        git(self.root, "add", "docs")
+        git(self.root, "commit", "-q", "-m", "brief")
+        self.team = (self.root / RM).parent
+
+    def folders(self):
+        """docs 아래의 폴더들 — `refused` 는 파일만 견주므로 빈 폴더는 여기서 본다."""
+        return sorted(str(p.relative_to(self.root)) for p in (self.root / "docs").rglob("*") if p.is_dir())
+
+    def test_make_team(self):
+        rc, out = self.make(*self.SAY, "--layout", "team")
+        self.assertEqual((rc, out.splitlines()[:1]), (0, ["single-roadmap: CREATED " + RM]), out + self.err)
+        self.assertIn("\nlayout: team\n", (self.root / RM).read_text(encoding="utf-8"))
+        total = (self.team / "intent/original.md").read_bytes().count(b"\n")
+        self.assertIn("- 범위: intent/original.md 1–%d행" % total,
+                      (self.team / "jobs/E1/INTENT.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.team / "E1.md").exists())
+        self.assertIn("원자료 사본을 썼다", out)              # 앞 명령의 글도 삼키지 않는다
+        self.assertEqual(self.brief.read_bytes(), BRIEF_BYTES)
+
+    def test_make_team_with_a_spec_is_a_bundle_row(self):   # 새 형식의 생성기는 「브랜치」 행을 거절한다
+        self.on_branch("feature/work", self.SPEC)
+        rc, out = self.make(*self.SAY, "--layout", "team", "--spec", self.SPEC, "--branch", "feature/work")
+        self.assertEqual(rc, 0, out + self.err)
+        self.assertIn("- 브랜치: feature/work", self.block())
+        self.assertIn("- 묶음: jobs/E1/sources.md", self.block())
+        self.assertNotIn("- spec: " + self.SPEC, self.block())
+
+    def test_make_team_with_a_flow(self):   # 선택 칸 여섯과 범위 칸이 함께 있는 표
+        rc, out = self.make(*self.SAY, "--layout", "team", "--flow", "조사", "--output", "docs/research/x.md")
+        self.assertEqual(rc, 0, out + self.err)
+        self.assertIn("- 산출물: docs/research/x.md", self.block())
+
+    def test_make_team_failure_leaves_nothing(self):   # 원자료는 써지고 생성에서 멈춘다
+        git(self.root, "remote", "remove", "origin")
+        before = self.folders()
+        self.assertIn("생성기가 실패했다", self.refused("--layout", "team"))
+        self.assertEqual(self.folders(), before)
+        self.assertEqual(git(self.root, "status", "--porcelain", "--ignored"), "")
+
+    def test_make_team_failure_keeps_what_was_there(self):
+        # 앞서 만든 원자료 사본에는 이번 brief 의 말이 덧붙었다가, 생성이 실패하면 원래 바이트로 돌아온다
+        git(self.root, "remote", "remove", "origin")
+        roadmaps = self.root / ROADMAPS
+        for path, text in ((roadmaps / "leader/CLAUDE.md", "우리 리더 글\n"), (self.team / "메모.md", "남의 글\n")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        (self.team / "jobs").mkdir()   # 부르기 전부터 있던 빈 폴더
+        made = subprocess.run([sys.executable, str(F.SCRIPTS / "roadmap_write.py"), "original", "--brief", str(self.brief),
+                               "--out", str(self.team)], cwd=str(self.root), env=ENV, capture_output=True, encoding="utf-8")
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        self.brief.write_bytes(BRIEF_BYTES.replace(b"## 7. ", "  > 뒤에 더한 말\n\n## 7. ".encode("utf-8")))
+        git(self.root, "commit", "-q", "-m", "brief 고침", "--", str(self.brief))
+        before = self.folders()
+        self.assertIn("생성기가 실패했다", self.refused("--layout", "team"))
+        self.assertEqual(self.folders(), before)
+
+    def test_make_team_refuses_an_uncommitted_brief(self):
+        self.brief.write_bytes(BRIEF_BYTES + b"\n")
+        before = self.folders()
+        self.assertIn("커밋되지 않은 변경이 있다", self.refused("--layout", "team"))
+        self.assertEqual(self.folders(), before)
+
+
 class Usable(unittest.TestCase):
     """리더로 갈 수 있는 레포인가 — git 만 있는 PATH 에 가짜 gh 를 더하거나 뺀다. gh 의 로그인 목록은 임시 설정 폴더의
     hosts.yml 이고, SSH 별칭을 푸는 ssh 도 가짜다. 진짜 gh · ssh · 네트워크는 부르지 않는다."""

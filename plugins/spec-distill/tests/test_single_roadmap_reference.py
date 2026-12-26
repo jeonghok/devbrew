@@ -299,6 +299,59 @@ class Reference(unittest.TestCase):
         self.assertIn("안쪽", paragraph_with(section(DOC, "## 만들기"), "git 이 막히면"))
 
 
+class TeamLayout(unittest.TestCase):
+    """새 형식(`layout: team`)으로 넘기는 길에서만 달라지는 걸음."""
+    HEADING = "### 바로 설계한 일 — 새 형식"
+
+    def steps(self):
+        made = section(DOC, "## 만들기")
+        return made[made.index(self.HEADING):]
+
+    def test_both_paths_say_how_to_make_the_team_layout(self):
+        # 깨지면: 새 형식으로 해 달라고 한 사용자의 로드맵이 옛 형식으로 만들어지거나, 붙인 인자를 명령이 거절한다
+        made = section(DOC, "## 만들기")
+        makes = [args for args in commands(made) if "make" in args]
+        self.assertEqual(len(makes), 2)
+        self.assertEqual(made.count("새 형식이면 끝에 `--layout team` 을 붙인다"), len(makes))
+        for args in makes:
+            self.assertEqual(single_roadmap.build_parser().parse_args(args + ["--layout", "team"]).layout, "team")
+
+    def test_the_new_layout_is_only_for_those_who_asked(self):
+        # 깨지면: 말하지 않은 사용자가 새 형식을 받거나, 형식을 묻는 질문을 받는다
+        self.assertIn("말했을 때만", sentence_with(DOC, "사용자가 새 형식으로 해 달라고"))
+        self.assertIn("묻지 않고 옛 형식", sentence_with(DOC, "말하지 않았으면 묻지"))
+
+    def test_the_brief_is_committed_before_make(self):
+        # 깨지면: 원자료 사본이 커밋되지 않은 brief 를 거절해 새 형식의 바로 설계한 일이 늘 멈춘다
+        self.assertIn("`make` 앞에", paragraph_with(self.steps(), "1. **brief 커밋.**"))
+
+    def test_no_approval_line_before_the_move(self):
+        # 깨지면: 곧 옮길 문서에 옛 형식의 승인 줄이 적혀, 승인받지 않은 판을 승인된 것으로 읽는다
+        step = paragraph_with(self.steps(), "2. **승인 줄 없는 커밋.**")
+        self.assertIn("돌지 않는다", sentence_with(step, "`roadmap-approval` 펜스"))
+
+    def test_the_design_moves_before_the_branch_is_let_go(self):
+        # 깨지면: 정리로 작업 브랜치를 놓은 뒤에 옮긴 커밋이 어느 브랜치에도 남지 않는다
+        self.assertIn("2(정리) 앞에", paragraph_with(self.steps(), "3. **합치기.**"))
+        self.assertIn("1 과 2 사이에", sentence_with(section(DOC, "## 리더로 넘기기"), "의 3 · 4 를 한다"))
+
+    def test_the_leader_waits_for_the_move(self):
+        # 깨지면: 과제 폴더에 설계문서가 없는 채로 리더가 시작해, 끝난 설계를 처음부터 다시 한다
+        rule = paragraph_with(self.steps(), "**4 를 커밋하기 전에는")
+        self.assertIn("리더를 부르지 않고", rule)
+        self.assertIn("「새 형식의 설계문서를 아직 옮기지 않았다」", rule)
+        stopped = section(DOC, "## 되지 않을 때")
+        row = paragraph_with(stopped, "| 새 형식의 설계문서를 아직 옮기지 않았다")
+        self.assertNotIn("/spec-distill:epic-conductor", row)
+        self.assertLess(stopped.index(row), stopped.index("| PR 은 열렸고 머지되지 않았다 |"))
+
+    def test_the_moved_design_is_approved_again(self):
+        # 깨지면: 앞 게이트의 승인을 옮긴 문서의 승인으로 여겨, 계획 묶음이 승인 줄 없음으로 멈춘다
+        self.assertIn("한 번 더 묻는다", sentence_with(self.steps(), "이미 승인한 문서여도"))
+        hand = section(DOC, "## 리더로 넘기기")
+        self.assertRegex(sentence_with(hand, "계획 담당자부터 보낸다"), r"옛 형식이면")
+
+
 class PrRefusal(unittest.TestCase):
     def test_a_pr_refused_for_a_missing_roadmap_is_not_sent_to_merge(self):
         # 깨지면: 로드맵이 없는 커밋을 머지한 뒤 리더를 부르라고 안내한다
