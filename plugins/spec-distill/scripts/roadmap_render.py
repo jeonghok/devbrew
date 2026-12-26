@@ -19,7 +19,7 @@ import team_files  # noqa: E402
 import team_layout  # noqa: E402
 from brief_body import section4_items  # noqa: E402
 from roadmap_model import (  # noqa: E402
-    BLOCK_ID_RE, EXTRA_FIELDS, KEY_RE, RC_RE, FormatError, brief_risk_numbers, brief_section, brief_universe, bundle_ids, section5_lines,
+    BLOCK_ID_RE, EXTRA_FIELDS, KEY_RE, RC_RE, RISK_LINE_RE, FormatError, brief_risk_numbers, brief_section, brief_universe, bundle_ids, section5_lines,
     field_text, id_sort_key, is_quote, is_team, parse_ids, parse_roadmap, section_body)
 
 TABLE_HEADING = "## 분해안"
@@ -306,9 +306,19 @@ def _merge_s6(b6: str, a6: str) -> str:
 
 def _section4_index(brief: str) -> dict:
     """§4 «key» → 그 key 가 머리 줄에 있는 항목(머리 줄 + 들여쓴 본문 줄). 항목 규칙은 게이트의
-    `brief_body.section4_items` 하나다. 본문 줄에만 있는 key 는 그 항목으로 간다. 항목 밖 줄의 key 는 세지 않는다."""
+    `brief_body.section4_items` 하나다. 본문 줄에만 있는 key 는 그 항목으로 간다. 항목 밖 줄의 key 는 세지 않는다.
+    본문 줄은 원문의 들여쓰기 그대로 싣는다 — `section4_items` 는 앞뒤 공백을 걷어 내므로 원래 줄을 차례로 찾는다."""
     out = {}
-    items = [(head, "\n".join([head] + ["  " + b for b in body]), body) for head, body in section4_items(_body(brief, "## 4."))]
+    s4 = _body(brief, "## 4.")
+    raw = iter(brief_body.split_lines(brief_body.FENCE_RE.sub("", s4)))   # `section4_items` 가 읽는 줄과 같다
+
+    def original(stripped):
+        return next(line for line in raw if line.strip() == stripped).rstrip()
+
+    items = []
+    for head, body in section4_items(s4):
+        original(head)   # 머리 줄을 지나야 항목 밖의 같은 글 줄을 본문으로 잡지 않는다
+        items.append((head, "\n".join([head] + [original(b) for b in body]), body))
     for head, text, _body_lines in items:
         for key in KEY_RE.findall(head) + RC_RE.findall(head):
             out[key] = text
@@ -415,8 +425,13 @@ def bundle_parts(r: Row, idx: BriefIndex) -> tuple:
             keys.append(idx.lines[t])
     c_d = pick(lambda t: t[:1] in ("C", "D") and t[1:].isdigit())
     oq = pick(lambda t: t.startswith("OQ"))
+    def carried_by_k(line):   # 번호가 박힌 §5 위험 줄이고 그 K 번호도 배정됐다 — K 줄이 같은 위험을 싣는다
+        m = RISK_LINE_RE.match(line)
+        return bool(m) and m.group(1) in ids
+
     def cited(prefix):   # §4 머리의 항목 · §5 의 줄들 — brief 에 나온 차례(§4 가 §5 앞)
-        return [line for t in ids if t.startswith(prefix) for line in ([idx.lines[t]] if t in idx.lines else []) + idx.s5.get(t, [])]
+        return [line for t in ids if t.startswith(prefix) for line in ([idx.lines[t]] if t in idx.lines else [])
+                + [s for s in idx.s5.get(t, []) if not carried_by_k(s)]]
     rest = cited("RC") + cited("ST") + [idx.k_lines[t] for t in ids if t.startswith("K")]
     groups = tuple(list(dict.fromkeys(g)) for g in (c_d, oq, keys, rest))   # 한 줄에 번호 둘이어도 그 줄은 한 번만
     if len(team_files.SOURCE_PARTS) != len(groups):

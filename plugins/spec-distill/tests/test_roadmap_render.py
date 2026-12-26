@@ -557,6 +557,37 @@ class TeamParts(unittest.TestCase):
         finally:
             R.team_files.SOURCE_PARTS = saved
 
+    def parts(self, ids, s5=None, s4=""):
+        """MINI_BRIEF 의 §5 본문을 s5 로 바꾸거나 §4 첫 항목에 본문 s4 를 달아, 배정 번호가 ids 인 A1 의 칸을 낸다."""
+        brief = MINI_BRIEF
+        if s5 is not None:
+            head, rest = brief.split("## 5. 기각 · Blind Spots\n\n")
+            brief = head + "## 5. 기각 · Blind Spots\n\n" + s5 + "\n## 6." + rest.split("\n## 6.")[1]
+        brief = brief.replace("[→ OQ3]\n\n## 5.", "[→ OQ3]\n" + s4 + "\n## 5.")
+        row = self.rows[1]
+        row.ids = ids
+        return R.bundle_parts(row, R.index_brief(brief, MINI_AUDIT))[1]
+
+    NUMBERED_RISK = "- 위험 K1 — 숨은 가정: 가정 하나 [RC1]\n"
+
+    def test_risk_named_by_two_ids_appears_once(self):
+        rest = self.parts(["RC1", "K1"], s5=self.NUMBERED_RISK)["기각 · 위험"]
+        self.assertEqual(sum("가정 하나" in line for line in rest), 1)
+        self.assertIn("- K1 — 위험 — 숨은 가정: 가정 하나 [RC1]", rest)
+
+    def test_risk_named_only_by_rc_stays(self):
+        rest = self.parts(["RC1"], s5=self.NUMBERED_RISK)["기각 · 위험"]
+        self.assertEqual(sum("가정 하나" in line for line in rest), 1)
+
+    def test_unnumbered_risks_with_same_rc_both_stay(self):   # K 번호가 없는 옛 brief — 다른 위험 둘이 같은 RC 를 든다
+        s5 = "- 위험 — 숨은 가정: 가정 하나 [RC1]\n- 위험 — 실패 양식: 실패 하나 [RC1]\n"
+        rest = self.parts(["RC1"], s5=s5)["기각 · 위험"]
+        self.assertEqual(sum("위험 — " in line for line in rest), 2)
+
+    def test_section4_body_keeps_indent(self):
+        got = self.parts(["«alpha»"], s4="    네 칸 본문\n")["웹 근거"]
+        self.assertIn("\n    네 칸 본문", "\n".join(got))
+
     def team_roadmap(self):
         return ("---\ntype: roadmap\nlayout: team\nsource_brief: b.md\n---\n\n## 에픽\n\n" + R.render_block(
             R.parse_table(team_table(TEAM_E), "team")[0], "team") + "\n" + R.render_block(
