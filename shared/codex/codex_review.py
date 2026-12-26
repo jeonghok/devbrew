@@ -261,8 +261,9 @@ def project_roots(project: Path, env: dict = None) -> list:
         found.append(Path(first[len(head):]))
     # 서브모듈이면 git 은 본 checkout 자리에 기록 폴더(.git/modules/…)를 답한다. 진짜 자리는 그 폴더가 안다
     main = _run([*IN_STORE, "-C", str(found[1]), "rev-parse", "--show-toplevel"], str(found[1]), _without_git_variables())
-    if main and main[0] == 0:
-        found.append(Path(os.fsdecode(main[1]).split("\n")[0]))
+    top = os.fsdecode(main[1]).split("\n")[0] if main and main[0] == 0 else ""
+    if os.path.isdir(top):   # git 은 설정에 적힌 자리를, 그 폴더가 없어져도 답한다
+        found.append(Path(top))
     # GIT_DIR 만 켜져 있으면 git 은 지금 폴더를 맨 위라고 한다. 폴더로만 찾은 맨 위도 본다 — 폴더로는 레포가 아닐 수도 있다
     done = _run(["git", "-C", str(project), "rev-parse", "--show-toplevel"], str(project), _without_git_variables())
     if done and done[0] == 0:
@@ -272,15 +273,26 @@ def project_roots(project: Path, env: dict = None) -> list:
 
 def lost_main_checkouts(roots: list) -> list:
     """본 checkout 을 찾지 못한 기록 폴더들. 기록을 다른 곳에 둔 레포(`--separate-git-dir` · `.git` 이 링크)의 연결된 worktree 에서는 git 도 모른다.
-    그 기록 폴더의 이름이 `.git` 이면 git 이 그 위 폴더를 본 checkout 이라고 답해 여기서 찾지 못한다."""
+    git 이 묻는 데 답하지 않아도 찾지 못한 것이다."""
     env = _without_git_variables()
 
-    def ask(place, question):
-        done = _run([*IN_STORE, "-C", str(place), "rev-parse", question], str(place), env)
+    def ask(place, *question):
+        done = _run([*IN_STORE, "-C", str(place), *question], str(place), env)
         return os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else ""
-    tops = {place: ask(place, "--show-toplevel") for place in roots}
-    known = {os.path.realpath(ask(place, "--absolute-git-dir")) for place in roots if tops[place]}
-    return [place for place in roots if not tops[place] and ask(place, "--is-bare-repository") == "false" and os.path.realpath(str(place)) not in known]
+
+    def checkout(place) -> bool:
+        """git 이 답한 자리가 진짜인가. git 은 없는 폴더도 답하고, 기록 폴더의 이름이 `.git` 이면 그 위 폴더를 답한다."""
+        top = ask(place, "rev-parse", "--show-toplevel")
+        if not top:
+            return os.path.lexists(os.path.join(str(place), ".git"))
+        try:
+            return os.listdir(top) != [".git"] or not ask(top, "ls-files")
+        except OSError as exc:
+            return not isinstance(exc, (FileNotFoundError, NotADirectoryError))
+    stores = {place: os.path.realpath(ask(place, "rev-parse", "--absolute-git-dir") or str(place)) for place in roots}
+    known = {place: checkout(place) for place in roots}
+    found = {stores[place] for place in roots if known[place]}
+    return [place for place in roots if not known[place] and stores[place] not in found and ask(place, "rev-parse", "--is-bare-repository") != "true"]
 
 
 def session_roots(folder: Path, home: Path) -> tuple:
@@ -903,6 +915,23 @@ def _session_shaped(folder: Path) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,}|[A-Za-z0-9._-]+-[0-9a-f]{16}", folder.name)) and not folder.is_symlink()
 
 
+def _last_try(run: Run) -> int:
+    """닫아 본 때. 상태 파일의 ctime 에 남는다."""
+    try:
+        return os.lstat(_state_path(run)).st_ctime_ns
+    except OSError:
+        return 0
+
+
+def _mark_try(run: Run) -> None:
+    """닫아 본 것을 뒤로 보낸다 — 닫히지 않는 하나가 늘 앞에서 나머지를 막지 않게. 시각을 그대로 다시 적으면 ctime 만 바뀐다."""
+    try:
+        info = os.lstat(_state_path(run))
+        os.utime(_state_path(run), ns=(info.st_atime_ns, info.st_mtime_ns), follow_symlinks=False)
+    except OSError:   # 차례가 바뀌지 않을 뿐이다
+        pass
+
+
 def _close_leftovers(run_dir: Path) -> bool:
     """이 리뷰의 앞 실행은 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓.
     다른 세션의 것은 하루가 넘었을 때만 닫고, 닫지 못하면 알리고 넘어간다."""
@@ -917,12 +946,13 @@ def _close_leftovers(run_dir: Path) -> bool:
                     old.append(run)
             except Stop as exc:
                 say("다른 세션이 남긴 실행을 읽지 못했다 — %s" % exc)
-    old.sort(key=lambda run: run.started_at)
+    old.sort(key=_last_try)
     for i, run in enumerate(old):
         try:
             close_run(run, True)
         except (Stop, OSError) as exc:
             say("다른 세션이 남긴 실행을 치우지 못했다 — %r: %s" % (str(_state_path(run)), exc))
+            _mark_try(run)
             if _reason(exc) not in ("window_alive", "hc_missing"):   # 바로 실패한 것이다 — 늘 못 치우는 하나가 뒤의 것까지 남기지 않게 한다
                 continue
             if old[i + 1:]:   # 끝나지 않는 창은 하나에 10초쯤 든다. 부른 쪽의 시간을 다 쓰지 않게 멈춘다

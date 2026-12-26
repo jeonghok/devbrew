@@ -417,9 +417,8 @@ class CodexWindowTest(unittest.TestCase):
                 self.assertIn(word, line)
 
     def test_a_window_that_does_not_close_does_not_keep_the_others(self):
-        folders = {sid: self.session(sid, run_id) for sid, run_id in (("stucksess010", "0a1b2c30"), ("stucksess011", "0a1b2c31"))}
-        first = next(p.name for p in (self.repo / ".claude/quality-gates").iterdir() if p.name in folders)   # 정리가 보는 차례다
-        stuck, other = folders.pop(first), *folders.values()
+        # 정리는 닫아 본 지 오래된 것부터, 여기서는 먼저 만든 것부터 본다
+        stuck, other = (self.session(sid, run_id) for sid, run_id in (("stucksess010", "0a1b2c30"), ("stucksess011", "0a1b2c31")))
         Path(str(stuck[2]) + ".stuck").touch()
         told = self.gc()
         self.assertEqual(([p.exists() for p in stuck], [p.exists() for p in other]), ([True] * 3, [False] * 3), told)
@@ -509,10 +508,7 @@ class CodexWindowTest(unittest.TestCase):
         self.assertEqual([p.exists() for p in (folder, copy, window)], [False] * 3)
 
     def test_a_stuck_window_does_not_keep_the_closed_folders(self):
-        folders = {"closdsess00%d" % i: "0a1b2c3%d" % i for i in range(5)}
-        for sid, run_id in folders.items():
-            self.session(sid, run_id)
-        first, *others = [p for p in (self.repo / ".claude/quality-gates").iterdir() if p.name in folders]   # 정리가 보는 차례다
+        first, *others = [self.session("closdsess00%d" % i, "0a1b2c3%d" % i)[0] for i in range(5)]   # 먼저 만든 것부터 본다
         for folder in others:
             path = next(folder.glob("codex/run-*.json"))
             path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "closed": True}), encoding="utf-8")

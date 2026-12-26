@@ -827,6 +827,56 @@ class Start(StartBase):
             self.assertEqual((r.code, r.err.count("본 checkout")), (0, 0), r.err)
             self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
 
+    def test_a_main_checkout_that_only_seems_known_is_told(self):
+        def git(*words):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *map(str, words)], check=True)
+
+        def told(folder):
+            r = self.start("--session-dir", str(folder))
+            self.assertEqual(r.code, 0, r.err)
+            return r.err.count("본 checkout"), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word)
+        apart, linked, gone = self.top / "apart", self.top / "linked", self.top / "gone"
+        for name in ("apart-store", "linked-store"):
+            (self.top / name).mkdir()
+        git("init", "-q", "--separate-git-dir", self.top / "apart-store/.git", apart)
+        git("init", "-q", linked)
+        (linked / ".git").rename(self.top / "linked-store/.git")
+        (linked / ".git").symlink_to(self.top / "linked-store/.git")
+        git("init", "-q", "--separate-git-dir", self.top / "gone.git", gone)
+        for main in (apart, linked, gone):
+            self.put(main / "a.txt")
+            git("-C", main, "add", "a.txt")
+            git("-C", main, "commit", "-q", "-m", "x")
+            git("-C", main, "worktree", "add", "-q", "--detach", "%s-tree" % main)
+        # 기록 폴더의 이름이 .git 이면 git 은 그 위 폴더를 본 checkout 이라고 답한다
+        for main in (apart, linked):
+            with self.subTest(main.name):
+                secret = self.put(main / ".env")
+                self.assertEqual((told("%s-tree" % main)[0], told(main)[0]), (1, 0))
+                git("--git-dir", "%s-store/.git" % main, "config", "core.worktree", main)   # 알림이 시킨 대로
+                count, rule = told("%s-tree" % main)
+                self.assertEqual((count, str(secret) in rule), (0, True))
+        # 적어 둔 폴더가 없어졌다. git 은 있는지 보지 않고 그 자리를 답한다
+        git("--git-dir", self.top / "gone.git", "config", "core.worktree", gone)
+        gone.rename(self.top / "moved")
+        self.assertEqual(told("%s-tree" % gone)[0], 1)
+        # 본 checkout 이 없거나 파일을 꺼내지 않은 레포다. 막지 못한 것이 없다
+        for how in ("--bare", "--no-checkout"):
+            with self.subTest(how):
+                git("clone", "-q", how, apart, self.top / how)
+                git("-C", self.top / how, "worktree", "add", "-q", "--detach", self.top / (how + "-tree"))
+                self.assertEqual(told(self.top / (how + "-tree"))[0], 0)
+
+    def test_a_git_that_does_not_answer_is_told(self):
+        store, real = self.top / "slow.git", self.cr._run
+        subprocess.run(["git", "init", "-q", "--separate-git-dir", str(store), str(self.top / "slow")], check=True)
+        self.assertEqual(self.cr.lost_main_checkouts([store]), [store])
+        for unanswered in ("--is-bare-repository", "--absolute-git-dir"):
+            with self.subTest(unanswered), mock.patch.object(self.cr, "_run", lambda argv, *more: None if unanswered in argv else real(argv, *more)):
+                self.assertEqual(self.cr.lost_main_checkouts([store]), [store])
+        with mock.patch.object(self.cr, "_run", lambda argv, *more: None if "-C" in argv else real(argv, *more)):   # `.git` 이 든 폴더는 그 자체가 checkout 이고, 거기의 비밀은 막았다
+            self.assertEqual(self.cr.lost_main_checkouts([self.repo]), [])
+
     def test_every_session_folder_is_looked_at(self):
         secrets = [self.put(self.top / name) for name in (".env", "일/.env", "home/.env")]
         r = self.start("--session-dir", str(self.top), "--session-dir", str(self.top / "일"), "--session-dir", str(self.home))
@@ -1300,6 +1350,18 @@ class Leftovers(StartBase):
         for state in [stuck] + others:
             self.assertIn(state["window"], r.err)
 
+    def test_a_stuck_leftover_does_not_keep_the_others_for_ever(self):
+        made = [self.other(n, started_at=time.time()) for n in ("session-a", "session-b", "session-c")]
+        for days, (state, path) in zip((4, 3, 2), made):
+            path.write_text(json.dumps({**state, "started_at": time.time() - days * 86400}), encoding="utf-8")
+        written = made[0][1].stat().st_mtime_ns
+        with mock.patch.dict(os.environ, {"FAKE_STUCK": made[0][0]["run_id"]}):
+            for closed in ([False] * 3, [False, True, True]):
+                r = self.start()
+                self.assertEqual(r.code, 0, r.err)
+                self.assertEqual([json.loads(path.read_text(encoding="utf-8"))["closed"] for _, path in made], closed, r.err)
+        self.assertEqual(made[0][1].stat().st_mtime_ns, written)   # 새것으로 보이면 세션 폴더의 정리가 밀린다
+
     def test_a_leftover_that_can_never_be_removed_does_not_keep_the_later_ones(self):
         made = [self.other(n, started_at=time.time()) for n in ("session-a", "session-b")]
         foreign = self.put(self.top / ("other/.claude/worktrees/qg-codex-a-" + made[0][0]["run_id"]) / "keep").parent
@@ -1462,6 +1524,10 @@ class Turns(StartBase):
         self.first, self.record, self.raw = r.state, Path(r.state["record"]), Path(r.state["raw"])
         text = self.record.read_text(encoding="utf-8")
         self.record.write_text(text[:text.rindex("\n") + 1], encoding="utf-8")   # 가짜 hc 가 남긴 잘린 줄을 뺀다
+
+    def patiently(self, seconds=30):
+        """0.3초 안에 끝나지 않으면 안 되는 테스트가 쓴다. 바쁜 컴퓨터에서는 가짜 `hc` 를 한 번 부르는 데도 그만큼 든다."""
+        return mock.patch.object(self.cr, "WAIT_LIMIT", seconds)
 
     def add(self, *lines):
         with self.record.open("a", encoding="utf-8") as fh:
@@ -1843,7 +1909,7 @@ class Wait(Turns):
                 begun.append(1)
                 self.add(self.answer("a", "막판의 답"))
                 self.assert_closed()
-        with mock.patch.object(self.cr.time, "sleep", ends):
+        with mock.patch.object(self.cr.time, "sleep", ends), self.patiently():
             self.assertEqual(self.wait().out, "codex-review: FAILED no_run\n")   # 리뷰가 끝나 닫은 실행이다
         self.assertEqual((self.out.exists(), self.state()["closed"]), (False, True))
         (self.hc_dir / (self.first["window"] + ".window")).write_text("live")
@@ -1855,7 +1921,7 @@ class Wait(Turns):
                     begun.append(1)
                     self.add(self.answer("a", "앞 라운드의 답"))
                     begun.append(self.start())
-            with self.subTest(stuck), mock.patch.dict(os.environ, {"FAKE_STUCK": stuck}), mock.patch.object(self.cr.time, "sleep", next_round):
+            with self.subTest(stuck), mock.patch.dict(os.environ, {"FAKE_STUCK": stuck}), mock.patch.object(self.cr.time, "sleep", next_round), self.patiently():
                 begun.clear()
                 self.rewrite()
                 self.record.write_text(launched, encoding="utf-8")
@@ -2065,7 +2131,7 @@ class Close(Turns):
         def ends(seconds):
             real(seconds)
             self.add(self.answer("b", "막판의 답"))
-        with mock.patch.object(self.cr.time, "sleep", ends):
+        with mock.patch.object(self.cr.time, "sleep", ends), self.patiently():
             self.assert_closed()
         text = self.raw.read_text(encoding="utf-8")
         self.assertLess(text.index("앞의 답"), text.index("막판의 답"))
@@ -2124,13 +2190,15 @@ class Close(Turns):
                     begun.append(1)
                     self.add(self.answer("a", "그 사이의 답"), *([self.begin("b")] if mark == "replaced" else []))
                     if mark == "replaced":
-                        self.assertEqual(self.start().last, "codex-review: PENDING close")
+                        with self.patiently(0.3):
+                            self.assertEqual(self.start().last, "codex-review: PENDING close")
                         self.raw.unlink()   # 이 `close` 도 답을 쌓으며 상태를 적게 한다
                     else:
                         self.assert_closed()
                         (self.hc_dir / (self.first["window"] + ".window")).write_text("live")   # 이 `close` 는 닫지 못하고 끝난다
                         os.environ["FAKE_STUCK"] = "codex-review"
-            with self.subTest(mark), mock.patch.dict(os.environ), mock.patch.object(self.cr.time, "sleep", meanwhile):
+            with self.subTest(mark), mock.patch.dict(os.environ), mock.patch.object(self.cr.time, "sleep", meanwhile), \
+                    self.patiently(3 if mark == "replaced" else 30):   # 앞의 것은 도는 턴이 남아 끝까지 기다린다
                 begun = []
                 self.rewrite()
                 self.raw.unlink(missing_ok=True)

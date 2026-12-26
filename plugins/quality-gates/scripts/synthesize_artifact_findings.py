@@ -99,9 +99,13 @@ def _is_findings_doc(doc):
     # dict without a findings list (a bare `codex_failed: true`, or reviewer prose
     # parsed to a scalar) -- is malformed and must be counted as a load failure,
     # never silently read as a genuine zero-findings source (fail-closed).
+    # codex 의 목록은 `meta.codex_failed` 가 false 일 때만 성공이다. 비었거나 null 이면 결과를 적지 못한 것이다.
     if isinstance(doc, list):
         return True
-    return isinstance(doc, dict) and isinstance(doc.get("findings"), list)
+    if not isinstance(doc, dict) or not isinstance(doc.get("findings"), list):
+        return False
+    meta = doc.get("meta")
+    return not isinstance(meta, dict) or meta.get("codex_failed", False) is False
 
 
 def phase_key(paths, ledger=None):
