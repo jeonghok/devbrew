@@ -75,6 +75,9 @@ class EntryTest(Base):
                 self.assertNotIn("작업 트리 밖이다", out)
         rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
         self.assertEqual((rc, last(out)), (0, "context-state: RESUME %s" % p))      # 짝 — 루트에서는 지금처럼 이어 간다
+        good, _rec = self._git_repo_with_record()
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=good)
+        self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (작업 트리 밖이다)" % p))   # 짝 — 지금 작업 트리를 확인했으면 밖이 맞다
 
     def test_resume_outside_git_says_outside(self):
         """짝 — 저장소가 아니라는 답이면 지금처럼 「작업 트리 밖이다」 다."""
