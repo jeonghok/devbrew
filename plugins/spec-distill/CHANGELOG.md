@@ -4,6 +4,7 @@
 
 ### Changed
 - **옛 seed 로는 새 일을 시작하지 않는다** — `/spec-distill:context-build @<옛 seed 경로>`(`type: intent-seed` · `interview-seed`)나 붙여 넣은 옛 seed 는 거절한다. 할 일은 둘 가운데 하나다. 새로 시작하려면 `/spec-distill:intent-sync` 로 기록을 만들고 그 기록의 경로로 부른다. 그 seed 로 이미 시작한 일이면 상태 파일(`….state.md`)의 경로로 부른다 — seed 가 지금 작업 트리에 있으면 거절할 때 끝나지 않은 상태 파일을 `candidate:` 줄로 보인다. 이어 가기와, 옛 상태 파일의 `seed:` 칸으로 원문 기록을 찾는 것은 그대로다. 쓰는 곳이 없어진 `raw_source.py` 의 `locate --seed` · `first-cell` · `review-block` 과 `interview_state.py` 의 `seed-audit-for-session` 은 없앴다.
+- **지워진 훅의 끄기 이름 일곱도 끄기 변수 표가 알린다** — `DEVBREW_SKIP_HOOKS` 의 `spec-distill:Stop` · `review-dispatch` · `validator` · `PostToolUse` · `reminder` · `UserPromptSubmit` 과 `DEVBREW_SPEC_DISTILL_SKIP_AUTOREVIEW` 가 `switches.md` 와 README 의 표에 「은퇴」 로 실렸다. 켜 두면 설계문서 리뷰뿐 아니라 사전 검사를 하는 spec-distill 의 진입 skill 첫머리에서 모두 `[devbrew-switch] 더 듣지 않는다` 줄이 나온다. 전처럼 아무것도 끄지 않는다. 설계문서 리뷰가 따로 돌리던 진입 검사는 없앴다 — 그 스크립트가 깨지면 리뷰가 멈추던 일도 없어진다.
 
 ### Fixed
 - **의도 맞추기 · 컨텍스트 쌓기의 워크트리 확인과 기록 커밋이 git 의 거부를 바르게 알린다** — git 이 저장소 판을 모르거나 워크트리 연결이 깨져 실패하면 「git 저장소가 아니다」 대신 「작업 트리를 확인하지 못했다」 와 git 의 말을 낸다. 워크트리를 묻기 전의 로컬 커밋 수는 기본 브랜치를 `repo_defaults.py` 로 정해 원격 `origin/<기본>` 과 견준다. 의도 맞추기의 워크트리 절은 지금의 걸음 · 기록 파일 이름으로 고쳐 썼다.
@@ -23,6 +24,7 @@
 - **부르는 곳이 없던 옛 seed 스크립트** — `seed_body.py` 와 `seed_provenance.py` 를 지웠다. `seed_review_log.py` 는 명령(`user-quotes` · `check-drops` · `log` · `one-line` · `append-verbatim`)이 없어지고 옛 기록을 읽는 함수만 남았다. 옛 기록을 읽고 원문을 찾아 싣는 것은 그대로다. `interview-seed-audit-template.md` 는 옛 기록을 읽을 때만 보는 틀이라고 적고, 쓰는 방법은 뺐다.
 - **`brief_review_state.py` 의 쓰지 않던 옵션** — `--ledger-key` 와 두 번째 원장, `suppression` 축, `direction_reviewer` 이름을 뺐다. brief 리뷰가 경고를 적고 읽는 것은 그대로다.
 - **옛 seed 를 만들고 가르던 글** — `seed-input.md` 는 이미 시작한 일을 이어 갈 때의 규칙만 남기고 seed 의 문장을 모두 미확인으로 읽게 한다. `compression.md` 의 덜어 낸 것 표와 확정 표시 규칙, 끝낼 때 붙여 넣은 seed 를 다시 알리던 글도 뺐다.
+- **`review_entry.py`** — 은퇴한 이름을 알리던 일은 끄기 변수 표와 사전 검사가 맡는다.
 - **`legacy_names.py` 에서 부르는 곳이 없던 함수 둘** — `head_keys` 와 `seed_audit_topic` 을 뺐다.
 
 ## [13.28.3] — 2026-12-27

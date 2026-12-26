@@ -20,12 +20,11 @@ S2·S4·S5 에서는 **살아 있는 어휘**를 뺀다: base 에서 삭제도 �
   (a) 역사 — `*/CHANGELOG.md` · `docs/archive/**` · `docs/superpowers/{specs,plans,interview,intent}/**`
       (`intent/` 는 2026-12-12 에 더했다 — `interview/` 의 새 이름으로 의도 맞추기 · 컨텍스트 쌓기의 기록이
       사는 곳이고, 조사 기록이 외부 주소 · 옛 이름을 글자 그대로 싣는다)
-  (b) 은퇴 토큰 리터럴 **만** — `scripts/review_entry.py` · `tests/test_review_entry.py` ·
-      `tests/test_reviewing_spec_entry_fence.sh`(진입 펜스를 실행해 은퇴 토큰 advisory 를 재므로
-      토큰을 환경변수 값으로 쥔다) · README 「은퇴한 스위치」 절(절 헤딩부터 다음 `## ` 까지).
-      그 안의 다른 삭제 식별자는 RED.
+  (b) 은퇴 토큰 리터럴 **만** — 끄기 변수 표 `switches.md` 와, 그 표를 글자까지 같게 싣는 README 의 표
+      구간(`<!-- switches:begin -->` 부터 `<!-- switches:end -->` 까지). 진입 skill 의 사전 검사가 그 표를
+      읽어 은퇴한 이름을 알리므로 이름이 표에 있어야 한다. 그 안의 다른 삭제 식별자는 RED.
   (c) 이 파일 자신.
-  (d) 도출에서 뺀 이름 `TABLE_OWNED` — 설계 모드 끄기 변수. 읽던 코드(`review_entry.py`)가 사라져 삭제
+  (d) 도출에서 뺀 이름 `TABLE_OWNED` — 설계 모드 끄기 변수. 읽던 코드가 사라져 삭제
       코드의 환경변수로 도출되지만, 이 이름은 끄기 변수 표의 은퇴 행 · README 은퇴 표 · CHANGELOG 에
       남는 것이 설계다(그 은퇴 행은 `shared/tests/test_switch_tables.sh` 가 문다).
 면제를 넓힐 때는 이 docstring 에 이유를 함께 적는다.
@@ -123,16 +122,12 @@ RETIRED_LITERALS = (
 )
 #: 은퇴 토큰 전체 형태 — 도출(S4 는 삭제 코어 .py 의 문자열만 본다)과 무관하게 스캔한다.
 RETIRED_FULL = frozenset(t for t in RETIRED_LITERALS if t.startswith(("spec-distill:", "DEVBREW_")))
-LITERAL_EXEMPT_FILES = (
-    f"{SD}/scripts/review_entry.py", f"{SD}/tests/test_review_entry.py",
-    # 진입 펜스를 실행해 은퇴 토큰의 advisory 를 잰다 — 토큰을 환경변수 값으로 쥐어야 한다.
-    f"{SD}/tests/test_reviewing_spec_entry_fence.sh",
-)
+LITERAL_EXEMPT_FILES = (f"{SD}/switches.md",)
 #: 끄기 변수 표의 `은퇴` 행이 이름을 갖는 변수 — 읽던 코드가 없어져 「삭제된 코드의 환경변수」 로 도출되지만
 #: 끄기 변수 표의 은퇴 행에 남는 것이 설계라 도출에서 뺀다 — 그 행은 `shared/tests/test_switch_tables.sh` 가 문다.
 TABLE_OWNED = frozenset({"DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE"})
 README = f"{SD}/README.md"
-README_RETIRED_HEADING = re.compile(r"^### 은퇴한 스위치")
+README_TABLE_BEGIN, README_TABLE_END = "<!-- switches:begin -->", "<!-- switches:end -->"
 
 ALIAS_SCOPE_EXTRA = (
     "shared/docreview/scripts/docreview_state.py", "tools/adjudication/check_names.py",
@@ -251,7 +246,7 @@ def derivation():
     # `EDITED` 파일은 뺀다 — 이 변경이 남긴 인용이 자기 토큰을 스스로 살려낼 수 있기
     # 때문이다. 추적 파일만 본다(`--others` 없이) — untracked 스크래치가 살려내면
     # 로컬 뿐인 흔적이 리포 공통 판정을 바꾼다. 은퇴 토큰은 여기서 다시 뺀다 —
-    # 그 리터럴은 (b) 세 자리에서만 가려지는 것이지 「살아 있는 스위치」가 아니다.
+    # 그 리터럴은 (b) 자리에서만 가려지는 것이지 「살아 있는 스위치」가 아니다.
     live_env = {}
     for f in git("ls-files").splitlines():
         if not f.endswith(".py") or "/tests/" in f or f in DELETED or f in EDITED:
@@ -282,9 +277,9 @@ def masked(path: str, text: str) -> str:
     if path == README:
         out, inside = [], False
         for ln in text.split("\n"):
-            if README_RETIRED_HEADING.match(ln):
+            if ln == README_TABLE_BEGIN:
                 inside = True
-            elif inside and ln.startswith("## "):
+            elif ln == README_TABLE_END:
                 inside = False
             out.append(blank(ln) if inside else ln)
         return "\n".join(out)
@@ -329,8 +324,7 @@ class TestDeletedFiles(unittest.TestCase):
         self.assertEqual([p for p in DELETED if (REPO / p).exists()], [])
 
     def test_successors_present(self):
-        for p in (f"{SD}/scripts/ledger_sweep.py", f"{SD}/scripts/review_entry.py",
-                  HOOK_COMMON):
+        for p in (f"{SD}/scripts/ledger_sweep.py", HOOK_COMMON):
             with self.subTest(p=p):
                 self.assertTrue((REPO / p).is_file())
 
@@ -369,16 +363,15 @@ class TestDerivationInstrument(unittest.TestCase):
         hits = scan_text(README, base_text(README), derivation()[3])
         self.assertGreaterEqual(len(hits), 10, hits)
 
-    def test_retired_full_literal_scanned_outside_readme_section(self):
-        """양성 대조 — 은퇴 토큰 전체 형태는 README 은퇴 절 밖에서 잡히고 안에서는 가려진다."""
+    def test_retired_full_literal_scanned_outside_readme_table(self):
+        """양성 대조 — 은퇴 토큰 전체 형태는 README 의 끄기 변수 표 구간 밖에서 잡히고 안에서는 가려진다."""
         tokens = derivation()[3]
         self.assertTrue(RETIRED_FULL <= tokens, sorted(RETIRED_FULL - tokens))
         line = "- `DEVBREW_SKIP_HOOKS=spec-distill:Stop` - x"
-        text = "\n".join(["# t", "## Kill switches", line, "### 은퇴한 스위치", line,
-                          "## Prerequisites", ""])
+        text = "\n".join(["# t", "## 끄는 길", line, README_TABLE_BEGIN, line, README_TABLE_END, line,
+                          "### 은퇴한 스위치", line, ""])
         hits = scan_text(README, text, tokens)
-        self.assertIn(f"{README}:3: spec-distill:Stop", hits)
-        self.assertEqual([h for h in hits if h.startswith(f"{README}:5:")], [], hits)
+        self.assertEqual(hits, [f"{README}:{n}: spec-distill:Stop" for n in (3, 7, 9)])
 
     def test_report_live_vocabulary(self):
         _, stop, live_env, _ = derivation()
@@ -409,7 +402,7 @@ class TestResidue(unittest.TestCase):
                 hits += scan_text(f, text, tokens)
         # docs/ 아래 HISTORY 밖 파일 하나 — 면제가 `^docs/` 전체처럼 넓어지면 여기서 잡힌다
         for must in (f"{SD}/README.md", f"{SD}/skills/spec-review/SKILL.md",
-                     f"{SD}/scripts/review_entry.py", "docs/testing.md"):
+                     f"{SD}/switches.md", "docs/testing.md"):
             with self.subTest(must=must):
                 self.assertIn(must, scanned, "스캔 대상에서 빠졌다 — HISTORY/면제가 넓어졌다")
         self.assertEqual(hits, [], "\n".join(hits[:60]))
@@ -456,7 +449,6 @@ class TestReviewingSpecContract(unittest.TestCase):
 
     def test_new_input_contract_present(self):
         t = self.SKILL.read_text(encoding="utf-8")
-        self.assertIn("<!-- review-entry:begin -->", t)
         self.assertIn("<!-- uncommitted-check:begin -->", t)
         m = re.search(r"^## 입력\n(.*?)^## ", t, re.S | re.M)
         self.assertIsNotNone(m, "## 입력 절을 못 찾았다")
@@ -470,10 +462,9 @@ class TestReviewingSpecContract(unittest.TestCase):
     def test_fence_placement(self):
         """정적 배치만 잰다 — 모델이 이 순서를 따르는지는 재지 못한다(AC14 수동 e2e 몫).
 
-        진입 펜스가 후보 펜스와 `## 절차` 보다 앞이고, 미커밋 펜스가 `## 게이트` 절 안
+        미커밋 펜스가 `## 게이트` 절 안
         (`## degrade 채널` 앞)이며, 승인 게이트의 이어 가는 게이트 두 문단(로드맵 에픽 아님 · 로드맵 에픽)이
         `## 게이트` 절 안에서 `미커밋 확인` 을 부른다. 지운 압축 게이트 표(①·② 행)는 없다.
-        진입 펜스와 `## 입력` 의 선후는 재지 않는다.
         """
         t = self.SKILL.read_text(encoding="utf-8")
 
@@ -482,9 +473,6 @@ class TestReviewingSpecContract(unittest.TestCase):
             self.assertNotEqual(i, -1, f"없다: {s}")
             return i
 
-        entry = at("<!-- review-entry:begin -->")
-        self.assertLess(entry, at("<!-- review-candidates:begin -->"))
-        self.assertLess(entry, at("\n## 절차\n"))
         gate, degrade = at("\n## 게이트\n"), at("\n## degrade 채널\n")
         for mk in ("<!-- uncommitted-check:begin -->", "<!-- uncommitted-check:end -->"):
             with self.subTest(marker=mk):
@@ -500,8 +488,6 @@ class TestReviewingSpecContract(unittest.TestCase):
                 self.assertEqual(len(lines), 1, lines)
                 self.assertIn("승인이면 `### 미커밋 확인` 을 돈 뒤", lines[0])
                 self.assertTrue(gate < at(head) < degrade, head)
-        self.assertIn("마지막 줄이 정확히 `review-entry: PROCEED` 일 때만 `## 입력` 을 거쳐 "
-                      "`## 절차` 로 간다", t)
 
 
 if __name__ == "__main__":

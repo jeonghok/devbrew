@@ -21,3 +21,7 @@ plugin: spec-distill
 | `DEVBREW_SKIP_HOOKS=spec-distill:statusline` | 상태줄과 로드맵 지도 | 은퇴 | 상태줄 설정을 지운다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:SessionEnd` · `DEVBREW_SKIP_HOOKS=spec-distill:session-end-cleanup` | 리뷰 원장 정리 | 은퇴 | 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:spec-distill-gc` | 리뷰 원장 정리 | 은퇴 | 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:Stop` · `DEVBREW_SKIP_HOOKS=spec-distill:review-dispatch` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
+| `DEVBREW_SPEC_DISTILL_SKIP_AUTOREVIEW` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:validator` · `DEVBREW_SKIP_HOOKS=spec-distill:PostToolUse` | 지워진 훅 | 은퇴 | 없음 — 끌 대상이 지워졌다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:reminder` · `DEVBREW_SKIP_HOOKS=spec-distill:UserPromptSubmit` | 지워진 훅 | 은퇴 | 없음 — 끌 대상이 지워졌다 |

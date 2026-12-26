@@ -18,7 +18,7 @@ allowed-tools:
 # spec-review — 문서 리뷰 엔진의 design doc 자리
 
 이 skill 은 진입 껍데기다. 한 라운드의 절차는 공유 엔진이 갖고 있고, 여기 남는 것은 이 자리의
-것 — 진입 검사 · 입력 · 프로필 · dispatch 둘 · 게이트 · degrade 채널 — 뿐이다.
+것 — 진입 단계 · 입력 · 프로필 · dispatch 둘 · 게이트 · degrade 채널 — 뿐이다.
 
 !`python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill spec-review`
 
@@ -42,71 +42,9 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 
 | 결과 | 동작 |
 |---|---|
-| rc 0 (`[devbrew-deps] ok …`) | 아래 `## 진입 검사`(1.5)로 간다 |
+| rc 0 (`[devbrew-deps] ok …`) | 아래 `## 입력` 으로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 — 위 복귀 문장을 덧붙인다 |
 | 그 밖 | 의존 확인이 실패해 필요한 프로그램을 확인하지 못했다는 것과 rc 값을 알리고, 위 복귀 문장과 펜스 출력을 내고 멈춘다 |
-
-## 진입 검사
-
-`## 진입 단계` 의 감시줄 판독과 의존 확인 펜스 다음(1.5)에 한 번 돈다 — 인자 해석·후보 제시보다, 엔진 라운드보다 앞이다. 검사는
-이 펜스가 하고, 산문은 펜스 출력의 **마지막 줄**(판결)만
-읽는다 — 조건을 산문으로 적지 않는다. 산문 조건은 집행되지 않는다.
-
-<!-- review-entry:begin -->
-```bash
-SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라 — 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)." >&2; exit 1; }
-ENTRY="$SD/scripts/review_entry.py"
-RETURN_MSG="[spec-distill] 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)."
-if [ ! -f "$ENTRY" ]; then
-  block="$(printf '%s\n' "[spec-distill] 진입 검사 실패(끔으로 친다) — 모듈 부재: $ENTRY" "review-entry: DISABLED:entry_check_failed")"
-else
-  entry_err="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX" 2>/dev/null || printf '/dev/null')"
-  entry_out="$(python3 "$ENTRY" 2>"$entry_err")"; entry_rc=$?
-  entry_err_last="$(tail -n 1 "$entry_err" 2>/dev/null)"
-  [ "$entry_err" != /dev/null ] && rm -f "$entry_err"
-  if [ "$entry_rc" -ne 0 ]; then
-    block="$(printf '%s\n' "[spec-distill] 진입 검사 실패(끔으로 친다) — $ENTRY rc=$entry_rc: $entry_err_last" "review-entry: DISABLED:entry_check_failed")"
-  else
-    block="$(printf '%s' "$entry_out" | python3 -I -X utf8 -c '
-import json, sys
-sys.stdout.reconfigure(encoding="utf-8")
-raw = sys.stdin.buffer.read().decode("utf-8", "replace")
-try:
-    d = json.loads(raw)
-except ValueError:
-    d = None
-ok = (isinstance(d, dict)
-      and isinstance(d.get("advisories"), list)
-      and all(isinstance(a, str) and "\n" not in a and "\r" not in a for a in d["advisories"]))
-if not ok:
-    print("[spec-distill] 진입 검사 실패(끔으로 친다) — 출력이 계약(JSON 객체 · advisories 문자열 배열 · 개행 없음)을 어긴다: " + raw[:120].replace("\n", " "))
-    print("review-entry: DISABLED:entry_check_failed")
-    sys.exit(0)
-for a in d["advisories"]:
-    print(a)
-print("review-entry: PROCEED")
-')" || block="$(printf '%s\n' "[spec-distill] 진입 검사 실패(끔으로 친다) — 출력 계약 검사기 자체가 실패했다" "review-entry: DISABLED:entry_check_failed")"
-  fi
-fi
-verdict="$(printf '%s\n' "$block" | tail -n 1)"
-case "$verdict" in
-  "review-entry: PROCEED"|"review-entry: DISABLED:"?*) ;;
-  *) verdict="review-entry: DISABLED:entry_check_failed" ;;
-esac
-printf '%s\n' "$block" | sed '$d'
-[ "$verdict" = "review-entry: PROCEED" ] || printf '%s\n' "$RETURN_MSG"
-printf '%s\n' "$verdict"
-```
-<!-- review-entry:end -->
-
-마지막 줄이 정확히 `review-entry: PROCEED` 일 때만 `## 입력` 을 거쳐 `## 절차` 로 간다.
-그 밖이면 — `review-entry: DISABLED:<사유>` — 펜스가 낸 `[spec-distill]` 줄(실패 사유 ·
-advisory · 복귀 지시)을 **그대로** 보이고 게이트 없이 끝난다(그 줄들의 마지막이 복귀
-지시다). `PROCEED` 여도 `[spec-distill]` 줄(은퇴
-스위치 공시)이 있으면 그대로 보인다.
-
-진입
-검사 자신이 실패하면(모듈 부재 · rc≠0 · 출력 계약 위반 · 검사기 자체 실패) 끔으로 친다.
 
 ## 입력
 
@@ -776,7 +714,7 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
   skip 하면 polite stop 이다. 「/new 후」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다. 이어 가는 게이트의 「승인」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다. 리더로 넘기는 일(위 판결이 `YES`)은 둘 다 미커밋 확인 뒤 `single-roadmap.md` 를 끝까지 따르는 것이 완료다.
   이 skill 을 종료하는 모든 경로는 이 게이트를 거치거나, 게이트를
   거치지 않는 예외 경로(`### 대상 부재` — `## 입력` 의 상태 리졸버·session id 출구는 그 하위 경우다 ·
-  `## 진입 검사` 의 끔)면 명시적 advisory 단락을 동반한다 —
+  `## 진입 단계` 의 멈춤)면 명시적 advisory 단락을 동반한다 —
   게이트-less silent 종료는 금지다.
 - **재결정 규약 (P23)** — `decide` 처분이 컨텍스트 쌓기가 이미 확정한 항목을 겨냥하면 조용히 덮어쓰지
   않는다. 설계문서 `## 결정 기록` 에 *원래 / 재결정 후보 / 근거* 한 줄을 결정 줄 펜스로 적어(사용자 말은 그

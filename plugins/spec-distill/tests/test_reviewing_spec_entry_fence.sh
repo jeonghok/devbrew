@@ -1,19 +1,14 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/scripts/review_entry.py
+# guards: plugins/spec-distill/skills/spec-review/SKILL.md
 #
-# AC6 · AC9 · AC16 — `spec-review` 의 리터럴 펜스를 **잘라내 실행**한다.
+# AC9 · AC16 — `spec-review` 의 리터럴 펜스를 **잘라내 실행**한다.
 #
-#   · 진입 펜스(`review-entry:begin` ~ `:end`) — `review_entry.py` 의 출력을 스키마로 검사해
-#     마지막 줄에 판결(`review-entry: PROCEED` | `review-entry: DISABLED:entry_check_failed`)을 낸다.
-#     모듈 부재 · rc≠0 · 비-JSON · 스키마 위반 · 검사기 자체 실패면 전부 DISABLED(fail-closed)이고
-#     실패 사유 줄이 붙는다. PROCEED 가 아닌 판결의 바로 앞 줄은 복귀 지시다(AC16). 은퇴한 끄기
-#     이름(통째 · 설계 모드 · review-entry 토큰)은 리뷰를 끄지 못한다 — 늘 PROCEED 다(AC19).
 #   · `## 입력` 의 상태 디렉토리 펜스 — session id 를 못 풀면 소리를 내고 `STATE_DIR` 을 비운다. 문서 경로가
 #     없으면 빈 값과 사유(`doc_empty`), 있으면 `state-dir-for` 의 문서별 값이고 두 문서가 다른 값을, 같은 문서는
 #     세션이 달라도 같은 값을 받는다(원장은 문서 단위다).
 #   · 설치본 흉내 — 플러그인이 cwd 밖 · `CLAUDE_PLUGIN_ROOT` 없음 · bare `${CLAUDE_PLUGIN_ROOT}` 만
-#     치환: 진입 · `## 입력` 상태 · `## 프로필` · codex 게이트 앞머리의 루트가 그 플러그인으로 풀린다.
-#     무치환이면 진입 · `## 입력` 이 가드에서 멈추고 cwd 의 미끼(`./plugins/spec-distill/scripts/`)를 돌리지 않는다.
+#     치환: `## 입력` 상태 · `## 프로필` · codex 게이트 앞머리의 루트가 그 플러그인으로 풀린다.
+#     무치환이면 `## 입력` 이 가드에서 멈추고 cwd 의 미끼(`./plugins/spec-distill/scripts/`)를 돌리지 않는다.
 #   · 미커밋 펜스(`uncommitted-check:begin` ~ `:end`) — 깨끗함 · 미커밋 · untracked(사용자 설정
 #     `status.showUntrackedFiles=no` 포함) · 작업 트리 밖 · 상대 경로 · 빈 `spec_path` · 없는 경로를
 #     가른다. 출력이 비었다는 이유로 깨끗함으로 읽지 않는다(AC9).
@@ -30,7 +25,6 @@ SD_SCRIPTS="$ROOT/plugins/spec-distill/scripts"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
-  echo "plugins/spec-distill/scripts/review_entry.py"
   exit 0
 fi
 
@@ -41,7 +35,6 @@ SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-entry-fence.XXXXXX")" || { echo "scratc
 [ -n "$SCRATCH" ] && [ -d "$SCRATCH" ] || { echo "scratch 경로가 비었다" >&2; exit 1; }
 trap 'rm -rf "$SCRATCH"' EXIT
 
-RETURN_MSG='[spec-distill] 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리).'
 RETURN_TAIL='리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리).'
 ends_with_return() {   # ends_with_return <라벨> <출력> — `[spec-distill]` 줄이 정확히 하나이고 복귀 지시로 끝난다
   local line n
@@ -53,8 +46,6 @@ ends_with_return() {   # ends_with_return <라벨> <출력> — `[spec-distill]`
     *) no "$1: [spec-distill] 줄이 복귀 지시로 끝나지 않는다: $line" ;;
   esac
 }
-F='review-entry: DISABLED:entry_check_failed'
-FAIL_TAG='진입 검사 실패(끔으로 친다)'
 PY_DIR="$(dirname "$(command -v python3)")"
 
 extract() {   # extract <begin-marker> <end-marker> <out>
@@ -75,150 +66,6 @@ check_fence() {   # check_fence <라벨> <파일> <최소 줄 수> — 계측기
   ok "추출($1): ${n}줄"
   if bash -n "$2" 2>/dev/null; then ok "추출($1): bash -n 통과"; else no "추출($1): bash -n 실패"; fi
 }
-
-ENTRY_FENCE="$SCRATCH/entry.sh"
-extract '<!-- review-entry:begin -->' '<!-- review-entry:end -->' "$ENTRY_FENCE"
-check_fence "진입" "$ENTRY_FENCE" 15 || { finish; exit; }
-
-# ── 가짜 플러그인 루트 — scripts/review_entry.py 를 케이스마다 갈아 끼운다 ────────
-PR="$SCRATCH/plugin"
-mkdir -p "$PR/scripts"
-stub() {   # stub <stdout 문자열> <rc> [stderr 문자열]
-  python3 -c '
-import sys
-path, out, rc = sys.argv[1], sys.argv[2], int(sys.argv[3])
-err = sys.argv[4] if len(sys.argv) > 4 else ""
-with open(path, "w", encoding="utf-8") as f:
-    f.write("import sys\nsys.stderr.write(%r)\nsys.stdout.write(%r)\nsys.exit(%d)\n" % (err, out, rc))
-' "$PR/scripts/review_entry.py" "$1" "$2" "${3:-}"
-}
-run_entry_fence() {   # run_entry_fence [VAR=값 …] → 펜스 stdout
-  ( cd "$SCRATCH" && env -i PATH="/usr/bin:/bin:$PY_DIR" HOME="$SCRATCH" \
-      PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" "$@" bash "$ENTRY_FENCE" ) 2>/dev/null
-}
-expect_verdict() {   # expect_verdict <라벨> <기대 판결> <펜스 출력>
-  local label="$1" want="$2" out="$3" got n
-  got="$(printf '%s\n' "$out" | grep -E '^review-entry: ' || true)"
-  n="$(printf '%s' "$got" | grep -c . || true)"
-  if [ "$n" != "1" ]; then
-    no "$label: 판결 줄이 정확히 하나가 아니다 (${n}줄) — 출력: $(printf '%s' "$out" | head -c 300)"
-    return
-  fi
-  if [ "$(printf '%s\n' "$out" | tail -n 1)" != "$got" ]; then
-    no "$label: 판결 줄이 마지막 줄이 아니다"
-    return
-  fi
-  assert_eq "$got" "$want" "$label: 판결"
-  if [ "$want" = "review-entry: PROCEED" ]; then
-    assert_not_contains "$out" "$RETURN_MSG" "$label: PROCEED 에는 복귀 지시가 없다"
-  else
-    assert_eq "$(printf '%s\n' "$out" | tail -n 2 | head -n 1)" "$RETURN_MSG" \
-      "$label: 판결 바로 앞 줄이 복귀 지시다 — 단락의 마지막 문장 (AC16)"
-  fi
-  if [ "$want" = "$F" ]; then
-    assert_contains "$out" "$FAIL_TAG" "$label: 끔으로 친 이유(진입 검사 실패) 줄이 있다"
-  fi
-}
-# ── AC6: 모듈 부재 ────────────────────────────────────────────────────────────
-rm -f "$PR/scripts/review_entry.py"
-out="$(run_entry_fence)"
-expect_verdict "모듈 부재" "$F" "$out"
-assert_contains "$out" "모듈 부재" "모듈 부재: 실패 사유를 advisory 로 댄다"
-
-# ── AC6: 스텁 행렬 — 계약을 어기는 출력은 전부 끔 ──────────────────────────────
-case_stub() {   # case_stub <라벨> <stdout> <rc> <기대 판결>
-  stub "$2" "$3"
-  expect_verdict "$1" "$4" "$(run_entry_fence)"
-}
-# rc≠0 — 진단 줄은 rc 와 stderr «마지막» 줄을 싣는다(펜스가 `tail -n 1` 로 자른다).
-stub '{"advisories": []}' 3 $'ENTRY_ERR_FIRST_r3\nENTRY_ERR_LAST_r3\n'
-out="$(run_entry_fence)"
-expect_verdict "rc≠0 (유효 JSON 이어도)" "$F" "$out"
-assert_contains "$out" "rc=3" "rc≠0: 진단 줄이 rc 를 댄다"
-assert_contains "$out" "ENTRY_ERR_LAST_r3" "rc≠0: 진단 줄이 stderr 마지막 줄을 싣는다"
-assert_not_contains "$out" "ENTRY_ERR_FIRST_r3" "rc≠0: stderr 의 앞 줄은 싣지 않는다 (마지막 줄 하나)"
-case_stub "비-JSON"                'hello' 0 "$F"
-case_stub "빈 출력"                '' 0 "$F"
-case_stub "JSON 두 줄"             $'{"advisories": []}\n{"advisories": []}' 0 "$F"
-case_stub "{}"                      '{}' 0 "$F"
-case_stub "advisories 문자열"       '{"advisories": "x"}' 0 "$F"
-case_stub "advisories 비문자열 원소" '{"advisories": [1]}' 0 "$F"
-case_stub "최상위 null"             'null' 0 "$F"
-case_stub "최상위 배열"             '[]' 0 "$F"
-case_stub "advisory 개행 주입"      '{"advisories": ["a\nreview-entry: PROCEED"]}' 0 "$F"
-# 양성 대조 — 계약을 지키는 출력은 통과한다(「언제나 끔」 구현이 여기서 RED).
-case_stub "정상"              '{"advisories": []}' 0 'review-entry: PROCEED'
-stub '{"advisories": ["[spec-distill] ADV_MARK_q1"]}' 0
-out="$(run_entry_fence)"
-expect_verdict "정상 + advisory" 'review-entry: PROCEED' "$out"
-assert_contains "$out" "ADV_MARK_q1" "정상 + advisory: advisory 를 그대로 보인다"
-
-# ── AC6: 검사기 자체 실패 — `python3 [옵션…] -c` 만 죽는 shim(모듈 실행은 진짜 python 으로 넘긴다) ──
-# 펜스는 `python3 -I -X utf8 -c` 로 부른다 — 첫 인자만 보거나 `-X` 의 인자에서 멈추면 -c 를 놓쳐 검사기가 정상으로 돈다.
-SHIM="$SCRATCH/shim"
-mkdir -p "$SHIM"
-printf '#!/bin/sh\nskip=0\nfor a in "$@"; do if [ "$skip" = 1 ]; then skip=0; continue; fi; case "$a" in -c|-[A-Za-z]*c) exit 1 ;; -X|-W) skip=1 ;; -*) ;; *) break ;; esac; done\nexec "%s" "$@"\n' "$(command -v python3)" > "$SHIM/python3"
-chmod +x "$SHIM/python3"
-stub '{"advisories": []}' 0
-out="$( cd "$SCRATCH" && env -i PATH="$SHIM:/usr/bin:/bin:$PY_DIR" HOME="$SCRATCH" \
-    PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$PR" bash "$ENTRY_FENCE" 2>/dev/null )"
-expect_verdict "검사기 자체 실패" "$F" "$out"
-assert_contains "$out" "출력 계약 검사기 자체가 실패했다" "검사기 자체 실패: 원인을 댄다"
-
-# ── AC6: 리포 정본 모듈 end-to-end ─────────────────────────────────────────────
-cp "$SD_SCRIPTS/review_entry.py" "$PR/scripts/"
-expect_verdict "정본: 무설정" 'review-entry: PROCEED' "$(run_entry_fence)"
-# 은퇴한 끄기 이름 셋 — 리뷰를 끄지 못한다(AC19). 양성 짝: 진입 검사가 실패하면 위 행렬이 DISABLED 를 낸다.
-for retired in DEVBREW_SPEC_DISTILL_DISABLE=1 DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE=1 DEVBREW_SKIP_HOOKS=spec-distill:review-entry; do
-  out="$(run_entry_fence "$retired")"
-  expect_verdict "정본: 은퇴 ${retired}" 'review-entry: PROCEED' "$out"
-done
-out="$(run_entry_fence DEVBREW_SKIP_HOOKS=spec-distill:Stop)"
-expect_verdict "정본: 은퇴 Stop 토큰" 'review-entry: PROCEED' "$out"
-assert_contains "$out" "spec-distill:Stop" "정본: 은퇴 Stop 토큰 — 사용자의 토큰을 되읽는 advisory"
-# 로케일이 ASCII I/O 를 강제해도 검사기는 UTF-8 로 읽고 쓴다 — 한글 advisory 가 검사기를
-# 죽이면 판결이 이유 없는 entry_check_failed 가 된다.
-out="$(run_entry_fence DEVBREW_SKIP_HOOKS=spec-distill:Stop PYTHONIOENCODING=ascii)"
-expect_verdict "정본: 은퇴 Stop 토큰 + PYTHONIOENCODING=ascii" 'review-entry: PROCEED' "$out"
-assert_contains "$out" "spec-distill:Stop" "정본: ascii I/O 에서도 은퇴 advisory 가 그대로 나온다"
-
-# ── F1: 플러그인 루트 해석 — 로드시 치환 시뮬레이션 vs 무치환 ──────────────────
-# `SD="${CLAUDE_PLUGIN_ROOT}"` 는 skill 로드 시 하니스가 절대 경로로 치환한다(2.1.270 실측 — 설계
-# docs/superpowers/specs/2026-09-14-plugin-root-cwd-fallback-design.md 「실측」). 치환이 없으면 빈 값이고,
-# 같은 줄의 가드가 cwd 로 가지 않고 멈춘다 — cwd 에 `./plugins/spec-distill/` 미끼가 있어도 돌리지 않는다.
-SUBST_FENCE="$SCRATCH/entry_subst.sh"
-subst_out="$(python3 -c '
-import sys
-src, dst, pr = sys.argv[1], sys.argv[2], sys.argv[3]
-with open(src, "r", encoding="utf-8") as f:
-    text = f.read()
-new_text = text.replace("${CLAUDE_PLUGIN_ROOT}", pr)
-with open(dst, "w", encoding="utf-8") as f:
-    f.write(new_text)
-print("CHANGED" if new_text != text else "UNCHANGED")
-' "$ENTRY_FENCE" "$SUBST_FENCE" "$PR")"
-assert_eq "$subst_out" "CHANGED" \
-  "F1: 치환 사본이 원본과 다르다(bare \${CLAUDE_PLUGIN_ROOT} 가 실제로 치환됐다 — 사라지면 이 케이스는 무의미해진다)"
-run_fence_no_root() {   # run_fence_no_root <fence-file> <cwd>
-  ( cd "$2" && env -i PATH="/usr/bin:/bin:$PY_DIR" HOME="$SCRATCH" \
-      PYTHONDONTWRITEBYTECODE=1 bash "$1" ) 2>/dev/null
-}
-expect_verdict "F1: 치환 시뮬레이션(변수 없음)" 'review-entry: PROCEED' \
-  "$(run_fence_no_root "$SUBST_FENCE" "$SCRATCH")"
-# 무치환 — 변수도 치환도 없고, cwd 에 미끼 `./plugins/spec-distill/scripts/review_entry.py` 가 있다. 가드가
-# 미끼에 닿기 전에 멈춘다: 판결 줄 없이 비0 이고, [spec-distill] 한 줄이 원인과 복귀 지시를 싣는다.
-mkdir -p "$SCRATCH/plugins/spec-distill/scripts"
-printf 'open("%s", "w").close()\n' "$SCRATCH/BAIT.review_entry" > "$SCRATCH/plugins/spec-distill/scripts/review_entry.py"
-F1_ERR="$SCRATCH/f1_nosubst.err"
-out="$( cd "$SCRATCH" && env -i PATH="/usr/bin:/bin:$PY_DIR" HOME="$SCRATCH" PYTHONDONTWRITEBYTECODE=1 \
-    bash "$ENTRY_FENCE" 2>"$F1_ERR" )"; f1_rc=$?
-[ "$f1_rc" -ne 0 ] && ok "F1: 무치환 — 비0 으로 멈춘다 (rc $f1_rc)" || no "F1: 무치환 — rc 0 으로 끝났다"
-assert_not_grep "$out" '^review-entry: ' "F1: 무치환 — 판결 줄을 내지 않는다(PROCEED 로 읽힐 줄이 없다)"
-[ ! -e "$SCRATCH/BAIT.review_entry" ] && ok "F1: 무치환 — cwd 의 미끼 review_entry.py 가 돌지 않았다" \
-  || no "F1: 무치환 — cwd 의 미끼 review_entry.py 가 돌았다(사용자 저장소의 스크립트를 실행한다)"
-assert_contains "$(cat "$F1_ERR")" "[spec-distill] 플러그인 루트 미해석" "F1: 무치환 — 원인을 댄다"
-ends_with_return "F1: 무치환 — 그 줄이 복귀 지시로 끝난다" "$(cat "$F1_ERR")"
-rm -rf "$SCRATCH/plugins" "$SCRATCH/BAIT.review_entry"
 
 # ── `## 입력` 상태 디렉토리 펜스 — session id 를 못 풀면 소리를 내고 STATE_DIR 을 비운다 ──
 # 엔진 상태는 세션 디렉토리가 아니라 그 아래 문서별 디렉토리다(spec-distill 3.1.0 · Ruling R78). 블록은
@@ -302,11 +149,11 @@ else
 fi
 
 # ── 설치본 흉내 — 플러그인이 cwd 밖에 있고, CLAUDE_PLUGIN_ROOT 가 없고, bare `${CLAUDE_PLUGIN_ROOT}`
-#    만 로드 시 치환된다. 진입 · `## 입력` 상태 · `## 프로필` · codex 게이트 네 펜스의 루트가 모두 그
+#    만 로드 시 치환된다. `## 입력` 상태 · `## 프로필` · codex 게이트 세 펜스의 루트가 모두 그
 #    플러그인으로 풀려야 리뷰가 돈다. 무치환이면 `## 입력` 은 가드에서 멈추고 cwd 의 미끼를 돌리지 않는다.
 INST="$SCRATCH/installed/spec-distill"
 mkdir -p "$INST/scripts" "$INST/references/docreview-profiles"
-cp -L "$SD_SCRIPTS/review_entry.py" "$SD_SCRIPTS/state_path.py" "$SD_SCRIPTS/legacy_names.py" "$SD_SCRIPTS/docreview_state.py" "$SD_SCRIPTS/docreview_config.py" "$SD_SCRIPTS/codex_review.py" "$INST/scripts/"
+cp -L "$SD_SCRIPTS/state_path.py" "$SD_SCRIPTS/legacy_names.py" "$SD_SCRIPTS/docreview_state.py" "$SD_SCRIPTS/docreview_config.py" "$SD_SCRIPTS/codex_review.py" "$INST/scripts/"
 cp -L "$ROOT/plugins/spec-distill/references/docreview-profiles/design-doc.md" "$INST/references/docreview-profiles/"
 UREPO="$SCRATCH/userrepo"
 mkdir -p "$UREPO"
@@ -334,12 +181,6 @@ run_inst() {   # run_inst <펜스 파일> [프로브 줄] → stdout+stderr (cwd
   ( cd "$UREPO" && env -i PATH="/usr/bin:/bin:$PY_DIR" HOME="$SCRATCH" PYTHONDONTWRITEBYTECODE=1 \
       CLAUDE_CODE_SESSION_ID=instsim-0001 bash -c '. "$1"; . "$2"' _ "$1" "$1.probe" ) 2>&1
 }
-
-INST_ENTRY="$SCRATCH/inst_entry.sh"
-assert_eq "$(subst_bare "$ENTRY_FENCE" "$INST_ENTRY")" "CHANGED" "설치본: 진입 펜스에 치환될 bare 참조가 있다"
-out="$( cd "$UREPO" && env -i PATH="/usr/bin:/bin:$PY_DIR" HOME="$SCRATCH" PYTHONDONTWRITEBYTECODE=1 \
-    CLAUDE_CODE_SESSION_ID=instsim-0001 bash "$INST_ENTRY" 2>/dev/null )"
-expect_verdict "설치본: 진입 펜스(치환·변수 없음)" 'review-entry: PROCEED' "$out"
 
 INST_SDIR="$SCRATCH/inst_state_dir.sh"
 assert_eq "$(subst_bare "$SDIR_FENCE" "$INST_SDIR")" "CHANGED" "설치본: 「## 입력」 상태 펜스에 치환될 bare 참조가 있다"

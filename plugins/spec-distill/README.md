@@ -153,7 +153,7 @@
 - **AP9 (Subagent spray)** — `plugins/spec-distill/agents/` 10종(doc-critic·doc-critic-web·doc-recritic·steelman-builder·coverage-mapper·blind-spot-prober·repo-researcher·open-researcher·saturation-judge·integration-reviewer). 리더(`epic-conductor`)는 fan-out 앞에 규모(남은 에픽 · agent 약 · 순서 · 리뷰 라운드 상한 · 상한 없는 부분)를 보이고 진행한다 — 지출 승인을 묻지 않는다. 상한이 선언된 것: 조사 subagent 는 조사 호출 상한 하나(기본 60, 사용자 연장) · 문서 리뷰 엔진의 탐지 dispatch 는 라운드당 한 번(critic 사망이면 재dispatch 1회)이고 라운드 수는 재리뷰 상한 2 가 막는다(spec-review · reviewing-brief).
 - **Law 1 (Clarity) — `steelman-builder` 의심 게이트** — 의심 방향에 대해 builder 가 원안·대안 **양쪽**의 최강 케이스를 사용자 goal 기준으로 쓰고 근거가 핵심 전제에 닿는지 판정한다. 재검토를 여는 열쇠는 전제 충돌 하나 — 그 외 근거는 원안 강화·경계 다듬기에 쓴다. 판정 어휘 유지/보완/전환/보류(kept/refined/switched/deferred), 선택은 사용자.
 - **AP16 (Unbounded autonomy)** — 재리뷰 상한 2 (정본은 `shared/docreview/references/reviewing-document.md` 한 줄이고, 라운드 4 이상은 승인 게이트에서 사용자가 연다), 조사 호출 상한(기본 60) · 포화 판정 상한(기본 5) · 본체의 반복 감지(같은 빈 곳이면 사용자에게).
-- **Graceful degradation with loud logging (CLAUDE.md 런타임 상태 & 훅)**: `resolve_session_id` 검증 실패 시 None 반환 + stderr advisory. 리뷰 진입의 원장 정리(`scripts/ledger_sweep.py`)는 지우거나 옮긴 수를 한 줄로 내고, 읽지 못한 원장 · 옮기지 않은 옛 인터뷰 기록 · 옛 원장 충돌 · 셀 수 없음(pyyaml 없음 포함) · 다른 세션이 정리 중이라 건너뜀을 각각 따로 낸다. 조용한 것은 할 일이 없을 때와, TTL 안이거나 재는 사이 바뀐 폴더를 건너뛸 때(다음 진입에서 다시 본다)다. 정리 자체가 실패해도 리뷰는 계속하고 그 사실을 한 줄로 낸다. 미커밋 확인·진입 검사 실패는 advisory — 사용자 attention 가용성에 따라 loud 정도 조정. 진입 검사 자신의 실패는 끔으로 친다(fail-closed).
+- **Graceful degradation with loud logging (CLAUDE.md 런타임 상태 & 훅)**: `resolve_session_id` 검증 실패 시 None 반환 + stderr advisory. 리뷰 진입의 원장 정리(`scripts/ledger_sweep.py`)는 지우거나 옮긴 수를 한 줄로 내고, 읽지 못한 원장 · 옮기지 않은 옛 인터뷰 기록 · 옛 원장 충돌 · 셀 수 없음(pyyaml 없음 포함) · 다른 세션이 정리 중이라 건너뜀을 각각 따로 낸다. 조용한 것은 할 일이 없을 때와, TTL 안이거나 재는 사이 바뀐 폴더를 건너뛸 때(다음 진입에서 다시 본다)다. 정리 자체가 실패해도 리뷰는 계속하고 그 사실을 한 줄로 낸다. 미커밋 확인 실패는 advisory — 사용자 attention 가용성에 따라 loud 정도 조정.
 - **동시 리뷰 표지** — 같은 문서를 두 세션이 함께 리뷰해 원장을 덮어쓰지 않게, 원장 열기가 원장 폴더의 `reviewing-by`(세션 id 한 줄)를 배타 생성으로 잡고 원장에 쓰는 명령마다 그 앞에서 표지를 확인한다(`scripts/ledger_marker.py`). 남의 표지면 멈추고 「그만둠」/「이어 씀」을 묻는다 — 이어 씀이면 표지를 이 세션 것으로 바꾼다(임시 파일 + `os.replace`). 표지는 승인 게이트의 답을 원장에 적은 뒤 끝맺음 펜스가 푼다. 다른 세션의 원장을 이어 받을 때는 「이전 리뷰 라운드 <n> 에서 이어 간다」 한 줄이 나온다.
 - **P21 — 저장소가 심은 링크를 따라 쓰지 않는다**: 저장소는 어떤 이름으로든 링크를 커밋할 수 있다. 원장 · 표지 · 컨텍스트 쌓기 상태 파일을 쓰거나 옮기거나 지우는 자리는 경로 성분의 링크 · `..` · 작업 트리 밖을 거부한다(`state_path.py path-inside`). 그래서 `.claude` · `.claude/spec-distill` · `.docreview` 가 링크인 저장소에서는 리뷰 라운드 대신 거부 사유 한 줄이 나오고(원장 열기가 `NO_DIR` 로 끝나 리뷰 없이 끝난 사실이 각 자리의 안내 · degrade 로 보인다), 원장 정리는 링크인 state root · `.docreview` 를 「셀 수 없음」 으로 내고 그 너머를 옮기거나 지우지 않는다 — 링크가 저장소 **안**을 가리켜도 거부다. 컨텍스트 쌓기 상태 파일 경로가 링크이거나 작업 트리 밖이면 진입이 그 파일을 이어 가지 않고(`REJECT`), 끝의 brief · audit · 상태 파일 커밋도 하지 않고 세 경로와 사유를 보인다.
 - **Law 1 · Law 3 — 번호 인계** — brief · 에픽 묶음의 번호가 설계문서 · 계획 · 구현으로 넘어가는 이음매마다 기계 대조가 있다: 번호 대조(빠진 번호는 spec-review 진입 때 보이고 게이트 경고 수에 들며 지휘 절차는 그 때문에 spec-review 앞에서 멈춘다, 얕음 · 받드는 에픽 없음은 승인 때의 경고) · `--plan` · `--impl` · `roadmap_status.py` 의 받는 곳 없는 미룸 경고. 외부 skill(brainstorming · writing-plans · SDD)은 고치지 않는다 — 넘길 때 보내는 글과 돌아온 결과 검사만 devbrew 쪽에 있다. 내용이 실제로 답하는지는 리뷰어(design-doc 프로필의 scope 축)가 판정한다.
@@ -410,6 +410,10 @@ state_branch: 켬
 | `DEVBREW_SKIP_HOOKS=spec-distill:statusline` | 상태줄과 로드맵 지도 | 은퇴 | 상태줄 설정을 지운다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:SessionEnd` · `DEVBREW_SKIP_HOOKS=spec-distill:session-end-cleanup` | 리뷰 원장 정리 | 은퇴 | 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:spec-distill-gc` | 리뷰 원장 정리 | 은퇴 | 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:Stop` · `DEVBREW_SKIP_HOOKS=spec-distill:review-dispatch` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
+| `DEVBREW_SPEC_DISTILL_SKIP_AUTOREVIEW` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:validator` · `DEVBREW_SKIP_HOOKS=spec-distill:PostToolUse` | 지워진 훅 | 은퇴 | 없음 — 끌 대상이 지워졌다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:reminder` · `DEVBREW_SKIP_HOOKS=spec-distill:UserPromptSubmit` | 지워진 훅 | 은퇴 | 없음 — 끌 대상이 지워졌다 |
 <!-- switches:end -->
 
 은퇴 이름은 더 듣지 않는다 — 켜 두면 진입 skill 첫머리에 「더 듣지 않는다」 줄이 보인다. 「대신할 길」 칸을 쓴다. 통째 끄기 변수가 켜져 있으면 진입 skill 이 계속할지 한 번 묻는다.
@@ -420,7 +424,7 @@ state_branch: 켬
 
 ### 먼저 — 설계문서 리뷰를 끄는 법
 
-설계문서 리뷰를 끄려면 `/spec-distill:spec-review` 를 부르지 않는다. 플러그인 전체는 Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`)다. 진입 검사 자신이 실패하면(모듈 부재 · rc≠0 · 출력 계약 위반) 끔으로 친다 — 그 사실이 advisory 로 나오고 brainstorming 의 문서 승인 자리로 돌아간다.
+설계문서 리뷰를 끄려면 `/spec-distill:spec-review` 를 부르지 않는다. 플러그인 전체는 Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`)다.
 
 ### 스위치 목록
 
@@ -440,15 +444,9 @@ state_branch: 켬
   자리)도 끈다 — 조회 직전마다 정확히 `1` 인지 보고, 켜져 있으면 조회를 건너뛴다.
   설계 세션이 `references/existing-first.md` 를 따라 바깥을 찾는 일도 이 스위치를 보게 적혀 있다 — 그 글의 문장이 전부이고, 막는 펜스나 훅은 없다.
 
-### 은퇴한 스위치 (v0.36.0 · 3.0.0 · 6.0.0)
+### 은퇴한 스위치
 
-`PostToolUse` validator 와 `UserPromptSubmit` reminder(v0.36.0), 설계문서 리뷰 훅(3.0.0)이 삭제되면서 다음 훅 토큰 · 변수가 아무것도 끄지 않게 됐다. `spec-review` 의 진입 검사가 리뷰를 부를 때마다 advisory 로 알린다. 6.0.0 에서 은퇴한 이름은 끄는 스위치가 아니라 진단 출력 변수 하나다(맨 아래).
-
-- `DEVBREW_SKIP_HOOKS=spec-distill:Stop` / `:review-dispatch` (3.0.0) — 가리키던 훅이 삭제됐다. **리뷰를 막지 않는다** — 이 토큰으로 자동 리뷰를 꺼 두었다면 이제 리뷰가 돈다. 끄려면 `/spec-distill:spec-review` 를 부르지 않는다. 이 토큰은 리뷰 진입의 원장 정리(옛 TTL-GC)도 멈추지 않는다.
-- `DEVBREW_SKIP_HOOKS=spec-distill:PostToolUse` / `:validator` (v0.36.0) — 끄던 구조 검사가 삭제돼 아무것도 끄지 않는다.
-- `DEVBREW_SKIP_HOOKS=spec-distill:UserPromptSubmit` / `:reminder` (v0.36.0) — 재-nag 층 자체가 없다.
-- `DEVBREW_SPEC_DISTILL_SKIP_AUTOREVIEW=1` (v0.36.0) — 읽는 곳이 없다. 설계문서 리뷰를 끄려면 `/spec-distill:spec-review` 를 부르지 않는다.
-- `DEVBREW_SPEC_DISTILL_GC_VERBOSE=1` (6.0.0) — TTL-GC 의 진단 출력 변수였다(끄는 스위치가 아니다). 읽던 TTL-GC 스크립트가 지워져 읽는 곳이 없다. 진입 검사는 이 이름을 알리지 않는다. 원장 정리는 한 일을 늘 한 줄로 낸다.
+은퇴한 이름은 위 표에 있다.
 
 ## 문서 리뷰의 codex
 

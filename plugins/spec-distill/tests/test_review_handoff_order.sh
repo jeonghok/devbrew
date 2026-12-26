@@ -2,8 +2,8 @@
 # guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/brief-handoff.md
 #
 # AC8 · AC16 — 핸드오프 자리(interview 의 다음 단계 줄 · brief 템플릿 §7 · spec-review description)가
-# brainstorming → `spec-distill:spec-review` → writing-plans 순서를 싣고, `spec-review` 의 게이트 없는
-# 두 종료 경로가 같은 복귀 지시로 끝나는가. spec-review 승인 게이트(로드맵 에픽의 이어 가는 게이트) · 다음 단계 줄 · 정지 요건도 잰다.
+# brainstorming → `spec-distill:spec-review` → writing-plans 순서를 싣고, `spec-review` 의 대상
+# 부재 종료가 복귀 지시로 끝나는가. spec-review 승인 게이트(로드맵 에픽의 이어 가는 게이트) · 다음 단계 줄 · 정지 요건도 잰다.
 #
 # **정적 락이다.** 문구의 존재와 순서만 증명한다 — 오케스트레이터가 그 문구대로 부르는지는
 # 재지 못한다(AC14 수동 e2e 몫). 게이트 없는 종료의 «실행 출력»은
@@ -214,7 +214,7 @@ if nonempty "description" "$DESC"; then
   assert_contains "$DESC" "path as the argument" "description: 설계문서 경로를 인자로 받는다고 적는다"
 fi
 
-# ── AC16 — 게이트 없는 두 종료 경로 ──────────────────────────────────────────
+# ── AC16 — 게이트 없는 종료(대상 부재) ────────────────────────────────────────
 STEPA="$(grep -E '^> `\[spec-distill\] 리뷰 없이 끝났다 ' "$SKILL" || true)"
 na="$(printf '%s' "$STEPA" | grep -c . || true)"
 if [ "$na" = "1" ]; then
@@ -224,10 +224,6 @@ if [ "$na" = "1" ]; then
   esac
 else
   no "대상 부재 advisory 인용 줄이 ${na}개 — 정확히 하나여야 한다"
-fi
-FENCE="$(awk 'index($0,"<!-- review-entry:begin -->"){f=1;next} index($0,"<!-- review-entry:end -->"){f=0} f' "$SKILL")"
-if nonempty "진입 펜스" "$FENCE"; then
-  assert_contains "$FENCE" "$RETURN_TAIL" "진입 펜스가 복귀 지시 문장을 갖는다"
 fi
 
 # ── spec-review 승인 게이트 2단계 — 로드맵 에픽의 이어 가는 게이트 · 다음 단계 줄 · 「/new 후」 정지 요건 ─────
