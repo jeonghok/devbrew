@@ -693,7 +693,7 @@ class CheckTests(CheckRepo):
         self.assertIn("기준선에도 있는 실패 2개 — 반려 사유가 아니다(사용자에게 따로 보인다): a · b", out.splitlines())
 
     def test_failed_output_lines_above_the_verdict_are_accepted(self):
-        # merge_check.py 가 실패가 있던 쪽마다 `판정:` 줄 바로 위에 내는 「- 실패 출력 — <쪽>: <경로>」 줄이 있어도 받는다
+        # merge_check.py 가 실패가 있던 쪽마다 `판정:` 줄 위에 내는 「- 실패 출력 — <쪽>: <경로>」 줄이 있어도 받는다
         self.write_suite(["- 양쪽 다 있는 실패 1개: a",
                           "- 실패 출력 — 합친 사본: /w/merge-check/failed-output/run-1-merged.txt",
                           "- 실패 출력 — 기본 브랜치 사본: /w/merge-check/failed-output/run-1-base.txt"],
@@ -702,6 +702,23 @@ class CheckTests(CheckRepo):
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(out.splitlines()[0], "머지 준비 결과 대조: 받음 — %s" % self.result)
         self.assertIn("기준선에도 있는 실패 1개 — 반려 사유가 아니다(사용자에게 따로 보인다): a", out.splitlines())
+
+    ALARMS = ["- 알림: 구현 결과를 견준 줄", "- 알림(합친 사본): x", "- 알림(기본 브랜치 사본): y"]
+    SHOWN = ["스위트 알림(반려 사유 아님 — 사용자에게 따로 보인다): 합친 사본: x",
+             "스위트 알림(반려 사유 아님 — 사용자에게 따로 보인다): 기본 브랜치 사본: y"]
+
+    def test_suite_alarms_are_shown_when_accepted(self):
+        self.write_suite(self.ALARMS, "판정: 새 실패 없음")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual([ln for ln in out.splitlines() if ln.startswith("스위트 알림")], self.SHOWN)
+
+    def test_suite_alarms_are_shown_when_refused_and_not_counted(self):
+        self.write_suite(self.ALARMS, "판정: 새 실패 1개 — 고치거나 이유를 적는다", code="1", newfail="c")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertEqual(out.splitlines()[0], "머지 준비 결과 대조: 받지 않음 — 어긋남 1개")
+        self.assertEqual([ln for ln in out.splitlines() if ln.startswith("스위트 알림")], self.SHOWN)
 
     def test_new_failure_in_verdict_is_refused(self):
         verdict = "판정: 새 실패 1개 — 고치거나 이유를 적는다"
