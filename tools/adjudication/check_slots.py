@@ -23,7 +23,7 @@ FORBIDDEN_KINDS = ("prior_verdict", "score", "orchestrator_framing")
 #
 # ── `orchestrator_framing` 축 전수 스윕 (최종 리뷰 K3) ────────────────────
 # Task 14 의 스윕은 `prior_verdict` 축만 돌았고 이 축은 안 돌았다. 열거가
-# 아니라 도출로 다시 훑는다 — 20 개 agent 의 선언 슬롯 «전부»에 대해 그
+# 아니라 도출로 다시 훑는다 — 모든 agent 의 선언 슬롯 «전부»에 대해 그
 # dispatch 자리가 싣는 값의 «출처»를 읽고 다섯으로 나눈다:
 #   ⓐ 경로·enum·기계 계산 리터럴 → `task`
 #   ⓑ 리뷰 대상 원문 또는 스크립트가 만든 blob → `artifact`
@@ -34,24 +34,21 @@ FORBIDDEN_KINDS = ("prior_verdict", "score", "orchestrator_framing")
 # (2026-09-06 재설계로 추가). 판정 근거:
 #   · `steelman-builder.direction`/`trigger` — 지목됐으나 ⓔ 가 아니다.
 #     `direction` 은 «사용자가 고른 방향»의 재진술(과업의 대상)이고,
-#     `trigger` 는 게이트를 발동시킨 세 값 중 하나를 대는 enum 이다
-#     (landscape 모순 / anti-pattern / 제약 충돌). 둘 다 이 agent 가
-#     내야 할 «대안»에 대한 오케스트레이터의 기대가 아니다 → ⓐ.
-#   · `steelman-builder.premises` — 2026-09-06 재설계로 이 agent 의 선언 슬롯이
-#     다섯으로 늘었다. 그중 `goal`·`constraints` 는 사용자 발화 원문 → ⓑ.
-#     `premises` 는 orchestrator 가 R1 에서 도출한 전제 목록 → **ⓔ, 위에서 이미
-#     센 두 번째 항목**(면제 등재는 EXEMPT_SLOTS 참고, 이 bullet 은 새로 세지 않는다).
+#     `trigger` 는 게이트를 발동시킨 이유다(landscape 모순 · anti-pattern ·
+#     제약 충돌 따위). 둘 다 이 agent 가 내야 할 «대안»에 대한
+#     오케스트레이터의 기대가 아니다 → ⓐ.
+#   · `steelman-builder.premises` — 2026-09-06 재설계로 더한 슬롯들 가운데
+#     `goal`·`constraints` 는 사용자 발화 원문 → ⓑ. `premises` 는 orchestrator 가
+#     도출한 전제 목록 → **ⓔ, 위에서 이미 센 두 번째 항목**(면제 등재는
+#     EXEMPT_SLOTS 참고, 이 bullet 은 새로 세지 않는다).
 #   · `coverage-mapper.ledger_state` — 원장 «상태»의 요약이지 판단이 아니다 → ⓐ.
-#   · brief/seed 계열 넷(`brief`/`document`/`draft`/`seed`) — 원문 인라인 → ⓑ.
-# 남은 슬롯은 전부 경로·반복자·enum 이다.
+#   · `document` · `seed` 같은 원문 인라인 슬롯 → ⓑ.
+# `orchestrator_framing` 으로 선언한 슬롯은 ⓔ 의 둘뿐이다.
 EXEMPT_SLOTS = {
-    # PR4a — quality-gates:adversarial 이 삭제되고 Phase 1.5 재비판
-    # (quality-gates:doc-recritic, 공유 정본의 copy-of 사본)으로 대체됐다. 그
-    # persona 의 `findings` 슬롯은 공유 docreview 계약이 `kind: artifact` 로
-    # 선언한다 — FORBIDDEN_KINDS(prior_verdict/score/orchestrator_framing) 밖이라
-    # 대응 항목이 필요 없다. 여기 있던 ("quality-gates:adversarial",
-    # "phase1_findings") 항목은 대상 agent 자체가 없어져 지운다(EXEMPT_SLOTS_BASELINE
-    # 5→4, 아래).
+    # qg 의 코드 재비판자(quality-gates:code-recritic)는 지적 목록을 받는
+    # `findings_file` 슬롯을 `kind: artifact` 로 선언한다 —
+    # FORBIDDEN_KINDS(prior_verdict/score/orchestrator_framing) 밖이라 면제 항목이
+    # 필요 없다.
     ("quality-gates:artifact-adversarial", "merged_findings_file"):
         "C6(1) artifact-critic(+codex) 의 merged findings 를 verdict 하는 것이 이 agent 의 "
         "과업이다 — 대응물이 없다",
@@ -79,8 +76,8 @@ EXEMPT_SLOTS = {
 # 간다 — Task 11b Step 4b 가 고친 비대칭과 같은 모양이다). 전부 면제로 넣으면
 # L3(b)가 장식이 되는 것이 설계 M8 이 이 수를 재는 이유다.
 # 2026-09-06 4→5: steelman-builder.premises (위 항목의 사유). 전제 목록은 정의상 orchestrator 종합이다.
-# PR4a 5→4: quality-gates:adversarial 항목 삭제(agent 자체가 사라짐; 대체 agent
-# doc-recritic 의 findings 는 kind: artifact 라 면제 대상이 아니다 — 위 주석).
+# PR4a 5→4: quality-gates:adversarial 항목 삭제(agent 자체가 사라짐; 대체한
+# 재비판자의 findings 는 kind: artifact 라 면제 대상이 아니다).
 # →3(2026-12-05 plugin-audit 제거): audit-refuter 항목이 agent 와 함께 사라짐.
 EXEMPT_SLOTS_BASELINE = 3
 

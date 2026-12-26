@@ -41,8 +41,8 @@ PASS_NAMES = frozenset((
 # 세션 안의 값(CLAUDE_CODE_SESSION_ID · CLAUDE_CODE_MESSAGING_*)은 이 접두에 걸리지 않는다.
 PASS_PREFIXES = ("LC_", "ANTHROPIC_", "CLAUDE_CODE_USE_", "CLAUDE_CODE_SKIP_",
                  "DISABLE_", "CLAUDE_CODE_DISABLE_")
-# devbrew 끄기 변수 — DEVBREW_<플러그인>_DISABLE[_<기능>] 꼴과 옛 DEVBREW_DISABLE_<플러그인>.
-KILL_SWITCH = re.compile(r"DEVBREW_(?:[A-Z0-9]+_)*DISABLE(?:_[A-Z0-9]+)*")
+# devbrew 끄기 변수 — DEVBREW_<플러그인>_DISABLE[_<기능>] 꼴.
+KILL_SWITCH = re.compile(r"DEVBREW_(?:[A-Z0-9]+_)+DISABLE(?:_[A-Z0-9]+)*")
 # 클라우드 공급자의 변수는 그 공급자를 고른 때만 넘긴다(선택 변수, 이름들, 접두들).
 PROVIDER_VARS = (
     (("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_MANTLE",

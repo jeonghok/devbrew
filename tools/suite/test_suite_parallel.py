@@ -171,6 +171,16 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, [l for l in out.split("\n") if l.startswith("FAILED")]),
                          (1, ["FAILED plugins/p/tests: %s rc 2(실패 표시 줄 없음)" % n for n in ("sub/test_noinit.py", "test_a-b.py")]))
 
+    def test_python_file_without_tests_fails(self):
+        """불러왔지만 테스트가 하나도 없는 파일은 통과가 아니다 — 곁에서 함께 돈 파일과 모두 건너뛴 파일은 통과다."""
+        skipped = PASS_PY.replace("class T", "@unittest.skip('x')\nclass T")
+        repo = self.make_repo({"plugins/p/tests/test_empty.py": "import unittest\n", "plugins/p/tests/test_ok.py": PASS_PY,
+                               "plugins/q/tests/test_ok.py": PASS_PY, "plugins/q/tests/test_skipped.py": skipped})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, [l for l in out.split("\n") if l.startswith("FAILED")]),
+                         (1, ["FAILED plugins/p/tests: test_empty.py rc 1(실패 표시 줄 없음)"]), err)
+        self.assertIn("    | run_unittest_dir: 돌린 테스트가 없다: plugins/p/tests/test_empty.py\n", out)
+
     def test_broken_package_keeps_its_import_error(self):
         """패키지를 불러오다 난 오류는 그 오류로 나온다 — 파일을 찾지 못했다는 말로 덮지 않는다."""
         repo = self.make_repo({"plugins/p/tests/sub/__init__.py": "import nope_missing\n",

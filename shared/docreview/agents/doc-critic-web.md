@@ -6,8 +6,9 @@ description: >
   today the context brief) in two layers — big-picture coherence first, then detail
   completeness — attaching a disposition (decide · ask · fix · defer · drop) and an edit scope
   to every finding. May search the web (WebSearch · WebFetch) for external evidence on layer 1
-  (direction) only, citing URLs. Reads the document and its profile; never edits files (Law 2
-  frontmatter scoping). Emits two sentinel blocks: `docreview-layer1` then `docreview-layer2`.
+  (direction) only, citing URLs. Reads the document and its profile; never edits files
+  (read-only — enforced by the tool list in the frontmatter).
+  Emits two sentinel blocks: `docreview-layer1` then `docreview-layer2`.
 
   <example>Context: the brief entry skill's selection fence chose the web-capable detection reviewer.
   user: "이 브리프를 층별로 검토하되 방향에는 웹 근거를 대줘"

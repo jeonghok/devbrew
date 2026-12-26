@@ -15,26 +15,21 @@
 #
 # no-default-branch 면 stderr 에 고치는 법 한 줄(`[resolve-baseline] …`)을 낸다.
 #
-# `same_as_head` / `ahead` 는 **차등 실행 가능성**을 실어 나른다 — `degraded` 와 별개
-# 키인 이유가 load-bearing 이다. merge_base == HEAD 는 두 가지로 생긴다:
+# `same_as_head` 는 merge_base 가 HEAD 인지, `ahead` 는 merge_base 뒤 HEAD 까지의 커밋 수다.
+# 둘 다 `degraded` 와 별개 키다 — 기준선을 구해도(`degraded: no`) HEAD 와 같을 수 있다.
+# merge_base == HEAD 는 두 가지로 생긴다:
 #
-#   (1) 정상 — 기본 브랜치 위에서 커밋 없이 워킹트리만 고친 상태. Review 게이트의
-#       changes-exist floor 는 이 상태를 **정상으로 봐야 한다** (worktree_dirty 로
-#       변경을 잡는다). 여기서 degrade 하면 floor 가 통째로 꺼진다.
-#   (2) 변조 — base ref(`refs/remotes/origin/HEAD` 와 그것이 가리키는 ref)는 **공유
-#       common gitdir** 에 있고, `run` 이 실행하는 저장소 코드가 호스트 권한으로
-#       `git update-ref` 를 할 수 있다. base 를 HEAD 로 옮기면 기준선 트리가 리뷰 대상
-#       코드 자체가 되어 모든 진짜 회귀가 (fail,fail)=PRE_EXISTING 으로 접힌다.
+#   - 정상 — 기본 브랜치 위에서 커밋 없이 워킹트리만 고친 상태.
+#   - 변조 — base ref(`refs/remotes/origin/HEAD` 와 그것이 가리키는 ref)는 **공유
+#     common gitdir** 에 있고, `run-test-selection.sh run` 이 실행하는 저장소 코드가
+#     호스트 권한으로 `git update-ref` 를 할 수 있다. base 를 HEAD 로 옮기면 기준선 트리에 리뷰 대상의
+#     커밋이 들어가, 그 커밋이 만든 회귀가 (fail,fail)=PRE_EXISTING 으로 접힌다.
 #
-# 두 경우를 여기서 구분할 방법은 없다 — 그래서 **판정하지 않고 사실만 emit** 한다.
-# 소비자가 자기 축에서 결정한다: Runtime 게이트는 `same_as_head: yes` 를 "차등 증거
-# 생성 불가" 로 읽어 PASS 를 막고, Review 게이트의 changes-exist floor 는 이 키를
-# 읽지 않아 (1) 에서 동작이 변하지 않는다.
+# 두 경우를 여기서 가를 방법은 없다 — 그래서 **판정하지 않고 사실만 emit** 한다.
 #
-# `ahead` 는 **부분 변조**용 disclosure 다. base 를 HEAD 로가 아니라 브랜치 중간
-# 커밋으로 옮기면 `same_as_head` 는 no 이고 기준선 트리는 여전히 만들어진다 —
-# 그 창을 닫는 결정론 수단은 이 스크립트에 없다(신뢰 채널이 없다). 대신 커밋 수를
-# 노출해 61커밋 브랜치가 `ahead: 1` 로 보고되는 것을 사람이 보게 한다.
+# base 를 HEAD 가 아니라 브랜치 중간 커밋으로 옮기면 `same_as_head` 는 no 이고 기준선
+# 트리는 여전히 만들어진다 — 이 스크립트에는 그것을 막을 수단이 없다(신뢰 채널이 없다).
+# 대신 `ahead` 로 커밋 수를 내어, 예상보다 작은 수를 사람이 보게 한다.
 #
 # Exit: 항상 0 (degraded: yes가 fail-open 상태를 실어 나른다). 인자 없음. read-only.
 set -u

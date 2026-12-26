@@ -1184,7 +1184,7 @@ class ListTests(IsolatedGit):
         commondir = self.alpha / ".git" / "worktrees" / "w1" / "commondir"
         later = time.time() + 10
         os.utime(str(commondir), (later, later))
-        owner = self.wt_of(self.list_json(), self.w1)["owner"]
+        owner = self.wt_of(self.list_json(env_extra={"PATH": self.fake_ps_path()}), self.w1)["owner"]
         self.assertEqual(owner["state"], "stale")
         self.assertEqual(owner["purpose"], "old")
 

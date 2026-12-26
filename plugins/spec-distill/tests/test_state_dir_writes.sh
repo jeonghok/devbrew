@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
+# guards: shared/docreview/scripts/docreview_state.py shared/docreview/scripts/nofollow_write.py plugins/spec-distill/skills/intent-sync/** plugins/spec-distill/skills/reviewing-brief/** plugins/spec-distill/skills/spec-review/** plugins/spec-distill/scripts/state_path.py plugins/spec-distill/scripts/build_brief_bundle.py plugins/spec-distill/scripts/brief_review_state.py plugins/spec-distill/scripts/raw_source.py plugins/spec-distill/references/docreview-profiles/design-doc.md plugins/spec-distill/README.md shared/tests/fixtures/docreview/design-sample.md shared/tests/fixtures/docreview/brief-sample.md
 # skill 이 부르는 스크립트의 상태 폴더 쓰기가 마지막 성분의 링크를 따라가지 않는지 실행으로 잰다.
 #   · docreview_state.py — 원장(링크면 거절 · 제자리 덮어쓰기는 유지) · 시대 표지
 # 세 skill(intent-sync · reviewing-brief · spec-review)의 bash 펜스 쓰기는 도출 락(scan_writes)으로,
 # reviewing-brief 의 펜스는 잘라 실제로 돌리는 끝에서 끝 칸으로도 잰다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+SKILL_MDS="$(cd "$ROOT" && git ls-files -- 'plugins/spec-distill/skills/intent-sync/*' \
+  'plugins/spec-distill/skills/reviewing-brief/*' 'plugins/spec-distill/skills/spec-review/*' | grep '\.md$')"
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일 · 잘라 돌리는 펜스가 부르는 스크립트
+  printf '%s\n' "$SKILL_MDS" shared/docreview/scripts/docreview_state.py shared/docreview/scripts/nofollow_write.py \
+    plugins/spec-distill/scripts/state_path.py plugins/spec-distill/scripts/build_brief_bundle.py \
+    plugins/spec-distill/scripts/brief_review_state.py plugins/spec-distill/scripts/raw_source.py \
+    plugins/spec-distill/references/docreview-profiles/design-doc.md plugins/spec-distill/README.md \
+    shared/tests/fixtures/docreview/design-sample.md shared/tests/fixtures/docreview/brief-sample.md
+  exit 0
+fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 DS="$ROOT/shared/docreview/scripts/docreview_state.py"
@@ -17,7 +28,6 @@ mk_case() {   # mk_case <이름> → $T/<이름>/{work,out,state}, work/seed.md
   mkdir -p "$T/$1/work" "$T/$1/out" "$T/$1/state"
   printf 'alpha\nbeta\ngamma\n' > "$T/$1/work/seed.md"
 }
-sha_of() { python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"; }
 plain() { [ -f "$1" ] && [ ! -L "$1" ]; }
 ds_init() { python3 "$DS" init --state-dir "$1" --doc "$DOC" --profile "$PROFILE"; }
 
@@ -454,8 +464,6 @@ PY
 }
 
 note "== 펜스 쓰기 락 — 세 skill 폴더"
-SKILL_MDS="$(cd "$ROOT" && git ls-files -- 'plugins/spec-distill/skills/intent-sync/*' \
-  'plugins/spec-distill/skills/reviewing-brief/*' 'plugins/spec-distill/skills/spec-review/*' | grep '\.md$')"
 n_md="$(printf '%s\n' "$SKILL_MDS" | grep -c .)"
 [ "$n_md" -ge 3 ] && ok "대상: 세 skill 폴더의 .md ${n_md}개" || no "대상: 세 skill 폴더의 .md 가 ${n_md}개 — 도출이 비었다"
 for f in $SKILL_MDS; do

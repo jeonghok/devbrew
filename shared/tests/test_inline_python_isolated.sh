@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# guards: plugins/** shared/** tools/**
 # 인라인 python 호출은 `-I` 로 격리한다 — 리포 전체 락.
 #
 # `python3 -c` · `-m` · `-` · heredoc · 파이프로 부르면 현재 디렉토리가 sys.path 맨 앞이라, 플러그인이
@@ -8,6 +9,16 @@
 #   행동 — 표준 모듈 이름의 파일을 심은 리포에서 진입 스크립트를 돌려도 그 파일이 실행되지 않는다.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+static_corpus() {   # 정적 겹이 훑는 파일 — 레포 상대경로를 NUL 로 끊어 낸다
+  local p
+  while IFS= read -r -d '' p; do
+    case "$p" in
+      */tests/*|*/CHANGELOG.md|*/README.md) continue ;;
+    esac
+    printf '%s\0' "$p"
+  done < <(git -C "$ROOT" ls-files -z -- plugins shared tools)
+}
+if [ "${1:-}" = "--emit-scanned" ]; then static_corpus | tr '\0' '\n'; exit 0; fi
 # shellcheck source=assert.sh
 . "$ROOT/shared/tests/assert.sh"
 # 스캐너는 이 테스트 안에 산다 — tests/ 아래에 테스트 아닌 파일을 두면 qg 차등 테스트가 그것을 맡을
@@ -292,11 +303,8 @@ rm -rf "$SC"
 note "[정적 — 추적되는 파일의 인라인 호출]"
 corpus=()
 while IFS= read -r -d '' p; do
-  case "$p" in
-    */tests/*|*/CHANGELOG.md|*/README.md) continue ;;
-  esac
   corpus+=("$ROOT/$p")
-done < <(git -C "$ROOT" ls-files -z -- plugins shared tools)
+done < <(static_corpus)
 assert_eq "$([ "${#corpus[@]}" -ge 200 ] && echo ok || echo "${#corpus[@]}")" ok "코퍼스가 비지 않았다(파일 ${#corpus[@]}개)"
 
 # 스캐너도 -X utf8 이다 — 한국어 줄을 찍다 죽으면 보고가 잘린 채 「없음」이 통과한다. rc 를 따로 잰다.
