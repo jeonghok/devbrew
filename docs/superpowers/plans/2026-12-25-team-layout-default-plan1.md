@@ -165,7 +165,13 @@ DEVBREW_COMMON_EOF
 - [ ] **Step 6: 통과를 본다** — Step 2 의 셋, 그다음 `test_roadmap_draft_skill.sh` · `test_stage_prose_trim.sh` · `test_stage_read_budget.sh` · `python3 -m unittest plugins/spec-distill/tests/test_team_layout.py`. 줄 수 상한은 1587 이고 지금 두 파일은 566 줄이다.
 - [ ] **Step 7: 커밋** — `feat(spec-distill): 로드맵 잡기가 새 형식으로 만들고 공통 문서를 함께 올린다`
 
-뒤집힐 것: 없음. `test_finish_pr_merge.sh` 의 사람 줄 단언(「이 PR 은 의도 폴더와 로드맵 폴더의 파일만 담는다.」)은 옛 형식 픽스처라 그대로다.
+뒤집힐 것
+
+| 파일과 단언 | 옛 기대 | 새 기대 |
+|---|---|---|
+| `test_roadmap_draft_skill.sh` 의 `lacks "$SK" '--layout'` | SKILL.md 전체에 `--layout` 이 없다 | 생성 펜스에만 없다(옛 형식의 명령이 그대로인지 본다) |
+
+`test_finish_pr_merge.sh` 의 사람 줄 단언(「이 PR 은 의도 폴더와 로드맵 폴더의 파일만 담는다.」)은 옛 형식 픽스처라 그대로다.
 
 ### Task 3: 하나짜리 길의 새 형식
 
