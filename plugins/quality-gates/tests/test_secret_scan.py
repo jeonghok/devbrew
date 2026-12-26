@@ -2,6 +2,7 @@
 and FAILS CLOSED. Teeth proven by a real-secret fixture that must BLOCK
 (design §11, AC6). Run: python3 -m unittest (from repo root)."""
 from __future__ import annotations
+import importlib.util
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,14 @@ def scan_ok(out: str) -> bool:
 
 def blocked(out: str) -> bool:
     return "scan_ok: no" in [l.strip() for l in out.splitlines()]
+
+
+def _load_module():
+    spec = importlib.util.spec_from_file_location("secret_scan", SCRIPT)
+    assert spec and spec.loader  # dynamic import of a hyphen-dir script path
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
 class SecretScanTeeth(unittest.TestCase):
@@ -61,6 +70,20 @@ class SecretScanTeeth(unittest.TestCase):
                    "src/StripeWebhookHandler.ts and returns a Response.")
         out = run(payload, payload)
         self.assertTrue(scan_ok(out), out)
+
+    def test_short_type_name_passes(self):
+        out = run("token: string", "token: string")
+        self.assertTrue(scan_ok(out), out)
+
+    def test_long_type_name_passes(self):
+        # A low-entropy type name passes because it is NOT value-shaped, not because
+        # of any length floor.
+        out = run("token: RequestHandler", "token: RequestHandler")
+        self.assertTrue(scan_ok(out), out)
+
+    def test_type_name_is_not_value_shaped(self):
+        # The keyword rule blocks only what value_shaped() accepts.
+        self.assertFalse(_load_module().value_shaped("RequestHandler", "token: RequestHandler"))
 
     def test_fail_closed_on_unreadable(self):
         r = subprocess.run(
@@ -437,7 +460,7 @@ class SecretScanTeeth(unittest.TestCase):
                 self.assertTrue(blocked(run(payload, "")))
 
     def test_url_with_only_marks_for_a_password_passes(self):
-        # Nothing stands where the password would be, so there is nothing to leak.
+        # Only marks, backticks and comments stand where the password would be.
         head, note = "redis" + "://", "<!-- no password -->"
         cases = {
             "comment": head + "user:" + note + "@cache",
@@ -451,6 +474,7 @@ class SecretScanTeeth(unittest.TestCase):
             "comment in bold": head + "user:**" + note + "**@cache",
             "comment in bold underscores": head + "user:__" + note + "__@cache",
             "comment in italics": head + "user:*" + note + "*@cache",
+            "comment in strikethrough": head + "user:~~" + note + "~~@cache",
             "bold address": "**" + head + "user:" + note + "@cache**",
             "backslash": "redis\\://user:" + note + "\\@cache",
             "backslash before the comment": head + "user:\\" + note + "@cache",
@@ -468,6 +492,27 @@ class SecretScanTeeth(unittest.TestCase):
                     out = run("redis" + "://user:" + password[:i] + mark + password[i:] + "@cache", "")
                     self.assertTrue(blocked(out), out)
                     self.assertIn("finding: credential-url ", out)
+
+    def test_url_password_with_a_comment_and_a_mark_in_front_blocks(self):
+        for mark in ("*", "~~"):
+            with self.subTest(mark):
+                out = run("redis" + "://user:<!-- x -->" + mark + "p1w@cache", "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: credential-url ", out)
+
+    def test_url_split_between_the_colon_and_the_slashes_blocks(self):
+        for mark in ("**", "<!-- x -->"):
+            with self.subTest(mark):
+                out = run("redis" + ":" + mark + "//user:p1w@h", "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: credential-url ", out)
+
+    def test_split_pem_header_blocks(self):
+        for mark in ("**", "<!-- x -->"):
+            with self.subTest(mark):
+                out = run("-----BEGIN RSA " + mark + "PRI" + mark + "VATE KEY-----", "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: pem-private-key ", out)
 
     def test_plain_text_with_marks_stuck_to_words_passes(self):
         text = ("is**authenticateUserWithToken**의 값, get**Stripe\\_Webhook\\_Handler**is, __init__&#46;py, "
