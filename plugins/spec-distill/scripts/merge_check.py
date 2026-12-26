@@ -45,6 +45,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -433,11 +434,14 @@ def run_command(cmd: str, tree: Path, tmp: Path, only_failed=None):
                          encoding="utf-8", errors="replace")
     try:
         out, err = p.communicate()
-    except KeyboardInterrupt:   # 명령도 같은 Ctrl-C 를 받았다 — 띄운 테스트를 스스로 치울 시간을 준다
+    except KeyboardInterrupt:   # 터미널의 Ctrl-C 는 명령도 함께 받는다 — 띄운 테스트를 스스로 치울 시간을 준다
+        old = signal.signal(signal.SIGINT, signal.SIG_IGN)   # 한 번 더 눌러도 치우는 도중에 끝내지 않는다
         try:
             p.communicate(timeout=10)
         except subprocess.TimeoutExpired:
             pass
+        finally:
+            signal.signal(signal.SIGINT, old)
         raise
     finally:
         p.kill()   # 이미 끝났으면 아무 일도 없다

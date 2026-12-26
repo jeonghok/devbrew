@@ -171,6 +171,15 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, [l for l in out.split("\n") if l.startswith("FAILED")]),
                          (1, ["FAILED plugins/p/tests: %s rc 2(실패 표시 줄 없음)" % n for n in ("sub/test_noinit.py", "test_a-b.py")]))
 
+    def test_broken_package_keeps_its_import_error(self):
+        """패키지를 불러오다 난 오류는 그 오류로 나온다 — 파일을 찾지 못했다는 말로 덮지 않는다."""
+        repo = self.make_repo({"plugins/p/tests/sub/__init__.py": "import nope_missing\n",
+                               "plugins/p/tests/sub/test_a.py": PASS_PY})
+        rc, out, err = self.run_all(repo, {"SUITE_JOBS": "1"})
+        self.assertEqual(rc, 1, err)
+        self.assertRegex(out, r"^FAILED plugins/p/tests: ERROR: sub ")
+        self.assertIn("No module named 'nope_missing'", out)
+
     def test_filename_with_space(self):
         repo = self.make_repo({"shared/tests/test_a b.sh":
                                'echo x >> "%s"; echo "  ✗ broke"; exit 1\n' % self.mark("runs")})

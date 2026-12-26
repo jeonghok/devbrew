@@ -1112,7 +1112,7 @@ for m in map(merge_prep._ALARM_RE.fullmatch, sys.stdin.read().split("\n")):
     if m: print(m[2])' "$ROOT/plugins/spec-distill/scripts")"
 assert_eq "$rc $(printf '%s\n' "$got" | grep -c 'shared/tests/test_once.sh: once$')" "0 1" "알림(실제 러너): 실행기의 알림을 머지 준비 확인까지 읽는다"
 
-# 멈춤 — Ctrl-C 를 받은 테스트 명령이 띄운 것을 치울 시간을 준다(치우는 데 1초)
+# 멈춤 — Ctrl-C 를 받은 테스트 명령이 띄운 것을 치울 시간을 준다(치우는 데 1초). 기다리는 사이에 한 번 더 눌러도 같다
 mkrepo ci 'test_command: bash run.sh\n'
 put run.sh "trap 'sleep 1; touch \"$T/ci-clean\"; exit 130' INT; touch '$T/ci-up'; while :; do sleep 0.1; done"; push_base; put x.txt x; branch_with feature/ci
 (cd "$W" && exec python3 -c '
@@ -1122,6 +1122,8 @@ p = subprocess.Popen(sys.argv[3:], stdout=subprocess.DEVNULL, stderr=subprocess.
 end = time.time() + 60
 while not os.path.exists(sys.argv[1]) and time.time() < end: time.sleep(0.05)
 os.killpg(p.pid, signal.SIGINT)
+time.sleep(0.5)
+os.kill(p.pid, signal.SIGINT)
 p.wait(timeout=30)' "$T/ci-up" - python3 "$MC" run --roadmap "$RM" --no-fetch --branch feature/ci)
 [ -e "$T/ci-clean" ] && ok "멈춤: 테스트 명령이 스스로 치우고 끝난다" || no "멈춤: 테스트 명령을 치우기 전에 강제로 끝냈다"
 
