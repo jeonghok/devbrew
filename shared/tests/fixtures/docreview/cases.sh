@@ -1856,6 +1856,17 @@ case_codex_list_of_wrong_shape_is_absent() {
   done
   rm -rf "$d"
 }
+case_codex_failed_must_say_false() {
+  local d value want; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
+  for value in 'codex_failed:' 'codex_failed: null' 'codex_failed: 0' 'codex_failed: ""' 'reason: x' 'codex_failed: false'; do
+    printf 'meta:\n  %s\nfindings: []\n' "$value" > "$d/codex.yaml"
+    py docreview_route.py prepare-recritic --state-dir "$d" --critic "$(critic_now "$d" "$FX/critic-r1.txt")" --codex "$d/codex.yaml" > "$d/prep.json"
+    want="(True, 'codex_failed_unreadable')"
+    case "$value" in 'codex_failed: false') want="(False, None)" ;; 'reason: x') want="(True, 'x')" ;; esac
+    assert_eq "$(jget "$d/prep.json" 'd["degrade"]["codex_absent"], d["degrade"]["codex_reason"]')" "$want" "codex 가 성공했다는 표시는 false 뿐이다: 「${value}」"
+  done
+  rm -rf "$d"
+}
 case_codex_round_start_unrecorded_absent() {
   local d; d="$(r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
   python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import docreview_state as s

@@ -154,6 +154,52 @@ class LedgerRootTest(Base):
                 # 닫아 본 원장만 닫지 못한 까닭을 싣는다
                 self.assertEqual([verdict in line for line in told.getvalue().splitlines()], [how == "--now" for how in want])
 
+    def ledger_with_run(self, name):
+        ledger = self.root / ".docreview" / (name + "-0000000000000000")
+        write_ledger(ledger, str(self.docs / "gone.md"))
+        (ledger / "codex").mkdir()
+        (ledger / "codex/run-0a1b2c3d.json").write_text("{}", encoding="utf-8")
+        age(ledger)
+        return ledger
+
+    def sweep_with(self, close):
+        """`close(원장, --now 나 --check)` 가 내는 (종료 코드, 판결) 로 닫기를 대신해 정리를 한 번 돌린다."""
+        real = subprocess.run
+
+        def fake(argv, **more):
+            if "close" not in argv:
+                return real(argv, **more)
+            code, verdict = close(Path(argv[-1]).parent, argv[argv.index("close") + 1])
+            return subprocess.CompletedProcess(argv, code, ("codex-review: %s\n" % verdict).encode())
+        with mock.patch.object(ledger_sweep.subprocess, "run", fake), mock.patch("sys.stderr", io.StringIO()):
+            ledger_sweep.sweep_ledgers(self.root, 24 * 3600 * 10**9, ledger_sweep.Report())
+
+    def test_ledgers_that_never_close_do_not_starve_the_later_ones(self):
+        for i in range(6):
+            self.ledger_with_run("a%d" % i)
+        last, clock = self.ledger_with_run("z"), [0.0]
+
+        def close(ledger, how):
+            if how == "--check":
+                return 1, "FAILED still_open"
+            clock[0] += 11
+            return (0, "CLOSED") if ledger == last else (1, "FAILED window_alive")
+        with mock.patch.object(ledger_sweep.time, "monotonic", lambda: clock[0]):
+            self.sweep_with(close)
+            self.assertTrue(last.exists())   # 첫 정리의 예산은 앞의 여섯이 쓴다
+            self.sweep_with(close)
+        self.assertFalse(last.exists())
+
+    def test_a_ledger_used_again_while_closing_stays_new(self):
+        ledger = self.ledger_with_run("a")
+
+        def close(_, how):
+            (ledger / "codex/run-0a1b2c3d.json").write_text("{ }", encoding="utf-8")
+            (ledger / "critic.txt").write_text("새 라운드", encoding="utf-8")
+            return 1, "FAILED window_alive"
+        self.sweep_with(close)
+        self.assertGreater((ledger / "codex/run-0a1b2c3d.json").stat().st_mtime, time.time() - 3600)
+
     def test_docreview_symlink_uncountable(self):
         outside = self.tmp / "outside"; outside.mkdir()
         os.symlink(outside, self.root / ".docreview")
