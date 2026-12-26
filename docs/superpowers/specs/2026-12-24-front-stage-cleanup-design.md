@@ -494,6 +494,8 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 
 ## 지휘 기록
 
+- spec 승인 · 2026-12-26 · 「승인 — 계획 담당자에게 (Recommended)」
+
 ## 결정 기록
 
 - 2026-12-25 · 사용자 · PR 을 둘로 나눈다(「둘 — 버그와 옛 seed, 글과 테스트 (Recommended)」).
