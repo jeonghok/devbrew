@@ -121,7 +121,9 @@ assert_eq "$got" "$NG/docs/superpowers/intent/2026-10-15-t-context.state.md" "§
 assert_contains "$out" "git 저장소가 아니다" "§1-2: git 이 아니면 그 사실을 stderr 로 낸다"
 # git 이 다른 이유로 거부한 폴더(모르는 저장소 판 · 연결이 깨진 워크트리) — 저장소가 아니라고 하지 않고 git 의 말을 싣는다
 REJ="$WORK/rejected-repo"; git init -q "$REJ" && git -C "$REJ" config core.repositoryformatversion 99
-BWT="$WORK/broken-wt"; git -C "$WORK/main-repo" worktree add -q --detach "$BWT" && rm -rf "$WORK/main-repo/.git/worktrees/broken-wt"
+BWT="$WORK/broken-wt"; git -C "$WORK/main-repo" worktree add -q --detach "$BWT"
+[ -f "$BWT/.git" ] && ok "전제: 끊을 워크트리가 실제로 만들어졌다" || no "전제: git worktree add 가 워크트리를 만들지 못했다 — 아래 깨진 워크트리 칸이 없는 폴더를 잰다"
+rm -rf "$WORK/main-repo/.git/worktrees/broken-wt"
 for d in "$REJ" "$BWT"; do
   out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$d" 2>&1 >/dev/null)
   got=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$d" 2>/dev/null); rc=$?
@@ -211,6 +213,8 @@ assert_eq "$rc:$got" "0:$PNG" "payload-root: 저장소가 아니면 payload 의 
 mkdir -p "$REJ/docs"
 pout=$(python3 "$HELPER" payload-root "$REJ/docs/x-interview.md" 2>&1 >/dev/null); rc=$?
 assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(거부): 확인하지 못했다고 한다"
+assert_contains     "$pout" "fatal:" "payload-root(거부): git 의 말을 싣는다"
+assert_contains     "$pout" "$REJ/docs" "payload-root(거부): 확인하지 못한 폴더를 댄다"
 assert_not_contains "$pout" "링크를 거친다" "payload-root(거부): 링크를 까닭으로 대지 않는다"
 assert_eq "$rc" "2" "payload-root(거부): 멈추는 종료 코드는 그대로다"
 python3 "$HELPER" payload-root >/dev/null 2>&1; rc=$?
