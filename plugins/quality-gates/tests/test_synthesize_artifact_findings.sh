@@ -228,6 +228,21 @@ assert d.get('sources_failed') == 1, ('sources_failed', d.get('sources_failed'))
 assert len(d['findings']) == 1, ('findings', d['findings'])
 " && ok "key phase counts a wrong-schema source (no silent 0-findings)" || no "wrong-schema source must count as sources_failed"
 
+# --- codex 의 목록은 `codex_failed: false` 일 때만 성공이다. 비었거나 null · 0 이면 결과를 적지 못한 것이다 ---
+bad=""
+for value in "" null 0 true '"false"' false; do
+  printf 'meta:\n  codex_failed: %s\nfindings: []\n' "$value" > "$tmp/codex_mark.yaml"
+  python3 "$S" --phase key --findings "$tmp/critic.yaml" --findings "$tmp/codex_mark.yaml" > "$tmp/mark_merged.yaml"
+  want=1; [ "$value" = false ] && want=0
+  grep -q "^sources_failed: $want$" "$tmp/mark_merged.yaml" || bad="$bad [$value]"
+done
+for doc in 'meta: {raw: x}' 'meta:' 'meta: failed' 'codex_failed: true'; do
+  printf '%s\nfindings: []\n' "$doc" > "$tmp/codex_mark.yaml"
+  python3 "$S" --phase key --findings "$tmp/critic.yaml" --findings "$tmp/codex_mark.yaml" > "$tmp/mark_merged.yaml"
+  grep -q '^sources_failed: 1$' "$tmp/mark_merged.yaml" || bad="$bad [$doc]"
+done
+[ -z "$bad" ] && ok "codex 목록은 codex_failed 가 false 일 때만 센다" || no "codex_failed 를 잘못 읽은 값:$bad"
+
 # --- F-B: an off-vocabulary severity fails CLOSED to CRITICAL (blocks convergence) ---
 # A reviewer emitting `severity: BLOCKER` (or a typo, or omitting it) must NOT be
 # demoted to the non-blocking SUGGESTION. Mutation proof: reverting _norm_sev's

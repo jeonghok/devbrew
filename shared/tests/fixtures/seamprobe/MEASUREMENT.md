@@ -21,7 +21,7 @@
 
 **matcher 가 중요한 이유** — 이 리포의 선행 설계문서(`docs/superpowers/specs/2026-08-05-agent-transparency-design.md:361`)
 는 같은 이벤트를 ✅ 로 적되 **matcher `Agent` 한정**으로 썼다. M6 은 matcher **`Bash`** 로 쟀다 —
-`quality-gates`·`project-init` 두 훅이 실제로 쓰는 matcher 다.
+`quality-gates`·`project-init` 두 훅이 측정 당시 실제로 쓰던 matcher 다.
 
 ## 확인 못 한 것 (부재 증명 아님)
 

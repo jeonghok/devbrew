@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""devbrew 호출 표면 정합 락 — 설계 docs/superpowers/specs/2026-10-09-skill-only-surface-design.md §4.
+"""devbrew 호출 표면 정합 락 — 기준은 이 파일의 상수다(유래: docs/superpowers/specs/2026-10-09-skill-only-surface-design.md).
 
 축 A~I 를 git 이 아는 파일(추적 + 미추적 비무시)에서 도출해 잰다.
 
@@ -25,11 +25,9 @@ ENTRY_SKILLS = (
     ("spec-distill", "roadmap-status"),
     ("spec-distill", "lookout-open"),
     ("spec-distill", "epic-conductor"),
-    ("project-init", "project-init"),
     ("quality-gates", "quality-pipeline"),
     ("quality-gates", "artifact-critique"),
 )
-USER_ONLY = frozenset({("project-init", "project-init")})
 
 # 축 E — 공식 skill frontmatter 키 20개. devbrew 의 cost_class 는 공식 키 `metadata` 아래에 둔다(CLAUDE.md 컴포넌트 격리).
 # 출처: https://code.claude.com/docs/en/skills frontmatter reference (확인 2026-10-09).
@@ -68,7 +66,7 @@ _TRAIL = r"(?=$|[\s`'\"@)」])"
 FULL_CALL_RE = re.compile(_LEAD + r"/([a-z0-9][a-z0-9-]*):([a-z0-9][a-z0-9-]*)" + _TRAIL)
 OLD_NAME_RE = re.compile(
     r"conducting-interview|framing-requests|reviewing-spec|critiquing-artifacts"
-    r"|commands/(?:interview|request-framing|project-init|qg)\.md"
+    r"|commands/(?:interview|request-framing|qg)\.md"
     r"|spec-interview|spec-distill:interview(?![-A-Za-z0-9_])"
     r"|(?<![-A-Za-z0-9_])(?:request-framing|pm-interview)(?![-A-Za-z0-9_])")
 # 옛 호출은 뒤에 이름 글자 · 경로 글자 · 확장자(`/qg.md`)가 이어지지 않으면 잡는다(조사 · 구두점 · 문장 끝 마침표가 붙은 꼴 포함) — _TRAIL 은 G 축과 함께 쓰므로 넓히지 않는다
@@ -193,12 +191,9 @@ class Scan:
             self.check_head(plugin, d, rel, text, fm, body_at)
         dmi = set((p, d) for (p, d), (_r, _t, fm, _b) in self.skills.items()
                   if fm and not is_internal(fm) and first(fm, "disable-model-invocation").lower() == "true")
-        for p, d in sorted(dmi - USER_ONLY):
+        for p, d in sorted(dmi):
             L.add("F", "plugins/%s/skills/%s/SKILL.md" % (p, d), 1,
-                  "disable-model-invocation: true 는 project-init 에만 둔다")
-        for p, d in sorted(USER_ONLY - dmi):
-            L.add("F", "plugins/%s/skills/%s/SKILL.md" % (p, d), 1,
-                  "사용자 전용 진입 skill 에 disable-model-invocation: true 가 없다")
+                  "진입 skill 에 disable-model-invocation: true 를 두지 않는다")
 
     def check_head(self, plugin, d, rel, text, fm, body_at):
         L = self.L
@@ -336,7 +331,7 @@ def main(argv=None):
     for axis, path, line, msg in sorted(L.red):
         print("RED %s %s:%d %s" % (axis, path, line, msg))
     if L.red:
-        print("[invocation-surface] RED %d건 — 축 A~I (설계 2026-10-09 §4)." % len(L.red))
+        print("[invocation-surface] RED %d건 — 축 A~I (기준은 이 파일의 상수)." % len(L.red))
         return 1
     print("[invocation-surface] GREEN.")
     return 0
