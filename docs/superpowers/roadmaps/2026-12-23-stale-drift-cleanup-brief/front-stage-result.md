@@ -1,9 +1,9 @@
 # E6 발견 처분표 — 앞단과 문서 리뷰 skill
 
-기준은 2026-12-26 의 `main`(`ca0f1c943`)이다. 조사 발견 275건에 재확인 때 더한 3건(새-1 · 새-2 · 새-3)과 E2 가 넘긴 1건(55-RC11)을 더한 279건을 202행으로 묶었다. 뿌리가 같은 발견은 한 행이다. 번호의 앞 두 자리는 조사 파일 번호다. 설계는 `docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 다.
+기준은 2026-12-26 의 `main`(`ca0f1c943`)이다. 조사 발견 275건에 재확인 때 더한 3건(새-1 · 새-2 · 새-3)과 E2 가 넘긴 1건(55-RC11)과 E5 가 넘긴 3건(06-RC14 · 06-RC15 · 10-RC9)을 더한 282건을 203행으로 묶었다. E5 가 넘긴 3건은 E5 의 처분표(`shared-engine-result.md`)도 세므로 두 표를 더할 때 한 번만 센다. 뿌리가 같은 발견은 한 행이다. 번호의 앞 두 자리는 조사 파일 번호다. 설계는 `docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 다.
 
-- 처분: 고침 161 · 지움 65 · 닫음 36 · 넘김 17.
-- PR: PR 1(버그와 옛 seed) 79건 · PR 2(글과 테스트) 147건 · 이 에픽에서 고칠 것 없음 53건.
+- 처분: 고침 164 · 지움 65 · 닫음 36 · 넘김 17.
+- PR: PR 1(버그와 옛 seed) 82건 · PR 2(글과 테스트) 147건 · 이 에픽에서 고칠 것 없음 53건.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처분이 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「PR」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 - 「재현됨(R1)」 같은 번호는 맨 아래 「버그 재현」 표의 행이다.
@@ -121,6 +121,7 @@
 | 10-RC19 | 이 자리에서 늘 거부되는 `log-decision` 을 쓸 수 있는 명령처럼 적었다 | plugins/spec-distill/skills/reviewing-brief/SKILL.md:355 | 고침 | 목록에서 뺀다. 결정은 `decide --log-file` 로 남는다고 이미 적혀 있다 | PR 2 |
 | 06-RC6 · 08-RC18 | 같은 절차를 쓰는 자리를 넷이라고 적었다(실제 둘) | plugins/spec-distill/skills/spec-review/SKILL.md:322 | 고침 | 개수를 뺀다 | PR 2 |
 | 06-RC10 · 10-RC17 | 절차서에 없는 명령 둘(`record-findings` · `observe-diff`)을 절차서의 명령이라고 한다 | plugins/spec-distill/skills/spec-review/SKILL.md:326 · plugins/spec-distill/skills/reviewing-brief/SKILL.md:354 | 고침 | 두 skill 의 목록에서 두 이름만 뺀다. 엔진의 명령은 E5 의 파일이라 두고, 목록을 대조하는 테스트를 함께 고친다 | PR 2 |
+| 06-RC14 · 06-RC15 · 10-RC9 (E5 가 넘긴 몫) | 재비판 입력의 `diff` 를 「싣는 것은 코드 경로뿐」 이라고 하지만 싣는 곳이 없다 | plugins/spec-distill/skills/spec-review/SKILL.md:475 · plugins/spec-distill/skills/reviewing-brief/SKILL.md:604 | 고침 | 두 파일에서 그 구절을 뺀다. 이 자리가 `diff` 를 싣지 않는다는 말과, 못 받으면 재비판자가 그 축을 쓰지 않는다는 말은 둔다 | PR 1 |
 | 10-RC12 | `--bundle` 이 받는 것을 둘로만 적었다 | plugins/spec-distill/skills/spec-review/SKILL.md:13 | 닫음 | 이미 고쳐짐(PR #526). 7 · 13 · 132행이 셋을 모두 댄다. 스크립트의 거절 글은 13-RC3 에서 고친다 | — |
 | 37-RC13 · 43-RC2 | audit 틀의 주석에 풀 곳이 없는 꼬리표 `(N2)` 가 남았다 | plugins/spec-distill/templates/interview-audit-template.md:136 | 고침 | 꼬리표를 지운다 | PR 2 |
 | 08-RC17 | 로드맵 틀이 가리킨 절에 다시 가리키는 줄만 있다 | plugins/spec-distill/templates/roadmap-template.md:15 | 고침 | 틀이 `references/conducting-manual.md` 를 바로 가리키게 한다 | PR 2 |
