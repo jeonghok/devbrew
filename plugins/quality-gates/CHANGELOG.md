@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [Unreleased]
+## [19.22.3] — 2026-12-27
 
 ### Changed
 - 「지금 브랜치 봐 줘」 처럼 말로 브랜치 범위를 고르면, 커밋 안 된 변경이 있을 때 그것이 리뷰에서 빠진다고 알린다.
