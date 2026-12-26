@@ -35,9 +35,6 @@ _OLD_NAME = re.compile(r".*" + re.escape(OLD_TAIL) + r"(?:\.state|\.audit)?\.md"
 _SEED = re.compile(
     _DATE + r"-([a-z0-9]+(?:-[a-z0-9]+)*)(?:" + re.escape(SEED_TAIL) + "|" + re.escape(OLD_TAIL) + r")\.md"
 )
-_SEED_AUDIT = re.compile(
-    _DATE + r"-(.+)(?:" + re.escape(SEED_TAIL) + "|" + re.escape(OLD_TAIL) + r")\.audit\.md"
-)
 
 
 def kind_matches(have: str | None, new_kind: str) -> bool:
@@ -52,10 +49,6 @@ def source_of(fm: dict) -> str:
     return fm.get(HEAD_KEY) or fm.get(OLD_HEAD_KEY) or ""
 
 
-def head_keys() -> tuple[str, str]:
-    return (HEAD_KEY, OLD_HEAD_KEY)
-
-
 def state_suffixes() -> tuple[str, str]:
     return (CONTEXT_TAIL + ".state.md", OLD_TAIL + ".state.md")
 
@@ -66,11 +59,6 @@ def is_old_name(name: str) -> bool:
 
 def seed_topic(name: str) -> str | None:
     m = _SEED.fullmatch(name)
-    return m.group(1) if m else None
-
-
-def seed_audit_topic(name: str) -> str | None:
-    m = _SEED_AUDIT.fullmatch(name)
     return m.group(1) if m else None
 
 

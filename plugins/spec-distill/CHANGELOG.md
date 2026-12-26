@@ -16,6 +16,7 @@
 
 ### Removed
 - **부르는 곳이 없던 옛 seed 스크립트** — `seed_body.py` 와 `seed_provenance.py` 를 지웠다. `seed_review_log.py` 는 명령(`user-quotes` · `check-drops` · `log` · `one-line` · `append-verbatim`)이 없어지고 옛 기록을 읽는 함수만 남았다. 옛 기록을 읽고 원문을 찾아 싣는 것은 그대로다. `interview-seed-audit-template.md` 는 옛 기록을 읽을 때만 보는 틀이라고 적고, 쓰는 방법은 뺐다.
+- **`brief_review_state.py` 의 쓰지 않던 옵션** — `--ledger-key` 와 두 번째 원장, `suppression` 축, `direction_reviewer` 이름을 뺐다. brief 리뷰가 경고를 적고 읽는 것은 그대로다.
 
 ## [13.24.0] — 2026-12-26
 

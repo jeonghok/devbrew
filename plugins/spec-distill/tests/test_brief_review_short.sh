@@ -16,7 +16,7 @@ printf -- '---\nname: t\n---\n' > "$st"; cp "$st" "$empty"
 python3 "$BRS" init "$st" >/dev/null
 python3 "$BRS" init "$empty" >/dev/null
 ap() { python3 "$BRS" degrade-append "$st" --component "$1" --reason r --axis "$2" --status "$3" >/dev/null; }
-ap codex suppression skipped; ap codex suppression skipped; ap critic fidelity unavailable
+ap codex all skipped; ap codex all skipped; ap critic fidelity unavailable
 printf '첫 경고\n\n둘째 경고\n' > "$fb"
 
 assert_eq "$(python3 "$BRS" short "$st" --fallback-file "$fb")" \
