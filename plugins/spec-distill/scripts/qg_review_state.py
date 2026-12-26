@@ -32,13 +32,14 @@ import stat
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import conductor_ledger as L  # noqa: E402
 import qg_review_archive as A  # noqa: E402
 import qg_review_file as F  # noqa: E402
+import repo_defaults  # noqa: E402
 import team_layout as T  # noqa: E402
 
 RC_OK, RC_CLOSED, RC_USAGE, RC_FILE, RC_REFUSED = 0, 1, 2, 3, 4
@@ -68,6 +69,7 @@ BACK_NEXT = ("할 일 · next 를 부른다 · 돌아온 결과를 상태 파일
 REPO_OFF_HEAD = ("--repo 가 리뷰받는 브랜치 끝에 서 있지 않다 — --repo 의 HEAD %s · --head %s. "
                  "리뷰받는 브랜치를 체크아웃한 자리를 --repo 로 준다")
 GLOB_SPECIALS = "\\*?["
+RECORD_NAMES = ("CHANGELOG.md", "README.md")     # 어느 폴더에 있든 기록 파일
 OLD_TARGET_RE = re.compile("pr[1-9][0-9]*")
 ASK_FAILED_ID = "q-failed"
 ASK_TWO_MAX_ID = "q-cap"
@@ -94,6 +96,10 @@ PICK_KINDS = ("고른 제안", "되올린 지적")
 # 구현 담당자가 적는 처리 — 사용자 · 스크립트만 적는 값(사용자가 남김 · 다시 돌려보냄 · 리뷰 없이 가기로 함)은 받지 않는다.
 WORKER_HANDLING_HEADS = (F.NO_HANDLING, F.FIXED + " ", F.REBUTTED, F.UNTOUCHED)
 OUT_OF_RANGE_NOTICE = "알림 · 적어 낸 고친 커밋 %s 가 범위에 없다"
+FIX_ELSEWHERE = ("고친 커밋 %s 는 이 레포에 있지만 --repo 의 HEAD %s 에 들어 있지 않다 — 아무것도 적지 않았다. --repo 가 리뷰받는 "
+                 "브랜치를 체크아웃한 자리인지 보고, 그 브랜치를 리베이스했으면 새 해시를 적는다")
+RECORDS = "기록 파일(설계문서 · 계획 · 로드맵 폴더, %s)" % " · ".join(RECORD_NAMES)
+SHOWN_COMMITS = 5
 # 입력 항목 — 종류마다 (칸 이름, 꼴) — 꼴: line(한 줄 · 빈 글 아님) · text(여러 줄 · 빈 글 아님) · any(여러 줄 · 빈 글 됨) · int
 ITEM_FIELDS = {
     "answer": (("question", "line"), ("ask_kind", "line"), ("value", "line"), ("original", "any")),
@@ -155,11 +161,40 @@ def exclusions(spec: Optional[str] = None, job_dir: Optional[str] = None) -> Lis
     return ["/".join((job, T.INTENT_FILE)), "/".join((job, T.RESULTS_DIR, T.STAGES[-1] + "-*"))]
 
 
+def record_files(record_dirs: Sequence[str]) -> List[str]:
+    """기록 파일의 glob — 받은 폴더 아래 전부와 `RECORD_NAMES`. 레포 상대 폴더가 아닌 값(레포 루트 포함)은 뺀다."""
+    folders = [PurePosixPath(d) for d in record_dirs]
+    return ([glob_literal(str(d)) + "/**" for d in folders if d.parts and not d.is_absolute() and ".." not in d.parts]
+            + ["**/" + name for name in RECORD_NAMES])
+
+
+def _outside(exclude: List[str]) -> List[str]:
+    return ["."] + [":(exclude,glob)" + p for p in exclude]
+
+
 def base_commits(repo, start: str, end: str, exclude: List[str]) -> List[str]:
     """`start..end` 에서 뺄 파일 밖을 바꾼 커밋 — 기준 커밋(설계 §2). merge 커밋은 `has_merge` 가 따로 본다."""
-    pathspec = ["."] + [":(exclude,glob)" + p for p in exclude]
-    out = _git(repo, "log", "--format=%H", "%s..%s" % (start, end), "--", *pathspec)
+    out = _git(repo, "log", "--format=%H", "%s..%s" % (start, end), "--", *_outside(exclude))
     return [line for line in out.splitlines() if line]
+
+
+def differs(repo, start: str, end: str, exclude: List[str]) -> bool:
+    """두 커밋의 파일이 뺄 파일 밖에서 다른가 — 사이의 커밋이 아니라 두 끝을 견준다."""
+    return bool(_git(repo, "diff-tree", "-r", "--name-only", start, end, "--", *_outside(exclude)).strip())
+
+
+def is_ancestor(repo, commit: str, head: str) -> bool:
+    p = subprocess.run([GIT, "-C", str(repo), "merge-base", "--is-ancestor", commit, head],
+                       capture_output=True, encoding="utf-8", errors="replace")
+    if p.returncode not in (0, 1):
+        raise GitError("git merge-base → %d: %s" % (p.returncode, p.stderr.strip()[:400]))
+    return p.returncode == 0
+
+
+def commit_exists(repo, commit: str) -> bool:
+    """그 해시의 커밋이 이 레포에 있나 — 다른 브랜치나 다른 작업 폴더에서 만든 것도 있는 것이다."""
+    return subprocess.run([GIT, "-C", str(repo), "cat-file", "-e", commit + "^{commit}"],
+                          capture_output=True).returncode == 0
 
 
 def has_merge(repo, start: str, end: str) -> bool:
@@ -167,14 +202,29 @@ def has_merge(repo, start: str, end: str) -> bool:
 
 
 class GitState:
-    """git 에서 읽는 것 — 필요할 때 한 번만 읽는다. `start` 는 지적 목록을 얻은 마지막 리뷰의 끝(없으면 빈 글)."""
+    """git 에서 읽는 것 — 필요할 때 한 번만 읽는다. `start` 는 지적 목록을 얻은 마지막 리뷰의 끝(없으면 빈 글).
+    `record_dirs` 는 기록 파일로 볼 폴더들(레포 상대경로)이다."""
 
-    def __init__(self, repo, head: str, exclude: List[str], start: str = "", base: str = ""):
+    def __init__(self, repo, head: str, exclude: List[str], start: str = "", base: str = "",
+                 record_dirs: Sequence[str] = ()):
         self.repo, self.head, self.exclude, self.start, self.base = repo, head, list(exclude), start, base
+        self.beyond = self.exclude + record_files(record_dirs)
 
     @functools.cached_property
     def base_commits(self) -> List[str]:
         return base_commits(self.repo, self.start, self.head, self.exclude) if self.start else []
+
+    @functools.cached_property
+    def beyond_records(self) -> List[str]:
+        """기준 커밋 가운데 기록 파일 밖도 바꾼 것. 이름을 바꾼 파일은 옛 경로와 새 경로를 모두 본다."""
+        return base_commits(self.repo, self.start, self.head, self.beyond) if self.start else []
+
+    @functools.cached_property
+    def records_only(self) -> bool:
+        """기준 커밋이 있고 그 커밋들이 기록 파일만 바꿨나. 리뷰받은 커밋이 브랜치에서 빠졌으면 남은 커밋만으로는 보이지
+        않으므로 두 끝의 파일도 견준다."""
+        return (bool(self.base_commits) and not self.beyond_records
+                and not differs(self.repo, self.start, self.head, self.beyond))
 
     @functools.cached_property
     def merge(self) -> bool:
@@ -367,6 +417,17 @@ class Ctx:
             raise Stop(RC_FILE if exc.rc != RC_USAGE else RC_USAGE, ["까닭 · " + str(exc)])
         self.exclude = exclusions(spec=a.spec, job_dir=a.job_dir) if a.cmd in EXCLUDING else []
 
+    def git_state(self, reviews: List[F.Review], head: str, base: str = "") -> GitState:
+        """이 대상의 GitState — 명령마다 같은 기록 폴더를 본다. 설정을 읽지 못하면 로드맵 폴더만 넘긴다."""
+        dirs = [str(PurePosixPath(self.a.roadmap).parent)]
+        try:
+            values = repo_defaults.resolve(str(self.root))["values"]
+            dirs += [values[key] for key in repo_defaults.DIR_KEYS]
+        except repo_defaults.SettingsError as exc:
+            print("[spec-distill] 설계문서 · 계획 폴더의 설정을 읽지 못해 그 폴더의 파일을 기록 파일로 보지 않는다 — %s" % exc,
+                  file=sys.stderr)
+        return GitState(self.root, head, self.exclude, recheck_start(reviews) or "", base, record_dirs=dirs)
+
     def reviews(self) -> List[F.Review]:
         try:
             return F.reviews_for(self.report_root, self.a.target)
@@ -424,7 +485,7 @@ def c_open(ctx: Ctx) -> int:
     here = resolve(ctx.root, "HEAD")
     if here != head:  # record · next · gate 는 --repo 의 HEAD 로 기준 커밋을 본다
         raise Stop(RC_REFUSED, ["까닭 · " + REPO_OFF_HEAD % (here[:12], head[:12])])
-    gs = GitState(ctx.root, head, ctx.exclude, recheck_start(reviews) or "", resolve(ctx.root, a.base))
+    gs = ctx.git_state(reviews, head, resolve(ctx.root, a.base))
     ok, why, shape = _decide(reviews, gs, a.site)
     if not ok:
         folder = ctx.paths()[reviews[-1].order].parent if reviews else None
@@ -674,6 +735,33 @@ def revert_unreachable(review: F.Review, gs: GitState) -> List[str]:
     return notices
 
 
+def refuse_elsewhere(review: F.Review, given: List[int], gs: GitState) -> None:
+    """이번에 받은 처리(`given` 은 지적 번호)의 고친 커밋이 이 레포에는 있는데 HEAD 의 조상이 아니면 거절한다."""
+    for n in given:
+        h = _fixed_hash(review.blocking[n - 1].handling)
+        if h and commit_exists(gs.repo, h) and not is_ancestor(gs.repo, h, gs.head):
+            _refuse("막는 지적 %d 의 " % n + FIX_ELSEWHERE % (h, gs.head[:12]))
+
+
+def _all_left(review: F.Review) -> bool:
+    return bool(review.blocking) and all(f.handling == F.USER_LEFT for f in review.blocking)
+
+
+def recheck_cause(review: F.Review, gs: GitState) -> List[str]:
+    """막는 지적을 모두 남겼는데도 「재리뷰로 이어짐」 으로 닫힌 까닭 줄 — 그 닫힘이 아니면 빈 목록."""
+    if review.close_reason != "재리뷰로 이어짐" or not _all_left(review):
+        return []
+    found = gs.beyond_records
+    if found:
+        more = " 외 %d개" % (len(found) - SHOWN_COMMITS) if len(found) > SHOWN_COMMITS else ""
+        return ["알림 · 막는 지적은 모두 남겼지만 %s 밖을 바꾼 커밋이 있어 재리뷰로 이어진다 — %s%s"
+                % (RECORDS, " · ".join(c[:8] for c in found[:SHOWN_COMMITS]), more)]
+    if gs.base_commits and not gs.records_only:
+        return ["알림 · 막는 지적은 모두 남겼지만 리뷰가 본 끝 %s 와 지금 HEAD %s 의 파일이 %s 밖에서 달라 재리뷰로 이어진다"
+                % (gs.start[:8], gs.head[:8], RECORDS)]
+    return []
+
+
 def close_if_ready(review: F.Review, reviews: List[F.Review], git_state: GitState) -> F.Review:
     """「돌아옴」 인 리뷰를 설계 §1 「닫는 조건」 의 사유 차례로 보고, 맞으면 닫는다."""
     if review.stage != "돌아옴":
@@ -696,7 +784,7 @@ def close_if_ready(review: F.Review, reviews: List[F.Review], git_state: GitStat
     if review.blocking:
         if any(_open(f.handling) for f in review.blocking) or any(x.moved == NOT_YET for x in review.returns):
             return review
-        if git_state.base_commits:
+        if git_state.base_commits and not (_all_left(review) and git_state.records_only):
             return close("재리뷰로 이어짐")
         if any(f.handling == F.USER_LEFT for f in review.blocking):
             return close("사용자가 남김")
@@ -913,6 +1001,7 @@ class Recorder:
                 _refuse("막는 지적 %d 의 처리가 「%s」 다 — 돌려보낸 지적(처리 없음 · 다시 돌려보냄)에만 처리를 옮긴다"
                         % (n, rv.blocking[n - 1].handling))
             set_handling(rv.blocking[n - 1], h["value"])
+        refuse_elsewhere(rv, [h["finding"] for h in handlings], self.gs)
         rv.returns[-1].moved = item["value"]
         self.notices += revert_unreachable(rv, self.gs)
         _after_empty(rv)
@@ -967,8 +1056,12 @@ class Recorder:
             return
         if rv.stage == "닫힘":
             _reopen(rv)
+        self.settle()
+
+    def settle(self) -> None:
         self.revert()
-        close_if_ready(rv, self.reviews, self.gs)
+        close_if_ready(self.review, self.reviews, self.gs)
+        self.notices += recheck_cause(self.review, self.gs)
 
     def run(self, items: List[dict]) -> None:
         if not items:
@@ -993,8 +1086,7 @@ class Recorder:
             else:
                 getattr(self, kind)(item)
         if self.evaluate and self.review.stage == "돌아옴":
-            self.revert()
-            close_if_ready(self.review, self.reviews, self.gs)
+            self.settle()
 
 
 # ---------------------------------------------------------------- 관문 · 다음
@@ -1191,8 +1283,14 @@ def _e_r1d(v: View) -> Todo:
                 % _worker_name(v.last))
 
 
+def _not_alive(role: str, name: str) -> str:
+    """받은 살아 있는 이름에 그 담당자가 없을 때의 앞 글 — 끝났는지는 스크립트가 알지 못한다."""
+    return ("받은 살아 있는 이름(--alive)에 %s %s 가 없다 — 아직 끝나지 않았으면 --alive 로 그 이름을 주어 next 를 다시 부르고, "
+            "끝났으면 " % (role, name))
+
+
 def _e_r1e(v: View) -> Todo:
-    return Todo("돌아옴", "qg 담당자가 끝났다 — back 으로 보관 폴더의 파일로 결과를 가린다")
+    return Todo("돌아옴", _not_alive("qg 담당자", _worker_name(v.last)) + "back 으로 보관 폴더의 파일로 결과를 가린다")
 
 
 def _stopping_answer(review: F.Review) -> Optional[F.Answer]:
@@ -1239,16 +1337,17 @@ def _e_r7a(v: View) -> Todo:
 
 
 def _e_r7b(v: View) -> Todo:
-    return Todo("답 적기", "처리 파일 %s 을 읽어 record 로 옮긴다(return_moved 「%s」 와 지적마다 handling)"
-                % (_pending_return(v.last).path, MOVED))
+    line = _pending_return(v.last)
+    return Todo("답 적기", _not_alive("구현 담당자", line.worker)
+                + "처리 파일 %s 을 읽어 record 로 옮긴다(return_moved 「%s」 와 지적마다 handling)" % (line.path, MOVED))
 
 
 def _e_r7c(v: View) -> Todo:
-    second = empty_returns(v.last) >= 1
-    tail = ("쓸 처리 없이 끝난 두 번째다 — 다시 보내지 않는다(record 가 고치지 않은 막는 지적의 질문을 적는다)" if second
-            else "쓸 처리 없이 끝난 첫 번째다 — 적은 뒤 다시 돌려보내고 record 로 return 을 새로 적는다")
-    return Todo("답 적기", "처리 파일 %s 이 없다 — record 로 그 줄에 「%s」 를 적는다. %s"
-                % (_pending_return(v.last).path, NO_FILE, tail),
+    line, second = _pending_return(v.last), empty_returns(v.last) >= 1
+    tail = ("그러면 쓸 처리 없이 끝난 두 번째다 — 다시 보내지 않는다(record 가 고치지 않은 막는 지적의 질문을 적는다)" if second
+            else "그러면 쓸 처리 없이 끝난 첫 번째다 — 적은 뒤 다시 돌려보내고 record 로 return 을 새로 적는다")
+    return Todo("답 적기", "처리 머리가 있는 처리 파일 %s 이 없다. " % line.path + _not_alive("구현 담당자", line.worker)
+                + "record 로 그 줄에 「%s」 를 적는다. %s" % (NO_FILE, tail),
                 "하위 agent 길이고 그 마지막 메시지가 낸 지적마다의 처리가 대화에 남아 있으면 그 대신 그 처리를 "
                 "record(return_moved 「%s」 와 지적마다 handling)로 옮긴다" % MOVED)
 
@@ -1266,7 +1365,7 @@ def _e_r7d(v: View) -> Todo:
 
 
 def _e_r7e(v: View) -> Todo:
-    return Todo("열기", "좁은 재리뷰(open --site recheck)를 연다")
+    return Todo("열기", "좁은 재리뷰(open --site recheck)를 연다", notices=recheck_cause(v.last, v.gs))
 
 
 def _e_r7f(v: View) -> Todo:
@@ -1416,8 +1515,7 @@ def c_record(ctx: Ctx) -> int:
     """「답 적기」 — 마지막 리뷰에 적고, 닫을 수 있으면 닫는다. 입력 없이 부르면 다시 가린다."""
     items = load_items(ctx.a.input)
     reviews, path = ctx.last()
-    head = resolve(ctx.root, "HEAD")
-    gs = GitState(ctx.root, head, ctx.exclude, recheck_start(reviews) or "")
+    gs = ctx.git_state(reviews, resolve(ctx.root, "HEAD"))
     before = copy.deepcopy(reviews)
     rec = Recorder(reviews, gs, ctx.a.at)
     rec.run(items)
@@ -1449,7 +1547,7 @@ def c_next(ctx: Ctx) -> int:
         lines = _show_lines("%s — %s" % (UNREADABLE, exc.reason), raw_values(ctx.report_root, a.target))
         print("\n".join(lines + ([NO_QG_IGNORED] if a.no_qg else [])))
         return RC_OK
-    gs = GitState(ctx.root, resolve(ctx.root, "HEAD"), ctx.exclude, recheck_start(reviews) or "")
+    gs = ctx.git_state(reviews, resolve(ctx.root, "HEAD"))
     folder = ctx.paths()[reviews[-1].order].parent if reviews else None
     print("\n".join(next_lines(reviews, gs, tuple(a.alive), a.no_qg, folder)))
     return RC_OK
@@ -1472,7 +1570,7 @@ def c_gate(ctx: Ctx) -> int:
     if bad:
         print("\n".join([GATE_CLOSED, "까닭 · %s — %s" % (MISMATCH, bad)] + notices))
         return RC_CLOSED
-    gs = GitState(ctx.root, resolve(ctx.root, "HEAD"), ctx.exclude, recheck_start(reviews) or "")
+    gs = ctx.git_state(reviews, resolve(ctx.root, "HEAD"))
     found = reasons(reviews, gs, a.no_qg)
     if not found:
         print("\n".join([GATE_OPEN] + notices))
