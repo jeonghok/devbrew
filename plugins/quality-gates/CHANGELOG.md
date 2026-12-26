@@ -3,6 +3,19 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.22.2] — 2026-12-27
+
+링크로 싣는 공용 스크립트(문서 리뷰 엔진 · 전체 테스트 잠금 등)가 바뀌었다(spec-distill 과 같은 변경). `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 그 스크립트를 직접 부르는 때에 해당한다.
+
+### Changed
+- 공용 스크립트의 주석과 작업 폴더 약속에서 낡거나 코드와 다른 말을 고쳤다. 동작은 그대로다.
+
+### Removed
+- `docreview_state.py fix --event unhold` — 부르는 곳이 없던 이벤트다. 주면 사용법 오류로 끝난다.
+
+### Fixed
+- `suite_lock.py show` 가 전체 테스트 잠금 자리에 잠금이 아닌 폴더나 파일이 있으면 잠겨 있다고 하지 않고 잠금이 아닌 것이 있다고 경로와 함께 알린다.
+
 ## [19.22.1] — 2026-12-26
 
 ### Fixed
