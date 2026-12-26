@@ -27,8 +27,8 @@ import sys
 ANGLES = ("security", "adjudication", "different-premise")
 
 # 부재가 판정을 **막는** 각도 (§6.3.1 표의 앞 두 행 · AC11). 셋째 행
-# `different-premise` 는 여기 없다 — 헌장의 「모델 다양성 손실은 공시하고 막지
-# 않는다」 그대로다(AC12). 이 집합에 셋째를 넣으면 codex 가 못 도는 실행이 전부
+# `different-premise` 는 여기 없다 — 모델 다양성 손실은 공시하고 막지
+# 않는다(AC12). 이 집합에 셋째를 넣으면 codex 가 못 도는 실행이 전부
 # 미판정이 된다.
 BLOCKING_ANGLES = ("security", "adjudication")
 

@@ -131,7 +131,7 @@ qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` 
 ## 파이프라인
 
 > **비-코드 산출물 비평 모드:** `/quality-gates:artifact-critique <path>` 또는 자연어 비평 의도로 문서·스펙·계획·설정·산문을 대상으로 비평-수정-재비평 루프를 돈다(라운드별 커밋; 코드 리뷰 아님 — 코드는 위 코드 파이프라인). 상세는 skill `artifact-critique`.
-> 대상은 여럿 적을 수 있다(같은 파일을 두 번 적었거나 링크와 원본을 함께 적으면 하나로 합친다 · 코드 파일은 그 대상만 빼고 진행한다). `--findings-only` 면 「지적만 받기」 — 대상마다 한 라운드 비평만 받아 보고하고 고치거나 커밋하지 않는다(반박자가 판정하지 못한 지적은 「판정 못 한 지적」으로 따로 보인다). 동의 질문에서 라운드마다 부를 비평자 수(기본 1명)를 정하고, 상한 라운드에 닿으면 「한 번 더 돌기」로 라운드를 하나씩 더 연다.
+> 대상은 여럿 적을 수 있다(같은 파일을 두 번 적으면 하나로 합친다 · 경로에 링크가 있는 대상은 거절한다 · 코드 파일은 그 대상만 빼고 진행한다). `--findings-only` 면 「지적만 받기」 — 대상마다 한 라운드 비평만 받아 보고하고 고치거나 커밋하지 않는다(반박자가 판정하지 못한 지적은 「판정 못 한 지적」으로 따로 보인다). 범위를 고르는 질문에서 라운드마다 부를 비평자 수(기본 1명)를 정하고, 상한 라운드에 닿으면 「한 번 더 돌기」로 라운드를 하나씩 더 연다.
 
 | 단계 | 주체 | 무엇 |
 |---|---|---|
@@ -454,7 +454,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 - `DEVBREW_QUALITY_GATES_DOC_PATHS`: `README*,CHANGELOG*` (리뷰에서 뺄 문서 경로 — 아래 「문서 경로」)
 - `DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT`: 90 (e2e 부팅의 준비 신호를 기다리는 초 — 넘으면 판정안이 「미확인(부팅 실패)」)
 - `DEVBREW_QUALITY_GATES_CRITIQUE_MAX_ROUNDS`: 5 (문서 비평이 대상마다 도는 라운드의 상한, 범위 1–10 — 0 은 1 로, 10 보다 크면 10 으로 맞춘다)
-- `DEVBREW_QUALITY_GATES_TTL_HOURS`: 24 (sibling 세션 폴더 TTL; 더 오래된 폴더는 `/quality-gates:quality-pipeline` 이 세션 폴더를 새로 만들 때 GC)
+- `DEVBREW_QUALITY_GATES_TTL_HOURS`: 24 (sibling 세션 폴더 TTL; 더 오래된 폴더는 세션 폴더를 새로 만들 때 GC)
 - `DEVBREW_QUALITY_GATES_GC_VERBOSE`: unset (`1`로 설정 시 GC 가 지운 것을 stdout 으로 알린다)
 
 ### 문서 경로 (`DEVBREW_QUALITY_GATES_DOC_PATHS`)
@@ -546,13 +546,13 @@ state는 Claude Code 세션마다 `.claude/quality-gates/<session-id>/`에 추�
 - `codex/` — 코드 리뷰와 문서 비평에서 codex 에게 준 첫 글 · 실행 기록 · 답의 원문 · 옮긴 지적 목록. 시작 때 남은 창을 닫고 지운다. 창을 닫지 못하면 실행 기록과 원문은 남기고 알린다.
 - `artifact-critique/` — 문서 비평(`/quality-gates:artifact-critique`) 몫 폴더. 병합된 지적과 그 끝 값 사본 · 반박자 응답을 대상 · 라운드마다 둔다.
 
-`result.md` 와 `artifact-critique/` 는 세션 폴더와 수명이 같다. 나머지 파일은 `/quality-gates:quality-pipeline` 시작마다 지운다(`suite-lock-path.txt` 는 시작 스크립트가 다시 쓴다).
+`result.md` 와 `artifact-critique/` 는 세션 폴더와 수명이 같다. 나머지 파일은 `/quality-gates:quality-pipeline` 시작마다 지운다(`suite-lock-path.txt` 는 시작 스크립트가 다시 쓴다. 앞 실행이 끝나지 않았으면 e2e 앱의 기록 `e2e-app.pgid` · `e2e-app.log` 는 남을 수 있다).
 
 Review scope 자체는 세션 state 로 추적되지 않는다 — `/quality-gates:quality-pipeline` 매 턴 git 에서 직접
 도출된다(branch diff against base, worktree 자체 변경분과 union).
 
-다른 세션의 폴더는 그 안의 가장 새 파일 시각이 `DEVBREW_QUALITY_GATES_TTL_HOURS`(기본 24시간)보다 오래되면
-`/quality-gates:quality-pipeline` 실행 때 지워진다. 자기 세션 폴더는 앞 실행이 끝났으면(`result.md` 에 `## 판정` 이 있으면)
+다른 세션의 폴더는 그 안의 가장 새 파일 시각이 `DEVBREW_QUALITY_GATES_TTL_HOURS`(기본 24시간)보다 오래되면,
+세션 폴더를 새로 만들 때 지워진다. 자기 세션 폴더는 앞 실행이 끝났으면(`result.md` 에 `## 판정` 이 있으면)
 `setup-qg.sh` 가 새로 만들고, 끝나지 않았으면 폴더와 `result.md` 를 두고 앞 실행의 파일만 지운다. 폴더를 지울 때는 세션 id 꼴
 검사를 통과한 값만 쓴다. 게시 펜스가 그 폴더에 쓴 파일(`comment.md` 등)은 어느 쪽이든 지워진다. `CLAUDE_CODE_SESSION_ID` 가 있으면 그와 다른
 `--session-id` 는 거부한다 — 다른 세션의 폴더를 지우지 않는다. 거부 글 끝에 이 세션의 id 를

@@ -6,8 +6,9 @@
 #
 # Uses bash assertions; no external test framework. Mirrors test_setup_qg.sh
 # style. All side effects are confined to a per-test mktemp dir that holds a
-# throwaway git repo. HOME points into it so that git does not read the
-# user's ~/.gitconfig.
+# throwaway git repo. HOME points into it only while setup-qg.sh runs, so
+# that git inside setup does not read the user's ~/.gitconfig. Creating the
+# throwaway repo (make_repo_with_worktree) still reads it.
 
 set -u
 

@@ -84,8 +84,8 @@ rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out
 python3 -I -X utf8 "$QG/scripts/reclaim.py" sweep --repo "$TOP" || echo "[quality-gates] 거두기가 끝까지 돌지 못했다(종료 코드 $?) — 계속한다" >&2
 ```
 
-`--ensure` keeps this session's folder `.claude/quality-gates/<session-id>/` when an earlier
-step of this run already made it; otherwise setup creates it with a `result.md` skeleton
+`--ensure` keeps this session's folder `.claude/quality-gates/<session-id>/` when it already holds
+a `result.md`; otherwise setup creates it with a `result.md` skeleton
 ([state-file-format](references/state-file-format.md)). A `result.md` that already has `## 판정`
 belongs to a finished earlier run in this session — setup without `--ensure` recreates the folder.
 Every run then starts without the previous run's `differential.yaml` · `differential-not-counted.md` · `verdict.out` ·

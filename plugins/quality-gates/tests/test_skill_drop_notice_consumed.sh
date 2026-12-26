@@ -110,19 +110,19 @@ else
   no "d1 — degrade 통지에 공유 마커가 없다"; printf '%s\n' "$out_c" | sed 's/^/      /'
 fi
 
-# d2 — 첫 통지도 **같은** 마커를 단다. 이것이 없으면 «공유»가 성립하지 않고
-#      마커 키잉은 두 번째 통지만 잡는 또 하나의 열거가 된다.
+# d2 — 첫 통지도 **같은** 마커를 단다. 이것이 없으면 형식 문제로 버린 지적이
+#      있을 때 clean 이 아니라는 표시가 빠진다.
 if grep -qF "$MARKER" <<< "$out_b"; then
   ok "d2 — drop 통지도 같은 마커를 단다 (마커가 실제로 공유된다)"
 else
-  no "d2 — 두 통지가 마커를 공유하지 않는다 — 마커 키잉이 성립하지 않는다"
+  no "d2 — 두 통지가 마커를 공유하지 않는다 — drop 통지에 clean 이 아니라는 마커가 없다"
 fi
 
 # d4 — 양성 짝. 통지가 없는 정상 clean 실행에는 마커가 **없어야** 한다.
 #      이걸 안 재면 「항상 not-clean」으로 만들어도 d1 · d2 · d5 가 통과한다.
 out_clean="$(python3 "$SCRIPT" --findings "$tmp/empty.yaml" 2>/dev/null)"
 if grep -qF "$MARKER" <<< "$out_clean"; then
-  no "d4 — 정상 clean 출력에 마커가 있다 — 마커가 아무 때나 켜지면 판정 키가 아니다"
+  no "d4 — 정상 clean 출력에 마커가 있다 — clean 인 실행을 clean 이 아니라고 알린다"
   printf '%s\n' "$out_clean" | sed 's/^/      /'
 else
   ok "d4 — 정상 clean 출력에는 마커가 없다 (양성 짝)"

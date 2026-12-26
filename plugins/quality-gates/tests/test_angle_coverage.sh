@@ -756,7 +756,7 @@ case_absent_reasons_are_exactly_three() {
 
 case_blocking_angles_are_exactly_two() {
   # AC11 · AC12 의 비대칭 자체를 핀한다. 「다른 전제」가 `BLOCKING_ANGLES` 에
-  # 들어가면 모델 다양성 손실이 게이트가 된다 — 헌장 위반이다. 반대로 보안·판정이
+  # 들어가면 모델 다양성 손실이 게이트가 된다 — AC12 위반이다. 반대로 보안·판정이
   # 빠지면 AC11 이 죽는다. 아래 두 행동 케이스는 «오늘의 값»만 재므로 집합 자체를
   # 핀하는 이 단언이 따로 필요하다.
   local got; got="$(printf '%s\n' "$BLOCKING" | sort | tr '\n' ' ')"

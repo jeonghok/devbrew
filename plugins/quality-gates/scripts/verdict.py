@@ -180,7 +180,7 @@ def decide(*, defect=False, review_blocked=False, angle_absent=False,
             add(r)
         defect = defect or defect_flag_of(differential_text)
 
-    # 헌장 — 막는 것은 「항목이 소실됐거나 셀 수 없거나 주 판정자가 죽었을 때」다.
+    # 막는 것은 항목이 소실됐거나 셀 수 없거나 주 판정자가 죽었을 때다.
     # 모델 다양성 손실 같은 나머지 degrade 는 공시만 한다. 그래서 원장의
     # `degraded`(공시)가 아니라 차단 쪽 술어를 받는다.
     #

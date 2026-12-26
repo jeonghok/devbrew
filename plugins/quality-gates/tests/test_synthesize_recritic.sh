@@ -828,7 +828,7 @@ case_downgrade_is_not_a_verb() {
 }
 
 case_aux_death_discloses_without_not_clean_marker() {
-  # Review Focus 4 · 헌장 — 보조 입력(diff) 사망은 공시하되 막지 않는다.
+  # 보조 입력(diff) 사망은 공시하되 막지 않는다.
   local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   one_finding "$T/findings.yaml"
   prep "$T"
@@ -860,7 +860,7 @@ case_container_drop_of_findings_document_blocks() {
   # 컨트롤러 Fix round 1, item 1 — findings 문서 자체가 리스트가 아니면(예: 최상위가
   # 매핑) `_as_list`(synthesize_findings.py)가 `hold()` 가 아니라
   # `source_failed(primary=False)` 로 적는다 — `items_unaccounted()`·`blocks()`
-  # 어느 쪽도 안 켜진다. 버려진 CRITICAL 주장은 항목 소실이다(헌장) — 판정이
+  # 어느 쪽도 안 켜진다. 버려진 CRITICAL 주장은 항목 소실이다 — 판정이
   # `clean` 으로 새면 Task 7 이후 SKILL 이 그대로 통과시킨다.
   local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   printf -- 'a:\n  file: app.py\n  line: 10\n  severity: CRITICAL\n  summary: "hardcoded AWS key"\nb:\n  file: app.py\n  line: 11\n  severity: CRITICAL\n  summary: "auth bypass"\n' > "$T/findings.yaml"

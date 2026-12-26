@@ -2,7 +2,8 @@
 """TTL-based GC for quality-gates per-session state folders.
 
 Trigger (must be explicit, never SessionStart):
-  - setup-qg.sh start — every `/quality-gates:quality-pipeline` (auto, fire-and-forget)
+  - setup-qg.sh, when it creates the session folder anew (auto, fire-and-forget).
+    It does not run when `--ensure` keeps an existing folder.
 
 Race guard: 3-layer (state root 디렉토리 fd 락 + double-stat ns + rename-then-rmtree).
 락 파일은 없다 — 루트 아래 고정 이름 파일은 저장소가 링크로 커밋할 수 있어서 열지 않는다.

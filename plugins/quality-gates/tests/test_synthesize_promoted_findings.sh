@@ -185,7 +185,7 @@ fi
 
 # 9 — severity 표기 차이가 CRITICAL을 강등시키지 않는다.
 #     예전: 멤버십 검사가 정확 일치라 `Critical`이 SUGGESTION으로 렌더됐고,
-#     SKILL은 counts line으로 경계를 판정하므로 판정 자체가 틀렸다.
+#     그때 SKILL은 counts line으로 경계를 판정해 판정 자체가 틀렸다.
 cat > "$tmp/findings_sevcase.yaml" <<'Y'
 findings:
   - file: src/auth.py

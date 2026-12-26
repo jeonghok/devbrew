@@ -98,7 +98,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --gc)
-      gone "--gc" "TTL GC 는 /quality-gates:quality-pipeline 이 세션 폴더를 새로 만들 때 자동으로 돈다"
+      gone "--gc" "TTL GC 는 세션 폴더를 새로 만들 때 자동으로 돈다"
       shift
       ;;
     --pr-url)

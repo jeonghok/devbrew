@@ -854,7 +854,7 @@ class QgGcRootSafetyTest(unittest.TestCase):
 
 class SetupForwardsGcStderr(unittest.TestCase):
     def test_setup_gc_call_does_not_discard_stderr(self):
-        # GC 의 거부 · 락 실패 줄은 `/quality-gates:quality-pipeline` 시작마다 도는 이 자동 경로에서 보여야 한다.
+        # GC 의 거부 · 락 실패 줄은 세션 폴더를 새로 만들 때 도는 이 자동 경로에서 보여야 한다.
         setup = GC.parent / "setup-qg.sh"
         # GC «실행» 줄만 센다 — qg-gc.py 를 프로그램으로 돌리는 줄(`python3 <경로>/qg-gc.py`).
         # 마커 목록을 읽는 importlib 로더나 거부 문구의 언급은 실행이 아니다.
@@ -897,7 +897,7 @@ class LegacyRuntimeEvidenceMarker(unittest.TestCase):
 
 
 class ArtifactCritiqueSessionTest(unittest.TestCase):
-    """문서 비평이 얻은 세션 폴더 — 마커가 서고 정리 · 다음 qg 시작과 수명이 같다(R7 AC33).
+    """문서 비평이 얻은 세션 폴더 — 마커가 서고, 정리와 폴더를 새로 만드는 setup 이 폴더째 지운다(R7 AC33).
     문서 비평 SKILL 의 세션 폴더 펜스를 tests/lib/skill_fence.py 로 뽑아 임시 리포에서 돈다."""
 
     ROOT = Path(__file__).resolve().parent.parent
@@ -950,7 +950,7 @@ class ArtifactCritiqueSessionTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Quality Gates 를 시작한다", r.stdout)
         self.assertFalse((self.folder / "artifact-critique").exists(),
-                         "다음 qg 시작이 세션 폴더째 새로 만든다")
+                         "--ensure 없는 setup 이 세션 폴더째 새로 만들지 않았다")
 
 
 if __name__ == "__main__":
