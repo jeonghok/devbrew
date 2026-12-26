@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [13.28.2] — 2026-12-26
 
 ### Fixed
 - **git 설정 `core.worktree` 에 적힌 폴더가 없어졌어도 codex 리뷰가 시작된다** — 13.25.1 부터 「알 수 없는 오류」 로 끝났다. 이제 본 checkout 을 확인하지 못했다고 알리고 이어 간다.

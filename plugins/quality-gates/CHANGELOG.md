@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [Unreleased]
+## [19.22.1] — 2026-12-26
 
 ### Fixed
 - **git 설정 `core.worktree` 에 적힌 폴더가 없어졌어도 codex 리뷰가 시작된다** — 19.19.2 부터 「알 수 없는 오류」 로 끝났다. 이제 본 checkout 을 확인하지 못했다고 알리고 이어 간다.
