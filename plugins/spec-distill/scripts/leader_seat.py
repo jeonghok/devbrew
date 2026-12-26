@@ -150,12 +150,14 @@ def uploaded_end(root, name: str, tip: str) -> Optional[str]:
     return tracked if _holds(root, tracked, tip) else None
 
 
-def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optional[list] = None) -> Recorded:
+def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optional[list] = None,
+               read: Optional[list] = None) -> Recorded:
     """기계 상태 `확인한 끝` 절의 `확인` 줄을 `tip` 가운데 올라간 끝(`uploaded_end`)으로 둔다 — 올라가지 않은 커밋은 다시 얹으면
     버려져, 적어 두면 다음 판정이 막힌다. 이미 적힌 끝이 더 앞서 있고 `tip` 의 이력에 들어 있으면 그대로 둔다 — 들어 있지 않으면
     (원격이 되돌려진 때) 두지 않는다. 적은 끝 뒤 `tip` 까지의 `씀` 줄은 남기고 나머지 줄은 지운다.
     올라간 끝을 모르면 절을 건드리지 않는다. 알릴 줄에는 옛 `## 레포 설정` 절을 지웠다는 것도 든다.
-    `measured`(재고 온 쪽이 읽은 절의 줄들)를 주면, 그 사이 다른 명령이 절을 바꿨을 때도 건드리지 않는다."""
+    `measured`(재고 온 쪽이 읽은 절의 줄들)를 주면, 그 사이 다른 명령이 절을 바꿨을 때도 건드리지 않는다.
+    `read`(부르는 쪽이 읽은 절의 줄들)를 주면, 그 뒤에 더해진 `씀` 줄은 지우지 않는다."""
     end = uploaded_end(root, CB.team_of(root, roadmap_rel).name, tip)
     if end is None:
         return Recorded(None, (END_UNKNOWN,))
@@ -173,7 +175,8 @@ def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optiona
         rc, out, _e = CB.git(root, "rev-list", "%s..%s" % (mark["끝"], tip))
         after = set(out.split()) if rc == 0 else None   # 세지 못하면 `씀` 줄을 지우지 않는다
         data[cs.TRUST] = [mark] + [r for r in data[cs.TRUST]
-                                   if r["까닭"] == cs.TRUST_WHY[1] and (after is None or r["끝"] in after)]
+                                   if r["까닭"] == cs.TRUST_WHY[1] and (after is None or r["끝"] in after
+                                                                      or (read is not None and r not in read))]
         cs.save(path, roadmap_rel, data, session)
     return Recorded(mark["끝"], (cs.OLD_REPO_SETTINGS_DROPPED,) if old_settings else ())
 
@@ -493,11 +496,6 @@ def _pending_team(root, roadmap_rel: str):
         return None
 
 
-def pending_team(root, roadmap_rel: str) -> bool:
-    """team 형식이고 상태 브랜치가 켜져 있는가 — 브랜치가 아직 없어도 참이다(그때 대기 줄은 기계 상태에 쌓고 알린다)."""
-    return _pending_team(root, roadmap_rel) is not None
-
-
 def pending_on_branch(root, roadmap_rel: str) -> bool:
     """대기 줄을 상태 브랜치에서 읽을 수 있는가 — team 형식 · 쓸 수 있음 · 로컬 끝이나 받아 둔 추적 ref 가 있음. 네트워크를 쓰지 않는다."""
     team = _pending_team(root, roadmap_rel)
@@ -669,17 +667,17 @@ def pending_tip(root, roadmap_rel: str) -> str:
 def pending_left(root, roadmap_rel: str, session: str, since: str, before: list, rows: list) -> Optional[int]:
     """`rows` 를 빼다가 실패한 뒤 상태 브랜치에 남은 수(다중집합) — `before` 는 빼기 전의 모든 줄, `since` 는 그것을 읽기 전의 끝이다.
     그때처럼 읽을 끝에서 읽는다 — 로컬 끝이 뒤처졌으면 처음부터 없던 줄을 지운 것으로 센다. 확실하지 않으면 까닭을 가리지 않고 None:
-    그 끝을 정하지 못하거나 읽지 못한 때, `since` 뒤에 이 세션이 만들지 않은 커밋이 있는 때(같은 글의 줄이 누구 것인지 모른다).
-    내 커밋은 커밋 글 전체의 꼴로 가른다 — 기계 상태의 `씀` 은 그것을 적다가 실패했을 수 있다."""
+    그 끝을 정하지 못하거나 읽지 못한 때, 그 끝의 이력에 `since` 가 없는 때(그 사이 되돌려졌다), `since` 뒤에 이 프로세스가 만들지 않은
+    커밋이 있는 때(같은 글의 줄이 누구 것인지 모른다). 내 커밋은 `CB.made_here` 로 가른다 — 기계 상태의 `씀` 은 그것을 적다가 실패했을 수 있다."""
     try:
         team = CB.team_of(root, roadmap_rel)
         now = _read_tip(root, team.name)
         got = rules_copy.at(root, now, team.path(CB.PENDING_FILE))
-        rc, others, _e = CB.git(root, "rev-list", "-1", "--basic-regexp", "--invert-grep",
-                                "--grep=^%s$" % (CB.MESSAGE % (".*", session[:8])), "%s..%s" % (since, now))
+        kept = _holds(root, since, now)
+        rc, after, _e = CB.git(root, "rev-list", "%s..%s" % (since, now))
     except Exception:  # noqa: BLE001 — 실패를 알리는 길에서 부른다. 여기서 난 오류가 처음 사유를 가리지 않게 한다
         return None
-    if got.state == rules_copy.STATES[2] or rc != 0 or others.strip():
+    if got.state == rules_copy.STATES[2] or not kept or rc != 0 or set(after.split()) - CB.made_here():
         return None
     was, left = (collections.Counter(_row_key(r) for r in some) for some in (before, _parse_pending(got.text)[0]))
     return sum(max(0, n - max(0, was[key] - left[key])) for key, n in collections.Counter(_row_key(r) for r in rows).items())
@@ -829,7 +827,7 @@ def confirm(root, roadmap_rel: str, session: str, confirmed: Optional[str] = Non
         raise CB.BranchError(1, NO_STATE_BRANCH)
     if confirmed == seen:
         try:
-            got = confirm_at(root, roadmap_rel, session, seen)
+            got = confirm_at(root, roadmap_rel, session, seen, read=rows)
             behind = got.end is not None and uploaded_end(root, team.name, seen) != seen
         except Exception as exc:
             raise CB.BranchError(3, "확인한 끝을 기록하지 못했다 — %s: %s" % (type(exc).__name__, CB.visible(CB._first_line(exc))))

@@ -6557,19 +6557,25 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual((rc, "갈라졌다" in out, LS.SYNC_FIRST in out), (1, True, True), out)
         self.assertRegex(out, self.RERUN)
 
+    def keeps_moving(self, theirs):
+        """커밋을 만드는 사이 같은 레포의 다른 쓰기가 끝을 옮긴다 — `theirs` 면 다른 프로세스의 커밋, 아니면 이 프로세스가 만든 커밋으로."""
+        real, ref = LS.CB._build_commit, LS.CB.ref_of(TLS.ALPHA)
+
+        def moved(*args, **kwargs):
+            made, tip = real(*args, **kwargs), self.g("rev-parse", ref)
+            text = LS.CB.MESSAGE % ("시험", (TLS.OTHER if theirs else TLS.SID)[:8])
+            self.g("update-ref", ref, self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m", text) if theirs
+                   else real(str(self.w), tip, {}, text, True))
+            return made
+        return mock.patch.object(LS.CB, "_build_commit", side_effect=moved)
+
     def test_a_branch_that_keeps_moving_does_not_say_to_run_again_once_lines_may_be_gone(self):
-        text, real, ref = "지울 줄", LS.CB._build_commit, LS.CB.ref_of(TLS.ALPHA)
+        text = "지울 줄"
         for theirs in (True, False):   # 남의 커밋이 끼어 끝이 움직였다 · 내 커밋만으로 움직였다(남은 수를 안다)
             with self.subTest(theirs=theirs):
                 self.add("A1 · 지휘 기록 · " + text)
                 self.on_machine(text)
-
-                def moved(*args, **kwargs):   # 커밋을 만드는 사이 같은 레포의 다른 쓰기가 끝을 옮겼다
-                    made, tip = real(*args, **kwargs), self.g("rev-parse", ref)
-                    self.g("update-ref", ref, self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m",
-                                                     LS.CB.MESSAGE % ("시험", (TLS.OTHER if theirs else TLS.SID)[:8])))
-                    return made
-                with mock.patch.object(LS.CB, "_build_commit", side_effect=moved):
+                with self.keeps_moving(theirs):
                     rc, out = self.drop(text)
                 self.assertEqual((rc, "계속 바뀌어" in out, text in self.pending_text()), (3, True, True), out)
                 if theirs:
@@ -6577,6 +6583,14 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
                 else:
                     self.assertIn(L.CALL_AGAIN, out)
                 self.assertEqual(self.drop(text)[0], 0)
+
+    def test_a_failure_that_changed_nothing_keeps_the_advice_to_run_again(self):
+        self.add("A1 · 지휘 기록 · 지울 줄")   # 상태 브랜치에만 있다
+        with self.keeps_moving(theirs=False):
+            rc, out = self.drop("지울 줄")
+        self.assertEqual((rc, "지울 줄" in self.pending_text()), (3, True), out)
+        self.assertNotIn(L.CALL_AGAIN, out)   # 일부만 바꿨을 때의 안내가 아니다
+        self.assertRegex(out, self.RERUN)   # 사유에 붙어 온 안내
 
     def others_meanwhile(self, change, broken, left, fetch=False, message=LS.CB.MESSAGE):
         """`drop` · `flush` 가 읽은 뒤 다른 기계가 대기 줄을 `change(줄들)` 로 바꿔 올렸고 이쪽 걸음은 `broken`(mock patch) 으로 실패한다.

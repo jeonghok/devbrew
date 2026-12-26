@@ -566,6 +566,14 @@ def _toplevel(root) -> str:
     return top
 
 
+_MADE = set()   # 이 프로세스의 `_build_commit` 이 만든 커밋
+
+
+def made_here() -> frozenset:
+    """이 프로세스가 만든 커밋 해시들. 커밋 글은 세션 앞 8자만 싣고 남이 베낄 수 있어 내 커밋을 가르지 못한다."""
+    return frozenset(_MADE)
+
+
 def _build_commit(root, tip: Optional[str], changes: dict, message: str, force: bool) -> Optional[str]:
     """임시 index 위에서 커밋 하나를 만든다. 트리가 끝의 트리와 같으면(force 가 아닐 때) None.
     경로는 레포 뿌리 기준이다 — `--root` 가 하위 폴더여도 지우기는 뿌리에서 부른다(`--cacheinfo` 는 cwd 를 타지 않는다)."""
@@ -600,6 +608,7 @@ def _build_commit(root, tip: Optional[str], changes: dict, message: str, force: 
         if rc:
             raise BranchError(3, "커밋을 만들지 못했다 — git 이름이 없다. git config user.name · user.email 을 정한다: %s"
                               % visible(_first_line(err)))
+        _MADE.add(commit.strip())
         return commit.strip()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
