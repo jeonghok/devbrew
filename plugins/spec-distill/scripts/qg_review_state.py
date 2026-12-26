@@ -1061,11 +1061,16 @@ class Recorder:
         rv.asks.append(F.Ask(kind=ASK_WORKER, id=item["question"], text=item["text"]))
 
     def revert(self) -> None:
-        """기준 커밋에 없는 고친 커밋을 되돌리고, 그것으로 줄이 쓸 처리 없이 끝난 두 번째가 됐으면 그 출구로."""
-        notices = revert_unreachable(self.review, self.gs)
-        if notices:
-            self.notices += notices
-            _after_empty(self.review)
+        """기준 커밋에 없는 고친 커밋을 되돌리고, 그것으로 줄이 쓸 처리 없이 끝난 두 번째가 됐으면 그 출구로.
+
+        에픽을 멈춘 답이 살아 있으면 출구의 질문을 만들지 않는다 — 멈춘 동안 `next` 는 멈추게 한 질문만 말해, 새 질문이 그 답을
+        막는다. 되돌린 지적이 열린 채 남으므로 다시 이은 뒤의 부름이 만든다."""
+        rv = self.review
+        self.notices += revert_unreachable(rv, self.gs)
+        if _stopping_answer(rv):
+            return
+        if any(f.reverted and _open(f.handling) for f in rv.blocking):
+            _after_empty(rv)
 
     def bare(self) -> None:
         """적을 값 없이 — git 과 닫는 조건에 대어 다시 가린다. git 이 사유를 바꾸지 못하는 닫힘(에픽을 멈춤 ·

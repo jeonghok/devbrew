@@ -1201,6 +1201,43 @@ class TestQgReviewState(unittest.TestCase):
             self.assertEqual([f.handling for f in rv.blocking], [F.NO_HANDLING, F.RETURNED_AGAIN])
             self.assertEqual(self.row(self.next()), "R7d")
 
+    def test_urgent_stop_after_a_rebase_can_go_on(self):
+        """급한 배포로 멈춘 리뷰를 되돌리면 빈 돌려보냄이 두 번째가 된다 — 질문은 에픽을 다시 이은 뒤에만 생긴다."""
+        def stopped():
+            self.setUp()
+            self.returned(blocking=[finding("지적 1"), finding("지적 2")],
+                          returns=[self.ret(1, "처리 파일 없이 끝남"), self.ret(2)])
+            self.recorded([{"kind": "return_moved", "value": "옮김"},
+                           {"kind": "handling", "finding": 1, "value": "고친 커밋 " + self.code()},
+                           {"kind": "handling", "finding": 2, "value": F.NO_HANDLING}])
+            self.recorded([urgent(STOP)])
+            self.rig.rewrite_branch()
+            self.refused(self.record([urgent(LEAVE)]))
+            for _ in range(2):                                       # 두 번 불러도 같다
+                rv, _lines = self.recorded()
+                self.assertEqual((rv.close_reason, rv.asks, [f.handling for f in rv.blocking]),
+                                 ("에픽을 멈춤", [], [F.NO_HANDLING] * 2))
+                self.assertEqual(self.row(self.next()), "R2")
+
+        with self.subTest(case="남기고 간다"):
+            stopped()
+            rv, _lines = self.recorded([urgent(LEAVE)])
+            self.assertEqual((rv.asks, {f.handling for f in rv.blocking}), ([], {F.USER_LEFT}))
+        with self.subTest(case="고친 뒤 간다 — 두 번째 빈 돌려보냄의 질문이 그때 나온다"):
+            stopped()
+            rv, _lines = self.recorded([urgent(FIX)])
+            self.assertEqual((rv.stage, [a.id for a in rv.asks]), ("돌아옴", ["q-unfixed-2"]))
+            self.assertEqual(self.row(self.next()), "R4")
+            rv, _lines = self.recorded([item_answer("q-unfixed-2", UNFIXED, "다시 돌려보낸다")])
+            self.assertEqual((rv.asks, {f.handling for f in rv.blocking}), ([], {F.RETURNED_AGAIN}))
+            self.assertEqual(self.row(self.next()), "R7d")
+        with self.subTest(case="다른 말로 다시 멈춘다 — 그 뒤에도 이어진다"):
+            stopped()
+            rv, _lines = self.recorded([urgent(STOP, "아직 멈춰 두자")])
+            self.assertEqual((rv.close_reason, rv.asks), ("에픽을 멈춤", []))
+            rv, _lines = self.recorded([urgent(LEAVE)])
+            self.assertEqual({f.handling for f in rv.blocking}, {F.USER_LEFT})
+
     def test_written_unknown_hash_is_reverted_with_input_too(self):
         self.returned(blocking=[finding("지적 1", "고친 커밋 deadbeef"), finding("지적 2", "반박 — 설계가 그렇게 정했다")],
                       returns=[self.ret(1, "옮김")], asks=[ask(UNFIXED, "q-unfixed-1")])
