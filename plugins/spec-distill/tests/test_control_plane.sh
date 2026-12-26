@@ -42,7 +42,10 @@ assert_eq "$(wc -l < "$T/h-late.fails" | tr -d ' ')" "1" "그 실패가 기록 �
 stub_cp h-renamed 'BUDGET = 3.0'
 assert_eq "$(long_fail h-renamed)" "rc 2" "제한 값의 이름이 바뀌면 3초로 돌지 않고 실패한다"
 assert_eq "$(long_fail h-none)" "rc 1" "받은 경로에 파일이 없으면 실패한다"
-assert_eq "$(cat "$T/h-renamed.fails" "$T/h-none.fails" | wc -l | tr -d ' ')" "2" "두 실패도 기록에 남는다"
+mkdir -p "$T/h-broken" && cp "$REAL"/*.py "$T/h-broken/" && printf '\ndef gather(*a, **k):\n    raise KeyError("x")\n' >> "$T/h-broken/control_plane.py"   # 진짜 스크립트에서 상태 모으기만 깨뜨린다 — 내부 오류의 글자가 바뀌어도 잡는다
+assert_eq "$(long_fail h-broken)" "검사 불가 — 상태줄 내부 오류(KeyError)
+rc 1" "상태줄이 내부 오류를 내면 출력은 그대로 내고 실패한다"
+assert_eq "$(cat "$T/h-renamed.fails" "$T/h-none.fails" "$T/h-broken.fails" | wc -l | tr -d ' ')" "3" "세 실패도 기록에 남는다"
 
 # ── 픽스처 ────────────────────────────────────────────────────────────────────
 git init -q --bare -b main "$T/origin.git"
