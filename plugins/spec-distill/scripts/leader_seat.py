@@ -25,6 +25,7 @@ from typing import NamedTuple, Optional
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import branch_tip  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import repo_defaults  # noqa: E402
@@ -264,7 +265,8 @@ def _read_tip(root, name: str) -> str:
     seen, split = CB.seen_tip(root, name)
     if seen is None:
         if split:
-            raise CB.BranchError(1, "%s — %s" % (FOREIGN_UNMEASURED, CB.visible(split)) + SYNC_FIRST)
+            raise CB.BranchError(1, branch_tip.Reason(*("%s — %s" % (FOREIGN_UNMEASURED, CB.visible(why)) + SYNC_FIRST
+                                                        for why in (split, branch_tip.cause(split)))))
         raise CB.BranchError(1, NO_STATE_BRANCH)
     return seen
 

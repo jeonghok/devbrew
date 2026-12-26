@@ -791,7 +791,7 @@ def _ls(fn, *args):
     try:
         return fn(*args)
     except CB.BranchError as e:
-        raise Fail(e.rc, str(e))
+        raise Fail(e.rc, e.args[0])   # 글이 든 `cause` 를 잃지 않게 그대로
 
 
 NOTE_MARK = "[spec-distill] "
@@ -841,7 +841,8 @@ def _after_first_write(done: list, left: list, branch=None):
     """첫 쓰기 뒤의 걸음 — 실패하면 되돌리지 않고, 사유 뒤에 바꾼 자리(`done`)와 다 지우지 못한 자리(`left`)를 적어 그 종료 코드로 끝낸다.
     바꾼 것이 없으면 사유 그대로다. 상태 브랜치에서 지우는 걸음이면 `branch` 로 (지우려던 줄 수, 남은 줄 수를 다시 세는 함수 — 확실히
     셀 수 없으면 None)를 준다 — 줄을 지운 커밋을 올린 뒤에도 실패할 수 있어, 바꾼 것이 있는지를 세어 본 뒤에 정한다. None 이면
-    다시 부르라고 하지 않는다 — 그 사이 남이 더한 같은 줄을 지울 수 있다."""
+    다시 부르라고 하지 않는다 — 그 사이 남이 더한 같은 줄을 지울 수 있다.
+    사유는 까닭만 쓴다(`_why`) — 다시 부를지는 여기서 정한다."""
     try:
         yield
     except Exception as exc:   # 디스크 · 권한의 OSError 도 — 반만 바뀐 것을 말하지 않고 지나가지 않는다
@@ -3028,10 +3029,13 @@ def spill(root, roadmap: str, name: str, lines: list, screen: Optional[list] = N
 
 
 def _why(exc: Exception) -> str:
+    """실패의 까닭 한 줄 — 이 명령을 다시 돌리라는 말은 뺀다(`LedgerBusy.why` · `branch_tip.cause`)."""
     if isinstance(exc, LedgerBusy):
         text = exc.why
+    elif isinstance(exc, Fail):
+        text = branch_tip.cause(exc.args[0])
     else:
-        text = str(exc) if isinstance(exc, (Fail, cs.MachineError, resume_notice.Unread)) else "%s: %s" % (type(exc).__name__, exc)
+        text = str(exc) if isinstance(exc, (cs.MachineError, resume_notice.Unread)) else "%s: %s" % (type(exc).__name__, exc)
     return " ".join(text.splitlines())
 
 

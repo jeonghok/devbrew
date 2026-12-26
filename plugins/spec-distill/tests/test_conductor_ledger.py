@@ -6445,6 +6445,14 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
             self.assertEqual(self.drop("결정 · 2026-12-25 · 줄")[0], 0)
         self.each_branch_only(check)
 
+    RERUN = re.compile(r"다시 (?:돈|돌|부르|부른|불러|시도|실행)|되풀이")   # 이 명령을 다시 돌리라는 말 — 어느 글에서 왔든
+
+    def assert_unseen(self, out):
+        """지웠는지 확인하지 못했다고 끝난 출력 — 앞에 붙은 사유까지 통틀어 다시 돌리라는 말이 없다."""
+        self.assertIn(L.BRANCH_UNSEEN % 1, out)
+        self.assertRegex(L.CALL_AGAIN, self.RERUN)   # 양성 대조 — 찾는 꼴이 산 글을 알아본다
+        self.assertNotRegex(out, self.RERUN)
+
     def unseen_after(self, broken):
         """`broken`(mock patch)이 상태 브랜치를 읽지 못하게 한 뒤의 실패 — 사유와 앞서 바꾼 자리는 남고 지운 수는 말하지 않는다."""
         for on_machine, text in ((False, "지울 줄"), (True, "지울 다른 줄")):
@@ -6461,7 +6469,8 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
                         rc, out = self.drop(text)
                 finally:
                     broken.stop()
-                self.assertEqual((rc, "시험" in out, L.BRANCH_UNSEEN % 1 in out, L.CALL_AGAIN in out), (3, True, True, False), out)
+                self.assertEqual((rc, "시험" in out), (3, True), out)
+                self.assert_unseen(out)
                 self.assertEqual("기계 상태에서 1줄을 지웠다" in out, on_machine, out)
                 self.assertNotIn(L.BRANCH_GONE % 1, out)
 
@@ -6485,8 +6494,33 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         with mock.patch.object(LS, "pending_drop", side_effect=diverge):
             rc, out = self.drop(text)
         self.assertEqual((rc, text in self.remote_pending()), (1, True), out)
-        self.assertEqual((L.BRANCH_UNSEEN % 1 in out, L.CALL_AGAIN in out), (True, False), out)
+        self.assert_unseen(out)
+        self.assertEqual(("갈라졌다" in out, LS.SYNC_FIRST in out), (True, True), out)   # 까닭과 맞추는 길은 남는다
         self.assertNotIn(L.BRANCH_GONE % 1, out)
+        rc, out = self.drop(text)   # 아무것도 바꾸지 않은 거절은 전처럼 다시 돌리라고 한다
+        self.assertEqual((rc, "갈라졌다" in out, LS.SYNC_FIRST in out), (1, True, True), out)
+        self.assertRegex(out, self.RERUN)
+
+    def test_a_branch_that_keeps_moving_does_not_say_to_run_again_once_lines_may_be_gone(self):
+        text, real, ref = "지울 줄", LS.CB._build_commit, LS.CB.ref_of(TLS.ALPHA)
+        for theirs in (True, False):   # 남의 커밋이 끼어 끝이 움직였다 · 내 커밋만으로 움직였다(남은 수를 안다)
+            with self.subTest(theirs=theirs):
+                self.add("A1 · 지휘 기록 · " + text)
+                self.on_machine(text)
+
+                def moved(*args, **kwargs):   # 커밋을 만드는 사이 같은 레포의 다른 쓰기가 끝을 옮겼다
+                    made, tip = real(*args, **kwargs), self.g("rev-parse", ref)
+                    self.g("update-ref", ref, self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m",
+                                                     LS.CB.MESSAGE % ("시험", (TLS.OTHER if theirs else TLS.SID)[:8])))
+                    return made
+                with mock.patch.object(LS.CB, "_build_commit", side_effect=moved):
+                    rc, out = self.drop(text)
+                self.assertEqual((rc, "계속 바뀌어" in out, text in self.pending_text()), (3, True, True), out)
+                if theirs:
+                    self.assert_unseen(out)
+                else:
+                    self.assertIn(L.CALL_AGAIN, out)
+                self.assertEqual(self.drop(text)[0], 0)
 
     def others_meanwhile(self, change, broken, left, fetch=False, message=LS.CB.MESSAGE):
         """`drop` · `flush` 가 읽은 뒤 다른 기계가 대기 줄을 `change(줄들)` 로 바꿔 올렸고 이쪽 걸음은 `broken`(mock patch) 으로 실패한다.
@@ -6511,7 +6545,7 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
                 with mock.patch.object(LS, "pending_drop", side_effect=meanwhile):
                     rc, out = self.drop(text) if command == "drop" else self.flush(design)
                 self.assertEqual((rc, self.remote_pending().count("· " + text)), (3, left), out)   # 양성 대조 — 남의 쓰기가 끼었다
-                self.assertEqual((L.BRANCH_UNSEEN % 1 in out, L.CALL_AGAIN in out), (True, False), out)
+                self.assert_unseen(out)
                 self.assertEqual("기계 상태에서 1줄을 지웠다" in out, on_machine, out)
                 self.assertNotIn(L.BRANCH_GONE % 1, out)
 

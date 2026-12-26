@@ -404,7 +404,7 @@ def seen_tip(root, name: str) -> tuple:
     try:
         tip, _note = branch_tip.tip(root, branch_of(name))   # 한쪽이 앞선 것은 읽지 않을 이유가 아니다
     except branch_tip.TipError as exc:
-        return None, str(exc)
+        return None, exc.args[0]   # 글이 든 `cause` 를 잃지 않게 그대로
     return tip, None
 
 
@@ -966,7 +966,8 @@ def _write_attempts(root, team: team_layout.Team, session: str, edit, what: str,
         tip = now
         if tip is None and not creating:
             raise BranchError(1, "상태 브랜치가 없다 — 먼저 ensure 를 돌린다")
-    raise BranchError(3, "상태 브랜치 끝이 계속 바뀌어 %d 번 만에 쓰지 못했다 — 잠시 뒤 다시 돈다" % WRITE_ATTEMPTS)
+    moving = "상태 브랜치 끝이 계속 바뀌어 %d 번 만에 쓰지 못했다" % WRITE_ATTEMPTS
+    raise BranchError(3, branch_tip.Reason(moving + " — 잠시 뒤 다시 돈다", moving))
 
 
 def write(root, roadmap_rel: str, session: str, edit: Callable[[Base], Optional[dict]], what: str) -> Result:
