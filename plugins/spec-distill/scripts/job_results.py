@@ -228,13 +228,18 @@ def _same_place(name: str, stage: str, plan) -> bool:
     return parsed is not None and parsed[0] == stage and parsed[1] == plan
 
 
+def _is_output(path: str, outputs) -> bool:
+    """블록의 산출물인가 — 산출물 칸에 적힌 경로이거나 적힌 폴더 아래의 파일."""
+    return any(path == o or path.startswith(o.rstrip("/") + "/") for o in outputs)
+
+
 def _kept(path: str, job_dir: str, design: str, outputs: list) -> bool:
     """받은 뒤 바뀐 파일로 셀 것인가. 과제 폴더 안에서는 설계문서 · 계획 파일 · 산출물만 센다."""
     if not path.startswith(job_dir):
         return True
     if path == design or team_layout.plan_number(path[len(job_dir):]) is not None:
         return True
-    return any(path == o or path.startswith(o.rstrip("/") + "/") for o in outputs)
+    return _is_output(path, outputs)
 
 
 def _oid(git, rev: str, path: str):
@@ -243,11 +248,20 @@ def _oid(git, rev: str, path: str):
     return out.strip() if rc == 0 and out.strip() else None
 
 
-def _same_since(git, head: str, tip: str, path: str, job_dir: str, design: str) -> bool:
+def _same_output_body(git, head: str, tip: str, path: str) -> bool:
+    """두 판의 마크다운 산출물이 설계문서처럼 기록 절을 뺀 본문으로 같은가. 읽지 못했거나 UTF-8 로 읽히지 않는 바이트가
+    있으면(Git 이 U+FFFD 로 바꿔 서로 다른 바이트가 같아 보인다) 같다고 하지 않는다."""
+    before, now = git.blob(head, path), git.blob(tip, path)
+    if before is None or now is None or "\ufffd" in before + now:
+        return False
+    return human_lines.body_of(team_layout.DESIGN_FILE, before) == human_lines.body_of(team_layout.DESIGN_FILE, now)
+
+
+def _same_since(git, head: str, tip: str, path: str, job_dir: str, design: str, outputs=()) -> bool:
     """그 경로의 글이 받은 head 와 지금 끝에서 같은가(K13). 그 과제의 설계 파일(design)과 과제 폴더(job_dir) 바로 아래
-    계획 파일만 body_of 의 본문으로 견주고, 그 밖은 — 이름이 같은 예약 경로의 파일도 — 객체 번호로 견준다(바이너리 · 링크 ·
-    줄바꿈까지 그대로). 읽지 못한 쪽이 있으면 부재를 git 에 확인해 양쪽 다 확인된 부재일 때만 같다 — git 이 읽지 못한
-    것은 다르다(낡음 쪽 — 닫는 쪽)."""
+    계획 파일은 body_of 의 본문으로, 블록의 산출물(outputs)인 마크다운은 설계문서처럼 기록 절을 뺀 본문으로 견준다. 그 밖은 —
+    이름이 같은 예약 경로의 파일도 — 객체 번호로 견준다(바이너리 · 링크 · 줄바꿈까지 그대로). 읽지 못한 쪽이 있으면 부재를
+    git 에 확인해 양쪽 다 확인된 부재일 때만 같다 — git 이 읽지 못한 것은 다르다(낡음 쪽 — 닫는 쪽)."""
     own_plan = path.startswith(job_dir) and team_layout.plan_number(path[len(job_dir):]) is not None
     if path == design or own_plan:
         name = path.rsplit("/", 1)[-1]
@@ -257,7 +271,8 @@ def _same_since(git, head: str, tip: str, path: str, job_dir: str, design: str) 
     else:
         before, now = _oid(git, head, path), _oid(git, tip, path)
         if before is not None and now is not None:
-            return before == now
+            return before == now or (path.endswith(".md") and _is_output(path, outputs)
+                                     and _same_output_body(git, head, tip, path))
     return git.absent(head, path) and git.absent(tip, path)
 
 
@@ -297,7 +312,8 @@ def receipt(git, main: str, tip: str, team, job: str, intent_text: str, stage: s
     g = job_guard.guard(git, main, tip, team, job)   # 결과 대조(§5)의 지킬 파일 셋 — 받은 뒤 고친 지킬 파일도 여기서 막는다
     if g.unknown or g.problems:   # 대조(`check`)처럼 검사 불가 사유가 앞이다
         return NOT_COUNTED, notes + [file_note(NOT_COUNTED_HEAD, last.name, (g.unknown + g.problems)[0])], latest
-    left = [p for p in changed if _kept(p, job_dir, design, outputs) and not _same_since(git, head, tip, p, job_dir, design)]
+    left = [p for p in changed if _kept(p, job_dir, design, outputs)
+            and not _same_since(git, head, tip, p, job_dir, design, outputs)]
     if left:
         shown = " · ".join(left[:SHOWN_FILES])
         if len(left) > SHOWN_FILES:

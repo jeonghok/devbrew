@@ -406,6 +406,26 @@ same() { pyq "JR._same_since(git, '$1', '$2', '$3', '$TM/jobs/E1/', '$TM/jobs/E1
 assert_eq "$(same v/bin-a v/bin-b src/e1/bin.dat) $(same v/bin-a v/bin-a src/e1/bin.dat)" "False True" "_same_since: 바이너리는 객체 번호로 견준다(바뀜 · 같음)"
 assert_eq "$(same v/link-a v/link-b src/e1/sub) $(same v/link-a v/link-a src/e1/sub)" "False True" "_same_since: 깃링크는 객체 번호로 견준다(바뀜 · 같음)"
 assert_eq "$(same "$GOOD" v/bin-a src/e1/bin.dat) $(same v/bin-a "$GOOD" src/e1/bin.dat)" "False False" "_same_since: 한쪽에만 있으면 다르다(양쪽 방향)"
+# 블록의 산출물 — 마크다운이면 기록 절을 뺀 본문으로, 그 밖의 파일은 객체 번호로 견준다
+osame() { pyq "JR._same_since(git, '$1', '$2', '$3', '$TM/jobs/E2/', '$TM/jobs/E2/design.md', ['docs/out.md', 'docs/out.txt', 'docs/bin.md', 'docs/set/'])"; }   # osame <받은 쪽> <지금 쪽> <경로>
+OUT_DOC="$(printf '# 조사\n\n본문 한 줄\n\n## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|')"
+OUT_ROW="$(printf '%s\n| 넘길 일 | 이유 | E3 |' "$OUT_DOC")"
+OUT_FILES="docs/out.md docs/out.txt docs/other.md docs/set/a.md docs/set/a.txt"
+outs() { local f; for f in $OUT_FILES; do put "$f" "$1" || return 1; done; }
+variant "$GOOD" out-a outs "$OUT_DOC" || no "변이 브랜치 out-a 를 만들지 못했다"
+variant v/out-a out-defer outs "$OUT_ROW" || no "변이 브랜치 out-defer 를 만들지 못했다"
+variant v/out-a out-body outs "${OUT_DOC/본문 한 줄/본문 다른 줄}" || no "변이 브랜치 out-body 를 만들지 못했다"
+variant v/out-a out-both outs "${OUT_ROW/본문 한 줄/본문 다른 줄}" || no "변이 브랜치 out-both 를 만들지 못했다"
+oall() { local f; for f in $OUT_FILES; do printf '%s ' "$(osame v/out-a "v/$1" "$f")"; done; }   # oall <지금 쪽> — OUT_FILES 차례의 답
+assert_eq "$(oall out-a)" "True True True True True " "_same_since 산출물: 바뀌지 않았으면 모두 같다(양성 대조)"
+assert_eq "$(oall out-defer)" "True False False True False " "_same_since 산출물: 미룸 절만 고치면 산출물인 마크다운(산출물 폴더 아래도)만 같다 — 마크다운이 아닌 산출물과 블록에 없는 마크다운은 다르다"
+assert_eq "$(oall out-body)" "False False False False False " "_same_since 산출물: 본문을 고치면 다르다"
+assert_eq "$(oall out-both)" "False False False False False " "_same_since 산출물: 미룸과 본문을 함께 고치면 다르다"
+bytes_md() { mkdir -p "$W/docs" && printf "$1" > "$W/docs/bin.md"; }
+variant "$GOOD" outbin-a bytes_md '본문 \377\n' || no "변이 브랜치 outbin-a 를 만들지 못했다"
+variant v/outbin-a outbin-b bytes_md '본문 \376\n' || no "변이 브랜치 outbin-b 를 만들지 못했다"
+assert_eq "$(osame v/outbin-a v/outbin-b docs/bin.md) $(osame v/outbin-a v/outbin-a docs/bin.md)" "False True" "_same_since 산출물: UTF-8 로 읽히지 않는 바이트가 다르면 다르다"
+assert_eq "$(osame "$GOOD" v/out-a docs/out.md) $(osame v/out-a "$GOOD" docs/out.md)" "False False" "_same_since 산출물: 한쪽에만 있으면 다르다"
 plan_tail() { printf '\n\n' >> "$W/$TM/jobs/E1/plan-1.md"; }
 design_tail() { printf '\n' >> "$W/$TM/jobs/E1/design.md"; }
 variant "$GOOD" plan-tail plan_tail || no "변이 브랜치 plan-tail 을 만들지 못했다"

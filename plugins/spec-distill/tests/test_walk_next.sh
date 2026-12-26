@@ -177,6 +177,8 @@ assert_eq "$(rcheck --job E2 --result implement-1.md)" "0" "w12d: 준비 — 결
 assert_eq "$(led record --spec "$TM/jobs/E2/INTENT.md" --line "$(grep '^- 결과 받음 · ' "$T/c.txt")")" "0" "w12d: 준비 — 받음 줄을 적었다"
 g add -- "$TM/jobs/E2/INTENT.md" && g commit -qm "받음 줄 — E2" && push_br feature/tm-e2
 assert_eq "$(wn --job E2) · $(line '지금 걸음') · $(line '다음 걸음')" "0 · 결과 확인 · 없음" "w12d: 결과 받음 — 결과 확인 → 없음"
+put "$TM/jobs/E2/survey.md" "$(printf '조사 표\n\n## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|\n| 넘길 조사 | 이유 | E3 |')" && g commit -qm "E2 산출물의 미룸 표" && push_br feature/tm-e2 || no "w12e: 준비 — 미룸 표"
+assert_eq "$(wn --job E2) · $(line '지금 걸음') · $(line '다음 걸음')" "0 · 결과 확인 · 없음" "w12e: 받은 뒤 산출물의 미룸 표만 고쳐도 결과 확인 → 없음"
 
 g checkout -q main
 python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); old="- 브랜치: feature/tm-e2\n"; assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, "- 브랜치: feature/tm-e2, feature/tm-e2b\n"))' "$W/$RM" \
