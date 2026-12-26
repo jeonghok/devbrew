@@ -79,7 +79,7 @@ RUNNER_SHAPES = {
     "shell": (("✗ · FAIL: 표시", re.compile(r"^\s*(?:✗|FAIL:) (.+)$", re.M)), KNOWN_SHAPES[2]),
 }
 # 실패를 알리는 꼴의 줄 — 위 모양이 이름으로 읽지 못한 것을 말없이 버리지 않으려고 본다(unread_lines)
-FAILURE_LINE = re.compile(r"^(?:FAIL|ERROR): .+$", re.M)
+FAILURE_LINE = re.compile(r"^(?:FAIL|ERROR): .*\S", re.M)
 NEW, FIXED = ("NEW_REGRESSION", "NEW_TEST_RED"), ("FIXED",)
 ARG_LABEL = "이 호출의 인자(사용자 답)"
 # 기준 사본의 부분 실행에만 건네는 실패 목록 — 실행 폴더의 파일, 합친 쪽 이름을 정렬해 한 줄에 하나(utf-8)
@@ -176,7 +176,7 @@ def add_unread(res: dict, unit: str, lines: list) -> None:
     """합친 사본에만 있는 읽지 못한 줄을 「이름 대조 불가」 에 넣는다 — 새 실패로 세지 않는다. 본 실패는 줄 머리를 뗀 글과 견준다."""
     for line in lines:
         text = "%s — 이름으로 읽지 못한 줄(기본 브랜치 사본의 출력에 없다): %s" % (unit, line)
-        res.setdefault("names", {})[text] = line.split(": ", 1)[1]
+        res.setdefault("names", {})[text] = line.partition(": ")[2].strip()
         res["unit_only"].append(text)
 
 
@@ -711,7 +711,8 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
             m_side = (m_logs.get((runner, unit), ""), merged, tmps["merged"])
             b_side = (b_logs.get((runner, unit), ""), base, tmps["base"])
             add_unread(res, unit, unread_lines(m_side, b_side, shapes))
-            base_unread = base_unread or bool(unread_lines(b_side, m_side, shapes))
+            if verdict == "PRE_EXISTING":   # 기준 단위가 통과했으면 고쳐질 실패가 없다
+                base_unread = base_unread or bool(unread_lines(b_side, m_side, shapes))
     if (res["unit_only"] or base_unread) and not res["fixed"]:   # 센 고쳐짐이 있으면 그대로 보인다
         res["fixed_unmeasured"] = "이름으로 견주지 못한 단위나 줄이 있다"
     for side, logs in (("merged", m_logs), ("base", b_logs)):

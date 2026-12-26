@@ -326,6 +326,16 @@ for b in us-pass us-clean; do
   out="$(mc --branch "feature/$b" --test-command "bash run.sh")"; rc=$?
   assert_eq "$rc $(printf '%s\n' "$out" | grep -c '이름 대조 불가')" "0 0" "읽지 못한 줄(양의 짝): 합친 사본이 통과했으면 ERROR: 줄은 알리지 않는다(${b})"
 done
+g checkout -q -b feature/us-blank; put run.sh $'echo "  ✗ old"\necho "  ✗ brandnew"\necho "ERROR:  "\nexit 1'; g add -A; g commit -qm blank; g checkout -q trunk
+out="$(mc --branch feature/us-blank --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "1" "머리 뒤가 빈칸뿐인 줄: 옆의 새 실패가 rc 1 그대로다"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: brandnew" "머리 뒤가 빈칸뿐인 줄: 새 실패의 이름이 나온다"
+ODD="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m; from pathlib import Path
+a, b = (Path("/w/base"), Path("/t/b")), (Path("/w/merged"), Path("/t/m"))
+for t in ("ERROR:", "ERROR: ", "FAIL: \t ", "ERROR: \r", "ERROR: \u3000", "ERROR: \x0c", "ERROR: x\r", "ERROR:  x y", "ERROR: /w/merged", "FAIL: /t/m "):
+    res = {"unit_only": []}
+    m.add_unread(res, "u", m.unread_lines((t, *b), ("", *a))); print(len(res["unit_only"]), sorted(res.get("names", {}).values()))' "$ROOT/plugins/spec-distill/scripts" 2>&1)"
+assert_eq "$ODD" "$(printf '%s\n' "0 []" "0 []" "0 []" "0 []" "0 []" "0 []" "1 ['x']" "1 ['x y']" "1 ['<tree>']" "1 ['<tmp>']")" "읽지 못한 줄: 글이 없는 줄은 버리고, 캐리지 리턴 · 빈칸 · 경로만 있는 줄도 읽는다"
 mkrepo uy; put tests/__init__.py ''; put "tests/test-y.py" 'import unittest'
 SPACED=$'\nsetattr(T, "test_b(1, 2)", lambda self: self.fail("spaced"))'
 put tests/test_x.py "$OLD_T"; push_base
@@ -345,6 +355,17 @@ put tests/test_x.py "$OLD_T"; branch_with feature/uz
 out="$(mc --branch feature/uz)"; rc=$?
 assert_eq "$rc" "0" "읽지 못한 줄(탐지 경로): 기준 사본에만 있으면 rc 0"
 assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다" "읽지 못한 줄(탐지 경로): 기준 사본에만 있으면 고쳐진 수를 0 으로 적지 않는다"
+mkrepo ub; put tests/__init__.py ''; put tests/test_x.py "$OLD_T"
+OK_Z=$'import sys, unittest\nclass T(unittest.TestCase):\n    def test_z(self):\n        self.assertEqual(1, 1)'
+put tests/test_z.py "$OK_Z"$'\nsys.stderr.write("ERROR: log line\\n")'; push_base
+put tests/test_x.py "$OLD_T"$'\n    def test_c(self):\n        self.fail("new")\nimport sys\nsys.stderr.write("ERROR:  \\n")'; branch_with feature/ub
+put tests/test_z.py $'import unittest\nclass T(unittest.TestCase):\n    def test_z(self):\n        self.assertEqual(1, 2)'; branch_with feature/ub-log
+out="$(mc --branch feature/ub)"; rc=$?
+assert_eq "$rc" "1" "머리 뒤가 빈칸뿐인 줄(탐지 경로): 옆의 새 실패가 rc 1 그대로다"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: .*: test_c ' "머리 뒤가 빈칸뿐인 줄(탐지 경로): 새 실패의 이름이 나온다"
+out="$(mc --branch feature/ub-log)"; rc=$?
+assert_eq "$rc" "1" "통과한 기준 단위의 ERROR: 줄: rc 1"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 0개" "통과한 기준 단위의 ERROR: 줄: 고쳐진 실패가 있을 수 없으니 수를 그대로 보인다"
 
 # 4 — test_command(node --test tap) · 목록을 건넨 대조는 고쳐짐을 재지 않았다고 말한다(이름 붙은 고쳐짐은 3 이 잰다)
 mkrepo nd 'test_command: node --test --test-reporter=tap tests/a.test.js\n'
