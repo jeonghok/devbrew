@@ -43,7 +43,7 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
 - 의존: E2
 - 브랜치: fix/plan-relative-paths, docs/repo-relative-paths
 - 묶음: E3.md
-- 경로 예약: docs/archive/, docs/superpowers/intent/, docs/superpowers/interview/, docs/superpowers/plans/, docs/superpowers/roadmaps/, docs/superpowers/specs/, plugins/quality-gates/tests/test_verdict_vocabulary.sh, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/user-words.md
+- 경로 예약: docs/archive/, docs/superpowers/intent/, docs/superpowers/interview/, docs/superpowers/plans/, docs/superpowers/roadmaps/, docs/superpowers/specs/, plugins/quality-gates/tests/test_verdict_vocabulary.sh, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/user-words.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/deferrals.md, plugins/spec-distill/references/redecompose.md, plugins/spec-distill/references/single-roadmap.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md
 
 ## 지휘 절차
 
@@ -81,11 +81,12 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
   - 「그래」
 
 ### 2026-12-26 · E3 에 새로 생기는 것 막기를 더해 PR 을 둘로 나누고, 브랜치와 경로 예약을 설계에 맞춘다
-- 바뀜: 바뀐 에픽 E3 「2」 · 「고친다 — 새 말씀도 경로만 바꾸기」 · 「이 말씀만 경로 남기기」
+- 바뀜: 바뀐 에픽 E3 「2」 · 「고친다 — 새 말씀도 경로만 바꾸기」 · 「이 말씀만 경로 남기기」 · 「아홉 곳 모두 넣기 (Recommended)」
 - 원문:
   - 「2」
   - 「고친다 — 새 말씀도 경로만 바꾸기」
   - 「이 말씀만 경로 남기기」
+  - 「아홉 곳 모두 넣기 (Recommended)」
 
 ## 위험 번호표
 
