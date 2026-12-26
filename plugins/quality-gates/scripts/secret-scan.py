@@ -13,8 +13,8 @@ A split mark — a comment, backticks, bold `**` / `__` — is not guessed to be
 thing. It becomes a mark character, and the rules let that character stand anywhere
 inside a key (it split the key) and count it as the edge of a word (it parted the
 key from the letters around it). One reading so covers every mix of the two. Only
-`__`, which may also belong to the key, is read more than once
-(`underscore_readings`).
+`__`, which may also belong to the key (`underscore_readings`), and the word right
+after ```, which may be a language name (`line_readings`), are read more than once.
 
 NOT caught: a key split by any other mark (HTML tags, italics, strikethrough,
 zero-width characters) or by a line break. Markdown is not parsed: a `<!--` written
@@ -60,6 +60,10 @@ def _chars(cls: str, least: int, more: bool = False) -> str:
 # ASCII `\b` before Hangul or a space, and still needs `\b` before a letter.
 KEY_END = r"(?:\b|(?!\w))"
 _JWT = r"A-Za-z0-9_\-"
+# The first part of a JWT stops at a mark where another whole first part begins: that
+# one is tried by itself, and a line of nothing but beginnings is not rescanned from each.
+_JWT_HEAD = (_word("eyJ") + _chars(_JWT, 10)
+             + f"[{_JWT}]*(?:[{MARKS}](?!{_word('eyJ')}{_chars(_JWT, 10)})[{_JWT}]*)*")
 # (name, rule after the word boundary in front, flags)
 KNOWN_RULES = [
     ("aws-access-key", f"(?:{_word('AKIA')}|{_word('ASIA')})" + _chars("0-9A-Z", 16) + KEY_END, re.ASCII),
@@ -72,7 +76,7 @@ KNOWN_RULES = [
     ("stripe-key", f"(?:{_word('sk_live_')}|{_word('rk_live_')})" + _chars("0-9A-Za-z", 24, more=True) + KEY_END,
                    re.ASCII),
     ("pem-private-key", _word("-----BEGIN ") + f"[A-Z {MARKS}]*" + _word("PRIVATE KEY-----"), 0),
-    ("jwt", _word("eyJ") + _chars(_JWT, 10, more=True) + r"\." + _chars(_JWT, 10, more=True) + r"\."
+    ("jwt", _JWT_HEAD + r"\." + _chars(_JWT, 10, more=True) + r"\."
             + _chars(_JWT, 10), re.ASCII),
     # Scheme-AGNOSTIC credential-in-URL: any `scheme://[user]:pass@host`, not just
     # http(s) — DB/broker connection strings (postgres://, mysql://, redis://:pass@,
@@ -81,7 +85,10 @@ KNOWN_RULES = [
     # is caught. This is a KNOWN pattern (corpus-independent) precisely because a
     # low-entropy URL password can never cross the entropy floor.
     # Not ASCII: `\s` keeps its Unicode meaning, the boundary is written `(?a:\b)`.
-    ("credential-url", rf"[a-zA-Z][a-zA-Z0-9+.\-{MARKS}]*" + _word("://") + r"[^\s/:@]*:[^\s/:@]+@", 0),
+    # Past a mark the scheme goes on only with a non-letter: a letter there is the edge
+    # of a word, so the rule starts again from it instead of rescanning. `(?=(?P<s>…))(?P=s)`
+    # takes the run whole: giving back its characters one by one cannot help.
+    ("credential-url", rf"[a-zA-Z](?=(?P<s>[a-zA-Z0-9+.\-]*))(?P=s)(?:[{MARKS}]+[0-9+.\-][a-zA-Z0-9+.\-]*)*[{MARKS}]*" + _word("://") + r"[^\s/:@]*:[^\s/:@]+@", 0),
 ]
 KNOWN_PATTERNS = [(name, re.compile(("" if name.startswith("pem") else r"(?a:\b)") + rule, flags))
                   for name, rule, flags in KNOWN_RULES]
@@ -104,7 +111,7 @@ QUOTED = re.compile(r"""(['"])([^'"]{8,})\1""")
 SECRET_TOKEN = re.compile(r"[A-Za-z0-9_+=-]{16,}")
 MARKED_TOKEN = re.compile(rf"[A-Za-z0-9_+={MARKS}-]{{16,}}")
 MAX_PIECES = 64     # how many marked-off pieces are tried together as one corpus value
-MAX_PAIRS = 32      # how many `__` of one word are tried as "the first few are bold"
+MAX_PAIRS = 32      # up to how many `__` of a word are tried as "the first few are bold"
 # `<!-->` and `<!--->` are whole (empty) comments too.
 HTML_COMMENT = re.compile(r"<!--(?:-?>|.*?-->)", re.DOTALL)
 # The same, but never running across a second `<!--`: a `<!--` written as text
@@ -160,8 +167,8 @@ def underscore_readings(line: str) -> list[str]:
         return UNDERSCORES.sub(run, word)
 
     bolds = [0, pairs, None]
-    if pairs <= MAX_PAIRS and "AIza" in re.sub(f"[{MARKS}_]", "", line):
-        bolds += range(1, pairs)
+    if "AIza" in re.sub(f"[{MARKS}_]", "", line):
+        bolds += range(1, min(pairs, MAX_PAIRS + 1))
     return [re.sub(r"\S+", lambda m: read(m[0], bold), line) for bold in bolds]
 
 

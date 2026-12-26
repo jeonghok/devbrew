@@ -464,6 +464,7 @@ class SecretScanTeeth(unittest.TestCase):
             "escaped, entity after": "__" + a.replace("__B", "\\__&#66;") + "__",
             "split next to a hyphen of its own": "__" + b[:7] + "__" + b[7:] + "__",
             "split by a comment inside its own": "__" + a.replace("__", "_<!-- x -->_") + "__",
+            "after a word full of underscores": "_" * 66 + " __" + b[:7] + "__" + b[7:] + "__",
         }
         for name, payload in cases.items():
             with self.subTest(name):
@@ -478,6 +479,12 @@ class SecretScanTeeth(unittest.TestCase):
                 out = run("is" + mark + secret[:9] + mark + secret[9:] + mark + "is", secret)
                 self.assertTrue(blocked(out), out)
                 self.assertIn("finding: high-entropy-in-corpus", out)
+
+    def test_corpus_value_with_own_and_bold_underscores_blocks(self):
+        # Own `__` between letters, a bold one next to the hyphen.
+        out = run("__6jgD2cu__vxpL0__-Rt1BEKNy", "6jgD2cu__vxpL0-Rt1BEKNy")
+        self.assertTrue(blocked(out), out)
+        self.assertIn("finding: high-entropy-in-corpus", out)
 
     def test_plain_text_with_marks_inside_words_passes(self):
         text = ("get**Stripe**Webhook**Handler, `src`/`__init__`.py, authenticate```User```With```Token, "
