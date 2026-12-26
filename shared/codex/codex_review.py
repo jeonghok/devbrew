@@ -233,6 +233,10 @@ def codex_profile(repo: Path, codex_home: Path) -> str:
     return name
 
 
+# 기록 폴더 안에서 묻는 git. safe.bareRepository=explicit 을 켠 사용자에게서는 이것 없이 답하지 않는다
+IN_STORE = ("git", "-c", "safe.bareRepository=all")
+
+
 def git_variables() -> list:
     """git 이 어느 레포를 볼지 바꾸는 환경 변수의 이름들."""
     done = _run(["git", "rev-parse", "--local-env-vars"], "/", dict(os.environ))
@@ -255,11 +259,28 @@ def project_roots(project: Path, env: dict = None) -> list:
         if not first.startswith(head) or not os.path.isdir(first[len(head):]):
             raise Stop("roots_unknown", "%r — git: %s" % (str(project), _how(done)))
         found.append(Path(first[len(head):]))
+    # 서브모듈이면 git 은 본 checkout 자리에 기록 폴더(.git/modules/…)를 답한다. 진짜 자리는 그 폴더가 안다
+    main = _run([*IN_STORE, "-C", str(found[1]), "rev-parse", "--show-toplevel"], str(found[1]), _without_git_variables())
+    if main and main[0] == 0:
+        found.append(Path(os.fsdecode(main[1]).split("\n")[0]))
     # GIT_DIR 만 켜져 있으면 git 은 지금 폴더를 맨 위라고 한다. 폴더로만 찾은 맨 위도 본다 — 폴더로는 레포가 아닐 수도 있다
     done = _run(["git", "-C", str(project), "rev-parse", "--show-toplevel"], str(project), _without_git_variables())
     if done and done[0] == 0:
         found.append(Path(os.fsdecode(done[1]).split("\n")[0]))
     return list(dict.fromkeys(found))
+
+
+def lost_main_checkouts(roots: list) -> list:
+    """본 checkout 을 찾지 못한 기록 폴더들. 기록을 다른 곳에 둔 레포(`--separate-git-dir` · `.git` 이 링크)의 연결된 worktree 에서는 git 도 모른다.
+    그 기록 폴더의 이름이 `.git` 이면 git 이 그 위 폴더를 본 checkout 이라고 답해 여기서 찾지 못한다."""
+    env = _without_git_variables()
+
+    def ask(place, question):
+        done = _run([*IN_STORE, "-C", str(place), "rev-parse", question], str(place), env)
+        return os.fsdecode(done[1]).split("\n")[0] if done and done[0] == 0 else ""
+    tops = {place: ask(place, "--show-toplevel") for place in roots}
+    known = {os.path.realpath(ask(place, "--absolute-git-dir")) for place in roots if tops[place]}
+    return [place for place in roots if not tops[place] and ask(place, "--is-bare-repository") == "false" and os.path.realpath(str(place)) not in known]
 
 
 def session_roots(folder: Path, home: Path) -> tuple:
@@ -1003,10 +1024,13 @@ def _launch(args, run_dir: Path) -> Run:
     home = Path(os.path.expanduser("~"))
     codex_home = _codex_home()
     roots, shallow = project_roots(project), []   # 첫째가 복사본을 두는 곳이다
-    if args.session_dir:
-        more, shallow = session_roots(Path(args.session_dir), home)
-        roots = list(dict.fromkeys(roots + more))
-        shallow = [place for place in shallow if place not in roots]
+    for folder in args.session_dir:
+        more, narrow = session_roots(Path(folder), home)
+        roots, shallow = list(dict.fromkeys(roots + more)), shallow + narrow
+    shallow = [place for place in dict.fromkeys(shallow) if place not in roots]
+    for store in lost_main_checkouts(roots):
+        say("기록이 %r 에 있는 레포의 본 checkout 이 어디인지 git 이 모른다. 남아 있으면 거기의 .env 는 막지 못했고 codex 가 읽을 수 있다. "
+            "그 레포의 git 설정 core.worktree 에 자리를 적으면 막는다" % str(store))
     run_id = secrets.token_hex(4)
     run = Run(run_id=run_id, window="codex-review-" + run_id, permission=permission_name(),
               copy="%s/.claude/worktrees/qg-codex-%s-%s" % (os.path.realpath(str(roots[0])), session, run_id),
@@ -1421,7 +1445,7 @@ def main(argv=None) -> int:
         begin.add_argument(name, required=True)
     begin.add_argument("--link", action="append", default=[])
     begin.add_argument("--skip")
-    begin.add_argument("--session-dir")   # 세션이 일하는 폴더. 거기와 그 본 checkout 의 비밀 파일도 막는다
+    begin.add_argument("--session-dir", action="append", default=[])   # 세션이 일하는 폴더나 문서의 폴더. 거기와 그 본 checkout 의 비밀 파일도 막는다
     begin.set_defaults(call=start)
     waiting = commands.add_parser("wait", allow_abbrev=False)
     waiting.add_argument("--run-dir", required=True)

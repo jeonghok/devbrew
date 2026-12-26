@@ -252,7 +252,7 @@ grep -qF 'python3 -I -X utf8 "$SD/scripts/codex_review.py" start ' <<<"$ALL_RUN"
 W_G="$(section '게이트')"
 lines_ge "$W_G" 15 && ok "게이트: 절 윈도우 확보" || no "게이트: 절이 비었거나 잘렸다 — 아래 단언이 공허하다"
 G_BODY="$(grep -vE '^#' <<<"$W_G")"
-for p in '최대 4개씩' '상한 도달이면 열린 것이 0 이어도 항상 두 단계다' '별개 항목' '열기 / 열지 않음' '--extra-approval'; do
+for p in '최대 4개씩' '상한 도달이면 열린 것이 0 이어도 항상 두 단계다' '별개 항목' '--extra-approval'; do
   has "$G_BODY" "$p" && ok "게이트 문면: '$p'" || no "게이트 문면: '$p' 가 사라졌다 (절차서와 갈렸다)"
 done
 { has "$G_BODY" '2단계' && has "$G_BODY" '이 skill 이 띄우지 않는다' && has "$G_BODY" 'Step B'; } \
@@ -450,9 +450,19 @@ branch="$(P='^if \[ "\$blob_rc" -ne 0 \]' awk '!inb && $0 ~ ENVIRON["P"] {inb=1;
 { grep -qF 'PAYLOAD 가 비었다' <<<"$BD_RUN" && grep -qF '세션 id 미해석' <<<"$BD_RUN" && grep -qF 'record 후 Step B' <<<"$BD_RUN"; } \
   && ok "번들: 상태 디렉토리 부재의 사유를 가르고(빈 payload · sid) 목적지를 댄다" \
   || no "번들: 상태 디렉토리 부재 공시가 사유를 가르지 않거나 목적지가 없다"
-{ has "$G_BODY" '엔진 상태 디렉토리 없음' && has "$G_BODY" '엔진 init 거부'; } \
-  && ok "게이트: polite stop 금지 목록에 두 예외 경로(상태 디렉토리 없음 · init 거부)" \
+{ has "$G_BODY" '엔진 상태 디렉토리 없음' && has "$G_BODY" '엔진 init 거부' && has "$G_BODY" '결과 글을 내지 못함'; } \
+  && ok "게이트: polite stop 금지 목록에 세 예외 경로(상태 디렉토리 없음 · init 거부 · 결과 글을 내지 못함)" \
   || no "게이트: polite stop 금지 목록에서 예외 경로가 빠졌다"
+NO_TEXT="$(grep -F '**결과 글을 내지 못했으면**' <<<"$G_BODY")"
+{ grep -qF '`unavailable`' <<<"$NO_TEXT" && grep -qF '를 남긴 뒤 Step B 로 돌아간다' <<<"$NO_TEXT"; } \
+  && ok "게이트: 결과 글을 내지 못했을 때의 목적지 — record 후 Step B" \
+  || no "게이트: 결과 글을 내지 못한 뒤 어디로 가는지 적혀 있지 않다"
+grep -qF '앞서 받은 결과 글과 요약 값(`round_reviewed` · `approval_label` · 남은 항목)은 지금 값으로 넘기지 않고, 알 수 없다고 알린다' <<<"$NO_TEXT" \
+  && ok "게이트: 결과 글을 내지 못했으면 앞서 받은 값을 지금 값으로 넘기지 않는다" \
+  || no "게이트: 앞서 받은 리뷰 완료 · 남은 항목이 지금 값으로 넘어갈 수 있다"
+grep -qF 'audit §5 의 리뷰 완료는 「아니오」 와 그 사유로 적는다' <<<"$NO_TEXT" \
+  && ok "게이트: 결과 글을 내지 못한 리뷰는 기록에 완료로 적지 않는다" \
+  || no "게이트: 결과 글을 내지 못한 리뷰가 기록에 완료로 남을 수 있다"
 
 # ── 17. 웹 공시 — codex 의 웹 스위치 ────────────────────────────────────────
 has "$W_PROC" 'DEVBREW_SPEC_DISTILL_DISABLE_WEB=1' \

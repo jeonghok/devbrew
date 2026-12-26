@@ -56,6 +56,17 @@ class Fences(base.StartBase):
         for state in self.states():
             shutil.rmtree(state["tmp"], ignore_errors=True)
 
+    def other_repo(self, *names):
+        """`self.repo` 와 상관없는 레포. `names` 는 거기에 커밋할 파일이다."""
+        other = self.top / "변수가 가리키는 레포"
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git + ["init", "-q", str(other)], check=True)
+        for name in names:
+            self.put(other / name, "# 다른 레포의 글\n")
+        subprocess.run(git + ["-C", str(other), "add", "-A"], check=True)
+        subprocess.run(git + ["-C", str(other), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        return other
+
     def finish_turn(self, answer, turn="t"):
         """마지막 실행의 세션 기록에 답 하나를 적는다."""
         record = Path(self.states()[-1]["record"])
@@ -158,6 +169,14 @@ class Rounds(Fences):
         self.assertEqual([str(path) in denied for path in secrets], [True] * 3)
         self.assertEqual(Path(self.states()[-1]["copy"]).parent, self.repo / ".claude/worktrees")
 
+    def test_inherited_git_variables_do_not_change_the_document_or_open_its_secrets(self):
+        other, secret = self.other_repo(self.doc.name), self.put(self.repo / ".env")   # 같은 이름의 다른 문서가 있다
+        verdict = self.start_round(cwd=other, ROOT=str(self.repo / ".claude/spec-distill"), GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other))
+        self.assertEqual(verdict[0], "STARTED", self.err)
+        self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
+        told = self.doc if self.skill == SPEC else self.state_dir / "brief-bundle.md"
+        self.assertEqual((self.run_dir / "prompt.md").read_text(encoding="utf-8").splitlines()[0].partition(": ")[2], str(told))
+
     def test_a_round_switched_off_starts_nothing(self):
         self.put(self.out, self.STALE)
         self.assertEqual(self.start_round(DEVBREW_SPEC_DISTILL_DISABLE_CODEX="1"), ["UNAVAILABLE", "kill_switch"], self.err)
@@ -248,8 +267,7 @@ class Rounds(Fences):
         with mock.patch.dict(os.environ, FAKE_STUCK=state["run_id"]):
             self.tool(*sweep)
         self.assertTrue((self.run_dir / ("run-%s.json" % state["run_id"])).is_file())   # 못 닫으면 기록을 남긴다
-        age(self.state_dir)
-        self.tool(*sweep)
+        self.tool(*sweep)   # 바로 다음 정리가 다시 닫는다 — 하루를 기다리지 않는다
         self.assertEqual((self.state_dir.exists(), Path(state["copy"]).exists(), list(self.hc_dir.glob("*.window"))), (False, False, []))
 
 
@@ -267,7 +285,7 @@ class Brief(Rounds):
         self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)
         # 어차피 못 도는 라운드는 모델이 건너뛴 것이 아니다
         self.assertEqual(self.start_round(reason, DEVBREW_SPEC_DISTILL_DISABLE_CODEX="1"), ["UNAVAILABLE", "kill_switch"], self.err)
-        (self.bin / "hc").unlink()
+        self.hide("hc")
         self.assertEqual(self.start_round(reason), ["UNAVAILABLE", "hc_missing"], self.err)
 
     def test_the_bundle_is_what_is_read(self):
@@ -285,11 +303,11 @@ class Critique(Fences):
         self.fake_codex()
         self.doc = self.put(self.repo / "docs/설계 it's \"a.md", "# 제목\n")
 
-    def fence(self, marker, turn, number, doc=None, *subs):
+    def fence(self, marker, turn, number, doc=None, *subs, skill="artifact-critique"):
         """펜스 하나를 대상 번호와 라운드 번호로 채워 돌려, 판결 줄의 낱말들을 낸다."""
         fills = {"<session-id>": SESSION, "<8 hex>": "0a1b2c3d", "<대상 번호>": str(turn), "<라운드 번호>": str(number),
-                 "<canonical>": str(self.doc if doc is None else doc)}
-        tool = [sys.executable, str(QG / "tests/lib/skill_fence.py"), str(QG / "skills/artifact-critique/SKILL.md"), marker]
+                 "<canonical>": str(self.doc if doc is None else doc), "<위 표의 값>": "HEAD"}
+        tool = [sys.executable, str(QG / "tests/lib/skill_fence.py"), str(QG / "skills" / skill / "SKILL.md"), marker]
         body = subprocess.run(tool, check=True, stdout=subprocess.PIPE).stdout.decode()
         for old, new in (*fills.items(), *subs):
             self.assertTrue(old in body or old in fills)
@@ -328,6 +346,15 @@ class Critique(Fences):
         self.assertNotIn("첫 라운드의 지적", Path(second[1]).read_text(encoding="utf-8"))
         self.assertTrue(moved.exists() and Path(first[1]).exists())   # 요약이 라운드마다 원문과 옮긴 수를 싣는다
         self.assertFalse((self.run_dir / "findings-t1-r2.yaml").exists())
+
+    def test_inherited_git_variables_do_not_open_the_secrets_of_the_sessions_folder(self):
+        other, secret = self.other_repo(), self.put(self.repo / ".env")
+        self.run_dir = other / ".claude/quality-gates" / SESSION / "codex"
+        for skill in ("quality-pipeline", "artifact-critique"):
+            with self.subTest(skill), mock.patch.dict(os.environ, GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other), FAKE_RUN_DIR=str(self.run_dir)):
+                self.fake_codex()
+                self.assertEqual(self.fence('codex_review.py" start', 1, 1, skill=skill)[0], "STARTED", self.err)
+                self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
 
     def test_an_earlier_run_is_closed_before_the_first_document_only(self):
         self.begin(1)

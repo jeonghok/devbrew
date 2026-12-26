@@ -92,8 +92,7 @@ docreview:
         - 고친다(채택)
         - 그대로 둔다(기각)
         - 나중에 정한다(보류)
-        impact: '#2-goals (목표가 다른 것을 겨눔) · 인용 0 섹션'
-        category_unglossed: null
+        impact: '#2-goals (goal_fit) · 인용 0 섹션'
         auto: false
       state: null
       promotion: null
@@ -172,9 +171,6 @@ docreview:
         render_cap:
           value: 8
           source: 기본
-        summary_width:
-          value: 60
-          source: 기본
       started_mtime_ns: <MTIME_NS>
       finalize_out:
         ok: true
@@ -208,8 +204,7 @@ docreview:
             - 고친다(채택)
             - 그대로 둔다(기각)
             - 나중에 정한다(보류)
-            impact: '#2-goals (목표가 다른 것을 겨눔) · 인용 0 섹션'
-            category_unglossed: null
+            impact: '#2-goals (goal_fit) · 인용 0 섹션'
             auto: false
         - layer: 2
           category: placeholder

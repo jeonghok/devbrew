@@ -13,6 +13,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -357,6 +358,19 @@ class Secrets(Base):
         with mock.patch.object(cr, "_run", return_value=None):   # 시간을 넘겼다
             self.assert_stops("roots_unknown", cr.session_roots, plain, self.home)
 
+    def test_the_main_checkout_of_a_submodule_is_found_from_its_worktree(self):
+        # git 은 서브모듈의 본 checkout 자리에 기록 폴더(.git/modules/sub)를 답한다
+        source, outer, tree = self.top / "source", self.top / "super", self.top / "subtree"
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always"]
+        for repo in (source, outer):
+            subprocess.run(git + ["init", "-q", str(repo)], check=True)
+        subprocess.run(git + ["-C", str(source), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        subprocess.run(git + ["-C", str(outer), "submodule", "--quiet", "add", str(source), "sub"], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        subprocess.run(git + ["-C", str(outer / "sub"), "worktree", "add", "-q", "--detach", str(tree)], check=True)
+        self.assertEqual(cr.project_roots(tree)[0], tree)   # 첫째가 복사본을 두는 곳이다
+        self.assertIn(outer / "sub", cr.project_roots(tree))
+        self.assertIn(outer / "sub", cr.session_roots(tree, self.home)[0])
+
     def test_a_repo_that_git_does_not_find_is_not_taken_for_a_plain_folder(self):
         # 세 경우 모두 git 은 레포가 아닌 폴더에서와 같은 말을 한다
         repo, link = self.top / "repo", self.top / "link"
@@ -608,7 +622,10 @@ class StartBase(Base):
         self.prompt_text = "첫 줄\n--둘째 줄 '\"$(id)"
         self.prompt = self.put(self.top / "prompt.md", self.prompt_text)
         self.outer_env = dict(os.environ)
-        env = {"PATH": os.pathsep.join([str(self.bin), os.path.dirname(sys.executable), "/usr/bin", "/bin"]),
+        # Python 이 사는 폴더를 PATH 에 넣지 않는다 — 거기에 진짜 hc 나 codex 가 있을 수 있다
+        python = self.put(self.top / "python/python3", "#!/bin/sh\nexec %s \"$@\"\n" % shlex.quote(sys.executable))
+        python.chmod(0o755)
+        env = {"PATH": os.pathsep.join([str(self.bin), str(python.parent), "/usr/bin", "/bin"]),
                "HOME": str(self.home), "FAKE_HC_DIR": str(self.hc_dir), "FAKE_RUN_DIR": str(self.run_dir),
                "TMPDIR": tempfile.gettempdir(), "MY_API_KEY": "비밀값"}
         for patch in (mock.patch.dict(os.environ, env, clear=True), mock.patch.object(self.cr, "TMP_BASE", str(self.shared_tmp)),
@@ -621,6 +638,10 @@ class StartBase(Base):
             self.assertEqual(shutil.which(name), str(self.bin / name), "PATH 의 %s 가 가짜가 아니다" % name)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(str(self.repo))
+
+    def hide(self, name):
+        (self.bin / name).rename(self.bin / ("no-" + name))
+        self.assertIsNone(shutil.which(name), "가짜를 치웠는데 진짜 %s 가 PATH 에 있다" % name)
 
     def fake_codex(self, **fake):
         fake = {"FAKE_LOG": str(self.log), "FAKE_RUN_DIR": str(self.run_dir), "FAKE_SERVERS": '{"usersrv": "user"}', "FAKE_ALLOWED": "own_read,git,write_copy,write_tmp", **fake}
@@ -780,6 +801,38 @@ class Start(StartBase):
                 self.assertEqual([str(path) in rule for path in secrets], denied)
                 self.assertNotIn(str(deep), rule)   # 홈은 통째로 훑지 않는다. 그랬다고 알린다
                 self.assertIn(str(folder), r.err)
+
+    def test_a_main_checkout_git_does_not_know_is_told(self):
+        # 기록 폴더를 밖에 둔 레포다. git 은 연결된 worktree 에서 본 checkout 의 자리를 모른다
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        apart, linked = self.top / "apart", self.top / "linked .git"
+        subprocess.run(git + ["init", "-q", "--separate-git-dir", str(self.top / "apart.git"), str(apart)], check=True)
+        subprocess.run(git + ["init", "-q", str(linked)], check=True)
+        (linked / ".git").rename(self.top / "linked.git")
+        (linked / ".git").symlink_to(self.top / "linked.git")
+        self.put(self.home / ".gitconfig", "[safe]\n\tbareRepository = explicit\n")   # 켠 사용자에게도 같다
+        for main in (apart, linked):
+            tree, store = self.top / (main.name + " tree"), self.top / (main.name.split()[0] + ".git")
+            subprocess.run(git + ["-C", str(main), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+            subprocess.run(git + ["-C", str(main), "worktree", "add", "-q", "--detach", str(tree)], check=True)
+            for folder, told in ((tree, 1), (main, 0), (self.repo, 0)):
+                with self.subTest(main.name, folder=folder.name):
+                    r = self.start("--session-dir", str(folder), "--session-dir", str(folder))
+                    self.assertEqual(r.code, 0, r.err)
+                    self.assertEqual(r.err.count("본 checkout"), told, r.err)
+                    self.assertEqual(r.err.count(repr(str(store))), told, r.err)
+            secret = self.put(main / ".env")
+            subprocess.run(git + ["--git-dir", str(store), "config", "core.worktree", str(main)], check=True)   # 알림이 시킨 대로
+            r = self.start("--session-dir", str(tree))
+            self.assertEqual((r.code, r.err.count("본 checkout")), (0, 0), r.err)
+            self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
+
+    def test_every_session_folder_is_looked_at(self):
+        secrets = [self.put(self.top / name) for name in (".env", "일/.env", "home/.env")]
+        r = self.start("--session-dir", str(self.top), "--session-dir", str(self.top / "일"), "--session-dir", str(self.home))
+        self.assertEqual(r.code, 0, r.err)
+        rule = next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word)
+        self.assertEqual([str(path) in rule for path in secrets], [True] * 3)
 
     def test_what_the_user_set_reaches_codex(self):
         # 비밀 경로 · 끄는 스위치 · 프로필 · --link 가 띄우는 인자와 띄우기 전 확인에 실제로 들어간다
@@ -988,7 +1041,7 @@ class Start(StartBase):
             self.put(self.out, self.STALE)
             self.assert_failed(self.start(), "kill_switch", 3)
         self.assertEqual((self.hc_calls("run"), self.left()), ([], []))
-        (self.bin / "hc").unlink()
+        self.hide("hc")
         self.put(self.out, self.STALE)
         self.assert_failed(self.start(), "hc_missing", 3)
 
@@ -1319,7 +1372,7 @@ class Leftovers(StartBase):
         self.assertEqual([line for line in told if not line.startswith("[codex-review] ")], [])
         self.assertEqual(len(told), len(cases), r.err)
         self.assertNotIn(order.strip(), r.err)
-        (self.bin / "hc").unlink()   # 이때는 복사본이 있는지 보기 전에 자리를 알린다
+        self.hide("hc")   # 이때는 복사본이 있는지 보기 전에 자리를 알린다
         self.run_dir = sessions / "long-text/codex"
         r = self.call("close", "--now")
         self.assertEqual(r.last, "codex-review: FAILED hc_missing")
@@ -1620,7 +1673,7 @@ class Wait(Turns):
             with self.subTest(mode), mock.patch.dict(os.environ, {"FAKE_GET": mode}):
                 self.assertIn(self.first["window"], self.assert_pending().err)
         self.assertLess(time.monotonic() - begun, 25)   # hc 가 멈춰도 부른 쪽의 제한 시간을 넘기지 않는다
-        (self.bin / "hc").unlink()
+        self.hide("hc")
         self.assertIn(self.first["window"], self.assert_pending().err)
         self.assertFalse(self.out.exists())
         path = self.run_dir / ("run-%s.json" % self.first["run_id"])
@@ -1730,7 +1783,7 @@ class Wait(Turns):
             assert_replaced()
             self.assertEqual(self.start(out=self.top / "f.yaml").last, "codex-review: FAILED window_alive")
             assert_replaced()
-        (self.bin / "hc").rename(self.bin / "no-hc")
+        self.hide("hc")
         self.assert_failed(self.start(), "hc_missing", stays=True)
         assert_replaced()
         (self.bin / "no-hc").rename(self.bin / "hc")
@@ -1767,7 +1820,7 @@ class Wait(Turns):
         self.add(self.begin("a"), self.answer("a", "앞 실행의 답"))
         for how in ("stuck", "no hc"):
             if how == "no hc":
-                (self.bin / "hc").unlink()
+                self.hide("hc")
             with self.subTest(how), mock.patch.dict(os.environ, {"FAKE_STUCK": "codex-review"}):
                 self.rewrite()
                 self.assert_done("앞 실행의 답")
@@ -1823,7 +1876,7 @@ class Wait(Turns):
             def look(*args):
                 verdict = real(*args)
                 if new:
-                    (self.bin / "hc").rename(self.bin / "no-hc")
+                    self.hide("hc")
                 begun.append(self.start())
                 if new:
                     (self.bin / "no-hc").rename(self.bin / "hc")
@@ -1917,7 +1970,7 @@ class Close(Turns):
 
     def test_nothing_is_left_after_a_close(self):
         # 치우기만 하므로 codex 가 꺼져 있거나 없어도 된다
-        (self.bin / "codex").unlink()
+        self.hide("codex")
         self.add(self.begin("a"), self.answer("a", "지적"))
         with mock.patch.dict(os.environ, {"DEVBREW_QUALITY_GATES_DISABLE_CODEX": "1"}):
             self.assert_closed()
@@ -1949,7 +2002,7 @@ class Close(Turns):
         for how in ("stuck", "unknown", "no hc"):
             env = {"stuck": {"FAKE_STUCK": "codex-review"}, "unknown": {"FAKE_GET": "other_error"}}.get(how, {})
             if how == "no hc":
-                (self.bin / "hc").unlink()
+                self.hide("hc")
             for extra in ((), ("--now",)):
                 with self.subTest(how, extra=extra), mock.patch.dict(os.environ, env):
                     r = self.call("close", *extra)
