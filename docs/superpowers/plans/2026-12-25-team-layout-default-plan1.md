@@ -516,11 +516,11 @@ assert_eq "$(wt)" "0" "까닭: 되돌리면 통과"
 
 **Files:** Modify — `plugins/spec-distill/CHANGELOG.md` · `plugins/quality-gates/CHANGELOG.md` · `plugins/spec-distill/README.md`(`deferrals.md` · `single-roadmap.md` · `conductor_ledger.py` · `roadmap_write.py` 를 말하는 줄)
 
-- [ ] **Step 1: 두 `CHANGELOG.md` 의 `## [Unreleased]`** 에 사용자가 보는 바뀐 점을 적는다. spec-distill: 새 형식을 말하면 로드맵 잡기와 하나짜리 길이 새 형식으로 만든다 · 하신 말 파일이 담당자에게 간다 · 미룸 답과 `finish-check` 가 새 형식에서 돈다 · `team_layout.py check` 가 읽기 실패에 3 을 낸다 · 상태 계산이 끊어진 링크와 읽기 실패의 까닭을 말한다 · 결과 대조의 「검사 불가」 첫 줄 꼴. quality-gates: 링크로 싣는 `roadmap_model.py` · `team_layout.py` 의 바뀐 점과, 이 플러그인의 skill 이 그것을 쓰는지. README 의 「옛 형식 로드맵에서만」 을 맞춘다.
-- [ ] **Step 2: 마지막 전체 리뷰에 이 목록을 준다.** AC1 – AC12 를 싣고 AC 마다 `AC1: 구현됨 — <근거>` 꼴(구현됨 · 미룸 · 빠짐) 한 줄로 보고하게 한다. AC12 는 걷기 전이면 `미룸` 이다. 설계의 「있는 것 검토」 절이 고른 것을 실제로 썼는지도 묻는다. 보고는 git 이 추적하지 않는 파일에 적는다.
-- [ ] **Step 3: 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계문서의 `## 미룸` 표에 올린다.** 받는 곳은 정해진 번호만 적고 아니면 `없음` 이다.
-- [ ] **Step 4: PR 을 열기 전에** `check_bundle_coverage.py --impl <설계문서> <보고 파일>` 을 돌려 경고를 사용자에게 보인다.
-- [ ] **Step 5: 커밋** — `docs(spec-distill): 새 형식 만들기 · 끝내기의 바뀐 점을 적는다`
+- [x] **Step 1: 두 `CHANGELOG.md` 의 `## [Unreleased]`** 에 사용자가 보는 바뀐 점을 적는다. spec-distill: 새 형식을 말하면 로드맵 잡기와 하나짜리 길이 새 형식으로 만든다 · 하신 말 파일이 담당자에게 간다 · 미룸 답과 `finish-check` 가 새 형식에서 돈다 · `team_layout.py check` 가 읽기 실패에 3 을 낸다 · 상태 계산이 끊어진 링크와 읽기 실패의 까닭을 말한다 · 결과 대조의 「검사 불가」 첫 줄 꼴. quality-gates: 링크로 싣는 `roadmap_model.py` · `team_layout.py` 의 바뀐 점과, 이 플러그인의 skill 이 그것을 쓰는지. README 의 「옛 형식 로드맵에서만」 을 맞춘다.
+- [x] **Step 2: 마지막 전체 리뷰에 이 목록을 준다.** AC1 – AC12 를 싣고 AC 마다 `AC1: 구현됨 — <근거>` 꼴(구현됨 · 미룸 · 빠짐) 한 줄로 보고하게 한다. AC12 는 걷기 전이면 `미룸` 이다. 설계의 「있는 것 검토」 절이 고른 것을 실제로 썼는지도 묻는다. 보고는 git 이 추적하지 않는 파일에 적는다.
+- [x] **Step 3: 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계문서의 `## 미룸` 표에 올린다.** 받는 곳은 정해진 번호만 적고 아니면 `없음` 이다.
+- [x] **Step 4: PR 을 열기 전에** `check_bundle_coverage.py --impl <설계문서> <보고 파일>` 을 돌려 경고를 사용자에게 보인다.
+- [x] **Step 5: 커밋** — `docs(spec-distill): 새 형식 만들기 · 끝내기의 바뀐 점을 적는다`
 
 ### Task 12: 시험용 레포에서 끝까지 걷는다
 
