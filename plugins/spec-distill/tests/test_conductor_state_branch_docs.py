@@ -111,7 +111,7 @@ class Procedure(unittest.TestCase):
                 "conductor-dispatch.md": ("꼬리표가 붙어 들어온 글은 담당자의 알림이다",),
                 "team-files.md": ("**받음 줄.** 통과하면",),                                       # 결과 대조의 받음 줄
                 "conducting-team.md": ("결과 대조 · 받음 줄",),
-                "conductor-state-branch.md": ("STATUS 는 원격에 올라간다 — secret 을 적지 않는다",   # 보안 갈래(P21)
+                "conductor-state-branch.md": ("STATUS 는 원격에 올라간다 — secret 을 적지 않는다",   # 보안 갈래
                                               "스크립트는 secret 의 꼴을 가려내지 않는다"),
                 "redecompose.md": ("다른 로드맵에 알릴 일(예약 파일 · 머지 순서)은 그 로드맵의 리더 세션에 알린다.",)}
         for name, phrases in kept.items():

@@ -6,12 +6,12 @@
 이 파일은 결과 파일의 절 이름 · 키 글자와 파일 이름 규칙(상수 · `*_path` 함수)이 나오는 한 곳이다.
 
 명령줄(`--root <레포>` 선택):
-  fill --roadmap R --epic E --branch B --pr N --worktree W [--leader-model M] [--mode first|recheck] [--via session|agent]
-      보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md` 에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
+  fill --roadmap R --epic E --branch B (--pr N | --job J --plan n) --worktree W [--leader-model M] [--mode first|recheck] [--via session|agent]
+      보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md`(`--job` · `--plan` 이면 `merge-prep-<J>-plan<n>-<k>.md`)에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
       team 형식이면 스위트 대조 명령에 `--branch` 끝 커밋의 그 과제 · 그 계획의 가장 새 implement 결과 파일을
       ` --result <레포 상대 경로>` 로 싣는다 — 찾지 못하면 싣지 않고 그 사유를 `알림:` 한 줄로 낸다(종료 코드는 그대로).
       종료 코드 0 씀 · 1 채우지 못한 자리(파일을 쓰지 않는다) · 2 사용법 · 3 읽지 못함(틀 · 꼬리 · 로드맵 · 링크 자리)
-  check --roadmap R --epic E --branch B --pr N [--no-fetch] [--judged-base <커밋 40자>]
+  check --roadmap R --epic E --branch B (--pr N | --job J --plan n) [--no-fetch] [--judged-base <커밋 40자>]
       담당자가 쓴 결과 파일을 원천(스위트 출력 · 리뷰어 원문 · 브랜치 끝 · PR 본문)과 견준다. 어긋남은 한 줄씩 낸다.
       `--judged-base` 는 리더가 전체 테스트를 건너뛰기로 판단했을 때(`references/merge-order.md`) 그 판단에 쓴 기본 브랜치 커밋이다.
       주면 두 끝이 결과 파일과 같은지 대신, 그 커밋이 지금 기본 브랜치 끝이고 브랜치에 합쳐졌고 테스트한 커밋이 브랜치에 남았는지 본다.
