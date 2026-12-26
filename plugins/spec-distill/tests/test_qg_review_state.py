@@ -1117,6 +1117,105 @@ class TestQgReviewState(unittest.TestCase):
         self.assertEqual((rv.blocking[0].handling, rv.stage, rv.close_reason),
                          ("고친 커밋 " + new, "닫힘", "재리뷰로 이어짐"))
 
+    def all_states(self) -> dict:
+        return {p: p.read_bytes() for p in self.rig.report_root.glob("*/" + F.STATE_NAME)}
+
+    def second_returned(self, *others, **kw) -> str:
+        """차례 1(닫힘) 뒤 차례 2 의 지적 1 이 고친 커밋으로 적혀 있다 — 나머지 지적은 `others`. 그 해시를 낸다."""
+        c2 = self.code()
+        self.put(self.closed_rereview("고친 커밋 " + c2))
+        fix = self.code()
+        self.returned(2, self.c1, c2, site="recheck", blocking=[finding("지적 1", "고친 커밋 " + fix), *others], **kw)
+        return fix
+
+    def test_record_with_input_refuses_when_a_written_fix_is_not_in_this_checkout(self):
+        rebuttal = {"kind": "handling", "finding": 2, "value": "반박 — 설계가 그렇게 정했다"}
+        moved = {"kind": "return_moved", "value": "옮김"}
+        cases = (
+            ("물을 것", (finding("지적 2", "반박 — 설계가 그렇게 정했다"),), {"asks": [ask(UNFIXED, "q-unfixed-1")]},
+             ([item_answer("q-unfixed-1", UNFIXED, "다시 돌려보낸다")], [item_answer("q-unfixed-1", UNFIXED, STOP)])),
+            ("돌려보낼 것", (finding("지적 2"),), {},
+             ([urgent(LEAVE)], [{"kind": "stop_rule", "text": "두 번 뒤 멈춘다"}],
+              [{"kind": "pick", "text": "제안", "from_order": 2, "pick_kind": "고른 제안"}],
+              [{"kind": "return", "worker": "impl-w2", "handling_file": self.handling_file(2)}])),
+            ("돌려보냄", (finding("지적 2", F.RETURNED_AGAIN),), {"returns": [self.ret(1, "옮김"), self.ret(2)]},
+             ([{"kind": "return_moved", "value": "처리 파일 없이 끝남"}], [moved, rebuttal],
+              [moved, dict(rebuttal, finding=1, value="고친 커밋 " + self.c1)])))
+        for label, others, kw, inputs in cases:
+            self.setUp()
+            fix = self.second_returned(*others, **kw)
+            self.rig.git("checkout", "-q", "--detach", self.c1)     # 리뷰받는 브랜치가 아닌 자리
+            before = self.all_states()
+            self.assertEqual(len(before), 2)
+            for items in inputs:
+                with self.subTest(case=label, kind=items[-1]["kind"]):
+                    said = "\n".join(self.refused(self.record(items)))
+                    self.assertIn(fix, said)
+                    self.assertIn(self.c1[:12], said)
+                    self.assertEqual(self.all_states(), before)
+            self.rig.git("checkout", "-q", HEAD)                    # 짝 — 맞는 자리에서는 받는다
+            with self.subTest(case=label, place="리뷰받는 브랜치"):
+                self.ok(self.record(inputs[0]))
+
+    def test_written_fix_after_a_rebase_goes_on_through_a_bare_record(self):
+        with self.subTest(case="옮길 돌려보냄이 있다 — 이미 적힌 해시와 이번 해시가 섞임"):
+            old = self.second_returned(finding("지적 2", F.RETURNED_AGAIN), returns=[self.ret(1, "옮김"), self.ret(2)])
+            new = self.rig.rewrite_branch()
+
+            def both(one, two):
+                return [{"kind": "return_moved", "value": "옮김"}] + [
+                    {"kind": "handling", "finding": n, "value": "고친 커밋 " + h} for n, h in ((1, one), (2, two)) if h]
+
+            said = "\n".join(self.refused(self.record(both(None, old[:9]))))
+            self.assertIn("지적 1 의 " + old, said)
+            self.assertIn("지적 2 의 " + old[:9], said)
+            rv, lines = self.recorded()
+            self.assertEqual([f.handling for f in rv.blocking], [F.NO_HANDLING, F.RETURNED_AGAIN])
+            self.assertIn(OUT_OF_RANGE % old, lines)
+            rv, _lines = self.recorded(both(new, new))
+            self.assertEqual((rv.close_reason, {f.handling for f in rv.blocking}), ("재리뷰로 이어짐", {"고친 커밋 " + new}))
+        with self.subTest(case="닫힌 리뷰 — 다시 돌려보내 새 해시를 받는다"):
+            self.setUp()
+            old = self.code()
+            self.put(self.closed_rereview("고친 커밋 " + old))
+            new = self.rig.rewrite_branch()
+            pick = [{"kind": "pick", "text": "제안", "from_order": 1, "pick_kind": "고른 제안"}]
+            self.refused(self.record(pick))
+            self.recorded()
+            self.assertEqual(self.row(self.next()), "R7d")
+            self.recorded([{"kind": "return", "worker": "impl-w2", "handling_file": self.handling_file(2)}])
+            rv, _lines = self.recorded(self.fixed(new))
+            self.assertEqual((rv.close_reason, rv.blocking[0].handling), ("재리뷰로 이어짐", "고친 커밋 " + new))
+            self.recorded(pick)
+        with self.subTest(case="멈춘 에픽 — 다른 답으로 이어 간다"):
+            self.setUp()
+            old = self.second_returned(finding("지적 2", "반박 — 설계가 그렇게 정했다"), returns=[self.ret(1, "옮김")],
+                                       asks=[ask(UNFIXED, "q-unfixed-1")])
+            self.recorded([item_answer("q-unfixed-1", UNFIXED, STOP)])
+            self.rig.rewrite_branch()
+            again = [item_answer("q-unfixed-1", UNFIXED, "다시 돌려보낸다")]
+            self.refused(self.record(again))
+            rv, _lines = self.recorded()
+            self.assertEqual((rv.close_reason, rv.blocking[0].handling), ("에픽을 멈춤", F.NO_HANDLING))
+            rv, _lines = self.recorded(again)
+            self.assertEqual([f.handling for f in rv.blocking], [F.NO_HANDLING, F.RETURNED_AGAIN])
+            self.assertEqual(self.row(self.next()), "R7d")
+
+    def test_written_unknown_hash_is_reverted_with_input_too(self):
+        self.returned(blocking=[finding("지적 1", "고친 커밋 deadbeef"), finding("지적 2", "반박 — 설계가 그렇게 정했다")],
+                      returns=[self.ret(1, "옮김")], asks=[ask(UNFIXED, "q-unfixed-1")])
+        rv, lines = self.recorded([item_answer("q-unfixed-1", UNFIXED, "다시 돌려보낸다")])
+        self.assertEqual([f.handling for f in rv.blocking], [F.NO_HANDLING, F.RETURNED_AGAIN])
+        self.assertIn(OUT_OF_RANGE % "deadbeef", lines)
+
+    def test_next_without_base_commits_names_the_place_it_looked_at(self):
+        self.put(self.closed_rereview("고친 커밋 " + self.code()))
+        self.rig.git("checkout", "-q", "--detach", self.c1)         # 브랜치는 그대로다 — 자리만 틀렸다
+        lines = self.next()
+        self.assertEqual(self.row(lines), "R7f")
+        self.assertIn("--repo", lines[0])
+        self.assertIn(self.c1[:12], lines[0])
+
     def test_unknown_hash_is_still_reverted(self):
         self.returned(blocking=[finding("지적 1")], returns=[self.ret(1)])
         rv, lines = self.recorded(self.fixed("deadbeef"))

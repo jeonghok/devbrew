@@ -96,8 +96,11 @@ PICK_KINDS = ("고른 제안", "되올린 지적")
 # 구현 담당자가 적는 처리 — 사용자 · 스크립트만 적는 값(사용자가 남김 · 다시 돌려보냄 · 리뷰 없이 가기로 함)은 받지 않는다.
 WORKER_HANDLING_HEADS = (F.NO_HANDLING, F.FIXED + " ", F.REBUTTED, F.UNTOUCHED)
 OUT_OF_RANGE_NOTICE = "알림 · 적어 낸 고친 커밋 %s 가 범위에 없다"
-FIX_ELSEWHERE = ("고친 커밋 %s 는 이 레포에 있지만 --repo 의 HEAD %s 에 들어 있지 않다 — 아무것도 적지 않았다. --repo 가 리뷰받는 "
-                 "브랜치를 체크아웃한 자리인지 보고, 그 브랜치를 리베이스했으면 새 해시를 적는다")
+FIX_ELSEWHERE = ("고친 커밋이 이 레포에는 있지만 --repo 의 HEAD %s 에 들어 있지 않다 — %s. 아무것도 적지 않았다. 먼저 --repo 가 리뷰받는 "
+                 "브랜치를 체크아웃한 자리인지 보고, 틀렸으면 자리를 고쳐 같은 입력으로 다시 부른다. 자리가 맞고 그 브랜치를 리베이스했으면 ")
+REWRITE_WRITTEN = ("입력 없이 record 를 한 번 불러 이미 적힌 것을 「처리 없음」 으로 되돌린다. 그 지적의 새 해시는, 처리를 옮길 「돌려보냄」 이 "
+                   "남아 있으면 그 처리와 함께 적고 없으면 next 가 말하는 대로 돌려보낸 뒤 적는다")
+REWRITE_GIVEN = "이번 입력의 해시를 새 해시로 바꿔 다시 부른다"
 RECORDS = "기록 파일(설계문서 · 계획 · 로드맵 폴더, %s)" % " · ".join(RECORD_NAMES)
 SHOWN_COMMITS = 5
 # 입력 항목 — 종류마다 (칸 이름, 꼴) — 꼴: line(한 줄 · 빈 글 아님) · text(여러 줄 · 빈 글 아님) · any(여러 줄 · 빈 글 됨) · int
@@ -739,12 +742,20 @@ def revert_unreachable(review: F.Review, gs: GitState) -> List[str]:
     return notices
 
 
-def refuse_elsewhere(review: F.Review, given: List[int], gs: GitState) -> None:
-    """이번에 받은 처리(`given` 은 지적 번호)의 고친 커밋이 이 레포에는 있는데 HEAD 의 조상이 아니면 거절한다."""
-    for n in given:
-        h = _fixed_hash(review.blocking[n - 1].handling)
+def refuse_elsewhere(review: F.Review, given: Sequence[int], gs: GitState) -> None:
+    """고친 커밋이 이 레포에는 있는데 HEAD 의 조상이 아닌 막는 지적이 있으면 거절한다. `given` 은 이번 입력이 처리를 적은 지적
+    번호다 — 이미 적혀 있던 것과 이어 가는 법이 다르다."""
+    found = []
+    for n, f in enumerate(review.blocking, 1):
+        h = _fixed_hash(f.handling)
         if h and commit_exists(gs.repo, h) and not is_ancestor(gs.repo, h, gs.head):
-            _refuse("막는 지적 %d 의 " % n + FIX_ELSEWHERE % (h, gs.head[:12]))
+            found.append((n, h, n in given))
+    if not found:
+        return
+    what = " · ".join("막는 지적 %d 의 %s(%s)" % (n, h, "이번 입력" if new else "이미 적힘") for n, h, new in found)
+    how = [REWRITE_WRITTEN] if any(not new for _n, _h, new in found) else []
+    how += [REWRITE_GIVEN] if any(new for _n, _h, new in found) else []
+    _refuse(FIX_ELSEWHERE % (gs.head[:12], what) + ". 그리고 ".join(how))
 
 
 def _all_left(review: F.Review) -> bool:
@@ -997,15 +1008,20 @@ class Recorder:
             _refuse("처리를 옮길 「아직」 인 「돌려보냄」 줄이 없다")
         if (item["value"] == MOVED) != bool(handlings):
             raise Usage("return_moved 「%s」 는 handling 항목을 함께 싣고, 「%s」 는 싣지 않는다" % (MOVED, NO_FILE))
+        given, taken = [], 0
         for h in handlings:
             n = h["finding"]
             if n > len(rv.blocking):
                 _refuse("막는 지적 %d 이 없다(마지막 리뷰의 막는 지적 %d개)" % (n, len(rv.blocking)))
-            if not _open(rv.blocking[n - 1].handling):
-                _refuse("막는 지적 %d 의 처리가 「%s」 다 — 돌려보낸 지적(처리 없음 · 다시 돌려보냄)에만 처리를 옮긴다"
-                        % (n, rv.blocking[n - 1].handling))
-            set_handling(rv.blocking[n - 1], h["value"])
-        refuse_elsewhere(rv, [h["finding"] for h in handlings], self.gs)
+            if _open(rv.blocking[n - 1].handling):
+                set_handling(rv.blocking[n - 1], h["value"])
+                given.append(n)
+            else:
+                taken = taken or n
+        refuse_elsewhere(rv, given, self.gs)     # 되돌리기 앞에서 본다
+        if taken:
+            _refuse("막는 지적 %d 의 처리가 「%s」 다 — 돌려보낸 지적(처리 없음 · 다시 돌려보냄)에만 처리를 옮긴다"
+                    % (taken, rv.blocking[taken - 1].handling))
         rv.returns[-1].moved = item["value"]
         self.notices += revert_unreachable(rv, self.gs)
         _after_empty(rv)
@@ -1053,10 +1069,11 @@ class Recorder:
 
     def bare(self) -> None:
         """적을 값 없이 — git 과 닫는 조건에 대어 다시 가린다. git 이 사유를 바꾸지 못하는 닫힘(에픽을 멈춤 ·
-        다시 보냄 · 리뷰 없이 감)은 그대로 둔다."""
+        다시 보냄 · 리뷰 없이 감)은 닫힌 채로 두고, 범위에 없는 고친 커밋만 되돌린다."""
         rv = self.review
         self.need_stage("다시 가리기", "돌아옴", "닫힘")
         if rv.stage == "닫힘" and rv.close_reason not in CLEAN_CLOSES:
+            self.revert()     # 되돌리지 않으면 멈춘 에픽을 이어 가는 답이 계속 거절된다
             return
         if rv.stage == "닫힘":
             _reopen(rv)
@@ -1089,6 +1106,7 @@ class Recorder:
                 self.review.stop_rule = item["text"]
             else:
                 getattr(self, kind)(item)
+        refuse_elsewhere(self.review, (), self.gs)
         if self.evaluate and self.review.stage == "돌아옴":
             self.settle()
 
@@ -1373,8 +1391,10 @@ def _e_r7e(v: View) -> Todo:
 
 
 def _e_r7f(v: View) -> Todo:
-    return Todo("답 적기", "기준 커밋이 없다(닫은 뒤 브랜치가 다시 쓰였다) — 열지 않는다. 적을 값 없이 record 를 불러 "
-                         "그 리뷰를 다시 가린다")
+    return Todo("답 적기", "리뷰가 본 끝 %s 와 --repo 의 HEAD %s 사이에 기준 커밋이 없다 — 열지 않는다. 먼저 --repo 가 리뷰받는 브랜치를 "
+                         "체크아웃한 자리인지 보고, 틀렸으면 자리를 고쳐 next 를 다시 부른다. 자리가 맞으면 적을 값 없이 record 를 불러 "
+                         "그 리뷰를 다시 가린다 — 범위에 없는 고친 커밋은 「처리 없음」 으로 되돌려 적힌다"
+                % (v.gs.start[:12], v.gs.head[:12]))
 
 
 def _e_r8b(v: View) -> Todo:
