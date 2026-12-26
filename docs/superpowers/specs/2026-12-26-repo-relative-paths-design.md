@@ -142,6 +142,7 @@ PR 1 과, 2026-12-26 에 열려 있던 PR 들(#566 ~ #571)이 모두 머지되�
 | `conductor-dispatch.md` 의 계획 agent 틀 | 계획 규칙이 담긴 줄이 틀 안의 정한 자리에 있다 | 줄이 사라지거나 자리가 바뀐 것을 잡는다 · 규칙의 여섯 가지 뜻이 다 있는지는 못 잡는다 | `test_walk_docs.py` |
 | `spec-review/SKILL.md` 의 `approval_choice` 정의 줄 | 승인 때 고른 글을 옮기는 정의 줄이 그대로 있다 | 줄이 사라지거나 바뀐 것을 잡는다 · 옮긴 글이 맞는지는 못 잡는다 | `test_spec_review_commit_fence.sh` |
 | `intent-sync/SKILL.md` 의 「사용자의 글자가 사는 자리는 둘이다」 줄 | 바꾸는 것으로 전체 경로와 함께 「비밀값 가리기」 의 값을 든다 | 비밀값 예외가 그 줄에서 빠지거나 뒤집힌 것을 잡는다(뜻이 같게 다듬어도 실패한다) · 「비밀값」 이라는 낱말 없이 반대 말을 덧붙인 것, 다른 줄에서 규칙을 뒤집은 것, 모델이 실제로 가리는지는 못 잡는다 | `test_intent_sync_wrap.sh` |
+| `templates/roadmap-template.md` 의 「결정 기록」 안내 | 틀로 만든 로드맵이 정한 글과 같다 | 만든 로드맵이 한 글자라도 바뀐 것을 잡는다(틀을 일부러 고치면 기준 값도 새로 적는다) · 바뀐 뜻이 맞는지는 못 잡는다 | `test_roadmap_write.sh` |
 
 나머지 자리(계획 규칙의 다른 여섯 자리와 사용자의 말을 옮기는 다른 자리)는 테스트하지 않고 리뷰에 맡긴다. 새 agent 에게 계획을 쓰게 한 시험(AC2)과 `user_words.py` 시험(AC6)은 한 번 해 보는 확인이고 테스트로 남기지 않는다.
 
@@ -178,6 +179,7 @@ PR 1 과, 2026-12-26 에 열려 있던 PR 들(#566 ~ #571)이 모두 머지되�
 
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
+| 손 절차(`conducting-manual.md`)의 보고 폴더 안내에 team 형식 로드맵의 갈래를 더한다 — team 형식의 보고 자리는 시작 묶음이 「쓸 것」 으로 낸 결과 파일이다 | 재리뷰가 낮춘 지적이다. 리더 없이 손으로 team 형식 로드맵을 진행할 때만 생기고, 리더가 보내는 글에는 이미 적혀 있다 | 없음 |
 
 ## 결정 기록
 
@@ -225,7 +227,7 @@ PR 1 과, 2026-12-26 에 열려 있던 PR 들(#566 ~ #571)이 모두 머지되�
 - spec 승인 · 2026-12-26 · 「열린 지적 2개를 두고 진행」
 - 재분해 · 2026-12-26 · 새로 생기는 것 막기를 E3 범위에 더하고 브랜치 둘 · 경로 예약을 맞춘다(PR #572)
 - 계획 검토 · 2026-12-26 · 「이대로 진행」
-- 예약 밖 변경 · 2026-12-26 · 사용자가 자리를 열여덟으로 넓히면서 로드맵의 경로 예약에 없는 파일 다섯을 함께 고친다: `shared/docreview/references/reviewing-document.md` · `plugins/spec-distill/references/conducting-step-4.md` · `plugins/spec-distill/references/team-files.md` · `plugins/spec-distill/skills/context-build/references/finishing.md` · 같은 폴더의 `state-file.md`. 바뀐 글에 맞춘 테스트 셋(`test_interview_state_flow.sh` · `test_spec_review_commit_fence.sh` · `test_walk_docs.py`)도 예약에 없다. 머지 앞 리뷰 뒤에는 `plugins/spec-distill/templates/roadmap-template.md` 와 `test_intent_sync_wrap.sh` 도 고친다
+- 예약 밖 변경 · 2026-12-26 · 사용자가 자리를 열여덟으로 넓히면서 로드맵의 경로 예약에 없는 파일 다섯을 함께 고친다: `shared/docreview/references/reviewing-document.md` · `plugins/spec-distill/references/conducting-step-4.md` · `plugins/spec-distill/references/team-files.md` · `plugins/spec-distill/skills/context-build/references/finishing.md` · 같은 폴더의 `state-file.md`. 바뀐 글에 맞춘 테스트 셋(`test_interview_state_flow.sh` · `test_spec_review_commit_fence.sh` · `test_walk_docs.py`)도 예약에 없다. 머지 앞 리뷰 뒤에는 `plugins/spec-distill/templates/roadmap-template.md` 와 `test_intent_sync_wrap.sh` · `test_roadmap_write.sh` 도 고친다
 
 ## 판정
 
