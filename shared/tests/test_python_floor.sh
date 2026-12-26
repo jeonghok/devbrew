@@ -22,17 +22,14 @@ RESOLVER="shared/python/devbrew-python.sh"
 # 머리말이 「선언 ⊃ 실제 → 선택은 되는데 아무것도 안 본다」로 이름 붙인 바로 그 실패다.
 # 축을 더하는 Task 가 자기 줄을 **그때** 더한다(위 `# guards:` 글롭도 함께).
 SCANNED="shared/python/devbrew-python.sh
-plugins/project-init/scripts/devbrew-python.sh
 plugins/spec-distill/scripts/devbrew-python.sh
 plugins/quality-gates/scripts/devbrew-python.sh
-plugins/project-init/hooks/hooks.json
 plugins/spec-distill/hooks/hooks.json
 plugins/quality-gates/hooks/hooks.json
-plugins/project-init/hooks/post-tool-use.py
+plugins/quality-gates/hooks/session-progress-notice.py
 pyproject.toml
 .python-version
 uv.lock
-plugins/project-init/dependencies.md
 plugins/quality-gates/dependencies.md
 plugins/spec-distill/dependencies.md
 $(git ls-files -- 'shared/settings/*.py')"
@@ -118,7 +115,7 @@ cat > "$TARGET" <<'T'
 # `|| [ -n "$_line" ]` 는 장식이 아니다: payload 는 `printf '%s'` 로 와서 **끝에 개행이
 # 없고**, 그 가드가 없으면 마지막(=유일한) 줄이 통째로 버려져 A10 이 조용히 RED 다
 # 〔/bin/sh · dash · ksh 셋 다 실측〕. 리포의 같은 관용구:
-# plugins/quality-gates/scripts/review-diff.sh:388
+# plugins/quality-gates/scripts/review-diff.sh
 echo "TARGET-RAN"
 while IFS= read -r _line || [ -n "$_line" ]; do printf '%s\n' "$_line"; done
 T
@@ -147,9 +144,9 @@ note "── 축 A: 해석기 행동 ──────────────�
 
 # A19 (AC21) 해석기는 끄기 변수를 읽지 않는다 — 은퇴한 통째 끄기 · `DEVBREW_SKIP_HOOKS` 토큰을 켜도
 #     답하는 인터프리터로 대상을 exec 한다. 양성 대조(변수 없이 같은 PATH 로 exec)는 A5 다.
-for ks in DEVBREW_PROJECT_INIT_DISABLE=1 DEVBREW_SKIP_HOOKS=project-init:post-tool-use DEVBREW_SKIP_HOOKS=project-init:PostToolUse; do
+for ks in DEVBREW_QUALITY_GATES_DISABLE=1 DEVBREW_SKIP_HOOKS=quality-gates:session-progress-notice DEVBREW_SKIP_HOOKS=quality-gates:SessionStart; do
   out="$(run_resolver "$PATH_FLOOR" "$ks" /bin/sh "$R" \
-          --event PostToolUse --plugin project-init --hook post-tool-use "$TARGET")"
+          --event SessionStart --plugin quality-gates --hook session-progress-notice "$TARGET")"
   assert_contains "$out" "TARGET-RAN" "A19/AC21: ${ks} 를 켜도 해석기가 답하는 인터프리터로 대상을 exec 한다"
 done
 # A20 (AC21) 해석기 본문에 끄기 판정 갈래가 남지 않는다. 짝: 같은 grep 이 본문의 `first_python3()` 를 찾는다.
@@ -417,7 +414,7 @@ assert_contains "$out" "arg=[a b]" "I/RF5: 공백이 든 인자가 쪼개지지 
 
 note "── 축 B: 배포 — 물리 사본 (AC11 · C9 · C10) ───────────────────────────"
 
-# 사본 자리와 hooks.json 을 리터럴로 열거하지 않는다. 목록은 네 번째 플러그인이 훅을 얻는 것을
+# 사본 자리와 hooks.json 을 리터럴로 열거하지 않는다. 목록은 새 플러그인이 훅을 얻는 것을
 # 못 보고, 그 플러그인에 사본이 «빠진» 것은 `test_copy_of_contract.sh` 도 못 본다(있는 파일만
 # 훑는다). 두 집합을 따로 도출해 서로 대조한다:
 #   (a) 있는 사본 — shared/python/ 밖의 devbrew-python.sh 전부(심볼릭 링크 포함)
@@ -464,7 +461,7 @@ for c in $(printf '%s\n%s\n' "$COPY_FILES" "$REQ_COPIES" | sort -u); do
 done
 [ "$n_copy" -ge 1 ] && ok "B: 사본 자리 ${n_copy}건을 훑었다 (vacuous 아님)" || no "B: 사본 자리를 하나도 도출하지 못했다 — 축 B 가 아무것도 안 잰다"
 
-note "── 축 C: 배선 — hooks.json 의 호출 자리 셋 (AC1) ───────────────────────"
+note "── 축 C: 배선 — hooks.json 의 호출 자리 둘 (AC1) ───────────────────────"
 
 cmds_of() {   # hooks.json 하나에서 «(이벤트 키, command)» 쌍을 전부. 한 줄 = `<이벤트> <command>`.
   # **이벤트 키를 버리지 않는다.** 버리면 `--event` 값이 자기를 담은 이벤트 키와 같은지를
@@ -517,7 +514,6 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
   # 명령 치환을 heredoc 본문에 **직접** 넣지 않는다 — 그 형태가 본문 내용에 따라 파싱이
   # 깨진 전례가 이 리포에 있다. 변수에 먼저 받는다(형제 락 test_copy_of_contract.sh 와 같은 꼴).
   hj_cmds="$(cmds_of "$hj")"
-  plugin_dir="${hj%/hooks/hooks.json}"      # plugins/<플러그인> — `${CLAUDE_PLUGIN_ROOT}` 의 리포 대역
   while IFS= read -r pair; do
     [ -n "$pair" ] || continue
     ev_key="${pair%% *}"; cmd="${pair#* }"
@@ -530,19 +526,9 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
       *) no "C/AC9: $hj 의 command 가 기대 형태(/bin/sh <해석기>)가 아니다: $cmd" ;;
     esac
     # 따옴표 없는 경로는 설치 경로에 공백이 있으면 여러 인자로 갈라져 훅이 rc 127 로 죽는다.
-    # project-init 의 자리는 아직 따옴표가 없다 — 그 자리만 받는다.
-    case "$plugin_dir:$cmd" in
-      plugins/project-init:*) ;;
+    case "$cmd" in
       *" \${CLAUDE_PLUGIN_ROOT}"*) no "C: $hj 의 command 에 따옴표 없는 \${CLAUDE_PLUGIN_ROOT} 경로가 있다: $cmd" ;;
       *) ok "C: $hj 의 command 가 경로를 따옴표로 감싼다" ;;
-    esac
-    # 훅 .py 는 «마지막 토큰» 이어야 한다 — project-init 의 test_command_contract.py:125 가
-    # `h["command"].split()[-1]` 로 훅 스크립트를 뽑는다. 순서를 바꾸면 그 락이 조용히
-    # 엉뚱한 파일명을 본다.
-    last="${cmd##* }"
-    case "$last" in
-      *.py|*.py\") ok "C/AC1: 마지막 토큰이 훅 .py 다 ($last)" ;;
-      *)    no "C/AC1: 마지막 토큰이 훅 .py 가 아니다 ($last) — test_command_contract.py 가 깨진다" ;;
     esac
     # --event / --plugin / --hook 셋이 다 있다(해석기는 --plugin · --hook 을 받되 쓰지 않고 --event 는 Python 을 못 찾았다는 안내에만 쓴다 — 훅 등록 파일과의 호환)
     for flag in --event --plugin --hook; do
@@ -556,7 +542,7 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
 $hj_cmds
 EOF
 done
-assert_eq "$n_cmd" "3" "C/AC1: hooks.json $(printf '%s\n' "$HOOKS_JSONS" | grep -c .)개 파일에서 호출 자리 3건을 셌다"
+assert_eq "$n_cmd" "2" "C/AC1: hooks.json $(printf '%s\n' "$HOOKS_JSONS" | grep -c .)개 파일에서 호출 자리 2건을 셌다"
 assert_eq "$n_bare" "0" "C/AC1: bare python3 로 시작하는 자리가 0 이다"
 
 # AC9 (설계 2026-09-23) — 위는 command 의 «모양» 이다. 실제로 cwd 의 `sh` 를 안 집는지는 실행으로
@@ -591,27 +577,26 @@ for hj in $HOOKS_JSONS; do   # 축 B 머리에서 git ls-files 로 도출했다
 $hj_cmds
 EOF
 done
-assert_eq "$n_shexec" "3" "C/AC9: 실행으로 잰 command 자리가 3건이다"
+assert_eq "$n_shexec" "2" "C/AC9: 실행으로 잰 command 자리가 2건이다"
 
 note "── 축 C2: PATH 격리 시뮬레이션 (AC12 · L3) ───────────────────────────"
 # 답하는 Python 이 없는 PATH 에서 실제 훅을 그대로 쓴다 — AC12 가 말하는 것이 그것이다.
 # 해석에 실패하면 해석기가 exec 하지 않으므로 훅 파이썬은 한 줄도 돌지 않는다.
-for spec in "PostToolUse:project-init:post-tool-use:plugins/project-init/hooks/post-tool-use.py"; do
+for spec in "SessionStart:quality-gates:session-progress-notice:plugins/quality-gates/hooks/session-progress-notice.py"; do
   ev="${spec%%:*}"; r1="${spec#*:}"; pl="${r1%%:*}"; r2="${r1#*:}"; hk="${r2%%:*}"; tgt="${r2#*:}"
-  out="$(printf '{"session_id":"00000000-0000-0000-0000-0000000000c2","cwd":"%s","tool_name":"Bash","tool_input":{"command":"true"}}' "$TMP" \
-         | env PATH="$PATH_NONE" /bin/sh "$R" \
-           --event "$ev" --plugin "$pl" --hook "$hk" "$ROOT/$tgt" 2>/dev/null)"; rc=$?
+  printf '{"session_id":"00000000-0000-0000-0000-0000000000c2","cwd":"%s","source":"compact"}' "$TMP" \
+    | env PATH="$PATH_NONE" /bin/sh "$R" \
+      --event "$ev" --plugin "$pl" --hook "$hk" "$ROOT/$tgt" >/dev/null 2>&1; rc=$?
   assert_eq "$rc" "0" "C2/AC12: $pl/$hk 가 rc 0 이다 (fail-open, 막지 않는다)"
-  assert_eq "$out" "" "C2/AC12: $ev($pl) 는 stdout 이 비어 있다"
 done
 
-# 「본래 동작은 수행되지 않는다」 — 위 둘은 실패 경로에서 부작용이 없어 관측할 것이
+# 「본래 동작은 수행되지 않는다」 — 위 확인은 실패 경로에서 부작용이 없어 관측할 것이
 # 없으므로, **메커니즘** 을 카나리아로 직접 잰다: exec 이 없으면 대상 코드가 한 줄도 안 돈다.
 CANARY="$TMP/canary.sh"; CANARY_MARK="$TMP/canary.ran"
 printf '#!/bin/sh\n: > "%s"\n' "$CANARY_MARK" > "$CANARY"; chmod +x "$CANARY"   # 셸 내장 — 이 PATH 에 touch 가 없다
 rm -f "$CANARY_MARK"
 printf '{}' | env PATH="$PATH_NONE" /bin/sh "$R" \
-  --event PostToolUse --plugin project-init --hook post-tool-use "$CANARY" >/dev/null 2>&1
+  --event SessionStart --plugin quality-gates --hook session-progress-notice "$CANARY" >/dev/null 2>&1
 [ -f "$CANARY_MARK" ] \
   && no "C2/AC12: 해석에 실패했는데 대상이 실행됐다 — exec 하지 않는다는 계약이 깨졌다" \
   || ok "C2/AC12: 해석 실패 시 대상이 한 줄도 돌지 않는다 (본래 동작 미수행)"

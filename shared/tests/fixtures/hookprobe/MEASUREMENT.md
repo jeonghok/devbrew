@@ -1,8 +1,8 @@
 # 훅 쓰기-경로 우회 — 실측 리포트 (2026-08-22, Claude Code 2.1.239)
 
 ## 문제
-`plugins/{spec-distill,quality-gates,project-init}/hooks/hooks.json` 의 PostToolUse
-matcher 가 `Write|Edit|MultiEdit` 로 **도구를 열거**한다. Bash(heredoc/sed)로 쓴 파일은
+측정 당시 `plugins/{spec-distill,quality-gates,project-init}/hooks/hooks.json` 의 PostToolUse
+matcher 가 `Write|Edit|MultiEdit` 로 **도구를 열거**했다. Bash(heredoc/sed)로 쓴 파일은
 matcher 밖이라 훅이 한 번도 안 돈다.
 
 ## M0 — 번들 훅 이벤트 레지스트리 (offset 305341559, v2.1.239)
