@@ -21,7 +21,7 @@ import contextlib
 import difflib
 import sys
 from pathlib import Path
-from typing import NamedTuple, Optional
+from typing import Callable, NamedTuple, Optional
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -671,6 +671,21 @@ def pending_left(root, roadmap_rel: str, before: list, rows: list) -> Optional[i
         return None
     was, now = (collections.Counter(_row_key(r) for r in some) for some in (before, _parse_pending(got.text)[0]))
     return sum(max(0, n - max(0, was[key] - now[key])) for key, n in collections.Counter(_row_key(r) for r in rows).items())
+
+
+def others_after(root, roadmap_rel: str, session: str) -> Callable[[], bool]:
+    """지금 읽을 끝을 기억하고, 부를 때마다 「그 뒤 읽을 끝까지 이 세션이 만들지 않은 커밋이 있는가」 를 내는 함수 — 줄을 읽기 전에 부른다.
+    커밋 글의 세션으로 가른다: 기계 상태의 `씀` 은 그것을 적다가 실패했을 수 있다. 끝을 정하지 못하면 거짓이다(`pending_left` 가 None 을 낸다)."""
+    before, mine = _read_tip(root, CB.team_of(root, roadmap_rel).name), CB.MESSAGE.rpartition("%s · ")[2] % session[:8]
+
+    def others() -> bool:
+        try:
+            now = _read_tip(root, CB.team_of(root, roadmap_rel).name)
+        except Exception:  # noqa: BLE001 — `pending_left` 와 같다
+            return False
+        rc, out, _e = CB.git(root, "rev-list", "-1", "--fixed-strings", "--invert-grep", "--grep=" + mine, "%s..%s" % (before, now))
+        return rc != 0 or bool(out.strip())
+    return others
 
 
 # ── 남의 고침 확인 · 기준 끝 옮기기 ────────────────────────────────────────────
