@@ -281,7 +281,7 @@ def _joined_in_corpus(pieces: tuple, corpus: str) -> bool:
   - `test_verdict_no_reread.sh` · `test_review_scope_composition.sh` 가 trivia · scope-empty 펜스에 넣던 `QG_ARGS_R=` · `QG_ARGS_D=` · `QG_ARGS_E=` 를 뺀다. 셋 다 빈 줄만 넣고 있었다.
   - 빈 범위 줄 · `--sha abc1234` · 위조 줄 케이스는 trivia 에 이미 있다. scope-empty 에도 `--sha abc1234` 와 위조 줄을 넣는다.
   - 두 펜스 모두 `qg-verdict-args: --defect` 와 `--sha 0123 --defect` 면 0 이 아닌 값으로 끝나고 `verdict.out` 이 없다.
-  - `test_e2e_docs.sh` 의 `case_final_verdict_goes_through_verdict_py_with_e2e` 는 세 펜스에 같은 단언을 건다. 두 펜스에서는 R · D · E 자리의 단언과, 모양 · e2e 칸 검사의 글자를 재는 단언 둘이 대상을 잃는다. 본 판정 펜스에만 건다. 세션 폴더를 다시 읽지 않는다는 단언은 세 펜스 모두에 남긴다. 이 줄임은 물음 파일의 표에서 사용자가 답한 뒤에 한다.
+  - `test_e2e_docs.sh` 의 `case_final_verdict_goes_through_verdict_py_with_e2e` 는 세 펜스에 같은 단언을 건다. 두 펜스에서는 R · D · E 자리의 단언과, 모양 · e2e 칸 검사의 글자를 재는 단언 둘이 대상을 잃는다. 본 판정 펜스에만 건다. 절 전체에서 `E_ARGS=(--e2e '안 함')` 을 찾는 단언은 새 펜스의 글자 `--e2e '안 함'` 으로 고친다. 세션 폴더를 다시 읽지 않는다는 단언은 세 펜스 모두에 남긴다. 이 줄임은 물음 파일의 표에서 사용자가 답한 뒤에 한다.
 
   Expected: `--defect` 케이스가 FAIL 하지 않을 수 있다(지금도 S 자리는 `--sha` 만 받는다). 그러면 실패를 보는 것은 R · D · E 를 뺀 `run_verdict` 다 — 지금 펜스에는 채우지 않은 자리가 남는다.
 - [ ] **Step 2: 펜스를 고친다.** 두 펜스에서 R · D · E 의 here-doc 과 갈래를 지우고, 판정 명령은 `--blocking 0 --optional 0 --new-failures unmeasured` · `S_ARGS` · `--e2e '안 함'` 을 바로 넘긴다. 범위 줄은 `grep -Eqx 'qg-verdict-args: --sha [0-9a-f]+'` 하나로 본다. here-doc 이 하나가 되니 펜스 앞의 「값 하나를 모든 자리에 함께 써도 된다」 를 뺀다. 본 판정 펜스(`final-verdict`)는 건드리지 않는다.
