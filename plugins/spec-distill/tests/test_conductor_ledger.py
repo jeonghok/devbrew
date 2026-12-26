@@ -6461,7 +6461,7 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
                         rc, out = self.drop(text)
                 finally:
                     broken.stop()
-                self.assertEqual((rc, "시험" in out, L.BRANCH_UNSEEN % 1 in out, L.CALL_AGAIN in out), (3, True, True, True), out)
+                self.assertEqual((rc, "시험" in out, L.BRANCH_UNSEEN % 1 in out, L.CALL_AGAIN in out), (3, True, True, False), out)
                 self.assertEqual("기계 상태에서 1줄을 지웠다" in out, on_machine, out)
                 self.assertNotIn(L.BRANCH_GONE % 1, out)
 
@@ -6485,26 +6485,31 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         with mock.patch.object(LS, "pending_drop", side_effect=diverge):
             rc, out = self.drop(text)
         self.assertEqual((rc, text in self.remote_pending()), (1, True), out)
-        self.assertIn(L.BRANCH_UNSEEN % 1, out)
+        self.assertEqual((L.BRANCH_UNSEEN % 1 in out, L.CALL_AGAIN in out), (True, False), out)
         self.assertNotIn(L.BRANCH_GONE % 1, out)
 
-    def others_meanwhile(self, change, broken, left, fetch=False):
-        """`drop` 이 읽은 뒤 다른 기계가 대기 줄을 `change(줄들)` 로 바꿔 올렸고 이쪽 걸음은 `broken`(mock patch) 으로 실패한다. 남의
-        커밋이 끼었으니 지운 수도, 다시 부르라는 말도 없다 — 다시 부르면 남의 줄을 지운다. `left` 는 그 뒤 원격에 남은 줄 수다."""
+    def others_meanwhile(self, change, broken, left, fetch=False, message=LS.CB.MESSAGE):
+        """`drop` · `flush` 가 읽은 뒤 다른 기계가 대기 줄을 `change(줄들)` 로 바꿔 올렸고 이쪽 걸음은 `broken`(mock patch) 으로 실패한다.
+        남의 커밋이 끼었으니 지운 수도, 다시 부르라는 말도 없다 — 다시 부르면 남의 줄을 지운다. `left` 는 그 뒤 원격에 남은 줄 수,
+        `message` 는 다른 기계의 커밋 글 꼴이다."""
+        _intent, design = self.intent()
         path, real = self.team.path(LS.CB.PENDING_FILE), LS.pending_drop
-        for on_machine, text in ((False, "지울 줄"), (True, "지울 다른 줄")):
-            with self.subTest(on_machine=on_machine):
+        for n, (command, on_machine) in enumerate((c, m) for c in ("drop", "flush") for m in (False, True)):
+            with self.subTest(command, on_machine=on_machine):
+                LS.CB.push_local(str(self.w), TLS.rm(TLS.ALPHA), TLS.SID)   # 앞 차례가 남긴 갈라짐을 맞춘다
+                text = "결정 · 2026-12-25 · 줄 %d" % n
                 self.add("A1 · 지휘 기록 · " + text)
                 if on_machine:
                     self.on_machine(text)
 
                 def meanwhile(*args, **kwargs):
                     lines = change(self.pending_text().splitlines(True))
-                    self.foreign_edit("o%d" % on_machine, {path: "".join(lines)}, fetch=fetch)
+                    with mock.patch.object(LS.CB, "MESSAGE", message):
+                        self.foreign_edit("o%d" % n, {path: "".join(lines)}, fetch=fetch)
                     with broken:
                         return real(*args, **kwargs)
                 with mock.patch.object(LS, "pending_drop", side_effect=meanwhile):
-                    rc, out = self.drop(text)
+                    rc, out = self.drop(text) if command == "drop" else self.flush(design)
                 self.assertEqual((rc, self.remote_pending().count("· " + text)), (3, left), out)   # 양성 대조 — 남의 쓰기가 끼었다
                 self.assertEqual((L.BRANCH_UNSEEN % 1 in out, L.CALL_AGAIN in out), (True, False), out)
                 self.assertEqual("기계 상태에서 1줄을 지웠다" in out, on_machine, out)
@@ -6517,6 +6522,15 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
     def test_a_line_removed_by_another_machine_meanwhile_is_not_counted_as_ours(self):
         self.others_meanwhile(lambda lines: lines[:-1],
                               mock.patch.object(LS, "catch_up", side_effect=LS.CB.BranchError(3, "앞당기지 못했다")), 0, fetch=True)
+
+    def test_a_replay_that_fails_after_another_machine_wrote_does_not_say_to_call_again(self):   # 갈라진 채 끝난다
+        self.others_meanwhile(lambda lines: lines + lines[-1:],
+                              mock.patch.object(LS.CB, "_remake", side_effect=OSError(28, "시험")), 2)
+
+    def test_a_revert_that_quotes_our_commit_is_not_ours(self):
+        self.others_meanwhile(lambda lines: lines + lines[-1:],
+                              mock.patch.object(LS.CB, "record_own", side_effect=cs.MachineError("시험")), 1,
+                              message='Revert "' + LS.CB.MESSAGE % ("%s", TLS.SID[:8]) + '" %s')
 
     def test_lines_on_a_newer_tracked_tip_are_still_left_when_the_local_branch_cannot_move(self):
         _intent, design = self.intent()

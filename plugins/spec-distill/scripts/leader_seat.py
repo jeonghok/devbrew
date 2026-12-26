@@ -21,7 +21,7 @@ import contextlib
 import difflib
 import sys
 from pathlib import Path
-from typing import Callable, NamedTuple, Optional
+from typing import NamedTuple, Optional
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -659,33 +659,28 @@ def pending_drop(root, roadmap_rel: str, session: str, rows: list, what: str = "
     return res._replace(notes=moved + res.notes)
 
 
-def pending_left(root, roadmap_rel: str, before: list, rows: list) -> Optional[int]:
-    """`rows` 를 빼다가 실패한 뒤 상태 브랜치에 남은 수(다중집합) — `before` 는 빼기 전의 모든 줄이다. 그때처럼 읽을 끝에서
-    읽는다 — 로컬 끝이 뒤처졌으면 처음부터 없던 줄을 지운 것으로 센다. 그 끝을 정하지 못하거나 읽지 못하면 까닭을 가리지 않고 None."""
+def pending_tip(root, roadmap_rel: str) -> str:
+    """대기 줄을 읽을 끝 — `pending_left` 의 `since` 로 준다. 상태 브랜치가 갈라졌거나 없으면 BranchError(1)."""
+    return _read_tip(root, CB.team_of(root, roadmap_rel).name)
+
+
+def pending_left(root, roadmap_rel: str, session: str, since: str, before: list, rows: list) -> Optional[int]:
+    """`rows` 를 빼다가 실패한 뒤 상태 브랜치에 남은 수(다중집합) — `before` 는 빼기 전의 모든 줄, `since` 는 그것을 읽기 전의 끝이다.
+    그때처럼 읽을 끝에서 읽는다 — 로컬 끝이 뒤처졌으면 처음부터 없던 줄을 지운 것으로 센다. 확실하지 않으면 까닭을 가리지 않고 None:
+    그 끝을 정하지 못하거나 읽지 못한 때, `since` 뒤에 이 세션이 만들지 않은 커밋이 있는 때(같은 글의 줄이 누구 것인지 모른다).
+    내 커밋은 커밋 글 전체의 꼴로 가른다 — 기계 상태의 `씀` 은 그것을 적다가 실패했을 수 있다."""
     try:
         team = CB.team_of(root, roadmap_rel)
-        got = rules_copy.at(root, _read_tip(root, team.name), team.path(CB.PENDING_FILE))
+        now = _read_tip(root, team.name)
+        got = rules_copy.at(root, now, team.path(CB.PENDING_FILE))
+        rc, others, _e = CB.git(root, "rev-list", "-1", "--basic-regexp", "--invert-grep",
+                                "--grep=^%s$" % (CB.MESSAGE % (".*", session[:8])), "%s..%s" % (since, now))
     except Exception:  # noqa: BLE001 — 실패를 알리는 길에서 부른다. 여기서 난 오류가 처음 사유를 가리지 않게 한다
         return None
-    if got.state == rules_copy.STATES[2]:
+    if got.state == rules_copy.STATES[2] or rc != 0 or others.strip():
         return None
-    was, now = (collections.Counter(_row_key(r) for r in some) for some in (before, _parse_pending(got.text)[0]))
-    return sum(max(0, n - max(0, was[key] - now[key])) for key, n in collections.Counter(_row_key(r) for r in rows).items())
-
-
-def others_after(root, roadmap_rel: str, session: str) -> Callable[[], bool]:
-    """지금 읽을 끝을 기억하고, 부를 때마다 「그 뒤 읽을 끝까지 이 세션이 만들지 않은 커밋이 있는가」 를 내는 함수 — 줄을 읽기 전에 부른다.
-    커밋 글의 세션으로 가른다: 기계 상태의 `씀` 은 그것을 적다가 실패했을 수 있다. 끝을 정하지 못하면 거짓이다(`pending_left` 가 None 을 낸다)."""
-    before, mine = _read_tip(root, CB.team_of(root, roadmap_rel).name), CB.MESSAGE.rpartition("%s · ")[2] % session[:8]
-
-    def others() -> bool:
-        try:
-            now = _read_tip(root, CB.team_of(root, roadmap_rel).name)
-        except Exception:  # noqa: BLE001 — `pending_left` 와 같다
-            return False
-        rc, out, _e = CB.git(root, "rev-list", "-1", "--fixed-strings", "--invert-grep", "--grep=" + mine, "%s..%s" % (before, now))
-        return rc != 0 or bool(out.strip())
-    return others
+    was, left = (collections.Counter(_row_key(r) for r in some) for some in (before, _parse_pending(got.text)[0]))
+    return sum(max(0, n - max(0, was[key] - left[key])) for key, n in collections.Counter(_row_key(r) for r in rows).items())
 
 
 # ── 남의 고침 확인 · 기준 끝 옮기기 ────────────────────────────────────────────
