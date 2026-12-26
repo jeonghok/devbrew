@@ -4,4 +4,4 @@
 |---|---|---|---|---|
 | #574 | t1f0 | 기다림 | 안 돌림 | feature/false-failing-tests-e1, 헛실패 테스트 고치기(#533 · #529). 테스트와 문서만 고친다(설치본 안 바뀜, 판 없음). 끝 cfbf31e5e, main 161d5ebd5 까지 합침. 머지 앞 리뷰(qg)가 도는 중이다. 고친 테스트 파일이 겹치는 열린 PR 은 없다 |
 | #577 | t113 | 기다림 | 아직 | fix/plan-relative-paths, 새 계획과 기록에 전체 경로가 들어가지 않게 한다. spec-distill 의 설치본이 바뀐다(판 patch). 끝 041e2f14c(main e1d6b9a6e 까지 합침). 머지 앞 리뷰(qg)가 도는 중이다. #576 과 shared/docreview/references/reviewing-document.md · finishing.md 를, #573 과 spec-distill CHANGELOG 를 함께 고친다 — 뒤에 머지되는 쪽이 main 을 합친다 |
-| #579 | t66 | 받음: 전체 테스트에 새 실패 없음 | 안 돌림 | fix/lookout-check-retry, 기기가 바빠 herdr 가 끊은 Lookout 화면 점검을 두 번까지 다시 한다. 테스트 파일 하나만 고친다(설치본 안 바뀜, 판 없음). 끝 ac890013a. 짧은 리뷰가 도는 중이다 |
+| #579 | t66 | 받음: 전체 테스트에 새 실패 없음 | 준비됨 | fix/lookout-check-retry, 기기가 바빠 herdr 가 끊은 Lookout 화면 점검을 두 번까지 다시 한다. 테스트 파일 하나만 고친다(설치본 안 바뀜, 판 없음). 끝 ac890013a. 리뷰 끝남, 고칠 것 없음 |
