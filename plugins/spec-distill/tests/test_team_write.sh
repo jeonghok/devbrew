@@ -11,7 +11,7 @@ RW="$S/roadmap_write.py"
 RS="$S/roadmap_status.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
-trap 'rm -rf "$T"' EXIT
+trap 'chmod -R u+rwX "$T" 2>/dev/null; rm -rf "$T"' EXIT   # 읽을 수 없게 둔 파일 · 폴더가 남아 있어도 지운다
 W="$T/repo"
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
 tree_of() { (cd "$1" && find . -type f | LC_ALL=C sort); }
@@ -1061,6 +1061,38 @@ assert_eq "$(jobnew --name chk-job --branch fix/x --paths a.py --goal "목표" <
 assert_eq "$(check)" "0" "job new 를 마친 t1 이 구조 검사를 통과한다"
 assert_eq "$(g rev-parse HEAD)" "$head0" "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다"
 [ ! -s "$T/jobnew-moved.txt" ] && ok "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다 — job new 를 돌린 브랜치의 끝도 그대로다" || no "P10: 실패 · 성공을 거친 뒤에도 커밋이 없다 — job new 를 돌린 브랜치의 끝이 움직였다: $(cat "$T/jobnew-moved.txt")"
+
+# ── 읽지 못한 까닭 — 끊어진 링크 · 파일이 아닌 경로는 어긋남(1), 권한 같은 읽기 실패는 검사 불가(3) (AC11) ──────────
+why() {  # why <기대 rc> <경로> <까닭의 앞> <라벨>
+  assert_eq "$(check)" "$1" "까닭: $4 — 종료 코드"
+  assert_contains "$(cat "$T/chk.txt")" "$2: $3" "까닭: $4"
+}
+for f in "${RD}t1/RULES.md" "${RD}t1/intent/original.md" "${RD}t1/jobs/E1/INTENT.md" "${RD}t1/jobs/E1/sources.md" "${RD}worker/CLAUDE.md"; do
+  mv "$W/$f" "$T/kept" && ln -s nowhere.md "$W/$f"; why 1 "$f" "가리키는 파일이 없는 링크" "끊어진 링크 ${f##*/}"
+  rm "$W/$f"; why 1 "$f" "없다" "없는 파일 ${f##*/}"
+  mkdir "$W/$f"; why 1 "$f" "파일이 아니다" "파일 자리가 폴더 ${f##*/}"; rmdir "$W/$f"
+  cp "$T/kept" "$W/$f"
+  if [ "$(id -u)" != 0 ]; then
+    chmod 000 "$W/$f"; why 3 "$f" "읽지 못했다 — " "읽기 실패 ${f##*/}"; chmod 644 "$W/$f"
+  fi
+  assert_eq "$(check)" "0" "까닭: 되돌리면 통과 ${f##*/}"
+done
+cp "$W/${RD}t1/jobs/E1/INTENT.md" "$T/kept"; printf '\377\n' >> "$W/${RD}t1/jobs/E1/INTENT.md"
+why 1 "${RD}t1/jobs/E1/INTENT.md" "UTF-8 이 아니다" "UTF-8 이 아닌 INTENT.md"; cp "$T/kept" "$W/${RD}t1/jobs/E1/INTENT.md"
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$W/${RD}t1/jobs/E1"; assert_eq "$(check)" "3" "까닭: 과제 폴더를 읽지 못하면 3"
+  assert_not_contains "$(cat "$T/chk.txt")" "Traceback" "까닭: 과제 폴더를 읽지 못해도 죽지 않는다"; chmod 755 "$W/${RD}t1/jobs/E1"
+  chmod 311 "$W/${RD}t1/jobs/E1"; why 3 "${RD}t1/jobs/E1" "읽지 못했다 — " "이름 목록만 읽지 못하는 과제 폴더"; chmod 755 "$W/${RD}t1/jobs/E1"
+  chmod 311 "$W/${RD}t1/jobs"; why 3 "${RD}t1/jobs" "읽지 못했다 — " "이름 목록을 읽지 못하는 jobs"; chmod 755 "$W/${RD}t1/jobs"
+  chmod 444 "$W/${RD}t1/jobs"; why 3 "${RD}t1/jobs/E1/results" "읽지 못했다 — " "결과 폴더가 있는지 알 수 없다"
+  why 3 "${RD}t1/jobs/E3" "읽지 못했다 — " "블록 없는 이름이 폴더인지 알 수 없다"; chmod 755 "$W/${RD}t1/jobs"
+  # 생성기는 검사 불가면 쓰지 않고 멈춘다
+  chmod 000 "$W/${RD}t1/RULES.md"; assert_eq "$(orig)" "1" "까닭: 규칙 파일을 읽지 못하면 original 은 멈춘다"
+  assert_contains "$(cat "$T/out.txt")" "검사 불가 — ${RD}t1/RULES.md: 읽지 못했다 — " "까닭: original 이 그 까닭을 말한다"; chmod 644 "$W/${RD}t1/RULES.md"
+else
+  echo "알림: root 로 돌아 권한이 막지 않는다 — 읽기 실패 사례를 건너뛰었다"
+fi
+assert_eq "$(check)" "0" "까닭: 권한을 되돌린 t1 이 통과한다"
 
 # ── 출처 커밋이 사라진 팀 폴더 (최종 리뷰 Important 1) ────────────────────────────
 # 브랜치에서 framing audit 을 고쳐 커밋 → create --layout team → 그 브랜치를 squash 로 main 에 머지 → 새 clone.

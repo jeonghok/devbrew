@@ -529,11 +529,12 @@ def main(argv=None) -> int:
         print(PREFIX + "사용법 오류 — %s" % exc, file=sys.stderr)
         return 2
     except Unchecked as exc:
-        print(FIRST_HEAD + "검사 불가 — %s" % exc)
-        return 3
+        why = str(exc)
     except Exception as exc:  # 대조가 죽어도 통과(0) · 거절(1)로 내지 않는다
-        print(FIRST_HEAD + "검사 불가 — 내부 오류 %s: %s" % (type(exc).__name__, exc))
-        return 3
+        why = "내부 오류 %s: %s" % (type(exc).__name__, exc)
+    print(FIRST_HEAD + "검사 불가 — %s" % a.result)
+    print("검사 불가 사유: %s" % why)
+    return 3
 
 
 if __name__ == "__main__":

@@ -9,8 +9,10 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -177,19 +179,54 @@ def source_problem(source: str, brief_rel: Optional[str], blob: Optional[bytes])
 
 # ── 읽기 ─────────────────────────────────────────────────────────────────────
 
-def _bytes(path: Path):
-    try:
-        return path.read_bytes() if path.is_file() else None
-    except OSError:
-        return None
+ABSENT, DANGLING, NOT_A_FILE = "없다", "가리키는 파일이 없는 링크", "파일이 아니다"
+NOT_UTF8 = "UTF-8 이 아니다"
+MISSING_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})   # 그 경로에 파일이 없다는 오류 — 그 밖은 있는지 모른다
 
 
-def _text(path: Path):
-    data = _bytes(path)
+def _unread(exc: OSError) -> str:
+    return "읽지 못했다 — %s" % (exc.strerror or exc)
+
+
+def _stat(path: Path) -> tuple:
+    """(링크를 따라간 stat | None, 까닭 | None, 확인하지 못했나)."""
     try:
-        return None if data is None else data.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
+        return path.stat(), None, False
+    except OSError as exc:
+        if exc.errno in MISSING_ERRNOS:
+            return None, DANGLING if path.is_symlink() else ABSENT, False
+        return None, _unread(exc), True
+
+
+def read_file(path: Path) -> tuple:
+    """(바이트 | None, 까닭 | None, 확인하지 못했나). 없음 · 끊어진 링크 · 파일이 아닌 경로는 확인한 잘못이고(셋째 값 거짓),
+    권한 같은 읽기 실패는 확인하지 못한 것이다(참)."""
+    found, why, unsure = _stat(path)
+    if found is None:
+        return None, why, unsure
+    if not stat.S_ISREG(found.st_mode):
+        return None, NOT_A_FILE, False
+    try:
+        return path.read_bytes(), None, False
+    except OSError as exc:
+        return None, _unread(exc), True
+
+
+def _folder(path: Path) -> tuple:
+    """(폴더인가, 확인하지 못한 까닭 | None)."""
+    found, why, unsure = _stat(path)
+    return found is not None and stat.S_ISDIR(found.st_mode), why if unsure else None
+
+
+def _names(path: Path) -> tuple:
+    """(폴더 안 이름들, 확인하지 못한 까닭 | None). 폴더가 없으면 빈 목록이다."""
+    is_folder, why = _folder(path)
+    if not is_folder:
+        return [], why
+    try:
+        return sorted(os.listdir(str(path))), None
+    except OSError as exc:
+        return [], _unread(exc)
 
 
 def _meta(text: str) -> dict:
@@ -198,10 +235,8 @@ def _meta(text: str) -> dict:
 
 # ── 검사 ─────────────────────────────────────────────────────────────────────
 
-def _intent_problems(rel: str, text, want: dict) -> list:
+def _intent_problems(rel: str, text: str, want: dict) -> list:
     """INTENT.md 의 머리(want 의 키 · 값)와 네 칸. 문제 줄 목록."""
-    if text is None:
-        return ["%s: 없거나 UTF-8 로 읽지 못했다" % rel]
     meta = _meta(text)
     out = ["%s: 머리 %s 가 %r 이 아니다(%r)" % (rel, k, v, meta.get(k)) for k, v in want.items() if meta.get(k) != v]
     try:
@@ -211,10 +246,10 @@ def _intent_problems(rel: str, text, want: dict) -> list:
     return out
 
 
-def _plan_problems(top: Path, team, job: str, branches: int) -> list:
-    folder = top / team.job(job)
+def _plan_problems(team, job: str, names: list, branches: int) -> list:
+    """과제 폴더 안 이름들(names) 가운데 계획 번호가 틀린 것의 문제 줄 목록."""
     out = []
-    for name in sorted(os.listdir(str(folder))) if folder.is_dir() else []:
+    for name in names:
         n = L.plan_number(name)
         digits = L.plan_shape_digits(name)
         if n is not None and 1 <= n <= branches:
@@ -232,12 +267,42 @@ def check_tree(top: Path, team, base=None) -> tuple:
     top = Path(top)
     errors, unknown, notes = [], [], []
 
+    def read(rel: str) -> Optional[bytes]:
+        """그 파일의 바이트. 읽지 못했으면 까닭을 errors · unknown 에 싣고 None."""
+        data, why, unsure = read_file(top / rel)
+        if data is None:
+            (unknown if unsure else errors).append("%s: %s" % (rel, why))
+        return data
+
+    def read_text(rel: str) -> Optional[str]:
+        data = read(rel)
+        try:
+            return None if data is None else data.decode("utf-8")
+        except UnicodeDecodeError:
+            errors.append("%s: %s" % (rel, NOT_UTF8))
+            return None
+
+    def sure(rel: str, got: tuple):
+        """_folder · _names 의 값 — 확인하지 못한 까닭은 unknown 에 싣는다."""
+        value, why = got
+        if why:
+            unknown.append("%s: %s" % (rel, why))
+        return value
+
+    def check_folder(job: str, branches: int) -> None:
+        """과제 폴더의 결과 폴더와 계획 번호."""
+        results = team.results(job)
+        is_folder, why = _folder(top / results)
+        if why:
+            unknown.append("%s: %s" % (results, why))
+        elif not is_folder:
+            errors.append("%s: 결과 폴더가 없다" % results)
+        errors.extend(_plan_problems(team, job, sure(team.job(job), _names(top / team.job(job))), branches))
+
     # 1. 로드맵
     blocks, brief_rel = [], None
-    text = _text(top / team.roadmap)
-    if text is None:
-        errors.append("%s: 로드맵 파일이 없거나 UTF-8 로 읽지 못했다" % team.roadmap)
-    else:
+    text = read_text(team.roadmap)
+    if text is not None:
         meta = _meta(text)
         brief_rel = meta.get("source_brief") or None
         if meta.get("type") != "roadmap":
@@ -254,13 +319,10 @@ def check_tree(top: Path, team, base=None) -> tuple:
             errors.append("%s: %s" % (team.roadmap, M.SOURCE_BRIEF_MISSING))
 
     # 2. 규칙 파일 · 원자료 사본
-    if not (top / team.rules).is_file():
-        errors.append("%s: 없다" % team.rules)
-    original = _bytes(top / team.original)
+    read(team.rules)
+    original = read(team.original)
     sections, total = [], None
-    if original is None:
-        errors.append("%s: 없다" % team.original)
-    else:
+    if original is not None:
         try:
             sections, total = F.parse_original(original), F.line_count(original)
         except F.FormatError as exc:
@@ -268,8 +330,7 @@ def check_tree(top: Path, team, base=None) -> tuple:
 
     # 3. 로드맵 폴더 바로 아래의 공통 문서
     for path in L.common_docs(team.roadmaps_dir):
-        if not (top / path).is_file():
-            errors.append("%s: 없다" % path)
+        read(path)
 
     # 4 · 6 · 7 · 10. 결정 블록이 아닌 블록의 과제 폴더
     by_job = {}
@@ -279,13 +340,12 @@ def check_tree(top: Path, team, base=None) -> tuple:
         job = b["id"]
         by_job[job] = b
         intent_rel = team.intent(job)
-        intent_text = _text(top / intent_rel)
-        bad = _intent_problems(intent_rel, intent_text, {"type": "job", "job": job, "kind": F.KIND_EPIC, "roadmap": team.roadmap})
+        intent_text = read_text(intent_rel)
+        bad = [] if intent_text is None else _intent_problems(
+            intent_rel, intent_text, {"type": "job", "job": job, "kind": F.KIND_EPIC, "roadmap": team.roadmap})
         errors.extend(bad)
-        src_text = _text(top / team.sources(job))
-        if src_text is None:
-            errors.append("%s: 없거나 UTF-8 로 읽지 못했다" % team.sources(job))
-        else:
+        src_text = read_text(team.sources(job))
+        if src_text is not None:
             smeta = _meta(src_text)
             errors.extend("%s: 머리 %s 가 %r 이 아니다(%r)" % (team.sources(job), k, v, smeta.get(k))
                           for k, v in (("type", "job-sources"), ("job", job)) if smeta.get(k) != v)
@@ -293,10 +353,8 @@ def check_tree(top: Path, team, base=None) -> tuple:
                 M.bundle_ids(src_text)
             except M.FormatError as exc:
                 errors.append("%s: ids 를 읽지 못했다 — %s" % (team.sources(job), exc))
-        if not (top / team.results(job)).is_dir():
-            errors.append("%s: 결과 폴더가 없다" % team.results(job))
-        errors.extend(_plan_problems(top, team, job, len(b.get("branches") or [])))
-        if bad:
+        check_folder(job, len(b.get("branches") or []))
+        if intent_text is None or bad:
             continue
         try:
             ranges = F.intent_ranges(intent_text)
@@ -314,8 +372,8 @@ def check_tree(top: Path, team, base=None) -> tuple:
 
     # 5 · 6. 블록이 없는 과제 폴더
     jobs_dir = top / team.path(L.JOBS_DIR)
-    for name in sorted(os.listdir(str(jobs_dir))) if jobs_dir.is_dir() else []:
-        if not (jobs_dir / name).is_dir():
+    for name in sure(team.path(L.JOBS_DIR), _names(jobs_dir)):
+        if not sure(team.job(name), _folder(jobs_dir / name)):
             continue
         problem = L.job_name_problem(name)
         if problem:
@@ -323,20 +381,19 @@ def check_tree(top: Path, team, base=None) -> tuple:
         if name in by_job:
             continue
         intent_rel = team.intent(name)
-        intent_text = _text(top / intent_rel)
+        intent_text = read_text(intent_rel)
         kind = _meta(intent_text).get("kind") if intent_text is not None else None
         if kind == F.KIND_EPIC:
             notes.append("%s: 로드맵에 없는 에픽 과제 폴더" % team.job(name))
             continue
-        errors.extend(_intent_problems(intent_rel, intent_text, {"type": "job", "job": name, "kind": F.KIND_TASK}))
-        if intent_text is not None and kind == F.KIND_TASK:
-            meta = _meta(intent_text)
-            for key in ("branch", "paths"):
-                if not meta.get(key, "").strip("[] "):
-                    errors.append("%s: 머리 %s 가 비었다" % (intent_rel, key))
-        if not (top / team.results(name)).is_dir():
-            errors.append("%s: 결과 폴더가 없다" % team.results(name))
-        errors.extend(_plan_problems(top, team, name, 1))
+        if intent_text is not None:
+            errors.extend(_intent_problems(intent_rel, intent_text, {"type": "job", "job": name, "kind": F.KIND_TASK}))
+            if kind == F.KIND_TASK:
+                meta = _meta(intent_text)
+                for key in ("branch", "paths"):
+                    if not meta.get(key, "").strip("[] "):
+                        errors.append("%s: 머리 %s 가 비었다" % (intent_rel, key))
+        check_folder(name, 1)
 
     # 8 · 9 가 같은 기준을 본다 — base 가 있으면 그것, 없으면 기본 브랜치
     ref = base or M.DEFAULT_REF

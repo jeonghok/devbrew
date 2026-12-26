@@ -300,8 +300,13 @@ assert_eq "$(jr no/such-branch implement-plan-1-1.md)" "3" "검사 불가: 브�
 assert_contains "$(cat "$T/out.txt")" "no/such-branch" "검사 불가: 그 브랜치 이름을 댄다"
 g remote set-head origin -d
 assert_eq "$(jr feature/tm-e1 implement-plan-1-1.md)" "3" "검사 불가: 기본 브랜치(origin/HEAD)를 모르면 3"
-assert_contains "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — 기본 브랜치를 알 수 없다 — origin/HEAD 가 없다" "검사 불가: 기본 브랜치를 모를 때의 첫 줄과 사유"
+assert_eq "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — implement-plan-1-1.md" "검사 불가: 기본 브랜치를 모를 때의 첫 줄"
+assert_contains "$(sed -n 2p "$T/out.txt")" "검사 불가 사유: 기본 브랜치를 알 수 없다 — origin/HEAD 가 없다" "검사 불가: 기본 브랜치를 모를 때의 사유"
 g remote set-head origin main
+mkdir "$T/gone"   # 부른 자리의 폴더가 지워져 스크립트 안에서 예외가 난다
+assert_eq "$(cd "$T/gone" && rmdir "$T/gone" && python3 "$JRC" check --roadmap "$RM" --job E1 --result implement-plan-1-1.md > "$T/out.txt" 2>&1; echo $?)" "3" "검사 불가: 내부 오류도 3"
+assert_eq "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — implement-plan-1-1.md" "검사 불가: 내부 오류의 첫 줄"
+assert_contains "$(sed -n 2p "$T/out.txt")" "검사 불가 사유: 내부 오류 FileNotFoundError" "검사 불가: 내부 오류의 사유"
 
 # ── Git.names · Git.touched · result_names · newest ──────────────────────────
 pyq() {  # pyq <파이썬 식> — git · team · JR · rs 를 두고 식을 출력한다. 식은 이 테스트가 쓴 고정 문자열뿐이다
@@ -1055,11 +1060,12 @@ assert_eq "$(pyq "$(fake_commits '"a" * 40 + " " + "b" * 39 + "\n"')")" "None" "
 # 세지 못하면 검사 불가(3) — 받지도 거절하지도 않는다
 g checkout -q --orphan v/g-orphan && g commit -qm "기본 브랜치와 이어지지 않은 이력" && g checkout -q -f main || no "변이 브랜치 g-orphan 을 만들지 못했다"
 assert_eq "$(jr v/g-orphan implement-plan-1-1.md)" "3" "AC7 지킬: 기본 브랜치와 합친 자리가 없는 이력 — rc 3"
-assert_eq "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — 기본 브랜치와 합친 자리(merge-base)를 읽지 못해 지킬 파일 셋을 세지 못했다" "AC7 지킬: 합친 자리가 없으면 그 사유가 첫 줄이다"
+assert_eq "$(cat "$T/out.txt")" "$(printf '결과 대조: 검사 불가 — implement-plan-1-1.md\n검사 불가 사유: 기본 브랜치와 합친 자리(merge-base)를 읽지 못해 지킬 파일 셋을 세지 못했다')" "AC7 지킬: 합친 자리가 없으면 첫 줄 아래에 그 사유를 낸다"
 calm v/g-merge "읽지 못함 대조의 양성 짝 — 쓸 수 있는 객체 폴더"
 ro_objects
 assert_eq "$(jr v/g-merge implement-plan-1-1.md)" "3" "AC7 지킬: merge 안 손 고침을 읽지 못하면(remerge 가 rc 0 · 표준 오류) 받지 않고 rc 3"
-assert_contains "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — 지킬 파일 셋을 세지 못했다" "AC7 지킬: 읽지 못함의 첫 줄"
+assert_eq "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — implement-plan-1-1.md" "AC7 지킬: 읽지 못함의 첫 줄"
+assert_contains "$(sed -n 2p "$T/out.txt")" "검사 불가 사유: 지킬 파일 셋을 세지 못했다" "AC7 지킬: 읽지 못함의 사유"
 assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 읽지 못하면 받음 줄을 내지 않는다"
 rw_objects
 
