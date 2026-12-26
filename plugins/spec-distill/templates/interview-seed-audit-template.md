@@ -9,7 +9,6 @@ source: spec-distill intent-sync
 # <Topic> — Intent Seed Audit
 
 > 옛 기록을 읽을 때만 보는 틀이다 — 이 꼴로 새 기록을 쓰지 않는다. 옛 의도 맞추기가 seed 옆에 남긴 기록의 제목 순서와 줄의 꼴을 보인다.
-> 사용자의 말은 `## 1. 원문` 의 받은 글, 「당신이 답한 것」 줄, 「사용자가 적은 말」 칸이다. 나머지는 모델이 썼다.
 > Phase 0 은 degrade 원장에 쓰지 않는다 — 그 줄은 `## 5. degrade` 에만 있다.
 
 ## 1. 원문
