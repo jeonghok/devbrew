@@ -203,6 +203,38 @@ class InterviewMode(RepoCase):
         self.assertEqual(self.run_("--interview", "docs/b.state.md"),
                          (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="interview-brief")))
 
+    def test_audit_unreadable(self):
+        put(self.repo, "docs/s.md", SEED)
+        (Path(self.repo) / "docs/s.audit.md").write_bytes(b"\xff\xfe\x00bad")
+        put(self.repo, "docs/b.state.md", state_text("docs/s.md"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="읽지 못함")))
+
+    def test_audit_type_empty_value(self):
+        put(self.repo, "docs/s.md", SEED)
+        put(self.repo, "docs/s.audit.md", "---\ntype:\n---\n\n본문\n")
+        put(self.repo, "docs/b.state.md", state_text("docs/s.md"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="없음")))
+
+    def test_audit_without_frontmatter(self):
+        put(self.repo, "docs/s.md", SEED)
+        put(self.repo, "docs/s.audit.md", "머리 없음\n")
+        put(self.repo, "docs/b.state.md", state_text("docs/s.md"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="없음")))
+
+    def test_odd_name(self):
+        self.seed_pair("notes")
+        put(self.repo, "docs/b.state.md", state_text("docs/notes.md"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"), (0, "raw-source: FOUND docs/notes.audit.md"))
+
+    def test_not_md(self):
+        put(self.repo, "docs/s.txt", SEED)
+        put(self.repo, "docs/b.state.md", state_text("docs/s.txt"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                         (3, "raw-source: LOST " + RS.R_SEED_NOT_MD.format(seed="docs/s.txt")))
+
     def test_quoted_seed(self):
         self.seed_pair()
         put(self.repo, "docs/b.state.md", state_text('"docs/s.md"'))

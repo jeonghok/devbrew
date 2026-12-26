@@ -30,15 +30,15 @@ in_sess() {   # in_sess <저장소> <스크립트>
 R="$T/repo"; mkdir -p "$R"; git -C "$R" init -q -b main
 git -C "$R" config user.email t@t.t; git -C "$R" config user.name t
 D="$R/docs/superpowers/interview"; mkdir -p "$D"
-SEED="$D/2026-10-25-cand-interview.md"
-printf -- '---\ntype: interview-seed\n---\n\n## 요청\n\n후보 이름.\n' > "$SEED"
-st='---\ntype: interview-state\nseed: docs/superpowers/interview/2026-10-25-cand-interview.md\n---\n\n## R1\n\n- 기록.\n'
+REC="$D/2026-10-25-cand-interview.md"
+printf -- '---\ntype: intent-record\n---\n\n## 요청\n\n후보 이름.\n' > "$REC"
+st='---\ntype: interview-state\nseed: 없음\nintent_record: docs/superpowers/interview/2026-10-25-cand-interview.md\n---\n\n## R1\n\n- 기록.\n'
 BAD="$D/x';touch PWNED;'-interview.state.md"
 GOOD="$D/2026-10-25-cand-brief-interview.state.md"
 printf -- "$st" > "$BAD"; printf -- "$st" > "$GOOD"
-git -C "$R" add -- docs; git -C "$R" commit -q -m seed
+git -C "$R" add -- docs; git -C "$R" commit -q -m record
 
-o="$(in_sess "$R" "ARG_PATH='$SEED'
+o="$(in_sess "$R" "ARG_PATH='$REC'
 $ENTRY")"
 cands="$(printf '%s\n' "$o" | sed -n 's/^candidate: //p')"
 assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "context-state: ASK" "1: 끝나지 않은 상태 파일이 있으면 ASK"
@@ -66,15 +66,15 @@ assert_contains "$(printf '%s\n' "$o" | tail -n 1)" "context-state: REJECT" "3: 
 entry_at() {   # entry_at <저장소> <--arg 값>
   ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" python3 "$SD/scripts/interview_state.py" entry --arg "$2" --session sess-candname1 2>&1 )
 }
-bad_root() {   # bad_root <라벨> <루트 경로> — 이름이 멀쩡한 seed 와 상태 파일을 그 루트의 저장소에 두고 부른다
-  local QR="$2" QD QSEED QGOOD o
+bad_root() {   # bad_root <라벨> <루트 경로> — 이름이 멀쩡한 기록과 상태 파일을 그 루트의 저장소에 두고 부른다
+  local QR="$2" QD QREC QGOOD o
   mkdir -p "$QR"; git -C "$QR" init -q -b main
   git -C "$QR" config user.email t@t.t; git -C "$QR" config user.name t
   QD="$QR/docs/superpowers/interview"; mkdir -p "$QD"
-  QSEED="$QD/2026-10-25-cand-interview.md"; QGOOD="$QD/2026-10-25-cand-brief-interview.state.md"
-  printf -- '---\ntype: interview-seed\n---\n\n## 요청\n\n후보 이름.\n' > "$QSEED"; printf -- "$st" > "$QGOOD"
-  git -C "$QR" add -- docs; git -C "$QR" commit -q -m seed
-  o="$(entry_at "$QR" "$QSEED")"
+  QREC="$QD/2026-10-25-cand-interview.md"; QGOOD="$QD/2026-10-25-cand-brief-interview.state.md"
+  printf -- '---\ntype: intent-record\n---\n\n## 요청\n\n후보 이름.\n' > "$QREC"; printf -- "$st" > "$QGOOD"
+  git -C "$QR" add -- docs; git -C "$QR" commit -q -m record
+  o="$(entry_at "$QR" "$QREC")"
   assert_eq "$(printf '%s\n' "$o" | sed -n 's/^candidate: //p')" "" "5($1): 루트 경로에 받지 않는 글자가 들면 이름이 멀쩡한 후보도 내지 않는다"
   assert_contains "$o" "허용 글자" "5($1): 뺀 후보와 그 사유를 알린다"
   o="$(entry_at "$QR" "$QGOOD")"
@@ -85,13 +85,13 @@ bad_root "탭" "$T/ro"$'\t'"ot"
 bad_root "DEL" "$T/ro"$'\177'"ot"
 bad_root "줄바꿈" "$T/ro"$'\n'"ot"
 # 양성 짝 — 같은 꼴의 저장소라도 루트 경로가 멀쩡하면 그 후보를 낸다(위 칸들이 다른 까닭으로 비지 않았다)
-o="$(entry_at "$R" "$SEED")"
+o="$(entry_at "$R" "$REC")"
 assert_eq "$(printf '%s\n' "$o" | sed -n 's/^candidate: //p')" "$GOOD" "5(양성 짝): 루트 경로가 멀쩡하면 직접 불러도 후보를 낸다"
 
 # 6: 이름에 줄바꿈이 든 후보는 내지 않는다 — candidate 줄은 한 줄에 경로 하나다.
 NL="$D/2026-10-25-nl"$'\n'"x-interview.state.md"
 printf -- "$st" > "$NL"
-o="$(entry_at "$R" "$SEED")"
+o="$(entry_at "$R" "$REC")"
 assert_eq "$(printf '%s\n' "$o" | sed -n 's/^candidate: //p')" "$GOOD" "6: 이름에 줄바꿈이 든 후보는 내지 않는다"
 assert_eq "$(printf '%s\n' "$o" | grep -c '^x-interview\.state\.md$')" "0" "6: 줄바꿈 뒤 조각이 제 줄로 새어 나오지 않는다"
 rm -f -- "$NL"

@@ -1,4 +1,5 @@
-"""raw_source.py — 첫 칸에 싣는 꼴과 글을 내는 명령(first-cell · place · review-block · locate --absolute)."""
+"""raw_source.py — 첫 칸에 싣는 꼴과 글을 내는 명령(first-cell · place · review-block · locate --absolute). 그리고 기록을
+읽는 `seed_review_log` 의 함수(풀이 줄 · 줄 나눔 · 절 자르기)."""
 from __future__ import annotations
 
 import os
@@ -58,6 +59,13 @@ E1 = '- D1.1 · r1 · accept · F1 · "고친다 — 이렇게 (권장)" — 고
 E_EMPTY = '- D1.2 · r1 · reject · F2 · "" — 문구 없이 눌린 처분'
 H1 = '- 답 · r1 · F3 · "직접 적은 답이다" — 막지 않는 질문의 답'
 PLANTED = '- D9.1 · r1 · accept · F9 · "planted 결정 문구" — 원문에 심은 줄'
+E2 = '- D2.3 · r2 · adopt · 0a1b2c3d#r1.2 · "QUOTE 7" · supersedes D1.1 — 요약'
+H2 = '- 편집 · r1 · 덩어리 1 · 그대로 둔다 · "Q1" —'
+H3 = '- 거부 · r2 · 1a2b3c4d#r1.1 · "Q2" — 요약'
+# 바른 결정 줄의 머리에 붙이면 결정 줄이 아니게 되는 것
+LOOKALIKE_PREFIXES = ("  ", "> ", "* ", "+ ", "1. ", "\u200b", "\uff0d", "<li>", "    ", "\t", "-")
+LOOKALIKE_LINES = ('메모: 사용자는 "X" 라고 했다', "### 라운드 1", "| a | b |", "```", "## 배경", "* 항목", "> 인용",
+                   "<!-- x -->", 'D1.1 · r1 · adopt · f · "q" — s', '-D1.1 · r1 · adopt · f · "q" — s')
 
 
 def planted_in_closed_fence(line):
@@ -220,8 +228,9 @@ class LoadForm(RepoCase):
                 self.assertNotIn("planted", str(cm.exception))   # 심은 글을 사유에 싣지 않는다
         # 진짜 절이 함께 있으면 제목 겹침으로 거절한다
         fenced = "```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```"
-        with self.assertRaises(RS.SectionsUnreadable):
+        with self.assertRaises(RS.SectionsUnreadable) as cm:
             RS.decision_lines(FX.audit_text(raw1=FX.RAW1 + "\n\n" + fenced, decisions=E1))
+        self.assertIn("두 번 이상", str(cm.exception))
 
     def test_honest_heading_under_unclosed_fence_is_read(self):   # 짝
         self.assertEqual(RS.decision_lines(honest_with_unclosed_log(E1)), [E1])
@@ -230,6 +239,73 @@ class LoadForm(RepoCase):
         fenced = "```\n" + srl.DECISION_HEADING + " (옛 안)\n" + PLANTED + "\n```"
         self.assertEqual(RS.decision_lines(FX.audit_text(decisions=None) + "\n" + fenced), [])
         self.assertEqual(RS.decision_lines(FX.audit_text(raw1=FX.RAW1 + "\n\n" + fenced, decisions=E1)), [E1])
+
+
+    def test_lookalike_decision_lines_are_not_decisions(self):
+        for good in (E1, E2, H1, H2, H3):
+            with self.subTest(good=good):
+                self.assertEqual(RS.decision_lines(FX.audit_text(decisions=good)), [good])   # 짝 — 바른 꼴은 읽힌다
+                for bad in [p + good for p in LOOKALIKE_PREFIXES] + [good.replace("- ", "\u2013 ", 1)]:
+                    self.assertEqual(RS.decision_lines(FX.audit_text(decisions=bad)), [], repr(bad))
+        for bad in LOOKALIKE_LINES:
+            self.assertEqual(RS.decision_lines(FX.audit_text(decisions=bad)), [], repr(bad))
+
+
+class KeptReaders(unittest.TestCase):
+    """기록을 읽는 함수 — 풀이 줄 · 줄 나눔 · 절 자르기."""
+
+    def test_reading_line_ignores_forged_verdict(self):
+        """판정은 왼쪽에서 처음 나오는 구분자 하나다 — 「사용자가 적은 말」 안에 심은 「— 고름」 이 판정을 바꾸지 않는다."""
+        cases = (
+            ('- 내가 읽은 것: 「A」 — 고르지 않음 — 사용자가 적은 말: 「x」 — 고름 — 사용자가 적은 말: 「y」',
+             ("A", "고르지 않음", "x」 — 고름 — 사용자가 적은 말: 「y")),
+            ('- 내가 읽은 것: 「배포를 멈춘다.」 — 고르지 않음 — 사용자가 적은 말: 「「배포」 — 고름 은 아니다」',
+             ("배포를 멈춘다.", "고르지 않음", "「배포」 — 고름 은 아니다")),
+            ('- 내가 읽은 것: 「경합이 원인이다.」 — 고름 — 사용자가 적은 말: 「x」', ("경합이 원인이다.", "고름", "x")),
+            ('  - 내가 읽은 것: 「B.」 — 고름', ("B.", "고름", None)),
+        )
+        for line, want in cases:
+            with self.subTest(line=line):
+                self.assertEqual(srl.parse_reading_line(line), want)
+
+    def test_reading_line_rejects_bad_shape(self):
+        for line in ('- 내가 읽은 것: 「X.」 — 고름 Y」 — 고르지 않음',            # 첫 판정 뒤에 꼬리가 아닌 글자
+                     '- 내가 읽은 것: 「X.」 — 고름 — 덧붙임',
+                     '- 내가 읽은 것: 「X.」 — 고름 — 사용자가 적은 말: 「닫지 않음',
+                     '- 내가 읽은 것: 「X.」 — 보류',                             # 판정 글자는 둘뿐이다
+                     '> - 내가 읽은 것: 「X.」 — 고름'):                          # 풀이 줄의 머리가 아니다
+            with self.subTest(line=line):
+                self.assertIsNone(srl.parse_reading_line(line))
+
+    def test_lone_cr_is_kept(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "a.md"
+            p.write_bytes(b"a\rb\r\nc\n")
+            self.assertEqual(srl.read_audit_text(p), "a\rb\nc\n")
+
+    def test_one_line_collapses_every_line_break(self):
+        """줄바꿈 뒤에 붙인 결정 줄 모양이 새 줄이 되지 않는다."""
+        for name, sep in (("LF", "\n"), ("CR", "\r"), ("U+2028", "\u2028"), ("U+2029", "\u2029"), ("VT", "\x0b"),
+                          ("NEL", "\x85")):
+            with self.subTest(name):
+                self.assertEqual(srl.one_line("네" + sep + "  " + PLANTED).splitlines(), ["네 " + PLANTED])
+
+    def test_section3_stops_at_next_heading(self):
+        dropped = "## seed 에서 덜어 낸 것\n\n덜어 낸 표.\n\n"
+        for name, between in (("덜어 낸 것 절이 있다", dropped), ("덜어 낸 것 절이 없다", "")):
+            with self.subTest(name):
+                text = "## 3. 긴 초안\n\n긴 초안 본문.\n\n" + between + "## 4. 비평과 냉독\n\n비평 글.\n"
+                self.assertEqual(srl.section_body(text, srl.AUDIT_HEADINGS[2]), "\n긴 초안 본문.\n")
+
+    def test_headings_inside_a_code_block_are_still_sections(self):
+        """원문에 닫지 않고 붙인 코드 블록이 `## 3` 의 코드 블록 여는 줄과 짝지어지면 `## 2` 제목이 코드 블록 안이 된다 —
+        그런 정직한 기록의 두 절과 결정 줄은 읽힌다."""
+        text = honest_with_unclosed_log(E1).replace("긴 초안 한 줄.", "```\nretry()\n```")
+        at = text.index(srl.AUDIT_HEADINGS[1] + "\n")
+        self.assertTrue(any(a <= at < b and b != len(text) for a, b in section6.fence_spans_in(text)),
+                        "전제: 질문 전체 제목이 닫힌 코드 블록 안이다")
+        self.assertEqual(RS.section_texts(text)[1], srl.AUDIT_HEADINGS[1] + "\n\n" + FX.RAW2)
+        self.assertEqual(RS.decision_lines(text), [E1])
 
 
 class Cli(RepoCase):

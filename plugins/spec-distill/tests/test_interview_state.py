@@ -144,14 +144,14 @@ class EntryTest(Base):
         self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (이미 끝난 컨텍스트 쌓기다 — brief 가 있다)" % st))
 
     def _candidate_with_sibling_link(self, name, target):
-        seed = self.put("2026-10-15-t-interview.md", "interview-seed")
+        rec = self.put("2026-10-15-t-interview.md", "intent-record")
         st = self.put("2026-10-15-t-brief-interview.state.md", "interview-state",
-                      "seed: docs/superpowers/interview/2026-10-15-t-interview.md\n")
+                      "seed: 없음\nintent_record: docs/superpowers/interview/2026-10-15-t-interview.md\n")
         os.symlink(str(target), str(self.iv / name))
-        rc, out, err = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
+        rc, out, err = run("entry", "--arg", str(rec), "--session", SID, cwd=self.tmp)
         self.assertEqual(rc, 0)
         self.assertNotIn("candidate: %s" % st, out)
-        self.assertTrue(last(out).startswith("context-state: NEW-SEED t-brief "), out)
+        self.assertTrue(last(out).startswith("context-state: NEW-RECORD t-brief "), out)
         self.assertIn("이어 갈 후보에서 뺐다", err)
 
     def test_candidate_with_linked_audit_is_not_offered(self):
@@ -207,30 +207,30 @@ class EntryTest(Base):
         self.assertIn("candidate: %s" % st, out)
 
     def test_linked_candidate_is_not_offered(self):
-        seed = self.put("2026-10-15-t-interview.md", "interview-seed")
+        rec = self.put("2026-10-15-t-interview.md", "intent-record")
         out_dir = self._outside()
         real = out_dir / "2026-10-15-t-brief-interview.state.md"
-        real.write_text("---\ntype: interview-state\nseed: docs/superpowers/interview/2026-10-15-t-interview.md\n---\n밖\n",
+        real.write_text("---\ntype: interview-state\nseed: 없음\nintent_record: docs/superpowers/interview/2026-10-15-t-interview.md\n---\n밖\n",
                         encoding="utf-8")
         link = self.iv / "2026-10-15-t-brief-interview.state.md"
         os.symlink(str(real), str(link))
         st = self.put("2026-10-15-t-brief-0930-interview.state.md", "interview-state",
-                      "seed: docs/superpowers/interview/2026-10-15-t-interview.md\n")
-        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
+                      "seed: 없음\nintent_record: docs/superpowers/interview/2026-10-15-t-interview.md\n")
+        rc, out, _ = run("entry", "--arg", str(rec), "--session", SID, cwd=self.tmp)
         self.assertEqual(last(out), "context-state: ASK")
         self.assertIn("candidate: %s" % st, out)            # 양성 대조 — 보통 파일은 그대로 후보
         self.assertNotIn("candidate: %s" % link, out)        # 링크는 후보로 내지 않는다
         self.assertEqual([l for l in out.splitlines() if l.startswith("candidate: ")], ["candidate: %s" % st])
 
-    def test_only_linked_candidate_means_new_seed(self):
-        seed = self.put("2026-10-15-t-interview.md", "interview-seed")
+    def test_only_linked_candidate_means_new_record(self):
+        rec = self.put("2026-10-15-t-interview.md", "intent-record")
         out_dir = self._outside()
         real = out_dir / "x.state.md"
-        real.write_text("---\ntype: interview-state\nseed: docs/superpowers/interview/2026-10-15-t-interview.md\n---\n밖\n",
+        real.write_text("---\ntype: interview-state\nseed: 없음\nintent_record: docs/superpowers/interview/2026-10-15-t-interview.md\n---\n밖\n",
                         encoding="utf-8")
         os.symlink(str(real), str(self.iv / "2026-10-15-t-brief-interview.state.md"))
-        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
-        self.assertTrue(last(out).startswith("context-state: NEW-SEED t-brief "), out)
+        rc, out, _ = run("entry", "--arg", str(rec), "--session", SID, cwd=self.tmp)
+        self.assertTrue(last(out).startswith("context-state: NEW-RECORD t-brief "), out)
 
     def test_finished_state_is_not_a_candidate(self):
         seed = self.put("2026-10-15-t-interview.md", "interview-seed")
@@ -268,20 +268,20 @@ class EntryTest(Base):
                                  (0, "context-state: NEW-SEED ab-brief seed=docs/superpowers/intent/%s" % name))
 
     def test_resume_candidate_in_old_folder(self):
-        """새 폴더의 seed 로 시작해도 옛 폴더에 같은 seed 의 옛 꼴 상태 파일이 있으면 후보다."""
-        seed = self.put("2026-10-15-t-intent.md", "intent-seed", where=self.new)
+        """새 폴더의 기록으로 시작해도 옛 폴더에 같은 기록의 옛 꼴 상태 파일이 있으면 후보다."""
+        rec = self.put("2026-10-15-t-intent.md", "intent-record", where=self.new)
         st = self.put("2026-10-15-t-brief-interview.state.md", "interview-state",
-                      "seed: docs/superpowers/intent/2026-10-15-t-intent.md\n")
-        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
+                      "seed: 없음\nintent_record: docs/superpowers/intent/2026-10-15-t-intent.md\n")
+        rc, out, _ = run("entry", "--arg", str(rec), "--session", SID, cwd=self.tmp)
         self.assertEqual(last(out), "context-state: ASK")
         self.assertEqual([l for l in out.splitlines() if l.startswith("candidate: ")], ["candidate: %s" % st])
 
     def test_resume_candidates_both_forms_new_folder(self):
-        seed = self.put("2026-10-15-t-intent.md", "intent-seed", where=self.new)
-        want = "seed: docs/superpowers/intent/2026-10-15-t-intent.md\n"
+        rec = self.put("2026-10-15-t-intent.md", "intent-record", where=self.new)
+        want = "seed: 없음\nintent_record: docs/superpowers/intent/2026-10-15-t-intent.md\n"
         a = self.put("2026-10-15-t-brief-context.state.md", "context-state", want, where=self.new)
         b = self.put("2026-10-16-t-brief-interview.state.md", "interview-state", want, where=self.new)
-        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.tmp)
+        rc, out, _ = run("entry", "--arg", str(rec), "--session", SID, cwd=self.tmp)
         self.assertEqual(sorted(l for l in out.splitlines() if l.startswith("candidate: ")),
                          sorted(["candidate: %s" % a, "candidate: %s" % b]))
 
@@ -891,11 +891,11 @@ class RepoSettingsTest(unittest.TestCase):
     def test_resume_candidates_dedup_same_folder(self):
         """옛 키만 있어 두 폴더가 같다 — 같은 후보가 한 번만."""
         self.settle("---\ninterview_dir: notes/\n---\n")
-        seed = self.iv / "2026-10-15-t-interview.md"
-        seed.write_text("---\ntype: interview-seed\n---\n", encoding="utf-8")
+        rec = self.iv / "2026-10-15-t-interview.md"
+        rec.write_text("---\ntype: intent-record\n---\n", encoding="utf-8")
         st = self.iv / "2026-10-15-t-brief-interview.state.md"
-        st.write_text("---\ntype: interview-state\nseed: notes/2026-10-15-t-interview.md\n---\n", encoding="utf-8")
-        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.repo)
+        st.write_text("---\ntype: interview-state\nseed: 없음\nintent_record: notes/2026-10-15-t-interview.md\n---\n", encoding="utf-8")
+        rc, out, _ = run("entry", "--arg", str(rec), "--session", SID, cwd=self.repo)
         self.assertEqual(last(out), "context-state: ASK")
         self.assertEqual([l for l in out.splitlines() if l.startswith("candidate: ")], ["candidate: %s" % st])
 
@@ -903,11 +903,11 @@ class RepoSettingsTest(unittest.TestCase):
         self.settle("---\nintent_dir: notes/\ninterview_dir: oldnotes/\n---\n")
         old = self.repo / "oldnotes"
         old.mkdir()
-        seed = self.iv / "2026-10-15-t-intent.md"
-        seed.write_text("---\ntype: intent-seed\n---\n", encoding="utf-8")
+        rec = self.iv / "2026-10-15-t-intent.md"
+        rec.write_text("---\ntype: intent-record\n---\n", encoding="utf-8")
         st = old / "2026-10-15-t-brief-interview.state.md"
-        st.write_text("---\ntype: interview-state\nseed: notes/2026-10-15-t-intent.md\n---\n", encoding="utf-8")
-        rc, out, _ = run("entry", "--arg", str(seed), "--session", SID, cwd=self.repo)
+        st.write_text("---\ntype: interview-state\nseed: 없음\nintent_record: notes/2026-10-15-t-intent.md\n---\n", encoding="utf-8")
+        rc, out, _ = run("entry", "--arg", str(rec), "--session", SID, cwd=self.repo)
         self.assertEqual(last(out), "context-state: ASK")
         self.assertIn("candidate: %s" % st, out)
 
