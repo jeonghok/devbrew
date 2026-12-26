@@ -392,7 +392,9 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 
 **AC:** AC10(지침 쪽)
 
-**Files:** Modify — `plugins/spec-distill/references/` 의 `deferrals.md` · `conducting.md` · `conducting-step-1.md` · `conducting-step-4.md` · `conducting-step-5.md` · `conducting-step-6.md` · `conducting-step-7.md` · `conducting-manual.md` · `conducting-team.md` · `roadmap-ontology.md` · `team-files.md`, `plugins/spec-distill/skills/epic-conductor/references/qg-review.md`
+**Files:** Modify — `plugins/spec-distill/references/` 의 `deferrals.md` · `conducting.md` · `conducting-step-1.md` · `conducting-step-4.md` · `conducting-step-5.md` · `conducting-step-6.md` · `conducting-step-7.md` · `conducting-manual.md` · `conducting-team.md` · `roadmap-ontology.md` · `team-files.md`, `plugins/spec-distill/skills/epic-conductor/references/qg-review.md`, `plugins/spec-distill/scripts/job_results.py`(`_same_since` — Step 7)
+
+**Test:** `plugins/spec-distill/tests/test_job_results.sh` · `test_team_status.sh`(Step 7)
 
 - [ ] **Step 1: `deferrals.md`.** 첫 문단의 「옛 형식 로드맵의 규칙이다 …」 를 지우고 두 형식의 자리를 한 표로 둔다.
 
@@ -408,6 +410,7 @@ check 0 "M: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 - [ ] **Step 4: 정본.** `team-files.md` 의 「넘김 · 미룸 · 판정」(답 줄도 결정 기록에서 읽는다). `roadmap-ontology.md` 의 「넘김 확인 줄」 · 「미룸 답 줄」 · 「지휘 기록」 행에 새 형식의 자리.
 - [ ] **Step 5: 테스트** — `test_deferrals_reference.py` 를 먼저, 그다음 `test_team_docs.py` · `test_roadmap_ontology.py` · `test_conducting_loop.sh` · `test_plain_gate_templates` · `test_conductor_state_branch_docs.py` · `test_merge_prep.py` · `test_qg_review_reference`.
 - [ ] **Step 6: 커밋** — `docs(spec-distill): 미룬 일과 끝내기 절차를 두 형식에서 쓴다`
+- [ ] **Step 7: 산출물의 미룸 표만 고친 것은 결과를 낡게 하지 않는다**(물음 3 의 답, 사용자 2026-12-27). 실패하는 테스트부터 쓴다. `job_results.py` 의 `_same_since` 가 그 과제의 블록에 적힌 마크다운 산출물도 기록 절(정본 `team-files.md` §2 「본문과 판」 의 설계문서 목록)을 뺀 본문으로 견주고, `team-files.md` 「받음 줄 다시 계산」 을 함께 고친다. 볼 것: 받은 뒤 `## 미룸` 만 고치면 「결과 받음」 으로 남고 `walk_table.py next` 가 「결과 확인」 을 되풀이하지 않는다 · 본문을 고치거나 미룸과 본문을 함께 고치면 낡는다 · 마크다운이 아닌 산출물과 블록에 적히지 않은 파일은 지금처럼 글 전체로 견준다 · 설계문서 있는 과제와 읽지 못하는 갈래는 그대로다. 커밋 — `fix(spec-distill): 산출물의 미룸 표만 고치면 받은 결과가 낡지 않는다`
 
 뒤집힐 것
 
