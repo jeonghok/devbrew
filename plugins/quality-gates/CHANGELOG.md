@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [Unreleased]
+## [19.22.2] — 2026-12-27
 
 링크로 싣는 공용 스크립트(문서 리뷰 엔진 · 전체 테스트 잠금 등)가 바뀌었다(spec-distill 과 같은 변경). `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 그 스크립트를 직접 부르는 때에 해당한다.
 
