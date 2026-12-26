@@ -23,7 +23,7 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 테스트에 주는 TMPDIR 은 git 작업 트리 밖에 사본마다 하나씩 만들고(링크를 푼 경로) 대조가 끝나면 지운다 — 그런 자리가
 없으면 알리고 실행 폴더 안을 쓴다.
 
-종료 코드: 0 새 실패 없음 · 1 새 실패 있음 · 3 검사 불가 · 4 새 실패는 없으나 이름 대조 불가 단위가 있다 ·
+종료 코드: 0 새 실패 없음 · 1 새 실패 있음 · 3 검사 불가 · 4 새 실패는 없으나 이름 대조 불가 단위나 줄이 있다 ·
 5 다른 스위트가 도는 중(공유 잠금) · 6 테스트 명령을 모른다(사용자에게 묻는다) · 7 스위트 대조 없음(테스트 없음).
 
 본 실패 알림: `--result <레포 상대경로>` 를 주면 `--branch` 의 끝 커밋에서 그 파일을 읽어(작업 폴더의 파일이 아니다)
@@ -67,7 +67,7 @@ DIFF = HERE / "diff-test-results.py"
 SCOPE = HERE / "compute-test-scope-candidates.sh"
 KNOWN_SHAPES = (
     ("pytest", re.compile(r"^(?:FAILED|ERROR) (?!\()(\S+)", re.M)),
-    ("unittest", re.compile(r"^(?:FAIL|ERROR): (\S+ \([\w.<>]*\).*)$", re.M)),
+    ("unittest", re.compile(r"^(?:FAIL|ERROR): (\S+ \([^()\s]*\).*)$", re.M)),
     ("tap", re.compile(r"^\s*not ok \d+ - (.+)$", re.M)),
     ("✗ 표시", re.compile(r"^\s*✗ (.+)$", re.M)),
 )
@@ -78,6 +78,8 @@ RUNNER_SHAPES = {
     "unittest": (KNOWN_SHAPES[1],),
     "shell": (("✗ · FAIL: 표시", re.compile(r"^\s*(?:✗|FAIL:) (.+)$", re.M)), KNOWN_SHAPES[2]),
 }
+# 실패를 알리는 꼴의 줄 — 위 모양이 이름으로 읽지 못한 것을 말없이 버리지 않으려고 본다(unread_lines)
+FAILURE_LINE = re.compile(r"^(?:FAIL|ERROR): .+$", re.M)
 NEW, FIXED = ("NEW_REGRESSION", "NEW_TEST_RED"), ("FIXED",)
 ARG_LABEL = "이 호출의 인자(사용자 답)"
 # 기준 사본의 부분 실행에만 건네는 실패 목록 — 실행 폴더의 파일, 합친 쪽 이름을 정렬해 한 줄에 하나(utf-8)
@@ -159,6 +161,23 @@ def side_names(text: str, tree: Path, tmp: Path, pattern=None, shapes=None):
     """(이름 집합, 쓴 모양) — 이름은 원래 출력에서 뽑고(정규식이 경로 글자를 기대할 수 있다) 뽑은 이름 안의 경로만 자리표시로 바꾼다."""
     names, shape = names_in(text, pattern, shapes)
     return {neutral(n, tree, tmp) for n in names}, shape
+
+
+def unread_lines(side, other, shapes=None) -> list:
+    """side 의 `FAIL:` · `ERROR:` 줄 가운데 모양들이 이름으로 읽지 못했고 other 의 출력에 같은 줄이 없는 것 — 경로는 자리표시로
+    바꿔 견준다. side · other 는 (출력, 사본, 임시 폴더). 이름이 읽힌 다른 실패 옆에서 새 실패가 말없이 빠지지 않게 한다."""
+    text, tree, tmp = side
+    seen = {ln.rstrip() for ln in neutral(*other).split("\n")}
+    lines = (m.group(0) for m in FAILURE_LINE.finditer(text))
+    return sorted({neutral(ln, tree, tmp).rstrip() for ln in lines if not names_in(ln, shapes=shapes)[0]} - seen)
+
+
+def add_unread(res: dict, unit: str, lines: list) -> None:
+    """합친 사본에만 있는 읽지 못한 줄을 「이름 대조 불가」 에 넣는다 — 새 실패로 세지 않는다. 본 실패는 줄 머리를 뗀 글과 견준다."""
+    for line in lines:
+        text = "%s — 이름으로 읽지 못한 줄(기본 브랜치 사본의 출력에 없다): %s" % (unit, line)
+        res.setdefault("names", {})[text] = line.split(": ", 1)[1]
+        res["unit_only"].append(text)
 
 
 # ── 잠금 ─────────────────────────────────────────────────────────────────────
@@ -530,6 +549,9 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
             res["notes"].append("실패 이름 모양: %s" % shape)
         if m_rc != 0 and not res["new"] and not m_names - b_names and b_rc == 0:
             res["new"].append("(test_command) 전체 — 종료 코드만 실패")
+        if m_rc != 0 and not pattern:
+            add_unread(res, "(test_command)", unread_lines((_without_alarms(m_out), merged, tmps["merged"]),
+                                                           (_without_alarms(b_out), base, tmps["base"])))
     elif m_rc != 0 and b_rc == 0:
         res["new"].append("(test_command) 전체 — 이름 대조 불가 — 단위 수준만")
     elif m_rc != 0:
@@ -650,6 +672,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
     for line in p.stdout.splitlines():
         if line.startswith("degrade_causes: ") and line != "degrade_causes: []":
             res["notes"].append("귀속 강등: %s" % line[len("degrade_causes: "):])
+    base_unread = False   # 기준 사본에만 있는, 이름으로 읽지 못한 실패 줄이 있다
     red = {"merged": [], "base": []}   # 쪽마다 빨간 단위 — 귀속 판정이 가린다(NEW 는 합친 사본, FIXED 는 기준 사본, 둘 다 있던 건 양쪽, 못 돈 단위는 출력이 있는 쪽 모두)
     for runner, unit, verdict in parse_attributions(p.stdout):
         if verdict in NEW:
@@ -683,8 +706,14 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                 res["unit_only"].append(_item(res, unit, why="양쪽 다 빨강, 이름을 뽑지 못했다"))
         elif verdict in ("SILENT_DROP", "BASELINE_UNRUNNABLE"):
             res["unit_only"].append(_item(res, unit, why=verdict))
-    if res["unit_only"] and not res["fixed"]:   # 센 고쳐짐이 있으면 그대로 보인다
-        res["fixed_unmeasured"] = "이름으로 견주지 못한 단위가 있다"
+        # 셸 단위의 `ERROR:` 는 진단 줄이다 — 이 꼴로 실패를 알리는 러너만 본다. 이름이 하나도 없으면 단위째로 이미 드러난다
+        if runner == "unittest" and m_names and (verdict in NEW or verdict == "PRE_EXISTING" and b_names):
+            m_side = (m_logs.get((runner, unit), ""), merged, tmps["merged"])
+            b_side = (b_logs.get((runner, unit), ""), base, tmps["base"])
+            add_unread(res, unit, unread_lines(m_side, b_side, shapes))
+            base_unread = base_unread or bool(unread_lines(b_side, m_side, shapes))
+    if (res["unit_only"] or base_unread) and not res["fixed"]:   # 센 고쳐짐이 있으면 그대로 보인다
+        res["fixed_unmeasured"] = "이름으로 견주지 못한 단위나 줄이 있다"
     for side, logs in (("merged", m_logs), ("base", b_logs)):
         if red[side]:
             _keep_into(res, work, side, "".join("== %s %s ==\n%s\n" % (r, u, logs.get((r, u), "")) for r, u in red[side]))
