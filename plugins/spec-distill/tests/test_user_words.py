@@ -10,12 +10,13 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
@@ -3082,15 +3083,45 @@ class Team(test_leader_seat.TeamRepo):
         self.assertEqual((self.here(), self.on_branch()), (["말"], [""]))
 
     def test_branch_only_on_the_remote(self):
-        """원격에 있는 상태 브랜치를 없다고 하지 않는다."""
+        """로컬에 상태 브랜치가 없는 새 클론 — 원격의 것을 받아 와 거기에 쌓는다. 추적 ref 가 없어도 같다."""
+        for text, gone in (("말", ("refs/heads/",)), ("둘째", ("refs/heads/", "refs/remotes/origin/"))):
+            with self.subTest(gone):
+                for ref in gone:
+                    self.g("update-ref", "-d", ref + "conductor/" + ALPHA)
+                self.assertNotIn(LS.PENDING_NO_BRANCH, self.add("A1", 0, text))
+                self.assertIn(self.line(said(text)), self.on_branch(repo=self.o))
+        self.assertEqual(self.here(), [])
+
+    def test_known_branch_that_cannot_be_fetched(self):
+        """원격에 있는 상태 브랜치를 받아 오지 못했다 — 이 컴퓨터에 쌓고, 브랜치가 없다고 하지 않는다."""
         self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA)
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", str(self.t / "none"))
         out = self.add("A1", 0, "말")
         self.assertNotIn(LS.PENDING_NO_BRANCH, out)
-        self.assertIn(U.NO_LOCAL_BRANCH, out)
+        self.assertIn(LS.PENDING_ON_MACHINE, out)
         self.assertEqual((self.here(), self.on_branch(repo=self.o)), (["말"], [""]))
+        self.g("remote", "set-url", "origin", url)
         CB.ensure(str(self.w), TEAM_RM, self.HOLDER)   # 까닭이 말하는 대로 하면 다음 말은 브랜치에 쌓인다
-        self.assertNotIn(U.NO_LOCAL_BRANCH, self.add("A1", 0, "둘째"))
+        self.assertNotIn(LS.PENDING_ON_MACHINE, self.add("A1", 0, "둘째"))
         self.assertEqual(self.on_branch(), [self.line(said("둘째"))])
+
+    def test_document_fence_takes_a_word_out_of_a_long_list(self):
+        """`user-words.md` 의 빼기 블록 — 대기 줄이 많아 `pending` 이 전문을 파일로 내도 그 말을 찾아 뺀다."""
+        text = (Path(U.__file__).resolve().parents[1] / "references" / "user-words.md").read_text(encoding="utf-8")
+        fence, = [b for b in re.findall(r"```bash\n(.*?)```", text, re.S) if "ROW=" in b]
+        for size in (10, L.SCREEN_MAX_BYTES):
+            with self.subTest(size):
+                word, other = said("뺄 말 %d" % size), said("가" * size)
+                L.update(self.w, TEAM_RM, self.HOLDER, lambda d: d.__setitem__("쌓인 기록", [
+                    {"에픽": "A1", "절": "사용자 말", "글": M.to_cell(i)} for i in (other, word)]))
+                code = fence
+                for name, value in (("<SD>", str(Path(U.__file__).resolve().parents[1])), ("<로드맵>", TEAM_RM), ("<그 에픽>", "A1"),
+                                    ("<열쇠>", M.item_key(word)), ("<세션>", self.HOLDER)):
+                    code = code.replace(name, value)
+                got = subprocess.run(["bash", "-c", code], cwd=str(self.w), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(got.returncode, 0, got.stdout.decode("utf-8"))
+                self.assertEqual(self.here(), [other.text])
 
     def test_both_places_are_read(self):
         self.add("A1", 0, "브랜치의 말")
@@ -3272,6 +3303,148 @@ class Team(test_leader_seat.TeamRepo):
         self.assertIn(CB.NOT_PUSHED, self.drop(0))
         self.assertEqual((self.here(), self.on_branch(), self.on_branch(repo=self.o)), ([], [""], [self.line(item)]))
 
+    def fresh_clone(self, tracked: bool) -> None:
+        """로컬 상태 브랜치가 없는 새 클론. `tracked` 가 아니면 기본 브랜치만 받는 클론이라 추적 ref 도 생기지 않는다."""
+        if not tracked:
+            self.g("config", "remote.origin.fetch", "+refs/heads/trunk:refs/remotes/origin/trunk")
+            self.g("update-ref", "-d", "refs/remotes/origin/conductor/" + ALPHA)
+        self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA)
+
+    def places(self) -> tuple:
+        return self.here(), self.on_branch(repo=self.o)
+
+    @contextmanager
+    def silent_remote(self):
+        """`ls-remote` 만 답하지 않는 원격 → 부른 횟수를 셀 목록."""
+        real, asked = CB.git, []
+
+        def git(root, *args, **kw):
+            if args[0] != "ls-remote":
+                return real(root, *args, **kw)
+            asked.append(args)
+            return 128, "", "fatal: unable to access"
+        with mock.patch.object(CB, "git", git):
+            yield asked
+
+    def test_drop_in_a_fresh_clone(self):
+        """로컬에 상태 브랜치가 없어도 원격에서 받아 두 자리에서 뺀다."""
+        for text, tracked in (("말", True), ("둘째", False)):
+            with self.subTest(tracked=tracked):
+                item, left = said(text), said("머지되지 않은 " + text)
+                self.both_places(item, left)
+                self.put(self.said_file("A1", item))
+                self.fresh_clone(tracked)
+                self.assertNotIn(CB.NOT_PUSHED, self.drop(1))
+                self.assertEqual((item.text in self.here(), self.line(item) in self.on_branch(repo=self.o)), (False, False))
+                self.assertEqual((left.text in self.here(), self.line(left) in self.on_branch(repo=self.o)), (True, True))
+
+    def test_drop_that_cannot_reach_the_branch(self):
+        """원격에 있는 것을 아는데 받지 못하면 아무것도 바꾸지 않는다. 있는지 모르면 이 컴퓨터의 줄만 빼고 그렇다고 낸다."""
+        item = said("말")
+        self.both_places(item)
+        self.put(self.said_file("A1", item))
+        self.fresh_clone(True)
+        with self.silent_remote():
+            self.assertIn(LS.PENDING_UNTOUCHED, self.drop(3))
+        self.assertEqual(self.places(), ([item.text], [self.line(item)]))
+        self.fresh_clone(False)
+        with self.silent_remote():
+            out = self.drop(0)
+        self.assertIn(LS.PENDING_MACHINE_ONLY, out)
+        self.assertNotIn(CB.NOT_PUSHED, out)
+        self.assertEqual(self.places(), ([], [self.line(item)]))
+
+    def test_drop_without_a_branch(self):
+        """원격에도 상태 브랜치가 없다 — 이 컴퓨터의 줄만 다루고, 브랜치를 만들지 않는다."""
+        item = said("말")
+        self.both_places(item)
+        self.put(self.said_file("A1", item))
+        self.drop_branch()
+        refs, out = self.refs(), self.drop(0)
+        for told in (LS.PENDING_MACHINE_ONLY, CB.NOT_PUSHED):
+            self.assertNotIn(told, out)
+        self.assertEqual((self.here(), self.refs()), ([], refs))
+
+    def deleted_on_the_remote(self) -> str:
+        """원격에서 상태 브랜치가 지워졌고 이 레포에는 옛 추적 ref 만 남았다 → 그 추적 ref 의 끝."""
+        self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA)
+        self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA, repo=self.o)
+        return self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA)
+
+    def assert_still_deleted(self, tracked: str) -> None:
+        """옛 추적 ref 는 그대로고, 상태 브랜치를 다시 만들지 않았다."""
+        self.assertEqual(self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA), tracked)
+        for repo in (self.w, self.o):
+            self.assertEqual(self.g("for-each-ref", "refs/heads/conductor/", repo=repo), "")
+
+    def test_drop_with_an_old_tracking_ref(self):
+        item = said("말")
+        self.both_places(item)
+        self.put(self.said_file("A1", item))
+        tracked = self.deleted_on_the_remote()
+        out = self.drop(0)
+        self.assertIn(M.item_key(item), out)
+        self.assertNotIn(LS.NO_STATE_BRANCH, out)
+        self.assertEqual(self.here(), [])
+        self.assert_still_deleted(tracked)
+
+    def test_words_left_only_in_an_old_tracking_ref(self):
+        """상태 브랜치에만 쌓였던 말 — 다루지 않지만, 남아 있다고 말한다. 알린 명령으로 그 글이 보인다."""
+        items = said("말"), said("둘째 말")
+        for item in items:
+            self.add("A1", 0, item.text)
+        tracked = self.deleted_on_the_remote()
+        told = U.OLD_COPY_LEFT % ("A1", 2, TEAM_RM, "A1")
+        for cmd, epic, args in (("move", "", ("--from", "A1", "--rest-to", "A2")), ("drop", "A1", ())):
+            with self.subTest(cmd):
+                out = self.call(cmd, epic, 0, "--session", self.HOLDER, *args)
+                self.assertEqual(out.count(told), 1, out)
+        out = self.call("move", "", 2, "--session", self.HOLDER, "--from", "A1", "--to", M.item_key(items[0]) + "=A2")
+        self.assertEqual(out.count(told), 1, out)
+        self.assertEqual(self.here(), [])
+        self.assert_still_deleted(tracked)
+        script = str(Path(U.__file__).with_name("conductor_ledger.py"))
+        shown = subprocess.run([sys.executable, script, *shlex.split(told.rpartition("conductor_ledger.py ")[2])], cwd=str(self.w),
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(shown.returncode, 0)
+        for item in items:
+            self.assertIn(M.to_cell(item), shown.stdout.decode("utf-8"))
+
+    def test_old_tracking_ref_without_words(self):
+        """그 에픽의 말이 없거나 다른 자리에도 있으면 말하지 않는다. 읽지 못했으면 없다고 하지 않고 그렇다고 말한다."""
+        self.add("A2", 0, "다른 에픽의 말")
+        self.both_places(said("두 자리의 말"))
+        self.deleted_on_the_remote()
+        runs = (("drop", "A1", ()), ("move", "", ("--from", "A1", "--rest-to", "A2")))
+        marks = [text.partition("%s")[0] for text in (U.OLD_COPY_LEFT, U.OLD_COPY_UNREAD)]
+        real, unread = U._read_tree, []
+
+        def broken(top, commit, rel):
+            if rel != self.PENDING:
+                return real(top, commit, rel)
+            unread.append(rel)
+            return None, "시험"
+        for cmd, epic, args in runs:
+            with self.subTest(cmd, unread=True), mock.patch.object(U, "_read_tree", broken):
+                out = self.call(cmd, epic, 1 if cmd == "drop" else 0, "--session", self.HOLDER, *args)
+                self.assertEqual([out.count(m) for m in marks], [0, 1], out)
+        self.assertEqual(len(unread), 2)
+        for cmd, epic, args in runs:
+            with self.subTest(cmd):
+                out = self.call(cmd, epic, 0, "--session", self.HOLDER, *args)
+                self.assertEqual([out.count(m) for m in marks], [0, 0], out)
+
+    def test_drop_that_could_not_write_the_branch(self):
+        """상태 브랜치에 쓰지 못했다 — 뺀 커밋이 없으므로 그 커밋이 안 올라왔다고 하지 않는다."""
+        item = said("말")
+        self.add("A1", 0, item.text)
+        self.put(self.said_file("A1", item))
+        tip = self.g("rev-parse", "refs/heads/conductor/" + ALPHA)
+        self.g("update-ref", "refs/heads/conductor/" + ALPHA, tip + "~1")   # 원격에만 그 줄이 있다
+        with mock.patch.object(LS, "pending_drop", side_effect=CB.BranchError(3, "쓸 수 없다")):
+            self.assertNotIn(CB.NOT_PUSHED, self.drop(3))
+        self.assertEqual(self.on_branch(repo=self.o), [self.line(item)])
+
     def test_drop_with_a_diverged_branch(self):
         item = said("말")
         self.both_places(item)
@@ -3326,6 +3499,76 @@ class Team(test_leader_seat.TeamRepo):
         self.call("move", "", 0, *args)
         self.call("collect", "", 0, "--session", self.HOLDER)
         self.assertEqual(self.refs(), refs)
+
+    def test_move_in_a_fresh_clone(self):
+        """받아 온 상태 브랜치에서 새 줄을 쌓고 옛 줄을 뺀다. 원격에 있는 것을 아는데 받지 못하면 새 줄도 쌓지 않는다."""
+        item, other = said("말"), said("둘째 말")
+        self.both_places(item, other)
+        args = ("--session", self.HOLDER, "--from", "A1", "--rest-to", "A2")
+        self.fresh_clone(True)
+        before = self.places()
+        with self.silent_remote():
+            self.assertIn(LS.PENDING_UNTOUCHED, self.call("move", "", 3, *args))
+        self.assertEqual((self.places(), (self.w / TEAM.job("A2", "said.md")).exists()), (before, False))
+        self.assertNotIn(CB.NOT_PUSHED, self.call("move", "", 0, *args))
+        self.assertEqual(self.places(), ([], [self.line(item, "A2"), self.line(other, "A2")]))
+
+    def test_move_with_an_old_tracking_ref(self):
+        """원격에서 지워진 상태 브랜치 — 기계 상태의 줄만 옮기고 끝난다. 다시 불러도 같다."""
+        item = said("말")
+        self.both_places(item)
+        tracked = self.deleted_on_the_remote()
+        for _again in range(2):
+            out = self.call("move", "", 0, "--session", self.HOLDER, "--from", "A1", "--rest-to", "A2")
+            self.assertNotIn(LS.NO_STATE_BRANCH, out)
+            self.assertEqual([(r["에픽"], r["글"]) for r in L.load(self.w, TEAM_RM)["쌓인 기록"]], [("A2", M.to_cell(item))])
+        self.assert_still_deleted(tracked)
+
+    def adopted(self, out: str) -> int:
+        """받아 왔다는 줄의 수."""
+        return out.count(CB.ADOPTED.partition("%s")[0] + CB.branch_of(ALPHA))
+
+    def test_adopted_branch_is_told_once(self):
+        """말을 여럿 다뤄도 한 번이다."""
+        items = said("말"), said("둘째 말")
+        self.write_said("A1", *(replace(i, to="A2") for i in items))
+        U.remember(self.w, TEAM_RM, items)
+        for cmd, epic, args in (("collect", "", ()), ("move", "", ("--from", "A2", "--rest-to", "A1")), ("drop", "A1", ())):
+            with self.subTest(cmd):
+                self.fresh_clone(True)
+                out = self.call(cmd, epic, 1 if cmd == "drop" else 0, "--session", self.HOLDER, *args)
+                self.assertEqual(self.adopted(out), 1, out)
+        self.fresh_clone(True)
+        self.assertEqual(self.adopted(self.add("A1", 0, "셋째 말")), 1)
+
+    def test_adopted_branch_is_told_on_failure(self):
+        """받아 온 뒤 거절되거나 실패해도 로컬에 상태 브랜치가 생긴 것을 말한다."""
+        item = said("말")
+        self.add("A1", 0, item.text)
+        self.fresh_clone(True)
+        wrong = self.call("move", "", 2, "--session", self.HOLDER, "--from", "A1", "--to", "U-00000000=A2")
+        self.assertEqual(self.adopted(wrong), 1, wrong)
+        for step, run in (("_need_open", lambda: self.drop(3)), ("_to_ledger", lambda: self.add("A1", 3, "다른 말"))):
+            for exc in (L.Fail(3, "시험"), RuntimeError("시험")):
+                with self.subTest(step, exc=type(exc).__name__):
+                    self.fresh_clone(True)
+                    with mock.patch.object(U, step, side_effect=exc):
+                        out = run()
+                    self.assertEqual(self.adopted(out), 1, out)
+                    self.assertEqual(self.on_branch(), [self.line(item)])
+
+    def test_remote_is_asked_once(self):
+        """`collect` · `move` 가 말을 여럿 다뤄도 답하지 않는 원격을 한 번만 기다린다."""
+        items = said("말"), said("둘째 말")
+        self.write_said("A1", *(replace(i, to="A2") for i in items))
+        U.remember(self.w, TEAM_RM, items)
+        self.fresh_clone(False)
+        for cmd, args, epic in (("collect", (), "A2"), ("move", ("--from", "A2", "--rest-to", "A1"), "A1")):
+            with self.subTest(cmd), self.silent_remote() as asked:
+                out = self.call(cmd, "", 0, "--session", self.HOLDER, *args)
+                self.assertEqual(len(asked), 1)
+                self.assertEqual([r["에픽"] for r in L.load(self.w, TEAM_RM)["쌓인 기록"]], [epic] * 2)
+        self.assertIn(LS.PENDING_MACHINE_ONLY, out)
 
     def test_move_with_a_diverged_branch(self):
         self.both_places(said("말"))

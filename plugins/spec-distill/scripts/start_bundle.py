@@ -50,7 +50,8 @@ NO_PLAN_BRANCH = ("블록 %s 의 브랜치 칸에 %d 번째 브랜치가 없다(
                   "로드맵 블록 `브랜치:` 칸에 먼저 올린 뒤 다시 부른다")
 WRITE_RULE_LINE = ("쓸 때: 결과 파일의 글 줄은 기계 줄 머리로 시작하지 않는다(들여 쓴 목록의 수용 기준 줄도 기계 줄로 "
                    "읽힌다) · 글은 「끝」 줄 앞에 쓴다 · `본 실패:` · `미리 받은 답:` 은 줄 맨 앞에서 시작하고, 없으면 쓰지 않는다")
-BLOCKED_LINE = "막히면: 막힘 파일 %s 을 형식 정본의 꼴로 쓰고 과제 브랜치에 커밋 · push 한다"
+BLOCKED_LINE = ("막히면: 막힘 파일 %s 을 형식 정본(%s 의 `## §5 결과 파일` 안 「막힘 파일」 문단)의 꼴로 쓰고 "
+                "과제 브랜치에 커밋 · push 한다")
 UNMERGED_UNKNOWN = "머지 여부를 확인하지 못했다: %s"
 
 
@@ -401,7 +402,8 @@ def _job_bundle(a) -> str:
     rules_at = base.rules_commit if base.rules_commit != base.commit else None   # 상태 브랜치에서 읽은 규칙만(H1)
     tail = ["쓸 것: %s" % write, sync_line(write, role, base.commit, commit, rules_at)]
     if stage == team_layout.STAGES[2]:   # 결과 파일의 글 줄 꼴(c7a) · 막힘 파일 자리(c7b)
-        tail += [WRITE_RULE_LINE, BLOCKED_LINE % team.blocked(job)]
+        fmt = Path(__file__).resolve().parent.parent / "references" / "team-files.md"
+        tail += [WRITE_RULE_LINE, BLOCKED_LINE % (team.blocked(job), fmt)]
     if stage != REVIEW:
         if stage == DESIGN:
             tail.append("쓸 자리: %s" % place_sentence(team.design(job), stage))

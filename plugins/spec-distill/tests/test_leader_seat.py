@@ -6,6 +6,9 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_l
 """
 from __future__ import annotations
 
+import contextlib
+import datetime
+import io
 import os
 import subprocess
 import sys
@@ -17,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from conductor_branch_fixture import ALPHA, OTHER, ROADMAPS, SCRIPTS, SID, StateRepoCopy, rm, roadmap_text  # noqa: E402
 sys.path.insert(0, str(SCRIPTS))  # 준비 모듈이 캐시에서 나오면 그쪽 insert 는 다시 돌지 않는다
 import conductor_branch as CB  # noqa: E402
+import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CST  # noqa: E402
 import leader_seat as LS  # noqa: E402
@@ -63,6 +67,19 @@ class TeamRepo(StateRepoCopy):
         if fetch:
             self.g("fetch", "-q", "origin", SPEC)
         return commit
+
+    @contextlib.contextmanager
+    def unreadable_rules(self, commit):
+        """그 커밋의 규칙 파일 blob 을 잠시 치운다 — git 이 실제로 읽지 못한다(파일이 없는 것과 다르다)."""
+        oid = self.g("rev-parse", "%s:%s" % (commit, self.team.rules))
+        blob = self.w / ".git" / "objects" / oid[:2] / oid[2:]
+        away = blob.with_name(blob.name + ".away")
+        blob.rename(away)
+        try:
+            self.assertNotEqual(self.rc("cat-file", "blob", oid), 0)   # 양성 대조 — 다른 자리에서 읽히지 않는다
+            yield
+        finally:
+            away.rename(blob)
 
     def ls(self, *args, root=None):
         """명령줄로 conductor_branch.py 를 부른다 — (종료 코드, 표준 출력 + 표준 오류). `root` 를 주면 그 폴더를 `--root` 와 cwd 로 준다."""
@@ -201,6 +218,20 @@ class RulesEdit(TeamRepo):   # R3 AC17 · AC21
         LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
         self.assertIsNone(self.copy())
         self.assertIsNone(self.base_line())
+
+    def test_unreadable_rules_are_not_edited_as_empty(self):   # 3 — 빈 규칙에서 시작하면 있던 규칙을 지운다
+        third = "- [셋] 또 한 줄 · 조건: 역할=worker · 출처: a · 확인: b"
+        for where, line in (("기본 브랜치", NEW), ("사본", third)):   # 첫 사본을 만들 때 · 있는 사본을 고칠 때
+            with self.subTest(where=where):
+                before, text = self.tip(), self.copy()
+                with self.unreadable_rules("origin/trunk" if text is None else before):
+                    for kw in ({"add": line}, {"drop": TEAM_RULE}):
+                        with self.assertRaises(CB.BranchError) as cm:
+                            LS.rules_edit(str(self.w), rm(ALPHA), SID, **kw)
+                        self.assertEqual(cm.exception.rc, 3, kw)
+                self.assertEqual((self.tip(), self.copy()), (before, text))
+                LS.rules_edit(str(self.w), rm(ALPHA), SID, add=line)   # 양성 대조 — 읽히면 있던 줄 뒤에 더한다
+                self.assertEqual(self.copy(), (text or TEAM_RULE + "\n") + line + "\n")
 
     def test_refuses_bad_or_pointless_lines(self):   # 2 — 아무것도 쓰지 않는다
         before = self.tip()
@@ -363,7 +394,7 @@ class RulesEditForeign(TeamRepo):   # R3 AC21 · M36 — 남의 고침은 읽을
         remote = self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA)
         with self.assertRaises(CB.BranchError) as cm:
             LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
-        self.assertEqual((cm.exception.rc, str(cm.exception)), (1, "%s — %s" % (LS.FOREIGN_UNMEASURED, CB.visible(split))))
+        self.assertEqual((cm.exception.rc, str(cm.exception)), (1, "%s — %s" % (LS.FOREIGN_UNMEASURED, CB.visible(split)) + LS.SYNC_FIRST))
         self.assertEqual((self.local(), self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA)), (mine, remote))
         self.assertIsNotNone(CB.read(str(self.w), remote, self.team.rules))
         self.assertEqual(self.g("ls-remote", str(self.o), "refs/heads/conductor/" + ALPHA).split()[0], remote)
@@ -458,6 +489,25 @@ class RulesBranch(TeamRepo):   # R3 AC17
         self.assertIn("│ -- [다른] 제어\\x1b글자 · 조건: 역할=worker · 출처: a · 확인: b", lines)
         self.assertNotIn("\x1b", str(cm.exception))
 
+    def test_unreadable_default_rules_refuse_without_a_difference(self):   # 읽지 못한 글을 빈 글로 견준 차이를 내지 않는다
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        self.put({"other.txt": "x\n"})   # 지금 커밋과 출발 커밋을 가른다
+        main = self.g("rev-parse", "origin/trunk")
+        for base_known in (True, False):
+            with self.subTest(base_known=base_known):
+                if not base_known:
+                    self.write({self.team.path(LS.RULES_BASE_FILE): None})
+                with self.unreadable_rules(main):
+                    with self.assertRaises(CB.BranchError) as cm:
+                        LS.rules_branch(str(self.w), rm(ALPHA), SID, "chore/alpha-rules")
+                text = str(cm.exception)
+                self.assertEqual((cm.exception.rc, [l for l in text.split("\n") if l.startswith("│ ")]), (1, []))
+                self.assertIn(main[:8], text)   # 까닭이 읽지 못한 커밋을 댄다
+                self.assertEqual(self.rc("rev-parse", "--verify", "-q", "refs/heads/chore/alpha-rules"), 1)
+        with self.assertRaises(CB.BranchError) as cm:   # 양성 대조 — 읽히면 출발 커밋을 몰라도 차이를 낸다
+            LS.rules_branch(str(self.w), rm(ALPHA), SID, "chore/alpha-rules")
+        self.assertIn("│ +" + NEW, str(cm.exception).split("\n"))
+
     def test_command_line_codes(self):   # B2 — 하위 명령의 종료 코드와 마지막 줄 · 올리지 않는다
         args = ("rules-branch", "--roadmap", rm(ALPHA), "--session", SID, "--branch", "chore/alpha-rules")
         rc, out = self.ls(*args)
@@ -485,7 +535,34 @@ class RulesBranch(TeamRepo):   # R3 AC17
             self.assertEqual(cm.exception.rc, 2, repr(name))
         self.assertEqual(self.refs(), before)
 
-    def test_repo_branch_rule_is_read_with_match(self):   # F10 — availability · project-init 훅과 같은 `match` 읽기
+    def test_takes_the_names_git_takes(self):
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        for name in ("chore/a+b", "chore/규칙", "chore/a@b"):
+            commit = LS.rules_branch(str(self.w), rm(ALPHA), SID, name)
+            self.assertEqual(self.g("rev-parse", "refs/heads/" + name), commit)
+
+    def test_refuses_names_a_person_or_a_shell_would_misread(self):
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        before = self.refs()
+        for name in ("chore/a\u200bb", "chore/a\u202eb", "chore/a'b", "-chore/a", "@", "+chore/a"):
+            with self.assertRaises(CB.BranchError) as cm:
+                LS.rules_branch(str(self.w), rm(ALPHA), SID, name)
+            self.assertEqual(cm.exception.rc, 2, repr(name))
+        self.assertEqual(self.refs(), before)
+
+    def test_a_git_failure_is_not_a_refused_name(self):   # git 이 「이름이 틀렸다」(1) 고 답하지 못하면 3
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        before, real = self.refs(), CB.git
+        for failed in (124, 127, 128):
+            def broken(root, *args, **kw):
+                return (failed, "", "boom") if args[0] == "check-ref-format" else real(root, *args, **kw)
+            with mock.patch.object(CB, "git", broken):
+                with self.assertRaises(CB.BranchError) as cm:
+                    LS.rules_branch(str(self.w), rm(ALPHA), SID, "chore/alpha-rules")
+            self.assertEqual((cm.exception.rc, "boom" in str(cm.exception)), (3, True), failed)
+        self.assertEqual(self.refs(), before)
+
+    def test_repo_branch_rule_is_read_with_match(self):   # F10 — 규칙 문서의 정규식을 이름의 앞에서부터 맞춘다(`match`)
         self.put({RULE_DOC: "```regex\n^(chore|conductor)/[a-z0-9]+\n```\n"})
         LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
         with self.assertRaises(CB.BranchError) as cm:
@@ -540,7 +617,7 @@ class RulesBranch(TeamRepo):   # R3 AC17
         self.assertEqual((seen, bool(split)), (None, True))   # 양성 대조 — 정말 갈라졌다
         rc, out = self.ls("rules-branch", "--roadmap", rm(ALPHA), "--session", SID, "--branch", "chore/alpha-rules")
         self.assertEqual((rc, out.strip().splitlines()[-1:]),
-                         (1, ["[spec-distill] %s — %s" % (LS.FOREIGN_UNMEASURED, CB.visible(split))]), out)
+                         (1, ["[spec-distill] %s — %s" % (LS.FOREIGN_UNMEASURED, CB.visible(split)) + LS.SYNC_FIRST]), out)
         self.assertEqual(self.rc("rev-parse", "--verify", "-q", "refs/heads/chore/alpha-rules"), 1)
 
     def test_off_switch_tells_and_makes_nothing(self):   # 0 — 쓸 수 없어 알리고 넘어간다
@@ -575,6 +652,269 @@ class RulesState(TeamRepo):   # M8 — 같아짐 · 갈라짐
             self.assertEqual((got.base, got.verdict), (None, "갈라짐"), repr(text))
         self.write({base: LS.BASE_HEAD + main + "\n"})   # 양성 대조 — 바른 줄이면 올릴 것
         self.assertEqual(self.state().verdict, "올릴 것")
+
+    def without_rules_file(self):
+        self.g("rm", "-q", self.team.rules)
+        self.g("commit", "-qm", "규칙 파일 없음")
+        self.g("push", "-q", "origin", "trunk")
+
+    def test_first_line_of_a_roadmap_without_a_rules_file_can_be_raised(self):
+        self.without_rules_file()
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        self.assertEqual(self.state().verdict, "올릴 것")
+        self.assertEqual(LS.rules_state(str(self.w / "docs"), rm(ALPHA), self.tip()).verdict, "올릴 것")
+        self.put({self.team.rules: "- 다른 줄\n"})
+        self.assertEqual(self.state().verdict, "갈라짐")
+
+    def test_unreadable_rules_file_is_not_missing(self):
+        self.without_rules_file()
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW)
+        real = CB.git
+
+        def fail(root, *args, **kw):
+            return (128, "", "fatal: 시험") if args[:1] == ("ls-tree",) else real(root, *args, **kw)
+        with mock.patch.object(CB, "git", side_effect=fail):
+            got = self.state()
+        self.assertEqual((got.verdict, bool(got.why)), ("갈라짐", True))
+
+
+class RulesReplay(TeamRepo):   # AC1 — 올리지 못한 규칙 고침을 남의 끝 위에 다시 얹는다
+    X = "- [엑스] 엑스 줄 · 출처: a · 확인: b"
+    Y = "- [와이] 와이 줄 · 출처: a · 확인: b"
+
+    def build(self):
+        super().build()
+        self.m2 = self.clone("m2")
+        self.claim(repo=self.m2)
+        CB.ensure(str(self.m2), rm(ALPHA), SID)
+
+    def apart(self, mine, theirs, between=None):
+        """이쪽은 올리지 못한 채 mine, 저쪽은 theirs 를 하고 올린다. 그 뒤 이쪽이 다시 쓴다. (사본 줄들, 판정)."""
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        mine(str(self.w))
+        self.g("remote", "set-url", "origin", url)
+        if between:
+            between()
+        self.g("fetch", "-q", "origin", SPEC, repo=self.m2)   # 상태 브랜치만 — 기본 브랜치는 between 이 정한다
+        theirs(str(self.m2))
+        self.write({self.team.status: "다시\n"})
+        tip = self.tip()
+        return CB.read(str(self.w), tip, self.team.rules).splitlines(), LS.rules_state(str(self.w), rm(ALPHA), tip)
+
+    def edit(self, **kw):
+        return lambda root: LS.rules_edit(root, rm(ALPHA), SID, **kw)
+
+    def status_only(self, root):
+        CB.write(root, rm(ALPHA), SID, lambda base: {self.team.status: "남\n"}, "STATUS")
+
+    def main_moves(self, files):
+        def move():
+            self.put(files)
+            self.g("fetch", "-q", "origin", repo=self.m2)
+        return move
+
+    def test_the_same_line_added_on_both_sides_stays_once(self):
+        lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.X))
+        self.assertEqual((lines, state.verdict), ([TEAM_RULE, self.X], "올릴 것"))
+
+    def test_a_rule_dropped_on_either_side_stays_dropped(self):
+        lines, state = self.apart(self.edit(drop=TEAM_RULE), self.edit(add=self.X))
+        self.assertEqual((lines, state.verdict), ([self.X], "올릴 것"))
+
+    def test_a_rule_they_dropped_does_not_come_back(self):
+        lines, state = self.apart(self.edit(add=self.X), self.edit(drop=TEAM_RULE))
+        self.assertEqual((lines, state.verdict), ([self.X], "올릴 것"))
+
+    def test_first_edit_onto_a_branch_without_a_copy_keeps_every_rule(self):   # 7c441091#r3.1
+        lines, state = self.apart(self.edit(add=self.X), self.status_only)
+        self.assertEqual((lines, state.verdict), ([TEAM_RULE, self.X], "올릴 것"))
+
+    def test_later_edit_onto_a_branch_whose_copy_is_gone_keeps_every_rule(self):   # Review Focus 1
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+
+        def reset(root):
+            made = LS.rules_edit(root, rm(ALPHA), SID, reset=True).commit
+            self.assertIsNone(CB.read(root, made, self.team.rules))   # 양성 대조 — 원격의 사본이 정말 없어졌다
+        lines, _state = self.apart(self.edit(add=self.Y), reset)
+        self.assertEqual(lines, [TEAM_RULE, self.X, self.Y])
+
+    def test_two_first_lines_without_a_rules_file_both_stay(self):   # 62d33b33#r3.1
+        self.g("rm", "-q", self.team.rules)
+        self.g("commit", "-qm", "규칙 파일 없음")
+        self.g("push", "-q", "origin", "trunk")
+        self.g("fetch", "-q", "origin", repo=self.m2)
+        lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y))
+        self.assertEqual((sorted(lines), state.verdict), (sorted([self.X, self.Y]), "올릴 것"))
+
+    def test_different_starts_keep_the_older_one(self):
+        old = self.g("rev-parse", "origin/trunk")
+        lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y), self.main_moves({"other.md": "x\n"}))
+        self.assertEqual((state.base, state.verdict), (old, "올릴 것"))
+        self.assertEqual(sorted(lines), sorted([TEAM_RULE, self.X, self.Y]))
+
+    def test_rules_changed_between_the_starts_is_diverged_from_both_sides(self):
+        changed = self.main_moves({self.team.rules: TEAM_RULE + "\n- [새] 새 줄 · 출처: a · 확인: b\n"})
+        _lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y), changed)   # 내 쪽이 옛것
+        self.assertEqual(state.verdict, "갈라짐")
+
+    def test_rules_changed_before_my_start_is_diverged_too(self):   # 내 쪽이 새것 — 저쪽은 옛 기본 브랜치에서 출발한다
+        self.put({self.team.rules: TEAM_RULE + "\n- [새] 새 줄 · 출처: a · 확인: b\n"})
+        _lines, state = self.apart(self.edit(add=self.X), self.edit(add=self.Y))
+        self.assertEqual(state.verdict, "갈라짐")
+
+    def test_sync_tells_a_copy_that_diverged_while_it_was_replayed(self):
+        now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
+        self.put({self.team.rules: TEAM_RULE + "\n- [새] 새 줄 · 출처: a · 확인: b\n"})   # 저쪽은 옛 기본 브랜치에서 출발한다
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        before = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        self.assertEqual([n for n in before.notes if n.startswith(LS.DIVERGED)], [])   # 양성 대조 — 아직 갈라지지 않았다
+        self.g("remote", "set-url", "origin", url)
+        LS.rules_edit(str(self.m2), rm(ALPHA), SID, add=self.Y)
+        after = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        self.assertEqual(LS.rules_state(str(self.w), rm(ALPHA), self.tip()).verdict, "갈라짐")
+        self.assertEqual(len([n for n in after.notes if n.startswith(LS.DIVERGED)]), 1, after.notes)
+        again = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        self.assertEqual(len([n for n in again.notes if n.startswith(LS.DIVERGED)]), 1, again.notes)
+
+    def later_edit_onto_no_copy(self, theirs):   # 저쪽이 뺀 규칙이 되살아나면 갈라짐으로 나온다
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        lines, state = self.apart(self.edit(add=self.Y), theirs)
+        self.assertEqual((lines, state.verdict), ([TEAM_RULE, self.X, self.Y], "갈라짐"))
+
+    def test_a_later_edit_does_not_bring_back_a_rule_they_dropped_unsaid(self):
+        def drop_and_sync(root):
+            LS.confirm(root, rm(ALPHA), SID, self.tip(self.m2))
+            LS.rules_edit(root, rm(ALPHA), SID, drop=self.X)
+            CST.sync(root, rm(ALPHA), SID)
+            self.assertIsNone(CB.read(root, self.tip(self.m2), self.team.rules))   # 양성 대조 — 기본 브랜치와 같아져 지웠다
+        self.later_edit_onto_no_copy(drop_and_sync)
+
+    def test_a_later_edit_onto_a_copy_they_reset_is_diverged(self):
+        self.later_edit_onto_no_copy(self.edit(reset=True))
+
+    def later_edit_onto_another_start(self, files, verdict):
+        z, old = "- [제트] 제트 줄 · 출처: a · 확인: b", self.g("rev-parse", "origin/trunk")
+
+        def anew(root):
+            LS.rules_edit(root, rm(ALPHA), SID, reset=True)
+            LS.confirm(root, rm(ALPHA), SID, self.tip(self.m2))
+            LS.rules_edit(root, rm(ALPHA), SID, add=z)
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        lines, state = self.apart(self.edit(add=self.Y), anew, self.main_moves(files))
+        self.assertEqual((state.base, state.verdict), (old, verdict))
+        self.assertEqual((self.Y in lines, z in lines, self.X in lines), (True, True, False))
+
+    def test_a_later_edit_onto_a_copy_from_a_newer_start_keeps_the_older_one(self):
+        self.later_edit_onto_another_start({"other.md": "x\n"}, "올릴 것")
+
+    def test_a_later_edit_is_diverged_when_the_rules_changed_between_the_starts(self):
+        self.later_edit_onto_another_start({self.team.rules: TEAM_RULE + "\n- [새] 새 줄 · 출처: a · 확인: b\n"}, "갈라짐")
+
+    def two_edits_name_the_start_once(self, start):
+        base = self.team.path(LS.RULES_BASE_FILE)
+
+        def mine(root):
+            self.write({self.team.rules: TEAM_RULE + "\n", base: start})
+            LS.rules_edit(root, rm(ALPHA), SID, add=self.X)
+        _lines, state = self.apart(mine, self.edit(add=self.Y))
+        self.assertEqual((state.verdict, len(CB.read(str(self.w), self.tip(), base).splitlines())), ("갈라짐", 2))
+
+    def test_two_edits_from_an_unrelated_start_name_it_once(self):
+        self.two_edits_name_the_start_once(LS.BASE_HEAD + "e" * 40 + "\n")
+
+    def test_two_edits_without_a_start_record_name_it_once(self):
+        self.two_edits_name_the_start_once(None)
+
+    def diverged_from(self, start):   # 62d33b33#r3.2
+        base = self.team.path(LS.RULES_BASE_FILE)
+
+        def mine(root):
+            self.write({self.team.rules: TEAM_RULE + "\n" + self.X + "\n", base: LS.BASE_HEAD + start + "\n"})
+        lines, state = self.apart(mine, self.edit(add=self.Y))
+        self.assertEqual(state.verdict, "갈라짐")
+        self.assertIn(start[:8], state.why)
+        self.assertEqual(sorted(lines), sorted([TEAM_RULE, self.X, self.Y]))
+        self.assertIn(start, CB.read(str(self.w), self.tip(), base))
+
+    def test_unrelated_starts_stay_diverged_with_both_named(self):
+        self.diverged_from(self.g("commit-tree", "origin/trunk^{tree}", "-m", "관계없는 뿌리"))
+
+    def test_an_unreadable_start_stays_diverged_with_both_named(self):
+        self.diverged_from("e" * 40)
+
+    def test_an_unreadable_start_stays_diverged_when_replayed_again(self):
+        """출발한 규칙 글을 읽지 못해 같은 출발을 두 줄로 남긴 뒤 올리지 못했고, 저쪽이 같은 출발의 사본을 또 고쳤다."""
+        base, hook = self.team.path(LS.RULES_BASE_FILE), self.o / "hooks" / "update"
+
+        def starts():
+            return CB.read(str(self.w), self.tip(), base).splitlines()
+
+        def theirs(root):
+            LS.rules_edit(root, rm(ALPHA), SID, drop=TEAM_RULE)
+            LS.rules_edit(root, rm(ALPHA), SID, add=self.Y)
+            hook.parent.mkdir(exist_ok=True)
+            hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            hook.chmod(0o755)
+        with self.unreadable_rules("origin/trunk"):
+            _lines, state = self.apart(lambda root: self.write(
+                {self.team.rules: TEAM_RULE + "\n" + self.X + "\n", base: LS.BASE_HEAD + self.g("rev-parse", "origin/trunk") + "\n"}), theirs)
+        hook.unlink()
+        self.assertEqual((state.verdict, len(starts()), len(set(starts()))), ("갈라짐", 2, 1))   # 양성 대조 — 같은 줄 둘
+        LS.rules_edit(str(self.m2), rm(ALPHA), SID, drop=self.Y)
+        self.assertTrue(self.write({self.team.status: "또 다시\n"}).pushed)
+        self.assertEqual(LS.rules_state(str(self.w), rm(ALPHA), self.tip()).verdict, "갈라짐", starts())
+        self.assertEqual(len(starts()), 2)   # 다시 얹을 때마다 같은 줄이 늘지 않는다
+
+    def test_a_copy_dropped_by_sync_does_not_take_their_new_rule_with_it(self):   # sync 는 기본 브랜치와 같아진 사본만 지운다
+        now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
+        base = self.team.path(LS.RULES_BASE_FILE)
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        self.put({self.team.rules: TEAM_RULE + "\n" + self.X + "\n"})   # 규칙 PR 이 머지됐다
+        touched = self.foreign_edit("o1", {base: CB.read(str(self.w), self.tip(), base) + "\n"})
+        CST.sync(str(self.w), rm(ALPHA), SID, now=now)   # 확인되지 않은 남의 고침이 있어 지우지 않고 현황만 적는다
+        LS.confirm(str(self.w), rm(ALPHA), SID, self.tip())
+        self.assertEqual(self.rc("merge-base", "--is-ancestor", touched, self.tip()), 0)
+
+        def drop(root):
+            made = CST.sync(root, rm(ALPHA), SID, now=now).result.commit
+            changed = self.g("diff-tree", "-r", "--no-commit-id", "--name-only", made).split()
+            self.assertEqual(sorted(changed), sorted(TS.rules_paths(self.team)))   # 현황이 그대로라 되돌리기와 같은 두 파일만 바꿨다
+
+        def add(root):
+            LS.catch_up(root, ALPHA, self.tip(self.m2))
+            CB.write(root, rm(ALPHA), SID, lambda b: {self.team.rules: b.read(self.team.rules) + self.Y + "\n"}, "시험")
+        lines, state = self.apart(drop, add)
+        self.assertEqual((lines, state.verdict), ([TEAM_RULE, self.X, self.Y], "갈라짐"))
+
+    def test_a_reset_takes_their_new_rule_with_it(self):   # 되돌리기는 새 끝의 사본을 통째로 지운다 — 바로 올라갈 때와 같다
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X)
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
+        self.g("remote", "set-url", "origin", url)
+        self.foreign_edit("o1", {self.team.rules: TEAM_RULE + "\n" + self.X + "\n" + self.Y + "\n"}, fetch=False)
+        res = self.write({self.team.status: "다시\n"})
+        self.assertTrue(res.pushed)
+        self.assertEqual([CB.read(str(self.w), res.commit, p) for p in TS.rules_paths(self.team)], [None, None])
+
+    def test_an_unreadable_copy_is_not_replayed_as_a_missing_one(self):   # 없는 것으로 보면 되돌리기가 되어 저쪽 규칙까지 지운다
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        mine = LS.rules_edit(str(self.w), rm(ALPHA), SID, add=self.X).commit
+        self.g("remote", "set-url", "origin", url)
+        theirs = LS.rules_edit(str(self.m2), rm(ALPHA), SID, add=self.Y).commit
+        real = CB.git
+
+        def fail(root, *args, **kw):   # 그 커밋의 사본만 한때 읽히지 않는다 — blob 을 치우면 다시 얹기 전에 다른 git 이 먼저 멈춘다
+            return (128, "", "fatal: 시험") if args == ("cat-file", "blob", "%s:%s" % (mine, self.team.rules)) else real(root, *args, **kw)
+        with mock.patch.object(CB, "git", side_effect=fail), self.assertRaises(CB.BranchError) as cm:
+            self.write({self.team.status: "다시\n"})
+        self.assertEqual((cm.exception.rc, self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o)), (3, theirs))
+        self.write({self.team.status: "또\n"})   # 읽히게 된 뒤에는 이어서 올라간다
+        self.assertEqual(sorted(CB.read(str(self.w), self.tip(), self.team.rules).splitlines()), sorted([TEAM_RULE, self.X, self.Y]))
 
 
 class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
@@ -721,6 +1061,101 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         self.assertEqual(LS.settle(str(self.w), rm(ALPHA), SID, self.tip()), 0)
         self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(tip, "확인")])   # 확인 뒤에는 접힌다
 
+    def test_trust_write_that_cannot_start_leaves_the_finished_write_a_success(self):
+        """현황 쓰기와 규칙 물리기는 이미 끝났다 — 확인한 끝 기록을 고치지 못한 것만 알리고, 절은 그대로다."""
+        real, held = LS.uploaded_end, contextlib.ExitStack()
+
+        def then_hold(*args):   # 끝을 적기 바로 앞에서 다른 명령이 기계 상태를 잡는다
+            held.enter_context(cs.locked(cs.machine_path(state_root(str(self.w)), rm(ALPHA)).parent))
+            return real(*args)
+
+        def reset():
+            self.foreign_edit()
+            return LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
+        for name, run in (("sync", lambda: CST.sync(str(self.w), rm(ALPHA), SID)), ("rules-reset", reset)):
+            with self.subTest(name), mock.patch.object(cs, "LOCK_WAIT", 0.2), mock.patch.object(LS, "uploaded_end", then_hold), held:
+                notes, seen = run().notes, self.tip()
+                self.assertEqual(len([n for n in notes if n.startswith(LS.TRUST_NOT_WRITTEN)]), 1, notes)
+                self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), seen)   # 원격까지 갔다
+                self.assertNotIn((seen, "확인"), [(r["끝"], r["까닭"]) for r in self.rows()])
+
+    def test_holder_lost_before_the_trust_write_is_three(self):
+        """앞의 쓰기는 원격까지 갔지만 표지를 빼앗겼다 — 0 이 아니다. 끝을 옮길 때도, 버려진 「씀」 줄만 지울 때도 같다."""
+        d = cs.machine_path(state_root(str(self.w)), rm(ALPHA)).parent
+
+        def then_lose(real):
+            def run(*args):
+                cs.takeover(d, OTHER)
+                return real(*args)
+            return run
+        for name, main, cmd, step, foreign in (("sync", CST.main, "sync", "uploaded_end", False),
+                                               ("sync — 줄이기", CST.main, "sync", "_narrow", True),
+                                               ("rules-reset", CB.main, "rules-reset", "uploaded_end", True)):
+            with self.subTest(name):
+                cs.takeover(d, SID)
+                if foreign:
+                    self.foreign_edit(step)
+                    CB.record_own(str(self.w), rm(ALPHA), SID, [self.g("rev-parse", "origin/trunk")])
+                before, rows, told = self.tip(), self.rows(), io.StringIO()
+                with mock.patch.object(LS, step, then_lose(getattr(LS, step))), \
+                        contextlib.redirect_stderr(told), contextlib.redirect_stdout(io.StringIO()):
+                    rc = main(["--root", str(self.w), cmd, "--roadmap", rm(ALPHA), "--session", SID])
+                self.assertEqual(rc, 3, told.getvalue())
+                self.assertIn(LS.TRUST_NOT_WRITTEN, told.getvalue().splitlines()[0])   # 맞추기 명령이 첫 줄을 까닭으로 읽는다
+                self.assertEqual(LS.RESET_DONE in told.getvalue(), cmd == "rules-reset")
+                self.assertNotEqual(self.tip(), before)
+                self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), self.tip())
+                self.assertEqual([r for r in self.rows() if r["까닭"] == "확인"], [r for r in rows if r["까닭"] == "확인"])
+
+    def main_rc(self, main, cmd) -> tuple:
+        """명령줄로 부른 것과 같다 → (종료 코드, 표준 오류, 표준 출력)."""
+        err, out = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            rc = main(["--root", str(self.w), cmd, "--roadmap", rm(ALPHA), "--session", SID])
+        return rc, err.getvalue(), out.getvalue()
+
+    def test_lock_that_hides_a_lost_holder(self):
+        """잠금에서 먼저 막혀도 표지가 이 세션 것이 아니면 3 이다. 표지를 읽지 못했으면 잃었다고 하지 않는다."""
+        d = cs.machine_path(state_root(str(self.w)), rm(ALPHA)).parent
+        marker, real = d / cs.MARKER, LS.uploaded_end
+
+        def unreadable():
+            marker.unlink()
+            marker.symlink_to(d / "none")
+        for name, main, cmd, lose, want in (("sync", CST.main, "sync", lambda: cs.takeover(d, OTHER), 3),
+                                            ("표지 없음", CST.main, "sync", marker.unlink, 3),
+                                            ("표지를 읽지 못함", CST.main, "sync", unreadable, 0),
+                                            ("rules-reset", CB.main, "rules-reset", lambda: cs.takeover(d, OTHER), 3)):
+            with self.subTest(name), contextlib.ExitStack() as held:
+                if marker.is_symlink() or marker.exists():
+                    marker.unlink()
+                cs.takeover(d, SID)
+                self.foreign_edit("lost-" + cmd) if cmd == "rules-reset" else self.write({self.team.status: name + "\n"})
+
+                def lose_and_hold(*args):
+                    lose()
+                    held.enter_context(cs.locked(d))
+                    return real(*args)
+                with mock.patch.object(cs, "LOCK_WAIT", 0.2), mock.patch.object(LS, "uploaded_end", lose_and_hold):
+                    rc, err, out = self.main_rc(main, cmd)
+                self.assertEqual(rc, want, err + out)
+                self.assertIn(LS.TRUST_NOT_WRITTEN, err if want else out)
+                self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), self.tip())
+
+    def test_locked_from_the_start_is_three_and_the_next_sync_settles(self):
+        """만든 커밋을 기계 상태에 적는 앞 걸음부터 막히면 3 이다 — 커밋은 원격에 있고, 잠금이 풀린 뒤의 `sync` 가 끝을 옮긴다."""
+        before, d = self.tip(), cs.machine_path(state_root(str(self.w)), rm(ALPHA)).parent
+        with mock.patch.object(cs, "LOCK_WAIT", 0.2), cs.locked(d):
+            rc, err, out = self.main_rc(CST.main, "sync")
+        self.assertEqual(rc, 3, err + out)
+        self.assertNotIn(LS.TRUST_NOT_WRITTEN, err + out)
+        self.assertNotEqual(self.tip(), before)
+        self.assertEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA, repo=self.o), self.tip())
+        self.assertNotIn(self.tip(), [r["끝"] for r in self.rows()])
+        rc, err, out = self.main_rc(CST.main, "sync")
+        self.assertEqual(rc, 0, err + out)
+        self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(self.tip(), "확인")])
+
     def test_unreadable_machine_state_is_three(self):   # I11 — confirm 이 기계 상태를 읽지 못하면
         path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
         path.write_text(path.read_text(encoding="utf-8") + "\n## 확인한 끝\n\n| 끝 | 까닭 | 때 | 세션 |\n|---|---|---|---|\n| x | 씀 | - | - |\n", encoding="utf-8")
@@ -838,6 +1273,230 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
         pad(LS.OWN_ROWS_MAX + 1)
         self.assertEqual(LS.settle(str(self.w), rm(ALPHA), SID, self.tip(), notes), 1)
         self.assertEqual(notes, [LS.LONG_FOREIGN])
+
+    # ── 확인한 끝은 올라간 데까지만 ──
+
+    def offline(self):
+        url = self.g("remote", "get-url", "origin")
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        return lambda: self.g("remote", "set-url", "origin", url)
+
+    def tracked(self):
+        return self.g("rev-parse", "refs/remotes/origin/conductor/" + ALPHA)
+
+    def test_an_end_recorded_while_unpushed_does_not_block_the_next_confirm(self):
+        def by_sync():
+            CST.sync(str(self.w), rm(ALPHA), SID)
+
+        def by_confirm():
+            self.write({self.team.status: "s1\n"})
+            LS.confirm(str(self.w), rm(ALPHA), SID, self.tip())
+
+        def by_reset():
+            LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True)
+        for n, record in enumerate((by_sync, by_confirm, by_reset)):
+            with self.subTest(record.__name__):
+                if record is by_reset:
+                    self.foreign_edit("rules%d" % n)
+                back = self.offline()
+                try:
+                    record()
+                finally:
+                    back()   # 한 갈래가 실패해도 다음 갈래는 원격에 닿는다
+                self.assertEqual(TS.trust_of(self.rows())[0], self.tracked())
+                self.foreign_edit("o%d" % n, {self.team.status: "남 %d\n" % n}, fetch=False)
+                self.write({self.team.status: "다시 %d\n" % n})
+                self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID)[1][0], LS.NOTHING_TO_CONFIRM)
+
+    def test_confirm_records_the_shown_commit_even_when_the_local_branch_is_behind(self):
+        theirs = self.foreign_edit()
+        self.assertNotEqual(self.g("rev-parse", "refs/heads/conductor/" + ALPHA), theirs)
+        self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID, theirs)[0], theirs)
+        self.assertEqual(TS.trust_of(self.rows()), (theirs, frozenset()))
+
+    def test_confirm_without_a_known_uploaded_end_is_one_and_moves_nothing(self):
+        self.foreign_edit()
+        LS.catch_up(str(self.w), ALPHA, self.tip())
+        self.g("update-ref", "-d", "refs/remotes/origin/conductor/" + ALPHA)
+        before = self.rows()
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", self.tip())
+        self.assertEqual((rc, self.rows()), (1, before), out)
+        self.assertIn("sync", out)
+
+    def test_the_recorded_line_names_the_end_that_was_written(self):
+        back = self.offline()
+        tip = self.write({self.team.rules: TEAM_RULE + "\n- 내 줄\n"}).commit
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", tip)
+        self.assertEqual(rc, 0, out)
+        self.assertIn(LS.CONFIRMED % self.tracked(), out)
+        self.assertNotIn(LS.CONFIRMED % tip, out)
+        self.assertIn((tip, "씀"), [(r["끝"], r["까닭"]) for r in self.rows()])
+        back()
+
+    def test_the_recorded_end_never_moves_back(self):
+        old = self.tracked()
+        new = self.write({self.team.status: "y\n"}).commit
+        LS.confirm(str(self.w), rm(ALPHA), SID, new)
+        self.g("update-ref", "refs/remotes/origin/conductor/" + ALPHA, old)
+        self.write({self.team.status: "z\n"})
+        self.g("update-ref", "refs/remotes/origin/conductor/" + ALPHA, old)
+        self.assertEqual(LS.confirm_at(str(self.w), rm(ALPHA), SID, self.tip()).end, new)
+
+    def test_confirm_after_the_remote_was_rolled_back_records_the_older_end(self):   # 적힌 끝이 확인한 끝의 이력 밖이면 두지 않는다
+        fa = self.foreign_edit("a")
+        fb = self.foreign_edit("b", {self.team.rules: TEAM_RULE + "\n"})
+        LS.confirm(str(self.w), rm(ALPHA), SID, fb)
+        self.g("push", "-q", "--force", "origin", "%s:refs/heads/conductor/%s" % (fa, ALPHA), repo=self.t / "a")
+        self.g("fetch", "-q", "origin", "+" + SPEC)
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID, "--confirmed", fa)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(fa, "확인")])
+        self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID), (fa, (LS.NOTHING_TO_CONFIRM,)))
+        self.assertIsNotNone(LS.rules_edit(str(self.w), rm(ALPHA), SID, add=NEW).commit)
+
+    def test_without_origin_the_local_end_is_recorded(self):
+        self.g("remote", "remove", "origin")
+        tip = self.write({self.team.status: "y\n"}).commit
+        self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID, tip)[0], tip)
+
+    def test_an_unchanged_sync_pushes_what_is_left_behind(self):
+        now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
+        CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        old = self.tracked()
+        back = self.offline()
+        self.write({self.team.path("note.md"): "n\n"})
+        back()
+        for ref_there in (True, False):
+            with self.subTest(ref_there=ref_there):
+                self.g("push", "-q", "origin", ":refs/heads/conductor/" + ALPHA)   # git 이 추적 ref 도 함께 지운다
+                if ref_there:
+                    self.g("update-ref", "refs/remotes/origin/conductor/" + ALPHA, old)
+                out = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+                self.assertFalse(out.wrote)
+                local = self.g("rev-parse", "refs/heads/conductor/" + ALPHA)
+                self.assertNotEqual(local, old)   # 양성 대조 — 올릴 것이 남아 있었다
+                self.assertEqual(self.g("ls-remote", str(self.o), "refs/heads/conductor/" + ALPHA).split()[:1], [local])
+                self.assertEqual(self.tracked(), local)
+
+    def test_an_unchanged_sync_recounts_on_the_remote_tip_when_the_push_is_refused(self):
+        now = datetime.datetime(2026, 12, 25, 10, 0, tzinfo=datetime.timezone.utc)
+        CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        back = self.offline()
+        self.write({self.team.path("note.md"): "n\n"})
+        back()
+        theirs = self.foreign_edit("o1", {self.team.status: "남\n"}, fetch=False)
+        out = CST.sync(str(self.w), rm(ALPHA), SID, now=now)
+        self.assertTrue(out.wrote)
+        self.assertEqual(self.rc("merge-base", "--is-ancestor", theirs, self.tip()), 0)
+        self.assertEqual(CB.read(str(self.w), self.tip(), self.team.path("note.md")), "n\n")
+        self.assertEqual(CST.parse_status(CB.read(str(self.w), self.tip(), self.team.status)).session, SID[:8])
+        self.assertEqual(self.tracked(), self.g("rev-parse", "refs/heads/conductor/" + ALPHA))
+
+    def test_sync_makes_the_tracking_ref_when_the_fetch_setting_skips_it(self):
+        self.g("config", "remote.origin.fetch", "+refs/heads/trunk:refs/remotes/origin/trunk")
+        self.g("update-ref", "-d", "refs/remotes/origin/conductor/" + ALPHA)
+        CST.sync(str(self.w), rm(ALPHA), SID)
+        self.assertEqual(self.tracked(), self.g("rev-parse", "refs/heads/conductor/" + ALPHA))
+
+    # ── 큰 고침은 파일로 · 가르지 못한 때도 이 기계의 고침을 보인다 (AC2) ──
+
+    BIG = "".join("- [큰%d] 줄 · 출처: a · 확인: b\n" % n for n in range(3000))
+
+    def report_file(self):
+        found = sorted((cs.machine_dir(state_root(str(self.w)), rm(ALPHA)) / "files" / "report").glob("*/report.txt"))
+        self.assertEqual(len(found), 1)
+        return found[0]
+
+    def lose_the_confirmed_end(self):
+        """이 레포에 없는 커밋을 확인한 끝으로 적는다 — 그 끝으로는 가르지 못한다."""
+        path = cs.machine_path(state_root(str(self.w)), rm(ALPHA))
+        data = cs.load(path, rm(ALPHA))
+        data[cs.TRUST].append({"끝": "e" * 40, "까닭": "확인", "때": CB.stamp(), "세션": SID})
+        cs.save(path, rm(ALPHA), data, SID)
+
+    def test_a_large_foreign_edit_goes_to_a_file(self):
+        self.foreign_edit("small")
+        self.foreign_edit("big", {self.team.rules: self.BIG + "- 제어\x1b글자\n"})
+        for _ in range(2):   # 같은 끝에서 다시 불러도 보고 파일은 하나다
+            rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+            self.assertEqual(rc, 1)
+            self.assertLess(len(out.encode("utf-8")), 4000)
+            path = self.report_file()
+            self.assertIn(str(path), out)
+            self.assertIn(LS.FOREIGN % 2, out)   # 남이 올린 커밋 둘 — 전문을 파일로 옮겨도 개수는 화면에 남는다
+            self.assertEqual(out.strip().splitlines()[-1], LS.CONFIRM_TIP % self.tip())
+            full = path.read_text(encoding="utf-8")
+            self.assertIn("│ +- [큰2999] 줄", full)
+            self.assertIn("제어\\x1b글자", full)
+            self.assertNotIn("\x1b", full)
+            path.write_text("옛 보고\n", encoding="utf-8")   # 다음 부름이 새로 쓴다
+
+    def test_a_large_own_list_alone_goes_to_a_file(self):
+        mine = [self.write({self.team.rules: "- 내 줄 %d\n" % n}).commit for n in range(3)]
+        buf = io.StringIO()   # 한도를 낮추려고 같은 프로세스에서 부른다
+        with mock.patch.object(L, "SCREEN_MAX_BYTES", 100), contextlib.redirect_stdout(buf):
+            rc = CB.main(["--root", str(self.w), "confirm", "--roadmap", rm(ALPHA), "--session", SID])
+        out = buf.getvalue()
+        self.assertEqual(rc, 0, out)
+        self.assertIn(str(self.report_file()), out)
+        self.assertIn(LS.CONFIRM_TIP % self.tip(), out.strip().splitlines()[-1])
+        full = self.report_file().read_text(encoding="utf-8")
+        self.assertEqual([c for c in mine if c[:8] not in full], [])
+
+    def test_the_limit_counts_the_mark_put_on_every_line(self):   # 한도는 화면에 나갈 글로 잰다
+        for n in range(3):
+            self.write({self.team.rules: "- 내 줄 %d\n" % n})
+        bare = len(("\n".join(LS.confirm(str(self.w), rm(ALPHA), SID)[1]) + "\n").encode("utf-8"))
+        for limit, spilled in ((bare, True), (bare + 1000, False)):
+            buf = io.StringIO()
+            with mock.patch.object(L, "SCREEN_MAX_BYTES", limit), contextlib.redirect_stdout(buf):
+                rc = CB.main(["--root", str(self.w), "confirm", "--roadmap", rm(ALPHA), "--session", SID])
+            self.assertEqual((rc, "report.txt" in buf.getvalue()), (0, spilled), buf.getvalue())
+
+    def test_an_unwritable_report_is_three_and_confirms_nothing(self):
+        self.foreign_edit("big", {self.team.rules: self.BIG})
+        files = cs.machine_dir(state_root(str(self.w)), rm(ALPHA)) / "files"
+        files.mkdir()
+        (files / "report").write_text("", encoding="utf-8")   # 폴더 자리에 파일이 있어 만들지 못한다
+        before = self.rows()
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual((rc, self.rows()), (3, before), out[:2000])
+        self.assertNotIn(self.tip(), out)
+
+    def test_own_commits_are_shown_when_the_confirmed_end_is_gone(self):   # 36-RC8
+        mine = self.write({self.team.rules: "- 내 줄\n"}).commit
+        self.lose_the_confirmed_end()
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("  %s · %s" % (mine[:8], self.team.rules), out)
+        self.assertIn(LS.WHY_UNMEASURED % LS.WHY_END_GONE % ("e" * 8), out)
+
+    def test_an_own_commit_that_cannot_be_read_does_not_stop_the_report(self):
+        mine = self.write({self.team.rules: "- 내 줄\n"}).commit
+        for text in ("a\n", "b\n"):   # 끝의 커밋은 읽힌다
+            self.write({self.team.status: text})
+        tree = self.g("rev-parse", mine + "^{tree}")
+        (self.w / ".git" / "objects" / tree[:2] / tree[2:]).unlink()
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("  %s · %s" % (mine[:8], LS.PATHS_UNREAD), out)
+        self.assertEqual(out.strip().splitlines()[-1], LS.CONFIRM_TIP % self.tip())
+
+    def test_own_commits_are_shown_when_a_foreign_merge_blocks_the_count(self):   # 36-RC8 — 이력 전부에서 다시 세도 가르지 못한 때
+        mine = self.write({self.team.rules: "- 내 줄\n"}).commit
+        last = self.write({self.team.status: "s\n"}).commit
+        other = self.clone("merger")
+        self.g("fetch", "-q", "origin", SPEC, repo=other)
+        tree = self.g("rev-parse", last + "^{tree}", repo=other)
+        side = self.g("commit-tree", tree, "-p", mine, "-m", "B", repo=other)
+        merge = self.g("commit-tree", tree, "-p", last, "-p", side, "-m", "M", repo=other)
+        self.g("push", "-q", "origin", "%s:refs/heads/conductor/%s" % (merge, ALPHA), repo=other)
+        self.g("fetch", "-q", "origin", SPEC)
+        rc, out = self.ls("confirm", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("  %s · %s" % (mine[:8], self.team.rules), out)
+        self.assertIn(LS.WHY_UNMEASURED % LS.WHY_MERGES % 1, out)   # 까닭은 머지다 — 확인한 끝을 탓하지 않는다
+        self.assertNotIn("  %s · " % last[:8], out)   # 지켜보는 경로를 바꾸지 않은 내 커밋은 싣지 않는다
 
 
 if __name__ == "__main__":
