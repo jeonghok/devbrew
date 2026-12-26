@@ -36,14 +36,14 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
 - 항목: C1
 
 ### E3 — 이미 커밋된 절대 경로 바꾸기
-- 의도: 공개 레포의 문서에 홈 폴더 이름이 든 절대 경로가 남지 않게 한다
+- 의도: 공개 레포의 문서에 홈 폴더 이름이 든 절대 경로가 남지 않고 새로 생기지도 않게 한다
 - 범위:
-  - 한다: 기본 브랜치의 파일에 든 홈 폴더 경로를 레포 기준 경로로 바꾸기(2026-12-25 기준 파일 180개 2,002줄, 컨텍스트 쌓기 상태 파일 16개 809줄 포함), 사용자의 말을 옮긴 기록에서도 경로만 바꾸고 나머지 글자는 그대로 두기, 지금 열린 PR 들이 머지된 뒤에 시작하기
+  - 한다: 새 계획 문서와 새로 옮겨 적는 사용자의 말에 전체 경로가 들어가지 않게 하기, 기본 브랜치의 파일에 든 홈 폴더 경로를 레포 기준 경로로 바꾸기(2026-12-26 기준 파일 197개 2,228곳, 2026-12-26 에 열려 있던 PR #566 ~ #571 이 모두 끝난 뒤에 시작), 사용자의 말을 옮긴 기록에서도 경로만 바꾸고 나머지 글자는 그대로 두기(예외 하나 — E5.said.md 와 R5.said.md 의 말 U-49f95ded 는 경로도 그대로 둔다)
   - 안 한다: git 이력 다시 쓰기, 비공개 시험용 레포의 경로 바꾸기, 앞으로 만드는 상태 파일의 경로 고치기(앞 에픽이 한다)
 - 의존: E2
-- 브랜치: docs/repo-relative-paths
+- 브랜치: fix/plan-relative-paths, docs/repo-relative-paths
 - 묶음: E3.md
-- 경로 예약: docs/archive/, docs/superpowers/interview/, plugins/quality-gates/tests/test_verdict_vocabulary.sh, plugins/spec-distill/tests/test_conductor_branch.py, plugins/spec-distill/tests/test_conductor_status.py, plugins/spec-distill/tests/test_session_fixture.py, tools/suite/test_suite_timing.py
+- 경로 예약: docs/archive/, docs/superpowers/intent/, docs/superpowers/interview/, docs/superpowers/plans/, docs/superpowers/roadmaps/, docs/superpowers/specs/, plugins/quality-gates/tests/test_verdict_vocabulary.sh, plugins/spec-distill/CHANGELOG.md, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/intent-sync/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md, plugins/spec-distill/references/brief-handoff.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/user-words.md
 
 ## 지휘 절차
 
@@ -79,6 +79,13 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
 - 바뀜: 바뀐 에픽 E3 「그래」
 - 원문:
   - 「그래」
+
+### 2026-12-26 · E3 에 새로 생기는 것 막기를 더해 PR 을 둘로 나누고, 브랜치와 경로 예약을 설계에 맞춘다
+- 바뀜: 바뀐 에픽 E3 「2」 · 「고친다 — 새 말씀도 경로만 바꾸기」 · 「이 말씀만 경로 남기기」
+- 원문:
+  - 「2」
+  - 「고친다 — 새 말씀도 경로만 바꾸기」
+  - 「이 말씀만 경로 남기기」
 
 ## 위험 번호표
 
