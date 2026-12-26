@@ -113,6 +113,8 @@ fi
 x_rc=0
 # 새 형식(layout: team) — 생성기가 로드맵 폴더 밖에 깐 공통 문서 가운데 기본 브랜치에 없는 것도 뺀다. 옛 형식이면 빈 목록이다.
 common=""
+extra=""
+p=""
 [ -z "$rdir" ] || common="$(python3 "$SD/scripts/roadmap_write.py" common-docs --roadmap "$r7" --base "refs/remotes/origin/${def}")" || x_rc=$?
 set --
 while IFS= read -r p; do [ -z "$p" ] || set -- "$@" ":(exclude,literal)${p}"; done <<DEVBREW_COMMON_EOF

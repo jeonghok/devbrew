@@ -242,6 +242,7 @@ def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --ro
 # skill 본문에는 위치 인자 토큰을 쓰지 않으므로 배열에 담는다(bash 와 zsh 에서 같다).
 common="$(python3 "$SD/scripts/roadmap_write.py" common-docs --roadmap "$r7" --base "refs/remotes/origin/${def}")" || { echo "[spec-distill] 커밋하지 않았다 — 함께 커밋할 공통 문서를 가리지 못했다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 DOCS=()
+p=""
 while IFS= read -r p; do [ -z "$p" ] || DOCS+=("${top}/${p}"); done <<DEVBREW_COMMON_EOF
 ${common}
 DEVBREW_COMMON_EOF
