@@ -1077,14 +1077,14 @@ def ensure(root, roadmap_rel: str, session: str) -> Result:
 
 # ── 지우기 ───────────────────────────────────────────────────────────────────
 
-def _counts_line(left: dict) -> str:
-    return "남은 대기 줄 %d · 안 올린 규칙 고침 %d줄" % (left["pending"], left["rules"])
+def _counts_line(cstat, left: dict) -> str:
+    return "남은 대기 줄 %d · 안 올린 규칙 고침 %s" % (left["pending"], cstat.gap_text(left["rules"]))
 
 
 def _count_report(cstat, root, roadmap_rel: str, tip: str, lead: str = "") -> str:
     """수 둘 줄과 그 수를 센 끝(40자) 줄 — 확인은 이 끝을 `--confirmed` 로 받는다."""
     return ("%s%s — 지우려면 사용자 확인 뒤 `--confirmed <수를 센 끝>` 을 붙여 다시 부른다\n수를 센 끝: %s"
-            % (lead, _counts_line(cstat.leftovers(root, roadmap_rel, tip)), tip))
+            % (lead, _counts_line(cstat, cstat.leftovers(root, roadmap_rel, tip)), tip))
 
 
 def _counted_tip_ok(counted: str, tip: str) -> bool:

@@ -190,7 +190,7 @@ class Show(CrossRepo):
         self.assertIn("다른 로드맵과 닿는 것 (계산 %s)\n" % at(20).astimezone().strftime("%H:%M"), out)   # 읽는 기계의 시각으로 낸다
         self.assertIn("- 예약 겹침: src/shared.py — %s B1(설계 중) · 이 로드맵 A1(설계 중) (PR 상태 미확인)\n" % BETA, out)
         self.assertIn("- 바꾼 파일 겹침: src/shared.py — %s feature/b1 · 이 로드맵 feature/a1 (PR 상태 미확인)\n" % BETA, out)
-        self.assertIn("- 판 번호: x — 기본 브랜치 1.0.0 · 1.1.0 을 둘이 잡았다(이 로드맵 feature/a1 · %s feature/b1) — 먼저 머지되는 쪽이 그 번호, 뒤쪽은 다시 잡는다\n" % BETA, out)
+        self.assertIn("- 판 번호: x — 기본 브랜치 1.0.0 · 1.1.0 을 둘이 잡았다(이 로드맵 feature/a1 · %s feature/b1)\n" % BETA, out)
         self.assertNotIn("닿는 것 없음", out)
         self.assertNotIn("기본 브랜치의 움직임", out)                       # 앞선 커밋이 없다
         self.put({"src/a.py": "moved\n"})

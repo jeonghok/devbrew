@@ -6,6 +6,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_c
 """
 from __future__ import annotations
 
+import contextlib
 import datetime
 import os
 import socket
@@ -21,6 +22,7 @@ import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CS  # noqa: E402
+import leader_seat as LS  # noqa: E402
 from state_path import state_root  # noqa: E402
 
 KST = datetime.timezone(datetime.timedelta(hours=9))
@@ -142,6 +144,60 @@ class Shape(StatusRepo):
         self.assertEqual(CS.rules_gap(self.w, rm(ALPHA), CB.local_tip(self.w, ALPHA)), 3)   # 뺀 줄 1 + 더한 줄 2
         CS.sync(self.w, rm(ALPHA), SID, now=T0)
         self.assertIn("## 안 올린 규칙 고침\n- 3줄\n", self.status_text())
+
+    @contextlib.contextmanager
+    def unreadable_blob(self, commit):
+        """그 커밋의 규칙 파일 blob 을 잠시 치운다 — 파일은 트리에 있고 git 이 읽지 못한다."""
+        oid = self.g("rev-parse", "%s:%s" % (commit, self.team.rules))
+        blob = self.w / ".git" / "objects" / oid[:2] / oid[2:]
+        away = blob.with_name(blob.name + ".away")
+        blob.rename(away)
+        try:
+            self.assertIsNone(CB.read(self.w, commit, self.team.rules))   # 양성 대조 — 정말 읽지 못한다
+            yield
+        finally:
+            away.rename(blob)
+
+    def test_unreadable_rules_copy_is_not_zero_unpushed_edits(self):
+        self.put({self.team.rules: "- 규칙 하나\n"})
+        self.g("push", "-q", "origin", "trunk")
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.rules: "- 규칙 하나\n"}, "규칙")
+        delete = ("conductor_branch.py", "delete")
+        branch = ("conductor_branch.py", "rules-branch", "--branch", "chore/alpha-rules")
+
+        def run(script, cmd, *more):
+            p = subprocess.run([sys.executable, str(SCRIPTS / script), "--root", str(self.w), cmd, "--roadmap", rm(ALPHA),
+                                "--session", SID, *more], cwd=str(self.w), env=ENV, capture_output=True, encoding="utf-8")
+            return p.returncode, p.stdout + p.stderr
+
+        def section(tip):
+            status = CS.build_status(self.w, rm(ALPHA), SID, tip, now=T0)
+            self.assertEqual(CS.parse_status(CS.render_status(status)), status)
+            return status.sections[CS.STATUS_SECTIONS[-1]]
+
+        tip = CB.local_tip(self.w, ALPHA)
+        self.assertEqual((CS.rules_gap(self.w, rm(ALPHA), tip), section(tip)), (0, ["0줄"]))   # 양의 짝 — 사본이 정본과 같다
+        self.assertIn("안 올린 규칙 고침 0줄", run(*delete)[1])
+        rc, out = run(*branch)
+        self.assertEqual(rc, 1, out)
+        self.assertIn(LS.NOTHING, out)
+
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.rules: "- 규칙 하나\n- 규칙 둘\n"}, "규칙")
+        tip = CB.local_tip(self.w, ALPHA)
+        for side, commit in (("사본", tip), ("정본", self.g("rev-parse", "origin/trunk"))):
+            with self.subTest(side), self.unreadable_blob(commit):
+                self.assertIsNone(CS.rules_gap(self.w, rm(ALPHA), tip))
+                self.assertNotRegex(section(tip)[0], r"\d")
+                rc, out = run(*delete)
+                self.assertEqual(rc, 1, out)
+                self.assertIn(CS.STATUS_SECTIONS[-1], out)                # 규칙 칸은 빠지지 않는다
+                self.assertNotRegex(out, CS.STATUS_SECTIONS[-1] + r" \d")   # 수를 말하지 않는다
+                self.assertIn("수를 센 끝: " + tip, out)
+                if side == "사본":
+                    rc, out = run(*branch)
+                    self.assertEqual(rc, 3, out)
+                    self.assertNotIn(LS.NOTHING, out)
+                    self.assertIsNone(CB.branch_tip.resolve(self.w, "refs/heads/chore/alpha-rules"))
 
 
 class Sync(StatusRepo):

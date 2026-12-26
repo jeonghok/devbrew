@@ -452,7 +452,7 @@ def rules_branch(root, roadmap_rel: str, session: str, branch: str) -> str:
     """기본 브랜치 끝 위에 규칙 파일만 상태 브랜치의 사본 글로 바꾼 커밋 하나를 만들어 로컬 브랜치 `branch` 로 둔다.
     올리지 않는다. 만든 커밋(40자)을 돌려준다. 쓸 수 없으면 BranchError(0, 알림). 규칙 쪽에 확인되지 않은 남의 고침이 있거나
     재지 못하면 · 올릴 규칙 고침이 없으면 · 갈라졌으면(둘의 차이를 싣는다 — 기본 브랜치의 규칙을 읽지
-    못했으면 까닭만) BranchError(1). 이름이 맞지 않으면 2 · 이미 있으면 3."""
+    못했으면 까닭만) BranchError(1). 상태 브랜치의 사본을 읽지 못하면 3. 이름이 맞지 않으면 2 · 이미 있으면 3."""
     CB._need_marker(root, roadmap_rel, session)
     why = CB.availability(root, roadmap_rel)
     if why:
@@ -460,6 +460,7 @@ def rules_branch(root, roadmap_rel: str, session: str, branch: str) -> str:
     team = CB.team_of(root, roadmap_rel)
     _check_branch_name(root, branch)
     seen = _read_tip(root, team.name)
+    _rules_text(root, seen, team, COPY_AT)   # 읽지 못한 사본을 없는 사본으로 보고 「올릴 것이 없다」 고 하지 않는다
     found = foreign(root, roadmap_rel, seen, TS.rules_paths(team))
     if found is None:
         raise CB.BranchError(1, FOREIGN_UNMEASURED + REFUSE_TAIL)
