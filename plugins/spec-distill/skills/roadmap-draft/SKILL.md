@@ -239,29 +239,44 @@ d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 # 새 형식(layout: team) — 생성기가 로드맵 폴더 밖에 깐 공통 문서 가운데 기본 브랜치에 없는 것도 같은 커밋에 넣는다. 옛 형식이면 빈 목록이다.
-# skill 본문에는 위치 인자 토큰을 쓰지 않으므로 배열에 담는다(bash 와 zsh 에서 같다).
 common="$(python3 "$SD/scripts/roadmap_write.py" common-docs --roadmap "$r7" --base "refs/remotes/origin/${def}")" || { echo "[spec-distill] 커밋하지 않았다 — 함께 커밋할 공통 문서를 가리지 못했다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-DOCS=()
+# 경로는 위에서 판정한 로드맵 폴더의 부모에서 짓고, 위 목록은 그 가운데 무엇을 넣을지만 가린다.
+DOC_L=""
+DOC_W=""
+DOC_H=""
+other=""
 p=""
-while IFS= read -r p; do [ -z "$p" ] || DOCS+=("${top}/${p}"); done <<DEVBREW_COMMON_EOF
+while IFS= read -r p; do
+  case "${p:+${top}/${p}}" in
+    "") ;;
+    "${RDIR%/*}/leader/CLAUDE.md")
+      DOC_L="${RDIR%/*}/leader/CLAUDE.md" ;;
+    "${RDIR%/*}/worker/CLAUDE.md")
+      DOC_W="${RDIR%/*}/worker/CLAUDE.md" ;;
+    "${RDIR%/*}/HANDBOOK.md")
+      DOC_H="${RDIR%/*}/HANDBOOK.md" ;;
+    *) other="$p" ;;
+  esac
+done <<DEVBREW_COMMON_EOF
 ${common}
 DEVBREW_COMMON_EOF
-for p in "${DOCS[@]}"; do FILES="${FILES} · ${p}"; done
-[ "${#DOCS[@]}" -eq 0 ] || python3 "$SD/scripts/state_path.py" path-inside --root "$top" "${DOCS[@]}" || { echo "[spec-distill] 커밋하지 않았다 — 공통 문서 가운데 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+[ -z "$other" ] || { echo "[spec-distill] 커밋하지 않았다 — 공통 문서 목록에 이 펜스가 모르는 경로가 있다(${other}). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+FILES="${FILES}${DOC_L:+ · ${DOC_L}}${DOC_W:+ · ${DOC_W}}${DOC_H:+ · ${DOC_H}}"
+[ -z "${DOC_L}${DOC_W}${DOC_H}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "$top" ${DOC_L:+"$DOC_L"} ${DOC_W:+"$DOC_W"} ${DOC_H:+"$DOC_H"} || { echo "[spec-distill] 커밋하지 않았다 — 공통 문서 가운데 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-st="$(git -C "$top" status --porcelain --untracked-files=all -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} "${DOCS[@]}" 2>/dev/null)" || st="?"
+st="$(git -C "$top" status --porcelain --untracked-files=all -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DOC_L:+"$DOC_L"} ${DOC_W:+"$DOC_W"} ${DOC_H:+"$DOC_H"} 2>/dev/null)" || st="?"
 # git 이 무시하는 공통 문서는 위 목록에 나오지 않는다 — 추적되지 않으면 이미 커밋된 것이 아니다.
-for p in "${DOCS[@]}"; do [ -n "$(git -C "$top" ls-files -- "$p")" ] || st="?"; done
+for p in ${DOC_L:+"$DOC_L"} ${DOC_W:+"$DOC_W"} ${DOC_H:+"$DOC_H"}; do [ -n "$(git -C "$top" ls-files -- "$p")" ] || st="?"; done
 if [ -z "$st" ] && [ -n "$(git -C "$top" ls-files -- "$STATE_F")" ] && [ -n "$(git -C "$top" ls-files -- "$RDIR")" ]; then
   echo "[spec-distill] 로드맵 폴더 · 상태 파일은 이미 커밋돼 있다 — $(git -C "$top" rev-parse --short HEAD) (${cur})"
   exit 0
 fi
 [ -z "${NEW_B}${NEW_A}" ] || echo "[spec-distill] 아직 커밋된 적 없는 결과물 · audit 을 같은 커밋에 넣는다: ${NEW_B}${NEW_B:+${NEW_A:+ · }}${NEW_A}"
 c_rc=0
-git -C "$top" add -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} "${DOCS[@]}" || c_rc=$?
-[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(roadmap): $(basename -- "$RDIR") 로드맵 · 분해안" -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} "${DOCS[@]}" || c_rc=$?
+git -C "$top" add -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DOC_L:+"$DOC_L"} ${DOC_W:+"$DOC_W"} ${DOC_H:+"$DOC_H"} || c_rc=$?
+[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(roadmap): $(basename -- "$RDIR") 로드맵 · 분해안" -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DOC_L:+"$DOC_L"} ${DOC_W:+"$DOC_W"} ${DOC_H:+"$DOC_H"} || c_rc=$?
 if [ "$c_rc" -ne 0 ]; then
   echo "[spec-distill] 커밋하지 않았다 — 커밋이 실패했다(rc ${c_rc}). 확인한 뒤 직접 커밋하라: ${FILES}"
 else

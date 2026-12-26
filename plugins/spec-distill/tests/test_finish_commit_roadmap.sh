@@ -223,6 +223,13 @@ o="$(runr "$c")"
 assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "1 " "모르는 형식: 커밋도 stage 도 하지 않는다"
 assert_contains "$o" "layout: nope" "모르는 형식: common-docs 의 까닭을 보인다"
 assert_contains "$o" "[spec-distill] 커밋하지 않았다 — " "모르는 형식: 커밋하지 않았다는 줄을 낸다"
+# common_docs 에 펜스가 모르는 경로가 늘면 빠뜨린 채 커밋하지 않고 멈춘다
+mkdir -p "$T/more"; cp -RL "$SD/." "$T/more/"
+printf '\n\n_docs = common_docs\ndef common_docs(roadmaps_dir):\n    return _docs(roadmaps_dir) + (roadmaps_dir.rstrip("/") + "/NEW.md",)\n' >> "$T/more/scripts/team_layout.py"
+c="$(mk team-more)"; team_mk "$c" || no "픽스처 team-more"; printf '# 새 공통 문서\n' > "$c/$RMS/NEW.md"
+n="$(nhead "$c")"; o="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$T/more" bash -c "${rcf//"$RPH"/$c/$STEM.md}" 2>&1 )"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "모르는 공통 문서: 커밋도 stage 도 하지 않는다"
+assert_contains "$(printf '%s\n' "$o" | grep '커밋하지 않았다')" "$RMS/NEW.md" "모르는 공통 문서: 그 경로를 보인다"
 # 옛 형식의 짝 — 로드맵 폴더 옆에 손으로 둔 HANDBOOK.md 는 커밋되지 않는다
 c="$(mk old-hb)"; roadmap "$c"; brief7 "$c" "$DEC"; kept "$c"; printf '# 손으로 둔 문서\n' > "$c/$RMS/HANDBOOK.md"
 o="$(runr "$c")"
