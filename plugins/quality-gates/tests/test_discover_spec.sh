@@ -375,8 +375,11 @@ done
 
 # 9 — --base 없이 기본 브랜치를 못 찾으면 고치는 법을 자기 이름으로 stderr 에 낸다(R 에는 origin/HEAD 가 없다).
 NODEF="discover-spec.sh: 기본 브랜치를 찾지 못했다 — origin/HEAD 가 없거나 가리키는 브랜치가 없다. git remote set-head origin --auto 로 고친다"
-err="$( cd "$R" && PATH="$B:$PATH" GH_LOG="$T/gh.log" bash "$D" --intent-out "$T/intent.md" 2>&1 >/dev/null )"
+err="$( cd "$R" && PATH="$B:$PATH" GH_LOG="$T/gh.log" bash "$D" --intent-out "$T/intent.md" 2>&1 >"$T/nobase.json" )"
 assert_contains "$err" "$NODEF" "origin/HEAD 없음 → stderr 에 set-head 안내"
+# 그때는 마지막 커밋 하나만 본다 — 앞 커밋들에도 트레일러가 있지만 실리는 것은 마지막 커밋의 설계문서뿐이다.
+assert_eq "$(key intent_source < "$T/nobase.json")" "spec-trailer" "origin/HEAD 없음 → 마지막 커밋의 Spec: 트레일러가 의도 출처다"
+assert_eq "$(spec_list < "$T/nobase.json")" "$SP/new-design.md" "origin/HEAD 없음 → 마지막 커밋의 설계문서만 싣는다"
 err="$( cd "$R" && PATH="$B:$PATH" GH_LOG="$T/gh.log" bash "$D" --intent-out "$T/intent.md" --base "$BASE" 2>&1 >/dev/null )"
 assert_not_contains "$err" "set-head" "--base 를 주면 기준선을 풀지 않아 안내가 없다(양의 짝)"
 git -C "$R" update-ref refs/remotes/origin/main "$BASE"
