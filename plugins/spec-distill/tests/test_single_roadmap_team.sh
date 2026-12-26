@@ -157,6 +157,68 @@ PY
   assert_contains "$(sed -n '/읽을 것/,/^쓸 것/p' "$T/b.txt")" "$J/design.md" "${is}: 읽을 것에 옮긴 설계문서가 있다"
 }
 
+# drafted <새 폴더> — 나눈 일의 brief 로 에픽 둘짜리 새 형식 로드맵을 만들어 커밋한 레포. BRIEF · ST(상태 파일) · RM · TM 을 세운다
+drafted() {
+  repo_copy "$1" team || return 1
+  BRIEF=docs/tv/brief.md; ST=docs/tv/brief.state.md; TM="${RD}brief"; RM="$TM/roadmap.md"
+  g checkout -q -b feature/draft
+  printf '\n분해됨 — %s\n' "$RM" >> "$W/$BRIEF"
+  put "$ST" "$(printf '# 상태\n\n## 분해안\n\n%s\n%s\n%s\n%s' \
+    '| 번호 | 이름 | 종류 | 의도 | 범위 | 의존 | 브랜치 | 경로 예약 | 배정 번호 | 받는 것 | 넘기는 것 | 지시 원문 범위 |' \
+    '|---|---|---|---|---|---|---|---|---|---|---|---|' \
+    '| E1 | 첫 일 | 묶음 | 첫 일을 한다 | 한다 읽기 / 안 한다 쓰기 | 없음 | feature/draft-e1 | src/a/ | C1 · D2 · S1 · S2 | 없음 | 없음 | 2–4 |' \
+    '| E2 | 둘째 일 | 묶음 | 둘째 일을 한다 | 한다 쓰기 / 안 한다 읽기 | 없음 | feature/draft-e2 | src/b/ | C3 · OQ1 · S3 · S4 | 없음 | 없음 | 5–7 |')"
+  g add -- "$BRIEF" && g commit -qm "나눈 brief" || return 1
+  (cd "$W" && python3 "$RW" original --brief "$BRIEF" --out "$TM" \
+    && python3 "$RW" create --layout team --brief "$BRIEF" --audit docs/tv/brief.audit.md --plan-table "$ST" --out "$TM" \
+      --title "나눈 일" --date 2026-01-05 --approval "이대로 승인") > "$T/out.txt" 2>&1 || return 1
+  g add -- docs && g commit -qm "로드맵"
+}
+
+# undo <folders|record> — `skills/roadmap-draft/SKILL.md` 「되돌아가는 길」 의 2 · 3 · 5: 생성 기록의 파일을 지우고(folders 면 빈 결과 폴더만 남은
+# 과제 폴더도), 나눈 표시와 상태 파일의 두 절을 지워 한 커밋에 넣는다. 지운 것은 git 이 추적하던 파일로 모은다.
+undo() {
+  local p d
+  sed -n '/^## 생성 기록/,$s/^- //p' "$W/$ST" > "$T/record.txt"
+  while IFS= read -r p; do rm -- "$W/$p" || return 1; done < "$T/record.txt"
+  if [ "$1" = "folders" ]; then
+    while IFS= read -r p; do
+      case "$p" in */INTENT.md) d="$W/${p%/INTENT.md}" ;; *) continue ;; esac
+      [ "$(cd "$d" && find . ! -type d)" = "./results/.gitkeep" ] && rm -r -- "$d"
+    done < "$T/record.txt"
+  fi
+  python3 - "$W/$BRIEF" "$W/$ST" <<'PY'
+import sys
+brief, state = sys.argv[1:]
+text = open(brief, encoding="utf-8").read()
+open(brief, "w", encoding="utf-8").write("".join(l for l in text.splitlines(True) if not l.startswith("분해됨 — ")))
+open(state, "w", encoding="utf-8").write("# 상태\n")
+PY
+  g ls-files -d > "$T/gone.txt"
+  g add -- "$BRIEF" "$ST" && g --literal-pathspecs rm -q --cached --pathspec-from-file="$T/gone.txt" && g commit -qm "나누지 않기로"
+}
+
+# back — 만든 뒤 「spec 하나로」 로 돌아온다. 과제 폴더를 지우는 걸음이 빠지면 막히고, 있으면 하나짜리 로드맵이 만들어진다.
+back() {
+  local is="되돌아가기" kind
+  drafted "$T0/drafted" && [ -f "$W/$TM/jobs/E2/results/.gitkeep" ] && ok "${is}: 에픽 둘짜리 새 형식 로드맵을 만들었다" \
+    || { no "${is}: 로드맵을 만들지 못했다 — $(cat "$T/out.txt")"; return; }
+  for kind in record folders; do
+    repo_copy "$T0/undo-$kind" "$T0/drafted" && undo "$kind" && [ -z "$(g status --porcelain)" ] \
+      && ok "${is}(${kind}): 지운 것이 한 커밋에 다 들어갔다" || { no "${is}(${kind}): 되돌리지 못했거나 커밋에 빠진 것이 있다 — $(g status --short)"; continue; }
+    sr --root "$W" make --brief "$BRIEF" --name "하나로" --intent "한 번에 한다" --scope "한다 읽고 쓰기 / 안 한다 없음" \
+      --approval "spec 하나로" --date 2026-01-05 --layout team > "$T/rc.txt"
+    if [ "$kind" = "folders" ]; then
+      assert_eq "$(cat "$T/rc.txt") $(first)" "0 single-roadmap: CREATED ${RM}" "${is}: 과제 폴더까지 지우면 하나짜리 로드맵이 만들어진다"
+      assert_eq "$(ls "$W/$TM/jobs")" "E1" "${is}: 과제 폴더는 하나다"
+    else
+      assert_eq "$(cat "$T/rc.txt")" "1" "${is}: 과제 폴더가 남으면 만들지 않는다"
+      assert_contains "$(first)" "jobs/E2/INTENT.md" "${is}: 거절 사유가 남은 과제 폴더를 짚는다"
+    fi
+  done
+}
+
+back
 walk "설계문서만" new
 walk "있던 brief" existing
 walk "seed 를 거친 brief" seed
