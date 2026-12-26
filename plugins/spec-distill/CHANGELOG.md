@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [13.25.1] — 2026-12-26
 
 ### Fixed
 - **실패한 codex 리뷰를 「지적 없음」 으로 읽지 않는다** — 지적 목록의 `codex_failed` 가 비었거나 `null` · `0` 이면 성공으로 읽었다. 이제 `false` 일 때만 성공이다.
