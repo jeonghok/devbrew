@@ -259,19 +259,37 @@ class Lock(unittest.TestCase):
         self.assertEqual(sl.describe(self.d), want)
 
     def test_describe_while_releasing_never_says_not_a_lock(self):
-        """보는 사이에 잠금이 풀리는 중이어도 — `owner` 만 지워졌든 통째로 없어졌든 — 잠금이 아닌 것이라고 말하지 않는다."""
-        real = sl.os.listdir
-        self.addCleanup(setattr, sl.os, "listdir", real)
-        for release in (lambda: os.unlink(str(self.d / "owner")), lambda: shutil.rmtree(str(self.d))):
+        """보는 사이에 잠금이 풀리는 중이어도 — `owner` 만 지워졌든, 통째로 없어졌든, `owner` 에 이어 폴더가 지워지든 —
+        잠금이 아닌 것이라고 말하지 않는다."""
+        real_listdir, real_lexists = sl.os.listdir, sl.os.path.lexists
+        self.addCleanup(setattr, sl.os, "listdir", real_listdir)
+        self.addCleanup(setattr, sl.os.path, "lexists", real_lexists)
+        owner = self.d / "owner"
+
+        def owner_then_folder():   # `owner` 가 지워진 뒤, 자리가 있다고 본 바로 다음에 폴더가 지워진다
+            owner.unlink()
+
+            def seen_then_removed(path):
+                found = real_lexists(path)
+                if found and path == str(self.d) and not owner.exists():
+                    sl.os.path.lexists = real_lexists
+                    shutil.rmtree(str(self.d))
+                return found
+            sl.os.path.lexists = seen_then_removed
+
+        for release, folder_left in ((owner.unlink, True), (lambda: shutil.rmtree(str(self.d)), False),
+                                     (owner_then_folder, False)):
             self.own("%d holder t\n" % os.getppid())
 
             def releasing(path, release=release):
-                names = real(path)
-                sl.os.listdir = real
+                names = real_listdir(path)
+                sl.os.listdir = real_listdir
                 release()
                 return names
             sl.os.listdir = releasing
             self.assertNotIn(sl.not_lock(self.d), sl.describe(self.d))
+            self.assertFalse(owner.exists(), "끼워 넣은 풀림이 일어나지 않았다")
+            self.assertEqual(self.d.exists(), folder_left, "끼워 넣은 풀림이 끝까지 가지 않았다")
 
 
 class Cli(unittest.TestCase):
