@@ -42,7 +42,7 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git,
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 |
 | 그 밖 | quality-pipeline 에 필요한 프로그램을 확인하지 못했다는 것과 종료 코드를 알리고 펜스 출력을 보인 뒤 멈춘다 |
 
-# Quality Gates — In-Turn Orchestrator (v19.0.0)
+# Quality Gates — In-Turn Orchestrator
 
 You run the **quality-gates pipeline** in one assistant turn. There is **one pipeline and one
 verdict** (`clean` · `defect` · `not-certified (<사유>)`). Decision points are `AskUserQuestion`
