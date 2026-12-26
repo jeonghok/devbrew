@@ -409,11 +409,12 @@ def cmd_prepare(a) -> int:
             except Exception:
                 cx = None
     meta = cx.get("meta") if isinstance(cx, dict) and isinstance(cx.get("meta"), dict) else {}
-    if not stale and not meta.get("codex_failed", True) and not isinstance(cx.get("findings"), list):
+    failed = meta.get("codex_failed") is not False   # 성공 표시는 false 뿐이다 — 비었거나 null · 0 이면 모델이 결과를 적지 못한 것이다
+    if not stale and not failed and not isinstance(cx.get("findings"), list):
         stale = "findings_not_a_list"   # 「지적 없음」 은 `findings: []` 뿐이다
-    if stale or not isinstance(cx, dict) or meta.get("codex_failed", True):
+    if stale or failed:
         degrade["codex_absent"] = True
-        degrade["codex_reason"] = stale or str(meta.get("reason") or "yaml_missing_or_broken")
+        degrade["codex_reason"] = stale or str(meta.get("reason") or ("codex_failed_unreadable" if meta else "yaml_missing_or_broken"))
         ev("source_failed", "codex", degrade["codex_reason"], False)
     else:
         for i, it in enumerate(cx["findings"], 1):

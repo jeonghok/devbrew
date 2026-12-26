@@ -619,8 +619,9 @@ cat > "$RD/codex/prompt.md" <<'QG_CODEX_PROMPT_<8 hex>'
 <첫 글>
 QG_CODEX_PROMPT_<8 hex>
 COMMIT=<위 표의 값>
+SESSION_DIR="$PWD"
 ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$RD/codex/prompt.md" \
-  --run-dir "$RD/codex" --out "$RD/codex/findings.yaml" --session "<session-id>" ); echo "codex rc=$?"
+  --run-dir "$RD/codex" --out "$RD/codex/findings.yaml" --session "<session-id>" --session-dir "$SESSION_DIR" ); echo "codex rc=$?"
 ```
 
 `start` 를 불렀으면 판결이 무엇이든, 실행이 어디서 멈추든 Final verdict 의 「codex 창 닫기」 펜스를 돌린다. `STARTED` 면 아래 펜스를 배경으로 돌리고 다른 리뷰어를 잇는다:

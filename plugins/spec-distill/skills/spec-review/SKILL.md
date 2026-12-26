@@ -369,7 +369,8 @@ else
     */.env/*|*/.env.*) AT=HEAD ;;      # 커밋한 것만 복사본에 있다
     *) AT="$COMMIT" ;;
   esac
-  if [ -n "$AT" ] && git -C "$TOP" cat-file -e "$AT:$REL" 2>/dev/null; then DOC="$REL (이 폴더 기준)"
+  # git 변수가 다른 레포를 가리키면 TOP 이 그 레포라, 같은 이름의 다른 문서일 수 있다
+  if [ -n "$AT" ] && [ "$TOP/$REL" -ef "$spec_path" ] && git -C "$TOP" cat-file -e "$AT:$REL" 2>/dev/null; then DOC="$REL (이 폴더 기준)"
   elif [ "$AT" = HEAD ]; then echo "[spec-distill] '$REL' 은 커밋하지 않은 .env 파일이라 복사본에 없고, 원본은 codex 가 읽지 못하게 막는다" >&2; echo "codex-review: FAILED doc_not_readable"; exit 1; fi
   FIRST_MSG="$RD/prompt.md"
   { printf '리뷰할 설계문서: %s\n\n' "$DOC"; cat <<'DEVBREW_CODEX_PROMPT_EOF'
@@ -377,7 +378,7 @@ else
 DEVBREW_CODEX_PROMPT_EOF
   } | python3 "$SD/scripts/nofollow_write.py" run --out "$RD/prompt.md" -- cat || FIRST_MSG=""   # 쓰지 못했으면 앞 라운드의 글을 보내지 않고 start 가 실패로 끝낸다
   ( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$FIRST_MSG" \
-    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" ) || echo "codex rc=$?"
+    --run-dir "$RD" --out "$CODEX_YAML" --session "$harness_sid" --session-dir "$SESSION_DIR" --session-dir "$DOC_DIR" ) || echo "codex rc=$?"
 fi
 ```
 <!-- codex-gate:end -->

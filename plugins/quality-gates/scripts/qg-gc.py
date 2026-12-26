@@ -24,7 +24,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from gc_common import folder_mtime_ns, gc_one, locked_root, root_escapes, ttl_ns  # noqa: E402
+from gc_common import by_last_try, folder_mtime_ns, gc_one, locked_root, make_old, root_escapes, ttl_ns  # noqa: E402
 
 ROOT = Path(".claude/quality-gates")
 CLOSE_BUDGET = 60   # 닫히지 않는 창이 있을 때, 정리 한 번이 닫기에 쓰는 초
@@ -107,8 +107,8 @@ class _CodexCloser:
             untouched = False
         if done.returncode == 0:
             return untouched
-        if untouched:
-            _make_old(codex, age)
+        if untouched and not given_up:
+            make_old(codex, age)
         if given_up:
             print(kept + "앞 폴더의 codex 창이 끝났는지 확인하지 못해 이 폴더의 codex 는 닫아 보지 않았다", file=sys.stderr)
         else:
@@ -122,17 +122,6 @@ class _CodexCloser:
                 told.append("까닭은 이 명령이 보인다: " + why)
             print(f"{kept}codex 를 닫지 못했다: " + " · ".join(told), file=sys.stderr)
         return False
-
-
-def _make_old(top: Path, age: int) -> None:
-    """닫다가 쓴 것의 시각을 되돌린다. 새 폴더처럼 보이면, 닫지 못한 만료 폴더를 다음 정리가 하루 뒤에야 다시 본다."""
-    try:
-        for path in [os.path.join(base, name) for base, dirs, names in os.walk(top) for name in dirs + names] + [top]:
-            info = os.lstat(path)
-            if info.st_mtime_ns > age:
-                os.utime(path, ns=(info.st_atime_ns, age), follow_symlinks=False)
-    except OSError:   # 정리가 하루 늦을 뿐이다
-        pass
 
 
 def gc(self_session_id: str | None = None) -> int:
@@ -155,7 +144,7 @@ def gc(self_session_id: str | None = None) -> int:
     with locked_root(ROOT, "quality-gates") as held:
         if not held:
             return 0
-        for child in ROOT.iterdir():
+        for child in by_last_try(ROOT.iterdir()):
             if child.is_symlink() or not child.is_dir():
                 continue
             if not SESSION_PATTERN.match(child.name):
