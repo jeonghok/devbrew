@@ -67,7 +67,7 @@ DIFF = HERE / "diff-test-results.py"
 SCOPE = HERE / "compute-test-scope-candidates.sh"
 KNOWN_SHAPES = (
     ("pytest", re.compile(r"^(?:FAILED|ERROR) (?!\()(\S+)", re.M)),
-    ("unittest", re.compile(r"^(?:FAIL|ERROR): (\S+ \([\w.]+\).*)$", re.M)),
+    ("unittest", re.compile(r"^(?:FAIL|ERROR): (\S+ \([\w.<>]*\).*)$", re.M)),
     ("tap", re.compile(r"^\s*not ok \d+ - (.+)$", re.M)),
     ("✗ 표시", re.compile(r"^\s*✗ (.+)$", re.M)),
 )
@@ -683,6 +683,8 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                 res["unit_only"].append(_item(res, unit, why="양쪽 다 빨강, 이름을 뽑지 못했다"))
         elif verdict in ("SILENT_DROP", "BASELINE_UNRUNNABLE"):
             res["unit_only"].append(_item(res, unit, why=verdict))
+    if res["unit_only"] and not res["fixed"]:   # 센 고쳐짐이 있으면 그대로 보인다
+        res["fixed_unmeasured"] = "이름으로 견주지 못한 단위가 있다"
     for side, logs in (("merged", m_logs), ("base", b_logs)):
         if red[side]:
             _keep_into(res, work, side, "".join("== %s %s ==\n%s\n" % (r, u, logs.get((r, u), "")) for r, u in red[side]))

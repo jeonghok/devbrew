@@ -194,6 +194,17 @@ assert_eq "$(fo_lines "$out" "합친 사본")" "0" "고쳐짐만: 합친 사본�
 assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "고쳐짐만: 기본 브랜치 사본의 실패 출력 줄이 하나다"
 assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "AssertionError" "고쳐짐만: 기본 브랜치 사본 파일에 그 단위의 traceback 이 있다"
 
+# 2e — unittest: 함수 안에서 만든 클래스의 새 실패(이름에 `<locals>` 가 든다)도 이미 있던 실패 옆에서 새 실패다
+mkrepo ul; put tests/__init__.py ''
+OLD_T=$'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.fail("old")'
+put tests/test_y.py "$OLD_T"; push_base
+put tests/test_y.py "$OLD_T"$'\ndef mk():\n    class L(unittest.TestCase):\n        def test_l(self):\n            self.fail("new")\n    return L\nL = mk()'
+branch_with feature/ul
+out="$(mc --branch feature/ul)"; rc=$?
+assert_eq "$rc" "1" "unittest <locals>: 이미 있던 실패 옆의 새 실패 → rc 1"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: tests[^ ]*: test_l \(.*<locals>' "unittest <locals>: 새 실패로 이름이 나온다"
+assert_grep "$out" '^- 양쪽 다 있는 실패 1개: .*test_a ' "unittest <locals>: 원래 있던 실패는 양쪽 다 있는 실패다"
+
 # 2c — 돌지 못한 단위(rc 127 → unrun): 합친 사본에서 못 돈 단위(SILENT_DROP)는 합친 사본 쪽, 기본 브랜치에서
 #      못 돈 단위(BASELINE_UNRUNNABLE)는 기본 브랜치 쪽에 그 출력을 남긴다 — 이름으로 가르지 못해도 왜 못 돌았는지 보인다
 mkrepo un
@@ -274,6 +285,25 @@ out="$(mc --branch feature/se)"; rc=$?
 assert_eq "$rc" "1" "셸: ERROR: 진단 줄이 있어도 양쪽 빨간 단위 안의 새 ✗ 실패 → rc 1"
 assert_contains "$out" "tests/t.sh: b" "셸: 새 실패 이름 b"
 assert_not_contains "$out" "could not reach cache" "셸: ERROR: 진단 줄은 실패 이름이 아니다"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 0개" "셸: 모든 단위를 이름으로 견줬으면 고쳐짐 0 을 수로 보인다"
+
+# 3c — 탐지 경로: 이름으로 견주지 못한 단위가 있고 센 고쳐짐이 없으면 0 이라고 하지 않는다. 다른 단위에서 센 고쳐짐은 그대로 보인다
+mkrepo dn
+put tests/t.sh $'#!/usr/bin/env bash\necho "  ✗ old"\nexit 1'; put tests/u.sh $'#!/usr/bin/env bash\nexit 1'; chmod +x "$W"/tests/*.sh
+push_base
+put tests/t.sh $'#!/usr/bin/env bash\nexit 1'
+branch_with feature/dn
+put tests/t.sh $'#!/usr/bin/env bash\nexit 1'; put tests/u.sh $'#!/usr/bin/env bash\nexit 0'
+resfile jobs/J1/results/implement-1.md "본 실패: tests/u.sh"
+branch_with feature/dn2
+out="$(mc --branch feature/dn)"; rc=$?
+assert_eq "$rc" "4" "탐지 경로 · 이름 없음: rc 4"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다" "탐지 경로 · 이름 없음: 고쳐진 수를 0 으로 적지 않는다"
+out="$(mc --branch feature/dn2 --result jobs/J1/results/implement-1.md)"; rc=$?
+assert_eq "$rc" "4" "탐지 경로 · 다른 단위의 고쳐짐: rc 4"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 1개: tests/u.sh" "탐지 경로 · 다른 단위의 고쳐짐: 센 것은 수와 이름으로 보인다"
+assert_contains "$out" "이름 대조 불가 — 단위 수준만 1개: tests/t.sh" "탐지 경로 · 다른 단위의 고쳐짐: 견주지 못한 단위도 보인다"
+assert_not_contains "$out" "- 알림: 담당자가 결과 파일에 적은 실패" "탐지 경로 · 다른 단위의 고쳐짐: 보인 항목은 본 실패 알림에 들지 않는다"
 
 # 4 — test_command(node --test tap) · 목록을 건넨 대조는 고쳐짐을 재지 않았다고 말한다(이름 붙은 고쳐짐은 3 이 잰다)
 mkrepo nd 'test_command: node --test --test-reporter=tap tests/a.test.js\n'
@@ -538,10 +568,12 @@ assert_contains "$out" "origin/HEAD 가 없다" "기본 브랜치 모름 사유"
 # 10 — names_in: 알려진 모양 · 모양 없음
 NAMES="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
 for t in ("FAILED a.py::t1 - x", "FAIL: t2 (m.C)", "not ok 3 - t3", "  ✗ t4", "ERROR x.py::t5 - e", "nothing here",
-          "ERROR: 설정을 읽지 못했다", "ERROR: test_a (mod.Case)", "FAIL: test_b (mod.Case.test_b)"):
+          "ERROR: 설정을 읽지 못했다", "ERROR: test_a (mod.Case)", "FAIL: test_b (mod.Case.test_b)",
+          "FAIL: test_l (mod.mk.<locals>.L)", "FAIL: dm ()"):
     print(sorted(m.names_in(t, None)[0]), m.names_in(t, None)[1])' "$ROOT/plugins/spec-distill/scripts")"
 assert_eq "$NAMES" "$(printf "%s\n" "['a.py::t1'] pytest" "['t2 (m.C)'] unittest" "['t3'] tap" "['t4'] ✗ 표시" "['x.py::t5'] pytest" "[] None" \
-  "[] None" "['test_a (mod.Case)'] unittest" "['test_b (mod.Case.test_b)'] unittest")" "names_in: 알려진 모양 넷과 모양 없음 · unittest 의 꼴이 아닌 ERROR: 줄은 이름이 아니다"
+  "[] None" "['test_a (mod.Case)'] unittest" "['test_b (mod.Case.test_b)'] unittest" \
+  "['test_l (mod.mk.<locals>.L)'] unittest" "['dm ()'] unittest")" "names_in: 알려진 모양 넷과 모양 없음 · unittest 의 꼴이 아닌 ERROR: 줄은 이름이 아니다"
 MIXED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
 n, s = m.names_in("FAILED a.py::t1 - x\nnot ok 3 - t3\n  ✗ t4", None); print(sorted(n), s)' "$ROOT/plugins/spec-distill/scripts")"
 assert_eq "$MIXED" "['a.py::t1', 't3', 't4'] pytest · tap · ✗ 표시" "names_in: 한 출력에 섞인 알려진 꼴을 전부 센다"
