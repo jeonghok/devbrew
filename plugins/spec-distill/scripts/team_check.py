@@ -497,13 +497,18 @@ def check_tree(top: Path, team, base=None) -> tuple:
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
 
-def _toplevel(path: Path):
+def _toplevel(path: Path) -> tuple:
+    """(그 경로를 품은 git 작업 트리 | None, 확인하지 못한 까닭 | None) — 까닭 없이 None 이면 작업 트리 밖이다."""
     d = Path(os.path.realpath(str(path)))
-    while not d.is_dir():
+    is_folder, why = _folder(d)
+    while not is_folder:
+        if why:
+            return None, why
         d = d.parent
+        is_folder, why = _folder(d)
     rc, out = git_bytes(d, "rev-parse", "--show-toplevel")
     top = out.decode("utf-8", "replace").strip()
-    return Path(os.path.realpath(top)) if rc == 0 and top else None
+    return Path(os.path.realpath(top)) if rc == 0 and top else None, None
 
 
 def run(argv=None) -> int:
@@ -519,7 +524,10 @@ def run(argv=None) -> int:
     if a.base is not None and (not a.base or a.base.startswith("-")):
         print(PREFIX + "사용법 오류 — --base 는 ref 이름이다: %r" % a.base, file=sys.stderr)
         return 2
-    top = _toplevel(Path(a.roadmap))
+    top, why = _toplevel(Path(a.roadmap))
+    if why:
+        print(PREFIX + "검사 불가 — %s: %s" % (a.roadmap, why))
+        return 3
     if top is None:
         print(PREFIX + "사용법 오류 — git 작업 트리 밖이다: %s" % a.roadmap, file=sys.stderr)
         return 2

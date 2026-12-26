@@ -437,7 +437,7 @@ assert_eq "$(grep '^거절 사유: ' "$T/check.txt")" "$(printf '거절 사유: 
   "끝에서 끝: 거절 사유 — 끝 줄 없음 · 산출물 줄 없음(설계문서가 없는 과제)"
 assert_not_contains "$(cat "$T/check.txt")" "- 결과 받음 · " "끝에서 끝: 거절(1)이면 받음 줄을 내지 않는다"
 # 브랜치를 읽지 못한 대조 — 3(검사 불가): 받음 줄을 내지 않는다
-assert_eq "$(e2e_check fix/e2e-nowhere) · $(head -1 "$T/check.txt")" "3 · 결과 대조: 검사 불가 — 브랜치 fix/e2e-nowhere 가 로컬에도 origin 에도 없다" \
+assert_eq "$(e2e_check fix/e2e-nowhere) · $(sed -n 1,2p "$T/check.txt")" "$(printf '3 · 결과 대조: 검사 불가 — implement-1.md\n검사 불가 사유: 브랜치 fix/e2e-nowhere 가 로컬에도 origin 에도 없다')" \
   "끝에서 끝: 없는 브랜치의 대조는 검사 불가(3)와 그 사유"
 assert_not_contains "$(cat "$T/check.txt")" "- 결과 받음 · " "끝에서 끝: 검사 불가(3)면 받음 줄을 내지 않는다"
 printf '산출물: docs/e2e.md\n' >> "$W/$E2E/results/implement-1.md"

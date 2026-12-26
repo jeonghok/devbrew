@@ -554,7 +554,7 @@ st_fork st-root2 && { g merge -q --no-ff --no-commit fix/st-ok > /dev/null 2>&1;
   && g commit -qm "merge — 따로 더한 쪽으로 풂(첫 부모 = F)" && g checkout -q main || no "변이 브랜치 st-root2 를 만들지 못했다"
 for v in st-root1 st-root2; do
   assert_eq "$(jr "v/$v" implement-1.md)" "3" "AC7 지킬: 단순 작업 — 처음 더한 커밋이 둘($v) — 기준을 고르지 않고 검사 불가 3"
-  assert_contains "$(sed -n 1p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 처음 더한 커밋이 둘($v) — 사유가 처음 더한 커밋을 댄다"
+  assert_contains "$(sed -n 2p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 처음 더한 커밋이 둘($v) — 사유가 처음 더한 커밋을 댄다"
   assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 처음 더한 커밋이 둘($v) — 받음 줄을 내지 않는다"
 done
 # 과제 파일을 지웠다가 다시 더함 — 다시 더한 커밋은 처음 더한 커밋의 후손이라 처음 더한 커밋이 기준이다(서로 조상이 아닌 생성 커밋은 위처럼 검사 불가)
@@ -570,7 +570,7 @@ reject st-readd "과제 파일 $SI 의 목표 칸을 커밋 " "AC7 지킬: 단�
 g checkout -q -b v/st-restore-f v/st-restore && { g merge -q --no-ff --no-commit v/st-root-f > /dev/null 2>&1; g show "v/st-root-f:$SI" > "$W/$SI"; g add -- "$SI"; } \
   && g commit -qm "merge — 되살린 브랜치에 따로 더한 쪽을 합쳐 그쪽으로 풂" && g checkout -q main || no "변이 브랜치 st-restore-f 를 만들지 못했다"
 assert_eq "$(jr v/st-restore-f implement-1.md)" "3" "AC7 지킬: 단순 작업 — 되살린 브랜치에 갈라진 자리에서 따로 더한 커밋을 합침 — 서로 조상이 아닌 생성 커밋이라 검사 불가 3"
-assert_contains "$(sed -n 1p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 되살림 + 따로 더한 커밋 — 사유가 처음 더한 커밋을 댄다"
+assert_contains "$(sed -n 2p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 되살림 + 따로 더한 커밋 — 사유가 처음 더한 커밋을 댄다"
 JOB=st-rules
 st_job st-rules addline "$TM/RULES.md" "- 과제 폴더와 함께 고친 규칙" || no "단순 작업 st-rules 를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"
 assert_eq "$(jr fix/st-rules implement-1.md)" "1" "AC7 지킬: 단순 작업 — 처음 더한 커밋에 규칙 파일 변경을 함께 넣음 — rc 1"

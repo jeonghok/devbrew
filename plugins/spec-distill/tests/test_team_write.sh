@@ -1086,6 +1086,10 @@ if [ "$(id -u)" != 0 ]; then
   chmod 311 "$W/${RD}t1/jobs"; why 3 "${RD}t1/jobs" "읽지 못했다 — " "이름 목록을 읽지 못하는 jobs"; chmod 755 "$W/${RD}t1/jobs"
   chmod 444 "$W/${RD}t1/jobs"; why 3 "${RD}t1/jobs/E1/results" "읽지 못했다 — " "결과 폴더가 있는지 알 수 없다"
   why 3 "${RD}t1/jobs/E3" "읽지 못했다 — " "블록 없는 이름이 폴더인지 알 수 없다"; chmod 755 "$W/${RD}t1/jobs"
+  for at in "000 ${RD}t1" "444 ${RD}t1" "000 ${RD%/}"; do   # 로드맵까지 닿지 못하는 폴더
+    chmod "${at%% *}" "$W/${at#* }"; why 3 "${RD}t1/roadmap.md" "읽지 못했다 — " "읽을 수 없는 폴더 ${at}"
+    assert_not_contains "$(cat "$T/chk.txt")" "Traceback" "까닭: 읽을 수 없는 폴더 ${at} — 죽지 않는다"; chmod 755 "$W/${at#* }"
+  done
   # 생성기는 검사 불가면 쓰지 않고 멈춘다
   chmod 000 "$W/${RD}t1/RULES.md"; assert_eq "$(orig)" "1" "까닭: 규칙 파일을 읽지 못하면 original 은 멈춘다"
   assert_contains "$(cat "$T/out.txt")" "검사 불가 — ${RD}t1/RULES.md: 읽지 못했다 — " "까닭: original 이 그 까닭을 말한다"; chmod 644 "$W/${RD}t1/RULES.md"
