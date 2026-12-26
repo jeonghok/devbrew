@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# artifact_max_rounds.sh — effective_max_rounds = clamp(env, 0..10), default 5 (AC18).
+# artifact_max_rounds.sh — effective_max_rounds = clamp(env, 1..10), default 5 (AC18).
 # E3 computes this ONCE, puts it in the consent wording, and the loop uses the
 # SAME value -> consent scope == execution scope (no env/consent drift).
 set -u
@@ -13,7 +13,7 @@ case "$v" in
     # digits and leaves v UNCLAMPED -> the P18 bounded-autonomy cap defeated).
     # After stripping, a value with >=3 digits is necessarily >=100, so clamp to 10
     # WITHOUT any arithmetic on a huge number; <=2 digits is safe to compare.
-    v="${v#"${v%%[!0]*}"}"; [ -z "$v" ] && v=0
+    v="${v#"${v%%[!0]*}"}"; [ -z "$v" ] && v=1   # 0 · 00 -> 1 (0 would run no round)
     if [ "${#v}" -ge 3 ]; then
       v=10
     elif [ "$v" -gt 10 ]; then
