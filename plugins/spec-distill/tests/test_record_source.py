@@ -557,6 +557,29 @@ class NonGitCheckCli(unittest.TestCase):
         self.assertIn("[record_source] 기록 파일이 없다", cp.stderr)
         self.assertIn("2026-12-19-none-intent.md", cp.stderr)
         self.assertIn("의도 폴더", cp.stderr)          # 어디서 찾았는지를 싣는다
+        self.assertIn("git 이 아닌 폴더", cp.stderr)   # 저장소가 아니라는 답일 때의 글
+
+    def test_missing_when_git_refuses_is_not_called_non_git(self):
+        """git 이 거부한 레포의 하위 폴더 — 레포 루트 기준 값을 찾지 못해도 git 이 아니라거나 밖이라고 단정하지 않는다."""
+        subprocess.run(["git", "init", "-q", self.top], check=True)
+        record = put(self.top, NG_REC, REC)
+        sub = os.path.join(self.top, "sub")
+        os.mkdir(sub)
+        for value in (NG_REC, str(record)):
+            self.assertEqual(run_check(sub, "--record", value).returncode, 0)       # 전제 — git 이 되면 찾는다
+        subprocess.run(["git", "-C", self.top, "config", "core.repositoryformatversion", "99"], check=True)
+        for value in (NG_REC, str(record)):
+            with self.subTest(value=value):
+                cp = run_check(sub, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                self.assertIn("작업 트리를 확인하지 못했다 — ", cp.stderr)
+                self.assertIn("Expected git repo version", cp.stderr)
+                self.assertIn(value, cp.stderr)
+                self.assertNotIn("git 이 아닌 폴더", cp.stderr)
+                self.assertNotIn("기록 파일이 없다", cp.stderr)
+                self.assertNotIn("작업 트리 밖", cp.stderr)
+        cp = run_check(self.top, "--record", NG_REC)
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)   # 짝 — 찾는 자리는 그대로다
 
     def test_path_that_cannot_be_checked_is_not_called_missing(self):
         for value in unchecked_values(self, self.top):

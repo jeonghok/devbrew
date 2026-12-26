@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from state_path import frontmatter_scalars, inside_root, intent_dirs, worktree_root  # noqa: E402
+from state_path import frontmatter_scalars, git_tree, inside_root, intent_dirs, worktree_root  # noqa: E402
 import brief_body  # noqa: E402
 import raw_source as rs  # noqa: E402
 import section6  # noqa: E402
@@ -64,6 +64,9 @@ R_UNSAFE = "상태 파일의 기록 경로가 작업 트리 밖이거나 링크�
 R_UNSAFE_ARG = "기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
 R_MISSING_ARG = "기록 파일이 없다 — %s"
 R_MISSING_NONGIT = "기록 파일이 없다 — %s (git 이 아닌 폴더라 의도 폴더 %s 와 작업 폴더 기준으로 찾았다)"
+R_UNSAFE_UNCHECKED = "작업 트리를 확인하지 못했다 — %s (기록 경로 %s)"
+R_MISSING_UNCHECKED = ("기록 파일을 찾지 못했다 — %s (작업 트리를 확인하지 못했다 — %s. "
+                       "의도 폴더 %s 와 작업 폴더 기준으로만 찾았다)")
 R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
 R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
@@ -283,10 +286,13 @@ def _check_target(record_arg: str) -> Path:
     git 이면 그 루트 기준 `record_arg` 하나다. git 이 아니면(루트 = cwd) 값을 대어 볼 자리가 둘이다 — ① 의도 폴더 아래
     (`<의도 폴더>/<값>` — 끝맺음 `recorded` 가 상태 파일 폴더 기준으로 푸는 것과 같은 파일) ② cwd 아래. ① 에 무엇이든
     있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
-    ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다."""
-    root, is_git = worktree_root(os.getcwd())
-    if is_git:
-        return record_at(root, record_arg)
+    ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다.
+    git 이 거부했으면(저장소가 아니라는 답이 아니다) 같은 자리를 보되, cwd 가 작업 트리의 루트인지 모르므로 「밖이다」 ·
+    「없다」 대신 작업 트리를 확인하지 못했다는 것과 git 의 말을 낸다."""
+    top, kind, said = git_tree(os.getcwd())
+    if kind == "ok":
+        return record_at(Path(top), record_arg)
+    root = Path(os.getcwd()).resolve()
     intent = intent_dirs(root, False)[0]
     in_cwd = Path(root) / record_arg
     in_intent = None if intent is None else Path(intent) / record_arg
@@ -294,14 +300,18 @@ def _check_target(record_arg: str) -> Path:
         in_intent = None
     if in_intent is not None and os.path.lexists(str(in_intent)):     # ① — 안전은 cwd 루트에서 잰다
         return record_at(root, record_arg, path=in_intent)
+    why = inside_root(in_cwd, root)
+    if why and kind == "unknown":
+        raise RecordRefused(R_UNSAFE_UNCHECKED % (said, record_arg))
     if in_intent is None or os.path.lexists(str(in_cwd)):              # ② — 옛 동작 그대로
         return record_at(root, record_arg)
-    why = inside_root(in_cwd, root)                                    # 두 자리를 다 봤는데 없다
-    if why:
+    if why:                                                            # 두 자리를 다 봤는데 없다
         raise RecordRefused(R_UNSAFE_ARG % (record_arg, why))
     for spot in (in_intent, in_cwd):                                    # 확인하지 못한 자리가 있으면 「없다」 라고 하지 않는다
         if spot is not None:
             _checked_mode(spot, record_arg)
+    if kind == "unknown":
+        raise RecordRefused(R_MISSING_UNCHECKED % (record_arg, said, intent))
     raise RecordRefused(R_MISSING_NONGIT % (record_arg, intent))
 
 

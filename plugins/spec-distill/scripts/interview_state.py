@@ -78,15 +78,18 @@ def tree_rel(path: str, cwd: str | None) -> tuple[str | None, str | None]:
 
 
 def unchecked_tree_reason(path: str, cwd: str | None) -> str | None:
-    """지금(cwd) 폴더나 기록 · seed 가 있는 폴더의 작업 트리를 확인하지 못했으면 git 의 말, 아니면 None.
-    뒤의 확인들이 쓰는 `worktree_root` 는 git 의 실패를 «git 이 아니다» 로 읽어, 견준 적 없는 까닭을 댄다."""
+    """지금(cwd) 폴더나 가리킨 파일(기록 · 상태 파일 · seed)이 있는 폴더의 작업 트리를 확인하지 못했으면 git 의 말, 아니면 None.
+    뒤의 확인들이 쓰는 `worktree_root` 는 git 의 실패를 «git 이 아니다» 로 읽어, 견준 적 없는 까닭을 댄다.
+    가리킨 파일의 폴더가 링크를 거치면 그 폴더에서 git 이 한 말은 싣지 않는다 — 링크 너머의 경로가 들어 있을 수 있다."""
     cwd = cwd or os.getcwd()
-    abs_path = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd)
-    for d in (cwd, os.path.dirname(abs_path)):
-        _root, kind, said = git_tree(d)
-        if kind == "unknown":
-            return said
-    return None
+    _root, kind, said = git_tree(cwd)
+    if kind == "unknown":
+        return said
+    folder = os.path.dirname(physical_cwd_prefix(os.path.abspath(os.path.join(cwd, path)), cwd))
+    _root, kind, said = git_tree(folder)
+    if kind != "unknown":
+        return None
+    return said if os.path.realpath(folder) == folder else "그 파일의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
 
 
 def nongit_record_reason(path: str, cwd: str | None) -> str | None:
@@ -135,8 +138,6 @@ def refuse_seed(arg: str, cwd: str | None) -> int:
     how = "그 상태 파일의 경로로 부른다"
     said = unchecked_tree_reason(arg, cwd)
     if said:
-        if os.path.realpath(folder) != folder:   # git 의 말에 링크 너머의 경로가 들어 있을 수 있다
-            said = "seed 의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
         print("[spec-distill] 작업 트리를 확인하지 못해 후보를 찾지 않았다 — {0}".format(said), file=sys.stderr)
     elif foreign_tree_reason(arg, cwd):
         if worktree_root(folder)[1]:
@@ -203,9 +204,12 @@ def cmd_entry(a) -> int:
     if arg.endswith(".state.md"):
         cwd = a.cwd or os.getcwd()
         abs_arg = physical_cwd_prefix(os.path.abspath(os.path.join(cwd, arg)), cwd)
-        root, _ = worktree_root(cwd)
+        root, is_git = worktree_root(cwd)
         why = inside_root(abs_arg, root)
         if why:
+            said = None if is_git else unchecked_tree_reason(arg, cwd)
+            if said:   # git 이 거부하면 루트가 cwd 자신이라, 그 밖에 있어도 작업 트리 밖인지는 모른다
+                why = "작업 트리를 확인하지 못했다 — {0}".format(said)
             print("context-state: REJECT {0} ({1})".format(arg, why))
             return 2
         why = unsafe_name(abs_arg, root)

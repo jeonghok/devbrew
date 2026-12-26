@@ -52,6 +52,62 @@ class EntryTest(Base):
         self.assertEqual(rc, 0)
         self.assertEqual(last(out), "context-state: RESUME %s" % p)
 
+    def _state_below(self, top):
+        """top 의 의도 폴더에 상태 파일 하나와, 거기서 부를 하위 폴더 — (상태 파일, 하위 폴더)."""
+        d = top / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True, exist_ok=True)
+        (top / "sub").mkdir()
+        return self.put("2026-12-09-t-context.state.md", "context-state", "seed: 없음\n", where=d), top / "sub"
+
+    def test_resume_when_git_refuses(self):
+        """git 이 거부하면 하위 폴더에서는 상태 파일이 작업 트리 밖인지 알 수 없다 — 「밖이다」 라고 하지 않는다."""
+        p, sub = self._state_below(self.tmp)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=sub)
+        self.assertEqual((rc, last(out)), (0, "context-state: RESUME %s" % p))      # 전제 — git 이 되면 이어 간다
+        subprocess.run(["git", "config", "core.repositoryformatversion", "99"], cwd=self.tmp, check=True)
+        for arg in (str(p), os.path.relpath(str(p), str(sub))):
+            with self.subTest(arg=arg):
+                rc, out, _ = run("entry", "--arg", arg, "--session", SID, cwd=sub)
+                self.assertEqual(rc, 2, out)
+                self.assertTrue(last(out).startswith(
+                    "context-state: REJECT %s (작업 트리를 확인하지 못했다 — " % arg), last(out))
+                self.assertIn("Expected git repo version", last(out))
+                self.assertNotIn("작업 트리 밖이다", out)
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: RESUME %s" % p))      # 짝 — 루트에서는 지금처럼 이어 간다
+
+    def test_resume_outside_git_says_outside(self):
+        """짝 — 저장소가 아니라는 답이면 지금처럼 「작업 트리 밖이다」 다."""
+        p, sub = self._state_below(self._outside())
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=sub)
+        self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (작업 트리 밖이다)" % p))
+
+    def _refusing_folder_behind_link(self):
+        """git 이 거부하는 폴더와 그리로 가는 이 레포 안의 링크 — git 의 말에 든 링크 너머의 경로를 내면 안 된다."""
+        bad = self._outside()
+        (bad / "wt").mkdir()
+        (bad / "wt" / ".git").write_text("깨진 연결\n", encoding="utf-8")
+        said = subprocess.run(["git", "rev-parse"], cwd=bad / "wt", capture_output=True, text=True,
+                              env=dict(os.environ, LC_ALL="C")).stderr
+        self.assertIn(str(bad), said, "전제: git 의 말에 링크 너머의 경로가 들어 있다")
+        return bad
+
+    def test_linked_folder_shows_no_outside_path(self):
+        """상태 파일 · 기록의 폴더가 링크를 거쳐 git 이 거부하는 폴더로 가도 그 폴더의 실제 경로를 내지 않는다."""
+        bad, plain = self._refusing_folder_behind_link(), self._outside()
+        state = self.put("2026-12-09-t-context.state.md", "context-state", where=bad / "wt")
+        record = self.put("2026-12-09-t-intent.md", "intent-record", where=bad / "wt")
+        for cwd in (self.tmp, plain):
+            os.symlink(str(bad / "wt"), str(cwd / "lnk"))
+            for name in (state.name, record.name):
+                with self.subTest(cwd="git" if cwd == self.tmp else "git 아님", name=name):
+                    arg = cwd / "lnk" / name
+                    rc, out, err = run("entry", "--arg", str(arg), "--session", SID, cwd=cwd)
+                    self.assertEqual(rc, 2, out)
+                    self.assertTrue(last(out).startswith("context-state: REJECT %s (" % arg), last(out))
+                    self.assertIn("링크를 거친다", last(out))
+                    self.assertNotIn(str(bad), out + err)
+
     def _outside(self):
         import shutil
         out = Path(tempfile.mkdtemp()).resolve()
@@ -241,12 +297,7 @@ class EntryTest(Base):
 
     def test_seed_in_linked_folder_shows_no_outside_path(self):
         """링크 폴더 너머가 git 이 거부하는 저장소다 — git 의 말에 든 그 폴더의 실제 경로를 내지 않는다."""
-        bad = self._outside()
-        (bad / "wt").mkdir()
-        (bad / "wt" / ".git").write_text("깨진 연결\n", encoding="utf-8")
-        said = subprocess.run(["git", "rev-parse"], cwd=bad / "wt", capture_output=True, text=True,
-                              env=dict(os.environ, LC_ALL="C")).stderr
-        self.assertIn(str(bad), said, "전제: git 의 말에 링크 너머의 경로가 들어 있다")
+        bad = self._refusing_folder_behind_link()
         (bad / "wt" / "2026-10-15-t-interview.md").write_text("---\ntype: interview-seed\n---\n", encoding="utf-8")
         os.symlink(str(bad / "wt"), str(self.tmp / "docs" / "lnk"))
         seed = self.tmp / "docs" / "lnk" / "2026-10-15-t-interview.md"
