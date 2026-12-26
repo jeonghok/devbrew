@@ -373,7 +373,7 @@ BASE = {
     "plugins/p/tests/test_u.py": PASS_PY,
     "tools/x/test_t.py": PASS_PY,
 }
-SLOW_SH = {"shared/tests/test_slow.sh": "sleep 0.4\n"}
+SLOW_SH = {"shared/tests/test_slow.sh": "sleep 3\n"}
 BASE_WITHOUT_FAIL = {k: v for k, v in BASE.items() if k != "plugins/p/tests/test_fail.sh"}
 NODE_TEST = 'import test from "node:test";\ntest("ok", () => {});\n'
 BASH = "/bin/bash" if os.path.exists("/bin/bash") else shutil.which("bash")
@@ -508,9 +508,9 @@ class RunAllTimingTests(RepoMixin, unittest.TestCase):
         for l in targets:
             cols = l.split("\t")
             if cols[1] == "sh" and cols[2] == "shared/tests/test_slow.sh":
-                self.assertGreaterEqual(float(cols[0]), 0.4, l)
+                self.assertGreaterEqual(float(cols[0]), 3, l)
             elif cols[1] == "sh":
-                self.assertLess(float(cols[0]), 0.4, l)
+                self.assertLess(float(cols[0]), 3, l)
         for l in targets:
             cols = l.split("\t")
             self.assertEqual(len(cols), 4)

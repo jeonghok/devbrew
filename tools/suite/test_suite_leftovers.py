@@ -61,9 +61,10 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
 
     def test_sh_leftover_fails(self):
         repo = self.make_repo({"shared/tests/test_left.sh": 'touch "$TMPDIR/left"\n'})
-        rc, out, err = self.run_all(repo)
-        self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_left.sh"))
-        self.assertIn(DETAIL % ("shared/tests/test_left.sh", "1개: left"), err)
+        for jobs in ("4", "1"):   # 1 이면 다시 돌지 않은 첫 결과를 낸다
+            rc, out, err = self.run_all(repo, {"SUITE_JOBS": jobs})
+            self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_left.sh"))
+            self.assertEqual(err.count(DETAIL % ("shared/tests/test_left.sh", "1개: left")), 1)
 
     def test_clean_targets_pass(self):
         repo = self.make_repo({
@@ -161,6 +162,12 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, out), (1, FAILED_LEFT % "shared/tests/test_ro.sh"))
         self.assertIn(DETAIL % ("shared/tests/test_ro.sh", "1개: ro"), err)
         self.assertEqual(self.outer_target_dirs(), [])
+
+    def test_python_that_removes_its_tmpdir_names_the_file(self):
+        repo = self.make_repo({"plugins/p/tests/test_rm.py": "import os\nos.rmdir(os.environ['TMPDIR'])\n" + CLEAN_PY.replace(
+            "        d = tempfile.mkdtemp()\n        shutil.rmtree(d)\n", "        pass\n")})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out), (1, "FAILED plugins/p/tests: test_rm.py 대상 임시 폴더를 읽지 못했다(지웠거나 잠갔다)\n"), err)
 
     def _unreadable_tmpdir(self, name, body):
         repo = self.make_repo({"shared/tests/%s" % name: body})

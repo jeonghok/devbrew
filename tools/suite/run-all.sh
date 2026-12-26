@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # devbrew 전체 스위트 — 실패마다 `FAILED <파일>: <이름>` 한 줄, 그 뒤에 그 대상의 출력을 `    | ` 를 붙여 싣는다(대조의 실패 이름 정규식에 걸리지 않게). 하나라도 있으면 rc 1.
 # 셸 테스트(실행 비트와 무관)의 「  ✗ 」 · 「  FAIL: 」 줄 · python unittest 의 FAIL: · ERROR: 줄 · node --test 의 not ok 줄.
-# 실패 표시 줄 없이 rc≠0 인 파일 · 디렉토리는 `FAILED <대상>: rc <n>(실패 표시 줄 없음)`.
+# 실패 표시 줄 없이 rc≠0 인 파일은 `FAILED <대상>: rc <n>(실패 표시 줄 없음)`.
 # 파이썬은 대상이 폴더이고 파일마다 따로 돈다 — 이름이 없는 실패(rc 줄 · 임시 폴더 줄 · 결과 없음)에는 이름 앞에 파일 이름을 붙인다.
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
 # SUITE_JOBS=<1 이상의 정수> 만큼 파일을 동시에 돌린다(기본 4). 출력은 모두 끝난 뒤 늘 같은 차례로 낸다. 파일 하나를 돌리는 것은 run_one.sh 다.
-# 동시에 돌았으면 실패한 파일을 끝에 하나씩 다시 돌린다 — 혼자서도 난 이름만 FAILED 이고, 동시에 돌 때만 난 이름은 stderr 에
+# 동시에 돌았으면 실패한 파일을 끝에 하나씩 다시 돌린다 — 혼자 돌 때 난 이름이 FAILED 이고, 동시에 돌 때만 난 이름은 stderr 에
 # `알림: ` 줄과 그때의 출력으로 낸다. 실패한 파일이 10개를 넘으면 다시 돌리지 않는다. 결과를 남기지 못한 파일은 다시 돌리지 않고
 # FAILED 이고, 다시 돌 때 결과를 남기지 못하면 처음 결과를 그대로 낸다. 스위트 대조가 `알림: ` 줄을 옮긴다.
 # SUITE_TIMING_FILE=<절대 경로> 가 있으면 시작 · 파일마다 · 끝에 걸린 시간과 다른 스위트 수 줄을 덧붙인다(없으면 아무것도 쓰지 않는다). 시작 줄 끝은 동시에 돌리는 수이고, 다시 돈 파일은 종류가 retry 다.
@@ -76,7 +76,7 @@ trap 'stop 129' HUP; trap 'stop 130' INT; trap 'stop 143' TERM
 # launch <동시에 도는 수> < <번호 파일> — NUL 로 끊은 번호를 run_one.sh 로 띄우고 끝날 때까지 기다린다.
 # 파이프로 넘기면 하위 셸에서 돌아 trap 이 듣지 않는다. 배경 작업은 SIGINT 를 무시하므로 set -m 으로 묶음을 따로 만든다.
 # macOS 의 bash 는 묶음을 제대로 만들고도 드물게 「child setpgid …」 오류를 낸다 — 거짓이라 xargs 를 띄우는 순간의 stderr 만 버린다.
-# xargs 가 0 이 아니면 run_one.sh 가 도중에 죽은 것이다 — 아직 도는 것이 남을 수 있어 묶음을 끝낸다.
+# xargs 가 0 이 아니면 run_one.sh 나 xargs 가 도중에 죽은 것이다 — xargs 가 죽었으면 돌던 테스트가 남으므로 묶음을 끝낸다.
 launch() {
   set -m
   { xargs -0 -n 1 -P "$1" bash tools/suite/run_one.sh "$STATE" <&0 2>&3 3>&- & } 3>&2 2>/dev/null
@@ -137,8 +137,9 @@ add_py_dir() {
   local name
   has_py_tests "$1"
   case $? in
-    0) while IFS= read -r name; do add_unit py "$1" "$name"; done <<< "$PY_NAMES" ;;
-    2) add_unit py "$1" ""
+    0) while IFS= read -r name; do add_unit py "$1" "$name"; done < <(printf '%s\n' "$PY_NAMES") ;;
+    1) ;;
+    *) add_unit py "$1" ""
        echo "FAILED $1: 테스트 폴더를 읽지 못했다" > "$STATE/$ID.out"
        : > "$STATE/$ID.err"; : > "$STATE/$ID.done" ;;
   esac
@@ -243,22 +244,21 @@ if [ "$JOBS" -ne 1 ]; then
 fi
 
 # alarms <번호> <대상> <파일 경로> — 처음에만 난 실패 이름마다 알림 줄을 내고, 그 뒤에 처음의 출력을 `    | ` 를 붙여 한 번 싣는다.
-# 이름에 든 테스트 임시 폴더 경로는 돌 때마다 다르다 — 견줄 때만 꼬리를 뗀다.
+# 이름에 돌 때마다 바뀌는 글자(테스트가 스스로 만든 무작위 이름 · 시각)가 들어 있으면 늘 나는 실패도 알림으로 나온다.
 alarms() {
   local line only
-  only="$(LC_ALL=C awk '
-    { key = $0; gsub(/\.t\.[A-Za-z0-9]+/, ".t", key) }
-    FILENAME == ARGV[1] { seen[key] = 1; next }
-    /^FAILED / && !seen[key]++' "$STATE/$1.r.out" "$STATE/$1.out")"
+  only="$(LC_ALL=C awk 'FILENAME == ARGV[1] { seen[$0] = 1; next } /^FAILED / && !seen[$0]++' "$STATE/$1.r.out" "$STATE/$1.out")"
   [ -n "$only" ] || return 0
   while IFS= read -r line; do
     printf '알림: 동시에 돌 때만 실패했다 — %s: %s\n' "$3" "${line#"FAILED $2: "}"
-  done <<< "$only"
+  done < <(printf '%s\n' "$only")
   LC_ALL=C grep '^    | ' "$STATE/$1.out"
   LC_ALL=C sed 's/^/    | /' "$STATE/$1.err"
 }
 
+SEEN=0
 while IFS=$'\t' read -r id kind target file; do
+  SEEN=$((SEEN+1))
   if [ -e "$STATE/$id.done" ]; then
     if [ -e "$STATE/$id.r.done" ]; then
       cat "$STATE/$id.r.out" || exit 2
@@ -274,6 +274,10 @@ while IFS=$'\t' read -r id kind target file; do
     echo "FAILED $target: ${file}결과를 남기지 못했다" | cat || exit 2
   fi
 done < "$STATE/units" > "$LIST"
+if [ "$SEEN" -ne "$UNITS" ]; then
+  echo "run-all: 돌리려던 파일 ${UNITS}개 가운데 ${SEEN}개의 결과만 모았다 — 통과로 볼 수 없다" >&2
+  exit 2
+fi
 if [ -z "$ONLY_ON" ] && [ "$UNITS" -eq 0 ]; then
   echo "FAILED tools/suite/run-all.sh: 돌릴 테스트를 하나도 찾지 못했다" > "$LIST"
 fi
