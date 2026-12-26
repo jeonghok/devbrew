@@ -838,7 +838,14 @@ SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 
 case "${spec_path:-}" in "") echo "[spec-distill] 커밋하지 않았다 — spec_path 가 비었다(「## 입력」의 경로 대입 줄로 이 펜스와 같은 Bash 호출에서 대입한다). 직접 커밋하라: (경로 없음)"; echo "spec-commit: REFUSED 입력 없음"; exit 0 ;; esac
 [ -f "$spec_path" ] || { echo "[spec-distill] 커밋하지 않았다 — 설계문서가 없다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 파일 없음"; exit 0; }
 top="$(git -C "$(dirname -- "$spec_path")" rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || { echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED git 저장소가 아니다"; exit 0; }
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git -C "$(dirname -- "$spec_path")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || why=""
+  case "$why" in
+    *"not a git repository (or any "*) echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED git 저장소가 아니다" ;;
+    *) echo "[spec-distill] 커밋하지 않았다 — 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}. 확인한 뒤 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
+  esac
+  exit 0
+fi
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$spec_path" || { echo "[spec-distill] 커밋하지 않았다 — 설계문서가 작업 트리 밖이거나 링크를 거친다(위 사유). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 작업 트리 밖"; exit 0; }
 l_rc=0; l_err="$(git -C "$top" ls-files --error-unmatch -- "$spec_path" 2>&1 >/dev/null)" || l_rc=$?
 [ "$l_rc" -ne 1 ] || { echo "[spec-distill] 커밋하지 않았다 — git 이 추적하지 않는 문서다(이 펜스는 새 파일을 올리지 않는다). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 추적하지 않는 문서"; exit 0; }

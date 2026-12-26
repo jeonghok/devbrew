@@ -714,7 +714,7 @@ cell "$T/goal.md" "$T/far.md" E2 "지시 원문 범위" "9999–10000"
 assert_eq "$(changed_rows "$T/goal.md" "$T/far.md")" "E2 " "픽스처 far.md: 범위만 바뀐 표(E2 의 범위 칸만)"
 assert_eq "$(tupdate "$T/far.md")" "1" "Review Focus 5: 있던 과제(E2)의 범위가 파일 밖: rc 1"
 assert_contains "$(cat "$T/out.txt")" "9999–10000" "있던 과제의 범위가 파일 밖: 그 범위를 짚는다"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다" "범위만 바뀐 표의 범위가 파일 밖: 손으로 고칠 글 대신 쓰지 않았다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — " "범위만 바뀐 표의 범위가 파일 밖: 손으로 고칠 글 대신 쓰지 않았다고 멈춘다"
 assert_not_contains "$(cat "$T/out.txt")" "손으로 고칠 것" "범위가 파일 밖: 파일 밖 범위를 손으로 적으라고 하지 않는다"
 same_tree "있던 과제의 범위가 파일 밖"
 E4ROW='| E4 | 넷째 과제 | 묶음 | 넷째를 연다 | 한다 넷 / 안 한다 다섯 | E2 | feature/t-e4 | 없음 | K1 | 없음 | 없음 | 2–3 |'
@@ -1651,10 +1651,10 @@ gx "$NH" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "모�
 assert_eq "$(gx "$NH" status --porcelain)" "" "모름 픽스처: 작업 트리가 깨끗하다"
 b_nh="$(snap "$NH")"
 assert_eq "$(nhupdate "$T/nh-goal.md")" "1" "단계를 셀 수 없다 · 의도를 바꾼 표: rc 1"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 의도를 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 의도를 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
 [ "$(snap "$NH")" = "$b_nh" ] && ok "단계를 셀 수 없다 · 의도를 바꾼 표: 나무 그대로" || no "단계를 셀 수 없다 · 의도를 바꾼 표: 나무가 바뀌었다"
 assert_eq "$(nhupdate "$T/nh-range.md")" "1" "단계를 셀 수 없다 · 범위만 바꾼 표: rc 1(종료 코드 4 가 아니다)"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 범위만 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 범위만 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
 assert_not_contains "$(cat "$T/out.txt")" "손으로 고칠 것" "단계를 셀 수 없다 · 범위만 바꾼 표: 고칠 글을 내지 않는다"
 [ "$(snap "$NH")" = "$b_nh" ] && ok "단계를 셀 수 없다 · 범위만 바꾼 표: 나무 그대로" || no "단계를 셀 수 없다 · 범위만 바꾼 표: 나무가 바뀌었다"
 
@@ -2361,5 +2361,25 @@ assert_eq "$(ttc "$CL" "$T/cl.md" "${RD}cl")" "0" "autocrlf LF 출처: create --
 assert_eq "$(grep -c $'\r' "$CL/${RD}cl/intent/original.md")" "0" "autocrlf LF 출처: 사본 바이트가 블롭 그대로다(CR 없음)"
 assert_eq "$( (cd "$CL" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}cl2") >/dev/null 2>&1; echo $?)" "0" "autocrlf LF 출처: original rc 0"
 cmp -s "$CL/${RD}cl/intent/original.md" "$CL/${RD}cl2/intent/original.md" && ok "autocrlf LF 출처: original 사본이 create 사본과 같다" || no "autocrlf LF 출처: 두 사본이 다르다"
+
+# ── 작업 트리를 정하지 못할 때의 사유 — 깨지면: git 이 거부한 레포의 사용자가 「git 작업 트리 밖이다」 라는 틀린 까닭을 받는다 ──
+toporig() {  # toporig <폴더> [<남의 소유로 볼까 0|1>] — 그 폴더를 --out 으로 original 을 부른다, rc 를 echo 한다
+  (cd "$T" && GIT_TEST_ASSUME_DIFFERENT_OWNER="${2:-0}" python3 "$RW" original --brief "$1/b.md" --out "$1/새 폴더") > "$T/out.txt" 2>&1; echo $?
+}
+mkdir -p "$T/top-plain" "$T/top-cut"
+assert_eq "$(toporig "$T/top-plain")" "2" "저장소가 아닌 폴더: rc 2"
+assert_contains "$(cat "$T/out.txt")" "git 작업 트리 밖이다: $T/top-plain" "저장소가 아닌 폴더: 작업 트리 밖이라고 한다"
+assert_not_contains "$(cat "$T/out.txt")" "확인하지 못했다" "저장소가 아닌 폴더: 확인하지 못했다고 하지 않는다"
+git init -q "$T/top-v99" && git -C "$T/top-v99" config core.repositoryformatversion 99
+git init -q "$T/top-owner"
+printf 'gitdir: %s/없는폴더\n' "$T" > "$T/top-cut/.git"
+for row in "top-v99|0|found 99" "top-owner|1|safe.directory" "top-cut|0|not a git repository: "; do
+  d="${row%%|*}"; said="${row##*|}"; owner="${row#*|}"; owner="${owner%%|*}"
+  assert_eq "$(toporig "$T/$d" "$owner")" "2" "git 이 거부한 폴더(${d}): rc 는 그대로 2"
+  assert_contains "$(cat "$T/out.txt")" "작업 트리를 확인하지 못했다 — " "git 이 거부한 폴더(${d}): 확인하지 못했다고 한다"
+  assert_contains "$(cat "$T/out.txt")" "$said" "git 이 거부한 폴더(${d}): git 의 말이 있다"
+  assert_not_contains "$(cat "$T/out.txt")" "작업 트리 밖이다" "git 이 거부한 폴더(${d}): 작업 트리 밖이라고 하지 않는다"
+  [ ! -e "$T/$d/새 폴더" ] && ok "git 이 거부한 폴더(${d}): 아무것도 만들지 않는다" || no "git 이 거부한 폴더(${d}): 폴더를 만들었다"
+done
 
 finish
