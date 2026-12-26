@@ -123,6 +123,14 @@ nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
 mv "$T/brief.audit.held" "$W/docs/nb/brief.audit.md"
 assert_contains "$nbr" "번호 전체 집합을 셀 수 없다" "양성 대조: 형식 문제가 아닌 검사 불가가 있는 로드맵이다"
 assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "AC5: 형식 문제가 아닌 검사 불가에서는 이웃의 결정을 지우지 않는다"
+# 위험 번호표만 brief §5 와 달라도 형식 문제지만 의존은 계산된다 — 찾은 이웃의 결정은 전처럼 낸다.
+cp "$W/docs/rm/roadmap.md" "$T/rm.held"
+sed 's/^- K1 — /- K9 — /' "$T/rm.held" > "$W/docs/rm/roadmap.md"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
+cp "$T/rm.held" "$W/docs/rm/roadmap.md"
+assert_contains "$nbr" "위험 번호표가 brief §5 위험 줄과 다르다" "양성 대조: 위험 번호표가 다른 형식 문제가 있는 로드맵이다"
+assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "AC5: 형식 문제가 있어도 찾은 이웃의 결정은 낸다"
+assert_eq "$(printf '%s\n' "$nbr" | grep '^이웃 에픽의 결정')" "이웃 에픽의 결정" "AC5: 찾은 결정이 있으면 셀 수 없다고 하지 않는다"
 # AC5 — 의존 칸이 깨진 로드맵은 이웃을 알 수 없다. 「이웃 에픽 없음」 이 아니라 사유를 댄 셀 수 없음이다(두 형식 모두).
 bad_block() {  # bad_block <id> <의존> <묶음 값>
   printf '### %s — 이웃 %s\n- 의도: %s\n- 범위: %s\n- 의존: %s\n- 브랜치: feature/bad-%s\n- 묶음: %s\n- 경로 예약: 없음\n\n' "$1" "$1" "$1" "$1" "$2" "$1" "$3"
