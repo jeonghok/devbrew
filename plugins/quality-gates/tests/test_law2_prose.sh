@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # 활성 문서가 agent 의 도구 제한을 없는 필드 `allowedTools` 나 `disallowedTools` 배열로 설명하지 않고, 저술 가이드가
-# `tools:` allowlist 를 말하는지 잰다. 틀린 설명이 남으면 다음 저자가 듣지 않는 필드로 agent 의 도구를 막으려 한다.
+# `tools:` allowlist 를 말하는지 잰다. 까닭은 서로 다르다.
+#   allowedTools          agent 의 필드가 아니라서, 다음 저자가 이것으로 도구를 막으려 하면 막히지 않는다.
+#   disallowedTools 배열  지원하는 필드다. 다만 이 레포의 agent 는 allowlist 로 막으므로, 배열이 글에 남으면 다음 저자가
+#                         denylist 를 되살리라는 뜻으로 읽을 수 있다.
 #
 # 보지 않는 것(기록): CHANGELOG · docs/archive/** · docs/superpowers/**
 set -u

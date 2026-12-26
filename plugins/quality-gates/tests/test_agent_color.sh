@@ -11,7 +11,7 @@ for f in plugins/quality-gates/agents/*.md; do
     fail=1
     continue
   fi
-  val=$(sed -n 's/^color:[[:space:]]*//p' "$f" | sed 's/[[:space:]]*$//')
+  val=$(sed -n 's/^color:[[:space:]][[:space:]]*//p' "$f" | sed 's/[[:space:]]*$//')
   if ! [[ "$val" =~ ^($ALLOWED)$ ]]; then
     echo "FAIL AC55: $f color='$val' not in 8-color enum"
     fail=1
