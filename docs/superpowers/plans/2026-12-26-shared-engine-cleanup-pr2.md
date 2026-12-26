@@ -61,7 +61,7 @@
   - #548: Task 8–10 의 파일과 `docs/removed-tests.md` · 두 `CHANGELOG.md`.
   - #556: spec-distill `CHANGELOG.md` 만. #560 은 로드맵 글만 고쳐 겹치지 않는다.
   - E2 둘째(`feature/stale-first-docs-tests`): `docs/removed-tests.md`. 줄을 끝에 더하기만 하므로 합칠 때 둘 다 남긴다.
-  - E4(`feature/stale-quality-gates`): 지금 겹치는 파일은 없다. E4 의 설계가 아래 「하지 않는 것」 의 주석 둘을 자기 PR 에서 고친다고 적었다.
+  - E4(`feature/stale-quality-gates`): 지금 겹치는 파일은 없다. `diff-test-results.py:9` · `test_assert_behavior.sh:20` 의 주석은 이 PR 이 고친다(리더 지시 2026-12-26).
   - E7(`feature/stale-conducting`): spec-distill `CHANGELOG.md` 만.
   - `feature/herdr-required-entry`(PR 없음): `run_evals.py` · `test_run_evals.py`(Task 7)와 `test_check_deps.sh`(Task 3). 서로 다른 줄이라 기다리지 않는다.
 
@@ -72,7 +72,6 @@
 | `run-all.sh` 가 UTF-8 로캘을 못 찾았을 때의 알림 | 그런 기계에서만 뜻이 있고 지금 쓰는 기계에는 둘 다 있다. 앞서 넣어 보니 표준 오류를 견주는 테스트가 여럿 깨졌다. 까닭은 파일 머리에 적혀 있다 |
 | `tests` 폴더가 심볼릭 링크일 때 | 레포에 그런 폴더가 없다. 생기면 그때 본다 |
 | `docreview_state.py` 의 아주 긴 한 줄 | 목록 표지가 한 줄에 5천 개면 약 2초, 4만 개면 약 40초다(바쁜 기계에서 잼). 사람이 쓰는 문서에 나오지 않는다 |
-| `diff-test-results.py:9` · `test_assert_behavior.sh:20` 의 주석 | E4 의 설계가 E4 의 둘째 PR 에서 고친다고 정했다. Task 5 는 `test_assert_behavior.sh` 의 다른 자리만 고친다 |
 | AC9 · AC11 | AC9 는 화면 글 로드맵의 E7 이 폴더째 지운다. AC11 은 리더가 목록을 보이고 사용자가 승인한 뒤 한 번 한다 |
 
 ---
@@ -193,7 +192,7 @@
 | 파일 | 고칠 글 |
 |---|---|
 | `shared/tests/assert.sh` | 「모든 셸 테스트가 이것을 source 한다」 → 헬퍼를 따로 둔 테스트도 있다. 9–11행의 `.gitignore` 설명을 뺀다 — 규칙이 `/lib/` 라 `tests/lib/` 는 이제 걸리지 않는다 |
-| `test_assert_behavior.sh` | `✗` 접두를 읽는 자리를 끝난 계획의 과제 번호가 아니라 `run-all.sh` 와 `merge_check.py` 로 적는다. 20행은 E4 의 몫이라 둔다 |
+| `test_assert_behavior.sh` | `✗` 접두를 읽는 자리를 끝난 계획의 과제 번호가 아니라 `run-all.sh` 와 `merge_check.py` 로 적는다. 20행의 주석도 이 PR 이 고친다(리더 지시 2026-12-26) |
 | `test_model_tier_sites.sh` | 「그 자리는 과제 8 이 따로 잰다」 를 뺀다 |
 | `test_copy_of_contract.sh` | `CLAUDE.md:48` 을 떼고 이유는 남긴다. 「양방향으로 배포한다」 를 `hooks/` 의 소비자가 `scripts/` 를 얹는 한 방향으로 고친다. 25행의 없어진 게이트 이름을 뺀다 |
 | `test_skill_reference_pointers.sh` | 있는 이유로 든 `runtime-gate.md` 를 지금 있는 `quality-pipeline/references/differential-test.md` 로 바꾼다 |

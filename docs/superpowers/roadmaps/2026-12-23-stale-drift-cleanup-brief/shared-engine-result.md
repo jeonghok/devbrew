@@ -2,7 +2,7 @@
 
 기준은 2026-12-24 의 `main`(`24f58c524`)이다. 조사 발견 161건에 재확인 때 찾은 3건(새-1 · 새-2 · 새-3)과 2026-12-25 에 찾은 1건(새-4)을 더한 165건이고, 뿌리가 같은 발견은 한 행에 묶었다. 설계는 `docs/superpowers/specs/2026-12-24-shared-engine-cleanup-design.md` 다.
 
-- 처리: 고침 94(PR 1 에서 13 · PR 2 에서 81) · 지움 7(PR 2) · 이유 적고 닫음 56 · 다른 에픽으로 8.
+- 처리: 고침 93(PR 1 에서 13 · PR 2 에서 80) · 지움 7(PR 2) · 이유 적고 닫음 57 · 다른 에픽으로 8.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처리가 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「어디서」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 
@@ -22,7 +22,7 @@
 | 06-RC11 | 테스트만 부르는 명령이 있다 | shared/docreview/scripts/docreview_anchor.py:227 | 고침 — 머리말에 「테스트용」 이라고 적는다 | PR 2 |
 | 06-RC12 · 10-RC3 | `--fix-rows` · `--ask-rows` 는 테스트만 쓴다 | shared/docreview/scripts/docreview_state.py:2949 | 다른 에픽으로 — 화면 글 E10 이 `ask-material` 을 없앤다. `--detectors` 는 공개한 기능이라 둔다 | 넘김 |
 | 10-RC4 | 승인 게이트의 열린 행에 질문 재료가 나오지 않는다 | shared/docreview/references/reviewing-document.md:31 · 44 | 다른 에픽으로 — 화면 글 E10 이 재료 명령과 이 절을 바꾼다 | 넘김 |
-| 06-RC14 · 06-RC15 · 10-RC9 | 재비판 입력을 절차서는 셋, SKILL 은 다섯이라 한다. `diff` 는 「코드 경로가 싣는다」 고 하지만 싣는 곳이 없다 | shared/docreview/references/reviewing-document.md:26 · shared/docreview/agents/doc-recritic.md:54 | 고침 — 「필수 셋 + 선택 둘」 로 맞춘다. 선택 입력 자체는 설계 결정(AC18)이라 둔다 | PR 2 |
+| 06-RC14 · 06-RC15 · 10-RC9 | 재비판 입력을 절차서는 셋, SKILL 은 다섯이라 한다. `diff` 는 「코드 경로가 싣는다」 고 하지만 싣는 곳이 없다 | shared/docreview/references/reviewing-document.md:26 · shared/docreview/agents/doc-recritic.md:54 | 고침 — 「필수 셋 + 선택 둘」 로 맞춘다. 선택 입력 자체는 설계 결정(AC18)이라 둔다. 같은 틀린 말(「싣는 것은 코드 경로뿐이고」)이 `spec-review` 와 `reviewing-brief` 의 SKILL.md 에 남았다 — 두 파일은 E6 의 예약이라 E6 에 넘긴다 | PR 2 |
 | 06-RC16 · 10-RC10 | 절차서는 `: >` 로 비우라 하고 SKILL 은 링크를 안 따라가는 명령을 쓴다 | shared/docreview/references/reviewing-document.md:22 | 이유 적고 닫음 — 절차서에 `: >` 가 없다. 새 스크립트가 목록 자리를 스스로 비운다 — #557 | 닫음 |
 | 06-RC22 | `RENDER_CAP` 은 정의만 있고 쓰지 않는다 | shared/docreview/scripts/docreview_advice.py:23 | 지움 — 옆의 `SUMMARY_WIDTH` 는 화면 글 E10 이 없앤다 | PR 2 |
 | 06-RC23 | 경고 두 가지에 쉬운 글이 없어 원문이 나온다 | shared/docreview/scripts/docreview_route.py:1085 · 1087 · docreview_state.py:2212 | 이유 적고 닫음 — 원문이 이미 한국어 문장이고 버려지지 않는다 | 닫음 |
@@ -69,7 +69,7 @@
 | 31-RC48 | 로케일이 `en_US.UTF-8` 이면 awk 가 한글 제목을 서로 같다고 읽는다 | tools/suite/run-all.sh | 고침 — 머리에서 정렬만 `C` 로 두고 글자는 UTF-8 로 읽게 한다 | PR #540 |
 | 16-RC15 | node 갈래가 돌릴 파일이 없다 | tools/suite/run-all.sh:265 | 이유 적고 닫음 — 지금은 0개지만 #495 가 `.test.mjs` 를 열 개 이상 더한다 | 닫음 |
 | 16-RC17 | 테스트만 부르는 옵션이 있다 | tools/suite/suite_peers.py:109 | 이유 적고 닫음 — 겹친 테스트를 재는 손 도구이고 잠금 결정(#321)에 쓴다 | 닫음 |
-| 36-RC5 | 시험이 0.25 · 0.65초 위쪽 문턱에 기댄다 | tools/suite/test_suite_timing.py:479 · 481 · 491 | 고침 — 문턱을 넉넉히 올린다 | PR 2 |
+| 36-RC5 | 시험이 0.25 · 0.65초 위쪽 문턱에 기댄다 | tools/suite/test_suite_timing.py:479 · 481 · 491 | 이유 적고 닫음 — 대상이 지워져 닫음 — #568 | 닫음 |
 | 41-RC5 | 템플릿 없는 `mktemp` 를 찾는 테스트가 네 꼴을 놓친다 | tools/suite/test_mktemp_template.py:47 | 이유 적고 닫음 — 레포에 그 꼴이 0건이다 | 닫음 |
 | 31-RC36 | 전체 테스트 잠금이 로드맵마다 따로다 | shared/suite-lock/suite_lock.py `lock_path` | 이유 적고 닫음 — 사용자가 2026-12-24 에 그대로 두기로 했다. PR 1 이 머지되면 이슈 #321 을 이유와 함께 닫는다 | 닫음 |
 | 31-RC39 | 다른 파일이 든 폴더를 잠금으로 읽는다 | shared/suite-lock/suite_lock.py:93 | 고침 — `describe` 가 `lock_shaped` 를 먼저 본다. 리더의 보내기 전 확인(`qg-review.md`)에도 그 글일 때 할 일을 한 문장 더한다 | PR 2 |
