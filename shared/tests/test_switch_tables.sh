@@ -102,7 +102,8 @@ if not bad: ok("두 표에 실린 이름은 두 표의 상태가 같다")
 '
 
 note "B2. names_pinned"
-# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 20 행은 상태가 「은퇴」 다.
+# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다. 지워진 훅의 이름 네 행(R_…)은
+# 2026-12-24-front-stage-cleanup-design.md 에서 왔다. 은퇴 20 행은 상태가 「은퇴」 다.
 # DEVBREW_QUALITY_GATES_DISABLE_WEB 은 다르다. 2026-12-24-codex-dispatch-check-design.md 가 되살려 quality-gates 표에 「남음」 으로
 # 더하고, spec-distill 표의 은퇴 행을 지웠다.
 run_section B2 '
