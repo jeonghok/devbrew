@@ -274,7 +274,7 @@ MG="$MG0"
 **Interfaces:**
 - Produces: `team_layout.SAID_FILE = "said.md"` · `team_layout.SAID_TABLE_FILE = "said-table.md"`. `user_words.py` 는 글자 대신 이 둘을 쓴다(옛 형식의 `<에픽>.said.md` 도 여기서 나온다). 같은 글자가 두 곳에 남지 않는다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다** — `test_start_bundle.sh` 의 계획 묶음 자리에.
+- [x] **Step 1: 실패하는 테스트를 쓴다** — `test_start_bundle.sh` 의 계획 묶음 자리에.
 
 ```bash
 put "$E1/said.md" "# E1 의 사용자 말"                       # 작업 폴더 · 인덱스에만 있다
@@ -288,11 +288,11 @@ done
 ```
 
   `design` 단계에는 없다는 단언과, 파일이 없을 때 묶음 글이 지금과 같다는 것(있는 `읽을 것` 등호 단언 여섯)이 짝이다. `test_job_results.sh` 의 `g-said` 는 `said-table.md` 도 함께 올리게 넓힌다. `test_team_status.sh` 의 「알림: 고칠 자리와 과제 폴더만 바꾼 브랜치」 자리에 두 파일을 올린 뒤에도 `예약 밖 변경` 이 없다는 단언을 더한다 — 이 둘은 처음부터 통과한다.
-- [ ] **Step 2: 실패를 본다** — `bash plugins/spec-distill/tests/test_start_bundle.sh`. 기대: 「설계 뒤 · 계획 앞에 싣는다」 가 셋 실패.
-- [ ] **Step 3: 구현한다.** `_read_list` 에서 `stage in team_layout.PLANNED_STAGES and team_layout.SAID_FILE in names` 일 때만 더한다. `names` 는 과제 브랜치 끝의 목록이다.
-- [ ] **Step 4: 역할 문서의 「할 일」 에 한 줄을 더한다**(틀과 devbrew 사본에 같은 글): 「하신 말 파일(`said.md`)과 설계가 어긋나 보이면 스스로 고르지 않고 어긋난 두 글을 함께 돌려보낸다. 승인된 설계가 먼저다.」 `team-files.md` 의 단계별 `읽을 것` 에 이 파일을 더한다.
-- [ ] **Step 5: 통과를 본다** — 위 셋 · `python3 -m unittest plugins/spec-distill/tests/test_user_words.py` · `test_team_files.py` · `test_team_docs.py`.
-- [ ] **Step 6: 커밋** — `feat(spec-distill): 하신 말 파일을 담당자의 시작 묶음에 싣는다`
+- [x] **Step 2: 실패를 본다** — `bash plugins/spec-distill/tests/test_start_bundle.sh`. 기대: 「설계 뒤 · 계획 앞에 싣는다」 가 셋 실패.
+- [x] **Step 3: 구현한다.** `_read_list` 에서 `stage in team_layout.PLANNED_STAGES and team_layout.SAID_FILE in names` 일 때만 더한다. `names` 는 과제 브랜치 끝의 목록이다.
+- [x] **Step 4: 역할 문서의 「할 일」 에 한 줄을 더한다**(틀과 devbrew 사본에 같은 글): 「하신 말 파일(`said.md`)과 설계가 어긋나 보이면 스스로 고르지 않고 어긋난 두 글을 함께 돌려보낸다. 승인된 설계가 먼저다.」 `team-files.md` 의 단계별 `읽을 것` 에 이 파일을 더한다.
+- [x] **Step 5: 통과를 본다** — 위 셋 · `python3 -m unittest plugins/spec-distill/tests/test_user_words.py` · `test_team_files.py` · `test_team_docs.py`.
+- [x] **Step 6: 커밋** — `feat(spec-distill): 하신 말 파일을 담당자의 시작 묶음에 싣는다`
 
 뒤집힐 것: 없음. 역할 문서의 글을 보는 단언은 줄 수를 그 문서에서 재므로 한 줄이 늘어도 그대로 통과한다.
 
