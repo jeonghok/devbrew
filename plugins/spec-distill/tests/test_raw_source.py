@@ -307,7 +307,9 @@ class InterviewMode(RepoCase):
     def test_unreadable_path_is_one_line(self):
         """파일 검사가 OSError 를 내는 경로 — 300자 이름, 권한 0 인 폴더 안(root 로 돌면 뒤의 것은 건너뛴다)."""
         long = "a" * 300 + ".md"
-        cases = [("--seed", long), ("--interview", long)]
+        wide = "a" * 250 + ".md"            # seed 는 읽히고 `.audit.md` 를 붙인 이름만 너무 길다
+        put(self.repo, wide, SEED)
+        cases = [("--seed", long), ("--interview", long), ("--seed", wide)]
         if os.geteuid() != 0:
             put(self.repo, "shut/s.md", SEED)
             shut = os.path.join(self.repo, "shut")
@@ -321,6 +323,20 @@ class InterviewMode(RepoCase):
                 self.assertEqual(cp.stdout, "")
                 self.assertEqual(len(cp.stderr.strip().splitlines()), 1, cp.stderr)
                 self.assertTrue(cp.stderr.startswith("[raw_source] "), cp.stderr)
+
+    def test_absent_paths_stay_absent(self):
+        """있을 수 없는 경로(파일 아래 · 링크 고리 · NUL 이 든 이름)는 읽지 못한 것이 아니라 「없다」 다."""
+        put(self.repo, "docs/f", "x")
+        for name in ("loop.md", "loop.state.md"):
+            os.symlink(name, os.path.join(self.repo, "docs", name))
+        for seed, state in (("docs/f/s.md", "docs/f/s.state.md"), ("docs/loop.md", "docs/loop.state.md")):
+            with self.subTest(seed=seed):
+                self.assertEqual(self.run_("--seed", seed),
+                                 (3, "raw-source: LOST " + RS.R_SEED_MISSING.format(seed=seed)))
+                self.assertEqual(self.run_("--interview", state), (0, "raw-source: NO-FRAMING"))
+        put(self.repo, "docs/nul.state.md", state_text("docs/a\x00.md"))
+        self.assertEqual(self.run_("--interview", "docs/nul.state.md"),
+                         (3, "raw-source: LOST " + RS.R_SEED_MISSING.format(seed="docs/a\x00.md")))
 
 
 class _W:

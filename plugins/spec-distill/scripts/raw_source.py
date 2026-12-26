@@ -39,6 +39,7 @@ locate 의 판결 줄 — stdout 마지막 줄이다(다른 줄은 stdout 에 �
 from __future__ import annotations
 
 import argparse
+import errno
 import os
 import re
 import stat
@@ -108,6 +109,22 @@ def _lost(reason: str) -> Verdict:
     return Verdict("LOST", None, " ".join(reason.split("\n")))
 
 
+_ABSENT = (errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP)   # 3.13 까지의 `Path.is_file()` 이 «없음» 으로 보는 것
+
+
+def _is_file(p: "Path") -> bool:
+    """`p` 가 보통 파일인가. 확인하지 못한 경로(권한 · 너무 긴 이름)는 「아니다」 가 아니라 `OSError` 다 — 3.14 의
+    `Path.is_file()` 은 그것도 삼킨다."""
+    try:
+        return stat.S_ISREG(p.stat().st_mode)
+    except OSError as exc:
+        if exc.errno in _ABSENT:
+            return False
+        raise
+    except ValueError:   # NUL · 인코딩할 수 없는 경로
+        return False
+
+
 def _chain(seed: str, base: "Path | None") -> Verdict:
     """seed 문자열에서 넷을 잰다. 파일 검사는 base 기준, 보고하는 글자는 seed 그대로다."""
     def at(s: str) -> Path:
@@ -117,7 +134,7 @@ def _chain(seed: str, base: "Path | None") -> Verdict:
         why = inside_root(at(seed), base)
         if why:
             return _lost(R_SEED_UNSAFE.format(seed=seed, why=why))
-    if not at(seed).is_file():
+    if not _is_file(at(seed)):
         return _lost(R_SEED_MISSING.format(seed=seed))
     if not seed.endswith(".md"):
         return _lost(R_SEED_NOT_MD.format(seed=seed))
@@ -126,7 +143,7 @@ def _chain(seed: str, base: "Path | None") -> Verdict:
         why = inside_root(at(audit), base)
         if why:
             return _lost(R_AUDIT_UNSAFE.format(audit=audit, why=why))
-    if not at(audit).is_file():
+    if not _is_file(at(audit)):
         return _lost(R_AUDIT_MISSING.format(audit=audit))
     fm = frontmatter_scalars(at(audit))
     kind = "읽지 못함" if fm is None else fm.get("type") or "없음"
@@ -178,7 +195,7 @@ def state_of(path: str) -> Path:
 def locate_from_state(state: "Path") -> Verdict:
     """상태 파일을 그대로 받는다(이름에서 도출하지 않는다). 없으면 NO-FRAMING."""
     state = Path(state)
-    if not state.is_file():
+    if not _is_file(state):
         return Verdict("NO-FRAMING", None, None)
     fm = frontmatter_scalars(state)
     if fm is None:
@@ -447,7 +464,7 @@ def _cmd_locate(a) -> int:
 
 def _cmd_text(a) -> int:
     """first-cell · place · review-block."""
-    if not Path(a.interview).is_file():
+    if not _is_file(Path(a.interview)):
         return _err(E_NO_FILE % a.interview)
     state = state_of(a.interview)
     out = sys.stderr if a.cmd in ("first-cell", "review-block") else sys.stdout
@@ -480,7 +497,7 @@ def _cmd_text(a) -> int:
         print(item)
         print(verdict_line(v), file=out)
         return 0
-    if not brief.is_file():
+    if not _is_file(brief):
         return _err(E_NO_FILE % brief_s)
     try:
         old = _read_keep_newlines(brief)

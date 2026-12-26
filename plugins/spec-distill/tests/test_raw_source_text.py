@@ -395,6 +395,12 @@ class Cli(RepoCase):
         self.assertEqual(Path(fx["brief"]).read_bytes(), before)
         self.assertEqual(sorted(x.name for x in folder.iterdir() if x.name.endswith(".tmp")), [])
 
+    def test_unreadable_path_is_not_called_missing(self):
+        fx = self.make()
+        cp = self.run_(fx, "first-cell", "--interview", "a" * 300 + ".md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+        self.assertNotIn(RS.E_NO_FILE % "", cp.stderr)
+
     def test_missing_path(self):
         fx = self.make()
         for cmd in ("first-cell", "place", "review-block"):
