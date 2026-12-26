@@ -126,6 +126,7 @@
 
 - 한계는 `## 한계` 절에 있다.
 - **P8 (재사용) — 있는 것 먼저** — 설계를 타는 일에서 맞는 있는 것이 있으면 그 위에서 만드는 것을 기본으로 둔다. 적는 법은 `references/existing-first.md` 한 곳에 있고, 컨텍스트 쌓기의 「있는 것 먼저」 문단과 넘김 줄 둘이 그 글을 가리킨다. 설계문서 리뷰의 층 2 `approaches_comparison` 이 「있는 것 검토」 절을 읽고, 마지막 전체 리뷰가 고른 것을 실제로 썼는지 묻는다.
+- **근본 해결 먼저** — 고치는 일의 설계는 근본 원인과 그것을 없애는 안을 먼저 적고, 구현은 버그나 테스트 실패의 원인을 `superpowers:systematic-debugging` 으로 먼저 찾는다. 근본 해결이 요청 범위를 넘을 때만 멈추고 묻는다. 설계문서 리뷰의 `problem_definition` 이 근본 원인을 없애는 안인지 보고, `overdesign` 은 그 안을 증상만 막는 안으로 줄이라고 권하지 않는다.
 - **P23 (상류 · 하류 연계) — 공유 스위트 잠금 하나** — 리더의 스위트 대조 · 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트가 로드맵마다 하나인 잠금(`<기계 상태 폴더>/files/suite-lock`)을 함께 쓴다. 정본은 `shared/suite-lock/suite_lock.py` 하나이고 두 플러그인이 `scripts/suite_lock.py` 링크로 싣는다. 리더는 qg 호출 줄에 `--suite-lock` 으로 그 자리를 싣고, qg 가 겹쳐 돌았다고 낸 줄을 그대로 보인다.
 - **P2 (Ambiguity Gate)** — numerical 거부 (philosophy P2). 설계문서의 모호성은 `doc-critic` 층 2 가 판정한다 — 필수 섹션 구조 게이트는 없다(위 Law 1).
 - **P12 (Trivia escape)** — `/context-build` first-step rule (판정 기준은 한 문장으로 설명 가능한가 — typo / 주석-only / formatting / rename / 짧은 안전 동사는 예시). 파일 수는 자격 기준이 아니다.
