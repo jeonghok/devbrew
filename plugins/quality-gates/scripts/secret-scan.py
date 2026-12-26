@@ -88,7 +88,10 @@ KNOWN_RULES = [
     # Past a mark the scheme goes on only with a non-letter: a letter there is the edge
     # of a word, so the rule starts again from it instead of rescanning. `(?=(?P<s>…))(?P=s)`
     # takes the run whole: giving back its characters one by one cannot help.
-    ("credential-url", rf"[a-zA-Z](?=(?P<s>[a-zA-Z0-9+.\-]*))(?P=s)(?:[{MARKS}]+[0-9+.\-][a-zA-Z0-9+.\-]*)*[{MARKS}]*" + _word("://") + r"[^\s/:@]*:[^\s/:@]+@", 0),
+    # The password holds at least one character that is neither a mark nor a backtick:
+    # those alone show nothing.
+    ("credential-url", rf"[a-zA-Z](?=(?P<s>[a-zA-Z0-9+.\-]*))(?P=s)(?:[{MARKS}]+[0-9+.\-][a-zA-Z0-9+.\-]*)*[{MARKS}]*" + _word("://")
+                       + rf"[^\s/:@]*:[`{MARKS}]*[^\s/:@`{MARKS}][^\s/:@]*@", 0),
 ]
 KNOWN_PATTERNS = [(name, re.compile(("" if name.startswith("pem") else r"(?a:\b)") + rule, flags))
                   for name, rule, flags in KNOWN_RULES]
@@ -133,7 +136,8 @@ READ_IN_ORDER = re.compile(
 # A comment may sit between the two characters of a bold mark.
 SPLIT_MARK = re.compile(rf"`{{3,}}|`{{1,2}}|\*{MARK}*\*")
 UNDERSCORES = re.compile(f"_(?:{MARK}*_)+")
-MD_ESCAPE = re.compile(r"\\([" + re.escape(string.punctuation) + r"])")
+# The comment that stood between the backslash and its character may be out already.
+MD_ESCAPE = re.compile(rf"\\({MARK}*[" + re.escape(string.punctuation) + r"])")
 
 
 def shannon(s: str) -> float:

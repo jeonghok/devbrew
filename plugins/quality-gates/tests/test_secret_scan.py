@@ -434,6 +434,36 @@ class SecretScanTeeth(unittest.TestCase):
             with self.subTest(name):
                 self.assertTrue(blocked(run(payload, "")))
 
+    def test_url_with_only_marks_for_a_password_passes(self):
+        # Nothing stands where the password would be, so there is nothing to leak.
+        head, note = "redis" + "://", "<!-- no password -->"
+        cases = {
+            "comment": head + "user:" + note + "@cache",
+            "two comments": head + "user:" + note + note + "@cache",
+            "comment, no user": head + ":" + note + "@cache",
+            "backtick": head + "user:`@cache`",
+            "two backticks": head + "user:``@cache",
+            "three backticks": head + "user:```@cache",
+            "comment in backticks": head + "user:`" + note + "`@cache",
+            "bold user": head + "**user**:" + note + "@cache",
+            "bold address": "**" + head + "user:" + note + "@cache**",
+            "backslash": "redis\\://user:" + note + "\\@cache",
+            "backslash before the comment": head + "user:\\" + note + "@cache",
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                out = run(payload, "")
+                self.assertTrue(scan_ok(out), out)
+
+    def test_url_password_with_a_mark_anywhere_blocks(self):
+        password = "p!w"
+        for mark in ("<!-- x -->", "**", "__", "`", "``", "```", "\\"):
+            for i in range(len(password) + 1):
+                with self.subTest(mark=mark, at=i):
+                    out = run("redis" + "://user:" + password[:i] + mark + password[i:] + "@cache", "")
+                    self.assertTrue(blocked(out), out)
+                    self.assertIn("finding: credential-url ", out)
+
     def test_plain_text_with_marks_stuck_to_words_passes(self):
         text = ("is**authenticateUserWithToken**의 값, get**Stripe\\_Webhook\\_Handler**is, __init__&#46;py, "
                 "test__plain__case__name, `__main__`과 **`src/__init__.py`**is, ___강조___, a ** b ** c, "
