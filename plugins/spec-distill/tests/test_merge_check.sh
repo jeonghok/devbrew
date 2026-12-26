@@ -12,7 +12,7 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 CT=""   # 장면 18 이 /tmp 아래에 만드는 호출한 쪽 임시 폴더 — trap 이 함께 지운다
 NG=""   # 장면 19 가 /tmp 아래에 만드는 후보 폴더 — trap 이 함께 지운다
-trap 'chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"; [ -n "$CT" ] && rm -rf "$CT"; [ -n "$NG" ] && rm -rf "$NG"' EXIT
+trap 'chmod -R u+rwX "$T" 2>/dev/null; rm -rf "$T"; [ -n "$CT" ] && rm -rf "$CT"; [ -n "$NG" ] && rm -rf "$NG"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1
 RM="plan/rm/roadmap.md"
 
@@ -495,6 +495,41 @@ assert_eq "$rc" "0" "주인 기록 실패: 사본 만들기가 끝까지 간다"
 assert_contains "$out" "copies True True" "주인 기록 실패: 사본 둘이 만들어진다"
 assert_eq "$(grep -c '잠금' "$T/own-fails.err")" "2" "주인 기록 실패: 사본마다 경고 한 줄"
 assert_eq "$(wc -l < "$T/own-fails.err" | tr -d ' ')" "2" "주인 기록 실패: 경고 밖의 표준 오류는 없다"
+# 9d — git 이 지우지 못한 사본: 폴더가 남았으면 경로를 대고 prune 을 권하지 않는다. 폴더를 지웠으면 prune 을 안내한다(양의 짝)
+drop_broken() {  # drop_broken <실행 폴더> <shut|nogit> — 사본을 만들어 망가뜨리고 drop_copy 를 부른다. 권한은 어느 경우든 되돌린다
+  python3 -c 'import pathlib, sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
+root, work = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+d = work / "merged"; shut = d / "shut"
+rc, _o, err = m.git(root, "worktree", "add", "--detach", str(d), "HEAD")
+assert rc == 0, err
+m.owner_record.record("own", d, purpose="merge-check")
+if sys.argv[4] == "nogit":
+    (d / ".git").write_text("gitdir: /no-such-dir\n", encoding="utf-8")
+    m.drop_copy(root, d, work)
+else:
+    shut.mkdir(); (shut / "f").write_text("x", encoding="utf-8"); shut.chmod(0)
+    try:
+        m.drop_copy(root, d, work)
+    finally:
+        shut.chmod(0o755)' "$ROOT/plugins/spec-distill/scripts" "$W" "$1" "$2"
+}
+if [ "$(id -u)" != 0 ]; then
+  out="$(drop_broken "$T/stuck" shut 2>&1)"; rc=$?
+  assert_eq "$rc $([ -d "$T/stuck/merged" ] && echo 남음)" "0 남음" "지우지 못한 사본: 준비 — 폴더가 남았다"
+  assert_contains "$out" "$T/stuck/merged" "지우지 못한 사본: 남은 경로를 댄다"
+  assert_not_contains "$out" "prune" "지우지 못한 사본: prune 을 권하지 않는다"
+  rm -rf "$T/stuck"; git -C "$W" worktree prune
+  git -C "$W" config --remove-section devbrew.worktree.merged
+else
+  echo "  - 건너뜀(root): 지울 수 없는 폴더를 만들지 못한다"
+fi
+out="$(drop_broken "$T/nogit" nogit 2>"$T/nogit.err")"; rc=$?
+assert_eq "$rc $([ -e "$T/nogit/merged" ] || echo 없음)" "0 없음" "폴더만 지운 사본: 준비 — 폴더가 없다"
+assert_contains "$out" "git worktree prune" "폴더만 지운 사본: 남은 등록을 지우는 명령을 안내한다"
+assert_contains "$(cat "$T/nogit.err")" "fatal: not a git repository" "관리 이름을 읽지 못함: git 의 사유를 보인다"
+assert_not_contains "$(cat "$T/nogit.err")" "지우지 못했다" "관리 이름을 읽지 못함: 주인 기록을 지우지 못했다고 하지 않는다"
+assert_eq "$(owner_keys)" "" "관리 이름을 읽지 못함: 주인 기록은 경로로 찾아 지웠다"
+git -C "$W" worktree prune
 g remote set-head origin -d
 out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
@@ -502,23 +537,25 @@ assert_contains "$out" "origin/HEAD 가 없다" "기본 브랜치 모름 사유"
 
 # 10 — names_in: 알려진 모양 · 모양 없음
 NAMES="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
-for t in ("FAILED a.py::t1 - x", "FAIL: t2 (m.C)", "not ok 3 - t3", "  ✗ t4", "ERROR x.py::t5 - e", "nothing here"):
+for t in ("FAILED a.py::t1 - x", "FAIL: t2 (m.C)", "not ok 3 - t3", "  ✗ t4", "ERROR x.py::t5 - e", "nothing here",
+          "ERROR: 설정을 읽지 못했다", "ERROR: test_a (mod.Case)", "FAIL: test_b (mod.Case.test_b)"):
     print(sorted(m.names_in(t, None)[0]), m.names_in(t, None)[1])' "$ROOT/plugins/spec-distill/scripts")"
-assert_eq "$NAMES" "$(printf "%s\n" "['a.py::t1'] pytest" "['t2 (m.C)'] unittest" "['t3'] tap" "['t4'] ✗ 표시" "['x.py::t5'] pytest" "[] None")" "names_in: 알려진 모양 넷과 모양 없음"
+assert_eq "$NAMES" "$(printf "%s\n" "['a.py::t1'] pytest" "['t2 (m.C)'] unittest" "['t3'] tap" "['t4'] ✗ 표시" "['x.py::t5'] pytest" "[] None" \
+  "[] None" "['test_a (mod.Case)'] unittest" "['test_b (mod.Case.test_b)'] unittest")" "names_in: 알려진 모양 넷과 모양 없음 · unittest 의 꼴이 아닌 ERROR: 줄은 이름이 아니다"
 MIXED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
 n, s = m.names_in("FAILED a.py::t1 - x\nnot ok 3 - t3\n  ✗ t4", None); print(sorted(n), s)' "$ROOT/plugins/spec-distill/scripts")"
 assert_eq "$MIXED" "['a.py::t1', 't3', 't4'] pytest · tap · ✗ 표시" "names_in: 한 출력에 섞인 알려진 꼴을 전부 센다"
 # 10b — 러너별 모양: 셸은 ✗ · FAIL: · tap 만, 모르는 러너는 이름을 뽑지 않는다
 SHAPED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
-t = "ERROR: diag\n  ✗ a\nFAIL: b\nnot ok 1 - c\nFAILED x.py::d - e"
+t = "ERROR: diag\n  ✗ a\nFAIL: b (m.C)\nnot ok 1 - c\nFAILED x.py::d - e"
 for r in ("shell", "pytest", "unittest", "jest"):
     print(r, sorted(m.names_in(t, shapes=m.RUNNER_SHAPES.get(r, ()))[0]))' "$ROOT/plugins/spec-distill/scripts")"
-assert_eq "$SHAPED" "$(printf "%s\n" "shell ['a', 'b', 'c']" "pytest ['x.py::d']" "unittest ['b', 'diag']" "jest []")" "names_in: 러너별 모양만 쓴다"
+assert_eq "$SHAPED" "$(printf "%s\n" "shell ['a', 'b (m.C)', 'c']" "pytest ['x.py::d']" "unittest ['b (m.C)']" "jest []")" "names_in: 러너별 모양만 쓴다"
 # 10c — 두 사본의 경로 글자: 같은 실패가 사본 · 임시 폴더 경로 때문에 새 실패로 갈리지 않는다(양성 짝: 자리표시 없이는 갈린다)
 NEUT="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m; from pathlib import Path
 w = Path("/w/run-1")
 def side(s):
-    return "FAILED a.py::t - x\nERROR: cannot open %s/%s/f\n  ✗ tmp %s/tmp-%s/x" % (w, s, w, s)
+    return "FAILED a.py::t - x\nERROR: test_f (m.C) [%s/%s/f]\n  ✗ tmp %s/tmp-%s/x" % (w, s, w, s)
 raw = sorted(m.names_in(side("merged"), None)[0] - m.names_in(side("base"), None)[0])
 neu = sorted(m.names_in(m.neutral(side("merged"), w / "merged", w / "tmp-merged"), None)[0]
              - m.names_in(m.neutral(side("base"), w / "base", w / "tmp-base"), None)[0])
@@ -733,12 +770,19 @@ out="$(SUITE_ONLY_FAILED_FILE="$T/stale-list" MC_LOG="$T/nf.log" mc --branch fea
 assert_eq "$rc" "1" "이름 없는 실패: rc 1"
 assert_contains "$out" "(test_command) 전체 — 이름 대조 불가 — 단위 수준만" "이름 없는 실패: 단위 수준 새 실패"
 assert_contains "$out" "기준 사본은 전부 돌렸다" "이름 없는 실패: 기준 사본을 전부 돌렸다고 알린다"
-assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 0개" "이름 없는 실패: 전부 돈 기준 사본으로 고쳐짐을 센다"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다" "이름 없는 실패: 합친 사본의 이름을 모르면 고쳐진 수를 0 으로 적지 않는다"
 assert_eq "$(logn "$T/nf.log" base)" "1" "이름 없는 실패: 기준 사본에서 한 번 돌았다"
 assert_eq "$(logn "$T/nf.log" merged)" "1" "이름 없는 실패: 합친 사본에서 한 번 돌았다"
 assert_eq "$(logcol2 "$T/nf.log" base)" "" "이름 없는 실패: 기준 사본을 전부 돌 때도 호출한 쪽 목록 변수를 빼고 돈다"
 assert_eq "$(logcol2 "$T/nf.log" merged)" "" "이름 없는 실패: 합친 사본도 호출한 쪽 목록 변수를 빼고 돈다"
 assert_eq "$(headline "$out" feature/nf "과 기본 브랜치 사본을 돌렸다 — 기본 브랜치 사본은 목록 없이 전부 돌렸다")" "1" "이름 없는 실패: 머리 줄이 기본 브랜치 사본을 전부 돌렸다고 말한다"
+# 15b — 기준 사본에는 이름이 있는데 합친 사본의 이름을 읽지 못했다(두 쪽 다 이름이 있을 때 수가 나오는 짝은 3 이다)
+mkrepo nh 'test_command: bash run.sh\n'
+put run.sh $'echo "  ✗ old"\nexit 1'; push_base
+put run.sh 'exit 1'; branch_with feature/nh
+out="$(mc --branch feature/nh)"; rc=$?
+assert_eq "$rc" "4" "한쪽만 이름 없음: rc 4"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다" "한쪽만 이름 없음: 고쳐진 수를 0 으로 적지 않는다"
 
 # 16 — AC24: 대상 경로를 뺀 이름 — 러너가 목록을 버리고 기준 사본을 전부 돈다
 mkrepo rb 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED [^:]+: (.+)$"\n'

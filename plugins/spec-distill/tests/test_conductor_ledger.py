@@ -1314,6 +1314,8 @@ class Resources(Repo):
         self.assertIn("정리했다", out)
         self.assertFalse(p.exists())
         self.assertEqual(len(err.getvalue().splitlines()), 1, err.getvalue())
+        self.assertIn("boom", err.getvalue(), "그 한 줄에 실패 사유가 든다")
+        self.assertNotIn("지우지 못했다", err.getvalue(), "지우기 전이라 지우지 못했다고 하지 않는다")
         self.assertEqual(self._owner_keys(), "", "짐작으로 지운다")
 
     def test_cleanup_disowns_removed_merge_copy(self):

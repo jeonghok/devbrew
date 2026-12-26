@@ -67,7 +67,7 @@ DIFF = HERE / "diff-test-results.py"
 SCOPE = HERE / "compute-test-scope-candidates.sh"
 KNOWN_SHAPES = (
     ("pytest", re.compile(r"^(?:FAILED|ERROR) (?!\()(\S+)", re.M)),
-    ("unittest", re.compile(r"^(?:FAIL|ERROR): (.+)$", re.M)),
+    ("unittest", re.compile(r"^(?:FAIL|ERROR): (\S+ \([\w.]+\).*)$", re.M)),
     ("tap", re.compile(r"^\s*not ok \d+ - (.+)$", re.M)),
     ("✗ 표시", re.compile(r"^\s*✗ (.+)$", re.M)),
 )
@@ -260,16 +260,20 @@ def make_copies(root: Path, work: Path, branch: str):
 
 
 def drop_copy(root: Path, d: Path, work: Path) -> None:
-    """일회용 사본만 지운다 — work 밖 경로는 건드리지 않는다. 테스트가 남긴 파일 때문에 rmtree 뒤 prune."""
+    """일회용 사본만 지운다 — work 밖 경로는 건드리지 않는다. git 이 지우지 못하면 폴더를 직접 지운다."""
     if work not in d.parents:
         return
     existed = d.exists()   # 만든 적 없는 사본(일찍 멈춘 실행)이면 남은 다른 기록을 짐작으로 지우지 않는다
     name = owner_record.admin_name(d) if existed else None   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
-    rc, _o, _e = git(root, "worktree", "remove", "--force", str(d))
+    rc, _o, err = git(root, "worktree", "remove", "--force", str(d))
     if rc and d.exists():
         shutil.rmtree(str(d), ignore_errors=True)
-        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — "
-              "남은 git worktree 등록은 사용자가 정리한다(git worktree prune)(%s)" % d)
+        if d.exists():
+            print("[spec-distill] 일회용 사본을 지우지 못했다 — 남은 폴더는 사용자가 정리한다: %s (git: %s)"
+                  % (d, " ".join(err.split())))
+        else:
+            print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — "
+                  "남은 git worktree 등록은 사용자가 정리한다(git worktree prune)(%s)" % d)
     if existed and not d.exists():
         owner_record.record("disown", d, repo=root, name=name)
 
@@ -510,6 +514,7 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
         res["base_run"] = "listed"
     else:
         res["notes"].append("기준 사본은 전부 돌렸다 — 합친 사본이 실패했으나 이름을 뽑지 못했다")
+        res["fixed_unmeasured"] = "합친 사본의 실패 이름을 뽑지 못했다"
         res["base_run"] = "full"
     b_rc, b_out = run_command(cmd, base, tmps["base"], only)
     if b_rc == 127:
@@ -695,7 +700,7 @@ def _item(res: dict, unit: str, name=None, why=None) -> str:
 # ── 보고 ─────────────────────────────────────────────────────────────────────
 
 def _hidden(res: dict, key: str) -> bool:
-    """보고가 그 실패 줄의 항목을 보이지 않는가 — 고쳐짐을 재지 않았으면(기준 사본을 돌지 않았거나 목록으로만 돌았다)
+    """보고가 그 실패 줄의 항목을 보이지 않는가 — 고쳐짐을 재지 않았으면(까닭은 res["fixed_unmeasured"])
     고쳐짐 줄은 「재지 않았다」 로만 나온다. report 와 seen_line 이 같은 규칙을 쓴다."""
     return key == "fixed" and bool(res.get("fixed_unmeasured"))
 
@@ -753,7 +758,7 @@ def report(res: dict, before_verdict=None) -> int:
         print("- " + note)
     for label, key in (("이 브랜치에만 있는 실패", "new"), ("기본 브랜치에만 있는 실패(고쳐짐)", "fixed"),
                        ("양쪽 다 있는 실패", "both")):
-        if _hidden(res, key):   # 기준 사본을 돌지 않았거나 목록으로만 돌았다
+        if _hidden(res, key):
             print("- %s — 재지 않았다(%s)" % (label, res["fixed_unmeasured"]))
             continue
         print("- %s %d개%s" % (label, len(res[key]), (": " + " · ".join(res[key])) if res[key] else ""))
