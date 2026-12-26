@@ -99,8 +99,9 @@ foreign_copy_reason() {   # <path>
     [[ -e "$dot" || -L "$dot" ]] || return 1
     [[ -f "$dot" && ! -L "$dot" ]] || { echo "폴더의 .git 이 보통 파일이 아니다(따로 된 저장소일 수 있다)"; return 0; }
     [[ -r "$dot" ]] || { echo "폴더의 .git 을 읽을 수 없어 이 저장소의 사본인지 모른다"; return 0; }
-    IFS= read -r link < "$dot"
-    while [[ "$link" == *$'\r' ]]; do link="${link%?}"; done   # git 처럼 줄 끝의 CR 을 뗀다
+    link=$(cat -- "$dot")
+    while [[ "$link" == *[$'\r\n'] ]]; do link="${link%?}"; done   # git 처럼 끝의 CR · LF 를 뗀다
+    [[ "$link" != *$'\n'* ]] || { echo "폴더의 .git 이 한 줄이 아니어서 누구의 것인지 모른다"; return 0; }
     admin="${link#gitdir: }"
     if [[ -z "$admin" || "$admin" == "$link" ]]; then
       unsure="폴더의 .git 파일이 worktree 의 꼴이 아니"

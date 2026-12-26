@@ -560,6 +560,15 @@ printf '%s\r\n' "$(cat "$HEAD_SLOT/.git")" > "$HEAD_SLOT/.git"
 assert_eq "$(git -C "$HEAD_SLOT" rev-parse --git-common-dir 2>&1)" "$B/.git" "준비: git 은 CRLF 인 .git 을 B 의 worktree 로 읽는다"
 run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · .git 이 CRLF · 옛 등록 · remove" "$HEAD_SLOT"
 run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "남의 worktree · .git 이 CRLF · 옛 등록 · create-head" "$HEAD_SLOT"
+# 경로에 줄바꿈이 있는 저장소의 .git 은 여러 줄이다. 첫 줄만 보면 가리키는 곳이 없는 것으로 보인다
+C="$B/two"$'\n'"lines"; git clone -q "$B" "$C"
+for how in remove create-head; do
+  own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$C" worktree prune; git -C "$C" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"
+  if [ "$how" = remove ]; then run_in "$A" "$WT" remove "$HEAD_SLOT"
+  else run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; fi
+  kept "남의 worktree · 저장소 경로에 줄바꿈 · 옛 등록 · $how" "$HEAD_SLOT"
+  assert_contains "$(cat "$ISO_HOME/err")" "한 줄이 아니" "[저장소 경로에 줄바꿈 · $how] 까닭을 댄다"
+done
 b_worktree "$WTS/qg-base-abcdefgh"; run_in "$A" "$WT" create-baseline "$start" abcdefgh1234; kept "create-baseline" "$WTS/qg-base-abcdefgh"
 b_worktree "$HEAD_SLOT"; run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "create-head" "$HEAD_SLOT"
 b_worktree "$WTS/qg-codex-abcdefgh-0a1b2c3d"; run_in "$A" "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d; kept "create-codex" "$WTS/qg-codex-abcdefgh-0a1b2c3d"
@@ -620,6 +629,7 @@ own_copy "$HEAD_SLOT"; run_in "$A" "${AS_A[@]}" "$WT" remove "$HEAD_SLOT"; gone 
 own_copy "$LINKED_SLOT"; run_in "$A/linked" "$WT" remove "$LINKED_SLOT"; gone "자기 사본 · 연결된 worktree 안" "$LINKED_SLOT"
 own_copy "$HEAD_SLOT"; chmod 000 "$HEAD_SLOT"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "열 수 없는 자기 사본" "$HEAD_SLOT"
 own_copy "$HEAD_SLOT"; printf '%s\r\n' "$(cat "$HEAD_SLOT/.git")" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 CRLF" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; printf '\r\n\n' >> "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 끝에 빈 줄이 있다" "$HEAD_SLOT"
 own_copy "$HEAD_SLOT"; echo "gitdir: $A/.git/HEAD/worktrees/x" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 가리키는 길 가운데가 파일이다" "$HEAD_SLOT"
 for link in "" "깨진 글"; do   # 등록이 남아 있으면 자기 사본이다. 등록이 없는 짝은 위의 남기는 행이다
   own_copy "$HEAD_SLOT"; printf '%s' "$link" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 「${link}」" "$HEAD_SLOT"
