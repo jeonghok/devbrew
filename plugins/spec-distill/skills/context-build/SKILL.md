@@ -453,7 +453,7 @@ orchestrator). 첫 dispatch 는 필수이고(하한 — 작은 일의 건너뜀�
 
 카운터 `orchestration.research_dispatches.coverage_mapper`. 종료 시 audit §2 에 `coverage-mapper <k>`
 를 쓰고 게이트가 k≥1 을 검사한다. dispatch 가 불가능한 환경(Agent 도구 부재)은 그 순간 state 본문
-`## audit §2 대기 줄` 에 `- coverage-mapper 0 (unavailable: <이유>)` 를 적는다(종료 때 audit §2 로 옮긴다).
+`## audit §2 대기 줄` 에 `- coverage-mapper 0 (unavailable: <이유>)` 를 적는다(종료 때 부른 수가 0 이면 audit §2 로 옮긴다).
 상태 파일이 아직 없으면(`NEW`) 첫 라운드 기록과 함께 대화에 두었다가 파일을 만들 때 그 절에 옮긴다.
 게이트는 advisory 로 통과시키고 Step B 가 사람에게 보인다.
 
