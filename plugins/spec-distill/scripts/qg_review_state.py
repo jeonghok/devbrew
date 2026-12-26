@@ -418,14 +418,18 @@ class Ctx:
         self.exclude = exclusions(spec=a.spec, job_dir=a.job_dir) if a.cmd in EXCLUDING else []
 
     def git_state(self, reviews: List[F.Review], head: str, base: str = "") -> GitState:
-        """이 대상의 GitState — 명령마다 같은 기록 폴더를 본다. 설정을 읽지 못하면 로드맵 폴더만 넘긴다."""
+        """이 대상의 GitState — 명령마다 같은 기록 폴더를 본다. 설정을 읽지 못했거나 깨졌으면 로드맵 폴더만 넘긴다."""
         dirs = [str(PurePosixPath(self.a.roadmap).parent)]
         try:
-            values = repo_defaults.resolve(str(self.root))["values"]
-            dirs += [values[key] for key in repo_defaults.DIR_KEYS]
+            found = repo_defaults.resolve(str(self.root))
+            errors = found["errors"]    # 틀린 값은 예외가 아니라 여기로 온다 — 그 키는 None 이거나 기본값이다
         except repo_defaults.SettingsError as exc:
-            print("[spec-distill] 설계문서 · 계획 폴더의 설정을 읽지 못해 그 폴더의 파일을 기록 파일로 보지 않는다 — %s" % exc,
+            errors = [str(exc)]
+        if errors:
+            print("[spec-distill] 레포 설정을 읽지 못했거나 값이 틀려 설계문서 · 계획 폴더의 파일을 기록 파일로 보지 않는다 — %s" % " · ".join(errors),
                   file=sys.stderr)
+        else:
+            dirs += [found["values"][key] for key in repo_defaults.DIR_KEYS]
         return GitState(self.root, head, self.exclude, recheck_start(reviews) or "", base, record_dirs=dirs)
 
     def reviews(self) -> List[F.Review]:

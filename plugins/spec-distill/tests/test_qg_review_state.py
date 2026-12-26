@@ -1229,12 +1229,46 @@ class TestQgReviewState(unittest.TestCase):
         self.assertFalse(merged(doc, {"src/by_hand.py": "h\n"}))           # 머지 커밋이 스스로 더한 코드
         self.assertFalse(merged(doc, {"src/a.py": "a = 1\n"}))             # 리뷰받은 코드를 기본 브랜치 것으로 되돌린 머지
 
-    def test_record_folders_come_from_the_repo_settings(self):
+    def repo_settings(self, *lines):
+        """기본 브랜치의 레포 설정 파일을 둔다 — 해결자는 origin/HEAD 의 판을 읽는다."""
         self.rig.git("checkout", "-q", BASE)
-        self.rig.commit({".devbrew.md": "---\nspecs_dir: design/\nplans_dir: plan/\n---\n"}, "settings")
+        self.rig.commit({".devbrew.md": "\n".join(("---",) + lines + ("---", ""))}, "settings")
         self.rig.git("update-ref", "refs/remotes/origin/" + BASE, BASE)
         self.rig.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + BASE)
         self.rig.git("checkout", "-q", HEAD)
+
+    def test_broken_repo_settings_leave_only_the_roadmap_folder(self):
+        """설정이 깨졌으면 네 명령이 종료 코드의 뜻을 지키고, 까닭을 알리고, 로드맵 폴더만 기록 폴더로 본다."""
+        leave = [item_answer("q-cap", ASK_KIND_TWO, LEAVE)]
+        for label, lines, named in (("틀린 specs_dir", ("specs_dir: ../x",), "../x"),
+                                    ("틀린 plans_dir", ("plans_dir: /abs",), "/abs"),
+                                    ("모르는 키", ("specs_dir: design/", "no_such_key: 1"), "no_such_key")):
+            def told(proc, rc=0):
+                self.assertEqual(proc.returncode, rc, proc.stdout + proc.stderr)
+                self.assertIn(named, proc.stderr)
+                return proc.stdout.splitlines()
+
+            with self.subTest(case=label, changed="기본 설계문서 · 계획 폴더"):
+                self.setUp()
+                self.repo_settings(*lines)
+                self.two_max_returned()
+                self.rig.commit({"docs/superpowers/specs/o.md": "o\n", "docs/superpowers/plans/p.md": "p\n"}, "docs")
+                told(self.record(leave))
+                self.assertEqual(self.reviews()[-1].close_reason, "재리뷰로 이어짐")
+                self.assertEqual(self.row(told(self.rig.run("next", *self.common()))), "R7e")
+                self.assertEqual(told(self.gate(), rc=1)[:1], ["관문 · 닫힘"])
+                self.folder_of(told(self.open("recheck")))
+            with self.subTest(case=label, changed="로드맵 폴더"):
+                self.setUp()
+                self.repo_settings(*lines)
+                self.two_max_returned()
+                self.rig.commit({str(Path(ROADMAP).parent / "A1.md"): "a\n"}, "bundle")
+                told(self.record(leave))
+                self.assertEqual(self.reviews()[-1].close_reason, "사용자가 남김")
+                self.assertEqual(told(self.gate()), ["관문 · 열림"])
+
+    def test_record_folders_come_from_the_repo_settings(self):
+        self.repo_settings("specs_dir: design/", "plans_dir: plan/")
         self.two_max_returned()
         self.rig.commit({"design/a.md": "a\n", "plan/b.md": "b\n", str(Path(ROADMAP).parent / "A1.md"): "c\n"}, "docs")
         rv, _lines = self.leave_all()
