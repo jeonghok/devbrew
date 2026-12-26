@@ -6,7 +6,7 @@
 대기 줄(`pending.md`)은 `conductor_ledger.py` 의 `add` · `drop` · `pending` · `flush` 가 함수 안에서 가져와 부른다.
 상태 계산 · 현황 화면은 이 모듈을 가져오지 않는다(`conductor_status.sync` 는 함수 안에서 가져온다).
 
-가져오는 모듈은 `conductor_branch` · `conductor_state` · `team_status` · `team_rules` · `roadmap_model` ·
+가져오는 모듈은 `branch_tip` · `conductor_branch` · `conductor_state` · `team_status` · `team_rules` · `roadmap_model` ·
 `roadmap_status`(`Git` 만) · `repo_defaults` · `rules_copy` · `state_path` · `team_layout` 뿐이다 — `confirm` 만 함수 안에서
 `conductor_status`(`show` 와 같은 목록 줄)와 `conductor_ledger`(긴 보고를 파일로 쓰기)를 가져온다.
 
