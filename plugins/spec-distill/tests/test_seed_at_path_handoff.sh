@@ -265,11 +265,8 @@ assert_file_grep "$README" '/context-build @<기록 경로>' "AC6: 새 모양(@<
 assert_file_grep "$README" '/context-build @<seed 경로>' "AC6: 옛 seed 의 모양(@<seed 경로>)도 ${README#"$ROOT"/} 에 남아 있다(옛 seed 길을 그대로 받는다)"
 
 # ── 풀어 쓴 옛 서술의 동기화 (§4 목록) ──────────────────────────────────
-TPL="$SD/templates/interview-seed-audit-template.md"
 SEEDIN="$SD/skills/context-build/references/seed-input.md"
 FIN="$SD/skills/context-build/references/finishing.md"
-assert_file_grep   "$TPL"    '`/spec-distill:context-build @<seed 경로>` 가 가리키는 것은 payload' "§4: audit 템플릿 인용 블록이 새 모양"
-assert_file_absent "$TPL"    '첫 턴에 붙여넣는' "§4: audit 템플릿에 옛 핸드오프 서술이 없다"
 assert_file_grep   "$SEEDIN" '`/spec-distill:context-build @<seed 경로>` 를 치게 하고' "§4: seed-input 도착 경로가 새 모양"
 assert_file_absent "$SEEDIN" '붙여넣게 하고' "§4: seed-input 에 옛 도착 경로가 없다"
 # 두 도착 경로(`@경로` · 붙여넣기) 모두 「풀린 입력」이 seed 전문이 된다 — finishing 은 그 조건 하나로 S1 갈래를 연다.

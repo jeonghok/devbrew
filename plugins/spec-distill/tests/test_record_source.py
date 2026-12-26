@@ -407,8 +407,10 @@ class CheckCli(RepoCase):
         self.assertEqual(lines[-1], "record-source: UNLOADABLE 3줄 — 첫 줄 기록 6째 줄(anchor_in_body)")
 
     def test_line_break_characters_are_caught_as_line_separator(self):
-        # 축은 글자 종류 — seed_review_log.separator_lines 가 잡는 것 가운데 여럿. 보이는 줄에는 그 글자를 드러낸다.
-        for ch, shown in (("\r", "\\u000d"), ("\u2028", "\\u2028"), ("\x85", "\\u0085"), ("\x0b", "\\u000b")):
+        # 축은 글자 종류 — seed_review_log.separator_lines 가 잡는 것 전부. 보이는 줄에는 그 글자를 드러낸다.
+        for ch, shown in (("\r", "\\u000d"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029"), ("\x85", "\\u0085"),
+                          ("\x0b", "\\u000b"), ("\x0c", "\\u000c"), ("\x1c", "\\u001c"), ("\x1d", "\\u001d"),
+                          ("\x1e", "\\u001e")):
             with self.subTest(ch=repr(ch)):
                 cp = self.check(rec_with("앞 줄", "가 나" + ch + "다"))
                 self.assertEqual(cp.returncode, 4, cp.stdout)
