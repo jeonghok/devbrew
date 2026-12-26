@@ -7,7 +7,7 @@
 줄의 꼴:
 
 ```
-- <지운 날> · <테스트 파일[ · 케이스]> · 지키던 것: <한 문장 | 못 댐> · 판정: <`docs/testing.md` 「값 대비 비용」 의 어느 줄> · 지금 지키는 것: <테스트 경로 | 없음 — 받아들임> · PR #<번호>
+- <지운 날> · <테스트 파일[ · 케이스]> · 지키던 것: <한 문장 | 못 댐> · 판정: <`docs/testing.md` 「값 대비 비용」 의 어느 줄> · 지금 지키는 것: <테스트 경로 | 없음 — 받아들임> · PR #570
 ```
 
 ## 항목
@@ -643,8 +643,8 @@
 - 2026-12-25 · shared/tests/fixtures/docreview/cases_ask.sh `case_ask_material_absent_fields`(`case_gate_render_absent_fields` 로 이름을 바꿨다) 의 질문 재료 두 단언 · 지키던 것: 리뷰어가 대체안이나 그대로 둔 결과를 적지 않으면 질문 재료에도 그렇다고 나온다 · 판정: 줄이기(질문 재료 명령이 없어졌다 — 승인된 표는 「고침」 으로 불렀다 — 사용자 승인 2026-12-24) · 지금 지키는 것: 결과 글에 그렇다고 나오는 것은 같은 케이스 · PR #548
 - 2026-12-25 · shared/tests/fixtures/docreview/cases_ask.sh `case_gate_file_is_write_command` 의 `ask-material` · 지키던 것: 하위 명령에 `ask-material` 이 있다 · 판정: 줄이기(그 명령이 없어졌다 — 승인된 표는 「고침」 으로 불렀다 — 사용자 승인 2026-12-24) · 지금 지키는 것: `gate-file` 이 있고 읽기 전용 목록에 없는 것은 같은 케이스 · `ask-material` 은 없음 — 받아들임 · PR #548
 - 2026-12-25 · shared/tests/fixtures/docreview/cases_ask.sh `case_ask_material_decide_bundle` · `case_ask_material_post_decision` · `case_ask_material_fix_rows_flag` · `case_ask_material_extra_round` · `case_ask_material_approve_with_open_tail` · `case_ask_status_count_equals_first_line` 의 꼴 단언 · plugins/spec-distill/tests/test_gate_text_wiring.sh 행동 1 · 3 · 4 의 `질문 1/` · 지키던 것: 질문 재료 묶음의 머리 줄이 「질문 N/M (id)」 이고 칸에 길이 표시가 붙으며, 옛 표지(「얻음:」 · 「내줌:」 · 「고정 얻음」 · 「고정 설명」)가 없고, 상태 줄이 「리뷰 경고」 로 시작해 긴 문장을 싣지 않는다 · 판정: 지우기(질문 재료 명령과 상태 줄이 없어졌다 — 승인된 표는 케이스 여섯을 「지움」, 행동 셋을 「고침」 으로 불렀다 — 사용자 승인 2026-12-24) · 지금 지키는 것: 결과 글에 결정이 나오고 남의 표지면 나오지 않는 것은 plugins/spec-distill/tests/test_gate_text_wiring.sh 행동 1 · 3 · 4 · 묶음과 상태 줄의 꼴은 없음 — 받아들임 · PR #548
-- 2026-12-26 · shared/tests/test_window_phrases.sh 코퍼스 확인 둘 · 문구 목록 확인 둘 · 부재 확인 다섯(「위에 적었다」 · 「이유는 질문 위 글에」 · 「제안 이유는 게이트 앞 글」 · 「(위 「낮춘 지적」 절)」 · 「옵션 description 에 싣지 않습니다」) · 지키던 것: 질문 창에서 안 보일 수 있는 글을 가리키는 옛 문구가 돌아오지 않는다 · 판정: 첫째 줄(문장의 글자를 정하지 않기로 했다) · 지금 지키는 것: 「(위 「낮춘 지적」 절)」 은 plugins/quality-gates/tests/test_lowered_gate_wiring.sh, 「옵션 description 에 싣지 않습니다」 와 「경고 N개 — 위에 적었다」 는 plugins/spec-distill/tests/test_plain_gate_templates.sh · 나머지는 없음 — 받아들임 · PR #<번호>
-- 2026-12-26 · shared/tests/test_window_phrases.sh 양의 짝 여섯(proceed-gate.md · finishing.md 의 본문 규칙 · spec-review · reviewing-brief · quality-pipeline 둘) · 지키던 것: 옛 문구가 있던 자리에 새 문장이 있다 · 판정: 둘째 줄(상대가 이미 지킨다) · 지금 지키는 것: 앞의 넷은 plugins/spec-distill/tests/test_plain_gate_templates.sh, 뒤의 둘은 plugins/quality-gates/tests/test_lowered_gate_wiring.sh · PR #<번호>
-- 2026-12-26 · shared/tests/test_window_phrases.sh 양의 짝 「덩어리 수 · 파일 영역 수 · 원문 갈래 수를 함께 알리고」 · 지키던 것: 일을 나눌지 묻는 질문에서 세 숫자를 함께 알린다 · 판정: 첫째 줄 · 지금 지키는 것: 질문 앞에서 세 숫자를 알리는 것과 두 갈래는 plugins/spec-distill/tests/test_decompose_surface.sh · 질문에서 알리는 것은 없음 — 받아들임 · PR #<번호>
-- 2026-12-26 · tools/plain-language/test_measure_output.py 전체(7케이스) · 지키던 것: 세션 기록에서 글의 양과 상태 줄을 세는 계산이 맞다 · 판정: 첫째 줄(확인하던 도구를 지운다) · 지금 지키는 것: 없음 — 받아들임 · PR #<번호>
-- 2026-12-26 · tools/plain-language/test_measure_questions.py 전체(13케이스) · 지키던 것: 세션 기록에서 질문을 skill 별로 세는 계산이 맞다 · 판정: 첫째 줄(확인하던 도구를 지운다) · 지금 지키는 것: 없음 — 받아들임 · PR #<번호>
+- 2026-12-26 · shared/tests/test_window_phrases.sh 코퍼스 확인 둘 · 문구 목록 확인 둘 · 부재 확인 다섯(「위에 적었다」 · 「이유는 질문 위 글에」 · 「제안 이유는 게이트 앞 글」 · 「(위 「낮춘 지적」 절)」 · 「옵션 description 에 싣지 않습니다」) · 지키던 것: 질문 창에서 안 보일 수 있는 글을 가리키는 옛 문구가 돌아오지 않는다 · 판정: 첫째 줄(문장의 글자를 정하지 않기로 했다) · 지금 지키는 것: 「(위 「낮춘 지적」 절)」 은 plugins/quality-gates/tests/test_lowered_gate_wiring.sh, 「옵션 description 에 싣지 않습니다」 와 「경고 N개 — 위에 적었다」 는 plugins/spec-distill/tests/test_plain_gate_templates.sh · 나머지는 없음 — 받아들임 · PR #570
+- 2026-12-26 · shared/tests/test_window_phrases.sh 양의 짝 여섯(proceed-gate.md · finishing.md 의 본문 규칙 · spec-review · reviewing-brief · quality-pipeline 둘) · 지키던 것: 옛 문구가 있던 자리에 새 문장이 있다 · 판정: 둘째 줄(상대가 이미 지킨다) · 지금 지키는 것: 앞의 넷은 plugins/spec-distill/tests/test_plain_gate_templates.sh, 뒤의 둘은 plugins/quality-gates/tests/test_lowered_gate_wiring.sh · PR #570
+- 2026-12-26 · shared/tests/test_window_phrases.sh 양의 짝 「덩어리 수 · 파일 영역 수 · 원문 갈래 수를 함께 알리고」 · 지키던 것: 일을 나눌지 묻는 질문에서 세 숫자를 함께 알린다 · 판정: 첫째 줄 · 지금 지키는 것: 질문 앞에서 세 숫자를 알리는 것과 두 갈래는 plugins/spec-distill/tests/test_decompose_surface.sh · 질문에서 알리는 것은 없음 — 받아들임 · PR #570
+- 2026-12-26 · tools/plain-language/test_measure_output.py 전체(7케이스) · 지키던 것: 세션 기록에서 글의 양과 상태 줄을 세는 계산이 맞다 · 판정: 첫째 줄(확인하던 도구를 지운다) · 지금 지키는 것: 없음 — 받아들임 · PR #570
+- 2026-12-26 · tools/plain-language/test_measure_questions.py 전체(13케이스) · 지키던 것: 세션 기록에서 질문을 skill 별로 세는 계산이 맞다 · 판정: 첫째 줄(확인하던 도구를 지운다) · 지금 지키는 것: 없음 — 받아들임 · PR #570
