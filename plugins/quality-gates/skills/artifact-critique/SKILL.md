@@ -239,7 +239,7 @@ Agent({
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact critique round N critic i",
-  prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n그 경로의 지금 산출물을 비평하고 `## Output` 의 Finding YAML을 emit하라."
+  prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n그 경로의 지금 산출물을 비평하고 네 지침의 `## Output` 의 Finding YAML을 emit하라."
 })
 ```
 
@@ -362,7 +362,7 @@ Agent({
   model: "<tier_line 의 첫 낱말>",
   effort: "<tier_line 의 둘째 낱말>",
   description: "Artifact adversarial review round N",
-  prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n병합된 keyed findings 는 아래 경로의 파일이다 — 끝까지 읽고, 각 finding의 dedup_key를 finding_key로 echo하며 `## Output` 의 verdict(confirm/downgrade/reject)를 매겨라:\n<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>"
+  prompt: "project_dir: <project_dir>${PROJECT_DIR}</project_dir>\nartifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>\n병합된 keyed findings 는 아래 경로의 파일이다 — 끝까지 읽고, 각 finding의 dedup_key를 finding_key로 echo하며 네 지침의 `## Output` 의 verdict(confirm/downgrade/reject)를 매겨라:\n<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>"
 })
 ```
 

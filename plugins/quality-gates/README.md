@@ -177,7 +177,7 @@ qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` 
 | 자리 | agent | 조건 |
 |---|---|---|
 | 정확성 | `pr-review-toolkit:code-reviewer` | 항상 |
-| 보안 | `quality-gates:security-reviewer` | 항상. 꺼지면 `not-certified (angle-absent)` |
+| 보안 | `quality-gates:security-reviewer` | 항상. 한 번 다시 불러도 결과를 내지 못하면 `not-certified (angle-absent)` |
 | 다른 모델 계열 | codex(herdr 창 — 아래 「codex 리뷰」) | 항상 시도. 없으면 공시만 |
 | 테스트 품질 | `pr-review-toolkit:pr-test-analyzer` | 테스트 파일 변경 |
 | 조용한 실패 | `pr-review-toolkit:silent-failure-hunter` | 에러 처리 · catch · fallback 변경 |

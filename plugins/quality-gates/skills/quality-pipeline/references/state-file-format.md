@@ -88,13 +88,13 @@ started_at: "<ISO-8601 UTC>"
 ## 생명주기
 
 1. **만든다** — qg 를 시작할 때 `result.md` 가 없거나 앞 실행이 끝났으면(`## 판정` 이 있으면) `scripts/setup-qg.sh` 가 세션 폴더를 새로 만들고
-   frontmatter 와 `# qg result` 제목만 쓴다. 앞 실행이 끝나지 않았으면 폴더와 `result.md` 를 그대로 두고, Preflight P2 가 지우기 목록에 든 앞 실행의 파일만 지운다.
+   frontmatter 와 `# qg result` 제목만 쓴다. 앞 실행이 끝나지 않았으면 폴더와 `result.md` 를 그대로 두고, Preflight P2 가 지우기 목록에 든 앞 실행의 파일과, 닫지 못한 codex 창이 없으면 `codex/` 폴더를 지운다.
 2. **덧붙인다** — 파이프라인이 Final verdict 에서 위 순서로 절을 `>>` 로 덧붙인다. frontmatter 는
    고치지 않는다. `## 범위` 는 세션 폴더에 `range-scope.txt` 가 있을 때(범위 모드)만 쓴다. `## 문서 경로` 는 `review-i1.doc-paths` 가 비어 있지 않을 때만 쓴다(trivia 로 Step 1c 전에 끝난 실행 · 기준선을 풀지 못한 실행에는 없다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다(같은 두 실행에는 없다) — `gen_files.py section` 이 실패하면 수 여섯 줄만 옮긴다. `## 낮춘 지적` 은 마지막 합성 출력에 「낮춘 지적」 표가 있을 때만 쓴다. `## codex` 는 이 실행이 codex 를 불렀을 때(`codex/prompt.md` 가 있을 때)만 쓴다. `## e2e` · `## 뒤집기` 는 `## e2e` 절이 세션 폴더의 `e2e-record.md` · `e2e-flip.md` 에
    쌓아 둔 것을 옮기고, 비었으면 절을 쓰지 않는다. 그 뒤 `## Publish` 의 게시 펜스가 끝에 `## 게시` 를 덧붙인다. `## 게시` 는 하나뿐이다 — 다시 돌리면 펜스가 그 절을 그 실행의 결과로 바꿔 쓴다.
    바꿔 쓸 자리는 처음 덧붙일 때 `publish-at.txt` 에 적은 자리이고(결과 파일 안의 `## 게시` 글자로 찾지 않는다), 그 자리가 결과 파일과 맞지 않으면 덧붙이지도 바꿔 쓰지도 않고 알림 한 줄을 낸다.
    「이미 게시함」 은 GitHub 에서 정한다 — 게시 sink 가 이 PR 에 지금 gh 계정이 단 같은 본문의 댓글을 찾으면 `skipped: already-posted` 다. 결과 파일의 `## 게시` 절은 사람이 읽게 남기는 것이고 게시 여부를 정하지 않는다.
-3. **지운다** — 같은 세션의 다음 qg 시작은 앞 실행이 끝났으면 세션 폴더를 지우고 새로 만들고(`scripts/setup-qg.sh`), 끝나지 않았으면 폴더를 두고 지우기 목록에 든 파일만 지운다(Preflight P2). 그 세션이 qg 를 다시 부르지 않으면, 폴더가 정리 기한(기본 24시간)보다 오래된 뒤 어느 세션이든 qg 를 시작할 때 지워진다(`scripts/qg-gc.py`). `result.md` 가 세션 폴더의 표지다.
+3. **지운다** — 같은 세션의 다음 qg 시작은 앞 실행이 끝났으면 세션 폴더를 지우고 새로 만들고(`scripts/setup-qg.sh`), 끝나지 않았으면 폴더를 두고 지우기 목록에 든 파일과, 닫지 못한 codex 창이 없으면 `codex/` 폴더를 지운다(Preflight P2). 그 세션이 qg 를 다시 부르지 않으면, 폴더가 정리 기한(기본 24시간)보다 오래된 뒤 어느 세션이든 qg 를 시작할 때 지워진다(`scripts/qg-gc.py`). `result.md` 가 세션 폴더의 표지다.
 
 같은 폴더의 다른 파일 — `intent.md`(의도 출처 본문) ·
 `differential.yaml`(차등 출력 사본) · `differential-not-counted.md`(커버리지로 세지 않은 테스트) ·
