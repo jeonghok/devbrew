@@ -147,7 +147,7 @@ def cmd_get(args) -> int:
     return 0
 
 
-# 질문의 경고 줄에 싣는 쉬운 말 — 열거 밖 값은 원문 그대로 둔다(숨기지 않는다).
+# 질문에서 알리는 짧은 줄에 쓰는 쉬운 말 — 열거 밖 값은 원문 그대로 둔다(숨기지 않는다).
 SHORT_COMPONENT = {"critic": "탐지 리뷰어", "codex": "codex", "verbatim_coverage": "원문 대조",
                    "pipeline": "리뷰 전체"}
 SHORT_STATUS = {"skipped": "건너뜀", "degraded": "일부만", "unavailable": "못 돎"}

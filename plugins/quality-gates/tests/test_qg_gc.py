@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -315,7 +316,12 @@ class CodexWindowTest(unittest.TestCase):
         hc = self.hc_dir / "bin/hc"
         hc.write_text(FAKE_HC, encoding="utf-8")
         hc.chmod(0o755)
-        self.env = {"PATH": "%s:%s:/usr/bin:/bin" % (hc.parent, os.path.dirname(sys.executable)), "FAKE_HC_DIR": str(self.hc_dir)}
+        # Python 이 사는 폴더를 PATH 에 넣지 않는다 — 거기에 진짜 hc 가 있을 수 있다
+        python = self.tmp / "python/python3"
+        python.parent.mkdir()
+        python.write_text("#!/bin/sh\nexec %s \"$@\"\n" % shlex.quote(sys.executable), encoding="utf-8")
+        python.chmod(0o755)
+        self.env = {"PATH": "%s:%s:/usr/bin:/bin" % (hc.parent, python.parent), "FAKE_HC_DIR": str(self.hc_dir)}
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
         subprocess.run(git + ["init", "-q", str(self.repo)], check=True)
         subprocess.run(git + ["-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
@@ -410,10 +416,13 @@ class CodexWindowTest(unittest.TestCase):
             for word in ["[quality-gates]", "'%s'" % sid] + words:
                 self.assertIn(word, line)
 
+    def assert_first(self, folder):
+        """정리가 이 폴더를 가장 먼저 본다. 막힌 것이 뒤에 있으면 아무것도 재지 못한다."""
+        self.assertEqual(_load_gc_common().by_last_try(folder.parent.iterdir())[0].name, folder.name)
+
     def test_a_window_that_does_not_close_does_not_keep_the_others(self):
-        folders = {sid: self.session(sid, run_id) for sid, run_id in (("stucksess010", "0a1b2c30"), ("stucksess011", "0a1b2c31"))}
-        first = next(p.name for p in (self.repo / ".claude/quality-gates").iterdir() if p.name in folders)   # 정리가 보는 차례다
-        stuck, other = folders.pop(first), *folders.values()
+        stuck, other = (self.session(sid, run_id) for sid, run_id in (("stucksess010", "0a1b2c30"), ("stucksess011", "0a1b2c31")))
+        self.assert_first(stuck[0])
         Path(str(stuck[2]) + ".stuck").touch()
         told = self.gc()
         self.assertEqual(([p.exists() for p in stuck], [p.exists() for p in other]), ([True] * 3, [False] * 3), told)
@@ -445,10 +454,38 @@ class CodexWindowTest(unittest.TestCase):
                 self.assertEqual([close(folder) for folder in folders], [False] * 5)
                 self.assertEqual(asked, want)
 
+    def test_folders_that_never_close_do_not_starve_the_later_ones(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("qg_gc_under_test", str(GC))
+        gc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gc)
+        folders, clock, asked = [], [0.0], []
+        for i in range(8):
+            folders.append(make_session_dir(self.repo, "slowsess000%d" % i))
+            (folders[-1] / "codex").mkdir()
+            (folders[-1] / "codex/run-0a1b2c3d.json").write_text("{}")
+            for path in (*folders[-1].rglob("*"), folders[-1]):
+                os.utime(path, (1, 1))
+
+        def run(argv, **_):
+            how = argv[argv.index("close") + 1]
+            if how == "--now":
+                asked.append(Path(argv[-1]).parent.name)
+                clock[0] += 11
+            return subprocess.CompletedProcess(argv, 1, b"codex-review: FAILED window_alive\n")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(str(self.repo))
+        with mock.patch.object(gc.subprocess, "run", run), mock.patch.object(gc.time, "monotonic", lambda: clock[0]), mock.patch("sys.stderr"):
+            gc.gc()
+            self.assertEqual(len(asked), 6)
+            gc.gc()
+        self.assertEqual(set(asked), {folder.name for folder in folders})
+
     def test_without_hc_only_one_folder_is_tried(self):
         # hc 가 없으면 어느 폴더의 것도 닫을 수 없다
         folders = [self.session("stucksess00%d" % i, "0a1b2c3%d" % i)[0] for i in range(2)]
         (self.hc_dir / "bin/hc").unlink()
+        self.assertIsNone(shutil.which("hc", path=self.env["PATH"]), "가짜를 치웠는데 진짜 hc 가 PATH 에 있다")
         told = self.gc()
         self.assertEqual(told.count("codex-review-0a1b2c3"), 1, told)
         self.assertEqual((told.count("hc_missing"), told.count("herdr-core 의 hc 명령이 없다"), len(told.splitlines())), (1, 1, 2), told)
@@ -475,15 +512,14 @@ class CodexWindowTest(unittest.TestCase):
         self.assertEqual([p.exists() for p in (folder, copy, window)], [False] * 3)
 
     def test_a_stuck_window_does_not_keep_the_closed_folders(self):
-        folders = {"closdsess00%d" % i: "0a1b2c3%d" % i for i in range(5)}
-        for sid, run_id in folders.items():
-            self.session(sid, run_id)
-        first, *others = [p for p in (self.repo / ".claude/quality-gates").iterdir() if p.name in folders]   # 정리가 보는 차례다
+        first, *others = [self.session("closdsess00%d" % i, "0a1b2c3%d" % i)[0] for i in range(5)]
         for folder in others:
             path = next(folder.glob("codex/run-*.json"))
             path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "closed": True}), encoding="utf-8")
             self.age(folder)
+        self.assert_first(first)
         (self.hc_dir / "bin/hc").unlink()
+        self.assertIsNone(shutil.which("hc", path=self.env["PATH"]), "가짜를 치웠는데 진짜 hc 가 PATH 에 있다")
         told = self.gc()
         self.assertEqual((first.exists(), [p.exists() for p in others]), (True, [False] * 4), told)
         self.assertEqual(len(told.splitlines()), 1, told)

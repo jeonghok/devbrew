@@ -10,6 +10,10 @@ trivia · 합치기 충돌 · 선언 무효 · 스코프 0 · 각도 부재).
 e2e 걷기의 결과는 `--e2e` 로 들어온다. 최종 판정은 숫자를 만든 직후의 펜스가 낸 결과 줄(`qg-verdict-args:`)의 인자로만
 부른다(R24). `--prior` 는 합성기 출력(`$RV/synth.out`)의 판정을 잇는 옛 호출 길이다 — SKILL 은 더 부르지 않는다.
 `--emit-args` 는 판정 대신 차등 축 인자 줄(`qg-verdict-args: --new-failures K …`, `render_args`) 한 줄만 낸다.
+
+`--new-failures` 의 값은 셋 중 하나다 — 모두 쟀으면 `<수>`, 재지 못했거나 가르지 못한 것이 있으면 `<수>-partial`,
+재지 않았거나 하나도 재지 못했으면 `unmeasured`. `--emit-args` 가 꼴을 정하고(`new_failures_value`), 뒤의 두 꼴은
+그 까닭이 되는 사유(`UNMEASURED_REASONS`)가 함께 있어야 판정 줄이 나온다.
 """
 import argparse
 import re
@@ -37,6 +41,11 @@ REASONS = (
     "granularity-smear",    # bulk 도말 또는 smeared
     "e2e-unconfirmed",      # e2e 가 미확인 · 무효인 채 닫혔다 — 맨 뒤: 다른 사유가 있으면 그것이 설명한다
 )
+
+# 차등 테스트를 다 재지 못한 까닭이 되는 사유. `error-axis` · `scope-empty` 는 리뷰 축도 쓰는 이름이라
+# 판정 줄에서는 어느 축의 것인지 가를 수 없다.
+UNMEASURED_REASONS = ("trivia", "kill-switch", "scope-empty", "error-axis",
+                      "baseline-unrunnable", "silent-drop", "granularity-smear")
 
 # 판정 줄의 e2e 칸 — 닫힌 열거(색인 K-3).
 E2E_STATES = ("pass", "fail", "미확인", "안 함", "걸을 것 없음", "걸을 도구 없음", "꺼짐(kill switch)",
@@ -108,6 +117,31 @@ def new_failures_of(differential_text):
         return int(hits[0])
     except ValueError:
         fail4(f"new_failures 값을 정수로 읽지 못했다: {hits[0][:40]!r}")
+
+
+_COUNTS = re.compile(r"\{[a-z_]+: [0-9]{1,9}(, [a-z_]+: [0-9]{1,9})*\}")
+
+
+def measured_count_of(differential_text):
+    """잰 테스트 수 — 어댑터마다 있는 `counts:` 줄에서 재지 못한 두 칸을 빼고 더한다."""
+    total = 0
+    for body in re.findall(r"^    counts: (.*)$", differential_text, re.M):
+        if not _COUNTS.fullmatch(body):
+            fail4(f"counts 줄을 읽지 못했다: {body[:200]!r}")
+        total += sum(int(n) for name, n in re.findall(r"([a-z_]+): ([0-9]+)", body)
+                     if name not in ("silent_drop", "baseline_unrunnable"))
+    return total
+
+
+def new_failures_value(differential_text):
+    """`--new-failures` 에 실을 값 — `<수>` · `<수>-partial` · `unmeasured`. 스스로 어긋난 파일이면 exit 4."""
+    new_failures = new_failures_of(differential_text)
+    causes = causes_of(differential_text)
+    if measured_count_of(differential_text) == 0:
+        if new_failures or not causes:
+            fail4("잰 테스트가 0 인데 새 실패가 있거나 degrade_causes 가 비었다")
+        return "unmeasured"
+    return f"{new_failures}-partial" if causes else str(new_failures)
 
 
 def differential_reasons(differential_text):
@@ -221,16 +255,31 @@ def render(decision):
 # 판정 인자는 숫자를 만든 직후의 펜스가 낸 결과 줄의 글자 그대로 들어온다 — 모델이 숫자를 고르거나
 # 옮겨 적으면 전사 오류가 판정을 바꾼다(R24).
 _SHA = re.compile(r"[0-9a-f]{7,40}")
+_NEW_FAILURES = re.compile(r"[0-9]{1,9}(-partial)?|unmeasured")
+
+
+def checked_new_failures(value):
+    """새 실패 값을 세 꼴의 글자로 돌려준다 — 그 밖의 꼴은 exit 4."""
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return str(value)
+    if isinstance(value, str) and _NEW_FAILURES.fullmatch(value):
+        return value
+    fail4(f"new-failures 값이 0 이상의 정수 · <정수>-partial · unmeasured 가운데 하나가 아니다: {value!r}")
 
 
 def render_line(decision, *, blocking, optional, new_failures, sha,
                 e2e=None, e2e_overridden=False):
     if decision["verdict"] not in VALUES:
         fail4(f"열거 밖 판정값 '{decision['verdict']}' — 어휘는 닫혀 있다")
-    for name, n in (("blocking", blocking), ("optional", optional),
-                    ("new-failures", new_failures)):
+    for name, n in (("blocking", blocking), ("optional", optional)):
         if isinstance(n, bool) or not isinstance(n, int) or n < 0:
             fail4(f"판정 줄의 {name} 값이 0 이상의 정수가 아니다: {n!r}")
+    new_failures = checked_new_failures(new_failures)
+    if new_failures == "unmeasured" or new_failures.endswith("-partial"):
+        if not any(r in UNMEASURED_REASONS for r in decision["reasons"]):
+            fail4(f"new-failures 가 {new_failures} 인데 차등 테스트를 다 재지 못한 사유가 없다")
+        new_failures = ("안 잼" if new_failures == "unmeasured"
+                        else new_failures.removesuffix("-partial") + "(확인 못 한 것 있음)")
     if not isinstance(sha, str) or not _SHA.fullmatch(sha):
         fail4(f"판정 줄의 sha 가 짧은 커밋 해시가 아니다: {sha!r}")
     head = f"qg: {decision['verdict']}"
@@ -249,16 +298,17 @@ def render_args(*, blocking=None, optional=None, defect=False, review_blocked=Fa
                 angle_absent=False, reasons=(), new_failures=None):
     """판정 인자 줄 — 판정 펜스가 이 줄을 따옴표 heredoc 자리로 받아 모양을 검사한 뒤 낱말로 나눠 넘긴다.
 
-    주어진 것만 정해진 차례로 싣는다. 낱말은 정수와 `REASONS` 의 사유뿐이라 따옴표가 필요 없다.
+    주어진 것만 정해진 차례로 싣는다. 낱말은 정수 · 새 실패 값의 세 꼴 · `REASONS` 의 사유뿐이라 따옴표가 필요 없다.
     """
     parts = []
-    for flag, n in (("--blocking", blocking), ("--optional", optional),
-                    ("--new-failures", new_failures)):
+    for flag, n in (("--blocking", blocking), ("--optional", optional)):
         if n is None:
             continue
         if isinstance(n, bool) or not isinstance(n, int) or n < 0:
             fail4(f"인자 줄의 {flag} 값이 0 이상의 정수가 아니다: {n!r}")
         parts.append(f"{flag} {n}")
+    if new_failures is not None:
+        parts.append(f"--new-failures {checked_new_failures(new_failures)}")
     if defect:
         parts.append("--defect")
     if review_blocked:
@@ -356,10 +406,13 @@ def main():
               "(플래그를 생략하거나 실제 경로를 줘라)", file=sys.stderr)
         return 2
     if args.emit_args:
+        if args.differential is None and not args.reason:
+            print("verdict.py: --emit-args 는 --differential 이나 --reason 이 있어야 한다", file=sys.stderr)
+            return 2
         text = read_or_none(args.differential)
-        reasons, defect, new_failures = list(args.reason), False, 0
+        reasons, defect, new_failures = list(args.reason), False, "unmeasured"
         if text is not None:
-            new_failures = new_failures_of(text)
+            new_failures = new_failures_value(text)
             reasons += differential_reasons(text)
             defect = defect_flag_of(text)
         sys.stdout.write(render_args(new_failures=new_failures, defect=defect, reasons=reasons))

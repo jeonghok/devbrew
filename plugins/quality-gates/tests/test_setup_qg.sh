@@ -100,6 +100,24 @@ done
 assert "제거 인자가 없으면 공지가 없다" "! grep -q '인자는 제거됐다' out"
 cd / && rm -rf "$TMPDIR"
 
+# --- Case 6b: 같은 세션에서 다시 시작해도 제거 공지는 시작마다 한 번이다 ---
+# SKILL P2 는 --ensure 로 부르고, 끝난 실행이 있으면 --ensure 없이 한 번 더 부른다 — 셋째와 넷째가 그 한 번의 시작이다.
+TMPDIR=$(mktemp -d "$QG_OUTER_TMP/tmp.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1
+unset CLAUDE_CODE_SESSION_ID
+SID="test-rm-again-$$"; STATE_FILE=".claude/quality-gates/$SID/result.md"
+"$SCRIPT" --ensure review --session-id "$SID" >out 2>&1; RC=$?
+assert "첫 --ensure 는 제거 공지를 한 줄 낸다" "test '$RC' -eq 0 && test \"\$(grep -c '인자는 제거됐다' out)\" -eq 1"
+printf '\n## 진행 중\n' >>"$STATE_FILE"; cp "$STATE_FILE" kept
+"$SCRIPT" --ensure review --session-id "$SID" >out 2>&1; RC=$?
+assert "끝나지 않은 실행의 폴더에 --ensure 해도 제거 공지를 한 줄 낸다" "test '$RC' -eq 0 && test \"\$(grep -c '인자는 제거됐다' out)\" -eq 1"
+assert "그 --ensure 는 result.md 를 그대로 둔다" "cmp -s kept '$STATE_FILE'"
+printf '\n## 판정\n' >>"$STATE_FILE"
+"$SCRIPT" --ensure review --session-id "$SID" >out 2>&1; RC=$?
+assert "끝난 실행의 폴더에 --ensure 하면 제거 공지를 내지 않는다" "test '$RC' -eq 0 && test \"\$(grep -c '인자는 제거됐다' out)\" -eq 0"
+"$SCRIPT" review --session-id "$SID" >out 2>&1; RC=$?
+assert "이어서 --ensure 없이 부르면 제거 공지를 한 줄 낸다" "test '$RC' -eq 0 && test \"\$(grep -c '인자는 제거됐다' out)\" -eq 1"
+cd / && rm -rf "$TMPDIR"
+
 # --- Case 7: 제거 인자 + 존치 인자 (Review Focus 2) · --paths · --gc (R-AE, 선재 결함) ---
 TMPDIR=$(mktemp -d "$QG_OUTER_TMP/tmp.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1
 unset CLAUDE_CODE_SESSION_ID

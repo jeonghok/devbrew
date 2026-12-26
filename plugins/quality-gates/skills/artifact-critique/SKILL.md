@@ -285,8 +285,9 @@ FIRST_MSG="$RD/codex/prompt-t${T}-r${R}.md"
 <첫 글의 나머지>
 QG_CODEX_PROMPT_<8 hex>
 } | python3 -I "$QG/scripts/nofollow_write.py" run --out "$FIRST_MSG" -- cat || FIRST_MSG=""   # 쓰지 못했으면 남아 있던 글을 보내지 않고 start 가 실패로 끝낸다
+SESSION_DIR="$PWD"
 ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start --commit "$COMMIT" --prompt "$FIRST_MSG" \
-  --run-dir "$RD/codex" --out "$RD/codex/findings-t${T}-r${R}.yaml" --session "<session-id>" ); echo "codex rc=$?"
+  --run-dir "$RD/codex" --out "$RD/codex/findings-t${T}-r${R}.yaml" --session "<session-id>" --session-dir "$SESSION_DIR" ); echo "codex rc=$?"
 ```
 
 `start` 를 불렀으면 판결이 무엇이든 그 대상이 끝날 때 「codex 창 닫기」 펜스를 돌린다. `STARTED` 면 비평자를 부르고, 아래 펜스를 배경으로 돌린다:

@@ -36,7 +36,7 @@ SDIR="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$repo/.cl
 assert_eq "$(cat "$SDIR/reviewing-by")" "sess-aaaa1111" "AC8: 표지가 원장 폴더에 세션 id 한 줄로 선다"
 o2="$(run_open sess-bbbb2222)"
 assert_eq "$(printf '%s\n' "$o2" | tail -n 1)" "ledger-open: OTHER:sess-aaaa1111" "AC8: 다른 세션의 표지가 있으면 멈추고 그 세션을 댄다"
-grep -qF '「그만둠」/「이어 씀 — 표지를 내 것으로 바꾼다」' "$SR" && grep -qF '「그만둠」을 권한다.' "$SR" \
+grep -qF '그만둘지 이어 쓸지 묻는다. 이어 쓰는 선택지의 이름은 「이어 씀」 이고, 이어 쓰면 표지가 이 세션 것으로 바뀐다는 것을 알린다' "$SR" && grep -qF '그만두는 쪽을 권한다.' "$SR" \
   && ok "AC8: OTHER 판결이 그만둠/이어 씀 질문으로 간다(문면)" || no "AC8: 표지 질문 문면이 없다"
 o3="$(cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "unset CLAUDE_CODE_SESSION_ID DEVBREW_SPEC_DISTILL_SESSION_ID; spec_path='$doc'
 $(fence "$SR" ledger-open)" 2>&1)"
@@ -129,7 +129,7 @@ sys.exit(1 if bad else 0)' "$ROOT_REPO"
 }
 GUARDED="$(derive_guarded 2>"$T/derive-guarded.err")" && DERIVE_RC=0 || DERIVE_RC=$?
 # 읽기 전용 하위 명령 — 이 락의 유일한 목록이다(정적 검사와 아래 쓰기 명령 문단 대조가 함께 쓴다).
-AC8_READ_ONLY="this-round advice-list ask-material gate related-changes state-dir-for profile-check gate-rows exempt-anchors"
+AC8_READ_ONLY="this-round advice-list gate related-changes state-dir-for profile-check gate-rows exempt-anchors"
 ac8_scan_many() {   # ac8_scan_many <파일>… → 파일마다 «<rc>\t<파일>» 한 줄. rc 0 이면 확인 없는 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출이 없다 · 1 이면 있다 · 3 이면 스캐너가 예외로 멈췄다. 사유는 stderr
   python3 -I - "$AC8_READ_ONLY" "$@" <<'PY'
 import re, sys, traceback

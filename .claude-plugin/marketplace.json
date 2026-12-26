@@ -5,17 +5,14 @@
   "owner": {
     "name": "jeonghokim"
   },
+  "renames": {
+    "project-init": null
+  },
   "plugins": [
     {
       "name": "quality-gates",
       "description": "Checks a change before you ship it: one /quality-gates:quality-pipeline run reviews the diff from several independent angles, runs the tests whose behavior changed, can walk the running app with your approval, and gives one verdict. When the branch has an open PR, it posts that verdict with a summary of the change as one new comment.",
       "source": "./plugins/quality-gates",
-      "category": "development"
-    },
-    {
-      "name": "project-init",
-      "description": "Sets up git workflow rules and a project charter through a short interview, writes them as AGENTS.md/CLAUDE.md docs that agents read, and adds a hook that checks branch names and commit messages.",
-      "source": "./plugins/project-init",
       "category": "development"
     },
     {

@@ -183,6 +183,33 @@ class Sync(StatusRepo):
         rc, out = cli(self.w, "sync", "--roadmap", rm(ALPHA), "--session", OTHER)
         self.assertEqual(rc, 5, out)
 
+    def split(self):
+        """다른 기계가 올린 커밋과 이 기계의 올리지 못한 커밋이 갈라진다. 갈라졌다는 사유를 낼 꼴로 돌려준다."""
+        m2 = self.clone("m2")
+        self.claim(repo=m2)
+        CB.ensure(m2, rm(ALPHA), SID)
+        CB.write(m2, rm(ALPHA), SID, lambda base: {self.team.path(CB.PENDING_FILE): "- A1 · 지휘 기록 · 저쪽 줄\n"}, "저쪽 쓰기")
+        self.g("fetch", "-q", "origin", "+%s:refs/remotes/origin/conductor/%s" % (CB.ref_of(ALPHA), ALPHA))
+        tip = CB.local_tip(self.w, ALPHA)
+        self.g("update-ref", CB.ref_of(ALPHA), self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m", "올리지 못한 내 커밋"), tip)
+        seen, why = CB.seen_tip(self.w, ALPHA)
+        self.assertIsNone(seen)   # 양성 대조 — 정말 갈라졌다
+        return CB.visible(why)
+
+    def test_a_split_that_sync_reconciled_is_not_reported(self):
+        before = self.split()
+        rc, out = cli(self.w, "sync", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual((rc, CB.seen_tip(self.w, ALPHA)), (0, (CB.local_tip(self.w, ALPHA), None)), out)
+        self.assertNotIn(before, out)
+
+    def test_a_split_that_sync_could_not_reconcile_is_reported(self):
+        self.split()
+        self.g("remote", "set-url", "origin", "file://" + str(self.t / "gone.git"))
+        rc, out = cli(self.w, "sync", "--roadmap", rm(ALPHA), "--session", SID)
+        seen, why = CB.seen_tip(self.w, ALPHA)
+        self.assertEqual((rc, seen), (0, None), out)
+        self.assertIn(CB.visible(why), out)
+
     def test_off_and_missing_branch(self):
         self.claim(BETA)
         rc, out = cli(self.w, "sync", "--roadmap", rm(BETA), "--session", SID)      # ensure 를 돌리지 않았다
@@ -274,7 +301,8 @@ class Scrub(StatusRepo):
         self.assertEqual(CS.scrub("x=%s/a" % state_root(str(self.w)), self.w), "x=<경로>")
 
     def test_paths_glued_to_a_character_are_covered(self):   # AC5 — 앞 글자가 붙은 절대경로
-        for text in ("(/var/folders/ab/cd)", "경로=/opt/tools/bin", "위치:/private/tmp/x", "(~/notes/a)"):
+        for text in ("(/var/folders/ab/cd)", "경로=/opt/tools/bin", "위치:/private/tmp/x", "(~/notes/a)",
+                     "-/opt/tools/bin", "cd;/private/tmp/x", "->/var/folders/ab/cd", "“/opt/tools/bin", "—~/notes/a"):
             self.assertEqual(CS.scrub(text, self.w).count("<경로>"), 1, text)
             self.assertNotIn("/", CS.scrub(text, self.w).replace("<경로>", ""), text)
         self.assertEqual(CS.scrub("a/b 1/2 and/or", self.w), "a/b 1/2 and/or")   # 양성 대조 — 경로가 아닌 슬래시는 그대로다
@@ -443,6 +471,29 @@ class Waiting(StatusRepo):
         CS.waiting_add(self.w, rm(ALPHA), SID, "로드맵 밖", "그 밖", "턴 끝", now=at(0))
         CS.waiting_add(self.w, rm(ALPHA), SID, "로드맵 밖", "그 밖", "턴 끝", now=at(30))
         self.assertEqual([r[3] for r in self.rows()], ["2026-11-19 02:30 +0900"])
+
+    def test_two_tasks_outside_the_roadmap_are_two_rows(self):   # AC6
+        one, two = "로드맵 밖(fix-login)", "로드맵 밖(문서-정리)"
+        for epic in (one, two, "로드맵 밖"):
+            CS.waiting_add(self.w, rm(ALPHA), SID, epic, "그 밖", "턴 끝", now=at(0))
+        self.assertEqual([r[0] for r in self.rows()], [one, two, "로드맵 밖"])
+        for epic in (one, two):                                  # 원격에 올라가는 글에도 이름이 그대로다
+            self.assertIn("\n- %s · 그 밖 · " % epic, self.status_text())
+        CS.waiting_clear(self.w, rm(ALPHA), SID, "로드맵 밖", now=at(1))
+        self.assertEqual([r[0] for r in self.rows()], [one, two])
+        CS.waiting_clear(self.w, rm(ALPHA), SID, one, now=at(2))
+        self.assertEqual([r[0] for r in self.rows()], [two])
+
+    def test_a_task_name_outside_the_shape_is_refused(self):
+        for name in ("", "가 나", "가 · 나", "a\u200bb", "a" * 41, "-a", "a)b", "a/b", "a\n", "\u3164", "a\u115fb", "½", "a①"):
+            with self.assertRaises(CB.BranchError, msg=repr(name)) as cm:
+                CS.waiting_add(self.w, rm(ALPHA), SID, "로드맵 밖(%s)" % name, "그 밖", "턴 끝", now=at(0))
+            self.assertEqual(cm.exception.rc, 2, repr(name))
+        for epic in ("로드맵 밖(a)\n", "로드맵 밖 (a)", "A1(a)", "A1\n"):
+            with self.assertRaises(CB.BranchError, msg=repr(epic)) as cm:
+                CS.waiting_add(self.w, rm(ALPHA), SID, epic, "그 밖", "턴 끝", now=at(0))
+            self.assertEqual(cm.exception.rc, 2, repr(epic))
+        self.assertEqual(self.rows(), [])
 
     def test_window_question_over_a_turn_end_row_keeps_the_time_and_the_next_sync_lowers_it(self):   # M24 · S9 — 원장 P2 를 고친다
         """뒤집으면 붉다 — 건 길을 바꾸지 않으면 줄이 「턴 끝」 으로 남아 sync 가 내리지 않는다."""

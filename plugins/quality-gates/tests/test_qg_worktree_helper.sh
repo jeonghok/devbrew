@@ -526,6 +526,142 @@ git -C "$REPO" worktree add -q "$REPO/.claude/worktrees/qg-base-dropheld" -b hel
 (cd "$REPO" && "$WT" remove "$REPO/.claude/worktrees/qg-base-dropheld" 2>/dev/null); assert_eq "$?:$(names)" "2:other qg-base-dropheld " "브랜치를 쥔 등록은 남기고 알린다"
 rm -rf "$REPO" "$AWAY"
 
+echo "[foreign_copy_kept]"
+# 사본 자리에 있는 것이 이 저장소의 사본으로 확인되지 않으면 지우지 않고 멈춘다. 모두 레포 A 안에서 부르고 남은 레포 B 다
+mk_repo ignore; A=$(cd "$REPO" && pwd -P); mk_repo; B=$(cd "$REPO" && pwd -P)
+[ -n "$A" ] && [ -n "$B" ] && [ "$A" != "$B" ] || { echo "레포 둘을 만들지 못했다" >&2; exit 1; }
+start=$(git -C "$A" rev-parse HEAD); git -C "$A" commit -q --allow-empty -m second; end=$(git -C "$A" rev-parse HEAD)
+printf 'mode: range\nstatus: ok\nstart: %s\nend: %s\n' "$start" "$end" > "$ISO_HOME/range.txt"
+git -C "$A" worktree add -q --detach "$A/linked"
+WTS="$A/.claude/worktrees"; HEAD_SLOT="$WTS/qg-head-abcdefgh"; LINKED_SLOT="$A/linked/.claude/worktrees/qg-head-abcdefgh"
+empty_slot() {   # <자리> — 앞 케이스가 남긴 것과 두 레포의 등록을 비운다
+  [ ! -d "$1" ] || chmod -R u+rwx "$1"
+  rm -rf -- "$1"; mkdir -p "$(dirname "$1")"
+  git -C "$A" worktree prune; git -C "$B" worktree prune
+}
+b_worktree() { empty_slot "$1"; git -C "$B" worktree add -q --detach "$1" && echo mine > "$1/precious"; }   # <자리>
+own_copy() { empty_slot "$1"; (cd "${1%/.claude/worktrees/*}" && "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt" >/dev/null); }
+run_in() { local d="$1"; shift; out=$(cd "$d" && env "$@" 2>"$ISO_HOME/err"); rc=$?; }   # <폴더> [이름=값...] <명령...> — out · rc · $ISO_HOME/err
+kept() {   # <이름> <자리>
+  assert_eq "$rc:$out" "2:" "[$1] rc 2 이고 표준 출력은 비었다"
+  assert_contains "$(cat "$ISO_HOME/err")" "$2" "[$1] 표준 오류에 그 폴더의 경로가 있다"
+  assert_eq "$(cat "$2/precious" 2>/dev/null)" "mine" "[$1] 커밋하지 않은 파일이 그대로다"
+}
+gone() { [ "$rc" -eq 0 ] && [ ! -e "$2" ] && ok "[$1] 지운다" || no "[$1] 지우지 않았다 (rc=$rc err=$(cat "$ISO_HOME/err"))"; }   # <이름> <자리>
+AS_A=("GIT_DIR=$A/.git" "GIT_WORK_TREE=$A")
+
+b_worktree "$HEAD_SLOT"; run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree" "$HEAD_SLOT"
+b_worktree "$HEAD_SLOT"; run_in "$A" "${AS_A[@]}" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · GIT_DIR" "$HEAD_SLOT"
+b_worktree "$LINKED_SLOT"; run_in "$A/linked" "$WT" remove "$LINKED_SLOT"; kept "남의 worktree · 연결된 worktree 안" "$LINKED_SLOT"
+own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$B" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · 그 자리가 이 저장소에 등록돼 있다" "$HEAD_SLOT"
+# git 은 .git 의 줄 끝 CR 을 떼고 읽는다. 떼지 않으면 가리키는 곳이 없는 것으로 보여 옛 등록이 자기 사본으로 만든다
+printf '%s\r\n' "$(cat "$HEAD_SLOT/.git")" > "$HEAD_SLOT/.git"
+assert_eq "$(git -C "$HEAD_SLOT" rev-parse --git-common-dir 2>&1)" "$B/.git" "준비: git 은 CRLF 인 .git 을 B 의 worktree 로 읽는다"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · .git 이 CRLF · 옛 등록 · remove" "$HEAD_SLOT"
+run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "남의 worktree · .git 이 CRLF · 옛 등록 · create-head" "$HEAD_SLOT"
+# 경로에 줄바꿈이 있는 저장소의 .git 은 여러 줄이다. 첫 줄만 보면 가리키는 곳이 없는 것으로 보인다
+C="$B/two"$'\n'"lines"; git clone -q "$B" "$C"
+for how in remove create-head; do
+  own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$C" worktree prune; git -C "$C" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"
+  if [ "$how" = remove ]; then run_in "$A" "$WT" remove "$HEAD_SLOT"
+  else run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; fi
+  kept "남의 worktree · 저장소 경로에 줄바꿈 · 옛 등록 · $how" "$HEAD_SLOT"
+  assert_contains "$(cat "$ISO_HOME/err")" "이 저장소의 worktree 가 아닌 곳" "[저장소 경로에 줄바꿈 · $how] 까닭을 댄다"
+done
+own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$B" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '# 메모\n' >> "$HEAD_SLOT/.git"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · .git 에 줄이 덧붙었다 · 옛 등록" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$C" worktree prune; git -C "$C" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '# 메모\n' >> "$HEAD_SLOT/.git"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "남의 worktree · 저장소 경로에 줄바꿈 · .git 에 줄이 덧붙었다" "$HEAD_SLOT"
+b_worktree "$WTS/qg-base-abcdefgh"; run_in "$A" "$WT" create-baseline "$start" abcdefgh1234; kept "create-baseline" "$WTS/qg-base-abcdefgh"
+b_worktree "$HEAD_SLOT"; run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "create-head" "$HEAD_SLOT"
+b_worktree "$WTS/qg-codex-abcdefgh-0a1b2c3d"; run_in "$A" "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d; kept "create-codex" "$WTS/qg-codex-abcdefgh-0a1b2c3d"
+empty_slot "$HEAD_SLOT"; git clone -q "$B" "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "온전한 클론" "$HEAD_SLOT"
+for link in "gitdir: /old/repo/.git/worktrees/x" "가리키는 글이 아니다" ""; do
+  empty_slot "$HEAD_SLOT"; mkdir "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; printf '%s\n' "$link" > "$HEAD_SLOT/.git"
+  run_in "$A" "$WT" remove "$HEAD_SLOT"; kept ".git 이 「${link}」" "$HEAD_SLOT"
+done
+b_worktree "$HEAD_SLOT"; chmod 000 "$HEAD_SLOT"; run_in "$A" "$WT" remove "$HEAD_SLOT"
+assert_eq "$(ls -ld "$HEAD_SLOT" 2>/dev/null | cut -c1-10)" "d---------" "[열 수 없는 남의 worktree] 권한도 그대로다"
+[ ! -d "$HEAD_SLOT" ] || chmod 700 "$HEAD_SLOT"
+kept "열 수 없는 남의 worktree" "$HEAD_SLOT"
+# 그 자리의 옛 등록이 이 저장소에 남아 있으면 등록만으로는 자기 사본과 가르지 못한다
+for mode in 000 300 455; do
+  own_copy "$HEAD_SLOT"; rm -rf "$HEAD_SLOT"; git -C "$B" worktree add -q --detach "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; chmod "$mode" "$HEAD_SLOT"
+  before=$(ls -ld "$HEAD_SLOT" | cut -c1-10)
+  run_in "$A" "$WT" remove "$HEAD_SLOT"
+  assert_eq "$(ls -ld "$HEAD_SLOT" 2>/dev/null | cut -c1-10)" "$before" "[열 수 없는 남의 worktree · 옛 등록 · $mode] 권한도 그대로다"
+  [ ! -d "$HEAD_SLOT" ] || chmod 700 "$HEAD_SLOT"
+  kept "열 수 없는 남의 worktree · 그 자리가 이 저장소에 등록돼 있다 · $mode" "$HEAD_SLOT"
+done
+if [ "$(id -u)" = 0 ]; then echo "  SKIP: root 는 권한을 넘어 읽는다 (읽을 수 없는 .git 을 재지 못함)"
+else
+  own_copy "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; chmod 000 "$HEAD_SLOT/.git"
+  run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "등록된 자리 · .git 을 읽을 수 없다" "$HEAD_SLOT"
+fi
+# 가리키는 곳에 들어갈 수 없는 것은 없는 것과 다르다 — 옛 등록이 남아 있어도, 이 저장소의 관리 폴더여도 지우지 않는다
+if [ "$(id -u)" = 0 ]; then echo "  SKIP: root 는 권한을 넘어 읽는다 (들어갈 수 없는 관리 폴더를 재지 못함)"
+else
+  for what in "남의 저장소" "이 저장소의 관리 폴더"; do
+    for how in remove create-head; do
+      own_copy "$HEAD_SLOT"
+      if [ "$what" = "남의 저장소" ]; then
+        rm -rf "$HEAD_SLOT"; mkdir -p "$A/box"; git clone -q "$B" "$A/box/C"; git -C "$A/box/C" worktree add -q --detach "$HEAD_SLOT"; shut="$A/box"
+      else shut="$A/.git/worktrees"; fi
+      echo mine > "$HEAD_SLOT/precious"; chmod 000 "$shut"
+      if [ "$how" = remove ]; then run_in "$A" "$WT" remove "$HEAD_SLOT"
+      else run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; fi
+      chmod 700 "$shut"; kept "들어갈 수 없다 · ${what} · $how" "$HEAD_SLOT"
+      assert_contains "$(cat "$ISO_HOME/err")" "있는지 알 수 없어" "[들어갈 수 없다 · ${what} · $how] 까닭을 댄다"
+      rm -rf "$A/box"
+    done
+  done
+fi
+# 이 저장소의 것이어도 사용자가 옮겨 둔 브랜치 있는 worktree 는 사본이 아니다. 등록된 경로가 달라 브랜치를 관리 폴더에 물어야 안다
+for head in "브랜치를 쥔" "HEAD 가 깨진"; do
+  empty_slot "$HEAD_SLOT"; git -C "$A" worktree add -q -B moved "$A/usertree" 2>/dev/null; echo mine > "$A/usertree/precious"; mv "$A/usertree" "$HEAD_SLOT"
+  if [ "$head" = "브랜치를 쥔" ]; then why="브랜치를 쥔 worktree"; else why="확인하지 못했다"; echo "깨진 글" > "$A/.git/worktrees/usertree/HEAD"; fi
+  run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "옮겨 둔 ${head} worktree · remove" "$HEAD_SLOT"
+  assert_contains "$(cat "$ISO_HOME/err")" "$why" "[옮겨 둔 ${head} worktree · remove] 까닭을 댄다"
+  run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "옮겨 둔 ${head} worktree · create-head" "$HEAD_SLOT"
+  assert_contains "$(cat "$ISO_HOME/err")" "$why" "[옮겨 둔 ${head} worktree · create-head] 까닭을 댄다"
+done
+
+# 짝 — 자기 사본과 .git 없는 찌꺼기는 지금처럼 지운다
+own_copy "$HEAD_SLOT"; run_in "$A" "${AS_A[@]}" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · GIT_DIR" "$HEAD_SLOT"
+own_copy "$LINKED_SLOT"; run_in "$A/linked" "$WT" remove "$LINKED_SLOT"; gone "자기 사본 · 연결된 worktree 안" "$LINKED_SLOT"
+own_copy "$HEAD_SLOT"; chmod 000 "$HEAD_SLOT"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "열 수 없는 자기 사본" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; printf '%s\r\n' "$(cat "$HEAD_SLOT/.git")" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 CRLF" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; printf '\r\n\n' >> "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 끝에 빈 줄이 있다" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; printf '# 메모\n' >> "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 에 줄이 덧붙었다" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; printf '깨진 글\n둘째 줄\n' > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 여러 줄로 깨졌다" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; echo "gitdir: $A/.git/HEAD/worktrees/x" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 가리키는 길 가운데가 파일이다" "$HEAD_SLOT"
+for link in "" "깨진 글"; do   # 등록이 남아 있으면 자기 사본이다. 등록이 없는 짝은 위의 남기는 행이다
+  own_copy "$HEAD_SLOT"; printf '%s' "$link" > "$HEAD_SLOT/.git"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · .git 이 「${link}」" "$HEAD_SLOT"
+  own_copy "$HEAD_SLOT"; printf '%s' "$link" > "$HEAD_SLOT/.git"; echo junk > "$HEAD_SLOT/junk"
+  run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"
+  assert_eq "$rc:$out:$(ls "$HEAD_SLOT")" "0:$HEAD_SLOT:" "[자기 사본 · .git 이 「${link}」] create-head 가 치우고 다시 만든다"
+done
+empty_slot "$HEAD_SLOT"; mkdir "$HEAD_SLOT"; echo junk > "$HEAD_SLOT/junk"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; gone ".git 이 없는 폴더" "$HEAD_SLOT"
+own_copy "$HEAD_SLOT"; rm -rf "$A/.git/worktrees"; run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · 등록이 통째로 없다" "$HEAD_SLOT"
+# git 은 설정(worktree.useRelativePaths)에 따라 .git 에 그 폴더에서 본 상대 경로를 적는다
+own_copy "$HEAD_SLOT"; echo "gitdir: ../../../.git/worktrees/qg-head-abcdefgh" > "$HEAD_SLOT/.git"; rm -rf "$A/.git/worktrees"
+run_in "$A" "$WT" remove "$HEAD_SLOT"; gone "자기 사본 · 상대 경로 · 등록이 통째로 없다" "$HEAD_SLOT"
+rm -rf "$A" "$B"
+# reftable 저장소는 브랜치를 쥐지 않은 worktree 도 HEAD 파일이 `ref: refs/heads/.invalid` 다
+mk_repo; rm -rf "$REPO/.git"
+if git init -q --ref-format=reftable "$REPO" 2>/dev/null; then
+  git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+  run_in "$REPO" "$WT" create-baseline HEAD abcdefgh1234; slot="$out"
+  [ "$rc" -eq 0 ] && [ -d "$slot" ] && ok "[reftable] 사본을 만든다" || no "[reftable] 사본을 만들지 못했다: $(cat "$ISO_HOME/err")"
+  run_in "$REPO" "$WT" remove "$slot"; gone "자기 사본 · reftable" "$slot"
+else
+  echo "  SKIP: 이 git 이 --ref-format=reftable 을 받지 않는다 (reftable 저장소의 자기 사본을 재지 못함)"
+fi
+rm -rf "$REPO"
+
 echo "[post_checkout_hook_failure_leaves_no_copy]"
 # git 은 파일을 다 쓴 뒤 post-checkout 훅을 돌리고, 훅이 실패하면 rc 만 실패로 내고 worktree 는 남긴다
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)
@@ -606,6 +742,12 @@ printf 'import sys\nsys.stderr.write("usage: workspace.py\\nworkspace.py: error:
 err=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>&1 >/dev/null)
 assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "여러 줄 오류여도 표준 오류는 한 줄이다"
 assert_contains "$err" "끝 줄 사유" "그 한 줄에 마지막 빈 줄 아닌 줄의 사유가 든다"
+# 아무 글 없이 실패하면 까닭 자리가 비지 않게 종료 코드를 싣는다
+(cd "$REPO" && "$WT" remove "$out" >/dev/null 2>&1)
+printf 'import sys\nsys.exit(4)\n' > "$SCR/workspace.py"
+err=$(cd "$REPO" && "$SCR/qg-worktree.sh" create-baseline "$sha" "ownfail1234" 2>&1 >/dev/null)
+assert_eq "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1" "글 없는 실패도 표준 오류는 한 줄이다"
+assert_contains "$err" "종료 코드 4" "그 한 줄에 종료 코드가 든다"
 rm -rf "$REPO" "$SCR"
 
 echo "[owner_record_stale_copy_order]"

@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from state_path import SESSION_PATTERN, inside_root, state_root  # noqa: E402
 from gc_common import (  # noqa: E402
-    GC_PENDING_PREFIX, folder_mtime_ns, gc_one, locked_root, root_escapes, safe_rmtree, ttl_ns,
+    GC_PENDING_PREFIX, by_last_try, folder_mtime_ns, gc_one, locked_root, make_old, root_escapes, safe_rmtree, ttl_ns,
 )
 import docreview_state  # noqa: E402
 from docreview_state import STATE_SUBDIR, load_state, state_dir_for  # noqa: E402
@@ -117,12 +117,18 @@ class CodexCloser:
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=near, capture_output=True, text=True)
         # hc 가 없으면 어느 창도 닫을 수 없고, 끝나지 않는 창은 하나에 10초쯤 든다. 더 닫지 않을 때는 이미 다 닫힌 원장인지만 묻는다
         given_up = self.no_hc or self.alive and self.spent >= CLOSE_BUDGET
+        age, others = folder_mtime_ns(ledger), folder_mtime_ns(ledger, "codex")
         started = time.monotonic()
         done = subprocess.run([sys.executable, "-I", "-X", "utf8", str(HERE / "codex_review.py"), "close", "--check" if given_up else "--now", "--run-dir", str(codex)],
                               cwd=top.stdout.strip() or near, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.spent += time.monotonic() - started
         if done.returncode == 0:
             return not (doc and os.path.exists(doc))   # 닫는 동안 문서가 돌아왔으면 남긴다
+        try:   # 닫는 동안 그 리뷰가 다시 시작했으면 새 원장 그대로 둔다. 닫기는 codex/ 안에만 쓴다
+            if not given_up and folder_mtime_ns(ledger, "codex") == others:
+                make_old(codex, age)
+        except OSError:
+            pass
         kept = "[spec-distill] 원장을 지우지 않았다({0!r}) — ".format(ledger.name)
         if given_up:
             print(kept + "앞 원장의 codex 창이 끝났는지 확인하지 못해 이 원장의 codex 는 닫아 보지 않았다", file=sys.stderr)
@@ -140,7 +146,7 @@ def sweep_ledgers(root: Path, ttl: int, rep: Report) -> None:
     if not lr.is_dir():
         return
     close_codex = CodexCloser(root)
-    for child in sorted(lr.iterdir()):
+    for child in by_last_try(sorted(lr.iterdir())):
         if child.name.startswith(".") or not (child.is_symlink() or child.is_dir()):
             continue
         doc = None if child.is_symlink() else recorded_doc(child)

@@ -582,7 +582,7 @@ logcol2() {  # logcol2 <로그> <base|merged> — 그 사본 줄들의 둘째 �
   [ -f "$1" ] || return 0
   awk -F'\t' -v s="/$2" '{ if (substr($1, length($1) - length(s) + 1) == s) print $2 }' "$1"
 }
-with_runner() { mkdir -p "$W/tools/suite"; cp "$ROOT"/tools/suite/{run-all.sh,run_unittest_dir.py,suite_peers.py} "$W/tools/suite/"; }
+with_runner() { mkdir -p "$W/tools/suite"; cp "$ROOT"/tools/suite/{run-all.sh,run_one.sh,suite_lib.sh,run_unittest_dir.py,suite_peers.py} "$W/tools/suite/"; }
 # 호출한 쪽의 낡은 목록 — 합친 사본의 실패에 없는 대상(test_seen.sh)을 가리킨다. 기준 사본에 새면 /base 가 한 줄 생긴다
 printf 'shared/tests/test_seen.sh: x\n' > "$T/stale-list"
 
@@ -1063,5 +1063,68 @@ except m.Stop as e:
 assert_eq "$(sp_probe HEAD 1)" "STOP3" "공간(직접): 모자라면 Stop 3"
 assert_eq "$(sp_probe HEAD 1000000000000000)" "RETURNED" "공간(직접, 양의 짝): 넉넉하면 돌아온다"
 assert_eq "$(sp_probe no-such-rev 1)" "RETURNED" "공간(직접): git 이 크기를 못 주면 어림값을 지어내 막지 않고 돌아온다"
+
+# 테스트 명령의 「알림: 」 줄 — 어느 사본의 것인지와 함께 판정 줄 위로 옮기고, 판정과 종료 코드에는 쓰지 않는다
+mkrepo al 'test_command: bash run.sh\n'
+put run.sh $'echo "중간 알림: y"\necho "알림: x" >&2'; push_base; put x.txt x; branch_with feature/al
+out="$(mc --branch feature/al)"; rc=$?
+assert_eq "$rc" "0" "알림(통과): 종료 코드 0"
+assert_contains "$out" "판정: 새 실패 없음" "알림(통과): 판정은 그대로다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^- 알림(합친 사본): x$')" "1" "알림(통과): 합친 사본의 알림이 한 번 나온다"
+assert_eq "$(printf '%s\n' "$out" | awk '/^- 알림\(/{f=NR} /^판정:/{j=NR} END{print (f && f<j) ? "ok" : "bad"}')" "ok" "알림(통과): 알림 줄은 판정 줄 위에 있다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^- 알림(')" "1" "알림(통과): 줄 머리가 아닌 「알림: 」 은 옮기지 않는다"
+al_path="$(printf '%s\n' "$out" | sed -n 's/^- 테스트 출력 — 합친 사본: //p')"
+assert_contains "$(cat "$al_path" 2>/dev/null)" "알림: x" "알림(통과): 그 실행의 출력을 남기고 경로를 알린다"
+assert_not_contains "$out" "실패 출력" "알림(통과): 통과한 출력을 실패 출력이라고 하지 않는다"
+
+for v in al2 al0; do   # al0 은 같은 명령에서 알림만 뺀 짝이다
+  [ "$v" = al2 ] && note='echo "알림: $(cat side)"' || note=:
+  mkrepo $v 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+  put run.sh "$note"$'\necho "FAILED t: old"\nexit 1'; put side base-note; push_base
+  put side merged-note; branch_with feature/$v
+  out="$(mc --branch feature/$v)"; eval "rc_$v=$?"; eval "out_$v=\$out"
+done
+assert_contains "$out_al2" "- 알림(합친 사본): merged-note" "알림(양쪽 실패): 합친 사본의 알림"
+assert_contains "$out_al2" "- 알림(기본 브랜치 사본): base-note" "알림(양쪽 실패): 기본 브랜치 사본의 알림"
+assert_contains "$out_al2" "양쪽 다 있는 실패 1개: t: old" "알림(양쪽 실패): 알림은 실패 이름이 아니다"
+assert_eq "$rc_al2 $(printf '%s\n' "$out_al2" | grep '^판정:')" "$rc_al0 $(printf '%s\n' "$out_al0" | grep '^판정:')" "알림(양쪽 실패): 판정과 종료 코드가 알림을 뺀 짝과 같다"
+assert_not_contains "$out_al0" "- 알림(" "알림 없음: 알림 줄이 없다"
+
+mkrepo al3 'test_command: bash run.sh\ntest_failure_pattern: "FAILED (.+)$"\n'   # 줄 머리를 못박지 않은 정규식
+put run.sh 'cat side'; put side ok; push_base; put side "알림: FAILED sample"; branch_with feature/al3
+out="$(mc --branch feature/al3)"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림(합친 사본): FAILED sample$')" "0 1" "알림(느슨한 정규식): 알림 글을 실패 이름으로 읽지 않는다"
+mkrepo al4 'test_command: bash run.sh\ntest_failure_pattern: "FAILED (.+)$"\n'
+put run.sh 'cat side; ! grep -q "^FAILED" side'; put side "알림: FAILED sample"; push_base; put side "FAILED sample"; branch_with feature/al4
+out="$(mc --branch feature/al4)"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -cxE -- '- (이 브랜치에만 있는 실패 1개: sample|양쪽 다 있는 실패 0개)')" "1 2" "알림(기준 쪽 · 느슨한 정규식): 기준 쪽 알림 글을 있던 실패로 읽어 새 실패를 놓치지 않는다"
+# 실제 실행기의 알림이 대조를 거쳐 머지 준비 확인이 읽는 꼴로 나온다
+mkrepo al5 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_ok.sh "exit 0"; push_base
+put shared/tests/test_once.sh "[ -e '$T/al5-ran' ] || { touch '$T/al5-ran'; echo '  ✗ once'; exit 1; }"; branch_with feature/al5
+out="$(mc --branch feature/al5)"; rc=$?
+got="$(printf '%s\n' "$out" | python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import merge_prep
+for m in map(merge_prep._ALARM_RE.fullmatch, sys.stdin.read().split("\n")):
+    if m: print(m[2])' "$ROOT/plugins/spec-distill/scripts")"
+assert_eq "$rc $(printf '%s\n' "$got" | grep -c 'shared/tests/test_once.sh: once$')" "0 1" "알림(실제 러너): 실행기의 알림을 머지 준비 확인까지 읽는다"
+
+# 멈춤 — Ctrl-C 를 받은 테스트 명령이 띄운 것을 치울 시간을 준다(치우는 데 1초). 기다리는 사이에 한 번 더 눌러도 같다
+mkrepo ci 'test_command: bash run.sh\n'
+put run.sh "trap 'sleep 1; touch \"$T/ci-clean\"; exit 130' INT; touch '$T/ci-up'; while :; do sleep 0.1; done"; push_base; put x.txt x; branch_with feature/ci
+(cd "$W" && exec python3 -c '
+import os, signal, subprocess, sys, time
+p = subprocess.Popen(sys.argv[3:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                     preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+end = time.time() + 60
+while not os.path.exists(sys.argv[1]) and time.time() < end: time.sleep(0.05)
+os.killpg(p.pid, signal.SIGINT)
+time.sleep(0.5)
+os.kill(p.pid, signal.SIGINT)
+p.wait(timeout=30)' "$T/ci-up" - python3 "$MC" run --roadmap "$RM" --no-fetch --branch feature/ci)
+[ -e "$T/ci-clean" ] && ok "멈춤: 테스트 명령이 스스로 치우고 끝난다" || no "멈춤: 테스트 명령을 치우기 전에 강제로 끝냈다"
 
 finish

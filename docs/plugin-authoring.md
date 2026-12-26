@@ -31,7 +31,6 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 **Reference 구현** — 본인 플러그인의 형태와 맞는 것을 읽으세요:
 
 - [`plugins/quality-gates/`](../plugins/quality-gates/) — **writer + reviewer 파이프라인**. 보안·판정 두 각도는 `tools:` allowlist 격리(qg 자체 agent 는 모두 쓰기 권한 없음), 다른 전제 각도(codex)는 버릴 복사본에만 쓰는 OS-level 샌드박스 + 별도 프로세스로 나눈다. 그래서 결과를 쓴 쪽이 자기 결과를 판정하지 못한다. `agents/`, `hooks/`, `references/`, `scripts/`, `skills/`를 shipping.
-- [`plugins/project-init/`](../plugins/project-init/) — **git-workflow enforcement**. Compounding hook과 branching-strategy 템플릿으로 Law 3를 embody. 사용자 전용 진입 skill 하나(`skills/project-init/`)와 `hooks/`, `templates/`를 shipping. `agents/` 없음 — skill 하나 + hooks-and-templates 도 유효한 형태.
 
 > **새 agent 를 dispatch 하는 자리를 만들면 처분 앵커 한 줄이 함께 온다** —
 > `**처분** — consumer=<같은 플러그인의 .py 경로|orchestrator|human> · fail-<open|closed> · disclosure=<리터럴>`.
@@ -161,7 +160,6 @@ python3 tools/compaction-check/compaction_check.py \
 **skill 에 따라 다른 것.**
 
 - 질문이 필수인 skill: 도구는 질문 창(`AskUserQuestion`)에 답하지 않는다. 사람이 대화형 세션에서 답하며 돌려도 된다. 이때도 전후를 같은 방법 · 같은 값 · 같은 답으로 돌리고, 위 「결과의 칸」 과 같은 항목을 그 세션의 대화 기록에서 뽑아 적는다.
-- project-init: 전후 견주기와 단계 한가운데의 압축은 똑같이 확인한다. 진행 파일이 없으므로 본문이 빠진 경우의 되찾기와 그 확인만 뺀다.
 - skill 저마다의 준비(함께 필요한 플러그인 · 시험 레포 · 보낼 글)는 그 skill 을 고치는 에픽이 정한다.
 
 ---
