@@ -263,10 +263,21 @@ guard_links() {
   fi
 }
 
-# --ensure: 이 세션 폴더가 이미 있으면 링크 가드 뒤 잠금 자리 파일 말고는 아무것도 하지 않는다.
+removed_args_notice() {
+  local a
+  for a in $REMOVED_ARGS; do
+    echo "> [quality-gates] \`${a}\` 인자는 제거됐다 — 이제 한 파이프라인이라 게이트 범위를 고르지 않는다. 그대로 진행한다."
+  done
+}
+
+# --ensure: 이 세션 폴더가 이미 있으면 링크 가드 뒤 잠금 자리 파일 말고는 아무것도 쓰지 않는다.
+# 앞 실행이 끝났으면(`## 판정`) SKILL P2 가 --ensure 없이 다시 부르고 없어진 인자는 그 호출이 알린다 — 여기서는 끝나지 않았을 때만 알린다.
 if [[ "$ENSURE_MODE" == "true" ]] && [[ -f "$STATE_FILE" ]]; then
   guard_links
   write_suite_lock_path
+  if ! grep -q '^## 판정$' "$STATE_FILE" 2>/dev/null; then
+    removed_args_notice
+  fi
   exit 0
 fi
 
@@ -338,6 +349,4 @@ mv "$TEMP_FILE" "$STATE_FILE"
 write_suite_lock_path
 
 echo "🔄 Quality Gates 를 시작한다 — 이 턴 안에서 끝까지 돈다."
-for a in $REMOVED_ARGS; do
-  echo "> [quality-gates] \`${a}\` 인자는 제거됐다 — 이제 한 파이프라인이라 게이트 범위를 고르지 않는다. 그대로 진행한다."
-done
+removed_args_notice

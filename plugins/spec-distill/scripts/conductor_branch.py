@@ -4,12 +4,12 @@
 
 작업 폴더 · index · HEAD 를 쓰지 않는다 — 읽기는 읽기 하위 명령으로, 쓰기는 임시 index 위의 배관 명령(`GIT_ALLOWED`)으로
 커밋 하나를 만들어 ref 를 옮기고 올린다. 올리기가 거절되면 받아 와 원격 끝 위에 다시 만든다(덮어 올리지 않는다).
-뒤 과제가 명령줄 `delete` 를 더한다.
 
 종료 코드: 0 · 1(없음/아님) · 2 사용법 · 3 읽기 불가 · 5 다른 세션의 표지.
 
-가져오는 모듈은 `conductor_state` · `repo_defaults` · `state_path` · `team_layout` · `branch_tip` · `roadmap_model` 뿐이다.
-규칙 사본 하위 명령(`rules-add` · `rules-drop` · `rules-reset` · `rules-branch`)과 `confirm` 은 `main()` 안에서 `leader_seat` 를 가져온다.
+가져오는 모듈은 `conductor_state` · `repo_defaults` · `state_path` · `team_layout` · `branch_tip` · `roadmap_model` · `rules_copy` 뿐이다.
+`delete` 안에서는 `conductor_status` 를, 규칙 사본 하위 명령(`rules-add` · `rules-drop` · `rules-reset` · `rules-branch`)과 `confirm` 은
+`main()` 안에서 `leader_seat` 를 가져온다.
 """
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ import branch_tip  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_model  # noqa: E402
+import rules_copy  # noqa: E402
 import state_path  # noqa: E402
 import team_layout  # noqa: E402
 
@@ -49,15 +50,21 @@ RULE_VERDICTS = ("없음", "규칙", "읽지 못함")
 DONE_STAGES = ("머지됨", "끝남")
 GIT_ALLOWED = frozenset({"rev-parse", "cat-file", "ls-tree", "for-each-ref", "config", "rev-list", "diff-tree",
                          "hash-object", "read-tree", "update-index", "write-tree", "commit-tree", "update-ref", "push",
-                         "fetch", "ls-remote"})
+                         "fetch", "ls-remote", "check-ref-format"})
 CONFIG_READ_FORMS = ("--get", "--get-all", "--get-regexp")   # `config` 는 읽는 꼴만 받는다 — 쓰는 꼴은 허용 밖이다
 NOT_PUSHED = "아직 안 올라옴"
 NO_ORIGIN = NOT_PUSHED + " — origin 원격이 없다"
 ELSEWHERE = "다른 곳에서 이 브랜치에 썼다 — %s · %s"
 ADOPTED = "원격의 것을 받아 왔다 — %s(%s)"
+NOT_FETCHED = "원격의 상태 브랜치를 받아 오지 못했다 — 전에 받아 둔 끝은 %s 이다: %s"
+REMOTE_UNSEEN = "원격에 상태 브랜치가 있는지 확인하지 못했다: %s"
 REMAKE_GAVE_UP = "세 번 다시 만들어도 올리지 못했다 — 로컬 커밋은 남겼다"
+UNDO_LEFT = " — 되돌리지 못한 커밋 %s 이 로컬 상태 브랜치에 남았다 — 다음 쓰기(conductor_status.py sync)가 함께 올린다"
+WRITE_LEFT = " — 이 쓰기가 만든 커밋 %s 은 올라가지 않았고 로컬 상태 브랜치에 남아 있다"
+UNDO_UNKNOWN = " — 이 쓰기가 만든 커밋 %s 을 되돌리지 않았고, 그 고침이 로컬 상태 브랜치에 남았는지 확인하지 못했다"
 HAND_MERGE = "손으로 만든 머지 커밋이 있다 — 상태 브랜치는 스크립트만 쓴다: %s"
 TRUST_NOT_CLEARED = "기계 상태의 확인한 끝 절을 비우지 못했다 — 다시 만든 상태 브랜치는 confirm 으로 확인받는다 — %s: %s"
+MESSAGE = "chore(conductor): %s · 세션 %s"   # 상태 브랜치 커밋의 글 — 한 일 · 세션 앞 8자
 ZERO_OID = "0" * 40
 WRITE_ATTEMPTS = 3
 REMAKE_ATTEMPTS = 3
@@ -67,9 +74,11 @@ _NO_STATUS = "상태 계산 출력을 읽지 못했다(rc %d)"
 
 
 class BranchError(Exception):
-    def __init__(self, rc: int, msg: str):
+    """`told` — 로컬에 남은 커밋을 글이 이미 말했거나 남은 것이 없다. `_publish` 가 같은 말을 덧붙이지 않게 본다."""
+    def __init__(self, rc: int, msg: str, told: bool = False):
         super().__init__(msg)
         self.rc = rc
+        self.told = told
 
 
 # ── git ──────────────────────────────────────────────────────────────────────
@@ -223,12 +232,14 @@ def visible(text: str) -> str:
     return "".join(out)
 
 
-ABSOLUTE_RE = re.compile(r"(?:^|(?<=[\s(\[{「'\"`:=,]))(?:/[^\s/]+/[^\s/]+|~/[^\s/]+)")   # 경계 바로 뒤의 `/성분/성분` · `~/성분`
+OPENING = "".join(re.escape(chr(c)) for c in range(0x10000) if unicodedata.category(chr(c)) in ("Ps", "Pi"))   # 여는 괄호 · 여는 따옴표
+ABSOLUTE_RE = re.compile(r"(?:^|(?<=[\s'\"`:=,\-;><@*|—–·" + OPENING + r"]))(?:/[^\s/]+/[^\s/]+|~/[^\s/]+)")   # 경계 바로 뒤의 `/성분/성분` · `~/성분`
 
 
 def looks_absolute(token: str) -> bool:
-    """절대경로로 보는 낱말이 들었는가 — 글 머리 · 공백 · 여는 괄호 · `「` · 따옴표 · 백틱 · `:` · `=` · `,` 바로 뒤에서 `/` 로 시작해
-    `/` 로 이은 성분(`/` · 공백이 아닌 글자 하나 이상 — 비ASCII 도)이 둘 이상이거나 `~/` 로 시작해 성분이 하나 이상인 것.
+    """절대경로로 보는 낱말이 들었는가 — 글 머리 · 공백 · 여는 괄호와 여는 따옴표(`OPENING` — 유니코드 분류 Ps · Pi) · 곧은 따옴표 · 백틱 · `:` · `=` ·
+    `,` · `-` · `;` · `>` · `<` · `@` · `*` · `|` · 줄표 · `·` 바로 뒤에서 `/` 로 시작해 `/` 로 이은 성분(`/` · 공백이 아닌 글자 하나
+    이상 — 비ASCII 도)이 둘 이상이거나 `~/` 로 시작해 성분이 하나 이상인 것.
     「리더/담당자/일꾼」 · `./a/b` 처럼 `/` 앞이 경계가 아닌 것은 경로가 아니다. 가리는 자리는 `ABSOLUTE_RE` 가 찾은 곳부터다."""
     return isinstance(token, str) and ABSOLUTE_RE.search(token) is not None
 
@@ -315,7 +326,7 @@ def branch_rule(root) -> tuple:
         content = blob.decode("utf-8")
     except UnicodeDecodeError:
         return "읽지 못함", "%s 가 UTF-8 글이 아니다" % repo_defaults.BRANCH_RULE_FILE
-    match = re.search(r"```regex\n(.+?)\n```", content)   # project-init 훅과 같은 읽기
+    match = re.search(r"```regex\n(.+?)\n```", content)   # 첫 regex 블록을 꺼낸다 — 이름에 맞추는 것은 부르는 쪽이다
     if not match or not match.group(1).strip():
         return "읽지 못함", "%s 에 쓸 수 있는 regex 블록이 없다" % repo_defaults.BRANCH_RULE_FILE
     try:
@@ -383,37 +394,46 @@ def local_tip(root, name: str) -> Optional[str]:
     return branch_tip.resolve(root, ref_of(name))
 
 
+def tracked_tip(root, name: str) -> Optional[str]:
+    """받아 둔 origin 추적 ref 의 상태 브랜치 끝 — 없거나 읽지 못하면 None. 네트워크를 쓰지 않는다."""
+    return branch_tip.resolve(root, TRACKING_PREFIX + branch_of(name))
+
+
 def seen_tip(root, name: str) -> tuple:
     """(읽을 끝, 사유). 로컬과 origin 추적 ref 가운데 앞선 쪽 끝을 읽는다 — 갈라졌을 때만 (None, 사유)."""
     try:
         tip, _note = branch_tip.tip(root, branch_of(name))   # 한쪽이 앞선 것은 읽지 않을 이유가 아니다
     except branch_tip.TipError as exc:
-        return None, str(exc)
+        return None, exc.args[0]   # 글이 든 `cause` 를 잃지 않게 그대로
     return tip, None
 
 
-def _state_tails(root) -> tuple:
-    """(꼴이 맞는 꼬리들, 꼴 밖이라 버린 꼬리들) — 로컬과 origin 추적 ref 의 `conductor/` 브랜치. 두 쪽의 같은 꼬리는 한 번이다."""
+def _state_tails(root) -> Optional[tuple]:
+    """(꼴이 맞는 꼬리들, 꼴 밖이라 버린 꼬리들) — 로컬과 origin 추적 ref 의 `conductor/` 브랜치. 두 쪽의 같은 꼬리는 한 번이다.
+    목록을 읽지 못하면 None — 없는 것과 다르다."""
     rc, out, _e = git(root, "for-each-ref", "--format=%(refname)", "refs/heads/" + STATE_BRANCH_PREFIX,
                       "refs/remotes/origin/" + STATE_BRANCH_PREFIX)
+    if rc != 0:
+        return None
     good, bad = set(), set()
-    if rc == 0:
-        for line in out.splitlines():
-            for head in ("refs/heads/" + STATE_BRANCH_PREFIX, "refs/remotes/origin/" + STATE_BRANCH_PREFIX):
-                if line.startswith(head):
-                    tail = line[len(head):]
-                    (good if name_ok(tail) else bad).add(tail)   # 남이 올린 꼬리는 꼴 밖이면 내지 않는다
+    for line in out.splitlines():
+        for head in ("refs/heads/" + STATE_BRANCH_PREFIX, "refs/remotes/origin/" + STATE_BRANCH_PREFIX):
+            if line.startswith(head):
+                tail = line[len(head):]
+                (good if name_ok(tail) else bad).add(tail)   # 남이 올린 꼬리는 꼴 밖이면 내지 않는다
     return good, bad
 
 
 def state_names(root) -> list:
-    """로컬이나 origin 추적 ref 에 `conductor/` 브랜치가 있는 이름들(정렬)."""
-    return sorted(_state_tails(root)[0])
+    """로컬이나 origin 추적 ref 에 `conductor/` 브랜치가 있는 이름들(정렬). 목록을 읽지 못하면 빈 목록이다."""
+    tails = _state_tails(root)
+    return sorted(tails[0]) if tails is not None else []
 
 
-def bad_state_names(root) -> int:
-    """`state_names` 가 꼴 밖이라 버린 꼬리의 수."""
-    return len(_state_tails(root)[1])
+def bad_state_names(root) -> Optional[int]:
+    """`state_names` 가 꼴 밖이라 버린 꼬리의 수. 목록을 읽지 못하면 None."""
+    tails = _state_tails(root)
+    return None if tails is None else len(tails[1])
 
 
 def read(root, commit: str, path: str) -> Optional[str]:
@@ -600,7 +620,7 @@ def push_outcome(rc: int, porcelain: str) -> str:
 
 
 def _net_reason(out: str, err: str) -> str:
-    """원격에 닿지 못한 · 올리지 못한 사유 한 줄 — porcelain 의 거절 칸, 없으면 git 이 낸 첫 의미 있는 줄. 원격 주소 · 절대경로는 가린다."""
+    """원격에 닿지 못한 · 올리지 못한 사유 한 줄 — porcelain 의 거절 칸, 없으면 git 이 낸 첫 의미 있는 줄, 그것도 없으면 그렇다고 적는다. 원격 주소 · 절대경로는 가린다."""
     for line in out.splitlines():
         cells = line.split("\t")
         if len(cells) >= 3 and cells[0] == "!":
@@ -609,7 +629,7 @@ def _net_reason(out: str, err: str) -> str:
         line = line.strip()
         if line and not line.startswith("error: failed to push some refs"):
             return visible(redact(line))
-    return "git push 가 실패했다"
+    return "git 이 사유를 내지 않았다"
 
 
 def _push(root, name: str) -> tuple:
@@ -668,7 +688,7 @@ def _changed(root, parent: Optional[str], commit: str) -> list:
     pair = (parent, commit) if parent else ("--root", commit)
     rc, out, err = git(root, "diff-tree", "-r", "--no-commit-id", "--name-status", "-z", *pair)
     if rc != 0:
-        raise _git_fail(err, "다시 얹을 커밋의 고침을 읽지 못했다")
+        raise _git_fail(err, "커밋 %s 의 고침을 읽지 못했다" % commit[:8])
     cells = [c for c in out.split("\0") if c]
     return list(zip(cells[0::2], cells[1::2]))
 
@@ -677,9 +697,9 @@ def _lines(text: Optional[str]) -> list:
     return text.splitlines() if text else []
 
 
-def _line_edit(before: Optional[str], after: Optional[str], onto: Optional[str]) -> Optional[str]:
+def _line_edit(before: Optional[str], after: Optional[str], onto: Optional[str], once: bool = False) -> Optional[str]:
     """줄 파일의 같은 고침 — before→after 가 뺀 줄을 onto 의 앞에서부터 그 수만큼 빼고(없으면 지나간다)
-    더한 줄을 그 수만큼 끝에 붙인다(다중집합). 바뀐 것이 없으면 onto 그대로."""
+    더한 줄을 그 수만큼 끝에 붙인다(다중집합). `once` 면 이미 있는 줄은 더하지 않는다. 바뀐 것이 없으면 onto 그대로."""
     a, b = _lines(before), _lines(after)
     removed, added = [], []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
@@ -691,6 +711,8 @@ def _line_edit(before: Optional[str], after: Optional[str], onto: Optional[str])
     for line in removed:
         if line in lines:
             lines.remove(line)
+    if once:
+        added = [line for line in dict.fromkeys(added) if line not in lines]
     lines.extend(added)
     if not removed and not added:
         return onto
@@ -714,12 +736,17 @@ def _replay(root, team: team_layout.Team, commit: str, onto: str, built: list, o
     message = body.split("\n\n", 1)[1].rstrip("\n") if "\n\n" in body else ""
     parent = _first_parent(body)
     changes = {}
+    changed, pair = _changed(root, parent, commit), rules_copy.rules_paths(team)
+    if any(path in pair for _status, path in changed):   # 규칙 사본과 그 출발 기록은 한 번에 정한다
+        old = (rules_copy.copy_text(root, onto, team, rules_copy.ONTO), read(root, onto, pair[1]))
+        new = rules_copy.replayed(root, team, parent, commit, *old, message=message)
+        changes.update({path: text for path, was, text in zip(pair, old, new) if text != was})
 
     def now(path):
         return changes[path] if path in changes else read(root, onto, path)
-    for status, path in _changed(root, parent, commit):
-        if path == team.status:
-            continue   # 계산물 — 이번 쓰기나 다음 sync 가 다시 계산한다
+    for status, path in changed:
+        if path == team.status or path in pair:
+            continue   # STATUS 는 계산물 — 이번 쓰기나 다음 sync 가 다시 계산한다
         if status.startswith("D"):
             if now(path) is not None:
                 changes[path] = None
@@ -738,12 +765,42 @@ def _replay(root, team: team_layout.Team, commit: str, onto: str, built: list, o
     return new or onto
 
 
-def _publish(root, team: team_layout.Team, edit, message: str, mine: str, built: list, own: frozenset,
+def _remake(root, team: team_layout.Team, edit, message: str, mine: Optional[str], built: list, own: frozenset,
+            before: Optional[str], remote: str, local: str) -> tuple:
+    """(이번 쓰기를 얹을 끝, 이번 쓰기의 새 커밋 | None) — 원격 끝 위에 올리지 못한 앞 커밋들을 다시 얹고 이번 쓰기를 다시 만든다.
+    새 끝을 로컬 ref 에 두는 것은 부르는 쪽이다. `edit` 가 던지면 이번 쓰기를 `before` 로 되돌린다."""
+    new = remote
+    pending = _commits_between(root, remote, local)
+    for commit in pending:
+        _refuse_merge(root, commit)   # 하나라도 머지 커밋이면 하나도 다시 얹지 않는다
+    for commit in pending:
+        if commit != mine:   # 이번 쓰기가 가장 최근에 만든 커밋은 다시 얹지 않고 새 끝에서 다시 만든다
+            new = _replay(root, team, commit, new, built, own)
+    try:
+        changes = edit(_base(root, new)) if edit else None
+    except Exception as exc:
+        undone = _undo_write(root, team.name, before, mine, built)
+        if mine and (isinstance(exc, BranchError) or not undone):   # 되돌리지 못했으면 무엇이 던졌든 남은 커밋을 말한다
+            raise _told(exc, "" if undone else _left_told(root, team.name, mine, UNDO_LEFT)) from exc
+        raise
+    made = None
+    if changes:
+        _check_paths(team, changes)
+        made = _build_commit(root, new, changes, message, False)
+        _note_built(built, made)
+    return new, made
+
+
+def _publish(root, team: team_layout.Team, edit, message: str, mine: Optional[str], built: list, own: frozenset,
              before: Optional[str]) -> Result:
-    """방금 로컬에 쓴 커밋(mine)을 올린다. 원격이 앞섰으면 받아 와 원격 끝 위에 올리지 못한 앞 커밋들을 다시 얹고
+    """방금 로컬에 쓴 커밋(mine — 새로 쓴 것 없이 로컬 끝만 올릴 때는 None)을 올린다.
+    원격이 앞섰으면 받아 와 원격 끝 위에 올리지 못한 앞 커밋들을 다시 얹고
     이번 쓰기를 그 새 끝에서 다시 만들어 올린다 — 세 번까지. 올라간 커밋은 고치지 않고 덮어 올리지 않는다.
     새로 만든 커밋만 `built` 에 더한다 — 원격 끝 · 다시 얹기가 바뀐 것 없이 돌려준 끝은 더하지 않는다.
-    다시 만드는 `edit` 가 던지면 로컬 ref 를 쓰기 전 끝(`before`)으로 되돌리고 `built` 를 비운 뒤 다시 던진다 — 아무것도 쓰지 않았다."""
+    `before` 는 이번 쓰기의 커밋을 얹은 끝이다 — 처음에는 쓰기 전 끝, 다시 만들어 ref 를 옮긴 뒤에는 앞 커밋들을 다시 얹은 끝이다.
+    다시 만드는 `edit` 가 던지면 로컬 ref 를 그 끝으로 되돌리고 다시 던진다 — 이번 쓰기의 고침은 남지 않는다. 받아 온 원격 끝과
+    그 위에 다시 얹은 앞 커밋들(그 사이 끼어든 다른 쓰기도)은 남을 수 있다 — 원래 로컬에 있던 고침이다.
+    이번 쓰기의 커밋을 로컬에 둔 채 다시 만들기가 실패하면 BranchError 로 바꾸고 그 글 뒤에 남은 커밋을 적는다(종료 코드는 같다 · 글이 이미 말했으면 덧붙이지 않는다)."""
     name = team.name
     if _origin_exists(root) is not True:
         return Result(mine, False, None, (NO_ORIGIN,))
@@ -757,28 +814,19 @@ def _publish(root, team: team_layout.Team, edit, message: str, mine: str, built:
         remote = fetch_state(root, name)
         if remote is None or local is None:
             return Result(local, False, None, (NOT_PUSHED + " — 원격의 상태 브랜치를 받아 오지 못했다",))
-        new = remote
-        pending = _commits_between(root, remote, local)
-        for commit in pending:
-            _refuse_merge(root, commit)   # 하나라도 머지 커밋이면 하나도 다시 얹지 않는다
-        for commit in pending:
-            if commit != mine:   # 이번 쓰기가 가장 최근에 만든 커밋은 다시 얹지 않고 새 끝에서 다시 만든다
-                new = _replay(root, team, commit, new, built, own)
         try:
-            changes = edit(_base(root, new)) if edit else None
-        except Exception:
-            _undo_write(root, name, before, local, built)
-            raise
-        made = None
-        if changes:
-            _check_paths(team, changes)
-            made = _build_commit(root, new, changes, message, False)
-            _note_built(built, made)
-        target = made or new
+            base, made = _remake(root, team, edit, message, mine, built, own, before, remote, local)
+        except Exception as exc:   # 디스크의 OSError 도 — 남은 커밋을 말하지 않고 지나가지 않는다
+            if not mine or getattr(exc, "told", False):
+                raise
+            if not isinstance(exc, BranchError) and _reaches(root, local_tip(root, name), mine) is False:   # `_remake` 가 이미 되돌렸다
+                raise
+            raise _told(exc, _left_told(root, name, mine, WRITE_LEFT)) from exc
+        target = made or base
         rc, _o, _e = git(root, "update-ref", ref_of(name), target, local)
         if rc != 0:
             continue   # 그 사이 로컬 끝이 바뀌었다 — 처음부터(한 번으로 센다)
-        mine = made
+        mine, before = made, base
         elsewhere = ELSEWHERE % (remote[:8], _commit_stamp(root, remote))
         verdict, why = _push(root, name)
         if verdict == "ok":
@@ -788,14 +836,34 @@ def _publish(root, team: team_layout.Team, edit, message: str, mine: str, built:
     raise BranchError(1, REMAKE_GAVE_UP)
 
 
-def _undo_write(root, name: str, before: Optional[str], local: str, built: list) -> None:
-    """이번 쓰기가 옮긴 로컬 ref 를 쓰기 전 끝으로 되돌린다(그 사이 바뀌었으면 건드리지 않는다). 되돌렸으면 `built` 를 비운다 —
-    이번 부름이 만든 커밋은 모두 어느 ref 에도 없다(올라간 것은 없다 — 올라갔으면 이미 돌아갔다)."""
-    if before is None:
-        return
-    rc, _o, _e = git(root, "update-ref", ref_of(name), before, local)
+def _undo_write(root, name: str, before: Optional[str], mine: Optional[str], built: list) -> bool:
+    """되돌렸으면 참. 로컬 끝이 이번 쓰기가 만든 커밋(`mine`)일 때만 로컬 ref 를 그 커밋을 얹은 끝(`before`)으로 되돌린다 —
+    다른 쓰기가 그 위에 얹었으면 건드리지 않는다(함께 빠진다). 되돌렸으면 `built` 에서 되돌린 끝의 이력에 없는 커밋을 뺀다 — 이번 쓰기의
+    커밋과 버려진 다시 얹기다. 이력에 남은 다시 얹은 커밋은 두어 `씀` 으로 적히게 한다(견주지 못한 것도 둔다)."""
+    if before is None or mine is None:
+        return False
+    rc, _o, _e = git(root, "update-ref", ref_of(name), before, mine)
     if rc == 0:
-        del built[:]
+        built[:] = [commit for commit in built if _reaches(root, before, commit) is not False]
+    return rc == 0
+
+
+def _reaches(root, tip: str, commit: str) -> Optional[bool]:
+    """`commit` 이 `tip` 의 이력에 있는가(같은 커밋도 참). 견주지 못하면 None."""
+    rc, out, _e = git(root, "rev-list", "-1", "%s..%s" % (tip, commit))
+    return not out.strip() if rc == 0 else None
+
+
+def _told(exc: Exception, left: str) -> BranchError:
+    """실패의 글 뒤에 `left` 를 붙인 BranchError — 종료 코드가 없는 예외는 3 이다."""
+    why = str(exc) if hasattr(exc, "rc") else visible("%s: %s" % (type(exc).__name__, exc))
+    return BranchError(getattr(exc, "rc", 3), why + left, told=True)
+
+
+def _left_told(root, name: str, mine: str, left: str) -> str:
+    """이번 쓰기의 커밋이 남은 것을 거절 글 뒤에 적는 글 — `left` 는 지금 로컬 끝의 이력에 있을 때만 쓴다(다른 쓰기가 그 사이 다시 얹어 올렸을 수 있다)."""
+    now = local_tip(root, name)
+    return (left if now and _reaches(root, now, mine) else UNDO_UNKNOWN) % mine[:8]
 
 
 def _refuse_merge(root, commit: str) -> None:
@@ -873,7 +941,9 @@ def _write_attempts(root, team: team_layout.Team, session: str, edit, what: str,
     tip = local_tip(root, name)
     if tip is None and not creating:
         raise BranchError(1, "상태 브랜치가 없다 — 먼저 ensure 를 돌린다")
-    message = "chore(conductor): %s · 세션 %s" % (" ".join(what.split()), session[:8])
+    message = MESSAGE % (" ".join(what.split()), session[:8])
+    if edit is None and not creating:   # 새로 쓸 것 없이 로컬 끝만 올린다(`push_local`)
+        return _publish(root, team, None, message, None, built, own, None)
     for _attempt in range(WRITE_ATTEMPTS):
         changes = {} if creating else edit(_base(root, tip))
         if not changes and not creating:
@@ -896,13 +966,20 @@ def _write_attempts(root, team: team_layout.Team, session: str, edit, what: str,
         tip = now
         if tip is None and not creating:
             raise BranchError(1, "상태 브랜치가 없다 — 먼저 ensure 를 돌린다")
-    raise BranchError(3, "상태 브랜치 끝이 계속 바뀌어 %d 번 만에 쓰지 못했다 — 잠시 뒤 다시 돈다" % WRITE_ATTEMPTS)
+    moving = "상태 브랜치 끝이 계속 바뀌어 %d 번 만에 쓰지 못했다" % WRITE_ATTEMPTS
+    raise BranchError(3, branch_tip.Reason(moving + " — 잠시 뒤 다시 돈다", moving))
 
 
 def write(root, roadmap_rel: str, session: str, edit: Callable[[Base], Optional[dict]], what: str) -> Result:
     """`edit` 가 돌려준 {경로: 글 | None} 을 커밋 하나로 쓰고 올린다(None 은 지움). 바뀐 것이 없으면 커밋하지 않는다.
     올리기가 거절되면 `edit` 를 받아 온 원격 끝에서 다시 부른다 — 시도마다 한 번."""
     return _write_floor(root, roadmap_rel, session, edit, what, False)
+
+
+def push_local(root, roadmap_rel: str, session: str) -> Result:
+    """새로 쓸 것 없이 로컬 끝만 올린다 — 앞선 올리기가 실패해 남은 커밋을 나른다. 거절되면 원격 끝 위에 다시 얹어 올리고
+    `onto` 에 그 원격 끝을 싣는다. 다시 얹지 않았으면 `onto` 가 None 이다."""
+    return _write_floor(root, roadmap_rel, session, None, "올림", False)
 
 
 def _adopt(root, name: str) -> Result:
@@ -918,6 +995,45 @@ def _adopt(root, name: str) -> Result:
             raise _git_fail(err, "받아 온 상태 브랜치 ref 를 두지 못했다")
         return Result(None, False, None, ("있다 — %s(%s)" % (branch_of(name), now[:8]),))
     return Result(None, False, None, (ADOPTED % (branch_of(name), remote[:8]),))
+
+
+class Adopted(NamedTuple):
+    state: str     # 「받음」 · 「없음」 · 「받지 못함」 · 「모름」
+    notes: tuple   # 알릴 줄들 — 받아 왔다는 줄이거나, 받지 못한 · 확인하지 못한 사유
+
+
+def _on_remote(root, name: str) -> tuple:
+    """(origin 에 그 상태 브랜치가 있는가, 사유) — 답을 얻지 못하면 (None, 가린 사유 한 줄)."""
+    rc, _o, err = git(root, "ls-remote", "--exit-code", "origin", ref_of(name), timeout=NET_TIMEOUT)
+    if rc in (0, 2):
+        return rc == 0, None
+    return None, _net_reason("", err)
+
+
+def adopt_remote(root, roadmap_rel: str, session: str) -> Adopted:
+    """로컬 상태 브랜치가 없으면 origin 에서 한 번 받아 본다 — 브랜치를 새로 만들지는 않는다. 있으면 네트워크를 쓰지 않고 「받음」.
+    표지(5)를 먼저 본다. 「없음」 은 origin 이 없거나 원격이 없다고 답한 때다(옛 추적 ref 가 남아 있어도 같다).
+    「받지 못함」 은 원격에 있거나 추적 ref 가 있는데 받아 오지 못한 때, 「모름」 은 있는지 확인하지 못한 때다."""
+    _need_marker(root, roadmap_rel, session)
+    name = team_of(root, roadmap_rel).name
+    if local_tip(root, name) is not None:
+        return Adopted("받음", ())
+    origin = _origin_exists(root)
+    if origin is None:
+        there, why = None, "origin 원격이 있는지 알 수 없다"
+    else:
+        there, why = _on_remote(root, name) if origin else (False, None)
+    if there is False:
+        return Adopted("없음", ())
+    if there:
+        try:
+            return Adopted("받음", _adopt(root, name).notes)
+        except BranchError as exc:
+            return Adopted("받지 못함", (str(exc),))
+    tracked = tracked_tip(root, name)
+    if tracked is not None:
+        return Adopted("받지 못함", (NOT_FETCHED % (tracked[:8], why),))
+    return Adopted("모름", (REMOTE_UNSEEN % why,))
 
 
 def ensure(root, roadmap_rel: str, session: str) -> Result:
@@ -936,11 +1052,11 @@ def ensure(root, roadmap_rel: str, session: str) -> Result:
         raise BranchError(1, "로드맵이 기본 브랜치에 없다: %s" % visible(roadmap_rel))
     unpushed = None
     if _origin_exists(root) is True:
-        rc, _o, err = git(root, "ls-remote", "--exit-code", "origin", ref_of(team.name), timeout=NET_TIMEOUT)
-        if rc == 0:
+        there, unseen = _on_remote(root, team.name)
+        if there:
             return _adopt(root, team.name)
-        if rc != 2:
-            unpushed = "%s — %s" % (NOT_PUSHED, _net_reason("", err))
+        if there is None:
+            unpushed = "%s — %s" % (NOT_PUSHED, unseen)
     res = _write_floor(root, roadmap_rel, session, None, "상태 브랜치를 만든다", True, publish=unpushed is None)
     if res.commit is None:
         return res
@@ -1022,8 +1138,8 @@ def delete(root, roadmap_rel: str, session: str, confirmed: Optional[str] = None
                 raise _git_fail(err, "원격 끝과 로컬 끝을 견주지 못했다")
             if ahead.strip():   # 로컬이 받아 온 끝의 조상이 아니다 — 이 기계의 올리지 못한 커밋이 있다
                 behind = git(root, "rev-list", "-1", "%s..%s" % (tip, remote))[1].strip()
-                raise BranchError(1, ("이 기계의 올리지 못한 커밋과 다른 곳의 커밋이 함께 있다 — 다음 쓰기(`sync` · `send` · `ack` · `waiting`)가 둘을 맞춘 뒤 다시 부른다"
-                                      if behind else "이 기계에 올리지 못한 커밋이 있다 — 다음 쓰기(`sync` · `send` · `ack` · `waiting`)가 올린 뒤 다시 부른다"))
+                raise BranchError(1, ("이 기계의 올리지 못한 커밋과 다른 곳의 커밋이 함께 있다 — 다음 쓰기(`sync` · `waiting`)가 둘을 맞춘 뒤 다시 부른다"
+                                      if behind else "이 기계에 올리지 못한 커밋이 있다 — 다음 쓰기(`sync` · `waiting`)가 올린 뒤 다시 부른다"))
             rc, _o, err = git(root, "update-ref", ref, remote, tip)   # 읽었던 끝이 그대로일 때만 받아 온 끝으로 옮긴다
             if rc != 0:
                 raise _git_fail(err, "로컬 상태 브랜치를 받아 온 끝으로 옮기지 못했다")
@@ -1047,6 +1163,9 @@ def delete(root, roadmap_rel: str, session: str, confirmed: Optional[str] = None
 
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────
+
+NOTE_MARK = "[spec-distill] "   # 거절 글의 앞과 알림마다의 앞에 붙는다
+
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="conductor_branch.py", description="리더 상태 브랜치")
@@ -1097,13 +1216,13 @@ def main(argv=None) -> int:
         else:
             res = ensure(args.root, args.roadmap, args.session)
     except BranchError as exc:   # 0 이면 쓸 수 없어 알리고 넘어간 것이다 — 알림은 표준 출력에
-        print("[spec-distill] " + str(exc), file=sys.stderr if exc.rc else sys.stdout)
+        print(NOTE_MARK + str(exc), file=sys.stderr if exc.rc else sys.stdout)
         return exc.rc
     except Exception as exc:   # 예상 밖 예외도 종료 코드 3 — 쓰지 못한 것이다
         print("[spec-distill] 상태 브랜치를 쓰지 못했다 — %s: %s" % (type(exc).__name__, visible(_first_line(exc))), file=sys.stderr)
         return 3
     for line in res.notes:
-        print("[spec-distill] " + line)
+        print(NOTE_MARK + line)
     return 0
 
 

@@ -136,7 +136,9 @@ user_words check --roadmap <로드맵> --epic <에픽> --spec <설계문서>
 **승인 커밋을 찾지 못한 3.** 스쿼시로 머지하고 브랜치를 지운 레포에서는 `drop` 이 「어느 말까지 승인받았는지 가릴 수 없다」 로 3 이고, 다시 불러도 같다. 기본 브랜치의 표에 그 말의 줄마다 처리가 적혀 있고, 말한 날이 기본 브랜치의 설계문서(team 형식은 과제의 `INTENT.md`)에 있는 `- spec 승인 · <날짜>` 의 날짜보다 앞이면 아래로 뺀다. 같은 날이거나 그 밖이거나 아래 명령이 0줄을 지웠다고 하면 위처럼 어떻게 할지 묻는다. 다른 에픽에도 같은 글이 쌓여 있으면 그 줄까지 함께 빠지므로, 그쪽도 뺄 수 있을 때까지 둔다.
 
 ```bash
-ROW="$(python3 "<SD>"/scripts/conductor_ledger.py pending --roadmap <로드맵> --epic <그 에픽> | sed -n 's/^- \(<열쇠> .*\)/\1/p' | head -1)"
+OUT="$(python3 "<SD>"/scripts/conductor_ledger.py pending --roadmap <로드맵> --epic <그 에픽>)"
+FULL="$(printf '%s\n' "$OUT" | sed -n 's/^전문은 이 파일에 있다: //p')"   # 줄이 많으면 화면 대신 파일에 있다
+ROW="$(if [ -n "$FULL" ]; then cat "$FULL"; else printf '%s\n' "$OUT"; fi | sed -n 's/^- \(<열쇠> .*\)/\1/p' | head -1)"
 python3 "<SD>"/scripts/conductor_ledger.py drop --roadmap <로드맵> --session <세션> --section "쌓인 기록" --where "글=$ROW"
 ```
 
