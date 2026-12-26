@@ -45,7 +45,8 @@ for fence in [fences[int(nth) - 1]] if int(nth) else fences:
     left = re.search(r"<[^>]+>", fence)
     if left:
         sys.exit("채우지 못한 자리표: " + left.group())
-    print(re.sub(r" &&$", "", "\n".join(l.strip() for l in fence.split("\n")[:int(count) or None])))   # 잘린 끝의 잇는 글자는 뗀다
+    text = "\n".join(l.strip() for l in fence.split("\n")[:int(count) or None])
+    print(re.sub(r" &&$", "", text) if int(count) else text)   # 줄 수로 자른 때만 끝의 잇는 글자를 뗀다
 PY
   bash -e "$T/step.sh" > "$T/sr.txt" 2> "$T/sr.err" || rc=$?
   echo "$rc"
