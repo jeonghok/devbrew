@@ -500,6 +500,11 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 | AC11 의 둘째 PR 몫 — 처분표의 PR 2 행마다 끝난 자리 적기 | 설계가 PR 2 로 나눈 일이다 | PR 2 — 끝남: 처분표의 끝난 자리 |
 | AC13 — 새 로드맵의 번호를 `E<숫자>` 로 하라는 문장 | 설계가 PR 2 로 나눈 일이다 | PR 2 — 끝남: `0291a3497` |
 | 지휘 스크립트(`roadmap_status.py` · `conductor_ledger.py` · `team_check.py` 등)가 git 의 거부를 「레포 안이 아니다」 라고 한다 | 지휘 스크립트이고 이 설계가 적은 고칠 자리 목록 밖이다 | 정비 E7 |
+| `roadmap_status.py` 의 `find_specs` 가, 로드맵이 경로로 적은 설계문서를 git 이 읽지 못하면 말없이 뺀다 | 지휘 스크립트 셋(`roadmap_status.py` · `gone_specs.py` · `user_words.py`)이 함께 쓴다 | 정비 E7 |
+| `roadmap_status.py` 의 `Git.absent` 가 윗폴더의 트리를 읽지 못해도 「없다」 고 답하고 실패를 남기지 않는다 | 지휘 쪽 모듈이다 | 정비 E7 |
+| UTF-8 이 아닌 로캘에서 `check_brief.py gate` 와 `ledger_marker.py takeover` 가 글을 내다 죽는다(`takeover` 는 표지를 바꿔 쓴 뒤다). 인자를 latin-1 로 푸는 환경이면 `docreview_state.py log-decision --quote` 가 사용자의 말을 깨진 채 성공으로 적는다 — 그런 환경을 흉내 낸 파이썬에서만 재현했다 | 넘어온 자리 밖이고, 실제로 걸리는 환경이 있는지 아직 모른다 | 정비 E9 |
+| git 의 거부를 「레포가 아니다」 라고 하는 나머지 자리 — `merged_pr_range.py` 와 quality-gates · 공용 스크립트(`qg-worktree.sh` 는 코드로만 봤고 재현하지 않았다) | 다른 플러그인과 함께 고칠 일이다 | 정비 E9 |
+| 그 밖에 이 PR 이 찾고 고치지 않은 작은 것 — git 이 거부한 레포의 하위 폴더에서 `interview_state.py entry` 와 `--seed` 없는 `migrate-legacy` 가 옛 진행 기록을 없는 것으로 본다 · 목록 안의 닫히지 않은 코드 블록에 심은 제목 뒤의 결정 줄을 읽는다 · 결정을 찾은 이웃이 있으면 세지 못한 다른 이웃이 빠진다(재현하지 않음) · 설계문서 폴더를 읽지 못하면 `review_intents.py` 가 「설계문서 없음」 이라고 할 수 있다(재현하지 않음) · 세션 id 끝의 줄바꿈을 받는다 · `check_brief.py` 의 `RESOLVED_RE` 를 쓰는 곳이 없고 겹친 `type` 을 통과시킨다 · 진짜 「질문 전체」 절이 없는 옛 기록에 심은 같은 제목을 그 절로 읽는다 · 로드맵 잡기 커밋 블록의 sed 가 고르는 「분해됨」 줄이 다른 두 판독과 다를 수 있다 | 설계가 적은 고칠 자리 목록 밖이다 | 정비 E9 |
 
 ## 지휘 기록
 
