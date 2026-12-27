@@ -858,6 +858,25 @@ class MigrateTest(Base):
         self.assertTrue(text.startswith("---\ntype: context-state\nseed: 없음\n"), text)
         self.assertIn("seed 가 링크이거나 작업 트리 밖이다", err)
 
+    def test_migrate_refused_repo_keeps_legacy_file(self):
+        """git 이 거부하면 `seed:` 에 적을 상대 경로를 정하지 못한다 — 틀린 경로를 적고 옛 파일을 지우지 않는다."""
+        old = self.legacy()
+        before = old.read_bytes()
+        self.put("2026-10-15-t-interview.md", "interview-seed")
+        subprocess.run(["git", "config", "core.repositoryformatversion", "99"], cwd=self.tmp, check=True)
+        call = ("migrate-legacy", "--session", SID, "--topic", "t-brief", "--date", "2026-10-15")
+        new = self.new / "2026-10-15-t-brief-context.state.md"
+        rc, out, err = run(*call, "--seed", "docs/superpowers/interview/2026-10-15-t-interview.md", cwd=self.tmp)
+        self.assertEqual((rc, out), (2, ""), err)
+        self.assertIn("작업 트리를 확인하지 못해 옮기지 않았다 — ", err)
+        self.assertIn("Expected git repo version", err)
+        self.assertEqual(old.read_bytes(), before)
+        self.assertEqual(list(self.new.iterdir()), [])
+        rc, _, err = run(*call, cwd=self.tmp)               # 짝 — seed 가 없으면 적을 경로도 없다. 지금처럼 옮긴다
+        self.assertEqual(rc, 0, err)
+        self.assertFalse(old.exists())
+        self.assertTrue(new.read_text(encoding="utf-8").startswith("---\ntype: context-state\nseed: 없음\n"))
+
     def test_migrate_refuses_existing_target(self):
         old = self.legacy()
         tgt = self.put("2026-10-15-t-context.state.md", "context-state", where=self.new)

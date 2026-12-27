@@ -5,7 +5,7 @@ CLI (판결은 stdout 마지막 줄):
   interview_state.py entry --arg <경로|""> --session <sid> [--cwd <dir>]
     rc: 0 · 2 `context-state: REJECT …`(옛 seed 로 부른 것 포함)
   interview_state.py migrate-legacy --session <sid> --topic <kebab> [--seed <경로>] [--date D] [--cwd <dir>]
-    rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음 · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
+    rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음/`--seed` 의 작업 트리를 확인하지 못함 · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
 """
 from __future__ import annotations
 
@@ -281,6 +281,10 @@ def cmd_migrate(a) -> int:
             or inside_root(leg, root.parent.parent)):
         print("[spec-distill] 옛 진행 기록이 링크이거나 상태 루트가 링크를 거친다 — 옮기지 않는다: {0}".format(leg),
               file=sys.stderr)
+        return 2
+    said = unchecked_tree_reason(a.seed, a.cwd) if a.seed else None
+    if said:   # `seed:` 에 적을 상대 경로를 정하지 못한다 — 틀린 경로를 적고 옛 기록을 지우면 되돌릴 수 없다
+        print("[spec-distill] 작업 트리를 확인하지 못해 옮기지 않았다 — {0}".format(said), file=sys.stderr)
         return 2
     path, msgs = interview_state_path(a.topic, a.date, a.cwd)
     for m in msgs:

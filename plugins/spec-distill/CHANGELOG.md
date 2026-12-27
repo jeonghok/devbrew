@@ -5,6 +5,8 @@
 ### Fixed
 - **UTF-8 이 아닌 로캘에서도 문서 리뷰 엔진의 스크립트 셋이 경로와 결과를 바르게 낸다** — `docreview_state.py` · `docreview_route.py` · `docreview_anchor.py` 는 로캘과 상관없이 표준 출력과 표준 오류를 UTF-8 로 낸다. 전에는 `en_US.ISO8859-1` · `ko_KR.eucKR` 에서 `prepare-recritic` · `finalize` · 결과 글(`gate --render`)이 `text_encoding_invalid` 로 끝났다. `finalize` 는 원장을 저장한 뒤에 멈춰, 다음 `gate` 가 검증되지 않은 라운드를 정상으로 냈다. 한글이 든 상태 폴더의 경로는 ISO8859-1 에서 `text_encoding_invalid` 로 끝났고 EUC-KR 에서는 EUC-KR 바이트로 나갔다.
 - **git 이 거부한 레포를 레포가 아니라고 하지 않는다** — 주인이 다른 폴더처럼 git 이 여는 것을 거부하면 `repo_defaults.py` 가 「git 레포가 아니다」 라고 했다. 이제 작업 트리를 확인하지 못했다고 하고 git 의 말을 싣는다. 종료 코드는 그대로 3 이다. 저장소가 아닌 폴더의 글도 그대로다.
+- **git 이 거부한 레포에서 옛 seed 의 원자료를 없다고 하지 않는다** — `raw_source.py` 가 「seed 파일이 없다」 며 종료 코드 3 을 냈다. 이제 판결 줄 없이 작업 트리를 확인하지 못했다고 하고 git 의 말을 실으며 종료 코드 2 다. 원자료 대조(`check_verbatim_coverage.py`)와 결과물 리뷰의 묶음(`build_brief_bundle.py`)도 그 까닭을 보인다.
+- **git 이 거부한 레포에서 옛 자리의 진행 기록을 옮기다 원자료의 자리를 잃지 않는다** — `interview_state.py migrate-legacy --seed` 가 `seed:` 에 파일 이름만 적고 옛 기록을 지워, git 이 풀린 뒤에도 원자료를 찾지 못했다. 이제 옮기지 않고 까닭을 알리며 종료 코드 2 다. seed 의 폴더가 없을 때도 같다. `--seed` 없이 부르면 전과 같다.
 
 ## [13.31.0] — 2026-12-28
 

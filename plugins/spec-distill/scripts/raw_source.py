@@ -18,7 +18,7 @@ locate 의 판결 줄 — stdout 마지막 줄이다(다른 줄은 stdout 에 �
 인자 오류 · 읽지 못함 · 쓰지 못함은 stderr `[raw_source] …` 한 줄이다(판결 줄은 내지 않는다). place 의 P 는 있는 파일이어야 한다.
 
 찾는 길: 상태 파일 `seed:` 값(작업 트리 루트 기준 상대 경로) 끝의 `.md` 를 `.audit.md` 로 바꾼 파일이다. 적힌 글자에서
-도출하고, seed 머리의 `audit_file:` 은 읽지 않는다. seed 와 기록 파일이 작업 트리 안이고 링크를 거치지 않을 때만
+도출하고, seed 머리의 `audit_file:` 은 읽지 않는다. git 이 거부해 작업 트리 루트를 모르면 판결을 내지 않는다(종료 코드 2). seed 와 기록 파일이 작업 트리 안이고 링크를 거치지 않을 때만
 따라간다(쓰는 쪽 `seed_value` 와 같은 `state_path.inside_root`). 아니면 LOST 다.
 
 옆 생성기(`team_write._framing_from_state`)와 다른 갈래 둘:
@@ -44,7 +44,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from state_path import frontmatter_scalars, inside_root, shown, stdout_utf8, worktree_root  # noqa: E402
+from state_path import (  # noqa: E402
+    frontmatter_scalars, git_tree, inside_root, physical_cwd_prefix, said_at, shown, stdout_utf8, worktree_root,
+)
 import brief_body  # noqa: E402
 import legacy_names  # noqa: E402
 import section6  # noqa: E402
@@ -185,7 +187,8 @@ def state_of(path: str) -> Path:
 
 
 def locate_from_state(state: "Path") -> Verdict:
-    """상태 파일을 그대로 받는다(이름에서 도출하지 않는다). 없으면 NO-FRAMING."""
+    """상태 파일을 그대로 받는다(이름에서 도출하지 않는다). 없으면 NO-FRAMING.
+    git 이 거부하면 `seed:` 의 기준 폴더를 모르므로 판결을 내지 않는다(StateUnreadable)."""
     state = Path(state)
     if not _is_file(state):
         return Verdict("NO-FRAMING", None, None)
@@ -194,6 +197,10 @@ def locate_from_state(state: "Path") -> Verdict:
         raise StateUnreadable("상태 파일을 읽지 못했다 — %s" % state)
     seed = fm.get("seed", "")
     if seed and seed != SEED_NONE:
+        _top, kind, said = git_tree(state.parent)
+        if kind == "unknown":
+            folder = physical_cwd_prefix(os.path.abspath(str(state.parent)), os.getcwd())
+            raise StateUnreadable("작업 트리를 확인하지 못했다 — %s" % said_at(folder, said))
         return _chain(seed, worktree_root(str(state.parent))[0])
     try:
         text = state.read_text(encoding="utf-8")
