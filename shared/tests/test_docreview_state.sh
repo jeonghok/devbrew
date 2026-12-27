@@ -171,4 +171,25 @@ case_r1_template_key_engine_env
 case_r1_template_round_start_after_call
 case_r1_template_round_start_late_second_save
 case_r1_template_unusable_falls_back
+# 로캘이 UTF-8 이 아니어도 `state-dir-for` 가 내는 경로와 거부 줄의 바이트가 UTF-8 로캘 때와 같다 —
+# 부르는 펜스는 이 바이트를 그대로 폴더 경로로 쓴다.
+case_state_dir_for_non_utf8_locale() {
+  local w L rc have; w="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "로캘: 임시 폴더를 만들지 못했다"; return; }
+  mkdir "$w/시험레포" && printf '# 제목\n' > "$w/시험레포/한글.md"
+  LC_ALL=en_US.UTF-8 py docreview_state.py state-dir-for --root "$w/시험레포" --doc "$w/시험레포/한글.md" >"$w/want" 2>"$w/err"; rc=$?
+  assert_eq "$rc" "0" "로캘: UTF-8 로캘의 state-dir-for 는 rc 0"
+  assert_contains "$(cat "$w/want")" "$w/시험레포/.docreview/" "로캘: UTF-8 로캘의 경로가 한글 폴더 아래다"
+  LC_ALL=en_US.UTF-8 py docreview_state.py state-dir-for --root "$w/시험레포" --doc "문서/한글.md" >"$w/out" 2>"$w/want_err"
+  assert_file_grep "$w/want_err" '문서/한글\.md' "로캘: UTF-8 로캘의 거부 줄이 한글 경로를 싣는다"
+  for L in en_US.ISO8859-1 ko_KR.eucKR; do
+    have="$(locale -a 2>/dev/null)"
+    if ! grep -qx "$L" <<< "$have"; then printf '  SKIP: %s — locale -a 에 없다\n' "$L"; continue; fi
+    LC_ALL="$L" py docreview_state.py state-dir-for --root "$w/시험레포" --doc "$w/시험레포/한글.md" >"$w/out" 2>"$w/err"; rc=$?
+    assert_eq "$rc:$(od -An -tx1 <"$w/out")" "0:$(od -An -tx1 <"$w/want")" "로캘 ${L}: rc 0 이고 경로의 바이트가 UTF-8 로캘 때와 같다"
+    LC_ALL="$L" py docreview_state.py state-dir-for --root "$w/시험레포" --doc "문서/한글.md" >"$w/out" 2>"$w/err"; rc=$?
+    assert_eq "$rc:$(od -An -tx1 <"$w/err")" "1:$(od -An -tx1 <"$w/want_err")" "로캘 ${L}: 거부 줄(stderr)의 바이트가 UTF-8 로캘 때와 같다"
+  done
+  rm -rf "$w"
+}
+case_state_dir_for_non_utf8_locale
 finish

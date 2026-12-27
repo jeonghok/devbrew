@@ -3,6 +3,11 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [Unreleased]
+
+### Fixed
+- **UTF-8 이 아닌 로캘에서도 문서 리뷰 엔진의 원장 스크립트가 경로와 글을 바르게 낸다** — 링크로 함께 싣는 `docreview_state.py` 가 로캘과 상관없이 표준 출력과 표준 오류를 UTF-8 로 낸다(spec-distill 과 같은 변경).
+
 ## [19.22.4] — 2026-12-28
 
 ### Removed
