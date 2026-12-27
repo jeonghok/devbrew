@@ -55,23 +55,25 @@ class TeamRepo(StateRepoCopy):
     def tip(self, repo=None):
         return CB.seen_tip(str(repo or self.w), ALPHA)[0]
 
-    def foreign_edit(self, label="other", files=None, fetch=True):
+    def foreign_edit(self, label="other", files=None, fetch=True, session=OTHER):
         """둘째 클론이 상태 브랜치에 남의 고침을 올리고 첫 클론이 받아 온다(`fetch=False` 면 원격에만 둔다).
+        다른 기계의 커밋이라 이 프로세스가 만든 커밋(`CB.made_here`)에 들지 않게 한다.
         부를 때마다 다른 클론 이름 · 다른 글을 준다."""
         other = self.clone(label)
         self.g("fetch", "-q", "origin", SPEC, repo=other)
         self.g("update-ref", "refs/heads/conductor/" + ALPHA, "refs/remotes/origin/conductor/" + ALPHA, repo=other)
-        self.claim(repo=other, session=OTHER)
+        self.claim(repo=other, session=session)
         files = files or {self.team.rules: TEAM_RULE + "\n- [남] %s · 조건: 역할=worker · 출처: a · 확인: b\n" % label}
-        commit = self.write(files, repo=other, session=OTHER).commit
+        with mock.patch.object(CB, "_MADE", set()):
+            commit = self.write(files, repo=other, session=session).commit
         if fetch:
             self.g("fetch", "-q", "origin", SPEC)
         return commit
 
     @contextlib.contextmanager
-    def unreadable_rules(self, commit):
-        """그 커밋의 규칙 파일 blob 을 잠시 치운다 — git 이 실제로 읽지 못한다(파일이 없는 것과 다르다)."""
-        oid = self.g("rev-parse", "%s:%s" % (commit, self.team.rules))
+    def unreadable_rules(self, commit, path=None):
+        """그 커밋의 규칙 파일(또는 `path`) blob 을 잠시 치운다 — git 이 실제로 읽지 못한다(파일이 없는 것과 다르다)."""
+        oid = self.g("rev-parse", "%s:%s" % (commit, path or self.team.rules))
         blob = self.w / ".git" / "objects" / oid[:2] / oid[2:]
         away = blob.with_name(blob.name + ".away")
         blob.rename(away)
@@ -917,6 +919,50 @@ class RulesReplay(TeamRepo):   # AC1 — 올리지 못한 규칙 고침을 남�
         self.assertEqual(sorted(CB.read(str(self.w), self.tip(), self.team.rules).splitlines()), sorted([TEAM_RULE, self.X, self.Y]))
 
 
+class PendingLeft(TeamRepo):
+    """지우다가 실패한 뒤 남은 줄 수. 내 커밋만 있을 때 수를 내는 짝은 `test_conductor_ledger.py` 의
+    `test_a_failure_after_the_branch_lines_are_gone_does_not_say_they_are_left` · `test_a_failure_on_the_branch_says_how_many_lines_are_left` 다."""
+    ROW = dict(zip(LS.PENDING_COLUMNS, ("A1", "지휘 기록", "가")))
+    TWIN = SID[:8] + "-other"   # 앞 여덟 자가 같은 다른 세션
+
+    def setUp(self):
+        super().setUp()
+        self.pending = self.team.path(CB.PENDING_FILE)
+        self.empty = self.tip()
+        self.since = LS.pending_add(str(self.w), rm(ALPHA), SID, self.ROW).commit
+
+    def left(self):
+        return LS.pending_left(str(self.w), rm(ALPHA), SID, self.since, [self.ROW], [self.ROW])
+
+    def same_line_again(self, session):
+        """다른 기계가 같은 글의 줄을 하나 더한다."""
+        text = CB.read(str(self.w), self.since, self.pending)
+        theirs = self.foreign_edit("again", {self.pending: text * 2}, session=session)
+        self.assertEqual(self.tip(), theirs)   # 양성 대조 — 읽을 끝이 그 커밋이다
+        return self.g("log", "-1", "--format=%B", theirs)
+
+    def test_pending_left_does_not_take_a_session_with_the_same_first_eight_as_mine(self):
+        self.assertEqual(self.left(), 1)   # 양성 대조 — 남의 커밋이 없으면 센다
+        self.assertIn(SID[:8], self.same_line_again(self.TWIN))
+        self.assertIsNone(self.left())
+
+    def test_pending_left_does_not_take_a_quoted_message_as_mine(self):
+        mine = CB.MESSAGE % ("대기 줄 더함", SID[:8])
+        with mock.patch.object(CB, "MESSAGE", "되돌림: %s · %s\n\n" + mine):
+            self.assertIn(mine, self.same_line_again(OTHER).splitlines()[1:])
+        self.assertIsNone(self.left())
+
+    def test_pending_left_is_unknown_when_the_tip_moved_back(self):
+        self.g("push", "-q", "--force", "origin", "%s:refs/heads/conductor/%s" % (self.empty, ALPHA))
+        self.g("update-ref", CB.ref_of(ALPHA), self.empty)
+        self.assertEqual(self.tip(), self.empty)
+        self.assertIsNone(self.left())
+
+    def test_pending_left_is_unknown_when_the_file_is_unreadable(self):
+        with self.unreadable_rules(self.since, self.pending):
+            self.assertIsNone(self.left())
+
+
 class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
     def test_report_then_confirm_with_the_shown_tip(self):
         self.foreign_edit()
@@ -1307,6 +1353,44 @@ class Confirm(TeamRepo):   # R3 AC21 · I4 · I10 · M36
                 self.foreign_edit("o%d" % n, {self.team.status: "남 %d\n" % n}, fetch=False)
                 self.write({self.team.status: "다시 %d\n" % n})
                 self.assertEqual(LS.confirm(str(self.w), rm(ALPHA), SID)[1][0], LS.NOTHING_TO_CONFIRM)
+
+    @contextlib.contextmanager
+    def write_before(self, step):
+        """`leader_seat` 의 `step` 바로 앞에서 이 기계의 다른 명령이 규칙을 한 번 고친다 — 그 커밋이 든 목록을 준다."""
+        real, late = getattr(LS, step), []
+
+        def then_write(*args):
+            if not late:
+                late.append(self.write({self.team.rules: TEAM_RULE + "\n" + NEW + "\n"}).commit)
+            return real(*args)
+        with mock.patch.object(LS, step, then_write):
+            yield late
+
+    def test_confirm_keeps_a_wrote_row_added_after_reading(self):
+        shown = self.write({self.team.status: "y\n"}).commit
+        with self.write_before("uploaded_end") as late:   # 끝을 적으려고 잠그기 전
+            LS.confirm(str(self.w), rm(ALPHA), SID, shown)
+        self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(shown, "확인"), (late[0], "씀")])   # 읽을 때 있던 줄은 접혔다
+        self.assertEqual(LS.foreign(str(self.w), rm(ALPHA), self.tip(), TS.rules_paths(self.team)), [])
+
+    def test_reset_keeps_a_wrote_row_added_before_the_end_is_recorded(self):   # 자기 `씀` 이 접히는 짝은 test_reset_withdraws_a_foreign_rule_edit
+        self.foreign_edit()
+        with self.write_before("uploaded_end") as late:
+            done = LS.rules_edit(str(self.w), rm(ALPHA), SID, reset=True).commit
+        self.assertEqual([(r["끝"], r["까닭"]) for r in self.rows()], [(done, "확인"), (late[0], "씀")])
+        self.assertEqual(LS.foreign(str(self.w), rm(ALPHA), self.tip(), TS.rules_paths(self.team)), [])
+
+    def test_sync_keeps_a_wrote_row_added_after_the_tip_was_read(self):
+        for foreign in (False, True):   # 확인한 끝을 옮기는 갈래 · `씀` 줄만 줄이는 갈래
+            with self.subTest(foreign=foreign):
+                self.write({self.team.rules: TEAM_RULE + "\n"})
+                LS.confirm(str(self.w), rm(ALPHA), SID, self.tip())
+                if foreign:
+                    self.foreign_edit("pending", {self.team.path(CB.PENDING_FILE): "- A1 · 지휘 기록 · 남의 줄\n"})
+                with self.write_before("settle") as late:
+                    CST.sync(str(self.w), rm(ALPHA), SID)
+                self.assertIn((late[0], "씀"), [(r["끝"], r["까닭"]) for r in self.rows()])
+                self.assertEqual(LS.foreign(str(self.w), rm(ALPHA), self.tip(), TS.rules_paths(self.team)), [])
 
     def test_confirm_records_the_shown_commit_even_when_the_local_branch_is_behind(self):
         theirs = self.foreign_edit()

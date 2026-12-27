@@ -773,6 +773,42 @@ def _main(*argv):
     return rc, out.getvalue(), err.getvalue()
 
 
+class SettingsFileMode(unittest.TestCase):
+    def commit(self, link):
+        """기본 브랜치에 `.devbrew.md` 를 실행 비트가 붙은 파일로, link 면 링크로 올린다 — (work, git 이 적은 모드)."""
+        import os, subprocess
+        work, _conf = _git_fixture(self)
+        real = Path(work, "real.md" if link else ".devbrew.md")
+        real.write_text("---\nspecs_dir: x/\n---\n", encoding="utf-8")
+        real.chmod(0o755)
+        if link:
+            os.symlink("real.md", os.path.join(work, ".devbrew.md"))
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+        def g(*args):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                                   "-C", work, *args], check=True, env=env, capture_output=True, encoding="utf-8").stdout
+        g("add", "-A")
+        g("commit", "-qm", "s")
+        g("push", "-q", "origin", "trunk")
+        return work, g("ls-tree", "origin/trunk", "--", ".devbrew.md").split(" ")[0]
+
+    def test_executable_settings_file_is_read(self):
+        work, mode = self.commit(link=False)
+        self.assertEqual(mode, "100755")
+        rc, out, err = _main("get", "specs_dir", "--root", work)
+        self.assertEqual((rc, out), (0, "x/\n"), err)
+
+    def test_linked_settings_file_is_refused(self):   # 양의 짝 — 링크는 실행 파일을 가리켜도 거절한다
+        work, mode = self.commit(link=True)
+        self.assertEqual(mode, "120000")
+        with self.assertRaises(rd.SettingsError) as ctx:
+            rd.resolve(work)
+        self.assertEqual(ctx.exception.kind, "not_regular_file")
+        rc, out, _err = _main("get", "specs_dir", "--root", work)
+        self.assertEqual((rc, out), (3, ""))
+
+
 class UserLayerErrorScope(unittest.TestCase):   # D3.4 · Review Focus 1
     def write_user(self, conf, text):
         import os

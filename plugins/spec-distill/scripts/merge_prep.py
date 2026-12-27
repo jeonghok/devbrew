@@ -6,16 +6,16 @@
 이 파일은 결과 파일의 절 이름 · 키 글자와 파일 이름 규칙(상수 · `*_path` 함수)이 나오는 한 곳이다.
 
 명령줄(`--root <레포>` 선택):
-  fill --roadmap R --epic E --branch B --pr N --worktree W [--leader-model M] [--mode first|recheck] [--via session|agent]
+  fill --roadmap R --epic E --branch B (--pr N | --job J --plan n) --worktree W [--leader-model M] [--mode first|recheck] [--via session|agent]
        [--tested <커밋 40자> [--tested-output <파일>]]
-      보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md` 에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
+      보내는 글을 `<옮김 폴더>/merge-prep-pr<N>-<k>.md`(`--job` · `--plan` 이면 `merge-prep-<J>-plan<n>-<k>.md`)에 쓴다. 첫 줄 `머지 준비 보내는 글 — <경로>`, 다음 줄에 결과 파일 · 물음 파일.
       team 형식이면 스위트 대조 명령에 `--branch` 끝 커밋의 그 과제 · 그 계획의 가장 새 implement 결과 파일을
       ` --result <레포 상대 경로>` 로 싣는다 — 찾지 못하면 싣지 않고 그 사유를 `알림:` 한 줄로 낸다(종료 코드는 그대로).
       `--tested` 는 여러 PR 을 합쳐 시험할 때 이 PR 까지 합친 커밋이다 — 스위트 대조 명령에 싣는다. `--tested-output` 은 이미 끝난
       묶음 시험의 출력이다 — 이 PR 의 스위트 출력 자리에 옮기고, 담당자에게 다시 돌리지 말라고 알린다. 그 출력이 이 PR 의 지금 끝을
       덮지 않으면 쓰지 않는다. 둘 다 `--mode recheck` 와는 쓰지 않는다.
       종료 코드 0 씀 · 1 채우지 못한 자리 · 이 PR 을 덮지 않는 출력(파일을 쓰지 않는다) · 2 사용법 · 3 읽지 못함(틀 · 꼬리 · 로드맵 · 묶음 시험의 출력(판정이 없거나 여러 번 돌린 것도) · 원격 · 링크 자리)
-  check --roadmap R --epic E --branch B --pr N [--no-fetch] [--judged-base <커밋 40자>] [--tested <커밋 40자>]
+  check --roadmap R --epic E --branch B (--pr N | --job J --plan n) [--no-fetch] [--judged-base <커밋 40자>] [--tested <커밋 40자>]
       담당자가 쓴 결과 파일을 원천(스위트 출력 · 리뷰어 원문 · 브랜치 끝 · PR 본문)과 견준다. 어긋남은 한 줄씩 낸다.
       `--judged-base` 는 리더가 전체 테스트를 건너뛰기로 판단했을 때(`references/merge-order.md`) 그 판단에 쓴 기본 브랜치 커밋이다.
       주면 두 끝이 결과 파일과 같은지 대신, 그 커밋이 지금 기본 브랜치 끝이고 브랜치에 합쳐졌고 테스트한 커밋이 브랜치에 남았는지 본다.
@@ -25,7 +25,7 @@
       그 커밋과 지금 브랜치 끝에서 다른 파일도 보인다 — 사실일 뿐 어긋남으로 세지 않는다.
       스위트 출력의 테스트 명령 알림은 받든 받지 않든 맨 끝에 보인다 — 어긋남으로 세지 않는다.
       스위트 출력 파일과 리뷰어 원문 파일도 담당자가 쓴다 — 받음 다음 줄(`WORKER_FILES`)이 그 사실을 밝힌다.
-      종료 코드 0 받음 · 1 받지 않음(어긋남 줄을 낸다) · 2 사용법 · 3 읽지 못함(결과 파일 · 원천 · git · 링크 자리)
+      종료 코드 0 받음 · 1 받지 않음(어긋남 줄을 낸다) · 2 사용법 · 3 읽지 못함(결과 파일 · 원천 · git · 링크 자리) · 기본 브랜치가 원격과 다름
 """
 from __future__ import annotations
 
@@ -50,6 +50,8 @@ import repo_defaults  # noqa: E402
 import roadmap_status  # noqa: E402 — 읽기 전용 Git
 import team_files  # noqa: E402
 import team_status  # noqa: E402
+import workflow_superpowers  # noqa: E402
+from roadmap_model import DEFAULT_REF  # noqa: E402
 
 PREFIX = "[spec-distill] "
 TEMPLATE = PLUGIN / "skills" / "epic-conductor" / "references" / "merge-prep.md"
@@ -115,17 +117,18 @@ class Template(NamedTuple):
 
 # ── 틀 읽기 ──
 
+def _section_lines(text: str):
+    """(줄, 코드 블록의 줄이면 True) 짝들 — 절을 가르는 읽기다. ``` 블록은 들여 쓰지 않은 줄에서만 연다."""
+    return workflow_superpowers.fenced_lines(text.split("\n"), opens=lambda ln: ln.startswith("```"),
+                                             closes=lambda ln: ln.strip() == "```")
+
+
 def _split_sections(text: str) -> Dict[str, List[str]]:
-    """`## ` 머리로 가른 절의 줄들. ``` 펜스 안의 `## ` 줄은 머리가 아니다."""
+    """`## ` 머리로 가른 절의 줄들. 코드 블록 안의 `## ` 줄은 머리가 아니다."""
     out: Dict[str, List[str]] = {}
     cur: Optional[List[str]] = None
-    in_fence = False
-    for line in text.split("\n"):
-        if in_fence:
-            in_fence = line.strip() != "```"
-        elif line.startswith("```"):
-            in_fence = True
-        elif line.startswith("## "):
+    for line, fenced in _section_lines(text):
+        if not fenced and line.startswith("## "):
             cur = out.setdefault(line[3:].strip(), [])
             continue
         if cur is not None:
@@ -438,16 +441,11 @@ _KEY_RE = re.compile(r"- ([^:]+):(.*)")
 
 
 def parse_result(text: str):
-    """(절 이름 → 줄들, 어긋남 줄 목록). 절은 `## ` 머리로 가르고 ``` 펜스 안은 머리가 아니다 — 없거나 겹친 절은 어긋남이다."""
+    """(절 이름 → 줄들, 어긋남 줄 목록). 절은 `## ` 머리로 가르고 코드 블록 안은 머리가 아니다 — 없거나 겹친 절은 어긋남이다."""
     found: Dict[str, List[List[str]]] = {}
     cur: Optional[List[str]] = None
-    in_fence = False
-    for line in text.split("\n"):
-        if in_fence:
-            in_fence = line.strip() != "```"
-        elif line.startswith("```"):
-            in_fence = True
-        elif line.startswith("## "):
+    for line, fenced in _section_lines(text):
+        if not fenced and line.startswith("## "):
             cur = []
             found.setdefault(line[3:].strip(), []).append(cur)
             continue
@@ -464,15 +462,8 @@ def parse_result(text: str):
 
 
 def unfenced(lines: List[str]) -> List[str]:
-    """``` 펜스 밖의 줄 — 펜스 안의 `- 키:` 예시는 키가 아니다."""
-    out: List[str] = []
-    in_fence = False
-    for ln in lines:
-        if ln.strip().startswith("```"):
-            in_fence = not in_fence
-        elif not in_fence:
-            out.append(ln)
-    return out
+    """코드 블록 밖의 줄 — 블록 안의 `- 키:` 예시는 키가 아니다."""
+    return [ln for ln, fenced in workflow_superpowers.fenced_lines(lines) if not fenced]
 
 
 def section_keys(name: str, lines: List[str], keys, bad: List[str]) -> Dict[str, List[str]]:
@@ -489,27 +480,42 @@ def section_keys(name: str, lines: List[str], keys, bad: List[str]) -> Dict[str,
     return out
 
 
-def _git(root, *args: str) -> str:
-    """git 한 줄의 stdout(끝 공백 뺌). 실패하면 Fail(3) — 검사 불가다."""
+def _run_git(root, *args: str, ok=(0,)):
+    """git 한 번의 결과. 종료 코드가 ok 밖이면 Fail(3) — 검사 불가다."""
     try:
         p = subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8", errors="replace",
                            timeout=120)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise L.Fail(3, "git %s 를 돌리지 못했다 (%s)" % (args[0], type(exc).__name__))
-    if p.returncode != 0:
+    if p.returncode not in ok:
         why = next((ln.strip() for ln in p.stderr.splitlines() if ln.strip()), "종료 코드 %d" % p.returncode)
         raise L.Fail(3, "git %s 가 실패했다: %s" % (" ".join(args[:2]), why))
-    return p.stdout.strip()
+    return p
+
+
+def _git(root, *args: str) -> str:
+    """git 한 줄의 stdout(끝 공백 뺌). 실패하면 Fail(3)."""
+    return _run_git(root, *args).stdout.strip()
 
 
 def current_ends(root, branch: str, fetch: bool):
-    """(지금의 origin/<브랜치> 끝, 지금의 기본 브랜치 끝) — `git fetch` 한 번 뒤. 기본 브랜치는 `origin/HEAD`."""
-    default = _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")   # `origin/<이름>`
+    """(지금의 origin/<브랜치> 끝, 지금의 기본 브랜치 끝) — `git fetch` 한 번 뒤. 기본 브랜치는 `origin/HEAD`. 그것이 없거나,
+    받아 올 때 원격의 기본 브랜치와 다르면 고치는 법을 담은 Fail(3). 원격과 견주지 못했으면 표준 오류로 알리고 잇는다."""
+    p = _run_git(root, "symbolic-ref", "-q", DEFAULT_REF, ok=(0, 1))   # 1 은 그 ref 가 없거나 브랜치를 가리키지 않는 것
+    default = repo_defaults.short_default_name(p.returncode, p.stdout)
+    if default is None:
+        origin = _run_git(root, "config", "--get", "remote.origin.url", ok=(0, 1))
+        raise L.Fail(3, repo_defaults.missing_default_reason(origin.returncode))
     if fetch:
+        state, line = repo_defaults.check_remote_head(str(root), default)   # 받기 앞 — 원격에서 지워진 옛 이름은 받지 못한다
+        if state == "differs":
+            raise L.Fail(3, line)
+        if state == "unchecked":
+            print(PREFIX + line, file=sys.stderr)
         _git(root, "fetch", "-q", "origin", *("+refs/heads/%s:refs/remotes/origin/%s" % (b, b)   # fetch 설정이 빼놓은 브랜치도 갱신한다
-                                              for b in dict.fromkeys((branch, default.split("/", 1)[1]))))
+                                              for b in dict.fromkeys((branch, default))))
     return (_git(root, "rev-parse", "--verify", "refs/remotes/origin/%s^{commit}" % branch),
-            _git(root, "rev-parse", "--verify", "refs/remotes/origin/HEAD^{commit}"))
+            _git(root, "rev-parse", "--verify", DEFAULT_REF + "^{commit}"))
 
 
 def _short(sha: str) -> str:
@@ -672,20 +678,19 @@ _REVIEW_NUM_RE = re.compile(r"-review-([0-9]+)\.md")
 
 
 def _review_places(lines: List[str]):
-    """(자리, 줄) 목록과 펜스가 닫히지 않았는지. ``` 펜스 안 줄은 빼고, 자리는 「첫 소절 앞」 이나 그 줄이 든 `### ` 소절 머리다
+    """(자리, 줄) 목록과 펜스가 닫히지 않았는지. 코드 블록 안 줄은 빼고, 자리는 「첫 소절 앞」 이나 그 줄이 든 `### ` 소절 머리다
     (펜스 안의 `### ` 줄은 소절 머리가 아니다). 펜스가 열린 채 절이 끝나면 둘째 값이 참이다 — 뒤 줄을 건너뛴 허가가 아니다."""
     out: List[Tuple[str, str]] = []
     place = "첫 소절 앞"
-    in_fence = False
-    for ln in lines:
-        if ln.strip().startswith("```"):
-            in_fence = not in_fence
-        elif not in_fence:
-            if ln.startswith("### "):
-                place = "「%s」" % ln.strip()
-                continue
-            out.append((place, ln))
-    return out, in_fence
+    *marked, (_, still_open) = workflow_superpowers.fenced_lines(lines + [""])   # 끝에 더한 빈 줄이 펜스 안이면 닫히지 않은 것이다
+    for ln, fenced in marked:
+        if fenced:
+            continue
+        if ln.startswith("### "):
+            place = "「%s」" % ln.strip()
+            continue
+        out.append((place, ln))
+    return out, still_open
 
 
 def _down_reason(place: str, ln: str) -> Optional[str]:
