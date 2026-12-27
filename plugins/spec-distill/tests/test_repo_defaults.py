@@ -272,6 +272,19 @@ class InternalErrors(unittest.TestCase):
         rd._git(self.tmp, "cat-file", "-e", "HEAD:x")
         self.assertEqual([env.get("GIT_NO_LAZY_FETCH") for env in captured], ["1"])
 
+    def test_every_git_call_checks_the_allowed_list(self):
+        called = []
+        real = rd.subprocess.run
+        rd.subprocess.run = lambda *a, **_k: called.append(a)
+        self.addCleanup(setattr, rd.subprocess, "run", real)
+        for args in (("fetch", "origin"), ("config", "user.name", "x"), ()):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    rd._git(self.tmp, *args)
+                with self.assertRaises(ValueError):
+                    rd._call_git(self.tmp, args, rd.GIT_ALLOWED)
+        self.assertEqual(called, [])
+
     def test_main_turns_unexpected_exception_into_rc3(self):
         import contextlib, io
 

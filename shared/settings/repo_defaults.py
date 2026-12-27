@@ -409,8 +409,13 @@ _origin_prefix = _rm.DEFAULT_REF.rsplit("/", 1)[0] + "/"   # refs/remotes/origin
 git_bin_dir = None   # 부르는 쪽이 찾은 git 의 폴더 — 있으면 PATH 앞에 둔다(conductor_ledger 가 정한다)
 
 
-def _call_git(cwd: str, args: tuple, where: str = "repo", timeout: float = 5, stderr=subprocess.DEVNULL, **extra_env):
-    """git 을 부른 결과(CompletedProcess). 시간 상한 안에 답이 없거나 git 을 못 부르면 SettingsError."""
+def _call_git(cwd: str, args: tuple, allowed, where: str = "repo", timeout: float = 5, stderr=subprocess.DEVNULL, **extra_env):
+    """git 을 부른 결과(CompletedProcess). 이 모듈의 git 은 모두 여기서 하위 명령을 확인받는다. 시간 상한 안에 답이 없거나
+    git 을 못 부르면 SettingsError."""
+    if not args or args[0] not in allowed:
+        raise ValueError("허용 밖 git 하위 명령: %r" % (args[:1],))
+    if args[0] == "config" and args[1:2] != ("--get",):
+        raise ValueError("git config 는 --get 꼴만 부른다: %r" % (args,))
     env = dict(os.environ, **_GIT_ENV, **extra_env)
     if git_bin_dir:
         env["PATH"] = git_bin_dir + os.pathsep + env.get("PATH", "")
@@ -424,17 +429,13 @@ def _call_git(cwd: str, args: tuple, where: str = "repo", timeout: float = 5, st
 
 def _git(cwd: str, *args: str, where: str = "repo", timeout: float = 5, allowed=GIT_ALLOWED) -> tuple:
     """(rc, stdout 바이트). 시간 상한 안에 답이 없거나 git 을 못 부르면 SettingsError — 「없음」으로 읽지 않는다."""
-    if not args or args[0] not in allowed:
-        raise ValueError("허용 밖 git 하위 명령: %r" % (args[:1],))
-    if args[0] == "config" and args[1:2] != ("--get",):
-        raise ValueError("git config 는 --get 꼴만 부른다: %r" % (args,))
-    proc = _call_git(cwd, args, where, timeout)
+    proc = _call_git(cwd, args, allowed, where, timeout)
     return proc.returncode, proc.stdout
 
 
 def _toplevel(cwd: str) -> str:
     """작업 트리 루트. 「git 레포가 아니다」 는 git 이 저장소를 찾지 못했다고 답했을 때만이고, 거부 같은 다른 실패는 git 의 말을 싣는다."""
-    proc = _call_git(cwd, ("rev-parse", "--show-toplevel"), stderr=subprocess.PIPE, LC_ALL="C")
+    proc = _call_git(cwd, ("rev-parse", "--show-toplevel"), GIT_ALLOWED, stderr=subprocess.PIPE, LC_ALL="C")
     top = proc.stdout.decode("utf-8", "replace").strip()
     if proc.returncode == 0 and top:
         return top
