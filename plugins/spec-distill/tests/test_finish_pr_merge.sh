@@ -864,6 +864,11 @@ $mf" "$URL" "$H" 2>/dev/null)"
   o="$(run "$n" "$pf")"
   assert_eq "$(printf '%s\n' "$o" | grep '^roadmap-pr-files: ')" "roadmap-pr-files: ONLY" "새 형식: 공통 문서 셋이 실린 PR 은 ONLY"
   assert_contains "$o" "이 PR 은 의도 폴더와 로드맵 폴더의 파일, 새로 까는 공통 문서만 담는다." "새 형식: ONLY 의 사람 줄"
+  # 갈라진 뒤 다른 로드맵이 같은 공통 문서를 먼저 올렸다 — 이 PR 이 더한 공통 문서는 그대로 밖의 파일이 아니다
+  git -C "$c" switch -q main; mkdir -p "$c/$TRM"; printf '# 먼저 올린 문서\n' > "$c/$TRM/HANDBOOK.md"
+  git -C "$c" add -- "$TRM"; git -C "$c" commit -q -m "docs: 먼저"; git -C "$c" push -q origin main 2>/dev/null; git -C "$c" switch -q feature/x
+  o="$(run "$n" "$pf")"
+  assert_eq "$(printf '%s\n' "$o" | grep '^roadmap-pr-files: ')" "roadmap-pr-files: ONLY" "새 형식 · 기본 브랜치에 같은 문서가 먼저 올라감: ONLY"
   mkdir -p "$c/src"; printf 'x\n' > "$c/src/app.py"; git -C "$c" add -- src; git -C "$c" commit -q -m "feat: code"
   o="$(run "$n" "$pf")"
   assert_contains "$o" "roadmap-pr-files: MIXED" "새 형식: 생성기가 쓰지 않은 파일이 있으면 MIXED"

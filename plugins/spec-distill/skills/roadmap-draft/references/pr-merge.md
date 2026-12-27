@@ -115,7 +115,10 @@ x_rc=0
 common=""
 extra=""
 p=""
-[ -z "$rdir" ] || common="$(python3 "$SD/scripts/roadmap_write.py" common-docs --roadmap "$r7" --base "refs/remotes/origin/${def}")" || x_rc=$?
+# 아래 세 점 diff 와 같은 자리(갈라진 곳)에서 견준다 — 끝과 견주면 다른 로드맵이 먼저 올린 공통 문서를 밖의 파일로 센다.
+# 갈라진 곳이 없으면 merge-base 는 까닭을 말하지 않는다 — 아래 diff 가 같은 까닭으로 실패하며 말한다.
+mb="$(git -C "$top" merge-base "refs/remotes/origin/${def}" "$head_sha")" || mb="refs/remotes/origin/${def}"
+[ -z "$rdir" ] || common="$(python3 "$SD/scripts/roadmap_write.py" common-docs --roadmap "$r7" --base "$mb")" || x_rc=$?
 set --
 while IFS= read -r p; do [ -z "$p" ] || set -- "$@" ":(exclude,literal)${p}"; done <<DEVBREW_COMMON_EOF
 ${common}

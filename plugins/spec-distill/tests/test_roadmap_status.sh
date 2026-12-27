@@ -506,7 +506,7 @@ import ast, os, sys
 WRITE_ATTRS = {"write_text", "write_bytes", "unlink", "rmdir", "mkdir", "rename", "replace",
                "touch", "chmod", "remove", "makedirs", "rmtree", "symlink_to", "system", "popen"}
 NET_MODS = {"socket", "urllib", "http", "requests", "ftplib", "smtplib", "shutil"}
-READ_GIT = {"show", "rev-parse", "log", "diff", "merge-base", "cat-file", "grep", "ls-tree", "config"}  # config 는 --get 꼴만(아래)
+READ_GIT = {"show", "rev-parse", "log", "diff", "merge-base", "cat-file", "grep", "ls-files", "ls-tree", "config"}  # config 는 --get 꼴만(아래)
 LOCAL, ARGS = set(), set()   # 묶음마다 fresh() 가 새로 둔다
 # 상태 계산이 잠긴 파일 밖에서 이름으로만 가져오는 읽기 함수 — PR 캐시 읽기 · 적은 번호 읽기 · origin 소유자 읽기
 READERS = {"conductor_state": {"MachineError", "machine_path", "parse_machine",

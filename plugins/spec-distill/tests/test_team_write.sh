@@ -456,8 +456,8 @@ assert_eq "$(ttc "$T/w4" "$T/w4.md" .claude/roadmaps/t1)" "1" "roadmaps_dir 이 
 assert_contains "$(cat "$T/out.txt")" ".claude" "roadmaps_dir 이 .claude 아래: 그 자리를 짚는다"
 [ ! -e "$T/w4/.claude" ] && ok "roadmaps_dir 이 .claude 아래: .claude 아래에 아무것도 없다" || no "roadmaps_dir 이 .claude 아래인데 .claude 가 생겼다"
 # common-docs — 커밋 · PR 펜스가 함께 실을 공통 문서: 작업 트리에 있고 그 ref 에 없는 것만
-commons() {  # commons <레포> <로드맵(레포 상대)> <ref> — rc 를 echo 하고 표준 출력은 $T/cd.out, 표준 오류는 $T/cd.err
-  (cd "$1" && python3 "$RW" common-docs --roadmap "$2" --base "$3") > "$T/cd.out" 2> "$T/cd.err"; echo $?
+commons() {  # commons <레포> <로드맵(레포 상대)> <ref> [--for-commit] — rc 를 echo 하고 표준 출력은 $T/cd.out, 표준 오류는 $T/cd.err
+  (cd "$1" && python3 "$RW" common-docs --roadmap "$2" --base "$3" ${4:+"$4"}) > "$T/cd.out" 2> "$T/cd.err"; echo $?
 }
 refused_commons() {  # refused_commons <rc> <라벨> <사유 조각> — 3 · 표준 출력 없음 · 표준 오류에 사유
   assert_eq "$1|$(cat "$T/cd.out")" "3|" "$2: rc 3 이고 표준 출력이 비었다"
@@ -471,9 +471,28 @@ gx "$T/cm" add -- "${RD}worker/CLAUDE.md" && gx "$T/cm" commit -qm worker && gx 
 printf '사용자가 고친 줄\n' >> "$T/cm/${RD}worker/CLAUDE.md"
 assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main)" "0" "common-docs · 하나만 기본 브랜치에: rc 0"
 assert_eq "$(cat "$T/cd.out")" "$(printf '%s\n' "${RD}leader/CLAUDE.md" "${RD}HANDBOOK.md")" "common-docs: 기본 브랜치에 있는 worker/CLAUDE.md 는 고쳤어도 내지 않는다"
-rm -f "$T/cm/${RD}HANDBOOK.md"
+assert_eq "$(cat "$T/cd.err")" "" "common-docs: 이 브랜치가 추적하는 worker/CLAUDE.md 에는 알림이 없다"
+mv "$T/cm/${RD}HANDBOOK.md" "$T/cm-hb"
 commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main >/dev/null
 assert_eq "$(cat "$T/cd.out")" "${RD}leader/CLAUDE.md" "common-docs: 작업 트리에 없는 문서는 내지 않는다"
+refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)" "common-docs · 두 곳 모두에 없는 HANDBOOK.md" "${RD}HANDBOOK.md(틀: "
+mv "$T/cm-hb" "$T/cm/${RD}HANDBOOK.md"
+rm -f "$T/cm/${RD}worker/CLAUDE.md"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)|$(cat "$T/cd.out")" "$(printf '0|%s\n' "${RD}leader/CLAUDE.md" "${RD}HANDBOOK.md" | sed '2s/^0|//')" "common-docs: 작업 트리에 없어도 기본 브랜치에 있으면 모자란 것이 아니다"
+gx "$T/cm" checkout -q -- "${RD}worker/CLAUDE.md"
+# 이 브랜치가 기본 브랜치보다 뒤처짐 — 기본 브랜치에만 있는 문서를 이 브랜치에서 새로 깔았다
+gx "$T/cm" branch -q keep && gx "$T/cm" reset -q --soft HEAD~1 && gx "$T/cm" reset -q -- "${RD}worker/CLAUDE.md"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)|$(grep -c worker "$T/cd.out")" "0|0" "common-docs · 뒤처진 브랜치: 기본 브랜치에 있는 worker/CLAUDE.md 는 내지 않는다"
+assert_contains "$(cat "$T/cd.err")" "${RD}worker/CLAUDE.md 는 refs/remotes/origin/main 에 이미 있어 커밋할 목록에 넣지 않았다" "common-docs · 뒤처진 브랜치: 추적되지 않은 채 남는 문서를 알린다"
+gx "$T/cm" reset -q --soft keep && gx "$T/cm" reset -q
+# 생성기가 만든 파일이 커밋에 들지 못한다 — 무시 규칙 · 사라짐
+printf 'results/\n' >> "$T/cm/.git/info/exclude"
+refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)" "common-docs · 무시된 results/" "git 무시 규칙에 걸려 커밋에 들지 않는 파일이 있다 — ${RD}t1/jobs/E1/results/.gitkeep"
+gx "$T/cm" add -f -- "${RD}t1"
+assert_eq "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)" "0" "common-docs · 이미 추적되는 results/.gitkeep: 무시 규칙이 있어도 rc 0"
+gx "$T/cm" reset -q; : > "$T/cm/.git/info/exclude"; mv "$T/cm/${RD}t1/RULES.md" "$T/cm-rules"
+refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/main --for-commit)" "common-docs · 사라진 RULES.md" "생성기가 만든 파일이 없다 — ${RD}t1/RULES.md"
+mv "$T/cm-rules" "$T/cm/${RD}t1/RULES.md"
 mkdir -p "$T/cm/${RD}old"; printf -- '---\ntype: roadmap\n---\n# 로드맵\n' > "$T/cm/${RD}old/roadmap.md"
 assert_eq "$(commons "$T/cm" "${RD}old/roadmap.md" refs/remotes/origin/main)|$(cat "$T/cd.out" "$T/cd.err")" "0|" "common-docs · 옛 형식: 아무 줄도 없이 rc 0(leader/CLAUDE.md 는 기본 브랜치에 없는데도)"
 refused_commons "$(commons "$T/cm" "${RD}t1/roadmap.md" refs/remotes/origin/nope)" "common-docs · 없는 --base" "refs/remotes/origin/nope"
@@ -481,7 +500,13 @@ refused_commons "$(commons "$T/cm" "${RD}none/roadmap.md" refs/remotes/origin/ma
 printf -- '---\ntype: roadmap\nlayout: nope\n---\n' > "$T/cm/${RD}old/roadmap.md"
 refused_commons "$(commons "$T/cm" "${RD}old/roadmap.md" refs/remotes/origin/main)" "common-docs · 모르는 형식" "nope"
 mkdir -p "$T/nogit"; cp "$T/cm/${RD}t1/roadmap.md" "$T/nogit/roadmap.md"
-refused_commons "$(commons "$T/nogit" roadmap.md refs/remotes/origin/main)" "common-docs · git 밖" "git"
+refused_commons "$(GIT_CEILING_DIRECTORIES="$T" commons "$T/nogit" roadmap.md refs/remotes/origin/main)" "common-docs · git 밖" "git"
+# 미리 있던 공통 문서 — create 가 그대로 두고, 커밋된 적이 없고 틀과 다르면 함께 커밋된다고 알린다
+fresh kc; mkdir -p "$T/kc/${RD}worker"; printf '# 직접 쓴 글\n' > "$T/kc/${RD}worker/CLAUDE.md"
+assert_eq "$(ttc "$T/kc" "$T/kc.md" "${RD}t1")" "0" "미리 있던 worker 문서: create 는 지난다"
+assert_eq "$(cat "$T/kc/${RD}worker/CLAUDE.md")" "# 직접 쓴 글" "미리 있던 worker 문서: 그대로 둔다"
+assert_contains "$(cat "$T/out.txt")" "미리 있던 ${RD}worker/CLAUDE.md 를 그대로 뒀다" "미리 있던 worker 문서: 함께 커밋된다고 알린다"
+assert_not_contains "$(cat "$T/out.txt")" "미리 있던 ${RD}leader/CLAUDE.md" "미리 있던 worker 문서: 새로 깐 문서에는 알림이 없다"
 # 걷은 역할 이름은 팀 이름으로 다시 받는다 — 새 사본에서(이 파일의 뒤 행들은 $W 에 다른 로드맵이 없다고 본다)
 fresh rn
 assert_eq "$(ttc "$T/rn" "$T/rn.md" "${RD}designer")" "0" "AC38: 걷은 역할 이름 designer 를 팀 이름으로 받는다"

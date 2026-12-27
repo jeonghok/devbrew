@@ -212,6 +212,22 @@ team_mk "$c" || no "픽스처 team-some"; printf '고치는 중\n' >> "$c/$RMS/w
 o="$(runr "$c")"
 assert_eq "$(in_head "$c" "$COMMON")" "$RMS/HANDBOOK.md $RMS/leader/CLAUDE.md " "새 형식 · worker 문서는 기본 브랜치에 있음: 없는 둘만 커밋한다"
 assert_eq "$(git -C "$c" status --porcelain)" " M $RMS/worker/CLAUDE.md" "새 형식 · worker 문서는 기본 브랜치에 있음: 사용자가 고친 것은 커밋도 stage 도 하지 않는다"
+# 이 브랜치가 기본 브랜치보다 뒤처졌다 — 기본 브랜치에만 있는 HANDBOOK.md 를 생성기가 이 브랜치에 새로 깐다. 커밋하지 않고 그 파일을 알린다
+c="$(mk team-behind)"; git -C "$c" switch -q main; mkdir -p "$c/$RMS"; printf '# 규칙\n' > "$c/$RMS/HANDBOOK.md"
+git -C "$c" add -- "$RMS"; git -C "$c" commit -q -m handbook; git -C "$c" push -q origin main 2>/dev/null; git -C "$c" switch -q feature/x
+team_mk "$c" || no "픽스처 team-behind"
+o="$(runr "$c")"
+assert_eq "$(in_head "$c" "$COMMON")" "$RMS/leader/CLAUDE.md $RMS/worker/CLAUDE.md " "새 형식 · 뒤처진 브랜치: 기본 브랜치에 있는 HANDBOOK.md 는 커밋하지 않는다"
+assert_contains "$o" "$RMS/HANDBOOK.md 는 refs/remotes/origin/main 에 이미 있어" "새 형식 · 뒤처진 브랜치: 커밋하지 않은 채 남는 파일을 알린다"
+# 생성기가 만든 파일이 모자라거나 git 이 무시한다 — 빠진 채 커밋하고 성공이라 하지 않는다
+c="$(mk team-gone)"; team_mk "$c" || no "픽스처 team-gone"; rm -- "$c/$RMS/HANDBOOK.md"
+n="$(nhead "$c")"; o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "새 형식 · HANDBOOK.md 가 사라짐: 커밋도 stage 도 하지 않는다"
+assert_contains "$o" "공통 문서가 작업 트리에도 refs/remotes/origin/main 에도 없다 — $RMS/HANDBOOK.md" "새 형식 · HANDBOOK.md 가 사라짐: 그 파일을 말한다"
+c="$(mk team-res)"; team_mk "$c" || no "픽스처 team-res"; printf 'results/\n' >> "$c/.git/info/exclude"
+n="$(nhead "$c")"; o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "새 형식 · 무시된 results/: 커밋도 stage 도 하지 않는다"
+assert_contains "$o" "커밋에 들지 않는 파일이 있다 — $RREL/jobs/E1/results/.gitkeep" "새 형식 · 무시된 results/: 빠질 파일을 말한다"
 # 거절 — 기본 브랜치 위 · 공통 문서가 링크 · 모르는 형식
 c="$(mk team-main)"; git -C "$c" switch -q main; team_mk "$c" || no "픽스처 team-main"
 n="$(nhead "$c")"; o="$(runr "$c")"

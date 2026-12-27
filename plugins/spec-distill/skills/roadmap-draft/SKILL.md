@@ -230,7 +230,7 @@ d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "${NO} 기본 브랜치를 판정하지 못했다(위 사유). ${H} ${FILES}"; exit 0; }
 # 새 형식이면 로드맵 폴더 밖의 공통 문서 가운데 기본 브랜치에 없는 것도 넣는다. 옛 형식이면 빈 목록이다.
-common="$(python3 "$SD/scripts/roadmap_write.py" common-docs --roadmap "$r7" --base "refs/remotes/origin/${def}")" || { echo "${NO} 함께 커밋할 공통 문서를 가리지 못했다(위 사유). ${H} ${FILES}"; exit 0; }
+common="$(python3 "$SD/scripts/roadmap_write.py" common-docs --for-commit --roadmap "$r7" --base "refs/remotes/origin/${def}")" || { echo "${NO} 함께 커밋할 파일을 정하지 못했다(위 사유). ${H} ${FILES}"; exit 0; }
 RMS="${RDIR%/*}"
 DL=""
 DW=""
@@ -259,7 +259,7 @@ cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
 [ "$cur" != "$def" ] || { echo "${NO} 지금 기본 브랜치(${def})에 있다. ${H} ${FILES}"; exit 0; }
 st="$(git -C "$top" status --porcelain --untracked-files=all -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} 2>/dev/null)" || st="?"
 if [ -z "$st" ] && git -C "$top" ls-files --error-unmatch -- "$STATE_F" "$RDIR" ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} >/dev/null 2>&1; then
-  echo "[spec-distill] 로드맵 폴더 · 상태 파일은 이미 커밋돼 있다 — $(git -C "$top" rev-parse --short HEAD) (${cur})"
+  echo "[spec-distill] 로드맵 폴더 · 상태 파일은 이미 커밋돼 있다 — $(git -C "$top" rev-parse --short HEAD) (${cur})${common:+ · 공통 문서도}"
   exit 0
 fi
 [ -z "${NEW_B}${NEW_A}" ] || echo "[spec-distill] 아직 커밋된 적 없는 결과물 · audit 을 같은 커밋에 넣는다: ${NEW_B}${NEW_B:+${NEW_A:+ · }}${NEW_A}"
@@ -269,7 +269,8 @@ git -C "$top" add -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${
 if [ "$c_rc" -ne 0 ]; then
   echo "${NO} 커밋이 실패했다(rc ${c_rc}). ${H} ${FILES}"
 else
-  echo "[spec-distill] 로드맵 폴더 · 상태 파일을 커밋했다 — $(git -C "$top" rev-parse --short HEAD) (${cur})"
+  echo "[spec-distill] 로드맵 폴더 · 상태 파일을 커밋했다 — $(git -C "$top" rev-parse --short HEAD) (${cur}). 이 커밋에 든 파일:"
+  git -C "$top" -c core.quotePath=false show --format= --name-only HEAD | sed 's/^/  - /'
 fi
 ```
 <!-- roadmap-commit:end -->

@@ -25,7 +25,7 @@ import roadmap_model as M  # noqa: E402
 import team_files as F  # noqa: E402
 import team_layout as L  # noqa: E402
 
-GIT_ALLOWED = frozenset({"cat-file", "log", "merge-base", "rev-parse"})
+GIT_ALLOWED = frozenset({"cat-file", "log", "ls-files", "merge-base", "rev-parse"})
 PREFIX = "[spec-distill] "
 
 
