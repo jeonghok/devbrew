@@ -807,7 +807,7 @@ case_looped_guards_lock_is_exit_4() {
 }
 # 계산 부분이 0 · 4 밖의 종료 코드로 끝나면(읽지 못하는 .py 는 python3 이 2 를 낸다) 약속한 4 로 바꾼다.
 case_unreadable_python_part_is_exit_4() {
-  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽는다)"; return 0; fi
+  if [ "$(id -u)" = 0 ]; then echo "  SKIP: case_unreadable_python_part_is_exit_4 — root 는 권한을 넘어 읽는다"; return 0; fi
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
   local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   cp -L "$SUT" "$SCRIPTS/compute-test-scope-candidates.py" "$SCRIPTS/resolve-baseline.sh" "$W/"

@@ -4,6 +4,9 @@
 # 실패 표시 줄 없이 rc≠0 인 파일은 `FAILED <대상>: rc <n>(실패 표시 줄 없음)`.
 # 파이썬은 대상이 폴더이고 파일마다 따로 돈다 — 이름이 없는 실패(rc 줄 · 임시 폴더 줄 · 결과 없음)에는 이름 앞에 파일 이름(폴더 기준 경로)을 붙인다.
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
+# 건너뛴 테스트마다 `SKIPPED <파일>: <이름> — <까닭>` 줄을 FAILED 줄 뒤에 낸다(파일을 통째로 건너뛰어 이름이 없으면 `SKIPPED <파일>: <까닭>`).
+# 셸 테스트는 `  SKIP: <이름> — <까닭>` 을 찍는다. 건너뜀은 종료 코드를 바꾸지 않는다.
+# 맨 끝 줄은 `SUITE 커밋 <해시> · <운영체제> · 파일 <돌린 수> · 실패 <FAILED 줄 수> · 건너뜀 <SKIPPED 줄 수>` 다. 도중에 끊기면 나오지 않는다. 커밋은 시작할 때의 것이다.
 # SUITE_JOBS=<1 이상의 정수> 만큼 파일을 동시에 돌린다(기본 4). 출력은 모두 끝난 뒤 늘 같은 차례로 낸다. 파일 하나를 돌리는 것은 run_one.sh 다.
 # 둘 이상을 동시에 돌았으면 실패한 파일을 끝에 하나씩 다시 돌린다 — 혼자 돌 때 난 이름이 FAILED 이고, 처음에만 난 이름은 stderr 에
 # `알림: ` 줄과 그때의 출력으로 낸다. 실패한 파일이 10개를 넘으면 다시 돌리지 않는다. 결과를 남기지 못한 파일은 다시 돌리지 않고
@@ -25,6 +28,7 @@ unset LC_ALL
 export LC_COLLATE=C LC_CTYPE="$CTYPE"
 cd "$(git rev-parse --show-toplevel)" || exit 2
 TOP="$(pwd)"
+COMMIT="$(git rev-parse -q --verify HEAD)" || COMMIT=없음
 SUITE_PID=$$
 TIMING="${SUITE_TIMING_FILE:-}"
 unset SUITE_TIMING_FILE
@@ -52,7 +56,7 @@ OUTER_TMP="${TMPDIR:-/tmp}"; OUTER_TMP="${OUTER_TMP%/}"; [ -n "$OUTER_TMP" ] || 
 LIST="$(mktemp "${OUTER_TMP%/}/run-all.XXXXXX")" || exit 2
 STATE="$LIST.s"
 STAMP_ERR="$LIST.stamp-err"
-trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$STAMP_ERR" "$LIST.only"; chmod -R u+rwx "$STATE" "$LIST".t.* 2>/dev/null; rm -rf -- "$STATE" "$LIST".t.*' EXIT
+trap 'rm -f -- "$LIST" "$LIST.warned" "$LIST.peers-warned" "$STAMP_ERR" "$LIST.only" "$LIST.skipped"; chmod -R u+rwx "$STATE" "$LIST".t.* 2>/dev/null; rm -rf -- "$STATE" "$LIST".t.*' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 . tools/suite/suite_lib.sh
 
@@ -150,7 +154,7 @@ add_py_dir() {
     1) ;;
     *) add_unit py "$1" ""
        echo "FAILED $1: 테스트 폴더를 읽지 못했다" | cat > "$STATE/$ID.out" || exit 2
-       : > "$STATE/$ID.err"; : > "$STATE/$ID.done" ;;
+       : > "$STATE/$ID.err"; : > "$STATE/$ID.skip"; : > "$STATE/$ID.done" ;;
   esac
 }
 
@@ -273,16 +277,19 @@ alarms() {
 }
 
 SEEN=0
+: > "$LIST.skipped" || exit 2
 while IFS=$'\t' read -r id kind target file; do
   SEEN=$((SEEN+1))
   if [ -e "$STATE/$id.done" ]; then
     if [ -e "$STATE/$id.r.done" ]; then
       cat "$STATE/$id.r.out" || exit 2
+      cat "$STATE/$id.r.skip" >> "$LIST.skipped" || exit 2
       { cat "$STATE/$id.r.err"
         if [ "$kind" = py ]; then alarms "$id" "$target" "$target/$file"; else alarms "$id" "$target" "$target"; fi
       } >&2
     else
       cat "$STATE/$id.out" || exit 2
+      cat "$STATE/$id.skip" >> "$LIST.skipped" || exit 2
       cat "$STATE/$id.err" >&2
     fi
   else
@@ -301,5 +308,6 @@ if [ -n "$TIMING" ]; then
   stamp_read
   timing_line "end"$'\t'"$NOW"$'\t'"$PEER_N"
 fi
-cat "$LIST"
+cat "$LIST" "$LIST.skipped"
+echo "SUITE 커밋 ${COMMIT} · $(uname -s) · 파일 ${STARTED_N} · 실패 $(LC_ALL=C grep -c '^FAILED ' "$LIST") · 건너뜀 $(LC_ALL=C grep -c '^SKIPPED ' "$LIST.skipped")"
 [ -s "$LIST" ] && exit 1 || exit 0

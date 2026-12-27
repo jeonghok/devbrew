@@ -476,9 +476,9 @@ assert_contains "$(printf 'not json' | manifest_bad "$TMP/fake.err")" "stderr: b
 
 MANIFEST_SKIP=""
 if ! command -v claude >/dev/null 2>&1; then
-  MANIFEST_SKIP="⚠ SKIPPED manifest 실측 — claude CLI 가 PATH 에 없다. 이 단계는 재지 않았다."
+  MANIFEST_SKIP="manifest 실측 — claude CLI 가 PATH 에 없다. 이 단계는 재지 않았다."
 elif [ "$CLONE_OK" != "1" ]; then
-  MANIFEST_SKIP="⚠ SKIPPED manifest 실측 — 커밋 상태의 사본이 없다(clone 실패)."
+  MANIFEST_SKIP="manifest 실측 — 커밋 상태의 사본이 없다(clone 실패)."
 fi
 if [ -z "$MANIFEST_SKIP" ]; then
   for p in spec-distill quality-gates; do
@@ -487,9 +487,9 @@ if [ -z "$MANIFEST_SKIP" ]; then
     assert_eq "$bad" "" "manifest: $p (커밋 상태) 가 validate --strict 를 통과한다"
   done
 else
-  note "  ${MANIFEST_SKIP}"
+  note "  재지 않았다: ${MANIFEST_SKIP}"
 fi
 
 finish; rc=$?
-[ -z "$MANIFEST_SKIP" ] || printf '%s\n' "${MANIFEST_SKIP}"
+[ -z "$MANIFEST_SKIP" ] || echo "  SKIP: ${MANIFEST_SKIP}"
 exit "$rc"

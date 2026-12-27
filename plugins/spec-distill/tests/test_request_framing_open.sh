@@ -76,6 +76,8 @@ if [ -n "$zsh_bin" ]; then
     out="$(env -i PATH=/usr/bin:/bin DEVBREW_SPEC_DISTILL_DISABLE_WEB="$v" "$zsh_bin" "$WF" 2>/dev/null)"
     assert_eq "$(tail -1 <<<"$out")" "name_lookup=${want}" "AC16: zsh 에서도 '${v}' → ${want}"
   done
+else
+  echo "  SKIP: AC16 zsh 에서도 — zsh 가 없다"
 fi
 
 # ── AC17 — 정본 문단과 intent-sync 의 읽는 쪽

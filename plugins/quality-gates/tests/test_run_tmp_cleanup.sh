@@ -119,7 +119,10 @@ line_count() { wc -l < "$1" | tr -d ' '; }
 NEIGHBOR="$T/td/qg-run.other1"; mkdir -p "$NEIGHBOR"; : > "$NEIGHBOR/f"
 IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1   # root 는 권한을 넘어 지운다 — 못 지우는 케이스를 만들 수 없다
 for RUN_SH in $SHELLS; do
-  if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘어 지운다 — rv_remove_failure_reported · rv_parent_shut_reported)"; else
+  if [ "$IS_ROOT" = 1 ]; then
+    echo "  SKIP: rv_remove_failure_reported (${RUN_SH}) — root 는 권한을 넘어 지운다"
+    echo "  SKIP: rv_parent_shut_reported (${RUN_SH}) — root 는 권한을 넘어 지운다"
+  else
   note "── rv_remove_failure_reported ($RUN_SH)"
   STUCK="$T/td/qg-run.stuck1"; stick "$STUCK"
   printf '%s\n' "$STUCK" > "$RDIR/run-tmp.txt"
@@ -180,7 +183,7 @@ for RUN_SH in $SHELLS; do
   [ -n "$RV2" ] && [ -s "$RV2/intent-src.txt" ] && ok "둘째 폴더와 그 의도 원본이 있다" || no "둘째 폴더가 없다: ${RV2:-없음}"
   assert_eq "$(cat "$RDIR/run-tmp.txt" 2>/dev/null)" "$RV2" "run-tmp.txt 는 둘째 경로다"
 
-  if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘어 지운다 — rv_created_twice_first_stuck)"; continue; fi
+  if [ "$IS_ROOT" = 1 ]; then echo "  SKIP: rv_created_twice_first_stuck (${RUN_SH}) — root 는 권한을 넘어 지운다"; continue; fi
   note "── rv_created_twice_first_stuck ($RUN_SH)"
   stick "$RV2"
   new_rv tw3; assert_eq "$?" "0" "앞 폴더를 지우지 못해도 rc 0"

@@ -493,7 +493,7 @@ case_T1_textconv_plaintext_in_corpus() {
 # ── 읽을 수 없는 변경 파일은 fail-closed ─────────────────────────────────────────
 case_unreadable_changed_file_fails_closed() {
   local tok="Vk2nB6vC8xZ4qL0wR9mY3uH7jG1dS5pT" leak="$T/leak7.md"
-  if [ "$(id -u)" = "0" ]; then note "root 로 돌아 chmod 000 이 막지 못한다 — 건너뜀"; return 0; fi
+  if [ "$(id -u)" = "0" ]; then echo "  SKIP: case_unreadable_changed_file_fails_closed — root 로 돌아 chmod 000 이 막지 못한다"; return 0; fi
   printf 'value %s\n' "$tok" > "$leak"
   printf 'secret=%s\n' "$tok" > "$REPO/locked.env"; chmod 000 "$REPO/locked.env"
   GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$leak"

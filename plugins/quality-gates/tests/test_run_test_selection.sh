@@ -160,7 +160,7 @@ case_node_claims_and_runs() {
     assert_eq "$(row_of "$REPO/bulk.tsv" 'app/[id]/x.test.mjs')" "fail	1	bulk" "node: 묶어 돌려도 앞 파일의 실패가 남는다"
     assert_eq "$(row_of "$REPO/bulk.tsv" tests/other.test.mjs)" "unrun	-	bulk" "node: 묶어 돌릴 때도 맡지 않는 파일은 unrun"
   else
-    note "  - node 가 없어 실행 확인을 건너뛴다"
+    echo "  SKIP: node 실행 확인 — node 가 없다"
   fi
   # node 가 PATH 에 없으면 돌지 못한 것(unrun)이다 — 실패로 적지 않는다.
   PATH=/usr/bin:/bin bash "$RTS" run "$TREE" node per-unit "$REPO/none.tsv" tests/ok.test.mjs 2>/dev/null; local rc=$?

@@ -482,7 +482,7 @@ cp "$TMP/s.orig.md" "$TMP/ro.md"; chmod 444 "$TMP/ro.md"
 python3 "$P" marks "$TMP/ro.md" "$TMP/a.audit.md" --fix > /dev/null 2> "$TMP/ro.err"; rc=$?
 chmod 644 "$TMP/ro.md"
 if [ "$(id -u)" = "0" ]; then
-  ok "seed 쓰기 실패: root 로 돌아 권한 거부를 재현할 수 없다 — 건너뛴다"
+  echo "  SKIP: seed 쓰기 실패 — root 로 돌아 권한 거부를 재현할 수 없다"
 else
   assert_eq "$rc" "2" "seed 쓰기 실패: --fix 가 seed 를 못 쓰면 rc 2(위반 rc 1 이 아니다)"
   assert_contains "$(cat "$TMP/ro.err")" "[spec-distill]" "seed 쓰기 실패: 표준 접두사로 알린다"
