@@ -36,7 +36,8 @@ REFUSE='[quality-gates] 실행 임시 폴더 기록이 qg-run. 폴더를 가리�
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/qg-runtmp-test.XXXXXX")" || exit 1
 trap 'chmod -R u+rwx "$T" 2>/dev/null; rm -rf "$T"' EXIT
-SHELLS="bash"; command -v zsh >/dev/null 2>&1 && SHELLS="bash zsh"
+SHELLS="bash"
+if command -v zsh >/dev/null 2>&1; then SHELLS="bash zsh"; else echo "  SKIP: 임시 폴더 정리 펜스(zsh) — zsh 가 없다"; fi
 RUN_SH=bash   # 펜스를 돌리는 셸
 SID="runtmp01"
 G="$T/repo"; mkdir -p "$G" "$T/td"

@@ -304,7 +304,7 @@ TPL_PRINT0="$(tpl_print)"
 
 for sh_name in bash zsh; do
   sh_bin="$(command -v "$sh_name" 2>/dev/null)" || sh_bin=""
-  if [ -z "$sh_bin" ]; then note "=== ${sh_name}: 이 머신에 없어 건너뛴다 ==="; continue; fi
+  if [ -z "$sh_bin" ]; then echo "  SKIP: PR · 머지 펜스(${sh_name}) — ${sh_name} 가 없다"; continue; fi
   if [ "$sh_name" = zsh ]; then SHELL_ARGV=("$sh_bin" -f -c); else SHELL_ARGV=("$sh_bin" -c); fi
   P="${sh_name}-"
   note "=== ${sh_name}: PR 펜스 ==="

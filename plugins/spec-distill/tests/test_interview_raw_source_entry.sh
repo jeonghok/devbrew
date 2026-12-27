@@ -39,7 +39,7 @@ python3 -I "$SDP/scripts/raw_source.py" locate --interview "$BAD_STATE" --absolu
 CRASH_ROOT="$W/crash-root"; mkdir -p "$CRASH_ROOT/scripts"
 printf 'raise PermissionError(13, "가짜")\n' > "$CRASH_ROOT/scripts/raw_source.py"
 SHELLS="/bin/bash"
-[ -x /bin/zsh ] && SHELLS="$SHELLS /bin/zsh"
+if [ -x /bin/zsh ]; then SHELLS="$SHELLS /bin/zsh"; else echo "  SKIP: 원자료 진입 펜스(zsh) — /bin/zsh 가 없다"; fi
 
 # run_fence <state-file.md> <셸> <SEED_ABS> <STATE> <꼬리표> — $W/<꼬리표>.{out,err,rc}
 run_fence() {

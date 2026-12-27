@@ -77,7 +77,7 @@ assert_eq "$(gate)" "leader-usable: YES" "test_unknown_default_branch: 알아낸
 # 깨지면: 경로를 대입하지 않은 펜스가 지금 폴더에 있는 레포의 origin/HEAD 를 바꾼다
 g -C "$r" remote set-head origin --delete
 for sh_bin in bash zsh; do
-  command -v "$sh_bin" >/dev/null 2>&1 || continue
+  command -v "$sh_bin" >/dev/null 2>&1 || { echo "  SKIP: test_ask_without_a_path(${sh_bin}) — ${sh_bin} 가 없다"; continue; }
   ( cd "$r" && unset spec_path && "$sh_bin" -c "$ASK" >/dev/null 2>&1 ) && no "test_ask_without_a_path(${sh_bin}): 종료 코드가 0 이다" || ok "test_ask_without_a_path(${sh_bin}): 실패로 끝난다"
   g -C "$r" symbolic-ref -q refs/remotes/origin/HEAD >/dev/null && no "test_ask_without_a_path(${sh_bin}): 지금 폴더의 origin/HEAD 를 바꿨다" || ok "test_ask_without_a_path(${sh_bin}): 지금 폴더의 레포를 건드리지 않는다"
 done
