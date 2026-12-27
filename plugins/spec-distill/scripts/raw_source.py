@@ -355,12 +355,14 @@ _FENCE_CLOSE_RE = re.compile(r"^[ \t]*(?:`{3,}|~{3,})[ \t]*$")
 def _refuse_fenced_decision_heading(text: str) -> None:
     """`section_body` 가 고를 `## 6` 제목 줄이 닫힌 코드 블록 안일 수 있으면 `SectionsUnreadable` — 원문에 붙여 넣은 블록의 줄일 수 있다.
     안팎은 재지 않는다. 목록 · 들여쓰기 · HTML 조각이 그 판정을 뒤집을 수 있다. 닫힌 블록 안이려면 앞에 코드 블록 표시가 든 줄, 뒤에
-    닫는 줄이 반드시 있으므로 둘 다 있을 때만 거절한다. 정직한 기록의 `## 6` 은 결정 줄만 있는 마지막 절이라 뒤에 닫는 줄이 없다."""
+    닫는 줄이 반드시 있으므로 둘 다 있을 때만 거절한다. 정직한 기록의 `## 6` 은 결정 줄만 있는 마지막 절이라 뒤에 닫는 줄이 없다.
+    닫는 줄은 다른 줄 나눔 글자에서도 나눠 찾는다 — 홀로 선 `\\r` 뒤의 닫는 줄도 코드 블록을 닫는다."""
     found = [i for i, ok in srl.heading_lines(text, srl.DECISION_HEADING) if ok]
     if not found:
         return
     lines, k = text.split("\n"), found[0]
-    if any("```" in line or "~~~" in line for line in lines[:k]) and any(map(_FENCE_CLOSE_RE.match, lines[k + 1:])):
+    after = srl.to_newlines("\n".join(lines[k + 1:])).split("\n")
+    if any("```" in line or "~~~" in line for line in lines[:k]) and any(map(_FENCE_CLOSE_RE.match, after)):
         raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안인지 확인하지 못했다 — 줄 %d. 앞에 코드 블록 표시"
                                  "(``` 나 ~~~)가 있고 뒤에 코드 블록을 닫는 꼴의 줄이 있다" % (srl.DECISION_HEADING, k + 1))
 

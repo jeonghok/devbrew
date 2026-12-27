@@ -77,7 +77,7 @@ def read_audit_text(path, errors: str = "strict") -> str:
 
 
 def to_newlines(s: str) -> str:
-    """다른 줄 나눔 글자를 `\n` 으로 — 쓰는 쪽(`one_line`)만 쓴다."""
+    """다른 줄 나눔 글자를 `\n` 으로 — 한 줄로 쓰는 `one_line` 과, 코드 블록을 닫는 줄을 찾는 `raw_source` 가 쓴다."""
     return s.translate(_TO_NEWLINE)
 
 

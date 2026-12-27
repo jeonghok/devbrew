@@ -11,6 +11,15 @@ out="$(python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.au
 printf '%s' "$out" | grep -qF '<<<PAYLOAD>>>' && ok "T2: PAYLOAD 라벨" || no "T2: PAYLOAD 라벨 부재"
 printf '%s' "$out" | grep -qF '<<<AUDIT-VERBATIM>>>' && ok "T3: AUDIT-VERBATIM 라벨" || no "T3: 라벨 부재"
 
+# 글자표가 UTF-8 이 아닌 로캘에서도 같은 바이트의 번들을 낸다 — 깨지면 brief 리뷰가 빈 번들로 멈춘다
+have="$(locale -a 2>/dev/null)"
+want="$(env LC_ALL=en_US.UTF-8 python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>/dev/null | shasum)"
+for loc in en_US.ISO8859-1 ko_KR.eucKR; do
+  if ! grep -qx "$loc" <<< "$have"; then printf '  SKIP: %s — locale -a 에 없다\n' "$loc"; continue; fi
+  got="$(set -o pipefail; env -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>/dev/null | shasum)"; rc=$?
+  [[ "$rc:$got" = "0:$want" ]] && ok "로캘 ${loc}: rc 0 이고 번들의 바이트가 UTF-8 로캘 때와 같다" || no "로캘 ${loc}: rc ${rc} — 번들이 UTF-8 로캘 때와 다르다"
+done
+
 # (ㄴ) 실린 절의 내부 헤딩은 벗긴다 — 안 벗기면 `## 6. 사용자 원문` 이 번들에 둘이 되고
 # 「§6 을 보라」는 지시가 먼저 나오는 payload §6 에 걸린다. 이 절이 닫으려는 fail-open 이다.
 n="$(printf '%s' "$out" | grep -cF '## 6. 사용자 원문')"

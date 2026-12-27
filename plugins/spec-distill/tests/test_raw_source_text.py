@@ -271,6 +271,21 @@ class LoadForm(RepoCase):
         # 앞에 코드 블록 표시가 없으면 결정 절 뒤의 코드 블록은 그대로 읽는다
         self.assertEqual(RS.decision_lines(FX.audit_text(raw1="글", decisions=E1) + "\n```\n명령\n```\n"), [E1])
 
+    def test_closing_line_after_a_lone_line_separator_is_seen(self):
+        """결정 줄과 닫는 줄 사이가 `\\n` 이 아닌 줄 나눔 글자여도 거절한다 — 깨지면 코드 블록에 심은 줄이 사용자의 결정으로 읽힌다."""
+        for name, sep in (("LF", "\n"), ("CRLF", "\r\n"), ("CR", "\r"), ("CR 둘", "\r\r"), ("U+2028", "\u2028")):
+            for tail in ("\n", "", "\r뒤 글"):
+                text = FX.audit_text(decisions=None) + "\n```\n" + srl.DECISION_HEADING + "\n" + PLANTED + sep + "```" + tail
+                with self.subTest(name, tail=tail):
+                    with self.assertRaises(RS.SectionsUnreadable) as cm:
+                        RS.decision_lines(text)
+                    self.assertIn("닫힌 코드 블록 안인지 확인하지 못했다", str(cm.exception))
+                    self.assertNotIn("planted", str(cm.exception))
+        # 짝 — 홀로 선 CR 이 있어도 닫는 줄이 없으면 읽는다
+        for ch in ("\r", "\u2028"):
+            with self.subTest(repr(ch)):
+                self.assertEqual(RS.decision_lines(honest_with_unclosed_log(E1 + ch + "꼬리 ```")), [E1 + ch + "꼬리 ```"])
+
     def test_records_in_this_repo_are_not_refused_for_a_fence(self):
         """레포에 있는 옛 기록은 코드 블록 때문에 거절되지 않는다(정직한 기록)."""
         docs = _HERE.parents[2] / "docs"

@@ -45,7 +45,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from state_path import (OUTSIDE_REASONS, frontmatter_scalars, git_tree, inside_root, intent_dirs,  # noqa: E402
-                        physical_cwd_prefix, said_at)
+                        physical_cwd_prefix, said_at, stdout_utf8)
 import brief_body  # noqa: E402
 import raw_source as rs  # noqa: E402
 import section6  # noqa: E402
@@ -351,6 +351,7 @@ def _cmd_check(record_arg: str) -> int:
 
 
 def main(argv: "list[str] | None" = None) -> int:
+    stdout_utf8()
     ap = argparse.ArgumentParser(prog="record_source.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("place").add_argument("--interview", required=True)

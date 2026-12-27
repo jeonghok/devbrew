@@ -51,6 +51,7 @@ import check_brief  # noqa: E402  — audit 신원 결속(아래 `blessed_audit`
 import brief_body  # noqa: E402
 import raw_source  # noqa: E402
 import seed_review_log  # noqa: E402
+from state_path import stdout_utf8  # noqa: E402
 
 REDACT_KEYS = ("audit_file", "name", "created_at")
 
@@ -213,6 +214,7 @@ def raw_source_block(payload_path: pathlib.Path, payload_text: str, raw_audit):
 
 
 def main() -> int:
+    stdout_utf8()
     p = argparse.ArgumentParser(prog="build_brief_bundle.py")
     p.add_argument("payload_file")
     p.add_argument("audit_file")
