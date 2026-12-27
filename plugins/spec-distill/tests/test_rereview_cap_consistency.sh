@@ -12,7 +12,7 @@
 #     둘을 대조하지 않았다. 산문만 고치면 실행은 옛 값으로 계속 돌고, 상수만 고치면
 #     사용자가 읽는 문서가 거짓말을 한다. 둘 중 어느 쪽도 소리를 내지 않는다.
 #  2. `plugins/spec-distill/skills/spec-review/SKILL.md` — design doc 자리의 껍데기.
-#  3. `plugins/spec-distill/README.md` — 흐름도 한 줄 + AP16 불릿 **둘 다**(개수 하한 2).
+#  3. `plugins/spec-distill/README.md` — 흐름도 한 줄 + Unbounded autonomy 불릿 **둘 다**(개수 하한 2).
 #
 # ── 음의 짝 (양의 단언만으로는 통째 삭제를 못 잡는다) ───────────────────────
 # 위 셋은 전부 **존재** 단언이라, 상한 문장을 통째로 지우면 「없으니 어긋날 것도 없다」
@@ -88,7 +88,7 @@ else
 fi
 
 # ── 2·3. 산문 자리 (양의 단언) ───────────────────────────────────────────────
-# README 는 두 자리(흐름도 · AP16)를 갖는다 — 하한을 1 로 두면 한쪽을 지워도 통과한다.
+# README 는 두 자리(흐름도 · Unbounded autonomy)를 갖는다 — 하한을 1 로 두면 한쪽을 지워도 통과한다.
 for f in "${TARGETS[@]}"; do
   rel="${f#"$REPO_ROOT"/}"
   case "$rel" in

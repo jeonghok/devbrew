@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Spec B T15·T18·T31·E10 — README Law 2 항목 · 끄기 스위치 서술 · 훅 무증가 · 정규화 구현 · 이빨 없는 체크.
-# AC19(Law 2 항목) · AC22a(등록된 훅은 하나) · AC11(구현이 NFC) · AC22c(이빨 없는 체크 0)
+# Spec B T15·T18·T31·E10 — README 분리 리뷰 항목 · 끄기 스위치 서술 · 훅 무증가 · 정규화 구현 · 이빨 없는 체크.
+# AC19(분리 리뷰 항목) · AC22a(등록된 훅은 하나) · AC11(구현이 NFC) · AC22c(이빨 없는 체크 0)
 # Run: bash plugins/spec-distill/tests/test_brief_review_meta.sh
 set -u -o pipefail
 
@@ -12,10 +12,11 @@ HOOKS="$SD/hooks"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 section() { awk -v pat="$1" '$0 ~ pat {inw=1; next} inw && /^## / {exit} inw' "$2"; }
 
-# --- T15 / AC19 : Principles Instantiated 의 Law 2 항목 ---------------------
+# --- T15 / AC19 : Principles Instantiated 의 분리 리뷰 항목 ---------------------
 PRIN="$(section '^## Principles Instantiated' "$RM")"
 KS="$(section '^## 끄는 법' "$RM")"
-grep -qF 'Law 2' <<<"$PRIN" && ok "T15: Principles Instantiated에 Law 2" || no "T15: Law 2 항목 부재"
+# 줄머리로 묶는다 — 소제목 「### 분리 리뷰와 게이트」 만으로 만족되지 않게.
+grep -qE '^- \*\*분리 리뷰' <<<"$PRIN" && ok "T15: Principles Instantiated에 분리 리뷰 항목" || no "T15: 분리 리뷰 항목 부재"
 
 # codex kill switch가 두 엔진 자리까지 문서화됐는가 (design-doc 경로만 적혀 있었다).
 # 3.1.0 에서 brief 자리의 codex 호출이 옛 파이프라인의 세 지점에서 엔진 라운드마다 도는
