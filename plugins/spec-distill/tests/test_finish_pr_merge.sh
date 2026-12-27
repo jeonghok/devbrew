@@ -186,7 +186,7 @@ c=""
 for a in "$@"; do c="$a"; done
 cd "$FAKE_REMOTES" && eval "exec git ${c#git-}"
 FAKE
-REAL_MKTEMP="$(command -v mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "mktemp 없음"; exit 1; }
+REAL_MKTEMP="$(command -v mktemp)" || { echo "mktemp 없음"; exit 1; }
 # 가짜 mktemp — 실패 모드와, 만든 경로의 기록(펜스가 임시 파일을 지웠는지 본다. macOS 의 인자 없는 mktemp 는 TMPDIR 을 따르지 않는다)
 printf '%s\n' '#!/bin/sh' '[ -z "${FAKE_MKTEMP_FAIL:-}" ] || { echo "mktemp: mkstemp failed: No space left on device" >&2; exit 1; }' \
   "f=\"\$(\"$REAL_MKTEMP\" \"\$@\")\" || exit 1" '[ -z "${FAKE_GH_DIR:-}" ] || printf "%s\n" "$f" >> "$FAKE_GH_DIR/mktemps"' 'printf "%s\n" "$f"' > "$T/bin/mktemp"

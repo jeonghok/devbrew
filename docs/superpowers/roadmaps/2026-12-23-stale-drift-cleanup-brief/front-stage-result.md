@@ -2,8 +2,8 @@
 
 기준은 2026-12-26 의 `main`(`ca0f1c943`)이다. 조사 발견 275건에 재확인 때 더한 3건(새-1 · 새-2 · 새-3)과 E2 가 넘긴 1건(55-RC11)과 E5 가 넘긴 3건(06-RC14 · 06-RC15 · 10-RC9)과 E4 가 넘긴 3건(29-RC2 · 47-RC2 · 46-RC11)과 정비 E7 의 표에 든 2건(41-RC1 · 46-RC16)과 E5 가 공용 절차서만 고치고 남긴 1건(10-RC13)과 E9 준비가 처분이 없다고 알린 2건(53-RC3 · 이슈 #487 의 남은 항목 새-4)을 더한 290건을 209행으로 묶었다. 다른 에픽의 처분표도 세는 번호가 있다 — 표를 더할 때 한 번만 센다: 06-RC14 · 06-RC15 · 10-RC9 · 10-RC13 · 25-RC21 · 31-RC77(E5) · 55-RC11(E2) · 29-RC2 · 46-RC11(E4) · 47-RC2(E4 · E8) · 41-RC1 · 46-RC16(E7). 뿌리가 같은 발견은 한 행이다. 번호의 앞 두 자리는 조사 파일 번호다. 설계는 `docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 다.
 
-- 처분: 고침 170 · 지움 65 · 닫음 37 · 넘김 18.
-- PR: PR 1(#583, 버그와 옛 seed) 82건 · PR 2(글과 테스트) 153건 · 이 에픽에서 고칠 것 없음 55건.
+- 처분: 고침 169 · 지움 65 · 닫음 38 · 넘김 18.
+- PR: PR 1(#583, 버그와 옛 seed) 82건 · PR 2(글과 테스트) 152건 · 이 에픽에서 고칠 것 없음 56건.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처분이 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「PR」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 - 「재현됨(R1)」 같은 번호는 맨 아래 「버그 재현」 표의 행이다.
@@ -181,7 +181,7 @@
 |---|---|---|---|---|---|
 | 53-RC1 · 25-RC23 · 28-RC3 · 38-RC11 · 47-RC6 | 앞단 글에 원칙 번호가 하나도 없으면 실패하는 단언이 있다 | plugins/spec-distill/tests/test_stage_prose_trim.sh:86 | 지움 | 단언을 지운다. 이 파일은 전에 테스트 정리 범위에서 빠져 있었으므로 삭제 표에서 따로 승인받는다. 번호가 다시 들어오는지 보는 새 검사는 만들지 않는다 **끝난 자리** — test_stage_prose_trim.sh 에서 번호가 남아야 통과하던 두 줄을 지웠다 | PR 2 |
 | 25-RC24 | 번호를 글자로 재는 테스트가 더 있다 | plugins/spec-distill/tests/test_readme_sync.sh:175 | 고침 | 글을 고치는 커밋에서 기대하는 글자를 풀어 쓴 뜻으로 바꾼다 **끝난 자리** — `test_readme_sync.sh` · `test_brief_review_meta.sh` · `test_roadmap_status.sh` 가 README 의 줄을 번호가 아니라 이름으로 찾는다 | PR 2 |
-| 19-RC1 | 실제 문서로 문법을 견주는 검사가 옛 폴더와 옛 type 만 고른다. 지금 만드는 brief 는 모두 빠진다 | plugins/spec-distill/tests/grammar_vs_markdown_it_check.py:349 | 고침 | 새 폴더와 새 type 을 더한다 | PR 2 |
+| 19-RC1 | 실제 문서로 문법을 견주는 검사가 옛 폴더와 옛 type 만 고른다. 지금 만드는 brief 는 모두 빠진다 | plugins/spec-distill/tests/grammar_vs_markdown_it_check.py:349 | 고침 | 새 폴더와 새 type 을 더한다 **끝난 자리** — `grammar_vs_markdown_it_check.py` 의 `BRIEF_KINDS` · `docs_of_type()` · `RealBriefs` — 의도 폴더의 `context-brief` 와 옛 `interview-brief` 를 함께 견주고, 어느 한 자리가 비면 실패한다 | PR 2 |
 | 19-RC4 | 가짜 codex 스크립트 하나를 쓰는 테스트가 없다 | plugins/spec-distill/tests/mocks/mock-codex-valid-json.sh | 닫음 | 이미 고쳐짐(PR #557 이 그 파일을 지웠다) | — |
 | 19-RC5 | 쓰는 테스트가 없는 fixture 가 다섯이다 | plugins/spec-distill/tests/fixtures/reviewer-output-mixed.md:3 | 지움 | 다섯을 지운다 **끝난 자리** — fixture 다섯을 지웠다 | PR 2 |
 | 19-RC28 | agent 의 `model` 칸이 없는지를 여러 테스트가 잰다 | plugins/spec-distill/tests/test_blind_spot_prober_frontmatter.sh | 닫음 | 저마다 자기 agent 를 잰다. 겹치지 않는다 | — |
@@ -193,11 +193,11 @@
 | 19-RC20 | 지워진 옛 리뷰 파이프라인 이름의 부재를 여기서도 잰다 | plugins/spec-distill/tests/test_brief_review_entry.sh:181 | 지움 | 181–185 · 243행을 지운다. 189행은 둔다 **끝난 자리** — test_brief_review_entry.sh 의 옛 인자 둘 · 옛 산출물 확인을 지웠다 | PR 2 |
 | 19-RC21 | 끝내기 선택지와 옛 이름의 부재를 두 테스트가 잰다 | plugins/spec-distill/tests/test_brief_review_entry.sh:218 | 지움 | 260행만 지운다(전체 낱말 검사가 덮는 것을 열어 봤다). 217–219행은 상대를 확인하지 못해 둔다 **끝난 자리** — test_brief_review_entry.sh 의 cross-compact 확인을 지웠다 | PR 2 |
 | 19-RC11 | 주석이 말하는 문구가 제품에 없어 거르는 조건이 할 일이 없다 | plugins/spec-distill/tests/test_brief_review_meta.sh:73 | 고침 | 주석과 거르는 조건을 뺀다 | PR 2 |
-| 19-RC13 | 없어진 이름을 훑는 테스트가 `references/` 를 빠뜨린다 | plugins/spec-distill/tests/test_brief_review_ng3.sh:46 | 고침 | 훑는 폴더에 더한다 | PR 2 |
+| 19-RC13 | 없어진 이름을 훑는 테스트가 `references/` 를 빠뜨린다 | plugins/spec-distill/tests/test_brief_review_ng3.sh:46 | 고침 | 훑는 폴더에 더한다 **끝난 자리** — `test_brief_review_ng3.sh` 의 `SWEEP_ROOTS` — `references/` 를 더하고, 훑는 폴더가 없으면 실패한다 | PR 2 |
 | 19-RC12 | 같은 규칙을 두 테스트가 잰다 | plugins/spec-distill/tests/test_brief_review_ng3.sh:169 | 지움 | `test_brief_review_ng3.sh` 의 T12 를 지운다. 상대는 `test_check_verbatim_coverage.sh` 715–726행이다 **끝난 자리** — 낱말 둘을 test_check_verbatim_coverage.sh 의 목록으로 옮기고 test_brief_review_ng3.sh 의 T12 를 지웠다 | PR 2 |
 | 19-RC22 | 「`docs/audits` 가 없어도 도는가」 를 재는데 그 폴더가 레포에 없다 | plugins/spec-distill/tests/test_brief_review_no_external_precondition.sh | 지움 | (1) · (2) 만 지운다. (3)–(5) 는 다른 것을 잰다 **끝난 자리** — test_brief_review_no_external_precondition.sh 의 (1) · (2) 와 그 준비를 지웠다 | PR 2 |
 | 19-RC27 | 세 케이스가 다른 테스트와 같은 동작을 잰다 | plugins/spec-distill/tests/test_brief_verbatim_full.sh | 지움 | 셋을 지운다. 상대 `test_check_verbatim_coverage.sh` 354–396행을 열어 봤다 **끝난 자리** — test_brief_verbatim_full.sh 의 dup_same · dup_differs · payload_missing 을 지웠다 | PR 2 |
-| 19-RC30 | 머리 설명이 audit 절을 여섯으로 센다(실제 일곱). 일곱째 제목을 뺀 케이스를 찾지 못했다 | plugins/spec-distill/tests/test_check_brief.sh:76 | 고침 | 설명을 고치고 그 케이스 하나를 더한다 | PR 2 |
+| 19-RC30 | 머리 설명이 audit 절을 여섯으로 센다(실제 일곱). 일곱째 제목을 뺀 케이스를 찾지 못했다 | plugins/spec-distill/tests/test_check_brief.sh:76 | 고침 | 설명을 고치고 그 케이스 하나를 더한다 **끝난 자리** — `test_check_brief.sh` 의 머리 설명과 T2 — `7. 확산 원자료` 를 뺀 audit 이 거절되는지 본다 | PR 2 |
 | 19-RC24 | 주석의 기대 행 수가 코드와 다르다 | plugins/spec-distill/tests/test_check_brief.sh:1086 | 고침 | 12 로 고친다 | PR 2 |
 | 19-RC3 | 설계문서용 codex 키 묶음을 부르는 제품 코드가 없다 | plugins/spec-distill/tests/test_codex_findings_to_yaml.py | 닫음 | 이미 고쳐짐(PR #557) | — |
 | 19-RC8 | 머리 주석이 지워진 확인을 지금 있는 것처럼 가리킨다 | plugins/spec-distill/tests/test_compression_adopters.sh:31 | 고침 | 이력 문단을 줄이고 지금 재는 테스트를 가리킨다 | PR 2 |
@@ -208,28 +208,28 @@
 | 19-RC17 | 줄 수 상한을 똑같이 두 번 잰다 | plugins/spec-distill/tests/test_conducting_interview_stage.sh:603 | 지움 | 644행을 지운다 **끝난 자리** — test_conducting_interview_stage.sh 의 겹친 줄 수 단언을 지웠다 | PR 2 |
 | 20-RC16 | 커밋 펜스의 같은 거절을 두 테스트가 잰다 | plugins/spec-distill/tests/test_finish_commit_roadmap.sh:182 | 지움 | `test_interview_state_flow.sh` 의 기본 브랜치 · origin/HEAD 없음 단언 넷을 지운다. 링크와 경로를 막는 케이스는 보안이라 둔다 **끝난 자리** — test_interview_state_flow.sh 의 기본 브랜치 · origin/HEAD 없음 단언 넷을 지웠다 | PR 2 |
 | 20-RC1 | 머리 주석이 펜스를 뽑는 파일을 틀리게 적었다 | plugins/spec-distill/tests/test_finish_pr_merge.sh:3 | 고침 | `pr-merge.md` 로 고친다 | PR 2 |
-| 41-RC11 | `command -v mktemp` 에 뜻 없는 인자가 붙어 zsh 에서 실패한다 | plugins/spec-distill/tests/test_finish_pr_merge.sh:188 | 고침 | 인자를 뺀다. 재현됨(R9) | PR 2 |
+| 41-RC11 | `command -v mktemp` 에 뜻 없는 인자가 붙어 zsh 에서 실패한다 | plugins/spec-distill/tests/test_finish_pr_merge.sh:188 | 고침 | 인자를 뺀다. 재현됨(R9) **끝난 자리** — `test_finish_pr_merge.sh` 의 `REAL_MKTEMP` | PR 2 |
 | 20-RC24 | 머리 설명이 지금 재는 범위보다 좁다 | plugins/spec-distill/tests/test_finishing_block_scope.py | 고침 | 낡기 쉬운 목록을 뺀다 | PR 2 |
 | 20-RC22 | 만들고 쓰지 않는 변수와 임시 폴더가 있다 | plugins/spec-distill/tests/test_fresh_evidence.sh:11 | 고침 | 지운다. 확인이 아니라 준비 코드다 | PR 2 |
 | 20-RC20 | 같은 글을 같은 기대값으로 두 파일이 잰다 | plugins/spec-distill/tests/test_handoff_design_mode.sh:109 | 지움 | 두 짝에서 한쪽씩 지운다. 셋째 짝은 재는 것이 달라 둔다 **끝난 자리** — test_handoff_design_mode.sh 의 must_catch 단언과 test_decompose_surface.sh 의 분해 줄 단언을 지웠다 | PR 2 |
 | 20-RC4 | 머리 주석이 없어진 P21 과 끝난 과제 번호를 든다 | plugins/spec-distill/tests/test_handoff_kill_switch.sh:11 | 고침 | 지금 이유 한 줄로 줄인다. 끄기 변수를 지키는 테스트라 확인은 그대로 둔다 | PR 2 |
 | 20-RC3 | 이미 나간 판의 CHANGELOG 글을 재는 테스트다 | plugins/spec-distill/tests/test_intent_layers_release.sh:2 | 지움 | 파일째 지운다 **끝난 자리** — test_intent_layers_release.sh 를 파일째 지웠다 | PR 2 |
-| 20-RC25 | guards 줄에 실제로 돌리는 `record_source.py` 가 없다(#488) | plugins/spec-distill/tests/test_intent_sync_blocks.sh:2 | 고침 | 두 목록에 더한다 | PR 2 |
+| 20-RC25 | guards 줄에 실제로 돌리는 `record_source.py` 가 없다(#488) | plugins/spec-distill/tests/test_intent_sync_blocks.sh:2 | 고침 | 두 목록에 더한다 **끝난 자리** — `test_intent_sync_blocks.sh` 의 guards 줄과 `--emit-scanned` — `record_source.py` 와 `repo_defaults.py` 의 원본(`shared/settings/`)을 더했다 | PR 2 |
 | 21-RC22 | 꺾쇠 자리표 규칙을 세 테스트가 잰다 | plugins/spec-distill/tests/test_plain_gate_templates.sh:61 | 지움 | 61–69행을 지운다. 상대 `test_review_handoff_order.sh` 349행과 137–139행을 열어 봤다 **끝난 자리** — test_plain_gate_templates.sh 의 꺾쇠 자리표 단언을 지웠다 | PR 2 |
 | 21-RC23 | 지운 명령 파일의 부재를 두 번 재고, 라벨이 재는 것과 다르다 | plugins/spec-distill/tests/test_pm_interview_entry.sh:20 | 지움 | 20–22행을 지우고 23행의 라벨을 고친다 **끝난 자리** — test_pm_interview_entry.sh 의 옛 명령 파일 부재를 지우고 남은 단언의 라벨을 재는 것에 맞췄다 | PR 2 |
 | 21-RC10 | 머리가 지금 없는 문장을 인용하고 셋째 채택자를 앞으로 올 일로 말한다 | plugins/spec-distill/tests/test_proceed_gate_adopters.sh:7 | 고침 | 「채택자 셋을 잰다」 로 줄인다 | PR 2 |
-| 21-RC1 | 새 명령 파일의 부재를 잰다면서 옛 이름을 본다 | plugins/spec-distill/tests/test_request_framing_entry.sh:43 | 고침 | 재는 경로를 `commands/intent-sync.md` 로 바꾼다 | PR 2 |
-| 21-RC2 · 31-RC87 | 절차 여섯 가운데 다섯까지만 센다(#490) | plugins/spec-distill/tests/test_request_framing_entry.sh:77 | 고침 | 번호 줄을 모두 세어 여섯과 견준다. 여섯째를 지워도 통과하는 것은 재현됨(R19) | PR 2 |
+| 21-RC1 | 새 명령 파일의 부재를 잰다면서 옛 이름을 본다 | plugins/spec-distill/tests/test_request_framing_entry.sh:43 | 고침 | 재는 경로를 `commands/intent-sync.md` 로 바꾼다 **끝난 자리** — `test_request_framing_entry.sh` 의 명령 파일 부재 확인 — `commands/intent-sync.md` 를 본다. 옛 이름의 부재는 `test_stale_terms.sh` 의 V10 이 잰다 | PR 2 |
+| 21-RC2 · 31-RC87 | 절차 여섯 가운데 다섯까지만 센다(#490) | plugins/spec-distill/tests/test_request_framing_entry.sh:77 | 고침 | 번호 줄을 모두 세어 여섯과 견준다. 여섯째를 지워도 통과하는 것은 재현됨(R19) **끝난 자리** — `test_request_framing_entry.sh` 의 절차 번호 확인 — 번호 줄이 1–6 그대로인지 견준다 | PR 2 |
 | 21-RC21 | 의도 맞추기 커밋 블록을 두 테스트가 따로 돌린다(#488) | plugins/spec-distill/tests/test_request_framing_entry.sh:160 | 지움 | 겹치는 케이스 다섯을 지운다. 상대를 열어 봤다. 여기에만 있는 넷은 둔다 **끝난 자리** — test_request_framing_entry.sh 의 B1 · B2 · B3 · B5 · B9 를 지웠다 | PR 2 |
 | 21-RC7 | 머리가 상수의 자리를 틀리게 적고, 맞는 곳이 없는 말을 찾는다 | plugins/spec-distill/tests/test_rereview_cap_consistency.sh:10 | 고침 | 지금 자리로 고치고 그 말을 뺀다 **끝난 자리** — test_rereview_cap_consistency.sh 의 찾는 꼴에서 REREVIEW_CAP = 숫자 를 뺐다 | PR 2 |
 | 21-RC13 · 21-RC12 | 머리에 적은 개수가 실제와 다르다 | plugins/spec-distill/tests/test_research_agents_frontmatter.sh:2 · plugins/spec-distill/tests/test_research_claims_contract.sh:4 | 고침 | 개수를 뺀다 | PR 2 |
 | 21-RC19 | 끝난 훅 제거를 재면서 「구조 검증」 · 「born」 같은 일반 낱말까지 금지한다 | plugins/spec-distill/tests/test_review_hook_removed.py:254 | 지움 | 일반 낱말 넷만 뺀다. 지운 파일과 함수 이름은 둔다 **끝난 자리** — test_review_hook_removed.py 의 별칭 넷을 뺐다 | PR 2 |
 | 21-RC3 | 훅 파일이 없어 늘 통과한다 | plugins/spec-distill/tests/test_review_hook_removed.py:312 | 닫음 | PR #515 로 훅 파일이 생겨 실제로 잰다 | — |
 | 22-RC9 | 지금 `CLAUDE.md` 에 없는 규칙을 「(CLAUDE.md)」 로 인용한다. 하나는 모델이 읽는 실패 글이다 | plugins/spec-distill/tests/test_reviewing_brief_skill.sh:75 · 299 · plugins/spec-distill/tests/test_check_brief.sh:369 · plugins/spec-distill/tests/test_conducting_interview_stage.sh:94 · plugins/spec-distill/scripts/check_brief.py:2007 | 고침 | 인용 표시를 빼고 이유만 남긴다 | PR 2 |
-| 46-RC11 (E4 가 넘긴 몫) | 자기 임시 폴더를 만들고 끝에 통째로 지워, 대상이 남긴 것을 전체 실행이 보지 못한다 | plugins/spec-distill/tests/test_grammar_vs_markdown_it.sh:15 | 고침 | 지우기 전에 `uv` 의 잠금 파일(`uv-*.lock`) 밖의 이름이 남았는지 본다. quality-gates 의 도우미(`rts_leftovers.sh`)는 대상의 `mktemp` 줄에서 이름 꼴을 읽는데 이 테스트의 대상(`brief_body.py` · `section6.py`)에는 그 줄이 없어 옮겨 쓸 수 없다. 2026-12-27 에 재니 남은 것은 그 잠금 파일 하나였다 — 볼 것이 없다고 판단하면 PR 2 에서 이유를 적고 닫는다 | PR 2 |
+| 46-RC11 (E4 가 넘긴 몫) | 자기 임시 폴더를 만들고 끝에 통째로 지워, 대상이 남긴 것을 전체 실행이 보지 못한다 | plugins/spec-distill/tests/test_grammar_vs_markdown_it.sh:15 | 닫음 | 볼 것이 없다. 이 테스트가 재는 `brief_body.py` · `section6.py` 와 확인 모듈 `grammar_vs_markdown_it_check.py` 에는 임시 파일을 만드는 줄이 없고, 지우기 전의 폴더를 재니(2026-12-28) 남은 것은 `uv` 의 잠금 파일(`uv-*.lock`) 하나였다. quality-gates 의 도우미(`rts_leftovers.sh`)는 대상의 `mktemp` 줄에서 이름 꼴을 읽으므로 옮겨 쓸 수 없다 | — |
 | 22-RC27 | 같은 부재를 두 번 재고, 오래전 이름의 부재를 잰다 | plugins/spec-distill/tests/test_reviewing_spec_design_only.sh:65 | 지움 | 58–66행의 네 이름을 지운다 **끝난 자리** — test_reviewing_spec_design_only.sh 의 옛 이름 부재 넷을 지웠다 | PR 2 |
 | 22-RC14 | 머리가 본문에 없는 확인을 한다고 적었다 | plugins/spec-distill/tests/test_reviewing_spec_disclosure.sh:12 | 고침 | 그 줄과 개수를 뺀다 | PR 2 |
-| 22-RC22 | guards 줄이 읽는 파일 일부를 빠뜨린다 | plugins/spec-distill/tests/test_roadmap_draft_skill.sh:2 | 고침 | 남는 경로를 더한다 | PR 2 |
+| 22-RC22 | guards 줄이 읽는 파일 일부를 빠뜨린다 | plugins/spec-distill/tests/test_roadmap_draft_skill.sh:2 | 고침 | 남는 경로를 더한다 **끝난 자리** — `test_roadmap_draft_skill.sh` 의 guards 줄과 `--emit-scanned` — README · CHANGELOG · `plugin.json` 과 커밋 펜스가 부르는 스크립트를 더했다 | PR 2 |
 | 22-RC28 | 아무도 읽지 않는 은퇴 변수를 머리에서 지운다 | plugins/spec-distill/tests/test_roadmap_draft_skill.sh:15 | 고침 | 그 이름만 뺀다 | PR 2 |
 | 22-RC18 | 틀이 바뀔 때마다 갈아 끼우는 해시 값을 잰다 | plugins/spec-distill/tests/test_roadmap_write.sh:137 | 지움 | 해시 단언을 지운다. 모양을 재는 단언은 둔다 **끝난 자리** — test_roadmap_write.sh 의 해시 단언을 지웠다 | PR 2 |
 | 22-RC25 | 두 테스트가 같은 입력을 잰다 | plugins/spec-distill/tests/test_roadmap_write_check.py:215 | 지움 | 하나를 지우고 그 사유 글자를 남는 쪽에 넣는다 **끝난 자리** — 사유 글자를 test_table_defect_stays_unknown_after_ok_risk 로 옮기고 test_unreadable_table_unknown 을 지웠다 | PR 2 |

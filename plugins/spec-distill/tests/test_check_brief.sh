@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check_brief.py gate (2파일 계약) — payload 8섹션 + audit 7섹션.
-# T1/T2  — 각 섹션 제거 시 red (payload 8 / audit 앞 다섯 — §6 은 U2-T2), 런타임 생성 픽스처.
+# T1/T2  — 각 섹션 제거 시 red (payload 8 / audit §6 밖의 여섯 — §6 은 U2-T2), 런타임 생성 픽스처.
 # T7     — audit_file 부재 / traversal / 파일 부재 → red ×3 (fail-closed, AC9).
 # T13    — Coverage Ledger가 audit에 없으면 red (AC10).
 # T15    — 정상 쌍은 green (happy-path 스모크).
@@ -73,8 +73,8 @@ PY
   fi
 done
 
-# T2: audit 5섹션을 각각 제거 → red ×5
-for hdr in "1. Coverage Ledger" "2. Budget" "3. Steelman 원문" "4. 게이트 실행 기록" "5. 프로세스 로그"; do
+# T2: audit 섹션을 각각 제거 → red (§6 은 U2-T2 가 본다)
+for hdr in "1. Coverage Ledger" "2. Budget" "3. Steelman 원문" "4. 게이트 실행 기록" "5. 프로세스 로그" "7. 확산 원자료"; do
   cp "$FX/interview-brief-valid.md" "$TMPD/p.md"
   cp "$FX/interview-brief-valid.audit.md" "$TMPD/p.audit.md"
   sed -i.bak 's|^audit_file:.*|audit_file: p.audit.md|' "$TMPD/p.md"; rm -f "$TMPD/p.md.bak"

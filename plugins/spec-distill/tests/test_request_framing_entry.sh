@@ -39,9 +39,10 @@ ENTRY="$(awk '/^## 진입 단계/{f=1;next} f&&/^## /{exit} f' "$CMD")"
 assert_contains "$ENTRY" 'references/trivia-escape.md' "trivia escape 정본 포인터가 진입 단계에 있다"
 assert_contains "$ENTRY" '`spec-distill:intent-sync`' "trivia 안내의 <command> = 완전명"
 
-[ ! -e "$SD/commands/request""-framing.md" ] \
+# 옛 이름의 명령 파일이 없는지는 test_stale_terms.sh 의 V10 이 잰다.
+[ ! -e "$SD/commands/intent-sync.md" ] \
   && ok "\`/intent-sync\` 명령 파일이 없다 (skill 이 진입점)" \
-  || no "\`commands/request""-framing.md\` 가 남아 있다 — 명령과 skill 이 같은 이름으로 겹친다"
+  || no "\`commands/intent-sync.md\` 가 있다 — 명령과 skill 이 같은 이름으로 겹친다"
 
 # 5패턴을 여기 «복제하지» 않았는가 — 정본이 있는데 사본이 있으면 둘이 갈라진다.
 pc="$(grep -cE '^[0-9]\. \*\*(Typo|주석-only|formatting|단일 식별자|짧은 요청)' "$CMD")"
@@ -66,7 +67,8 @@ wt_flat="$(tr '\n' ' ' <<<"$wt_block" | tr -s ' ')"
 grep -qF '<접두><kebab-topic>' <<<"$wt_block" && ok "AC12: <접두><kebab-topic> 이름" || no "AC12: 브랜치 이름 규약 부재"
 grep -qF 'repo_defaults.py" get branch_prefix' <<<"${wt_block%%하나를 띄워 하나를 고르게 한다*}" && ok "AC12: 브랜치 접두는 질문 앞에 레포 설정에서 얻는다" || no "AC12: 질문 앞에 브랜치 접두를 얻는 줄이 없다"
 grep -qF 'feature/' <<<"$wt_block" && no "AC12: 워크트리 절에 브랜치 접두 글자(feature/)가 남았다" || ok "AC12: 워크트리 절에 브랜치 접두 글자가 없다"
-[[ "$(grep -cE '^[1-5]\. ' <<<"$wt_block")" -eq 5 ]] && ok "AC12: 5단계 절차" || no "AC12: 5단계가 아니다 ($(grep -cE '^[1-5]\. ' <<<"$wt_block"))"
+wt_steps="$(sed -nE 's/^([0-9]+)\. .*/\1/p' <<<"$wt_block" | tr '\n' ' ')"
+assert_eq "$wt_steps" "1 2 3 4 5 6 " "AC12: 절차의 번호 줄이 1–6 이다"
 # 수정 라운드 1: base-ref 풋건이 질문 «앞»에서 확인되고 질문 본문에 실리는가(질문 뒤에만
 # 적으면 사용자가 이미 고른 뒤에야 안다 — 리뷰 지적). 리터럴은 실제 실행 줄에만 있는
 # 것으로 좁힌다 — bare 'rev-list'/'확인 못함' 은 같은 구간의 설명 산문(주석·caveat 문단)에도

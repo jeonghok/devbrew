@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/*
+# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/* plugins/spec-distill/README.md plugins/spec-distill/CHANGELOG.md plugins/spec-distill/.claude-plugin/plugin.json plugins/spec-distill/scripts/repo_defaults.py shared/settings/repo_defaults.py plugins/spec-distill/scripts/state_path.py plugins/spec-distill/scripts/single_roadmap.py
 # roadmap-draft skill 글 · 커밋 펜스 락(AC6 · AC7 · AC8 · AC9 · AC11 · AC12 · AC13 · AC14).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다. 커밋 펜스(roadmap-commit)만 뽑아 임시 저장소에서 돌린다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_roadmap_draft_skill.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT/plugins/spec-distill"
-if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: roadmap-draft 글 + 부재 단언의 코퍼스(skill 글 · reference)
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: roadmap-draft 글 + 부재 단언의 코퍼스(skill 글 · reference) + 판 · 변경 기록 · README + 커밋 펜스가 부르는 스크립트
   git -C "$ROOT" ls-files -- plugins/spec-distill/skills plugins/spec-distill/references
+  printf '%s\n' plugins/spec-distill/README.md plugins/spec-distill/CHANGELOG.md plugins/spec-distill/.claude-plugin/plugin.json \
+    plugins/spec-distill/scripts/repo_defaults.py shared/settings/repo_defaults.py \
+    plugins/spec-distill/scripts/state_path.py plugins/spec-distill/scripts/single_roadmap.py
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
