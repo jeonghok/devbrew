@@ -98,7 +98,7 @@
 - **「판정기가 항목을 버리면 센다」 + fail-closed** — 엔진은 항목을 조용히 버리지 않고 검사를 열린 채 통과시키지 않는다. 승인 차단은 역방향 스캔이 아니라 **전방 포인터**(`superseded_by`)로 판정하고, 소비되지 못한 재상승 예약·어휘 밖 재비판 verdict·`same_as` 허상 타겟은 버리지 않고 `reraise_unconsumed`/`coerced` 로 **센다**. 영구 차단에는 사용자 탈출구를 주되 「보류」는 거부한다 — 재상승 후속에도 같은 가드가 걸리고(제안하는 선택지와 받아주는 선택지가 한 함수에서 나온다), 후속은 원본의 `kind`·`prev_hash` 를 물려받아 원복 의무가 강등되지 않는다. `escalated` 예약도 재상승 예약과 같은 누적·dedup·계수 규칙을 따르고, 상태 축의 정본 표(`is_open`·`gate_summary`·`render_gate` 를 한 표에서 도출)가 «막는 집합 ⊆ 그리는 집합»을 구조로 보장한다. 집행: 실제 `fin.json`+state 골든 동치(`shared/tests/test_docreview_golden.sh`) · 단언 수까지 대조하는 전수 스위트 · 셀마다 diff 규모를 선언해 앵커 소실을 계측기 고장으로 잡는 변이 매트릭스.
 - **분리 리뷰(design doc 자리)** — 설계문서 리뷰는 공용 문서 리뷰 엔진 위에서 돌고, 리뷰어는 문서를 고칠 수 없다. `spec-review` 가 `shared/docreview/` 엔진의 껍데기다. 리뷰어는 `doc-critic`→`doc-recritic`(둘 다 `agents/*.md` 에 `# copy-of:` 마커로 바이트 동일 배포, `tools: Read, Grep, Glob` 뿐 — 심볼릭 링크 agent 는 dispatch 되지 않는다는 실측 때문에 사본이다) 이고, 승인은 verdict 없이 게이트 판정(`approval_gate_open`)의 집계로 도출된다. **능력의 빈자리를 공시한다** — design-doc 리뷰의 Claude 리뷰어는 웹을 보지 않는다(`design-doc.md` 프로필 `web: false`). codex 는 웹을 검색할 수 있지만 외부 prior-art 대조를 맡기지는 않는다. **집행 없는 kill switch 는 이름조차 남기지 않는다** — 집행 지점이 없는 옛 handoff 우회 스위치(이름은 `CHANGELOG.md` `[1.0.0]` Removed)는 이 README 에 적지 않고, `test_handoff_kill_switch.sh` 의 부재 판정 코퍼스가 이 README 를 포함해 그 이름이 design 자리 표면에 다시 나타나면 RED 가 난다 — 그래서 이 README 는 그 이름을 리터럴로 쓰지 않는다.
 - **조사가 방향에 닿는가** — 웹 조사에서 나온 주장이 실제로 방향 결정에 쓰였는지 확인한다. 조사 주장의 계약(`references/research-claims.md`)이
-  본체의 조사(경로 (a))와 그 계약을 받는 조사 agent(`agents/*.md` 의 `CLAIMS_CONTRACT`)에 걸리고 검문소 셋(라운드 안 V1 · 종료 누락 대조 V2 · 게이트 V3)이 그것을 집행한다. 게이트의
+  본체가 직접 하는 조사와 그 계약을 받는 조사 agent(`agents/*.md` 의 `CLAIMS_CONTRACT`)에 걸리고 검문소 셋(라운드 안 V1 · 종료 누락 대조 V2 · 게이트 V3)이 그것을 집행한다. 게이트의
   술어 다섯은 **전부 ∀ 형태**이고 차단 판정에 개수가 없다 — 재서 **막으면** 사후 장치이고 재서
   **보이면** 공시다. 「조사를
   했어야 했는가」는 기계가 알 수 없고(`check_brief.py` 는 brief 파일만 읽는다) 0건 advisory 가 Step B
@@ -445,7 +445,7 @@ state_branch: 켬
   자리)도 끈다 — 조회 직전마다 정확히 `1` 인지 보고, 켜져 있으면 조회를 건너뛴다.
   설계 세션이 `references/existing-first.md` 를 따라 바깥을 찾는 일도 이 스위치를 보게 적혀 있다 — 그 글의 문장이 전부이고, 막는 펜스나 훅은 없다.
 - `DEVBREW_SPEC_DISTILL_SKIP_VC_ONCE=1` — brief 리뷰의 진입 게이트에서 원문 완전성 검사(`check_verbatim_coverage.py` — 닫은 답의 출처 · 첫 칸 · 답 표시 대조 포함)를 그 라운드에 한 번 건너뛴다. 검사가 돌지 못했을 때 사용자가 「검사 없이 계속」 을 고르면 `reviewing-brief` 가 붙이는 변수다. 변수만으로는 건너뛰지 않는다 — audit `## 4. 게이트 실행 기록` 에 오늘 날짜 · 같은 종료 코드의 `skipped_by_user: 검사 없이 계속` 줄이 있어야 하고, 위반(종료 코드 1)은 건너뛰지 않으며, 구조 게이트는 그대로 돈다.
-- `DEVBREW_SPEC_DISTILL_SESSION_ID=<세션 id>` — 세션 id 를 손으로 댈 때 쓴다. 있으면 `CLAUDE_CODE_SESSION_ID` 보다 앞선다. 끄는 스위치가 아니다.
+- `DEVBREW_SPEC_DISTILL_SESSION_ID=<세션 id>` — 세션 id 를 손으로 댈 때 쓴다. 있으면 `state_path.py` 로 세션 id 를 얻는 자리(기록 · 리뷰 · 로드맵 지휘)에서 `CLAUDE_CODE_SESSION_ID` 보다 앞선다. 작업 폴더의 주인 기록(`workspace.py own`)은 이 변수를 읽지 않는다 — `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID` 만 쓴다. 끄는 스위치가 아니다.
 
 ### 은퇴한 스위치
 

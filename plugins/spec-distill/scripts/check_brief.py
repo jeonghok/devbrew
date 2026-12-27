@@ -1576,7 +1576,7 @@ def payload_is_split(payload_text: str) -> bool:
     """brief §7 에 `분해됨 — ` 줄이 있는가(나눈 일). 로드맵 잡기의 PR 펜스(`references/pr-merge.md`)의 awk 와 같은 줄을 고른다 —
     `## 7.` 로 시작하는 줄 다음부터 다음 `## ` 줄 앞까지, 앞의 빈칸 · 탭과 `- ` · 백틱 하나를 뗀 줄이 `분해됨 — ` 로 시작하면 참.
     커밋 펜스의 sed 는 앞에서 `[[:space:]]` 를 떼므로 `\\f` · `\\v` · `\\r`(로캘에 따라 U+3000 같은 공백도)이 앞에 있는 줄도 고른다.
-    두 판독이 갈라지면 한쪽은 나눈 일로 읽고 다른 쪽은 아닌 brief 가 생긴다."""
+    이 함수와 커밋 펜스의 판독이 갈라지면 한쪽은 나눈 일로 읽고 다른 쪽은 아닌 brief 가 생긴다."""
     in7 = False
     for ln in payload_text.split("\n"):
         if ln.startswith("## 7."):

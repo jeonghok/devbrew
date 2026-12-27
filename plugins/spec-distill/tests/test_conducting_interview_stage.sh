@@ -1395,13 +1395,13 @@ c43_flat="$(tr '\n' ' ' <<<"$c43_block" | tr -s ' ' | sed 's/\*\*//g')"
 grep -qF '원장에 admit 한다' <<<"$c43_flat" \
   && ok "AC10(산출자): internal_research 차원의 admit 을 지시한다" \
   || no "AC10(산출자): admit 지시 부재(또는 극성 반전) — 게이트가 산출자 없는 것을 막는다"
-# 조건의 폭 — RC 산출자는 넷이다(경로 a · coverage-mapper · blind-spot-prober ·
-# steelman). 「경로 (a) 가 … 산출하면」 으로 좁혀 있으면 mapper 첫 dispatch(D6 의무)가 repo_claims
+# 조건의 폭 — repo_claims 는 어느 산출자에서든 처음 나올 수 있다(경로 (a) · repo-researcher ·
+# open-researcher · coverage-mapper · blind-spot-prober · steelman). 「경로 (a) 가 … 산출하면」 으로 좁혀 있으면 mapper 첫 dispatch(D6 의무)가 repo_claims
 # 를 낸 인터뷰에 admit 지시가 없고 게이트 ④ 가 red 이며 유일한 탈출이 RC 삭제다. 조건과 동사를 한
 # 리터럴로 문다 — 좁히면(산출자를 빼면) 리터럴이 사라진다.
 grep -qF '어느 자리든(경로 (a) · repo-researcher · open-researcher · coverage-mapper · blind-spot-prober · steelman) `repo_claims[]` 가 처음 산출되면 그 자리에서 derived 차원 internal_research 를 원장에 admit 한다' <<<"$c43_flat" \
   && ok "AC10(산출자·조건): 어느 산출자든 repo_claims 첫 산출이면 internal_research 를 admit 한다" \
-  || no "AC10(산출자·조건): admit 조건이 산출자 넷을 다 덮지 않는다(또는 극성 반전) — mapper·prober·steelman 경로가 ④ 에 막힌다"
+  || no "AC10(산출자·조건): admit 조건이 산출자를 다 덮지 않는다(또는 극성 반전) — mapper·prober·steelman 경로가 ④ 에 막힌다"
 # 그 문장을 나머지 산출자 절이 가리킨다 — 각 절을 읽는 턴이 C43 절을 안 읽고 지나가도 admit 이 돈다.
 i2_prober="$(awk '/^## blind-spot-prober dispatch/{f=1;next} /^## /{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
 i2_r3="$(awk '/^### Steelman 의심 게이트/{f=1;next} /^##+ /{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"

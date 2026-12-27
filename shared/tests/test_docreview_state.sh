@@ -231,9 +231,9 @@ sys.path.insert(0, os.path.dirname(script))
 runpy.run_path(script, run_name="__main__")' "$SCRIPTS/$1" "${@:2}"; }
 case_paths_from_latin1_argv() {
   local w d k run gf; w="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "latin-1 인자: 임시 폴더를 만들지 못했다"; return; }
-  d="$(mk_state "$FX/design-sample.md" "$PROF_SD/design-doc.md")" && cp -Rp "$d" "$w/상태" && cp "$PROF_SD/design-doc.md" "$w/상태/profile.md" && cp "$FX/design-sample.md" "$w/한글.md" \
+  d="$(mk_state "$FX/design-sample.md" "$PROF_SD/design-doc.md")" && cp -Rp "$d" "$w/상태" && cp "$PROF_SD/design-doc.md" "$w/상태/profile.md" && cp "$FX/design-sample.md" "$w/한글.md" && mkdir "$w/원장" \
     && python3 -c 'import os, shutil, sys
-for name in ("상태", "한글.md"):
+for name in ("상태", "원장", "한글.md"):
     src, dst = (os.path.join(sys.argv[1], n) for n in (name, name.encode("utf-8").decode("latin-1")))
     (shutil.copytree if os.path.isdir(src) else shutil.copyfile)(src, dst)' "$w" || { no "latin-1 인자: 준비물을 만들지 못했다"; rm -rf "$w" "$d"; return; }
   for run in py latin1; do
@@ -243,10 +243,13 @@ for name in ("상태", "한글.md"):
     "$run" docreview_anchor.py snapshot "$w/한글.md" >"$w/$run.snapshot" 2>&1; echo "rc $?" >>"$w/$run.snapshot"
     "$run" docreview_route.py this-round --state-dir "$w/상태" --file "$w/없는 답.txt" >"$w/$run.this-round" 2>&1; echo "rc $?" >>"$w/$run.this-round"
     "$run" docreview_state.py gate-file --state-dir "$w/상태" >"$w/$run.gate-file" 2>&1; echo "rc $?" >>"$w/$run.gate-file"
+    "$run" docreview_state.py init --state-dir "$w/원장" --doc "$w/한글.md" --profile "$w/상태/profile.md" >/dev/null 2>&1
+    "$run" docreview_state.py init --state-dir "$w/원장" --doc "$w/상태/profile.md" --profile "$w/상태/profile.md" >"$w/$run.other-doc" 2>&1; echo "rc $?" >>"$w/$run.other-doc"
     gf="$(head -n 1 "$w/py.gate-file")"
     "$run" docreview_state.py gate --state-dir "$w/상태" --render --gate-file-result "$gf" >"$w/$run.render" 2>&1; echo "rc $?" >>"$w/$run.render"
   done
-  for k in "dir:0:상태/" "refuse:1:문서/한글" "profile:0:상태/" "snapshot:0:/한글" "this-round:1:/없는 답" "gate-file:0:상태/" "render:0:상태/"; do
+  for k in "dir:0:상태/" "refuse:1:문서/한글" "profile:0:상태/" "snapshot:0:/한글" "this-round:1:/없는 답" "gate-file:0:상태/" "render:0:상태/" \
+           "other-doc:1:/원장\", \"state_doc\": \"$w/한글.md\", \"requested_doc\": \"$w/상태/profile.md\""; do
     run="${k%%:*}"; k="${k#*:}"
     if [ "$(tail -n 1 "$w/py.$run")" = "rc ${k%%:*}" ] && grep -qF -- "${k#*:}" "$w/py.$run"; then ok "latin-1 인자(${run}): 견줄 출력에 한글 경로가 있다"
     else no "latin-1 인자(${run}): 견줄 출력에 한글 경로가 없다 — $(tail -n 2 "$w/py.$run" | tr '\n' ' ' | cut -c1-300)"; fi
