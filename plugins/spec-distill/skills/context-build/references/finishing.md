@@ -2,14 +2,13 @@
 
 이 stage 전체가 **확산**이고(라운드 질문·landscape sweep·steelman·blind-spot premortem), Step A 는 그 결과를 **압축**해 payload 로 내보낸다 — 압축 규약 정본은 `${CLAUDE_PLUGIN_ROOT}/references/compression.md` 다. 남기는 불변량은 의도·steering·방향·goal 넷, 나머지 원자료(질문 라운드 전문·landscape 원문·steelman 중간 추론)는 audit 에 남는다.
 
-오늘부터 `context-brief` 도 이 규약을 **게이트로 집행**한다 — payload 외부 URL 금지 · §6 은 사용자 원문 S1~Sn 전부 · landscape 원자료는 audit 결속. 집행 지점은 아래 Step A ⑦ 의 `check_brief.py` 다.
 
-종료 driver는 **커버리지 원장의 floor 5차원이 전부 `closed`** 이고 마지막 포화 판정이 «포화» 이거나 사용자가 종료를 고른 것이다(고정 라운드 수가 아니다 — 이중 종료).
+종료 driver는 **커버리지 원장의 floor 5차원이 전부 `closed`** 이고 마지막 포화 판정이 «포화» 이거나, 사용자가 종료를 골랐거나, 나누지 않을 작은 일이라 포화 판정을 모델 판단으로 건너뛴 것이다(고정 라운드 수가 아니다).
 다음을 모두 만족하면 brief를 작성합니다:
 
-- floor `root_problem` closed — root_problem 이 사용자 원문 인용으로 닫힘(R1 계열).
-- floor `landscape` closed — landscape가 인용과 함께 수집(R2 계열, web sweep 메커니즘 유지).
-- floor `skepticism` closed — 의심 방향이 모두 steelman 통과(R3 계열, steelman-builder 게이트 유지).
+- floor `root_problem` closed — root_problem 이 사용자 원문 인용으로 닫힘(「사용자 말 그대로」 의례).
+- floor `landscape` closed — landscape가 인용과 함께 수집(「Landscape 수집」 의례, web sweep 메커니즘 유지).
+- floor `skepticism` closed — 의심 방향이 모두 steelman 통과(「Skepticism 통과」 의례, steelman-builder 게이트 유지).
 - floor `blind_spot` closed — blind-spot-prober가 unknown-unknown을 표면화하고 payload §5의 `위험` 항목에 기록.
 - floor `open_questions` closed — 미해결 명시(박제, "유추 금지").
 
@@ -291,11 +290,7 @@ Step A가 끝난 시점에 `user_sourced_items`는 **전부 `provisional`**입�
 「계속 고친다(2번 더)」 · 「지금 목록으로 확정」 · 「brief 만 종료」 가운데 하나를 고르게 하고, 갈래마다 할 일은 B-3 의 「재제시 상한 질문의 답」 대로입니다.
 무엇을 할지는 사용자가 매번 고릅니다.
 
-카운터는 프로즈 self-tracking이 아니라 상태 파일에 씁니다:
-
-```bash
-# confirm_repost_count 는 상태 파일(<줄기>.state.md)의 frontmatter 에 Edit 로 쓴다(「확정 목록 수정」 마다 +1, 「계속 고친다(2번 더)」는 0 으로 되돌림)
-```
+카운터는 프로즈 self-tracking이 아니라 상태 파일에 씁니다 — `confirm_repost_count` 는 상태 파일(`<줄기>.state.md`)의 frontmatter 에 Edit 로 쓴다(「확정 목록 수정」 마다 +1, 「계속 고친다(2번 더)」는 0 으로 되돌림).
 
 #### B-A — 참고(advisory) 목록 — 한 번 보이고 §3 · §5 에 박제
 
@@ -608,7 +603,7 @@ TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DI
 brief 가 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니거나, 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있거나, 같은 커밋에 넣을 framing 기록 · seed · 의도 맞추기 기록이 같은 규칙의 의도 폴더 바로 아래가 아니거나 작업 트리 밖이거나 링크를 거치면 커밋하지 않는다.
 기본 브랜치는 `default-branch --check-remote` 로 얻는다 — 기본 브랜치가 없거나 원격과 다르면 커밋하지 않고, 원격과 대조하지 못하면 그 알림을 보이고 커밋한다. 커밋하지 않은 갈래에서 다음 단계를 부를지는 B-3 의 각 불릿이 정한다. 새로 커밋할 변경이 없으면(파일이 이미 커밋돼 있다) 새 커밋 없이 「커밋했다」 줄로 끝난다 — 그 줄의 sha 는 새 커밋이 아니라 지금 HEAD 다.
 원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 알린다. 펜스는 이 둘을 첫 거절보다 앞에서 알아 두므로, 커밋하지 않는 어느 갈래(git 저장소가 아님 · 작업 트리를 확인하지 못함은 뺀다)의 손으로 커밋할 목록에도 알 수 있는 만큼 그 둘이 든다. seed 경로는 상태 파일의 `seed:` 값이다.
-기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록(상태 파일의 `intent_record:` 값)도 같다 — 의도 맞추기가 커밋하지 못한 기록(기본 브랜치 · detached HEAD 위였거나 커밋이 실패했다)은 여기서 결과물과 같은 커밋에 들고, 손으로 커밋할 목록에도 든다(위의 두 갈래는 뺀다). git 이 그 경로를 재지 못하면 빼지 않고 위 경로 확인에 맡긴다. 그 값이 파일을 가리키지 않으면(없음 · 지움 · 폴더) 조용히 빼지 않고, 그 사실과 손으로 커밋할 목록을 보이고 커밋하지 않는다.
+기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록(상태 파일의 `intent_record:` 값)도 같다 — 의도 맞추기가 커밋하지 못한 기록(기본 브랜치 · detached HEAD 위였거나 커밋이 실패했다)은 여기서 결과물과 같은 커밋에 들고, 손으로 커밋할 목록에도 든다(git 저장소가 아님 · 작업 트리를 확인하지 못함은 뺀다). git 이 그 경로를 재지 못하면 빼지 않고 위 경로 확인에 맡긴다. 그 값이 파일을 가리키지 않으면(없음 · 지움 · 폴더) 조용히 빼지 않고, 그 사실과 손으로 커밋할 목록을 보이고 커밋하지 않는다.
 
 <!-- context-commit:begin -->
 ```bash

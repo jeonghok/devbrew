@@ -38,8 +38,7 @@
 
 ## brief 가 이 계약을 게이트로 집행한다
 
-brief 가 이 계약을 게이트로 집행한다 — payload 외부 URL 금지 · §6 은 사용자 원문 S1~Sn 전부 ·
-landscape 원자료는 audit 결속. 집행 지점은 `check_brief.py` 하나다.
+payload 외부 URL 금지 · §6 은 사용자 원문 S1~Sn 전부 · landscape 원자료는 audit 결속. 집행 지점은 `check_brief.py` 하나다.
 
 ## 이 규약은 앞 단계의 결정을 봉인하지 않는다
 

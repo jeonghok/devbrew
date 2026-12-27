@@ -166,8 +166,8 @@ done
 # ── R3 넘김 — 분해된 일의 설계는 에픽 넘김 줄 · --bundle 로 ──────────────────
 RTPL="$SD/templates/roadmap-template.md"
 CONDUCT="$(win "$RTPL" '## 지휘 절차' '## ')"
-# Ruling: 옛 문장 그대로 — 「실행 방식은」 을 다른 테스트가 물지 않는다
-for lit in '/spec-distill:epic-conductor {{ROADMAP}}' '손으로 따르는 절차' '실행 방식은 writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다.'; do
+# 실행 방식 · 머지의 규칙은 틀에 옮겨 적지 않는다 — 형식(team 등)마다 달라 지휘 절차를 가리키기만 한다
+for lit in '/spec-distill:epic-conductor {{ROADMAP}}' '손으로 따르는 절차' '실행 방식과 머지의 승인은 리더의 지휘 절차를 따른다.'; do
   has "$CONDUCT" "$lit" "로드맵 템플릿 지휘 절차: $lit"
 done
 # Ruling: 옛 문장 그대로 — 「`${CLAUDE_PLUGIN_ROOT}/references/」 을 다른 테스트가 물지 않는다

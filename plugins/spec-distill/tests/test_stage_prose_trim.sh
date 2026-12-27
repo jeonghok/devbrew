@@ -99,7 +99,7 @@ has   "$CB" '해결돼도 목록에서 지우지 않는다' "AC31 ⑨: 해결된
 has   "$CB" 'subagent 에 넘기는 플러그인 파일은 경로가 아니라 내용으로 싣는다' "AC31 ⑤: 플러그인 파일은 내용으로 싣는다"
 has   "$CB" '웹 kill switch 는 dispatch 자리마다 따로 확인한다' "AC31 ⑦: 끄는 변수를 dispatch 자리마다 확인한다"
 # AC31 ⑦ 은 보안 갈래(끄는 스위치를 지키는 문장)다 — 문장 전체를 글자로 물고, 그 문장이 웹 kill switch 펜스 바로 앞 문단에 한 번만 있는지 본다.
-KS_SENT='**웹 kill switch 는 dispatch 자리마다 따로 확인한다(dispatch 직전에) — R2 의 landscape 확인으로 갈음하지 않는다.**'
+KS_SENT='**웹 kill switch 는 dispatch 자리마다 따로 확인한다(dispatch 직전에) — landscape 확인으로 갈음하지 않는다.**'
 ks_rc=0
 python3 - "$ROOT/$CB" "$KS_SENT" <<'PY' || ks_rc=$?
 import sys

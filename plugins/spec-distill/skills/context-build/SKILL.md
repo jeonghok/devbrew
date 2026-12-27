@@ -145,7 +145,6 @@ orchestration:                       # orchestrator 소유, agent read-only
   #     dimension: <차원 이름>        # 어느 커버리지 차원에 속하는가
   #     status: open                 # open | resolved
   #     resolved_by: null            # resolved 면 그 사용자 발화 S<N>
-trivia_escape_armed: false
 user_statements: []                  # 매 round 끝 append. 판정 없음 — 확정은 종료 게이트가 결정.
 confirm_repost_count: 0              # 종료 확정 확인 재제시 횟수 (상한 2, Unbounded-autonomy 가드)
 ---
@@ -281,7 +280,7 @@ printf '%s\n' "$CLAIMS_CONTRACT"
 
 경로 (a) 로 찾을 수 있는 것은 묻기 전에 먼저 찾아 «지금 이해»에 싣습니다.
 
-**돌려 봐야 아는 사실.** 결정에 닿는 사실 가운데 코드를 읽어서는 알 수 없고 돌려 봐야만 아는 것(실행 시간 · 출력 크기 · 실제 동작 · 판 차이)은 추측하거나 사용자에게 묻지 않는다 — brief 를 쓰기 전에 실제로 돌려 재고, 잰 결과를 레포 주장(`RC<n>`)으로 싣는다. 그 주장의 경로는 돌린 파일, 앵커는 돌린 자리(함수 · 명령 이름)이고, 주장에는 돌린 명령과 잰 값을 함께 적는다 — V1 의 ③ 은 구현을 읽는 대신 같은 명령을 다시 돌려 같은 값이 나오는지로 확인한다. 누가 재는지는 정하지 않는다 — 본체가 재도 되고 도구가 있는 조사 agent 가 재도 된다. 비용 · 권한 때문에 잴 수 없으면 그 사실을 열린 질문으로 남기고 이유를 적는다.
+**돌려 봐야 아는 사실.** 결정에 닿는 사실 가운데 코드를 읽어서는 알 수 없고 돌려 봐야만 아는 것(실행 시간 · 출력 크기 · 실제 동작 · 판 차이)은 추측하거나 사용자에게 묻지 않는다 — brief 를 쓰기 전에 실제로 돌려 재고, 잰 결과를 레포 주장(`RC<n>`)으로 싣는다. 그 주장의 경로는 돌린 파일(레포 밖 도구를 쟀으면 그 결과가 걸린 레포 파일을 경로로 적는다), 앵커는 돌린 자리(함수 · 명령 이름)이고, 주장에는 돌린 명령과 잰 값을 함께 적는다 — V1 의 ③ 은 구현을 읽는 대신 같은 명령을 다시 돌려 같은 값이 나오는지로 확인한다. 누가 재는지는 정하지 않는다 — 본체가 재도 되고 도구가 있는 조사 agent 가 재도 된다. 비용 · 권한 때문에 잴 수 없으면 그 사실을 열린 질문으로 남기고 이유를 적는다.
 
 **`repo-researcher` dispatch** — 레포 질문이 여러 파일을 훑어야 하거나 본체의 맥락을 아껴야 할 때 부른다. 질문 칸에는 찾을 것만 쓰고 기대 결론은 싣지 않는다. 출력은 «지금 이해»에 싣기 전에 V1 을 타고, 첫 산출이면 3-path routing 절의 internal_research admit 이 여기서도 돈다. 계약 배달 실패면 dispatch 하지 않고 본체가 직접 조사한다 — 공시는 loud advisory + 본체 직접 조사로 강등 이다.
 
@@ -457,7 +456,7 @@ orchestrator). 첫 dispatch 는 필수이고(하한 — 작은 일의 건너뜀�
 상태 파일이 아직 없으면(`NEW`) 첫 라운드 기록과 함께 대화에 두었다가 파일을 만들 때 그 절에 옮긴다.
 게이트는 advisory 로 통과시키고 Step B 가 사람에게 보인다.
 
-**웹 kill switch 는 dispatch 자리마다 따로 확인한다(dispatch 직전에) — R2 의 landscape 확인으로 갈음하지 않는다.** `coverage-mapper`는
+**웹 kill switch 는 dispatch 자리마다 따로 확인한다(dispatch 직전에) — landscape 확인으로 갈음하지 않는다.** `coverage-mapper`는
 `WebSearch`/`WebFetch`를 보유한다. kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`이면
 dispatch 프롬프트에 `web_disabled: true`를 실어 **codebase 근거만으로 차원을 제안**하게 하고,
 loud advisory를 남긴다: `[spec-distill] web 비활성 — coverage-mapper가 codebase 근거만 사용`.
@@ -561,20 +560,20 @@ Agent({ description: "Adversarial premortem", subagent_type: "spec-distill:blind
 근거를 확인하고 `repo_claims` 를 산출해 V1 을 태운다. 웹 근거만 사라지고 내부 축은 돈다. prober 경로든 강등
 경로든 `repo_claims` 의 첫 산출이면 3-path routing 절의 internal_research admit 이 여기서도 돈다.
 
-## 5 통과 의례 (Law 1 구조 게이트, R1–R5)
+## 5 통과 의례 (Law 1 구조 게이트)
 
 brief 작성(+ optional brainstorming invoke)은 다음 5 의례를 **모두 통과**해야 허용됩니다.
 하나라도 미충족이면 종료 차단. 종료 직전 `check_brief.py gate`로 **기계적 검증**:
 
-| # | 의례 | 통과 기준 | 메커니즘 |
-|---|---|---|---|
-| R1 | **사용자 말 그대로** | root_problem 은 S1 과 문제를 서술한 이후 사용자 발화를 **원문 그대로 인용**해 닫는다(S1 은 원자료가 실렸을 때만 든다 — 모델이 줄인 S1 은 원문이 아니다). 다시 쓴 문장 · 확인 질문 없음. | (d) ontological → payload §0 · §1 |
-| R2 | **Landscape 수집** | web sweep ≥1회, prior-art/대안이 **인용과 함께** 표면화(사용자가 고른 「외부 선례 무관」이면 그 한 줄). | path(a) 확장 → payload §4 External Landscape |
-| R3 | **Skepticism 통과** | 의심 triggered 방향이 모두 steelman 후 *유지 / 보완 / 전환 / 보류* 중 하나로 판정. un-challenged 의심 방향은 확정 후보가 될 수 없다. trigger 0건이면 `- 검토 — steelman 0건: …` 한 줄 명시(빈 섹션 금지). | steelman-builder dispatch → payload §5의 **`verdict:` 항목** |
-| R4 | **시행착오 기록** | steelman switch된 방향 **또는** 사용자가 명시적으로 폐기한 방향이 *이유와 함께* 기록. 0건이면 `- 기각 — N/A — 전부 first-time defend+lock` 한 줄 명시(빈 섹션 금지). | payload §5의 **`기각` 항목** |
-| R5 | **Open Questions 박제** | 미해결 명시("유추 금지"). | payload §3 Open Questions |
+| 의례 | 통과 기준 | 메커니즘 |
+|---|---|---|
+| **사용자 말 그대로** | root_problem 은 S1 과 문제를 서술한 이후 사용자 발화를 **원문 그대로 인용**해 닫는다(S1 은 원자료가 실렸을 때만 든다 — 모델이 줄인 S1 은 원문이 아니다). 다시 쓴 문장 · 확인 질문 없음. | (d) ontological → payload §0 · §1 |
+| **Landscape 수집** | web sweep ≥1회, prior-art/대안이 **인용과 함께** 표면화(사용자가 고른 「외부 선례 무관」이면 그 한 줄). | path(a) 확장 → payload §4 External Landscape |
+| **Skepticism 통과** | 의심 triggered 방향이 모두 steelman 후 *유지 / 보완 / 전환 / 보류* 중 하나로 판정. un-challenged 의심 방향은 확정 후보가 될 수 없다. trigger 0건이면 `- 검토 — steelman 0건: …` 한 줄 명시(빈 섹션 금지). | steelman-builder dispatch → payload §5의 **`verdict:` 항목** |
+| **시행착오 기록** | steelman switch된 방향 **또는** 사용자가 명시적으로 폐기한 방향이 *이유와 함께* 기록. 0건이면 `- 기각 — N/A — 전부 first-time defend+lock` 한 줄 명시(빈 섹션 금지). | payload §5의 **`기각` 항목** |
+| **Open Questions 박제** | 미해결 명시("유추 금지"). | payload §3 Open Questions |
 
-### R2 — 웹 Landscape
+### 웹 Landscape
 
 **탐색 경계** — `intent-sync` 은 **레포는 읽되 웹은 기본으로 보지 않는다** — 레포로 설명이 안 되는 이름만 짧게 조회해
 기록의 `## 모델의 메모` 에 한 줄로 남긴다(URL 은 싣지 않는다). 의도 맞추기의 공백은 사용자에게 물어서 메운다. 바깥에서 찾는 것은 이 단계(context-build)의
@@ -583,7 +582,7 @@ R&R 이다 — landscape · steelman · blind-spot premortem · coverage-mapper 
 **질문 라우팅** — 답을 사용자만 알 수 있으면 의도 맞추기(intent-sync), 사용자 밖에서 찾아야 하면 context-build.
 같은 주제도 이 기준으로 갈린다.
 
-토픽이 잡히면, 그리고 결정에 닿을 때마다 landscape sweep을 수행합니다(의례 R2 의 «≥1회» 는 하한이고, 사용자가 고른 「외부 선례 무관」 닫힘이 그 하한을 대신한다). 각 web 검색 *직전에* kill switch를
+토픽이 잡히면, 그리고 결정에 닿을 때마다 landscape sweep을 수행합니다(「Landscape 수집」 의례의 «≥1회» 는 하한이고, 사용자가 고른 「외부 선례 무관」 닫힘이 그 하한을 대신한다). 각 web 검색 *직전에* kill switch를
 재평가합니다(세션 시작 시 캐시 금지).
 
 외부 선례가 상관없는 일이면, 라운드 질문에서 「외부 선례 무관 — <이유>」를 선택지로 보인다. 사용자가 고르면 그 답
@@ -594,11 +593,11 @@ audit §6 에 사용자 선택(☑)으로 있을 때만 받는다. 조사 시점
 - kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 또는 web 도구 부재 → **loud** 생략(crash 금지):
   `[spec-distill] web 비활성 — landscape 생략, codebase 근거만 사용`.
 
-### R3 — Steelman 의심 게이트 (P17)
+### Steelman 의심 게이트 (P17)
 
-의심 trigger = landscape 모순 / 알려진 anti-pattern / 기존 사용자 제약과의 충돌. 절차 전문(전제 도출 ·
+의심 trigger 의 기본은 landscape 모순 / 알려진 anti-pattern / 기존 사용자 제약과의 충돌이다. 절차 전문(전제 도출 ·
 `steelman-builder` dispatch · 게이트-전 확인 · 게이트 제시 블록 · 유지/보완/전환/보류 게이트 · 기록 · steelman 0건의
-`검토 —` 항목 · web 비활성 시 steelman 자동 생략)은 `references/steelman.md` 다 — R3 에 들어갈 때 그 파일을 Read 한다.
+`검토 —` 항목 · web 비활성 시 steelman 자동 생략)은 `references/steelman.md` 다 — 이 게이트에 들어갈 때 그 파일을 Read 한다.
 
 ```
 Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/steelman.md
@@ -660,4 +659,4 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/state-migration.md
 ## kill switch
 
 - `DEVBREW_SPEC_DISTILL_RESEARCH_LIMIT=<n>` · `DEVBREW_SPEC_DISTILL_SATURATION_LIMIT=<n>`: 조사 호출 · 포화 판정 상한의 시작값(기본 60 · 5). 상한은 끄는 스위치가 아니라 닿으면 사용자에게 묻는 자리다.
-- `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`: web landscape(R2) 비활성 — loud advisory 후 codebase 근거만 사용.
+- `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`: 이 skill 의 웹 조사 전부 비활성(landscape 와 `coverage-mapper` · `blind-spot-prober` · `steelman-builder` · `open-researcher` 의 웹) — loud advisory 후 자리마다 정한 대로 codebase 근거만 쓰거나 그 조사를 띄우지 않는다.

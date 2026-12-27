@@ -401,15 +401,27 @@ n_engine_py="$(ls "$ROOT_REPO"/shared/docreview/scripts/*.py 2>/dev/null | grep 
 n_engine_marker="$(cat "$ROOT_REPO"/shared/docreview/scripts/*.py | grep -c 'reviewing-by')"
 assert_eq "$n_engine_marker" "0" "AC12: 엔진 스크립트는 표지 이름(reviewing-by)을 읽지 않는다"
 grep -q 'reviewing-by' "$SD/scripts/ledger_marker.py" && ok "AC12(양성 짝): 표지 이름은 ledger_marker.py 에 있다" || no "AC12(양성 짝): ledger_marker.py 에 표지 이름이 없다"
-# AC8 — 진입 skill 둘의 「원장 쓰기 전 확인」 문단이 적는 `docreview_state.py` 쓰기 명령 = 엔진 하위 명령 − 읽기 전용(도출).
+# AC8 — 진입 skill 둘의 「원장 쓰기 전 확인」 문단이 적는 `docreview_state.py` 쓰기 명령 = 엔진 하위 명령 − 읽기 전용 − 그 자리의 라운드가 부르지 않는 것(도출).
+# 부르지 않는 것은 까닭도 잰다 — 절차서가 이름을 대지 않는 `record-findings` · `observe-diff`, 결정 기록 자리가 문서 절이 아니라 엔진이 거부하는 brief 의 `log-decision`.
 # 새 쓰기 명령(log-decision 등)을 문단에 적지 않으면 RED — 표지 확인 줄 다음에만 부른다는 규칙이 그 명령에 닿지 않는다.
-for f in "$SR" "$RB"; do
-  python3 -I - "$SD/scripts" "$f" "$AC8_READ_ONLY" > "$T/ac8-writes.txt" 2>&1 <<'PY'
+for pair in "$SR|design-doc" "$RB|brief"; do
+  f="${pair%|*}"
+  python3 -I - "$SD/scripts" "$f" "$AC8_READ_ONLY" "$SD/references/docreview-profiles/${pair##*|}.md" "$ROOT_REPO/shared/docreview/references/reviewing-document.md" > "$T/ac8-writes.txt" 2>&1 <<'PY'
 import argparse, re, sys
 sys.path.insert(0, sys.argv[1])
 import docreview_state as S
 sub = next(a for a in S.build_parser()._actions if isinstance(a, argparse._SubParsersAction))
-writes = sorted(set(sub.choices) - set(sys.argv[3].split()))
+proc = open(sys.argv[5], encoding="utf-8").read()
+unused = {"record-findings", "observe-diff"}
+named = sorted(c for c in unused if c not in sub.choices or re.search(r"(?<![\w-])%s(?![\w-])" % c, proc))
+if named or "begin-round" not in proc:
+    sys.exit("다르다 — 부르지 않는 명령으로 뺐는데 절차서가 부르거나 엔진에 없다: %s" % named)
+kind = re.findall(r"(?m)^decision_log: \{kind: ([a-z_]+)", open(sys.argv[4], encoding="utf-8").read())
+if len(kind) != 1:
+    sys.exit("다르다 — 프로필의 decision_log 를 읽지 못했다: %s" % kind)
+if kind[0] != "doc_section":
+    unused.add("log-decision")
+writes = sorted(set(sub.choices) - set(sys.argv[3].split()) - unused)
 t = open(sys.argv[2], encoding="utf-8").read()
 i = t.find("**원장 쓰기 전 확인.**")
 j = t.find("`docreview_route.py` 의", i)
@@ -417,7 +429,7 @@ k = t.find("`docreview_state.py` 의", i)
 listed = sorted(re.findall(r"`([a-z][a-z-]*)`", t[k:j])) if 0 <= i < k < j else None
 print("같다" if listed == writes else "다르다 — 문단 %s · 엔진 %s" % (listed, writes))
 PY
-  assert_eq "$(cat "$T/ac8-writes.txt")" "같다" "AC8: $(basename "$(dirname "$f")") 의 원장 쓰기 명령 문단 = 엔진 쓰기 하위 명령(도출)"
+  assert_eq "$(cat "$T/ac8-writes.txt")" "같다" "AC8: $(basename "$(dirname "$f")") 의 원장 쓰기 명령 문단 = 그 자리가 부르는 엔진 쓰기 하위 명령(도출)"
 done
 # 결정 줄 펜스 — 원장이 없으면 쓰지 않고 알린다 · 표지 주인이면 엔진이 줄을 쓰고 출처를 남긴다 · 남의 표지면 rc 3 으로 멈춘다.
 ddoc="$repo/docs/b-design.md"; printf '# B\n\n## 결정 기록\n\n- B1 · 결정 · 2026-10-19 · 처음 — 「네」\n' > "$ddoc"

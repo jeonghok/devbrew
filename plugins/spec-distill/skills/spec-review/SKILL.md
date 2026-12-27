@@ -100,10 +100,10 @@ esac
 
 <!-- review-candidates:begin -->
 ```bash
-SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라 — 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)." >&2; exit 1; }
 top="$(git rev-parse --show-toplevel)"
 SPECS="$(python3 "$SD/scripts/repo_defaults.py" get specs_dir --root "$top")" || SPECS=""
-[ -n "$SPECS" ] || { echo "[spec-distill] 설계문서 폴더를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
+[ -n "$SPECS" ] || { echo "[spec-distill] 설계문서 폴더를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다. 고치지 못하면: 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)." >&2; exit 1; }
 git -C "$top" -c core.quotePath=false log -n 50 --diff-filter=A --name-only --pretty=format: -- "${SPECS}*-design.md" | awk 'BEGIN{FS="\037"} NF && !seen[$NF]++' | while IFS= read -r p; do [ -e "$top/$p" ] && printf '%s/%s\n' "$top" "$p"; done | head -n 5
 git -C "$top" -c core.quotePath=false ls-files --others --exclude-standard -- "${SPECS}*-design.md" | while IFS= read -r p; do [ -e "$top/$p" ] && printf '%s/%s\n' "$top" "$p"; done
 ```
@@ -258,12 +258,12 @@ PROFILE="${CLAUDE_PLUGIN_ROOT}/references/docreview-profiles/design-doc.md"
 Read ${CLAUDE_PLUGIN_ROOT}/references/reviewing-document.md
 ```
 
-그 파일의 여덟 단계를 **한 턴 안에서** 돈다. 절차를 여기 복사하지 않는다 — 네 자리가 같은 절차를
+그 파일의 여덟 단계를 **한 턴 안에서** 돈다. 절차를 여기 복사하지 않는다 — 다른 자리도 같은 절차를
 쓰기 때문에 공유 정본에 두는 것이다. `--state-dir` 는 위 `$STATE_DIR` 이고, 상한은 그 문서가 정하는
-재리뷰 상한(기본 2 — 게이트 둘째 줄이 알린다)이다(라운드 4 이상은 사용자가 승인 게이트에서 열어야만 돈다).
+재리뷰 상한(기본 2 — 게이트 둘째 줄이 알린다)이다(상한 뒤의 라운드는 사용자가 승인 게이트에서 열어야만 돈다).
 
 **원장 쓰기 전 확인.** 절차서의 원장 쓰기 명령 — `docreview_state.py` 의 `init` · `begin-round` ·
-`record-findings` · `decide` · `fix` · `ask` · `defer` · `observe-diff` · `advice` · `declare-related` · `log-decision` · `gate-file`, `docreview_route.py` 의
+`decide` · `fix` · `ask` · `defer` · `advice` · `declare-related` · `log-decision` · `gate-file`, `docreview_route.py` 의
 `prepare-recritic` · `finalize`, `docreview_anchor.py check-intent` — 은 전부 같은 Bash 호출 안에서 아래 한 줄
 **다음에만** 부른다. rc 가 0 이 아니면 그 명령을 부르지 않고 사유를 보이고 멈춘다 — 다른 세션이 표지를 넘겨받았거나
 표지가 없다.

@@ -82,8 +82,8 @@ Use this skill when:
 
 | Signal | Action |
 |--------|--------|
-| Exact match, well-maintained, MIT/Apache | **Adopt** — install and use directly |
-| Partial match, good foundation | **Extend** — install + write thin wrapper |
+| Exact match, well-maintained, MIT/Apache | **Adopt** — after user approval, install and use directly |
+| Partial match, good foundation | **Extend** — after user approval, install + write thin wrapper |
 | Multiple weak matches | **Compose** — combine 2-3 small packages |
 | Nothing suitable found | **Build** — write custom, but informed by research |
 
@@ -102,7 +102,7 @@ that are relevant to the task and project in front of you.
 | MCP/docs tools | Available tool list | Fall back to official docs/web search |
 | Skills directory | `ls ~/.claude/skills ~/.codex/skills` where applicable | Say no local skill catalog was available |
 
-### Quick Mode (inline)
+### Quick Check (inline)
 
 Before writing a utility or adding functionality, mentally run through:
 

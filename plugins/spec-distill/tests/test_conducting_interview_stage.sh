@@ -73,11 +73,11 @@ CI_FM="$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$SKILL")"
 [ "$(grep -A1 -xF 'metadata:' <<<"$CI_FM" | grep -cxF '  cost_class: variable')" = "1" ] && ok "cost_class: variable (metadata 아래)" || no "cost_class not variable under metadata"
 [ "$(grep -c '^cost_class:' <<<"$CI_FM")" = "0" ] && ok "맨 위 cost_class 줄이 없다" || no "맨 위 cost_class 줄이 남았다"
 
-has 'R1.*사용자 말 그대로' "R1 사용자 말 그대로 ritual"
-has 'R2.*Landscape' "R2 Landscape ritual"
-has 'R3.*Skepticism' "R3 Skepticism ritual"
-has 'R4.*시행착오|R4.*Tried' "R4 Tried-&-Discarded ritual"
-has 'R5.*Open Question|R5.*OQ' "R5 Open-Questions ritual"
+has '^\| \*\*사용자 말 그대로\*\* \|' "사용자 말 그대로 ritual"
+has '^\| \*\*Landscape 수집\*\* \|' "Landscape ritual"
+has '^\| \*\*Skepticism 통과\*\* \|' "Skepticism ritual"
+has '^\| \*\*시행착오 기록\*\* \|' "Tried-&-Discarded ritual"
+has '^\| \*\*Open Questions 박제\*\* \|' "Open-Questions ritual"
 
 has 'check_brief\.py gate' "termination gate calls check_brief.py gate"
 has '차단|block|종료.*금지|finalize.*안' "gate is blocking on failure"
@@ -337,9 +337,9 @@ mig_block="$(awk '/^## In-flight state migration/{f=1;print;next} /^## /{f=0} f'
   || no "R1/state: migration 절의 orchestration 열거가 새 키와 다르다"
 mig_flat="$(tr '\n' ' ' <<<"$mig_block" | tr -s ' ')"
 # Ruling: 옛 문장 그대로 — 「`orchestration.research_dispatches` · `saturation_log`」 을 다른 테스트가 물지 않는다
-grep -qF '이 릴리스가 바꾼 키(`orchestration.research_dispatches` · `research_dispatches.open_researcher` · `research_limit` · `saturation_limit` · `research_log` · `research_log[].batch` · `saturation_log`)만' <<<"$mig_flat" \
-  && ok "R10/state: migration 절의 「이 릴리스가 바꾼 키」가 새 장치 칸 · 묶음 번호를 이름으로 댄다" \
-  || no "R10/state: migration 절의 「이 릴리스가 바꾼 키」 열거가 open_researcher · batch 를 빠뜨렸다"
+grep -qF '나중에 더해진 키(`orchestration.research_dispatches` · `research_dispatches.open_researcher` · `research_limit` · `saturation_limit` · `research_log` · `research_log[].batch` · `saturation_log`)만' <<<"$mig_flat" \
+  && ok "R10/state: migration 절의 「나중에 더해진 키」가 새 장치 칸 · 묶음 번호를 이름으로 댄다" \
+  || no "R10/state: migration 절의 「나중에 더해진 키」 열거가 open_researcher · batch 를 빠뜨렸다"
 # Ruling: 옛 문장 그대로 — 「`<k>` 로 (이월 방향)」 을 다른 테스트가 물지 않는다
 grep -qF '`coverage_mapper_dispatches: <k>` 는 `research_dispatches.coverage_mapper: <k>` 로' <<<"$mig_flat" \
   && ok "R1/state: 이월 — coverage_mapper_dispatches 값 보존" || no "R1/state: coverage_mapper_dispatches 이월 규칙 부재 — 상한 계수가 0 으로 되돌아간다"
@@ -353,7 +353,7 @@ grep -qE '옛 키 [^.]*`non_user_streak`[^.]*`touched`[^.]*를 \*\*지운다\*\*
   && ok "R1/state(양의 짝): 이월 뒤 옛 키 · non_user_streak · touched 를 지운다" || no "R1/state: 옛 키 삭제 규칙 부재 — 두 이름이 공존한다"
 grep -qF '`open_decisions` 는 부재 시 `[]`' <<<"$mig_flat" \
   && ok "AC13: open_decisions 기본값 []" || no "AC13: open_decisions 기본값 규칙 부재"
-# R10 — 직전 릴리스 세션(장치 칸 넷 · 기본 20 · 묶음 표지 없음)의 이월.
+# R10 — 먼저 만든 세션(장치 칸 넷 · 기본 20 · 묶음 표지 없음)의 이월.
 # Ruling: 옛 문장 그대로 — 「`open_researcher` 칸」 을 다른 테스트가 물지 않는다
 grep -qF '`open_researcher` 칸만 없으면 그 칸만 `0` 으로 더한다' <<<"$mig_flat" \
   && ok "R10/state: open_researcher 칸만 0 으로 더한다(다른 칸 값 보존)" || no "R10/state: open_researcher 칸 이월 규칙 부재"
@@ -362,20 +362,19 @@ grep -qF '옛 기본값(20)이어도 그대로 쓴다' <<<"$mig_flat" \
 grep -qF '각자 한 묶음이다' <<<"$mig_flat" \
   && ok "R10/state: 묶음 표지 없는 옛 블록 · 항목은 각자 한 묶음" || no "R10/state: 옛 블록 묶음 규칙 부재"
 # C2: 발동 조건이 «구조 통째 부재» 면 **실제 업그레이드 경로가 통째로 빠진다** —
-# 직전 릴리스 세션은 `coverage`·`orchestration` 을 이미 갖고 이 릴리스가 더한 세 키
-# (`reopened`·`reopen_log`·`coverage_mapper_dispatches`)만 없어서 어느 조건에도 안 걸린 채
+# 먼저 만든 세션은 `coverage`·`orchestration` 을 이미 갖고 나중에 더해진 키만 없어서 어느 조건에도 안 걸린 채
 # 그 키를 읽는 코드로 들어간다. spec §2.4 는 «부재 키는 기본값으로 추가» 다. 조건의 «단위»를
 # 잰다 — 위 열거 락은 무엇을 채우는지만 보고 언제 발동하는지는 안 본다.
 { [[ -n "$mig_block" ]] && grep -qF '판정은 **키 단위**다' <<<"$mig_block"; } \
   && ok "AC5/C2: migration 발동 판정이 «키 단위»다 (구조 부재로 좁히지 않는다)" \
-  || no "AC5/C2: migration 발동 판정이 키 단위가 아니다 — 직전 릴리스 세션이 어느 조건에도 안 걸린다"
+  || no "AC5/C2: migration 발동 판정이 키 단위가 아니다 — `coverage` 가 있는 세션이 어느 조건에도 안 걸린다"
 # 리터럴은 **body-unique** 여야 한다. «부재 키만» 은 이 절에 두 번 나와서(총칙 + orchestration
 # 적용례) 한쪽을 지워도 다른 쪽이 grep 을 계속 만족시킨다 — 실측으로 확인하고 총칙 문장에서만
 # 나는 리터럴로 좁혔다.
 grep -qF '이미 있는 값은 손대지 않는다' <<<"$mig_block" \
   && ok "AC5/C2: 이미 있는 값은 두고 부재 키만 채운다 (진행 중 인터뷰의 닫힘을 안 되돌린다)" \
   || no "AC5/C2: 부분 보충 총칙이 없다 — 있는 값을 덮어쓸 수 있다"
-# 조건을 넓히면 «구세션 전용» 이던 `user_statements` 초기화가 직전 릴리스 세션까지 삼킬 수
+# 조건을 넓히면 «구세션 전용» 이던 `user_statements` 초기화가 `coverage` 가 있는 세션까지 삼킬 수
 # 있다. 그건 마이그레이션이 아니라 §6 원문의 손실이다. 범위 한정을 못 박는다.
 grep -qE '구세션에 한해|구세션에만' <<<"$mig_block" \
   && ok "AC5/C2: user_statements 초기화가 구세션으로 한정된다" \
@@ -751,7 +750,7 @@ grep -qw 'touched' "${t_corpus[@]}" && no "R1/C: touched 필드 잔존 (producti
 # R3 트리거 용어 교체 + OQ 좌표 (scoped)
 # OQ 좌표는 §3 이다 — 부정은 은퇴 좌표 §8 · §6 을, 긍정은 §3 을 잡는다.
 # R3 절차 분리: R3 절차 전문이 references/steelman.md 로 갔다(설계 §6.2). r3_block 은 그 파일에서
-# 뜬다. 파일 첫 헤딩이 `### R3 — Steelman` 이고 그 뒤로 `##`/`###` 헤딩이 없어야 블록이 파일
+# 뜬다. 파일 첫 헤딩이 `### Steelman 의심 게이트` 이고 그 뒤로 `##`/`###` 헤딩이 없어야 블록이 파일
 # 끝까지 간다(AC23) — 중간 헤딩 하나가 아래 부재 락 셋을 공허하게 만든다.
 STEELMAN="$FIN_DIR/steelman.md"
 [[ -f "$STEELMAN" ]] && ok "코퍼스: references/steelman.md 실재 (AC4)" || no "코퍼스: references/steelman.md 부재 (AC4)"
@@ -773,12 +772,12 @@ grep -qF '확인 RC<n> — {확인|반증|미확인}' "$STEELMAN" \
 grep -qF '확인 «행위» 는 한 번이고' "$STEELMAN" \
   && ok "AC12(산출자·1회): 확인 행위 1회 · 기록 두 자리가 명시됐다" \
   || no "AC12(산출자·1회): 행위 1회 / 기록 2자리 구분이 없다 — Step 2 를 두 번 돌게 읽힌다"
-r3_block="$(awk '/^### R3 — Steelman/{f=1;print;next} /^### /{f=0} /^## /{f=0} f' "$STEELMAN")"
+r3_block="$(awk '/^### Steelman 의심 게이트/{f=1;print;next} /^### /{f=0} /^## /{f=0} f' "$STEELMAN")"
 [[ "$(printf '%s\n' "$r3_block" | grep -c .)" -ge 40 ]] \
   && ok "R3: r3_block 이 40줄 이상 (공허 아님)" || no "R3: r3_block 이 비었거나 잘렸다 — 첫 헤딩 또는 중간 ##/### 헤딩을 보라 (AC23)"
 [[ "$(awk 'NR>1 && /^##(#)? /' "$STEELMAN" | grep -c .)" -eq 0 ]] \
   && ok "AC23: steelman.md 에 첫 줄 뒤 ##/### 헤딩 없음" || no "AC23: steelman.md 중간에 ##/### 헤딩 — r3_block 이 거기서 끊긴다"
-grep -q '^### R3 — Steelman' "$SKILL" && ok "R3: SKILL.md 에 R3 헤딩 유지" || no "R3: SKILL.md 의 R3 헤딩 소실"
+grep -q '^### Steelman 의심 게이트' "$SKILL" && ok "R3: SKILL.md 에 Steelman 헤딩 유지" || no "R3: SKILL.md 의 Steelman 헤딩 소실"
 grep -q 'references/steelman.md' "$SKILL" && ok "AC4: SKILL.md 가 steelman.md 를 가리킨다" || no "AC4: SKILL.md 포인터 부재"
 # C18 — neglect trigger 부재(반전) + 양성 짝(trigger 3값 · 검토 · 보류 · 새 어휘)
 grep -q 'coverage-mapper neglect' <<<"$r3_block" \
@@ -834,19 +833,19 @@ for lit in \
   grep -qF "$lit" <<<"$c0_flat" && ok "R3 추천 알림 충돌 0 항목: $lit" || no "R3 추천 알림 충돌 0 항목에 없음: $lit"
 done
 grep -qE 'defended|방어' <<<"$r3_block" && no "AC6: 옛 어휘 defended/방어 잔존" || ok "AC6: 옛 어휘 부재"
-# 5의례 표(`| R3 |` 행)는 r3_block 밖이다 — 그 블록은 이제 steelman.md 에서 뜨고, 표는 SKILL.md
+# 5의례 표(`Skepticism 통과` 행)는 r3_block 밖이다 — 그 블록은 이제 steelman.md 에서 뜨고, 표는 SKILL.md
 # 의 다른 절에 산다. 그래서 위 어휘 락이 닿지 않고, 그 자리가 조용히 옛 2값(`방어 또는 전환`)으로
 # 남았다. 요약 표는 독자가 절차 본문보다 **먼저** 믿는 자리라 따로 잠근다. 코퍼스는 $SKILL 전체.
 grep -q '방어 또는 전환' "$SKILL" \
-  && no "AC6: SKILL.md 에 옛 게이트 어휘 '방어 또는 전환' 잔존 (5의례 표 R3 행)" \
+  && no "AC6: SKILL.md 에 옛 게이트 어휘 '방어 또는 전환' 잔존 (5의례 표 Skepticism 행)" \
   || ok "AC6: SKILL.md 에 옛 게이트 어휘 '방어 또는 전환' 부재"
 # 양성 짝 — 부재 단언 혼자면 표 행을 통째로 지워도 통과한다(부재는 대상이 없을 때 가장 잘 통과한다).
-ritual_r3="$(grep -m1 '^| R3 |' "$SKILL")"
+ritual_r3="$(grep -m1 '^| \*\*Skepticism 통과\*\* |' "$SKILL")"
 { [[ -n "$ritual_r3" ]] \
     && grep -qF '유지 / 보완 / 전환 / 보류' <<<"$ritual_r3" \
     && grep -qF '검토 — steelman 0건' <<<"$ritual_r3"; } \
-  && ok "AC6: 5의례 표 R3 행이 4값 게이트 + steelman 0건 경로를 담는다 (부재락의 양성 짝)" \
-  || no "AC6: 5의례 표 R3 행이 없거나 새 어휘(유지/보완/전환/보류 · 검토 — steelman 0건)를 담지 않는다"
+  && ok "AC6: 5의례 표 Skepticism 행이 4값 게이트 + steelman 0건 경로를 담는다 (부재락의 양성 짝)" \
+  || no "AC6: 5의례 표 Skepticism 행이 없거나 새 어휘(유지/보완/전환/보류 · 검토 — steelman 0건)를 담지 않는다"
 for w in '재검토 열림' '재검토 사유 없음' '사용자 override'; do
   grep -q "$w" <<<"$r3_block" && ok "AC22: $w" || no "AC22: $w 부재"
 done
@@ -1147,12 +1146,12 @@ rites_block="$(awk '/^## 5 통과 의례/{f=1;print;next} /^## /{f=0} f' "$SKILL
 # CHANGELOG 가 「명칭 변경이 아니라 R&R 이동이다」라고 말하는 실체(«seed 가 가리키는 작업
 # 뒤의 진짜 문제» · «seed 의 문장을 되풀이하는 것은 통과가 아니다»)는 라벨(`Problem
 # Reframe`) 하나만 검사해서는 무방비다 — 라벨이 있고 통과 기준 산문이 rites_block 안 다른
-# 곳에 있어도(심지어 없어도) 만족된다. 그래서 세 사실을 **R1 표 행 하나**(물리적으로 한
+# 곳에 있어도(심지어 없어도) 만족된다. 그래서 세 사실을 **「사용자 말 그대로」 표 행 하나**(물리적으로 한
 # 줄)에서 함께 요구한다 — 관계는 "같은 행".
-r1_row="$(grep -E '^\|[[:space:]]*R1[[:space:]]*\|' "$SKILL")"
+r1_row="$(grep -E '^\|[[:space:]]*\*\*사용자 말 그대로\*\*[[:space:]]*\|' "$SKILL")"
 { [[ -n "$r1_row" ]] && grep -qF '사용자 말 그대로' <<<"$r1_row" && grep -qF '원문 그대로 인용' <<<"$r1_row"; } \
-  && ok "R1/I: R1 행 = 사용자 말 그대로 · root_problem 원문 인용" \
-  || no "R1/I: R1 행에 「사용자 말 그대로」와 원문 인용이 함께 있지 않다"
+  && ok "R1/I: 의례 표 행 = 사용자 말 그대로 · root_problem 원문 인용" \
+  || no "R1/I: 의례 표 한 행에 「사용자 말 그대로」와 원문 인용이 함께 있지 않다"
 reframe_corpus=("${CI_ALL[@]}" "$REPO_ROOT/plugins/spec-distill/agents/"*.md)
 for tok in 'Problem Reframe' 'Reframed Problem' '되풀이하는 것은 통과가 아니다' '재구성 동의 S' '문제의 현재 재구성' '재구성된 문제정의' 'R1 문제정의' '한 문장으로 재구성'; do
   grep -qF -- "$tok" "${reframe_corpus[@]}" && no "R1/I: 옛 재구성 문구 «${tok}» 잔존" || ok "R1/I: «${tok}» 없음"
@@ -1165,7 +1164,7 @@ grep -qF 'root_problem = 사용자 원문 인용 S' <<<"$close_flat" \
 grep -qF '사용자 문제 서술은 다시 쓰지 않는다' <<<"$round_block" \
   && ok "R1/I(양의 짝): «지금 이해» 정의가 재구성을 요구하지 않는다" || no "R1/I(양의 짝): «지금 이해» 새 정의 부재"
 
-# --- 탐색 경계 (### R2 절 스코프 — rites_block 보다 좁다: R1/R3 텍스트로부터
+# --- 탐색 경계 (`### 웹 Landscape` 절 스코프 — rites_block 보다 좁다: 다른 의례의 텍스트로부터
 # 오는 우연한 co-occurrence 를 배제) ---
 # 경계 — framing 의 탐색은 사용자에게 물어서 메우고, 바깥을 보는 것은 interview 의 R&R
 # 이다. 이 문장이 없으면 두 단계의 질문이 어느 쪽 것인지 실행 시점에 판정 불가다.
@@ -1173,9 +1172,9 @@ grep -qF '사용자 문제 서술은 다시 쓰지 않는다' <<<"$round_block" 
 # 이 단언이 묶는 것은 **한 문장 안의 관계**다 — `intent-sync` 이라는 주어와 `웹`
 # 부정이 **같은 문장**에 함께 있어야 한다. `framing` 존재와 `웹...보지 않` 존재를 절
 # 전체에서 각각 독립으로만 요구하면, 경계 문단이 통째로 지워지고 절 안의 무관한 다른
-# 문장이 `framing`과 `웹...보지 않`을 따로 공급해도 만족된다 — `### R2` 는 interview
+# 문장이 `framing`과 `웹...보지 않`을 따로 공급해도 만족된다 — 그 절은 interview
 # 자신의 웹 kill switch 가 문서화되는 자리라 그런 문장이 자연스럽게 존재한다. 절 스코프를
-# `### R2 — 웹 Landscape`(rites_block 전체가 아니라)로 좁히는 것만으로는 이 결속이 안
+# `### 웹 Landscape`(rites_block 전체가 아니라)로 좁히는 것만으로는 이 결속이 안
 # 생긴다 — 절이 좁아도 그 안의 다른 문장이 여전히 두 사실을 따로 공급할 수 있기 때문이다.
 #
 # 관계를 세우려면 셋이 함께 있어야 한다. ① 절 스코프(위). ② 개행을 공백으로 접어 rewrap
@@ -1184,7 +1183,7 @@ grep -qF '사용자 문제 서술은 다시 쓰지 않는다' <<<"$round_block" 
 # `[^.]`(마침표 제외)로 묶는다 — `.` 는 마침표도 매치하므로 한쪽 홉이라도 `.`를 쓰면 그
 # 홉이 문장 경계를 넘어 다른 문장의 토큰과 결합할 수 있다. 어미 변화(보지 않는다/보지
 # 않고/보지 않으며)는 어간 매치로 흡수한다.
-r2_block="$(awk '/^### R2 — 웹 Landscape/{f=1;print;next} /^### /{f=0} /^## /{f=0} f' "$SKILL")"
+r2_block="$(awk '/^### 웹 Landscape/{f=1;print;next} /^### /{f=0} /^## /{f=0} f' "$SKILL")"
 r2_flat="$(tr '\n' ' ' <<<"$r2_block" | tr -s ' ')"
 grep -qE 'intent-sync[^.]{0,60}웹[^.]{0,20}보지 않' <<<"$r2_flat" \
   && ok "R2(v0.41.0): 탐색 경계 명시 (intent-sync…웹…보지 않, 한 문장 결속, rewrap-tolerant)" \
@@ -1413,7 +1412,7 @@ grep -qF '어느 자리든(경로 (a) · repo-researcher · coverage-mapper · b
   || no "AC10(산출자·조건): admit 조건이 산출자 넷을 다 덮지 않는다(또는 극성 반전) — mapper·prober·steelman 경로가 ④ 에 막힌다"
 # 그 문장을 나머지 산출자 절이 가리킨다 — 각 절을 읽는 턴이 C43 절을 안 읽고 지나가도 admit 이 돈다.
 i2_prober="$(awk '/^## blind-spot-prober dispatch/{f=1;next} /^## /{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
-i2_r3="$(awk '/^### R3 — Steelman/{f=1;next} /^##+ /{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
+i2_r3="$(awk '/^### Steelman 의심 게이트/{f=1;next} /^##+ /{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
 i2_repo="$(awk '/^\*\*`repo-researcher` dispatch\*\*/{f=1} f&&/^$/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
 i2_d6="$(awk '/^\*\*첫 dispatch 의 검증 의무\*\*/{f=1} f&&/^$/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
 for pair in "D6:$i2_d6" "prober:$i2_prober" "steelman(R3):$i2_r3" "repo:$i2_repo"; do
