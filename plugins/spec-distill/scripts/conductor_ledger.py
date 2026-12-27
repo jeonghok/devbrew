@@ -32,7 +32,7 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   record --human K --roadmap R --job J [--plan n] [--gate G]   리더 세션 기록의 질문 창 답에서만 사람 줄을 적는다.
                                                        0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 확인 못 함
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
-                                                       0 모두 지남 · 1 그 밖 · 2 사용법 · 3 읽지 못함
+                                                       0 모두 지남(같은 관문의 뒤 줄이 지난 낡음 포함) · 1 그 밖 · 2 사용법 · 3 읽지 못함
   defer-answer --spec <설계문서 | 산출물> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글 [--roadmap R]
                                                        미룸 답 줄. 과제 폴더 밖 산출물의 형식은 --roadmap 으로, 안 주면 문서
                                                        머리말의 roadmap: 으로 가른다
@@ -2277,7 +2277,7 @@ def _check_traces(rs, team, job: str, tips: list) -> tuple:
 
 
 NOT_COUNTED = "줄로 세지 않는다"
-RENEWED = "승인한 판 뒤에 본문이 바뀌었지만, 뒤에 다시 승인받은 줄이 지금 본문으로 지난다 — 할 일이 없다"
+RENEWED = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문의 뒤 줄이 지금 본문으로 지난다 — 할 일이 없다"
 
 
 def _counts_off(scope, raw: str) -> bool:
@@ -2301,9 +2301,12 @@ def _retry_of(gate: str) -> tuple:
 
 
 def _renewed(got, later: list) -> bool:
-    """낡은 줄 뒤에 같은 관문의 줄이 지났는가 — 본문을 고쳐 다시 승인받은 것이다."""
+    """낡은 줄 뒤에 같은 관문의 줄이 지났는가 — 본문을 고친 뒤 다시 승인받았거나 그 관문을 건너뛴 것이다."""
     def gate(verdict):
-        return verdict.line.kind, verdict.line.plan, verdict.line.gate
+        line = verdict.line
+        if line.kind in (HL.KIND_SPEC, HL.KIND_PLAN):
+            return HL.gate_name(line.kind, line.plan)   # 그 관문의 건너뜀 줄이 관문 칸에 적는 이름
+        return line.gate or line.kind
     return got.verdict == HL.STALE and any(x.verdict == HL.PASS and gate(x) == gate(got) for x in later)
 
 
@@ -2323,7 +2326,7 @@ def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
 
 def c_human_check(root, a) -> int:
     """human-check — 그 과제의 사람 줄마다 대조 판정을 보이고, 관문 표로 있어야 하는데 줄이 하나도 없는 자리를 드러낸다(J24).
-    낡은 줄은 뒤에 다시 승인받은 줄이 지나면 실패로 치지 않는다. 아무것도 쓰지 않는다. 0 모두 지남 · 1 지나지 못한 줄이나 없는 줄 · 2 사용법 · 3 읽지 못함."""
+    낡은 줄은 같은 관문의 뒤 줄(다시 승인 · 건너뜀)이 지나면 실패로 치지 않는다. 아무것도 쓰지 않는다. 0 모두 지남(그런 낡은 줄 포함) · 1 그 밖의 지나지 못한 줄이나 없는 줄 · 2 사용법 · 3 읽지 못함."""
     team, rs, reader, main, branches, merged, plain, warns = _check_job(root, a)
     pick, open_tips, notes = _check_tips(rs, branches, merged, main)
     every = reader.job_tips(branches)
