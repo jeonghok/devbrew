@@ -223,6 +223,20 @@ class Docs(TCL.Repo):
         text = "---\nroadmap: %s\n---\n\n%s" % (roadmap, SPEC)
         return self.doc(name, text), text
 
+    def inner(self, layout):
+        """로드맵(E1 의 산출물이 docs/named.md)은 바깥 checkout 에만 있고 문서는 안쪽 worktree 에 있다 — 그 뒤 self.w 는 안쪽이다.
+        문서의 (경로, 글)."""
+        roadmap, out = "plan/late/roadmap.md", self.w / "plan/late"
+        out.mkdir()
+        text = (self.w / TCL.RM).read_text(encoding="utf-8")
+        (out / "roadmap.md").write_text(text.replace("type: roadmap\n", "type: roadmap\n" + layout), encoding="utf-8")
+        wt = self.w / ".claude/worktrees/a"
+        TCL.sh(self.w, "worktree", "add", "-q", "-b", "feature/a", str(wt))
+        self.assertFalse((wt / roadmap).exists())
+        self.w = wt
+        (wt / "docs").mkdir()
+        return self.named(roadmap)
+
     def key(self, path, item, giver="E1"):
         return M.handoff_key(giver, path.relative_to(self.w).as_posix(), item)
 
@@ -379,6 +393,16 @@ class DeferAnswer(Docs):
                 self.assertEqual(rc, 3, out)
                 self.assertEqual(doc.read_text(encoding="utf-8"), text)
                 self.assertIn(name, out)
+
+    def test_old_roadmap_only_in_the_outer_checkout_is_read_there(self):   # 구현 대조가 로드맵을 찾는 자리와 같다
+        doc, text = self.inner("")
+        rc, out = self.answer(spec=doc)
+        line = "- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」" % self.key(doc, "항목 하나")
+        self.assertEqual((rc, doc.read_text(encoding="utf-8")), (0, text + line + "\n"), out)
+
+    def test_roadmap_only_in_the_outer_checkout_that_is_not_old_writes_nothing(self):   # 안쪽에는 적을 INTENT.md 가 없다
+        doc, text = self.inner("layout: team\n")
+        self.refused(3, self.answer(spec=doc), path=doc, text=text)
 
     def test_old_roadmap_argument_keeps_the_record_in_the_design(self):
         rc, out = self.answer("--roadmap", TCL.RM)
@@ -537,6 +561,13 @@ class HandoffConfirm(Docs):
         self.assertEqual(self.recv.read_text(encoding="utf-8"), self.RECEIVED + "\n## 지휘 기록\n\n- 넘김 확인 · E1 · %s · tests/t.py\n"
                          % self.key(doc, "넘길 일"))
         self.assertEqual(len(out.strip().splitlines()), 2, out)
+
+    def test_giver_document_of_a_roadmap_only_in_the_outer_checkout(self):
+        doc, _text = self.inner("")
+        recv = self.doc("r.md", self.RECEIVED)
+        rc, out = self.confirm(giver_spec=doc, spec=recv)
+        self.assertEqual((rc, recv.read_text(encoding="utf-8")), (0, self.RECEIVED + "\n## 지휘 기록\n\n- 넘김 확인 · E1 · %s · tests/t.py\n"
+                                                                  % self.key(doc, "넘길 일")), out)
 
     def test_giver_document_of_an_unread_roadmap_writes_nothing(self):
         doc, _text = self.named("plan/none/roadmap.md")

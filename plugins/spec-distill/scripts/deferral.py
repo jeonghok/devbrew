@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_bundle_coverage import deferred_rows, output_epics  # noqa: E402
+from check_bundle_coverage import deferred_rows, find_repo, output_epics  # noqa: E402
 from conductor_state import confirm_line  # noqa: E402
 from roadmap_model import (BLOCK_ID_RE, RECEIVER_DROP, RECEIVER_NEW, RECORD_HEADING, SAME_TEXT, FormatError,  # noqa: E402
                            answer_line, answers, confirmed_keys, field_list, frontmatter, handoff_key, parse_roadmap,
@@ -56,13 +56,14 @@ def _is_team(L, roadmap, text: str) -> bool:
 
 def _own_team_roadmap(L, root, doc: Path) -> Optional[str]:
     """문서 머리말의 `roadmap:` 이 가리키는 team 로드맵. `roadmap:` 이 없거나 옛 형식이면 None. 그 로드맵을 읽지 못하면 어느 자리에
-    적을지 모르므로 Fail(3)."""
+    적을지 모르므로 Fail(3). root 에 그 파일이 없으면 구현 대조(find_repo)처럼 바깥 checkout 의 것으로 형식을 가른다."""
     roadmap = unquote(frontmatter(L._read(doc)).get("roadmap", ""))
     if not roadmap:
         return None
     try:
-        text = L._read(Path(root) / roadmap)
-    except L.Fail as exc:
+        outer = None if os.path.lexists(os.path.join(str(root), roadmap)) else find_repo(str(doc), roadmap)
+        text = L._read(Path(outer.root if outer else root) / roadmap)
+    except (L.Fail, OSError) as exc:   # OSError — 바깥 폴더에 들어갈 권한이 없다
         raise L.Fail(3, "쓰지 않았다 — 문서의 roadmap: %s 의 형식(layout)을 확인하지 못했다: %s" % (roadmap, exc))
     return roadmap if _is_team(L, roadmap, text) else None
 
