@@ -263,10 +263,11 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
 
 - 계획 1
   - `plugins/spec-distill/skills/roadmap-draft/SKILL.md` · `references/pr-merge.md`
-  - `plugins/spec-distill/scripts/`: `roadmap_write.py` · `single_roadmap.py` · `team_layout.py` · `team_files.py` · `start_bundle.py` · `job_results.py` · `deferral.py` · `conductor_ledger.py` · `roadmap_status.py` · `team_check.py` · `check_bundle_coverage.py`
-  - `shared/settings/roadmap_model.py`. quality-gates 도 링크로 싣는 파일이라 두 플러그인의 판을 함께 올린다
+  - `plugins/spec-distill/scripts/`: `roadmap_write.py` · `team_write.py` · `single_roadmap.py` · `team_files.py` · `start_bundle.py` · `job_results.py` · `deferral.py` · `conductor_ledger.py` · `roadmap_status.py` · `team_status.py` · `team_check.py` · `check_bundle_coverage.py` · `user_words.py` · `walk_table.py`
+  - `shared/settings/roadmap_model.py` · `shared/settings/team_layout.py` · `shared/workspace/reclaim.py`. 셋 다 quality-gates 도 링크로 싣는 파일이라 두 플러그인의 판을 함께 올린다
   - `plugins/spec-distill/skills/epic-conductor/references/qg-review.md`
-  - `plugins/spec-distill/references/`: `single-roadmap.md` · `redecompose.md` · `conducting.md` · `conducting-team.md` · `conducting-step-4.md` · `conducting-step-5.md` · `conducting-step-6.md` · `conducting-step-7.md` · `conductor-dispatch.md` · `deferrals.md` · `team-files.md`(나뉘었으면 새 이름) · `roadmap-ontology.md`
+  - `plugins/spec-distill/references/`: `single-roadmap.md` · `redecompose.md` · `conducting.md` · `conducting-manual.md` · `conducting-team.md` · `conducting-step-1.md` · `conducting-step-4.md` · `conducting-step-5.md` · `conducting-step-6.md` · `conducting-step-7.md` · `conductor-dispatch.md` · `deferrals.md` · `team-files.md`(나뉘었으면 새 이름) · `user-words.md` · `roadmap-ontology.md`
+  - `plugins/spec-distill/README.md`
   - 역할 문서 worker 의 틀과 `docs/superpowers/roadmaps/worker/CLAUDE.md`
 - 계획 2
   - `plugins/spec-distill/scripts/`: `roadmap_write.py` · `single_roadmap.py` · `control_plane.py` · `conductor_status.py` · `conductor_branch.py`
