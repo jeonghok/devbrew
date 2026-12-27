@@ -342,14 +342,45 @@ def unloadable_line(problems: "list[tuple[str, int, str]]") -> str:
 
 # ── 리뷰 번들 블록 ───────────────────────────────────────────────────────────────
 
+# 목록 항목의 머리(겹친 것 포함)와 바로 뒤의 코드 펜스
+_LIST_FENCE_RE = re.compile(r"^ *(?:(?:[-*+]|\d{1,9}[.)]) {1,4})+(?=`{3}|~{3})")
+
+
+def _list_fences_flattened(text: str) -> str:
+    """목록 항목으로 연 코드 블록의 여는 줄과 닫는 줄만 열 0 으로 옮긴 글(줄 수는 그대로). `section6.fence_spans_in` 은 목록으로 여는
+    줄을 보지 않아, 들여 쓴 닫는 줄을 여는 줄로 읽고 그 뒤의 안팎을 뒤집는다. 닫는 줄은 여는 줄 다음에 처음 나오는 들여 쓴 펜스
+    줄 가운데 짝이 맞는 것이다. 들여 쓰지 않은 펜스 줄이 먼저 나오면 닫지 않은 목록 블록이라 그대로 둔다."""
+    spans, lines = section6.fence_spans_in, text.split("\n")
+    for i, line in enumerate(lines):
+        m = _LIST_FENCE_RE.match(line)
+        if not m or not spans(line[m.end():]):
+            continue
+        head = "\n".join(lines[:i]) + "\n"
+        before = spans(head)
+        if before and before[-1][1] == len(head):   # 이미 열린 코드 블록 안의 줄이다
+            continue
+        for j in range(i + 1, len(lines)):
+            bare = lines[j].lstrip(" ")
+            if not bare.startswith(("```", "~~~")) or not spans(bare):
+                continue
+            if bare == lines[j]:
+                break
+            pair = line[m.end():] + "\n" + bare + "\n"
+            if spans(pair)[0][1] != len(pair):
+                lines[i], lines[j] = line[m.end():], bare
+                break
+    return "\n".join(lines)
+
+
 def _refuse_fenced_decision_heading(text: str) -> None:
     """`section_body` 가 고를 `## 6` 제목 줄이 닫힌 코드 블록 안이면 `SectionsUnreadable` — 원문에 붙여 넣은 블록의 줄이다.
     닫히지 않은 코드 블록 안이면 거절하지 않는다(닫지 않고 붙인 로그 뒤의 진짜 절)."""
     found = [i for i, ok in srl.heading_lines(text, srl.DECISION_HEADING) if ok]
     if not found:
         return
-    pos = sum(len(line) + 1 for line in text.split("\n")[:found[0]])
-    t = text + "\n"   # 끝 줄바꿈이 없으면 닫힌 블록과 닫히지 않은 블록의 끝이 같다
+    flat = _list_fences_flattened(text)
+    pos = sum(len(line) + 1 for line in flat.split("\n")[:found[0]])
+    t = flat + "\n"   # 끝 줄바꿈이 없으면 닫힌 블록과 닫히지 않은 블록의 끝이 같다
     if any(a <= pos < b and b != len(t) for a, b in section6.fence_spans_in(t)):
         raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안에 있다 — 줄 %d"
                                  % (srl.DECISION_HEADING, found[0] + 1))

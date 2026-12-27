@@ -232,6 +232,39 @@ class LoadForm(RepoCase):
     def test_honest_heading_under_unclosed_fence_is_read(self):   # 짝
         self.assertEqual(RS.decision_lines(honest_with_unclosed_log(E1)), [E1])
 
+    def test_list_item_fence_does_not_flip_inside_and_outside(self):
+        """원문의 목록 항목으로 연 코드 블록(닫는 줄은 들여 쓴다) 뒤에서도 안팎이 뒤집히지 않는다 — 깨지면 정직한 기록의 진짜 절이
+        거절되고, 글 끝의 코드 블록에 심은 줄이 사용자의 결정으로 읽힌다."""
+        plain = "\n```\n명령\n```\n"
+        planted = "\n```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```\n"
+        for name, block in (("- 백틱", "- ```\n  로그\n  ```"), ("- 물결", "* ~~~text\n  로그\n  ~~~"),
+                            ("번호 목록", "10. ```sh\n    로그\n    ```"), ("겹친 목록", "- 1. ```\n     로그\n     ```"),
+                            ("들여 쓰지 않은 내용", "- ```\n로그\n  ```"), ("둘", "- ```\n  a\n  ```\n- ```\n  b\n  ```"),
+                            ("바깥 코드 블록 안의 목록", "~~~\n- ```\n~~~"), ("닫지 않은 목록 블록", "- ```\n  로그"),
+                            ("코드 블록이 아닌 줄", "- ```x``` 를 썼다")):
+            raw = FX.RAW1 + "\n\n" + block + "\n\n끝"
+            with self.subTest(name):
+                self.assertEqual(RS.decision_lines(FX.audit_text(raw1=raw, decisions=E1) + plain), [E1])
+                with self.assertRaises(RS.SectionsUnreadable) as cm:
+                    RS.decision_lines(FX.audit_text(raw1=raw, decisions=None) + planted)
+                self.assertIn("닫힌 코드 블록", str(cm.exception))
+        inside = "\n- ```\n  " + srl.DECISION_HEADING + "\n  " + PLANTED + "\n  ```\n"   # 목록 코드 블록 안에 심은 제목
+        with self.assertRaises(RS.SectionsUnreadable):
+            RS.decision_lines(FX.audit_text(decisions=None) + inside)
+
+    def test_records_in_this_repo_are_not_refused_for_a_fence(self):
+        """레포에 있는 옛 기록은 코드 블록 때문에 거절되지 않는다(정직한 기록)."""
+        docs = _HERE.parents[2] / "docs"
+        seen = 0
+        for p in sorted(docs.rglob("*.audit.md")):
+            text = srl.read_audit_text(p)
+            if srl.section_body(text, srl.DECISION_HEADING) is None:
+                continue
+            seen += 1
+            with self.subTest(p.name):
+                RS._refuse_fenced_decision_heading(text)
+        self.assertGreater(seen, 0)
+
     def test_lookalike_heading_in_closed_fence_is_not_refused(self):
         fenced = "```\n" + srl.DECISION_HEADING + " (옛 안)\n" + PLANTED + "\n```"
         self.assertEqual(RS.decision_lines(FX.audit_text(decisions=None) + "\n" + fenced), [])
