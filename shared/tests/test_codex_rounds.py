@@ -374,6 +374,7 @@ class Critique(Fences):
         self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
 
     def test_stopping_midway_closes_the_window_of_a_running_turn(self):
+        # `--now` 가 빠지면 도는 턴을 `codex_review.py` 의 WAIT_LIMIT(8분)까지 기다린 뒤에야 실패한다
         self.begin(1)
         self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
         self.begin_turn()
