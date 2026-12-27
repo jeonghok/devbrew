@@ -352,20 +352,30 @@ def _list_fences_flattened(text: str) -> str:
     줄을 보지 않아, 들여 쓴 닫는 줄을 여는 줄로 읽고 그 뒤의 안팎을 뒤집는다. 닫는 줄은 그 항목 안에서만 찾는다 — 내용 칸보다 덜
     들여 쓴 줄이 나오면 항목도 코드 블록도 거기서 끝난 것이라 그대로 둔다(뒤에 나오는 다른 블록의 펜스를 짝으로 삼지 않는다)."""
     spans, lines = section6.fence_spans_in, text.split("\n")
-    for i, line in enumerate(lines):
+
+    def closes(opener: str, line: str) -> bool:
+        pair = opener + "\n" + line + "\n"
+        return spans(pair)[0][1] != len(pair)
+
+    opener, i = None, 0   # opener: 지금 열린, 목록이 아닌 코드 블록의 여는 줄 — 그 안의 목록 꼴 줄은 글자일 뿐이다
+    while i < len(lines):
+        line, i = lines[i], i + 1
+        if opener is not None:
+            if closes(opener, line):
+                opener = None
+            continue
         m = _LIST_FENCE_RE.match(line)
         if not m or not spans(line[m.end():]):
+            if spans(line):
+                opener = line
             continue
-        head = "\n".join(lines[:i]) + "\n"
-        before = spans(head)
-        if before and before[-1][1] == len(head):   # 이미 열린 코드 블록 안의 줄이다
-            continue
-        for j in range(i + 1, len(lines)):
-            if lines[j].strip() and lines[j][:m.end()].strip(" "):
+        for j in range(i, len(lines)):
+            inner = lines[j].expandtabs(4)
+            if inner.strip() and inner[:m.end()].strip(" "):
                 break
-            pair = line[m.end():] + "\n" + lines[j][m.end():] + "\n"
-            if spans(pair)[0][1] != len(pair):
-                lines[i], lines[j] = pair.split("\n")[:2]
+            if closes(line[m.end():], inner[m.end():]):
+                lines[i - 1], lines[j] = line[m.end():], inner[m.end():]
+                i = j + 1
                 break
     return "\n".join(lines)
 
