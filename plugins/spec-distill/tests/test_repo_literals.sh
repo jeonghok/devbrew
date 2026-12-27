@@ -19,7 +19,7 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
 # 스크립트는 리더 쪽 것을 싣는다 — 지휘 문서가 부르는 것, 그것들이 불러오는 이 폴더의 모듈, qg_review_* · lookout_*.
-# 정본이 shared/ 에 있는 링크(reclaim.py 는 전부터 있어 둔다)와 roadmap_write.py 가 불러오는 결과물 검사 쪽 모듈(check_brief.py 들)은 싣지 않는다. 리더 쪽인데 뺀 것 넷은 걸리는 글자가 레포에 박은 값이 아니다:
+# 정본이 shared/ 에 있는 링크(reclaim.py 는 전부터 있어 둔다)와 single_roadmap.py · team_write.py 가 불러오는 결과물 쪽 모듈(check_brief.py · record_source.py 들)은 싣지 않는다. 리더 쪽인데 뺀 것 넷은 걸리는 글자가 레포에 박은 값이 아니다:
 #   conductor_state.py · job_guard.py — 이 플러그인 자신의 판을 읽는 `plugin.json` 경로(job_guard.py 는 설명의 `main..tip` 도)
 #   check_bundle_coverage.py — 설명 글의 「git show 로 읽은 글과 main 트리」
 #   roadmap_render.py — 머리 설명이 가리키는 설계문서 경로
