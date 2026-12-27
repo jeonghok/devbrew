@@ -102,6 +102,13 @@ g add -- "$J3I" && g commit -qm "E3 결정 둘" && g push -q origin feature/tm-e
 nb "$I" >/dev/null
 assert_eq "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "$(printf '이웃 에픽의 결정\n  E3 — %s\n    - 결정 · 2026-11-15 · 「이웃은 결과 파일만 읽는다」\n    - 넘김 확인 · E1 · 0123abcd · E1 의 읽기를 받는다' "$J3I")" \
   "이웃 결정: INTENT.md 결정 기록의 줄을 그대로(날짜 없는 넘김 확인 포함)"
+# 위험 번호표만 brief §5 와 달라도(형식 문제) 찾은 team 이웃의 결정은 그대로 낸다
+printf -- '- K1 — 위험 — 지어낸 줄\n' >> "$W/$RM"
+nb "$I" >/dev/null
+g checkout -q -- "$RM"
+assert_contains "$(cat "$T/out.txt")" "위험 번호표가 brief §5 위험 줄과 다르다" "양성 대조: team 로드맵에 위험 번호표가 다른 형식 문제가 있다"
+assert_eq "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "$(printf '이웃 에픽의 결정\n  E3 — %s\n    - 결정 · 2026-11-15 · 「이웃은 결과 파일만 읽는다」\n    - 넘김 확인 · E1 · 0123abcd · E1 의 읽기를 받는다' "$J3I")" \
+  "AC5(team): 형식 문제가 있어도 찾은 이웃의 결정은 낸다"
 # 있는데 못 읽음 — 브랜치 끝의 INTENT.md 객체(느슨한 파일)를 지운다: cat-file -e 가 「경로 없음」 이 아닌 실패를 낸다
 BLOB="$(g rev-parse "feature/tm-e3:$J3I")"
 BLOB_FILE="$W/.git/objects/$(printf '%s' "$BLOB" | cut -c1-2)/$(printf '%s' "$BLOB" | cut -c3-)"

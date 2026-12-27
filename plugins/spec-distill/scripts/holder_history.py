@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import datetime
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -26,14 +27,15 @@ _STAMP = "%Y-%m-%d %H:%M %z"
 def state_root(root) -> Path:
     """`state_path.state_root` 와 같은 자리 — 공용 git 디렉토리에서 얻고, git 이 실패하면 root 의 `.claude/spec-distill`."""
     try:
-        cp = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=str(root), capture_output=True, text=True,
+        cp = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=str(root), capture_output=True,
                             timeout=5, check=False)
     except (subprocess.TimeoutExpired, OSError):
         cp = None
-    if cp is None or cp.returncode != 0 or not cp.stdout.strip():
+    said = "" if cp is None else os.fsdecode(cp.stdout).strip()   # 로캘의 글자표로 풀지 않는다 — `state_path._common_dir` 와 같게
+    if cp is None or cp.returncode != 0 or not said:
         print("[spec-distill] state root fallback: cwd (%s) — main repo 미해석" % root, file=sys.stderr)
         return Path(root) / ".claude" / "spec-distill"
-    common = Path(cp.stdout.strip())
+    common = Path(said)
     return state_root_for_common(common if common.is_absolute() else (Path(root) / common).resolve())
 
 

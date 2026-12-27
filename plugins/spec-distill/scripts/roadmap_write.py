@@ -58,6 +58,7 @@ import team_write  # noqa: E402
 from roadmap_model import (  # noqa: E402
     DATE_RE, FormatError, brief_risk_numbers, brief_section, brief_universe, frontmatter, id_sort_key, parse_roadmap,
     quotes, section_body, strip_quotes, unquote)
+from state_path import git_tree  # noqa: E402
 
 RS = Path(__file__).resolve().parent / "roadmap_status.py"
 EXIT_TODO = 4   # 사람이 손으로 고칠 것이 남았다 — 쓴 뒤일 수도, 아무것도 쓰지 않았을 수도 있다
@@ -86,11 +87,12 @@ def git_top(path) -> Path:
     d = Path(os.path.realpath(str(path)))
     while not d.is_dir():
         d = d.parent
-    proc = subprocess.run(["git", "-C", str(d), "rev-parse", "--show-toplevel"],
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    if proc.returncode != 0:
+    top, kind, said = git_tree(d, timeout=None)   # 느린 git 을 기다린다 — 시간 제한으로 쓰기를 멈추지 않는다
+    if kind == "not_repo":
         raise Usage("git 작업 트리 밖이다: %s" % path)
-    return Path(os.path.realpath(proc.stdout.decode("utf-8").strip()))
+    if kind != "ok":
+        raise Usage("작업 트리를 확인하지 못했다 — %s: %s" % (said, path))
+    return Path(os.path.realpath(top))
 
 
 def rel(top: Path, path) -> str:
@@ -719,7 +721,7 @@ def main(argv=None) -> int:
     a = build_parser().parse_args(argv)   # 사용법 오류는 argparse 가 rc 2 로 끝낸다
     # 거절 머리는 명령이 정한다 — 거절한 쪽은 머리를 모른다
     head = ("[spec-distill] 결과 파일을 맞추지 않았다 — " if (a.cmd, getattr(a, "job_cmd", None)) == ("job", "sync")
-            else "[spec-distill] 로드맵을 쓰지 않았다 — ")
+            else "[spec-distill] 쓰지 않았다 — ")
     try:
         return COMMANDS[a.cmd](a)
     except Usage as exc:

@@ -162,7 +162,7 @@ python3 tools/compaction-check/compaction_check.py \
 
 | 경우 | 있어야 하는 기록 |
 |---|---|
-| 본문이 빠진 압축 | 압축 전에 부른 skill 이 다시 붙은 목록에 없다. `--skill` 로 불렀으면 `dropped_skills` 에 나온다. 모델이 `Skill` 도구로 부른 skill(`user-invocable: false` 인 것이 그렇다)은 `dropped_skills` 와 `observed.body_dropped` 에 잡히지 않으므로, `session_id` 의 대화 기록에서 압축 전의 `Skill` 호출을 찾아 그 이름이 `reattached` 에 없는지 본다. `--case resume` 으로 노린다 |
+| 본문이 빠진 압축 | 압축 전에 부른 skill 이 다시 붙은 목록에 없다. `--skill` 로 불렀으면 `dropped_skills` 에 나온다. 모델이 `Skill` 도구로 부른 skill(`user-invocable: false` 인 것이 그렇다)은 `dropped_skills` 와 `observed.body_dropped` 에 잡히지 않으므로, `session_id` 의 대화 기록에서 압축 전의 `Skill` 호출을 찾아 그 이름이 `reattached` 에 없는지 본다. `--case resume` 으로 노린다. 늘 되지는 않는다. claude 2.1.358 에서 도중에 끊고 재개해 압축한 세 번은 모두 본문의 앞 20,000자가 다시 붙었다. 만들지 못했으면 확인하지 못했다고 적는다 |
 | 하위 agent 의 압축 | `observed.subagent_compacted` 가 참이다 |
 | 단계 한가운데의 압축 | `mid_turn` 이 참이고, 돌린 쪽이 `before` 를 보고 단계 도중이었음을 확인했다. 도구는 skill 의 단계를 모르므로 `mid_turn` 만으로는 세지 않는다 |
 

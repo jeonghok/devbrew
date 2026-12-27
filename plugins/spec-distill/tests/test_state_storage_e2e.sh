@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R7 끝에서 끝 — seed 진입 · 상태 파일 · 이어 감 · 끝내기 커밋 · 두 세션 리뷰(표지 넘겨받기) · 원장 정리 · 링크 축.
+# R7 끝에서 끝 — 기록 진입 · 상태 파일 · 이어 감 · 끝내기 커밋 · 두 세션 리뷰(표지 넘겨받기) · 원장 정리 · 링크 축.
 # 실제 CLI 와 실제 SKILL 펜스를 한 흐름으로 돈다.
 set -u
 ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -35,7 +35,7 @@ nob() { no "$1"; printf '      출력: %s\n' "$2"; }   # 실패 이름은 고정
 in_sess() {   # in_sess <저장소> <sid> <스크립트> → 그 세션으로 저장소에서 돈 출력(rc 는 호출의 rc)
   ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID="$2" DEVBREW_SPEC_DISTILL_SESSION_ID="$2" bash -c "$3" 2>&1 )
 }
-mk() {   # mk <이름> → origin(bare) 을 가진 클론, 기능 브랜치 feature/e2e, origin/HEAD=main, seed · seed audit 커밋
+mk() {   # mk <이름> → origin(bare) 을 가진 클론, 기능 브랜치 feature/e2e, origin/HEAD=main, 의도 맞추기 기록 커밋
   local o="$T/$1-origin.git" c="$T/$1"
   git init -q --bare -b main "$o"; git clone -q "$o" "$c" 2>/dev/null
   git -C "$c" config user.email t@t.t; git -C "$c" config user.name t
@@ -43,32 +43,31 @@ mk() {   # mk <이름> → origin(bare) 을 가진 클론, 기능 브랜치 feat
   git -C "$c" remote set-head origin main >/dev/null 2>&1
   git -C "$c" switch -q -c feature/e2e
   mkdir -p "$c/docs/superpowers/interview"
-  printf -- '---\ntype: interview-seed\n---\n\n## 요청\n\n상태 저장을 끝에서 끝으로 잰다.\n' > "$c/docs/superpowers/interview/2026-10-15-e2e-interview.md"
-  printf -- '---\ntype: interview-seed-audit\nsession_id: sess-e2eseed0\n---\n\n## 1. 원문\n\n원문.\n' > "$c/docs/superpowers/interview/2026-10-15-e2e-interview.audit.md"
+  printf -- '---\ntype: intent-record\n---\n\n## 요청\n\n상태 저장을 끝에서 끝으로 잰다.\n' > "$c/docs/superpowers/interview/2026-10-15-e2e-interview.md"
   git -C "$c" add -- docs/superpowers/interview
-  git -C "$c" commit -q -m "docs(intent): seed"
+  git -C "$c" commit -q -m "docs(intent): record"
   printf '%s' "$c"
 }
 
 # ── 1. 픽스처 ─────────────────────────────────────────────────────────────────
-R="$(mk repo)"; D="$R/docs/superpowers/interview"; ND="$R/docs/superpowers/intent";   # seed 는 옛 폴더의 옛 꼴 — 새로 시작한 일은 새 폴더 · 새 꼴
- SEED="$D/2026-10-15-e2e-interview.md"
+R="$(mk repo)"; D="$R/docs/superpowers/interview"; ND="$R/docs/superpowers/intent";   # 기록은 옛 폴더의 옛 꼴 — 새로 시작한 일은 새 폴더 · 새 꼴
+ REC="$D/2026-10-15-e2e-interview.md"
 assert_eq "$(git -C "$R" branch --show-current) $(git -C "$R" symbolic-ref --short refs/remotes/origin/HEAD)" "feature/e2e origin/main" "1: 픽스처 — 기능 브랜치 위 · origin/HEAD 가 main"
 
-# ── 2. 세션 A — seed 로 진입해 상태 파일을 만든다 ────────────────────────────
-o="$(in_sess "$R" "$A" "ARG_PATH='$SEED'
+# ── 2. 세션 A — 기록으로 진입해 상태 파일을 만든다 ────────────────────────────
+o="$(in_sess "$R" "$A" "ARG_PATH='$REC'
 $ENTRY")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "context-state: NEW-SEED e2e-brief seed=docs/superpowers/interview/2026-10-15-e2e-interview.md" "2: 세션 A — seed 진입은 NEW-SEED <주제>-brief"
+assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "context-state: NEW-RECORD e2e-brief record=docs/superpowers/interview/2026-10-15-e2e-interview.md" "2: 세션 A — 기록 진입은 NEW-RECORD <주제>-brief"
 SP="$(cd "$R" && python3 "$SD/scripts/state_path.py" context-state --topic e2e-brief --date 2026-10-15)"; rc=$?
 assert_eq "$rc:$SP" "0:$ND/2026-10-15-e2e-brief-context.state.md" "2: 상태 파일 경로는 스크립트가 낸다(새 폴더 · 새 꼴 줄기)"
 mkdir -p "$ND"
-printf -- '---\ntype: context-state\nseed: docs/superpowers/interview/2026-10-15-e2e-interview.md\n---\n## 풀린 입력\n\n~~~~\n## 요청\n\n상태 저장을 끝에서 끝으로 잰다.\n~~~~\n\n## R1\n\n- 첫 라운드 기록.\n' > "$SP"
-assert_eq "$(sed -n '2,3p' "$SP" | tr '\n' '|')" "type: context-state|seed: docs/superpowers/interview/2026-10-15-e2e-interview.md|" "2: 상태 파일 첫 두 키"
+printf -- '---\ntype: context-state\nseed: 없음\nintent_record: docs/superpowers/interview/2026-10-15-e2e-interview.md\n---\n## 풀린 입력\n\n~~~~\n## 요청\n\n상태 저장을 끝에서 끝으로 잰다.\n~~~~\n\n## R1\n\n- 첫 라운드 기록.\n' > "$SP"
+assert_eq "$(sed -n '2,4p' "$SP" | tr '\n' '|')" "type: context-state|seed: 없음|intent_record: docs/superpowers/interview/2026-10-15-e2e-interview.md|" "2: 상태 파일 머리 키"
 
-# ── 3. 세션 B — 같은 seed 로 진입하면 묻고, 고른 후보로 다시 돌면 이어 간다 ─────────
-o="$(in_sess "$R" "$B" "ARG_PATH='$SEED'
+# ── 3. 세션 B — 같은 기록으로 진입하면 묻고, 고른 후보로 다시 돌면 이어 간다 ─────────
+o="$(in_sess "$R" "$B" "ARG_PATH='$REC'
 $ENTRY")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "context-state: ASK" "3: 세션 B — 같은 seed 의 끝나지 않은 상태 파일이 있으면 ASK"
+assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "context-state: ASK" "3: 세션 B — 같은 기록의 끝나지 않은 상태 파일이 있으면 ASK"
 cand="$(printf '%s\n' "$o" | sed -n 's/^candidate: //p')"
 assert_eq "$cand" "$SP" "3: ASK 의 후보는 세션 A 의 상태 파일 하나"
 o="$(in_sess "$R" "$B" "ARG_PATH='$cand'
@@ -152,10 +151,10 @@ assert_contains "$o" "문서 없는 원장 1개" "6: 정리가 문서 없는 원
 assert_eq "$(cat "$EVIL/keep.txt" 2>/dev/null)|$(cat "$T/sweep-outside.txt" 2>/dev/null)" "keep|keep2" "6: 정리가 원장 안의 링크를 따라 밖의 폴더 · 파일을 지우지 않았다"
 
 # ── 7. 링크 축 — 레포가 심을 수 있는 링크를 따라 쓰지 않는다 ─────────────────────
-L="$(mk linked)"; LD="$L/docs/superpowers/interview"; LSEED="$LD/2026-10-15-e2e-interview.md"
+L="$(mk linked)"; LD="$L/docs/superpowers/interview"; LREC="$LD/2026-10-15-e2e-interview.md"
 LOUT="$T/l-outside"; LFILE="$T/l-outside.txt"; mkdir -p "$LOUT" "$L/.claude/spec-distill"
 ln -s "$LOUT" "$L/.claude/spec-distill/.docreview"
-printf -- '---\ntype: interview-state\nseed: docs/superpowers/interview/2026-10-15-e2e-interview.md\n---\n## R1\n' > "$LFILE"
+printf -- '---\ntype: interview-state\nseed: 없음\nintent_record: docs/superpowers/interview/2026-10-15-e2e-interview.md\n---\n## R1\n' > "$LFILE"
 ln -s "$LFILE" "$LD/2026-10-15-e2e-brief-interview.state.md"
 LB="$LD/2026-10-15-e2e-brief-interview.md"
 printf -- '---\ntype: interview-brief\n---\n# l\n' > "$LB"; printf -- '---\ntype: interview-audit\n---\n# l\n' > "${LB%.md}.audit.md"
@@ -166,9 +165,9 @@ o="$(in_sess "$L" "$A" "ARG_PATH='$LD/2026-10-15-e2e-brief-interview.state.md'
 $ENTRY")"
 case "$(printf '%s\n' "$o" | tail -n 1)" in "context-state: REJECT "*) ok "7: 링크인 상태 파일로는 이어 가지 않는다(REJECT)" ;; *) nob "7: 링크인 상태 파일로 이어 갔다(REJECT 아님)" "$o" ;; esac
 rm -f "$LB"   # 끝나지 않은 인터뷰로 보이게 — 링크인 후보도 ASK 에 오르지 않는다
-o="$(in_sess "$L" "$A" "ARG_PATH='$LSEED'
+o="$(in_sess "$L" "$A" "ARG_PATH='$LREC'
 $ENTRY")"
-assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "context-state: NEW-SEED e2e-brief seed=docs/superpowers/interview/2026-10-15-e2e-interview.md" "7: 링크인 상태 파일은 이어 갈 후보가 아니다"
+assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "context-state: NEW-RECORD e2e-brief record=docs/superpowers/interview/2026-10-15-e2e-interview.md" "7: 링크인 상태 파일은 이어 갈 후보가 아니다"
 printf -- '---\ntype: interview-brief\n---\n# l\n' > "$LB"
 ln0="$(git -C "$L" rev-list --count HEAD)"
 o="$(in_sess "$L" "$A" "${COMMIT//"$PH"/$LB}")"

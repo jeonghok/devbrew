@@ -545,7 +545,7 @@ rs_last="$(tail -n 1 "$SCRATCH/rb46rsnv.alone.err" 2>/dev/null)"
 # 비슷한 문장이 first_cell 행에도 있어 파일 전체에서 찾으면 한 행이 갈래를 잃어도 통과한다.
 fc_row_ok() {   # fc_row_ok <SKILL 사본> — first_cell 행이 하나뿐이고 행 전체가 FC_ROW 와 글자 그대로 같은가. 보안 갈래의 확인이라 행 전체를 글자 그대로 문다(행을 고쳐 쓰면 FC_ROW 도 함께 고친다)
   local row FC_ROW
-  FC_ROW='| `1`(`first_cell`) | 첫 칸(`S1`)이 원자료 판결과 맞지 않는다 — 글자가 framing 기록과 다르거나 라벨이 판결과 어긋난다 | **차단 — 건너뛰지 않는다.** 검사 출력 `advisories` 의 「첫 칸 위반 — …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 판결대로 Step A 3 의 갈래를 다시 탄다(찾음이면 `place`, 아니면 그 갈래의 앵커 줄로 고쳐 쓴다). 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 고치지 않는다 |'
+  FC_ROW='| `1`(`first_cell`) | 첫 칸(`S1`)이 원자료 판결과 맞지 않는다 — 글자가 framing 기록과 다르거나 라벨이 판결과 어긋난다. 의도 맞추기 기록으로 시작한 일(상태 파일 머리에 `intent_record:` 칸이 있다)이면 글자가 그 기록 파일과 다를 때도 여기다(`record_mismatch`) — 첫 칸을 손으로 옮겨 적었거나, 실은 뒤에 첫 칸이나 기록이 바뀌었다 | **차단 — 건너뛰지 않는다.** 검사 출력 `advisories` 의 「첫 칸 위반 — …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 판결대로 Step A 3 의 갈래를 다시 탄다(찾음이면 `place`, 아니면 그 갈래의 앵커 줄로 고쳐 쓴다). `intent_record:` 칸이 있으면 첫 칸을 손으로 고치지 않고 `record_source.py place --interview <brief 경로>` 로 기록 전문을 다시 싣는다 — 그 앞의 비밀값 확인과 판결 줄마다 할 일도 Step A 3 의 그 갈래를 따른다. 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 고치지 않는다 |'
   [ "$(grep -cF '| `1`(`first_cell`) |' "$1")" = "1" ] || return 1
   row="$(grep -F '| `1`(`first_cell`) |' "$1")"
   [ "$row" = "$FC_ROW" ]

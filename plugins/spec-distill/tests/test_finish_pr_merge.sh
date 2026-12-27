@@ -142,6 +142,7 @@ case "$1 $2" in
     v=$(( $(cat "$FAKE_GH_DIR/views" 2>/dev/null || echo 0) + 1 )); echo "$v" > "$FAKE_GH_DIR/views"   # 이 실행의 몇 번째 읽기인가
     [ -z "${FAKE_VIEW_MERGED_AT:-}" ] || [ "$v" -lt "$FAKE_VIEW_MERGED_AT" ] || s=MERGED   # n 번째 읽기부터 MERGED(요청 직후의 늦은 반영)
     [ -z "${FAKE_HEAD_FROM2:-}" ] || [ "$v" -lt 2 ] || h="$FAKE_HEAD_FROM2"                # 둘째 읽기부터 다른 브랜치
+    [ -z "${FAKE_VIEW_FAIL_FROM2:-}" ] || [ "$v" -lt 2 ] || { echo 'error connecting to api.github.com' >&2; exit 1; }   # 둘째 읽기부터 읽지 못한다
     printf '{"number":%s,"state":"%s","headRefName":"%s","headRefOid":"%s","isCrossRepository":%s,"baseRefName":"%s","mergeCommit":null}\n' \
       "$3" "$s" "$h" "$(git --git-dir="$FAKE_REMOTE" rev-parse refs/heads/feature/x)" "${FAKE_CROSS:-false}" "${FAKE_BASE:-main}" ;;
   "pr checks")
@@ -261,12 +262,12 @@ js() {   # js <json 파일> <파이썬 식 — r 이 보고서>. 식은 이 테�
 status_of() { ( cd "$1" && git fetch -q origin && python3 "$SD/scripts/roadmap_status.py" --json "$ONE_RM" ) > "$T/single.json"; }   # status_of <작업 트리> → 받은 뒤의 상태 계산을 $T/single.json 에
 SHELL_ARGV=()
 run() {   # run <owner> <펜스 본문> [<PR 주소> [<끝 커밋>]] → 자리표를 바꿔 지금 셸(SHELL_ARGV)로 돈 출력. gh 호출은 $T/gh-<owner>/log 에 쌓인다
-  # BRIEF_REL 을 주면 brief 자리를 그 레포 상대 경로로 바꾼다. RUN_AT 을 주면 클론 대신 그 worktree 에서 돈다.
+  # BRIEF_REL 을 주면 brief 자리를 그 레포 상대 경로로 바꾼다. RUN_AT 을 주면 클론 대신 그 worktree 에서 돈다. RUN_FROM 을 주면 결과물 자리는 그대로 두고 cwd 만 바꾼다.
   local c="${RUN_AT:-$T/$1}"; local body="${2//"$PH"/$c/${BRIEF_REL:-$STEM.md}}"
   body="${body//"$UPH"/${3:-$UPH}}"
   body="${body//"$HPH"/${4:-$HPH}}"
   : > "$T/gh-$1/log"; : > "$T/gh-$1/sleeps"; : > "$T/gh-$1/mktemps"; rm -f "$T/gh-$1/views"
-  ( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" PATH="$T/bin:$PATH" FAKE_GH_LOG="$T/gh-$1/log" FAKE_GH_DIR="$T/gh-$1" \
+  ( cd "${RUN_FROM:-$c}" && CLAUDE_PLUGIN_ROOT="$SD" PATH="$T/bin:$PATH" FAKE_GH_LOG="$T/gh-$1/log" FAKE_GH_DIR="$T/gh-$1" \
       FAKE_SLEEP_LOG="$T/gh-$1/sleeps" FAKE_OWNER="$1" FAKE_REMOTE="$T/remotes/$1/r.git" "${SHELL_ARGV[@]}" "$body" 2>&1 )
 }
 ghlog() { cat "$T/gh-$1/log"; }
@@ -363,6 +364,24 @@ for sh_name in bash zsh; do
   assert_contains "$o" "[raw_source] 상태 파일을 읽지 못했다" "RC73: locate 가 표준 오류로 실패하면 그 줄이 출력에 있다"
   assert_eq "$(last "$o")" "roadmap-pr: OPEN https://github.com/$n/r/pull/7" "RC73: 읽지 못한 뒤에도 PR 을 연다(흐름 그대로)"
 
+  # 1c. 의도 맞추기 기록으로 시작한 일 — PR 본문이 상태 파일의 `intent_record:` 값을 댄다. 기록은 결과물과 같은 의도 폴더에 있어 밖의 파일로 세지 않는다
+  n="${P}record"; c="$(mknew "$n")" || { no "픽스처 $n"; continue; }
+  NB=docs/superpowers/intent/2026-10-15-t-context.md; RECREL=docs/superpowers/intent/2026-10-14-t-intent.md
+  git -C "$c" rm -q -r "$IDIR"; printf -- '---\ntype: intent-record\n---\n' > "$c/$RECREL"
+  printf -- '---\ntype: context-state\nseed: 없음\nintent_record: %s\n---\n' "$RECREL" > "$c/${NB%.md}.state.md"
+  git -C "$c" add -- docs; git -C "$c" commit -q -m "docs: record"
+  rm -f "$T/gh-$n/body"; o="$(BRIEF_REL="$NB" run "$n" "$pf")"
+  B="$(cat "$T/gh-$n/body" 2>/dev/null)"
+  assert_contains "$B" "$RECREL" "PR 본문(기록으로 시작함): 의도 맞추기 기록을 댄다"
+  assert_not_contains "$B" "framing 기록" "PR 본문(기록으로 시작함): framing 기록을 대지 않는다"
+  assert_contains "$o" "roadmap-pr-files: ONLY" "PR 본문(기록으로 시작함): 기록을 밖의 파일로 세지 않는다"
+  # 짝 — 그 값이 가리키는 파일이 없으면 대지 않는다
+  git -C "$c" rm -q "$RECREL"; git -C "$c" commit -q -m "docs: record gone"
+  rm -f "$T/gh-$n/body"; o="$(BRIEF_REL="$NB" run "$n" "$pf")"
+  B="$(cat "$T/gh-$n/body" 2>/dev/null)"
+  assert_contains "$B" "$NB" "PR 본문(기록 파일 없음): 결과물은 댄다"
+  assert_not_contains "$B" "$RECREL" "PR 본문(기록 파일 없음): 없는 기록을 대지 않는다"
+
   # 2. 이 레포 안 브랜치의 열린 PR 이 있으면 그것을 쓴다 — 다른 레포의 브랜치에서 온 PR 은 세지 않는다
   n="${P}reuse"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
   o="$(FAKE_PR_LIST='[{"url":"https://github.com/fork/r/pull/3","isCrossRepository":true},{"url":"https://github.com/'"$n"'/r/pull/5","isCrossRepository":false}]' run "$n" "$pf")"
@@ -396,7 +415,7 @@ for sh_name in bash zsh; do
   o="$(run "$n" "$pf")"
   assert_contains "$o" "roadmap-pr-files: MIXED" "넓은 §7: 그 폴더 아래 코드가 있으면 MIXED"
   assert_contains "$o" "  - src/app.py" "넓은 §7: 그 폴더의 코드를 목록에 보인다"
-  assert_contains "$o" "brief §7 의 로드맵 폴더가 정해진 로드맵 폴더 바로 아래가 아니다(위 사유) — 그 폴더의 파일도 밖의 파일로 센다: $c/src" "넓은 §7: 빼지 않은 사실과 폴더를 보인다"
+  assert_contains "$o" "brief §7 의 로드맵 폴더가 정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다(위 사유) — 그 폴더의 파일도 밖의 파일로 센다: $c/src" "넓은 §7: 빼지 않은 사실과 폴더를 보인다"
   assert_not_contains "$o" "roadmap-pr-files: ONLY" "넓은 §7: ONLY 를 내지 않는다"
   assert_contains "$o" "[spec-distill] 부모 폴더가 다르다: src 의 부모는 / 인데 정해진 폴더는 docs/superpowers/roadmaps/ 다(roadmaps_dir) — 그 폴더 바로 아래 경로를 준다" "값의 출처(짝 2): 넓은 §7 — 해결자의 사유 줄은 그대로 보인다"
   assert_not_contains "$o" "$SRC" "값의 출처: 넓은 §7 — 판정이 거부돼도 그 줄은 없다"
@@ -406,7 +425,7 @@ for sh_name in bash zsh; do
   o="$(BRIEF_REL=notes/b.md run "$n" "$pf")"
   assert_contains "$o" "roadmap-pr-files: MIXED" "인터뷰 폴더 밖의 brief: MIXED"
   assert_contains "$o" "  - notes/b.md" "인터뷰 폴더 밖의 brief: 그 폴더의 파일을 목록에 보인다"
-  assert_contains "$o" "brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유)" "인터뷰 폴더 밖의 brief: 빼지 않은 사실을 보인다"
+  assert_contains "$o" "brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유)" "인터뷰 폴더 밖의 brief: 빼지 않은 사실을 보인다"
   assert_contains "$o" "[spec-distill] 부모 폴더가 다르다: notes/b.md 의 부모는 notes/ 인데 정해진 폴더는 docs/superpowers/intent/ 다(intent_dir) — 그 폴더 바로 아래 경로를 준다 — 옛 의도 폴더(docs/superpowers/interview/)는 옛 꼴 이름" "값의 출처(짝 2): 인터뷰 폴더 밖의 brief — 해결자의 사유 줄은 그대로 보인다"
   assert_not_contains "$o" "$SRC" "값의 출처: 인터뷰 폴더 밖의 brief — 판정이 거부돼도 그 줄은 없다"
   # 걸러 낸 뒤에도 해결자의 줄은 stderr 로, 펜스의 줄은 stdout 으로 간다
@@ -414,7 +433,7 @@ for sh_name in bash zsh; do
 $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_contains "$e" "[spec-distill] 부모 폴더가 다르다: notes/b.md 의 부모는 notes/ 인데" "값의 출처(짝 2): 해결자의 사유 줄은 stderr 로 다시 나온다"
   assert_not_contains "$o" "부모 폴더가 다르다" "값의 출처(짝 2): 해결자의 사유 줄이 stdout 으로 옮겨 가지 않았다"
-  assert_contains "$o" "brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유)" "값의 출처(짝 2): 펜스의 줄은 stdout 그대로다"
+  assert_contains "$o" "brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유)" "값의 출처(짝 2): 펜스의 줄은 stdout 그대로다"
   assert_not_contains "$e$o" "$SRC" "값의 출처: stdout · stderr 어디에도 그 줄은 없다"
   # 임시 파일을 못 만들면 거르지 않고 그대로 돈다 — 판정의 종료 코드(거부)와 사유 줄은 그대로이고, 그때는 「값의 출처」 줄도 보인다
   o="$(FAKE_MKTEMP_FAIL=1 FAKE_PR_LIST='[{"url":"https://github.com/'"$n"'/r/pull/5","isCrossRepository":false}]' BRIEF_REL=notes/b.md run "$n" "$pf")"
@@ -422,7 +441,7 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_contains "$o" "mktemp: mkstemp failed" "임시 파일 실패(거부되는 판정): 전제 — mktemp 가 실패했다"
   assert_contains "$o" "roadmap-pr-files: MIXED" "임시 파일 실패(거부되는 판정): MIXED"
   assert_contains "$o" "  - notes/b.md" "임시 파일 실패(거부되는 판정): 판정의 거부가 그대로 읽힌다 — 그 폴더의 파일을 목록에 보인다"
-  assert_contains "$o" "brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유)" "임시 파일 실패(거부되는 판정): 판정의 거부가 그대로 읽힌다 — 빼지 않은 사실을 보인다"
+  assert_contains "$o" "brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유)" "임시 파일 실패(거부되는 판정): 판정의 거부가 그대로 읽힌다 — 빼지 않은 사실을 보인다"
   assert_contains "$o" "[spec-distill] 부모 폴더가 다르다: notes/b.md 의 부모는 notes/ 인데" "임시 파일 실패(거부되는 판정): 사유 줄이 보인다"
   assert_eq "$(printf '%s\n' "$o" | grep -c "^\[spec-distill\] ${SRC}: ")" "2" "임시 파일 실패(거부되는 판정): 거르지 않아 「값의 출처」 줄이 판정마다 보인다"
   # 3d. 파일을 세지 못하면 UNKNOWN — ONLY 를 내지 않아 「머지」를 권하지 않는 쪽으로 간다
@@ -457,6 +476,28 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_contains "$o" "roadmap-pr-files: MIXED" "old_seed_pr_files_only(짝): 옛 폴더의 원자료 밖 파일이 있으면 MIXED"
   assert_contains "$o" "  - $IDIR/notes.md" "old_seed_pr_files_only(짝): 그 파일을 목록에 보인다"
   assert_not_contains "$o" "  - $IDIR/2026-10-01-s-interview" "old_seed_pr_files_only(짝): 원자료 두 파일은 목록에 없다"
+
+  # 3g. git 저장소 밖과 git 이 거부한 자리 — 세 펜스가 두 갈래를 가른다. 마지막 판결 줄과 종료 코드는 둘이 같고 gh 를 부르지 않는다
+  n="${P}reject"; mkdir -p "$T/gh-$n" "$T/$n-dir" "$T/remotes/$n"
+  git init -q -b main "$T/$n-base"; git -C "$T/$n-base" -c user.name=t -c user.email=t@t.t commit -q --allow-empty -m init
+  git init -q "$T/$n-v99"; git -C "$T/$n-v99" config core.repositoryformatversion 99
+  git -C "$T/$n-base" worktree add -q --detach "$T/$n-cut" 2>/dev/null; rm -rf "$T/$n-base/.git/worktrees/$n-cut"
+  for d in dir v99 cut; do mkdir -p "$T/$n-$d/$IDIR"; printf 'x\n' > "$T/$n-$d/$STEM.md"; done
+  if git -C "$T/$n-dir" rev-parse --show-toplevel >/dev/null 2>&1; then no "전제: $T/$n-dir 가 git 저장소 안이다 — 아래 칸이 공허하다"; fi
+  U0="https://github.com/$n/r/pull/7"; H0=0000000000000000000000000000000000000000
+  for f in "pf|PR 을 열지 않았다|roadmap-pr: NONE" "mf|머지하지 않았다|roadmap-merge: NONE" "rf|머지됐는지 다시 확인하지 못했다|roadmap-merge: NONE"; do
+    IFS='|' read -r fv said verdict <<<"$f"
+    o="$(RUN_AT="$T/$n-dir" run "$n" "${!fv}" "$U0" "$H0")"; rc0=$?
+    assert_eq "$rc0|$(last "$o")" "0|$verdict" "git 밖(${fv}): 종료 코드와 판결"
+    assert_contains "$o" "[spec-distill] ${said} — git 저장소가 아니다. " "git 밖(${fv}): 저장소가 아니라는 줄"
+    for d in v99 cut; do
+      o="$(RUN_AT="$T/$n-$d" RUN_FROM="$T/$n-dir" run "$n" "${!fv}" "$U0" "$H0")"; rc=$?
+      assert_eq "$rc|$(last "$o")" "$rc0|$verdict" "git 이 거부함(${fv} · ${d}): 종료 코드와 판결이 git 밖과 같다"
+      assert_contains "$o" "[spec-distill] ${said} — 작업 트리를 확인하지 못했다 — fatal:" "git 이 거부함(${fv} · ${d}): 확인하지 못했다는 것과 git 의 말"
+      assert_not_contains "$o" "git 저장소가 아니다" "git 이 거부함(${fv} · ${d}): 저장소가 아니라고 하지 않는다"
+      assert_eq "$(ghlog "$n")" "" "git 이 거부함(${fv} · ${d}): gh 를 부르지 않는다"
+    done
+  done
 
   # 4. gh 실패(인증) — push 하기 전에 멈춘다
   n="${P}auth"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
@@ -520,6 +561,23 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_eq "$(printf '%s\n' "$o" | grep -c "^${MARK}\$")" "1" "대기열: 요청 표시 줄은 하나다"
   assert_eq "$(git -C "$c" rev-parse refs/remotes/origin/main)" "$before" "대기열: 머지 전이라 origin 을 받지 않는다"
 
+  # 7b. 머지 요청 뒤 PR 을 다시 읽지 못함 — 머지됐는지 모른다. gh 가 받아들인 뒤(ok) · 거절한 뒤(reject)
+  # 짝: 읽은 값이 있을 때는 7(대기열) · 12b(다른 브랜치)
+  for how in ok reject; do
+    n="${P}noread-$how"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
+    o="$(run "$n" "$pf")"; URL="https://github.com/$n/r/pull/7"; H="$(head_of "$o")"
+    before="$(omain "$n")"
+    o="$(FAKE_MERGE=$how FAKE_VIEW_FAIL_FROM2=1 run "$n" "$mf" "$URL" "$H")"
+    assert_eq "$(last "$o")" "roadmap-merge: NONE" "다시 읽지 못함(${how}): 마지막 줄이 판결(NONE)"
+    assert_contains "$o" "머지됐는지 확인하지 못했다(PR 을 읽지 못했다)" "다시 읽지 못함(${how}): 확인하지 못했다고 한다"
+    assert_grep "$o" "확인하지 못했다.*${URL}\$" "다시 읽지 못함(${how}): 그 줄에 PR 주소가 있다"
+    for w in "머지하지 않았다" "아직 머지되지 않았다" "PR 을 머지했다" "다음 방식을 시도한다"; do
+      assert_not_contains "$o" "$w" "다시 읽지 못함(${how}): 「${w}」 고 하지 않는다"
+    done
+    assert_eq "$(ghlog "$n" | grep -c "^pr merge ")" "1" "다시 읽지 못함(${how}): 다음 머지 방식을 시도하지 않는다"
+    assert_eq "$(omain "$n")" "$before" "다시 읽지 못함(${how}): origin 을 받지 않는다"
+  done
+
   # 8. 머지 뒤 origin 을 받지 못함 — 알리고 판결은 MERGED
   n="${P}nofetch"; c="$(mk "$n")" || { no "픽스처 $n"; continue; }
   o="$(run "$n" "$pf")"; URL="https://github.com/$n/r/pull/7"; H="$(head_of "$o")"
@@ -543,6 +601,8 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_contains "$o" "CI 검사를 30분 기다려도 끝나지 않았다" "검사가 끝나지 않음: 기다림 상한에서 멈춘다"
   assert_not_contains "$o" "roadmap-merge-requested" "검사가 끝나지 않음: 기다리는 동안에는 표시 줄이 없다"
   wp="$(cat "$T/gh-$n/watch.pid" 2>/dev/null)" || wp=""
+  # 펜스가 낸 kill 이 닿아 프로세스가 사라지기까지 조금 걸린다 — 3초까지 기다린 뒤에 본다
+  for _ in $(seq 1 30); do [ -n "$wp" ] && kill -0 "$wp" 2>/dev/null || break; sleep 0.1; done
   [ -n "$wp" ] && ! kill -0 "$wp" 2>/dev/null && ok "검사가 끝나지 않음: 기다리던 gh 를 끝냈다" || nob "검사가 끝나지 않음: 기다리던 gh 가 남았다" "pid ${wp:-없음}"
   o="$(FAKE_WAYS='{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true}' FAKE_CHECKS=pass run "$n" "$mf" "$URL" "$H")"
   L="$(ghlog "$n")"

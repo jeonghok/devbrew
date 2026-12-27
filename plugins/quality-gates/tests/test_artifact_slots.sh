@@ -39,6 +39,7 @@ SID=artslots0001
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 [ -n "${TMP}" ] && [ -d "${TMP}" ] || { echo "mktemp -d 실패"; exit 1; }
 trap 'rm -rf "${TMP}"' EXIT
+TMP="$(cd "$TMP" && pwd -P)" || exit 1   # TMPDIR 이 / 로 끝나면 // 가 남아 스크립트가 낸 경로와 글자가 다르다
 
 mkrepo() {   # mkrepo <폴더> — 추적되는 doc.md 하나
   mkdir -p "$1" && git -C "$1" init -q -b main && git -C "$1" config user.name t \

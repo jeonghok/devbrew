@@ -630,12 +630,12 @@ def _check_spec_tree(root: Path, spec: Path) -> None:
         raise Stop(3, "설계문서를 찾지 못했다: %s" % spec)
     try:
         top = W.git_top(spec.parent)
-    except W.Usage:
-        raise Stop(3, "설계문서가 있는 git 작업 트리를 찾지 못했다: %s" % spec)
+    except W.Usage as exc:
+        raise Stop(3, "설계문서가 있는 git 작업 트리를 찾지 못했다: %s — %s" % (spec, exc))
     try:
         here = W.git_top(root)
-    except W.Usage:
-        raise Stop(3, "이 세션의 git 작업 트리를 찾지 못했다: %s" % root)
+    except W.Usage as exc:
+        raise Stop(3, "이 세션의 git 작업 트리를 찾지 못했다: %s — %s" % (root, exc))
     if top != here:
         raise Stop(1, "설계문서가 이 세션과 다른 작업 트리에 있다: %s (이 세션 %s)" % (top, here))
     why = state_path.inside_root(state_path.physical_cwd_prefix(str(spec), os.getcwd()), str(top))   # 승인 줄 · 커밋 펜스와 같은 판정
