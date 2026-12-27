@@ -307,7 +307,7 @@ def _merge_s6(b6: str, a6: str) -> str:
 def _section4_index(brief: str) -> dict:
     """§4 «key» → 그 key 가 머리 줄에 있는 항목(머리 줄 + 들여쓴 본문 줄). 항목 규칙은 게이트의
     `brief_body.section4_items` 하나다. 본문 줄에만 있는 key 는 그 항목으로 간다. 항목 밖 줄의 key 는 세지 않는다.
-    본문 줄은 원문의 들여쓰기 그대로 싣는다 — `section4_items` 는 앞뒤 공백을 걷어 내므로 원래 줄을 차례로 찾는다."""
+    머리 줄과 본문 줄은 원문의 들여쓰기 그대로 싣는다 — `section4_items` 는 앞뒤 공백을 걷어 내므로 원래 줄을 차례로 찾는다."""
     out = {}
     s4 = _body(brief, "## 4.")
     raw = iter(brief_body.split_lines(brief_body.FENCE_RE.sub("", s4)))   # `section4_items` 가 읽는 줄과 같다
@@ -317,8 +317,8 @@ def _section4_index(brief: str) -> dict:
 
     items = []
     for head, body in section4_items(s4):
-        original(head)   # 머리 줄을 지나야 항목 밖의 같은 글 줄을 본문으로 잡지 않는다
-        items.append((head, "\n".join([head] + [original(b) for b in body]), body))
+        first = original(head)   # 머리 줄을 지나야 항목 밖의 같은 글 줄을 본문으로 잡지 않는다
+        items.append((head, "\n".join([first] + [original(b) for b in body]), body))
     for head, text, _body_lines in items:
         for key in KEY_RE.findall(head) + RC_RE.findall(head):
             out[key] = text

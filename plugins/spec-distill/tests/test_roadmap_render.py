@@ -598,6 +598,16 @@ class TeamParts(unittest.TestCase):
         got = self.parts(["«alpha»"], s4="    네 칸 본문\n")["웹 근거"]
         self.assertIn("\n    네 칸 본문", "\n".join(got))
 
+    def test_section4_first_bullet_keeps_its_indent(self):   # 절의 첫 불릿이 두 칸, 본문이 여섯 칸
+        item = "  - 들여 쓴 «gamma» — [중립] — 이유 [→ 없음]\n      여섯 칸 본문"
+        start = MINI_BRIEF.index("## 4.")
+        body = MINI_BRIEF.index("\n\n", start) + 2
+        brief = MINI_BRIEF[:body] + item + "\n" + MINI_BRIEF[body:]
+        row = self.rows[1]
+        row.ids = ["«gamma»"]
+        got = R.bundle_parts(row, R.index_brief(brief, MINI_AUDIT))[1]["웹 근거"]
+        self.assertEqual(got, [item])
+
     def test_section4_body_is_not_taken_from_outside_the_item(self):   # 항목 밖에 같은 글의 들여 쓴 줄이 앞서 있다
         head = "- 둘째 «beta» — [중립] — 이유 [→ 없음]"
         got = self.parts(["«beta»"], s4="산문 줄\n  같은 본문\n" + head + "\n    같은 본문\n")["웹 근거"]
