@@ -121,10 +121,18 @@ def may_unlock(reason: Optional[str], alive: Callable[[int], bool], explicit: bo
                    "--unlock 으로 푼다" % pid)
 
 
+def _generated_ignore(entry: Path) -> bool:
+    try:
+        return entry.name == ".gitignore" and not entry.is_symlink() and entry.is_file() and entry.read_bytes() == b"*\n"
+    except OSError:
+        return False
+
+
 def sdd_lines(path: Path) -> list:
-    """비지 않은 실행 방식 작업 폴더(SDD 원장 등 git 밖 기록)면 한 줄."""
+    """비지 않은 실행 방식 작업 폴더(SDD 원장 등 git 밖 기록)면 한 줄. superpowers 가 만들고 치우지 않는 `*` 한 줄짜리 `.gitignore`
+    만 남았으면 빈 것으로 본다."""
     work = path / repo_defaults.SDD_WORKSPACE
-    if work.is_dir() and any(work.iterdir()):
+    if work.is_dir() and any(not _generated_ignore(entry) for entry in work.iterdir()):
         return ["실행 방식 작업 폴더(git 밖 기록 — 남길 것은 설계문서 절로 옮긴다): %s" % work]
     return []
 
