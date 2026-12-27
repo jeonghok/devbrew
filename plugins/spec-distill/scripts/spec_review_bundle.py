@@ -129,21 +129,22 @@ def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: 
     parsed, why = {p["id"]: p for p in rs.parse_roadmap(_read(roadmap) or "")[1]}, {}
     for b in found:
         told, got, fields = len(git.failures), [], parsed[b["id"]]["fields"]
-        git.first_parent_merges(main)   # 머지됐는지를 여기서 센다 — 읽지 못하면 어느 커밋에서 찾을지 모른다
-        tree = b["tip"] or (main if b["stage"].startswith(("머지됨", "일부 머지")) else None)   # 상태 계산이 찾은 커밋
+        tree = b["tip"] or main   # 상태 계산은 머지를 못 보면(얕은 클론 · squash) 기본 브랜치를 보지 않는다
         design = b["job"]["intent"].rpartition("/")[0] + "/" + team_layout.DESIGN_FILE if team else fields.get("spec", "")
-        listed = rs.field_list(fields.get("산출물", design))
-        if not tree and b["stage"] == "알 수 없음":   # 브랜치 이름을 떼어 같은 사유를 한 번만 낸다
+        docs = rs.field_list(fields.get("산출물", design))
+        if not b["tip"] and b["stage"] == "알 수 없음":   # 브랜치 이름을 떼어 같은 사유를 한 번만 낸다
             states = [st["uncountable"][len(st["branch"]) + 2:] for st in b["branch_states"] if st.get("uncountable")]
-            got = ["단계 알 수 없음 — " + w for w in states or [b["reason"]]]
-        elif tree and not listed:
-            rs.find_specs(git, tree, parsed[b["id"]], b["bundle"], report["settings"]["specs_dir"])
-        for path in listed if tree else []:   # 있는데 읽지 못한 것 — find_specs 는 말없이 뺀다
-            rc, out, err = git.run_err("ls-tree", "--full-tree", "--name-only", tree, "--", path)
+            got, docs = ["단계 알 수 없음 — " + w for w in states or [b["reason"]]], []
+        elif not docs:
+            docs = rs.find_specs(git, tree, parsed[b["id"]], b["bundle"], report["settings"]["specs_dir"])
+        for path in docs:
+            rc, out, err = git.run_err("ls-tree", "--full-tree", "--name-only", tree, "--", *rs._top_literal([path]),
+                                       env=git.pathspec_env())
             if rc != 0:   # 위 폴더를 읽지 못했다 — cat-file 은 이때도 「경로 없음」 이라 해 git.absent 로는 가를 수 없다
                 git.fail("ls-tree", rc, err)
-            elif out and git.blob(tree, path) is None:
-                got.append("설계문서를 읽지 못했다 — " + path)
+            elif out:   # 문서가 있는데 상태 계산은 세지 않았다
+                got.append(("설계문서를 읽지 못했다 — " if git.blob(tree, path) is None else
+                            "단계는 %s인데 기본 브랜치에 설계문서가 있다 — " % b["stage"]) + path)
         for w in dict.fromkeys(got + ["git 읽기 실패 — " + f for f in git.failures[told:]]):
             why.setdefault(w, []).append(b["id"])
     return ["%s %s" % (" · ".join(ids), w) for w, ids in why.items()]

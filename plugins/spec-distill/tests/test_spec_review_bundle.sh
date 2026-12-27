@@ -176,7 +176,7 @@ for b in main feature/r4; do
 done
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
 for o in $objs; do mv "$T/held/$o" "$W/.git/objects/$o"; done
-assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 git 읽기 실패 — git grep 실패" "git 이 설계문서 폴더를 읽지 못하면 사유와 함께 셀 수 없다고 한다"
+assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 · R5 git 읽기 실패 — git grep 실패" "git 이 설계문서 폴더를 읽지 못하면 사유와 함께 셀 수 없다고 한다"
 # git 실패 없이도 이웃의 단계를 알 수 없으면 설계문서를 찾지 않는다 — 기계 상태 파일(리더의 PR 번호 기록)이 깨짐.
 machine="$W/.claude/spec-distill/conductor/rm/machine.md"
 mkdir -p "${machine%/*}" && printf '깨진 파일\n' > "$machine"
@@ -221,6 +221,15 @@ mkdir -p "$T/held/${o%/*}" && mv "$W/.git/objects/$o" "$T/held/$o"
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmout/R3.md --root "$W")"
 mv "$T/held/$o" "$W/.git/objects/$o"
 assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 설계문서를 읽지 못했다 — docs/superpowers/specs/r1-design.md" "산출물로 적은 문서를 읽지 못하면 사유와 함께 셀 수 없다고 한다"
+# 상태 계산이 머지를 못 본 이웃 — 얕은 클론의 머지 · squash 머지, 둘 다 브랜치가 지워짐. 설계문서는 기본 브랜치에 있다.
+cp -R "$W/docs/rmout" "$T/shallow/docs/" && git -C "$T/shallow" update-ref -d refs/remotes/origin/feature/r1
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmout/R3.md --root "$T/shallow")"
+assert_eq "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 단계는 준비인데 기본 브랜치에 설계문서가 있다 — docs/superpowers/specs/r1-design.md" "얕은 클론에서 머지를 못 본 이웃을 없다고 하지 않는다"
+{ nb_block R8 없음 없음; nb_block R3 R8 없음; } | small_roadmap rmsquash
+sed 's#docs/rm/roadmap.md#docs/rmsquash/roadmap.md#; s/R1/R8/' "$W/docs/rm/R1.md" > "$W/docs/rmsquash/R8.md"
+g checkout -q main && spec_with docs/superpowers/specs/r8-design.md docs/rmsquash/R8.md '- B8 · 결정 · 2026-10-15 · 합쳐서 머지됨' && g add -- docs/superpowers && g commit -qm "r8 (#8)" && g push -q origin main; g checkout -q feature/r3
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmsquash/R3.md --root "$W")"
+assert_eq "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R8 단계는 준비인데 기본 브랜치에 설계문서가 있다 — docs/superpowers/specs/r8-design.md" "squash 로 머지되고 브랜치가 지워진 이웃을 없다고 하지 않는다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────
