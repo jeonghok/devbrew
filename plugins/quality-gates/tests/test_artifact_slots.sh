@@ -13,6 +13,7 @@
 #   response_is_literal    응답 안의 명령 · 백틱 · 역슬래시 · 끝 표지와 비슷한 줄이 글자 그대로 남는다
 #   called_from_subfolder  하위 폴더에서 불러도 작업 트리 루트의 세션 폴더를 쓴다
 #   usage                  모르는 갈래 · 빠진 인자 · 숫자가 아닌 번호는 2
+#   finish_mark            끝 표시: UTC 시각 한 줄 · 새 비평의 첫 대상이 지운다 · 몫 폴더가 없거나 링크면 쓰지 않고 실패한다
 #   targets_rounds_kept    대상 둘 · 라운드 둘: 산출물 이름이 서로 다르고 뒤의 것이 앞의 것을 바꾸지 않는다 · 세션 폴더 밖에 파일이 없다
 #   synth_*                합성기 대조 — 값 없음 · 읽지 못함 · 인용 · 일부 · 블록 안의 값 줄 · 원본 그대로 · 사용법
 set -u
@@ -52,6 +53,7 @@ START_MARK='artifact_round.sh" codex-start'
 KEY_MARK='artifact_round.sh" merge'
 RESP_MARK='artifact_round.sh" response'
 SYNTH_MARK='artifact_round.sh" synth'
+FINISH_MARK='artifact_round.sh" finish'
 ONE_CRITIC=(--sub '"<비평자 수>" [--codex]' 1)
 COMMON_SUBS=(--sub '<session-id>' "$SID" --sub '<대상 번호>' 1 --sub '<라운드 번호>' 1)
 
@@ -217,6 +219,42 @@ rc_unknown="$(rc_of nope "${at[@]}" --round 1)"; rc_no_round="$(rc_of synth "${a
 rc_zero_critics="$(rc_of merge "${at[@]}" --round 1 --critics 0)"
 assert_eq "$rc_unknown $rc_no_round $rc_zero_critics" "2 2 2" "사용법 오류는 2"
 assert_eq "$(rc_of response "${at[@]}" --round 1/../../x) $(rc_of response "${at[@]}" --round 1)" "2 0" "숫자가 아닌 라운드 번호는 2 — 파일 이름에 넣지 않는다"
+
+note "── finish_mark"
+R="$TMP/r7"; mkrepo "$R"; AC="$R/.claude/quality-gates/$SID/artifact-critique"
+run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
+fence "$FINISH_MARK" "$TMP/finish.sh" --sub '<session-id>' "$SID"; assert_eq "$?" 0 "끝 표시 펜스가 본문에 하나"
+t0="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+out="$(TZ=XXX-09 run_fence "$R" "$TMP/finish.sh" 2>"$TMP/finish.err")"; rc=$?
+t1="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+assert_eq "$rc [$out] [$(cat "$TMP/finish.err")]" "0 [] []" "성공은 0 이고 아무것도 내지 않는다"
+stamp="$(cat "$AC/finished")"
+assert_grep "$stamp" '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' "끝난 시각 한 줄"
+assert_eq "$(wc -l < "$AC/finished" | tr -d ' ')" 1 "표시 파일은 한 줄"
+[[ ! "$stamp" < "$t0" && ! "$stamp" > "$t1" ]]; assert_eq "$?" 0 "지역 시간대와 상관없이 UTC (${t0} ≤ ${stamp} ≤ ${t1})"
+mark() { [ -e "$AC/finished" ] && echo 있음 || echo 없음; }
+run_fence "$R" "$TMP/setup2.sh" >/dev/null 2>&1; after_second="$(mark)"
+run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1; after_first="$(mark)"
+assert_eq "$after_second $after_first" "있음 없음" "새 비평의 첫 대상만 앞 표시를 지운다"
+R2="$TMP/r8"; mkrepo "$R2"; before="$(ls -A "$R2")"
+run_fence "$R2" "$TMP/finish.sh" >/dev/null 2>"$TMP/finish.err"; rc_no_folder=$?
+assert_eq "$rc_no_folder $(ls -A "$R2")" "1 $before" "몫 폴더가 없으면 만들지 않고 실패한다"
+assert_eq "$(grep -c . "$TMP/finish.err")" 1 "몫 폴더 없음 — 표준 오류 한 줄"
+R3="$TMP/r9"; mkrepo "$R3"; run_fence "$R3" "$TMP/setup.sh" >/dev/null 2>&1
+AC="$R3/.claude/quality-gates/$SID/artifact-critique"
+rm -rf "$AC"; mkdir "$TMP/target"; ln -s "$TMP/target" "$AC"
+run_fence "$R3" "$TMP/finish.sh" >/dev/null 2>&1; rc_folder_link=$?
+assert_eq "$rc_folder_link $(ls -A "$TMP/target")" "1 " "몫 폴더가 링크면 너머에 쓰지 않는다"
+rm "$AC"; mkdir "$AC"; printf '남의 글\n' > "$TMP/mine"; ln -s "$TMP/mine" "$AC/finished"
+run_fence "$R3" "$TMP/finish.sh" >/dev/null 2>&1
+assert_eq "$(cat "$TMP/mine")" "남의 글" "finished 자리가 링크여도 그 너머의 파일은 그대로다"
+[ -f "$AC/finished" ] && [ ! -L "$AC/finished" ]; assert_eq "$?" 0 "링크 자리에 표시 파일이 놓인다"
+rm "$AC/finished"; mkdir "$AC/finished"
+run_fence "$R3" "$TMP/finish.sh" >/dev/null 2>"$TMP/finish.err"; rc=$?
+assert_eq "$rc $(grep -c . "$TMP/finish.err")" "1 1" "쓰지 못하면 1 과 표준 오류 한 줄"
+assert_contains "$(cat "$TMP/finish.err")" "끝 표시를 쓰지 못했다" "무엇을 쓰지 못했는지 말한다"
+assert_contains "$(cat "$TMP/finish.err")" "Is a directory" "왜 쓰지 못했는지 말한다"
+assert_eq "$(rc_of finish) $(rc_of finish "${at[@]}")" "2 2" "finish 는 --session 만 받는다"
 
 note "── targets_rounds_kept"
 R="$TMP/r5"; mkrepo "$R"; RD="$R/.claude/quality-gates/$SID"

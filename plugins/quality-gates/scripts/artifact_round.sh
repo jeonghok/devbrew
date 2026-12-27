@@ -9,9 +9,10 @@
 #   verdicts     --session <id> --target <T> --round <R>    표준 입력: 응답 안의 YAML 블록 본문
 #   synth        --session <id> --target <T> --round <R>
 #   codex-close  --session <id> [--now]
+#   finish       --session <id>                             끝 표시 artifact-critique/finished (UTC 시각 한 줄)
 #
 # 어디서 불러도 작업 트리 루트의 .claude/quality-gates/<id>/ 를 쓴다.
-# 종료 코드: 2 사용법(숫자가 아닌 번호 포함) · 1 리포나 몫 폴더가 없음 · merge 와 synth 는 부른 명령의 것.
+# 종료 코드: 2 사용법(숫자가 아닌 번호 포함) · 1 리포나 몫 폴더가 없음, finish 가 쓰지 못함 · merge 와 synth 는 부른 명령의 것.
 #           codex-* 는 codex_review.py 를 불렀으면 0 이고, 그 종료 코드는 `codex rc=<n>` 줄에 있다.
 set -u
 
@@ -20,7 +21,7 @@ S="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)" || exit 1
 
 usage() {
   echo "[quality-gates] artifact_round.sh: $1" >&2
-  sed -n '/^#   open /,/^#   codex-close /s/^# *//p' "$0" >&2
+  sed -n '/^#   open /,/^#   finish /s/^# *//p' "$0" >&2
   exit 2
 }
 no_folder() { echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다$1" >&2; exit 1; }
@@ -50,6 +51,7 @@ case "$CMD" in
   codex-start|codex-wait|response|verdicts|synth) NEED="--session --target --round"; MAY="" ;;
   merge) NEED="--session --target --round --critics"; MAY="--codex" ;;
   codex-close) NEED="--session"; MAY="--now" ;;
+  finish) NEED="--session"; MAY="" ;;
   *) usage "모르는 갈래: ${CMD:-(없음)}" ;;
 esac
 for a in $NEED; do case "$GOT" in *" $a "*) ;; *) usage "$CMD 에 $a 가 없다" ;; esac; done
@@ -147,6 +149,17 @@ merge() {
   python3 -I "$S/qg_nonce.py" attach "$m" "$AC/merged-t${T}-r${R}-slot.txt" || merge_failed "$?"
 }
 
+# 몫 폴더가 없으면 만들지 않는다. 링크인 몫 폴더나 표시 자리 너머에는 쓰지 않는다.
+mark_finished() {
+  local why
+  [ -d "$AC" ] && [ ! -L "$AC" ] || {
+    echo "[quality-gates] 끝 표시를 쓰지 못했다 — 몫 폴더가 없거나 링크다: $AC" >&2; exit 1
+  }
+  why="$(python3 -I "$S/nofollow_write.py" run --out "$AC/finished" -- date -u +%Y-%m-%dT%H:%M:%SZ 2>&1)" || {
+    echo "[quality-gates] 끝 표시를 쓰지 못했다 — $why" >&2; exit 1
+  }
+}
+
 case "$CMD" in
   open) open_folder ;;
   codex-start) codex_start ;;
@@ -159,4 +172,5 @@ case "$CMD" in
     python3 "$S/synthesize_artifact_findings.py" --phase synth --findings "$AC/merged-t${T}-r${R}.yaml" --adversarial "$AC/verdicts-t${T}-r${R}.yaml" --adversarial-response "$AC/adversarial-t${T}-r${R}.txt" --slot "$AC/merged-t${T}-r${R}-slot.txt" ;;
   codex-close)
     codex_review close ${NOW:+--now} --run-dir "$RD/codex"; echo "codex rc=$?" ;;
+  finish) mark_finished ;;
 esac

@@ -419,6 +419,14 @@ artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnat
 "${CLAUDE_PLUGIN_ROOT}/scripts/artifact_round.sh" codex-close --session "<session-id>"
 ```
 
+**끝 표시.** 실행이 끝날 때 마지막 보고 바로 앞에 한 번 이 펜스를 돈다 — 끝난 까닭(수렴 · 상한 · 정지 · 지적만 받기 · 판정 실패 뒤 중단 ·
+거절 · 커밋 오류)을 가리지 않고, 대상이 여럿이면 모두 끝난 뒤다. 이번 실행이 0 에서 세션 폴더를 연 뒤에만 쓴다 — 그 앞의 시작 확인에서
+거절되거나 취소되면 몫 폴더가 있어도 쓰지 않는다(그 폴더는 앞 비평의 것이다). 쓰지 못했으면(rc ≠ 0) 그 stderr 줄을 보고에 적는다:
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/scripts/artifact_round.sh" finish --session "<session-id>"
+```
+
 보고에는 끝났는지와 그 까닭, 결과(돈 라운드 수, 남은 지적 수나 남은 지적이 없다는 것, 지적만 받기면 고치지 않았다는 것), 사용자가 할 일을 담는다.
 할 일이 여럿이거나 함께(병렬로) 할 수 있으면 그것도 밝힌다. 잔여 `kept` 항목은 `summary` 로 보인다.
 판정 못 한 지적이 있으면(`unadjudicated > 0`) 그 수를 함께 알리고, 보고를 「남은 지적 없음」 · 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다.

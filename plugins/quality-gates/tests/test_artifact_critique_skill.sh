@@ -272,4 +272,9 @@ else
   no "상한 게이트 위치(9=L${nine_ln:-?} more=L${more_ln:-?} end=L${end_ln:-?})"
 fi
 
+# 끝 표시 — 쓰는 부름과 쓰는 때는 「종료 & 최종 요약」 절에 있다.
+END="$(awk '/^## 종료 & 최종 요약$/{f=1; print; next} f&&/^## /{exit} f' "$S")"
+assert_eq "$(grep -c -F -- 'artifact_round.sh" finish' <<< "$END")" 1 "종료 절에 끝 표시 부름이 하나"
+assert_contains "$END" '연 뒤에만' "끝 표시는 이번 실행이 세션 폴더를 연 뒤에만 쓴다"
+
 finish
