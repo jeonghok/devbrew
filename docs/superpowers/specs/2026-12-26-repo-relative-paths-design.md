@@ -247,6 +247,7 @@ PR 1 과, 2026-12-26 에 열려 있던 PR 들(#566 ~ #571)이 모두 머지되�
 - 예약 밖 변경 · 2026-12-26 · 사용자가 자리를 열여덟으로 넓히면서 로드맵의 경로 예약에 없는 파일 다섯을 함께 고친다: `shared/docreview/references/reviewing-document.md` · `plugins/spec-distill/references/conducting-step-4.md` · `plugins/spec-distill/references/team-files.md` · `plugins/spec-distill/skills/context-build/references/finishing.md` · 같은 폴더의 `state-file.md`. 바뀐 글에 맞춘 테스트 셋(`test_interview_state_flow.sh` · `test_spec_review_commit_fence.sh` · `test_walk_docs.py`)도 예약에 없다. 머지 앞 리뷰 뒤에는 `plugins/spec-distill/templates/roadmap-template.md` 와 `test_intent_sync_wrap.sh` · `test_roadmap_write.sh` 도 고친다
 - 계획 검토 · 2026-12-27 · 둘째 계획(`docs/superpowers/plans/2026-12-27-repo-relative-paths.md`) · 「그래」
 - 예약 밖 변경 · 2026-12-27 · 둘째 PR 은 로드맵의 경로 예약에 없는 `plugins/spec-distill/tests/test_review_handoff_order.sh` 도 고친다. 「공통 지시」 가 정확히 세 문장이라고 견주는 확인이라, 규칙을 더하면 실패한다
+- 넘김 확인 · E2 · d3dba06e · PR #586 · 커밋 f10c2a607 · 48be4b79b — 옛 기록 201개를 바꿨고, 남긴 말씀 두 줄(U-49f95ded) 말고는 전체 경로가 없다
 
 ## 판정
 
