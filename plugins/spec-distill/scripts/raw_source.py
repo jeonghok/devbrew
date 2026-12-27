@@ -437,6 +437,12 @@ def _err(msg: str) -> int:
     return 2
 
 
+def print_placed(name: str, brief: str) -> None:
+    """다 쓴 뒤의 판결 줄 — 경로를 바이트 그대로 내서, 로캘의 글자표에 없는 글자 때문에 쓰고도 실패로 끝나지 않게 한다."""
+    sys.stdout.buffer.write(b"%s: PLACED %s\n" % (name.encode("ascii"), os.fsencode(brief)))
+    sys.stdout.buffer.flush()
+
+
 def _rc(v: Verdict) -> int:
     return 3 if v.kind == "LOST" else 0
 
@@ -483,7 +489,7 @@ def _cmd_place(a) -> int:
             _write_atomic(brief, new)
         except OSError:
             return _err("결과물을 쓰지 못했다 — %s" % brief_s)
-    print("raw-source: PLACED %s" % brief_s)
+    print_placed("raw-source", brief_s)
     return 0
 
 

@@ -306,6 +306,21 @@ class PlaceCli(RepoCase):
         self.assertEqual(brief.read_bytes(), after_first)     # 두 번째 호출은 바이트를 바꾸지 않는다
         self.assertEqual(brief.read_text(encoding="utf-8").count(RS2.READ_NOTE), 1)
 
+    def test_placed_line_survives_non_utf8_locale(self):
+        """한글이 든 절대경로 — 쓴 뒤에 판결 줄을 내다가 실패하면 부른 쪽은 싣지 못한 것으로 읽는다."""
+        self.root = os.path.join(self.root, "한글 레포")
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+        brief = self.lay()
+        env = {k: v for k, v in os.environ.items() if k not in ("LANG", "LC_CTYPE", "PYTHONIOENCODING")}
+        env.update(LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0", PYTHONDONTWRITEBYTECODE="1")
+        enc = subprocess.run([sys.executable, "-c", "import sys; print(sys.stdout.encoding)"], env=env,
+                             capture_output=True, text=True, encoding="ascii").stdout.strip().lower()
+        self.assertNotIn("utf", enc)
+        cp = subprocess.run([sys.executable, RECORD, "place", "--interview", str(brief)], cwd=self.root,
+                            capture_output=True, env=env)
+        self.assertEqual((cp.returncode, cp.stdout.decode("utf-8")), (0, "record-source: PLACED %s\n" % brief), cp.stderr)
+        self.assertIn(RS2.READ_NOTE, brief.read_text(encoding="utf-8"))
+
     def test_accepts_state_path(self):
         brief = self.lay()
         cp = run_place(self.root, "--interview", "docs/i/b.state.md")

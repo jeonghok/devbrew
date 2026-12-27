@@ -292,7 +292,7 @@ def _cmd_place(interview: str) -> int:
             rs._write_atomic(brief, new)
         except OSError:
             return _err("결과물을 쓰지 못했다 — %s" % brief_s)
-    print("record-source: PLACED %s" % brief_s)
+    rs.print_placed("record-source", brief_s)
     return 0
 
 
