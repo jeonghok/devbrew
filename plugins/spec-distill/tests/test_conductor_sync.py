@@ -754,6 +754,26 @@ class StateBranchOff(SyncRepo):   # 레포 설정 state_branch: 끔 — 기본 �
         self.assertEqual((got[0], got[1], got[3]), (1, [], [3]))   # 정보 줄은 세고 그 자리를 낸다
 
 
+class SettingWarnings(SyncRepo):   # 기본 브랜치의 레포 설정을 바꾸므로 이 클래스의 레포에만 남는다
+    def test_setting_warning_is_shown_once_in_the_tasks_segment(self):   # 34-RC2
+        self.put({".devbrew.md": "---\nparallel_default: 영개\n---\n"})
+        self.git(self.w, "add", "-A")
+        self.git(self.w, "commit", "-qm", "settings")
+        self.git(self.w, "push", "-q", "origin", "trunk")
+        self.git(self.w, "push", "-q", "origin", "trunk:refs/heads/feature/e1")
+        e1 = self.t / "gh-warn.json"
+        e1.write_text(json.dumps([{"number": 5, "state": "OPEN", "headRefName": "feature/e1", "headRefOid": "a" * 40,
+                                   "isCrossRepository": False, "baseRefName": "trunk", "mergeCommit": None}]), encoding="utf-8")
+        rc, out, err = self.sync(env=dict(self.env, FAKE_GH_E1=str(e1)))   # PR 캐시가 바뀌어 작업 목록을 한 번 더 센다
+        self.assertEqual(rc, 0, out + err)
+        lines = out.splitlines()
+        self.assertTrue(any(l.startswith("PR 캐시 — 이상: 고쳤다") for l in lines), out)
+        hits = [i for i, l in enumerate(lines) if "영개" in l]
+        self.assertEqual(len(hits), 1, out)
+        head = next(l for l in reversed(lines[:hits[0]]) if not l.startswith(" "))
+        self.assertTrue(head.startswith("작업 목록 — ") and "에픽 3" in head, out)   # 센 수도 그대로 보인다
+
+
 class OldLetters(SyncRepo):   # 옛 편지 파일이 상태 브랜치에 남는다 — 이 클래스의 레포에만 남는다
     def test_letter_files_left_on_the_state_branch_are_no_anomaly(self):   # AC4
         self.assertEqual(self.sync("--roadmap", TM)[0], 0)

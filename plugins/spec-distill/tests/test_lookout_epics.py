@@ -222,6 +222,16 @@ class Epics(StateRepoCopy):
         _b, _n, issues = le.wanted(str(self.w), self.atlas(), cp.Deadline(cp.SHOW_BUDGET))
         self.assertEqual(issues, [337])
 
+    def test_issue_links_compare_the_host_as_github_does(self):   # origin 이 www 여도 origin_repo 는 github.com 이다
+        links = ("https://www.github.com/o/r/issues/6 https://github.com/o/r/issues/7 https://WWW.GitHub.com/O/R/issues/8 "
+                 "https://github.com.example.org/o/r/issues/9 https://evilgithub.com/o/r/issues/10 https://ghe.example.org/o/r/issues/11")
+        with mock.patch.object(le.gh_repo, "_origin_url", return_value="https://www.github.com/o/r\n"):
+            le.origin_slug.cache_clear()
+            self.addCleanup(le.origin_slug.cache_clear)
+            repo = le.origin_repo("/www-origin")
+        self.assertEqual(le.doc_issue_numbers(links, repo), [6, 7, 8])
+        self.assertEqual(le.doc_issue_numbers(links, ("ghe.example.org", "o", "r")), [11])
+
     def test_roadmap_issues_come_from_its_document(self):   # R1
         found = {n: {"number": n, "title": "t%d" % n, "state": "OPEN", "url": "https://github.com/o/r/issues/%d" % n}
                  for n in (5, 41, 337)}

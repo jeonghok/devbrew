@@ -18,7 +18,7 @@
       겹친 파일과 테스트 뒤 PR 에서 바뀐 파일도 보인다 — 사실일 뿐 어긋남으로 세지 않는다.
       스위트 출력의 테스트 명령 알림은 받든 받지 않든 맨 끝에 보인다 — 어긋남으로 세지 않는다.
       스위트 출력 파일과 리뷰어 원문 파일도 담당자가 쓴다 — 받음 다음 줄(`WORKER_FILES`)이 그 사실을 밝힌다.
-      종료 코드 0 받음 · 1 받지 않음(어긋남 줄을 낸다) · 2 사용법 · 3 읽지 못함(결과 파일 · 원천 · git · 링크 자리)
+      종료 코드 0 받음 · 1 받지 않음(어긋남 줄을 낸다) · 2 사용법 · 3 읽지 못함(결과 파일 · 원천 · git · 링크 자리) · 기본 브랜치가 원격과 다름
 """
 from __future__ import annotations
 
@@ -434,14 +434,19 @@ def _git(root, *args: str) -> str:
 
 
 def current_ends(root, branch: str, fetch: bool):
-    """(지금의 origin/<브랜치> 끝, 지금의 기본 브랜치 끝) — `git fetch` 한 번 뒤. 기본 브랜치는 `origin/HEAD`. 그것이 없으면
-    고치는 법을 담은 Fail(3)."""
+    """(지금의 origin/<브랜치> 끝, 지금의 기본 브랜치 끝) — `git fetch` 한 번 뒤. 기본 브랜치는 `origin/HEAD`. 그것이 없거나,
+    받아 올 때 원격의 기본 브랜치와 다르면 고치는 법을 담은 Fail(3). 원격과 견주지 못했으면 표준 오류로 알리고 잇는다."""
     p = _run_git(root, "symbolic-ref", "-q", DEFAULT_REF, ok=(0, 1))   # 1 은 그 ref 가 없거나 브랜치를 가리키지 않는 것
     default = repo_defaults.short_default_name(p.returncode, p.stdout)
     if default is None:
         origin = _run_git(root, "config", "--get", "remote.origin.url", ok=(0, 1))
         raise L.Fail(3, repo_defaults.missing_default_reason(origin.returncode))
     if fetch:
+        state, line = repo_defaults.check_remote_head(str(root), default)   # 받기 앞 — 원격에서 지워진 옛 이름은 받지 못한다
+        if state == "differs":
+            raise L.Fail(3, line)
+        if state == "unchecked":
+            print(PREFIX + line, file=sys.stderr)
         _git(root, "fetch", "-q", "origin", branch, default)
     return (_git(root, "rev-parse", "--verify", "refs/remotes/origin/%s^{commit}" % branch),
             _git(root, "rev-parse", "--verify", DEFAULT_REF + "^{commit}"))

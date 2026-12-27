@@ -184,7 +184,7 @@ def take_lock(d: Path, branch: str, wait: float = 0) -> None:
     try:
         suite_lock.take(d, "merge_check %s" % branch, wait)
     except suite_lock.Busy as exc:
-        if exc.stuck:   # 기다려도 풀리지 않는다 — 「다른 스위트가 도는 중」 이 아니다
+        if exc.stuck:   # 기다리지 않고 멈춘 까닭이다 — 잠금 꼴이 아니거나 남은 잠금을 옮기지 못했다
             raise Stop(3, "스위트 잠금을 잡지 못했다(%s) — 잠금 %s" % (exc, d))
         raise Stop(5, "다른 스위트가 도는 중이다(%s) — 끝난 뒤 다시 돈다(잠금 %s)" % (exc, d))
 

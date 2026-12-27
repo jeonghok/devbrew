@@ -211,10 +211,13 @@ def tasks_of(roadmap):
 def seg_tasks(roadmap):
     report, lines, items, err, rc = tasks_of(roadmap)
     if rc == 0 and report is not None and items is not None:
-        segment("작업 목록", "에픽 %d · 끝나지 않은 일 %d" % (len(report.get("blocks") or []),
-                                                     sum(1 for it in items if not it[2])))
+        counts = "에픽 %d · 끝나지 않은 일 %d" % (len(report.get("blocks") or []), sum(1 for it in items if not it[2]))
+        if err:   # 레포 설정 경고 — PR 캐시를 고친 뒤 다시 셀 때는 같은 줄이라 내지 않는다
+            anomaly("작업 목록", counts + " · 알림이 있다", err.splitlines())
+        else:
+            segment("작업 목록", counts)
     elif rc == 0:
-        anomaly("작업 목록", "작업 목록 줄을 일과 맞추지 못했다", lines)
+        anomaly("작업 목록", "작업 목록 줄을 일과 맞추지 못했다", lines + err.splitlines())
     else:
         anomaly("작업 목록", TASKS_RC4 if rc == 4 else "검사 불가(종료 코드 %d)" % rc, lines + err.splitlines())
     return report, lines, items

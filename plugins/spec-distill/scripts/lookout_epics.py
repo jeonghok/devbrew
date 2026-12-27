@@ -135,7 +135,8 @@ def doc_issue_numbers(text: str, repo) -> list:
     repo 가 None 일 때의 주소는 세지 않는다(이 레포에 그 번호로 물으면 다른 이슈가 나온다)."""
     found = {int(m.group(1)) for m in ISSUE_REF_RE.finditer(text or "")}
     for m in ISSUE_URL_RE.finditer(text or ""):
-        if repo is not None and tuple(g.lower() for g in m.groups()[:3]) == repo:
+        host, owner, name = (g.lower() for g in m.groups()[:3])
+        if repo is not None and (gh_repo._gh_host(host), owner, name) == repo:   # origin 쪽과 같은 호스트 규칙
             found.add(int(m.group(4)))
     return sorted(found)
 

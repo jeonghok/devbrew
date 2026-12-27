@@ -313,6 +313,22 @@ class Lock(unittest.TestCase):
             self.assertNotEqual(mixed.split(" — 주인 ")[0], clean.split(" — 주인 ")[0], "섞였다는 말이 없다")
             (self.d / ".DS_Store").unlink()
 
+    def test_only_a_finished_mixed_lock_asks_a_person_to_clear_it(self):
+        """다른 파일이 섞인 잠금은 주인이 끝나도 다음에 잡는 쪽이 치우지 않는다 — 그때만 사람이 치워야 한다고 한다. 주인이 돌고 있으면
+        그 주인이 풀고, 섞이지 않은 남은 잠금은 다음에 잡는 쪽이 치운다."""
+        for pid, extra, asks in ((dead_pid(), True, True), (os.getppid(), True, False), (dead_pid(), False, False)):
+            with self.subTest(pid=pid, extra=extra):
+                self.own("%d holder t\n" % pid)
+                if extra:
+                    (self.d / "notes.txt").write_text("keep\n", encoding="utf-8")
+                said = [sl.describe(self.d).split(" — 주인 ")[0]]
+                if extra:
+                    with self.assertRaises(sl.Busy) as ctx:
+                        sl.take(self.d, "a")
+                    said.append(str(ctx.exception).split(" — 주인 ")[0])
+                    (self.d / "notes.txt").unlink()
+                self.assertEqual(["사람" in s for s in said], [asks] * len(said), said)
+
     @unittest.skipIf(AS_ROOT, NO_PERM_CASE)
     def test_describe_unreadable_lock_never_says_not_a_lock(self):
         """섞인 파일이 있는 잠금의 `owner` 나 잠금 폴더 자체를 읽지 못해도 읽지 못했다고 말한다."""

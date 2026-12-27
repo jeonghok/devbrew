@@ -1762,6 +1762,31 @@ class Resources(Repo):
         self.assertNotIn(str(self.w.resolve()) + "\t", out)
         self.assertIn("feature/stray", out)
 
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한 없는 폴더도 읽는다")
+    def test_orphans_tells_ignored_files_from_changes_and_from_unread(self):   # AC8
+        self._ignore("*.env")
+        trees = {name: self.add_wt("wt-" + name, "feature/" + name) for name in ("clean", "env", "changed", "both", "unread")}
+        for name in ("env", "both"):
+            (trees[name] / ".env").write_text("x", encoding="utf-8")
+        for name in ("changed", "both"):
+            (trees[name] / "new.txt").write_text("x", encoding="utf-8")
+        locked = trees["unread"] / "locked"
+        locked.mkdir()
+        self.addCleanup(locked.chmod, 0o755)
+        locked.chmod(0)
+        rc, out = self.cli("orphans", "--roadmap", RM)
+        self.assertEqual(rc, 0, out)
+        rows = [ln.split("\t") for ln in out.splitlines()]
+        self.assertEqual({len(r) for r in rows}, {3}, out)
+        cell = {name: next(r[2] for r in rows if r[0] == str(p.resolve())) for name, p in trees.items()}
+        self.assertEqual({name: "깨끗" in c for name, c in cell.items()},
+                         {"clean": True, "env": False, "changed": False, "both": False, "unread": False}, out)
+        self.assertEqual(len(set(cell.values())), 5, out)   # 있는 것과 확인하지 못한 것을 다르게 말한다
+        self.assertEqual({name: "무시" in c for name, c in cell.items() if name != "clean"},
+                         {"env": True, "changed": False, "both": True, "unread": True}, out)
+        self.assertTrue(cell["both"].startswith(cell["changed"]), out)   # 바뀐 것의 수에 무시된 파일을 더하지 않는다
+        self.assertEqual({name: "못" in c for name, c in cell.items()}, {n: n == "unread" for n in cell}, out)
+
     def test_orphans_skips_merge_check_copies(self):   # AC38 — 스위트 대조가 남긴 사본은 주인 모를 것이 아니다
         self.cli("claim", "--roadmap", RM, "--session", SID)
         run = self._mdir() / "merge-check" / "run-z"

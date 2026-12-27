@@ -1323,6 +1323,7 @@ class CheckFetchTests(CheckRepo):
         git(self.w, "push", "-q", "origin", "origin/main:refs/heads/release/2")
         git(self.w, "fetch", "-q", "origin")
         git(self.w, "remote", "set-head", "origin", "release/2")
+        git(self.bare, "symbolic-ref", "HEAD", "refs/heads/release/2")   # 원격의 기본 브랜치도 같다
         git(self.w, "branch", "origin/release/2", "origin/feature/a1")   # 원격 추적 ref 와 짧은 이름이 같은 로컬 브랜치
         self.push_from_clone("release/2")
         old = self.rev("refs/remotes/origin/release/2")
@@ -1330,6 +1331,28 @@ class CheckFetchTests(CheckRepo):
         self.assertEqual(tip, self.tip)
         self.assertEqual(base, self.rev("refs/remotes/origin/release/2"))
         self.assertNotEqual(base, old)
+
+    def test_default_branch_other_than_the_remotes_is_refused(self):   # 26-RC27
+        git(self.w, "push", "-q", "origin", "origin/main:refs/heads/trunk")
+        git(self.bare, "symbolic-ref", "HEAD", "refs/heads/trunk")
+        for case in ("원격에 옛 이름이 남아 있다", "원격에서 옛 이름이 지워졌다"):
+            with self.subTest(case):
+                rc, out, err = self.check()
+                self.assertEqual((rc, out), (3, ""), err)
+                self.assertIn("trunk", err)
+                self.assertIn("git remote set-head origin --auto", err)
+            git(self.bare, "update-ref", "-d", "refs/heads/main")
+        rc, out, err = self.check(fetch=False)   # 받아 오지 않을 때는 원격에 묻지 않는다
+        self.assertEqual((rc, err), (0, ""), out)
+
+    def test_unanswered_remote_head_is_told_and_goes_on(self):   # 26-RC27
+        git(self.bare, "symbolic-ref", "HEAD", "refs/heads/none")   # 원격이 HEAD 를 대지 않는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("main", err)
+        self.assertEqual(len(err.splitlines()), 1, err)
+        git(self.bare, "symbolic-ref", "HEAD", "refs/heads/main")
+        self.assertEqual(self.check()[2], "")   # 짝 — 견주었으면 알림이 없다
 
     def test_git_failure_is_3_not_a_verdict(self):
         git(self.w, "remote", "set-url", "origin", str(self.t / "nowhere.git"))

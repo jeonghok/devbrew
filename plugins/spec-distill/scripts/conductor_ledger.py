@@ -1839,7 +1839,13 @@ def c_orphans(root, a) -> int:
                 state = "폴더 없음(prunable)"
             else:
                 n = len(dirty_lines(Path(w["path"])))
-                state = "깨끗" if not n else "남은 것 %d개" % n
+                hidden = ignored_lines(Path(w["path"]))
+                seen = [l.startswith("무시된 파일: ") for l in hidden]   # 이 꼴이 아닌 줄은 확인하지 못했다는 줄이다
+                said = [] if not n else ["남은 것 %d개" % n]
+                if hidden:
+                    said.append("무시된 파일이 있음" + ("" if all(seen) else "(모두 확인하지는 못함)") if any(seen)
+                                else "무시된 파일을 확인하지 못함")
+                state = " · 그 밖에 ".join(said) or "깨끗"
         except (Fail, OSError):
             state = "상태를 읽지 못함"
         print("%s\t%s\t%s" % (w["path"], w["branch"], state))
@@ -2950,7 +2956,7 @@ def c_review_pack(root, a) -> int:
               "open-<에픽>-<브랜치>.diff — 아직 기본 브랜치에 안 들어간 다른 에픽 브랜치의 diff",
               "conflicts.txt — 이 브랜치와 열린 다른 브랜치를 합칠 때 충돌할 파일(git merge-tree)",
               "handoffs.md — 앞선 PR 들의 `## 통합 리뷰 인계` 절",
-              "intents.md — 이 PR 과 함께 진행된 다른 에픽들의 설계문서 전문(머지됨 · 열림 · %s 표시)"
+              "intents.md — 이 PR 과 함께 진행된 다른 에픽들의 설계문서 전문(머지됨 · 끝남 · 열림 · %s 표시)"
               % review_intents.UNVERIFIED] + skipped
     put("README.txt", "\n".join(readme) + "\n")
     print(out)

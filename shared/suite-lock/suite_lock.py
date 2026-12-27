@@ -119,6 +119,8 @@ def describe(d: Path) -> str:
 
 def _line(d: Path, s: dict, inside: str) -> str:
     note = {MIXED: " · `owner` 말고 다른 것도 들어 있다(%s)" % d, CLOSED: " · 잠금 폴더 안을 볼 수 없다(%s)" % d}.get(inside, "")
+    if inside == MIXED and s["pid"] is not None and not s["busy"]:
+        note += " · 저절로 치우지 않으니 사람이 확인하고 지운다"
     return "스위트 잠금: %s — 주인 %s · 잡은 시각 %s" % (s["why"] + note, s["owner"] or "(기록 없음)", s["taken_at"])
 
 
