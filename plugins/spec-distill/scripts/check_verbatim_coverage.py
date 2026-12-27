@@ -532,7 +532,7 @@ def run(payload_path: Path, state_path: Path, audit_path: Path) -> tuple[int, di
             # degradation record가 **의무**인 행이라 Step B 사용자에게 반드시 도달한다.
             side = "양쪽" if (state_tok and item_tok) else ("state" if state_tok else "payload")
             result["advisories"].append(
-                f"검사 불가 — {sid}: 비밀 가림표가 있어 검사하지 못했다({side}) — redaction 뒤의 원문을 "
+                f"검사 불가 — {sid}: 비밀 가림표가 있어 검사하지 못했다(가림표가 있는 쪽: {side}) — redaction 뒤의 원문을 "
                 "확인할 수 없어 L2를 판정하지 않는다(통과로 집계하지 않는다)")
             saw_indeterminate = True
             continue

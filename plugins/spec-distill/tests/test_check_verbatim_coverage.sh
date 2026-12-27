@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spec B T1·T2·T3·T4·T19·T20·T31(행위) — check_verbatim_coverage.py.
-# AC10(L1) · AC11(L2 + P21 강등 + N1–N5 순서 + NFC) · AC12(exit 1/3/4 분리 + 예외 계약) · AC14(부분)
+# AC10(L1) · AC11(L2 + 비밀 가림표 강등 + N1–N5 순서 + NFC) · AC12(exit 1/3/4 분리 + 예외 계약) · AC14(부분)
 # R2 — payload §6 이 S1~Sn 원문 전량이고 audit §6 은 S2 이상의 같은 글자 사본이다. 스크립트는
 # 3인자(payload state audit)를 받는다 — L1 은 payload 앵커를, 같은 앵커의 글자 대조는 합집합을
 # 본다. rc_of/json_of/cv_run도 3인자다.
@@ -80,13 +80,13 @@ rc="$(rc_of "$FX/brief-verbatim-nfkc.md" "$FX/state-verbatim-nfkc.md" "$FX/brief
 [[ "$rc" == "1" ]] && ok "T31: ①↔1 불일치 → exit 1 (NFC 유지)" \
                    || no "T31: ①↔1이 통과했다 — NFKC 징후 (rc=$rc)"
 
-# --- T3 / AC11 : P21 관여 시 판정 포기 ('exit 0 강등'이 아니다) ---
+# --- T3 / AC11 : 비밀 가림표가 있으면 판정 포기 ('exit 0 강등'이 아니다) ---
 # 세 fixture(양쪽·state만·payload만)의 계약은 아래 C1 블록이 단독으로 집행한다.
 # 여기서는 advisory 문구가 **어느 쪽 때문인지**를 말하는지만 본다(사용자가 Step B에서
 # 원인을 구분할 수 있어야 한다).
 for pair in placeholder placeholder-payload-only placeholder-state-only; do
   out="$(json_of "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md")"
-  grep -qE '비밀 가림표가 있어 검사하지 못했다\((양쪽|state|payload)\)' <<<"$out" \
+  grep -qE '비밀 가림표가 있어 검사하지 못했다\(가림표가 있는 쪽: (양쪽|state|payload)\)' <<<"$out" \
     && ok "T3($pair): advisory가 관여 측(양쪽/state/payload)을 지목" \
     || no "T3($pair): advisory가 어느 쪽 때문인지 말하지 않는다"
 done
@@ -104,20 +104,20 @@ rc="$(rc_of "$tmpb" "$tmps" "$FX/brief-verbatim-placeholder.audit.md")"
                    || no "T3 mutation: 양쪽에서 토큰을 제거해도 통과했다 (rc=$rc)"
 rm -f "$tmps" "$tmpb"
 
-# --- C2 : producer와 checker의 P21 토큰 집합이 실제로 같다 ------------------
+# --- C2 : producer와 checker의 비밀 가림표 집합이 실제로 같다 ------------------
 # context-build SKILL.md(producer)가 문서로 약속한 토큰 **전부**를
 # check_verbatim_coverage.py(checker)의 정규식에 그대로 먹여본다. 문서에서 토큰을
 # 긁어오므로 어느 쪽을 바꿔도 이 락이 발화한다(한쪽만 고치는 drift 방지). 리터럴을
 # 테스트에 박아두면 producer가 바뀌어도 조용히 통과한다.
 CI_SKILL="$REPO_ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
-P21_LINES="$(grep -n 'REDACTED' "$CI_SKILL" | head -1 | cut -d: -f1)"
-if [[ -n "$P21_LINES" ]]; then
-  # P21 문단(해당 줄부터 4줄)에서 `<TOKEN>` / `<TOKEN:라벨>` 모양을 전부 뽑는다.
-  TOKENS="$(sed -n "${P21_LINES},$((P21_LINES+3))p" "$CI_SKILL" \
+MASK_LINE="$(grep -n 'REDACTED' "$CI_SKILL" | head -1 | cut -d: -f1)"
+if [[ -n "$MASK_LINE" ]]; then
+  # 가림표를 적은 문단(해당 줄부터 4줄)에서 `<TOKEN>` / `<TOKEN:라벨>` 모양을 전부 뽑는다.
+  TOKENS="$(sed -n "${MASK_LINE},$((MASK_LINE+3))p" "$CI_SKILL" \
             | grep -oE '<(REDACTED|SECRET|TOKEN|KEY|CREDENTIAL|PLACEHOLDER)(:[^ `>]*)?>' | sort -u)"
   n_tok="$(grep -c . <<<"$TOKENS" || true)"
   [[ "$n_tok" -ge 2 ]] \
-    && ok "C2: producer 문서에서 P21 예시 토큰 ${n_tok}종을 추출" \
+    && ok "C2: producer 문서에서 가림표 예시 ${n_tok}종을 추출" \
     || no "C2: producer 문서에서 토큰을 못 뽑았다 (${n_tok}종) — 이 락이 vacuous하다"
   unmatched=""
   while IFS= read -r tok; do
@@ -132,7 +132,7 @@ PY
     && ok "C2: producer가 약속한 토큰을 checker가 전부 인식 (한국어 라벨 포함)" \
     || no "C2: checker가 인식 못 하는 producer 토큰:${unmatched} — 정당한 치환이 red로 잡힌다"
 else
-  no "C2: context-build SKILL.md에서 P21 줄을 찾지 못했다"
+  no "C2: context-build SKILL.md에서 가림표 줄을 찾지 못했다"
 fi
 # 경계는 넓히지 않았다 — 공백이 든 라벨(산문 위장)은 여전히 토큰이 아니다.
 TOK='<REDACTED:이건 라벨이 아니라 문장이다>' python3 - "$SCRIPT" <<'PY' \
@@ -238,22 +238,22 @@ rm -rf "$tmpd"
 # 앵커를 걸어도 한쪽에서 샌다(누락 세탁 통과) 또는 다른 쪽을 잘못 막는다(정당한 superset
 # payload 차단). 그래서 판정은 하나다:
 #
-#     **P21 placeholder가 어느 쪽에든 관여하면 검사 결과는 절대 rc 0이 아니다.**
+#     **비밀 가림표가 어느 쪽에든 있으면 검사 결과는 절대 rc 0이 아니다.**
 #
 # rc 3(검사 불가)은 SKILL rc 표에서 degradation record가 **의무**인 행이라 Step B 사용자에게
 # 반드시 도달한다. 막는 것은 "통과"가 아니라 "조용한 강등"이다 — 그래서 rc 3 과 record 의무로
 # 사용자에게 닿게 한다.
 
-# --- C1 : P21 관여 → 절대 clean이 아니다 ------------------------------------
+# --- C1 : 비밀 가림표 → 절대 clean이 아니다 ------------------------------------
 for pair in placeholder placeholder-payload-only placeholder-state-only; do
   cv_run "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md"
   rc="$CV_RC"
   [[ "$rc" == "3" ]] \
-    && ok "C1($pair): P21 관여 → exit 3 (검사 불가, record 의무)" \
+    && ok "C1($pair): 비밀 가림표 → exit 3 (검사 불가, record 의무)" \
     || no "C1($pair): exit $rc — 0이면 조용한 통과, 1이면 정당한 redaction 오차단"
   out="$CV_OUT"
   grep -q '비밀 가림표가 있어 검사하지 못했다' <<<"$out" \
-    && ok "C1($pair): advisory가 P21 관여를 명시" \
+    && ok "C1($pair): advisory가 비밀 가림표 때문이라고 명시" \
     || no "C1($pair): 어느 쪽 때문에 검사 불가인지 advisory에 없다"
 done
 
@@ -293,7 +293,7 @@ rc="$(rc_of "$tmps" "$FX/state-verbatim-ok.md" "$FX/brief-verbatim-ok.audit.md")
   || no "C1 오차단 방지: 정당한 superset payload를 위반으로 차단했다"
 rm -f "$tmps"
 
-# C1 mutation: P21 분기의 강등 플래그만 제거한다. (def rename은 NameError→exit 4를 내는데
+# C1 mutation: 가림표 분기의 강등 플래그만 제거한다. (def rename은 NameError→exit 4를 내는데
 # 그건 "세탁이 통과했다"가 아니라 "스크립트가 죽었다"이고, `!= 1` 같은 단방향 assert는 그것을
 # 통과로 오독한다. mutation은 **정확한 기대값**을 요구한다.)
 # 변이본은 **디렉토리**에 세우고 sibling(`section6.py` · `brief_body.py` · `check_brief.py` 와 그것이 쓰는 `skepticism.py`)을 함께 옮긴다. §6 경계는
@@ -312,7 +312,7 @@ cat > "$MUT_PY" <<'MUTEOF'
 import re, sys
 src, dst = sys.argv[1], sys.argv[2]
 t = open(src, encoding="utf-8").read()
-i = t.find("비밀 가림표가 있어 검사하지 못했다({side})")
+i = t.find("비밀 가림표가 있어 검사하지 못했다(가림표가 있는 쪽: {side})")
 if i < 0:
     print("UNCHANGED"); sys.exit(0)
 j = t.find("saw_indeterminate = True", i)
@@ -682,12 +682,12 @@ out="$(vc)"; rc=$?
 assert_eq "$(tool anchors "$P" "$A")" '[["S4", "irrelevant"], ["S2", "irrelevant"], ["S4", "saturation"]]' \
   "vc_not_chosen_dedup_sorted: closing_answer_anchors 는 외부 선례 무관 S 를 한 번씩 · 마지막 포화를 따로 낸다"
 
-# vc_violation_beats_indeterminate — 다른 S 의 P21 자리표(검사 불가)가 섞여도 · 원장이 0건이어도 rc 1
+# vc_violation_beats_indeterminate — 다른 S 의 비밀 가림표(검사 불가)가 섞여도 · 원장이 0건이어도 rc 1
 pair beats irrelevant; tool src "$S" S2=verbatim
 tool sub "$S" 'text: "첫 화면만 빠르면 된다"' 'text: "첫 화면만 <REDACTED:x> 된다"'
 out="$(vc)"; rc=$?
 { [[ $rc -eq 1 ]] && [[ "$(nc_of "$out")" == '["S2"]' ]] && grep -qF '비밀 가림표가 있어 검사하지 못했다' <<<"$out"; } \
-  && ok "vc_violation_beats_indeterminate: P21 검사 불가(S5) + not_chosen(S2) → rc 1" || no "vc_violation_beats_indeterminate: rc=$rc $out"
+  && ok "vc_violation_beats_indeterminate: 가림표로 검사 불가(S5) + not_chosen(S2) → rc 1" || no "vc_violation_beats_indeterminate: rc=$rc $out"
 pair beats_empty irrelevant; tool empty "$S"
 out="$(vc)"; rc=$?
 { [[ $rc -eq 1 ]] && [[ "$(nc_of "$out")" == '["S2"]' ]]; } \
