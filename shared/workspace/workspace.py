@@ -698,6 +698,9 @@ def process_cwds() -> Tuple[Optional[List[dict]], str]:
             continue  # 그새 끝났다 — 세션이 아니다
         except OSError:
             pass  # 권한 없음 — 살아 있다
+        rc, now, _err = _run([ps, "-o", "pid=,stat=", "-p", pid])
+        if rc == 0 and now.split()[1:2] and now.split()[1].startswith("Z"):
+            continue  # 그새 끝났고 부모가 아직 거두지 않았다
         unread.append(pid)
     if unread:
         # 살아 있는데 작업 폴더를 못 읽은 claude 는 「세션 없음」 이 아니다
