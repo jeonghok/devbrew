@@ -216,7 +216,7 @@ next_phase: superpowers:writing-plans
 |---|---|
 | `roadmap_model.py` 239 · 714 · 766 · `conductor_ledger.py` 332 · `merge_prep.py` 98 · 378 · 402 · 538 · `workflow_superpowers.py` 35 · 46 · `check_bundle_coverage.py` 225 | `fence_spans_in` 을 쓴다 |
 | `lookout_epics.py` 170 | 같다. #495 가 머지된 뒤에 고친다 |
-| `seed_body.py` 141 | 둔다. 줄 하나의 꼴만 본다 |
+| `seed_body.py` 141 | #583 이 파일째 지웠다 |
 | `shared/entry/check_invocation_surface.py` 247 | 둔다. 바로 실행되는 블록만 찾는 다른 일이다. 네 백틱 블록을 여는 `SKILL.md` 는 지금 없다 |
 
 - 닫히지 않은 블록이면 문서 끝까지 블록으로 본다. 지금 동작과 같은지는 자리마다 확인하고, 다르면 지금 동작을 지킨다.
