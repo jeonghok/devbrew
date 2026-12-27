@@ -452,7 +452,7 @@ evidence:
     certainty: confirmed
 repo_claims:
   - id: RC20
-    path: ".git/worktrees/agent-a12506e61b9b604b2/locked (본 checkout /Users/jeonghokim/Downloads/devbrew 기준)"
+    path: ".git/worktrees/agent-a12506e61b9b604b2/locked (본 checkout <레포 루트> 기준)"
     anchor: "claude agent agent-a12506e61b9b604b2 (pid 26612 start Thu Dec  3 10:35:32 2026)"
     line: 1
     claim: "하니스가 만든 agent-* worktree 의 잠금 사유에는 이미 만든 주체가 프로세스 수준(agent id · pid · 시작 시각)으로 적혀 있다. 확인한 15개 모두 이 꼴이다. pid 7311 · 26612 두 세션, 12-03 시작. 6일이 지났는데도 잠금이 남아 있다. 네이티브 귀속은 있지만 세션 · 에픽 · 일 수준이 아니다. 청소가 언제 돌아 풀지도 기대에 맞지 않을 수 있다."
@@ -474,14 +474,14 @@ repo_claims:
     decides: [OQ7]
 ```
 
-참고 경로: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hc-workspace-convention/plugins/spec-distill/scripts/conductor_ledger.py · /Users/jeonghokim/Downloads/devbrew/.git/worktrees/agent-a12506e61b9b604b2/locked · /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hc-workspace-convention/docs/superpowers/intent/2026-12-09-hc-workspace-convention-brief-context.state.md(앞선 조사 RC1–RC19 와 겹치지 않게 RC20 부터 번호를 매겼다).
+참고 경로: plugins/spec-distill/scripts/conductor_ledger.py · .git/worktrees/agent-a12506e61b9b604b2/locked · docs/superpowers/intent/2026-12-09-hc-workspace-convention-brief-context.state.md(앞선 조사 RC1–RC19 와 겹치지 않게 RC20 부터 번호를 매겼다).
 
 확인하지 못한 것:
 - claudeissues.com 의 청소 버그 보고(#89199 · #74719 — 청소가 지저분한 · 사용자 worktree 를 지운다는 보고)는 DNS 실패로 본문을 열지 못했다. 그래서 근거에 넣지 않았다.
 - `config.worktree` 가 `remove` · `prune` 때 함께 지워지는지는 git 문서에 명시돼 있지 않다. 추론일 뿐이라 주장하지 않았다.
 
 - 게이트-전 확인:
-  - RC24(builder RC20) — 확인 — /Users/jeonghokim/Downloads/devbrew/.git/worktrees/agent-a12506e61b9b604b2/locked#claude agent agent-a12506e61b9b604b2 — 주장과 일치(잠긴 agent worktree 20개 모두 같은 꼴 · builder 는 15개 확인이라 적음)
+  - RC24(builder RC20) — 확인 — .git/worktrees/agent-a12506e61b9b604b2/locked#claude agent agent-a12506e61b9b604b2 — 주장과 일치(잠긴 agent worktree 20개 모두 같은 꼴 · builder 는 15개 확인이라 적음)
   - RC25(builder RC21) — 확인 — plugins/spec-distill/scripts/conductor_ledger.py#def add_resource — 주장과 일치(870–871행)
   - RC26(builder RC22) — 확인 — plugins/spec-distill/scripts/conductor_ledger.py#def c_orphans — 주장과 일치(1032–1035행)
   - evidence 1–3(code.claude.com worktrees) — 확인 — 본체가 1차 자료로 다시 읽음: 「The sweep never releases a lock you set yourself with `git worktree lock`」 · 「Configure a `WorktreeCreate` hook to replace the default `git worktree` logic entirely」 · 「Claude Code takes a `git worktree lock` on the worktree it creates for an agent」
@@ -801,7 +801,7 @@ repo_claims:
 ### 지금 이해
 S6 은 「~/Downloads/workspace 에 새로 clone 해 새 devbrew 일은 거기서, 도는 세션은 끝나면 옮긴다」이고 「메모리나 다른 것 옮길 게 있나」를 물었다(경로 a 로 답함). 맹점 조사는 레포를 새 자리로 받을 때의 숨은 비용과 기록이 덮지 못하는 범위를 짚었다.
 조사 호출 2/60 · 이 라운드 본체 직접 1
-사실로 보고 직접 답한 질문 1개 — 새 clone 으로 가면 옮길 것이 있나 · 있다: 자동 메모리 157개 파일이 ~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory 에 경로 키로 있어 새 자리(-…-Downloads-workspace-devbrew)에서는 안 보인다(worktree 세션들도 본 checkout 키의 메모리를 쓴다 — worktree 키 폴더 45개 중 memory 가진 것 0) · git 이 무시하는 상태 폴더(.claude/spec-distill · .claude/quality-gates · .claude/project-manager · .superpowers · .venv)는 clone 에 안 따라온다 · ~/.claude/sdd-mirror 는 레포 밖이라 그대로 · ~/Downloads/workspace 는 아직 없다
+사실로 보고 직접 답한 질문 1개 — 새 clone 으로 가면 옮길 것이 있나 · 있다: 자동 메모리 157개 파일이 ~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory 에 경로 키로 있어 새 자리(-…-Downloads-workspace-devbrew)에서는 안 보인다(worktree 세션들도 본 checkout 키의 메모리를 쓴다 — worktree 키 폴더 45개 중 memory 가진 것 0) · git 이 무시하는 상태 폴더(.claude/spec-distill · .claude/quality-gates · .claude/project-manager · .superpowers · .venv)는 clone 에 안 따라온다 · ~/.claude/sdd-mirror 는 레포 밖이라 그대로 · ~/Downloads/workspace 는 아직 없다
 - 확인 RC20 — 확인 — plugins/spec-distill/references/conductor-remote.md#그 서버의 자원 줄이 없고 — 주장과 일치(10행, 9행의 홈 기준 같은 경로 유도도 있음)
 - 확인 RC21 — 확인 — plugins/spec-distill/references/conductor-remote.md#레포를 받아 오지 않고 — 주장과 일치(20행)
 - 확인 RC22 — 확인 — plugins/spec-distill/tests/test_conductor_dispatch_reference.sh#for lit in — 주장과 일치(174 · 177행)
@@ -890,7 +890,7 @@ evidence:
     certainty: confirmed
 repo_claims:
   - id: RC20
-    path: ".git/worktrees/agent-a12506e61b9b604b2/locked (본 checkout /Users/jeonghokim/Downloads/devbrew 기준)"
+    path: ".git/worktrees/agent-a12506e61b9b604b2/locked (본 checkout <레포 루트> 기준)"
     anchor: "claude agent agent-a12506e61b9b604b2 (pid 26612 start Thu Dec  3 10:35:32 2026)"
     line: 1
     claim: "하니스가 만든 agent-* worktree 의 잠금 사유에는 이미 만든 주체가 프로세스 수준(agent id · pid · 시작 시각)으로 적혀 있다. 확인한 15개 모두 이 꼴이다. pid 7311 · 26612 두 세션, 12-03 시작. 6일이 지났는데도 잠금이 남아 있다. 네이티브 귀속은 있지만 세션 · 에픽 · 일 수준이 아니다. 청소가 언제 돌아 풀지도 기대에 맞지 않을 수 있다."
@@ -912,7 +912,7 @@ repo_claims:
     decides: [OQ7]
 ```
 
-참고 경로: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hc-workspace-convention/plugins/spec-distill/scripts/conductor_ledger.py · /Users/jeonghokim/Downloads/devbrew/.git/worktrees/agent-a12506e61b9b604b2/locked · /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hc-workspace-convention/docs/superpowers/intent/2026-12-09-hc-workspace-convention-brief-context.state.md(앞선 조사 RC1–RC19 와 겹치지 않게 RC20 부터 번호를 매겼다).
+참고 경로: plugins/spec-distill/scripts/conductor_ledger.py · .git/worktrees/agent-a12506e61b9b604b2/locked · docs/superpowers/intent/2026-12-09-hc-workspace-convention-brief-context.state.md(앞선 조사 RC1–RC19 와 겹치지 않게 RC20 부터 번호를 매겼다).
 
 확인하지 못한 것:
 - claudeissues.com 의 청소 버그 보고(#89199 · #74719 — 청소가 지저분한 · 사용자 worktree 를 지운다는 보고)는 DNS 실패로 본문을 열지 못했다. 그래서 근거에 넣지 않았다.
@@ -923,7 +923,7 @@ repo_claims:
 ### 지금 이해
 반대 논거 조사(ST1)가 「devbrew 전용 기록 대 네이티브 자리」를 양쪽에서 세웠다. 확인된 전제 충돌은 없고 builder 는 보완을 추천했다.
 조사 호출 3/60 · 이 라운드 본체 직접 1(1차 자료 재확인)
-- 확인 RC24 — 확인 — /Users/jeonghokim/Downloads/devbrew/.git/worktrees/agent-a12506e61b9b604b2/locked#claude agent agent-a12506e61b9b604b2 — 주장과 일치(잠긴 agent worktree 20개 모두 같은 꼴)
+- 확인 RC24 — 확인 — .git/worktrees/agent-a12506e61b9b604b2/locked#claude agent agent-a12506e61b9b604b2 — 주장과 일치(잠긴 agent worktree 20개 모두 같은 꼴)
 - 확인 RC25 — 확인 — plugins/spec-distill/scripts/conductor_ledger.py#def add_resource — 주장과 일치
 - 확인 RC26 — 확인 — plugins/spec-distill/scripts/conductor_ledger.py#def c_orphans — 주장과 일치
 
@@ -1131,9 +1131,9 @@ unanswered: "레포 근거로 답하지 못한 것은 셋이다. (1) 로드맵 �
 
 ### 이 세션 환경에서 직접 본 것
 아래 두 경로는 레포 밖이라 아래 형식에 넣지 않았다. 문서가 말하는 키 규칙과 맞는 실례다.
-- 이 하위 agent 의 세션 기록 경로: `~/.claude/projects/-Users-jeonghokim-Downloads-devbrew--claude-worktrees-hc-workspace-convention/`
+- 이 하위 agent 의 세션 기록 경로: `~/.claude/projects/-Users-<이름>-Downloads-devbrew--claude-worktrees-hc-workspace-convention/`
   - worktree 경로가 키다. `/.claude` 가 `--claude` 로 바뀌었다.
-- 주입된 자동 메모리 경로: `~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/`
+- 주입된 자동 메모리 경로: `~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/`
   - 본 checkout 키다.
 
 ```yaml
@@ -1342,7 +1342,7 @@ unanswered: "옛 slug 폴더를 새 slug 이름으로 심볼릭 링크했을 때
   - 세션 기록 폴더도 30일 뒤 지워진다.
   - 문서와 달리 더러운 worktree · push 안 된 worktree · 사용자 worktree 를 지운 보고가 있다. 대부분 maintainer 답 없이 닫혔다. CHANGELOG 에는 2.1.98 · 2.1.246 · 2.1.260 · 2.1.334 · 2.1.339 같은 부분 수정이 이어진다.
 
-관련 파일: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hc-workspace-convention/docs/superpowers/intent/2026-12-09-hc-workspace-convention-brief-context.state.md
+관련 파일: docs/superpowers/intent/2026-12-09-hc-workspace-convention-brief-context.state.md
 
 Sources:
 - [Manage sessions](https://code.claude.com/docs/en/sessions)

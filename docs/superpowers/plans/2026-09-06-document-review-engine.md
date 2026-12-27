@@ -182,7 +182,7 @@ docs/superpowers/plans/2026-09-06-document-review-engine-baseline.md            
 - [ ] **Step 1: 브랜치를 만들고 로컬 main 을 병합한다(merge, rebase 금지)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/document-review-redesign
+cd .claude/worktrees/document-review-redesign
 git checkout -b feature/document-review-engine
 git merge --no-edit main
 git log --oneline -1            # Merge branch 'main' … 이어야 한다

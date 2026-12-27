@@ -54,7 +54,7 @@
 - **문서는 한국어 primary.** 영어는 식별자·고유명사·원문 인용·번역이 어색한 기술 용어에 한정. **단 `output-styles/agent-transparency.md` 본문과 훅 상수 문자열은 영어다** — spec §6.1·§6.2 가 그 이유를 못박았다(내장 `Explanatory` 원문이 영어 · 한국어 지시문이 영어 세션의 응답 언어를 오염시킨다).
 - **현재 브랜치는 `worktree-feature+comprehension-debt-plugin`** 이다. spec §13 Metadata 는 `feature/comprehension-debt-plugin` 이라고 적었지만 실물이 다르다 — 아래 D10.
 - **커밋 메시지는 Conventional Commits**: `feat(agent-transparency): …` · `test(agent-transparency): …`.
-- **작업 디렉토리는 워크트리 절대경로** `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+comprehension-debt-plugin` 이다. 메인 리포(`/Users/jeonghokim/Downloads/devbrew`)에 쓰지 않는다.
+- **작업 디렉토리는 워크트리 절대경로** `.claude/worktrees/feature+comprehension-debt-plugin` 이다. 메인 리포(`<레포 루트>`)에 쓰지 않는다.
 
 ## Spec 대비 의도적 차이 12건
 

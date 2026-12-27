@@ -28,7 +28,7 @@
 - **락.** 새로 쓰는 락과 고치는 락은 커밋한 뒤 변이로 이빨을 본다 — 지우기만이 아니라 더하기 · 뒤집기 · 꼴 바꾸기(표기 · 자리)도, 통과가 정답인 변이(양성 대조)와 함께. 기존 락 가운데 약한 것(F4 의 락 여섯 · F3 둘째 계획의 약한 락)은 이 계획이 그 테스트를 고칠 때 닿는 것만 함께 고친다.
 - **셸.** 새 셸 테스트는 macOS `/bin/bash` 3.2 에서 돈다 — `$var` 바로 뒤에 한글이 오면 `${var}` 로 쓴다. heredoc 을 `$( )` 안에 두지 않는다. 새 셸 테스트는 `chmod +x` 하고 `git ls-files -s` 로 100755 를 본다. Python 은 `encoding="utf-8"` 를 명시하고 `python3` 리터럴로 부른다. 변이 시험 전에는 커밋하고, 복원은 `git checkout HEAD -- <파일>` 뒤 `git diff HEAD --stat` 이 빈지 본다. Python 변이는 `PYTHONDONTWRITEBYTECODE=1` 로 돌린다. Bash 도구의 셸은 zsh 다 — 파이프의 rc 가 필요하면 `bash -c` 안에서 잡는다.
 - **전체 스위트**는 이 줄로만 돌린다(공유 잠금 — 못 잡으면 주인 · 잡은 시각을 보고한다):
-  `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <실행자 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <실행자 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
   SDD 구현자에게는 전체 스위트를 맡기지 않는다 — 과제마다 그 과제의 테스트만 돌리고, 전체 스위트는 과제 9 에서 마지막 리뷰와 그 고침 뒤 한 번 돈다.
 - **무시되는 자리.** 과제가 남기는 메모 · 원장 · 대조 출력 · 재는 도구는 작업 트리 안에서 `git check-ignore -q <경로>` 가 0 인 자리(`.claude/tmp/f5-plan3/`)에 둔다.
 
@@ -153,7 +153,7 @@ def fences(text):
   - 이유 원장 `reasons.tsv` 를 만든다: 네 묶음의 코드 블록 밖 글을 처음부터 끝까지 읽고, 이유 · 이력 설명인 문장(왜 그렇게 하는지 · 언제 어떻게 바뀌었는지 · 무엇을 실측했는지를 말하고 그 자체로 할 일을 정하지 않는 문장 · 괄호 · 머리)마다 한 행. 처분은 `걷음`(지시를 받치지 않는다) · `남김-범위`(이유가 규칙의 범위를 정한다) · `남김-지시`(이유 안에 지시가 있다 — 지시 문장으로 다시 쓴다). 조각은 그 문장의 한 줄 안에서 그대로 뗀다. 쉬운 말 규칙 블록은 세지 않는다. `python3 .claude/tmp/f5-plan3/reason_ledger.py check .claude/tmp/f5-plan3/reasons.tsv` 가 rc 0 일 때까지 조각을 고친다.
   - 원장의 처분은 과제 2–5 가 따르는 계획이다 — 과제가 글을 읽다 처분을 바꾸면 원장을 고치고 그 행을 커밋 본문에 적는다.
 
-- [ ] **Step 6: 닿는 선택 지적을 뽑는다** — 지휘 세션의 대조표 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/tmp/qg-fix-triage/triage.md`(품질 리뷰가 낸 선택 지적을 기준 나무에 대조한 표)에서, 이 계획이 고치는 파일(과제 2–7 의 Files)에 걸리고 판정이 `남아 있음` 인 **선택 지적** 행을 `## 닿는 선택 지적` 에 번호 · 파일 · 자리 · 한 줄 요지로 옮긴다. 막는 지적 · 낮춘 지적 행은 옮기지 않는다. 파일이 없으면 이 걸음을 건너뛰고 그 사실을 그 절에 적는다. 계획을 쓸 때 본 후보(지금 자리로 다시 확인한다): F4-O13(끝맺음 ④ 의 `brief terminal advisory` 를 정의한 곳이 없다 — 과제 3 이 같은 줄을 고친다) · F3b-O23(끝맺음 커밋 절 글이 framing 기록 · seed 의 위치 조건을 말하지 않는다 — 과제 3 이 그 문단에 닿을 때만) · F3b-O25(`steelman.md` 의 `원자료(S1 에 실리는 framing 기록의 사용자 줄)` — 과제 2 의 S1 단서와 같은 뿌리) · F2-O11(의도 싱크 미리 보기 실패 rc 의 처리가 안 적혔다 — 지시를 새로 정하는 일이라 글 줄이기 밖, 닿았지만 고치지 않음). 뒤 과제는 이 절에서 **자기가 고치는 줄이나 바로 그 문단에 걸린 것만** 함께 고치고, 글 줄이기 범위(글을 맞추거나 걷는 것)를 넘는 것은 고치지 않는다. 고친 번호는 그 과제의 커밋 본문에 적는다.
+- [ ] **Step 6: 닿는 선택 지적을 뽑는다** — 지휘 세션의 대조표 `.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/tmp/qg-fix-triage/triage.md`(품질 리뷰가 낸 선택 지적을 기준 나무에 대조한 표)에서, 이 계획이 고치는 파일(과제 2–7 의 Files)에 걸리고 판정이 `남아 있음` 인 **선택 지적** 행을 `## 닿는 선택 지적` 에 번호 · 파일 · 자리 · 한 줄 요지로 옮긴다. 막는 지적 · 낮춘 지적 행은 옮기지 않는다. 파일이 없으면 이 걸음을 건너뛰고 그 사실을 그 절에 적는다. 계획을 쓸 때 본 후보(지금 자리로 다시 확인한다): F4-O13(끝맺음 ④ 의 `brief terminal advisory` 를 정의한 곳이 없다 — 과제 3 이 같은 줄을 고친다) · F3b-O23(끝맺음 커밋 절 글이 framing 기록 · seed 의 위치 조건을 말하지 않는다 — 과제 3 이 그 문단에 닿을 때만) · F3b-O25(`steelman.md` 의 `원자료(S1 에 실리는 framing 기록의 사용자 줄)` — 과제 2 의 S1 단서와 같은 뿌리) · F2-O11(의도 싱크 미리 보기 실패 rc 의 처리가 안 적혔다 — 지시를 새로 정하는 일이라 글 줄이기 밖, 닿았지만 고치지 않음). 뒤 과제는 이 절에서 **자기가 고치는 줄이나 바로 그 문단에 걸린 것만** 함께 고치고, 글 줄이기 범위(글을 맞추거나 걷는 것)를 넘는 것은 고치지 않는다. 고친 번호는 그 과제의 커밋 본문에 적는다.
 
 ---
 
@@ -551,7 +551,7 @@ Run → Expected: FAIL.
 
 - [ ] **Step 6: 전체 스위트를 돈다** — Global Constraints 의 잠금 줄로, 마지막 리뷰와 그 고침 뒤에 한 번. 기본 브랜치와의 대조는 지휘자가 한다 — 실패 목록을 그대로 보고한다.
 
-- [ ] **Step 7: 미룸을 올리고 대조를 돌린다** — 판정이 미룸 · 빠짐인 AC 와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리는 커밋을 한다(`docs(spec): …`). PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md .claude/tmp/f5-plan3/ac-report.md` 를 돌려 경고를 사용자에게 보인다.
+- [ ] **Step 7: 미룸을 올리고 대조를 돌린다** — 판정이 미룸 · 빠짐인 AC 와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리는 커밋을 한다(`docs(spec): …`). PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md .claude/tmp/f5-plan3/ac-report.md` 를 돌려 경고를 사용자에게 보인다.
 
 - [ ] **Step 8: PR 본문 재료를 모은다** — AC28 의 앞뒤 표와 남긴 자리의 까닭 · AC37 앞뒤 · AC32 펜스 대조(허용한 펜스 하나와 그 까닭) · P8 대조 빈 출력 · 범위 밖으로 남긴 자리(컨텍스트 쌓기의 다른 reference 의 `B9` · `F3` · `C2` · `C4` · `v0.22.0` · agent 정의의 `G2` — 계획 4 몫 · 철학 문서의 `짧은 brief`) · 계획이 정한 것(질문 경로 절 머리 `## 3-path routing` · 로드맵 잡기의 지휘자 줄 제목 · ④ 의 끝 안내 한 줄 · 공백 안내의 상대경로 갈래 · B-S 머리 · S1 단서 · 아홉 지시 문장의 글자 · 펜스 하나 허용) · 옆 로드맵에 알린 파일(`dependencies.md` · `skills/roadmap-draft/` · `CHANGELOG.md` · 철학 문서와 `CLAUDE.md` 의 갈라짐) · 닿는 선택 지적(과제 1 `## 닿는 선택 지적` 가운데 고친 번호와, 닿았지만 고치지 않은 번호와 그 이유 — 마지막 보고에도 같은 목록을 싣는다) · quality-gates 판을 올린 이유(테스트 한 줄). push 와 PR 은 지휘자가 한다.
 

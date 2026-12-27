@@ -21,10 +21,10 @@
 - `"python3"` 리터럴 금지 · 파일을 열 때 `encoding` 명시 · Python 3.9 문법만.
 - 로드맵 · 이슈 · push · PR · 머지는 리더와 사용자의 몫이다.
 - 테스트는 고친 파일을 덮는 것만, 한 번에 하나씩 돌린다. 앞에 `TMPDIR=<레포 밖의 임시 폴더>` 를 둔다. 레포 안의 `TMPDIR` 에서는 몇 칸이 거짓으로 실패한다. `tools/suite/run-all.sh` 에 목록을 주어 돌리면 「목록을 읽지 못했다」 는 알림이 없는지 먼저 본다(나오면 전체가 돈다).
-- 전체 스위트는 구현 중에 돌리지 않는다. 머지 전에 리더가 한 번 돌린다. 꼭 돌려야 하면 이 꼴로만 돌린다: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <담당자> --wait 1800 -- bash -c '<스위트 명령>'`
+- 전체 스위트는 구현 중에 돌리지 않는다. 머지 전에 리더가 한 번 돌린다. 꼭 돌려야 하면 이 꼴로만 돌린다: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <담당자> --wait 1800 -- bash -c '<스위트 명령>'`
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 를 뒤로 옮기기 · 이 레포의 기계 상태 「확인한 끝」 절과 상태 브랜치 쓰기(시험은 임시 레포에서만). 커밋은 pathspec 으로 한다.
 - 커밋 글: 한국어 Conventional Commits, `Spec: docs/superpowers/specs/2026-12-24-conducting-cleanup-design.md` 줄, 그 아래 `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. 아래 과제의 커밋 걸음은 제목만 적는다.
-- 하위 agent 에게 보내는 글에는 위 스위트 줄 · 금지 줄과 `리더 모델: Opus 5.6` 을 그대로 싣는다. 띄울 때마다 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 로 읽은 model · effort 를 Agent 호출에 함께 싣는다. skill 의 cheapest · fast · cheap 은 standard, standard · mid-tier 는 strong, most capable 은 top 으로 읽는다. light 는 사람이 말한 일에만 쓴다. 읽지 못하면 두 칸을 빼고 사유 줄을 보인다.
+- 하위 agent 에게 보내는 글에는 위 스위트 줄 · 금지 줄과 `리더 모델: Opus 5.6` 을 그대로 싣는다. 띄울 때마다 `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 로 읽은 model · effort 를 Agent 호출에 함께 싣는다. skill 의 cheapest · fast · cheap 은 standard, standard · mid-tier 는 strong, most capable 은 top 으로 읽는다. light 는 사람이 말한 일에만 쓴다. 읽지 못하면 두 칸을 빼고 사유 줄을 보인다.
 
 ## Review Focus
 
@@ -992,6 +992,6 @@ def replayed(root, team, parent, commit, onto_copy, onto_base):
 3. 과제 사이의 이음매: 올리기 실패 → 확인 → 남이 먼저 올림 → 다시 얹기 → 판정 → `rules-branch` 를 한 줄로 따라간다.
 4. 이 계획의 Review Focus 다섯 줄.
 
-- [ ] 보고를 git 이 추적하지 않는 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/report/E7/pr1-ac-report.md` 에 적는다.
+- [ ] 보고를 git 이 추적하지 않는 `.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/report/E7/pr1-ac-report.md` 에 적는다.
 - [ ] 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 설계문서는 리더도 고칠 수 있으니 올릴 줄을 결과 파일에 적고 리더의 답을 받아 반영한다.
-- [ ] PR 을 만들기 전에 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-conducting-cleanup-design.md <위 보고 파일>` 을 돌려 경고를 사용자에게 보인다. PR 2 몫의 AC 는 미룸으로 나온다 — 「AC 의 몫」 표와 함께 보인다.
+- [ ] PR 을 만들기 전에 `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-conducting-cleanup-design.md <위 보고 파일>` 을 돌려 경고를 사용자에게 보인다. PR 2 몫의 AC 는 미룸으로 나온다 — 「AC 의 몫」 표와 함께 보인다.

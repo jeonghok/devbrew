@@ -13,12 +13,12 @@
 ## Global Constraints
 
 - **재결정 규약** — confirmed 항목은 근거가 있으면 보고한 뒤 재결정할 수 있고, 임의 변경은 금지다. brief 의 C1~C11 · D12~D22 와 설계의 B1~B10 · D1.1~D2.10 이 제약이다. 이 계획이 설계와 다르게 정한 것은 아래 「계획이 정한 것」에 모두 있다. 그 밖에 충돌이 보이면 멈추고 보고한다.
-- **작업 위치** — 워크트리 절대경로 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice`, 브랜치 `feature/plain-language-voice`. subagent 에게는 이 절대경로를 매번 못 박아 준다. 모든 명령은 이 디렉토리를 cwd 로 돈다.
+- **작업 위치** — 워크트리 절대경로 `.claude/worktrees/plain-language-voice`, 브랜치 `feature/plain-language-voice`. subagent 에게는 이 절대경로를 매번 못 박아 준다. 모든 명령은 이 디렉토리를 cwd 로 돈다.
 - **git** — 브랜치 최신화는 merge(rebase 금지). 커밋은 경로를 지정해서 한다(`git add <경로들>` 후 `git commit`) — `git add -A` · `git add .` 금지. 커밋 메시지는 Conventional Commits 이고 **설명은 한국어**(type·scope 는 영어, 이 PR 의 Task 6 이 이 규칙을 `CLAUDE.md` 에 적는다). 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` 한 줄. 스태시 스택을 건드리지 않는다.
 - **Python** — 파일 읽기·쓰기에 `encoding="utf-8"` 를 명시한다. 스크립트 안에 `"python3"` 문자열 리터럴을 두지 않는다. 비신뢰 입력 정규식은 `fullmatch`. Python 3.9 에서 돌아야 한다.
 - **테스트 실행** — 셸 테스트는 리포 루트에서 `bash <경로>`. Python 은 그 `tests/` 디렉토리에서 `python3 -m unittest -v <모듈>`. `plugins/quality-gates/tests/spike/` 는 돌리지 않는다(codex 를 실제로 태운다). 같은 테스트를 둘 이상 동시에 돌리지 않는다 — 고정 경로 `/tmp/sd_auth_stderr.txt` 가 경쟁해 거짓 RED 가 난다(2026-10-08 조사 실측).
 - **변이(mutation)** — 먼저 커밋하고 변이한다. 변이 중에는 `PYTHONDONTWRITEBYTECODE=1`. 복원은 `git checkout HEAD -- <파일>` 이고 복원 뒤 `git diff HEAD --stat` 이 빈 출력인지 확인한다. 판정은 rc 만이 아니라 지정된 줄로 한다.
-- **Bash 도구** — 호출마다 새 셸이다. 셸은 zsh 라 `PIPESTATUS` 가 없다. 이 워크트리의 bash 가드는 계산된 값이 들어간 복합 명령을 거부한다 — 그런 명령은 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/` 아래에 스크립트 파일로 쓰고 `bash <파일>` 로 돌린다. heredoc 으로 만들고 바로 실행하는 한 명령은 거부된다(Write 도구로 쓴 뒤 따로 실행).
+- **Bash 도구** — 호출마다 새 셸이다. 셸은 zsh 라 `PIPESTATUS` 가 없다. 이 워크트리의 bash 가드는 계산된 값이 들어간 복합 명령을 거부한다 — 그런 명령은 `~/.claude/jobs/d60d9f96/tmp/` 아래에 스크립트 파일로 쓰고 `bash <파일>` 로 돌린다. heredoc 으로 만들고 바로 실행하는 한 명령은 거부된다(Write 도구로 쓴 뒤 따로 실행).
 - **버전** — 이 PR 은 네 플러그인을 모두 올린다(블록이 넷 모두에 들어간다): spec-distill minor(게이트 렌더가 바뀐다), quality-gates · plugin-audit · project-init patch. 번호는 머지 직전 origin/main 기준으로 다시 정한다.
 - **사람에게 쓰는 글** — 커밋·PR 본문·보고는 `shared/style/plain-language.md` 를 따른다: 첫 줄에 상태, 번호·해시는 내용을 문장으로 먼저 쓰고 괄호 안에, 끝에 할 일 하나.
 - **모델** — devbrew 에서 fable 모델을 쓰지 않는다. codex 실호출은 사전 승인돼 있다(호출 횟수는 보고한다).
@@ -67,7 +67,7 @@
 - [ ] **Step 1: base 이동량을 재고 merge 한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice
+cd .claude/worktrees/plain-language-voice
 mkdir -p ~/.claude/sdd-mirror/plain-language-output/pr1
 git status --porcelain            # 빈 출력이어야 한다
 git fetch origin main
@@ -97,7 +97,7 @@ cp ~/.claude/sdd-mirror/resolve-audits/run-suite.sh ~/.claude/sdd-mirror/plain-l
 그 파일에서 `REPO=` 줄과 `OUT=` 줄을 Edit 로 바꾼다:
 
 ```bash
-REPO=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice
+REPO=.claude/worktrees/plain-language-voice
 OUT="${SUITE_OUT:-$HOME/.claude/sdd-mirror/plain-language-output}"
 ```
 
@@ -154,7 +154,7 @@ bash ~/.claude/sdd-mirror/plain-language-output/run-suite.sh pr1/baseline
 
 - [ ] **Step 2: 정본이 설계와 바이트가 같은지 확인한다**
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pl_canon_check.py` 를 Write 로 만든다:
+`~/.claude/jobs/d60d9f96/tmp/pl_canon_check.py` 를 Write 로 만든다:
 
 ```python
 import io, re, sys
@@ -165,7 +165,7 @@ print("same" if m and m.group(1) == canon else "DIFF")
 print(len(canon.split("\n")) - 1, "lines")
 ```
 
-Run: `python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pl_canon_check.py`
+Run: `python3 ~/.claude/jobs/d60d9f96/tmp/pl_canon_check.py`
 Expected: `same` 와 `13 lines`.
 
 - [ ] **Step 3: `shared/README.md` 디렉토리 표에 한 줄을 더한다**
@@ -357,11 +357,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: 일회성 삽입 스크립트를 쓴다(리포에 넣지 않는다)**
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pl_insert.py`:
+`~/.claude/jobs/d60d9f96/tmp/pl_insert.py`:
 
 ```python
 import io, subprocess, sys
-ROOT = "/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice"
+ROOT = ".claude/worktrees/plain-language-voice"
 canon = io.open(ROOT + "/shared/style/plain-language.md", encoding="utf-8").read()
 block = canon.rstrip("\n").split("\n")
 out = subprocess.run(["git", "-C", ROOT, "ls-files", "--", "plugins/*/skills/*/SKILL.md", "plugins/*/commands/*.md"],
@@ -383,7 +383,7 @@ for rel in sorted(out):
 
 - [ ] **Step 2: 넣는다**
 
-Run: `python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pl_insert.py`
+Run: `python3 ~/.claude/jobs/d60d9f96/tmp/pl_insert.py`
 Expected: `inserted` 15줄. 그다음 `git diff --stat` 이 15파일 · 파일당 `+14`(빈 줄 1 + 블록 13; H1 뒤 원래 빈 줄 하나는 그대로) 근처인지 본다. H1 과 본문 사이 빈 줄이 원래 둘 이상이던 파일은 `-`가 섞인다 — `git diff` 로 그 파일을 열어 본문 글자가 바뀌지 않았는지 확인한다.
 
 - [ ] **Step 3: 락과 중복 락이 GREEN 인지 본다**
@@ -1154,11 +1154,11 @@ critic 항목과 **같은 칸을 싣는다** — `replacement`·`if_unfixed` 도
 
 - [ ] **Step 3: 사본 넷을 정본에서 다시 만든다(copy-of 계약 — Deferred 4)**
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pl_copy_agents.py`:
+`~/.claude/jobs/d60d9f96/tmp/pl_copy_agents.py`:
 
 ```python
 import io
-ROOT = "/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/"
+ROOT = ".claude/worktrees/plain-language-voice/"
 PAIRS = [("plugins/spec-distill/agents/doc-critic.md", "shared/docreview/agents/doc-critic.md"),
          ("plugins/spec-distill/agents/doc-critic-web.md", "shared/docreview/agents/doc-critic-web.md"),
          ("plugins/spec-distill/agents/doc-recritic.md", "shared/docreview/agents/doc-recritic.md"),
@@ -1173,7 +1173,7 @@ for copy, canon in PAIRS:
     print("rebuilt", copy, "marker at L%d" % (marker[0] + 1))
 ```
 
-Run: `python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pl_copy_agents.py && bash shared/tests/test_copy_of_contract.sh | tail -1 && bash shared/tests/test_variant_of_contract.sh | tail -1`
+Run: `python3 ~/.claude/jobs/d60d9f96/tmp/pl_copy_agents.py && bash shared/tests/test_copy_of_contract.sh | tail -1 && bash shared/tests/test_variant_of_contract.sh | tail -1`
 Expected: `rebuilt` 넷, 두 락 `Fail: 0`. `git diff --stat plugins/*/agents/` 가 파일당 한 줄 변경인지 본다(마커 위치가 정본에서 바뀌지 않았다는 증거).
 
 - [ ] **Step 4: 문서 리뷰 codex 프롬프트에 한 줄**

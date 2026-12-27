@@ -185,11 +185,11 @@ source: spec-distill pm-interview
 > ```
 >
 > 참고 경로(모두 절대경로):
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/skills/epic-conductor/SKILL.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conducting.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conductor-dispatch.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/philosophy/devbrew-harness-philosophy.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.md
+> - plugins/spec-distill/skills/epic-conductor/SKILL.md
+> - plugins/spec-distill/references/conducting.md
+> - plugins/spec-distill/references/conductor-dispatch.md
+> - docs/philosophy/devbrew-harness-philosophy.md
+> - docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.md
 >
 > 확인하지 못한 것:
 > - conducting.md 의 75,138 바이트와 약 3.5만 토큰은 R1 의 확인 값을 그대로 썼다. 이번 호출에서 다시 재지 않았다.

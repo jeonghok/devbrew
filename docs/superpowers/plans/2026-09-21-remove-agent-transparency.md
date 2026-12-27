@@ -32,7 +32,7 @@
 설계의 C1–C5 를 그대로 옮기고, 실행에 필요한 값을 덧붙인다. 모든 Task 의 요구에 이 절이 암묵적으로 포함된다.
 
 - **C1 — 메인 체크아웃을 건드리지 않는다.** 모든 편집·실행은 워크트리
-  `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency` 의 **절대경로**로 한다.
+  `.claude/worktrees/remove-agent-transparency` 의 **절대경로**로 한다.
   `cd` 후 상대경로로 일하지 말 것 — Bash 도구는 호출마다 새 셸이라 cwd 가 되돌아간다.
 - **C2 — 삭제와 흔적 정리는 한 커밋이다.** 중간 상태가 RED 이기 때문이다: T3 만 먼저 지우면 이 플러그인의 처분
   앵커가 짝을 잃어 축 A① 가 23 ≠ 22 로 깨지고, 플러그인만 먼저 지우면 T7 하한이 RED 다. 그래서 Task 3 이 크다 —
@@ -246,7 +246,7 @@ T9 와는 판정 경로가 다르다. T9 은 **출생 근거가 반증**돼 규�
 - [ ] **Step 1: base 가 계획 작성 시점과 같은지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 git fetch origin main --quiet
 echo "origin/main = $(git rev-parse origin/main)   (기대: 02c57204...)"
 echo "HEAD        = $(git rev-parse HEAD)"
@@ -260,7 +260,7 @@ Step 2 의 세 값(②③④)을 다시 재고, 이 계획서의 「base 와 측
 - [ ] **Step 2: 제거 전 인쇄값·코퍼스 수를 기록**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"; mkdir -p "$WORK"
 {
   echo "base=$(git rev-parse HEAD)"
@@ -345,7 +345,7 @@ chmod +x "$WORK/runsuite.sh"
 - [ ] **Step 4: baseline 을 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"
 bash "$WORK/runsuite.sh" "$(pwd)" "$WORK/baseline.tsv"
 echo "-- 선재 RED --"
@@ -365,7 +365,7 @@ awk -F'\t' '$2!=0 || $3!=0 {printf "%-72s rc=%s fail=%s\n",$1,$2,$3}' "$WORK/bas
 - [ ] **Step 5: 커밋 없음 — 산출물 확인만**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 git status --short   # 비어 있어야 한다. 측정은 리포를 건드리지 않는다.
 ```
 
@@ -388,7 +388,7 @@ git status --short   # 비어 있어야 한다. 측정은 리포를 건드리지
 - [ ] **Step 1: S1 — 별칭 전수 grep**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"
 ALIAS='agent-transparency|agent_transparency|transcript-reader|briefing-current-state|prepare_standup|standup|ab_gate|ab_judge|ab_seal|ab_driver|AT_ORACLE|comprehension.debt|이해부채|output-styles|output style|force-for-plugin|keep-coding-instructions|context: fork'
 {
@@ -413,7 +413,7 @@ ALIAS='agent-transparency|agent_transparency|transcript-reader|briefing-current-
 자리를 찾고, 그 근거가 떠받치는 live 파일의 줄을 확인한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"
 {
   echo; echo "=== S2 (이력 문서 히트) ==="
@@ -439,7 +439,7 @@ WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"
 - [ ] **Step 3: S3 — 수치 하한 전수**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"
 {
   echo; echo "=== S3 (하한·baseline 리터럴 전수) ==="
@@ -483,7 +483,7 @@ C2 때문에 이 Task 가 크다. 편집은 전부 **앵커 문자열 검증 →
 - [ ] **Step 1: 플러그인 디렉토리 삭제**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 git ls-files plugins/agent-transparency | wc -l    # 기대: 34
 git rm -r -q plugins/agent-transparency
 git ls-files plugins/agent-transparency | wc -l    # 기대: 0  (AC1)
@@ -496,7 +496,7 @@ ls plugins/                                         # 기대: plugin-audit proje
 바뀌므로 하지 않는다 — 텍스트 수술이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io, json
 p = ".claude-plugin/marketplace.json"
@@ -522,7 +522,7 @@ PY
 - [ ] **Step 3: T1 — `docs/plugin-authoring.md` 의 output style 절 삭제**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 p = "docs/plugin-authoring.md"
@@ -543,7 +543,7 @@ PY
 - [ ] **Step 4: T2 — 예시 목록에서 `transcript-reader` 제거**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 p = "docs/plugin-authoring.md"
@@ -564,7 +564,7 @@ echo "잔존: $(grep -cE 'transcript-reader|output style|output-styles|force-for
 - [ ] **Step 5: T3 — `NOTATION` 에서 `agent:` 갈래 제거**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 p = "shared/tests/test_dispatch_disposition.sh"
@@ -584,7 +584,7 @@ grep -n 'NOTATION = re.compile' shared/tests/test_dispatch_disposition.sh
 구현 리뷰가 그 전제를 반증했다(「확정 표」의 T9 절 참고). 아래 블록은 무엇이 철회됐는지 보이기 위해 남겨 둔다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 p = "shared/tests/test_dispatch_disposition.sh"
@@ -614,7 +614,7 @@ sed -n '/^# 경계 규칙/,/^PRE, POST/p' shared/tests/test_dispatch_disposition
 - [ ] **Step 7: T4 — 축 A② 의 「아래」 근거 문단 삭제**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 p = "shared/tests/test_dispatch_disposition.sh"
@@ -636,7 +636,7 @@ grep -n '바로 아래' shared/tests/test_dispatch_disposition.sh
 - [ ] **Step 8: T7 — 코퍼스 하한을 28 로**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 p = "shared/tests/test_plugin_root_no_cwd_fallback.sh"
@@ -654,7 +654,7 @@ grep -n 'n_corpus:-0.*-ge' shared/tests/test_plugin_root_no_cwd_fallback.sh
 - [ ] **Step 9: T5 — `check_names.py` docstring 의 표기 인용 정정**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 p = "tools/adjudication/check_names.py"
@@ -673,7 +673,7 @@ grep -n '기존 dispatch 락의 표기 필터' tools/adjudication/check_names.py
 - [ ] **Step 10: T6 — `check_slots.py` 의 죽은 bullet 삭제**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 p = "tools/adjudication/check_slots.py"
@@ -691,7 +691,7 @@ grep -n '20 개 agent' tools/adjudication/check_slots.py
 - [ ] **Step 11: T8 — `context: fork` 갈래를 두 자리에서 걷는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 python3 - <<'PY'
 import io
 
@@ -728,7 +728,7 @@ grep -n 'Workflow JS' shared/tests/test_agent_input_slots.sh shared/tests/fixtur
 - [ ] **Step 12: 정적 확인 — AC1 · AC2 · AC4**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 echo "-- AC1 --"; git ls-files plugins/agent-transparency | wc -l
 echo "-- AC2 --"; python3 -c "import json,io;print([x['name'] for x in json.load(io.open('.claude-plugin/marketplace.json',encoding='utf-8'))['plugins']])"
 echo "-- AC4 --"
@@ -752,7 +752,7 @@ git grep -n -I -i -E "$ALIAS" -- . \
 부재 단언은 통째로 눈이 멀어도 통과한다. 예외가 파일 전체를 가려 버리지 않았는지 한 번 흔든다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 printf '\n임시: transcript-reader 를 새로 언급한다.\n' >> shared/tests/fixtures/seamprobe/MEASUREMENT.md
 ALIAS='agent-transparency|agent_transparency|transcript-reader|briefing-current-state|prepare_standup|standup|ab_gate|ab_judge|ab_seal|ab_driver|AT_ORACLE|comprehension.debt|이해부채|output-styles|output style|force-for-plugin|keep-coding-instructions|context: fork'
 git grep -n -I -i -E "$ALIAS" -- . \
@@ -772,7 +772,7 @@ git status --short shared/tests/fixtures/seamprobe/MEASUREMENT.md   # 비어 있
 - [ ] **Step 13: 도출 확인 — AC7**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 bash shared/tests/test_dispatch_disposition.sh 2>&1 | tail -25
 ```
 
@@ -784,7 +784,7 @@ dispatch 를 하나도 잃지 않았다는 증거**다(AC7). 22 보다 작으면
 - [ ] **Step 14: 스위트 전후 대조 — AC5**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"
 bash "$WORK/runsuite.sh" "$(pwd)" "$WORK/after.tsv"
 echo "-- 사라진 대상 (기대: agent-transparency 의 테스트 5개뿐) --"
@@ -813,7 +813,7 @@ echo "-- stub 호출 (기대: 0) --"; wc -l < "$WORK/after.tsv.stubcalls"
 `$( )` 안의 heredoc 파싱이 깨진다(리포 실측 교훈).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"
 cat > "$WORK/commit-msg.txt" <<'MSG'
 chore(marketplace)!: agent-transparency 제거 — 애초에 없던 상태로
@@ -867,7 +867,7 @@ git status --short   # 비어 있어야 한다
 - [ ] **Step 1: 코퍼스에서 둘을 지운다 — index 와 작업 트리 둘 다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 git rm -q plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/references/proceed-gate.md
 git ls-files --cached --others --exclude-standard -- \
   'plugins/*/skills/*.md' 'plugins/*/commands/*.md' 'plugins/*/references/*.md' | wc -l
@@ -884,7 +884,7 @@ git ls-files --cached --others --exclude-standard -- \
 - [ ] **Step 2: 락을 돌려 두 관측을 함께 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 bash shared/tests/test_plugin_root_no_cwd_fallback.sh 2>&1 | grep -E '파서가 끝까지 돌았다|대상 마크다운'
 ```
 
@@ -900,7 +900,7 @@ bash shared/tests/test_plugin_root_no_cwd_fallback.sh 2>&1 | grep -E '파서가 
 - [ ] **Step 3: 복원하고 트리가 깨끗한지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 git checkout HEAD -- plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/references/proceed-gate.md
 git diff HEAD --stat; git diff --cached --stat; git status --short
 bash shared/tests/test_plugin_root_no_cwd_fallback.sh 2>&1 | grep -E '대상 마크다운'
@@ -943,7 +943,7 @@ bash shared/tests/test_plugin_root_no_cwd_fallback.sh 2>&1 | grep -E '대상 마
 - **T3 철회** — `agent:` 표기 갈래를 되돌렸다. 되돌릴 한마디는 「다시 지워라」.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 WORK="${CLAUDE_JOB_DIR:-$HOME/at-removal-work}/tmp"
 cat > "$WORK/pr-body.md" <<'BODY'
 `plugins/agent-transparency/` 와 마켓플레이스 항목을 지우고, 이 플러그인 **때문에** 리포의 다른 곳에 생긴 줄을
@@ -1038,7 +1038,7 @@ gh pr create --base main \
 Task 3 은 한 커밋이므로 되돌리기도 하나다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency
+cd .claude/worktrees/remove-agent-transparency
 git reset --hard HEAD~1    # 커밋 전이면: git checkout -- . && git clean -fd
 ```
 

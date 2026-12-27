@@ -244,16 +244,16 @@ repo_claims:
   - 새 진입 열쇠: 지금은 seed frontmatter 표지와 raw_source.py 가 그 역할을 한다(RC9)
 
 읽은 레포 파일(절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/intent-sync/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/references/compression.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/references/seed-input.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/references/state-file.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/scripts/raw_source.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/scripts/seed_provenance.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/reviewing-brief/SKILL.md (docreview 프로필 줄만 grep 으로)
+- plugins/spec-distill/skills/intent-sync/SKILL.md
+- plugins/spec-distill/references/compression.md
+- plugins/spec-distill/skills/context-build/SKILL.md
+- plugins/spec-distill/skills/context-build/references/seed-input.md
+- plugins/spec-distill/skills/context-build/references/state-file.md
+- plugins/spec-distill/scripts/raw_source.py
+- plugins/spec-distill/scripts/seed_provenance.py
+- docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.md
+- docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.audit.md
+- plugins/spec-distill/skills/reviewing-brief/SKILL.md (docreview 프로필 줄만 grep 으로)
 
 Sources:
 - [Cognition — Don't Build Multi-Agents](https://cognition.com/blog/dont-build-multi-agents)
@@ -486,7 +486,7 @@ repo_claims:
   - 커밋 49dd158 판은 세 문구가 있는지만 확인했습니다.
 - 과의존 연구(arXiv 2412.15584)는 같은 설계를 잰 연구가 아니라서 `uncertain` 으로 두었습니다.
 - 검색 요약이 arXiv 2401.15356 에 붙여 준 「먼저 스스로 정하게 하면 의존이 나아진다」 는 초록에 없어서 근거에서 뺐습니다.
-- 레포 경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink` 기준 상대경로입니다.
+- 레포 경로는 `.claude/worktrees/intent-sync-rethink` 기준 상대경로입니다.
 
 Sources:
 - [grilling SKILL.md (main)](https://raw.githubusercontent.com/mattpocock/skills/main/skills/productivity/grilling/SKILL.md)

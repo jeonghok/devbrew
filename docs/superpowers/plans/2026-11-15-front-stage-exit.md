@@ -29,7 +29,7 @@
 - **테스트 실행.** 과제 안에서는 좁은 테스트와 좁은 러너(과제 1 이 만든다)만 돌린다. 전체 스위트의 러너는 `bash tools/suite/run-all.sh` 이고 아래 잠금 줄로만 돌린다 — `--owner` 값은 그 담당자에게 지휘자가 준 이름으로 바꾸고, 기다림은 줄이며, 못 잡으면(종료 코드 75) 그 줄의 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다.
 
   ```
-  python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/suite_lock.py" run --lock "/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock" --owner f4-plan --wait 2400 -- bash -c 'bash tools/suite/run-all.sh'
+  python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/suite_lock.py" run --lock ".claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock" --owner f4-plan --wait 2400 -- bash -c 'bash tools/suite/run-all.sh'
   ```
 
 - **이빨 확인.** 통과가 정답인 단언을 더한 과제는 변이 걸음을 건너뛰지 않는다. 변이는 그 과제의 커밋 뒤에 한다 — `cp` 로 백업 → 고침 → 테스트 → 백업에서 되돌림 → `git status --short` 가 비었는지 확인. 살아남는 변이가 있으면 단언을 보강해 다시 잰다. 파이썬 변이는 `PYTHONDONTWRITEBYTECODE=1` 로 돌린다. 변이 표(변이 · 실패한 단언)를 과제 보고에 싣는다.
@@ -795,5 +795,5 @@ git commit -m "chore(spec-distill): 판을 올리고 변경 기록 · README · 
 
 - [ ] **Step 7: PR 앞 확인**
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-15-front-stage-exit-design.md .claude/tmp/f4/ac-report.txt`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-15-front-stage-exit-design.md .claude/tmp/f4/ac-report.txt`
 경고가 나오면 그대로 사용자에게 보인다(지휘자가 옮긴다). PR 은 지휘자가 연다 — 이 과제는 push 하지 않는다.

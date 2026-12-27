@@ -25,7 +25,7 @@
 - 커밋: Conventional Commits, `type`·`scope` 영어 · 설명 한국어, pathspec 커밋. 구현 커밋마다 트레일러 `Spec: docs/superpowers/specs/2026-11-22-qg-review-only-design.md`.
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 뒤로 옮기기(reset · rebase · force) · push(지휘자가 한다).
 - 임시 폴더는 지휘자가 준 `TMPDIR` 에 셸로 쓴다. 막히면 자기 worktree 안 `git check-ignore -q <자리>` 로 무시되는 자리를 쓰고 보고에 적는다.
-- **전체 스위트는 공유 잠금 아래서만:** `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.29.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner <agent 이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다. 못 잡으면 주인 · 잡은 시각을 보고한다. 과제 안에서는 그 과제의 좁은 테스트만 잠금 없이 돌린다.
+- **전체 스위트는 공유 잠금 아래서만:** `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.29.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner <agent 이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다. 못 잡으면 주인 · 잡은 시각을 보고한다. 과제 안에서는 그 과제의 좁은 테스트만 잠금 없이 돌린다.
 
 ## Review Focus
 
@@ -389,7 +389,7 @@
 - [ ] **Step 2: 부재 코퍼스.** `git grep -n -e 'Fix-loop' -e 'Max-iter' -e 'excluded.md' -e 'extra-iterations.md' -e 'classification.md' -e 'accepted with findings' -e 'aborted iter' -e 'skipped: aborted' -e '고치고 다시 돌기' -e '한 번 더 돌기' -e '제외 패치' -e '에픽 머지 뒤' -- plugins shared ':!plugins/*/CHANGELOG.md'` 가 0 줄(셸 grep 이 아니라 `git grep` — 숨김 폴더 · 심볼릭 링크 누락 없음). 남으면 그 자리를 고친다.
 - [ ] **Step 3: 마지막 전체 리뷰.** 고른 실행 방식의 마지막 전체 리뷰에 설계문서 `## Acceptance Criteria` 의 AC 목록(AC1–AC21)을 싣고, AC 마다 한 줄 `AC1: 구현됨 — <근거>` 꼴(판정은 구현됨 · 미룸 · 빠짐)로 보고하게 한다. 같은 리뷰가 설계문서 `## 있는 것 검토` 가 고른 것 — qg 범위 호출 · 걸음 5 「리뷰 뒤 반영」 과 좁은 재리뷰 두 번 규칙 · `superpowers:receiving-code-review` · 걸음표 검수 걸음 · 「이름으로 청함 — spec 승인 뒤 · 머지 전」 의 범위 잡는 법 · 설계 대화로 돌아가 고치는 길 · 재분해 절차 — 을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻는다. 리뷰어 프롬프트에 「plan-mandated 테스트 코드도 같은 눈으로 본다」 와 끝에서 끝 흐름(qg 판정 → 지휘자 기록 → 되돌리기 → 좁은 재리뷰 → 스위트 대조)의 이음매를 물어라. 보고를 git 이 추적하지 않는 파일(`TMPDIR/ac-report.md`)에 적는다.
 - [ ] **Step 4: 미룸.** 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리고 커밋(`docs(spec): R4 설계 미룸 표에 구현 뒤 미룬 것을 더한다`).
-- [ ] **Step 5: 묶음 대조.** `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.29.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-22-qg-review-only-design.md <TMPDIR/ac-report.md>` 를 돌려 경고를 마지막 보고에 싣는다(지휘자가 PR 전에 사용자에게 보인다).
+- [ ] **Step 5: 묶음 대조.** `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.29.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-22-qg-review-only-design.md <TMPDIR/ac-report.md>` 를 돌려 경고를 마지막 보고에 싣는다(지휘자가 PR 전에 사용자에게 보인다).
 - [ ] **Step 6: 마지막 보고.** 판정 목록 전체 · AC 보고 전체 · Task 5 의 리뷰어 정의 diff · 커밋 목록 · 브랜치 끝 · 남긴 파일 · 본 테스트 실패와 이름.
 
 ---

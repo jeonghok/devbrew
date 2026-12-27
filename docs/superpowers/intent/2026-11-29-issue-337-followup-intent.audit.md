@@ -203,8 +203,8 @@ source: spec-distill intent-sync
 >
 > 읽은 파일
 >
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/seed-bundle.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/docs/superpowers/intent/2026-11-29-issue-337-followup-intent.audit.md
+> - .claude/docreview-inputs/seed-bundle.md
+> - docs/superpowers/intent/2026-11-29-issue-337-followup-intent.audit.md
 
 ### 라운드 1 — codex
 
@@ -265,8 +265,8 @@ source: spec-distill intent-sync
 
 > 판단은 넘겨받은 번들 파일과 finding 파일만 읽고 내렸다. f3 · f7 의 근거가 인용한 audit 긴 초안의 줄(92 · 98 · 106)은 번들에 없어 확인하지 못했고, 그 인용 없이 번들만으로 성립하는 부분으로 판정했다. `<diff>` 는 받지 않아 「이 변경이 도입했는가」 축은 쓰지 않았다.
 >
-> - 읽은 문서: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/seed-bundle-recritic.md
-> - 읽은 finding: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/findings.json
+> - 읽은 문서: .claude/docreview-inputs/seed-bundle-recritic.md
+> - 읽은 finding: .claude/docreview-inputs/findings.json
 >
 > ```docreview-recritic
 > verdicts:
@@ -338,11 +338,11 @@ source: spec-distill intent-sync
 >
 > ## 읽은 파일
 >
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/seed-bundle.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/docs/superpowers/intent/2026-11-29-issue-337-followup-intent.audit.md — 긴 초안과 라운드 1 기록. 정답으로 쓰지 않고 말한 쪽 · 이전 지적 확인에만 썼다.
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/findings.json — 이전 라운드 지적 대조용.
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md — 463 · 489 · 490줄.
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/docs/superpowers/specs/2026-11-18-official-switches-state-design.md — 미룸 표에서 받는 곳이 #337 인 행.
+> - .claude/docreview-inputs/seed-bundle.md
+> - docs/superpowers/intent/2026-11-29-issue-337-followup-intent.audit.md — 긴 초안과 라운드 1 기록. 정답으로 쓰지 않고 말한 쪽 · 이전 지적 확인에만 썼다.
+> - .claude/docreview-inputs/findings.json — 이전 라운드 지적 대조용.
+> - docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md — 463 · 489 · 490줄.
+> - docs/superpowers/specs/2026-11-18-official-switches-state-design.md — 미룸 표에서 받는 곳이 #337 인 행.
 
 ### 라운드 2 — codex
 
@@ -388,8 +388,8 @@ source: spec-distill intent-sync
 >   - 하나로 갈지 나눌지는 열어 두었다.
 >
 > 읽은 파일
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/seed-bundle-recritic.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/findings.json
+> - .claude/docreview-inputs/seed-bundle-recritic.md
+> - .claude/docreview-inputs/findings.json
 
 ### 라운드 3 — 탐지 1 (doc-critic)
 
@@ -432,8 +432,8 @@ source: spec-distill intent-sync
 >
 > ## 읽은 파일
 >
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/seed-bundle.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/docs/superpowers/intent/2026-11-29-issue-337-followup-intent.audit.md — 긴 초안과 라운드 1 · 2 기록. 정답으로 쓰지 않았고, 이전 지적의 내용과 훑은 범위를 확인하는 데만 썼다.
+> - .claude/docreview-inputs/seed-bundle.md
+> - docs/superpowers/intent/2026-11-29-issue-337-followup-intent.audit.md — 긴 초안과 라운드 1 · 2 기록. 정답으로 쓰지 않았고, 이전 지적의 내용과 훑은 범위를 확인하는 데만 썼다.
 
 ### 라운드 3 — codex
 
@@ -481,8 +481,8 @@ source: spec-distill intent-sync
 > **판단하지 못한 것** — `## 사용자 결정 문구` 의 「1번 그대로 둔다 (권장), 2번 …, 3번 …」 은 번호가 무엇을 가리키는지 번들에 없어 근거로 쓰지 않았다.
 >
 > 읽은 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/seed-bundle-recritic.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/docreview-inputs/findings.json
+> - .claude/docreview-inputs/seed-bundle-recritic.md
+> - .claude/docreview-inputs/findings.json
 
 ### 냉독 (seed-readback)
 

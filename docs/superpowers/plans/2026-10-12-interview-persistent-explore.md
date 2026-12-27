@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- 모든 경로는 worktree 절대경로 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-persistent-explore` 아래다. main 레포(`/Users/jeonghokim/Downloads/devbrew/plugins/...`)의 같은 이름 파일을 고치지 않는다.
+- 모든 경로는 worktree 절대경로 `.claude/worktrees/interview-persistent-explore` 아래다. main 레포(`plugins/...`)의 같은 이름 파일을 고치지 않는다.
 - 구현 커밋 메시지 끝에 트레일러 `Spec: docs/superpowers/specs/2026-10-12-interview-persistent-explore-design.md` 를 단다(로드맵 지휘 절차 7). 커밋 설명은 한국어, `type(scope)` 는 영어 — 예 `feat(spec-distill): …`. 마지막 줄 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - 커밋은 pathspec 으로 한다(`git commit -- <파일들>` 또는 `git add <파일들>` 뒤 커밋) — `git add -A` · `git add .` 금지.
 - 새 agent 둘의 `tools:` 는 정확히 `tools: Read, Grep, Glob` 한 줄(쓰기 · Bash · 웹 없음, Law 2). `model:` 키를 두지 않는다. `cost_class: low`.
@@ -95,7 +95,7 @@
 - [ ] **Step 1: main 을 merge 로 들인다** (rebase 금지)
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-persistent-explore
+cd .claude/worktrees/interview-persistent-explore
 git fetch origin
 git merge --no-edit origin/main
 git log --oneline -1
@@ -111,7 +111,7 @@ cat > ~/.claude/sdd-mirror/r1-impl/run_suite.sh <<'SH'
 # 사용: run_suite.sh <출력 파일>. 리포 루트에서 돈다. 실패 «이름» 줄을 정렬해 남긴다.
 set -u
 OUT="$1"
-ROOT=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-persistent-explore
+ROOT=.claude/worktrees/interview-persistent-explore
 cd "$ROOT" || exit 1
 export PYTHONDONTWRITEBYTECODE=1
 : > "$OUT.raw"
@@ -277,7 +277,7 @@ def saturation_failures(audit_text: str, anchors: set) -> tuple[list[str], list[
 - [ ] **Step 5: fixture 80개에 통과 줄을 넣는다** (한 번만 · 멱등)
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-persistent-explore
+cd .claude/worktrees/interview-persistent-explore
 python3 -I - <<'PY'
 import re, pathlib
 fx = pathlib.Path("plugins/spec-distill/tests/fixtures")
@@ -1602,7 +1602,7 @@ Expected: 빈 출력(새 실패 이름 0). 나오면 그 이름 하나씩 원인
 ```bash
 MUT=~/.claude/sdd-mirror/r1-impl/mut
 rm -rf "$MUT"
-git clone -q --no-local /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-persistent-explore "$MUT"
+git clone -q --no-local .claude/worktrees/interview-persistent-explore "$MUT"
 cd "$MUT" && git log --oneline -1
 export PYTHONDONTWRITEBYTECODE=1
 for t in test_conducting_interview_stage test_check_brief test_saturation_reference test_research_agents_frontmatter test_stale_terms test_coverage_mapper_frontmatter; do
@@ -1785,7 +1785,7 @@ Expected: 첫 `comm` 빈 출력(새 실패 0). 둘째는 이 작업이 고친 �
 
 설치본(`~/.claude/plugins/cache/devbrew/spec-distill/5.3.0`)에는 새 agent 가 없다. 리포 플러그인을 직접 싣는 헤드리스 세션으로 시도한다:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-persistent-explore
+cd .claude/worktrees/interview-persistent-explore
 claude -p --plugin-dir plugins/spec-distill "Agent 도구로 subagent_type \"spec-distill:saturation-judge\" 를 한 번 불러라. prompt: \"<decisions>OQ1: 캐시 범위 [열림]</decisions> <research_outputs>### 조사 1 — coverage-mapper · R1
 derived_dimensions: []</research_outputs> <ledger_state>root_problem closed</ledger_state> 판정 기준대로.\" 그 agent 의 출력 원문만 그대로 내라." 2>&1 | head -40
 ```

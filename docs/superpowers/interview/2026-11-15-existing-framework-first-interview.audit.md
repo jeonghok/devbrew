@@ -145,7 +145,7 @@ source: spec-distill request-framing
 > - **모델 추론 두 줄** — 원인 추측과 두 승인을 이은 추론은 「Phase 0 의 추측 · 추론」으로 표시돼 있고 요구나 제약으로 쓰이지 않았다.
 > - **덜어 낸 것 표** — 일곱 행 모두 레포에서 읽을 수 있는 사실, 저자의 읽기, 과정이다. 사용자 요구를 덜어 낸 행은 없다.
 >
-> 레포 사실 한 건을 확인했다. seed 의 「예전 로드맵에서 실험 기능은 기반으로 쓰지 않는다고 정한 것」은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md` 64행에 실재한다: 「실험 기능은 기반으로 쓰지 않는다(D33) — 기반은 작업 목록 · 상태줄 설정 · 진입 skill.」 이 줄은 그 설계문서의 Constraints 에 있는 것이고, seed 는 이를 단정이 아니라 묻지 않은 질문으로 싣고 있다.
+> 레포 사실 한 건을 확인했다. seed 의 「예전 로드맵에서 실험 기능은 기반으로 쓰지 않는다고 정한 것」은 `docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md` 64행에 실재한다: 「실험 기능은 기반으로 쓰지 않는다(D33) — 기반은 작업 목록 · 상태줄 설정 · 진입 skill.」 이 줄은 그 설계문서의 Constraints 에 있는 것이고, seed 는 이를 단정이 아니라 묻지 않은 질문으로 싣고 있다.
 >
 > finding 으로 내지 않은 관찰 (rubric 범주에 들지 않는다):
 >
@@ -154,9 +154,9 @@ source: spec-distill request-framing
 >
 > 읽은 파일:
 >
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/.claude/docreview-inputs/bundle.md`
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/.claude/docreview-inputs/profile-content.txt`
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-15-existing-framework-first-interview.audit.md` (번들이 원문 · 질문 · 표를 audit 과 같게 옮겼는지 대조)
+> - `.claude/docreview-inputs/bundle.md`
+> - `.claude/docreview-inputs/profile-content.txt`
+> - `docs/superpowers/interview/2026-11-15-existing-framework-first-interview.audit.md` (번들이 원문 · 질문 · 표를 audit 과 같게 옮겼는지 대조)
 
 ### 라운드 1 — codex
 
@@ -191,8 +191,8 @@ source: spec-distill request-framing
 > - 26행 뒷절의 「이 레포의 규칙 문서만 고치면 다른 레포에는 닿지 않는다」
 >
 > 읽은 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/.claude/docreview-inputs/bundle-rc.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/.claude/docreview-inputs/profile-content.txt
+> - .claude/docreview-inputs/bundle-rc.md
+> - .claude/docreview-inputs/profile-content.txt
 
 ### 냉독 (seed-readback)
 

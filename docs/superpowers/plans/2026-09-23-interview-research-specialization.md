@@ -51,7 +51,7 @@
 
 spec 의 프로젝트-전역 요구를 값째 옮긴 것이다. **모든 Task 의 요구사항에 이 절이 암묵적으로 포함된다.**
 
-- **워크트리 고정** — 모든 작업은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden` 에서 한다. 원본 리포 루트로 `cd` 하지 않는다. 브랜치 `feature/interview-research-burden`.
+- **워크트리 고정** — 모든 작업은 `.claude/worktrees/interview-research-burden` 에서 한다. 원본 리포 루트로 `cd` 하지 않는다. 브랜치 `feature/interview-research-burden`.
 - **`git stash` 금지** — bare `git stash`/`git stash pop` 을 쓰지 않는다(다른 세션의 변경을 pop 할 수 있다). 작업을 치워야 하면 임시 WIP 커밋을 쓴다.
 - **커밋 메시지 꼬리** — 모든 커밋 메시지는 다음 두 줄로 끝난다:
   ```
@@ -200,7 +200,7 @@ spec 의 프로젝트-전역 요구를 값째 옮긴 것이다. **모든 Task �
 - [ ] **Step 1: 전체 셸 스위트를 돌려 파일별 rc 와 실패 줄 수를 기록**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 B="$W/baseline.txt"
 : > "$B"
@@ -229,7 +229,7 @@ Expected: 각 줄이 `<경로>	rc=<n>	fail_lines=<n>`. 마지막 두 출력은 �
 - [ ] **Step 2: python 테스트 baseline**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/spec-distill/tests -p 'test_*.py' -v 2>&1 | tail -20 \
   | tee -a "$W/baseline.txt"
@@ -244,7 +244,7 @@ Expected: `OK` 또는 `FAILED (failures=N)`. 그 값을 baseline 으로 기록�
 **line-wide `grep -v` 를 쓰지 않는다.** 배제 문구가 진짜 자리와 **같은 줄**에 있으면 그 자리까지 함께 버려지고(`README.md:130` 은 `coverage-mapper dispatch 상한 2` 와 `재리뷰 상한 2` 를 한 줄에 담는다), 반대로 배제 문구와 글자가 다른 무관한 자리는 통과한다(`README.md:93` 의 `재제시에는 상한 2회`). 둘 다 실측된 오분류다. 매처를 워크스페이스에 파일로 두고 Task 11 이 **같은 파일을 다시 쓴다** — 사본을 두면 한쪽만 고치는 결함이 된다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 cat > "$W/cap-sites.py" <<'EOS'
 #!/usr/bin/env python3
@@ -294,7 +294,7 @@ Expected: **원시 매치 줄 15 · 개념 자리 14.** 수가 하나 어긋나�
 - [ ] **Step 4: 리터럴 마커 · 픽스처 · 줄 수 · floor 리터럴 계수 재도출**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 echo "--- MARKER_SITES (plugins/ 하위만 — docs/archive 는 이력이라 대상 아님)"
 grep -rn 'from-code\]\[auto-confirmed' plugins/ || echo "0건"
 echo "--- FX_S4 (§4 를 가진 픽스처 수)"
@@ -320,7 +320,7 @@ cat "$W/cap-sites.txt"
 Expected: 두 파일의 내용이 보인다. **이 Task 는 리포를 바꾸지 않으므로 커밋이 없다.** `git status` 가 clean 이어야 한다:
 
 ```bash
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden status --porcelain
+git -C .claude/worktrees/interview-research-burden status --porcelain
 ```
 Expected: 빈 출력.
 
@@ -346,7 +346,7 @@ Expected: 빈 출력.
 새 락 파일은 Task 18 이고, 여기서는 **기존 락 둘이 새 파일을 잡는다는 것**을 먼저 확인한다. 파일을 만들기 전에 포인터만 넣어 정방향 실패를 본다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/SKILL.md")
@@ -437,7 +437,7 @@ Expected(Step 2 검증): `test -f plugins/spec-distill/references/research-claim
 - [ ] **Step 3: 두 락이 green 으로 돌아오는지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash shared/tests/test_skill_reference_pointers.sh 2>&1 | tail -3
 bash plugins/spec-distill/tests/test_stale_terms.sh 2>&1 | tail -3
 bash plugins/spec-distill/tests/test_conducting_interview_stage.sh 2>&1 | tail -3
@@ -449,7 +449,7 @@ Expected: 넷 다 `Fail: 0`. `test_no_new_duplication.sh` 가 RED 면 정본과 
 - [ ] **Step 4: SKILL.md 줄 수가 천장 아래인지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 wc -l < plugins/spec-distill/skills/conducting-interview/SKILL.md
 ```
 
@@ -458,7 +458,7 @@ Expected: 345 (340 + 포인터 5줄). `< 388` 이어야 한다 — 헤드룸이 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git add plugins/spec-distill/references/research-claims.md \
         plugins/spec-distill/skills/conducting-interview/SKILL.md
 git commit -F - <<'MSG'
@@ -499,11 +499,11 @@ MSG
 Task 18 의 정식 락 전에, 이 Task 의 산출을 잴 최소 검증을 임시 파일로 둔다(커밋하지 않는다).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 cat > "$W/probe-fence.sh" <<'EOS'
 set -u
-ROOT="/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden"
+ROOT=".claude/worktrees/interview-research-burden"
 SK="$ROOT/plugins/spec-distill/skills/conducting-interview/SKILL.md"
 awk '/<!-- claims-contract:begin -->/ {g=1; next}
      /<!-- claims-contract:end -->/ {g=0}
@@ -551,7 +551,7 @@ Expected(Step 2 검증): `grep -c 'claims-contract:' plugins/spec-distill/skills
 - [ ] **Step 3: 펜스가 잘리고 문법이 살아 있는지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 bash "$W/probe-fence.sh"
 ```
@@ -561,7 +561,7 @@ Expected: `fence_lines=9` (± 공백 줄) + `syntax=ok`.
 - [ ] **Step 4: 차가운 셸에서 두 방향을 실행한다 (축 X 의 예비 실측)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 SD_REAL="$(pwd)/plugins/spec-distill"
 NOPROF="$W/pr-noclaims"; rm -rf "$NOPROF"; mkdir -p "$NOPROF/references"
@@ -581,7 +581,7 @@ Expected: 실제 루트 `rc=0` + `stdout == 계약 내용` · 계약 없는 루�
 - [ ] **Step 5: 기존 스위트 확인 + Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 for t in test_conducting_interview_stage.sh test_stale_terms.sh; do bash plugins/spec-distill/tests/$t 2>&1 | tail -2; done
 bash shared/tests/test_plugin_root_no_cwd_fallback.sh 2>&1 | tail -2
 bash shared/tests/test_dispatch_disposition.sh 2>&1 | tail -2
@@ -633,7 +633,7 @@ Expected: 넷 다 `Fail: 0`, SKILL.md ≈ 357줄 (`< 388`).
 - [ ] **Step 1: 실패하는 검증을 먼저 돌린다 — 키 앵커를 락에 먼저 추가**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_steelman_builder_scope.sh")
@@ -667,7 +667,7 @@ Expected: FAIL — `decides`·`id`·두 슬롯 태그가 없으므로 `✗` 6건
 - [ ] **Step 2: agent 파일에 필드 둘과 슬롯 둘을 넣는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/agents/steelman-builder.md")
@@ -757,7 +757,7 @@ Expected: `ok`. `assert count == 1` 이 하나라도 깨지면 아무것도 쓰�
 - [ ] **Step 3: steelman.md 의 dispatch 프롬프트에 슬롯 둘 + 처분 줄을 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/references/steelman.md")
@@ -796,7 +796,7 @@ Expected: `ok`. 산문이 `loud advisory + 수동 의심 게이트 전환` 을 *
 - [ ] **Step 4: 네 락을 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_steelman_builder_scope.sh 2>&1 | tail -2
 bash shared/tests/test_agent_input_slots.sh 2>&1 | tail -4
 bash shared/tests/test_dispatch_disposition.sh 2>&1 | tail -3
@@ -812,7 +812,7 @@ Expected:
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git add plugins/spec-distill/agents/steelman-builder.md \
         plugins/spec-distill/skills/conducting-interview/references/steelman.md \
         plugins/spec-distill/tests/test_steelman_builder_scope.sh
@@ -860,7 +860,7 @@ MSG
 - [ ] **Step 1: 실패하는 락을 먼저 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_coverage_mapper_frontmatter.sh")
@@ -899,7 +899,7 @@ Expected: FAIL — `✗` 8건 (슬롯 태그 2 · var 2 · kind 1 · 출력 의�
 - [ ] **Step 2: agent 파일에 슬롯 둘과 출력 의무를 넣는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/agents/coverage-mapper.md")
@@ -981,7 +981,7 @@ Expected: `ok` 다음 `Fail: 0`.
 - [ ] **Step 3: SKILL.md dispatch 에 슬롯 둘 · 처분 줄 · AC20 의무**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/SKILL.md")
@@ -1026,7 +1026,7 @@ Expected: `ok`. 처분 줄이 `fail-(open|closed)` 뒤에 ` · disclosure=` 만 
 - [ ] **Step 4: 락 넷**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_coverage_mapper_frontmatter.sh 2>&1 | tail -2
 bash shared/tests/test_agent_input_slots.sh 2>&1 | tail -4
 bash shared/tests/test_dispatch_disposition.sh 2>&1 | tail -3
@@ -1040,7 +1040,7 @@ Expected: 다섯 다 `Fail: 0` — **단 `test_conducting_interview_stage.sh` �
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git add plugins/spec-distill/agents/coverage-mapper.md \
         plugins/spec-distill/skills/conducting-interview/SKILL.md \
         plugins/spec-distill/tests/test_coverage_mapper_frontmatter.sh
@@ -1081,7 +1081,7 @@ MSG
 - [ ] **Step 1: 실패하는 락을 먼저 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_blind_spot_prober_frontmatter.sh")
@@ -1122,7 +1122,7 @@ Expected: `✗` 7건, `Fail: 7`.
 - [ ] **Step 2: agent 파일을 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/agents/blind-spot-prober.md")
@@ -1201,7 +1201,7 @@ Expected: `ok` 다음 `Fail: 0`.
 - [ ] **Step 3: SKILL.md dispatch 에 슬롯 둘 · 처분 줄 · 강등 규약**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/SKILL.md")
@@ -1240,7 +1240,7 @@ Expected: `ok`. `inline premortem 강등` 이 바로 아래 산문에 글자 그
 - [ ] **Step 4: 락 다섯**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_blind_spot_prober_frontmatter.sh 2>&1 | tail -2
 bash shared/tests/test_agent_input_slots.sh 2>&1 | tail -4
 bash shared/tests/test_dispatch_disposition.sh 2>&1 | tail -3
@@ -1254,7 +1254,7 @@ Expected: 다섯 다 `Fail: 0`. 「축 A① 앵커 수 == dispatch 수」가 여
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git add plugins/spec-distill/agents/blind-spot-prober.md \
         plugins/spec-distill/skills/conducting-interview/SKILL.md \
         plugins/spec-distill/tests/test_blind_spot_prober_frontmatter.sh
@@ -1291,7 +1291,7 @@ MSG
 - [ ] **Step 1: 현재값과 남은 예측을 한 표로 낸다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 SK=plugins/spec-distill/skills/conducting-interview/SKILL.md
 now=$(wc -l < "$SK"); echo "now=$now  baseline=340  delta=$((now-340))"
 grep -n 'SKILL.md 줄 수' plugins/spec-distill/tests/test_conducting_interview_stage.sh
@@ -1308,7 +1308,7 @@ Expected: `now=378 baseline=340 delta=38`, 두 천장 `388`·`408`, 예상 최�
 - [ ] **Step 2: 천장을 «예상 최종 + 8» 로 올린다 — 근거를 주석으로 함께 적는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib, re
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -1346,7 +1346,7 @@ Expected: `ok`. 두 천장이 같은 값(480)이 된다 — 다른 값 둘을 �
 격리 설치로 재지 않고 **파일 바이트**로 잰다(격리 설치 실측은 이 작업의 산출물이 아니다 — 필요한 값은 「하류가 매 세션 읽는 양이 얼마나 늘었나」다). 조건부 로드되는 reference 는 따로 센다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 L="$W/loadsurface.txt"; : > "$L"
 SK=plugins/spec-distill/skills/conducting-interview/SKILL.md
@@ -1369,7 +1369,7 @@ Expected: 세 줄 + 헤더. **이 값을 Task 20 의 CHANGELOG 가 인용한다.
 래칫을 올린 뒤 **그 래칫이 여전히 이빨을 갖는지** 확인한다(green-expected 단언은 모양으로 이빨을 판별할 수 없다).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 bash plugins/spec-distill/tests/test_conducting_interview_stage.sh 2>&1 | grep -E '줄 수|Total'
 echo "--- 변이: SKILL.md 에 120줄을 더해 래칫이 RED 를 내는지 (잠정 천장 480 을 확실히 넘는 폭)"
@@ -1387,7 +1387,7 @@ Expected: 변이 전 ✓ 둘 → 변이 후 **✗ 둘** → 복원 후 ✓ 둘 +
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git status --porcelain   # test_conducting_interview_stage.sh 하나만 나와야 한다
 git add plugins/spec-distill/tests/test_conducting_interview_stage.sh
 git commit -F - <<'MSG'
@@ -1433,7 +1433,7 @@ MSG
 - [ ] **Step 1: 실패하는 단언을 먼저 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -1472,7 +1472,7 @@ Expected: `✗` 8건, `Fail: 8`.
 - [ ] **Step 2: V1 을 라운드 규약에 넣는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/SKILL.md")
@@ -1517,14 +1517,14 @@ Expected: `ok` 다음 **`Fail: 1`** — V1 단언 여덟은 green 이 되지만 
 `:362` 가 그 절에서 `'Q1' 'Q2' 'provisional_on' '블록 없이' '직전 답에서'` 부재를 요구한다. 새 문면에 `OQ1` 이 들어가는데 **`grep -qF 'Q1'` 은 `OQ1` 안의 `Q1` 을 매치한다** — 이 락이 RED 가 된다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_conducting_interview_stage.sh 2>&1 | grep -E "라운드 규약 절에|Total"
 ```
 
 Expected: **`✗ AC3: 라운드 규약 절에 «Q1» 잔존`** 과 `«Q2»`(있다면). 이것이 예상된 충돌이다 — 락의 주석이 이미 그 위험을 적어 두었다: 「`Q1`·`Q2` 는 `OQ1`·`OQ2` 표기와 겹칠 수 있어 전-파일로 재지 않고 이 절로 좁힌다」. 이제 그 절 안에 `OQ1` 이 들어왔으므로 **술어를 단어 경계로 좁힌다**:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -1558,7 +1558,7 @@ Expected: `ok` 다음 ✓ 다섯 + `Fail: 0`.
 - [ ] **Step 4: 좁힌 술어가 여전히 이빨을 갖는지 변이로 잰다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 SK=plugins/spec-distill/skills/conducting-interview/SKILL.md
 cp "$SK" "$W/skill.bak"
@@ -1578,7 +1578,7 @@ Expected: 변이 후 **`✗ … «Q1» 잔존`** → 복원 후 ✓ + `Fail: 0`.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_stale_terms.sh 2>&1 | tail -2
 git add plugins/spec-distill/skills/conducting-interview/SKILL.md \
         plugins/spec-distill/tests/test_conducting_interview_stage.sh
@@ -1625,7 +1625,7 @@ MSG
 - [ ] **Step 1: 실패하는 단언 둘을 먼저 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -1688,7 +1688,7 @@ Expected: `ok` 다음 — stage 락에서 `✗ AC15: 리터럴 마커 … 잔존
 - [ ] **Step 2: C43 (a) 행을 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/SKILL.md")
@@ -1710,7 +1710,7 @@ Expected: `ok` 다음 stage 락 `Fail: 0`(AC15 둘 + AC24 ✓, C43 행 수·헤�
 식별자만 grep 하면 다른 이름의 참조가 살아남는다. `docs/archive/` 는 이력이라 대상이 아니다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 echo "--- 리터럴"
 grep -rn 'from-code\]\[auto-confirmed' plugins/ shared/ tools/ || echo "0건 ✓"
 echo "--- 개념 별칭 (마커 규약을 다른 이름으로 부르는 자리)"
@@ -1724,7 +1724,7 @@ Expected: 첫 둘 `0건 ✓`. 셋째는 `docs/superpowers/` 의 설계·brief �
 - [ ] **Step 4: C43 세 일치 단언과 README 의 `<n>-path` 표기를 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_conducting_interview_stage.sh 2>&1 | grep -E 'C43'
 wc -l < plugins/spec-distill/skills/conducting-interview/SKILL.md
 ```
@@ -1736,7 +1736,7 @@ Expected: `C43(양성대조)` ✓ · `C43: 헤딩이 선언한 경로 수 3 == �
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git add plugins/spec-distill/skills/conducting-interview/SKILL.md \
         plugins/spec-distill/tests/test_conducting_interview_stage.sh \
         plugins/spec-distill/tests/test_stale_terms.sh
@@ -1795,7 +1795,7 @@ MSG
 - [ ] **Step 1: 실패하는 단언을 먼저 쓴다 (둘 갱신 + 새 것 넷)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -1868,7 +1868,7 @@ Expected: `✗` **정확히 13건**, `Fail: 13`. 내역 — 스키마 셋(`blind
 - [ ] **Step 2: SKILL.md 의 state 스키마를 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/SKILL.md")
@@ -1917,7 +1917,7 @@ Expected: `ok`.
 - [ ] **Step 3: state-migration.md 에 이월 규칙을 넣는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/references/state-migration.md")
@@ -1970,7 +1970,7 @@ Expected: `ok` 다음 — **`AC5: migration advisory wording` 하나만 `✗`** 
 `:201` `has 'state schema migration.*coverage'` 가 advisory 문구를 잰다 — 새 문구에 `coverage` 가 없으면 RED 다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_conducting_interview_stage.sh 2>&1 | grep -E 'migration advisory|V9: interview_round|Total'
 ```
 
@@ -1980,7 +1980,7 @@ Expected: `✗ AC5: migration advisory wording` 이 **반드시** 나온다 — 
 술어를 이 릴리스의 실제 내용(개명 + 신설 키)으로 바꾼다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -2006,7 +2006,7 @@ Expected: advisory 단언 셋 ✓ · `V9: interview_round confined` ✓ · **`Fa
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_stale_terms.sh 2>&1 | tail -2
 wc -l < plugins/spec-distill/skills/conducting-interview/SKILL.md
 git add plugins/spec-distill/skills/conducting-interview/SKILL.md \
@@ -2076,7 +2076,7 @@ Task 1 이 기록한 15/14 기준선이 그 키에 묶여 있다.
 - [ ] **Step 1: cap-sites 를 다시 세고 실패하는 단언을 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 python3 "$W/cap-sites.py" .
 ```
@@ -2086,7 +2086,7 @@ Task 1 이 워크스페이스에 둔 **같은 매처**를 다시 쓴다 — 여�
 Expected: Task 10 이 SKILL.md 의 state 주석 둘을 이미 고쳤으므로 **원시 매치 줄 13 · 개념 자리 12** 가 남는다(착수 시 15/14 에서 둘 감소). 다른 값이 나오면 Task 10 이 무엇을 바꿨는지 먼저 확인한다. **이 목록이 이 Task 의 교체 대상 전량이다** — 이 문서의 숫자를 기대값으로 고정하지 않는다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -2215,7 +2215,7 @@ C44 면제 **일곱**(순서 라벨 · 순서 **본문** · **배정 본문** ·
 - [ ] **Step 2: SKILL.md 의 두 dispatch 절과 C44 절을 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/SKILL.md")
@@ -2310,7 +2310,7 @@ Expected: `ok` 다음 `Fail: 0`. SKILL.md 줄 수를 측정해 보고한다. **4
 - [ ] **Step 3: agent 파일 여섯 자리와 README 셋을 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 def sub(path, pairs):
@@ -2358,7 +2358,7 @@ Expected: `ok` 다음 — E10 두 단언 ✓ (`최대 N회`·`N회까지`·`N-N�
 - [ ] **Step 4: 상한 문구 전수 재확인 + 무관한 상한이 안 바뀌었는지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 echo "--- 두 장치의 옛 상한 문구 잔존 (0이어야 한다) — Task 1 의 같은 매처로"
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 python3 "$W/cap-sites.py" . || true
@@ -2381,7 +2381,7 @@ Expected: 매처의 stdout 이 **비고** stderr 가 `총 0 줄`. 그리고 **�
 Task 7 이 SKILL.md 줄 수 천장을 **잠정 480** 으로 열어 뒀다. 한 번에 정한 값은 중간에는 정당한 편집을 막고 끝에는 래칫의 뜻을 잃기 때문이다. **이 Task 가 SKILL.md 를 마지막으로 편집하므로 여기서 조인다** — 이 절차가 없으면 잠정값이 영구화되고 래칫은 이름만 남는다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 SK=plugins/spec-distill/skills/conducting-interview/SKILL.md
 FINAL=$(wc -l < "$SK"); TIGHT=$((FINAL + 8))
 echo "실측 $FINAL → 조인 천장 $TIGHT"
@@ -2407,7 +2407,7 @@ Expected: `천장 480 → <실측+8>` 다음 ✓ 둘 + `Fail: 0`.
 - [ ] **Step 4.6: 조인 천장이 이빨을 갖는지 변이로 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 SK=plugins/spec-distill/skills/conducting-interview/SKILL.md
 cp "$SK" "$W/skill-tighten.bak"
@@ -2423,7 +2423,7 @@ Expected: 9줄을 더하면 **✗ 둘**(실측+8 이므로 9줄이 넘긴다) �
 - [ ] **Step 5: 전체 확인 + Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 for t in test_conducting_interview_stage.sh test_stale_terms.sh test_readme_sync.sh test_web_kill_switch.sh; do
   printf '%s: ' "$t"; bash plugins/spec-distill/tests/$t 2>&1 | tail -1
 done
@@ -2477,7 +2477,7 @@ Expected: 다섯 다 `Fail: 0`.
 - [ ] **Step 1: 실패하는 단언을 먼저 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -2538,7 +2538,7 @@ Step B advisory 둘 2 + 하위 불릿 금지 1 = 15.
 - [ ] **Step 2: Step A 에 V2 와 인계 세 방향을 넣는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/references/finishing.md")
@@ -2603,7 +2603,7 @@ Expected: `ok`. **Step A 의 번호가 5 → 7 로 늘어난다** — Step 3 이
 - [ ] **Step 3: Step A 번호 참조와 Step B advisory 를 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 echo "--- 'Step A 5' 류 참조 전수"
 grep -rn 'Step A 5\|Step A ⑤\|Step A(5)\|위 3의 sentinel\|Step A 4' \
   plugins/spec-distill --include='*.md' | grep -v CHANGELOG
@@ -2621,7 +2621,7 @@ Expected: **정확히 세 건**이고 그중 둘만 고친다 (선점검에서 �
 **그 참조를 새 번호로 고친다:**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/references/finishing.md")
@@ -2668,7 +2668,7 @@ Expected: `ok` 다음 `Fail: 0`.
 `:631` 이 `CI_ALL` 전역에서 `§[89]([^.0-9]|$)` 부재를 요구한다. 새 문면에 `§Open Questions`(번호 없음)만 썼으므로 안전하지만 확인한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 grep -nE '§[89]([^.0-9]|$)' plugins/spec-distill/skills/conducting-interview/references/finishing.md \
   plugins/spec-distill/references/research-claims.md || echo "0건 ✓"
 bash plugins/spec-distill/tests/test_conducting_interview_stage.sh 2>&1 | grep -E 'V11|Total'
@@ -2680,7 +2680,7 @@ Expected: `0건 ✓` · `V11: 은퇴 payload 좌표(§8/§9) 잔존 0` ✓ · st
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git add plugins/spec-distill/skills/conducting-interview/references/finishing.md \
         plugins/spec-distill/tests/test_conducting_interview_stage.sh
 git commit -F - <<'MSG'
@@ -2726,7 +2726,7 @@ MSG
 기존 `test_audit_template_gate_shape.py` 는 audit 템플릿만 본다. payload 템플릿의 새 모양을 잴 단언을 셸 락에 둔다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -2770,7 +2770,7 @@ Expected: `✗` 9건.
 - [ ] **Step 2: payload 템플릿을 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/templates/interview-brief-template.md")
@@ -2865,7 +2865,7 @@ Expected: `ok`.
 - [ ] **Step 3: audit 템플릿을 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/templates/interview-audit-template.md")
@@ -2914,7 +2914,7 @@ Expected: `ok` 다음 `Fail: 0`.
 - [ ] **Step 4: audit 템플릿 모양 락과 게이트를 템플릿에 직접 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v \
   plugins.spec-distill.tests.test_audit_template_gate_shape 2>&1 | tail -5 || \
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/spec-distill/tests -p 'test_audit_template_gate_shape.py' -v 2>&1 | tail -8
@@ -2925,7 +2925,7 @@ Expected: `OK`. RED 면 `budget_mapper_failures` 가 새로 추가한 산문 줄
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_check_brief.sh 2>&1 | tail -2
 bash plugins/spec-distill/tests/test_stale_terms.sh 2>&1 | tail -1
 git add plugins/spec-distill/templates/ plugins/spec-distill/tests/test_conducting_interview_stage.sh
@@ -2974,7 +2974,7 @@ Expected: `test_check_brief.sh` `Fail: 0` — **템플릿은 픽스처가 아니
 - [ ] **Step 1: 실패하는 테스트를 먼저 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_check_brief.sh")
@@ -3270,7 +3270,7 @@ Expected(Step 3 검증): `python3 -c "import ast,pathlib; ast.parse(pathlib.Path
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 PYTHONDONTWRITEBYTECODE=1 python3 plugins/spec-distill/scripts/check_brief.py gate \
   plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.md; echo "rc=$?"
 PYTHONDONTWRITEBYTECODE=1 python3 plugins/spec-distill/scripts/check_brief.py gate \
@@ -3285,7 +3285,7 @@ Expected: v2 fixture `{"pass": true, …}` rc=0 이고 advisories 에 미적용 
 AC9 는 「순회 정의가 코드 주석과 이 설계에 **같은 문면**으로 있다」를 요구한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 # -F 필수 — `**` 는 BRE 메타문자라 없으면 볼드 없는 문면에도 거짓 ≥1 이 나온다. 셋 다 code·design ≥1 이어야 한다.
 for s in '§4 의 모든 항목 줄(프로필상 전부 landscape 다)' '§3 은 순회 범위에 없다' '위치는 **줄 끝**'; do
   printf '%s → code:%s design:%s\n' "$s" \
@@ -3341,7 +3341,7 @@ Expected: 세 문면이 code·design 양쪽에서 각각 ≥1.
 세 red 는 green fixture 에서 **정확히 한 가지만** 망가뜨려 만든다(런타임 생성 — 파일을 늘리지 않는다).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_check_brief.sh")
@@ -3534,7 +3534,7 @@ Task 14 가 만든 `if contract_v2(text):` 블록 안, `payload_rc_ids` advisory
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_check_brief.sh 2>&1 | tail -3
 ```
 
@@ -3543,7 +3543,7 @@ Expected: `Fail: 0`.
 - [ ] **Step 4: 기존 픽스처 전량이 red 가 되지 않는지 확인 (양방향 중 (a))**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 # failures 만 읽는다 — 출력 전체를 grep 하면 contract 없는 픽스처가 싣는 v1 공시 advisory(「결정 연결 술어 다섯…」)가
 # 전량을 거짓 회귀로 만든다. JSON 이 아니면 PARSE_FAIL 을 내 회귀로 센다(조용한 0 금지).
 fails() { python3 -c 'import json,sys
@@ -3567,7 +3567,7 @@ Expected: `$n` **= 81**(Task 1 이 실측한 값이다 — `≈` 가 아니다),
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_check_brief.sh 2>&1 | tail -2
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/spec-distill/tests -p 'test_*.py' 2>&1 | tail -3
 git add plugins/spec-distill/scripts/check_brief.py plugins/spec-distill/tests/test_check_brief.sh
@@ -3633,7 +3633,7 @@ coverage-mapper 의 자연스러운 제안으로는 맞지 않는다: 이 사이
 **술어를 만들기 전에 산출자를 배선한다.** C43 표 바로 뒤, 경로 (a) 의 산출을 말하는 그 자리다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/SKILL.md")
@@ -3666,7 +3666,7 @@ Expected: `ok` 다음 SKILL.md **448줄** — 443 에서 **정확히 +5**(빈 �
 락으로 못 박는다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -3705,7 +3705,7 @@ Step 0.5 의 변이는 `git checkout HEAD --` 로 복원한다 — HEAD 에 Step
 두 파일만 담으므로 Step 0 의 두 파일은 여기서 따로 커밋한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git commit --only -F - -- plugins/spec-distill/skills/conducting-interview/SKILL.md plugins/spec-distill/tests/test_conducting_interview_stage.sh <<'MSG'
 feat(spec-distill): AC10 산출자 배선 — 경로 (a) 가 internal_research 차원을 원장에 admit
 
@@ -3722,7 +3722,7 @@ Expected: `2 files changed`.
 공유하는 것이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 SK=plugins/spec-distill/skills/conducting-interview/SKILL.md
 mut() {   # $1 = 찾을 문자열, $2 = 바꿀 문자열
   python3 -c "
@@ -3754,7 +3754,7 @@ index 로 되돌아가 변이가 남을 수 있다).
 - [ ] **Step 1: red 셋과 양의 짝을 먼저 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_check_brief.sh")
@@ -3867,7 +3867,7 @@ def internal_research_dimension_failures(payload_text: str, audit_text: str) -> 
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_check_brief.sh 2>&1 | tail -3
 ```
 
@@ -3878,7 +3878,7 @@ Expected: `Fail: 0`.
 `- derived:unrelated-ui — open — ` 한 줄이 두 기존 함수를 통과하는지, 그리고 새 술어가 그것을 잡는지.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
 import importlib.util, pathlib, sys
 spec = importlib.util.spec_from_file_location(
@@ -3899,7 +3899,7 @@ Expected: 앞 둘은 `[]`(라운드 1 의 실측 재현 — 그 한 줄이 둘 �
 - [ ] **Step 4: 기존 픽스처 회귀 0 재확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 # failures 만 읽는다 — 출력 전체를 grep 하면 contract 없는 픽스처가 싣는 v1 공시 advisory(「결정 연결 술어 다섯…」)가
 # 전량을 거짓 회귀로 만든다. JSON 이 아니면 PARSE_FAIL 을 내 회귀로 센다(조용한 0 금지).
 fails() { python3 -c 'import json,sys
@@ -3922,7 +3922,7 @@ Expected: `0 개` · `Fail: 0`.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git add plugins/spec-distill/scripts/check_brief.py plugins/spec-distill/tests/test_check_brief.sh
 git commit -F - <<'MSG'
 feat(spec-distill): 게이트 술어 ④ — 이름 정확 일치 derived + closed
@@ -3978,7 +3978,7 @@ MSG
 없다. 술어를 만들기 **전에** 산출자를 배선한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/skills/conducting-interview/references/steelman.md")
@@ -4004,7 +4004,7 @@ PY
 않는다).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_conducting_interview_stage.sh")
@@ -4047,7 +4047,7 @@ Step 0.5 의 변이는 `git checkout HEAD --` 로 복원한다 — HEAD 에 Step
 두 파일만 담으므로 Step 0 의 두 파일은 여기서 따로 커밋한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git commit --only -F - -- plugins/spec-distill/skills/conducting-interview/references/steelman.md plugins/spec-distill/tests/test_conducting_interview_stage.sh <<'MSG'
 feat(spec-distill): AC12 산출자 배선 — steelman 이 §5 확인 줄 의무를 말한다
 
@@ -4065,7 +4065,7 @@ Expected: `2 files changed`.
 한다** — 둘 이상이 함께 ✗ 가 되면 그 변이가 축을 분리하지 못한 것이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 ST=plugins/spec-distill/skills/conducting-interview/references/steelman.md
 mut() {   # $1 = 찾을 문자열, $2 = 바꿀 문자열
   python3 -c "
@@ -4098,7 +4098,7 @@ Expected: 변이 1 → `✗ AC12(산출자·절)` **하나만**. 변이 2 → `�
 - [ ] **Step 1: red/green 짝을 먼저 쓴다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("plugins/spec-distill/tests/test_check_brief.sh")
@@ -4196,7 +4196,7 @@ def research_confirm_missing(payload_text: str, audit_text: str) -> list[str]:
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_check_brief.sh 2>&1 | tail -3
 ```
 
@@ -4242,7 +4242,7 @@ Expected: `Fail: 0`.
 - [ ] **Step 3: 다섯 술어가 전부 배선됐는지 코드에서 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 python3 - <<'PY'
 import ast, pathlib
 src = pathlib.Path("plugins/spec-distill/scripts/check_brief.py").read_text(encoding="utf-8")
@@ -4266,7 +4266,7 @@ Expected: `누락: 없음`. 정의만 있고 `gate()` 가 부르지 않는 술�
 옵트인이 「이빨 0」과 구별되는지 — `contract: v2` 를 **넣은** 픽스처에서 다섯이 전부 발동해야 한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 FXV=plugins/spec-distill/tests/fixtures/interview-brief-v2-valid
 cp "$FXV.md" "$T/all.md"; cp "$FXV.audit.md" "$T/all.audit.md"
@@ -4293,7 +4293,7 @@ Expected: **다섯 종류의 실패가 전부 나온다** — `조사 항목에 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_check_brief.sh 2>&1 | tail -2
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/spec-distill/tests -p 'test_*.py' 2>&1 | tail -3
 git add plugins/spec-distill/scripts/check_brief.py plugins/spec-distill/tests/test_check_brief.sh
@@ -4511,7 +4511,7 @@ Expected(Step 1 검증): `bash -n plugins/spec-distill/tests/test_research_claim
 - [ ] **Step 2: 락을 돌려 A·B·C·D·E 가 green 인지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 chmod +x plugins/spec-distill/tests/test_research_claims_contract.sh
 bash plugins/spec-distill/tests/test_research_claims_contract.sh
 bash plugins/spec-distill/tests/test_research_claims_contract.sh --emit-scanned | wc -l
@@ -4555,7 +4555,7 @@ fi
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_research_claims_contract.sh 2>&1 | tail -3
 ```
 
@@ -4566,7 +4566,7 @@ Expected: `Fail: 0`. `errexit` 모드도 통과해야 한다(앞 블록의 `set 
 **양성 대조 없이는 RED 도 증거가 아니다.** 반드시 RED 가 나와야 하는 변이 하나를 먼저 확인한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 LOCK=plugins/spec-distill/tests/test_research_claims_contract.sh
 BK="$W/mut"; rm -rf "$BK"; mkdir -p "$BK"
@@ -4611,7 +4611,7 @@ Expected: 양성 대조에서 `Fail:` 이 **0 이 아니다** → 복원 후 `Fa
 **Bash 도구는 호출마다 새 셸이다** — Step 4 의 `restore()`·`$BK` 는 이 호출로 넘어오지 않는다. 그래서 이 Step 은 자기완결이고 백업을 다시 뜬다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 LOCK=plugins/spec-distill/tests/test_research_claims_contract.sh
 BK="$W/mut"; rm -rf "$BK"; mkdir -p "$BK"
@@ -4653,7 +4653,7 @@ git status --porcelain
 Expected: m1–m6 **전부 `Fail:` 이 0 이 아니다**. 최종 복원 후 `Fail: 0` 이고 `git status` 에 새 락 파일만 나온다. 어느 변이가 green 이면 그 축이 그 방향에 대해 이빨이 없다 — 그 사실을 락 머리 주석에 적고 다음 사이클로 넘긴다(숨기지 않는다).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git add plugins/spec-distill/tests/test_research_claims_contract.sh
 git commit -F - <<'MSG'
 test(spec-distill): 계약 배달 락 여섯 축 — A·B·C·X·D·E
@@ -4708,7 +4708,7 @@ MSG
 - [ ] **Step 1: 양성 대조 먼저 — 계측기가 살아 있는지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 CB=plugins/spec-distill/scripts/check_brief.py
 M="$W/mutation-matrix.txt"; : > "$M"
@@ -4732,7 +4732,7 @@ Expected: 양성 대조에서 `Fail:` 이 **크게 0 이 아니다**(수십 건)
 - [ ] **Step 2: g1–g8 을 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 CB=plugins/spec-distill/scripts/check_brief.py
 M="$W/mutation-matrix.txt"
@@ -4778,7 +4778,7 @@ Expected: **g1–g8 전부 `fail=` 이 0 이 아니고 `diff=` 가 `none` 이 �
 **(a) 만 확인하면 옵트인이 「이빨 0」과 구별되지 않는다.**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 export PYTHONDONTWRITEBYTECODE=1
 echo "=== (a) contract 없는 픽스처 전량: 새 술어로 red 가 되지 않는다"
 # failures 만 읽는다 — 출력 전체를 grep 하면 contract 없는 픽스처가 싣는 v1 공시 advisory(「결정 연결 술어 다섯…」)가
@@ -4810,7 +4810,7 @@ Expected: `(a) … 새 술어로 red 0` · `(a2)` 가 착수 전과 같은 값(8
 - [ ] **Step 4: 변이가 드러낸 공백을 메운다 (있으면)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 awk -F'\t' '$2=="fail=0"{print "이빨 공백: "$1}' "$W/mutation-matrix.txt" || true
 ```
@@ -4820,7 +4820,7 @@ Expected: 출력 없음. 있으면 위 Step 2 의 처방대로 단언을 더하�
 - [ ] **Step 5: Commit (편집이 있을 때만)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git status --porcelain
 # 편집이 없으면 이 Task 는 커밋 없이 끝난다 — 측정만 한 Task 다.
 # 있으면:
@@ -4867,7 +4867,7 @@ MSG
 **rc 뿐 아니라 실패 «줄 수»까지** 대조한다 — 이미 RED 인 파일 안의 새 실패는 rc 로 안 보인다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 A="$W/after.txt"; : > "$A"
 for f in plugins/*/tests/*.sh shared/tests/*.sh; do
@@ -4917,7 +4917,7 @@ Expected: `diff` 가 내는 것은 **정확히 한 줄의 추가**여야 한다 
 - [ ] **Step 2: `EXEMPT_SLOTS_BASELINE` 과 처분 회계를 최종 확인 (이월 해소 · AC24)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash shared/tests/test_agent_input_slots.sh 2>&1 | grep -E '면제 목록|선언 ↔ 전달|다중-agent|Total'
 bash shared/tests/test_dispatch_disposition.sh 2>&1 | grep -E '축 A①|축 C|Total'
 echo "=== 새 슬롯의 kind 실측"
@@ -4937,7 +4937,7 @@ Expected: 「면제 목록 5 <= baseline 5」 ✓ · 「선언 ↔ 전달 일치
 주장: **DISABLE_WEB=1 에서도 내부 축은 돌고 웹 축만 강등된다.** 한 사이클을 실제로 돌리지 않고 **구조적으로** 잰다(e2e 는 사용자 몫).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 W=.superpowers/sdd/2026-09-23-interview-research-specialization
 export DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 PYTHONDONTWRITEBYTECODE=1
 echo "=== ① 계약 배달 펜스는 웹 스위치와 무관하다 (차가운 셸 실행)"
@@ -4971,7 +4971,7 @@ Expected: ① `rc=0` · ② `pass: True` 이고 advisories 는 `WEB_DISABLED_ADV
 공시**라 틀리면 거짓 공시다. 자리는 열거하지 않고 도출한다: 분기점 이후 «추가된» 줄 중 `3.3.0` 을 담은 것.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 MB="$(git merge-base origin/main HEAD)"
 git diff -U0 "$MB" HEAD -- . ':!docs/superpowers/plans/*' \
   | awk '/^\+\+\+ /{f=substr($0,7)} /^\+[^+]/ && /3\.3\.0/{print f}' | sort | uniq -c
@@ -4985,7 +4985,7 @@ Expected(병합 직후 실측): 설계 2 · README 2 · `state-migration.md` 1 �
 - [ ] **Step 4: 버전 · CHANGELOG · README**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 git fetch origin main --quiet && git show origin/main:plugins/spec-distill/.claude-plugin/plugin.json | grep '"version"'
 python3 - <<'PY'
 import json, pathlib
@@ -5103,7 +5103,7 @@ minor 인 이유 — 새 surface 가 셋이다: 조사 주장 계약의 정본(`
 - [ ] **Step 5: 릴리스 락 · 최종 스위트 · Commit · 사용자 인계**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden
+cd .claude/worktrees/interview-research-burden
 bash plugins/spec-distill/tests/test_readme_sync.sh 2>&1 | tail -2
 bash shared/tests/test_changelog_integrity.sh 2>&1 | tail -2
 for f in plugins/*/tests/*.sh shared/tests/*.sh; do

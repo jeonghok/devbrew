@@ -270,7 +270,7 @@ Law 2 의 `tools:` allowlist · kill switch 와 진입 사전 검사 · 리뷰�
 
 ### 라운드 1 — 탐지 1 (doc-critic)
 
-> 번들 전문을 읽었다(`/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle.md`, 260줄). 층 1 finding 은 7건이고 모두 `fix` 다. 층 2 는 프로필이 비워 두어 `[]` 다.
+> 번들 전문을 읽었다(`.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle.md`, 260줄). 층 1 finding 은 7건이고 모두 `fix` 다. 층 2 는 프로필이 비워 두어 `[]` 다.
 >
 > 「(사용자 확인)」이 붙은 열 문장은 모두 `## 2. 질문 전체` 의 「고름」 풀이와 글자가 같아서, 그 표시 자체에는 finding 이 없다. 아래 7건은 표시가 없는 문장과 빠진 줄에서 나왔다.
 >
@@ -290,7 +290,7 @@ Law 2 의 `tools:` allowlist · kill switch 와 진입 사전 검사 · 리뷰�
 >     옛 기록(77개)을 옮길지, 범위(request-framing 까지인지)」 뿐이고, 사용자가 답한 질문도
 >     「「인터뷰」 명칭을 「의도 싱크」로 바꾸는 일의 자료를 … 어떻게 받을까요?」 → 「2, …」 이다.
 >     읽어 확인한 출처 — 옆 세션 설계문서
->     `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md` 555행:
+>     `docs/superpowers/specs/2026-11-14-team-file-contract-design.md` 555행:
 >     「| brief · audit 를 `intent/` 에 바로 쓰기 · `source_interview` 키 이름 | … | 이름 바꾸기 로드맵(§결정 기록 B13) · R5 |」
 >     — 받는 곳이 이 일 하나가 아니라 「· R5」 와 함께 적혀 있고, 그 문서는 초안 스스로 「아직 리뷰와 승인 전」 이라 적은 문서다.
 >   replacement: >-
@@ -441,10 +441,10 @@ Law 2 의 `tools:` allowlist · kill switch 와 진입 사전 검사 · 리뷰�
 > 참고로, 층 1 범위 밖이라 finding 으로 내지 않은 어긋남이 하나 있다. 초안은 「superpowers 가 없으면 끝 게이트가 없다」 를 조사 agent 보고로 분류했는데, 기록 파일 `## 3` 다.2 는 같은 사실을 「직접, 그 줄만」 으로 적었다.
 >
 > 읽어 확인한 파일:
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.audit.md` (원문 · 질문 전체 · 긴 초안 · 덜어 낸 것 표)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` (32 · 44 · 79행 경로 예약)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/R2.md` (42행)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md` (555행 미룸 표 — grep 으로 해당 줄만 확인)
+> - `docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.audit.md` (원문 · 질문 전체 · 긴 초안 · 덜어 낸 것 표)
+> - `docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` (32 · 44 · 79행 경로 예약)
+> - `docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/R2.md` (42행)
+> - `docs/superpowers/specs/2026-11-14-team-file-contract-design.md` (555행 미룸 표 — grep 으로 해당 줄만 확인)
 
 ### 라운드 1 — codex
 
@@ -495,15 +495,15 @@ Law 2 의 `tools:` allowlist · kill switch 와 진입 사전 검사 · 리뷰�
 >
 > ## 읽은 파일
 >
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle-recritic.md`
-> - `/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/ee276545-0999-4e89-aeab-9cec39e6c504/scratchpad/recritic-items.json`
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.audit.md` (`## 3` 과 덜어 낸 것 표)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/R1.md` · `R2.md`
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md` (350 · 555행)
+> - `.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle-recritic.md`
+> - `/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/ee276545-0999-4e89-aeab-9cec39e6c504/scratchpad/recritic-items.json`
+> - `docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.audit.md` (`## 3` 과 덜어 낸 것 표)
+> - `docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/R1.md` · `R2.md`
+> - `docs/superpowers/specs/2026-11-14-team-file-contract-design.md` (350 · 555행)
 
 ### 라운드 2 — 탐지 1 (doc-critic)
 
-> 번들(`/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle.md`)을 끝까지 읽었고, 층 1 에서 fix 2건을 낸다. 층 2 는 프로필이 비워 두어 빈 리스트다.
+> 번들(`.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle.md`)을 끝까지 읽었고, 층 1 에서 fix 2건을 낸다. 층 2 는 프로필이 비워 두어 빈 리스트다.
 >
 > ```docreview-layer1
 > - ref: c1
@@ -533,9 +533,9 @@ Law 2 의 `tools:` allowlist · kill switch 와 진입 사전 검사 · 리뷰�
 > ```
 >
 > 참고 (finding 아님):
-> - `supersedes` 는 달지 않았다. 원장(`/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/docreview-state.md`)으로 이전 7건의 내용을 대조했고, 7건 모두 이번 초안에 반영돼 있어 같은 결함의 재발은 없다. c2 가 겨누는 문장은 `63982916#r1.2` 의 대체 문안을 넣으며 생긴 문장이지만 결함은 다르다(그때는 방향 누락, 이번은 단서 누락).
+> - `supersedes` 는 달지 않았다. 원장(`.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/docreview-state.md`)으로 이전 7건의 내용을 대조했고, 7건 모두 이번 초안에 반영돼 있어 같은 결함의 재발은 없다. c2 가 겨누는 문장은 `63982916#r1.2` 의 대체 문안을 넣으며 생긴 문장이지만 결함은 다르다(그때는 방향 누락, 이번은 단서 누락).
 > - 「(사용자 확인)」 이 붙은 열 문장은 모두 질문 전체의 「고름」 풀이와 글자가 맞는다.
-> - 초안이 단정한 옆 세션 설계의 세부(`intent/original.md` · 줄 범위로 가리킴 · 옮겨 적은 사본)는 원문 줄에 없다. 다만 audit `## 3` 나(150–151행)와 일치하고, 출처 표시와 「승인 전 · 다시 읽어야 한다」 단서가 붙어 있어 내지 않았다 — audit 경로: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.audit.md`.
+> - 초안이 단정한 옆 세션 설계의 세부(`intent/original.md` · 줄 범위로 가리킴 · 옮겨 적은 사본)는 원문 줄에 없다. 다만 audit `## 3` 나(150–151행)와 일치하고, 출처 표시와 「승인 전 · 다시 읽어야 한다」 단서가 붙어 있어 내지 않았다 — audit 경로: `docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.audit.md`.
 > - 덜어 낸 것 표의 「사용자에게 묻지 않은 여섯」 은 사용자 원문 요구가 아니라 저자의 조사 결과이고 표에 공시돼 있어 빠짐으로 보지 않았다.
 
 ### 라운드 2 — codex
@@ -581,8 +581,8 @@ Law 2 의 `tools:` allowlist · kill switch 와 진입 사전 검사 · 리뷰�
 > - 추가 finding 없음 — 원문 여섯 줄, 넘김 글, 라운드 0–3 답과 풀이 열 개를 초안과 덜어 낸 것 표에 대조했고, 세 건 밖에서 말없이 빠지거나 더해진 요구는 찾지 못했다.
 >
 > 읽은 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle-recritic.md
-> - /private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/ee276545-0999-4e89-aeab-9cec39e6c504/scratchpad/recritic-items.json
+> - .claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle-recritic.md
+> - /private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/ee276545-0999-4e89-aeab-9cec39e6c504/scratchpad/recritic-items.json
 
 ### 라운드 3 — 탐지 1 (doc-critic)
 
@@ -663,12 +663,12 @@ Law 2 의 `tools:` allowlist · kill switch 와 진입 사전 검사 · 리뷰�
 > - `## 6. 리뷰 결정` 의 네 줄은 편집 덩어리 처분(「그대로 둔다」)이라 이번 finding 과 부딪히지 않는다. `contradicts` 는 없다.
 >
 > 읽은 파일:
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle.md` (리뷰 대상 번들)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/docreview-state.md` (이전 finding 내용)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.audit.md` (전체 — c1 근거는 76–78행)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.md` (seed 본문)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` (26–85행 — c2 근거는 44행)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md` (grep 으로 342 · 466 · 552행만)
+> - `.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/seed-bundle.md` (리뷰 대상 번들)
+> - `.claude/spec-distill/.docreview/2026-11-14-framing-interview-constraint--199af10b31ba2c4c/docreview-state.md` (이전 finding 내용)
+> - `docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.audit.md` (전체 — c1 근거는 76–78행)
+> - `docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.md` (seed 본문)
+> - `docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` (26–85행 — c2 근거는 44행)
+> - `docs/superpowers/specs/2026-11-14-team-file-contract-design.md` (grep 으로 342 · 466 · 552행만)
 
 ### 라운드 3 — codex
 
@@ -724,7 +724,7 @@ Law 2 의 `tools:` allowlist · kill switch 와 진입 사전 검사 · 리뷰�
 >
 > - **f1 confirm** — 번들 `## 사용자 원문` 80–82행에 「이거 덩어리 승인하는과정 내가 보기 어려우니까 개선하자」 가 실려 있다(finding 의 evidence 는 「받은 번들에 이 줄이 없다」고 적었으나 내가 받은 번들에는 있다 — 그 한 구절만 낡았고 결론에는 영향이 없다). 초안 본문 어디에도 덩어리 승인 과정을 가리키는 문장이 없고, `## 덜어 낸 것` 표 열두 줄에도 없다. 프로필의 `omission` 정의에 그대로 맞는다. 제안된 대체문은 사용자 말을 그대로 싣고 범위는 「묻지 않았다」로 열어 두므로 `fix` 처분이 맞다.
 > - **f2 · f3 reject** — 둘 다 «(사용자 확인)» 이 붙은 문장이 라운드 3 「고름」 풀이와 글자 단위로 같다. 프로필이 정한 `inference_as_decision` · `unfounded_addition` 판별 기준(「고름」 풀이에 있는가)을 통과하고, 초안이 두 방향 사이의 긴장과 구현 자리를 「다시 검증할 것」에 열어 두었다.
-> - **f4 confirm** — 초안 「인터뷰 끝맺음 절차 파일은 이 일, 옆 로드맵의 지휘 절차 에픽, 그리고 … 열린 PR 이 함께 고친다」 는 넘겨받은 글과 맞지 않는다. 넘겨받은 글은 그 파일에 대해 「열린 PR #274 가 … finishing.md 를 고친다」 만 적고, R2 예약 목록(`repo_defaults.py` · `conducting.md` · `conductor-dispatch.md` · `epic-conductor/SKILL.md`)에 끝맺음 파일이 없다. 1차 자료로도 확인했다: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` 44행의 경로 예약은 여섯 경로이고 끝맺음 파일이 없으며, 그 로드맵 폴더에서 「finishing」 · 「끝맺음」 은 0건이다. 「이 일」이 그 파일을 고친다는 단정도 초안 자신의 「어느 파일의 어느 장치로 옮길지는 열려 있다」 와 어긋난다. 옆 세션 설계문서 552행(미룸 표)이 출처라는 주장은 그 문서가 다른 세션의 로컬 브랜치에만 있어 확인하지 못했다 — 확정에는 필요하지 않았다.
+> - **f4 confirm** — 초안 「인터뷰 끝맺음 절차 파일은 이 일, 옆 로드맵의 지휘 절차 에픽, 그리고 … 열린 PR 이 함께 고친다」 는 넘겨받은 글과 맞지 않는다. 넘겨받은 글은 그 파일에 대해 「열린 PR #274 가 … finishing.md 를 고친다」 만 적고, R2 예약 목록(`repo_defaults.py` · `conducting.md` · `conductor-dispatch.md` · `epic-conductor/SKILL.md`)에 끝맺음 파일이 없다. 1차 자료로도 확인했다: `docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` 44행의 경로 예약은 여섯 경로이고 끝맺음 파일이 없으며, 그 로드맵 폴더에서 「finishing」 · 「끝맺음」 은 0건이다. 「이 일」이 그 파일을 고친다는 단정도 초안 자신의 「어느 파일의 어느 장치로 옮길지는 열려 있다」 와 어긋난다. 옆 세션 설계문서 552행(미룸 표)이 출처라는 주장은 그 문서가 다른 세션의 로컬 브랜치에만 있어 확인하지 못했다 — 확정에는 필요하지 않았다.
 >
 > 확인하지 않은 것: 번들 `## 사용자 결정 문구` 의 "그대로 둔다" 가 어느 지적에 대한 결정인지는 번들에 없어 어느 finding 과도 대조하지 않았다(`contradicts` 를 달 근거 없음).
 

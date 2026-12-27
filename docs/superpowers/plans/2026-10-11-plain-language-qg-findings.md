@@ -21,7 +21,7 @@
 - 부재 단언마다 양성 짝을 둔다. 새 규칙 문장마다 변이 셀을 하나 둔다. 변이는 커밋한 뒤에 걸고 `git checkout HEAD -- <파일>` 로 되돌린 다음 `git diff HEAD` 가 빈 것을 확인한다.
 - 버전: quality-gates 12.2.0 → 12.2.1, spec-distill 5.1.2 → 5.1.3(공유 `docreview_state.py` · `codex_findings_to_yaml.py` · `reviewing-document.md` 가 두 플러그인에 심볼릭 링크로 실린다). 머지 직전에 main 의 버전을 다시 본다 — qg v10 ⑤ 가 먼저 머지되면 그 위로 올린다.
 - 커밋은 경로를 적어 한다(`git add <경로>` — `-A` 금지). 메시지는 `<type>(<scope>): <한국어 설명>`, 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- 작업 디렉토리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-fixes` 다. 모든 명령은 이 절대경로의 리포 루트에서 돈다.
+- 작업 디렉토리는 `.claude/worktrees/plain-language-fixes` 다. 모든 명령은 이 절대경로의 리포 루트에서 돈다.
 
 ## Review Focus
 
@@ -833,7 +833,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 6: 전체 스위트를 기준선과 대조한다**
 
-기준선은 이 브랜치의 출발점 `68a12a0b` 다. `~/.claude/sdd-mirror/plain-language-output/run-suite.sh` 는 REPO 가 지워진 워크트리로 박혀 있으므로, 그 스크립트를 복사해 REPO 를 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-fixes` 로 바꾼 사본을 `~/.claude/sdd-mirror/plain-language-fixes/run-suite.sh` 로 두고 쓴다. 기준선은 `git clone --no-local` 사본을 `68a12a0b` 에 체크아웃해서 돌린다(그 사본의 origin/main 은 쓰지 않는다).
+기준선은 이 브랜치의 출발점 `68a12a0b` 다. `~/.claude/sdd-mirror/plain-language-output/run-suite.sh` 는 REPO 가 지워진 워크트리로 박혀 있으므로, 그 스크립트를 복사해 REPO 를 `.claude/worktrees/plain-language-fixes` 로 바꾼 사본을 `~/.claude/sdd-mirror/plain-language-fixes/run-suite.sh` 로 두고 쓴다. 기준선은 `git clone --no-local` 사본을 `68a12a0b` 에 체크아웃해서 돌린다(그 사본의 origin/main 은 쓰지 않는다).
 
 Expected: 이 브랜치가 새로 깨뜨린 파일 0. 알려진 잡음은 셋이다 — `test_hook_output_schema.py`(워크트리 안에서만 실패) · `test_codex_runner_degrade_contract.sh` · `test_codex_backward_compat.sh`(시간에 흔들림 — 혼자 다시 돌린다). 기준선부터 실패하는 qg 하니스 `test_skill_orchestration_behavior.sh` 는 FAIL 이름이 `R1b→R8` 하나 그대로인지 본다. 실패 파일은 이름 집합으로 대조하고(`comm`), 이미 빨간 파일은 FAIL 이름 집합까지 대조한다.
 

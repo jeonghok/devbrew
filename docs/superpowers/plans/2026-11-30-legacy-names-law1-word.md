@@ -22,7 +22,7 @@
 - 판 올림 파일 셋(spec-distill 의 `plugin.json` · `CHANGELOG.md` · `docs/removed-tests.md`)은 다른 열린 PR 을 기다리지 않는다. 겹치면 뒤에 머지되는 쪽이 판 번호와 줄을 다시 맞춘다(설계 Constraints 의 예외 — 사용자 승인 2026-11-30).
 - Law 1 시험 파일(`plugins/quality-gates/tests/test_governance_no_capability_caps.sh`)은 그 예외가 아니다 — 과제 6 의 갈래대로 열린 PR #362 를 기다린다.
 - 과제는 바꾼 파일을 타는 좁은 시험만 돌린다. 전체 스위트(`bash tools/suite/run-all.sh`)를 과제마다 돌리지 않는다 — 머지 전에 지휘자가 레포 설정의 테스트 명령으로 한 번 대조한다(AC8). 그 밖에 전체 스위트가 꼭 필요하면 이 줄로만 돌린다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/10.1.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner e1-impl --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/10.1.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner e1-impl --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
   (잠금을 못 잡으면 주인 · 잡은 시각을 보고한다.)
 - 커밋은 pathspec 으로 한다. Conventional Commits · 설명은 한국어 · 메시지 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` 한 줄.
 - 새로 쓰는 스크립트 주석 · 문자열에 홀로 쓴 「인터뷰」(앞에 「옛 」 없이)를 넣지 않는다 — `plugins/spec-distill/tests/test_stage_words.sh` 가 `plugins/spec-distill/scripts/*` 를 읽는다.
@@ -385,7 +385,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 3: 커버리지 점검을 돌린다**
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/10.1.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-30-legacy-names-law1-word-design.md .claude/e1-final-review-ac.md`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/10.1.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-30-legacy-names-law1-word-design.md .claude/e1-final-review-ac.md`
 Expected: rc 0, 또는 rc 1 이면 경고 줄. 출력 전문을 지휘자에게 넘겨 사용자에게 보이게 한다.
 
 - [ ] **Step 4: 지휘자에게 넘길 할 일 한 줄을 보고에 싣는다(설계 Deferred to plan 첫째 참고) — 「이 PR 이 고친 `plugins/spec-distill/tests/test_repo_defaults.py` · `docs/removed-tests.md` 는 로드맵의 E1 경로 예약에 없어 예약 겹침 출력에 잡히지 않는다. PR 을 열 때 이 둘을 예약한 다른 로드맵 에픽을 따로 찾아 알린다」.**

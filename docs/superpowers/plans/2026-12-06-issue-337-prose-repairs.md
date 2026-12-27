@@ -22,7 +22,7 @@
 - **그대로 통과해야 하는 확인.** `test_handover_repairs.sh` 가 무는 STOP 행의 두 구절(`로드맵 경로나 자리면 결과물 쪽 결함` · ``번호와 같이 `## 되돌아가는 길` 의 둘째 갈래대로 길 둘을 보인다``) · `shared/tests/test_switch_tables.sh` 가 무는 진입 공통 문장 · `test_stage_prose_trim.sh` 의 `경고 원장에 남지 않는다` 와 ``경로에 공백이 있으면 새 `/spec-distill:context-build` 줄을 보이지 않고`` · `test_research_agents_frontmatter.sh` 의 `dispatch 가 실패 · 거부돼도 그 오류 원문을 같은 블록 꼴로 남긴다` · `test_request_framing_entry.sh` 가 줄째 무는 커밋 블록의 `git add -- "$AUDIT" "$SEED"` 와 `git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- "$AUDIT" "$SEED"` · `test_ledger_root.sh` 가 세는 맨 `state-root --ensure` 호출 하나.
 - **RC64 의 줄.** 구절 `경고 원장에 남지 않는다` 와 `` `handoff` `` · `` `raw-source` ``(백틱 그대로)를 한 줄에 둔다(E7 둘째 PR 의 확인이 백틱까지 찾는다).
 - **셸 테스트.** bash 3.2(`/bin/bash`)에서 돈다. `$var` 바로 뒤에 한글 · 「」 가 오면 `${var}` 로 감싼다. 새 테스트 파일은 만들지 않는다. 테스트 명령에 `LC_ALL` 을 붙이지 않는다. 손으로 쓴 `\uXXXX` 로 한글을 넣지 않는다.
-- **닿는 시험만.** 과제마다 Task 1 의 고르개(`$TMPDIR/e5-touched.sh`)로 고친 파일을 이름으로 읽는 테스트와 그 과제가 덧붙여 이름 댄 테스트만 돌린다. 전체 스위트는 구현 과제에 넣지 않는다 — 지휘자의 머지 전 대조가 한 번 돈다. 꼭 돌려야 하면 지휘자가 준 잠금 줄로만 돌린다: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner <지휘자가 준 이름> --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`(기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고).
+- **닿는 시험만.** 과제마다 Task 1 의 고르개(`$TMPDIR/e5-touched.sh`)로 고친 파일을 이름으로 읽는 테스트와 그 과제가 덧붙여 이름 댄 테스트만 돌린다. 전체 스위트는 구현 과제에 넣지 않는다 — 지휘자의 머지 전 대조가 한 번 돈다. 꼭 돌려야 하면 지휘자가 준 잠금 줄로만 돌린다: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner <지휘자가 준 이름> --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`(기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고).
 - **git.** 커밋은 pathspec(`git add -- <경로>` · `git commit -q --only -m … -- <경로>`). `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git · 공유 임시 폴더 glob 삭제 금지. 커밋 설명은 한국어, `type(scope)` 는 영어. 커밋 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` 와 트레일러 `Spec: docs/superpowers/specs/2026-12-05-issue-337-prose-repairs-design.md`.
 - **판.** spec-distill 만 한 번 올린다(Task 7). project-init 은 README 만 바뀌어 올리지 않는다.
 
@@ -43,7 +43,7 @@
 - 지시: 「설계문서 `## 있는 것 검토` 절이 고른 것(원자료 경로의 링크 검사를 더하지 않음 · `rc=0; … || rc=$?` 꼴의 종료 코드 받기 · `git rev-parse --show-toplevel` · 복귀 문장을 가리키기 · 재결정 기록 세 칸)을 실제로 썼는지, 같은 것을 다시 만들지 않았는지 본다.」
 - 지시: 「고친 문장이 이 계획의 «고친 뒤» 문장과 글자로 같은지 본다.」
 - 이 계획의 Global Constraints 의 잠금 줄과 경로(리뷰어가 전체 스위트를 돌려야 할 때).
-- 리뷰 보고는 git 이 추적하지 않는 `$TMPDIR/e5-final-review.md` 에 쓴다. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/worktrees/e5-prose-repairs/docs/superpowers/specs/2026-12-05-issue-337-prose-repairs-design.md "$TMPDIR/e5-final-review.md"` 를 돌려 경고를 사용자에게 보인다.
+- 리뷰 보고는 git 이 추적하지 않는 `$TMPDIR/e5-final-review.md` 에 쓴다. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-05-issue-337-prose-repairs-design.md "$TMPDIR/e5-final-review.md"` 를 돌려 경고를 사용자에게 보인다.
 
 ---
 
@@ -540,7 +540,7 @@ git commit -q --only -m "chore(spec-distill): <판> — 글 수리" -- plugins/s
 
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-05-issue-337-prose-repairs-design.md`(`## 미룸` 표 — 바뀐 항목이 있을 때만)
-- Create(추적하지 않음): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E5/pr-body-draft.md`
+- Create(추적하지 않음): `.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E5/pr-body-draft.md`
 
 - [ ] **Step 1: 넓게 돈다**
 

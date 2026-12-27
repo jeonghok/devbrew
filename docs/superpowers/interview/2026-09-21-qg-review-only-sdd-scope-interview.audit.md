@@ -249,7 +249,7 @@ mutation guard · 샌드박스 워크트리 배관 · `block_policy` · Decision
 >
 > **원문 4블록의 모든 절이 초안에 살아 있다.** 「기본으로」의 열림(세 모드 override vs 대체)은 초안이 명시적으로 «묻지도 정해지지도 않았다» 로 보존했고, Tier B codex availability-floor 도 열린 것으로 남겼다. 「여러 브랜치」 관찰은 «사용자의 자기 관찰 + 사례 하나로만 뒷받침, 일반성 미측정» 으로 caveat 되어 `example_as_requirement` 도 0건.
 >
-> **초안의 레포 사실 주장 9건을 파일로 실제 확인 — 전부 참.** 틀린 사실을 근거로 한 finding 을 내지 않기 위해 다음을 읽었다(전부 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope` 기준, SDD 원장만 메인 체크아웃):
+> **초안의 레포 사실 주장 9건을 파일로 실제 확인 — 전부 참.** 틀린 사실을 근거로 한 finding 을 내지 않기 위해 다음을 읽었다(전부 워크트리 `.claude/worktrees/qg-review-only-sdd-scope` 기준, SDD 원장만 메인 체크아웃):
 > - `plugins/quality-gates/scripts/diff-test-results.py` — `ATTR` 가 16칸 총 함수, `DEFECTS = {"NEW_REGRESSION", "NEW_TEST_RED"}` 즉 `(P,F)`·`(A,F)` 둘만 FAIL, `(F,F)`=`PRE_EXISTING` 은 주석 «devbrew 자신의 stale red가 첫 실행부터 게이트를 막으면 이 설계는 쓸 수 없다» 와 함께 의도적 제외. ✔
 > - `plugins/quality-gates/scripts/resolve-baseline.sh` — base 후보는 `origin/HEAD`→`origin/main`→`origin/master`→로컬 `main`→`master` 뿐, 부모 브랜치 후보 없음. ✔
 > - `plugins/quality-gates/scripts/run-test-selection.sh` `granularity_of()` — `pytest|unittest|shell|jest|vitest→file`, `go→package`, `cargo|make|npm-script→bulk`. 초안의 표와 글자 그대로 일치. ✔

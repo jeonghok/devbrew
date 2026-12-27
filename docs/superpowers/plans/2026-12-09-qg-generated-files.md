@@ -688,5 +688,5 @@ git commit -m "feat(qg): 결과 파일에 생성 파일 절을 남기고 판을 
 - 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는지 — 있는 제외 흐름(`:(literal)` 로 남길 경로만 다시 diff) · `qg_nonce.py split` 의 조각 고르기 · 「리뷰하지 않았다」 갈래(`UNREVIEWED`) · `git check-attr --source` · `--numstat` 를 다시 짓지 않고 썼는가.
 - 과제 사이 이음매를 끝에서 끝으로: `review-diff.sh` 가 낸 `gen-files` · `batches` · `gen.diff` 를 칸 사본 펜스 · codex 프롬프트 · 기록 펜스가 같은 꼴로 읽는가 / 새 스크립트의 rc 를 부른 쪽이 모두 소비하는가(0 이 아닌 rc 가 조용히 넘어가는 자리가 없는가) / 기준선을 풀지 못한 실행 · 뺀 파일이 없는 실행 · 묶음이 하나인 실행에서 각 펜스가 무엇을 하는가.
 - 이 계획이 실은 테스트 코드도 리뷰 대상이다(계획이 썼다고 덜 보지 않는다).
-- 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.7.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-08-qg-generated-files-design.md <보고 파일>` 을 돌려 경고를 사용자에게 보인다.
+- 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.7.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-08-qg-generated-files-design.md <보고 파일>` 을 돌려 경고를 사용자에게 보인다.
 - PR 본문에 위 「테스트할 자리」 표를 싣는다(설계문서에 그 절이 없다). `tests/evals` 에 이 에픽이 고친 skill 경로를 가리키는 케이스가 있으면(`grep -rl 'quality-pipeline/SKILL.md' plugins/quality-gates/tests/evals`) `docs/testing.md` 「누가 언제」 대로 돌리거나 돌리지 못한 이유를 싣는다.

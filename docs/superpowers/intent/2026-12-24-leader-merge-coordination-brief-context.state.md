@@ -488,12 +488,12 @@ repo_claims:
 
 Sources: [머지 큐 사용 범위](https://github.com/github/docs/blob/main/data/reusables/gated-features/merge-queue.md) · [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) · [Issue comments REST](https://docs.github.com/en/rest/issues/comments) · [REST best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api) · [gh pr merge](https://cli.github.com/manual/gh_pr_merge)
 
-레포 경로의 앞부분은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/leader-merge-coordination/` 이다. RC5 는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/version-at-merge/`, RC13 은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-epic-briefing/` 이다.
+레포 경로의 앞부분은 `.claude/worktrees/leader-merge-coordination/` 이다. RC5 는 `.claude/worktrees/version-at-merge/`, RC13 은 `.claude/worktrees/conductor-epic-briefing/` 이다.
 ~~~~
 
 ### 조사 2 — repo-researcher · R1 · 묶음 1
 ~~~~
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/leader-merge-coordination (아래 path 는 이 루트 기준 상대경로)
+레포 루트: .claude/worktrees/leader-merge-coordination (아래 path 는 이 루트 기준 상대경로)
 
 코드와 문서를 읽기만 했다. 테스트 · 스크립트 · gh 는 돌리지 않았다. 「전체 검색」 주장(RC16 · RC17 · RC24)은 Grep 으로 센 것이라 심볼릭 링크 너머는 빠졌을 수 있다.
 
@@ -1270,7 +1270,7 @@ OQ7: 로드맵 없는 세션 · 추천: 레포 문서에 한 줄
 
 ### 조사 5 — blind-spot-prober · R2 · 묶음 3
 ~~~~
-claims_contract 를 받았다. 레포 주장은 구현을 읽고 적었고, `tools/release/*` 만 PR #525 워크트리(`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/version-at-merge`)에서 읽었다. 테스트는 돌리지 않았다.
+claims_contract 를 받았다. 레포 주장은 구현을 읽고 적었고, `tools/release/*` 만 PR #525 워크트리(`.claude/worktrees/version-at-merge`)에서 읽었다. 테스트는 돌리지 않았다.
 
 **가장 센 케이스 (이 framing 이 틀렸다면 무너지는 것)**
 - 고른 것 6(영향 없으면 뒤 PR 먼저)은 계기가 된 사건(#509 · #517 이 #507 을 앞지름)을 그대로 허용한다.
