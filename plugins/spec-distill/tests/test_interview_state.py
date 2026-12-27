@@ -877,6 +877,27 @@ class MigrateTest(Base):
         self.assertFalse(old.exists())
         self.assertTrue(new.read_text(encoding="utf-8").startswith("---\ntype: context-state\nseed: 없음\n"))
 
+    def test_migrate_missing_seed_folder(self):
+        """seed 의 폴더가 없는 것은 git 의 거부가 아니다 — 지금 폴더를 git 이 거부했을 때만 옮기지 않는다."""
+        old = self.legacy()
+        before = old.read_bytes()
+        call = ("migrate-legacy", "--session", SID, "--topic", "t-brief", "--date", "2026-10-15", "--seed", "docs/none/s.md")
+        version = ("git", "config", "-f", ".git/config", "core.repositoryformatversion")   # 거부된 레포에서도 되돌릴 수 있다
+        subprocess.run([*version, "99"], cwd=self.tmp, check=True)
+        rc, out, err = run(*call, cwd=self.tmp)
+        self.assertEqual((rc, out), (2, ""), err)
+        self.assertIn("작업 트리를 확인하지 못해 옮기지 않았다 — ", err)
+        self.assertIn("Expected git repo version", err)
+        self.assertEqual(old.read_bytes(), before)
+        self.assertEqual(list(self.new.iterdir()), [])
+        subprocess.run([*version, "0"], cwd=self.tmp, check=True)
+        rc, _, err = run(*call, cwd=self.tmp)
+        self.assertEqual(rc, 0, err)
+        self.assertIn("seed 가 링크이거나 작업 트리 밖이다", err)
+        self.assertFalse(old.exists())
+        text = (self.new / "2026-10-15-t-brief-context.state.md").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("---\ntype: context-state\nseed: 없음\n"), text)
+
     def test_migrate_refuses_existing_target(self):
         old = self.legacy()
         tgt = self.put("2026-10-15-t-context.state.md", "context-state", where=self.new)

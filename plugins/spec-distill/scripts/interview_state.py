@@ -271,6 +271,16 @@ def cmd_entry(a) -> int:
     return 0
 
 
+def migrate_refusal(seed: str, cwd: str | None) -> str | None:
+    """`unchecked_tree_reason` 과 같다. 다만 seed 의 폴더가 없으면 지금(cwd) 폴더만 본다 — 없는 폴더에 git 이 들어가지 못한 것은 거부가 아니다."""
+    cwd = cwd or os.getcwd()
+    try:
+        os.stat(os.path.dirname(os.path.abspath(os.path.join(cwd, seed))))
+    except (FileNotFoundError, NotADirectoryError):
+        return git_tree(cwd)[2] or None
+    return unchecked_tree_reason(seed, cwd)
+
+
 def cmd_migrate(a) -> int:
     leg = legacy_state(a.session, a.cwd)
     if leg is None:
@@ -282,7 +292,7 @@ def cmd_migrate(a) -> int:
         print("[spec-distill] 옛 진행 기록이 링크이거나 상태 루트가 링크를 거친다 — 옮기지 않는다: {0}".format(leg),
               file=sys.stderr)
         return 2
-    said = unchecked_tree_reason(a.seed, a.cwd) if a.seed else None
+    said = migrate_refusal(a.seed, a.cwd) if a.seed else None
     if said:   # `seed:` 에 적을 상대 경로를 정하지 못한다 — 틀린 경로를 적고 옛 기록을 지우면 되돌릴 수 없다
         print("[spec-distill] 작업 트리를 확인하지 못해 옮기지 않았다 — {0}".format(said), file=sys.stderr)
         return 2
