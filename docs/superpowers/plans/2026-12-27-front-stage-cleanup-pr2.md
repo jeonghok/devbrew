@@ -21,7 +21,7 @@
 - **#583 이 `main` 에 머지되기 전에는 구현도 push 도 시작하지 않는다.** 머지는 리더가 알린다.
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 를 뒤로 옮기기 · 기계 상태의 「확인한 끝」 절과 상태 브랜치 쓰기.
 - 커밋은 경로를 지정한다(`git commit -m … -- <경로…>`). 제목은 Conventional Commits, 설명은 한국어. 본문에 `Spec: docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 줄, 그 아래에 세션 지침이 정한 끝줄.
-- PR · 머지 · 이슈 · 로드맵은 리더와 사용자의 몫이다. 설계문서와 처분표는 고치지 않는다. 틀린 것은 결과 파일에 적는다. 예외는 과제 11 의 `## 미룸` · `## 지휘 기록` 이고, 그것도 리더에게 알린 뒤에 고친다.
+- PR · 머지 · 이슈 · 로드맵은 리더와 사용자의 몫이다. 설계문서와 처분표는 고치지 않는다. 틀린 것은 결과 파일에 적는다. 예외는 둘이다 — 과제 11 의 `## 미룸` · `## 지휘 기록`(리더에게 알린 뒤에), 과제 5 의 `conducting-result.md` 한 행(리더가 맡겼다).
 - 커밋하는 글에 이 컴퓨터의 전체 경로를 넣지 않는다. 복합 셸 명령은 스크립트 파일로 돌린다. `TMPDIR` 은 레포 밖이어야 한다.
 
 **테스트**
@@ -43,6 +43,15 @@
 - 띄울 때마다 `python3 "$SD"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 로 모델과 추론 강도를 읽어 Agent 호출의 `model` · `effort` 에 함께 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다.
 - 가벼운 등급은 사람이 명시한 일에만, 리더보다 높은 모델은 사용자가 말한 일에만 쓴다.
 
+## 정한 것
+
+사용자 2026-12-27 23:11 「그래」 — 물음 넷 모두 추천대로.
+
+- 실행 방식은 Subagent-driven 이다.
+- `migrate-legacy --seed` 를 이 PR 에서 고친다. 설계 「하지 않는 것」 의 「건드리지 않는다」 를 이 버그에만 바꾼다. → 과제 1 · 11
+- `roadmap_write.py migrate` 를 지운다. → 과제 5 · 9
+- 승인된 삭제 표에 없던 확인 둘을 줄인다. → 과제 4
+
 ## Review Focus
 
 1. **git 이 거부한 레포(주인이 다른 폴더)에서 앞단을 부른다** — 「레포가 아니다」 나 「원격을 연결하라」 가 아니라 git 의 말이 나오고, 옛 진행 기록이 지워지지 않는다. → 과제 1
@@ -57,7 +66,7 @@
 
 | 과제 | 바꾸는 것 | 앞에서 기다리는 것 | 파일이 겹치지 않아 나란히 할 수 있는 것 |
 |---|---|---|---|
-| 0 | 없음(다시 확인) | #583 머지 · 리더의 답 | 맨 먼저 |
+| 0 | 없음(다시 확인) | #583 머지(리더가 알린다) | 맨 먼저 |
 | 1 git 의 거부 | 동작 | 0 | 3 |
 | 2 로캘 · 홀로 선 CR | 동작 | 1(`raw_source.py`) | 3 |
 | 3 이웃 에픽 | 동작 | 0 | 1 · 2 |
@@ -108,7 +117,7 @@
 
 ### Task 1: git 의 거부를 「저장소가 아니다」 로 읽는 자리 셋
 
-**받는 AC:** 설계 `## 미룸` 의 PR 2 행 둘(`_toplevel` · `locate_from_state`). 셋째 자리 `migrate-legacy --seed` 는 설계 「하지 않는 것」 이 뺀 길이라 **사용자가 고치기로 했을 때만** 한다. 아니면 그 걸음만 뺀다.
+**받는 AC:** 설계 `## 미룸` 의 PR 2 행 둘(`_toplevel` · `locate_from_state`). 셋째 자리 `migrate-legacy --seed` 는 설계 「하지 않는 것」 이 뺀 길이지만 사용자가 고치기로 했다(「정한 것」). 이 거부 갈래 말고는 그 길을 바꾸지 않는다.
 
 **Files:**
 - Modify: `shared/settings/repo_defaults.py`(`_toplevel`) · `plugins/spec-distill/scripts/raw_source.py`(`locate_from_state`) · `plugins/spec-distill/scripts/interview_state.py`(`cmd_migrate`)
@@ -225,11 +234,11 @@
   - `general-purpose` · `allowedTools` · 링크와 경로를 막는 케이스 · 훅과 명령의 부재는 둔다.
   - `test_stale_terms.sh` 의 개수 39 는 남은 항목 수로 고친다.
 
-- [ ] **Step 4: 더한 행을 지운다.** 사용자가 물음 파일에서 승인한 것만 한다.
+- [ ] **Step 4: 더한 행 둘을 줄인다.** 사용자가 승인했다(「정한 것」).
 
 | 더한 행 | 판정 | 까닭 |
 |---|---|---|
-| `test_brief_no_statement_cap.sh` 의 C1 주석 등호 단언(19-RC26) | 줄임 — 「모델이 쓴 요약」 이 든다는 것만 | 주석 한 줄 전체를 글자로 문다. 줄이면 그 주석에 다른 말로 적은 길이 상한(`max 200 chars` 같은 것)은 잡지 못한다. 긴 statement 가 실제로 통과하는지는 같은 파일의 층 3 이 잰다. 승인받지 못하면 등호를 두고 기대 글만 과제 8 의 새 글로 바꾼다 |
+| `test_brief_no_statement_cap.sh` 의 C1 주석 등호 단언(19-RC26) | 줄임 — 「모델이 쓴 요약」 이 든다는 것만 | 주석 한 줄 전체를 글자로 문다. 줄이면 그 주석에 다른 말로 적은 길이 상한(`max 200 chars` 같은 것)은 잡지 못한다. 긴 statement 가 실제로 통과하는지는 같은 파일의 층 3 이 잰다. `docs/removed-tests.md` 에 이 잃는 것을 그대로 적는다 |
 | `test_rereview_cap_consistency.sh` 의 `CAP_RE` 가운데 `REREVIEW_CAP = [0-9]+`(21-RC7) | 줄임 | 이 꼴로 적힌 자리가 없다. 그 상수는 `docreview_state.py` 에서 숫자가 아니라 `DEFAULTS` 를 읽고, 이 테스트는 그 파일을 읽지 않는다(사본에서 상수를 5 로 바꿔도 통과했다). 엔진 기본값은 같은 파일의 1 이 `docreview_config.py` 에서 잰다 |
 
 - [ ] **Step 5: 기록하고 통과를 본다.** 상대 없이 사라진 확인마다 `docs/removed-tests.md` 끝에 한 줄. 고친 파일을 하나씩 돌리고, 지운 파일을 `# guards:` 의 유일한 대상으로 삼던 테스트가 없는지 본다.
@@ -243,12 +252,12 @@
 **받는 AC:** AC11 · AC12
 
 **Files:**
-- Modify: `plugins/spec-distill/scripts/` 의 `state_path.py` · `roadmap_write.py` · `check_brief.py` · `build_brief_bundle.py` · `hook_common.py` · `raw_source.py` · `roadmap_render.py` · `roadmap_draft_entry.py` · `record_source.py` · `seed_review_log.py`
+- Modify: `plugins/spec-distill/scripts/` 의 `state_path.py` · `roadmap_write.py` · `check_brief.py` · `build_brief_bundle.py` · `hook_common.py` · `raw_source.py` · `roadmap_render.py` · `roadmap_draft_entry.py` · `record_source.py` · `seed_review_log.py` · `docs/superpowers/roadmaps/2026-12-23-stale-drift-cleanup-brief/conducting-result.md`(한 행)
 - Delete: `plugins/spec-distill/tests/test_roadmap_migrate.py`
 - Test: `test_state_path.sh` · `test_roadmap_write.sh` · `test_check_brief.sh`
 
 - [ ] **Step 1: 부르는 곳이 없는 코드를 걷는다.**
-  - `roadmap_write.py migrate`(11-RC25) — 명령 · `migrated_text` · 테스트 파일. README 줄은 과제 9. **사용자가 지우기로 했을 때만** 한다. 남기기로 하면 받기만 하고 쓰지 않는 인자 `read_bundle` 만 뺀다. 지우면 `LiveRoadmap` 확인이 사라지는 것을 `docs/removed-tests.md` 에 적는다.
+  - `roadmap_write.py migrate`(11-RC25) — 명령 · `migrated_text` · 테스트 파일. README 줄은 과제 9. `LiveRoadmap` 확인이 사라지는 것을 `docs/removed-tests.md` 에 적는다. 같은 커밋에서 E7 처분표 `conducting-result.md` 의 12-RC14 · 11-RC24 행을 고친다 — `migrate` 몫을 「지움 — E6 둘째 PR, 사용자 2026-12-27」 로 바꾸고, 그 행의 다른 명령은 그대로 둔다. #587 도 이 파일을 고치므로 그 PR 이 머지된 뒤에 한다.
   - `state_path.interview_dir()`(13-RC18) — 설명은 `intent_dirs()` 를 가리킨다.
   - `resolve_session_id()` 의 늘 비어 있는 인자(13-RC19) — 실패 글은 「세션 id 를 환경 변수에서 찾지 못했다」. 이 글을 재는 테스트가 있으면 함께 고친다.
 
@@ -422,9 +431,10 @@
   - 비밀값 · 믿지 않는 입력 · 리뷰어의 도구 제한에 관한 문장의 범위가 줄지 않았는가. 앞뒤 글을 나란히 놓고 답한다.
   - 과제 사이의 이음매: 과제 3 의 「셀 수 없음」 줄을 읽는 글 · 과제 8 이 바꾼 표지를 찾는 다른 테스트.
 
-- [ ] **Step 4: AC 보고를 검사한다.** 미룸 · 빠짐과 리뷰 뒤로 미룬 것, 아래 「넘기는 것」 을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 이 PR 이 끝낸 PR 2 행 일곱은 끝난 커밋을 적는다. `## 지휘 기록` 에는 아래 줄을 더한다. 둘 다 리더에게 알린 뒤에 한다. PR 을 열기 전에 `python3 "$SD"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md $TMPDIR/ac-report.md` 를 돌리고 경고를 고치지 않고 보인다. 전체 스위트 · push · PR · 머지는 리더가 정한다.
+- [ ] **Step 4: AC 보고를 검사한다.** 미룸 · 빠짐과 리뷰 뒤로 미룬 것, 아래 「넘기는 것」 을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 이 PR 이 끝낸 PR 2 행 일곱은 끝난 커밋을 적는다. `## 지휘 기록` 에는 아래 두 줄을 더한다. 둘 다 리더에게 알린 뒤에 한다. PR 을 열기 전에 `python3 "$SD"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md $TMPDIR/ac-report.md` 를 돌리고 경고를 고치지 않고 보인다. 전체 스위트 · push · PR · 머지는 리더가 정한다.
 
   > - 코드 블록 안의 `## 6` 을 가르는 규칙이 바뀌었다 · #583 · 「설계」 의 새-3 행과 「있는 것 검토」 는 `section6.fence_spans_in` 으로 구간을 잰다고 적었지만, 목록과 HTML 안의 표시가 그 판정을 뒤집어 쓰지 않는다. 지금은 제목 앞에 코드 블록 표시가 있고 뒤에 닫는 꼴의 줄이 있으면 거절한다.
+  > - `migrate-legacy --seed` 는 git 이 거부하면 옮기지 않고 까닭을 말한다 · 둘째 PR · 사용자 2026-12-27 23:11 「그래」. 「하지 않는 것」 의 「건드리지 않는다」 를 이 버그에만 바꾼다.
 
 - [ ] **Step 5: 첫 PR 계획의 임시 폴더 경로를 뺀다.** `docs/superpowers/plans/2026-12-26-front-stage-cleanup-pr1.md` 의 `TMPDIR=` 줄을 「`TMPDIR` 은 리더가 보낸 글의 것(레포 밖이어야 한다)」 로 바꾼다. 커밋 — `docs(plan): 첫 PR 계획의 임시 폴더 전체 경로를 뺀다`
 
