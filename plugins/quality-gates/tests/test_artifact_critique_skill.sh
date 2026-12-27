@@ -37,7 +37,7 @@ assert_file_grep "$S" '`AskUserQuestion`(으로|:)' "E1/E3 gates call AskUserQue
 assert_contains "$(cat "$S")" '커밋/stash 후 재실행' "E2b clean precondition (enforcement body, not heading)"
 # E2b 는 untracked 대상도 거절한다(`git diff --quiet HEAD` 는 untracked 를 못 봐 changed:false 로 읽는다) —
 # 이 거절 문장은 tracked:false 집행 줄에만 있다.
-assert_file_grep "$S" '아직 커밋되지 않은\(untracked\) 파일이라는 것[^.]*알리고 \*\*멈춘다' "E2b rejects an untracked target (tracked: false reject line, body-unique)"
+assert_file_grep "$S" '아직 커밋되지 않은\(untracked\) 파일이라는 것[^.]*알리고 \*\*멈춘 이유로 모은다' "E2b rejects an untracked target (tracked: false reject line, body-unique)"
 # `disclosure-integrity` 는 E3 본문 문장에만 있다 — 루프 절 머리의 `effective_max_rounds` 로는 통과하지 않는다.
 # E3 는 범위 고르기 · 규모 공시다 — 지출 승인을 묻지 않는다. 판정은 E3 절 본문에서만 한다.
 E3="$(awk '/^### E3 — /{f=1} f&&/^## /{exit} f' "$S")"
@@ -197,7 +197,7 @@ assert_eq "${fo_routes#* }" "E2c 로 간다" "지적만 받기 문단의 「… 
 [ "${fo_routes%% *}" -ge 3 ] 2>/dev/null && ok "지적만 받기 문단의 길 안내가 셋 이상 잡힌다(창이 비지 않았다, n=${fo_routes%% *})" \
   || no "지적만 받기 문단의 길 안내 수가 셋 미만(${fo_routes%% *})"
 assert_contains "$(cat "$S")" '지적만 받는다. 모드를 바꾸고 E2c 로 간다) /' "멈출 때의 선택: 지적만 받기로 진행은 E2c 로 간다(양성 짝)"
-assert_contains "$(cat "$S")" '「고치며 돌기」에서 `branch_ok: false`면 아래 사실을 알리고 멈춘다' "고치며 돌기는 branch_ok: false 에서 멈춘다"
+assert_contains "$(cat "$S")" '「고치며 돌기」에서 `branch_ok: false`면 아래 사실을 알리고 멈춘 이유로 모은다' "고치며 돌기는 branch_ok: false 를 멈춘 이유로 모은다"
 assert_contains "$(cat "$S")" '「고치며 돌기」에서만, 대상마다:' "E2b 는 고치며 돌기에서 대상마다 돈다"
 assert_contains "$(cat "$S")" '리뷰어 read가 인가보다 앞서는 순서 버그). 두 모드 모두, 대상마다:' "E2c 경로 인가는 두 모드 모두 대상마다 돈다"
 assert_contains "$(cat "$S")" '고르면 E2 의 `branch_ok` 검사와 E2b 를 다시 돈다 — `project_dir` 는 E2 에서 얼린 값 그대로' "고치며 돌기로 바꾸면 브랜치 · clean 검사를 다시 돈다(project_dir 는 그대로)"
@@ -272,9 +272,44 @@ else
   no "상한 게이트 위치(9=L${nine_ln:-?} more=L${more_ln:-?} end=L${end_ln:-?})"
 fi
 
+# 루프의 한 단계만 자른다 — step <이 단계> <다음 단계>.
+step() { awk -v a="**$1 " -v b="**$2 " 'index($0,b)==1{f=0} index($0,a)==1{f=1} f' "$S"; }
+
+# 수렴은 판정 못 한 지적이 0 일 때만이다 — 합성 스크립트의 조건과 같다.
+assert_contains "$(step 5. 6.)" '`unadjudicated` == 0' "5: 수렴 조건에 판정 못 한 지적이 0"
+
+# 경로 거절 · 편집 직전의 거절과 경로 바뀜 · 커밋 오류는 남은 대상까지 끝낸다.
+E2C="$(awk '/^### E2c — /{f=1} /^### E3 — /{f=0} f' "$S")"
+assert_contains "$E2C" '실행 전체를 끝낸다' "E2c: 경로 거절은 실행 전체를 끝낸다"
+assert_eq "$(step 6. 6b. | grep -o '실행 전체를 끝' | wc -l | tr -d ' ')" 2 "6: 거절과 경로 바뀜 둘 다 실행 전체를 끝낸다"
+assert_contains "$(step 7. 8.)" '실행 전체를 끝낸다' "7: 커밋 오류는 실행 전체를 끝낸다"
+
+# codex 의 목록 — 실패와 「원문은 있는데 목록을 읽을 수 없다」 를 가른다.
+LIST="$(step 2. 2.5 | grep -A3 '`findings` 가 목록이 아니다')"
+assert_contains "$(step 2. 2.5)" '원문이 있어도' "2: codex_failed: true 는 원문이 있어도 실패다"
+assert_contains "$LIST" '`codex-wait`' "2: 읽을 수 없는 목록은 codex-wait 로 원문을 찾는다"
+assert_contains "$LIST" '다시 옮긴다' "2: 읽을 수 없는 목록은 원문에서 다시 옮긴다"
+assert_contains "$LIST" '4 의 판정 실패 질문' "2: 다시 옮기지 못하면 묻는다"
+assert_contains "$(step 2.5 3.)" '묻지 않고 빼지 않는다' "2.5: 읽을 수 없는 목록을 묻지 않고 빼지 않는다"
+
+# 판정 실패 뒤의 재시도 — 어디서 다시 시작하나.
+RETRY="$(step 4. 4b. | sed -n '/묻기 전에/,$p' | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$RETRY" '`sources_failed`' "4 재시도: 병합 원본의 sources_failed 를 본다"
+assert_contains "$RETRY" '`degraded_reason` 만으로 정하지 않는다' "4 재시도: degraded_reason 만으로 정하지 않는다"
+assert_grep "$RETRY" '비평자 파일이 있으면[^.]*그 비평자만' "4 재시도: 깨진 비평자부터 다시 부른다"
+assert_grep "$RETRY" '반박자만 실패[^.]*2\.5 부터' "4 재시도: 반박자만 실패했으면 병합부터"
+assert_grep "$RETRY" 'codex 는 다시 띄우지 않' "4 재시도: 도는 codex 를 다시 띄우지 않는다"
+assert_grep "$RETRY" '옮기지 못했으면[^.]*\*\*codex 없이 이어 가기\*\*' "4 질문: codex 없이 이어 가기는 다시 옮기지 못했을 때 더한다"
+assert_contains "$RETRY" '다른 경우에는 이 갈래를 내지 않는다' "4 질문: codex 없이 이어 가기는 그때만"
+
 # 끝 표시 — 쓰는 부름과 쓰는 때는 「종료 & 최종 요약」 절에 있다.
 END="$(awk '/^## 종료 & 최종 요약$/{f=1; print; next} f&&/^## /{exit} f' "$S")"
 assert_eq "$(grep -c -F -- 'artifact_round.sh" finish' <<< "$END")" 1 "종료 절에 끝 표시 부름이 하나"
 assert_contains "$END" '연 뒤에만' "끝 표시는 이번 실행이 세션 폴더를 연 뒤에만 쓴다"
+WHY="$(grep -F -- '- **종료 사유**' <<< "$END")"
+for w in '경로 거절' '편집 직전' '커밋 오류' '멈춤 줄을 그대로'; do
+  assert_contains "$WHY" "$w" "종료 사유: $w"
+done
+assert_contains "$END" 'codex 의 지적을 읽지 못한 라운드' "보고: codex 없이 이어 간 라운드를 밝힌다"
 
 finish

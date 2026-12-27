@@ -89,7 +89,7 @@ artifact_branch_guard.sh
 
 출력의 `project_dir:`를 이번 파이프라인의 **frozen 좌표**로 삼는다(이후 재계산 금지).
 「지적만 받기」는 E2 의 `project_dir:` 만 쓰고 `branch_ok` · E2b 를 요구하지 않는다(커밋하지 않는다) — 곧장 E2c 로 간다.
-「고치며 돌기」에서 `branch_ok: false`면 아래 사실을 알리고 멈춘다(E2b 끝의 「멈출 때의 선택」):
+「고치며 돌기」에서 `branch_ok: false`면 아래 사실을 알리고 멈춘 이유로 모은다(E2b 끝의 「멈출 때의 선택」):
 - `reason: detached_head` → detached HEAD 라 커밋 대상 브랜치가 없다는 것과, 브랜치를 체크아웃한 뒤 재실행하라는 것.
 - `reason: on_default_or_protected_branch` → 현재 브랜치 `<branch>` 가 기본/보호 브랜치라 자율 커밋을 막는다는 것과, feature/fix 브랜치에서 재실행하라는 것.
 
@@ -106,8 +106,8 @@ artifact_change_signal.sh <path>
 ```
 
 `tracked:`와 `changed:` 두 줄을 **모두** 읽는다(순서대로 판정):
-- `tracked: false` → `<path>` 가 아직 커밋되지 않은(untracked) 파일이라는 것과, 먼저 git add+커밋한 뒤 재실행하라는 것과 그 까닭(라운드별 커밋은 HEAD-tracked 기준선 대비 diff을 커밋한다)을 알리고 **멈춘다**. (`git diff --quiet HEAD`는 untracked 경로를 보지 못해 `changed: false`로 오독될 수 있으므로 — E2b는 `tracked:`를 먼저 판정해 이 오독을 구조적으로 차단한다.)
-- `tracked: true` AND `changed: true`(HEAD 대비 uncommitted 변경 존재) → `<path>` 에 커밋되지 않은 변경이 있다는 것과, 먼저 커밋/stash 후 재실행하라는 것과 그 까닭(라운드별 커밋 무결성 — pre-existing 변경이 라운드-1 커밋에 섞이지 않도록)을 알리고 **멈춘다**.
+- `tracked: false` → `<path>` 가 아직 커밋되지 않은(untracked) 파일이라는 것과, 먼저 git add+커밋한 뒤 재실행하라는 것과 그 까닭(라운드별 커밋은 HEAD-tracked 기준선 대비 diff을 커밋한다)을 알리고 **멈춘 이유로 모은다**. (`git diff --quiet HEAD`는 untracked 경로를 보지 못해 `changed: false`로 오독될 수 있으므로 — E2b는 `tracked:`를 먼저 판정해 이 오독을 구조적으로 차단한다.)
+- `tracked: true` AND `changed: true`(HEAD 대비 uncommitted 변경 존재) → `<path>` 에 커밋되지 않은 변경이 있다는 것과, 먼저 커밋/stash 후 재실행하라는 것과 그 까닭(라운드별 커밋 무결성 — pre-existing 변경이 라운드-1 커밋에 섞이지 않도록)을 알리고 **멈춘 이유로 모은다**.
 - `tracked: true` AND `changed: false` → 진행.
 
 **멈출 때의 선택** — E2 와 모든 대상의 E2b 를 먼저 끝까지 돌려 멈춘 이유를 모은 뒤(위 알림은 대상마다 한다), 질문은
@@ -134,6 +134,7 @@ artifact_path_auth.py <project_dir> <path>
   `reason: symlink_target` 이면 링크(symlink)라 비평하지 않는다는 것(경로 어디에든 링크가 있으면 거부한다)과, 링크가 가리키는 원본 경로를 적어 다시 부르라는 것,
   `reason: escapes_project_dir` 이면 project_dir 밖을 가리킨다는 것(traversal escape),
   그 밖의 사유면 경로 인가가 거부됐다는 것과 그 `reason` 값.
+  어느 까닭이든 실행 전체를 끝낸다 — 남은 대상도 비평하지 않는다.
 - `auth: ok` → 반환된 `canonical:`을 그 대상의 이후 **모든** 단계(critic·codex·adversarial read, 편집)의
   **frozen 대상 경로**로 삼는다. **세 리뷰어 모두**의 read와 편집은 raw `<path>`가 아니라
   `canonical`을 쓴다(git 커밋/change-signal은 E2b가 검증한 tracked `<path>` 그대로).
@@ -261,13 +262,16 @@ QG_CODEX_PROMPT_<8 hex>
 `DONE` 이면 지적을 이번 라운드의 `<목록>` 에 옮긴다 — `findings:` 목록과 `meta:` 를 두고, `meta:` 에는 `raw: "<DONE 이 댄 원문 파일>"` 도 적는다. 항목의 칸과 값은 비평자와 같고
 (`${CLAUDE_PLUGIN_ROOT}/agents/artifact-critic.md` 의 출력 꼴) `agent:` 는 `codex-reviewer` 다.
 
-codex 의 지적을 쓰지 못하는 경우는 둘이고, 서로 다른 줄로 알린다. 둘 다 비평자만으로 라운드를 잇는다:
+codex 의 지적을 쓰지 못하는 경우는 셋이다. 앞의 둘은 서로 다른 줄로 알리고 비평자만으로 라운드를 잇는다:
 
 - `UNAVAILABLE <사유>` — 이 환경에서 codex 를 쓰지 않는다. 실패가 아니다. 판결 줄을 잃었으면 `<목록>` 의 `reason` 이 `not_installed` ·
   `auth_missing` · `hc_missing` · `killswitch_config_…` · `kill_switch` · `inside_codex_sandbox` 인지로 안다(`hc_missing` 은 `run-*.json` 에
   `"closed": false` 가 있으면 실패다): `> [quality-gates] codex 미가용(<사유>) — codex 없이 비평자만으로 비평.`
-- 그 밖에 판결이 `FAILED` 거나, 목록 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키를 읽을 수 없거나, `findings` 가 목록이 아니다 — 실패다. 「지적 없음」으로 읽지 않는다:
+- 그 밖에 판결이 `FAILED` 거나 `codex_failed: true` 다(원문이 있어도) — 실패다. 「지적 없음」으로 읽지 않는다:
   `> [quality-gates] codex 리뷰 실패(<사유>) — degraded, codex 없이 비평자만으로 비평.`
+- 둘 다 아닌데 `<목록>` 이 없거나 0바이트거나, `codex_failed` 를 읽을 수 없거나, `findings` 가 목록이 아니다 — `codex-wait` 펜스를 다시
+  돌린다. `DONE` 이면 그 줄이 댄 원문에서 `<목록>` 을 다시 옮긴다. 옮기지 못하면 병합하는 대신 4 의 판정 실패 질문으로 간다(알리는 사유는
+  codex 의 지적을 읽지 못했다는 것이다). `FAILED` 면 원문이 없으니 위의 실패다.
 
 **2.5 merge + key** — 이번 라운드의 codex 가 `STARTED` 였고 `FAILED` 로 끝나지 않았으면, 합치기 바로 앞에서 `wait` 펜스를 한 번 더 돌려 늘어난 답이
 있는지 본다(`codex-review.md` 의 「흐름」 4). 그다음 비평자 `<k>` 명(+가용·성공 시 codex)의 findings를 dedup하고 dedup_key를 주입해 몫 폴더의
@@ -279,7 +283,8 @@ codex 의 지적을 쓰지 못하는 경우는 둘이고, 서로 다른 줄로 �
 "${CLAUDE_PLUGIN_ROOT}/scripts/artifact_round.sh" merge --session "<session-id>" --target "<대상 번호>" --round "<라운드 번호>" --critics "<비평자 수>" [--codex]
 ```
 
-`<비평자 수>` 는 `<k>` 이고, 대괄호 안의 `--codex`(codex 의 목록도 합친다)는 이번 라운드의 마지막 판결이 `DONE` 이고 그 파일이 `codex_failed: false` 일 때만 싣는다. 병합 원본의 각 finding은 `dedup_key`를 갖는다(다음 단계 adversarial가 echo). 펜스가 0 이 아니면 그 라운드의 반박자를
+`<비평자 수>` 는 `<k>` 이고, 대괄호 안의 `--codex`(codex 의 목록도 합친다)는 이번 라운드의 마지막 판결이 `DONE` 이고 그 파일이 `codex_failed: false` 일 때만 싣는다. 읽을 수 없는 목록은
+묻지 않고 빼지 않는다(2 의 셋째). 병합 원본의 각 finding은 `dedup_key`를 갖는다(다음 단계 adversarial가 echo). 펜스가 0 이 아니면 그 라운드의 반박자를
 부르지 않고 4 의 합성도 돌리지 않는다 — 출력을 보이고 4 의 판정 실패 질문으로 간다. 그때 질문에서 알리는 사유는
 `findings_load` 이고 `adversarial_slot` 의 값은 알리지 않는다(병합 단계가 실패했다).
 
@@ -346,15 +351,23 @@ QG_ADV_VERDICTS_<8 hex>
   재시도할지 중단할지 묻는다(false-convergence fail-open 봉쇄). 질문에서 이번 라운드 adversarial 판정 실패와 그 사유(`degraded_reason`)를
   알려 원인(adversarial 실패인지 findings 로드 실패인지 소스 유실인지)을 알 수 있게 한다. `adversarial_slot` 이
   `끝 값 없음` · `읽지 못함` 이면 그 값도 알린다.
-  재시도는 2.5 펜스부터 다시 돈다 — 반박자를 다시 부르는 호출도 새 끝 값의 사본을 받는다.
+  - **묻기 전에** 깨진 파일을 찾는다 — `degraded_reason` 만으로 정하지 않는다(반박자도 실패했으면 `adversarial` 만 나온다). 병합 원본의
+    `sources_failed`(비평자와 codex 쪽에서 잃은 수)와 이번 라운드의 비평자 파일 `<k>` 개, `--codex` 로 실은 `<목록>` 을 본다. 없는 파일,
+    지적의 목록으로 읽히지 않는 파일, 항목이 키와 값의 묶음이 아닌 파일이 깨진 파일이다.
+  - codex 의 `<목록>` 이 깨졌으면 `codex-wait` 펜스의 `DONE` 줄이 댄 원문에서 다시 옮긴다. 여기서든 2 에서든 옮기지 못했으면 codex 의
+    지적을 읽지 못했다고 알리고 질문에 갈래 **codex 없이 이어 가기** 를 더한다. 다른 경우에는 이 갈래를 내지 않는다. 고르면 이 라운드의
+    2.5 를 `codex-wait` 와 `--codex` 없이 돈다.
+  - 재시도와 「codex 없이 이어 가기」 가 시작하는 자리: 깨진 비평자 파일이 있으면 반박자의 실패와 상관없이 그 비평자만 1 로 다시 부른 뒤
+    2.5 부터 돈다. 없으면(codex 의 목록만 깨졌거나, 병합이나 읽기가 실패했거나, 반박자만 실패했다) 2.5 부터 돈다. 이번 라운드의 codex 는
+    다시 띄우지 않는다 — 재시도면 나온 답을 쓴다. 반박자를 다시 부르는 호출도 새 끝 값의 사본을 받는다.
 
 **4b. 지적만 받기면 여기서 끝** — 「지적만 받기」 모드면 남은 `kept` 를(SUGGESTION 포함) 보고하고 그 대상을 끝낸다 —
    5~9 와 편집 · 커밋을 하지 않는다(종료 사유 `findings_only`). `degraded: true` 면 위 NEEDS_RESOLUTION 게이트가 먼저다.
    `unadjudicated > 0` 이면 보고에서 판정 못 한 지적의 수를 알리고, `unadjudicated_items` 를 하나씩
    판정하지 못한 지적이라는 것과 함께 `summary` 로 보인다.
 
-**5. 수렴 체크** — `converged: true`(kept CRITICAL/IMPORTANT == 0, degraded 아님)면 **수렴,
-   루프 종료**. SUGGESTION만 남으면 수렴으로 간주(목록만 surface, 수정 안 함). 수렴 판정은
+**5. 수렴 체크** — `converged: true`(kept CRITICAL/IMPORTANT == 0, `unadjudicated` == 0, degraded 아님)면 **수렴,
+   루프 종료**. 이때 SUGGESTION 이 남아 있어도 수렴이다(목록만 surface, 수정 안 함). 수렴 판정은
    독립 kept 집합이 결정(자기가 고친 것을 스스로 판정하지 않는다 — 오케스트레이터 자기판단 아님).
 
 **6. 수정 적용** — 미수렴이면, 편집 *직전* 대상 경로를 다시 인가한다(E2c가 read 前
@@ -364,11 +377,11 @@ primary 인가를 했고, 이 재확인은 라운드 간 symlink swap을 잡는 
 artifact_path_auth.py <project_dir> <path>
 ```
 
-`auth: reject`면 종료(symlink/traversal escape). `auth: ok`이고 반환된 `canonical:`이
+`auth: reject`면 실행 전체를 끝낸다(symlink/traversal escape). `auth: ok`이고 반환된 `canonical:`이
 **E2c에서 freeze한 canonical과 정확히 동일**할 때만 그 경로를 곧바로(check와 write 사이
 다른 도구 호출 없이 — TOCTOU 방지) 대상으로 kept의 CRITICAL/IMPORTANT finding을 해소하도록
 `Edit`/`Write`. 재확인 canonical이 E2c freeze 값과 **다르면**(라운드 중 symlink이 다른
-in-tree 파일로 swap됨) 종료하고, 대상 경로가 인가 후 바뀌어(canonical mismatch) 중단했다는 것을 알린다. Finding에는 path 필드가 없고
+in-tree 파일로 swap됨) 실행 전체를 끝내고, 대상 경로가 인가 후 바뀌어(canonical mismatch) 중단했다는 것을 알린다. Finding에는 path 필드가 없고
 `proposed_fix` 자유 텍스트에서 경로를 추출하지 않는다(라운드마다 대상 하나 불변 — 지금 대상의 canonical 만 편집한다).
 
 **6b. 변경 신호 (커밋 *전* — 반드시 여기서 캡처)** —
@@ -388,8 +401,8 @@ artifact_commit.sh <path> "critique(round N): <해소한 finding 요약>"
 ```
 
 `committed_sha:`를 라운드 히스토리에 기록. `no_op: true`면 이번 라운드는 커밋 없음으로
-기록(SHA 미기재; step 6b가 이미 걸렀어야 하나 방어적 재확인 경로). `error:`면 loud surface
-후 루프 중단.
+기록(SHA 미기재; step 6b가 이미 걸렀어야 하나 방어적 재확인 경로). `error:`면 그 줄을 그대로 보이고
+실행 전체를 끝낸다.
 
 **8. stagnation 체크** —
 
@@ -431,10 +444,11 @@ artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnat
 할 일이 여럿이거나 함께(병렬로) 할 수 있으면 그것도 밝힌다. 잔여 `kept` 항목은 `summary` 로 보인다.
 판정 못 한 지적이 있으면(`unadjudicated > 0`) 그 수를 함께 알리고, 보고를 「남은 지적 없음」 · 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다.
 
-종료(수렴 / max-rounds / stagnation / 지적만 받기 / NEEDS_RESOLUTION-중단 / 세션 폴더를 얻지 못해 멈춤) 시 반드시 출력 — 대상이 여럿이면 대상마다:
+종료(수렴 / max-rounds / stagnation / 지적만 받기 / NEEDS_RESOLUTION-중단 / 세션 폴더를 얻지 못해 멈춤 / 경로 거절 / 커밋 오류) 시 반드시 출력 — 대상이 여럿이면 대상마다:
 - **라운드 히스토리**: 라운드별 비평자 수 · kept 요약 + 각 커밋 SHA(지적만 받기는 커밋 없음) + 추가 라운드 승인 줄 + codex 의 원문 파일 경로와
-  옮긴 지적 수(그 라운드의 `<목록>` 에 있다) 또는 돌지 못한 사유.
-- **종료 사유**: converged / max_rounds(N) / stagnant(reason) / findings_only / needs_resolution. 세션 폴더를 얻지 못해 멈춘 대상(루프 0)은 새 사유 값을 만들지 않고 그 멈춤 줄을 그대로 싣는다.
+  옮긴 지적 수(그 라운드의 `<목록>` 에 있다) 또는 돌지 못한 사유. 「codex 없이 이어 가기」 를 고른
+  라운드는 codex 의 지적을 읽지 못한 라운드라고 적는다.
+- **종료 사유**: converged / max_rounds(N) / stagnant(reason) / findings_only / needs_resolution. 세션 폴더를 얻지 못함(루프 0) · 경로 거절(E2c) · 편집 직전의 거절이나 경로 바뀜(6) · 커밋 오류(7)로 멈춘 대상은 새 사유 값을 만들지 않고 그 멈춤 줄을 그대로 싣는다.
 - **잔여 kept 집합**(중단 · 지적만 받기 시): 마지막 라운드의 미해소 CRITICAL/IMPORTANT(지적만 받기는 SUGGESTION 도).
 - **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관): 그 수와, 마지막 라운드의
   `unadjudicated_items` 를 하나씩 판정하지 못한 지적이라는 것과 함께.
