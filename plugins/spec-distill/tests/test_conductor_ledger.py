@@ -7027,6 +7027,22 @@ class EpicCleanup(EpicFolders):
         self.assertIn(str(self.paths["tmp"]), self._row_paths())
         self.assertFalse(self.paths["pack"].exists())
 
+    def test_epic_cleanup_symlink_loop_keeps_only_its_row(self):
+        # 맴도는 링크 아래의 대상은 일회용인지도 정하지 못한다 — 그 줄만 남고, 앞에서 지운 것의 줄 정리와 뒤의 대상은 끝까지 간다
+        review = self.paths["pack"].parent
+        shutil.rmtree(str(review))
+        review.symlink_to(review)
+        rc, out = self._epic()
+        self.assertEqual(rc, 3, out)
+        said, = [l for l in out.splitlines() if str(self.paths["pack"]) in l]
+        self.assertTrue(said.startswith("못 지움"), out)
+        self.assertIn("못 지움 1", out)
+        rows = self._row_paths()
+        self.assertIn(str(self.paths["pack"]), rows)
+        for k in ("tmp", "live", "copy"):
+            self.assertFalse(self.paths[k].exists(), k)
+            self.assertNotIn(str(self.paths[k]), rows, k)
+
     def test_epic_cleanup_needs_seat(self):
         self.cli("release", "--roadmap", RM, "--session", SID)
         rc, out = self._epic()

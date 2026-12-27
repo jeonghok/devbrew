@@ -1369,15 +1369,23 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
     return "지움", "" if was_there else "이미 없었다 — 자원 줄만 뺀다"
 
 
+def _row_gone(row: dict, gone: set) -> bool:
+    """자원 줄의 경로가 gone 에 있나. 풀지 못하는 경로(맴도는 링크)는 지운 폴더가 아니다."""
+    try:
+        return Path(row["경로"]).resolve() in gone
+    except (OSError, RuntimeError):
+        return False
+
+
 def _drop_resource_rows(root, a, gone: set) -> None:
     """이제 없는 폴더들(gone — 링크를 푼 경로)의 자원 줄을 뺀다. 빼지 못했으면 폴더가 없다는 것과 남은 줄을 함께 알린다 —
     사용자 worktree 는 다시 부르면 「폴더가 없다」 로 거절되어, 남은 줄은 `drop` 으로만 뺄 수 있다."""
     try:
         update(root, a.roadmap, a.session,
-               lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+               lambda d: d.__setitem__("자원", [r for r in d["자원"] if not _row_gone(r, gone)]))
     except Exception as exc:   # 폴더는 이미 없다 — 까닭이 무엇이든 남은 줄을 알린다
         try:
-            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if Path(r["경로"]).resolve() in gone]
+            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if _row_gone(r, gone)]
         except Exception as unread:
             raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 남은 줄은 확인하지 못했다(%s). 없는 폴더: %s"
                        % (_why(exc), _why(unread), ", ".join(sorted(map(str, gone)))))
@@ -1427,8 +1435,13 @@ def c_cleanup_epic(root, a) -> int:
         if r["에픽"] != a.epic:
             continue
         path = Path(r["경로"])
-        kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
-        if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
+        try:
+            kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
+            if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
+                continue
+        except Exception as exc:   # 맴도는 링크 등 — 이 줄만 남기고 나머지를 이어 간다
+            count["못 지움"] += 1
+            print("못 지움 — 일회용인지 확인하지 못했다(%s): %s" % (_why(exc), path))
             continue
         owners, unread = [], ""
         if kind == "file":
