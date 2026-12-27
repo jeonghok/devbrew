@@ -3,13 +3,14 @@
 #
 # stdout `<host>/<owner>/<repo>` 한 줄 · exit 0. origin URL(`git remote get-url origin`)을 읽는다:
 #   https://[user@]host[:port]/owner/repo[.git][/] · ssh://[user@]host[:port]/owner/repo[.git] · [user@]host:owner/repo[.git]
-# 호스트는 포트를 떼고 소문자로. upstream 같은 다른 원격은 보지 않는다.
+# 호스트는 포트를 떼고 소문자로. *.github.com 은 어느 꼴이든 github.com 으로. upstream 같은 다른 원격은 보지 않는다.
 #
 # 멈춤(stdout 비움, 사유는 stderr 마지막 줄):
 #   exit 4 — gh 가 없다(origin 보다 먼저 본다)
 #   exit 3 — origin 이 없거나 URL 에서 호스트 · owner · repo 를 뽑지 못했다 · SSH 꼴 호스트를 `ssh -G` 로 풀지 못했다
-# SSH 꼴(ssh:// · scp 꼴)의 호스트는 ~/.ssh/config 별칭일 수 있어 `ssh -G` 의 hostname 으로 바꾼다(*.github.com → github.com).
+# SSH 꼴(ssh:// · scp 꼴)의 호스트는 ~/.ssh/config 별칭일 수 있어 `ssh -G` 의 hostname 으로 바꾼다.
 # github.com 과 gh 가 이미 아는 호스트(gh hosts.yml)는 바꾸지 않는다. 바꾸면 stderr 에 알림 한 줄.
+# spec-distill 의 scripts/gh_repo.py(gh_slug)도 같은 일을 따로 구현한다 — 한쪽의 호스트 규칙을 고치면 다른 쪽도 본다.
 # GH_REPO · GH_HOST 가 설정돼 있으면 stderr 에 알림 한 줄씩(그래도 결과는 origin 이다).
 #
 # 사용 (리포 안에서): gh-repo.sh
