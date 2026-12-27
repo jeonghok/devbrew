@@ -342,56 +342,26 @@ def unloadable_line(problems: "list[tuple[str, int, str]]") -> str:
 
 # ── 리뷰 번들 블록 ───────────────────────────────────────────────────────────────
 
-# 코드 펜스를 바로 여는 목록 항목의 머리 — 내용 칸이 2 · 3 인 것만. 더 깊은 항목의 닫는 줄은 네 칸 이상 들여 써서
-# `section6.fence_spans_in` 이 펜스로 읽지 않으므로 안팎이 뒤집히지 않는다.
-_LIST_FENCE_RE = re.compile(r"^(?:[-*+] {1,2}| [-*+] |\d[.)] )(?=`{3}|~{3})")
-
-
-def _list_fences_flattened(text: str) -> str:
-    """목록 항목으로 연 코드 블록의 여는 줄과 닫는 줄만 열 0 으로 옮긴 글(줄 수는 그대로). `section6.fence_spans_in` 은 목록으로 여는
-    줄을 보지 않아, 들여 쓴 닫는 줄을 여는 줄로 읽고 그 뒤의 안팎을 뒤집는다. 닫는 줄은 그 항목 안에서만 찾는다 — 내용 칸보다 덜
-    들여 쓴 줄이 나오면 항목도 코드 블록도 거기서 끝난 것이라 그대로 둔다(뒤에 나오는 다른 블록의 펜스를 짝으로 삼지 않는다)."""
-    spans, lines = section6.fence_spans_in, text.split("\n")
-
-    def closes(opener: str, line: str) -> bool:
-        pair = opener + "\n" + line + "\n"
-        return spans(pair)[0][1] != len(pair)
-
-    opener, i = None, 0   # opener: 지금 열린, 목록이 아닌 코드 블록의 여는 줄 — 그 안의 목록 꼴 줄은 글자일 뿐이다
-    while i < len(lines):
-        line, i = lines[i], i + 1
-        if opener is not None:
-            if closes(opener, line):
-                opener = None
-            continue
-        m = _LIST_FENCE_RE.match(line)
-        if not m or not spans(line[m.end():]):
-            if spans(line):
-                opener = line
-            continue
-        for j in range(i, len(lines)):
-            inner = lines[j].expandtabs(4)
-            if inner.strip() and inner[:m.end()].strip(" "):
-                break
-            if closes(line[m.end():], inner[m.end():]):
-                lines[i - 1], lines[j] = line[m.end():], inner[m.end():]
-                i = j + 1
-                break
-    return "\n".join(lines)
+_LIST_FENCE_RE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)+(?:`{3}|~{3})")   # 목록 항목으로 바로 여는 코드 블록
+_FENCE_CLOSE_RE = re.compile(r"^[ \t]*(?:`{3,}|~{3,})[ \t]*$")
 
 
 def _refuse_fenced_decision_heading(text: str) -> None:
     """`section_body` 가 고를 `## 6` 제목 줄이 닫힌 코드 블록 안이면 `SectionsUnreadable` — 원문에 붙여 넣은 블록의 줄이다.
-    닫히지 않은 코드 블록 안이면 거절하지 않는다(닫지 않고 붙인 로그 뒤의 진짜 절)."""
+    닫히지 않은 코드 블록 안이면 거절하지 않는다(닫지 않고 붙인 로그 뒤의 진짜 절). `section6.fence_spans_in` 은 목록 항목으로 연
+    블록을 보지 않아 그 뒤의 안팎이 뒤집힐 수 있다. 그런 블록이 앞에 있고 닫는 줄이 뒤에 있으면 가르지 않고 거절한다 — 닫는 줄이
+    뒤에 없으면 닫힌 블록 안일 수 없고, 정직한 기록의 `## 6` 은 결정 줄만 있는 마지막 절이다."""
     found = [i for i, ok in srl.heading_lines(text, srl.DECISION_HEADING) if ok]
     if not found:
         return
-    flat = _list_fences_flattened(text)
-    pos = sum(len(line) + 1 for line in flat.split("\n")[:found[0]])
-    t = flat + "\n"   # 끝 줄바꿈이 없으면 닫힌 블록과 닫히지 않은 블록의 끝이 같다
+    lines, k = text.split("\n"), found[0]
+    pos = sum(len(line) + 1 for line in lines[:k])
+    t = text + "\n"   # 끝 줄바꿈이 없으면 닫힌 블록과 닫히지 않은 블록의 끝이 같다
     if any(a <= pos < b and b != len(t) for a, b in section6.fence_spans_in(t)):
-        raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안에 있다 — 줄 %d"
-                                 % (srl.DECISION_HEADING, found[0] + 1))
+        raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안에 있다 — 줄 %d" % (srl.DECISION_HEADING, k + 1))
+    if any(map(_LIST_FENCE_RE.match, lines[:k])) and any(map(_FENCE_CLOSE_RE.match, lines[k + 1:])):
+        raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안인지 확인하지 못했다 — 줄 %d. 앞에 목록 항목으로 연 코드 "
+                                 "블록이 있고 뒤에 코드 블록을 닫는 줄이 있다" % (srl.DECISION_HEADING, k + 1))
 
 
 def decision_lines(audit_text: str) -> "list[str]":
