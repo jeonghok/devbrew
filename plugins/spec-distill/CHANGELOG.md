@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
-- **UTF-8 이 아닌 로캘에서도 문서 리뷰 엔진이 상태 폴더의 경로를 바르게 낸다** — `docreview_state.py` 는 로캘과 상관없이 표준 출력과 표준 오류를 UTF-8 로 낸다. 전에는 `en_US.ISO8859-1` 에서 한글이 든 경로나 결과 글이 `text_encoding_invalid` 로 끝났고, `ko_KR.eucKR` 에서는 경로가 EUC-KR 바이트로 나갔고 결과 글(`gate --render`)이 `text_encoding_invalid` 로 끝났다.
+- **UTF-8 이 아닌 로캘에서도 문서 리뷰 엔진의 스크립트 셋이 경로와 결과를 바르게 낸다** — `docreview_state.py` · `docreview_route.py` · `docreview_anchor.py` 는 로캘과 상관없이 표준 출력과 표준 오류를 UTF-8 로 낸다. 전에는 `en_US.ISO8859-1` · `ko_KR.eucKR` 에서 `prepare-recritic` · `finalize` · 결과 글(`gate --render`)이 `text_encoding_invalid` 로 끝났다. `finalize` 는 원장을 저장한 뒤에 멈춰, 다음 `gate` 가 검증되지 않은 라운드를 정상으로 냈다. 한글이 든 상태 폴더의 경로는 ISO8859-1 에서 `text_encoding_invalid` 로 끝났고 EUC-KR 에서는 EUC-KR 바이트로 나갔다.
 
 ## [13.31.0] — 2026-12-28
 

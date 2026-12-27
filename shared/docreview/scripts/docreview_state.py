@@ -102,6 +102,14 @@ def fail(reason, **extra):
     return 1
 
 
+def utf8_streams() -> None:
+    """stdout · stderr 를 로캘과 상관없이 UTF-8 로 정한다 — 부르는 펜스는 이 바이트를 그대로 폴더 경로 · 파일로 받는다. 이 파일과
+    `docreview_route.py` · `docreview_anchor.py` 의 `main` 첫머리가 부른다."""
+    for stream, errors in ((sys.stdout, "surrogateescape"), (sys.stderr, "backslashreplace")):
+        if hasattr(stream, "reconfigure"):   # 한 프로세스에서 부르는 쪽이 stream 을 바꿔 두었을 수 있다
+            stream.reconfigure(encoding="utf-8", errors=errors)   # `errors` 를 빼면 strict 가 된다
+
+
 # ── slug ────────────────────────────────────────────────────────────────
 _SLUG_STRIP = re.compile(r"[^\w\s-]", re.UNICODE)
 
@@ -2824,10 +2832,7 @@ def unencodable_text_arg(a):
 
 
 def main(argv=None) -> int:
-    # 로캘과 상관없이 UTF-8 로 낸다 — 부르는 펜스는 stdout 의 바이트를 그대로 폴더 경로로 쓴다. `errors` 를 빼면 strict 가 된다.
-    for stream, errors in ((sys.stdout, "surrogateescape"), (sys.stderr, "backslashreplace")):
-        if hasattr(stream, "reconfigure"):   # 한 프로세스에서 부르는 쪽이 stream 을 바꿔 두었을 수 있다
-            stream.reconfigure(encoding="utf-8", errors=errors)
+    utf8_streams()
     a = build_parser().parse_args(argv)
     bad = unencodable_text_arg(a)
     if bad:   # 원장을 읽거나 바꾸기 전에 멈춘다 — 저장된 글자는 뒤 라운드의 출력에서 죽는다

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# guards: shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_config.py shared/tests/fixtures/docreview/**
+# guards: shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_config.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py shared/tests/fixtures/docreview/**
 #
 # docreview 원장의 **행동**을 고정한다 — D13 전이표의 상태·라운드·게이트 셀.
 # 케이스 본문은 fixtures/docreview/cases.sh 에 있다(mutation 락과 공유).
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
-  echo "shared/docreview/scripts/docreview_state.py"; echo "shared/docreview/scripts/docreview_config.py"; bash "$(dirname "$0")/docreview_fixture_corpus.sh"; exit 0
+  for s in state config route anchor; do echo "shared/docreview/scripts/docreview_$s.py"; done; bash "$(dirname "$0")/docreview_fixture_corpus.sh"; exit 0
 fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/assert.sh"
@@ -191,5 +191,33 @@ case_state_dir_for_non_utf8_locale() {
   done
   rm -rf "$w"
 }
+# 리뷰를 마무리하는 명령(`prepare-recritic` · `finalize`)과 `snapshot` 도 같다. `finalize` 는 원장을 저장한 뒤에 글을
+# 내므로, 내보내다 멈추면 다음 `gate` 가 그 라운드를 정상으로 읽는다. 로캘마다 같은 원장을 같은 자리에 되돌려 놓고 부른다.
+case_route_and_anchor_non_utf8_locale() {
+  local w d L have critic codex p f s; w="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "로캘: 임시 폴더를 만들지 못했다"; return; }
+  cp "$FX/design-sample.md" "$w/한글.md"
+  d="$(mk_state "$w/한글.md" "$PROF_SD/design-doc.md")" && py docreview_state.py begin-round --state-dir "$d" >/dev/null || { no "로캘: 라운드를 열지 못했다"; rm -rf "$w"; return; }
+  critic="$(critic_now "$d" "$FX/critic-r1.txt")"; codex="$(codex_now "$d" "$FX/codex-r1.yaml")"
+  cp -Rp "$d" "$w/base"
+  have="$(locale -a 2>/dev/null)"
+  for L in en_US.UTF-8 en_US.ISO8859-1 ko_KR.eucKR; do
+    if [ "$L" != en_US.UTF-8 ] && ! grep -qx "$L" <<< "$have"; then printf '  SKIP: %s — locale -a 에 없다\n' "$L"; continue; fi
+    rm -rf "$d"; cp -Rp "$w/base" "$d"
+    LC_ALL="$L" py docreview_route.py prepare-recritic --state-dir "$d" --critic "$critic" --codex "$codex" >"$w/$L.prep" 2>"$w/err"; p=$?
+    LC_ALL="$L" py docreview_route.py finalize --state-dir "$d" --recritic-skipped --doc "$d/src/한글.md" >"$w/$L.fin" 2>"$w/err"; f=$?
+    LC_ALL="$L" py docreview_anchor.py snapshot "$d/src/한글.md" >"$w/$L.snap" 2>"$w/err"; s=$?
+    assert_eq "$p $f $s" "0 0 0" "로캘 ${L}: prepare-recritic · finalize · snapshot 이 rc 0 이다"
+    if [ "$L" = en_US.UTF-8 ]; then
+      for p in prep fin snap; do assert_file_grep "$w/$L.$p" '[가-힣]' "로캘: UTF-8 로캘의 ${p} 출력에 한글이 있다"; done
+      continue
+    fi
+    for p in prep fin snap; do
+      if cmp -s "$w/$L.$p" "$w/en_US.UTF-8.$p"; then ok "로캘 ${L}: ${p} 출력의 바이트가 UTF-8 로캘 때와 같다"
+      else no "로캘 ${L}: ${p} 출력의 바이트가 UTF-8 로캘 때와 다르다"; fi
+    done
+  done
+  rm -rf "$w" "$d"
+}
 case_state_dir_for_non_utf8_locale
+case_route_and_anchor_non_utf8_locale
 finish

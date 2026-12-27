@@ -6,7 +6,7 @@
 ## [Unreleased]
 
 ### Fixed
-- **UTF-8 이 아닌 로캘에서도 문서 리뷰 엔진의 원장 스크립트가 경로와 글을 바르게 낸다** — 링크로 함께 싣는 `docreview_state.py` 가 로캘과 상관없이 표준 출력과 표준 오류를 UTF-8 로 낸다(spec-distill 과 같은 변경).
+- **UTF-8 이 아닌 로캘에서도 문서 리뷰 엔진의 스크립트 셋이 경로와 결과를 바르게 낸다** — 링크로 함께 싣는 `docreview_state.py` · `docreview_route.py` · `docreview_anchor.py` 가 로캘과 상관없이 표준 출력과 표준 오류를 UTF-8 로 낸다. 전에는 `finalize` 가 원장을 저장한 뒤에 멈춰, 다음 `gate` 가 검증되지 않은 라운드를 정상으로 냈다(spec-distill 과 같은 변경).
 
 ## [19.23.1] — 2026-12-28
 

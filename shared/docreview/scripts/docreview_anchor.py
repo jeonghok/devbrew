@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 배포 지점
 from docreview_state import (  # noqa: E402
     DOC_ANCHOR, FENCE_RE, HEADING_RE, PREAMBLE, LedgerCorrupt, ProfileError, _after_frontmatter, anchors_matching,
     diff_snapshots, fail, lineage_anchors, load_profile, load_state, parse_sections, save_state, scope_label_problem,
-    scope_problem, slugify,
+    scope_problem, slugify, utf8_streams,
 )
 
 # ── 파싱 ────────────────────────────────────────────────────────────────
@@ -241,6 +241,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    utf8_streams()
     a = build_parser().parse_args(argv)
     try:
         return a.fn(a)
