@@ -1529,6 +1529,7 @@ class ListTests(IsolatedGit):
 
     def fake_ps_path(self, rest=None):
         """진짜 ps 를 돌리되 $FAKE_PS_KEEP(공백으로 나눈 pid)에 든 줄만 내는 ps 를 앞세운 PATH.
+        $FAKE_PS_KILL pid 는 `-p` 로 그 pid 하나를 물을 때 먼저 죽인다.
 
         processes 원천을 이 시험이 띄운 프로세스로만 좁힌다 — 기계에 떠 있는 다른 claude 와 상관없게.
         """
@@ -1538,6 +1539,7 @@ class ListTests(IsolatedGit):
         script = d / "ps"
         script.write_text(
             "#!/bin/bash\n"
+            'case " $* " in *" -p "*) [ -z "${{FAKE_PS_KILL:-}}" ] || {{ kill -9 "$FAKE_PS_KILL"; sleep 0.5; }} ;; esac\n'
             '"{}" "$@" | awk -v keep=" ${{FAKE_PS_KEEP:-}} " \'index(keep, " " $1 " ")\'\n'.format(real),
             encoding="utf-8",
         )
@@ -1583,6 +1585,15 @@ class ListTests(IsolatedGit):
         self.addCleanup(p.kill)
         path = self.fake_ps_path(self.fake_lsof_path())
         data = self.list_json(env_extra={"FAKE_PS_KEEP": str(p.pid), "PATH": path, "FAKE_LSOF_KILL": str(p.pid)})
+        self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
+        self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "none_visible")
+
+    def test_process_gone_while_asking_ps_is_not_counted(self):
+        # lsof 뒤에도 살아 있다가, 그 pid 를 ps 로 묻는 사이에 끝나고 거둬졌다
+        pid = self.spawn_orphan_claude(self.w2)
+        path = self.fake_ps_path(self.fake_lsof_path())
+        data = self.list_json(env_extra={"FAKE_PS_KEEP": str(pid), "PATH": path, "FAKE_LSOF_DROP": str(pid),
+                                         "FAKE_PS_KILL": str(pid)})
         self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
         self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "none_visible")
 
