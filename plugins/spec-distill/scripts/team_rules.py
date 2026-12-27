@@ -61,11 +61,6 @@ class Rule(NamedTuple):
     problems: tuple
 
 
-def head_of(rule) -> str:
-    """규칙 줄 머리 — `[<태그>] <규칙 글>`."""
-    return "[%s] %s" % (rule.tag, rule.text)
-
-
 def _fields(line: str) -> tuple:
     """(규칙 머리 조각, [[표지, 값 글자]…]) — 표지로 시작하지 않는 조각은 앞 칸에 다시 붙는다."""
     pieces = line.split(_SEP)

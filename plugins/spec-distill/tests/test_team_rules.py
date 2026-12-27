@@ -37,7 +37,6 @@ class Parse(unittest.TestCase):
         self.assertEqual(r.conds, {"역할": ("worker",), "단계": ("implement",)})
         self.assertEqual((r.sources, r.confirm, r.counter, r.problems),
                          (("R3 결정 기록 2026-11-20",), "테스트 명령을 돌려 본다", None, ()))
-        self.assertEqual(TR.head_of(r), "[테스트] 고친 곳엔 테스트 먼저")
 
     def test_only_dash_bracket_lines_are_rules(self):
         text = "# RULES\n\n> 머리말\n- 산문 불릿\n-[붙은] 것\n  - [들여쓴] 것 · 출처: a · 확인: b\n" + GOOD + "\n"
