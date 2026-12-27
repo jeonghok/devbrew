@@ -245,6 +245,13 @@ def git_tree(cwd: str | os.PathLike | None = None, timeout: float | None = 5) ->
     return None, "unknown", _one_line(err) or "git rc {0}, 출력 없음".format(cp.returncode)
 
 
+def state_root_unchecked(cwd: str | None = None) -> str | None:
+    """`state_root` 가 cwd 기준으로 낸 자리가 맞는지 모르면 git 의 말, 아니면 None(git 이 자리를 답했거나 저장소가 아니다).
+    공용 git 디렉토리를 먼저 본다 — bare 레포에는 작업 트리가 없지만 상태 루트는 정해진다."""
+    cwd = cwd or os.getcwd()
+    return None if _common_dir(cwd) is not None else git_tree(cwd)[2] or None
+
+
 def said_at(folder: str, said: str) -> str:
     """`folder` 에서 `git_tree` 가 받은 git 의 말 — 폴더가 링크를 거치면 싣지 않는다. 링크 너머의 경로가 들어 있을 수 있다."""
     return said if os.path.realpath(folder) == folder else "그 파일의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"

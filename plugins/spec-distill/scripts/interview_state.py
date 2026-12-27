@@ -5,7 +5,7 @@ CLI (판결은 stdout 마지막 줄):
   interview_state.py entry --arg <경로|""> --session <sid> [--cwd <dir>]
     rc: 0 · 2 `context-state: REJECT …`(옛 seed 로 부른 것 포함)
   interview_state.py migrate-legacy --session <sid> --topic <kebab> [--seed <경로>] [--date D] [--cwd <dir>]
-    rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음/`--seed` 의 작업 트리를 확인하지 못함 · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
+    rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음/작업 트리를 확인하지 못함(옛 파일을 못 찾았거나 `--seed` 가 있을 때) · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
     OUTSIDE_REASONS, SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
-    physical_cwd_prefix, said_at, shown, state_root, stdout_utf8, worktree_root,
+    physical_cwd_prefix, said_at, shown, state_root, state_root_unchecked, stdout_utf8, worktree_root,
 )
 from gc_common import root_escapes  # noqa: E402
 
@@ -52,6 +52,13 @@ def legacy_state(sid: str, cwd: str | None) -> Path | None:
         return None
     p = state_root(cwd) / sid / LEGACY_NAME
     return p if p.is_file() else None
+
+
+def legacy_unchecked(sid: str, cwd: str | None) -> str | None:
+    """`legacy_state` 가 None 일 때, 없는 것이 아니라 맞는 자리를 찾아보지 못한 것이면 그렇다고 하는 줄, 아니면 None.
+    git 이 거부하면 레포의 맨 위를 몰라 부른 폴더 기준으로 찾는다."""
+    said = state_root_unchecked(cwd) if SESSION_PATTERN.fullmatch(sid or "") else None
+    return said and "[spec-distill] 작업 트리를 확인하지 못해 옛 진행 기록이 있는지 확인하지 못했다 — {0}".format(said)
 
 
 def sibling_reason(state, root) -> str | None:
@@ -267,6 +274,9 @@ def cmd_entry(a) -> int:
         # 머리를 읽지 못했다(권한 · UTF-8 아님) — 기록 · seed 가 아니라고 확인한 것이 아니다. 판결은 그대로 두고 사실을 알린다.
         print("[spec-distill] 진입 인자의 머리를 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — 기록 · seed 인지 확인하지 못했다: {0}".format(arg),
               file=sys.stderr)
+    said = legacy_unchecked(a.session, a.cwd)   # 위의 기록 · seed 갈래는 작업 트리를 확인하지 못했다고 스스로 말한다
+    if said:
+        print(said, file=sys.stderr)
     print("context-state: NEW")
     return 0
 
@@ -286,8 +296,9 @@ def migrate_refusal(seed: str, cwd: str | None) -> str | None:
 def cmd_migrate(a) -> int:
     leg = legacy_state(a.session, a.cwd)
     if leg is None:
-        print("[spec-distill] 옮길 옛 진행 기록이 없다", file=sys.stderr)
-        return 1
+        said = legacy_unchecked(a.session, a.cwd)
+        print(said or "[spec-distill] 옮길 옛 진행 기록이 없다", file=sys.stderr)
+        return 2 if said else 1
     root = state_root(a.cwd)
     if (leg.is_symlink() or root_escapes(root, "spec-distill")
             or inside_root(leg, root.parent.parent)):

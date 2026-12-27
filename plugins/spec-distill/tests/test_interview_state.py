@@ -44,6 +44,12 @@ class Base(unittest.TestCase):
         p.write_text("---\ntype: %s\n%s---\nbody\n" % (typ, extra), encoding="utf-8")
         return p
 
+    def _outside(self):
+        import shutil
+        out = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(out), True)
+        return out
+
 
 class EntryTest(Base):
     def test_resume_on_state_file(self):
@@ -148,12 +154,6 @@ class EntryTest(Base):
                     self.assertTrue(last(out).startswith("context-state: REJECT %s (" % arg), last(out))
                     self.assertIn("링크를 거친다", last(out))
                     self.assertNotIn(str(bad), out + err)
-
-    def _outside(self):
-        import shutil
-        out = Path(tempfile.mkdtemp()).resolve()
-        self.addCleanup(shutil.rmtree, str(out), True)
-        return out
 
     def test_resume_refuses_linked_state_file(self):
         out = self._outside()
@@ -815,6 +815,91 @@ class EntryTest(Base):
         rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
         self.assertEqual(rc, 0, out)
         self.assertNotIn("이어 갈 후보에서 뺐다", err)
+
+class LegacyUncheckedTest(Base):
+    """git 이 거부하면 상태 루트가 부른 폴더 기준이라, 거기서 못 찾은 옛 기록을 「없다」 고 하지 않는다."""
+    UNCHECKED = "옛 진행 기록이 있는지 확인하지 못했다 — "
+    NONE = "옮길 옛 진행 기록이 없다"
+
+    def legacy(self, top):
+        p = top / ".claude" / "spec-distill" / SID / "state.local.md"
+        p.parent.mkdir(parents=True)
+        p.write_text("---\nsession_id: x\n---\n기록\n", encoding="utf-8")
+        return p
+
+    def refuse(self):
+        subprocess.run(["git", "config", "core.repositoryformatversion", "99"], cwd=self.tmp, check=True)
+
+    def migrate(self, cwd, *more):
+        return run("migrate-legacy", "--session", SID, "--topic", "t", "--date", "2026-10-15", *more, cwd=cwd)
+
+    def test_migrate_below_a_refused_top_does_not_say_none(self):
+        seed = ("--seed", str(self.put("s.md", "interview-seed")))
+        gone = ("--seed", str(self.tmp / "gone" / "s.md"))
+        sub = self.tmp / "sub"
+        sub.mkdir()
+        old = self.legacy(self.tmp)
+        before = old.read_bytes()
+        self.refuse()
+        for name, cwd in (("맨 위에 있음", sub), ("정말 없음 · 하위 폴더", sub), ("정말 없음 · 맨 위", self.tmp)):
+            if name != "맨 위에 있음" and old.exists():
+                old.unlink()
+            for more in (seed, gone, ()):
+                with self.subTest(name, more=more):
+                    rc, out, err = self.migrate(cwd, *more)
+                    self.assertEqual((rc, out), (2, ""), err)
+                    self.assertIn(self.UNCHECKED, err)
+                    self.assertIn("Expected git repo version", err)
+                    self.assertNotIn(self.NONE, err)
+                    self.assertEqual(list(self.new.iterdir()), [])
+                    self.assertFalse((sub / "docs").exists())
+                    if name == "맨 위에 있음":
+                        self.assertEqual(old.read_bytes(), before)
+
+    def test_migrate_says_none_where_the_root_is_known(self):
+        """짝 — 저장소가 아니거나, git 이 자리를 답했으면 없는 것은 없다. bare 레포는 작업 트리가 없어도 자리를 안다."""
+        plain, bare = self._outside(), self._outside()
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+        sub = self.tmp / "sub"
+        sub.mkdir()
+        for name, cwd in (("맨 위", self.tmp), ("하위 폴더", sub), ("저장소 아님", plain), ("bare", bare)):
+            with self.subTest(name):
+                rc, _, err = self.migrate(cwd)
+                self.assertEqual(rc, 1, err)
+                self.assertIn(self.NONE, err)
+                self.assertNotIn(self.UNCHECKED, err)
+        for name, top, cwd in (("하위 폴더", self.tmp, sub), ("저장소 아님", plain, plain)):
+            with self.subTest(name + " · 옛 기록 있음"):
+                old = self.legacy(top)
+                rc, _, err = self.migrate(cwd)
+                self.assertEqual(rc, 0, err)
+                self.assertFalse(old.exists())
+
+    def test_entry_below_a_refused_top_reports_it(self):
+        """판결은 NEW 그대로이고, 옛 기록을 찾아보지 못했다는 줄이 표준 오류에 한 번 나온다."""
+        rec = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
+        sub, plain = self.tmp / "sub", self._outside()
+        sub.mkdir()
+        for name, cwd in (("맨 위", self.tmp), ("저장소 아님", plain)):          # 짝 — 자리를 알면 줄이 없다
+            with self.subTest(name):
+                rc, out, err = run("entry", "--session", SID, cwd=cwd)
+                self.assertEqual((rc, last(out)), (0, "context-state: NEW"))
+                self.assertNotIn(self.UNCHECKED, err)
+        old = self.legacy(self.tmp)
+        rc, out, _ = run("entry", "--session", SID, cwd=sub)
+        self.assertEqual((rc, last(out)), (0, "context-state: LEGACY %s" % old))   # 전제 — git 이 되면 찾는다
+        self.refuse()
+        rc, out, err = run("entry", "--session", SID, cwd=sub)
+        self.assertEqual((rc, last(out)), (0, "context-state: NEW"))
+        self.assertEqual(err.count(self.UNCHECKED), 1, err)
+        self.assertIn("Expected git repo version", err)
+        rc, out, err = run("entry", "--arg", str(rec), "--session", SID, cwd=sub)   # 이미 작업 트리를 확인하지 못했다고 거절한다
+        self.assertEqual(rc, 2, out)
+        self.assertIn("작업 트리를 확인하지 못했다 — ", last(out))
+        self.assertNotIn(self.UNCHECKED, err)
+        rc, out, _ = run("entry", "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (0, "context-state: LEGACY %s" % old))   # 짝 — 맨 위에서는 거부돼도 찾는다
+
 
 class MigrateTest(Base):
     def legacy(self):
