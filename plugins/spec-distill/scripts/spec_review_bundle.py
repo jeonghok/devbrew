@@ -118,19 +118,35 @@ def _line(b: dict) -> str:
                                   (" · " + " · ".join(extra)) if extra else "")
 
 
-def uncounted_neighbors(git, report: dict, near: set) -> list:
-    """이웃을 세지 못한 사유들. 비었으면 센 것이다 — 그때 이웃이 없으면 「없음」 이 맞다. near 는 이웃이거나 함께 진행 중일 수 있는 에픽이다.
-    위험 번호표만 다른 것처럼 끝까지 계산한 형식 문제는 의존 · 겹침 · 단계를 바꾸지 않으므로 사유가 아니다."""
-    why = []
+def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: bool) -> list:
+    """이웃의 설계문서를 찾는 길에서 난 실패들. 비었으면 센 것이다 — 그때 이웃이 없으면 「없음」 이 맞다.
+    near 는 이웃이거나 함께 진행 중일 수 있는 에픽이다. 다른 에픽이나 이 에픽 자신을 읽다가 난 실패는 넣지 않는다."""
     if report["handoffs"] is None:   # 상태 계산이 앞에서 멈췄다 — 의존 · 겹침이 비어 온다
-        why += report["format_errors"]
-    if report["default_branch"] is None:   # 모든 단계가 「알 수 없음」 이고 설계문서를 찾지 않았다
-        why.append(git.default_reason or rs.NO_DEFAULT)
-    if not why:   # 단계를 알 수 없는 에픽은 설계문서를 찾지 않았다(기계 상태를 읽지 못함 등) — 위 둘이면 모든 에픽이 그렇다
-        why += ["%s 단계 알 수 없음 — %s" % (b["id"], b["reason"]) for b in report["blocks"]
-                if b["id"] in near and b["stage"] == "알 수 없음" and not b["specs"]]
-    why += ["git 읽기 실패 — %s" % f for f in git.failures]
-    return list(dict.fromkeys(why))
+        return report["format_errors"]
+    found = [b for b in report["blocks"] if b["id"] in near and b["kind"] != "decision"]
+    if not found or main is None:
+        return [git.default_reason or rs.NO_DEFAULT] if found else []
+    parsed, why = {p["id"]: p for p in rs.parse_roadmap(_read(roadmap) or "")[1]}, {}
+    for b in found:
+        told, got, fields = len(git.failures), [], parsed[b["id"]]["fields"]
+        git.first_parent_merges(main)   # 머지됐는지를 여기서 센다 — 읽지 못하면 어느 커밋에서 찾을지 모른다
+        tree = b["tip"] or (main if b["stage"].startswith(("머지됨", "일부 머지")) else None)   # 상태 계산이 찾은 커밋
+        design = b["job"]["intent"].rpartition("/")[0] + "/" + team_layout.DESIGN_FILE if team else fields.get("spec", "")
+        listed = rs.field_list(fields.get("산출물", design))
+        if not tree and b["stage"] == "알 수 없음":   # 브랜치 이름을 떼어 같은 사유를 한 번만 낸다
+            states = [st["uncountable"][len(st["branch"]) + 2:] for st in b["branch_states"] if st.get("uncountable")]
+            got = ["단계 알 수 없음 — " + w for w in states or [b["reason"]]]
+        elif tree and not listed:
+            rs.find_specs(git, tree, parsed[b["id"]], b["bundle"], report["settings"]["specs_dir"])
+        for path in listed if tree else []:   # 있는데 읽지 못한 것 — find_specs 는 말없이 뺀다
+            rc, out, err = git.run_err("ls-tree", "--full-tree", "--name-only", tree, "--", path)
+            if rc != 0:   # 위 폴더를 읽지 못했다 — cat-file 은 이때도 「경로 없음」 이라 해 git.absent 로는 가를 수 없다
+                git.fail("ls-tree", rc, err)
+            elif out and git.blob(tree, path) is None:
+                got.append("설계문서를 읽지 못했다 — " + path)
+        for w in dict.fromkeys(got + ["git 읽기 실패 — " + f for f in git.failures[told:]]):
+            why.setdefault(w, []).append(b["id"])
+    return ["%s %s" % (" · ".join(ids), w) for w, ids in why.items()]
 
 
 def neighbors(bundle: str, root: str) -> list:
@@ -175,7 +191,8 @@ def neighbors(bundle: str, root: str) -> list:
         return out + ["이웃 에픽의 결정 — 셀 수 없음: %s" % cbc.unknown_layout(rel, exc.value)]
 
     def head(dec, none):   # 찾은 결정이 있으면 그대로 낸다. 하나도 못 찾았으면 없는 것과 세지 못한 것을 가른다
-        why = [] if dec else uncounted_neighbors(git, report, near | {p["id"] for p in me.get("parallel") or []})
+        why = [] if dec else uncounted_neighbors(git, report, main, near | {p["id"] for p in me.get("parallel") or []},
+                                               os.path.join(root, rel), team)
         return "이웃 에픽의 결정" + ("" if dec else " — 셀 수 없음: " + " · ".join(why) if why else " — " + none)
     if team:
         dec = _team_decisions(git, main, report["blocks"], near)

@@ -176,13 +176,51 @@ for b in main feature/r4; do
 done
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
 for o in $objs; do mv "$T/held/$o" "$W/.git/objects/$o"; done
-assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: git 읽기 실패 — git grep 실패" "git 이 설계문서 폴더를 읽지 못하면 사유와 함께 셀 수 없다고 한다"
+assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 git 읽기 실패 — git grep 실패" "git 이 설계문서 폴더를 읽지 못하면 사유와 함께 셀 수 없다고 한다"
 # git 실패 없이도 이웃의 단계를 알 수 없으면 설계문서를 찾지 않는다 — 기계 상태 파일(리더의 PR 번호 기록)이 깨짐.
 machine="$W/.claude/spec-distill/conductor/rm/machine.md"
 mkdir -p "${machine%/*}" && printf '깨진 파일\n' > "$machine"
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
 rm -f "$machine"
-assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 단계 알 수 없음 — feature/r1: 머지 판정 보류" "이웃의 단계를 알 수 없으면 사유와 함께 셀 수 없다고 한다"
+assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 · R4 · R5 단계 알 수 없음 — 머지 판정 보류" "이웃의 단계를 알 수 없으면 셀 수 없다고 하고 같은 사유는 한 번만 낸다"
+# 이웃을 찾는 길 밖의 실패는 사유가 아니다 — 이웃이 있을 수 없는 로드맵 · 이웃이 아닌 에픽(R4)의 폴더 · 이 에픽 자신(R3)의 얕은 이력.
+none_line="이웃 에픽의 결정 — 설계문서가 있는 이웃 에픽 없음"
+small_roadmap() {  # small_roadmap <폴더> — 표준 입력이 에픽 블록들이다
+  mkdir -p "$W/docs/$1"
+  { printf -- '---\ntype: roadmap\nsource_brief: docs/nb/brief.md\n---\n\n# 작은 로드맵\n\n## 에픽\n\n'; cat
+    printf '## 결정 기록\n\n## 위험 번호표\n\n- K1 — 위험 — 숨은 가정: 이웃이 안 보인다 — 없음 [RC1]\n'; } > "$W/docs/$1/roadmap.md"
+  for e in R1 R3 R4 R5; do sed "s#docs/rm/roadmap.md#docs/$1/roadmap.md#" "$W/docs/rm/$e.md" > "$W/docs/$1/$e.md"; done
+}
+nb_block R3 없음 없음 | small_roadmap rmone
+g symbolic-ref -d refs/remotes/origin/HEAD
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmone/R3.md --root "$W")"
+g remote set-head origin main
+assert_contains "$nbr" "기본 브랜치를 알 수 없다" "양성 대조: 에픽 하나인 로드맵에서도 기본 브랜치를 모른다고 알린다"
+assert_eq "$(last "$nbr")" "$none_line" "에픽이 하나뿐이면 기본 브랜치를 몰라도 이웃이 없다고 한다"
+{ nb_block R3 없음 없음; nb_block R5 R3 없음; nb_block R4 R5 없음; } | small_roadmap rmfar
+g checkout -q feature/r4 && put docs/superpowers/specs/far-design.md '---\nsource_interview: docs/rmfar/R4.md\n---\n' && g add -- docs/superpowers && g commit -qm "멀리 있는 에픽"; g checkout -q feature/r3
+o="$(g rev-parse "feature/r4:docs/superpowers/specs")"; o="${o%"${o#??}"}/${o#??}"
+mkdir -p "$T/held/${o%/*}" && mv "$W/.git/objects/$o" "$T/held/$o"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmfar/R3.md --root "$W")"
+mv "$T/held/$o" "$W/.git/objects/$o"
+assert_contains "$nbr" "git 읽기 실패 — git grep 실패" "양성 대조: 이웃이 아닌 에픽의 설계문서 폴더를 읽지 못했다"
+assert_eq "$(last "$nbr")" "$none_line" "이웃이 아닌 에픽을 읽지 못한 것은 이웃을 세지 못한 까닭이 아니다"
+{ nb_block R3 없음 없음; nb_block R5 R3 없음; } | small_roadmap rmshallow
+git clone -q --depth 1 --no-single-branch -b feature/r3 "file://$W" "$T/shallow" 2>/dev/null
+git -C "$T/shallow" remote set-head origin main; cp -R "$W/docs/rmshallow" "$T/shallow/docs/"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmshallow/R3.md --root "$T/shallow")"
+assert_contains "$nbr" "git 읽기 실패 — git diff 실패" "양성 대조: 얕은 클론에서 이 에픽의 바뀐 파일을 읽지 못했다"
+assert_eq "$(last "$nbr")" "$none_line" "이 에픽 자신을 읽지 못한 것은 이웃을 세지 못한 까닭이 아니다"
+# 로드맵이 산출물 칸에 경로로 적은 이웃의 문서를 git 이 읽지 못하면 없는 것이 아니다.
+{ nb_block R1 없음 없음 | sed 's#^- 경로 예약:.*#&\
+- 산출물: docs/superpowers/specs/r1-design.md#'; nb_block R3 R1 없음; } | small_roadmap rmout
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmout/R3.md --root "$W")"
+assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "양성 대조: 읽을 수 있으면 산출물의 결정을 낸다"
+o="$(g rev-parse "main:docs/superpowers/specs/r1-design.md")"; o="${o%"${o#??}"}/${o#??}"
+mkdir -p "$T/held/${o%/*}" && mv "$W/.git/objects/$o" "$T/held/$o"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmout/R3.md --root "$W")"
+mv "$T/held/$o" "$W/.git/objects/$o"
+assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 설계문서를 읽지 못했다 — docs/superpowers/specs/r1-design.md" "산출물로 적은 문서를 읽지 못하면 사유와 함께 셀 수 없다고 한다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────
