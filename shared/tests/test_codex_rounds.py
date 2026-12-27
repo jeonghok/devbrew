@@ -4,7 +4,7 @@
 복사본은 문서가 사는 작업 폴더에서 뜨고 거기서 지워진다 · 다른 세션이 리뷰 중인 문서에서는 띄우지도 답을 받지도 않고, 다른 세션이 띄운 창은 닫지 않는다 ·
 원장을 치울 때도, 문서의 폴더가 지워졌을 때도 열린 창이 남지 않는다 · 첫 글이 가리키는 문서는 codex 가 읽을 수 있는 자리에 있고, 그런 자리가 없으면 띄우지 않는다.
 """
-# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/quality-gates/skills/artifact-critique/SKILL.md
+# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/artifact_round.sh
 import importlib.util
 import json
 import os
@@ -296,6 +296,8 @@ class Brief(Rounds):
 
 
 class Critique(Fences):
+    START = 'artifact_round.sh" codex-start'
+
     def setUp(self):
         super().setUp()
         self.run_dir = self.repo / ".claude/quality-gates" / SESSION / "codex"
@@ -303,25 +305,24 @@ class Critique(Fences):
         self.fake_codex()
         self.doc = self.put(self.repo / "docs/설계 it's \"a.md", "# 제목\n")
 
-    def fence(self, marker, turn, number, doc=None, *subs, skill="artifact-critique"):
+    def fence(self, marker, turn, number, doc=None, skill="artifact-critique"):
         """펜스 하나를 대상 번호와 라운드 번호로 채워 돌려, 판결 줄의 낱말들을 낸다."""
         fills = {"<session-id>": SESSION, "<8 hex>": "0a1b2c3d", "<대상 번호>": str(turn), "<라운드 번호>": str(number),
                  "<canonical>": str(self.doc if doc is None else doc), "<위 표의 값>": "HEAD"}
         tool = [sys.executable, str(QG / "tests/lib/skill_fence.py"), str(QG / "skills" / skill / "SKILL.md"), marker]
         body = subprocess.run(tool, check=True, stdout=subprocess.PIPE).stdout.decode()
-        for old, new in (*fills.items(), *subs):
-            self.assertTrue(old in body or old in fills)
+        for old, new in fills.items():
             body = body.replace(old, new)
         return self.run_fence(("/bin/bash", "-c", ""), body, self.repo, {"CLAUDE_PLUGIN_ROOT": str(QG)})
 
     def begin(self, turn):
-        return self.fence("setup-qg.sh", turn, 1)
+        return self.fence('artifact_round.sh" open', turn, 1)
 
     def start_round(self, turn, number, doc=None):
-        return self.fence('codex_review.py" start', turn, number, doc)
+        return self.fence(self.START, turn, number, doc)
 
     def wait_round(self, turn, number):
-        return self.fence('codex_review.py" wait', turn, number)
+        return self.fence('artifact_round.sh" codex-wait', turn, number)
 
     def prompt_of(self, turn, number):
         return (self.run_dir / ("prompt-t%d-r%d.md" % (turn, number))).read_text(encoding="utf-8")
@@ -335,8 +336,7 @@ class Critique(Fences):
         moved = self.put(self.run_dir / "findings-t1-r1.yaml", self.STALE)
         for place in ((1, 2), (2, 1)):   # 다음 라운드 · 다음 문서를 띄우기 전에 맥락을 잃은 자리
             self.assertEqual(self.wait_round(*place), ["FAILED", "not_started"])
-        begin = '( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start'   # 첫 글만 쓰고 끊긴 자리
-        self.assertEqual(self.fence('codex_review.py" start', 1, 2, None, (begin, "exit 0\n" + begin)), [])
+        self.put(self.run_dir / "prompt-t1-r2.md", "둘째 라운드의 첫 글\n")   # 첫 글만 쓰고 끊긴 자리
         self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
         self.assertEqual(self.start_round(1, 2)[0], "STARTED", self.err)
         self.finish_turn("둘째 라운드의 지적")
@@ -350,10 +350,10 @@ class Critique(Fences):
     def test_inherited_git_variables_do_not_open_the_secrets_of_the_sessions_folder(self):
         other, secret = self.other_repo(), self.put(self.repo / ".env")
         self.run_dir = other / ".claude/quality-gates" / SESSION / "codex"
-        for skill in ("quality-pipeline", "artifact-critique"):
+        for skill, start in (("quality-pipeline", 'codex_review.py" start'), ("artifact-critique", self.START)):
             with self.subTest(skill), mock.patch.dict(os.environ, GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other), FAKE_RUN_DIR=str(self.run_dir)):
                 self.fake_codex()
-                self.assertEqual(self.fence('codex_review.py" start', 1, 1, skill=skill)[0], "STARTED", self.err)
+                self.assertEqual(self.fence(start, 1, 1, skill=skill)[0], "STARTED", self.err)
                 self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
 
     def test_an_earlier_run_is_closed_before_the_first_document_only(self):

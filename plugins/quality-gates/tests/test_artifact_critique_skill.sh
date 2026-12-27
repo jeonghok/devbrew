@@ -3,6 +3,7 @@
 set -u
 cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 S="plugins/quality-gates/skills/artifact-critique/SKILL.md"
+RS="plugins/quality-gates/scripts/artifact_round.sh"   # 라운드의 셸 — 본문은 갈래로 부른다
 . shared/tests/assert.sh
 
 # frontmatter + narrow Bash allowlist (no wildcard)
@@ -12,12 +13,18 @@ assert_contains "$(cat "$S")" 'classify_artifact_target.py' "wires E1 classifier
 assert_contains "$(cat "$S")" 'artifact_branch_guard.sh' "wires E2 branch guard"
 assert_contains "$(cat "$S")" 'artifact_change_signal.sh' "wires change signal"
 assert_contains "$(cat "$S")" 'artifact_commit.sh' "wires commit-scope"
-assert_contains "$(cat "$S")" 'synthesize_artifact_findings.py' "wires synthesizer"
+for verb in merge synth; do
+  assert_contains "$(cat "$S")" "artifact_round.sh\" $verb " "wires synthesizer: $verb"
+done
+assert_contains "$(cat "$RS")" 'synthesize_artifact_findings.py" --phase key' "merge 는 합성기의 key 걸음을 부른다"
+assert_contains "$(cat "$RS")" 'synthesize_artifact_findings.py" --phase synth' "synth 는 합성기의 synth 걸음을 부른다"
 assert_contains "$(cat "$S")" 'artifact_stagnation.py' "wires stagnation"
 assert_contains "$(cat "$S")" 'artifact_max_rounds.sh' "wires max-rounds"
 for verb in start wait close; do
-  assert_contains "$(cat "$S")" "codex_review.py\" $verb" "codex 를 herdr 창으로 부른다: $verb"
+  assert_contains "$(cat "$S")" "artifact_round.sh\" codex-$verb " "codex 를 herdr 창으로 부른다: $verb"
+  assert_contains "$(cat "$RS")" "codex_review $verb " "라운드 스크립트가 codex_review.py 를 부른다: $verb"
 done
+assert_contains "$(cat "$RS")" 'python3 -I -X utf8 "$S/codex_review.py" "$@"' "라운드 스크립트는 codex_review.py 로만 codex 를 띄운다"
 
 # E1 three-branch classify
 assert_file_grep "$S" 'code.*(종료|안내|exit)|코드.*종료' "E1 code -> stop"
@@ -104,7 +111,7 @@ fi
 
 # ALL THREE reviewer dispatches thread the E2c-frozen canonical, NEVER raw `artifact_path: <path>` — critic +
 # adversarial 은 `artifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>` 칸으로, codex 는
-# 띄우기 펜스가 첫 글에 적는 <canonical> 로(커밋 · change-signal 의 <path> 는 프롬프트 칸이 아니다).
+# 띄우기 펜스가 넘기는 첫 줄 <canonical> 로(커밋 · change-signal 의 <path> 는 프롬프트 칸이 아니다).
 canon_n="$(grep -cF 'artifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>' "$S")"
 [ "$canon_n" -ge 2 ] && ok "critic + adversarial thread artifact_path: <artifact_path>\${CANONICAL_PATH}</artifact_path> (count=$canon_n)" || no "expected >=2 artifact_path: <artifact_path>\${CANONICAL_PATH}</artifact_path> (got $canon_n)"
 if grep -qF 'artifact_path: <path>' "$S"; then
@@ -112,7 +119,7 @@ if grep -qF 'artifact_path: <path>' "$S"; then
 else
   ok "no reviewer dispatch threads raw artifact_path: <path>"
 fi
-assert_eq "$(grep -A1 -F "IFS= read -r DOC <<'QG_CODEX_DOC_" "$S" | tail -n 1)" '<canonical>' "codex 의 첫 글은 <canonical> 로 적는다, not raw <path>"
+assert_eq "$(grep -A1 -F 'artifact_round.sh" codex-start' "$S" | tail -n 1)" '<canonical>' "codex 의 첫 글은 <canonical> 로 적는다, not raw <path>"
 # step-6 edit must re-verify the canonical is UNCHANGED vs E2c (swap detection), not
 # blindly re-resolve; body-unique phrase from the step-6 mismatch-reject guidance.
 assert_contains "$(cat "$S")" 'canonical mismatch' "step-6 rejects on canonical mismatch (TOCTOU swap detection)"
@@ -233,7 +240,8 @@ assert_contains "$(cat "$S")" '**지적만 받기로 진행**' "고치며 돌기
 assert_contains "$(cat "$S")" '**지적만 받기로 바꾸기**' "E3 에서 모드를 바꾸는 선택지"
 assert_contains "$(cat "$S")" '「1명」 · 「2명」 · 「3명」' "E3 비평자 수 선택지(차례 1 · 2 · 3명)"
 assert_contains "$(cat "$S")" '대상이 여럿이면 대상마다 이 루프를 차례로 돈다' "대상마다 라운드 · 커밋 · 상한"
-assert_contains "$(cat "$S")" '--findings "$AC/critic-1-t${T}-r${R}.yaml" … --findings "$AC/critic-k-t${T}-r${R}.yaml" [--findings "$TOP/.claude/quality-gates/$SID/codex/findings-t${T}-r${R}.yaml"]' "2.5 가 비평자 k 명의 지적을 모두 합친다"
+assert_contains "$(cat "$S")" '--critics "<비평자 수>" [--codex]' "2.5 가 비평자 k 명의 지적을 모두 합친다"
+assert_contains "$(cat "$S")" '`<비평자 수>` 는 `<k>` 이고' "2.5 의 비평자 수는 E3 에서 정한 k 다"
 assert_contains "$(cat "$S")" 'critic-<i>-t<T>-r<R>.yaml' "1: 비평자마다 자기 파일"
 assert_contains "$(cat "$S")" '5~9 와 편집 · 커밋을 하지 않는다(종료 사유 `findings_only`)' "지적만 받기는 4 뒤에 보고하고 끝낸다"
 assert_contains "$(cat "$S")" '`추가 라운드 승인: <label | typed> · <원문>`' "상한에서 연 승인의 기록 줄(출처 label | typed)"
@@ -246,7 +254,7 @@ if [ -n "$ann_ln" ] && [ -n "$cdisp_ln" ] && [ "$ann_ln" -lt "$cdisp_ln" ]; then
 else
   no "라운드 공시 줄(L${ann_ln:-?})이 비평자 dispatch(L${cdisp_ln:-?})보다 앞이 아니다"
 fi
-synth_ln="$(body_lines | grep -nF -- '--phase synth' | head -1 | cut -d: -f1)"
+synth_ln="$(body_lines | grep -nF -- 'artifact_round.sh" synth' | head -1 | cut -d: -f1)"
 fo_ln="$(body_lines | grep -nF '5~9 와 편집 · 커밋을 하지 않는다' | head -1 | cut -d: -f1)"
 conv_ln="$(body_lines | grep -nF '**5. 수렴 체크**' | head -1 | cut -d: -f1)"
 if [ -n "$synth_ln" ] && [ -n "$fo_ln" ] && [ -n "$conv_ln" ] && [ "$synth_ln" -lt "$fo_ln" ] && [ "$fo_ln" -lt "$conv_ln" ]; then

@@ -4,10 +4,15 @@
 #   session_fence          세션 폴더 펜스: 시작 줄 없음 · 마커(result.md)가 선 폴더 · artifact-critique/ 몫 폴더
 #   setup_refusal_stops    세션 id 꼴 밖이면 rc ≠ 0 · 멈춤 줄 · 몫 폴더 없음(옛 길로 돌아가지 않는다)
 #   merged_written_under_session  2.5 펜스가 병합 원본과 끝 값 사본을 몫 폴더에 쓰고 작업 폴더에 merged.yaml 이 없다
+#   merge_takes_every_critic  비평자 수만큼의 파일을 모두 싣고, codex 의 목록은 --codex 일 때만 싣는다
 #   round_commit_excludes_merged  라운드 커밋 · 변경 신호가 몫 폴더의 파일과 무관하다
 #   codex_link_refused     레포가 심은 codex 링크 너머에 첫 글을 쓰지 않는다
+#   codex_first_message_whole  첫 글이 여러 줄이면 끝 줄까지 남는다 — 앞서 도는 git 이 표준 입력을 먹지 않는다
 #   dispatch_path_tag      반박자 dispatch 는 경로 칸만 싣는다
 #   fences_end_to_end      2.5 → 응답 쓰기 → 4 합성 펜스: 끝 값을 적은 응답은 판정이 쓰이고, 빠진 응답은 degraded
+#   response_is_literal    응답 안의 명령 · 백틱 · 역슬래시 · 끝 표지와 비슷한 줄이 글자 그대로 남는다
+#   called_from_subfolder  하위 폴더에서 불러도 작업 트리 루트의 세션 폴더를 쓴다
+#   usage                  모르는 갈래 · 빠진 인자 · 숫자가 아닌 번호는 2
 #   targets_rounds_kept    대상 둘 · 라운드 둘: 산출물 이름이 서로 다르고 뒤의 것이 앞의 것을 바꾸지 않는다 · 세션 폴더 밖에 파일이 없다
 #   synth_*                합성기 대조 — 값 없음 · 읽지 못함 · 인용 · 일부 · 블록 안의 값 줄 · 원본 그대로 · 사용법
 set -u
@@ -16,6 +21,7 @@ REPO_ROOT="$(cd "$PLUGIN_ROOT/../.." && pwd)"
 . "$REPO_ROOT/shared/tests/assert.sh"
 
 S="$PLUGIN_ROOT/skills/artifact-critique/SKILL.md"
+ROUND="$PLUGIN_ROOT/scripts/artifact_round.sh"
 SYN="$PLUGIN_ROOT/scripts/synthesize_artifact_findings.py"
 NONCE="$PLUGIN_ROOT/scripts/qg_nonce.py"
 FENCE="$PLUGIN_ROOT/tests/lib/skill_fence.py"
@@ -41,10 +47,12 @@ run_fence() {   # run_fence <리포> <펜스 파일> — 세션 id 환경 변수
   ( cd "$1" && env -u CLAUDE_CODE_SESSION_ID CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" PYTHONDONTWRITEBYTECODE=1 bash "$2" )
 }
 endval() { tail -n 1 "$1" | sed -n 's/^qg-slot-end: \([0-9a-f]\{16\}\)$/\1/p'; }
-SETUP_MARK='setup-qg.sh" --ensure --session-id'
-KEY_MARK='--phase key'
-RESP_MARK='QG_ADV_RESP_'
-SYNTH_MARK='--phase synth'
+SETUP_MARK='artifact_round.sh" open'
+START_MARK='artifact_round.sh" codex-start'
+KEY_MARK='artifact_round.sh" merge'
+RESP_MARK='artifact_round.sh" response'
+SYNTH_MARK='artifact_round.sh" synth'
+ONE_CRITIC=(--sub '"<비평자 수>" [--codex]' 1)
 COMMON_SUBS=(--sub '<session-id>' "$SID" --sub '<대상 번호>' 1 --sub '<라운드 번호>' 1)
 
 note "── session_fence"
@@ -79,8 +87,7 @@ note "── merged_written_under_session"
 R="$TMP/r3"; mkrepo "$R"
 run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
 printf 'findings:\n  - {agent: artifact-critic, category: logic, target_anchor: "#s1", severity: CRITICAL, summary: "gap A", proposed_fix: "fix A"}\n' > "$R/.claude/quality-gates/$SID/artifact-critique/critic-1-t1-r1.yaml"
-fence "$KEY_MARK" "$TMP/key.sh" "${COMMON_SUBS[@]}" \
-  --sub '<--findings "$AC/critic-1-t${T}-r${R}.yaml" … --findings "$AC/critic-k-t${T}-r${R}.yaml" [--findings "$TOP/.claude/quality-gates/$SID/codex/findings-t${T}-r${R}.yaml"]>' '--findings "$AC/critic-1-t${T}-r${R}.yaml"'
+fence "$KEY_MARK" "$TMP/key.sh" "${COMMON_SUBS[@]}" "${ONE_CRITIC[@]}"
 assert_eq "$?" 0 "2.5 펜스가 본문에 하나이고 자리표가 있다"
 run_fence "$R" "$TMP/key.sh" >"$TMP/key.out" 2>"$TMP/key.err"; assert_eq "$?" 0 "2.5 펜스 rc 0"
 AC="$R/.claude/quality-gates/$SID/artifact-critique"
@@ -92,6 +99,17 @@ assert_eq "$(grep -c 'qg-slot-end' "$M")" 0 "원본에는 끝 줄이 붙지 않�
 ( cd "$R" && python3 "$SYN" --phase key --findings "$AC/critic-1-t1-r1.yaml" 2>/dev/null ) > "$TMP/key-direct.yaml"
 cmp -s "$M" "$TMP/key-direct.yaml"; assert_eq "$?" 0 "merged_original_unchanged: 펜스가 쓴 병합 원본이 합성 첫째 걸음의 출력 그대로다 — 사본만 끝 줄을 갖는다(AC25)"
 assert_eq "$(find "$R" -name 'merged*.yaml' ! -path '*/.claude/*' | wc -l | tr -d ' ')" 0 "작업 폴더에 merged*.yaml 이 없다(AC2)"
+
+note "── merge_takes_every_critic"
+mkdir -p "$AC/../codex"
+for f in artifact-critique/critic-2-t1-r2 artifact-critique/critic-1-t1-r2 codex/findings-t1-r2; do
+  printf 'findings:\n  - {agent: a, category: logic, target_anchor: "#s", severity: CRITICAL, summary: "%s", proposed_fix: "fix"}\n' "${f##*/}" > "$AC/../$f.yaml"
+done
+merged_from() { ( cd "$R" && "$ROUND" merge --session "$SID" --target 1 --round 2 "$@" ) >/dev/null 2>&1; grep -oE '(critic-[0-9]+|findings)-t1-r2' "$AC/merged-t1-r2.yaml" | sort -u | tr '\n' ' '; }
+assert_eq "$(merged_from --critics 2)" "critic-1-t1-r2 critic-2-t1-r2 " "비평자 둘의 지적을 모두 싣고 codex 의 목록은 싣지 않는다"
+assert_eq "$(merged_from --critics 2 --codex)" "critic-1-t1-r2 critic-2-t1-r2 findings-t1-r2 " "--codex 면 이번 라운드의 codex 목록도 싣는다"
+merged_from --critics 3 >/dev/null
+assert_contains "$(cat "$AC/merged-t1-r2.yaml")" "sources_failed: 1" "없는 비평자 파일은 잃은 것으로 센다"
 
 note "── round_commit_excludes_merged"
 sig_before="$(cd "$R" && bash "$PLUGIN_ROOT/scripts/artifact_change_signal.sh" doc.md)"
@@ -107,7 +125,7 @@ assert_eq "$(git -C "$R" show --name-only --format= HEAD)" "doc.md" "라운드 �
 note "── codex_link_refused"
 L="$TMP/r4"; mkrepo "$L"; run_fence "$L" "$TMP/setup.sh" >/dev/null 2>&1
 CX="$L/.claude/quality-gates/$SID/codex"
-fence 'codex_review.py" start' "$TMP/start.sh" "${COMMON_SUBS[@]}" --sub '<8 hex>' 0a1b2c3d --sub '<canonical>' "$L/doc.md"
+fence "$START_MARK" "$TMP/start.sh" "${COMMON_SUBS[@]}" --sub '<8 hex>' 0a1b2c3d --sub '<canonical>' "$L/doc.md"
 assert_eq "$?" 0 "띄우기 펜스가 본문에 하나"
 mkdir "$TMP/linked"; echo mine > "$TMP/linked/prompt-t1-r1.md"; ln -s "$TMP/linked" "$CX"
 assert_contains "$(DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 run_fence "$L" "$TMP/start.sh" 2>/dev/null)" "codex-review: FAILED run_dir_is_link" "링크면 실패로 멈춘다"
@@ -116,6 +134,19 @@ rm -f "$CX"
 DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 run_fence "$L" "$TMP/start.sh" >/dev/null 2>&1
 [ -s "$CX/prompt-t1-r1.md" ]; assert_eq "$?" 0 "링크가 아니면 첫 글을 쓴다(양의 짝)"
 
+note "── codex_first_message_whole"
+# 레포나 사용자의 git 설정(fsmonitor 훅 등)은 표준 입력을 읽을 수 있다 — 물려받은 입력을 모두 읽는 git 을 앞에 둔다.
+mkdir "$TMP/greedy"
+printf '#!/bin/sh\ncat >/dev/null\nexec "%s" "$@"\n' "$(command -v git)" > "$TMP/greedy/git"; chmod +x "$TMP/greedy/git"
+fence "$START_MARK" "$TMP/start-long.sh" "${COMMON_SUBS[@]}" --sub '<8 hex>' 0a1b2c3d --sub '<canonical>' "$L/doc.md" \
+  --sub '<첫 글의 나머지>' "가운데 줄 "'$(id) `id` \n'"
+
+끝 줄"
+PATH="$TMP/greedy:$PATH" DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 run_fence "$L" "$TMP/start-long.sh" >/dev/null 2>&1
+assert_contains "$(head -n 1 "$CX/prompt-t1-r1.md")" "리뷰할 문서: doc.md (이 폴더 기준)" "첫 줄은 문서 경로"
+assert_eq "$(sed -n 3p "$CX/prompt-t1-r1.md")" '가운데 줄 $(id) `id` \n' "첫 글의 가운데 줄이 글자 그대로다"
+assert_eq "$(tail -n 1 "$CX/prompt-t1-r1.md")" "끝 줄" "첫 글의 끝 줄"
+
 note "── dispatch_path_tag"
 SF="$(cat "$S")"
 assert_contains "$SF" '<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>' "반박자 dispatch 는 경로 칸"
@@ -123,8 +154,9 @@ assert_not_contains "$SF" '<merged_findings>${MERGED_FINDINGS}' "반박자 dispa
 assert_not_contains "$SF" '그대로 inline' "병합 내용을 프롬프트에 inline 하던 글이 없다"
 assert_not_contains "$SF" 'merged.yaml' "작업 폴더의 merged.yaml 이 본문에 없다"
 assert_contains "$SF" 'QG_INPUT_UNREADABLE: <읽지 못한 경로>' "읽지 못함 한 줄 글자"
-assert_contains "$SF" '--adversarial-response "$AC/adversarial-t${T}-r${R}.txt" --slot "$AC/merged-t${T}-r${R}-slot.txt"' "4 합성 펜스가 응답 전체와 칸 사본으로 대조한다"
-assert_contains "$SF" '--phase synth --findings "$AC/merged-t${T}-r${R}.yaml"' "4 합성 펜스는 병합 원본을 읽는다"
+RSH="$(cat "$ROUND" 2>/dev/null)"
+assert_contains "$RSH" '--adversarial-response "$AC/adversarial-t${T}-r${R}.txt" --slot "$AC/merged-t${T}-r${R}-slot.txt"' "4 합성이 응답 전체와 칸 사본으로 대조한다"
+assert_contains "$RSH" '--phase synth --findings "$AC/merged-t${T}-r${R}.yaml"' "4 합성은 병합 원본을 읽는다"
 assert_contains "$SF" '`끝 값 없음` · `읽지 못함` 이면 그 값도 알린다' "판정 실패 질문이 끝 값 대조의 결과를 알린다"
 assert_contains "$SF" '`verdicts-t<T>-r<R>.yaml` 에는 응답 안의 YAML 블록만 쓴다' "verdicts 는 블록만(판정 C-4)"
 
@@ -162,6 +194,30 @@ assert_contains "$out" "degraded_reason: adversarial" "값이 빠진 응답 — 
 assert_contains "$out" "adversarial_slot: 끝 값 없음" "사유 끝 값 없음"
 assert_contains "$out" "unadjudicated: 1" "값이 빠진 응답의 reject 는 쓰이지 않는다"
 
+note "── response_is_literal"
+TRICKY='$(touch pwned) `touch pwned` $HOME \n \\
+QG_ADV_RESP_ 로 시작하는 줄
+QG_ADV_RESP_ffffffff
+끝 줄'
+resp_fence "$TRICKY" "verdicts: []  # \$(touch pwned)" >/dev/null 2>&1
+assert_eq "$(cat "$AC/adversarial-t1-r1.txt")" "$TRICKY" "응답이 글자 그대로다"
+assert_eq "$(cat "$AC/verdicts-t1-r1.yaml")" 'verdicts: []  # $(touch pwned)' "판정 블록이 글자 그대로다"
+[ ! -e "$R/pwned" ]; assert_eq "$?" 0 "응답 안의 명령이 돌지 않는다"
+
+note "── called_from_subfolder"
+R="$TMP/r6"; mkrepo "$R"; mkdir "$R/sub"
+run_fence "$R/sub" "$TMP/setup.sh" >/dev/null 2>&1; assert_eq "$?" 0 "하위 폴더에서 open"
+[ -d "$R/.claude/quality-gates/$SID/artifact-critique" ]; assert_eq "$?" 0 "몫 폴더는 작업 트리 루트에 있다"
+assert_eq "$(find "$R/sub" -name .claude | wc -l | tr -d ' ')" 0 "하위 폴더에 세션 폴더를 만들지 않는다"
+
+note "── usage"
+rc_of() { ( cd "$R" && "$ROUND" "$@" ) </dev/null >/dev/null 2>&1; printf '%s' "$?"; }
+at=(--session "$SID" --target 1)
+rc_unknown="$(rc_of nope "${at[@]}" --round 1)"; rc_no_round="$(rc_of synth "${at[@]}")"
+rc_zero_critics="$(rc_of merge "${at[@]}" --round 1 --critics 0)"
+assert_eq "$rc_unknown $rc_no_round $rc_zero_critics" "2 2 2" "사용법 오류는 2"
+assert_eq "$(rc_of response "${at[@]}" --round 1/../../x) $(rc_of response "${at[@]}" --round 1)" "2 0" "숫자가 아닌 라운드 번호는 2 — 파일 이름에 넣지 않는다"
+
 note "── targets_rounds_kept"
 R="$TMP/r5"; mkrepo "$R"; RD="$R/.claude/quality-gates/$SID"
 rounds() { ( cd "$RD" && find . -type f -name '*-t[0-9]*-r[0-9]*' -exec "$@" {} + | sort ); }   # 라운드 산출물에 명령을 돌린다
@@ -176,10 +232,9 @@ for t in 1 2; do
   r=0; step "$SETUP_MARK"
   for r in 1 2; do
     k="t$t-r$r"; N=(--sub '<라운드 번호>' "$r"); H=(--sub '<8 hex>' 0a1b2c3d)
-    step 'codex_review.py" start' "${N[@]}" "${H[@]}" --sub '<canonical>' "$R/doc.md" --sub '<첫 글의 나머지>' "first $k"
+    step "$START_MARK" "${N[@]}" "${H[@]}" --sub '<canonical>' "$R/doc.md" --sub '<첫 글의 나머지>' "first $k"
     printf 'findings:\n  - {agent: artifact-critic, category: logic, target_anchor: "#s", severity: CRITICAL, summary: "gap %s", proposed_fix: "fix"}\n' "$k" > "$RD/artifact-critique/critic-1-$k.yaml"
-    step "$KEY_MARK" "${N[@]}" \
-      --sub '<--findings "$AC/critic-1-t${T}-r${R}.yaml" … --findings "$AC/critic-k-t${T}-r${R}.yaml" [--findings "$TOP/.claude/quality-gates/$SID/codex/findings-t${T}-r${R}.yaml"]>' '--findings "$AC/critic-1-t${T}-r${R}.yaml"'
+    step "$KEY_MARK" "${N[@]}" "${ONE_CRITIC[@]}"
     step "$RESP_MARK" "${N[@]}" "${H[@]}" --sub '<반박자 응답 전체 — 글자 그대로. 응답이 없으면 빈 줄>' "response $k" \
       --sub '<응답 안의 YAML 블록 본문만 — 블록 밖 글(qg-slot-end: 줄 포함)과 펜스 줄은 넣지 않는다. 블록이 없으면 빈 줄>' "verdicts: []  # $k"
     step "$SYNTH_MARK" "${N[@]}"
