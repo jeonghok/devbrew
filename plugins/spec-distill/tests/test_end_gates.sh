@@ -69,7 +69,7 @@ for lit in '`@<brief-path>` 를 원소로' '줄에는 공통 지시를 글자로
            '`next_phase:` 를 고른 skill 의 완전명으로 바꾼다' '인용 줄로 두지 않는다'; do
   assert_contains "$NEWP" "$lit" "AC23: 「다른 다음 단계의 줄」 문단 «${lit}»"
 done
-# F4 AC3 — 공통 지시 세 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 그 절이 세 문장을 싣는지는 `test_review_handoff_order.sh` F4 AC3 가 등호로 본다(아래 부재 단언의 짝)
+# F4 AC3 — 공통 지시 네 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 앞의 세 문장은 `test_review_handoff_order.sh` F4 AC3 가 글자까지 보고(아래 부재 단언의 짝), 넷째는 첫 구절과 개수로 본다
 BHF="$SD/references/brief-handoff.md"
 bhsec() { awk -v h="## $1" '$0==h{f=1;next} f&&/^## /{exit} f' "$BHF" | tr '\n' ' ' | tr -s ' '; }
 BSS="$(bhsec 'brainstorming 지시')"
@@ -84,7 +84,7 @@ assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 기타 
 assert_contains "$B3" '→ 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에' "AC5: 「이어서」 는 커밋 펜스 뒤 같은 턴에 간다"
 assert_contains "$(cat "$FIN")" '커밋하지 않은 갈래에서 다음 단계를 부를지는 B-3 의 각 불릿이 정한다.' "qg 8차: 다음 단계를 부를지는 B-3 의 불릿이 정한다고 가리킨다"
 assert_contains "$B3" '부르는 것은 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄을 냈을 때뿐이다' "AC5 · 2차 A: 부르는 경우만 적는다 — 커밋한 줄과 git 저장소 아님 줄뿐"
-assert_contains "$B3" '그 밖의 결과는 모두 부르지 않는다 — 「커밋 입력 부재」 줄이면 자리표를 채워 펜스를 다시 돌고,' "AC5 · 2차 A: 그 밖의 결과는 모두 부르지 않는다(위 단언의 짝) — 입력 부재는 다시 돈다"
+assert_contains "$B3" '그 밖의 결과는 모두 부르지 않는다 — 「커밋 입력 부재」 줄이면 `BRIEF` 를 Step A.5 의 PAYLOAD 절대경로로 다시 채워 펜스를 다시 돌고,' "AC5 · 2차 A: 그 밖의 결과는 모두 부르지 않는다(위 단언의 짝) — 입력 부재는 다시 돈다"
 # 진단용 — 잠금은 아래 불릿 전문 핀(B3_OPT1_WANT)이다. 위 부분 문자열과 아래 낱말 개수는 핀이 어긋날 때 어느 자리가
 # 바뀌었는지 짚는다: brainstorming 선택지 불릿 안에 「턴을 끝낸다」 는 미커밋 갈래 · 찾지 못함 · 거부 갈래 두 번이다.
 B3_OPT1="$(awk 'index($0,"- **확정하고 이어서 brainstorming**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
@@ -93,7 +93,7 @@ assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '턴을 끝낸다' | wc -l | tr -
 assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.' "AC5: 찾지 못함 · 거부 갈래(위 횟수의 짝)"
 # AC5 — 불릿 전문 핀(잠금): 불릿 전체를 기대 글자와 등호로 대조한다. 낱말 개수만으로는 뜻을 뒤집는 문장(예: 미커밋이어도 부른다를
 # 덧붙임)을 못 잡는다 — 이 불릿을 고치면 여기 기대 글자도 함께 고친다.
-B3_OPT1_WANT="$(printf '%s\n' '- **확정하고 이어서 brainstorming**: 확정 후보를 `status: confirmed`로 반영 → brief 재저장 →' '  `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 단계 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을' '  따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.' '  부르는 것은 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄을 냈을 때뿐이다 — 뒤 줄이면 커밋하지 않았다는 것과 그 사유를 알린 채 부른다(다음 단계도 커밋할 곳이 없다).' '  그 밖의 결과는 모두 부르지 않는다 — 「커밋 입력 부재」 줄이면 자리표를 채워 펜스를 다시 돌고, 그 밖이면 사유 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다 — 다음 단계는 커밋된 brief 를 받아야 하고, 기본 브랜치 위면 다음 단계가 설계문서를 그 브랜치에 커밋한다.' '  Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.' '  부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' | tr '\n' ' ' | tr -s ' ')"
+B3_OPT1_WANT="$(printf '%s\n' '- **확정하고 이어서 brainstorming**: 확정 후보를 `status: confirmed`로 반영 → brief 재저장 →' '  `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 단계 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을' '  따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.' '  부르는 것은 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄을 냈을 때뿐이다 — 뒤 줄이면 커밋하지 않았다는 것과 그 사유를 알린 채 부른다(다음 단계도 커밋할 곳이 없다).' '  그 밖의 결과는 모두 부르지 않는다 — 「커밋 입력 부재」 줄이면 `BRIEF` 를 Step A.5 의 PAYLOAD 절대경로로 다시 채워 펜스를 다시 돌고, 그 밖이면 사유 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다 — 다음 단계는 커밋된 brief 를 받아야 하고, 기본 브랜치 위면 다음 단계가 설계문서를 그 브랜치에 커밋한다.' '  Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.' '  부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' | tr '\n' ' ' | tr -s ' ')"
 assert_eq "$B3_OPT1" "$B3_OPT1_WANT" "AC5: brainstorming 선택지 불릿이 기대 글자와 같다(미커밋이면 부르지 않는다 — 뒤집는 문장이 끼면 실패)"
 AP2="$(awk 'index($0,"- **AP2 polite-stop 금지**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$AP2" '부르지 않고 설명만 하고 끝내도 polite stop 이다' "AC5(양성 대조): AP2 불릿을 떴다"

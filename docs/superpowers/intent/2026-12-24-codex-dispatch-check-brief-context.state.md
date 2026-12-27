@@ -316,7 +316,7 @@ q4 제약을 다 풀고 꼭 안풀거만 알려줘
 
 ### 조사 1 — coverage-mapper · R1 · 묶음 1
 ~~~~
-레포 근거는 이 worktree(`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/codex-dispatch-check`)의 구현을 직접 읽은 것이고, `path` 는 이 루트 기준 상대경로다. 웹 근거는 WebFetch · WebSearch 가 낸 요약과 인용으로 읽었다. 이 세션에 Context7 도구가 없어 codex 문서를 그쪽으로 대조하지 못했다. codex 를 실제로 실행하지도 않았다.
+레포 근거는 이 worktree(`.claude/worktrees/codex-dispatch-check`)의 구현을 직접 읽은 것이고, `path` 는 이 루트 기준 상대경로다. 웹 근거는 WebFetch · WebSearch 가 낸 요약과 인용으로 읽었다. 이 세션에 Context7 도구가 없어 codex 문서를 그쪽으로 대조하지 못했다. codex 를 실제로 실행하지도 않았다.
 
 ```yaml
 derived_dimensions:
@@ -625,12 +625,12 @@ evidence:
   - 사용자 설정의 MCP 서버가 리뷰 실행에 함께 뜨는지
 
 관련 파일 (절대경로)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/codex-dispatch-check/plugins/quality-gates/scripts/run_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/codex-dispatch-check/plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/codex-dispatch-check/shared/docreview/scripts/run_docreview_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/codex-dispatch-check/plugins/quality-gates/scripts/qg-worktree.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/codex-dispatch-check/shared/codex/detect_codex.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/codex-dispatch-check/plugins/quality-gates/tests/test_sandbox_enforced.sh
+- plugins/quality-gates/scripts/run_codex_reviewer.sh
+- plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh
+- shared/docreview/scripts/run_docreview_codex_reviewer.sh
+- plugins/quality-gates/scripts/qg-worktree.sh
+- shared/codex/detect_codex.sh
+- plugins/quality-gates/tests/test_sandbox_enforced.sh
 
 Sources:
 - [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode.md)
@@ -2308,7 +2308,7 @@ repo_claims:
 
 ### 조사 15 — repo-researcher · R3 · 묶음 11
 ~~~~
-레포 절대 루트: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/codex-dispatch-check` (아래 path 는 모두 이 루트 기준)
+레포 절대 루트: `.claude/worktrees/codex-dispatch-check` (아래 path 는 모두 이 루트 기준)
 
 방법과 한계
 - Grep · Glob · Read 로만 조사했다. 테스트와 codex 는 실행하지 않았고 파일도 바꾸지 않았다.

@@ -330,7 +330,7 @@ repo_claims:
 - hc 명령(ls · get · events)이 내는 필드.
 - herdr 전부(패널 능력, mod, machine). 앞 두 가지는 이 레포 구현을 읽어 확인해야 하고, herdr 쪽은 웹이나 설치본으로 따로 확인해야 한다.
 
-읽은 레포 파일은 위 RC 의 path 들이다. 모두 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/artifact-dashboard 아래다.
+읽은 레포 파일은 위 RC 의 path 들이다. 모두 .claude/worktrees/artifact-dashboard 아래다.
 
 ### 조사 2 — repo-researcher · R1 · 묶음 1
 
@@ -460,8 +460,8 @@ unanswered: "읽지 못한 것. conductor_sync.py 의 구간별 동작 전체, c
 조사 결과입니다. 설치본(이 기계의 ~/.config/herdr-app/AGENTS.md)에서 읽은 사실과 웹에서 읽은 사실을 따로 적었습니다.
 
 읽은 곳과 못 읽은 곳
-- 읽음: /Users/jeonghokim/.config/herdr-app/AGENTS.md 전체 1512줄. 앱이 시작할 때마다 다시 쓰는 파일이며, 그 안에 "matches your installed version" 이라는 취지의 문구가 있습니다.
-- 읽음: /Users/jeonghokim/.config/herdr-app/update-notes-cache.md. 설치된 앱 판은 이 파일의 맨 위 항목에서 읽었습니다.
+- 읽음: ~/.config/herdr-app/AGENTS.md 전체 1512줄. 앱이 시작할 때마다 다시 쓰는 파일이며, 그 안에 "matches your installed version" 이라는 취지의 문구가 있습니다.
+- 읽음: ~/.config/herdr-app/update-notes-cache.md. 설치된 앱 판은 이 파일의 맨 위 항목에서 읽었습니다.
 - 읽음: 같은 폴더의 mods/ 아래에 confirm · prompt · terminals-bar · terminals-pane · win98 이 있다는 것까지. 각 mod 의 소스 코드는 열지 않았습니다.
 - 못 읽음: 홈 폴더의 .claude 아래 herdr-core skill 문서. Glob 에서 찾지 못했습니다(.claude/skills 와 .claude/plugins 의 herdr 이름 패턴 모두 0건).
 - 못 읽음: `hc --skill` 과 `hc schema` 출력. Bash 도구가 없어 herdr 를 실행하지 못했고, 설치된 herdr-app 의 `--version` 도 확인하지 못했습니다.
@@ -469,7 +469,7 @@ unanswered: "읽지 못한 것. conductor_sync.py 의 구간별 동작 전체, c
 
 ```yaml
 evidence:
-  - url: "file:///Users/jeonghokim/.config/herdr-app/update-notes-cache.md"
+  - url: "file://~/.config/herdr-app/update-notes-cache.md"
     supports: both
     claim: "설치된 앱은 최소 0.1.20(2026-12-03)이다. 이 changelog 의 맨 위 항목이 0.1.20 이다. 0.1.x 번호대이며 1.0 이전이다. 0.1.19(2026-12-03)는 레이아웃을 새로 바꿨고 '상태 줄 삭제'를 담았다. 레이아웃 · mod 작성자용으로 터미널 행 읽기, 키 보내기, 에이전트 상태가 바뀐 때 보기 같은 기능을 더했다. 하루 사이에 판이 두 번 나왔다. 잦은 변화의 증거다."
     touches: []
@@ -478,7 +478,7 @@ evidence:
     checked_at: "2026-12-06"
     version: {used: "0.1.20 (changelog 맨 위 항목. 앱 실제 판은 미실행이라 미확인)", latest: "웹에서 확인 못 함"}
     certainty: uncertain
-  - url: "file:///Users/jeonghokim/.config/herdr-app/AGENTS.md (줄 31-41, 1308-1392, 1488-1490)"
+  - url: "file://~/.config/herdr-app/AGENTS.md (줄 31-41, 1308-1392, 1488-1490)"
     supports: both
     claim: "(가) 설치본의 '할 수 있는 것 / 없는 것' 절이 직접 쓴 말: HTML · CSS · 웹뷰 · Node API · setTimeout 은 쓸 수 없다. mod 는 gpui-kit(GPUI 네이티브 GPU UI)을 JavaScript 로 기술하고 Rust 가 그린다. DOM 이 없다. 그릴 수 있는 것: div · flex · 스크롤 영역 · 가상 목록, TextView.markdown(id,text) 마크다운 렌더(.raw_html(false) 로 내장 HTML 은 글자 그대로 표시), EditorState+Editor 코드 뷰(마크다운 문법 색 포함), image('mods/<name>/x.svg') 전색 이미지와 svg() 단색 틴트, 터미널 블록 임베드, 터미널의 Kitty 그래픽, 팝업 · 대화상자 · 떠다니는 창(overlay), 네이티브 애니메이션(frames · loop · spin). 상호작용: on_click · 우클릭 · hover · 스크롤 · 키보드, 외부 파일 on_drop, drag_paths 로 파일을 터미널에 끌어 놓기, 창 단위 마우스 이동으로 직접 만든 끌어 옮기기(탭을 막대 밖으로 끌기), 패널 pane 끼리 끌어 바꾸기(앱 내장). 표 · 목록 전용 위젯은 문서에 없고 div 로 직접 짠다. 마크다운 표가 렌더되는지는 문서에 없어 미확인. 도표(Mermaid 등) 렌더 기능도 문서에 없다. SVG 는 파일 에셋으로 image() · svg() 에 넘기는 방식이다. 문자열로 만든 SVG 를 바로 그리는지는 미확인. mod 는 pane 으로 쪼개 터미널 옆에 둘 수 있다(pane.split {mod, props}, tab.new {mod, props}, 레이아웃 block, floating 서랍). '마크다운 뷰어 · 보드 · git 패널' 이 pane mod 의 예로 문서에 나온다."
     touches: []
@@ -487,7 +487,7 @@ evidence:
     checked_at: "2026-12-06"
     version: {used: "설치본(0.1.20 이상으로 보임)", latest: "웹 문서와 큰 어긋남 없음(웹은 판 번호 미표기)"}
     certainty: confirmed
-  - url: "file:///Users/jeonghokim/.config/herdr-app/AGENTS.md (줄 160-180, 1394-1425, 1492-1503)"
+  - url: "file://~/.config/herdr-app/AGENTS.md (줄 160-180, 1394-1425, 1492-1503)"
     supports: both
     claim: "(나) 설치본 기준. mod 안에서 읽는 실시간 자료: spaces()(tabs · status · name · folder · machine · branch), machines()(name, loading/ready/unavailable), agents()(status · app · space · tab · pinned · focused · since), terminals()(코어의 모든 터미널, 하위 에이전트는 parent 필드), panes(), focused(), layout(), theme() 등. 에이전트 상태 값은 working · blocked · idle · done 넷이며, 에이전트가 OSC 7501 로 보고한다. 공간 · 탭의 상태는 가장 급한 것(blocked > done > working > idle). 바뀜은 render 가 Herdr 라이브 데이터 변화 때 자동으로 다시 불리는 방식이다(구독 API 라기보다 재그리기). 셸 쪽: `herdr-app ls`(공간 · 탭 · 터미널 목록), `herdr-app status`(레이아웃 · 포커스 · 오류 등), `herdr-app commands`, `herdr-app do <command>`(JSON 이나 {error} 출력), `hc ls --json`, `hc read`, `hc run --json`, `hc label`, `hc send`, `hc wait`. `herdr-app ls` · `status` 의 출력 필드 목록은 문서에 없다(문서가 말하지 않음). 기계가 읽는 변화 스트림은 설치본 AGENTS.md 에 없고, 웹 쪽 hc 문서에만 `hc events` · `hc schema` 가 나온다(아래 항목)."
     touches: []
@@ -496,7 +496,7 @@ evidence:
     checked_at: "2026-12-06"
     version: {used: "설치본", latest: "웹: hc 문서에 events · schema 언급"}
     certainty: confirmed
-  - url: "file:///Users/jeonghokim/.config/herdr-app/AGENTS.md (줄 98-160, 776-790, 898-912, 1444-1473)"
+  - url: "file://~/.config/herdr-app/AGENTS.md (줄 98-160, 776-790, 898-912, 1444-1473)"
     supports: both
     claim: "(다) 원격 머신, 설치본 기준. SSH 로 연결한 머신에 공간(space)을 열고 그 탭 · 분할도 그 머신에 둔다. 사이드바에서 머신별로 묶는다. space.new {machine}, hc run --on <machine>, hc exec --on <machine>, hc machine ls/login. 임시 머신(--temp)은 목록에서 빠진다. 한계: writeTextFile · pickFolder · pickFiles · watchFolder 는 '여기(로컬)만'. readTextFile 과 exec 는 on: 머신으로 원격 가능(exec timeout 기본 30초, 최대 10분). 원격 폴더는 watch 대신 폴링. 로컬 폴더를 원격 터미널로 끌어 놓으면 파일은 복사되지만 로컬 폴더 · 원격 경로를 다른 머신으로 끌면 거부된다. 코어가 0.1.13 미만이면 자식 종료 규칙이 다르다. 리눅스 서버는 로그아웃 시 프로그램이 멈출 수 있어(linger) 경고가 뜬다. 비밀번호 · 새 호스트 키가 필요한 머신은 사용자 터미널에서 따로 설정해야 한다. 같은 머신의 레이아웃 문서는 '가장 늦게 받아들여진 것이 이긴다'(병합 없음)."
     touches: []
@@ -505,7 +505,7 @@ evidence:
     checked_at: "2026-12-06"
     version: {used: "설치본", latest: "웹 herdr.dev 도 SSH 로 닿는 어떤 머신이든 추가 가능하다고 함"}
     certainty: confirmed
-  - url: "file:///Users/jeonghokim/.config/herdr-app/AGENTS.md (줄 657-690, 1488)"
+  - url: "file://~/.config/herdr-app/AGENTS.md (줄 657-690, 1488)"
     supports: both
     claim: "(마) 권한 모델, 설치본 기준. '권한 모델 없음': 'Mods are trusted code: commands and network access (including fetch) are unrestricted.' exec 는 사용자의 실제 환경으로 돈다. fs/promises 는 홈 읽기 · ~/.config/herdr-app 아래 쓰기. 남이 만든 mod 를 설치할 때는 에이전트가 모든 파일을 먼저 읽고, 네트워크 · 프로그램 실행(exec, hc) · 자기 폴더 밖 파일 읽기를 하는지 사용자에게 알리라고 안내한다. 공유 mod 는 herdr.dev/mods 와 GitHub 레포(토픽 herdr-mod)에서 오며 RECIPE.md(처음부터 만드는 지시서)와 preview.png 가 붙는다. `herdr-app check` 는 보안 검사가 아니다(렌더 확인용)."
     touches: []
@@ -948,67 +948,67 @@ evidence:
 repo_claims: []   # 이 주문은 devbrew 레포 파일이 아니라 설치본(~/.config/herdr-app)을 읽는 것이어서 레포 주장은 없다. 설치본 사실은 아래 installed 칸에 둔다.
 installed:   # 계약 밖 보조 칸: 이 기계의 설치본에서 읽은 사실(path 는 절대경로). 본체가 V1 로 다시 확인할 것.
   - id: IC1
-    path: "/Users/jeonghokim/.config/herdr-app/gpui-kit.d.ts"
+    path: "~/.config/herdr-app/gpui-kit.d.ts"
     anchor: "export function image(path: string): NativeElement; (줄 20338 부근)"
     claim: "(나) image() 는 '애플리케이션 자기 디렉토리' 에서 읽는다. 경로는 gpui-shell 에 넘긴 앱 루트 기준이고 mod 파일 기준이 아니다. 문서 주석은 'SVG, PNG, JPEG 와 다른 GPUI 이미지 형식을 호스트 로더가 지원한다' 고 적는다. svg() 는 같은 루트 기준이고 글자색으로 물드는 아이콘 마스크다. 글자열로 된 SVG 를 받는 이미지 함수는 이 파일에 없다(경로 string 만 받음). mod 폴더 밖 경로를 받는지는 이 주석만으로는 확정 못 한다."
     touches: []
     decides: []
   - id: IC2
-    path: "/Users/jeonghokim/.config/herdr-app/AGENTS.md"
+    path: "~/.config/herdr-app/AGENTS.md"
     anchor: "Mods: `mods/<name>/` — 'Images and SVGs are referenced from `~/.config/herdr-app`: image(\"mods/<name>/logo.svg\") (full color), svg(\"mods/<name>/icon.svg\") (tinted with the text color). Saving an asset under `mods/` updates every mod showing it, including images that were missing or invalid on first load.'"
     claim: "(나) 이미지 경로는 ~/.config/herdr-app 기준이다. 실행 중에 만든 파일도 그 아래 mods/ 에 저장하면 쓸 수 있고 저장하면 그 이미지를 보이는 모든 mod 가 갱신된다. 처음에 없거나 깨졌던 이미지도 포함한다. 같은 절 끝에 `import * as fs from \"fs/promises\"` (read in home, write under ~/.config/herdr-app) 이 있어 mod 가 그 아래에 파일을 쓸 수 있다. 쓰기는 앱 폴더 안으로 제한된다. 이는 웹 근거의 'image() 는 herdr 홈 아래만 읽어 먼저 .cache/ 로 복사' 와 맞는다. herdr 홈 밖 경로(예: 레포 안 파일)를 image() 가 직접 받는다는 근거는 찾지 못했다."
     touches: []
     decides: []
   - id: IC3
-    path: "/Users/jeonghokim/.config/herdr-app/gpui-kit.d.ts"
+    path: "~/.config/herdr-app/gpui-kit.d.ts"
     anchor: "export const TextView: { html(id, html); markdown(id, markdown): TextViewElement } 와 TextViewElement 의 on_link_click · on_selection_change · highlight_range · selectable · scrollable · raw_html (줄 20770~20798)"
     claim: "(라) TextView.markdown 은 'Rich HTML or Markdown text. CSS in HTML is not supported.' 로 적힌다. 확인된 기능은 링크 누름 가로채기(on_link_click 은 기본 URL 열기를 덮고 풀린 URL 을 알려 준다), 선택 · 복사(selectable), 마크다운 원문 범위 강조(highlight_range), 스크롤(scrollable), 마크다운 속 raw HTML 렌더 여부(raw_html, 기본은 렌더). 이 d.ts 는 표 · 체크박스 · 이미지 · 코드 색을 지원한다고 적지 않고 지원하지 않는다고도 적지 않는다. 이 요소들은 설치본만으로는 확정하지 못했고 uncertain 이다. 웹 쪽 부분 증거: Markdown panel RECIPE 는 TextView.markdown 으로 표 블록을 그린다고 하지만 표 칸은 자기 격자로 편집하는 것이어서 TextView 가 표를 그린다는 증거는 아니다. File Preview 는 마크다운 속 이미지를 대체 글로 처리하고 herdr-md 는 이미지를 따로 image() 로 그린다. 이는 TextView 가 마크다운 이미지를 그리지 않는다는 정황이지 확인은 아니다."
     touches: []
     decides: []
   - id: IC4
-    path: "/Users/jeonghokim/.config/herdr-app/AGENTS.md"
+    path: "~/.config/herdr-app/AGENTS.md"
     anchor: "Seeing the window / Commands > Terminals: 'Terminals display Kitty graphics, including Unicode placeholder images used by programs such as yazi; partial images and scrolling follow the placeholder cells.' 그리고 Layouts: block content `{ \"terminal\": \"t7\" }` 와 openOverlay kind window 의 layout 안 terminal 블록"
     claim: "(나) 터미널은 Kitty 그래픽(유니코드 자리표시자 포함)을 보인다. mod 는 레이아웃 블록 `{terminal: <주소>}` 또는 window 오버레이의 layout 안 terminal 블록으로 살아 있는 터미널을 패널에 둘 수 있다. 따라서 이미지를 Kitty 그래픽으로 내는 터미널 프로그램을 그 블록에 두는 길이 문서상 열려 있다. 크기 맞춤 · 확대 · 스크롤은 그 프로그램 몫이다. 이 길로 SVG · PNG 를 실제로 그려 본 사례는 이번 조사에서 찾지 못했다."
     touches: []
     decides: []
   - id: IC5
-    path: "/Users/jeonghokim/.config/herdr-app/mods/files/main.js"
+    path: "~/.config/herdr-app/mods/files/main.js"
     anchor: "class Files / show(path, cx) — readTextFile → EditorState.new({ language, readonly: true, value: text.length > 400000 ? … }) → Editor.new(this.code)"
     claim: "(마) files 는 초점 창의 폴더를 느긋하게 읽는 파일 탐색기다. 파일을 누르면 readTextFile 로 읽어 읽기 전용 Editor(문법 색, 줄 번호)에 보인다. 마크다운도 그리지 않고 원문 코드로 보인다. 이미지 · 이진 파일은 'Binary file · no text preview'(NUL 바이트 검사) 로 끝난다. 40만 자 넘으면 잘린다. 폴더당 500개 · 전체 5000개 한계. git status 표시(A/M/D/U). 미리보기는 파일을 누른 순간 한 번만 읽고, 열린 파일을 다시 읽는 코드는 없다(watchFolder 와 10초 폴링은 목록과 git 표시를 새로 고치는 데만 쓴다). 곧 열린 파일의 변경을 따라 그리지 않는다. 원격 기계는 exec 로 목록을 읽는다. 로컬만 watchFolder 를 쓴다. 이 설치본의 files 에는 AGENTS.md 가 말하는 'markdown viewer' 가 없다. 그것은 pane.split 의 mod props 예시일 뿐이고 이 기계에서 mods/ 에 markdown 이름의 폴더는 찾지 못했다."
     touches: []
     decides: []
   - id: IC6
-    path: "/Users/jeonghokim/.config/herdr-app/mods/changes/main.js"
+    path: "~/.config/herdr-app/mods/changes/main.js"
     anchor: "git status --porcelain / git diff HEAD --numstat -z / git diff … -- path / readTextFile(`${root}/${path}`)"
     claim: "(마) changes 는 바뀐 파일 목록(git diff HEAD --numstat, 추적하지 않는 파일 포함)과 선택한 파일의 diff 를 보이는 패널이다. 읽기 전용 git 옵션(--no-optional-locks, core.fsmonitor=false)으로 .git 에 쓰지 않는다. 추적하지 않는 파일은 readTextFile 로 읽는다. 가상 목록(v_virtual_list)과 줄 번호 처리가 있다. 그림 · 마크다운 렌더는 없다."
     touches: []
     decides: []
   - id: IC7
-    path: "/Users/jeonghokim/.config/herdr-app/mods/pane/main.js"
+    path: "~/.config/herdr-app/mods/pane/main.js"
     anchor: "class Pane — 머리글 주석 'A pane's header, for layouts that frame their panes' 와 render()"
     claim: "(마) pane 은 틀을 가진 창의 머리글이다. 프로그램 아이콘(image/svg), 에이전트 이름 또는 터미널 제목, 폴더와 git 브랜치, 상태(working 은 돌아가는 아이콘, blocked 는 'Needs you', done 은 점), 마우스를 올리면 나뉘기 · 확대 · 닫기 단추(pane.split · pane.zoom · pane.close 실행). 클릭하면 pane.focus. 창 안 내용을 그리는 mod 가 아니다."
     touches: []
     decides: []
   - id: IC8
-    path: "/Users/jeonghokim/.config/herdr-app/mods/sheet-pane/main.js"
+    path: "~/.config/herdr-app/mods/sheet-pane/main.js"
     anchor: "class Pane (sheet-pane) — icon(p,size,color) 와 folder(cwd) · programInk(theme, background)"
     claim: "(마) sheet-pane 은 기본 레이아웃(main)의 창 머리글이다. 기능은 pane 과 겹친다(프로그램 아이콘, 이름, 폴더, 상태, 확대 · 닫기 단추). 차이로 읽은 것은 program_background 가 있으면 그 색 위에서 대비되는 글자색을 계산하는 programInk 가 있다는 점이다. 이 파일도 창 안 내용(문서 · 도표)을 그리지 않는다."
     touches: []
     decides: []
   - id: IC9
-    path: "/Users/jeonghokim/.config/herdr-app/mods/worktree/main.js"
+    path: "~/.config/herdr-app/mods/worktree/main.js"
     anchor: "머리글 주석 'Worktree dialog: { space, action: \"new\" | \"open\" | \"remove\" }' 와 exec(\"git\", …) · run(\"space.new\" | \"space.select\" | \"space.close\")"
     claim: "(마) worktree 는 git worktree 를 space 로 다루는 대화창이다(새로 만들기 · 열기 · 지우기). git worktree list 로 체크아웃을 읽고, 서브모듈 상태를 확인해 다른 곳에 없는 커밋이 있는지 본다. 만든 체크아웃은 <worktrees.directory>/<repo>/<branch>(기본 ~/.herdr/worktrees)에 놓는다(AGENTS.md). space.new / space.select / space.close 명령을 실행한다. 문서 · 도표를 보이는 일과는 무관하다."
     touches: []
     decides: []
   - id: IC10
-    path: "/Users/jeonghokim/.config/herdr-app/AGENTS.md"
+    path: "~/.config/herdr-app/AGENTS.md"
     anchor: "Sub-agents are terminals an agent started with `hc run`: … belong to their parent's tab without a pane; … `terminal.peek` opens one, `terminal.keep` gives one a pane. 그리고 'Terminals without the labels (another app's) stay out of Herdr's screens'"
     claim: "(OQ2 와 닿을 수 있는 설치본 사실, 주문 밖 부수 발견) herdr 는 에이전트가 hc run 으로 띄운 터미널을 하위 agent 로 기록해 부모 탭에 창 없이 붙이고, 사이드바에 보이고, terminal.peek 으로 훑어보고, terminal.keep 으로 자기 창을 준다. herdr.space / herdr.tab 라벨이 있는 터미널은 직접 만들어도 그 탭에 나타난다. 이 설치본 문서의 서술이고 devbrew 의 OQ2 결정에 어떻게 이어지는지는 본체가 판단한다."
     touches: []
     decides: []
   - id: IC11
-    path: "/Users/jeonghokim/.config/herdr-app/AGENTS.md"
+    path: "~/.config/herdr-app/AGENTS.md"
     anchor: "Mods are trusted code: commands and network access (including `fetch`) are unrestricted. … `import * as fs from \"fs/promises\"` (read in home, write under `~/.config/herdr-app`)"
     claim: "(실행하고 닿는 것) mod 는 신뢰된 코드다. 명령 실행(exec)과 네트워크(fetch)에 제한이 없고 fs 는 홈 안에서 읽고 ~/.config/herdr-app 아래에서만 쓴다. 외부 mod 를 설치할 때는 mod 가 네트워크 · 프로그램 실행(exec, hc) · 자기 폴더 밖 파일 읽기를 하는지 먼저 알리라고 적혀 있다. 이 문장이 위 웹 mod 들의 '실행하고 닿는 것' 칸의 기준선이다."
     touches: []
@@ -1582,7 +1582,7 @@ evidence:
     source_kind: primary
     checked_at: "2026-12-06"
     certainty: confirmed
-  - url: "file:///Users/jeonghokim/.config/herdr-app/gpui-kit.d.ts"
+  - url: "file://~/.config/herdr-app/gpui-kit.d.ts"
     supports: current
     claim: "herdr 의 TextView 는 html(id, html) · markdown(id, markdown) 을 가진다. 「Rich HTML or Markdown text. CSS in HTML is not supported.」 svg(path) · image(path) 는 앱 폴더 기준 경로로 SVG · PNG 를 싣는다. 같은 폴더의 herdr.d.ts 에 exec · watchFolder 가 있다."
     touches: [P3, P9, P10]
@@ -1662,7 +1662,7 @@ repo_claims:
 - 원조 TUI 와 새 앱은 에이전트를 공유하지 않는다.
 
 **본체 전제의 틀린 점 하나**
-- 「herdr 패널은 HTML · CSS · 웹뷰를 못 쓴다」 는 반쯤 틀렸다. 설치본 형 정의(`/Users/jeonghokim/.config/herdr-app/gpui-kit.d.ts`)에 TextView.html 이 있어 HTML 을 그린다. CSS 만 못 쓴다.
+- 「herdr 패널은 HTML · CSS · 웹뷰를 못 쓴다」 는 반쯤 틀렸다. 설치본 형 정의(`~/.config/herdr-app/gpui-kit.d.ts`)에 TextView.html 이 있어 HTML 을 그린다. CSS 만 못 쓴다.
 
 **확인하지 못한 것**
 - `claude --agent` 로 띄운 세션에 agent 정의의 tools: 제한이 걸리는지.
@@ -1797,7 +1797,7 @@ evidence:
     source_kind: primary
     checked_at: "2026-12-06"
     certainty: confirmed
-  - url: "file:///Users/jeonghokim/.config/herdr-app/gpui-kit.d.ts"
+  - url: "file://~/.config/herdr-app/gpui-kit.d.ts"
     supports: current
     claim: "herdr 의 TextView 는 html(id, html) · markdown(id, markdown) 을 가진다. 「Rich HTML or Markdown text. CSS in HTML is not supported.」 svg(path) · image(path) 는 앱 폴더 기준 경로로 SVG · PNG 를 싣는다. 같은 폴더의 herdr.d.ts 에 exec · watchFolder 가 있다."
     touches: [P3, P9, P10]
@@ -1877,7 +1877,7 @@ repo_claims:
 - 원조 TUI 와 새 앱은 에이전트를 공유하지 않는다.
 
 **본체 전제의 틀린 점 하나**
-- 「herdr 패널은 HTML · CSS · 웹뷰를 못 쓴다」 는 반쯤 틀렸다. 설치본 형 정의(`/Users/jeonghokim/.config/herdr-app/gpui-kit.d.ts`)에 TextView.html 이 있어 HTML 을 그린다. CSS 만 못 쓴다.
+- 「herdr 패널은 HTML · CSS · 웹뷰를 못 쓴다」 는 반쯤 틀렸다. 설치본 형 정의(`~/.config/herdr-app/gpui-kit.d.ts`)에 TextView.html 이 있어 HTML 을 그린다. CSS 만 못 쓴다.
 
 **확인하지 못한 것**
 - `claude --agent` 로 띄운 세션에 agent 정의의 tools: 제한이 걸리는지.

@@ -13,17 +13,17 @@
 ## Global Constraints
 
 - **재결정 규약** — confirmed 항목은 근거가 있으면 보고한 뒤 재결정할 수 있고, 임의 변경은 금지다. 설계의 B1~B10 · D1.1~D2.10 과 PR 1 계획의 「계획이 정한 것」 P1~P13 이 제약이다. 이 계획이 새로 정한 것은 아래 표에 있다.
-- **작업 위치** — 워크트리 절대경로 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice`, 브랜치 `feature/plain-language-voice`. subagent 에게 이 절대경로를 매번 못 박아 준다.
+- **작업 위치** — 워크트리 절대경로 `.claude/worktrees/plain-language-voice`, 브랜치 `feature/plain-language-voice`. subagent 에게 이 절대경로를 매번 못 박아 준다.
 - **git** — merge(rebase 금지). 경로를 지정해 커밋한다(`git add -A` 금지). Conventional Commits, **설명은 한국어**, 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. 스태시를 건드리지 않는다.
 - **테스트 실행** — 셸 테스트는 리포 루트에서 `bash <경로>`, 하나씩(동시 실행 금지 — 고정 경로 `/tmp/sd_auth_stderr.txt` 가 경쟁한다). Python 은 그 `tests/` 디렉토리에서 `python3 -m unittest -v <모듈>`.
 - **변이** — 커밋한 뒤 변이하고, `git checkout HEAD -- <파일>` 로 되돌린 뒤 `git diff HEAD --stat` 가 빈 출력인지 본다.
-- **Bash 도구** — 호출마다 새 셸. 계산된 값이 든 복합 명령은 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/` 아래 스크립트 파일로 쓰고 `bash <파일>` 로 돌린다.
+- **Bash 도구** — 호출마다 새 셸. 계산된 값이 든 복합 명령은 `~/.claude/jobs/d60d9f96/tmp/` 아래 스크립트 파일로 쓰고 `bash <파일>` 로 돌린다.
 - **버전** — spec-distill minor(게이트 틀이 바뀐다 — f58653f0 의 5.0.0 이면 5.1.0). quality-gates 는 patch(Task 5 가 바꾸는 엔진 스크립트가 링크로 실린다 — Q12. f58653f0 의 10.0.2 이면 10.0.3). 번호는 머지 직전 origin/main 기준으로 다시 정한다. `.claude-plugin/marketplace.json` 의 spec-distill 소개 문구도 같은 커밋에서 바꾼다.
 - **이름** — 진입 skill 은 `spec-interview`(옛 conducting-interview) · `spec-review`(옛 reviewing-spec) · `request-framing`(옛 framing-requests)이고 명령 파일은 없다(#191). `shared/tests/test_invocation_surface.sh` 축 I 가 `plugins/**` · `shared/**` 의 살아 있는 파일(CHANGELOG · `tests/fixtures/` 제외 — 테스트 파일도 들어간다)에서 옛 skill 이름 셋과 맨 `/interview` 토큰을 RED 로 잡고, 축 G 가 `skills/` · `references/` · `scripts/` 등 기계 디렉토리의 맨 `/spec-review` · `/spec-interview` · `/request-framing` 을 잡는다(완전명 `/spec-distill:<이름>` 만 허용). 이 계획이 새로 쓰는 글(테스트 메시지 포함)은 새 이름만 쓰고, 기계 디렉토리에는 맨 짧은 호출을 쓰지 않는다. 새 command 파일은 만들지 않는다(CLAUDE.md 「Progressive disclosure」).
 - **지시문은 그대로** — 찾는 지시·판정 규칙·kill switch 문장은 한 글자도 바꾸지 않는다. 바꾸는 것은 사용자에게 보이는 문구와 그 문구의 자리다. 모델에게 쓰는 실패 안내(「플러그인 루트 미해석 — …」 · `RETURN_MSG` 꼬리의 「…하라」)는 그대로 둔다.
 - **산출 보존** — `~/.claude/sdd-mirror/plain-language-output/pr2/`.
 - **줄 번호** — 이 계획의 줄 번호는 전부 f58653f0 실측이다(#191 이 진입 skill 둘 — spec-review · request-framing — 의 H1 앞뒤에 frontmatter 3줄과 사전 검사 줄 · `## 진입 단계` 절을 넣어 그 두 SKILL 의 줄이 다시 밀렸다. reviewing-brief SKILL · finishing.md 는 줄 수가 그대로다). 편집은 줄 번호가 아니라 「옛」 문구로 찾는다 — 앞 Task 의 편집이 뒤 줄 번호를 밀므로, 착수 시점에 `grep -n` 으로 다시 찾는다.
-- **드라이런** — 2026-10-09 abc70f66 복사본에서 이 계획을 끝까지 실행해 불일치 13건을 고쳐 반영했다(보고서: `/Users/jeonghokim/.claude/sdd-mirror/plain-language-output/research/dryrun-pr2-report.md`). Task 5 는 4d325819 복사본에서 따로 실행했다(보고서: `/Users/jeonghokim/.claude/sdd-mirror/plain-language-output/research/dryrun-pr2-task5-report.md`). #191 을 받은 뒤 f58653f0 복사본에서 Task 0–6 을 다시 끝까지 실행했다(보고서: `/Users/jeonghokim/.claude/sdd-mirror/plain-language-output/research/dryrun-pr2b-report.md`).
+- **드라이런** — 2026-10-09 abc70f66 복사본에서 이 계획을 끝까지 실행해 불일치 13건을 고쳐 반영했다(보고서: `~/.claude/sdd-mirror/plain-language-output/research/dryrun-pr2-report.md`). Task 5 는 4d325819 복사본에서 따로 실행했다(보고서: `~/.claude/sdd-mirror/plain-language-output/research/dryrun-pr2-task5-report.md`). #191 을 받은 뒤 f58653f0 복사본에서 Task 0–6 을 다시 끝까지 실행했다(보고서: `~/.claude/sdd-mirror/plain-language-output/research/dryrun-pr2b-report.md`).
 
 ## 계획이 정한 것
 
@@ -60,7 +60,7 @@
 PR 1 은 main 에 있고, 브랜치는 이미 origin/main(#191 · #192 포함)을 merge 했다(f58653f0). 이 Step 은 다시 merge 하지 않고 확인만 한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice
+cd .claude/worktrees/plain-language-voice
 mkdir -p ~/.claude/sdd-mirror/plain-language-output/pr2
 git status --porcelain
 git fetch origin main
@@ -73,12 +73,12 @@ git log --oneline -1 HEAD
 
 - [ ] **Step 2: 이 계획의 옛 문구가 그대로인지 본다**
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr2_anchor_check.sh` 를 쓰고 돌린다 — 아래 Task 들이 바꾸는 옛 문구가 그 파일에 정확히 한 번 있는지(`grep -cF`) 센다. 대상은 각 Task 의 「옛」 블록 첫 줄이다. 기대 개수와 다른 것이 있으면 멈춰 보고한다(기본 기대값은 1 이고, 아래 `c` 의 셋째 인자로 따로 준 것은 그 값이다).
+`~/.claude/jobs/d60d9f96/tmp/pr2_anchor_check.sh` 를 쓰고 돌린다 — 아래 Task 들이 바꾸는 옛 문구가 그 파일에 정확히 한 번 있는지(`grep -cF`) 센다. 대상은 각 Task 의 「옛」 블록 첫 줄이다. 기대 개수와 다른 것이 있으면 멈춰 보고한다(기본 기대값은 1 이고, 아래 `c` 의 셋째 인자로 따로 준 것은 그 값이다).
 
 ```bash
 #!/usr/bin/env bash
 set -u
-R=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice
+R=.claude/worktrees/plain-language-voice
 c() { n="$(grep -cF -- "$2" "$R/$1")"; e="${3:-1}"; [ "$n" = "$e" ] && s=ok || s=STOP; printf '%s\t%s\t%s\t%s\t%s\n' "$s" "$n" "$1" "$2" "(기대 $e)"; }
 c plugins/spec-distill/skills/spec-interview/references/finishing.md '    header: "Proceed",'
 c plugins/spec-distill/skills/spec-interview/references/finishing.md '그리고 `question` 텍스트에 **모든 degrade record를 한 줄씩** 싣습니다 — 옵션 description이'
@@ -579,11 +579,11 @@ cat ~/.claude/sdd-mirror/plain-language-output/pr2/fixed-string-hits.txt | grep 
 
 Step 1 의 목록에서 **단언**인 자리를 새 문구로 고친다. 기계적 치환 둘은 job tmp 스크립트로 한다:
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr2_fix_pins.py`:
+`~/.claude/jobs/d60d9f96/tmp/pr2_fix_pins.py`:
 
 ```python
 import io, subprocess
-ROOT = "/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/"
+ROOT = ".claude/worktrees/plain-language-voice/"
 PAIRS = [("codex co-review SKIPPED", "codex 리뷰를 건너뛰었다"),
          ("brief 리뷰 SKIPPED", "brief 리뷰를 건너뛰었다")]
 files = subprocess.run(["git", "-C", ROOT, "ls-files", "--", "plugins/spec-distill/tests", "shared/tests"],
@@ -637,7 +637,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ## Task 5: PR 1 이 미룬 렌더 다듬기 여섯 (쉬운 말 출력 설계 §3 · §5 · Q9~Q11)
 
-PR 1 이 미룬 항목 (b)~(g) 를 닫는다(근거: `/Users/jeonghokim/.claude/sdd-mirror/plain-language-output/research/dryrun-pr2-report.md` 「PR 1 이연 항목 대조」). (a) 는 Task 3 Step 4 가 닫는다. 이 Task 가 고치는 파일은 Task 1~4 가 건드리지 않는다(2026-10-09 4d325819 대조, f58653f0 재확인 — #191 도 이 열두 파일을 건드리지 않았다).
+PR 1 이 미룬 항목 (b)~(g) 를 닫는다(근거: `~/.claude/sdd-mirror/plain-language-output/research/dryrun-pr2-report.md` 「PR 1 이연 항목 대조」). (a) 는 Task 3 Step 4 가 닫는다. 이 Task 가 고치는 파일은 Task 1~4 가 건드리지 않는다(2026-10-09 4d325819 대조, f58653f0 재확인 — #191 도 이 열두 파일을 건드리지 않았다).
 
 **Files:**
 - Modify: `shared/docreview/scripts/docreview_state.py`(`WARN_GLOSS` · `_plain_warns` 새로, `_first_line` · `_rg_escalated_fix` · `render_gate` 의 묶음 루프)
@@ -1162,8 +1162,8 @@ mut 1/1 unverified_nothing_left case_T46_unverified_no_nothing_left sed_state \
 
 Run:
 ```bash
-PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_mutations.sh > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr2-t5-mut.log 2>&1; tail -1 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr2-t5-mut.log
-grep -E "warns_plain_gloss_off|warns_same_fact_not_merged|warns_reason_dropped|warns_unknown_dropped|marker_crosses_group|escalate_reason_unfolded|unverified_nothing_left" /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr2-t5-mut.log
+PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_mutations.sh > ~/.claude/jobs/d60d9f96/tmp/pr2-t5-mut.log 2>&1; tail -1 ~/.claude/jobs/d60d9f96/tmp/pr2-t5-mut.log
+grep -E "warns_plain_gloss_off|warns_same_fact_not_merged|warns_reason_dropped|warns_unknown_dropped|marker_crosses_group|escalate_reason_unfolded|unverified_nothing_left" ~/.claude/jobs/d60d9f96/tmp/pr2-t5-mut.log
 ```
 Expected: `Fail: 0`(셀 일곱이 늘어 Total 이 7 커진다 — 4d325819 · f58653f0 모두 111 → 118), 그리고 일곱 줄이 전부 `✓ … (규칙에 이빨이 있다) [churn 1/1]` 이다. 드라이런 실측:
 

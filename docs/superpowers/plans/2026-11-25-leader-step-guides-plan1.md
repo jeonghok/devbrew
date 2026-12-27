@@ -476,5 +476,5 @@ cd "<root>" && python3 "$SD/scripts/conductor_sync.py" --roadmap "<로드맵>"
 - 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는지 — `ledger release` · 표지 · 기계 상태 · 옮김 폴더 · `start_bundle.py --role leader` · 품질 게이트 절차의 「그 자리의 줄만」 방식 · 걸음표(칸을 더하지 않았는지) · 지금 스크립트(맞추기 명령이 같은 일을 다시 짜지 않고 부르는지).
 - 끝에서 끝 흐름: 진입 → 맞추기 명령 → 차례 → 걸음 지시서 → 다음 걸음 지시서(가리킴을 따라가며 읽을 것이 빠지지 않는지) · 맞추기 명령의 종료 코드를 SKILL 의 종료 코드 표가 모두 받는지 · 차례 표를 고치면 맞추기 출력과 AC7 확인이 함께 따라오는지.
 - 계획 1 의 AC 가운데 `미룸` · `빠짐` 과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리고 커밋한다.
-- PR 을 만들기 전에 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.2.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md $TMPDIR/plan1-ac-report.md` 를 돌려 경고를 사용자에게 보인다.
+- PR 을 만들기 전에 `python3 "~/.claude/plugins/cache/devbrew/spec-distill/9.2.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md $TMPDIR/plan1-ac-report.md` 를 돌려 경고를 사용자에게 보인다.
 - 걸어 보기(AC35 · AC36)는 이 계획의 과제가 아니다 — 리더가 머지 뒤 새 세션에서 한다.

@@ -65,11 +65,11 @@ SKILL.md 본문에는 진입 · 공시 몇 줄만 더한다.
 - **셸 펜스.** 한글 바로 앞 변수는 `${v}` 로 쓴다. SKILL 펜스에 `$` + 숫자를 쓰지 않는다(Rules R6).
 - **판 올림.** Task 7 에서 한 번 한다. origin/main merge(b7864722) 뒤에도 quality-gates 판은 `14.8.1` 이다 → `14.9.0`. CHANGELOG 머리는 `## [14.9.0] — <커밋 날짜>` 와 `### Added` · `### Changed`. 다른 에픽이 먼저 머지되면 머지 때 다음 minor 로 맞춘다.
 - **전체 스위트.** 레포 설정에 테스트 명령이 없어 레포에서 찾은 명령(`tools/suite/run-all.sh`)을 쓴다. `FAILED …` 줄이 실패다. 공유 잠금으로만 돌린다:
-  `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner r1-impl --wait 600 -- bash -c 'cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-intent-critic && bash tools/suite/run-all.sh'`
+  `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner r1-impl --wait 600 -- bash -c 'cd .claude/worktrees/qg-intent-critic && bash tools/suite/run-all.sh'`
   - 잠금을 못 잡으면 주인과 잡은 시각을 보고한다.
   - 과제 구현자는 전체 스위트를 돌리지 않는다 — 고친 파일을 덮는 테스트만 돈다.
   - worktree 에서는 `TestCrossResolverAdvisory` 가 기존 실패로 뜬다. 기준 커밋에서도 같은지 확인한다.
-- **임시 폴더.** `TMPDIR=/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/tmp/r1-impl` — 셸로만 쓴다. 공유 임시 폴더를 glob 으로 지우지 않는다.
+- **임시 폴더.** `TMPDIR=.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/tmp/r1-impl` — 셸로만 쓴다. 공유 임시 폴더를 glob 으로 지우지 않는다.
 - **하위 agent 에게 보내는 글.** 위 잠금 줄 · TMPDIR · 금지 목록을 그대로 싣는다.
 
 ## Review Focus
@@ -190,7 +190,7 @@ SKILL.md 본문에는 진입 · 공시 몇 줄만 더한다.
 
 Run (각각):
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-intent-critic
+cd .claude/worktrees/qg-intent-critic
 grep -n "the publish result line is the run's last script output." plugins/quality-gates/skills/quality-pipeline/SKILL.md
 grep -n "After the publish result line, end with the user's next action" plugins/quality-gates/skills/quality-pipeline/SKILL.md
 grep -n '^## Final verdict$\|^## Publish$\|^## kill switch$\|^## Rules$' plugins/quality-gates/skills/quality-pipeline/SKILL.md
@@ -1034,7 +1034,7 @@ Expected: `FAILED` 줄 0, 또는 `TestCrossResolverAdvisory` 만. 그것이 기�
 
 - [ ] **Step 2: 보고를 git 이 추적하지 않는 파일에 적는다**
 
-경로: `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r1-ac-report.md`(셸로 쓴다).
+경로: `.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r1-ac-report.md`(셸로 쓴다).
 
 - [ ] **Step 3: 미룸을 올린다**
 
@@ -1042,7 +1042,7 @@ Expected: `FAILED` 줄 0, 또는 `TestCrossResolverAdvisory` 만. 그것이 기�
 
 - [ ] **Step 4: PR 을 만들기 전에 묶음 검사를 돌려 경고를 사용자에게 보인다**
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-intent-critic/docs/superpowers/specs/2026-11-14-qg-intent-critic-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r1-ac-report.md`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-14-qg-intent-critic-design.md .claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r1-ac-report.md`
 Expected: 출력 전부를 사용자에게 보인다(경고가 있으면 그대로).
 
 ## AC 대조

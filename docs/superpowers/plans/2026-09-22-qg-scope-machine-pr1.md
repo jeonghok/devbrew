@@ -42,8 +42,8 @@ D1–D6 은 근거가 있으면 보고 후 재결정할 수 있고 임의 변경
 모든 Task 의 요구에 이 절이 암묵적으로 포함된다. 값은 설계와 리포에서 그대로 옮긴 것이다.
 
 - **G-C1 — 워크트리 격리.** 모든 편집·실행은 워크트리
-  `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope` 의 **절대경로**
-  로 한다. 메인 체크아웃(`/Users/jeonghokim/Downloads/devbrew`)으로 `cd` 하지 않는다. Bash 도구는
+  `.claude/worktrees/qg-review-only-sdd-scope` 의 **절대경로**
+  로 한다. 메인 체크아웃(`<레포 루트>`)으로 `cd` 하지 않는다. Bash 도구는
   호출마다 새 셸이라 `cd` 가 다음 호출로 이어지지 않는다 — 누산기가 필요하면 파일로 둔다.
 - **G-C2 — 이 PR 은 호출자를 만들지 않는다.** `SKILL.md` · `qg.md` · `references/runtime-gate.md`
   를 건드리지 않는다. 배선은 PR4 다(§16 순서 제약 1→2→3→4→5). 세 스크립트를 부르는 자리는
@@ -257,7 +257,7 @@ plugins/quality-gates/
 - [ ] **Step 1: 작업 트리가 깨끗한지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && git status --porcelain
+cd .claude/worktrees/qg-review-only-sdd-scope && git status --porcelain
 ```
 
 Expected: 빈 출력. 비어 있지 않으면 **멈추고 사용자에게 보고한다** — 남의 편집 위에 쌓지 않는다.
@@ -265,7 +265,7 @@ Expected: 빈 출력. 비어 있지 않으면 **멈추고 사용자에게 보고
 - [ ] **Step 2: base 이동량을 잰다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && git fetch -q origin && git rev-list --count HEAD..origin/main
+cd .claude/worktrees/qg-review-only-sdd-scope && git fetch -q origin && git rev-list --count HEAD..origin/main
 ```
 
 Expected: 숫자. **0 이 아니면** `git merge origin/main` 으로 먼저 최신화한다(rebase 금지 — 이
@@ -282,7 +282,7 @@ Expected: 숫자. **0 이 아니면** `git merge origin/main` 으로 먼저 최�
 #!/usr/bin/env bash
 # PR1 착수 baseline — 셸 락의 실패 «줄 수»까지 남긴다.
 set -u
-W=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope
+W=.claude/worktrees/qg-review-only-sdd-scope
 OUT="${CLAUDE_JOB_DIR:?}/tmp/pr1-baseline.txt"
 cd "$W" || exit 1
 : > "$OUT"
@@ -311,7 +311,7 @@ Expected: `pr1-baseline.txt` 가 생기고 RED 목록이 출력된다. **RED 가
 # 이 리포에는 아직 `Spec:` 트레일러가 0 개이므로(실측 §7-B), 대리 트레일러
 # `Claude-Session` 으로 «규칙의 모양»을 잰다 — 값이 아니라 모양이 검증 대상이다.
 set -u
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope || exit 1
+cd .claude/worktrees/qg-review-only-sdd-scope || exit 1
 KEY=$(git log -n 200 --format='%(trailers:key=Claude-Session,valueonly)' \
       | grep -v '^$' | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
 echo "대리 토픽 키: $KEY"
@@ -372,7 +372,7 @@ scratch 리포와 실제 리포의 `.gitignore` 가 다르다. 봉인 인덱스�
 인지 잰다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && mkdir -p .claude/quality-gates && git check-ignore -v .claude/quality-gates/seal-probe.index; echo "check-ignore rc=$?"
+cd .claude/worktrees/qg-review-only-sdd-scope && mkdir -p .claude/quality-gates && git check-ignore -v .claude/quality-gates/seal-probe.index; echo "check-ignore rc=$?"
 ```
 
 Expected: `rc=0` 이고 `.gitignore:219:/.claude/*` 같은 줄이 나온다. **rc 가 1 이면**(무시되지
@@ -382,7 +382,7 @@ Expected: `rc=0` 이고 `.gitignore:219:/.claude/*` 같은 줄이 나온다. **r
 - [ ] **Step 6: 정리 — 프로브 잔존물을 지운다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && rm -f .claude/quality-gates/seal-probe.index && git status --porcelain
+cd .claude/worktrees/qg-review-only-sdd-scope && rm -f .claude/quality-gates/seal-probe.index && git status --porcelain
 ```
 
 Expected: 빈 출력.
@@ -549,7 +549,7 @@ finish
 - [ ] **Step 2: 돌려서 실패를 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh
+cd .claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh
 ```
 
 Expected: FAIL — 모든 케이스가 `✗`. 스크립트가 없어 `bash: …/resolve-topic.sh: No such file` 가
@@ -691,7 +691,7 @@ emit ok "-"
 - [ ] **Step 4: 실행 권한을 주고 테스트가 통과하는지 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && chmod +x plugins/quality-gates/scripts/resolve-topic.sh && bash plugins/quality-gates/tests/test_topic_boundary.sh
+cd .claude/worktrees/qg-review-only-sdd-scope && chmod +x plugins/quality-gates/scripts/resolve-topic.sh && bash plugins/quality-gates/tests/test_topic_boundary.sh
 ```
 
 Expected: PASS — 모든 `✓`, `Fail: 0`.
@@ -699,7 +699,7 @@ Expected: PASS — 모든 `✓`, `Fail: 0`.
 - [ ] **Step 5: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope
+cd .claude/worktrees/qg-review-only-sdd-scope
 git add plugins/quality-gates/scripts/resolve-topic.sh plugins/quality-gates/tests/test_topic_boundary.sh
 git commit -q \
   -m "feat(qg): 선언에서 토픽 커밋 집합을 도출한다" \
@@ -719,7 +719,7 @@ Expected: 커밋 해시와 제목 한 줄.
 - [ ] **Step 6: 트레일러가 실제로 트레일러로 파싱되는지 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && git log -n 1 --format='%(trailers:key=Spec,valueonly)'
+cd .claude/worktrees/qg-review-only-sdd-scope && git log -n 1 --format='%(trailers:key=Spec,valueonly)'
 ```
 
 Expected: `docs/superpowers/specs/2026-09-21-qg-target-derived-judgment-design.md#pr1` 한 줄.
@@ -866,7 +866,7 @@ finish
 - [ ] **Step 2: 돌려서 새 케이스가 실패하는지 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh
+cd .claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh
 ```
 
 Expected: Task 2 의 케이스는 `✓`, 새 케이스 여섯은 `✗` (`boundary`·`tips`·`commits` 가 `-` 이고
@@ -982,7 +982,7 @@ emit ok "-"
 - [ ] **Step 6: 테스트가 통과하는지 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh
+cd .claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh
 ```
 
 Expected: PASS — 전부 `✓`, `Fail: 0`.
@@ -990,7 +990,7 @@ Expected: PASS — 전부 `✓`, `Fail: 0`.
 - [ ] **Step 7: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope
+cd .claude/worktrees/qg-review-only-sdd-scope
 git add plugins/quality-gates/scripts/resolve-topic.sh plugins/quality-gates/tests/test_topic_boundary.sh
 git commit -q \
   -m "feat(qg): 토픽의 경계와 끝점을 브랜치 분기점에서 도출한다" \
@@ -1134,7 +1134,7 @@ finish
 - [ ] **Step 2: 돌려서 실패를 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_seal_no_side_effects.sh
+cd .claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_seal_no_side_effects.sh
 ```
 
 Expected: FAIL — 전부 `✗` (스크립트 부재).
@@ -1204,7 +1204,7 @@ printf '%s\n' "$B"
 - [ ] **Step 4: 실행 권한을 주고 테스트가 통과하는지 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && chmod +x plugins/quality-gates/scripts/seal-worktree.sh && bash plugins/quality-gates/tests/test_seal_no_side_effects.sh
+cd .claude/worktrees/qg-review-only-sdd-scope && chmod +x plugins/quality-gates/scripts/seal-worktree.sh && bash plugins/quality-gates/tests/test_seal_no_side_effects.sh
 ```
 
 Expected: PASS — 전부 `✓`, `Fail: 0`.
@@ -1212,7 +1212,7 @@ Expected: PASS — 전부 `✓`, `Fail: 0`.
 - [ ] **Step 5: 실제 리포에서 한 번 돌려 본다 (Task 1 Step 5 의 짝)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && B=$(bash plugins/quality-gates/scripts/seal-worktree.sh seal probe0001) && echo "B=$B" && git ls-tree -r --name-only "$B" | grep -c 'seal-' && git status --porcelain && git worktree list
+cd .claude/worktrees/qg-review-only-sdd-scope && B=$(bash plugins/quality-gates/scripts/seal-worktree.sh seal probe0001) && echo "B=$B" && git ls-tree -r --name-only "$B" | grep -c 'seal-' && git status --porcelain && git worktree list
 ```
 
 Expected: `B=<40자 SHA>` · `grep -c 'seal-'` 가 **0** · `git status --porcelain` 이 커밋 전과
@@ -1221,7 +1221,7 @@ Expected: `B=<40자 SHA>` · `grep -c 'seal-'` 가 **0** · `git status --porcel
 - [ ] **Step 6: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope
+cd .claude/worktrees/qg-review-only-sdd-scope
 git add plugins/quality-gates/scripts/seal-worktree.sh plugins/quality-gates/tests/test_seal_no_side_effects.sh
 git commit -q \
   -m "feat(qg): 워크트리 없이 워킹트리를 커밋 하나로 봉인한다" \
@@ -1311,7 +1311,7 @@ case_combine_edges() {
 - [ ] **Step 2: 돌려서 새 케이스가 실패하는지 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh 2>&1 | tail -25
+cd .claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh 2>&1 | tail -25
 ```
 
 Expected: 합치기 케이스 셋만 `✗`.
@@ -1398,7 +1398,7 @@ emit
 - [ ] **Step 4: 실행 권한을 주고 테스트가 통과하는지 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && chmod +x plugins/quality-gates/scripts/combine-tips.sh && bash plugins/quality-gates/tests/test_topic_boundary.sh
+cd .claude/worktrees/qg-review-only-sdd-scope && chmod +x plugins/quality-gates/scripts/combine-tips.sh && bash plugins/quality-gates/tests/test_topic_boundary.sh
 ```
 
 Expected: PASS — 전부 `✓`, `Fail: 0`.
@@ -1406,7 +1406,7 @@ Expected: PASS — 전부 `✓`, `Fail: 0`.
 - [ ] **Step 5: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope
+cd .claude/worktrees/qg-review-only-sdd-scope
 git add plugins/quality-gates/scripts/combine-tips.sh plugins/quality-gates/tests/test_topic_boundary.sh
 git commit -q \
   -m "feat(qg): 끝점들을 순차 merge-tree 로 한 트리에 합친다" \
@@ -1438,7 +1438,7 @@ git log -n 1 --format='%h %s'
 - [ ] **Step 1: 변이 전 GREEN 을 확인한다 (기준선)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && git status --porcelain && bash plugins/quality-gates/tests/test_topic_boundary.sh | tail -1 && bash plugins/quality-gates/tests/test_seal_no_side_effects.sh | tail -1
+cd .claude/worktrees/qg-review-only-sdd-scope && git status --porcelain && bash plugins/quality-gates/tests/test_topic_boundary.sh | tail -1 && bash plugins/quality-gates/tests/test_seal_no_side_effects.sh | tail -1
 ```
 
 Expected: `git status` 빈 출력 · 두 락 다 `Fail: 0`. 여기가 GREEN 이 아니면 변이를 시작하지
@@ -1451,13 +1451,13 @@ Expected: `git status` 빈 출력 · 두 락 다 `Fail: 0`. 여기가 GREEN 이 
 `f=$(git merge-base "$BASE_REF" "$tip" 2>/dev/null)` 한 줄로).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh 2>&1 | grep -E '✗|Fail:' | head
+cd .claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_topic_boundary.sh 2>&1 | grep -E '✗|Fail:' | head
 ```
 
 Expected: **RED** — 최소 `F2 경계 = 앞 브랜치의 진짜 분기점` 이 `✗`. 복원:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && git checkout HEAD -- plugins/quality-gates/scripts/resolve-topic.sh && git diff HEAD --stat
+cd .claude/worktrees/qg-review-only-sdd-scope && git checkout HEAD -- plugins/quality-gates/scripts/resolve-topic.sh && git diff HEAD --stat
 ```
 
 - [ ] **Step 3: M2 (삭제) — `B_t` 2단계를 통째로 지운다**
@@ -1545,14 +1545,14 @@ topo-order 를 걸기 때문이다). **RED 가 나면 결정론이 발견 순서
 - [ ] **Step 11: 전부 복원됐는지 확인하고 M7 만 커밋한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && git diff HEAD --stat && bash plugins/quality-gates/tests/test_topic_boundary.sh | tail -1 && bash plugins/quality-gates/tests/test_seal_no_side_effects.sh | tail -1
+cd .claude/worktrees/qg-review-only-sdd-scope && git diff HEAD --stat && bash plugins/quality-gates/tests/test_topic_boundary.sh | tail -1 && bash plugins/quality-gates/tests/test_seal_no_side_effects.sh | tail -1
 ```
 
 Expected: `git diff HEAD --stat` 이 **`test_topic_boundary.sh` 한 파일만**(M7) · 두 락 다
 `Fail: 0`. 스크립트 셋에 변이가 남아 있으면 복원이 덜 된 것이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope
+cd .claude/worktrees/qg-review-only-sdd-scope
 git add plugins/quality-gates/tests/test_topic_boundary.sh
 git commit -q \
   -m "test(qg): 선언 없는 브랜치가 토픽에 안 들어오는지 재는 양의 짝" \
@@ -1580,7 +1580,7 @@ Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>"
 ```bash
 #!/usr/bin/env bash
 set -u
-W=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope
+W=.claude/worktrees/qg-review-only-sdd-scope
 BEFORE="${CLAUDE_JOB_DIR:?}/tmp/pr1-baseline.txt"
 AFTER="${CLAUDE_JOB_DIR:?}/tmp/pr1-after.txt"
 cd "$W" || exit 1
@@ -1608,7 +1608,7 @@ Expected: 「새로 RED」가 **비어 있다**. 새 파일은 `test_topic_bound
 - [ ] **Step 2: `# guards:` 선언이 공허해지지 않았는지 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh | tail -3
+cd .claude/worktrees/qg-review-only-sdd-scope && bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh | tail -3
 ```
 
 Expected: `Fail: 0`. 이 PR 은 `# guards:` 를 **선언하지 않으므로**(→ D-4) 이 락의 대상 집합이
@@ -1617,7 +1617,7 @@ Expected: `Fail: 0`. 이 PR 은 `# guards:` 를 **선언하지 않으므로**(�
 - [ ] **Step 3: 세 스크립트가 아무도 부르지 않는지 확인한다 (G-C2)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && grep -rn 'resolve-topic\.sh\|seal-worktree\.sh\|combine-tips\.sh' plugins shared .claude-plugin CLAUDE.md docs 2>/dev/null | grep -v '^docs/superpowers/' | grep -v '/tests/'
+cd .claude/worktrees/qg-review-only-sdd-scope && grep -rn 'resolve-topic\.sh\|seal-worktree\.sh\|combine-tips\.sh' plugins shared .claude-plugin CLAUDE.md docs 2>/dev/null | grep -v '^docs/superpowers/' | grep -v '/tests/'
 ```
 
 Expected: **히트는 스크립트 파일 자신뿐**(`plugins/quality-gates/scripts/<그 파일>`). 다른
@@ -1629,7 +1629,7 @@ Expected: **히트는 스크립트 파일 자신뿐**(`plugins/quality-gates/scr
 바꾼다. **`description` 은 건드리지 않는다** — 「2-gate」 문자열 이동은 PR5 다(§6.5.1 의 10·11번).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && grep -n '"version"' plugins/quality-gates/.claude-plugin/plugin.json
+cd .claude/worktrees/qg-review-only-sdd-scope && grep -n '"version"' plugins/quality-gates/.claude-plugin/plugin.json
 ```
 
 Expected: `"version": "7.7.0"`.
@@ -1652,7 +1652,7 @@ Expected: `"version": "7.7.0"`.
 - [ ] **Step 6: CHANGELOG 락을 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && bash shared/tests/test_changelog_integrity.sh | tail -3 && python3 plugins/quality-gates/scripts/check-changelog-korean-primary.py plugins/quality-gates/CHANGELOG.md; echo "rc=$?"
+cd .claude/worktrees/qg-review-only-sdd-scope && bash shared/tests/test_changelog_integrity.sh | tail -3 && python3 plugins/quality-gates/scripts/check-changelog-korean-primary.py plugins/quality-gates/CHANGELOG.md; echo "rc=$?"
 ```
 
 Expected: 둘 다 통과. 실패하면 문면을 고친다(형식 문제이지 설계 문제가 아니다).
@@ -1660,7 +1660,7 @@ Expected: 둘 다 통과. 실패하면 문면을 고친다(형식 문제이지 �
 - [ ] **Step 7: bump 와 CHANGELOG 를 커밋한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope
+cd .claude/worktrees/qg-review-only-sdd-scope
 git add plugins/quality-gates/.claude-plugin/plugin.json plugins/quality-gates/CHANGELOG.md
 git commit -q \
   -m "chore(qg): 7.7.0 — 스코프 기계 신설" \
@@ -1676,7 +1676,7 @@ git log --oneline -6
 한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && git log --oneline -- docs/superpowers/plans/2026-09-22-qg-scope-machine-pr1.md | head -3
+cd .claude/worktrees/qg-review-only-sdd-scope && git log --oneline -- docs/superpowers/plans/2026-09-22-qg-scope-machine-pr1.md | head -3
 ```
 
 Expected: 커밋 한 줄 이상. 실행 중에 계획을 고쳤으면 그 수정을 별도 커밋으로 남긴다 — 계획과
@@ -1688,7 +1688,7 @@ Expected: 커밋 한 줄 이상. 실행 중에 계획을 고쳤으면 그 수정
 **리뷰어에게 절대경로를 못 박는다** — 워크트리 세션에서 리뷰어가 메인 체크아웃의 동명 파일을
 보면 엉뚱한 것을 읽는다:
 
-> 리뷰 대상은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope`
+> 리뷰 대상은 `.claude/worktrees/qg-review-only-sdd-scope`
 > 의 `origin/main..HEAD` 다. 설계문서는 같은 워크트리의
 > `docs/superpowers/specs/2026-09-21-qg-target-derived-judgment-design.md` §6.2 · §6.4.1 · §11.
 > 특히 봐 달라: ⑴ `B_t` 2단계 발동 조건이 「1단계가 낸 집합에 안 들어가면」인가 ⑵ 머지된
@@ -1698,7 +1698,7 @@ Expected: 커밋 한 줄 이상. 실행 중에 계획을 고쳤으면 그 수정
 - [ ] **Step 10: push 하고 PR 을 연다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-review-only-sdd-scope && git push -u origin feature/qg-review-only-sdd-scope
+cd .claude/worktrees/qg-review-only-sdd-scope && git push -u origin feature/qg-review-only-sdd-scope
 ```
 
 PR 본문에 싣는 것:

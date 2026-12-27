@@ -283,7 +283,7 @@ population 총합 = 18 + 6 + 119 + 5 = 148 raw 후보. 아래 분류표는 축 1
 이전 판의 "조치 없음 grep" 은 그대로 두되(여전히 **필요**조건이다) **그것만으로는 부족하다**는 것이 재검토의 결론이다. 세 검사를 함께 돌린다 — ③이 이번 2라운드에서 #112·#116을 잡았다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 
 # ① 조치란이 비었거나 "조치 없음" 인 진짜/부분 사본 행 → 0건이어야 한다.
 #    (필요조건일 뿐이다. 이 검사만 돌리고 "미배정 0"이라 적은 것이 최초 판의 결함이었다.)
@@ -326,7 +326,7 @@ grep -oE '^\| [0-9]+ \| `[A-Za-z_][A-Za-z0-9_]*` \((py|sh)\)' "$CENSUS" \
 `knee.py`의 `canonical_of()`를 그대로 복사한 별도 probe로 이 리포의 심볼릭 링크 8개(`git ls-files -s | awk '$1=="120000"{print $4}'`) 전부를 개별 확인:
 
 - **8/8이 `None`이 아니었고**, 같은 정본을 가리키는 링크끼리 같은 문자열로 그룹핑됐다 — 3개 canonical 그룹(`shared/codex/detect_codex.sh` ×3, `shared/codex/prompt-preamble.md` ×3, `shared/codex/codex_findings_to_yaml.py` ×2), 표대로.
-- macOS `resolve()`의 `/tmp`→`/private/tmp` 문제는 **이 코퍼스에서는 미발현**이다 — 정본이 전부 리포 안(`shared/codex/`)에 있고 `ROOT`(`/Users/jeonghokim/Downloads/devbrew`) 자체가 `resolve()`해도 자기 자신과 같음을 확인했다(심볼릭 경로 성분 없음).
+- macOS `resolve()`의 `/tmp`→`/private/tmp` 문제는 **이 코퍼스에서는 미발현**이다 — 정본이 전부 리포 안(`shared/codex/`)에 있고 `ROOT`(`<레포 루트>`) 자체가 `resolve()`해도 자기 자신과 같음을 확인했다(심볼릭 경로 성분 없음).
 - **코퍼스 필터 생존 확인**: `git ls-files | grep -E '^(plugins|shared)/' | grep -vE '/(fixtures|mocks|harness)/' | wc -l` = **441**, `knee.py --summary`의 "스캔 441파일"과 정확히 일치 — 빈 코퍼스 fail-open 아님.
 
 면제 술어 정상 — 이하 숫자는 유효하다.

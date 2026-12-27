@@ -169,7 +169,7 @@ D15. 사실 — 이 Mac 의 `hc machine ls` 는 2026-12-09 비어 있다. hc 0.1
 >
 > 참고: 확인했지만 지적으로 올리지 않은 것들이다.
 > - 「(사용자 확인)」이 붙은 문장 열한 개를 하나씩 대조했다. 모두 audit `## 2. 질문 전체` 라운드 2–4 의 「고름」 풀이와 글자 그대로 맞는다.
-> - 「이 나눔을 그쪽에서도 사용자가 확인했다」는 ground truth 밖의 주장이다. 그래서 상대 세션의 audit 을 직접 열어 보았다. 90–92줄에 「devbrew 전체로 넓힘」을 사용자가 고른 기록이 있어 사실로 확인했다(/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-hc-leverage/docs/superpowers/intent/2026-12-09-conductor-hc-leverage-intent.audit.md).
+> - 「이 나눔을 그쪽에서도 사용자가 확인했다」는 ground truth 밖의 주장이다. 그래서 상대 세션의 audit 을 직접 열어 보았다. 90–92줄에 「devbrew 전체로 넓힘」을 사용자가 고른 기록이 있어 사실로 확인했다(docs/superpowers/intent/2026-12-09-conductor-hc-leverage-intent.audit.md).
 > - 아래 셋은 초안의 「다시 검증할 것」 절에 이미 밝혀져 있어 따로 올리지 않았다.
 >   - 「#392 · #393」이 사용자가 말한 「이슈 하나」와 같은지 확인하지 않았다는 점
 >   - 「E2의 대시보드」를 「artifact-dashboard 로드맵의 대시보드 쪽」으로 바꿔 쓴 점
@@ -216,7 +216,7 @@ D15. 사실 — 이 Mac 의 `hc machine ls` 는 2026-12-09 비어 있다. hc 0.1
 >   disposition: fix
 >   summary: "초안은 정리 일을 어떻게 나눌지 저자가 정한 대로 이미 확정된 것처럼 쓴다. 이 일이 남은 워크트리 보이기와 이미 쌓인 것 거두기를 맡는다고 적었는데, 누수 수리 설계는 쌓인 것 정리를 머지 뒤 자기 쪽에서 하겠다고 미뤄 두었다. 이 사실이 초안에서 빠져 있어, 정리 길이 두 갈래로 갈라질 수 있다."
 >   edit_scope: "#__doc__"
->   evidence: "초안: 「그 설계는 … 남은 워크트리를 보이는 것 · 이미 쌓인 것을 지우는 것은 하지 않는다고 적었다. 그 경계에서 남은 워크트리를 보이는 것 · 이미 쌓인 것을 거두는 것을 이어 붙이되」 — 이 문장에는 (사용자 확인)이 없다. 사용자 원문: 「잘 사용해서 갈라지지 않게 해줘 하나를 잘 만들라는거야」. 리포에서 확인한 것: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/tmp-cleanup/docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md 의 48행 Non-goals 「이미 쌓인 것(…)을 지우기. 머지 뒤 따로 보이고 확인받아 지운다.」, 227행 미룸 「이미 쌓인 것 정리 — 머지 뒤 사용자에게 수 · 크기를 보이고 확인받아 지운다.」, 228행 「worktree 자리 통일 · 중첩 금지 · 읽기 화면에 보이기 — 이번 정리로 다시 쌓이면 새 이슈로.」"
+>   evidence: "초안: 「그 설계는 … 남은 워크트리를 보이는 것 · 이미 쌓인 것을 지우는 것은 하지 않는다고 적었다. 그 경계에서 남은 워크트리를 보이는 것 · 이미 쌓인 것을 거두는 것을 이어 붙이되」 — 이 문장에는 (사용자 확인)이 없다. 사용자 원문: 「잘 사용해서 갈라지지 않게 해줘 하나를 잘 만들라는거야」. 리포에서 확인한 것: docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md 의 48행 Non-goals 「이미 쌓인 것(…)을 지우기. 머지 뒤 따로 보이고 확인받아 지운다.」, 227행 미룸 「이미 쌓인 것 정리 — 머지 뒤 사용자에게 수 · 크기를 보이고 확인받아 지운다.」, 228행 「worktree 자리 통일 · 중첩 금지 · 읽기 화면에 보이기 — 이번 정리로 다시 쌓이면 새 이슈로.」"
 >   replacement: "나눔 문장을 지금 읽은 경계로 바꿔 적는다. 누수 수리 설계는 쌓인 것 정리를 머지 뒤 자기 쪽에서 하겠다고 미뤄 두었고, 보이기는 다시 쌓이면 새 이슈로 넘긴다고 적었다는 사실을 함께 싣는다. 그리고 「이 일이 무엇을 이어받을지는 그 브랜치의 지금 모습과 맞춰 정한다. 정리 길은 하나여야 한다」로 열어 둔다."
 >   if_unfixed: "하류는 이 일이 이미 쌓인 것까지 거둔다고 읽고 거두는 장치를 만든다. 누수 수리 쪽도 머지 뒤 따로 보이고 지우는 일을 하므로, 정리 길이 둘로 갈라진다. 사용자가 막아 달라고 한 바로 그 결과다."
 > ```
@@ -226,7 +226,7 @@ D15. 사실 — 이 Mac 의 `hc machine ls` 는 2026-12-09 비어 있다. hc 0.1
 > ```
 >
 > 참고(처분 없음, 확인만 함):
-> - 다른 세션이 이 나눔을 그쪽에서도 확인했다는 초안의 주장은 리포 근거가 있다. /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-hc-leverage/docs/superpowers/intent/2026-12-09-conductor-hc-leverage-intent.audit.md 의 98행과 114행에 「고름」과 「이 세션에서 직접 확인받았다」가 있다.
+> - 다른 세션이 이 나눔을 그쪽에서도 확인했다는 초안의 주장은 리포 근거가 있다. docs/superpowers/intent/2026-12-09-conductor-hc-leverage-intent.audit.md 의 98행과 114행에 「고름」과 「이 세션에서 직접 확인받았다」가 있다.
 > - (사용자 확인)이 붙은 문장 11개는 모두 라운드 2·3·4 의 「고름」 풀이에서 찾았다.
 > - 사용자 원문의 요구는 모두 초안에 담겨 있다. 폴더를 묻지 않는 문제, 다른 기계를 잘 안 쓰는 문제, 위치를 막지 않는 약속, 하나로 거두기, E2 와 따로 가며 이어서 고치게 넘기기, 다른 세션에 맡기고 서로 소통하기, 잊는 쪽 고치기, 대시보드 보이기, 더 성능 높은 모델의 기안이 그것이다.
 > - 이전 라운드 지적(3720b2b7#r1.1)은 내용을 받지 못해 supersedes 를 달지 않았다.
@@ -251,7 +251,7 @@ D15. 사실 — 이 Mac 의 `hc machine ls` 는 2026-12-09 비어 있다. hc 0.1
 >
 > f1 은 실재하는 결함이라 확인했다. 처분은 `fix` 그대로 두고 올리지 않았다.
 >
-> **설계 문서에서 확인한 것** (/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/tmp-cleanup/docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md)
+> **설계 문서에서 확인한 것** (docs/superpowers/specs/2026-12-09-tmp-cleanup-leaks-design.md)
 > - 48행 Non-goals: 「이미 쌓인 것(…)을 지우기. 머지 뒤 따로 보이고 확인받아 지운다.」
 > - 227행: 「이미 쌓인 것 정리 — 머지 뒤 사용자에게 수 · 크기를 보이고 확인받아 지운다.」
 > - 228행: 「worktree 자리 통일 · 중첩 금지 · 읽기 화면에 보이기 — 이번 정리로 다시 쌓이면 새 이슈로.」
@@ -281,7 +281,7 @@ D15. 사실 — 이 Mac 의 `hc machine ls` 는 2026-12-09 비어 있다. hc 0.1
 >
 > **Checks I made (layer 1)**
 > - **"(사용자 확인)" sentences:** All 11 match a line the user picked (marked 「고름」) in rounds 2 to 4 of the question record. That includes the clauses in parentheses, such as "(.claude)" and "(#392 · #393)". So none of them is a guess written up as the user's decision.
-> - **The sentence with no "(사용자 확인)" mark:** The draft says "이 나눔을 그쪽에서도 사용자가 확인했다". The user's text here does not support it. The other session's audit file does, as I read the earlier reviewers' notes in this session's audit (/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hc-workspace-convention/docs/superpowers/intent/2026-12-09-hc-workspace-convention-intent.audit.md, lines 172 and 229). The draft uses the sentence to report another session's status, not to add a requirement. So it is not an unfounded addition.
+> - **The sentence with no "(사용자 확인)" mark:** The draft says "이 나눔을 그쪽에서도 사용자가 확인했다". The user's text here does not support it. The other session's audit file does, as I read the earlier reviewers' notes in this session's audit (docs/superpowers/intent/2026-12-09-hc-workspace-convention-intent.audit.md, lines 172 and 229). The draft uses the sentence to report another session's status, not to add a requirement. So it is not an unfounded addition.
 > - **Open choices:**
 >   - The draft keeps these explicitly open: the root folder's default name, where and in what form the record lives, and list versus command.
 >   - It also keeps open which part of the ongoing cleanup fix this work takes over. The draft says this is decided against that branch's current state. The earlier finding (that the draft had already decided this work's share) is no longer in the current draft.

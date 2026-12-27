@@ -129,7 +129,7 @@ spec 이 함의하지만 어느 Task 의 정상 경로 테스트도 건드리지
 ```bash
 #!/bin/bash
 # baseline.sh <out.tsv> — 파일별 rc 와 실패 줄 수. rc 만 잡으면 이미 RED 인 파일 안의 새 실패가 숨는다.
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/unify-command-surface || exit 1
+cd .claude/worktrees/unify-command-surface || exit 1
 out="$1"; : > "$out" || exit 1
 run_capped() { perl -e 'alarm shift; exec @ARGV' 900 "$@"; }
 git ls-files -- ':(glob)plugins/*/tests/test_*.sh' ':(glob)shared/tests/test_*.sh' | while IFS= read -r t; do
@@ -996,7 +996,7 @@ Repo-wide section is expected RED until the migration tasks land." -- shared/ent
 #!/usr/bin/env python3
 """Task 3 기계적 개명. `--apply` 없이 돌리면 바꿀 파일과 건수만 낸다."""
 import os, subprocess, sys
-ROOT = "/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/unify-command-surface"
+ROOT = ".claude/worktrees/unify-command-surface"
 MAP = [("conducting-interview", "spec-interview"), ("framing-requests", "request-framing"),
        ("reviewing-spec", "spec-review"), ("auditing-plugins", "plugin-audit")]
 SCOPE = ("plugins/spec-distill/", "plugins/plugin-audit/", "plugins/project-init/", "shared/")
@@ -1957,7 +1957,7 @@ git commit -m "docs(spec): skill-only surface — qg handoff report (rules · lo
 ```bash
 ISO="$HOME/.claude/sdd-mirror/unify-command-surface/measure/iso"; rm -rf "$ISO"; mkdir -p "$ISO"
 CLAUDE_CONFIG_DIR="$ISO" claude plugin marketplace list            # 0개여야 한다 — 아니면 멈춘다
-CLAUDE_CONFIG_DIR="$ISO" claude plugin marketplace add /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/unify-command-surface
+CLAUDE_CONFIG_DIR="$ISO" claude plugin marketplace add .claude/worktrees/unify-command-surface
 for p in spec-distill plugin-audit project-init; do CLAUDE_CONFIG_DIR="$ISO" claude plugin install "$p@devbrew" -s user -y; done
 find "$ISO/plugins/cache" -name entry_preflight.py -exec ls -l {} \;   # 일반 파일 셋(링크 아님)
 claude plugin marketplace list | wc -l                                # 실제 쪽 개수가 그대로인지
@@ -1972,7 +1972,7 @@ Expected: 격리 쪽 첫 목록은 0개다. 설치 뒤 캐시 안 `entry_preflig
 # run_m.sh <label> <prompt> [ENV=VAL ...] — 격리 설치본에서 headless 1회, 기본 권한 모드
 M="$HOME/.claude/sdd-mirror/unify-command-surface/measure"; ISO="$M/iso"
 label="$1"; prompt="$2"; shift 2
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/unify-command-surface || exit 1
+cd .claude/worktrees/unify-command-surface || exit 1
 env CLAUDE_CONFIG_DIR="$ISO" "$@" claude -p "$prompt" --model haiku --permission-mode default --max-turns 4 \
   --output-format stream-json --verbose > "$M/out-$label.jsonl" 2> "$M/err-$label.txt"
 echo "rc=$?"
@@ -2003,7 +2003,7 @@ PY
 
 - [ ] **Step 4: M4 를 사용자에게 넘긴다** — 다음 절차를 그대로 보여 주고, 사용자의 결과 보고를 기다린다.
 
-> M4 (대화형, 사용자 실행): ① 이 워크트리 디렉토리에서 새 Claude Code 세션을 열고 `/spec-distill:spec-interview @docs/superpowers/interview/2026-10-08-unify-command-surface-interview.md` 를 친다 → `[spec-distill] seed 원문 대조: seed=… · audit=…` 줄이 나오면 첫 질문 전에 멈춰도 된다. ② main 체크아웃(`/Users/jeonghokim/Downloads/devbrew`)에서 같은 명령을 친다 → `'@…' 를 읽지 못했다 — 시도: …` 문구가 나와야 한다. 두 결과(그대로 붙여넣기)를 알려 주세요.
+> M4 (대화형, 사용자 실행): ① 이 워크트리 디렉토리에서 새 Claude Code 세션을 열고 `/spec-distill:spec-interview @docs/superpowers/interview/2026-10-08-unify-command-surface-interview.md` 를 친다 → `[spec-distill] seed 원문 대조: seed=… · audit=…` 줄이 나오면 첫 질문 전에 멈춰도 된다. ② main 체크아웃(`<레포 루트>`)에서 같은 명령을 친다 → `'@…' 를 읽지 못했다 — 시도: …` 문구가 나와야 한다. 두 결과(그대로 붙여넣기)를 알려 주세요.
 
 - [ ] **Step 5: 기록 · 정리 · 커밋**
 
@@ -2019,7 +2019,7 @@ git commit -m "docs(spec): skill-only surface — §7 measurements (M1–M6, E0)
 ### Task 14: 종료 — 기준선 대조 · 범위 확인 · 메모리
 
 **Files:**
-- Modify: 메모리 `/Users/jeonghokim/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/` 의 옛 호출 이름 줄 · `MEMORY.md`
+- Modify: 메모리 `~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/` 의 옛 호출 이름 줄 · `MEMORY.md`
 - Modify (필요할 때만): 네 `plugin.json` · `CHANGELOG.md` 의 번호
 
 **Interfaces:**
@@ -2063,7 +2063,7 @@ Expected: qg diff 3 files. 각 플러그인의 branch 번호가 `origin/main` �
 - [ ] **Step 3: 메모리(AC14)**
 
 ```bash
-grep -rn -E '/interview|conducting-interview|framing-requests|reviewing-spec|auditing-plugins' /Users/jeonghokim/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/ | cut -c1-200
+grep -rn -E '/interview|conducting-interview|framing-requests|reviewing-spec|auditing-plugins' ~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/ | cut -c1-200
 ```
 줄마다 판단한다.
 - 사용자가 칠 호출 안내(`/interview @…`)는 `/spec-distill:spec-interview @…` 로 고친다.

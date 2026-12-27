@@ -18,7 +18,7 @@
 - 설계문서에서 고치는 것은 Task 4 의 한 줄뿐이다. 구현하다 미룬 것이 생기면 `## 미룸` 표에 더한다.
 - 설치본이 바뀌지 않는다. 고치는 `plugins/` · `shared/` 파일은 테스트 둘뿐이고, `shared/tests/` 를 싣는 링크는 없다(2026-12-25 확인). 그래서 `plugin.json` 의 판과 `CHANGELOG.md` 를 고치지 않는다.
 - 새 테스트 파일이나 새 검사를 만들지 않는다(D8). 테스트를 고치기 전에 `docs/testing.md` 를 읽는다.
-- 전체 스위트는 돌리지 않는다. 테스트는 한 번에 하나씩, `uptime` 의 1분 부하가 25 아래일 때만 시작한다. python 테스트는 `python3 -m unittest <경로>` 로 돌려 「Ran n tests」 를 확인한다. 스위트를 꼭 돌려야 하면 이 줄로만 돌린다: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <이름> --wait 1800 -- bash -c '<스위트 명령>'`
+- 전체 스위트는 돌리지 않는다. 테스트는 한 번에 하나씩, `uptime` 의 1분 부하가 25 아래일 때만 시작한다. python 테스트는 `python3 -m unittest <경로>` 로 돌려 「Ran n tests」 를 확인한다. 스위트를 꼭 돌려야 하면 이 줄로만 돌린다: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <이름> --wait 1800 -- bash -c '<스위트 명령>'`
 - 사본과 클론은 레포 밖의 `$TMPDIR` 에 만들고 끝나면 지운다. `PYTHONDONTWRITEBYTECODE=1` 로 돌린다.
 - 커밋은 pathspec 으로 한다. 글에 `Spec: docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md` 줄을 두고 그 아래에 세션 지침의 끝줄을 붙인다.
 
@@ -119,7 +119,7 @@ fi
   - `CITE_FILES` 를 채우는 `find` · `n_entry` 의 `find` · 「python 사본은 셋이다(실측)」 의 `grep -rl` 을 위 함수 호출로 바꾼다. 단언과 라벨은 그대로다.
   - 「spec-distill README Law 1 이 같은 사실」 단언을 이것으로 바꾼다: `assert_contains "$(cat plugins/spec-distill/README.md)" "$FACT" "spec-distill README 가 같은 사실을 말한다"`
 
-  같은 고침이 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/report/E2/deferred-536/536-first--test_governance_no_capability_caps.patch` 에 있다. `git apply --check` 가 통과하면 그것을 넣어도 된다(2026-12-25 main `0a0b6810e` 에서 통과).
+  같은 고침이 `.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/report/E2/deferred-536/536-first--test_governance_no_capability_caps.patch` 에 있다. `git apply --check` 가 통과하면 그것을 넣어도 된다(2026-12-25 main `0a0b6810e` 에서 통과).
 
 - [ ] **Step 3: 다시 본다** — `bash $TMPDIR/ac8.sh`. Expected: rc `0` · `0` · `1`(실패 줄은 「spec-distill README 가 같은 사실을 말한다」 하나). Files 의 두 테스트도 돌린다. Expected: 둘 다 `Fail: 0`, 선언 검사 출력에 이 파일의 글롭 여섯이 저마다 「실제 n건을 덮는다」
 
@@ -284,7 +284,7 @@ Expected: 넷 다 1 이상
   - 설계 `## 있는 것 검토` 가 고른 것을 썼는지: README 가 `marketplace.json` 의 문구를 그대로 쓰는가, `test_charter_citations.sh` 의 경로 확인이 그대로인가, 새 검사를 만들지 않았는가.
   - 지운 단언이 승인받은 행과 같은가.
 
-- [ ] **Step 4: 미룬 것을 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표에 올리고 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md <보고 파일>` 의 경고를 사용자에게 보인다. PR 본문(한국어)에는 승인 표와 설계 「테스트할 자리」 의 AC8 행을 싣는다.
+- [ ] **Step 4: 미룬 것을 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표에 올리고 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md <보고 파일>` 의 경고를 사용자에게 보인다. PR 본문(한국어)에는 승인 표와 설계 「테스트할 자리」 의 AC8 행을 싣는다.
 
 - [ ] **Step 5: PR 번호가 나오면 처분표와 기록을 채운다** — PR 은 리더가 연다.
 
@@ -302,4 +302,4 @@ Expected: 셋째 명령은 아무것도 내지 않고 넷째는 `1`(머리의 �
 
 ## 하위 agent 를 띄울 때
 
-보내는 글에 `리더 모델: Opus 5.6` 줄과 Global Constraints 의 스위트 잠금 줄을 그대로 싣는다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽고 한 칸 위는 표준 → 센 → 최상이다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/model_tier.py tier <top|strong|standard> --leader "Opus 5.6"` 이 낸 모델과 추론 강도를 Agent 호출의 `model` · `effort` 에 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 등급을 옮겼으면 고른 등급과 이유를 한 줄 알린다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다. 가벼운 등급과 리더보다 높은 모델은 사용자가 말한 일에만 쓴다.
+보내는 글에 `리더 모델: Opus 5.6` 줄과 Global Constraints 의 스위트 잠금 줄을 그대로 싣는다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽고 한 칸 위는 표준 → 센 → 최상이다. 띄울 때마다 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/model_tier.py tier <top|strong|standard> --leader "Opus 5.6"` 이 낸 모델과 추론 강도를 Agent 호출의 `model` · `effort` 에 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 등급을 옮겼으면 고른 등급과 이유를 한 줄 알린다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다. 가벼운 등급과 리더보다 높은 모델은 사용자가 말한 일에만 쓴다.

@@ -45,7 +45,7 @@
 - **테스트를 고치는 일은 리뷰어 프로필을 고치는 일만큼 조심한다(CLAUDE.md).** 고친 기존 테스트마다 고치기 전에 잡던 것을 고친 뒤에도 잡는지 사본에 변이를 넣어 한 번 보인다. 변이는 커밋한 뒤 `git clone --no-local <이 worktree> <임시 폴더>` 사본에서만 넣고, `PYTHONDONTWRITEBYTECODE=1` 로 돌린다.
 - **고치지 않는 파일.** `plugins/plugin-audit/tests/` 아래 전부(E4 의 예약 — `test_run_own_tests.py` 포함). `plugins/quality-gates/tests/` 에서는 `test_codex_backward_compat.sh` 만. `plugins/spec-distill/references/conducting.md` 는 142행의 스위트 대조 설명 한 자리만. 느린 넷 · `test_finish_pr_merge.sh` · `test_control_plane.sh` 는 한 글자도 바꾸지 않는다.
 - **전체 스위트는 돌리지 않는다.** 지휘자의 머지 전 대조가 돈다. 과제 1 의 관측처럼 무거운 대상을 돌릴 때는 공유 잠금 아래에서만:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <담당자 이름> --wait <초> -- bash -c '<명령>'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <담당자 이름> --wait <초> -- bash -c '<명령>'`
   (지휘자의 대조와 같은 잠금이다). 못 잡으면 같은 스크립트의 `show --lock <같은 경로>` 출력(주인 · 잡은 시각)을 보고하고 멈춘다. 셸 호출 상한(10분)을 넘을 실행은 Bash 백그라운드로 띄우고 끝 알림을 기다린다. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다. 파일 하나짜리 테스트는 잠금 없이 돌린다.
 - **판 번호.** spec-distill 의 판은 「머지 직전 기본 브랜치의 판 위의 다음 minor」 다 — 숫자를 박지 않는다. 계획을 쓸 때 기본 브랜치는 8.30.0 이다. 합치기 전에 `git diff origin/main -- plugins/spec-distill/.claude-plugin/plugin.json` 로 기준 쪽 판을 직접 견준다(같은 판으로 올린 두 PR 은 충돌 없이 합쳐진다).
 - **기록 · 임시 파일 자리.** 담당자의 임시 파일 · 보고는 지휘자가 준 TMPDIR 에 셸로 쓴다(Write · Edit 도구는 그 폴더에 못 쓴다). 셸로도 막히면 이 worktree 의 `.claude/tmp/<담당자 이름>/` 을 쓰고 `git check-ignore -q` 로 무시되는지 먼저 본다. 공유 임시 폴더를 glob 으로 지우지 않는다.
@@ -154,7 +154,7 @@ git diff --stat origin/main HEAD -- . ':!docs'   # 빈 출력 — 이 브랜치�
 계획 1 의 대조 두 번의 출력에서 「양쪽 다 있는 실패」 를 읽어 교집합을 낸다.
 
 ```bash
-D=/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/report/E1
+D=.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/report/E1
 python3 -c 'import sys
 def both(p):
     for l in open(p, encoding="utf-8"):
@@ -720,6 +720,6 @@ git commit -m "chore(spec-distill): 판을 올리고 지휘 절차서의 스위�
 
 리뷰 보고는 git 이 추적하지 않는 파일에 적는다 — 지휘자가 준 TMPDIR 의 `e1-plan2-ac-report.md`(쓸 수 없으면 이 worktree 의 `.claude/tmp/<담당자 이름>/e1-plan2-ac-report.md` — `git check-ignore -q` 로 확인). 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다 — 올릴 행을 보고에 적고 지휘자가 올린다. PR 을 만들기 전에
 
-`python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/check_bundle_coverage.py --impl <이 worktree>/docs/superpowers/specs/2026-11-21-suite-time-cut-design.md <보고 파일 경로> --acs "AC14~AC20 · AC24 · AC28 · AC30"`
+`python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/check_bundle_coverage.py --impl <이 worktree>/docs/superpowers/specs/2026-11-21-suite-time-cut-design.md <보고 파일 경로> --acs "AC14~AC20 · AC24 · AC28 · AC30"`
 
 을 돌려 경고를 사용자에게 보인다.

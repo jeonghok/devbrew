@@ -5,9 +5,12 @@
 
 ## [Unreleased]
 
+### Removed
+- 함께 싣는 `legacy_names.py` 에서 부르는 곳이 없던 함수 둘(`head_keys` · `seed_audit_topic`)을 뺐다. 동작은 그대로다.
+
 ### Changed
 - 함께 싣는 `reclaim.py` 에 git 이 무시하는 파일을 보이는 함수가 더해졌다. spec-distill 의 작업 폴더 정리가 쓴다. quality-gates 의 동작은 그대로다.
-- 함께 싣는 `repo_defaults.py` 와 `legacy_names.py` 에서 부르는 곳이 없는 함수와 상수(`read_repo_file` · `TEXT_KEYS` · `COUNT_KEYS` · `head_keys`)를 지웠다. 동작은 그대로다.
+- 함께 싣는 `repo_defaults.py` 에서 부르는 곳이 없는 함수와 상수(`read_repo_file` · `TEXT_KEYS` · `COUNT_KEYS`)를 지웠다. 동작은 그대로다.
 - `gh-repo.sh` 의 설명 글을 고쳤다. 동작은 그대로다.
 
 ### Fixed

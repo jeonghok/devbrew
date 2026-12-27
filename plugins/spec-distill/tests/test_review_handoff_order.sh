@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/brief-handoff.md
+# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/skills/intent-sync/SKILL.md
 #
 # AC8 · AC16 — 핸드오프 자리(interview 의 다음 단계 줄 · brief 템플릿 §7 · spec-review description)가
-# brainstorming → `spec-distill:spec-review` → writing-plans 순서를 싣고, `spec-review` 의 게이트 없는
-# 두 종료 경로가 같은 복귀 지시로 끝나는가. spec-review 승인 게이트(로드맵 에픽의 이어 가는 게이트) · 다음 단계 줄 · 정지 요건도 잰다.
+# brainstorming → `spec-distill:spec-review` → writing-plans 순서를 싣고, `spec-review` 의 대상
+# 부재 종료가 복귀 지시로 끝나는가. spec-review 승인 게이트(로드맵 에픽의 이어 가는 게이트) · 다음 단계 줄 · 정지 요건도 잰다.
 #
 # **정적 락이다.** 문구의 존재와 순서만 증명한다 — 오케스트레이터가 그 문구대로 부르는지는
 # 재지 못한다(AC14 수동 e2e 몫). 게이트 없는 종료의 «실행 출력»은
@@ -16,12 +16,14 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 FIN="$ROOT/plugins/spec-distill/skills/context-build/references/finishing.md"
 TPL="$ROOT/plugins/spec-distill/templates/interview-brief-template.md"
 SKILL="$ROOT/plugins/spec-distill/skills/spec-review/SKILL.md"
+ISK="$ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
   echo "plugins/spec-distill/templates/interview-brief-template.md"
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
   echo "plugins/spec-distill/references/brief-handoff.md"
+  echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
@@ -179,8 +181,18 @@ if nonempty "다음 단계 줄" "$ONE"; then
     assert_contains "$OTHER" "「${POINT_CM}」" "F4 AC3: 다른 다음 단계의 줄이 공통 지시 절을 가리키는 문장을 싣는다"
     assert_contains "$OTHER" '줄에는 공통 지시를 글자로 싣지 않고' "F4 AC3: 공통 지시를 글자로 싣지 않는다고 적는다"
     GOT_CM="$(bh_items "$BH" '공통 지시')"
-    assert_eq "$GOT_CM" "$(cat "$TMP/want_cm.txt")" "F4 AC3: 공통 지시 절이 세 문장을 싣는다"
-    assert_eq "$(bh_lines "$BH" '공통 지시')" "3" "F4 AC3: 공통 지시 절에 그 세 문장 말고 다른 줄이 없다"
+    assert_eq "$(printf '%s\n' "$GOT_CM" | sed -n '1,3p')" "$(cat "$TMP/want_cm.txt")" "F4 AC3: 공통 지시 절이 세 문장으로 시작한다"
+    assert_eq "$(printf '%s\n' "$GOT_CM" | grep -c .)" "4" "F4 AC3: 공통 지시 절의 문장은 넷이다"
+    assert_eq "$(bh_lines "$BH" '공통 지시')" "4" "F4 AC3: 공통 지시 절에 그 네 문장 말고 다른 줄이 없다"
+    # 의도 맞추기는 넷째 문장을 첫 구절로 찾는다 — 그 구절을 의도 맞추기의 글에서 뽑아 견준다
+    KEY="$(grep -F '`## 공통 지시` 에서 「' "$ISK" || true)"
+    KEY="${KEY#*'`## 공통 지시` 에서 「'}"; KEY="${KEY%%'」 으로 시작하는 불릿'*}"
+    if nonempty "의도 맞추기가 가리키는 공통 지시의 첫 구절" "$KEY"; then
+      case "$(printf '%s\n' "$GOT_CM" | sed -n '4p')" in
+        "$KEY"*) ok "공통 지시의 넷째 문장이 의도 맞추기가 가리키는 첫 구절로 시작한다" ;;
+        *) no "공통 지시의 넷째 문장이 의도 맞추기가 가리키는 첫 구절로 시작하지 않는다 («${KEY}»)" ;;
+      esac
+    fi
     k=0
     while IFS= read -r s; do
       k=$((k + 1))
@@ -217,7 +229,7 @@ if nonempty "description" "$DESC"; then
   assert_contains "$DESC" "path as the argument" "description: 설계문서 경로를 인자로 받는다고 적는다"
 fi
 
-# ── AC16 — 게이트 없는 두 종료 경로 ──────────────────────────────────────────
+# ── AC16 — 게이트 없는 종료(대상 부재) ────────────────────────────────────────
 STEPA="$(grep -E '^> `\[spec-distill\] 리뷰 없이 끝났다 ' "$SKILL" || true)"
 na="$(printf '%s' "$STEPA" | grep -c . || true)"
 if [ "$na" = "1" ]; then
@@ -227,10 +239,6 @@ if [ "$na" = "1" ]; then
   esac
 else
   no "대상 부재 advisory 인용 줄이 ${na}개 — 정확히 하나여야 한다"
-fi
-FENCE="$(awk 'index($0,"<!-- review-entry:begin -->"){f=1;next} index($0,"<!-- review-entry:end -->"){f=0} f' "$SKILL")"
-if nonempty "진입 펜스" "$FENCE"; then
-  assert_contains "$FENCE" "$RETURN_TAIL" "진입 펜스가 복귀 지시 문장을 갖는다"
 fi
 
 # ── spec-review 승인 게이트 2단계 — 로드맵 에픽의 이어 가는 게이트 · 다음 단계 줄 · 「/new 후」 정지 요건 ─────

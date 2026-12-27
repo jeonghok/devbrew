@@ -39,11 +39,13 @@ from __future__ import annotations
 
 import argparse
 import os
+import stat
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from state_path import frontmatter_scalars, inside_root, intent_dirs, worktree_root  # noqa: E402
+from state_path import (OUTSIDE_REASONS, frontmatter_scalars, git_tree, inside_root, intent_dirs,  # noqa: E402
+                        physical_cwd_prefix, said_at)
 import brief_body  # noqa: E402
 import raw_source as rs  # noqa: E402
 import section6  # noqa: E402
@@ -63,10 +65,16 @@ R_UNSAFE = "상태 파일의 기록 경로가 작업 트리 밖이거나 링크�
 R_UNSAFE_ARG = "기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
 R_MISSING_ARG = "기록 파일이 없다 — %s"
 R_MISSING_NONGIT = "기록 파일이 없다 — %s (git 이 아닌 폴더라 의도 폴더 %s 와 작업 폴더 기준으로 찾았다)"
+R_UNSAFE_UNCHECKED = "작업 트리를 확인하지 못했다 — %s (기록 경로 %s)"
+R_MISSING_UNCHECKED = ("기록 파일을 찾지 못했다 — %s (작업 트리를 확인하지 못했다 — %s. "
+                       "의도 폴더 %s 와 작업 폴더 기준으로만 찾았다)")
 R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
+R_STATE_UNCHECKED = ("작업 트리를 확인하지 못했다 — %s (상태 파일의 기록 경로 %s 를 상태 파일 폴더 안에서 찾지 못했고, "
+                     "그 밖은 확인하지 않았다)")
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
 R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
 R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
+R_UNCHECKED = "기록 파일을 확인하지 못했다 — %s: %s"
 R_SHAPE = "첫 칸 꼴 자체가 brief 문법에 걸린다 — %s"
 E_NO_FILE = "파일이 없다 — %s"
 E_NO_STATE = "상태 파일이 없다 — %s"
@@ -87,7 +95,9 @@ def is_record(path: str) -> bool:
 
 
 def recorded(state_path: Path) -> "Path | None":
-    """상태 파일 머리의 `intent_record:` 가 가리키는 기록 파일. 칸이 없거나 비었거나 `없음` 이면 None."""
+    """상태 파일 머리의 `intent_record:` 가 가리키는 기록 파일. 칸이 없거나 비었거나 `없음` 이면 None.
+    git 의 작업 트리가 아니면 기준은 상태 파일의 폴더다. git 이 거부해 그 폴더를 쓴 때는 그것이 작업 트리의 루트인지 모르므로,
+    거기서 찾지 못한 기록을 「없다」 · 「밖이다」 라고 하지 않고 git 의 말을 낸다."""
     state_path = Path(state_path)
     fm = frontmatter_scalars(state_path)
     if fm is None:
@@ -95,7 +105,31 @@ def recorded(state_path: Path) -> "Path | None":
     value = fm.get(STATE_KEY, "")
     if not value or value == RECORD_NONE:
         return None
-    return record_at(worktree_root(str(state_path.parent))[0], value, R_UNSAFE, R_MISSING)
+    top, kind, said = git_tree(state_path.parent)
+    root = Path(top) if kind == "ok" else state_path.parent.resolve()
+    if kind == "unknown" and not _found_below(root, value):
+        folder = physical_cwd_prefix(os.path.abspath(str(state_path.parent)), os.getcwd())
+        raise RecordRefused(R_STATE_UNCHECKED % (said_at(folder, said), value))
+    return record_at(root, value, R_UNSAFE, R_MISSING)
+
+
+def _found_below(root: Path, value: str) -> bool:
+    """`root` 아래의 `value` 자리에 무엇이든(끊긴 링크도) 있는가. `..` 이 든 값은 자리를 보지 않고 거절할 값이라 참으로 둔다.
+    확인하지 못한 자리는 `_checked_mode` 가 거절한다."""
+    path = root / value
+    if ".." in path.parts:
+        return True
+    if root != path and root not in path.parents:
+        return False
+    return os.path.lexists(str(path)) or _checked_mode(path, value) is not None
+
+
+def _checked_mode(path: Path, value: str) -> "int | None":
+    """`path` 의 `st_mode`, 없으면 None. 확인하지 못하면(권한 · 너무 긴 이름) 「없다」 가 아니라 거절이다."""
+    try:
+        return rs._mode(path)
+    except OSError as exc:
+        raise RecordRefused(R_UNCHECKED % (value, exc.strerror))
 
 
 def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str = R_MISSING_ARG,
@@ -106,9 +140,10 @@ def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str =
     why = inside_root(path, root)
     if why:
         raise RecordRefused(unsafe % (value, why))
-    if not path.exists():
+    mode = _checked_mode(path, value)
+    if mode is None:
         raise RecordRefused(missing % value)
-    if not path.is_file():
+    if not stat.S_ISREG(mode):
         raise RecordRefused(R_NOT_FILE % value)
     head = frontmatter_scalars(path)
     if head is None:   # 읽지 못한 것(권한 · UTF-8 아님)을 type 이 다른 것으로 알리지 않는다
@@ -211,7 +246,8 @@ def with_note(brief_text: str) -> str:
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
 def _err(msg: str) -> int:
-    print("[record_source] %s" % msg, file=sys.stderr)
+    """사유를 한 줄로 낸다 — 사유에 실린 경로에 줄바꿈이 있어도 줄이 나뉘지 않는다."""
+    print("[record_source] %s" % " ".join(msg.splitlines()), file=sys.stderr)
     return 2
 
 
@@ -221,7 +257,7 @@ def _brief_of(interview: str) -> str:
 
 
 def _cmd_place(interview: str) -> int:
-    if not Path(interview).is_file():
+    if not rs._is_file(Path(interview)):
         return _err(E_NO_FILE % interview)
     try:
         state = rs.state_of(interview)
@@ -231,7 +267,7 @@ def _cmd_place(interview: str) -> int:
     brief = Path(brief_s)
     if brief.is_symlink():
         return _err("결과물이 링크다 — %s" % brief_s)
-    if not state.is_file():
+    if not rs._is_file(state):
         return _err(E_NO_STATE % state)
     record = recorded(state)
     if record is None:
@@ -244,7 +280,7 @@ def _cmd_place(interview: str) -> int:
     found = problems(text)
     if found:
         return _unloadable(text, found)
-    if not brief.is_file():
+    if not rs._is_file(brief):
         return _err(E_NO_FILE % brief_s)
     try:
         old = rs._read_keep_newlines(brief)
@@ -256,7 +292,7 @@ def _cmd_place(interview: str) -> int:
             rs._write_atomic(brief, new)
         except OSError:
             return _err("결과물을 쓰지 못했다 — %s" % brief_s)
-    print("record-source: PLACED %s" % brief_s)
+    rs.print_placed("record-source", brief_s)
     return 0
 
 
@@ -272,10 +308,13 @@ def _check_target(record_arg: str) -> Path:
     git 이면 그 루트 기준 `record_arg` 하나다. git 이 아니면(루트 = cwd) 값을 대어 볼 자리가 둘이다 — ① 의도 폴더 아래
     (`<의도 폴더>/<값>` — 끝맺음 `recorded` 가 상태 파일 폴더 기준으로 푸는 것과 같은 파일) ② cwd 아래. ① 에 무엇이든
     있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
-    ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다."""
-    root, is_git = worktree_root(os.getcwd())
-    if is_git:
-        return record_at(root, record_arg)
+    ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다.
+    git 이 거부했으면(저장소가 아니라는 답이 아니다) 같은 자리를 보되, cwd 가 작업 트리의 루트인지 모르므로 「밖이다」 ·
+    「없다」 대신 작업 트리를 확인하지 못했다는 것과 git 의 말을 낸다. `..` 과 링크는 루트와 상관없는 사실이라 그 사유 그대로다."""
+    top, kind, said = git_tree(os.getcwd())
+    if kind == "ok":
+        return record_at(Path(top), record_arg)
+    root = Path(os.getcwd()).resolve()
     intent = intent_dirs(root, False)[0]
     in_cwd = Path(root) / record_arg
     in_intent = None if intent is None else Path(intent) / record_arg
@@ -283,11 +322,18 @@ def _check_target(record_arg: str) -> Path:
         in_intent = None
     if in_intent is not None and os.path.lexists(str(in_intent)):     # ① — 안전은 cwd 루트에서 잰다
         return record_at(root, record_arg, path=in_intent)
+    why = inside_root(in_cwd, root)
+    if why in OUTSIDE_REASONS and kind == "unknown":
+        raise RecordRefused(R_UNSAFE_UNCHECKED % (said, record_arg))
     if in_intent is None or os.path.lexists(str(in_cwd)):              # ② — 옛 동작 그대로
         return record_at(root, record_arg)
-    why = inside_root(in_cwd, root)                                    # 두 자리를 다 봤는데 없다
-    if why:
+    if why:                                                            # 두 자리를 다 봤는데 없다
         raise RecordRefused(R_UNSAFE_ARG % (record_arg, why))
+    for spot in (in_intent, in_cwd):                                    # 확인하지 못한 자리가 있으면 「없다」 라고 하지 않는다
+        if spot is not None:
+            _checked_mode(spot, record_arg)
+    if kind == "unknown":
+        raise RecordRefused(R_MISSING_UNCHECKED % (record_arg, said, intent))
     raise RecordRefused(R_MISSING_NONGIT % (record_arg, intent))
 
 
@@ -317,7 +363,8 @@ def main(argv: "list[str] | None" = None) -> int:
         if a.cmd == "check":
             return _cmd_check(a.record)
         return _cmd_place(a.interview)
-    except (RecordRefused, rs.PlaceRefused) as exc:   # 의도한 거절만 — 그 밖의 예외는 결함이라 traceback 으로 둔다
+    # 의도한 거절과 확인하지 못한 경로(OSError)만 — 그 밖의 예외는 결함이라 traceback 으로 둔다
+    except (RecordRefused, rs.PlaceRefused, OSError) as exc:
         return _err(str(exc))
 
 

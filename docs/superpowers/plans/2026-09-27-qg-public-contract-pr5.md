@@ -153,8 +153,8 @@ git log --oneline origin/main..HEAD
 #!/usr/bin/env bash
 # pr5-clone-suite.sh <name> <rev> — ~/Downloads 밖 clone 에서 run-suite · unittest · 하네스 실패 이름
 set -u
-T=/Users/jeonghokim/.claude/jobs/b6faa344/tmp
-SRC=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-recritic-swap-pr4a
+T=~/.claude/jobs/b6faa344/tmp
+SRC=.claude/worktrees/qg-recritic-swap-pr4a
 D="$T/pr5-v-$1"
 rm -rf "$D"
 git clone -q --no-hardlinks "$SRC" "$D" || exit 1
@@ -838,9 +838,9 @@ Co-Authored-By: <이 커밋을 쓴 실제 모델>"
 - [ ] **Step 1: 헤드리스 적재 스파이크** — 비용이 거의 없는 호출로 플러그인이 실리는지 먼저 본다.
 
 ```bash
-J=/Users/jeonghokim/.claude/jobs/b6faa344/tmp/pr5-e2e
+J=~/.claude/jobs/b6faa344/tmp/pr5-e2e
 rm -rf "$J"; mkdir -p "$J"
-git clone -q --no-hardlinks /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-recritic-swap-pr4a "$J/devbrew"
+git clone -q --no-hardlinks .claude/worktrees/qg-recritic-swap-pr4a "$J/devbrew"
 cd "$J" && claude -p --plugin-dir "$J/devbrew/plugins/quality-gates" --output-format stream-json --verbose "reply with the single word ok" > "$J/spike.jsonl" 2> "$J/spike.err"; echo "rc=$?"
 python3 -c 'import json,sys
 for l in open(sys.argv[1]):
@@ -860,7 +860,7 @@ for l in open(sys.argv[1]):
 #!/usr/bin/env bash
 # 형제 토픽 둘(같은 Spec: 키) — topicA 는 새 파일(정상), topicB 는 mul 을 망가뜨림(차등 테스트가 새 실패를 봐야 한다)
 set -eu
-J=/Users/jeonghokim/.claude/jobs/b6faa344/tmp/pr5-e2e
+J=~/.claude/jobs/b6faa344/tmp/pr5-e2e
 rm -rf "$J/origin.git" "$J/scratch"
 git init -q --bare "$J/origin.git"
 mkdir -p "$J/scratch" && cd "$J/scratch"
@@ -892,7 +892,7 @@ git log --oneline --all --graph | head -8
 - [ ] **Step 3: 헤드리스 `/quality-gates:qg`** — 백그라운드로 돌린다(수십 분이 걸릴 수 있다).
 
 ```bash
-J=/Users/jeonghokim/.claude/jobs/b6faa344/tmp/pr5-e2e
+J=~/.claude/jobs/b6faa344/tmp/pr5-e2e
 printf '%s\n' "이 실행은 비대화 e2e 다. AskUserQuestion 결정 지점에 닿으면 질문하지 말고 「멈춤(수정하지 않음)」을 고른 것으로 하고, 코드를 고치지 않은 채 Final Summary 를 낸다." > "$J/e2e-system.txt"
 cd "$J/scratch" && git checkout -q topicB && claude -p --plugin-dir "$J/devbrew/plugins/quality-gates" --dangerously-skip-permissions \
   --output-format stream-json --verbose --append-system-prompt "$(cat "$J/e2e-system.txt")" "/quality-gates:qg" \
@@ -1015,7 +1015,7 @@ bash "$CLAUDE_JOB_DIR/tmp/pr5-clone-suite.sh" final "$(git rev-parse HEAD)" > "$
 
 ```bash
 #!/usr/bin/env bash
-T=/Users/jeonghokim/.claude/jobs/b6faa344/tmp
+T=~/.claude/jobs/b6faa344/tmp
 sort "$T/pr5-v-base.tsv" > "$T/pr5-b.s"; sort "$T/pr5-v-final.tsv" > "$T/pr5-f.s"
 join -t "$(printf '\t')" -a1 -a2 -e MISSING -o 0,1.2,1.3,2.2,2.3 "$T/pr5-b.s" "$T/pr5-f.s" | awk -F'\t' '$2 != $4 || $3 != $5'
 comm -13 "$T/pr5-v-base-harness-fails.txt" "$T/pr5-v-final-harness-fails.txt"

@@ -46,7 +46,7 @@
 - **`docreview_state.py` 는 `docreview_ask.py` 가 없어도 불러와져야 한다.** 짝 파일만 복사해 쓰는 테스트 여섯이 그 전제로 돈다. 지금의 `None` 처리를 그대로 둔다.
 - **테스트 표가 승인된 뒤에만 테스트를 지우거나 줄이는 커밋을 만든다(`docs/testing.md` · AC14).** 사용자가 2026-12-24 에 이 계획의 테스트 표(사라지는 확인 32행)와 좁은 조건 셋을 승인했다(설계 `## 지휘 기록`) — 과제 1 이 그 줄을 확인한다. 그 뒤에 표의 지움 · 합침 · 줄임이 늘면 그 행은 리더 세션에서 다시 승인받는다. 표에 없는 확인이 걷는 글을 물면 `docs/testing.md` 의 「값 대비 비용」 으로 가르고, 그 사실을 무는 확인이 하나도 남지 않게 되면 고치기 전에 멈춰 묻는다(좁은 조건은 「테스트 표」 머리에 있다). 보안 갈래의 확인에는 지움 · 줄임 판정을 쓰지 않는다.
 - **과제 안에서는 그 과제가 고친 테스트와 고친 파일을 읽는 테스트만 돌린다.** 전체 스위트는 머지 준비가 한 번 돈다. 전체 스위트를 돌려야 하면 이 꼴로만 돈다(못 잡으면 주인과 잡은 시각을 보고한다) — 하위 agent 에게 구현 · 리뷰를 맡기는 글에도 이 줄을 그대로 싣는다. `--owner` 는 리더가 과제 글에서 준 이름을 쓴다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner <리더가 준 이름> --wait <초> -- bash -c '<스위트 명령>'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner <리더가 준 이름> --wait <초> -- bash -c '<스위트 명령>'`
 - **테스트의 임시 폴더.** 리더가 준 `TMPDIR`(`…/conductor/…/files/tmp/<이름>`)은 git 저장소 안이라, 임시 폴더가 git 저장소 밖이라고 전제하는 확인이 실패할 수 있다(E9 계획이 잰 것). 테스트를 돌릴 때 쓸 git 저장소 밖 폴더를 리더의 과제 글에서 찾는다. 없으면 리더에게 알리고 답을 받는다.
 - **테스트 명령에 `LC_ALL=en_US.UTF-8` 을 붙이지 않는다**(한글 awk 확인이 깨진다). 셸 테스트는 리포 루트에서 `bash <파일>`, 파이썬 테스트는 `python3 -m unittest <파일>` 로 돈다. 테스트를 돌리기 전에 `export PYTHONDONTWRITEBYTECODE=1` 을 둔다(엔진을 고친 뒤 옛 `.pyc` 가 읽히지 않게).
 - **정답 폴더(`shared/tests/fixtures/docreview/golden/`)는 기본 브랜치를 합친 뒤에 다시 뽑는다.** 정비 로드맵 E5(`feature/stale-shared-engine`)가 먼저 머지돼 있으면 그쪽이 고친 버그와 글을 모두 살린 채로 뽑는다. 뽑는 차례는 과제 4 에 있다 — 임시 폴더로 먼저 뽑아 diff 를 읽은 뒤에만 덮는다.
@@ -56,7 +56,7 @@
 - **겹치는 열린 PR · 브랜치:** 아래 「겹치는 일」 표를 따른다. 먼저 머지되는 쪽이 바꾼 갈래와 사실을 모두 살린다.
 - **글:** 레포 문서는 한국어. 커밋은 `<type>(<scope>): <한국어 설명>`, pathspec 으로 커밋한다. `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git · 공유 임시 폴더를 통째로 지우는 일을 하지 않는다. 이 브랜치의 로드맵 파일은 고치지 않는다. 사용자에게 보이는 글은 쉽고 짧은 한국어로 쓰고, 내부 기호는 괄호 안에만 둔다.
 - **확정 항목:** 설계의 확정 항목은 근거가 있으면 보고한 뒤 다시 정할 수 있다. 임의로 바꾸지 않는다.
-- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 `standard` 가 아니라 `strong` 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다). 기본 등급에서 옮겼을 때만 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
+- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(superpowers 의 standard 는 등급 키 `standard` 가 아니라 `strong` 이다), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다. 띄울 때마다 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다(읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다). 기본 등급에서 옮겼을 때만 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
 - **미룬 것(이 계획이 하지 않는다 — 설계 `## 미룸`):** 구현 중에 미루거나 빠뜨린 것이 생기면 설계 `## 미룸` 표에 이유와 받는 곳을 적는다. 손 확인(검증 계획 7)에서 보지 못한 항목은 「보지 못함」 으로 적고 E7 이 받는다.
 
 ## Review Focus
@@ -1713,7 +1713,7 @@ git commit -m "chore(spec-distill): 판을 올리고 CHANGELOG 와 사라진 확
 **누가 · 언제.** 구현 담당자가 과제 7 의 커밋이 생긴 뒤, PR 을 열기 전에 부른다. 리뷰어는 `quality-gates:security-reviewer` 를 하위 agent 로 띄운다(등급은 센 것 — `model_tier.py tier strong` 을 읽어 `model` · `effort` 칸에 싣는다). 머지 준비의 품질 게이트(qg)는 이 PR 전체를 따로 본다 — 이 과제는 그것을 대신하지 않고, 리뷰어 정의가 바뀐 줄만 미리 따로 보인다.
 
 **Files:**
-- Create(git 밖): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E10/impl-security-review.md`
+- Create(git 밖): `.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E10/impl-security-review.md`
 
 - [ ] **Step 1: 보일 diff 를 뜬다**
 
@@ -1741,7 +1741,7 @@ git diff origin/main...HEAD -- shared/docreview/agents plugins/spec-distill/agen
 **누가 · 언제.** 고른 실행 방식의 마지막 전체 리뷰다(과제 1 – 10 이 끝난 뒤, PR 을 열기 전). 리뷰어는 가장 센 등급으로 띄운다(`model_tier.py tier top`). 리뷰어에게 넘기는 글에 아래를 **모두** 싣는다.
 
 **Files:**
-- Create(git 밖): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E10/impl-ac-report.md`
+- Create(git 밖): `.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E10/impl-ac-report.md`
 
 - [ ] **Step 1: 리뷰어에게 넘길 글을 짓는다**
 
@@ -1772,7 +1772,7 @@ git diff origin/main...HEAD -- shared/docreview/agents plugins/spec-distill/agen
 - [ ] **Step 4: PR 전에 대조한다**
 
 ```bash
-python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/docreview-text-strip/docs/superpowers/specs/2026-12-24-docreview-text-strip-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E10/impl-ac-report.md
+python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-docreview-text-strip-design.md .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E10/impl-ac-report.md
 ```
 
 출력의 경고 줄을 하나도 빼지 않고 사용자에게 보인다(리더를 거쳐). 전체 스위트를 기본 브랜치와 대조하는 것과 `claude plugin validate`(AC15)는 머지 준비가 한 번 한다 — 이 과제에서 돌리지 않는다.

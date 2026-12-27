@@ -251,7 +251,7 @@ skill 쪽은 열 곳 모두 명령 줄을 그대로 둔다. 결과 표의 「그
 
 계획이 정할 것:
 
-- 지우고 고칠 테스트의 정확한 목록과 `docs/testing.md` 의 표. 조사 담당자가 낸 목록에서 시작하되 파일을 열어 다시 확인한다. 그 목록은 레포 밖 지휘 기록 자리에 있다 — `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-07-qg-rethink-brief/files/relay/E6/investigation.md`. 지휘가 끝나 정리되면 사라지는 자리다. 없으면 §6 과 아래 함정 절에서 시작해 `check_deps` · `dependencies.md` · `detect_codex` · `devbrew-python` · `FLOOR_` · 지우는 건너뜀 사유 넷을 읽는 테스트를 다시 찾는다.
+- 지우고 고칠 테스트의 정확한 목록과 `docs/testing.md` 의 표. 조사 담당자가 낸 목록에서 시작하되 파일을 열어 다시 확인한다. 그 목록은 레포 밖 지휘 기록 자리에 있다 — `.claude/spec-distill/conductor/2026-12-07-qg-rethink-brief/files/relay/E6/investigation.md`. 지휘가 끝나 정리되면 사라지는 자리다. 없으면 §6 과 아래 함정 절에서 시작해 `check_deps` · `dependencies.md` · `detect_codex` · `devbrew-python` · `FLOOR_` · 지우는 건너뜀 사유 넷을 읽는 테스트를 다시 찾는다.
 - `check_deps.py` 에 남길 코드의 꼴(모르는 이름을 `--need` 로 받았을 때 포함) · 설치 안내의 글자.
 - 훅 해석기에서 「돌아가는 Python 인가」 를 묻는 방법(지금의 판 묻기를 그대로 두고 답만 안 견줄지, 더 줄일지).
 - 의존 표의 훅 Python 행을 `python` 행에 합칠지 따로 둘지.

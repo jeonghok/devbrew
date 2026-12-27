@@ -28,7 +28,7 @@
 
 모든 태스크의 요구에 이 절이 암묵으로 포함된다.
 
-- **작업 위치** — 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+handoff-gate-reorder`, 브랜치 `feature/handoff-gate-reorder`. 모든 경로는 이 워크트리 기준이다. 메인 체크아웃(`/Users/jeonghokim/Downloads/devbrew`)의 같은 이름 파일을 고치거나 커밋하지 않는다 — 다른 세션이 공유한다. 하위 에이전트에게는 이 절대경로를 그대로 넘긴다.
+- **작업 위치** — 워크트리 `.claude/worktrees/feature+handoff-gate-reorder`, 브랜치 `feature/handoff-gate-reorder`. 모든 경로는 이 워크트리 기준이다. 메인 체크아웃(`<레포 루트>`)의 같은 이름 파일을 고치거나 커밋하지 않는다 — 다른 세션이 공유한다. 하위 에이전트에게는 이 절대경로를 그대로 넘긴다.
 - **격리 가드** — 이 세션의 Bash 는 `git -C`, 명령 인자 자리에 오는 셸 변수, 복잡한 복합 명령을 거부한다. 그런 명령은 git 이 무시하는 `.claude/handoff-baseline/` 아래 스크립트 파일로 만들어 `bash <파일>` 로 돌린다.
 - **셸** — bash 3.2. `mapfile`·`declare -A`·`${var^^}` 금지. `$( )` 안에 heredoc 을 넣지 않는다. awk 정규식의 점은 `[.]` 로 쓴다(`-v` 로 넘긴 `\.` 는 경고와 함께 `.` 이 된다).
 - **검색** — 리포 전체 검색은 `git grep -n` 을 쓴다. 셸 `grep -r <pat> .` 은 숨김 디렉토리(`.claude/`)를 건너뛴다.
@@ -1260,10 +1260,10 @@ Expected: 빈 출력.
 
 **관측 A — `/new` 뒤 작업 디렉토리가 워크트리로 유지되는가.** 권장 옵션 ① 이 흔한 경로에서 성립하는지가 이것에 달렸다. framing 은 세션 도중 `EnterWorktree` 로 cwd 를 옮기기 때문이다.
 
-1. 메인 체크아웃(`/Users/jeonghokim/Downloads/devbrew`)에서 `claude` 를 연다.
+1. 메인 체크아웃(`<레포 루트>`)에서 `claude` 를 연다.
 2. 「`EnterWorktree` 로 `oq2-probe` 워크트리를 만들어 들어가 줘」라고 요청한다.
 3. 전환된 뒤 `/new` 를 친다.
-4. `! pwd` 를 친다. `…/.claude/worktrees/oq2-probe` 면 유지된 것이고, `/Users/jeonghokim/Downloads/devbrew` 면 되돌아간 것이다.
+4. `! pwd` 를 친다. `…/.claude/worktrees/oq2-probe` 면 유지된 것이고, `<레포 루트>` 면 되돌아간 것이다.
 5. 정리: `! git worktree remove .claude/worktrees/oq2-probe` 를 친 뒤 `! git branch -D worktree-oq2-probe` 를 친다. 브랜치 이름이 다르면 `! git branch --list 'worktree-oq2*'` 로 먼저 확인한다.
 
 되돌아간다면 ① 은 워크트리를 만든 framing 세션에서 매번 Step 1.5 의 부재 문구로 끝난다. 그 결과는 권장 옵션의 재결정 근거이고, 사용자가 판정한다. 게이트의 워크트리 절대경로 안내가 그때의 복구 경로다.

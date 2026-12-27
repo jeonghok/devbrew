@@ -208,7 +208,7 @@ type: intent-record
 ## 원문
 ~~~
 지휘 로드맵에서 앞에서 쌓은 컨텍스트나 내 지시 의도가 각 E에 잘 링크가 안되는게 있는지 활용 안되거나 망각되는경우가 있음 아래가 내가 지적해서 고친 사례임, 특히 brainstorming 진입 시 더 못보는거 같음 아래 로드맵과 그 지휘 히스토리를 봐봐
-/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/artifact-dashboard/docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md
+docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md
 ~~~
 
 ## 문답
@@ -1662,7 +1662,7 @@ OQ17: 새 형식 로드맵과 지휘 맥락 경제 E5 · E6 과 나눌 몫 · �
 ### 조사 8 — repo_researcher · R7 · 묶음 7
 
 ~~~~~~~~
-아래는 코드를 읽기만 하고 낸 결과다. 스크립트와 테스트는 돌리지 않았다. 「붉어진다 · 안 붉어진다」 는 모두 테스트 글과 픽스처를 읽고 판단한 것이다. path 는 모두 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/epic-context-carryover/` 기준이다.
+아래는 코드를 읽기만 하고 낸 결과다. 스크립트와 테스트는 돌리지 않았다. 「붉어진다 · 안 붉어진다」 는 모두 테스트 글과 픽스처를 읽고 판단한 것이다. path 는 모두 `.claude/worktrees/epic-context-carryover/` 기준이다.
 
 **요약**
 1. **바뀌는 자리**
@@ -1865,7 +1865,7 @@ unanswered: "손으로 더한 §8 이 이미 한 번 지워졌다가 되살려�
 ~~~~~~~~
 레포 근거 조사 결과다. 읽기만 했고(Read · Grep · Glob) 스크립트와 테스트는 돌리지 않았다.
 
-파일 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/epic-context-carryover` 이고, 아래 `path` 는 그 상대경로다. RC5 만 다른 워크트리의 파일이다.
+파일 루트는 `.claude/worktrees/epic-context-carryover` 이고, 아래 `path` 는 그 상대경로다. RC5 만 다른 워크트리의 파일이다.
 
 **질문별 요지**
 - **(1) 남은 에픽의 몫**
@@ -1912,7 +1912,7 @@ repo_claims:
     path: "docs/superpowers/specs/2026-12-19-principles-flow-design.md"
     anchor: "## Non-goals"
     line: 32
-    claim: "E6 설계문서는 이 브랜치에 없고 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/ 아래 같은 경로에 있다. 옛 형식 로드맵의 보내는 글과 지휘 걸음을 고치지 않는다고 적고, PR 은 E4 머지 뒤와 E5 머지 뒤 둘로 나눈다. 읽은 범위(1–359행)에 에픽별 사용자 말을 설계 대화로 나르는 항목은 없었다."
+    claim: "E6 설계문서는 이 브랜치에 없고 .claude/worktrees/principles-flow/ 아래 같은 경로에 있다. 옛 형식 로드맵의 보내는 글과 지휘 걸음을 고치지 않는다고 적고, PR 은 E4 머지 뒤와 E5 머지 뒤 둘로 나눈다. 읽은 범위(1–359행)에 에픽별 사용자 말을 설계 대화로 나르는 항목은 없었다."
     touches: []
     decides: [OQ17]
   - id: RC6
@@ -2112,7 +2112,7 @@ unanswered: "새 형식이 이 문제를 실제로 막는지 돌려 본 기록�
 ### 조사 10 — orchestrator · R7 · 묶음 8
 
 - 확인 RC51 — 확인 — docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/E3.md### 6. — brief_body.anchor_items 로 대상 11개 묶음의 §6 을 늘어놓은 값: 로드맵 안에서는 모든 에픽의 §6 이 같다. 지휘 맥락 경제 122줄 · 항목 50(선택 33 · 말 17), 화면 글 192줄 · 30(17 · 13), 대시보드 185줄 · 36(27 · 9), qg 96줄 · 22(21 · 1). 거부된 줄 0. 최초 요청(S1) 항목 하나에 23 · 132 · 113 · 52줄이 들었다
-- 확인 RC52 — 확인 — /Users/jeonghokim/.claude/projects(레포 밖) — 대상 로드맵 넷 모두 지휘 장부를 쓴 세션의 기록이 남아 있다(2026-11-20 부터). 대시보드는 지휘 세션 둘(fbcaa0df 12-05~12-21 · a1fe46f8 12-21~12-23)이고 직접 친 글과 질문 창 답이 108 + 30건, 다른 세션의 알림(<hc …>)이 섞여 있다
+- 확인 RC52 — 확인 — ~/.claude/projects(레포 밖) — 대상 로드맵 넷 모두 지휘 장부를 쓴 세션의 기록이 남아 있다(2026-11-20 부터). 대시보드는 지휘 세션 둘(fbcaa0df 12-05~12-21 · a1fe46f8 12-21~12-23)이고 직접 친 글과 질문 창 답이 108 + 30건, 다른 세션의 알림(<hc …>)이 섞여 있다
 - 확인 RC53 — 확인 — docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/E5.md#mod 의 `$.session.usage()` — 12-17 답 「E1 에서 빼고 E5 에서 네이티브로」(비용 칸)가 E1 설계문서 결정 기록 B27(docs/superpowers/specs/2026-12-10-lookout-status-board-design.md 684행)에는 원문으로 있으나 E5 묶음 · E5 가 받는 넘김에 없고, E5 묶음에는 「E1 은 플러그인의 값 표로 계산한다」 는 옛 글이 남아 있다
 - 확인 RC54 — 확인 — docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/E3.md### 9. — 12-12 의 「지침 보기」 말은 원문으로 묶음에 손으로 더해졌고, 그 절이 「생성기가 이 파일을 다시 만들면 이 절은 사라진다」 고 스스로 적는다. 12-09 의 「아키텍처 도식 … 설명이 너무 부족한듯해」 는 넘김 줄 「아키텍처 그림의 크기와 설명」 으로만 있고 원문은 없다
 - 확인 RC55 — 확인 — claude --help 2.1.357 #--bare · --safe-mode · --setting-sources · --plugin-dir — --bare 는 auto-memory 와 CLAUDE.md 자동 읽기를 건너뛰지만 API 키 인증만 받는다. --safe-mode 는 설치한 플러그인까지 끈다. 메모리만 끄는 길은 RC78 에서 돌려 봤다

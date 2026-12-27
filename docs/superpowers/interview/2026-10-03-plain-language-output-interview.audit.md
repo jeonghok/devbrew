@@ -158,11 +158,11 @@ source: spec-distill conducting-interview v0.57.0
 > ```
 >
 > 내가 확인한 파일(전부 읽기 전용):
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/plugins/quality-gates/skills/quality-pipeline/SKILL.md (586~629행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/plugins/spec-distill/skills/conducting-interview/references/steelman.md (75~110행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/shared/docreview/scripts/docreview_state.py (1195~1262행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/plugins/quality-gates/scripts/synthesize_findings.py (render 함수, 592~712행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/docs/philosophy/devbrew-harness-philosophy.md (AP3 · P8)
+> - plugins/quality-gates/skills/quality-pipeline/SKILL.md (586~629행)
+> - plugins/spec-distill/skills/conducting-interview/references/steelman.md (75~110행)
+> - shared/docreview/scripts/docreview_state.py (1195~1262행)
+> - plugins/quality-gates/scripts/synthesize_findings.py (render 함수, 592~712행)
+> - docs/philosophy/devbrew-harness-philosophy.md (AP3 · P8)
 >
 > orchestrator 에게 알릴 점:
 > - trigger 의 「CATEGORY_GLOSS·_CHOICE_LABEL 은 리뷰 엔진에 있다」는 맞다. 다만 실제 위치는 shared/docreview/scripts/docreview_state.py 이고, plugins 쪽은 심볼릭 링크라 Grep 으로는 찾을 수 없다.

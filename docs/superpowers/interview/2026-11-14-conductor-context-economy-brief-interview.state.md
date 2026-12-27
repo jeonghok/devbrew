@@ -776,11 +776,11 @@ Sources:
 - [openskillindex — claude-usage](https://openskillindex.com/skills/tdimino-claude-code-minoan-claude-usage)
 
 읽은 레포 파일:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conducting.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conductor-dispatch.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/philosophy/devbrew-harness-philosophy.md
+- docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.md
+- docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.audit.md
+- plugins/spec-distill/references/conducting.md
+- plugins/spec-distill/references/conductor-dispatch.md
+- docs/philosophy/devbrew-harness-philosophy.md
 
 ### 조사 4 — open-researcher · R2 · 묶음 3
 
@@ -1090,9 +1090,9 @@ Sources:
 - [amux 지형 가이드 (2차)](https://amux.io/guides/ai-agent-orchestration-2026/)
 
 레포 파일(절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conductor-dispatch.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conducting.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/dependencies.md
+- plugins/spec-distill/references/conductor-dispatch.md
+- plugins/spec-distill/references/conducting.md
+- plugins/spec-distill/dependencies.md
 
 ### 조사 5 — open-researcher · R2 · 묶음 3
 
@@ -1490,11 +1490,11 @@ repo_claims:
 ```
 
 참고 경로(모두 절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/skills/epic-conductor/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conducting.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conductor-dispatch.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/philosophy/devbrew-harness-philosophy.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.md
+- plugins/spec-distill/skills/epic-conductor/SKILL.md
+- plugins/spec-distill/references/conducting.md
+- plugins/spec-distill/references/conductor-dispatch.md
+- docs/philosophy/devbrew-harness-philosophy.md
+- docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.md
 
 확인하지 못한 것:
 - conducting.md 의 75,138 바이트와 약 3.5만 토큰은 R1 의 확인 값을 그대로 썼다. 이번 호출에서 다시 재지 않았다.
@@ -1821,9 +1821,9 @@ Sources:
 - [Kilo Wasteland docs](https://kilo.ai/docs/code-with-ai/gastown/wasteland)
 
 레포에서 근거로 쓴 파일:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conducting.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/conductor_state.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/dependencies.md
+- plugins/spec-distill/references/conducting.md
+- plugins/spec-distill/scripts/conductor_state.py
+- plugins/spec-distill/dependencies.md
 
 ## R3
 
@@ -2203,19 +2203,19 @@ unanswered: "(1) 레포에 INTENT.md · STATUS.md · inbox/ · HANDBOOK.md · �
 ```
 
 주요 경로(절대):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conducting.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conductor-dispatch.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/roadmap-ontology.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/conductor_state.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/conductor_ledger.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/control_plane.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/suite_lock.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/review_intents.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/merge_check.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/skills/epic-conductor/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/agents/relay-checker.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/skills/pm-interview/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/shared/docreview/scripts/docreview_state.py
+- plugins/spec-distill/references/conducting.md
+- plugins/spec-distill/references/conductor-dispatch.md
+- plugins/spec-distill/references/roadmap-ontology.md
+- plugins/spec-distill/scripts/conductor_state.py
+- plugins/spec-distill/scripts/conductor_ledger.py
+- plugins/spec-distill/scripts/control_plane.py
+- plugins/spec-distill/scripts/suite_lock.py
+- plugins/spec-distill/scripts/review_intents.py
+- plugins/spec-distill/scripts/merge_check.py
+- plugins/spec-distill/skills/epic-conductor/SKILL.md
+- plugins/spec-distill/agents/relay-checker.md
+- plugins/spec-distill/skills/pm-interview/SKILL.md
+- shared/docreview/scripts/docreview_state.py
 
 ## R5
 
@@ -2588,8 +2588,8 @@ Sources:
 - [A2A spec](https://a2a-protocol.org/latest/specification/) · [A2A releases](https://github.com/a2aproject/A2A/releases) · [LF A2A 보도자료(2차)](https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year?hsLang=en) · [mcp-a2a-bridge](https://github.com/TonPC64/mcp-a2a-bridge) · [Agent Client Protocol](https://agentclientprotocol.com/overview/introduction) · [Zed: Claude Code via ACP(2차)](https://zed.dev/blog/claude-code-via-acp)
 
 레포 경로:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.state.md
+- plugins/spec-distill/dependencies.md
+- docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.state.md
 
 ### 조사 10 — open-researcher · R8 · 묶음 7
 
@@ -2908,7 +2908,7 @@ unanswered: "pstack-claude 포팅의 판 값과 upstream 동기 시점, 포팅�
 ## 참고
 
 - WebFetch 가 돌려준 원문은 일부만 축자 인용이고 나머지는 요약이다. frontmatter 값(`disable-model-invocation: true` 등)은 요약 결과에서 옮긴 것이라, V1 에서 원문으로 다시 확인할 것을 권한다.
-- superpowers 설치본 경로: `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/` (skills/*/SKILL.md · skills/subagent-driven-development/scripts/sdd-workspace · .claude-plugin/plugin.json · LICENSE).
+- superpowers 설치본 경로: `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/` (skills/*/SKILL.md · skills/subagent-driven-development/scripts/sdd-workspace · .claude-plugin/plugin.json · LICENSE).
 
 Sources:
 - [obra/superpowers releases](https://github.com/obra/superpowers/releases)
@@ -3059,8 +3059,8 @@ gaps:
 ```
 
 근거 파일:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/research_outputs.md (조사 9 = 1461행~, 조사 10 = 1741행~)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/ledger.txt
+- .claude/tmp/interview-sat/research_outputs.md (조사 9 = 1461행~, 조사 10 = 1741행~)
+- .claude/tmp/interview-sat/ledger.txt
 
 비고: 조사 1–8 의 novelty 는 블록 머리말 · decides 칸 · 원장 evidence 를 맞대어 매겼다. 판정에 꼭 필요한 최근 두 묶음(조사 9 · 10)만 원문을 끝까지 읽었다. 조사 5 와 조사 8 은 중간 부분을 훑기만 했다.
 
@@ -3307,7 +3307,7 @@ unanswered: "superpowers SDD 의 progress.md 가 실제로 `Ruling:` · BLOCKED 
 판: 레포가 기록한 Claude Code 판은 2.1.303 이다(plugins/spec-distill/dependencies.md:19, 2026-10-22 에 잼). 최신 upstream 은 2.1.323 이다(GitHub CHANGELOG.md 맨 위). npm 은 403 이라 stable/latest 태그 구분은 확인하지 못했다.
 
 이 기계에서 확인한 것(레포 밖, 읽기만 함):
-- `~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/` 아래에 세션 기록과 `<session>/subagents/agent-*.jsonl` 이 실제로 있다(Glob 261건). worktree 세션은 `-Users-jeonghokim-Downloads-devbrew--claude-worktrees-<이름>/` 이라는 별도 프로젝트 폴더에 흩어져 있다(Glob 871건).
+- `~/.claude/projects/-Users-<이름>-Downloads-devbrew/` 아래에 세션 기록과 `<session>/subagents/agent-*.jsonl` 이 실제로 있다(Glob 261건). worktree 세션은 `-Users-<이름>-Downloads-devbrew--claude-worktrees-<이름>/` 이라는 별도 프로젝트 폴더에 흩어져 있다(Glob 871건).
 - `~/.claude/settings.json` 에 `cleanupPeriodDays` 와 `OTEL_*` 키가 없다. 기본 30일이 적용된다는 뜻이다.
 - `~/.claude/stats-cache.json` 은 찾지 못했다.
 - 파일 날짜는 Bash 가 없어 보지 못했다. 그래서 지난 로드맵 세션 중 무엇이 30일 안에 남아 있는지는 확인하지 못했다.
@@ -3888,12 +3888,12 @@ unanswered: "(1) Thrum 의 공식 문서(sync.md)는 같은 agent 파일(`messag
 - [Issue comments REST](https://docs.github.com/en/rest/issues/comments) · [REST rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) · [Discussions GraphQL](https://docs.github.com/en/graphql/guides/using-the-graphql-api-for-discussions)
 
 레포 파일(절대 경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/CLAUDE.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/git-workflow/branch-strategy.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/git-workflow/pr-process.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/state_path.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/scripts/roadmap_status.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/dependencies.md
+- CLAUDE.md
+- docs/git-workflow/branch-strategy.md
+- docs/git-workflow/pr-process.md
+- plugins/spec-distill/scripts/state_path.py
+- plugins/spec-distill/scripts/roadmap_status.py
+- plugins/spec-distill/dependencies.md
 
 ### 조사 12 — open-researcher · R11 · 묶음 8
 
@@ -4218,10 +4218,10 @@ unanswered: "다음은 확인하지 못했다. (a) asyncRewake 의 도입 판과
 
 ### 관련 레포 파일
 
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.state.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/plugin-audit/skills/plugin-audit/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/project-init/skills/project-init/SKILL.md
+- plugins/spec-distill/dependencies.md
+- docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.state.md
+- plugins/plugin-audit/skills/plugin-audit/SKILL.md
+- plugins/project-init/skills/project-init/SKILL.md
 
 ## R11
 
@@ -4409,9 +4409,9 @@ gaps:
 - **원장 행 하나의 키 중복.** `ledger.txt` 12행 「일꾼 실행 방식과 역할 경계 집행」 행에 `evidence` 키가 두 번 있고, 두 번째 값은 빈 문자열이다. YAML 로 읽으면 나중 값이 이겨 evidence 가 비어 버린다. 판정에는 쓰지 않았지만 원장 writer 가 고칠 대상이다.
 
 읽은 파일:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/decisions.txt
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/research_outputs.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/ledger.txt
+- .claude/tmp/interview-sat/decisions.txt
+- .claude/tmp/interview-sat/research_outputs.md
+- .claude/tmp/interview-sat/ledger.txt
 
 조사 10–14(최근 두 묶음)는 원문 전체를 읽었다. 조사 1–9 는 블록 머리말 · `decides` 줄 · 앞뒤 부분만 읽고 novelty 를 매겼다.
 
@@ -4665,7 +4665,7 @@ repo_claims:
     decides: []
 unanswered: "SDD(superpowers subagent-driven-development)의 과제 리뷰 · 최종 리뷰 구성과 재시도 · 되돌림 횟수는 외부 플러그인에 있어 이 레포에서 읽을 수 없다. update-ref 등 plumbing 으로 만든 브랜치가 남기는 reflog 메시지와 그에 대한 훅 반응은 코드로 정해지지 않아 재지 않았다. '테스트 서버 배포' 에 해당하는 자동 장치는 레포에 없다(격리 설치는 손 실측 기록뿐)."
 
-다른 경로로 볼 만한 자리 두 개를 덧붙입니다. 하위 agent 자리 규칙의 원래 도입 기록은 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/CHANGELOG.md 416줄에 있습니다. PR 하나의 수명 순서(리뷰 → 재리뷰 2회 상한 → 머지 하나씩 → 머지 큐)는 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/references/conducting.md 걸음 5(56–68줄)가 정본입니다.
+다른 경로로 볼 만한 자리 두 개를 덧붙입니다. 하위 agent 자리 규칙의 원래 도입 기록은 plugins/spec-distill/CHANGELOG.md 416줄에 있습니다. PR 하나의 수명 순서(리뷰 → 재리뷰 2회 상한 → 머지 하나씩 → 머지 큐)는 plugins/spec-distill/references/conducting.md 걸음 5(56–68줄)가 정본입니다.
 
 ### 조사 18 — blind-spot-prober · R13 · 묶음 10
 
@@ -5112,8 +5112,8 @@ unanswered: "넷을 확정하지 못했다. (1) 이 사용자 세션에서 기�
 ```
 
 참고 파일:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/CLAUDE.md
+- plugins/spec-distill/dependencies.md
+- CLAUDE.md
 
 Sources:
 - [Mods overview](https://code.claude.com/docs/en/plugins/mods/overview.md)
@@ -5377,9 +5377,9 @@ gaps:
 ```
 
 판정은 아래 세 파일을 읽고 냈습니다.
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/decisions.txt
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/research_outputs.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/ledger.txt
+- .claude/tmp/interview-sat/decisions.txt
+- .claude/tmp/interview-sat/research_outputs.md
+- .claude/tmp/interview-sat/ledger.txt
 
 조사 15–18(최근 두 묶음)은 원문을 끝까지 읽고 매겼습니다. 조사 1–14 는 판정에 필수가 아니어서 확인 정도가 다릅니다. 조사 1 · 2 는 원문을 다 읽었습니다. 조사 3–14 는 각 산출의 decides 칸 · unanswered 줄과 원장 다시 열림 기록으로 매겼고 원문을 다 읽지는 않았습니다. 그래서 OQ33 · OQ34 가 각각 조사 11 · 13 에서 열렸다는 귀속은 추정입니다.
 
@@ -5610,7 +5610,7 @@ evidence:
 repo_claims:
   - id: RC1
     path: ".claude/"
-    anchor: "rules/ 부재 — Glob `rules/**` 0건(메인 체크아웃 /Users/jeonghokim/Downloads/devbrew/.claude 와 이 worktree 둘 다)"
+    anchor: "rules/ 부재 — Glob `rules/**` 0건(메인 체크아웃 .claude 와 이 worktree 둘 다)"
     claim: "devbrew 에는 지금 .claude/rules 가 없다. 사용자 전역 ~/.claude/rules 도 이 기계에 없다(디렉토리 부재)."
     touches: []
     decides: [OQ36, OQ22]
@@ -5653,10 +5653,10 @@ unanswered: "확인 못 한 것: 평범한 하위 agent 가 직접 읽을 때 �
 4. **플러그인 skill 의 `paths:` 를 대안으로 볼 때.** 유지보수자는 그 skill 이 자동으로 실린다고 했고, 커뮤니티 측정(2.1.310)은 description 만 실린다고 했다. 이 충돌도 그대로 둔다.
 
 **확인한 레포 파일**
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.gitignore (214–220행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/spec-distill/dependencies.md (19행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/plugins/project-init/CHANGELOG.md (256–311행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.state.md (128 · 5156행)
+- .gitignore (214–220행)
+- plugins/spec-distill/dependencies.md (19행)
+- plugins/project-init/CHANGELOG.md (256–311행)
+- docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.state.md (128 · 5156행)
 
 Sources:
 - [memory](https://code.claude.com/docs/en/memory)
@@ -5729,9 +5729,9 @@ gaps:
 ```
 
 입력 파일:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/decisions.txt
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/research_outputs.md (조사 15–20 은 원문을 직접 읽었다. 조사 1–14 는 블록 머리말만 확인했다.)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/interview-sat/ledger.txt
+- .claude/tmp/interview-sat/decisions.txt
+- .claude/tmp/interview-sat/research_outputs.md (조사 15–20 은 원문을 직접 읽었다. 조사 1–14 는 블록 머리말만 확인했다.)
+- .claude/tmp/interview-sat/ledger.txt
 
 ## 분해안
 

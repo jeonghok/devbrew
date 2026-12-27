@@ -27,8 +27,8 @@
 ## Global Constraints
 
 - **재결정 규약** — confirmed 항목은 근거가 있으면 보고한 뒤 재결정할 수 있고, 임의 변경은 금지다. 설계 B1~B10 · D1.1~D2.10, PR 1 의 P1~P13, PR 2 의 Q1~Q12, PR 4 의 S1~S16 이 제약이다. 이 계획이 정한 것은 아래 표에 있고, 「사용자 확인」 칸에 표시한 행은 실행 전에 사용자에게 묻는다(R10~R13 은 2026-10-10, R15~R18 은 2026-10-11 에 승인됐다. R19~R22 는 「확인 권장」이다).
-- **작업 위치** — `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice`, 브랜치 `feature/plain-language-voice`. subagent 에게 이 절대경로를 매번 못 박는다.
-- **보조 파일 자리** — 이 계획의 스크립트(앵커 검사 · 편집 · 고정 단언 갱신 · 테스트 실행 · 변이)는 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/` 에 쓴다. 그 job tmp 는 다른 작업도 담는다 — **글롭으로 `rm` 하지 않는다**(subagent 포함). 지울 때는 만든 경로를 정확한 이름으로만 지운다.
+- **작업 위치** — `.claude/worktrees/plain-language-voice`, 브랜치 `feature/plain-language-voice`. subagent 에게 이 절대경로를 매번 못 박는다.
+- **보조 파일 자리** — 이 계획의 스크립트(앵커 검사 · 편집 · 고정 단언 갱신 · 테스트 실행 · 변이)는 `~/.claude/jobs/d60d9f96/tmp/pr3/` 에 쓴다. 그 job tmp 는 다른 작업도 담는다 — **글롭으로 `rm` 하지 않는다**(subagent 포함). 지울 때는 만든 경로를 정확한 이름으로만 지운다.
 - **git** — merge(rebase 금지), 경로 지정 커밋(`git add <경로>…` — `-A` · `.` 금지), Conventional Commits 에 **한국어 설명**, 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. 스태시 금지.
 - **편집은 스크립트로** — 각 Task 의 편집 · 고정 단언 갱신은 이 계획에 실린 파이썬 스크립트를 글자 그대로 쓰고 돌린다. 스크립트는 옛 글자가 기대 개수만큼 있는지 먼저 다 재고, 하나라도 다르면 아무것도 쓰지 않고 `STOP` 줄을 내며 끝난다. `STOP` 이 나면 그 자리가 움직인 것이다 — 같은 뜻의 자리를 찾아 고치지 말고 멈춰 보고한다.
 - **Python** — `encoding="utf-8"` 명시, `"python3"` 문자열 리터럴 금지(`shared/tests/test_python_floor.sh` 축 E), Python 3.9.
@@ -46,7 +46,7 @@
 - **버전** — 88a763c2 에서 quality-gates 12.1.0 → **12.2.0**(minor — 출력 계약은 그대로이고 새 칸이 생긴다), spec-distill 5.1.1 → **5.1.2**(patch — 링크로 실린 `shared/codex/codex_findings_to_yaml.py` 의 내용이 바뀐다 · 설치본 캐시 키). plugin-audit · project-init 은 건드리지 않는다. 번호는 **머지 직전**에 origin/main 의 두 `plugin.json` 을 보고 다시 정한다(⑤ 도 qg 버전을 올린다(major) — 먼저 머지되는 쪽이 이긴다. 같은 버전 문자열은 충돌 없이 병합된다). 다시 정하면 `pr3_t4_edit.py` 머리의 상수 넷(`QG_OLD_VER` · `QG_OLD_HEAD` · `SD_OLD_VER` · `SD_OLD_HEAD`)과 Step 3 의 인자를 바꾼다. SKILL 제목의 `(v12.1.0)` 도 같은 번호로 올린다(R22 — 릴리스마다 올려 왔다. harness 락은 major 만 잰다).
 - **줄 번호** — 이 계획의 줄 번호는 88a763c2 실측이다. 편집은 줄 번호가 아니라 옛 글자로 찾는다.
 - **산출 보존** — `~/.claude/sdd-mirror/plain-language-output/pr3/`(기준선 사본 `baseline-d/`).
-- **드라이런** — 2026-10-11 88a763c2 복사본에서 이 계획을 Task 0–4 끝까지 글자 그대로 실행했다(보고서: `/Users/jeonghokim/.claude/sdd-mirror/plain-language-output/research/dryrun-pr3d-report.md` — baba7d19 회차는 `dryrun-pr3c-report.md`). 아래 RED 수 · GREEN · 변이 결과는 그 실측이다. 드라이런은 같은 스크립트를 `R=<복사본>` · `LOGS=<복사본 로그>` 환경변수로 돌렸다 — 스크립트 글자는 같다.
+- **드라이런** — 2026-10-11 88a763c2 복사본에서 이 계획을 Task 0–4 끝까지 글자 그대로 실행했다(보고서: `~/.claude/sdd-mirror/plain-language-output/research/dryrun-pr3d-report.md` — baba7d19 회차는 `dryrun-pr3c-report.md`). 아래 RED 수 · GREEN · 변이 결과는 그 실측이다. 드라이런은 같은 스크립트를 `R=<복사본>` · `LOGS=<복사본 로그>` 환경변수로 돌렸다 — 스크립트 글자는 같다.
 
 ## 계획이 정한 것
 
@@ -161,8 +161,8 @@
 - [ ] **Step 1: 트리가 88a763c2 인지, ④ 는 들어왔고 ⑤ 는 아직인지 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice
-mkdir -p ~/.claude/sdd-mirror/plain-language-output/pr3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3
+cd .claude/worktrees/plain-language-voice
+mkdir -p ~/.claude/sdd-mirror/plain-language-output/pr3 ~/.claude/jobs/d60d9f96/tmp/pr3
 git status --porcelain
 git fetch origin main
 git merge-base --is-ancestor origin/main HEAD && echo MAIN-IN-HEAD || echo "MAIN-MOVED $(git rev-list --count HEAD..origin/main)"
@@ -176,13 +176,13 @@ grep -q -- '--plan)' plugins/quality-gates/scripts/setup-qg.sh && echo QG-V10-5-
 
 - [ ] **Step 2: 이 계획의 옛 글자가 그대로인지 본다**
 
-아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_anchor_check.sh` 에 그대로 쓰고 돌린다. 줄마다 기대 개수(기본 1, 셋째 인자가 있으면 그 값)와 다르면 `STOP` 이다. `plain` 0 줄 넷은 「아직 아무도 칸을 넣지 않았다」, 310 줄 검사는 R14 의 EXEMPT 자리다.
+아래를 `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_anchor_check.sh` 에 그대로 쓰고 돌린다. 줄마다 기대 개수(기본 1, 셋째 인자가 있으면 그 값)와 다르면 `STOP` 이다. `plain` 0 줄 넷은 「아직 아무도 칸을 넣지 않았다」, 310 줄 검사는 R14 의 EXEMPT 자리다.
 
 ````bash
 #!/usr/bin/env bash
 # PR 3 Task 0 Step 2 — 이 계획이 바꾸는 옛 글자가 기대 개수만큼 있는지(grep -cF) 센다. 줄마다 ok 또는 STOP.
 set -u
-R="${R:-/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice}"
+R="${R:-.claude/worktrees/plain-language-voice}"
 c() { n="$(grep -cF -- "$2" "$R/$1")"; e="${3:-1}"; [ "$n" = "$e" ] && s=ok || s=STOP; printf '%s\t%s\t%s\t%s\t%s\n' "$s" "$n" "$1" "$2" "(기대 ${e})"; }
 Q=plugins/quality-gates
 S=$Q/skills/quality-pipeline/SKILL.md
@@ -323,9 +323,9 @@ c plugins/spec-distill/CHANGELOG.md '## [5.1.1] — 2026-10-10'
 ````
 
 ```bash
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_anchor_check.sh > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/anchor.out
-grep -c '^ok' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/anchor.out
-grep -v '^ok' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/anchor.out
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_anchor_check.sh > ~/.claude/jobs/d60d9f96/tmp/pr3/anchor.out
+grep -c '^ok' ~/.claude/jobs/d60d9f96/tmp/pr3/anchor.out
+grep -v '^ok' ~/.claude/jobs/d60d9f96/tmp/pr3/anchor.out
 python3 shared/entry/check_invocation_surface.py --report | grep -c '^| [0-9]'
 ```
 
@@ -341,15 +341,15 @@ bash ~/.claude/sdd-mirror/plain-language-output/run-suite.sh pr3/baseline-d
 
 - [ ] **Step 4: 실행 도구 둘**
 
-테스트 실행기 — `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh`:
+테스트 실행기 — `~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh`:
 
 ````bash
 #!/bin/bash
 # rt.sh <리포 루트 상대 테스트 경로>... — 리포 루트에서 하나씩 돌린다(동시 실행 금지 — 고정 /tmp 경로가 경쟁한다).
 # 줄마다: 이름 · rc · 실패 줄 수 · 로그 끝줄. 로그는 $LOGS/<basename>.log 에 남는다.
 # .py 는 그 tests 디렉토리에서 unittest, .mjs 는 리포 루트에서 node --test(tap), 나머지는 bash.
-R="${R:-/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice}"
-LOGS="${LOGS:-/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/logs}"
+R="${R:-.claude/worktrees/plain-language-voice}"
+LOGS="${LOGS:-~/.claude/jobs/d60d9f96/tmp/pr3/logs}"
 cd "$R" || exit 1
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "$LOGS"
@@ -365,7 +365,7 @@ for t in "$@"; do
 done
 ````
 
-변이 실행기 — `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py`(각 Task 의 마지막 Step 이 부른다):
+변이 실행기 — `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py`(각 Task 의 마지막 Step 이 부른다):
 
 ````python
 #!/usr/bin/env python3
@@ -775,7 +775,7 @@ finish
 ````
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice
+cd .claude/worktrees/plain-language-voice
 chmod +x plugins/quality-gates/tests/test_plain_qg_templates.sh
 ```
 
@@ -794,7 +794,7 @@ chmod +x plugins/quality-gates/tests/test_plain_qg_templates.sh
 | `test_v_requirements.sh:110` | `Retry failed at <file>` | `<file> 수정에 실패했다` | V9 — Edit 실패는 묻는다(절 제목 `### Retry: error handling` 은 지시문이라 그대로) |
 | `test_v_requirements.sh:157` | `question: "qg reached max 5 iterations\.` | `question: "qg 가 최대 5번 반복했다\.` | P18 — 최대 반복 질문이 상한 5 를 말한다 |
 
-이 표는 `git grep -nF -- '<글자>' -- 'plugins/*/tests/*' 'shared/tests/*' 'tools/*'` 를 바뀌는 글자마다(`findings remain` · `Retry` · `Accept` · `Stop` · `fail 행` · `Fix-loop 게이트` · `fail 에서` · `Stop 없이` · `Accept /` · `Retry 와 같` · `qg iter N` · `max-iter` · `Abort retry` · `Skip this file` · `Complete` · `Verdict` · `Iterations` · `Outcome` · `Trivia diff` · `Review scope` · `scope check degraded` · `empty-scope detection` · `Final summary`) 정규식 이스케이프 꼴(`\*\*Retry\*\*`)까지 훑은 결과다. 그대로 GREEN 이어야 하는 것: 개념어 Retry 를 쓰는 단언(`test_runtime_verdict_precedence.sh:102` · `test_v_requirements.sh:108`(절 제목) · `test_qa_ledger.sh`) · `harness` 의 「degraded scope advisory present」(`scope check degraded` 토큰이 괄호에 남는다) · `test_publish_pipeline_wiring.sh`(Outcome 토큰 — R15) · `test_e2e_docs.sh`(④ — e2e 라벨 글자를 재지 않는다. 「Retry」 는 주석 한 줄뿐). 아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t1_pins.py` 에 쓰고 돌린다:
+이 표는 `git grep -nF -- '<글자>' -- 'plugins/*/tests/*' 'shared/tests/*' 'tools/*'` 를 바뀌는 글자마다(`findings remain` · `Retry` · `Accept` · `Stop` · `fail 행` · `Fix-loop 게이트` · `fail 에서` · `Stop 없이` · `Accept /` · `Retry 와 같` · `qg iter N` · `max-iter` · `Abort retry` · `Skip this file` · `Complete` · `Verdict` · `Iterations` · `Outcome` · `Trivia diff` · `Review scope` · `scope check degraded` · `empty-scope detection` · `Final summary`) 정규식 이스케이프 꼴(`\*\*Retry\*\*`)까지 훑은 결과다. 그대로 GREEN 이어야 하는 것: 개념어 Retry 를 쓰는 단언(`test_runtime_verdict_precedence.sh:102` · `test_v_requirements.sh:108`(절 제목) · `test_qa_ledger.sh`) · `harness` 의 「degraded scope advisory present」(`scope check degraded` 토큰이 괄호에 남는다) · `test_publish_pipeline_wiring.sh`(Outcome 토큰 — R15) · `test_e2e_docs.sh`(④ — e2e 라벨 글자를 재지 않는다. 「Retry」 는 주석 한 줄뿐). 아래를 `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t1_pins.py` 에 쓰고 돌린다:
 
 ````python
 #!/usr/bin/env python3
@@ -858,16 +858,16 @@ for rel, t in texts.items():
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t1_pins.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t1_pins.py .
 Q=plugins/quality-gates/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_qg_templates.sh $Q/test_skill_orchestration.sh $Q/test_one_pipeline_surface.sh $Q/test_readme_state_diagram_complete.sh $Q/test_pipeline_verdict_wiring.sh $Q/test_topic_scope_wiring.sh $Q/test_v_requirements.sh $Q/harness/test_skill_orchestration_behavior.sh
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_qg_templates.sh $Q/test_skill_orchestration.sh $Q/test_one_pipeline_surface.sh $Q/test_readme_state_diagram_complete.sh $Q/test_pipeline_verdict_wiring.sh $Q/test_topic_scope_wiring.sh $Q/test_v_requirements.sh $Q/harness/test_skill_orchestration_behavior.sh
 ```
 
 기대(드라이런 실측): `test_plain_qg_templates` 80 중 74 RED(GREEN 여섯은 바뀌기 전에도 참인 것 — 분류 질문 · question 줄 넷(e2e 질문 · 게이트는 레퍼런스의 산문이라 `question:` 줄이 아니다) · 「분류표 그대로」 라벨 · 분류 머리글 · 게시 펜스의 결과 토큰 · `## e2e` 창의 양성 짝) · `test_skill_orchestration` RED · `test_one_pipeline_surface` 1 · `test_readme_state_diagram_complete` RED · `test_pipeline_verdict_wiring` 5 · `test_topic_scope_wiring` 1 · `test_v_requirements` 2 · harness FAIL 3(선재 1 + 이 Task 몫 2).
 
 - [ ] **Step 3: SKILL · critiquing-artifacts · qg.md · README 를 고친다**
 
-아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t1_edit.py` 에 쓰고 `python3 … .` 로 돌린다. 바뀌는 것은 사용자에게 그대로 보이는 문구(질문 · 머리글 · 선택지 라벨 · 설명 · 완료 표 제목과 칸 이름 · 범위 줄 · trivia 줄 · 범위 경고)와 그 라벨을 부르는 글자뿐이다. 차등 기원 안내 · 분기 불릿 · 라벨 설명의 지시 문장은 그대로 두고 그 안에서 부르는 라벨만 새 낱말로 바꾼다. 개념어로서의 Retry(「Retry: file-write safety」 · 「Retry: error handling」 · 「Retry spends one iteration」 · 흐름 그림 둘째 줄 「Retry: 「적용」 항목만 …」)는 지시문이라 그대로다 — 흐름 그림 첫 줄이 「고치고 다시 돌기(Retry)」로 둘을 묶는다. ④ 의 e2e 문면도 같은 규칙이다(R18 · R19): 선택지를 부르는 자리(E4 의 굵은 불릿 · 「Stop 없이 끝나면」 · 「Accept / Stop / pass 로 뒤집기」 · 게이트 표 · 결과 표 · 「Retry 를 넣지 않는다」)만 새 라벨로 바꾸고, 「(Retry 면 …)」 · 「고침은 Retry 로만 한다」 · 「Retry 의 「적용」 목록」 · 「Retry 뒤」는 그대로 둔다. e2e 칸 값 · 「fail 로 뒤집기」 · 「pass 로 뒤집기」의 `pass` · `fail` 은 `verdict.py --e2e` 가 읽는 토큰이라 그대로다(R20). 완료 표의 결과 칸 값은 게시 펜스가 읽는 토큰이라 그대로다(R15). `Then print the last synthesizer output's \`scope:\` block and \`angles:\` block verbatim …` 문장은 그대로 둔다(`test_topic_scope_wiring.sh:290` 이 그 글자를 잰다). 「멈추기」 설명은 고르면 달라지는 것(PR 코멘트가 달리지 않는다 — 게시 펜스의 `aborted*` 갈래)을 말한다(규칙 블록).
+아래를 `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t1_edit.py` 에 쓰고 `python3 … .` 로 돌린다. 바뀌는 것은 사용자에게 그대로 보이는 문구(질문 · 머리글 · 선택지 라벨 · 설명 · 완료 표 제목과 칸 이름 · 범위 줄 · trivia 줄 · 범위 경고)와 그 라벨을 부르는 글자뿐이다. 차등 기원 안내 · 분기 불릿 · 라벨 설명의 지시 문장은 그대로 두고 그 안에서 부르는 라벨만 새 낱말로 바꾼다. 개념어로서의 Retry(「Retry: file-write safety」 · 「Retry: error handling」 · 「Retry spends one iteration」 · 흐름 그림 둘째 줄 「Retry: 「적용」 항목만 …」)는 지시문이라 그대로다 — 흐름 그림 첫 줄이 「고치고 다시 돌기(Retry)」로 둘을 묶는다. ④ 의 e2e 문면도 같은 규칙이다(R18 · R19): 선택지를 부르는 자리(E4 의 굵은 불릿 · 「Stop 없이 끝나면」 · 「Accept / Stop / pass 로 뒤집기」 · 게이트 표 · 결과 표 · 「Retry 를 넣지 않는다」)만 새 라벨로 바꾸고, 「(Retry 면 …)」 · 「고침은 Retry 로만 한다」 · 「Retry 의 「적용」 목록」 · 「Retry 뒤」는 그대로 둔다. e2e 칸 값 · 「fail 로 뒤집기」 · 「pass 로 뒤집기」의 `pass` · `fail` 은 `verdict.py --e2e` 가 읽는 토큰이라 그대로다(R20). 완료 표의 결과 칸 값은 게시 펜스가 읽는 토큰이라 그대로다(R15). `Then print the last synthesizer output's \`scope:\` block and \`angles:\` block verbatim …` 문장은 그대로 둔다(`test_topic_scope_wiring.sh:290` 이 그 글자를 잰다). 「멈추기」 설명은 고르면 달라지는 것(PR 코멘트가 달리지 않는다 — 게시 펜스의 `aborted*` 갈래)을 말한다(규칙 블록).
 
 ````python
 #!/usr/bin/env python3
@@ -1030,15 +1030,15 @@ for rel, t in texts.items():
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t1_edit.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t1_edit.py .
 ```
 
 - [ ] **Step 4: 테스트를 돈다**
 
 ```bash
 Q=plugins/quality-gates/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_qg_templates.sh $Q/test_skill_orchestration.sh $Q/test_one_pipeline_surface.sh $Q/test_readme_state_diagram_complete.sh $Q/test_pipeline_verdict_wiring.sh $Q/test_topic_scope_wiring.sh $Q/test_v_requirements.sh $Q/test_review_scope_composition.sh $Q/test_critiquing_artifacts_skill.sh $Q/test_skill_drop_notice_consumed.sh $Q/test_qg_critique_routing.sh $Q/test_runtime_verdict_precedence.sh $Q/test_publish_pipeline_wiring.sh $Q/test_skill_run_contract.sh $Q/test_guards_coverage_bidirectional.sh $Q/test_runner_adapters.sh $Q/test_e2e_docs.sh shared/tests/test_invocation_surface.sh shared/tests/test_plain_language_block.sh shared/tests/test_skill_body_no_positional_tokens.sh $Q/harness/test_skill_orchestration_behavior.sh
-grep -a '^FAIL' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/logs/test_skill_orchestration_behavior.sh.log
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_qg_templates.sh $Q/test_skill_orchestration.sh $Q/test_one_pipeline_surface.sh $Q/test_readme_state_diagram_complete.sh $Q/test_pipeline_verdict_wiring.sh $Q/test_topic_scope_wiring.sh $Q/test_v_requirements.sh $Q/test_review_scope_composition.sh $Q/test_critiquing_artifacts_skill.sh $Q/test_skill_drop_notice_consumed.sh $Q/test_qg_critique_routing.sh $Q/test_runtime_verdict_precedence.sh $Q/test_publish_pipeline_wiring.sh $Q/test_skill_run_contract.sh $Q/test_guards_coverage_bidirectional.sh $Q/test_runner_adapters.sh $Q/test_e2e_docs.sh shared/tests/test_invocation_surface.sh shared/tests/test_plain_language_block.sh shared/tests/test_skill_body_no_positional_tokens.sh $Q/harness/test_skill_orchestration_behavior.sh
+grep -a '^FAIL' ~/.claude/jobs/d60d9f96/tmp/pr3/logs/test_skill_orchestration_behavior.sh.log
 python3 shared/entry/check_invocation_surface.py --report | grep -c '^| [0-9]'
 ```
 
@@ -1055,7 +1055,7 @@ git commit -m "feat(qg): 질문 셋과 완료 표, 모델이 그대로 내는 �
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git show --stat HEAD | tail -1
 git ls-files -s $Q/test_plain_qg_templates.sh | cut -c1-6
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_publish_surface_removed.sh $Q/test_gate_era_prose_absent.sh shared/tests/test_dispatch_disposition.sh
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_publish_surface_removed.sh $Q/test_gate_era_prose_absent.sh shared/tests/test_dispatch_disposition.sh
 ```
 
 기대: `14 files changed` · `100755` · 커밋 뒤 스윕 셋 `rc=0`(40/40 · 7/7 · 19/19).
@@ -1063,7 +1063,7 @@ bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_publish_surfa
 - [ ] **Step 6: 변이**
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t1 | tee ~/.claude/sdd-mirror/plain-language-output/pr3/mut-t1.txt
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t1 | tee ~/.claude/sdd-mirror/plain-language-output/pr3/mut-t1.txt
 ```
 
 기대(드라이런 실측): `BASE-GREEN 7 tests` · `cells=45 red=45 survived=0 skip=0`, 줄마다 `restored`. 셀 「완료 표 결과 칸을 한국어 낱말로」는 옛 계획의 편집이 게시 펜스의 토큰과 어긋나는 것을 RED 로 잡는다(R15). e2e 셀 열다섯(R18)은 SKILL `## e2e` · `references/e2e.md` 의 각 자리를 옛 라벨로 되돌리는 열둘, `## e2e` 머리를 옮겨 창을 비우는 하나(양성 짝이 잡는다), 새 글자를 그대로 둔 채 옛 이름을 더하는 둘(부재 단언이 잡는다 — 더하기 축)이다.
@@ -1262,7 +1262,7 @@ chmod +x plugins/quality-gates/tests/test_plain_synth_output.sh
 | `test_v_requirements.sh:56` | `^1 finding\(s\) dropped as malformed .*이 실행은 clean이 아니다` | `^1개 지적을 버렸다 — 형식이 깨졌다\(dropped as malformed: .*이 실행은 clean이 아니다` | V3 — 버려진 파손 지적은 세어 공시한다 |
 | `test_angle_coverage.sh:89-95`(R-J) | off = on − `angles:` 블록 | off = on − `angles:` 블록 − 그 앞의 쉬운 한 줄 | 각도를 안 주면 블록(과 그 블록을 가리키는 줄)만 빠지고 나머지는 바이트 동일 |
 
-그대로 GREEN 이어야 하는 것(고치지 않는다): `test_skill_drop_notice_consumed.sh`(SKILL 과 합성기가 `dropped as malformed` 를 같은 글자로 쓴다 — 토큰이 괄호에 남는다) · `test_synthesize_disposition.sh:267` · `test_synthesize_recritic.sh:448 · :565`(같은 토큰) · `test_synthesize_recritic.sh:891 · :913`(`SUGGESTION (lowered)` — 심각도 칸의 등급 토큰과 표지는 그대로) · `test_setup_qg.sh:92 · :108 · :111 · :114 · :139`(`Unknown argument` · `requires at least one glob` 토큰 — R10) · `test_precheck_retired.sh:28`(`fails pattern guard` 토큰) · `test_entry_safety_e1_e6.sh:266` · `test_verdict_vocabulary.sh`(**수정 없이** GREEN — AC5). 아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t2_pins.py` 에 쓰고 돌린다:
+그대로 GREEN 이어야 하는 것(고치지 않는다): `test_skill_drop_notice_consumed.sh`(SKILL 과 합성기가 `dropped as malformed` 를 같은 글자로 쓴다 — 토큰이 괄호에 남는다) · `test_synthesize_disposition.sh:267` · `test_synthesize_recritic.sh:448 · :565`(같은 토큰) · `test_synthesize_recritic.sh:891 · :913`(`SUGGESTION (lowered)` — 심각도 칸의 등급 토큰과 표지는 그대로) · `test_setup_qg.sh:92 · :108 · :111 · :114 · :139`(`Unknown argument` · `requires at least one glob` 토큰 — R10) · `test_precheck_retired.sh:28`(`fails pattern guard` 토큰) · `test_entry_safety_e1_e6.sh:266` · `test_verdict_vocabulary.sh`(**수정 없이** GREEN — AC5). 아래를 `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t2_pins.py` 에 쓰고 돌린다:
 
 ````python
 #!/usr/bin/env python3
@@ -1339,16 +1339,16 @@ for rel, t in texts.items():
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t2_pins.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t2_pins.py .
 Q=plugins/quality-gates/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_synth_output.sh $Q/test_synthesize_findings.sh $Q/test_synthesize_disposition.sh $Q/test_synthesize_findings_adjudication.py $Q/test_synthesize_promoted_findings.sh $Q/test_v_requirements.sh $Q/test_angle_coverage.sh
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_synth_output.sh $Q/test_synthesize_findings.sh $Q/test_synthesize_disposition.sh $Q/test_synthesize_findings_adjudication.py $Q/test_synthesize_promoted_findings.sh $Q/test_v_requirements.sh $Q/test_angle_coverage.sh
 ```
 
 기대(드라이런 실측): `test_plain_synth_output` 55 중 41 RED · `test_synthesize_findings` 4 · `test_synthesize_disposition` 1 · adjudication.py 1 · `test_synthesize_promoted_findings` 3 · `test_v_requirements` 1 · `test_angle_coverage` GREEN(쉬운 줄이 아직 없어 새 awk 줄이 아무것도 거르지 않는다).
 
 - [ ] **Step 3: 합성기 · SKILL 의 표 자리 · setup 을 고친다**
 
-`counts_line`(`**Findings:** …`) · `blocking:` · `optional:` 줄은 그대로 둔다 — 기계가 읽는다(R1). 버린 지적 줄은 쉬운 말이 앞이고 `dropped as malformed` 토큰을 괄호에 남긴다 — SKILL Step 4.5 가 그 토큰을 이름으로 대고 소비한다. 심각도 칸의 등급 토큰(`CRITICAL` · `IMPORTANT` · `SUGGESTION`)과 ` (lowered)` 표지는 그대로다(테스트가 `^| IMPORTANT |` · `SUGGESTION (lowered)` 로 잰다). 표의 요약 칸에 `plain` 을 먼저 쓰는 렌더도 여기서 들어간다(Task 3 이 그 칸을 만든다 — 칸이 없으면 지금처럼 요약만). setup 의 `gone()` · `refuse()` · 다른 세션 · 예약 폴더 줄은 이미 한국어라 그대로다(R9). 아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t2_edit.py` 에 쓰고 돌린다:
+`counts_line`(`**Findings:** …`) · `blocking:` · `optional:` 줄은 그대로 둔다 — 기계가 읽는다(R1). 버린 지적 줄은 쉬운 말이 앞이고 `dropped as malformed` 토큰을 괄호에 남긴다 — SKILL Step 4.5 가 그 토큰을 이름으로 대고 소비한다. 심각도 칸의 등급 토큰(`CRITICAL` · `IMPORTANT` · `SUGGESTION`)과 ` (lowered)` 표지는 그대로다(테스트가 `^| IMPORTANT |` · `SUGGESTION (lowered)` 로 잰다). 표의 요약 칸에 `plain` 을 먼저 쓰는 렌더도 여기서 들어간다(Task 3 이 그 칸을 만든다 — 칸이 없으면 지금처럼 요약만). setup 의 `gone()` · `refuse()` · 다른 세션 · 예약 폴더 줄은 이미 한국어라 그대로다(R9). 아래를 `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t2_edit.py` 에 쓰고 돌린다:
 
 ````python
 #!/usr/bin/env python3
@@ -1501,7 +1501,7 @@ for rel, t in texts.items():
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t2_edit.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t2_edit.py .
 bash -n plugins/quality-gates/scripts/setup-qg.sh && python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' plugins/quality-gates/scripts/synthesize_findings.py && echo "syntax ok"
 ```
 
@@ -1509,10 +1509,10 @@ bash -n plugins/quality-gates/scripts/setup-qg.sh && python3 -c 'import ast,sys;
 
 ```bash
 Q=plugins/quality-gates/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_synth_output.sh $Q/test_synthesize_findings.sh $Q/test_synthesize_disposition.sh $Q/test_synthesize_findings_adjudication.py $Q/test_synthesize_promoted_findings.sh $Q/test_v_requirements.sh $Q/test_angle_coverage.sh \
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_synth_output.sh $Q/test_synthesize_findings.sh $Q/test_synthesize_disposition.sh $Q/test_synthesize_findings_adjudication.py $Q/test_synthesize_promoted_findings.sh $Q/test_v_requirements.sh $Q/test_angle_coverage.sh \
   $Q/test_synthesize_recritic.sh $Q/test_verdict_vocabulary.sh $Q/test_v1_verdict_line.sh $Q/test_topic_scope_wiring.sh $Q/test_scope_tuple.sh $Q/test_pipeline_verdict_wiring.sh $Q/test_publish_pipeline_wiring.sh $Q/test_setup_qg.sh $Q/test_isolation.sh $Q/test_worktree.sh $Q/test_entry_safety_e1_e6.sh $Q/test_precheck_retired.sh $Q/test_skill_drop_notice_consumed.sh $Q/test_qg_false_clean_floor.sh $Q/test_resolution_disclosure.sh $Q/test_plain_qg_templates.sh $Q/test_guards_coverage_bidirectional.sh $Q/test_runner_adapters.sh $Q/test_e2e_docs.sh \
   shared/tests/test_python_floor.sh shared/tests/test_adjudication_wiring.sh shared/tests/test_adjudication_consumed.sh shared/tests/test_dispatch_disposition.sh
-grep -a '컴프리헨션 내포' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/logs/test_adjudication_wiring.sh.log
+grep -a '컴프리헨션 내포' ~/.claude/jobs/d60d9f96/tmp/pr3/logs/test_adjudication_wiring.sh.log
 ```
 
 기대(드라이런 실측): 서른 전부 `rc=0`(55/55 · 12 · 41/41 · OK · 16/16 · 31/31 · 185/185 · 234/234 · 104/104 · 10/10 · 79/79 · 50/50 · 79/79 · 117/117 · 69/69 · 11/11 · 13/13 · 113/113 · ok · 12/12 · 4/4 · 12/12 · 80/80 · 358/358 · 53/53 · 96/96 · 143/143 · 17/17 · 6/6 · 19/19). `test_verdict_vocabulary.sh` 는 수정 없이 GREEN(AC5). 마지막 줄 `✓ 컴프리헨션 내포 40 <= baseline 40`(R14).
@@ -1528,7 +1528,7 @@ git commit -m "feat(qg): 합성기 첫 줄을 상태 문장으로, 표 · 배너
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git show --stat HEAD | tail -1
 git ls-files -s $Q/test_plain_synth_output.sh | cut -c1-6
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_publish_surface_removed.sh $Q/test_gate_era_prose_absent.sh shared/tests/test_dispatch_disposition.sh
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_publish_surface_removed.sh $Q/test_gate_era_prose_absent.sh shared/tests/test_dispatch_disposition.sh
 ```
 
 기대: `11 files changed` · `100755` · 커밋 뒤 스윕 셋 `rc=0`(40/40 · 7/7 · 19/19).
@@ -1536,7 +1536,7 @@ bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_publish_surfa
 - [ ] **Step 6: 변이**
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t2 | tee ~/.claude/sdd-mirror/plain-language-output/pr3/mut-t2.txt
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t2 | tee ~/.claude/sdd-mirror/plain-language-output/pr3/mut-t2.txt
 ```
 
 기대(드라이런 실측): `BASE-GREEN 7 tests` · `cells=32 red=32 survived=0 skip=0`. 셀 「SKILL 표 sed 범위만 옛 영어로」는 grep 앵커만 맞고 sed 범위가 어긋난 경우(「지적」 절이 조용히 빈다)를 잡는다.
@@ -1706,7 +1706,7 @@ chmod +x plugins/quality-gates/tests/test_plain_field_path.sh
 | `test_security_reviewer_behavior.py:62` | 페르소나 형식 블록의 키 = `FINDING_KEYS` | `= FINDING_KEYS \| OPTIONAL_KEYS` | 형식에 선택 칸이 있다(없으면 RED — 변이 「보안 리뷰어 형식에서 plain 빼기」가 이 테스트로도 잡힌다) · confidence 는 여전히 없다 |
 | `test_security_reviewer_behavior.py:68` | fixture 의 키 = `FINDING_KEYS` | `- OPTIONAL_KEYS` 뒤 `= FINDING_KEYS` | fixture 는 선택 칸이 있어도 없어도 된다 |
 
-이 자리는 #194 가 만든 v10 키 집합 락이다(옛 계획엔 없었다 — 드라이런 1회차가 RED 로 찾았다). 아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t3_pins.py` 에 쓰고 돌린다:
+이 자리는 #194 가 만든 v10 키 집합 락이다(옛 계획엔 없었다 — 드라이런 1회차가 RED 로 찾았다). 아래를 `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t3_pins.py` 에 쓰고 돌린다:
 
 ````python
 #!/usr/bin/env python3
@@ -1747,15 +1747,15 @@ for rel, t in texts.items():
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t3_pins.py .
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh plugins/quality-gates/tests/test_plain_field_path.sh plugins/quality-gates/tests/test_security_reviewer_behavior.py
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t3_pins.py .
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh plugins/quality-gates/tests/test_plain_field_path.sh plugins/quality-gates/tests/test_security_reviewer_behavior.py
 ```
 
 기대(드라이런 실측): `test_plain_field_path` 32 중 17 RED(GREEN 열다섯은 Task 2 가 이미 넣은 렌더(plain 먼저 · 이스케이프)와 합성기가 재비판 응답을 통째로 넘기는 것으로 참인 ② · ④ · ⑥, `tools:` 둘, 합치기에서 남는 쪽이 이미 칸을 가진 경우다. RED 열일곱은 형식 열하나 · 변환기 둘 · 비코드 둘 · 물려받기 둘) · `test_security_reviewer_behavior` 1 RED.
 
 - [ ] **Step 3: 형식 아홉 · 넘기는 곳 셋 · 합치기 둘**
 
-찾는 지시는 한 글자도 바꾸지 않는다 — 형식 칸 한 줄(또는 한 문장)을 `summary` 바로 뒤에 더할 뿐이다. `codex_findings_to_yaml.py` 의 `DEFAULT_KEYS` 는 끝에 더하므로 칸이 없는 입력의 출력 바이트는 그대로다 — `yaml_emit`(107-125)은 `if k in f:` 로 있는 키만 쓴다(`plugins/spec-distill/tests/test_codex_findings_to_yaml.py` 의 바이트 고정 GREEN). 아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t3_edit.py` 에 쓰고 돌린다:
+찾는 지시는 한 글자도 바꾸지 않는다 — 형식 칸 한 줄(또는 한 문장)을 `summary` 바로 뒤에 더할 뿐이다. `codex_findings_to_yaml.py` 의 `DEFAULT_KEYS` 는 끝에 더하므로 칸이 없는 입력의 출력 바이트는 그대로다 — `yaml_emit`(107-125)은 `if k in f:` 로 있는 키만 쓴다(`plugins/spec-distill/tests/test_codex_findings_to_yaml.py` 의 바이트 고정 GREEN). 아래를 `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t3_edit.py` 에 쓰고 돌린다:
 
 ````python
 #!/usr/bin/env python3
@@ -1867,7 +1867,7 @@ for rel, t in texts.items():
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t3_edit.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t3_edit.py .
 for f in plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/synthesize_artifact_findings.py plugins/quality-gates/scripts/build_codex_prompt.py plugins/quality-gates/scripts/build_artifact_codex_prompt.py shared/codex/codex_findings_to_yaml.py; do
   python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' "$f" || echo "SYNTAX $f"
 done
@@ -1877,12 +1877,12 @@ done
 
 ```bash
 Q=plugins/quality-gates/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_field_path.sh $Q/test_synthesize_findings.sh $Q/test_synthesize_recritic.sh $Q/test_synthesize_promoted_findings.sh $Q/test_synthesize_disposition.sh $Q/test_synthesize_artifact_findings.sh $Q/test_synthesize_artifact_adjudication.py $Q/test_synthesize_findings_adjudication.py $Q/test_recritic_code_profile.sh $Q/test_code_recritic_frontmatter.sh \
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_field_path.sh $Q/test_synthesize_findings.sh $Q/test_synthesize_recritic.sh $Q/test_synthesize_promoted_findings.sh $Q/test_synthesize_disposition.sh $Q/test_synthesize_artifact_findings.sh $Q/test_synthesize_artifact_adjudication.py $Q/test_synthesize_findings_adjudication.py $Q/test_recritic_code_profile.sh $Q/test_code_recritic_frontmatter.sh \
   $Q/test_build_codex_prompt.sh $Q/test_artifact_codex_reviewer.sh $Q/test_codex_copies_agree.sh $Q/test_codex_prompt_untrusted_clause.sh $Q/test_codex_result_banner.sh $Q/test_codex_invocation_contract.sh $Q/test_codex_extractor_positive_marker.sh \
   $Q/test_security_reviewer_kill_switch.sh $Q/test_security_reviewer_persona.sh $Q/test_security_reviewer_behavior.py $Q/test_agent_tools_lock_mutation.sh $Q/test_agent_tools_lock_differential.sh $Q/test_artifact_critic_frontmatter.sh $Q/test_artifact_adversarial_frontmatter.sh $Q/test_agent_frontmatter_keys.sh $Q/test_agent_model_unpinned_sweep.sh \
   $Q/test_review_scope_composition.sh $Q/test_skill_orchestration.sh $Q/test_v_requirements.sh $Q/test_skill_run_contract.sh $Q/test_pipeline_verdict_wiring.sh $Q/test_plain_qg_templates.sh $Q/test_plain_synth_output.sh $Q/test_guards_coverage_bidirectional.sh $Q/test_runner_adapters.sh \
   plugins/spec-distill/tests/test_codex_findings_to_yaml.py shared/tests/test_adjudication_wiring.sh shared/tests/test_agent_input_slots.sh shared/tests/test_invocation_surface.sh shared/tests/test_plain_language_block.sh shared/tests/test_docreview_codex.sh shared/tests/test_python_floor.sh shared/tests/test_dispatch_disposition.sh
-grep -a '컴프리헨션 내포\|exempt_stale\|면제 목록' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/logs/test_adjudication_wiring.sh.log
+grep -a '컴프리헨션 내포\|exempt_stale\|면제 목록' ~/.claude/jobs/d60d9f96/tmp/pr3/logs/test_adjudication_wiring.sh.log
 git diff HEAD -- plugins/quality-gates/agents | grep '^[-+]tools' || echo "tools 불변"
 ```
 
@@ -1898,7 +1898,7 @@ git commit -m "feat(qg): 리뷰어 지적마다 사람이 읽을 한 문장(plai
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git show --stat HEAD | tail -1
 git ls-files -s $Q/test_plain_field_path.sh | cut -c1-6
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_agent_model_mutation.sh $Q/test_publish_surface_removed.sh $Q/test_gate_era_prose_absent.sh shared/tests/test_dispatch_disposition.sh
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_agent_model_mutation.sh $Q/test_publish_surface_removed.sh $Q/test_gate_era_prose_absent.sh shared/tests/test_dispatch_disposition.sh
 ```
 
 기대: `13 files changed` · `100755` · 넷 다 `rc=0`(46/46 · 40/40 · 7/7 · 19/19 — 첫째는 커밋 전에는 「agents/ 에 미커밋 변경」으로 RED 다).
@@ -1906,7 +1906,7 @@ bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_agent_model_m
 - [ ] **Step 6: 변이**
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t3 | tee ~/.claude/sdd-mirror/plain-language-output/pr3/mut-t3.txt
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t3 | tee ~/.claude/sdd-mirror/plain-language-output/pr3/mut-t3.txt
 ```
 
 기대(드라이런 실측): `BASE-GREEN 2 tests` · `cells=22 red=22 survived=0 skip=0` — 설계 AC9 의 변이 셋(렌더가 칸 없는 지적을 건너뛰기 · 비코드 허용 목록에서 `plain` 빼기 · 변환기가 `plain` 을 버리기)과 생산자 아홉의 형식 칸 빼기, 합치기 셋(물려받기 지우기 · 나중 쪽이 이김 · 남는 쪽 덮어쓰기), 익명 목록 누설, 새 규칙 문장마다 한 셀(옮겨 적기 지우기 · 「지어내지 않는다」 뒤집기 · 「내부 번호 없이」 지우기 등).
@@ -1987,14 +1987,14 @@ finish
 
 ```bash
 chmod +x plugins/quality-gates/tests/test_plain_readme.sh
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh plugins/quality-gates/tests/test_plain_readme.sh
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh plugins/quality-gates/tests/test_plain_readme.sh
 ```
 
 기대(드라이런 실측): 20 중 18 RED(GREEN 둘은 「「친다」 칸은 진입 명령 다섯뿐이다」(표가 아직 없어 공허하다 — 양성 짝은 행 다섯과 행 수) · 원칙 절).
 
 - [ ] **Step 3: README · 소개 문구 · 버전 · CHANGELOG**
 
-버전 두 개는 머지 직전에 정한다(Global Constraints 「버전」). 88a763c2 에서 정하면 `12.2.0` · `5.1.2` 다. 스크립트는 옛 버전 문자열과 두 CHANGELOG 의 맨 위 머리를 머리의 상수 넷으로 단언한다 — main 이 그 사이 움직였으면 `STOP` 이다. 그때는 번호를 다시 정하고 상수 넷을 그 트리의 값으로 고친다. 아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t4_edit.py` 에 쓰고 돌린다:
+버전 두 개는 머지 직전에 정한다(Global Constraints 「버전」). 88a763c2 에서 정하면 `12.2.0` · `5.1.2` 다. 스크립트는 옛 버전 문자열과 두 CHANGELOG 의 맨 위 머리를 머리의 상수 넷으로 단언한다 — main 이 그 사이 움직였으면 `STOP` 이다. 그때는 번호를 다시 정하고 상수 넷을 그 트리의 값으로 고친다. 아래를 `~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t4_edit.py` 에 쓰고 돌린다:
 
 ````python
 #!/usr/bin/env python3
@@ -2114,7 +2114,7 @@ for rel, t in texts.items():
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_t4_edit.py . 12.2.0 5.1.2 "$(date +%Y-%m-%d)"
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_t4_edit.py . 12.2.0 5.1.2 "$(date +%Y-%m-%d)"
 python3 -c 'import json,sys; [json.load(open(p,encoding="utf-8")) for p in sys.argv[1:]]' plugins/quality-gates/.claude-plugin/plugin.json .claude-plugin/marketplace.json plugins/spec-distill/.claude-plugin/plugin.json && echo "json ok"
 python3 -c 'import json; a=json.load(open("plugins/quality-gates/.claude-plugin/plugin.json",encoding="utf-8"))["description"]; b=[p for p in json.load(open(".claude-plugin/marketplace.json",encoding="utf-8"))["plugins"] if p["name"]=="quality-gates"][0]["description"]; print("same" if a==b else "DIFF")'
 ```
@@ -2125,9 +2125,9 @@ python3 -c 'import json; a=json.load(open("plugins/quality-gates/.claude-plugin/
 
 ```bash
 Q=plugins/quality-gates/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_readme.sh $Q/test_readme_state_diagram_complete.sh $Q/test_readme_scope_reconcile.sh $Q/test_gate_era_prose_absent.sh $Q/test_impact_runtime_docs.sh $Q/test_artifact_metadata.sh $Q/test_law2_prose.sh $Q/test_publish_surface_removed.sh $Q/test_publish_gh_two_files.sh $Q/test_guards_coverage_bidirectional.sh $Q/test_runner_adapters.sh $Q/test_e2e_docs.sh $Q/test_one_pipeline_surface.sh \
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh $Q/test_plain_readme.sh $Q/test_readme_state_diagram_complete.sh $Q/test_readme_scope_reconcile.sh $Q/test_gate_era_prose_absent.sh $Q/test_impact_runtime_docs.sh $Q/test_artifact_metadata.sh $Q/test_law2_prose.sh $Q/test_publish_surface_removed.sh $Q/test_publish_gh_two_files.sh $Q/test_guards_coverage_bidirectional.sh $Q/test_runner_adapters.sh $Q/test_e2e_docs.sh $Q/test_one_pipeline_surface.sh \
   shared/tests/test_charter_citations.sh shared/tests/test_plugin_description_parity.sh shared/tests/test_changelog_integrity.sh shared/tests/test_python_floor.sh shared/tests/test_dispatch_name_defined.sh shared/tests/test_invocation_surface.sh shared/tests/test_copy_of_contract.sh plugins/plugin-audit/tests/test_check_staleness.py plugins/plugin-audit/tests/test_check_shape_completeness.py $Q/harness/test_skill_orchestration_behavior.sh
-grep -a '^FAIL' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/logs/test_skill_orchestration_behavior.sh.log
+grep -a '^FAIL' ~/.claude/jobs/d60d9f96/tmp/pr3/logs/test_skill_orchestration_behavior.sh.log
 ```
 
 기대(드라이런 실측): 앞의 스물둘은 `rc=0`(20/20 · 10 markers · 18 passed · 7/7 · 6/6 · 5/5 · 42/42 · 40/40 · 6/6 · 373/373 · 53/53 · 96/96 · 89/89 · 12/12 · 9/9 · 27/27 · 143/143 · 6/6 · 69/69 · 208/208 · OK · OK). harness 는 FAIL 줄이 선재 하나뿐이다(제목 버전 — R22 — 은 major 만 잰다).
@@ -2141,8 +2141,8 @@ git commit -m "docs(qg): README 와 소개 문구를 쉬운 말로, 버전 올�
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git show --stat HEAD | tail -1
 git ls-files -s plugins/quality-gates/tests/test_plain_readme.sh | cut -c1-6
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/rt.sh plugins/quality-gates/tests/test_publish_surface_removed.sh plugins/quality-gates/tests/test_gate_era_prose_absent.sh shared/tests/test_dispatch_disposition.sh
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t4 | tee ~/.claude/sdd-mirror/plain-language-output/pr3/mut-t4.txt
+bash ~/.claude/jobs/d60d9f96/tmp/pr3/rt.sh plugins/quality-gates/tests/test_publish_surface_removed.sh plugins/quality-gates/tests/test_gate_era_prose_absent.sh shared/tests/test_dispatch_disposition.sh
+python3 ~/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t4 | tee ~/.claude/sdd-mirror/plain-language-output/pr3/mut-t4.txt
 ```
 
 기대: `9 files changed` · `100755` · 커밋 뒤 스윕 셋 `rc=0`(40/40 · 7/7 · 19/19) · `BASE-GREEN 3 tests` · `cells=10 red=10 survived=0 skip=0`(AC10 의 변이 「한 쪽 글자 하나 바꾸기 → RED」를 두 JSON 에서 하나씩 — 헌장 락과 같음 락 둘 다로).
@@ -2152,11 +2152,11 @@ python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/pr3_mut.py . t4 | tee ~/
 ```bash
 bash ~/.claude/sdd-mirror/plain-language-output/run-suite.sh pr3/after-d
 B=~/.claude/sdd-mirror/plain-language-output/pr3
-for x in baseline-d after-d; do sed -E 's/\(lines [0-9]+, [0-9]+ distance [0-9]+ > 160\)/(lines N)/' "$B/$x/failures.txt" | sort > "/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/fail-$x.txt"; done
-comm -13 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/fail-baseline-d.txt /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/fail-after-d.txt
-comm -23 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/fail-baseline-d.txt /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/fail-after-d.txt
-cut -f1 "$B/after-d/summary.tsv" | sort > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/files-after.txt; cut -f1 "$B/baseline-d/summary.tsv" | sort > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/files-baseline.txt
-comm -3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/files-baseline.txt /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr3/files-after.txt
+for x in baseline-d after-d; do sed -E 's/\(lines [0-9]+, [0-9]+ distance [0-9]+ > 160\)/(lines N)/' "$B/$x/failures.txt" | sort > "~/.claude/jobs/d60d9f96/tmp/pr3/fail-$x.txt"; done
+comm -13 ~/.claude/jobs/d60d9f96/tmp/pr3/fail-baseline-d.txt ~/.claude/jobs/d60d9f96/tmp/pr3/fail-after-d.txt
+comm -23 ~/.claude/jobs/d60d9f96/tmp/pr3/fail-baseline-d.txt ~/.claude/jobs/d60d9f96/tmp/pr3/fail-after-d.txt
+cut -f1 "$B/after-d/summary.tsv" | sort > ~/.claude/jobs/d60d9f96/tmp/pr3/files-after.txt; cut -f1 "$B/baseline-d/summary.tsv" | sort > ~/.claude/jobs/d60d9f96/tmp/pr3/files-baseline.txt
+comm -3 ~/.claude/jobs/d60d9f96/tmp/pr3/files-baseline.txt ~/.claude/jobs/d60d9f96/tmp/pr3/files-after.txt
 ```
 
 기대: 두 failure `comm` 모두 빈 출력 · 파일 `comm` 은 after 쪽에만 새 락 넷(`test_plain_field_path.sh` · `test_plain_qg_templates.sh` · `test_plain_readme.sh` · `test_plain_synth_output.sh`). `test_codex_backward_compat.sh` · `test_codex_runner_degrade_contract.sh` 의 줄이 한쪽에만 있으면 단독으로 다시 돌려 통과하는지 본다(흔들림). `test_hook_output_schema.py` 의 줄이 after 에만 있으면 진짜 워크트리 탓이다(복사본에서 통과 — 이 PR 과 무관). 그 밖의 줄이 나오면 새 실패다 — 고친다.

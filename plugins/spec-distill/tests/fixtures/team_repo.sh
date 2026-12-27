@@ -218,6 +218,7 @@ MD
 MD
   git init -q --bare -b main "$T/origin.git"
   git init -q -b main "$W"
+  g config maintenance.auto false && g config gc.auto 0   # 커밋 뒤의 자동 묶기를 끈다 — 낱개 객체 파일을 치우는 테스트가 있다(#529)
   g remote add origin "$T/origin.git"
   g add -- docs && g commit -qm "읽기 brief" && g push -q origin main && g fetch -q origin
   g remote set-head origin main

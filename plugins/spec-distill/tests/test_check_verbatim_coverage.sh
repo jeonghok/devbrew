@@ -893,6 +893,16 @@ cv_run "$RB" "$RST" "$RA"
 rm -f "$REC"; mv "$R/real-intent.md" "$REC"
 cv_run "$RB" "$RST" "$RA"
 assert_eq "$CV_RC" "0" "기록 읽지 못함(양성 대조): 기록을 되돌리면 같은 brief 가 종료 코드 0"
+# 상태 파일에 적힌 seed 경로를 확인할 수 없으면(너무 긴 이름) 원자료 판결이 없다 — 위반이 아니라 검사 불가다
+sed "s/^seed: .*/seed: $(printf 'a%.0s' {1..300}).md/" "$R/state.md" > "$RST"
+assert_eq "$(grep -c '^seed: aaaa' "$RST")" "1" "seed 이름이 너무 김(전제): 상태 파일의 seed 줄을 바꿨다"
+cv_run "$RB" "$RST" "$RA"
+assert_eq "$CV_RC" "3" "seed 이름이 너무 김: 종료 코드 3"
+python3 -I -c 'import json, sys
+a = [x for x in json.load(sys.stdin)["advisories"] if x.startswith("검사 불가 — 원자료 판결을 내지 못해 첫 칸을 견주지 못했다(")]
+sys.exit(0 if len(a) == 1 and len(a[0].splitlines()) == 1 else 1)' <<<"$CV_OUT" 2>/dev/null \
+  && ok "seed 이름이 너무 김: 검사 불가 사유 한 줄" || no "seed 이름이 너무 김: 검사 불가 사유가 없다: $CV_OUT"
+cp "$R/state.md" "$RST"
 
 # --- 기록에 싣지 못할 줄 — 들어설 때 걸러 고치는 길의 끝에서 끝(설계 결정 기록 B12) ------------------
 # 넘김 목록에 목록 머리가 S 와 숫자로 시작하는 줄 하나 → 검사 rc 4(그 줄의 번호 · 글자 · 풀이) · place 도 rc 4 로 쓰지 않는다 →

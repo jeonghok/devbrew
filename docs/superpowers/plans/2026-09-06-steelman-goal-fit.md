@@ -12,13 +12,13 @@
 
 ## Global Constraints
 
-- 모든 경로는 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+steelman-goal-fit` 기준이다. 브랜치 `feature/steelman-goal-fit`. **main 체크아웃에 쓰지 않는다.**
+- 모든 경로는 워크트리 `.claude/worktrees/feature+steelman-goal-fit` 기준이다. 브랜치 `feature/steelman-goal-fit`. **main 체크아웃에 쓰지 않는다.**
 - `plugins/spec-distill/` 을 건드리는 PR 이므로 마지막 태스크에서 `.claude-plugin/plugin.json` 을 `0.53.1 → 0.54.0`, `CHANGELOG.md` 에 `## [0.54.0] — 2026-09-06`.
 - builder 의 `tools: Read, Grep, Glob, WebSearch, WebFetch` 와 `cost_class: variable` 은 바꾸지 않는다(Law 2 · 락). (정정 2026-09-06: 이 목록은 frontmatter 의 model 키도 동결 대상으로 적었으나, 그 뒤 main 이 리포 전역에서 그 키를 제거했다. 상위 결정이 우선하므로 목록에서 뺀다 — 아래 페르소나 블록에서도 그 줄이 빠져 있다.)
 - 생성 파일(페르소나·steelman.md·템플릿)에는 지시만 쓴다 — 「왜 바뀌었는가」는 CHANGELOG 와 설계 문서에만(Self-narrating artifact 금지).
 - 옛 토큰 별칭 없음(O1). `switched`·`deferred` 는 토큰 그대로.
 - `references/steelman.md` 는 첫 줄 헤딩 `### R3 — Steelman 의심 게이트 (P17)` 뒤로 **`##`/`###` 헤딩을 두지 않는다**(Step 은 `####`). 락의 awk 가 다음 헤딩에서 블록을 끊는다.
-- 임시 스크립트는 `/Users/jeonghokim/.claude/jobs/b499da5f/tmp/` 에 두고 리포에 남기지 않는다. `Bash` 도구는 호출마다 새 셸이라 변수는 넘어가지 않는다 — 스크립트 파일로.
+- 임시 스크립트는 `~/.claude/jobs/b499da5f/tmp/` 에 두고 리포에 남기지 않는다. `Bash` 도구는 호출마다 새 셸이라 변수는 넘어가지 않는다 — 스크립트 파일로.
 - 테스트 실행은 파일마다 `bash plugins/spec-distill/tests/<name>.sh` 이고 마지막 줄 `Total: N | Pass: P | Fail: F` 를 읽는다. **rc 만 보지 말고 Fail 수를 baseline 과 비교한다.**
 - 변이(mutation) 검사는 **커밋 뒤에** 하고 `git checkout -- <file>` 로 복원한다.
 - 커밋 메시지 끝에 두 줄:
@@ -53,7 +53,7 @@
 ### Task 0: baseline 캡처
 
 **Files:**
-- Create (리포 밖): `/Users/jeonghokim/.claude/jobs/b499da5f/tmp/baseline.sh`, 출력 `/Users/jeonghokim/.claude/jobs/b499da5f/tmp/baseline.txt`
+- Create (리포 밖): `~/.claude/jobs/b499da5f/tmp/baseline.sh`, 출력 `~/.claude/jobs/b499da5f/tmp/baseline.txt`
 
 **Interfaces:**
 - Produces: `baseline.txt` — 스위트 파일마다 `<file>\t<Fail 수>` 한 줄. 이후 모든 태스크의 「새 RED 0」 판정 기준.
@@ -62,8 +62,8 @@
 
 ```bash
 #!/bin/bash
-# /Users/jeonghokim/.claude/jobs/b499da5f/tmp/baseline.sh  — 인자: 출력 파일
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+steelman-goal-fit || exit 9
+# ~/.claude/jobs/b499da5f/tmp/baseline.sh  — 인자: 출력 파일
+cd .claude/worktrees/feature+steelman-goal-fit || exit 9
 OUT="${1:?output file}"
 : > "$OUT"
 for t in plugins/spec-distill/tests/test_*.sh shared/tests/test_agent_input_slots.sh shared/tests/test_dispatch_disposition.sh; do
@@ -77,23 +77,23 @@ echo "files=$(wc -l < "$OUT")"
 
 - [ ] **Step 2: 실행**
 
-Run: `bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/baseline.sh /Users/jeonghokim/.claude/jobs/b499da5f/tmp/baseline.txt`
+Run: `bash ~/.claude/jobs/b499da5f/tmp/baseline.sh ~/.claude/jobs/b499da5f/tmp/baseline.txt`
 Expected: 파일 수 64 안팎, 0 이 아닌 줄만 출력된다(선재 RED 가 있으면 여기 보인다 — 그 파일 이름과 수를 기록해 둔다. 이후 「새 RED」는 이 수를 넘는 것만이다).
 
 - [ ] **Step 3: 비교 스크립트 작성**
 
 ```bash
 #!/bin/bash
-# /Users/jeonghokim/.claude/jobs/b499da5f/tmp/compare.sh — baseline 대비 Fail 수 증감
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+steelman-goal-fit || exit 9
-BASE=/Users/jeonghokim/.claude/jobs/b499da5f/tmp/baseline.txt
-NOW=/Users/jeonghokim/.claude/jobs/b499da5f/tmp/now.txt
-bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/baseline.sh "$NOW" >/dev/null
+# ~/.claude/jobs/b499da5f/tmp/compare.sh — baseline 대비 Fail 수 증감
+cd .claude/worktrees/feature+steelman-goal-fit || exit 9
+BASE=~/.claude/jobs/b499da5f/tmp/baseline.txt
+NOW=~/.claude/jobs/b499da5f/tmp/now.txt
+bash ~/.claude/jobs/b499da5f/tmp/baseline.sh "$NOW" >/dev/null
 join -t"$(printf '\t')" <(sort "$BASE") <(sort "$NOW") | awk -F'\t' '$2!=$3{print "CHANGED\t"$0}'
 echo "compare done"
 ```
 
-Run: `bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/compare.sh`
+Run: `bash ~/.claude/jobs/b499da5f/tmp/compare.sh`
 Expected: `compare done` 만(변화 없음).
 
 ---
@@ -115,9 +115,9 @@ Expected: `compare done` 만(변화 없음).
 - [ ] **Step 1: 이관 스크립트 작성**
 
 ```python
-# /Users/jeonghokim/.claude/jobs/b499da5f/tmp/migrate_tokens.py
+# ~/.claude/jobs/b499da5f/tmp/migrate_tokens.py
 import io, glob, re, sys
-WT = "/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+steelman-goal-fit"
+WT = ".claude/worktrees/feature+steelman-goal-fit"
 def rw(path, fn):
     t = io.open(path, encoding="utf-8").read(); n = fn(t)
     if n != t: io.open(path, "w", encoding="utf-8").write(n); return 1
@@ -164,7 +164,7 @@ print(changed)
 
 - [ ] **Step 2: 실행**
 
-Run: `python3 /Users/jeonghokim/.claude/jobs/b499da5f/tmp/migrate_tokens.py`
+Run: `python3 ~/.claude/jobs/b499da5f/tmp/migrate_tokens.py`
 Expected: `{'fixture_payload': 70, 'fixture_audit': 71, 'other': 9}` (check_brief 1 · 템플릿 1 · 테스트 1 · brief 3 · audit 3).
 
 - [ ] **Step 3: AC14 기계 형태 grep**
@@ -174,12 +174,12 @@ Expected: `0`. (산문 `defended` 는 이 형태가 아니라 안 잡힌다 — 
 
 - [ ] **Step 4: 스위트 비교**
 
-Run: `bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/compare.sh`
+Run: `bash ~/.claude/jobs/b499da5f/tmp/compare.sh`
 Expected: `compare done` 만. `interview-brief-verdict-no-token` 같은 RED 기대 픽스처는 여전히 RED(실패 문자열만 no-verdict), GREEN 기대 픽스처는 GREEN. 변화가 있으면 이관이 어휘와 데이터를 갈라놓은 것이다 — 멈추고 원인을 본다.
 
 - [ ] **Step 5: 이 브랜치 brief 게이트(AC18 선행)**
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/0.53.1/scripts/check_brief.py gate docs/superpowers/interview/2026-09-05-steelman-goal-fit-interview.md`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/0.53.1/scripts/check_brief.py gate docs/superpowers/interview/2026-09-05-steelman-goal-fit-interview.md`
 Expected: **`"pass": false`** 에 `malformed §5 verdict entries: 1` — 설치 캐시(0.53.1)의 검증기는 옛 어휘라 `refined` 를 모른다. 이것이 정상이다. 워크트리 검증기로 다시:
 Run: `python3 plugins/spec-distill/scripts/check_brief.py gate docs/superpowers/interview/2026-09-05-steelman-goal-fit-interview.md`
 Expected: `{"pass": true, ...}`.
@@ -516,8 +516,8 @@ Expected: baseline 과 같은 Fail 수(T12·T19 복귀).
 
 ```bash
 #!/bin/bash
-# /Users/jeonghokim/.claude/jobs/b499da5f/tmp/make_fixtures.sh
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+steelman-goal-fit/plugins/spec-distill/tests/fixtures || exit 9
+# ~/.claude/jobs/b499da5f/tmp/make_fixtures.sh
+cd plugins/spec-distill/tests/fixtures || exit 9
 clone() { # clone <src-base> <dst-base>
   cp "$1.md" "$2.md"; cp "$1.audit.md" "$2.audit.md"
   sed -i.bak "s|^audit_file:.*|audit_file: $2.audit.md|" "$2.md"
@@ -553,7 +553,7 @@ grep -v '^- 기각 — ' interview-brief-review-only-no-reject.md > t && mv t in
 ls interview-brief-steelman-empty-norecord.* interview-brief-verdict-refined.* interview-brief-verdict-defended.* interview-brief-review-record-malformed.* interview-brief-verdict-deferred-hold.* interview-brief-review-only-no-reject.* | wc -l
 ```
 
-Run: `bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/make_fixtures.sh`
+Run: `bash ~/.claude/jobs/b499da5f/tmp/make_fixtures.sh`
 Expected: `12`.
 
 기대 판정을 손으로 확인:
@@ -601,7 +601,7 @@ Expected: baseline Fail 수 그대로, Total 이 +7.
 
 - [ ] **Step 9: 스위트 비교 + 커밋**
 
-Run: `bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/compare.sh`
+Run: `bash ~/.claude/jobs/b499da5f/tmp/compare.sh`
 Expected: `compare done` 만.
 
 ```bash
@@ -1227,7 +1227,7 @@ Expected: baseline 과 같다(`steelman-builder` 키워드 유지).
 
 - [ ] **Step 5: 전 스위트 + 커밋**
 
-Run: `bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/compare.sh`
+Run: `bash ~/.claude/jobs/b499da5f/tmp/compare.sh`
 Expected: `compare done` 만.
 
 ```bash
@@ -1244,14 +1244,14 @@ MSG
 
 ### Task 7: 최종 검증 (AC 전수)
 
-**Files:** 없음(읽기만). 결과는 `/Users/jeonghokim/.claude/jobs/b499da5f/tmp/final_ac.txt` 에.
+**Files:** 없음(읽기만). 결과는 `~/.claude/jobs/b499da5f/tmp/final_ac.txt` 에.
 
 - [ ] **Step 1: AC 검증 스크립트**
 
 ```bash
 #!/bin/bash
-# /Users/jeonghokim/.claude/jobs/b499da5f/tmp/final_ac.sh
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+steelman-goal-fit || exit 9
+# ~/.claude/jobs/b499da5f/tmp/final_ac.sh
+cd .claude/worktrees/feature+steelman-goal-fit || exit 9
 P=plugins/spec-distill
 chk() { if eval "$2" >/dev/null 2>&1; then echo "PASS $1"; else echo "FAIL $1"; fi; }
 chk AC1  "! grep -q confidence $P/agents/steelman-builder.md && grep -q recommendation $P/agents/steelman-builder.md"
@@ -1279,17 +1279,17 @@ chk AC22 "grep -q '재검토 열림' $P/skills/conducting-interview/references/s
 chk AC23 "[ \$(awk 'NR>1 && /^##(#)? /' $P/skills/conducting-interview/references/steelman.md | wc -l) -eq 0 ]"
 ```
 
-Run: `bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/final_ac.sh | tee /Users/jeonghokim/.claude/jobs/b499da5f/tmp/final_ac.txt | grep -c PASS`
+Run: `bash ~/.claude/jobs/b499da5f/tmp/final_ac.sh | tee ~/.claude/jobs/b499da5f/tmp/final_ac.txt | grep -c PASS`
 Expected: `23`. FAIL 이 있으면 그 AC 의 태스크로 돌아간다.
 
 - [ ] **Step 2: 완전성 재실행(이 브랜치 brief)**
 
-Run: `python3 plugins/spec-distill/scripts/check_verbatim_coverage.py docs/superpowers/interview/2026-09-05-steelman-goal-fit-interview.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/1f5a8290-7b4b-454d-b493-438037a5123f/state.local.md docs/superpowers/interview/2026-09-05-steelman-goal-fit-interview.audit.md; echo rc=$?`
+Run: `python3 plugins/spec-distill/scripts/check_verbatim_coverage.py docs/superpowers/interview/2026-09-05-steelman-goal-fit-interview.md .claude/spec-distill/1f5a8290-7b4b-454d-b493-438037a5123f/state.local.md docs/superpowers/interview/2026-09-05-steelman-goal-fit-interview.audit.md; echo rc=$?`
 Expected: `missing_ids: []`, `not_contained: []`, `rc=0`.
 
 - [ ] **Step 3: 전 스위트 최종 비교 + 트리 clean**
 
-Run: `bash /Users/jeonghokim/.claude/jobs/b499da5f/tmp/compare.sh && git status --short | wc -l && git log --oneline main..HEAD | wc -l`
+Run: `bash ~/.claude/jobs/b499da5f/tmp/compare.sh && git status --short | wc -l && git log --oneline main..HEAD | wc -l`
 Expected: `compare done`, `0`, 커밋 7(문서 1 + 이관 1 + 모듈 1 + 페르소나 1 + R3 1 + 면제 1 + 문서/버전 1).
 
 - [ ] **Step 4: 보고**

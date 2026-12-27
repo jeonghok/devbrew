@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **작업 위치**: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+spec-distill-arm-once` (브랜치 `worktree-feature+spec-distill-arm-once`, base `e45619b`). 모든 편집·명령을 이 절대경로 아래에서 수행한다. 원본 리포 루트로 `cd` 하지 않는다.
+- **작업 위치**: `.claude/worktrees/feature+spec-distill-arm-once` (브랜치 `worktree-feature+spec-distill-arm-once`, base `e45619b`). 모든 편집·명령을 이 절대경로 아래에서 수행한다. 원본 리포 루트로 `cd` 하지 않는다.
 - **버전**: `plugins/spec-distill/.claude-plugin/plugin.json` 0.24.4 → **0.25.0** (Task 10). devbrew 규약상 플러그인을 건드리는 PR은 반드시 bump.
 - **문서 언어**: Korean-primary. 영어는 식별자·고유명사·원문 인용·번역어색 기술어에만.
 - **Python 테스트 실행**: `python3 -m unittest` 로만 (`pytest` 금지).
@@ -92,7 +92,7 @@ tests/test_handoff_spec_path_validation.sh
 - [ ] **Step 1: 현재 RED 확인 (베이스라인)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+spec-distill-arm-once/plugins/spec-distill
+cd plugins/spec-distill
 bash tests/test_stale_terms.sh; echo "rc=$?"
 ```
 
@@ -429,7 +429,7 @@ if __name__ == "__main__":
 - [ ] **Step 2: RED 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+spec-distill-arm-once/plugins/spec-distill
+cd plugins/spec-distill
 python3 -m unittest tests.test_arm_ledger -v 2>&1 | tail -5
 ```
 
@@ -1590,7 +1590,7 @@ arm-once 의 세션-바깥 조건은 `is_born`(git 추적 여부)이다. 커밋�
 - [ ] **Step 6: skill 관련 기존 락이 살아 있는지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+spec-distill-arm-once/plugins/spec-distill
+cd plugins/spec-distill
 for t in test_reviewing_spec_design_only.sh test_reviewing_spec_design_routing.sh \
          test_reviewing_spec_codex_merge.sh test_rereview_cap_consistency.sh \
          test_handoff_design_mode.sh test_handoff_kill_switch.sh \
@@ -2275,7 +2275,7 @@ EOF
 - [ ] **Step 1: 삭제 전 확인 — 참조가 정말 남지 않았는지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+spec-distill-arm-once/plugins/spec-distill
+cd plugins/spec-distill
 grep -rn "suppress_state\|review_lock\|approve_handoff\|cancel_review" \
   hooks/ scripts/ skills/ commands/ 2>/dev/null \
   | grep -v "scripts/review_lock.py\|scripts/cancel_review.py\|scripts/approve_handoff.sh\|scripts/suppress_state.py\|commands/cancel-review.md"
