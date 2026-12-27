@@ -69,7 +69,7 @@ skill 이 도는 도중에 대화가 압축되면 본문이 잘려서 다시 붙
 - **나누는 경계.** 업무 단위로 나눈다. 한 단위가 20,000자를 넘으면 그 안의 더 작은 일로 다시 나눈다.
 - **글의 자리.** 모든 실행이 쓰는 글은 본문에, 한 단계나 갈래만 쓰는 글은 파일에 둔다. 본문에는 언제 그 파일을 읽는지 적는다. 따로 불릴 일만 별도 skill 로 뗀다.
 - **차례.** 300줄이 넘는 참고 파일은 맨 앞에 차례를 둔다.
-- **압축 뒤 할 일.** 본문 맨 앞에, 압축됐으면 지금 단계의 파일을 다시 읽으라고 적는다. 재개한 세션에서 압축되면 본문이 다시 붙지 않아 이 글도 모델에게 닿지 않는다. 그때는 압축 알림 훅이 알린 진행 파일을 보고 잇는다.
+- **압축 뒤 할 일.** 본문 맨 앞에, 압축됐으면 지금 단계의 파일을 다시 읽으라고 적는다. 재개한 세션에서 압축되면 본문이 다시 붙지 않을 수 있어, 이 글도 모델에게 닿지 않을 수 있다. 그때는 압축 알림 훅이 알린 진행 파일을 보고 잇는다.
 
 ### 진행 파일의 조건
 
@@ -80,7 +80,8 @@ spec-distill 과 quality-gates 의 압축 알림 훅(`hooks/session-progress-not
 | spec-distill | 컨텍스트 쌓기 | 훅 입력 `cwd` 가 속한 작업 트리의 의도 폴더(새 · 옛) | 머리의 `session_id` 가 같다 | 짝 brief 파일이 없다 | 상태 파일 |
 | spec-distill | 문서 리뷰 | 상태 루트의 `.docreview/*/` | `reviewing-by` 에 적힌 번호가 같다 | 그 표지가 남아 있다 | 원장 `docreview-state.md` |
 | spec-distill | 로드맵 지휘 | 상태 루트의 `conductor/*/` | `conducting-by` 에 적힌 번호가 같다 | 그 표지가 남아 있다 | 기계 상태 파일 `machine.md` |
-| quality-gates | qg | `cwd` 가 속한 작업 트리의 `.claude/quality-gates/<세션>/` | 폴더 이름과 `result.md` 머리의 `session_id` 가 같다 | `result.md` 에 `## 판정` 줄이 없다 | `result.md` |
+| quality-gates | qg | `cwd` 가 속한 작업 트리의 `.claude/quality-gates/<세션>/` | 폴더 이름과 `result.md` 머리의 `session_id` 가 같다 | `result.md` 에 `## 판정` 줄이 없다. 문서 비평 폴더 `artifact-critique/` 가 있으면 qg 만 쓰는 파일(`review-tree.txt` · `intent.md` · `run-tmp.txt` · `review-i<번호>.…`)도 하나는 있어야 한다. 비평도 `result.md` 뼈대를 만들기 때문이다 | `result.md` |
+| quality-gates | 문서 비평 | 위와 같은 세션 폴더의 `artifact-critique/` | 위와 같다 | `artifact-critique/finished` 파일이 없다. `result.md` 의 판정과 상관없다 | 폴더 `artifact-critique/` |
 
 상태 루트는 본 체크아웃의 `.claude/spec-distill/` 이다. 따로 낸 작업 트리에서 돌아도 같다. git 밖이면 두 훅 모두 `cwd` 를 루트로 보고 찾는다.
 
@@ -106,7 +107,7 @@ python3 tools/compaction-check/compaction_check.py \
   --compact manual|auto
   [--compact-after <n>]        # 몇 번째 글 뒤에 압축할지(보내는 글 전체에서 1부터). resume 은 여기서 프로세스를 가른다.
                                # 기본은 --skill 수. same · subagent 의 auto 에서는 쓰이지 않는다
-  [--window 100000 --pct 45]   # auto 일 때의 압축 창과 비율
+  [--window 100000 --pct 45]   # auto 일 때의 압축 창과 비율. 적힌 값이 기본값이다
   --model <모델>
   [--tools Read]               # 쉼표로. claude 가 쓸 수 있는 도구를 이것으로 줄이고, 이것은 묻지 않고 실행한다
   --workdir <시험 폴더>         # 부른 쪽이 만든 임시 폴더나 사본. 여기서 claude 를 띄운다
@@ -117,7 +118,9 @@ python3 tools/compaction-check/compaction_check.py \
 
 권한 확인을 끄는 옵션은 쓰지 않는다. 사용자 설정의 플러그인과 훅은 싣지 않는다. `--workdir` 의 프로젝트 설정과 그 위 폴더의 `CLAUDE.md` 는 실린다.
 
-`--tools` 에 `Skill` 이 있는지에 따라 압축 뒤 모델이 받는 글이 다르다. `Skill` 을 쓸 수 있는 세션에서는 본문이 잘려 다시 붙으면 Claude Code 가 `Skill` 도구를 불러 본문을 되찾으라는 글을 하나 더 붙인다. 기본값인 `--tools Read` 로 돌린 실행에는 그 글이 없었다(2.1.357).
+대화 기록은 Claude Code 설정 폴더(`CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 `projects/*/<세션>.jsonl` 이고, 하위 agent 의 것은 그 옆 `<세션>/subagents/` 에 있다. `--case subagent` 는 `--tools` 에 `Agent` 가 있어야 한다.
+
+`--tools` 에 `Skill` 이 있는지에 따라 압축 뒤 모델이 받는 글이 다르다. `Skill` 을 쓸 수 있는 세션에서는 본문이 잘려 다시 붙으면 Claude Code 가 `Skill` 도구를 불러 본문을 되찾으라는 글을 하나 더 붙인다. 기본값인 `--tools Read` 로 돌린 실행에는 그 글이 없었다(2.1.357). 실제 세션처럼 재려면 `--tools` 에 `Skill` 을 넣는다.
 
 **압축을 일으키는 두 방법.** 다시 붙는 한도가 방법에 따라 달라, 방법이 다른 실행끼리는 견주지 않는다.
 
@@ -137,6 +140,12 @@ python3 tools/compaction-check/compaction_check.py \
 | 2 | 사용법이 틀렸다 |
 | 3 | claude 를 띄우지 못했다, 답을 다 내기 전에 끝났다, `--turn-timeout` 을 넘겼다, 대화 기록을 찾지 못했다, 또는 도구가 오류로 멈췄다 |
 
+**이 도구가 막지 않는 것.**
+
+- MCP 연결의 도구 이름이 자동 압축의 때를 바꿀 수 있다.
+- 명령 실행 도구를 허락하면 떨어져 나간 자식 프로세스가 남을 수 있다.
+- 옛 대화형 판(2.1.335)의 수동 압축이 `mid_turn` 으로 나올 수 있다.
+
 **결과의 칸.** 압축마다 한 묶음(`compactions[]`)이고, 묶음은 그 압축부터 다음 압축 전까지다. 잘 이어 갔는지는 도구가 판정하지 않는다.
 
 | 칸 | 담는 것 |
@@ -153,7 +162,7 @@ python3 tools/compaction-check/compaction_check.py \
 
 | 경우 | 있어야 하는 기록 |
 |---|---|
-| 본문이 빠진 압축 | 압축 전에 부른 skill 이 다시 붙은 목록에 없다. `--skill` 로 불렀으면 `dropped_skills` 에 나온다. 모델이 `Skill` 도구로 부른 skill(`user-invocable: false` 인 것이 그렇다)은 `dropped_skills` 와 `observed.body_dropped` 에 잡히지 않으므로, `session_id` 의 대화 기록에서 압축 전의 `Skill` 호출을 찾아 그 이름이 `reattached` 에 없는지 본다. `--case resume` 으로 노린다 |
+| 본문이 빠진 압축 | 압축 전에 부른 skill 이 다시 붙은 목록에 없다. `--skill` 로 불렀으면 `dropped_skills` 에 나온다. 모델이 `Skill` 도구로 부른 skill(`user-invocable: false` 인 것이 그렇다)은 `dropped_skills` 와 `observed.body_dropped` 에 잡히지 않으므로, `session_id` 의 대화 기록에서 압축 전의 `Skill` 호출을 찾아 그 이름이 `reattached` 에 없는지 본다. `--case resume` 으로 노린다. 늘 되지는 않는다. claude 2.1.358 에서 도중에 끊고 재개해 압축한 세 번은 모두 본문의 앞 20,000자가 다시 붙었다. 만들지 못했으면 확인하지 못했다고 적는다 |
 | 하위 agent 의 압축 | `observed.subagent_compacted` 가 참이다 |
 | 단계 한가운데의 압축 | `mid_turn` 이 참이고, 돌린 쪽이 `before` 를 보고 단계 도중이었음을 확인했다. 도구는 skill 의 단계를 모르므로 `mid_turn` 만으로는 세지 않는다 |
 

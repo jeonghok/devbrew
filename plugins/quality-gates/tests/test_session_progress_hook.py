@@ -6,21 +6,25 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import session_progress  # noqa: E402
+
 SID = "aaaaaaaa-1111-2222-3333-444444444444"
 OTHER_UNUSED = "cccccccc-1111-2222-3333-444444444444"
 
 
-def registered_command():
+def registered_hook():
     with open(ROOT / "hooks" / "hooks.json", encoding="utf-8") as fh:
         [entry] = json.load(fh)["hooks"]["SessionStart"]
     [hook] = entry["hooks"]
-    return hook["command"]
+    return hook
 
 
 def child_env(**more):
@@ -45,7 +49,7 @@ class RegisteredHook(unittest.TestCase):
         cls.own_path.write_text('---\nsession_id: "{0}"\n---\n\n# qg result\n'.format(SID), encoding="utf-8")
 
     def run_hook_raw(self, raw, root=ROOT, **env):
-        proc = subprocess.Popen(["/bin/sh", "-c", registered_command()], cwd=str(self.repo),
+        proc = subprocess.Popen(["/bin/sh", "-c", registered_hook()["command"]], cwd=str(self.repo),
                                 env=child_env(CLAUDE_PLUGIN_ROOT=str(root), **env),
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         out, err = proc.communicate(raw.encode("utf-8"), timeout=60)
@@ -56,6 +60,10 @@ class RegisteredHook(unittest.TestCase):
         if path is not None:
             more["PATH"] = path
         return self.run_hook_raw(json.dumps(payload), **more)
+
+    def test_git_wait_ends_before_the_hook_timeout(self):
+        """git 이 답하지 않아도 하니스가 훅을 끊기 전에 확인하지 못했다고 알릴 수 있다."""
+        self.assertLess(session_progress.GIT_SECONDS, registered_hook()["timeout"])
 
     def test_hook_command_emits_additional_context(self):
         payload = {"session_id": SID, "cwd": str(self.repo), "hook_event_name": "SessionStart", "source": "compact"}
