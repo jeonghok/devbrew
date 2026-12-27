@@ -715,7 +715,7 @@ out="$(python3 -I "$CL/inject.py" "$SCRIPT" "$P" "$S" "$A")"; rc=$?
 # check_brief_invariant — check_brief.py 는 brief 파일만 읽는다
 grep -qF '**불변식: 이 스크립트는 brief 파일만 읽는다**' "$GATE_PY" \
   && ok "check_brief_invariant: 불변식 docstring 문장이 그대로다" || no "check_brief_invariant: 불변식 문장이 바뀌었다"
-for tok in 'user_statements' '.state.md' 'state_path'; do
+for tok in 'user_statements' '.state.md' 'state_path' 'state.local.md' 'state-root'; do
   grep -qF -- "$tok" "$GATE_PY" && no "check_brief_invariant: check_brief.py 에 '${tok}'" || ok "check_brief_invariant: check_brief.py 에 '${tok}' 없음"
 done
 python3 -I - "$GATE_PY" <<'PY' && ok "check_brief_invariant: closing_answer_anchors(payload_text, audit_text) — 글만 받는다" || no "check_brief_invariant: closing_answer_anchors 의 인자가 글 둘이 아니다"
