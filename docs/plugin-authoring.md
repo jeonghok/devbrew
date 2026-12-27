@@ -80,7 +80,8 @@ spec-distill 과 quality-gates 의 압축 알림 훅(`hooks/session-progress-not
 | spec-distill | 컨텍스트 쌓기 | 훅 입력 `cwd` 가 속한 작업 트리의 의도 폴더(새 · 옛) | 머리의 `session_id` 가 같다 | 짝 brief 파일이 없다 | 상태 파일 |
 | spec-distill | 문서 리뷰 | 상태 루트의 `.docreview/*/` | `reviewing-by` 에 적힌 번호가 같다 | 그 표지가 남아 있다 | 원장 `docreview-state.md` |
 | spec-distill | 로드맵 지휘 | 상태 루트의 `conductor/*/` | `conducting-by` 에 적힌 번호가 같다 | 그 표지가 남아 있다 | 기계 상태 파일 `machine.md` |
-| quality-gates | qg | `cwd` 가 속한 작업 트리의 `.claude/quality-gates/<세션>/` | 폴더 이름과 `result.md` 머리의 `session_id` 가 같다 | `result.md` 에 `## 판정` 줄이 없다 | `result.md` |
+| quality-gates | qg | `cwd` 가 속한 작업 트리의 `.claude/quality-gates/<세션>/` | 폴더 이름과 `result.md` 머리의 `session_id` 가 같다 | `result.md` 에 `## 판정` 줄이 없다. 문서 비평 폴더 `artifact-critique/` 가 있으면 qg 만 쓰는 파일(`review-tree.txt` · `intent.md` · `run-tmp.txt` · `review-i<번호>.…`)도 하나는 있어야 한다. 비평도 `result.md` 뼈대를 만들기 때문이다 | `result.md` |
+| quality-gates | 문서 비평 | 위와 같은 세션 폴더의 `artifact-critique/` | 위와 같다 | `artifact-critique/finished` 파일이 없다. `result.md` 의 판정과 상관없다 | 폴더 `artifact-critique/` |
 
 상태 루트는 본 체크아웃의 `.claude/spec-distill/` 이다. 따로 낸 작업 트리에서 돌아도 같다. git 밖이면 두 훅 모두 `cwd` 를 루트로 보고 찾는다.
 

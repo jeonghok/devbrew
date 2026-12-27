@@ -1,10 +1,11 @@
-"""scripts/session_progress.py — 압축 직후, 이 세션의 판정 없는 qg 결과 파일을 알리는 글.
+"""scripts/session_progress.py — 압축 직후, 이 세션의 판정 없는 qg 결과와 끝 표시 없는 문서 비평을 알리는 글.
 
 레포는 한 번만 세우고 테스트마다 그 안의 `.claude` 를 새로 놓는다.
 """
 import errno
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,7 +45,12 @@ def put_result(top, folder=SID, text=None):
     return path
 
 
-class QgResultNotice(unittest.TestCase):
+def kinds(text):
+    """알림의 `- <종류>: ` 줄에 적힌 종류를 나온 차례대로."""
+    return re.findall(r"^- (.+?): ", text or "", re.M)
+
+
+class ProgressNotice(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
@@ -65,18 +71,27 @@ class QgResultNotice(unittest.TestCase):
     def ask(self, cwd=None, **more):
         return sp.notice(dict(more, session_id=SID, cwd=str(cwd or self.repo)))
 
+    def put_critique(self, *files, top=None):
+        """문서 비평의 몫 폴더와 그 안의 파일. 끝 표시는 `finished` 를 줄 때만 있다."""
+        share = (top or self.repo) / ".claude" / "quality-gates" / SID / "artifact-critique"
+        share.mkdir(exist_ok=True)
+        for name in files:
+            (share / name).write_text("2026-12-27T00:00:00Z\n", encoding="utf-8")
+        return share
+
+    def put_verdict(self):
+        put_result(self.repo, text=SKELETON.format(SID) + "\n## 판정\n\nverdict: pass\n")
+
     def test_reports_result_without_verdict(self):
         text = sp.notice({"session_id": SID, "cwd": str(self.repo)})
         self.assertIn("- qg: {0}".format(self.result), text)
         self.assertIn("확인하지 못했다", text)
+        self.assertIn("판정이 없다", text)
         self.assertNotIn("문서 비평", text)
 
     def test_silent_when_verdict_or_foreign_or_absent(self):
         with self.subTest("판정이 있다"):
-            put_result(self.repo, text=SKELETON.format(SID) + "\n## 판정\n\nverdict: pass\n")
-            self.assertIsNone(self.ask())
-        with self.subTest("판정과 문서 비평 폴더가 함께 있다"):
-            (self.result.parent / "artifact-critique").mkdir()
+            self.put_verdict()
             self.assertIsNone(self.ask())
         with self.subTest("다른 세션의 것만 있다"):
             shutil.rmtree(str(self.result.parent))
@@ -97,13 +112,83 @@ class QgResultNotice(unittest.TestCase):
 
     def test_silent_for_subagent(self):
         self.assertIsNone(self.ask(agent_id="ad4aa916d694a8f4c"))
+        self.put_critique()
+        self.assertIsNone(self.ask(agent_id="ad4aa916d694a8f4c"))
 
-    def test_artifact_critique_note(self):
-        (self.result.parent / "artifact-critique").mkdir()
-        [line] = [x for x in self.ask().splitlines() if str(self.result) in x]
-        self.assertTrue(line.startswith("- qg: {0} — ".format(self.result)), line)
-        self.assertIn("문서 비평", line)
-        self.assertIn("확인하지 못했다", line)
+    def test_critique_without_mark(self):
+        """비평도 result.md 뼈대를 만든다 — 뼈대만으로 qg 가 돌았다고 하지 않는다."""
+        share = self.put_critique()
+        text = self.ask()
+        self.assertEqual(kinds(text), ["문서 비평"])
+        self.assertIn("- 문서 비평: {0} — ".format(share), text)
+        self.assertNotIn(str(self.result), text)
+
+    def test_critique_finished(self):
+        self.put_critique("finished", "critic-1-t1-r1.yaml")
+        self.assertIsNone(self.ask())
+
+    def test_critique_after_a_finished_qg(self):
+        self.put_verdict()
+        self.put_critique()
+        self.assertEqual(kinds(self.ask()), ["문서 비평"])
+
+    def test_critique_only_with_codex_files(self):
+        self.put_critique("finished")
+        codex = self.result.parent / "codex"
+        codex.mkdir()
+        (codex / "run-0a1b2c3d.json").write_text("{}", encoding="utf-8")
+        self.assertIsNone(self.ask())
+
+    def test_qg_after_a_finished_critique(self):
+        self.put_critique("finished")
+        folder = self.result.parent
+        for name in ("review-i1-slot-x.txt", "review-ix.names", "range-scope.txt", "old-intent.md", "intent.md.bak"):
+            (folder / name).write_text("", encoding="utf-8")
+        self.assertIsNone(self.ask())
+        for name in ("review-tree.txt", "intent.md", "run-tmp.txt", "review-i1.names"):
+            with self.subTest(name):
+                (folder / name).write_text("", encoding="utf-8")
+                text = self.ask()
+                self.assertEqual(kinds(text), ["qg"])
+                self.assertIn(str(self.result), text)
+                (folder / name).unlink()
+
+    def test_both_unfinished(self):
+        self.put_critique()
+        (self.result.parent / "intent.md").write_text("", encoding="utf-8")
+        self.assertEqual(kinds(self.ask()), ["qg", "문서 비평"])
+
+    def test_new_critique_stopped_before_opening(self):
+        """시작 확인에서 끝난 새 비평은 표시를 쓰지 않는다 — 끊긴 앞 비평의 폴더가 그대로다."""
+        self.put_critique("critic-1-t1-r1.yaml", "merged-t1-r1.yaml", "merged-t1-r1-slot.txt")
+        self.assertEqual(kinds(self.ask()), ["문서 비평"])
+
+    def test_mark_or_folder_is_a_link(self):
+        share = self.put_critique("finished")
+        aside = self.repo / ".claude" / "aside"
+        for link, expected in ((share / "finished", ["문서 비평"]), (share, ["qg"])):
+            with self.subTest(link=link.name):
+                self.assertIsNone(self.ask())
+                link.rename(aside)
+                link.symlink_to(aside)
+                self.assertTrue((share / "finished").is_file())
+                self.assertEqual(kinds(self.ask()), expected)
+                link.unlink()
+                aside.rename(link)
+
+    def test_file_text_is_not_shown(self):
+        secret = "여기 글자는 나오면 안 된다"
+        share = self.put_critique()
+        (share / "critic-1-t1-r1.yaml").write_text(secret, encoding="utf-8")
+        (self.result.parent / "intent.md").write_text(secret, encoding="utf-8")
+        put_result(self.repo, text=SKELETON.format(SID) + secret + "\n")
+        text = self.ask()
+        self.assertEqual(kinds(text), ["qg", "문서 비평"])
+        self.assertNotIn(secret, text)
+        (share / "finished").write_text(secret, encoding="utf-8")
+        text = self.ask()
+        self.assertEqual(kinds(text), ["qg"])
+        self.assertNotIn(secret, text)
 
     def test_header_session_mismatch(self):
         body = "\n# qg result\n"
@@ -115,6 +200,9 @@ class QgResultNotice(unittest.TestCase):
             with self.subTest(name):
                 put_result(self.repo, text=text)
                 self.assertIsNone(self.ask())
+                share = self.put_critique()
+                self.assertIsNone(self.ask())
+                share.rmdir()
         for quoted in ("'{0}'", "{0}"):
             with self.subTest(quoted=quoted):
                 put_result(self.repo, text="---\nsession_id: " + quoted.format(SID) + "\n---\n" + body)
@@ -178,6 +266,46 @@ class QgResultNotice(unittest.TestCase):
         self.assertIn(errno.errorcode[errno.EACCES], line)
         self.assertNotIn(str(self.repo), text)
         self.assertNotIn("판정이 없다", text)      # 읽지 못했으니 판정이 있는지 모른다
+        self.assertIn("문서 비평", line)           # 비평이 있는지도 모른다
+
+    @unittest.skipIf(AS_ROOT, "root 는 권한에 막히지 않는다")
+    def test_unreadable_critique_folder(self):
+        share = self.put_critique("finished")
+        share.chmod(0)
+        self.addCleanup(share.chmod, 0o755)
+        text = self.ask()
+        self.assertEqual(kinds(text), ["문서 비평"])
+        self.assertIn("- 문서 비평: 이 자리는 확인하지 못했다 — EACCES", text)
+
+    @unittest.skipIf(AS_ROOT, "root 는 권한에 막히지 않는다")
+    def test_session_folder_cannot_be_listed(self):
+        """이름으로는 열리는데 목록은 못 읽는 폴더 — qg 만 쓰는 파일이 있는지 모른다."""
+        self.put_critique("finished")
+        folder = self.result.parent
+        folder.chmod(0o300)
+        self.addCleanup(folder.chmod, 0o755)
+        text = self.ask()
+        self.assertEqual(kinds(text), ["qg"])
+        self.assertIn("- qg: 이 자리는 확인하지 못했다 — EACCES", text)
+
+    def test_error_without_number(self):
+        with mock.patch.object(sp, "open", create=True, side_effect=OSError("예외의 글")):
+            text = self.ask()
+        self.assertIn("- qg: 이 자리는 확인하지 못했다 — OSError", text)
+        self.assertNotIn("예외의 글", text)
+
+    def test_cwd_is_a_link(self):
+        """링크를 푼 자리의 결과를 알린다."""
+        plain = self.folder_outside_git()
+        for name, real, result in (("레포", self.repo, self.result), ("git 밖", plain, put_result(plain))):
+            with self.subTest(name):
+                link = self.tmp / "링크"
+                link.symlink_to(real)
+                self.addCleanup(link.unlink, True)
+                text = self.ask(cwd=link) or ""
+                self.assertIn("- qg: {0}".format(result), text)
+                self.assertNotIn(str(link), text)
+                link.unlink()
 
     def folder_outside_git(self):
         """TMPDIR 이 레포 안일 수 있어 `/tmp` 아래에 새로 만든다. 레포 안이면 조상의 `.git` 때문에 다른 길로 간다."""
@@ -246,6 +374,8 @@ class QgResultNotice(unittest.TestCase):
                 top = new_repo(self.tmp / name)
                 self.addCleanup(shutil.rmtree, str(top))
                 put_result(top)
+                self.assertIsNone(self.ask(cwd=top))
+                self.put_critique(top=top)
                 self.assertIsNone(self.ask(cwd=top))
 
     def test_writes_nothing(self):
