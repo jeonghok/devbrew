@@ -898,6 +898,31 @@ class MigrateTest(Base):
         text = (self.new / "2026-10-15-t-brief-context.state.md").read_text(encoding="utf-8")
         self.assertTrue(text.startswith("---\ntype: context-state\nseed: 없음\n"), text)
 
+    def test_migrate_unchecked_seed_folder(self):
+        """seed 의 폴더가 있는지 알 수 없으면(권한 · 자기를 가리키는 링크) 없다고 보지 않는다 — 옮기지 않고 까닭을 낸다."""
+        old = self.legacy()
+        before = old.read_bytes()
+        shut = self.tmp / "docs" / "shut"
+        (shut / "in").mkdir(parents=True)
+        os.symlink("loop", str(self.tmp / "docs" / "loop"))
+        shut.chmod(0)
+        import shutil
+        self.addCleanup(shutil.rmtree, str(self.tmp), True)   # tearDown 은 닫힌 폴더를 지우지 못한다 — 다시 연 뒤 지운다
+        self.addCleanup(shut.chmod, 0o700)
+        cases = [("docs/loop/s.md", "symbolic links")]
+        if not os.access(str(shut), os.X_OK):               # root 면 권한이 막지 못한다
+            cases.append(("docs/shut/in/s.md", "Permission denied"))
+        for seed, why in cases:
+            with self.subTest(seed=seed):
+                rc, out, err = run("migrate-legacy", "--session", SID, "--topic", "t-brief", "--date", "2026-10-15",
+                                   "--seed", seed, cwd=self.tmp)
+                self.assertEqual((rc, out), (2, ""), err)
+                self.assertIn("작업 트리를 확인하지 못해 옮기지 않았다 — ", err)
+                self.assertIn(why, err)
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(old.read_bytes(), before)
+                self.assertEqual(list(self.new.iterdir()), [])
+
     def test_migrate_refuses_existing_target(self):
         old = self.legacy()
         tgt = self.put("2026-10-15-t-context.state.md", "context-state", where=self.new)

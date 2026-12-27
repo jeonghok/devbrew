@@ -278,6 +278,8 @@ def migrate_refusal(seed: str, cwd: str | None) -> str | None:
         os.stat(os.path.dirname(os.path.abspath(os.path.join(cwd, seed))))
     except (FileNotFoundError, NotADirectoryError):
         return git_tree(cwd)[2] or None
+    except OSError:
+        pass   # 폴더가 있는지 모른다(권한 · 자기를 가리키는 링크) — 아래에서 git 이 들어가지 못한 까닭을 낸다
     return unchecked_tree_reason(seed, cwd)
 
 

@@ -167,7 +167,7 @@
 | 13-RC19 | `state_path.py` 가 늘 비어 있는 인자를 받고, 실패 글이 훅이 있던 때의 말이다 | plugins/spec-distill/scripts/state_path.py:51 | 고침 | 인자를 빼고 「세션 id 를 환경 변수에서 찾지 못했다」 로 바꾼다 | PR 2 |
 | 13-RC18 | `interview_dir()` 를 부르는 코드가 없는데 설명은 둘이 부른다고 한다 | plugins/spec-distill/scripts/state_path.py:260 | 지움 | 함수를 지우고 344행의 설명을 `intent_dirs()` 로 고친다 | PR 2 |
 | 09-RC26 · 13-RC17 | `state_path.py` 의 사용법 줄이 명령 여섯 가운데 셋만 댄다 | plugins/spec-distill/scripts/state_path.py:433 | 고침 | 여섯을 모두 적는다 | PR 2 |
-| 14-RC10 | 5.x 의 세션 폴더에서 상태를 옮기는 갈래(`LEGACY` · `migrate-legacy`)가 남아 있다 | plugins/spec-distill/scripts/interview_state.py:248 | 닫음 | 사용자의 상태 파일을 옮기는 길이고, 다른 레포에 끝나지 않은 것이 있는지 알 수 없다. 틀린 정보를 주지 않는다 | — |
+| 14-RC10 | 5.x 의 세션 폴더에서 상태를 옮기는 갈래(`LEGACY` · `migrate-legacy`)가 남아 있다 | plugins/spec-distill/scripts/interview_state.py:248 | 닫음 | 사용자의 상태 파일을 옮기는 길이고, 다른 레포에 끝나지 않은 것이 있는지 알 수 없다. git 이 거부한 때 원자료의 자리를 잃던 것은 둘째 PR 이 고쳤다(사용자 2026-12-27). 그 밖의 동작은 그대로 둔다 | — |
 | 14-RC8 · 29-RC10 | 옛 이름 · 옛 폴더 · 옛 설정 키를 언제까지 읽을지 적혀 있지 않다 | shared/settings/legacy_names.py:10 · 29 | 닫음 | 끝난 옛 brief 와 로드맵을 읽는 데 쓴다. 로드맵이 남기기로 정한 부분이다 | — |
 | 28-RC19 | 의도 폴더가 `interview` 와 `intent` 둘이다 | shared/settings/legacy_names.py | 닫음 | 결함이 아니라 이름을 바꾼 흔적이다. 합치려면 도는 로드맵의 경로부터 바뀐다 | — |
 | 43-RC6 | 설정 값이 `~` 나 `null` 이면 그 글자를 경로로 쓴다 | shared/settings/legacy_names.py:52 | 닫음 | 보통 흐름에서 생기지 않는다. E8 의 표에서 닫혔다 | — |
