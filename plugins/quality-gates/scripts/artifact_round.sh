@@ -5,6 +5,7 @@
 #   codex-start  --session <id> --target <T> --round <R>    표준 입력: 첫 줄은 리뷰할 문서의 경로, 그 뒤는 첫 글의 나머지
 #   codex-wait   --session <id> --target <T> --round <R>
 #   merge        --session <id> --target <T> --round <R> --critics <k> [--codex]
+#   restart      --session <id> --target <T> --round <R> --critics <k>    라운드를 비평자부터 다시 돌기 전에 앞 답을 비운다
 #   response     --session <id> --target <T> --round <R>    표준 입력: 반박자 응답 전체
 #   verdicts     --session <id> --target <T> --round <R>    표준 입력: 응답 안의 YAML 블록 본문
 #   synth        --session <id> --target <T> --round <R>
@@ -12,8 +13,9 @@
 #   finish       --session <id>                             끝 표시 artifact-critique/finished (UTC 시각 한 줄)
 #
 # 어디서 불러도 작업 트리 루트의 .claude/quality-gates/<id>/ 를 쓴다.
-# 종료 코드: 2 사용법(숫자가 아닌 번호 포함) · 1 리포나 몫 폴더가 없음, finish 가 쓰지 못함 · merge 와 synth 는 부른 명령의 것.
+# 종료 코드: 2 사용법(숫자가 아닌 번호 포함) · 1 리포나 몫 폴더가 없음, open · restart 가 앞 파일을 지우지 못함, finish 가 쓰지 못함 · merge 와 synth 는 부른 명령의 것.
 #           codex-* 는 codex_review.py 를 불렀으면 0 이고, 그 종료 코드는 `codex rc=<n>` 줄에 있다.
+#           부르지 않고 판결을 냈으면 그 판결의 것이다(FAILED 1 · UNAVAILABLE 3).
 set -u
 
 # 링크를 풀지 않는다 — codex_review.py 가 부른 자리에서 형제 파일을 찾는다.
@@ -50,6 +52,7 @@ case "$CMD" in
   open) NEED="--session --target"; MAY="" ;;
   codex-start|codex-wait|response|verdicts|synth) NEED="--session --target --round"; MAY="" ;;
   merge) NEED="--session --target --round --critics"; MAY="--codex" ;;
+  restart) NEED="--session --target --round --critics"; MAY="" ;;
   codex-close) NEED="--session"; MAY="--now" ;;
   finish) NEED="--session"; MAY="" ;;
   *) usage "모르는 갈래: ${CMD:-(없음)}" ;;
@@ -71,8 +74,9 @@ fi
 RD="$TOP/.claude/quality-gates/$SID"; AC="$RD/artifact-critique"
 
 # 번호는 파일 이름에 들어간다.
+target_number() { case "$T" in ''|0*|*[!0-9]*) echo "[quality-gates] 대상 번호는 1 이상의 정수다: '$T'" >&2; exit 2 ;; esac; }
 round_numbers() {
-  case "$T" in ''|*[!0-9]*) echo "[quality-gates] 대상 번호는 숫자다" >&2; exit 2 ;; esac
+  target_number
   case "$R" in ''|*[!0-9]*) echo "[quality-gates] 라운드 번호는 숫자다" >&2; exit 2 ;; esac
 }
 round_folder() {
@@ -82,13 +86,16 @@ round_folder() {
 codex_review() { ( cd "$TOP" && python3 -I -X utf8 "$S/codex_review.py" "$@" ); }
 
 open_folder() {
+  target_number
   "$S/setup-qg.sh" --ensure --session-id "$SID" >/dev/null || no_folder ""
   if [ "$T" = 1 ]; then
-    rm -rf -- "$AC"
+    rm -rf -- "$AC" || no_folder "(앞 비평의 파일을 지우지 못했다: $AC)"
     if [ -d "$RD/codex" ] && [ ! -L "$RD/codex" ]; then
       codex_review close --now --run-dir "$RD/codex"; echo "앞 실행의 codex 닫기 rc=$?"
       find "$RD/codex" \( -type f -o -type l \) \( -name 'prompt-t*' -o -name 'findings-t*' \) -exec rm -f {} +
     fi
+  elif [ -e "$AC/finished" ]; then
+    no_folder "(앞 비평의 끝 표시가 남아 있다 — 첫 대상의 open 이 지우지 못했거나 돌지 않았다: $AC/finished)"
   fi
   mkdir -p "$AC" || no_folder ""
   echo "artifact-critique-dir: $AC"
@@ -128,22 +135,65 @@ codex_start() {
     --out "$RD/codex/findings-t${T}-r${R}.yaml" --session "$SID" --session-dir "$here"; echo "codex rc=$?"
 }
 
+# 이번 라운드의 첫 글로 띄운 실행이 있으면 `run`, 없으면 이미 난 판결. 첫 글은 `start` 가 앞 창을 기다리다 띄우지 않고
+# 끝나도(PENDING close) 남는다. `start` 가 실패하면 실행을 닫고 목록 자리에 사유만 남긴다(codex_review.py 의 write_failure).
+codex_standing() {   # codex_standing <첫 글> <목록>
+  python3 -I -X utf8 -c '
+import glob, json, os, re, stat, sys
+prompt, out = sys.argv[1:]
+
+def text(path):
+    if not stat.S_ISREG(os.lstat(path).st_mode):   # 레포가 심은 링크나 파이프는 열지 않는다
+        raise OSError(path)
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+runs = []
+for path in glob.glob(os.path.join(glob.escape(os.path.dirname(prompt)), "run-*.json")):
+    try:
+        run = json.loads(text(path))
+    except (OSError, ValueError, RecursionError):
+        run = None
+    runs.append(run if isinstance(run, dict) else {})   # 읽지 못한 실행은 닫혔다고 보지 않는다
+written = os.stat(prompt).st_mtime
+mine = [r for r in runs if r.get("prompt") == prompt and isinstance(r.get("started_at"), (int, float)) and r["started_at"] >= written]
+try:
+    told = re.fullmatch(r"meta:\n  codex_failed: true\n  reason: \"([A-Za-z0-9_]+)\"\n", text(out))
+except (OSError, ValueError):
+    told = None
+if told and all(r.get("closed") is True for r in mine):
+    reason = told.group(1)
+    absent = re.fullmatch(r"not_installed|auth_missing|killswitch_config_[a-z]+|kill_switch|inside_codex_sandbox", reason)
+    # hc 가 없어도 남은 창이 없으면 codex 를 쓰지 않는 환경이고, 있으면 그 창을 닫지 못한 실패다
+    absent = absent or reason == "hc_missing" and all(r.get("closed") is True for r in runs)
+    print("UNAVAILABLE" if absent else "FAILED", reason)
+else:
+    print("run" if mine else "FAILED not_started")
+' "$1" "$2"
+}
 codex_wait() {
+  local prompt="$RD/codex/prompt-t${T}-r${R}.md" told="FAILED not_started"
   round_numbers
-  [ -f "$RD/codex/prompt-t${T}-r${R}.md" ] || {
-    echo "[quality-gates] 이번 라운드의 codex 를 아직 띄우지 않았다 — 남아 있는 답은 앞 실행의 것이라 받지 않는다" >&2
-    echo "codex-review: FAILED not_started"; exit 1
-  }
-  codex_review wait --run-dir "$RD/codex" --prompt "$RD/codex/prompt-t${T}-r${R}.md"; echo "codex rc=$?"
+  [ ! -f "$prompt" ] || told="$(codex_standing "$prompt" "$RD/codex/findings-t${T}-r${R}.yaml")" || told="FAILED run_unknown"
+  case "$told" in
+    run) codex_review wait --run-dir "$RD/codex" --prompt "$prompt"; echo "codex rc=$?"; return ;;
+    "FAILED not_started")
+      echo "[quality-gates] 이번 라운드의 codex 를 아직 띄우지 않았다 — 남아 있는 답은 앞 실행의 것이라 받지 않는다" >&2 ;;
+    "FAILED run_unknown") echo "[quality-gates] 이번 라운드의 codex 를 띄웠는지 알아내지 못했다: $prompt" >&2 ;;
+    *) echo "[quality-gates] 이번 라운드의 codex 는 도는 것이 없다 — start 가 남긴 사유다" >&2 ;;
+  esac
+  echo "codex-review: $told"
+  case "$told" in UNAVAILABLE*) exit 3 ;; *) exit 1 ;; esac
 }
 
 merge_failed() {
   echo "[quality-gates] 지적을 병합하지 못했다(rc=$1) — 이 라운드의 반박자와 합성을 돌리지 않고 4 의 판정 실패 질문으로 간다" >&2
   exit "$1"
 }
+critic_count() { [ "$CRITICS" -ge 1 ] 2>/dev/null || usage "--critics 는 1 이상의 정수다"; }
 merge() {
   local i=1 m="$AC/merged-t${T}-r${R}.yaml"
-  [ "$CRITICS" -ge 1 ] 2>/dev/null || usage "--critics 는 1 이상의 정수다"
+  critic_count
   round_folder
   # 없는 비평자 파일도 싣는다 — 합성기가 잃은 것으로 센다.
   set --
@@ -153,6 +203,20 @@ merge() {
   [ -z "$CODEX" ] || set -- "$@" --findings "$RD/codex/findings-t${T}-r${R}.yaml"
   python3 "$S/synthesize_artifact_findings.py" --phase key "$@" > "$m" || merge_failed "$?"
   python3 -I "$S/qg_nonce.py" attach "$m" "$AC/merged-t${T}-r${R}-slot.txt" || merge_failed "$?"
+}
+
+not_restarted() { echo "[quality-gates] 이번 라운드의 앞 답을 비우지 못했다 — 이 대상의 비평을 멈춘다: $1" >&2; exit 1; }
+restart_round() {
+  local i=1 why
+  critic_count
+  round_folder
+  # 비평자 파일은 지우지 않고 비운다 — 합성기가 빈 것을 잃은 것으로 세고, 라운드 번호를 파일 이름에서 알아볼 수 있다.
+  while [ "$i" -le "$CRITICS" ]; do
+    why="$(python3 -I "$S/nofollow_write.py" empty --out "$AC/critic-${i}-t${T}-r${R}.yaml" 2>&1)" || not_restarted "$why"
+    i=$((i + 1))
+  done
+  why="$(rm -f -- "$AC/merged-t${T}-r${R}.yaml" "$AC/merged-t${T}-r${R}-slot.txt" "$AC/adversarial-t${T}-r${R}.txt" "$AC/verdicts-t${T}-r${R}.yaml" 2>&1)" \
+    || not_restarted "$why"
 }
 
 # 몫 폴더가 없으면 만들지 않는다. 링크인 세션 폴더 · 몫 폴더 · 표시 자리 너머에는 쓰지 않는다.
@@ -170,6 +234,7 @@ case "$CMD" in
   codex-start) codex_start ;;
   codex-wait) codex_wait ;;
   merge) merge ;;
+  restart) restart_round ;;
   response) round_folder; cat > "$AC/adversarial-t${T}-r${R}.txt" ;;
   verdicts) round_folder; cat > "$AC/verdicts-t${T}-r${R}.yaml" ;;
   synth)

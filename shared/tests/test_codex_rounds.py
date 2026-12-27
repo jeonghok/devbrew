@@ -304,6 +304,7 @@ class Brief(Rounds):
 
 class Critique(Fences):
     START = 'artifact_round.sh" codex-start'
+    plugin = QG
 
     def setUp(self):
         super().setUp()
@@ -320,7 +321,7 @@ class Critique(Fences):
         body = subprocess.run(tool, check=True, stdout=subprocess.PIPE).stdout.decode()
         for old, new in fills.items():
             body = body.replace(old, new)
-        return self.run_fence(("/bin/bash", "-c", ""), body.rstrip("\n") + tail + "\n", self.repo, {"CLAUDE_PLUGIN_ROOT": str(QG)})
+        return self.run_fence(("/bin/bash", "-c", ""), body.rstrip("\n") + tail + "\n", self.repo, {"CLAUDE_PLUGIN_ROOT": str(self.plugin)})
 
     def begin(self, turn):
         return self.fence('artifact_round.sh" open', turn, 1)
@@ -362,6 +363,60 @@ class Critique(Fences):
                 self.fake_codex()
                 self.assertEqual(self.fence(start, 1, 1, skill=skill)[0], "STARTED", self.err)
                 self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
+
+    def test_a_round_whose_start_only_waited_is_not_taken_for_started(self):
+        self.plugin = self.top / "plugin"   # 도는 턴을 8분이 아니라 1초만 기다리는 사본
+        (self.plugin / "scripts").mkdir(parents=True)
+        for path in (QG / "scripts").iterdir():
+            (self.plugin / "scripts" / path.name).symlink_to(path)
+        script = self.plugin / "scripts/codex_review.py"
+        text = script.read_text(encoding="utf-8")
+        self.assertEqual(text.count("\nWAIT_LIMIT = 480 "), 1)
+        script.unlink()
+        self.put(script, text.replace("\nWAIT_LIMIT = 480 ", "\nWAIT_LIMIT = 1 "))
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        self.begin_turn()
+        self.assertEqual(self.start_round(1, 2), ["PENDING", "close"], self.err)
+        self.assertTrue(self.prompt_of(1, 2))   # 첫 글은 남는다. 라운드 번호와 문서를 여기서 알아본다
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
+        self.finish_turn("첫 라운드의 지적")
+        self.assertEqual(self.start_round(1, 2)[0], "STARTED", self.err)
+        self.begin_turn()
+        self.assertEqual(self.wait_round(1, 2), ["PENDING", "answer"], self.err)   # 도는 것은 그대로 기다린다
+        self.assertEqual(self.start_round(1, 2), ["PENDING", "close"], self.err)
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)   # 같은 라운드를 다시 띄우려던 것. 도는 창은 앞의 첫 글을 받았다
+        self.finish_turn("앞의 첫 글로 낸 지적")
+        self.assertEqual(self.start_round(1, 2)[0], "STARTED", self.err)
+        self.finish_turn("둘째 라운드의 지적")
+        self.assertEqual(self.wait_round(1, 2), ["DONE", self.states()[-1]["raw"]], self.err)
+
+    def test_a_round_that_did_not_start_tells_its_verdict_again(self):
+        self.begin(1)
+        with mock.patch.dict(os.environ, DEVBREW_QUALITY_GATES_DISABLE_CODEX="1"):
+            self.assertEqual(self.start_round(1, 1), ["UNAVAILABLE", "kill_switch"], self.err)
+        self.assertEqual(self.wait_round(1, 1), ["UNAVAILABLE", "kill_switch"], self.err)   # 끈 것을 실패로 알리지 않는다
+        with mock.patch.dict(os.environ, FAKE_CONTEXT='"none"'):   # 띄웠지만 확인하지 못해 닫은 실행
+            failed = self.start_round(1, 2)
+        self.assertEqual((failed[0], self.states()[-1]["closed"]), ("FAILED", True), self.err)
+        self.assertEqual(self.wait_round(1, 2), failed, self.err)
+        reasons = re.findall(r"emit_skip '([a-z_]+)'", (QG / "scripts/detect_codex.sh").read_text(encoding="utf-8"))
+        self.assertGreater(len(reasons), 5)
+        for reason in reasons:
+            with self.subTest(reason):
+                self.cr.write_failure(self.run_dir / "findings-t1-r1.yaml", reason)
+                self.assertEqual(self.wait_round(1, 1), ["UNAVAILABLE", reason], self.err)
+
+    def test_a_missing_hc_is_a_failure_only_when_a_window_may_be_left(self):
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        self.hide("hc")
+        self.assertEqual(self.start_round(1, 2), ["FAILED", "hc_missing"], self.err)
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "hc_missing"], self.err)
+        for state in self.run_dir.glob("run-*.json"):
+            state.write_text(state.read_text(encoding="utf-8").replace('"closed": false', '"closed": true'), encoding="utf-8")
+        self.assertEqual(self.start_round(1, 3), ["UNAVAILABLE", "hc_missing"], self.err)
+        self.assertEqual(self.wait_round(1, 3), ["UNAVAILABLE", "hc_missing"], self.err)
 
     def test_an_earlier_run_is_closed_before_the_first_document_only(self):
         self.begin(1)

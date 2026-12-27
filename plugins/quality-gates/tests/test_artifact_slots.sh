@@ -5,6 +5,7 @@
 #   setup_refusal_stops    세션 id 꼴 밖이면 rc ≠ 0 · 멈춤 줄 · 몫 폴더 없음(옛 길로 돌아가지 않는다)
 #   merged_written_under_session  2.5 펜스가 병합 원본과 끝 값 사본을 몫 폴더에 쓰고 작업 폴더에 merged.yaml 이 없다
 #   merge_takes_every_critic  비평자 수만큼의 파일을 모두 싣고, codex 의 목록은 --codex 일 때만 싣는다
+#   restart_drops_answers  라운드를 비평자부터 다시 돌 때 앞 답을 비운다 — 새 답이 없는 비평자는 잃은 것으로 센다
 #   round_commit_excludes_merged  라운드 커밋 · 변경 신호가 몫 폴더의 파일과 무관하다
 #   codex_link_refused     레포가 심은 codex 링크 너머에 첫 글을 쓰지 않는다
 #   codex_first_message_whole  첫 글이 여러 줄이면 끝 줄까지 남는다 — 앞서 도는 git 이 표준 입력을 먹지 않는다
@@ -15,6 +16,8 @@
 #   usage                  모르는 갈래 · 빠진 인자 · 숫자가 아닌 번호는 2
 #   finish_mark            끝 표시: UTC 시각 한 줄 · 새 비평의 첫 대상이 지운다 · 몫 폴더가 없거나, 그 폴더나 세션 폴더가 링크거나,
 #                          리포 밖이거나, 시각을 얻지 못하면 쓰지 않고 실패한다
+#   open_clears_or_fails   앞 비평의 파일을 지우지 못하면 새 비평을 시작하지 않는다
+#   open_target_number     대상 번호가 1 이상의 정수가 아니면 2 — 앞 비평의 끝 표시를 둔 채 시작하지 않는다
 #   targets_rounds_kept    대상 둘 · 라운드 둘: 산출물 이름이 서로 다르고 뒤의 것이 앞의 것을 바꾸지 않는다 · 세션 폴더 밖에 파일이 없다
 #   synth_*                합성기 대조 — 값 없음 · 읽지 못함 · 인용 · 일부 · 블록 안의 값 줄 · 원본 그대로 · 사용법
 set -u
@@ -113,6 +116,24 @@ assert_eq "$(merged_from --critics 2)" "critic-1-t1-r2 critic-2-t1-r2 " "비평�
 assert_eq "$(merged_from --critics 2 --codex)" "critic-1-t1-r2 critic-2-t1-r2 findings-t1-r2 " "--codex 면 이번 라운드의 codex 목록도 싣는다"
 merged_from --critics 3 >/dev/null
 assert_contains "$(cat "$AC/merged-t1-r2.yaml")" "sources_failed: 1" "없는 비평자 파일은 잃은 것으로 센다"
+
+note "── restart_drops_answers"
+answer() { printf 'findings:\n  - {agent: a, category: logic, target_anchor: "#s", severity: CRITICAL, summary: "%s", proposed_fix: "fix"}\n' "$2" > "$AC/$1.yaml"; }
+round() { ( cd "$R" && "$ROUND" "$1" --session "$SID" --target 1 --round 4 "${@:2}" ); }
+answer critic-1-t1-r4 "옛 답 하나"; answer critic-2-t1-r4 "옛 답 둘"; answer critic-1-t1-r3 "앞 라운드"
+round merge --critics 2 2>/dev/null; echo "옛 응답" | round response; echo "verdicts: []" | round verdicts
+round restart --critics 2 >/dev/null 2>&1; assert_eq "$?" 0 "restart rc 0"
+assert_eq "$(cd "$AC" && ls -d *-t1-r4* | tr '\n' ' ')" "critic-1-t1-r4.yaml critic-2-t1-r4.yaml " "라운드 번호를 알아볼 비평자 파일만 남는다"
+answer critic-1-t1-r4 "새 답"   # 둘째 비평자는 답하지 않았다
+round merge --critics 2 2>/dev/null; m="$(cat "$AC/merged-t1-r4.yaml")"
+assert_contains "$m" "새 답" "새 답은 실린다(양의 짝)"
+assert_not_contains "$m" "옛 답" "앞 경로를 읽은 답이 실리지 않는다"
+assert_contains "$m" "sources_failed: 1" "새 답을 얻지 못한 비평자는 잃은 것으로 센다"
+grep -q "앞 라운드" "$AC/critic-1-t1-r3.yaml"; assert_eq "$?" 0 "다른 라운드의 답은 그대로다"
+rm -f "$AC/merged-t1-r4.yaml"; mkdir "$AC/merged-t1-r4.yaml"
+round restart --critics 2 >/dev/null 2>"$TMP/restart.err"; assert_eq "$?" 1 "비우지 못하면 1"
+assert_contains "$(cat "$TMP/restart.err")" "merged-t1-r4.yaml" "무엇을 비우지 못했는지 말한다"
+rm -rf "$AC/merged-t1-r4.yaml"
 
 note "── round_commit_excludes_merged"
 sig_before="$(cd "$R" && bash "$PLUGIN_ROOT/scripts/artifact_change_signal.sh" doc.md)"
@@ -219,7 +240,7 @@ run_fence "$R/sub" "$TMP/setup.sh" >/dev/null 2>&1; assert_eq "$?" 0 "하위 폴
 assert_eq "$(find "$R/sub" -name .claude | wc -l | tr -d ' ')" 0 "하위 폴더에 세션 폴더를 만들지 않는다"
 
 note "── usage"
-rc_of() { ( cd "$R" && "$ROUND" "$@" ) </dev/null >/dev/null 2>&1; printf '%s' "$?"; }
+rc_of() { ( cd "$R" && env -u CLAUDE_CODE_SESSION_ID "$ROUND" "$@" ) </dev/null >/dev/null 2>&1; printf '%s' "$?"; }
 at=(--session "$SID" --target 1)
 rc_unknown="$(rc_of nope "${at[@]}" --round 1)"; rc_no_round="$(rc_of synth "${at[@]}")"
 rc_zero_critics="$(rc_of merge "${at[@]}" --round 1 --critics 0)"
@@ -275,6 +296,24 @@ assert_eq "$rc $(grep -c . "$TMP/finish.err") $(ls -A "$TMP/no-repo")" "1 1 " "�
 assert_contains "$(cat "$TMP/finish.err")" "artifact-critique/finished" "리포 밖 — 무엇을 쓰지 못했는지 말한다"
 assert_contains "$(cat "$TMP/finish.err")" "not a git repository" "리포 밖 — git 이 댄 까닭을 싣는다"
 assert_eq "$(rc_of finish) $(rc_of finish "${at[@]}")" "2 2" "finish 는 --session 만 받는다"
+
+note "── open_clears_or_fails"
+R="$TMP/r10"; mkrepo "$R"; AC="$R/.claude/quality-gates/$SID/artifact-critique"
+run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1; run_fence "$R" "$TMP/finish.sh"
+chmod a-w "$AC"
+for n in "" 2; do   # 첫 대상이 멈춘 뒤 다음 대상으로 가도 끝 표시를 둔 채 돌지 않는다
+  out="$(run_fence "$R" "$TMP/setup$n.sh" 2>"$TMP/open.err")"; rc=$?
+  assert_eq "$rc [$out] $(mark)" "1 [] 있음" "앞 비평의 파일이 남으면 실패하고 폴더 줄을 내지 않는다: 대상 ${n:-1}"
+  assert_contains "$(cat "$TMP/open.err")" "$STOP_LINE" "멈춤 줄: 대상 ${n:-1}"
+done
+chmod u+w "$AC"
+
+note "── open_target_number"
+for bad in 01 0 "" "<대상 번호>" "1 " t1; do
+  assert_eq "$(rc_of open --session "$SID" --target "$bad") $(mark)" "2 있음" "대상 번호 [$bad] 는 사용법 오류다"
+done
+assert_eq "$(rc_of open --session "$SID" --target 1) $(mark)" "0 없음" "지울 수 있으면 첫 대상이 지우고 연다(양의 짝)"
+assert_eq "$(rc_of open --session "$SID" --target 10)" 0 "두 자리 대상 번호도 연다"
 
 note "── targets_rounds_kept"
 R="$TMP/r5"; mkrepo "$R"; RD="$R/.claude/quality-gates/$SID"
