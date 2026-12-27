@@ -149,20 +149,20 @@ S3X="$(awk '/^### Step 3 — reviewers$/{f=1;next} f&&/^### Step 3\.5/{exit} f' 
 assert_contains "$S3X" 'review-i1.diff' "Step 3: FILTERED_DIFF 와 codex diff 는 review-i1.diff"
 FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SKILL")"
 [ -n "$FV" ] && ok "Final verdict 창을 찾았다" || no "Final verdict 창이 없다"
-assert_contains "$FV" '--reason scope-empty' "걸러진 diff 가 빈 실행은 scope-empty 판정 펜스로 끝난다"
+assert_contains "$FV" 'run_verdict.sh" scope-empty ' "걸러진 diff 가 빈 실행은 scope-empty 판정 펜스로 끝난다"
 assert_contains "$FV" '걸러진 diff 가 빈 실행(Step 1c 에서 `files:` 가 0 보다 크고 `filtered_files: 0`)' \
   "Final verdict 의 받는 자리가 1c 와 같은 이름 · 같은 조건이다"
 assert_contains "$FV" '`--new-failures unmeasured` 는 차등 테스트를 돌지 않았기 때문이다' "scope-empty 펜스의 차등 새 실패 「안 잼」 은 차등을 돌지 않아서임을 밝힌다"
 # 그 펜스를 실제로 돌린다 — 판정 줄이 not-certified (scope-empty) 이고 e2e 는 안 함이다(제외 · 반복 번호 칸이 없다).
 SEF="$(awk '$0 == "<!-- scope-empty-verdict:begin -->" {on=1; next} $0 == "<!-- scope-empty-verdict:end -->" {exit} on' "$SKILL")"
-if [ -z "$SEF" ] || ! printf '%s\n' "$SEF" | grep -q -- '--reason scope-empty'; then
-  no "Final verdict 에 --reason scope-empty 를 부르는 표지 펜스가 없다"
+if [ -z "$SEF" ] || ! printf '%s\n' "$SEF" | grep -q -- 'run_verdict.sh" scope-empty '; then
+  no "Final verdict 에 판정 스크립트의 scope-empty 갈래를 부르는 표지 펜스가 없다"
 else
   SET="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
   git -C "$SET" init -q -b trunk \
     && git -C "$SET" -c commit.gpgsign=false -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
   mkdir -p "$SET/.claude/quality-gates/scopeempty01"
-  python3 -I "$QG/tests/lib/verdict_fence.py" "$SKILL" scope-empty-verdict "$SET/run.sh" "<session-id>=scopeempty01" "QG_ARGS_S="
+  python3 -I "$QG/tests/lib/verdict_fence.py" "$SKILL" scope-empty-verdict "$SET/run.sh" "<session-id>=scopeempty01" "QG_ARGS_S=범위 아님"
   seo="$(cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/run.sh" 2>&1)"
   assert_contains "$seo" 'verdict rc=0' "scope-empty 펜스가 verdict.py 를 rc 0 으로 끝낸다"
   assert_grep "$(tail -n 1 "$SET/.claude/quality-gates/scopeempty01/verdict.out" 2>/dev/null)" \

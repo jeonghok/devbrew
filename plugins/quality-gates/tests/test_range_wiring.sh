@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh
 # test_range_wiring.sh — 범위 모드(range <시작>[..<끝>])가 파이프라인 전체에 이어져 있다(AC21 · AC22).
 #
 # 문면 락은 각 사실이 적힌 절 창 안에서 잰다(제목이 대신 만족시키지 못하게). 끝에서 끝 사슬은
@@ -10,7 +10,8 @@ set -u
   plugins/quality-gates/skills/quality-pipeline/SKILL.md \
   plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
   plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md \
-  plugins/quality-gates/README.md; exit 0; }
+  plugins/quality-gates/README.md \
+  plugins/quality-gates/scripts/run_verdict.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -18,6 +19,7 @@ SK="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 DT="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 SF="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md"
 RM="$PLUGIN_ROOT/README.md"
+RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
@@ -83,16 +85,14 @@ fence_with() {
   [ "$best" -lt 0 ] || printf '%s' "${FENCE_OUT[best]}"
 }
 
-# 판정 펜스 셋(일반 · trivia · scope-empty) — verdict.py 를 부르는 펜스마다 범위 결과 줄 자리(QG_ARGS_S)를 받아
-# 그 줄을 --sha 로 넘기는가. 범위 파일을 다시 읽지 않고, 지금 HEAD 는 범위 결과 줄이 없을 때의 기본값뿐이다.
+# 판정 펜스 셋(일반 · trivia · scope-empty) — 판정 스크립트를 부르는 펜스마다 범위 자리(QG_ARGS_S) 한 줄을 넘기는가.
+# 범위 파일을 읽거나 지금 HEAD 를 스스로 풀지 않는다.
 IFS= read -r -d '' PY_VERDICT_FENCES <<'PY' || true
 import re, sys
 text = sys.stdin.read()
 lines = text.splitlines()
 open_re = re.compile(r'^[ \t]*```bash\s*$')
 close_re = re.compile(r'^[ \t]*```\s*$')
-slot_line = "IFS= read -r S_LINE <<'QG_ARGS_S_<8 hex>'"
-default_line = 'S_ARGS=(--sha "$(git rev-parse --short HEAD)")'
 fences = []
 i = 0
 while i < len(lines):
@@ -106,17 +106,14 @@ while i < len(lines):
         i = j + 1
     else:
         i += 1
-vf = [b for b in fences if any('scripts/verdict.py' in l for l in b)]
+vf = [b for b in fences if any('scripts/run_verdict.sh' in l or 'scripts/verdict.py' in l for l in b)]
 print("VERDICT_FENCES:%d" % len(vf))
 good = 0
 for b in vf:
-    s = [k for k, l in enumerate(b) if l == slot_line]
-    d = [k for k, l in enumerate(b) if default_line in l]
-    v = [k for k, l in enumerate(b) if 'scripts/verdict.py' in l]
-    calls = " ".join(b[v[0]:]) if v else ""
+    s = [k for k, l in enumerate(b) if l.startswith("QG_ARGS_S <")]
+    v = [k for k, l in enumerate(b) if l.startswith('"$QG/scripts/run_verdict.sh" ') and l.endswith(" <<'QG_VERDICT_<8 hex>'")]
     body = "\n".join(b)
-    if (len(s) == 1 and len(d) == 1 and v and s[0] < d[0] < v[0] and '"${S_ARGS[@]}"' in calls
-            and 'range-scope.txt' not in body and '--short HEAD)" --e2e' not in calls):
+    if len(s) == 1 and len(v) == 1 and v[0] < s[0] and 'range-scope.txt' not in body and 'rev-parse' not in body:
         good += 1
 print("SHA_SLOT_FENCES:%d" % good)
 PY
@@ -206,7 +203,10 @@ case_text_locks() {
   local FV; FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SK")"
   local vf; vf="$(printf '%s\n' "$FV" | python3 -I -X utf8 -c "$PY_VERDICT_FENCES")"
   assert_grep "$vf" '^VERDICT_FENCES:3$' "판정 펜스는 셋이다(양성 짝)"
-  assert_grep "$vf" '^SHA_SLOT_FENCES:3$' "판정 펜스 셋 모두 범위 결과 줄 자리를 받아 --sha 로 넘긴다 — 범위 파일을 다시 읽지 않고, HEAD 는 줄이 없을 때의 기본값뿐이다"
+  assert_grep "$vf" '^SHA_SLOT_FENCES:3$' "판정 펜스 셋 모두 범위 자리를 판정 스크립트에 넘긴다 — 범위 파일을 다시 읽거나 HEAD 를 스스로 풀지 않는다"
+  assert_eq "$(grep -v '^#' "$RVS" | grep -F 'rev-parse --short' | sort -u | sed 's/^ *//')" 'if [ "$S_LINE" = "범위 아님" ]; then S_ARGS=(--sha "$(git rev-parse --short HEAD)")' \
+    "판정 스크립트는 「범위 아님」 일 때만 지금 HEAD 를 쓴다"
+  assert_not_contains "$(cat "$RVS")" 'range-scope.txt' "판정 스크립트는 범위 파일을 읽지 않는다"
   assert_grep "$FV" '^\| `QG_ARGS_S` [^|]*\| [^|]*리뷰 트리 펜스가 낸 줄 \|' "Final verdict: 범위 모드면 범위 결과 줄을 넣는다"
   assert_contains "$(printf '%s\n' "$FV" | fence_with "printf '\n## 판정")" "if [ -f \"\$RD/range-scope.txt\" ]; then printf '\n## 범위\n\n'; cat \"\$RD/range-scope.txt\"; fi" "기록 펜스: 범위 모드면 ## 범위 절을 남긴다"
 
@@ -452,6 +452,22 @@ case_fences_agree() {
   run_fence "RS=\"$F\"; $line"
   assert_eq "$out" "qg-verdict-args: --sha $(git -C "$R" rev-parse --short "$E")" "판정 커밋: 범위 결과 줄은 끝 커밋이다(체크아웃은 시작 커밋)"
   assert_not_contains "$out" "$(git -C "$R" rev-parse --short HEAD)" "판정 커밋: 범위 결과 줄은 지금 체크아웃(시작 커밋)이 아니다(양성 짝)"
+  # 그 줄을 판정 펜스 셋에 넣는다 — 판정 줄의 커밋은 끝 커밋이고, 줄을 잃으면 셋 다 판정 없이 멈춘다(체크아웃으로 대신하지 않는다)
+  local sline="$out" m
+  for m in final-verdict trivia-verdict scope-empty-verdict; do
+    set -- "<session-id>=$sid"
+    [ "$m" = final-verdict ] && set -- "$@" "QG_ARGS_R=qg-verdict-args: --blocking 0 --optional 0" "QG_ARGS_RR=되올림 없음" \
+      "QG_ARGS_D=qg-verdict-args: --new-failures 0" "QG_ARGS_E=qg-verdict-args: --e2e 안 함"
+    python3 -I "$PLUGIN_ROOT/tests/lib/verdict_fence.py" "$SK" "$m" "$ROOT/verdict.sh" "$@" "QG_ARGS_S=$sline"
+    run_fence "$(cat "$ROOT/verdict.sh")"
+    assert_grep "$out" "^qg: .* · $(git -C "$R" rev-parse --short "$E")\$" "$m 펜스: 판정 줄의 커밋이 범위의 끝이다"
+    rm -f "$D/verdict.out"
+    python3 -I "$PLUGIN_ROOT/tests/lib/verdict_fence.py" "$SK" "$m" "$ROOT/verdict.sh" "$@" "QG_ARGS_S="
+    run_fence "$(cat "$ROOT/verdict.sh")"
+    assert_eq "$out" "" "$m 펜스: 범위 줄을 잃으면 판정 줄이 없다"
+    assert_contains "$(cat "$ROOT/err")" '범위 결과 줄이 비었다' "$m 펜스: 멈춘 이유를 밝힌다"
+    [ ! -e "$D/verdict.out" ] && ok "$m 펜스: 범위 줄을 잃으면 verdict.out 을 쓰지 않는다" || no "$m 펜스: verdict.out 이 생겼다"
+  done
 
   printf -- '---\nsession_id: "%s"\n---\n\n# qg result\n' "$sid" > "$D/result.md"
   # 게시 펜스(하나뿐) — 플러그인 루트는 sink 호출을 기록하는 대역이다

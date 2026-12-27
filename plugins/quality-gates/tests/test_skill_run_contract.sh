@@ -202,45 +202,34 @@ nrd="$(grep -c '^RD="\${TOP}/\.claude/quality-gates/<session-id>"$' "$SKILL")"
 [ "$nrd" -ge 5 ] && ok "M4: RD 는 TOP 에서 정한다 (${nrd}곳)" || no "M4: TOP 에서 RD 를 정하는 펜스가 모자라다 (${nrd}곳)"
 unguarded="$(awk '/^RD="\$\{TOP\}\//{ if (prev !~ /^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$/) print NR } {prev=$0}' "$SKILL")"
 assert_eq "$unguarded" "" "M4: 모든 RD 대입 바로 앞 줄이 rev-parse 실패에 exit 1 하는 TOP 가드다"
+# 펜스에서 옮긴 스크립트도 같다 — 작업 트리 루트를 푸는 줄마다 rev-parse 실패에 exit 1 하는 가드가 붙는다. 옮긴 스크립트는 여기에 더한다.
+for moved in run_verdict.sh; do
+  tops="$(grep -v '^[[:space:]]*#' "$QGP/scripts/$moved" | grep -F -- '--show-toplevel')"
+  [ -n "$tops" ] && ok "M4: $moved 가 작업 트리 루트를 푸는 줄을 찾았다" || no "M4: $moved 에 작업 트리 루트를 푸는 줄이 없다"
+  assert_eq "$(grep -vE '^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$' <<< "$tops")" "" "M4: $moved 의 그 줄마다 exit 1 하는 가드가 있다"
+done
 
 # ── F: Final verdict 펜스의 판정 줄 숫자
 FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
 [ -n "$FV" ] && ok "Final verdict 창을 찾았다" || no "Final verdict 창이 없다"
 FVF="$(awk '$0 == "<!-- final-verdict:begin -->" {on=1; next} $0 == "<!-- final-verdict:end -->" {exit} on' "$SKILL" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
 [ -n "$FVF" ] && ok "Final verdict 펜스를 표지로 뽑았다" || no "Final verdict 펜스가 없다"
-assert_contains "$FVF" 'python3 "$QG/scripts/verdict.py" --line "${R_ARGS[@]}" "${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}" > "$RD/verdict.out"' \
+assert_contains "$FVF" '"$QG/scripts/run_verdict.sh" final --session "<session-id>" <<' "F: 판정 펜스가 판정 스크립트의 최종 갈래를 부른다"
+assert_contains "$(cat "$QGP/scripts/run_verdict.sh")" 'ARGS=(--line "${R_ARGS[@]}" "${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}")' \
   "F: verdict.py 에 네 결과 줄의 배열을 넘긴다(제외 · 반복 번호 자리 없음)"
 assert_not_grep "$FV" '--(blocking|optional|new-failures|excluded)[ =]+"?<' "F: 판정 줄 숫자 자리에 자리표시(<N>)가 없다 — 숫자는 결과 줄에서 온다(R24)"
-assert_not_grep "$FV" ':-0\}' "F: 결측을 0 으로 채우는 셸 기본값이 없다 (V8 · 최종 리뷰 I3)"
-assert_not_contains "$FVF" 'N_BLOCK=' "F: 합성 출력에서 숫자를 다시 뽑던 옛 줄이 없다"
+assert_not_grep "$FV$(cat "$QGP/scripts/run_verdict.sh")" ':-0\}' "F: 결측을 0 으로 채우는 셸 기본값이 없다 (V8 · 최종 리뷰 I3)"
+assert_not_contains "$FVF$(cat "$QGP/scripts/run_verdict.sh")" 'N_BLOCK=' "F: 합성 출력에서 숫자를 다시 뽑던 옛 줄이 없다"
 
 # ── F 행동: 결과 줄이 비었거나 모양 밖이면 판정 줄을 만들지 않는다. 세션 폴더의 사본은 판정에 쓰이지 않는다.
-#    Final verdict 의 첫 펜스를 임시 리포에서 실제로 돌린다.
+#    최종 판정 펜스(표지로 뽑는다)를 임시 리포에서 실제로 돌린다.
 RUNF="$T/final.sh"
 mkdir -p "$RDIR"
 final_case() {   # final_case <라벨> <리뷰 줄> <차등 줄> <기대 rc> <기대 조각>
   rm -f "$RDIR/verdict.out"
-  FVF_SRC="$FVF" R_IN="$2" D_IN="$3" python3 -I - "$RUNF" "$SID" <<'PY'
-import os, sys
-out, sid = sys.argv[1], sys.argv[2]
-lines = os.environ["FVF_SRC"].split("\n")
-fill = {"QG_ARGS_R": os.environ["R_IN"], "QG_ARGS_RR": "되올림 없음", "QG_ARGS_D": os.environ["D_IN"],
-        "QG_ARGS_S": "", "QG_ARGS_E": "qg-verdict-args: --e2e pass"}
-res, skip = [], None
-for l in lines:
-    if skip is not None:
-        if l == skip:
-            res.append(skip.replace("<8 hex>", "deadbeef")); skip = None
-        continue
-    res.append(l)
-    for name, val in fill.items():
-        term = name + "_<8 hex>"
-        if l.rstrip().endswith("<<'%s'" % term):
-            res[-1] = l.replace(term, name + "_deadbeef"); res.append(val); skip = term
-src = "\n".join(res).replace("<session-id>", sid).replace("<N>", "1")
-with open(out, "w", encoding="utf-8") as f:
-    f.write(src + "\n")
-PY
+  python3 -I "$QGP/tests/lib/verdict_fence.py" "$SKILL" final-verdict "$RUNF" "<session-id>=$SID" \
+    "QG_ARGS_R=$2" "QG_ARGS_RR=되올림 없음" "QG_ARGS_D=$3" "QG_ARGS_S=범위 아님" "QG_ARGS_E=qg-verdict-args: --e2e pass" \
+    || { no "F $1: 판정 펜스를 채우지 못했다"; return; }
   local out err rc
   out="$( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" bash "$RUNF" 2>"$T/final.err" )"; rc=$?
   err="$(cat "$T/final.err")"

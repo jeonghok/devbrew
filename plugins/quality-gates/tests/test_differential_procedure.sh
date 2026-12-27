@@ -330,7 +330,7 @@ case_verdict_unchanged_with_overlap() {
   local vf d5
   vf=$(awk '/<!-- final-verdict:begin -->/{f=1;next} /<!-- final-verdict:end -->/{exit} f' "$SKILL")
   d5=$(section "$REF" '## D5 짝짓기' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /verdict\.py" --emit-args --differential/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}')
-  assert_contains "$vf" 'verdict.py" --line' "verdict_unchanged_with_overlap: 판정 펜스를 읽었다(양성 짝)"
+  assert_contains "$vf" 'run_verdict.sh" final ' "verdict_unchanged_with_overlap: 판정 펜스를 읽었다(양성 짝)"
   assert_contains "$d5" 'verdict.py" --emit-args --differential' "verdict_unchanged_with_overlap: D5 펜스를 읽었다(양성 짝)"
   assert_not_contains "$vf" 'suite-overlap' "verdict_unchanged_with_overlap: 판정 펜스가 겹침 기록을 읽지 않는다"
   assert_not_contains "$d5" 'suite-overlap' "verdict_unchanged_with_overlap: D5 펜스가 겹침 기록을 읽지 않는다"

@@ -11,6 +11,7 @@ ROOT="$(cd -- "$PLUGIN_ROOT/../.." && pwd)"
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 REF="$PLUGIN_ROOT/references/e2e.md"
 STATE_FMT="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md"
+RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
 
 line_of() { grep -n -x -F -- "$1" "$2" | head -n 1 | cut -d: -f1; }
 
@@ -134,52 +135,51 @@ marked() {    # marked <표지> — SKILL 의 `<!-- 표지:begin -->` 과 `<!-- 
 }
 
 case_final_verdict_goes_through_verdict_py_with_e2e() {
-  # R24 · K-3 — 판정 펜스 셋(최종 · trivia · 걸러진 diff 빈 실행)은 세션 폴더를 다시 읽지 않는다. 판정 인자는
-  # 숫자를 만든 직후의 펜스가 낸 `qg-verdict-args:` 줄이고, 펜스는 그 줄을 따옴표 heredoc 자리에 받아 검사한 뒤 배열로 넘긴다.
-  # 최종 판정 펜스는 네 줄(R · D · S · E)을, 나머지 둘은 범위 줄(S)만 받는다.
-  local s m f ax axes
+  # R24 · K-3 — 판정 펜스 셋(최종 · trivia · 걸러진 diff 빈 실행)은 판정 스크립트의 자기 갈래를 부르고, 숫자를 만든 직후의
+  # 펜스가 낸 `qg-verdict-args:` 줄을 따옴표 heredoc 하나의 자리 줄로 넘긴다. 최종 판정 펜스는 다섯 자리(R · RR · D · S · E)를,
+  # 나머지 둘은 범위 자리(S)만 넘긴다. 스크립트는 줄을 검사한 뒤 배열로 verdict.py 에 넘기고 세션 폴더를 읽지 않는다.
+  local s m f ax axes mode code
   s=$(section "$SKILL" "## Final verdict")
+  code=$(grep -vE '^[[:space:]]*#' "$RVS")
   for m in final-verdict trivia-verdict scope-empty-verdict; do
-    f=$(marked "$m")
+    f=$(marked "$m"); mode="${m%-verdict}"
     [ -n "$f" ] && ok "R24: 판정 펜스 $m 을 표지로 찾았다(아래 부재 단언이 공허하지 않다)" || no "R24: 판정 펜스 $m 이 없다"
     assert_contains "$s" "<!-- $m:begin -->" "R24: $m 표지가 ## Final verdict 안에 있다"
-    case "$m" in final-verdict) axes="R D S E" ;; *) axes="S" ;; esac
-    for ax in $axes; do
-      assert_contains "$f" "<<'QG_ARGS_${ax}_<8 hex>'" "R24($m): $ax 결과 줄은 따옴표 heredoc 자리로 받는다"
-      assert_contains "$f" "\"\${${ax}_ARGS[@]}\"" "R24($m): $ax 결과 줄은 배열 \"\${${ax}_ARGS[@]}\" 로 넘긴다"
-    done
+    case "$m" in final-verdict) axes="R RR D S E" ;; *) axes="S" ;; esac
+    assert_eq "$(printf '%s\n' "$f" | grep -F '<<')" "\"\$QG/scripts/run_verdict.sh\" $mode --session \"<session-id>\" <<'QG_VERDICT_<8 hex>'" \
+      "R24($m): 판정은 판정 스크립트의 $mode 갈래가 내고, 결과 줄은 따옴표 heredoc 하나로 넘긴다"
+    assert_eq "$(printf '%s\n' "$f" | sed -n 's/^QG_ARGS_\([A-Z]*\) <.*>$/\1/p' | tr '\n' ' ')" "$axes " "R24($m): 자리 줄은 $axes 이고 차례가 이렇다"
+    assert_eq "$(printf '%s\n' "$f" | awk '/^```bash$/{on=1;next} /^```$/{exit} on' | wc -l | tr -d ' ')" "$(( $(printf '%s\n' $axes | wc -l) + 3 ))" \
+      "R24($m): 펜스는 루트 가드 · 부름 · 자리 줄 · 끝 줄뿐이다"
     assert_not_contains "$f" "QG_ARGS_X" "R24($m): 제외 결과 줄 자리가 없다(한 실행은 고치지 않는다 — 위 양성 짝)"
-    assert_contains "$f" 'python3 "$QG/scripts/verdict.py" ' "R24($m): 판정은 verdict.py 가 낸다(양성 짝)"
-    for ax in synth.out synth-review.out differential.yaml new_failures: excluded.md range-scope.txt --prior 'sed -n' eval; do
-      assert_not_contains "$f" "$ax" "R24($m): 판정 펜스가 '$ax' 를 쓰지 않는다(세션 폴더를 다시 읽지 않는다)"
-    done
     assert_not_grep "$f" '--(blocking|optional|new-failures|excluded|sha) <' "R24($m): 숫자를 모델이 채우는 자리표시가 없다"
-    assert_not_grep "$f" '_ARGS=\( *[<q]' "R24($m): 결과 줄을 따옴표 없이 ( … ) 안에 붙이는 자리가 없다"
-    assert_not_contains "$f" '%q' "R24($m): printf %q 로 낸 글을 되읽지 않는다"
-    # 이름 목록 밖의 세션 파일도 못 읽게 — 펜스가 세션 폴더를 가리키는 자리는 자기가 쓰는 verdict.out 의 쓰기 · 보이기 둘뿐이고 RV 는 없다.
-    # 경로 모양이 아니라 RD 를 부르는 횟수를 센다 — "$RD"/x · "${RD}"/x · cd "$RD" 같은 꼴도 한 번으로 센다.
-    assert_eq "$(printf '%s\n' "$f" | grep -oE '\$\{?RD([^A-Za-z0-9_]|$)' | wc -l | tr -d ' ')" "2" \
-      "R24($m): 펜스가 \$RD 를 부르는 곳은 정확히 두 곳이다"
-    assert_eq "$(printf '%s\n' "$f" | grep -cF '> "$RD/verdict.out"')" "1" "R24($m): 그 하나는 verdict.out 에 쓰는 자리다"
-    assert_eq "$(printf '%s\n' "$f" | grep -cxF 'echo "verdict rc=$?"; cat "$RD/verdict.out"')" "1" "R24($m): 다른 하나는 쓴 verdict.out 을 보이는 자리다"
-    assert_eq "$(printf '%s\n' "$f" | grep -cE '^RD=')" "1" "R24($m): RD 를 정하는 줄은 하나뿐이다"
-    assert_eq "$(printf '%s\n' "$f" | grep -oE '\$\{?TOP([^A-Za-z0-9_]|$)' | wc -l | tr -d ' ')" "1" \
-      "R24($m): 펜스가 \$TOP 을 부르는 곳은 RD 를 정하는 줄 하나뿐이다"
-    assert_not_grep "$f" '\$\{?RV\b|\$\{?RV\}' "R24($m): 펜스가 \$RV 를 쓰지 않는다"
-    assert_eq "$(printf '%s\n' "$f" | grep -cE '\$\{?TOP\}?/')" "1" "R24($m): TOP 아래 경로는 RD 를 정하는 줄 하나뿐이다"
+    assert_not_grep "$f" '\$\{?(RD|RV|TOP)([^A-Za-z0-9_]|$)' "R24($m): 펜스가 세션 폴더 · RV 를 부르지 않는다"
   done
-  assert_contains "$(marked final-verdict)" '[ -n "$R_LINE" ] && [ -n "$D_LINE" ] ||' "R24: 최종 판정 펜스는 리뷰 · 차등 결과 줄이 없으면 멈춘다"
-  assert_contains "$(marked final-verdict)" '[ -n "$E_LINE" ] || {' "R24: 최종 판정 펜스는 e2e 결과 줄이 없으면 멈춘다(기본값 안 함 없음)"
-  assert_not_contains "$(marked final-verdict)" "E_ARGS=(--e2e '안 함')" "R24: 최종 판정 펜스에 e2e 기본값이 없다"
-  assert_contains "$(marked final-verdict)" "grep -Eqx 'qg-verdict-args:( --[a-z][a-z-]*( [0-9a-z][0-9a-z-]*)?)+'" "R24(final-verdict): 결과 줄의 모양을 검사한다"
-  assert_contains "$(marked final-verdict)" 'pass|fail|미확인|무효|"안 함"|"걸을 것 없음"|"걸을 도구 없음"|"꺼짐(kill switch)") ;;' "R24(final-verdict): e2e 칸은 닫힌 열거로 검사한다(verdict.py 의 칸 값과 같다 — 무효 포함)"
-  assert_contains "$(marked final-verdict)" "<<'QG_ARGS_RR_<8 hex>'" "R24: 최종 판정 펜스는 되올린 뒤 리뷰 결과 줄을 따로 받는다"
-  assert_contains "$(marked final-verdict)" '[ "$B1" -ge "$B0" ]' "R24: 되올린 뒤 줄의 막는 지적 수가 앞 줄보다 적으면 멈춘다"
-  assert_contains "$(marked trivia-verdict)" '--reason trivia --line' "trivia 펜스는 trivia 사유로 판정한다"
-  assert_contains "$(marked scope-empty-verdict)" '--reason scope-empty --line' "걸러진 diff 빈 실행 펜스는 scope-empty 사유로 판정한다"
-  for m in trivia-verdict scope-empty-verdict; do
-    assert_contains "$(marked "$m")" "--e2e '안 함'" "$m: 걷지 않은 실행의 e2e 칸은 안 함"
+  assert_contains "$code" 'python3 "$HERE/verdict.py" "${ARGS[@]}"' "R24: 판정은 verdict.py 가 낸다(양성 짝)"
+  for ax in R D S E; do
+    assert_contains "$code" "\"\${${ax}_ARGS[@]}\"" "R24: $ax 결과 줄은 배열 \"\${${ax}_ARGS[@]}\" 로 넘긴다"
   done
+  for ax in QG_ARGS_X synth.out synth-review.out differential.yaml new_failures: excluded.md range-scope.txt --prior 'sed -n' eval '%q'; do
+    assert_not_contains "$code" "$ax" "R24: 판정 스크립트가 '$ax' 를 쓰지 않는다(세션 폴더를 읽지 않는다)"
+  done
+  assert_not_grep "$code" '_ARGS=\( *[<q]' "R24: 결과 줄을 따옴표 없이 ( … ) 안에 붙이는 자리가 없다"
+  # 이름 목록 밖의 세션 파일도 못 읽게 — 세션 폴더를 가리키는 경로는 verdict.out 하나이고, 그 경로를 부르는 곳은 쓰는 자리와
+  # (쓰지 못했을 때) 있는지 보는 자리 둘뿐이다. 경로 모양이 아니라 변수를 부르는 횟수를 센다.
+  assert_eq "$(printf '%s\n' "$code" | grep -F '.claude')" 'VERDICT_FILE="${TOP}/.claude/quality-gates/$3/verdict.out"' "R24: 세션 폴더를 가리키는 줄은 verdict.out 의 경로 하나뿐이다"
+  assert_eq "$(printf '%s\n' "$code" | grep -oE '\$\{?TOP([^A-Za-z0-9_]|$)' | wc -l | tr -d ' ')" "1" "R24: \$TOP 을 부르는 곳은 그 줄 하나뿐이다"
+  assert_eq "$(printf '%s\n' "$code" | grep -oE '\$\{?VERDICT_FILE([^A-Za-z0-9_]|$)' | wc -l | tr -d ' ')" "2" "R24: verdict.out 을 부르는 곳은 정확히 두 곳이다"
+  assert_eq "$(printf '%s\n' "$code" | grep -cF "printf '%s' \"\$TEXT\" > \"\$VERDICT_FILE\"")" "1" "R24: 그 하나는 방금 만든 판정을 쓰는 자리다"
+  assert_eq "$(printf '%s\n' "$code" | grep -cF '[ -f "$VERDICT_FILE" ] ||')" "1" "R24: 다른 하나는 쓰지 못했을 때 파일이 있는지만 보는 자리다"
+  assert_not_grep "$code" '\$\{?R[DV]([^A-Za-z0-9_]|$)' "R24: 판정 스크립트가 \$RD · \$RV 를 쓰지 않는다"
+  assert_contains "$code" '[ -n "$R_LINE" ] && [ -n "$D_LINE" ] ||' "R24: 최종 판정은 리뷰 · 차등 결과 줄이 없으면 멈춘다"
+  assert_contains "$code" '[ -n "$E_LINE" ] || stop' "R24: 최종 판정은 e2e 결과 줄이 없으면 멈춘다(기본값 안 함 없음)"
+  assert_not_contains "$code" "E_ARGS=(--e2e '안 함')" "R24: 최종 판정에 e2e 기본값이 없다"
+  assert_contains "$code" "grep -Eqx 'qg-verdict-args:( --[a-z][a-z-]*( [0-9a-z][0-9a-z-]*)?)+'" "R24(final): 결과 줄의 모양을 검사한다"
+  assert_contains "$code" 'pass|fail|미확인|무효|"안 함"|"걸을 것 없음"|"걸을 도구 없음"|"꺼짐(kill switch)") ;;' "R24(final): e2e 칸은 닫힌 열거로 검사한다(verdict.py 의 칸 값과 같다 — 무효 포함)"
+  assert_contains "$code" '[ "$b1" -ge "$b0" ]' "R24: 되올린 뒤 줄의 막는 지적 수가 앞 줄보다 적으면 멈춘다"
+  assert_contains "$code" 'trivia) WHY=(--reason trivia) ;; *) WHY=(--reason scope-empty) ;;' "trivia 갈래는 trivia, 걸러진 diff 빈 실행 갈래는 scope-empty 사유로 판정한다"
+  assert_contains "$code" "ARGS=(\"\${WHY[@]}\" --line --blocking 0 --optional 0 --new-failures unmeasured \"\${S_ARGS[@]}\" --e2e '안 함')" \
+    "두 갈래가 정해진 값과 범위 줄만 verdict.py 에 넘긴다 — 걷지 않은 실행의 e2e 칸은 안 함"
   assert_contains "$s" '판정값 · 사유 · 우선순위는 `verdict.py` 가 정하고, 판정 인자는 결과 줄의 글자 그대로다 (V1 · R24).' \
     "V1 · R24: 첫 문단이 새 뜻을 말한다"
   assert_not_contains "$s" 'you do not retype the verdict, the counts' "옛 「(V1 · R24)」 문장이 없다"

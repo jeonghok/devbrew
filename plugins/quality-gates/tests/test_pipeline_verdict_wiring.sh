@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/run_verdict.sh
 # test_pipeline_verdict_wiring.sh — 판정 상시 배선.
 #
 # 합성기 쪽 총 함수는 test_verdict_vocabulary.sh · test_angle_coverage.sh 가 잰다. 이 락은
@@ -15,7 +15,8 @@ set -u
   plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py \
   plugins/quality-gates/scripts/angles.py \
   plugins/quality-gates/tests/lib/recritic_fixture.sh \
-  plugins/quality-gates/scripts/diff-test-results.py; exit 0; }
+  plugins/quality-gates/scripts/diff-test-results.py \
+  plugins/quality-gates/scripts/run_verdict.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -23,15 +24,17 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
+RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 case_every_synth_call_emits_verdict_and_angles() {
   # «호출» 단위로 잰다 — 모든 펜스 언어를 보고, `#` 주석을 지운 뒤 `\` 로 이어지는 논리 줄로
   # 쪼개 그 호출 자신의 줄에서만 플래그를 찾는다(펜스 단위면 한 호출만 실어도 · 플래그가
-  # 주석에만 있어도 통과한다). trivia 호출은 verdict.py 와 --reason trivia 가 «같은 논리 줄»에
-  # 있어야 한다 — 호출을 echo 로 바꾸고 사유를 주석에만 남기면 RED.
+  # 주석에만 있어도 통과한다). trivia 판정은 두 자리로 잰다 — 펜스는 판정 스크립트의
+  # trivia 갈래를 부르는 논리 줄이 있고, 그 스크립트는 trivia 갈래에 --reason trivia 를 고르는 논리 줄이 있다. 어느 쪽이든
+  # echo 로 바꾸거나 주석에만 남기면 RED.
   local got
-  got=$(python3 - "$SKILL" "$REF" <<'PY'
+  got=$(python3 - "$RVS" "$SKILL" "$REF" <<'PY'
 import re, sys
 
 def strip_hash_comment(line):
@@ -101,7 +104,7 @@ def logical_lines(body):
     return out
 
 calls = bad = trivia = 0
-for path in sys.argv[1:]:
+for path in sys.argv[2:]:
     text = open(path, encoding="utf-8").read()
     for body in re.findall(r"^[ \t]*```[a-zA-Z]*\n(.*?)^[ \t]*```[ \t]*$", text, re.M | re.S):
         for ll in logical_lines(body):
@@ -109,16 +112,20 @@ for path in sys.argv[1:]:
                 calls += 1
                 if "--emit-verdict" not in ll or "--angles" not in ll:
                     bad += 1
-            if "verdict.py" in ll and "--reason trivia" in ll:
+            if ll.startswith('"$QG/scripts/run_verdict.sh" trivia --session '):
                 trivia += 1
+why = sum(1 for ll in logical_lines(open(sys.argv[1], encoding="utf-8").read())
+          if re.match(r'\s*case "\$MODE" in trivia\) WHY=\(--reason trivia\) ;;', ll))
 print(f"CALLS:{calls}")
 print(f"BAD:{bad}")
 print(f"TRIVIA:{trivia}")
+print(f"TRIVIA_WHY:{why}")
 PY
 )
   assert_grep "$got" '^CALLS:[1-9]' "합성기를 부르는 호출이 하나 이상 있다(0 이면 아래가 공허하다)"
   assert_grep "$got" '^BAD:0$'      "합성기를 부르는 호출 ∀(펜스 언어 무관 · 호출 단위) 가 --emit-verdict 와 --angles 를 싣는다"
-  assert_grep "$got" '^TRIVIA:[1-9]' "trivia 호출은 verdict.py 와 --reason trivia 가 같은 논리 줄에 있다(주석만으로는 안 된다)"
+  assert_grep "$got" '^TRIVIA:1$' "trivia 펜스는 판정 스크립트의 trivia 갈래를 부른다(주석만으로는 안 된다)"
+  assert_grep "$got" '^TRIVIA_WHY:1$' "판정 스크립트는 trivia 갈래에서 --reason trivia 를 고른다(주석만으로는 안 된다)"
 }
 
 case_blocking_angle_dispatches_are_fail_closed() {
@@ -138,22 +145,22 @@ PY
 }
 
 case_reason_literals_are_closed_and_pinned() {
-  # SKILL · 레퍼런스가 싣는 `--reason <사유>` 리터럴 ∀ ⊆ verdict.REASONS, 그리고 그 집합은
+  # SKILL · 레퍼런스 · 판정 스크립트가 싣는 `--reason <사유>` 리터럴 ∀ ⊆ verdict.REASONS, 그리고 그 집합은
   # 파일 밖 핀과 같다 — 재도출만 하면 오타(`killswitch`)가 새 이름으로 샌다.
   local got
-  got=$(python3 - "$SKILL" "$REF" "$PLUGIN_ROOT/scripts" <<'PY'
+  got=$(python3 - "$SKILL" "$REF" "$RVS" "$PLUGIN_ROOT/scripts" <<'PY'
 import re, sys
-sys.path.insert(0, sys.argv[3]); import verdict
+sys.path.insert(0, sys.argv[4]); import verdict
 found = set()
-for path in sys.argv[1:3]:
+for path in sys.argv[1:4]:
     found |= set(re.findall(r"--reason ([a-z][a-z-]*)", open(path, encoding="utf-8").read()))
 print("OUTSIDE:" + ",".join(sorted(found - set(verdict.REASONS))))
 print("SET:" + " ".join(sorted(found)))
 PY
 )
-  assert_grep "$got" '^OUTSIDE:$' "SKILL 이 싣는 사유는 전부 닫힌 열거 안이다"
+  assert_grep "$got" '^OUTSIDE:$' "SKILL 과 판정 스크립트가 싣는 사유는 전부 닫힌 열거 안이다"
   assert_grep "$got" '^SET:error-axis kill-switch scope-empty trivia$' \
-    "SKILL 이 싣는 사유 집합(핀) — declaration-invalid · merge-conflict 는 합성기가 --scope 파일에서, silent-drop 은 차등 파일의 degrade_causes 에서 낸다(SKILL 이 옮겨 적지 않는다)"
+    "SKILL 과 판정 스크립트가 싣는 사유 집합(핀) — declaration-invalid · merge-conflict 는 합성기가 --scope 파일에서, silent-drop 은 차등 파일의 degrade_causes 에서 낸다(SKILL 이 옮겨 적지 않는다)"
 }
 
 case_angle_template_is_total() {
