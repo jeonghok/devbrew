@@ -108,7 +108,7 @@ def=""
 base=""
 [ -z "$def" ] || base="refs/remotes/origin/${def}"
 if [ -n "$base" ]; then
-  local_only_n="$(git rev-list --count "$base"..HEAD 2>/dev/null)"
+  local_only_n="$(git rev-list --count "$base"..HEAD 2>/dev/null)" || local_only_n=""
 else
   local_only_n=""
 fi
@@ -316,7 +316,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
 if [ -z "$top" ]; then
-  why="$(LC_ALL=C git rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || why=""
+  why="$(LC_ALL=C git rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || :
   case "$why" in
     *"not a git repository (or any "*) echo "[spec-distill] 미커밋 — git 저장소가 아니다" >&2 ;;
     *) echo "[spec-distill] 미커밋 — 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" >&2 ;;

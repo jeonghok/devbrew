@@ -55,6 +55,37 @@ for d in "$T/rej" "$T/bwt"; do
   assert_not_contains "$d_line" "git 저장소가 아니다" "C1b(${d##*/}): 저장소가 아니라고 하지 않는다"
   assert_eq "$d_rc" "0" "C1b(${d##*/}): rc 0"
 done
+# C1c — 작업 트리를 묻는 같은 갈래가 든 펜스 모두(다른 skill 의 것까지). pipefail · errexit · nounset 을 켠 셸에서도 git 의 말을 잃지 않는다.
+# 깨지면: 저장소가 아닌 폴더에서도 「확인하지 못했다 — git 이 말을 내지 않았다」 가 나와, 저장소 밖이라 이어 가던 길이 막힌다
+cat > "$T/fences.py" <<'PY'
+import pathlib, re, sys
+root, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+for md in sorted(root.rglob("*.md")):
+    for n, body in enumerate(re.findall(r"^```bash\n(.*?)^```$", md.read_text(encoding="utf-8"), re.M | re.S)):
+        if "LC_ALL=C git" not in body or "rev-parse --show-toplevel 2>&1" not in body:
+            continue
+        body = re.sub(r'^BRIEF="<.*>"$', 'BRIEF="$DOC"', body, flags=re.M)
+        body = re.sub(r'^URL="<.*>"$', 'URL="https://github.com/a/b/pull/1"', body, flags=re.M)
+        body = re.sub(r'^HEAD_SHA="<.*>"$', 'HEAD_SHA="abc123"', body, flags=re.M)
+        (out / ("%s-%d.sh" % (md.stem if md.stem != "SKILL" else md.parent.name, n))).write_text(
+            'RECORD="$DOC"; spec_path="$DOC"\n' + body, encoding="utf-8")
+PY
+mkdir -p "$T/fences"; python3 "$T/fences.py" "$SD/skills" "$T/fences"
+assert_eq "$(ls "$T/fences" | wc -l | tr -d ' ')" "8" "C1c(양성 대조): 작업 트리를 묻는 펜스 여덟을 떴다"
+for d in "$T/plain" "$T/rej"; do mkdir -p "$d/docs"; printf 'x\n' > "$d/docs/a.md"; done
+shells="bash"; if command -v zsh >/dev/null 2>&1; then shells="bash zsh"; else note "zsh 가 없다 — C1c 는 bash 만 잰다"; fi
+for f in "$T/fences/"*.sh; do for sh in $shells; do for opts in "-o pipefail" "-e -o pipefail" "-eu -o pipefail"; do
+  who="$(basename "$f" .sh) · ${sh} · set ${opts}"
+  nf=""; [ "$sh" != zsh ] || nf="-f"
+  runf() { ( cd "$1" && DOC="$1/docs/a.md" CLAUDE_PLUGIN_ROOT="$SD" "$sh" $nf -c "set ${opts}
+$(cat "$f")" 2>&1 ); }
+  o="$(runf "$T/plain")"
+  assert_contains "$o" "git 저장소가 아니다" "C1c(${who}): 저장소가 아닌 폴더는 저장소가 아니라고 한다"
+  assert_not_contains "$o" "작업 트리를 확인하지 못했다" "C1c(${who}): 저장소가 아닌 폴더를 확인하지 못했다고 하지 않는다"
+  o="$(runf "$T/rej")"
+  assert_contains "$o" "작업 트리를 확인하지 못했다 — fatal:" "C1c(${who}): 거부한 폴더는 git 의 말을 싣는다"
+  assert_not_contains "$o" "git 저장소가 아니다" "C1c(${who}): 거부한 폴더를 저장소가 아니라고 하지 않는다"
+done; done; done
 # C2 — 기본 브랜치 위
 mkrepo "$T/r2"
 assert_eq "$(run_fence "$T/r2")" "worktree-ask: ASK" "C2: 기본 브랜치(main) 위면 묻는다"
@@ -121,6 +152,14 @@ for f in "$WE" "$SD/skills/intent-sync/SKILL.md"; do
   rej_out="$(cd "$T/rej" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$cf" 2>&1)"
   assert_contains "$rej_out" "확인 못함" "수 ${who}: git 이 거부하면 「확인 못함」"
   assert_not_contains "$rej_out" "git 레포가 아니다" "수 ${who}: git 이 거부한 폴더를 레포가 아니라고 하지 않는다"
+  # 커밋이 없는 브랜치에서는 rev-list 가 실패한다 — errexit 를 켠 셸에서도 블록이 끝까지 돌아 「확인 못함」 을 낸다
+  mkrepo "$T/ne-$who"; git -C "$T/ne-$who" checkout -q --orphan empty
+  for opts in "" "set -e -o pipefail"; do
+    e_rc=0; e_out="$(run_count "$T/ne-$who" "${opts}
+${cf}")" || e_rc=$?
+    assert_contains "$e_out" "확인 못함" "수 ${who}: 커밋을 세지 못하면 「확인 못함」(${opts:-옵션 없음})"
+    assert_eq "$e_rc" "0" "수 ${who}: 커밋을 세지 못해도 rc 0(${opts:-옵션 없음})"
+  done
   mkrepo "$T/n-$who"
   assert_eq "$(run_count "$T/n-$who" "$cf")" "origin/main 에 없는 커밋 0개" "수 ${who}: push 직후면 0개"
   git -C "$T/n-$who" checkout -q -b fix/t
