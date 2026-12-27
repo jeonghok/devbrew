@@ -146,10 +146,16 @@ def _atomic(path: Path, data: bytes):
 
 
 class Txn:
-    """쓴 것을 기억했다가 되돌린다 — 덮어쓴 파일은 원래 바이트로, 새 파일 · 새 폴더는 지운다."""
+    """쓴 것을 기억했다가 되돌린다 — 덮어쓴 파일은 원래 바이트로, 새 파일 · 새 폴더는 지운다. journal 을 주면 새로 만드는 자리를 그 파일에도
+    적는다 — 이 프로세스가 되돌리지 못하고 죽어도 부른 쪽이 무엇을 만들었는지 안다."""
 
-    def __init__(self):
-        self.saved, self.created, self.dirs = {}, [], []
+    def __init__(self, journal=None):
+        self.saved, self.created, self.dirs, self.journal = {}, [], [], journal
+
+    def _note(self, kind: str, path: Path):
+        if self.journal:
+            with open(self.journal, "a", encoding="utf-8") as f:
+                f.write(json.dumps([kind, str(path)]) + "\n")
 
     def ensure_dir(self, d: Path):
         missing = []
@@ -159,6 +165,7 @@ class Txn:
         for m in reversed(missing):
             m.mkdir()
             self.dirs.append(m)
+            self._note("dir", m)
 
     def _remember(self, path: Path):
         if path in self.saved or path in self.created:
@@ -167,6 +174,7 @@ class Txn:
             self.saved[path] = path.read_bytes()
         else:
             self.created.append(path)
+            self._note("file", path)
 
     def write(self, path: Path, text: str):
         self._remember(path)
@@ -327,7 +335,7 @@ def cmd_create(a) -> int:
     if team:
         team_write.check_rerun(top, team, record, files, W)
     stale = [] if team else [top / p for p in sorted(record - targets) if (top / p).parent == out_dir]
-    txn = Txn()
+    txn = Txn(a.journal)
     screen, checked = [], []   # 화면 줄은 거래 안에서 계산한다 — 커밋 뒤에는 예외가 날 일을 하지 않는다
 
     def body():
@@ -683,6 +691,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--approval", action="append", required=True)
     c.add_argument("--layout", choices=team_layout.LAYOUTS)
     c.add_argument("--base")
+    c.add_argument("--journal", help="새로 만드는 파일 · 폴더의 자리를 줄마다 덧붙일 파일(single_roadmap.py 가 준다)")
     k = sub.add_parser("check")
     for flag in ("--brief", "--audit"):
         k.add_argument(flag, required=True)
@@ -703,6 +712,7 @@ def build_parser() -> argparse.ArgumentParser:
         o.add_argument(flag, required=True)
     o.add_argument("--framing-audit")
     o.add_argument("--base")
+    o.add_argument("--journal", help="create 의 것과 같다")
     d = sub.add_parser("common-docs")
     for flag in ("--roadmap", "--base"):
         d.add_argument(flag, required=True)

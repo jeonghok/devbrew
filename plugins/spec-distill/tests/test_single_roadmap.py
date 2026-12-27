@@ -324,18 +324,36 @@ class MakeTeam(unittest.TestCase):
         self.assertEqual(self.folders(), before)
         self.assertEqual(git(self.root, "status", "--porcelain", "--ignored"), "")
 
-    def test_a_killed_generator_leaves_nothing(self):
-        # 생성기가 파일을 다 쓴 뒤 되돌리지 못하고 죽는다 — 공통 문서가 생긴 다음 처음 부르는 git 이 그 프로세스를 죽인다
+    def killed_generator(self, *before_kill: str) -> str:
+        """생성기가 파일을 다 쓴 뒤 되돌리지 못하고 죽는다 — 공통 문서가 생긴 다음 처음 부르는 git 이 셸 줄 before_kill 을 돌고 그 프로세스를
+        죽인다. 값은 `make` 의 출력."""
         fake = self.root.parent / "bin/git"
         fake.parent.mkdir()
-        fake.write_text("#!/bin/sh\nif [ -e '%s' ] && ps -o command= -p $PPID | grep -q 'roadmap_write.py create'; then\n"
+        fake.write_text("#!/bin/sh\nif [ -e '%s' ] && ps -o command= -p $PPID | grep -q 'roadmap_write.py create'; then\n%s"
                         "  kill -9 $PPID; exit 1\nfi\nexec '%s' \"$@\"\n"
-                        % (self.root / ROADMAPS / "HANDBOOK.md", shutil.which("git")), encoding="utf-8")
+                        % (self.root / ROADMAPS / "HANDBOOK.md", "".join("  %s\n" % line for line in before_kill), shutil.which("git")),
+                        encoding="utf-8")
         fake.chmod(0o755)
-        before = self.folders()
         with mock.patch.dict(ENV, PATH="%s%s%s" % (fake.parent, os.pathsep, os.environ["PATH"])):
-            self.assertIn("생성기가 실패했다(rc -9)", self.refused("--layout", "team"))
+            rc, out = self.make(*self.SAY, "--layout", "team")
+        self.assertIn("생성기가 실패했다(rc -9)", out)
+        self.assertNotEqual(rc, 0)
+        return out
+
+    def test_a_killed_generator_leaves_nothing(self):
+        before = self.folders()
+        self.killed_generator()
         self.assertEqual(self.folders(), before)
+
+    def test_undo_keeps_files_someone_else_made_meanwhile(self):   # 되돌리는 것은 생성기가 만든 것뿐이다
+        before = F.digest(self.root / "docs")
+        notes, kept = self.team / "notes.md", self.root / ROADMAPS / "leader/memo.md"
+        out = self.killed_generator("echo mine > '%s'" % notes, "echo mine > '%s'" % kept)
+        self.assertEqual([p.read_text(encoding="utf-8") for p in (notes, kept)], ["mine\n"] * 2)
+        self.assertIn("%s 폴더를 지우지 못했다" % notes.parent.resolve(), out)   # 남의 파일이 든 폴더는 남고, 남았다고 말한다
+        for path in (notes, kept):
+            path.unlink()
+        self.assertEqual(F.digest(self.root / "docs"), before)
 
     def test_make_team_failure_keeps_what_was_there(self):
         # 앞서 만든 원자료 사본에는 이번 brief 의 말이 덧붙었다가, 생성이 실패하면 원래 바이트로 돌아온다

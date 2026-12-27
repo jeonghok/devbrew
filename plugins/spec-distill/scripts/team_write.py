@@ -591,7 +591,7 @@ def cmd_original(a, W) -> int:
     said = framing_notice(existing, new, _record_started(top, W.rel(top, Path(a.brief))))
     shown = []   # 화면 줄은 거래 안에서 계산한다 — 커밋 뒤에는 예외가 날 일을 하지 않는다
     _refuse_links(top, team.path(GITATTRIBUTES_FILE), W)
-    txn = W.Txn()
+    txn = W.Txn(a.journal)
 
     def body():
         txn.ensure_dir(target.parent)

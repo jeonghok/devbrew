@@ -55,10 +55,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import posixpath
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -229,14 +231,13 @@ def _generate(top: Path, out: Path, state: Path, new_state: str, args: list) -> 
     return "".join(said)
 
 
-def _team_paths(top: Path, team: team_layout.Team) -> list:
-    """새 형식의 생성기가 만들 수 있는 자리 가운데 지금 있는 것 — 공통 문서와 그 폴더, 팀 폴더 아래 전부. 폴더가 그 안의 것보다
-    먼저 온다. 링크는 따라가지 않는다."""
-    docs = [top / rel for rel in team_layout.common_docs(team.roadmaps_dir)]
-    found = [p for doc in docs for p in (doc.parent, doc) if os.path.lexists(str(p))]
-    for folder, dirs, files in os.walk(str(top / team.dir)):
-        found += [Path(folder) / name for name in dirs + files]
-    return found
+def _journaled(txn, journal: Path) -> None:
+    """생성기가 적어 둔 「새로 만든 자리」 를 거래에 더한다. 다른 세션이 그사이에 만든 것은 거기 없으므로 지우지 않는다."""
+    for line in journal.read_text(encoding="utf-8").splitlines():
+        kind, path = json.loads(line)
+        made = txn.dirs if kind == "dir" else txn.created
+        if Path(path) not in made and os.path.lexists(path):
+            made.append(Path(path))
 
 
 def _generate_team(top: Path, team: team_layout.Team, brief: str, state: Path, new_state, args: list) -> str:
@@ -245,25 +246,25 @@ def _generate_team(top: Path, team: team_layout.Team, brief: str, state: Path, n
     txn = W.Txn()
     said = []
     out, original = top / team.dir, top / team.original
-    before = set(_team_paths(top, team))
     copied = original.read_bytes() if original.is_file() and not original.is_symlink() else None
 
-    def body():
+    def body(journal: Path):
         txn.ensure_dir(out)
         try:
-            said.append(_writer(top, "original", "--brief", brief, "--out", str(out)))
+            said.append(_writer(top, "original", "--brief", brief, "--out", str(out), "--journal", str(journal)))
             total = team_files.line_count(_read(str(original), keep_newlines=True).encode("utf-8"))
             txn.write(state, new_state(total))
-            said.append(_writer(top, "create", "--layout", team_layout.LAYOUT_TEAM, *args))
-        except BaseException:   # 앞 명령은 이미 끝났고 뒤 명령은 되돌리지 못하고 죽었을 수 있다 — 생긴 것을 거래에 적는다
-            for path in _team_paths(top, team):
-                if path not in before and path not in txn.dirs:
-                    (txn.dirs if path.is_dir() and not path.is_symlink() else txn.created).append(path)
+            said.append(_writer(top, "create", "--layout", team_layout.LAYOUT_TEAM, "--journal", str(journal), *args))
+        except BaseException:   # 앞 명령은 이미 끝났고 뒤 명령은 되돌리지 못하고 죽었을 수 있다 — 만든 것을 거래에 적는다
+            _journaled(txn, journal)
             if copied is not None and original.read_bytes() != copied:   # 있던 사본의 끝에 이번 brief 의 말이 붙었다
                 txn.saved[original] = copied
             raise
 
-    _transact(txn, body)
+    with tempfile.TemporaryDirectory() as tmp:
+        journal = Path(tmp) / "made"
+        journal.touch()
+        _transact(txn, lambda: body(journal))
     return "".join(said)
 
 
