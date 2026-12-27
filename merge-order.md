@@ -3,4 +3,5 @@
 | PR | 세션 | 승인 | 테스트 | 이유 |
 |---|---|---|---|---|
 | #574 | t1f0 | 기다림 | 끝남 59cac81f7 | feature/false-failing-tests-e1, 헛실패 테스트 고치기(#533 · #529). 테스트와 문서만 고친다(설치본 안 바뀜, 판 없음). 끝 1f0fa13f9, main 59cac81f7 까지 합침(#577 과 합친 모습을 시험한 결과와 판 · CHANGELOG 만 다름). 리뷰(qg)와 재리뷰 두 번이 끝났고 남은 막는 지적이 없다. 통합 리뷰도 지적 없이 끝나 사용자의 머지 승인만 남았다. #577 와 합친 모습의 전체 테스트도 실패 없이 끝나, 어느 쪽이 먼저 들어가도 된다 |
-| #580 | t12t | 기다림 | 안 돌림 | feature/merge-bundle-support, 묶음 시험의 결과를 머지 준비에서도 쓴다. spec-distill 의 설치본이 바뀐다. 끝 9fb4f573c. 머지 앞 리뷰(qg)에서 나온 것을 고치는 중이다. #579 가 머지된 뒤 main 을 합쳐 전체 테스트를 돌릴 예정이다 |
+| #580 | t12t | 기다림 | 안 돌림 | feature/merge-bundle-support, 묶음 시험의 결과를 머지 준비에서도 쓴다. spec-distill 의 설치본이 바뀐다. 끝 a57cce30d(main 59cac81f7 까지 합침). 머지 앞 리뷰(qg)에서 나온 것을 고치는 중이다. #583 과 spec-distill README · CHANGELOG 를 함께 고친다 |
+| #583 | t11q | 기다림 | 안 돌림 | feature/stale-front-stage, 정비 E6 의 첫 PR. 옛 seed 로 새 일을 시작하는 길을 끊고 spec-distill 앞단계의 버그를 고친다. spec-distill 의 설치본이 바뀐다. 끝 536975c9e(main 59cac81f7 까지 합침), 문서 커밋이 하나 더 온다. 머지 앞 리뷰를 시작하기 앞이다. #574 와 test_team_write.sh 를, #580 과 spec-distill README · CHANGELOG 를 함께 고친다 — 뒤에 머지되는 쪽이 main 을 합친다 |
