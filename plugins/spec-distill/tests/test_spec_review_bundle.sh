@@ -95,11 +95,13 @@ lc="$(cd "$T" && LC_ALL=C LANG=C PYTHONIOENCODING= python3 "$SRB" entry --spec "
 assert_contains "$lc" "번호 대조 경고 1개" "비UTF-8 로캘에서도 한국어 출력이 깨지지 않는다"
 
 # 5. AC14 — 에픽 묶음이면 로드맵 위치와 이웃 결정
+nbr_head() { printf '%s\n' "$nbr" | grep '^이웃 에픽의 결정'; }
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
 assert_contains "$nbr" "로드맵 속 위치 — docs/rm/roadmap.md" "AC14: 위치 머리"
 assert_grep "$nbr" '^  R3 이웃 R3 — 설계 중 · ' "AC14: 이 에픽 한 줄(roadmap_status 줄 모양)"
 assert_grep "$nbr" '^  의존: R1 이웃 R1 — 머지됨 · ' "AC14: 의존 에픽 한 줄"
 assert_grep "$nbr" '^  이 에픽에 의존: R5 이웃 R5 — ' "AC14: 이 에픽에 의존하는 에픽 한 줄"
+assert_eq "$(nbr_head)" "이웃 에픽의 결정" "정상 로드맵(결정 있음 · 결정 줄 없음 · 설계문서 없는 대기): 머리 줄에 아무것도 붙지 않는다"
 assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정 — 「그대로 (권장)」" "AC14: 의존 이웃의 사용자 결정 줄을 그대로"
 assert_contains "$nbr" "  R4 — 결정 줄 없음 — docs/superpowers/specs/r4-design.md" "AC14: 경로 예약이 겹치는 이웃(결정 줄 없음)"
 assert_not_contains "$nbr" "보이지 않는 줄" "AC14: 결정 줄(B<n> · 결정)이 아닌 줄은 내지 않는다"
@@ -112,6 +114,9 @@ g add -- docs && g commit -qm "r4 결정 절 둘"; g checkout -q feature/r3
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
 assert_not_contains "$nbr" "R4 — 결정 줄 없음" "AC14: 결정 절이 깨진 이웃을 「결정 줄 없음」 으로 내지 않는다"
 assert_contains "$nbr" "  R4 — 셀 수 없음: 결정 기록 절을 읽지 못했다" "AC14: 결정 절이 깨진 이웃은 셀 수 없음으로 낸다"
+assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R4 결정 기록 절을 읽지 못했다" "결정 절 하나만 깨짐: 머리 줄이 그 에픽을 대며 셀 수 없다고 한다"
+assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "결정 절 하나만 깨짐: 읽은 이웃의 결정은 그대로 보인다"
+r4_head="$(nbr_head)"
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/nb/brief.md --root "$W")"
 assert_eq "$nbr" "" "AC14: brief 로 불리면 내지 않는다"
 put docs/rm/R9.md '---\ntype: epic-bundle\nepic: R9\nroadmap: docs/rm/roadmap.md\nsource_brief: docs/nb/brief.md\nids: [C1]\n---\n'
@@ -130,7 +135,7 @@ nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
 cp "$T/rm.held" "$W/docs/rm/roadmap.md"
 assert_contains "$nbr" "위험 번호표가 brief §5 위험 줄과 다르다" "양성 대조: 위험 번호표가 다른 형식 문제가 있는 로드맵이다"
 assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "AC5: 형식 문제가 있어도 찾은 이웃의 결정은 낸다"
-assert_eq "$(printf '%s\n' "$nbr" | grep '^이웃 에픽의 결정')" "이웃 에픽의 결정" "AC5: 찾은 결정이 있으면 셀 수 없다고 하지 않는다"
+assert_eq "$(nbr_head)" "$r4_head" "AC5: 의존을 바꾸지 않는 형식 문제는 이웃을 세지 못한 까닭이 아니다"
 # AC5 — 의존 칸이 깨진 로드맵은 이웃을 알 수 없다. 「이웃 에픽 없음」 이 아니라 사유를 댄 셀 수 없음이다(두 형식 모두).
 bad_block() {  # bad_block <id> <의존> <묶음 값>
   printf '### %s — 이웃 %s\n- 의도: %s\n- 범위: %s\n- 의존: %s\n- 브랜치: feature/bad-%s\n- 묶음: %s\n- 경로 예약: 없음\n\n' "$1" "$1" "$1" "$1" "$2" "$1" "$3"
@@ -230,6 +235,26 @@ sed 's#docs/rm/roadmap.md#docs/rmsquash/roadmap.md#; s/R1/R8/' "$W/docs/rm/R1.md
 g checkout -q main && spec_with docs/superpowers/specs/r8-design.md docs/rmsquash/R8.md '- B8 · 결정 · 2026-10-15 · 합쳐서 머지됨' && g add -- docs/superpowers && g commit -qm "r8 (#8)" && g push -q origin main; g checkout -q feature/r3
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmsquash/R3.md --root "$W")"
 assert_eq "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R8 단계는 준비인데 기본 브랜치에 설계문서가 있다 — docs/superpowers/specs/r8-design.md" "squash 로 머지되고 브랜치가 지워진 이웃을 없다고 하지 않는다"
+# 읽지 못한 이웃은 찾은 결정이 있어도 머리 줄에 나온다 — 하나만 실패 · 모두 실패. R1(머지됨)과 R4(설계 중)가 이웃이다.
+hide() { hid="$(g rev-parse "$1")"; hid="${hid%"${hid#??}"}/${hid#??}"; mkdir -p "$T/held/${hid%/*}"; mv "$W/.git/objects/$hid" "$T/held/$hid"; }
+unhide() { mv "$T/held/$hid" "$W/.git/objects/$hid"; }
+outputs() { sed "s#^- 경로 예약:.*#&\\
+- 산출물: $1#"; }   # outputs <경로들> — 산출물 칸을 더한다
+r1doc=docs/superpowers/specs/r1-design.md r4doc=docs/superpowers/specs/r4-design.md
+{ nb_block R1 없음 없음 | outputs "$r1doc"; nb_block R4 없음 없음 | outputs "$r4doc"; nb_block R3 "R1, R4" 없음; } | small_roadmap rmtwo
+hide "main:$r1doc"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
+unhide
+assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R4 결정 기록 절을 읽지 못했다" "모두 실패: 결정 절을 읽지 못한 이웃을 댄다"
+assert_contains "$(nbr_head)" "R1 · R5 git 읽기 실패 — git grep 실패" "모두 실패: 설계문서를 찾지 못한 이웃도 함께 댄다"
+hide "feature/r4:$r4doc"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmtwo/R3.md --root "$W")"
+unhide
+assert_eq "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R4 설계문서를 읽지 못했다 — $r4doc" "설계문서 하나만 못 읽음: 말없이 빠지지 않고 머리 줄에 나온다"
+assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "설계문서 하나만 못 읽음: 읽은 이웃의 결정은 그대로 보인다"
+{ nb_block R4 없음 없음 | outputs "$r4doc"; nb_block R3 R4 없음; } | small_roadmap rmbroken
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmbroken/R3.md --root "$W")"
+assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R4 결정 기록 절을 읽지 못했다" "하나뿐인 이웃의 결정 절이 깨짐: 머리 줄이 셀 수 없다고 한다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────

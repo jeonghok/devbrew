@@ -109,13 +109,37 @@ g checkout -q -- "$RM"
 assert_contains "$(cat "$T/out.txt")" "위험 번호표가 brief §5 위험 줄과 다르다" "양성 대조: team 로드맵에 위험 번호표가 다른 형식 문제가 있다"
 assert_eq "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "$(printf '이웃 에픽의 결정\n  E3 — %s\n    - 결정 · 2026-11-15 · 「이웃은 결과 파일만 읽는다」\n    - 넘김 확인 · E1 · 0123abcd · E1 의 읽기를 받는다' "$J3I")" \
   "AC5(team): 형식 문제가 있어도 찾은 이웃의 결정은 낸다"
-# 있는데 못 읽음 — 브랜치 끝의 INTENT.md 객체(느슨한 파일)를 지운다: cat-file -e 가 「경로 없음」 이 아닌 실패를 낸다
+# 있는데 못 읽음 — 브랜치 끝의 INTENT.md 객체(느슨한 파일)를 치운다: cat-file -e 가 「경로 없음」 이 아닌 실패를 낸다
 BLOB="$(g rev-parse "feature/tm-e3:$J3I")"
 BLOB_FILE="$W/.git/objects/$(printf '%s' "$BLOB" | cut -c1-2)/$(printf '%s' "$BLOB" | cut -c3-)"
-[ -f "$BLOB_FILE" ] && rm -f "$BLOB_FILE" && ok "픽스처: 이웃 E3 의 INTENT.md 객체를 지웠다" || no "픽스처: 느슨한 객체 파일이 없다(${BLOB_FILE})"
+[ -f "$BLOB_FILE" ] && mv "$BLOB_FILE" "$T/blob-e3" && ok "픽스처: 이웃 E3 의 INTENT.md 객체를 치웠다" || no "픽스처: 느슨한 객체 파일이 없다(${BLOB_FILE})"
 nb "$I" >/dev/null
-assert_eq "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "$(printf '이웃 에픽의 결정\n  E3 — 셀 수 없음: 과제 파일을 읽지 못했다 — %s' "$J3I")" \
+assert_eq "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "$(printf '이웃 에픽의 결정 — 셀 수 없음: E3 과제 파일을 읽지 못했다 — %s\n  E3 — 셀 수 없음: 과제 파일을 읽지 못했다 — %s' "$J3I" "$J3I")" \
   "INTENT.md 를 읽지 못한 이웃: 셀 수 없음 · 읽지 못했다(「없다」 · 「결정 줄 없음」 이 아니다)"
+# 하나만 실패 — 함께 진행 중인 E2 의 결정은 읽힌다(브랜치를 옮기는 동안 객체를 되돌려 둔다)
+mv "$T/blob-e3" "$BLOB_FILE"
+J2I="$TM/jobs/E2/INTENT.md"
+g checkout -q -b feature/tm-e2 main
+put "$TM/jobs/E2/survey.md" "조사 표"
+decide E2 '- 결정 · 2026-11-16 · 「표는 하나로 둔다」'
+g add -- "$J2I" && g commit -qm "E2 조사" && g push -q origin feature/tm-e2 && g fetch -q origin; g checkout -q feature/tm-e3
+mv "$BLOB_FILE" "$T/blob-e3"
+nb "$I" >/dev/null
+assert_contains "$(cat "$T/out.txt")" "이웃 에픽의 결정 — 셀 수 없음: E3 과제 파일을 읽지 못했다 — $J3I" "team 하나만 못 읽음: 머리 줄이 그 에픽을 대며 셀 수 없다고 한다"
+assert_contains "$(cat "$T/out.txt")" "    - 결정 · 2026-11-16 · 「표는 하나로 둔다」" "team 하나만 못 읽음: 읽은 이웃의 결정은 그대로 보인다"
+g symbolic-ref -d refs/remotes/origin/HEAD
+nb "$I" >/dev/null
+g remote set-head origin main
+assert_contains "$(grep '^이웃 에픽의 결정' "$T/out.txt")" "이웃 에픽의 결정 — 셀 수 없음: 기본 브랜치를 알 수 없다" "team 기본 브랜치를 모름: 머리 줄이 그 사유를 댄다"
+assert_contains "$(cat "$T/out.txt")" "  E3 — 셀 수 없음: 과제 파일을 읽지 못했다 — $J3I" "team 기본 브랜치를 모름: 이웃별 줄은 그대로 나온다"
+# 과제 폴더의 트리를 읽지 못하면 파일이 없다고 하지 않는다
+mv "$T/blob-e3" "$BLOB_FILE"
+DIR="$(g rev-parse "feature/tm-e3:${J3I%/*}")"; DIR_FILE="$W/.git/objects/${DIR%"${DIR#??}"}/${DIR#??}"
+mv "$DIR_FILE" "$T/tree-e3"
+nb "$I" >/dev/null
+mv "$T/tree-e3" "$DIR_FILE"
+assert_contains "$(grep '^이웃 에픽의 결정' "$T/out.txt")" "E3 과제 파일을 읽지 못했다 — $J3I" "과제 폴더의 트리를 읽지 못함: 읽지 못했다고 한다"
+assert_not_contains "$(cat "$T/out.txt")" "과제 파일이 없다" "과제 폴더의 트리를 읽지 못함: 없다고 하지 않는다"
 python3 - "$W/$J3I" <<'PY'
 import sys
 p = sys.argv[1]
@@ -125,10 +149,13 @@ PY
 g add -- "$J3I" && g commit -qm "E3 결정 칸 이름을 망가뜨림" && g push -q origin feature/tm-e3 && g fetch -q origin
 nb "$I" >/dev/null
 assert_contains "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "  E3 — 셀 수 없음: 결정 기록 칸을 읽지 못했다(" "결정 칸이 깨진 이웃: 셀 수 없음 줄"
+assert_contains "$(grep '^이웃 에픽의 결정' "$T/out.txt")" "이웃 에픽의 결정 — 셀 수 없음: E3 결정 기록 칸을 읽지 못했다(" "결정 칸이 깨진 이웃: 머리 줄도 셀 수 없다고 한다"
+assert_contains "$(cat "$T/out.txt")" "    - 결정 · 2026-11-16 · 「표는 하나로 둔다」" "결정 칸이 깨진 이웃: 읽은 이웃의 결정은 그대로 보인다"
 assert_not_contains "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "결정 줄 없음" "결정 칸이 깨진 이웃: 「결정 줄 없음」 이 아니다"
 g rm -q -- "$J3I" && g commit -qm "E3 INTENT.md 지움" && g push -q origin feature/tm-e3 && g fetch -q origin
 nb "$I" >/dev/null
 assert_contains "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "  E3 — 셀 수 없음: 과제 파일이 없다 — $J3I" "INTENT.md 가 없는 이웃: 셀 수 없음 · 없다"
+assert_contains "$(grep '^이웃 에픽의 결정' "$T/out.txt")" "이웃 에픽의 결정 — 셀 수 없음: E3 과제 파일이 없다 — $J3I" "진행 중인 이웃에 INTENT.md 가 없음: 머리 줄도 셀 수 없다고 한다"
 assert_not_contains "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "결정 줄 없음" "INTENT.md 가 없는 이웃: 「결정 줄 없음」 이 아니다"
 g checkout -q main
 python3 - "$W/$RM" <<'PY'
@@ -141,7 +168,9 @@ PY
 nb "$I" >/dev/null
 assert_eq "$(tail -n 1 "$T/out.txt")" "이웃 에픽의 결정 — 셀 수 없음: 모르는 형식 — $RM 머리말 layout: crew (아는 값: team)" "모르는 layout: 결정을 옛 형식으로 읽지 않고 모르는 형식으로 멈춘다"
 g checkout -q -- "$RM"
-g push -q origin --delete feature/tm-e3 && g branch -q -D feature/tm-e3 && g fetch -q --prune origin   # 뒤 픽스처는 E3 가 준비인 레포에서
+for b in feature/tm-e2 feature/tm-e3; do g push -q origin --delete "$b" && g branch -q -D "$b"; done; g fetch -q --prune origin   # 뒤 픽스처는 E2 · E3 가 준비인 레포에서
+nb "$I" >/dev/null
+assert_eq "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "$(printf '이웃 에픽의 결정\n  E3 — 결정 줄 없음 — %s' "$J3I")" "시작하지 않은 team 이웃: 기본 브랜치의 과제 파일을 읽고 머리 줄에 아무것도 붙지 않는다"
 
 # ── 단순 작업 — 번호 파일이 없는 과제 ───────────────────────────────────────
 printf '오타 하나를 고친다\n' > "$T/said.txt"

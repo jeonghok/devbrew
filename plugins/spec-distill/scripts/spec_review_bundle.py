@@ -13,7 +13,8 @@ entry 의 마지막 줄은 `bundle-entry: PROCEED <정답 출처 절대경로 �
 team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 대조는 같은 폴더의 번호 파일로 한다
 (번호 파일이 없는 단순 작업은 건너뜀 한 줄).
 neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 그 에픽이 로드맵에 없으면 아무것도 내지 않는다.
-이웃의 결정을 하나도 찾지 못했을 때 이웃을 세지 못했으면(uncounted_neighbors) 두 형식 모두 「없음」 이 아니라 「셀 수 없음」 줄에 그 사유를 낸다.
+이웃 가운데 읽지 못했거나 세지 못한 것(uncounted_neighbors)이 하나라도 있으면 두 형식 모두 「이웃 에픽의 결정」 줄이
+「셀 수 없음」 과 그 사유(어느 에픽인지)를 낸다. 찾은 결정은 그 아래에 그대로 보인다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
 넘김 확인만 `- 넘김 확인 · <준 에픽> · <8자> · <근거>`(날짜 칸 없음)다. 과제 파일이 없거나 칸을 읽지 못하면 「셀 수 없음」 줄이다.
 rejected 는 설계문서 `## 번호 대조` 표의 「기각」 행을 번호 수와 목록으로 낸다(승인 게이트 2단계 앞 글 — N18).
@@ -118,9 +119,25 @@ def _line(b: dict) -> str:
                                   (" · " + " · ".join(extra)) if extra else "")
 
 
+def _in_tree(git, tree: str, path: str):
+    """그 트리에 경로가 있는가 — 참 · 거짓(없다고 확인됨) · None(트리를 읽지 못했다. failures 에 남는다).
+    위 폴더의 트리를 읽지 못해도 cat-file 은 「경로 없음」 이라 해서 git.absent 로는 가를 수 없다."""
+    rc, out, err = git.run_err("ls-tree", "--full-tree", "--name-only", tree, "--", *rs._top_literal([path]),
+                               env=git.pathspec_env())
+    if rc != 0:
+        git.fail("ls-tree", rc, err)
+        return None
+    return bool(out)
+
+
+def _tree(b: dict, main):
+    """이웃의 결정을 읽을 트리. 기본 브랜치도 브랜치 끝도 모르면 None 이다."""
+    return main if b["stage"] == "머지됨" else (b.get("tip") or main)
+
+
 def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: bool) -> list:
     """이웃의 설계문서를 찾는 길에서 난 실패들. 비었으면 센 것이다 — 그때 이웃이 없으면 「없음」 이 맞다.
-    near 는 이웃이거나 함께 진행 중일 수 있는 에픽이다. 다른 에픽이나 이 에픽 자신을 읽다가 난 실패는 넣지 않는다."""
+    near 는 이웃이거나 함께 진행 중일 수 있는 에픽 가운데 결정을 읽어 보지 못한 것이다. 다른 에픽이나 이 에픽 자신을 읽다가 난 실패는 넣지 않는다."""
     if report["handoffs"] is None:   # 상태 계산이 앞에서 멈췄다 — 의존 · 겹침이 비어 온다
         return report["format_errors"]
     found = [b for b in report["blocks"] if b["id"] in near and b["kind"] != "decision"]
@@ -138,11 +155,7 @@ def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: 
         elif not docs:
             docs = rs.find_specs(git, tree, parsed[b["id"]], b["bundle"], report["settings"]["specs_dir"])
         for path in docs:
-            rc, out, err = git.run_err("ls-tree", "--full-tree", "--name-only", tree, "--", *rs._top_literal([path]),
-                                       env=git.pathspec_env())
-            if rc != 0:   # 위 폴더를 읽지 못했다 — cat-file 은 이때도 「경로 없음」 이라 해 git.absent 로는 가를 수 없다
-                git.fail("ls-tree", rc, err)
-            elif out:   # 문서가 있는데 상태 계산은 세지 않았다
+            if _in_tree(git, tree, path):   # 문서가 있는데 상태 계산은 세지 않았다
                 got.append(("설계문서를 읽지 못했다 — " if git.blob(tree, path) is None else
                             "단계는 %s인데 기본 브랜치에 설계문서가 있다 — " % b["stage"]) + path)
         for w in dict.fromkeys(got + ["git 읽기 실패 — " + f for f in git.failures[told:]]):
@@ -191,27 +204,32 @@ def neighbors(bundle: str, root: str) -> list:
     except team_layout.UnknownLayout as exc:   # 모르는 형식은 옛 형식 규칙으로 읽지 않는다
         return out + ["이웃 에픽의 결정 — 셀 수 없음: %s" % cbc.unknown_layout(rel, exc.value)]
 
-    def head(dec, none):   # 찾은 결정이 있으면 그대로 낸다. 하나도 못 찾았으면 없는 것과 세지 못한 것을 가른다
-        why = [] if dec else uncounted_neighbors(git, report, main, near | {p["id"] for p in me.get("parallel") or []},
-                                               os.path.join(root, rel), team)
-        return "이웃 에픽의 결정" + ("" if dec else " — 셀 수 없음: " + " · ".join(why) if why else " — " + none)
+    def head(dec, unread, none):   # 결정을 찾았어도 읽지 못했거나 세지 못한 이웃이 있으면 그것을 댄다
+        tried = {b["id"] for b in report["blocks"] if b["id"] in near and _tree(b, main)
+                 and (team and (b.get("job") or {}).get("intent") or not team and b["specs"])}
+        why = unread + uncounted_neighbors(git, report, main, (near | {p["id"] for p in me.get("parallel") or []}) - tried,
+                                           os.path.join(root, rel), team)
+        return "이웃 에픽의 결정" + (" — 셀 수 없음: " + " · ".join(why) if why else "" if dec else " — " + none)
     if team:
-        dec = _team_decisions(git, main, report["blocks"], near)
-        return out + [head(dec, "과제 폴더가 있는 이웃 에픽 없음")] + dec
-    dec = []
+        dec, unread = _team_decisions(git, main, report["blocks"], near)
+        return out + [head(dec, unread, "과제 폴더가 있는 이웃 에픽 없음")] + dec
+    dec, unread = [], []   # 보일 줄 · 읽지 못한 이웃의 사유
     for b in report["blocks"]:
         if b["id"] not in near or not b["specs"]:
             continue
-        tree = main if b["stage"] == "머지됨" else (b.get("tip") or main)
+        tree = _tree(b, main)
         for spec in b["specs"]:
             text = git.blob(tree, spec) if tree else None
             if text is None:
                 dec.append("  %s — 설계문서를 읽지 못했다: %s" % (b["id"], spec))
+                unread += ["%s 설계문서를 읽지 못했다 — %s" % (b["id"], spec)] if tree else []
                 continue
             try:
                 body = section_body(text, "## 결정 기록") or ""
             except FormatError as exc:   # 못 읽은 절은 「결정 줄 없음」(0)이 아니라 셀 수 없음이다
-                dec.append("  %s — 셀 수 없음: 결정 기록 절을 읽지 못했다(%s) — %s" % (b["id"], exc, spec))
+                why = "결정 기록 절을 읽지 못했다(%s) — %s" % (exc, spec)
+                dec.append("  %s — 셀 수 없음: %s" % (b["id"], why))
+                unread.append("%s %s" % (b["id"], why))
                 continue
             lines = [l for l in body.splitlines() if DECISION_LINE_RE.match(l)]
             if lines:
@@ -219,34 +237,37 @@ def neighbors(bundle: str, root: str) -> list:
                 dec += ["    " + l for l in lines]
             else:
                 dec.append("  %s — 결정 줄 없음 — %s" % (b["id"], spec))
-    return out + [head(dec, "설계문서가 있는 이웃 에픽 없음")] + dec
+    return out + [head(dec, unread, "설계문서가 있는 이웃 에픽 없음")] + dec
 
 
-def _team_decisions(git, main, blocks: list, near: set) -> list:
-    """team 이웃(과제 폴더가 있는 블록)마다 그 트리의 INTENT.md 결정 기록 줄. 없음 · 못 읽음 · 칸 깨짐은 「셀 수 없음」 이다."""
-    dec = []
+def _team_decisions(git, main, blocks: list, near: set) -> tuple:
+    """team 이웃(과제 폴더가 있는 블록)마다 그 트리의 INTENT.md 결정 기록 줄. 없음 · 못 읽음 · 칸 깨짐은 「셀 수 없음」 이다.
+    (보일 줄, 읽지 못한 이웃의 사유). 읽을 트리가 없는 이웃의 사유는 uncounted_neighbors 가 낸다(기본 브랜치를 모른다)."""
+    dec, unread = [], []
     for b in blocks:
         job = b.get("job") or {}
         path = job.get("intent")
         if b["id"] not in near or not path:
             continue
-        tree = main if b["stage"] == "머지됨" else (b.get("tip") or main)
+        tree, why, lines = _tree(b, main), None, []
         text = git.blob(tree, path) if tree else None
         if text is None:
-            why = "과제 파일이 없다" if tree and git.absent(tree, path) else "과제 파일을 읽지 못했다"
+            why = "과제 파일이 없다" if tree and _in_tree(git, tree, path) is False else "과제 파일을 읽지 못했다"
+        else:
+            try:
+                lines = team_files.decision_lines(text)
+            except FormatError as exc:
+                why = "결정 기록 칸을 읽지 못했다(%s)" % exc
+        if why:
             dec.append("  %s — 셀 수 없음: %s — %s" % (b["id"], why, path))
-            continue
-        try:
-            lines = team_files.decision_lines(text)
-        except FormatError as exc:
-            dec.append("  %s — 셀 수 없음: 결정 기록 칸을 읽지 못했다(%s) — %s" % (b["id"], exc, path))
+            unread += ["%s %s — %s" % (b["id"], why, path)] if tree else []
             continue
         if lines:
             dec.append("  %s — %s" % (b["id"], path))
             dec += ["    " + l for l in lines]
         else:
             dec.append("  %s — 결정 줄 없음 — %s" % (b["id"], path))
-    return dec
+    return dec, unread
 
 
 def rejected(spec: str, root: str) -> list:
