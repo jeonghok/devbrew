@@ -26,6 +26,8 @@ NO_COMMIT = "없음"
 _COMPLETE_RE = re.compile(r"Task ([0-9]+): complete")
 _COMMITS_RE = re.compile(r"commits [^\s.]+\.\.([0-9a-f]{7,64})(?![0-9A-Za-z])")
 _BULLETS = ("- ", "* ")
+# `Ruling:` 과 번호가 든 이름이 붙은 꼴(`Ruling 3:` · `Ruling R-T1a:` · `Ruling F1 (T5/T6):`). `Ruling out:` 은 판정이 아니다.
+_RULING_RE = re.compile(r"Ruling(?: (?=[\w-]*\d)[\w-]+(?: \([^()]*\))?)?:")
 
 
 def _fenced(lines):
@@ -84,17 +86,36 @@ RULING_MARK = "Ruling:"
 
 
 def ruling_said(line: str) -> Optional[str]:
-    """판정 줄 규칙 하나 — 줄 어디든 `RULING_MARK` 가 있으면 첫 그것 뒤의 글(앞뒤 공백 뺀). 비면 판정이 아니다."""
-    if RULING_MARK not in line:
+    """판정 줄 규칙 하나 — 줄 어디든 `_RULING_RE` 가 맞으면 첫 그것 뒤의 글(콜론에 바로 붙은 `**` 하나와 앞뒤 공백 뺀).
+    비면 판정이 아니다."""
+    m = _RULING_RE.search(line)
+    if m is None:
         return None
-    said = line.split(RULING_MARK, 1)[1].strip()
-    return said or None
+    said = line[m.end():]
+    if said.startswith("**"):
+        said = said[2:]
+    return said.strip() or None
+
+
+def ledger_text_lines(text: str) -> list:
+    """원장 글의 줄 — `\n` 으로만 나눈다. 줄 끝의 `\r` 하나는 떼고, `str.splitlines()` 가 나누는 나머지 글자는
+    `\u2028` 같은 보이는 표기로 바꾼다. 뒤에서 이 줄을 `splitlines()` 로 다시 읽어도 잘리지 않는다."""
+    out = []
+    for line in text.split("\n"):
+        if line.endswith("\r"):
+            line = line[:-1]
+        shown = []
+        for part in line.splitlines(True):
+            body = part.splitlines()[0]
+            shown.append(body + part[len(body):].encode("unicode_escape").decode("ascii"))
+        out.append("".join(shown))
+    return out
 
 
 def ledger_lines(ledger_text: str, total: int) -> list:
     """구현 원장에서 결과 파일에 실을 줄들(원장의 차례) — 끝난 Task 줄과 Ruling 줄. 그 밖의 줄은 내지 않는다."""
     out, done = [], set()
-    for raw in ledger_text.splitlines():
+    for raw in ledger_text_lines(ledger_text):
         line = _unbullet(raw)
         m = _COMPLETE_RE.match(line)
         if m and int(m.group(1)) >= 1:

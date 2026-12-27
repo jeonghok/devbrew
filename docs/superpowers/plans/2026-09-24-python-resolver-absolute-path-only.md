@@ -626,7 +626,7 @@ Expected: 커밋 파일 6개, 작업 트리 깨끗.
 
 ### Task 4: 검증 — 변이 · 형제 스위트 · 재현표 · 셸 셋 · base
 
-**Files:** 없음(리포를 바꾸지 않는다). 스크래치 파일은 전부 `/Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify/` 아래에 둔다 — 아래 `$V`.
+**Files:** 없음(리포를 바꾸지 않는다). 스크래치 파일은 전부 `~/.claude/jobs/bd9390e0/tmp/verify/` 아래에 둔다 — 아래 `$V`.
 
 **Interfaces:**
 - Consumes: Task 1~3 의 커밋(HEAD).
@@ -673,7 +673,7 @@ print("mutated", which)
 ```bash
 #!/bin/bash
 # HEAD 스크래치 사본마다: 추출 → (변이) → 락 → 새 단언(I/… · C/AC9)의 RED 집합과 그 밖의 RED
-V=/Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify
+V=~/.claude/jobs/bd9390e0/tmp/verify
 [ -f "$V/tree.tar" ] || { echo "tree.tar 없음 — git archive 를 먼저"; exit 1; }
 for m in clean m1 m2 m3 m4; do
   rm -rf "$V/tree"; mkdir -p "$V/tree"
@@ -689,7 +689,7 @@ rm -rf "$V/tree"
 
 - [ ] **Step 2: 변이를 돌린다**
 
-Run: `git archive --format=tar -o /Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify/tree.tar HEAD` 그다음 `bash /Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify/run.sh`
+Run: `git archive --format=tar -o ~/.claude/jobs/bd9390e0/tmp/verify/tree.tar HEAD` 그다음 `bash ~/.claude/jobs/bd9390e0/tmp/verify/run.sh`
 
 Expected — 새 단언(`I/…` · `C/AC9`)의 RED 집합이 **정확히** 이것이다:
 
@@ -738,7 +738,7 @@ done
 rm -rf "$D"
 ```
 
-Run: `bash /Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify/repro.sh /Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify/old-resolver.sh` 와 `bash /Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify/repro.sh <워크트리>/shared/python/devbrew-python.sh` — 이전 해석기는 `git show a9590ba8:shared/python/devbrew-python.sh > /Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify/old-resolver.sh` 로 뽑는다(파일 쓰기만, 작업 트리 무변경). 지금 해석기는 워크트리의 `shared/python/devbrew-python.sh` 절대 경로.
+Run: `bash ~/.claude/jobs/bd9390e0/tmp/verify/repro.sh ~/.claude/jobs/bd9390e0/tmp/verify/old-resolver.sh` 와 `bash ~/.claude/jobs/bd9390e0/tmp/verify/repro.sh <워크트리>/shared/python/devbrew-python.sh` — 이전 해석기는 `git show a9590ba8:shared/python/devbrew-python.sh > ~/.claude/jobs/bd9390e0/tmp/verify/old-resolver.sh` 로 뽑는다(파일 쓰기만, 작업 트리 무변경). 지금 해석기는 워크트리의 `shared/python/devbrew-python.sh` 절대 경로.
 
 Expected — 이전: `:/usr/bin:/bin` · `/usr/bin::/bin` · `.:/usr/bin:/bin` · `rel:/usr/bin:/bin` · `''` 다섯이 `실행됨`, `/usr/bin:/bin:` 와 `/usr/bin:/bin` 이 `미접촉`. 지금: **일곱 전부 `미접촉`**.
 
@@ -749,7 +749,7 @@ Expected — 이전: `:/usr/bin:/bin` · `/usr/bin::/bin` · `.:/usr/bin:/bin` �
 ```bash
 #!/bin/bash
 # 축 I 의 run_in 이 해석기를 부르는 셸만 바꿔 HEAD 스크래치 사본에서 돌린다.
-V=/Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify
+V=~/.claude/jobs/bd9390e0/tmp/verify
 [ -f "$V/tree.tar" ] || { echo "tree.tar 없음 — git archive 를 먼저"; exit 1; }
 for sh in /bin/dash /bin/ksh; do
   [ -x "$sh" ] || { echo "== $sh 없음"; continue; }
@@ -770,7 +770,7 @@ done
 rm -rf "$V/tree"
 ```
 
-Run: `bash /Users/jeonghokim/.claude/jobs/bd9390e0/tmp/verify/shells.sh`
+Run: `bash ~/.claude/jobs/bd9390e0/tmp/verify/shells.sh`
 Expected: `== /bin/dash: Total: 173 | Pass: 173 | Fail: 0` · `== /bin/ksh: Total: 173 | Pass: 173 | Fail: 0` (없는 셸은 `없음` 한 줄).
 
 - [ ] **Step 6: 작업 트리가 깨끗한지 확인한다**

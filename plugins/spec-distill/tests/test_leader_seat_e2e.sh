@@ -3,6 +3,7 @@
 # 상태 계산의 「묶음 낡음」(R3 AC15) · 남의 고침은 묶음 알림으로 닫는다(AC21) · sync 가 같아진 사본을 지우고 갈라짐을 알린다(AC17).
 # 대기 줄 — 상태 브랜치의 pending.md 에 쌓고 flush 가 확인된 줄만 옮긴다 · 사람 줄은 건너뛰어 센다(AC16 · AC21 · M15 · M16).
 # 끝에서 끝 ①–④(걸음 22–25) — 두 rules-add 사이의 묶음 낡음 · 둘째 클론의 남의 고침과 confirm · rules-branch 머지 뒤 sync · 꺼진 설정의 R1 출력(AC14 · AC20).
+# 승격 머지 뒤 사본 맞추기(걸음 24a · 24b) — 갈라진 쪽은 rules-reset 뒤 남길 줄만 다시, 갈라지지 않은 쪽은 rules-drop.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_leader_seat_e2e.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -415,6 +416,34 @@ assert_eq "$(on_tip "$RULES") $(on_tip "$TM/rules-base.md")" "있다 있다" "24
 assert_eq "$(csync)" "0" "24 sync rc 0 — $(cat "$T/cs.txt")"
 assert_eq "$(on_tip "$RULES") $(on_tip "$TM/rules-base.md")" "없다 없다" "24 머지된 사본과 rules-base.md 를 지웠다"
 assert_eq "$(gap)" "- 0줄" "24 STATUS 가 0줄"
+
+note "# 24a — 승격 머지 뒤: 기본 브랜치에 있던 줄을 올렸으면 갈라지고, rules-reset 뒤 다시 더한 줄만 사본에 남는다"
+HB="${RD}HANDBOOK.md"
+promote() {  # promote <줄> — 지금 브랜치의 한 커밋에서 그 줄을 팀 규칙에서 빼고 공통 규칙에 더한다(승격 커밋 흉내)
+  grep -vxF -- "$1" "$W/$RULES" > "$T/rules.new"
+  cp "$T/rules.new" "$W/$RULES" && printf '%s · 반례 확인: 2026-11-21 찾아봤다\n' "$1" >> "$W/$HB" && g add -- "$RULES" "$HB" && g commit -qm "승격 흉내"
+}
+KEEP="- [사본] 승격 PR 을 연 뒤 사본에 더한 줄 · 조건: 역할=worker · 출처: a · 확인: b"
+g checkout -q -b chore/tm-up1 main && promote "$L1" && g checkout -q main && ok "24a 기본 브랜치에 있던 줄의 승격 브랜치를 만들었다" || no "24a 승격 브랜치를 만들지 못했다"
+assert_eq "$(cb rules-add --roadmap "$RM" --session "$SID" --line "$KEEP")" "0" "24a PR 을 연 뒤 rules-add rc 0 — $(cat "$T/cb.txt")"
+g merge -q --no-edit chore/tm-up1 && push_main && ok "24a 승격 PR 을 머지했다(흉내)" || no "24a 머지 흉내 실패"
+assert_eq "$(csync)" "0" "24a sync rc 0 — $(cat "$T/cs.txt")"
+assert_eq "$(grep -c '갈라졌다' "$T/cs.txt")" "1" "24a 갈라졌다고 알린다 — $(cat "$T/cs.txt")"
+assert_eq "$(cb rules-branch --roadmap "$RM" --session "$SID" --branch chore/tm-up2)" "1" "24a rules-branch 는 만들지 않는다(1)"
+assert_contains "$(cat "$T/cb.txt")" "│ +${KEEP}" "24a 그 차이에 남길 줄이 보인다"
+assert_eq "$(cb rules-reset --roadmap "$RM" --session "$SID")" "0" "24a rules-reset rc 0 — $(cat "$T/cb.txt")"
+assert_eq "$(cb rules-add --roadmap "$RM" --session "$SID" --line "$KEEP")" "0" "24a 남길 줄 rules-add rc 0 — $(cat "$T/cb.txt")"
+assert_eq "$(g show "$(stip):$RULES")" "$(printf '%s\n%s' "$(g show "origin/main:$RULES")" "$KEEP")" "24a 사본은 기본 브랜치의 글과 다시 더한 줄뿐이다"
+assert_eq "$(g show "$(stip):$RULES" | grep -c -xF -- "$L1")" "0" "24a 올린 줄이 사본으로 되돌아오지 않는다"
+
+note "# 24b — 승격 머지 뒤: 사본에만 있던 줄을 올렸으면 갈라지지 않고, rules-drop 뒤 sync 가 사본을 지운다"
+assert_eq "$(cb rules-branch --roadmap "$RM" --session "$SID" --branch chore/tm-up2)" "0" "24b rules-branch rc 0 — $(cat "$T/cb.txt")"
+g checkout -q chore/tm-up2 && promote "$KEEP" && g checkout -q main && g merge -q --no-edit chore/tm-up2 && push_main && ok "24b 승격 PR 을 머지했다(흉내)" || no "24b 머지 흉내 실패"
+assert_eq "$(csync)" "0" "24b sync rc 0 — $(cat "$T/cs.txt")"
+assert_eq "$(grep -c '갈라졌다' "$T/cs.txt") $(on_tip "$RULES")" "0 있다" "24b 갈라졌다고 하지 않고 사본은 남아 있다 — $(cat "$T/cs.txt")"
+assert_eq "$(cb rules-drop --roadmap "$RM" --session "$SID" --line "$KEEP")" "0" "24b rules-drop rc 0 — $(cat "$T/cb.txt")"
+assert_eq "$(csync)" "0" "24b 뺀 뒤 sync rc 0 — $(cat "$T/cs.txt")"
+assert_eq "$(on_tip "$RULES") $(on_tip "$TM/rules-base.md")" "없다 없다" "24b 기본 브랜치와 같아진 사본을 지웠다"
 
 note "# 25 — 끝에서 끝 ④: state_branch 끔 — 묶음의 규칙 머리가 기본 브랜치 · 맞추는 명령이 R1 글 · add · pending · flush 가 기계 상태(AC14 · AC20)"
 L3="- [사본] 끄기 전 셋째 줄 · 조건: 역할=worker · 출처: a · 확인: b"

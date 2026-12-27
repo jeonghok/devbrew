@@ -76,7 +76,9 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   push_base
   put tests/test_x.py $'def test_a():\n    assert 1 == 2\n\ndef test_b():\n    assert True\n\ndef test_c():\n    assert 0'
   resfile jobs/J1/results/implement-1.md "본 실패: tests/test_x.py::test_c" "본 실패: tests/test_x.py::test_gone" "글 한 줄"
-  resfile jobs/J1/results/implement-2.md "글뿐"
+  resfile jobs/J1/results/implement-2.md "본 실패: 없음" "글뿐"
+  resfile jobs/J1/results/implement-3.md "본 실패:" "글뿐"
+  resfile jobs/J1/results/implement-4.md "본 실패:" "본 실패: tests/test_x.py::test_gone"
   put jobs/J1/results/broken.md "머리가 없는 글"
   branch_with feature/sn
   plain="$(mc --branch feature/sn)"; plain_rc=$?
@@ -89,7 +91,14 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   assert_eq "$(printf '%s\n' "$out" | grep -n -F -x -- "$SEEN_LINE" | cut -d: -f1)" "$(( $(printf '%s\n' "$out" | grep -n '^판정: ' | cut -d: -f1) - 1 ))" "본 실패: 알림 줄은 판정 줄 바로 앞이다"
   assert_not_contains "$out" "경합" "본 실패: 알림에 「경합」 이 없다"
   out="$(mc --branch feature/sn --result jobs/J1/results/implement-2.md)"; rc=$?
-  assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림: 담당자가 결과 파일에 적은 실패')" "$plain_rc 0" "본 실패: 적은 실패가 없으면 알림 줄이 없다"
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림: 담당자가 결과 파일에 적은 실패')" "$plain_rc 0" "본 실패: 적은 실패가 없거나 「없음」 이면 알림 줄이 없다"
+  NAMELESS="- 알림: 「본 실패」 줄에 이름이 없어 읽지 않았다 — 그 줄은 이 대조와 견주지 못했다"
+  assert_not_contains "$out" "$NAMELESS" "본 실패: 「없음」 은 이름이 없는 줄이 아니다"
+  out="$(mc --branch feature/sn --result jobs/J1/results/implement-3.md)"; rc=$?
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -c -F -x -- "$NAMELESS")" "$plain_rc 1" "본 실패: 이름이 없는 줄이 있으면 견주지 못했다고 한 줄로 알리고 종료 코드는 같다"
+  assert_eq "$(core "$out")" "$(core "$plain")" "본 실패: 이름이 없는 줄이 있어도 실패 줄과 판정 줄은 같다"
+  out="$(mc --branch feature/sn --result jobs/J1/results/implement-4.md)"; rc=$?
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -F -x -e "$SEEN_LINE" -e "$NAMELESS")" "$plain_rc $(printf '%s\n' "$SEEN_LINE" "$NAMELESS")" "본 실패: 이름이 없는 줄과 나오지 않은 이름이 함께면 둘 다 알린다"
   for bad in jobs/J1/results/none.md jobs/J1/results/broken.md; do
     out="$(mc --branch feature/sn --result "$bad")"; rc=$?
     assert_eq "$rc" "$plain_rc" "본 실패: 읽지 못해도 종료 코드는 같다(${bad})"
@@ -491,6 +500,100 @@ out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
 assert_contains "$out" "origin/HEAD 가 없다" "기본 브랜치 모름 사유"
 
+# 9d — 이미 합쳐 둔 커밋(--tested): 여러 브랜치를 차례로 합친 커밋을 새로 합치지 않고 그대로 시험한다
+mkrepo st 'test_command: test -f s1.txt && test -f s2.txt\n'; put README.md r; push_base
+for n in s1 s2 s3; do put "$n.txt" "$n"; branch_with "feature/$n"; done
+g checkout -q --detach trunk; for n in s1 s2; do g merge -q --no-ff --no-edit "feature/$n"; done
+TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
+out="$(mc --branch feature/s2)"; rc=$?
+[ "$rc" -ne 0 ] && ok "쌓은 커밋: 바탕 — s2 만 합치면 통과하지 못한다" || no "쌓은 커밋: 바탕 — s2 만 합쳐도 통과한다"
+out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?
+assert_eq "$rc" "0" "쌓은 커밋: 그 커밋을 그대로 시험한다"
+assert_eq "$(headline "$out" feature/s2 '.*')" "1" "쌓은 커밋: 머리 줄의 꼴이 그대로다"
+assert_contains "$out" "합친 사본(${TOP:0:8})" "쌓은 커밋: 머리 줄이 그 커밋을 가리킨다"
+assert_eq "$(printf '%s\n' "$out" | grep -c "^- 시험한 커밋: $TOP")" "1" "쌓은 커밋: 합쳐 둔 커밋을 시험한 출력이라고 남긴다"
+assert_eq "$(mc --branch feature/s1 | grep -c '^- 시험한 커밋: ')" "0" "쌓은 커밋: 새로 합친 실행에는 그 줄이 없다"
+out="$(mc --branch feature/s2 --tested "$TOP" --keep-merged)"; kept="$(printf '%s\n' "$out" | sed -n 's/^남긴 사본: //p')"
+assert_eq "$(git -C "$kept" rev-parse HEAD 2>/dev/null)" "$TOP" "쌓은 커밋: 남긴 사본이 그 커밋이다"
+[ -z "$kept" ] || g worktree remove --force "$kept"
+out="$(mc --branch feature/s3 --tested "$TOP")"; rc=$?
+assert_eq "$rc" "3" "쌓은 커밋: 브랜치 끝이 들어 있지 않으면 멈춘다"
+assert_contains "$out" "$(g rev-parse feature/s3 | cut -c1-8)" "쌓은 커밋: 들어 있지 않은 브랜치 끝을 보인다"
+g tag -a -m t st-tag "$TOP"
+for v in "" "${TOP:0:8}" feature/s2 "$(printf '%040d' 0)" "$(g rev-parse st-tag)"; do
+  out="$(mc --branch feature/s2 --tested "$v")"; rc=$?
+  assert_eq "$rc $(headline "$out" feature/s2 '.*')" "3 0" "쌓은 커밋: 쓸 수 없는 값 「${v}」 이면 시험하지 않는다"
+done
+printf '%s\n' "$TOP" > "$W/.git/shallow"   # 이력이 잘린 클론 — 조상이 아니라는 git 의 답을 믿을 수 없다
+out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?; rm -f "$W/.git/shallow"
+assert_eq "$rc" "3" "쌓은 커밋: 얕은 클론이면 멈춘다"
+assert_contains "$out" "확인하지 못했다" "쌓은 커밋: 얕은 클론이면 확인하지 못했다고 한다"
+assert_not_contains "$out" "들어 있지 않다" "쌓은 커밋: 얕은 클론이면 들어 있지 않다고 하지 않는다"
+put more.txt more; g add -A; g commit -qm more; g push -q origin trunk
+out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?
+assert_eq "$rc" "3" "쌓은 커밋: 지금 기본 브랜치 끝이 들어 있지 않으면 멈춘다"
+assert_contains "$out" "$(g rev-parse trunk | cut -c1-8)" "쌓은 커밋: 들어 있지 않은 기본 브랜치 끝을 보인다"
+# 잠금을 기다리는 동안 남이 기본 브랜치를 옮긴다 — 시작할 때 받은 것이 아니라 잠금을 잡은 뒤의 끝과 견준다
+g checkout -q --detach trunk; for n in s1 s2; do g merge -q --no-ff --no-edit "feature/$n"; done
+TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
+live() { (cd "$W" && python3 "$MC" run --roadmap "$RM" --branch feature/s2 --tested "$TOP" "$@" 2>&1); }   # 원격을 받는 실행
+out="$(live)"; rc=$?
+assert_eq "$rc" "0" "쌓은 커밋: 원격을 받아도 그대로면 시험한다"
+race() {  # race <명령…> — 남이 잠금을 쥔 동안 실행(더할 인자는 RACE_ARG)을 기다리게 하고, 명령을 돌린 뒤 잠금을 푼다. 종료 코드는 rc, 출력은 st-out
+  rm -f "$T/st-held" "$T/st-go" "$T/st-out"   # 앞 장면의 출력이 남으면 아직 기다리지 않는 실행을 기다린다고 읽는다
+  (cd "$W" && exec python3 - "$ROOT/plugins/spec-distill/scripts" "$RM" "$T/st-held" "$T/st-go" <<'PY'
+import os, sys, time
+sys.path.insert(0, sys.argv[1])
+import conductor_state as cs, suite_lock as sl, state_path as sp
+lock = sl.lock_path(cs.machine_dir(sp.state_root(), sys.argv[2]))
+sl.take(lock, "other", 0)
+open(sys.argv[3], "w").close()
+end = time.time() + 120
+while not os.path.exists(sys.argv[4]) and time.time() < end:
+    time.sleep(0.1)
+sl.drop(lock)
+PY
+  ) & holder=$!
+  i=0; while [ ! -e "$T/st-held" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+  PYTHONUNBUFFERED=1 live --wait 120 ${RACE_ARG:-} > "$T/st-out" & waiter=$!   # 기다린다는 줄을 바로 읽는다
+  i=0; while ! grep -q '기다린다(줄)' "$T/st-out" && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+  assert_contains "$(cat "$T/st-out")" "기다린다(줄)" "쌓은 커밋: 바탕 — 잠금을 기다리는 중이다"
+  "$@"; : > "$T/st-go"
+  wait "$waiter"; rc=$?; wait "$holder"
+}
+git -C "$T/st.git" branch release trunk
+race git -C "$T/st.git" symbolic-ref HEAD refs/heads/release
+git -C "$T/st.git" symbolic-ref HEAD refs/heads/trunk
+assert_eq "$rc" "3" "쌓은 커밋: 기다리는 동안 원격의 기본 브랜치가 다른 브랜치로 바뀌었으면 멈춘다"
+assert_contains "$(cat "$T/st-out")" "release" "쌓은 커밋: 바뀐 기본 브랜치의 이름을 보인다"
+FRONT="$(g rev-parse "$TOP^")"   # 앞 PR 까지 합친 커밋 — 시험할 커밋에 이미 들어 있어 포함 관계로는 걸리지 않는다
+RACE_ARG=--no-fetch race g update-ref refs/remotes/origin/trunk "$FRONT"   # 같은 레포의 다른 작업 폴더가 원격을 받았다
+g update-ref refs/remotes/origin/trunk "$(g rev-parse trunk)"
+assert_eq "$rc" "3" "쌓은 커밋: 원격을 받지 않는 실행도 기다리는 동안 기본 브랜치가 움직였으면 멈춘다"
+assert_contains "$(cat "$T/st-out")" "${FRONT:0:8}" "쌓은 커밋: 원격을 받지 않는 실행도 움직인 끝을 보인다"
+race git -C "$T/st.git" symbolic-ref HEAD refs/heads/gone
+assert_eq "$rc" "3" "쌓은 커밋: 기다린 뒤 원격의 기본 브랜치를 확인하지 못하면 멈춘다"
+assert_not_contains "$(cat "$T/st-out")" "브랜치 trunk 을 썼다" "쌓은 커밋: 멈췄으면 로컬 기본 브랜치를 썼다고 하지 않는다"
+out="$(live)"; rc=$?; git -C "$T/st.git" symbolic-ref HEAD refs/heads/trunk
+assert_eq "$rc" "3" "쌓은 커밋: 시작할 때 원격의 기본 브랜치를 확인하지 못해도 멈춘다"
+assert_contains "$out" "시험하지 않았다" "쌓은 커밋: 시험하지 않았다고 한다"
+assert_not_contains "$out" "브랜치 trunk 을 썼다" "쌓은 커밋: 시작할 때도 썼다고 하지 않는다"
+g config remote.origin.fetch '+refs/heads/feature/*:refs/remotes/origin/feature/*'   # 기본 브랜치를 받지 않는 클론
+race git -C "$T/st.git" fetch -q "$W" "$FRONT:refs/heads/trunk"
+assert_eq "$rc" "3" "쌓은 커밋: 기다리는 동안 앞 PR 이 머지됐으면 멈춘다 — 테스트 명령을 옛 기본 브랜치에서 읽었다"
+assert_contains "$(cat "$T/st-out")" "${FRONT:0:8}" "쌓은 커밋: 움직인 기본 브랜치 끝을 보인다"
+out="$(live)"; rc=$?
+assert_eq "$rc" "0" "쌓은 커밋: 다시 부르면 움직인 기본 브랜치로 시험한다"
+g config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+g remote set-url origin "$T/st-gone.git"; out="$(live)"; rc=$?; g remote set-url origin "$T/st.git"
+assert_eq "$rc" "3" "쌓은 커밋: 원격을 받지 못하면 멈춘다"
+assert_contains "$out" "원격을 받지 못해" "쌓은 커밋: 원격을 받지 못했다고 한다"
+assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "쌓은 커밋: 멈춘 뒤에도 사본이 남지 않는다"
+mkrepo sd; put tests/__init__.py ''; put tests/test_y.py $'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass'; push_base
+put s1.txt s1; branch_with feature/s1
+out="$(mc --branch feature/s1 --tested "$(g rev-parse feature/s1)")"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c "^- 시험한 커밋: ")" "0 1" "쌓은 커밋: 테스트 명령이 없는 레포에서도 합쳐 둔 커밋을 시험했다고 남긴다"
+
 # 10 — names_in: 알려진 모양 · 모양 없음
 NAMES="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
 for t in ("FAILED a.py::t1 - x", "FAIL: t2 (m.C)", "not ok 3 - t3", "  ✗ t4", "ERROR x.py::t5 - e", "nothing here"):
@@ -573,7 +676,7 @@ logcol2() {  # logcol2 <로그> <base|merged> — 그 사본 줄들의 둘째 �
   [ -f "$1" ] || return 0
   awk -F'\t' -v s="/$2" '{ if (substr($1, length($1) - length(s) + 1) == s) print $2 }' "$1"
 }
-with_runner() { mkdir -p "$W/tools/suite"; cp "$ROOT"/tools/suite/{run-all.sh,run_unittest_dir.py,suite_peers.py} "$W/tools/suite/"; }
+with_runner() { mkdir -p "$W/tools/suite"; cp "$ROOT"/tools/suite/{run-all.sh,run_one.sh,suite_lib.sh,run_unittest_dir.py,suite_peers.py} "$W/tools/suite/"; }
 # 호출한 쪽의 낡은 목록 — 합친 사본의 실패에 없는 대상(test_seen.sh)을 가리킨다. 기준 사본에 새면 /base 가 한 줄 생긴다
 printf 'shared/tests/test_seen.sh: x\n' > "$T/stale-list"
 
@@ -1054,5 +1157,68 @@ except m.Stop as e:
 assert_eq "$(sp_probe HEAD 1)" "STOP3" "공간(직접): 모자라면 Stop 3"
 assert_eq "$(sp_probe HEAD 1000000000000000)" "RETURNED" "공간(직접, 양의 짝): 넉넉하면 돌아온다"
 assert_eq "$(sp_probe no-such-rev 1)" "RETURNED" "공간(직접): git 이 크기를 못 주면 어림값을 지어내 막지 않고 돌아온다"
+
+# 테스트 명령의 「알림: 」 줄 — 어느 사본의 것인지와 함께 판정 줄 위로 옮기고, 판정과 종료 코드에는 쓰지 않는다
+mkrepo al 'test_command: bash run.sh\n'
+put run.sh $'echo "중간 알림: y"\necho "알림: x" >&2'; push_base; put x.txt x; branch_with feature/al
+out="$(mc --branch feature/al)"; rc=$?
+assert_eq "$rc" "0" "알림(통과): 종료 코드 0"
+assert_contains "$out" "판정: 새 실패 없음" "알림(통과): 판정은 그대로다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^- 알림(합친 사본): x$')" "1" "알림(통과): 합친 사본의 알림이 한 번 나온다"
+assert_eq "$(printf '%s\n' "$out" | awk '/^- 알림\(/{f=NR} /^판정:/{j=NR} END{print (f && f<j) ? "ok" : "bad"}')" "ok" "알림(통과): 알림 줄은 판정 줄 위에 있다"
+assert_eq "$(printf '%s\n' "$out" | grep -c '^- 알림(')" "1" "알림(통과): 줄 머리가 아닌 「알림: 」 은 옮기지 않는다"
+al_path="$(printf '%s\n' "$out" | sed -n 's/^- 테스트 출력 — 합친 사본: //p')"
+assert_contains "$(cat "$al_path" 2>/dev/null)" "알림: x" "알림(통과): 그 실행의 출력을 남기고 경로를 알린다"
+assert_not_contains "$out" "실패 출력" "알림(통과): 통과한 출력을 실패 출력이라고 하지 않는다"
+
+for v in al2 al0; do   # al0 은 같은 명령에서 알림만 뺀 짝이다
+  [ "$v" = al2 ] && note='echo "알림: $(cat side)"' || note=:
+  mkrepo $v 'test_command: bash run.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+  put run.sh "$note"$'\necho "FAILED t: old"\nexit 1'; put side base-note; push_base
+  put side merged-note; branch_with feature/$v
+  out="$(mc --branch feature/$v)"; eval "rc_$v=$?"; eval "out_$v=\$out"
+done
+assert_contains "$out_al2" "- 알림(합친 사본): merged-note" "알림(양쪽 실패): 합친 사본의 알림"
+assert_contains "$out_al2" "- 알림(기본 브랜치 사본): base-note" "알림(양쪽 실패): 기본 브랜치 사본의 알림"
+assert_contains "$out_al2" "양쪽 다 있는 실패 1개: t: old" "알림(양쪽 실패): 알림은 실패 이름이 아니다"
+assert_eq "$rc_al2 $(printf '%s\n' "$out_al2" | grep '^판정:')" "$rc_al0 $(printf '%s\n' "$out_al0" | grep '^판정:')" "알림(양쪽 실패): 판정과 종료 코드가 알림을 뺀 짝과 같다"
+assert_not_contains "$out_al0" "- 알림(" "알림 없음: 알림 줄이 없다"
+
+mkrepo al3 'test_command: bash run.sh\ntest_failure_pattern: "FAILED (.+)$"\n'   # 줄 머리를 못박지 않은 정규식
+put run.sh 'cat side'; put side ok; push_base; put side "알림: FAILED sample"; branch_with feature/al3
+out="$(mc --branch feature/al3)"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^- 알림(합친 사본): FAILED sample$')" "0 1" "알림(느슨한 정규식): 알림 글을 실패 이름으로 읽지 않는다"
+mkrepo al4 'test_command: bash run.sh\ntest_failure_pattern: "FAILED (.+)$"\n'
+put run.sh 'cat side; ! grep -q "^FAILED" side'; put side "알림: FAILED sample"; push_base; put side "FAILED sample"; branch_with feature/al4
+out="$(mc --branch feature/al4)"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -cxE -- '- (이 브랜치에만 있는 실패 1개: sample|양쪽 다 있는 실패 0개)')" "1 2" "알림(기준 쪽 · 느슨한 정규식): 기준 쪽 알림 글을 있던 실패로 읽어 새 실패를 놓치지 않는다"
+# 실제 실행기의 알림이 대조를 거쳐 머지 준비 확인이 읽는 꼴로 나온다
+mkrepo al5 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED (.+)$"\n'
+with_runner
+put shared/tests/test_ok.sh "exit 0"; push_base
+put shared/tests/test_once.sh "[ -e '$T/al5-ran' ] || { touch '$T/al5-ran'; echo '  ✗ once'; exit 1; }"; branch_with feature/al5
+out="$(mc --branch feature/al5)"; rc=$?
+got="$(printf '%s\n' "$out" | python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import merge_prep
+for m in map(merge_prep._ALARM_RE.fullmatch, sys.stdin.read().split("\n")):
+    if m: print(m[2])' "$ROOT/plugins/spec-distill/scripts")"
+assert_eq "$rc $(printf '%s\n' "$got" | grep -c 'shared/tests/test_once.sh: once$')" "0 1" "알림(실제 러너): 실행기의 알림을 머지 준비 확인까지 읽는다"
+
+# 멈춤 — Ctrl-C 를 받은 테스트 명령이 띄운 것을 치울 시간을 준다(치우는 데 1초). 기다리는 사이에 한 번 더 눌러도 같다
+mkrepo ci 'test_command: bash run.sh\n'
+put run.sh "trap 'sleep 1; touch \"$T/ci-clean\"; exit 130' INT; touch '$T/ci-up'; while :; do sleep 0.1; done"; push_base; put x.txt x; branch_with feature/ci
+(cd "$W" && exec python3 -c '
+import os, signal, subprocess, sys, time
+p = subprocess.Popen(sys.argv[3:], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                     preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+end = time.time() + 60
+while not os.path.exists(sys.argv[1]) and time.time() < end: time.sleep(0.05)
+os.killpg(p.pid, signal.SIGINT)
+time.sleep(0.5)
+os.kill(p.pid, signal.SIGINT)
+p.wait(timeout=30)' "$T/ci-up" - python3 "$MC" run --roadmap "$RM" --no-fetch --branch feature/ci)
+[ -e "$T/ci-clean" ] && ok "멈춤: 테스트 명령이 스스로 치우고 끝난다" || no "멈춤: 테스트 명령을 치우기 전에 강제로 끝냈다"
 
 finish

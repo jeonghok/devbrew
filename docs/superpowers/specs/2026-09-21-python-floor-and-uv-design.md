@@ -28,7 +28,7 @@ macOS 기본 3.9.6 인 머신에서는 어디에 무엇을 적든 훅이 3.9.6 �
 근거는 Context/Why 1. 다음 재검토 시점도 이 규칙이 정한다(3.12 EOL = 2028-10).
 
 (3) 작업 위치: 브랜치 `feature/python-floor-uv`, 워크트리
-`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/python-floor-uv`, base `d24d3045`(#159 머지).
+`.claude/worktrees/python-floor-uv`, base `d24d3045`(#159 머지).
 착수 직전 base 가 17 커밋 움직였고(agent-transparency 제거) 모든 수치는 그 base 에서 다시 잰 값이다.
 
 (4) **이 문서는 세 라운드의 리뷰를 거친 뒤 사용자 지시로 한 번 «줄여졌다».** 리뷰가 잡은 실측 결함은

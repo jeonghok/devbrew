@@ -60,68 +60,6 @@ class RepoCase(unittest.TestCase):
         put(self.repo, "docs/%s.audit.md" % name, AUDIT)
 
 
-class SeedMode(RepoCase):
-    def test_found(self):
-        self.seed_pair()
-        self.assertEqual(self.run_("--seed", "docs/s.md"), (0, "raw-source: FOUND docs/s.audit.md"))
-
-    def test_seed_missing(self):
-        self.assertEqual(self.run_("--seed", "docs/none.md"),
-                         (3, "raw-source: LOST " + RS.R_SEED_MISSING.format(seed="docs/none.md")))
-
-    def test_not_md(self):
-        put(self.repo, "docs/s.txt", SEED)
-        self.assertEqual(self.run_("--seed", "docs/s.txt"),
-                         (3, "raw-source: LOST " + RS.R_SEED_NOT_MD.format(seed="docs/s.txt")))
-
-    def test_audit_missing(self):
-        put(self.repo, "docs/s.md", SEED)
-        put(self.repo, "docs/other.audit.md", AUDIT)
-        self.assertEqual(self.run_("--seed", "docs/s.md"),
-                         (3, "raw-source: LOST " + RS.R_AUDIT_MISSING.format(audit="docs/s.audit.md")))
-
-    def test_audit_type(self):
-        put(self.repo, "docs/s.md", SEED)
-        put(self.repo, "docs/s.audit.md", "---\ntype: interview-brief\n---\n\n본문\n")
-        self.assertEqual(self.run_("--seed", "docs/s.md"),
-                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="interview-brief")))
-        put(self.repo, "docs/s.audit.md", "머리 없음\n")
-        self.assertEqual(self.run_("--seed", "docs/s.md"),
-                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="없음")))
-
-    def test_audit_type_empty_value(self):
-        put(self.repo, "docs/s.md", SEED)
-        put(self.repo, "docs/s.audit.md", "---\ntype:\n---\n\n본문\n")
-        self.assertEqual(self.run_("--seed", "docs/s.md"),
-                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="없음")))
-
-    def test_audit_unreadable(self):
-        put(self.repo, "docs/s.md", SEED)
-        p = Path(self.repo) / "docs/s.audit.md"
-        p.write_bytes(b"\xff\xfe\x00bad")
-        self.assertEqual(self.run_("--seed", "docs/s.md"),
-                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="읽지 못함")))
-
-    def test_link_seed(self):
-        with tempfile.TemporaryDirectory() as outside:
-            real = put(outside, "real.md", SEED)
-            (Path(self.repo) / "docs").mkdir()
-            os.symlink(str(real), str(Path(self.repo) / "docs/l.md"))
-            put(self.repo, "docs/l.audit.md", AUDIT)
-            self.assertEqual(self.run_("--seed", "docs/l.md"), (0, "raw-source: FOUND docs/l.audit.md"))
-
-    def test_odd_name(self):
-        self.seed_pair("notes")
-        self.assertEqual(self.run_("--seed", "docs/notes.md"), (0, "raw-source: FOUND docs/notes.audit.md"))
-
-    def test_outside_tree(self):
-        with tempfile.TemporaryDirectory() as outside:
-            s = put(outside, "x.md", SEED)
-            put(outside, "x.audit.md", AUDIT)
-            self.assertEqual(self.run_("--seed", str(s)),
-                             (0, "raw-source: FOUND " + str(s)[:-3] + ".audit.md"))
-
-
 class InterviewMode(RepoCase):
     def test_brief_and_state_agree(self):
         self.seed_pair()
@@ -202,6 +140,38 @@ class InterviewMode(RepoCase):
         put(self.repo, "docs/b.state.md", state_text("docs/s.md"))
         self.assertEqual(self.run_("--interview", "docs/b.state.md"),
                          (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="interview-brief")))
+
+    def test_audit_unreadable(self):
+        put(self.repo, "docs/s.md", SEED)
+        (Path(self.repo) / "docs/s.audit.md").write_bytes(b"\xff\xfe\x00bad")
+        put(self.repo, "docs/b.state.md", state_text("docs/s.md"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="읽지 못함")))
+
+    def test_audit_type_empty_value(self):
+        put(self.repo, "docs/s.md", SEED)
+        put(self.repo, "docs/s.audit.md", "---\ntype:\n---\n\n본문\n")
+        put(self.repo, "docs/b.state.md", state_text("docs/s.md"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="없음")))
+
+    def test_audit_without_frontmatter(self):
+        put(self.repo, "docs/s.md", SEED)
+        put(self.repo, "docs/s.audit.md", "머리 없음\n")
+        put(self.repo, "docs/b.state.md", state_text("docs/s.md"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                         (3, "raw-source: LOST " + RS.R_AUDIT_TYPE.format(audit="docs/s.audit.md", kind="없음")))
+
+    def test_odd_name(self):
+        self.seed_pair("notes")
+        put(self.repo, "docs/b.state.md", state_text("docs/notes.md"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"), (0, "raw-source: FOUND docs/notes.audit.md"))
+
+    def test_not_md(self):
+        put(self.repo, "docs/s.txt", SEED)
+        put(self.repo, "docs/b.state.md", state_text("docs/s.txt"))
+        self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                         (3, "raw-source: LOST " + RS.R_SEED_NOT_MD.format(seed="docs/s.txt")))
 
     def test_quoted_seed(self):
         self.seed_pair()
@@ -287,11 +257,12 @@ class InterviewMode(RepoCase):
                              (0, "raw-source: FOUND docs/s.audit.md"))
 
     def test_usage_errors(self):
-        for args in (("--interview", "docs/x.audit.md"), ("--interview", "docs/x.txt"),
-                     ("--seed", "a.md", "--interview", "b.md"), ()):
+        for args in (("--interview", "docs/x.audit.md"), ("--interview", "docs/x.txt"), ()):
             cp = run_in(self.repo, *args)
             self.assertEqual(cp.returncode, 2, args)
             self.assertNotIn("raw-source:", cp.stdout, args)
+        cp = run_in(self.repo, "--interview", "docs/x\ny.txt")   # 사유에 실린 경로의 줄바꿈도 한 줄로 편다
+        self.assertEqual((cp.returncode, len(cp.stderr.splitlines())), (2, 1), cp.stderr)
 
     def test_state_unreadable(self):
         p = Path(self.repo) / "docs"
@@ -301,6 +272,49 @@ class InterviewMode(RepoCase):
         self.assertEqual(cp.returncode, 2)
         self.assertIn("[raw_source]", cp.stderr)
         self.assertNotIn("raw-source:", cp.stdout)
+
+    def test_place_missing_file_with_newline_in_name_is_one_line(self):
+        cp = subprocess.run([sys.executable, RAW, "place", "--interview", "missing\nfile.md"], cwd=self.repo,
+                            capture_output=True, text=True, encoding="utf-8",
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual((cp.returncode, len(cp.stderr.splitlines()), cp.stdout), (2, 1, ""), cp.stderr)
+        self.assertIn("missing file.md", cp.stderr)
+
+    def test_unreadable_path_is_one_line(self):
+        """파일 검사가 OSError 를 내는 경로 — 300자 이름, 권한 0 인 폴더 안(root 로 돌면 뒤의 것은 건너뛴다)."""
+        long = "a" * 300 + ".md"
+        wide = "a" * 250 + ".md"            # seed 는 읽히고 `.audit.md` 를 붙인 이름만 너무 길다
+        put(self.repo, wide, SEED)
+        put(self.repo, "docs/long.state.md", state_text(long))
+        put(self.repo, "docs/wide.state.md", state_text(wide))
+        cases = [long, "docs/long.state.md", "docs/wide.state.md"]
+        if os.geteuid() != 0:
+            put(self.repo, "shut/s.md", SEED)
+            shut = os.path.join(self.repo, "shut")
+            os.chmod(shut, 0)
+            self.addCleanup(os.chmod, shut, 0o755)
+            put(self.repo, "docs/shut.state.md", state_text("shut/s.md"))
+            cases += ["docs/shut.state.md", "shut/s.md"]
+        for path in cases:
+            with self.subTest(path=path[:20]):
+                cp = run_in(self.repo, "--interview", path)
+                self.assertEqual(cp.returncode, 2, cp.stderr)
+                self.assertEqual(cp.stdout, "")
+                self.assertEqual(len(cp.stderr.strip().splitlines()), 1, cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[raw_source] "), cp.stderr)
+
+    def test_absent_paths_stay_absent(self):
+        """있을 수 없는 경로(파일 아래 · 링크 고리 · NUL 이 든 이름)는 읽지 못한 것이 아니라 「없다」 다."""
+        put(self.repo, "docs/f", "x")
+        os.symlink("loop.state.md", os.path.join(self.repo, "docs", "loop.state.md"))
+        for state in ("docs/f/s.state.md", "docs/loop.state.md"):
+            with self.subTest(state=state):
+                self.assertEqual(self.run_("--interview", state), (0, "raw-source: NO-FRAMING"))
+        for seed in ("docs/f/s.md", "docs/a\x00.md"):
+            with self.subTest(seed=seed):
+                put(self.repo, "docs/b.state.md", state_text(seed))
+                self.assertEqual(self.run_("--interview", "docs/b.state.md"),
+                                 (3, "raw-source: LOST " + RS.R_SEED_MISSING.format(seed=seed)))
 
 
 class _W:

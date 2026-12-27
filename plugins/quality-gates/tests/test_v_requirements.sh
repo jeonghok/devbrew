@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# test_v_requirements.sh — 요구 V1~V12(spec §요구 목록 「리뷰·판정」)를 번호로 잰다.
+# test_v_requirements.sh — 요구 V1~V12(spec §요구 목록 「리뷰·판정」)를 번호로 잰다. V3 · V8 은 여기 없고
+# test_synthesize_findings.sh 가 같은 번호를 단 케이스로 잰다.
 #
 # 케이스 이름이 요구 번호를 싣는다. 각 케이스는 그 교훈이 «지금도 참인지»를 실제 스크립트를
 # 돌리거나 SKILL 의 그 자리를 읽어 잰다. 더 깊은 변이 락은 옆 파일들이 진다 — 여기는 색인이자
@@ -53,17 +54,16 @@ case_v5_security_absent_is_not_certified() {
 }
 
 case_v6_codex_output_cleared_and_degrade_disclosed() {
-  local out="$T/v6.yaml"; printf 'findings: []\nmeta:\n  codex_failed: false\n' > "$out"; chmod 444 "$out"
-  mkdir -p "$T/v6ro"; chmod 555 "$T/v6ro"
-  bash "$S/run_codex_reviewer.sh" /dev/null "$PLUGIN_ROOT" "$T/v6ro/out.yaml" >/dev/null 2>&1
-  assert_eq "$?" "3" "V6 — 산출물을 못 쓰면 exit 3 (호출자가 지운다)"
-  chmod 755 "$T/v6ro"
-  assert_grep "$(flat '#### codex 결과 판정 (러너가 돌고 난 뒤)')" \
-    'degrade 다 — `findings: \[\]` 만 보고 clean 으로 읽지 않는다 \(`indeterminate ≠ clean`\)' \
-    "V6 — codex_failed 키 부재는 degrade"
-  assert_grep "$(flat '### Step 3 — reviewers')" \
-    '`rc == 3`, delete the output file before reading anything from it \(`rm -f <output_path>`\)' \
-    "V6 — 러너 rc 3 이면 산출물을 지운다(앞 실행 출력을 재사용하지 않는다)"
+  # 앞 실행의 성공 표시가 남아 있어도, 이번에 띄우지 못하면 실패 표시로 바뀐다. 끄는 스위치를 켜서 창을 띄우기 전에 끝낸다.
+  local rd="$T/v6/codex"; mkdir -p "$rd"
+  printf 'findings: []\nmeta:\n  codex_failed: false\n' > "$rd/findings.yaml"
+  DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 python3 -I -X utf8 "$S/codex_review.py" start --commit HEAD --prompt "$T/v6/no-prompt.md" \
+    --run-dir "$rd" --out "$rd/findings.yaml" --session v6session >/dev/null 2>&1
+  assert_not_grep "$(cat "$rd/findings.yaml" 2>/dev/null)" 'codex_failed: false' "V6 — 앞 실행의 성공 표시가 남지 않는다"
+  assert_grep "$(cat "$rd/findings.yaml" 2>/dev/null)" 'codex_failed: true' "V6 — 띄우지 못하면 실패로 적힌다"
+  assert_grep "$(flat '#### codex 결과 판정')" \
+    '그 키가 없거나 읽을 수 없거나, `findings` 가 목록이 아니면 실패다 — `findings: \[\]` 만 보고 clean 으로 읽지 않는다' \
+    "V6 — codex_failed 키가 없거나 findings 가 목록이 아니면 실패"
 }
 
 case_v7_scope_count_is_independent() {
@@ -74,15 +74,15 @@ case_v7_scope_count_is_independent() {
 }
 
 case_v9_one_pass_no_code_edits() {
-  # V9 — 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다. 색인 행 · R1 문장 · 고칠 목록 기록을 잰다.
-  local idx r1
+  # V9 — 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다. 색인 행 · 규칙 「No code edits」 의 문장 · 고칠 목록 기록을 잰다.
+  local idx rule
   idx="$(sec '## Requirement index')"
-  assert_eq "$(printf '%s\n' "$idx" | grep -cxF '| V9 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다 | Flow · Step 4.5 고칠 목록 · Law 2 |')" "1" \
+  assert_eq "$(printf '%s\n' "$idx" | grep -cxF '| V9 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다 | Flow · Step 4.5 고칠 목록 · Rules 의 No code edits |')" "1" \
     "V9 — Requirement index 에 V9 행이 줄 전체로 한 번 있다"
-  r1="$(awk '/^\*\*R1 \(Law 2\):\*\*/{f=1} f&&/^\*\*R2 /{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
-  assert_eq "$(printf '%s\n' "$r1" | grep -oF 'You do not edit working-tree files in this run, and you do not write to the repository.' | grep -c .)" "1" \
-    "V9 — R1 이 이 실행은 작업 트리를 고치지 않고 저장소에 쓰지 않는다고 문장째 한 번 말한다"
-  assert_not_contains "$r1" 'Fix-loop' "V9 — R1 이 고치기 반복의 관문을 부르지 않는다(위 양성 짝)"
+  rule="$(awk '/^\*\*No code edits:\*\*/{f=1} f&&/^\*\*Local result:\*\*/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
+  assert_eq "$(printf '%s\n' "$rule" | grep -oF 'You do not edit working-tree files in this run, and you do not write to the repository.' | grep -c .)" "1" \
+    "V9 — 규칙 「No code edits」 가 이 실행은 작업 트리를 고치지 않고 저장소에 쓰지 않는다고 문장째 한 번 말한다"
+  assert_not_contains "$rule" 'Fix-loop' "V9 — 규칙 「No code edits」 가 고치기 반복의 관문을 부르지 않는다(위 양성 짝)"
   # 고칠 목록 — Final verdict 기록 펜스가 Step 4.5 의 목록을 `## 고칠 목록` 절로 옮긴다(차등 테스트 앞).
   local d rd fv sid=v9fixlist01 lf ld
   d="$T/v9"; mkdir -p "$d"
@@ -142,7 +142,7 @@ case_v12_dispatches_carry_project_dir() {
 
 # ── SKILL 본문 의무 — 각자 자기 절 창 안에서 ──
 case_ac9_intent_line_printed_once() {
-  assert_grep "$(win '^\*\*P3 — intent source' '^## Flow')" 'Print exactly one line for the whole run \(AC9\)' \
+  assert_grep "$(win '^\*\*P3 — intent source' '^## Flow')" 'Print exactly one line for the whole run:' \
     "AC9 — intent: 줄은 실행 전체에서 정확히 한 줄이다"
 }
 

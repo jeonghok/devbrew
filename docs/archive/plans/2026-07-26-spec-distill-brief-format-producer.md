@@ -2263,7 +2263,7 @@ git commit -m "chore(spec-distill): v0.23.0 메타데이터 + CHANGELOG + README
 - [ ] **Step 1: 자동 스위트 전체를 마지막으로 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 fail=0
 for t in plugins/spec-distill/tests/test_*.sh; do
   printf '%-56s' "$(basename "$t")"

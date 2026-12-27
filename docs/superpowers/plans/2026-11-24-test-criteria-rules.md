@@ -21,10 +21,10 @@
 - 문서는 한국어가 기본이다. 사람에게 보이는 보고는 첫 줄에 상태, 번호 · 해시는 내용을 문장으로 먼저 쓰고 괄호 안에, 끝에 할 일(기본 하나).
 - 커밋: Conventional Commits + 한국어 설명, pathspec 으로만(`git add <경로>` · `git commit -- <경로>`). 꼬리에 구현 커밋마다 `Spec: docs/superpowers/specs/2026-11-24-test-criteria-rules-design.md`, 그리고 그 agent 모델의 `Co-Authored-By` 줄과 `Claude-Session: https://claude.ai/code/session_013DBLoQzwpjuxtVa85VfBH1`. 커밋 뒤 `git push origin HEAD:feature/test-criteria-rules`.
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 뒤로 옮기기. 지우는 것은 자기가 만든 경로를 이름으로만.
-- `TMPDIR=/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/tmp/<agent 이름>`(Write · Edit 도구로는 못 쓴다 — 셸로 쓴다. 셸로도 막히면 worktree 안 `.claude/tmp/<agent 이름>` 을 쓰고 그 경로를 보고한다). 복합 셸 명령은 `$TMPDIR` 의 스크립트 파일로 돌린다.
-- 전체 스위트는 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <이 agent 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'` 으로만 돌린다(지휘자 대조와 같은 공유 잠금 — 기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고). 과제 구현 agent 에게는 전체 스위트를 맡기지 않는다 — Task 7 에서 컨트롤러가 한 번 돌린다. 하위 agent 에게 보내는 글에는 이 줄과 경로를 그대로 싣는다. 과제 안의 좁은 테스트는 잠금 없이 돌린다.
+- `TMPDIR=.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/tmp/<agent 이름>`(Write · Edit 도구로는 못 쓴다 — 셸로 쓴다. 셸로도 막히면 worktree 안 `.claude/tmp/<agent 이름>` 을 쓰고 그 경로를 보고한다). 복합 셸 명령은 `$TMPDIR` 의 스크립트 파일로 돌린다.
+- 전체 스위트는 `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <이 agent 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'` 으로만 돌린다(지휘자 대조와 같은 공유 잠금 — 기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고). 과제 구현 agent 에게는 전체 스위트를 맡기지 않는다 — Task 7 에서 컨트롤러가 한 번 돌린다. 하위 agent 에게 보내는 글에는 이 줄과 경로를 그대로 싣는다. 과제 안의 좁은 테스트는 잠금 없이 돌린다.
 - 하위 agent 를 띄울 때마다 superpowers subagent-driven-development 의 「Model Selection」 으로 모델을 골라 이름으로 지정하고 이유를 한 줄 적는다.
-- 원문 자리: `/Users/jeonghokim/.claude/plugins/cache/mattpocock/mattpocock-skills/1.3.2/skills/engineering/tdd/`(작업 폴더 밖 — Read 가 막히면 셸 `cat`). SHA-256 이 AC10 값과 다르면 멈추고 알린다.
+- 원문 자리: `~/.claude/plugins/cache/mattpocock/mattpocock-skills/1.3.2/skills/engineering/tdd/`(작업 폴더 밖 — Read 가 막히면 셸 `cat`). SHA-256 이 AC10 값과 다르면 멈추고 알린다.
 - 테스트 실행 꼴: 셸 테스트 `bash <경로>`, python 테스트 `python3 -m unittest discover -s <폴더> -p <파일 이름>`. 판정은 rc 0 과 출력의 `✗` · `FAIL:` · `ERROR:` 없음.
 
 ## Review Focus
@@ -359,7 +359,7 @@ Expected: 이름 목록이 Global Constraints 첫 줄의 목록(+ 이 계획)과
 
 - [ ] **Step 6: 구현 대조 스크립트를 돌려 경고를 사용자에게 보인다** (PR 을 만들기 전)
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-24-test-criteria-rules-design.md $TMPDIR/e2-final-review.md`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-24-test-criteria-rules-design.md $TMPDIR/e2-final-review.md`
 Expected: rc 0 또는 1(경고). 경고 줄은 고치지 않고 사용자에게 그대로 보인다.
 
 - [ ] **Step 7: PR 본문 재료를 모은다** — 승인받은 설계의 `## 테스트할 자리` 표 · AC9 대조 결과(`e2-compare-original.txt`) · AC16 사본 넷의 결과(`e2-ac16.txt`) · AC17 목록과 결과 · 상류 커밋 확인 결과 · `--impl` 경고. 품질 게이트는 머지 준비 때 한 번 보낸다(이 로드맵에서 사용자가 정한 것 — 지휘자의 단위마다 qg).

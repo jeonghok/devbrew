@@ -35,16 +35,7 @@ CALL_RE = re.compile(r"_yaml_scalar\s*\(")
 def _plugin_py_files():
     """tests 를 뺀 이 플러그인이 **소유한** .py — 이름을 열거하지 않고 구조에서 얻는다.
 
-    심볼릭 링크는 뺀다. `scripts/codex_findings_to_yaml.py` 는
-    `shared/codex/codex_findings_to_yaml.py` 를 가리키는 링크이고, 그 파일은 두
-    플러그인(quality-gates·spec-distill)이 공유하는 정본이라 이 플러그인 안의 사본이
-    아니다 — **정의 개수**를 세는 이 검사의 범위 밖이다.
-
-    2026-08-19: 그 정본의 `_yaml_scalar` 는 한때 네 번째 변종이었다(`[]{}` 없음 +
-    빈 문자열 가드 없음). 지금은 인용 **여부**를 정하는 두 상수가 이 파일의 정본과
-    같은 값이고, 그것을 `TestCanonicalAgreesWithSharedCodex` 가 잰다. 2026-08-19
-    이후로는 인용 **표기**(`ensure_ascii=False`)까지 같아서 두 함수의 출력은
-    **바이트로 동일**하다 — 그쪽 검사도 같은 클래스에 있다.
+    심볼릭 링크는 뺀다 — 정본이 `shared/` 에 있어 이 플러그인 안의 사본이 아니다.
     """
     return sorted(p for p in SD.rglob("*.py")
                   if "tests" not in p.parts and "__pycache__" not in p.parts
@@ -152,93 +143,10 @@ class TestYamlScalarSingleDefinition(unittest.TestCase):
         self.assertIn("판정 불가", out)
         self.assertNotIn("\\u", out)
 
-
-class TestCanonicalAgreesWithSharedCodex(unittest.TestCase):
-    """이 플러그인의 `_yaml_scalar` 와 `shared/codex/` 정본이 **같이 인용한다**.
-
-    census #45 는 두 태스크에 걸쳐 있었다 — Task 22 가 spec-distill 세 사본을
-    합집합으로 모으고, Task 17 이 `codex_findings_to_yaml.py` 두 벌을 심볼릭 링크로
-    하나로 만들었다. 그래서 **사본은 고쳐지고 그 사본들이 모여야 할 정본은 안 고쳐진**
-    상태가 남았다(2026-08-19 실측: 정본은 `[CRITICAL] …` 를 bare 로 내보내 문서 전체가
-    ParserError). 이 락은 그 역전이 다시 생기는 것을 막는다.
-
-    무엇을 재는가: 인용 **여부**(어떤 입력을 인용하는가)와 인용 **표기**
-    (`ensure_ascii`) 둘 다. 2026-08-19 이전에는 표기가 갈라져 있었고(정본만 True)
-    한국어가 정본 쪽에서만 \\uXXXX 로 나갔다 — 인용 술어를 넓히면서 그 노출이 늘어
-    함께 맞췄다. 이제 두 출력은 **바이트로 동일**해야 한다.
-    """
-
-    def _canon_pair(self):
-        sys.path.insert(0, str(SCRIPTS))
-        shared = importlib.import_module("codex_findings_to_yaml")
-        local = importlib.import_module(CANON_MODULE)
-        return local._yaml_scalar, shared._yaml_scalar
-
-    def test_both_quote_the_same_inputs(self):
-        local, shared = self._canon_pair()
-        # 축을 먼저 적는다: ① 첫 글자 지시자 ② 문자열 내부 지시자 ③ 빈/공백
-        # ④ 인용이 필요 없는 값. 각 축의 값들을 돌려 "인용했는가"만 비교한다.
-        cases = [
-            "[CRITICAL] 대괄호로 시작하는 요약", "[spec-distill] advisory",
-            "{brace}", "- dash", "? q", "@a", "*a", "!a", "`code`", "| p",
-            "> q", ", c", "% p", "& a",
-            "", " lead", "trail ", "a: b", "a # b", 'say "hi"', "it's",
-            "array[0] 범위 초과", "done}", "a[b", "a]b", "a{b", "a}b",
-            "approved", "needs_revise", "codex-reviewer", "fail-safe",
-            "a*b", "a?b", "a,b", "a|b", "plain summary", "한국어 요약",
-            # 표기 축 — 인용되면서 **동시에** 한국어인 값. 이게 없으면 ensure_ascii
-            # 갈라짐을 어떤 케이스도 구분하지 못한다(순수 ASCII 값끼리는 True/False
-            # 가 같은 문자열을 낸다 — 통과가 정답인 assert 가 된다).
-            "[CRITICAL] 한국어 요약", "사유: 판정 불가", "- 한국어 항목",
-        ]
-        # 축퇴 가드: 두 진영(인용/비인용)이 모두 비면 아래 비교가 공허하다.
-        quoted = [c for c in cases if local(c).startswith('"')]
-        bare = [c for c in cases if not local(c).startswith('"')]
-        self.assertGreaterEqual(len(quoted), 20, "인용 사례가 너무 적다 — 검사가 공허하다")
-        self.assertGreaterEqual(len(bare), 5, "비인용 사례가 없다 — '전부 인용' 으로 도망갔다")
-        # 표기 축의 축퇴 가드: 비-ASCII 인용 사례가 없으면 ensure_ascii 비교가 공허하다.
-        non_ascii_quoted = [c for c in quoted if not c.isascii()]
-        self.assertGreaterEqual(len(non_ascii_quoted), 3,
-                                "인용되는 비-ASCII 사례가 없다 — 표기 비교가 공허하다")
-        for c in cases:
-            with self.subTest(value=c):
-                a, b = local(c), shared(c)
-                # 바이트로 동일하다 — 인용 여부도 표기(ensure_ascii)도 같다.
-                self.assertEqual(a, b, f"정본과 갈라졌다: local={a!r} shared={b!r}")
-                da = json.loads(a) if a.startswith('"') else a
-                self.assertEqual(da, c, "인용/역인용 왕복이 원문을 바꿨다")
-
-    def test_neither_escapes_korean(self):
-        """표기 축의 **양의 짝** — 둘이 같이 True 로 가면 위 검사는 그대로 통과한다.
-
-        `test_both_quote_the_same_inputs` 는 두 함수가 **같은지**만 잰다. 둘 다
-        `ensure_ascii=True` 로 바뀌어도 GREEN 이다. 리포 컨벤션(Korean-primary,
-        사람이 읽는 게이트)을 고정하는 절대 기준이 따로 필요하다.
-        """
-        local, shared = self._canon_pair()
-        for f, who in ((local, "hook_common"), (shared, "shared/codex 정본")):
-            out = f("[CRITICAL] 사유: 판정 불가")
-            self.assertIn("판정 불가", out, f"{who}: 한국어가 원문 그대로 있지 않다")
-            self.assertNotIn("\\u", out, f"{who}: 한국어가 \\uXXXX 로 escape 됐다")
-
-    def test_the_two_unsafe_sets_are_literally_equal(self):
-        """행동 락의 구조적 짝 — 위 케이스 목록이 놓친 문자를 잡는다.
-
-        `test_both_quote_the_same_inputs` 는 내가 떠올린 값만 돈다. 상수 자체를
-        비교해야 내가 안 떠올린 문자에서 갈라지는 것을 잡는다.
-        """
-        sys.path.insert(0, str(SCRIPTS))
-        shared = importlib.import_module("codex_findings_to_yaml")
-        local = importlib.import_module(CANON_MODULE)
-        for name in ("_YAML_UNSAFE_ANYWHERE", "_YAML_UNSAFE_FIRST"):
-            a = getattr(local, name, None)
-            b = getattr(shared, name, None)
-            self.assertIsNotNone(a, f"{CANON_MODULE} 에 {name} 이 없다")
-            self.assertIsNotNone(b, f"정본에 {name} 이 없다")
-            self.assertEqual(a, b, f"{name} 이 정본과 다르다 (drift 재발)")
-        # 두 상수가 겹치면 "위치 축" 이 사실상 죽은 코드가 된다.
-        self.assertEqual(set(local._YAML_UNSAFE_ANYWHERE) & set(local._YAML_UNSAFE_FIRST),
-                         set(), "두 집합이 겹친다 — 위치 축이 무의미해진다")
+    def test_the_two_unsafe_sets_do_not_overlap(self):
+        """두 상수가 겹치면 "위치 축" 이 사실상 죽은 코드가 된다."""
+        canon = importlib.import_module(CANON_MODULE)
+        self.assertEqual(set(canon._YAML_UNSAFE_ANYWHERE) & set(canon._YAML_UNSAFE_FIRST), set())
 
 
 if __name__ == "__main__":

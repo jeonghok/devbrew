@@ -14,11 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
 lib64/
-# Negate: tests/lib/ holds plugin test helpers (Python boilerplate rule above is for build artifacts).
-!plugins/quality-gates/tests/lib/
-!plugins/quality-gates/tests/lib/**
 parts/
 sdist/
 var/
@@ -212,13 +209,7 @@ __marimo__/
 .DS_Store
 *.local.md
 .claude/
-# Negate: /.claude/agents/ holds *source* agent definitions (read-only auditors whose
-# tool allowlist is what makes Law 2 physical), not runtime state. The rule above targets
-# plugin state dirs (.claude/<plugin>/…) at any depth — including plugins/**/.claude/.
-!/.claude/
-/.claude/*
-!/.claude/agents/
-reference/
+/reference/
 .omx
 
 # Git worktrees (per-feature isolated workspaces)

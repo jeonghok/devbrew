@@ -459,7 +459,7 @@ next_phase: superpowers:writing-plans
 - Ruling: 머지 메뉴는 미리 받은 답 「브랜치 그대로 두기」(3번) — 리더 지시 4 — 비용 없음.
 - Ruling: 실행 방식 끝의 작업 폴더 삭제(rm -rf workspace)를 하지 않고 남긴다 — 리더가 progress.md 의 Ruling: 줄과 과제 보고 · 리뷰 파일을 읽는다(리더 지시 23 · 「남긴 파일」 보고) — 틀리면 git 이 무시하는 폴더 하나가 남는다(리더가 지울 수 있다).
 - Ruling: 브랜치를 push 하지 않는다 — 리더 지시 7 은 맥락이 길어질 때의 백업 push 만 허락했고 그 조건에 이르지 않았다 — 틀리면 리더가 PR 을 열기 전에 push 한 번.
-- 진행 기록(실행 방식의 ledger — Ruling: 줄): /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/drop-writing-guideline/.superpowers/sdd/2026-12-12-drop-writing-guideline/progress.md
+- 진행 기록(실행 방식의 ledger — Ruling: 줄): .superpowers/sdd/2026-12-12-drop-writing-guideline/progress.md
 
 ## 구현 대조 — docs/superpowers/plans/2026-12-12-drop-writing-guideline.md
 

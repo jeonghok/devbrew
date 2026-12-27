@@ -49,7 +49,7 @@
 - **판.** spec-distill 을 **minor** 로 올린다. 번호는 머지 직전 기본 브랜치(`origin/main`) 위의 다음 판이다 — J44. project-init 은 **올리지 않는다** — 이 계획이 그 플러그인에서 바꾸는 것은 `tests/` 뿐이고, 레포 규칙(`CLAUDE.md` 「`plugin.json` — 필수 키와 판 올림」)은 그 폴더만 바꾸는 PR 에서 판을 올리지 않는다.
 - **커밋.** 한국어 Conventional Commits(type · scope 는 영어), pathspec 으로 커밋한다. `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git 을 쓰지 않는다. Claude Code 를 다시 띄우지 않는다.
 - **전체 스위트**는 아래 줄로만 돈다(지휘자 대조와 같은 공유 잠금 — 못 잡으면 주인 · 잡은 시각을 보고한다. `--owner` 는 도는 agent 의 이름으로 바꾼다). 과제 안에서는 그 과제가 이름 댄 테스트만 돈다. 구현 담당이 하위 agent 를 띄우면 그 글에도 이 줄과 경로를 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner r3-impl-1 --wait 10800 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner r3-impl-1 --wait 10800 -- bash -c 'bash tools/suite/run-all.sh'`
 
 ## Review Focus
 
@@ -3249,7 +3249,7 @@ Global Constraints 의 잠금 줄 그대로 돈다. 못 잡으면 주인 · 잡�
 
 리뷰 보고는 git 이 추적하지 않는 파일에 적는다 — 지휘자가 준 임시 폴더의 `r3-plan1-ac-report.md`(없으면 상태 루트 `python3 plugins/spec-distill/scripts/state_path.py state-root` 가 내는 폴더 아래 같은 이름). 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다 — 올릴 행을 보고에 적고 지휘자가 올린다(걸친 AC 의 받는 곳은 R3 의 계획 2 다). PR 을 만들기 전에
 
-`python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-19-conductor-state-branch-design.md <보고 파일 경로> --acs "AC1~AC14 · AC17 · AC19 · AC20"`
+`python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-19-conductor-state-branch-design.md <보고 파일 경로> --acs "AC1~AC14 · AC17 · AC19 · AC20"`
 
 을 돌려 경고를 사용자에게 보인다. PR 본문에는 사람 자리의 답과 그 답으로 고친 과제 · J4(앞서 올리지 못한 커밋을 다시 얹는다) · J9(읽지 못한 규칙이면 만들지 않는다) · J10(읽지 못한 설정이면 쓰지 않는다) · J45(설계 파일 표와 경로 예약 밖의 파일 · 상태 보기에 뜨는 「경로 예약 위반」 정보 줄) · 과제 16 의 변이 표 · 아래 「재지 못함」 · 「고치지 않고 둔 것」 을 적는다.
 

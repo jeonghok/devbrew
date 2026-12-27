@@ -489,7 +489,7 @@ kebab drift만 경고 → **`allowedTools`도 경고**. kill switch(`DEVBREW_SKI
 - ✅ **before-census 완료** — `docs/superpowers/specs/2026-07-16-law2-before-census.md`. `spec-reviewer`(실제 리뷰 3회 합산): Bash 45 · Read 7 · WebFetch 2 · ToolSearch 2 · **Grep/Glob 0**. **미측정 2건을 사실로 기록**: `breadth-keeper`(persona 거절) · `runtime-verifier`(의도적 미dispatch).
 - **⚠️ 세션 재시작**: C1은 **미확증**이다(원장 19는 Workflow `agentType` 레지스트리 얘기이고 이 8개는 표준 dispatch). fail-safe로 재시작하되, §10-2가 OQ6에 답을 낸다.
 - **재시작 후 세션이 읽어야 할 4가지**: ① 이 문서(AC 표 = 진리원천) ② 핸드오프 원장 49 ③ 브랜치 `feature/law2-agent-tool-surface`의 `git log` ④ **§10-0에서 파일로 남긴 baseline + before-census** — 없으면 main의 stale red를 자기 회귀로 오인하고, census 차분(AC7)의 before를 잃는다.
-- **작업 위치**: worktree `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plugin-audit` (base `819da27`). **main 리포 경로로 커밋 금지** ([[feedback_subagent_worktree_path_emphasis]]).
+- **작업 위치**: worktree `.claude/worktrees/plugin-audit` (base `819da27`). **main 리포 경로로 커밋 금지** ([[feedback_subagent_worktree_path_emphasis]]).
 - **동시 세션 주의**: 같은 리포에 `feature+qg-artifact-critique` worktree가 **동시 실행 중**. `.claude/spec-distill/` state root를 공유하므로 **다른 sid 디렉토리를 건드리지 말 것**.
 - **`plugin.json` 경로는 `plugins/<name>/.claude-plugin/plugin.json`** (루트 아님).
 - **버전 리터럴 핀 금지** ([[feedback_version_pin_vs_bump_rule]]).

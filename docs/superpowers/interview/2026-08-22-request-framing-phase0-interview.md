@@ -374,4 +374,4 @@ user_sourced_items:
 
 이 brief를 context로 `superpowers:brainstorming` 호출 → `-design.md` → `spec-distill:reviewing-spec` 검증 → `superpowers:writing-plans`.
 
-작업 위치: 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+request-framing-phase0` (branch `worktree-feature+request-framing-phase0`, base `ead6835`). 테스트 baseline = 61 pass / 1 fail(`test_hook_output_schema` cross-resolver, 워크트리 전용·선재).
+작업 위치: 워크트리 `.claude/worktrees/feature+request-framing-phase0` (branch `worktree-feature+request-framing-phase0`, base `ead6835`). 테스트 baseline = 61 pass / 1 fail(`test_hook_output_schema` cross-resolver, 워크트리 전용·선재).

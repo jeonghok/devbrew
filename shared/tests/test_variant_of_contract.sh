@@ -257,7 +257,7 @@ for old, new in (("tools: Read, WebSearch\n", "tools: Read, WebSearch\n---a: 1\n
     t = t.replace(old, new)
 open(dst, "wb").write(t.encode("utf-8"))
 PY
-assert_eq "$(yaml_top "$TMPD/dash.md" hooks)" "x" "V2c 경계 전제: PyYAML 은 `---a` 뒤의 NEL 다음을 최상위 키 hooks 로 읽는다"
+assert_eq "$(yaml_top "$TMPD/dash.md" hooks)" "x" "V2c 경계 전제: PyYAML 은 \`---a\` 뒤의 NEL 다음을 최상위 키 hooks 로 읽는다"
 assert_eq "$(python3 "$VO" check "$TMPD/dash.md" "$FX/base.md")" "FAIL${TAB}frontmatter_nonlf_break:U+0085" \
   "V2c 경계: \`---a:\` 키 줄 뒤의 NEL 도 위험 문자 검사가 본다"
 # N1 실측 재현 — 실제 doc-critic-web 두 사본의 description 블록을 안 닫힌 큰따옴표 한 줄로 바꾸고 tools 줄 뒤에

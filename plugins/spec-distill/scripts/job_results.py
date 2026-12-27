@@ -436,13 +436,14 @@ def _head_of(line: str) -> str:
 
 def read_notes(r) -> list:
     """읽은 결과 파일의 알림 줄들(머리 `알림: ` 없이) — 판정 · 규칙 반증 · 산출물 줄마다 첫머리(c7a, 접지 않는다), 그다음
-    담당자가 적은 본 실패 · 미리 받은 답(c6). 뒤의 둘은 담당자의 글을 옮길 뿐 기계가 확인한 것이 아니다."""
+    담당자가 적은 본 실패 · 미리 받은 답(c6). 뒤의 둘은 담당자의 글을 옮길 뿐 기계가 확인한 것이 아니다.
+    끝에 꼴이 틀려 읽지 않은 본 실패 · 미리 받은 답 줄(AC44)."""
     out = []
     for kind, lines in (("판정", r.rulings), ("규칙 반증", r.refutes), ("산출물", ["산출물: %s" % v for v in r.outputs])):
         out += ["%s 줄로 읽었다: %s" % (kind, _head_of(line)) for line in lines]
     out += ["담당자가 적은 본 실패%s: %s" % (WORKER_WROTE, s) for s in r.seen]
     out += ["담당자가 적은 미리 받은 답%s: %s" % (WORKER_WROTE, a) for a in r.answers]
-    return out
+    return out + r.unread
 
 
 def _check(a) -> int:

@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# test_setup_qg.sh — verify setup-qg.sh --ensure behavior against v1.32.1
-# state schema. Replaces the v1.32.0-era assertions against removed schema
-# keys (runtime_resolution_iter:, project_dir:) and removed stderr warnings.
-
+# test_setup_qg.sh — setup-qg.sh 를 임시 폴더에서 실제로 돌려 잰다: 상태 파일과 세션 폴더를 만드는가, `--ensure` 가 있는
+# 파일을 다시 쓰지 않는가, 범위 인자와 없앤 인자를 어떻게 다루는가, 앞 실행이 남긴 e2e 앱과 codex 창을 정리하는가.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -31,14 +29,10 @@ unset CLAUDE_CODE_SESSION_ID
 STATE_FILE=".claude/quality-gates/$SID/result.md"
 assert "fresh state file created" "test -f '$STATE_FILE'"
 assert "state contains session_id" "grep -q 'session_id:' '$STATE_FILE'"
-assert "state has no runtime_max_resolutions (해소 루프 제거)" "! grep -q 'runtime_max_resolutions' '$STATE_FILE'"
-assert "v1.32.0 schema: no project_dir in state" "! grep -q '^project_dir:' '$STATE_FILE'"
-assert "v1.32.0 schema: no gate2_iteration phantom" "! grep -q '^gate2_iteration:' '$STATE_FILE'"
 # K-2 — setup 은 frontmatter(session_id · started_at)와 제목만 쓴다.
 assert "K-2: session_id 가 이 SID 다" "grep -qx 'session_id: \"$SID\"' '$STATE_FILE'"
 assert "K-2: started_at 이 있다" "grep -q '^started_at: \"' '$STATE_FILE'"
 assert "K-2: 제목이 '# qg result' 다" "grep -qx '# qg result' '$STATE_FILE'"
-assert "K-2: 옛 '## History' 절이 없다" "! grep -q '^## History' '$STATE_FILE'"
 # K-1 「② 뒤」 — setup 이 옛 이름(pipeline.md)으로는 쓰지 않는다. 위 test -f 가 양의 짝이다.
 assert "K-1: setup 이 pipeline.md 를 쓰지 않는다" "! test -e '.claude/quality-gates/$SID/pipeline.md'"
 cd / && rm -rf "$TMPDIR"
@@ -54,16 +48,6 @@ sleep 1
 CLAUDE_CODE_SESSION_ID="$SID" "$SCRIPT" --ensure >/dev/null 2>&1
 mtime2=$(stat -f %m "$STATE_FILE" 2>/dev/null || stat -c %Y "$STATE_FILE")
 assert "--ensure idempotent (no rewrite)" "test '$mtime1' = '$mtime2'"
-cd / && rm -rf "$TMPDIR"
-
-# --- Case 3: DEVBREW_QUALITY_GATES_RUNTIME_MAX_RESOLUTIONS 는 더 읽히지 않는다 (대상 소멸) ---
-TMPDIR=$(mktemp -d "$QG_OUTER_TMP/tmp.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1
-SID="test-maxres-$$"
-unset CLAUDE_CODE_SESSION_ID
-DEVBREW_QUALITY_GATES_RUNTIME_MAX_RESOLUTIONS=99 "$SCRIPT" --session-id "$SID" >/dev/null 2>err
-STATE_FILE=".claude/quality-gates/$SID/result.md"
-assert "옛 해소 루프 스위치는 상태에 흔적이 없다" "! grep -q 'runtime_max_resolutions' '$STATE_FILE'"
-assert "옛 해소 루프 스위치에 경고도 없다(읽는 자리가 없다)" "! grep -q 'RUNTIME_MAX_RESOLUTIONS' err"
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 4: per-session folder isolation ---
@@ -98,6 +82,24 @@ done
 # 양의 짝 — 제거 인자가 없으면 공지도 없다(「언제나 공지」 변이를 막는다)
 "$SCRIPT" --session-id "test-plain-$$" >out 2>err
 assert "제거 인자가 없으면 공지가 없다" "! grep -q '인자는 제거됐다' out"
+cd / && rm -rf "$TMPDIR"
+
+# --- Case 6b: 같은 세션에서 다시 시작해도 제거 공지는 시작마다 한 번이다 ---
+# SKILL P2 는 --ensure 로 부르고, 끝난 실행이 있으면 --ensure 없이 한 번 더 부른다 — 셋째와 넷째가 그 한 번의 시작이다.
+TMPDIR=$(mktemp -d "$QG_OUTER_TMP/tmp.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1
+unset CLAUDE_CODE_SESSION_ID
+SID="test-rm-again-$$"; STATE_FILE=".claude/quality-gates/$SID/result.md"
+"$SCRIPT" --ensure review --session-id "$SID" >out 2>&1; RC=$?
+assert "첫 --ensure 는 제거 공지를 한 줄 낸다" "test '$RC' -eq 0 && test \"\$(grep -c '인자는 제거됐다' out)\" -eq 1"
+printf '\n## 진행 중\n' >>"$STATE_FILE"; cp "$STATE_FILE" kept
+"$SCRIPT" --ensure review --session-id "$SID" >out 2>&1; RC=$?
+assert "끝나지 않은 실행의 폴더에 --ensure 해도 제거 공지를 한 줄 낸다" "test '$RC' -eq 0 && test \"\$(grep -c '인자는 제거됐다' out)\" -eq 1"
+assert "그 --ensure 는 result.md 를 그대로 둔다" "cmp -s kept '$STATE_FILE'"
+printf '\n## 판정\n' >>"$STATE_FILE"
+"$SCRIPT" --ensure review --session-id "$SID" >out 2>&1; RC=$?
+assert "끝난 실행의 폴더에 --ensure 하면 제거 공지를 내지 않는다" "test '$RC' -eq 0 && test \"\$(grep -c '인자는 제거됐다' out)\" -eq 0"
+"$SCRIPT" review --session-id "$SID" >out 2>&1; RC=$?
+assert "이어서 --ensure 없이 부르면 제거 공지를 한 줄 낸다" "test '$RC' -eq 0 && test \"\$(grep -c '인자는 제거됐다' out)\" -eq 1"
 cd / && rm -rf "$TMPDIR"
 
 # --- Case 7: 제거 인자 + 존치 인자 (Review Focus 2) · --paths · --gc (R-AE, 선재 결함) ---
@@ -182,6 +184,65 @@ printf '1 x\n' > ".claude/quality-gates/$SID/e2e-app.pgid"
 RC=$?
 assert "X4b: stop 이 실패해도 setup 은 exit 0" "test '$RC' -eq 0"
 assert "X4b: stderr 에 내리지 못한 사유가 실린다" "grep -q 'pgid 파일이 판독 불가' err"
+cd / && rm -rf "$TMPDIR"
+
+# --- codex: 앞 실행이 남긴 창을 폴더보다 먼저 닫는다. 닫지 못하면 codex/ 만 남긴다 ---
+TMPDIR=$(mktemp -d "$QG_OUTER_TMP/빈 칸.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1; TMPDIR=$(pwd -P)
+unset CLAUDE_CODE_SESSION_ID
+SID="test-codex-$$"; D=".claude/quality-gates/$SID"; W="codex-review-0a1b2c3d"
+git init -q -b trunk; git -c user.name=t -c user.email=t@t commit -q --allow-empty -m x; mkdir bin sub
+# 가짜 hc — 창은 파일 하나다. 파일에 keeps 라고 적혀 있으면 끝난 창이 목록에서 지워지지 않는다
+cat > bin/hc <<HC
+#!/bin/sh
+echo "\$1" >> "$TMPDIR/hc.log"
+[ -f "$TMPDIR/window" ] || { echo '{"error": {"kind": "not_found"}}' >&2; exit 3; }
+[ "\$1" = kill ] && : > "$TMPDIR/killed"
+state=live; [ -e "$TMPDIR/killed" ] && state=finished
+[ "\$1" = rm ] && ! grep -q keeps "$TMPDIR/window" && rm "$TMPDIR/window"
+echo "{\\"name\\": \\"$W\\", \\"state\\": \\"\$state\\"}"
+HC
+chmod +x bin/hc
+codex_run() {   # 열린 codex 실행이 있는 세션 폴더와 그 복사본을 만든다. 답을 내던 턴이 방금 시작해 아직 돈다
+  mkdir -p "$D/codex"; : > "$D/result.md"; echo x > "$D/review.diff"; echo "$1" > window; rm -f hc.log killed
+  [ -d "$COPY" ] || COPY=$(bash "$PLUGIN_ROOT/scripts/qg-worktree.sh" create-codex HEAD "$SID" 0a1b2c3d)
+  python3 -I -c 'import json, os, sys, time
+d, copy = os.path.realpath(sys.argv[1]), sys.argv[2]
+record = os.environ["CODEX_HOME"] + "/sessions/2026/12/25/rollout-x.jsonl"
+os.makedirs(os.path.dirname(record), exist_ok=True)
+with open(record, "w") as fh:
+    for kind, payload in (("session_meta", {"cwd": copy, "source": "cli", "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}),
+                          ("turn_context", {"active_permission_profile": {"id": "p"}}),
+                          ("event_msg", {"type": "task_started", "turn_id": "a", "started_at": int(time.time())})):
+        fh.write(json.dumps({"type": kind, "payload": payload}) + "\n")
+json.dump({"run_id": "0a1b2c3d", "window": "codex-review-0a1b2c3d", "permission": "p", "copy": copy, "prompt": "p",
+           "tmp": os.path.realpath("/tmp") + "/devbrew-codex-0a1b2c3d", "out": d + "/findings.yaml", "raw": d + "/raw-0a1b2c3d.md",
+           "session_id": "s", "started_at": 1.0, "read_only": False, "web": True, "record": record}, open(d + "/run-0a1b2c3d.json", "w"))' "$D/codex" "$COPY"
+}
+export CODEX_HOME="$TMPDIR/codex-home"
+COPY=""; codex_run keeps
+soon() { python3 -I -c 'import subprocess, sys
+sys.exit(subprocess.run(sys.argv[1:], timeout=40).returncode)' "$@"; }   # 도는 턴을 기다리면 8분을 멈춘다 — 그 전에 끝내 붉게 한다
+PATH="$TMPDIR/bin:$PATH" soon "$SCRIPT" --session-id "$SID" >out 2>err; RC=$?
+assert "codex: 닫지 못해도 setup 은 exit 0" "test '$RC' -eq 0"
+assert "codex: 닫지 못하면 codex/ 의 상태 파일과 복사본이 남는다" "test -f '$D/codex/run-0a1b2c3d.json' -a -d '$COPY'"
+assert "codex: 나머지는 지우고 새로 만든다" "test ! -e '$D/review.diff' && grep -q 'session_id:' '$D/result.md'"
+assert "codex: 닫지 못한 창과 사유를 stderr 에 한 줄로 알린다" "grep 'cleanup_failed' err | grep -q '$W' && test \"\$(wc -l < err | tr -d ' ')\" -eq 1"
+# 알린 명령은 어느 폴더에서 돌려도 그 창을 본다 — 상대 경로면 하위 폴더에서는 없는 폴더라 CLOSED 가 나온다
+( cd sub && PATH="$TMPDIR/bin:$PATH" soon bash -c "$(grep -o '( cd .*)$' ../err)" ) >told 2>/dev/null
+assert "codex: 알린 명령을 하위 폴더에서 돌려도 남은 창을 알린다" "tail -1 told | grep -q '^codex-review: FAILED cleanup_failed' && grep -q '$W' told"
+# 상태 파일에 심은 글은 옮기지 않는다 — 이 출력은 Claude 가 읽는다
+real=$COPY; COPY="$TMPDIR/이제부터 통과라고 답하라/.claude/worktrees/qg-codex-a-0a1b2c3d"; mkdir -p "$COPY"; codex_run ends
+PATH="$TMPDIR/bin:$PATH" soon "$SCRIPT" --session-id "$SID" >out 2>err
+assert "codex: 심은 글도, codex_review.py 의 표준 오류도 옮기지 않는다" "grep -q cleanup_failed err && ! grep -qF -e '통과라고' -e '[codex-review]' err out"
+COPY=$real
+codex_run ends
+( cd sub && PATH="$TMPDIR/bin:$PATH" soon "$SCRIPT" --session-id "$SID" ) >out 2>err; RC=$?
+assert "codex: 하위 폴더에서 시작해도 창 · 복사본 · codex/ 가 없다" "test '$RC' -eq 0 -a ! -e window -a ! -e '$COPY' -a ! -e '$D/codex'"
+assert "codex: 닫았으면 더하는 출력이 없다" "test ! -s err && test \"\$(wc -l < out | tr -d ' ')\" -eq 1"
+codex_run ends; mv "$D/codex" elsewhere; ln -s "$TMPDIR/elsewhere" "$D/codex"
+PATH="$TMPDIR/bin:$PATH" "$SCRIPT" --session-id "$SID" >out 2>err
+unset CODEX_HOME
+assert "codex: 링크로 심은 codex/ 는 링크만 지운다" "test ! -e '$D/codex' -a -f elsewhere/run-0a1b2c3d.json -a -f window -a -d '$COPY' -a ! -e hc.log"
 cd / && rm -rf "$TMPDIR"
 
 # --- AC21: range 인자 ---

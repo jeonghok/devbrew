@@ -14,6 +14,7 @@ mkrepo() {   # mkrepo [<함수>] — main 에 기준 커밋(origin/HEAD → orig
   R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
   git init -q -b main "$R" || exit 1
   git -C "$R" config user.email t@t; git -C "$R" config user.name t; git -C "$R" config commit.gpgsign false
+  git -C "$R" config maintenance.auto false; git -C "$R" config gc.auto 0   # 커밋 뒤의 자동 묶기를 끈다 — 낱개 객체 파일을 치우는 케이스가 있다(#529)
   mkdir -p "$R/src" "$R/tests" "$R/web" "$R/lib/tests" "$R/cmd"
   echo 'x=1' > "$R/src/foo.py"; echo x > "$R/tests/test_foo.py"; echo x > "$R/web/bar.ts"; echo x > "$R/web/bar.test.ts"
   echo x > "$R/cmd/plain.go"
@@ -35,6 +36,15 @@ case_name_mapping_and_changed_tests() {
   assert_contains "$out" "web/bar.test.ts" "미커밋 소스 변경 → 이름이 맞는 테스트"
   assert_contains "$out" "tests/test_new.py" "untracked 새 테스트도 후보"
   assert_contains "$out" "lib/tests/test_lock.sh" "guards 글롭이 바뀐 파일에 걸린 락"
+  rmrepo
+}
+# 이름 규칙의 나머지 두 꼴 — `<이름>_test.py` 와 `<이름>.spec.<확장자>`.
+suffix_layout() { echo x > tests/foo_test.py; echo x > web/bar.spec.ts; }
+case_name_mapping_suffix_forms() {
+  mkrepo suffix_layout; ( cd "$R" && echo 'x=2' > src/foo.py && echo y > web/bar.ts )
+  local out; out=$(cands)
+  want "$out" "tests/foo_test.py" "suffix: foo.py 변경 → foo_test.py"
+  want "$out" "web/bar.spec.ts" "suffix: bar.ts 변경 → bar.spec.ts"
   rmrepo
 }
 case_no_change_is_empty() {
@@ -127,7 +137,7 @@ support_layout() {
   for f in "$q/fixtures/x.tsv" "$q/fixtures/test_a.sh" "$q/data/x.tsv" "$q/data/test_a.sh" "$q/data/q_test.go" \
            "$q/data/w.spec.js" "$q/data/testing.sh" "$q/data/latest_test" "$q/data/sub/test_d.sh" \
            "$q/test_b.py" "$q/helper.sh" "$q/e2e-scenarios.md" \
-           "$q/spike/test_codex_json_extraction.sh" "$q/spike/spike_prompt.md" "$q/spike/fixtures/codex_jsonl_sample.json" \
+           "$q/spike/test_sample.sh" "$q/spike/spike_prompt.md" "$q/spike/fixtures/sample.json" \
            "$q/fixtures/e2e-app/base/tests/test_store.sh" "$q/fixtures/e2e-app/base/tests/store.json" "$q/mocks/mock-x.sh" \
            "$q/spikes/test_s1.sh" "$q/spikes/notes.md" "$q/my-fixtures/test_m.sh" "$q/my-fixtures/data.tsv" \
            shared/tests/fixtures/adjudication/names_ok.md shared/tests/fixtures/test_f.sh shared/tests/test_s.sh \
@@ -153,7 +163,7 @@ case_support_expands_path_dirs() {
   want "$out" "$q/data/w.spec.js" "support_expands_path_dirs: 같은 폴더의 .spec.<확장자> 꼴"
   want "$out" "$q/test_b.py" "support_expands_path_dirs: 위로 올라간 테스트 폴더(tests/)에 바로 든 테스트"
   lack "$out" "$q/data/sub/test_d.sh" "support_expands_path_dirs: 지원 파일 폴더의 하위 폴더로 내려가지 않는다(AC19)"
-  lack "$out" "$q/spike/test_codex_json_extraction.sh" "support_expands_path_dirs: 다른 하위 폴더(tests/spike/)의 테스트는 들지 않는다(AC19)"
+  lack "$out" "$q/spike/test_sample.sh" "support_expands_path_dirs: 다른 하위 폴더(tests/spike/)의 테스트는 들지 않는다(AC19)"
   lack "$out" "$q/fixtures/test_a.sh" "support_expands_path_dirs: 다른 하위 폴더(tests/fixtures/)의 테스트는 들지 않는다"
   lack "$out" "$q/mocks/mock-x.sh" "support_expands_path_dirs: 다른 하위 폴더의 테스트 아닌 파일은 들지 않는다"
   lack "$out" "$q/helper.sh" "support_expands_path_dirs: 길 위 폴더의 테스트 꼴이 아닌 파일은 더하지 않는다"
@@ -177,12 +187,12 @@ case_support_in_fixtures_folder() {
 # 경로 성분에 spike 가 든 폴더(그 안의 fixtures 포함)는 넓히지 않는다 — tests/ 에 바로 든 테스트만 더한다.
 case_support_in_spike_folder() {
   local q=plugins/quality-gates/tests out f
-  for f in "$q/spike/spike_prompt.md" "$q/spike/fixtures/codex_jsonl_sample.json"; do
+  for f in "$q/spike/spike_prompt.md" "$q/spike/fixtures/sample.json"; do
     mkrepo support_layout
     ( cd "$R" && echo y > "$f" )
     out=$(cands)
     want "$out" "$f" "support_in_spike_folder: 바뀐 지원 파일 자신은 지금처럼 후보다 (${f##*/})"
-    lack "$out" "$q/spike/test_codex_json_extraction.sh" "support_in_spike_folder: tests/spike/ 는 넓히지 않는다 (${f##*/})"
+    lack "$out" "$q/spike/test_sample.sh" "support_in_spike_folder: tests/spike/ 는 넓히지 않는다 (${f##*/})"
     want "$out" "$q/test_b.py" "support_in_spike_folder: tests/ 에 바로 든 테스트는 더한다 (${f##*/})"
     rmrepo
   done
@@ -214,7 +224,7 @@ case_support_in_tests_root() {
   out=$(cands)
   want "$out" "$q/test_b.py" "support_in_tests_root: tests/ 바로 든 테스트를 더한다"
   lack "$out" "$q/fixtures/test_a.sh" "support_in_tests_root: 하위 폴더(tests/fixtures/)의 테스트는 들지 않는다"
-  lack "$out" "$q/spike/test_codex_json_extraction.sh" "support_in_tests_root: tests/spike/ 의 테스트는 들지 않는다"
+  lack "$out" "$q/spike/test_sample.sh" "support_in_tests_root: tests/spike/ 의 테스트는 들지 않는다"
   rmrepo
 }
 case_shared_tests_fixture() {
@@ -237,7 +247,7 @@ case_topic_mode_same() {
   git -C "$R" checkout -q main
   b=$(cands --topic main "$tree")
   want "$b" "$q/data/test_a.sh" "topic_mode_same: 토픽 모드도 지원 파일의 길 위 폴더 테스트를 더한다"
-  lack "$b" "$q/spike/test_codex_json_extraction.sh" "topic_mode_same: 토픽 모드도 하위 폴더로 내려가지 않는다"
+  lack "$b" "$q/spike/test_sample.sh" "topic_mode_same: 토픽 모드도 하위 폴더로 내려가지 않는다"
   assert_eq "$b" "$a" "topic_mode_same: 같은 변경이면 토픽 모드와 작업 트리 모드의 후보가 같다"
   rmrepo
 }
@@ -899,6 +909,58 @@ case_guards_any_glob_matches() {
   lack "$out" "lib/tests/test_multi.sh" "multi_glob: 어느 글롭도 걸리지 않으면 후보가 아니다(짝)"
   rmrepo
 }
+# 선언은 머리 30줄에서만 읽는다 — 30행은 읽고 31행은 읽지 않는다. 작업 트리와 토픽 트리는 읽는 코드가 따로라 둘 다 본다.
+lock_at_line() {   # lock_at_line <파일> <행> — 선언이 그 행에 있는 락
+  { printf '#!/bin/bash\n'; awk -v n="$(($2 - 2))" 'BEGIN { for (i = 0; i < n; i++) print "#" }'
+    printf '# %s: src/*\n' guards; } > "$1"
+}
+head_lock_layout() { lock_at_line lib/tests/test_line30.sh 30; lock_at_line lib/tests/test_line31.sh 31; }
+case_guards_read_only_the_first_30_lines() {
+  mkrepo head_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py && git commit -qam c1 )
+  assert_eq "$(grep -n guards "$R"/lib/tests/test_line3?.sh | sed 's/.*sh:\([0-9]*\):.*/\1/' | tr '\n' ' ')" "30 31 " "guards_head 전제: 선언이 30행과 31행에 있다"
+  local mode out
+  for mode in worktree topic; do
+    if [ "$mode" = topic ]; then out=$(cands --topic main HEAD); else out=$(cands); fi
+    want "$out" "lib/tests/test_line30.sh" "guards_head($mode): 30행의 선언은 읽는다"
+    lack "$out" "lib/tests/test_line31.sh" "guards_head($mode): 31행의 선언은 읽지 않는다"
+  done
+  rmrepo
+}
+# 선언은 바뀐 파일의 확장자와 상관없이 걸리고, 글롭을 탭으로 나눠도 빈칸으로 나눈 것과 같다.
+KINDS="plugins/qg/scripts/mod.py plugins/qg/scripts/mod.sh plugins/qg/agents/a.md plugins/qg/skills/s/SKILL.md"
+kinds_layout() {
+  local f
+  for f in $KINDS; do mkdir -p "${f%/*}"; echo x > "$f"; done
+  { printf '#!/bin/bash\n'; printf '# %s: plugins/** shared/**\n' guards; } > lib/tests/test_space.sh
+  { printf '#!/bin/bash\n'; printf '# %s:\tplugins/**\tshared/**\n' guards; } > lib/tests/test_tab.sh
+}
+case_guards_any_extension_and_tab_separated() {
+  mkrepo kinds_layout
+  local f out
+  for f in $KINDS; do
+    echo changed >> "$R/$f"
+    out=$(cands)
+    want "$out" "lib/tests/test_space.sh" "guards_kinds: $f 변경 → 선언이 걸린 락"
+    want "$out" "lib/tests/test_tab.sh" "guards_kinds: $f 변경 → 탭으로 나눈 선언의 락"
+    git -C "$R" checkout -q -- "$f"
+  done
+  assert_eq "$(cands)" "" "guards_kinds: 되돌리면 후보가 없다(앞 파일의 변경이 남지 않았다)"
+  echo y > "$R/web/bar.ts"; out=$(cands)
+  want "$out" "web/bar.test.ts" "guards_kinds: 글롭 밖의 변경에도 스크립트는 돌아 제 후보를 낸다(후보 없음 단언들의 짝)"
+  lack "$out" "lib/tests/test_space.sh" "guards_kinds: 글롭 밖의 변경에는 후보가 아니다(짝)"
+  lack "$out" "lib/tests/test_tab.sh" "guards_kinds: 글롭 밖의 변경에는 탭으로 나눈 락도 후보가 아니다(짝)"
+  rmrepo
+}
+# Python 테스트의 선언도 읽는다 — 이름이 바뀐 파일과 맞지 않는 테스트를 고르는 길은 선언뿐이다.
+py_lock_layout() { { printf '"""글"""\n'; printf '# %s: src/*\n' guards; } > lib/tests/test_flow.py; }
+case_guards_in_a_python_test() {
+  mkrepo py_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py && git commit -qam c1 )
+  want "$(cands)" "lib/tests/test_flow.py" "py_guards: 선언이 걸린 .py 테스트도 후보다"
+  want "$(cands --topic main HEAD)" "lib/tests/test_flow.py" "py_guards: 트리에서 읽을 때도 같다"
+  ( cd "$R" && git checkout -q main && git checkout -q -b other && echo x > web/bar.ts )
+  lack "$(cands)" "lib/tests/test_flow.py" "py_guards: 글롭이 걸리지 않으면 후보가 아니다(짝)"
+  rmrepo
+}
 # 계산 부분(옆 파일 compute-test-scope-candidates.py)이 없는 사본은 「후보 없음」이 아니라 exit 4 다(R17).
 case_missing_python_part_is_exit_4() {
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
@@ -990,7 +1052,7 @@ case_missing_python3_is_exit_4() {
   rmrepo
 }
 
-for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
+for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_name_mapping_suffix_forms case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
          case_subdirectory_run_matches_root_run \
@@ -1004,7 +1066,7 @@ for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration
          case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
          case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_topic_short_guards_lock_body_is_exit_4 case_topic_git_failure_names_the_lock case_topic_git_answer_names_the_lock case_repo_module_is_not_imported \
-         case_guards_any_glob_matches case_missing_python_part_is_exit_4 \
+         case_guards_any_glob_matches case_guards_read_only_the_first_30_lines case_guards_any_extension_and_tab_separated case_guards_in_a_python_test case_missing_python_part_is_exit_4 \
          case_baseline_failure_states_reason case_nul_guards_declaration_names_the_lock \
          case_guards_bash_failure_is_exit_4 case_missing_python3_is_exit_4 \
          case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \

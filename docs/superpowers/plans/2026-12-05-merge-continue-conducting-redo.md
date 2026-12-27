@@ -43,7 +43,7 @@
 
 ## 시험 확인의 지우기 판단
 
-- **기본 브랜치에 있던 확인.** 다시 쓴 설계에서도 사라지거나 뒤집히는 것은 2026-12-03 에 승인된 둘뿐이다 — `lacks '여기서 계속'`(지우기) · `has '머지가 확인되면 언제나 지휘자를 부르는 명령 줄을 보이고 턴을 끝낸다'`(뒤집기). 승인 표와 답은 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/relay/E2/relay-2.md` 에 있고 PR 본문에 그대로 싣는다(Task 6). 첫 구현이 이미 반영했다 — 다시 묻지 않는다.
+- **기본 브랜치에 있던 확인.** 다시 쓴 설계에서도 사라지거나 뒤집히는 것은 2026-12-03 에 승인된 둘뿐이다 — `lacks '여기서 계속'`(지우기) · `has '머지가 확인되면 언제나 지휘자를 부르는 명령 줄을 보이고 턴을 끝낸다'`(뒤집기). 승인 표와 답은 `.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/relay/E2/relay-2.md` 에 있고 PR 본문에 그대로 싣는다(Task 6). 첫 구현이 이미 반영했다 — 다시 묻지 않는다.
 - **첫 구현이 이 브랜치에만 더한 확인**(꼴 낱말을 무는 것들)은 `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」 에 **걸리지 않는다**. 그 절은 「PR 하나가 묶음 하나」 다 — PR 의 diff(기본 브랜치 기준)에서 지워지는 확인을 승인한다. 이 확인들은 기본 브랜치에 들어간 적이 없어 PR diff 에 나타나지 않고, 같은 PR 안에서 새로 쓰는 확인을 고쳐 쓰는 일이다(「망가뜨려 보기」 의 「새로 쓰거나 고친 확인」 — 실패를 한 번 본다). `docs/removed-tests.md` 에도 남기지 않는다.
 - **멈출 조건.** 구현 중 위 두 줄 밖의 **기본 브랜치 확인**(`git show origin/main:<시험 파일>` 에 있는 것)을 지우거나 뒤집거나 줄여야 하면 고치지 않고 멈춘다. 다섯 칸 표(테스트 · 판정 · 지키던 것 · 겹침 상대를 열어 봤는가 · 보안 확인이 섞였는가)를 만들어 사람에게 묻는 자리로 돌려보낸다(하위 agent 면 `NEEDS_CONTEXT`, 담당자 세션이면 물음 파일). 구현 담당자가 스스로 승인하지 않는다.
 - **`docs/removed-tests.md` 의 두 줄.** 다시 쓴 설계 5절이 같은 둘(지우기 · 뒤집기)을 적고, 「지키던 것」 · 「지금 지키는 것」 이 꼴 낱말에 기대지 않는다 — 그대로 둔다. `PR #<번호>` 는 PR 을 연 뒤 채운다.
@@ -66,7 +66,7 @@
 - 인라인 코드(백틱 한 쌍) 안에서는 `/new` 를 백틱 없이 쓴다 — 코드 안 백틱이 마크다운을 깨뜨린다.
 - 새 셸 코드에서 변수 바로 뒤에 한글이 오면 `${v}` 로 쓴다(bash 3.2 가 `$v` 뒤 비ASCII 글자의 바이트를 먹는다).
 - 테스트는 과제마다 닿는 것만 돈다(셸은 `bash <t>`, python 은 `python3 tools/suite/run_unittest_dir.py <폴더> <파일 이름>`). **전체 스위트는 구현 과제에서 돌리지 않는다** — 지휘자의 머지 전 대조 한 번에 맡긴다. 그래도 전체 스위트가 필요해지면 이 줄로만 돈다(하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다):
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner i337-e2-plan2 --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'` — 못 잡으면 주인 · 잡은 시각을 보고한다.
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner i337-e2-plan2 --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'` — 못 잡으면 주인 · 잡은 시각을 보고한다.
 - 금지: `git stash` · 공유 임시 폴더 glob 삭제 · 다른 worktree 의 git · HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기. 커밋은 pathspec 으로. 압축 권유 걷어내기 일의 브랜치(`feature/drop-compact-suggestions`)는 git 으로 읽기만 한다. 지휘 세션이 설계문서를 고칠 수 있으니 그 파일을 되돌리지 않는다.
 
 ## Review Focus
@@ -363,7 +363,7 @@ git commit -m "chore(spec-distill): 같은 턴 호출로 다시 쓴 머지 뒤 �
 
 **Files:**
 - Modify: 설계문서 `## 미룸` (미룬 것이 있으면)
-- Create(git 추적 안 함): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E2/final-review-ac-2.md` · 같은 폴더의 `pr-body-2.md` (첫 구현의 `final-review-ac.md` · `pr-body.md` 는 덮어쓰지 않는다)
+- Create(git 추적 안 함): `.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E2/final-review-ac-2.md` · 같은 폴더의 `pr-body-2.md` (첫 구현의 `final-review-ac.md` · `pr-body.md` 는 덮어쓰지 않는다)
 
 - [ ] **Step 1: 닿는 시험을 도출해 돈다** (`2e6610eb#r2.1`) — 아래 스크립트를 TMPDIR 에 두고 돌려 목록을 얻는다(레포에 넣지 않는다).
 
@@ -412,5 +412,5 @@ git commit -m "docs(spec): E2 다시 한 구현 뒤 미룸 표"
 
 - [ ] **Step 6: PR 본문 초안과 덮음 점검**
   - `…/report/E2/pr-body-2.md` 에: 바뀐 동작 요약(같은 턴 호출 · 「`/new` 후」 · 부르지 않는 갈래) · 첫 구현(압축 꼴)을 걷은 까닭 한 줄(설계 `## 재결정 기록` 둘째 · 셋째 행) · 승인된 다섯 칸 표와 답(`relay/E2/relay-2.md` 의 표와 「승인 (권장)」 그대로) · 판 올림 · 「알림」 절(받는 곳 셋 — 지휘 맥락 경제 로드맵의 리더 · 압축 권유 걷어내기 일(`feature/drop-compact-suggestions`) · 화면 글 로드맵의 E2. 알릴 것 — 로드맵 잡기가 머지를 확인한 턴에 같은 턴에 지휘자를 부른다(머지 뒤에 `/compact` 를 권하는 갈래는 없다) · `conducting-resume.md` 는 이 PR 이 고치지 않았다 · 정본에서 고친 세 문장 · 지휘 맥락 경제 로드맵에는 정본 새 문장의 낱말 「지휘자」 와 그것을 무는 락. 보낸 사실은 지휘자가 PR 을 열 때 채운다). `ask-sites.tsv` 는 이 PR 이 바꾸지 않는다고 적는다. 끝에 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
-  - Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/worktrees/e2-merge-continue/docs/superpowers/specs/2026-11-30-merge-continue-conducting-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E2/final-review-ac-2.md`
+  - Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-30-merge-continue-conducting-design.md .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E2/final-review-ac-2.md`
   - 경고가 있으면 PR 을 만들기 전에 사용자에게 그대로 보인다. PR 은 지휘자가 연다.

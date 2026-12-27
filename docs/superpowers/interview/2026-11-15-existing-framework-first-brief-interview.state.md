@@ -268,7 +268,7 @@ audit_file: 2026-11-15-existing-framework-first-interview.audit.md
 
 ### 조사 2 — repo-researcher · R1 · 묶음 1
 
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first (아래 `path` 는 이 루트 기준 상대경로)
+레포 루트: .claude/worktrees/existing-framework-first (아래 `path` 는 이 루트 기준 상대경로)
 
 요약: 「있는 것 먼저」 요구 문장은 일곱 자리에 산다 — 레포에만 있는 둘(CLAUDE.md · 철학 문서)과 spec-distill 플러그인에 실려 가는 다섯(인터뷰 SKILL · brief 다음 세션 줄 · 에픽 넘김 줄 · 지휘 절차 · README 요약). 요구는 전부 「검토 + 바깥 것은 사용자 검토/승인」까지이고, 결론의 기본값(쓰는 쪽이 기본)을 정하는 문장은 찾지 못했다. 설계문서 `## 있는 것 검토` 절의 존재 · 내용을 검사하는 스크립트 · 리뷰어 항목은 없다. 계획 단계(writing-plans 줄 · 계획 agent 틀)에는 같은 요구가 없다.
 
@@ -455,34 +455,34 @@ unanswered: "레포가 답하지 못한 것 — ① 채택 기준 셋(공식 제
 - Grep · Glob 은 심볼릭 링크를 건너뛰므로 「없다」 는 주장(RC14 · RC18 · RC23)은 하한이다.
 
 관련 파일(절대경로)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/CLAUDE.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/philosophy/devbrew-harness-philosophy.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/.claude-plugin/marketplace.json
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/references/finishing.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/spec-review/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/conducting.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/conductor-dispatch.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/fresh-evidence.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/brief.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/design-doc.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/agents/doc-critic-web.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/templates/interview-brief-template.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/scripts/check_brief.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/scripts/check_bundle_coverage.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/tests/test_open_research.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/tests/test_end_gates.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/tests/test_epic_handoff.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/plugin-audit/scripts/audit-workflow.js
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/plugin-authoring.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-19-principles-docs-cleanup-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/R6.md
+- CLAUDE.md
+- docs/philosophy/devbrew-harness-philosophy.md
+- .claude-plugin/marketplace.json
+- plugins/spec-distill/skills/pm-interview/SKILL.md
+- plugins/spec-distill/skills/pm-interview/references/finishing.md
+- plugins/spec-distill/skills/spec-review/SKILL.md
+- plugins/spec-distill/references/epic-handoff.md
+- plugins/spec-distill/references/conducting.md
+- plugins/spec-distill/references/conductor-dispatch.md
+- plugins/spec-distill/references/fresh-evidence.md
+- plugins/spec-distill/references/docreview-profiles/brief.md
+- plugins/spec-distill/references/docreview-profiles/design-doc.md
+- plugins/spec-distill/agents/doc-critic-web.md
+- plugins/spec-distill/templates/interview-brief-template.md
+- plugins/spec-distill/scripts/check_brief.py
+- plugins/spec-distill/scripts/check_bundle_coverage.py
+- plugins/spec-distill/tests/test_open_research.sh
+- plugins/spec-distill/tests/test_end_gates.sh
+- plugins/spec-distill/tests/test_epic_handoff.sh
+- plugins/plugin-audit/scripts/audit-workflow.js
+- docs/plugin-authoring.md
+- docs/superpowers/specs/2026-10-19-principles-docs-cleanup-design.md
+- docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/R6.md
 
 
 ### 조사 1 — coverage-mapper · R1 · 묶음 1
 
-계약(`<claims_contract>`)은 받았다. 전제 목록 `P<n>` 은 받지 못해 모든 `touches` 는 빈 배열이다. `id: RC<n>` 은 임시값이다. 레포 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first` 이고 `path` 는 그 기준 상대경로다.
+계약(`<claims_contract>`)은 받았다. 전제 목록 `P<n>` 은 받지 못해 모든 `touches` 는 빈 배열이다. `id: RC<n>` 은 임시값이다. 레포 루트는 `.claude/worktrees/existing-framework-first` 이고 `path` 는 그 기준 상대경로다.
 
 ```yaml
 derived_dimensions:
@@ -710,7 +710,7 @@ repo_claims:
 
 ### 조사 3 — repo-researcher · R1 · 묶음 1
 
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first (아래 path 는 모두 이 루트 기준 상대경로)
+레포 루트: .claude/worktrees/existing-framework-first (아래 path 는 모두 이 루트 기준 상대경로)
 
 ## 0. 한눈에
 
@@ -1505,19 +1505,19 @@ unanswered: "모든 문서 페이지를 다 훑지 못해 실험 딱지 기능 �
 ```
 
 레포에서 읽은 파일(절대 경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/project-init/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/quality-gates/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/plugin-audit/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/project-init/hooks/hooks.json
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/project-init/README.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/project-init/skills/project-init/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/.claude-plugin/plugin.json (나머지 세 플러그인의 같은 경로 포함)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/.claude-plugin/marketplace.json
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/CLAUDE.md
+- plugins/spec-distill/dependencies.md
+- plugins/project-init/dependencies.md
+- plugins/quality-gates/dependencies.md
+- plugins/plugin-audit/dependencies.md
+- plugins/project-init/hooks/hooks.json
+- plugins/project-init/README.md
+- plugins/project-init/skills/project-init/SKILL.md
+- plugins/spec-distill/.claude-plugin/plugin.json (나머지 세 플러그인의 같은 경로 포함)
+- .claude-plugin/marketplace.json
+- docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
+- docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.md
+- docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.md
+- CLAUDE.md
 
 
 ### 조사 5 — open-researcher · R1 · 묶음 1
@@ -2055,15 +2055,15 @@ unanswered: "찾지 못했거나 확인하지 못한 것 — (가) 소프트웨�
 - 실험 단계: Kubernetes · Node.js 는 운영에 쓰지 말라고 적고(단계별로 다르게), CNCF · OpenSSF 지침 · Anthropic 베타 문서는 금지 없이 누구에게 맞는지 · 무엇이 바뀔 수 있는지를 밝힌다.
 
 읽은 레포 파일(절대 경로).
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/CLAUDE.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/philosophy/devbrew-harness-philosophy.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/design-doc.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-19-principles-docs-cleanup-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-15-existing-framework-first-interview.md
+- CLAUDE.md
+- docs/philosophy/devbrew-harness-philosophy.md
+- plugins/spec-distill/skills/pm-interview/SKILL.md
+- plugins/spec-distill/references/epic-handoff.md
+- plugins/spec-distill/references/docreview-profiles/design-doc.md
+- plugins/spec-distill/dependencies.md
+- docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
+- docs/superpowers/specs/2026-10-19-principles-docs-cleanup-design.md
+- docs/superpowers/interview/2026-11-15-existing-framework-first-interview.md
 
 RC5 의 테스트 파일 두 개와 RC6 의 D33 원문, RC8 은 파일을 열지 않고 검색 결과의 해당 줄로만 확인했다.
 
@@ -2504,14 +2504,14 @@ repo_claims:
 
 읽은 레포 파일:
 
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/trivia-escape.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/design-doc.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-dependency-portability-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-15-existing-framework-first-interview.md
+- plugins/spec-distill/skills/pm-interview/SKILL.md
+- plugins/spec-distill/references/epic-handoff.md
+- plugins/spec-distill/references/trivia-escape.md
+- plugins/spec-distill/references/docreview-profiles/design-doc.md
+- plugins/spec-distill/dependencies.md
+- docs/superpowers/specs/2026-10-20-dependency-portability-design.md
+- docs/superpowers/interview/2026-11-13-conductor-context-economy-interview.md
+- docs/superpowers/interview/2026-11-15-existing-framework-first-interview.md
 
 Sources:
 
@@ -2793,20 +2793,20 @@ repo_claims:
 ```
 
 읽은 파일(절대 경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/CLAUDE.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/philosophy/devbrew-harness-philosophy.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/design-doc.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-15-existing-framework-first-interview.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-dependency-portability-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-19-interview-open-research-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md
+- CLAUDE.md
+- docs/philosophy/devbrew-harness-philosophy.md
+- plugins/spec-distill/skills/pm-interview/SKILL.md
+- plugins/spec-distill/references/epic-handoff.md
+- plugins/spec-distill/references/docreview-profiles/design-doc.md
+- plugins/spec-distill/dependencies.md
+- docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.md
+- docs/superpowers/interview/2026-11-15-existing-framework-first-interview.audit.md
+- docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
+- docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
+- docs/superpowers/specs/2026-10-20-dependency-portability-design.md
+- docs/superpowers/specs/2026-10-19-interview-open-research-design.md
+- docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md
+- docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md
 
 확인 수준 공시:
 - RC9 의 되풀이 다섯 가운데 r8 · review-engine-leftovers 는 절 전체를 읽었고, rules-docs-cleanup · interview-gate-leftovers · epic-parallel-recommend 는 해당 줄만 grep 으로 확인했다.
@@ -2938,7 +2938,7 @@ floor 넷과 파생 차원 여섯이 닫혔고 남은 것은 열린 질문 목�
 
 ### 조사 9 — repo-researcher · R5 · 묶음 3
 
-레포 루트(절대): /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first — 아래 `path` 는 모두 이 루트 기준 상대경로다. 구현(프로필 · skill 펜스 · 러너 · agent · 테스트)을 직접 읽고 썼다. `id` 는 임시값이다.
+레포 루트(절대): .claude/worktrees/existing-framework-first — 아래 `path` 는 모두 이 루트 기준 상대경로다. 구현(프로필 · skill 펜스 · 러너 · agent · 테스트)을 직접 읽고 썼다. `id` 는 임시값이다.
 
 ```yaml
 repo_claims:
@@ -3155,37 +3155,37 @@ unanswered: "① 설계문서 프로필을 `web: false` 로 둔 «이유» 는 �
 결정 연결은 좁게 달았다. OQ8(맞는지를 누가 무엇으로 판정하는가)에는 판정자 후보와 그 도구 범위에 닿는 주장을, OQ10(검토가 형식이 아니게 됐는지를 무엇으로 아는가)에는 「있는 것 검토」 절을 읽는 자리의 유무에 닿는 주장을 연결했다. OQ7 · OQ9 · OQ11 에 직접 닿는 근거는 이 질문 범위에서 나오지 않아 비워 뒀다.
 
 읽은 주요 파일(절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/design-doc.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/brief.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/CHANGELOG.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-09-06-document-review-redesign-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/plans/2026-09-08-docreview-design-doc-site.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/plans/2026-09-06-document-review-engine.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/archive/plans/2026-08-09-codex-usage-unification.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-09-06-document-review-redesign-interview.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-09-27-review-stopping-criterion-interview.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/spec-review/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/reviewing-brief/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/agents/doc-critic-web.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/shared/docreview/scripts/run_docreview_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/shared/docreview/scripts/docreview_state.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/shared/docreview/references/reviewing-document.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/README.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/shared/tests/test_docreview_codex.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/shared/tests/test_docreview_agents.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/shared/tests/test_docreview_copy_set.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/shared/tests/test_docreview_profiles.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/tests/test_overdesign_rubric.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/tests/test_web_kill_switch.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/tests/test_reviewing_brief_critic_select.sh
+- plugins/spec-distill/references/docreview-profiles/design-doc.md
+- plugins/spec-distill/references/docreview-profiles/brief.md
+- plugins/spec-distill/CHANGELOG.md
+- docs/superpowers/specs/2026-09-06-document-review-redesign-design.md
+- docs/superpowers/plans/2026-09-08-docreview-design-doc-site.md
+- docs/superpowers/plans/2026-09-06-document-review-engine.md
+- docs/archive/plans/2026-08-09-codex-usage-unification.md
+- docs/superpowers/interview/2026-09-06-document-review-redesign-interview.md
+- docs/superpowers/interview/2026-09-27-review-stopping-criterion-interview.audit.md
+- plugins/spec-distill/skills/spec-review/SKILL.md
+- plugins/spec-distill/skills/reviewing-brief/SKILL.md
+- plugins/spec-distill/agents/doc-critic-web.md
+- shared/docreview/scripts/run_docreview_codex_reviewer.sh
+- shared/docreview/scripts/docreview_state.py
+- shared/docreview/references/reviewing-document.md
+- plugins/spec-distill/references/epic-handoff.md
+- plugins/spec-distill/README.md
+- shared/tests/test_docreview_codex.sh
+- shared/tests/test_docreview_agents.sh
+- shared/tests/test_docreview_copy_set.sh
+- shared/tests/test_docreview_profiles.sh
+- plugins/spec-distill/tests/test_overdesign_rubric.sh
+- plugins/spec-distill/tests/test_web_kill_switch.sh
+- plugins/spec-distill/tests/test_reviewing_brief_critic_select.sh
 
 한계: 테스트는 읽기만 했고 돌리지 않았다(이 agent 에는 실행 도구가 없다) — 「RED 가 된다」 는 단언문과 입력을 읽어 낸 판단이다. Grep 은 심볼릭 링크를 건너뛰므로 `plugins/spec-distill/scripts/` 의 링크 배포본은 정본(`shared/docreview/scripts/`)으로 읽었다.
 
 
 ### 조사 10 — repo-researcher · R5 · 묶음 3
 
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first (아래 `path` 는 모두 이 루트 기준 상대경로)
+레포 루트: .claude/worktrees/existing-framework-first (아래 `path` 는 모두 이 루트 기준 상대경로)
 
 읽은 범위를 먼저 밝힌다. 이 실행에는 셸이 없어 `git log` 를 돌리지 못했다. 커밋 해시는 문서에 적힌 것만 옮겼다. 「있는 것 검토」 절이 있는 설계 11개는 그 절과 `## 결정 기록` 을 직접 읽었다. 그 절이 없는 나머지(specs 약 40개 · archive 설계 11개)는 전문을 읽지 않고 헤딩 · 결정 줄 · 기능 이름 grep 과 부분 읽기로 확인했다.
 
@@ -3394,42 +3394,42 @@ unanswered: "셋이다 — ① 셸이 없어 dependencies.md 행이 처음 들�
 
 **관련 파일 (절대경로)**
 
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/CLAUDE.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/philosophy/devbrew-harness-philosophy.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/references/finishing.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/tests/test_end_gates.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/quality-gates/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/project-init/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/plugin-audit/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/quality-gates/CHANGELOG.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/CHANGELOG.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-17-epic-conductor-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-dependency-portability-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-23-rules-docs-cleanup-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-11-roadmap-walking-skeleton-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-09-21-python-floor-and-uv-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-08-qg-v10-rebuild-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-19-principles-docs-cleanup-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-19-interview-open-research-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-21-interview-gate-leftovers-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-25-epic-parallel-recommend-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-07-27-spec-distill-brief-review-pipeline-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-15-state-storage-redesign-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/archive/specs/2026-07-19-plugin-audit-plugin-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/plans/2026-10-20-r8-plan2-gh-merge-dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/plans/2026-10-23-r9-plan2-cost-scale-disclosure.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-15-existing-framework-first-interview.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-15-existing-framework-first-interview.md
+- CLAUDE.md
+- docs/philosophy/devbrew-harness-philosophy.md
+- plugins/spec-distill/skills/pm-interview/SKILL.md
+- plugins/spec-distill/references/epic-handoff.md
+- plugins/spec-distill/skills/pm-interview/references/finishing.md
+- plugins/spec-distill/tests/test_end_gates.sh
+- plugins/spec-distill/dependencies.md
+- plugins/quality-gates/dependencies.md
+- plugins/project-init/dependencies.md
+- plugins/plugin-audit/dependencies.md
+- plugins/quality-gates/CHANGELOG.md
+- plugins/spec-distill/CHANGELOG.md
+- docs/superpowers/specs/2026-10-17-epic-conductor-design.md
+- docs/superpowers/specs/2026-10-20-dependency-portability-design.md
+- docs/superpowers/specs/2026-10-23-rules-docs-cleanup-design.md
+- docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
+- docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
+- docs/superpowers/specs/2026-10-11-roadmap-walking-skeleton-design.md
+- docs/superpowers/specs/2026-09-21-python-floor-and-uv-design.md
+- docs/superpowers/specs/2026-10-08-qg-v10-rebuild-design.md
+- docs/superpowers/specs/2026-10-19-principles-docs-cleanup-design.md
+- docs/superpowers/specs/2026-10-19-interview-open-research-design.md
+- docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md
+- docs/superpowers/specs/2026-10-21-interview-gate-leftovers-design.md
+- docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md
+- docs/superpowers/specs/2026-10-25-epic-parallel-recommend-design.md
+- docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md
+- docs/superpowers/specs/2026-07-27-spec-distill-brief-review-pipeline-design.md
+- docs/superpowers/specs/2026-10-15-state-storage-redesign-design.md
+- docs/archive/specs/2026-07-19-plugin-audit-plugin-design.md
+- docs/superpowers/plans/2026-10-20-r8-plan2-gh-merge-dependencies.md
+- docs/superpowers/plans/2026-10-23-r9-plan2-cost-scale-disclosure.md
+- docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.audit.md
+- docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.md
+- docs/superpowers/interview/2026-11-15-existing-framework-first-interview.audit.md
+- docs/superpowers/interview/2026-11-15-existing-framework-first-interview.md
 
 
 ### 조사 12 — open-researcher · R5 · 묶음 3
@@ -3445,7 +3445,7 @@ unanswered: "셋이다 — ① 셸이 없어 dependencies.md 행이 처음 들�
 - **brainstorming 의 「대안을 내놓고 추천을 붙이는 걸음」은 7.0.0 에 없다.** 7.0.1 에서 생겼고 7.0.2 에서 문장이 바뀌었다. 주문 (2) 가 묻는 걸음은 레포가 적은 판에는 없는 걸음이다.
 - 나머지 다섯 skill 의 점검 목록 · 계획 요구 문장은 7.0.0 과 7.0.2 사이에 달라지지 않았다(파일별 근거는 아래 E2).
 - **읽은 방법이 판마다 다르다.**
-  - 7.0.2 전문: 설치본 `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/…` 를 직접 읽었다. upstream v7.0.2 raw 와는 한 문장만 글자 대조했다.
+  - 7.0.2 전문: 설치본 `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/…` 를 직접 읽었다. upstream v7.0.2 raw 와는 한 문장만 글자 대조했다.
   - 7.0.0 · 7.0.1: `raw.githubusercontent.com` 의 태그 경로를 WebFetch 로 읽었다. 이 도구는 중간 모델이 125자 이하 조각으로 인용해 돌려준다. 그래서 7.0.0 · 7.0.1 인용은 조각 단위 글자 인용이고 줄바꿈 · 굵은 표시는 확인하지 못했다.
 - `check_deps.py` 는 돌리지 않았다(이 조사자는 셸이 없다). 「설치본이 레포가 적은 판과 다르다」는 폴더 이름 · plugin.json 으로만 본 것이다.
 
@@ -3889,7 +3889,7 @@ repo_claims:
     claim: >
       레포가 적은 superpowers 판은 7.0.0, 잰 날짜 2026-10-22, 강도 「알림」 이다. 판 칸은 「`check_deps.py measure`
       … 가 쓴다 — 손으로 고치지 않는다」(L8). 이 기기 설치본 폴더는
-      `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/` 하나뿐이다 — 적힌 판과
+      `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/` 하나뿐이다 — 적힌 판과
       깔린 판이 다르다(스크립트로는 확인하지 않았다).
     touches: []
     decides: []
@@ -4068,19 +4068,19 @@ unanswered: >
 
 ## 읽은 파일
 
-레포(루트 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first`):
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/dependencies.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/conductor-dispatch.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/conducting.md` (L30-68, L97-114)
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/references/finishing.md` (L436-570)
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/spec-review/SKILL.md` (L735-774)
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/epic-conductor/SKILL.md` (L165-179)
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/agents/integration-reviewer.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/design-doc.md` (L70-79, L104)
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/agents/doc-critic-web.md` (L56-63)
+레포(루트 `.claude/worktrees/existing-framework-first`):
+- `plugins/spec-distill/dependencies.md`
+- `plugins/spec-distill/references/epic-handoff.md`
+- `plugins/spec-distill/references/conductor-dispatch.md`
+- `plugins/spec-distill/references/conducting.md` (L30-68, L97-114)
+- `plugins/spec-distill/skills/pm-interview/references/finishing.md` (L436-570)
+- `plugins/spec-distill/skills/spec-review/SKILL.md` (L735-774)
+- `plugins/spec-distill/skills/epic-conductor/SKILL.md` (L165-179)
+- `plugins/spec-distill/agents/integration-reviewer.md`
+- `plugins/spec-distill/references/docreview-profiles/design-doc.md` (L70-79, L104)
+- `plugins/spec-distill/agents/doc-critic-web.md` (L56-63)
 
-superpowers 7.0.2 설치본(레포 밖, 루트 `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2`):
+superpowers 7.0.2 설치본(레포 밖, 루트 `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2`):
 - `RELEASE-NOTES.md` (L1-160)
 - `skills/brainstorming/SKILL.md` · `skills/brainstorming/builder-check-prompt.md`
 - `skills/writing-plans/SKILL.md`
@@ -4103,9 +4103,9 @@ superpowers 7.0.2 설치본(레포 밖, 루트 `/Users/jeonghokim/.claude/plugin
 조사 결과 — 과거 설계문서 셋이 직접 만든 것과, 설계 날짜에 있던 외부 후보. 확인한 날은 전부 2026-11-15. 판정은 하지 않았고 사실만 나란히 두었다.
 
 읽은 설계문서(절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-dependency-portability-design.md (R8)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md (R12)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md (R14)
+- docs/superpowers/specs/2026-10-20-dependency-portability-design.md (R8)
+- docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md (R12)
+- docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md (R14)
 
 ## 일 단위 요약 (설계문서 → 만든 것 → 찾은 후보)
 
@@ -5080,21 +5080,21 @@ unanswered: >
 **OQ11 에 가장 가까운 외부 근거**는 2606.28430 의 「죽은 라이브러리」(구현은 있는데 호출이 0)와 2606.03907 의 「import 만 되고 참조 없음」 구분입니다.
 
 **읽은 레포 파일(절대경로).**
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/measurements.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/flexibility-audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/token-baseline.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.md (및 같은 이름의 .audit.md)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-09-22-interview-research-specialization-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-09-06-interview-depth-redesign-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-09-21-designer-lens-review-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/scripts/check_bundle_coverage.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/agents/integration-reviewer.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/CHANGELOG.md (1425행 부근)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/philosophy/devbrew-harness-philosophy.md (P8)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/CLAUDE.md
+- docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/measurements.md
+- docs/superpowers/roadmaps/2026-10-11-persistent-explore-pm-decompose/flexibility-audit.md
+- docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/token-baseline.md
+- docs/superpowers/interview/2026-10-11-persistent-explore-pm-decompose-interview.md (및 같은 이름의 .audit.md)
+- docs/superpowers/specs/2026-09-22-interview-research-specialization-design.md
+- docs/superpowers/specs/2026-09-06-interview-depth-redesign-design.md
+- docs/superpowers/specs/2026-09-21-designer-lens-review-design.md
+- docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
+- plugins/spec-distill/references/epic-handoff.md
+- plugins/spec-distill/scripts/check_bundle_coverage.py
+- plugins/spec-distill/agents/integration-reviewer.md
+- plugins/spec-distill/skills/pm-interview/SKILL.md
+- plugins/spec-distill/CHANGELOG.md (1425행 부근)
+- docs/philosophy/devbrew-harness-philosophy.md (P8)
+- CLAUDE.md
 
 Sources:
 - [FRC — Improving the quality of 'comply or explain' reporting (March 2026)](https://www.frc.org.uk/docs/9178/html/)

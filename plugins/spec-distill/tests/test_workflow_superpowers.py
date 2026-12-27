@@ -93,7 +93,10 @@ class OnePlaceForTheTaskShape(unittest.TestCase):   # AC17 — 변환기 밖에 
 class OneRulingRule(unittest.TestCase):   # R3 AC18 — 판정 줄 규칙 하나(Q1 = 가)
     CASES = (("- Ruling: 가", "가"), ("Ruling: 나", "나"), ("Task 3: Ruling: 다", "다"),
              ("- **Ruling: 라**", "라**"), ("- parked — x — Ruling: 마", "마"),
-             ("원장의 `Ruling:` 줄을 읽는다", "` 줄을 읽는다"), ("판정 없음", None), ("Ruling:", None))
+             ("원장의 `Ruling:` 줄을 읽는다", "` 줄을 읽는다"), ("판정 없음", None), ("Ruling:", None),
+             ("Ruling 3: 가", "가"), ("Ruling R-T1a: 가", "가"), ("Ruling F1 (T5/T6): 가", "가"),
+             ("- **Ruling 3:** 가", "가"), ("**Ruling:** 가", "가"), ("**Ruling:**", None),
+             ("Ruling out: 가", None), ("Ruling 3 — 가", None))
 
     def test_the_rule(self):
         for line, said in self.CASES:
@@ -103,9 +106,23 @@ class OneRulingRule(unittest.TestCase):   # R3 AC18 — 판정 줄 규칙 하나
         text = "\n".join(line for line, _said in self.CASES)
         picked = [l for l, s in self.CASES if s is not None]
         self.assertEqual(cs.ledger_rulings(text), [l.strip() for l in picked])
-        self.assertEqual(WS.ledger_lines(text, 3), ["Ruling: " + s for _l, s in self.CASES if s is not None])
+        self.assertEqual(WS.ledger_lines(text, 3),   # 같은 글을 내는 줄은 한 번만
+                         list(dict.fromkeys("Ruling: " + s for _l, s in self.CASES if s is not None)))
         with mock.patch.object(WS, "ruling_said", return_value=None):   # 함수를 바꾸면 둘의 답이 함께 바뀐다
             self.assertEqual((cs.ledger_rulings(text), WS.ledger_lines(text, 3)), ([], []))
+
+    def test_line_separators_inside_a_ruling_do_not_cut_it(self):
+        text = "- Ruling: 앞\u2028뒤\x0b끝\r\n- Task 1: complete (commits aaaaaaa..bbbbbbb)\r\n"
+        self.assertEqual(cs.ledger_rulings(text), ["- Ruling: 앞\\u2028뒤\\x0b끝"])
+        self.assertEqual(WS.ledger_lines(text, 1), ["Ruling: 앞\\u2028뒤\\x0b끝", "Task 1/1: 끝 — bbbbbbb"])
+
+    def test_every_splitlines_separator_is_shown_not_cut(self):
+        for sep, shown in (("\r", "\\r"), ("\x0b", "\\x0b"), ("\x0c", "\\x0c"), ("\x1c", "\\x1c"), ("\x1d", "\\x1d"),
+                           ("\x1e", "\\x1e"), ("\x85", "\\x85"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+            with self.subTest(sep=repr(sep)):
+                text = "- Ruling: 앞%s뒤\n" % sep
+                self.assertEqual(cs.ledger_rulings(text), ["- Ruling: 앞%s뒤" % shown])
+                self.assertEqual(WS.ledger_lines(text, 1), ["Ruling: 앞%s뒤" % shown])
 
     def test_result_file_grammar_is_unchanged(self):   # 결과 파일 기계 줄은 줄 머리 — 형식 정본의 계약 · 빈 판정 줄도 지금처럼 판정
         r = F.parse_result("---\ntype: job-result\nstage: plan\nattempt: 1\nrole: worker\nhead: %s\nbundle_at: %s\njob_at: %s\n---\n\nRuling: 가\nRuling:\n메모 — Ruling: 나\n" % (("a" * 40,) * 3))

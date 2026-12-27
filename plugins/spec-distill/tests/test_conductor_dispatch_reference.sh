@@ -55,6 +55,11 @@ TPL="$(sec '## 틀')"
 for lit in '### 계획 agent' '### 구현 agent' '### 이어 부르기'; do
   assert_contains "$TPL" "$lit" "틀: $lit"
 done
+# 이어 부르기의 차례 — 번호를 보기 전에 표시를 지우면 일하는 자리를 다음 시작이 거둔다
+RESUME="$(printf '%s\n' "$TPL" | awk '$0=="### 이어 부르기"{f=1;next} f&&/^### /{exit} f&&/^[0-9]+\. /')"
+for pair in '등록 줄:1' '$CLAUDE_PID:2' 'devbrew-keep.txt:3'; do
+  assert_eq "$(printf '%s\n' "$RESUME" | grep -nF -- "${pair%:*}" | cut -d: -f1 | tr '\n' ' ')" "${pair##*:} " "이어 부르기: 「${pair%:*}」 은 걸음 ${pair##*:} 에만 있다"
+done
 assert_contains "$TPL" 'check_bundle_coverage.py --plan' "계획 틀: --plan 대조"
 once '## 늘 싣는 것' '기계 상태의 `확인한 끝` 절과 상태 브랜치는 쓰지 않는다'
 for t in '### 계획 agent' '### 구현 agent' '### team 형식 — 계획 · 구현 담당자'; do
@@ -111,7 +116,7 @@ assert_eq "$(grep -m1 '^## ' "$F")" "## 무엇으로 돌리나" "무엇으로 �
 assert_not_contains "$(head -3 "$F")" '하위 agent 에게 보내는 글' "제목: 담당자에게(옛 제목 없음)"
 RUN="$(sec '## 무엇으로 돌리나')"
 # Ruling: 옛 문장 그대로 — 「`subagent-driven-development` skill」 을 다른 테스트가 물지 않는다
-for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어)' '품질 게이트 담당자' '다른 모델(codex)' '있는 codex 러너로만' '스크립트 걸음' \
+for lit in '쓰기 권한 없는 리뷰어(통합 리뷰어)' '품질 게이트 담당자' '다른 모델(codex)' '`scripts/codex_review.py` 로만 부른다' '스크립트 걸음' \
            '`$HC_TERMINAL_ID`' '둘 중 하나라도 없으면 하위 agent 길로 간다' '「herdr 가 없어 하위 agent 로 보낸다」' \
            '문서에는 등급 이름만 쓰고 모델 이름은 설정에 둔다' '`python3 "<SD>"/scripts/model_tier.py tier <등급 키> --leader "<리더 모델>"`' \
            '크기 · 위험에 따라 옮겨도 센 아래로 고르지 않는다(센 바닥 — `docs/plugin-authoring.md`)' '걸음표에는 칸을 더하지 않는다'; do
@@ -234,7 +239,7 @@ assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '--force' || true)" "0" "AC11: 
 assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- 'git worktree remove <그 서버의 worktree>' || true)" "1" "AC11: 지우는 명령 「git worktree remove <그 서버의 worktree>」 가 한 번(양의 짝)"
 assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- '「<그 서버의 묶음 파일> 을 시작 묶음의 출력으로 읽는다 — 시작 묶음 명령을 돌리지 않는다.」' || true)" "1" "AC11: team 틀 대체 줄이 한 번"
 for lit in '명령이 실패하면 그 걸음에서 띄우지 않고 사용자에게 알린다' '새로 만들지 않고 그 worktree 를 쓴다' \
-           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지 명령 줄을 내기 전에' \
+           '그 서버에 이 브랜치 worktree 의 자원 줄' 'origin 을 받아 ff 로 맞춘다' '세션을 닫기 전 · 머지를 묻기 전 · 머지하기 직전에' \
            '(`hc exec --on <서버> rm <그 경로>`)'; do
   assert_eq "$(printf '%s\n' "$RTXT" | grep -cF -- "$lit" || true)" "1" "AC11: 다른 서버 지시서에 「${lit}」 가 한 번"
 done
@@ -255,4 +260,19 @@ assert_eq "$(remote_fetch "$S1SRC")" "yes" "걸음 1: 다른 서버 담당자의
 assert_eq "$(remote_fetch '머지 앞 리뷰에 매인 줄은 다시 보내지 않는다. 그 줄의 담당자가 다른 서버에서 돌았으면 보기 전에 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:다른 서버에서 돈 담당자,\`<서버>:<경로>\`,결과 파일,처리 파일,보기 전에는 언제나,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(가): 「그 줄」 로 되돌린 문장을 잡는다"
 assert_eq "$(remote_fetch '이 불릿에서 결과 파일이 있는지 볼 때마다(원천에 없는 줄 · 표에 없는 끝난 내 자식 · 지울 줄) 그 담당자가 다른 서버에서 돌았으면(표의 줄은 worktree 칸이 `<서버>:<경로>` 다) 보기 전에 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:다른 서버에서 돈 담당자,처리 파일,보기 전에는 언제나,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(나): 갈래 셋만 나열하고 머지 앞 리뷰 갈래를 뺀 문장을 잡는다"
 assert_eq "$(remote_fetch '다른 서버에서 돈 담당자의 결과 파일을 이 기계에서 보기 전에는 언제나 그 서버의 파일과 브랜치를 먼저 가져온다.')" "빠짐:\`<서버>:<경로>\`,처리 파일,\`qg_review_state.py next\` 를 부르기 전" "양성 대조(다): 처리 파일 · next 조각이 빠진 문장을 잡는다"
+# 근본 해결 — 담당자 틀 둘이 원인을 먼저 찾고, 승인된 요청의 범위를 넘으면 고치지 않고 돌려보낸다. qg 지적을 고치는 중이면 멈추지 않는다
+for t in '### 구현 agent' '### team 형식 — 계획 · 구현 담당자'; do
+  blk="$(printf '%s\n' "$TPL" | awk -v h="$t" '$0==h{f=1;next} f&&/^### /{exit} f')"
+  # team 틀은 계획 걸음과 한 틀을 쓴다 — 구현 걸음 줄 안에서만 본다
+  case "$t" in *team*) blk="$(printf '%s\n' "$blk" | grep '^구현 걸음이면: ' || true)" ;; esac
+  for lit in '버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저' '승인된 요청의 범위를 넘으면 고치지 않고 멈춰' '요약에 적어 돌려보낸다' \
+             '계획에 있어도 사용자가 뒤에 뺀 수정은 하지 않는다' '원인과 근본 해결안을' '요청 안에서 계획만 바꾸면' '계획을 바꾸는 지금의 절차로 간다.' \
+             'qg 지적을 돌려받아 고치는 중이면 멈추지 않고' '「손대지 않음」 과 사유로 적고 나머지를 계속한다' '구현을 하위 agent 에게 맡기면 보내는 글에도 이 규칙과 사용자가 정한 범위를 싣는다'; do
+    assert_contains "$blk" "$lit" "근본 해결: ${t} 틀 — $lit"
+  done
+done
+# 승인 뒤 사용자가 좁힌 범위 — 구현 agent 는 새로 보내므로 그 말이 보낸 글에 실려야 닿는다(team 틀은 과제의 결정 기록이 싣는다)
+IMPL="$(printf '%s\n' "$TPL" | awk '$0=="### 구현 agent"{f=1;next} f&&/^### /{exit} f')"
+assert_contains "$IMPL" '<사용자가 따로 정한 말이 있을 때만> 사용자가 정한 말' "구현 agent 틀에 사용자가 따로 정한 말을 싣는 칸이 있다"
+assert_contains "$(grep '^- 구현 agent 는 새로 보낸다' "$F")" '사용자가 따로 정한 말' "구현 agent 의 입력에 사용자가 따로 정한 말이 든다"
 finish

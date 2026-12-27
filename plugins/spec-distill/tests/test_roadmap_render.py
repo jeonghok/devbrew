@@ -236,6 +236,23 @@ class Render(unittest.TestCase):
         self.assertEqual(rows, want)
 
 
+class ResolvedAnswer(unittest.TestCase):
+    """해결된 질문의 줄은 답이 적힌 §3 에서 읽는다."""
+
+    def test_resolved_question_carries_its_answer(self):
+        s0 = "- OQ3 [열림] — 셋째 질문\n- OQ5 [해결 ⟨S2⟩] — 다섯째 질문\n"
+        s3 = "- OQ3: 셋째 질문\n"
+        self.assertIn(s0, MINI_BRIEF)
+        self.assertIn(s3, MINI_BRIEF)
+        brief = MINI_BRIEF.replace(s0, "- OQ1 [해결 ⟨S2⟩] — 무엇을 쓸까\n- OQ2 [열림] — 언제 쓸까\n"
+                                       "- OQ4 [해결 ⟨S2⟩] — 어디에 쓸까\n")
+        brief = brief.replace(s3, "- OQ1 [해결 ⟨S2⟩]: 무엇을 쓸까 — 해결: 가를 쓴다\n- OQ2 [열림]: 언제 쓸까 — 조사 중\n")
+        lines = R.index_brief(brief, MINI_AUDIT).lines
+        self.assertEqual(lines["OQ1"], "- OQ1 [해결 ⟨S2⟩]: 무엇을 쓸까 — 해결: 가를 쓴다")
+        self.assertEqual(lines["OQ2"], "- OQ2 [열림] — 언제 쓸까")
+        self.assertEqual(lines["OQ4"], "- OQ4 [해결 ⟨S2⟩] — 어디에 쓸까")   # §3 에 없으면 §0 의 줄
+
+
 class Section4RcIndex(unittest.TestCase):
     """§4 항목 첫 줄의 RC 는 그 항목(첫 줄 + 들여 쓴 본문 줄)으로 색인된다."""
     HOOK = "- 둘을 한 줄에 «zeta» · «alpha» — [취함] [→ OQ3]\n"
@@ -539,6 +556,62 @@ class TeamParts(unittest.TestCase):
             self.assertRaises(ValueError, R.bundle_parts, self.rows[1], self.idx)
         finally:
             R.team_files.SOURCE_PARTS = saved
+
+    def parts(self, ids, s5=None, s4=""):
+        """MINI_BRIEF 의 §5 본문을 s5 로 바꾸거나 §4 첫 항목에 본문 s4 를 달아, 배정 번호가 ids 인 A1 의 칸을 낸다."""
+        brief = MINI_BRIEF
+        if s5 is not None:
+            head, rest = brief.split("## 5. 기각 · Blind Spots\n\n")
+            brief = head + "## 5. 기각 · Blind Spots\n\n" + s5 + "\n## 6." + rest.split("\n## 6.")[1]
+        brief = brief.replace("[→ OQ3]\n\n## 5.", "[→ OQ3]\n" + s4 + "\n## 5.")
+        row = self.rows[1]
+        row.ids = ids
+        return R.bundle_parts(row, R.index_brief(brief, MINI_AUDIT))[1]
+
+    NUMBERED_RISK = "- 위험 K1 — 숨은 가정: 가정 하나 [RC1]\n"
+
+    def test_risk_named_by_two_ids_appears_once(self):
+        rest = self.parts(["RC1", "K1"], s5=self.NUMBERED_RISK)["기각 · 위험"]
+        self.assertEqual(sum("가정 하나" in line for line in rest), 1)
+        self.assertIn("- K1 — 위험 — 숨은 가정: 가정 하나 [RC1]", rest)
+
+    def test_risk_named_only_by_rc_stays(self):
+        rest = self.parts(["RC1"], s5=self.NUMBERED_RISK)["기각 · 위험"]
+        self.assertEqual(sum("가정 하나" in line for line in rest), 1)
+
+    def test_unnumbered_risks_with_same_rc_both_stay(self):   # K 번호가 없는 옛 brief — 다른 위험 둘이 같은 RC 를 든다
+        s5 = "- 위험 — 숨은 가정: 가정 하나 [RC1]\n- 위험 — 실패 양식: 실패 하나 [RC1]\n"
+        rest = self.parts(["RC1"], s5=s5)["기각 · 위험"]
+        self.assertEqual(sum("위험 — " in line for line in rest), 2)
+
+    UNNUMBERED_RISKS = "- 위험 — 숨은 가정: 가정 하나 [RC1]\n- 위험 — 실패 양식: 실패 하나\n"   # 줄 순서로 K1 · K2
+
+    def test_unnumbered_risk_carried_by_its_k_appears_once(self):
+        rest = self.parts(["RC1", "K1"], s5=self.UNNUMBERED_RISKS)["기각 · 위험"]
+        self.assertEqual(rest, ["- K1 — 위험 — 숨은 가정: 가정 하나 [RC1]"])
+
+    def test_unnumbered_risk_with_another_k_assigned_stays(self):
+        rest = self.parts(["RC1", "K2"], s5=self.UNNUMBERED_RISKS)["기각 · 위험"]
+        self.assertEqual(rest, ["- 위험 — 숨은 가정: 가정 하나 [RC1]", "- K2 — 위험 — 실패 양식: 실패 하나"])
+
+    def test_section4_body_keeps_indent(self):
+        got = self.parts(["«alpha»"], s4="    네 칸 본문\n")["웹 근거"]
+        self.assertIn("\n    네 칸 본문", "\n".join(got))
+
+    def test_section4_first_bullet_keeps_its_indent(self):   # 절의 첫 불릿이 두 칸, 본문이 여섯 칸
+        item = "  - 들여 쓴 «gamma» — [중립] — 이유 [→ 없음]\n      여섯 칸 본문"
+        start = MINI_BRIEF.index("## 4.")
+        body = MINI_BRIEF.index("\n\n", start) + 2
+        brief = MINI_BRIEF[:body] + item + "\n" + MINI_BRIEF[body:]
+        row = self.rows[1]
+        row.ids = ["«gamma»"]
+        got = R.bundle_parts(row, R.index_brief(brief, MINI_AUDIT))[1]["웹 근거"]
+        self.assertEqual(got, [item])
+
+    def test_section4_body_is_not_taken_from_outside_the_item(self):   # 항목 밖에 같은 글의 들여 쓴 줄이 앞서 있다
+        head = "- 둘째 «beta» — [중립] — 이유 [→ 없음]"
+        got = self.parts(["«beta»"], s4="산문 줄\n  같은 본문\n" + head + "\n    같은 본문\n")["웹 근거"]
+        self.assertEqual(got, [head + "\n    같은 본문"])
 
     def team_roadmap(self):
         return ("---\ntype: roadmap\nlayout: team\nsource_brief: b.md\n---\n\n## 에픽\n\n" + R.render_block(

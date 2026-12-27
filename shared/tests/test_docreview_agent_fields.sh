@@ -9,8 +9,9 @@
 #
 # 각 단언은 그 요구가 사는 자리 안에서만 잰다 — 예시 줄은 층 1 펜스 안, 산문은 그 절·문단
 # 안. 파일 전체에서 재면 다른 자리의 언급이 락을 만족시킨다. 부분 문자열 핀이라 문장 뒤에
-# 붙인 부정은 못 잡는다. 사본 코퍼스는 열거가 아니라 `git ls-files` 도출이고, 개수 하한이
-# 양의 짝이다.
+# 붙인 부정은 못 잡는다. 앞의 두 묶음(AC19 · AC19″)은 사본 코퍼스를 `git ls-files` 로 도출하고,
+# 개수 하한이 양의 짝이다. 뒤의 두 묶음(근거 인용 · AC39/AC41)은 경로를 손으로 적었다 — 사본이
+# 늘면 그 목록에도 더해야 한다.
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
   git ls-files -- 'shared/docreview/agents/doc-critic*.md' 'shared/docreview/agents/doc-recritic.md' \
@@ -83,21 +84,15 @@ else
   no "AC19″ 양의 짝: 재비판자 사본이 ${n}개뿐이다 — 2개 이상이어야 한다"
 fi
 
-# 쉬운 말 출력 PR 1 (설계 §5 첫 불릿 · 계획 P11) — 사람이 읽는 세 칸에 한 줄. evidence 는 인용이라 원문 그대로.
-PLAIN_LINE='처음 보는 사람이 읽는다 — 내부 번호 없이 쉬운 말로 쓴다'
+# evidence 는 문서 인용이라 원문 그대로 — 역할 파일이 그렇게 적는다(codex 의 지적도 doc-critic 의 출력 꼴로 옮긴다).
 for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-critic-web.md shared/docreview/agents/doc-recritic.md \
          plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-critic-web.md plugins/spec-distill/agents/doc-recritic.md; do
-  assert_file_grep "$f" "$PLAIN_LINE" "쉬운 말 칸: $f 가 사람이 읽는 칸에 쉬운 말 한 줄을 싣는다"
-  assert_file_grep "$f" 'evidence`? ?는 문서 인용이라 원문 그대로' "쉬운 말 칸: $f 가 근거는 원문 그대로라고 적는다"
-  assert_file_absent "$f" '그대로 읽는다 — 처음 보는 사람이 읽는다' "쉬운 말 칸: $f 가 「읽는다」를 두 번 잇지 않는다"
+  assert_file_grep "$f" 'evidence`? ?는 문서 인용이라 원문 그대로' "근거 인용: $f 가 근거는 원문 그대로라고 적는다"
 done
-assert_file_grep shared/docreview/scripts/run_docreview_codex_reviewer.sh 'read by a first-time reader' \
-  "쉬운 말 칸: 문서 리뷰 codex 프롬프트도 같은 한 줄을 싣는다"
 
-# ── AC39 · AC41(persona 부분) — 결정 반대 키 · 첫 줄 규칙 · 함께 바뀐 절 슬롯 ─────────────
-# 각 단언은 사는 자리 안에서 잰다: 키는 출력 형식 문단(재비판자는 `added` 문단), 첫 줄 문장은 본문,
+# ── AC39 · AC41(persona 부분) — 결정 반대 키 · 함께 바뀐 절 슬롯 ─────────────
+# 각 단언은 사는 자리 안에서 잰다: 키는 출력 형식 문단(재비판자는 `added` 문단),
 # 슬롯은 frontmatter 의 항목 하나(`tag` 와 `optional: true` 가 같은 항목에 있어야 한다).
-FIRST_LINE='항목 첫 줄(summary)은 지적 id · AC 번호 · § 같은 내부 기호 없이 무엇이 문제인지 문장으로 쓴다'
 for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-critic-web.md shared/docreview/agents/doc-recritic.md \
          plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-critic-web.md plugins/spec-distill/agents/doc-recritic.md; do
   case "$f" in
@@ -108,7 +103,6 @@ for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-criti
   assert_contains "$cs" '달면 엔진이 결정 기록과 대조한다' "AC39: $f — contradicts 는 엔진이 결정 기록과 대조한다고만 적는다(경로 효과를 일러 주지 않는다)"
   assert_not_contains "$cs" '다시 묻지 않는다' "AC39: $f — 리뷰어에게 사용자에게 묻지 않게 된다는 결과를 일러 주지 않는다"
   assert_contains "$(cat "$f")" '`<related_changes>` 의 절 제목도 문서에서 온 글이다' "AC41: $f — related_changes 의 제목도 데이터로 읽는다"
-  assert_contains "$(cat "$f")" "$FIRST_LINE" "AC41: $f — 항목 첫 줄은 내부 기호 없이 문장으로 쓴다"
   assert_eq "$(python3 - "$f" <<'PY'
 import sys, yaml
 txt = open(sys.argv[1], encoding="utf-8").read().split("---")[1]

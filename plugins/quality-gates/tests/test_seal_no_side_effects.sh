@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
+# guards: shared/worktree/seal-worktree.sh shared/worktree/qg-worktree.sh
 # test_seal_no_side_effects.sh — scripts/seal-worktree.sh (설계 §6.4.1, AC14).
 #
 # 회귀 락의 핵심은 **봉인 트리에 임시 인덱스 파일이 없다** 이다 — 설계의 실측이
 # 정확히 그 결함(인덱스를 리포 안 추적 자리에 두면 봉인 트리에 들어간다)을 잡았다.
 # 위치가 아니라 **결과**를 잰다.
 set -u
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' shared/worktree/seal-worktree.sh shared/worktree/qg-worktree.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 SEAL="$PLUGIN_ROOT/scripts/seal-worktree.sh"
@@ -41,22 +43,6 @@ case_seal_content() {
   assert_not_grep "$names" '^b\.txt$'    "삭제가 봉인 트리에 반영된다"
   assert_not_grep "$names" '^\.claude/'  "git-ignored 자리는 봉인 트리에 없다"
   assert_grep "$(git show "$B:a.txt")" 'uncommitted' "미커밋 수정이 봉인 트리에 든다"
-  cleanup
-}
-
-# ★ AC14 의 핵심 — 실측 결함의 회귀 락. **지금은 늘 참이다** — 인덱스가 `.git` 안에만
-# 사는 정상 경로에서는 봉인 트리에 이 이름이 들어올 길이 구조적으로 없다. 이 락이
-# 실제로 발동하는 형태(gitdir 자체가 워킹트리 하위로 reachable 해진 경우)는
-# `case_authoritative_guard_dies_when_index_reachable` 가 갖는다.
-case_no_index_in_tree() {
-  mk_repo
-  echo "x" >> a.txt
-  local B; B=$(bash "$SEAL" seal "$SID")
-  assert_grep "$B" '^[0-9a-f]{40}$' "봉인 커밋이 40자 hex 다(전제 확인)"
-  local names; names=$(git ls-tree -r --name-only "$B")
-  assert_grep "$names" '^a\.txt$' "봉인 트리가 비어 있지 않다(전제 확인)"
-  assert_not_grep "$names" "(qg-)?seal-${SID:0:8}[^/]*\.index" "봉인 트리에 임시 인덱스 파일이 없다"
-  assert_not_grep "$names" '\.lock$'        "봉인 트리에 인덱스 lock 파일이 없다"
   cleanup
 }
 
@@ -105,6 +91,23 @@ case_index_file_cleaned_up() {
   local left; left=$(find "$(git rev-parse --git-dir)" -name 'qg-seal-*' 2>/dev/null | grep -c .)
   assert_eq "$left" "0" "봉인 후 임시 인덱스 파일이 남지 않는다"
   cleanup
+}
+
+# 강제로 끊긴 봉인이 남긴 것은 하루 뒤의 봉인이 치운다. 새것(도는 봉인의 것일 수 있다)과 다른 이름은 그대로다.
+case_old_leftovers_are_removed() {
+  local name kind
+  for kind in "보통 레포" "\`.git\` 이 링크인 레포"; do
+    mk_repo
+    for name in qg-seal-aaaaaaaa.1.index qg-seal-aaaaaaaa.1.index.lock qg-seal-bbbbbbbb.2.index qg-seal-notes index.old; do
+      : > ".git/$name"
+      case "$name" in *bbbbbbbb*) ;; *) touch -t 202001010000 ".git/$name" ;; esac
+    done
+    [ "$kind" = "보통 레포" ] || { mv .git "$REPO.git" && ln -s "$REPO.git" .git; }
+    assert_grep "$(bash "$SEAL" seal "$SID")" '^[0-9a-f]{40}$' "남은 것이 있어도 봉인한다(${kind})"
+    assert_eq "$(cd .git && ls -d qg-seal-* index.old | tr '\n' ' ')" "index.old qg-seal-bbbbbbbb.2.index qg-seal-notes " "하루 넘은 봉인 인덱스와 lock 만 지운다(${kind})"
+    rm -rf "$REPO.git"
+    cleanup
+  done
 }
 
 # 흔한 사용자 리포 — .claude/ 를 무시하지 않는다(.claude/settings.json 을 커밋한다).
@@ -205,8 +208,7 @@ case_seal_preserves_head_tracked_file_in_namespace() {
 # 자체를 워킹트리 하위의 평범한 디렉터리로 옮기는 것(--separate-git-dir)이다 — 그러면
 # `--git-path` 가 그 디렉터리 밑을 가리키고, 이름이 `.git` 이 아니므로 git 의 내장
 # 스킵을 안 받아 `add -A`(어느 갈래든)가 그 안의 임시 인덱스까지 walk 해서 줍는다.
-# 이것이 AC14 실측 결함을 재현하는, 위 case_no_index_in_tree/case_seal_succeeds_…
-# 가 «못» 재현하는 유일한 픽스처다.
+# 이것이 AC14 실측 결함을 재현하는, 위 case_seal_succeeds_… 가 «못» 재현하는 유일한 픽스처다.
 case_authoritative_guard_dies_when_index_reachable() {
   local R; R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") || exit 1; cd "$R" || exit 1
   git init -q --separate-git-dir="$R/gd" .
@@ -248,8 +250,8 @@ case_usage() {
   cleanup
 }
 
-for c in case_seal_content case_no_index_in_tree case_no_side_effects \
-         case_index_file_cleaned_up case_seal_succeeds_when_claude_dir_not_ignored \
+for c in case_seal_content case_no_side_effects \
+         case_index_file_cleaned_up case_old_leftovers_are_removed case_seal_succeeds_when_claude_dir_not_ignored \
          case_seal_excludes_qg_namespace case_seal_excludes_qg_namespace_when_ignored \
          case_seal_succeeds_with_unreadable_file_in_namespace \
          case_seal_preserves_head_tracked_file_in_namespace \

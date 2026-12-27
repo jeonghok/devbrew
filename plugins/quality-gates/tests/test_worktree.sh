@@ -5,8 +5,10 @@
 # so a worktree run cannot leak into (or read from) its origin repo.
 #
 # Uses bash assertions; no external test framework. Mirrors test_setup_qg.sh
-# style. All side effects are confined to a per-test mktemp dir which acts
-# as both a throwaway git repo and a $HOME for legacy-fallback isolation.
+# style. All side effects are confined to a per-test mktemp dir that holds a
+# throwaway git repo. HOME points into it only while setup-qg.sh runs, so
+# that git inside setup does not read the user's ~/.gitconfig. Creating the
+# throwaway repo (make_repo_with_worktree) still reads it.
 
 set -u
 
@@ -117,13 +119,11 @@ for agent in security-reviewer code-recritic; do
   fi
 done
 
-# --- Test 7: codex-reviewer is a script, not an agent; the script uses CLAUDE_PLUGIN_ROOT ---
+# --- Test 7: codex 는 agent 가 아니라 codex_review.py 가 띄운다 ---
 if [[ -f "$PLUGIN_DIR/agents/codex-reviewer.md" ]]; then
   no "T7: codex-reviewer.md should be absent (codex-reviewer is a script now)"
-elif grep -q '\$REPO_ROOT/plugins/quality-gates' "$PLUGIN_DIR/scripts/run_codex_reviewer.sh" 2>/dev/null; then
-  no "T7: run_codex_reviewer.sh still references \$REPO_ROOT/plugins/quality-gates (breaks outside devbrew)"
 else
-  ok "T7: codex-reviewer migrated to script; script uses \${CLAUDE_PLUGIN_ROOT} (devbrew-portable)"
+  ok "T7: codex-reviewer is a script, not an agent"
 fi
 
 # --- Summary ---

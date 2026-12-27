@@ -16,6 +16,7 @@ SCRIPTS="${SCRIPTS:-$REPO_ROOT/plugins/spec-distill/scripts}"
 . "$HERE/fixtures/docreview/cases.sh"
 case_anchor_snapshot_shape
 case_anchor_slug_rules
+case_anchor_fence_kinds
 case_T44_headingless
 case_T44b_headingless_freeze_inactive
 case_anchor_diff_and_exempt

@@ -355,7 +355,7 @@ AC19 확인: 리뷰가 과제마다 「테스트 먼저 · RED 확인 · 커밋 
 - [ ] **Step 2:** 공유 잠금 아래 전체 스위트 → `$HOME/.claude/sdd-mirror/r9/plan1-after.txt`. 기준선에 없던 `FAILED` 줄은 이 계획의 몫이다 — 고치고 다시 돈다.
 - [ ] **Step 3: 마지막 전체 리뷰.** 고른 실행 방식의 마지막 리뷰(가장 강한 모델 · 쓰기 권한 없는 리뷰어)에 설계문서 `## Acceptance Criteria` 절의 「계획 1」 AC1~AC10 과 「공통」 AC19~AC21 전문을 그대로 싣고, AC 마다 한 줄씩 `AC<n>: <구현됨 | 미룸 | 빠짐> — <근거>` 로 보고하게 한다. 함께 묻는다: 과제 사이 이음매(Task 1 의 `FACT` 문장과 Task 8 README 문장이 같은지 · 합치기 뒤 사본 동기화 · 브랜치 정규식과 CLAUDE.md :14 가 같은 접두를 말하는지), 계획이 쓴 테스트 코드(plan-mandated 라벨)의 이빨, 보안-민감 편집 둘. 보고를 git 이 추적하지 않는 `$HOME/.claude/sdd-mirror/r9/plan1-ac-report.md` 에 적는다.
 - [ ] **Step 4: 미룸.** `미룸` · `빠짐` 판정과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 한 행씩 올린다. project-init 템플릿 `templates/github-flow/branch-strategy.md` :70 의 낡은 훅 문장(「`git checkout -b` · `git switch -c` 로 만든 이름만 확인한다」 — 지금 훅은 reflog 로 `worktree add -b` 도 잡는다)을 한 행으로 올린다(받는 곳은 지휘자가 정한다 — 「지휘자」로 적는다).
-- [ ] **Step 5:** PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/7.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-10-23-rules-docs-cleanup-design.md $HOME/.claude/sdd-mirror/r9/plan1-ac-report.md --acs "AC1~AC10 · AC19~AC21"` 를 돌려 경고를 사용자에게 쉬운 말로 보인다.
+- [ ] **Step 5:** PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/7.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-10-23-rules-docs-cleanup-design.md $HOME/.claude/sdd-mirror/r9/plan1-ac-report.md --acs "AC1~AC10 · AC19~AC21"` 를 돌려 경고를 사용자에게 쉬운 말로 보인다.
 
 ---
 

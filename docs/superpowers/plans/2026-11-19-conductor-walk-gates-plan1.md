@@ -52,7 +52,7 @@
 - **판.** spec-distill 을 **minor** 로 올린다. 번호는 머지 직전 기본 브랜치(`origin/main`) 위의 다음 minor 다 — 지금 번호를 박지 않는다(과제 13).
 - **커밋.** 한국어 Conventional Commits(type · scope 는 영어), pathspec 으로 커밋한다. `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git 을 쓰지 않는다.
 - **전체 스위트**는 아래 줄로만 돈다(지휘자 대조와 같은 공유 잠금 — 못 잡으면 주인 · 잡은 시각을 보고한다. `--owner` 는 도는 agent 의 이름으로 바꾼다). 과제 안에서는 그 과제가 이름 댄 테스트만 돈다. 구현 담당이 하위 agent 를 띄우면 그 글에도 이 줄과 경로를 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner r2-plan-1 --wait 10800 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner r2-plan-1 --wait 10800 -- bash -c 'bash tools/suite/run-all.sh'`
 
 ## Review Focus
 
@@ -2003,7 +2003,7 @@ Global Constraints 의 잠금 줄 그대로 돈다. 못 잡으면 주인 · 잡�
 
 리뷰 보고는 git 이 추적하지 않는 파일에 적는다 — 지휘자가 준 임시 폴더의 `r2-plan1-ac-report.md`(없으면 상태 루트 `python3 plugins/spec-distill/scripts/state_path.py state-root` 가 내는 폴더 아래 같은 이름). 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다 — 올릴 행을 보고에 적고 지휘자가 올린다(걸친 AC 의 받는 곳은 R2 다). PR 을 만들기 전에
 
-`python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-18-conductor-walk-gates-design.md <보고 파일 경로> --acs "AC3~AC16 · AC20~AC23"`
+`python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-18-conductor-walk-gates-design.md <보고 파일 경로> --acs "AC3~AC16 · AC20~AC23"`
 
 을 돌려 경고를 사용자에게 보인다. PR 본문에는 J21(두 계획 사이의 역할 문서) · J11(더한 갈래로 멈출 때 상태 보기는 머지로 세지 못한다) · 아래 「재지 못함」 · 기존 테스트를 옮긴 목록을 적는다.
 

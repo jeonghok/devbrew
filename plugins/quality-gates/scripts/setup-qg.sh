@@ -1,6 +1,7 @@
 #!/bin/bash
 
-# Quality Gates — 진입 setup. 두 가지만 한다: 세션 폴더(SID 가드) · 인자 거부.
+# Quality Gates — 진입 setup. 하는 일: 인자 거부 · 세션 폴더 만들기(SID 가드) · `--suite-lock` 의 잠금 자리 적기 ·
+# 앞 실행이 남긴 e2e 앱 내리기와 codex 닫기 · 오래된 세션 폴더 정리(`qg-gc.py`).
 # 파일 I/O 는 여기(bash)에서 한다 — SKILL 의 Write 도구를 거치지 않아 권한 질문이 뜨지 않는다.
 
 set -euo pipefail
@@ -13,7 +14,7 @@ critique_notice() {
 
 # --- 인자 ---
 REMOVED_ARGS=""   # v9 에서 없앤 게이트 인자 — 공지 후 진행
-GONE_ARGS=""      # v10 에서 없앤 인자 — 공지 후 실행하지 않음
+GONE_ARGS=""      # 없앤 인자 — 공지 후 실행하지 않음
 ENSURE_MODE="false"
 SESSION_ID=""
 SCOPE_ARGS=0      # 범위 인자(branch · --paths · range) 개수
@@ -93,11 +94,11 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --reset)
-      gone "--reset" "세션 폴더는 /quality-gates:quality-pipeline 을 시작할 때마다 지우고 다시 만든다"
+      gone "--reset" "/quality-gates:quality-pipeline 을 시작할 때 앞 실행이 끝났으면 세션 폴더를 새로 만들고, 끝나지 않았으면 폴더를 두고 앞 실행의 파일만 지운다"
       shift
       ;;
     --gc)
-      gone "--gc" "TTL GC 는 /quality-gates:quality-pipeline 을 시작할 때마다 자동으로 돈다"
+      gone "--gc" "TTL GC 는 세션 폴더를 새로 만들 때 자동으로 돈다"
       shift
       ;;
     --pr-url)
@@ -145,7 +146,7 @@ OPTIONS:
   --ensure             Keep this session's folder if it already exists (skill preflight)
   -h, --help           Show this help message
 
-REMOVED (v10): branch <name> · --reset · --gc · --pr-url · --plan — one notice line each, then exit 2.
+REMOVED:       branch <name> · --reset · --gc · --pr-url · --plan — one notice line each, then exit 2.
 REMOVED:       critique (→ /quality-gates:artifact-critique) — one notice line, then exit 2.
 REMOVED (v9):  review · runtime · both · --skip-runtime — one notice line each, the run proceeds.
 HELP_EOF
@@ -263,10 +264,21 @@ guard_links() {
   fi
 }
 
-# --ensure: 이 세션 폴더가 이미 있으면 링크 가드 뒤 잠금 자리 파일 말고는 아무것도 하지 않는다.
+removed_args_notice() {
+  local a
+  for a in $REMOVED_ARGS; do
+    echo "> [quality-gates] \`${a}\` 인자는 제거됐다 — 이제 한 파이프라인이라 게이트 범위를 고르지 않는다. 그대로 진행한다."
+  done
+}
+
+# --ensure: 이 세션 폴더가 이미 있으면 링크 가드 뒤 잠금 자리 파일 말고는 아무것도 쓰지 않는다.
+# 앞 실행이 끝났으면(`## 판정`) SKILL P2 가 --ensure 없이 다시 부르고 없어진 인자는 그 호출이 알린다 — 여기서는 끝나지 않았을 때만 알린다.
 if [[ "$ENSURE_MODE" == "true" ]] && [[ -f "$STATE_FILE" ]]; then
   guard_links
   write_suite_lock_path
+  if ! grep -q '^## 판정$' "$STATE_FILE" 2>/dev/null; then
+    removed_args_notice
+  fi
   exit 0
 fi
 
@@ -299,7 +311,24 @@ elif [[ -d "$STATE_DIR" ]]; then
   if ! E2E_STOP_OUT=$(bash "$SCRIPT_DIR/e2e-state.sh" stop --dir "$STATE_DIR" 2>&1); then
     echo "[quality-gates] 앞 실행의 e2e 앱을 내리지 못했다 — ${E2E_STOP_OUT}" >&2
   fi
-  rm -rf -- "./.claude/quality-gates/${SESSION_ID:?}"
+  # 앞 실행의 codex 창이 남아 있으면 폴더(창과 복사본의 자리가 적힌 상태 파일)를 지우기 전에 닫는다.
+  # 닫지 못하면 codex/ 만 남긴다 — 다음 codex 리뷰가 거기서 다시 닫는다. 복사본은 이 리포 안에서만 지워지므로 cwd 가 최상위여야 한다.
+  CODEX_CLOSE_RC=0
+  if [[ -d "$STATE_DIR/codex" && ! -L "$STATE_DIR/codex" ]] && compgen -G "$STATE_DIR/codex/run-*.json" >/dev/null; then
+    CODEX_CLOSE_OUT=$(python3 -I -X utf8 "$SCRIPT_DIR/codex_review.py" close --now --run-dir "$STATE_DIR/codex" 2>/dev/null) || CODEX_CLOSE_RC=$?
+  fi
+  if [[ "$CODEX_CLOSE_RC" -ne 0 ]]; then
+    # 표준 출력만 옮긴다 — 표준 오류에는 레포가 심었을 수 있는 글이 섞이고, 이 줄은 Claude 가 읽는다
+    CODEX_CLOSE_OUT=${CODEX_CLOSE_OUT:-판결 없이 끝났다(rc=${CODEX_CLOSE_RC})}
+    # 상대 경로로 알리면 다른 폴더에서 돌렸을 때 없는 폴더라 「닫았다」 로 나온다
+    CODEX_CLOSE_CMD=$(python3 -I -X utf8 -c 'import shlex, sys
+print("( cd %s && python3 %s close --now --run-dir %s )" % tuple(map(shlex.quote, sys.argv[1:])))' \
+      "$PWD" "$SCRIPT_DIR/codex_review.py" "$PWD/$STATE_DIR/codex")
+    echo "[quality-gates] 앞 실행의 codex 를 닫지 못해 '$STATE_DIR/codex' 를 남겼다 — ${CODEX_CLOSE_OUT//$'\n'/ · } · 까닭은 이 명령이 보인다: ${CODEX_CLOSE_CMD}" >&2
+    find "./.claude/quality-gates/${SESSION_ID:?}" -mindepth 1 -maxdepth 1 ! -name codex -exec rm -rf -- {} +
+  else
+    rm -rf -- "./.claude/quality-gates/${SESSION_ID:?}"
+  fi
 fi
 
 # --- TTL GC (best-effort; setup 을 막지 않는다) ---
@@ -321,6 +350,4 @@ mv "$TEMP_FILE" "$STATE_FILE"
 write_suite_lock_path
 
 echo "🔄 Quality Gates 를 시작한다 — 이 턴 안에서 끝까지 돈다."
-for a in $REMOVED_ARGS; do
-  echo "> [quality-gates] \`${a}\` 인자는 제거됐다 — 이제 한 파이프라인이라 게이트 범위를 고르지 않는다. 그대로 진행한다."
-done
+removed_args_notice

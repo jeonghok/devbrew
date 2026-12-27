@@ -128,7 +128,7 @@ rc 가 아니라 **파일별 실패 줄 수**로 기록한다 — 이미 RED 인
 이 락은 이미 두 번 같은 방법으로 넓혀졌고(주석의 2026-08-18 · 08-22 실측), 그 관례는 **넓히기 전에 기존 정본의 도출 수를 기록하는 것**이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_copy_of_contract.sh > /tmp/copyof-before.txt 2>&1; echo "rc=$?"
 grep -cE '^\s*✓' /tmp/copyof-before.txt
 grep -E 'symlink-∀' /tmp/copyof-before.txt | sort | uniq -c | sort -rn | head -20
@@ -141,7 +141,7 @@ grep -E 'symlink-∀' /tmp/copyof-before.txt | sort | uniq -c | sort -rn | head 
 `scripts/` 의 기존 링크와 **같은 깊이**다(`plugins/<host>/references/` → `shared/`), 그러므로 상대 경로도 `../../../shared/…` 로 같다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 ln -s ../../../shared/docreview/references/reviewing-document.md \
       plugins/spec-distill/references/reviewing-document.md
 # 검증: 링크가 실제로 풀리는가 + 인덱스 모드 비트가 120000 인가
@@ -157,7 +157,7 @@ git ls-files -s -- plugins/spec-distill/references/reviewing-document.md
 마커는 **frontmatter 안의 YAML 주석 줄**이다. `---` 다음 줄에 넣는다 — 락은 마커가 몇 번째 줄에 있든 `head -20` 안이면 찾고, 비교 전에 **그 한 줄만** 지운다(`sed "${lineno}d" "$f" | diff - "$target"`). 파일 첫 줄에 넣으면 frontmatter 가 1행에서 시작하지 않게 되므로 안 된다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for a in doc-critic doc-recritic; do
   src="shared/docreview/agents/$a.md"
   dst="plugins/spec-distill/agents/$a.md"
@@ -180,7 +180,7 @@ name: doc-critic
 frontmatter 안의 `#` 주석 줄을 agent 로더가 받아들이는지는 **이 리포에 실측이 없다.** YAML 은 주석을 허용하지만 로더가 YAML 파서를 쓴다는 보장은 없다. 격리 설치로 잰다 — `CLAUDE_CONFIG_DIR` 를 빈 임시 디렉토리로 두고(쓰기 전에 비어 있음을 먼저 증명한다) 세션 `init` 의 `agents` 배열에 `spec-distill:doc-critic` 이 나오는지 본다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 T="$(mktemp -d -t agentprobe-XXXXXX)"
 [ -z "$(ls -A "$T")" ] && echo "격리 증명: 빈 디렉토리"
 CLAUDE_CONFIG_DIR="$T" claude -p 'list your available agent types, one per line' \
@@ -233,7 +233,7 @@ rm -rf "$T"
 - [ ] **Step 6: 확장 전후 도출 수 대조 + 이빨 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_copy_of_contract.sh > /tmp/copyof-after.txt 2>&1; echo "rc=$?"
 diff <(grep -E 'symlink-∀' /tmp/copyof-before.txt | sed 's/[0-9]\+//g' | sort) \
      <(grep -E 'symlink-∀' /tmp/copyof-after.txt  | sed 's/[0-9]\+//g' | sort) | head -30
@@ -242,7 +242,7 @@ diff <(grep -E 'symlink-∀' /tmp/copyof-before.txt | sed 's/[0-9]\+//g' | sort)
 기존 정본의 도출은 **같아야** 하고, 새로 늘어난 것은 `reviewing-document.md` 한 건이어야 한다. 그다음 이빨을 잰다 — 새 링크를 사본으로 바꾸면 RED 여야 한다(AC14 의 마지막 문장):
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git stash push -- plugins/spec-distill/references/reviewing-document.md >/dev/null 2>&1 || true
 rm -f plugins/spec-distill/references/reviewing-document.md
 cp shared/docreview/references/reviewing-document.md plugins/spec-distill/references/reviewing-document.md
@@ -261,7 +261,7 @@ git ls-files -s -- plugins/spec-distill/references/reviewing-document.md   # 120
 - [ ] **Step 7: 스윕 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in $(find shared/tests plugins/*/tests -name 'test_*.sh' | grep -v '/spike/' | sort); do
   o="$(PYTHONDONTWRITEBYTECODE=1 bash "$t" 2>&1)"; rc=$?
   n="$(printf '%s\n' "$o" | grep -cE '^[[:space:]]*✗' || true)"
@@ -301,7 +301,7 @@ git commit -m "feat(docreview): design doc 자리 배포 — agent 사본 둘 ·
 - [ ] **Step 1: 뒤집을 락을 먼저 실행해 현재 값을 기록한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_route.sh 2>&1 | grep -i 'escalated' 
 ```
 
@@ -373,7 +373,7 @@ case_escalated_unconsumed_counted() { … }
 셀을 더한 뒤 **매트릭스 전체**를 돌려 기존 셀의 판정이 하나도 안 바뀌었는지 본다 — 내 수정이 기존 락의 발동 조건을 없애는 것은 스위트 GREEN 유지라 diff 로 안 보인다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_mutations.sh > /tmp/mut-t2.txt 2>&1; echo "rc=$?"
 grep -cE '^\s*✓' /tmp/mut-t2.txt; grep -E 'no_teeth|unmeasurable|instrument_broken' /tmp/mut-t2.txt || echo "(전부 caught)"
 ```
@@ -381,7 +381,7 @@ grep -cE '^\s*✓' /tmp/mut-t2.txt; grep -E 'no_teeth|unmeasurable|instrument_br
 - [ ] **Step 7: 스윕 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in $(find shared/tests plugins/*/tests -name 'test_*.sh' | grep -v '/spike/' | sort); do
   o="$(PYTHONDONTWRITEBYTECODE=1 bash "$t" 2>&1)"; rc=$?
   n="$(printf '%s\n' "$o" | grep -cE '^[[:space:]]*✗' || true)"
@@ -470,7 +470,7 @@ finish
 - [ ] **Step 2: 락이 RED 인지 확인한다 (`gate-rows` 가 아직 없다)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_gate_visibility.sh; echo "rc=$? (0 이 아니어야 한다)"
 ```
 
@@ -643,14 +643,14 @@ def cmd_gate_rows(a) -> int:
 - [ ] **Step 6: 락이 GREEN 인지, 그리고 이빨이 있는지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_gate_visibility.sh; echo "rc=$?"
 ```
 
 이빨 — 표의 한 행에서 렌더러를 떼면 RED 여야 한다. **변이 전에 커밋해 둔다**(`git checkout --` 는 「내 마지막 변이」가 아니라 HEAD 로 되돌린다):
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add -A && git commit -q -m "wip: 변이 전 저장" 
 python3 - <<'PY'
 import pathlib
@@ -668,7 +668,7 @@ git checkout -- shared/docreview/scripts/docreview_state.py
 - [ ] **Step 7: 전체 스윕 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in $(find shared/tests plugins/*/tests -name 'test_*.sh' | grep -v '/spike/' | sort); do
   o="$(PYTHONDONTWRITEBYTECODE=1 bash "$t" 2>&1)"; rc=$?
   n="$(printf '%s\n' "$o" | grep -cE '^[[:space:]]*✗' || true)"
@@ -905,7 +905,7 @@ fi
 AC13 이 지정한 변이다. **변이 전에 커밋한다.**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add -A && git commit -q -m "wip: 변이 전 저장"
 sed -i '' 's/`rereview_cap: 2`/`rereview_cap: 3`/' shared/docreview/references/reviewing-document.md
 PYTHONDONTWRITEBYTECODE=1 bash plugins/spec-distill/tests/test_rereview_cap_consistency.sh; echo "mutation rc=$? (0 이 아니어야 한다)"
@@ -970,7 +970,7 @@ AttributeError 로 죽는다"* 를 조사하라고 했다. **그 주장은 틀�
 - [ ] **Step 4: `check_wiring.py` 의 링크 skip 을 뺀다 — 확장 전 도출 수를 먼저 잰다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_adjudication_wiring.sh > /tmp/wiring-before.txt 2>&1; echo "rc=$?"
 grep -E 'IMPORT|ANCHOR|unwired|도출' /tmp/wiring-before.txt | head -20
 ```
@@ -1265,7 +1265,7 @@ brief 자리를 전환하는 PR 3 이 그 import 를 없애는 자리이므로 �
 - [ ] **Step 3: 표 A 를 지운다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git rm plugins/spec-distill/agents/spec-reviewer.md \
        plugins/spec-distill/scripts/run_spec_codex_reviewer.sh \
        plugins/spec-distill/scripts/build_spec_codex_prompt.py \
@@ -1281,7 +1281,7 @@ git rm plugins/spec-distill/agents/spec-reviewer.md \
 식별자만 grep 하면 다른 이름의 참조가 살아남는다. 넷을 다 돈다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # ① 식별자 — 실행 표면에서 0 이어야 한다(CHANGELOG·docs 의 이력 언급은 코퍼스 밖)
 git grep -n 'spec-reviewer\|spec_reviewer\|run_spec_codex_reviewer\|build_spec_codex_prompt' \
   -- 'plugins/*/agents/*' 'plugins/*/skills/*' 'plugins/*/scripts/*' 'plugins/*/hooks/*' \

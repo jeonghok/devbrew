@@ -172,7 +172,7 @@ case_trivia_escape_is_gated_by_declaration() {
 }
 
 case_step1_writes_scope_file() {
-  # ① 1a 가 매 iteration topic-head.sh 출력을 고정 경로에 쓴다. 산문으로 옮기면
+  # ① 1a 가 실행마다 topic-head.sh 출력을 고정 경로에 쓴다. 산문으로 옮기면
   # 실행되지 않으므로 bash 펜스 «안»의 줄만 센다. 줄 전체를 fullmatch 로 잰다 — 부분
   # 문자열 락은 꼬리에 `|| true` 를 붙여 실패를 삼키는 변이를 못 잡는다.
   # 경로는 리포 루트 기준이다 — cwd 상대면 하위 디렉토리 cwd 에서 리다이렉트가 먼저 만든
@@ -247,7 +247,7 @@ case_filtered_diff_is_review_diff_file() {
 }
 
 case_override_clears_stale_scope_file() {
-  # override 는 이번 iteration 에 1a 를 돌리지 않으므로, 남아 있을 수 있는 이전
+  # override 실행은 1a 를 돌리지 않으므로, 앞 실행이 남겼을 수 있는
   # 스코프 파일을 지운다. 파일 부재는 차등 절차 D0 · D1 에서 session 스코프로 간다([ -f "$S" ]
   # 가 거짓이라 status==ok 를 만족 못한다). rm 줄이 1a(기본 모드) 쪽에
   # 있으면(mutation) 그 펜스 바로 위 문단에 override · branch · --paths 가 함께 없다.

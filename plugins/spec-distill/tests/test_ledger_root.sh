@@ -6,6 +6,9 @@ REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HELPER="$REPO_ROOT/plugins/spec-distill/scripts/state_path.py"
 . "$REPO_ROOT/shared/tests/assert.sh"
 
+# 임시 폴더가 git 레포 안이면 그 바깥 레포의 리뷰 기록 폴더에 시험용 폴더가 남는다 — 그때는 /tmp 를 쓴다.
+# 물려받은 GIT_* 없이 본다(GIT_CEILING_DIRECTORIES 가 있으면 레포 밖으로 보인다).
+if env -i PATH="$PATH" HOME="${HOME:-/}" git -C "${TMPDIR:-/tmp}" rev-parse --git-dir >/dev/null 2>&1; then TMPDIR=/tmp; fi
 T=$(mktemp -d "${TMPDIR:-/tmp}/specdistill-ledgerroot.XXXXXX") || exit 1
 T=$(cd "$T" && pwd -P) || exit 1
 trap 'rm -rf "$T"' EXIT
@@ -41,6 +44,24 @@ run "$B" state-root-for "$T/nogit/x.md"
 assert_eq "$SRF_OUT" "$B/.claude/spec-distill" "git 밖 문서 → 지금 cwd 레포의 상태 루트"
 assert_eq "$SRF_ERR" "${NOTICE_PREFIX}$T/nogit/x.md" "git 밖: stderr 가 정확히 한 줄 공시"
 assert_eq "$SRF_RC" "0" "git 밖: rc 0"
+
+note "== srf_rejected_behind_link"
+# git 이 거부한 레포를 레포 밖의 링크로 가리킨 문서 — 원장은 cwd 레포의 것 그대로이고, 확인하지 못한 것을 작업 트리 밖이라 하지 않는다.
+# 짝은 위 srf_outside_git(진짜로 git 밖)이다
+mkdir -p "$T/rej/docs"; git init -q "$T/rej"; git -C "$T/rej" config core.repositoryformatversion 99; ln -s "$T/rej/docs" "$T/lnk-rej"
+git -C "$T/rej" rev-parse --show-toplevel >/dev/null 2>&1 && no "전제: git 이 거부하지 않는다" || ok "전제: git 이 거부한다"
+mkdir -p "$T/own/docs"; git init -q "$T/own"; ln -s "$T/own/docs" "$T/lnk-own"
+own_out="$(cd "$B" && GIT_TEST_ASSUME_DIFFERENT_OWNER=1 git -C "$T/lnk-own" rev-parse --show-toplevel 2>&1)"
+assert_contains "$own_out" "$T/own" "전제: 소유로 거부할 때 git 은 링크 너머의 경로를 댄다"
+own_out="$(cd "$B" && GIT_TEST_ASSUME_DIFFERENT_OWNER=1 python3 "$HELPER" state-root-for "$T/lnk-own/x.md" 2>&1 >/dev/null)"
+assert_contains "$own_out" "작업 트리를 확인하지 못했다" "링크 너머 거부(소유): 확인하지 못했다고 한다"
+assert_not_contains "$own_out" "$T/own" "링크 너머 거부(소유): 링크 너머의 경로를 싣지 않는다"
+run "$B" state-root-for "$T/lnk-rej/x.md"
+assert_eq "$SRF_RC|$SRF_OUT" "0|$B/.claude/spec-distill" "링크 너머 거부: 상태 루트와 rc 는 그대로다"
+assert_contains "$SRF_ERR" "작업 트리를 확인하지 못했다" "링크 너머 거부: 확인하지 못했다고 한다"
+assert_contains "$SRF_ERR" "지금 작업 폴더의 레포 원장을 쓴다: $T/lnk-rej/x.md" "링크 너머 거부: 어느 원장을 쓰는지 말한다"
+assert_not_contains "$SRF_ERR" "작업 트리 밖" "링크 너머 거부: 작업 트리 밖이라 하지 않는다"
+assert_eq "$(printf '%s\n' "$SRF_ERR" | wc -l | tr -d ' ')" "1" "링크 너머 거부: 한 줄이다"
 
 note "== srf_empty_is_state_root"
 run "$B" state-root
@@ -195,6 +216,17 @@ assert_eq "$(cat "$(sdir_for "$A" "$BDOC")/reviewing-by" 2>/dev/null)" "sess-roo
 assert_eq "$(count_line "$E_OUT" "$(LO_NOTICE "$A" "$B")")" "1" "e2e_rb_ledger_open: 공시 한 줄을 정확히 한 번 낸다"
 [ ! -e "$B/.claude" ] && ok "e2e_rb_ledger_open: B 에 상태 폴더가 생기지 않는다" || no "e2e_rb_ledger_open: B 에 상태 폴더가 생겼다"
 
+note "== e2e_rb_head_unchecked"
+# brief 리뷰의 머리 — git 이 거부한 레포의 brief 면 멈추되, 확인하지 못한 자리를 링크나 작업 트리 밖이라고만 하지 않는다
+rb_head="$(awk '/^```bash$/{b="";f=1;next} /^```$/{if(f&&b~/rb_top=/){printf "%s",b;exit} f=0} f{b=b $0 "\n"}' "$RB")"
+[ -n "$rb_head" ] && ok "e2e_rb_head_unchecked(양성 대조): 머리 블록을 떴다" || no "e2e_rb_head_unchecked: 머리 블록을 뜨지 못했다"
+printf '# brief\n' > "$T/rej/docs/b-brief.md"
+run_fence "$B" sess-root0007 "PAYLOAD='$T/rej/docs/b-brief.md'" "$rb_head"
+[ "$E_RC" -ne 0 ] && ok "e2e_rb_head_unchecked: 멈춘다" || no "e2e_rb_head_unchecked: 멈추지 않았다"
+assert_contains "$E_OUT" "작업 트리를 확인하지 못했다 — fatal:" "e2e_rb_head_unchecked: git 의 말을 보인다"
+assert_contains "$E_OUT" "자리를 확인하지 못했거나" "e2e_rb_head_unchecked: 멈춘 줄이 확인하지 못한 경우를 함께 댄다"
+[ ! -e "$T/rej/docs/b-brief.state.md" ] && ok "e2e_rb_head_unchecked: 그 자리에 쓰지 않는다" || no "e2e_rb_head_unchecked: 그 자리에 썼다"
+
 note "== e2e_tracked_stops"
 TR="$T/TR"; mkrepo "$TR"; mkdir -p "$TR/.claude/spec-distill"; echo t > "$TR/.claude/spec-distill/kept.md"; git -C "$TR" add -f .claude/spec-distill/kept.md
 TDOC="$TR/docs/t-design.md"; mkdoc "$TDOC"
@@ -257,7 +289,13 @@ cmp_old "$B" state-root "$A"
 cmp_old "$B" state-root "$T/nogit"
 cmp_old "$B" payload-root "$A/docs/x.md"
 cmp_old "$B" payload-root "$T/nogit/x.md"
-cmp_old "$B" payload-root "$A/nodir/x.md"
+# 없는 폴더는 전과 다르다 — git 이 「저장소가 아니다」 라고 답한 것이 아니어서 링크를 까닭으로 대지 않는다. 거절은 그대로다.
+run "$B" payload-root "$A/nodir/x.md"
+assert_eq "$SRF_RC|$SRF_OUT" "2|" "없는 폴더: rc 2 · stdout 비움"
+assert_contains "$SRF_ERR" "작업 트리를 확인하지 못했다" "없는 폴더: 확인하지 못했다고 한다"
+assert_contains "$SRF_ERR" "fatal:" "없는 폴더: git 의 말을 싣는다"
+assert_contains "$SRF_ERR" "$A/nodir" "없는 폴더: 확인하지 못한 폴더를 댄다"
+assert_not_contains "$SRF_ERR" "링크를 거친다" "없는 폴더: 링크를 까닭으로 대지 않는다"
 cmp_old "$B" payload-root "$A/linkdir/x.md"
 cmp_old "$B" payload-root ""
 cmp_old "$B" payload-root

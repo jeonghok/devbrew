@@ -55,7 +55,7 @@ has "$SK" '표의 경로 예약 칸에는 경로만 쓴다 — 스크립트가 �
 has "$SK" '근거는 표 아래에 에픽마다 한 줄로'
 has "$SK" '펜스의 `<결과물 절대경로>` 자리에는 진입 단계 2 에서 푼 절대경로를 넣는다 — 생성기에 넘기는 레포 상대경로는 펜스가 git 에서 얻는다'   # Ruling: 옛 문장 그대로 — 둘째 규칙 「레포 상대경로는 펜스가 git 에서 얻는다」 를 다른 테스트가 물지 않는다
 lacks "$SK" '`<file>`'
-has "$SK" '다른 로드맵의 경로 예약과 겹치는지 본다 — 겹침은 막지 않고 표 아래에 보인다'
+has "$SK" '다른 로드맵의 경로 예약과 겹치는지 본다 — 겹침은 막지 않고 알린다'
 # ── 분해안 표 · 고치기(AC8) ────────────────────────────────────────────────────
 has "$SK" 'python3 "$SD/scripts/roadmap_write.py" check --brief'
 has "$SK" '고친 횟수: '
@@ -129,23 +129,23 @@ assert_eq "$(git -C "$c" diff --cached --name-only)" "" "기본 브랜치: 아�
 case "$o" in *"커밋하지 않았다 — 지금 기본 브랜치(main)에 있다. 확인한 뒤 직접 커밋하라: $c/$RREL · $c/$STEM.state.md"*) ok "기본 브랜치: 사유와 손 목록(로드맵 폴더 · 상태 파일)" ;;
   *) nob "기본 브랜치: 사유 · 손 목록이 없다" "$o" ;; esac
 
-# 3. §7 에 분해됨 줄이 없으면 커밋하지 않는다
-c="$(mk nodec "다음 단계로 간다.")"; generated "$c"
+# 3. §7 의 분해됨 줄에 경로가 없으면 커밋하지 않는다 — 나눈 일이라 결과물 이름에서 폴더를 얻지 않는다(줄이 아예 없는 하나짜리는 test_finish_commit_roadmap.sh 3d)
+c="$(mk nodec "분해됨 — ")"; generated "$c"
 o="$(runc "$c")"
-assert_eq "$(nhead "$c")" "2" "분해됨 줄 없음: 커밋하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — 결과물 §7 에 분해됨 줄이 없다" "분해됨 줄 없음: 사유를 보인다"
+assert_eq "$(nhead "$c")" "2" "분해됨 줄에 경로 없음: 커밋하지 않는다"
+assert_contains "$o" "커밋하지 않았다 — 결과물 §7 의 분해됨 줄에 로드맵 경로가 없다" "분해됨 줄에 경로 없음: 사유를 보인다"
 
 # 4. §7 의 파일이 로드맵이 아니면(roadmap-check) 커밋하지 않는다
 c="$(mk notrm "분해됨 — $RREL/R1.md")"; generated "$c"
 o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "2" "로드맵 아님: 커밋하지 않는다"
-assert_contains "$o" "로드맵 꼴이 아니다" "로드맵 아님: 사유를 보인다"
+assert_contains "$o" "로드맵 꼴인지 확인하지 못했거나 아니다" "로드맵 아님: 사유를 보인다"
 
 # 5. 로드맵 폴더가 정해진 폴더 바로 아래가 아니면 커밋하지 않는다
 c="$(mk wide "분해됨 — docs/x/roadmap.md")"; generated "$c"; mkdir -p "$c/docs/x"; printf -- '---\ntype: roadmap\n---\n' > "$c/docs/x/roadmap.md"
 o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "2" "폴더 밖: 커밋하지 않는다"
-assert_contains "$o" "정해진 로드맵 폴더 바로 아래가 아니다" "폴더 밖: 사유를 보인다"
+assert_contains "$o" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다" "폴더 밖: 사유를 보인다"
 
 # 6. 끝내기 커밋에서 옮겨 온 로드맵 폴더 판정 — 이 판정은 이제 로드맵 잡기의 커밋 펜스에만 있다(AC5)
 stated() {   # stated <클론> → 상태 파일에 두 절을 더해 커밋할 변경을 만든다(로드맵 폴더는 만들지 않는다)
@@ -160,21 +160,21 @@ refused_rd() {   # refused_rd <클론> <출력> <라벨> <사유 조각>
   case "$2" in *"커밋하지 않았다"*"$4"*"$STEM.state.md"*) ok "$3: 사유와 손 목록을 보인다" ;; *) nob "$3: 사유 · 손 목록이 없다" "$2" ;; esac
 }
 c="$(mk wide2 "분해됨 — docs/superpowers/roadmaps/roadmap.md")"; stated "$c"; rmdir_at "$c" docs/superpowers/roadmaps
-o="$(runc "$c")"; refused_rd "$c" "$o" "roadmaps 폴더 자체" "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "roadmaps 폴더 자체" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 c="$(mk dot "분해됨 — docs/superpowers/roadmaps/./roadmap.md")"; stated "$c"; rmdir_at "$c" "$RREL"
-o="$(runc "$c")"; refused_rd "$c" "$o" "폴더 이름 ." "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "폴더 이름 ." "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 c="$(mk case1 "분해됨 — docs/superpowers/Roadmaps/2026-10-15-t/roadmap.md")"; stated "$c"; rmdir_at "$c" "$RREL"
-o="$(runc "$c")"; refused_rd "$c" "$o" "대소문자(부모)" "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "대소문자(부모)" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 assert_contains "$o" "대소문자만 다른 경로" "대소문자(부모): 해결자의 사유를 보인다"
 c="$(mk case2 "분해됨 — docs/superpowers/roadmaps/2026-10-15-T/roadmap.md")"; stated "$c"; rmdir_at "$c" "$RREL"
-o="$(runc "$c")"; refused_rd "$c" "$o" "대소문자(폴더)" "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "대소문자(폴더)" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 assert_contains "$o" "대소문자만 다른 경로" "대소문자(폴더): 해결자의 사유를 보인다"
 # 레포 설정 roadmaps_dir — 설정의 폴더가 기준이다
 c="$(mk cfg-ok "분해됨 — plan/roadmaps/x/roadmap.md" 'roadmaps_dir: plan/roadmaps/')"; stated "$c"; rmdir_at "$c" plan/roadmaps/x
 o="$(runc "$c")"
 assert_eq "$(files_of_head "$c")" "$STEM.state.md plan/roadmaps/x/R1.md plan/roadmaps/x/roadmap.md " "설정 roadmaps_dir: 설정 폴더 아래 로드맵 폴더와 상태 파일이 한 커밋에"
 c="$(mk cfg-def "$DEC" 'roadmaps_dir: plan/roadmaps/')"; stated "$c"; rmdir_at "$c" "$RREL"
-o="$(runc "$c")"; refused_rd "$c" "$o" "설정 roadmaps_dir · 기본 자리" "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "설정 roadmaps_dir · 기본 자리" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 # 폴더가 없다 · 폴더가 아니다 · 비었다 · git 이 무시하는 파일뿐이다
 c="$(mk gone "$DEC")"; stated "$c"
 o="$(runc "$c")"; refused_rd "$c" "$o" "폴더 없음" "로드맵 폴더가 없거나 폴더가 아니다"
@@ -197,11 +197,12 @@ RD3="$STEM.state.md $RREL/R1.md $RREL/roadmap.md "
 c="$(mk dec-abs "분해됨 — $T/dec-abs/$RREL/roadmap.md")"; generated "$c"
 o="$(runc "$c")"
 assert_eq "$(files_of_head "$c")" "$RD3" "커밋(§7 절대경로): 로드맵 폴더와 상태 파일이 한 커밋에 든다"
-c="$(mk outside7 "다음 단계로 간다.")"; generated "$c"
-printf -- '---\ntype: interview-brief\n---\n## 2. 제약\n\n%s\n\n## 7. Next Action\n\n다음 단계로 간다.\n' "$DEC" > "$c/$STEM.md"
+# (그 줄의 폴더 이름을 결과물 이름에서 얻는 폴더와 다르게 두어, 줄을 읽었으면 커밋되고 읽지 않았으면 폴더가 없게 한다)
+c="$(mk outside7 "다음 단계로 간다.")"; generated "$c"; mv -- "$c/$RREL" "$c/$RREL-other"
+printf -- '---\ntype: interview-brief\n---\n## 2. 제약\n\n%s\n\n## 7. Next Action\n\n다음 단계로 간다.\n' "분해됨 — $RREL-other/roadmap.md" > "$c/$STEM.md"
 o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "2" "§7 밖의 분해됨 줄: 분해 신호가 아니다 — 커밋하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — 결과물 §7 에 분해됨 줄이 없다" "§7 밖의 분해됨 줄: 사유를 보인다"
+assert_contains "$o" "로드맵 폴더가 없거나 폴더가 아니다($c/$RREL)" "§7 밖의 분해됨 줄: 결과물 이름에서 얻은 폴더가 없다는 사유를 보인다"
 # cwd 가 다른 레포(다른 interview_dir · 기본 브랜치 모름)여도 결과물 레포에 커밋하고 cwd 레포에는 커밋하지 않는다
 c="$(mk elsewhere "$DEC")"; generated "$c"
 x="$(mk cwdrepo "다음 단계로 간다." 'interview_dir: notes/')"; git -C "$x" remote set-head origin -d >/dev/null 2>&1
@@ -292,9 +293,9 @@ has "$SD/README.md" '9.0.0 에서 호출 이름이 바뀌었다'
 has "$SD/README.md" 'CHANGELOG.md'
 has "$SD/README.md" '/spec-distill:roadmap-draft'
 
-# AC10 — 나누지 않은 일의 끝 안내(5 걸음 블록)에 /compact · /new · 새 세션 안내가 없다. 블록만 잘라 잰다(파일 전체가 아니다).
-blk="$(awk '/^  5\. 나누지 않은 일의 다음 단계 줄을 낸다/{f=1} f&&/^- \*\*결과물에서 모자란 것을/{exit} f' "$SK")"
-if printf '%s' "$blk" | grep -qF '다음 단계 줄' && printf '%s' "$blk" | grep -qF '턴을 끝낸다'; then ok "AC10: 5 걸음 블록을 잘랐다(공허 방지 — 블록이 비지 않았다)"; else no "AC10: 5 걸음 블록을 자르지 못했다 — 부재 단언이 공허하다"; fi
+# AC10 — 나누지 않은 일의 끝 안내(brainstorming 줄을 내는 걸음 블록)에 /compact · /new · 새 세션 안내가 없다. 블록만 잘라 잰다(파일 전체가 아니다).
+blk="$(awk '/^  [0-9]+\. 나누지 않은 일의 다음 단계 줄을 낸다/{f=1} f&&/^- \*\*결과물에서 모자란 것을/{exit} f' "$SK")"
+if printf '%s' "$blk" | grep -qF '다음 단계 줄' && printf '%s' "$blk" | grep -qF '턴을 끝낸다'; then ok "AC10: 그 걸음 블록을 잘랐다(공허 방지 — 블록이 비지 않았다)"; else no "AC10: 그 걸음 블록을 자르지 못했다 — 부재 단언이 공허하다"; fi
 assert_contains "$blk" '그 줄을 입력하라고 알리고 턴을 끝낸다' "AC10(양성 짝): 끝 안내는 「그 줄을 입력하라고 알리고 턴을 끝낸다」"
 assert_contains "$blk" '같은 턴에서 brainstorming 을 부르지 않는다' "AC10(양성 짝): 같은 턴에 brainstorming 을 부르지 않는 규칙은 남는다"
 assert_not_contains "$blk" '/compact' "AC10: 끝 안내에 /compact 가 없다"

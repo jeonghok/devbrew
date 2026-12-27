@@ -419,12 +419,12 @@ case "$(r10 forged_cr)" in
 esac
 
 # RS11 — framing 기록 파일의 바이트에 홀로 선 \r 을 넣는다(`read_audit_text` 는 그 글자를 남긴다). 번들은 rc 0 으로
-# 조립되고, 범용 줄바꿈으로 나눠도(codex 러너의 `read_text`) 새 줄이 생기지 않으며, 그 사실을 알린다.
+# 조립되고, 범용 줄바꿈으로 나눠도(Python 의 `read_text`) 새 줄이 생기지 않으며, 그 사실을 알린다.
 universal_check() {   # universal_check <번들 파일> → "<표지 수> <범용 줄 수> <\n 수>"
   python3 - "$1" <<'PY'
 import sys
 from pathlib import Path
-b = Path(sys.argv[1]).read_text(encoding="utf-8")   # 범용 줄바꿈 — 러너가 읽는 길
+b = Path(sys.argv[1]).read_text(encoding="utf-8")   # 범용 줄바꿈으로 읽는다
 raw = Path(sys.argv[1]).read_bytes().decode("utf-8")
 labels = [l for l in b.splitlines() if l.rstrip() in ("<<<PAYLOAD>>>", "<<<AUDIT-VERBATIM>>>", "<<<RAW-SOURCE>>>")]
 fences = [l for l in b.splitlines() if l.startswith("~")]
@@ -535,6 +535,15 @@ PY
   done
 done
 [[ $n13 -eq 6 ]] || no "RS13(양성): 갈래를 ${n13}개 돌았다(6 기대)"
+
+# RS14 — 상태 파일에 적힌 seed 경로를 확인할 수 없다(너무 긴 이름) → 파이썬 오류 전체가 아니라 사유 한 줄 · rc 2
+m14="$(rs_make "$RSD/r14" no-framing)"; s14="$(kv state "$m14")"
+sed "s/^seed: .*/seed: $(printf 'a%.0s' {1..300}).md/" "$s14" > "$RSD/s14" && cp "$RSD/s14" "$s14"
+[[ "$(grep -c '^seed: aaaa' "$s14")" = 1 ]] || no "RS14(전제): 상태 파일의 seed 줄을 바꾸지 못했다"
+o14="$(python3 "$B" "$(kv brief "$m14")" "$(kv audit "$m14")" 2>"$RSD/e14")"; r14=$?
+{ [[ $r14 -eq 2 ]] && [[ -z "$o14" ]] && [[ "$(grep -c . "$RSD/e14")" = 1 ]] && grep -q '^원자료 판결을 받지 못했다 — ' "$RSD/e14"; } \
+  && ok "RS14: seed 경로를 확인할 수 없으면 rc 2 · 빈 출력 · 사유 한 줄" \
+  || no "RS14: rc $r14 · 출력 ${#o14}자 — $(tail -n 3 "$RSD/e14")"
 rm -rf "$RSD"
 
 exit $fail

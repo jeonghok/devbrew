@@ -482,9 +482,9 @@ herdr 에서 읽은 것 (하위 agent 보고 — 저자가 직접 확인하지 �
 > 읽은 파일:
 > - /private/tmp/claude-501/s/329659695645/scratchpad/bundle-detect.md
 > - /private/tmp/claude-501/s/329659695645/scratchpad/profile-content.txt
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/artifact-dashboard/docs/superpowers/intent/2026-12-05-artifact-dashboard-intent.audit.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/artifact-dashboard/docs/superpowers/intent/2026-12-05-artifact-dashboard-intent.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/artifact-dashboard/plugins/spec-distill/dependencies.md (34행)
+> - docs/superpowers/intent/2026-12-05-artifact-dashboard-intent.audit.md
+> - docs/superpowers/intent/2026-12-05-artifact-dashboard-intent.md
+> - plugins/spec-distill/dependencies.md (34행)
 
 ### 라운드 3 — codex
 

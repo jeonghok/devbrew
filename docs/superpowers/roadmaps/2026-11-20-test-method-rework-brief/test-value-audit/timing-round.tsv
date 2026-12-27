@@ -1,4 +1,4 @@
-start	1795295794.810	1	/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/merge-check/run-20261122050412-81170/merged
+start	1795295794.810	1	.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/merge-check/run-20261122050412-81170/merged
 8.152	sh	plugins/plugin-audit/tests/test_audit_sandbox_create.sh	1
 19.839	sh	plugins/plugin-audit/tests/test_audit_sandbox_mutation_guard.sh	1
 0.074	sh	plugins/plugin-audit/tests/test_axis3_reachability_question.sh	1

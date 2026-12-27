@@ -891,7 +891,7 @@ S35 로 조사를 닫았다(포화 판정 4: 사용자 판단 포화 — 반복 
 
 ### 조사 1 — coverage-mapper · R1 · 묶음 1
 
-계약(`<claims_contract>`)을 받았고 그 형식대로 낸다. `RC<n>` 은 임시 번호다. 레포 경로는 모두 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/` 기준 상대경로다.
+계약(`<claims_contract>`)을 받았고 그 형식대로 낸다. `RC<n>` 은 임시 번호다. 레포 경로는 모두 `.claude/worktrees/present-tradeoffs/` 기준 상대경로다.
 
 ```yaml
 derived_dimensions:
@@ -1166,7 +1166,7 @@ Sources:
 
 ### 조사 2 — repo-researcher · R1 · 묶음 1
 
-조사 범위: 작업 디렉토리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs` 의 `plugins/` · `shared/`. 아래 주장은 모두 해당 파일의 구현(본문 · 스크립트)을 읽고 적었다. 줄번호는 보조다. 경로는 레포 상대경로이고, 절대경로 목록은 끝에 있다.
+조사 범위: 작업 디렉토리 `.claude/worktrees/present-tradeoffs` 의 `plugins/` · `shared/`. 아래 주장은 모두 해당 파일의 구현(본문 · 스크립트)을 읽고 적었다. 줄번호는 보조다. 경로는 레포 상대경로이고, 절대경로 목록은 끝에 있다.
 
 ```yaml
 repo_claims:
@@ -1515,42 +1515,42 @@ unanswered: >-
 
 읽은 파일(절대경로):
 
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/docreview/references/reviewing-document.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/docreview/scripts/docreview_state.py (L2128–2197 · L2270–2558)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/ask_recommendation.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/test_ask_recommendation.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/fixtures/ask-sites.tsv
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/fixtures/ask_recommendation/doc.md (같은 폴더의 sites.tsv · expected.txt 포함)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/plain_language_block.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/test_plain_language_block.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/test_docreview_round_gate_split.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/proceed-gate.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/conducting.md (L24–43 · L96–109 · L114)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/conductor-dispatch.md (L24–35)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/redecompose.md (L50–64)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/trivia-escape.md (L11–31)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/spec-review/SKILL.md (L1–398 · L543–602 · L630–829, 그 사이는 grep)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/reviewing-brief/SKILL.md (L592–621, 나머지는 grep)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/request-framing/SKILL.md (L236–275 · L776–809 · L926–941 · L1086–1145 · L1170–1181, 나머지는 grep)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/pm-interview/SKILL.md (L176–219)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/pm-interview/references/finishing.md (L26–67 · L262–341 · L398–542)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/pm-interview/references/steelman.md (L92 · L104, grep)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/agents/relay-checker.md (L34 · L37, grep)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_plain_gate_templates.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_brief_review_entry.sh (L240–284)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_conducting_interview_stage.sh (L480–501)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/skills/quality-pipeline/SKILL.md (L690–959 · L1000–1029 · L1155–1174)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/skills/artifact-critique/SKILL.md (L130–194 · L292–363)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/references/e2e.md (L30–59 · L96–129)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/tests/test_plain_qg_templates.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/plugin-audit/skills/plugin-audit/SKILL.md (L82–86, grep)
+- shared/style/plain-language.md
+- shared/docreview/references/reviewing-document.md
+- shared/docreview/scripts/docreview_state.py (L2128–2197 · L2270–2558)
+- shared/tests/ask_recommendation.py
+- shared/tests/test_ask_recommendation.sh
+- shared/tests/fixtures/ask-sites.tsv
+- shared/tests/fixtures/ask_recommendation/doc.md (같은 폴더의 sites.tsv · expected.txt 포함)
+- shared/tests/plain_language_block.py
+- shared/tests/test_plain_language_block.sh
+- shared/tests/test_docreview_round_gate_split.sh
+- plugins/spec-distill/references/proceed-gate.md
+- plugins/spec-distill/references/conducting.md (L24–43 · L96–109 · L114)
+- plugins/spec-distill/references/conductor-dispatch.md (L24–35)
+- plugins/spec-distill/references/redecompose.md (L50–64)
+- plugins/spec-distill/references/trivia-escape.md (L11–31)
+- plugins/spec-distill/skills/spec-review/SKILL.md (L1–398 · L543–602 · L630–829, 그 사이는 grep)
+- plugins/spec-distill/skills/reviewing-brief/SKILL.md (L592–621, 나머지는 grep)
+- plugins/spec-distill/skills/request-framing/SKILL.md (L236–275 · L776–809 · L926–941 · L1086–1145 · L1170–1181, 나머지는 grep)
+- plugins/spec-distill/skills/pm-interview/SKILL.md (L176–219)
+- plugins/spec-distill/skills/pm-interview/references/finishing.md (L26–67 · L262–341 · L398–542)
+- plugins/spec-distill/skills/pm-interview/references/steelman.md (L92 · L104, grep)
+- plugins/spec-distill/agents/relay-checker.md (L34 · L37, grep)
+- plugins/spec-distill/tests/test_plain_gate_templates.sh
+- plugins/spec-distill/tests/test_brief_review_entry.sh (L240–284)
+- plugins/spec-distill/tests/test_conducting_interview_stage.sh (L480–501)
+- plugins/quality-gates/skills/quality-pipeline/SKILL.md (L690–959 · L1000–1029 · L1155–1174)
+- plugins/quality-gates/skills/artifact-critique/SKILL.md (L130–194 · L292–363)
+- plugins/quality-gates/references/e2e.md (L30–59 · L96–129)
+- plugins/quality-gates/tests/test_plain_qg_templates.sh
+- plugins/plugin-audit/skills/plugin-audit/SKILL.md (L82–86, grep)
 
 부분만 읽은 파일의 «없다» 주장(예: 「이 자리는 설명 문면을 정하지 않는다」)은 해당 파일에 `설명에|description:|선택지 설명|질문 위 글|앞 글|위에 적었다` grep 을 함께 돌려 확인한 것이다. grep 이 놓칠 다른 표현의 규칙이 읽지 않은 구간에 있을 가능성은 남는다. Grep · Glob 은 심볼릭 링크를 건너뛰므로 링크로만 닿는 사본은 보지 못했다.
 
 ### 조사 3 — open-researcher · R1 · 묶음 1
 
-조사 결과입니다. 확인한 날은 모두 2026-11-15, 레포 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs` 입니다(`path` 는 그 아래 상대경로).
+조사 결과입니다. 확인한 날은 모두 2026-11-15, 레포 루트는 `.claude/worktrees/present-tradeoffs` 입니다(`path` 는 그 아래 상대경로).
 
 읽는 법 셋.
 - 전제 `P<n>` 을 받지 못해 `touches` 는 전부 빈 배열입니다.
@@ -2308,20 +2308,20 @@ repo_claims:
 
 ## 읽은 레포 파일
 
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/docreview/references/reviewing-document.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/docreview/scripts/docreview_state.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/test_ask_recommendation.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/plain_language_block.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/proceed-gate.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/agents/relay-checker.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_plain_gate_templates.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/request-framing/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/spec-review/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/pm-interview/references/finishing.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/CHANGELOG.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-10-27-askquestion-recommendation-interview.state.md
+- shared/docreview/references/reviewing-document.md
+- shared/docreview/scripts/docreview_state.py
+- shared/style/plain-language.md
+- shared/tests/test_ask_recommendation.sh
+- shared/tests/plain_language_block.py
+- plugins/spec-distill/references/proceed-gate.md
+- plugins/spec-distill/agents/relay-checker.md
+- plugins/spec-distill/tests/test_plain_gate_templates.sh
+- plugins/spec-distill/skills/request-framing/SKILL.md
+- plugins/spec-distill/skills/spec-review/SKILL.md
+- plugins/spec-distill/skills/pm-interview/references/finishing.md
+- plugins/spec-distill/CHANGELOG.md
+- docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md
+- docs/superpowers/interview/2026-10-27-askquestion-recommendation-interview.state.md
 
 Sources:
 - [anthropics/claude-code #75182](https://github.com/anthropics/claude-code/issues/75182)
@@ -2340,7 +2340,7 @@ Sources:
 
 ### 조사 6 — steelman-builder · R2 · 묶음 4
 
-전제 반증은 없고 추천은 `refined` 입니다. 계약(`<claims_contract>`)을 받아 그 형식대로 냈고, `RC<n>` 은 임시 번호입니다. 레포 경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/` 기준 상대경로입니다. `supports` 의 `current` 는 의심 방향(질문 창 안으로 옮김), `alternative` 는 아래 대안(이중 통로)입니다.
+전제 반증은 없고 추천은 `refined` 입니다. 계약(`<claims_contract>`)을 받아 그 형식대로 냈고, `RC<n>` 은 임시 번호입니다. 레포 경로는 `.claude/worktrees/present-tradeoffs/` 기준 상대경로입니다. `supports` 의 `current` 는 의심 방향(질문 창 안으로 옮김), `alternative` 는 아래 대안(이중 통로)입니다.
 
 ```yaml
 case_for_alternative:
@@ -2772,23 +2772,23 @@ repo_claims:
 
 ## 읽은 파일
 
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-11-15-present-tradeoffs-interview.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-11-15-present-tradeoffs-brief-interview.state.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-10-27-askquestion-recommendation-interview.md (166–201행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md (30–99행 · AC3 줄)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/docreview/references/reviewing-document.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/docreview/scripts/docreview_state.py (`_one` · `_rg_decide`)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/test_plain_language_block.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/ask_recommendation.py (100–131행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/proceed-gate.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/conductor-dispatch.md (24–37행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/pm-interview/SKILL.md (174–209행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/pm-interview/references/finishing.md (466–541행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/spec-review/SKILL.md (543–578행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/agents/doc-critic.md (54–73행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_plain_gate_templates.sh (120–156행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/skills/quality-pipeline/SKILL.md (705–722행)
+- docs/superpowers/interview/2026-11-15-present-tradeoffs-interview.md
+- docs/superpowers/interview/2026-11-15-present-tradeoffs-brief-interview.state.md
+- docs/superpowers/interview/2026-10-27-askquestion-recommendation-interview.md (166–201행)
+- docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md (30–99행 · AC3 줄)
+- shared/style/plain-language.md
+- shared/docreview/references/reviewing-document.md
+- shared/docreview/scripts/docreview_state.py (`_one` · `_rg_decide`)
+- shared/tests/test_plain_language_block.sh
+- shared/tests/ask_recommendation.py (100–131행)
+- plugins/spec-distill/references/proceed-gate.md
+- plugins/spec-distill/references/conductor-dispatch.md (24–37행)
+- plugins/spec-distill/skills/pm-interview/SKILL.md (174–209행)
+- plugins/spec-distill/skills/pm-interview/references/finishing.md (466–541행)
+- plugins/spec-distill/skills/spec-review/SKILL.md (543–578행)
+- plugins/spec-distill/agents/doc-critic.md (54–73행)
+- plugins/spec-distill/tests/test_plain_gate_templates.sh (120–156행)
+- plugins/quality-gates/skills/quality-pipeline/SKILL.md (705–722행)
 
 Sources:
 - [anthropics/claude-code #75182](https://github.com/anthropics/claude-code/issues/75182)
@@ -2882,7 +2882,7 @@ steelman ST1 — 게이트-전 확인
 
 ### 조사 11 — repo-researcher · R8 · 묶음 9
 
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs (아래 path 는 이 루트 기준 상대경로). 구현 · 테스트 본문을 읽고 낸 주장이다.
+레포 루트: .claude/worktrees/present-tradeoffs (아래 path 는 이 루트 기준 상대경로). 구현 · 테스트 본문을 읽고 낸 주장이다.
 
 ```yaml
 repo_claims:
@@ -3047,7 +3047,7 @@ unanswered: "문서 리뷰 게이트에서 저자가 실제로 띄운 질문 글
 
 ### 조사 12 — repo-researcher · R8 · 묶음 9
 
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs (아래 `path` 는 이 루트 기준 상대경로). 읽기 도구만 있어 git 이력과 테스트 실행은 하지 않았다 — 전부 파일 본문을 읽은 결과다.
+레포 루트: .claude/worktrees/present-tradeoffs (아래 `path` 는 이 루트 기준 상대경로). 읽기 도구만 있어 git 이력과 테스트 실행은 하지 않았다 — 전부 파일 본문을 읽은 결과다.
 
 ```yaml
 repo_claims:
@@ -3228,32 +3228,32 @@ unanswered: "넷 이상에서 선택지를 둘로 «접는» 이유를 적은 �
 - 질문에 적힌 「705–722행 부근」의 실제 범위는 707–731행이다. 2026-10-28 설계 94행은 이 게이트를 「(711)」로 인용한다(질문 펜스 시작 줄).
 
 관련 절대경로:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/skills/quality-pipeline/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/tests/test_plain_qg_templates.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/tests/test_lowered_gate_wiring.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/scripts/synthesize_findings.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/CHANGELOG.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/specs/2026-10-25-qg-range-repairs-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/plans/2026-10-19-r2a-plan3-qg-devices-range-persona.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/fixtures/ask-sites.tsv
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/ask_recommendation.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/test_plain_language_block.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/plain_language_block.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/request-framing/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/conductor-dispatch.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/conducting.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/agents/relay-checker.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_conductor_dispatch_reference.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_conducting_reference.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_epic_conductor_skill.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_review_handoff_order.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_framing_review_contract.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/tools/plain-language/token_boundary.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/tools/plain-language/README.md
+- plugins/quality-gates/skills/quality-pipeline/SKILL.md
+- plugins/quality-gates/tests/test_plain_qg_templates.sh
+- plugins/quality-gates/tests/test_lowered_gate_wiring.sh
+- plugins/quality-gates/tests/test_critiquing_artifacts_skill.sh
+- plugins/quality-gates/scripts/synthesize_findings.py
+- plugins/quality-gates/CHANGELOG.md
+- docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
+- docs/superpowers/specs/2026-10-25-qg-range-repairs-design.md
+- docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md
+- docs/superpowers/plans/2026-10-19-r2a-plan3-qg-devices-range-persona.md
+- shared/tests/fixtures/ask-sites.tsv
+- shared/tests/ask_recommendation.py
+- shared/tests/test_plain_language_block.sh
+- shared/tests/plain_language_block.py
+- shared/style/plain-language.md
+- plugins/spec-distill/skills/request-framing/SKILL.md
+- plugins/spec-distill/references/conductor-dispatch.md
+- plugins/spec-distill/references/conducting.md
+- plugins/spec-distill/agents/relay-checker.md
+- plugins/spec-distill/tests/test_conductor_dispatch_reference.sh
+- plugins/spec-distill/tests/test_conducting_reference.sh
+- plugins/spec-distill/tests/test_epic_conductor_skill.sh
+- plugins/spec-distill/tests/test_review_handoff_order.sh
+- plugins/spec-distill/tests/test_framing_review_contract.sh
+- tools/plain-language/token_boundary.py
+- tools/plain-language/README.md
 
 ### 조사 15 — orchestrator · R10 · 묶음 12
 
