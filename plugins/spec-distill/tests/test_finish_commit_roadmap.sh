@@ -207,7 +207,11 @@ refused() {   # refused <클론> <출력> <라벨> <사유 조각>
 }
 # 4a. 레포 설정 intent_dir(옛 키만 있는 레포도) — brief 가 그 폴더 바로 아래가 아니면 멈춘다
 c="$(mk cfg-iv 'interview_dir: notes/')"; brief7 "$c" "superpowers:brainstorming 으로 간다."
-o="$(runc "$c")"; refused "$c" "$o" "설정 옛 키 interview_dir · 다른 자리" "정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다"
+o="$(runc "$c")"; refused "$c" "$o" "설정 옛 키 interview_dir · 다른 자리" "정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다"
+# 레포 설정을 읽지 못하면 자리를 판정하지 못한 것이다 — 폴더 밖이라고만 하지 않는다
+c="$(mk cfg-bad 'intent_dir: ../밖/')"; brief7 "$c" "superpowers:brainstorming 으로 간다."
+o="$(runc "$c")"; refused "$c" "$o" "설정을 읽지 못함" "바로 아래인지 확인하지 못했거나 아니다"
+assert_contains "$o" "intent_dir" "설정을 읽지 못함: 위 사유가 설정 키를 댄다"
 # 설정에 새 키만 있으면 옛 의도 폴더는 옛 기본 폴더다 — 그 폴더의 옛 꼴 결과물(이어 온 일)은 받는다
 c="$(mk cfg-in 'intent_dir: notes/')"; brief7 "$c" "superpowers:brainstorming 으로 간다."
 o="$(runc "$c")"; only_three "$c" "$o" "설정 intent_dir 만 · 옛 기본 폴더의 옛 꼴 결과물"
@@ -218,6 +222,21 @@ o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "1" "기본 브랜치: 커밋하지 않는다"
 case "$o" in *"커밋하지 않았다 — 지금 기본 브랜치(main)에 있다. 브랜치에서 커밋하라: $c/$STEM.md · $c/$STEM.audit.md · $c/$STEM.state.md"*) ok "기본 브랜치: 미커밋 줄의 손 목록은 세 파일" ;; *) nob "기본 브랜치: 미커밋 줄의 손 목록이 세 파일이 아니다" "$o" ;; esac
 assert_not_contains "$o" "$c/$RREL" "기본 브랜치: 미커밋 줄에 로드맵 폴더가 없다(양성 짝: 위 단언)"
+# 5a. 브랜치를 읽는 git 이 실패하면 detached HEAD 라 하지 않는다 — 끝내기 · 로드맵 잡기 두 커밋 펜스
+#     (git 이 모르는 column.branch 값이면 `git branch` 만 실패한다)
+for who in 끝내기 "로드맵 잡기"; do
+  c="$(mk "nobranch-${#who}")"; roadmap "$c"; brief7 "$c" "$DEC"
+  git -C "$c" switch -q --detach
+  [ "$who" = 끝내기 ] && o="$(runc "$c")" || o="$(runr "$c")"
+  refused "$c" "$o" "${who} · detached HEAD" "지금 브랜치 위가 아니다(detached HEAD)"
+  git -C "$c" switch -q -; git -C "$c" config column.branch bogus
+  git -C "$c" branch --show-current >/dev/null 2>&1 && no "${who}(전제): 브랜치 읽기가 실패하지 않는다" || ok "${who}(전제): 브랜치 읽기가 실패한다"
+  rc=0; if [ "$who" = 끝내기 ]; then o="$(runc "$c")" || rc=$?; else o="$(runr "$c")" || rc=$?; fi
+  refused "$c" "$o" "${who} · 브랜치를 읽지 못함" "현재 브랜치를 읽지 못했다"
+  assert_eq "$rc" "0" "${who} · 브랜치를 읽지 못함: 종료 코드는 detached HEAD 와 같다"
+  assert_contains "$o" "fatal:" "${who} · 브랜치를 읽지 못함: git 의 말을 보인다"
+  assert_not_contains "$o" "detached HEAD" "${who} · 브랜치를 읽지 못함: detached HEAD 라 하지 않는다"
+done
 # 5b. AC11 — 로컬 브랜치 origin/main 이 있어도 기본 브랜치 검사가 켜져 있다
 c="$(mk shadow)"; git -C "$c" branch origin/main main; git -C "$c" switch -q main; brief7 "$c" "superpowers:brainstorming 으로 간다."
 o="$(runc "$c")"
@@ -365,7 +384,7 @@ assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$SEED" 
 c="$(mkb old-newform)"; S="$OLDD/2026-11-24-x-context"; put3 "$c" "$S"
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(nhead "$c")" "1" "old_folder_new_form_rejected: 커밋하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "old_folder_new_form_rejected: 펜스의 거절 줄"
+assert_contains "$o" "커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다" "old_folder_new_form_rejected: 펜스의 거절 줄"
 assert_contains "$o" "옛 의도 폴더(docs/superpowers/interview/)는 옛 꼴 이름" "old_folder_new_form_rejected: 사유가 옛 의도 폴더 규칙을 댄다"
 # 글자 — 펜스는 새 키로 판정하고, 결과물 경로를 의도 폴더 + 파일 이름으로 짓지 않는다
 assert_file_grep "$FIN" 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "글자: 리뷰 넘김 펜스가 상태 파일 줄기에서 payload 를 짓는다"
@@ -414,7 +433,7 @@ recfx "$c" "$S" "docs/elsewhere/2026-11-24-r-intent.md"; mv "$c/$INTREL" "$c/doc
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(nhead "$c")" "1" "기록 · 의도 폴더 밖: 커밋하지 않는다"
 assert_eq "$(git -C "$c" diff --cached --name-only)" "" "기록 · 의도 폴더 밖: 아무것도 stage 하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "기록 · 의도 폴더 밖: 그 사유를 보인다"
+assert_contains "$o" "커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다" "기록 · 의도 폴더 밖: 그 사유를 보인다"
 assert_eq "$(hand_of "$o")" "$(want_of "$c" "$S.md" "$S.audit.md" "$S.state.md" docs/elsewhere/2026-11-24-r-intent.md)" "기록 · 의도 폴더 밖: 손 목록에 기록이 든다"
 c="$(mkb rec-link)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
 mkdir -p "$T/rec-link-out"; mv "$c/$INTREL" "$T/rec-link-out/r.md"; ln -s "$T/rec-link-out/r.md" "$c/$INTREL"

@@ -856,7 +856,8 @@ s_rc=0; s_out="$(git -C "$top" status --porcelain --ignored --untracked-files=al
 d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 기본 브랜치 판정 실패"; exit 0; }
-cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
+b_rc=0; cur="$(git -C "$top" branch --show-current)" || b_rc=$?
+[ "$b_rc" -eq 0 ] || { echo "[spec-distill] 커밋하지 않았다 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 브랜치 확인 실패"; exit 0; }
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED detached HEAD"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 기본 브랜치"; exit 0; }
 stem="$(basename -- "$spec_path")"; stem="${stem%.md}"

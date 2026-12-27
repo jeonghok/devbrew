@@ -106,19 +106,19 @@ if nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" -
     ob="${BRIEF%.md}"
   fi
 else
-  echo "[spec-distill] brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유) — 그 폴더의 파일도 밖의 파일로 센다."
+  echo "[spec-distill] brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유) — 그 폴더의 파일도 밖의 파일로 센다."
 fi
 # 원자료(framing 기록 · seed)는 판정을 통과한 파일만 하나씩 뺀다 — 옛 의도 폴더의 옛 꼴 seed 로 시작해 이어 온 일도 그 둘을 받는다. 이미 뺀 brief 폴더 안의 것은 다시 재지 않는다.
 xa=""
 xs=""
-if [ -n "$RAW_A" ] && [ "$(dirname -- "$RAW_A")" != "$idir" ]; then nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_A" --root "$top" && xa="$RAW_A" || echo "[spec-distill] framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유) — 그 파일도 밖의 파일로 센다."; fi
-if [ -n "$RAW_S" ] && [ "$(dirname -- "$RAW_S")" != "$idir" ]; then nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_S" --root "$top" && xs="$RAW_S" || echo "[spec-distill] seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유) — 그 파일도 밖의 파일로 센다."; fi
+if [ -n "$RAW_A" ] && [ "$(dirname -- "$RAW_A")" != "$idir" ]; then nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_A" --root "$top" && xa="$RAW_A" || echo "[spec-distill] framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유) — 그 파일도 밖의 파일로 센다."; fi
+if [ -n "$RAW_S" ] && [ "$(dirname -- "$RAW_S")" != "$idir" ]; then nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_S" --root "$top" && xs="$RAW_S" || echo "[spec-distill] seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유) — 그 파일도 밖의 파일로 센다."; fi
 rdir=""
 if [ -n "$r7" ]; then
   case "$r7" in "$cwd_l"/*) r7="$(pwd -P)/${r7#"$cwd_l"/}" ;; esac
   case "$r7" in /*) ;; *) r7="${top}/${r7}" ;; esac
   rdir="$(dirname -- "$r7")"
-  nosrc python3 "$SD/scripts/repo_defaults.py" check-path roadmaps_dir "$rdir" --root "$top" || { echo "[spec-distill] ${r7_of} 로드맵 폴더가 정해진 로드맵 폴더 바로 아래가 아니다(위 사유) — 그 폴더의 파일도 밖의 파일로 센다: ${rdir}"; rdir=""; }
+  nosrc python3 "$SD/scripts/repo_defaults.py" check-path roadmaps_dir "$rdir" --root "$top" || { echo "[spec-distill] ${r7_of} 로드맵 폴더가 정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다(위 사유) — 그 폴더의 파일도 밖의 파일로 센다: ${rdir}"; rdir=""; }
 fi
 x_rc=0
 extra="$(git -C "$top" -c core.quotePath=false diff --name-only "refs/remotes/origin/${def}...${head_sha}" -- . ${idir:+":(exclude,glob)${idir}/*"} ${ob:+":(exclude,literal)${ob}.md"} ${ob:+":(exclude,literal)${ob}.audit.md"} ${ob:+":(exclude,literal)${ob}.state.md"} ${rdir:+":(exclude)${rdir}"} ${xa:+":(exclude,literal)${xa}"} ${xs:+":(exclude,literal)${xs}"})" || x_rc=$?

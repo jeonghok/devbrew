@@ -325,7 +325,8 @@ if [ -z "$top" ]; then
 fi
 python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RECORD" || { echo "[spec-distill] 미커밋 — 위 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" && [ -n "$def" ] || { echo "[spec-distill] 미커밋 — 기본 브랜치를 판정하지 못했다(위 사유)" >&2; exit 1; }
-cur="$(git branch --show-current 2>/dev/null)" || cur=""
+b_rc=0; cur="$(git branch --show-current)" || b_rc=$?
+[ "$b_rc" -eq 0 ] || { echo "[spec-distill] 미커밋 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유)" >&2; exit 1; }
 [ -n "$cur" ] || { echo "[spec-distill] 미커밋 — 브랜치 위가 아니다(detached HEAD)" >&2; exit 1; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 미커밋 — 기본 브랜치(${def})에 있다" >&2; exit 1; }
 name="$(basename -- "$RECORD")"; topic="${name#??????????-}"; topic="${topic%-intent.md}"

@@ -190,7 +190,7 @@ if [ -z "$top" ]; then
   esac
   exit 0
 fi
-python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 결과물이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 결과물이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 # 로드맵 폴더 — 결과물 §7 의 첫 `분해됨 — <로드맵 경로>` 줄. 그 줄이 없으면(에픽 하나짜리) 결과물 이름에서 얻는다.
 r7="$(sed -n '/^## 7\./,${/^## 7\./d;/^## /q;s/^[[:space:]]*\(- \)\{0,1\}`\{0,1\}//;/^분해됨 — /{s/^분해됨 — //;s/`.*$//;s/[[:space:]]*$//;p;q;};}' "$BRIEF" 2>/dev/null)" || r7=""
 r7_of="결과물 §7 의"
@@ -221,17 +221,18 @@ case "$r7" in "$cwd_l"/*) r7="$(pwd -P)/${r7#"$cwd_l"/}" ;; esac
 case "$r7" in /*) ;; *) r7="${top}/${r7}" ;; esac
 RDIR="$(dirname -- "$r7")"
 FILES="${RDIR} · ${STATE_F}${NEW_B:+ · ${NEW_B}}${NEW_A:+ · ${NEW_A}}"
-python3 "$SD/scripts/repo_defaults.py" check-path roadmaps_dir "$RDIR" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — ${r7_of} 로드맵 폴더가 정해진 로드맵 폴더 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+python3 "$SD/scripts/repo_defaults.py" check-path roadmaps_dir "$RDIR" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — ${r7_of} 로드맵 폴더가 정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 [ -d "$RDIR" ] || { echo "[spec-distill] 커밋하지 않았다 — ${r7_of} 로드맵 폴더가 없거나 폴더가 아니다(${RDIR}). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$BRIEF" "$STATE_F" "$RDIR" || { echo "[spec-distill] 커밋하지 않았다 — 결과물 · 상태 파일 · 로드맵 폴더 중 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 [ -z "$NEW_A" ] || python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$NEW_A" || { echo "[spec-distill] 커밋하지 않았다 — audit 이 작업 트리 밖이거나 링크를 거치는 경로다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 # 커밋할 파일은 git 이 정한다(인덱스 + 무시되지 않은 새 파일).
 [ -n "$(git -C "$top" ls-files --cached --others --exclude-standard -- "$RDIR")" ] || { echo "[spec-distill] 커밋하지 않았다 — 로드맵 폴더에 커밋할 파일이 없다(${RDIR}). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-python3 "$SD/scripts/repo_defaults.py" roadmap-check "$r7" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — ${r7_of} 로드맵이 로드맵 꼴이 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+python3 "$SD/scripts/repo_defaults.py" roadmap-check "$r7" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — ${r7_of} 로드맵이 로드맵 꼴인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
+b_rc=0; cur="$(git -C "$top" branch --show-current)" || b_rc=$?
+[ "$b_rc" -eq 0 ] || { echo "[spec-distill] 커밋하지 않았다 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 st="$(git -C "$top" status --porcelain --untracked-files=all -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} 2>/dev/null)" || st="?"

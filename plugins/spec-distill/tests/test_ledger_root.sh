@@ -211,6 +211,17 @@ assert_eq "$(cat "$(sdir_for "$A" "$BDOC")/reviewing-by" 2>/dev/null)" "sess-roo
 assert_eq "$(count_line "$E_OUT" "$(LO_NOTICE "$A" "$B")")" "1" "e2e_rb_ledger_open: 공시 한 줄을 정확히 한 번 낸다"
 [ ! -e "$B/.claude" ] && ok "e2e_rb_ledger_open: B 에 상태 폴더가 생기지 않는다" || no "e2e_rb_ledger_open: B 에 상태 폴더가 생겼다"
 
+note "== e2e_rb_head_unchecked"
+# brief 리뷰의 머리 — git 이 거부한 레포의 brief 면 멈추되, 확인하지 못한 자리를 링크나 작업 트리 밖이라고만 하지 않는다
+rb_head="$(awk '/^```bash$/{b="";f=1;next} /^```$/{if(f&&b~/rb_top=/){printf "%s",b;exit} f=0} f{b=b $0 "\n"}' "$RB")"
+[ -n "$rb_head" ] && ok "e2e_rb_head_unchecked(양성 대조): 머리 블록을 떴다" || no "e2e_rb_head_unchecked: 머리 블록을 뜨지 못했다"
+printf '# brief\n' > "$T/rej/docs/b-brief.md"
+run_fence "$B" sess-root0007 "PAYLOAD='$T/rej/docs/b-brief.md'" "$rb_head"
+[ "$E_RC" -ne 0 ] && ok "e2e_rb_head_unchecked: 멈춘다" || no "e2e_rb_head_unchecked: 멈추지 않았다"
+assert_contains "$E_OUT" "작업 트리를 확인하지 못했다 — fatal:" "e2e_rb_head_unchecked: git 의 말을 보인다"
+assert_contains "$E_OUT" "자리를 확인하지 못했거나" "e2e_rb_head_unchecked: 멈춘 줄이 확인하지 못한 경우를 함께 댄다"
+[ ! -e "$T/rej/docs/b-brief.state.md" ] && ok "e2e_rb_head_unchecked: 그 자리에 쓰지 않는다" || no "e2e_rb_head_unchecked: 그 자리에 썼다"
+
 note "== e2e_tracked_stops"
 TR="$T/TR"; mkrepo "$TR"; mkdir -p "$TR/.claude/spec-distill"; echo t > "$TR/.claude/spec-distill/kept.md"; git -C "$TR" add -f .claude/spec-distill/kept.md
 TDOC="$TR/docs/t-design.md"; mkdoc "$TDOC"

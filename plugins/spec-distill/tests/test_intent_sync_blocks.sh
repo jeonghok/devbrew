@@ -120,6 +120,14 @@ refused "기준: 기본 브랜치(이미 커밋돼 있음)" "$drec" "[spec-disti
 git -C "$drepo" checkout -q --detach
 refused "기준: detached HEAD" "$drec" "[spec-distill] 미커밋 — 브랜치 위가 아니다(detached HEAD)"
 git -C "$drepo" checkout -q -b fix/d
+# 브랜치를 읽는 git 이 실패하면 detached HEAD 라 하지 않는다(git 이 모르는 column.branch 값이면 `git branch` 만 실패한다)
+git -C "$drepo" config column.branch bogus
+git -C "$drepo" branch --show-current >/dev/null 2>&1 && no "기준(전제): 브랜치 읽기가 실패하지 않는다" || ok "기준(전제): 브랜치 읽기가 실패한다"
+refused "기준: 브랜치를 읽지 못함" "$drec" "[spec-distill] 미커밋 — 현재 브랜치를 읽지 못했다"
+o="$(run_d "$drec")"
+assert_contains "$o" "fatal:" "기준: 브랜치를 읽지 못함: git 의 말을 보인다"
+assert_not_contains "$o" "detached HEAD" "기준: 브랜치를 읽지 못함: detached HEAD 라 하지 않는다(양성 짝: 위 칸)"
+git -C "$drepo" config --unset column.branch
 # 양성 짝 — 같은 기록을 기능 브랜치에서 돌리면 이미 커밋된 것으로 본다(위 거절이 기록 때문이 아니라 브랜치 때문이다)
 o="$(run_d "$drec")"; rc=$?
 assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-commit: COMMITTED ${dman}" "기준(양성 짝): 기능 브랜치에서는 이미 커밋된 기록을 커밋한 것으로 본다"
