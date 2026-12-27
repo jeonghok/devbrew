@@ -445,7 +445,7 @@ state_branch: 켬
   자리)도 끈다 — 조회 직전마다 정확히 `1` 인지 보고, 켜져 있으면 조회를 건너뛴다.
   설계 세션이 `references/existing-first.md` 를 따라 바깥을 찾는 일도 이 스위치를 보게 적혀 있다 — 그 글의 문장이 전부이고, 막는 펜스나 훅은 없다.
 - `DEVBREW_SPEC_DISTILL_SKIP_VC_ONCE=1` — brief 리뷰의 진입 게이트에서 원문 완전성 검사(`check_verbatim_coverage.py` — 닫은 답의 출처 · 첫 칸 · 답 표시 대조 포함)를 그 라운드에 한 번 건너뛴다. 검사가 돌지 못했을 때 사용자가 「검사 없이 계속」 을 고르면 `reviewing-brief` 가 붙이는 변수다. 변수만으로는 건너뛰지 않는다 — audit `## 4. 게이트 실행 기록` 에 오늘 날짜 · 같은 종료 코드의 `skipped_by_user: 검사 없이 계속` 줄이 있어야 하고, 위반(종료 코드 1)은 건너뛰지 않으며, 구조 게이트는 그대로 돈다.
-- `DEVBREW_SPEC_DISTILL_SESSION_ID=<세션 id>` — 세션 id 를 손으로 댈 때 쓴다. 있으면 `state_path.py` 로 세션 id 를 얻는 자리(기록 · 리뷰 · 로드맵 지휘)에서 `CLAUDE_CODE_SESSION_ID` 보다 앞선다. 작업 폴더의 주인 기록(`workspace.py own`)은 이 변수를 읽지 않는다 — `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID` 만 쓴다. 끄는 스위치가 아니다.
+- `DEVBREW_SPEC_DISTILL_SESSION_ID=<세션 id>` — 세션 id 를 손으로 댈 때 쓴다. 있으면 `state_path.py` 로 세션 id 를 얻는 자리(컨텍스트 쌓기 · 리뷰 · 로드맵 지휘)에서 `CLAUDE_CODE_SESSION_ID` 보다 앞선다. 작업 폴더의 주인 기록(`workspace.py own`)은 이 변수를 읽지 않는다 — `--session` 이 없으면 `CLAUDE_CODE_SESSION_ID` 만 쓴다. 끄는 스위치가 아니다.
 
 ### 은퇴한 스위치
 
