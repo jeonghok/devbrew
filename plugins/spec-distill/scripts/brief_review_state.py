@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # `_yaml_scalar` 의 정의는 `hook_common` 한 곳이다 — 같은 플러그인 안이라 import 하나로
 # 중복이 소멸한다(설계 §6.1③).
 from hook_common import _yaml_scalar  # noqa: E402
+from state_path import stdout_utf8  # noqa: E402
 
 COMPONENTS = ("critic", "codex", "verbatim_coverage", "pipeline")
 AXES = ("fidelity", "direction", "completeness", "all")
@@ -245,6 +246,7 @@ def cmd_degrade_append(args) -> int:
 
 
 def main(argv: list[str]) -> int:
+    stdout_utf8()
     p = argparse.ArgumentParser(prog="brief_review_state.py")
     sub = p.add_subparsers(dest="cmd", required=True)
     sp = sub.add_parser("init")

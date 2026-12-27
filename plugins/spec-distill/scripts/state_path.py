@@ -477,6 +477,17 @@ def _print_path(path: str | os.PathLike) -> None:
     sys.stdout.buffer.flush()
 
 
+def stdout_utf8() -> None:
+    """stdout 을 로캘과 상관없이 UTF-8 로 정한다 — 글자표에 없는 글자로 판결 줄이 죽거나, 읽는 쪽이 다른 글자표로 푼 줄을 받지 않게 한다."""
+    if hasattr(sys.stdout, "reconfigure"):   # 한 프로세스에서 부르는 쪽이 stdout 을 바꿔 두었을 수 있다
+        sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
+
+
+def shown(path: str | os.PathLike) -> str:
+    """UTF-8 로 정한 stdout 에 싣는 경로 — 파일 시스템의 바이트가 그대로 나가게 한다."""
+    return os.fsencode(path).decode("utf-8", "surrogateescape")
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print("usage: state_path.py {state-root|session-id|context-state} …", file=sys.stderr)

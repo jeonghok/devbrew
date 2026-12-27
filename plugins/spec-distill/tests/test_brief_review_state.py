@@ -8,6 +8,7 @@ AC15(degradation record 4필드 + 닫힌 enum + append-only). 단계·재리뷰 
 Run: cd plugins/spec-distill/tests && python3 -m unittest test_brief_review_state -v
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -167,6 +168,18 @@ class TestDegradationRecord(Base):
         # round-3에서 삭제된 값 — 스키마에 되살아나면 red.
         rc, _, _ = self.append(status="retried")
         self.assertNotEqual(rc, 0)
+
+    def test_rejection_reason_is_utf8_in_any_locale(self):
+        """글자표가 UTF-8 이 아닌 로캘에서도 거절 사유가 나온다 — 깨지면 사유 대신 파이썬 오류만 남는다."""
+        base = {k: v for k, v in os.environ.items() if k not in ("LANG", "LC_CTYPE", "PYTHONIOENCODING")}
+        for loc in ("C", "en_US.ISO8859-1", "ko_KR.eucKR", "en_US.UTF-8"):
+            for component, axis in (("direction_reviewer", "all"), ("critic", "suppression")):
+                with self.subTest(loc=loc, component=component, axis=axis):
+                    cp = subprocess.run([sys.executable, str(SCRIPT), "degrade-append", str(self.state), "--component", component,
+                                         "--reason", "까닭", "--axis", axis, "--status", "skipped"], capture_output=True,
+                                        env=dict(base, LC_ALL=loc, PYTHONUTF8="0", PYTHONCOERCECLOCALE="0"))
+                    self.assertEqual(cp.returncode, 1)
+                    self.assertIn("닫힌 열거 밖", json.loads(cp.stdout.decode("utf-8"))["reason"])
 
     def test_readback_component_and_axis_are_rejected(self):
         """냉독 단계를 지웠다 — 그 이름표가 원장에 새로 들어오지 않는다."""

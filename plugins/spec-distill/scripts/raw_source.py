@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from state_path import frontmatter_scalars, inside_root, worktree_root  # noqa: E402
+from state_path import frontmatter_scalars, inside_root, shown, stdout_utf8, worktree_root  # noqa: E402
 import brief_body  # noqa: E402
 import legacy_names  # noqa: E402
 import section6  # noqa: E402
@@ -480,7 +480,7 @@ def _cmd_locate(a) -> int:
     state = state_of(a.interview)
     v = locate_from_state(state)
     if a.absolute and v.kind == "FOUND":
-        v = _found(str(audit_file(state, v)))
+        v = _found(shown(audit_file(state, v)))
     print(verdict_line(v))
     return _rc(v)
 
@@ -523,6 +523,7 @@ def _cmd_place(a) -> int:
 
 
 def main(argv: "list[str] | None" = None) -> int:
+    stdout_utf8()
     ap = argparse.ArgumentParser(prog="raw_source.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
     loc = sub.add_parser("locate")

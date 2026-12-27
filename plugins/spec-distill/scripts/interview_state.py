@@ -21,7 +21,7 @@ import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
     OUTSIDE_REASONS, SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
-    physical_cwd_prefix, said_at, state_root, worktree_root,
+    physical_cwd_prefix, said_at, shown, state_root, stdout_utf8, worktree_root,
 )
 from gc_common import root_escapes  # noqa: E402
 
@@ -127,11 +127,6 @@ def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
     else:
         same = False
     return None if same else "지금 작업 트리 {0} 밖이다".format(real_cwd_root)
-
-
-def shown(path) -> str:
-    """stdout(`main` 이 UTF-8 로 정한다)에 싣는 경로 — 파일 시스템의 바이트가 그대로 나가게 한다."""
-    return os.fsencode(path).decode("utf-8", "surrogateescape")
 
 
 def reject(arg: str, why: str) -> int:
@@ -324,7 +319,7 @@ def cmd_migrate(a) -> int:
 
 
 def main(argv=None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")   # 로캘의 글자표에 없는 글자로 판결 줄이 죽지 않게 한다
+    stdout_utf8()
     p = argparse.ArgumentParser(prog="interview_state.py")
     sp = p.add_subparsers(dest="cmd", required=True)
     x = sp.add_parser("entry")

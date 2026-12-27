@@ -130,6 +130,21 @@ class Base(unittest.TestCase):
         if staged:
             git(self.repo, "add", path)
 
+    def run_in_locale(self, loc, script=SCRIPT, args=None):
+        """글자표가 loc 인 로캘에서 돌린 (rc, stdout 바이트, stderr 글자)."""
+        env = {k: v for k, v in os.environ.items() if k not in ("LANG", "LC_CTYPE", "PYTHONIOENCODING")}
+        p = subprocess.run([sys.executable, str(script)] + (args or ["--brief", self.brief]), cwd=str(self.repo), capture_output=True,
+                           env=dict(env, LC_ALL=loc, PYTHONUTF8="0", PYTHONCOERCECLOCALE="0"))
+        return p.returncode, p.stdout, p.stderr.decode("utf-8", "replace")
+
+    def move_to_korean_folder(self):
+        """픽스처 레포를 한글 이름 폴더로 옮긴다."""
+        old, new = str(self.repo), str(self.repo.parent / "한글 레포")
+        os.rename(old, new)
+        self.p = {k: new + v[len(old):] if isinstance(v, str) and v.startswith(old) else v for k, v in self.p.items()}
+        self.repo = Path(new)
+        self.brief, self.audit, self.state = self.p["brief"], self.p["audit"], self.p["state"]
+
     def run_entry(self, brief=None, cwd=None):
         p = subprocess.run([sys.executable, str(SCRIPT), "--brief", brief or self.brief],
                            cwd=str(cwd or self.repo), capture_output=True, text=True, encoding="utf-8")
@@ -711,6 +726,41 @@ class TestRecord(Base):
         self.assertTrue(self.stops(out)[0].startswith(self.STOP + "기록 파일을 확인하지 못했다 — %s: " % value), out)
         self.assertNotIn("없다", self.stops(out)[0])
         self.assertEqual(out.strip().split("\n")[-1], "roadmap-entry: STOP")
+
+    def test_verdicts_are_utf8_in_any_locale(self):
+        """글자표가 UTF-8 이 아닌 로캘에서도 판결 줄이 UTF-8 로 나간다 — 깨지면 정상인 기록에서도 파이썬 오류로 끝나 로드맵 잡기가
+        시작되지 못하고, 옛 seed 의 커밋하지 않은 원자료를 못 찾아 STOP 대신 OK 가 나온다."""
+        def ok():
+            self.build(); self.move_to_korean_folder(); record = self.start_from()
+            return 0, ["raw-source: NO-FRAMING", "intent-record: " + record, "roadmap-entry: OK"]
+
+        def missing():
+            self.build(); self.start_from(body=None)
+            return 1, ["raw-source: NO-FRAMING", self.STOP + "상태 파일이 가리키는 기록 파일이 없다 — " + self.REL, "roadmap-entry: STOP"]
+
+        def seed_dirty():
+            self.build(mode="recorded"); self.move_to_korean_folder(); self.append(self.p["framing"], "덧붙임\n")
+            return 1, ["raw-source: FOUND " + self.p["framing"],
+                       self.STOP + "원자료에 커밋하지 않은 변경이 있다: " + self.p["framing"], "roadmap-entry: STOP"]
+
+        for prepare in (ok, missing, seed_dirty):
+            rc, lines = prepare()
+            for loc in ("C", "en_US.ISO8859-1", "ko_KR.eucKR", "en_US.UTF-8"):
+                with self.subTest(prepare.__name__, loc=loc):
+                    got = self.run_in_locale(loc)
+                    self.assertEqual(got[:2], (rc, ("\n".join(lines) + "\n").encode("utf-8")), got[2])
+
+    def test_raw_source_verdicts_are_utf8_in_any_locale(self):
+        """`raw_source.py locate` 의 FOUND(한글 절대경로) · LOST 도 같다 — 깨지면 받은 쪽이 원문 파일을 찾지 못한다."""
+        raw = SCRIPT.with_name("raw_source.py")
+        for mode, rc, want in (("recorded", 0, "raw-source: FOUND {framing}\n"), ("lost", 3, "raw-source: LOST ")):
+            self.build(mode=mode)
+            self.move_to_korean_folder()
+            for loc in ("C", "en_US.ISO8859-1", "ko_KR.eucKR", "en_US.UTF-8"):
+                with self.subTest(mode, loc=loc):
+                    got = self.run_in_locale(loc, raw, ["locate", "--interview", self.brief, "--absolute"])
+                    self.assertEqual(got[0], rc, got[2])
+                    self.assertTrue(got[1].decode("utf-8").startswith(want.format(**self.p)), got[1])
 
     def test_no_record_field_goes_on(self):
         for label, value in (("칸 없음", None), ("없음", "없음")):

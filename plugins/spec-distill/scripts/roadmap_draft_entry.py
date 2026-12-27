@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE))
 from check_brief import SPLIT_LINE_PREFIX, payload_is_split  # noqa: E402
 import legacy_names  # noqa: E402
 from record_source import RecordRefused, recorded  # noqa: E402
-from state_path import frontmatter_scalars, git_tree  # noqa: E402
+from state_path import frontmatter_scalars, git_tree, shown, stdout_utf8  # noqa: E402
 
 PLAN_HEADING = "## 분해안"
 LOG_HEADING = "## 생성 기록"
@@ -246,7 +246,7 @@ def run(brief: str) -> int:
             stops.append(str(exc))
         else:
             if record is not None:
-                print("intent-record: %s" % record)
+                print("intent-record: %s" % shown(record))
                 check(str(record), "원자료가", "원자료에")
 
     brief_text = _read(brief)
@@ -315,6 +315,7 @@ def run(brief: str) -> int:
 
 
 def main(argv: "list[str] | None" = None) -> int:
+    stdout_utf8()
     ap = argparse.ArgumentParser(prog="roadmap_draft_entry.py")
     ap.add_argument("--brief", required=True)
     args = ap.parse_args(argv)
