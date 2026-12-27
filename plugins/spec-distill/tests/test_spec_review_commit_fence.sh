@@ -9,6 +9,7 @@ export PYTHONDONTWRITEBYTECODE=1
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 SR="$SD/skills/spec-review/SKILL.md"
+unset GIT_CONFIG_COUNT   # 부른 쪽이 환경 변수로 준 git 설정(url.insteadOf 따위)이 가짜 ssh 를 비껴가게 하지 않는다
 
 fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜스 본문
   awk -v b="<!-- $2:begin -->" -v e="<!-- $2:end -->" '

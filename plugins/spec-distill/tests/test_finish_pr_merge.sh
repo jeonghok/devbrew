@@ -190,6 +190,7 @@ REAL_MKTEMP="$(command -v mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "mktem
 printf '%s\n' '#!/bin/sh' '[ -z "${FAKE_MKTEMP_FAIL:-}" ] || { echo "mktemp: mkstemp failed: No space left on device" >&2; exit 1; }' \
   "f=\"\$(\"$REAL_MKTEMP\" \"\$@\")\" || exit 1" '[ -z "${FAKE_GH_DIR:-}" ] || printf "%s\n" "$f" >> "$FAKE_GH_DIR/mktemps"' 'printf "%s\n" "$f"' > "$T/bin/mktemp"
 chmod +x "$T/bin/gh" "$T/bin/sleep" "$T/bin/fakessh" "$T/bin/mktemp" || exit 1
+unset GIT_CONFIG_COUNT   # 부른 쪽이 환경 변수로 준 git 설정(url.insteadOf 따위)이 가짜 ssh 를 비껴가게 하지 않는다
 export GIT_SSH_COMMAND="$T/bin/fakessh" GIT_SSH_VARIANT=simple FAKE_REMOTES="$T/remotes"
 export FAKE_PR_LIST='[]'
 export FAKE_WAYS='{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":true}'
@@ -543,7 +544,7 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_contains "$o" "CI 검사를 30분 기다려도 끝나지 않았다" "검사가 끝나지 않음: 기다림 상한에서 멈춘다"
   assert_not_contains "$o" "roadmap-merge-requested" "검사가 끝나지 않음: 기다리는 동안에는 표시 줄이 없다"
   wp="$(cat "$T/gh-$n/watch.pid" 2>/dev/null)" || wp=""
-  [ -n "$wp" ] && ! kill -0 "$wp" 2>/dev/null && ok "검사가 끝나지 않음: 기다리던 gh 를 끝냈다" || nob "검사가 끝나지 않음: 기다리던 gh 가 남았다" "pid ${wp:-없음}"
+  [ -n "$wp" ] && ! running "$wp" && ok "검사가 끝나지 않음: 기다리던 gh 를 끝냈다" || nob "검사가 끝나지 않음: 기다리던 gh 가 남았다" "pid ${wp:-없음}"
   o="$(FAKE_WAYS='{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true}' FAKE_CHECKS=pass run "$n" "$mf" "$URL" "$H")"
   L="$(ghlog "$n")"
   assert_contains "$L" "pr checks 7 --watch --interval 15 -R github.com/$n/r" "검사 통과: 끝나길 기다린다(-R origin)"

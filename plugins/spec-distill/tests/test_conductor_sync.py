@@ -105,7 +105,7 @@ class SyncRepo(unittest.TestCase):
         remote = t / "remotes" / "me" / "r.git"
         remote.parent.mkdir(parents=True)
         cls.env = {k: v for k, v in os.environ.items()
-                   if k not in ("CLAUDE_CODE_SESSION_ID", "HC_TERMINAL_ID", "GH_REPO", "GH_HOST", "DEVBREW_SKIP_HOOKS",
+                   if k not in ("GIT_CONFIG_COUNT", "CLAUDE_CODE_SESSION_ID", "HC_TERMINAL_ID", "GH_REPO", "GH_HOST", "DEVBREW_SKIP_HOOKS",
                                 "CLAUDE_PLUGIN_ROOT")}
         cls.env.update(PATH="%s:/usr/bin:/bin" % cls.bin, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
                        GIT_SSH_COMMAND=str(cls.bin / "fakessh"), GIT_SSH_VARIANT="simple", FAKE_REMOTES=str(t / "remotes"),
