@@ -111,7 +111,7 @@ find "$SD" -type f \
   ...
 ```
 
-이 워크트리의 절대경로는 `...` 이라 **모든 파일 경로가 `/.claude/`를 포함**한다. 따라서 필터가 전체를 제외하고 `prod_files`가 빈 배열이 되어, 테스트 자신의 fail-closed 가드가 발화한다:
+이 워크트리의 절대경로는 `.claude/worktrees/harness-suppression/...` 이라 **모든 파일 경로가 `/.claude/`를 포함**한다. 따라서 필터가 전체를 제외하고 `prod_files`가 빈 배열이 되어, 테스트 자신의 fail-closed 가드가 발화한다:
 
 ```
   ✗ V7: no production files found — find filter broken
