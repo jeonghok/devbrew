@@ -10,10 +10,12 @@
   - 주인 기록 없음: 잡은 지 LOCK_YOUNG 초 안이면 바쁨, 그 뒤면 주인 없는 잠금
   - 첫 낱말이 숫자: 그 프로세스가 살아 있으면 바쁨, 아니면 주인 없는 잠금
   - 첫 낱말이 숫자가 아님(사람이 쓴 잠금 등): 살았는지 알 수 없어 바쁨으로 본다 — 주인 · 잡은 시각을 보이고 사람이 정한다
+  - 주인 기록이 있는데 읽지 못함(권한 · 깨진 UTF-8 등): 살았는지 알 수 없어 나이와 무관하게 바쁨으로 보고 까닭을 말한다
 
-잠금 꼴(`lock_shaped`): 링크가 아닌 폴더이고, 안에 든 것이 없거나 일반 파일 `owner` 하나뿐이다. 잠금 자리가 폴더가 아니면
-(일반 파일 · 링크 등), 폴더가 잠금 꼴이 아니면 나이 · 주인과 무관하게 치우지도 옮기지도 않고 기다리지 않은 채 못
-잡는다(stuck) — 잘못 가리킨 잠금 인자가 남의 폴더를 지우지 않는다.
+잠금 꼴(`contents` 가 LOCK): 링크가 아닌 폴더이고, 안에 든 것이 없거나 일반 파일 `owner` 하나뿐이다. 잠금 자리가 폴더가
+아니면(일반 파일 · 링크 등), 폴더가 잠금 꼴이 아니면 나이 · 주인과 무관하게 치우지도 옮기지도 않고 기다리지 않은 채 못
+잡는다(stuck) — 잘못 가리킨 잠금 인자가 남의 폴더를 지우지 않는다. 잠금 꼴이 아니어도 `owner` 가 있으면 상태 줄은 그
+주인을 먼저 말한다 — 다른 파일이 섞인 산 잠금을 잠금이 아니라고 하지 않는다.
 
 명령줄:
   suite_lock.py show --lock <잠금 폴더>
@@ -42,6 +44,8 @@ POLL = 15                  # 기다릴 때 다시 보는 간격(초)
 RESTORE_MAX = 3            # 주인 없는 잠금을 풀다 경합으로 되돌린 횟수가 이것을 넘으면 바쁜 것으로 본다
 BUSY_RC = 75               # 명령의 종료 코드와 섞이지 않게 고른 값(EX_TEMPFAIL)
 NO_LOCK_RC = 3             # 잠금 폴더에 쓰지 못했다 — 잠금 없이 돌리지 않는다
+UNREAD_OWNER = "(읽지 못함)"   # `owner` 가 있는데 읽지 못했을 때 주인 자리에 적는 글
+LOCK, MIXED, CLOSED, OTHER = "lock", "mixed", "closed", "other"   # contents() 의 답
 
 
 def lock_path(machine_dir) -> Path:
@@ -74,11 +78,17 @@ def state(d: Path) -> dict:
     ident = (st.st_ino, st.st_mtime_ns)
     try:
         owner = (d / "owner").read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError):
-        owner = ""
+        unread = ""
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError):   # 주인 기록 파일이 없다
+        owner = unread = ""
+    except (OSError, UnicodeDecodeError) as exc:
+        owner, unread = UNREAD_OWNER, type(exc).__name__
     head = owner.split(" ", 1)[0] if owner else ""
     pid = int(head) if head.isdigit() else None
-    if not owner:
+    if unread:
+        busy = True
+        why = "주인 기록을 읽지 못해 주인이 살았는지 알 수 없다(%s) — 잡힌 것으로 본다" % unread
+    elif not owner:
         busy = (time.time() - st.st_mtime) < LOCK_YOUNG
         why = "주인 기록 전" if busy else "주인 기록 없는 잠금"
     elif pid is not None:
@@ -91,27 +101,43 @@ def state(d: Path) -> dict:
 
 
 def describe(d: Path) -> str:
-    # lock_shaped 는 잠금이 풀리는 중에도 거짓이 될 수 있다 — 두 번 다 거짓이고 그때마다 뒤에 자리가 남아 있어야 잠금이
+    # contents 는 잠금이 풀리는 중에도 OTHER 를 낼 수 있다 — 두 번 다 OTHER 이고 그때마다 뒤에 자리가 남아 있어야 잠금이
     # 아니라고 말한다. 풀린 자리를 보는 도중에 다시 잡는 것까지는 가리지 못한다
-    if not lock_shaped(d) and os.path.lexists(str(d)) and not lock_shaped(d) and os.path.lexists(str(d)):
+    for _ in range(2):
+        inside = contents(d)
+        if inside != OTHER or not os.path.lexists(str(d)):
+            break
+    else:
         return "스위트 잠금: " + not_lock(d)
     s = state(d)
     if not s["held"]:
         return "스위트 잠금: 비어 있음"
-    return "스위트 잠금: %s — 주인 %s · 잡은 시각 %s" % (s["why"], s["owner"] or "(기록 없음)", s["taken_at"])
+    if inside in (MIXED, CLOSED) and not s["owner"]:
+        return "스위트 잠금: " + not_lock(d)
+    return _line(d, s, inside)
 
 
-def lock_shaped(d: Path) -> bool:
-    """링크가 아닌 폴더이고 안에 든 것이 없거나 일반 파일 `owner` 하나뿐인가. 읽지 못하면 잠금 꼴로 보지 않는다."""
+def _line(d: Path, s: dict, inside: str) -> str:
+    note = {MIXED: " · `owner` 말고 다른 것도 들어 있다(%s)" % d, CLOSED: " · 잠금 폴더 안을 볼 수 없다(%s)" % d}.get(inside, "")
+    return "스위트 잠금: %s — 주인 %s · 잡은 시각 %s" % (s["why"] + note, s["owner"] or "(기록 없음)", s["taken_at"])
+
+
+def contents(d: Path) -> str:
+    """잠금 자리에 든 것 — LOCK 잠금 꼴(링크가 아닌 폴더이고 비었거나 일반 파일 `owner` 하나뿐) · MIXED 일반 파일 `owner` 와
+    다른 것 · CLOSED 권한이 없어 안을 볼 수 없는 폴더 · OTHER 그 밖(폴더가 아닌 것, `owner` 파일이 없는 남의 폴더 등)."""
     try:
         if not stat.S_ISDIR(os.lstat(str(d)).st_mode):
-            return False
+            return OTHER
         names = os.listdir(str(d))
         if not names:
-            return True
-        return names == ["owner"] and stat.S_ISREG(os.lstat(str(Path(d) / "owner")).st_mode)
+            return LOCK
+        if "owner" not in names or not stat.S_ISREG(os.lstat(str(Path(d) / "owner")).st_mode):
+            return OTHER
+        return LOCK if len(names) == 1 else MIXED
+    except PermissionError:
+        return CLOSED
     except OSError:
-        return False
+        return OTHER
 
 
 def not_lock(d: Path) -> str:
@@ -148,12 +174,14 @@ def take(d: Path, owner: str, wait: float = 0, say=print) -> None:
             s = state(d)
             if not s["held"]:
                 continue
-            # owner 말고 다른 것이 든 폴더는 바쁘든 아니든 남의 폴더다 — 기다리지도 치우지도 않는다. state 뒤에 보므로
+            # owner 말고 다른 것이 든 폴더는 바쁘든 아니든 기다리지도 치우지도 않는다. state 뒤에 보므로
             # 그 뒤에 더해진 것은 옮긴 뒤의 ident 비교가 잡는다
-            if not lock_shaped(d):
+            inside = contents(d)
+            if inside != LOCK:
                 if not os.path.lexists(str(d)):
                     continue
-                raise Busy(not_lock(d), stuck=True)
+                held = inside != OTHER and s["busy"] and s["owner"]   # 산 주인이나 읽지 못한 주인이 있다
+                raise Busy(_line(d, s, inside) if held else not_lock(d), stuck=True)
             if s["busy"]:
                 if time.time() >= deadline:
                     raise Busy(describe(d))

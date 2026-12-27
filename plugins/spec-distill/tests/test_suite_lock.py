@@ -29,6 +29,10 @@ def dead_pid() -> int:
     return p.pid
 
 
+AS_ROOT = os.geteuid() == 0
+NO_PERM_CASE = "root 는 권한 없는 파일도 읽는다 — 권한 케이스를 재지 못한다"
+
+
 class Lock(unittest.TestCase):
     def setUp(self):
         self.t = Path(tempfile.mkdtemp())
@@ -86,6 +90,44 @@ class Lock(unittest.TestCase):
         os.utime(str(self.d), (old, old))
         sl.take(self.d, "me", say=lambda m: None)
         self.assertEqual(sl.state(self.d)["pid"], os.getpid())
+
+    # ── 주인 기록이 있는데 읽지 못한 잠금 ─────────────────────────────────────
+
+    def unread_is_held(self, raw, error, mode=0o644):
+        """60초가 지났고 `owner` 를 읽지 못하는 잠금 — 잡힌 것으로 보고 까닭을 말하며, 풀지도 옮기지도 않는다."""
+        self.d.mkdir(parents=True)
+        owner = self.d / "owner"
+        owner.write_bytes(raw)
+        old = time.time() - sl.LOCK_YOUNG - 5
+        os.utime(str(self.d), (old, old))
+        os.chmod(str(owner), mode)
+        self.addCleanup(lambda: owner.exists() and os.chmod(str(owner), 0o644))
+        s = sl.state(self.d)
+        self.assertTrue(s["held"] and s["busy"], s)
+        self.assertIsNone(s["pid"])
+        self.assertIn(error, s["why"])
+        self.assertIn(error, sl.describe(self.d))
+        self.assertNotIn(sl.not_lock(self.d), sl.describe(self.d))
+        said, start = [], time.time()
+        poll, sl.POLL = sl.POLL, 0.2
+        self.addCleanup(setattr, sl, "POLL", poll)
+        with self.assertRaises(sl.Busy) as cm:
+            self._bounded(lambda: sl.take(self.d, "me", wait=0.6, say=said.append))
+        self.assertGreaterEqual(time.time() - start, 0.5, "바쁜 잠금처럼 기다림 시간을 지킨다")
+        self.assertFalse(cm.exception.stuck)
+        self.assertIn(error, str(cm.exception))
+        self.assertEqual(sum(error in m for m in said), 1, "기다리는 까닭을 한 번 알린다: %r" % said)
+        sl.drop(self.d)
+        os.chmod(str(owner), 0o644)
+        self.assertEqual(owner.read_bytes(), raw)
+        self.assertEqual([p.name for p in self.d.parent.iterdir()], [self.d.name], "옮겨진 것이 있다")
+
+    @unittest.skipIf(AS_ROOT, NO_PERM_CASE)
+    def test_owner_without_read_permission_is_held(self):
+        self.unread_is_held(b"%d gone t\n" % dead_pid(), "PermissionError", mode=0o000)
+
+    def test_owner_with_broken_utf8_is_held(self):
+        self.unread_is_held(b"%d gone \xff\xfe t\n" % dead_pid(), "UnicodeDecodeError")
 
     def wait_queues(self, late):
         self.own("%d holder t\n" % os.getppid())
@@ -258,6 +300,33 @@ class Lock(unittest.TestCase):
         self.d.symlink_to(self.d.parent / "gone")           # 끊긴 링크
         self.assertEqual(sl.describe(self.d), want)
 
+    def test_describe_lock_with_other_files_says_the_owner(self):
+        """잠금 폴더에 다른 파일이 섞였어도 `owner` 를 읽을 수 있으면 주인과 살았는지를 말하고, 섞였다는 것을 덧붙인다."""
+        for pid, alive in ((os.getppid(), "주인 프로세스가 돌고 있다"), (dead_pid(), "주인 프로세스가 끝났다(남은 잠금)")):
+            self.own("%d holder t\n" % pid)
+            clean = sl.describe(self.d)
+            (self.d / ".DS_Store").write_text("x", encoding="utf-8")
+            mixed = sl.describe(self.d)
+            self.assertNotIn(sl.not_lock(self.d), mixed)
+            self.assertTrue(mixed.startswith("스위트 잠금: " + alive), mixed)
+            self.assertIn(" — 주인 %d holder t · 잡은 시각 " % pid, mixed)
+            self.assertNotEqual(mixed.split(" — 주인 ")[0], clean.split(" — 주인 ")[0], "섞였다는 말이 없다")
+            (self.d / ".DS_Store").unlink()
+
+    @unittest.skipIf(AS_ROOT, NO_PERM_CASE)
+    def test_describe_unreadable_lock_never_says_not_a_lock(self):
+        """섞인 파일이 있는 잠금의 `owner` 나 잠금 폴더 자체를 읽지 못해도 읽지 못했다고 말한다."""
+        self.own("%d holder t\n" % os.getppid())
+        (self.d / ".DS_Store").write_text("x", encoding="utf-8")
+        for p, back in ((self.d / "owner", 0o644), (self.d, 0o755)):
+            os.chmod(str(p), 0o000)
+            try:
+                line = sl.describe(self.d)
+            finally:
+                os.chmod(str(p), back)
+            self.assertIn("PermissionError", line)
+            self.assertNotIn(sl.not_lock(self.d), line)
+
     def test_describe_while_releasing_never_says_not_a_lock(self):
         """보는 사이에 잠금이 풀리는 중이어도 — `owner` 만 지워졌든, 통째로 없어졌든, `owner` 에 이어 폴더가 지워지든 —
         잠금이 아닌 것이라고 말하지 않는다."""
@@ -395,9 +464,9 @@ class Cli(unittest.TestCase):
                            "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('x')", str(mark))
         return rc, out, mark
 
-    def _refused(self, rc, out, mark):
+    def _refused(self, rc, out, mark, why=None):
         self.assertEqual(rc, sl.NO_LOCK_RC, out)
-        self.assertIn("[suite-lock] 잠금을 잡지 못했다 — 잠금 자리에 잠금이 아닌 것이 있다(%s) — 치우지 않는다"
+        self.assertIn(why or "[suite-lock] 잠금을 잡지 못했다 — 잠금 자리에 잠금이 아닌 것이 있다(%s) — 치우지 않는다"
                       % self.d, out)
         self.assertFalse(mark.exists(), "잠금 꼴이 아닌 자리에서 명령이 돌았다")
         self.assertEqual(sorted(p.name for p in self.t.iterdir() if ".stale-" in p.name), [], "옮겨진 것이 있다")
@@ -419,6 +488,29 @@ class Cli(unittest.TestCase):
         self._refused(rc, out, mark)
         self.assertEqual(sorted(os.listdir(str(self.d))), ["notes.txt", "owner"])
         self.assertEqual((self.d / "notes.txt").read_text(encoding="utf-8"), "keep\n")
+
+    def test_live_owner_with_other_file_is_refused_with_the_owner(self):
+        """산 잠금에 다른 파일이 섞이면 전처럼 기다리지 않고 3 이고 아무것도 지우지 않는다 — 까닭은 산 주인을 말한다."""
+        self.d.mkdir()
+        (self.d / "owner").write_text("%d holder t\n" % os.getppid(), encoding="utf-8")
+        (self.d / "notes.txt").write_text("keep\n", encoding="utf-8")
+        rc, out, mark = self._run_marking("--wait", "30")
+        self.assertEqual(rc, sl.NO_LOCK_RC, out)
+        self.assertFalse(mark.exists())
+        self.assertIn("주인 %d holder t" % os.getppid(), out)
+        self.assertNotIn(sl.not_lock(self.d), out)
+        self.assertEqual(sorted(os.listdir(str(self.d))), ["notes.txt", "owner"])
+        self.assertEqual((self.d / "notes.txt").read_text(encoding="utf-8"), "keep\n")
+
+    def test_unreadable_owner_ends_as_busy(self):
+        self.d.mkdir()
+        (self.d / "owner").write_bytes(b"\xff\xfe\n")
+        self._age(self.d)
+        rc, out, mark = self._run_marking()
+        self.assertEqual(rc, sl.BUSY_RC, out)
+        self.assertIn("UnicodeDecodeError", out)
+        self.assertFalse(mark.exists(), "읽지 못한 잠금 옆에서 명령이 돌았다")
+        self.assertTrue((self.d / "owner").exists())
 
     def test_plain_file_at_lock_path_not_moved(self):
         self.d.write_text("not a lock\n", encoding="utf-8")
@@ -467,8 +559,9 @@ class Cli(unittest.TestCase):
         self.assertTrue(self.d.is_symlink())
         self.assertFalse((self.t / "nowhere").exists())
 
+    @unittest.skipIf(AS_ROOT, NO_PERM_CASE)
     def test_unreadable_old_dir_is_not_cleared(self):
-        """안을 읽지 못하는 폴더는 잠금 꼴인지 알 수 없어 치우지 않는다."""
+        """안을 읽지 못하는 폴더는 잠금 꼴인지 알 수 없어 치우지 않는다. 잠금이 아니라고도 하지 않는다."""
         self.d.mkdir()
         (self.d / "report.md").write_text("keep\n", encoding="utf-8")
         self._age(self.d)
@@ -479,7 +572,8 @@ class Cli(unittest.TestCase):
             for p in [self.d] + [p for p in self.t.iterdir() if ".stale-" in p.name]:
                 if os.path.lexists(str(p)):
                     os.chmod(str(p), 0o755)
-        self._refused(rc, out, mark)
+        self._refused(rc, out, mark, why="PermissionError")
+        self.assertNotIn(sl.not_lock(self.d), out)
         self.assertEqual((self.d / "report.md").read_text(encoding="utf-8"), "keep\n")
 
     def test_empty_or_owner_only_stale_still_cleared(self):
