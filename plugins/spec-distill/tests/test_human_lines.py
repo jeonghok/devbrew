@@ -52,7 +52,7 @@ class LineShape(unittest.TestCase):
         team_file = next(TOC.resolve(ref, e.guide) for e in toc.extras if e.guide.endswith("/conducting-team.md"))
         team = ("\n" + team_file.read_text(encoding="utf-8")).split("\n## team 형식 로드맵\n", 1)[1].split("\n## ", 1)[0]
         def offered(label, text):   # 「이름」 과 「이름 (권장)」 두 꼴을 닫는 괄호까지 받는다
-            return re.search("「%s(?: %s)?」" % (re.escape(label), re.escape(H.RECOMMENDED)), text) is not None
+            return re.search("「%s(?: %s)?」" % (re.escape(label), re.escape("(권장)")), text) is not None
         for path in ("references/conducting.md", "references/proceed-gate.md", "skills/spec-review/SKILL.md"):
             body = text if path == "references/conducting.md" else (ref / path).read_text(encoding="utf-8")
             self.assertTrue(offered(H.PASS_LABELS[H.KIND_SPEC][0], body), path)

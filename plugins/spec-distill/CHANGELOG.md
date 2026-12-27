@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+- **옛 판이 쓴 현황판을 읽지 않고 다시 쓴다** — 상태 브랜치의 STATUS 에 「편지」 절이 남아 있으면 `conductor_status.py sync` 가 「앞의 STATUS 를 읽지 못해 새로 쓴다」 고 알리고 새 꼴로 쓴다. 한 번 쓴 뒤에는 그 알림이 나오지 않는다. 현황판은 계산한 글이라 잃는 것이 없다.
+
+### Removed
+- 부르는 곳이 없는 함수와 상수를 지웠다 — `gh_repo.slug_from_url` · `control_plane.listing` · `team_rules.check_files` · `session_record.find` · `human_lines.RECOMMENDED` · `qg_review_file.HANDLINGS` · `merge_check.stamp` · `repo_defaults` 의 `read_repo_file` · `TEXT_KEYS` · `COUNT_KEYS` · `legacy_names.head_keys`. 조사 기록을 모르는 옛 `state_path.py` 를 위한 `control_plane.py` 의 갈래와 `qg_review_state.py` 의 받지 않는 명령 갈래도 없앴다. 명령의 동작은 그대로다.
+
 ### Fixed
 - **작업 폴더를 지우기 전에 git 이 무시하는 파일을 보인다** — `conductor_ledger.py cleanup-check --path` 와 `cleanup --path` 가 `.env` 처럼 git 이 무시하는 파일과 폴더의 이름을 보인다. 안쪽에 다른 작업 폴더가 있으면 어느 폴더의 것인지도 함께 보인다. 권한이 없어 git 이 열지 못한 폴더가 있으면 그것도 알린다. 전에는 `cleanup-check` 가 이런 폴더를 「깨끗하다」 고 했다. 종료 코드와 지우는 조건은 그대로다 — 무시된 파일이 있어도 지우기를 막지 않는다.
 - **qg 리뷰 상태가 끝났는지 모르는 담당자를 끝났다고 하지 않는다** — `qg_review_state.py next` 에 살아 있는 이름(`--alive`)을 주지 않으면 「qg 담당자가 끝났다」 고 했다. 이제 받은 이름에 그 담당자가 없다고 알리고, 아직 끝나지 않았으면 이름을 주어 다시 부르라고 한다. 돌려보낸 구현 담당자의 줄도 같다. 할 일의 종류는 그대로다.

@@ -1562,11 +1562,6 @@ def c_record(ctx: Ctx) -> int:
     return RC_OK
 
 
-def c_unbuilt(ctx: Ctx) -> int:
-    print("[spec-distill] %s 명령은 아직 받지 않는다" % ctx.a.cmd, file=sys.stderr)
-    return RC_USAGE
-
-
 def c_next(ctx: Ctx) -> int:
     """「다음」 — 그 대상에서 지금 할 일 하나. 상태 파일을 읽지 못하면 끝 줄(상태 보이기)로 원본의 머리 줄을 보인다."""
     a = ctx.a
@@ -1845,7 +1840,7 @@ def main(argv=None) -> int:
         return RC_USAGE
     try:
         ctx = Ctx(a)
-        return HANDLERS.get(a.cmd, c_unbuilt)(ctx)
+        return HANDLERS[a.cmd](ctx)
     except Stop as stop:
         print("\n".join(stop.lines))
         return stop.rc

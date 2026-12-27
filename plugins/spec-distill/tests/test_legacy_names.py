@@ -59,7 +59,7 @@ class LegacyNames(unittest.TestCase):
     def test_constants(self):
         self.assertEqual((L.SETTING_KEY, L.OLD_SETTING_KEY), ("intent_dir", "interview_dir"))
         self.assertEqual((L.DEFAULT_DIR, L.OLD_DEFAULT_DIR), ("docs/superpowers/intent/", "docs/superpowers/interview/"))
-        self.assertEqual(L.head_keys(), ("source_intent", "source_interview"))
+        self.assertEqual((L.HEAD_KEY, L.OLD_HEAD_KEY), ("source_intent", "source_interview"))
         self.assertEqual((L.INTENT_SEED, L.INTENT_SEED_AUDIT), ("intent-seed", "intent-seed-audit"))
         self.assertEqual((L.CONTEXT_STATE, L.CONTEXT_BRIEF, L.CONTEXT_AUDIT),
                          ("context-state", "context-brief", "context-audit"))

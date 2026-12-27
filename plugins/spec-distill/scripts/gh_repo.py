@@ -179,13 +179,6 @@ def resolve_ssh_host(host: str, user: str) -> str:
     return resolved
 
 
-def slug_from_url(url: str) -> str:
-    got = parse_origin_url(url)
-    if got is None:
-        raise GhStop(STOP_SLUG)
-    return "/".join(got)
-
-
 def _origin_url(cwd: str) -> str:
     """`git remote get-url origin` 의 출력(insteadOf 를 푼 URL). 못 읽으면 GhStop. roadmap_status 의 정적 락이 이 몸의
     subprocess 를 `git remote get-url origin` 하나로 잰다."""

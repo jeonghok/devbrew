@@ -185,6 +185,8 @@ def _line(label: str, number: int, why: str, raw: str) -> str:
 
 
 def _check_loaded(rules_label: str, rules, handbook_label: str, handbook, rules_budget: int, handbook_budget: int) -> list:
+    """어긋남 줄들(`<경로>:<줄 번호>: <사유> — <그 줄>`). None 은 그 파일이 없다는 뜻이다 — 팀 규칙 파일이 없으면
+    어긋남 한 줄, 공통 규칙 파일이 없으면 줄을 내지 않는다."""
     out, seen = [], {}
     if rules is None:
         out.append("%s: %s" % (rules_label, NO_FILE))
@@ -208,15 +210,6 @@ def _check_loaded(rules_label: str, rules, handbook_label: str, handbook, rules_
             others = " · ".join("%s:%d" % (lb, r.line_no) for lb, r in places[1:])
             out.append(_line(first_label, first.line_no, SAME_TEXT % others, first.raw))
     return out
-
-
-def check_files(rules_label: str, rules_data: Optional[bytes], handbook_label: str, handbook_data: Optional[bytes],
-                rules_budget: int, handbook_budget: int) -> list:
-    """어긋남 줄들(`<경로>:<줄 번호>: <사유> — <그 줄>`). None 은 그 파일이 없다는 뜻이다 — 팀 규칙 파일이 없으면
-    어긋남 한 줄, 공통 규칙 파일이 없으면 줄을 내지 않는다."""
-    return _check_loaded(rules_label, None if rules_data is None else _from_bytes(rules_data),
-                         handbook_label, None if handbook_data is None else _from_bytes(handbook_data),
-                         rules_budget, handbook_budget)
 
 
 # ── 레포 · 설정 · 기본 브랜치 · 로드맵 · layout 을 여는 절차(start_bundle 도 부른다) ────────────

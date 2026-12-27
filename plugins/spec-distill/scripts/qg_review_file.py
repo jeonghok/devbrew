@@ -54,8 +54,6 @@ USER_LEFT = "사용자가 남김"
 NO_REVIEW = "리뷰 없이 가기로 함"
 # 처리 값. `고친 커밋` 은 뒤에 ` <해시>` 를 받고, `고친 커밋 <해시>` · `반박` · `손대지 않음` 은
 # ` — <글>` 꼬리를 받는다(UNTOUCHED_NO_FILE · UNTOUCHED_OUT_OF_RANGE 가 그 꼬리의 두 꼴이다).
-HANDLINGS = (NO_HANDLING, FIXED, REBUTTED, UNTOUCHED, UNTOUCHED_NO_FILE, UNTOUCHED_OUT_OF_RANGE,
-             RETURNED_AGAIN, USER_LEFT, NO_REVIEW)
 
 RETURN_MOVED = ("옮김", "아직", "처리 파일 없이 끝남", "옮겼으나 범위 밖 커밋")
 ASK_KINDS = ("지적 목록을 얻지 못함", "고치지 않은 막는 지적", "두 번까지", "담당자가 옮긴 질문", "급한 배포")

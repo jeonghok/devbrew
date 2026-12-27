@@ -37,8 +37,6 @@ import team_status as TS  # noqa: E402
 from state_path import state_root  # noqa: E402
 
 STATUS_SECTIONS = ("에픽", "열린 PR", "기다리는 질문", "작업", "안 올린 규칙 고침")
-LEGACY_SECTION = "편지"   # 옛 판이 쓴 현황판의 절 — 읽고 버린다
-LEGACY_AFTER = "작업"     # 그 절이 오던 자리 바로 앞 절
 NONE_LINE = "없음"
 STALE_AFTER = 3600   # 초 — 마지막 계산이 이보다 낡으면 달라진 것이 없어도 다시 쓴다
 OTHER_SESSION = "다른 세션이 이 로드맵의 현황을 쓰고 있다"
@@ -92,8 +90,7 @@ def render_status(status: Status) -> str:
 
 
 def parse_status(text: str) -> Status:
-    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다.
-    다섯째 자리의 옛 「편지」 절은 읽고 버린다(옛 판이 쓴 현황판)."""
+    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다."""
     if not isinstance(text, str) or not text.endswith("\n") or text.endswith("\n\n"):
         raise StatusError("글이 줄바꿈 하나로 끝나지 않는다")
     lines = text[:-1].split("\n")
@@ -108,8 +105,7 @@ def parse_status(text: str) -> Status:
     if CB.parse_stamp(computed) is None:
         raise StatusError("계산 시각이 달력에 없다")
     sections, i = {}, 4
-    def read_section(name):
-        nonlocal i
+    for name in STATUS_SECTIONS:
         if i + 2 > len(lines) or lines[i] != "" or lines[i + 1] != "## " + name:
             raise StatusError("절 %s 의 자리가 다르다" % name)
         i += 2
@@ -119,12 +115,7 @@ def parse_status(text: str) -> Status:
             i += 1
         if not body:
             raise StatusError("절 %s 에 줄이 없다" % name)
-        return body
-
-    for name in STATUS_SECTIONS:
-        sections[name] = read_section(name)
-        if name == LEGACY_AFTER and i + 1 < len(lines) and lines[i] == "" and lines[i + 1] == "## " + LEGACY_SECTION:
-            read_section(LEGACY_SECTION)
+        sections[name] = body
     if i != len(lines):
         raise StatusError("절 밖에 글이 더 있다")
     return Status(lines[0][len(TITLE_HEAD):], lines[2][len(ROADMAP_HEAD):], computed, m.group(1), m.group(2), sections)

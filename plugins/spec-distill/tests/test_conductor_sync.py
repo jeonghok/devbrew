@@ -618,22 +618,25 @@ class StatusView(SyncRepo):
         self.assertEqual(len(shown), 1, out)
         self.assertTrue(shown[0].endswith("부터"), shown[0])
 
-    def test_status_block_reads_an_old_shape_head_without_anomaly(self):   # 옛 꼴 머리(편지 절이 낀 것)가 이상으로 나오지 않는다
-        import conductor_status as CS
-        import conductor_sync as SY
-        sections = dict((name, [CS.NONE_LINE]) for name in CS.STATUS_SECTIONS)
-        sections[CS.STATUS_SECTIONS[-1]] = ["0줄"]
-        new = CS.render_status(CS.Status("r", RM, "2026-11-25 09:00 +0900", "0123abcd", "session-", sections)).split("\n")
-        at = new.index("## " + CS.LEGACY_AFTER) + 2
-        old = new[:at] + ["", "## " + CS.LEGACY_SECTION, "- 보낸 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0"] + new[at:]
-        self.assertEqual(SY._status_block(new), (len(new) - 1, []))   # 양성 짝 — 새 꼴
-        got = SY._status_block(old)
-        self.assertEqual(got[1], [])
-        self.assertEqual(got[0], SY._status_block(new)[0] + 3)
-        asked = list(old)
-        k = asked.index("## 기다리는 질문") + 1
-        asked[k] = "- 이 로드맵 · E1 · spec 승인 · 11-25 09:00부터"
-        self.assertEqual(SY._status_block(asked)[1], ["- 이 로드맵 · E1 · spec 승인 · 11-25 09:00부터"])
+    def test_old_status_with_a_letters_section_is_rewritten_once(self):   # AC18 — 옛 판이 쓴 현황판
+        self.assertEqual(self.sync()[0], 0)
+        code = ("import sys; sys.path.insert(0, %r); import conductor_branch as CB; "
+                "team = CB.team_of(%r, %r); new = CB.read(%r, CB.seen_tip(%r, team.name)[0], team.status); "
+                "old = new.replace('## 작업\\n- 없음\\n\\n', '## 작업\\n- 없음\\n\\n## 편지\\n- 받은 글 0\\n\\n'); assert old != new; "
+                "CB.write(%r, %r, %r, lambda base: {team.status: old}, '옛 현황판')") % (
+                    str(SCRIPTS), str(self.w), RM, str(self.w), str(self.w), str(self.w), RM, SID)
+        rc, out, err = self.run_py("-c", code)
+        self.assertEqual(rc, 0, out + err)
+        note = "앞의 STATUS 를 읽지 못해 새로 쓴다"
+        rc, out, err = self.sync()
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn(note, out)
+        rc, view, err = self.run_py(SCRIPTS / "conductor_status.py", "show", "--roadmap", RM)
+        self.assertEqual(rc, 0, view + err)
+        self.assertNotIn("## 편지", view)
+        rc, out, err = self.sync()
+        self.assertEqual(rc, 0, out + err)
+        self.assertNotIn(note, out)
 
     def test_unknown_view_lines_are_kept(self):   # 목록에 없는 줄을 버리는 갈래가 없다 — 어느 자리의 모르는 줄도 이상
         import conductor_status as CS

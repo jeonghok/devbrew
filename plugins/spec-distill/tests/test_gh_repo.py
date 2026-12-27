@@ -49,17 +49,11 @@ class ParseOriginUrl(unittest.TestCase):
         self.assertNotEqual(gh_repo.parse_origin_url("https://github.com/up/r"),
                             gh_repo.parse_origin_url("https://github.com/me/r"))
 
-    def test_unparseable_urls_stop(self):
+    def test_unparseable_urls_give_none(self):
         for url in ("file:///x", "/srv/git/r.git", "https://github.com/r", "", "../r.git",
                     "https://github.com/a/b/c", "https:///me/r", "file://host/o/r", "git://github.com/me/r"):
             with self.subTest(url=url):
                 self.assertIsNone(gh_repo.parse_origin_url(url))
-                with self.assertRaises(gh_repo.GhStop) as cm:
-                    gh_repo.slug_from_url(url)
-                self.assertEqual(str(cm.exception), STOP)
-
-    def test_slug_from_url_joins_host(self):
-        self.assertEqual(gh_repo.slug_from_url("git@ghe.example.com:o/r.git"), "ghe.example.com/o/r")
 
 
 class GithubHosts(unittest.TestCase):

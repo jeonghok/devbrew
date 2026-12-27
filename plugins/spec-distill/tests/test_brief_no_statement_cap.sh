@@ -48,7 +48,7 @@ grep -qE '160자|hard cap' "$TPL" \
 
 # --- 층 2/equality : 템플릿 C1 statement 주석을 정확히 고정한다 ------------
 # 바로 위 부재 검사는 우리가 이미 아는 상한 어휘(`160자`/`hard cap`)만 잡는다 — 이
-# 저장소는 grep 오라클의 한계를 이미 판정해 뒀다(test_probe_sweep_residue.sh): grep은
+# 저장소는 grep 오라클의 한계를 이미 판정해 뒀다: grep은
 # 식별자와 인접 단어를 재지, 의미를 재지 않는다. `# max 200 chars, strictly enforced`
 # 처럼 다른 언어·다른 숫자·다른 표현으로 재도입된 상한은 그 어휘를 모르므로 통과한다.
 # 이 줄은 매 인터뷰가 brief를 쓸 때 실제로 읽는 살아있는 저작 지시문이라 — **부재가

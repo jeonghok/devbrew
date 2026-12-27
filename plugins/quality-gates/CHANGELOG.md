@@ -7,6 +7,7 @@
 
 ### Changed
 - 함께 싣는 `reclaim.py` 에 git 이 무시하는 파일을 보이는 함수가 더해졌다. spec-distill 의 작업 폴더 정리가 쓴다. quality-gates 의 동작은 그대로다.
+- 함께 싣는 `repo_defaults.py` 와 `legacy_names.py` 에서 부르는 곳이 없는 함수와 상수(`read_repo_file` · `TEXT_KEYS` · `COUNT_KEYS` · `head_keys`)를 지웠다. 동작은 그대로다.
 
 ### Fixed
 - **실행 비트가 붙은 `.devbrew.md` 를 읽는다** — 기본 브랜치의 설정 파일이 실행 파일로 커밋돼 있으면 「일반 파일이 아니다」 며 멈췄다. 링크는 전처럼 거절한다.

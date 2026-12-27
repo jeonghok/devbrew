@@ -91,7 +91,9 @@ class Parse(unittest.TestCase):
 
 class Files(unittest.TestCase):
     def check(self, rules, handbook, rb=8192, hb=16384):
-        return TR.check_files("t/R", rules, "H", handbook, rb, hb)
+        """`check` 명령이 부르는 검사 — None 은 그 파일이 없다는 뜻이다."""
+        loaded = [None if data is None else TR._from_bytes(data) for data in (rules, handbook)]
+        return TR._check_loaded("t/R", loaded[0], "H", loaded[1], rb, hb)
 
     def test_passes(self):
         self.assertEqual(self.check(("# RULES\n" + GOOD + "\n").encode("utf-8"), b"# HANDBOOK\n"), [])

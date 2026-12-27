@@ -46,8 +46,8 @@ def report(blocks, exit_code=0, **kw):
 
 BASE = [blk("R1", "설계 중", "in_progress", warnings=["경고 하나"]), blk("R2", "계획", "in_progress"),
         blk("R3", "준비", "pending"), blk("R4", "대기", "pending"), blk("R0", "머지됨", "completed")]
-NO_IV = {"supported": True, "items": [], "errors": []}
-IV = {"supported": True, "errors": [],
+NO_IV = {"items": [], "errors": []}
+IV = {"errors": [],
       "items": [{"path": "docs/superpowers/intent/2026-10-15-t-context.state.md", "n": 3, "limit": 20,
                  "last": "포화 판정 1: 아직 — 빈 곳 2개", "mtime": 2.0},
                 {"path": "docs/superpowers/intent/2026-10-14-u-context.state.md", "n": 9, "limit": 20,
@@ -101,12 +101,8 @@ class Statusline(unittest.TestCase):
     def test_no_roadmap_no_interview_is_empty(self):
         self.assertEqual(cp.statusline_text([], NO_IV, 3), "")
 
-    def test_unsupported_interview_has_no_segment(self):
-        line = cp.statusline_text([(RM, report(BASE, 1))], {"supported": False, "items": [], "errors": []}, 5)
-        self.assertNotIn("컨텍스트 쌓기", line)
-
     def test_interview_error(self):
-        iv = {"supported": True, "items": [], "errors": [{"path": "x", "reason": "깨짐"}]}
+        iv = {"items": [], "errors": [{"path": "x", "reason": "깨짐"}]}
         self.assertTrue(cp.statusline_text([(RM, report(BASE, 1))], iv, 5).endswith(" · 컨텍스트 쌓기 셀 수 없음"))
 
     def test_minutes_unknown(self):
@@ -203,14 +199,12 @@ class Show(unittest.TestCase):
         self.assertEqual(self.show([], sel="목록을 못 읽었다")[0], "검사 불가: 목록을 못 읽었다")
 
     def test_interview_sections(self):
-        self.assertIn("컨텍스트 쌓기: 셀 수 없음 — 이 플러그인 버전은 컨텍스트 쌓기 상태 파일을 아직 남기지 않는다",
-                      self.show([], {"supported": False, "items": [], "errors": []}))
         self.assertIn("컨텍스트 쌓기: 진행 중 없음", self.show([], NO_IV))
         lines = self.show([], IV)
         self.assertIn("컨텍스트 쌓기: 진행 중 2개", lines)
         self.assertIn("    docs/superpowers/intent/2026-10-15-t-context.state.md — 조사 3/20 · 마지막 사건: "
                       "포화 판정 1: 아직 — 빈 곳 2개", lines)
-        err = {"supported": True, "items": [], "errors": [{"path": "p.state.md", "reason": "깨짐"}]}
+        err = {"items": [], "errors": [{"path": "p.state.md", "reason": "깨짐"}]}
         self.assertIn("    p.state.md — 셀 수 없음(깨짐)", self.show([], err))
 
     def test_cache_note(self):
@@ -435,8 +429,8 @@ class InterviewFolders(unittest.TestCase):
         (d / name).write_text(STATE.replace("type: context-state", "type: " + kind), encoding="utf-8")
 
     def view(self, new, old):
-        supported, files, errors = cp.interview_files(str(self.top), new, old)
-        return cp.read_interviews(supported, files, errors, cp.Deadline(5))
+        files, errors = cp.interview_files(str(self.top), new, old)
+        return cp.read_interviews(files, errors, cp.Deadline(5))
 
     def test_statusline_counts_both_folders_once(self):
         self.put(self.NEW, "2026-10-15-t-context.state.md")

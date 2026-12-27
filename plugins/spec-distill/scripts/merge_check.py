@@ -117,10 +117,6 @@ def git(cwd, *args):
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
-def stamp() -> str:
-    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-
 def pattern_error(pattern: str):
     """`test_failure_pattern` 이 컴파일되지 않으면 그 `re.error` 글, 되면 None. `run` 이 부른다."""
     try:

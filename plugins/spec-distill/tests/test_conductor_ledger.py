@@ -746,7 +746,7 @@ class Roadmaps(Repo):
         self.assertIn("100755", sh(self.w, "ls-tree", "HEAD", "--", "plan/roadmaps/ex/roadmap.md"))
         self.assertIn("120000", sh(self.w, "ls-tree", "HEAD", "--", "plan/roadmaps/ln/roadmap.md"))
         repo = cp.Repo(str(self.w), cp.Deadline(60))
-        tree, folder, why = cp.listing(repo, cp.default_ref(repo)[0])
+        tree, folder, why = cp.listing_full(repo, cp.default_ref(repo)[0])[:3]
         self.assertIsNone(why)
         paths, unchecked, failed = cp.candidates(repo, tree, folder)
         self.assertEqual(sorted(unchecked), ["plan/roadmaps/lfs/roadmap.md", "plan/roadmaps/ln/roadmap.md",

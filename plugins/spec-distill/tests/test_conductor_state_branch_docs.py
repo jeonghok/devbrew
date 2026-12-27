@@ -92,21 +92,11 @@ class Procedure(unittest.TestCase):
         self.assertNotIn("conductor_branch.py", step(4))
         self.assertIn(CS.OWN_EDITS.split(" %d")[0], whole)   # 코드 상수의 앞부분 — 걸음 1 의 문장이 show 가 내는 글자와 묶인다
 
-    def test_conducting_toc_says_leaders_can_talk_and_letters_are_gone(self):   # AC8 — §1.2 표
+    def test_conducting_toc_says_leaders_can_talk(self):   # AC8 — §1.2 표
         toc = (PLUGIN / TOC.TOC_REL).read_text(encoding="utf-8")
         for s in ADDED:                                                                     # 사용자가 정한 글자 그대로
             self.assertEqual(toc.count(s), 1, s)
         refs = PLUGIN / "references"
-        gone = {"conducting.md": ("편지", "온 글이 있을 때"),
-                "conducting-step-1.md": ("온 글", "받음 줄"),
-                "conductor-state-branch.md": ("편지", "inbox", "received.md", "conductor_mail", "온 글", "수 넷", "세 묶음", "`send`", "`ack`"),
-                "redecompose.md": ("편지",),
-                "roadmap-ontology.md": ("편지", "받음 줄"),
-                "team-files.md": ("inbox/", "편지", "received.md")}
-        for name, words in gone.items():
-            text = (refs / name).read_text(encoding="utf-8")
-            for w in words:
-                self.assertNotIn(w, text, (name, w))
         kept = {"conducting-step-4.md": ("그동안 온 글은 닿지 않았을 수 있다",),                   # hc 로 들어온 글
                 "conductor-dispatch.md": ("꼬리표가 붙어 들어온 글은 담당자의 알림이다",),
                 "team-files.md": ("**받음 줄.** 통과하면",),                                       # 결과 대조의 받음 줄

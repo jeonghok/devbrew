@@ -59,17 +59,12 @@ class Locate(Base):
             R.locate(SID, self.env)
         self.assertNotIsInstance(cm.exception, R.Missing)
 
-    def test_unlistable_projects_dir_is_not_missing(self):
-        (Path(self.d) / "projects").write_text("자리표시", encoding="utf-8")
-        with self.assertRaises(R.Unreadable) as cm:
-            R.locate(SID, self.env)
-        self.assertNotIsInstance(cm.exception, R.Missing)
-
     def test_unlistable_projects_dir(self):
         (Path(self.d) / "projects").write_text("자리표시", encoding="utf-8")   # 폴더가 아닌 보통 파일
         with self.assertRaises(R.Unreadable) as cm:
             R.locate(SID, self.env)
         self.assertIn("폴더를 읽지 못했다", str(cm.exception))
+        self.assertNotIsInstance(cm.exception, R.Missing)   # 읽지 못한 것은 없는 것이 아니다
 
     def test_session_name_must_fullmatch(self):
         d, env = self.d, self.env
@@ -114,7 +109,7 @@ class Answers(Base):
         SF.add_answer(self.d, SID, [("Q2 — 질문", "골랐다")], drop=("options",))
         a, b = R.answers(SF.record_path(self.d, SID))
         self.assertEqual((a.options, b.options), (("건너뛴다 (권장)", "멈춤"), None))
-        self.assertEqual(R.find(SF.record_path(self.d, SID), b.key).label, "골랐다")   # 선택지를 못 읽어도 답은 읽는다
+        self.assertEqual(b.label, "골랐다")   # 선택지를 못 읽어도 답은 읽는다
 
     def test_options_with_a_non_text_label_are_not_read(self):
         SF.add_answer(self.d, SID, [("Q1 — 질문", "골랐다")])
@@ -138,9 +133,6 @@ class Answers(Base):
         self.assertEqual(got, [R.Answer(SID, uid, 1, "R2 @0123abcd — 질문", "승인 — 계획 담당자에게 (권장)", R.HUMAN, "", "2026-01-01T12:00:00.000Z",
                                          ("승인 — 계획 담당자에게 (권장)", "자리표시 다른 선택지"))])
         self.assertEqual(got[0].key, uid + "#1")
-        self.assertEqual(R.find(SF.record_path(d, SID), uid + "#1"), got[0])
-        for key in (uid + "#2", uid, "x#1", uid + "#0", uid + "#1\n"):
-            self.assertIsNone(R.find(SF.record_path(d, SID), key), key)
 
     def test_each_question_of_one_call_has_its_own_label(self):
         d = self.d
@@ -221,7 +213,7 @@ class Answers(Base):
                 got = R.answers(SF.record_path(t, SID))
                 self.assertEqual([(a.entry, a.index, a.question, a.who) for a in got], [(uid, 1, "R2 @0123abcd 질문", R.UNKNOWN)], drop)
                 self.assertIn(word, got[0].why, drop)
-                self.assertEqual(R.find(SF.record_path(t, SID), uid + "#1").who, R.UNKNOWN)
+                self.assertEqual([a.who for a in got if a.key == uid + "#1"], [R.UNKNOWN], drop)
 
     def test_pairing(self):
         def variant(change):

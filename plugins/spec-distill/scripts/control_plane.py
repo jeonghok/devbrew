@@ -194,7 +194,7 @@ def _latest(interview):
 
 
 def interview_segment(interview) -> str:
-    if not interview or not interview.get("supported"):
+    if not interview:
         return ""
     parts = []
     items = _latest(interview)
@@ -207,8 +207,8 @@ def interview_segment(interview) -> str:
 
 
 def interview_lines(interview) -> list:
-    if not interview or not interview.get("supported"):
-        return ["컨텍스트 쌓기: 셀 수 없음 — 이 플러그인 버전은 컨텍스트 쌓기 상태 파일을 아직 남기지 않는다"]
+    if not interview:
+        return ["컨텍스트 쌓기: 셀 수 없음"]
     items, errors = _latest(interview), interview.get("errors") or []
     if not items and not errors:
         return ["컨텍스트 쌓기: 진행 중 없음"]
@@ -718,11 +718,6 @@ def listing_full(repo: Repo, main):
     return tree_entries(out, folder), folder, None, role_folder_entries(out, folder)
 
 
-def listing(repo: Repo, main):
-    """(로드맵 자리의 {경로: (mode, 종류, blob)}, 로드맵 폴더, 사유) — listing_full 의 앞 셋."""
-    return listing_full(repo, main)[:3]
-
-
 def role_folder_alerts(repo: Repo, roles: dict, folder) -> list:
     """역할 이름 폴더에 둔 로드맵의 알림 줄들 — 그런 `.md` 가 없으면 git 을 더 부르지 않는다. 캐시 밖에서 매번 계산한다."""
     if not roles or folder is None:
@@ -817,17 +812,11 @@ def _same_folder(root: str, a: str, b: str) -> bool:
 
 
 def interview_files(root: str, new_rel: str | None, old_rel: str | None = None, why: str | None = None):
-    """(지원 여부, [(레포 상대 경로, Path, mtime_ns)] 짝 결과물 없는 것, [(자리, 사유)]). new_rel · old_rel 은 새 · 옛 의도
+    """([(레포 상대 경로, Path, mtime_ns)] 짝 결과물 없는 것, [(자리, 사유)]). new_rel · old_rel 은 새 · 옛 의도
     폴더(레포 상대) — 두 폴더를 읽고 같은 폴더면(링크 · 다른 표기 포함) 한 번만 센다.
     정하지 못했으면 new_rel 이 None 이고 why 가 그 사유."""
-    try:
-        supported = "context-state" in (SCRIPTS / "state_path.py").read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        supported = False
-    if not supported:
-        return False, [], []
     if new_rel is None:
-        return True, [], [(repo_defaults.SETTINGS_FILE, why)]
+        return [], [(repo_defaults.SETTINGS_FILE, why)]
     rels = [new_rel]
     if old_rel is not None and old_rel.strip("/") != new_rel.strip("/"):
         rels.append(old_rel)
@@ -839,11 +828,11 @@ def interview_files(root: str, new_rel: str | None, old_rel: str | None = None, 
         files += got
         if error:
             errors.append(error)
-    return True, files, errors
+    return files, errors
 
 
-def read_interviews(supported, files, folder_error, deadline: Deadline) -> dict:
-    summary = {"supported": supported, "items": [], "errors": []}
+def read_interviews(files, folder_error, deadline: Deadline) -> dict:
+    summary = {"items": [], "errors": []}
     for place, reason in folder_error:
         summary["errors"].append({"path": place, "reason": reason})
     for rel, path, mtime_ns in files:
@@ -1290,9 +1279,9 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
     """화면에 필요한 것 전부. 받은 시각은 캐시 밖에서 매번 읽는다. ctx 에 레포 최상위 · 캐시 상태를 남긴다."""
     view = {"items": [], "interview": None, "notes": [], "role_notes": [], "minutes": None, "select_error": None}
     repo = open_repo(cwd, deadline)
-    supported, files, folder_error = interview_files(repo.cwd if repo else cwd, *intent_dirs(repo))
+    files, folder_error = interview_files(repo.cwd if repo else cwd, *intent_dirs(repo))
     if repo is None:
-        view["interview"] = read_interviews(supported, files, folder_error, deadline)
+        view["interview"] = read_interviews(files, folder_error, deadline)
         if arg:
             view["items"] = [(arg, failed_report(arg, "git 레포 안이 아니다"))]
         return view
@@ -1323,7 +1312,7 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
     ctx.update(top=repo.cwd, cache=path, entries=entries, last=last)
     if note:
         view["notes"].append(note)
-    interview = read_interviews(supported, files, folder_error, deadline)  # 캐시 밖: 병렬 worktree 가 서로의 칸을 밀지 않는다
+    interview = read_interviews(files, folder_error, deadline)  # 캐시 밖: 병렬 worktree 가 서로의 칸을 밀지 않는다
     hit = cached_view(entries.get(mode), key)
     if hit is not None:
         items, select_error = hit

@@ -52,10 +52,6 @@ def source_of(fm: dict) -> str:
     return fm.get(HEAD_KEY) or fm.get(OLD_HEAD_KEY) or ""
 
 
-def head_keys() -> tuple[str, str]:
-    return (HEAD_KEY, OLD_HEAD_KEY)
-
-
 def state_suffixes() -> tuple[str, str]:
     return (CONTEXT_TAIL + ".state.md", OLD_TAIL + ".state.md")
 

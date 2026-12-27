@@ -84,19 +84,6 @@ class Shape(StatusRepo):
             with self.assertRaises(CS.StatusError, msg=old):
                 CS.parse_status(bad)
 
-    def test_old_shape_with_a_letters_section_is_read_and_the_section_dropped(self):   # AC2 · 섞인 판(설계 §1.3)
-        CS.sync(self.w, rm(ALPHA), SID, now=T0)
-        new = self.status_text()
-        old = new.replace("## 작업\n- 없음\n\n", "## 작업\n- 없음\n\n## 편지\n- 보낸 글 3 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 0 · 받은 글 2\n- 낯선 줄\n\n")
-        self.assertNotEqual(old, new)
-        self.assertEqual(CS.parse_status(old), CS.parse_status(new))           # 편지 절을 버린 다섯 절
-        self.assertEqual(list(CS.parse_status(old).sections), list(CS.STATUS_SECTIONS))
-        for bad in (new.replace("## 작업\n- 없음\n\n", "## 작업\n- 없음\n\n## 편지\n\n"),                       # 본문 없는 편지 절
-                    new.replace("## 에픽\n", "## 편지\n- x\n\n## 에픽\n"),                                        # 다섯째가 아닌 자리
-                    new + "\n## 편지\n- x\n"):                                                                  # 맨 끝
-            with self.assertRaises(CS.StatusError):
-                CS.parse_status(bad)
-
     def test_material_fills_every_section(self):
         self.epic_branch("feature/a1", {"src/a.py": "x\n"})
 
@@ -439,6 +426,20 @@ class WindowAndFloor(StatusRepo):
         self.assertTrue(out.wrote)
         self.assertIn("앞의 STATUS 를 읽지 못해 새로 쓴다", out.notes)
         CS.parse_status(self.status_text())
+
+    def test_old_status_with_a_letters_section_is_rewritten_once(self):   # AC18 — 옛 판이 쓴 현황판
+        CS.sync(self.w, rm(ALPHA), SID, now=T0)
+        new = self.status_text()
+        old = new.replace("## 작업\n- 없음\n\n", "## 작업\n- 없음\n\n## 편지\n- 보낸 글 3 · 받은 글 2\n\n")
+        self.assertNotEqual(old, new)
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: old}, "옛 현황판")
+        out = CS.sync(self.w, rm(ALPHA), SID, now=T0)
+        self.assertTrue(out.wrote)
+        self.assertIn("앞의 STATUS 를 읽지 못해 새로 쓴다", out.notes)
+        self.assertEqual(self.status_text(), new)
+        again = CS.sync(self.w, rm(ALPHA), SID, now=T0)
+        self.assertFalse(again.wrote)
+        self.assertNotIn("앞의 STATUS 를 읽지 못해 새로 쓴다", again.notes)
 
 
 class Waiting(StatusRepo):
