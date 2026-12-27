@@ -22,7 +22,7 @@
 
 ### Changed
 - **미룬 일과 끝내기 절차를 새 형식에서도 쓴다**(`references/deferrals.md`) — 머지 준비 전에 미룬 일의 받는 곳을 사용자에게 묻고, 넘겨받은 일을 대조하고, `finish-check` 가 0 일 때만 로드맵을 끝낸다. 전에는 새 형식의 받는 에픽을 리더가 정했고, `defer-answer` · `handoff-confirm` · `finish-check` 가 새 형식을 받지 않았다.
-  - `defer-answer` 는 준 과제, `handoff-confirm` 은 받는 과제의 `INTENT.md` 결정 기록에 적는다. 준 문서가 `--giver` 가 아닌 다른 에픽의 것이면 쓰지 않고 2 로 끝난다. `handoff-confirm` 은 준 문서가 새 형식의 것인데 `--spec` 이 과제 폴더 밖일 때도 2 다.
+  - `defer-answer` 는 준 과제, `handoff-confirm` 은 받는 과제의 `INTENT.md` 결정 기록에 적는다. 준 문서가 `--giver` 가 아닌 다른 에픽의 것이면 쓰지 않고 2 로 끝난다. `handoff-confirm` 은 준 문서가 새 형식의 것인데 `--spec` 이 과제 폴더 밖일 때도 2 다. `defer-answer` 는 준 문서가 `--giver` 의 것인지 견주지 못했으면 적고 그 까닭을 알린다.
   - 준 문서가 과제 폴더 밖 산출물이고 머리말에 `roadmap:` 이 없으면 두 명령은 새 형식인지 알 수 없다. 이때 `--roadmap` 없이 부른 `defer-answer` 와, `--spec` 도 과제 폴더 밖으로 준 `handoff-confirm` 은 형식을 모른다는 알림 없이 `--spec` 문서의 `## 지휘 기록` 에 적고 0 으로 끝난다. 새 형식의 상태 계산은 그 자리를 읽지 않는다. `defer-answer` 에는 `--roadmap <로드맵>` 을, `handoff-confirm` 의 `--spec` 에는 받는 과제의 `INTENT.md` 를 준다.
   - 상태 계산은 `defer-answer` 가 적은 답 줄을 읽어 그 행을 `버림` 이나 `새 에픽 기다림` 으로 보인다. 답 줄이 없으면 전처럼 `받는 곳 없음` 이고, 근거에 답 줄이 없다고 말한다. 전에는 로드맵의 에픽도 이슈 번호도 아니라고 했다.
   - `finish-check` 는 남은 넘김이 없으면 0, 있으면 1, 읽지 못하면 3 이다.
@@ -33,7 +33,7 @@
 - **결과 대조가 「검사 불가」 일 때의 첫 줄** — `job_results.py check` 의 첫 줄은 늘 `결과 대조: 검사 불가 — <결과 파일 이름>` 이고, 까닭은 `검사 불가 사유:` 줄에 있다. 전에는 첫 줄에 까닭이 올 때가 있었다.
 - **옛 형식에서도 달라진 출력**
   - `roadmap_status.py --roadmap-file` 은 묶음 파일이 링크이고 그것이 가리키는 폴더에 들어갈 권한이 없으면, 그 묶음을 읽지 못했다고 말하고 3 으로 끝난다. 전에는 「내부 오류」(3)였고, Python 3.14 에서는 「묶음 없음」 경고(1)였다.
-  - `defer-answer` 와 `handoff-confirm` 은 준 문서의 `roadmap:` 이 가리키는 로드맵을 읽지 못하면 전처럼 적고, 형식을 확인하지 못했다는 줄을 더 낸다.
+  - `defer-answer` 와 `handoff-confirm` 은 준 문서의 `roadmap:` 이 가리키는 로드맵을 읽지 못하면 아무것도 적지 않고 까닭과 함께 3 으로 끝난다. 전에는 그 로드맵을 읽지 않고 적었다.
   - 로드맵 PR 의 파일을 세는 걸음은 작업 트리에서 로드맵 파일을 읽지 못하면 `roadmap-pr-files: UNKNOWN` 을 낸다. 전에는 그 파일을 읽지 않고 세었다.
 
 ### Fixed

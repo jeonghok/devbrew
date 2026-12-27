@@ -37,72 +37,74 @@ def _rel(root, path: Path) -> str:
     return os.path.relpath(os.path.realpath(str(path)), os.path.realpath(str(root))).replace(os.sep, "/")
 
 
-def _output_of_giver(L, root, roadmap, giver: str, arg: str, path: Path) -> bool:
-    """과제 폴더 밖 문서가 team 로드맵에서 giver 의 `산출물` 인가. 다른 에픽의 칸에만 있으면 Fail(2) — 상태 계산이 찾지 않는 키가 된다.
-    어느 칸에도 없거나 로드맵의 형식이 깨졌으면 누구의 것인지 모르므로 멈추지 않고 거짓이다."""
+def _output_of_giver(L, root, roadmap, giver: str, arg: str, path: Path) -> str:
+    """과제 폴더 밖 문서가 team 로드맵에서 giver 의 `산출물` 이면 빈 글. 다른 에픽의 칸에만 있으면 Fail(2) — 상태 계산이 찾지 않는 키가
+    된다. 어느 칸에도 없거나 로드맵의 형식이 깨졌으면 누구의 것인지 모르므로 멈추지 않고 그 까닭을 낸다."""
     _meta, blocks, _records, _risk, errors = parse_roadmap(L._read(Path(root) / roadmap))
     epics = [] if errors else output_epics(blocks, _rel(root, path))
     if epics and giver not in epics:
         raise L.Fail(2, "쓰지 않았다 — --giver 는 %s 인데 %s 은 로드맵 %s 에서 %s 의 산출물이다: %s"
                      % (giver, arg, roadmap, " · ".join(epics), path))
-    return bool(epics)
+    if epics:
+        return ""
+    return "로드맵 %s 의 형식이 깨졌다: %s" % (roadmap, " · ".join(errors)) if errors else "로드맵 %s 의 어느 산출물 칸에도 없다" % roadmap
 
 
 def _is_team(L, roadmap, text: str) -> bool:
     return L._known_layout(frontmatter(text), roadmap) == team_layout.LAYOUT_TEAM
 
 
-def _own_team_roadmap(L, root, doc: Path) -> tuple:
-    """(문서 머리말의 `roadmap:` 이 가리키는 team 로드맵, 형식을 확인하지 못했다는 줄). `roadmap:` 이 없거나 옛 형식이면 둘 다 None 이다."""
+def _own_team_roadmap(L, root, doc: Path) -> Optional[str]:
+    """문서 머리말의 `roadmap:` 이 가리키는 team 로드맵. `roadmap:` 이 없거나 옛 형식이면 None. 그 로드맵을 읽지 못하면 어느 자리에
+    적을지 모르므로 Fail(3)."""
     roadmap = unquote(frontmatter(L._read(doc)).get("roadmap", ""))
     if not roadmap:
-        return None, None
+        return None
     try:
         text = L._read(Path(root) / roadmap)
     except L.Fail as exc:
-        return None, "문서의 roadmap: %s 의 형식(layout)을 확인하지 못했다 — %s" % (roadmap, exc)
-    return (roadmap if _is_team(L, roadmap, text) else None), None
+        raise L.Fail(3, "쓰지 않았다 — 문서의 roadmap: %s 의 형식(layout)을 확인하지 못했다: %s" % (roadmap, exc))
+    return roadmap if _is_team(L, roadmap, text) else None
 
 
 def _answer_intent(L, root, spec: Path, giver: str, roadmap) -> tuple:
-    """(답 줄을 적을 INTENT.md, 형식을 확인하지 못했다는 줄). INTENT.md 가 None 이면 옛 형식처럼 문서의 `## 지휘 기록` 에 적는다. 과제 폴더 밖
+    """(답 줄을 적을 INTENT.md, 준 문서가 giver 의 것인지 견주지 못한 까닭). INTENT.md 가 None 이면 옛 형식처럼 문서의 `## 지휘 기록` 에 적는다. 과제 폴더 밖
     산출물은 자리만으로 형식을 알 수 없어 roadmap 으로, 없으면 문서의 `roadmap:` 으로 가른다."""
     intent = L.team_intent(root, spec)
     if intent is not None:
         _job_is_giver(L, intent, giver, "--spec", spec)
-        return intent, None
-    unread = None
+        return intent, ""
     if roadmap is None:
-        roadmap, unread = _own_team_roadmap(L, root, spec)
+        roadmap = _own_team_roadmap(L, root, spec)
     elif not _is_team(L, roadmap, L._read(Path(root) / roadmap)):
         roadmap = None
     if roadmap is None:
-        return None, unread
-    _output_of_giver(L, root, roadmap, giver, "--spec", spec)
+        return None, ""
+    unsure = _output_of_giver(L, root, roadmap, giver, "--spec", spec)
     try:
         team = team_layout.team_from_roadmap(L._roadmaps_dir(root), roadmap)
     except ValueError as exc:
         raise L.Fail(2, str(exc))
-    return Path(root) / team.intent(giver), None
+    return Path(root) / team.intent(giver), unsure
 
 
 def _confirm_intent(L, root, spec: Path, giver: str, giver_spec: Path) -> tuple:
-    """(확인 줄을 적을 INTENT.md, 준 문서가 giver 의 것임을 견줬는가, 형식을 확인하지 못했다는 줄). INTENT.md 가 None 이면 옛 형식처럼
+    """(확인 줄을 적을 INTENT.md, 준 문서가 giver 의 것임을 견줬는가). INTENT.md 가 None 이면 옛 형식처럼
     문서의 `## 지휘 기록` 에 적는다. 준 문서가 giver 의 것이 아니면 Fail(2), 준 문서가 새 형식 로드맵의 것인데 받는 쪽이 과제 폴더
     안이 아니면 Fail(2) — 그 문서에 적은 줄은 상태 계산이 읽지 않는다."""
-    intent, from_job, unread = L.team_intent(root, spec), L.team_intent(root, giver_spec), None
+    intent, from_job = L.team_intent(root, spec), L.team_intent(root, giver_spec)
     if from_job is not None:
         _job_is_giver(L, from_job, giver, "--giver-spec", giver_spec)
         team = True
     elif intent is not None:
         roadmap = _rel(root, intent.parents[2] / team_layout.ROADMAP_FILE)   # parents[0] 과제 폴더 · [1] 과제 폴더들의 자리 · [2] 팀 폴더
-        return intent, _output_of_giver(L, root, roadmap, giver, "--giver-spec", giver_spec), None
+        return intent, not _output_of_giver(L, root, roadmap, giver, "--giver-spec", giver_spec)
     else:
-        team, unread = _own_team_roadmap(L, root, giver_spec)
+        team = _own_team_roadmap(L, root, giver_spec)
     if team and intent is None:
         raise L.Fail(2, "쓰지 않았다 — 준 문서가 새 형식(layout: team) 로드맵의 것인데 --spec 은 %s 의 과제 폴더 밖이다. "
                         "--spec 에 받는 과제의 INTENT.md 를 준다: %s" % (root, spec))
-    return intent, from_job is not None, unread
+    return intent, from_job is not None
 
 
 def _giver_doc(L, root, path: Path) -> tuple:
@@ -174,7 +176,7 @@ def answer(L, root, a) -> int:
     if a.bundle == RECEIVER_DROP:
         raise L.Fail(2, "묶음 이름으로 「%s」 을 쓰지 않는다" % RECEIVER_DROP)
     path = Path(a.spec)
-    intent, unread = _answer_intent(L, root, path, a.giver, a.roadmap)
+    intent, unsure = _answer_intent(L, root, path, a.giver, a.roadmap)
     text, rel = _giver_doc(L, root, path)
     to = "%s %s" % (a.to, a.bundle) if a.bundle else a.to
     key = handoff_key(a.giver, rel, a.item)
@@ -186,8 +188,8 @@ def answer(L, root, a) -> int:
     if cell != a.to:
         raise L.Fail(1, "쓰지 않았다 — 받는 곳 칸이 「%s」 인데 --to 는 「%s」 이다: %s" % (cell, a.to, a.item))
     rc = _write(L, path, intent, line, lambda l: key in answers(l))   # 마지막 답이 읽히므로 앞의 같은 답은 세지 않는다
-    if unread:
-        print(unread)
+    if unsure:
+        print("--giver %s 가 이 문서의 에픽인지 확인하지 못했다 — %s" % (a.giver, unsure))
     return rc
 
 
@@ -196,15 +198,13 @@ def confirm(L, root, a) -> int:
     _one_lines(L, a, "giver", "item", "basis")
     _giver_id(L, a.giver)
     path, giver_path = Path(a.spec), Path(a.giver_spec)
-    intent, compared, unread = _confirm_intent(L, root, path, a.giver, giver_path)
+    intent, compared = _confirm_intent(L, root, path, a.giver, giver_path)
     text, rel = _giver_doc(L, root, giver_path)
     line = confirm_line(a.giver, rel, a.item, a.basis)
     if (a.giver, handoff_key(a.giver, rel, a.item)) not in confirmed_keys(line):
         raise L.Fail(2, "넘김 확인 줄로 읽히지 않는다 — --basis 는 비지 않은 글이어야 한다: %s" % line)
     cell = _receiver(L, giver_path, text, a.item)
     rc = _write(L, path, intent, line, lambda l: l == line)
-    if unread:
-        print(unread)
     # 칸이 달라도 막지 않는다 — 이 사본의 칸이 기본 브랜치보다 낡았을 수 있고, 확인 줄의 키는 칸과 상관없다
     unseen = "--spec 이 받는 에픽의 과제인지는" if compared else "--giver 가 이 표의 에픽인지, --spec 이 받는 에픽의 설계문서인지는"
     print("표의 받는 곳 칸: %s. %s 확인하지 않았다 — 커밋한 뒤 상태 계산에서 이 행이 「확인됨」 인지 본다" % (cell, unseen))

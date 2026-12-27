@@ -341,6 +341,7 @@ class DeferAnswer(Docs):
                     rc, out = self.answer(*more, spec=doc)
                     self.assertEqual(rc, 0 if writes else 2, out)
                     if writes:
+                        self.assertEqual("확인하지 못했다" in out, rel not in cells.get("E1", ""), out)   # 견주지 못했으면 말한다
                         self.assertEqual(len(self.decisions(intent)), 1)
                         intent.write_bytes(kept)
                     else:
@@ -369,17 +370,15 @@ class DeferAnswer(Docs):
         self.assertEqual((rc, doc.read_text(encoding="utf-8")), (0, text + line + "\n"), out)
         self.assertEqual(out.strip(), "적었다(커밋은 리더가) — %s: %s" % (doc, line))   # 덧붙는 줄이 없다
 
-    def test_unread_roadmap_named_by_the_document_adds_one_line(self):   # 형식을 모른다 — 자리와 종료 코드는 그대로다
+    def test_unread_roadmap_named_by_the_document_writes_nothing(self):   # 형식을 모르면 어느 자리에 적을지 모른다
         (self.w / "plan/bad.md").write_bytes(b"\xff\xfe")
         for name in ("plan/none/roadmap.md", "plan/bad.md"):
             with self.subTest(name):
                 doc, text = self.named(name)
                 rc, out = self.answer(spec=doc)
-                self.assertEqual(rc, 0, out)
-                self.assertEqual(doc.read_text(encoding="utf-8"),
-                                 text + "- 미룸 답 · 2026-12-23 · %s · 버림 · 「버린다」\n" % self.key(doc, "항목 하나"))
-                self.assertEqual(len(out.strip().splitlines()), 2, out)
-                self.assertIn(name, out.strip().splitlines()[1])
+                self.assertEqual(rc, 3, out)
+                self.assertEqual(doc.read_text(encoding="utf-8"), text)
+                self.assertIn(name, out)
 
     def test_old_roadmap_argument_keeps_the_record_in_the_design(self):
         rc, out = self.answer("--roadmap", TCL.RM)
@@ -530,17 +529,21 @@ class HandoffConfirm(Docs):
         rc, out = self.confirm(giver_spec=doc, spec=other)
         self.assertEqual((rc, len(self.decisions(other))), (0, 1), out)
 
-    def test_giver_document_of_an_old_or_unread_roadmap_is_as_before(self):
-        for roadmap, lines in ((TCL.RM, 2), ("plan/none/roadmap.md", 3)):   # 읽지 못한 로드맵이면 그 사실 한 줄이 더 있다
-            with self.subTest(roadmap):
-                doc, _text = self.named(roadmap)
-                self.recv.write_text(self.RECEIVED, encoding="utf-8")
-                rc, out = self.confirm(giver_spec=doc)
-                self.assertEqual(rc, 0, out)
-                self.assertEqual(self.recv.read_text(encoding="utf-8"), self.RECEIVED + "\n## 지휘 기록\n\n- 넘김 확인 · E1 · %s · tests/t.py\n"
-                                 % self.key(doc, "넘길 일"))
-                self.assertEqual(len(out.strip().splitlines()), lines, out)
-                self.assertEqual("plan/none/roadmap.md" in out, lines == 3)
+    def test_giver_document_of_an_old_roadmap_is_as_before(self):
+        doc, _text = self.named(TCL.RM)
+        self.recv.write_text(self.RECEIVED, encoding="utf-8")
+        rc, out = self.confirm(giver_spec=doc)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.recv.read_text(encoding="utf-8"), self.RECEIVED + "\n## 지휘 기록\n\n- 넘김 확인 · E1 · %s · tests/t.py\n"
+                         % self.key(doc, "넘길 일"))
+        self.assertEqual(len(out.strip().splitlines()), 2, out)
+
+    def test_giver_document_of_an_unread_roadmap_writes_nothing(self):
+        doc, _text = self.named("plan/none/roadmap.md")
+        self.recv.write_text(self.RECEIVED, encoding="utf-8")
+        rc, out = self.confirm(giver_spec=doc)
+        self.assertEqual((rc, self.recv.read_text(encoding="utf-8")), (3, self.RECEIVED), out)
+        self.assertIn("plan/none/roadmap.md", out)
 
     def test_refused(self):
         intent, design = TCL.team_tree(self)
