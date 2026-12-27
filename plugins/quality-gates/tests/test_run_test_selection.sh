@@ -163,10 +163,11 @@ case_node_claims_and_runs() {
     echo "  SKIP: node 실행 확인 — node 가 없다"
   fi
   # node 가 PATH 에 없으면 돌지 못한 것(unrun)이다 — 실패로 적지 않는다.
-  PATH=/usr/bin:/bin bash "$RTS" run "$TREE" node per-unit "$REPO/none.tsv" tests/ok.test.mjs 2>/dev/null; local rc=$?
-  if ! PATH=/usr/bin:/bin command -v node >/dev/null 2>&1; then
-    assert_eq "$rc:$(row_of "$REPO/none.tsv" tests/ok.test.mjs)" "3:unrun	-	per-unit" "node: 도구가 없으면 unrun"
-  fi
+  # 시스템 폴더에서 node 만 뺀 PATH 를 만든다(node 가 /usr/bin 에 있는 리눅스도 있다).
+  local nonode="$REPO/nonode"; mkdir "$nonode"; ln -s /usr/bin/* /bin/* "$nonode/" 2>/dev/null; rm -f "$nonode/node"
+  PATH="$nonode" command -v node >/dev/null 2>&1 && no "전제: node 없는 PATH 를 만들지 못했다"
+  PATH="$nonode" bash "$RTS" run "$TREE" node per-unit "$REPO/none.tsv" tests/ok.test.mjs 2>/dev/null; local rc=$?
+  assert_eq "$rc:$(row_of "$REPO/none.tsv" tests/ok.test.mjs)" "3:unrun	-	per-unit" "node: 도구가 없으면 unrun"
   rmrepo
 }
 
