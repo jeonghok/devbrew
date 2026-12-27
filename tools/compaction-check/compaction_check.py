@@ -15,7 +15,7 @@ hooklog.jsonl 과 probe-plugin/(이 폴더의 시험용 플러그인을 줬을 �
 대화 기록은 Claude Code 설정 폴더(CLAUDE_CONFIG_DIR, 없으면 ~/.claude)의
 projects/*/<세션>.jsonl 이고, 하위 agent 의 것은 그 옆 <세션>/subagents/ 에 있다.
 
-이 도구가 고칠 수 없는 것:
+이 도구가 막지 않는 것:
 - MCP 연결의 도구 이름이 자동 압축의 때를 바꿀 수 있다.
 - 명령 실행 도구를 허락하면 떨어져 나간 자식 프로세스가 남을 수 있다.
 - 옛 대화형 판(2.1.335)의 수동 압축이 mid_turn 으로 나올 수 있다.
