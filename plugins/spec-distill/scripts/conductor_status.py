@@ -156,7 +156,7 @@ def scrub(text: str, root) -> str:
 
 def rules_gap(root, roadmap_rel: str, tip: Optional[str]) -> Optional[int]:
     """상태 브랜치의 규칙 사본과 기본 브랜치의 그 파일에서 한쪽에만 있는 줄 수(더한 줄 + 뺀 줄). 사본이 없으면 0(J19).
-    어느 쪽이든 읽지 못했으면 None."""
+    어느 쪽이든 읽지 못했거나 기본 브랜치를 찾지 못했으면 None."""
     if tip is None:
         return 0
     path = CB.team_of(root, roadmap_rel).rules
@@ -164,16 +164,18 @@ def rules_gap(root, roadmap_rel: str, tip: Optional[str]) -> Optional[int]:
     if mine.state == rules_copy.STATES[1]:
         return 0
     base = repo_defaults.default_branch(str(root))[0]
-    theirs = rules_copy.at(root, base, path) if base else None
-    if rules_copy.STATES[2] in (mine.state, theirs.state if theirs else None):
+    if base is None:   # 견줄 정본을 모른다 — 정본에 파일이 없는 것과 다르다
         return None
-    before = (theirs.text if theirs else None) or ""
+    theirs = rules_copy.at(root, base, path)
+    if rules_copy.STATES[2] in (mine.state, theirs.state):
+        return None
+    before = theirs.text or ""
     return sum(1 for d in difflib.ndiff(before.splitlines(), mine.text.splitlines()) if d.startswith(("+ ", "- ")))
 
 
 def gap_text(gap: Optional[int]) -> str:
     """`rules_gap` 의 값 → STATUS 의 줄과 `delete` 앞의 줄에 싣는 글."""
-    return "세지 못함(규칙 파일을 읽지 못함)" if gap is None else "%d줄" % gap
+    return "세지 못함(규칙 파일이나 기본 브랜치를 읽지 못함)" if gap is None else "%d줄" % gap
 
 
 def leftovers(root, roadmap_rel: str, tip: Optional[str] = None) -> dict:

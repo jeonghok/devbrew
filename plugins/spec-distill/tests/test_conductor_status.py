@@ -145,6 +145,25 @@ class Shape(StatusRepo):
         finally:
             away.rename(blob)
 
+    def test_rules_gap_without_a_default_branch_is_not_counted(self):
+        """기본 브랜치를 찾지 못하면 견줄 정본을 모른다 — 사본의 줄 전부를 안 올린 고침으로 세지 않는다."""
+        self.put({self.team.rules: "- 규칙 하나\n- 규칙 둘\n"})
+        self.g("push", "-q", "origin", "trunk")
+        no_copy = CB.local_tip(self.w, ALPHA)
+        for body, count in (("- 규칙 하나\n- 규칙 둘\n", 0), ("- 규칙 하나\n", 1), ("", 2)):
+            with self.subTest(body):
+                self.g("remote", "set-head", "origin", "trunk")
+                CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.rules: body}, "규칙")
+                tip = CB.local_tip(self.w, ALPHA)
+                self.assertEqual(CS.rules_gap(self.w, rm(ALPHA), tip), count)   # 양의 짝
+                self.g("symbolic-ref", "-d", "refs/remotes/origin/HEAD")
+                self.assertIsNone(CS.rules_gap(self.w, rm(ALPHA), tip))
+                self.assertEqual(CS.rules_gap(self.w, rm(ALPHA), no_copy), 0)   # 사본이 없으면 견줄 것이 없다
+                p = subprocess.run([sys.executable, str(SCRIPTS / "conductor_branch.py"), "--root", str(self.w), "delete",
+                                    "--roadmap", rm(ALPHA), "--session", SID], cwd=str(self.w), env=ENV,
+                                   capture_output=True, encoding="utf-8")
+                self.assertRegex(p.stdout + p.stderr, r"안 올린 규칙 고침 (?!\d).*기본 브랜치")
+
     def test_unreadable_rules_copy_is_not_zero_unpushed_edits(self):
         self.put({self.team.rules: "- 규칙 하나\n"})
         self.g("push", "-q", "origin", "trunk")
