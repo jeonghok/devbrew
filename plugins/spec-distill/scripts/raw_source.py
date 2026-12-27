@@ -361,7 +361,7 @@ def _refuse_fenced_decision_heading(text: str) -> None:
 def decision_lines(audit_text: str) -> "list[str]":
     """리뷰 결정 줄 가운데 큰따옴표 안 문구가 비지 않은 줄, 글자 그대로. 절이 없으면 빈 목록 · 기록 꼴이 아닌 줄은
     건너뛴다(옛 기록). 일곱 제목의 구조가 어긋나면 `section_texts` 와 같이 `SectionsUnreadable` — 원문 절에 심긴
-    제목과 기록 줄이 사용자 결정 문구로 실린다. 제목 줄이 닫힌 코드 블록 안이어도 같다."""
+    제목과 기록 줄이 사용자 결정 문구로 실린다. 제목 줄이 닫힌 코드 블록 안일 수 있어도 같다."""
     text = _lf(audit_text)
     _refuse_ambiguous_structure(text)
     _refuse_fenced_decision_heading(text)

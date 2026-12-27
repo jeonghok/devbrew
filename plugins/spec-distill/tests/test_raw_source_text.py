@@ -298,6 +298,8 @@ class LoadForm(RepoCase):
                     self.assertEqual(RS.decision_lines(FX.audit_text(decisions=bad)), [], repr(bad))
         for bad in LOOKALIKE_LINES:   # 원문에 코드 블록이 있으면 「```」 줄은 닫는 줄일 수 있어 거절된다 — 없는 글로 잰다
             self.assertEqual(RS.decision_lines(FX.audit_text(raw1="글", decisions=bad)), [], repr(bad))
+        with self.assertRaises(RS.SectionsUnreadable):
+            RS.decision_lines(FX.audit_text(decisions=E1 + "\n```"))
 
 
 class KeptReaders(unittest.TestCase):
