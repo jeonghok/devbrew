@@ -203,7 +203,7 @@
 | 19-RC8 | 머리 주석이 지워진 확인을 지금 있는 것처럼 가리킨다 | plugins/spec-distill/tests/test_compression_adopters.sh:31 | 고침 | 이력 문단을 줄이고 지금 재는 테스트를 가리킨다 | PR 2 |
 | 19-RC9 | 실패할 수 없는 반복문이 있다 | plugins/spec-distill/tests/test_compression_adopters.sh:98 | 지움 | 98–109행을 지운다 **끝난 자리** — test_compression_adopters.sh 끝의 실패할 수 없는 반복문을 지웠다 | PR 2 |
 | 19-RC16 | 테스트 파일 이름이 옛 skill 이름이다 | plugins/spec-distill/tests/test_conducting_interview_stage.sh:6 | 닫음 | 이름을 바꾸면 가리키는 자리가 많고 재는 것은 맞다 | — |
-| 19-RC18 | 오래전에 사라진 이름의 부재만 재는 단언이 많다 | plugins/spec-distill/tests/test_conducting_interview_stage.sh:276 | 지움 | 되살아날 길이 없는 이름의 단언만 지운다. 627행의 `general-purpose` 는 도구 제한이 없는 agent 를 막는 확인이라 둔다 **끝난 자리** — test_conducting_interview_stage.sh 의 옛 이름 부재를 지웠다. general-purpose 는 남겼다 | PR 2 |
+| 19-RC18 | 오래전에 사라진 이름의 부재만 재는 단언이 많다 | plugins/spec-distill/tests/test_conducting_interview_stage.sh:276 | 지움 | 되살아날 길이 없는 이름의 단언만 지운다. 627행의 `general-purpose` 는 도구 제한이 없는 agent 를 막는 확인이라 둔다 **끝난 자리** — test_conducting_interview_stage.sh 에서 삭제 표가 든 옛 이름 부재 열다섯을 지웠다. 그 줄들 가운데 general-purpose 만 남겼고, 표에 없는 부재 확인은 건드리지 않았다 | PR 2 |
 | 19-RC15 · 19-RC14 | 주석 넷이 지금 단언과 다르거나 제품에 없는 문구를 든다 | plugins/spec-distill/tests/test_conducting_interview_stage.sh:404 · 907 | 고침 | 지금 단언에 맞추거나 지운다 | PR 2 |
 | 19-RC17 | 줄 수 상한을 똑같이 두 번 잰다 | plugins/spec-distill/tests/test_conducting_interview_stage.sh:603 | 지움 | 644행을 지운다 **끝난 자리** — test_conducting_interview_stage.sh 의 겹친 줄 수 단언을 지웠다 | PR 2 |
 | 20-RC16 | 커밋 펜스의 같은 거절을 두 테스트가 잰다 | plugins/spec-distill/tests/test_finish_commit_roadmap.sh:182 | 지움 | `test_interview_state_flow.sh` 의 기본 브랜치 · origin/HEAD 없음 단언 넷을 지운다. 링크와 경로를 막는 케이스는 보안이라 둔다 **끝난 자리** — test_interview_state_flow.sh 의 기본 브랜치 · origin/HEAD 없음 단언 넷을 지웠다 | PR 2 |
