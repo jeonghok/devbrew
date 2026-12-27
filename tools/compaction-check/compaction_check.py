@@ -11,6 +11,15 @@ reads · last_text 를 보고 돌린 쪽이 정한다. 질문 창에는 답하�
 
 --workdir 에 남기는 것: claude-stderr-<세션>.log(claude 의 표준 오류) ·
 hooklog.jsonl 과 probe-plugin/(이 폴더의 시험용 플러그인을 줬을 때).
+
+대화 기록은 Claude Code 설정 폴더(CLAUDE_CONFIG_DIR, 없으면 ~/.claude)의
+projects/*/<세션>.jsonl 이고, 하위 agent 의 것은 그 옆 <세션>/subagents/ 에 있다.
+
+이 도구가 고칠 수 없는 것:
+- MCP 연결의 도구 이름이 자동 압축의 때를 바꿀 수 있다.
+- 명령 실행 도구를 허락하면 떨어져 나간 자식 프로세스가 남을 수 있다.
+- 옛 대화형 판(2.1.335)의 수동 압축이 mid_turn 으로 나올 수 있다.
+
 POSIX(macOS · Linux) 전용이다.
 """
 from __future__ import annotations
@@ -54,7 +63,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--then", action="append", default=[], metavar="글",
                    help="skill 뒤에 이어서 보낼 글. 준 차례대로 보낸다")
     p.add_argument("--case", required=True, choices=("same", "resume", "subagent"),
-                   help="같은 프로세스 · 재개한 프로세스 · 하위 agent. subagent 는 --compact auto 와만 쓴다")
+                   help="같은 프로세스 · 재개한 프로세스 · 하위 agent. subagent 는 --compact auto 와만 쓰고 "
+                        "--tools 에 Agent 가 있어야 한다")
     p.add_argument("--compact", required=True, choices=("manual", "auto"),
                    help="/compact 를 보낸다 · 압축 창을 낮춰 저절로 일어나게 한다")
     p.add_argument("--compact-after", type=int, metavar="n",
@@ -64,7 +74,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--pct", type=int, default=45, help="auto 일 때 " + PCT + " (기본 45)")
     p.add_argument("--model", required=True)
     p.add_argument("--tools", default="Read",
-                   help="쉼표로 가른 도구 이름. claude 의 --tools 와 --allowedTools 에 같은 값을 준다(기본 Read)")
+                   help="쉼표로 가른 도구 이름. claude 의 --tools 와 --allowedTools 에 같은 값을 준다(기본 Read). "
+                        "실제 세션처럼 재려면 Skill 을 넣는다")
     p.add_argument("--workdir", required=True, metavar="폴더",
                    help="claude 를 띄울 시험 폴더. 부른 쪽이 만든 임시 폴더나 사본")
     p.add_argument("--session-id", metavar="uuid", help="세션 번호. 없으면 만든다")
@@ -290,6 +301,7 @@ def run(args: argparse.Namespace, stderr_log: str) -> int:
     if code:
         note("압축이 일어나지 않았다 — %s 대화 기록에 압축 줄이 없다 (세션 %s)"
              % ("하위 agent 의" if args.case == "subagent" else "본체의", args.session_id))
+        note("claude 의 표준 오류: " + stderr_log)
     return code
 
 

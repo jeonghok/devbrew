@@ -107,7 +107,7 @@ python3 tools/compaction-check/compaction_check.py \
   --compact manual|auto
   [--compact-after <n>]        # 몇 번째 글 뒤에 압축할지(보내는 글 전체에서 1부터). resume 은 여기서 프로세스를 가른다.
                                # 기본은 --skill 수. same · subagent 의 auto 에서는 쓰이지 않는다
-  [--window 100000 --pct 45]   # auto 일 때의 압축 창과 비율
+  [--window 100000 --pct 45]   # auto 일 때의 압축 창과 비율. 적힌 값이 기본값이다
   --model <모델>
   [--tools Read]               # 쉼표로. claude 가 쓸 수 있는 도구를 이것으로 줄이고, 이것은 묻지 않고 실행한다
   --workdir <시험 폴더>         # 부른 쪽이 만든 임시 폴더나 사본. 여기서 claude 를 띄운다
@@ -118,7 +118,9 @@ python3 tools/compaction-check/compaction_check.py \
 
 권한 확인을 끄는 옵션은 쓰지 않는다. 사용자 설정의 플러그인과 훅은 싣지 않는다. `--workdir` 의 프로젝트 설정과 그 위 폴더의 `CLAUDE.md` 는 실린다.
 
-`--tools` 에 `Skill` 이 있는지에 따라 압축 뒤 모델이 받는 글이 다르다. `Skill` 을 쓸 수 있는 세션에서는 본문이 잘려 다시 붙으면 Claude Code 가 `Skill` 도구를 불러 본문을 되찾으라는 글을 하나 더 붙인다. 기본값인 `--tools Read` 로 돌린 실행에는 그 글이 없었다(2.1.357).
+대화 기록은 Claude Code 설정 폴더(`CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 `projects/*/<세션>.jsonl` 이고, 하위 agent 의 것은 그 옆 `<세션>/subagents/` 에 있다. `--case subagent` 는 `--tools` 에 `Agent` 가 있어야 한다.
+
+`--tools` 에 `Skill` 이 있는지에 따라 압축 뒤 모델이 받는 글이 다르다. `Skill` 을 쓸 수 있는 세션에서는 본문이 잘려 다시 붙으면 Claude Code 가 `Skill` 도구를 불러 본문을 되찾으라는 글을 하나 더 붙인다. 기본값인 `--tools Read` 로 돌린 실행에는 그 글이 없었다(2.1.357). 실제 세션처럼 재려면 `--tools` 에 `Skill` 을 넣는다.
 
 **압축을 일으키는 두 방법.** 다시 붙는 한도가 방법에 따라 달라, 방법이 다른 실행끼리는 견주지 않는다.
 
@@ -137,6 +139,12 @@ python3 tools/compaction-check/compaction_check.py \
 | 1 | 노린 대화에 압축이 없다 |
 | 2 | 사용법이 틀렸다 |
 | 3 | claude 를 띄우지 못했다, 답을 다 내기 전에 끝났다, `--turn-timeout` 을 넘겼다, 대화 기록을 찾지 못했다, 또는 도구가 오류로 멈췄다 |
+
+**이 도구가 고칠 수 없는 것.**
+
+- MCP 연결의 도구 이름이 자동 압축의 때를 바꿀 수 있다.
+- 명령 실행 도구를 허락하면 떨어져 나간 자식 프로세스가 남을 수 있다.
+- 옛 대화형 판(2.1.335)의 수동 압축이 `mid_turn` 으로 나올 수 있다.
 
 **결과의 칸.** 압축마다 한 묶음(`compactions[]`)이고, 묶음은 그 압축부터 다음 압축 전까지다. 잘 이어 갔는지는 도구가 판정하지 않는다.
 
