@@ -532,6 +532,7 @@ t4c 와 같은 파일을 고친다. 사용자가 기다리기로 하면 t4c 가 
 - 실패 원인이 둘이면 둘 다 나온다. 재현되지 않으면 이미 고쳐진 것으로 닫는다.
 - `test_drop_stops_when_the_rows_belong_to_several_epics`: 같은 글이 E1 · E2 에 있다. `--where 글=<글>` → 2, 두 줄과 에픽 이름이 보이고, 기계 상태와 상태 브랜치 끝이 그대로다. `--where 글=<글> --where 에픽=E1` → 0, E1 의 줄만 없어진다. 상태 브랜치에만 있는 줄과 이 기계에만 있는 줄이 섞여도 같다.
 - 에픽 칸이 없는 절에서는 멈추지 않는다. `--where` 셋은 2 다.
+- (앞 묶음에서 넘어옴) `.env` 만 든 작업 폴더에 `single_roadmap.py release --roadmap-worktree` 와 `ledger cleanup --agent` 를 부른다 → 지우기 전에 그 이름이 보인다. 앞 묶음이 더한 `ignored_lines`(`shared/workspace/reclaim.py`)를 쓴다. 막지 않고 종료 코드도 그대로다. `single_roadmap.py` 를 Files 에 더한다.
 
 - [ ] **Step 2: 실패를 본다** — `python3 -m unittest plugins/spec-distill/tests/test_conductor_ledger.py -k drop -k cleanup`
 - [ ] **Step 3: 고친다.** `--where` 는 `action="append"` 로 두 번까지 받고 모두 맞는 줄만 고른다. 여러 에픽인지는 기계 상태와 상태 브랜치의 줄을 합쳐, 지우기 전에 본다. `git grep -n "drop .*--where"` 로 이 명령을 내는 글과 코드를 모두 찾아, 여러 에픽에 걸칠 수 있는 것에 `--where "에픽=<에픽>"` 을 더한다. t4c 의 `_drop_command` 가 들어와 있으면 그것도 고친다.
@@ -631,6 +632,9 @@ APPROVAL_DONE_RE = re.compile(
 |---|---|---|
 | step-6 의 4행 | 무시된 파일 가운데 다시 만들 수 없는 것이 있으면 지우기 전에 사용자에게 묻는다 | 31-RC3 |
 | step-4 의 7행 | 지우기 전에 `cleanup-check` 를 돌리고 같은 때 묻는다 | 31-RC3 |
+| step-6 의 4 · step-4 의 7 | 폴더째 무시된 것은 이름 하나로만 나온다. 다시 만들 수 있는지는 안을 열어 보고 정한다(앞 묶음에서 넘어옴) | 31-RC3 |
+| step-1 의 12 · manual 12 | 머지 준비 담당자도 든다 · 「하니스 worktree 폴더 밖」 을 step-4 처럼 `.claude/worktrees/` 밖으로(앞 묶음에서 넘어옴) | 11-RC14 · 30-RC4 |
+| manual 20 | 고쳐진 실패를 「재지 않았다」 가 나오는 때를 더한다(앞 묶음에서 넘어옴) | 46-RC1 |
 | step-6 의 14행 | `drop` 명령에 `--where "에픽=<에픽>"`. 멈추면 어느 에픽의 줄인지 보고 다시 부른다 | 31-RC8 |
 | step-5 의 4행 끝 · 15 · manual 26 | 레포가 판을 머지 때 고르면 그 레포의 절차를 따르고, 아니면 지금처럼 정한다. 이 레포의 도구 이름은 적지 않는다 | E7-E1A |
 | step-1 의 4 · 5, step-2 의 2 · 3 · 9, qg-review 88, ontology 39 | 「기다리는 질문」 을 「지금 묻는 질문」 으로. 기계 상태의 절 이름을 가리키는 자리는 그대로 | 11-RC10 |
@@ -668,6 +672,7 @@ APPROVAL_DONE_RE = re.compile(
 | qg-review 7 · 95 · 316 | 이 파일이 부르는 걸음의 대응만 · 파일 이름 · 「같은 길」 을 뺀다 | 11-RC19 · 11-RC20 |
 | redecompose 3 · 24 · 46 · 85 · 116 | 「사용자 동의가 있어야 확정 항목을 뒤집는다」 · 그만두면 빈 브랜치와 작업 폴더를 치운다 · 칸 수 대신 `extract` 가 낸 표 그대로 | E7-P23 · 42-RC7 · 11-RC8 |
 | team-files 566 · 사유 목록 · 824 | `/code-review` 는 v2.1.333 부터 `REVIEW.md` 도 따른다(2026-12-24 확인) · 빠진 사유와 implement 자리 · 「단계 계산(`team_status.py`)」 | 30-RC1 · 42-RC8 · 11-RC23 |
+| dispatch 11 과 담당자 표 · redecompose 28 | 머지 준비 담당자를 더한다 · `default-branch` 에 `--check-remote` 를 붙이고 종료 코드를 가른다(앞 묶음에서 넘어옴) | 11-RC14 · 26-RC27 |
 | 스크립트 머리말 | `conductor_ledger.py` 는 `--help` 를 가리킨다 · `roadmap_status.py` 는 형식별로 가르고 `_judge_pr` 로 · 나머지 둘은 이름 | 12-RC5 · 12-RC7 · 12-RC8 · 12-RC11 |
 
 - [ ] **Step 1: 따옴표가 정말 필요한지 재현한다** — `python3 SD/scripts/model_tier.py tier strong --leader Opus 5.6` 은 실패하고 `--leader "Opus 5.6"` 은 된다.
@@ -681,6 +686,7 @@ APPROVAL_DONE_RE = re.compile(
 - 코드: `failed_streak`(job_results 346) · `version_gap`(conductor_ledger 492) · `own_commits`(team_status 172) · `origin_rows`(check_bundle_coverage 477) · `inbox`(team_layout 240) · `conductor_state.py` 28 – 33 의 다시 내보내기를 지운다. 끝난 단계 낱말은 `roadmap_model.RECEIVED` 하나를 쓴다(roadmap_status 79 · conductor_ledger 74 · conductor_branch 49 · control_plane 54 · roadmap_write 374. deferral 133 은 글만). `conductor_ledger.py` 의 세 자리는 `gh_repo.same_repo` 와 `need_holder` 를 부른다.
 - 테스트 고침: `T/test_conductor_ledger.py`(`_listed` 의 둘째 정의를 지우고, 횟수를 상태 확인으로 바꾸고, 빠진 세 경우(태그와 원격 브랜치 · `free_bytes` · 에픽 정리가 작업 폴더를 두는지)를 있는 테스트에 더한다 — 31-RC65. 푼 뒤의 표지 상태 한 줄 — 31-RC20) · `T/test_team_status.sh` 888(임시 폴더를 처음 trap 이 지운다) · `T/test_team_coverage.sh` 161(`id -u`) · `test_conducting_loop.sh` · `test_conducting_reference.sh` 머리 주석의 파일 이름
 - 지우기: 「지우기 표」 의 B 행(B10 은 Task 19)
+- 새로 승인받을 지우기(앞 묶음에서 넘어옴): 원 발견이 댔지만 승인된 표에 없던 확인이다. 처분표의 20-RC21 · 21-RC24 · 20-RC10 · 20-RC11 · 20-RC14 · 22-RC31 · 21-RC25 행에 자리가 있다. 줄 단위 표를 만들어 승인받은 뒤에 지운다.
 
 - [ ] **Step 1: 코드.** 이름마다 Task 12 의 Step 2 처럼 부르는 곳을 다시 찾는다. 테스트를 먼저 옮기고 지운다. 단계 낱말 하나로 모으는 일은 값이 같은 자리만 한다. 뜻이 다르면(「끝남」 만 보는 자리 등) 두고 적는다.
 - [ ] **Step 2: 테스트 고침.** 새로 더한 확인은 사본에서 깨뜨려 실패하는지 본다.
