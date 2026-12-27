@@ -17,6 +17,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import control_plane as cp  # noqa: E402
@@ -472,14 +473,25 @@ class InterviewFolders(unittest.TestCase):
         self.put(self.NEW, "2026-10-15-t-context.state.md")
         self.assertEqual(len(self.view(self.NEW, "./" + self.NEW)["items"]), 1)
 
-    def test_missing_or_unreadable_folder_is_not_compared(self):
+    def test_missing_folder_is_not_compared(self):
         self.put(self.NEW, "2026-10-15-t-context.state.md")
         iv = self.view(self.NEW, self.OLD)   # 옛 폴더가 없다
         self.assertEqual((len(iv["items"]), iv["errors"]), (1, []))
-        (self.top / "locked" / "interview").mkdir(parents=True)
-        os.chmod(str(self.top / "locked"), 0)
-        self.addCleanup(os.chmod, str(self.top / "locked"), 0o700)
-        iv = self.view(self.NEW, "locked/interview/")
+
+    def test_unreadable_folder_is_not_compared(self):
+        """폴더 안을 볼 권한이 없을 때 — 권한을 넘어 읽는 root 에서도 재도록 그 경로의 `stat` · `lstat` 에 오류를 넣는다."""
+        self.put(self.NEW, "2026-10-15-t-context.state.md")
+        shut = self.top / "locked" / "interview"
+        shut.mkdir(parents=True)
+
+        def denied(real):
+            def call(path, *a, **k):
+                if isinstance(path, (str, os.PathLike)) and Path(path) == shut:
+                    raise PermissionError(13, "Permission denied", str(path))
+                return real(path, *a, **k)
+            return call
+        with mock.patch.object(os, "lstat", denied(os.lstat)), mock.patch.object(os, "stat", denied(os.stat)):
+            iv = self.view(self.NEW, "locked/interview/")
         self.assertEqual((len(iv["items"]), [e["path"] for e in iv["errors"]]), (1, ["locked/interview"]))
 
     def test_both_forms_and_finished_pair(self):
