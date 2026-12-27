@@ -29,7 +29,7 @@
 - 테스트를 지우는 커밋은 부록 T1 · T2 표의 사용자 승인 뒤에만 만든다(Task 0 이 확인한다 — AC10).
 - 플러그인 넷(spec-distill · quality-gates · plugin-audit · project-init)의 판은 minor 하나씩 오른다. 다음 판 번호는 이 계획에 적지 않는다 — PR 을 열 때 그때의 기본 브랜치 판 위에서 리더가 정한다(Task 13).
 - 커밋은 pathspec 으로 한다(`git add -A` · `git stash` 를 쓰지 않는다). 커밋 메시지는 `<type>(<scope>): <한국어 설명>`.
-- 테스트는 그 과제가 고친 파일과 설계 Verification Plan 4 가 든 파일만 돌린다. 전체 스위트는 돌리지 않는다 — 머지 전에 리더의 대조가 한 번 돈다(AC14). 전체 스위트가 꼭 필요하면 이 줄로만 돌린다: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner e2-plan --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'` — 하위 agent(구현 · 리뷰)에게 보내는 글에도 이 줄을 그대로 싣는다.
+- 테스트는 그 과제가 고친 파일과 설계 Verification Plan 4 가 든 파일만 돌린다. 전체 스위트는 돌리지 않는다 — 머지 전에 리더의 대조가 한 번 돈다(AC14). 전체 스위트가 꼭 필요하면 이 줄로만 돌린다: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner e2-plan --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'` — 하위 agent(구현 · 리뷰)에게 보내는 글에도 이 줄을 그대로 싣는다.
 - 셸 테스트는 shebang 셸로 돌린다(`bash <파일>`). `LC_ALL` 을 붙이지 않는다. Python 은 `PYTHONDONTWRITEBYTECODE=1` 로 돌린다.
 - 지휘 세션이 같은 worktree 에서 설계문서를 고칠 수 있다 — 설계문서를 되돌리지 않는다.
 
@@ -75,7 +75,7 @@
 
 **AC:** AC4 · AC10
 
-**Files:** 고치지 않는다. 기록은 git 이 추적하지 않는 `$TMPDIR` 에 둔다(`TMPDIR=/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/tmp/e2-impl`).
+**Files:** 고치지 않는다. 기록은 git 이 추적하지 않는 `$TMPDIR` 에 둔다(`TMPDIR=.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/tmp/e2-impl`).
 
 **Interfaces:**
 - Produces: `$TMPDIR/ac4-before.txt` — Task 14 가 견준다.
@@ -492,7 +492,7 @@ git grep -nE 'ask_recommendation|ask-sites' -- . ':!docs/superpowers' ':!docs/qg
 - [ ] **Step 5: 결정론 검사와 validate(설계 Verification Plan 6)** — 플러그인 넷마다 `claude plugin validate plugins/<X>` · `plugins/plugin-audit/skills/plugin-audit/SKILL.md` 의 결정론 단계가 부르는 스크립트(`plugins/plugin-audit/scripts/check-plugin-structure.sh` · `check-law2.py` 등 — 그 SKILL 이 적은 호출 그대로). Expected: 경고 · 실패 0, 있으면 적는다.
 - [ ] **Step 6: 손 확인(AC12)** — 이 브랜치의 플러그인을 실어(격리 설치 — `CLAUDE_CONFIG_DIR=<빈 tmp>` 에 이 worktree 를 마켓플레이스로 등록) 끄는 스위치가 아닌 질문 둘 이상을 실제로 띄운다. 하나는 박힌 설명이 있던 자리다(권하는 자리: plugin-audit 의 축 고르기 · spec-review 의 승인 게이트). 화면의 선택지 이름과 설명을 글자 그대로 적어 PR 본문에 싣는다. 설명이 비거나 절차와 다른 사실이 나오면 머지하지 않고 그 자리의 절차 문장을 고친다(설계 되돌아오는 길). 보는 것 하나를 더 적는다 — 설명에 그때의 상황(예: 미룬 지적의 이름 · 고른 축의 수)이 드러나는지. 이것은 통과 조건이 아니라 기록이다(수용 기준을 바꾸지 않는다). 구현 담당자가 못 띄우면 리더가 한다.
 - [ ] **Step 7: 마지막 전체 리뷰** — 실행 방식의 마지막 전체 리뷰에 설계 `## Acceptance Criteria` 의 AC1–AC14 를 그대로 싣고, 리뷰가 AC 마다 한 줄 `AC<n>: <구현됨|미룸|빠짐> — <근거>` 로 보고하게 한다. 같은 리뷰가 설계 `## 있는 것 검토` 가 고른 것(질문 도구의 추천 안내 · 설명 칸 정의 · `human_lines.py` 꼬리 떼기 · `docreview_ask.py` 평문 · skill 절차 문장 · `docs/testing.md` 지우기 절차)을 실제로 썼는지(같은 것을 다시 만들지 않았는지)도 묻는다. Review Focus 1 의 표본 확인도 싣는다. 역할 파일과 끄는 스위치 질문의 변경은 보안 리뷰가 보게 한다(AC8 — 품질 게이트를 PR 에 돌린다, 설계 Verification Plan 7). 리뷰의 AC 보고는 git 이 추적하지 않는 `$TMPDIR/ac-report.md` 에 적는다.
-- [ ] **Step 8: 미룸 · 대조** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-03-choice-description-cleanup-design.md "$TMPDIR/ac-report.md"` 를 돌려 경고를 사용자에게 보인다.
+- [ ] **Step 8: 미룸 · 대조** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-03-choice-description-cleanup-design.md "$TMPDIR/ac-report.md"` 를 돌려 경고를 사용자에게 보인다.
 - [ ] **Step 9: PR 본문 재료** — 케이스 단위 지울 테스트 표(부록 T1 · T2 의 지우기 · 줄이기 행) · 역할 파일 변경을 밝히는 줄 · 손 확인 화면 · 평가 요약 줄 · 보안 리뷰 결과. 사람에게 쓰는 글 규칙(첫 줄에 상태 · 번호와 해시는 내용을 문장으로 먼저 쓰고 괄호 안에 · 끝에 할 일)을 지킨다.
 
 ---

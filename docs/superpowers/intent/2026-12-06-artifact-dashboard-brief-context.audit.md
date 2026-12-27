@@ -131,7 +131,7 @@ evidence:
     source_kind: primary
     checked_at: "2026-12-06"
     certainty: confirmed
-  - url: "file:///Users/jeonghokim/.config/herdr-app/gpui-kit.d.ts"
+  - url: "file://~/.config/herdr-app/gpui-kit.d.ts"
     supports: current
     claim: "herdr 의 TextView 는 html(id, html) · markdown(id, markdown) 을 가진다. 「Rich HTML or Markdown text. CSS in HTML is not supported.」 svg(path) · image(path) 는 앱 폴더 기준 경로로 SVG · PNG 를 싣는다. 같은 폴더의 herdr.d.ts 에 exec · watchFolder 가 있다."
     touches: [P3, P9, P10]
@@ -211,7 +211,7 @@ repo_claims:
 - 원조 TUI 와 새 앱은 에이전트를 공유하지 않는다.
 
 **본체 전제의 틀린 점 하나**
-- 「herdr 패널은 HTML · CSS · 웹뷰를 못 쓴다」 는 반쯤 틀렸다. 설치본 형 정의(`/Users/jeonghokim/.config/herdr-app/gpui-kit.d.ts`)에 TextView.html 이 있어 HTML 을 그린다. CSS 만 못 쓴다.
+- 「herdr 패널은 HTML · CSS · 웹뷰를 못 쓴다」 는 반쯤 틀렸다. 설치본 형 정의(`~/.config/herdr-app/gpui-kit.d.ts`)에 TextView.html 이 있어 HTML 을 그린다. CSS 만 못 쓴다.
 
 **확인하지 못한 것**
 - `claude --agent` 로 띄운 세션에 agent 정의의 tools: 제한이 걸리는지.

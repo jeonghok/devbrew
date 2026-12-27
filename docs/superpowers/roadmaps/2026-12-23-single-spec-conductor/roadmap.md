@@ -28,10 +28,11 @@ source_brief: docs/superpowers/intent/2026-12-23-single-spec-conductor-context.m
   - 한다: 비공개 시험용 레포에서 상황마다 해 보고 결과 문서 남기기, 찾은 것과 PR #534 재리뷰의 제안 고치기, devbrew 의 실제 일(#533 · #529)을 새 길로 끝내 보기
   - 안 한다: 이미 커밋된 절대 경로 바꾸기(다른 에픽이 한다), 새 형식(layout: team) 로드맵 보기(#499)
 - 의존: E1
-- 브랜치: docs/single-spec-walkthrough, feature/single-spec-fixes
+- 브랜치: docs/single-spec-walkthrough
 - 묶음: 없음
 - 경로 예약: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/walkthrough.md, plugins/spec-distill/README.md, plugins/spec-distill/references/conducting-manual.md, plugins/spec-distill/references/conducting-step-1.md, plugins/spec-distill/references/conducting-step-3.md, plugins/spec-distill/references/deferrals.md, plugins/spec-distill/references/epic-handoff.md, plugins/spec-distill/references/proceed-gate.md, plugins/spec-distill/references/single-roadmap.md, plugins/spec-distill/scripts/single_roadmap.py, plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/skills/context-build/references/steelman.md, plugins/spec-distill/skills/roadmap-draft/SKILL.md, plugins/spec-distill/skills/spec-review/SKILL.md
 - spec: docs/superpowers/specs/2026-12-24-single-spec-walkthrough-design.md
+- 산출물: docs/superpowers/roadmaps/2026-12-23-single-spec-conductor/walkthrough.md
 - 발화: S1
 - 항목: C1
 

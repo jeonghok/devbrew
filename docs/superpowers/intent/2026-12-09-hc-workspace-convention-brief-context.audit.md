@@ -107,7 +107,7 @@ evidence:
     certainty: confirmed
 repo_claims:
   - id: RC20
-    path: ".git/worktrees/agent-a12506e61b9b604b2/locked (본 checkout /Users/jeonghokim/Downloads/devbrew 기준)"
+    path: ".git/worktrees/agent-a12506e61b9b604b2/locked (본 checkout <레포 루트> 기준)"
     anchor: "claude agent agent-a12506e61b9b604b2 (pid 26612 start Thu Dec  3 10:35:32 2026)"
     line: 1
     claim: "하니스가 만든 agent-* worktree 의 잠금 사유에는 이미 만든 주체가 프로세스 수준(agent id · pid · 시작 시각)으로 적혀 있다. 확인한 15개 모두 이 꼴이다. pid 7311 · 26612 두 세션, 12-03 시작. 6일이 지났는데도 잠금이 남아 있다. 네이티브 귀속은 있지만 세션 · 에픽 · 일 수준이 아니다. 청소가 언제 돌아 풀지도 기대에 맞지 않을 수 있다."
@@ -129,14 +129,14 @@ repo_claims:
     decides: [OQ7]
 ```
 
-참고 경로: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hc-workspace-convention/plugins/spec-distill/scripts/conductor_ledger.py · /Users/jeonghokim/Downloads/devbrew/.git/worktrees/agent-a12506e61b9b604b2/locked · /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hc-workspace-convention/docs/superpowers/intent/2026-12-09-hc-workspace-convention-brief-context.state.md(앞선 조사 RC1–RC19 와 겹치지 않게 RC20 부터 번호를 매겼다).
+참고 경로: plugins/spec-distill/scripts/conductor_ledger.py · .git/worktrees/agent-a12506e61b9b604b2/locked · docs/superpowers/intent/2026-12-09-hc-workspace-convention-brief-context.state.md(앞선 조사 RC1–RC19 와 겹치지 않게 RC20 부터 번호를 매겼다).
 
 확인하지 못한 것:
 - claudeissues.com 의 청소 버그 보고(#89199 · #74719 — 청소가 지저분한 · 사용자 worktree 를 지운다는 보고)는 DNS 실패로 본문을 열지 못했다. 그래서 근거에 넣지 않았다.
 - `config.worktree` 가 `remove` · `prune` 때 함께 지워지는지는 git 문서에 명시돼 있지 않다. 추론일 뿐이라 주장하지 않았다.
 
 - 게이트-전 확인:
-  - RC24(builder RC20) — 확인 — /Users/jeonghokim/Downloads/devbrew/.git/worktrees/agent-a12506e61b9b604b2/locked#claude agent agent-a12506e61b9b604b2 — 주장과 일치(잠긴 agent worktree 20개 모두 같은 꼴 · builder 는 15개 확인이라 적음)
+  - RC24(builder RC20) — 확인 — .git/worktrees/agent-a12506e61b9b604b2/locked#claude agent agent-a12506e61b9b604b2 — 주장과 일치(잠긴 agent worktree 20개 모두 같은 꼴 · builder 는 15개 확인이라 적음)
   - RC25(builder RC21) — 확인 — plugins/spec-distill/scripts/conductor_ledger.py#def add_resource — 주장과 일치(870–871행)
   - RC26(builder RC22) — 확인 — plugins/spec-distill/scripts/conductor_ledger.py#def c_orphans — 주장과 일치(1032–1035행)
   - evidence 1–3(code.claude.com worktrees) — 확인 — 본체가 1차 자료로 다시 읽음: 「The sweep never releases a lock you set yourself with `git worktree lock`」 · 「Configure a `WorktreeCreate` hook to replace the default `git worktree` logic entirely」 · 「Claude Code takes a `git worktree lock` on the worktree it creates for an agent」
@@ -184,7 +184,7 @@ repo_claims:
 - 확인 RC21 — 확인 — plugins/spec-distill/references/conductor-remote.md#레포를 받아 오지 않고 — 주장과 일치(20행)
 - 확인 RC22 — 확인 — plugins/spec-distill/tests/test_conductor_dispatch_reference.sh#for lit in — 주장과 일치(174 · 177행)
 - 확인 RC23 — 확인 — plugins/spec-distill/references/conductor-dispatch.md#띄운 뒤 적기 — 주장과 일치(102행)
-- 확인 RC24 — 확인 — /Users/jeonghokim/Downloads/devbrew/.git/worktrees/agent-a12506e61b9b604b2/locked#claude agent agent-a12506e61b9b604b2 — 주장과 일치(잠긴 agent worktree 20개 모두 같은 꼴)
+- 확인 RC24 — 확인 — .git/worktrees/agent-a12506e61b9b604b2/locked#claude agent agent-a12506e61b9b604b2 — 주장과 일치(잠긴 agent worktree 20개 모두 같은 꼴)
 - 확인 RC25 — 확인 — plugins/spec-distill/scripts/conductor_ledger.py#def add_resource — 주장과 일치
 - 확인 RC26 — 확인 — plugins/spec-distill/scripts/conductor_ledger.py#def c_orphans — 주장과 일치
 - 확인 RC27 — 확인 — plugins/spec-distill/scripts/conductor_state.py#SECTIONS 자원 — 주장과 일치(43행)

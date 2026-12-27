@@ -165,7 +165,7 @@ prior art …」가 확정됐고, 내부에 대응하는 확정 항목은 없다
 
 > seed 프로필로 층 1 만 검토했다(층 2 는 프로필상 빈 리스트). finding 4건 — fix 3 · decide 1.
 >
-> 검토 대상: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden/docs/superpowers/interview/2026-09-21-interview-research-burden-interview.md` (감사 원장: 같은 디렉토리의 `...interview.audit.md`).
+> 검토 대상: `docs/superpowers/interview/2026-09-21-interview-research-burden-interview.md` (감사 원장: 같은 디렉토리의 `...interview.audit.md`).
 >
 > 먼저 검증한 것 (findings 로 내지 «않은» 것):
 > - «(사용자 확인)» 이 붙은 문장 9개를 audit `## 2. 질문 전체` 의 「고름」 줄과 하나씩 대조 — 전부 축자 일치. inference_as_decision 0건.
@@ -472,7 +472,7 @@ prior art …」가 확정됐고, 내부에 대응하는 확정 항목은 없다
   원장이 구조적으로 부재하므로 degrade 채널은 proceed 게이트 질문 텍스트 하나뿐이다. 「원장에
   기록하지 못했다」는 사실 자체를 게이트 텍스트에 싣는다.
 - 워크트리 있음 — `feature/interview-research-burden`
-  (`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-research-burden`).
+  (`.claude/worktrees/interview-research-burden`).
   `origin/main` 에 없는 커밋 0개로 확인 후 생성.
 
 ## 6. 리뷰 결정

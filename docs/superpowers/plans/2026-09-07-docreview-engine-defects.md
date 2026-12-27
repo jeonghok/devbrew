@@ -53,7 +53,7 @@
 - [ ] **Step 1: 현재 모집단을 기록한다(변경 전 관측)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 python3 plugins/quality-gates/tests/lib/extract_codex_invocations.py . > /tmp/pop-before.txt 2>&1
 grep -c docreview /tmp/pop-before.txt
 ```
@@ -96,7 +96,7 @@ Expected: `0` — 링크로 배포된 러너가 모집단에 없다. 이 0 이 �
 - [ ] **Step 3: 모집단이 실제로 넓어졌는지 잰다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 python3 plugins/quality-gates/tests/lib/extract_codex_invocations.py . > /tmp/pop-after.txt 2>&1
 grep -c docreview /tmp/pop-after.txt
 ```
@@ -105,7 +105,7 @@ Expected: `1` 이상(실측 기준 3 — 링크 둘 + 정본 하나). 0 이면 s
 - [ ] **Step 4: 두 락을 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 bash plugins/quality-gates/tests/test_sandbox_enforced.sh; echo "rc=$?"
 bash plugins/quality-gates/tests/test_extract_codex_invocations.sh; echo "rc=$?"
@@ -116,7 +116,7 @@ Expected: 셋 다 rc=0. `test_sandbox_enforced.sh` 의 출력에 `run_docreview_
 - [ ] **Step 5: 러너의 격리 플래그에 이빨이 있는지 잰다(양성 대조)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 cp shared/docreview/scripts/run_docreview_codex_reviewer.sh /tmp/runner.bak
 sed -i.bak 's/-s read-only//' shared/docreview/scripts/run_docreview_codex_reviewer.sh
 PYTHONDONTWRITEBYTECODE=1 bash plugins/quality-gates/tests/test_sandbox_enforced.sh; echo "변이 rc=$?"
@@ -129,7 +129,7 @@ Expected: 변이 rc **≠ 0**(AC25 — 락이 이 러너의 `-s read-only` 를 �
 - [ ] **Step 6: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/quality-gates/tests/lib/extract_codex_invocations.py \
         plugins/quality-gates/tests/lib/codex_observation.sh \
         shared/tests/test_runner_disposition.sh
@@ -188,7 +188,7 @@ case_AC21_reraise_dedup() {
 - [ ] **Step 2: 실패를 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_state.sh; echo "rc=$?"
 ```
 Expected: rc≠0. 셋째 단언(「다음 라운드 observe-diff 가 그 예약을 지우지 않는다」)이 `[]` 로 실패한다 — 지금은 대입이라 덮어쓴다.
@@ -249,7 +249,7 @@ Expected: rc≠0. 셋째 단언(「다음 라운드 observe-diff 가 그 예약�
 - [ ] **Step 5: 통과를 확인하고 회귀를 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 red=""; for f in shared/tests/test_*.sh; do bash "$f" >/dev/null 2>&1 || red="$red $(basename $f)"; done; echo "RED:${red:- none}"
 ```
@@ -302,7 +302,7 @@ save_state(d, st, "fixture: seed unconsumed reraise")
 - [ ] **Step 7: 매트릭스를 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_mutations.sh; echo "rc=$?"
 ```
 Expected: rc=0, 새 셀 셋이 전부 `caught`. `no_teeth` 가 나오면 그 케이스가 그 규칙을 안 재는 것이고, `unmeasurable` 이 나오면 변이가 크래시를 만든 것이다 — 둘은 다른 실패이고 고치는 방법도 다르다(전자는 케이스를, 후자는 sed 를 바꾼다).
@@ -310,7 +310,7 @@ Expected: rc=0, 새 셀 셋이 전부 `caught`. `no_teeth` 가 나오면 그 케
 - [ ] **Step 8: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_route.py \
         shared/tests/fixtures/docreview/cases.sh shared/tests/fixtures/docreview/st_set_reraise.py \
         shared/tests/test_docreview_state.sh shared/tests/test_docreview_mutations.sh
@@ -361,7 +361,7 @@ case_AC20_nonobligation_successors_still_block() {
 - [ ] **Step 2: 실패를 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_state.sh; echo "rc=$?"
 ```
 Expected: rc≠0. 지금 술어는 역방향 스캔이라 네 후속 전부가 차단을 풀고, `blocked_expired` 키는 아예 없다.
@@ -489,7 +489,7 @@ mut predicate_backward_scan case_AC20_nonobligation_successors_still_block sed_s
 - [ ] **Step 9: 전체 실행**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 red=""; for f in shared/tests/test_*.sh; do bash "$f" >/dev/null 2>&1 || red="$red $(basename $f)"; done; echo "RED:${red:- none}"
 ```
@@ -498,7 +498,7 @@ Expected: `RED: none`, 새 셀 셋이 `caught`.
 - [ ] **Step 10: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add shared/docreview/scripts/ shared/tests/fixtures/docreview/cases.sh \
         shared/tests/test_docreview_state.sh shared/tests/test_docreview_mutations.sh
 git commit -m "fix(docreview): 만료 차단을 전방 포인터 superseded_by 로 판정한다 (AC20)"
@@ -596,7 +596,7 @@ case_AC22_nonexpired_states_still_refused() {
 - [ ] **Step 4: 통과 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 bash shared/tests/test_docreview_state.sh; echo "rc=$?"
 ```
@@ -619,7 +619,7 @@ mut redecide_guard_widened case_AC22_nonexpired_states_still_refused sed_state \
 - [ ] **Step 6: 전체 실행 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 red=""; for f in shared/tests/test_*.sh; do bash "$f" >/dev/null 2>&1 || red="$red $(basename $f)"; done; echo "RED:${red:- none}"
 git add shared/docreview/scripts/docreview_state.py shared/tests/fixtures/docreview/cases.sh \
@@ -661,7 +661,7 @@ case_AC23_general_fix_anchor_unresolved() {
 - [ ] **Step 2: 실패 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 bash shared/tests/test_docreview_intent.sh; echo "rc=$?"
 ```
 Expected: rc≠0 — 지금은 통과(`fix_allowed` True)라 `rc` 가 0 이다.
@@ -693,7 +693,7 @@ mut general_anchor_unresolved_off case_AC23_general_fix_anchor_unresolved sed_an
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 red=""; for f in shared/tests/test_*.sh; do bash "$f" >/dev/null 2>&1 || red="$red $(basename $f)"; done; echo "RED:${red:- none}"
 ```
@@ -702,7 +702,7 @@ Expected: `RED: none`, 새 셀 `caught`.
 - [ ] **Step 5: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add shared/docreview/scripts/docreview_anchor.py shared/tests/fixtures/docreview/cases.sh \
         shared/tests/test_docreview_intent.sh shared/tests/test_docreview_mutations.sh
 git commit -m "fix(docreview): check-intent 일반 fix 경로가 앵커 실재를 본다 (AC23)"
@@ -726,7 +726,7 @@ git commit -m "fix(docreview): check-intent 일반 fix 경로가 앵커 실재�
 `_permit_covers` 는 `cmd_finalize` 의 `elif cls["protected"] and d != "decide" and not _permit_covers(st, n, it["anchor"])` 한 자리에서만 불린다. 그 분기를 permit 이 존재한 채 지나는 케이스(`case_T11_permit_keeps_disposition` · `case_T22_permit_expired_reraise`)는 **전부 permit 의 `round` 가 곧 현재 `n`** 이라, `int(p["round"]) == n` 을 지워도 결과가 안 변한다. `permits` 는 `consumed` 표시만 되고 **삭제되지 않으므로** 지난 라운드의 permit 이 그대로 남는다 — 그것이 이 락이 재야 할 상황이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 cp shared/docreview/scripts/docreview_route.py /tmp/route.bak
 sed -i.bak 's/if int(p\["round"\]) == n and anchor in p\["apply_anchors"\]/if anchor in p["apply_anchors"]/' shared/docreview/scripts/docreview_route.py
 export PYTHONDONTWRITEBYTECODE=1
@@ -762,7 +762,7 @@ case_AC24_stale_permit_does_not_cover() {
 `$anc` 가 실제로 **보호 부류**인지 먼저 확인하라 — 아니면 이 케이스는 승격 분기 자체에 안 들어가고 통과가 공허해진다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PYTHONDONTWRITEBYTECODE=1 python3 shared/docreview/scripts/docreview_anchor.py protected '<그 앵커>' \
   --profile plugins/spec-distill/references/docreview-profiles/design-doc.md \
   --snapshot <라운드 3 스냅샷 경로>
@@ -778,7 +778,7 @@ mut permit_round_unbounded case_AC24_stale_permit_does_not_cover sed_route \
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 bash shared/tests/test_docreview_mutations.sh; echo "rc=$?"
 ```
@@ -787,7 +787,7 @@ Expected: rc=0, `permit_round_unbounded` 가 `caught`. `no_teeth` 면 Step 2 의
 - [ ] **Step 4: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add shared/tests/fixtures/docreview/cases.sh shared/tests/test_docreview_route.sh \
         shared/tests/test_docreview_mutations.sh
 git commit -m "test(docreview): _permit_covers 의 라운드 경계에 낡은-permit 픽스처로 이빨을 준다 (AC24)"
@@ -848,7 +848,7 @@ mut unknown_verdict_silent case_AC27_unknown_verdict_coerced sed_route \
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 red=""; for f in shared/tests/test_*.sh; do bash "$f" >/dev/null 2>&1 || red="$red $(basename $f)"; done; echo "RED:${red:- none}"
 git add shared/docreview/scripts/docreview_route.py shared/tests/fixtures/docreview/cases.sh \
@@ -877,7 +877,7 @@ git commit -m "fix(docreview): 재비판 verdict 어휘 밖 값을 coerced 로 �
 변이 매트릭스 판정 비교만으로는 「동작 무변경」을 못 잰다(셀 밖 동작 변화가 통과한다). 대표 시나리오 셋의 `finalize` 출력과 state 를 먼저 고정한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 mkdir -p shared/tests/fixtures/docreview/golden
 export PYTHONDONTWRITEBYTECODE=1
 for c in case_T11_permit_keeps_disposition case_T22_reraise_appears_in_next_round case_T05_T06_reject; do
@@ -902,7 +902,7 @@ wc -l shared/tests/fixtures/docreview/golden/*.out
 - [ ] **Step 4: 오라클 셋을 전부 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 # ① 골든 동치
 for c in case_T11_permit_keeps_disposition case_T22_reraise_appears_in_next_round case_T05_T06_reject; do
@@ -924,7 +924,7 @@ Expected: 골든 셋 동치 · `RED: none` · 매트릭스 rc=0.
 치환기는 **매치 0 건에도 성공을 낸다.** 분해로 패턴이 사라지면 변이가 아무것도 안 바꾸고 셀이 `no_teeth` 로 떨어지는데, 그 사유는 「락이 규칙을 안 잰다」가 아니라 「패턴이 안 맞는다」다 — 오도된다. 매트릭스 출력에 `no_teeth` 가 하나라도 있으면 **먼저 패턴을 의심하라**:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -n "안 잡힘" /tmp/mut-after.txt || echo "no_teeth 없음"
 ```
 Expected: `no_teeth 없음`. 있으면 그 셀의 치환 문자열을 분해 후 코드에 맞춰 갱신하고, **갱신했다는 사실을 셀 주석에 남겨라**(다음 독자가 「이 셀은 원래 무엇을 겨눴나」를 잃지 않게).
@@ -932,7 +932,7 @@ Expected: `no_teeth 없음`. 있으면 그 셀의 치환 문자열을 분해 후
 - [ ] **Step 6: 릴리스 — 버전은 여기서 «머지 직전» 값으로 정한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git fetch origin
 for p in spec-distill quality-gates; do
   printf "%s origin/main=" "$p"
@@ -942,7 +942,7 @@ done
 그 값에서 **minor 를 하나 올린다**(둘 다 새 surface 없는 동작 수정이지만 게이트 술어가 바뀌므로 patch 가 아니다). 브랜치를 딴 시점의 값이 아니라 **지금 `origin/main` 의 값**을 기준으로 하라 — 그 사이 다른 PR 이 선점했으면 같은 값을 쓰게 되고, 같은 값은 **충돌 없이 auto-merge 되어 이쪽 bump 가 조용히 사라진다.** 정한 뒤 확인:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in spec-distill quality-gates; do
   git merge-tree "$(git merge-base origin/main HEAD)" origin/main HEAD \
     | grep -A3 "plugins/$p/.claude-plugin/plugin.json" | head -8
@@ -955,7 +955,7 @@ done
 - [ ] **Step 7: 최종 전수 실행 — 셸과 python 둘 다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 export PYTHONDONTWRITEBYTECODE=1
 red=""
 for f in $(find shared/tests plugins/*/tests -name 'test_*.sh' | grep -v '/spike/'); do
@@ -977,7 +977,7 @@ Expected: 셸 RED 는 **선재 둘뿐**(`test_no_write_matcher_hooks_repo.sh` ·
 - [ ] **Step 8: 커밋 + PR**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add -A
 git commit -m "refactor(docreview): cmd_finalize 분해 + AC26 오라클 · 릴리스"
 git push -u origin feature/docreview-engine-defects

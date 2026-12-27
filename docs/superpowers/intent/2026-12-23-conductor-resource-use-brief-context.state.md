@@ -436,12 +436,12 @@ repo_claims:
 - 디스크와 worktree 측정값. 셸이 없어 다시 재지 않았다.
 - team 형식 쪽 세션의 지금 상태.
 
-파일은 모두 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-resource-use 아래다.
+파일은 모두 .claude/worktrees/conductor-resource-use 아래다.
 
 ### 조사 3 — open-researcher · R1 · 묶음 1
 
 확인한 날은 모두 2026-12-23. 판: 최신 upstream 은 2.1.357(CHANGELOG 맨 위)이다. 쓰는 판 2.1.357 은 주문에 적힌 값이고 따로 재지 않았다. 레포에서 Claude Code 판 고정은 찾아보지 않았다.
-CHANGELOG 의 판 번호는 로컬 사본 `/Users/jeonghokim/.claude/cache/changelog.md` 에서 줄 위치로 읽었다. 원격 파일은 앞부분만 읽었다.
+CHANGELOG 의 판 번호는 로컬 사본 `~/.claude/cache/changelog.md` 에서 줄 위치로 읽었다. 원격 파일은 앞부분만 읽었다.
 
 짧은 요약
 - 하위 agent 의 worktree 는 끝날 때 깨끗하고 새 커밋이 없으면 지울 수 있고, 나머지는 `cleanupPeriodDays`(기본 30일)가 지난 뒤 주기 정리 대상이 된다. 그때도 변경이나 push 안 된 커밋이 있으면 남는다.
@@ -709,7 +709,7 @@ repo_claims:
   - id: RC5
     path: ".git/worktrees/*/gitdir"
     anchor: "worktrees/<바깥>/.claude/worktrees/<안쪽>"
-    claim: "이 기계의 등록(git 추적 파일 아님, 메인 체크아웃 /Users/jeonghokim/Downloads/devbrew/.git/worktrees) 가운데 겹친 것은 12개다: qg-base/head 6 · qg-probe-team-check 1 · 로드맵과 에픽 이름 5. 겹친 agent-* 는 0개다. 누가 만들었는지는 이름으로만 짐작했다."
+    claim: "이 기계의 등록(git 추적 파일 아님, 메인 체크아웃 .git/worktrees) 가운데 겹친 것은 12개다: qg-base/head 6 · qg-probe-team-check 1 · 로드맵과 에픽 이름 5. 겹친 agent-* 는 0개다. 누가 만들었는지는 이름으로만 짐작했다."
     touches: []
     decides: [OQ2]
   - id: RC6
@@ -730,7 +730,7 @@ unanswered: "직접 돌려 재지 못했다(읽기 전용). 남은 물음: (1) a
 
 ### 조사 2 — repo-researcher · R1 · 묶음 1
 
-레포 루트는 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-resource-use 이고, `path` 칸은 계약대로 레포 상대경로다. Read · Grep · Glob 으로만 봤고 명령이나 테스트는 돌리지 않았다. 「찾지 못했다」 는 검색한 범위에서 없었다는 뜻이다.
+레포 루트는 .claude/worktrees/conductor-resource-use 이고, `path` 칸은 계약대로 레포 상대경로다. Read · Grep · Glob 으로만 봤고 명령이나 테스트는 돌리지 않았다. 「찾지 못했다」 는 검색한 범위에서 없었다는 뜻이다.
 
 ```yaml
 repo_claims:
@@ -1178,7 +1178,7 @@ OQ3: 토큰은 어디를 줄일까(다시 물음) · 추천: 안내 고치고 �
 
 ### 조사 10 — repo-researcher · R4 · 묶음 8
 
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-resource-use (아래 path 는 모두 이 루트 기준). 파일 읽기와 검색만 했고 스크립트나 테스트는 돌리지 않았다. id 는 임시값이다.
+레포 루트: .claude/worktrees/conductor-resource-use (아래 path 는 모두 이 루트 기준). 파일 읽기와 검색만 했고 스크립트나 테스트는 돌리지 않았다. id 는 임시값이다.
 
 질문별 자리: (1) 무엇이 전달되나 RC1–RC6 · (2) 몇 번 도나 RC7–RC12 · (3) 잰 값 RC13–RC15, 사용자 결정과 계획 RC16–RC20
 

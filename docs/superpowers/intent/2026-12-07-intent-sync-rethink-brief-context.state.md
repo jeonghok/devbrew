@@ -850,8 +850,8 @@ unanswered: "다섯 가지를 답하지 못했다. 첫째, 2.1.326 보다 앞(�
 ```
 
 ### 참고 파일(레포)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/intent-sync/SKILL.md
+- plugins/spec-distill/dependencies.md
+- plugins/spec-distill/skills/intent-sync/SKILL.md
 
 Sources:
 - [Claude Code changelog](https://code.claude.com/docs/en/changelog)
@@ -1375,7 +1375,7 @@ unanswered: "Kiro Quick Spec 의 질문 수(검색 요약 '2–4' 와 본문 미
 
 **확인 방법과 한계**
 - 대부분은 WebFetch 로 원문을 읽었습니다. 다만 이 도구는 SKILL.md 를 글자 그대로 돌려주지 않고 요약해서 줍니다. 그래서 질문 방식 · 줄 수 같은 칸은 「1차 자료를 요약으로 받은 것」입니다.
-- superpowers 7.0.2 만은 이 기계에 깔린 설치본 전문을 Read 로 직접 읽었습니다. 설치본 경로는 `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/brainstorming/SKILL.md` 이고, 317줄입니다.
+- superpowers 7.0.2 만은 이 기계에 깔린 설치본 전문을 Read 로 직접 읽었습니다. 설치본 경로는 `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/brainstorming/SKILL.md` 이고, 317줄입니다.
 - GitHub release 페이지는 날짜에 연도를 표시하지 않습니다. 연도 2026 은 페이지 꼬리말 「© 2026」, 레포 판 기록, changelog 를 보고 추정했습니다.
 
 **열린 결정과 연결**
@@ -1888,11 +1888,11 @@ unanswered: "후보 전부의 열린 이슈 응답 속도 · mattpocock/skills �
 ```
 
 **참고 경로 (로컬)**
-- superpowers 설치본 전문 (7.0.2): `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/brainstorming/SKILL.md`
-- superpowers 설치본 훅 (7.0.2): `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/hooks/hooks.json`
-- superpowers 설치본 라이선스 (7.0.2): `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/LICENSE`
-- 레포 의존 표: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/dependencies.md`
-- 레포 매니페스트: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/.claude-plugin/plugin.json`
+- superpowers 설치본 전문 (7.0.2): `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/brainstorming/SKILL.md`
+- superpowers 설치본 훅 (7.0.2): `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/hooks/hooks.json`
+- superpowers 설치본 라이선스 (7.0.2): `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/LICENSE`
+- 레포 의존 표: `plugins/spec-distill/dependencies.md`
+- 레포 매니페스트: `plugins/spec-distill/.claude-plugin/plugin.json`
 
 **2차 자료로 표시한 것**
 - skills.sh 순위
@@ -2415,16 +2415,16 @@ repo_claims:
   - 새 진입 열쇠: 지금은 seed frontmatter 표지와 raw_source.py 가 그 역할을 한다(RC9)
 
 읽은 레포 파일(절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/intent-sync/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/references/compression.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/references/seed-input.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/references/state-file.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/scripts/raw_source.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/scripts/seed_provenance.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/reviewing-brief/SKILL.md (docreview 프로필 줄만 grep 으로)
+- plugins/spec-distill/skills/intent-sync/SKILL.md
+- plugins/spec-distill/references/compression.md
+- plugins/spec-distill/skills/context-build/SKILL.md
+- plugins/spec-distill/skills/context-build/references/seed-input.md
+- plugins/spec-distill/skills/context-build/references/state-file.md
+- plugins/spec-distill/scripts/raw_source.py
+- plugins/spec-distill/scripts/seed_provenance.py
+- docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.md
+- docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.audit.md
+- plugins/spec-distill/skills/reviewing-brief/SKILL.md (docreview 프로필 줄만 grep 으로)
 
 Sources:
 - [Cognition — Don't Build Multi-Agents](https://cognition.com/blog/dont-build-multi-agents)
@@ -2706,7 +2706,7 @@ repo_claims:
   - 커밋 49dd158 판은 세 문구가 있는지만 확인했습니다.
 - 과의존 연구(arXiv 2412.15584)는 같은 설계를 잰 연구가 아니라서 `uncertain` 으로 두었습니다.
 - 검색 요약이 arXiv 2401.15356 에 붙여 준 「먼저 스스로 정하게 하면 의존이 나아진다」 는 초록에 없어서 근거에서 뺐습니다.
-- 레포 경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink` 기준 상대경로입니다.
+- 레포 경로는 `.claude/worktrees/intent-sync-rethink` 기준 상대경로입니다.
 
 Sources:
 - [grilling SKILL.md (main)](https://raw.githubusercontent.com/mattpocock/skills/main/skills/productivity/grilling/SKILL.md)
@@ -3370,7 +3370,7 @@ unanswered: "찾지 못함 — (1) 머지된 bump PR 각각을 누가 머지했�
 - mattpocock/skills: [tags](https://api.github.com/repos/mattpocock/skills/tags) · [compare 49dd158...v1.3.2](https://api.github.com/repos/mattpocock/skills/compare/49dd158d1076134a641b33efb035946536778336...v1.3.2) · [compare v1.3.1...49dd158](https://api.github.com/repos/mattpocock/skills/compare/v1.3.1...49dd158d1076134a641b33efb035946536778336) · [compare 49dd158...main](https://api.github.com/repos/mattpocock/skills/compare/49dd158d1076134a641b33efb035946536778336...main) · [plugin.json @49dd158](https://raw.githubusercontent.com/mattpocock/skills/49dd158d1076134a641b33efb035946536778336/.claude-plugin/plugin.json) · [plugin.json @main](https://raw.githubusercontent.com/mattpocock/skills/main/.claude-plugin/plugin.json) · [최근 커밋](https://api.github.com/repos/mattpocock/skills/commits?per_page=10)
 - 2차: [claudeissues — gitCommitSha stale](https://claudeissues.com/issue/59389-installed-plugins-json-gitcommitsha-is-stale-never-updates-after-initial-install) · [releasebot — mp-skills](https://www.releasebot.io/updates/mattpocock/mp-skills)
 
-레포 주장이 가리키는 파일(git 에서 추적되지 않음): /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/docs/superpowers/intent/2026-12-07-intent-sync-rethink-brief-context.state.md
+레포 주장이 가리키는 파일(git 에서 추적되지 않음): docs/superpowers/intent/2026-12-07-intent-sync-rethink-brief-context.state.md
 ~~~~
 
 ### 조사 19 — orchestrator · R6 · 묶음 11
@@ -5088,16 +5088,16 @@ repo_claims:
   - 새 진입 열쇠: 지금은 seed frontmatter 표지와 raw_source.py 가 그 역할을 한다(RC9)
 
 읽은 레포 파일(절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/intent-sync/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/references/compression.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/references/seed-input.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/context-build/references/state-file.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/scripts/raw_source.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/scripts/seed_provenance.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink/plugins/spec-distill/skills/reviewing-brief/SKILL.md (docreview 프로필 줄만 grep 으로)
+- plugins/spec-distill/skills/intent-sync/SKILL.md
+- plugins/spec-distill/references/compression.md
+- plugins/spec-distill/skills/context-build/SKILL.md
+- plugins/spec-distill/skills/context-build/references/seed-input.md
+- plugins/spec-distill/skills/context-build/references/state-file.md
+- plugins/spec-distill/scripts/raw_source.py
+- plugins/spec-distill/scripts/seed_provenance.py
+- docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.md
+- docs/superpowers/intent/2026-12-07-intent-sync-rethink-intent.audit.md
+- plugins/spec-distill/skills/reviewing-brief/SKILL.md (docreview 프로필 줄만 grep 으로)
 
 Sources:
 - [Cognition — Don't Build Multi-Agents](https://cognition.com/blog/dont-build-multi-agents)
@@ -5330,7 +5330,7 @@ repo_claims:
   - 커밋 49dd158 판은 세 문구가 있는지만 확인했습니다.
 - 과의존 연구(arXiv 2412.15584)는 같은 설계를 잰 연구가 아니라서 `uncertain` 으로 두었습니다.
 - 검색 요약이 arXiv 2401.15356 에 붙여 준 「먼저 스스로 정하게 하면 의존이 나아진다」 는 초록에 없어서 근거에서 뺐습니다.
-- 레포 경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/intent-sync-rethink` 기준 상대경로입니다.
+- 레포 경로는 `.claude/worktrees/intent-sync-rethink` 기준 상대경로입니다.
 
 Sources:
 - [grilling SKILL.md (main)](https://raw.githubusercontent.com/mattpocock/skills/main/skills/productivity/grilling/SKILL.md)

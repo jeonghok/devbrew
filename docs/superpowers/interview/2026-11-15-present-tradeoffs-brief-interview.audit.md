@@ -42,7 +42,7 @@ source: spec-distill pm-interview
 
 **dispatch 입력** — goal: S1 의 goal 문장(「이 일의 목표는 … 알 수 있게 하는 것이다. (사용자 확인)」) · 전제: P1 화면에 보이는 글만으로 무엇을 고르는지와 그 대가를 알 수 있어야 한다(S1) · P2 추천에는 내주는 것을 함께 적는다(S1) · P3 얻음 · 내줌은 한 줄 정도의 짧은 형식(S1) · P4 질문 위 글은 사라지는 날이 있어 기대면 안 된다(S7 · orchestrator 도출 포함) · P5 설명 칸에 글자가 있어도 라벨을 되풀이하거나 너무 짧으면 빈 것과 같다(S8) · P6 리뷰 결정 질문은 창 안에 무엇이 문제인지 · 그대로 두면 · 고치면이 있어야 한다(S9) · P7 범위는 devbrew 가 글을 쓰는 방향 자리와 리뷰 뒤 결정 질문이고 설계 · 계획 대화는 외부 skill 몫(S1 · S4 · S5 · S6) · 제약: S1–S9 원문 전량과 지난 인터뷰의 D13 · D16 · C17 · trigger: 기존 사용자 제약과의 충돌(D16 · C17 · 지난 설계의 Anti-goals) · landscape 모순(대화상자는 짧게 · 설명을 붙여도 과신은 줄지 않는다) · 앞 글 소실은 고쳐질 수 있는 버그
 
-> 전제 반증은 없고 추천은 `refined` 입니다. 계약(`<claims_contract>`)을 받아 그 형식대로 냈고, `RC<n>` 은 임시 번호입니다. 레포 경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/` 기준 상대경로입니다. `supports` 의 `current` 는 의심 방향(질문 창 안으로 옮김), `alternative` 는 아래 대안(이중 통로)입니다.
+> 전제 반증은 없고 추천은 `refined` 입니다. 계약(`<claims_contract>`)을 받아 그 형식대로 냈고, `RC<n>` 은 임시 번호입니다. 레포 경로는 `.claude/worktrees/present-tradeoffs/` 기준 상대경로입니다. `supports` 의 `current` 는 의심 방향(질문 창 안으로 옮김), `alternative` 는 아래 대안(이중 통로)입니다.
 >
 > ```yaml
 > case_for_alternative:
@@ -474,23 +474,23 @@ source: spec-distill pm-interview
 >
 > ## 읽은 파일
 >
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-11-15-present-tradeoffs-interview.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-11-15-present-tradeoffs-brief-interview.state.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-10-27-askquestion-recommendation-interview.md (166–201행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md (30–99행 · AC3 줄)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/style/plain-language.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/docreview/references/reviewing-document.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/docreview/scripts/docreview_state.py (`_one` · `_rg_decide`)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/test_plain_language_block.sh
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/shared/tests/ask_recommendation.py (100–131행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/proceed-gate.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/references/conductor-dispatch.md (24–37행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/pm-interview/SKILL.md (174–209행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/pm-interview/references/finishing.md (466–541행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/skills/spec-review/SKILL.md (543–578행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/agents/doc-critic.md (54–73행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/spec-distill/tests/test_plain_gate_templates.sh (120–156행)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/plugins/quality-gates/skills/quality-pipeline/SKILL.md (705–722행)
+> - docs/superpowers/interview/2026-11-15-present-tradeoffs-interview.md
+> - docs/superpowers/interview/2026-11-15-present-tradeoffs-brief-interview.state.md
+> - docs/superpowers/interview/2026-10-27-askquestion-recommendation-interview.md (166–201행)
+> - docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md (30–99행 · AC3 줄)
+> - shared/style/plain-language.md
+> - shared/docreview/references/reviewing-document.md
+> - shared/docreview/scripts/docreview_state.py (`_one` · `_rg_decide`)
+> - shared/tests/test_plain_language_block.sh
+> - shared/tests/ask_recommendation.py (100–131행)
+> - plugins/spec-distill/references/proceed-gate.md
+> - plugins/spec-distill/references/conductor-dispatch.md (24–37행)
+> - plugins/spec-distill/skills/pm-interview/SKILL.md (174–209행)
+> - plugins/spec-distill/skills/pm-interview/references/finishing.md (466–541행)
+> - plugins/spec-distill/skills/spec-review/SKILL.md (543–578행)
+> - plugins/spec-distill/agents/doc-critic.md (54–73행)
+> - plugins/spec-distill/tests/test_plain_gate_templates.sh (120–156행)
+> - plugins/quality-gates/skills/quality-pipeline/SKILL.md (705–722행)
 >
 > Sources:
 > - [anthropics/claude-code #75182](https://github.com/anthropics/claude-code/issues/75182)

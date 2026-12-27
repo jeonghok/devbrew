@@ -42,7 +42,7 @@
 - 커밋은 pathspec 으로, 메시지는 한국어 Conventional Commits(type · scope 영어).
 - 「계획이 정한 글자(plan-mandated)」 라고 표시한 블록은 계획을 쓴 쪽이 지은 글이다 — 과제 리뷰어가 구현과 따로 그 글자 자체를 본다.
 - 전체 스위트는 아래 공유 잠금으로만 돌린다(하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다 — `--owner` 는 그 agent 이름):
-  `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <이름> --wait 14400 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <이름> --wait 14400 -- bash -c 'bash tools/suite/run-all.sh'`
   못 잡으면 주인 · 잡은 시각을 보고한다. 좁은 테스트는 잠금 없이 돈다.
 
 ## Review Focus
@@ -667,7 +667,7 @@ fi
 - [ ] **Step 2: 마지막 전체 리뷰에 AC 목록을 싣는다** — 리뷰어에게 설계문서 `## Acceptance Criteria` 의 AC2 AC4 AC7 AC8 AC9 AC10 AC11 AC12 AC17 AC19 AC20 AC22 AC23 AC24 원문과 나눔(AC4 · AC20 · AC22 는 계획 1 이 한 몫이 따로 있다)을 싣고, AC 마다 한 줄 `AC<n>: <구현됨 | 미룸 | 빠짐> — <근거>` 로 보고하게 한다. 함께 묻는다: ① 끝에서 끝 흐름(framing 기록 → 진입의 원자료 판결 → 끝맺음의 비밀값 확인과 `place` → 구조 게이트 → 원문 대조 검사 → 번들의 원자료 블록 → 프로필 → 커밋 펜스 → 옆 생성기) ② 판결 줄과 종료 코드를 읽는 자리마다 같은 글자를 읽는지(`raw-source: ` 줄 넷 · rc 0/2/3/4) ③ 「계획이 정한 글자(plan-mandated)」 블록(프로필 문장 · skill 글 · 셸 조각 둘 · 판결 줄)의 글자 자체 ④ 세 라벨이 모듈 · 끝맺음 글 · 프로필 · 검사에서 같은지.
 - [ ] **Step 3: 그 보고를 위 파일에 적는다.**
 - [ ] **Step 4: 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다.** 넘겨받은 것 하나를 함께 올린다 — 항목 「옆 로드맵의 원자료 사본(`intent/original.md`)이 framing 리뷰 결정의 사용자 문구를 옮기지 않는다(이 에픽의 원자료는 셋인데 사본은 원문 절 · 질문 전체 절과 결과물의 사용자 원문 절만 옮긴다)」 · 이유 「구간을 더하는 일은 생성기를 고치는 일이고 그 파일은 옆 로드맵의 예약이다」 · 받는 곳 「옆 로드맵(에픽 미정)」(지휘자가 정했다 — 그 표의 같은 부류 행이 쓰는 꼴이다. 구현 대조가 이 행에 「받는 곳 없는 미룸」 경고를 하나 더 내는 것은 알고 둔다). 그 밖에 새로 올리는 행의 받는 곳은 설계문서 `roadmap:` 의 로드맵에 있는 에픽이나 `#<n>` 으로 적는다(`check_bundle_coverage.py --impl` 규칙).
-- [ ] **Step 5: PR 을 만들기 전에** `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-16-raw-source-canon-design.md .claude/tmp/raw-source-canon-plan2-ac-report.md --acs "AC2 AC4 AC7 AC8 AC9 AC10 AC11 AC12 AC17 AC19 AC20 AC22 AC23 AC24"` 를 돌려 경고를 사용자에게 보인다. push 와 PR 은 지휘자가 한다.
+- [ ] **Step 5: PR 을 만들기 전에** `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-16-raw-source-canon-design.md .claude/tmp/raw-source-canon-plan2-ac-report.md --acs "AC2 AC4 AC7 AC8 AC9 AC10 AC11 AC12 AC17 AC19 AC20 AC22 AC23 AC24"` 를 돌려 경고를 사용자에게 보인다. push 와 PR 은 지휘자가 한다.
 
 ## 재지 못하는 것
 

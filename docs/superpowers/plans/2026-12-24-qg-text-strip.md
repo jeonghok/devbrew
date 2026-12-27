@@ -28,11 +28,11 @@
 - **역할 파일(`plugins/quality-gates/agents/`)은 설계 「역할 파일」 표의 여섯 문장만 바꾼다(AC10).** 사용자가 그 표를 승인했다(2026-12-24). 그 밖의 역할 파일 문장을 고쳐야 할 것 같으면 멈추고 묻는다. `code-recritic.md` 의 lower 줄은 표에 적힌 부분만 바꾸고, PR #509 가 그 줄 끝에 붙인 문장(「문제를 고친다는 변경에서, … 낮추지 않는다.」)과 PR #509 가 더한 판정 규칙 · 「급한 배포」 질문은 모두 그대로 둔다.
 - **테스트 표가 승인된 뒤에만 테스트를 지우거나 줄이는 커밋을 만든다(`docs/testing.md` · AC13).** 승인은 리더 세션에서 받는다 — 과제 1 이 승인 기록을 확인한다. 표에 없는 확인이 걷는 글을 물면 `docs/testing.md` 의 「값 대비 비용」 으로 가른다: 이미 걷기로 한 문장의 글자만 보고, 남는 사실을 지키는 다른 확인이 있고, 보안에 닿지 않으면 고치고 결과 파일에 모아 적는다(리더가 PR 을 열기 전에 사용자에게 알린다). 그 밖이면 고치기 전에 멈춰 묻는다(설계 `## 테스트`).
 - **과제 안에서는 그 과제가 고친 테스트와 고친 파일을 읽는 테스트만 돌린다.** 전체 스위트는 머지 준비가 한 번 돈다. 전체 스위트를 돌려야 하면 이 꼴로만 돈다(못 잡으면 주인과 잡은 시각을 보고한다) — 하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner e11-impl --wait <초> -- bash -c '<스위트 명령>'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner e11-impl --wait <초> -- bash -c '<스위트 명령>'`
 - **테스트 명령에 `LC_ALL=en_US.UTF-8` 을 붙이지 않는다**(한글 awk 확인이 깨진다). 셸 테스트는 `bash <파일>`, 파이썬 테스트는 리포 루트에서 `python3 -m unittest <파일>` 로 돈다.
 - **판:** quality-gates 를 minor 한 번, spec-distill 을 patch 한 번 올린다(§9). 번호는 PR 을 열 때 기본 브랜치의 판에서 다시 세고, 머지 직전에 기본 브랜치의 판이 바뀌었으면 다시 잡는다(계획을 쓴 때의 기본 브랜치: quality-gates 19.14.0 · spec-distill 13.10.0. E9 와 PR #507 도 spec-distill 판을 올린다). 같은 번호로 올린 `plugin.json` 은 충돌 없이 합쳐지므로 합치기 전에 기본 브랜치 쪽 판을 `git diff` 로 직접 견준다.
 - **글:** 레포 문서는 한국어. 커밋은 `<type>(<scope>): <한국어 설명>`, pathspec 으로 커밋한다. `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git 을 쓰지 않는다.
-- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽는다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다(읽지 못하면 두 칸을 빼고 사유 줄을 보인다). 기본 등급에서 옮겼을 때만 고른 등급과 이유를 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
+- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽는다. 띄울 때마다 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다(읽지 못하면 두 칸을 빼고 사유 줄을 보인다). 기본 등급에서 옮겼을 때만 고른 등급과 이유를 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
 - **미룬 것(이 계획이 하지 않는다 — 설계 `## 미룸`):** 설계문서의 그 표를 따른다. 머지 뒤 새 판으로 qg 를 처음 돌리는 PR 에서의 손 확인(Verification Plan 6)은 이 계획의 과제가 아니다.
 
 ## Review Focus
@@ -2558,7 +2558,7 @@ Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" -- plugins/quality-gat
 설계 「역할 파일」 과 Verification Plan 4 의 리뷰다(AC10). **구현 담당자가** 과제 5 의 커밋 뒤, 마지막 전체 리뷰(과제 7) 앞에 한 번 부른다 — 역할 파일과 리뷰어 프롬프트의 변경은 과제 2 에서 끝나지만, 과제 3 이 같은 `SKILL.md` 의 리뷰어 dispatch 자리 곁을 고치므로 PR 에 실릴 마지막 상태를 본다. 머지 앞 qg 의 보안 리뷰어는 이 리뷰와 따로 돈다(리더가 부른다).
 
 **Files:**
-- Create(git 이 추적하지 않는 파일): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E11/impl-security-review.md`
+- Create(git 이 추적하지 않는 파일): `.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E11/impl-security-review.md`
 
 **Interfaces:**
 - Consumes: 과제 2 – 5 의 커밋, 설계 「역할 파일」 표.
@@ -2592,7 +2592,7 @@ Expected: 마지막 줄의 통계에 역할 파일 넷이 나오고, `4 files ch
 ### Task 7: 마지막 전체 리뷰와 AC 보고
 
 **Files:**
-- Create(git 이 추적하지 않는 파일): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E11/impl-ac-report.md`
+- Create(git 이 추적하지 않는 파일): `.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E11/impl-ac-report.md`
 - Modify(리뷰가 미룸 · 빠짐을 냈을 때만): `docs/superpowers/specs/2026-12-24-qg-text-strip-design.md` 의 `## 미룸` 표
 
 **Interfaces:**
@@ -2627,7 +2627,7 @@ Expected: 마지막 줄의 통계에 역할 파일 넷이 나오고, `4 files ch
 
 - [ ] **Step 4: 구현 대조를 돌린다**
 
-Run: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-qg-text-strip-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E11/impl-ac-report.md`
+Run: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-qg-text-strip-design.md .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E11/impl-ac-report.md`
 Expected: 경고 없이 끝난다. 경고가 나오면 고치지 않고 그 줄을 그대로 리더에게 넘긴다 — 사용자에게 보이는 것은 리더가 PR 을 열기 전에 한다.
 
 - [ ] **Step 5: 끝 보고**

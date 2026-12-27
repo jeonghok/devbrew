@@ -25,7 +25,7 @@
 - 테스트: `docs/testing.md` 를 따른다 — 하나씩 쓰고 실패를 먼저 본다. 지금 동작을 못 박는 테스트(과제 2)는 처음부터 통과하므로 변이로 이빨을 본다. 없어야 한다는 단언마다 있어야 한다는 짝을 같은 테스트에 둔다. 새 셸 테스트 파일은 만들지 않는다(고치는 셸 테스트의 실행 비트 100755 는 그대로).
 - 설계가 말하지 않은 붉은 테스트는 고치지 않고 멈춰 돌려보낸다. 깨지는 기존 테스트는 아래 「뒤집히는 것 · 없어지는 것」 표에 있는 것만 고친다.
 - 과제 경계에서는 그 과제가 바꾼 파일과 그 파일을 읽는 락까지만 돌린다(과제마다 「돌릴 락」). **과제 구현 agent 에게 전체 스위트를 맡기지 않는다.** 전체 스위트는 구현이 끝난 뒤 머지 전 대조에서 한 번, 공유 잠금으로만 돈다:
-  `python3 "<리더가 과제 글에 실은 플러그인 경로>"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner e3-plan2 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "<리더가 과제 글에 실은 플러그인 경로>"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner e3-plan2 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
   플러그인 경로는 구현 때 깔린 가장 새 판의 경로로, 리더가 구현 과제 글에 싣는다. 이 줄과 잠금 경로를 과제 구현 · 리뷰 하위 agent 에게 보내는 글에 그대로 싣는다(못 잡으면 주인 · 잡은 시각을 보고).
 - 하위 agent 를 띄울 때마다 역할에 맞는 모델을 이름으로 싣는다(superpowers:subagent-driven-development 「Model Selection」). 과제 1 – 3 · 5 는 정해진 고침이라 구현 · 과제 리뷰를 중간 등급(sonnet)으로, 과제 4(지시서 글 — 설계 §2 를 행동 문장으로 옮긴다)는 구현을 가장 능력 있는 등급(opus)으로, 마지막 전체 리뷰도 가장 능력 있는 등급(opus)으로 띄운다.
 - 커밋은 pathspec 으로 한다(`git add -- <경로>` · `git commit -- <경로>`). `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git 금지. 숨김 폴더를 건너뛰지 않게 셸 grep 대신 `git grep` 을 쓴다. 변이로 이빨을 볼 때는 변이 전에 커밋하고 `git checkout HEAD -- <파일>` 로 되돌린 뒤 `git diff HEAD` 로 확인한다.

@@ -23,7 +23,7 @@
 - **heredoc 을 `$( )` 안에 넣지 않는다** — `shared/tests/test_dispatch_disposition.sh:43-51` 이 실측으로 기록한다. 파이썬 본문의 `\'` + `)` 교차항에서 `bash -n` 이 죽는다. 파일이나 리다이렉트로 받는다.
 - **면제는 락의 상수에 산다** — 저자 파일이 아니라. 각 면제 항목은 설계 §8 의 C6 두 조건 중 하나를 인용한다: **C6⑴** 대응물이 원리적으로 없음 · **C6⑵** 측정된 이유(기존에 기록된 설계 이유 포함). 인용이 없으면 RED.
 - **변이 전에 커밋한다** — `git checkout --` 는 「내 마지막 변이」가 아니라 HEAD 로 되돌린다.
-- **워크트리 밖으로 나가지 않는다** — 모든 명령을 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+adjudication-topology-unification` 에서 실행한다. `cd` 로 원본 리포에 가지 않는다. `git stash` 를 맨손으로 쓰지 않는다(스택이 워크트리 간 공유).
+- **워크트리 밖으로 나가지 않는다** — 모든 명령을 `.claude/worktrees/feature+adjudication-topology-unification` 에서 실행한다. `cd` 로 원본 리포에 가지 않는다. `git stash` 를 맨손으로 쓰지 않는다(스택이 워크트리 간 공유).
 
 ---
 

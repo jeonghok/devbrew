@@ -8,7 +8,7 @@
 ### 라운드 0 — 요청 (사용자, verbatim)
 
 ```
-/spec-distill:framing-requests /Users/jeonghokim/Downloads/devbrew/docs/audits/2026-08-27-adjudication-topology-handoff.md <- 내 의도가 아닌 에이전트가 감사한 내용이다 바로 믿지 말고 같이 결정해나가자 그리고 대상 부분이 더 있는지 탐색이 필요, 워크트리에서 구현 진행할거야
+/spec-distill:framing-requests docs/audits/2026-08-27-adjudication-topology-handoff.md <- 내 의도가 아닌 에이전트가 감사한 내용이다 바로 믿지 말고 같이 결정해나가자 그리고 대상 부분이 더 있는지 탐색이 필요, 워크트리에서 구현 진행할거야
 ```
 
 원문에서 읽어낸 것 (해석은 아래 §2 에서 검증):

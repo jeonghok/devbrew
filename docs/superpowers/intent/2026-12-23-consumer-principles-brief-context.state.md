@@ -382,10 +382,10 @@ evidence:
 - 여전히 확인 못 함: 두 원칙이 지켜지지 않은 실제 사례. 이번에 따로 찾지 않았다.
 
 **레포 밖에서 읽은 것** (경로가 레포 밖이라 `repo_claims` 로 내지 않았다)
-- `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/systematic-debugging/SKILL.md`
+- `~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/systematic-debugging/SKILL.md`
   - 쓰는 때는 버그 · 테스트 실패 · 예상 밖 동작이다. 새 기능이나 설계의 「근본적인 해결방안」 은 덮지 않는다. 이 skill 을 가리키기만 하면 원칙 하나의 절반만 덮는다(추론, OQ2).
   - 고칠 때 "No 'while I'm here' improvements" · "No bundled refactoring" 을 요구한다. 세 번 넘게 실패하면 구조를 의심하고 사람과 의논하라고 한다. Q3 의 「범위를 넘으면 묻는다」 와 맞물릴 자리다. 임시 처방을 밝히는 법은 없다.
-- `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/pr-review-toolkit/1.0.1/agents/code-reviewer.md`
+- `~/.claude/plugins/cache/claude-plugins-official/pr-review-toolkit/1.0.1/agents/code-reviewer.md`
   - 늘 도는 정확성 리뷰어다. "pre-existing issue" 를 확신도 0–25 로 두고 80 이상만 보고한다. 남은 원인을 탐지 단계에서 스스로 거를 수 있다(추론, OQ4).
 
 **한계**

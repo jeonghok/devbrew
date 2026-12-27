@@ -430,7 +430,7 @@ repo_claims:
     touches: []
     decides: [OQ1]
   - id: RC2
-    path: "/Users/jeonghokim/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/reference_plugin_cache_read_outside_cwd.md"
+    path: "~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/reference_plugin_cache_read_outside_cwd.md"
     anchor: "측정 (2026-09-12, claude 2.1.268, `--plugin-dir` 없는 기본 헤드리스 세션, `acceptEdits`, cwd = /tmp 스크래치)"
     claim: "Local measurement, not an official source: in a headless session on 2.1.268, a Read by the main agent and by a subagent of a file in the installed plugin cache (~/.claude/plugins/cache/devbrew/spec-distill/2.0.0/references/...) was denied ('you haven't granted it yet', 2 permission_denials). A --plugin-dir path outside cwd gave the same result. Bash calls to plugin scripts were allowed. The interactive case is stated as 'not measured'. The measurement is on 2.1.268, not 2.1.332, so it needs a re-run to know whether it still holds. It is the only evidence in this investigation on the Read-permission question."
     touches: []
@@ -808,15 +808,15 @@ unanswered: >
 **RC3 의 복사본 근거.** 복사본이 두 줄이라는 것은 plugin-audit 23 · 30행, project-init 46 · 53행, context-build 25 · 32행, intent-sync 21 · 28행, spec-review 25 · 32행 등에서 확인했다.
 
 주요 파일 경로(절대):
-- /Users/jeonghokim/Downloads/devbrew/shared/tests/fixtures/ask-sites.tsv
-- /Users/jeonghokim/Downloads/devbrew/shared/tests/ask_recommendation.py
-- /Users/jeonghokim/Downloads/devbrew/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/shared/docreview/scripts/docreview_ask.py
-- /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/scripts/seed_edit_screen.py
-- /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/scripts/human_lines.py
-- /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/skills/context-build/references/steelman.md
-- /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/test_conducting_interview_stage.sh
-- /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/test_seed_edit_screen.sh
+- shared/tests/fixtures/ask-sites.tsv
+- shared/tests/ask_recommendation.py
+- shared/style/plain-language.md
+- shared/docreview/scripts/docreview_ask.py
+- plugins/spec-distill/scripts/seed_edit_screen.py
+- plugins/spec-distill/scripts/human_lines.py
+- plugins/spec-distill/skills/context-build/references/steelman.md
+- plugins/spec-distill/tests/test_conducting_interview_stage.sh
+- plugins/spec-distill/tests/test_seed_edit_screen.sh
 ~~~~~~
 
 ### 조사 3 — repo-researcher · R1 · 묶음 1
@@ -1001,7 +1001,7 @@ unanswered: >
   (a) 「표준 용어」 기준을 정한 문장은 이 레포의 규칙 문서에서 찾지 못했다(plain-language.md 에 없음). (b) 설계가 약속한 재측정(measure_questions.py 로 고친 뒤 수치)의 결과가 레포에 남아 있는지, 구현 PR 본문의 기준 수는 이 워크트리에서 확인하지 못했다. (c) Bash 가 없어 symlink 판별 · 줄 수 기계 집계 · CI 워크플로우(.github 는 Glob 0건) 확인은 못 했고, ask-sites.tsv 의 종류별 줄 수는 손으로 센 근사값이다. (d) 플러그인 쪽에 shared/ 원본을 가리키는 심볼릭 링크가 있는지(예: docreview 정본, reviewing-document.md 의 플러그인 쪽 항목)는 Grep/Glob 이 링크를 건너뛰어 결론 내리지 못했다 — 확인된 원본(보통 파일)은 shared/style/plain-language.md · shared/tests/ask_recommendation.py · shared/tests/fixtures/ask-sites.tsv · shared/tests/test_ask_recommendation.sh · shared/tests/test_plain_language_block.sh · shared/tests/plain_language_block.py · shared/tests/test_window_phrases.sh · tools/plain-language/* 이고, SKILL.md 11개는 Glob 으로 잡혀 보통 파일로 보인다.
 ```
 
-관련 절대 경로(워크트리 루트 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/`):
+관련 절대 경로(워크트리 루트 `.claude/worktrees/obvious-tradeoff-text/`):
 - `shared/style/plain-language.md`
 - `shared/tests/ask_recommendation.py`
 - `shared/tests/test_ask_recommendation.sh`
@@ -1251,16 +1251,16 @@ repo_claims:
   - 링크 포함 사본 · 소비자 수. Grep · Glob 이 링크를 건너뛰어 git ls-files 로 다시 세야 합니다.
 
 **참고 파일(절대 경로)**
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/docs/superpowers/specs/2026-10-08-plain-language-output-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/docs/superpowers/specs/2026-11-15-present-tradeoffs-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/ask_recommendation.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/fixtures/ask-sites.tsv
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/docreview/scripts/docreview_ask.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/seed_edit_screen.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/entry/entry_preflight.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/tools/plain-language/measure_questions.py
+- shared/style/plain-language.md
+- docs/superpowers/specs/2026-10-08-plain-language-output-design.md
+- docs/superpowers/specs/2026-11-15-present-tradeoffs-design.md
+- docs/superpowers/specs/2026-10-28-askquestion-recommendation-design.md
+- shared/tests/ask_recommendation.py
+- shared/tests/fixtures/ask-sites.tsv
+- shared/docreview/scripts/docreview_ask.py
+- plugins/spec-distill/scripts/seed_edit_screen.py
+- shared/entry/entry_preflight.py
+- tools/plain-language/measure_questions.py
 
 Sources:
 - [Claude Code — Skills](https://code.claude.com/docs/en/skills)
@@ -1427,24 +1427,24 @@ unanswered: "④에서 플랫폼 공식 이름(예: Claude Code 문서의 hunk �
 ```
 
 ### 근거 파일
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/CLAUDE.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/test_plain_language_block.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/plain_language_block.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/test_window_phrases.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/fixtures/ask-sites.tsv
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/ask_recommendation.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/docreview/scripts/docreview_ask.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/docreview/references/reviewing-document.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/seed_edit_screen.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/brief_review_state.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/roadmap_status.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/control_plane.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/skills/context-build/references/finishing.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/skills/context-build/references/saturation.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/README.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/project-init/templates/project/glossary.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/docs/superpowers/interview/2026-10-03-plain-language-voice-interview.md
+- shared/style/plain-language.md
+- CLAUDE.md
+- shared/tests/test_plain_language_block.sh
+- shared/tests/plain_language_block.py
+- shared/tests/test_window_phrases.sh
+- shared/tests/fixtures/ask-sites.tsv
+- shared/tests/ask_recommendation.py
+- shared/docreview/scripts/docreview_ask.py
+- shared/docreview/references/reviewing-document.md
+- plugins/spec-distill/scripts/seed_edit_screen.py
+- plugins/spec-distill/scripts/brief_review_state.py
+- plugins/spec-distill/scripts/roadmap_status.py
+- plugins/spec-distill/scripts/control_plane.py
+- plugins/spec-distill/skills/context-build/references/finishing.md
+- plugins/spec-distill/skills/context-build/references/saturation.md
+- plugins/spec-distill/README.md
+- plugins/project-init/templates/project/glossary.md
+- docs/superpowers/interview/2026-10-03-plain-language-voice-interview.md
 ~~~~~~
 
 ### 조사 8 — orchestrator · R1 · 묶음 2
@@ -2130,13 +2130,13 @@ repo_claims:
 ```
 
 **참고한 경로**
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/skills/context-build/references/steelman.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/human_lines.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/conductor_ledger.py (1273행)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/docs/superpowers/specs/2026-11-15-present-tradeoffs-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/tools/plain-language/README.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/skills/reviewing-brief/SKILL.md
+- plugins/spec-distill/skills/context-build/references/steelman.md
+- plugins/spec-distill/scripts/human_lines.py
+- plugins/spec-distill/scripts/conductor_ledger.py (1273행)
+- docs/superpowers/specs/2026-11-15-present-tradeoffs-design.md
+- shared/style/plain-language.md
+- tools/plain-language/README.md
+- plugins/spec-distill/skills/reviewing-brief/SKILL.md
 
 **확인하지 못한 것**
 - `!` 사전 단계의 출력이 압축 뒤 다시 붙는 skill 본문(앞 5,000토큰)에 포함되는지는 공식 문서에 명시가 없습니다.
@@ -2297,14 +2297,14 @@ repo_claims:
   - AskUserQuestion 의 description 정의 원문: 공식 페이지에서 찾지 못했다.
 
 관련 경로:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/skills/context-build/references/steelman.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/seed_edit_screen.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/style/plain-language.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/docreview/scripts/docreview_ask.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/ask_recommendation.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/fixtures/ask-sites.tsv
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/docs/superpowers/specs/2026-11-15-present-tradeoffs-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/tools/plain-language/README.md
+- plugins/spec-distill/skills/context-build/references/steelman.md
+- plugins/spec-distill/scripts/seed_edit_screen.py
+- shared/style/plain-language.md
+- shared/docreview/scripts/docreview_ask.py
+- shared/tests/ask_recommendation.py
+- shared/tests/fixtures/ask-sites.tsv
+- docs/superpowers/specs/2026-11-15-present-tradeoffs-design.md
+- tools/plain-language/README.md
 ~~~~~~
 
 ### 조사 12 — orchestrator · R2 · 묶음 6
@@ -2870,7 +2870,7 @@ unanswered: "공식 문서에는 기본 시스템 프롬프트의 응답 글 규
 ~~~~~~
 ## 조사 보고 — 사용자 화면 글을 길게 만들거나 남이 쓴 글을 그대로 띄우는 자리
 
-레포 루트: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text`. 아래 경로는 모두 이 루트 기준입니다.
+레포 루트: `.claude/worktrees/obvious-tradeoff-text`. 아래 경로는 모두 이 루트 기준입니다.
 
 **수에 대한 주의 (하한)**
 - 모든 수는 Grep 도구로 셌고, `tests/`·`CHANGELOG.md` 는 뺐습니다.

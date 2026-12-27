@@ -20,7 +20,7 @@
 - 새 셸 테스트 파일을 만들면 실행 비트(100755)가 있어야 스위트가 센다. 이 계획은 새 파일 없이 있는 테스트 파일에 더한다.
 - 통과가 정답인 단언에는 심어 보는 양성 대조를 붙인다(설계 Verification Plan).
 - 있는 테스트는 기대 글자를 고치지 않은 채 통과한다(AC7). 고친 자리는 아래 「AC7 보고」 에 모두 적는다.
-- 전체 스위트는 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.29.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner <이 agent 이름> --wait <초> -- bash -c '<스위트 명령>'` 으로만 돌린다. 잠금은 지휘자 대조와 같은 공유 잠금이다 — 기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다. 과제 안의 좁은 테스트는 잠금 없이 돌린다.
+- 전체 스위트는 `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.29.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner <이 agent 이름> --wait <초> -- bash -c '<스위트 명령>'` 으로만 돌린다. 잠금은 지휘자 대조와 같은 공유 잠금이다 — 기다림은 줄이고, 못 잡으면 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다. 과제 안의 좁은 테스트는 잠금 없이 돌린다.
 - 커밋은 pathspec 으로 하고 구현 커밋마다 `Spec: docs/superpowers/specs/2026-11-22-qg-security-findings-design.md` 트레일러를 단다. `git stash` · HEAD 뒤로 옮기기 · 공유 임시 폴더 glob 삭제는 하지 않는다.
 
 ## AC7 보고 (있는 테스트에서 기대를 고치는 자리)
@@ -392,7 +392,7 @@ git commit -m "fix(spec-distill): 자기 승인 구멍을 드러내는 문장과
 
 - [ ] **Step 1: 잠금 아래 전체 스위트를 돌린다**
 
-Run: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.29.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner <이 agent 이름> --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
+Run: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.29.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner <이 agent 이름> --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
 Expected: 새 실패 0. worktree 에서만 나는 기존 실패(`TestCrossResolverAdvisory`)는 기준 브랜치에서도 나는지 견줘 보고한다. 잠금을 못 잡으면(3 · 75) 잠금 없이 돌리지 않고 주인 · 잡은 시각을 보고한다.
 
 - [ ] **Step 2: AC 마다 한 줄로 대조한다**

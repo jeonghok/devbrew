@@ -588,7 +588,7 @@ git commit -m "docs(changelog): 이력 아닌 낡은 글 정리" -- <고친 CHAN
 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. PR 을 만들기 전에 다음을 돌려 경고를 사용자에게 보인다:
 
 ```bash
-python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/7.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-10-19-principles-docs-cleanup-design.md .claude/spec-distill/principles-docs-cleanup/ac-report.md
+python3 ~/.claude/plugins/cache/devbrew/spec-distill/7.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-10-19-principles-docs-cleanup-design.md .claude/spec-distill/principles-docs-cleanup/ac-report.md
 ```
 
 사람에게 쓰는 글(PR 본문 · 보고)은 번호 · 해시를 내용 문장 뒤 괄호에, 첫 줄에 상태, 끝에 할 일 하나.

@@ -228,5 +228,5 @@ PR 을 열기 직전 `git fetch origin` 뒤 `git show origin/main:plugins/spec-d
 - [ ] **Step 6: 전체 스위트를 한 번 돌리고 범위 대조를 돌린다**
 
 전체 스위트는 머지 전 한 번이다(레포 관례). 그 뒤 PR 을 열기 전에
-`python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.18.6/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/session-notice-delivery/docs/superpowers/specs/2026-12-19-session-notice-delivery-design.md /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/session-notice-delivery/.claude/spec-distill/ac-report-434.md`
+`python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.18.6/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-19-session-notice-delivery-design.md .claude/spec-distill/ac-report-434.md`
 를 돌려 경고를 사용자에게 보인다. PR 본문에는 Task 1 Step 7 · Task 2 Step 5 의 망가뜨려 보기 결과와, 설계 「테스트할 자리」 표 밖에 더한 확인(138줄 뒷부분 · 채택된 규칙 셋)의 이유를 싣는다.
