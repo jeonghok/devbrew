@@ -171,8 +171,8 @@ while IFS= read -r skill_dir; do
   # Step B 의무: 자기 **degrade 채널**을 이름으로 댔는가.
   #
   # 재는 것은 **라벨 있는 절의 존재**이지 채널의 *형태*가 아니다. 형태는 채택자마다 다르고
-  # (`brief_review_degradations` 원장 · 엔진 `fin.json` 의 `advisory[]`·`blocks` · 채널이 없는
-  # `intent-sync` 의 한 문장) 한 정규식으로 묶지 않는다.
+  # (`brief_review_degradations` 원장 · 엔진 `fin.json` 의 `advisory[]`·`blocks` · 원장도 엔진도 없는
+  # `intent-sync` 는 자기 블록의 출력을 한 문장으로 댄다) 한 정규식으로 묶지 않는다.
   # 여기서 잡는 것은 정확히 하나, 계약이 두려워한
   # 실패다: 새 채택자가 이 의무를 **해당 없음으로 넘기는 것**. 그때 이 줄이 RED 다.
   # intent-sync 는 원장도 엔진도 없어 채널을 「이 skill 의 채널은」 으로 시작하는 걸음 5 의 한 문장으로 댄다 — 그 몫만 그 글자로 잰다.

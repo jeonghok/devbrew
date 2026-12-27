@@ -79,7 +79,7 @@ fi
 echo "정본 재리뷰 상한 = $CAP (출처: shared/docreview/references/reviewing-document.md)"
 echo
 
-# ── 1. 엔진 상수 ─────────────────────────────────────────────────────────────
+# ── 1. 엔진 기본값 ───────────────────────────────────────────────────────────
 if grep -qE "\"rereview_cap\": ${CAP}[,}]" <<< "$(grep -E '^DEFAULTS = ' "$ENGINE")"; then
   ok "엔진 기본값: docreview_config.py 의 DEFAULTS rereview_cap = $CAP"
 else
@@ -87,7 +87,7 @@ else
   no "엔진 기본값 drift: docreview_config.py DEFAULTS rereview_cap = ${ACT:-없음} (정본 $CAP) — 산문과 실행이 갈렸다"
 fi
 
-# ── 2·3. 산문 자리 (양의 단언) ───────────────────────────────────────────────
+# ── 2·3·4. 산문 자리 (양의 단언) ─────────────────────────────────────────────
 # README 는 두 자리(흐름도 · Unbounded autonomy)를 갖는다 — 하한을 1 로 두면 한쪽을 지워도 통과한다.
 for f in "${TARGETS[@]}"; do
   rel="${f#"$REPO_ROOT"/}"
@@ -103,7 +103,7 @@ for f in "${TARGETS[@]}"; do
   fi
 done
 
-# ── 4. 음의 짝 — 상한 어휘가 나오는 **모든** 자리의 숫자가 CAP 과 같은가 ────
+# ── 5. 음의 짝 — 상한 어휘가 나오는 **모든** 자리의 숫자가 CAP 과 같은가 ────
 # 어휘: 정본 표기(`rereview_cap: N`) · 한국어 산문
 # (`재리뷰 상한 N`) · **영어 산문**(`re-review max N` / `auto re-review, max N` /
 # `re-review cap N`).
@@ -152,11 +152,11 @@ elif [ "$bad" -eq 0 ]; then
   ok "음의 짝: 상한 어휘 ${seen}건 전부가 정본 $CAP 과 같다 (옛 값 잔존 0)"
 fi
 
-# ── 5. 부재 — `ABSENT` 의 파일에는 상한 어휘가 0건 ───────────────────────────
+# ── 6. 부재 — `ABSENT` 의 파일에는 상한 어휘가 0건 ───────────────────────────
 # 배열이 비면(`ABSENT=()`) 아래 for 는 0회 돌아 검사 없이 조용히 통과한다 — 그래서
-# 도는 개수를 floor 로 먼저 잰다. 이 가드는 이 파일 **안**에 산다 — 「## 5. 부재」
+# 도는 개수를 floor 로 먼저 잰다. 이 가드는 이 파일 **안**에 산다 — 「6. 부재」
 # 블록 전체(이 가드 포함)가 통째로 삭제되면 파일 안 어떤 가드도 그것을 못 잡는다
-# (알려진 한계, Section 4 의 `seen` floor 와 같은 처지). 이 floor 는 Section 4 의
+# (알려진 한계, 「5. 음의 짝」 의 `seen` floor 와 같은 처지). 이 floor 는 「5. 음의 짝」 의
 # `seen` 에 합치지 않는다 — 합치면 한쪽 코퍼스의 증가가 다른 쪽의 소실을 가린다.
 if [ "${#ABSENT[@]}" -lt 1 ]; then
   no "부재: ABSENT 코퍼스가 비었다(0건) — 최소 1건(intent-sync/SKILL.md)이 있어야 한다. 배열을 비우면 부재 검사 전체가 검사 없이 조용히 통과한다"
