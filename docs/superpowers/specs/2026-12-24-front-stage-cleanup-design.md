@@ -490,11 +490,15 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 |---|---|---|
 | 되풀이되는 블록과 규칙 합치기 | 파일을 나누는 일과 함께 해야 한다 | skill 크기 줄이기 E3 · E4 |
 | 끄기 변수 표를 읽지 못했을 때의 질문 | 진입 skill 여덟을 한 번에 고친다 | 정비 E9 |
-| 코드 블록 안의 제목과 앵커 읽기 가운데 새-3 밖의 것 — 닫히지 않은 코드 블록, `## 2` 의 같은 꼴 | 정직한 기록을 함께 거절하지 않는 규칙이 아직 없다. 위조를 막는 경계와 함께 설계한다 | 이슈 #442 |
+| 코드 블록 안의 제목과 앵커 읽기 가운데 새-3 밖의 것 — 닫히지 않은 코드 블록, `## 2` 의 같은 꼴, HTML 주석 안의 `## 6` | 정직한 기록을 함께 거절하지 않는 규칙이 아직 없다. 위조를 막는 경계와 함께 설계한다 | 이슈 #442 |
 | 기본 브랜치를 `repo_defaults.py default-branch --check-remote` 로 찾지 않는 자리 셋 — `merge_prep.py` 의 `current_ends` · `epic-conductor/references/merge-prep.md` 의 「기본 브랜치 합치기」 · `redecompose.md` 의 `default-branch`(26-RC27) | 세 파일 모두 E7 의 경로 예약 안이다 | 정비 E7 |
 | `repo_defaults.py` 의 `_toplevel` 이 git 의 거부도 「git 레포가 아니다」 라고 한다 | 이 설계가 적은 고칠 자리 목록 밖이다 | PR 2 |
+| git 이 거부한 레포에서 `raw_source.py` 의 `locate_from_state` 가 있는 옛 seed 를 「seed 파일이 없다」 라 하고, `interview_state.py` 의 `migrate-legacy` 가 `seed:` 를 파일 이름만으로 적는다 | 고치면 판결과 첫 칸의 라벨이 바뀐다. 앞의 `_toplevel` 줄과 한 뿌리다 | PR 2 |
 | `spec-review/SKILL.md` 의 로드맵 위치 문단 둘이 「로드맵 속 위치를 보일 수 없다」 줄만 「이상 없음」 을 막고 「이웃 에픽의 결정 — 셀 수 없음」 줄은 막지 않는다 | PR 1 의 리뷰에서 나왔다. 설계의 고칠 자리 목록 밖이다 | PR 2 |
 | `spec_review_bundle.py` 의 `neighbors` 가 위험 번호표만 어긋나고 이웃이 정말 없을 때 「셀 수 없음」 이라 하고, `origin/HEAD` 를 읽지 못할 때는 「없음」 이라 할 수 있다 | 이웃을 세지 못하게 하는 오류와 그렇지 않은 오류를 가르는 기준이 필요하다 | PR 2 |
+| AC9 — 맡은 글에 남은 원칙 번호의 뜻 풀기 | 설계가 PR 2 로 나눈 일이다 | PR 2 |
+| AC11 의 둘째 PR 몫 — 처분표의 PR 2 행마다 끝난 자리 적기 | 설계가 PR 2 로 나눈 일이다 | PR 2 |
+| AC13 — 새 로드맵의 번호를 `E<숫자>` 로 하라는 문장 | 설계가 PR 2 로 나눈 일이다 | PR 2 |
 
 ## 지휘 기록
 

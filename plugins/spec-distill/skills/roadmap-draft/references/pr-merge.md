@@ -108,7 +108,7 @@ if nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" -
 else
   echo "[spec-distill] brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유) — 그 폴더의 파일도 밖의 파일로 센다."
 fi
-# 원자료(framing 기록 · seed)는 판정을 통과한 파일만 하나씩 뺀다 — 옛 의도 폴더의 옛 꼴 seed 로 새로 시작한 일도 그 둘을 받는다. 이미 뺀 brief 폴더 안의 것은 다시 재지 않는다.
+# 원자료(framing 기록 · seed)는 판정을 통과한 파일만 하나씩 뺀다 — 옛 의도 폴더의 옛 꼴 seed 로 시작해 이어 온 일도 그 둘을 받는다. 이미 뺀 brief 폴더 안의 것은 다시 재지 않는다.
 xa=""
 xs=""
 if [ -n "$RAW_A" ] && [ "$(dirname -- "$RAW_A")" != "$idir" ]; then nosrc python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_A" --root "$top" && xa="$RAW_A" || echo "[spec-distill] framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유) — 그 파일도 밖의 파일로 센다."; fi
