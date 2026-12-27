@@ -342,14 +342,15 @@ def unloadable_line(problems: "list[tuple[str, int, str]]") -> str:
 
 # ── 리뷰 번들 블록 ───────────────────────────────────────────────────────────────
 
-# 목록 항목의 머리(겹친 것 포함)와 바로 뒤의 코드 펜스
-_LIST_FENCE_RE = re.compile(r"^ *(?:(?:[-*+]|\d{1,9}[.)]) {1,4})+(?=`{3}|~{3})")
+# 코드 펜스를 바로 여는 목록 항목의 머리 — 내용 칸이 2 · 3 인 것만. 더 깊은 항목의 닫는 줄은 네 칸 이상 들여 써서
+# `section6.fence_spans_in` 이 펜스로 읽지 않으므로 안팎이 뒤집히지 않는다.
+_LIST_FENCE_RE = re.compile(r"^(?:[-*+] {1,2}| [-*+] |\d[.)] )(?=`{3}|~{3})")
 
 
 def _list_fences_flattened(text: str) -> str:
     """목록 항목으로 연 코드 블록의 여는 줄과 닫는 줄만 열 0 으로 옮긴 글(줄 수는 그대로). `section6.fence_spans_in` 은 목록으로 여는
-    줄을 보지 않아, 들여 쓴 닫는 줄을 여는 줄로 읽고 그 뒤의 안팎을 뒤집는다. 닫는 줄은 여는 줄 다음에 처음 나오는 들여 쓴 펜스
-    줄 가운데 짝이 맞는 것이다. 들여 쓰지 않은 펜스 줄이 먼저 나오면 닫지 않은 목록 블록이라 그대로 둔다."""
+    줄을 보지 않아, 들여 쓴 닫는 줄을 여는 줄로 읽고 그 뒤의 안팎을 뒤집는다. 닫는 줄은 그 항목 안에서만 찾는다 — 내용 칸보다 덜
+    들여 쓴 줄이 나오면 항목도 코드 블록도 거기서 끝난 것이라 그대로 둔다(뒤에 나오는 다른 블록의 펜스를 짝으로 삼지 않는다)."""
     spans, lines = section6.fence_spans_in, text.split("\n")
     for i, line in enumerate(lines):
         m = _LIST_FENCE_RE.match(line)
@@ -360,14 +361,11 @@ def _list_fences_flattened(text: str) -> str:
         if before and before[-1][1] == len(head):   # 이미 열린 코드 블록 안의 줄이다
             continue
         for j in range(i + 1, len(lines)):
-            bare = lines[j].lstrip(" ")
-            if not bare.startswith(("```", "~~~")) or not spans(bare):
-                continue
-            if bare == lines[j]:
+            if lines[j].strip() and lines[j][:m.end()].strip(" "):
                 break
-            pair = line[m.end():] + "\n" + bare + "\n"
+            pair = line[m.end():] + "\n" + lines[j][m.end():] + "\n"
             if spans(pair)[0][1] != len(pair):
-                lines[i], lines[j] = line[m.end():], bare
+                lines[i], lines[j] = pair.split("\n")[:2]
                 break
     return "\n".join(lines)
 

@@ -239,9 +239,9 @@ class LoadForm(RepoCase):
         planted = "\n```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```\n"
         for name, block in (("- 백틱", "- ```\n  로그\n  ```"), ("- 물결", "* ~~~text\n  로그\n  ~~~"),
                             ("번호 목록", "10. ```sh\n    로그\n    ```"), ("겹친 목록", "- 1. ```\n     로그\n     ```"),
-                            ("들여 쓰지 않은 내용", "- ```\n로그\n  ```"), ("둘", "- ```\n  a\n  ```\n- ```\n  b\n  ```"),
-                            ("바깥 코드 블록 안의 목록", "~~~\n- ```\n~~~"), ("닫지 않은 목록 블록", "- ```\n  로그"),
-                            ("코드 블록이 아닌 줄", "- ```x``` 를 썼다")):
+                            ("더 들여 쓴 닫는 줄", "1. ```\n   로그\n\n     ```"), ("둘", "- ```\n  a\n  ```\n- ```\n  b\n  ```"),
+                            ("바깥 코드 블록 안의 목록", "```\n- ```\n  ```"), ("닫지 않은 목록 블록", "- ```\n  로그"),
+                            ("코드 블록이 아닌 줄", "- ```x``` 를 썼다\n  이어진 줄")):
             raw = FX.RAW1 + "\n\n" + block + "\n\n끝"
             with self.subTest(name):
                 self.assertEqual(RS.decision_lines(FX.audit_text(raw1=raw, decisions=E1) + plain), [E1])
@@ -249,8 +249,11 @@ class LoadForm(RepoCase):
                     RS.decision_lines(FX.audit_text(raw1=raw, decisions=None) + planted)
                 self.assertIn("닫힌 코드 블록", str(cm.exception))
         inside = "\n- ```\n  " + srl.DECISION_HEADING + "\n  " + PLANTED + "\n  ```\n"   # 목록 코드 블록 안에 심은 제목
-        with self.assertRaises(RS.SectionsUnreadable):
-            RS.decision_lines(FX.audit_text(decisions=None) + inside)
+        # 닫지 않은 목록 블록 · 들여 쓴 코드의 줄 뒤에, 들여 쓴 코드 블록으로 심은 제목 — 그 여는 줄을 목록 블록의 닫는 줄로 읽지 않는다
+        indented = "\n  ```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n  ```\n"
+        for text in (inside, "\n- ```\n  로그\n\n글\n" + indented, "\n- ```\n로그\n" + indented, "\n    - ```\n" + indented):
+            with self.subTest(text=text), self.assertRaises(RS.SectionsUnreadable):
+                RS.decision_lines(FX.audit_text(decisions=None) + text)
 
     def test_records_in_this_repo_are_not_refused_for_a_fence(self):
         """레포에 있는 옛 기록은 코드 블록 때문에 거절되지 않는다(정직한 기록)."""
