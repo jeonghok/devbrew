@@ -219,7 +219,7 @@ Expected: 출력 없음. 그다음 아무 테스트 하나를 일부러 깨서(`
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 plugins/spec-distill/scripts/check_brief.py gate \
   plugins/spec-distill/tests/fixtures/interview-brief-statement-161.md; echo "rc=$?"
 ```
@@ -440,7 +440,7 @@ Expected: 출력 없음. 비어 있지 않으면 변이가 남아 있다 — 다
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 - <<'PY'
 import pathlib, re
 src = pathlib.Path('plugins/spec-distill/tests/fixtures/interview-brief-valid.md')
@@ -488,7 +488,7 @@ done
 - [ ] **Step 3: 픽스처 셋을 만든다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/fixtures
+cd plugins/spec-distill/tests/fixtures
 # 셋 다 interview-brief-valid 쌍에서 파생한다. 아래 Task 5 의 변환 스크립트가 74건을 옮긴 뒤에
 # 만드는 것이 아니라, 이 Task 안에서 손으로 만든다 — 이 셋은 「의도적으로 깨진」 형태라
 # 기계 변환의 대상이 아니다.
@@ -669,7 +669,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-audit-drop-s5.md" 2>&1)"; rc=
 `interview-brief-zero-items.md` 는 **리포에 없는 형태다**(설계 §3.2). frontmatter 에 `user_sourced_items:` 키는 있고 항목이 0건이며 `confirmed_zero_unsentineled` 를 만족시키는 sentinel 이 있다. §6 은 비어 있다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/fixtures
+cd plugins/spec-distill/tests/fixtures
 python3 - <<'PY'
 import pathlib, re
 src = pathlib.Path('interview-brief-valid.md')
@@ -953,7 +953,7 @@ if __name__ == "__main__":
 `brief-verbatim-*` 계열 12건은 사이드카가 없다(도출 실측). 이 Task 가 그것을 만든다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/fixtures
+cd plugins/spec-distill/tests/fixtures
 for f in brief-verbatim-missing-anchor brief-verbatim-mixed brief-verbatim-dup-anchor \
          brief-verbatim-placeholder brief-verbatim-p21-laundering brief-verbatim-multiline \
          brief-verbatim-placeholder-state-only brief-verbatim-ok brief-verbatim-summarized \
@@ -1073,7 +1073,7 @@ Expected: U2-T4 네 단언 `ok`, 기존 단언에 새 `NO` 없음. 기존 단언
 - [ ] **Step 1: 대상을 도출한다(열거하지 않는다)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/fixtures
+cd plugins/spec-distill/tests/fixtures
 grep -rlF '## 6. 사용자 원문' . --include='*.md' | grep -v '\.audit\.md$' | sort > /tmp/payloads.txt
 wc -l /tmp/payloads.txt   # 착수 시점 실측: 74
 ```
@@ -1328,7 +1328,7 @@ DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 python3 "$SCRIPT" gate "$FX/interview-brief-n
 `interview-brief-no-landscape.md` 는 **리포에 이미 있다**(도출 실측 — `:48` 에 URL 없는 §4 항목). 나머지 셋을 `interview-brief-valid` 쌍에서 파생한다. 모든 audit 픽스처에 §7 을 더한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/fixtures
+cd plugins/spec-distill/tests/fixtures
 for a in *.audit.md; do
   grep -qF '## 7. 확산 원자료' "$a" || printf '\n## 7. 확산 원자료\n\n- «example» — https://example.com — 픽스처용 선언\n' >> "$a"
 done
@@ -1453,7 +1453,7 @@ N1a 시험용 픽스처(`url-in-sec4`)의 URL 까지 지워 Step 1 의 첫 단�
 (a) 일괄 변환 — 74건의 §4·§5 URL 을 «키» 로, 그 짝을 audit §7 에:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/fixtures
+cd plugins/spec-distill/tests/fixtures
 python3 ../../../../.claude/urls-to-keys.py $(grep -rlF '## 4. External Landscape' . --include='*.md' | grep -v '\.audit\.md$')
 ```
 
@@ -1636,7 +1636,7 @@ done
 변환 자체는 Step 0 (a) 가 이미 했다(Ruling F2 — 순서가 결과를 바꾼다). 여기서는 검수만 한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/fixtures
+cd plugins/spec-distill/tests/fixtures
 # 의도적으로 URL 을 남긴 픽스처 말고 payload 에 URL 이 남아 있으면 안 된다
 grep -rlE 'https?://' . --include='*.md' | grep -v '\.audit\.md$'
 # §4 항목마다 «키» 가 있는가
@@ -1870,7 +1870,7 @@ Expected: `rc=0`.
 - [ ] **Step 1: 축을 도출로 확정한다(열거하지 않는다)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 번들을 받는 축 ==="
 grep -n 'run_brief_codex_reviewer.sh" fidelity' plugins/spec-distill/skills/reviewing-brief/SKILL.md
 grep -n 'brief-critic' plugins/spec-distill/skills/reviewing-brief/SKILL.md

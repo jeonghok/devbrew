@@ -308,6 +308,6 @@ git commit -m "chore(spec-distill): 12.10.0 으로 올리고 설계문서의 생
    - 그 보고는 git 이 추적하지 않는 파일에 적는다. 자리는 `.superpowers/sdd/ac-report.md`.
    - 리뷰는 설계문서 `## 있는 것 검토` 가 고른 장치를 실제로 썼는지도 본다. 경로 예약 「없음」 · 조사 에픽 · 재분해 절차 · 배정 검사를 다시 만들지 않았는지 묻는다.
 2. **미룸 정리.** 미룸 · 빠짐과 리뷰 후속은 설계문서 `## 미룸` 표에 올린다.
-3. **보고 대조.** `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.9.1/scripts/check_bundle_coverage.py --impl <설계문서 절대경로> .superpowers/sdd/ac-report.md` 를 돌리고, 나온 경고를 사용자에게 보인다.
+3. **보고 대조.** `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.9.1/scripts/check_bundle_coverage.py --impl <설계문서 절대경로> .superpowers/sdd/ac-report.md` 를 돌리고, 나온 경고를 사용자에게 보인다.
 4. **qg 와 스위트.** qg 를 먼저 돌린다(레포 `qg-review.md`). 그다음 레포 전체 스위트를 기준 브랜치와 한 번 대조한다(AC10). worktree 에서만 나는 기존 실패(TestCrossResolverAdvisory)는 새 실패로 치지 않는다.
 5. **PR.** 본문은 한국어로 쓴다. `Closes #424` 와 마지막 줄 `🤖 Generated with [Claude Code](https://claude.com/claude-code)` 를 넣는다(AC11).

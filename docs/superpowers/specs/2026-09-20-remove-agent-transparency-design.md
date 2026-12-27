@@ -27,13 +27,13 @@ T7 하한 값, T8 `context: fork` 주석)은 개념 별칭 grep 에 걸리지 �
 이력 문서 역추적)으로만 드러났다. 반대로 과거 시점의 개수·순번(「20 개 agent」, 「18 중 16」 등)은 이 플러그인을
 셌더라도 이력으로 둔다(D6).
 (3) 작업 위치: 브랜치 `feature/remove-agent-transparency`, 워크트리
-`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/remove-agent-transparency`, base `84222ee1`(#157 머지).
+`.claude/worktrees/remove-agent-transparency`, base `84222ee1`(#157 머지).
 메인 체크아웃(`feature/framing-intent-drift`, PR #158)은 동시 세션이 편집 중이라 **건드리지 않는다**. #158 은 이
 설계가 고치는 파일과 겹치지 않고 T7 의 코퍼스 수도 바꾸지 않는다(실측). 다만 #158 은 `framing-requests/SKILL.md`
 의 dispatch 를 둘에서 셋으로 늘리므로, 그쪽이 먼저 머지되면 **AC7 의 인쇄 기대값이 21/21 이 아니라 22/22 가
 된다** — 「Verification Plan」 1 이 base 이동 시 그 값을 다시 잰다.
 (4) 영향 측정은 끝났다 — 버리는 워크트리에서 base 에 삭제만 적용하고 스위트 252개를 전후로 비교했다.
-원자료는 job 임시 디렉토리 `/Users/jeonghokim/.claude/jobs/f7a2563a/tmp/`(`run_all.sh` · `analyze.py` ·
+원자료는 job 임시 디렉토리 `~/.claude/jobs/f7a2563a/tmp/`(`run_all.sh` · `analyze.py` ·
 `baseline/` · `after/` · `diff-summary.txt` · `sweep-after.txt`)에 있고 job 이 지워지면 사라진다. 러너는
 「Verification Plan」 2 로 재구성할 수 있다.
 (5) 이 문서는 인터뷰 없이 쓰였다. design-doc 프로필의 층 1 정답 출처(브리프 §2)가 없으므로 「결정 기록」이

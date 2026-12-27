@@ -236,11 +236,11 @@ repo_claims:
   - 2.1.328 보다 앞선 판의 /code-review 관련 줄. 전문을 다 읽지 않았다.
   - 로컬 /code-review 의 실제 품질. 같은 PR 로 비교한 실측은 없다.
 - 참조 파일 경로:
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/quality-pipeline/SKILL.md
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/publish-comment.sh
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/synthesize_findings.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/spec-distill/scripts/qg_review_archive.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
+  - plugins/quality-gates/skills/quality-pipeline/SKILL.md
+  - plugins/quality-gates/scripts/publish-comment.sh
+  - plugins/quality-gates/scripts/synthesize_findings.py
+  - plugins/spec-distill/scripts/qg_review_archive.py
+  - docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
 
 Sources:
 - [Review locally with /code-review](https://code.claude.com/docs/en/code-review-local.md)

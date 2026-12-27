@@ -111,7 +111,7 @@ find "$SD" -type f \
   ...
 ```
 
-이 워크트리의 절대경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/harness-suppression/...` 이라 **모든 파일 경로가 `/.claude/`를 포함**한다. 따라서 필터가 전체를 제외하고 `prod_files`가 빈 배열이 되어, 테스트 자신의 fail-closed 가드가 발화한다:
+이 워크트리의 절대경로는 `.claude/worktrees/harness-suppression/...` 이라 **모든 파일 경로가 `/.claude/`를 포함**한다. 따라서 필터가 전체를 제외하고 `prod_files`가 빈 배열이 되어, 테스트 자신의 fail-closed 가드가 발화한다:
 
 ```
   ✗ V7: no production files found — find filter broken
@@ -219,7 +219,7 @@ python3 -m unittest discover -s plugins/plugin-audit/scripts/tests -p 'test_*.py
 
 ### 수정 — 메모리 (3, git 밖)
 
-`feedback_respect_upstream_model_hardcoding.md` · `project_spec_distill_interview_coverage_driven.md` · `MEMORY.md` — `~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/` 아래. **커밋되지 않으므로** 설계 §12가 유일한 감사 흔적이다 (Task 12).
+`feedback_respect_upstream_model_hardcoding.md` · `project_spec_distill_interview_coverage_driven.md` · `MEMORY.md` — `~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/` 아래. **커밋되지 않으므로** 설계 §12가 유일한 감사 흔적이다 (Task 12).
 
 ---
 
@@ -1603,7 +1603,7 @@ bump: project-init `1.7.3`. `CLAUDE.md`·philosophy·plugin-authoring은 리포 
 
 ### Task 12 — 메모리 + 과거 기록 (S5)
 
-**메모리 (git 밖 — 커밋되지 않는다)**, `~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/`:
+**메모리 (git 밖 — 커밋되지 않는다)**, `~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/`:
 
 | 파일 | 조치 |
 |---|---|
@@ -1673,7 +1673,7 @@ echo "== AC7a =="; command grep -rn 'web_budget' plugins/ --exclude-dir=tests --
 이 워크트리에서는 경로에 `.claude/`가 있어 vacuous하게 red다. 실제 커버리지는 메인에서만 나온다. **read-only 실행**이므로 메인 체크아웃을 오염시키지 않는다:
 
 ```bash
-(cd /Users/jeonghokim/Downloads/devbrew && git stash list >/dev/null && \
+(cd <레포 루트> && git stash list >/dev/null && \
  git --no-pager status --short && bash plugins/spec-distill/tests/test_stale_terms.sh 2>&1 | tail -5)
 ```
 

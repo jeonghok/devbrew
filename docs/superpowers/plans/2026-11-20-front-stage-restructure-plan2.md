@@ -28,7 +28,7 @@
 - **편집 자리 찾기.** 기본 브랜치와 에픽 브랜치는 이 계획을 쓴 뒤에도 움직인다(계획 1 의 통합 리뷰 · 옆 로드맵 E1 의 머지). 과제의 편집 자리는 줄 번호가 아니라 그때 grep 해서 찾는 글자로 적었다. 과제마다 고치기 직전에 대상 목록을 다시 낸다.
 - **셸.** 새 셸 테스트와 펜스는 macOS `/bin/bash` 3.2 에서 돈다 — `$var` 바로 뒤에 한글이 오면 `${var}` 로 쓴다. heredoc 을 `$( )` 안에 두지 않는다. 새 셸 테스트는 `chmod +x` 하고 `git ls-files -s` 로 100755 를 본다. Python 은 `encoding="utf-8"` 를 명시하고 `python3` 리터럴로 부른다. 변이 시험 전에는 커밋하고, 복원은 `git checkout HEAD -- <파일>` 뒤 `git diff HEAD --stat` 이 빈지 본다. Python 변이는 `PYTHONDONTWRITEBYTECODE=1` 로 돌린다. Bash 도구의 셸은 zsh 다 — 파이프의 rc 가 필요하면 `bash -c` 안에서 잡는다.
 - **전체 스위트**는 이 줄로만 돌린다(공유 잠금 — 못 잡으면 주인 · 잡은 시각을 보고한다):
-  `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <실행자 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <실행자 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
   SDD 구현자에게는 전체 스위트를 맡기지 않는다 — 과제마다 그 과제의 테스트만 돌리고, 전체 스위트는 과제 12 에서 한 번 돈다.
 - **무시되는 자리.** 과제가 남기는 메모 · 대조 출력은 작업 트리 안에서 `git check-ignore -q <경로>` 가 0 인 자리(예: `.claude/tmp/f5-plan2/`)에 둔다.
 
@@ -108,7 +108,7 @@
 
 - [ ] **Step 5: AC22 기준점을 적는다** — `git rev-parse HEAD`(합친 뒤, 과제 2 전)를 `## AC22 기준점` 에 적는다. 과제 12 가 이 커밋의 스크립트와 그때의 스크립트로 같은 입력을 돌려 견준다.
 
-- [ ] **Step 6: 닿는 선택 지적을 뽑는다** — 지휘 세션의 대조표 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/tmp/qg-fix-triage/triage.md`(품질 리뷰가 낸 선택 지적을 기준 나무에 대조한 표)에서, 이 계획이 고치는 파일(과제 2–11 의 Files)에 걸리고 판정이 `남아 있음` 인 **선택 지적** 행을 `## 닿는 선택 지적` 에 번호 · 파일 · 자리 · 한 줄 요지로 옮긴다. 막는 지적 · 낮춘 지적 행은 옮기지 않는다 — 따로 도는 브랜치 `fix/qg-review-findings` 가 고친다. 파일이 없으면 이 걸음을 건너뛰고 그 사실을 그 절에 적는다. 뒤 과제는 이 절에서 **자기가 고치는 줄이나 바로 그 함수 · 문단에 걸린 것만** 함께 고친다 — 일부러 찾아가 고치지 않는다(사용자 결정 「막는 지적 · 낮춘 지적만 고치고 선택 지적은 닿는 것만」). 고친 번호는 그 과제의 커밋 본문에 적는다.
+- [ ] **Step 6: 닿는 선택 지적을 뽑는다** — 지휘 세션의 대조표 `.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/tmp/qg-fix-triage/triage.md`(품질 리뷰가 낸 선택 지적을 기준 나무에 대조한 표)에서, 이 계획이 고치는 파일(과제 2–11 의 Files)에 걸리고 판정이 `남아 있음` 인 **선택 지적** 행을 `## 닿는 선택 지적` 에 번호 · 파일 · 자리 · 한 줄 요지로 옮긴다. 막는 지적 · 낮춘 지적 행은 옮기지 않는다 — 따로 도는 브랜치 `fix/qg-review-findings` 가 고친다. 파일이 없으면 이 걸음을 건너뛰고 그 사실을 그 절에 적는다. 뒤 과제는 이 절에서 **자기가 고치는 줄이나 바로 그 함수 · 문단에 걸린 것만** 함께 고친다 — 일부러 찾아가 고치지 않는다(사용자 결정 「막는 지적 · 낮춘 지적만 고치고 선택 지적은 닿는 것만」). 고친 번호는 그 과제의 커밋 본문에 적는다.
 
 ---
 
@@ -754,6 +754,6 @@ Run: `TMPDIR=<무시되는 자리> bash <무시되는 자리>/ac22_compare.sh "$
 
 - [ ] **Step 5: 전체 스위트를 돈다** — Global Constraints 의 잠금 줄로, 마지막 리뷰와 그 고침 뒤에 한 번. 기본 브랜치와의 대조는 지휘자가 한다 — 실패 목록을 그대로 보고한다.
 
-- [ ] **Step 6: 미룸을 올리고 대조를 돌린다** — 판정이 미룸 · 빠짐인 AC 와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리는 커밋을 한다(`docs(spec): …`). 설계 미룸 표의 「an context brief」 행과 「로드맵 잡기 진입이 … 일찍 보지 않는다」 행은 과제 7 · 6 이 처리했으니 그 행의 받는 곳 칸을 「계획 2 — 처리함(<커밋>)」 으로 고친다. PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md <보고 파일 경로>` 를 돌려 경고를 사용자에게 보인다.
+- [ ] **Step 6: 미룸을 올리고 대조를 돌린다** — 판정이 미룸 · 빠짐인 AC 와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리는 커밋을 한다(`docs(spec): …`). 설계 미룸 표의 「an context brief」 행과 「로드맵 잡기 진입이 … 일찍 보지 않는다」 행은 과제 7 · 6 이 처리했으니 그 행의 받는 곳 칸을 「계획 2 — 처리함(<커밋>)」 으로 고친다. PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md <보고 파일 경로>` 를 돌려 경고를 사용자에게 보인다.
 
 - [ ] **Step 7: PR 본문 재료를 모은다** — 보안 리뷰 대상(과제 7 의 앞뒤 규칙 대조 — 두 플러그인) · 경로 게이트를 넓힌 편집(과제 3 — 옛 의도 폴더의 옛 꼴 이름만) · AC22 대조 결과 · AC27 빈 diff · 옆 로드맵에 알린 파일과 줄 · 계획이 정한 것(하위 명령 이름 · 두 폴더의 이어 가기 후보 · 상태줄 칸 이름 · 이른 진입 확인 · 「로드맵 다시 잡기」 라벨) · 닿는 선택 지적(과제 1 `## 닿는 선택 지적` 가운데 고친 번호와, 닿았지만 고치지 않은 번호와 그 이유 — 마지막 보고에도 같은 목록을 싣는다). push 와 PR 은 지휘자가 한다.

@@ -26,7 +26,7 @@ devbrew 밖에서도 이미 노출돼 있고(Context/Why 5), 진입 사슬 밖�
 이 PR 머지 뒤 별도로 진행한다 — 같은 테스트 파일을 건드리므로 **직렬**이다.
 
 (2) 작업 위치: 브랜치 `fix/python-path-absolute-only`, 워크트리
-`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/python-path-absolute-only`, base `0af757ee`(#168 머지).
+`.claude/worktrees/python-path-absolute-only`, base `0af757ee`(#168 머지).
 
 (3) 범위(step 2 까지 막는다)는 사용자가 골랐다 — 결정 기록 D1. 훅 command 의 `/bin/sh` 와 Goal 을
 devbrew 몫으로 좁힌 것은 설계 리뷰 라운드 1 의 결정이다 — D4.

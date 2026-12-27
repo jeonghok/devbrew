@@ -180,14 +180,14 @@ source: spec-distill context-build
 >   - AskUserQuestion 의 description 정의 원문: 공식 페이지에서 찾지 못했다.
 >
 > 관련 경로:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/skills/context-build/references/steelman.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/plugins/spec-distill/scripts/seed_edit_screen.py
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/style/plain-language.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/docreview/scripts/docreview_ask.py
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/ask_recommendation.py
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/shared/tests/fixtures/ask-sites.tsv
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/docs/superpowers/specs/2026-11-15-present-tradeoffs-design.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/obvious-tradeoff-text/tools/plain-language/README.md
+> - plugins/spec-distill/skills/context-build/references/steelman.md
+> - plugins/spec-distill/scripts/seed_edit_screen.py
+> - shared/style/plain-language.md
+> - shared/docreview/scripts/docreview_ask.py
+> - shared/tests/ask_recommendation.py
+> - shared/tests/fixtures/ask-sites.tsv
+> - docs/superpowers/specs/2026-11-15-present-tradeoffs-design.md
+> - tools/plain-language/README.md
 
 **게이트-전 확인** — repo_claims: steelman.md 고정 설명 확인 · seed_edit_screen.py 상수 확인 · plain-language.md 6행 확인 · docreview_ask.py 고정 설명 확인 · ask_recommendation.py 판정 확인 · 2026-11-15 설계 43 · 49 · 138 · 139 · 148 · 289행 확인 · tools/plain-language/README.md 8행 확인 (10 중 10 확인) · 부착 주장: 질문 도구 공식 문서 → P5 확인 · Microsoft Win32 → P3 확인 · Tam 2024 → P1 · P2 확인 · Anthropic 프롬프트 지침 → P1 · P2 확인 · Bansal 2021 → P4 · P5 확인 · IPDAS 5.0 → P3 확인 못 함 · 재검토 자격: 사유 없음
 

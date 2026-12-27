@@ -21,11 +21,11 @@
 - **dispatch 자리마다 처분 줄(`disclosure=`)과 `model` · `effort` 칸은 남는다** — dispatch 자리가 통째로 사라지는 `### 7. 옮김 대조` 만 예외다.
 - **테스트 표가 승인된 뒤에만 테스트를 지우거나 줄이는 커밋을 만든다(`docs/testing.md` · AC10).** 승인은 리더 세션에서 받는다 — 과제 1 이 승인 기록을 확인한다. 표에 없는 확인이 걷는 글을 물면 `docs/testing.md` 의 「값 대비 비용」 으로 가르고, 그 사실을 무는 확인이 하나도 남지 않게 되면 고치기 전에 멈춰 묻는다.
 - **과제 안에서는 그 과제가 고친 테스트와 고친 파일을 읽는 테스트만 돌린다.** 전체 스위트는 머지 준비가 한 번 돈다. 전체 스위트를 돌려야 하면 이 꼴로만 돈다(못 잡으면 주인과 잡은 시각을 보고한다) — 하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner e8-impl --wait <초> -- bash -c '<스위트 명령>'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner e8-impl --wait <초> -- bash -c '<스위트 명령>'`
 - **테스트 명령에 `LC_ALL=en_US.UTF-8` 을 붙이지 않는다**(한글 awk 확인이 깨진다). 셸 테스트는 `bash <파일>`, 파이썬 테스트는 리포 루트에서 `python3 -m unittest <파일>` 로 돈다.
 - **판:** spec-distill 을 minor 한 번 올린다. 번호는 PR 을 열 때 기본 브랜치의 판에서 다음 minor 로 잡고, 머지 직전에 기본 브랜치의 판이 바뀌었으면 다시 잡는다(지금 기본 브랜치 13.4.0 · 열린 PR #497 이 13.5.0 을 쓴다). quality-gates 는 테스트 파일 하나만 바뀌어 설치본이 같다 — 올리지 않는다.
 - **글:** 레포 문서는 한국어. 커밋은 `<type>(spec-distill): <한국어 설명>`, pathspec 으로 커밋한다. `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git 을 쓰지 않는다.
-- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽는다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다(읽지 못하면 두 칸을 빼고 사유 줄을 보인다). 기본 등급에서 옮겼을 때만 고른 등급과 이유를 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
+- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽는다. 띄울 때마다 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다(읽지 못하면 두 칸을 빼고 사유 줄을 보인다). 기본 등급에서 옮겼을 때만 고른 등급과 이유를 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
 - **미룬 것(이 계획이 하지 않는다 — 설계 `## 미룸`):** 앞단 skill 과 quality-gates 의 등급 알림 줄 꼴(E9 – E11) · 앞단의 superpowers 멈춤 문장(E9) · `render --no-qg` 문장(E6) · 실제 지휘 세션에서의 손 확인(머지 뒤 첫 지휘 세션 · E7).
 
 ## Review Focus
@@ -1013,7 +1013,7 @@ git commit -m "chore(spec-distill): 판을 올리고 걷은 것을 기록한다"
 ### Task 6: 마지막 전체 리뷰와 AC 보고
 
 **Files:**
-- Create(git 이 추적하지 않는 파일): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E8/impl-ac-report.md`
+- Create(git 이 추적하지 않는 파일): `.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E8/impl-ac-report.md`
 - Modify(리뷰가 미룸 · 빠짐을 냈을 때만): `docs/superpowers/specs/2026-12-22-conductor-text-strip-design.md` 의 `## 미룸` 표
 
 **Interfaces:**
@@ -1041,7 +1041,7 @@ git commit -m "chore(spec-distill): 판을 올리고 걷은 것을 기록한다"
 
 - [ ] **Step 4: 구현 대조를 돌린다**
 
-Run: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-22-conductor-text-strip-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E8/impl-ac-report.md`
+Run: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-22-conductor-text-strip-design.md .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E8/impl-ac-report.md`
 Expected: 경고 없이 끝난다. 경고가 나오면 고치지 않고 그 줄을 그대로 리더에게 넘긴다 — 사용자에게 보이는 것은 리더가 한다.
 
 - [ ] **Step 5: 끝 보고**

@@ -21,7 +21,7 @@
 - 새 검사 · 훅 · 설정 · 테스트 파일을 만들지 않는다. 화면 글 지시나 고정 문구를 확인하는 테스트도 더하지 않는다.
 - 테스트를 고치거나 지우기 전에 `docs/testing.md`, 플러그인 파일을 고치기 전에 `docs/plugin-authoring.md` 를 읽는다.
 - 줄 번호는 `ca0f1c943` 의 것이다. 줄이 밀렸으면 글자로 찾는다.
-- 전체 스위트는 돌리지 않는다. 테스트는 한 번에 하나씩, `uptime` 의 1분 부하가 25 아래일 때만 시작한다. python 테스트는 `python3 -m unittest <경로>` 로 돌려 「Ran n tests」 를 확인한다. 스위트를 꼭 돌려야 하면 이 줄로만 돌린다: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner e3-plan --wait 1800 -- bash -c '<스위트 명령>'`
+- 전체 스위트는 돌리지 않는다. 테스트는 한 번에 하나씩, `uptime` 의 1분 부하가 25 아래일 때만 시작한다. python 테스트는 `python3 -m unittest <경로>` 로 돌려 「Ran n tests」 를 확인한다. 스위트를 꼭 돌려야 하면 이 줄로만 돌린다: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner e3-plan --wait 1800 -- bash -c '<스위트 명령>'`
 - 임시 폴더는 레포 밖에 둔다(`TMPDIR=/private/tmp/claude-501/s/129754361031/scratchpad/e3-plan`). 레포 안의 `TMPDIR` 에서는 테스트 몇 칸이 거짓으로 실패한다. 망가뜨려 보는 사본도 거기에 만들고, 내가 만든 것만 이름으로 지운다.
 - 이 컴퓨터의 `git grep -E` 는 `\b` 를 조용히 0건으로 낸다. 낱말 경계는 `-w` 나 `-P` 로 찾는다. 심볼릭 링크는 `git ls-files -s` 로 센다.
 - `git stash` 와 공유 임시 폴더의 glob 삭제를 쓰지 않는다. 커밋은 pathspec 으로 한다. 커밋 글은 한국어이고 `Spec: docs/superpowers/specs/2026-12-24-remove-project-init-design.md` 줄을 두고 그 아래에 세션 지침의 끝줄을 붙인다.
@@ -319,13 +319,13 @@ Expected: Task 5 의 기대에서 늘지 않는다. 아래 명령의 줄은 하�
 - [ ] **Step 3: 고친 테스트를 끝의 상태에서 한 번 더 돌린다** — Task 3 Step 7 의 목록, `test_switch_tables.sh`, `test_utf8_explicit.py`. Expected: 모두 rc 0
 
 - [ ] **Step 4: 마지막 전체 리뷰** — 리뷰에 아래를 싣는다.
-  - 설계의 `## Acceptance Criteria` 전문. AC 마다 `AC1: 구현됨 — 근거` 꼴로 한 줄씩 보고하고(판정은 구현됨 · 미룸 · 빠짐 중 하나), 그 보고를 git 이 추적하지 않는 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/report/E3/ac-report.md` 에 적는다. AC8 과 AC7 의 PR 번호는 PR 을 연 뒤에 채우므로 「미룸」 으로 나올 수 있다.
+  - 설계의 `## Acceptance Criteria` 전문. AC 마다 `AC1: 구현됨 — 근거` 꼴로 한 줄씩 보고하고(판정은 구현됨 · 미룸 · 빠짐 중 하나), 그 보고를 git 이 추적하지 않는 `.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/report/E3/ac-report.md` 에 적는다. AC8 과 AC7 의 PR 번호는 PR 을 연 뒤에 채우므로 「미룸」 으로 나올 수 있다.
   - 설계 `## 있는 것 검토` 가 고른 것을 실제로 썼는가. 제거를 공식 `renames` 로 알렸는가, 참조를 가르는 법과 기록 꼴을 plugin-audit 제거(PR #403)대로 했는가, 같은 것을 새로 만들지 않았는가.
   - Review Focus 의 다섯 줄.
 
 - [ ] **Step 5: 미룬 것을 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올려 커밋한다. PR 을 만들기 전에 아래를 돌려 경고를 사용자에게 보인다.
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-remove-project-init-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/report/E3/ac-report.md`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-remove-project-init-design.md .claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/report/E3/ac-report.md`
 
 - [ ] **Step 6: 리더에게 넘길 것을 결과 파일에 적는다**
   - PR 본문에 실을 것: 승인받은 13행 표, 설계 「테스트할 자리」 표, 판을 올리지 않는 까닭.
@@ -334,4 +334,4 @@ Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.
 
 ## 하위 agent 를 띄울 때
 
-보내는 글에 `리더 모델: Opus 5.6` 줄과 Global Constraints 의 스위트 잠금 줄을 그대로 싣는다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽고 한 칸 위는 표준 → 센 → 최상이다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/model_tier.py tier <top|strong|standard> --leader "Opus 5.6"` 이 낸 모델과 추론 강도를 Agent 호출의 `model` · `effort` 에 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 등급을 옮겼으면 고른 등급과 이유를 한 줄 알린다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다. 가벼운 등급과 리더보다 높은 모델은 사용자가 말한 일에만 쓴다. 막혀서 올릴 한 칸 위가 리더보다 높으면 올리지 않고 막힌 것을 보이며 사용자에게 묻는다.
+보내는 글에 `리더 모델: Opus 5.6` 줄과 Global Constraints 의 스위트 잠금 줄을 그대로 싣는다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽고 한 칸 위는 표준 → 센 → 최상이다. 띄울 때마다 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/model_tier.py tier <top|strong|standard> --leader "Opus 5.6"` 이 낸 모델과 추론 강도를 Agent 호출의 `model` · `effort` 에 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 등급을 옮겼으면 고른 등급과 이유를 한 줄 알린다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다. 가벼운 등급과 리더보다 높은 모델은 사용자가 말한 일에만 쓴다. 막혀서 올릴 한 칸 위가 리더보다 높으면 올리지 않고 막힌 것을 보이며 사용자에게 묻는다.

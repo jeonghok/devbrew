@@ -25,7 +25,7 @@ next_phase: superpowers:writing-plans
 금지다.**
 
 (2) 작업 위치: 브랜치 `feature/resolve-audits`, 워크트리
-`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/resolve-audits`, base `6f41a6e1`(#180 머지).
+`.claude/worktrees/resolve-audits`, base `6f41a6e1`(#180 머지).
 
 (3) brief 가 열어 둔 네 질문(OQ8 · OQ9 · OQ10 · OQ12)과 실행 디렉토리를 만드는 자리는 이 설계의 brainstorming
 에서 사용자가 골랐다 — 「결정 기록」 B1~B5.

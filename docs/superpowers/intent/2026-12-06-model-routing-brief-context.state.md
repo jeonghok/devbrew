@@ -283,7 +283,7 @@ repo_claims:
     touches: []
     decides: []
   - id: RC7
-    path: "/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/subagent-driven-development/SKILL.md"
+    path: "~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/subagent-driven-development/SKILL.md"
     anchor: "## Model Selection"
     line: 140
     claim: "읽었다(설치본 7.0.2). 기준은 역할별이다. 기계적 구현은 싼 모델, 통합·판단은 표준 모델, 아키텍처·설계와 최종 전체 브랜치 리뷰는 «가장 유능한 모델(세션 기본 아님)», 리뷰는 diff 크기·위험에 비례하고 수정 루프 4~5회차는 한 단계 위로 올린다. 「Always specify the model explicitly … omitted model inherits your session's model」 가 있다. 이 절은 등급 이름을 'fast/standard/most capable' 로 쓰고 모델 이름을 박지 않으며 추론 강도(effort)는 다루지 않는다. 따라서 「high 고정」은 superpowers 에 없는 devbrew 고유 축이고 superpowers 의 역할별 가변 선택과 긴장한다(고정 high 는 절약 목적이 없다고 한 사용자 확인과는 부합)."
@@ -557,7 +557,7 @@ repo_claims:
     touches: []
     decides: [OQ4]
   - id: RC5
-    path: "/Users/jeonghokim/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/reference_workflow_law2_agenttype.md"
+    path: "~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/reference_workflow_law2_agenttype.md"
     anchor: "Workflow 도구의 `agent()` 옵션은 `label / phase / schema / model / effort / isolation / agentType`"
     line: 10
     claim: "메모리 기록은 agent() 옵션에 model · effort 가 있다고 적는다. 레포 안 문서가 아니고 공식 문서로 확인되지 않은 2차 기록이라 근거로 쓰기 전 지금 판에서 재확인이 필요하다(메모리 자체 규칙: 잘못 쌓인 맥락은 없는 것보다 나쁘다). 같은 파일은 agent() 에 tool scoping 이 없다고도 적는다."
@@ -582,7 +582,7 @@ unanswered: "Workflow agent() 의 effort 옵션은 공식 문서에서 찾지 �
 - 확인 RC14 — 확인 — plugins/spec-distill/dependencies.md#| claude-code | 2.1.332 | 2026-11-30 | 기록 | — 주장과 일치(20행)(조사 2 의 RC2)
 - 확인 RC15 — 반증 — docs/superpowers/specs/2026-08-07-codex-usage-unification-design.md#codex 실측 환경 — 그 자리는 없는 경로이고 문서는 docs/archive/specs/2026-08-07-codex-usage-unification-design.md 에 있으며 주장은 docs/superpowers/specs/ 경로였다(조사 2 의 RC3)
 - 확인 RC16 — 확인 — plugins/quality-gates/scripts/run_codex_reviewer.sh#추론 강도 핀하지 않음 — 주장과 일치(락 plugins/quality-gates/tests/test_codex_runner_no_effort_pin.sh 실재, KEY='model_reasoning_effort')(조사 2 의 RC4)
-- 확인 RC17 — 미확인 — ~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/reference_workflow_law2_agenttype.md#agent() 옵션 — 메모리 10행에 model · effort 가 적혀 있지만 레포 밖 2차 기록이고 지금 판의 공식 문서에서 effort 옵션을 찾지 못했다(조사 2 의 RC5)
+- 확인 RC17 — 미확인 — ~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/reference_workflow_law2_agenttype.md#agent() 옵션 — 메모리 10행에 model · effort 가 적혀 있지만 레포 밖 2차 기록이고 지금 판의 공식 문서에서 effort 옵션을 찾지 못했다(조사 2 의 RC5)
 
 ## 위험 줄 대기
 

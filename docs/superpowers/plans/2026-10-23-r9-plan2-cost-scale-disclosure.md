@@ -304,7 +304,7 @@ assert_not_contains "$p22" '<Use_When>' "AC12: P22 죽은 장치 없음"
 - [ ] **Step 2:** 공유 잠금 아래 전체 스위트 → `plan2-after.txt`. 기준선에 없던 `FAILED` 줄은 이 계획의 몫이다.
 - [ ] **Step 3: 마지막 전체 리뷰.** 고른 실행 방식의 마지막 리뷰(가장 강한 모델 · 쓰기 권한 없는 리뷰어)에 설계문서 `## Acceptance Criteria` 의 「계획 2」 AC11~AC18 과 「공통」 AC19~AC21 전문을 그대로 싣고, AC 마다 한 줄씩 `AC<n>: <구현됨 | 미룸 | 빠짐> — <근거>` 로 보고하게 한다. 함께 묻는다: 과제 사이 이음매(Task 1 의 버림과 Task 2 의 다시 쓰기가 옛 파일을 끝에서 끝으로 걷는지 · 3절 표지 풀기 펜스가 `default_rc` 줄과 이어지는지 · 공통 공시 문장이 규칙과 세 skill 에서 같은지), 계획이 쓴 테스트 코드(plan-mandated 라벨)의 이빨, `test_cost_disclosure.sh` 의 금지 문구가 상한을 여는 질문을 걸지 않는지. 보고를 git 이 추적하지 않는 `$HOME/.claude/sdd-mirror/r9/plan2-ac-report.md` 에 적는다. AC19 는 커밋 순서(테스트 → 구현 → 변이)와 과제 기록으로 본다.
 - [ ] **Step 4: 미룸.** `미룸` · `빠짐` 판정과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표에 한 행씩 올린다.
-- [ ] **Step 5:** PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/7.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-10-23-rules-docs-cleanup-design.md $HOME/.claude/sdd-mirror/r9/plan2-ac-report.md --acs "AC11~AC21"` 를 돌려 경고를 사용자에게 쉬운 말로 보인다. 받는 곳이 「없음」 인 미룸 행 셋(invocation-surface CLI · 락 강화 묶음 · 문면 후속 묶음)은 「받는 곳 없는 미룸 3개」 경고를 내는 것이 설계대로다(공시이고 지어낸 받는 곳이 없다) — 예상한 경고이지 고칠 실패가 아니다.
+- [ ] **Step 5:** PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/7.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-10-23-rules-docs-cleanup-design.md $HOME/.claude/sdd-mirror/r9/plan2-ac-report.md --acs "AC11~AC21"` 를 돌려 경고를 사용자에게 쉬운 말로 보인다. 받는 곳이 「없음」 인 미룸 행 셋(invocation-surface CLI · 락 강화 묶음 · 문면 후속 묶음)은 「받는 곳 없는 미룸 3개」 경고를 내는 것이 설계대로다(공시이고 지어낸 받는 곳이 없다) — 예상한 경고이지 고칠 실패가 아니다.
 
 ---
 

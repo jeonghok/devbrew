@@ -817,15 +817,15 @@ Sources:
 - [claude-squad 소개(2차)](https://dev.to/stevengonsalvez/claude-squad-run-multiple-ai-agents-in-parallel-without-the-mess-1hfl)
 
 Repo files read (absolute):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/CLAUDE.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/roadmaps/HANDBOOK.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/roadmaps/worker/CLAUDE.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/team-files.md (§1 · §7 · §9 · §15)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/scripts/start_bundle.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/scripts/team_status.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/scripts/team_rules.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/scripts/team_layout.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/dependencies.md
+- CLAUDE.md
+- docs/superpowers/roadmaps/HANDBOOK.md
+- docs/superpowers/roadmaps/worker/CLAUDE.md
+- plugins/spec-distill/references/team-files.md (§1 · §7 · §9 · §15)
+- plugins/spec-distill/scripts/start_bundle.py
+- plugins/spec-distill/scripts/team_status.py
+- plugins/spec-distill/scripts/team_rules.py
+- plugins/spec-distill/scripts/team_layout.py
+- plugins/spec-distill/dependencies.md
 ~~~~
 
 ### 조사 5 — orchestrator · R2 · 묶음 5
@@ -1486,21 +1486,21 @@ repo_claims:
 unanswered: "PR #455 가 머지됐는지와 최신 diff 인지, team-roles-two · job-guard-rework 가 어느 줄을 고칠지(설계 · 계획이 이 트리에 없다), #444 의 원칙 산문(이 질문의 읽을 것에 없어 열지 않았다), OQ13 의 문장을 둘 자리 — 레포에서 확정하지 못했다."
 ```
 
-관련 파일(모두 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/ 아래)
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/scripts/start_bundle.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/scripts/team_rules.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/scripts/team_status.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/scripts/job_guard.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/shared/settings/team_layout.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/conductor-dispatch.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/conducting-step-6.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/team-files.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/tests/test_team_files.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/roadmaps/HANDBOOK.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/specs/2026-11-14-team-file-contract-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
+관련 파일(모두 .claude/worktrees/principles-flow/ 아래)
+- plugins/spec-distill/scripts/start_bundle.py
+- plugins/spec-distill/scripts/team_rules.py
+- plugins/spec-distill/scripts/team_status.py
+- plugins/spec-distill/scripts/job_guard.py
+- shared/settings/team_layout.py
+- plugins/spec-distill/references/conductor-dispatch.md
+- plugins/spec-distill/references/conducting-step-6.md
+- plugins/spec-distill/references/team-files.md
+- plugins/spec-distill/tests/test_team_files.py
+- docs/superpowers/roadmaps/HANDBOOK.md
+- docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md
+- docs/superpowers/specs/2026-11-14-team-file-contract-design.md
+- docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md
+- docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
 ~~~~
 
 본체 확인(임시 번호 → 전체 번호):
@@ -1524,7 +1524,7 @@ unanswered: "PR #455 가 머지됐는지와 최신 diff 인지, team-roles-two �
 ### 조사 10 — repo_researcher · R6 · 묶음 9
 
 ~~~~
-레포 뿌리: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow` (아래 path 는 모두 여기 기준)
+레포 뿌리: `.claude/worktrees/principles-flow` (아래 path 는 모두 여기 기준)
 
 ## 답
 - 같은 내용이 되풀이된 교훈 묶음을 표본에서 14개 찾았다. 12개는 로드맵을 넘었고 2개는 한 로드맵 안에서만 나왔다.
@@ -1706,7 +1706,7 @@ unanswered: "교훈 문장의 전체 수와 되풀이 비율은 답하지 못한
 ### 조사 11 — repo_researcher · R6 · 묶음 9
 
 ~~~~
-레포 뿌리: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow (아래 path 는 이 뿌리 기준 상대경로다)
+레포 뿌리: .claude/worktrees/principles-flow (아래 path 는 이 뿌리 기준 상대경로다)
 
 읽은 방식: 문서와 스크립트를 읽기만 했다. 스크립트나 `hc` 는 돌려 보지 않았다.
 

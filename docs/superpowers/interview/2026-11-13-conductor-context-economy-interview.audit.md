@@ -509,8 +509,8 @@ D13. 위험 · 확인 필요 — 헤드리스 `claude -p` 의 조용한 실패(r
 > - 「토큰 0 현황」을 고른 답에 「세션을 비운 뒤 시작 훅이 넣는 현황 요약」까지 들어가는지는 선택지 이름만으로는 알 수 없습니다. 선택지 설명이 번들에 없어 판정하지 않고 지적에서 뺐습니다.
 >
 > 입력 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/rf-review/bundle_detect.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/rf-review/profile_content.txt
+> - .claude/tmp/rf-review/bundle_detect.md
+> - .claude/tmp/rf-review/profile_content.txt
 
 ### 라운드 1 — codex
 
@@ -571,9 +571,9 @@ D13. 위험 · 확인 필요 — 헤드리스 `claude -p` 의 조용한 실패(r
 > - Folding the start-hook status summary into the user's "토큰 0 현황" pick can't be checked, because the option's wording is not in the document.
 >
 > Files read:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/rf-review/bundle_recritic.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/rf-review/findings.json
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/rf-review/profile_content.txt
+> - .claude/tmp/rf-review/bundle_recritic.md
+> - .claude/tmp/rf-review/findings.json
+> - .claude/tmp/rf-review/profile_content.txt
 
 ### 라운드 2 — 탐지 1 (doc-critic)
 
@@ -647,9 +647,9 @@ D13. 위험 · 확인 필요 — 헤드리스 `claude -p` 의 조용한 실패(r
 > - 변경 diff 는 받지 않았으므로, 변경 전부터 있던 결함인지는 판단에 쓰지 않았습니다.
 >
 > 읽은 입력:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/rf-review/bundle_recritic.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/rf-review/findings.json
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy/.claude/tmp/rf-review/profile_content.txt
+> - .claude/tmp/rf-review/bundle_recritic.md
+> - .claude/tmp/rf-review/findings.json
+> - .claude/tmp/rf-review/profile_content.txt
 
 ### 냉독 (seed-readback)
 

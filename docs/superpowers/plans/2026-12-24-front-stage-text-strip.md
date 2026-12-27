@@ -29,7 +29,7 @@
 - **`proceed-gate.md` 의 절 제목 · 문단 이름 · 규칙 번호는 그대로다(AC5).** `spec-review` 와 지휘 절차가 그 이름으로 가리킨다 — 남아야 할 이름은 과제 7 에 적었다.
 - **테스트 표가 승인된 뒤에만 테스트를 지우거나 줄이는 커밋을 만든다(`docs/testing.md` · AC12).** 승인은 리더 세션에서 받는다 — 과제 1 이 승인 기록을 확인한다. 표에 없는 확인이 걷는 글을 물면 `docs/testing.md` 의 「값 대비 비용」 으로 가르고, 그 사실을 무는 확인이 하나도 남지 않게 되면 고치기 전에 멈춰 묻는다.
 - **과제 안에서는 그 과제가 고친 테스트와 고친 파일을 읽는 테스트만 돌린다.** 전체 스위트는 머지 준비가 한 번 돈다. 전체 스위트를 돌려야 하면 이 꼴로만 돈다(못 잡으면 주인과 잡은 시각을 보고한다) — 하위 agent 에게 구현 · 리뷰를 맡기는 글에도 이 줄을 그대로 싣는다. `--owner` 는 리더가 과제 글에서 준 이름을 쓴다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner <리더가 준 이름> --wait <초> -- bash -c '<스위트 명령>'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner <리더가 준 이름> --wait <초> -- bash -c '<스위트 명령>'`
 - **테스트의 임시 폴더.** 리더가 준 `TMPDIR`(`…/conductor/…/files/tmp/<이름>`)은 git 저장소 안이라, 임시 폴더가 git 저장소 밖이라고 전제하는 확인이 실패한다. 계획을 쓸 때 재어 보니 이 계획의 파일을 읽는 테스트 가운데 과제 1 Step 5 에 적은 파일들이 그 탓으로만 실패했고, git 저장소 밖의 폴더를 임시 폴더로 주면 모두 통과했다. 테스트를 돌릴 때 쓸 git 저장소 밖 폴더를 리더의 과제 글에서 찾는다. 없으면 리더에게 알리고 답을 받는다 — 답이 「그대로」 면 리더가 준 `TMPDIR` 로 돌고, 과제마다 과제 1 의 기준 결과와 실패한 케이스의 이름까지 견준다.
 - **테스트 명령에 `LC_ALL=en_US.UTF-8` 을 붙이지 않는다**(한글 awk 확인이 깨진다). 셸 테스트는 리포 루트에서 `bash <파일>`, 파이썬 테스트는 `python3 -m unittest <파일>` 로 돈다.
 - **판:** spec-distill 을 minor 한 번 올린다. 번호는 PR 을 열 때 기본 브랜치의 판에서 다음 minor 로 잡고(지금 기본 브랜치 13.7.0 → 13.8.0), 머지 직전에 기본 브랜치의 판이 바뀌었으면 다시 잡는다 — 열린 PR #509 · #507 · #497 도 spec-distill 판을 올린다. quality-gates 는 설치본이 바뀌지 않아 올리지 않는다.
@@ -39,7 +39,7 @@
   - `feature/conductor-epic-briefing` 이 `context-build/SKILL.md` 에 `references/epic-briefing.md` 를 가리키는 한 줄을 더한다. 그 줄이 들어와 있으면 그대로 둔다(그 세션의 부탁이다).
 - **글:** 레포 문서는 한국어. 커밋은 `<type>(spec-distill): <한국어 설명>`, pathspec 으로 커밋한다. `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git · 공유 임시 폴더를 통째로 지우는 일을 하지 않는다. 사용자에게 보이는 글은 쉽고 짧은 한국어로 쓰고, 내부 기호는 괄호 안에만 둔다.
 - **확정 항목:** 설계의 확정 항목은 근거가 있으면 보고한 뒤 다시 정할 수 있다. 임의로 바꾸지 않는다.
-- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽는다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다. 기본 등급에서 옮겼을 때만 고른 등급과 이유를 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
+- **모델 등급(하위 agent 를 띄울 때):** superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽는다. 띄울 때마다 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <top|strong|standard|light>` 를 읽어 Agent 호출의 `model` · `effort` 칸에 싣는다. 기본 등급에서 옮겼을 때만 고른 등급과 이유를 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
 - **미룬 것(이 계획이 하지 않는다 — 설계 `## 미룸`):** 문서 리뷰어 역할 파일의 「쉬운 말」 · 「한 문장」(E10) · `spec-review` 와 `roadmap-draft` 가 스스로 적은 질문 글(E10) · 옛 seed 를 읽는 길과 `compression.md` 의 옛 seed 서술(이슈 #487) · 손 확인에서 보지 못한 항목(E7). 구현 중에 미루거나 빠뜨린 것이 생기면 설계 `## 미룸` 표에 이유와 받는 곳을 적는다.
 
 ## Review Focus
@@ -1626,7 +1626,7 @@ git commit -m "chore(spec-distill): 판을 올리고 CHANGELOG 와 지운 테스
 - 설계의 `## 있는 것 검토` 가 쓰기로 한 것(있는 문서 · 있는 테스트 · 있는 절차)을 실제로 썼는지 묻는다.
 - Review Focus 다섯 가지.
 - Global Constraints 의 전체 스위트 줄(`suite_lock.py run …`)을 글자 그대로 — 전체 스위트를 돌려야 하면 그 꼴로만 돈다.
-- 모델 등급: 이 리뷰는 최상 등급이다. `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier top` 이 낸 값을 Agent 호출의 `model` · `effort` 칸에 싣는다.
+- 모델 등급: 이 리뷰는 최상 등급이다. `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier top` 이 낸 값을 Agent 호출의 `model` · `effort` 칸에 싣는다.
 
 - [ ] **Step 2: 리뷰의 지적을 처리한다**
 
@@ -1637,7 +1637,7 @@ git commit -m "chore(spec-distill): 판을 올리고 CHANGELOG 와 지운 테스
 리뷰가 낸 AC 줄을 `<임시 폴더>/ac-report.md` 에 옮긴다. AC1 – AC13 이 한 줄씩이다. AC13 의 「전체 테스트를 기본 브랜치와 대조」 는 머지 준비가 도는 것이라, 여기서는 과제마다의 닿는 테스트 결과와 `claude plugin validate` · 판 · CHANGELOG 를 근거로 적고 전체 대조가 남았다고 적는다.
 
 ```bash
-python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/front-stage-text-strip/docs/superpowers/specs/2026-12-23-front-stage-text-strip-design.md <임시 폴더>/ac-report.md
+python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-23-front-stage-text-strip-design.md <임시 폴더>/ac-report.md
 ```
 
 Expected: 첫 줄이 빠진 AC 가 없다고 낸다. 경고가 있으면 PR 을 만들기 전에 그 경고를 글자 그대로 리더에게 보여 사용자가 보게 한다.

@@ -1385,7 +1385,7 @@ repo_claims:
 
 ### 조사 9 — repo-researcher · R7 · 묶음 5
 
-옆 세션 인터뷰 현황 조사 결과다. 모든 path 는 옆 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/conductor-context-economy` 기준 상대경로다.
+옆 세션 인터뷰 현황 조사 결과다. 모든 path 는 옆 워크트리 `.claude/worktrees/conductor-context-economy` 기준 상대경로다.
 
 ## 요약
 - **진행 단계:** `phase: 1`, R5 까지 답을 받았다. brief 파일은 아직 없고 파일은 셋이다: seed(`2026-11-13-…-interview.md`), audit(`…-interview.audit.md`), state(`2026-11-14-…-brief-interview.state.md`). saturation_log 는 비어 있다. 조사 호출은 60 중 7 회 썼다. 끝의 `## audit §2 대기 줄` 절은 비어 있다.

@@ -499,7 +499,7 @@ T4의 스윕 대상은 식별자만이 아니라 **같은 것을 다른 이름�
 
 **Implicit context** (Constraints에 안 박힌, 작업에 필요한 외부 사실):
 
-- 작업 위치는 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+spec-distill-arm-once`, 브랜치 `worktree-feature+spec-distill-arm-once`, 기준 커밋 `e45619b`. 모든 편집을 이 절대경로 아래에서 수행한다
+- 작업 위치는 워크트리 `.claude/worktrees/feature+spec-distill-arm-once`, 브랜치 `worktree-feature+spec-distill-arm-once`, 기준 커밋 `e45619b`. 모든 편집을 이 절대경로 아래에서 수행한다
 - 상태 파일은 `state_path.py`가 `git rev-parse --git-common-dir`로 해석하므로 워크트리에서도 **main repo의 `.claude/spec-distill/`**을 가리킨다 (실측 확인)
 - `suppress_state`·`review_lock`·`cancel_review` 참조는 **전부 spec-distill 내부**다. 크로스-플러그인 커플링 없음 (리포 루트 `docs/` 아래 과거 plan/spec의 언급은 역사 기록이라 스코프 밖)
 - 이 워크트리에서 `test_hook_output_schema.py`의 cross-resolver 테스트는 **환경 의존으로 red**다(python은 main repo `.claude/`, bash는 워크트리 `.claude/`로 해석). 회귀로 오인하지 말 것

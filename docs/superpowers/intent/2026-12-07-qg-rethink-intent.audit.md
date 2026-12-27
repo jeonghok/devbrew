@@ -256,7 +256,7 @@ qg 방식, 네이티브가 아니어서 이런건가? 상세본 통합 html 처�
 > - 「플러그인 · 플랫폼 · 스킬 같은 것」으로 「등」의 열림이 되살아났다.
 > - 과금 문장은 「확인하지 않았다」는 질문으로 바뀌었다. 이전 라운드의 두 지적은 모두 반영됐다.
 > - 없애는 것의 대가와 제외 기준 셋의 풀이는 audit 의 「선택지 설명에 적혀 있던 뜻」 줄과 맞는다.
-> - 근거로 읽은 파일: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md (124줄 「선택지 설명에 적혀 있던 뜻」).
+> - 근거로 읽은 파일: docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md (124줄 「선택지 설명에 적혀 있던 뜻」).
 
 ### 라운드 2 — codex
 
@@ -288,7 +288,7 @@ qg 방식, 네이티브가 아니어서 이런건가? 상세본 통합 html 처�
 > - 「(사용자 확인)」이 붙은 문장마다 라운드 2–4 의 「고름」 풀이와 맞춰 봤다.
 > - 사용자가 적은 말 둘(「완성도 더 높은건 있으려나」 · 「텔레메트리들 꺼야지」)과 원문의 요구(오늘 기준 · 플러그인/플랫폼/스킬 · 네이티브 여부)도 초안에 반영돼 있음을 확인했다.
 >
-> 참고한 파일: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md (124행)
+> 참고한 파일: docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md (124행)
 
 ### 라운드 3 — 탐지 1 (doc-critic)
 
@@ -317,7 +317,7 @@ qg 방식, 네이티브가 아니어서 이런건가? 상세본 통합 html 처�
 >
 > **근거로 읽은 파일**
 >
-> `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md` 의 124행 「선택지 설명에 적혀 있던 뜻」입니다. 리뷰 2라운드 뒤에 남길 기능 넷의 설명이 이 줄에 덧붙었습니다.
+> `docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md` 의 124행 「선택지 설명에 적혀 있던 뜻」입니다. 리뷰 2라운드 뒤에 남길 기능 넷의 설명이 이 줄에 덧붙었습니다.
 
 ### 라운드 3 — codex
 

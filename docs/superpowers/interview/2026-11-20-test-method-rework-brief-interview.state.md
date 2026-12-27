@@ -1304,7 +1304,7 @@ unanswered: "전수가 아니라 표본이다. 표본: spec-distill 13 · qualit
 (주문: 이 주제가 요구하는 파생 차원과 소홀한 차원 제안 · seed 의 «다시 검증할 것» 가운데 레포로 확인되는 항목. agent 가 낸 id 는 임시값이다.)
 
 ~~~~
-계약(`<claims_contract>`)을 받았으니 아래 주장들은 그 계약을 따른다. 맷 포콕 설치본은 넘겨받은 경로 `/Users/jeonghokim/.claude/plugins/cache/mattpocock/mattpocock-skills/1.3.2/skills/` 에 없었다(Read 결과 "File does not exist", Glob 0건). 실제 설치본은 `/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/1.3.1/skills/engineering/tdd/` 에 있고 그 자리를 읽었다. 레포 밖 경로라서 그 주장(RC1·RC2)은 절대경로로 적었다. orchestrator 가 레포 주장으로 받을지, 웹 주장(E1)으로 대신할지 고르면 된다.
+계약(`<claims_contract>`)을 받았으니 아래 주장들은 그 계약을 따른다. 맷 포콕 설치본은 넘겨받은 경로 `~/.claude/plugins/cache/mattpocock/mattpocock-skills/1.3.2/skills/` 에 없었다(Read 결과 "File does not exist", Glob 0건). 실제 설치본은 `~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/1.3.1/skills/engineering/tdd/` 에 있고 그 자리를 읽었다. 레포 밖 경로라서 그 주장(RC1·RC2)은 절대경로로 적었다. orchestrator 가 레포 주장으로 받을지, 웹 주장(E1)으로 대신할지 고르면 된다.
 
 ```yaml
 derived_dimensions:
@@ -1353,13 +1353,13 @@ evidence:
     certainty: uncertain
 repo_claims:
   - id: RC1
-    path: "/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/1.3.1/skills/engineering/  (레포 밖 설치본)"
+    path: "~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/1.3.1/skills/engineering/  (레포 밖 설치본)"
     anchor: "name: tdd · code-review · codebase-design · diagnosing-bugs"
     claim: "넘겨받은 경로(mattpocock/mattpocock-skills/1.3.2)에는 설치본이 없다. 실제 설치본은 claude-plugins-official 아래 1.3.1 이다. 같은 플러그인에 tdd 말고도 code-review · codebase-design · diagnosing-bugs 등 서른 개 넘는 skill 이 있다. 테스트를 직접 다루는 것은 tdd(SKILL.md · tests.md · mocking.md)뿐이다. code-review SKILL.md 에는 'test' 낱말이 0건이다. tdd frontmatter 에는 disable-model-invocation 이 없어서 모델이 직접 부를 수 있다. 2026-11-14 조사 state 에는 '이 기계 플러그인 캐시에 설치본이 없어'라고 적혀 있는데, 지금은 맞지 않는다."
     touches: []
     decides: [OQ1, OQ9]
   - id: RC2
-    path: "/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/1.3.1/skills/engineering/tdd/SKILL.md  (레포 밖 설치본)"
+    path: "~/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/1.3.1/skills/engineering/tdd/SKILL.md  (레포 밖 설치본)"
     anchor: "## Seams: where tests go · ## Anti-patterns · ## Rules of the loop"
     line: 22
     claim: "본문은 문제 넷보다 넓다. 사용자와 미리 합의한 이음매에서만 테스트한다(이음매마다 '잡는 것 · 놓치는 것' 한 줄씩). 피할 것 셋이 있다. 루프 규칙 셋이 있다. tests.md 는 테스트당 논리 단언 하나를 권하고, 기대값은 '독립된 진실원(알려진 리터럴 · 풀어 쓴 예 · 스펙)'에서 오라고 한다. 흉내 내기는 mocking.md 로 따로 뺐다."
@@ -1483,7 +1483,7 @@ repo_claims:
     touches: []
     decides: [OQ6, OQ10]
   - id: RC24
-    path: "/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/writing-plans/SKILL.md  (레포 밖 설치본)"
+    path: "~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/writing-plans/SKILL.md  (레포 밖 설치본)"
     anchor: "- [ ] **Step 1: Write the failing test** · In existing codebases, follow established patterns."
     line: 108
     claim: "계획 과제의 틀은 Step 1 에 실패하는 테스트 코드를 싣고, 구현은 시그니처와 한 줄 접근만 적는다. 그래서 계획 하나에 과제마다 테스트가 미리 다 쓰인다(수평 자르기의 원천). Review Focus 절은 실패 방식 다섯마다 테스트를 하나씩 더하라고 한다. 30행 '있는 패턴을 따른다' 때문에 지금의 무거운 테스트가 다음 계획의 본보기가 된다. 있는 테스트를 정리하면 이 본보기도 바뀐다."
@@ -1768,15 +1768,15 @@ Sources:
 - [promptfoo regression evals in CI/CD](https://medium.com/@alexrodriguesj/testing-llm-prompts-like-code-regression-evals-in-ci-cd-with-promptfoo-5242b4dcb9be)
 
 관련 파일(절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/quality-gates/tests/test_security_reviewer_persona.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/quality-gates/tests/test_agent_tools_lock_mutation.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/tools/suite/run-all.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/spec-distill/scripts/merge_check.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/plugin-authoring.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/spec-distill/references/conductor-dispatch.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/spec-distill/tests/test_conductor_dispatch_reference.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/quality-gates/tests/test_codex_backward_compat.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh
+- plugins/quality-gates/tests/test_security_reviewer_persona.sh
+- plugins/quality-gates/tests/test_agent_tools_lock_mutation.sh
+- tools/suite/run-all.sh
+- plugins/spec-distill/scripts/merge_check.py
+- docs/plugin-authoring.md
+- plugins/spec-distill/references/conductor-dispatch.md
+- plugins/spec-distill/tests/test_conductor_dispatch_reference.sh
+- plugins/quality-gates/tests/test_codex_backward_compat.sh
+- plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh
 ~~~~
 
 ### 조사 8 — steelman-builder · R1 · 묶음 3
@@ -1883,12 +1883,12 @@ Sources:
 - [Arko, You should delete tests](https://andre.arko.net/2025/06/30/you-should-delete-tests/)
 
 읽은 레포 파일(모두 절대경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/spec-distill/scripts/merge_check.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/quality-gates/tests/test_codex_backward_compat.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/shared/tests/test_no_new_duplication.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/shared/tests/test_charter_citations.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/plugin-authoring.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/philosophy/devbrew-harness-philosophy.md
+- plugins/spec-distill/scripts/merge_check.py
+- plugins/quality-gates/tests/test_codex_backward_compat.sh
+- shared/tests/test_no_new_duplication.sh
+- shared/tests/test_charter_citations.sh
+- docs/plugin-authoring.md
+- docs/philosophy/devbrew-harness-philosophy.md
 ~~~~
 
 ### 조사 6 — orchestrator · R1 · 묶음 2

@@ -26,7 +26,7 @@ next_phase: superpowers:writing-plans
 설계의 제약이다. **재결정 규약: confirmed 항목은 근거가 있으면 보고한 뒤 재결정할 수 있고, 임의 변경은 금지다.**
 
 (2) 작업 위치: 브랜치 `feature/plain-language-voice`, 워크트리
-`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice`, base `77371d41`(#186 머지).
+`.claude/worktrees/plain-language-voice`, base `77371d41`(#186 머지).
 
 (3) brief 가 열어 둔 질문(OQ10~OQ20)은 이 설계의 brainstorming 에서 사용자가 고르거나 근거로 정했다 —
 「결정 기록」 B1~B10.
@@ -485,7 +485,7 @@ devbrew 가 돌 때 사람에게 보이는 글을 처음 보는 사람이 한 �
 3. **양 측정.**
    - **측정 대상 고정(2026-10-08).** 세션 기록 목록을 경로·크기·수정 시각으로 고정해 두었다:
      `~/.claude/sdd-mirror/plain-language-output/transcript-manifest-2026-10-08.tsv`(594개 —
-     `~/.claude/projects/-Users-jeonghokim-Downloads-devbrew*/` 바로 아래 `*.jsonl`). 조사 중간 자료
+     `~/.claude/projects/-Users-<이름>-Downloads-devbrew*/` 바로 아래 `*.jsonl`). 조사 중간 자료
      (`complaints.txt` · `c3.txt` · `research-notes.md`)도 같은 폴더에 있다. 기록 본문은 사용자 폴더에 그대로 있고
      리포에 넣지 않는다.
    - **아래 숫자는 참고값이다.** 2026-10-08 조사 에이전트가 즉석 코드로 낸 값이고 그 코드는 남지 않았다. 에이전트가
