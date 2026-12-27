@@ -289,20 +289,23 @@ class Reader:
         return human_lines.Scope(self.git, self.team, job, tip, lines, self.gate_on(), self.sessions())
 
     def read(self, tree, path: str):
-        return self.read_default(path) if tree is None else self.git.blob(tree, path)
+        return self.read_default(path) if tree is None else self.git.file_text(tree, path)
 
     def _has(self, tree, path: str) -> bool:
         return self.read_default(path) is not None if tree is None else self.git.exists(tree, path)
 
     def _absent(self, tree, path: str) -> bool:
-        """확인된 없음만 참이다 — 있는데 못 읽음 · git 실패 · 사본을 물을 길 없음은 거짓."""
+        """확인된 없음만 참이다(가리키는 파일이 없는 링크도 없음이다) — 있는데 못 읽음 · git 실패 · 사본을 물을 길 없음은 거짓."""
         if tree is None:
             return self.absent_default is not None and self.absent_default(path)
-        return self.git.absent(tree, path)
+        return self.git.absent(tree, path) or bool(self.git.dangling(tree, path))
 
     def _unread(self, tree, path: str) -> str:
-        """「<경로> 를 읽지 못했다」 — 로드맵을 읽은 사본에서 그 까닭을 알면 끝에 붙인다."""
-        why = self.why_default(path) if tree is None and self.why_default is not None else ""
+        """「<경로> 를 읽지 못했다」 — 까닭을 알면 끝에 붙인다."""
+        if tree is not None:
+            why = self.git.dangling(tree, path)
+        else:
+            why = self.why_default(path) if self.why_default is not None else ""
         return "%s 를 읽지 못했다" % path + (" — %s" % why if why else "")
 
     def flow(self, block: dict) -> str:
@@ -332,7 +335,7 @@ class Reader:
         path = self.team.intent(block["id"])
         text = self.read(tree, path)
         if text is None:
-            return None, "%s 를 읽지 못했다" % path
+            return None, self._unread(tree, path)
         return self._approval(text)
 
     def planned(self, tree, block: dict) -> bool:
@@ -509,7 +512,7 @@ class Reader:
             return UNKNOWN, shallow, specs, plans
         intent = self.read(tip, intent_path)
         if intent is None:
-            return UNKNOWN, "%s 를 읽지 못했다" % intent_path, specs, plans
+            return UNKNOWN, self._unread(tip, intent_path), specs, plans
         block["notes"].extend(self.stale(tip, block))
         block["notes"].extend(self.shape_notes(tip, block, number, plain))
         try:

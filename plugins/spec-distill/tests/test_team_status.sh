@@ -706,6 +706,23 @@ assert_contains "$(js "$T/gitfail.json" "[b['warnings'] for b in r['blocks'] if 
   "넘김: git 실패를 INTENT.md 없음으로 세지 않는다(경고)"
 assert_contains "$(js "$T/gitfail.json" "r['unknown_reasons']")" "git 읽기 실패 — git cat-file 실패(rc 128): fatal: 객체를 읽지 못했다(흉내)" \
   "넘김: 그 git 실패가 검사 불가 사유에 남는다"
+# 커밋에 든 끊어진 링크 · 없는 객체 — 기본 브랜치에서 읽어도 까닭을 말한다. INTENT.md 의 끊어진 링크는 작업 트리에서처럼 없음과 같다
+E3J="$TM/jobs/E3"; E3SRC_SAID="[e for e in r['format_errors'] if e.startswith('E3 번호 파일')]"
+g rm -q -- "$E3J/INTENT.md" && ln -s nowhere.md "$W/$E3J/INTENT.md" && g add "$E3J/INTENT.md" && step "E3 INTENT.md 가 끊어진 링크(기본 브랜치)" || fail_step "E3 INTENT.md 가 끊어진 링크"
+assert_contains "$(notes E3)" "$E3J/INTENT.md 를 읽지 못했다 — 가리키는 파일이 없는 링크" "까닭: 커밋에 든 끊어진 INTENT.md 링크라고 말한다"
+assert_eq "$(rc) · $(blk E3 warnings)" "${before_rc} · []" "까닭: 끊어진 INTENT.md 링크 — 종료 코드는 없는 파일일 때와 같다"
+back "$MAIN_AT"
+g rm -q -- "$E3J/sources.md" && ln -s nowhere.md "$W/$E3J/sources.md" && g add "$E3J/sources.md" && step "E3 번호 파일이 끊어진 링크(기본 브랜치)" || fail_step "E3 번호 파일이 끊어진 링크"
+assert_eq "$(js "$T/s.json" "$E3SRC_SAID") · $(rc)" "['E3 번호 파일을 읽지 못했다: $E3J/sources.md — 가리키는 파일이 없는 링크'] · 3" "까닭: 커밋에 든 끊어진 번호 파일 링크라고 말한다(3)"
+back "$MAIN_AT"
+printf '#!/bin/bash\nfor a in "$@"; do case "$a" in *:%s) echo "fatal: 객체를 읽지 못했다(흉내)" >&2; exit 128 ;; esac; done\nexec %s "$@"\n' \
+  "$E3J/sources.md" "$(command -v git)" > "$T/gitfail/git"
+GF_RC=0; (cd "$W" && PATH="$T/gitfail:$PATH" python3 "$RS" "$RM" --json) > "$T/gitfail.json" 2>/dev/null || GF_RC=$?
+assert_eq "${GF_RC} · $(js "$T/gitfail.json" "$E3SRC_SAID")" "3 · ['E3 번호 파일을 읽지 못했다: $E3J/sources.md']" "까닭: git 이 번호 파일을 읽지 못한 것을 없다고 하지 않는다"
+assert_contains "$(js "$T/gitfail.json" "r['unknown_reasons']")" "git 읽기 실패 — git cat-file 실패(rc 128): fatal: 객체를 읽지 못했다(흉내)" "까닭: 번호 파일에서 멈춰도 git 실패를 말한다"
+g checkout -q feature/tm-e1 && g rm -q -- "$J1/INTENT.md" && ln -s nowhere.md "$W/$J1/INTENT.md" && g add "$J1/INTENT.md" && step "INTENT.md 가 끊어진 링크(브랜치 끝)" || fail_step "INTENT.md 가 끊어진 링크(브랜치 끝)"
+assert_eq "$(st E1) · $(why E1) · $(rc)" "알 수 없음 · $J1/INTENT.md 를 읽지 못했다 — 가리키는 파일이 없는 링크 · 3" "까닭: 브랜치 끝의 끊어진 INTENT.md 링크 — 없는 파일과 같은 단계 · 종료 코드"
+back "$RECEIVED_AT"; g checkout -q main
 # 넘김 —과제 폴더 design.md 의 미룸 행 · 받는 과제 INTENT.md 의 넘김 확인 줄
 HO="[(h['giver'], h['receiver'], h['state'], h['basis']) for h in r['handoffs'] if h['item']=='넘길 일']"
 g checkout -q feature/tm-e1 && printf '| 넘길 일 | 이유 | E3 |\n' >> "$W/$J1/design.md" && step "E1 미룸 한 행" || fail_step "E1 미룸 한 행"

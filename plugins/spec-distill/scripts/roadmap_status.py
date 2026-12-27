@@ -122,12 +122,12 @@ class Git:
         rc, out, _err = self.run_err(*args)
         return rc, out
 
-    def run_err(self, *args, env=None):
+    def run_err(self, *args, env=None, text=None):
         if not args or args[0] not in GIT_ALLOWED:
             raise RuntimeError("허용하지 않은 git 하위 명령: %r" % (args[:1],))
         try:
             proc = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=self.cwd,
-                                  env=self.env if env is None else env, stdin=subprocess.DEVNULL,
+                                  env=self.env if env is None else env, input=(text or "").encode("utf-8"),
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         except OSError as exc:
             raise RuntimeError("git 을 실행하지 못했다: %s" % exc)
@@ -152,6 +152,19 @@ class Git:
 
     def exists(self, rev: str, path: str) -> bool:
         return self.run("cat-file", "-e", "%s:%s" % (rev, path))[0] == 0
+
+    def dangling(self, rev: str, path: str) -> str:
+        """그 트리의 경로가 링크이고 가리키는 것이 그 트리에 없으면 그 까닭 글(DANGLING), 아니면 빈 글. 트리 밖을 가리키는
+        링크는 알 수 없어 빈 글이다."""
+        _rc, out, _err = self.run_err("cat-file", "--batch-check", "--follow-symlinks", text="%s:%s\n" % (rev, path))
+        return DANGLING if out.startswith("dangling ") else ""
+
+    def file_text(self, rev: str, path: str):
+        """blob 과 같되, 가리키는 파일이 없는 링크면 None — 링크의 블롭은 가리키는 경로 글이라 파일의 글로 읽으면 안 된다."""
+        text = self.blob(rev, path)
+        if text is not None and "\n" not in text and self.dangling(rev, path):   # 줄바꿈이 있는 글은 링크가 아니다 — git 을 더 부르지 않는다
+            return None
+        return text
 
     def absent(self, rev: str, path: str) -> bool:
         """확인된 부재만 참이다 — 그 트리에 경로가 없다고 git 이 말할 때. 객체 손상 · 잘못된 rev 같은 다른 실패는
@@ -347,10 +360,11 @@ class Source:
     def __init__(self, git: Git, rev=None, root=None, label=None):
         self.git, self.rev, self.root = git, rev, root
         self.label = label or ("기본 브랜치" if rev else "작업 트리")
+        self.team = False   # 새 형식으로 확인되면 참 — 커밋에서 읽을 때도 못 읽은 까닭을 가린다(옛 형식의 출력은 그대로다)
 
     def read(self, path: str):
         if self.rev:
-            return self.git.blob(self.rev, path)
+            return (self.git.file_text if self.team else self.git.blob)(self.rev, path)
         try:
             return Path(self.root, path).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
@@ -360,14 +374,14 @@ class Source:
         """사본에 그 경로가 있는가 — 읽을 수 있는지와는 따로 묻는다. 작업 트리에서는 가리키는 파일이 없는 링크도, 권한 같은
         오류로 있는지 알 수 없는 경로도 참이다(「없다」 가 아니라 「읽지 못했다」 다)."""
         if self.rev:
-            return self.git.exists(self.rev, path)
+            return not self.git.absent(self.rev, path) if self.team else self.git.exists(self.rev, path)
         return not self.absent(path) or Path(self.root, path).is_symlink()
 
     def absent(self, path: str) -> bool:
         """사본에 그 경로의 파일이 없다고 확인됐는가 — 기본 브랜치 사본은 git.absent(다른 git 실패는 거짓 · failures 에 남는다).
-        작업 트리에서는 가리키는 파일이 없는 링크도 참이고, 권한 같은 오류로 알 수 없으면 거짓이다."""
+        가리키는 파일이 없는 링크도 참이고(기본 브랜치 사본은 새 형식일 때만), 작업 트리에서 권한 같은 오류로 알 수 없으면 거짓이다."""
         if self.rev:
-            return self.git.absent(self.rev, path)
+            return self.git.absent(self.rev, path) or (self.team and bool(self.git.dangling(self.rev, path)))
         try:
             Path(self.root, path).stat()   # Path.exists 는 파이썬 판에 따라 권한 오류를 「없음」 으로 낸다
         except OSError as exc:
@@ -375,9 +389,10 @@ class Source:
         return False
 
     def why(self, path: str) -> str:
-        """작업 트리 사본에서 그 경로를 읽지 못한 까닭. 까닭이 없거나 git 커밋을 읽는 사본이면 빈 글."""
+        """그 경로를 읽지 못한 까닭 — 모르면 빈 글. 기본 브랜치 사본은 새 형식의 가리키는 파일이 없는 링크만 안다
+        (git 이 실패한 것은 failures 에 남는다)."""
         if self.rev:
-            return ""
+            return self.git.dangling(self.rev, path) if self.team else ""
         target = Path(self.root, path)
         try:
             target.read_text(encoding="utf-8")
@@ -1367,14 +1382,17 @@ def build(git: Git, args) -> dict:
         return report
 
     roadmap_dir = rel.rsplit("/", 1)[0] if "/" in rel else "."
+    src.team = layout == team_layout.LAYOUT_TEAM
     exists, why = src.exists, src.why
-    if layout != team_layout.LAYOUT_TEAM:   # 옛 형식의 출력은 그대로다 — 가리키는 파일이 없는 링크인 묶음은 「묶음 없음」 경고다
+    if not src.team:   # 옛 형식의 출력은 그대로다 — 가리키는 파일이 없는 링크인 묶음은 「묶음 없음」 경고다
         why = None
         if not src.rev:
             exists = lambda path: not src.absent(path)  # noqa: E731
     bundles, union, errs = collect_assigned(blocks, meta, rel, src.read, exists, why=why)
     report["format_errors"].extend(errs)
     if report["format_errors"]:
+        if src.team:
+            report["unknown_reasons"] += [unread_line(f) for f in git.failures]
         return report
 
     brief_path = unquote(meta["source_brief"])
