@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - **재결정 규약** — confirmed 항목은 근거 있으면 보고 후 재결정 가능하고 임의 변경은 금지다. brief 의 C1~C15 · D7~D22 가 제약이다. 이 계획의 어떤 단계가 그것과 충돌하면 멈추고 보고한다.
-- **작업 위치** — 워크트리 절대경로 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/resolve-audits`, 브랜치 `feature/resolve-audits`. subagent 에게는 이 절대경로를 매번 못 박아 준다(동명 파일을 메인 체크아웃에 커밋하는 사고 방지). 모든 명령은 이 디렉토리를 cwd 로 돈다.
+- **작업 위치** — 워크트리 절대경로 `.claude/worktrees/resolve-audits`, 브랜치 `feature/resolve-audits`. subagent 에게는 이 절대경로를 매번 못 박아 준다(동명 파일을 메인 체크아웃에 커밋하는 사고 방지). 모든 명령은 이 디렉토리를 cwd 로 돈다.
 - **git** — 브랜치 최신화는 merge(rebase 금지). 커밋은 경로를 지정해서 한다(`git add <경로들>` 후 `git commit`, 또는 `git commit -- <경로>`) — `git add -A` · `git add .` 금지. 커밋 메시지는 Conventional Commits 이고 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` 한 줄. 기존 스태시 스택을 건드리지 않는다.
 - **Python** — 새·수정 코드는 파일 읽기·쓰기에 `encoding="utf-8"` 를 명시한다(`plugins/quality-gates/tests/test_utf8_explicit.py` 가 `plugins/*/scripts/*.py` 를 잰다). 스크립트 안에 `"python3"` 문자열 리터럴을 두지 않는다(`shared/tests/test_python_floor.sh` 축 E). 비신뢰 입력 정규식은 `fullmatch`. Python 3.9 에서 돌아야 한다(`from __future__ import annotations`).
 - **테스트 실행** — Python 은 그 `tests/` 디렉토리에서 `python3 -m unittest -v <모듈>`. 셸 테스트는 리포 루트에서 `bash <경로>`(실행비트와 무관하게). node 는 `node --test --test-reporter=tap <파일>`. `plugins/quality-gates/tests/spike/` 는 codex 를 실제로 태우므로 돌리지 않는다.
@@ -49,7 +49,7 @@
 2026-09-28 측정: 이 브랜치의 base `6f41a6e1` 뒤로 origin/main 이 53커밋(#181~#184) 움직였고, `git merge-tree` 는 충돌 없음이었다. 계획이 건드리는 파일 중 main 이 바꾼 것은 `plugins/spec-distill/skills/framing-requests/SKILL.md` 하나이며 `## degrade 채널` 절은 그대로다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/resolve-audits
+cd .claude/worktrees/resolve-audits
 mkdir -p ~/.claude/sdd-mirror/resolve-audits
 git status --porcelain            # 빈 출력이어야 한다
 git fetch origin main
@@ -76,7 +76,7 @@ CONFLICT 가 나오면 merge 하지 말고 멈춰 보고한다.
 # `python3 -m unittest -v <모듈>` 로, node 는 `--test-reporter=tap` 으로 돈다.
 # spike/ 는 codex 를 실제로 태우므로 제외한다.
 set -u
-REPO=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/resolve-audits
+REPO=.claude/worktrees/resolve-audits
 OUT="${SUITE_OUT:-$HOME/.claude/sdd-mirror/resolve-audits}"
 LABEL="${1:?usage: run-suite.sh <label> [prefix]}"
 FILTER="${2:-}"
@@ -1167,7 +1167,7 @@ git show --stat HEAD | tail -3      # 파일 수 = 삭제 18 + 수정 2
 `~/.claude/sdd-mirror/resolve-audits/check-ac11.sh` 에 쓴다:
 
 ```bash
-F=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/resolve-audits/plugins/project-init/templates/trunk-based/branch-strategy.md
+F=plugins/project-init/templates/trunk-based/branch-strategy.md
 STEP1="$(awk '/^### Pattern B/{p=1} p && /^```bash/{b=1; next} b && /^# 2\./{exit} b {print}' "$F")"
 [ -n "$STEP1" ] || { echo "RED: step 1 추출이 비었다"; exit 1; }
 rc=0
@@ -1226,7 +1226,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 `~/.claude/sdd-mirror/resolve-audits/check-ac12.sh`:
 
 ```bash
-F=/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/resolve-audits/plugins/project-init/commands/project-init.md
+F=plugins/project-init/commands/project-init.md
 ROW="$(grep -F '**S4 (AGENTS exists' "$F")"
 RULE="$(grep '^비-관리 컨텐츠 (다른 헤딩' "$F")"
 rc=0
@@ -1561,7 +1561,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ## Task 15: 최종 검증 · PR 본문 · memory (AC2 · AC3 · AC18)
 
 **Files:**
-- Modify: `~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/*.md`(리포 밖) · `MEMORY.md`
+- Modify: `~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/*.md`(리포 밖) · `MEMORY.md`
 
 **Interfaces:**
 - Consumes: Task 0 의 `run-suite.sh` · `baseline/` · Task 7 의 `sweep-judged.md`.
@@ -1599,7 +1599,7 @@ Task 1·3·4·5·7·11·12·13 의 변이를 모두 돌렸는지 표로 적는�
 - [ ] **Step 4: auto-memory 포인터 갱신 (AC18)**
 
 ```bash
-grep -rnE 'docs/(archive/)?audits' ~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/
+grep -rnE 'docs/(archive/)?audits' ~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/
 ```
 
 계획 작성 때 13파일 22줄이었다. 줄마다: 그 포인터가 **사실의 출처**면 `git show 6f41a6e1:<경로>` 형태로 바꾼다(삭제된 파일은 그 커밋에 남아 있다), 「여기서 찾아라」 식 **장소 안내**면 그 안내를 지우거나 「git 이력(`git log -S`)」으로 바꾼다. `MEMORY.md` 의 줄(「재측정 전에 리포 축적물을 훑어라」 — `docs/audits/` 언급)도 같은 규칙으로 고친다. 끝나고 같은 grep 이 `6f41a6e1:` 형태 말고는 0줄이어야 한다. `project_resolve_audits.md` 를 「구현 완료 · PR 대기」로 갱신한다.

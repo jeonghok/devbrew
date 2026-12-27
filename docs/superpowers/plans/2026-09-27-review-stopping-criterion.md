@@ -118,7 +118,7 @@
 - [ ] **Step 1: 브랜치 · base 이동량 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git status --porcelain            # 비어 있어야 한다
 git rev-parse --abbrev-ref HEAD   # feature/review-stopping-criterion
 git fetch -q origin && git log --oneline HEAD..origin/main | wc -l

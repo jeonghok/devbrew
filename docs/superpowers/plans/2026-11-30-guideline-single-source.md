@@ -26,9 +26,9 @@
 - 테스트는 `docs/testing.md` 를 따른다 — 하나씩 쓰고 실패를 먼저 본다. 끄기 변수 줄을 재는 확인은 보안 갈래다(변이 넷 + 양성 대조).
 - 판 올림은 PR 하나에 한 번, 넷 다 patch. 머지 때 기본 브랜치의 판이 달라져 있으면 그 위의 다음 patch 를 쓴다.
 - 커밋은 Conventional Commits(`type(scope): 한국어 설명`), 경로를 이름으로 준 pathspec 커밋이다(`git add -A` · `git stash` 금지).
-- 임시 폴더: `TMPDIR=/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/tmp/plan-E1`. 공유 임시 폴더를 글롭으로 지우지 않는다.
+- 임시 폴더: `TMPDIR=.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/tmp/plan-E1`. 공유 임시 폴더를 글롭으로 지우지 않는다.
 - 과제 안에서는 그 과제가 고친 테스트 파일과 아래 「과제마다 돌리는 테스트」 만 돌린다. **전체 스위트는 과제에서 돌리지 않는다** — 지휘자의 머지 전 대조가 한 번 돈다. 전체 스위트를 돌려야 하면 이 줄로만 돌린다(지휘자 대조와 같은 공유 잠금):
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.5"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner plan-E1 --wait <초> -- bash -c '<스위트 명령>'` — 못 잡으면 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다.
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/9.3.5"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner plan-E1 --wait <초> -- bash -c '<스위트 명령>'` — 못 잡으면 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다.
 - 셸 함정: Bash 도구 셸은 zsh 다 — 복합 명령 · 변이 스크립트는 파일로 써서 `bash <파일>` 로 돌린다. 변이 전에 커밋하고, 되돌림은 `git checkout HEAD -- <파일>` 뒤 `git diff HEAD -- <파일>` 가 비었는지 본다. 파이썬 변이는 `PYTHONDONTWRITEBYTECODE=1` 로 돈다.
 
 **과제마다 돌리는 테스트(설계 Verification Plan 2 가 이름으로 든 것):** `shared/tests/test_copy_of_contract.sh` · `plugins/project-init/tests/test_post_tool_use.py` · `plugins/project-init/tests/test_post_tool_use_branch.sh` · `plugins/project-init/tests/test_no_write_matcher_hooks.sh` · `plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh` · `shared/tests/test_invocation_surface.sh` · `shared/tests/test_window_phrases.sh`. 셸 테스트는 `bash <경로>`, 파이썬은 `python3 <경로>` 로 돌린다.
@@ -209,7 +209,7 @@ git ls-files -s -- 'plugins/*/references/plain-language.md'   # 넷 다 120000
 | 자리 바꾸기(형태) | `main` 이 끄기 변수 줄을 감시줄 **앞**(지침과 감시줄 사이)에 쓴다 | 남음 · 은퇴 예정 · 은퇴 확인 RED(뗀 나머지에 끄기 변수 줄이 없다) |
 | 양성 대조 | 변이 없이 같은 명령 | 전부 통과 |
 
-다섯의 결과(변이 · RED 확인 이름 · 양성 대조 통과 줄)를 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E1/impl-security-mutations.md` 에 적는다 — PR 본문이 이것을 싣는다(AC9). 「자리 바꾸기」 가 RED 가 아니면 멈추고 보고한다(Review Focus 5).
+다섯의 결과(변이 · RED 확인 이름 · 양성 대조 통과 줄)를 `.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E1/impl-security-mutations.md` 에 적는다 — PR 본문이 이것을 싣는다(AC9). 「자리 바꾸기」 가 RED 가 아니면 멈추고 보고한다(Review Focus 5).
 
 - [ ] **Step 12: 과제마다 돌리는 테스트를 돌린다**
 
@@ -455,7 +455,7 @@ git commit -m "docs(plugins): 공통 지침을 사전 검사 줄이 싣는다고
 
 - [ ] **Step 5: 결과를 보고 파일에 적는다**
 
-`/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E1/impl-install-check.md` 에 셋(실렸다 · 남았다 · 보였다)마다 잰 명령 · 찾은 줄 · 판정을 적는다. 셋 가운데 하나라도 아니면 멈추고 지휘자에게 알린다 — 설계 Approaches 로 돌아가 사용자와 다시 정한다.
+`.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E1/impl-install-check.md` 에 셋(실렸다 · 남았다 · 보였다)마다 잰 명령 · 찾은 줄 · 판정을 적는다. 셋 가운데 하나라도 아니면 멈추고 지휘자에게 알린다 — 설계 Approaches 로 돌아가 사용자와 다시 정한다.
 
 ---
 
@@ -467,10 +467,10 @@ git commit -m "docs(plugins): 공통 지침을 사전 검사 줄이 싣는다고
   - 설계문서 `## Acceptance Criteria` 의 AC1–AC13 을 글자 그대로 싣고, AC 마다 한 줄씩 `AC1: 구현됨 — <근거>` 꼴(판정은 구현됨 · 미룸 · 빠짐 가운데 하나)로 보고하게 한다.
   - 설계 `## 있는 것 검토` 가 고른 것(`!` 사전 검사 줄 · `allowed-tools` 한 줄 · 마켓플레이스 안 링크의 풀림 · `shared/entry/entry_preflight.py`)을 실제로 썼는지, 같은 것을 다시 만들지 않았는지(새 스크립트 · 새 검사 · 새 사전 허용 줄이 없는지) 묻는다.
   - 끝에서 끝 흐름을 묻는다 — 링크 → 스크립트가 찾는 자리 → 출력 순서 → SKILL.md 의 `## 진입 단계` 가 「이 제목 바로 위」 에서 감시줄을 읽는 것.
-  - 리뷰어의 AC 보고는 git 이 추적하지 않는 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E1/final-review-ac.md` 에 적는다.
+  - 리뷰어의 AC 보고는 git 이 추적하지 않는 `.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E1/final-review-ac.md` 에 적는다.
 - **미룸.** 리뷰가 미룸 · 빠짐으로 낸 AC 와 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올려 커밋한다.
 - **PR 을 열기 전에.**
-  - `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.5/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/guideline-single-source/docs/superpowers/specs/2026-11-30-guideline-single-source-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E1/final-review-ac.md` 를 돌려 경고를 사용자에게 보인다.
+  - `python3 ~/.claude/plugins/cache/devbrew/spec-distill/9.3.5/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-30-guideline-single-source-design.md .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E1/final-review-ac.md` 를 돌려 경고를 사용자에게 보인다.
   - 이슈 337 후속 로드맵(`docs/superpowers/roadmaps/2026-11-29-issue-337-followup-brief/`)의 열린 브랜치들의 바뀐 파일과 이 브랜치의 바뀐 파일을 견주고, 겹치면 지휘자에게 알린다(설계 상류 · 하류 연계).
   - roadmap-status SKILL.md 를 고쳤으므로 그 평가 두 케이스를 돌린다 — `python3 tools/plugin-evals/run_evals.py plugins/spec-distill --case 'roadmap-status-*'`. 요약 줄 또는 「평가를 돌리지 못했다 — 이유」 를 PR 본문에 싣는다(`docs/testing.md` 「누가 언제」).
 - **PR 본문에 싣는 것.** 설계 `## 지울 테스트` 의 승인받은 표 그대로 · 보안 갈래 변이 보고(Task 2 Step 11) · 끄는 스위치 자리 확인의 실패 보기(Task 5 Step 2) · 옮긴 확인의 「아직 잡는다」 결과(Task 4 Step 3) · 사본에 기대던 그 밖의 확인을 고쳤으면 그 목록 · 설치본 손 확인(Task 7) · validate 결과. PR 번호가 나오면 `docs/removed-tests.md` 의 `PR #<번호>` 를 채워 커밋한다.

@@ -14,7 +14,7 @@
 
 이 절의 값은 모든 Task 의 요구에 암묵적으로 포함된다.
 
-- **작업 위치**: worktree `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass`. `main` repo(`/Users/jeonghokim/Downloads/devbrew`)에 커밋하지 않는다.
+- **작업 위치**: worktree `.claude/worktrees/hook-write-path-bypass`. `main` repo(`<레포 루트>`)에 커밋하지 않는다.
 - **브랜치**: PR 마다 `main` 에서 새로 분기. 현재 브랜치 `fix/hook-write-path-bypass` 는 설계 문서 전용이며 여기서 코드를 쌓지 않는다.
 - **Python 실행**: 시스템 `python3` = 3.9. `str | None` 런타임 표기는 금지 — 모든 신규 모듈은 `from __future__ import annotations` 로 시작한다.
 - **테스트 실행**: 셸 `bash plugins/<plugin>/tests/<file>.sh` / 파이썬 `cd plugins/<plugin>/tests && python3 -m unittest <module>` (`tests/` 에 `__init__.py` 가 없어 `discover` 는 `ImportError` 로 죽는다).
@@ -111,7 +111,7 @@ project-init 의 `docs-lint` 는 **옮겨가지 않고 사라진다.** 후임이
 - [ ] **Step 1: 세 스위트를 순서대로 돌려 결과를 파일에 적는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 git checkout main && git pull --ff-only 2>/dev/null || true
 OUT=docs/superpowers/plans/baseline-2026-08-23.md
 : > "$OUT"
@@ -243,7 +243,7 @@ Expected: PASS (3/3 ✓)
 - [ ] **Step 5: 락의 이빨을 mutation 으로 증명한다 (네 축)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 T=plugins/project-init/tests/test_no_write_matcher_hooks.sh
 H=plugins/project-init/hooks/hooks.json
 cp "$H" /tmp/h.bak
@@ -330,7 +330,7 @@ Claude-Session: https://claude.ai/code/session_01ToiaCL1Fb88FVZnDFZTfyw"
 - [ ] **Step 3: 나머지 참조를 기계적으로 도출해 제거한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 grep -rn 'docs-lint\|test_docs_lint' plugins/project-init \
   | grep -v 'tests/fixtures/' | grep -v 'CHANGELOG.md'
 ```
@@ -340,7 +340,7 @@ grep -rn 'docs-lint\|test_docs_lint' plugins/project-init \
 - [ ] **Step 4: 완료 oracle 을 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 for term in docs-lint test_docs_lint; do
   n=$(grep -rIl -- "$term" plugins CLAUDE.md docs/philosophy 2>/dev/null \
       | grep -v 'tests/fixtures/' | grep -v 'CHANGELOG.md' | wc -l | tr -d ' ')
@@ -353,7 +353,7 @@ Expected: 두 줄 모두 `: 0`
 - [ ] **Step 5: project-init 스위트를 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 for t in plugins/project-init/tests/*.sh; do echo "== $t"; bash "$t" || echo "RED"; done
 cd plugins/project-init/tests && for m in test_agent_permission_contract test_command_contract test_post_tool_use; do
   echo "== $m"; python3 -m unittest "$m" 2>&1 | tail -3; done
@@ -601,7 +601,7 @@ Expected: 둘 다 PASS
 - [ ] **Step 7: 락 mutation — 유령 코드 검사가 실제로 문다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 T=plugins/quality-gates/tests/test_precheck_retired.sh
 SK=plugins/quality-gates/skills/quality-pipeline/SKILL.md
 cp "$SK" /tmp/sk.bak
@@ -768,7 +768,7 @@ Claude-Session: https://claude.ai/code/session_01ToiaCL1Fb88FVZnDFZTfyw"
 - [ ] **Step 1: 목록을 기계적으로 도출한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 for term in post-tool-use-session-tracker 'files\.md'; do
   echo "=== $term"
   grep -rn -- "$term" plugins CLAUDE.md docs/philosophy 2>/dev/null \
@@ -790,7 +790,7 @@ done
 - [ ] **Step 3: oracle 을 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 for term in post-tool-use-session-tracker 'files\.md'; do
   n=$(grep -rIl -- "$term" plugins CLAUDE.md docs/philosophy 2>/dev/null \
       | grep -v 'tests/fixtures/' | grep -v 'CHANGELOG.md' | wc -l | tr -d ' ')
@@ -805,7 +805,7 @@ Expected: 둘 다 `: 0`
 - [ ] **Step 4: quality-gates 스위트를 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 for t in plugins/quality-gates/tests/*.sh; do
   bash "$t" >/dev/null 2>&1 || echo "RED $(basename "$t")"
 done
@@ -1172,7 +1172,7 @@ Expected: 전 케이스 PASS
 - [ ] **Step 5: mutation — 네 축**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 M=plugins/spec-distill/scripts/discover_candidates.py
 RUN='cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_discover_candidates'
 cp "$M" /tmp/dc.bak
@@ -1356,7 +1356,7 @@ Expected: 전 케이스 PASS (기존 52 + 신규 8)
 - [ ] **Step 5: mutation**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 M=plugins/spec-distill/scripts/arm_ledger.py
 RUN='cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_arm_ledger'
 cp "$M" /tmp/al.bak
@@ -1657,7 +1657,7 @@ Expected: 전 케이스 PASS
 - [ ] **Step 6: mutation — 순서 락과 기아 락이 실제로 문다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 M=plugins/spec-distill/hooks/review-dispatch.py
 RUN='cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_stop_absorbs_validation'
 cp "$M" /tmp/rd.bak
@@ -1791,7 +1791,7 @@ PY
 - [ ] **Step 6: 나머지 참조를 기계적으로 도출해 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 for term in spec-write-validator pending-review-reminder pending_review strip-pending strip_pending_file; do
   echo "=== $term"
   grep -rn -- "$term" plugins CLAUDE.md docs/philosophy 2>/dev/null \
@@ -1926,7 +1926,7 @@ diff 가 **인용 제거뿐**임을 눈으로 확인하고, PR 본문에 그 사
 - [ ] **Step 5: spec-distill 스위트를 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/hook-write-path-bypass
+cd .claude/worktrees/hook-write-path-bypass
 for t in plugins/spec-distill/tests/*.sh; do
   bash "$t" >/dev/null 2>&1 || echo "RED $(basename "$t")"
 done

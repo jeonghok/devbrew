@@ -34,7 +34,7 @@
 모든 task 의 요구사항은 이 절을 암묵적으로 포함한다.
 
 **작업 공간**
-- 워크트리 `WT` = `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit`, 브랜치 `feature/remove-depth-audit`. 설계 시점 base 는 `e5234326`(spec-distill 1.0.1)이고, 계획 작성 시점 `origin/main` 은 `efb8aa16`(1.1.0 — #151 이 `references/steelman.md` Step 3 질문 줄 · stage 테스트 R3 블록 +41줄 · `plugin.json` · CHANGELOG 를 바꿨다)이다. **Task 1 이 그것을 먼저 merge 한다** — 이 계획의 문자열 · 기대 개수는 그 merge 뒤 트리로 모의 실행해 확인했다. 계획에 적힌 행 번호는 설계 시점 base 기준이라 merge 뒤 밀린 곳이 있다 — 편집 위치는 행 번호가 아니라 앵커 문자열로 찾는다. **모든 명령은 WT 에서 돈다. 메인 체크아웃(`/Users/jeonghokim/Downloads/devbrew`)으로 `cd` 하지 않는다** — 다른 세션이 그 체크아웃을 쓰며 브랜치를 바꾼다.
+- 워크트리 `WT` = `.claude/worktrees/feature+remove-depth-audit`, 브랜치 `feature/remove-depth-audit`. 설계 시점 base 는 `e5234326`(spec-distill 1.0.1)이고, 계획 작성 시점 `origin/main` 은 `efb8aa16`(1.1.0 — #151 이 `references/steelman.md` Step 3 질문 줄 · stage 테스트 R3 블록 +41줄 · `plugin.json` · CHANGELOG 를 바꿨다)이다. **Task 1 이 그것을 먼저 merge 한다** — 이 계획의 문자열 · 기대 개수는 그 merge 뒤 트리로 모의 실행해 확인했다. 계획에 적힌 행 번호는 설계 시점 base 기준이라 merge 뒤 밀린 곳이 있다 — 편집 위치는 행 번호가 아니라 앵커 문자열로 찾는다. **모든 명령은 WT 에서 돈다. 메인 체크아웃(`<레포 루트>`)으로 `cd` 하지 않는다** — 다른 세션이 그 체크아웃을 쓰며 브랜치를 바꾼다.
 - Read/Edit/Write 도구의 `file_path` 는 **항상 WT 절대경로**다(이 계획은 가독성 때문에 WT 기준 상대경로로 적는다 — 도구에 넘길 때 `WT/` 를 붙인다). 상대경로를 쓰면 같은 이름의 파일을 메인 체크아웃에 쓰는 사고가 난다.
 - bare `git stash` / `git stash pop` 금지(스택을 다른 세션과 공유). 작업을 치워 둘 일이 있으면 임시 WIP 커밋.
 - Bash 가드: 실행 시점 계산값(`$(...)`, 따옴표 없는 변수)과 반복문 안의 `bash` 실행은 거부된다. 명령은 **리터럴 경로의 평범한 명령**으로 쓴다. 여러 테스트를 도는 일은 `.claude/rda/collect.py` 가 맡는다. `$` 가 든 문자열을 변이·편집에 실어야 하면 Write 도구로 파일에 쓰고 `@<파일>` 로 넘긴다(Task 1 의 `mutate.py`).
@@ -488,7 +488,7 @@ if __name__ == "__main__":
 
 - [ ] **Step 5: 판정기의 양성 대조를 돌린다 (V1)**
 
-Run: `python3 .claude/rda/collect.py selftest --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit`
+Run: `python3 .claude/rda/collect.py selftest --root .claude/worktrees/feature+remove-depth-audit`
 Expected:
 ```
 대조 1 — 단언 없이 exit 1 → (파일, rc=1): 통과
@@ -501,7 +501,7 @@ Expected:
 - [ ] **Step 6: 기준선을 기록한다 (V1 · C6)**
 
 Run (`run_in_background: true`):
-`python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit --out .claude/rda/base.json`
+`python3 .claude/rda/collect.py collect --root .claude/worktrees/feature+remove-depth-audit --out .claude/rda/base.json`
 Expected 마지막 줄: `기록: .claude/rda/base.json · 셸 <n>개 · 실패 식별자 <m>개 · head <Step 2 의 merge 커밋 8자>` — `(DIRTY)` 가 붙으면 안 된다. 셸 수는 계획 작성 시점 기준 88(spec-distill 59 + shared 29)이다. 알려진 기존 실패: `plugins/spec-distill/tests/test_no_write_matcher_hooks_repo.sh`(rc 1)와 unittest `test_hook_output_schema.TestCrossResolverAdvisory.test_python_and_bash_resolvers_agree`(워크트리 환경 의존). `test_web_kill_switch.sh` 는 병렬 실행에서 한 번 흔들린 기록이 있다(단독 51/51 — 판정기는 순차로 돌린다). 그 밖의 실패가 있으면 목록을 `.claude/rda/base-notes.txt` 에 적는다 — 기준선의 실패는 고치지 않는다(범위 밖).
 
 그리고 기준선 자신과의 비교가 GREEN 인지 확인한다(판정기 · 기록 형식 점검):
@@ -794,7 +794,7 @@ seed-readback"
 
 Run:
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python3 shared/tests/fixtures/adjudication/run_wiring_scan.py /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit
+PYTHONDONTWRITEBYTECODE=1 python3 shared/tests/fixtures/adjudication/run_wiring_scan.py .claude/worktrees/feature+remove-depth-audit
 ```
 출력에서 `comprehensions=<N>` 줄을 읽어 Write 도구로 `.claude/rda/comp.txt` 에 `<N>` 을 적는다. 예상은 52(58 − `depth_record.py` 가 더한 6)다. **52 가 아니면 멈춘다** — `tools/adjudication/check_wiring.py` 의 `comprehension_count` 대상 파일을 `ast` 로 열거해 차이의 출처를 찾고, 설명할 수 있을 때만 그 값을 쓴다.
 
@@ -838,7 +838,7 @@ Expected: 첫 명령은 `tests/fixtures` 아래의 `depth-state-` 아닌 fixture
 - [ ] **Step 12: 판정기로 전체를 잰다 (AC10)**
 
 Run (`run_in_background: true`):
-`python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit --out .claude/rda/t3.json`
+`python3 .claude/rda/collect.py collect --root .claude/worktrees/feature+remove-depth-audit --out .claude/rda/t3.json`
 그 다음:
 `python3 .claude/rda/collect.py compare .claude/rda/base.json .claude/rda/t3.json --deleted plugins/spec-distill/tests/test_depth_auditor_frontmatter.sh --deleted-py test_depth_pairs --deleted-py test_depth_record`
 Expected 마지막 줄: `판정: 새 실패 0 · 완료 증거 전부 있음 (문제 0건)`
@@ -1079,7 +1079,7 @@ Expected: 마지막 줄 `Total: … | Fail: 0`, 그리고 `✓ AC3/C9: SKILL.md 
 
 - [ ] **Step 9: 판정기로 전체를 잰다 (AC10)**
 
-Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit --out .claude/rda/t4.json`
+Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root .claude/worktrees/feature+remove-depth-audit --out .claude/rda/t4.json`
 Run: `python3 .claude/rda/collect.py compare .claude/rda/base.json .claude/rda/t4.json --deleted plugins/spec-distill/tests/test_depth_auditor_frontmatter.sh --deleted-py test_depth_pairs --deleted-py test_depth_record`
 Expected: `판정: 새 실패 0 · 완료 증거 전부 있음 (문제 0건)`
 
@@ -1285,7 +1285,7 @@ Expected: `Total: … | Fail: 0`, 신설 5줄(`AC4: 닫힘 절의 landscape…` 
 
 - [ ] **Step 5: 판정기로 전체를 잰다 (AC10)**
 
-Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit --out .claude/rda/t5.json`
+Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root .claude/worktrees/feature+remove-depth-audit --out .claude/rda/t5.json`
 Run: `python3 .claude/rda/collect.py compare .claude/rda/base.json .claude/rda/t5.json --deleted plugins/spec-distill/tests/test_depth_auditor_frontmatter.sh --deleted-py test_depth_pairs --deleted-py test_depth_record`
 Expected: `판정: 새 실패 0 · 완료 증거 전부 있음 (문제 0건)`
 
@@ -1420,7 +1420,7 @@ Expected: 둘 다 `Fail: 0` — stage 218개 · framing 41개(모의 실행 실�
 
 - [ ] **Step 4: 판정기로 전체를 잰다 (AC10)**
 
-Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit --out .claude/rda/t6.json`
+Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root .claude/worktrees/feature+remove-depth-audit --out .claude/rda/t6.json`
 Run: `python3 .claude/rda/collect.py compare .claude/rda/base.json .claude/rda/t6.json --deleted plugins/spec-distill/tests/test_depth_auditor_frontmatter.sh --deleted-py test_depth_pairs --deleted-py test_depth_record`
 Expected: `판정: 새 실패 0 · 완료 증거 전부 있음 (문제 0건)`
 
@@ -1496,7 +1496,7 @@ Expected: `Fail: 0` — 특히 `✓ C43: SKILL·README 의 «<n>-path» 표기�
 
 - [ ] **Step 3: 판정기로 전체를 잰다 (AC10)**
 
-Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit --out .claude/rda/t7.json`
+Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root .claude/worktrees/feature+remove-depth-audit --out .claude/rda/t7.json`
 Run: `python3 .claude/rda/collect.py compare .claude/rda/base.json .claude/rda/t7.json --deleted plugins/spec-distill/tests/test_depth_auditor_frontmatter.sh --deleted-py test_depth_pairs --deleted-py test_depth_record`
 Expected: `판정: 새 실패 0 · 완료 증거 전부 있음 (문제 0건)`
 
@@ -1664,7 +1664,7 @@ Expected: 셋 다 출력 없음. 걸리면 그 줄을 Read 로 열어 판정한�
 
 - [ ] **Step 5: 판정기로 전체를 잰다 (AC10)**
 
-Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit --out .claude/rda/t8.json`
+Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root .claude/worktrees/feature+remove-depth-audit --out .claude/rda/t8.json`
 Run: `python3 .claude/rda/collect.py compare .claude/rda/base.json .claude/rda/t8.json --deleted plugins/spec-distill/tests/test_depth_auditor_frontmatter.sh --deleted-py test_depth_pairs --deleted-py test_depth_record`
 Expected: `판정: 새 실패 0 · 완료 증거 전부 있음 (문제 0건)`
 
@@ -1723,8 +1723,8 @@ depth-auditor'` | `✗ V13: 'depth-auditor' 가 production에 잔존:` |
 사용자에게 아래를 그대로 보인다:
 ```
 다른 터미널에서:
-  cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit
-  claude --plugin-dir /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit/plugins/spec-distill
+  cd .claude/worktrees/feature+remove-depth-audit
+  claude --plugin-dir plugins/spec-distill
 그 세션에서 `/interview <작은 주제 한 줄>` 로 시작해 3라운드 이상 답하고, 한 번은 한 단어로 답한 뒤,
 «여기서 종료» 를 요청해 종료 절차(brief 작성 → proceed 게이트)까지 가 주세요.
 
@@ -1758,7 +1758,7 @@ depth-auditor'` | `✗ V13: 'depth-auditor' 가 production에 잔존:` |
 Agent({
   description: "Whole-branch review of depth audit removal",
   subagent_type: "feature-dev:code-reviewer",
-  prompt: "리포 루트는 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit (git 워크트리, 브랜치 feature/remove-depth-audit). 모든 경로는 이 절대경로 기준으로 읽어라 — 메인 체크아웃 /Users/jeonghokim/Downloads/devbrew 의 파일은 다른 상태다.
+  prompt: "리포 루트는 .claude/worktrees/feature+remove-depth-audit (git 워크트리, 브랜치 feature/remove-depth-audit). 모든 경로는 이 절대경로 기준으로 읽어라 — 메인 체크아웃 <레포 루트> 의 파일은 다른 상태다.
 설계: docs/superpowers/specs/2026-09-10-remove-depth-audit-design.md · 계획: docs/superpowers/plans/2026-09-10-remove-depth-audit.md.
 리뷰 대상: `git diff origin/main...HEAD` 로 보이는 이 브랜치의 변경(Task 1 이 origin/main 을 merge 했으므로 이 브랜치의 것만 보인다 · 계획 문서 제외). 볼 것:
 (1) 설계 AC1–AC10 중 어느 것이 코드·문서로 충족되지 않았는가 — 항목마다 file:line 근거.
@@ -1804,12 +1804,12 @@ git merge --no-ff --no-edit origin/main
 - [ ] **Step 2: merge 한 `origin/main` 끝에서 기준선을 다시 잡는다 (C6)**
 
 ```bash
-git worktree add --detach /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/rda-main-base origin/main
+git worktree add --detach .claude/worktrees/rda-main-base origin/main
 ```
-Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/rda-main-base --out .claude/rda/base-main.json`
+Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root .claude/worktrees/rda-main-base --out .claude/rda/base-main.json`
 Expected 마지막 줄의 head 가 Step 1 의 `git rev-parse origin/main` 과 같다.
 ```bash
-git worktree remove /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/rda-main-base
+git worktree remove .claude/worktrees/rda-main-base
 ```
 (기준선 워크트리는 이 작업 워크트리와 같은 `.claude/worktrees/` 아래에 둔다 — 경로 모양이 달라지면 경로를 재는 테스트가 무관한 RED 를 낸다.) 이후 이 task 의 비교는 `.claude/rda/base-main.json` 과 한다.
 
@@ -1883,7 +1883,7 @@ bash shared/tests/test_changelog_integrity.sh
 ```
 Expected: 첫 명령 출력 없음(AC8) · 두 버전 값이 같다(AC9) · `test_changelog_integrity.sh` `Fail: 0`.
 
-Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-depth-audit --out .claude/rda/final.json`
+Run (`run_in_background: true`): `python3 .claude/rda/collect.py collect --root .claude/worktrees/feature+remove-depth-audit --out .claude/rda/final.json`
 Run: `python3 .claude/rda/collect.py compare .claude/rda/base-main.json .claude/rda/final.json --deleted plugins/spec-distill/tests/test_depth_auditor_frontmatter.sh --deleted-py test_depth_pairs --deleted-py test_depth_record`
 (Step 2 를 건너뛰었으면 `base-main.json` 대신 `base.json`.)
 Expected: `판정: 새 실패 0 · 완료 증거 전부 있음 (문제 0건)` (AC10)

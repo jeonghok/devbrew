@@ -441,20 +441,20 @@ repo_claims:
 
 ## 읽은 파일
 
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/review-diff.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/doc_paths.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/run_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/shared/codex/detect_codex.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/quality-pipeline/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/artifact-critique/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/spec-distill/skills/epic-conductor/references/qg-review.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/spec-distill/scripts/qg_review_archive.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/shared/README.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/shared/test-selection/README.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/spec-distill/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/dependencies.md
+- docs/superpowers/intent/2026-12-07-qg-rethink-intent.md
+- docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
+- plugins/quality-gates/scripts/review-diff.sh
+- plugins/quality-gates/scripts/doc_paths.py
+- plugins/quality-gates/scripts/run_codex_reviewer.sh
+- shared/codex/detect_codex.sh
+- plugins/quality-gates/skills/quality-pipeline/SKILL.md
+- plugins/quality-gates/skills/artifact-critique/SKILL.md
+- plugins/spec-distill/skills/epic-conductor/references/qg-review.md
+- plugins/spec-distill/scripts/qg_review_archive.py
+- shared/README.md
+- shared/test-selection/README.md
+- plugins/spec-distill/dependencies.md
+- plugins/quality-gates/dependencies.md
 ~~~~
 
 ### 조사 5 — repo-researcher · R1 · 묶음 1
@@ -1477,8 +1477,8 @@ unanswered: "다음은 문서에서 찾지 못했거나 확인하지 못했다. 
 - [Support: Automated security reviews](https://support.claude.com/en/articles/11932705-automated-security-reviews-in-claude-code)
 
 읽은 레포 파일
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/dependencies.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/quality-pipeline/SKILL.md (1–309행 · 376–391행만 읽음)
+- plugins/quality-gates/dependencies.md
+- plugins/quality-gates/skills/quality-pipeline/SKILL.md (1–309행 · 376–391행만 읽음)
 ~~~~
 
 ### 조사 4 — open-researcher · R1 · 묶음 1
@@ -1820,21 +1820,21 @@ repo_claims:
     decides: []
   # --- 리뷰 diff 얻기 · 생성 파일 · 재검증 (설치본 원문; 레포 밖 경로라 절대경로로 적음) ---
   - id: RC11
-    path: "/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/pr-review-toolkit/1.0.1/agents/code-reviewer.md"
+    path: "~/.claude/plugins/cache/claude-plugins-official/pr-review-toolkit/1.0.1/agents/code-reviewer.md"
     anchor: "By default, review unstaged changes from `git diff`. The user may specify different files or scope to review."
     line: 21
     claim: "pr-review-toolkit code-reviewer(model: opus)는 기본으로 git diff(unstaged)를 보고, 범위는 부르는 쪽이 정한다. 생성 파일 · lock · minified 를 빼는 처리는 agent 여섯 어디에도 없다. 재검증 단계는 없고, 자기 확신 점수 「Only report issues with confidence ≥ 80」 으로 걸러낼 뿐이다(41행). agent 여섯 모두 tools: 줄이 없어 모든 도구를 물려받는다. 나머지 넷은 model: inherit, code-simplifier 는 opus. 명령 /review-pr 은 git diff --name-only 와 gh pr view 로 범위를 잡고 결과를 모으기만 하며 재검증 단계가 없다(commands/review-pr.md 30–33행, 57–63행)."
     touches: []
     decides: []
   - id: RC12
-    path: "/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/requesting-code-review/code-reviewer.md"
+    path: "~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills/requesting-code-review/code-reviewer.md"
     anchor: "git diff --stat [BASE_SHA]..[HEAD_SHA] / git diff [BASE_SHA]..[HEAD_SHA]"
     line: 29
     claim: "superpowers requesting-code-review 는 general-purpose 하위 agent 에게 BASE/HEAD SHA 를 주고 리뷰어가 직접 git diff 를 돌린다. 생성 파일을 빼는 처리는 없고, diff 가 크면 「review it in passes yourself」 라고 하며 하위 agent 분할은 금지한다(56–61행). 리뷰어 틀 안에 재검증 단계는 없다. 리뷰어가 버린 판단 목록(Declined to judge)을 실행자가 판정하게 하고(45–48행), 받는 쪽 skill receiving-code-review 가 「VERIFY: Check against codebase reality」 를 지시한다(SKILL.md 21행)."
     touches: []
     decides: []
   - id: RC13
-    path: "/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/code-review/1.0.1/commands/code-review.md"
+    path: "~/.claude/plugins/cache/claude-plugins-official/code-review/1.0.1/commands/code-review.md"
     anchor: "5. For each issue found in the previous step by agents 3 and 4, launch parallel subagents to validate the issue."
     line: 56
     claim: "code-review 플러그인(명령 /code-review)은 PR 단위로 gh pr diff/view 를 쓰고(allowed-tools, 2행), bug agent 둘이 찾은 지적마다 검증 agent 를 띄워 확인되지 않은 지적을 거른다(56–58행). 생성 파일을 빼는 처리는 없다. --comment 일 때만 PR 에 인라인 코멘트를 단다(64행). feature-dev 의 code-reviewer 는 tools: 에 Bash 가 없는데 본문은 git diff 를 지시한다(agents/code-reviewer.md 4·13행, 업스트림 이슈 #4235 와 같은 내용)."
@@ -2347,11 +2347,11 @@ unanswered: "codex-plugin-cc 의 열린 이슈 · PR 대응(GitHub API 403/429),
 
 ### 레포 파일 경로
 
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/run_codex_reviewer.sh`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/review-diff.sh`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/publish-comment.sh`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/quality-pipeline/SKILL.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/quality-pipeline/references/differential-test.md`
+- `plugins/quality-gates/scripts/run_codex_reviewer.sh`
+- `plugins/quality-gates/scripts/review-diff.sh`
+- `plugins/quality-gates/scripts/publish-comment.sh`
+- `plugins/quality-gates/skills/quality-pipeline/SKILL.md`
+- `plugins/quality-gates/skills/quality-pipeline/references/differential-test.md`
 ~~~~
 
 ### 조사 6 — orchestrator · R1 · 묶음 2
@@ -2634,9 +2634,9 @@ OQ6(생성 파일)은 '비네이티브라서'가 원인이라는 전제가 틀�
 - 마지막 failure mode(codex 가동률)는 웹 근거 없이 RC3 에만 기댄다.
 
 관련 파일(절대 경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/spec-distill/scripts/qg_review_archive.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/run_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
+- plugins/spec-distill/scripts/qg_review_archive.py
+- plugins/quality-gates/scripts/run_codex_reviewer.sh
+- docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
 
 Sources:
 - [Claude Code — Review locally with /code-review](https://code.claude.com/docs/en/code-review-local)
@@ -2851,11 +2851,11 @@ repo_claims:
   - 2.1.328 보다 앞선 판의 /code-review 관련 줄. 전문을 다 읽지 않았다.
   - 로컬 /code-review 의 실제 품질. 같은 PR 로 비교한 실측은 없다.
 - 참조 파일 경로:
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/quality-pipeline/SKILL.md
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/publish-comment.sh
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/synthesize_findings.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/spec-distill/scripts/qg_review_archive.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
+  - plugins/quality-gates/skills/quality-pipeline/SKILL.md
+  - plugins/quality-gates/scripts/publish-comment.sh
+  - plugins/quality-gates/scripts/synthesize_findings.py
+  - plugins/spec-distill/scripts/qg_review_archive.py
+  - docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
 
 Sources:
 - [Review locally with /code-review](https://code.claude.com/docs/en/code-review-local.md)
@@ -3149,12 +3149,12 @@ unanswered: "아래는 확인하지 못했다. (1) 명령줄 -c 로 otel.exporte
 - 2차 자료: [Coralogix — Codex CLI](https://coralogix.com/docs/integrations/ai-observability/openai/codex-cli/)
 
 ### 읽은 레포 파일
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/run_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/shared/docreview/scripts/run_docreview_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/spec-distill/scripts/run_docreview_codex_reviewer.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/shared/codex/detect_codex.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/shared/codex/runner_common.sh
+- plugins/quality-gates/scripts/run_codex_reviewer.sh
+- plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh
+- shared/docreview/scripts/run_docreview_codex_reviewer.sh
+- plugins/spec-distill/scripts/run_docreview_codex_reviewer.sh
+- shared/codex/detect_codex.sh
+- shared/codex/runner_common.sh
 ~~~~
 
 ### 조사 13 — open-researcher · R6 · 묶음 8
@@ -4447,14 +4447,14 @@ Sources:
 - [Building verification loops in Claude Code with skills (2차)](https://claude.com/resources/articles/building-verification-loops-in-claude-code-with-skills)
 
 관련 레포 파일(절대 경로):
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/agents/security-reviewer.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/quality-pipeline/SKILL.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/references/e2e.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/e2e-state.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/verdict.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/angles.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/switches.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/dependencies.md
+- plugins/quality-gates/agents/security-reviewer.md
+- plugins/quality-gates/skills/quality-pipeline/SKILL.md
+- plugins/quality-gates/references/e2e.md
+- plugins/quality-gates/scripts/e2e-state.sh
+- plugins/quality-gates/scripts/verdict.py
+- plugins/quality-gates/scripts/angles.py
+- plugins/quality-gates/switches.md
+- plugins/quality-gates/dependencies.md
 ~~~~
 
 ### 조사 17 — repo-researcher · R6 · 묶음 8
@@ -4475,7 +4475,7 @@ repo_claims:
     touches: []
     decides: [OQ13, OQ18]
   - id: RC3
-    path: "(untracked) /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/*/files/report/qg-*/result.md"
+    path: "(untracked) .claude/spec-distill/conductor/*/files/report/qg-*/result.md"
     anchor: "## 판정 절의 `qg: …` 줄과 `reasons: […]` 줄"
     claim: "판정이 있는 보관 사본 101건을 파일마다 세었다. defect 70 · clean 20 · not-certified 11이고, not-certified 는 silent-drop 10 · scope-empty 1(qg-roadmap-end-2026-11-29)이다. 따라서 (d) 통과가 아닌 실행은 81/101건이다. (c) 차등 새 실패가 0이 아닌 실행은 qg-E3-premerge-pr338-2026-11-25(「차등 새 실패 2」) 1건뿐이다. `reasons:` 에 angle-absent 가 있는 실행은 5건이다(E4-premerge-pr388 · E4-premerge-pr387 · E2-premerge-pr391-2 · E3-recheck-pr374-2026-12-05 · E2-recheck-pr396-2026-12-07-2). 그중 두 건은 설계문서 지휘 기록에 「재비판은 … 적용되지 않았다」로 적혀 있다(docs/superpowers/specs/2026-11-26-test-prune-design.md 463 · 467행). 101건 모두 「e2e 안 함」이다. 같은 파일에 `## 판정` 이 두 번 쌓인 경우는 없었다."
     touches: []
@@ -5327,11 +5327,11 @@ repo_claims:
   - 2.1.328 보다 앞선 판의 /code-review 관련 줄. 전문을 다 읽지 않았다.
   - 로컬 /code-review 의 실제 품질. 같은 PR 로 비교한 실측은 없다.
 - 참조 파일 경로:
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/skills/quality-pipeline/SKILL.md
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/publish-comment.sh
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/quality-gates/scripts/synthesize_findings.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/plugins/spec-distill/scripts/qg_review_archive.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-rethink/docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
+  - plugins/quality-gates/skills/quality-pipeline/SKILL.md
+  - plugins/quality-gates/scripts/publish-comment.sh
+  - plugins/quality-gates/scripts/synthesize_findings.py
+  - plugins/spec-distill/scripts/qg_review_archive.py
+  - docs/superpowers/intent/2026-12-07-qg-rethink-intent.audit.md
 
 Sources:
 - [Review locally with /code-review](https://code.claude.com/docs/en/code-review-local.md)

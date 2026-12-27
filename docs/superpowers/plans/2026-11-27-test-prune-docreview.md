@@ -381,6 +381,6 @@ git commit -m "test: 원장 도우미 테스트 아홉에서 이력 주석을 �
 
 리뷰 보고는 git 이 추적하지 않는 파일에 적는다 — 지휘자가 준 TMPDIR 의 `e4-pr3/ac-report.md`(쓸 수 없으면 이 worktree 의 `.claude/tmp/<담당자 이름>/e4-pr3-ac-report.md` — `git check-ignore -q` 로 확인). 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다 — 올릴 행을 보고에 적고 지휘자가 올린다. PR 을 만들기 전에
 
-`python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.0/scripts/check_bundle_coverage.py --impl <이 worktree>/docs/superpowers/specs/2026-11-26-test-prune-design.md <보고 파일 경로> --acs "AC1,AC2,AC5,AC7,AC9,AC10,AC11,AC12,AC13,AC14"`
+`python3 ~/.claude/plugins/cache/devbrew/spec-distill/9.3.0/scripts/check_bundle_coverage.py --impl <이 worktree>/docs/superpowers/specs/2026-11-26-test-prune-design.md <보고 파일 경로> --acs "AC1,AC2,AC5,AC7,AC9,AC10,AC11,AC12,AC13,AC14"`
 
 를 돌려 경고를 사용자에게 보인다.

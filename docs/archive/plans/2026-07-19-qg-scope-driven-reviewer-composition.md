@@ -24,7 +24,7 @@
 
 ### Pre-flight baseline (작업 시작 전 이미 확인됨 — 재실행으로 재확인)
 
-repo root(`/Users/jeonghokim/Downloads/devbrew`)에서 `bash plugins/quality-gates/tests/<t>.sh` 실행 기준:
+repo root(`<레포 루트>`)에서 `bash plugins/quality-gates/tests/<t>.sh` 실행 기준:
 
 - **Pre-existing RED (stale — 옛 SKILL 구조를 pin; 이 작업이 회복):**
   - `test_codex_dispatch_invariant.sh` — 존재하지 않는 `codex_manifest.codex_available == true/false` 프로즈를 grep. **Task 4에서 새 3-tier 구조로 재작성.**
@@ -68,7 +68,7 @@ repo root(`/Users/jeonghokim/Downloads/devbrew`)에서 `bash plugins/quality-gat
 
 - [ ] **Step 1: 버전 bump 전 커플링 테스트가 GREEN인지 확인 (baseline)**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_qg_publish_docs.sh`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_qg_publish_docs.sh`
 Expected: PASS (현재 2.12.0 ↔ CHANGELOG [2.12.0] 정합).
 
 - [ ] **Step 2: plugin.json version을 2.13.0으로 bump**
@@ -81,7 +81,7 @@ Expected: PASS (현재 2.12.0 ↔ CHANGELOG [2.12.0] 정합).
 
 - [ ] **Step 3: 버전만 bump한 상태에서 커플링 테스트가 RED가 되는지 확인 (teeth 증명)**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_qg_publish_docs.sh`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_qg_publish_docs.sh`
 Expected: **FAIL** — `CHANGELOG missing entry for plugin.json current minor 2.13`. 이 RED가 AC12 락의 이빨(버전 bump ↔ CHANGELOG 커플링)을 증명한다.
 
 - [ ] **Step 4: CHANGELOG.md에 [2.13.0] 섹션 삽입**
@@ -129,13 +129,13 @@ diff 스코프로 Tier C 전문가를 선택(모델 판단 + scout 힌트 + revi
 
 - [ ] **Step 5: 커플링 테스트가 다시 GREEN인지 확인**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_qg_publish_docs.sh && bash plugins/quality-gates/tests/test_artifact_metadata.sh`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_qg_publish_docs.sh && bash plugins/quality-gates/tests/test_artifact_metadata.sh`
 Expected: 둘 다 PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/quality-gates/.claude-plugin/plugin.json plugins/quality-gates/CHANGELOG.md
 git commit -m "chore(quality-gates): v2.13.0 version bump + CHANGELOG (scope-driven reviewer composition)"
 ```
@@ -187,7 +187,7 @@ phase2_has '{"changed_lines": 300, "type_design": true, "docs_touched": true}' '
 
 - [ ] **Step 2: 테스트 실행 → 실패 확인**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_scout_script.sh`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_scout_script.sh`
 Expected: FAIL — docs_touched 케이스들이 `comment-analyzer ABSENT`로 나옴(아직 미구현). 기존 5 케이스는 PASS 유지.
 
 - [ ] **Step 3: scout.py 구현 — docstring 갱신**
@@ -227,18 +227,18 @@ Input (stdin JSON):
 
 - [ ] **Step 5: 테스트 실행 → 통과 확인**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_scout_script.sh`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_scout_script.sh`
 Expected: PASS — 전체(기존 5 depth 케이스 + 6 docs_touched 케이스). `Total: ..., PASS=..., FAIL=0`.
 
 - [ ] **Step 6: scout-integration 테스트가 여전히 GREEN 부분 유지하는지(회귀 없음) 확인**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_scout_codex_integration.sh; echo "exit=$?"`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_scout_codex_integration.sh; echo "exit=$?"`
 Expected: 여전히 RED(Scenario 5만 — Task 4에서 고침), 단 checks 1–5(scout.md 부재, scout.py 존재/실행가능, SKILL이 scout.py 참조 등)는 PASS 유지. scout.py 변경이 새 회귀를 만들지 않았음을 확인.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/quality-gates/scripts/scout.py plugins/quality-gates/tests/test_scout_script.sh
 git commit -m "feat(quality-gates): scout docs_touched → comment-analyzer phase2 hint (AC5)"
 ```
@@ -321,7 +321,7 @@ echo; echo "review-floor-lock: $PASS passed, $FAIL failed"
 ```
 
 ```bash
-chmod +x /Users/jeonghokim/Downloads/devbrew/plugins/quality-gates/tests/test_review_floor_lock.sh
+chmod +x plugins/quality-gates/tests/test_review_floor_lock.sh
 ```
 
 - [ ] **Step 2: AC3/4/6/8/11/13/14 composition 테스트 신규 작성(실패 예정)**
@@ -397,14 +397,14 @@ echo; echo "review-scope-composition: $PASS passed, $FAIL failed"
 ```
 
 ```bash
-chmod +x /Users/jeonghokim/Downloads/devbrew/plugins/quality-gates/tests/test_review_scope_composition.sh
+chmod +x plugins/quality-gates/tests/test_review_scope_composition.sh
 ```
 
 - [ ] **Step 3: 두 신규 테스트 실행 → 실패 확인**
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_review_floor_lock.sh; echo "floor exit=$?"
 bash plugins/quality-gates/tests/test_review_scope_composition.sh; echo "comp exit=$?"
 ```
@@ -556,7 +556,7 @@ write-capable(pr-review-toolkit inherit-all)이거나 read/web-only(feature-dev:
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_review_floor_lock.sh
 bash plugins/quality-gates/tests/test_review_scope_composition.sh
 ```
@@ -564,7 +564,7 @@ Expected: 둘 다 PASS(`... failed` = 0).
 
 - [ ] **Step 8: harness 테스트 실행 — proximity 회귀 확인 후 bound 완화**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/harness/test_skill_orchestration_behavior.sh; echo "exit=$?"`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/harness/test_skill_orchestration_behavior.sh; echo "exit=$?"`
 
 Tier B/C 프로즈가 adversarial dispatch와 첫 후속 `AskUserQuestion` 사이 거리를 늘려
 `iter cap near Review gate AskUserQuestion` assertion(bound 120)이 FAIL할 수 있다. FAIL하면
@@ -589,7 +589,7 @@ Expected: PASS(전체 protocol-shape assertions). **주의:** bound가 이미 �
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in test_security_reviewer_persona test_adversarial_persona test_agent_tools_lock_mutation test_law2_prose; do
   bash plugins/quality-gates/tests/$t.sh >/dev/null 2>&1 && echo "GREEN $t" || echo "RED $t"
 done
@@ -599,7 +599,7 @@ Expected: 4개 모두 GREEN(agents 미편집 → AC7 회귀 없음; SKILL 재작
 - [ ] **Step 10: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/quality-gates/skills/quality-pipeline/SKILL.md \
         plugins/quality-gates/tests/test_review_floor_lock.sh \
         plugins/quality-gates/tests/test_review_scope_composition.sh \
@@ -685,7 +685,7 @@ echo "PASS: test_codex_dispatch_invariant.sh (Tier B availability-floor, 5 check
 
 - [ ] **Step 2: 재작성한 codex-invariant 테스트 실행 → 통과 확인**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_codex_dispatch_invariant.sh`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_codex_dispatch_invariant.sh`
 Expected: PASS(5 checks). (Task 3의 SKILL Tier B 프로즈에 의존 — Task 3 완료 후 GREEN.)
 
 - [ ] **Step 3: scout-integration Scenario 5 갱신**
@@ -737,7 +737,7 @@ test_scenario_5_scope_driven
 
 - [ ] **Step 4: scout-integration 테스트 실행 → 완전 통과 확인**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_scout_codex_integration.sh`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_scout_codex_integration.sh`
 Expected: PASS(checks 1–5 + Scenario 5a–5d) — pre-existing RED 해소.
 
 - [ ] **Step 5: AC9/AC10 README 락 테스트 신규 작성(실패 예정)**
@@ -783,12 +783,12 @@ echo; echo "readme-scope-reconcile: $PASS passed, $FAIL failed"
 ```
 
 ```bash
-chmod +x /Users/jeonghokim/Downloads/devbrew/plugins/quality-gates/tests/test_readme_scope_reconcile.sh
+chmod +x plugins/quality-gates/tests/test_readme_scope_reconcile.sh
 ```
 
 - [ ] **Step 6: README 락 테스트 실행 → 실패 확인**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/quality-gates/tests/test_readme_scope_reconcile.sh; echo "exit=$?"`
+Run: `cd <레포 루트> && bash plugins/quality-gates/tests/test_readme_scope_reconcile.sh; echo "exit=$?"`
 Expected: FAIL — 옛 fan-out 주장 잔존 + 재계산 max fan-out·3-tier·prerequisites 부재.
 
 - [ ] **Step 7: README §166 Review 단계를 3-tier로 재작성**
@@ -882,7 +882,7 @@ AskUserQuestion이 inter-gate progression gate와 fix-loop consent를 담당합�
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_readme_scope_reconcile.sh
 bash plugins/quality-gates/tests/test_readme_state_diagram_complete.sh && echo "diagram GREEN" || echo "diagram RED"
 bash plugins/quality-gates/tests/test_diagram_facts.sh 2>/dev/null && echo "facts GREEN" || echo "facts RED/absent"
@@ -892,7 +892,7 @@ Expected: `test_readme_scope_reconcile` PASS. `test_readme_state_diagram_complet
 - [ ] **Step 10: Commit**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/quality-gates/tests/test_codex_dispatch_invariant.sh \
         plugins/quality-gates/tests/test_scout_codex_integration.sh \
         plugins/quality-gates/README.md \
@@ -912,7 +912,7 @@ git commit -m "fix(quality-gates): recover stale codex/scout tests + README 3-ti
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in test_scout_script test_review_floor_lock test_review_scope_composition \
          test_codex_dispatch_invariant test_scout_codex_integration \
          test_readme_scope_reconcile test_qg_publish_docs test_artifact_metadata \
@@ -928,7 +928,7 @@ Expected: 전부 GREEN. 특히 두 pre-existing stale red(`test_codex_dispatch_i
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 red=0; total=0
 for f in plugins/quality-gates/tests/test_*.sh plugins/quality-gates/tests/harness/*.sh; do
   total=$((total+1))
@@ -944,7 +944,7 @@ Expected: 남는 RED가 있으면 **작업 전 baseline([[project_qg_pre_existin
 
 - [ ] **Step 3: git clean-tree 확인 (detached HEAD·잔여 없음)**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && git status --porcelain && git branch --show-current`
+Run: `cd <레포 루트> && git status --porcelain && git branch --show-current`
 Expected: 워킹트리 clean(모든 task 커밋됨), branch = `feature/qg-scope-driven-reviewers`(detached HEAD 아님 — [[feedback_review_subagent_baseline_checkout_detaches_head]]).
 
 - [ ] **Step 4: `/qg branch` self-dogfood 런타임 census (AC1(b)/AC11 — 수동, 사람-in-loop)**

@@ -14,7 +14,7 @@
 
 | # | 제약 | 출처 |
 |---|---|---|
-| **GC1** | **작업 위치 = worktree 절대경로 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plugin-audit`.** main 리포(`/Users/jeonghokim/Downloads/devbrew`) 경로로 편집·커밋 **금지**. 브랜치 `feature/law2-agent-tool-surface`. 매 task 후 `git branch --show-current`로 확인 | spec Handoff · [[feedback_subagent_worktree_path_emphasis]] |
+| **GC1** | **작업 위치 = worktree 절대경로 `.claude/worktrees/plugin-audit`.** main 리포(`<레포 루트>`) 경로로 편집·커밋 **금지**. 브랜치 `feature/law2-agent-tool-surface`. 매 task 후 `git branch --show-current`로 확인 | spec Handoff · [[feedback_subagent_worktree_path_emphasis]] |
 | **GC2** | **테스트는 repo root에서 실행.** worktree root = 위 경로 | spec C7 |
 | **GC3** | **Task 1의 baseline 파일이 진리원천.** main에 stale red가 있다 — baseline에 없는 red만 자기 회귀 | spec C4 · [[project_qg_pre_existing_test_reds]] |
 | **GC4** | **버전 bump는 같은 커밋에서** (Task 10). `plugin.json` 경로 = `plugins/<name>/.claude-plugin/plugin.json` (루트 아님) | spec C5 |
@@ -117,7 +117,7 @@
 - [ ] **Step 1: baseline 캡처 (C4)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plugin-audit
+cd .claude/worktrees/plugin-audit
 {
   echo "# Law 2 PR baseline — $(git rev-parse --short HEAD) / $(git branch --show-current)"
   echo "# 이 파일에 있는 red = main에서 물려받은 stale red. 자기 회귀 아님 (GC3)."
@@ -443,7 +443,7 @@ echo; echo "law2-prose: $PASS passed, $FAIL failed"
 - [ ] **Step 2: 락이 RED임을 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plugin-audit
+cd .claude/worktrees/plugin-audit
 chmod +x plugins/quality-gates/tests/test_law2_prose.sh
 bash plugins/quality-gates/tests/test_law2_prose.sh; echo "exit=$?"
 ```
@@ -1702,7 +1702,7 @@ Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 - [ ] **Step 1: 전체 스위트 재실행 + 차분**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plugin-audit
+cd .claude/worktrees/plugin-audit
 {
   echo "# after — $(git rev-parse --short HEAD)"
   echo
@@ -1779,7 +1779,7 @@ Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 - [ ] **Step 1: 스테이징 사본 생성 + 커밋 + 재시작**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plugin-audit
+cd .claude/worktrees/plugin-audit
 for f in plugins/quality-gates/agents/*.md plugins/spec-distill/agents/*.md; do
   b="$(basename "$f" .md)"
   sed "s/^name: ${b}$/name: staged-${b}/" "$f" > ".claude/agents/staged-${b}.md"

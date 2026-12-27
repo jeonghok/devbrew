@@ -23,7 +23,7 @@
 - 시험을 쓰거나 고치기 전에 `docs/testing.md` 를 따른다. 새 확인은 실패를 먼저 본다.
 - 시험의 확인을 지우거나 줄이거나 약하게 바꿔야 하는 일이 생기면 멈춘다 — `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」 의 다섯 칸 표(테스트 · 판정 · 지키던 것 · 겹침 상대를 열어 봤는가 · 보안 확인이 섞였는가)를 만들어 지휘자(사람에게 묻는 자리)로 돌려보낸다. 구현 담당이 스스로 승인하지 않는다. 이 계획이 시키는 기대값 두 줄 고침(과제 2)은 이 절에 걸리지 않는다 — 확인의 수와 세기(줄 전체 대조)가 그대로이고 동작이 바뀐 만큼만 값이 바뀐다.
 - 과제마다 그 과제가 닿는 시험만 돌린다. 전체 스위트는 구현 과제에서 돌리지 않는다 — 지휘자의 머지 전 대조가 한 번 돈다. 돌려야 할 때는 이 줄로만 돌린다(공유 잠금):
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner <자기 이름> --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner <자기 이름> --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
 - 셸 시험은 `bash <파일>` 로 돌린다(Bash 도구 셸은 zsh). `LC_ALL` 을 붙이지 않는다. 셸 시험 안에서 변수 바로 뒤에 한글이 오면 `${var}` 로 쓴다(bash 3.2).
 - 커밋은 pathspec 으로 한다. `git stash` · `git add -A` 를 쓰지 않는다. 망가뜨려 보기는 작업 트리 밖 사본에서만 한다.
 - 커밋 메시지 설명은 한국어, `type(scope)` 는 영어(예: `fix(spec-distill): …`). 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -314,7 +314,7 @@ git commit -m "fix(spec-distill): 범위 조사 agent 의 데이터 문장을 In
 과제 2 · 3 의 확인 가운데 보안 갈래(경로와 링크의 울타리 · 비밀이 기록되지 않는가 · 믿지 않는 입력의 검증)를 `docs/testing.md` 「망가뜨려 보기」 · 「보안 갈래」 대로 흔든다 — 변이 넷(삭제 · 추가 · 반전 · 형태 바꾸기)과 양성 대조, 「없어야 한다」 확인마다 「있을 때 잡힌다」 짝. 커밋하지 않는다. 기록은 PR 본문에 싣는다(AC9).
 
 **Files:**
-- Create(커밋하지 않음): `$TMPDIR/mutate.sh` · `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E3/mutation-record.md`
+- Create(커밋하지 않음): `$TMPDIR/mutate.sh` · `.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E3/mutation-record.md`
 
 **Interfaces:**
 - Consumes: 과제 2 Step 4 의 반환 줄 `return "링크를 거친다 ({0})".format(os.sep.join(parts[:i + 1]))` · 과제 3 Step 3 의 불릿 글자.
@@ -433,10 +433,10 @@ Expected: `plugins/spec-distill/agents/coverage-mapper.md` 한 줄만 나온다(
 
 - [ ] **Step 3: 리뷰 뒤 기록 · PR 본문**
 
-1. 리뷰의 AC 보고를 git 이 추적하지 않는 파일 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E3/ac-review.md` 에 적는다.
+1. 리뷰의 AC 보고를 git 이 추적하지 않는 파일 `.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E3/ac-review.md` 에 적는다.
 2. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리고 커밋한다(설계문서 pathspec).
 3. PR 을 만들기 전에 아래를 돌려 경고를 사용자에게 보인다:
-   `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/worktrees/e3-security-repairs/docs/superpowers/specs/2026-12-01-issue-337-security-repairs-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E3/ac-review.md`
+   `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-01-issue-337-security-repairs-design.md .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E3/ac-review.md`
 4. PR 본문에 싣는 것:
    - 보안 리뷰 대상이라는 한 줄(agent 정의 편집 · 경로 사유).
    - 과제 4 의 변이 기록 표(AC9).

@@ -8,7 +8,7 @@
 
 **Tech Stack:** python3(이 기계의 스위트 `python3` 는 3.9 — 3.9 문법만 · `addClassCleanup` · `copytree(dirs_exist_ok=True)` 는 3.8+) · unittest · git · bash(스크래치 스크립트) · 시간 기록은 `tools/suite/run_unittest_dir.py` 의 `SUITE_TIMING_FILE`.
 
-**Spec:** `docs/superpowers/specs/2026-11-26-test-prune-design.md` — §1 의 PR 2 몫 · §3 · §5 · §6 · §7 · 「테스트할 자리」. 범위는 사용자가 승인한 판정 표가 정한다: `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/relay/E4/table-pr2-final.md`(다시 읽은 담당자 B 의 표 · 원문 `table-pr2-a.md` · `table-pr2-b.md` — 같은 폴더). 승인 줄은 설계문서 끝 「판정 표 승인 · 2026-11-28 · PR 2」. 사용자 답(2026-11-28): 표 「승인 (권장)」 · 명령줄을 `main()` 으로 내리지 않는다 · 고정 `/tmp` 시험(`test_codex_findings_to_yaml.py`)은 PR 4 · `test_parallel_recommend.py` 는 둔다 · 복사 도우미 확인 케이스 하나가 `file://` 와 경로 꼴 원격을 둘 다 고치는지 본다(B-1) · 쓰지 않는 구현을 대비하는 확인은 더하지 않는다. 표의 행은 아래에서 `표 1절 <첫 칸>` 처럼 부른다.
+**Spec:** `docs/superpowers/specs/2026-11-26-test-prune-design.md` — §1 의 PR 2 몫 · §3 · §5 · §6 · §7 · 「테스트할 자리」. 범위는 사용자가 승인한 판정 표가 정한다: `.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/relay/E4/table-pr2-final.md`(다시 읽은 담당자 B 의 표 · 원문 `table-pr2-a.md` · `table-pr2-b.md` — 같은 폴더). 승인 줄은 설계문서 끝 「판정 표 승인 · 2026-11-28 · PR 2」. 사용자 답(2026-11-28): 표 「승인 (권장)」 · 명령줄을 `main()` 으로 내리지 않는다 · 고정 `/tmp` 시험(`test_codex_findings_to_yaml.py`)은 PR 4 · `test_parallel_recommend.py` 는 둔다 · 복사 도우미 확인 케이스 하나가 `file://` 와 경로 꼴 원격을 둘 다 고치는지 본다(B-1) · 쓰지 않는 구현을 대비하는 확인은 더하지 않는다. 표의 행은 아래에서 `표 1절 <첫 칸>` 처럼 부른다.
 
 ## AC 가르기
 
@@ -37,7 +37,7 @@
 - 새 파일을 만들지 않는다(도우미 확인은 그 준비물을 쓰는 테스트 파일 안 — 설계 「테스트할 자리」). 판을 올리지 않는다. `plugin.json` · `CHANGELOG.md` · `plugins/spec-distill/tests/test_stage_prose_trim.sh` · `docs/testing.md` 를 바꾸지 않는다(AC12 · AC14).
 - python 파일 읽기 · 쓰기는 `encoding="utf-8"`(바이트 검색은 `read_bytes`). 긴 한글 줄은 인접 문자열로 나눈다(CPython 토크나이저).
 - **전체 스위트(`tools/suite/run-all.sh`)는 이 계획에서 돌지 않는다.** 과제는 고친 파일 · 그 파일을 import 하는 시험 · 그 파일을 읽는 레포 락만 돈다. 전체 스위트는 지휘자의 머지 전 대조가 한 번 돈다(AC13 은 「미룸 — 지휘자 대조」).
-- **시간 재기 · 폴더 한 바퀴는 공유 잠금 아래에서만**: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner e4-impl-conductor-state --wait 7200 -- <명령>`. 못 잡으면 잠금 없이 돌리지 않고 주인 · 잡은 시각을 보고한다.
+- **시간 재기 · 폴더 한 바퀴는 공유 잠금 아래에서만**: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner e4-impl-conductor-state --wait 7200 -- <명령>`. 못 잡으면 잠금 없이 돌리지 않고 주인 · 잡은 시각을 보고한다.
 - **케이스 id 를 남기는 실행기.** 시간 재기는 `tools/suite/run_unittest_dir.py`(실패마다 `FAIL:` · `ERROR:` 줄), 순서 섞기는 과제 8 의 `shuffle.py`(`verbosity=2` — 케이스마다 id 와 결과)로 돈다. 한 번 났던 `test_conductor_branch.py` 실패(표 6절 — 재현 안 됨)가 다시 나오면 그 id 와 traceback 을 보고에 싣는다.
 - git: 커밋은 pathspec 으로만(`git add -- <경로>` · `git commit -m … -- <경로>`). Conventional Commits(`test(spec-distill): …` · `docs(spec): …` — 설명은 한국어). 본문 끝: `Spec: docs/superpowers/specs/2026-11-26-test-prune-design.md` 와 `Co-Authored-By: <그 agent 의 모델 이름> <noreply@anthropic.com>`. 금지: `git stash` · `git checkout --` · HEAD 뒤로 옮기기 · 공유 임시 폴더 glob 삭제 · 다른 worktree 의 git. 경로 꼴은 `'plugins/*/tests/*'`(`'plugins/*/tests'` 는 0건이다).
 - `TMPDIR` 은 지휘자가 준 폴더이고 기준값 · 보고 · 사본은 그 아래 `e4-pr2/` 에 둔다. 격리 자리의 셸이 복합 명령을 막으면 스크립트 파일로 써서 `bash <파일>` 로 돈다. Bash 도구의 셸은 zsh 다 — 파이프 종료 코드는 `bash -c` 안에서 잡는다.
@@ -290,7 +290,7 @@ sys.exit(0 if unittest.TextTestRunner(verbosity=2).run(outer).wasSuccessful() el
 - [ ] **Step 5: push** — `git push`.
 - [ ] **Step 6: 마지막 전체 리뷰** — 아래 「마지막 전체 리뷰에 싣는 것」 대로 띄우고, 리뷰의 AC 보고를 git 이 추적하지 않는 `$TMPDIR/e4-pr2/ac-report.md` 에 쓴다. 이 PR 몫이 아닌 AC 는 보고에 이렇게 적게 한다: AC3 · AC5 · AC6 · AC15 · AC16 · AC17 「미룸 — 다른 PR」, AC8 「해당 없음 — 사라진 확인 없음」(지운 단언이 없음을 리뷰가 확인한 뒤).
 - [ ] **Step 7: 미룸** — 리뷰가 「미룸」 · 「빠짐」 으로 낸 AC(AC13 과 다른 PR 몫은 올리지 않는다)와 리뷰 후속으로 미룬 것 · Step 2 의 대상 밖 남은 폴더를 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 한 줄씩 더하고 커밋한다(`docs(spec): …` · 같은 꼬리). 없으면 건너뛴다.
-- [ ] **Step 8: 묶음 대조** — `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-26-test-prune-design.md "$TMPDIR/e4-pr2/ac-report.md" --acs "AC1,AC2,AC4,AC7,AC9,AC10,AC11,AC12,AC13,AC14"` 의 출력(경고 포함)을 그대로 지휘자에게 보인다.
+- [ ] **Step 8: 묶음 대조** — `python3 ~/.claude/plugins/cache/devbrew/spec-distill/9.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-26-test-prune-design.md "$TMPDIR/e4-pr2/ac-report.md" --acs "AC1,AC2,AC4,AC7,AC9,AC10,AC11,AC12,AC13,AC14"` 의 출력(경고 포함)을 그대로 지휘자에게 보인다.
 - [ ] **Step 9: PR 본문 재료(AC1 · AC2)** — 지휘자에게 넘긴다: 승인 표(`table-pr2-final.md` 그대로) · 승인 줄(설계문서 끝 「판정 표 승인 · 2026-11-28 · PR 2」) · 읽은 담당자 A 와 다시 읽은 담당자 B(서로 다른 Opus 하위 agent)와 갈린 4행(표 「A·B 갈림」 칸이 「예」 인 행 — A · B 원문 그대로) · 앞 · 뒤 초 표 · 변이 표 · 섞기 · 환경 결과 · §5 점검 · 폴더 한 바퀴의 남은 폴더 0 · 「사라진 확인 없음 — `docs/removed-tests.md` 줄 없음」. PR 을 여는 일은 지휘자의 흐름이다.
 
 ## 마지막 전체 리뷰에 싣는 것

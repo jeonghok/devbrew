@@ -26,8 +26,8 @@
 ## Global Constraints
 
 - **재결정 규약** — confirmed 항목은 근거가 있으면 보고한 뒤 재결정할 수 있고, 임의 변경은 금지다. 설계 B1~B10 · D1.1~D2.10, PR 1 의 P1~P13, PR 2 의 Q1~Q12 가 제약이다. PR 3 의 R 행은 PR 3 이 머지되지 않았으므로 제약이 아니다(같은 관례 — 스크립트 편집 · 부재 락의 양성 짝 · 변이 — 는 따른다). 이 계획이 정한 것은 아래 표에 있고, 「사용자 확인」 칸에 표시한 행은 실행 전에 사용자에게 묻는다.
-- **작업 위치** — `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice`, 브랜치 `feature/plain-language-voice`. subagent 에게 이 절대경로를 매번 못 박는다.
-- **보조 파일 자리** — 이 계획의 스크립트(앵커 검사 · 편집 · 고정 단언 갱신 · 테스트 실행 · 변이)는 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/` 에 쓴다. 그 job tmp 는 다른 작업도 담는다 — **글롭으로 `rm` 하지 않는다**(subagent 포함). 지울 때는 만든 경로를 정확한 이름으로만 지운다.
+- **작업 위치** — `.claude/worktrees/plain-language-voice`, 브랜치 `feature/plain-language-voice`. subagent 에게 이 절대경로를 매번 못 박는다.
+- **보조 파일 자리** — 이 계획의 스크립트(앵커 검사 · 편집 · 고정 단언 갱신 · 테스트 실행 · 변이)는 `~/.claude/jobs/d60d9f96/tmp/pr4/` 에 쓴다. 그 job tmp 는 다른 작업도 담는다 — **글롭으로 `rm` 하지 않는다**(subagent 포함). 지울 때는 만든 경로를 정확한 이름으로만 지운다.
 - **git** — merge(rebase 금지), 경로 지정 커밋(`git add <경로>…` — `-A` · `.` 금지), Conventional Commits 에 **한국어 설명**, 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. 스태시 금지.
 - **편집은 스크립트로** — 각 Task 의 편집 · 고정 단언 갱신은 이 계획에 실린 파이썬 스크립트를 그대로 쓰고 돌린다. 스크립트는 옛 글자가 기대 개수만큼 있는지 먼저 다 단언하고, 하나라도 다르면 아무것도 쓰지 않고 `STOP` 으로 끝난다. `STOP` 이 나면 그 자리가 움직인 것이다 — 같은 뜻의 자리를 찾아 고치지 말고 멈춰 보고한다.
 - **Python** — `encoding="utf-8"` 명시, `"python3"` 문자열 리터럴 금지(`shared/tests/test_python_floor.sh` 축 E), Python 3.9.
@@ -43,7 +43,7 @@
 - **버전** — fb9c9bb4 에서 plugin-audit 1.0.1 → **1.1.0**(minor — `plain:` 칸이 새 표면), project-init 5.0.0 → **5.0.1**(patch — 사람용 문구). quality-gates · spec-distill 은 건드리지 않는다. 번호는 **머지 직전**에 origin/main 의 두 `plugin.json` 을 보고 다시 정한다 — qg v10 ③ 도 project-init patch 를 올린다(먼저 머지되는 쪽이 이긴다. 같은 버전 문자열은 충돌 없이 병합된다). 다시 정하면 `pr4_t4_edit.py` 머리의 상수 넷(`PA_VER_*` · `PI_VER_*`)과 `DATE`, 그리고 `pr4_mut.py` 의 「plugin.json 버전만 되돌리기」 셀을 함께 바꾼다.
 - **줄 번호** — 이 계획의 줄 번호는 fb9c9bb4 실측이다(PR 1 의 규칙 블록 · #191 의 진입 머리가 반영된 값). 두 SKILL 은 옛 계획 번호 +37 이다. 편집은 줄 번호가 아니라 옛 글자로 찾는다.
 - **산출 보존** — `~/.claude/sdd-mirror/plain-language-output/pr4/`.
-- **드라이런** — 2026-10-10 fb9c9bb4 복사본에서 이 계획을 Task 0–4 끝까지 글자 그대로 실행했다(보고서: `/Users/jeonghokim/.claude/sdd-mirror/plain-language-output/research/dryrun-pr4-report.md`). 아래 RED 수 · GREEN · 변이 결과는 그 실측이다.
+- **드라이런** — 2026-10-10 fb9c9bb4 복사본에서 이 계획을 Task 0–4 끝까지 글자 그대로 실행했다(보고서: `~/.claude/sdd-mirror/plain-language-output/research/dryrun-pr4-report.md`). 아래 RED 수 · GREEN · 변이 결과는 그 실측이다.
 
 ## 계획이 정한 것
 
@@ -114,8 +114,8 @@ PR 3 이 나중에 오면: 그 계획의 Task 4 가 qg 소개 문구를 바꿀 �
 - [ ] **Step 1: 트리가 fb9c9bb4 인지 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice
-mkdir -p ~/.claude/sdd-mirror/plain-language-output/pr4 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4
+cd .claude/worktrees/plain-language-voice
+mkdir -p ~/.claude/sdd-mirror/plain-language-output/pr4 ~/.claude/jobs/d60d9f96/tmp/pr4
 git status --porcelain
 git fetch origin main
 git merge-base --is-ancestor origin/main HEAD && echo MAIN-IN-HEAD || echo "MAIN-MOVED $(git rev-list --count HEAD..origin/main)"
@@ -126,13 +126,13 @@ git diff --stat fb9c9bb4 HEAD -- plugins/plugin-audit plugins/project-init share
 
 - [ ] **Step 2: 이 계획의 옛 글자가 그대로인지 본다**
 
-아래를 `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_anchor_check.sh` 에 그대로 쓰고 `bash` 로 돌린다. 줄마다 기대 개수(기본 1, 셋째 인자가 있으면 그 값)와 다르면 `STOP` 이다.
+아래를 `~/.claude/jobs/d60d9f96/tmp/pr4/pr4_anchor_check.sh` 에 그대로 쓰고 `bash` 로 돌린다. 줄마다 기대 개수(기본 1, 셋째 인자가 있으면 그 값)와 다르면 `STOP` 이다.
 
 ````bash
 #!/usr/bin/env bash
 # PR 4 Task 0 Step 2 — 이 계획이 바꾸는 옛 문구가 기대 개수만큼 있는지(grep -cF) 센다.
 set -u
-R="${R:-/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice}"
+R="${R:-.claude/worktrees/plain-language-voice}"
 c() { n="$(grep -cF -- "$2" "$R/$1")"; e="${3:-1}"; [ "$n" = "$e" ] && s=ok || s=STOP; printf '%s\t%s\t%s\t%s\t%s\n' "$s" "$n" "$1" "$2" "(기대 ${e})"; }
 PA=plugins/plugin-audit
 RD=$PA/scripts/render-audit-report.py
@@ -242,9 +242,9 @@ test -e "$R/$PI/commands" && printf 'STOP\t1\t%s\t(명령 층이 되살아났다
 ````
 
 ```bash
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_anchor_check.sh > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/anchor.out
-grep -c '^ok' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/anchor.out
-grep -v '^ok' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/anchor.out
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_anchor_check.sh > ~/.claude/jobs/d60d9f96/tmp/pr4/anchor.out
+grep -c '^ok' ~/.claude/jobs/d60d9f96/tmp/pr4/anchor.out
+grep -v '^ok' ~/.claude/jobs/d60d9f96/tmp/pr4/anchor.out
 ```
 
 기대: `90`, 빈 출력(fb9c9bb4 실측). `STOP` 이 하나라도 있으면 그 줄의 Task 로 가기 전에 멈춰 보고한다.
@@ -259,15 +259,15 @@ bash ~/.claude/sdd-mirror/plain-language-output/run-suite.sh pr4/baseline
 
 - [ ] **Step 4: 실행 도구 둘**
 
-테스트 실행기 — `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh`:
+테스트 실행기 — `~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh`:
 
 ````bash
 #!/bin/bash
 # rt.sh <리포 루트 상대 테스트 경로>... — 리포 루트에서 하나씩 돌린다(동시 실행 금지 — 고정 /tmp 경로가 경쟁한다).
 # 줄마다: 이름 · rc · 실패 줄 수 · 로그 끝줄. 로그는 $LOGS/<basename>.log 에 남는다.
 # .py 는 그 tests 디렉토리에서 unittest, .mjs 는 리포 루트에서 node --test(tap), 나머지는 bash.
-R="${R:-/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice}"
-LOGS="${LOGS:-/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/logs}"
+R="${R:-.claude/worktrees/plain-language-voice}"
+LOGS="${LOGS:-~/.claude/jobs/d60d9f96/tmp/pr4/logs}"
 cd "$R" || exit 1
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "$LOGS"
@@ -283,7 +283,7 @@ for t in "$@"; do
 done
 ````
 
-변이 실행기 — `/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py`(각 Task 의 마지막 Step 이 부른다):
+변이 실행기 — `~/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py`(각 Task 의 마지막 Step 이 부른다):
 
 ````python
 #!/usr/bin/env python3
@@ -470,7 +470,7 @@ def main():
 main()
 ````
 
-이하 각 Task 의 명령은 리포 루트(`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice`)에서 돈다. `T=/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4` 는 설명용 약칭이다 — Bash 도구는 호출마다 새 셸이라 명령에는 절대경로를 그대로 쓴다.
+이하 각 Task 의 명령은 리포 루트(`.claude/worktrees/plain-language-voice`)에서 돈다. `T=~/.claude/jobs/d60d9f96/tmp/pr4` 는 설명용 약칭이다 — Bash 도구는 호출마다 새 셸이라 명령에는 절대경로를 그대로 쓴다.
 
 ---
 
@@ -500,7 +500,7 @@ main()
 
 아래 셋을 쓰고 돌린다.
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_pins.py`:
+`~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_pins.py`:
 
 ````python
 #!/usr/bin/env python3
@@ -779,15 +779,15 @@ if __name__ == "__main__":
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_pins.py .
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh plugins/plugin-audit/tests/test_plain_audit_text.py plugins/plugin-audit/tests/test_render_audit_report.py
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_pins.py .
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh plugins/plugin-audit/tests/test_plain_audit_text.py plugins/plugin-audit/tests/test_render_audit_report.py
 ```
 
 기대(드라이런): `test_plain_audit_text.py rc=1 fail=10`(전부), `test_render_audit_report.py rc=1 fail=11`. 새 클래스 중 `test_claim_is_kept_when_present` 는 처음부터 통과한다(Review Focus 2 의 양의 짝).
 
 - [ ] **Step 2: 편집**
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_edit.py`:
+`~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_edit.py`:
 
 ````python
 #!/usr/bin/env python3
@@ -956,7 +956,7 @@ main()
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_edit.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_edit.py .
 ```
 
 기대: `t1 edit: 16 edits -> …render-audit-report.py` · `2 edits -> …assemble-audit-data.py` · `6 edits -> …check-integrity.sh` · `3 edits -> …SKILL.md`.
@@ -965,7 +965,7 @@ python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t1_edit.py .
 
 ```bash
 P=plugins/plugin-audit/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $P/test_plain_audit_text.py $P/test_render_audit_report.py $P/test_validate_audit_data.py \
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $P/test_plain_audit_text.py $P/test_render_audit_report.py $P/test_validate_audit_data.py \
   $P/test_run_dir_pipeline.py $P/test_ac6_regression.py $P/test_skill_codex_gate.py $P/test_skill_orchestration.py \
   $P/test_assemble_audit_data.py $P/test_check_integrity.py $P/test_untrusted_data_clause.py \
   plugins/quality-gates/tests/test_codex_gate_observation.sh shared/tests/test_plain_language_block.sh \
@@ -979,8 +979,8 @@ bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $P/test_plain_audit_t
 손으로 하나 더 본다 — AC6 fixture 렌더에 `None` 이 남지 않는다(내용 속 「None required.」 한 줄만 남는다):
 
 ```bash
-python3 plugins/plugin-audit/scripts/render-audit-report.py plugins/plugin-audit/tests/fixtures/ac6_baseline.json --out /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/ac6.md
-grep -n None /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/ac6.md; sed -n 2p /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/ac6.md
+python3 plugins/plugin-audit/scripts/render-audit-report.py plugins/plugin-audit/tests/fixtures/ac6_baseline.json --out ~/.claude/jobs/d60d9f96/tmp/pr4/ac6.md
+grep -n None ~/.claude/jobs/d60d9f96/tmp/pr4/ac6.md; sed -n 2p ~/.claude/jobs/d60d9f96/tmp/pr4/ac6.md
 ```
 
 기대: `180:  - 수정: None required. …` 한 줄, 둘째 줄 `감사를 마쳤다 — 발견 2개(심각 1 · 기타 1).`.
@@ -1002,7 +1002,7 @@ git show --stat --format= HEAD | tail -1
 - [ ] **Step 5: 변이**
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t1 > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/mut-t1.txt; tail -1 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/mut-t1.txt
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t1 > ~/.claude/jobs/d60d9f96/tmp/pr4/mut-t1.txt; tail -1 ~/.claude/jobs/d60d9f96/tmp/pr4/mut-t1.txt
 ```
 
 기대: `cells=33 red=33 survived=0 skip=0`(AC3⑦ 의 「빈 쪽 문장 지우기 → RED」 포함). 셀마다 `restored`.
@@ -1025,7 +1025,7 @@ python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t1 > /Users
 
 - [ ] **Step 1: 실패하는 테스트**
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_pins.py`:
+`~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_pins.py`:
 
 ````python
 #!/usr/bin/env python3
@@ -1182,16 +1182,16 @@ main()
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_pins.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_pins.py .
 P=plugins/plugin-audit/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $P/test_render_audit_report.py $P/test_codex_audit_to_json.py $P/test_plain_audit_text.py $P/audit-workflow.test.mjs
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $P/test_render_audit_report.py $P/test_codex_audit_to_json.py $P/test_plain_audit_text.py $P/audit-workflow.test.mjs
 ```
 
 기대(드라이런): render `fail=2`(plain 먼저 · 줄바꿈), converter `rc=0`(넘기기는 이미 된다 — 확인용), plain_audit_text `fail=2`(preamble · 끝에서 끝), node `rc=1`(`not ok` 1 — 스키마. Workflow 결과에 남는지 재는 둘째 테스트는 처음부터 통과한다).
 
 - [ ] **Step 2: 편집**
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_edit.py`:
+`~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_edit.py`:
 
 ````python
 #!/usr/bin/env python3
@@ -1255,7 +1255,7 @@ main()
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_edit.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_edit.py .
 ```
 
 `test_preamble_schema_parity.py` 는 preamble 의 예시를 추출기에 넣어 `codex_failed: False` 를 잰다 — 모르는 키는 통과한다(드라이런 확인).
@@ -1264,7 +1264,7 @@ python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t2_edit.py .
 
 ```bash
 P=plugins/plugin-audit/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $P/test_render_audit_report.py $P/test_codex_audit_to_json.py $P/test_plain_audit_text.py $P/audit-workflow.test.mjs \
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $P/test_render_audit_report.py $P/test_codex_audit_to_json.py $P/test_plain_audit_text.py $P/audit-workflow.test.mjs \
   $P/smoke-workflow.test.mjs $P/test_preamble_schema_parity.py $P/test_severity_mapping.py $P/test_check_law2.py \
   $P/test_run_audit_codex_reviewer.py $P/test_validate_audit_data.py $P/test_run_dir_pipeline.py $P/test_untrusted_data_clause.py \
   $P/test_agents_generic.py $P/test_check_no_verdict_injection.py shared/tests/test_dispatch_disposition.sh shared/tests/test_agent_input_slots.sh
@@ -1290,7 +1290,7 @@ git show --stat --format= HEAD | tail -1
 - [ ] **Step 5: 변이**
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t2 > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/mut-t2.txt; tail -1 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/mut-t2.txt
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t2 > ~/.claude/jobs/d60d9f96/tmp/pr4/mut-t2.txt; tail -1 ~/.claude/jobs/d60d9f96/tmp/pr4/mut-t2.txt
 ```
 
 기대: `cells=12 red=12 survived=0 skip=0` — AC9 의 「렌더가 `plain:` 없는 finding 을 건너뛰게 → RED」와, 넘기는 쪽 둘(Workflow 병합 · 변환기)이 `plain` 을 버리게 하는 셀이 포함된다.
@@ -1322,7 +1322,7 @@ python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t2 > /Users
 
 모델 채널 단언(`:266` · `:267` · `:354` · `:355` 의 `"git branch -m"` · `"Allowed prefixes: …"`, `:268-269` · `:357-359` 의 부재 단언, `:392` 의 `NotIn("Conventional Commits")`)은 그대로 둔다. `"Conventional Commits"`(`:144` · `:196` · `:296` · `:314` · `:389`) · `"fail-open"`(`:89` …) 은 새 문구가 그대로 담는다.
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_pins.py`:
+`~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_pins.py`:
 
 ````python
 #!/usr/bin/env python3
@@ -1439,15 +1439,15 @@ if __name__ == "__main__":
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_pins.py .
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh plugins/project-init/tests/test_post_tool_use.py plugins/project-init/tests/test_plain_init_text.py
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_pins.py .
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh plugins/project-init/tests/test_post_tool_use.py plugins/project-init/tests/test_plain_init_text.py
 ```
 
 기대(드라이런): `test_post_tool_use.py rc=1 fail=6`, `test_plain_init_text.py rc=1 fail=3`.
 
 - [ ] **Step 2: 편집**
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_edit.py`:
+`~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_edit.py`:
 
 ````python
 #!/usr/bin/env python3
@@ -1517,7 +1517,7 @@ main()
 ````
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_edit.py .
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_edit.py .
 ```
 
 브랜치 위반 줄은 변수 뒤에 조사를 붙이지 않는다(「브랜치 이름이 이름 규칙에 맞지 않는다 — "<이름>".」) — 이름이 받침으로 끝나는지 알 수 없다. 보고 틀의 새 끝 줄은 「훅」을 담지만 「검증」을 담지 않아 `test_command_contract.py` 의 주장 줄(「hook/훅」과 「검증」을 함께 담은 줄 1개 이하)에 들지 않는다.
@@ -1526,7 +1526,7 @@ python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t3_edit.py .
 
 ```bash
 I=plugins/project-init/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $I/test_post_tool_use.py $I/test_plain_init_text.py $I/test_command_contract.py \
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh $I/test_post_tool_use.py $I/test_plain_init_text.py $I/test_command_contract.py \
   $I/test_branch_strategy_rebase_clause.sh $I/test_no_write_matcher_hooks.sh shared/tests/test_python_floor.sh \
   shared/tests/test_invocation_surface.sh shared/tests/test_plain_language_block.sh shared/tests/test_no_new_duplication.sh \
   shared/tests/test_skill_body_no_positional_tokens.sh
@@ -1552,7 +1552,7 @@ git show --stat --format= HEAD | tail -1
 - [ ] **Step 5: 변이**
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t3 > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/mut-t3.txt; tail -1 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/mut-t3.txt
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t3 > ~/.claude/jobs/d60d9f96/tmp/pr4/mut-t3.txt; tail -1 ~/.claude/jobs/d60d9f96/tmp/pr4/mut-t3.txt
 ```
 
 기대: `cells=15 red=15 survived=0 skip=0` — 「모델 채널을 한국어로(바뀌면 안 된다)」 셀이 모델 채널 락의 이빨을 잰다.
@@ -1628,7 +1628,7 @@ done < "$RES"
 finish
 ````
 
-`/Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t4_edit.py`(단계 `tests` 가 README 단언을, `docs` 가 나머지를 쓴다):
+`~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t4_edit.py`(단계 `tests` 가 README 단언을, `docs` 가 나머지를 쓴다):
 
 ````python
 #!/usr/bin/env python3
@@ -1795,9 +1795,9 @@ else:
 
 ```bash
 chmod +x shared/tests/test_plugin_description_parity.sh
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t4_edit.py . tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh shared/tests/test_plugin_description_parity.sh plugins/plugin-audit/tests/test_plain_audit_text.py plugins/project-init/tests/test_plain_init_text.py
-grep -a '✗' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/logs/test_plugin_description_parity.sh.log
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t4_edit.py . tests
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh shared/tests/test_plugin_description_parity.sh plugins/plugin-audit/tests/test_plain_audit_text.py plugins/project-init/tests/test_plain_init_text.py
+grep -a '✗' ~/.claude/jobs/d60d9f96/tmp/pr4/logs/test_plugin_description_parity.sh.log
 ```
 
 기대(드라이런): 락 `Total: 5 | Pass: 4 | Fail: 1` 과 `✗ project-init: plugin.json 과 마켓플레이스 소개 문구가 다르다`, 두 Python `fail=2`.
@@ -1805,7 +1805,7 @@ grep -a '✗' /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/logs/test_plugin_d
 - [ ] **Step 2: 소개 문구 · README · 버전 · CHANGELOG**
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t4_edit.py . docs
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_t4_edit.py . docs
 ```
 
 새 소개 문구(두 파일 같은 글자):
@@ -1816,7 +1816,7 @@ python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_t4_edit.py . docs
 
 ```bash
 P=plugins/plugin-audit/tests
-bash /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/rt.sh shared/tests/test_plugin_description_parity.sh $P/test_plain_audit_text.py plugins/project-init/tests/test_plain_init_text.py \
+bash ~/.claude/jobs/d60d9f96/tmp/pr4/rt.sh shared/tests/test_plugin_description_parity.sh $P/test_plain_audit_text.py plugins/project-init/tests/test_plain_init_text.py \
   shared/tests/test_charter_citations.sh shared/tests/test_changelog_integrity.sh shared/tests/test_python_floor.sh \
   shared/tests/test_invocation_surface.sh shared/tests/test_no_new_duplication.sh $P/test_skill_orchestration.py \
   $P/test_check_shape_completeness.py $P/test_check_staleness.py plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh \
@@ -1850,7 +1850,7 @@ git ls-files -s shared/tests/test_plugin_description_parity.sh
 - [ ] **Step 5: 변이**
 
 ```bash
-python3 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t4 > /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/mut-t4.txt; tail -1 /Users/jeonghokim/.claude/jobs/d60d9f96/tmp/pr4/mut-t4.txt
+python3 ~/.claude/jobs/d60d9f96/tmp/pr4/pr4_mut.py . t4 > ~/.claude/jobs/d60d9f96/tmp/pr4/mut-t4.txt; tail -1 ~/.claude/jobs/d60d9f96/tmp/pr4/mut-t4.txt
 ```
 
 기대: `cells=8 red=8 survived=0 skip=0`(AC10 의 「한 쪽 글자 하나 바꾸기 → RED」 둘 포함).

@@ -25,7 +25,7 @@
 - 커밋은 pathspec 으로, Conventional Commits 의 설명은 한국어로, 끝에 `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>` 한 줄. push 하지 않는다.
 - bash 에서 변수 바로 뒤에 한글이 오면 `${v}` 로 쓴다. `plugins/**/*.py` · `shared/**/*.py` 의 파일 읽기 · 쓰기에는 `encoding=` 을 적는다.
 - **과제 안에서는 그 과제가 든 테스트만, 한 번에 하나씩, `uptime` 의 1분 부하가 25 아래일 때 돌린다.** python 테스트는 `python3 -m unittest <경로>` 로 돌려 「Ran n tests」 를 본다. 전체 스위트는 머지 전에 리더가 한 번 돌린다. 꼭 돌려야 하면 이 줄로만 돌린다. 하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner e5-plan2 --wait 1800 -- bash -c '<스위트 명령>'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner e5-plan2 --wait 1800 -- bash -c '<스위트 명령>'`
 
 ## Review Focus
 
@@ -355,12 +355,12 @@ def test_describe_not_a_lock(self):
 
 1. **전체 리뷰에 싣는 것**: 설계문서의 `## Acceptance Criteria` 목록. AC 마다 한 줄 `AC1: 구현됨 — 근거` 꼴(구현됨 · 미룸 · 빠짐)로 받아 git 이 추적하지 않는 파일에 적는다. 설계문서 `## 있는 것 검토` 가 고른 것(`lock_shaped` · `not_lock` 을 그대로 씀)을 실제로 썼는지도 묻는다. `stderr_kind` 는 #557 이 변환기와 함께 지워 쓸 것이 없다.
 2. **미룸 표**: 미룸 · 빠짐을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 끝난 행(AC2 · AC3 · AC7 · AC14 · 실행기의 빈틈 셋)은 뺀다.
-3. **검사**: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl <설계문서 절대경로> <보고 파일>` 을 돌려 경고를 사용자에게 보인다.
+3. **검사**: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl <설계문서 절대경로> <보고 파일>` 을 돌려 경고를 사용자에게 보인다.
 4. **PR 본문**: 승인받은 표를 그대로 싣는다. 대상이 지워져 닫은 행의 수와 지운 PR 을 적는다.
 5. push · PR 만들기 · qg · 전체 스위트 · 머지는 리더가 정한 때에 한다.
 
 ### 하위 agent 를 띄울 때
 
 - 등급: superpowers 의 cheapest · fast, cheap 은 표준(standard), standard · mid-tier 는 센(strong), most capable 은 최상(top)이다. 가벼운 등급은 사람이 명시한 일에만 쓴다.
-- 띄울 때마다 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 를 읽어 Agent 의 model · effort 에 싣는다. 못 읽으면 두 칸을 빼고 사유 줄을 보인다. 리더보다 높아 낮췄다는 줄이 나오면 낮춘 값을 쓰고 보인다.
+- 띄울 때마다 `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 를 읽어 Agent 의 model · effort 에 싣는다. 못 읽으면 두 칸을 빼고 사유 줄을 보인다. 리더보다 높아 낮췄다는 줄이 나오면 낮춘 값을 쓰고 보인다.
 - 보내는 글에 `리더 모델: Opus 5.6` 줄과 위 스위트 잠금 줄을 그대로 싣는다.

@@ -157,7 +157,7 @@ devbrew 는 다음 로드맵부터 team 형식을 쓰고, 이 일을 실제로 �
 
 ### 라운드 1 — 탐지 1 (doc-critic)
 
-> 초안의 층 1(원문에서 덜거나 더한 것) 검토 결과 지적은 두 건이고, 둘 다 `fix` 입니다. 「(사용자 확인)」 이 붙은 여섯 문장은 모두 질문 기록의 「고름」 풀이와 맞았습니다. 확인한 파일은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/team-files.md` 입니다.
+> 초안의 층 1(원문에서 덜거나 더한 것) 검토 결과 지적은 두 건이고, 둘 다 `fix` 입니다. 「(사용자 확인)」 이 붙은 여섯 문장은 모두 질문 기록의 「고름」 풀이와 맞았습니다. 확인한 파일은 `plugins/spec-distill/references/team-files.md` 입니다.
 >
 > - **첫째 (원문에 없는 것을 더함)**: 초안 첫 문장은 레포 CLAUDE.md 의 원칙 절을 team 형식이 정한 자리처럼 씁니다. 하지만 이슈가 든 그 절은 devbrew 에만 있고 #444 로 생긴 것입니다. team-files.md 에는 레포 CLAUDE.md 원칙 절이라는 자리가 없습니다. 「원칙」 이 나오는 곳은 525행의 공통 규칙 파일 머리말 한 곳뿐입니다.
 > - **둘째 (원문의 사실이 말없이 빠짐)**: 이슈 4번은 「팀 규칙을 쓰는 자리」 와 「승격을 돌리는 자리」 둘 다 지휘 걸음에 없다고 했습니다. 초안에는 승격 쪽만 남았고, 쓰는 쪽은 초안에도 덜어 낸 것 표에도 없습니다.
@@ -284,8 +284,8 @@ devbrew 는 다음 로드맵부터 team 형식을 쓰고, 이 일을 실제로 �
 > f1 판정 근거: 이 지적은 사실이고, 처분 fix 도 맞다.
 >
 > - **덜어 낸 근거가 틀렸다.** 덜어 낸 것 표는 「옛 형식의 사정 — 지휘 걸음 6 의 merge 계기」 를 「범위 밖(사용자가 team 형식만 고름)」 이라는 이유로 뺐다. 그런데 이 합치기는 옛 형식만의 일이 아니다.
-> - **team 형식은 걸음 6 을 바꾸지 않는다.** `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/conducting-team.md` 3행은 team 형식이 「걸음 2 · 3 · 4 · 5」 만 바꾸고 「이 절이 말하지 않은 것은 걸음 2 · 3 · 4 · 5 의 문장 그대로다」 라고 적는다.
-> - **걸음 6 은 형식과 무관하게 돈다.** `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/conducting-step-6.md` 4행 「머지를 확인하면 … 열린 에픽 브랜치마다 다시 대조한다」 는 형식을 가리지 않는다. 그래서 「에픽이 머지될 때만 기본 브랜치가 열린 에픽 브랜치에 들어간다」 는 사실은 team 형식에서도 그대로다.
+> - **team 형식은 걸음 6 을 바꾸지 않는다.** `plugins/spec-distill/references/conducting-team.md` 3행은 team 형식이 「걸음 2 · 3 · 4 · 5」 만 바꾸고 「이 절이 말하지 않은 것은 걸음 2 · 3 · 4 · 5 의 문장 그대로다」 라고 적는다.
+> - **걸음 6 은 형식과 무관하게 돈다.** `plugins/spec-distill/references/conducting-step-6.md` 4행 「머지를 확인하면 … 열린 에픽 브랜치마다 다시 대조한다」 는 형식을 가리지 않는다. 그래서 「에픽이 머지될 때만 기본 브랜치가 열린 에픽 브랜치에 들어간다」 는 사실은 team 형식에서도 그대로다.
 > - **이 사실만 빠졌다.** 초안은 이슈가 확인한 다른 사실들(시작 묶음이 레포 CLAUDE.md 를 싣지 않는다 · 승격을 부르는 걸음이 없다 · HANDBOOK 이 비었다)은 실었다. 이 사실 하나만 틀린 이유로 빠졌다. 프로필 기준으로 보면 표의 「기준」 이 덜어 낼 이유가 못 되는 경우라 omission 범주에 든다.
 > - **「하류가 정할 것」 은 해결 방안에만 맞다.** 걸음 6 의 merge 계기를 넓히는 것 같은 방안은 하류가 정할 일이 맞다. 하지만 사실 자체는 하류에 넘길 대상이 아니다.
 > - **바뀐 것을 담은 diff 는 받지 않았다.** 그래서 이 결함이 이번 변경에서 생겼는지는 판단하지 않았다.
@@ -314,7 +314,7 @@ devbrew 는 다음 로드맵부터 team 형식을 쓰고, 이 일을 실제로 �
 > - 다시 내면 사용자가 정한 결정을 거스르게 됩니다. 결정 기록에 `D<r>.<n>` 꼴 id 가 없어 `contradicts` 로 이을 수도 없습니다.
 > - 다만 이 덜어 냄은 표에 줄로 남지 않았습니다. 기록을 맞추려면 audit 쪽 표에 한 줄을 더하면 됩니다. seed 본문을 고칠 일은 아닙니다.
 >
-> 새로 읽은 파일: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/intent/2026-12-15-principles-flow-intent.audit.md
+> 새로 읽은 파일: docs/superpowers/intent/2026-12-15-principles-flow-intent.audit.md
 >
 > ```docreview-layer1
 > []
@@ -393,8 +393,8 @@ devbrew 는 다음 로드맵부터 team 형식을 쓰고, 이 일을 실제로 �
 > ```
 >
 > 대조에 쓴 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/team-files.md (858줄)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/README.md (115줄)
+> - plugins/spec-distill/references/team-files.md (858줄)
+> - plugins/spec-distill/README.md (115줄)
 
 ### 라운드 4 — codex
 
@@ -430,7 +430,7 @@ devbrew 는 다음 로드맵부터 team 형식을 쓰고, 이 일을 실제로 �
 > f1 과 f2 는 같은 결함이라 하나로 묶었다. 둘 다 같은 문장을 가리킨다: 「지금 형식 정본은 퍼지는 길을 시작 묶음 하나로 두고 도는 일꾼에게는 「묶음 낡음」 알림만 띄우므로, 이 결정은 그 선을 넘는다.」
 >
 > - **원문에 근거가 없다.** 이슈 본문은 시작 묶음이 「일꾼 worktree 의 낡은 사본을 피하려는 설계(team-files.md §9 · §15)」 라고만 적는다. 「길이 하나뿐」 이라는 말도, 「알림만」 이라는 말도, 사용자 결정이 「선을 넘는다」 는 평가도 원문에 없다.
-> - **형식 정본과도 다르다.** /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/team-files.md 858줄에 이렇게 적혀 있다: 「이미 일하는 일꾼에게는 닿지 않으므로 현황이 「묶음 낡음」 을 알린다(§10). 급하면 리더가 그 일꾼을 멈추고 다시 보낸다.」 그러니 「알림만」 은 사실과 다르다.
+> - **형식 정본과도 다르다.** plugins/spec-distill/references/team-files.md 858줄에 이렇게 적혀 있다: 「이미 일하는 일꾼에게는 닿지 않으므로 현황이 「묶음 낡음」 을 알린다(§10). 급하면 리더가 그 일꾼을 멈추고 다시 보낸다.」 그러니 「알림만」 은 사실과 다르다.
 > - **사용자가 고른 풀이는 거기까지 가지 않는다.** 고른 풀이는 「이미 일하는 일꾼에게도 리더가 그 원칙을 전하는 길을 둔다」 까지다. 형식을 넘는다는 평가는 저자의 추론인데, 결정에 딸린 사실처럼 쓰였다.
 > - **처분은 `fix` 가 맞다.** 고칠 범위가 seed 본문 안이다.
 > - **고칠 문안은 f2 쪽이 낫다.** f2 의 replacement 는 있는 길(멈추고 다시 보내기)을 밝힌다. 그 길로는 시작 묶음에 실리는 것만 닿는다는 한계도 함께 적는다.
@@ -463,7 +463,7 @@ devbrew 는 다음 로드맵부터 team 형식을 쓰고, 이 일을 실제로 �
 >   - 덧붙인 이유(같은 파일을 고친다)는 질문 글에 있던 사실입니다.
 > - **「묶음 낡음」 알림과 「멈추고 다시 보낸다」 문장**
 >   - 원문에 없는 저자의 사실 서술이지만 요구나 제약은 아닙니다.
->   - 리포에서 확인했습니다: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/team-files.md:858` — "이미 일하는 일꾼에게는 닿지 않으므로 현황이 「묶음 낡음」 을 알린다(§10). 급하면 리더가 그 일꾼을 멈추고 다시 보낸다."
+>   - 리포에서 확인했습니다: `plugins/spec-distill/references/team-files.md:858` — "이미 일하는 일꾼에게는 닿지 않으므로 현황이 「묶음 낡음」 을 알린다(§10). 급하면 리더가 그 일꾼을 멈추고 다시 보낸다."
 >   - 근거 없는 추가(unfounded_addition)가 아닙니다.
 > - **열린 선택이 닫혔는지(premature_closure)**
 >   - 정본 자리 · 전하는 수단(세션 길과 하위 agent 길) · devbrew 자신의 원칙을 함께 옮길지는 모두 「정하지 않았다」 나 「묻지 않았다」 로 열려 있습니다.
@@ -586,7 +586,7 @@ devbrew 는 다음 로드맵부터 team 형식을 쓰고, 이 일을 실제로 �
 >   - 관련 이슈와 세션 링크는 덜어 낸 것 표에 공시돼 있습니다.
 >   - 그래서 `omission` 도 없습니다.
 > - **원문 밖에서 더한 사실**:
->   - 「묶음 낡음」 알림과 리더가 다시 보내는 길을 적은 문장은 원문에 없는 배경 사실입니다. 요구가 아니라 사실 진술이고, 플러그인 문서와도 맞습니다. `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/README.md` 115줄에 「일하는 동안 규칙 · 역할 문서가 바뀌면 현황이 「묶음 낡음」 을 알린다」, `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/conductor-state-branch.md` 43줄에 「이미 도는 일꾼에게는 닿지 않고 현황이 「묶음 낡음」 을 알린다」 가 있습니다.
+>   - 「묶음 낡음」 알림과 리더가 다시 보내는 길을 적은 문장은 원문에 없는 배경 사실입니다. 요구가 아니라 사실 진술이고, 플러그인 문서와도 맞습니다. `plugins/spec-distill/README.md` 115줄에 「일하는 동안 규칙 · 역할 문서가 바뀌면 현황이 「묶음 낡음」 을 알린다」, `plugins/spec-distill/references/conductor-state-branch.md` 43줄에 「이미 도는 일꾼에게는 닿지 않고 현황이 「묶음 낡음」 을 알린다」 가 있습니다.
 >   - E4 다음에 진행한다는 문장은 라운드 4에서 사용자가 고른 답과 맞습니다.
 >   - 그래서 `unfounded_addition` 도 아닙니다.
 > - **판정에 넣지 않은 것**:
@@ -611,8 +611,8 @@ devbrew 는 다음 로드맵부터 team 형식을 쓰고, 이 일을 실제로 �
 > - **Running E4 first.** The seed says this work waits until E4 is done. That matches what the user picked in round 4 ("E4 다음에 간다"). Running it after E5 was a separate option, and the seed does not pick it.
 > - **The four candidate fixes and the author's view.** The seed lists the issue's four candidates and the author's opinion (put the canonical location in CLAUDE.md). It says plainly that none of them was chosen, and that the opinion is not a decision. No open choice is closed early.
 > - **Facts the seed adds beyond the issue.** I checked each one against the repo:
->   - Workers already running get a 「묶음 낡음」 warning, and when it is urgent the leader stops the worker and sends it again. Both appear in `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/plugins/spec-distill/references/team-files.md` line 858: "이미 일하는 일꾼에게는 닿지 않으므로 현황이 「묶음 낡음」 을 알린다(§10). 급하면 리더가 그 일꾼을 멈추고 다시 보낸다." The same file's table at lines 703–704 and 845–846 also covers it.
->   - The roadmap name conductor-context-economy appears in `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/principles-flow/docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md`.
+>   - Workers already running get a 「묶음 낡음」 warning, and when it is urgent the leader stops the worker and sends it again. Both appear in `plugins/spec-distill/references/team-files.md` line 858: "이미 일하는 일꾼에게는 닿지 않으므로 현황이 「묶음 낡음」 을 알린다(§10). 급하면 리더가 그 일꾼을 멈추고 다시 보낸다." The same file's table at lines 703–704 and 845–846 also covers it.
+>   - The roadmap name conductor-context-economy appears in `docs/superpowers/plans/2026-12-05-leader-step-guides-plan3.md`.
 >
 >   These are statements about how things work now, not new requirements or constraints.
 > - **Gaps.** Everything the issue says is a problem, every fact it confirmed, and what it could not measure appear either in the seed or in the removed-items table. Of the details the seed leaves out, only REVIEW.md is missing from both, and it is a detail, not a requirement.

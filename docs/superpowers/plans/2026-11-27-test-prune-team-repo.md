@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash(`shared/tests/assert.sh` — `/usr/bin/env bash` 가 3.2 일 수 있다) · python3(이 기계의 스위트 `python3` 는 3.9 — 3.9 문법만) · unittest · git · 시간 기록은 `tools/suite/run-all.sh` 의 `SUITE_TIMING_FILE` · `SUITE_ONLY_FAILED_FILE`.
 
-**Spec:** `docs/superpowers/specs/2026-11-26-test-prune-design.md` §1 의 PR 1 몫. 범위는 사용자가 승인한 판정 표가 정한다 — `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/relay/E4/table-pr1-final.md`(근거 실측: 같은 폴더 `table-pr1-a.md` · `table-pr1-b.md`). 설계문서 끝 「Deferred to plan」 표는 모두 본문에 반영됐다(지휘 기록) — 이 계획이 따로 받는 행은 없다. 승인 줄의 「값 읽기 묶기(④)는 하지 않는다」 는 PR 3 표의 답이다(`table-pr3-final.md` 머리) — PR 1 표의 `test_roadmap_status.sh` ④(정적 검사 변이를 한 프로세스로)는 승인된 그대로 한다.
+**Spec:** `docs/superpowers/specs/2026-11-26-test-prune-design.md` §1 의 PR 1 몫. 범위는 사용자가 승인한 판정 표가 정한다 — `.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/relay/E4/table-pr1-final.md`(근거 실측: 같은 폴더 `table-pr1-a.md` · `table-pr1-b.md`). 설계문서 끝 「Deferred to plan」 표는 모두 본문에 반영됐다(지휘 기록) — 이 계획이 따로 받는 행은 없다. 승인 줄의 「값 읽기 묶기(④)는 하지 않는다」 는 PR 3 표의 답이다(`table-pr3-final.md` 머리) — PR 1 표의 `test_roadmap_status.sh` ④(정적 검사 변이를 한 프로세스로)는 승인된 그대로 한다.
 
 ## Global Constraints
 
@@ -23,8 +23,8 @@
 - 문서는 한국어가 기본이다. 사람에게 보이는 보고는 첫 줄에 상태, 번호 · 해시는 내용을 문장으로 먼저 쓰고 괄호 안에, 끝에 할 일.
 - 커밋: Conventional Commits(`type(scope):` 영어 · 설명 한국어), pathspec 으로만(`git add -- <경로>` · `git commit -m … -- <경로>`). 본문 끝: `Spec: docs/superpowers/specs/2026-11-26-test-prune-design.md` 와 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`(그 agent 의 모델 이름으로). push 는 지휘자의 지시를 따른다.
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 뒤로 옮기기(reset · rebase · force). 지우는 것은 자기가 만든 경로를 이름으로만.
-- `TMPDIR` 은 지휘자가 정한 폴더(`/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/tmp/<agent 이름>`)다. 격리된 자리의 셸은 복합 명령을 막는다 — `$TMPDIR` 의 스크립트 파일로 써서 `bash <파일>` 로 돈다.
-- 전체 스위트와 시간 재기는 공유 잠금 아래에서만 돈다: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <이 agent 이름> --wait 3600 -- bash -c '<명령>'`. 못 잡으면 잠금 없이 돌리지 않고 주인 · 잡은 시각을 보고한다. 하위 구현 agent 에게 전체 스위트를 맡기지 않는다 — 과제 안에서는 그 과제의 파일만 돈다.
+- `TMPDIR` 은 지휘자가 정한 폴더(`.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/tmp/<agent 이름>`)다. 격리된 자리의 셸은 복합 명령을 막는다 — `$TMPDIR` 의 스크립트 파일로 써서 `bash <파일>` 로 돈다.
+- 전체 스위트와 시간 재기는 공유 잠금 아래에서만 돈다: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <이 agent 이름> --wait 3600 -- bash -c '<명령>'`. 못 잡으면 잠금 없이 돌리지 않고 주인 · 잡은 시각을 보고한다. 하위 구현 agent 에게 전체 스위트를 맡기지 않는다 — 과제 안에서는 그 과제의 파일만 돈다.
 - 하위 agent 를 띄울 때마다 superpowers subagent-driven-development 의 「Model Selection」 으로 모델을 골라 이름으로 지정하고 이유를 한 줄 적는다. 과제 리뷰어에게는 「계획이 쓴 테스트 코드」 를 그렇다고 밝혀 넘긴다(덜 검사받는 자리다).
 - 설계문서의 글자 · 수용 기준 · 승인 표의 판정을 바꿔야 할 것 같으면 스스로 정하지 말고 멈춰 지휘자에게 보고한다.
 
@@ -60,7 +60,7 @@
 - [ ] **Step 3: 고치기 전 시간** — `$TMPDIR/only-targets.txt` 에 일곱 줄을 쓴다(`<대상>: 시간` 꼴): `plugins/spec-distill/tests/test_human_gate.sh` · `test_human_gate_e2e.sh` · `test_team_status.sh` · `test_leader_seat_e2e.sh` · `test_human_record.sh` · `test_walk_next.sh` · `test_roadmap_status.sh`(모두 그 폴더 경로로). 공유 잠금 아래에서 돈다:
 
 ```bash
-python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <이 agent 이름> --wait 3600 -- bash -c 'SUITE_ONLY_FAILED_FILE="$TMPDIR/only-targets.txt" SUITE_TIMING_FILE="$TMPDIR/times-before.tsv" bash tools/suite/run-all.sh; { /usr/bin/time -p python3 -m unittest plugins/spec-distill/tests/test_human_judge.py; } 2> "$TMPDIR/judge-before.txt"'
+python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <이 agent 이름> --wait 3600 -- bash -c 'SUITE_ONLY_FAILED_FILE="$TMPDIR/only-targets.txt" SUITE_TIMING_FILE="$TMPDIR/times-before.tsv" bash tools/suite/run-all.sh; { /usr/bin/time -p python3 -m unittest plugins/spec-distill/tests/test_human_judge.py; } 2> "$TMPDIR/judge-before.txt"'
 ```
 
   기대: `times-before.tsv` 에 대상 일곱의 `<초>\tsh\t<대상>\t<다른 스위트 수>` 줄, `judge-before.txt` 끝에 `real <초>`(`test_human_judge.py` — python 폴더 러너는 파일 하나를 따로 재지 못해 직접 잰다). 다른 스위트 수가 0 이 아닌 줄이 있으면 그렇다고 기록한다. `FAILED` 줄이 있으면 기존 실패로 기록한다(이 PR 이 만든 것이 아니다).
@@ -255,7 +255,7 @@ Task 7 이 e2e 의 열두 갈래를 지우기 **전에** 그 갈래들이 human-
 - [ ] **Step 6: 전체 스위트(AC13)** — 공유 잠금 명령으로 `bash tools/suite/run-all.sh` 를 돈다(하위 구현 agent 가 아니라 이 흐름의 주인이 돈다). `FAILED` 줄마다 같은 대상이 `origin/main` 에서도 실패하는지 본다(worktree 에서만 나는 기존 실패가 있다 — 예: `TestCrossResolverAdvisory`). 이 브랜치만의 새 실패가 0 이어야 한다.
 - [ ] **Step 7: 마지막 전체 리뷰** — 아래 「마지막 전체 리뷰에 싣는 것」 대로 띄우고, 리뷰의 AC 보고를 git 이 추적하지 않는 파일 `$TMPDIR/e4-pr1-ac-report.md` 에 쓴다.
 - [ ] **Step 8: 미룸** — 리뷰가 「미룸」 · 「빠짐」 으로 낸 AC 와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 한 줄씩 더하고 커밋한다(`docs(spec): …` · 같은 꼬리). 없으면 건너뛴다.
-- [ ] **Step 9: 묶음 대조** — `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-26-test-prune-design.md "$TMPDIR/e4-pr1-ac-report.md"` 를 돌려 출력(경고 포함)을 그대로 지휘자에게 보인다.
+- [ ] **Step 9: 묶음 대조** — `python3 ~/.claude/plugins/cache/devbrew/spec-distill/9.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-26-test-prune-design.md "$TMPDIR/e4-pr1-ac-report.md"` 를 돌려 출력(경고 포함)을 그대로 지휘자에게 보인다.
 - [ ] **Step 10: PR 본문 재료(AC1 · AC2)** — 지휘자에게 넘긴다: 승인받은 판정 표(`table-pr1-final.md` 그대로)와 승인 줄(「판정 표 승인 · 2026-11-27 · PR 1(팀 레포 준비물) 「승인 (권장)」」) · 읽은 담당자 A 와 다시 읽은 담당자 B(서로 다른 Opus 하위 agent)와 둘의 판정이 갈린 행(`table-pr1-b.md` 의 「A·B 갈림」 칸이 「예」 · 「부분」 · 「초」 · 「범위」 · 「csb 범위」 인 행을 A · B 원문 그대로) · Step 5 의 앞 · 뒤 초 표 · 변이 보고(Task 2 · 3 · 6 · 7 · 8) · §5 점검 · 기록한 열세 줄. PR 을 여는 일은 지휘자의 흐름이다.
 - [ ] **Step 11: PR 번호(AC8)** — PR 이 열리면 `docs/removed-tests.md` 의 이 PR 줄 열셋의 `PR #<번호>` 를 실제 번호로 채워 같은 PR 의 다음 커밋으로 올린다(`docs(test): 지운 테스트 기록에 PR 번호를 채운다`).
 
