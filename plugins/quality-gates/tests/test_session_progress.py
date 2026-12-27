@@ -358,6 +358,7 @@ class ProgressNotice(unittest.TestCase):
                 text = self.ask(cwd=deep) or ""
                 [line] = [x for x in text.splitlines() if x.startswith("- ")]
                 self.assertTrue(line.startswith("- qg: "), line)
+                self.assertIn("문서 비평", line)
                 self.assertIn("확인하지 못했다", line)
                 self.assertIn("git", line)
                 self.assertNotIn(str(self.repo), text)

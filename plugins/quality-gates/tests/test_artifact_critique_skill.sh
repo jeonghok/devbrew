@@ -29,7 +29,7 @@ for verb in start wait close; do
   assert_contains "$(cat "$S")" "artifact_round.sh\" codex-$verb " "codex 를 herdr 창으로 부른다: $verb"
   assert_contains "$(cat "$RS")" "codex_review $verb " "라운드 스크립트가 codex_review.py 를 부른다: $verb"
 done
-assert_contains "$(cat "$RS")" 'python3 -I -X utf8 "$S/codex_review.py" "$@"' "라운드 스크립트는 codex_review.py 로만 codex 를 띄운다"
+assert_contains "$(cat "$RS")" 'python3 -I -X utf8 "$S/codex_review.py" "$@"' "라운드 스크립트에 codex_review.py 를 부르는 줄이 있다"
 
 # E1 three-branch classify
 assert_grep "$BODY" 'code.*(종료|안내|exit)|코드.*종료' "E1 code -> stop"
@@ -43,6 +43,7 @@ assert_contains "$(cat "$S")" '커밋/stash 후 재실행' "E2b clean preconditi
 # E2b 는 untracked 대상도 거절한다(`git diff --quiet HEAD` 는 untracked 를 못 봐 changed:false 로 읽는다) —
 # 이 거절 문장은 tracked:false 집행 줄에만 있다.
 assert_file_grep "$S" '아직 커밋되지 않은\(untracked\) 파일이라는 것[^.]*알리고 \*\*멈춘 이유로 모은다' "E2b rejects an untracked target (tracked: false reject line, body-unique)"
+assert_file_grep "$S" '`changed: true`\(HEAD 대비.*알리고 \*\*멈춘 이유로 모은다' "E2b: 커밋하지 않은 변경도 멈춘 이유로 모은다"
 # `disclosure-integrity` 는 E3 본문 문장에만 있다 — 루프 절 머리의 `effective_max_rounds` 로는 통과하지 않는다.
 # E3 는 범위 고르기 · 규모 공시다 — 지출 승인을 묻지 않는다. 판정은 E3 절 본문에서만 한다.
 E3="$(awk '/^### E3 — /{f=1} f&&/^## /{exit} f' "$S")"

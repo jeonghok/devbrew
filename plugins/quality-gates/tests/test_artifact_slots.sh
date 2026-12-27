@@ -13,7 +13,8 @@
 #   response_is_literal    응답 안의 명령 · 백틱 · 역슬래시 · 끝 표지와 비슷한 줄이 글자 그대로 남는다
 #   called_from_subfolder  하위 폴더에서 불러도 작업 트리 루트의 세션 폴더를 쓴다
 #   usage                  모르는 갈래 · 빠진 인자 · 숫자가 아닌 번호는 2
-#   finish_mark            끝 표시: UTC 시각 한 줄 · 새 비평의 첫 대상이 지운다 · 몫 폴더가 없거나 링크면 쓰지 않고 실패한다
+#   finish_mark            끝 표시: UTC 시각 한 줄 · 새 비평의 첫 대상이 지운다 · 몫 폴더가 없거나, 그 폴더나 세션 폴더가 링크거나,
+#                          리포 밖이거나, 시각을 얻지 못하면 쓰지 않고 실패한다
 #   targets_rounds_kept    대상 둘 · 라운드 둘: 산출물 이름이 서로 다르고 뒤의 것이 앞의 것을 바꾸지 않는다 · 세션 폴더 밖에 파일이 없다
 #   synth_*                합성기 대조 — 값 없음 · 읽지 못함 · 인용 · 일부 · 블록 안의 값 줄 · 원본 그대로 · 사용법
 set -u
@@ -224,6 +225,7 @@ rc_unknown="$(rc_of nope "${at[@]}" --round 1)"; rc_no_round="$(rc_of synth "${a
 rc_zero_critics="$(rc_of merge "${at[@]}" --round 1 --critics 0)"
 assert_eq "$rc_unknown $rc_no_round $rc_zero_critics" "2 2 2" "사용법 오류는 2"
 assert_eq "$(rc_of response "${at[@]}" --round 1/../../x) $(rc_of response "${at[@]}" --round 1)" "2 0" "숫자가 아닌 라운드 번호는 2 — 파일 이름에 넣지 않는다"
+assert_eq "$(rc_of response --session "$SID" --target 1/../../x --round 1)" 2 "숫자가 아닌 대상 번호도 2"
 
 note "── finish_mark"
 R="$TMP/r7"; mkrepo "$R"; AC="$R/.claude/quality-gates/$SID/artifact-critique"
@@ -250,15 +252,28 @@ AC="$R3/.claude/quality-gates/$SID/artifact-critique"
 rm -rf "$AC"; mkdir "$TMP/target"; ln -s "$TMP/target" "$AC"
 run_fence "$R3" "$TMP/finish.sh" >/dev/null 2>&1; rc_folder_link=$?
 assert_eq "$rc_folder_link $(ls -A "$TMP/target")" "1 " "몫 폴더가 링크면 너머에 쓰지 않는다"
-rm "$AC"; mkdir "$AC"; printf '남의 글\n' > "$TMP/mine"; ln -s "$TMP/mine" "$AC/finished"
+rm "$AC"; mv "$R3/.claude/quality-gates/$SID" "$TMP/moved"; mkdir "$TMP/moved/artifact-critique"; ln -s "$TMP/moved" "$R3/.claude/quality-gates/$SID"
+run_fence "$R3" "$TMP/finish.sh" >/dev/null 2>&1; rc_session_link=$?
+assert_eq "$rc_session_link $(ls -A "$TMP/moved/artifact-critique")" "1 " "세션 폴더가 링크여도 너머에 쓰지 않는다"
+rm "$R3/.claude/quality-gates/$SID"; mv "$TMP/moved" "$R3/.claude/quality-gates/$SID"
+printf '남의 글\n' > "$TMP/mine"; ln -s "$TMP/mine" "$AC/finished"
 run_fence "$R3" "$TMP/finish.sh" >/dev/null 2>&1
 assert_eq "$(cat "$TMP/mine")" "남의 글" "finished 자리가 링크여도 그 너머의 파일은 그대로다"
 [ -f "$AC/finished" ] && [ ! -L "$AC/finished" ]; assert_eq "$?" 0 "링크 자리에 표시 파일이 놓인다"
 rm "$AC/finished"; mkdir "$AC/finished"
 run_fence "$R3" "$TMP/finish.sh" >/dev/null 2>"$TMP/finish.err"; rc=$?
 assert_eq "$rc $(grep -c . "$TMP/finish.err")" "1 1" "쓰지 못하면 1 과 표준 오류 한 줄"
-assert_contains "$(cat "$TMP/finish.err")" "끝 표시를 쓰지 못했다" "무엇을 쓰지 못했는지 말한다"
+assert_contains "$(cat "$TMP/finish.err")" "$AC/finished" "무엇을 쓰지 못했는지 말한다"
 assert_contains "$(cat "$TMP/finish.err")" "Is a directory" "왜 쓰지 못했는지 말한다"
+rmdir "$AC/finished"; mkdir "$TMP/noclock"; printf '#!/bin/sh\necho no-clock >&2\nexit 1\n' > "$TMP/noclock/date"; chmod +x "$TMP/noclock/date"
+PATH="$TMP/noclock:$PATH" run_fence "$R3" "$TMP/finish.sh" >/dev/null 2>"$TMP/finish.err"; rc=$?
+assert_eq "$rc $(ls -A "$AC")" "1 " "시각을 얻지 못하면 빈 표시를 남기지 않는다"
+assert_eq "$(grep -c . "$TMP/finish.err") $(grep -cF "$AC/finished" "$TMP/finish.err") $(grep -c no-clock "$TMP/finish.err")" "1 1 1" "시각 실패 — 한 줄에 쓰지 못한 자리와 까닭"
+mkdir "$TMP/no-repo"
+GIT_CEILING_DIRECTORIES="$TMP" LC_ALL=C run_fence "$TMP/no-repo" "$TMP/finish.sh" >/dev/null 2>"$TMP/finish.err"; rc=$?
+assert_eq "$rc $(grep -c . "$TMP/finish.err") $(ls -A "$TMP/no-repo")" "1 1 " "리포 밖 — 1 과 표준 오류 한 줄"
+assert_contains "$(cat "$TMP/finish.err")" "artifact-critique/finished" "리포 밖 — 무엇을 쓰지 못했는지 말한다"
+assert_contains "$(cat "$TMP/finish.err")" "not a git repository" "리포 밖 — git 이 댄 까닭을 싣는다"
 assert_eq "$(rc_of finish) $(rc_of finish "${at[@]}")" "2 2" "finish 는 --session 만 받는다"
 
 note "── targets_rounds_kept"

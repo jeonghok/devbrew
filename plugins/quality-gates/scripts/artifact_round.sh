@@ -58,6 +58,12 @@ for a in $NEED; do case "$GOT" in *" $a "*) ;; *) usage "$CMD 에 $a 가 없다"
 for a in $GOT; do case " $NEED $MAY " in *" $a "*) ;; *) usage "$CMD 는 $a 를 받지 않는다" ;; esac; done
 [ -n "$SID" ] || usage "--session 이 비었다"
 
+not_finished() { echo "[quality-gates] 끝 표시를 쓰지 못했다 — $1" >&2; exit 1; }
+if [ "$CMD" = finish ]; then
+  # 이 갈래만 git 의 까닭을 한 줄에 싣는다.
+  why="$(git rev-parse --show-toplevel 2>&1 >/dev/null </dev/null)" \
+    || not_finished "artifact-critique/finished 를 둘 작업 트리 루트를 git 에서 얻지 못했다: ${why%%$'\n'*}"
+fi
 if ! TOP="$(git rev-parse --show-toplevel </dev/null)"; then
   [ "$CMD" = open ] && no_folder ""
   echo "[quality-gates] git 리포 밖이다 — 이 대상의 비평을 멈춘다." >&2; exit 1
@@ -149,15 +155,14 @@ merge() {
   python3 -I "$S/qg_nonce.py" attach "$m" "$AC/merged-t${T}-r${R}-slot.txt" || merge_failed "$?"
 }
 
-# 몫 폴더가 없으면 만들지 않는다. 링크인 몫 폴더나 표시 자리 너머에는 쓰지 않는다.
+# 몫 폴더가 없으면 만들지 않는다. 링크인 세션 폴더 · 몫 폴더 · 표시 자리 너머에는 쓰지 않는다.
 mark_finished() {
-  local why
-  [ -d "$AC" ] && [ ! -L "$AC" ] || {
-    echo "[quality-gates] 끝 표시를 쓰지 못했다 — 몫 폴더가 없거나 링크다: $AC" >&2; exit 1
-  }
-  why="$(python3 -I "$S/nofollow_write.py" run --out "$AC/finished" -- date -u +%Y-%m-%dT%H:%M:%SZ 2>&1)" || {
-    echo "[quality-gates] 끝 표시를 쓰지 못했다 — $why" >&2; exit 1
-  }
+  local now why
+  [ ! -L "$RD" ] || not_finished "세션 폴더가 링크다: $RD"
+  [ -d "$AC" ] && [ ! -L "$AC" ] || not_finished "몫 폴더가 없거나 링크다: $AC"
+  # 훅은 파일이 있는지만 본다 — 시각을 얻은 뒤에만 파일을 놓는다.
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>&1)" || not_finished "시각을 얻지 못했다($now): $AC/finished"
+  why="$(python3 -I "$S/nofollow_write.py" run --out "$AC/finished" -- echo "$now" 2>&1)" || not_finished "$why"
 }
 
 case "$CMD" in

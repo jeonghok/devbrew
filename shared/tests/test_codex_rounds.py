@@ -67,13 +67,20 @@ class Fences(base.StartBase):
         subprocess.run(git + ["-C", str(other), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
         return other
 
+    def begin_turn(self, turn="t"):
+        """마지막 실행의 세션 기록에 턴의 시작을 적는다."""
+        self.record_event({"type": "task_started", "turn_id": turn, "started_at": int(time.time())})
+
     def finish_turn(self, answer, turn="t"):
         """마지막 실행의 세션 기록에 답 하나를 적는다."""
+        self.begin_turn(turn)
+        self.record_event({"type": "task_complete", "turn_id": turn, "last_agent_message": answer})
+
+    def record_event(self, event):
         record = Path(self.states()[-1]["record"])
         text = record.read_text(encoding="utf-8")
-        lines = [{"type": "task_started", "turn_id": turn, "started_at": int(time.time())}, {"type": "task_complete", "turn_id": turn, "last_agent_message": answer}]
-        record.write_text(text[:text.rindex("\n") + 1] + "".join(
-            json.dumps({"timestamp": "2026-12-24T00:00:00.000Z", "type": "event_msg", "payload": p}) + "\n" for p in lines), encoding="utf-8")
+        record.write_text(text[:text.rindex("\n") + 1] + json.dumps(
+            {"timestamp": "2026-12-24T00:00:00.000Z", "type": "event_msg", "payload": event}) + "\n", encoding="utf-8")
 
 
 class Rounds(Fences):
@@ -305,7 +312,7 @@ class Critique(Fences):
         self.fake_codex()
         self.doc = self.put(self.repo / "docs/설계 it's \"a.md", "# 제목\n")
 
-    def fence(self, marker, turn, number, doc=None, skill="artifact-critique"):
+    def fence(self, marker, turn, number, doc=None, skill="artifact-critique", tail=""):
         """펜스 하나를 대상 번호와 라운드 번호로 채워 돌려, 판결 줄의 낱말들을 낸다."""
         fills = {"<session-id>": SESSION, "<8 hex>": "0a1b2c3d", "<대상 번호>": str(turn), "<라운드 번호>": str(number),
                  "<canonical>": str(self.doc if doc is None else doc), "<위 표의 값>": "HEAD"}
@@ -313,7 +320,7 @@ class Critique(Fences):
         body = subprocess.run(tool, check=True, stdout=subprocess.PIPE).stdout.decode()
         for old, new in fills.items():
             body = body.replace(old, new)
-        return self.run_fence(("/bin/bash", "-c", ""), body, self.repo, {"CLAUDE_PLUGIN_ROOT": str(QG)})
+        return self.run_fence(("/bin/bash", "-c", ""), body.rstrip("\n") + tail + "\n", self.repo, {"CLAUDE_PLUGIN_ROOT": str(QG)})
 
     def begin(self, turn):
         return self.fence('artifact_round.sh" open', turn, 1)
@@ -365,6 +372,14 @@ class Critique(Fences):
         self.begin(1)   # 턴이 도는 채로 끊긴 뒤 새로 부른 비평
         self.assertEqual((self.states()[-1]["closed"], self.wait_round(1, 1)), (True, ["FAILED", "not_started"]), self.err)
         self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+
+    def test_stopping_midway_closes_the_window_of_a_running_turn(self):
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        self.begin_turn()
+        self.assertEqual(len(list(self.hc_dir.glob("*.window"))), 1)
+        self.assertEqual(self.fence('artifact_round.sh" codex-close', 1, 1, tail=" --now"), ["CLOSED"], self.err)   # 답을 기다리지 않는다
+        self.assertEqual((self.states()[-1]["closed"], list(self.hc_dir.glob("*.window"))), (True, []))
 
     def test_the_first_message_names_a_file_codex_can_read(self):
         self.begin(1)
