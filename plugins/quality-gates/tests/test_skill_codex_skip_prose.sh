@@ -3,6 +3,7 @@
 # enum with correct visibility policy (2 visible + 2 silent).
 
 set -euo pipefail
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 SKILL="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 fail=0
 
@@ -27,8 +28,17 @@ done
 # (i.e., they appear in the policy table as structural references, but no
 # "[quality-gates] ... <reason>" or "Codex skipped: ... <reason>" actionable message)
 silent_reasons=(kill_switch inside_codex_sandbox)
+shows_reason() { grep -Eq "\[quality-gates\].*$1|Codex skipped.*$1"; }   # shows_reason <사유> — 표준 입력에서 찾는다
 for r in "${silent_reasons[@]}"; do
-  if grep -Eq "\[quality-gates\][^\n]*${r}|Codex skipped[^\n]*${r}" "$SKILL"; then
+  for planted in "Codex skipped: running in ${r}" "[quality-gates] not running codex: ${r}"; do
+    if shows_reason "$r" <<< "$planted"; then
+      echo "PASS planted: $planted"
+    else
+      echo "FAIL AC20 planted message not caught: $planted"
+      fail=1
+    fi
+  done
+  if shows_reason "$r" < "$SKILL"; then
     echo "FAIL AC20 silent reason has visible message: $r"
     fail=1
   else

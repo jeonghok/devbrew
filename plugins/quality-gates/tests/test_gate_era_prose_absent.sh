@@ -5,8 +5,8 @@
 # `Review gate` · `Runtime gate` · `2-gate`/`two-gate` 는 게이트가 둘이던 시절의 이름이다 — 한 파이프라인
 # 뒤에 남으면 산문이 없는 게이트를 가리킨다. 코퍼스는 qg 의 산문 전체(추적되는 *.md 와 plugin.json)이고
 # tests/ · CHANGELOG.md 는 이력이라 뺀다. 음의 락이라 양의 짝을 둔다 — 코퍼스 하한 · 고친 자리의 새 문구.
-# `Review` · `Runtime` 의 첫 글자는 대문자로 잰다 — 소문자 `hard-review gate`(SKILL 의 제거 이력 한 줄)는
-# 다른 말이다. `Gate`/`gate`, `-`/공백, 복수형 `gates` 는 모두 잡는다(모의 실행이 `Runtime Gate` ·
+# `Review` · `Runtime` 의 첫 글자는 대문자로 잰다 — 소문자 꼴은 test_one_pipeline_surface.sh 가 SKILL 과 차등 테스트
+# 레퍼런스에서 잰다. `Gate`/`gate`, `-`/공백, 복수형 `gates` 는 모두 잡는다(모의 실행이 `Runtime Gate` ·
 # `Two-gate` · `2 gates` 생존을 실측했다).
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,12 +39,12 @@ EOF
 }
 
 case_new_wording_present() {
-  assert_file_grep "$QG/agents/security-reviewer.md" '^description: Phase 1 of the qg review pipeline — always-run code-level security review' \
-    "security-reviewer 설명이 한 파이프라인의 Phase 1 을 이름 붙인다"
-  assert_file_grep "$QG/agents/security-reviewer.md" '^You are \*\*security-reviewer\*\*, the code-level security specialist for review pipeline Phase 1\.$' \
-    "security-reviewer 역할 문장이 한 파이프라인의 Phase 1 을 이름 붙인다"
+  assert_file_grep "$QG/agents/security-reviewer.md" '^description: Security angle of the qg review pipeline — always-run code-level security review' \
+    "security-reviewer 설명이 늘 도는 보안 각도라고 말한다"
+  assert_file_grep "$QG/agents/security-reviewer.md" '^You are \*\*security-reviewer\*\*, the code-level security specialist for the security angle of the review pipeline\.$' \
+    "security-reviewer 역할 문장이 리뷰 파이프라인의 보안 각도를 이름 붙인다"
   assert_file_grep "$QG/skills/artifact-critique/SKILL.md" '^  /quality-gates:quality-pipeline \(one pipeline, one verdict\)\.$' \
-    "critiquing SKILL 이 코드 대상을 한 파이프라인으로 보낸다"
+    "artifact-critique SKILL 이 코드 대상을 한 파이프라인으로 보낸다"
 }
 
 case_codex_consent_gate_not_claimed() {
@@ -52,7 +52,7 @@ case_codex_consent_gate_not_claimed() {
   # 믿게 하는 선언이 README 에 남지 않는다. 음의 락이라 그 단락의 남은 문장을 양의 짝으로 잰다.
   assert_file_absent "$QG/README.md" '[Cc]onsent gate prompts via|First-use cost consent' \
     "README 가 없는 codex 비용 동의 게이트를 주장하지 않는다"
-  assert_file_grep "$QG/README.md" 'every non-trivia pipeline run when detected \(scope-independent\)\*\*\. Disable globally with `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1`\.$' \
+  assert_file_grep "$QG/README.md" '리뷰할 diff 가 있는 실행마다.*끄려면 `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` 을 준다\.$' \
     "Codex reviewer cost 단락은 kill switch 로 끝난다 (양의 짝)"
 }
 

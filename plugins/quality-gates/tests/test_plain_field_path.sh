@@ -5,22 +5,29 @@
 set -u
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$PLUGIN_ROOT/../.." && pwd)"
-if [ "${1:-}" = "--emit-scanned" ]; then
-  sed -n '2s/^# guards: //p' "$0" | tr ' ' '\n'
-  exit 0
-fi
+# 본문이 여는 파일(리포 상대). 본문의 경로 변수와 --emit-scanned 가 이 배열 하나를 쓴다 — 새 파일은 여기에 더하고 위 guards 선언에도 적는다.
+Q="plugins/quality-gates"
+SCANNED=(
+  "$Q/scripts/synthesize_findings.py"
+  "$Q/scripts/synthesize_artifact_findings.py"
+  "$Q/agents/security-reviewer.md"
+  "$Q/agents/code-recritic.md"
+  "$Q/tests/lib/recritic_fixture.sh"
+)
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; exit 0; }
 . "$REPO_ROOT/shared/tests/assert.sh"
-. "$PLUGIN_ROOT/tests/lib/recritic_fixture.sh"
 export PYTHONDONTWRITEBYTECODE=1
-SYNTH="$PLUGIN_ROOT/scripts/synthesize_findings.py"
-ART="$PLUGIN_ROOT/scripts/synthesize_artifact_findings.py"
-A="$PLUGIN_ROOT/agents"
+# SCANNED[0](synthesize_findings.py)은 recritic_fixture.sh 의 rf_* 가 부른다.
+ART="$REPO_ROOT/${SCANNED[1]}"
+SEC="$REPO_ROOT/${SCANNED[2]}"
+RECRITIC="$REPO_ROOT/${SCANNED[3]}"
+. "$REPO_ROOT/${SCANNED[4]}"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -rf "$T"' EXIT
 
 # ① 리뷰어 도구 목록은 읽기뿐이다(Law 2)
-assert_file_grep "$A/security-reviewer.md" '^tools: Read, Grep, Glob$' "Law 2: security-reviewer 의 tools 는 그대로다"
-assert_file_grep "$A/code-recritic.md" '^tools: Read, Grep, Glob$' "Law 2: code-recritic 의 tools 는 그대로다"
+assert_file_grep "$SEC" '^tools: Read, Grep, Glob$' "Law 2: security-reviewer 의 tools 는 그대로다"
+assert_file_grep "$RECRITIC" '^tools: Read, Grep, Glob$' "Law 2: code-recritic 의 tools 는 그대로다"
 
 # ② 보안 리뷰어 · 외부 리뷰어 경로 — 오케스트레이터가 쓴 findings.yaml → 재비판 → 합성기 표
 mkdir -p "$T/sec"

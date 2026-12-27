@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# test_v_requirements.sh — 요구 V1~V12(spec §요구 목록 「리뷰·판정」)를 번호로 잰다.
+# test_v_requirements.sh — 요구 V1~V12(spec §요구 목록 「리뷰·판정」)를 번호로 잰다. V3 · V8 은 여기 없고
+# test_synthesize_findings.sh 가 같은 번호를 단 케이스로 잰다.
 #
 # 케이스 이름이 요구 번호를 싣는다. 각 케이스는 그 교훈이 «지금도 참인지»를 실제 스크립트를
 # 돌리거나 SKILL 의 그 자리를 읽어 잰다. 더 깊은 변이 락은 옆 파일들이 진다 — 여기는 색인이자
@@ -73,15 +74,15 @@ case_v7_scope_count_is_independent() {
 }
 
 case_v9_one_pass_no_code_edits() {
-  # V9 — 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다. 색인 행 · R1 문장 · 고칠 목록 기록을 잰다.
-  local idx r1
+  # V9 — 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다. 색인 행 · 규칙 「No code edits」 의 문장 · 고칠 목록 기록을 잰다.
+  local idx rule
   idx="$(sec '## Requirement index')"
-  assert_eq "$(printf '%s\n' "$idx" | grep -cxF '| V9 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다 | Flow · Step 4.5 고칠 목록 · Law 2 |')" "1" \
+  assert_eq "$(printf '%s\n' "$idx" | grep -cxF '| V9 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다 | Flow · Step 4.5 고칠 목록 · Rules 의 No code edits |')" "1" \
     "V9 — Requirement index 에 V9 행이 줄 전체로 한 번 있다"
-  r1="$(awk '/^\*\*R1 \(Law 2\):\*\*/{f=1} f&&/^\*\*R2 /{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
-  assert_eq "$(printf '%s\n' "$r1" | grep -oF 'You do not edit working-tree files in this run, and you do not write to the repository.' | grep -c .)" "1" \
-    "V9 — R1 이 이 실행은 작업 트리를 고치지 않고 저장소에 쓰지 않는다고 문장째 한 번 말한다"
-  assert_not_contains "$r1" 'Fix-loop' "V9 — R1 이 고치기 반복의 관문을 부르지 않는다(위 양성 짝)"
+  rule="$(awk '/^\*\*No code edits:\*\*/{f=1} f&&/^\*\*Local result:\*\*/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
+  assert_eq "$(printf '%s\n' "$rule" | grep -oF 'You do not edit working-tree files in this run, and you do not write to the repository.' | grep -c .)" "1" \
+    "V9 — 규칙 「No code edits」 가 이 실행은 작업 트리를 고치지 않고 저장소에 쓰지 않는다고 문장째 한 번 말한다"
+  assert_not_contains "$rule" 'Fix-loop' "V9 — 규칙 「No code edits」 가 고치기 반복의 관문을 부르지 않는다(위 양성 짝)"
   # 고칠 목록 — Final verdict 기록 펜스가 Step 4.5 의 목록을 `## 고칠 목록` 절로 옮긴다(차등 테스트 앞).
   local d rd fv sid=v9fixlist01 lf ld
   d="$T/v9"; mkdir -p "$d"
@@ -141,7 +142,7 @@ case_v12_dispatches_carry_project_dir() {
 
 # ── SKILL 본문 의무 — 각자 자기 절 창 안에서 ──
 case_ac9_intent_line_printed_once() {
-  assert_grep "$(win '^\*\*P3 — intent source' '^## Flow')" 'Print exactly one line for the whole run \(AC9\)' \
+  assert_grep "$(win '^\*\*P3 — intent source' '^## Flow')" 'Print exactly one line for the whole run:' \
     "AC9 — intent: 줄은 실행 전체에서 정확히 한 줄이다"
 }
 

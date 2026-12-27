@@ -4,10 +4,10 @@
 # the single responsibility shrank from "is the resolved review scope empty while
 # changes exist?" to "does this branch/worktree have changes?". Scope resolution
 # (WHAT to review) is the MODEL's responsibility now; this script supplies only the
-# load-bearing signal the SKILL Step 4.5 honest-verdict floor keys on, independent
+# load-bearing signal the SKILL Step 4 honest-verdict floor keys on, independent
 # of any "clean" claim.
 #
-# Output (structured stdout, consumed by SKILL.md Step 1b → 4.5):
+# Output (structured stdout, read at SKILL.md Step 1b, applied at Step 4):
 #   changes_exist: yes|no      # branch_ahead_count > 0 OR worktree_dirty == yes
 #   branch_ahead_count: <M>    # CHANGED-FILE count on merge_base..HEAD (NOT commit count)
 #   worktree_dirty: yes|no     # tracked diff OR non-ignored untracked
@@ -50,7 +50,7 @@ merge_base=$(_rb_field merge_base)
 # files differing between merge_base and HEAD.
 #
 # This value MUST NOT become the SKILL's $resolved_scope_file_count. That equation was
-# a CRITICAL caught in review (CHANGELOG [5.0.0] "Changed"; SKILL Step 4.5
+# a CRITICAL caught in review (CHANGELOG [5.0.0] "Changed"; SKILL Step 1b
 # "Resolved-scope file count"): the honest-verdict floor keys on
 # `resolved_scope_file_count == 0 AND changes_exist == yes`, so if the count were read
 # off THIS script both operands would share one source, could never disagree, and the
