@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# guards: plugins/** shared/** tools/**
 # 인라인 python 호출은 `-I` 로 격리한다 — 리포 전체 락.
 #
 # `python3 -c` · `-m` · `-` · heredoc · 파이프로 부르면 현재 디렉토리가 sys.path 맨 앞이라, 플러그인이
@@ -8,6 +9,16 @@
 #   행동 — 표준 모듈 이름의 파일을 심은 리포에서 진입 스크립트를 돌려도 그 파일이 실행되지 않는다.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+static_corpus() {   # 정적 겹이 훑는 파일 — 레포 상대경로를 NUL 로 끊어 낸다
+  local p
+  while IFS= read -r -d '' p; do
+    case "$p" in
+      */tests/*|*/CHANGELOG.md|*/README.md) continue ;;
+    esac
+    printf '%s\0' "$p"
+  done < <(git -C "$ROOT" ls-files -z -- plugins shared tools)
+}
+if [ "${1:-}" = "--emit-scanned" ]; then static_corpus | tr '\0' '\n'; exit 0; fi
 # shellcheck source=assert.sh
 . "$ROOT/shared/tests/assert.sh"
 # 스캐너는 이 테스트 안에 산다 — tests/ 아래에 테스트 아닌 파일을 두면 qg 차등 테스트가 그것을 맡을
@@ -195,8 +206,6 @@ EXEMPT_PATHS=(
   "plugins/spec-distill/scripts/run-test-selection.sh"
   "plugins/spec-distill/dependencies.md"
   "plugins/quality-gates/dependencies.md"
-  "plugins/project-init/dependencies.md"
-  "plugins/project-init/skills/project-init/SKILL.md"
   "plugins/spec-distill/references/team-files.md"
 )
 EXEMPT_NEEDLES=(
@@ -205,8 +214,6 @@ EXEMPT_NEEDLES=(
   "python3 -m venv .venv"
   $'\t| python | '
   $'\t| python | '
-  $'\t| python | '
-  'entry --plugin-root "$PI" --need python'
   '맞추는 명령: python3 <roadmap_write.py'
 )
 EXEMPT_REASONS=(
@@ -215,8 +222,6 @@ EXEMPT_REASONS=(
   "같은 공유본을 spec-distill 링크 경로로 읽은 줄이다(위 항목과 같은 사유)"
   "호출이 아니라 의존 표의 행 이름이다(「python」 행)"
   "같은 사유(의존 표의 「python」 행)"
-  "같은 사유(의존 표의 「python」 행)"
-  "호출이 아니라 진입 의존 확인 펜스의 --need 값(의존 이름 python)이다 — 진입 펜스가 모두 --plugin-root 뒤에 --need 를 둔다"
   "호출이 아니라 start_bundle.py 가 내는 줄의 꼴을 보이는 출력 꼴 블록이다 — <…> 는 자리표시이고 실제 줄은 채워진 절대 경로로 나간다(스캐너는 python3 뒤의 < 를 stdin 리다이렉트로 읽는다)"
 )
 
@@ -298,11 +303,8 @@ rm -rf "$SC"
 note "[정적 — 추적되는 파일의 인라인 호출]"
 corpus=()
 while IFS= read -r -d '' p; do
-  case "$p" in
-    */tests/*|*/CHANGELOG.md|*/README.md) continue ;;
-  esac
   corpus+=("$ROOT/$p")
-done < <(git -C "$ROOT" ls-files -z -- plugins shared tools)
+done < <(static_corpus)
 assert_eq "$([ "${#corpus[@]}" -ge 200 ] && echo ok || echo "${#corpus[@]}")" ok "코퍼스가 비지 않았다(파일 ${#corpus[@]}개)"
 
 # 스캐너도 -X utf8 이다 — 한국어 줄을 찍다 죽으면 보고가 잘린 채 「없음」이 통과한다. rc 를 따로 잰다.

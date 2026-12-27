@@ -212,7 +212,7 @@ class Attribution(DiffBase):
         self.assertIn("silent-drop", self.field(p.stdout, "degrade_causes"))
 
     def test_R8_memo_rows_outside_this_assign_are_ignored(self):
-        # 앞 iteration 이 메모에 남긴 기준선 행은 이번 배정에 없는 unit 이면 판정에 들어가지 않는다.
+        # 메모에 남아 있는 기준선 행은 이번 배정에 없는 unit 이면 판정에 들어가지 않는다.
         write_assign(self.memo, [("a.sh", "shell", "file")])
         write_rows(self.memo / "baseline-shell.tsv", "shell", self.repo.B,
                    [("a.sh", "pass", "0", "per-unit"), ("dropped.sh", "fail", "1", "per-unit")])

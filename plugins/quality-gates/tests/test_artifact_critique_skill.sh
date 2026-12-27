@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # artifact-critique SKILL orchestration-shape locks.
 set -u
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 S="plugins/quality-gates/skills/artifact-critique/SKILL.md"
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. shared/tests/assert.sh
 
 # frontmatter + narrow Bash allowlist (no wildcard)
 assert_file_grep "$S" '^name: artifact-critique$' "skill name"
@@ -24,7 +25,7 @@ assert_contains "$(cat "$S")" 'ambiguous' "E1 ambiguous branch"
 # 본문의 게이트 호출(백틱으로 감싼 `AskUserQuestion` 뒤에 「으로」 나 「:」)만 잰다 — 낱말만 언급한 산문으로는 통과하지 않는다.
 assert_file_grep "$S" '`AskUserQuestion`(으로|:)' "E1/E3 gates call AskUserQuestion in the body (call form followed by 으로 or :, not a bare mention in prose)"
 
-# E2b clean precondition + E3 consent-integrity
+# E2b clean precondition + E3 disclosure-integrity
 # `커밋/stash 후 재실행` 은 E2b 집행 본문의 dirty 거절 안내에만 있다 — 절 머리로는 통과하지 않는다.
 assert_contains "$(cat "$S")" '커밋/stash 후 재실행' "E2b clean precondition (enforcement body, not heading)"
 # E2b 는 untracked 대상도 거절한다(`git diff --quiet HEAD` 는 untracked 를 못 봐 changed:false 로 읽는다) —

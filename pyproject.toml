@@ -1,8 +1,8 @@
 # devbrew 는 배포되는 패키지가 아니다 — 이 파일이 고정하는 것은 **개발·검증 환경** 뿐이다.
 # `package = false` 가 uv 에게 빌드하지 말라고 말한다(uv.lock 에 source = { virtual = "." }).
 #
-# 출하 요구사항은 여전히 Python 하나다. uv 는 여기(리포)에서만 쓴다 — 사용자에게 요구하는
-# 것을 늘리지 않는다(Non-goal 6).
+# 이 파일은 개발용 설정이고, 플러그인의 의존은 각 플러그인의 `dependencies.md` 에 있다.
+# uv 는 여기(리포)에서만 쓴다 — 사용자에게 요구하는 것을 늘리지 않는다.
 [project]
 name = "devbrew"
 version = "0"

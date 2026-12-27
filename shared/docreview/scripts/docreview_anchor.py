@@ -3,6 +3,8 @@
 
 snapshot(헤딩 파싱 → 섹션 앵커·해시) · diff(두 스냅샷의 헤딩 단위 변경, 얼림 예외 제외) ·
 protected(앵커의 보호·불변·fix 허용 여부) · refs(그 앵커를 인용하는 섹션) · check-intent(패치 의도).
+`diff` · `protected` · `refs` 하위 명령은 테스트만 부른다 — 엔진은 그 뒤의 함수(`diff_snapshots` ·
+`classify_anchor` · `refs_of`)를 직접 부른다.
 
 파싱 규칙: ATX 헤딩만(setext 없음) · 코드 펜스 안 무시 · frontmatter 건너뜀 · 앵커는 GitHub slug ·
 섹션은 그 헤딩부터 다음 헤딩(레벨 무관) 직전까지(평면) · 해시는 우측 공백 제거 본문의 sha1 앞 12자.
@@ -115,7 +117,7 @@ def cmd_refs(a) -> int:
     return 0
 
 
-# ── 패치 의도 (AC6) ─────────────────────────────────────────────────────
+# ── 패치 의도 ───────────────────────────────────────────────────────────
 def _reject(reason, **extra):
     out = {"ok": False, "reason": reason}
     out.update(extra)
@@ -127,21 +129,21 @@ def cmd_check_intent(a) -> int:
     """두 계약. 일반 fix: 앵커가 그 finding 의 edit_scope 안이고 프로필 fix_anchors 안이며
     보호 부류·immutable 이 아니어야 한다(넷 다 위반이면 escalate 로 다음 라운드 decide 로).
     decision permit: decision_id 가 유효하고 라운드가 맞고 그 apply_anchors 안이면
-    edit_scope·fix_anchors·보호 부류를 우회하되 immutable 만은 절대 못 넘는다(AC11 — 예외 0).
+    edit_scope·fix_anchors·보호 부류를 우회하되 immutable 만은 절대 못 넘는다(예외 0).
 
     `insert-after:#x` 는 스냅샷에서 #x 를 찾을 수 있는지(`found`)와 별개로 #x 의 `protected`·
-    `immutable` 도 본다(R13, 사용자 결정) — 헤딩 파싱이 평면이라(섹션 = 그 헤딩부터 **다음 헤딩**
+    `immutable` 도 본다(사용자 결정) — 헤딩 파싱이 평면이라(섹션 = 그 헤딩부터 **다음 헤딩**
     직전까지) #x 바로 뒤에 새 헤딩을 넣으면 #x 의 본문이 거기서 잘려 해시가 바뀐다. 즉 "삽입"이
-    실제로는 #x 를 변경하므로, 라우터의 승격(anchor 만 봄)과 이 검사(예전엔 found 만 봄)가 함께
-    놓치던 틈 — `edit_scope: "insert-after:#<보호 헤딩>"` — 을 여기서 막는다. 사유는 일반 앵커의
+    실제로는 #x 를 변경한다. 라우터의 승격은 finding 의 anchor 만 보므로
+    `edit_scope: "insert-after:#<보호 헤딩>"` 은 여기서 막는다. 사유는 일반 앵커의
     `anchor_protected`/`anchor_immutable` 과 **다른 문자열**(`insert_after_protected`/
     `insert_after_immutable`)을 쓴다 — "내 fix 앵커가 보호"와 "내 삽입 자리가 보호"는 다른 사실이고
     미래 소비자가 구별할 수 있어야 한다. **`fix_anchors`(fix_allowed)는 여전히 안 본다** — 사용자
-    결정이 보호/불변 둘에 한정됐다(R13 범위); 새 섹션이 어느 절 "안"으로 들어가는지를 재는 것이
+    결정이 보호/불변 둘에 한정됐다; 새 섹션이 어느 절 "안"으로 들어가는지를 재는 것이
     아니라서 fix_anchors 의 질문과 다르다. 일반 앵커(비-insert-after)에서는 immutable 을 가장 먼저
     본다: brief §6 류는 fix_anchors 밖이기도 하지만 그 사유를 anchor_not_in_fix_anchors 로 흐리면
     「immutable 은 예외 0」이라는 더 강한 사실이 하류에 안 보인다. 일반 경로도 앵커 실재를 본다
-    (AC23) — `fix_anchors: ["*"]` 프로필에서 없는 앵커가 `fix_allowed` 로 분류되기 때문이다
+    — `fix_anchors: ["*"]` 프로필에서 없는 앵커가 `fix_allowed` 로 분류되기 때문이다
     (insert-after 경로의 `insert_after_unresolved` 와 사유 문자열이 다르다).
     라벨 · 실재 · 불변 · 결정 기록 · 미룸 절 판정은 `docreview_state.scope_problem` 하나다(decide · declare-related 와
     같다) — 결정 기록 · 미룸 절은 두 계약 모두에서 못 넘는다(`anchor_log_section` · `insert_after_log_section`).
@@ -187,7 +189,7 @@ def cmd_check_intent(a) -> int:
     def escalate(reason):
         fx["state"] = "escalated"
         full_reason = "check-intent 거부: " + reason
-        # [Fix round 1 — M7/Ruling 30] docreview_state.cmd_fix 의 escalate 와 같은
+        # docreview_state.cmd_fix 의 escalate 와 같은
         # 이유로 fix 레코드 자신에도 사유를 남긴다 — `st["escalated"]` 는 소비되면
         # 비고, 이 경로(check-intent 실제 거부)가 anchor_protected 등 진짜 사유의
         # 유일한 생산자다.

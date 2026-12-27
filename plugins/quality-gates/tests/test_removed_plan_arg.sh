@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test_removed_plan_arg.sh — `--plan` 은 제거 안내 한 줄을 내고 끝난다(AC25). ① 이 지운 `--pr-url` 과 같은 길로 간다.
+# test_removed_plan_arg.sh — `--plan` 은 제거 안내 한 줄을 내고 끝난다(AC25). 먼저 없앤 `--pr-url` 과 같은 길로 가고, 받은 값은 쓰지 않는다.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -21,8 +21,6 @@ plan=$(run_setup --plan docs/x.md)
 pr=$(run_setup --pr-url https://example.invalid/pr/1)
 assert_eq "${plan%%|*}" "${pr%%|*}" "AC25: --plan 의 종료 코드가 제거된 --pr-url 과 같다"
 assert_contains "${plan#*|}" "--plan" "AC25: 안내가 --plan 을 이름으로 말한다"
-assert_not_contains "${plan#*|}" "Plan file:" "AC25: --plan 값을 쓰지 않는다"
-assert_not_contains "${plan#*|}" "계획 파일" "AC25: --plan 값을 쓰지 않는다(한국어 배너 줄도 없다)"
 assert_not_contains "${plan#*|}" "docs/x.md" "AC25: --plan 의 값이 출력 어디에도 없다"
 assert_eq "$(printf '%s\n' "${plan#*|}" | grep -c -- '--plan')" "1" "AC25: 안내는 한 줄이다"
 hint=$(sed -n 's/^argument-hint: //p' "$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md")

@@ -204,7 +204,8 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         with open(only, "w", encoding="utf-8") as fh:
             fh.write("shared/tests/test_gone.sh: x\n")
         for files in ({}, {"plugins/p/tests/readme.txt": "x\n", "shared/tests/readme.txt": "x\n"},
-                      {"plugins/p/tests/test_dir.py/readme.txt": "x\n"}):
+                      {"plugins/p/tests/test_dir.py/readme.txt": "x\n"},
+                      {"plugins/p/tests/fixtures/test_x.py": "", "shared/tests/spike/test_y.py": ""}):
             repo = self.make_repo(files)
             rc, out, err = self.run_all(repo)
             self.assertEqual((rc, out), (1, "FAILED tools/suite/run-all.sh: 돌릴 테스트를 하나도 찾지 못했다\n"))
@@ -220,6 +221,20 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
         rc, out, err = self.run_all(repo)
         self.assertEqual((rc, out.count("FAILED plugins/p/tests")), (1, 1), out)
 
+    def test_no_tests_run_is_a_failure(self):
+        """`__init__.py` 없는 하위 폴더의 파일은 러너가 고르지 못해 rc 2 로 실패한다 — 0개를 돌고 성공하지 않는다."""
+        repo = self.make_repo({"plugins/p/tests/sub/test_deep.py":
+                               "import unittest\n\n\nclass D(unittest.TestCase):\n    def test_1(self): pass\n"})
+        skipped = self.make_repo({"plugins/p/tests/test_s.py":
+                                  "import unittest\n\n\nclass S(unittest.TestCase):\n"
+                                  "    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest('x')\n\n"
+                                  "    def test_1(self): pass\n"})
+        rc, out, err = self.run_all(repo)
+        self.assertEqual((rc, out.count("FAILED plugins/p/tests")), (1, 1), out)
+        # setUpClass 에서 건너뛴 클래스는 돈 수가 0 이고 건너뛴 수만 1 이다 — 실패가 아니다
+        rc, out, err = self.run_all(skipped)
+        self.assertEqual((rc, out), (0, ""))
+
     def test_korean_patterns_same_in_any_caller_locale(self):
         """awk 는 한글 제목을 가르고, grep 은 한글을 바이트가 아니라 글자로 센다 — 부른 셸의 로캘과 상관없이."""
         repo = self.make_repo({"shared/tests/test_ko.sh":
@@ -227,8 +242,9 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
                                '[ "$n" = 1 ] || echo "  ✗ awk $n"\n'
                                'echo "「이어서 계획」" | grep -qE "「[^」]*이어서 [^」]*」" || echo "  ✗ grep class"\n'
                                'echo "차단하지 않는다" | grep -qE "차단.{0,4}않는다" || echo "  ✗ grep count"\n'})
-        for caller in ("en_US.UTF-8", "ko_KR.UTF-8", "C"):
-            rc, out, err = self.run_all(repo, {"LC_ALL": caller})
+        for caller in ({"LC_ALL": "en_US.UTF-8"}, {"LC_ALL": "ko_KR.UTF-8"}, {"LC_ALL": "C"},
+                       {"LC_ALL": "", "LANG": "en_US.UTF-8", "LC_COLLATE": "en_US.UTF-8"}):
+            rc, out, err = self.run_all(repo, caller)
             self.assertEqual((rc, out), (0, ""), caller)
 
 

@@ -1,10 +1,11 @@
 ---
 name: doc-critic
 description: >
-  Use this agent to review a document (design doc · context brief · seed · generic doc)
+  Use this agent to review a document (design doc · context brief · generic doc)
   in two layers — big-picture coherence first, then detail completeness — attaching a
   disposition (decide · ask · fix · defer · drop) and an edit scope to every finding.
-  Reads the document and its profile only; never edits files (Law 2 frontmatter scoping).
+  Reads the document and its profile only; never edits files
+  (read-only — enforced by the tool list in the frontmatter).
   Emits two sentinel blocks: `docreview-layer1` then `docreview-layer2`.
 
   <example>Context: an entry skill dispatched the detection reviewer for round 1.

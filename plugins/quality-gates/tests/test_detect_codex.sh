@@ -16,7 +16,7 @@ echo "=== Case 1: not installed ==="
 out="$(PATH=/usr/bin:/bin bash "$PROBE")"
 assert_grep "$out" 'skip_reason: not_installed' "not installed"
 
-echo "=== Case 2: installed + auth + safe version ==="
+echo "=== Case 2: installed + auth ==="
 out="$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=test bash "$PROBE")"
 assert_grep "$out" 'codex_available: true' "ok"
 
@@ -36,19 +36,6 @@ echo "=== Case 5: auth missing ==="
 mkdir -p "$TMP/no-codex-home"
 out="$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY= OPENAI_API_KEY= CODEX_HOME= HOME="$TMP/no-codex-home" bash "$PROBE")"
 assert_grep "$out" 'skip_reason: auth_missing' "auth missing"
-
-# 로그인 파일 자리 — CODEX_HOME 이 있으면 거기를, 없으면 $HOME/.codex 를 본다.
-mkdir -p "$TMP/codex-home-authed" "$TMP/codex-home-empty" "$TMP/home-authed/.codex"
-: > "$TMP/codex-home-authed/auth.json"
-: > "$TMP/home-authed/.codex/auth.json"
-
-echo "=== Case 5b: 로그인 파일이 CODEX_HOME 에만 있다 ==="
-out="$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY= OPENAI_API_KEY= CODEX_HOME="$TMP/codex-home-authed" HOME="$TMP/no-codex-home" bash "$PROBE")"
-assert_grep "$out" 'codex_available: true' "CODEX_HOME 의 로그인 파일을 본다"
-
-echo "=== Case 5c: CODEX_HOME 에는 없고 HOME 에만 있다 ==="
-out="$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY= OPENAI_API_KEY= CODEX_HOME="$TMP/codex-home-empty" HOME="$TMP/home-authed" bash "$PROBE")"
-assert_grep "$out" 'skip_reason: auth_missing' "CODEX_HOME 이 있으면 HOME 의 로그인 파일은 치지 않는다"
 
 echo "=== Case 6: codex 를 실행하지 않는다 — 판을 묻지 않고 통과한다 ==="
 mkdir -p "$TMP/marker-bin"

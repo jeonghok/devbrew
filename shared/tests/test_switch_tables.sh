@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # guards: shared/entry/entry_preflight.py plugins/**
-# 끄기 변수 표(switches.md) 셋과 README 「끄는 길」 의 대조.
+# 끄기 변수 표(switches.md) 둘과 README 「끄는 길」 의 대조.
 #   A 표를 읽는다 · B 두 표에 실린 이름은 상태가 같다 · B2 이름 → 상태 · 별칭 지도를 글자로 묶는다 · C README 표가 switches.md 와 바이트로 같다 · D 남음 이름에 읽는 곳이 있다
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
@@ -68,7 +68,7 @@ print(chr(10).join(out))" "$ROOT" > "$f" 2>"$TMP/$1.err" || { no "$1: 파이썬�
 
 note "A. tables_readable"
 run_section A '
-if len(plugins) == 3: ok("entry_preflight.py 가 있는 플러그인이 셋이다 " + " ".join(plugins))
+if len(plugins) == 2: ok("entry_preflight.py 가 있는 플러그인이 둘이다 " + " ".join(plugins))
 else: no("entry_preflight.py 가 있는 플러그인이 %d 개다: %s" % (len(plugins), " ".join(plugins)))
 for p in plugins:
     try:
@@ -95,13 +95,11 @@ if not bad: ok("두 표에 실린 이름은 두 표의 상태가 같다")
 '
 
 note "B2. names_pinned"
-# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 17 행은 상태가 「은퇴」 다.
+# 플러그인 · 행 첫 이름 → 상태 · 별칭. 설계 1 「끄는 길」 의 표에서 옮긴 기대값이다 — 은퇴 16 행은 상태가 「은퇴」 다.
 # DEVBREW_QUALITY_GATES_DISABLE_WEB 은 다르다. 2026-12-24-codex-dispatch-check-design.md 가 되살려 quality-gates 표에 「남음」 으로
 # 더하고, spec-distill 표의 은퇴 행을 지웠다.
 run_section B2 '
 EXPECT = {
-    ("project-init", "DEVBREW_PROJECT_INIT_DISABLE"): ("은퇴", ()),
-    ("project-init", "DEVBREW_SKIP_HOOKS=project-init:post-tool-use"): ("은퇴", ("DEVBREW_SKIP_HOOKS=project-init:PostToolUse",)),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_CODEX"): ("남음", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_WEB"): ("남음", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST"): ("남음", ()),
@@ -111,6 +109,7 @@ EXPECT = {
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_CRITIQUE"): ("은퇴", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_E2E"): ("은퇴", ()),
     ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_INTENT_CRITIC"): ("은퇴", ()),
+    ("quality-gates", "DEVBREW_QUALITY_GATES_DISABLE_SPEC_CONFORMANCE"): ("은퇴", ()),
     ("quality-gates", "DEVBREW_SKIP_HOOKS=quality-gates:qg-gc"): ("은퇴", ()),
     ("spec-distill", "DEVBREW_SPEC_DISTILL_DISABLE_CODEX"): ("남음", ()),
     ("spec-distill", "DEVBREW_SPEC_DISTILL_DISABLE_WEB"): ("남음", ()),
@@ -222,8 +221,8 @@ entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
     if any(ln.startswith(PRE_LINE) for ln in txt.split("\n")): entries.append((f, txt))
-if len(entries) == 10: ok("사전 검사 줄이 있는 진입 skill 이 열이다")
-else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 10)" % len(entries))
+if len(entries) == 9: ok("사전 검사 줄이 있는 진입 skill 이 아홉이다")
+else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 9)" % len(entries))
 for f, txt in entries:
     name = os.path.relpath(f, root)
     lines = txt.split("\n")
@@ -242,7 +241,6 @@ note "E2. entry_skills_retired_question"
 run_section E2 '
 PRE_LINE = "!`python3 \"${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py\" "
 SENT = " 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다."
-HEAD = "`[devbrew-switch] 더 듣지 않는다 — "
 def g1(p):
     return ("감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — " + p + " 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 "
             "그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다.")
@@ -254,8 +252,8 @@ entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
     if any(ln.startswith(PRE_LINE) for ln in txt.split("\n")): entries.append((f, txt))
-if len(entries) == 10: ok("사전 검사 줄이 있는 진입 skill 이 열이다")
-else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 10)" % len(entries))
+if len(entries) == 9: ok("사전 검사 줄이 있는 진입 skill 이 아홉이다")
+else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 9)" % len(entries))
 nine = 0
 for f, txt in entries:
     name = os.path.relpath(f, root)
@@ -272,10 +270,6 @@ for f, txt in entries:
     e = heads[0] + 1
     while e < len(lines) and not lines[e].startswith("## "): e += 1
     sec = lines[heads[0] + 1:e]
-    if plug == "project-init":
-        if any(HEAD in ln for ln in lines): no(name + " 에 은퇴 변수 줄 앞머리가 있다(이 플러그인은 통째 끄기가 없다)")
-        else: ok(name + " 에 은퇴 변수 줄 앞머리가 없다")
-        continue
     nine += 1
     base = [ln for ln in sec if SENT.lstrip() in ln]
     if len(base) != 1: no(name + " 진입 단계 절에 첫 판 문장이 %d 번 있다(기대 1)" % len(base)); continue
@@ -353,7 +347,7 @@ for ent in raw:
         if nsub != 1: no(f + " 표지 쌍이 %d 개다 — 정확히 한 쌍이어야 표 밖 본문을 가른다" % nsub); continue
     branches.add("plugins/" + plug.group(1) if plug else ("shared" if sh else ("tools" if tl else ("README 산문" if rd_ else "docs/git-workflow"))))
     corpus.append((f, txt))
-if len(corpus) > 50 and len(ret) >= 19: ok("코퍼스 %d 파일(디코드 못 해 뺀 파일 %d 개) · 은퇴 이름 %d 개(별칭 포함)를 도출했다" % (len(corpus), skipped_decode, len(ret)))
+if len(corpus) > 50 and len(ret) >= 15: ok("코퍼스 %d 파일(디코드 못 해 뺀 파일 %d 개) · 은퇴 이름 %d 개(별칭 포함)를 도출했다" % (len(corpus), skipped_decode, len(ret)))
 else: no("코퍼스 %d 파일 · 은퇴 이름 %d 개 — 도출이 비었거나 너무 작다" % (len(corpus), len(ret)))
 want_br = set("plugins/" + x for x in have_six) | have_other
 if branches == want_br and len(have_six) >= 4: ok("코퍼스가 담은 갈래가 기대 집합과 같다: " + " ".join(sorted(branches)))

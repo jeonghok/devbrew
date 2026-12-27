@@ -297,7 +297,6 @@ class RunEvalsTest(unittest.TestCase):
             "DEVBREW_QUALITY_GATES_DISABLE": "1",
             "DEVBREW_SPEC_DISTILL_DISABLE_CODEX": "1",
             "DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE": "1",
-            "DEVBREW_DISABLE_QUALITY_GATES": "1",
             "DEVBREW_SKIP_HOOKS": "spec-distill:review-entry",
         }
         got = self.env_run(switches)

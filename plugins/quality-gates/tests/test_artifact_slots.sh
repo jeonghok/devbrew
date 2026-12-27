@@ -8,6 +8,7 @@
 #   codex_link_refused     레포가 심은 codex 링크 너머에 첫 글을 쓰지 않는다
 #   dispatch_path_tag      반박자 dispatch 는 경로 칸만 싣는다
 #   fences_end_to_end      2.5 → 응답 쓰기 → 4 합성 펜스: 끝 값을 적은 응답은 판정이 쓰이고, 빠진 응답은 degraded
+#   targets_rounds_kept    대상 둘 · 라운드 둘: 산출물 이름이 서로 다르고 뒤의 것이 앞의 것을 바꾸지 않는다 · 세션 폴더 밖에 파일이 없다
 #   synth_*                합성기 대조 — 값 없음 · 읽지 못함 · 인용 · 일부 · 블록 안의 값 줄 · 원본 그대로 · 사용법
 set -u
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -160,6 +161,44 @@ out="$(run_fence "$R" "$TMP/synth.sh" 2>/dev/null)"
 assert_contains "$out" "degraded_reason: adversarial" "값이 빠진 응답 — 판정 실패 길"
 assert_contains "$out" "adversarial_slot: 끝 값 없음" "사유 끝 값 없음"
 assert_contains "$out" "unadjudicated: 1" "값이 빠진 응답의 reject 는 쓰이지 않는다"
+
+note "── targets_rounds_kept"
+R="$TMP/r5"; mkrepo "$R"; RD="$R/.claude/quality-gates/$SID"
+rounds() { ( cd "$RD" && find . -type f -name '*-t[0-9]*-r[0-9]*' -exec "$@" {} + | sort ); }   # 라운드 산출물에 명령을 돌린다
+step() {   # step <표지> [--sub 옛 새]... — 이번 대상 · 라운드의 펜스를 뽑아 돌리고, 실패하면 적어 둔다
+  local marker="$1"
+  shift
+  fence "$marker" "$TMP/step.sh" --sub '<session-id>' "$SID" --sub '<대상 번호>' "$t" "$@" \
+    && DEVBREW_QUALITY_GATES_DISABLE_CODEX=1 run_fence "$R" "$TMP/step.sh" >/dev/null 2>&1 || failed="$failed [t$t-r$r $marker]"
+}
+failed=""; touched=""; want=""; before=""
+for t in 1 2; do
+  r=0; step "$SETUP_MARK"
+  for r in 1 2; do
+    k="t$t-r$r"; N=(--sub '<라운드 번호>' "$r"); H=(--sub '<8 hex>' 0a1b2c3d)
+    step 'codex_review.py" start' "${N[@]}" "${H[@]}" --sub '<canonical>' "$R/doc.md" --sub '<첫 글의 나머지>' "first $k"
+    printf 'findings:\n  - {agent: artifact-critic, category: logic, target_anchor: "#s", severity: CRITICAL, summary: "gap %s", proposed_fix: "fix"}\n' "$k" > "$RD/artifact-critique/critic-1-$k.yaml"
+    step "$KEY_MARK" "${N[@]}" \
+      --sub '<--findings "$AC/critic-1-t${T}-r${R}.yaml" … --findings "$AC/critic-k-t${T}-r${R}.yaml" [--findings "$TOP/.claude/quality-gates/$SID/codex/findings-t${T}-r${R}.yaml"]>' '--findings "$AC/critic-1-t${T}-r${R}.yaml"'
+    step "$RESP_MARK" "${N[@]}" "${H[@]}" --sub '<반박자 응답 전체 — 글자 그대로. 응답이 없으면 빈 줄>' "response $k" \
+      --sub '<응답 안의 YAML 블록 본문만 — 블록 밖 글(qg-slot-end: 줄 포함)과 펜스 줄은 넣지 않는다. 블록이 없으면 빈 줄>' "verdicts: []  # $k"
+    step "$SYNTH_MARK" "${N[@]}"
+    now="$(rounds cksum)"
+    touched="$touched$(comm -23 <(printf '%s\n' "$before") <(printf '%s\n' "$now") | grep .)"; before="$now"
+    want="$want
+./artifact-critique/adversarial-$k.txt
+./artifact-critique/critic-1-$k.yaml
+./artifact-critique/merged-$k-slot.txt
+./artifact-critique/merged-$k.yaml
+./artifact-critique/verdicts-$k.yaml
+./codex/findings-$k.yaml
+./codex/prompt-$k.md"
+  done
+done
+assert_eq "$failed" "" "대상 둘 · 라운드 둘의 펜스가 모두 rc 0"
+assert_eq "$(rounds printf '%s\n')" "$(printf '%s\n' "$want" | grep . | sort)" "산출물 이름이 대상 · 라운드마다 다르고 끝까지 남는다"
+assert_eq "$touched" "" "뒤 대상 · 라운드가 앞의 산출물을 바꾸지 않는다"
+assert_eq "$(git -C "$R" status --porcelain --untracked-files=all | sed 's|\(\.claude/quality-gates/\).*|\1|' | sort -u)" "?? .claude/quality-gates/" "펜스를 끝까지 돌려도 세션 폴더 밖에 파일이 없다"
 
 note "── synth (합성기 대조)"
 D="$TMP/syn"; mkdir -p "$D"
