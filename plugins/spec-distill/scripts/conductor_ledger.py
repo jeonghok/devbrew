@@ -1845,7 +1845,7 @@ def c_orphans(root, a) -> int:
                 if hidden:
                     said.append("무시된 파일이 있음" + ("" if all(seen) else "(모두 확인하지는 못함)") if any(seen)
                                 else "무시된 파일을 확인하지 못함")
-                state = " · 그 밖에 ".join(said) or "깨끗"
+                state = " · ".join(said) or "깨끗"
         except (Fail, OSError):
             state = "상태를 읽지 못함"
         print("%s\t%s\t%s" % (w["path"], w["branch"], state))
