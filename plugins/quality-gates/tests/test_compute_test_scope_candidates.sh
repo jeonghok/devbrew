@@ -37,6 +37,15 @@ case_name_mapping_and_changed_tests() {
   assert_contains "$out" "lib/tests/test_lock.sh" "guards 글롭이 바뀐 파일에 걸린 락"
   rmrepo
 }
+# 이름 규칙의 나머지 두 꼴 — `<이름>_test.py` 와 `<이름>.spec.<확장자>`.
+suffix_layout() { echo x > tests/foo_test.py; echo x > web/bar.spec.ts; }
+case_name_mapping_suffix_forms() {
+  mkrepo suffix_layout; ( cd "$R" && echo 'x=2' > src/foo.py && echo y > web/bar.ts )
+  local out; out=$(cands)
+  want "$out" "tests/foo_test.py" "suffix: foo.py 변경 → foo_test.py"
+  want "$out" "web/bar.spec.ts" "suffix: bar.ts 변경 → bar.spec.ts"
+  rmrepo
+}
 case_no_change_is_empty() {
   mkrepo
   local out rc; out=$(cands); rc=$?
@@ -899,6 +908,48 @@ case_guards_any_glob_matches() {
   lack "$out" "lib/tests/test_multi.sh" "multi_glob: 어느 글롭도 걸리지 않으면 후보가 아니다(짝)"
   rmrepo
 }
+# 선언은 머리 30줄에서만 읽는다 — 30행은 읽고 31행은 읽지 않는다. 작업 트리와 토픽 트리는 읽는 코드가 따로라 둘 다 본다.
+lock_at_line() {   # lock_at_line <파일> <행> — 선언이 그 행에 있는 락
+  { printf '#!/bin/bash\n'; awk -v n="$(($2 - 2))" 'BEGIN { for (i = 0; i < n; i++) print "#" }'
+    printf '# %s: src/*\n' guards; } > "$1"
+}
+head_lock_layout() { lock_at_line lib/tests/test_line30.sh 30; lock_at_line lib/tests/test_line31.sh 31; }
+case_guards_read_only_the_first_30_lines() {
+  mkrepo head_lock_layout; ( cd "$R" && echo 'x=2' > src/foo.py && git commit -qam c1 )
+  assert_eq "$(grep -n guards "$R"/lib/tests/test_line3?.sh | sed 's/.*sh:\([0-9]*\):.*/\1/' | tr '\n' ' ')" "30 31 " "guards_head 전제: 선언이 30행과 31행에 있다"
+  local mode out
+  for mode in worktree topic; do
+    if [ "$mode" = topic ]; then out=$(cands --topic main HEAD); else out=$(cands); fi
+    want "$out" "lib/tests/test_line30.sh" "guards_head($mode): 30행의 선언은 읽는다"
+    lack "$out" "lib/tests/test_line31.sh" "guards_head($mode): 31행의 선언은 읽지 않는다"
+  done
+  rmrepo
+}
+# 선언은 바뀐 파일의 확장자와 상관없이 걸리고, 글롭을 탭으로 나눠도 빈칸으로 나눈 것과 같다.
+KINDS="plugins/qg/scripts/mod.py plugins/qg/scripts/mod.sh plugins/qg/agents/a.md plugins/qg/skills/s/SKILL.md"
+kinds_layout() {
+  local f
+  for f in $KINDS; do mkdir -p "${f%/*}"; echo x > "$f"; done
+  { printf '#!/bin/bash\n'; printf '# %s: plugins/** shared/**\n' guards; } > lib/tests/test_space.sh
+  { printf '#!/bin/bash\n'; printf '# %s:\tplugins/**\tshared/**\n' guards; } > lib/tests/test_tab.sh
+}
+case_guards_any_extension_and_tab_separated() {
+  mkrepo kinds_layout
+  local f out
+  for f in $KINDS; do
+    echo changed >> "$R/$f"
+    out=$(cands)
+    want "$out" "lib/tests/test_space.sh" "guards_kinds: $f 변경 → 선언이 걸린 락"
+    want "$out" "lib/tests/test_tab.sh" "guards_kinds: $f 변경 → 탭으로 나눈 선언의 락"
+    git -C "$R" checkout -q -- "$f"
+  done
+  assert_eq "$(cands)" "" "guards_kinds: 되돌리면 후보가 없다(앞 파일의 변경이 남지 않았다)"
+  echo y > "$R/web/bar.ts"; out=$(cands)
+  want "$out" "web/bar.test.ts" "guards_kinds: 글롭 밖의 변경에도 스크립트는 돌아 제 후보를 낸다(후보 없음 단언들의 짝)"
+  lack "$out" "lib/tests/test_space.sh" "guards_kinds: 글롭 밖의 변경에는 후보가 아니다(짝)"
+  lack "$out" "lib/tests/test_tab.sh" "guards_kinds: 글롭 밖의 변경에는 탭으로 나눈 락도 후보가 아니다(짝)"
+  rmrepo
+}
 # Python 테스트의 선언도 읽는다 — 이름이 바뀐 파일과 맞지 않는 테스트를 고르는 길은 선언뿐이다.
 py_lock_layout() { { printf '"""글"""\n'; printf '# %s: src/*\n' guards; } > lib/tests/test_flow.py; }
 case_guards_in_a_python_test() {
@@ -1000,7 +1051,7 @@ case_missing_python3_is_exit_4() {
   rmrepo
 }
 
-for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_no_change_is_empty case_unsupported_language_has_no_mapping \
+for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration case_gitlink_in_place_of_test_not_candidate case_name_mapping_and_changed_tests case_name_mapping_suffix_forms case_no_change_is_empty case_unsupported_language_has_no_mapping \
          case_R17_unresolved_baseline_is_exit_4 case_default_branch_found_no_guidance case_R17_git_failure_is_exit_4 case_R17_bad_topic_args_are_exit_4 \
          case_topic_mode_reads_the_tree case_total_contains_every_candidate case_emit_guards_only_lists_guards \
          case_subdirectory_run_matches_root_run \
@@ -1014,7 +1065,7 @@ for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration
          case_glob_name_is_not_expanded case_test_word_inside_a_name_is_not_a_test \
          case_control_byte_name_is_a_candidate case_dangling_sh_link_is_not_exit_4 case_deleted_newline_test_is_not_exit_4 \
          case_tab_name_is_exit_4 case_newline_guards_lock_is_exit_4 case_topic_unreadable_guards_lock_is_exit_4 case_topic_short_guards_lock_body_is_exit_4 case_topic_git_failure_names_the_lock case_topic_git_answer_names_the_lock case_repo_module_is_not_imported \
-         case_guards_any_glob_matches case_guards_in_a_python_test case_missing_python_part_is_exit_4 \
+         case_guards_any_glob_matches case_guards_read_only_the_first_30_lines case_guards_any_extension_and_tab_separated case_guards_in_a_python_test case_missing_python_part_is_exit_4 \
          case_baseline_failure_states_reason case_nul_guards_declaration_names_the_lock \
          case_guards_bash_failure_is_exit_4 case_missing_python3_is_exit_4 \
          case_guards_glob_uses_bash_case case_line_splitting_name_is_exit_4 case_non_utf8_topic_name_is_exit_4 \

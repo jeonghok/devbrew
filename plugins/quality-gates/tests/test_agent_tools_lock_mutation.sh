@@ -91,7 +91,7 @@ expect RED "mcp__<server> 서버 단위 grant"
 write_agent 'tools: Read, mcp__plugin_chrome-devtools-mcp_chrome-devtools__*'
 expect RED "mcp__<server>__* 서버 전체 grant"
 
-# 🔴 adversarial review (Task 8 재현) — YAML-구문 우회 4종. 실 agent 17개는 전부 plain
+# 🔴 adversarial review (Task 8 재현) — YAML-구문 우회 4종. 실 agent 는 전부 plain
 # 단일 라인 unquoted 라서 오늘은 안전하지만, 락이 이 형태를 못 잡으면 quote/block
 # scalar/중복 키로 금지 도구를 숨긴 agent 가 조용히 GREEN 을 받는다.
 echo "== ⑥ YAML-구문 우회: 이중 인용 =="
@@ -159,7 +159,7 @@ echo "== 보강: plain 안전 목록의 인라인 주석은 GREEN (주석 제거
 write_agent 'tools: Read, Grep, Glob # 정상 주석'
 expect GREEN "plain scalar 는 주석 제거 후 통과"
 
-echo "== 보강: 안전해 보여도 인용은 거절(fail-closed; 실 agent 17개는 unquoted plain) =="
+echo "== 보강: 안전해 보여도 인용은 거절(fail-closed; 실 agent 는 unquoted plain) =="
 write_agent 'tools: "Read, Grep, Glob"'
 expect RED "인용 scalar 는 plain 이 아니라 거절 — plain 'Read, Grep, Glob' 로 쓸 것"
 
@@ -189,8 +189,8 @@ expect RED "tools: [Read, Write] — 다중 토큰 flow-seq 거절 유지(⑩ �
 #   허용하는 술어는 경계를 가진 술어이고, 경계는 틀릴 수 있다(`[ ]` 를 허용하면 다음은
 #   `[  ]`, `[\t]`, `[ , ]` … 열거 게임이 열린다 — 이 파일이 ⑥~⑰ 로 세 라운드에 걸쳐
 #   배운 바로 그 게임이다). 보안 컨트롤에서 카브아웃은 **가능한 가장 좁게**가 옳고,
-#   `[ ]` 는 zero-tool 을 뜻하려는 저자가 실수로 쓰는 형태도 아니다(실 agent 2개 모두
-#   `[]`). 거절 비용은 *"tools: [] 로 쓰라"* 는 명확한 FAIL 메시지 하나다.
+#   `[ ]` 는 zero-tool 을 뜻하려는 저자가 실수로 쓰는 형태도 아니다.
+#   거절 비용은 *"tools: [] 로 쓰라"* 는 명확한 FAIL 메시지 하나다.
 echo "== 카브아웃 경계: 내부 공백만 있는 [ ] 도 거절(카브아웃은 정확 일치) =="
 write_agent 'tools: [ ]'
 expect RED "tools: [ ] — 카브아웃은 리터럴 '[]' 정확 일치이며 그 밖은 열지 않는다"

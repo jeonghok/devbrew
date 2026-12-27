@@ -41,7 +41,7 @@ echo "branch: $branch"
 # loud advisory (graceful-degrade, non-blocking): origin/HEAD가 미확인이라 default를
 # authoritative하게 못 정했다 — 리터럴 heuristic만 통과했으니, 사용자가 이 브랜치가
 # 자신의 protected mainline이 아님을 확인하도록 알린다. 정상 feature 브랜치를
-# hard-reject하지 않으려는 균형(P8: security-load-bearing엔 결정론, 잔여엔 loud-log).
+# hard-reject하지 않으려는 균형이다 — 확실한 경우는 거부하고, 남는 위험은 경고로 알린다.
 if [ -z "$origin_head" ]; then
   echo "warn: default_branch_unverified"
 fi
