@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [Unreleased]
+## [19.23.0] — 2026-12-28
 
 ### Changed
 - **문서 비평(`/quality-gates:artifact-critique`) 도중에 대화가 압축돼도 하던 라운드부터 잇는다** — 이어 가는 법과 남은 단계, 안전 규칙을 skill 앞부분에 적었다. 전에는 압축 뒤에 고치기 · 커밋 · 멈출 조건의 글이 잘려 나갈 수 있었다. 대상이나 모드를 대화에서도 파일에서도 찾지 못하면 추측하지 않고 묻는다.
