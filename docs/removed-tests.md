@@ -7,7 +7,7 @@
 줄의 꼴:
 
 ```
-- <지운 날> · <테스트 파일[ · 케이스]> · 지키던 것: <한 문장 | 못 댐> · 판정: <`docs/testing.md` 「값 대비 비용」 의 어느 줄> · 지금 지키는 것: <테스트 경로 | 없음 — 받아들임> · PR #<번호>
+- <지운 날> · <테스트 파일[ · 케이스]> · 지키던 것: <한 문장 | 못 댐> · 판정: <`docs/testing.md` 「값 대비 비용」 의 어느 줄> · 지금 지키는 것: <테스트 경로 | 없음 — 받아들임> · PR #585
 ```
 
 ## 항목
@@ -691,5 +691,5 @@
 - 2026-12-27 · plugins/quality-gates/tests/test_skill_drop_notice_consumed.sh b1 · d3 · 지키던 것: SKILL 이 버린 지적의 알림과 「clean이 아니다」 표시를 그대로 보이게 한다 · 판정: 둘째 줄(사용자 승인 2026-12-25) · 지금 지키는 것: 같은 파일의 c · d5(합성기가 실제로 낸 글자로 같은 줄을 잰다) · PR #581
 - 2026-12-27 · plugins/quality-gates/tests/test_publish_pipeline_wiring.sh `case_defect_run_publishes` 의 옛 `aborted` 결과 단언 둘 · M5 단언 넷 · plugins/quality-gates/tests/test_plain_qg_templates.sh 의 게시 펜스가 `finished` 를 받는 갈래 · `OUTCOME` 의 출처 문장 · 자리표시 단언 셋 · 지키던 것: 게시 펜스가 `OUTCOME` 칸으로 `finished` 만 받고, 다른 값이면 게시하지 않고 그 줄을 남긴다 · 판정: 첫째 줄(늘 `finished` 만 넣던 칸과 갈래가 없어짐 — 사용자 승인 2026-12-25, `finished` 갈래 확인은 2026-12-27) · 지금 지키는 것: 끝난 실행이 sink 를 부르는 것은 test_publish_pipeline_wiring.sh 의 `case_defect_run_publishes` 와 「정상」 케이스(펜스를 실제로 돌린다), 완료 표의 결과 칸은 test_plain_qg_templates.sh 의 「AC6 · R15」. 형식 밖 결과를 막는 것은 없음 — 받아들임(칸이 없다) · PR #581
 - 2026-12-27 · plugins/quality-gates/tests/harness/test_skill_orchestration_behavior.sh 의 「판을 적은 SKILL 제목이 하나는 있다」 · 지키던 것: 제목에 적은 판을 견주는 확인이 볼 제목이 하나는 있다 · 판정: 첫째 줄(제목에서 판을 빼 볼 것이 없어짐 — 사용자 승인 2026-12-27) · 지금 지키는 것: 제목에 판을 다시 적으면 그 앞자리가 plugin.json 과 같은지는 같은 파일의 남은 확인이 잰다. 판을 적은 제목이 있는지는 없음 — 받아들임 · PR #581
-- 2026-12-27 · plugins/quality-gates/tests/test_session_progress.py `test_silent_when_verdict_or_foreign_or_absent` 의 「판정과 문서 비평 폴더가 함께 있다」 · 지키던 것: `result.md` 에 판정이 있으면 문서 비평 폴더가 있어도 압축 알림이 조용하다 · 판정: 첫째 줄(동작이 바뀌어 지킬 것이 없음 — 끝 표시가 없는 비평은 판정과 상관없이 알린다) · 지금 지키는 것: 반대 뜻을 같은 파일의 `test_critique_after_a_finished_qg` · PR #<번호>
-- 2026-12-27 · plugins/quality-gates/tests/test_session_progress.py `test_artifact_critique_note` · 지키던 것: 문서 비평만 돌린 세션의 qg 줄에 끝났는지 확인하지 못했다는 말이 붙는다 · 판정: 첫째 줄(그 말과 갈래가 없어짐 — 비평은 끝 표시로 가르고 저마다 한 줄로 알린다) · 지금 지키는 것: 비평만 돌린 세션의 알림은 같은 파일의 `test_critique_without_mark` · PR #<번호>
+- 2026-12-27 · plugins/quality-gates/tests/test_session_progress.py `test_silent_when_verdict_or_foreign_or_absent` 의 「판정과 문서 비평 폴더가 함께 있다」 · 지키던 것: `result.md` 에 판정이 있으면 문서 비평 폴더가 있어도 압축 알림이 조용하다 · 판정: 첫째 줄(동작이 바뀌어 지킬 것이 없음 — 끝 표시가 없는 비평은 판정과 상관없이 알린다) · 지금 지키는 것: 반대 뜻을 같은 파일의 `test_critique_after_a_finished_qg` · PR #585
+- 2026-12-27 · plugins/quality-gates/tests/test_session_progress.py `test_artifact_critique_note` · 지키던 것: 문서 비평만 돌린 세션의 qg 줄에 끝났는지 확인하지 못했다는 말이 붙는다 · 판정: 첫째 줄(그 말과 갈래가 없어짐 — 비평은 끝 표시로 가르고 저마다 한 줄로 알린다) · 지금 지키는 것: 비평만 돌린 세션의 알림은 같은 파일의 `test_critique_without_mark` · PR #585
