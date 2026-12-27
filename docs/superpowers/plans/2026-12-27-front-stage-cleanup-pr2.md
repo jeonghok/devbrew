@@ -76,6 +76,7 @@
 |---|---|---|
 | #587 | README · `dependencies.md` · `repo_defaults.py` · `test_end_gates.sh` · `test_review_handoff_order.sh` · `test_review_hook_removed.py` · `test_roadmap_status.sh` · `test_saturation_reference.sh` · `test_brief_no_statement_cap.sh` · `docs/removed-tests.md` 등 | 머지를 기다린다. 줄 번호는 이미 이 PR 을 합친 모습에서 쟀다 |
 | #584 | README · `roadmap_write.py` · `roadmap-draft/SKILL.md` · `pr-merge.md` · `test_roadmap_status.sh` · `test_roadmap_write_check.py` · `test_roadmap_draft_skill.sh` · `test_finish_pr_merge.sh` · `test_finish_commit_roadmap.sh` · CHANGELOG 둘 | 과제 4 · 5 · 6 · 9 를 시작할 때 상태를 본다. 머지됐으면 합치고 다시 찾는다. 열려 있으면 리더에게 차례를 묻는다 |
+| #592 | `docs/testing.md` · `test_team_write.sh` · `test_spec_review_commit_fence.sh` · `test_finish_pr_merge.sh` · `test_bundle_coverage.sh` · CHANGELOG 둘 | 과제 2 · 10. 건너뛴 확인을 `  SKIP: <이름> — <까닭>` 줄로 찍는 규칙이 들어온다. 고치는 줄은 겹치지 않는다. 머지됐으면 합치고 다시 찾는다 |
 
 과제를 시작할 때마다 `gh pr list --state open` 과 `gh pr diff <번호> --name-only` 로 겹침을 다시 본다.
 
@@ -156,7 +157,7 @@
   - `## 원문` 에 `- S2 는 빼자` 가 있는 기록으로 `record_source.py check`: UTF-8 이면 rc 4(`UNLOADABLE`), ISO8859-1 이면 `UnicodeEncodeError` rc 1.
   - 여는 줄 · `## 6. 리뷰 결정` · 심은 결정 줄 · 닫는 줄에서 결정 줄과 닫는 줄 사이가 `\r` 하나면 심은 줄이 읽힌다. `\n` 과 `\r\n` 은 거절된다.
 
-- [ ] **Step 2: 실패하는 테스트를 쓴다.** 위 셋을 그대로 케이스로 둔다. 로캘 케이스는 `locale -a` 에 그 이름이 없으면 건너뛴다고 말한다. CR 케이스는 보안 갈래다 — 실패할 때의 글에 심은 문구가 없는 것도 본다.
+- [ ] **Step 2: 실패하는 테스트를 쓴다.** 위 셋을 그대로 케이스로 둔다. 로캘 케이스는 `locale -a` 에 그 이름이 없으면 건너뛰고, 셸 테스트는 `  SKIP: <이름> — <까닭>` 줄을, 파이썬은 `skipTest` 를 쓴다(#592 가 `docs/testing.md` 에 적는 꼴). CR 케이스는 보안 갈래다 — 실패할 때의 글에 심은 문구가 없는 것도 본다.
 
 - [ ] **Step 3: 고친다.** 두 `main` 의 첫 줄에서 stdout 을 UTF-8(`errors="surrogateescape"`)로 정한다. `record_source.py` 는 있는 `state_path.stdout_utf8()` 을 부른다. `_refuse_fenced_decision_heading` 은 닫는 줄을 찾을 때만 `srl.to_newlines` 로 푼 글을 줄로 나눈다. 이 한 자리로 풀리지 않는 꼴을 만나면 코드 블록 규칙을 늘리지 않고 결과 파일에 한계로 적는다.
 
