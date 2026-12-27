@@ -219,6 +219,24 @@ assert_not_contains "$pout" "링크를 거친다" "payload-root(거부): 링크�
 assert_eq "$rc" "2" "payload-root(거부): 멈추는 종료 코드는 그대로다"
 python3 "$HELPER" payload-root >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "2" "payload-root: 인자가 없으면 rc 2"
+# 글자표가 UTF-8 이 아닌 로캘에서도 한글이 든 경로를 바이트 그대로 낸다 — 깨지면: brief 리뷰와 컨텍스트 쌓기가 멀쩡한 레포에서 멈춘다
+PKO="$WORK/한글 레포"; mkdir -p "$PKO/docs" "$WORK/한글 폴더" && git -C "$PKO" init -q
+PKS="$PKO/.claude/spec-distill"
+for loc in en_US.ISO8859-1 ko_KR.eucKR C; do
+  inloc() { (cd "$PKO/docs" && env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 "$@"); }
+  cs=$(inloc -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')
+  assert_not_contains "$cs" "utf" "한글 경로(${loc}): 글자표가 UTF-8 이 아닌 채로 돈다"
+  got=$(inloc "$HELPER" payload-root "$PKO/docs/x.md" 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKO" "payload-root(${loc}): 한글 경로의 루트를 그대로 낸다"
+  got=$(inloc "$HELPER" payload-root "$WORK/한글 폴더/x.md" 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$WORK/한글 폴더" "payload-root(${loc}): 저장소가 아닌 한글 폴더를 그대로 낸다"
+  got=$(inloc "$HELPER" state-root 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKS" "state-root(${loc}): 한글 경로를 그대로 낸다"
+  got=$(inloc "$HELPER" state-root-for "$PKO/docs/x.md" --ensure 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKS" "state-root-for --ensure(${loc}): 한글 경로를 그대로 낸다"
+  got=$(inloc "$HELPER" context-state --topic t --date 2026-10-15 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKO/docs/superpowers/intent/2026-10-15-t-context.state.md" "context-state(${loc}): 한글 경로를 그대로 낸다"
+done
 LV="$WORK/iv-link"; mkdir -p "$LV/docs/superpowers" && git -C "$LV" init -q
 ln -s "$OUTD" "$LV/docs/superpowers/intent"
 python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$LV" >/dev/null 2>&1; rc=$?

@@ -91,13 +91,14 @@ def _common_dir(cwd: str) -> Path | None:
     try:
         cp = subprocess.run(
             ["git", "rev-parse", "--git-common-dir"],
-            cwd=cwd, capture_output=True, text=True, timeout=5, check=False,
+            cwd=cwd, capture_output=True, timeout=5, check=False,
         )
     except (subprocess.TimeoutExpired, OSError, FileNotFoundError):
         return None
-    if cp.returncode != 0 or not cp.stdout.strip():
+    said = os.fsdecode(cp.stdout).strip()   # 로캘의 글자표로 풀지 않는다 — git_tree 와 같은 까닭이다
+    if cp.returncode != 0 or not said:
         return None
-    git_dir = Path(cp.stdout.strip())
+    git_dir = Path(said)
     if not git_dir.is_absolute():
         git_dir = (Path(cwd) / git_dir).resolve()
     return git_dir
@@ -183,10 +184,10 @@ def _check_state_root(root: Path, cwd: str) -> None:
     env = dict((k, v) for k, v in os.environ.items() if k not in _GIT_ENV)
     try:
         bare = subprocess.run(["git", "--git-dir", str(common), "config", "--bool", "core.bare"],
-                              capture_output=True, text=True, timeout=10, check=False, env=env)
+                              capture_output=True, timeout=10, check=False, env=env)
     except (subprocess.TimeoutExpired, OSError):
         bare = None
-    if bare is not None and bare.returncode == 0 and bare.stdout.strip() == "true":
+    if bare is not None and bare.returncode == 0 and bare.stdout.strip() == b"true":
         return
     top = common.parent
     rel = os.path.relpath(os.path.abspath(str(root)), os.path.abspath(str(top)))
@@ -195,8 +196,8 @@ def _check_state_root(root: Path, cwd: str) -> None:
 
     def git(*args):
         try:
-            return subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True,
-                                  timeout=10, check=False, env=env)
+            return subprocess.run(["git", "-C", str(top), *args], capture_output=True,
+                                  encoding="utf-8", errors="replace", timeout=10, check=False, env=env)
         except (subprocess.TimeoutExpired, OSError) as exc:
             raise StateRootError("상태 폴더가 무시되는지 확인하지 못했다(git: {0}) — git 이 도는지 확인한 뒤 다시 돈다".format(
                 type(exc).__name__))
@@ -229,23 +230,24 @@ def _one_line(text: str) -> str:
 
 def git_tree(cwd: str | os.PathLike | None = None, timeout: float | None = 5) -> tuple[str | None, str, str]:
     """(작업 트리 루트, 종류, git 의 말). 종류는 "ok" · "not_repo"(git 이 저장소를 찾지 못했다고 답했다) ·
-    "unknown"(거부 · 시간 초과 · git 을 부르지 못함). ok 가 아니면 루트는 None, unknown 이 아니면 말은 ""."""
+    "unknown"(거부 · 시간 초과 · git 을 부르지 못함). ok 가 아니면 루트는 None, unknown 이 아니면 말은 "".
+    git 의 출력을 로캘의 글자표로 풀지 않는다 — UTF-8 이 아닌 로캘에서도 한글이 든 루트가 그 폴더를 그대로 가리킨다."""
     cwd = cwd or os.getcwd()
     try:
         cp = subprocess.run(
             ["git", "-C", os.fspath(cwd), "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, timeout=timeout, check=False,
+            capture_output=True, timeout=timeout, check=False,
             env=dict(os.environ, LC_ALL="C"),
         )
     except (subprocess.TimeoutExpired, OSError) as exc:
         return None, "unknown", _one_line(str(exc))
-    top = cp.stdout.strip()
+    top, err = os.fsdecode(cp.stdout).strip(), cp.stderr.decode("utf-8", errors="replace")
     if cp.returncode == 0 and top:
         return top, "ok", ""
     # 괄호까지 본다 — 연결이 깨진 워크트리에서도 git 은 `not a git repository: <경로>` 라고 한다.
-    if cp.returncode != 0 and "not a git repository (or any " in cp.stderr:
+    if cp.returncode != 0 and "not a git repository (or any " in err:
         return None, "not_repo", ""
-    return None, "unknown", _one_line(cp.stderr) or "git rc {0}, 출력 없음".format(cp.returncode)
+    return None, "unknown", _one_line(err) or "git rc {0}, 출력 없음".format(cp.returncode)
 
 
 def said_at(folder: str, said: str) -> str:
@@ -462,6 +464,12 @@ def _root_for_doc(doc: str) -> tuple[str | None, Path | None]:
     return None, state_root()
 
 
+def _print_path(path: str | os.PathLike) -> None:
+    """경로를 파일 시스템의 바이트 그대로 한 줄로 낸다 — 로캘의 글자표에 없는 글자가 들어도 예외가 나지 않는다."""
+    sys.stdout.buffer.write(os.fsencode(path) + b"\n")
+    sys.stdout.buffer.flush()
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print("usage: state_path.py {state-root|session-id|context-state} …", file=sys.stderr)
@@ -496,7 +504,7 @@ def main(argv: list[str]) -> int:
                 return 3
             for line in notes:
                 print(line, file=sys.stderr)
-        print(str(root))
+        _print_path(root)
         return 0
     if sub == "session-id":
         # env-only resolve (no hook payload on the CLI path). Skills use this sid as the
@@ -523,7 +531,7 @@ def main(argv: list[str]) -> int:
             print(m, file=sys.stderr)
         if path is None:
             return 2
-        print(str(path))
+        _print_path(path)
         return 0
     if sub == "payload-root":
         if len(argv) != 3 or not argv[2]:
@@ -533,7 +541,7 @@ def main(argv: list[str]) -> int:
         if why:
             print(why, file=sys.stderr)
             return 2
-        print(root)
+        _print_path(root)
         return 0
     if sub == "path-inside":
         if "--root" not in argv or argv.index("--root") + 1 >= len(argv):

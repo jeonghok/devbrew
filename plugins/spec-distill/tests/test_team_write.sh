@@ -2381,5 +2381,23 @@ for row in "top-v99|0|found 99" "top-owner|1|safe.directory" "top-cut|0|not a gi
   assert_not_contains "$(cat "$T/out.txt")" "작업 트리 밖이다" "git 이 거부한 폴더(${d}): 작업 트리 밖이라고 하지 않는다"
   [ ! -e "$T/$d/새 폴더" ] && ok "git 이 거부한 폴더(${d}): 아무것도 만들지 않는다" || no "git 이 거부한 폴더(${d}): 폴더를 만들었다"
 done
+# 한글 경로의 레포를 글자표가 UTF-8 이 아닌 로캘에서 — 깨지면: 멀쩡한 레포를 읽지 못했다거나 작업 트리 밖이라고 하며 쓰지 않는다
+KO="$T/한글 레포"
+mkdir -p "$KO/docs"
+printf -- '---\ntype: context-brief\n---\n\n# b\n\n## 6. 사용자 원문\n\n- **S1** 🗣 최초 요청:\n  > 가\n\n## 7. Next Action\n\n- 없음\n' > "$KO/docs/b.md"
+printf -- '---\ntype: context-audit\n---\n\n## 6. 사용자 원문\n\n- **S2** ☑ 선택:\n  > 나\n' > "$KO/docs/b.audit.md"
+git init -q "$KO" && git -C "$KO" add -A \
+  && git -C "$KO" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm b || no "한글 경로 레포를 만들지 못했다"
+for loc in en_US.UTF-8 en_US.ISO8859-1 ko_KR.eucKR C; do
+  inloc() { env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 "$@"; }
+  cs="$(inloc python3 -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')"
+  # 로캘이 이 컴퓨터에 없으면 다른 글자표로 돌아 아래가 아무것도 재지 않는다 — 여기서 실패로 알린다
+  case "$loc" in en_US.UTF-8) want=utf-8 ;; en_US.ISO8859-1) want=iso8859-1 ;; ko_KR.eucKR) want=euc_kr ;; C) want=ascii ;; esac
+  assert_eq "$cs" "$want" "한글 경로(${loc}): 이 로캘의 글자표로 돈다"
+  out_rel="docs/superpowers/roadmaps/t-${want}"
+  (cd "$KO" && inloc python3 "$RW" original --brief docs/b.md --out "$out_rel") > "$T/out.txt" 2>&1
+  assert_eq "$?" "0" "한글 경로(${loc}): 원자료 사본을 쓴다"
+  assert_file_has "$KO/$out_rel/intent/original.md" "최초 요청" "한글 경로(${loc}): 사본이 그 레포 안에 있다"
+done
 
 finish
