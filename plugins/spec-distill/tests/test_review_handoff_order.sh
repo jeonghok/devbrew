@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/brief-handoff.md
+# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/skills/intent-sync/SKILL.md
 #
 # AC8 · AC16 — 핸드오프 자리(interview 의 다음 단계 줄 · brief 템플릿 §7 · spec-review description)가
 # brainstorming → `spec-distill:spec-review` → writing-plans 순서를 싣고, `spec-review` 의 게이트 없는
@@ -16,12 +16,14 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 FIN="$ROOT/plugins/spec-distill/skills/context-build/references/finishing.md"
 TPL="$ROOT/plugins/spec-distill/templates/interview-brief-template.md"
 SKILL="$ROOT/plugins/spec-distill/skills/spec-review/SKILL.md"
+ISK="$ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
   echo "plugins/spec-distill/templates/interview-brief-template.md"
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
   echo "plugins/spec-distill/references/brief-handoff.md"
+  echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
@@ -178,7 +180,16 @@ if nonempty "다음 단계 줄" "$ONE"; then
     assert_contains "$OTHER" '줄에는 공통 지시를 글자로 싣지 않고' "F4 AC3: 공통 지시를 글자로 싣지 않는다고 적는다"
     GOT_CM="$(bh_items "$BH" '공통 지시')"
     assert_eq "$(printf '%s\n' "$GOT_CM" | sed -n '1,3p')" "$(cat "$TMP/want_cm.txt")" "F4 AC3: 공통 지시 절이 세 문장으로 시작한다"
-    assert_eq "$(printf '%s\n' "$GOT_CM" | grep -c .)" "4" "F4 AC3: 공통 지시 절의 문장은 넷이다(넷째는 계획 문서의 경로 규칙이다)"
+    assert_eq "$(printf '%s\n' "$GOT_CM" | grep -c .)" "4" "F4 AC3: 공통 지시 절의 문장은 넷이다"
+    # 의도 맞추기는 넷째 문장을 첫 구절로 찾는다 — 그 구절을 의도 맞추기의 글에서 뽑아 견준다
+    KEY="$(grep -F '`## 공통 지시` 에서 「' "$ISK" || true)"
+    KEY="${KEY#*'`## 공통 지시` 에서 「'}"; KEY="${KEY%%'」 으로 시작하는 불릿'*}"
+    if nonempty "의도 맞추기가 가리키는 공통 지시의 첫 구절" "$KEY"; then
+      case "$(printf '%s\n' "$GOT_CM" | sed -n '4p')" in
+        "$KEY"*) ok "공통 지시의 넷째 문장이 의도 맞추기가 가리키는 첫 구절로 시작한다" ;;
+        *) no "공통 지시의 넷째 문장이 의도 맞추기가 가리키는 첫 구절로 시작하지 않는다 («${KEY}»)" ;;
+      esac
+    fi
     k=0
     while IFS= read -r s; do
       k=$((k + 1))
