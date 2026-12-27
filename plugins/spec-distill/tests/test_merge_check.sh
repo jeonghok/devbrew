@@ -385,6 +385,81 @@ out="$(mc --branch feature/nn)"; rc=$?
 assert_eq "$rc" "4" "이름 없는 명령 · 양쪽 빨강 → rc 4"
 assert_contains "$out" "이름 대조 불가 — 단위 수준만" "이름 없는 명령: 단위 수준 공시"
 
+# 5a — 기준 사본의 실패를 이름으로 읽지 못해도 합친 사본에서 읽은 새 실패는 버리지 않는다(정규식 없음)
+OLDPAGE='echo "FAIL: login page renders"'; OLDERR='echo "ERROR: old thing"'
+both_red() {  # both_red <이름> <기준의 본문> <합친 쪽의 본문> [테스트 명령 뒤의 인자…] — out · rc 를 낸다
+  local n="$1" b="$2" m="$3"; shift 3
+  mkrepo "$n"; put run.sh "$b"$'\nexit 1'; push_base
+  put run.sh "$m"$'\nexit 1'; branch_with "feature/$n"
+  out="$(mc --branch "feature/$n" --test-command "bash run.sh" "$@")"; rc=$?
+}
+both_red br-a "$OLDPAGE" "$OLDPAGE"$'\necho "FAIL: test_a (mod.Case.test_a)"'
+assert_eq "$rc" "1" "기준 이름을 못 읽음(unittest): 새 실패 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: test_a (mod.Case.test_a)" "기준 이름을 못 읽음(unittest): 새 실패의 이름"
+assert_grep "$out" '^- 이름 대조 불가 — 단위 수준만 1개: \(test_command\)' "기준 이름을 못 읽음(unittest): 읽지 못한 기준 쪽 실패도 보인다"
+both_red br-b "$OLDERR" "$OLDERR"$'\necho "FAILED tests/x.py::test_new - boom"'
+assert_eq "$rc" "1" "기준 이름을 못 읽음(pytest): 새 실패 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: tests/x.py::test_new" "기준 이름을 못 읽음(pytest): 새 실패의 이름"
+both_red br-seen $'echo "FAIL: tests/x.py::test_old broke"' $'echo "FAIL: tests/x.py::test_old broke"\necho "FAILED tests/x.py::test_old - boom"'
+assert_eq "$rc" "4" "기준 이름을 못 읽음(짝): 기준 출력에 같은 이름이 실패했다는 줄이 있으면 새 실패로 세지 않는다 → rc 4"
+assert_contains "$out" "이 브랜치에만 있는 실패 0개" "기준 이름을 못 읽음(짝): 새 실패 0개"
+assert_grep "$out" '^- 이름 대조 불가.*tests/x\.py::test_old( |$)' "기준 이름을 못 읽음(짝): 읽은 이름을 버리지 않고 보인다"
+both_red br-longer $'echo "FAIL: tests/x.py::test_new_page"' $'echo "FAIL: tests/x.py::test_new_page"\necho "FAILED tests/x.py::test_new - boom"'
+assert_eq "$rc" "1" "기준 이름을 못 읽음: 더 긴 다른 이름이 든 줄은 같은 이름이 아니다 → rc 1"
+i=0
+for okline in "test_a (mod.Case.test_a) ... ok" "ok 3 - test_a (mod.Case.test_a)" "  ✓ test_a (mod.Case.test_a)" \
+  "test_a (mod.Case.test_a)" "test_a (mod.Case.test_a) ... skipped" "PASS: test_a (mod.Case.test_a)"; do
+  i=$((i + 1))
+  both_red "br-ok$i" "echo '$okline'"$'\n'"$OLDPAGE" "$OLDPAGE"$'\necho "FAIL: test_a (mod.Case.test_a)"'
+  assert_eq "$rc" "1" "기준 이름을 못 읽음: 기준에서 실패했다는 줄이 아니면 이름이 있어도 새 실패다 → rc 1(${okline})"
+done
+for okline in "tests/x.py::test_new PASSED [ 50%]" "PASSED tests/x.py::test_new" "[gw0] [ 50%] PASSED tests/x.py::test_new" \
+  "ERROR: not found: /w/tests/x.py::test_new" "ERROR: file or directory not found: tests/x.py::test_new"; do
+  i=$((i + 1))
+  both_red "br-ok$i" "echo '$okline'"$'\n'"$OLDPAGE" "$OLDPAGE"$'\necho "FAILED tests/x.py::test_new - boom"'
+  assert_eq "$rc" "1" "기준 이름을 못 읽음: 기준에서 실패했다는 줄이 아니면 이름이 있어도 새 실패다 → rc 1(${okline})"
+done
+both_red br-line "$OLDPAGE" "$OLDPAGE"$'\necho "FAIL: other page renders"'
+assert_eq "$rc" "4" "양쪽 다 이름을 못 읽음: rc 4"
+assert_grep "$out" '^- 이름 대조 불가.*FAIL: other page renders$' "양쪽 다 이름을 못 읽음: 합친 사본에만 있는 줄을 보인다"
+both_red br-mless $'echo "FAILED tests/x.py::test_old - boom"' 'echo crashed'
+assert_eq "$rc" "4" "합친 쪽만 이름을 못 읽음: rc 4"
+assert_grep "$out" '^- 이름 대조 불가.*tests/x\.py::test_old' "합친 쪽만 이름을 못 읽음: 기준에서 읽은 이름을 버리지 않는다"
+both_red br-pat 'echo crashed' 'echo "BAD: beta"' --test-failure-pattern '^BAD: (.+)$'
+assert_eq "$rc" "1" "정규식을 정했을 때도 기준 이름을 못 읽었다고 새 실패를 버리지 않는다 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: beta" "정규식을 정했을 때: 새 실패의 이름"
+mkrepo br-pass; put run.sh "$OLDPAGE"$'\nexit 1'; push_base; put run.sh 'echo "FAILED tests/x.py::test_new - boom"'; branch_with feature/br-pass
+out="$(mc --branch feature/br-pass --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "1" "합친 사본이 종료 코드 0 이어도 읽은 실패 이름은 버리지 않는다 → rc 1"
+mkrepo br-odd; put run.sh 'echo "FAIL: 0"'; push_base
+put run.sh $'echo "FAIL: 0"\necho "ERROR: log line"\necho "FAIL: test_new"'; branch_with feature/br-odd
+put run.sh $'echo "FAIL: 0"\necho "ERROR: log line"'; branch_with feature/br-odd-same
+out="$(mc --branch feature/br-odd --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "4" "합친 사본이 종료 코드 0 인데 새 FAIL: 줄을 냈으면 rc 4"
+assert_grep "$out" '^- 이름 대조 불가 — 단위 수준만 1개: .*FAIL: test_new$' "종료 코드 0 의 새 FAIL: 줄: 그 줄만 보인다(ERROR: 로그 줄은 아니다)"
+out="$(mc --branch feature/br-odd-same --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "0" "종료 코드 0 의 FAIL: 줄(짝): 기준 사본에도 있는 줄이면 rc 0"
+# 5b — 탐지 경로도 같다: 기준 단위의 실패를 이름으로 읽지 못했을 때
+mkrepo bu; put tests/__init__.py ''
+SPACED_ONLY=$'import unittest\nclass T(unittest.TestCase):\n    pass\nsetattr(T, "test_b(1, 2)", lambda self: self.fail("spaced"))'
+put tests/test_x.py "$SPACED_ONLY"; push_base
+put tests/test_x.py "$SPACED_ONLY"$'\nsetattr(T, "test_c", lambda self: self.fail("new"))'; branch_with feature/bu
+out="$(mc --branch feature/bu)"; rc=$?
+assert_eq "$rc" "1" "탐지 경로 · 기준 이름을 못 읽음: 새 실패 → rc 1"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: .*: test_c ' "탐지 경로 · 기준 이름을 못 읽음: 새 실패의 이름"
+mkrepo bs; put tests/t.sh $'#!/usr/bin/env bash\necho "case a FAILED"\nexit 1'; chmod +x "$W/tests/t.sh"; push_base
+put tests/t.sh $'#!/usr/bin/env bash\necho "  ✗ a"\necho "  ✗ b"\nexit 1'; branch_with feature/bs
+out="$(mc --branch feature/bs)"; rc=$?
+assert_eq "$rc" "1" "탐지 경로(셸) · 기준 이름을 못 읽음: 새 실패 → rc 1"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: tests/t\.sh: b$' "탐지 경로(셸): 기준에서도 실패했다는 이름은 세지 않는다"
+assert_grep "$out" '^- 이름 대조 불가.*tests/t\.sh.*: a( |$)' "탐지 경로(셸): 세지 않은 이름도 보인다"
+
+mkrepo bn; put tests/t.sh $'#!/usr/bin/env bash\nexit 127'; chmod +x "$W/tests/t.sh"; push_base
+put tests/t.sh $'#!/usr/bin/env bash\necho "  ✗ brandnew"\nexit 1'; branch_with feature/bn
+out="$(mc --branch feature/bn)"; rc=$?
+assert_eq "$rc" "4" "탐지 경로 · 기준 단위가 못 돌았다: rc 4"
+assert_grep "$out" '^- 이름 대조 불가.*tests/t\.sh.*brandnew' "탐지 경로 · 기준 단위가 못 돌았다: 합친 쪽에서 읽은 이름을 보인다"
+
 # 6 — test_failure_pattern 이 이긴다
 mkrepo pt 'test_command: bash run.sh\ntest_failure_pattern: "^BAD: (.+)$"\n'
 put run.sh $'echo "BAD: alpha"\nexit 1'; push_base
