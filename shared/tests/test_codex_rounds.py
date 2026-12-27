@@ -424,6 +424,7 @@ class Critique(Fences):
         self.begin(2)
         self.assertFalse(self.states()[-1]["closed"])
         self.assertTrue(self.prompt_of(1, 1))   # 둘째 문서에서는 이 비평의 것을 지우지 않는다
+        self.begin_turn()
         self.begin(1)   # 턴이 도는 채로 끊긴 뒤 새로 부른 비평
         self.assertEqual((self.states()[-1]["closed"], self.wait_round(1, 1)), (True, ["FAILED", "not_started"]), self.err)
         self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)

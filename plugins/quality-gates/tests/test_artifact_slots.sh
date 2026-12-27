@@ -5,6 +5,7 @@
 #   setup_refusal_stops    세션 id 꼴 밖이면 rc ≠ 0 · 멈춤 줄 · 몫 폴더 없음(옛 길로 돌아가지 않는다)
 #   merged_written_under_session  2.5 펜스가 병합 원본과 끝 값 사본을 몫 폴더에 쓰고 작업 폴더에 merged.yaml 이 없다
 #   merge_takes_every_critic  비평자 수만큼의 파일을 모두 싣고, codex 의 목록은 --codex 일 때만 싣는다
+#   merge_failure_stops    병합이나 끝 값 사본을 쓰지 못하면 0 이 아닌 종료 코드와 안내 줄을 낸다
 #   restart_drops_answers  라운드를 비평자부터 다시 돌 때 앞 답을 비운다 — 새 답이 없는 비평자는 잃은 것으로 센다
 #   round_commit_excludes_merged  라운드 커밋 · 변경 신호가 몫 폴더의 파일과 무관하다
 #   codex_link_refused     레포가 심은 codex 링크 너머에 첫 글을 쓰지 않는다
@@ -116,6 +117,21 @@ assert_eq "$(merged_from --critics 2)" "critic-1-t1-r2 critic-2-t1-r2 " "비평�
 assert_eq "$(merged_from --critics 2 --codex)" "critic-1-t1-r2 critic-2-t1-r2 findings-t1-r2 " "--codex 면 이번 라운드의 codex 목록도 싣는다"
 merged_from --critics 3 >/dev/null
 assert_contains "$(cat "$AC/merged-t1-r2.yaml")" "sources_failed: 1" "없는 비평자 파일은 잃은 것으로 센다"
+
+note "── merge_failure_stops"
+cp "$AC/critic-1-t1-r2.yaml" "$AC/critic-1-t1-r3.yaml"
+for blocked in merged-t1-r3.yaml merged-t1-r3-slot.txt; do
+  if [ "$blocked" = merged-t1-r3.yaml ]; then   # 덮어쓸 수 없는 옛 원본 — 실패를 놓치면 옛 지적으로 사본이 생긴다
+    cp "$AC/merged-t1-r2.yaml" "$AC/$blocked"; chmod a-w "$AC/$blocked"
+  else
+    mkdir "$AC/$blocked"
+  fi
+  ( cd "$R" && "$ROUND" merge --session "$SID" --target 1 --round 3 --critics 1 ) >/dev/null 2>"$TMP/merge.err"; rc=$?
+  [ "$rc" -ne 0 ]; assert_eq "$?" 0 "$blocked 을 쓰지 못하면 0 이 아니다 (rc=${rc})"
+  assert_contains "$(cat "$TMP/merge.err")" "지적을 병합하지 못했다" "안내 줄: $blocked"
+  [ ! -f "$AC/merged-t1-r3-slot.txt" ]; assert_eq "$?" 0 "반박자에게 줄 사본이 생기지 않는다: $blocked"
+  rm -rf "$AC/merged-t1-r3.yaml" "$AC/merged-t1-r3-slot.txt"
+done
 
 note "── restart_drops_answers"
 answer() { printf 'findings:\n  - {agent: a, category: logic, target_anchor: "#s", severity: CRITICAL, summary: "%s", proposed_fix: "fix"}\n' "$2" > "$AC/$1.yaml"; }
