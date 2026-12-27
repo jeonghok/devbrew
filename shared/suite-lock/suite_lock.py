@@ -11,6 +11,7 @@
   - 첫 낱말이 숫자: 그 프로세스가 살아 있으면 바쁨, 아니면 주인 없는 잠금
   - 첫 낱말이 숫자가 아님(사람이 쓴 잠금 등): 살았는지 알 수 없어 바쁨으로 본다 — 주인 · 잡은 시각을 보이고 사람이 정한다
   - 주인 기록이 있는데 읽지 못함(권한 · 깨진 UTF-8 등): 살았는지 알 수 없어 나이와 무관하게 바쁨으로 보고 까닭을 말한다
+  뒤의 두 경우는 `unsure` 가 참이다 — 읽는 쪽은 바쁨만 보고 도는 중이라고 하지 않는다.
 
 잠금 꼴(`contents` 가 LOCK): 링크가 아닌 폴더이고, 안에 든 것이 없거나 일반 파일 `owner` 하나뿐이다. 잠금 자리가 폴더가
 아니면(일반 파일 · 링크 등), 폴더가 잠금 꼴이 아니면 나이 · 주인과 무관하게 치우지도 옮기지도 않고 기다리지 않은 채 못
@@ -68,12 +69,13 @@ def _alive(pid: int) -> bool:
 
 
 def state(d: Path) -> dict:
-    """{held, busy, owner, pid, taken_at, why}. 잠금이 없으면 held=False."""
+    """{held, busy, unsure, owner, pid, taken_at, why, ident}. 잠금이 없으면 held=False. unsure 는 주인이 살았는지 알 수 없어
+    바쁨으로 본 것이다."""
     d = Path(d)
     try:
         st = d.stat()
     except FileNotFoundError:
-        return {"held": False, "busy": False, "owner": "", "pid": None, "taken_at": "", "why": "비어 있음", "ident": None}
+        return {"held": False, "busy": False, "unsure": False, "owner": "", "pid": None, "taken_at": "", "why": "비어 있음", "ident": None}
     taken_at = datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
     ident = (st.st_ino, st.st_mtime_ns)
     try:
@@ -87,7 +89,7 @@ def state(d: Path) -> dict:
     pid = int(head) if head.isdigit() else None
     if unread:
         busy = True
-        why = "주인 기록을 읽지 못해 주인이 살았는지 알 수 없다(%s) — 잡힌 것으로 본다" % unread
+        why = "주인 기록을 읽지 못해 주인이 살았는지 알 수 없다(%s) — 잡힌 것으로 본다. 저절로 치우지 않으니 사람이 주인이 끝났는지 확인한 뒤 잠금 폴더를 지운다" % unread
     elif not owner:
         busy = (time.time() - st.st_mtime) < LOCK_YOUNG
         why = "주인 기록 전" if busy else "주인 기록 없는 잠금"
@@ -97,7 +99,8 @@ def state(d: Path) -> dict:
     else:
         busy = True
         why = "주인이 살았는지 알 수 없다(프로세스 번호 없음) — 끝났으면 사람이 잠금 폴더를 지운다"
-    return {"held": True, "busy": busy, "owner": owner, "pid": pid, "taken_at": taken_at, "why": why, "ident": ident}
+    unsure = bool(owner) and pid is None
+    return {"held": True, "busy": busy, "unsure": unsure, "owner": owner, "pid": pid, "taken_at": taken_at, "why": why, "ident": ident}
 
 
 def describe(d: Path) -> str:
@@ -148,11 +151,13 @@ def not_lock(d: Path) -> str:
 
 class Busy(Exception):
     """잠금을 잡지 못했다. stuck 이면 주인 없는 잠금을 옮기지 못했거나 잠금 자리가 잠금 꼴이 아니어서다 — 잠금 꼴이
-    아니면 기다리지 않고 멈춘다. 다른 파일이 섞인 산 잠금은 그 주인이 풀면 없어지지만, 그 밖에는 사람이 치워야 한다."""
+    아니면 기다리지 않고 멈춘다. 다른 파일이 섞인 산 잠금은 그 주인이 풀면 없어지지만, 그 밖에는 사람이 치워야 한다.
+    unsure 면 주인이 살았는지 알 수 없는 잠금이다(`state` 의 unsure) — 주인이 이미 끝났으면 기다려도 풀리지 않는다."""
 
-    def __init__(self, msg, stuck=False):
+    def __init__(self, msg, stuck=False, unsure=False):
         super().__init__(msg)
         self.stuck = stuck
+        self.unsure = unsure
 
 
 def take(d: Path, owner: str, wait: float = 0, say=print) -> None:
@@ -185,7 +190,7 @@ def take(d: Path, owner: str, wait: float = 0, say=print) -> None:
                 raise Busy(_line(d, s, inside) if inside != OTHER and s["owner"] else not_lock(d), stuck=True)
             if s["busy"]:
                 if time.time() >= deadline:
-                    raise Busy(describe(d))
+                    raise Busy(_line(d, s, inside), unsure=s["unsure"])
                 if not announced:
                     say("[suite-lock] 기다린다(줄) — %s" % describe(d))
                     announced = True

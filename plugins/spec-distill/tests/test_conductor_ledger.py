@@ -7112,6 +7112,23 @@ class EpicCleanup(EpicFolders):
         self.assertIn(str(self.paths["copy"]), self._row_paths())
         for k in ("tmp", "pack"):   # 한 대상이 막혀도 다른 대상은 지운다
             self.assertFalse(self.paths[k].exists(), k)
+        self.assertIn("스위트가 끝난 뒤", out)
+
+    def test_cleanup_does_not_call_an_unknown_lock_owner_a_running_suite(self):
+        """주인이 살았는지 모르는 잠금이면 사본은 두되, 스위트가 돌고 있다거나 끝나기를 기다리라고 하지 않는다."""
+        lock = suite_lock.lock_path(self.mdir)
+        lock.mkdir(parents=True)
+        for raw, shown in ((b"\xff\xfe t\n", "UnicodeDecodeError"), (b"human suite\n", "human suite")):
+            with self.subTest(shown):
+                (lock / "owner").write_bytes(raw)
+                rc, out = self._epic()
+                self.assertEqual(rc, 1, out)
+                self.assertTrue(self.paths["copy"].exists())
+                self.assertIn(str(self.paths["copy"]), self._row_paths())
+                self.assertNotIn("스위트가 끝난 뒤", out)
+                self.assertNotIn("쥐고 있다", out)
+                self.assertIn(shown, out)
+                self.assertIn(str(lock), out)
 
     def test_epic_cleanup_symlink_is_not_removed_rc3(self):
         shutil.rmtree(str(self.paths["tmp"]))

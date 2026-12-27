@@ -529,7 +529,16 @@ out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "5" "프로세스 번호 없는 주인(사람 · 다른 도구가 쓴 잠금)은 오래돼도 훔치지 않는다 → rc 5"
 assert_contains "$out" "r2a-plan2-impl" "그 주인을 보인다"
 assert_eq "$(cat "$LOCKD/owner")" "r2a-plan2-impl 2026-10-19 08:07" "남의 잠금을 그대로 둔다"
+assert_not_contains "$out" "다른 스위트가 도는 중" "주인이 살았는지 모르는 잠금을 도는 중이라고 하지 않는다(번호 없는 주인)"
+printf '\377\376 x\n' > "$LOCKD/owner"; touch -t 202610190807 "$LOCKD"
+out="$(mc --branch feature/ut)"; rc=$?
+assert_eq "$rc" "5" "읽지 못한 주인 기록 → rc 5"
+assert_not_contains "$out" "다른 스위트가 도는 중" "읽지 못한 주인 기록: 다른 스위트가 도는 중이라고 하지 않는다"
+assert_contains "$out" "UnicodeDecodeError" "읽지 못한 주인 기록: 까닭을 보인다"
+assert_contains "$out" "$LOCKD" "읽지 못한 주인 기록: 사람이 볼 잠금 폴더를 댄다"
 printf '%s x\n' "$$" > "$LOCKD/owner"
+out="$(mc --branch feature/ut)"
+assert_contains "$out" "다른 스위트가 도는 중" "양의 짝: 산 주인이면 도는 중이라고 한다"
 out="$(cd "$W" && python3 "$MC" run --roadmap "$RM" --no-fetch --branch feature/ut --wait 1 2>&1)"; rc=$?
 assert_eq "$rc" "5" "--wait 안에 못 잡으면 rc 5"
 assert_contains "$out" "기다린다(줄)" "--wait 는 줄을 선다고 알린다"

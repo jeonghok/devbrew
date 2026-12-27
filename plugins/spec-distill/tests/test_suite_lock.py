@@ -64,6 +64,7 @@ class Lock(unittest.TestCase):
         self.own("%d impl-agent 2026-10-19 08:07:00\n" % os.getppid())
         with self.assertRaises(sl.Busy) as cm:
             sl.take(self.d, "me", say=lambda m: None)
+        self.assertFalse(cm.exception.unsure)
         self.assertIn("impl-agent", str(cm.exception))
         self.assertIn("잡은 시각", str(cm.exception))
 
@@ -78,8 +79,9 @@ class Lock(unittest.TestCase):
         self.own("conductor merge_check feature/x\n2026-10-19 11:48:05\n")
         old = time.time() - 3600
         os.utime(str(self.d), (old, old))
-        with self.assertRaises(sl.Busy):
+        with self.assertRaises(sl.Busy) as cm:
             sl.take(self.d, "me", say=lambda m: None)
+        self.assertTrue(cm.exception.unsure)
         self.assertIn("conductor merge_check", (self.d / "owner").read_text(encoding="utf-8"))
 
     def test_young_lock_without_owner_is_busy_old_one_is_freed(self):
@@ -106,6 +108,8 @@ class Lock(unittest.TestCase):
         self.assertTrue(s["held"] and s["busy"], s)
         self.assertIsNone(s["pid"])
         self.assertIn(error, s["why"])
+        self.assertIn("사람", s["why"])   # 저절로 풀리지 않으니 누가 볼지 말한다
+        self.assertTrue(s["unsure"], s)
         self.assertIn(error, sl.describe(self.d))
         self.assertNotIn(sl.not_lock(self.d), sl.describe(self.d))
         said, start = [], time.time()
@@ -115,6 +119,7 @@ class Lock(unittest.TestCase):
             self._bounded(lambda: sl.take(self.d, "me", wait=0.6, say=said.append))
         self.assertGreaterEqual(time.time() - start, 0.5, "바쁜 잠금처럼 기다림 시간을 지킨다")
         self.assertFalse(cm.exception.stuck)
+        self.assertTrue(cm.exception.unsure)
         self.assertIn(error, str(cm.exception))
         self.assertEqual(sum(error in m for m in said), 1, "기다리는 까닭을 한 번 알린다: %r" % said)
         sl.drop(self.d)

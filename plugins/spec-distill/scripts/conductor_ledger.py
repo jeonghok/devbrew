@@ -231,12 +231,15 @@ def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
     return None
 
 
-def _live_lock(root, roadmap: str) -> str:
-    """공유 스위트 잠금이 바쁘면 그 주인(비면 「기록 전」), 아니면 빈 글 — 판정은 `suite_lock.state` 하나."""
-    s = suite_lock.state(suite_lock.lock_path(mpath(root, roadmap).parent))
+def _suite_lock_hold(root, roadmap: str) -> str:
+    """공유 스위트 잠금이 바쁘면 대조 사본을 지우지 않는 까닭, 아니면 빈 글 — 판정은 `suite_lock.state` 하나."""
+    lock = suite_lock.lock_path(mpath(root, roadmap).parent)
+    s = suite_lock.state(lock)
     if not s["busy"]:
         return ""
-    return s["owner"] or "기록 전"
+    if s["unsure"]:
+        return "공유 스위트 잠금이 잡혀 있는데 도는 스위트가 있는지 모른다(주인 %s · %s) — 잠금 %s" % (s["owner"], s["why"], lock)
+    return "공유 스위트 잠금을 누가 쥐고 있다(주인 %s) — 스위트가 끝난 뒤 지운다" % (s["owner"] or "기록 전")
 
 
 def require_user_worktree(root, path: Path) -> None:
@@ -1337,16 +1340,16 @@ def _report_done(root, a, done: list, outer: Path) -> None:
 
 
 def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
-    """일회용 하나(대조 사본 · 리뷰 묶음 · 자원 폴더 항목)를 지운다 — (「지움」 · 「건너뜀」(스위트 잠금 중) · 「못 지움」, 까닭).
+    """일회용 하나(대조 사본 · 리뷰 묶음 · 자원 폴더 항목)를 지운다 — (「지움」 · 「건너뜀」(스위트 잠금이 잡혀 있다) · 「못 지움」, 까닭).
     자원 줄은 건드리지 않는다 — 부르는 쪽이 「지움」 인 것만 뺀다. 이미 없는 경로는 지운 것으로 센다."""
     if path.is_symlink():
         return "못 지움", "심볼릭 링크는 지우지 않는다"
     was_there = path.exists()
     kind = disposable_kind(root, a.roadmap, path)
     if kind == "merge":
-        pid = _live_lock(root, a.roadmap)
-        if pid:
-            return "건너뜀", "공유 스위트 잠금을 누가 쥐고 있다(주인 %s) — 스위트가 끝난 뒤 지운다" % pid
+        hold = _suite_lock_hold(root, a.roadmap)
+        if hold:
+            return "건너뜀", hold
         if path.exists():
             try:
                 _remove_worktree(root, {"path": str(path), "locked": None}, [], force=True)
