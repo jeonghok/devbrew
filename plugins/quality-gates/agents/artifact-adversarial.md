@@ -52,7 +52,7 @@ or merging duplicate findings (the synthesizer dedups after you).
 Emit a verdict for EVERY input finding — an un-judged finding is dropped
 fail-closed by the synthesizer and wastes the round.
 
-## Output — §10 verdict schema, ONE fenced yaml block
+## Output — verdict schema, ONE fenced yaml block
 
 ```yaml
 verdicts:

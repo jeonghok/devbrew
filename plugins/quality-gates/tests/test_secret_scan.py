@@ -2,6 +2,7 @@
 and FAILS CLOSED. Teeth proven by a real-secret fixture that must BLOCK
 (design §11, AC6). Run: python3 -m unittest (from repo root)."""
 from __future__ import annotations
+import importlib.util
 import subprocess
 import sys
 import tempfile
@@ -12,14 +13,14 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = PLUGIN_ROOT / "scripts" / "secret-scan.py"
 
 
-def run(payload: str, corpus: str) -> str:
+def run(payload: str, corpus: str, timeout: float | None = None) -> str:
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "payload"; c = Path(d) / "corpus"
         p.write_text(payload, encoding="utf-8")
         c.write_text(corpus, encoding="utf-8")
         r = subprocess.run(
             [sys.executable, str(SCRIPT), "--payload", str(p), "--corpus", str(c)],
-            capture_output=True, text=True)
+            capture_output=True, text=True, timeout=timeout)
         return r.stdout
 
 
@@ -29,6 +30,14 @@ def scan_ok(out: str) -> bool:
 
 def blocked(out: str) -> bool:
     return "scan_ok: no" in [l.strip() for l in out.splitlines()]
+
+
+def _load_module():
+    spec = importlib.util.spec_from_file_location("secret_scan", SCRIPT)
+    assert spec and spec.loader  # dynamic import of a hyphen-dir script path
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
 class SecretScanTeeth(unittest.TestCase):
@@ -61,6 +70,20 @@ class SecretScanTeeth(unittest.TestCase):
                    "src/StripeWebhookHandler.ts and returns a Response.")
         out = run(payload, payload)
         self.assertTrue(scan_ok(out), out)
+
+    def test_short_type_name_passes(self):
+        out = run("token: string", "token: string")
+        self.assertTrue(scan_ok(out), out)
+
+    def test_long_type_name_passes(self):
+        # A low-entropy type name passes because it is NOT value-shaped, not because
+        # of any length floor.
+        out = run("token: RequestHandler", "token: RequestHandler")
+        self.assertTrue(scan_ok(out), out)
+
+    def test_type_name_is_not_value_shaped(self):
+        # The keyword rule blocks only what value_shaped() accepts.
+        self.assertFalse(_load_module().value_shaped("RequestHandler", "token: RequestHandler"))
 
     def test_fail_closed_on_unreadable(self):
         r = subprocess.run(
@@ -437,7 +460,7 @@ class SecretScanTeeth(unittest.TestCase):
                 self.assertTrue(blocked(run(payload, "")))
 
     def test_url_with_only_marks_for_a_password_passes(self):
-        # Nothing stands where the password would be, so there is nothing to leak.
+        # Only marks, backticks and comments stand where the password would be.
         head, note = "redis" + "://", "<!-- no password -->"
         cases = {
             "comment": head + "user:" + note + "@cache",
@@ -451,6 +474,7 @@ class SecretScanTeeth(unittest.TestCase):
             "comment in bold": head + "user:**" + note + "**@cache",
             "comment in bold underscores": head + "user:__" + note + "__@cache",
             "comment in italics": head + "user:*" + note + "*@cache",
+            "comment in strikethrough": head + "user:~~" + note + "~~@cache",
             "bold address": "**" + head + "user:" + note + "@cache**",
             "backslash": "redis\\://user:" + note + "\\@cache",
             "backslash before the comment": head + "user:\\" + note + "@cache",
@@ -468,6 +492,27 @@ class SecretScanTeeth(unittest.TestCase):
                     out = run("redis" + "://user:" + password[:i] + mark + password[i:] + "@cache", "")
                     self.assertTrue(blocked(out), out)
                     self.assertIn("finding: credential-url ", out)
+
+    def test_url_password_with_a_comment_and_a_mark_in_front_blocks(self):
+        for mark in ("*", "~~"):
+            with self.subTest(mark):
+                out = run("redis" + "://user:<!-- x -->" + mark + "p1w@cache", "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: credential-url ", out)
+
+    def test_url_split_between_the_colon_and_the_slashes_blocks(self):
+        for mark in ("**", "<!-- x -->"):
+            with self.subTest(mark):
+                out = run("redis" + ":" + mark + "//user:p1w@h", "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: credential-url ", out)
+
+    def test_split_pem_header_blocks(self):
+        for mark in ("**", "<!-- x -->"):
+            with self.subTest(mark):
+                out = run("-----BEGIN RSA " + mark + "PRI" + mark + "VATE KEY-----", "")
+                self.assertTrue(blocked(out), out)
+                self.assertIn("finding: pem-private-key ", out)
 
     def test_plain_text_with_marks_stuck_to_words_passes(self):
         text = ("is**authenticateUserWithToken**의 값, get**Stripe\\_Webhook\\_Handler**is, __init__&#46;py, "
@@ -515,6 +560,22 @@ class SecretScanTeeth(unittest.TestCase):
                 self.assertTrue(blocked(out), out)
                 self.assertIn("finding: high-entropy-in-corpus", out)
 
+    def test_corpus_value_after_64_marked_pieces_blocks(self):
+        secret = "Kj8xQvN2mZ4pR7wL9tB3cF6yD1sA5gH0uE"
+        line = "a**" * 70 + "**".join(secret[i:i + 5] for i in range(0, len(secret), 5))
+        out = run(line, secret)
+        self.assertTrue(blocked(out), out)
+        self.assertIn("finding: high-entropy-in-corpus", out)
+
+    def test_corpus_value_split_into_more_than_64_pieces_blocks(self):
+        # Only the whole value looks opaque. The first 65 pieces have too few different
+        # characters, and without the first piece there is no digit.
+        head, tail = "7" + ("qwertyuiopasdf" * 5)[:64], "GHJKLZXCVBNM"
+        value = head + tail
+        out = run("**".join([*head, tail]), value)
+        self.assertTrue(blocked(out), out)
+        self.assertIn("finding: high-entropy-in-corpus", out)
+
     def test_corpus_value_with_own_and_bold_underscores_blocks(self):
         # Own `__` between letters, a bold one next to the hyphen.
         out = run("__6jgD2cu__vxpL0__-Rt1BEKNy", "6jgD2cu__vxpL0-Rt1BEKNy")
@@ -526,6 +587,17 @@ class SecretScanTeeth(unittest.TestCase):
                 "AKIA**라는** 접두사, sk_**live**_ 와 eyJ**로** 시작하는 글, __token__: Request**Handler**, "
                 "is**redis**://localhost:6379/0**is, | " + "`__init__` | " * 40 + "AIza__키__")
         self.assertTrue(scan_ok(run(text, text)))
+
+    def test_long_lines_with_many_marks_finish(self):
+        big = "word_1 " * 150_000
+        cases = {
+            "many bold underscores": ("abcdefghijklmnop0__" + "a1__" * 1_800 + " AIza", ""),
+            "the same, large corpus": ("abcdefghijklmnop0__" + "a1__" * 1_800 + " AIza", big),
+            "many dots before a url": ("a." * 120_000 + "://u:", ""),
+        }
+        for name, (payload, corpus) in cases.items():
+            with self.subTest(name):
+                self.assertIn("scan_ok:", run(payload, corpus, timeout=10))
 
 
 if __name__ == "__main__":

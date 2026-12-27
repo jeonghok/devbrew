@@ -507,7 +507,7 @@ case_literal_pathspecs_env() {
 }
 
 case_self_state_not_reviewed() {
-  echo "[qg 상태 폴더가 리포 안 · 무시 규칙 없음 — 두 반복]"
+  echo "[qg 상태 폴더가 리포 안 · 무시 규칙 없음 — 같은 폴더에 번호를 바꿔 두 번]"
   mkfix
   local S="$R/.claude/quality-gates/sid12345"; mkdir -p "$S"   # setup-qg.sh SID 가드 모양(8자 이상)
   echo 'x = 2' > "$R/src/a.py"
@@ -517,7 +517,7 @@ case_self_state_not_reviewed() {
   assert_eq "$(field self_state "$OUT")" 0 "iter 1 self_state: 0 (이 실행의 임시 폴더는 세지 않는다)"
   OUT=$(cd "$R" && bash "$RDIFF" --dir "$S" --iter 2 --mode session 2>"$ROOT/err"); RC=$?
   assert_eq "$RC" 0 "iter 2 rc 0"
-  assert_eq "$(field files "$OUT")" 1 "iter 2 files: 1 (앞 반복의 산출물을 세지 않는다)"
+  assert_eq "$(field files "$OUT")" 1 "iter 2 files: 1 (앞 번호의 산출물을 세지 않는다)"
   assert_eq "$(cat "$S/review-i2.names")" "src/a.py" "iter 2 names 는 src/a.py 하나"
   local ss; ss=$(field self_state "$OUT")
   case "$ss" in ''|*[!0-9]*) no "iter 2 self_state 가 수가 아니다: $ss" ;;

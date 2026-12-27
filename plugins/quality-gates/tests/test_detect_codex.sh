@@ -16,7 +16,7 @@ echo "=== Case 1: not installed ==="
 out="$(PATH=/usr/bin:/bin bash "$PROBE")"
 assert_grep "$out" 'skip_reason: not_installed' "not installed"
 
-echo "=== Case 2: installed + auth + safe version ==="
+echo "=== Case 2: installed + auth ==="
 out="$(PATH="$MOCKS/safe-v1:$MOCKS/bin-stubs:/usr/bin:/bin" CODEX_API_KEY=test bash "$PROBE")"
 assert_grep "$out" 'codex_available: true' "ok"
 

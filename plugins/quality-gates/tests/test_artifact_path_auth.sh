@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # T3/AC17 — single-target path canonicalization + symlink/.. escape reject.
 set -u
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 SCRIPT="plugins/quality-gates/scripts/artifact_path_auth.py"
 PASS=0; FAIL=0
 verdict() { python3 "$SCRIPT" "$1" "$2" | sed -n 's/^auth: //p'; }

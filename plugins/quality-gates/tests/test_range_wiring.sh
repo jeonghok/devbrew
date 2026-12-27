@@ -212,16 +212,16 @@ case_text_locks() {
 
   local PB; PB="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK")"
   assert_contains "$PB" '펜스가 sink 를 부르지 않고' "게시: 범위 모드는 달지 않고 공시한다"
-  # 범위 거절은 게시 펜스 하나 안에 있다 — OUTCOME 갈래 앞(범위 공시 · sink 에 닿지 않음). 결과 파일의 `## 게시` 줄로
+  # 범위 거절은 게시 펜스 하나 안에 있다 — sink 를 부르는 줄 앞(범위 공시 · sink 에 닿지 않음). 결과 파일의 `## 게시` 줄로
   # 건너뛰는 첫 검사는 없다(R7 §2 — 심은 줄이 게시를 막지 못한다).
   local pf; pf="$(printf '%s\n' "$PB" | fence_with 'scripts/publish-comment.sh')"
-  local l_rng l_case
+  local l_rng l_sink
   assert_not_contains "$pf" "grep -qx '## 게시'" "게시 펜스: 결과 파일의 \`## 게시\` 줄로 건너뛰는 첫 검사가 없다"
   l_rng="$(printf '%s\n' "$pf" | grep -nxF 'if [ -f "$D/range-scope.txt" ]; then' | head -n 1 | cut -d: -f1)"
-  l_case="$(printf '%s\n' "$pf" | grep -nxF 'case "$OUTCOME" in' | head -n 1 | cut -d: -f1)"
-  if [ -n "$l_rng" ] && [ -n "$l_case" ] && [ "$l_rng" -lt "$l_case" ]; then
-    ok "게시 펜스: 범위 거절이 OUTCOME 갈래 앞에 있다"
-  else no "게시 펜스: 범위 거절 위치 (range=$l_rng case=$l_case)"; fi
+  l_sink="$(printf '%s\n' "$pf" | grep -nF 'bash "$QG/scripts/publish-comment.sh"' | head -n 1 | cut -d: -f1)"
+  if [ -n "$l_rng" ] && [ -n "$l_sink" ] && [ "$l_rng" -lt "$l_sink" ]; then
+    ok "게시 펜스: 범위 거절이 publish-comment.sh 를 부르는 줄 앞에 있다"
+  else no "게시 펜스: 범위 거절 위치 (range=$l_rng sink=$l_sink)"; fi
   assert_eq "$(printf '%s\n' "$PB" | grep -c '범위 모드라 PR 코멘트를 달지 않는다(범위에는')" "2" "게시: 범위 문구는 설명 한 줄 + 게시 펜스 한 줄뿐이다(따로 떨어진 범위 펜스가 없다)"
 
   echo "[문면 — differential-test.md · state-file-format.md]"
@@ -299,6 +299,28 @@ case_review_tree() {
   assert_contains "$(grep '^qg-worktree: ' "$ROOT/rt.err")" "지우지 않는다: $slot" "남의 폴더면 스크립트의 까닭이 보인다"
   assert_contains "$(grep '^\[quality-gates\] ' "$ROOT/rt.err")" "$slot" "남의 폴더면 안내가 그 폴더의 경로를 보인다"
   assert_not_contains "$(cat "$ROOT/rt.err")" 'worktree remove' "남의 폴더를 강제로 지우라고 권하지 않는다"
+
+  # 리뷰 트리의 경로를 기록하지 못하면(그 자리가 폴더라 쓰지 못한다) 멈춘다 — 트리를 지웠는지는 사실대로 말한다
+  mkfix; slot="$(cd "$R" && pwd -P)/.claude/worktrees/qg-head-$sid"
+  rt_run "$(printf '%s\n' "$p2b" | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s/\\\$ARGUMENTS/range $S/g")"
+  mkdir "$D/review-tree.txt"
+  rt_run "$tree"
+  assert_eq "$rc" "6" "경로를 기록하지 못하면 6 으로 멈춘다"
+  assert_not_contains "$out" 'review_tree:' "경로를 기록하지 못하면 리뷰 트리 줄을 내지 않는다"
+  [ ! -e "$slot" ] && ok "경로를 기록하지 못하면 만든 트리를 지운다" || no "경로를 기록하지 못했는데 트리가 남았다: $slot"
+  assert_contains "$(cat "$ROOT/rt.err")" '트리를 지우고 멈춘다' "트리를 지웠으면 지웠다고 말한다"
+  # 만든 트리의 .git 이 그 사이 다른 저장소(A)를 가리키게 바뀌면 remove 가 거절한다 — 진짜 스크립트를 부르고 .git 만 바꾸는 루트로 돌린다
+  mkdir -p "$ROOT/swap/scripts"
+  printf '#!/bin/bash\nout=$("%s" "$@"); rc=$?\n[ "$1" != create-head ] || [ "$rc" != 0 ] || printf "gitdir: %%s\\n" "%s" > "$out/.git"\n[ -z "$out" ] || printf "%%s\\n" "$out"\nexit "$rc"\n' \
+    "$PLUGIN_ROOT/scripts/qg-worktree.sh" "$A/.git" > "$ROOT/swap/scripts/qg-worktree.sh"; chmod +x "$ROOT/swap/scripts/qg-worktree.sh"
+  printf '%s\n' "$tree" > "$ROOT/rt.sh"
+  out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$ROOT/swap" bash "$ROOT/rt.sh" 2>"$ROOT/rt.err"); rc=$?
+  assert_eq "$rc" "6" "지우기가 거절돼도 6 으로 멈춘다"
+  assert_not_contains "$out" 'review_tree:' "지우기가 거절돼도 리뷰 트리 줄을 내지 않는다"
+  [ -d "$slot" ] && ok "거절된 트리는 남아 있다(전제)" || no "거절된 트리가 없다 — 아래가 공허하다"
+  assert_contains "$(grep '^\[quality-gates\] ' "$ROOT/rt.err")" "$slot" "지우지 못한 트리의 경로를 보인다"
+  assert_not_contains "$(cat "$ROOT/rt.err")" '지우고 멈춘다' "지우지 못했으면 지웠다고 말하지 않는다"
+  assert_not_grep "$(cat "$ROOT/rt.err")" 'worktree remove|rm -rf|--force' "지우지 못한 트리를 강제로 지우라고 권하지 않는다"
 }
 
 
@@ -437,9 +459,9 @@ case_fences_agree() {
   printf '#!/bin/sh\necho called >> "%s"\necho "posted: x"\n' "$ROOT/sink.log" > "$ROOT/fakeplug/scripts/publish-comment.sh"
   chmod +x "$ROOT/fakeplug/scripts/publish-comment.sh"; : > "$ROOT/sink.log"
   body="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK" | fence_with 'scripts/publish-comment.sh' \
-    | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s|\${CLAUDE_PLUGIN_ROOT}|$ROOT/fakeplug|" -e 's/^OUTCOME=".*"$/OUTCOME="finished"/')"
+    | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s|\${CLAUDE_PLUGIN_ROOT}|$ROOT/fakeplug|")"
   run_fence "$body"
-  assert_eq "$out" "게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)" "게시 펜스: 범위 모드면 결과가 finished 여도 범위 공시 줄"
+  assert_eq "$out" "게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)" "게시 펜스: 범위 모드면 범위 공시 줄"
   assert_eq "$(grep -cx '## 게시' "$D/result.md")" "1" "게시 펜스: ## 게시 절을 남긴다"
   assert_eq "$(cat "$ROOT/sink.log")" "" "게시 펜스: 범위 모드면 sink 를 부르지 않는다"
   run_fence "$body"

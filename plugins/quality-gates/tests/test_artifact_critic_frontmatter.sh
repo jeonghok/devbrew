@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # T8/AC4/AC13a-b — artifact-critic: frontmatter 에 model 키 없음(모델은 띄울 때 등급에서) + read-only.
 set -u
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 A="plugins/quality-gates/agents/artifact-critic.md"
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. shared/tests/assert.sh
 
 assert_file_grep "$A" '^name: artifact-critic$' "name is artifact-critic"
 MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"
