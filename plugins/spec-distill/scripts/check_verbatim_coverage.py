@@ -361,7 +361,7 @@ def first_cell(state_path: Path, s1: "tuple[str, list[str]] | None") -> tuple[st
     kind = raw_source.label_kind(s1[0]) if s1 is not None else None
     try:
         v = raw_source.locate_from_state(state_path)
-    except ValueError as exc:   # StateUnreadable — 판결이 없으면 견주지 못한다
+    except (ValueError, OSError) as exc:   # StateUnreadable · 확인할 수 없는 경로 — 판결이 없으면 견주지 못한다
         return kind, [], [FIRST_CELL_NO_VERDICT % exc], True
     if v.kind == "NO-FRAMING":
         if kind is None:

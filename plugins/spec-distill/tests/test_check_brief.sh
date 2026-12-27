@@ -3270,4 +3270,59 @@ skip_run tpl
 { [[ $rc -eq 0 && "$nadv" == "0" ]]; } \
   && ok "F4/건너뜀: 채운 출하 템플릿 쌍은 건너뜀 advisory 없이 통과한다(설명 산문은 판정에 참여하지 않는다)" \
   || { no "F4/건너뜀: 출하 템플릿이 건너뜀으로 읽혔거나 red 다 (rc=${rc} · 건너뜀 advisory ${nadv}줄)"; printf '    %s\n' "$out"; }
+# --- AC3(글): SKILL.md · 틀이 적으라는 글자를 그대로 넣은 brief 가 게이트를 통과한다 ----------------
+# 글자는 여기 다시 적지 않고 뽑는다. 뽑힌 것이 없으면 실패다.
+ci_skill="$REPO_ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
+
+# 일찍 끝낸 근거 — 「나가는 문」 절의 근거 글에서 <n> 을 정상 쌍에 있는 발화 번호(2)로 바꿔 원장 근거 칸에 넣는다.
+exit_sec="$(awk '/^### 나가는 문은/{f=1;print;next} /^##/{f=0} f' "$ci_skill")"
+pin="$(grep -oE '`사용자-승인 박제\([^`]*`' <<<"$exit_sec" | head -n 1 | tr -d '`')"
+if [[ -z "$pin" ]]; then
+  no "AC3(글): SKILL.md 「나가는 문」 절에서 「사용자-승인 박제(…)」 글자를 뽑지 못했다"
+else
+  ph='<n>'
+  ac3_pair w_pin; skip_edit w_pin "row=floor:open_questions=${pin//$ph/2}"
+  out="$(ac3_gate w_pin)"; rc=$?
+  [[ $rc -eq 0 ]] && ok "AC3(글): SKILL.md 의 일찍 끝낸 근거 글자가 게이트를 통과" \
+    || { no "AC3(글): SKILL.md 의 일찍 끝낸 근거 글자(${pin})가 red"; printf '    %s\n' "$out"; }
+fi
+ac3_pair w_pin_neg; skip_edit w_pin_neg 'row=floor:open_questions=사용자-승인 박제(@사용자 종료 요청) — §Open Questions 참조'
+out="$(ac3_gate w_pin_neg)"; rc=$?
+{ [[ $rc -ne 0 ]] && grep -q 'floor:open_questions evidence cites no S' <<<"$out"; } \
+  && ok "AC3(글): 번호 없는 「@사용자 종료 요청」 근거 → red" || no "AC3(글): 번호 없는 근거가 통과했거나 사유가 다르다"
+
+# 조사 agent 부재 — SKILL.md 가 적으라는 줄을 그대로 audit §2 의 mapper 줄 자리에 넣는다(<이유> 만 채운다).
+for why in '<이유>' '계약 배달 실패'; do
+  ml="$(grep -oE "\`(- )?coverage-mapper 0 \\(unavailable: ${why}\\)\`" "$ci_skill" | head -n 1 | tr -d '`')"
+  if [[ -z "$ml" ]]; then
+    no "AC3(글): SKILL.md 에서 「coverage-mapper 0 (unavailable: ${why})」 글자를 뽑지 못했다"; continue
+  fi
+  ph='<이유>'; st=w_map; [[ "$why" == "$ph" ]] || st=w_map_claims
+  mapper_swap "$st" "${ml//$ph/Agent 도구 부재}"$'\n'"${SATOK}"
+  out="$(ac3_gate "$st")"; rc=$?
+  [[ $rc -eq 0 ]] && ok "AC3(글): SKILL.md 의 조사 agent 부재 줄(${why})이 게이트를 통과" \
+    || { no "AC3(글): SKILL.md 의 조사 agent 부재 줄(${ml})이 red"; printf '    %s\n' "$out"; }
+  mapper_swap "${st}_neg" "${ml%% (unavailable*}"$'\n'"${SATOK}"
+  out="$(ac3_gate "${st}_neg")"; rc=$?
+  { [[ $rc -ne 0 ]] && grep -qF 'coverage-mapper 0 without unavailable reason' <<<"$out"; } \
+    && ok "AC3(글): 같은 줄에서 이유를 뗀 coverage-mapper 0 → red (${why})" \
+    || { no "AC3(글): 이유를 뗀 줄이 통과했거나 사유가 다르다 (${why})"; printf '    %s\n' "$out"; }
+done
+
+# 틀의 이름 — brief 틀의 audit_file: 와 audit 틀의 payload: 에 <줄기> 를 채운 이름의 쌍이 옛 · 새 꼴 모두 통과한다.
+tpl_af="$(sed -n 's/^audit_file:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$REPO_ROOT/plugins/spec-distill/templates/interview-brief-template.md" | head -n 1)"
+tpl_pl="$(sed -n 's/^payload:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$REPO_ROOT/plugins/spec-distill/templates/interview-audit-template.md" | head -n 1)"
+ph='<줄기>'
+if [[ "$tpl_af" != *"$ph"* || "$tpl_pl" != *"$ph"* ]]; then
+  no "AC3(글): 틀의 audit_file: 「${tpl_af}」 · payload: 「${tpl_pl}」 에 <줄기> 자리표가 없다"
+fi
+for stem in 2026-01-01-x-interview 2026-01-01-x-context; do
+  af="${tpl_af//$ph/$stem}"; pl="${tpl_pl//$ph/$stem}"
+  rm -rf "$TMPD/w_tpl"; mkdir "$TMPD/w_tpl" || exit 1
+  sed "s|^audit_file:.*|audit_file: ${af}|" "$FX/interview-brief-valid.md" > "$TMPD/w_tpl/${stem}.md"
+  sed "s|^payload:.*|payload: ${pl}|" "$FX/interview-brief-valid.audit.md" > "$TMPD/w_tpl/${af}"
+  out="$(python3 "$SCRIPT" gate "$TMPD/w_tpl/${stem}.md" 2>/dev/null)"; rc=$?
+  [[ $rc -eq 0 ]] && ok "AC3(글): 틀의 이름 꼴에 줄기 ${stem} 를 채운 쌍이 통과" \
+    || { no "AC3(글): 틀의 이름 꼴에 줄기 ${stem} 를 채운 쌍이 red"; printf '    %s\n' "$out"; }
+done
 finish
