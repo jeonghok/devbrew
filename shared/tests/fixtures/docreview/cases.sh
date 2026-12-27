@@ -2362,7 +2362,7 @@ case_I1_reraise_carries_replacement_fields() {
 }
 case_T40_codex_absent_first_line() {
   local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-r1.txt" "$FX/codex-failed.yaml" "$FX/recritic-missing.txt")"
-  local f; f="$(py docreview_state.py gate --state-dir "$d" --render | head -1)"
+  local f; f="$(py docreview_state.py gate --state-dir "$d" --render | sed -n 1p)"
   assert_grep "$f" '경고 [0-9]+개: ' "T40·AC8: 첫 줄이 경고를 싣는다"
   assert_contains "$f" "codex 리뷰가 없어 다른 모델의 시각이 빠졌다 (codex: exit_nonzero)" "T40·AC8: 첫 줄이 codex 부재와 사유를 공시한다"
   assert_not_contains "$f" "이상 없음" "T40: codex 없는 라운드는 이상 없음이 아니다"
@@ -2374,7 +2374,7 @@ case_T40_codex_absent_first_line() {
 case_T40_codex_absent_nothing_left_first_line() {
   local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-empty.txt" "$FX/codex-failed.yaml" "$FX/recritic-empty.txt")" \
     || { no "T40 남은 것 없음: route_r1 실패"; return; }
-  local f; f="$(py docreview_state.py gate --state-dir "$d" --render | head -1)"
+  local f; f="$(py docreview_state.py gate --state-dir "$d" --render | sed -n 1p)"
   assert_contains "$f" "남은 것 없음" "T40 남은 것 없음 전제: 이 라운드는 남은 항목이 0 이다"
   assert_grep "$f" '경고 [0-9]+개: ' "T40 남은 것 없음: 첫 줄이 경고를 싣는다"
   assert_not_contains "$f" "이상 없음" "T40 남은 것 없음: codex 없는 라운드는 남은 것이 없어도 이상 없음이 아니다"
@@ -2426,7 +2426,7 @@ case_route_adjudication_keys() {
 # (`approval_label`) · 완료 기록 신호(`round_reviewed`)를 내고, 렌더 첫 줄이 공시로 시작한다. 진입
 # skill 은 이 셋을 읽는다(reviewing-spec 의 승인 게이트 라벨 · reviewing-brief 의 Step B 라벨).
 gsum()   { py docreview_state.py gate --state-dir "$1" | jgets "$2"; }            # gsum <dir> <expr over d>
-gfirst() { py docreview_state.py gate --state-dir "$1" --render | head -1; }      # 렌더 첫 줄(degrade 공시)
+gfirst() { py docreview_state.py gate --state-dir "$1" --render | sed -n 1p; }    # 렌더 첫 줄(degrade 공시) — 끝까지 읽는다. head 는 먼저 닫아 앞 명령이 끊긴 파이프로 죽는다
 UNV='d["unverified"], d["approval_label"], d["round_reviewed"], d["approval_gate_open"]'
 UNV3='d["unverified"], d["approval_label"], d["round_reviewed"]'
 critic_dead_twice() {   # critic_dead_twice <state-dir> — 5단계 rc 4 두 번(재dispatch 도 죽었다)
@@ -4146,7 +4146,7 @@ case_detectors_partial_death() {
   assert_eq "$(jget "$d/prep.json" 'd["degrade"]["detectors"]["expected"], d["degrade"]["detectors"]["dead"], d["degrade"]["critic_dead"]')" "(3, [3], False)" "AC11: 탐지 3 중 셋째 사망 · 주 판정자 사망 아님"
   py docreview_route.py finalize --state-dir "$d" --recritic-skipped --doc "$FX/design-sample.md" > "$d/fin.json"
   assert_contains "$(jget "$d/fin.json" '" | ".join(d["advisory"])')" "탐지 3 중 1 사망" "AC11: 라우팅 보고가 degrade 로 공시한다"
-  assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | head -1)" "탐지 리뷰어 3명 중 1명이 결과를 내지 못했다" "AC11: 게이트 첫 줄 경고가 쉬운 말로 말한다"
+  assert_contains "$(py docreview_state.py gate --state-dir "$d" --render | sed -n 1p)" "탐지 리뷰어 3명 중 1명이 결과를 내지 못했다" "AC11: 게이트 첫 줄 경고가 쉬운 말로 말한다"
   rm -rf "$d"
 }
 case_detectors_all_dead() {
@@ -4373,7 +4373,7 @@ case_detectors_one_warning_per_partial_death() {
   py docreview_route.py finalize --state-dir "$d" --recritic-skipped --doc "$FX/design-sample.md" > "$d/fin.json"
   assert_eq "$(jget "$d/fin.json" 'len([w for w in d["advisory"] if "탐지 3 중" in w])')" "1" "AC11: 일부 사망은 라우팅 경고 한 줄"
   assert_eq "$(jget "$d/fin.json" 'len([w for w in d["advisory"] if "doc-critic#" in w])')" "0" "AC11: 같은 사실의 원장 문구가 둘째 경고로 나오지 않는다"
-  local first; first="$(py docreview_state.py gate --state-dir "$d" --render | head -1)"
+  local first; first="$(py docreview_state.py gate --state-dir "$d" --render | sed -n 1p)"
   assert_eq "$(printf '%s' "$first" | grep -c '보조 리뷰어')" "0" "AC11: 탐지 리뷰어를 보조라고 부르지 않는다"
   assert_eq "$(printf '%s' "$first" | grep -o '탐지 리뷰어' | wc -l | tr -d ' ')" "1" "AC11: 게이트 첫 줄의 탐지 경고는 한 번"
   rm -rf "$d"
