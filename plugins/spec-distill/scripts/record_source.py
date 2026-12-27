@@ -44,7 +44,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from state_path import frontmatter_scalars, git_tree, inside_root, intent_dirs, physical_cwd_prefix, said_at  # noqa: E402
+from state_path import (OUTSIDE_REASONS, frontmatter_scalars, git_tree, inside_root, intent_dirs,  # noqa: E402
+                        physical_cwd_prefix, said_at)
 import brief_body  # noqa: E402
 import raw_source as rs  # noqa: E402
 import section6  # noqa: E402
@@ -68,7 +69,8 @@ R_UNSAFE_UNCHECKED = "작업 트리를 확인하지 못했다 — %s (기록 경
 R_MISSING_UNCHECKED = ("기록 파일을 찾지 못했다 — %s (작업 트리를 확인하지 못했다 — %s. "
                        "의도 폴더 %s 와 작업 폴더 기준으로만 찾았다)")
 R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
-R_STATE_UNCHECKED = "작업 트리를 확인하지 못했다 — %s (상태 파일의 기록 경로 %s 를 상태 파일 폴더 기준으로만 찾았다)"
+R_STATE_UNCHECKED = ("작업 트리를 확인하지 못했다 — %s (상태 파일의 기록 경로 %s 를 상태 파일 폴더 안에서 찾지 못했고, "
+                     "그 밖은 확인하지 않았다)")
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
 R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
 R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
@@ -307,7 +309,7 @@ def _check_target(record_arg: str) -> Path:
     있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
     ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다.
     git 이 거부했으면(저장소가 아니라는 답이 아니다) 같은 자리를 보되, cwd 가 작업 트리의 루트인지 모르므로 「밖이다」 ·
-    「없다」 대신 작업 트리를 확인하지 못했다는 것과 git 의 말을 낸다."""
+    「없다」 대신 작업 트리를 확인하지 못했다는 것과 git 의 말을 낸다. `..` 과 링크는 루트와 상관없는 사실이라 그 사유 그대로다."""
     top, kind, said = git_tree(os.getcwd())
     if kind == "ok":
         return record_at(Path(top), record_arg)
@@ -320,7 +322,7 @@ def _check_target(record_arg: str) -> Path:
     if in_intent is not None and os.path.lexists(str(in_intent)):     # ① — 안전은 cwd 루트에서 잰다
         return record_at(root, record_arg, path=in_intent)
     why = inside_root(in_cwd, root)
-    if why and kind == "unknown":
+    if why in OUTSIDE_REASONS and kind == "unknown":
         raise RecordRefused(R_UNSAFE_UNCHECKED % (said, record_arg))
     if in_intent is None or os.path.lexists(str(in_cwd)):              # ② — 옛 동작 그대로
         return record_at(root, record_arg)

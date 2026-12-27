@@ -236,6 +236,7 @@ class Recorded(RepoCase):
                 self.assertNotIn("\n", why)
                 self.assertNotIn("없다", why)
                 self.assertNotIn("밖이", why)
+                self.assertNotIn("기준으로만 찾았다", why)              # 폴더 밖의 절대 경로는 찾아보지 않는다
 
     def test_what_is_found_when_git_refuses_is_judged_as_before(self):
         """찾은 것은 git 이 거부해도 그대로 판정한다 — 기록이면 그 경로, 아니면 그것을 거절하는 사유다."""
@@ -667,6 +668,29 @@ class NonGitCheckCli(unittest.TestCase):
                 self.assertNotIn("작업 트리 밖", cp.stderr)
         cp = run_check(self.top, "--record", NG_REC)
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)   # 짝 — 찾는 자리는 그대로다
+
+    def test_dotdot_and_link_keep_their_own_reason(self):
+        """`..` 과 링크는 git 과 상관없이 확인한 사실이다 — git 이 거부해도 저장소가 아닌 폴더에서와 같은 까닭을 낸다."""
+        far = self.outside()
+        os.symlink(str(put(far, "r-intent.md", REC)), os.path.join(self.top, "l-intent.md"))
+        os.symlink(far, os.path.join(self.top, "lnk"))
+        os.makedirs(os.path.join(self.top, "sub"))
+        put(self.top, "x-intent.md", REC)
+        for refused in (False, True):
+            if refused:
+                subprocess.run(["git", "init", "-q", self.top], check=True)
+                refuse_git(self.top)
+            for cwd, value, why in ((self.top, "l-intent.md", "링크를 거친다 (l-intent.md)"),
+                                    (self.top, os.path.join(self.top, "l-intent.md"), "링크를 거친다 (l-intent.md)"),
+                                    (self.top, "lnk/none-intent.md", "링크를 거친다 (lnk)"),
+                                    (os.path.join(self.top, "sub"), "../x-intent.md", "'..' 성분이 있다"),
+                                    (self.top, "../none-intent.md", "'..' 성분이 있다")):
+                with self.subTest(refused=refused, value=value):
+                    cp = run_check(cwd, "--record", value)
+                    self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                    self.assertTrue(cp.stderr.rstrip("\n").endswith("%s: %s" % (value, why)), cp.stderr)
+                    self.assertNotIn("확인하지 못했다", cp.stderr)
+                    self.assertNotIn(far, cp.stderr)
 
     def test_path_that_cannot_be_checked_is_not_called_missing(self):
         for value in unchecked_values(self, self.top):

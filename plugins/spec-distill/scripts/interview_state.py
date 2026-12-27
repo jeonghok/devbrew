@@ -20,7 +20,7 @@ import legacy_names  # noqa: E402
 import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
-    SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
+    OUTSIDE_REASONS, SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
     physical_cwd_prefix, said_at, state_root, worktree_root,
 )
 from gc_common import root_escapes  # noqa: E402
@@ -207,7 +207,7 @@ def cmd_entry(a) -> int:
         root, is_git = worktree_root(cwd)
         why = inside_root(abs_arg, root)
         if why:
-            said = None if is_git else unchecked_tree_reason(arg, cwd)
+            said = unchecked_tree_reason(arg, cwd) if why in OUTSIDE_REASONS and not is_git else None
             if said:   # git 이 거부하면 루트가 cwd 자신이라, 그 밖에 있어도 작업 트리 밖인지는 모른다
                 why = "작업 트리를 확인하지 못했다 — {0}".format(said)
             print("context-state: REJECT {0} ({1})".format(arg, why))

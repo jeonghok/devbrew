@@ -85,6 +85,21 @@ class EntryTest(Base):
         rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=sub)
         self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (작업 트리 밖이다)" % p))
 
+    def test_linked_state_file_is_called_a_link(self):
+        """상태 파일 자신이 링크라는 것은 git 과 상관없이 확인한 사실이다 — git 이 거부해도 그 까닭을 낸다."""
+        far = self._outside()
+        real = self.put("2026-12-09-r-context.state.md", "context-state", "seed: 없음\n", where=far)
+        refused, plain = self._outside(), self._outside()
+        subprocess.run(["git", "init", "-q"], cwd=refused, check=True)
+        subprocess.run(["git", "config", "core.repositoryformatversion", "99"], cwd=refused, check=True)
+        for name, top in (("git 거부", refused), ("저장소 아님", plain)):
+            with self.subTest(name):
+                link = top / "2026-12-09-t-context.state.md"
+                os.symlink(str(real), str(link))
+                rc, out, err = run("entry", "--arg", str(link), "--session", SID, cwd=top)
+                self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (링크를 거친다 (%s))" % (link, link.name)))
+                self.assertNotIn(str(far), out + err)
+
     def _refusing_folder_behind_link(self):
         """git 이 거부하는 폴더와 그리로 가는 이 레포 안의 링크 — git 의 말에 든 링크 너머의 경로를 내면 안 된다."""
         bad = self._outside()

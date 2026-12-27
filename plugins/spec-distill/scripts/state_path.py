@@ -288,13 +288,19 @@ def interview_dir(root: Path, is_git: bool) -> tuple[Path | None, str | None]:
     return new, why
 
 
+OUTSIDE = "작업 트리 밖이다"
+REALLY_OUTSIDE = "실제 위치가 작업 트리 밖이다"
+# `inside_root` 의 사유 가운데 root 가 작업 트리의 루트여야 참인 것 — 나머지(`..` · 링크)는 root 와 상관없이 확인한 사실이다.
+OUTSIDE_REASONS = (OUTSIDE, REALLY_OUTSIDE)
+
+
 def inside_root(path, root) -> str | None:
     """path 가 root 안에 있고 root 아래 성분 중 링크가 없으면 None, 아니면 짧은 사유."""
     if ".." in str(path).split(os.sep):
         return "'..' 성분이 있다"  # 링크 뒤의 '..' 는 문자열 정규화로 알 수 없다
     rel = os.path.relpath(os.path.abspath(str(path)), os.path.abspath(str(root)))
     if rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
-        return "작업 트리 밖이다"
+        return OUTSIDE
     cur = os.path.abspath(str(root))
     parts = [] if rel == "." else rel.split(os.sep)
     for i, part in enumerate(parts):
@@ -307,7 +313,7 @@ def inside_root(path, root) -> str | None:
     real_root = os.path.realpath(str(root))
     real = os.path.realpath(probe)
     if real != real_root and not real.startswith(real_root + os.sep):
-        return "실제 위치가 작업 트리 밖이다"
+        return REALLY_OUTSIDE
     return None
 
 
