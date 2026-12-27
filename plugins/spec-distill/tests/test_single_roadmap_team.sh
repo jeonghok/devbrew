@@ -227,7 +227,32 @@ back() {
   done
 }
 
+# fewer — 만든 뒤 에픽 둘을 하나로 줄인 표로 다시 만든다(`skills/roadmap-draft/SKILL.md` 「다시 불렀을 때」 · 「5. 생성」 의 rc 1 갈래).
+# 사라진 과제의 파일이 남아 있으면 막히고, 지우면 만들어진다.
+fewer() {
+  local is="에픽 줄이기" rc p
+  repo_copy "$T0/fewer" "$T0/drafted" || { no "${is}: 레포 사본을 만들지 못했다"; return; }
+  python3 - "$W/$ST" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+old = "| C1 · D2 · S1 · S2 | 없음 | 없음 | 2–4 |"
+assert text.count(old) == 1
+text = text.replace(old, "| C1 · C3 · D2 · OQ1 · S1 · S2 · S3 · S4 | 없음 | 없음 | 2–7 |")
+open(path, "w", encoding="utf-8").write("".join(l for l in text.splitlines(True) if not l.startswith("| E2 |")))
+PY
+  again() { rc=0; (cd "$W" && python3 "$RW" create --layout team --brief "$BRIEF" --audit docs/tv/brief.audit.md --plan-table "$ST" --out "$TM" \
+      --title "나눈 일" --date 2026-01-05 --approval "이대로 승인") > "$T/out.txt" 2>&1 || rc=$?; echo "$rc"; }
+  assert_eq "$(again)" "1" "${is}: 사라진 과제의 파일이 남아 있으면 rc 1"
+  assert_contains "$(cat "$T/out.txt")" "생성 기록에 있는데 이번 표에 없는 과제의 파일이 남아 있다 — $TM/jobs/E2/INTENT.md · $TM/jobs/E2/sources.md" "${is}: 지울 파일을 짚는다"
+  rm -- "$W/$TM/jobs/E2/INTENT.md" "$W/$TM/jobs/E2/sources.md"
+  [ "$(cd "$W/$TM/jobs/E2" && find . ! -type d)" = "./results/.gitkeep" ] && rm -r -- "$W/$TM/jobs/E2"
+  assert_eq "$(again)" "0" "${is}: 그 파일과 빈 결과 폴더를 지우면 다시 만들어진다"
+  assert_eq "$(ls "$W/$TM/jobs")" "E1" "${is}: 과제 폴더는 하나다"
+}
+
 back
+fewer
 walk "설계문서만" new
 walk "있던 brief" existing
 walk "seed 를 거친 brief" seed
