@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# V4/AC6 — steelman-builder is read-only (Law 2 frontmatter scoping) + web-capable.
+# V4/AC6 — steelman-builder is read-only (frontmatter tool scoping) + web-capable.
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -52,7 +52,7 @@ grep -qiE 'verbatim|약화.*금지|편집.*금지' "$AGENT" \
 
 # E10 — 단일 호출 상한 표현 + 탐색 폭 좁힘 문구 부재.
 # 하니스가 프롬프트로 검색 횟수를 묶으면 조사가 본질인 역할의 능력을 직접 깎는다.
-# 패턴은 test_brief_agents.sh:194의 E10 락을 확장한 것이다(숫자 범위·병렬 금지 추가).
+# 패턴은 `test_brief_agents.sh` 의 E10 확인을 넓힌 것이다(숫자 범위 · 병렬 금지를 더했다).
 if grep -qE '최대 [0-9]+회|[0-9]+회까지|[0-9]–[0-9]회|[0-9]-[0-9]회|max_[a-z_]+ *= *[0-9]' "$AGENT"; then
   no "E10: 단일 호출 상한 표현 잔존"
 else

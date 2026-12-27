@@ -366,7 +366,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-borrowed-audit.md" 2>/dev/nul
   && ok "R9: 남의 audit 채택 → red (이름 유도, 같은 세션이어도)" \
   || no "R9: 같은 세션의 남의 audit을 채택해 Coverage Ledger를 상속했다"
 
-# R10: web 킬 스위치가 verdict를 뒤집으면 **말해야** 한다 (CLAUDE.md loud-degradation).
+# R10: web 킬 스위치가 verdict를 뒤집으면 **말해야** 한다.
 # 같은 brief가 web ON에서 red, OFF에서 green이 되는데 stdout·stderr 어디에도 흔적이 없었다 —
 # 이전 세션의 export가 셸에 남아 있으면 이후 모든 brief가 이유 없이 통과한다. 두 방향을 다
 # 확인해야 이빨이 있다: 켜져 있을 때 나오고, **꺼져 있을 때는 안 나온다**(negative half —
@@ -1083,7 +1083,7 @@ n1c_rc=$?
   && ok "N1c(양성): 케이스 생성기가 정상 종료했다 (rc=0)" \
   || no "N1c(양성): 케이스 생성기가 rc=$n1c_rc 로 죽었다 — 아래 N1c 단언은 무의미하다: $(tr '\n' ' ' < "$N1C_ERR" | tail -c 200)"
 rm -f "$N1C_ERR"
-# 행 수는 **리터럴 8** 이다 (축 4값 × {armed, 중화}). 생성기에서 유도하면 CASES 가 빈
+# 행 수는 **리터럴 12** 다 ((시작 4값 + 종결 2값) × {armed, 중화}). 생성기에서 유도하면 CASES 가 빈
 # 목록이 되는 변형에서 `0 == 0` 으로 다시 공허해진다 — 피검자에서 기대값을 끌어오는 실패형.
 n1c_rows="$(grep -cE '^n1c-' <<<"$N1C_MANIFEST" || true)"
 [[ "$n1c_rows" -eq 12 ]] \
@@ -1625,7 +1625,7 @@ cp "$FXV" "$TMPD/z.md"; cp "${FXV%.md}.audit.md" "$TMPD/z.audit.md"
 sed -i.bak 's|^audit_file:.*|audit_file: z.audit.md|' "$TMPD/z.md"; rm -f "$TMPD/z.md.bak"
 # audit 의 payload: 역참조도 새 파일명으로 맞춘다 — audit_pairing_errors 가 이 필드를
 # payload 파일명과 대조하므로, 리네임만 하고 이 필드를 안 고치면 RC 제거와 무관한
-# 「다른 인터뷰의 audit」 red 가 먼저 뜬다(리포의 기존 관습 — :492·:1125·:1144·:1415 와 동형).
+# 「다른 인터뷰의 audit」 red 가 먼저 뜬다(이 파일에서 쌍의 이름을 바꾸는 다른 케이스와 같다).
 sed -i.bak 's|^payload:.*|payload: z.md|' "$TMPD/z.audit.md"; rm -f "$TMPD/z.audit.md.bak"
 python3 - "$TMPD/z.md" "$TMPD/z.audit.md" <<'PYX'
 import re, sys, pathlib

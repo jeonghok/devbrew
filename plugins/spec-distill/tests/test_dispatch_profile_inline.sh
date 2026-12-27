@@ -16,6 +16,8 @@
 #   S  (설계 2026-09-27-review-stopping-criterion AC16) 두 진입 skill(reviewing-brief · spec-review)의
 #      profile-content 펜스 출력에 `must_catch:` 줄이 없고, 그 줄을 뺀 나머지는 프로필 파일과
 #      바이트 동일하다 — 막는 축을 아는 리뷰어는 category 라벨로 차단 여부를 조종할 수 있다.
+#   Z  실패 분기의 비움을 직전 출력 모양마다 돌린다
+#   W  비움 스크립트(`clear_critic_outputs.sh`)를 bash 와 zsh 로 직접 돌린다
 # 실제 agent · codex 는 부르지 않는다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"

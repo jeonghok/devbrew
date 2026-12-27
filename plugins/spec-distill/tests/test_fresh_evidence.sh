@@ -8,7 +8,6 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT/plugins/spec-distill"
-SKILL="$SD/skills/context-build/SKILL.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/references/fresh-evidence.md"
@@ -20,10 +19,6 @@ fi
 
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-
-SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-fresh.XXXXXX")" || { echo "scratch 생성 실패" >&2; exit 1; }
-[ -n "$SCRATCH" ] && [ -d "$SCRATCH" ] || { echo "scratch 가 유효한 디렉토리가 아니다" >&2; exit 1; }
-trap 'rm -rf "$SCRATCH"' EXIT
 
 FE="$SD/references/fresh-evidence.md"; RC="$SD/references/research-claims.md"
 [ -f "$FE" ] || no "fresh-evidence.md 부재"

@@ -72,7 +72,7 @@ fi
 [ "$(grep -c '^cost_class:' <<<"$FM")" = "0" ] \
   && ok "지출: 맨 위 cost_class 줄이 없다" || no "지출: 맨 위 cost_class 줄이 남았다"
 grep -qF 'cost_class: high' "$SKILL" \
-  && no "지출: cost_class: high 가 파일 어딘가에 남았다 — high 는 크게 쓰기 전에 규모 공시를 요구한다(CLAUDE.md)" \
+  && no "지출: cost_class: high 가 파일 어딘가에 남았다 — high 는 크게 쓰기 전에 규모를 알려야 한다는 표시인데, 이 skill 에는 그 걸음이 없다" \
   || ok "지출: cost_class: high 잔존 없음"
 grep -qE '^[[:space:]]*AskUserQuestion\(\{' "$SKILL" \
   && no "지출: AskUserQuestion 호출 리터럴이 있다 — 떼기로 한 지출 승인 게이트가 되살아났다" \
@@ -105,7 +105,7 @@ grep -qE '^STATE_DIR=.*state-dir-for .*--doc "\$\{PAYLOAD:-\}"' <<<"$IN_RUN" \
 OUTSIDE="$(awk '/codex-gate:begin/{g=1} !g; /codex-gate:end/{g=0}' "$SKILL")"
 for sw in 'DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1' 'DEVBREW_SPEC_DISTILL_DISABLE_WEB=1'; do
   has "$OUTSIDE" "$sw" && ok "kill switch: $sw 가 fence 밖 표면에 공시된다" \
-                       || no "kill switch: $sw 공시가 fence 밖에 없다 (P21 — 끌 수 있다는 사실이 안 보인다)"
+                       || no "kill switch: $sw 공시가 fence 밖에 없다 — 끌 수 있다는 사실이 안 보인다"
 done
 W_KS="$(section 'kill switch')"
 has "$W_KS" '캐시하지 않' && ok "kill switch: dispatch 직전 확인·캐시 금지 계약" || no "kill switch: 확인 시점 계약(캐시 금지)이 없다"
@@ -296,7 +296,7 @@ W_ED="$(section '수정 권한')"
   && has "$W_PROC" 'codex 는 웹 검색을 켜고 돌고'; } \
   && ok "웹: Claude 쪽 웹(doc-critic-web) · DISABLE_WEB 의 두 효과(펜스가 웹 없는 사본을 지명 · codex 웹 끔) · 지명을 강제하는 훅이 없음을 공시한다" \
   || no "웹: 웹 공시가 빠졌다 — Claude 쪽 웹 근거를 누가 지고, 스위치가 무엇을 하고, 무엇이 강제되지 않는지 안 보인다"
-# 막지 않는 것을 막는다고 믿게 만드는 선언은 없는 것보다 나쁘다(CLAUDE.md) — 블록 선택은 모델이 펜스 출력을
+# 막지 않는 것을 막는다고 믿게 만드는 선언은 없는 것보다 나쁘다 — 블록 선택은 모델이 펜스 출력을
 # 읽고 하고 그것을 집행하는 훅은 없다. 양의 짝은 바로 위 「강제하는 훅은 없다」.
 has "$ALL" '**물리적으로** 끈다' \
   && no "웹: 옛 과장(「Claude 쪽 웹을 **물리적으로** 끈다」)이 남았다 — 지명을 강제하는 훅이 없어 거짓이다" \

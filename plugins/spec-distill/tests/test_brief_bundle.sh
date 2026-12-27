@@ -4,7 +4,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SD="$REPO_ROOT/plugins/spec-distill"
 B="$SD/scripts/build_brief_bundle.py"
 FX="$SD/tests/fixtures"
-fail=0; ok(){ printf '  ok  %s\n' "$1"; }; no(){ printf '  NO  %s\n' "$1"; fail=1; }
+. "$REPO_ROOT/shared/tests/assert.sh"
 
 out="$(python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] && ok "T1: 정상 경로 rc 0" || no "T1: 정상 경로 rc $rc"
@@ -119,7 +119,7 @@ spec = importlib.util.spec_from_file_location("brief_bundle_mod", script)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
-EXPECTED = ("audit_file", "name", "created_at")  # task-9 브리프 §interface 3키 계약
+EXPECTED = ("audit_file", "name", "created_at")  # 번들이 frontmatter 에서 떼는 칸 셋
 actual = tuple(mod.REDACT_KEYS)
 missing = [k for k in EXPECTED if k not in actual]
 extra = [k for k in actual if k not in EXPECTED]
@@ -555,4 +555,4 @@ o14="$(python3 "$B" "$(kv brief "$m14")" "$(kv audit "$m14")" 2>"$RSD/e14")"; r1
   || no "RS14: rc $r14 · 출력 ${#o14}자 — $(tail -n 3 "$RSD/e14")"
 rm -rf "$RSD"
 
-exit $fail
+finish

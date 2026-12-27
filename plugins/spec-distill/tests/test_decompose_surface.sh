@@ -217,9 +217,9 @@ case "$UP" in *'(지휘 절차 6)'*) no "재분해 6: 로드맵의 지휘 절차
 
 # ── AC11 — 재결정 규약 한 줄 ────────────────────────────────────────────────
 PG="$SD/references/proceed-gate.md"
-P23="$(win "$PG" '## 재결정 규약' '## ')"
-has "$P23" '분해 단위의 변경은 `${CLAUDE_PLUGIN_ROOT}/references/redecompose.md` 로' "proceed-gate: 재결정 규약 절에 분해 단위 한 줄"
-has "$P23" '보고 후 재결정 허용' "proceed-gate: 확정 항목 단위 규약은 그대로"
+REDEC="$(win "$PG" '## 재결정 규약' '## ')"
+has "$REDEC" '분해 단위의 변경은 `${CLAUDE_PLUGIN_ROOT}/references/redecompose.md` 로' "proceed-gate: 재결정 규약 절에 분해 단위 한 줄"
+has "$REDEC" '보고 후 재결정 허용' "proceed-gate: 확정 항목 단위 규약은 그대로"
 
 # ── AC11 e2e — Step A 8 펜스를 잘라 셸 메타문자가 든 제목 · 승인 원문으로 돈다 ──────
 FENCE="$(win "$RD" '## 5. 생성' '## ' \

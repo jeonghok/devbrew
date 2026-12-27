@@ -122,7 +122,9 @@ class EntryTest(Base):
                 self.assertNotIn(str(far), out + err)
 
     def _refusing_folder_behind_link(self):
-        """git 이 거부하는 폴더와 그리로 가는 이 레포 안의 링크 — git 의 말에 든 링크 너머의 경로를 내면 안 된다."""
+        """레포 밖에 git 이 거부하는 폴더(`wt`)를 만들고 그 위 폴더를 낸다. 링크는 부르는 쪽이 만든다.
+
+        git 의 말에 그 폴더의 실제 경로가 들어 있어, 링크를 거친 쪽이 그대로 내면 안 된다."""
         bad = self._outside()
         (bad / "wt").mkdir()
         (bad / "wt" / ".git").write_text("깨진 연결\n", encoding="utf-8")

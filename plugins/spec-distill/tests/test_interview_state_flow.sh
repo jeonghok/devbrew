@@ -5,7 +5,7 @@ ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT_REPO/plugins/spec-distill"
 . "$ROOT_REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS DEVBREW_SPEC_DISTILL_TTL_HOURS
+unset DEVBREW_SPEC_DISTILL_TTL_HOURS
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 
@@ -299,7 +299,7 @@ sys.exit(0 if "type: context-state" in s3 and "type: context-state" in s35 else 
 PY
 grep -qF '본문 맨 앞에는 `## 풀린 입력` 블록을 두고' "$SF" && grep -qF 'NEW 면 받은 요청' "$SF" \
   && ok "fix1: 만들 때 「풀린 입력」을 블록에 남긴다(문면)" || no "fix1: 풀린 입력 블록 문면 없음"
-python3 -I - "$SF" <<'PY' && ok "fix2: 풀린 입력 블록은 P21 치환본이고 치환 뒤에만 고치지 않는다(블록 지시 문장 안)" || no "fix2: 풀린 입력 블록 지시에 P21 치환이 없다 — 비밀이 그대로 커밋된다"
+python3 -I - "$SF" <<'PY' && ok "fix2: 풀린 입력 블록은 비밀값을 가림표로 바꾼 글이고 치환 뒤에만 고치지 않는다(블록 지시 문장 안)" || no "fix2: 풀린 입력 블록 지시에 비밀값 치환이 없다 — 비밀이 그대로 커밋된다"
 import sys
 t = " ".join(open(sys.argv[1], encoding="utf-8").read().split())
 i = t.find("본문 맨 앞에는 `## 풀린 입력` 블록을 두고")

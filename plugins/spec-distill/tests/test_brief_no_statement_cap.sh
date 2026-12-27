@@ -14,9 +14,7 @@ SD="$REPO_ROOT/plugins/spec-distill"
 SCRIPT="$SD/scripts/check_brief.py"
 FIN="$SD/skills/context-build/references/finishing.md"
 TPL="$SD/templates/interview-brief-template.md"
-fail=0
-ok()  { printf '  ok  %s\n' "$1"; }
-no()  { printf '  NO  %s\n' "$1"; fail=1; }
+. "$REPO_ROOT/shared/tests/assert.sh"
 
 # --- 층 1 : 양성 대조 — 이 락이 실제 파일을 읽었다 -------------------------
 grep -q 'def user_sourced_errors' "$SCRIPT" \
@@ -52,7 +50,7 @@ grep -qE '160자|hard cap' "$TPL" \
 #
 # 앵커는 파일의 "첫 statement: 매치"가 아니라 `id: C1` 항목 **다음에** 나오는 첫
 # statement: 줄이다. 파일에는 statement: 가 둘(C1/D2) 있고 주석은 C1 쪽에만 있다 —
-# 위치(20행)나 등장 순서에 기대면 두 줄의 순서·개수가 바뀔 때 엉뚱한 줄을 잴 수 있다.
+# 위치나 등장 순서에 기대면 두 줄의 순서·개수가 바뀔 때 엉뚱한 줄을 잴 수 있다.
 c1_stmt_line="$(awk '/id: *C1/{f=1; next} f && /statement:/{print; exit}' "$TPL")"
 c1_comment="$(printf '%s' "$c1_stmt_line" | grep -oE '#.*$')"
 if [[ -z "$c1_stmt_line" ]]; then
@@ -131,4 +129,4 @@ else
   no "L3: 테스트 픽스처 생성 실패 — 이 층은 아무것도 재지 않았다"
 fi
 
-exit $fail
+finish

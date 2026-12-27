@@ -18,7 +18,7 @@
 # brief-direction-reviewer.md)이 사라져 전부 제거했다 — doc-critic 은 도메인
 # 무관 범용 프롬프트라 그 자리에 같은 형태로 옮길 대상이 없다(검토 대상 문서의
 # 실제 원문 축은 이제 profile(`references/docreview-profiles/brief.md`)의
-# `ground_truth` 필드가 진다 — task-4-report.md 의 concerns 참조).
+# `ground_truth` 필드가 진다).
 # Run: bash plugins/spec-distill/tests/test_brief_agents.sh
 set -u -o pipefail
 
@@ -80,7 +80,7 @@ for a in "${ALL[@]}"; do
   for t in Write Edit MultiEdit NotebookEdit Bash Agent Monitor Task; do
     t_lc="$(tr '[:upper:]' '[:lower:]' <<<"$t")"
     if grep -qxF "$t_lc" <<<"$tools_norm"; then
-      no "$a: tools:에 $t 가 있다 (Law 2 위반, 대소문자 무시)"
+      no "$a: tools:에 $t 가 있다 (리뷰어는 읽기 전용이다, 대소문자 무시)"
     else
       ok "$a: tools:에 $t 없음"
     fi
@@ -191,7 +191,7 @@ for a in "${ENGINE_COPIES[@]}"; do
   fi
   for t in Write Edit MultiEdit NotebookEdit Bash Agent Monitor Task; do
     if grep -qixF "$t" <<<"$tools_set"; then
-      no "M: $a tools 집합에 $t 가 있다 (Law 2 위반)"
+      no "M: $a tools 집합에 $t 가 있다 (리뷰어는 읽기 전용이다)"
     else
       ok "M: $a tools 집합에 $t 없음"
     fi

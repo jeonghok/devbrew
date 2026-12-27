@@ -91,9 +91,8 @@ has 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "brief written on the state file's
 has 'interview-brief-template' "uses brief template"
 
 has 'optional|선택' "brainstorming invoke is optional"
-# AC13: superpowers 부재 시 graceful degradation (CLAUDE.md 필수 항목).
-# 전-파일 grep은 이빨이 0이었다 — 이 패턴은 B-1 본문(:425)과 B-4 가드 산문(:502) **두 줄**에
-# 매치돼서, B-1 블록을 통째로 지워도 B-4 줄이 남아 green이었다(header-satisfiable). 그래서
+# AC13: superpowers 부재 시 graceful degradation.
+# 파일 전체에서 찾으면 다른 블록의 같은 말이 통과시킬 수 있다. 그래서
 # B-0/B-2/B-3에 이미 쓰는 awk 윈도우 방식으로 **그 블록 안에서만** 찾고, 헤더가 아니라
 # 본문에만 있는 문구(`crash·spec-mode fallback`)를 함께 요구한다.
 b1_block="$(awk '/^#### B-1/{f=1;print;next} /^#### /{f=0} f' "$FIN")"
@@ -266,7 +265,7 @@ else
   done
 fi
 
-has 'polite[- ]?stop|narrate.*금지|silent 종료 금지' "AC22: AP2 polite-stop ban codified"
+has 'polite[- ]?stop|narrate.*금지|silent 종료 금지' "AC22: polite-stop ban codified"
 
 # R7 §1-3: 상태 파일은 작업 트리 안이라 Write · Edit 로 고친다 — 작업 트리 밖 경로 때문이던 Bash 전용 쓰기 계약은 걷혔다.
 # Ruling: 옛 문장 그대로 — 「작업 트리 안이라」 을 다른 테스트가 물지 않는다
@@ -384,10 +383,8 @@ mig_ptr="$(awk '/^## In-flight state migration/{f=1;print;next} /^## /{f=0} f' "
   && ok "AC5/C2: SKILL 의 조건부 로드 조건도 «어떤 키든 부재» 다 (참조와 포인터가 같은 조건)" \
   || no "AC5/C2: SKILL 포인터의 로드 조건이 참조 파일의 조건보다 좁다 — 파일을 아예 안 읽는다"
 
-# Unbounded-autonomy backstop (fail-open 방지): migration must persist BEFORE the first probe.
-# Deferring persistence to "the next explicit state write" leaves coverage/orchestration
-# fields off disk while the coverage-mapper redispatch bound (episode-field comparison,
-# scoped assertion below) reads them.
+# 스키마를 옮긴 것은 첫 probe **앞에** 저장해야 한다. 「다음 상태 쓰기」 로 미루면 조사를 부른 수와 상한
+# (`orchestration.research_dispatches` · `research_limit`)이 파일에 없는 채로 첫 조사가 나간다.
 grep -qE '첫 probe.*먼저' <<<"$mig_block" \
   && ok "AC5/backstop: migration persists before first probe (scoped to In-flight state migration)" \
   || no "AC5/backstop: migration persists before first probe (scoped to In-flight state migration)"
@@ -851,7 +848,7 @@ for w in '재검토 열림' '재검토 사유 없음' '사용자 override'; do
 done
 grep -q 'touches' <<<"$r3_block" && ok "AC20: touches 확인 문구" || no "AC20: touches 부재"
 # AC20 — 옛 락은 `grep -q '부착 M/N\|부착 M'` 였다. 첫 가지가 둘째의 **부분집합**이라 이빨은
-# 전부 둘째에 있었고, 그 둘째는 라벨이 광고하는 «형식 문자열 넷»이 아니라 `:46` 의 **정의 문장**
+# 전부 둘째에 있었고, 그 둘째는 라벨이 광고하는 «형식 문자열 넷»이 아니라 M 의 **정의 문장**
 # 하나가 만족시켰다(실측: 형식 문자열 4건을 다 지워도 GREEN). 두 주장을 쪼갠다.
 [[ "$(grep -c '부착 M/N' <<<"$r3_block")" -ge 4 ]] \
   && ok "AC20: §5 기록 형식 4종이 '부착 M/N' 을 갖는다 (형식)" \
@@ -880,13 +877,8 @@ grep -qE '§[68] OQ' <<<"$r3_block" \
   || no "R3: §3 OQ reference present (x2)"
 
 # E10 (오케스트레이터 미러) — R3 dispatch 지시에 병렬·투기적 금지 문구 부재.
-# steelman-builder.md 페르소나에서 지운 것과 같은 억제가 R3 dispatch 지시문에도 있었다
-# (C5/AP9 인용 둘 다 근거 없음). 스코프가 전-파일이 아닌 이유는 코퍼스가
-# 바뀌어도 그대로다: 이 skill 표면에는 legitimate 한 횟수 제한 문구가 남아 있어 전-파일
-# grep 은 그것에 걸린다 — teach-beat 절은 없지만 `재개방 시 최대 1회`(SKILL.md)·
-# `2회까지`(finishing.md)가 그 자리를 잇는다(문구만 바뀌고 근거는 그대로다). 지금
-# "$r3_block" 은 SKILL.md 의 섹션 윈도우가 아니라 **references/steelman.md 전문**이다 —
-# 재는 대상은 같고(그 절차의 dispatch 지시), 사는 파일만 옮겨갔다.
+# steelman-builder.md 페르소나에서 지운 것과 같은 억제가 R3 dispatch 지시문에도 있었다.
+# "$r3_block" 은 SKILL.md 의 섹션 윈도우가 아니라 **references/steelman.md 전문**이다.
 grep -qE '병렬.{0,8}금지|투기적.{0,8}금지' <<<"$r3_block" \
   && no "E10: R3 dispatch에 병렬·투기적 금지 문구 잔존 (scoped to R3)" \
   || ok "E10: R3 dispatch에 병렬 금지 문구 없음 (scoped to R3)"
@@ -986,7 +978,7 @@ rm -rf "$V2_SCR"
 grep -qF '*원래 / 재결정 / 근거*' <<<"$fin_stepA_flat" \
   && ok "AC7: 반증의 세 칸 기록" || no "AC7: 반증 세 칸 부재"
 grep -qF '재결정 자체는 사용자 동의로만' <<<"$fin_stepA_flat" \
-  && ok "AC7/P23: 재결정은 사용자 동의로만" || no "AC7/P23: 재결정 권한 문구 부재 — 기록 형식이 판정 권한으로 읽힌다"
+  && ok "AC7: 재결정은 사용자 동의로만" || no "AC7: 재결정 권한 문구 부재 — 기록 형식이 판정 권한으로 읽힌다"
 for form in '[RC3 → OQ1]' '[RC3 → 없음]' '[→ OQ1]' '[→ 없음]' '→ 근거 RC3' '[해결 ⟨S2⟩]'; do
   grep -qF -- "$form" <<<"$fin_stepA" \
     && ok "AC19: 직렬화 형식 «${form}»" || no "AC19: 직렬화 형식 «${form}» 부재"
@@ -1243,7 +1235,7 @@ grep -qF 'type: intent-seed' <<<"$seed_flat" \
   && ok "v0.41.0: seed frontmatter 태그(type: intent-seed) 인식" \
   || no "v0.41.0: type: intent-seed 인식 규약이 없다"
 grep -qE '새 발화가 *이긴다' <<<"$seed_flat" \
-  && ok "v0.41.0: seed 확정을 뒤집는 새 발화가 우선 (P23)" \
+  && ok "v0.41.0: seed 확정을 뒤집는 새 발화가 우선" \
   || no "v0.41.0: 새 발화 우선 규칙이 없다"
 
 # §5·기각·원래.*재결정.*근거 를 절 전체에서 각각 독립으로 요구하면, 다섯 토큰이 서로

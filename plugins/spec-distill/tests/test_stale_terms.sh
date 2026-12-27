@@ -193,7 +193,7 @@ removed_terms=(
 # 이유: 위 헤더가 선언한 "살아있는 주장만" 기준을 이 항목들이 지키지 못한다.
 # 'review lock'·'suppressed path' 는 삭제를 정직하게 서술하는 문장에도 그대로 들어간다
 # ("the review lock added in v0.18.0 was removed in v0.25.0"). 그리고 이 플러그인이
-# 자기 삭제 연혁을 적는 곳이 정확히 README.md 다(README:50-62 가 이미 그 문체다).
+# 무엇이 없어졌는지 적는 곳에 README.md 도 든다(은퇴한 이름의 표).
 # 측정으로 확인됐다 — 현실적 릴리스 노트 문장을 README 에 붙이면 이 항목들이 발화한다.
 # 락이 정직한 문서 작성에 RED 를 내면 사람들은 락을 무시하게 된다.
 #
@@ -249,8 +249,7 @@ removed_files=(
   'hooks/compact-induction.py'
   'hooks/compact-detect.py'
   # v0.36.0 — 쓰기-경로 우회 수정. 두 훅은 도구 이름을 matcher 로 열거해서 Bash 로
-  # 쓴 문서를 놓쳤고, 그 책임은 Stop 훅의 발견으로 흡수됐다. 되살아나면 같은 구멍이
-  # 함께 돌아온다.
+  # 쓴 문서를 놓쳤다. 되살아나면 같은 구멍이 함께 돌아온다.
   'hooks/spec-write-validator.py'
   'hooks/pending-review-reminder.py'
   # depth audit 제거 — 사후 측정 층. 되살아나면 무참조로 조용히 눌러앉는다.
