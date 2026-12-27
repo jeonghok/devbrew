@@ -86,7 +86,7 @@ rc="$(rc_of "$FX/brief-verbatim-nfkc.md" "$FX/state-verbatim-nfkc.md" "$FX/brief
 # 원인을 구분할 수 있어야 한다).
 for pair in placeholder placeholder-payload-only placeholder-state-only; do
   out="$(json_of "$FX/brief-verbatim-$pair.md" "$FX/state-verbatim-$pair.md" "$FX/brief-verbatim-$pair.audit.md")"
-  grep -qE 'P21 placeholder 관여\((양쪽|state|payload)\)' <<<"$out" \
+  grep -qE '비밀 가림표가 있어 검사하지 못했다\((양쪽|state|payload)\)' <<<"$out" \
     && ok "T3($pair): advisory가 관여 측(양쪽/state/payload)을 지목" \
     || no "T3($pair): advisory가 어느 쪽 때문인지 말하지 않는다"
 done
@@ -252,7 +252,7 @@ for pair in placeholder placeholder-payload-only placeholder-state-only; do
     && ok "C1($pair): P21 관여 → exit 3 (검사 불가, record 의무)" \
     || no "C1($pair): exit $rc — 0이면 조용한 통과, 1이면 정당한 redaction 오차단"
   out="$CV_OUT"
-  grep -q 'P21' <<<"$out" \
+  grep -q '비밀 가림표가 있어 검사하지 못했다' <<<"$out" \
     && ok "C1($pair): advisory가 P21 관여를 명시" \
     || no "C1($pair): 어느 쪽 때문에 검사 불가인지 advisory에 없다"
 done
@@ -312,7 +312,7 @@ cat > "$MUT_PY" <<'MUTEOF'
 import re, sys
 src, dst = sys.argv[1], sys.argv[2]
 t = open(src, encoding="utf-8").read()
-i = t.find("P21 placeholder 관여({side})")
+i = t.find("비밀 가림표가 있어 검사하지 못했다({side})")
 if i < 0:
     print("UNCHANGED"); sys.exit(0)
 j = t.find("saw_indeterminate = True", i)
@@ -686,7 +686,7 @@ assert_eq "$(tool anchors "$P" "$A")" '[["S4", "irrelevant"], ["S2", "irrelevant
 pair beats irrelevant; tool src "$S" S2=verbatim
 tool sub "$S" 'text: "첫 화면만 빠르면 된다"' 'text: "첫 화면만 <REDACTED:x> 된다"'
 out="$(vc)"; rc=$?
-{ [[ $rc -eq 1 ]] && [[ "$(nc_of "$out")" == '["S2"]' ]] && grep -qF 'P21' <<<"$out"; } \
+{ [[ $rc -eq 1 ]] && [[ "$(nc_of "$out")" == '["S2"]' ]] && grep -qF '비밀 가림표가 있어 검사하지 못했다' <<<"$out"; } \
   && ok "vc_violation_beats_indeterminate: P21 검사 불가(S5) + not_chosen(S2) → rc 1" || no "vc_violation_beats_indeterminate: rc=$rc $out"
 pair beats_empty irrelevant; tool empty "$S"
 out="$(vc)"; rc=$?

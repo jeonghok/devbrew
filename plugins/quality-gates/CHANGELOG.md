@@ -5,6 +5,9 @@
 
 ## [Unreleased]
 
+### Changed
+- 함께 싣는 `brief_body.py` 의 설명 글을 고쳤다. 동작은 그대로다.
+
 ### Fixed
 - **UTF-8 이 아닌 로캘에서도 문서 리뷰 엔진의 스크립트 셋이 경로와 결과를 바르게 낸다** — 링크로 함께 싣는 `docreview_state.py` · `docreview_route.py` · `docreview_anchor.py` 가 로캘과 상관없이 표준 출력과 표준 오류를 UTF-8 로 낸다. 전에는 `finalize` 가 원장을 저장한 뒤에 멈춰, 다음 `gate` 가 검증되지 않은 라운드를 정상으로 냈다(spec-distill 과 같은 변경).
 - **로캘의 글자표로 풀린 인자의 경로를 원래 바이트로 낸다** — 인자를 로캘의 글자표로 푸는 환경에서는 `docreview_state.py state-dir-for` 가 한글이 든 상태 폴더의 경로를 깨진 글자로 내고도 종료 코드 0 으로 끝났다. 이제 `docreview_state.py` · `docreview_route.py` · `docreview_anchor.py` 가 결과와 거부 줄의 경로 칸, 전문 파일의 경로를 받은 바이트로 낸다. macOS 는 인자를 늘 UTF-8 로 풀어 해당하지 않는다. 인자가 latin-1 로 풀린 상태를 흉내 내 확인했고, 리눅스에서 돌려 보지는 않았다(spec-distill 과 같은 변경).

@@ -7,17 +7,17 @@ AC4/AC5/AC6/AC7/AC9/AC10/AC11/AC12. 이 여덟은 따로 밝히지 않으면 **�
 더한 다른 설계의 것이다 — 같은 숫자가 다른 뜻이니 섞어 읽지 않는다. §4 «출처키» 요구와
 `type` 규약은 그 spec에 대응 AC가 없어 번호를 붙이지 않았다.
 
-The Law 1 termination gate for the context-build problem-space stage,
+The structural termination gate for the context-build problem-space stage,
 made mechanical. context-build runs `check_brief.py gate <payload>` before
 finalizing the brief / before any optional brainstorming invoke; a non-zero exit
 BLOCKS termination (one of the 5 통과 의례 unmet).
 
 v0.23.0부터 brief는 payload + audit 2파일 쌍이다. `gate <payload>`는 payload 경로만
-받고, payload frontmatter의 `audit_file`(basename-only, P21 계보)로 audit을 스스로
+받고, payload frontmatter의 `audit_file`(basename-only — 신뢰 경계 밖 입력이다)로 audit을 스스로
 해석한다(AC9, fail-closed) — audit_file 부재·traversal·파일 부재는 전부 red다.
 
-이 게이트는 **Law 1 구조 자기검사**다.
-Law 2 분리 리뷰는 v0.24.0부터 그 위에 얹혔다 — 지금 `skills/reviewing-brief/`는 공유 문서
+이 게이트는 **구조 자기검사**다.
+분리 리뷰는 v0.24.0부터 그 위에 얹혔다 — 지금 `skills/reviewing-brief/`는 공유 문서
 리뷰 엔진(doc-critic 층 1 방향성 · 층 2 충실도 → doc-recritic, + codex)을
 돌린다. 즉 "brief는 분리 리뷰를 받지 않는다"는 더 이상 사실이 아니다(NG3 교정,
 Spec B AC17).
@@ -284,7 +284,7 @@ def frontmatter_value(key: str, text: str):
 def resolve_audit(payload: Path, fm: str):
     """payload frontmatter의 audit_file을 해석한다 (AC9, fail-closed).
 
-    audit_file은 신뢰 경계 밖 입력이므로 **basename만** 허용한다(P21 계보) — `../x.md`,
+    audit_file은 신뢰 경계 밖 입력이므로 **basename만** 허용한다 — `../x.md`,
     `/etc/x.md`, `a/b.md`는 전부 Path(...).name != 원문이라 거부된다. 부재·미해석은
     전부 게이트 red이며, 조용히 payload-only 검사로 degrade하지 않는다(2파일 fail-open 봉쇄).
 
@@ -292,7 +292,7 @@ def resolve_audit(payload: Path, fm: str):
     무엇을 검증할지 고르는** 키라, 중복·빈 값·개행 포획 규칙에서 제외될 이유가 가장 없다.
 
     이름은 **payload 파일명에서 유도**된다 (`<payload stem>.audit.md`). 신뢰하지 않는 값을
-    *검증*하는 대신 아예 *받지 않는* 것이다 — audit §1 Coverage Ledger가 Law 1 종료 판정의
+    *검증*하는 대신 아예 *받지 않는* 것이다 — audit §1 Coverage Ledger가 컨텍스트 쌓기 종료 판정의
     근거이므로, payload가 어떤 audit을 자기 것이라 부를지 스스로 고르게 두면 끝나지 않은
     컨텍스트 쌓기가 남의 완료된 원장을 상속한다(실행 실증: `audit_file:` 한 줄 편집으로 exit 1 → 0).
     `session_id` 동등성 검사만으로는 부족했다 — SKILL이 세션 id 재사용을 규정해 한 세션의 두
@@ -323,7 +323,7 @@ def resolve_audit(payload: Path, fm: str):
 def audit_pairing_errors(payload_fm: str, audit_text: str, payload_name: str) -> list[str]:
     """audit이 *이 payload의* sidecar인지 확인한다 (fail-closed).
 
-    audit §1 Coverage Ledger는 Law 1 종료 판정(floor 5 전부 closed)의 근거라, 끝나지 않은 컨텍스트
+    audit §1 Coverage Ledger는 컨텍스트 쌓기 종료 판정(floor 5 전부 closed)의 근거라, 끝나지 않은 컨텍스트
     쌓기가 남의 원장을 상속하면 green이 된다. `resolve_audit`의 이름 유도는 어느 파일을 읽을지만
     고정하므로, 그 이름 자리에 남의 audit을 복사해 넣은 것은 여기서 잡는다 — audit의 `payload:`
     역참조가 이 payload의 파일 이름과 같아야 한다. 같은 세션의 두 컨텍스트 쌓기는 `session_id`가 같아
@@ -423,7 +423,7 @@ def parse_user_sourced_items(fm: str):
     """frontmatter의 user_sourced_items 블록을 손으로 파싱한다.
 
     PyYAML을 쓰지 않는 이유: 이 플러그인의 어떤 스크립트도 third-party import를 하지
-    않는다 — 훅은 임의 사용자 환경에서 실행되고, 게이트가 ImportError로 죽으면 Law 1
+    않는다 — 훅은 임의 사용자 환경에서 실행되고, 게이트가 ImportError로 죽으면
     구조 게이트가 통째로 fail-open된다.
 
     반환: (items, raw_bullets). raw_bullets는 블록 안 `- ` 줄 수로, items와 개수가
@@ -696,7 +696,7 @@ def _payload_excluding_section6(text: str) -> str:
     요청에 직접 쓴 URL은 사용자가 하류에 전하려 한 것이고, 지우는 것은 압축이
     아니라 원문 훼손이다. 게다가 지우면 게이트가 **동시 만족 불가능**해진다 —
     `check_verbatim_coverage.py`의 `normalize()`가 맨 URL을 안 벗기므로 L2가
-    `not_contained`로 exit 1을 낸다. 유일한 탈출로인 P21 치환은 보안 컨트롤을
+    `not_contained`로 exit 1을 낸다. 유일한 탈출로인 비밀값 치환은 보안 컨트롤을
     URL 세탁에 쓰는 것이고 그 statement의 L2를 advisory로 강등시킨다.
 
     **경계는 고르지 않고 `payload_section6_span()`에서 받는다.** 이 함수가 스스로

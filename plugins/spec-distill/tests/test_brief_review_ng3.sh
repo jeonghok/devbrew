@@ -33,7 +33,7 @@ OLD_EN='the brief gets no separated review'
 # 스코프를 옳게 서술한 문장까지 잡는다(둘 다 실측 FP). 잡아야 하는 것은 '**brief에는 분리
 # 리뷰어가 없다**'는 주장 하나다.
 # shared/settings — scripts/ 에 심볼릭 링크로 실리는 해결자 묶음의 정본 자리(`-type f` 는 링크를 건너뛴다).
-CONCEPT_ALIASES=('brief까지 단독 완결' 'design doc만 Law 2' 'brief는 검토 대상이 아' 'brief만 단독으로 완결')
+CONCEPT_ALIASES=('brief까지 단독 완결' 'design doc만 Law 2' 'design doc만 분리' 'brief는 검토 대상이 아' 'brief만 단독으로 완결')
 sweep_hits=""
 while IFS= read -r prod; do
   for alias in "${CONCEPT_ALIASES[@]}"; do
@@ -54,7 +54,7 @@ n_prod="$(find "$SD/skills" "$SD/agents" "$SD/scripts" "$SD/templates" "$REPO_RO
 
 grep -qiF "$OLD_EN" "$GATE" && no "T13: check_brief.py에 옛 NG3 문구 잔존" \
                             || ok "T13: check_brief.py 옛 문구 부재"
-grep -qE 'Law 2 (분리 리뷰|separated review).*(얹|on top|added)' "$GATE" \
+grep -qE '^(분리 리뷰|separated review).*(얹|on top|added)' "$GATE" \
   && ok "T13: check_brief.py 새 문구 존재" || no "T13: check_brief.py 새 문구 부재"
 grep -qF 'reviewing-brief' "$GATE" \
   && ok "T13: check_brief.py가 후속 리뷰 위치를 가리킴" || no "T13: reviewing-brief 언급 부재"
