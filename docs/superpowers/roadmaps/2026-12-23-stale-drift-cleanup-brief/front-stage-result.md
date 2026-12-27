@@ -1,9 +1,9 @@
 # E6 발견 처분표 — 앞단과 문서 리뷰 skill
 
-기준은 2026-12-26 의 `main`(`ca0f1c943`)이다. 조사 발견 275건에 재확인 때 더한 3건(새-1 · 새-2 · 새-3)과 E2 가 넘긴 1건(55-RC11)과 E5 가 넘긴 3건(06-RC14 · 06-RC15 · 10-RC9)과 E4 가 넘긴 3건(29-RC2 · 47-RC2 · 46-RC11)과 정비 E7 의 표에 든 2건(41-RC1 · 46-RC16)과 E5 가 공용 절차서만 고치고 남긴 1건(10-RC13)을 더한 288건을 207행으로 묶었다. 다른 에픽의 처분표도 세는 번호가 있다 — 표를 더할 때 한 번만 센다: 06-RC14 · 06-RC15 · 10-RC9 · 10-RC13 · 25-RC21 · 31-RC77(E5) · 55-RC11(E2) · 29-RC2 · 46-RC11(E4) · 47-RC2(E4 · E8) · 41-RC1 · 46-RC16(E7). 뿌리가 같은 발견은 한 행이다. 번호의 앞 두 자리는 조사 파일 번호다. 설계는 `docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 다.
+기준은 2026-12-26 의 `main`(`ca0f1c943`)이다. 조사 발견 275건에 재확인 때 더한 3건(새-1 · 새-2 · 새-3)과 E2 가 넘긴 1건(55-RC11)과 E5 가 넘긴 3건(06-RC14 · 06-RC15 · 10-RC9)과 E4 가 넘긴 3건(29-RC2 · 47-RC2 · 46-RC11)과 정비 E7 의 표에 든 2건(41-RC1 · 46-RC16)과 E5 가 공용 절차서만 고치고 남긴 1건(10-RC13)과 E9 준비가 처분이 없다고 알린 2건(53-RC3 · 이슈 #487 의 남은 항목 새-4)을 더한 290건을 209행으로 묶었다. 다른 에픽의 처분표도 세는 번호가 있다 — 표를 더할 때 한 번만 센다: 06-RC14 · 06-RC15 · 10-RC9 · 10-RC13 · 25-RC21 · 31-RC77(E5) · 55-RC11(E2) · 29-RC2 · 46-RC11(E4) · 47-RC2(E4 · E8) · 41-RC1 · 46-RC16(E7). 뿌리가 같은 발견은 한 행이다. 번호의 앞 두 자리는 조사 파일 번호다. 설계는 `docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 다.
 
-- 처분: 고침 169 · 지움 65 · 닫음 36 · 넘김 18.
-- PR: PR 1(#583, 버그와 옛 seed) 82건 · PR 2(글과 테스트) 152건 · 이 에픽에서 고칠 것 없음 54건.
+- 처분: 고침 170 · 지움 65 · 닫음 37 · 넘김 18.
+- PR: PR 1(#583, 버그와 옛 seed) 82건 · PR 2(글과 테스트) 153건 · 이 에픽에서 고칠 것 없음 55건.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처분이 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「PR」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 - 「재현됨(R1)」 같은 번호는 맨 아래 「버그 재현」 표의 행이다.
@@ -42,6 +42,7 @@
 | 55-RC6 | 옛 이름 대응(`legacy_names.py`)은 끝난 옛 brief 와 상태 파일을 읽는 도구 대부분이 쓴다 | shared/settings/legacy_names.py:43 | 닫음 | 그대로 남긴다. `seed_audit_topic` 과, 테스트만 쓰는 `head_keys` 를 지운다 | — |
 | 55-RC7 | seed 로 시작한 상태 파일 14개에 모두 짝 brief 가 있다 | docs/superpowers/intent/ · docs/superpowers/interview/ 의 `*.state.md` | 닫음 | 고칠 것이 아니라 걷어도 되는 근거다. 진행 중인 일이 0 이다. 다른 레포는 알 수 없다 | — |
 | 31-RC77 (E5 가 넘긴 몫) | `seed_review_log.py` 2행의 설명이 낡았다. quality-gates 테스트 쪽은 이미 고쳐졌다(PR #557) | plugins/spec-distill/scripts/seed_review_log.py:2 | 고침 | 설명을 위 행에서 다시 쓴다 **끝난 자리** — `87f3566b6`. `seed_review_log.py` 의 파일 설명 | #583 |
+| 새-4 (이슈 #487) | `seed:` 칸과 `intent_record:` 칸이 함께 적힌 상태 파일은 brief 의 첫 칸이 기록과 대조되지 않고 지나간다 | plugins/spec-distill/scripts/check_verbatim_coverage.py 의 `first_cell` | 닫음 | 두 칸을 함께 적는 길이 없다. 새 상태 파일은 `seed:` 를 늘 `없음` 으로 적고, `state-file.md` 의 「처음 만들 때」 가 둘을 함께 적지 말라고 한다. 상태 파일의 머리를 적는 스크립트는 `interview_state.py migrate-legacy` 하나이고 `seed:` 만 적는다. 커밋된 상태 파일 29개에 둘을 함께 적은 것이 없다(2026-12-28) | — |
 
 ## 나. 버그와, 적힌 대로 하면 실패하는 글
 
@@ -93,6 +94,7 @@
 | 08-RC10 | README 가 이 플러그인에 없는 훅을 말한다 | plugins/spec-distill/README.md:394 | 닫음 | PR #515 로 압축 알림 훅이 생겨 글이 맞게 됐다 | — |
 | 01-RC20 | 문서의 경로가 대부분 링크가 아니라 백틱이라는 셈 | plugins/spec-distill/README.md:68 | 닫음 | 결함이 아니라 조사 범위를 정하려고 센 수다 | — |
 | 새-2 | README 세 자리가 project-init 을 이름으로 든다. E3 가 그 플러그인을 없앤다 | plugins/spec-distill/README.md:227 · 377 · 500 | 고침 | 「그 레포의 브랜치 규칙 문서(`docs/git-workflow/branch-strategy.md`)」 로 바꾸고 준비물의 project-init 줄을 뺀다 | PR 2 |
+| 53-RC3 | 공용 테스트가 README 의 「한계」 두 줄을 원칙 번호째 재고, 「Principles 흡수」 절에 그 머리가 없는 것도 번호째 찾는다. README 의 번호만 빼면 「없어야 한다」 는 확인이 늘 통과한다 | shared/tests/test_writer_trust_notice.sh:96 · 103 | 고침 | README 의 번호를 빼는 커밋에서 이 테스트의 줄 머리와 절 제목을 새 글로 함께 바꾸고, 「없어야 한다」 는 확인이 새 머리로도 잡는지 본다 | PR 2 |
 
 ## 라. skill · reference · 프로필 · 템플릿의 글
 
