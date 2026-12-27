@@ -870,7 +870,7 @@ jobnew_on() {  # jobnew_on <브랜치> <job new 인자…> — 그 브랜치를 
   echo "$rc"
 }
 jobnew() {  # jobnew <job new 인자…> — --branch 의 브랜치에서 부른다(job new 는 지금 브랜치가 --branch 와 같아야 한다)
-  local b="" prev
+  local b="" prev=""
   for a in "$@"; do [ "$prev" = "--branch" ] && b="$a"; prev="$a"; done
   if [ -n "$b" ]; then jobnew_on "$b" "$@"; else jobnew_raw "$@"; fi
 }
