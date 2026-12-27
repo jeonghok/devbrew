@@ -46,7 +46,7 @@ class TestUnadjudicated(unittest.TestCase):
 
     def test_finding_without_verdict_is_counted(self):
         """#8 — 판정이 없는 finding 을 카운터 없이 keep 하던 자리.
-        형제 synthesize_artifact_findings.py:199 에는 L.hold(...) 가 있다."""
+        형제 synthesize_artifact_findings.py 의 `phase_synth` 도 L.hold(...) 로 센다."""
         L = mod.Ledger(items="open")
         findings = [{"file": "a.py", "line": 1, "title": "t", "severity": "high"}]
         kept, dropped = mod.apply_verdicts(findings, [], ledger=L)
@@ -57,8 +57,8 @@ class TestUnadjudicated(unittest.TestCase):
 
     def test_malformed_finding_still_counted_by_dropped(self):
         """양성 대조 — 기존 `dropped` 채널이 살아 있다.
-        `apply_verdicts` 는 이미 non-mapping finding 을 세고 stderr 를 낸다
-        (:271-277). 이 전환이 그 채널을 없애면 안 된다."""
+        `apply_verdicts` 는 이미 non-mapping finding 을 세고 stderr 를 낸다.
+        이 전환이 그 채널을 없애면 안 된다."""
         L = mod.Ledger(items="open")
         kept, dropped = mod.apply_verdicts(["문자열 finding"], [], ledger=L)
         self.assertEqual(kept, [])
@@ -144,7 +144,7 @@ class TestMalformedContainerAtDocLevel(unittest.TestCase):
     """R-AD — `verdicts:`/`new_findings:` 가 컨테이너 수준에서 매핑·스칼라인 옛
     --adversarial 문서 모양은 CLI 로 다시 나타날 수 없다: `synthesize_findings.
     to_adjudication_doc` 는 이 두 키가 list 가 아니면 그 자리에서 판정자 사망으로
-    돌려버린다(옛 test_synthesize_promoted_findings.sh 케이스 10c·13·15).
+    돌려버린다.
 
     **그 살아 있는 방어 자체**(`to_adjudication_doc` 의 `if not isinstance(...):
     return _dead(...)`)는 CLI 로 여전히 도달 가능하다 — 진짜 재비판자 응답의

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # test_skill_run_contract.sh — 파이프라인 SKILL 의 실행 단위 계약 (K-1 · K-2 · K-3 · AC7).
 #
-# P2 — 매 실행은 새 세션 폴더에서 시작한다: 끝난 앞 실행(`## 판정` 이 있는 result.md)이면 setup 을
-#      --ensure 없이 다시 불러 폴더를 다시 만들고, 실행 단위 파일을 지운다. P2 펜스를 SKILL 에서
+# P2 — 끝난 앞 실행(`## 판정` 이 있는 result.md)이면 setup 을 --ensure 없이 다시 불러 폴더를 다시
+#      만들고, 끝나지 않았으면 폴더를 두고 실행 단위 파일만 지운다. P2 펜스를 SKILL 에서
 #      뽑아 임시 리포에서 실제로 돌린다.
 # F  — Final verdict 펜스가 판정 줄 숫자를 숫자를 만든 펜스가 낸 결과 줄(qg-verdict-args:)에서 받는다(R24 —
 #      자리표시 금지 · 세션 폴더를 다시 읽지 않는다). 결과 줄이 비었거나 모양 밖이면 판정 줄을 만들지 않는다.
@@ -74,8 +74,8 @@ for f in differential.yaml differential-not-counted.md verdict.out intent.md top
   [ -e "$RDIR/$f" ] && no "(b) $f 가 남았다" || ok "(b) $f 가 없다"
 done
 
-# (b2) 앞 실행의 리뷰 diff 파일(review-i<N>.*, Step 1c)도 지운다 — 앞 실행이 더 많은 iteration 을
-#      돌았으면 이번 실행이 쓰지 않는 번호의 파일이 남아 이번 것처럼 읽힌다. 같은 폴더의
+# (b2) 앞 실행의 리뷰 diff 파일(review-i<N>.*, Step 1c)도 지운다 — 남으면 이번 실행의 것처럼
+#      읽힌다. 지금 실행은 1번만 쓰지만, 번호가 다른 파일도 지우는지 review-i3.diff 로 함께 잰다. 같은 폴더의
 #      다른 파일(e2e-app.pgid)은 남긴다 — 지우는 범위가 review-i 이름으로 한정된다.
 seed_prev 0
 for f in review-i1.names review-i1.full.diff review-i1.diff review-i1.doc-paths review-i1.self-state review-i3.diff e2e-app.pgid; do echo old > "$RDIR/$f"; done
