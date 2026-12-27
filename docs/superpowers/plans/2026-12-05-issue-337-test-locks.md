@@ -20,7 +20,7 @@
 - **사라진 항목은 고치지 않는다.** 과제 1 에서 이미 고쳐졌거나 대상이 사라진 것으로 드러난 항목은 고치지 않고 설계 `## 미룸` 표에 처분을 적는다 — 비슷한 다른 확인을 대신 골라 고치지 않는다.
 - **열린 PR 이 건드리는 테스트 파일의 항목은 이 PR 에서 하지 않는다**(설계 Constraints · Handoff Context 「건드리면 그 항목은 둘째 PR 로 옮긴다」). 판정은 과제 1 이 구현 시점에 다시 한다.
 - **닿는 시험만 돌린다.** 과제마다 고친 테스트 파일과, 그 파일을 이름으로 읽는 다른 확인만 돌린다. 전체 스위트는 구현 과제에 넣지 않는다 — 머지 전에 지휘자가 한 번 대조한다. 그래도 전체 스위트가 꼭 필요하면 지휘자가 구현 과제 글에 준 잠금 줄로만 돌린다. 줄이 없으면 이 줄이다(주인 이름만 과제 글의 것으로 바꾼다) — 잠금을 못 잡으면 주인과 잡은 시각을 보고한다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner i337-e7-impl1 --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner i337-e7-impl1 --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
 - **테스트 명령에 `LC_ALL` 을 붙이지 않는다.** 붙이면 한글 awk 락이 무더기로 실패해 새 실패를 가린다.
 - **커밋.** pathspec 으로 한다(`git add -A` 금지). Conventional Commits — `type` · `scope` 는 영어, 설명은 한국어. 메시지 끝에 `Co-Authored-By:` 한 줄(세션이 정한 것).
 - **하지 않는 것.** `git stash` · 다른 worktree 의 git 조작 · HEAD 를 뒤로 옮기기 · 공유 임시 폴더의 glob 삭제 · 브랜치 옮기기(브랜치는 `feature/issue-337-test-locks` 그대로).
@@ -32,7 +32,7 @@
 | 이름 | 값 |
 |---|---|
 | 설계문서 `DESIGN` | `docs/superpowers/specs/2026-12-05-issue-337-test-locks-design.md` |
-| 지휘 파일 폴더 `F` | `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files` |
+| 지휘 파일 폴더 `F` | `.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files` |
 | 변이 도구 묶음 `KIT` | `$F/report/E7/plan1-kit` — `mutate.py` · `mut/<이름>.txt`(변이 서른셋) · `new/<이름>.txt`(새 확인 넷의 글 — 이 문서의 블록과 같다) |
 | PR 본문 초안 `DRAFT` | `$F/report/E7/pr1-body-draft.md`(git 이 추적하지 않는다) |
 | AC 보고 `ACREPORT` | `$F/report/E7/impl1-ac-report.md`(git 이 추적하지 않는다) |
@@ -748,7 +748,7 @@ rs_last="$(tail -n 1 "$SCRATCH/rb46rsnv.alone.err" 2>/dev/null)"
 - [ ] **Step 4: 기계 대조** — 아래를 돌려 출력 전부를 `$DRAFT` 끝과 결과 보고에 싣는다. 경고는 고쳐서 없애지 않고 그대로 지휘자에게 넘긴다(사용자에게 보이는 것은 지휘자다). 이미 있는 처분 행의 받는 곳 「없음 — 처분으로 닫는다」 는 「받는 곳 없는 미룸」 경고로 나온다 — 설계가 그렇게 닫은 것이니 표를 고치지 않는다.
 
 ```bash
-python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl \
+python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl \
   "$PWD/docs/superpowers/specs/2026-12-05-issue-337-test-locks-design.md" "$ACREPORT"
 ```
 

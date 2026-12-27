@@ -16,7 +16,7 @@
 
 경로는 따로 적지 않으면 `plugins/quality-gates/` 아래다. `SKILL` 은 `skills/quality-pipeline/SKILL.md` 다.
 
-- 자리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-quality-gates`, 브랜치는 `feature/stale-quality-gates` 다. 이 worktree 밖의 git 은 조작하지 않는다.
+- 자리는 `.claude/worktrees/stale-quality-gates`, 브랜치는 `feature/stale-quality-gates` 다. 이 worktree 밖의 git 은 조작하지 않는다.
 - 금지: 공유 임시 폴더 glob 삭제 · git stash · 다른 worktree 의 git · HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기. 커밋은 pathspec.
 - 설계문서와 처분표는 고치지 않는다. 틀린 것을 찾으면 결과 파일에 적는다. 리더가 설계문서를 고칠 수 있으니 되돌리지도 않는다.
 - `shared/` 에서는 `shared/worktree/qg-worktree.sh` 와 `shared/tests/test_switch_tables.sh` 만 고친다. `shared/test-selection/diff-test-results.py` 와 결과 파일의 꼴은 고치지 않는다.
@@ -26,9 +26,9 @@
 - 테스트 앞에서 `docs/testing.md`, 플러그인 파일 앞에서 `docs/plugin-authoring.md` 를 읽는다. 고치기 전에 지금 코드에서 그 결함을 다시 본다.
 - 테스트는 고친 파일을 덮는 것만, 하나씩 돌린다. 앞에 `PYTHONDONTWRITEBYTECODE=1` 을 붙이고 `TMPDIR` 은 레포 밖에 둔다(레포 안이면 테스트 몇 칸이 거짓으로 실패한다).
 - 전체 스위트는 이 계획에서 돌리지 않는다. 머지 전에 리더가 한 번 돌린다. 돌려야 할 일이 생기면 오직 이 꼴이고, 하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <담당자 이름> --wait 1800 -- bash -c '<스위트 명령>'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <담당자 이름> --wait 1800 -- bash -c '<스위트 명령>'`
   `run-all.sh` 에 목록을 주면 「목록을 읽지 못했다」 알림이 없는지 먼저 본다. 나오면 전체가 돈다.
-- 하위 agent 를 띄울 때마다 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/model_tier.py tier <top|strong|standard|light> --leader <리더 모델>` 로 모델과 추론 강도를 읽어 Agent 호출의 `model` · `effort` 에 싣는다. superpowers 의 cheapest/fast 는 표준, standard/mid-tier 는 센(strong), most capable 은 최상이고, 한 칸 위는 표준 → 센 → 최상이다. 못 읽으면 두 칸을 빼고 사유 줄을 보인다. 등급을 옮기면 한 줄로 알린다. 가벼운(light)은 사람이 명시한 일에만, 리더 모델보다 높은 모델은 사용자가 말한 일에만 쓴다.
+- 하위 agent 를 띄울 때마다 `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/model_tier.py tier <top|strong|standard|light> --leader <리더 모델>` 로 모델과 추론 강도를 읽어 Agent 호출의 `model` · `effort` 에 싣는다. superpowers 의 cheapest/fast 는 표준, standard/mid-tier 는 센(strong), most capable 은 최상이고, 한 칸 위는 표준 → 센 → 최상이다. 못 읽으면 두 칸을 빼고 사유 줄을 보인다. 등급을 옮기면 한 줄로 알린다. 가벼운(light)은 사람이 명시한 일에만, 리더 모델보다 높은 모델은 사용자가 말한 일에만 쓴다.
 - 커밋 설명은 한국어, Conventional Commits 다. 본문 끝에 두 줄을 둔다: `Spec: docs/superpowers/specs/2026-12-24-quality-gates-cleanup-design.md` · `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 - push · PR 열기 · 로드맵 · 이슈 · 머지는 리더와 사용자 몫이다.
 
@@ -266,7 +266,7 @@ assert_eq "$?" "2" "값이 빠지면 지금처럼 2"
 | `switches.md` | `…_DISABLE_SPEC_CONFORMANCE` 행이 없다 |
 
 - [ ] **Step 5: 남의 폴더 삭제를 재현한다.** 임시 폴더의 시험 레포에서만 돌린다. 실제 레포나 worktree 에서 재현하지 않는다.
-  Run: `bash /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/relay/E4/repro-worktree-remove.sh <빈 임시 폴더> "$PWD/plugins/quality-gates/scripts/qg-worktree.sh"`
+  Run: `bash .claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/relay/E4/repro-worktree-remove.sh <빈 임시 폴더> "$PWD/plugins/quality-gates/scripts/qg-worktree.sh"`
   Expected: `remove rc=0` 과 `No such file or directory`(남의 폴더가 지워졌다). 2026-12-25 에 두 브랜치의 끝에서도 이렇게 나왔다.
 
 ### Task 8: 자기 사본만 치운다 — `qg-worktree.sh` (AC3 · AC6 의 주인 기록)
@@ -425,7 +425,7 @@ assert_eq "$?" "2" "값이 빠지면 지금처럼 2"
   - 설계문서 `## 있는 것 검토` 가 고른 것을 실제로 썼는가. `without_repo_env` 는 과제 8 Step 5 의 까닭도 싣는다.
   - 과제 사이: 과제 2 의 값을 과제 9 의 펜스가 그대로 받는가 · 메모(과제 6)가 실행 임시 폴더 지우기(과제 10)보다 먼저 지워지는가 · 어느 경로로 끝나도 남의 폴더에 닿지 않는가.
 - [ ] **Step 5: 미룸을 올린다.** 미룸 · 빠짐 · 리뷰 후속은 설계문서의 `## 미룸` 표에 올릴 글로 리더에게 보낸다. 이 단계의 담당자가 설계문서를 직접 고치지 않는다.
-- [ ] **Step 6: 구현 대조를 돌린다.** PR 을 만들기 전에 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-quality-gates-cleanup-design.md <Step 4 의 보고 파일>` 을 돌리고, 경고를 그대로 리더에게 보내 사용자에게 보이게 한다.
+- [ ] **Step 6: 구현 대조를 돌린다.** PR 을 만들기 전에 `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-quality-gates-cleanup-design.md <Step 4 의 보고 파일>` 을 돌리고, 경고를 그대로 리더에게 보내 사용자에게 보이게 한다.
 - [ ] **Step 7: 넘긴다.** 전체 테스트 · qg 리뷰 · PR 은 리더가 한다. 보고에 두 가지를 적는다: 판을 올릴 플러그인은 둘(quality-gates · spec-distill)이다 · 실제 실행으로 볼 것은 trivia 실행의 판정 줄과 기본 범위의 알림이다.
 
 ## PR 2 의 몫

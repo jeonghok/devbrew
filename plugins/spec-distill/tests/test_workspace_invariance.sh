@@ -235,7 +235,7 @@ g "$TW" add -A && g "$TW" commit -qm docs && g "$TW" push -q origin trunk && g "
 g "$TW" switch -q -c feature/r1 && printf 'a\n' > "$TW/src-a.txt" && g "$TW" add -A && g "$TW" commit -qm r1
 out="$(cd "$TW" && python3 "$RD" default-branch --check-remote 2>&1)"; rc=$?
 assert_eq "$rc:$out" "0:trunk" "trunk: 기본 브랜치는 trunk(원격과 같다)"
-line="$(cd "$TW" && python3 "$S/control_plane.py" statusline </dev/null 2>&1)"
+line="$(cd "$TW" && python3 "$SD/tests/fixtures/statusline_long.py" "$S/control_plane.py" </dev/null 2>&1)"
 assert_contains "$line" "기본 브랜치 trunk" "trunk 상태줄: 기본 브랜치 이름"
 assert_contains "$line" "rm · 설계 1 · " "trunk 상태줄: 로드맵을 셌다(진행 중인 에픽 하나)"
 out="$(cd "$TW" && python3 "$CL" roadmaps 2>&1)"; rc=$?
@@ -278,7 +278,7 @@ out="$(cd "$PW" && python3 "$CL" roadmaps 2>&1)"; rc=$?
 assert_eq "$rc" "0" "plan/: 로드맵 찾기 rc 0"
 assert_contains "$out" "plan/roadmaps/pl/roadmap.md" "plan/: 설정 폴더의 로드맵을 찾는다"
 assert_not_contains "$out" "$RM" "plan/: 기본 폴더의 로드맵은 찾지 않는다"
-line="$(cd "$PW" && python3 "$S/control_plane.py" statusline </dev/null 2>&1)"
+line="$(cd "$PW" && python3 "$SD/tests/fixtures/statusline_long.py" "$S/control_plane.py" </dev/null 2>&1)"
 assert_contains "$line" "pl · " "plan/ 상태줄: 설정 폴더의 로드맵을 셌다"
 assert_not_contains "$line" "rm · " "plan/ 상태줄: 기본 폴더의 미끼는 세지 않는다"
 out="$(cd "$PW" && python3 "$RD" get intent_dir 2>/dev/null)"

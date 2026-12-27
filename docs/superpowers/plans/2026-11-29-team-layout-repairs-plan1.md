@@ -23,7 +23,7 @@
 - 뒤집히는 테스트: 기존 단언이 붉어지면 `.claude/e4-plan1/flipped-tests.md`(git 이 추적하지 않는다 — `.claude/*` 는 무시된다)의 표에 한 줄을 적고 고친다. 칸: `테스트 파일:줄과 단언 | 바꾼 조각 번호 | 옛 기대값 → 새 기대값 | 지우거나 느슨하게 했나`. 이 계획의 조각이 정한 동작 변화로 설명되지 않는 붉음은 고치지 않고 멈춰 리더에게 돌려보낸다. 픽스처만 고친 것(예: `job new` 앞에 브랜치를 체크아웃)도 적는다.
 - 단언을 지우거나 줄여야 하면(같음 → 포함 · 수를 세는 단언 빼기 · 케이스 지우기 · 합치기) 위 표에 적고 넘어가지 않는다 — 멈추고 `docs/testing.md` 「지우기 · 합치기 · 줄이기의 승인과 기록」 의 다섯 칸(테스트(파일과 케이스) · 판정(「값 대비 비용」 의 어느 줄) · 지키던 것 · 겹침 상대를 열어 봤는가 · 보안 확인이 섞였는가(섞였으면 줄 범위)) 표를 리더에게 돌려보낸다. 사용자 승인 뒤에 지운다. 기대값만 바뀌는 뒤집기는 위 표에 적는다.
 - 과제 구현 agent 는 전체 스위트를 돌리지 않는다 — 과제 경계에서는 그 과제의 「돌릴 락」 만 돈다. 전체 스위트는 머지 전 대조에서 한 번이고, 손으로 돌려야 하면 이 줄만 쓴다(지휘자 대조와 같은 공유 잠금):
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.5"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner e4-plan1 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/9.3.5"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner e4-plan1 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
   못 잡으면 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에 이 줄과 경로를 그대로 싣는다.
 - 새 파이썬 파일은 파일 입출력에 `encoding="utf-8"` 을 적고, 과제 경계에서 `shared/tests/test_no_new_duplication.sh` · `test_python_floor.sh` · `test_inline_python_isolated.sh` · `test_plugin_root_no_cwd_fallback.sh` 를 돌린다. 새 셸 테스트 파일은 `chmod +x` 하고 `git ls-files -s` 로 100755 를 확인한다.
 - bash 3.2: `$var` 바로 뒤에 한글 · 「」 가 오면 `${var}` 로 쓴다. 셸 테스트는 `bash <파일>` 로 돌린다(zsh 가 아니다).
@@ -709,7 +709,7 @@ git -C <worktree> commit -m "chore(spec-distill): 판을 올리고 계획 1 의 
 - [ ] **Step 4: 미룸을 올리고 커버리지를 본다**
 
 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리고 커밋한다(있을 때만). PR 을 만들기 전에:
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.5/scripts/check_bundle_coverage.py --impl <worktree>/docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md <worktree>/.claude/e4-plan1/ac-report.md --acs "AC1~AC11 · AC36 · AC37"`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/9.3.5/scripts/check_bundle_coverage.py --impl <worktree>/docs/superpowers/specs/2026-11-25-team-layout-repairs-design.md <worktree>/.claude/e4-plan1/ac-report.md --acs "AC1~AC11 · AC36 · AC37"`
 Expected: 경고가 있으면 사용자에게 그대로 보인다. 전체 스위트는 이 과제가 돌리지 않는다 — 머지 전 대조(지휘자)가 공유 잠금 아래 한 번 돈다.
 
 사람에게 쓰는 글(PR 본문 · 보고)은 첫 줄에 상태, 번호 · 해시는 내용을 문장으로 먼저 쓰고 괄호 안에, 끝에 할 일(기본 하나 — 여럿이거나 병렬이면 밝힌다)이다. PR 본문에 적을 것:

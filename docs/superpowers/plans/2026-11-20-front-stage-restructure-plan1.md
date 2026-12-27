@@ -31,7 +31,7 @@
 - **편집 자리 찾기.** 기본 브랜치가 이 계획을 쓴 뒤에도 움직인다(옆 로드맵의 PR 이 열려 있다). 과제의 편집 자리는 줄 번호가 아니라 그때 grep 해서 찾는 글자로 적었다. 이름 · 낱말을 바꾸는 과제는 바꾸기 직전에 대상 목록을 다시 낸다.
 - **셸.** 새 셸 테스트와 펜스는 macOS `/bin/bash` 3.2 에서 돈다 — `$var` 바로 뒤에 한글 글자가 오면 `${var}` 로 쓴다. 새 셸 테스트는 `chmod +x` 하고 `git ls-files -s` 로 100755 를 확인한다. Python 은 `encoding="utf-8"` 를 명시하고 `python3` 리터럴로 부른다. 변이 시험 전에는 커밋하고, 복원은 `git checkout HEAD -- <파일>` 뒤 `git diff HEAD --stat` 이 빈지 본다. Python 변이는 `PYTHONDONTWRITEBYTECODE=1` 로 돌린다.
 - **전체 스위트**는 이 줄로만 돌린다(공유 잠금 — 못 잡으면 주인 · 잡은 시각을 보고한다):
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <실행자 이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.14.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <실행자 이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
   SDD 구현자에게는 전체 스위트를 맡기지 않는다 — 과제마다 그 과제의 테스트만 돌리고, 전체 스위트는 과제 14 에서 한 번 돈다.
 
 ## 옆 로드맵이 예약한 파일 — 이 계획이 고치는 것
@@ -717,7 +717,7 @@ Run → FAIL.
 
 - [ ] **Step 4: 마지막 전체 리뷰에 AC 목록을 싣는다** — 고른 실행 방식의 마지막 전체 리뷰(SDD 의 최종 리뷰 또는 Native 의 한 번 리뷰)에 설계문서 `## Acceptance Criteria` 의 이 계획 몫(AC1–AC19 · AC36 · AC37 · AC39 · AC40)을 글자 그대로 싣고, 리뷰가 AC 마다 한 줄씩 `AC1: 구현됨 — <근거>` 꼴(판정은 구현됨 · 미룸 · 빠짐 가운데 하나)로 보고하게 한다. AC37 · AC40 · AC36 은 이 계획 몫만 판정한다(계획 2 · 3 · 4 몫은 「다른 계획」 으로 적는다). 리뷰에 끝에서 끝 흐름(context-build 의 커밋 → 로드맵 잡기 진입 → 표 → 생성 → 커밋 → PR)과 과제 사이 이음매(과제 7 의 펜스 이름과 과제 12 의 표지 바꿈 · 과제 9 의 커밋 펜스와 과제 10 의 거절 갈래)를 따로 물어라. 계획이 적은 테스트 코드는 「계획이 적은 코드」 라고 리뷰어에게 알린다. 보고를 git 이 추적하지 않는 파일에 적는다.
 
-- [ ] **Step 5: 미룸을 올리고 대조를 돌린다** — 판정이 미룸 · 빠짐인 AC 와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리는 커밋을 한다(`docs(spec): …`). PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md <보고 파일 경로>` 를 돌려 경고를 사용자에게 보인다.
+- [ ] **Step 5: 미룸을 올리고 대조를 돌린다** — 판정이 미룸 · 빠짐인 AC 와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리는 커밋을 한다(`docs(spec): …`). PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md <보고 파일 경로>` 를 돌려 경고를 사용자에게 보인다.
 
 - [ ] **Step 6: PR 본문 재료를 모은다** — 보안 리뷰 대상(과제 3 의 앞뒤 규칙 대조) · 경로 게이트를 넓히지 않았다는 것 · quality-gates 판을 올리지 않은 이유(주석만) · 줄 수 앞뒤 · 옆 로드맵에 알린 파일 · 「나눈다」 선택지 글자를 계획이 정했다는 것 · 홀로 쓰인 영어 `interview` 를 일반 명사로 보고 남긴 줄과 이유(`en-kept.txt` — 사용자 결정 「단계를 가리키면 바꾼다」 의 적용 기록). push 와 PR 은 지휘자가 한다.
 

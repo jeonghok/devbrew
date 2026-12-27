@@ -574,7 +574,7 @@ evidence:
 
 ### 조사 2 — repo-researcher · R1 · 묶음 1
 ~~~~
-구역 「첫 문서와 규칙 문서」 조사 결과다. 항목 26개이고 읽기만 했다(고친 파일 없음). 레포 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고 아래 경로는 모두 이 루트 상대다. 테스트와 명령은 돌리지 않았다. 「통과한다 · 공허하다」 는 코드를 읽은 판단이다.
+구역 「첫 문서와 규칙 문서」 조사 결과다. 항목 26개이고 읽기만 했다(고친 파일 없음). 레포 루트는 `.claude/worktrees/stale-drift-cleanup` 이고 아래 경로는 모두 이 루트 상대다. 테스트와 명령은 돌리지 않았다. 「통과한다 · 공허하다」 는 코드를 읽은 판단이다.
 
 ```yaml
 repo_claims:
@@ -996,7 +996,7 @@ unanswered: "옛 GitHub 이름(Jeongho-K)이 새 이름으로 넘어가는지, /
 
 ### 조사 3 — repo-researcher · R1 · 묶음 1
 ~~~~
-경로는 모두 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup/` 기준 상대경로다. 도구가 읽기 · 검색뿐이라 테스트와 훅은 실행하지 않았다. 동작에 대한 말은 모두 코드를 읽고 낸 것이다.
+경로는 모두 `.claude/worktrees/stale-drift-cleanup/` 기준 상대경로다. 도구가 읽기 · 검색뿐이라 테스트와 훅은 실행하지 않았다. 동작에 대한 말은 모두 코드를 읽고 낸 것이다.
 
 ```yaml
 repo_claims:
@@ -1308,7 +1308,7 @@ unanswered: "테스트가 지금 통과하는지와 훅의 실제 출력은 돌�
 ### 조사 4 — repo-researcher · R1 · 묶음 1
 ~~~~
 구역 「quality-gates 문서와 agent」 조사 결과다. 읽기 · 검색만 했고 테스트나 스크립트는 돌리지 않았다. 기준은 quality-gates 19.11.1 이고, `id` 는 임시값이다.
-레포 루트: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` (아래 path 는 모두 여기 기준)
+레포 루트: `.claude/worktrees/stale-drift-cleanup` (아래 path 는 모두 여기 기준)
 
 ```yaml
 repo_claims:
@@ -2247,7 +2247,7 @@ unanswered: "아래 「못 본 것」 의 스크립트와 SKILL 의 대조는 �
 
 ### 조사 6 — repo-researcher · R1 · 묶음 1
 ~~~~
-구역 「문서 리뷰 엔진」 조사 결과. 읽기와 검색만 했고 스크립트 · 테스트는 돌리지 않았다. `path` 는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 기준 상대경로다.
+구역 「문서 리뷰 엔진」 조사 결과. 읽기와 검색만 했고 스크립트 · 테스트는 돌리지 않았다. `path` 는 `.claude/worktrees/stale-drift-cleanup` 기준 상대경로다.
 
 ```yaml
 repo_claims:
@@ -3130,7 +3130,7 @@ unanswered: "옛 인자 · 옛 표지(RC26 · RC27)를 아직 만나는 사용�
 ### 조사 8 — repo-researcher · R1 · 묶음 1
 ~~~~
 구역 「spec-distill 문서와 agent」 조사 결과다. 읽기만 했고 고친 것은 없다. 셸이 없어 테스트는 돌리지 않았다.
-경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 기준 상대경로이고, 줄 번호는 지금 브랜치(78fedff97) 기준이다.
+경로는 `.claude/worktrees/stale-drift-cleanup` 기준 상대경로이고, 줄 번호는 지금 브랜치(78fedff97) 기준이다.
 
 ```yaml
 repo_claims:
@@ -3425,7 +3425,7 @@ unanswered: 이 플러그인 안에 Law · P · AP · C 번호를 정의하는 �
 
 ### 조사 9 — repo-researcher · R1 · 묶음 1
 ~~~~
-구역 「앞단 skill」 조사 결과다. 레포 뿌리(아래 `path` 의 기준): `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup`
+구역 「앞단 skill」 조사 결과다. 레포 뿌리(아래 `path` 의 기준): `.claude/worktrees/stale-drift-cleanup`
 방법: Read · Grep · Glob 만 썼다. 스크립트와 테스트는 하나도 돌리지 않았고, 스크립트 대조는 구현을 읽어서 했다. 바꾼 파일은 없다.
 
 ```yaml
@@ -3848,7 +3848,7 @@ unanswered: "글에 적힌 스크립트 호출이 실제로 도는지는 답하�
 
 ### 조사 10 — repo-researcher · R1 · 묶음 1
 ~~~~
-조사 구역은 「리뷰 skill 둘」이다. 작업 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 이 루트 기준 상대경로다. 읽기와 Grep 으로만 확인했다(Bash 가 없어 스크립트를 실행하지 않았다).
+조사 구역은 「리뷰 skill 둘」이다. 작업 루트는 `.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 이 루트 기준 상대경로다. 읽기와 Grep 으로만 확인했다(Bash 가 없어 스크립트를 실행하지 않았다).
 
 ```yaml
 repo_claims:
@@ -4205,7 +4205,7 @@ unanswered: "펜스를 실제로 돌린 결과는 답하지 못했다 — 스크
 
 ### 조사 11 — repo-researcher · R1 · 묶음 1
 ~~~~
-기준 절대경로: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup/` (아래 `path` 는 이 자리의 상대경로). `SD` = `plugins/spec-distill`.
+기준 절대경로: `.claude/worktrees/stale-drift-cleanup/` (아래 `path` 는 이 자리의 상대경로). `SD` = `plugins/spec-distill`.
 Read · Grep · Glob 으로만 조사했다. 명령과 테스트는 돌리지 않았고 고친 파일은 없다.
 `held_by` 의 「E5」 · 「E6」 은 로드맵 `docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` 의 에픽이다.
 
@@ -4640,7 +4640,7 @@ unanswered: "team 형식은 이 레포에서 한 번도 쓰이지 않아, RC1–
 
 ### 조사 12 — repo-researcher · R1 · 묶음 1
 ~~~~
-구역 「spec-distill 지휘 · 로드맵 스크립트」 조사 보고. 읽기만 했고, 테스트나 명령은 돌리지 않았다. 작업 뿌리는 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup 이고, 아래 `path` 는 그 뿌리 기준 상대경로다. 파일 이름만 적은 자리는 모두 `plugins/spec-distill/scripts/` 아래다.
+구역 「spec-distill 지휘 · 로드맵 스크립트」 조사 보고. 읽기만 했고, 테스트나 명령은 돌리지 않았다. 작업 뿌리는 .claude/worktrees/stale-drift-cleanup 이고, 아래 `path` 는 그 뿌리 기준 상대경로다. 파일 이름만 적은 자리는 모두 `plugins/spec-distill/scripts/` 아래다.
 
 ```yaml
 repo_claims:
@@ -5057,7 +5057,7 @@ unanswered: "옛 형식 이월 갈래(RC27)가 아직 필요한지는 실제 상
 
 ### 조사 13 — repo-researcher · R1 · 묶음 1
 ~~~~
-레포 루트(아래 `path` 는 모두 여기 기준): `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup`
+레포 루트(아래 `path` 는 모두 여기 기준): `.claude/worktrees/stale-drift-cleanup`
 
 읽기와 grep 으로만 봤다. 테스트와 스크립트는 돌리지 않았다(실행 도구 없음). 「호출자 없음」 은 plugins · shared · tools 의 글과 코드를 이름으로 찾은 결과다.
 
@@ -5449,7 +5449,7 @@ unanswered: "옛 seed 로 시작하는 길을 실제로 쓰는 곳이 남았는�
 ### 조사 14 — repo-researcher · R1 · 묶음 1
 ~~~~
 조사 구역은 「옛 형식을 받는 길」이다. Read · Grep · Glob 로만 봤고, 스크립트와 테스트는 돌리지 않았다. 고친 파일은 없다.
-레포 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이다. 「이 기계」 는 본 checkout `/Users/jeonghokim/Downloads/devbrew/.claude/` 를 뜻한다.
+레포 루트는 `.claude/worktrees/stale-drift-cleanup` 이다. 「이 기계」 는 본 checkout `.claude/` 를 뜻한다.
 각 항목의 claim 은 목적 · 들어온 판, evidence 는 만드는 쪽 · 남은 자료, fix 는 걷는 조건이다. 판 날짜는 CHANGELOG 에서 읽었다.
 
 ```yaml
@@ -5832,7 +5832,7 @@ unanswered: "다른 레포 · 다른 기계에 옛 설정 키, 넘기지 않은 
 ### 조사 15 — repo-researcher · R1 · 묶음 1
 ~~~~
 구역 「shared 정본」 조사 결과입니다. 읽기와 이름 찾기로만 확인했고, 테스트와 스크립트는 하나도 돌리지 않았습니다. 바꾼 파일은 없습니다.
-경로는 모두 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup/` 기준 상대 경로입니다.
+경로는 모두 `.claude/worktrees/stale-drift-cleanup/` 기준 상대 경로입니다.
 
 ```yaml
 repo_claims:
@@ -6130,7 +6130,7 @@ unanswered: "심볼릭 링크가 정말 링크인지와 어디를 가리키는�
 
 ### 조사 16 — repo-researcher · R1 · 묶음 1
 ~~~~
-구역 「tools 와 테스트 규칙」 조사 결과입니다. `path` 는 작업 트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 기준 상대경로입니다. Read · Grep · Glob 으로만 확인했고, 테스트나 스크립트는 하나도 실행하지 않았습니다.
+구역 「tools 와 테스트 규칙」 조사 결과입니다. `path` 는 작업 트리 `.claude/worktrees/stale-drift-cleanup` 기준 상대경로입니다. Read · Grep · Glob 으로만 확인했고, 테스트나 스크립트는 하나도 실행하지 않았습니다.
 
 ```yaml
 repo_claims:
@@ -6442,7 +6442,7 @@ unanswered: "removed-tests.md 306 · 307행의 pre_write_stop_action · pre_writ
 ### 조사 17 — repo-researcher · R1 · 묶음 1
 ~~~~
 구역 「quality-gates 테스트 앞 절반」 조사 결과다. 테스트는 한 번도 돌리지 않았다(셸 없음). 전부 읽기와 검색으로 확인했다.
-워크트리 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup (`path` 는 여기서부터의 상대경로)
+워크트리 루트: .claude/worktrees/stale-drift-cleanup (`path` 는 여기서부터의 상대경로)
 
 ```yaml
 repo_claims:
@@ -6975,7 +6975,7 @@ unanswered: "테스트를 돌리지 않아 지금 통과하는지, 「늘 통과
 
 ### 조사 18 — repo-researcher · R1 · 묶음 1
 ~~~~
-조사 방법: 파일 읽기와 이름 검색만 했다. 테스트는 하나도 실행하지 않았다. 아래 경로는 모두 레포 상대경로이고, 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이다.
+조사 방법: 파일 읽기와 이름 검색만 했다. 테스트는 하나도 실행하지 않았다. 아래 경로는 모두 레포 상대경로이고, 루트는 `.claude/worktrees/stale-drift-cleanup` 이다.
 
 ```yaml
 repo_claims:
@@ -7450,7 +7450,7 @@ unanswered: "테스트를 돌리지 않아 「늘 통과한다」는 판정은 �
 ### 조사 19 — repo-researcher · R1 · 묶음 1
 ~~~~
 구역 「spec-distill 테스트 1/4」 조사 결과. 읽기만 했고 테스트는 돌리지 않았다(실행 도구 없음).
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup (아래 `path` 는 레포 상대경로). 줄 번호는 보조다.
+레포 루트: .claude/worktrees/stale-drift-cleanup (아래 `path` 는 레포 상대경로). 줄 번호는 보조다.
 
 ```yaml
 repo_claims:
@@ -7886,7 +7886,7 @@ unanswered: "RC30 의 §7 제거 사례가 test_check_brief.sh 뒤쪽에 있는�
 
 ### 조사 20 — repo-researcher · R1 · 묶음 1
 ~~~~
-구역 「spec-distill 테스트 2/4」(`test_conducting_loop.sh` ~ `test_job_results.sh`, 58개) 조사 보고다. 읽기만 했고 테스트는 돌리지 않았다(실행 도구 없음). 레포 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고, 아래 `path` 는 그 아래 상대경로다. 짧게 적은 테스트 이름은 모두 `plugins/spec-distill/tests/` 아래다.
+구역 「spec-distill 테스트 2/4」(`test_conducting_loop.sh` ~ `test_job_results.sh`, 58개) 조사 보고다. 읽기만 했고 테스트는 돌리지 않았다(실행 도구 없음). 레포 루트는 `.claude/worktrees/stale-drift-cleanup` 이고, 아래 `path` 는 그 아래 상대경로다. 짧게 적은 테스트 이름은 모두 `plugins/spec-distill/tests/` 아래다.
 
 ```yaml
 repo_claims:
@@ -8267,7 +8267,7 @@ unanswered: "지금 스위트가 초록인지, 공허하다고 본 단언이 변
 ~~~~
 구역 「spec-distill 테스트 3/4」 (`test_leader_seat.py` – `test_reviewing_brief_residue.sh`) 조사 보고.
 읽기만 했다. 실행 도구가 없어 테스트를 돌리지 않았다. 「통과한다 · 깨진다」 는 모두 코드를 읽고 한 말이다.
-레포 루트: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup`. 아래 `path` · `evidence` 는 이 루트 기준이고, 폴더 없이 적은 테스트 이름은 `plugins/spec-distill/tests/` 아래다.
+레포 루트: `.claude/worktrees/stale-drift-cleanup`. 아래 `path` · `evidence` 는 이 루트 기준이고, 폴더 없이 적은 테스트 이름은 `plugins/spec-distill/tests/` 아래다.
 
 ```yaml
 repo_claims:
@@ -8673,7 +8673,7 @@ unanswered: "아래 「못 본 것」 의 파일은 여섯 물음에 끝까지 �
 
 ### 조사 22 — repo-researcher · R1 · 묶음 1
 ~~~~
-구역 「spec-distill 테스트 4/4」 보고. 레포 루트는 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup 이고, `path` 칸은 계약대로 repo 상대경로다. 읽기와 검색만 했고 테스트는 하나도 돌리지 않았다. 「늘 통과한다」 는 말은 모두 코드를 읽고 한 판단이다. 아래에서 `T/` 는 `plugins/spec-distill/tests/` 다(claim · evidence 안에서만).
+구역 「spec-distill 테스트 4/4」 보고. 레포 루트는 .claude/worktrees/stale-drift-cleanup 이고, `path` 칸은 계약대로 repo 상대경로다. 읽기와 검색만 했고 테스트는 하나도 돌리지 않았다. 「늘 통과한다」 는 말은 모두 코드를 읽고 한 판단이다. 아래에서 `T/` 는 `plugins/spec-distill/tests/` 다(claim · evidence 안에서만).
 
 ```yaml
 repo_claims:
@@ -9172,7 +9172,7 @@ unanswered: "로드맵 2026-10-11-persistent-explore-pm-decompose 가 닫혔다�
 
 ### 조사 23 — repo-researcher · R1 · 묶음 1
 ~~~~
-레포 루트(절대경로): /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup — 아래 `path` 는 모두 이 루트 기준이다.
+레포 루트(절대경로): .claude/worktrees/stale-drift-cleanup — 아래 `path` 는 모두 이 루트 기준이다.
 읽기 대조만 했다. 테스트는 한 번도 돌리지 않았다(Bash 없음).
 
 ```yaml
@@ -9454,7 +9454,7 @@ unanswered: "흡수 · 강제 · degrade 를 세는 옛 CLAUDE.md 규정이 다�
 ~~~~
 # 구역 「shared 테스트 2/2」 조사 결과
 
-읽기와 Grep · Glob 만 썼다. 테스트는 하나도 돌리지 않았다. 레포 뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고 `path` 는 그 상대 경로다. `held_by: "없음"` 은 `.claude/survey-2026-12-23/{prs,issues}/*.md` 에서 해당 낱말 · 파일 이름을 grep 해 겹치는 항목을 찾지 못했다는 뜻이다.
+읽기와 Grep · Glob 만 썼다. 테스트는 하나도 돌리지 않았다. 레포 뿌리는 `.claude/worktrees/stale-drift-cleanup` 이고 `path` 는 그 상대 경로다. `held_by: "없음"` 은 `.claude/survey-2026-12-23/{prs,issues}/*.md` 에서 해당 낱말 · 파일 이름을 grep 해 겹치는 항목을 찾지 못했다는 뜻이다.
 
 ```yaml
 repo_claims:
@@ -9953,7 +9953,7 @@ unanswered: "테스트를 돌리지 않아 「지금 통과하는가」 는 답�
 ~~~~
 조사 구역은 「정의 없는 번호와 이름」이다. Read · Grep · Glob 만 썼고 테스트는 돌리지 않았다. 파일도 고치지 않았다.
 
-자리 수는 **맞은 줄 수**다(CHANGELOG 제외). Grep 이 심볼릭 링크를 건너뛰므로 플러그인 쪽 수는 하한이다. 경로는 모두 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup/` 아래 상대경로다.
+자리 수는 **맞은 줄 수**다(CHANGELOG 제외). Grep 이 심볼릭 링크를 건너뛰므로 플러그인 쪽 수는 하한이다. 경로는 모두 `.claude/worktrees/stale-drift-cleanup/` 아래 상대경로다.
 
 ## 종류별 표
 
@@ -10352,7 +10352,7 @@ unanswered: "지난 설계 번호마다 그 설계문서에 실제 정의가 있
 
 ### 조사 26 — repo-researcher · R1 · 묶음 1
 ~~~~
-읽기만 했다. 돌린 테스트나 스크립트는 없고 바꾼 파일도 없다. `path` 는 레포 상대경로이고, 레포 루트는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이다.
+읽기만 했다. 돌린 테스트나 스크립트는 없고 바꾼 파일도 없다. `path` 는 레포 상대경로이고, 레포 루트는 `.claude/worktrees/stale-drift-cleanup` 이다.
 
 세 락이 이미 막는 것:
 - `test_no_new_duplication.sh`: `plugins/` · `shared/` 의 **서로 다른 파일**에 20줄 이상 완전히 같은 블록이 있으면 실패한다. fixtures · mocks · harness 는 뺀다.
@@ -10862,7 +10862,7 @@ unanswered: "락이 지금 통과하는지, copy-of 사본의 바이트와 심�
 
 ### 조사 27 — repo-researcher · R1 · 묶음 1
 ~~~~
-레포 뿌리: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` (아래 `path` 는 이 뿌리 기준 상대경로)
+레포 뿌리: `.claude/worktrees/stale-drift-cleanup` (아래 `path` 는 이 뿌리 기준 상대경로)
 
 방법: 읽기 · 검색만 했다. 상태 계산 스크립트나 테스트를 돌린 것은 없다. (가)의 원인도 파서 코드와 로드맵 글을 눈으로 견준 결과다.
 
@@ -11215,7 +11215,7 @@ unanswered: "RC1 을 고친 뒤 상태 계산이 실제로 풀리는지(실행 �
 
 ### 조사 28 — repo-researcher · R1 · 묶음 1
 ~~~~
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup (아래 path 는 이 루트 기준). 읽기만 했고 테스트는 돌리지 않았다(Bash 없음).
+레포 루트: .claude/worktrees/stale-drift-cleanup (아래 path 는 이 루트 기준). 읽기만 했고 테스트는 돌리지 않았다(Bash 없음).
 
 ```yaml
 repo_claims:
@@ -11526,7 +11526,7 @@ unanswered: "이름을 적은 기록물 인용은 모두 파일이 있었다(예
 
 ### 조사 29 — repo-researcher · R1 · 묶음 1
 ~~~~
-레포 루트: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup`. 아래 경로는 모두 여기 기준 상대경로다. Read · Grep · Glob 만 썼다. 테스트는 돌리지 않았고 파일도 바꾸지 않았다.
+레포 루트: `.claude/worktrees/stale-drift-cleanup`. 아래 경로는 모두 여기 기준 상대경로다. Read · Grep · Glob 만 썼다. 테스트는 돌리지 않았고 파일도 바꾸지 않았다.
 
 ## 판정 요약
 
@@ -13061,7 +13061,7 @@ unanswered: "#265 의 10 · 11 · 16 · 20, #266 의 7 · 11 · 23, D15 664행�
 ~~~~
 # 끝난 설계문서 11개의 `## 미룸` — 지금 상태
 
-경로는 모두 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup/` 아래다. 고친 파일은 없다.
+경로는 모두 `.claude/worktrees/stale-drift-cleanup/` 아래다. 고친 파일은 없다.
 
 **근거의 세기**
 - `[코드]`: 지금 파일을 직접 읽거나 grep 으로 확인했다.
@@ -13981,7 +13981,7 @@ unanswered: "선택 지적 목록이 PR 본문에만 있는 행(D2-14 · D5-3 ·
 ~~~~
 # `## 미룸` 조사 결과 — deferral-4 (설계문서 23개, 절을 모두 읽음)
 
-경로의 기준은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이다. 설계문서는 `docs/superpowers/specs/` 아래에 있다. 도구가 Read · Grep · Glob 뿐이라 테스트 실행 · git · GitHub 조회는 하지 않았다. 「끝남」 가운데 근거가 PR 번호뿐인 행은 `all-prs.tsv` 의 머지 표시까지만 본 것이다. 코드로 본 행에는 자리를 적었다.
+경로의 기준은 `.claude/worktrees/stale-drift-cleanup` 이다. 설계문서는 `docs/superpowers/specs/` 아래에 있다. 도구가 Read · Grep · Glob 뿐이라 테스트 실행 · git · GitHub 조회는 하지 않았다. 「끝남」 가운데 근거가 PR 번호뿐인 행은 `all-prs.tsv` 의 머지 표시까지만 본 것이다. 코드로 본 행에는 자리를 적었다.
 
 로드맵 줄임말은 이렇다.
 - **경제** = `2026-11-14-conductor-context-economy-brief`
@@ -14635,7 +14635,7 @@ repo_claims:
     decides: [OQ2, OQ4]
   - id: RC4
     path: ".claude/survey-2026-12-23/worktrees.tsv"
-    anchor: "2026-12-12	merged	main	dirty=0	-	/Users/jeonghokim/Downloads/devbrew"
+    anchor: "2026-12-12	merged	main	dirty=0	-	<레포 루트>"
     line: 115
     claim: "164행 중 merged 135, 그중 잠긴 4를 빼면 131이고 본 checkout 이 이 안에 든다. 오늘 날짜의 비교용 워크트리(133 · 135 · 139 · 140행)와, 미머지 워크트리를 품은 67행(안에 70행) · 89행(안에 132 · 159행)도 든다. 직접 셈. 추적되지 않는 조사 재료다."
     touches: []
@@ -14863,7 +14863,7 @@ OQ7: 받는 곳 없는 미룸 · 추천: 이 로드맵이 받아 정한다
 
 ### 조사 40 — repo-researcher · R3 · 묶음 5
 ~~~~
-작업 트리: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup (아래 경로는 모두 이 트리 기준 상대경로)
+작업 트리: .claude/worktrees/stale-drift-cleanup (아래 경로는 모두 이 트리 기준 상대경로)
 
 확인 방법: 읽기와 검색만 했다. 테스트와 스크립트는 돌리지 않았으므로, 동작에 관한 말은 코드를 읽고 판단한 것이다.
 줄임: `SD/` = plugins/spec-distill/, `QG/` = plugins/quality-gates/, `PI/` = plugins/project-init/, `specs/` = docs/superpowers/specs/, `roadmaps/` = docs/superpowers/roadmaps/
@@ -14978,7 +14978,7 @@ unanswered: "없음 — 다만 테스트를 돌리지 않아 04-RC4 · 16-RC16 �
 ### 조사 41 — repo-researcher · R3 · 묶음 5
 ~~~~
 표본 30개를 모두 원본 파일과 견줬다. Read · Grep · Glob 으로만 봤고, 테스트나 명령은 돌리지 않았다. 바꾼 파일은 없다.
-트리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이다. 아래 경로는 모두 이 뿌리에서 상대로 적었다.
+트리는 `.claude/worktrees/stale-drift-cleanup` 이다. 아래 경로는 모두 이 뿌리에서 상대로 적었다.
 
 ## ① 표
 
@@ -15102,7 +15102,7 @@ unanswered: "다른 서버 담당자가 `hc ls` 에 뜨는지(37-RC2), E4 의 �
 ~~~~
 # pr-leftovers-1.md(#502 – #346) 조사 — 미룬 일 가운데 맡은 곳 없이 남은 것
 
-경로는 모두 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup/` 기준이다. 파일은 1–1274줄 끝까지 읽었다. 테스트와 명령은 하나도 돌리지 않았다(읽기 도구만 있었다). 아래 판단은 코드를 읽은 것이다.
+경로는 모두 `.claude/worktrees/stale-drift-cleanup/` 기준이다. 파일은 1–1274줄 끝까지 읽었다. 테스트와 명령은 하나도 돌리지 않았다(읽기 도구만 있었다). 아래 판단은 코드를 읽은 것이다.
 
 ## ① 센 수
 
@@ -15346,7 +15346,7 @@ unanswered: "아래 ③ 의 아홉 묶음은 남아 있는지 가리지 못했�
 
 ### 조사 43 — repo-researcher · R3 · 묶음 5
 ~~~~
-레포 루트(모든 `path` 의 기준): `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup/`
+레포 루트(모든 `path` 의 기준): `.claude/worktrees/stale-drift-cleanup/`
 읽은 자료: `.claude/survey-2026-12-23/pr-leftovers-2.md` 전체와 out/34–37. 도구가 Read · Grep · Glob 뿐이라 명령 · 테스트는 돌리지 않았다. 아래 주장은 모두 코드를 읽은 결과이고, 재현한 것은 없다.
 
 ## ① 센 수
@@ -15597,7 +15597,7 @@ unanswered: "RC1 · RC2 · RC4 는 실제로 돌려 본 결과가 없고, RC11 �
 ~~~~
 # 닫힌 이슈 #337 · #268 이 받기로 한 일 — 지금 남은 것
 
-뿌리: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` (아래 `path` 는 모두 이 뿌리 기준). 코드 · 문서를 읽기만 했다. 테스트 · 명령은 돌리지 않았다.
+뿌리: `.claude/worktrees/stale-drift-cleanup` (아래 `path` 는 모두 이 뿌리 기준). 코드 · 문서를 읽기만 했다. 테스트 · 명령은 돌리지 않았다.
 
 ## 센 수
 
@@ -16010,7 +16010,7 @@ unanswered: "재료 253쌍의 줄 단위 갈래 수, 그리고 아래 확인 못
 
 ### 조사 48 — repo-researcher · R4 · 묶음 8
 ~~~~
-레포 뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 모두 그 기준 상대경로다. 읽기만 했다. 테스트 · git · GitHub 는 돌리지 못했다.
+레포 뿌리는 `.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 모두 그 기준 상대경로다. 읽기만 했다. 테스트 · git · GitHub 는 돌리지 못했다.
 
 **결론:** 새로 찾은 떠 있음은 여섯이다. 다섯은 PR #290 의 「잔여」 가 R2 로 넘긴 것이고(R2 는 머지됨), 하나는 #216 이 받는 곳 없이 적은 「후속」 이다. 크게 깨지는 동작은 없고, 대부분 사유나 부재를 틀리게 말하는 글이다.
 
@@ -16151,7 +16151,7 @@ unanswered: "PR 줄만으로 무엇을 고치라는 것인지 알 수 없는 조
 ~~~~
 # 「확인 못 함」 으로 남은 미룸의 지금 상태
 
-뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 모두 이 뿌리 기준입니다. 테스트나 명령은 하나도 돌리지 않았고, 모든 판정은 코드를 읽고 내린 것입니다.
+뿌리는 `.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 모두 이 뿌리 기준입니다. 테스트나 명령은 하나도 돌리지 않았고, 모든 판정은 코드를 읽고 내린 것입니다.
 
 ## 가른 수
 
@@ -16508,7 +16508,7 @@ unanswered: "원문이 트리에 없는 여덟 묶음은 가르지 못했고, �
 ~~~~
 # fixes-1.md 67개 — 「고치는 법」 이 설계 · 테스트와 부딪히는가
 
-- 뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 모두 이 뿌리 기준이다.
+- 뿌리는 `.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 모두 이 뿌리 기준이다.
 - 읽기(Read · Grep)만 했다. 테스트는 하나도 돌리지 않았다. 「붉어진다」 는 단언 글을 읽고 낸 판단이다.
 
 표에서 줄여 쓴 경로:
@@ -16750,7 +16750,7 @@ unanswered: "README:465 의 env 실측이 Bash 스크립트까지 본 것인지(
 ~~~~
 # fixes-2.md 66개 — 「고치는 법」 과 설계 · 테스트의 부딪힘
 
-- 표의 상대경로는 뿌리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup/` 기준이다.
+- 표의 상대경로는 뿌리 `.claude/worktrees/stale-drift-cleanup/` 기준이다.
 - 줄임: `SD` = `plugins/spec-distill`, `T` = `plugins/spec-distill/tests`, `SP` = `docs/superpowers/specs`, `CE` = `docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief`, `E2설계` = `SP/2026-11-24-leader-step-guides-restart-design.md`, `수리설계` = `SP/2026-11-25-team-layout-repairs-design.md`.
 - 읽기와 검색만 했다. 테스트는 돌리지 않았다. 열린 PR(#497 · #503 · #506 · #507 · #508 등)의 내용은 이 트리에서 볼 수 없었다.
 - 「없음」 은 찾은 범위에서 무는 설계 · 테스트가 없었다는 뜻이다. 조건이 있으면 근거 칸에 적었다.
@@ -16959,7 +16959,7 @@ unanswered: "열린 PR(#503 · #506 · #507 · #508 · #497)이 실제로 무엇
 ~~~~
 # fixes-3.md 39개 — 「고치는 법」 이 부딪히는 곳
 
-작업 트리: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup`. 아래 경로는 모두 이 뿌리 기준이다.
+작업 트리: `.claude/worktrees/stale-drift-cleanup`. 아래 경로는 모두 이 뿌리 기준이다.
 - `spd` = `plugins/spec-distill`, `specs` = `docs/superpowers/specs`, `D1208` = `docs/superpowers/specs/2026-12-08-intent-sync-rethink-design.md`
 - 읽기만 했고 테스트는 하나도 돌리지 않았다. 「붉어진다」 는 단언 글자를 읽고 낸 추론이다.
 
@@ -17163,7 +17163,7 @@ unanswered: "번호 체계를 남길지 걷을지, 10-RC2 의 설계 이유가 �
 fixes-4.md 40개를 모두 봤다. 부딪힘은 없음 21 · 테스트 4 · 설계 2 · 둘 다 13이고, 못 봄은 없다.
 
 - 테스트는 돌리지 않았다(도구가 읽기뿐). 모든 판정은 글자 대조다.
-- 뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이다. 아래 경로는 이 기준 상대경로다.
+- 뿌리는 `.claude/worktrees/stale-drift-cleanup` 이다. 아래 경로는 이 기준 상대경로다.
 - 줄임: SD = `plugins/spec-distill`, T = `SD/tests`, QG = `plugins/quality-gates`, SP = `docs/superpowers/specs`.
 
 ## 먼저 볼 것
@@ -17367,7 +17367,7 @@ unanswered: "35-RC7 은 같은 설계 안에 미룬 이유(RC14)와 허용하는
 ~~~~
 # 부딪힘 24항목 — 정한 사람과 뒤집힘
 
-뿌리: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` (아래 경로는 모두 이 뿌리 기준)
+뿌리: `.claude/worktrees/stale-drift-cleanup` (아래 경로는 모두 이 뿌리 기준)
 줄임: SP = `docs/superpowers/specs/`, QG = `plugins/quality-gates/`, SD = `plugins/spec-distill/`, T = `SD/tests/`
 S 번호는 이 로드맵의 결정이다(`docs/superpowers/intent/2026-12-23-stale-drift-cleanup-brief-context.state.md:98-110`, 모두 `source: chosen`).
 읽기만 했다. 테스트는 돌리지 않았다.
@@ -17379,7 +17379,7 @@ S 번호는 이 로드맵의 결정이다(`docs/superpowers/intent/2026-12-23-st
 | 묶음 | 항목 | 설계 문장 자리 | 정한 사람 · 근거 | 뒤집혔나 | 이유가 지금 서나 | 권함 |
 |---|---|---|---|---|---|---|
 | A e2e 시나리오 | 07-RC33 = 17-RC3 = 18-RC7 | `SP/2026-11-22-qg-review-only-design.md:553`(:573 되풀이) 「Ruling: R6 `tests/e2e-scenarios.md`… 그대로 둔다」 | **설계자**. `## 판정`(구현 원장)의 줄이다. 같은 절 R12 에는 「사용자 답 2026-11-22」 가 있는데 R6 에는 없고 D1–D33 에도 없다 | 일부. 2026-11-26 시나리오 L · V6 을 지웠다(`docs/removed-tests.md:40`, PR #347). 2026-12-23 S11 「고치고, 겹치는 것은 지운다」 | 「읽는 자리가 없다」 는 서지만 지우는 쪽을 받친다. 낡은 것: A/A2/A3 `trivia_kind`, E `NEEDS_RESTART`, H, 「23 tests pass」, Static Wiring. 살아 보이는 것: V1 · V2 · V5 · J · G | **에픽 설계에서 정함**. 지우는 시나리오는 OQ8 표 승인과 `removed-tests.md` 기록이 든다. `QG/tests/fixtures/baseline_capture_README.md:17,43` 이 이 파일을 인용한다 |
-| B 설정 `env` 가 Bash 에 닿는가 | 29-RC2 | `SP/2026-11-18-official-switches-state-design.md:152` 「이 레포에서 재지 않았다」(:385) | **설계자**의 사실 서술. :413 · :529 의 사용자 답은 `claude plugin disable` 단서 이야기다 | 결정이 아니라 사실이 틀렸다. `docs/superpowers/plans/2026-10-19-r2a-plan3-qg-devices-range-persona.md:456-460` 이 먼저 재게 했다. 결과는 레포 밖 `/Users/jeonghokim/.claude/sdd-mirror/r2a-plan3/settings-env-measure.md`(2.1.303 헤드리스, 두 설정 파일 모두 「실린다」) | 서지 않는다. `QG/README.md:464-465` 는 이미 실측을 적어 :420 과 어긋난다 | **에픽 설계에서 정함**. `QG/README.md:420` · `SD/README.md:362` · `plugins/project-init/README.md:90` 에 「헤드리스에서 쟀고 대화형은 재지 않았다」 까지만 적는다 |
+| B 설정 `env` 가 Bash 에 닿는가 | 29-RC2 | `SP/2026-11-18-official-switches-state-design.md:152` 「이 레포에서 재지 않았다」(:385) | **설계자**의 사실 서술. :413 · :529 의 사용자 답은 `claude plugin disable` 단서 이야기다 | 결정이 아니라 사실이 틀렸다. `docs/superpowers/plans/2026-10-19-r2a-plan3-qg-devices-range-persona.md:456-460` 이 먼저 재게 했다. 결과는 레포 밖 `~/.claude/sdd-mirror/r2a-plan3/settings-env-measure.md`(2.1.303 헤드리스, 두 설정 파일 모두 「실린다」) | 서지 않는다. `QG/README.md:464-465` 는 이미 실측을 적어 :420 과 어긋난다 | **에픽 설계에서 정함**. `QG/README.md:420` · `SD/README.md:362` · `plugins/project-init/README.md:90` 에 「헤드리스에서 쟀고 대화형은 재지 않았다」 까지만 적는다 |
 | C 원칙 번호 | 31-RC22 = 28-RC1 ⊃ 25-RC23 | `SP/2026-11-20-front-stage-restructure-design.md:221` 「철학 번호 P · AP · Law 는 남긴다」, AC30(:371) | 번호를 남기는 것은 **설계자**의 괄호. 사용자가 고른 D5(:97)는 「옛 설계 번호를 걷어내」 까지다. 25-RC23 의 테스트는 **사용자**: `SP/2026-11-24-test-criteria-rules-design.md:231` 「다시 가르려면 사용자에게 묻는다」, D1.1(:465) | **뒤집혔다**: S4 「번호를 걷는다」(2026-12-23) | 서지 않는다. 번호를 정의하던 철학 문서가 PR #390 으로 없어졌다 | **에픽 설계에서 정함**. 다시 묻지 않는다. `T/test_stage_prose_trim.sh:85-86` 은 OQ8 표에 이름으로 올린다 |
 | C2 보호 줄 | 25-RC1 = 28-RC2 | `SP/2026-11-16-raw-source-canon-design.md:205` 「약하게 하지 않는다」. 뿌리는 `SP/2026-09-21-designer-lens-review-design.md:370` | **설계자**. 두 설계의 결정 기록에 이 줄을 정한 사용자 답이 없다(앞 문장의 근거는 「RC11 반영」 :388) | 번호는 S4 가 걷는다. 보호 범위를 뒤집은 결정은 없다 | 보호하는 이유는 선다. 번호의 뜻만 사라졌다 | **에픽 설계에서 정함**. `SD/references/docreview-profiles/design-doc.md:91` · `brief.md:74` 의 번호를 뜻으로 풀고 범위는 줄이지 않는다. 테스트 셋(`T/test_raw_source_profiles.sh:76` · `test_overdesign_rubric.sh:330` · `test_distortion_devices.sh:64`)을 함께 고친다 |
 | C3 README 의 원칙 절 | 28-RC4 | `SP/2026-12-05-remove-plugin-audit-design.md:116` 「레포 규칙 이름이라 그대로 둔다」 | **설계자**(파일 처리 줄) | 아니다. S4 는 번호만 다룬다 | 순환이다. 기댄 규칙이 `docs/plugin-authoring.md:11` 이고 그 줄이 바로 이 항목의 대상이다 | **에픽 설계에서 정함**. 제목은 남기고 번호만 풀면 부딪히지 않는다. #506 이 같은 파일을 고친다 |
@@ -17667,7 +17667,7 @@ unanswered: "29-RC2 가 대화형 세션에서도 같은지, SPEC_CONFORMANCE �
 ~~~~
 # 부딪힘 37개 — 누가 정했나 · 뒤집혔나 (지휘 · 로드맵 · 앞단 · 첫 문서)
 
-뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고 경로는 모두 그 아래 상대경로다. Read · Grep · Glob 만 썼고, 고친 파일과 돌린 테스트는 없다.
+뿌리는 `.claude/worktrees/stale-drift-cleanup` 이고 경로는 모두 그 아래 상대경로다. Read · Grep · Glob 만 썼고, 고친 파일과 돌린 테스트는 없다.
 
 줄임:
 - `SP` = docs/superpowers/specs
@@ -17979,7 +17979,7 @@ unanswered: "다른 레포에 아직 넘기지 않은 옛 seed 가 있는지, #5
 ~~~~
 # 원칙 번호 인용 전수 조사
 
-뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이다. 아래 경로는 모두 이 뿌리 기준이다.
+뿌리는 `.claude/worktrees/stale-drift-cleanup` 이다. 아래 경로는 모두 이 뿌리 기준이다.
 줄임: SD = `plugins/spec-distill`, QG = `plugins/quality-gates`, PI = `plugins/project-init`.
 Grep 과 Read 만 썼다. 테스트는 하나도 돌리지 않았다. 「붉어진다」 는 단언 글을 읽고 낸 추론이다.
 수는 맞은 **줄** 수다. 한 줄에 번호가 여럿이어도 1로 센다.
@@ -18475,7 +18475,7 @@ OQ13: 끄기 변수 질문을 다시 열지 · 추천: 없음 — 사용자가 �
 ~~~~
 # 「지휘 맥락 경제」 로드맵의 R5 로 보낸 일 — 전수와 지금 상태
 
-작업 뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 모두 이 뿌리 기준이다. 읽기와 검색만 했다. 테스트와 스크립트는 돌리지 않았다.
+작업 뿌리는 `.claude/worktrees/stale-drift-cleanup` 이고, 아래 경로는 모두 이 뿌리 기준이다. 읽기와 검색만 했다. 테스트와 스크립트는 돌리지 않았다.
 
 **결론**
 - R5 로 온 일은 58건이다. 미룸 표가 56행이고, 본문에만 적힌 것이 2건이다.
@@ -18930,7 +18930,7 @@ unanswered: "원자료 대조표 R5 몫 세 항목(F167 · F175 · F206)의 지�
 ~~~~
 # 옛 seed 로 컨텍스트 쌓기를 시작하는 길을 끊을 때 — 걷히는 것과 남는 것
 
-작업 뿌리는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-drift-cleanup` 이다. 아래 경로는 이 뿌리 기준이고, `SD/` 는 `plugins/spec-distill/` 이다. Read · Grep · Glob 만 썼다. 테스트와 스크립트는 돌리지 않았고 바꾼 파일은 없다. 줄 수 가운데 「약」 은 어림이다.
+작업 뿌리는 `.claude/worktrees/stale-drift-cleanup` 이다. 아래 경로는 이 뿌리 기준이고, `SD/` 는 `plugins/spec-distill/` 이다. Read · Grep · Glob 만 썼다. 테스트와 스크립트는 돌리지 않았고 바꾼 파일은 없다. 줄 수 가운데 「약」 은 어림이다.
 
 **결론**
 - 끊을 수 있다. 다만 「seed 를 읽는 코드」 전부가 아니라 「seed 로 시작하는 갈래 + 부르는 곳이 없는 갈래」 만 걷힌다.

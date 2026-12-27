@@ -73,7 +73,7 @@ source: spec-distill spec-interview 5.1.1
 > evidence:
 >   - url: "https://raw.githubusercontent.com/obra/superpowers/main/skills/brainstorming/SKILL.md"
 >     supports: both
->     claim: "upstream main 의 brainstorming 은 'If this is really several independent projects, say so, agree on an order, and brainstorm them one at a time.' 한 문장으로 분해를 다룬다. 남은 프로젝트 목록·추적·병렬 언급은 없다. 설치본 6.4.1(/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/6.4.1/skills/brainstorming/SKILL.md 203행)의 'brainstorm the first sub-project …'와 문구가 달라, 하류 분해 자리가 바뀌는 외부 텍스트임을 보인다. 설치본 214행 'YAGNI ruthlessly - remove unnecessary features'는 main 에 없다."
+>     claim: "upstream main 의 brainstorming 은 'If this is really several independent projects, say so, agree on an order, and brainstorm them one at a time.' 한 문장으로 분해를 다룬다. 남은 프로젝트 목록·추적·병렬 언급은 없다. 설치본 6.4.1(~/.claude/plugins/cache/claude-plugins-official/superpowers/6.4.1/skills/brainstorming/SKILL.md 203행)의 'brainstorm the first sub-project …'와 문구가 달라, 하류 분해 자리가 바뀌는 외부 텍스트임을 보인다. 설치본 214행 'YAGNI ruthlessly - remove unnecessary features'는 main 에 없다."
 >     touches: [P4, P7]
 >     decides: []
 >   - url: "https://raw.githubusercontent.com/obra/superpowers/main/skills/writing-plans/SKILL.md"
@@ -346,7 +346,7 @@ source: spec-distill spec-interview 5.1.1
 >     touches: [P7]
 >     decides: []
 >   - id: RC5
->     path: "/Users/jeonghokim/.claude/plugins/cache/claude-plugins-official/superpowers/6.4.1/skills/brainstorming/SKILL.md"
+>     path: "~/.claude/plugins/cache/claude-plugins-official/superpowers/6.4.1/skills/brainstorming/SKILL.md"
 >     anchor: "- YAGNI ruthlessly - remove unnecessary features from every approach and design"
 >     line: 214
 >     claim: "외부 brainstorming 에 절감 지시가 실재한다: 214행 YAGNI, 252행 「If so, pick one and make it explicit」, 203행 「Then brainstorm the first sub-project」, 169행 bounded 면 「no plan doc」. writing-plans SKILL.md 10행 「DRY. YAGNI. TDD.」(레포 밖 플러그인 캐시라 경로는 절대경로)"

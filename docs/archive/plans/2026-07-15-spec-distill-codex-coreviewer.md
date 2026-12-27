@@ -22,7 +22,7 @@
 - **graceful degradation + loud logging (C4)**: codex 부재/실패는 crash가 아니라 capability downgrade + 사용자가 출력에서 인지하는 loud advisory. fail-open(조용한 통과)도 fail-closed(infra 실패로 spurious block)도 금지.
 - **severity vocab**: codex 프롬프트와 spec-reviewer 모두 `{block, high, medium}` (qg의 CRITICAL/IMPORTANT/SUGGESTION 주입 금지 — vocab drift 방지).
 - **테스트 실행**: python은 `python3 -m unittest`, bash는 shebang 셸로 repo root에서. 회귀 락은 **body-unique 문구를 섹션 윈도우서 grep + mutation으로 이빨 증명**(header-satisfiable 함정 회피).
-- **파일 경로는 전부 `plugins/spec-distill/` 하위**. 이 plan의 상대 경로는 repo root(`/Users/jeonghokim/Downloads/devbrew`) 기준.
+- **파일 경로는 전부 `plugins/spec-distill/` 하위**. 이 plan의 상대 경로는 repo root(`<레포 루트>`) 기준.
 
 ### 공유 데이터 계약 (여러 task가 참조 — 한 곳에 고정)
 
@@ -2126,7 +2126,7 @@ git commit -m "chore(spec-distill): bump 0.20.0 + CHANGELOG + README codex co-re
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in plugins/spec-distill/tests/*.sh; do echo "== $t =="; bash "$t" >/dev/null 2>&1 && echo PASS || echo "FAIL: $t"; done
 for t in plugins/spec-distill/tests/test_*.py; do echo "== $t =="; python3 "$t" >/dev/null 2>&1 && echo PASS || echo "FAIL: $t"; done
 ```

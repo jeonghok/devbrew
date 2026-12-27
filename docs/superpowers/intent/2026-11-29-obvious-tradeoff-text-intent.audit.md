@@ -320,7 +320,7 @@ D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (
 > []
 > ```
 >
-> 검토한 번들 파일: /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle.md
+> 검토한 번들 파일: .claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle.md
 >
 > 참고로, 「(사용자 확인)」이 붙은 다섯 문장은 모두 질문 기록의 「고름」 풀이와 글자 그대로 맞아서 문제로 내지 않았다. 사용자가 친 글 가운데 「지금 현황부터 설명해줘」 · 「askquestion에 걸리는 것들 탐색해서」 · 「각 내용이 이해가 안가」는 작업 진행에 대한 요청이라, 초안에 없는 것을 빠뜨림으로 보지 않았다. 예시로 든 두 대목(내줌을 억지로 채우는 것, 엔진의 「나중에 정한다」)도 초안에 예시로 남아 있어 요구로 바뀐 것이 아니다.
 
@@ -361,7 +361,7 @@ D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (
 > added: []
 > ```
 >
-> 판단 근거는 모두 번들 파일의 줄 번호로 적었습니다. 번들 파일 경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle-recritic.md` 입니다.
+> 판단 근거는 모두 번들 파일의 줄 번호로 적었습니다. 번들 파일 경로는 `.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle-recritic.md` 입니다.
 >
 > - **f1 · f2 (같은 결함):** 초안 19줄은 「…빠질 수 있다는 것을 사용자는 알고 골랐다」라고 씁니다.
 >   - 라운드 4 의 질문(99줄)과 사용자가 고른 라벨 「도구 정의 + 추천 쪽 단점」(101줄)에는 단점 설명이 빠질 수 있다는 말이 없습니다.
@@ -395,7 +395,7 @@ D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (
 > ```
 >
 > **확인한 범위:**
-> - **번들:** /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle.md 를 전부 읽었습니다.
+> - **번들:** .claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle.md 를 전부 읽었습니다.
 > - **사용자 확인 문장:** 초안에 「(사용자 확인)」이 붙은 문장은 14개입니다. 하나씩 질문 기록에서 「고름」으로 표시된 풀이와 글자 그대로 맞춰 봤고, 14개 모두 짝이 있습니다. 모델의 추론을 사용자의 결정처럼 쓴 문장은 찾지 못했습니다.
 > - **라벨로 고른 답:** 초안은 두 답을 「골랐다」로 적었습니다.
 >   - 「사실 설명과 라벨은 남긴다」에 대해서는 「꼭 필요한 고정이 이 둘뿐인지는 정하지 않았다」로 열린 부분을 열어 둔 채 적었습니다.
@@ -437,7 +437,7 @@ D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (
 >   - 나머지 글은 요구가 아니라 과정 요청이거나 혼잣말입니다. 「지금 현황부터 설명해줘」, 「탐색해서」, 「이제는 안보여지는건가?」, 「선택지에 대해서 말하다 보니그런거려나」가 여기에 듭니다.
 > - **이미 내린 리뷰 결정과의 충돌:** audit 6절의 사용자 문구는 「그대로 둔다」 셋뿐이고 결정 id 가 붙어 있지 않습니다. 그래서 `contradicts` 를 달 근거가 없었습니다.
 >
-> 읽은 파일: /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle-recritic.md
+> 읽은 파일: .claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle-recritic.md
 
 ### 냉독 (seed-readback)
 
@@ -529,7 +529,7 @@ D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (
 > []
 > ```
 >
-> Neither layer has any findings. I read the whole bundle at /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle.md.
+> Neither layer has any findings. I read the whole bundle at .claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle.md.
 >
 > How I checked layer 1:
 > - **Sentences marked as user-confirmed:** I checked each one against the "고름" (chose) lines in the full question list. Every one matches a chosen reading: round 2 (two), round 3 (two), round 4, round 5, round 7 (four), round 8 (three), round 9 and round 10. None is a model inference written up as the user's decision.
@@ -569,7 +569,7 @@ D12. 열린 것 — 자리별로 무엇이 「꼭 필요한 고정」인지 · (
 > - **빠진 요구:** 원문의 요구는 모두 seed에 있습니다. 다른 자리도 찾기, 장치 삭제, 걷어낼 기준, 뜻과 방향, 얻는 것·내주는 것, 표준 용어와 그 범위, 고를 근거, 모듈화, 미리 보기, 지휘자까지라는 범위, 정리된 글을 선호로 넣기, 더 높은 모델로 진행하기가 그것입니다. 「지금 현황부터 설명해줘」, 「탐색해서」, 「이제는 안보여지는건가?」, 「그전에 … 보여줘」는 진행을 부탁한 말이라 요구로 세지 않았습니다.
 > - **판단만 하고 지적으로 내지 않은 것:** seed 3줄은 「내줌의 정의가 동어반복의 뿌리」를 사실처럼 씁니다. 하지만 45줄이 이것을 Phase 0의 추론이라 다시 검증해야 한다고 밝히고 있어서 결함으로 보지 않았습니다.
 >
-> 읽은 파일은 `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle-recritic.md` 하나입니다.
+> 읽은 파일은 `.claude/spec-distill/.docreview/2026-11-29-obvious-tradeoff-text-intent-572e2379c10f554d/seed-bundle-recritic.md` 하나입니다.
 
 ### 냉독 (seed-readback)
 

@@ -71,7 +71,7 @@ for lit in '`@<brief-path>` 를 원소로' '줄에는 공통 지시를 글자로
            '`next_phase:` 를 고른 skill 의 완전명으로 바꾼다' '인용 줄로 두지 않는다'; do
   assert_contains "$NEWP" "$lit" "AC23: 「다른 다음 단계의 줄」 문단 «${lit}»"
 done
-# F4 AC3 — 공통 지시 세 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 그 절이 세 문장을 싣는지는 `test_review_handoff_order.sh` F4 AC3 가 등호로 본다(아래 부재 단언의 짝)
+# F4 AC3 — 공통 지시 네 문장은 지시 파일의 `## 공통 지시` 절에 산다 — 앞의 세 문장은 `test_review_handoff_order.sh` F4 AC3 가 글자까지 보고(아래 부재 단언의 짝), 넷째는 첫 구절과 개수로 본다
 BHF="$SD/references/brief-handoff.md"
 bhsec() { awk -v h="## $1" '$0==h{f=1;next} f&&/^## /{exit} f' "$BHF" | tr '\n' ' ' | tr -s ' '; }
 BSS="$(bhsec 'brainstorming 지시')"

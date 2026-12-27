@@ -1180,7 +1180,7 @@ unanswered: "① Read 로 읽은 파일의 토큰 · 크기 한도는 지금 받
 - [CHANGELOG](https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md)
 - 릴리스 노트: [2.1.202](https://github.com/anthropics/claude-code/releases/tag/v2.1.202) · [2.1.239](https://github.com/anthropics/claude-code/releases/tag/v2.1.239) · [2.1.268](https://github.com/anthropics/claude-code/releases/tag/v2.1.268) · [2.1.323](https://github.com/anthropics/claude-code/releases/tag/v2.1.323) · [2.1.333](https://github.com/anthropics/claude-code/releases/tag/v2.1.333) · [2.1.345](https://github.com/anthropics/claude-code/releases/tag/v2.1.345) · [2.1.347](https://github.com/anthropics/claude-code/releases/tag/v2.1.347)
 
-레포 파일은 모두 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/skill-size-compaction/ 아래의 상대경로입니다.
+레포 파일은 모두 .claude/worktrees/skill-size-compaction/ 아래의 상대경로입니다.
 
 ## R2
 
@@ -1485,7 +1485,7 @@ repo_claims:
 
 ### 조사 7 — repo-researcher · R3 · 묶음 4
 
-레포 루트: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/skill-size-compaction (아래 `path` 는 이 루트 기준 상대경로). 읽기만 했고 아무것도 돌리거나 고치지 않았다. 아래는 전부 글과 코드를 읽어 얻은 것이고, 실제 압축을 일으켜 재지는 않았다.
+레포 루트: .claude/worktrees/skill-size-compaction (아래 `path` 는 이 루트 기준 상대경로). 읽기만 했고 아무것도 돌리거나 고치지 않았다. 아래는 전부 글과 코드를 읽어 얻은 것이고, 실제 압축을 일으켜 재지는 않았다.
 
 ```yaml
 repo_claims:
@@ -2149,7 +2149,7 @@ OQ18: qg 가 이어 갈 수 있는 구간 · 추천: 차등 테스트 전까지
 
 ### 조사 14 — repo-researcher · R8 · 묶음 11
 
-모든 경로는 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/skill-size-compaction/` 기준 상대 경로다. 파일을 읽기만 했고 테스트는 돌리지 않았다. 「깨진다」는 테스트 코드를 읽고 낸 추론이다.
+모든 경로는 `.claude/worktrees/skill-size-compaction/` 기준 상대 경로다. 파일을 읽기만 했고 테스트는 돌리지 않았다. 「깨진다」는 테스트 코드를 읽고 낸 추론이다.
 
 줄임말
 - SK = `plugins/quality-gates/skills/quality-pipeline/SKILL.md`
@@ -2402,7 +2402,7 @@ unanswered: "압축 뒤 SKILL.md 본문과 인자가 대화에 어떻게 남는�
 
 # 업무 단위 지도: SKILL.md 여덟 + 참고 파일 넷
 
-작업 폴더: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/skill-size-compaction` (아래 경로는 이 폴더 기준)
+작업 폴더: `.claude/worktrees/skill-size-compaction` (아래 경로는 이 폴더 기준)
 
 ## 읽는 법과 한계
 - 12개 파일을 모두 끝까지 읽었다. 테스트는 돌리지 않았다(Bash 없음).

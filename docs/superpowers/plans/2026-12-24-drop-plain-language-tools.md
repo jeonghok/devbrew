@@ -28,10 +28,10 @@
 - 실패 · 경고 알림, 빠진 검사 알림, 판정 줄, 꺼 둔 기능 알림, 동의 질문을 지키는 유일한 확인은 지우지 않고 옮긴다. 가르지 못하면 남기고 묻는다.
 - 테스트는 `docs/testing.md` 를 따른다. 전체 테스트는 돌리지 않는다. 고친 테스트와 고친 파일을 읽는 테스트만 돌린다.
 - 전체 테스트가 꼭 필요하면 이 꼴로만 돌린다. 못 잡으면 주인과 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에도 이 줄을 싣는다.
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner <리더가 준 이름> --wait <초> -- bash -c '<스위트 명령>'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.2.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner <리더가 준 이름> --wait <초> -- bash -c '<스위트 명령>'`
 - 설계의 확정 항목은 근거가 있으면 보고한 뒤 다시 정할 수 있다. 임의로 바꾸지 않는다.
 - 커밋은 pathspec 으로 한다. `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git · 공유 임시 폴더를 통째로 지우는 일을 하지 않는다.
-- 하위 agent 의 모델: superpowers 의 cheapest · fast, cheap 은 표준(`standard`), standard · mid-tier 는 센(`strong`), most capable 은 최상(`top`)이다. 한 칸 위는 표준 → 센 → 최상이다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <키>` 를 읽어 Agent 호출의 `model` · `effort` 에 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 등급을 옮겼을 때만 고른 등급과 이유를 한 줄 알린다. 가벼운(`light`) 등급은 사람이 명시한 일에만 쓴다.
+- 하위 agent 의 모델: superpowers 의 cheapest · fast, cheap 은 표준(`standard`), standard · mid-tier 는 센(`strong`), most capable 은 최상(`top`)이다. 한 칸 위는 표준 → 센 → 최상이다. 띄울 때마다 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/model_tier.py tier <키>` 를 읽어 Agent 호출의 `model` · `effort` 에 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 등급을 옮겼을 때만 고른 등급과 이유를 한 줄 알린다. 가벼운(`light`) 등급은 사람이 명시한 일에만 쓴다.
 
 ## Review Focus
 
@@ -378,7 +378,7 @@ git commit -m "chore(tools): 낡은 측정 도구와 옛 문구 테스트를 지
 ### Task 4: 마지막 전체 리뷰와 PR 앞 대조 (AC1 · AC2 · AC3 · AC4 · AC5 · AC6)
 
 **Files:**
-- Create(git 밖): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E7/impl-ac-report.md`
+- Create(git 밖): `.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E7/impl-ac-report.md`
 
 - [ ] **Step 1: 바뀐 파일을 본다**
 
@@ -404,7 +404,7 @@ Expected: 「파일」 절의 것과 E7 의 설계 · 계획뿐이다. `plugin.j
 AC 줄 여섯을 위 보고 파일에 적는다. 미룸 · 빠짐과 리뷰 뒤로 미룬 것은 설계문서의 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올려 커밋한다.
 
 ```bash
-python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/output-improvement-check/docs/superpowers/specs/2026-12-24-drop-plain-language-tools-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E7/impl-ac-report.md
+python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.2.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-drop-plain-language-tools-design.md .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/report/E7/impl-ac-report.md
 ```
 
 경고 줄을 하나도 빼지 않고 리더를 거쳐 사용자에게 보인다. PR 본문에는 승인받은 표를 그대로 싣는다. 「`docs/removed-tests.md` 의 PR 번호를 채워야 한다」 를 끝 보고에 적는다.

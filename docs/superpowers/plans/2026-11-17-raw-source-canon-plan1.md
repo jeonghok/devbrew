@@ -33,7 +33,7 @@
 - 판: spec-distill minor — 머지 직전 기본 브랜치 판 위의 다음 minor. `CHANGELOG.md` 머리는 그 판 하나만(건너뛰면 `shared/tests/test_changelog_integrity.sh` RED).
 - 커밋은 pathspec 으로, 메시지는 한국어 Conventional Commits(type · scope 영어).
 - 전체 스위트는 아래 공유 잠금으로만 돌린다(하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다):
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.14.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <이름> --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
   못 잡으면 주인 · 잡은 시각을 보고한다. 좁은 테스트는 잠금 없이 돈다.
 - 모든 셸 테스트 · 픽스처는 `PYTHONDONTWRITEBYTECODE=1` 로 돈다(같은 길이 변이가 stale `.pyc` 를 못 넘는다).
 
@@ -437,7 +437,7 @@ python3 "$SD/scripts/raw_source.py" locate --seed "$SEED_ABS" || echo "[spec-dis
 - [ ] **Step 1: 마지막 전체 리뷰에 이 계획 몫의 AC 목록을 싣는다** — 리뷰어에게 설계문서 `## Acceptance Criteria` 의 AC1 AC3 AC4 AC5 AC6 AC13 AC14 AC15 AC16 AC18 AC20 AC21 AC22 원문과 위의 나눔(AC4 · AC20 · AC22 의 이 계획 몫)을 싣고, AC 마다 한 줄 `AC<n>: <구현됨 | 미룸 | 빠짐> — <근거>` 로 보고하게 한다. 나눠 갖는 AC 의 계획 2 몫은 「미룸 — 계획 2」 로 적게 한다. 끝에서 끝 흐름(framing 이 쓰는 기록 파일 → 번들 조립 → seed 문법 → 모듈의 판결 → 운반 문장)과 이 계획이 만든 사용자에게 보이는 글자를 함께 묻는다.
 - [ ] **Step 2: 그 보고를 위 파일에 적는다.**
 - [ ] **Step 3: 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다** — 계획 2 몫은 받는 곳 「F3 계획 2」 가 아니라 설계문서 `roadmap:` 의 로드맵에 있는 에픽이나 `#<n>` 이어야 한다(`check_bundle_coverage.py --impl` 규칙) — 그 이름은 지휘자에게 묻는다.
-- [ ] **Step 4: PR 을 만들기 전에** `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-16-raw-source-canon-design.md .claude/tmp/raw-source-canon-plan1-ac-report.md` 를 돌려 경고를 사용자에게 보인다.
+- [ ] **Step 4: PR 을 만들기 전에** `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-16-raw-source-canon-design.md .claude/tmp/raw-source-canon-plan1-ac-report.md` 를 돌려 경고를 사용자에게 보인다.
 
 ## 실행 방식
 

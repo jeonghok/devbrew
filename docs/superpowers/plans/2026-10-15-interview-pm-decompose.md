@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- 작업 위치는 worktree `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0`(브랜치 `r4-impl` → push 대상 `feature/interview-pm-decompose`). 모든 파일 경로는 이 절대경로 아래다. 다른 checkout 을 건드리지 않는다.
+- 작업 위치는 worktree `.claude/worktrees/agent-a82ab43f9c82fa3b0`(브랜치 `r4-impl` → push 대상 `feature/interview-pm-decompose`). 모든 파일 경로는 이 절대경로 아래다. 다른 checkout 을 건드리지 않는다.
 - 격리 가드가 git 이 섞인 복합 셸 명령을 막는다 — 여러 단계는 `~/.claude/sdd-mirror/r4-impl/` 아래 스크립트 파일로 쓰고 `bash <파일>` 로 돈다. 그 밖에는 `git -C <worktree> …` 단일 호출. Bash 도구 셸은 zsh 라 `PIPESTATUS` 가 없다.
 - 외부 플러그인(superpowers 등)은 건드리지 않는다(C25 · C35 · D26).
 - 있는 것을 다시 만들지 않는다(C32) — 형식 해석 · 검증은 `roadmap_status.py`, §6 은 `section6.body`, 번호 문법 · 절 읽기는 `check_bundle_coverage.py`.
@@ -405,7 +405,7 @@ if __name__ == "__main__":
 
 - [ ] **Step 3: 실패를 확인한다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_roadmap_render.py`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_roadmap_render.py`
 Expected: `ModuleNotFoundError: No module named 'roadmap_render'`(ERROR).
 
 - [ ] **Step 4: 렌더 모듈을 쓴다**
@@ -757,7 +757,7 @@ def append_history(roadmap_text: str, line: str) -> str:
 
 - [ ] **Step 5: 테스트를 돌린다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v plugins/spec-distill/tests/test_roadmap_render.py`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v plugins/spec-distill/tests/test_roadmap_render.py`
 Expected: 전부 PASS. `GoldenSample` 이 실패하면 그 차이(테스트가 낸 diff)마다 「생성기를 고친다 / 견본을 고친다」를 판정한다 — 견본(손 묶음)이 R0 형식 · 조립기 규칙에서 벗어난 손 편집이면 견본을 고치고, 생성 규칙이 형식에서 벗어났으면 생성기를 고친다. 판정 없이 테스트를 느슨하게 만들지 않는다. 계획 작성 때 실측으로는 차이 0 이 기대된다(조립기가 R6 · R9 를 뺀 여덟을 바이트 그대로 재현했고, 그 둘의 차이는 표 데이터다).
 
 - [ ] **Step 6: 설계문서 결정 기록에 대조 결과를 적는다**
@@ -779,8 +779,8 @@ Expected: 전부 PASS. `GoldenSample` 이 실패하면 그 차이(테스트가 �
 - [ ] **Step 7: 커밋**
 
 ```bash
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/templates/roadmap-template.md plugins/spec-distill/tests/test_roadmap_render.py docs/superpowers/specs/2026-10-15-interview-pm-decompose-design.md
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 분해안 표로 로드맵 · 에픽 묶음 글을 만드는 렌더 모듈" -m "<트레일러 셋>"
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/templates/roadmap-template.md plugins/spec-distill/tests/test_roadmap_render.py docs/superpowers/specs/2026-10-15-interview-pm-decompose-design.md
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 분해안 표로 로드맵 · 에픽 묶음 글을 만드는 렌더 모듈" -m "<트레일러 셋>"
 ```
 
 ---
@@ -1108,7 +1108,7 @@ finish
 
 - [ ] **Step 3: 실패를 확인한다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_roadmap_write.py; bash plugins/spec-distill/tests/test_roadmap_write.sh | tail -5`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_roadmap_write.py; bash plugins/spec-distill/tests/test_roadmap_write.sh | tail -5`
 Expected: python 은 `No module named 'roadmap_write'`, 셸은 create 단언들이 ✗.
 
 - [ ] **Step 4: 쓰기 모듈을 쓴다**
@@ -1426,15 +1426,15 @@ if __name__ == "__main__":
 
 - [ ] **Step 5: 테스트를 돌린다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && chmod +x plugins/spec-distill/tests/test_roadmap_write.sh && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v plugins/spec-distill/tests/test_roadmap_write.py && bash plugins/spec-distill/tests/test_roadmap_write.sh | tail -3`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && chmod +x plugins/spec-distill/tests/test_roadmap_write.sh && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v plugins/spec-distill/tests/test_roadmap_write.py && bash plugins/spec-distill/tests/test_roadmap_write.sh | tail -3`
 Expected: python 전부 PASS, 셸 마지막 줄이 실패 0.
 
 - [ ] **Step 6: 커밋**
 
 ```bash
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/scripts/roadmap_write.py plugins/spec-distill/tests/test_roadmap_write.py plugins/spec-distill/tests/test_roadmap_write.sh
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 ls-files -s plugins/spec-distill/tests/test_roadmap_write.sh   # 100755 확인
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 로드맵 생성기 create · extract 와 쓴 직후 검증 · 되돌리기" -m "<트레일러 셋>"
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/scripts/roadmap_write.py plugins/spec-distill/tests/test_roadmap_write.py plugins/spec-distill/tests/test_roadmap_write.sh
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 ls-files -s plugins/spec-distill/tests/test_roadmap_write.sh   # 100755 확인
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 로드맵 생성기 create · extract 와 쓴 직후 검증 · 되돌리기" -m "<트레일러 셋>"
 ```
 
 ---
@@ -1542,7 +1542,7 @@ g update-ref refs/remotes/origin/main "$MAIN_SHA"
 
 - [ ] **Step 2: 실패를 확인한다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_roadmap_write.sh | tail -5`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_roadmap_write.sh | tail -5`
 Expected: update 단언들이 ✗(argparse 가 `update` 를 모른다 — rc 2).
 
 - [ ] **Step 3: update 를 구현한다**
@@ -1654,14 +1654,14 @@ def cmd_update(a) -> int:
 
 - [ ] **Step 4: 테스트를 돌린다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_roadmap_write.sh | tail -3 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_roadmap_write.py plugins/spec-distill/tests/test_roadmap_render.py`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_roadmap_write.sh | tail -3 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins/spec-distill/tests/test_roadmap_write.py plugins/spec-distill/tests/test_roadmap_render.py`
 Expected: 실패 0.
 
 - [ ] **Step 5: 커밋**
 
 ```bash
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/scripts/roadmap_write.py plugins/spec-distill/tests/test_roadmap_write.sh
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 로드맵 재분해 update — 바뀐 블록만 · 머지된 에픽 불변 · 실패 시 원래 바이트" -m "<트레일러 셋>"
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/scripts/roadmap_write.py plugins/spec-distill/tests/test_roadmap_write.sh
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 로드맵 재분해 update — 바뀐 블록만 · 머지된 에픽 불변 · 실패 시 원래 바이트" -m "<트레일러 셋>"
 ```
 
 ---
@@ -1756,7 +1756,7 @@ finish
 
 - [ ] **Step 2: 실패를 확인한다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && chmod +x plugins/spec-distill/tests/test_decompose_surface.sh && bash plugins/spec-distill/tests/test_decompose_surface.sh | tail -3`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && chmod +x plugins/spec-distill/tests/test_decompose_surface.sh && bash plugins/spec-distill/tests/test_decompose_surface.sh | tail -3`
 Expected: 다수 ✗.
 
 - [ ] **Step 3: finishing.md 에 분해 판단 절을 넣는다**
@@ -1860,14 +1860,14 @@ Step A 의 7 항(「기계적 게이트 검증」) 끝 문단(「… 첫 게이�
 
 - [ ] **Step 7: 테스트를 돌린다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_decompose_surface.sh | tail -3 && bash ~/.claude/sdd-mirror/r4-impl/run_suite.sh ~/.claude/sdd-mirror/r4-impl/after-t4.txt && diff ~/.claude/sdd-mirror/r4-impl/baseline-before.txt ~/.claude/sdd-mirror/r4-impl/after-t4.txt`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_decompose_surface.sh | tail -3 && bash ~/.claude/sdd-mirror/r4-impl/run_suite.sh ~/.claude/sdd-mirror/r4-impl/after-t4.txt && diff ~/.claude/sdd-mirror/r4-impl/baseline-before.txt ~/.claude/sdd-mirror/r4-impl/after-t4.txt`
 Expected: 문면 락 실패 0. 스위트 diff 가 비었다(새 실패 이름 0). finishing.md 를 코퍼스로 쓰는 기존 락(`test_conducting_interview_stage.sh` · `test_next_session_command.sh` · `test_seed_at_path_handoff.sh` · `test_compression_adopters.sh` · `test_plain_gate_templates.sh` · `test_no_wall_clock.sh` 등)이 새 문면 때문에 RED 면 문면을 그 락의 규칙에 맞게 고친다 — 락을 약하게 만들지 않는다.
 
 - [ ] **Step 8: 커밋**
 
 ```bash
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/skills/spec-interview/references/finishing.md plugins/spec-distill/skills/spec-interview/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/tests/test_decompose_surface.sh
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 인터뷰 종료에 분해 판단 · 로드맵 생성 · 재생성 · 분해된 일의 다음 세션 줄" -m "<트레일러 셋>"
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/skills/spec-interview/references/finishing.md plugins/spec-distill/skills/spec-interview/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/tests/test_decompose_surface.sh
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 인터뷰 종료에 분해 판단 · 로드맵 생성 · 재생성 · 분해된 일의 다음 세션 줄" -m "<트레일러 셋>"
 ```
 
 ---
@@ -1925,7 +1925,7 @@ has "$P23" '보고 후 재결정 허용' "proceed-gate: 확정 항목 단위 규
 
 - [ ] **Step 2: 실패를 확인한다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_decompose_surface.sh | tail -3; bash plugins/spec-distill/tests/test_review_handoff_order.sh | tail -3`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_decompose_surface.sh | tail -3; bash plugins/spec-distill/tests/test_review_handoff_order.sh | tail -3`
 Expected: redecompose · proceed-gate · ③ 분기 단언 ✗.
 
 - [ ] **Step 3: `references/redecompose.md` 를 쓴다**
@@ -2035,14 +2035,14 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/redecompose.md
 
 - [ ] **Step 6: 테스트를 돌린다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_decompose_surface.sh | tail -2 && bash plugins/spec-distill/tests/test_review_handoff_order.sh | tail -2 && bash ~/.claude/sdd-mirror/r4-impl/run_suite.sh ~/.claude/sdd-mirror/r4-impl/after-t5.txt && diff ~/.claude/sdd-mirror/r4-impl/baseline-before.txt ~/.claude/sdd-mirror/r4-impl/after-t5.txt`
+Run: `cd .claude/worktrees/agent-a82ab43f9c82fa3b0 && bash plugins/spec-distill/tests/test_decompose_surface.sh | tail -2 && bash plugins/spec-distill/tests/test_review_handoff_order.sh | tail -2 && bash ~/.claude/sdd-mirror/r4-impl/run_suite.sh ~/.claude/sdd-mirror/r4-impl/after-t5.txt && diff ~/.claude/sdd-mirror/r4-impl/baseline-before.txt ~/.claude/sdd-mirror/r4-impl/after-t5.txt`
 Expected: 실패 0, 스위트 diff 빈 출력. `test_skill_reference_pointers.sh` · `test_proceed_gate_adopters.sh` · `test_no_wall_clock.sh` · `test_plain_gate_templates.sh` 가 새 파일을 코퍼스로 잡아 RED 면 문면을 그 규칙에 맞춘다.
 
 - [ ] **Step 7: 커밋**
 
 ```bash
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/references/redecompose.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/tests/test_review_handoff_order.sh plugins/spec-distill/tests/test_decompose_surface.sh
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 재분해 절차와 spec-review 게이트 ③ 의 로드맵 분기" -m "<트레일러 셋>"
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/references/redecompose.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/tests/test_review_handoff_order.sh plugins/spec-distill/tests/test_decompose_surface.sh
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "feat(spec-distill): 재분해 절차와 spec-review 게이트 ③ 의 로드맵 분기" -m "<트레일러 셋>"
 ```
 
 ---
@@ -2111,8 +2111,8 @@ Expected: diff 빈 출력. 새 셸 테스트 둘의 모드가 100755(`git -C <wo
 - [ ] **Step 5: 커밋**
 
 ```bash
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/README.md plugins/spec-distill/CHANGELOG.md plugins/spec-distill/.claude-plugin/plugin.json docs/superpowers/specs/2026-10-15-interview-pm-decompose-design.md
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "docs(spec-distill): 분해 판단 · 로드맵 생성기 · 재분해 문서와 5.6.0" -m "<트레일러 셋>"
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 add -- plugins/spec-distill/README.md plugins/spec-distill/CHANGELOG.md plugins/spec-distill/.claude-plugin/plugin.json docs/superpowers/specs/2026-10-15-interview-pm-decompose-design.md
+git -C .claude/worktrees/agent-a82ab43f9c82fa3b0 commit -m "docs(spec-distill): 분해 판단 · 로드맵 생성기 · 재분해 문서와 5.6.0" -m "<트레일러 셋>"
 ```
 
 ---

@@ -24,7 +24,7 @@
 - 파이썬은 3.9 문법만 쓴다(레포 `python3` 가 3.9). `plugins/**/*.py` 에 `"python3"` 글자를 쓰지 않는다(`sys.executable`). 파일 읽기 · 쓰기에 `encoding` 을 적는다.
 - 테스트: `docs/testing.md` 를 따른다 — 하나씩 쓰고 실패를 먼저 본다. 새 셸 테스트 파일은 만들지 않는다(고치는 셸 테스트는 실행 비트 100755 를 그대로 둔다). 없어야 한다는 단언마다 있어야 한다는 짝을 같은 테스트에 둔다.
 - 과제 경계에서는 그 과제가 바꾼 파일과 그 파일을 읽는 락까지만 돌린다(과제마다 「돌릴 락」). **과제 구현 agent 에게 전체 스위트를 맡기지 않는다.** 전체 스위트는 구현이 끝난 뒤 머지 전 대조에서 한 번, 공유 잠금으로만 돈다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/10.1.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner e3-plan1 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/10.1.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner e3-plan1 --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
   이 줄과 잠금 경로를 과제 구현 · 리뷰 하위 agent 에게 보내는 글에 그대로 싣는다(못 잡으면 주인 · 잡은 시각을 보고).
 - 하위 agent 를 띄울 때마다 역할에 맞는 모델을 이름으로 싣는다(superpowers:subagent-driven-development 「Model Selection」). 이 계획의 과제는 정해진 고침이라 구현 · 과제 리뷰는 중간 등급(sonnet)으로 충분하고, 마지막 전체 리뷰는 가장 능력 있는 등급(opus)이다.
 - 커밋은 pathspec 으로 한다(`git add -- <경로>` · `git commit -- <경로>`). `git stash` · HEAD 뒤로 옮기기 · 다른 worktree 의 git 금지. 셸 grep 대신 `git grep`(숨김 폴더를 건너뛰지 않게). 변이로 이빨을 볼 때는 변이 전에 커밋하고 `git checkout HEAD -- <파일>` 로 되돌린 뒤 `git diff HEAD` 로 확인한다. `PYTHONDONTWRITEBYTECODE=1` 로 돌린다.
@@ -572,7 +572,7 @@ git commit -m "chore(spec-distill): 편지 걷기를 README · CHANGELOG 에 적
 - 리뷰에 끝에서 끝 흐름을 따로 묻는다: 섞인 판 셋(설계 §1.3)이 코드에서 그대로인가 — 새 판이 옛 현황판을 읽는다 · `show` → 맞추기 머리 · 지우기 수 줄과 `--confirmed` 계약.
 - 리뷰어에게 보내는 글에 전체 스위트 잠금 줄(Global Constraints)을 싣는다. 리뷰어는 전체 스위트를 돌리지 않는다.
 - 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다.
-- PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/10.1.0/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/roadmap-mail-retire/docs/superpowers/specs/2026-11-29-mail-retire-remote-spawn-design.md <보고 파일>` 를 돌려 경고를 사용자에게 보인다.
+- PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/10.1.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-29-mail-retire-remote-spawn-design.md <보고 파일>` 를 돌려 경고를 사용자에게 보인다.
 - PR 본문에는 「뒤집히는 것 · 없어지는 것」 표(승인받은 그대로)와 끝 확인 2 의 결과를 싣는다. 사람에게 쓰는 글 규칙(번호 · 해시는 내용을 문장으로 먼저 쓰고 괄호 안에 · 첫 줄에 상태 · 끝에 할 일)을 지킨다.
 
 ## 이음매(같은 파일을 고치는 열린 일 — 계획을 쓸 때 본 것)

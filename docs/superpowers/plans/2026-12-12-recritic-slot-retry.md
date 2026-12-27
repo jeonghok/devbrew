@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- 작업 자리: worktree `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/recritic-slot-retry`, 브랜치 `fix/recritic-slot-retry`. 모든 명령은 그 안에서.
+- 작업 자리: worktree `.claude/worktrees/recritic-slot-retry`, 브랜치 `fix/recritic-slot-retry`. 모든 명령은 그 안에서.
 - 테스트는 과제의 대상 파일만 돌린다. 전체 스위트는 머지 전에 한 번 따로 돈다 — 구현자가 돌리지 않는다.
 - 새 첫 문장(네 곳에 글자 그대로, 한 줄):
   `- 칸의 경로에 있는 파일을 끝까지 읽는다. 칸 파일의 마지막 줄은 늘 \`qg-slot-end: <값>\` 이다. Read 는 큰 파일을 앞부분에서 말없이 끊어 돌려줄 수 있다 — 받은 글의 마지막 줄이 \`qg-slot-end:\` 가 아니면 아직 끝이 아니니, 받은 마지막 줄 다음부터 \`offset\` 으로 이어 읽기를 그 줄에 닿을 때까지 되풀이한다.`

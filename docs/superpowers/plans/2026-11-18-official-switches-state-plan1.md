@@ -22,7 +22,7 @@
 - 판: 네 플러그인 모두 **minor** 로 올린다. 번호는 **머지 직전 기본 브랜치(`origin/main`) 위의 다음 minor** 다 — 지금 번호를 박지 않는다(과제 12).
 - 다른 로드맵이 예약한 파일에 닿는 줄은 최소로 한다(아래 파일 표의 「겹침」 칸).
 - 전체 스위트는 아래 줄로만 돈다(지휘자 대조와 같은 공유 잠금 — 못 잡으면 주인 · 잡은 시각을 보고한다. `--owner` 는 도는 agent 의 이름으로 바꾼다). 과제 안에서는 좁은 테스트만 돈다:
-  `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner f7-plan1 --wait 14400 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner f7-plan1 --wait 14400 -- bash -c 'bash tools/suite/run-all.sh'`
   구현 담당이 하위 agent 를 띄우면 그 글에도 이 줄과 경로를 그대로 싣는다.
 - 이 세션과 하위 agent 는 Claude Code 를 안에서 다시 띄워 잴 수 없다(`claude -p` 금지). 그런 측정은 과제로 넣지 않고 「재지 못함」 으로 적는다(아래 끝 절).
 - 커밋: 한국어 Conventional Commits(type · scope 는 영어), pathspec 으로 커밋한다. 변이(mutation)는 커밋한 뒤에 하고 `git checkout HEAD -- <파일>` + `git diff HEAD` 로 되돌림을 확인한다.
@@ -732,7 +732,7 @@ git commit -m "chore(release): 네 플러그인 판을 minor 로 올리고 은�
 
 리뷰 보고는 git 이 추적하지 않는 파일에 적는다 — `$TMPDIR/f7-plan1-ac-report.md`(지휘자가 준 `TMPDIR`. 없으면 이 worktree 의 `.claude/tmp/f7-ac-report.md`). 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다(`## 결정 기록` · `## 지휘 기록` 은 고치지 않는다). PR 을 만들기 전에
 
-`python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-18-official-switches-state-design.md <보고 파일 경로>`
+`python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-18-official-switches-state-design.md <보고 파일 경로>`
 
 를 돌려 경고를 사용자에게 보인다. PR 본문에는 「손으로 한 번」 확인하는 법 둘(설계 Verification Plan)과 J4 의 두 판 사이 사실을 적는다.
 

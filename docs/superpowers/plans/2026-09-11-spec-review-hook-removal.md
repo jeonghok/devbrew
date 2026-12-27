@@ -39,7 +39,7 @@
 - 새 책임은 별도 모듈에 둔다(C4). 리뷰어 `doc-critic`·`doc-recritic` 의 `tools:` 는 건드리지 않는다(C6). `# copy-of` 사본은 정본과 함께 바꾼다(C7).
 - 오케스트레이터가 읽는 산출물(skill 본문 · 핸드오프 문구 · description)에는 행동에 필요한 것만 쓴다 — 출처·배경·존재 정당화 금지(C8, CLAUDE.md **Self-narrating artifact**). 이력은 CHANGELOG 에.
 - 버전: spec-distill `1.0.0` → `2.0.0`(major), quality-gates `7.5.1` → `7.5.2`(patch). 플러그인을 처음 건드리는 커밋에서 올린다. **번호는 Task 12 에서 `origin/main` 기준으로 다시 확정한다**(C5).
-- 작업 위치: 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-spec-review-hook`, 브랜치 `feature/remove-spec-review-hook`. main 체크아웃으로 `cd` 하지 않는다. bare `git stash` 금지. 하위 에이전트에게는 이 절대경로를 못 박아 준다.
+- 작업 위치: 워크트리 `.claude/worktrees/feature+remove-spec-review-hook`, 브랜치 `feature/remove-spec-review-hook`. main 체크아웃으로 `cd` 하지 않는다. bare `git stash` 금지. 하위 에이전트에게는 이 절대경로를 못 박아 준다.
 - 워크트리 하니스는 여러 명령을 `&&`·파이프·heredoc 으로 엮은 셸을 거부할 수 있다 — 스크립트는 Write 도구로 파일에 쓰고 `bash <파일>` / `python3 <파일>` 로 한 명령씩 돌린다.
 - python 테스트는 `cd plugins/<p>/tests && python3 -m unittest -v <module>` 로만 돈다(직접 실행은 0건 실행 후 exit 0 인 파일이 있다). 셸 테스트는 `bash <파일>`. 모든 실행에 `PYTHONDONTWRITEBYTECODE=1`.
 - 시스템 python 은 3.9 — `str | None` 주석을 쓰는 파일은 `from __future__ import annotations` 필수. bash 는 3.2 — `mapfile` 없음, `set -u` 아래 빈 배열 확장 금지.
@@ -3103,7 +3103,7 @@ mkdir -p ~/sd-e2e-20260911 && git -C ~/sd-e2e-20260911 init -q
 - [ ] **Step 2: 수정된 플러그인을 실어 띄운다** — 사용자에게 안내:
 
 ```
-cd ~/sd-e2e-20260911 && claude --plugin-dir /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+remove-spec-review-hook/plugins/spec-distill
+cd ~/sd-e2e-20260911 && claude --plugin-dir plugins/spec-distill
 ```
 
 superpowers 는 사용자의 기존 설치를 쓴다(`CLAUDE_CONFIG_DIR` 격리는 superpowers 까지 빠져 brainstorming 을 못 부르므로 쓰지 않는다).
@@ -3138,7 +3138,7 @@ C5 · 메모리 「릴리스 번호는 머지 직전에 정하라」(같은 버�
 
 설계 §7 · Law 3. 리포 밖 파일이라 커밋이 없다. **머지가 확인된 뒤에만** 한다(그 전에는 옛 메모리가 여전히 사실이다).
 
-- [ ] **Step 1:** `/Users/jeonghokim/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/reference_commit_before_turn_end_disarms_review_hook.md` — 대상 메커니즘이 사라졌다. 파일을 지우고 `MEMORY.md` 의 그 인덱스 줄(「턴 끝나기 전 커밋이 리뷰 훅을 끈다」)도 지운다. 남길 교훈이 있으면(두 계약이 커밋 순서를 반대로 가정했다) `project_cross_skill_seam_handoff.md` 로 한 문장 옮긴다.
+- [ ] **Step 1:** `~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/reference_commit_before_turn_end_disarms_review_hook.md` — 대상 메커니즘이 사라졌다. 파일을 지우고 `MEMORY.md` 의 그 인덱스 줄(「턴 끝나기 전 커밋이 리뷰 훅을 끈다」)도 지운다. 남길 교훈이 있으면(두 계약이 커밋 순서를 반대로 가정했다) `project_cross_skill_seam_handoff.md` 로 한 문장 옮긴다.
 - [ ] **Step 2:** `project_cross_skill_seam_handoff.md` — 「미결 설계 결정 D1」 문단을 「D1 결정됨(PR #<n>, <머지일>): ③의 변형 — 자동 진행은 유지하고 강제만 버렸다. 턴을 넘는 강제 메커니즘은 이제 0 개다」로 고친다. `MEMORY.md` 의 그 줄 설명(「턴 넘는 강제는 Stop 훅 1개뿐」)도 같이 고친다.
 - [ ] **Step 3:** 이 작업의 프로젝트 메모리를 하나 쓴다(`project_spec_review_hook_removal.md`) — 머지 SHA · 알려진 한계 둘(직접 경로의 약함 · Law 1 구현 0) · AC14 결과 · 남은 일. `MEMORY.md` 에 한 줄 인덱스.
 

@@ -19,7 +19,7 @@
 - agent 파일에 이 변경의 출처·정당화를 적지 않는다 (AP18).
 - `~/.claude/settings.json` 은 편집하지 않는다. 리포 `.claude/settings.json` 에 환경변수를 넣지 않는다.
 - 셸 테스트 실행은 리포 루트에서 `bash <path>`; rc 0 = GREEN. python 은 `python3 -m unittest <module-path>` (spec-distill/plugin-audit 은 `-m unittest` 만 — pytest 금지).
-- 스크래치는 `/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/3a0f644e-9b82-4f4b-b90c-248dae95e21d/scratchpad` (아래 `$SCR`).
+- 스크래치는 `/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/3a0f644e-9b82-4f4b-b90c-248dae95e21d/scratchpad` (아래 `$SCR`).
 
 ---
 
@@ -49,7 +49,7 @@
 - [ ] **Step 1: 러너 작성**
 
 ```bash
-SCR=/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/3a0f644e-9b82-4f4b-b90c-248dae95e21d/scratchpad
+SCR=/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/3a0f644e-9b82-4f4b-b90c-248dae95e21d/scratchpad
 cat > "$SCR/run_all_locks.sh" <<'EOF'
 #!/usr/bin/env bash
 # 리포 루트에서 실행. 셸 락 전수 → "파일<TAB>✗ 메시지" 를 stdout 에 정렬해 낸다.
@@ -826,7 +826,7 @@ git commit -m "chore(release): agent-transparency 0.4.0 · plugin-audit 0.9.0 ·
 - [ ] **Step 1: 프롬프트 파일**
 
 ```bash
-SCR=/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/3a0f644e-9b82-4f4b-b90c-248dae95e21d/scratchpad
+SCR=/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/3a0f644e-9b82-4f4b-b90c-248dae95e21d/scratchpad
 cat > "$SCR/ac6_prompt.txt" <<'EOF'
 Use the Agent tool exactly once: subagent_type "plugin-audit:smoke-probe", prompt "Report the model name stated in your system prompt, verbatim, one line. Do nothing else." Do NOT pass a model parameter. Then output exactly one line: PROBE: <the agent's reply>
 EOF
@@ -836,8 +836,8 @@ EOF
 
 ```bash
 cd "$SCR"
-CLAUDE_CODE_SUBAGENT_MODEL=haiku claude -p --model opus --plugin-dir /Users/jeonghokim/Downloads/devbrew/plugins/plugin-audit --permission-mode acceptEdits --output-format stream-json --verbose < ac6_prompt.txt > ac6_env.jsonl 2>ac6_env.err
-claude -p --model opus --plugin-dir /Users/jeonghokim/Downloads/devbrew/plugins/plugin-audit --permission-mode acceptEdits --output-format stream-json --verbose < ac6_prompt.txt > ac6_noenv.jsonl 2>ac6_noenv.err
+CLAUDE_CODE_SUBAGENT_MODEL=haiku claude -p --model opus --plugin-dir plugins/plugin-audit --permission-mode acceptEdits --output-format stream-json --verbose < ac6_prompt.txt > ac6_env.jsonl 2>ac6_env.err
+claude -p --model opus --plugin-dir plugins/plugin-audit --permission-mode acceptEdits --output-format stream-json --verbose < ac6_prompt.txt > ac6_noenv.jsonl 2>ac6_noenv.err
 for r in ac6_env ac6_noenv; do python3 - "$r.jsonl" <<'PY'
 import json,sys
 for l in open(sys.argv[1],encoding='utf-8'):

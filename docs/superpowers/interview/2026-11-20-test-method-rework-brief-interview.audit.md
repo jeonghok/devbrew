@@ -139,12 +139,12 @@ source: spec-distill pm-interview
 > - [Arko, You should delete tests](https://andre.arko.net/2025/06/30/you-should-delete-tests/)
 >
 > 읽은 레포 파일(모두 절대경로):
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/spec-distill/scripts/merge_check.py
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/plugins/quality-gates/tests/test_codex_backward_compat.sh
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/shared/tests/test_no_new_duplication.sh
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/shared/tests/test_charter_citations.sh
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/plugin-authoring.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/philosophy/devbrew-harness-philosophy.md
+> - plugins/spec-distill/scripts/merge_check.py
+> - plugins/quality-gates/tests/test_codex_backward_compat.sh
+> - shared/tests/test_no_new_duplication.sh
+> - shared/tests/test_charter_citations.sh
+> - docs/plugin-authoring.md
+> - docs/philosophy/devbrew-harness-philosophy.md
 
 **게이트-전 확인** — repo_claims: plugins/spec-distill/scripts/merge_check.py#compare_command 확인(RC2) · plugins/quality-gates/tests/test_codex_backward_compat.sh#Running existing qg test suite 확인(RC17) · shared/tests/test_no_new_duplication.sh#실제 동일성은 확인(RC20) · shared/tests/test_charter_citations.sh#이름으로 박는 것 확인(RC22) · CLAUDE.md#test-suite 편집과 같은 신중함 확인(RC12) · docs/plugin-authoring.md#락을 쓰거나 고치면 변이 확인(RC10) · 부착 주장: evidence 1(SWE at Google 12장) → P6 · P8 확인 · evidence 2(포콕 tdd skill) → P2 확인 · evidence 3(Taming Google-Scale Continuous Testing) → P7 확인 · evidence 4(Rothermel 외 1998) → P6 출처 확인 못 함(M 에 세지 않음) · evidence 5(Arko) → P5 확인 · 재검토 자격: 열림 2건(P7 · P8)
 
