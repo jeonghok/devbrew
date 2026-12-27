@@ -1942,17 +1942,22 @@ gx "$SRC" checkout -q -b broken-base refs/remotes/origin/HEAD && gx "$SRC" commi
   && mkdir -p "$SRC/docs/x" && printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/plain-doc.md" && gx "$SRC" add -- docs/x/plain-doc.md && gx "$SRC" commit -qm broken-2 && gx "$SRC" checkout -q "$br" || no "픽스처: 깨뜨릴 기준을 만들지 못했다"
 broken_obj="$SRC/.git/objects/${broken_oid:0:2}/${broken_oid:2}"
 mv "$broken_obj" "$T/broken.obj" || no "픽스처: 지울 커밋 객체가 낱개 파일이 아니다"
-gx "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> /dev/null; broken_rc=$?
-if [ "$broken_rc" = 1 ]; then
-  echo "  SKIP: AC41 조상 검사 실패 — 이 git 은 이력이 깨져도 실패하지 않고 조상이 아니라고 답한다"
-else
-assert_eq "$broken_rc" "128" "픽스처: 그 기준의 조상 검사는 실패한다(128)"
+LC_ALL=C gx "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> "$T/broken.err"; broken_rc=$?
+# 옛 git(2.43)은 이때 오류를 적고도 「조상이 아니다」 의 종료 코드 1 로 끝난다
+case "$broken_rc" in 128) broken_said=실패 ;; 1) grep -q '^error:' "$T/broken.err" && broken_said=실패 || broken_said="1 · 오류 글 없음" ;; *) broken_said="$broken_rc" ;; esac
+assert_eq "$broken_said" "실패" "픽스처: 그 기준의 조상 검사는 실패한다(128, 옛 git 은 오류 글과 1)"
 gx "$SRC" merge-base --is-ancestor "$over_commit" HEAD && ok "픽스처: 그 출처 커밋은 HEAD 의 조상이다" || no "픽스처: 그 출처 커밋이 HEAD 의 조상이 아니다"
 assert_eq "$(srccheck --base broken-base)" "0" "AC41 조상 검사 실패: 옮긴 줄이 지금 HEAD 에 있으면 조상인지와 상관없이 rc 0"
 plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
 assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 ${over_commit:0:12} 가 기준 broken-base 의 조상인지 보지 못했다" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 사유"
 assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 조상이 아니라고 말하지 않는다"
+# 옛 git 을 본뜬 git — 조상 검사가 실패하면 오류를 적고 종료 코드 1 로 끝난다
+mkdir -p "$T/oldgit" && printf '#!/bin/bash\n"%s" "$@"; rc=$?\ncase " $* " in *" --is-ancestor "*) [ "$rc" = 128 ] && { echo "error: Could not read %s" >&2; exit 1; } ;; esac\nexit "$rc"\n' "$(command -v git)" "$broken_oid" > "$T/oldgit/git" && chmod +x "$T/oldgit/git"
+PATH="$T/oldgit:$PATH" git -C "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> /dev/null; assert_eq "$?" "1" "픽스처: 옛 git 을 본뜬 git 은 깨진 이력에 1 로 끝난다"
+assert_eq "$(PATH="$T/oldgit:$PATH" srccheck --base broken-base)" "3" "AC41 조상 검사 실패(옛 git): 종료 코드 1 이어도 오류 글이 있으면 rc 3"
+assert_contains "$(cat "$T/chk.txt")" "조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 ${over_commit:0:12} 가 기준 broken-base 의 조상인지 보지 못했다" "AC41 조상 검사 실패(옛 git): 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패(옛 git): 조상이 아니라고 말하지 않는다"
 cp "$T/src.o" "$SRCO"
 # HEAD 의 조상도 아닌 출처 커밋 — 기준의 같은 줄과 견주되, 조상이 아니라고 말하지 않는다
 gx "$SRC" checkout -q -b broken-side "$over_commit" && printf '> 옆 갈래의 줄\n' >> "$SRC/docs/x/over-seed.audit.md" && gx "$SRC" commit -qm broken-side -- docs/x/over-seed.audit.md \
@@ -1968,7 +1973,6 @@ gx "$SRC" checkout -q broken-side && printf -- '---\ntype: interview-seed-audit\
 plant "$SRC" "$SRCO" docs/x/plain-doc.md "$bflip_commit" 7 7
 assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · 기준의 그 파일은 출처 꼴이 아님: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "출처 커밋 ${bflip_commit:0:12} 가 기준 · HEAD 의 조상인지 확인하지 못했고 기준 broken-base 의 출처가 로드맵 source_brief(" "AC41 조상 검사 실패 · 기준의 그 파일은 출처 꼴이 아님: 사유"
-fi
 mv "$T/broken.obj" "$broken_obj"
 cp "$T/src.o" "$SRCO"
 # 줄바꿈 변환 — core.autocrlf=true 로 작업 폴더의 글자가 CRLF 여도 판정이 같다(지금 HEAD 의 출처는 git 객체에서 읽는다)
