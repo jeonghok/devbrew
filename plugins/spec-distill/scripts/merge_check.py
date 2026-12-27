@@ -243,6 +243,8 @@ def check_space(root: Path, rev: str, where: Path) -> None:
 
 
 FETCH_FAILED = "원격을 받지 못해 --tested 커밋에 지금 기본 브랜치 끝이 들었는지 확인하지 못했다(%s)"
+HEAD_UNCHECKED = ("원격의 기본 브랜치가 지금도 %s 인지 확인하지 못해 --tested 커밋을 시험하지 않았다 — "
+                  "`git ls-remote --symref origin HEAD` 가 답하는지 보고 다시 부른다")
 TESTED_MARK = "- 시험한 커밋: %s — 여러 브랜치를 이미 합쳐 둔 커밋이다"   # merge_prep.py 가 이 줄로 새로 합친 실행과 가른다
 
 
@@ -257,15 +259,25 @@ def check_tested(root: Path, tested: str, inside) -> None:
                 else "들어 있는지 확인하지 못했다: %s" % (err[-200:] or "이력이 잘린 얕은 클론이거나 그런지 알 수 없다")))
 
 
-def check_still(root: Path, ref_name: str, before: str) -> None:
-    """잠금을 기다린 뒤에도 기본 브랜치가 시작할 때(before)와 같은지 원격에서 본다 — 아니거나 확인하지 못하면 Stop(3).
-    이미 합쳐 둔 커밋은 새로 합치지 않고, 테스트 명령도 시작할 때의 기본 브랜치에서 읽었다."""
-    rc, _o, err = git(root, "fetch", "--quiet", "origin")
-    if rc:
-        raise Stop(3, FETCH_FAILED % err[-200:])
-    state, line = repo_defaults.check_remote_head(str(root), ref_name)
-    if state != "same":
-        raise Stop(3, line)
+def fetch_with_default(root: Path):
+    """원격을 받는다. 클론의 fetch 설정이 기본 브랜치를 빼놓아도 그 추적 ref 를 함께 갱신한다. (종료 코드, 표준 출력, 표준 오류)."""
+    rc, full, _e = git(root, "symbolic-ref", "--quiet", DEFAULT_REF)
+    name = full[len("refs/remotes/origin/"):] if rc == 0 else ""
+    also = ["-c", "remote.origin.fetch=+refs/heads/%s:%s" % (name, full)] if name else []   # -c 는 레포 설정에 더한다
+    return git(root, *also, "fetch", "--quiet", "origin")
+
+
+def check_still(root: Path, ref_name: str, before: str, remote: bool) -> None:
+    """잠금을 기다린 뒤에도 기본 브랜치가 시작할 때(before)와 같은지 본다 — 아니거나 확인하지 못하면 Stop(3).
+    이미 합쳐 둔 커밋은 새로 합치지 않고, 테스트 명령도 시작할 때의 기본 브랜치에서 읽었다. remote 가 거짓이면 원격에
+    묻지 않고 받아 둔 것만 견준다 — 그것도 다른 작업 폴더가 원격을 받으면 움직인다."""
+    if remote:
+        rc, _o, err = fetch_with_default(root)
+        if rc:
+            raise Stop(3, FETCH_FAILED % err[-200:])
+        state, line = repo_defaults.check_remote_head(str(root), ref_name)
+        if state != "same":
+            raise Stop(3, HEAD_UNCHECKED % ref_name if state == "unchecked" else line)
     now = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")[1]
     if now != before:
         raise Stop(3, "잠금을 기다리는 동안 기본 브랜치가 움직였다(%s → %s) — 합쳐 둔 커밋에 새 끝이 들었는지 보고 다시 부른다" % (before[:8], now[:8]))
@@ -857,7 +869,7 @@ def run(root: Path, a) -> int:
     if a.tested is not None and not _COMMIT_RE.fullmatch(a.tested):
         raise Stop(3, "--tested 는 커밋 40자다: %r" % a.tested)
     if not a.no_fetch:
-        rc, _o, err = git(root, "fetch", "--quiet", "origin")
+        rc, _o, err = git(root, "fetch", "--quiet", "origin") if a.tested is None else fetch_with_default(root)
         if rc and a.tested is not None:
             raise Stop(3, FETCH_FAILED % err[-200:])
         if rc:
@@ -877,6 +889,8 @@ def run(root: Path, a) -> int:
         raise Stop(3, str(exc))
     if state == "differs":
         raise Stop(3, line)
+    if state == "unchecked" and a.tested is not None and not a.no_fetch:
+        raise Stop(3, HEAD_UNCHECKED % ref_name)
     if state == "unchecked":
         print("[spec-distill] " + line)
     sroot = state_root(str(root))
@@ -904,8 +918,8 @@ def run(root: Path, a) -> int:
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))
     keep, tmps = None, {}
     try:
-        if a.tested is not None and not a.no_fetch:
-            check_still(root, ref_name, started)
+        if a.tested is not None:
+            check_still(root, ref_name, started, not a.no_fetch)
         work.mkdir(parents=True)
         base, merged, base_sha, tip, merged_sha = make_copies(root, work, a.branch, a.tested)
         tmps, note = side_tmps(work)

@@ -1426,6 +1426,31 @@ class CheckTestedTests(StackRepo):
     def test_a_tag_object_is_not_a_commit(self):
         git(self.w, "tag", "-a", "-m", "t", "t1", self.mid)
         self.refused_once(self.rev("t1"), "커밋이 아니")
+        git(self.w, "tag", "-a", "-m", "t", "t2", self.a1)
+        self.tip = self.rev("t2")
+        self.write_all()
+        rc, lines = self.run_tested(self.mid, "--judged-base", self.base)
+        self.assertEqual(rc, 1, lines)
+        self.assertTrue(any(self.tip[:8] in ln and "커밋이 아니" in ln for ln in lines), lines)
+
+    def test_a_verdict_before_the_head_line_is_another_run(self):
+        self.suite.write_text("%s\n%s\n" % (self.verdict, self.head_line), encoding="utf-8")
+        self.refused_once(self.mid, "머리 줄보다 앞")
+
+    def test_the_marked_commit_must_match_the_head_line(self):
+        mark = M.TESTED_MARK + "%s — x"
+        for marks in ((self.mid,), (self.top, self.mid)):   # 머리 줄은 top 을 시험했다고 한다
+            text = "\n".join([self.head_line] + [mark % c for c in marks] + [self.verdict]) + "\n"
+            self.suite.write_text(text, encoding="utf-8")
+            self.refused_once(self.mid, "시험한 커밋")
+
+    def test_units_without_names_are_not_a_refusal(self):
+        verdict = M.VERDICT_UNSETTLED
+        self.write_all(verdict=verdict, code="4")
+        self.suite.write_text("%s\n- 이름 대조 불가: a\n%s\n" % (self.head_line, verdict), encoding="utf-8")
+        rc, lines = self.run_tested(self.mid)
+        self.assertEqual(rc, 0, lines)
+        self.assertTrue(any("종료 코드 4" in ln for ln in lines), lines)
 
     def shallow(self, commit):
         (self.w / ".git" / "shallow").write_text(commit + "\n", encoding="utf-8")   # 그 커밋에서 이력이 잘린 클론
@@ -1565,7 +1590,10 @@ class FillTestedTests(StackRepo):
         half.write_text(self.head_line + "\n판정:", encoding="utf-8")
         twice.write_text(self.head_line + "\n판정: 새 실패 1개 — 고친다\n" + self.verdict + "\n", encoding="utf-8")
         lost.write_text(self.head_of("feature/b1", self.b1, self.top, "deadbeef") + "\n" + self.verdict + "\n", encoding="utf-8")
-        for path in (self.t / "none.txt", empty, headless, cut, stopped, mixed, half, twice, lost):
+        early, other = self.t / "early.txt", self.t / "other.txt"
+        early.write_text(self.verdict + "\n" + self.head_line + "\n", encoding="utf-8")   # 앞 실행의 판정 뒤에 새 실행의 머리 줄만 있다
+        other.write_text("%s\n%s%s — x\n%s\n" % (self.head_line, M.TESTED_MARK, self.mid, self.verdict), encoding="utf-8")
+        for path in (self.t / "none.txt", empty, headless, cut, stopped, mixed, half, twice, lost, early, other):
             self.assertIn(str(path), self.refused(3, "--tested", self.mid, "--tested-output", str(path)))
 
     def test_output_that_cannot_be_copied_sends_nothing(self):
@@ -1577,6 +1605,22 @@ class FillTestedTests(StackRepo):
     def test_a_run_without_tests_is_finished(self):
         self.output.write_text("%s\n[spec-distill] 스위트 대조 — %s: 돌릴 테스트가 없다\n" % (self.head_line, M.NO_SUITE), encoding="utf-8")
         self.assertIn(self.NOT_AGAIN, self.sent("--tested", self.mid, "--tested-output", str(self.output)))
+
+    def test_units_without_names_are_finished(self):
+        self.output.write_text("%s\n%s\n" % (self.head_line, M.VERDICT_UNSETTLED), encoding="utf-8")
+        self.assertIn(self.NOT_AGAIN, self.sent("--tested", self.mid, "--tested-output", str(self.output)))
+
+    def test_a_shallow_clone_is_told(self):
+        """이력이 잘려 이 PR 이 기본 브랜치에 이미 들었는지 알 수 없다 — 막지 않고 알린다."""
+        (self.w / ".git" / "shallow").write_text(self.base + "\n", encoding="utf-8")
+        rc, out, err = self.fill("--tested", self.mid, "--tested-output", str(self.output))
+        self.assertEqual(rc, 0, out + err)
+        self.assertTrue(any(ln.startswith("알림:") and "이미 들어 있는지 확인하지 못했다" in ln for ln in out.splitlines()), out)
+
+    def test_a_branch_outside_the_fetch_setting_is_read_from_the_remote(self):
+        """기본 브랜치도 이 브랜치도 받지 않는 클론 — 받아 둔 옛 끝을 지금 끝으로 읽지 않는다."""
+        git(self.w, "config", "remote.origin.fetch", "+refs/heads/x/*:refs/remotes/origin/x/*")
+        self.test_a_branch_pushed_from_another_clone_writes_nothing()
 
     def test_a_branch_pushed_from_another_clone_writes_nothing(self):
         other = self.t / "other"
@@ -1601,7 +1645,7 @@ class FillTestedTests(StackRepo):
         self.output.write_text(self.head_of("feature/a1", self.a1, self.mid) + "\n판정: 새 실패 없음\n", encoding="utf-8")
         text = self.sent("--tested", self.mid, "--tested-output", str(self.output))
         note = next(ln for ln in text.split("\n") if self.NOT_AGAIN in ln)
-        for want in (res, "`본 실패:`", "`## 리더가 할 것`"):
+        for want in (res, "`본 실패:`", "`## 리더가 할 것`", "「없음」"):
             self.assertIn(want, note)
         self.assertNotIn("`본 실패:`", self.sent("--tested", self.mid))   # 담당자가 직접 돌리면 `--result` 가 견준다
         late = res.replace("-1.md", "-2.md")   # 올리지 않은 결과 파일 — 담당자는 읽을 수 없다

@@ -539,8 +539,8 @@ TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
 live() { (cd "$W" && python3 "$MC" run --roadmap "$RM" --branch feature/s2 --tested "$TOP" "$@" 2>&1); }   # 원격을 받는 실행
 out="$(live)"; rc=$?
 assert_eq "$rc" "0" "쌓은 커밋: 원격을 받아도 그대로면 시험한다"
-race() {  # race <명령…> — 남이 잠금을 쥔 동안 실행을 기다리게 하고, 명령을 돌린 뒤 잠금을 푼다. 종료 코드는 rc, 출력은 st-out
-  rm -f "$T/st-held" "$T/st-go"
+race() {  # race <명령…> — 남이 잠금을 쥔 동안 실행(더할 인자는 RACE_ARG)을 기다리게 하고, 명령을 돌린 뒤 잠금을 푼다. 종료 코드는 rc, 출력은 st-out
+  rm -f "$T/st-held" "$T/st-go" "$T/st-out"   # 앞 장면의 출력이 남으면 아직 기다리지 않는 실행을 기다린다고 읽는다
   (cd "$W" && exec python3 - "$ROOT/plugins/spec-distill/scripts" "$RM" "$T/st-held" "$T/st-go" <<'PY'
 import os, sys, time
 sys.path.insert(0, sys.argv[1])
@@ -555,7 +555,7 @@ sl.drop(lock)
 PY
   ) & holder=$!
   i=0; while [ ! -e "$T/st-held" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
-  PYTHONUNBUFFERED=1 live --wait 120 > "$T/st-out" & waiter=$!   # 기다린다는 줄을 바로 읽는다
+  PYTHONUNBUFFERED=1 live --wait 120 ${RACE_ARG:-} > "$T/st-out" & waiter=$!   # 기다린다는 줄을 바로 읽는다
   i=0; while ! grep -q '기다린다(줄)' "$T/st-out" && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
   assert_contains "$(cat "$T/st-out")" "기다린다(줄)" "쌓은 커밋: 바탕 — 잠금을 기다리는 중이다"
   "$@"; : > "$T/st-go"
@@ -567,15 +567,32 @@ git -C "$T/st.git" symbolic-ref HEAD refs/heads/trunk
 assert_eq "$rc" "3" "쌓은 커밋: 기다리는 동안 원격의 기본 브랜치가 다른 브랜치로 바뀌었으면 멈춘다"
 assert_contains "$(cat "$T/st-out")" "release" "쌓은 커밋: 바뀐 기본 브랜치의 이름을 보인다"
 FRONT="$(g rev-parse "$TOP^")"   # 앞 PR 까지 합친 커밋 — 시험할 커밋에 이미 들어 있어 포함 관계로는 걸리지 않는다
+RACE_ARG=--no-fetch race g update-ref refs/remotes/origin/trunk "$FRONT"   # 같은 레포의 다른 작업 폴더가 원격을 받았다
+g update-ref refs/remotes/origin/trunk "$(g rev-parse trunk)"
+assert_eq "$rc" "3" "쌓은 커밋: 원격을 받지 않는 실행도 기다리는 동안 기본 브랜치가 움직였으면 멈춘다"
+assert_contains "$(cat "$T/st-out")" "${FRONT:0:8}" "쌓은 커밋: 원격을 받지 않는 실행도 움직인 끝을 보인다"
+race git -C "$T/st.git" symbolic-ref HEAD refs/heads/gone
+assert_eq "$rc" "3" "쌓은 커밋: 기다린 뒤 원격의 기본 브랜치를 확인하지 못하면 멈춘다"
+assert_not_contains "$(cat "$T/st-out")" "브랜치 trunk 을 썼다" "쌓은 커밋: 멈췄으면 로컬 기본 브랜치를 썼다고 하지 않는다"
+out="$(live)"; rc=$?; git -C "$T/st.git" symbolic-ref HEAD refs/heads/trunk
+assert_eq "$rc" "3" "쌓은 커밋: 시작할 때 원격의 기본 브랜치를 확인하지 못해도 멈춘다"
+assert_contains "$out" "시험하지 않았다" "쌓은 커밋: 시험하지 않았다고 한다"
+assert_not_contains "$out" "브랜치 trunk 을 썼다" "쌓은 커밋: 시작할 때도 썼다고 하지 않는다"
+g config remote.origin.fetch '+refs/heads/feature/*:refs/remotes/origin/feature/*'   # 기본 브랜치를 받지 않는 클론
 race git -C "$T/st.git" fetch -q "$W" "$FRONT:refs/heads/trunk"
 assert_eq "$rc" "3" "쌓은 커밋: 기다리는 동안 앞 PR 이 머지됐으면 멈춘다 — 테스트 명령을 옛 기본 브랜치에서 읽었다"
 assert_contains "$(cat "$T/st-out")" "${FRONT:0:8}" "쌓은 커밋: 움직인 기본 브랜치 끝을 보인다"
 out="$(live)"; rc=$?
 assert_eq "$rc" "0" "쌓은 커밋: 다시 부르면 움직인 기본 브랜치로 시험한다"
+g config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
 g remote set-url origin "$T/st-gone.git"; out="$(live)"; rc=$?; g remote set-url origin "$T/st.git"
 assert_eq "$rc" "3" "쌓은 커밋: 원격을 받지 못하면 멈춘다"
 assert_contains "$out" "원격을 받지 못해" "쌓은 커밋: 원격을 받지 못했다고 한다"
 assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "쌓은 커밋: 멈춘 뒤에도 사본이 남지 않는다"
+mkrepo sd; put tests/__init__.py ''; put tests/test_y.py $'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass'; push_base
+put s1.txt s1; branch_with feature/s1
+out="$(mc --branch feature/s1 --tested "$(g rev-parse feature/s1)")"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c "^- 시험한 커밋: ")" "0 1" "쌓은 커밋: 테스트 명령이 없는 레포에서도 합쳐 둔 커밋을 시험했다고 남긴다"
 
 # 10 — names_in: 알려진 모양 · 모양 없음
 NAMES="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
