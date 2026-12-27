@@ -21,12 +21,14 @@ locate 의 판결 줄 — stdout 마지막 줄이다(다른 줄은 stdout 에 �
 도출하고, seed 머리의 `audit_file:` 은 읽지 않는다. git 이 거부해 작업 트리 루트를 모르면 판결을 내지 않는다(종료 코드 2). seed 와 기록 파일이 작업 트리 안이고 링크를 거치지 않을 때만
 따라간다(쓰는 쪽 `seed_value` 와 같은 `state_path.inside_root`). 아니면 LOST 다.
 
-옆 생성기(`team_write._framing_from_state`)와 다른 갈래 둘:
+옆 생성기(`team_write._framing_from_state`)와 다른 갈래:
 - `seed:` 가 `없음` 이거나 비었는데 `## 풀린 입력` 이 seed 인 컨텍스트 쌓기를 옆 생성기는 framing 없는 컨텍스트 쌓기로 읽고
   이 모듈은 찾지 못함으로 읽는다 — 그쪽은 옮겨 적을 기록 파일이 없다는 것만 알면 되고, 이쪽은 첫 입력이 모델이 줄인 글이라는
   것까지 알아야 한다.
 - 기록 파일이 실제로 작업 트리 안에 있으면, seed 나 기록 파일의 경로가 링크 · `..` 를 거쳐도 옆 생성기는 따라 읽고 이 모듈은
   LOST 로 읽는다. 기록 파일이 작업 트리 밖이면 어느 쪽도 싣지 않는다 — 옆 생성기는 사용법 오류로 멈춘다.
+- 기록 파일의 `type` 이 framing 기록이 아니면 이 모듈은 LOST 로 읽고, 옆 생성기는 `type` 을 보지 않고 경로를 낸다 —
+  그 경로를 받은 `team_write.wanted_sections` 가 거절한다.
 
 기록 파일은 `seed_review_log.read_audit_text` 로 읽는다(`\\r\\n` 만 `\\n` 으로). 두 절(원문 절 · 질문 전체 절)의 줄에
 다른 줄 나눔 글자(홀로 선 `\\r` · U+2028 등 — `seed_review_log.separator_lines`)가 있으면 그 줄은 `line_separator` 로

@@ -3179,7 +3179,7 @@ for key in "floor:landscape" "floor:root_problem" "derived:rendering-strategy"; 
   skip_fail "sk_fl${skn}" "${key} 근거(건너뜀) + 「맹점 조사」 줄" 1 "${key} evidence cites no S<N> anchor"
 done
 
-# (6) 나눈 일 — 판독은 로드맵 잡기의 커밋 펜스의 sed 와 같다: `## 7.` 절 안에서 앞 공백 · `- ` · 백틱을 뗀 줄이 `분해됨 — ` 로 시작.
+# (6) 나눈 일 — 판독은 로드맵 잡기의 PR 펜스의 awk 와 같은 줄을 고른다: `## 7.` 절 안에서 앞의 빈칸 · 탭과 `- ` · 백틱을 뗀 줄이 `분해됨 — ` 로 시작.
 # 양의 짝: 나눈 일이어도 건너뜀 줄이 없으면 통과한다.
 ac3_pair sk_split; skip_edit sk_split "p7=${SKROAD}"
 skip_pass sk_split "나눈 일 + 건너뜀 줄 없음"

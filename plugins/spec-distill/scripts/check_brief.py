@@ -4,8 +4,8 @@
 집행하는 AC (docs/archive/specs/2026-07-25-spec-distill-brief-format-producer-design.md §6):
 AC4/AC5/AC6/AC7/AC9/AC10/AC11/AC12. 이 여덟은 따로 밝히지 않으면 **그 spec의 §6 표**를
 가리킨다. 그 밖의 번호(AC3 · AC8 · AC14 · AC18)와 `설계 §D · AC12` 처럼 절을 함께 적은 번호는 그 검사를
-더한 다른 설계의 것이다 — 같은 숫자가 다른 뜻이니 섞어 읽지 않는다. 그 spec에 대응 AC가 없는
-검사(§4 «출처키» 요구, `type` 규약 등)에는 그 spec의 번호를 붙이지 않는다.
+더한 다른 설계의 것이다 — 같은 숫자가 다른 뜻이니 섞어 읽지 않는다. §4 «출처키» 요구와
+`type` 규약은 그 spec에 대응 AC가 없어 번호를 붙이지 않았다.
 
 The Law 1 termination gate for the context-build problem-space stage,
 made mechanical. context-build runs `check_brief.py gate <payload>` before
@@ -35,8 +35,9 @@ PN4: the steelman "verbatim" guarantee is checked by substring containment — e
 machine-checked at all (모델 + 독립 adversary의 몫).
 
 CLI subcommands (all print JSON). 통과 여부는 `gate` 만 말한다 — skill 이 부르는 것도 그것 하나다. 나머지
-일곱은 테스트와 진단용으로 저마다 `gate` 가 보는 것의 일부만 내고, 문제를 찾아도 종료 코드가 0 이다
-(brief 를 읽지 못하면 1, `coverage` 는 audit 을 해석하지 못하거나 짝이 아니어도 1):
+일곱은 테스트와 진단용이다(테스트가 부르는 것은 `skepticism` · `coverage` · `items`). 저마다 `gate` 가 보는 것의
+일부만 내고, 문제를 찾아도 종료 코드가 0 이다(brief 를 읽지 못하면 1, `coverage` 는 audit 을 읽지 못하거나 짝이
+아니어도 1):
   check_brief.py sections <payload>            → {"missing": [...]}        (AC4)
   check_brief.py landscape-keys <payload>      → {"unkeyed": [...]}        (§4 «출처키» 요구)
   check_brief.py skepticism <payload>          → {"malformed": [...], "review_records": [...],
@@ -251,7 +252,9 @@ def _frontmatter(text: str) -> str:
 def frontmatter_value(key: str, text: str):
     """frontmatter에서 키 하나의 값을 읽는다. `(값, 오류)` — 둘 중 하나만 non-None.
 
-    이 스크립트 안에서 frontmatter 키의 값을 읽는 곳은 **여기 하나**다. 이 규칙들은 각각 실제 우회로를 닫은 것이고,
+    이 스크립트 안에서 `audit_file` · `session_id` · `payload` · `contract` 와 audit 의 `type` 을 읽는 곳은 **여기 하나**다.
+    예외가 둘이다 — payload 의 `type` 은 `frontmatter_errors` 가 자기 정규식으로 보고, `user_sourced_items` 블록은
+    `parse_user_sourced_items` 가 읽는다. 이 규칙들은 각각 실제 우회로를 닫은 것이고,
     한 곳에 모아두지 않으면 키마다 규칙이 갈려 고친 키만 안전해진다(실측: 세 키 중 둘만
     하드닝하고 `audit_file`을 남겨두자 그 키가 자기 docstring이 금지한 두 패턴을 그대로 썼다):
 
@@ -1570,8 +1573,9 @@ def skip_lines(audit_text: str) -> tuple[dict[str, str], list[str]]:
 
 
 def payload_is_split(payload_text: str) -> bool:
-    """brief §7 에 `분해됨 — ` 줄이 있는가(나눈 일). 판독은 로드맵 잡기의 커밋 펜스가 로드맵 폴더를 도출하는 sed 와 같다 —
+    """brief §7 에 `분해됨 — ` 줄이 있는가(나눈 일). 로드맵 잡기의 PR 펜스(`references/pr-merge.md`)의 awk 와 같은 줄을 고른다 —
     `## 7.` 로 시작하는 줄 다음부터 다음 `## ` 줄 앞까지, 앞의 빈칸 · 탭과 `- ` · 백틱 하나를 뗀 줄이 `분해됨 — ` 로 시작하면 참.
+    커밋 펜스의 sed 는 앞에서 `[[:space:]]` 를 떼므로 `\\f` · `\\v` · `\\r`(로캘에 따라 U+3000 같은 공백도)이 앞에 있는 줄도 고른다.
     두 판독이 갈라지면 한쪽은 나눈 일로 읽고 다른 쪽은 아닌 brief 가 생긴다."""
     in7 = False
     for ln in payload_text.split("\n"):
@@ -1992,7 +1996,7 @@ def gate(path: Path) -> int:
     # 킬 스위치가 verdict를 뒤집을 수 있으면 **반드시** 말한다. v0.44.0 N1a 이후
     # `_web_disabled()`가 완화하는 것은 `landscape_present`의 §4 sentinel 경로(#12) 하나
     # 뿐이지만, 그 하나조차 흔적 없이 완화되면 이전 세션에서 export한 env가 남아 있을 때
-    # 이후 모든 brief가 이유 없이 통과한다. advisories 채널이 그 자리다.
+    # §4 를 「N/A」 로 비운 brief 가 말없이 통과한다. advisories 채널이 그 자리다.
     if _web_disabled():
         advisories.append(WEB_DISABLED_ADVISORY)
     for a in advisories:

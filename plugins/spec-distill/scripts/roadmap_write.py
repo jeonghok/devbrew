@@ -8,8 +8,8 @@
                           (--layout team 이면 팀 폴더 전체를 한 거래로 만들고 쓴 뒤 team 나무 검사까지 돈다.
                           역할 이름의 --out 은 형식과 무관하게 거절한다)
   roadmap_write.py check --brief <brief> --audit <audit> [--plan-table <표 파일>]
-                          쓰지 않고 위험 줄 번호와 표의 번호 셈만 낸다 — `brief-risk:` 줄, 표를 주면 `roadmap-table:` 줄도.
-                          둘 다 OK 면 0, 아니면 1
+                          쓰지 않고 위험 줄 번호와 표의 번호 셈만 낸다 — `brief-risk:` 줄. 그 줄이 OK 이고 표를 주었으면
+                          `roadmap-table:` 줄도. 낸 줄이 모두 OK 면 0, 아니면 1
   roadmap_write.py update --roadmap <로드맵> --brief <brief> --audit <audit> --plan-table <새 표 파일>
                           --date <YYYY-MM-DD> --change <사유 한 줄> --approval <사용자 말 그대로>
                           (--approval 은 create · update 에서 여러 번 줄 수 있다. team 형식이면 있던 과제의 INTENT.md 는
@@ -29,7 +29,7 @@
                           함께만 주고 머리의 bundle_at 바로 뒤에 적는다(이어 쓰는 파일에 둘만 주면 옛 rules_at 줄을 지운다).
                           끝 줄이 있는 파일은 고치지 않는다.
                           git 은 레포 뿌리 · 레포 설정을 읽을 때만 부른다
-  create · update · original · job new 는 `--base <ref>` 도 받는다 — 쓴 뒤 도는 team 나무 검사가 original.md 를 견줄 기준이다.
+  create · update · original · job new 는 `--base <ref>` 도 받는다 — team 나무 검사가 original.md 를 견줄 기준 커밋이다.
                           없으면 기본 브랜치다. team 형식이 아니면 값의 꼴만 본다
 
 종료 코드: 0 성공 · 1 쓰지 않음(표 오류 · 덮어쓰기 거부 · 검증 실패 — 쓴 것은 모두 되돌렸다) · 2 사용법 오류 ·
