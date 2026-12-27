@@ -45,7 +45,8 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 
 ## 압축된 뒤에 할 일
 
-이 대화에서 시작한 비평이 아직 마지막 보고까지 가지 않았으면, 처음부터 다시 하지 않고 이 절대로 잇는다. 새로 시작하는 비평이면 다음 절을 읽고 E1 부터 한다.
+하던 비평의 도중에 대화가 압축됐거나 그 뒤 본문을 되찾으려고 이 skill 을 다시 불렀으면, 처음부터 다시 하지 않고 이 절대로 잇는다.
+그 밖에는 다음 절을 읽고 E1 부터 한다. 사용자가 새로 비평을 청했거나, 앞 비평이 시작 확인(E1–E3)에서 취소 · 멈추기 · 거절로 끝났거나 마지막 보고까지 마쳤으면 압축된 뒤라도 E1 부터 한다.
 
 - **하던 자리에서 잇는다.** 대상, 라운드, 단계를 대화나 압축 요약에서 찾고 아래 파일로 맞춰 본다.
 - **본문이 잘렸으면** 이 skill 을 같은 인자로 다시 불러 되찾는다. 그 인자는 본문을 되찾는 데만 쓴다.
@@ -65,12 +66,12 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 | 추가 라운드 승인 | 지금 라운드가 상한(`artifact_max_rounds.sh` 의 `effective_max_rounds:`)을 넘었는데 그 라운드를 연 「추가 라운드 승인」 기록이 없으면, 더 돌지 않고 한 라운드 더 돌지 여기서 끝낼지 다시 묻는다 |
 | `project_dir` | `artifact_branch_guard.sh` 를 다시 돌려 `project_dir:` 값만 쓴다(E2). `artifact_path_auth.py <project_dir> <path>` 로 경로를 인가한 뒤(E2c) 하던 라운드로 돌아온다. E2b 와 E3 는 다시 돌지 않는다. 이번 라운드에 고친 변경 때문에 E2b 에서 멈추게 된다 |
 | `canonical`(E2c 가 얼린 대상 경로). 이번 라운드의 고침이 아직 끝나지 않았다 | E2c 로 다시 인가하고 이번 라운드를 비평자(1)부터 다시 돈다. 이미 있는 비평자 · 반박자의 답은 쓰지 않는다. 새로 구한 값만으로 편집 직전 확인(6)을 통과시키지 않는다. codex 는 다시 띄우지 않고, 이미 띄운 codex 의 답은 `codex/prompt-t<T>-r<R>.md` 의 첫 줄이 새로 인가한 경로와 같은 문서일 때만 쓴다. 다르거나 확인할 수 없으면 병합에서 빼고(`--codex` 를 싣지 않는다) codex 리뷰 실패로 알린다 |
-| `canonical`. 이번 라운드의 고침이 이미 끝났다(표의 마지막 줄로 확인한다) | 비평자부터 다시 돌지 않는다. E2c 로 경로만 다시 인가하고 커밋(6b · 7)과 정지 판정(8)을 마친 뒤, 새로 인가한 경로로 다음 라운드를 시작한다 |
+| `canonical`. 이번 라운드의 고침이 이미 끝났다(커밋했으면 「변경 신호」 줄로, 아직이면 표의 마지막 줄로 확인한다) | 비평자부터 다시 돌지 않는다. E2c 로 경로만 다시 인가하고 커밋(6b · 7. 이미 했으면 건너뛴다), 정지 판정(8), 상한 확인과 질문(9)을 차례로 마친다. 더 돌게 되면 새로 인가한 경로로 다음 라운드를 시작한다 |
 | 비평자 · 반박자의 답 | 이번 대상과 라운드의 `artifact-critique/critic-<i>-t<T>-r<R>.yaml` · `artifact-critique/adversarial-t<T>-r<R>.txt` 를 쓴다. 없으면 그 agent 를 다시 부른다. 다른 라운드의 파일은 쓰지 않는다 |
 | 띄워 둔 codex | 이번 라운드의 `codex/prompt-t<T>-r<R>.md` 가 있으면 이미 띄운 것이다. 다시 띄우지 않는다. `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 를 다시 읽고 기다리기(`artifact_round.sh codex-wait`)부터 잇는다. 비평을 이을 수 없어 멈추면 `artifact_round.sh codex-close --session "<세션 id>" --now` 로 창을 닫고 끝낸다 |
 | 변경 신호(6b) | 이번 라운드의 커밋이 확인되면 `true` 다. 다시 재지 않는다. 커밋한 뒤에는 늘 `false` 가 나온다. 대화에 없으면 `git log -- <path>` 에서 이 비평의 `critique(round <R>):` 커밋을 찾는다. 보고에 실을 커밋 번호도 거기서 되찾는다. 앞선 비평의 같은 번호 커밋과 가를 수 없으면 묻는다 |
 | 직전 라운드의 정지 값(`stagnation_keys`) | 빈 값으로 둔다(`--prev ""`). 한 라운드를 더 돌 수 있을 뿐이고 상한이 막는다 |
-| 대상에 남은, 커밋하지 않은 변경이 누구 것인지 | 이번 라운드에 고친 것이라고 대화에서 확인되면 6b 부터 잇는다. 확인할 수 없으면 커밋하지 않고 멈춰 알린다. 사용자의 변경일 수 있다 |
+| 대상에 남은, 커밋하지 않은 변경이 누구 것인지 | 「고치며 돌기」: 이번 라운드에 고친 것이라고 대화에서 확인되면 6b 부터 잇는다. 확인할 수 없으면 커밋하지 않고 멈춰 알린다. 사용자의 변경일 수 있다.<br>「지적만 받기」: 고치지도 커밋하지도 않으므로 그 변경을 그대로 두고 하던 단계를 잇는다 |
 
 ## 안전 규칙과 단계 요약
 
@@ -101,9 +102,9 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 | 4 | 합성: `artifact_round.sh synth` | `degraded: true` 면 묻는다. 아니면 4b |
 | 4b | 「지적만 받기」 면 보고하고 이 대상을 끝낸다 | 「고치며 돌기」 면 5 |
 | 5 | 수렴 확인 | `converged: true` 면 이 대상을 끝낸다. 아니면 6 |
-| 6 | `artifact_path_auth.py <project_dir> <path>` 로 다시 인가하고 고치기 | 6b |
+| 6 | `artifact_path_auth.py <project_dir> <path>` 로 다시 인가하고, 남은(`kept`) CRITICAL · IMPORTANT 만 고치기. 판정하지 못한 지적은 고치지 않는다 | 6b |
 | 6b | 변경 신호: `artifact_change_signal.sh <path>` | `changed: true` 면 7. `false` 면 8 |
-| 7 | 커밋: `artifact_commit.sh <path> "critique(round <R>): <해소한 지적 요약>"` | 8 |
+| 7 | 커밋: `artifact_commit.sh <path> "critique(round <R>): <해소한 지적 요약>"` | 8. `error:` 가 나오면 실행 전체를 끝낸다 |
 | 8 | 정지 판정: `artifact_stagnation.py --this <이번 stagnation_keys> --prev <직전 것> --changed <6b 의 값>` | `stagnant: true` 면 이 대상을 끝낸다. 아니면 9 |
 | 9 | 상한에 닿았으면 한 라운드 더 돌지 묻기 | 라운드 시작 |
 | 끝 | 대상마다 `artifact_round.sh codex-close`(도중에 멈췄으면 `--now`). 모든 대상이 끝나면 `artifact_round.sh finish` 와 마지막 보고 | |
@@ -111,7 +112,6 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 # Artifact Critique (`/quality-gates:artifact-critique`)
 
 비-코드 산출물 하나 이상을 「고치며 돌기」(비평 → 수정 → 재비평, 라운드마다 커밋)나 「지적만 받기」(대상마다 한 라운드 비평만 받아 보고)로 비평한다.
-판정은 산문이 아니라 합성 스크립트가 낸다.
 
 ## kill switch
 
@@ -260,7 +260,7 @@ qg 세션 폴더 아래 이 skill 몫 폴더(`artifact-critique/`)에 쓴다 —
 **1. critic** — `artifact-critic` 을 비평자 `<k>` 명(E3 에서 정한 수, 기본 1)만큼 나란히 디스패치(read-only). 각
    프롬프트에 frozen `project_dir` + 그 대상의 E2c 인가 `canonical` 경로(raw `<path>` 아님)
    스레딩. i 번째 비평자의 `findings:` YAML만 펜스 줄과 블록 밖 글 없이 `$AC/critic-<i>-t<T>-r<R>.yaml` 에 저장(i = 1..`<k>`, `$AC` 는 0 이 낸 폴더,
-   `R` 은 라운드 번호) — 작업 폴더에 두면 다음 라운드의 codex 가 리뷰할 변경으로 읽는다.
+   `R` 은 라운드 번호).
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -416,8 +416,7 @@ QG_ADV_VERDICTS_<8 hex>
    판정하지 못한 지적이라는 것과 함께 `summary` 로 보인다.
 
 **5. 수렴 체크** — `converged: true`(kept CRITICAL/IMPORTANT == 0, `unadjudicated` == 0, degraded 아님)면 **수렴,
-   루프 종료**. 이때 SUGGESTION 이 남아 있어도 수렴이다(목록만 surface, 수정 안 함). 수렴 판정은
-   독립 kept 집합이 결정(자기가 고친 것을 스스로 판정하지 않는다 — 오케스트레이터 자기판단 아님).
+   루프 종료**. 이때 SUGGESTION 이 남아 있어도 수렴이다(목록만 surface, 수정 안 함).
 
 **6. 수정 적용** — 미수렴이면, 편집 *직전* 대상 경로를 다시 인가한다:
 
@@ -428,8 +427,7 @@ artifact_path_auth.py <project_dir> <path>
 `auth: reject`면 실행 전체를 끝낸다(symlink/traversal escape). `auth: ok`이고 반환된 `canonical:`이
 **E2c에서 freeze한 canonical과 정확히 동일**할 때만 그 경로를 곧바로(check와 write 사이
 다른 도구 호출 없이 — TOCTOU 방지) 대상으로 kept의 CRITICAL/IMPORTANT finding을 해소하도록
-`Edit`/`Write`. 재확인 canonical이 E2c freeze 값과 **다르면**(라운드 중 symlink이 다른
-in-tree 파일로 swap됨) 실행 전체를 끝내고, 대상 경로가 인가 후 바뀌어(canonical mismatch) 중단했다는 것을 알린다. Finding에는 path 필드가 없고
+`Edit`/`Write`. 재확인 canonical이 E2c freeze 값과 **다르면** 실행 전체를 끝내고, 대상 경로가 인가 후 바뀌어(canonical mismatch) 중단했다는 것을 알린다. Finding에는 path 필드가 없고
 `proposed_fix` 자유 텍스트에서 경로를 추출하지 않는다(라운드마다 대상 하나 불변 — 지금 대상의 canonical 만 편집한다).
 
 **6b. 변경 신호 (커밋 *전* — 반드시 여기서 캡처)** —
@@ -438,9 +436,7 @@ in-tree 파일로 swap됨) 실행 전체를 끝내고, 대상 경로가 인가 �
 artifact_change_signal.sh <path>
 ```
 
-`changed:` 값을 기록한다. `changed: false`(편집이 no-op — 모델이 진전 못 냄)면 커밋을
-skip한다. *커밋 후엔 워킹트리가 항상 clean이라 이 신호가 무의미해지므로 반드시 커밋 전에
-캡처한다.*
+`changed:` 값을 기록한다. `changed: false`면 커밋을 skip한다. 이 신호는 반드시 커밋 전에 잡는다.
 
 **7. 커밋** (`changed: true`일 때만) —
 
@@ -457,8 +453,7 @@ artifact_commit.sh <path> "critique(round N): <해소한 finding 요약>"
 artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnation_keys>" --changed "<6b changed>"
 ```
 
-`stagnant: true`면 루프 종료(reason 기록). `--changed`는 반드시 step 6b의 커밋-전 신호를
-쓴다.
+`stagnant: true`면 루프 종료(reason 기록).
 
 **9. N+1로 반복** (종료 조건 미충족 시). 방금 끝난 라운드가 `effective_max_rounds`(또는 사용자가 연 마지막 라운드)이고
 수렴하지 않았으면 바로 끝내지 않고 `AskUserQuestion`으로 한 라운드 더 돌지 묻는다. 대상, 돈 라운드 수, 상한(`<effective_max_rounds>`),
@@ -493,6 +488,7 @@ artifact_stagnation.py --this "<이번 stagnation_keys>" --prev "<직전 stagnat
   옮긴 지적 수(그 라운드의 `<목록>` 에 있다) 또는 돌지 못한 사유. 「codex 없이 이어 가기」 를 고른
   라운드는 codex 의 지적을 읽지 못한 라운드라고 적는다.
 - **종료 사유**: converged / max_rounds(N) / stagnant(reason) / findings_only / needs_resolution. 세션 폴더를 얻지 못함(루프 0) · 경로 거절(E2c) · 편집 직전의 거절이나 경로 바뀜(6) · 커밋 오류(7)로 멈춘 대상은 새 사유 값을 만들지 않고 그 멈춤 줄을 그대로 싣는다.
+- **시작하지 않은 대상**(E2c · 6 · 7 에서 실행 전체가 끝났을 때): 남은 대상마다 시작하지 않았다는 것과 그 까닭(실행을 끝낸 멈춤 줄)을 적는다. 종료 사유 값은 붙이지 않는다.
 - **잔여 kept 집합**(중단 · 지적만 받기 시): 마지막 라운드의 미해소 CRITICAL/IMPORTANT(지적만 받기는 SUGGESTION 도).
 - **판정 못 한 지적**(`unadjudicated > 0` 일 때, 모드 무관): 마지막 라운드의 `unadjudicated_items` 를 하나씩 판정하지 못한 지적이라는 것과 함께 싣는다.
   판정 못 한 지적이 있으면(`unadjudicated > 0`) 그 수를 함께 알리고, 보고를 「남은 지적 없음」 · 「이상 없음」처럼 깨끗하게 읽히게 쓰지 않는다.

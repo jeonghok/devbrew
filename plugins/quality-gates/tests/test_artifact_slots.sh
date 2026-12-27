@@ -154,7 +154,7 @@ SF="$(cat "$S")"
 assert_contains "$SF" '<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>' "반박자 dispatch 는 경로 칸"
 for f in "$S" "$ROUND"; do
   g="$(cat "$f")"
-  assert_not_contains "$g" '<merged_findings>${MERGED_FINDINGS}' "반박자 dispatch 에 글 칸이 없다: ${f##*/}"
+  assert_eq "$(grep -oE '\$\{?MERGED_FINDINGS[A-Z_]*' <<< "$g" | grep -vxF '${MERGED_FINDINGS_FILE')" "" "지적 내용의 값을 어디에도 싣지 않는다: ${f##*/}"
   assert_not_contains "$g" '그대로 inline' "병합 내용을 프롬프트에 inline 하던 글이 없다: ${f##*/}"
   # 다르게 적은 글 칸도 잡는다 — 지적을 싣는 칸은 경로 칸 하나뿐이다
   assert_eq "$(grep -oE '<merged_findings[^>]*>[^<]*' <<< "$g" | grep -vxF '<merged_findings_file>${MERGED_FINDINGS_FILE}')" "" "지적을 싣는 칸은 경로 칸뿐이다: ${f##*/}"

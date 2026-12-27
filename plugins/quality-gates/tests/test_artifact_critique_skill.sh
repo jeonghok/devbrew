@@ -172,7 +172,16 @@ COMPACT="$(section '## 압축된 뒤에 할 일')"
 for w in '추측하지 않' '다시 띄우지 않' 'E2c' '0 단계' 'critic-<i>-t<T>-r<R>.yaml' 'critique(round'; do
   assert_contains "$COMPACT" "$w" "압축된 뒤에 할 일: $w"
 done
+assert_grep "$COMPACT" '압축됐거나[^.]*이 절대로 잇는다' "압축된 뒤에 할 일: 압축된 뒤에만 잇는다"
+assert_grep "$COMPACT" '새로 비평을 청했거나[^.]*취소[^.]*E1 부터' "압축된 뒤에 할 일: 새 비평이나 취소된 비평은 E1 부터"
+row() { grep -E -- "^\| *$2" <<< "$1"; }   # row <절> <첫 칸의 머리(ERE)>
+assert_grep "$(row "$COMPACT" '대상에 남은, 커밋하지 않은 변경')" '「지적만 받기」[^.]*그대로 두고' "커밋하지 않은 변경: 지적만 받기는 멈추지 않는다"
+DONE_ROW="$(row "$COMPACT" '`canonical`[^|]*이미 끝났다')"
+assert_contains "$DONE_ROW" '「변경 신호」' "canonical: 고침이 끝난 것은 커밋으로도 확인한다"
+assert_contains "$DONE_ROW" '(9)' "canonical: 상한 질문을 건너뛰지 않는다"
 SAFE="$(section '## 안전 규칙과 단계 요약')"
+assert_contains "$(row "$SAFE" '6 ')" '판정하지 못한 지적' "단계 요약 6: 판정하지 못한 지적은 고치지 않는다"
+assert_contains "$(row "$SAFE" '7 ')" '`error:`' "단계 요약 7: 커밋 오류는 다음 단계로 가지 않는다"
 assert_eq "$(awk '/^\| *규칙 *\|/{f=1; next} f&&/^\|-/{next} f&&/^\|/{n++; next} f{exit} END{print n+0}' <<< "$SAFE")" 9 "안전 규칙은 아홉 줄이다"
 for w in artifact_path_auth.py artifact_change_signal.sh artifact_commit.sh artifact_stagnation.py; do
   assert_contains "$SAFE" "$w" "단계 요약: $w"
@@ -328,6 +337,7 @@ WHY="$(grep -F -- '- **종료 사유**' <<< "$END")"
 for w in '경로 거절' '편집 직전' '커밋 오류' '멈춤 줄을 그대로'; do
   assert_contains "$WHY" "$w" "종료 사유: $w"
 done
+assert_grep "$END" '^- \*\*시작하지 않은 대상\*\*' "보고: 실행 전체가 끝나 시작하지 못한 대상도 싣는다"
 assert_contains "$END" 'codex 의 지적을 읽지 못한 라운드' "보고: codex 없이 이어 간 라운드를 밝힌다"
 
 finish
