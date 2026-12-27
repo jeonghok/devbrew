@@ -632,7 +632,7 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
         only.write_text("".join(n + "\n" for n in sorted(m_names)), encoding="utf-8")
         res["notes"].append("기준 사본은 합친 사본의 실패 이름 %d개를 목록(%s)으로 건네 돌렸다 — "
                             "목록을 아는 명령은 그 대상만 돈다" % (len(m_names), ONLY_FAILED_ENV))
-        res["fixed_unmeasured"] = "기준 사본을 실패 목록으로만 돌렸다"
+        res["fixed_unmeasured"] = "기준 사본에 실패 목록을 건네 돌렸다"
         res["base_run"] = "listed"
     else:
         res["notes"].append("기준 사본은 전부 돌렸다 — %s" % ("합친 사본이 종료 코드 0 인데 이름으로 읽지 못한 `FAIL:` 줄을 냈다" if odd

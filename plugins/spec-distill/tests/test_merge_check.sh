@@ -1093,7 +1093,7 @@ resfile jobs/J1/results/huge.md "본 실패: c.sh: gone"
 sed -i.bak "s/^attempt: 1\$/attempt: $(printf '9%.0s' $(seq 1 5000))/" "$W/jobs/J1/results/huge.md" && rm -f "$W/jobs/J1/results/huge.md.bak"
 branch_with feature/fu
 plain="$(mc --branch feature/fu)"; plain_rc=$?
-assert_contains "$plain" "- 기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다(기준 사본을 실패 목록으로만 돌렸다)" "가린 고쳐짐: 바탕 — 고쳐짐 줄은 재지 않았다로 가려진다"
+assert_contains "$plain" "- 기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다(기준 사본에 실패 목록을 건네 돌렸다)" "가린 고쳐짐: 바탕 — 고쳐짐 줄은 재지 않았다로 가려진다"
 out="$(mc --branch feature/fu --result jobs/J1/results/implement-1.md)"; rc=$?
 assert_eq "$(printf '%s\n' "$out" | grep '^- 알림: 담당자가 결과 파일에 적은 실패')" \
   "- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 2개: c.sh: gone · b.sh: new — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)" \

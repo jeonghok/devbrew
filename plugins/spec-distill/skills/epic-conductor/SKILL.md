@@ -28,7 +28,7 @@ allowed-tools:
 | `[devbrew-entry] ok …` | 1.5 로 간다. 그 줄의 `root=` 값을 아래에서 쓴다 |
 | `[devbrew-entry] error …` | 사전 검사가 실패했다는 것과 `reason=` 값을 알리고 멈춘다. 지휘하지 않는다 |
 | `[shell command execution disabled by policy]` | `disableSkillShellExecution` 정책이 사전 검사를 막았다는 것을 알리고 멈춘다. 지휘하지 않는다 |
-| 감시줄 없음 · 그 밖 | 그 자리에 감시줄이 없어(치환 실패 · 출력 소실) 사전 검사 결과가 없다는 것을 알리고 멈춘다. 지휘하지 않는다 |
+| 감시줄 없음 · 그 밖 | 그 자리에 감시줄이 없어(치환 실패 · 출력 소실) 사전 검사 결과가 없다는 것과 정책 설정과는 무관하다는 것을 알리고 멈춘다. 지휘하지 않는다 |
 
 ### 1.5 의존 확인
 
