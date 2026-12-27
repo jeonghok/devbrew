@@ -255,6 +255,15 @@ assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "설계�
 { nb_block R4 없음 없음 | outputs "$r4doc"; nb_block R3 R4 없음; } | small_roadmap rmbroken
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmbroken/R3.md --root "$W")"
 assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R4 결정 기록 절을 읽지 못했다" "하나뿐인 이웃의 결정 절이 깨짐: 머리 줄이 셀 수 없다고 한다"
+# 객체 파일이 손상되면 git 은 문서가 있다고 하면서 읽지는 못한다 — 이웃별 줄에 나오고 머리 줄에도 나온다
+hide "feature/r4:$r4doc"; printf 'garbage' > "$W/.git/objects/$hid"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmtwo/R3.md --root "$W" 2>/dev/null)"
+nbr_all="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmbroken/R3.md --root "$W" 2>/dev/null)"
+rm -f "$W/.git/objects/$hid"; unhide
+assert_contains "$nbr" "  R4 — 설계문서를 읽지 못했다: $r4doc" "양성 대조: 손상된 설계문서는 이웃별 줄에 나온다"
+assert_eq "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R4 설계문서를 읽지 못했다 — $r4doc" "손상된 설계문서 하나: 머리 줄이 그 에픽을 대며 셀 수 없다고 한다"
+assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "손상된 설계문서 하나: 읽은 이웃의 결정은 그대로 보인다"
+assert_contains "$nbr_all" "이웃 에픽의 결정 — 셀 수 없음: R4 설계문서를 읽지 못했다 — $r4doc" "하나뿐인 이웃의 설계문서가 손상됨: 머리 줄이 셀 수 없다고 한다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────
