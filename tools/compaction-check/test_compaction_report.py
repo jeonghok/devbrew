@@ -39,6 +39,8 @@ class Report(unittest.TestCase):
             '"content":"","stdout":"{}"}}',
             '{"type":"attachment","attachment":{"type":"hook_additional_context",'
             '"hookEvent":"SessionStart","content":["ONE","TWO"]}}',
+            '{"type":"attachment","attachment":{"type":"hook_system_message",'
+            '"hookEvent":"SessionStart","content":"화면 글"}}',
             '{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"Stop",'
             '"content":"OTHER"}}',
         ]

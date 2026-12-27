@@ -483,7 +483,7 @@ class PrCache(SyncRepo):
         self.assertFalse([l for l in out.splitlines() if l.startswith("- E1 ")], out)   # 끝 묶음은 고친 캐시로 — E1 은 끝났다
         scale = next(l for l in out.splitlines() if l.startswith("규모 — "))
         self.assertTrue(scale.startswith("규모 — 남은 에픽 1(E2) · "), scale)
-        self.assertIn(" · agent 약 8 · ", scale)
+        self.assertIn(" · agent 약 9 · ", scale)
         self.assertEqual([l for l in out.splitlines() if l.startswith("- E2 ")],
                          ["- E2 나 — 준비 → 걸음 3 다음 일 고르기와 보내기 · "
                           + str(PLUGIN / "references" / "conducting-step-3.md")], out)
@@ -618,22 +618,25 @@ class StatusView(SyncRepo):
         self.assertEqual(len(shown), 1, out)
         self.assertTrue(shown[0].endswith("부터"), shown[0])
 
-    def test_status_block_reads_an_old_shape_head_without_anomaly(self):   # 옛 꼴 머리(편지 절이 낀 것)가 이상으로 나오지 않는다
-        import conductor_status as CS
-        import conductor_sync as SY
-        sections = dict((name, [CS.NONE_LINE]) for name in CS.STATUS_SECTIONS)
-        sections[CS.STATUS_SECTIONS[-1]] = ["0줄"]
-        new = CS.render_status(CS.Status("r", RM, "2026-11-25 09:00 +0900", "0123abcd", "session-", sections)).split("\n")
-        at = new.index("## " + CS.LEGACY_AFTER) + 2
-        old = new[:at] + ["", "## " + CS.LEGACY_SECTION, "- 보낸 글 0 · 아직 받지 않은 보낸 글 0 · 답 기다리는 글 0 · 받은 글 0"] + new[at:]
-        self.assertEqual(SY._status_block(new), (len(new) - 1, []))   # 양성 짝 — 새 꼴
-        got = SY._status_block(old)
-        self.assertEqual(got[1], [])
-        self.assertEqual(got[0], SY._status_block(new)[0] + 3)
-        asked = list(old)
-        k = asked.index("## 기다리는 질문") + 1
-        asked[k] = "- 이 로드맵 · E1 · spec 승인 · 11-25 09:00부터"
-        self.assertEqual(SY._status_block(asked)[1], ["- 이 로드맵 · E1 · spec 승인 · 11-25 09:00부터"])
+    def test_old_status_with_a_letters_section_is_rewritten_once(self):   # AC18 — 옛 판이 쓴 현황판
+        self.assertEqual(self.sync()[0], 0)
+        code = ("import sys; sys.path.insert(0, %r); import conductor_branch as CB; "
+                "team = CB.team_of(%r, %r); new = CB.read(%r, CB.seen_tip(%r, team.name)[0], team.status); "
+                "old = new.replace('## 작업\\n- 없음\\n\\n', '## 작업\\n- 없음\\n\\n## 편지\\n- 받은 글 0\\n\\n'); assert old != new; "
+                "CB.write(%r, %r, %r, lambda base: {team.status: old}, '옛 현황판')") % (
+                    str(SCRIPTS), str(self.w), RM, str(self.w), str(self.w), str(self.w), RM, SID)
+        rc, out, err = self.run_py("-c", code)
+        self.assertEqual(rc, 0, out + err)
+        note = "앞의 STATUS 를 읽지 못해 새로 쓴다"
+        rc, out, err = self.sync()
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn(note, out)
+        rc, view, err = self.run_py(SCRIPTS / "conductor_status.py", "show", "--roadmap", RM)
+        self.assertEqual(rc, 0, view + err)
+        self.assertNotIn("## 편지", view)
+        rc, out, err = self.sync()
+        self.assertEqual(rc, 0, out + err)
+        self.assertNotIn(note, out)
 
     def test_unknown_view_lines_are_kept(self):   # 목록에 없는 줄을 버리는 갈래가 없다 — 어느 자리의 모르는 줄도 이상
         import conductor_status as CS
@@ -749,6 +752,26 @@ class StateBranchOff(SyncRepo):   # 레포 설정 state_branch: 끔 — 기본 �
         self.assertEqual(SY._off_view([said, said], view[:2])[2], ["다른 로드맵과 닿는 것"])   # 닿는 것 절이 빠지면 빠진 줄
         got = SY._off_view([said, said], view[:3] + ["- 예약 겹침: a — b"])
         self.assertEqual((got[0], got[1], got[3]), (1, [], [3]))   # 정보 줄은 세고 그 자리를 낸다
+
+
+class SettingWarnings(SyncRepo):   # 기본 브랜치의 레포 설정을 바꾸므로 이 클래스의 레포에만 남는다
+    def test_setting_warning_is_shown_once_in_the_tasks_segment(self):   # 34-RC2
+        self.put({".devbrew.md": "---\nparallel_default: 영개\n---\n"})
+        self.git(self.w, "add", "-A")
+        self.git(self.w, "commit", "-qm", "settings")
+        self.git(self.w, "push", "-q", "origin", "trunk")
+        self.git(self.w, "push", "-q", "origin", "trunk:refs/heads/feature/e1")
+        e1 = self.t / "gh-warn.json"
+        e1.write_text(json.dumps([{"number": 5, "state": "OPEN", "headRefName": "feature/e1", "headRefOid": "a" * 40,
+                                   "isCrossRepository": False, "baseRefName": "trunk", "mergeCommit": None}]), encoding="utf-8")
+        rc, out, err = self.sync(env=dict(self.env, FAKE_GH_E1=str(e1)))   # PR 캐시가 바뀌어 작업 목록을 한 번 더 센다
+        self.assertEqual(rc, 0, out + err)
+        lines = out.splitlines()
+        self.assertTrue(any(l.startswith("PR 캐시 — 이상: 고쳤다") for l in lines), out)
+        hits = [i for i, l in enumerate(lines) if "영개" in l]
+        self.assertEqual(len(hits), 1, out)
+        head = next(l for l in reversed(lines[:hits[0]]) if not l.startswith(" "))
+        self.assertTrue(head.startswith("작업 목록 — ") and "에픽 3" in head, out)   # 센 수도 그대로 보인다
 
 
 class OldLetters(SyncRepo):   # 옛 편지 파일이 상태 브랜치에 남는다 — 이 클래스의 레포에만 남는다

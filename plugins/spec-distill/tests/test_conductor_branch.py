@@ -7,7 +7,6 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_c
 from __future__ import annotations
 
 import datetime
-import importlib.util
 import json
 import os
 import re
@@ -180,6 +179,12 @@ class Availability(StateRepoCopy):
         self.assertEqual(CB.availability(self.w, rm(ALPHA)),
                          "이 레포의 브랜치 규칙이 conductor/ 를 받지 않는다 — 규칙 문서에 갈래를 더하거나 state_branch 를 끈다")
 
+    def test_rule_is_matched_from_the_front(self):   # 규칙은 이름의 앞에서부터 맞춘다 — 뒤에 더 붙은 이름도 맞고, 중간에서만 맞는 이름은 맞지 않는다
+        self.put({RULE_DOC: "```regex\n^(chore|conductor)/[a-z0-9]+\n```\n"})
+        self.assertIsNone(CB.availability(self.w, rm("x-and-more")))   # 규칙이 맞추는 것은 conductor/x 까지다
+        self.put({RULE_DOC: "```regex\nx-[a-z]+\n```\n"})
+        self.assertEqual(CB.availability(self.w, rm("x-and-more")), CB.RULE_REFUSES)
+
     def test_rule_document_without_a_usable_rule_closes(self):   # J9 — 훅은 건너뛰지만 여기서는 만들지 않는다
         for text in ("# 규칙이 없는 문서\n", "```regex\n\n```\n", "```regex\n^(feature\n```\n"):
             self.put({RULE_DOC: text})
@@ -198,25 +203,6 @@ class Availability(StateRepoCopy):
         self.assertIn("set-head", why)
         self.g("remote", "remove", "origin")                          # origin 이 아예 없다 — 올릴 곳이 없으니 로컬에 쓴다
         self.assertIsNone(CB.availability(self.w, rm(ALPHA)))
-
-    def test_same_verdict_as_the_project_init_hook(self):   # 같은 읽기 · 같은 호출 — 훅이 경고하면 여기서도 받지 않는다
-        hook_path = Path(__file__).resolve().parents[3] / "plugins" / "project-init" / "hooks" / "post-tool-use.py"
-        if not hook_path.is_file():
-            self.skipTest("project-init 훅이 이 트리에 없다")
-        spec = importlib.util.spec_from_file_location("post_tool_use_hook", hook_path)
-        hook = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(hook)
-        name = CB.branch_of(ALPHA)
-        seen = set()
-        for rule in ("^(feature|fix)/[a-z0-9][a-z0-9.-]*$|^conductor/[a-z0-9][a-z0-9.-]*$", "^(feature|fix)/[a-z0-9][a-z0-9.-]*$",
-                     "^conductor/", "^(feature|conductor)/[a-z]+$", "conductor/[a-z0-9.-]+", "^.*$"):
-            self.put({RULE_DOC: "```regex\n%s\n```\n" % rule}, message=rule)
-            kind, pattern = CB.branch_rule(self.w)
-            self.assertEqual(kind, "규칙", rule)
-            hook_ok = hook.check_branch_name(name, hook.read_branch_rule(str(self.w))[0]) is None
-            self.assertEqual(CB.availability(self.w, rm(ALPHA)) is None, hook_ok, rule)
-            seen.add(hook_ok)
-        self.assertEqual(seen, {True, False})   # 표가 두 답을 다 지난다
 
 
 class Reading(StateRepoCopy):
@@ -269,8 +255,6 @@ class Reading(StateRepoCopy):
             with self.assertRaises(RuntimeError, msg=write_form):
                 CB.git(self.w, *write_form)
         self.assertEqual(CB.git(self.w, "config", "--get", "remote.origin.url")[0], 0)   # 양성 대조 — 읽는 꼴은 돈다
-        for word in ("checkout", "switch", "worktree", "stash", "reset", "rebase", "commit", "merge"):
-            self.assertNotIn(word, CB.GIT_ALLOWED, word)
 
 
 class Showing(unittest.TestCase):

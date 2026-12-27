@@ -9,6 +9,7 @@
   control_plane.py show --tasks [<로드맵 경로>]   작업 목록 줄 `<제목><탭><pending|in_progress|completed|keep>`.
                                                  검사 불가 · 로드맵 없음이면 표준 출력이 비고 표준 오류에
                                                  사유, rc 3. 기본 브랜치에 없는 로드맵이면 rc 4.
+                                                 설정 경고가 있으면 표준 오류에 함께 낸다(rc 0 · 3).
                                                  로드맵이 여럿인데 경로가 없으면 rc 2.
                                                  끝에 탭 없는 마지막 줄 `동시에 갈 수 있는 준비 에픽: …` 이 붙을 수 있다 — 작업이 아니라 병렬 판단 신호다.
   control_plane.py show --json                   끝난 로드맵까지 모든 로드맵의 보고서(atlas)를 JSON 으로. 캐시를 읽지도 쓰지도
@@ -193,7 +194,7 @@ def _latest(interview):
 
 
 def interview_segment(interview) -> str:
-    if not interview or not interview.get("supported"):
+    if not interview:
         return ""
     parts = []
     items = _latest(interview)
@@ -206,8 +207,8 @@ def interview_segment(interview) -> str:
 
 
 def interview_lines(interview) -> list:
-    if not interview or not interview.get("supported"):
-        return ["컨텍스트 쌓기: 셀 수 없음 — 이 플러그인 버전은 컨텍스트 쌓기 상태 파일을 아직 남기지 않는다"]
+    if not interview:
+        return ["컨텍스트 쌓기: 셀 수 없음"]
     items, errors = _latest(interview), interview.get("errors") or []
     if not items and not errors:
         return ["컨텍스트 쌓기: 진행 중 없음"]
@@ -388,6 +389,11 @@ def no_ruling(report: dict, ledger_failed: bool) -> str:
     return "실행 원장을 읽지 못했고 설계문서 `## 판정` 도 없다" if ledger_failed else "실행 원장도 설계문서 `## 판정` 도 없다"
 
 
+def setting_warnings(report: dict) -> list:
+    """레포 설정을 읽다 나온 경고 줄들 — 지도와 작업 목록이 같은 줄을 낸다."""
+    return [clean("경고: %s" % w) for w in (report.get("settings") or {}).get("warnings") or []]
+
+
 def show_text(items, interview, notes, first_line_fn, select_error=None, role_notes=()) -> str:
     lines = []
     if select_error:
@@ -430,7 +436,7 @@ def show_text(items, interview, notes, first_line_fn, select_error=None, role_no
         if ov:
             lines.append("경로 예약 겹침(정보): %d개" % len(ov))
             lines += [clean("    %s ↔ %s: %s" % (o["blocks"][0], o["blocks"][1], " · ".join(o["paths"]))) for o in ov]
-        lines += [clean("경고: %s" % w) for w in (report.get("settings") or {}).get("warnings") or []]
+        lines += setting_warnings(report)
         lines += [clean("검사 불가: 형식 깨짐 — %s" % e) for e in report.get("format_errors") or []]
         lines += [clean("검사 불가: %s" % r) for r in report.get("unknown_reasons") or []]
         ruled = [b for b in blocks if "rulings" in b]
@@ -481,7 +487,8 @@ def task_line(title: str, item: dict) -> str:
 
 
 def tasks_output(items, select_error=None):
-    """(표준 출력 줄들, 표준 오류 글, rc). rc 가 0 이 아니면 리더는 작업 목록을 바꾸지 않는다."""
+    """(표준 출력 줄들, 표준 오류 글, rc). rc 가 0 이 아니면 리더는 작업 목록을 바꾸지 않는다. 설정 경고는 rc 와 작업 줄을
+    바꾸지 않고 표준 오류 글에만 실린다."""
     if select_error:
         return [], clean("검사 불가 — %s" % select_error), 3
     if not items:
@@ -495,7 +502,8 @@ def tasks_output(items, select_error=None):
     if report.get("exit") == 3:
         reasons = (["형식 깨짐 — %s" % e for e in report.get("format_errors") or []]
                    + list(report.get("unknown_reasons") or []))
-        return [], clean("검사 불가 — %s" % (" · ".join(reasons) or "상태 계산이 3 을 냈다")), 3
+        why = clean("검사 불가 — %s" % (" · ".join(reasons) or "상태 계산이 3 을 냈다"))
+        return [], "\n".join([why] + setting_warnings(report)), 3
     out = [task_line("%s %s — %s" % (b.get("id"), b.get("title"), stage_text(b)), b) for b in report.get("blocks") or []]
     out += [task_line("%s %s — %s" % (JOBS_HEAD, j.get("id"), stage_text(j)), j) for j in report.get("jobs") or []]
     for w in (report.get("machine") or {}).get("작업") or []:
@@ -506,7 +514,7 @@ def tasks_output(items, select_error=None):
     line = parallel_line(report.get("blocks") or [])
     if line:
         out.append(line)
-    return out, "", 0
+    return out, "\n".join(setting_warnings(report)), 0
 
 
 # ── git · 컨텍스트 쌓기 파일 · 캐시 (읽기 전용 — 쓰는 것은 캐시 파일 하나) ──────────────────
@@ -710,11 +718,6 @@ def listing_full(repo: Repo, main):
     return tree_entries(out, folder), folder, None, role_folder_entries(out, folder)
 
 
-def listing(repo: Repo, main):
-    """(로드맵 자리의 {경로: (mode, 종류, blob)}, 로드맵 폴더, 사유) — listing_full 의 앞 셋."""
-    return listing_full(repo, main)[:3]
-
-
 def role_folder_alerts(repo: Repo, roles: dict, folder) -> list:
     """역할 이름 폴더에 둔 로드맵의 알림 줄들 — 그런 `.md` 가 없으면 git 을 더 부르지 않는다. 캐시 밖에서 매번 계산한다."""
     if not roles or folder is None:
@@ -800,31 +803,36 @@ def _folder_state_files(root: str, rel: str):
     return files, None
 
 
-def interview_files(root: str, new_rel: str | None, old_rel: str | None = None, why: str | None = None):
-    """(지원 여부, [(레포 상대 경로, Path, mtime_ns)] 짝 결과물 없는 것, [(자리, 사유)]). new_rel · old_rel 은 새 · 옛 의도
-    폴더(레포 상대) — 두 폴더를 읽고 같으면 한 번만 읽는다. 정하지 못했으면 new_rel 이 None 이고 why 가 그 사유."""
+def _same_folder(root: str, a: str, b: str) -> bool:
+    """두 폴더가 다 있고 같은 폴더인가. 없거나 읽지 못하면 거짓."""
     try:
-        supported = "context-state" in (SCRIPTS / "state_path.py").read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        supported = False
-    if not supported:
-        return False, [], []
+        return os.path.samefile(os.path.join(root, a), os.path.join(root, b))
+    except OSError:
+        return False
+
+
+def interview_files(root: str, new_rel: str | None, old_rel: str | None = None, why: str | None = None):
+    """([(레포 상대 경로, Path, mtime_ns)] 짝 결과물 없는 것, [(자리, 사유)]). new_rel · old_rel 은 새 · 옛 의도
+    폴더(레포 상대) — 두 폴더를 읽고 같은 폴더면(링크 · 다른 표기 포함) 한 번만 센다.
+    정하지 못했으면 new_rel 이 None 이고 why 가 그 사유."""
     if new_rel is None:
-        return True, [], [(repo_defaults.SETTINGS_FILE, why)]
+        return [], [(repo_defaults.SETTINGS_FILE, why)]
     rels = [new_rel]
     if old_rel is not None and old_rel.strip("/") != new_rel.strip("/"):
         rels.append(old_rel)
+    read = [_folder_state_files(root, rel) for rel in rels]
+    if len(read) == 2 and _same_folder(root, *rels):
+        read = [next((r for r in read if not r[1]), read[0])]   # 링크로 적힌 쪽은 읽지 않으므로 읽은 쪽을 쓴다
     files, errors = [], []
-    for rel in rels:
-        got, error = _folder_state_files(root, rel)
+    for got, error in read:
         files += got
         if error:
             errors.append(error)
-    return True, files, errors
+    return files, errors
 
 
-def read_interviews(supported, files, folder_error, deadline: Deadline) -> dict:
-    summary = {"supported": supported, "items": [], "errors": []}
+def read_interviews(files, folder_error, deadline: Deadline) -> dict:
+    summary = {"items": [], "errors": []}
     for place, reason in folder_error:
         summary["errors"].append({"path": place, "reason": reason})
     for rel, path, mtime_ns in files:
@@ -1271,9 +1279,9 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
     """화면에 필요한 것 전부. 받은 시각은 캐시 밖에서 매번 읽는다. ctx 에 레포 최상위 · 캐시 상태를 남긴다."""
     view = {"items": [], "interview": None, "notes": [], "role_notes": [], "minutes": None, "select_error": None}
     repo = open_repo(cwd, deadline)
-    supported, files, folder_error = interview_files(repo.cwd if repo else cwd, *intent_dirs(repo))
+    files, folder_error = interview_files(repo.cwd if repo else cwd, *intent_dirs(repo))
     if repo is None:
-        view["interview"] = read_interviews(supported, files, folder_error, deadline)
+        view["interview"] = read_interviews(files, folder_error, deadline)
         if arg:
             view["items"] = [(arg, failed_report(arg, "git 레포 안이 아니다"))]
         return view
@@ -1304,7 +1312,7 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
     ctx.update(top=repo.cwd, cache=path, entries=entries, last=last)
     if note:
         view["notes"].append(note)
-    interview = read_interviews(supported, files, folder_error, deadline)  # 캐시 밖: 병렬 worktree 가 서로의 칸을 밀지 않는다
+    interview = read_interviews(files, folder_error, deadline)  # 캐시 밖: 병렬 worktree 가 서로의 칸을 밀지 않는다
     hit = cached_view(entries.get(mode), key)
     if hit is not None:
         items, select_error = hit

@@ -53,7 +53,8 @@ for line in sys.stdin:
     else:
         record({"type": "user", "message": {"content": text}})
         record({"type": "assistant", "message": {"content": [{"type": "text", "text": "a\u2028" + text}]}})
-    print(json.dumps({"type": "result", "is_error": False}), flush=True)
+    bad = text == "ERR"
+    print(json.dumps({"type": "result", "is_error": bad, "result": "limit reached" if bad else text}), flush=True)
 if low[0]:
     compact("auto")
 save()
@@ -137,6 +138,7 @@ class Cli(unittest.TestCase):
                        "--tools", "Read,Agent", "--out", out)
         self.assertEqual((p.returncode, p.stdout), (1, ""))  # 가짜는 본체에서만 압축한다
         self.assertIn("압축이 일어나지 않았다", p.stderr)
+        self.assertIn("claude-stderr-%s.log" % SID, p.stderr)
         with open(out, encoding="utf-8") as f:
             self.assertEqual([c["transcript"] for c in json.load(f)["compactions"]], ["main"])
         argv = self.calls()[0]["argv"]
@@ -160,6 +162,15 @@ class Cli(unittest.TestCase):
         self.assertIn("fake claude: boom", p.stderr)
         with open(os.path.join(self.work, "claude-stderr-%s.log" % SID), encoding="utf-8") as f:
             self.assertIn("fake claude: boom", f.read())
+
+    def test_error_answer_is_told(self):
+        p = self.check("--skill", "/a", "--then", "ERR", "--case", "same", "--compact", "manual")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("limit reached", p.stderr)
+        # 답의 글이 같아도 오류가 아니면 알리지 않는다.
+        p = self.check("--skill", "/a", "--then", "limit reached", "--case", "same", "--compact", "manual")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn("limit reached", p.stderr)
 
     def test_hang_is_3_and_nothing_stays_running(self):
         p = self.check("--skill", "/a", "--then", "HANG", "--case", "same", "--compact", "manual",

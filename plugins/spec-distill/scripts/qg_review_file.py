@@ -52,10 +52,6 @@ UNTOUCHED_OUT_OF_RANGE = "손대지 않음 — 적어 낸 커밋이 범위에 �
 RETURNED_AGAIN = "다시 돌려보냄"
 USER_LEFT = "사용자가 남김"
 NO_REVIEW = "리뷰 없이 가기로 함"
-# 처리 값. `고친 커밋` 은 뒤에 ` <해시>` 를 받고, `고친 커밋 <해시>` · `반박` · `손대지 않음` 은
-# ` — <글>` 꼬리를 받는다(UNTOUCHED_NO_FILE · UNTOUCHED_OUT_OF_RANGE 가 그 꼬리의 두 꼴이다).
-HANDLINGS = (NO_HANDLING, FIXED, REBUTTED, UNTOUCHED, UNTOUCHED_NO_FILE, UNTOUCHED_OUT_OF_RANGE,
-             RETURNED_AGAIN, USER_LEFT, NO_REVIEW)
 
 RETURN_MOVED = ("옮김", "아직", "처리 파일 없이 끝남", "옮겼으나 범위 밖 커밋")
 ASK_KINDS = ("지적 목록을 얻지 못함", "고치지 않은 막는 지적", "두 번까지", "담당자가 옮긴 질문", "급한 배포")
@@ -75,6 +71,8 @@ TAG_RE = re.compile("[A-Za-z0-9][A-Za-z0-9._-]*")
 TEAM_TARGET = "[A-Za-z0-9][A-Za-z0-9._-]*-plan[1-9][0-9]*"  # team 형식 대상 `<과제>-plan<n>`
 TARGET_RE = re.compile("pr[1-9][0-9]*|" + TEAM_TARGET)
 WORKER_RE = re.compile("([^\n]+) · (%s)" % _TIME)
+# 처리 값. `고친 커밋` 은 뒤에 ` <해시>` 를 받고, `고친 커밋 <해시>` · `반박` · `손대지 않음` 은
+# ` — <글>` 꼬리를 받는다(UNTOUCHED_NO_FILE · UNTOUCHED_OUT_OF_RANGE 가 그 꼬리의 두 꼴이다).
 HANDLING_RE = re.compile(
     "%s|%s|%s|%s|%s %s(?: — [^\n]+)?|(?:%s|%s)(?: — [^\n]+)?"
     % (NO_HANDLING, RETURNED_AGAIN, USER_LEFT, NO_REVIEW, FIXED, _HASH, REBUTTED, UNTOUCHED))

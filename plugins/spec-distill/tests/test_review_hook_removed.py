@@ -98,7 +98,7 @@ EDITED = (
     f"{SD}/tests/test_hook_output_schema.py", f"{SD}/tests/test_reviewing_spec_design_only.sh",
     f"{SD}/tests/test_session_end_cleanup.py", f"{SD}/tests/test_brainstorming_entry.sh",
     f"{SD}/tests/test_brief_review_meta.sh", f"{SD}/tests/test_stale_terms.sh",
-    f"{SD}/tests/test_readme_sync.sh", f"{SD}/tests/test_probe_sweep_residue.sh",
+    f"{SD}/tests/test_readme_sync.sh",
     f"{SD}/tests/test_reviewing_spec_state_keying.sh",
     f"{SD}/tests/test_handoff_context_empty_subsections.sh",
     f"{SD}/tests/test_handoff_conversation_reference.sh",

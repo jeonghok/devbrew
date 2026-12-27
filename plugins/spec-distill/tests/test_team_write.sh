@@ -11,6 +11,7 @@ RW="$S/roadmap_write.py"
 RS="$S/roadmap_status.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
+T="$(cd "$T" && pwd)" || exit 1   # TMPDIR 가 / 로 끝나면(macOS 기본) 겹친 / 가 남아 스크립트가 내는 경로와 글자가 다르다
 trap 'rm -rf "$T"' EXIT
 W="$T/repo"
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
