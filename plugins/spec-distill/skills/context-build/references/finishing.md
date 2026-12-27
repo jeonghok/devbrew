@@ -626,7 +626,7 @@ STATE_F="${stem}.state.md"
 FILES="${BRIEF} · ${AUDIT_F} · ${STATE_F}"
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
 if [ -z "$top" ]; then
-  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || :
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | LC_ALL=C tr '\n' ' ')" || :
   case "$why" in
     *"not a git repository (or any "*) echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 파일은 docs 에 있다: ${FILES}" ;;
     *) echo "[spec-distill] 커밋하지 않았다 — 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}. 확인한 뒤 직접 커밋하라: ${FILES}" ;;

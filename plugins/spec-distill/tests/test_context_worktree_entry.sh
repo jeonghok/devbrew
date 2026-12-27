@@ -86,6 +86,18 @@ $(cat "$f")" 2>&1 ); }
   assert_contains "$o" "작업 트리를 확인하지 못했다 — fatal:" "C1c(${who}): 거부한 폴더는 git 의 말을 싣는다"
   assert_not_contains "$o" "git 저장소가 아니다" "C1c(${who}): 거부한 폴더를 저장소가 아니라고 하지 않는다"
 done; done; done
+# C1d — 한글 경로가 든 git 의 말(소유자가 다른 레포)을 글자표가 EUC-KR 인 로캘에서도 끝까지 싣는다. bash 3.2 는 그 로캘에서 한글이 든 펜스를
+# 읽지 못해 zsh 로만 잰다. 깨지면: 사유가 한글 첫 글자에서 잘려, git 이 알려 주는 고치는 명령(safe.directory)이 사라진다
+own="$T/한글 레포"; mkdir -p "$own/docs"; git init -q "$own"; printf 'x\n' > "$own/docs/a.md"
+if ! command -v zsh >/dev/null 2>&1 || [ "$(LC_ALL=ko_KR.eucKR locale charmap 2>/dev/null)" != "eucKR" ]; then
+  note "zsh 나 ko_KR.eucKR 로캘이 없다 — C1d 는 재지 않는다"
+else
+  for f in "$T/fences/"*.sh; do for loc in ko_KR.eucKR en_US.UTF-8; do
+    o="$(cd "$own" && DOC="$own/docs/a.md" CLAUDE_PLUGIN_ROOT="$SD" GIT_TEST_ASSUME_DIFFERENT_OWNER=1 LC_ALL="$loc" zsh -f -c "$(cat "$f")" 2>&1)"
+    assert_contains "$o" "작업 트리를 확인하지 못했다 — fatal: detected dubious ownership in repository at '${own}'" "C1d($(basename "$f" .sh) · ${loc}): 한글 경로가 든 git 의 말을 싣는다"
+    assert_contains "$(printf '%s\n' "$o" | grep -F '작업 트리를 확인하지 못했다 — fatal:')" "safe.directory" "C1d($(basename "$f" .sh) · ${loc}): 고치는 명령까지 싣는다"
+  done; done
+fi
 # C2 — 기본 브랜치 위
 mkrepo "$T/r2"
 assert_eq "$(run_fence "$T/r2")" "worktree-ask: ASK" "C2: 기본 브랜치(main) 위면 묻는다"

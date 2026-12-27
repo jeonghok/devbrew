@@ -28,7 +28,7 @@ cwd_l="$(pwd -L)"
 case "$BRIEF" in "$cwd_l"/*) BRIEF="$(pwd -P)/${BRIEF#"$cwd_l"/}" ;; esac
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
 if [ -z "$top" ]; then
-  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || :
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | LC_ALL=C tr '\n' ' ')" || :
   case "$why" in
     *"not a git repository (or any "*) none "git 저장소가 아니다" ;;
     *) none "작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
@@ -156,7 +156,7 @@ case "$URL" in https://*/pull/[0-9]*) ;; *) none "PR 주소가 비었거나 자�
 case "$HEAD_SHA" in ""|*[!0-9a-f]*) none "끝 커밋이 비었거나 자리표 그대로다" ;; esac
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
 if [ -z "$top" ]; then
-  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || :
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | LC_ALL=C tr '\n' ' ')" || :
   case "$why" in
     *"not a git repository (or any "*) none "git 저장소가 아니다" ;;
     *) none "작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
@@ -243,7 +243,7 @@ case "$BRIEF" in ""|*"<"*) none "BRIEF 가 비었거나 자리표 그대로다" 
 case "$URL" in https://*/pull/[0-9]*) ;; *) none "PR 주소가 비었거나 자리표 그대로다" ;; esac
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
 if [ -z "$top" ]; then
-  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | tr '\n' ' ')" || :
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | LC_ALL=C tr '\n' ' ')" || :
   case "$why" in
     *"not a git repository (or any "*) none "git 저장소가 아니다" ;;
     *) none "작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
