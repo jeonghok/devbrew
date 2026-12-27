@@ -82,9 +82,14 @@ quality-gates/
 
 ## 설치된 Hook
 
-압축 직후 알림 하나다(`SessionStart` · `compact`, `hooks/session-progress-notice.py`). 대화가 압축되면 이 세션의
-`result.md` 에 판정이 없을 때 그 경로를 모델에게 알리고, 판정이 있으면 아무것도 내지 않는다. 문서 비평만 돌린 세션은
-끝났다는 표시가 없어 끝난 뒤에도 알린다. 찾는 자리를 확인하지 못하면 이유와 함께 확인하지 못했다고 알린다.
+압축 직후 알림 하나다(`SessionStart` · `compact`, `hooks/session-progress-notice.py`). 대화가 압축되면 이 세션의 끝나지 않은
+코드 리뷰와 문서 비평을 따로 찾아 그 경로를 모델에게 알리고, 없으면 아무것도 내지 않는다.
+
+- 코드 리뷰: `result.md` 에 판정이 없으면 그 파일을 알린다. 문서 비평도 이 파일의 뼈대를 만들므로, 문서 비평을 돌린 세션에서는
+  코드 리뷰만 쓰는 파일이 있을 때만 알린다.
+- 문서 비평: `artifact-critique/` 에 끝 표시 `finished` 가 없으면 그 폴더를 알린다. 코드 리뷰의 판정과는 상관없다.
+
+찾는 자리를 확인하지 못하면 이유와 함께 확인하지 못했다고 알린다.
 
 파이프라인은 한 턴 안에서 끝난다. 세션 폴더는 `/quality-gates:quality-pipeline` 을 시작할 때 앞 실행이 끝났으면 새로 만들고,
 끝나지 않았으면 폴더를 두고 앞 실행의 파일만 지운다. 오래된 폴더는 세션 폴더를 새로 만들 때 TTL GC 가 회수한다.
@@ -544,7 +549,7 @@ state는 Claude Code 세션마다 `.claude/quality-gates/<session-id>/`에 추�
 - `suite-lock-path.txt` — `--suite-lock` 으로 받은 잠금 자리(한 줄). `setup-qg.sh` 가 시작마다 지우고 인자가 있으면 다시 쓴다.
 - `suite-overlap.txt` — 차등 테스트가 잠금 없이 돈 명령마다 한 줄(`busy\t<주인 이름>\t<잡은 시각>` 또는 `unusable\t-\t-`). 화면의 겹침 줄과 결과 파일의 겹침 줄이 이것을 읽는다.
 - `codex/` — 코드 리뷰와 문서 비평에서 codex 에게 준 첫 글 · 실행 기록 · 답의 원문 · 옮긴 지적 목록. 시작 때 남은 창을 닫고 지운다. 창을 닫지 못하면 실행 기록과 원문은 남기고 알린다.
-- `artifact-critique/` — 문서 비평(`/quality-gates:artifact-critique`) 몫 폴더. 병합된 지적과 그 끝 값 사본 · 반박자 응답을 대상 · 라운드마다 둔다.
+- `artifact-critique/` — 문서 비평(`/quality-gates:artifact-critique`) 몫 폴더. 병합된 지적과 그 끝 값 사본 · 반박자 응답을 대상 · 라운드마다 둔다. 첫 대상이 앞 비평의 파일을 다 지우면 빈 표시 `opened` 를 두고, 뒤 대상은 그 표시가 있을 때만 시작한다. 비평이 끝나면 끝 표시 `finished`(끝난 UTC 시각 한 줄)를 쓰고, 같은 세션에서 새 비평이 이 폴더를 열 때 지운다. 압축 직후 알림이 이 표시를 본다.
 
 `result.md` 와 `artifact-critique/` 는 세션 폴더와 수명이 같다. 나머지 파일은 `/quality-gates:quality-pipeline` 시작마다 지운다(`suite-lock-path.txt` 는 시작 스크립트가 다시 쓴다. 앞 실행이 끝나지 않았으면 e2e 앱의 기록 `e2e-app.pgid` · `e2e-app.log` 는 남을 수 있다).
 
