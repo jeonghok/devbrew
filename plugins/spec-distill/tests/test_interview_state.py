@@ -309,6 +309,43 @@ class EntryTest(Base):
         rc, out, _ = run("entry", "--arg", str(state), "--session", SID, cwd=self.tmp)   # 그 경로로 다시 부르면 이어진다
         self.assertEqual((rc, last(out)), (0, "context-state: RESUME %s" % state))
 
+    def test_verdict_lines_survive_non_utf8_locales(self):
+        """글자표가 UTF-8 이 아닌 로캘에서도 판결 · 후보 줄이 UTF-8 로 나가고 한글 경로의 바이트가 그대로다 —
+        깨지면 판결 없이 파이썬 오류(rc 1)로 끝나 컨텍스트 쌓기가 시작도 거절도 못 한다."""
+        repo = self.tmp / "한글 레포"
+        d = repo / "docs" / "superpowers" / "intent"
+        d.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        old, older = (self.put("2026-10-15-%s-%s.md" % (t, k), k + "-seed", where=d) for t, k in (("가", "intent"), ("나", "interview")))
+        st = self.put("2026-10-15-가-brief-context.state.md", "context-state",
+                      "seed: docs/superpowers/intent/2026-10-15-가-intent.md\n", where=d)
+        (repo / "기록").mkdir()
+        new = self.put("2026-12-09-da-intent.md", "intent-record", where=repo / "기록")
+        going = self.put("2026-12-09-라-intent.md", "intent-record", where=d)
+        on = self.put("2026-12-09-라-brief-context.state.md", "context-state",
+                      "intent_record: docs/superpowers/intent/2026-12-09-라-intent.md\n", where=d)
+        leg = repo / ".claude" / "spec-distill" / "sess-legacy1" / "state.local.md"
+        leg.parent.mkdir(parents=True)
+        leg.write_text("---\nx: 1\n---\n", encoding="utf-8")
+        cases = (("옛 seed · 후보", [old], SID, 2, ["candidate: %s" % st, REJECT_SEED.format(old)]),
+                 ("더 옛 seed", [older], SID, 2, [REJECT_SEED.format(older)]),
+                 ("상태 파일", [st], SID, 0, ["context-state: RESUME %s" % st]),
+                 ("새 기록", [new], SID, 0, ["context-state: NEW-RECORD da-brief record=기록/2026-12-09-da-intent.md"]),
+                 ("하던 기록", [going], SID, 0, ["candidate: %s" % on, "context-state: ASK"]),
+                 ("옛 자리의 기록", [""], "sess-legacy1", 0, ["context-state: LEGACY %s" % leg]))
+        base = {k: v for k, v in os.environ.items() if k not in ("LANG", "LC_CTYPE", "PYTHONIOENCODING")}
+        for loc in ("C", "en_US.ISO8859-1", "ko_KR.eucKR"):
+            env = dict(base, LC_ALL=loc, PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+            enc = subprocess.run([sys.executable, "-c", "import sys; print(sys.stdout.encoding)"], env=env,
+                                 capture_output=True, timeout=20).stdout.decode("ascii").strip().lower()
+            self.assertNotIn("utf", enc)
+            for name, arg, sid, rc, want in cases:
+                with self.subTest(loc=loc, name=name):
+                    cp = subprocess.run([sys.executable, str(SCRIPT), "entry", "--arg", *map(str, arg), "--session", sid],
+                                        cwd=repo, env=env, capture_output=True, timeout=20)
+                    self.assertEqual((cp.returncode, cp.stdout), (rc, ("\n".join(want) + "\n").encode("utf-8")),
+                                     cp.stderr.decode("utf-8", "replace"))
+
     def _seed_state_everywhere(self, name, *dirs):
         """seed 이름의 상태 파일을 후보가 될 만한 칸 값마다 둔다 — 후보를 찾으면 반드시 하나는 걸린다."""
         n = 0

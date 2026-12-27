@@ -129,9 +129,14 @@ def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
     return None if same else "지금 작업 트리 {0} 밖이다".format(real_cwd_root)
 
 
+def shown(path) -> str:
+    """stdout(`main` 이 UTF-8 로 정한다)에 싣는 경로 — 파일 시스템의 바이트가 그대로 나가게 한다."""
+    return os.fsencode(path).decode("utf-8", "surrogateescape")
+
+
 def reject(arg: str, why: str) -> int:
     """거절 판결 줄을 내고 rc 2 를 돌려준다. 인자의 줄바꿈은 접는다 — 인자의 둘째 줄이 마지막 줄(판결)로 읽히지 않는다."""
-    print(" ".join("context-state: REJECT {0} ({1})".format(arg, why).splitlines()))
+    print(" ".join("context-state: REJECT {0} ({1})".format(shown(arg), why).splitlines()))
     return 2
 
 
@@ -151,7 +156,7 @@ def refuse_seed(arg: str, cwd: str | None) -> int:
     else:
         rel, _why = tree_rel(arg, cwd)
         for c in resume_candidates(arg, rel) if rel is not None else []:
-            print("candidate: {0}".format(c))
+            print("candidate: {0}".format(shown(c)))
     return reject(arg, SEED_REFUSED.format(how))
 
 
@@ -228,11 +233,11 @@ def cmd_entry(a) -> int:
             return reject(arg, "type: {0}".format("읽지 못함" if fm is None else have or "없음"))
         if os.path.exists(abs_arg[:-len(".state.md")] + ".md"):
             return reject(arg, "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
-        print("context-state: RESUME {0}".format(abs_arg))
+        print("context-state: RESUME {0}".format(shown(abs_arg)))
         return 0
     leg = legacy_state(a.session, a.cwd)
     if leg is not None:
-        print("context-state: LEGACY {0}".format(leg))
+        print("context-state: LEGACY {0}".format(shown(leg)))
         return 0
     if arg and record_source.is_record(arg):
         said = unchecked_tree_reason(arg, a.cwd)
@@ -250,12 +255,12 @@ def cmd_entry(a) -> int:
         cands = resume_candidates(arg, rel, record_source.STATE_KEY)
         if cands:
             for c in cands:
-                print("candidate: {0}".format(c))
+                print("candidate: {0}".format(shown(c)))
             print("context-state: ASK")
             return 0
         topic = legacy_names.seed_topic(os.path.basename(arg))
         if topic:
-            print("context-state: NEW-RECORD {0}-brief record={1}".format(topic, rel))
+            print("context-state: NEW-RECORD {0}-brief record={1}".format(topic, shown(rel)))
             return 0
         print("[spec-distill] 기록 이름에서 주제를 떼지 못했다 — 첫 라운드에서 정한다: {0} (record={1})".format(arg, rel),
               file=sys.stderr)
@@ -314,11 +319,12 @@ def cmd_migrate(a) -> int:
         print("[spec-distill] 새 파일은 자리에 놓였다 — {0}. 옛 파일 {1} 은 손으로 지워야 한다 ({2}).".format(
             path, leg, e), file=sys.stderr)
         return 3
-    print("[spec-distill] 옛 위치의 진행 기록을 docs 로 옮겼다 — {0}".format(path))
+    print("[spec-distill] 옛 위치의 진행 기록을 docs 로 옮겼다 — {0}".format(shown(path)))
     return 0
 
 
 def main(argv=None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")   # 로캘의 글자표에 없는 글자로 판결 줄이 죽지 않게 한다
     p = argparse.ArgumentParser(prog="interview_state.py")
     sp = p.add_subparsers(dest="cmd", required=True)
     x = sp.add_parser("entry")
