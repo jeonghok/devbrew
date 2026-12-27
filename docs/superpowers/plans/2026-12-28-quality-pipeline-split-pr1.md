@@ -24,7 +24,7 @@
 
 **바꾸지 않는 것**
 
-- 질문 · 순서 · 판정 기준 · 리뷰어 구성은 그대로다. 옮긴 펜스는 같은 입력에 표준 출력, 있던 오류 줄, 종료 코드, 남기는 파일이 글자까지 같다. 다를 수 있는 것은 설계 2 의 예외 넷뿐이다. 그 밖에 달라질 것 같으면 구현하기 전에 멈추고 묻는다.
+- 질문 · 순서 · 판정 기준 · 리뷰어 구성은 그대로다. 옮긴 펜스는 같은 입력에 표준 출력, 있던 오류 줄, 종료 코드, 남기는 파일이 글자까지 같다. 다를 수 있는 것은 설계 2 의 예외 다섯뿐이다. 그 밖에 달라질 것 같으면 구현하기 전에 멈추고 묻는다.
 - 새로 더하는 안내는 표준 오류의 따로 된 줄로만 내고, 줄마다 `<보고>/new-lines.md` 에 적는다. 절 · 펜스 이름만 고친 오류 줄은 `<보고>/renamed-lines.md` 에 전후를 적는다.
 - `--new-failures` 의 값 셋(`<수>` · `<수>-partial` · `unmeasured`)과 `verdict.py --emit-args` 가 정한다는 것, 메모 지우기가 실행 임시 폴더 지우기보다 앞이라는 순서(#567)를 지킨다. #581 이 뺀 번호와 낡은 말을 다시 넣지 않는다.
 - 이미 있는 스크립트(`verdict.py` · `synthesize_findings.py` · `render-terminal.py` · `publish-comment.sh` · `setup-qg.sh` · `qg-worktree.sh` · `codex_review.py` 등)의 인자와 출력, `allowed-tools`, `skills/artifact-critique/`, `qg-review.md`, 외부 플러그인의 글은 고치지 않는다.
@@ -89,7 +89,7 @@
 **Interfaces:**
 - Produces: `<보고>/base-tree/`(고치기 전 레포 전체 사본), `<보고>/sizes.md`(크기), `<보고>/covering-tests.md`(이 skill 의 글이나 펜스를 읽는 테스트).
 
-- [ ] **Step 1:** 작업 폴더가 깨끗한지 보고 `git fetch origin` 한다. `git log --oneline 6bddec8e7..origin/main -- plugins/quality-gates shared/tests tools/compaction-check` 에 줄이 있으면 `origin/main` 을 합친다. 로드맵들의 경로 예약과 열린 PR 이 고치는 파일도 다시 본다. 계획을 쓸 때 겹친 것은 #592(테스트 열과 `docs/testing.md`)와 #584(`CHANGELOG.md`)다.
+- [ ] **Step 1:** 작업 폴더가 깨끗한지 보고 `git fetch origin` 한다. `git log --oneline 6bddec8e7..origin/main -- plugins/quality-gates shared/tests tools/compaction-check` 에 줄이 있으면 `origin/main` 을 합친다. 로드맵들의 경로 예약과 열린 PR 이 고치는 파일도 다시 본다. 계획을 쓸 때 겹친 것은 #592(quality-gates 테스트 여럿 · `docs/testing.md` · `CHANGELOG.md`)와 #584(`CHANGELOG.md`)다. #592 의 머지는 기다리지 않는다(사용자 2026-12-28).
 - [ ] **Step 2:** 아래가 그대로인지 본다. 뜻이 다르면 **멈추고 보고한다.**
 
   | 설계 | 지금 그래야 하는 것 |
@@ -137,7 +137,7 @@
 - [ ] **Step 2:** `bash plugins/quality-gates/tests/test_verdict_no_reread.sh` 가 새 부름이 없어 실패하는 것을 본다.
 - [ ] **Step 3: 스크립트를 쓴다.** 옛 펜스의 검사와 오류 줄을 옮긴다. 정할 것은 넷이다.
   - 자리 이름이 없는 줄은 앞 자리의 이어진 줄이다. 되올린 자리면 지금의 「줄이 둘 이상이다」 로 멈추고, 다른 자리면 지금처럼 첫 줄만 쓴다. 맨 앞의 이름 없는 줄, 모르는 이름, 같은 이름 두 번은 4 와 새 오류 줄이다.
-  - 화면에 내는 판정 글은 `verdict.py` 에서 방금 받은 값에서 낸다. `verdict.out` 을 다시 읽지 않는다. 쓰지 못한 때 앞 판정이 함께 나오던 것이 사라지고, 이 차이는 AC5 가 요구한다. `<보고>/changed.md` 에 적는다.
+  - 화면에 내는 판정 글은 `verdict.py` 에서 방금 받은 값에서 낸다. `verdict.out` 을 다시 읽지 않는다. 쓰지 못한 때 앞 판정이 함께 나오던 것이 사라진다. 설계 2 의 다섯째 예외다(AC5). `<보고>/changed.md` 에 적는다.
   - 범위 줄이 비면 세 갈래 모두 4 다. 오류 줄은 범위 리뷰면 준비 단계의 리뷰 트리 펜스가 낸 줄을, 아니면 `범위 아님` 을 넣으라고 말한다. 「현재 커밋」 은 `범위 아님` 일 때만 쓴다.
   - 스크립트가 여는 세션 폴더의 파일은 쓰는 `verdict.out` 하나다.
 - [ ] **Step 4: 본문.** 판정 펜스 셋을 부름으로 바꾼다. 표지(`<!-- final-verdict:begin -->` 등)와 값 받기 줄(`qg_nonce.py" hex`), 줄을 글자 그대로 옮기라는 글은 남긴다. 자리 표의 「없으면」 칸에서 범위 줄을 「판정 없이 멈춘다. 범위 리뷰가 아니면 `범위 아님`」 으로 고친다.
