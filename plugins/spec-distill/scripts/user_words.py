@@ -57,15 +57,18 @@ import branch_tip  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402
+import human_lines as HL  # noqa: E402
 import leader_seat as LS  # noqa: E402
 import nofollow_write  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_status  # noqa: E402
+import team_files  # noqa: E402
 import team_layout  # noqa: E402
 import team_status  # noqa: E402
 import user_words_model as M  # noqa: E402
 from dataclasses import replace  # noqa: E402
-from roadmap_model import BLOCK_ID_RE, Unreadable, field_list, field_text, frontmatter, parse_roadmap, regular_text, unquote  # noqa: E402
+from roadmap_model import (BLOCK_ID_RE, RECORD_HEADING, Unreadable, approval_in, field_list, field_text, frontmatter,  # noqa: E402
+                           parse_roadmap, regular_text, section_lines, unquote)
 from seed_review_log import one_line  # noqa: E402
 from state_path import inside_root, state_root  # noqa: E402
 
@@ -889,33 +892,62 @@ def design_state(root, roadmap: str, epic: str, report: Optional[dict] = None) -
     return ("모름", " · ".join(unread)) if unread else ("진행", basis)
 
 
-def _first_approval(top, look: Callable, tip: str, design: Optional[str]) -> tuple:
-    """`tip` 의 이력에서 승인이 처음 나타난 커밋 → (커밋 | None, 그 부모에 설계문서가 있었나). 부모에 없었으면 승인 앞뒤의 커밋을 하나로
-    합쳤거나, 문서를 옮겼거나, 이력이 잘린 것일 수 있다. `design` 은 새 형식의 설계문서 자리다. 어느 커밋인지 가리지 못하면 Fail(3)."""
+def _approval_lines(git, tree: str, docs: list, team: bool) -> set:
+    """그 커밋의 승인 줄들 — 승인을 읽을 수 있는 커밋에서만 부른다(꼴이 어긋난 승인 줄이 있으면 `look` 이 먼저 멈춘다)."""
+    out = set()
+    for doc in docs:
+        text = git.blob(tree, doc) or ""
+        lines = team_files.decision_lines(text) if team else section_lines(text, RECORD_HEADING)
+        out.update(line for line in lines or [] if approval_in([line]))
+    return out
+
+
+def _approvals(top, look: Callable, tip: str, design: Optional[str]) -> list:
+    """`tip` 의 이력에서 승인 줄이 새로 나타난 커밋들 [(커밋, 그 커밋의 표로 승인받은 말을 가릴 수 있나)] — 설계를 고쳐 다시 승인받으면 둘
+    이상이다. 첫 승인은 부모에 설계문서가 있어야 가릴 수 있다 — 없으면 승인 앞뒤의 커밋을 하나로 합쳤거나, 문서를 옮겼거나, 이력이 잘린 것일 수
+    있다. 뒤의 승인은 그 커밋이 설계의 본문을 바꾸지 않아야 한다 — 바꿨으면 고친 것 · 승인 · 그 뒤의 말을 하나로 합친 것일 수 있다.
+    `design` 은 새 형식의 설계문서 자리다. 승인을 적은 커밋을 찾지 못하면 Fail(3)."""
     git = roadmap_status.Git(str(top))
     when, docs, _why = look(git, tip)
     if not when:
-        return None, False
+        return []
     rc, out, err = _git(top, "log", "--topo-order", "--reverse", "--format=%H %P", tip, "--", *docs)
     if rc:
         raise L.Fail(3, "설계문서의 이력을 읽지 못했다 — %s" % (err or "rc %d" % rc))
+
+    def bodies(tree, paths):
+        texts = [git.blob(tree, path) for path in paths]
+        return None if None in texts else [HL.body_of(team_layout.DESIGN_FILE, text) for text in texts]
+    found, seen = [], set()
     for commit, *parents in map(str.split, out.decode("ascii", "replace").splitlines()):
         when, docs, why = look(git, commit)
-        if why and not when:
+        if why and not when and not found:
             raise L.Fail(3, "%s 의 승인 기록을 읽지 못했다 — %s" % (commit[:8], " · ".join(why)))
-        if when:
-            return commit, any(all(git.exists(parent, doc) for doc in ([design] if design else docs)) for parent in parents)
-    raise L.Fail(3, "승인이 처음 적힌 커밋을 찾지 못했다")
+        fresh = _approval_lines(git, commit, docs, bool(design)) - seen if when else set()
+        if not fresh:
+            continue
+        seen |= fresh
+        paths = [design] if design else docs
+        if found:
+            now = bodies(commit, paths)
+            clear = now is not None and any(bodies(parent, paths) == now for parent in parents)
+        else:
+            clear = any(all(git.exists(parent, doc) for doc in paths) for parent in parents)
+        found.append((commit, clear))
+    if not found:
+        raise L.Fail(3, "승인이 처음 적힌 커밋을 찾지 못했다")
+    return found
 
 
 def _approval_commits(place: Place, report: dict) -> list:
-    """승인이 처음 적힌 커밋들. 합쳐서 머지한 레포에서는 브랜치와 기본 브랜치의 커밋이 다르므로 끝마다 찾고, 합친 커밋은 치지 않는다."""
+    """끝마다의 승인 커밋들(늦은 것부터). 합쳐서 머지한 레포에서는 브랜치와 기본 브랜치의 커밋이 다르므로 끝마다 찾고, 승인받은 말을 가릴 수
+    없는 커밋은 치지 않는다."""
     top, look = place.top, _approval_reader(place.top, place.roadmap, place.epic, report)
     design = L._ls(CB.team_of, top, place.roadmap).design(place.epic) if place.team else None
-    found = dict(_first_approval(top, look, tip, design) for _label, tip in _design_tips(top, L._block(report, place.epic)) if tip)
-    out = [commit for commit, clear in found.items() if clear]
+    found = [_approvals(top, look, tip, design) for _label, tip in _design_tips(top, L._block(report, place.epic)) if tip]
+    out = [tip for tip in ([commit for commit, clear in reversed(one) if clear] for one in found) if tip]
     if not out:
-        merged = " · ".join(commit[:8] for commit in found if commit)
+        merged = " · ".join(dict.fromkeys(commit[:8] for one in found for commit, _clear in one))
         raise L.Fail(3, "승인이 처음 나타난 커밋 %s 의 부모에서 설계문서를 찾지 못해, 어느 말까지 승인받았는지 가릴 수 없다" % merged if merged else
                      "승인을 적은 커밋을 찾지 못했다")
     return out
@@ -1339,13 +1371,13 @@ def _droppable(place: Place, report: dict, words: dict, answered: set) -> tuple:
     if state == "모름":
         return set(), [], ["%s — 설계가 끝났는지 읽지 못했다: %s" % (M.item_key(i), basis) for i in words.values()]
     ready = {d for d, i in words.items() if state == "진행" or i.answers or M.item_key(i) in answered}
-    commits, waiting, unsure = None, [], []
+    tips, waiting, unsure = None, [], []
     for digest, item in words.items():
         if digest in ready:
             continue
         try:
-            commits = commits or _approval_commits(place, report)
-            if all(_approved_with(place, commit, digest, item) for commit in commits):
+            tips = tips or _approval_commits(place, report)
+            if all(any(_approved_with(place, commit, digest, item) for commit in commits) for commits in tips):
                 ready.add(digest)
             else:
                 waiting.append("%s — 설계가 끝났고(%s), 승인 때의 %s, 머지된 답이 없다" % (

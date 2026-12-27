@@ -2335,6 +2335,22 @@ class DropMove(Words):
         self.publish("trunk", self.file("E1", at, later, *(said("하지 않는다", answers=(M.item_key(i),)) for i in (at, later))))
         self.drop(0)
 
+    def test_drop_words_a_later_approval_had(self):
+        """설계를 고쳐 다시 승인받았으면 그 승인 때의 표도 본다. 승인 줄이 설계문서 안에 있어도 본문은 그대로다."""
+        at, between, late = said("승인 때 있던 말"), said("다시 승인받을 때 있던 말"), said("그 뒤의 말")
+        again = self.APPROVAL + "\n- spec 승인 · 2026-12-11 · 고친 설계를 승인한다"
+        changed = self.DESIGN.replace("## 지휘 기록", "## 고친 본문\n\n본문 둘\n\n## 지휘 기록")
+        self.merge({self.SPEC: self.DESIGN % "- 2026-12-09 시작", **self.file("E1", at)},
+                   {self.SPEC: self.DESIGN % self.APPROVAL, self.TABLE: table_text("E1", RM, at)},
+                   {self.SPEC: changed % self.APPROVAL,
+                    self.TABLE: table_text("E1", RM, at, between), **self.file("E1", at, between)},
+                   {self.SPEC: changed % again},
+                   {self.TABLE: table_text("E1", RM, at, between, late), **self.file("E1", at, between, late)})
+        for item in (at, between, late):
+            self.pend("E1", item)
+        self.assertIn(M.item_key(late), self.drop(1))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", late)])
+
     def test_drop_when_two_tips_approved_differently(self):
         """로컬 끝과 원격 끝의 승인 커밋이 다르면 두 커밋 모두가 다룬 말만 뺀다."""
         both, one = said("두 커밋에 있는 말"), said("한 커밋에만 있는 말")
@@ -2899,6 +2915,7 @@ class DropMove(Words):
 TEAM_RM = rm(ALPHA)
 TEAM = team_layout.Team(ROADMAPS, ALPHA)
 APPROVED = "- spec 승인 · 2026-12-10 · 승인한다"
+APPROVED_AGAIN = "- spec 승인 · 2026-12-10 · 고친 설계를 승인한다"
 
 
 def intent(job: str, *decisions: str) -> str:
@@ -3480,6 +3497,53 @@ class Team(test_leader_seat.TeamRepo):
         self.g("branch", "-q", "feature/a1", tip)
         self.assertIn(M.item_key(late), self.drop(1))
         self.assertEqual(self.on_branch(), [self.line(late)])
+
+    def approved_twice(self, *commits, squash: int = 0) -> None:
+        """과제 A1 의 커밋들을 차례로 올려 머지한다. `squash` 는 끝에서부터 한 커밋으로 합칠 수다."""
+        self.epic_branch("feature/a1", {TEAM.design("A1"): "# 설계\n\n본문 하나\n"}, push=False)
+        self.g("checkout", "-q", "feature/a1")
+        for files in commits:
+            for rel, text in files.items():
+                (self.w / rel).write_text(text, encoding="utf-8")
+            self.g("add", "-A")
+            self.g("commit", "-qm", "files")
+        if squash:
+            self.g("reset", "-q", "--soft", "HEAD~%d" % squash)
+            self.g("commit", "-qm", "squash")
+        self.g("checkout", "-q", "trunk")
+        self.g("merge", "-q", "--no-ff", "-m", "merge", "feature/a1")
+        self.g("push", "-q", "origin", "trunk")
+        self.g("branch", "-qD", "feature/a1")
+
+    def reapproval(self, *words) -> list:
+        """승인 → 말을 더 받아 설계를 고침 → 다시 승인 → 그 뒤의 말. 커밋마다의 파일."""
+        at, between, late = words
+        table, said_of = TEAM.job("A1", "said-table.md"), lambda *items: self.said_file("A1", *items)
+        return [{table: table_text("A1", TEAM_RM, at), **said_of(at)},
+                {TEAM.intent("A1"): intent("A1", APPROVED)},
+                {TEAM.design("A1"): "# 설계\n\n본문 둘\n", table: table_text("A1", TEAM_RM, at, between), **said_of(at, between)},
+                {TEAM.intent("A1"): intent("A1", APPROVED, APPROVED_AGAIN)},
+                {table: table_text("A1", TEAM_RM, at, between, late), **said_of(at, between, late)}]
+
+    def test_drop_words_a_later_approval_had(self):
+        """설계를 고쳐 다시 승인받았으면 그 승인 때의 표에 있던 말도 뺀다. 그 뒤에 더한 말은 남는다."""
+        words = said("승인 때 있던 말"), said("다시 승인받을 때 있던 말"), said("그 뒤의 말")
+        self.approved_twice(*self.reapproval(*words))
+        for item in words:
+            self.add("A1", 0, item.text)
+        self.assertIn(M.item_key(words[2]), self.drop(1))
+        self.assertEqual(self.on_branch(), [self.line(words[2])])
+
+    def test_drop_when_a_later_approval_was_squashed(self):
+        """고친 설계 · 다시 승인 · 그 뒤의 말이 한 커밋으로 합쳐졌으면 그 커밋의 표로는 승인받은 말을 가리지 못한다."""
+        words = said("승인 때 있던 말"), said("다시 승인받을 때 있던 말"), said("그 뒤의 말")
+        self.approved_twice(*self.reapproval(*words), squash=3)
+        for item in words:
+            self.add("A1", 0, item.text)
+        out = self.drop(1)
+        for item in words[1:]:
+            self.assertIn(M.item_key(item), out)
+        self.assertEqual(self.on_branch(), [self.line(words[1]), self.line(words[2])])
 
     def test_move_team(self):
         item, other = said(HARD), said("둘째 말")
