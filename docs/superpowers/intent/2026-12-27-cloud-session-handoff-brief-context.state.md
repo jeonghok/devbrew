@@ -1153,3 +1153,16 @@ OQ4: 구현 결과를 무엇으로 돌려받을까 · 추천: devbrew 에만 Git
 
 ### 답
 → S12
+
+## 분해안
+
+| 번호 | 이름 | 종류 | 의도 | 범위 | 의존 | 브랜치 | 경로 예약 | 배정 번호 | 받는 것 | 넘기는 것 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 전체 테스트를 클라우드 세션에 맡기기 | 묶음 | 머지 전 전체 테스트를 클라우드 Claude 세션에서 돌리고 결과를 맥으로 읽어 와 맥의 테스트 부하를 던다 | 한다 리눅스에서 실패하는 테스트 고치기와 건너뛴 테스트 이름 표시, 다시 잰 값이 기준을 넘으면 작은 새 플러그인과 머지 단계 연결 / 안 한다 클라우드에서 구현하기, GitHub 앱, main 보호, GitHub Actions, 세션 자동 보관, herdr 화면 | 없음 | feature/cloud-session-handoff-e1 | tools/suite,shared/tests,plugins/spec-distill,plugins/quality-gates | C1 · C2 · C3 · C4 · C5 · C6 · C12 · C13 · C14 · C23 · C24 · D7 · D8 · D9 · D10 · D11 · D15 · D16 · D17 · D18 · D19 · D20 · D21 · D22 · OQ1 · OQ2 · OQ3 · OQ4 · OQ5 · OQ6 · OQ7 · OQ8 · RC1 · RC3 · RC11 · RC15 · RC16 · RC17 · RC18 · RC19 · RC20 · RC21 · RC22 · RC23 · RC25 · RC26 · K1 · K2 · K3 · K4 · K5 · K6 · K7 · K8 · K9 · K10 · K11 · K12 · K13 · K14 · S1 · S2 · S3 · S4 · S5 · S6 · S7 · S8 · S9 · S10 · S11 · S12 · S13 · S14 · S15 · S16 · S17 · S18 · S19 · S20 · S21 · «cc-env» · «cc-plugins» · «cc-tools» · «cc-web» · «gh-billing» · «repo» · «usage-promo» | 없음 | 없음 |
+
+승인: 「확정하고 이어서 리더 — 로드맵 PR 머지까지」
+
+## 생성 기록
+
+- docs/superpowers/roadmaps/2026-12-27-cloud-session-handoff-brief/E1.md
+- docs/superpowers/roadmaps/2026-12-27-cloud-session-handoff-brief/roadmap.md
