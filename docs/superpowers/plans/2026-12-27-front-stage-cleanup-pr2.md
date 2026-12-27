@@ -149,7 +149,7 @@
 
 **Files:**
 - Modify: `shared/docreview/scripts/docreview_state.py`(`main`) · `plugins/spec-distill/scripts/record_source.py`(`main`) · `raw_source.py`(`_refuse_fenced_decision_heading`)
-- Test: `shared/tests/test_docreview_state.sh` · `plugins/spec-distill/tests/test_record_source.py` · `test_raw_source_text.py` · `test_roadmap_draft_entry.py` · `test_team_write.sh`
+- Test: `shared/tests/test_docreview_state.sh` · `plugins/spec-distill/tests/test_record_source.py` · `test_raw_source_text.py` · `test_team_write.sh`
 
 - [ ] **Step 1: 재현한다.** 셋 다 재현됐다.
   - 폴더 이름이 한글인 레포에서 `docreview_state.py state-dir-for`: `LC_ALL=en_US.ISO8859-1` 은 `text_encoding_invalid` rc 1, `ko_KR.eucKR` 은 rc 0 이지만 경로가 EUC-KR 바이트다.
@@ -168,9 +168,7 @@
 | 심은 블록 뒤에 글이 더 있는 것 · 백틱 다섯 개로 닫은 것 | 닫는 줄을 글의 끝이나 정해진 개수에서만 찾는다 |
 | 제목 바로 다음 줄이 닫는 줄이고 결정 줄이 뒤에 온다 → 거절 | `lines[k + 1:]` → `lines[k + 2:]` |
 
-- [ ] **Step 5: 테스트 둘이 환경에 흔들리지 않게 한다.**
-  - `test_team_write.sh` 의 `T` 를 `mktemp` 다음 줄에서 `T="$(cd "$T" && pwd -P)"` 로 푼다. macOS 기본 `TMPDIR` 은 링크를 거쳐 「저장소가 아닌 폴더: 작업 트리 밖이라고 한다」 가 실패한다. 고친 뒤 `TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)"` 로도 통과하는지 본다. 결과 파일이 같은 까닭으로 실패한다고 적은 다른 테스트도 같이 고친다.
-  - `test_roadmap_draft_entry.py` 의 `test_child_reasons_are_whole_in_any_locale`: 리눅스에서 폴더 이름이 깨져 나올 수 있다. 리눅스에서 재지 못했으므로 기대값을 바꾸지 않는다. 비 UTF-8 로캘 갈래를 `sys.platform == "darwin"` 일 때만 돌리고 그렇게 한 까닭을 적는다.
+- [ ] **Step 5: `test_team_write.sh` 가 임시 폴더의 링크에 흔들리지 않게 한다.** `T` 를 `mktemp` 다음 줄에서 `T="$(cd "$T" && pwd -P)"` 로 푼다. macOS 기본 `TMPDIR` 은 링크를 거쳐 「저장소가 아닌 폴더: 작업 트리 밖이라고 한다」 가 실패한다. 고친 뒤 `TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)"` 로도 통과하는지 본다.
 
 - [ ] **Step 6: 통과를 보고 커밋 둘** — `fix(spec-distill): UTF-8 이 아닌 로캘과 홀로 선 CR 에서 판결이 틀리지 않는다` · `test(spec-distill): 심은 결정 줄의 남은 꼴과 임시 폴더 링크를 잰다`
 
@@ -230,8 +228,8 @@
 
 | 더한 행 | 판정 | 까닭 |
 |---|---|---|
-| `test_brief_no_statement_cap.sh` 의 C1 주석 등호 단언(19-RC26) | 줄임 — 「모델이 쓴 요약」 이 든다는 것만 | 주석 한 줄 전체를 글자로 물어, 번호를 풀 때마다 고쳐야 한다 |
-| `test_rereview_cap_consistency.sh` 의 `CAP_RE` 가운데 `REREVIEW_CAP = [0-9]+`(21-RC7) | 줄임 | 그 상수가 코드에 없다. 엔진 기본값은 같은 파일의 1 이 `docreview_config.py` 에서 잰다 |
+| `test_brief_no_statement_cap.sh` 의 C1 주석 등호 단언(19-RC26) | 줄임 — 「모델이 쓴 요약」 이 든다는 것만 | 주석 한 줄 전체를 글자로 문다. 줄이면 그 주석에 다른 말로 적은 길이 상한(`max 200 chars` 같은 것)은 잡지 못한다. 긴 statement 가 실제로 통과하는지는 같은 파일의 층 3 이 잰다. 승인받지 못하면 등호를 두고 기대 글만 과제 8 의 새 글로 바꾼다 |
+| `test_rereview_cap_consistency.sh` 의 `CAP_RE` 가운데 `REREVIEW_CAP = [0-9]+`(21-RC7) | 줄임 | 이 꼴로 적힌 자리가 없다. 그 상수는 `docreview_state.py` 에서 숫자가 아니라 `DEFAULTS` 를 읽고, 이 테스트는 그 파일을 읽지 않는다(사본에서 상수를 5 로 바꿔도 통과했다). 엔진 기본값은 같은 파일의 1 이 `docreview_config.py` 에서 잰다 |
 
 - [ ] **Step 5: 기록하고 통과를 본다.** 상대 없이 사라진 확인마다 `docs/removed-tests.md` 끝에 한 줄. 고친 파일을 하나씩 돌리고, 지운 파일을 `# guards:` 의 유일한 대상으로 삼던 테스트가 없는지 본다.
 
@@ -401,10 +399,10 @@
 
 - [ ] **Step 2: 주석 · 준비 코드만 바뀌는 행을 고친다.** 19-RC7 · 19-RC8 · 19-RC10 · 19-RC11 · 19-RC15 · 19-RC19 · 19-RC24 · 19-RC26 · 20-RC1 · 20-RC4 · 20-RC22 · 20-RC24 · 21-RC7 · 21-RC10 · 21-RC13 · 22-RC7 · 22-RC9 · 22-RC11 · 22-RC14 · 22-RC28 · 24-RC31. 밀린 줄 번호는 새 번호로 바꾸지 않고 파일 이름과 확인의 이름으로 가리킨다.
 
-- [ ] **Step 3: 첫 PR 의 리뷰가 남긴 여섯.**
+- [ ] **Step 3: 첫 PR 의 리뷰가 남긴 것.**
   - 설명만: `test_finish_pr_merge.sh`(「옛 seed 로 새로 시작」) · `test_interview_state.py` 의 도우미(링크가 아니라 폴더만 만든다) · `test_reviewing_spec_entry_fence.sh`(없는 「판결 줄」) · `test_seed_review_log.sh`(제목 목록은 손으로 적었다 · 도우미는 거절 사유를 낸다).
   - `test_team_sync.sh` 의 늘 통과하는 부재 확인 — 찾는 글자를 지금의 거절 머리로 바꾼다. 지우지 않는다.
-  - `test_spec_review_commit_fence.sh` · `test_state_path.sh` — 앞은 `GIT_CONFIG_GLOBAL=/dev/null` 로 돌려 컴퓨터의 git 설정을 타지 않게 하고, 뒤는 로캘이 없으면 건너뛴다고 말한다.
+  - `test_spec_review_commit_fence.sh` 를 `GIT_CONFIG_GLOBAL=/dev/null` 로 돌려 컴퓨터의 git 설정을 타지 않게 한다.
 
 - [ ] **Step 4: 통과를 보고 커밋 둘** — `test(spec-distill): 빠뜨리던 자리를 재게 한다` · `test(spec-distill): 테스트의 설명을 지금 확인에 맞춘다`
 
