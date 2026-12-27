@@ -322,6 +322,7 @@ skill 하나인 플러그인이다. 사용자가 직접 부를 수 있고, 리�
 ## 지휘 기록
 
 - spec 승인 · 2026-12-27 · 「승인 — 계획 담당자에게」
+- 계획 확인 · 2026-12-27 · 첫 PR 계획 docs/superpowers/plans/2026-12-27-cloud-session-handoff-pr1.md 에 설계에 없던 결정 없음 — 새 파일의 자리(tools/cloud-env/)와 SUITE 줄의 꼴은 설계가 만드는 쪽에 맡긴 것이고, 다시 잰 값을 PR 본문에 먼저 적는 것은 승인 때 알린 미룬 지적을 따른 것이다 · 실행 방식은 계획이 권한 Native(superpowers:executing-plans)
 
 ## 결정 기록
 
