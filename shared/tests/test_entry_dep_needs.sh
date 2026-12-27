@@ -106,7 +106,7 @@ for f in $SKILLS; do
       ;;
     table)
       lok="$(grep -nF '| 감시줄 없음 · 그 밖 |' "$sk" | head -1 | cut -d: -f1)"
-      lnext="$(awk -v s="${lok:-0}" 'NR>s && /^#{1,2} / {print NR; exit}' "$sk")"
+      lnext="$(awk -v s="${lok:-0}" 'NR>s && /^##? / {print NR; exit}' "$sk")"
       if [ -n "$lok" ] && [ -n "$lnext" ] && [ "$lok" -lt "$fline" ] && [ "$fline" -lt "$lnext" ]; then
         ok "$key: 펜스가 감시줄 표 바로 뒤(다음 제목 앞)에 있다"
       else no "$key: 펜스가 감시줄 표 바로 뒤가 아니다 (표 끝=${lok:-없음} 펜스=$fline 다음 제목=${lnext:-없음})"; fi
