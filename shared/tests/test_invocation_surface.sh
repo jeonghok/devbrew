@@ -482,7 +482,7 @@ elif [ "$CLONE_OK" != "1" ]; then
 fi
 if [ -z "$MANIFEST_SKIP" ]; then
   for p in spec-distill quality-gates; do
-    v="$(claude plugin validate --strict --json "$CL/plugins/$p" 2>"$TMP/validate-$p.err")"
+    v="$(TMPDIR="$TMP" claude plugin validate --strict --json "$CL/plugins/$p" 2>"$TMP/validate-$p.err")"
     bad="$(printf '%s' "$v" | manifest_bad "$TMP/validate-$p.err")"
     assert_eq "$bad" "" "manifest: $p (커밋 상태) 가 validate --strict 를 통과한다"
   done

@@ -867,15 +867,17 @@ case_pycache_empty_is_unset() {
   rmrepo
 }
 # #392 — venv 를 만들 때 pip(ensurepip)가 TMPDIR 에 cacert.pem 을 풀어 두고 지우지 않는다. 준비 명령의 임시 자리를
-# 그 트리의 git-dir 아래로 보내 트리와 함께 사라지게 한다. 양성 짝: 그 자리에 실제로 무언가 생겼다(준비가 돌았다).
+# 그 트리의 git-dir 아래로 보내 트리와 함께 사라지게 한다. 양성 짝: 가상 환경을 만드는 명령이 받은 TMPDIR 이 그 자리다(pip 의 판에 따라 남기는 파일이 없을 수 있다).
 case_setup_tmp_in_tree_gitdir() {
   pyc_fixture || { rmrepo; return; }
   local gd; gd="$(git -C "$TREE" rev-parse --absolute-git-dir)"; mkdir -p "$REPO/usertmp"
-  TMPDIR="$REPO/usertmp" pyc_run
+  mkdir -p "$REPO/shim"
+  printf '#!/bin/sh\ncase "$*" in "-m venv "*) printf "%%s\\n" "$TMPDIR" > "%s" ;; esac\nexec "%s" "$@"\n' \
+    "$REPO/venv.tmpdir" "$(command -v python3)" > "$REPO/shim/python3"; chmod +x "$REPO/shim/python3"
+  PATH="$REPO/shim:$PATH" TMPDIR="$REPO/usertmp" pyc_run
   assert_eq "$(row_of "$REPO/rows.tsv" tests/test_pyc.py | cut -f1)" "pass" "setup_tmp_in_tree_gitdir 전제: 테스트가 돌았다"
   assert_eq "$(ls -A "$REPO/usertmp" | grep -c 'cacert\.pem$')" "0" "setup_tmp_in_tree_gitdir: 사용자 TMPDIR 에 cacert.pem 이 남지 않는다"
-  [ -n "$(ls -A "$gd/qg-tmp" 2>/dev/null)" ] && ok "setup_tmp_in_tree_gitdir 양성 짝: 준비가 트리의 git-dir 아래 임시 자리를 썼다" \
-    || no "setup_tmp_in_tree_gitdir 양성 짝: $gd/qg-tmp 가 비었거나 없다"
+  assert_eq "$(cat "$REPO/venv.tmpdir" 2>/dev/null)" "$gd/qg-tmp" "setup_tmp_in_tree_gitdir 양성 짝: 준비가 트리의 git-dir 아래 임시 자리를 썼다"
   assert_eq "$(cat "$REPO/probe.tmpdir" 2>/dev/null)" "$REPO/usertmp" "setup_tmp_in_tree_gitdir: 러너가 받은 TMPDIR 은 부른 쪽의 값이다(준비 단계의 자리가 아니다)"
   rmrepo
 }
