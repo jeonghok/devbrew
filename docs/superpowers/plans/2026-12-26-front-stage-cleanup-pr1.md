@@ -14,8 +14,10 @@
 
 ## Global Constraints
 
+`$SD` 는 설치된 spec-distill 플러그인 폴더다. 이 폴더와 스위트 잠금 경로는 리더가 보낸 글에서 얻는다. 거기에 없으면 플러그인 폴더는 설정 폴더(`CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 `plugins/installed_plugins.json` 에서 spec-distill 의 `installPath` 이고, 잠금은 `python3 "$SD"/scripts/conductor_ledger.py suite-lock --roadmap <로드맵 경로>` 의 첫 줄이다. 잠금을 얻지 못하면 전체 스위트를 돌리지 않는다.
+
 **자리와 git**
-- 일하는 곳은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-front-stage`, 브랜치는 `feature/stale-front-stage` 다. 브랜치를 옮기지 않는다. 이 worktree 밖의 git 은 조작하지 않는다.
+- 일하는 곳은 리더가 보낸 글의 worktree, 브랜치는 `feature/stale-front-stage` 다. 브랜치를 옮기지 않는다. 이 worktree 밖의 git 은 조작하지 않는다.
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 를 뒤로 옮기기 · 기계 상태의 「확인한 끝」 절과 상태 브랜치 쓰기.
 - 커밋은 경로를 지정한다(`git commit -m … -- <경로…>`). 제목은 Conventional Commits, 설명은 한국어. 본문에 `Spec: docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 줄, 그 아래에 세션 지침이 정한 끝줄.
 - push · PR · 머지 · 이슈 · 로드맵은 리더와 사용자의 몫이다. 설계문서와 처분표는 고치지 않는다. 틀린 것은 결과 파일에 적는다. 예외는 과제 15 의 `## 미룸` 표이고, 그것도 리더에게 알린 뒤에 고친다.
@@ -24,7 +26,7 @@
 **테스트**
 - 테스트를 고치거나 지우기 전에 `docs/testing.md`, 플러그인 파일을 고치기 전에 `docs/plugin-authoring.md` 를 읽는다. **새 테스트 파일은 만들지 않는다.**
 - 한 번에 하나씩, `uptime` 의 1분 부하가 25 아래일 때만 시작한다. python 테스트는 `python3 -m unittest <경로>` 로 돌려 「Ran n tests」 의 n 이 0 이 아닌 것을 본다. 셸 테스트는 `bash <경로>` 이고 마지막 요약과 종료 코드 0 을 본다.
-- 전체 스위트는 돌리지 않는다. 꼭 필요하면 이 잠금으로만 돌린다. 못 잡으면 주인과 잡은 시각을 보고한다: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner e6-plan --wait 1800 -- bash -c '<스위트 명령>'`
+- 전체 스위트는 돌리지 않는다. 꼭 필요하면 이 잠금으로만 돌린다. 못 잡으면 주인과 잡은 시각을 보고한다: `python3 "$SD"/scripts/suite_lock.py run --lock <보낸 글의 스위트 잠금 경로> --owner e6-plan --wait 1800 -- bash -c '<스위트 명령>'`
 - 설계의 삭제 표 「버그」 · 「옛 seed」 밖의 테스트를 지우거나 줄여야 하면 **멈추고** 물음 파일로 리더에게 알린다.
 - 확인을 옮기는 커밋이 지우는 커밋보다 앞이다. 옮긴 자리는 대상 코드를 깨뜨린 사본에서 실패를 본다. 사본은 바뀐 폴더만 복사하고 `PYTHONDONTWRITEBYTECODE=1` 로 돌린 뒤 지운다.
 - 변이 전에 커밋한다. `git checkout --` 로 되돌리면 커밋하지 않은 고침이 사라진다.
@@ -38,7 +40,7 @@
 
 **하위 agent**(구현 · 리뷰를 맡길 때 그 글에 이 문단과 위 제약을 그대로 싣는다)
 - superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센(등급 키 `strong`), most capable 은 최상, 한 칸 위는 표준 → 센 → 최상으로 읽는다.
-- 띄울 때마다 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 로 모델과 추론 강도를 읽어 Agent 호출의 `model` · `effort` 에 함께 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다.
+- 띄울 때마다 `python3 "$SD"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 로 모델과 추론 강도를 읽어 Agent 호출의 `model` · `effort` 에 함께 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다.
 - 기본 등급에서 옮겼을 때만 고른 등급과 이유를 한 줄 알린다. 가벼운 등급은 사람이 명시한 일에만 쓴다. 리더보다 높은 모델은 사용자가 말한 일에만 쓰고, 막혀서 올릴 등급이 리더보다 높으면 올리지 않고 사용자에게 묻는다.
 
 ## Review Focus
@@ -725,7 +727,7 @@ assert_contains     "$out" "epic-bundle · context-brief · job" "AC6: 거절 �
   - 설계 `## 있는 것 검토` 가 고른 것(`entry_preflight.py` 와 `switches.md` · `repo_defaults.py default-branch` · `record_source.recorded` · `section6.fence_spans_in` · `REJECT` 판결)을 실제로 썼는가. 같은 것을 다시 만들지 않았는가.
   - 과제 사이의 이음매: `intent-record:` 줄을 읽는 글, `candidate:` 줄 뒤의 `REJECT` 를 읽는 글, 대기 줄을 만드는 글과 옮기는 글.
 
-- [ ] **Step 5: AC 보고를 검사한다.** 미룸 · 빠짐과 리뷰 뒤로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/stale-front-stage/docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md $TMPDIR/ac-report.md` · 경고를 고치지 않고 사용자에게 보인다. 전체 스위트 · push · PR · 머지는 리더가 정한다.
+- [ ] **Step 5: AC 보고를 검사한다.** 미룸 · 빠짐과 리뷰 뒤로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. Run: `python3 "$SD"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md $TMPDIR/ac-report.md` · 경고를 고치지 않고 사용자에게 보인다. 전체 스위트 · push · PR · 머지는 리더가 정한다.
 
 ---
 
