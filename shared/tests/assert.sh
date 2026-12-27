@@ -104,6 +104,11 @@ field() {
     }' <<< "$2"
 }
 
+# running <pid> — 아직 돌고 있나. 끝났는데 부모가 거두지 않은 프로세스(Z)는 돌고 있는 것이 아니다(kill -0 은 이것도 0 이다).
+running() {
+  case "$(ps -o stat= -p "$1" 2>/dev/null)" in ''|Z*) return 1 ;; esac
+}
+
 finish() {
   printf '\nTotal: %d | Pass: %d | Fail: %d\n' "$((_ASSERT_PASS+_ASSERT_FAIL))" "$_ASSERT_PASS" "$_ASSERT_FAIL"
   [ "$_ASSERT_FAIL" -eq 0 ]
