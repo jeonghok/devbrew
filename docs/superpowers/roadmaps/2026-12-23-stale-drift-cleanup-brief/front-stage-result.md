@@ -150,23 +150,23 @@
 
 | 번호 | 발견 | 자리 | 처분 | 고치는 법이나 이유 | PR |
 |---|---|---|---|---|---|
-| 13-RC12 | `build_brief_bundle.py` 의 설명이 부르지 않는 함수를 댄다 | plugins/spec-distill/scripts/build_brief_bundle.py:8 | 고침 | 실제로 부르는 함수 이름으로 고친다. 함수는 `raw_source.py locate` 가 쓰므로 둔다 | PR 2 |
-| 13-RC16 | `check_brief.py` 의 설명이 모든 수용 기준 번호가 설계 하나를 가리킨다고 한다. 소비자 수도 틀렸다 | plugins/spec-distill/scripts/check_brief.py:5 | 고침 | 「따로 밝히지 않은 번호는」 으로 좁히고 개수를 뺀다 | PR 2 |
-| 13-RC15 · 46-RC16 (뒤는 E7 이 넘긴 몫) | `check_brief.py` 의 명령 여덟 가운데 skill 이 부르는 것은 `gate` 하나다. `coverage` 는 `gate` 가 하는 검사의 일부만 낸다 | plugins/spec-distill/scripts/check_brief.py:37 | 고침 | 나머지는 「테스트와 진단용」 이고 통과 여부는 `gate` 만 말한다고 설명에 적는다. 지우면 테스트 여럿을 다시 써야 한다 | PR 2 |
-| 26-RC17 | 머리말을 읽는 곳이 하나라고 적었지만 플러그인에는 여럿이다 | plugins/spec-distill/scripts/check_brief.py:251 | 고침 | 「이 스크립트 안에서」 를 더한다 | PR 2 |
-| 13-RC2 | `audit_pairing_errors` 의 설명이 이미 막은 구멍을 열려 있다고 한다 | plugins/spec-distill/scripts/check_brief.py:331 | 고침 | 「알려진 한계」 두 문단을 지우고 지금 막는 방법을 한 줄로 적는다 | PR 2 |
-| 13-RC4 | 「분해됨」 줄을 읽는 기준을 끝내기 커밋 펜스라고 댄다. 그 펜스는 더는 읽지 않는다 | plugins/spec-distill/scripts/check_brief.py:1585 · plugins/spec-distill/scripts/roadmap_draft_entry.py:67 · 110 | 고침 | 「로드맵 잡기의 커밋 펜스」 로 고친다 | PR 2 |
-| 13-RC21 | `hook_common.py` 의 설명이 지워진 파일을 근거로 든다. 담은 함수도 하나다 | plugins/spec-distill/scripts/hook_common.py:38 | 고침 | 설명만 지금 규칙으로 고친다. 옮기거나 이름을 바꾸지 않는다 | PR 2 |
-| 43-RC3 | `raw_source.py` 가 작업 트리 밖의 기록을 옆 생성기는 따라 읽는다고 한다. 옆 생성기도 멈춘다 | plugins/spec-distill/scripts/raw_source.py:33 | 고침 | 「다른 것은 트리 안을 가리키는 링크뿐이다」 로 고친다 | PR 2 |
+| 13-RC12 | `build_brief_bundle.py` 의 설명이 부르지 않는 함수를 댄다 | plugins/spec-distill/scripts/build_brief_bundle.py:8 | 고침 | 실제로 부르는 함수 이름으로 고친다. 함수는 `raw_source.py locate` 가 쓰므로 둔다 **끝난 자리** — `build_brief_bundle.py` 머리 설명 — 실제로 부르는 `raw_source.state_of` · `locate_from_state` 를 적고, git 이 거부한 때의 종료 2 도 더했다 | PR 2 |
+| 13-RC16 | `check_brief.py` 의 설명이 모든 수용 기준 번호가 설계 하나를 가리킨다고 한다. 소비자 수도 틀렸다 | plugins/spec-distill/scripts/check_brief.py:5 | 고침 | 「따로 밝히지 않은 번호는」 으로 좁히고 개수를 뺀다 **끝난 자리** — `check_brief.py` 머리 설명 — 번호 여덟은 따로 밝히지 않으면 그 설계의 것이고 나머지는 다른 설계의 것이라고 적었다. 설계문서의 자리도 `docs/archive/specs/` 로 맞췄다 | PR 2 |
+| 13-RC15 · 46-RC16 (뒤는 E7 이 넘긴 몫) | `check_brief.py` 의 명령 여덟 가운데 skill 이 부르는 것은 `gate` 하나다. `coverage` 는 `gate` 가 하는 검사의 일부만 낸다 | plugins/spec-distill/scripts/check_brief.py:37 | 고침 | 나머지는 「테스트와 진단용」 이고 통과 여부는 `gate` 만 말한다고 설명에 적는다. 지우면 테스트 여럿을 다시 써야 한다 **끝난 자리** — `check_brief.py` 의 명령 목록 — 통과 여부는 `gate` 만 말하고 나머지 일곱은 테스트와 진단용이라고 적었다 | PR 2 |
+| 26-RC17 | 머리말을 읽는 곳이 하나라고 적었지만 플러그인에는 여럿이다 | plugins/spec-distill/scripts/check_brief.py:251 | 고침 | 「이 스크립트 안에서」 를 더한다 **끝난 자리** — `check_brief.py` 의 `frontmatter_value()` 설명 | PR 2 |
+| 13-RC2 | `audit_pairing_errors` 의 설명이 이미 막은 구멍을 열려 있다고 한다 | plugins/spec-distill/scripts/check_brief.py:331 | 고침 | 「알려진 한계」 두 문단을 지우고 지금 막는 방법을 한 줄로 적는다 **끝난 자리** — `check_brief.py` 의 `audit_pairing_errors()` 설명 — 한계 두 문단을 지우고 지금 막는 두 자리를 적었다 | PR 2 |
+| 13-RC4 | 「분해됨」 줄을 읽는 기준을 끝내기 커밋 펜스라고 댄다. 그 펜스는 더는 읽지 않는다 | plugins/spec-distill/scripts/check_brief.py:1585 · plugins/spec-distill/scripts/roadmap_draft_entry.py:67 · 110 | 고침 | 「로드맵 잡기의 커밋 펜스」 로 고친다 **끝난 자리** — `check_brief.py` 의 `payload_is_split()` · `roadmap_draft_entry.py` 두 자리 · `test_check_brief.sh` 의 주석 — 로드맵 잡기의 커밋 펜스의 sed 로 고쳤다 | PR 2 |
+| 13-RC21 | `hook_common.py` 의 설명이 지워진 파일을 근거로 든다. 담은 함수도 하나다 | plugins/spec-distill/scripts/hook_common.py:38 | 고침 | 설명만 지금 규칙으로 고친다. 옮기거나 이름을 바꾸지 않는다 **끝난 자리** — `hook_common.py` 의 설명 — 지운 파일 이야기를 빼고 지금 규칙과 쓰는 곳을 적었다. 이름과 자리는 그대로다 | PR 2 |
+| 43-RC3 | `raw_source.py` 가 작업 트리 밖의 기록을 옆 생성기는 따라 읽는다고 한다. 옆 생성기도 멈춘다 | plugins/spec-distill/scripts/raw_source.py:33 | 고침 | 「다른 것은 트리 안을 가리키는 링크뿐이다」 로 고친다 **끝난 자리** — `raw_source.py` 머리 설명 — 두 쪽이 갈리는 것은 기록 파일이 실제로 작업 트리 안일 때뿐이라고 적었다 | PR 2 |
 | 31-RC81 | `record_source.py` 의 인자 오류 꼴과 겹치는 경로 식 등 셋(#488) | plugins/spec-distill/scripts/record_source.py:307 | 닫음 | 틀린 정보를 주지 않는 모양 차이다 | — |
 | 13-RC5 | brief 의 「분해됨」 줄을 읽는 구현이 넷이다 | plugins/spec-distill/scripts/roadmap_draft_entry.py:109 | 닫음 | 넷이 다르게 읽는 입력을 찾지 못했다. 합치면 검사와 펜스를 다시 짜야 한다 | — |
-| 12-RC10 · 28-RC7 | 로드맵 형식의 정본으로 지금 칸들이 없는 옛 설계문서를 가리킨다 | plugins/spec-distill/scripts/roadmap_render.py:5 | 고침 | `references/roadmap-ontology.md` · `references/team-files.md` · `roadmap_model.py` 를 가리킨다 | PR 2 |
-| 12-RC9 | `roadmap_write.py` 의 설명에 `check` 명령과 `--base` 가 없다 | plugins/spec-distill/scripts/roadmap_write.py:5 | 고침 | 둘을 더한다 | PR 2 |
+| 12-RC10 · 28-RC7 | 로드맵 형식의 정본으로 지금 칸들이 없는 옛 설계문서를 가리킨다 | plugins/spec-distill/scripts/roadmap_render.py:5 | 고침 | `references/roadmap-ontology.md` · `references/team-files.md` · `roadmap_model.py` 를 가리킨다 **끝난 자리** — `roadmap_render.py` 머리 설명 | PR 2 |
+| 12-RC9 | `roadmap_write.py` 의 설명에 `check` 명령과 `--base` 가 없다 | plugins/spec-distill/scripts/roadmap_write.py:5 | 고침 | 둘을 더한다 **끝난 자리** — `roadmap_write.py` 머리 설명 | PR 2 |
 | 11-RC25 · 14-RC6 · 22-RC2 · 12-RC15 | 옛 로드맵의 범위 줄을 바꾸는 일회용 명령 `migrate` 를 부르는 곳이 없다. 받기만 하고 쓰지 않는 인자도 있다 | plugins/spec-distill/scripts/roadmap_write.py:15 · 535 · 539 | 지움 | 명령 · README 줄 · `test_roadmap_migrate.py` 를 지운다. 도는 로드맵과 열린 브랜치에서도 부르는 곳을 찾지 못했다 **끝난 자리** — `roadmap_write.py` 의 `migrate` 명령 · `migrated_text` 와 `test_roadmap_migrate.py` 를 지웠다. README 의 줄은 남아 있다 | PR 2 |
 | 41-RC8 | 옛 team 폴더에 `designer/CLAUDE.md` 가 남은 채 같은 이름의 팀을 만들면 거절하지 않는 것으로 읽힌다 | plugins/spec-distill/scripts/roadmap_write.py:290 | 넘김 | 막는 자리를 코드에서 찾지 못했지만 돌려 보지 않았다. 새 형식을 맡은 conductor-context-economy E5 로 넘긴다 | — |
 | 13-RC19 | `state_path.py` 가 늘 비어 있는 인자를 받고, 실패 글이 훅이 있던 때의 말이다 | plugins/spec-distill/scripts/state_path.py:51 | 고침 | 인자를 빼고 「세션 id 를 환경 변수에서 찾지 못했다」 로 바꾼다 **끝난 자리** — `state_path.py` 의 `resolve_session_id()` — 인자를 빼고 실패 글을 바꿨다. 부르는 네 자리와 그 글이 새지 않는지 보는 두 테스트도 맞췄다 | PR 2 |
 | 13-RC18 | `interview_dir()` 를 부르는 코드가 없는데 설명은 둘이 부른다고 한다 | plugins/spec-distill/scripts/state_path.py:260 | 지움 | 함수를 지우고 344행의 설명을 `intent_dirs()` 로 고친다 **끝난 자리** — `state_path.py` 의 `interview_dir()` 를 지우고 `interview_state_path()` 의 설명이 `intent_dirs()` 를 가리킨다 | PR 2 |
-| 09-RC26 · 13-RC17 | `state_path.py` 의 사용법 줄이 명령 여섯 가운데 셋만 댄다 | plugins/spec-distill/scripts/state_path.py:433 | 고침 | 여섯을 모두 적는다 | PR 2 |
+| 09-RC26 · 13-RC17 | `state_path.py` 의 사용법 줄이 명령 여섯 가운데 셋만 댄다 | plugins/spec-distill/scripts/state_path.py:433 | 고침 | 여섯을 모두 적는다 **끝난 자리** — `state_path.py` 의 사용법 줄 | PR 2 |
 | 14-RC10 | 5.x 의 세션 폴더에서 상태를 옮기는 갈래(`LEGACY` · `migrate-legacy`)가 남아 있다 | plugins/spec-distill/scripts/interview_state.py:248 | 닫음 | 사용자의 상태 파일을 옮기는 길이고, 다른 레포에 끝나지 않은 것이 있는지 알 수 없다. git 이 거부한 때 원자료의 자리를 잃던 것은 둘째 PR 이 고쳤다(사용자 2026-12-27). 그 밖의 동작은 그대로 둔다 | — |
 | 14-RC8 · 29-RC10 | 옛 이름 · 옛 폴더 · 옛 설정 키를 언제까지 읽을지 적혀 있지 않다 | shared/settings/legacy_names.py:10 · 29 | 닫음 | 끝난 옛 brief 와 로드맵을 읽는 데 쓴다. 로드맵이 남기기로 정한 부분이다 | — |
 | 28-RC19 | 의도 폴더가 `interview` 와 `intent` 둘이다 | shared/settings/legacy_names.py | 닫음 | 결함이 아니라 이름을 바꾼 흔적이다. 합치려면 도는 로드맵의 경로부터 바뀐다 | — |

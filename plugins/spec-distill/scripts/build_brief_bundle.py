@@ -5,8 +5,8 @@
 
 CLI: build_brief_bundle.py <payload> <audit> [--raw-audit <framing 기록 파일>]
 
-원자료 블록 — payload 경로로 `raw_source.locate_from_interview` 의 판결을 받는다. FOUND 면 `--raw-audit` 로
-그 framing 기록 파일을 받아 `raw_source.review_block` 의 글(framing 리뷰 결정 가운데 사용자 문구가 든 줄들 —
+원자료 블록 — payload 경로에서 상태 파일을 도출해(`raw_source.state_of`) `raw_source.locate_from_state` 의 판결을 받는다.
+FOUND 면 `--raw-audit` 로 그 framing 기록 파일을 받아 `raw_source.review_block` 의 글(framing 리뷰 결정 가운데 사용자 문구가 든 줄들 —
 payload §6 `S1` 의 라벨이 「원자료를 그대로 싣지 못함」 이면 원문 절 · 질문 전체 절의 두 블록이 먼저)을 번들
 끝 `<<<RAW-SOURCE>>>` 표지 뒤에 싣는다. 실을 것이 없으면 표지도 없다. LOST · NO-FRAMING 이면 블록이 없다 —
 찾지 못한 사실의 기록은 부르는 펜스가 한다.
@@ -27,7 +27,7 @@ payload가 어느 audit을 자기 것이라 부를지 고르지 못하게 거절
 "§6을 보라"는 지시가 먼저 나오는 쪽(payload §6)에 걸린다.
 
 exit: 0 정상 / 2 payload·audit 부재·읽기 실패·payload 가 자기 audit 을 해석하지 못함·audit 신원 불일치·audit §6 없음 ·
-상태 파일을 읽지 못함 · 찾지 못했는데 `--raw-audit` 를 받음 · 원자료를 찾았는데 `--raw-audit` 없음 ·
+상태 파일을 읽지 못함 · git 이 거부해 작업 트리를 확인하지 못함 · 찾지 못했는데 `--raw-audit` 를 받음 · 원자료를 찾았는데 `--raw-audit` 없음 ·
 `--raw-audit` 가 이 컨텍스트 쌓기의 framing 기록 파일이 아님 · framing 기록 파일을 읽지 못함 · framing 기록의 절 구조가 어긋남 ·
 payload · audit §6 사본 · 원자료 블록의 한 줄(줄 끝 공백을 뗀 글)이 번들 표지와 같음 ·
 다 지은 번들에서 표지마다 제자리 한 번이 아님(무디스패치) /

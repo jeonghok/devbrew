@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """spec-distill — context brief structural gate.
 
-집행하는 AC (2026-07-25-spec-distill-brief-format-producer-design.md §6):
-AC4/AC5/AC6/AC7/AC9/AC10/AC11/AC12/AC15. 이 파일의 AC 번호는 **그 spec의 §6 표**를
-가리킨다 — 옛 spec의 번호를 물려 쓰면 같은 숫자가 다른 뜻을 가리켜 traceability가 거짓이
-된다(design doc Rejected Alternatives의 "AC↔T/V 편도 참조" 클래스). 이 spec에 대응 AC가
-없는 검사(§4 «출처키» 요구, `type` 규약 등)는 AC 번호를 붙이지 않는다.
+집행하는 AC (docs/archive/specs/2026-07-25-spec-distill-brief-format-producer-design.md §6):
+AC4/AC5/AC6/AC7/AC9/AC10/AC11/AC12. 이 여덟은 따로 밝히지 않으면 **그 spec의 §6 표**를
+가리킨다. 그 밖의 번호(AC3 · AC8 · AC14 · AC18)와 `설계 §D · AC12` 처럼 절을 함께 적은 번호는 그 검사를
+더한 다른 설계의 것이다 — 같은 숫자가 다른 뜻이니 섞어 읽지 않는다. 그 spec에 대응 AC가 없는
+검사(§4 «출처키» 요구, `type` 규약 등)에는 그 spec의 번호를 붙이지 않는다.
 
 The Law 1 termination gate for the context-build problem-space stage,
 made mechanical. context-build runs `check_brief.py gate <payload>` before
@@ -34,13 +34,16 @@ PN4: the steelman "verbatim" guarantee is checked by substring containment — e
 이유가 없다). Whether the steelman is a genuine counter-argument is not
 machine-checked at all (모델 + 독립 adversary의 몫).
 
-CLI subcommands (all print JSON):
+CLI subcommands (all print JSON). 통과 여부는 `gate` 만 말한다 — skill 이 부르는 것도 그것 하나다. 나머지
+일곱은 테스트와 진단용으로 저마다 `gate` 가 보는 것의 일부만 내고, 문제를 찾아도 종료 코드가 0 이다
+(brief 를 읽지 못하면 1, `coverage` 는 audit 을 해석하지 못하거나 짝이 아니어도 1):
   check_brief.py sections <payload>            → {"missing": [...]}        (AC4)
   check_brief.py landscape-keys <payload>      → {"unkeyed": [...]}        (§4 «출처키» 요구)
   check_brief.py skepticism <payload>          → {"malformed": [...], "review_records": [...],
                                                     "review_malformed": [...]}  (AC11)
   check_brief.py tried-discarded <payload>     → {"ok": bool}              (AC11, R4 이관)
-  check_brief.py coverage <payload>            → {"failures": [...]}       (AC10, audit §1 해석)
+  check_brief.py coverage <payload>            → {"failures": [...], "anchor_failures": [...],
+                                                    "anchor_rejects": [...]}  (AC10, audit §1 해석)
   check_brief.py frontmatter <payload>         → {"errors": [...]}         (AC6/AC9 키 존재)
   check_brief.py items <payload>               → {"errors": [...], "bijection_c": [...],
                                                     "bijection_b": [...]}  (AC6/AC7)
@@ -59,8 +62,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
-# §6 경계는 이 리포에서 한 곳에서만 계산된다 — `scripts/section6.py`. 세 소비자(이 게이트 ·
-# `build_brief_bundle.py` · `check_verbatim_coverage.py`)가 각자 정규식을 갖던 동안 셋의
+# §6 경계는 이 리포에서 한 곳에서만 계산된다 — `scripts/section6.py`. 이 게이트 ·
+# `build_brief_bundle.py` · `check_verbatim_coverage.py` 가 각자 정규식을 갖던 동안
 # 시작·종결 규칙이 서로 달랐고, 그 어긋남 하나하나가 통로였다(v0.47.0). sys.path 보정은
 # importlib 로 이 파일을 직접 로드하는 테스트 경로 때문이다 — 스크립트로 실행될 때는
 # sys.path[0] 이 이미 이 디렉토리다.
@@ -248,7 +251,7 @@ def _frontmatter(text: str) -> str:
 def frontmatter_value(key: str, text: str):
     """frontmatter에서 키 하나의 값을 읽는다. `(값, 오류)` — 둘 중 하나만 non-None.
 
-    frontmatter 키를 읽는 곳은 **여기 하나**다. 이 규칙들은 각각 실제 우회로를 닫은 것이고,
+    이 스크립트 안에서 frontmatter 키의 값을 읽는 곳은 **여기 하나**다. 이 규칙들은 각각 실제 우회로를 닫은 것이고,
     한 곳에 모아두지 않으면 키마다 규칙이 갈려 고친 키만 안전해진다(실측: 세 키 중 둘만
     하드닝하고 `audit_file`을 남겨두자 그 키가 자기 docstring이 금지한 두 패턴을 그대로 썼다):
 
@@ -317,31 +320,16 @@ def resolve_audit(payload: Path, fm: str):
 def audit_pairing_errors(payload_fm: str, audit_text: str, payload_name: str) -> list[str]:
     """audit이 *이 payload의* sidecar인지 확인한다 (fail-closed).
 
-    `resolve_audit`은 basename이 같은 디렉토리에 존재하기만 하면 받아들이므로, payload가
-    **다른 컨텍스트 쌓기의 audit**을 가리켜도 통과했다. audit §1 Coverage Ledger는 Law 1 종료 판정
-    (floor 5 전부 closed)의 근거이므로, 끝나지 않은 컨텍스트 쌓기가 남의 원장을 상속해 green이 된다 —
-    리뷰가 실행으로 실증했다: 같은 payload가 `audit_file: mine.audit.md`(floor 5 전부 open)에는
-    exit 1, `audit_file: <남의 것>`(전부 closed)에는 exit 0. 한 줄 편집이 실패를 통과로 바꿨다.
+    audit §1 Coverage Ledger는 Law 1 종료 판정(floor 5 전부 closed)의 근거라, 끝나지 않은 컨텍스트
+    쌓기가 남의 원장을 상속하면 green이 된다. `resolve_audit`의 이름 유도는 어느 파일을 읽을지만
+    고정하므로, 그 이름 자리에 남의 audit을 복사해 넣은 것은 여기서 잡는다 — audit의 `payload:`
+    역참조가 이 payload의 파일 이름과 같아야 한다. 같은 세션의 두 컨텍스트 쌓기는 `session_id`가 같아
+    그 비교로는 갈리지 않고, 이름 유도와 이 역참조가 가른다.
     `bijection_a_errors`(skepticism.py)는 백스톱이 못 된다 — `ST<N>`은 컨텍스트 쌓기마다 1부터 매겨져 steelman 1건짜리
     컨텍스트 쌓기 둘은 양쪽 다 `ST1`이라 불일치가 발생하지 않는다.
 
     부재는 불일치와 똑같이 red다 — 못 읽은 값을 "일치로 간주"하면 이 검사 자체가 fail-open이 되고,
     그건 이 함수가 막으려는 바로 그 실패 모드다.
-
-    **알려진 한계 — 이 검사는 세션 경계까지만 막는다 (interview-level 미봉쇄).**
-    결합 키는 `session_id`인데 `SKILL.md`가 payload에 **기존 spec-distill 세션 id 재사용**을
-    규정하므로, 한 세션에서 진행한 두 컨텍스트 쌓기는 payload 2개와 audit 2개가 전부 같은 id를 갖는다.
-    그 사이의 차용은 이 검사가 구분하지 못한다 — 실행으로 확인됨: `interview-brief-floor-open.md`의
-    `audit_file:` 한 줄을 `interview-brief-valid.audit.md`로 바꾸면 exit 1 → **exit 0**.
-    즉 위 문단이 서술한 공격은 *교차 세션*에서만 닫혔고, 정작 흔한 *동일 세션* 경우는 열려 있다.
-    이 한계를 처음 놓친 이유는 증명 fixture(`interview-brief-foreign-audit.md`)가 다른 세션 id를
-    써서 **쉬운 절반만** 시험했기 때문이다. 초기 서술이 자랑한 "fixture churn 0"이 바로 그 신호였다 —
-    churn이 0인 것은 payload 39개가 이미 세션 id 하나를 공유하기 때문이고, 그건 곧 이 키가 그
-    39개를 서로 구분하지 못한다는 뜻이다.
-
-    interview-level 결합에는 payload마다 고유한 audit이 필요하다 — `audit_file`을 payload 파일명에서
-    유도하거나, audit이 이미 선언하지만 아무도 읽지 않는 `payload:` 역참조를 검사하는 것. 둘 다
-    audit fixture를 payload별로 분리해야 해서 이 라운드의 스코프 밖이며, 사용자 판단 사항이다.
     """
     errs: list[str] = []
     afm = _frontmatter(audit_text)
@@ -1582,8 +1570,8 @@ def skip_lines(audit_text: str) -> tuple[dict[str, str], list[str]]:
 
 
 def payload_is_split(payload_text: str) -> bool:
-    """brief §7 에 `분해됨 — ` 줄이 있는가(나눈 일). 판독은 끝내기 커밋 펜스가 로드맵 폴더를 도출하는 awk 와 같다 —
-    `## 7.` 로 시작하는 줄 다음부터 다음 `## ` 줄 앞까지, 앞 공백 · `- ` · 백틱 하나를 뗀 줄이 `분해됨 — ` 로 시작하면 참.
+    """brief §7 에 `분해됨 — ` 줄이 있는가(나눈 일). 판독은 로드맵 잡기의 커밋 펜스가 로드맵 폴더를 도출하는 sed 와 같다 —
+    `## 7.` 로 시작하는 줄 다음부터 다음 `## ` 줄 앞까지, 앞의 빈칸 · 탭과 `- ` · 백틱 하나를 뗀 줄이 `분해됨 — ` 로 시작하면 참.
     두 판독이 갈라지면 한쪽은 나눈 일로 읽고 다른 쪽은 아닌 brief 가 생긴다."""
     in7 = False
     for ln in payload_text.split("\n"):
@@ -2004,8 +1992,7 @@ def gate(path: Path) -> int:
     # 킬 스위치가 verdict를 뒤집을 수 있으면 **반드시** 말한다. v0.44.0 N1a 이후
     # `_web_disabled()`가 완화하는 것은 `landscape_present`의 §4 sentinel 경로(#12) 하나
     # 뿐이지만, 그 하나조차 흔적 없이 완화되면 이전 세션에서 export한 env가 남아 있을 때
-    # 이후 모든 brief가 이유 없이 통과한다. CLAUDE.md는 graceful degradation에 loud
-    # logging을 요구한다. advisories 채널이 그 자리다.
+    # 이후 모든 brief가 이유 없이 통과한다. advisories 채널이 그 자리다.
     if _web_disabled():
         advisories.append(WEB_DISABLED_ADVISORY)
     for a in advisories:

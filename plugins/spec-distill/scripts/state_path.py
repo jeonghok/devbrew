@@ -475,7 +475,7 @@ def shown(path: str | os.PathLike) -> str:
 
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
-        print("usage: state_path.py {state-root|session-id|context-state} …", file=sys.stderr)
+        print("usage: state_path.py {state-root|state-root-for|session-id|context-state|path-inside|payload-root} …", file=sys.stderr)
         return 2
     sub = argv[1]
     if sub in ("state-root", "state-root-for"):
@@ -510,9 +510,9 @@ def main(argv: list[str]) -> int:
         _print_path(root)
         return 0
     if sub == "session-id":
-        # Skills use this sid as the owner of a ledger's review marker
-        # (`ledger_marker.py --session`) and as the context-build session (`interview_state.py --session` — it also finds the previous version's
-        # per-session context-build record to migrate).
+        # Skills use this sid as the owner of a ledger's review marker (`ledger_marker.py --session`)
+        # and as the context-build session (`interview_state.py --session` — it also finds the
+        # previous version's per-session context-build record to migrate).
         # 계약: 풀리지 않으면 exit 1, stdout 은 비어 있다.
         # 규칙: 호출자는 빈 sid 로 표지를 잡거나 확인하지 않는다. 호출자는 여기 적지 않고
         # `git grep -n 'state_path.py" session-id'` 로 센다.

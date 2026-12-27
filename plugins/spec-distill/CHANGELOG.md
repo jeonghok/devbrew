@@ -4,6 +4,7 @@
 
 ### Changed
 - **세션 id 를 찾지 못했을 때의 줄을 지금 동작에 맞췄다** — `state_path.py session-id` 가 표준 오류로 내는 줄이 「[spec-distill] 세션 id 를 환경 변수에서 찾지 못했다」 다. 전에는 이제 없는 훅의 입력과 상태 쓰기를 말했다. 종료 코드 1 과 빈 표준 출력은 그대로다.
+- **`state_path.py` 를 명령 없이 부르면 사용법 줄이 명령 여섯을 모두 댄다** — 전에는 `state-root` · `session-id` · `context-state` 셋만 댔다.
 
 ### Removed
 - **`roadmap_write.py migrate`** — 옛 로드맵 블록의 `- 범위:` 한 줄을 하위 항목 꼴로 바꾸던 명령이다. 부르는 곳이 없어 지웠다. 이제 부르면 사용법 오류(종료 코드 2)다. 한 줄로 적힌 옛 범위는 전처럼 읽는다.

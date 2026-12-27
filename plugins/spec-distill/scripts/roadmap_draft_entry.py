@@ -66,7 +66,7 @@ def commit_state(path: str) -> str:
 
 def sections(text: str) -> "list[tuple[str, list[str]]]":
     """(제목 줄, 본문 줄들) — 첫 절 앞은 제목 줄이 빈 글자인 한 칸이다. 제목은 `## ` 로 시작하는 줄."""
-    # 코드 펜스를 알지 못한다 — 끝내기 커밋 펜스의 awk 판독(줄 머리 `## `)과 같은 규칙이다.
+    # 코드 펜스를 알지 못한다 — 로드맵 잡기의 커밋 펜스의 sed 판독(줄 머리 `## `)과 같은 규칙이다.
     out: "list[tuple[str, list[str]]]" = [("", [])]
     for ln in text.split("\n"):
         if ln.startswith("## "):
@@ -109,7 +109,7 @@ def resume_what(state_text: str) -> "list[str]":
 
 
 def roadmap_path(brief_text: str) -> str:
-    """§7 첫 `분해됨 — ` 줄의 값 — 끝내기 커밋 펜스의 awk 판독과 같은 규칙."""
+    """§7 첫 `분해됨 — ` 줄의 값 — 로드맵 잡기의 커밋 펜스의 sed 판독과 같은 규칙."""
     in7 = False
     for ln in brief_text.split("\n"):
         if ln.startswith("## 7."):
