@@ -408,17 +408,37 @@ both_red br-longer $'echo "FAIL: tests/x.py::test_new_page"' $'echo "FAIL: tests
 assert_eq "$rc" "1" "기준 이름을 못 읽음: 더 긴 다른 이름이 든 줄은 같은 이름이 아니다 → rc 1"
 i=0
 for okline in "test_a (mod.Case.test_a) ... ok" "ok 3 - test_a (mod.Case.test_a)" "  ✓ test_a (mod.Case.test_a)" \
-  "test_a (mod.Case.test_a)" "test_a (mod.Case.test_a) ... skipped" "PASS: test_a (mod.Case.test_a)"; do
+  "test_a (mod.Case.test_a)" "test_a (mod.Case.test_a) ... skipped" "PASS: test_a (mod.Case.test_a)" \
+  "test_a (mod.Case.test_a) ... ERROR:root:retrying"; do
   i=$((i + 1))
   both_red "br-ok$i" "echo '$okline'"$'\n'"$OLDPAGE" "$OLDPAGE"$'\necho "FAIL: test_a (mod.Case.test_a)"'
   assert_eq "$rc" "1" "기준 이름을 못 읽음: 기준에서 실패했다는 줄이 아니면 이름이 있어도 새 실패다 → rc 1(${okline})"
 done
 for okline in "tests/x.py::test_new PASSED [ 50%]" "PASSED tests/x.py::test_new" "[gw0] [ 50%] PASSED tests/x.py::test_new" \
-  "ERROR: not found: /w/tests/x.py::test_new" "ERROR: file or directory not found: tests/x.py::test_new"; do
+  "ERROR: not found: /w/tests/x.py::test_new" "ERROR: file or directory not found: tests/x.py::test_new" \
+  "tests/x.py::test_new ERROR retrying" "ERROR: found no collectors for /w/tests/x.py::test_new" "ERROR: no such test: tests/x.py::test_new" \
+  "ERROR: tests/x.py::test_new not found" "tests/x.py::test_new PASSED, 0 FAILED" \
+  "FAIL: tests/x.py::test_new[a]" "FAIL: tests/x.py::test_new-2" "tests/x.py::test_new[a] FAILED"; do
   i=$((i + 1))
   both_red "br-ok$i" "echo '$okline'"$'\n'"$OLDPAGE" "$OLDPAGE"$'\necho "FAILED tests/x.py::test_new - boom"'
   assert_eq "$rc" "1" "기준 이름을 못 읽음: 기준에서 실패했다는 줄이 아니면 이름이 있어도 새 실패다 → rc 1(${okline})"
 done
+for badline in "tests/x.py::test_new FAILED [ 50%]" "[gw0] [ 50%] FAILED tests/x.py::test_new" "tests/x.py::test_new ... ERROR" \
+  "ERROR: tests/x.py::test_new"; do
+  i=$((i + 1))
+  both_red "br-bad$i" "echo '$badline'"$'\n'"$OLDPAGE" "$OLDPAGE"$'\necho "FAILED tests/x.py::test_new - boom"'
+  assert_eq "$rc" "4" "기준 이름을 못 읽음(짝): 결과 자리에 실패 낱말이 있으면 새 실패로 세지 않는다 → rc 4(${badline})"
+done
+both_red br-page $'echo "  FAIL: login page"' $'echo "  FAIL: login page"\necho "  ✗ login"'
+assert_eq "$rc" "1" "기준 이름을 못 읽음: 빈칸으로 이어지는 더 긴 이름은 같은 이름이 아니다 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: login" "빈칸으로 이어지는 더 긴 이름: 새 실패의 이름"
+both_red br-notest 'echo "ERROR: no such test: tests/new.sh"' 'echo "FAILED tests/new.sh"' --test-failure-pattern '^FAILED (.+)$'
+assert_eq "$rc" "1" "정규식을 정했을 때: 기준에 그 테스트가 없다는 줄은 실패했다는 줄이 아니다 → rc 1"
+both_red br-indent 'echo "  ✗ a"' $'echo "  ✗ a"\necho "  FAIL: b"'
+assert_eq "$rc" "4" "양쪽 다 실패: 합친 쪽에만 있는 들여쓴 FAIL: 줄 → rc 4"
+assert_grep "$out" '^- 이름 대조 불가.*FAIL: b$' "양쪽 다 실패: 들여쓴 FAIL: 줄을 보인다"
+both_red br-tally $'echo "  ✗ a"\necho "FAIL: 1"' $'echo "  ✗ a"\necho "FAIL: 2"'
+assert_eq "$rc" "4" "양쪽 다 실패: 늘어난 집계는 버리지 않는다 → rc 4"
 both_red br-line "$OLDPAGE" "$OLDPAGE"$'\necho "FAIL: other page renders"'
 assert_eq "$rc" "4" "양쪽 다 이름을 못 읽음: rc 4"
 assert_grep "$out" '^- 이름 대조 불가.*FAIL: other page renders$' "양쪽 다 이름을 못 읽음: 합친 사본에만 있는 줄을 보인다"
@@ -439,6 +459,20 @@ assert_eq "$rc" "4" "합친 사본이 종료 코드 0 인데 새 FAIL: 줄을 �
 assert_grep "$out" '^- 이름 대조 불가 — 단위 수준만 1개: .*FAIL: test_new$' "종료 코드 0 의 새 FAIL: 줄: 그 줄만 보인다(ERROR: 로그 줄은 아니다)"
 out="$(mc --branch feature/br-odd-same --test-command "bash run.sh")"; rc=$?
 assert_eq "$rc" "0" "종료 코드 0 의 FAIL: 줄(짝): 기준 사본에도 있는 줄이면 rc 0"
+mkrepo br-in; put run.sh 'exit 0'; push_base; put run.sh 'echo "  FAIL: b"'; branch_with feature/br-in
+out="$(mc --branch feature/br-in --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "4" "종료 코드 0 의 들여쓴 FAIL: 줄 → rc 4"
+assert_grep "$out" '^- 이름 대조 불가 — 단위 수준만 1개: .*FAIL: b$' "종료 코드 0 의 들여쓴 FAIL: 줄을 보인다"
+mkrepo br-zero; put run.sh $'echo "FAIL: 1"\nexit 1'; push_base
+put run.sh 'echo "FAIL: 0"'; branch_with feature/br-zero; put run.sh 'echo "FAIL: 0 / 12"'; branch_with feature/br-zero-of
+put run.sh 'echo "FAIL:   0"'; branch_with feature/br-zero-pad
+put run.sh 'echo "FAIL: 0 pages rendered"'; branch_with feature/br-zero-name
+for b in br-zero br-zero-of br-zero-pad; do
+  out="$(mc --branch "feature/$b" --test-command "bash run.sh")"; rc=$?
+  assert_eq "$rc" "0" "종료 코드 0 의 실패 0 집계는 실패 줄이 아니다 → rc 0($b)"
+done
+out="$(mc --branch feature/br-zero-name --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "4" "실패 0 집계(짝): 0 으로 시작하는 실패 글은 버리지 않는다 → rc 4"
 # 5b — 탐지 경로도 같다: 기준 단위의 실패를 이름으로 읽지 못했을 때
 mkrepo bu; put tests/__init__.py ''
 SPACED_ONLY=$'import unittest\nclass T(unittest.TestCase):\n    pass\nsetattr(T, "test_b(1, 2)", lambda self: self.fail("spaced"))'
