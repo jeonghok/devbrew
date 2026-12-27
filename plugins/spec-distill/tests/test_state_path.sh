@@ -246,7 +246,8 @@ git -C "$PKO" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -
 for loc in en_US.ISO8859-1 ko_KR.eucKR C; do
   inloc() { (cd "$PKO/docs" && env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 "$@"); }
   cs=$(inloc -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')
-  assert_not_contains "$cs" "utf" "한글 경로(${loc}): 글자표가 UTF-8 이 아닌 채로 돈다"
+  case "$loc" in en_US.ISO8859-1) want=iso8859-1 ;; ko_KR.eucKR) want=euc_kr ;; C) want=ascii ;; esac
+  assert_eq "$cs" "$want" "한글 경로(${loc}): 그 로캘의 글자표로 돈다(로캘이 없으면 여기서 실패한다)"
   got=$(inloc "$HELPER" payload-root "$PKO/docs/x.md" 2>/dev/null); rc=$?
   assert_eq "$rc:$got" "0:$PKO" "payload-root(${loc}): 한글 경로의 루트를 그대로 낸다"
   got=$(inloc "$HELPER" payload-root "$WORK/한글 폴더/x.md" 2>/dev/null); rc=$?
