@@ -116,8 +116,8 @@ push_file other.txt "다른 파일"
 sl >/dev/null; assert_eq "$(calls)" "3" "키 요소 — origin/main 커밋만 바뀌어도(로드맵 그대로) 다시 계산"
 push_file "$RM" "$(rmtext '로드맵 바뀜')"
 sl >/dev/null; assert_eq "$(calls)" "4" "키 요소 — 대상 로드맵 사본이 바뀌면 다시 계산"
-cp "$REAL/state_path.py" "$S/state_path.py"
-sl >/dev/null; assert_eq "$(calls)" "4" "state_path.py 를 다시 깔아도 키가 아니므로 다시 계산하지 않는다"
+printf '# 내용이 바뀐 사본\n' >> "$S/state_path.py"   # 같은 내용을 다시 깔면 내용이 키에 들어도 드러나지 않는다
+sl >/dev/null; assert_eq "$(calls)" "4" "state_path.py 의 내용이 바뀌어도 키가 아니므로 다시 계산하지 않는다"
 write_state "$STATE_DIR" 2026-10-15-t-context.state.md 1
 assert_eq "$(sl)" "$LINE · 컨텍스트 쌓기 조사 3/20" "진행 중 인터뷰 조각"
 assert_eq "$(calls)" "4" "진행 중 컨텍스트 쌓기 상태 파일이 생겨도 상태 계산은 다시 부르지 않는다(인터뷰는 캐시 밖)"
