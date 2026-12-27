@@ -24,11 +24,15 @@ CLI:
                                                 ancestor has `.git`, exit 2 — git says it is not a repository:
                                                 the folder goes through a link; any other git failure: the tree
                                                 could not be checked (git's message). No `.git` above: the lexical
-                                                folder
+                                                folder, plus one stderr line if git failed for any reason other
+                                                than "not a repository". git's message is left out when the folder
+                                                goes through a link
   python3 state_path.py state-root-for <DOC> [--ensure]
                                               → prints the state root of the repository DOC lives in; empty DOC is
                                                 `state-root`; payload-root refuses DOC's folder → exit 2 (its
-                                                reason); DOC outside any git tree → `state-root` + one stderr notice.
+                                                reason); DOC outside any git tree, or in a folder git could not
+                                                check with no `.git` above → `state-root` + one stderr notice that
+                                                says which.
                                                 --ensure ensures that same root (DOC's repository) as `state-root --ensure`
 """
 from __future__ import annotations
@@ -360,8 +364,9 @@ def _slot_problem(d: Path, stem: str) -> str | None:
         fm = frontmatter_scalars(p)
         have = None if fm is None else fm.get("type")
         if not kind_matches(have, kind):
+            shown = "읽지 못함" if fm is None else have or "없음"
             return ("[spec-distill] 계산한 자리에 다른 종류의 파일이 있다 — {0} (type: {1}). "
-                    "남의 파일 위에 컨텍스트 쌓기를 시작하지 않는다.".format(p, have or "없음"))
+                    "남의 파일 위에 컨텍스트 쌓기를 시작하지 않는다.".format(p, shown))
     return None
 
 
@@ -426,41 +431,43 @@ def interview_state_path(topic: str, date: str | None = None, cwd: str | None = 
     return d / (stem + ".state.md"), msgs
 
 
-def payload_root(payload: str) -> tuple[str | None, bool, str | None]:
-    """(뿌리, git 인가, 거부 사유). 뿌리는 payload 폴더의 git 최상위; git 이 못 보는데 어휘적 조상에
+def payload_root(payload: str) -> tuple[str | None, bool, str | None, str | None]:
+    """(뿌리, git 인가, 거부 사유, 확인하지 못한 까닭). 뿌리는 payload 폴더의 git 최상위; git 이 못 보는데 어휘적 조상에
     `.git` 이 있으면 (None, False, 사유) — git 이 저장소가 아니라고 답했으면 폴더가 링크를 거친다, 그 밖의
-    실패면 확인하지 못했다(git 의 말); 조상에 `.git` 이 없으면 (그 폴더, False, None)."""
+    실패면 확인하지 못했다(git 의 말); 조상에 `.git` 이 없으면 (그 폴더, False, None, 까닭) — 까닭은 git 이
+    저장소가 아니라고 답했으면 None, 그 밖의 실패면 git 의 말이다."""
     d = os.path.dirname(os.path.abspath(payload))
     top, kind, said = git_tree(d)
     if kind == "ok":
-        return top, True, None
+        return top, True, None, None
+    said = said_at(d, said)
     cur = d
     while True:
         if os.path.lexists(os.path.join(cur, ".git")):
             if kind == "unknown":
-                return None, False, "[spec-distill] 작업 트리를 확인하지 못했다 — {0}: {1}".format(said, d)
+                return None, False, "[spec-distill] 작업 트리를 확인하지 못했다 — {0}: {1}".format(said, d), None
             return None, False, ("[spec-distill] payload 폴더가 저장소({0}) 안인데 git 은 그 밖으로 본다 — "
-                                 "링크를 거친다: {1}".format(cur, d))
+                                 "링크를 거친다: {1}".format(cur, d)), None
         parent = os.path.dirname(cur)
         if parent == cur:
             break
         cur = parent
-    return d, False, None
+    return d, False, None, said if kind == "unknown" else None
 
 
 def _root_for_doc(doc: str) -> tuple[str | None, Path | None]:
     """(상태 루트를 고른 cwd, 상태 루트) — DOC 가 사는 레포. `payload_root` 가 거부하면 사유를 내고 (None, None)."""
     if not doc:
         return None, state_root()
-    _root, is_git, why = payload_root(doc)
+    _root, is_git, why, unchecked = payload_root(doc)
     if why:
         print(why, file=sys.stderr)
         return None, None
     if is_git:
         d = os.path.dirname(os.path.abspath(doc))
         return d, state_root(d)
-    print("[spec-distill] 문서가 git 작업 트리 밖이다 — 지금 작업 폴더의 레포 원장을 쓴다: {0}".format(doc),
-          file=sys.stderr)
+    fact = "문서가 git 작업 트리 밖이다" if unchecked is None else "작업 트리를 확인하지 못했다 — {0}".format(unchecked)
+    print("[spec-distill] {0} — 지금 작업 폴더의 레포 원장을 쓴다: {1}".format(fact, doc), file=sys.stderr)
     return None, state_root()
 
 
@@ -537,10 +544,13 @@ def main(argv: list[str]) -> int:
         if len(argv) != 3 or not argv[2]:
             print("usage: state_path.py payload-root <PAYLOAD>", file=sys.stderr)
             return 2
-        root, _is_git, why = payload_root(argv[2])
+        root, _is_git, why, unchecked = payload_root(argv[2])
         if why:
             print(why, file=sys.stderr)
             return 2
+        if unchecked is not None:
+            print("[spec-distill] 작업 트리를 확인하지 못했다 — {0} — payload 의 폴더를 루트로 낸다: {1}".format(unchecked, root),
+                  file=sys.stderr)
         _print_path(root)
         return 0
     if sub == "path-inside":

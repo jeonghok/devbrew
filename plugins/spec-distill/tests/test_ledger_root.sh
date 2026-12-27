@@ -45,6 +45,19 @@ assert_eq "$SRF_OUT" "$B/.claude/spec-distill" "git 밖 문서 → 지금 cwd �
 assert_eq "$SRF_ERR" "${NOTICE_PREFIX}$T/nogit/x.md" "git 밖: stderr 가 정확히 한 줄 공시"
 assert_eq "$SRF_RC" "0" "git 밖: rc 0"
 
+note "== srf_rejected_behind_link"
+# git 이 거부한 레포를 레포 밖의 링크로 가리킨 문서 — 원장은 cwd 레포의 것 그대로이고, 확인하지 못한 것을 작업 트리 밖이라 하지 않는다.
+# 짝은 위 srf_outside_git(진짜로 git 밖)이다
+mkdir -p "$T/rej/docs"; git init -q "$T/rej"; git -C "$T/rej" config core.repositoryformatversion 99; ln -s "$T/rej/docs" "$T/lnk-rej"
+git -C "$T/rej" rev-parse --show-toplevel >/dev/null 2>&1 && no "전제: git 이 거부하지 않는다" || ok "전제: git 이 거부한다"
+run "$B" state-root-for "$T/lnk-rej/x.md"
+assert_eq "$SRF_RC|$SRF_OUT" "0|$B/.claude/spec-distill" "링크 너머 거부: 상태 루트와 rc 는 그대로다"
+assert_contains "$SRF_ERR" "작업 트리를 확인하지 못했다" "링크 너머 거부: 확인하지 못했다고 한다"
+assert_contains "$SRF_ERR" "지금 작업 폴더의 레포 원장을 쓴다: $T/lnk-rej/x.md" "링크 너머 거부: 어느 원장을 쓰는지 말한다"
+assert_not_contains "$SRF_ERR" "작업 트리 밖" "링크 너머 거부: 작업 트리 밖이라 하지 않는다"
+assert_not_contains "$SRF_ERR" "$T/rej" "링크 너머 거부: 링크 너머의 경로를 싣지 않는다"
+assert_eq "$(printf '%s\n' "$SRF_ERR" | wc -l | tr -d ' ')" "1" "링크 너머 거부: 한 줄이다"
+
 note "== srf_empty_is_state_root"
 run "$B" state-root
 want="$SRF_OUT"

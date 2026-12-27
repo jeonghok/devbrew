@@ -64,6 +64,15 @@ class EntryTest(Base):
                 self.assertEqual([l for l in out.splitlines() if l.startswith("context-state: ")], [last(out)])
                 self.assertTrue(last(out).startswith("context-state: REJECT "), out)
 
+    def test_unreadable_state_is_not_called_typeless(self):
+        p = self.new / "2026-12-09-t-context.state.md"
+        p.write_bytes(b"\xff\xfe\x00bad")
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (type: 읽지 못함)" % p))
+        p.write_text("---\nseed: 없음\n---\n", encoding="utf-8")            # 짝 — 읽었는데 칸이 없다
+        rc, out, _ = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
+        self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (type: 없음)" % p))
+
     def _state_below(self, top):
         """top 의 의도 폴더에 상태 파일 하나와, 거기서 부를 하위 폴더 — (상태 파일, 하위 폴더)."""
         d = top / "docs" / "superpowers" / "intent"

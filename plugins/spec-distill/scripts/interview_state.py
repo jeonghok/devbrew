@@ -225,7 +225,7 @@ def cmd_entry(a) -> int:
         fm = frontmatter_scalars(abs_arg)
         have = None if fm is None else fm.get("type")
         if not kind_matches(have, CONTEXT_STATE):
-            return reject(arg, "type: {0}".format(have or "없음"))
+            return reject(arg, "type: {0}".format("읽지 못함" if fm is None else have or "없음"))
         if os.path.exists(abs_arg[:-len(".state.md")] + ".md"):
             return reject(arg, "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
         print("context-state: RESUME {0}".format(abs_arg))

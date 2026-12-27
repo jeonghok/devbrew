@@ -217,6 +217,26 @@ assert_contains     "$pout" "fatal:" "payload-root(거부): git 의 말을 싣�
 assert_contains     "$pout" "$REJ/docs" "payload-root(거부): 확인하지 못한 폴더를 댄다"
 assert_not_contains "$pout" "링크를 거친다" "payload-root(거부): 링크를 까닭으로 대지 않는다"
 assert_eq "$rc" "2" "payload-root(거부): 멈추는 종료 코드는 그대로다"
+# 거부된 레포를 레포 밖의 링크로 가리킨다 — 위 폴더에 .git 이 보이지 않아 루트는 그 폴더이고, 까닭은 확인하지 못한 것이다
+LREJ="$WORK/lnk-rejected"; ln -s "$REJ/docs" "$LREJ"
+pout=$(python3 "$HELPER" payload-root "$LREJ/x-interview.md" 2>&1 >/dev/null)
+got=$(python3 "$HELPER" payload-root "$LREJ/x-interview.md" 2>/dev/null); rc=$?
+assert_eq "$rc:$got" "0:$LREJ" "payload-root(링크 너머 거부): 경로와 종료 코드는 그대로다"
+assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(링크 너머 거부): 확인하지 못했다고 한다"
+assert_not_contains "$pout" "작업 트리 밖" "payload-root(링크 너머 거부): 작업 트리 밖이라 하지 않는다"
+assert_not_contains "$pout" "$REJ" "payload-root(링크 너머 거부): 링크 너머의 경로를 싣지 않는다"
+assert_eq "$(printf '%s\n' "$pout" | wc -l | tr -d ' ')" "1" "payload-root(링크 너머 거부): 한 줄이다"
+# 짝 — 링크 너머가 진짜로 저장소가 아니면 확인한 것이라 말이 없다
+ln -s "$PNG" "$WORK/lnk-plain"
+pout=$(python3 "$HELPER" payload-root "$WORK/lnk-plain/x-interview.md" 2>&1); rc=$?
+assert_eq "$rc:$pout" "0:$WORK/lnk-plain" "payload-root(링크 너머 저장소 아님): 경로만 낸다"
+# .git 이 위에 보이는 갈래도 폴더가 링크를 거치면 git 의 말(링크 너머의 경로가 들 수 있다)을 싣지 않는다
+RCUT="$WORK/cut-wt"; git -C "$WORK/main-repo" worktree add -q --detach "$RCUT"; [ -f "$RCUT/.git" ] || no "전제: 끊을 워크트리가 없다"
+rm -rf "$WORK/main-repo/.git/worktrees/cut-wt"; ln -s "$RCUT" "$WORK/lnk-cut"
+pout=$(python3 "$HELPER" payload-root "$WORK/lnk-cut/x-interview.md" 2>&1); rc=$?
+assert_eq "$rc" "2" "payload-root(링크로 간 끊긴 워크트리): 멈추는 종료 코드는 그대로다"
+assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(링크로 간 끊긴 워크트리): 확인하지 못했다고 한다"
+assert_not_contains "$pout" "$WORK/main-repo" "payload-root(링크로 간 끊긴 워크트리): 링크 너머의 경로를 싣지 않는다"
 python3 "$HELPER" payload-root >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "2" "payload-root: 인자가 없으면 rc 2"
 # 글자표가 UTF-8 이 아닌 로캘에서도 한글이 든 경로를 바이트 그대로 낸다 — 깨지면: brief 리뷰와 컨텍스트 쌓기가 멀쩡한 레포에서 멈춘다
@@ -237,6 +257,16 @@ for loc in en_US.ISO8859-1 ko_KR.eucKR C; do
   got=$(inloc "$HELPER" context-state --topic t --date 2026-10-15 2>/dev/null); rc=$?
   assert_eq "$rc:$got" "0:$PKO/docs/superpowers/intent/2026-10-15-t-context.state.md" "context-state(${loc}): 한글 경로를 그대로 낸다"
 done
+# 이미 있는 상태 파일을 읽지 못하면 「type 이 없다」 고 하지 않는다. 짝은 읽었는데 칸이 없는 파일이다
+UR="$WORK/iv-unread"; mkdir -p "$UR/docs/superpowers/intent" && git -C "$UR" init -q
+URF="$UR/docs/superpowers/intent/2026-10-15-t-context.state.md"
+printf '\377\376bad' > "$URF"
+out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$UR" 2>&1 >/dev/null); rc=$?
+assert_eq "$rc" "2" "context-state: 읽지 못하는 상태 파일이 있으면 rc 2"
+assert_contains "$out" "(type: 읽지 못함)" "context-state: 읽지 못했다고 한다"
+printf -- '---\nseed: 없음\n---\n' > "$URF"
+out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$UR" 2>&1 >/dev/null)
+assert_contains "$out" "(type: 없음)" "context-state: 읽었는데 칸이 없으면 없다고 한다"
 LV="$WORK/iv-link"; mkdir -p "$LV/docs/superpowers" && git -C "$LV" init -q
 ln -s "$OUTD" "$LV/docs/superpowers/intent"
 python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$LV" >/dev/null 2>&1; rc=$?
