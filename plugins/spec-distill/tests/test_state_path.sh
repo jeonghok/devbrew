@@ -217,26 +217,25 @@ assert_contains     "$pout" "fatal:" "payload-root(거부): git 의 말을 싣�
 assert_contains     "$pout" "$REJ/docs" "payload-root(거부): 확인하지 못한 폴더를 댄다"
 assert_not_contains "$pout" "링크를 거친다" "payload-root(거부): 링크를 까닭으로 대지 않는다"
 assert_eq "$rc" "2" "payload-root(거부): 멈추는 종료 코드는 그대로다"
-# 거부된 레포를 레포 밖의 링크로 가리킨다 — 위 폴더에 .git 이 보이지 않아 루트는 그 폴더이고, 까닭은 확인하지 못한 것이다
-LREJ="$WORK/lnk-rejected"; ln -s "$REJ/docs" "$LREJ"
-pout=$(python3 "$HELPER" payload-root "$LREJ/x-interview.md" 2>&1 >/dev/null)
-got=$(python3 "$HELPER" payload-root "$LREJ/x-interview.md" 2>/dev/null); rc=$?
-assert_eq "$rc:$got" "0:$LREJ" "payload-root(링크 너머 거부): 경로와 종료 코드는 그대로다"
-assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(링크 너머 거부): 확인하지 못했다고 한다"
-assert_not_contains "$pout" "작업 트리 밖" "payload-root(링크 너머 거부): 작업 트리 밖이라 하지 않는다"
-assert_not_contains "$pout" "$REJ" "payload-root(링크 너머 거부): 링크 너머의 경로를 싣지 않는다"
-assert_eq "$(printf '%s\n' "$pout" | wc -l | tr -d ' ')" "1" "payload-root(링크 너머 거부): 한 줄이다"
+# 거부된 레포를 레포 밖의 링크로 가리킨다. 「소유」 는 git 의 시험용 변수로 남의 레포처럼 보게 한다 — git 의 말에 링크 너머의
+# 실제 경로가 든다. 폴더로 간 링크는 위에 .git 이 보이지 않아 그 폴더가 루트이고, 레포로 간 링크는 .git 이 보여 멈춘다
+OWN="$WORK/owned-repo"; mkdir -p "$OWN/docs" && git init -q "$OWN"; ln -s "$OWN/docs" "$WORK/lnk-docs"; ln -s "$OWN" "$WORK/lnk-repo"
+owned() { GIT_TEST_ASSUME_DIFFERENT_OWNER=1 "$@"; }
+assert_contains "$(owned git -C "$WORK/lnk-docs" rev-parse --show-toplevel 2>&1)" "$OWN" "전제: git 이 거부하며 링크 너머의 경로를 댄다"
+for row in "lnk-docs|0|$WORK/lnk-docs" "lnk-repo|2|"; do
+  l="${row%%|*}"; want="${row#*|}"
+  pout=$(owned python3 "$HELPER" payload-root "$WORK/$l/x-interview.md" 2>&1 >/dev/null)
+  got=$(owned python3 "$HELPER" payload-root "$WORK/$l/x-interview.md" 2>/dev/null); rc=$?
+  assert_eq "$rc|$got" "$want" "payload-root(${l} · 거부): 경로와 종료 코드는 그대로다"
+  assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(${l} · 거부): 확인하지 못했다고 한다"
+  assert_not_contains "$pout" "작업 트리 밖" "payload-root(${l} · 거부): 작업 트리 밖이라 하지 않는다"
+  assert_not_contains "$pout" "$OWN" "payload-root(${l} · 거부): 링크 너머의 경로를 싣지 않는다"
+  assert_eq "$(printf '%s\n' "$pout" | wc -l | tr -d ' ')" "1" "payload-root(${l} · 거부): 한 줄이다"
+done
 # 짝 — 링크 너머가 진짜로 저장소가 아니면 확인한 것이라 말이 없다
 ln -s "$PNG" "$WORK/lnk-plain"
 pout=$(python3 "$HELPER" payload-root "$WORK/lnk-plain/x-interview.md" 2>&1); rc=$?
 assert_eq "$rc:$pout" "0:$WORK/lnk-plain" "payload-root(링크 너머 저장소 아님): 경로만 낸다"
-# .git 이 위에 보이는 갈래도 폴더가 링크를 거치면 git 의 말(링크 너머의 경로가 들 수 있다)을 싣지 않는다
-RCUT="$WORK/cut-wt"; git -C "$WORK/main-repo" worktree add -q --detach "$RCUT"; [ -f "$RCUT/.git" ] || no "전제: 끊을 워크트리가 없다"
-rm -rf "$WORK/main-repo/.git/worktrees/cut-wt"; ln -s "$RCUT" "$WORK/lnk-cut"
-pout=$(python3 "$HELPER" payload-root "$WORK/lnk-cut/x-interview.md" 2>&1); rc=$?
-assert_eq "$rc" "2" "payload-root(링크로 간 끊긴 워크트리): 멈추는 종료 코드는 그대로다"
-assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(링크로 간 끊긴 워크트리): 확인하지 못했다고 한다"
-assert_not_contains "$pout" "$WORK/main-repo" "payload-root(링크로 간 끊긴 워크트리): 링크 너머의 경로를 싣지 않는다"
 python3 "$HELPER" payload-root >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "2" "payload-root: 인자가 없으면 rc 2"
 # 글자표가 UTF-8 이 아닌 로캘에서도 한글이 든 경로를 바이트 그대로 낸다 — 깨지면: brief 리뷰와 컨텍스트 쌓기가 멀쩡한 레포에서 멈춘다
