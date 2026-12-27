@@ -8,6 +8,9 @@
 ### Changed
 - 함께 싣는 공유 스크립트 `roadmap_model.py` · `team_layout.py` 가 바뀌었다(spec-distill 이 쓰는 미룸 답 읽기 · 읽지 못한 까닭 · 하신 말 파일과 공통 문서의 이름). 이 플러그인의 skill 은 바뀐 함수를 부르지 않으므로 `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 그대로다.
 
+### Fixed
+- qg 가 만든 워크트리를 거둘 때 `.superpowers/sdd` 에 superpowers 가 만든 `.gitignore`(`*` 한 줄)만 남았으면 빈 폴더로 보고 거둔다. 다른 파일이 하나라도 있으면 전처럼 남긴다.
+
 ## [19.22.2] — 2026-12-27
 
 링크로 싣는 공용 스크립트(문서 리뷰 엔진 · 전체 테스트 잠금 등)가 바뀌었다(spec-distill 과 같은 변경). `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 같다. 아래는 그 스크립트를 직접 부르는 때에 해당한다.
