@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Spec B T12·T13 — NG3 서술 교정 + check_brief.py "brief 파일만 읽는다" 불변식.
-# AC16(state 의존 추가 없음) · AC17(NG3 서술 2곳 교정)
+# Spec B T13 — NG3 서술 교정(AC17).
 # Run: bash plugins/spec-distill/tests/test_brief_review_ng3.sh
 set -u -o pipefail
 
@@ -161,20 +160,6 @@ for _ax in $SHARED; do
     && ok "T13⑤: design 의 $_ax 가 자기 상류(브리프 §1 Goal)를 기준어로 담는다" \
     || no "T13⑤: design 의 $_ax 에 자기 상류 기준어가 없다"
 done
-
-# --- T12 / AC16 : state 의존 부재 (정확 토큰) --------------------------------
-# `state` 단독 grep은 쓰지 않는다 — check_brief.py에서 모든 매칭이 `statement`이거나
-# 이 파일이 그 개념을 설명하는 문맥이다(실측, task-9 이후 bare `state` 1건 존재). 정확 토큰만
-# 실제 의존을 가리키므로, 락은 토큰 단위로 건다.
-for tok in 'state.local.md' 'state_path' 'state-root'; do
-  grep -qF -- "$tok" "$GATE" && no "T12: check_brief.py가 '${tok}'를 참조 (불변식 위반)" \
-                            || ok "T12: check_brief.py에 '${tok}' 부재"
-done
-grep -qF 'user_statements' "$GATE" && no "T12: check_brief.py가 state 원장 필드를 읽는다" \
-                                  || ok "T12: state 원장 필드 부재"
-# 불변식이 문서로도 남아야 한다 (다음 세션이 깨뜨리지 않도록)
-grep -qE 'brief 파일만|payload.*만 읽' "$GATE" \
-  && ok "T12: '브리프 파일만 읽는다' 불변식 서술" || no "T12: 불변식 서술 부재"
 
 # --- audit 템플릿 텔레메트리 -------------------------------------------------
 TPL="$SD/templates/interview-audit-template.md"

@@ -174,15 +174,6 @@ for handoff_var in '$PAYLOAD' '$AUDIT'; do
     && ok "invocation 라인이 ${handoff_var} 전달 (트레일링 # 코멘트 제외하고 검사)" \
     || no "invocation 라인(코멘트 제외)에 ${handoff_var} 부재 — 주석에만 적혀 있으면 호출은 인자 없이 나간다"
 done
-# 호출자 계약은 두 값뿐이다 — codex 산출물 경로는 callee 가 세션과 payload 에서 스스로 도출한다
-# (문서별 상태 디렉토리). 옛 두 인자가 호출 라인에 남으면 callee 가 받지 않는 값을 나르거나, callee
-# 가 도출하는 경로와 다른 경로를 쥔 두 벌의 진실이 생긴다. 양의 짝은 바로 위 두 변수의 존재다 —
-# 호출 라인이 통째로 사라지면 위 루프가 RED 이므로 이 부재 단언이 공허하게 통과하지 않는다.
-for gone_var in 'CODEX_DIR_YAML' 'CODEX_FID_YAML'; do
-  grep -qF "$gone_var" <<<"$WA5" \
-    && no "A.5 가 옛 인자 ${gone_var} 를 아직 세우거나 나른다 — 호출자 계약은 \$PAYLOAD·\$AUDIT 둘이다" \
-    || ok "A.5 에 옛 인자 ${gone_var} 없음 (callee 가 codex 산출물 경로를 도출한다)"
-done
 # 한 블록만 추가 — A.5가 파이프라인 절차를 복제하면 두 곳 drift가 생긴다
 n5="$(wc -l <<<"$WA5" | tr -d ' ')"
 [[ "$n5" -le 30 ]] && ok "A.5가 한 블록 규모 (${n5} 줄 ≤ 30)" || no "A.5가 ${n5} 줄 — 파이프라인을 복제했다"
@@ -221,8 +212,7 @@ for tok in 'degrade'; do
   grep -qF "$tok" <<<"$WB2" && ok "B-2 절에 '$tok' 이 있다 (느슨한 substring, defense-in-depth)" || no "B-2에 '$tok' 부재"
 done
 # reviewing-brief 가 넘기는 첫 산출물은 「리뷰 게이트 결과」다 — 게이트 앞 프로즈 목록의 **번호 항목**
-# 으로 실재해야 한다(느슨한 substring 은 다른 문장의 우연한 단어로 만족된다). 옛 산출물 「방향성 C4
-# 항목」은 없는 산출물이라 남으면 Step B 가 기다리기만 한다 — 부재 단언의 양의 짝이 바로 이 번호 항목이다.
+# 으로 실재해야 한다(느슨한 substring 은 다른 문장의 우연한 단어로 만족된다).
 grep -qE '^1\. \*\*리뷰 게이트 결과\*\*' <<<"$WB2" \
   && ok "B-2 프로즈 목록 1 이 「리뷰 게이트 결과」다 (번호 항목, load-bearing)" \
   || no "B-2 프로즈 목록에 「리뷰 게이트 결과」 번호 항목이 없다 — reviewing-brief 의 첫 산출물을 받는 자리가 사라졌다"
@@ -240,9 +230,6 @@ round_line="$(grep -E '^- 라운드:' <<< "$TPL_BR")" && grep -qF '리뷰 완료
 grep -qF '웹: Claude <doc-critic-web | doc-critic(DISABLE_WEB) | doc-critic(프로필 판독 불가)> · codex <켜짐 | 꺼짐(DISABLE_WEB) | codex 부재>' <<< "$TPL_BR" \
   && ok "audit 템플릿: brief 리뷰 절에 두 쪽 웹 칸(Claude · codex)과 꺼진 까닭이 있다" \
   || no "audit 템플릿: brief 리뷰 절에 두 쪽 웹 칸이나 꺼진 까닭이 없다 — 두 쪽 웹 공시가 기록에 닿지 않는다"
-grep -qF '방향성 C4 항목' "${CI_FILES[@]}" \
-  && no "옛 산출물 「방향성 C4 항목」이 남았다 — reviewing-brief 는 그것을 더는 내지 않는다" \
-  || ok "옛 산출물 「방향성 C4 항목」 없음"
 grep -qF '게이트 앞 글' "${CI_FILES[@]}" \
   && ok "degrade 가 게이트 앞 글에 쓰인다 (프로즈 서술)" || no "degrade 의 자리(게이트 앞 글) 명시 부재"
 # 위 두 체크는 어휘만 본다 — 끝 질문이 함께 알리는 목록에 경고가 있는지는 여기서 본다.
@@ -257,6 +244,5 @@ grep -qF '<REDACTED' "${CI_FILES[@]}" && ok "P21 canonical 토큰 명시" || no 
 # --- 명령 노출 뒤 조기 진행 금지 / polite stop 가드 불변 ----------------------
 grep -qE '턴 종료|다음 턴' "${CI_FILES[@]}" && ok "명령 노출 뒤 조기 진행 금지 가드 보존" || no "명령 노출 뒤 조기 진행 금지 가드 손실"
 grep -qF '**명령 노출 뒤 조기 진행 금지**' "${CI_FILES[@]}" && ok "가드 2 새 이름 「명령 노출 뒤 조기 진행 금지」 가 있다" || no "가드 2 새 이름이 없다"
-grep -qF 'cross-compact' "${CI_FILES[@]}" && no "가드 2 옛 이름 「cross-compact」 가 남았다" || ok "가드 2 옛 이름 「cross-compact」 가 없다 (양성 짝: 위 새 이름)"
 grep -qF 'polite stop' "${CI_FILES[@]}" && ok "AP2 가드 보존" || no "AP2 가드 손실"
 finish

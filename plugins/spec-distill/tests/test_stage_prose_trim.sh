@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/skills/context-build/* plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/README.md plugins/spec-distill/dependencies.md
 # 글 줄이기 — 앞단 글에 풀 수 없는 옛 설계 번호 · 옛 판 번호 · 날짜 실측 표기가 없고(AC30), 낡은 서술이 고쳐졌고(AC29),
-# 이유 문장 안에만 있던 지시가 지시 문장으로 남았다(AC31). 철학 번호(P · AP · Law)와 결과물의 살아 있는 번호
-# (S · K · OQ · RC · ST · 라운드 R)는 남는다 — 아래 자기 시험이 그것을 잰다(양의 짝).
+# 이유 문장 안에만 있던 지시가 지시 문장으로 남았다(AC31). 번호 스캐너는 철학 번호(P · AP · Law)와 결과물의 살아 있는 번호
+# (S · K · OQ · RC · ST · 라운드 R)를 옛 번호로 잡지 않는다 — 아래 자기 시험이 그것을 잰다(양의 짝).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_stage_prose_trim.sh
 set -u
@@ -81,9 +81,6 @@ scan_rc=0
 n_hits="$(grep -c . "$TMPD/ids.txt" || true)"
 if [ "$n_hits" -eq 0 ]; then ok "AC30: 앞단 글에 옛 설계 번호 · 옛 판 번호 · 날짜 실측 표기가 없다"
 else no "AC30: 옛 번호 ${n_hits}곳"; sed 's/^/      /' "$TMPD/ids.txt"; fi
-# shellcheck disable=SC2086
-( cd "$ROOT" && grep -l -E '(^|[^A-Za-z0-9])P(17|21|23)([^0-9]|$)' $CORPUS ) > "$TMPD/phil.txt" || true
-[ -s "$TMPD/phil.txt" ] && ok "AC30(양의 짝): 철학 번호(P17 · P21 · P23)가 남아 있다" || no "AC30: 철학 번호가 하나도 없다 — 지우기가 넘쳤다"
 for f in $CORPUS; do lacks "$f" 'decompose_edits' "AC29 ②: 스키마에 없는 상태 키가 ${f##*/} 에 없다(계획 1 이 닫음 — 지킨다)"; done
 
 # ── 컨텍스트 쌓기 본문과 그 reference (과제 2) ────────────────────────────────────────

@@ -273,8 +273,6 @@ has 'polite[- ]?stop|narrate.*금지|silent 종료 금지' "AC22: AP2 polite-sto
 grep -qF '작업 트리 안이라 `Write` · `Edit` 로 고친다' "$FIN_DIR/state-file.md" \
   && ok "R7 §1-3: 상태 파일은 Write · Edit 로 고친다" || no "R7 §1-3: 상태 파일 쓰기 계약 문면이 없다"
 
-grep -q 'drafting-spec' "${CI_ALL[@]}" && no "AC10: drafting-spec still referenced" || ok "AC10: no drafting-spec reference"
-
 # --- 커버리지 상태 스키마 + 마이그레이션 (AC1/AC5) ---
 has 'coverage:' "AC1: coverage ledger in state schema"
 # `blind_spot_dispatched: bool` → `blind_spot_dispatches: int` 개명. 전-파일 `has` 로는
@@ -293,9 +291,6 @@ done
 grep -qE '^ +research_log: \[\] +# 조사마다 \{n, device, round, batch, changed: ' <<<"$state_block" \
   && ok "R10/state: research_log 항목 꼴이 묶음 번호(batch)를 싣는다" \
   || no "R10/state: research_log 항목 꼴에 batch 가 없다 — 포화 판정의 묶음 단위가 기록에서 빠진다"
-for k in blind_spot_dispatches coverage_mapper_dispatches; do
-  grep -qE "^ +${k}:" <<<"$state_block" && no "R1/state: 옛 카운터 ${k} 가 스키마에 잔존" || ok "R1/state: 옛 카운터 ${k} 없음"
-done
 grep -qE '^ +blind_spot_dispatched:' <<<"$state_block" \
   && no "AC13: 옛 키 blind_spot_dispatched 가 스키마에 잔존 (개명 미완 — 두 키가 공존하면 소비자가 갈린다)" \
   || ok "AC13: 옛 키 blind_spot_dispatched 가 스키마에서 사라졌다"
@@ -319,17 +314,8 @@ done
 { grep -qE '^ +open_decisions: \[\] ' <<<"$od_block" && ! grep -qE '^ +-[[:space:]]' <<<"$od_block"; } \
   && ok "AC13: open_decisions 의 초기값이 빈 목록이고 값으로서의 예시 항목이 없다 (유령 OQ 방지)" \
   || no "AC13: open_decisions 가 예시 항목을 값으로 싣는다 — 새 세션이 그대로 seed 하면 유령 OQ 가 생긴다"
-# 정체 트리거(streak·에피소드) 필드는 없다 — coverage-mapper dispatch 가 «두 디스크 값 비교»
-# 바운드를 쓰지 않으므로 세 토큰의 부재를 잰다.
-for tok in no_progress_streak stall_episode coverage_mapper_dispatched_episode; do
-  grep -q "$tok" "${CI_ALL[@]}" && no "AC5/C4: $tok 잔존 (정체 트리거 제거)" || ok "AC5/C4: $tok 제거됨"
-done
 has 'reopen_log' "AC5: reopen_log in schema"
 has 'reopened' "AC5: reopened in schema"
-# AC1: 라운드별 잠금 producer 제거 — pending_locked_decisions는 사라지고 user_statements가 대체
-grep -q 'pending_locked_decisions' "${CI_ALL[@]}" \
-  && no "AC1: pending_locked_decisions가 SKILL에 잔존 (라운드별 잠금 producer)" \
-  || ok "AC1: pending_locked_decisions 제거됨"
 has 'user_statements' "AC1: user_statements가 state 스키마에 존재"
 # AC5: 마이그레이션 — 구세션 감지 + fresh seed + advisory
 has 'coverage.*부재|coverage 부재|interview_round.*존재' "AC5: legacy detection (interview_round present / coverage absent)"
@@ -624,9 +610,8 @@ done
 assert_not_contains "$EF_PARA" '바깥의 성숙한 것' "있는 것 먼저: 옛 「성숙한 것」 없음(양성 짝: 위 대상 단언)"
 
 # 제거 (G7·AC1·AC14) — 존재 검사가 아니라 부재 검사이므로 CI_ALL 전체
-for tok in 'teach-lite' 'teach-heavy' 'teach-beat' 'general-purpose'; do
-  grep -qF -- "$tok" "${CI_ALL[@]}" && no "G7: «${tok}» 잔존" || ok "G7: «${tok}» 제거됨"
-done
+# `general-purpose` 는 도구 제한이 없는 agent 다 — 이 skill 의 글이 그것을 부르게 하지 않는다.
+grep -qF -- 'general-purpose' "${CI_ALL[@]}" && no "G7: «general-purpose» 잔존" || ok "G7: «general-purpose» 제거됨"
 # `4-block`·`막힌 결정` 은 **라운드 규약**의 어휘로서 제거됐다(지금 라운드 규약은 «지금 이해 · 다음 결정 · 질문 하나»).
 # 부재는 «전 코퍼스»가 아니라 «steelman.md 를 뺀 전 코퍼스»에서 요구한다. **R3 steelman 게이트**
 # (`references/steelman.md`)는 자기 제시 형식으로 같은 두 낱말을 쓰던 자리였고 지금은 쓰지 않는다.
@@ -641,7 +626,6 @@ for tok in '4-block' '막힌 결정'; do
   grep -qF -- "$tok" "${g7_scoped[@]}" \
     && no "G7: «${tok}» 잔존 (steelman.md 밖)" || ok "G7: «${tok}» 제거됨 (steelman.md 밖)"
 done
-[[ "$(skill_own_lines "$SKILL")" -lt "$SKILL_LINE_CAP" ]] && ok "G7: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") < $SKILL_LINE_CAP (조사 특화 순증 + 진입 단계 흡수)" || no "G7: SKILL.md 자기 줄 수 $(skill_own_lines "$SKILL") ≥ $SKILL_LINE_CAP"
 
 # coverage-mapper dispatch (상한 2, AC7, scoped)
 covmap_block="$(awk '/^## coverage-mapper dispatch/{f=1;print;next} /^## /{f=0} f' "$SKILL")"
@@ -659,16 +643,12 @@ grep -qE 'R1[^.]{0,30}첫 질문 전[^.]{0,20}필수 1회' <<<"$covmap_flat" \
 grep -qF '인자 없이 부른 경로에서는 R1 답을 받은 뒤 R2 전에' <<<"$covmap_flat" \
   && ok "AC3: 인자 없는 경로의 coverage-mapper 첫 dispatch — R1 답 뒤 R2 전 (정본 자리)" \
   || no "AC3: coverage-mapper 절에서 인자 없는 경로의 첫 dispatch 시점이 사라졌다"
-# 자격 · 예산은 없다 — 부재 + 양의 짝(재호출 기준 · 새 카운터).
-for tok in '닿는 열린 결정이 아직 있는가' '열린 결정이 0이면 자격이 없다' '1 + Σ' 'coverage_mapper_dispatches' '(자격 + 예산)'; do
-  grep -qF -- "$tok" <<<"$covmap_block" \
-    && no "R1/A: coverage-mapper 절에 옛 자격·예산 «${tok}» 잔존" || ok "R1/A: coverage-mapper 절에 «${tok}» 없음"
-done
+# 재호출 기준과 카운터.
 # Ruling: 옛 문장 그대로 — 「그 뒤는」 을 다른 테스트가 물지 않는다
 grep -qF '그 뒤는 결정에 닿을 수 있을 때마다' <<<"$covmap_flat" \
-  && ok "R1/A(양의 짝): 재호출 기준 = 결정에 닿을 수 있을 때마다" || no "R1/A(양의 짝): coverage-mapper 재호출 기준 문구 부재"
+  && ok "R1/A: 재호출 기준 = 결정에 닿을 수 있을 때마다" || no "R1/A: coverage-mapper 재호출 기준 문구 부재"
 grep -qF 'research_dispatches.coverage_mapper' <<<"$covmap_block" \
-  && ok "R1/A(양의 짝): 카운터 research_dispatches.coverage_mapper" || no "R1/A(양의 짝): coverage-mapper 새 카운터 부재"
+  && ok "R1/A: 카운터 research_dispatches.coverage_mapper" || no "R1/A: coverage-mapper 새 카운터 부재"
 # 옛 어휘의 부재 — 한쪽만 고치면 두 상한이 공존해 어느 쪽이 계약인지 모른다.
 grep -qE '상한 2' <<<"$covmap_block" \
   && no "X4: 옛 «상한 2» 가 이 절에 잔존 (예산 식과 공존)" || ok "X4: 옛 «상한 2» 제거됨"

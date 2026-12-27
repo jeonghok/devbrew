@@ -146,7 +146,8 @@ assert_contains "$AP2I" '미커밋이라 고른 다음 단계를 부르지 않�
 grep -qE '\(③ · ④\)|①/② 에서만' <<<"$gate_flat" && no "AC12: 옛 ③/④ · ①/② 표기가 게이트 절에 남음" || ok "AC12: 옛 ③/④ · ①/② 표기 부재"
 grep -qE '워크트리 절대경로|절대경로' <<<"$gate_flat" && ok "AC12: 게이트 텍스트에 워크트리 경로" || no "AC12: 게이트 경로 안내 부재"
 grep -qF 'git commit -q --only -m "docs(intent): ${topic} 의도 맞추기 기록" -- "$RECORD"' <<<"$gate_block" && ok "AC12: 커밋은 메시지 리터럴을 단 한 줄 명령(경로 지정)" || no "AC12: 커밋 명령 모양 부재"
-# 경로 지정 커밋 — 이미 stage 된 다른 작업을 쓸어 담지 않는다. 펜스 두 줄을 실제 저장소에서 돈다.
+# 기록 커밋 펜스를 실제 저장소에서 돈다. 기능 브랜치에서 커밋하는 것(기록 하나만 · 이미 커밋된 기록)과
+# 기본 브랜치 main · detached HEAD · git 저장소 아님의 거절은 test_intent_sync_blocks.sh 가 돌린다.
 cm_block="$(awk '/<!-- record-commit:begin -->/{f=1;next} /<!-- record-commit:end -->/{f=0} f&&/^```bash$/{c=1;next} c&&/^```$/{c=0;next} c' "$SK")"
 grep -qF 'git add -- "$RECORD" ||' <<<"$cm_block" && ok "AC12: 커밋 펜스의 add 는 기록 한 경로만" || no "AC12: 커밋 펜스 add 모양"
 cmr="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmr" ] && [ -d "$cmr" ] || { echo "mktemp 실패"; exit 1; }
@@ -168,38 +169,16 @@ cm_run() {
       bash -c "$cm_block" ) >"$2" 2>&1 || rc=$?
   printf '%s' "$rc"
 }
-# B3 — 의도 맞추기 워크트리가 아닌 평범한 checkout 의 기능 브랜치: 커밋한다(기록 하나만, stage 된 다른 파일은 그대로)
-cm_repo "$cmr/b3"; git -C "$cmr/b3" checkout -q -b fix/t
-printf 'other\n' > "$cmr/b3/other.txt"; git -C "$cmr/b3" add -- other.txt
-assert_eq "$(cm_run "$cmr/b3" "$cmr/b3.out")" "0" "AC12 · B3: 기능 브랜치의 평범한 checkout 에서 펜스가 끝까지 돈다(rc 0)"
-assert_eq "$(git -C "$cmr/b3" show --name-only --format= HEAD | sort | tr '\n' ' ')" "docs/superpowers/intent/2026-10-15-t-intent.md " "AC12 · B3: 커밋에는 기록 하나만 든다"
-assert_eq "$(git -C "$cmr/b3" log -1 --format=%s)" "docs(intent): t 의도 맞추기 기록" "AC12: 커밋 제목의 주제는 기록 이름에서 뗀다"
-assert_contains "$(cat "$cmr/b3.out")" "record-commit: COMMITTED" "AC12: 커밋하면 마지막 줄이 COMMITTED 다"
-assert_eq "$(git -C "$cmr/b3" diff --cached --name-only)" "other.txt" "AC12 · B3: 이미 stage 된 다른 파일은 stage 된 채로 남는다"
-# B9 — 이미 커밋된 기록으로 다시 돌면 실패가 아니다(qg 8차): rc 0 · 새 커밋 없음 · 그 기록의 커밋을 댄다(이 블록의 성공 줄 계약)
-b3_head="$(git -C "$cmr/b3" rev-parse HEAD)"
-assert_eq "$(cm_run "$cmr/b3" "$cmr/b3.out")" "0" "B9: 이미 커밋돼 있으면 rc 0 이다"
-assert_eq "$(tail -n 1 "$cmr/b3.out")" "record-commit: COMMITTED $(git -C "$cmr/b3" rev-parse --short "$b3_head")" "B9: 이미 커밋돼 있으면 그 기록의 커밋을 COMMITTED 줄로 댄다"
-assert_not_contains "$(cat "$cmr/b3.out")" "미커밋" "B9: 그때 «미커밋» 을 내지 않는다(양성 짝: 위 단언)"
-assert_eq "$(git -C "$cmr/b3" rev-parse HEAD)" "$b3_head" "B9: 새 커밋을 만들지 않는다"
 # cm_refused <케이스> <dir> <stderr 에 들 글> — rc 1 · 사유 · HEAD 불변 · stage 없음
 cm_refused() {
-  local before; before="$(git -C "$2" rev-parse HEAD 2>/dev/null)"
+  local before; before="$(git -C "$2" rev-parse HEAD)"
   assert_eq "$(cm_run "$2" "$2.out")" "1" "$1: 커밋하지 않고 rc 1"
   assert_contains "$(cat "$2.out")" "$3" "$1: 사유 «$3»"
-  [ -z "$before" ] || assert_eq "$(git -C "$2" rev-parse HEAD)" "$before" "$1: 커밋이 생기지 않는다"
-  [ -z "$before" ] || assert_eq "$(git -C "$2" diff --cached --name-only)" "" "$1: 아무것도 stage 하지 않는다"
+  assert_eq "$(git -C "$2" rev-parse HEAD)" "$before" "$1: 커밋이 생기지 않는다"
+  assert_eq "$(git -C "$2" diff --cached --name-only)" "" "$1: 아무것도 stage 하지 않는다"
 }
-cm_repo "$cmr/b1"
-cm_refused "B1 기본 브랜치" "$cmr/b1" "미커밋 — 기본 브랜치(main)에 있다"
-git -C "$cmr/b1" add docs; git -C "$cmr/b1" commit -q -m manual
-cm_refused "B9 짝 깨끗한 기본 브랜치" "$cmr/b1" "미커밋 — 기본 브랜치(main)에 있다"
-cm_repo "$cmr/b2"; git -C "$cmr/b2" checkout -q --detach
-cm_refused "B2 detached HEAD" "$cmr/b2" "미커밋 — 브랜치 위가 아니다(detached HEAD)"
 cm_repo "$cmr/b4"; git -C "$cmr/b4" remote remove origin; git -C "$cmr/b4" checkout -q -b fix/t
 cm_refused "B4 origin 없음" "$cmr/b4" "미커밋 — 기본 브랜치를 판정하지 못했다"
-mkdir -p "$cmr/b5/docs/superpowers/intent"
-cm_refused "B5 git 저장소 아님" "$cmr/b5" "미커밋 — git 저장소가 아니다"
 # B6 — 커밋이 실패해도(pre-commit 훅 거절) «미커밋» 으로 끝난다(2차 C)
 cm_repo "$cmr/b6"; git -C "$cmr/b6" checkout -q -b fix/t
 printf '#!/bin/sh\nexit 1\n' > "$cmr/b6/.git/hooks/pre-commit"; chmod +x "$cmr/b6/.git/hooks/pre-commit"

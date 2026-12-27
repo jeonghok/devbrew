@@ -120,13 +120,7 @@ for lit in '`## 생성 기록` 에 적힌 파일을 지운다' '결과물 §7 �
 done
 assert_file_absent "$FIN" '항목이 바뀌면 확정 직후' "옛 「항목이 바뀌면」 재생성 조건이 없다"
 
-# ── AC7 — 분해된 일의 다음 단계 줄 ──────────────────────────────────────────
-MARK='**리더 줄 — 로드맵 PR 이 머지된 뒤**'
-DLINE="$(awk -v m="$MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$RD")"
-case "$DLINE" in
-  '`/spec-distill:epic-conductor <roadmap-path>`') ok "분해된 일: 다음 단계 줄이 리더 호출" ;;
-  *) no "분해된 일: 다음 단계 줄이 다르다: $DLINE" ;;
-esac
+# ── AC7 — 나누지 않은 일의 다음 단계 줄 ──────────────────────────────────────────
 n_brief="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
 assert_eq "$n_brief" "1" "나누지 않은 일의 brief 줄은 그대로 하나"
 

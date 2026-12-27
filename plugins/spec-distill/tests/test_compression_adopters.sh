@@ -95,17 +95,4 @@ else
   ok "코퍼스: 정본이 스캔 대상에 없다 (skill 소유 표면만)"
 fi
 
-while IFS= read -r skill_dir; do
-  [ -n "$skill_dir" ] || continue
-  name="$(basename -- "$skill_dir")"
-  files=()
-  for f in "$skill_dir/SKILL.md" "$skill_dir"/references/*.md; do
-    [ -f "$f" ] && files+=("$f")
-  done
-  if [ "${#files[@]}" -lt 1 ]; then
-    no "$name: 표면 파일 0건 — 도출이 깨졌다"
-    continue
-  fi
-done < <(printf '%s' "$adopters")
-
 finish

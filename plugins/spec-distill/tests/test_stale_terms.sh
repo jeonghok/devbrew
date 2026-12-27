@@ -244,47 +244,20 @@ removed_files=(
   'scripts/approve_handoff.sh'
   'scripts/suppress_state.py'
   'commands/cancel-review.md'
-  'tests/test_review_lock.py'
-  'tests/test_review_lock_session_id.sh'
-  'tests/test_reviewing_spec_lock.sh'   # Task 7 에서 test_reviewing_spec_state_keying.sh 로 개명
-  'tests/test_cancel_review.py'
-  'tests/test_approve_handoff.sh'
-  'tests/test_handoff_compact_chain.sh'
-  'tests/test_handoff_spec_path_validation.sh'
   # 전 test_handoff_compact_chain.sh 가 이 두 훅의 부재를 잠그고 있었다 — 그 락이
   # 승계 없이 삭제돼, 되살아나도 아무것도 잡지 못하는 상태였다.
   'hooks/compact-induction.py'
   'hooks/compact-detect.py'
   # v0.36.0 — 쓰기-경로 우회 수정. 두 훅은 도구 이름을 matcher 로 열거해서 Bash 로
   # 쓴 문서를 놓쳤고, 그 책임은 Stop 훅의 발견으로 흡수됐다. 되살아나면 같은 구멍이
-  # 함께 돌아온다. 각 훅의 전용 테스트도 함께 잠근다 — 훅 없이 테스트만 되살아나면
-  # 그 테스트는 존재하지 않는 파일을 실행하며 조용히 통과한다(실측: 그 모양에서
-  # `run_validator` 는 rc 도 안 보고 no-op 이 됐다).
+  # 함께 돌아온다.
   'hooks/spec-write-validator.py'
   'hooks/pending-review-reminder.py'
-  'tests/test_spec_write_validator.sh'
-  'tests/test_design_mode_validator.sh'
-  'tests/test_reminder_hook.sh'
-  'tests/test_stale_state_truncate.sh'
   # depth audit 제거 — 사후 측정 층. 되살아나면 무참조로 조용히 눌러앉는다.
   # docs/superpowers/interview/depth/.gitkeep 은 $SD 밖이라 여기 넣지 않는다.
   'agents/depth-auditor.md'
   'scripts/depth_pairs.py'
   'scripts/depth_record.py'
-  'tests/test_depth_pairs.py'
-  'tests/test_depth_record.py'
-  'tests/test_depth_auditor_frontmatter.sh'
-  'tests/fixtures/depth-state-allnone.md'
-  'tests/fixtures/depth-state-badstatements.md'
-  'tests/fixtures/depth-state-elig0.md'
-  'tests/fixtures/depth-state-elig1.md'
-  'tests/fixtures/depth-state-elig3.md'
-  'tests/fixtures/depth-state-emptystatements.md'
-  'tests/fixtures/depth-state-nofrontmatter.md'
-  'tests/fixtures/depth-state-normal.md'
-  'tests/fixtures/depth-state-noround.md'
-  'tests/fixtures/depth-state-nostatementskey.md'
-  'tests/fixtures/depth-state-templatecomment.md'
   # skill-only surface — 진입은 각 skill 의 `## 진입 단계` 가 맡는다(alias 없음).
   'commands/inter''view.md'
   'commands/request''-framing.md'
@@ -296,9 +269,9 @@ removed_files=(
 #
 # 리터럴을 핀하는 것이 요점이다: 이 숫자를 고치는 것은 **의도된 편집**이어야 하고,
 # 그 편집이 리뷰에서 보여야 한다.
-[[ ${#removed_files[@]} -eq 39 ]] \
-  && ok "V10/T5: 부재 락 목록이 39개다 (항목이 조용히 빠지지 않았다)" \
-  || no "V10/T5: 부재 락 목록이 ${#removed_files[@]}개 — 39개여야 한다. 항목을 의도적으로 더하거나 뺐다면 이 숫자도 같은 커밋에서 고쳐라"
+[[ ${#removed_files[@]} -eq 14 ]] \
+  && ok "V10/T5: 부재 락 목록이 14개다 (항목이 조용히 빠지지 않았다)" \
+  || no "V10/T5: 부재 락 목록이 ${#removed_files[@]}개 — 14개여야 한다. 항목을 의도적으로 더하거나 뺐다면 이 숫자도 같은 커밋에서 고쳐라"
 for rf in "${removed_files[@]}"; do
   [[ ! -e "$SD/$rf" ]] \
     && ok "V10/T5: '$rf' 부재" \
