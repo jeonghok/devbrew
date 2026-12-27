@@ -875,6 +875,32 @@ class LegacyUncheckedTest(Base):
                 self.assertEqual(rc, 0, err)
                 self.assertFalse(old.exists())
 
+    def test_first_git_call_failing_alone_is_not_none(self):
+        """옛 기록의 자리를 찾는 첫 git 부름만 실패하고 뒤의 부름은 답해도, 부른 폴더에서만 찾고 「없다」 고 하지 않는다."""
+        import shutil
+        fake = self._outside()
+        (fake / "git").write_text('#!/bin/sh\nif [ ! -e "$0.called" ]; then : > "$0.called"; exit 1; fi\nexec "%s" "$@"\n'
+                                  % shutil.which("git"), encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        env = {"PATH": "%s%s%s" % (fake, os.pathsep, os.environ["PATH"])}
+        sub, plain = self.tmp / "sub", self._outside()
+        sub.mkdir()
+        old = self.legacy(self.tmp)
+        before = old.read_bytes()
+        rec = str(self.put("2026-12-09-t-intent.md", "intent-record", where=self.new))
+        for name, cwd, args, want in (("migrate", sub, ("migrate-legacy", "--topic", "t"), 2), ("entry", sub, ("entry",), 0),
+                                      ("entry · 기록", sub, ("entry", "--arg", rec), 0),
+                                      ("짝 — 저장소 아님", plain, ("migrate-legacy", "--topic", "t"), 1)):
+            with self.subTest(name):
+                (fake / "git.called").unlink(missing_ok=True)
+                rc, out, err = run(*args, "--session", SID, cwd=cwd, env_extra=env)
+                self.assertTrue((fake / "git.called").exists())      # 전제 — 가짜 git 이 불렸다
+                self.assertIn("state root fallback", err)
+                self.assertEqual(rc, want, err)
+                self.assertEqual(err.count(self.UNCHECKED), 0 if cwd == plain else 1, err)
+                self.assertEqual(self.NONE in err, cwd == plain, err)
+        self.assertEqual(old.read_bytes(), before)
+
     def test_entry_below_a_refused_top_reports_it(self):
         """판결은 NEW 그대로이고, 옛 기록을 찾아보지 못했다는 줄이 표준 오류에 한 번 나온다."""
         rec = self.put("2026-12-09-t-intent.md", "intent-record", where=self.new)
@@ -896,6 +922,10 @@ class LegacyUncheckedTest(Base):
         rc, out, err = run("entry", "--arg", str(rec), "--session", SID, cwd=sub)   # 이미 작업 트리를 확인하지 못했다고 거절한다
         self.assertEqual(rc, 2, out)
         self.assertIn("작업 트리를 확인하지 못했다 — ", last(out))
+        self.assertNotIn(self.UNCHECKED, err)
+        rc, out, err = run("entry", "--arg", str(self.put("s.md", "interview-seed")), "--session", SID, cwd=sub)
+        self.assertEqual(rc, 2, out)
+        self.assertEqual(err.count("작업 트리를 확인하지 못해"), 1, err)      # 옛 seed 갈래가 스스로 말한다
         self.assertNotIn(self.UNCHECKED, err)
         rc, out, _ = run("entry", "--session", SID, cwd=self.tmp)
         self.assertEqual((rc, last(out)), (0, "context-state: LEGACY %s" % old))   # 짝 — 맨 위에서는 거부돼도 찾는다

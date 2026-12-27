@@ -99,20 +99,25 @@ def _common_dir(cwd: str) -> Path | None:
     return git_dir
 
 
-def state_root(cwd: str | None = None) -> Path:
-    """Return <main_repo>/.claude/spec-distill. cwd fallback on git failure.
-    `holder_history.state_root` 는 이 함수의 사본이라 같이 맞춰야 한다 — `test_human_lines.py` 의 `HolderHistory.test_state_root_is_the_state_path_one` 이 둘을 묶는다."""
+def find_state_root(cwd: str | None = None) -> tuple[Path, bool]:
+    """(`state_root` 의 자리, git 이 답한 자리인가). git 이 답하지 않았으면 cwd 기준이고, 그렇다고 한 줄을 낸다."""
     if cwd is None:
         cwd = os.getcwd()
     common = _common_dir(cwd)
     if common is not None:
-        return state_root_for_common(common)
+        return state_root_for_common(common), True
     fallback = Path(cwd) / ".claude" / "spec-distill"
     print(
         f"[spec-distill] state root fallback: cwd ({cwd}) — main repo 미해석",
         file=sys.stderr,
     )
-    return fallback
+    return fallback, False
+
+
+def state_root(cwd: str | None = None) -> Path:
+    """Return <main_repo>/.claude/spec-distill. cwd fallback on git failure.
+    `holder_history.state_root` 는 이 함수의 사본이라 같이 맞춰야 한다 — `test_human_lines.py` 의 `HolderHistory.test_state_root_is_the_state_path_one` 이 둘을 묶는다."""
+    return find_state_root(cwd)[0]
 
 
 class StateRootError(RuntimeError):
@@ -243,13 +248,6 @@ def git_tree(cwd: str | os.PathLike | None = None, timeout: float | None = 5) ->
     if cp.returncode != 0 and "not a git repository (or any " in err:
         return None, "not_repo", ""
     return None, "unknown", _one_line(err) or "git rc {0}, 출력 없음".format(cp.returncode)
-
-
-def state_root_unchecked(cwd: str | None = None) -> str | None:
-    """`state_root` 가 cwd 기준으로 낸 자리가 맞는지 모르면 git 의 말, 아니면 None(git 이 자리를 답했거나 저장소가 아니다).
-    공용 git 디렉토리를 먼저 본다 — bare 레포에는 작업 트리가 없지만 상태 루트는 정해진다."""
-    cwd = cwd or os.getcwd()
-    return None if _common_dir(cwd) is not None else git_tree(cwd)[2] or None
 
 
 def said_at(folder: str, said: str) -> str:

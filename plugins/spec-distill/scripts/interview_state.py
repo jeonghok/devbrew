@@ -20,8 +20,8 @@ import legacy_names  # noqa: E402
 import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
-    OUTSIDE_REASONS, SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
-    physical_cwd_prefix, said_at, shown, state_root, state_root_unchecked, stdout_utf8, worktree_root,
+    OUTSIDE_REASONS, SESSION_PATTERN, find_state_root, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
+    physical_cwd_prefix, said_at, shown, state_root, stdout_utf8, worktree_root,
 )
 from gc_common import root_escapes  # noqa: E402
 
@@ -47,18 +47,21 @@ def seed_rel(seed: str) -> str:
     return os.path.relpath(real, os.path.realpath(str(root)))
 
 
-def legacy_state(sid: str, cwd: str | None) -> Path | None:
+def legacy_state(sid: str, cwd: str | None) -> tuple[Path | None, str | None]:
+    """(옛 진행 기록, 알림 줄). 알림 줄은 못 찾았는데 없다고 할 수 없을 때만 있다 — git 이 답하지 않으면 레포의 맨 위를 몰라
+    부른 폴더에서만 찾는다."""
     if not sid or not SESSION_PATTERN.fullmatch(sid):
-        return None
-    p = state_root(cwd) / sid / LEGACY_NAME
-    return p if p.is_file() else None
-
-
-def legacy_unchecked(sid: str, cwd: str | None) -> str | None:
-    """`legacy_state` 가 None 일 때, 없는 것이 아니라 맞는 자리를 찾아보지 못한 것이면 그렇다고 하는 줄, 아니면 None.
-    git 이 거부하면 레포의 맨 위를 몰라 부른 폴더 기준으로 찾는다."""
-    said = state_root_unchecked(cwd) if SESSION_PATTERN.fullmatch(sid or "") else None
-    return said and "[spec-distill] 작업 트리를 확인하지 못해 옛 진행 기록이 있는지 확인하지 못했다 — {0}".format(said)
+        return None, None
+    root, answered = find_state_root(cwd)
+    p = root / sid / LEGACY_NAME
+    leg = p if p.is_file() else None
+    if leg or answered:
+        return leg, None
+    _top, kind, said = git_tree(cwd)
+    if kind == "not_repo":
+        return None, None
+    return None, "[spec-distill] 작업 트리를 확인하지 못해 옛 진행 기록이 있는지 확인하지 못했다 — {0}".format(
+        said or "git 이 처음 물었을 때 답하지 못했다(다시 물었을 때는 답했다)")
 
 
 def sibling_reason(state, root) -> str | None:
@@ -237,7 +240,7 @@ def cmd_entry(a) -> int:
             return reject(arg, "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
         print("context-state: RESUME {0}".format(shown(abs_arg)))
         return 0
-    leg = legacy_state(a.session, a.cwd)
+    leg, unchecked = legacy_state(a.session, a.cwd)
     if leg is not None:
         print("context-state: LEGACY {0}".format(shown(leg)))
         return 0
@@ -245,6 +248,8 @@ def cmd_entry(a) -> int:
         said = unchecked_tree_reason(arg, a.cwd)
         if said:
             return reject(arg, "작업 트리를 확인하지 못했다 — {0}".format(said))
+        if unchecked:   # 옛 기록을 찾을 때의 git 부름만 실패했다
+            print(unchecked, file=sys.stderr)
         rel, why = tree_rel(arg, a.cwd)
         if rel is None:
             return reject(arg, "기록 파일이 링크이거나 작업 트리 밖이다 — {0}".format(why))
@@ -274,9 +279,8 @@ def cmd_entry(a) -> int:
         # 머리를 읽지 못했다(권한 · UTF-8 아님) — 기록 · seed 가 아니라고 확인한 것이 아니다. 판결은 그대로 두고 사실을 알린다.
         print("[spec-distill] 진입 인자의 머리를 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — 기록 · seed 인지 확인하지 못했다: {0}".format(arg),
               file=sys.stderr)
-    said = legacy_unchecked(a.session, a.cwd)   # 위의 기록 · seed 갈래는 작업 트리를 확인하지 못했다고 스스로 말한다
-    if said:
-        print(said, file=sys.stderr)
+    if unchecked:
+        print(unchecked, file=sys.stderr)
     print("context-state: NEW")
     return 0
 
@@ -294,11 +298,10 @@ def migrate_refusal(seed: str, cwd: str | None) -> str | None:
 
 
 def cmd_migrate(a) -> int:
-    leg = legacy_state(a.session, a.cwd)
+    leg, unchecked = legacy_state(a.session, a.cwd)
     if leg is None:
-        said = legacy_unchecked(a.session, a.cwd)
-        print(said or "[spec-distill] 옮길 옛 진행 기록이 없다", file=sys.stderr)
-        return 2 if said else 1
+        print(unchecked or "[spec-distill] 옮길 옛 진행 기록이 없다", file=sys.stderr)
+        return 2 if unchecked else 1
     root = state_root(a.cwd)
     if (leg.is_symlink() or root_escapes(root, "spec-distill")
             or inside_root(leg, root.parent.parent)):
