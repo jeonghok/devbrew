@@ -55,7 +55,7 @@ SESSION_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,}$")
 
 
 def resolve_session_id() -> str | None:
-    """이 세션의 id — 환경 변수 `DEVBREW_SPEC_DISTILL_SESSION_ID`(테스트용), 없거나 비면 `CLAUDE_CODE_SESSION_ID`.
+    """이 세션의 id — 환경 변수 `DEVBREW_SPEC_DISTILL_SESSION_ID`(세션 id 를 손으로 댈 때), 없거나 비면 `CLAUDE_CODE_SESSION_ID`.
 
     둘 다 없거나 값의 글자 · 길이가 `SESSION_PATTERN` 에 맞지 않으면 stderr 한 줄을 내고 None 이다.
     """
