@@ -68,7 +68,7 @@ assert_not_contains "$BODY" 'Read ${CLAUDE_PLUGIN_ROOT}/references/conductor-dis
 assert_not_contains "$BODY" 'Read ${CLAUDE_PLUGIN_ROOT}/references/conductor-state-branch.md' "AC1: SKILL 에 conductor-state-branch.md 를 읽으라는 줄이 없다"
 assert_contains "$S5" '차례의 걸음 표대로 돈다 — 걸음에 들어설 때 그 걸음의 지시서를 읽는다' "AC1: 걸음에 들어설 때 지시서를 읽는다"  # Ruling: 옛 문장 그대로 — 「차례의 걸음 표대로 돈다 — 걸음에」 을 다른 테스트가 물지 않는다
 assert_contains "$S5" '차례와 지시서의 `<SD>`' "AC1: <SD> 는 차례와 지시서의 것"
-assert_contains "$BODY" '지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다' "AC1: 31행이 차례와 걸음 지시서를 가리킨다"  # Ruling: 옛 문장 그대로 — 「지휘의 걸음은」 을 다른 테스트가 물지 않는다
+assert_contains "$BODY" '지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다' "AC1: 본문이 차례와 걸음 지시서를 가리킨다"  # Ruling: 옛 문장 그대로 — 「지휘의 걸음은」 을 다른 테스트가 물지 않는다
 assert_not_contains "$BODY" '지휘의 걸음은 두 reference 가 담는다' "AC1: 옛 두 reference 문장이 없다"
 # [plan-mandated] AC13 — 진입 단계의 정상 길 셸 호출: 1.5 하나 · 2 의 하나(둘 중 하나) · 맞추기 명령 하나
 ENTRY_FENCES='import sys

@@ -75,6 +75,7 @@ else:
 BH="$ROOT/plugins/spec-distill/references/brief-handoff.md"
 bh_sec() { awk -v h="## $2" '$0==h{f=1;next} f&&/^## /{exit} f' "$1"; }   # bh_sec <파일> <절 이름> → 그 절의 본문
 bh_items() { bh_sec "$1" "$2" | sed -n 's/^- //p'; }                        # 그 절의 불릿 문장(불릿을 뗀 글)
+bh_lines() { bh_sec "$1" "$2" | grep -c '[^[:space:]]'; }                   # 그 절의 빈 줄 아닌 줄 수 — 불릿이 아닌 줄로 더해진 지시도 센다
 POINT_BS='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## brainstorming 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
 POINT_CM='시작하기 전에 ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md 의 ## 공통 지시 절을 읽고 그 지시를 따른다 — 그 파일의 플러그인 루트 변수는 ${CLAUDE_PLUGIN_ROOT} 로 읽는다. 읽지 못하면 추측하지 말고 멈춰 보고한다.'
 # 지시 문장 스물하나 — 옛 다음 단계 줄의 열넷(그 순서, 「사용자 선호:」 라벨만 뗐다 — 아래 낱말 대조는 문장마다 뜻 낱말 하나 또는 그 문장 전체를 본다)과, --plan 문장 뒤에 끼운 superpowers 낱말 읽기 · 등급 두 칸 · 등급 옮기기 · 가벼운 등급 · 리더 모델 문장 다섯(모델 등급 설계 §6 — 같은 글자: test_model_routing_docs.py · test_end_gates.sh), 근본 해결 문장 둘(일곱째 — 설계 · 열아홉째 — 구현). 있는 것 검토 괄호와 마지막 전체 리뷰의 묻는 구절은 에픽 넘김 줄과 같은 글자다(test_end_gates.sh).
@@ -145,6 +146,7 @@ if nonempty "다음 단계 줄" "$ONE"; then
   [ -f "$BH" ] && ok "지시 파일이 있다: references/brief-handoff.md" || no "지시 파일이 없다: references/brief-handoff.md"
   GOT_BS="$(bh_items "$BH" 'brainstorming 지시')"
   assert_eq "$(printf '%s\n' "$GOT_BS" | grep -c .)" "21" "F4 AC2(양성 대조): brainstorming 지시 절에서 문장 스물하나를 읽었다"
+  assert_eq "$(bh_lines "$BH" 'brainstorming 지시')" "21" "F4 AC2: brainstorming 지시 절에 그 문장 스물하나 말고 다른 줄이 없다"
   bs_miss=""; k=0
   while IFS= read -r w; do
     k=$((k + 1))
@@ -178,6 +180,7 @@ if nonempty "다음 단계 줄" "$ONE"; then
     assert_contains "$OTHER" '줄에는 공통 지시를 글자로 싣지 않고' "F4 AC3: 공통 지시를 글자로 싣지 않는다고 적는다"
     GOT_CM="$(bh_items "$BH" '공통 지시')"
     assert_eq "$GOT_CM" "$(cat "$TMP/want_cm.txt")" "F4 AC3: 공통 지시 절이 세 문장을 싣는다"
+    assert_eq "$(bh_lines "$BH" '공통 지시')" "3" "F4 AC3: 공통 지시 절에 그 세 문장 말고 다른 줄이 없다"
     k=0
     while IFS= read -r s; do
       k=$((k + 1))

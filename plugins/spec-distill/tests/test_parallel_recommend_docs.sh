@@ -71,7 +71,7 @@ once_in "cyc 2" "$(cyc 2)" '— `<SD>/references/conducting-step-3.md` 의 병�
 once_in "man 2" "$(man 2)" '걸음 3 의 병렬 질문은 소식이 아니다'
 PGT="$(cat "$PG")"
 SRST="$(cat "$SRS")"
-assert_contains "$PGT" '리더 아래 승인 질문에는 다음 단계 갈래 질문이 없다(에픽의 흐름은 로드맵 `흐름:` 칸이 정한다) — 둘째 질문으로는 지휘 순환 걸음 3 의 병렬 질문만 붙을 수 있다(`conducting.md`).' "PG: 56행 새 문장"  # Ruling: 옛 문장 그대로 — 「붙을 수 있다(`conducting.md`)」 을 다른 테스트가 물지 않는다
+assert_contains "$PGT" '리더 아래 승인 질문에는 다음 단계 갈래 질문이 없다(에픽의 흐름은 로드맵 `흐름:` 칸이 정한다) — 둘째 질문으로는 지휘 순환 걸음 3 의 병렬 질문만 붙을 수 있다(`conducting.md`).' "PG: 새 문장"  # Ruling: 옛 문장 그대로 — 「붙을 수 있다(`conducting.md`)」 을 다른 테스트가 물지 않는다
 once_in "PG" "$PGT" '같은 호출에 지휘 순환 걸음 3 의 병렬 질문이 둘째 질문으로 붙을 수 있다(`conducting.md` 걸음 3).'  # Ruling: 옛 문장 그대로 — 「같은 호출에」 을 다른 테스트가 물지 않는다
 once_in "SRS" "$SRST" '같은 호출에 지휘 순환 걸음 3 의 병렬 질문이 둘째 질문으로 붙을 수 있다(지휘 절차 걸음 3).'  # Ruling: 옛 문장 그대로 — 「같은 호출에」 을 다른 테스트가 물지 않는다
 assert_not_contains "$PGT" '계획이 끝나는 대로 구현 담당자를 보낸다' "PG: 선택지 설명 복사 없음"

@@ -166,7 +166,12 @@ _NO_IMPORT = frozenset(("subprocess", "shutil", "tempfile"))
 
 
 def side_effects(source: str) -> list:
-    """소스에서 파일을 쓰거나 지우는 부름 · 프로세스를 띄우는 모듈 import 를 찾는다(표준 출력 · 표준 오류 쓰기는 뺀다)."""
+    """소스에서 파일을 쓰거나 지우는 부름 · 프로세스를 띄우는 모듈 import 를 찾는다(표준 출력 · 표준 오류 쓰기는 뺀다).
+
+    실수로 들어온 쓰기를 잡는 확인이지 막는 장치가 아니다. 이름과 상수만 보므로 아래 네 꼴은 놓친다:
+    `from os import replace` 뒤의 `replace(a, b)` · `import os as o` 뒤의 `o.replace(a, b)` · `os.open(p, flags)` ·
+    모드를 변수로 넘긴 `open(p, mode)`.
+    """
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):

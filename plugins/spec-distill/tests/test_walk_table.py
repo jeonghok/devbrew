@@ -269,17 +269,14 @@ class PrCacheReason(unittest.TestCase):   # a12.3c — _pr_open 의 사유 갈�
 
     @classmethod
     def setUpClass(cls):   # 레포 하나를 세워 케이스가 나눠 쓴다 — 기계 상태 파일만 케이스마다 쓴다
-        cls.tmp = tempfile.TemporaryDirectory()
-        cls.dir = os.path.realpath(cls.tmp.name)
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)   # 아래 준비가 실패해도 지운다 — 그때 tearDownClass 는 불리지 않는다
+        cls.dir = os.path.realpath(tmp.name)
         subprocess.run(["git", "init", "-q", cls.dir], check=True, stdin=subprocess.DEVNULL)
         cls.git = W.roadmap_status.Git(cls.dir)
         cls.machine = W.roadmap_status.machine_path(
             W.roadmap_status.state_root_for_common(Path(cls.dir, ".git")), cls.RM)
         cls.machine.parent.mkdir(parents=True)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.tmp.cleanup()
 
     def put(self, text):
         if text is None:

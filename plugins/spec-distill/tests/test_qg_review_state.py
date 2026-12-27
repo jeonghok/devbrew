@@ -2375,8 +2375,9 @@ class TestQgReviewState(unittest.TestCase):
     def test_render_refuses_approval_kind(self):
         proc = self.render("approval")
         self.assertEqual(proc.returncode, 2)
-        for kind in ("pr-body", "return-list", "team-fence"):
-            self.assertIn(kind, proc.stderr)
+        why = proc.stderr.partition(" error: ")[2]   # 거절 문장 — 앞의 사용법 줄은 어떤 인자 오류에나 나온다
+        for part in ("--kind", "approval", "pr-body", "return-list", "team-fence"):
+            self.assertIn(part, why, proc.stderr)
 
     def test_render_no_qg_without_state_is_refused(self):
         proc = self.render("pr-body", "--no-qg")

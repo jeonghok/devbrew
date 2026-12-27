@@ -180,6 +180,12 @@ class Availability(StateRepoCopy):
         self.assertEqual(CB.availability(self.w, rm(ALPHA)),
                          "이 레포의 브랜치 규칙이 conductor/ 를 받지 않는다 — 규칙 문서에 갈래를 더하거나 state_branch 를 끈다")
 
+    def test_rule_is_matched_from_the_front(self):   # 규칙은 이름의 앞에서부터 맞춘다 — 뒤에 더 붙은 이름도 맞고, 중간에서만 맞는 이름은 맞지 않는다
+        self.put({RULE_DOC: "```regex\n^(chore|conductor)/[a-z0-9]+\n```\n"})
+        self.assertIsNone(CB.availability(self.w, rm("x-and-more")))   # 규칙이 맞추는 것은 conductor/x 까지다
+        self.put({RULE_DOC: "```regex\nx-[a-z]+\n```\n"})
+        self.assertEqual(CB.availability(self.w, rm("x-and-more")), CB.RULE_REFUSES)
+
     def test_rule_document_without_a_usable_rule_closes(self):   # J9 — 훅은 건너뛰지만 여기서는 만들지 않는다
         for text in ("# 규칙이 없는 문서\n", "```regex\n\n```\n", "```regex\n^(feature\n```\n"):
             self.put({RULE_DOC: text})

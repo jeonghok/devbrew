@@ -478,7 +478,9 @@ mkfifo "$T/fifo"; ln -s "$T/fifo" "$STATE_DIR/2026-10-20-link-context.state.md"
 out="$(cd "$W" && timed 15 python3 "$S/control_plane.py" statusline </dev/null)"
 within "$out" 6 && ok "파이프 · 파이프로 가는 링크 — 기다리지 않는다(${out##*@}초)" || no "파이프에 상태줄이 막혔다: $out"
 assert_eq "$(body "$out")" "$LINE2 · 컨텍스트 쌓기 셀 수 없음" "파이프 · 링크 상태 파일은 셀 수 없음"
-out="$(show)"
+# 파이프를 열고 기다리게 되면 끝나지 않는다 — 상한이 있어야 멈추지 않고 실패한다. 빠르기를 재는 것이 아니라 60초를 준다:
+# 이 호출은 0.3초 걸린다(2026-12-27, 1분 부하 11 에서 열 번). 부하 때문에 200배 느려져도 실패하지 않는다.
+out="$(cd "$W" && timed 60 python3 "$S/control_plane.py" show </dev/null)"
 assert_contains "$out" "2026-10-20-pipe-context.state.md — 셀 수 없음(일반 파일이 아니다)" "사유: 일반 파일이 아니다"
 assert_contains "$out" "2026-10-20-link-context.state.md — 셀 수 없음(읽지 못했다(" "링크는 따라가지 않는다"
 rm -rf "$STATE_DIR"; mkdir -p "$T/real-interview"; ln -s "$T/real-interview" "$STATE_DIR"
