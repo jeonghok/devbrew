@@ -242,6 +242,10 @@ def check_space(root: Path, rev: str, where: Path) -> None:
                    % (free, need, rev, SPACE_FACTOR, SPACE_MARGIN))
 
 
+FETCH_FAILED = "원격을 받지 못해 --tested 커밋에 지금 기본 브랜치 끝이 들었는지 확인하지 못했다(%s)"
+TESTED_MARK = "- 시험한 커밋: %s — 여러 브랜치를 이미 합쳐 둔 커밋이다"   # merge_prep.py 가 이 줄로 새로 합친 실행과 가른다
+
+
 def check_tested(root: Path, tested: str, inside) -> None:
     """이미 합쳐 둔 커밋 tested 에 inside((이름, 커밋) 들)가 모두 들어 있는지 본다 — 아니거나 확인하지 못하면 Stop(3)."""
     for name, commit in inside:
@@ -251,6 +255,20 @@ def check_tested(root: Path, tested: str, inside) -> None:
             raise Stop(3, "--tested 커밋 %s 에 %s(%s)이 %s" % (
                 tested[:8], name, commit[:8], "들어 있지 않다" if whole
                 else "들어 있는지 확인하지 못했다: %s" % (err[-200:] or "이력이 잘린 얕은 클론이거나 그런지 알 수 없다")))
+
+
+def check_still(root: Path, ref_name: str, before: str) -> None:
+    """잠금을 기다린 뒤에도 기본 브랜치가 시작할 때(before)와 같은지 원격에서 본다 — 아니거나 확인하지 못하면 Stop(3).
+    이미 합쳐 둔 커밋은 새로 합치지 않고, 테스트 명령도 시작할 때의 기본 브랜치에서 읽었다."""
+    rc, _o, err = git(root, "fetch", "--quiet", "origin")
+    if rc:
+        raise Stop(3, FETCH_FAILED % err[-200:])
+    state, line = repo_defaults.check_remote_head(str(root), ref_name)
+    if state != "same":
+        raise Stop(3, line)
+    now = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")[1]
+    if now != before:
+        raise Stop(3, "잠금을 기다리는 동안 기본 브랜치가 움직였다(%s → %s) — 합쳐 둔 커밋에 새 끝이 들었는지 보고 다시 부른다" % (before[:8], now[:8]))
 
 
 def make_copies(root: Path, work: Path, branch: str, tested=None):
@@ -840,8 +858,13 @@ def run(root: Path, a) -> int:
         raise Stop(3, "--tested 는 커밋 40자다: %r" % a.tested)
     if not a.no_fetch:
         rc, _o, err = git(root, "fetch", "--quiet", "origin")
+        if rc and a.tested is not None:
+            raise Stop(3, FETCH_FAILED % err[-200:])
         if rc:
             print("[spec-distill] git fetch 가 실패했다 — 받아 둔 기본 브랜치로 대조한다(%s)" % err[-200:])
+    if a.tested is not None and git(root, "rev-parse", "--verify", "--quiet", a.tested + "^{commit}")[1] != a.tested:
+        raise Stop(3, "--tested %s 은 커밋이 아니거나 이 레포에 없다" % a.tested)
+    started = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")[1]
     try:
         _sha, ref_name, why = repo_defaults.default_branch(str(root))
         if why:
@@ -881,10 +904,8 @@ def run(root: Path, a) -> int:
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))
     keep, tmps = None, {}
     try:
-        if a.tested is not None and not a.no_fetch:   # 잠금을 기다리는 동안 움직였을 수 있다 — 새로 합치지 않으니 옛 끝으로 시험하지 않는다
-            rc, _o, err = git(root, "fetch", "--quiet", "origin")
-            if rc:
-                raise Stop(3, "원격을 다시 받지 못해 --tested 커밋에 지금 기본 브랜치 끝이 들었는지 확인하지 못했다(%s)" % err[-200:])
+        if a.tested is not None and not a.no_fetch:
+            check_still(root, ref_name, started)
         work.mkdir(parents=True)
         base, merged, base_sha, tip, merged_sha = make_copies(root, work, a.branch, a.tested)
         tmps, note = side_tmps(work)
@@ -899,8 +920,12 @@ def run(root: Path, a) -> int:
                 print(head + HEAD_TAILS.get(getattr(exc, "base_run", None), HEAD_TAILS["skipped"]))
                 raise
             print(head + HEAD_TAILS[res["base_run"]])
+            if a.tested is not None:
+                print(TESTED_MARK % a.tested)
         else:
             print(head + HEAD_TAILS["detected"])
+            if a.tested is not None:
+                print(TESTED_MARK % a.tested)
             res = compare_detected(base, merged, base_sha, merged_sha, work, tmps)
         if a.keep_merged:
             keep = merged

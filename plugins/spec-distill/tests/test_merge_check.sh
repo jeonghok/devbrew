@@ -511,13 +511,16 @@ out="$(mc --branch feature/s2 --tested "$TOP")"; rc=$?
 assert_eq "$rc" "0" "쌓은 커밋: 그 커밋을 그대로 시험한다"
 assert_eq "$(headline "$out" feature/s2 '.*')" "1" "쌓은 커밋: 머리 줄의 꼴이 그대로다"
 assert_contains "$out" "합친 사본(${TOP:0:8})" "쌓은 커밋: 머리 줄이 그 커밋을 가리킨다"
+assert_eq "$(printf '%s\n' "$out" | grep -c "^- 시험한 커밋: $TOP")" "1" "쌓은 커밋: 합쳐 둔 커밋을 시험한 출력이라고 남긴다"
+assert_eq "$(mc --branch feature/s1 | grep -c '^- 시험한 커밋: ')" "0" "쌓은 커밋: 새로 합친 실행에는 그 줄이 없다"
 out="$(mc --branch feature/s2 --tested "$TOP" --keep-merged)"; kept="$(printf '%s\n' "$out" | sed -n 's/^남긴 사본: //p')"
 assert_eq "$(git -C "$kept" rev-parse HEAD 2>/dev/null)" "$TOP" "쌓은 커밋: 남긴 사본이 그 커밋이다"
 [ -z "$kept" ] || g worktree remove --force "$kept"
 out="$(mc --branch feature/s3 --tested "$TOP")"; rc=$?
 assert_eq "$rc" "3" "쌓은 커밋: 브랜치 끝이 들어 있지 않으면 멈춘다"
 assert_contains "$out" "$(g rev-parse feature/s3 | cut -c1-8)" "쌓은 커밋: 들어 있지 않은 브랜치 끝을 보인다"
-for v in "" "${TOP:0:8}" feature/s2 "$(printf '%040d' 0)"; do
+g tag -a -m t st-tag "$TOP"
+for v in "" "${TOP:0:8}" feature/s2 "$(printf '%040d' 0)" "$(g rev-parse st-tag)"; do
   out="$(mc --branch feature/s2 --tested "$v")"; rc=$?
   assert_eq "$rc $(headline "$out" feature/s2 '.*')" "3 0" "쌓은 커밋: 쓸 수 없는 값 「${v}」 이면 시험하지 않는다"
 done
@@ -536,7 +539,9 @@ TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
 live() { (cd "$W" && python3 "$MC" run --roadmap "$RM" --branch feature/s2 --tested "$TOP" "$@" 2>&1); }   # 원격을 받는 실행
 out="$(live)"; rc=$?
 assert_eq "$rc" "0" "쌓은 커밋: 원격을 받아도 그대로면 시험한다"
-(cd "$W" && exec python3 - "$ROOT/plugins/spec-distill/scripts" "$RM" "$T/st-held" "$T/st-go" <<'PY'
+race() {  # race <명령…> — 남이 잠금을 쥔 동안 실행을 기다리게 하고, 명령을 돌린 뒤 잠금을 푼다. 종료 코드는 rc, 출력은 st-out
+  rm -f "$T/st-held" "$T/st-go"
+  (cd "$W" && exec python3 - "$ROOT/plugins/spec-distill/scripts" "$RM" "$T/st-held" "$T/st-go" <<'PY'
 import os, sys, time
 sys.path.insert(0, sys.argv[1])
 import conductor_state as cs, suite_lock as sl, state_path as sp
@@ -548,22 +553,28 @@ while not os.path.exists(sys.argv[4]) and time.time() < end:
     time.sleep(0.1)
 sl.drop(lock)
 PY
-) & holder=$!
-i=0; while [ ! -e "$T/st-held" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
-PYTHONUNBUFFERED=1 live --wait 120 > "$T/st-out" & waiter=$!   # 기다린다는 줄을 바로 읽는다
-i=0; while ! grep -q '기다린다(줄)' "$T/st-out" && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
-assert_contains "$(cat "$T/st-out")" "기다린다(줄)" "쌓은 커밋: 바탕 — 잠금을 기다리는 중이다"
-git clone -q "$T/st.git" "$T/st-other"
-git -C "$T/st-other" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -q --allow-empty -m moved
-git -C "$T/st-other" push -q origin trunk; : > "$T/st-go"
-wait "$waiter"; rc=$?; wait "$holder"
-assert_eq "$rc" "3" "쌓은 커밋: 잠금을 기다리는 동안 기본 브랜치가 움직였으면 멈춘다"
-assert_contains "$(cat "$T/st-out")" "$(git -C "$T/st-other" rev-parse HEAD | cut -c1-8)" "쌓은 커밋: 움직인 기본 브랜치 끝을 보인다"
-g reset -q --hard origin/trunk; g checkout -q --detach trunk; for n in s1 s2; do g merge -q --no-ff --no-edit "feature/$n"; done
-TOP="$(g rev-parse HEAD)"; g update-ref refs/sim/top "$TOP"; g checkout -q trunk
+  ) & holder=$!
+  i=0; while [ ! -e "$T/st-held" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+  PYTHONUNBUFFERED=1 live --wait 120 > "$T/st-out" & waiter=$!   # 기다린다는 줄을 바로 읽는다
+  i=0; while ! grep -q '기다린다(줄)' "$T/st-out" && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+  assert_contains "$(cat "$T/st-out")" "기다린다(줄)" "쌓은 커밋: 바탕 — 잠금을 기다리는 중이다"
+  "$@"; : > "$T/st-go"
+  wait "$waiter"; rc=$?; wait "$holder"
+}
+git -C "$T/st.git" branch release trunk
+race git -C "$T/st.git" symbolic-ref HEAD refs/heads/release
+git -C "$T/st.git" symbolic-ref HEAD refs/heads/trunk
+assert_eq "$rc" "3" "쌓은 커밋: 기다리는 동안 원격의 기본 브랜치가 다른 브랜치로 바뀌었으면 멈춘다"
+assert_contains "$(cat "$T/st-out")" "release" "쌓은 커밋: 바뀐 기본 브랜치의 이름을 보인다"
+FRONT="$(g rev-parse "$TOP^")"   # 앞 PR 까지 합친 커밋 — 시험할 커밋에 이미 들어 있어 포함 관계로는 걸리지 않는다
+race git -C "$T/st.git" fetch -q "$W" "$FRONT:refs/heads/trunk"
+assert_eq "$rc" "3" "쌓은 커밋: 기다리는 동안 앞 PR 이 머지됐으면 멈춘다 — 테스트 명령을 옛 기본 브랜치에서 읽었다"
+assert_contains "$(cat "$T/st-out")" "${FRONT:0:8}" "쌓은 커밋: 움직인 기본 브랜치 끝을 보인다"
+out="$(live)"; rc=$?
+assert_eq "$rc" "0" "쌓은 커밋: 다시 부르면 움직인 기본 브랜치로 시험한다"
 g remote set-url origin "$T/st-gone.git"; out="$(live)"; rc=$?; g remote set-url origin "$T/st.git"
 assert_eq "$rc" "3" "쌓은 커밋: 원격을 받지 못하면 멈춘다"
-assert_contains "$out" "원격을 다시 받지 못해" "쌓은 커밋: 원격을 받지 못했다고 한다"
+assert_contains "$out" "원격을 받지 못해" "쌓은 커밋: 원격을 받지 못했다고 한다"
 assert_eq "$(git -C "$W" worktree list | wc -l | tr -d ' ')" "1" "쌓은 커밋: 멈춘 뒤에도 사본이 남지 않는다"
 
 # 10 — names_in: 알려진 모양 · 모양 없음

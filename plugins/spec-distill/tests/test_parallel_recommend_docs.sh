@@ -131,7 +131,7 @@ for p in 'git ls-remote --exit-code origin refs/heads/merge-order' '-X PUT' '판
 done
 assert_eq "$(printf '%s\n' "$MOT" | grep -cxF -- '### 줄지 않는 PR' || true)" "0" "merge-order: 묶음 시험이 대신한 절이 없다"
 CRIT="$(printf '%s\n' "$MOT" | awk '$0=="## 건너뛰기 기준"{f=1;next} f&&/^##+ /{exit} f')"
-assert_contains "$(printf '%s\n' "$CRIT" | sed -n '1,/^- \*\*들어온 변경/p')" '「미리 시험하기」 2' "merge-order 건너뛰기 기준: 합쳐 시험한 PR 은 그 비교를 먼저 본다"
+assert_contains "$(printf '%s\n' "$CRIT" | sed -n '1,/^- \*\*들어온 변경/p')" '차례가 되면 「미리 시험하기」 2' "merge-order 건너뛰기 기준: 합쳐 시험한 PR 은 그 비교를 먼저 본다"
 BUNDLE="$(printf '%s\n' "$MOT" | awk '$0=="### 묶음 시험"{f=1;next} f&&/^##+ /{exit} f')"
 for p in '--tested <' '--tested-output' '앞 PR 까지만 합친 커밋에서 그 테스트가 통과한다' '그 PR 이 이미 바꾼 파일 안에만' '고침까지 합친 마지막 커밋에서 모두 통과한다' '다시 묶어 돌린다'; do
   assert_contains "$BUNDLE" "$p" "merge-order 묶음 시험: ${p}"

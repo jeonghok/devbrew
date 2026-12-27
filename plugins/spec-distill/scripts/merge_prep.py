@@ -92,9 +92,11 @@ AFTER_FIX_NOTE = ("시험하는 커밋 %s 은 앞 PR 까지 합쳐 둔 것이다
 BUNDLE_NOTE = ("전체 테스트는 여러 PR 을 합친 묶음에서 이미 끝났다. `merge_check.py` 를 돌리지 않는다. 1 은 스위트 출력 파일에서 옮겨 적는 것으로 대신한다. "
                "`- 종료 코드:` 는 판정이 뜻하는 값이다(새 실패 없음 0 · 새 실패 1 · 이름으로 가르지 못한 단위 4 · 스위트 대조 없음 7). "
                "새 실패가 있으면 고치지 않고 적은 뒤 2 로 간다. `## 머리` 의 브랜치 끝은 %s, 기본 브랜치는 %s 이다. "
-               "2 의 합친 사본은 `git worktree add --detach <새 폴더> %s` 으로 만들고 그 경로를 `## 리더가 할 것` 에 적는다.")
+               "2 의 합친 사본은 `git worktree add --detach <새 폴더> %s` 으로 만들고, 그 경로와 리더가 결과를 받은 뒤 "
+               "`git worktree remove` 로 지울 것을 `## 리더가 할 것` 에 적는다.")
 BUNDLE_SEEN_NOTE = (" 묶음 시험은 구현 담당자가 본 실패와 견주지 않았다. `git show %s:%s` 의 `" + team_files.SEEN_PREFIX + "` 줄마다 이름을 스위트 출력 파일의 "
                     "실패 항목과 견주고, 글자가 같은 항목이 없는 이름을 `## 리더가 할 것` 에 적는다.")
+UNPUSHED_RESULT_NOTE = "알림: 구현 결과 파일이 올린 브랜치 끝에 없어 묶음 시험의 출력과 본 실패를 견주지 못한다 — %s"
 NO_RESULT_NOTE = "알림: 구현 결과 파일을 찾지 못해 스위트 대조 명령에 --result 를 싣지 않았다 — %s"
 
 _SLOT_RE = re.compile(r"\{\{([^{}]+)\}\}")
@@ -344,13 +346,12 @@ def bundle_values(root, branch: str, tested: str, path: str):
         lines = data.decode("utf-8").split("\n")
     except (OSError, UnicodeDecodeError) as exc:
         raise L.Fail(3, "묶음 시험의 출력을 읽지 못했다(%s) — %s" % (type(exc).__name__, path))
-    m, runs = suite_head(lines)[1], head_count(lines)
+    m = suite_head(lines)[1]
     if m is None:
         raise L.Fail(3, "묶음 시험의 출력에 읽을 수 있는 「스위트 대조 —」 머리 줄이 없다 — %s" % path)
-    if runs != 1:
-        raise L.Fail(3, MIXED_RUNS % runs + " — %s" % path)
-    if not any(ln.startswith(("판정:", SUITE_HEAD_START + NO_SUITE)) for ln in lines):
-        raise L.Fail(3, "묶음 시험의 출력에 판정이 없다 — 아직 돌고 있거나 도중에 멈춘 출력이다: %s" % path)
+    problem = one_run_problem(lines)
+    if problem:
+        raise L.Fail(3, "%s: %s" % (problem, path))
     git = roadmap_status.Git(str(root))
     tip, base = current_ends(root, branch, True)[0], commit_by_prefix(git, m.group(2))
     if base is None:
@@ -380,7 +381,10 @@ def fill(root, roadmap: str, epic: str, branch: str, pr, worktree: str, mode: st
         notes.append(NO_LEADER_NOTE % leader_model)
     says_bundle = [] if tested is None else [AFTER_FIX_NOTE % tested]
     if bundle is not None:
-        says_bundle.insert(0, BUNDLE_NOTE % (bundle[1], bundle[2], tested) + (BUNDLE_SEEN_NOTE % (bundle[1], found) if found else ""))
+        pushed = bool(found) and roadmap_status.Git(str(root)).exists(bundle[1], found)
+        if found and not pushed and notes is not None:
+            notes.append(UNPUSHED_RESULT_NOTE % found)
+        says_bundle.insert(0, BUNDLE_NOTE % (bundle[1], bundle[2], tested) + (BUNDLE_SEEN_NOTE % (bundle[1], found) if pushed else ""))
     relay = L.resource_dir(root, roadmap, "relay", epic)
     result = result_path(root, roadmap, epic, pr)
     send = _next_send(relay, pr)
@@ -521,7 +525,8 @@ _ALARM_RE = re.compile(r"- 알림\((합친 사본|기본 브랜치 사본)\): (.
 _BASELINE_RE = re.compile(r"- 양쪽 다 있는 실패 [0-9]+개(?:: (.*))?")
 
 
-MIXED_RUNS = "스위트 출력에 머리 줄이 %d개다 — 여러 번 돌린 출력이 섞여 어느 판정이 어느 커밋의 것인지 가를 수 없다"
+TESTED_MARK = "- 시험한 커밋: "   # merge_check.TESTED_MARK 가 내는 줄의 머리
+_END_RE = re.compile(r"판정: (새 실패 없음|새 실패 [0-9]+개.*|새 실패는 찾지 못했으나 .+)")
 
 
 def commit_by_prefix(git, short: str) -> Optional[str]:
@@ -534,8 +539,8 @@ def commit_by_prefix(git, short: str) -> Optional[str]:
 def tested_problems(git, tested: str, top8: str, tip: str, base: str) -> List[str]:
     """묶음 시험의 결과를 이 PR 의 것으로 쓸 수 없는 까닭 줄들(없으면 쓴다). tested 는 이 PR 까지 합친 커밋, top8 은 전체 테스트를
     돌린 커밋의 앞 8자(머리 줄의 합친 사본), tip · base 는 시험한 브랜치 끝과 기본 브랜치다. 커밋의 포함 관계만 본다."""
-    if git.commit(tested) is None:
-        return ["- 시험한 커밋: %s — 확인하지 못했다(git 이 그 커밋을 읽지 못했다)" % _short(tested)]
+    if git.commit(tested) != tested:
+        return ["- 시험한 커밋: %s — 확인하지 못했다(커밋이 아니거나 git 이 읽지 못했다)" % _short(tested)]
     bad = []
     top = commit_by_prefix(git, top8)
     pairs = [("시험한 커밋", tested, "전체 테스트를 돌린 커밋", top or top8), ("브랜치 끝", tip, "시험한 커밋", tested),
@@ -556,9 +561,15 @@ def suite_head(lines: List[str]):
     return first, None if first is None else _SUITE_HEAD_RE.match(first[len(SUITE_HEAD_START):])   # 뒤에 merge_check.HEAD_TAILS 의 꼬리가 붙는다
 
 
-def head_count(lines: List[str]) -> int:
-    """읽을 수 있는 머리 줄의 수 — 실행마다 하나다."""
-    return sum(1 for ln in lines if ln.startswith(SUITE_HEAD_START) and _SUITE_HEAD_RE.match(ln[len(SUITE_HEAD_START):]))
+def one_run_problem(lines: List[str]) -> Optional[str]:
+    """끝까지 돈 실행 하나의 출력이 아닌 까닭(맞으면 None). 머리 줄과 끝 줄(판정 · 스위트 대조 없음)은 실행마다 하나다."""
+    heads = sum(1 for ln in lines if ln.startswith(SUITE_HEAD_START) and _SUITE_HEAD_RE.match(ln[len(SUITE_HEAD_START):]))
+    ends = sum(1 for ln in lines if _END_RE.fullmatch(ln.rstrip()) or ln.startswith(SUITE_HEAD_START + NO_SUITE))
+    if heads == 1 and ends == 1:
+        return None
+    if not ends:
+        return "스위트 출력에 판정이 없다 — 아직 돌고 있거나 도중에 멈춘 출력이다"
+    return "스위트 출력에 머리 줄이 %d개, 끝 줄이 %d개다 — 여러 번 돌린 출력이 섞여 어느 판정이 어느 커밋의 것인지 가를 수 없다" % (heads, ends)
 
 
 def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str], notes: List[str], alarms: List[str],
@@ -587,8 +598,12 @@ def check_suite(root, roadmap: str, epic: str, pr, sections, head, bad: List[str
         bad.append("- 스위트 대조: 출력 파일의 머리 줄을 읽지 못했다 — %s" % first)
         return
     tip, base = head.get("브랜치 끝", [""])[0], head.get("기본 브랜치", [""])[0]
-    if tested is not None and head_count(lines) != 1:   # 첫 머리 줄의 커밋과 마지막 판정이 다른 실행의 것일 수 있다
-        bad.append("- 스위트 대조: %s — %s" % (MIXED_RUNS % head_count(lines), path))
+    problem = one_run_problem(lines) if tested is not None else None
+    if problem:
+        bad.append("- 스위트 대조: %s — %s" % (problem, path))
+        return
+    if tested is None and any(ln.startswith(TESTED_MARK) for ln in lines):   # 맨 뒤 PR 은 머리 줄의 두 커밋이 자기 것과 같다
+        bad.append("- 스위트 대조: 다른 PR 과 합쳐 둔 커밋을 시험한 출력이다 — `--tested <이 PR 까지 합친 커밋>` 을 붙여 다시 대조한다: %s" % path)
         return
     if tested is not None:   # 머리 줄의 브랜치 끝은 묶음에서 전체 테스트를 부른 PR 의 것이다 — 이 PR 과 견주지 않는다
         bad.extend(tested_problems(roadmap_status.Git(str(root)), tested, m.group(3), tip, base))
@@ -809,6 +824,8 @@ def check(root, roadmap: str, epic: str, branch: str, pr, fetch: bool = True, no
                        "아니면 「다시 대조」 담당자를 보낸다" % (_short(base), _short(base_now)))
     if tested is not None and facts is not None:
         rc, files = roadmap_status.Git(str(root)).diff_names(tested, tip_now, [""])
+        if tip != base and _ancestor(roadmap_status.Git(str(root)), tip, base) is None:
+            facts.append("브랜치 끝 %s 이 기본 브랜치 %s 에 이미 들어 있는지 확인하지 못했다(git 이 읽지 못했거나 얕은 클론이다)" % (_short(tip), _short(base)))
         facts.append(_fact("시험한 커밋과 지금 브랜치 끝에서 다른 파일", files if rc == 0 else None, "git diff 가 실패했다(rc %d)" % rc))
     section_keys("리뷰 뒤 반영", sections["리뷰 뒤 반영"], AFTER_KEYS, bad)
     check_suite(root, roadmap, epic, pr, sections, head, bad, notes if notes is not None else [],
