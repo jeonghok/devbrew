@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [13.30.0] — 2026-12-28
 
 ### Changed
 - **옛 seed 로는 새 일을 시작하지 않는다** — `/spec-distill:context-build @<옛 seed 경로>`(`type: intent-seed` · `interview-seed`)나 붙여 넣은 옛 seed 는 거절한다. 할 일은 둘 가운데 하나다. 새로 시작하려면 `/spec-distill:intent-sync` 로 기록을 만들고 그 기록의 경로로 부른다. 그 seed 로 이미 시작한 일이면 상태 파일(`….state.md`)의 경로로 부른다 — seed 가 지금 작업 트리에 있으면 거절할 때 끝나지 않은 상태 파일을 `candidate:` 줄로 보인다. 이어 가기와, 옛 상태 파일의 `seed:` 칸으로 원문 기록을 찾는 것은 그대로다. 쓰는 곳이 없어진 `raw_source.py` 의 `locate --seed` · `first-cell` · `review-block` 과 `interview_state.py` 의 `seed-audit-for-session` 은 없앴다.
