@@ -10,19 +10,28 @@ MAC_BASH_SHA256=3fa9daf85ebf35068f090ce51283ddeeb3c75eb5bc70b1a4a7cb05868bfe06a4
 
 set -u
 BASH_BIN=/opt/suite-bash/bin/bash   # /bin/bash 는 바꾸지 않는다
+CA_FILE=/home/suite/ca-bundle.crt   # 세션의 인증서 묶음은 /root 안에 있어 suite 계정이 읽지 못한다. 시킬 말의 SSL_CERT_FILE 과 같다
 export DEBIAN_FRONTEND=noninteractive
 cd / || exit 1   # suite 계정도 읽을 수 있는 자리에서 돈다
 
 has_account() { id suite; }
 has_locale() { [ "$(LC_ALL=en_US.UTF-8 locale charmap)" = UTF-8 ]; }
+has_latin() { locale -a | grep -qx en_US.iso885915; }
 has_ssh() { command -v ssh-keygen; }
 has_pytest() { runuser -u suite -- env HOME=/home/suite PATH="$PATH" python3 -I -c 'import pytest, yaml'; }
+has_uv() { runuser -u suite -- env HOME=/home/suite PATH="$PATH" bash -c 'uv --version && [ -s "$1" ] && [ -r "$1" ]' _ "$CA_FILE"; }
 has_bash() { [ "$("$BASH_BIN" -c 'echo "${BASH_VERSION%%(*}"')" = "$MAC_BASH" ]; }
 
 add_account() { useradd -m -s /bin/bash suite; }
 add_locale() { apt-get install -y -q locales && locale-gen en_US.UTF-8; }
+add_latin() { localedef -i en_US -f ISO-8859-15 en_US.ISO-8859-15; }
 add_ssh() { apt-get install -y -q openssh-client; }
 add_pytest() { python3 -I -m pip install --break-system-packages pytest pyyaml; }
+add_uv() {
+  command -v uv || python3 -I -m pip install --break-system-packages uv
+  [ -x /usr/local/bin/uv ] || install -m 755 "$(command -v uv)" /usr/local/bin/uv
+  install -m 644 "${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}" "$CA_FILE"
+}
 # 받은 소스의 sha256 이 맞을 때만 풀어 짓는다.
 add_bash() {
   local dir rc tar="bash-$MAC_BASH.tar.gz"
@@ -48,7 +57,9 @@ need() {
 apt-get update -q >> "$LOG" 2>&1
 need "일반 계정 suite" account
 need "로캘 en_US.UTF-8" locale
+need "로캘 en_US.ISO-8859-15" latin
 need "ssh-keygen" ssh
 need "pytest · pyyaml" pytest
+need "uv" uv
 need "bash $MAC_BASH" bash
 exit 0

@@ -25,7 +25,7 @@ CCR_FORCE_BUNDLE=1 claude --cloud "<시킬 말>"
 
 3. 아래 명령을 백그라운드로 돌려 줘. 시간 한도(timeout)는 두 시간(7200000)으로 늘려(기본은 30분이다). 끝날 때까지 턴을 끝내지 말고 기다려.
 
-   runuser -u suite -- env HOME=/home/suite LANG=en_US.UTF-8 PATH="/opt/suite-bash/bin:$PATH" bash -c 'cd /home/suite/repo && bash tools/suite/run-all.sh > ../suite.out 2> ../suite.err; echo "rc $?" >> ../suite.err'
+   runuser -u suite -- env HOME=/home/suite LANG=en_US.UTF-8 SSL_CERT_FILE=/home/suite/ca-bundle.crt PATH="/opt/suite-bash/bin:$PATH" bash -c 'cd /home/suite/repo && bash tools/suite/run-all.sh > ../suite.out 2> ../suite.err; echo "rc $?" >> ../suite.err'
 
 4. 끝나면 이 두 명령의 출력만 보여 줘. 15,000자를 넘으면 나눠서 출력해.
 
