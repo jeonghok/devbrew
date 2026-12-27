@@ -57,7 +57,6 @@ import branch_tip  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402
-import human_lines as HL  # noqa: E402
 import leader_seat as LS  # noqa: E402
 import nofollow_write  # noqa: E402
 import repo_defaults  # noqa: E402
@@ -67,7 +66,7 @@ import team_layout  # noqa: E402
 import team_status  # noqa: E402
 import user_words_model as M  # noqa: E402
 from dataclasses import replace  # noqa: E402
-from roadmap_model import (BLOCK_ID_RE, RECORD_HEADING, Unreadable, approval_in, field_list, field_text, frontmatter,  # noqa: E402
+from roadmap_model import (APPROVAL_PREFIX, BLOCK_ID_RE, RECORD_HEADING, Unreadable, field_list, field_text, frontmatter,  # noqa: E402
                            parse_roadmap, regular_text, section_lines, unquote)
 from seed_review_log import one_line  # noqa: E402
 from state_path import inside_root, state_root  # noqa: E402
@@ -892,69 +891,74 @@ def design_state(root, roadmap: str, epic: str, report: Optional[dict] = None) -
     return ("모름", " · ".join(unread)) if unread else ("진행", basis)
 
 
-def _approval_lines(git, tree: str, docs: list, team: bool) -> set:
-    """그 커밋의 승인 줄들 — 승인을 읽을 수 있는 커밋에서만 부른다(꼴이 어긋난 승인 줄이 있으면 `look` 이 먼저 멈춘다)."""
-    out = set()
-    for doc in docs:
-        text = git.blob(tree, doc) or ""
-        lines = team_files.decision_lines(text) if team else section_lines(text, RECORD_HEADING)
-        out.update(line for line in lines or [] if approval_in([line]))
-    return out
+def _approval_count(git, tree: str, docs: list, team: bool) -> int:
+    """그 커밋에 있는 정해진 꼴의 승인 줄 수. 승인을 말하는 다른 줄(반영했다는 `결정` 줄 등)은 세지 않는다."""
+    texts = [git.blob(tree, doc) or "" for doc in docs]
+    lines = [team_files.decision_lines(text) if team else section_lines(text, RECORD_HEADING) for text in texts]
+    return sum(line.startswith(APPROVAL_PREFIX) for some in lines for line in some or [])
 
 
-def _approvals(top, look: Callable, tip: str, design: Optional[str]) -> list:
-    """`tip` 의 이력에서 승인 줄이 새로 나타난 커밋들 [(커밋, 그 커밋의 표로 승인받은 말을 가릴 수 있나)] — 설계를 고쳐 다시 승인받으면 둘
-    이상이다. 첫 승인은 부모에 설계문서가 있어야 가릴 수 있다 — 없으면 승인 앞뒤의 커밋을 하나로 합쳤거나, 문서를 옮겼거나, 이력이 잘린 것일 수
-    있다. 뒤의 승인은 그 커밋이 설계의 본문을 바꾸지 않아야 한다 — 바꿨으면 고친 것 · 승인 · 그 뒤의 말을 하나로 합친 것일 수 있다.
-    `design` 은 새 형식의 설계문서 자리다. 승인을 적은 커밋을 찾지 못하면 Fail(3)."""
+def _approvals(top, look: Callable, tip: str, design: Optional[str]) -> tuple:
+    """`tip` 의 이력에서 → (승인 커밋들 [(커밋, 다시 승인이면 그 부모들 · 첫 승인이면 빈 목록)], 쓸 수 없는 첫 승인 커밋 | None).
+    첫 승인은 단계 계산과 같은 규칙(`look`)으로 찾고, 부모에 설계문서가 있어야 쓴다 — 없으면 승인 앞뒤의 커밋을 하나로 합쳤거나, 문서를
+    옮겼거나, 이력이 잘린 것일 수 있다. 다시 승인은 정해진 꼴의 줄이 늘어난 커밋이다 — 같은 날 다시 승인하면 줄의 글자가 앞 줄과 같을 수 있어
+    수로 견준다. `design` 은 새 형식의 설계문서 자리다. 승인을 적은 커밋을 찾지 못하면 Fail(3)."""
     git = roadmap_status.Git(str(top))
     when, docs, _why = look(git, tip)
     if not when:
-        return []
+        return [], None
     rc, out, err = _git(top, "log", "--topo-order", "--reverse", "--format=%H %P", tip, "--", *docs)
     if rc:
         raise L.Fail(3, "설계문서의 이력을 읽지 못했다 — %s" % (err or "rc %d" % rc))
-
-    def bodies(tree, paths):
-        texts = [git.blob(tree, path) for path in paths]
-        return None if None in texts else [HL.body_of(team_layout.DESIGN_FILE, text) for text in texts]
-    found, seen = [], set()
+    found, merged, most = [], None, None   # most: 지금까지 본 승인 줄 수의 최댓값. None 이면 첫 승인 앞이다
     for commit, *parents in map(str.split, out.decode("ascii", "replace").splitlines()):
         when, docs, why = look(git, commit)
-        if why and not when and not found:
-            raise L.Fail(3, "%s 의 승인 기록을 읽지 못했다 — %s" % (commit[:8], " · ".join(why)))
-        fresh = _approval_lines(git, commit, docs, bool(design)) - seen if when else set()
-        if not fresh:
+        if not when:
+            if why and most is None:
+                raise L.Fail(3, "%s 의 승인 기록을 읽지 못했다 — %s" % (commit[:8], " · ".join(why)))
             continue
-        seen |= fresh
-        paths = [design] if design else docs
-        if found:
-            now = bodies(commit, paths)
-            clear = now is not None and any(bodies(parent, paths) == now for parent in parents)
+        count = _approval_count(git, commit, docs, bool(design))
+        if most is not None:
+            if count > most:
+                found.append((commit, parents))
+        elif any(all(git.exists(parent, doc) for doc in ([design] if design else docs)) for parent in parents):
+            found.append((commit, []))
         else:
-            clear = any(all(git.exists(parent, doc) for doc in paths) for parent in parents)
-        found.append((commit, clear))
-    if not found:
+            merged = commit
+        most = max(count, most or 0)
+    if most is None:
         raise L.Fail(3, "승인이 처음 적힌 커밋을 찾지 못했다")
-    return found
+    return found, merged
 
 
 def _approval_commits(place: Place, report: dict) -> list:
-    """끝마다의 승인 커밋들(늦은 것부터). 합쳐서 머지한 레포에서는 브랜치와 기본 브랜치의 커밋이 다르므로 끝마다 찾고, 승인받은 말을 가릴 수
-    없는 커밋은 치지 않는다."""
+    """끝마다의 승인 커밋들(늦은 것부터, 꼴은 `_approvals`). 합쳐서 머지한 레포에서는 브랜치와 기본 브랜치의 커밋이 다르므로 끝마다 찾고,
+    쓸 수 있는 승인 커밋이 없는 끝은 치지 않는다."""
     top, look = place.top, _approval_reader(place.top, place.roadmap, place.epic, report)
     design = L._ls(CB.team_of, top, place.roadmap).design(place.epic) if place.team else None
     found = [_approvals(top, look, tip, design) for _label, tip in _design_tips(top, L._block(report, place.epic)) if tip]
-    out = [tip for tip in ([commit for commit, clear in reversed(one) if clear] for one in found) if tip]
+    out = [one[::-1] for one, _merged in found if one]
     if not out:
-        merged = " · ".join(dict.fromkeys(commit[:8] for one in found for commit, _clear in one))
+        merged = " · ".join(dict.fromkeys(commit[:8] for _one, commit in found if commit))
         raise L.Fail(3, "승인이 처음 나타난 커밋 %s 의 부모에서 설계문서를 찾지 못해, 어느 말까지 승인받았는지 가릴 수 없다" % merged if merged else
                      "승인을 적은 커밋을 찾지 못했다")
     return out
 
 
-def _approved_with(place: Place, commit: str, digest: str, item: M.Item) -> bool:
-    """승인 커밋이 이 말을 다뤘나 — 표에 처리와 함께 있었나. 하신 말이 아닌 알림은 표에 줄이 없어 하신 말 파일에 있었는지를 본다."""
+def _approved_with(place: Place, approvals: list, digest: str, item: M.Item) -> tuple:
+    """한 끝의 승인들이 이 말을 다뤘나 → (다뤘다, 가리지 못한 다시 승인 커밋들). 다시 승인한 커밋에는 그 뒤의 말이 함께 합쳐졌을 수
+    있어, 그 부모에도 있던 말만 다뤘다고 본다. 둘 다 비면 어느 승인 때에도 없었다."""
+    unclear = []
+    for commit, parents in approvals:
+        if _had(place, commit, digest, item):
+            if not parents or any(_had(place, parent, digest, item) for parent in parents):
+                return True, []
+            unclear.append(commit[:8])
+    return False, unclear
+
+
+def _had(place: Place, commit: str, digest: str, item: M.Item) -> bool:
+    """그 커밋이 이 말을 다뤘나 — 표에 처리와 함께 있었나. 하신 말이 아닌 알림은 표에 줄이 없어 하신 말 파일에 있었는지를 본다."""
     if item.kind == "알림":
         had, why = _said_digests(place, commit)
         if why and digest not in had:
@@ -1377,11 +1381,18 @@ def _droppable(place: Place, report: dict, words: dict, answered: set) -> tuple:
             continue
         try:
             tips = tips or _approval_commits(place, report)
-            if all(any(_approved_with(place, commit, digest, item) for commit in commits) for commits in tips):
+            seen = [_approved_with(place, one, digest, item) for one in tips]
+            absent = (False, []) in seen
+            if not absent and any(had for had, _unclear in seen):   # 가리지 못한 끝은 다른 끝에서 확인한 것을 막지 않는다
                 ready.add(digest)
+                continue
+            notice = item.kind == "알림"
+            if absent:
+                why = "승인 때의 " + ("하신 말 파일에 없었고" if notice else "표에 처리와 함께 있지 않았고")
             else:
-                waiting.append("%s — 설계가 끝났고(%s), 승인 때의 %s, 머지된 답이 없다" % (
-                    M.item_key(item), basis, "하신 말 파일에 없었고" if item.kind == "알림" else "표에 처리와 함께 있지 않았고"))
+                why = "다시 승인한 커밋 %s 에서 %s에도 함께 들어와 승인 앞에 있던 말인지 가릴 수 없고" % (
+                    " · ".join(dict.fromkeys(c for _had_it, unclear in seen for c in unclear)), "하신 말 파일" if notice else "표")
+            waiting.append("%s — 설계가 끝났고(%s), %s, 머지된 답이 없다" % (M.item_key(item), basis, why))
         except L.Fail as exc:
             unsure.append("%s — 머지된 답이 없고, 승인받은 설계가 다룬 말인지 확인하지 못했다: %s" % (M.item_key(item), exc))
     return ready, waiting, unsure

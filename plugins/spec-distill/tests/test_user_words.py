@@ -29,6 +29,7 @@ import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import human_lines  # noqa: E402
 import leader_seat as LS  # noqa: E402
+import roadmap_model  # noqa: E402
 import team_check  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
@@ -2212,15 +2213,18 @@ class DropMove(Words):
         args = [a for item, epic in to for a in ("--to", "%s=%s" % (item if isinstance(item, str) else M.item_key(item), epic))]
         return self.call("move", "", rc, "--session", session, "--from", source, *args, *(["--rest-to", rest] if rest else []), status=status)
 
-    def merge(self, *commits, squash: bool = False) -> None:
-        """커밋마다의 파일을 차례로 `feature/e1` 에 올리고 기본 브랜치에 넣는다. `squash` 면 기본 브랜치에는 마지막 판의 커밋 하나다."""
+    def merge(self, *commits, squash=False) -> None:
+        """커밋마다의 파일을 차례로 `feature/e1` 에 올리고 기본 브랜치에 넣는다. `squash` 면 기본 브랜치에는 마지막 판의 커밋 하나다. 수들을
+        주면 끝에서 그만큼 앞선 판마다 커밋 하나씩이다."""
         tree = self.worktree("merge")
         for files in commits:
             self.commit(tree, files)
         self.git(tree, "push", "-q", "origin", "HEAD:feature/e1")
         if squash:
-            self.git(tree, "reset", "-q", "--soft", "refs/remotes/origin/trunk")
-            self.git(tree, "commit", "-qm", "squash")
+            tip, base = self.git(tree, "rev-parse", "HEAD"), "refs/remotes/origin/trunk"
+            for back in (0,) if squash is True else squash:
+                base = self.git(tree, "commit-tree", "-p", base, "-m", "squash", "%s~%d^{tree}" % (tip, back))
+            self.git(tree, "reset", "-q", "--soft", base)
         self.git(tree, "push", "-q", "origin", "HEAD:trunk")
         self.git(self.w, "worktree", "remove", "--force", str(tree))
 
@@ -2335,19 +2339,47 @@ class DropMove(Words):
         self.publish("trunk", self.file("E1", at, later, *(said("하지 않는다", answers=(M.item_key(i),)) for i in (at, later))))
         self.drop(0)
 
-    def test_drop_words_a_later_approval_had(self):
-        """설계를 고쳐 다시 승인받았으면 그 승인 때의 표도 본다. 승인 줄이 설계문서 안에 있어도 본문은 그대로다."""
-        at, between, late = said("승인 때 있던 말"), said("다시 승인받을 때 있던 말"), said("그 뒤의 말")
-        again = self.APPROVAL + "\n- spec 승인 · 2026-12-11 · 고친 설계를 승인한다"
+    def reapproved(self, again: str, squash: bool = False) -> tuple:
+        """승인 → 말을 더 받아 설계를 고침 → `again` 줄로 다시 승인 → 그 뒤의 말. `squash` 면 기본 브랜치에는 커밋이 둘이다 — 첫 승인까지와 그
+        나머지. 값은 말 셋."""
+        at, between, late = words = said("승인 때 있던 말"), said("다시 승인받을 때 있던 말"), said("그 뒤의 말")
         changed = self.DESIGN.replace("## 지휘 기록", "## 고친 본문\n\n본문 둘\n\n## 지휘 기록")
         self.merge({self.SPEC: self.DESIGN % "- 2026-12-09 시작", **self.file("E1", at)},
                    {self.SPEC: self.DESIGN % self.APPROVAL, self.TABLE: table_text("E1", RM, at)},
                    {self.SPEC: changed % self.APPROVAL,
                     self.TABLE: table_text("E1", RM, at, between), **self.file("E1", at, between)},
-                   {self.SPEC: changed % again},
-                   {self.TABLE: table_text("E1", RM, at, between, late), **self.file("E1", at, between, late)})
-        for item in (at, between, late):
+                   {self.SPEC: changed % (self.APPROVAL + "\n" + again)},
+                   {self.TABLE: table_text("E1", RM, *words), **self.file("E1", *words)}, squash=(3, 0) if squash else ())
+        for item in words:
             self.pend("E1", item)
+        return words
+
+    def test_drop_words_a_later_approval_had(self):
+        """설계를 고쳐 다시 승인받았으면 그 승인 때의 표도 본다. 승인 줄이 설계문서 안에 있어도 본문은 그대로다."""
+        late = self.reapproved("- spec 승인 · 2026-12-11 · 고친 설계를 승인한다")[2]
+        self.assertIn(M.item_key(late), self.drop(1))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", late)])
+
+    def test_drop_when_the_later_approval_line_is_the_same_text(self):
+        """같은 날 같은 선택지로 다시 승인하면 글자가 같은 줄이 하나 더 붙는다."""
+        late = self.reapproved(self.APPROVAL)[2]
+        self.assertIn(M.item_key(late), self.drop(1))
+        self.assertEqual(self.pending(), [("E1", "사용자 말", late)])
+
+    def test_drop_when_both_approvals_were_squashed(self):
+        """PR 마다 한 커밋이면 첫 승인의 커밋은 쓸 수 없고, 다시 승인한 커밋은 그 앞에 표에 있던 말만 가린다. 까닭은 사실대로다."""
+        words = self.reapproved("- spec 승인 · 2026-12-11 · 고친 설계를 승인한다", squash=True)
+        self.git(self.w, "push", "-q", "origin", "--delete", "feature/e1")
+        self.git(self.w, "fetch", "-q", "--prune", "origin")
+        out = self.drop(1)
+        tip = self.git(self.w, "rev-parse", "--short=8", "refs/remotes/origin/trunk").strip()
+        self.assertEqual(len(re.findall(r"다시 승인한 커밋 %s 에서 표에도 함께 들어와" % tip, out)), 2, out)
+        self.assertNotIn("승인이 처음 나타난", out)
+        self.assertEqual(self.pending(), [("E1", "사용자 말", item) for item in words[1:]])
+
+    def test_drop_when_one_tip_cannot_tell(self):
+        """기본 브랜치에서 합쳐진 다시 승인은 가리지 못한다는 뜻일 뿐이라, 에픽 브랜치에서 확인한 말을 막지 않는다."""
+        late = self.reapproved("- spec 승인 · 2026-12-11 · 고친 설계를 승인한다", squash=True)[2]
         self.assertIn(M.item_key(late), self.drop(1))
         self.assertEqual(self.pending(), [("E1", "사용자 말", late)])
 
@@ -3544,6 +3576,26 @@ class Team(test_leader_seat.TeamRepo):
         for item in words[1:]:
             self.assertIn(M.item_key(item), out)
         self.assertEqual(self.on_branch(), [self.line(words[1]), self.line(words[2])])
+
+    def test_drop_when_only_the_later_approval_and_later_words_were_squashed(self):
+        """다시 승인과 그 뒤의 말만 한 커밋이면 설계 본문은 부모와 같다 — 승인 앞의 표에 있던 말만 뺀다."""
+        words = said("승인 때 있던 말"), said("다시 승인받을 때 있던 말"), said("그 뒤의 말")
+        self.approved_twice(*self.reapproval(*words), squash=2)
+        for item in words:
+            self.add("A1", 0, item.text)
+        self.assertIn(M.item_key(words[2]), self.drop(1))
+        self.assertEqual(self.on_branch(), [self.line(words[2])])
+
+    def test_drop_does_not_take_a_decision_line_for_an_approval(self):
+        """승인을 말하는 `결정` 줄은 다시 승인이 아니다."""
+        words = said("승인 때 있던 말"), said("다시 승인받을 때 있던 말"), said("그 뒤의 말")
+        note = "- 결정 · 2026-12-30 · 「쌓인 고침을 반영해 spec 을 다시 승인받았다」"
+        self.assertTrue(roadmap_model.approval_in([note]))   # 느슨한 꼴로는 승인으로 읽히는 줄이다
+        self.approved_twice(*self.reapproval(*words), {TEAM.intent("A1"): intent("A1", APPROVED, APPROVED_AGAIN, note)})
+        for item in words:
+            self.add("A1", 0, item.text)
+        self.assertIn(M.item_key(words[2]), self.drop(1))
+        self.assertEqual(self.on_branch(), [self.line(words[2])])
 
     def test_move_team(self):
         item, other = said(HARD), said("둘째 말")
