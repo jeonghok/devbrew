@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import os
 import re
 import shutil
@@ -53,6 +54,17 @@ def git(cwd, *args, timeout=None):
     return p.returncode, p.stdout.rstrip("\n"), p.stderr.strip()
 
 
+def resolved(path) -> Path:
+    """링크를 푼 경로. 맴도는 링크면 RuntimeError 다 — Python 3.13 부터 resolve() 는 예외 없이 풀지 못한 경로를 낸다."""
+    out = Path(path).resolve()
+    try:
+        os.stat(str(out))
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise RuntimeError("심볼릭 링크가 맴돈다: %s" % path)
+    return out
+
+
 def worktrees(root, timeout=None) -> list:
     rc, out, err = git(root, "worktree", "list", "--porcelain", timeout=timeout)
     if rc:
@@ -61,7 +73,7 @@ def worktrees(root, timeout=None) -> list:
     for line in out.splitlines() + [""]:
         if line.startswith("worktree "):
             listed = line[len("worktree "):]   # git 이 낸 그대로 — path 는 링크를 푼 것이다
-            cur = {"path": str(Path(listed).resolve()), "listed": listed, "branch": "detached", "head": "",
+            cur = {"path": str(resolved(listed)), "listed": listed, "branch": "detached", "head": "",
                    "locked": None, "detached": False}
         elif cur is not None and (line == "locked" or line.startswith("locked ")):
             cur["locked"] = line[len("locked "):]
@@ -170,7 +182,7 @@ def unreachable_head_lines(path: Path, planned: frozenset = frozenset()) -> list
     cur = None
     for l in need("worktree", "list", "--porcelain").splitlines():
         if l.startswith("worktree "):
-            cur = Path(l[9:]).resolve()
+            cur = resolved(l[9:])
         elif l.startswith("HEAD ") and cur != me and cur not in planned and l[5:].strip("0"):
             roots.append(l[5:])
     left = need("rev-list", "-n1", head, "--stdin", stdin="--not\n" + "".join(r + "\n" for r in roots))

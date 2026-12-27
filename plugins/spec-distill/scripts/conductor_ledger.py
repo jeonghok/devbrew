@@ -79,7 +79,7 @@ import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
 from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
                      is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
-                     uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
+                     resolved, uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
 import resume_notice  # noqa: E402
 import session_record  # noqa: E402
@@ -220,7 +220,7 @@ def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
     """리더가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
     항목 — `resource-dir` 이 만든 것) — 그 밖은 None. follow=False 면 마지막 이름의 링크를 따라가지 않고 링크 자리로 판정한다."""
     mdir = mpath(root, roadmap).parent.resolve()
-    rp = path.resolve() if follow else path.parent.resolve() / path.name
+    rp = resolved(path) if follow else resolved(path.parent) / path.name
     if (rp.parent.parent == mdir / repo_defaults.MERGE_CHECK_DIR and rp.parent.name.startswith("run-")
             and rp.name in ("base", "merged")):
         return "merge"
