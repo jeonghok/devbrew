@@ -256,21 +256,18 @@ def test_skipped_lines_round_trip(self):
 - Produces: 클라우드의 일반 계정 `suite`, 맥과 같은 판의 bash 가 있는 `/opt/suite-bash/bin`, README 의 「시킬 말」. Task 5 가 그대로 쓴다.
 - Produces: 첫 실행의 `FAILED` · `SKIPPED` · `SUITE` 줄. 추적하지 않는 작업 기록 폴더의 `cloud-run-1.txt` 에 둔다.
 
-- [ ] **Step 1: `setup.sh` 를 쓴다.** 공식 문서로 확인한 조건은 이렇다(https://code.claude.com/docs/en/cloud-environments · 2026-12-27): Ubuntu 24.04 에서 root 로 돌고, 0 으로 끝나야 하고, 약 5분 안에 끝나야 저장해 두고 다시 쓴다.
+- [ ] **Step 1: `setup.sh` 를 쓴다.** 세션이 시작한 뒤 Claude 가 root 로 돌린다. 사람이 따로 할 준비는 없다(리더의 방향 고침 2026-12-27).
 
-  - 맨 위의 값은 `MAC_BASH=3.2.57` 하나다. 맥의 `bash --version` 과 같은 판이고, 맥의 판이 바뀌면 이 값만 바꾼다고 주석에 적는다.
-  - `apt-get install -y` 로 `build-essential bison locales openssh-client zsh` 를 깔고 `en_US.UTF-8` 로캘을 만든다.
-  - `https://ftp.gnu.org/gnu/bash/bash-$MAC_BASH.tar.gz` 를 받아 `CFLAGS="-O1 -std=gnu89 -fcommon -w"` 로 짓고 `/opt/suite-bash` 에 넣는다. `/bin/bash` 는 바꾸지 않는다.
-  - `useradd -m -s /bin/bash suite`. 이미 있으면 넘어간다.
-  - `python3 -m pip install --break-system-packages pytest pyyaml uv` 와, `suite` 계정으로 `uv python install 3.9 3.12`. `test_run_test_selection.sh` 가 3.12 보다 낮은 판과 3.12 이상을 모두 찾는다.
-  - 도구마다 실패해도 다음으로 가고 스크립트는 0 으로 끝난다. 끝에 `준비됨: <이름>` · `못 갖춤: <이름>` 을 하나씩 찍는다(계정 · 로캘 · bash 판 · `ssh-keygen` · `zsh` · `pytest` · `uv` · 파이썬 두 판). 두 번 돌려도 같은 결과다.
+  - 맨 위의 값은 `MAC_BASH=3.2.57` 과 그 소스의 sha256 이다. 맥의 `bash --version` 과 같은 판이고, 맥의 판이 바뀌면 이 두 값을 바꾼다고 주석에 적는다. sha256 을 어디서 확인했는지도 적는다.
+  - 갖추는 것은 일반 계정 `suite` · `en_US.UTF-8` 로캘 · `ssh-keygen` · `pytest` 와 `pyyaml` · 맥과 같은 판의 bash 뿐이다. 이미 있는 것은 넘어간다. zsh · uv · 파이썬 두 판은 넣지 않는다. 첫 실행에서 그것이 없어 `FAILED` 가 난 것만 Task 5 에서 더한다. 건너뜀으로 나온 것은 맥이 돌리므로 더하지 않는다.
+  - bash 는 `https://ftp.gnu.org/gnu/bash/bash-$MAC_BASH.tar.gz` 를 받아 sha256 이 맞을 때만 풀고, `CFLAGS="-O1 -std=gnu89 -fcommon -w"` 로 지어 `/opt/suite-bash` 에 넣는다. `/bin/bash` 는 바꾸지 않는다.
+  - 실패해도 다음으로 가고 스크립트는 0 으로 끝난다. 갖추지 못한 것만 `못 갖춤: <이름>` 줄로 낸다. 두 번 돌려도 같은 결과다.
 
-- [ ] **Step 2: `README.md` 를 쓴다.** 세 절이다.
+- [ ] **Step 2: `README.md` 를 쓴다.** 두 절이다.
 
-  1. **한 번 할 것(사람).** claude.ai/code 의 환경 설정에서 설치 스크립트 칸에 `setup.sh` 를 붙여 넣는다. 네트워크는 Limited 그대로 두고 「Allow package managers」 를 켠 채 Allowed domains 에 `ftp.gnu.org` 를 더한다. 기본 허용 목록에 없는 주소다. 환경이 여럿이면 터미널의 `/remote-env` 로 고른다. `setup.sh` 를 고치면 다시 붙여 넣는다.
-  2. **시킬 말.** 클라우드 세션에 그대로 보낼 글이다. 아래 내용을 이 순서로 담는다.
+  1. **시킬 말.** 클라우드 세션에 그대로 보낼 글이다. 아래 내용을 이 순서로 담는다.
      - 파일을 고치거나 커밋하지 않는다.
-     - `bash tools/cloud-env/setup.sh` 를 돌려 못 갖춘 것이 있는지 본다. bash 를 못 갖췄으면 리눅스의 bash 로 돌리고 그 사실을 알린다.
+     - `bash tools/cloud-env/setup.sh` 를 먼저 돌리고 `못 갖춤` 줄을 그대로 보인다. bash 를 못 갖췄으면 리눅스의 bash 로 돌리고 그 사실을 알린다. 다시 돌리거나 다른 길을 만들지 않는다.
      - 레포를 `git clone --no-local` 로 `/home/suite/repo` 에 복사해 맡긴 커밋에 두고, `main` 브랜치가 있으면 `git remote set-head origin main` 을 한 뒤 주인을 `suite` 로 바꾼다.
      - 아래 명령을 백그라운드로, 시간 한도를 두 시간으로 늘려 돌린다(기본은 30분이다). 끝날 때까지 턴을 끝내지 않는다.
 
@@ -279,14 +276,12 @@ def test_skipped_lines_round_trip(self):
          bash -c 'cd /home/suite/repo && bash tools/suite/run-all.sh > ../suite.out 2> ../suite.err; echo "rc $?" >> ../suite.err'
        ```
      - 끝나면 `tail -n 1 /home/suite/suite.err` 와 `grep -hE '^(FAILED|SKIPPED|SUITE|알림:) ' /home/suite/suite.out /home/suite/suite.err` 의 출력만 보인다. 15,000자를 넘으면 나눠 출력한다.
-  3. **결과 읽기.** Claude 의 설명이 아니라 명령의 출력을 읽는다. 커밋과 줄 수를 `SUITE` 줄과 맞춰 본다. 실패의 자세한 출력은 같은 세션에 `claude -p "<글>" --cloud <세션>` 으로 청한다.
+  2. **결과 읽기.** Claude 의 설명이 아니라 명령의 출력을 읽는다. 커밋과 줄 수를 `SUITE` 줄과 맞춰 본다. 실패의 자세한 출력은 같은 세션에 `claude -p "<글>" --cloud <세션>` 으로 청한다.
 
-- [ ] **Step 3: 확인하고 커밋한다.** `bash -n tools/cloud-env/setup.sh`(기대: 출력 없음)와, 새 셸 파일을 훑는 레포 테스트를 함께 돌린다: `shared/tests/test_copy_of_contract.sh` · `shared/tests/test_inline_python_isolated.sh` · `shared/tests/test_no_new_duplication.sh` · `tools/suite/test_mktemp_template.py`. 이 맥에서 `setup.sh` 를 실행하지 않는다. 리눅스에서 도는지는 Step 5 가 처음 확인한다.
+- [ ] **Step 3: 확인하고 커밋한다.** `bash -n tools/cloud-env/setup.sh`(기대: 출력 없음)와, 새 셸 파일을 훑는 레포 테스트를 함께 돌린다: `shared/tests/test_copy_of_contract.sh` · `shared/tests/test_inline_python_isolated.sh` · `shared/tests/test_no_new_duplication.sh` · `tools/suite/test_mktemp_template.py`. 이 맥에서 `setup.sh` 를 실행하지 않는다. 리눅스에서 도는지는 Step 4 가 처음 확인한다.
   `git add tools/cloud-env && git commit -m "feat(suite): 클라우드에서 전체 테스트를 돌릴 환경을 갖춘다" -- tools/cloud-env`
 
-- [ ] **Step 4: 사용자에게 환경 설정을 청한다.** README 1절의 일과 붙여 넣을 파일의 전체 경로를 물음 파일에 적어 리더에게 보내고 기다린다.
-
-- [ ] **Step 5: 한 번 띄운다.** Global Constraints 의 「클라우드를 띄울 때마다」 를 따라 이 worktree 에서 README 의 시킬 말로 띄우고 결과를 `cloud-run-1.txt` 에 적는다. `못 갖춤` 줄도 함께 적는다. `setup.sh` 가 환경 설정에서 막혔거나 5분을 넘겼으면 그 사실과, 세션 안에서 다시 돌린 결과를 적는다.
+- [ ] **Step 4: 한 번 띄운다.** Global Constraints 의 「클라우드를 띄울 때마다」 를 따라 이 worktree 에서 README 의 시킬 말로 띄우고 결과를 `cloud-run-1.txt` 에 적는다. `못 갖춤` 줄도 함께 적는다. bash 를 받지 못했거나 sha256 이 맞지 않으면 리눅스의 bash 로 돈 사실을 적고 리더에게 알린다.
   기대: 커밋과 줄 수가 맞는 `SUITE` 줄. 실패가 있는 것이 정상이다.
 
 ---
@@ -310,7 +305,7 @@ def test_skipped_lines_round_trip(self):
 | `test_publish_comment_sink.sh:86~89` 의 `NOGH_PATH` | `/usr/bin:/bin` 을 빼고, `test_discover_spec.sh:41` 처럼 그 스크립트가 쓰는 도구만 링크한 폴더를 PATH 로 쓴다 |
 | `go` 를 숨기지 못하는 테스트(첫 실행의 목록에서 찾는다) | 위와 같다 |
 
-- [ ] **Step 3: 나머지 실패를 고친다.** `cloud-run-1.txt` 의 파일마다 원인을 확인하고 고친다. 컨텍스트 쌓기의 직접 시험이 적어 둔 후보는 GNU `cut` · mawk 의 동작 차이, 종료된 프로세스 처리, git 2.43 과 Python 3.13 의 차이다. 일부는 짐작이라 원인으로 쓰기 전에 그 실패의 출력으로 확인한다. 출력과 작은 확인은 첫 세션에 `claude -p "<글>" --cloud <세션>` 으로 청하고 새 세션을 띄우지 않는다. 고침은 두 운영체제에서 같은 값을 내게 한다. 도구가 없어서 난 실패는 테스트가 아니라 `setup.sh` 를 고치고, 그때는 사용자에게 다시 붙여 넣어 달라고 청한다.
+- [ ] **Step 3: 나머지 실패를 고친다.** `cloud-run-1.txt` 의 파일마다 원인을 확인하고 고친다. 컨텍스트 쌓기의 직접 시험이 적어 둔 후보는 GNU `cut` · mawk 의 동작 차이, 종료된 프로세스 처리, git 2.43 과 Python 3.13 의 차이다. 일부는 짐작이라 원인으로 쓰기 전에 그 실패의 출력으로 확인한다. 출력과 작은 확인은 첫 세션에 `claude -p "<글>" --cloud <세션>` 으로 청하고 새 세션을 띄우지 않는다. 고침은 두 운영체제에서 같은 값을 내게 한다. 도구가 없어서 난 실패는 테스트가 아니라 `setup.sh` 를 고친다.
 
 - [ ] **Step 4: 맥에서 확인한다.** 고친 파일의 목록을 만들어 돌린다.
 
