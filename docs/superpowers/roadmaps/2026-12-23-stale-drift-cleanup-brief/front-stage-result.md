@@ -129,7 +129,7 @@
 | 37-RC13 · 43-RC2 | audit 틀의 주석에 풀 곳이 없는 꼬리표 `(N2)` 가 남았다 | plugins/spec-distill/templates/interview-audit-template.md:136 | 고침 | 꼬리표를 지운다 | PR 2 |
 | 08-RC17 | 로드맵 틀이 가리킨 절에 다시 가리키는 줄만 있다 | plugins/spec-distill/templates/roadmap-template.md:15 | 고침 | 틀이 `references/conducting-manual.md` 를 바로 가리키게 한다 | PR 2 |
 | 08-RC1 | team 형식 로드맵에도 옛 형식의 규칙 두 줄이 실린다 | plugins/spec-distill/templates/roadmap-template.md:17 · 18 | 고침 | 틀의 두 줄을 형식에 매이지 않는 가리킴으로 바꾼다. 생성기에 갈래를 더하지 않는다 | PR 2 |
-| 새-1 | 새 에픽 번호를 E 로 통일한다는 규칙이 로드맵 잡기 skill 에 없다(E8 이 넘긴 규칙) | plugins/spec-distill/skills/roadmap-draft/SKILL.md:95 | 고침 | `## 3. 분해안 표` 의 번호 문장을 바꾼다. 지금의 보기 `R0` · `R1` · `P1` 이 규칙과 반대다 | PR 2 |
+| 새-1 | 새 에픽 번호를 E 로 통일한다는 규칙이 로드맵 잡기 skill 에 없다(E8 이 넘긴 규칙) | plugins/spec-distill/skills/roadmap-draft/SKILL.md:95 | 고침 | `## 3. 분해안 표` 의 번호 문장을 바꾼다. 지금의 보기 `R0` · `R1` · `P1` 이 규칙과 반대다 **끝난 자리** — `roadmap-draft/SKILL.md` 「3. 분해안 표」 의 번호 줄 · `test_roadmap_draft_skill.sh` 의 번호 확인 둘 | PR 2 |
 | 31-RC52 | 격리 세션에서 bash 블록이 거부되는 문제의 물음이 이슈 #400 에 열려 있다 | plugins/spec-distill/skills | 넘김 | 이슈 #400 에 그대로 둔다 | — |
 | 31-RC29 | 격리 세션에서 묶인 bash 블록이 거부된다(#267 의 9번) | plugins/spec-distill/skills/intent-sync/SKILL.md:160 | 넘김 | 같은 문제인 이슈 #400 으로 합친다 | — |
 | 31-RC34 | 브랜치 이름 훅과 skill 이 다른 이름을 권한다 | plugins/spec-distill/skills/intent-sync/SKILL.md:160 | 넘김 | 훅이 project-init 의 것이라 정비 E3 이 없앤다 | — |

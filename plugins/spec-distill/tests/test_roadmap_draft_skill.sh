@@ -59,6 +59,10 @@ has "$SK" '다른 로드맵의 경로 예약과 겹치는지 본다 — 겹침�
 # ── 분해안 표 · 고치기(AC8) ────────────────────────────────────────────────────
 has "$SK" 'python3 "$SD/scripts/roadmap_write.py" check --brief'
 has "$SK" '고친 횟수: '
+# 새 에픽 번호 — 표 아래 「번호는」 줄에서만 잰다(「그대로 둔다」 는 다른 줄에도 있다)
+num_line="$(grep -E '^ +- 번호는 ' "$SK")"
+assert_contains "$num_line" 'E<숫자>' "번호: 새 에픽은 E 로 매긴다"
+assert_contains "$num_line" '그대로 둔다' "번호: 이미 도는 로드맵의 번호는 바꾸지 않는다"
 lacks_all 'decompose_edits'
 # ── 생성(AC14 · AC9) ───────────────────────────────────────────────────────────
 has "$SK" 'roadmap_write.py" create --brief'
