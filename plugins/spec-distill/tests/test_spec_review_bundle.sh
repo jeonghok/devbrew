@@ -177,6 +177,12 @@ done
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
 for o in $objs; do mv "$T/held/$o" "$W/.git/objects/$o"; done
 assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: git 읽기 실패 — git grep 실패" "git 이 설계문서 폴더를 읽지 못하면 사유와 함께 셀 수 없다고 한다"
+# git 실패 없이도 이웃의 단계를 알 수 없으면 설계문서를 찾지 않는다 — 기계 상태 파일(리더의 PR 번호 기록)이 깨짐.
+machine="$W/.claude/spec-distill/conductor/rm/machine.md"
+mkdir -p "${machine%/*}" && printf '깨진 파일\n' > "$machine"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
+rm -f "$machine"
+assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 단계 알 수 없음 — feature/r1: 머지 판정 보류" "이웃의 단계를 알 수 없으면 사유와 함께 셀 수 없다고 한다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────

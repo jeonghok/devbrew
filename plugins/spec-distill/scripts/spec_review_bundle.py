@@ -118,14 +118,17 @@ def _line(b: dict) -> str:
                                   (" · " + " · ".join(extra)) if extra else "")
 
 
-def uncounted_neighbors(git, report: dict) -> list:
-    """이웃을 세지 못한 사유들. 비었으면 센 것이다 — 그때 이웃이 없으면 「없음」 이 맞다.
+def uncounted_neighbors(git, report: dict, near: set) -> list:
+    """이웃을 세지 못한 사유들. 비었으면 센 것이다 — 그때 이웃이 없으면 「없음」 이 맞다. near 는 이웃이거나 함께 진행 중일 수 있는 에픽이다.
     위험 번호표만 다른 것처럼 끝까지 계산한 형식 문제는 의존 · 겹침 · 단계를 바꾸지 않으므로 사유가 아니다."""
     why = []
     if report["handoffs"] is None:   # 상태 계산이 앞에서 멈췄다 — 의존 · 겹침이 비어 온다
         why += report["format_errors"]
     if report["default_branch"] is None:   # 모든 단계가 「알 수 없음」 이고 설계문서를 찾지 않았다
         why.append(git.default_reason or rs.NO_DEFAULT)
+    if not why:   # 단계를 알 수 없는 에픽은 설계문서를 찾지 않았다(기계 상태를 읽지 못함 등) — 위 둘이면 모든 에픽이 그렇다
+        why += ["%s 단계 알 수 없음 — %s" % (b["id"], b["reason"]) for b in report["blocks"]
+                if b["id"] in near and b["stage"] == "알 수 없음" and not b["specs"]]
     why += ["git 읽기 실패 — %s" % f for f in git.failures]
     return list(dict.fromkeys(why))
 
@@ -172,7 +175,7 @@ def neighbors(bundle: str, root: str) -> list:
         return out + ["이웃 에픽의 결정 — 셀 수 없음: %s" % cbc.unknown_layout(rel, exc.value)]
 
     def head(dec, none):   # 찾은 결정이 있으면 그대로 낸다. 하나도 못 찾았으면 없는 것과 세지 못한 것을 가른다
-        why = [] if dec else uncounted_neighbors(git, report)
+        why = [] if dec else uncounted_neighbors(git, report, near | {p["id"] for p in me.get("parallel") or []})
         return "이웃 에픽의 결정" + ("" if dec else " — 셀 수 없음: " + " · ".join(why) if why else " — " + none)
     if team:
         dec = _team_decisions(git, main, report["blocks"], near)
