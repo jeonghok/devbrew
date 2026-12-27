@@ -1,9 +1,9 @@
 # E6 발견 처분표 — 앞단과 문서 리뷰 skill
 
-기준은 2026-12-26 의 `main`(`ca0f1c943`)이다. 조사 발견 275건에 재확인 때 더한 3건(새-1 · 새-2 · 새-3)과 E2 가 넘긴 1건(55-RC11)과 E5 가 넘긴 3건(06-RC14 · 06-RC15 · 10-RC9)을 더한 282건을 203행으로 묶었다. E5 가 넘긴 3건은 E5 의 처분표(`shared-engine-result.md`)도 세므로 두 표를 더할 때 한 번만 센다. 뿌리가 같은 발견은 한 행이다. 번호의 앞 두 자리는 조사 파일 번호다. 설계는 `docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 다.
+기준은 2026-12-26 의 `main`(`ca0f1c943`)이다. 조사 발견 275건에 재확인 때 더한 3건(새-1 · 새-2 · 새-3)과 E2 가 넘긴 1건(55-RC11)과 E5 가 넘긴 3건(06-RC14 · 06-RC15 · 10-RC9)과 E4 가 넘긴 3건(29-RC2 · 47-RC2 · 46-RC11)과 정비 E7 의 표에 든 2건(41-RC1 · 46-RC16)과 E5 가 공용 절차서만 고치고 남긴 1건(10-RC13)을 더한 288건을 207행으로 묶었다. 다른 에픽의 처분표도 세는 번호가 있다 — 표를 더할 때 한 번만 센다: 06-RC14 · 06-RC15 · 10-RC9 · 10-RC13 · 25-RC21 · 31-RC77(E5) · 55-RC11(E2) · 29-RC2 · 46-RC11(E4) · 47-RC2(E4 · E8) · 41-RC1 · 46-RC16(E7). 뿌리가 같은 발견은 한 행이다. 번호의 앞 두 자리는 조사 파일 번호다. 설계는 `docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 다.
 
-- 처분: 고침 164 · 지움 65 · 닫음 36 · 넘김 17.
-- PR: PR 1(#583, 버그와 옛 seed) 82건 · PR 2(글과 테스트) 147건 · 이 에픽에서 고칠 것 없음 53건.
+- 처분: 고침 169 · 지움 65 · 닫음 36 · 넘김 18.
+- PR: PR 1(#583, 버그와 옛 seed) 82건 · PR 2(글과 테스트) 152건 · 이 에픽에서 고칠 것 없음 54건.
 - 고치기 직전에 자리를 다시 본다. 줄 번호는 위 커밋의 것이다. 처분이 달라지면 이 표를 같은 PR 에서 고친다.
 - 고친 뒤 그 행의 「PR」 칸에 PR 번호를 적는다. 이 표가 E9 에 넘기는 처분 기록이다.
 - 「재현됨(R1)」 같은 번호는 맨 아래 「버그 재현」 표의 행이다.
@@ -75,7 +75,8 @@
 |---|---|---|---|---|---|
 | 28-RC1 · 09-RC7 · 22-RC33 · 25-RC13 · 25-RC20 | 뜻을 적은 문서가 지워진 원칙 번호(Law · P · AP 따위)가 README · skill · reference · agent 에 근거로 남아 있다. 같은 P21 이 자리마다 다른 뜻으로 쓰인다 | plugins/spec-distill/README.md:70 · 99 · plugins/spec-distill/references/trivia-escape.md:3 · plugins/spec-distill/agents/blind-spot-prober.md:42 · plugins/spec-distill/agents/steelman-builder.md:66 | 고침 | 번호를 빼고 필요한 자리에는 뜻을 짧게 적는다. 자리와 짝 테스트는 설계의 표에 있다. README 의 절 제목은 `docs/plugin-authoring.md` 가 요구하므로 둔다 | PR 2 |
 | 25-RC21 (E5 가 넘긴 몫) | agent 소개 글에 `Law 2` 꼬리표가 붙어 있다 | plugins/spec-distill/agents/ 의 blind-spot-prober · coverage-mapper · integration-reviewer · open-researcher · repo-researcher · saturation-judge · steelman-builder | 고침 | 꼬리표만 뺀다. 「읽기 전용」 이라는 말과 도구 목록은 그대로 둔다. 문서 리뷰어 셋은 E5 가 한다 | PR 2 |
-| 08-RC3 · 27-RC21 | README 가 지금 `CLAUDE.md` 에 없는 절을 출처로 든다 | plugins/spec-distill/README.md:83 · 155 | 고침 | 출처 이름을 떼고 규칙만 남긴다 | PR 2 |
+| 08-RC3 · 27-RC21 | README 가 지금 `CLAUDE.md` 에 없는 절을 출처로 든다 | plugins/spec-distill/README.md:83 · 155 · 162 | 고침 | 출처 이름을 떼고 규칙만 남긴다 | PR 2 |
+| 29-RC2 · 47-RC2 (E4 가 넘긴 몫) | 끄기 변수 안내가 설정 `env` 칸의 값이 Bash 로 도는 스크립트에 닿는지 「재지 않았다」 고 적는다. quality-gates README 는 같은 것을 잰 범위까지 적는다 | plugins/spec-distill/README.md:396 | 고침 | 그 한 문장을 quality-gates README 의 「끄기 변수를 주는 두 길」 처럼 잰 범위(Claude Code 2.1.303 · 헤드리스, 대화형 세션은 재지 않음)로 바꾼다(`6d935a663`). 확인하는 법과 「같은 환경을 물려받는다는 전제에 선다」 는 문장은 둔다. 2026-11-18 설계의 「재지 않았다고 적는다」(47-RC2)를 이 문장이 대신한다 | PR 2 |
 | 08-RC11 | 쓰기 도구 없는 agent 목록이 여덟만 든다(빠진 것은 integration-reviewer · steelman-builder 둘이다) | plugins/spec-distill/README.md:79 | 고침 | 이름을 늘어놓지 않고 `agents/*.md` 의 `tools:` 를 가리킨다 | PR 2 |
 | 08-RC8 · 16-RC10 | agent 수와 면제 수가 틀렸다 | plugins/spec-distill/README.md:84 | 고침 | 개수를 빼고 면제 목록이 있는 스크립트를 가리킨다 | PR 2 |
 | 08-RC12 | 조사 주장 계약을 받는 자리를 넷이라고 적었다(실제 다섯) | plugins/spec-distill/README.md:101 | 고침 | 개수를 빼고 `SKILL.md` 의 나열에 open-researcher 를 더한다 | PR 2 |
@@ -140,6 +141,8 @@
 | 14-RC12 | 오래된 상태 파일의 옛 칸 이름을 옮기는 글(`state-migration.md`)이 남아 있다 | plugins/spec-distill/skills/context-build/references/state-migration.md | 닫음 | 필요할 때만 읽는 글이라 평소 비용이 없다. 다른 레포에 끝나지 않은 옛 상태 파일이 있는지 알 수 없다 | — |
 | 09-RC22 · 09-RC23 · 09-RC24 · 10-RC6 · 10-RC7 · 10-RC8 · 26-RC24 | 같은 블록과 규칙이 여러 자리에 되풀이된다(워크트리 펜스 · 루트 안내 · 건너뜀 규칙 · 상태 폴더 도출 · 프로필 펜스) | plugins/spec-distill/skills/context-build/references/worktree-entry.md:51 · plugins/spec-distill/skills/context-build/SKILL.md:91 · plugins/spec-distill/skills/context-build/references/saturation.md:135 · plugins/spec-distill/skills/spec-review/SKILL.md:176 · 179 · 307 · plugins/spec-distill/skills/reviewing-brief/SKILL.md:223 | 넘김 | skill 크기 줄이기 E3(컨텍스트 쌓기 · 의도 맞추기) · E4(리뷰 둘)가 겹침 합치기로 받는다. 틀린 글은 없다 | — |
 | 01-RC15 · 38-RC8 | 지난 조사에서 확인된 사실이라던 넷 가운데 셋의 전제가 틀렸다는 기록 | plugins/spec-distill/references/research-claims.md:39 | 닫음 | 결함이 아니라 규칙의 근거로 적은 지난 일이다. 이 재확인이 그 규칙을 따랐다 | — |
+| 10-RC13 (E5 가 절차서만 고치고 남긴 자리) | 재리뷰 상한은 바꿀 수 있는데 「라운드 4 이상」 을 고정된 수로 적는다 | plugins/spec-distill/skills/spec-review/SKILL.md:324 · plugins/spec-distill/skills/reviewing-brief/SKILL.md:366 · plugins/spec-distill/README.md:154 | 고침 | 공용 절차서처럼 「기본값이면」 을 붙인다. README 의 「재리뷰 상한 2」 는 「기본 2」 로 고친다 | PR 2 |
+| 41-RC1 (E7 이 함께 고치는 자리) | 넘기는 글이 `--leader` 뒤의 리더 모델 이름에 따옴표를 치라고 하지 않는다. `Opus 5.6` 을 그대로 붙이면 명령이 실패한다 | plugins/spec-distill/references/brief-handoff.md:20 · plugins/spec-distill/skills/spec-review/SKILL.md:759 | 넘김 | 정비 E7 이 둘째 PR 의 뒷부분에서 일곱 자리를 함께 고친다(`conducting-result.md` 의 41-RC1 행). 여기서 둘만 먼저 고치지 않는다 | — |
 
 ## 마. 스크립트의 설명과 안 쓰는 코드
 
@@ -147,7 +150,7 @@
 |---|---|---|---|---|---|
 | 13-RC12 | `build_brief_bundle.py` 의 설명이 부르지 않는 함수를 댄다 | plugins/spec-distill/scripts/build_brief_bundle.py:8 | 고침 | 실제로 부르는 함수 이름으로 고친다. 함수는 `raw_source.py locate` 가 쓰므로 둔다 | PR 2 |
 | 13-RC16 | `check_brief.py` 의 설명이 모든 수용 기준 번호가 설계 하나를 가리킨다고 한다. 소비자 수도 틀렸다 | plugins/spec-distill/scripts/check_brief.py:5 | 고침 | 「따로 밝히지 않은 번호는」 으로 좁히고 개수를 뺀다 | PR 2 |
-| 13-RC15 | `check_brief.py` 의 명령 여덟 가운데 skill 이 부르는 것은 `gate` 하나다 | plugins/spec-distill/scripts/check_brief.py:37 | 고침 | 나머지는 「테스트와 진단용」 이라고 설명에 적는다. 지우면 테스트 여럿을 다시 써야 한다 | PR 2 |
+| 13-RC15 · 46-RC16 (뒤는 E7 이 넘긴 몫) | `check_brief.py` 의 명령 여덟 가운데 skill 이 부르는 것은 `gate` 하나다. `coverage` 는 `gate` 가 하는 검사의 일부만 낸다 | plugins/spec-distill/scripts/check_brief.py:37 | 고침 | 나머지는 「테스트와 진단용」 이고 통과 여부는 `gate` 만 말한다고 설명에 적는다. 지우면 테스트 여럿을 다시 써야 한다 | PR 2 |
 | 26-RC17 | 머리말을 읽는 곳이 하나라고 적었지만 플러그인에는 여럿이다 | plugins/spec-distill/scripts/check_brief.py:251 | 고침 | 「이 스크립트 안에서」 를 더한다 | PR 2 |
 | 13-RC2 | `audit_pairing_errors` 의 설명이 이미 막은 구멍을 열려 있다고 한다 | plugins/spec-distill/scripts/check_brief.py:331 | 고침 | 「알려진 한계」 두 문단을 지우고 지금 막는 방법을 한 줄로 적는다 | PR 2 |
 | 13-RC4 | 「분해됨」 줄을 읽는 기준을 끝내기 커밋 펜스라고 댄다. 그 펜스는 더는 읽지 않는다 | plugins/spec-distill/scripts/check_brief.py:1585 · plugins/spec-distill/scripts/roadmap_draft_entry.py:67 · 110 | 고침 | 「로드맵 잡기의 커밋 펜스」 로 고친다 | PR 2 |
@@ -220,7 +223,8 @@
 | 21-RC13 · 21-RC12 | 머리에 적은 개수가 실제와 다르다 | plugins/spec-distill/tests/test_research_agents_frontmatter.sh:2 · plugins/spec-distill/tests/test_research_claims_contract.sh:4 | 고침 | 개수를 뺀다 | PR 2 |
 | 21-RC19 | 끝난 훅 제거를 재면서 「구조 검증」 · 「born」 같은 일반 낱말까지 금지한다 | plugins/spec-distill/tests/test_review_hook_removed.py:254 | 지움 | 일반 낱말 넷만 뺀다. 지운 파일과 함수 이름은 둔다 | PR 2 |
 | 21-RC3 | 훅 파일이 없어 늘 통과한다 | plugins/spec-distill/tests/test_review_hook_removed.py:312 | 닫음 | PR #515 로 훅 파일이 생겨 실제로 잰다 | — |
-| 22-RC9 | 지금 `CLAUDE.md` 에 없는 규칙을 「(CLAUDE.md)」 로 인용한다. 하나는 모델이 읽는 실패 글이다 | plugins/spec-distill/tests/test_reviewing_brief_skill.sh:299 | 고침 | 인용 표시를 빼고 이유만 남긴다 | PR 2 |
+| 22-RC9 | 지금 `CLAUDE.md` 에 없는 규칙을 「(CLAUDE.md)」 로 인용한다. 하나는 모델이 읽는 실패 글이다 | plugins/spec-distill/tests/test_reviewing_brief_skill.sh:75 · 299 · plugins/spec-distill/tests/test_check_brief.sh:369 · plugins/spec-distill/tests/test_conducting_interview_stage.sh:94 · plugins/spec-distill/scripts/check_brief.py:2007 | 고침 | 인용 표시를 빼고 이유만 남긴다 | PR 2 |
+| 46-RC11 (E4 가 넘긴 몫) | 자기 임시 폴더를 만들고 끝에 통째로 지워, 대상이 남긴 것을 전체 실행이 보지 못한다 | plugins/spec-distill/tests/test_grammar_vs_markdown_it.sh:15 | 고침 | 지우기 전에 `uv` 의 잠금 파일(`uv-*.lock`) 밖의 이름이 남았는지 본다. quality-gates 의 도우미(`rts_leftovers.sh`)는 대상의 `mktemp` 줄에서 이름 꼴을 읽는데 이 테스트의 대상(`brief_body.py` · `section6.py`)에는 그 줄이 없어 옮겨 쓸 수 없다. 2026-12-27 에 재니 남은 것은 그 잠금 파일 하나였다 — 볼 것이 없다고 판단하면 PR 2 에서 이유를 적고 닫는다 | PR 2 |
 | 22-RC27 | 같은 부재를 두 번 재고, 오래전 이름의 부재를 잰다 | plugins/spec-distill/tests/test_reviewing_spec_design_only.sh:65 | 지움 | 58–66행의 네 이름을 지운다 | PR 2 |
 | 22-RC14 | 머리가 본문에 없는 확인을 한다고 적었다 | plugins/spec-distill/tests/test_reviewing_spec_disclosure.sh:12 | 고침 | 그 줄과 개수를 뺀다 | PR 2 |
 | 22-RC22 | guards 줄이 읽는 파일 일부를 빠뜨린다 | plugins/spec-distill/tests/test_roadmap_draft_skill.sh:2 | 고침 | 남는 경로를 더한다 | PR 2 |
