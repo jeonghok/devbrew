@@ -320,6 +320,7 @@ PR 1 과 같은 파일을 고치는 열린 일이다. 사용자가 S6 의 예외
 #526 은 PR 1 의 파일 가운데 돌려 보기만 하는 `test_team_results.py` 를 고친다. #495 · #534 · #535 · #537 · #539 · #540 · #543 은 PR 1 의 파일을 고치지 않는다.
 
 - 기다리는 PR 이 PR 2 의 나머지가 끝날 때까지 머지되지 않으면, 그 파일의 행만 작은 PR 하나로 떼고 처분표를 고친다. 그 파일의 테스트를 지우거나 줄이는 행도 함께 옮기고, 그 PR 이 기다리는 것이 머지된 뒤 표를 따로 승인받는다. skill 크기 줄이기 E6 이 고칠 파일은 거기에 없으므로 E6 은 그 PR 을 기다리지 않는다. #457 의 `.env` 고침만은 다르다. 파일을 잃을 수 있는 버그라, PR 2 의 나머지가 끝날 때까지 #545 가 머지되지 않으면 기다리지 않는다. 그쪽 리더와 먼저 맞춰 옮기기 전 자리에서 고친다(사용자 2026-12-25).
+- PR 2 는 앞 묶음과 뒤 묶음으로 나눠 낸다. 뒤 묶음이 고치는 파일을 지휘 맥락 경제의 `feature/team-layout-default` 도 고치고 있어, 겹치지 않는 앞 묶음(계획 Task 1 – 13 · 25)을 먼저 머지한다. 뒤 묶음을 언제 시작할지는 그때의 상태로 정한다(사용자 2026-12-26). 뒤 묶음의 브랜치는 `feature/stale-conducting-team-fixes` 다.
 - 브랜치는 PR 1 이 `feature/stale-conducting`, PR 2 가 `feature/stale-conducting-cleanup` 이다. 작은 PR 을 따로 내면 `feature/stale-conducting-team-fixes` 다. 뒤의 두 브랜치는 PR 1 이 머지된 `main` 에서 만든다. 이름은 PR 1 이 머지되기 전에 로드맵 E7 블록의 `브랜치:` 줄에 더한다. 그러지 않으면 PR 1 만 머지돼도 에픽이 끝난 것으로 계산된다. 작은 PR 을 내지 않게 되면 그 이름을 뺀다.
 - 세 PR 모두 spec-distill 의 설치본을 바꾼다. PR 2 는 quality-gates 의 설치본도 바꾼다(`gh-repo.sh` 와, 링크로 싣는 `shared/settings/`). 브랜치에서는 그 플러그인의 `CHANGELOG.md` `## [Unreleased]` 에만 적고 `plugin.json` 의 판은 고치지 않는다. 전체 테스트 앞의 합치기와 머지는 `docs/git-workflow/pr-process.md` 의 `merge_pr.py` 차례를 따른다.
 
@@ -531,9 +532,21 @@ PR 1 과 같은 파일을 고치는 열린 일이다. 사용자가 S6 의 예외
 |---|---|---|
 | 새 형식 로드맵의 넘김 확인을 어디에 어떤 명령으로 적을지(11-RC7) | 명령을 새로 만드는 일이고 이슈가 이미 다룬다 | #499 |
 | 배포 글이 부르지 않는 `check_brief.py` 의 하위 명령(46-RC16 의 반) | 그 파일이 앞단 에픽의 것이다 | E6 |
-| 상태 브랜치의 규칙 사본을 읽지 못하면 `conductor_status.rules_gap` 이 올리지 않은 고침을 0 으로 세어 `delete` 앞에 보이고, `rules-branch` 는 「올릴 규칙 고침이 없다」 고 한다 | 전부터 있던 동작이고 git 개체가 깨진 때만 난다. 둘째 PR 에서 한다 | E7 |
 | `user_words.py collect` 가 원격에서 지워진 상태 브랜치의 옛 추적 기록을 보고 「이미 쌓여 있던 말」 로 센다 | 말은 보낸 에픽의 파일에 남는다. 그 에픽의 머지되지 않은 파일을 지우고 추적 기록까지 정리된 때만 잃는다. 고치려면 읽기 전에 원격을 봐야 한다. 둘째 PR 에서 한다 | E7 |
-| `confirm --confirmed` 가 잠그기 직전에 생긴 이 기계의 `씀` 줄을 지워, 그 고침이 남의 고침으로 한 번 보인다 | 전부터 있던 동작이고 기록은 잃지 않는다. 둘째 PR 에서 한다 | E7 |
+| AC9 — 다른 에픽의 줄이나 두 번 적힌 줄이 정리 때 남거나 함께 지워지지 않게 한다 | 뒤 묶음(계획 Task 15)이다. t4c 가 고치는 파일이라 앞 묶음에서 뺐다 | E7 |
+| AC10 — `job_results.py` · `user_words.py` · `team_check.py` 의 고침 | 뒤 묶음(계획 Task 16)이다. 까닭은 같다 | E7 |
+| AC13 · AC19 — 승인으로 읽는 글과 미룸 표 읽기 | 뒤 묶음(계획 Task 17)이다. 까닭은 같다 | E7 |
+| AC16 — 처분표의 나머지 행과 PR 번호 | 앞 묶음의 행에는 고친 커밋을 적었다. 번호는 PR 이 열린 뒤 리더가 적고, 뒤 묶음의 행은 계획 Task 24 가 적는다 | E7 |
+| AC8 의 남은 몫 — 풀린 채 남은 잠금 · 하지 못한 생존 확인 | 뒤 묶음(계획 Task 15)이다 | E7 |
+| AC8 의 남은 몫 — `single_roadmap.py release --roadmap-worktree` 와 `ledger cleanup --agent` 가 무시된 파일(`.env` 등)을 보이지 않고 지운다 | 계획의 어느 과제에도 없던 길이다. 앞 묶음이 고칠 수 없는 파일과 줄이라 Task 15 에 더한다. `reclaim.py sweep` 은 이 설계가 뺐다 | E7 |
+| AC12 의 남은 몫 — 코드 블록을 읽는 다섯 자리 | 뒤 묶음(계획 Task 18)이다 | E7 |
+| AC14 의 남은 몫 — 걸음 지시서 · 손 절차 · `conductor-dispatch.md` · `redecompose.md` 의 글. `conducting-manual.md` 12 · 20행과 `conducting-step-1.md` 12행도 든다 | 뒤 묶음(계획 Task 20 · 21)이다. 뒤의 세 줄은 계획의 표에 없어 더한다 | E7 |
+| AC15 의 남은 몫 — 승인된 표의 B 행 | 뒤 묶음(계획 Task 22)이다 | E7 |
+| AC18 의 남은 몫 — 옛 기계 상태의 절과 네 칸 PR 줄 | 뒤 묶음(계획 Task 19)이다 | E7 |
+| 원 발견이 댔지만 승인된 지우기 표에 없던 테스트 확인(20-RC21 · 21-RC24 · 20-RC10 · 20-RC11 · 20-RC14 · 22-RC31 · 21-RC25). 자리는 처분표의 그 행에 있다 | 표에 없는 확인은 지우지 않는다. 뒤 묶음이 줄 단위 표를 새로 만들어 승인받은 뒤 한다 | E7 |
+| `conductor_status.leftovers` 가 읽지 못한 `pending.md` 를 「남은 대기 줄 0」 으로 세고, `leader_seat._rules_state` 가 읽지 못한 규칙 사본을 「없음」 으로 본다 | 전부터 있던 동작이고 git 개체가 깨진 때만 난다. `rules_gap` 은 앞 묶음이 고쳤다 | E7 |
+| `github.com` 이 아닌 주소(`https://evil.org#@github.com/o/r`)를 `gh_repo.py` 와 `gh-repo.sh` 가 github.com 으로 읽는다 | 전부터 두 구현이 같고, origin 을 바꿀 수 있어야 난다 | E7 |
+| `check_bundle_coverage.py` · `roadmap_render.py` 가 설명 글 한 줄 때문에 `test_repo_literals.sh` 의 검사에서 파일째 빠졌다 | 앞의 파일을 고치는 계획 Task 18 에서 함께 본다 | E7 |
 
 ## 지휘 기록
 
