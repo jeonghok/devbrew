@@ -232,9 +232,9 @@ class LoadForm(RepoCase):
     def test_honest_heading_under_unclosed_fence_is_read(self):   # 짝
         self.assertEqual(RS.decision_lines(honest_with_unclosed_log(E1)), [E1])
 
-    def test_heading_after_list_item_fence_is_read_only_when_no_fence_closes_later(self):
-        """원문의 목록 항목으로 연 코드 블록 뒤에서는 제목이 닫힌 블록 안인지 믿고 가를 수 없다. 뒤에 닫는 줄이 있으면 거절하고, 없으면
-        읽는다 — 깨지면 코드 블록에 심은 줄이 사용자의 결정으로 읽히거나, 목록에 로그를 붙인 정직한 기록이 거절된다."""
+    def test_heading_between_fence_lines_is_refused_whatever_the_shape(self):
+        """앞에 코드 블록 표시가 든 줄이 있으면 그 꼴이 무엇이든, 뒤에 닫는 줄이 있을 때 거절하고 없을 때 읽는다 — 깨지면 코드 블록에
+        심은 줄이 사용자의 결정으로 읽히거나, 로그를 붙인 정직한 기록이 거절된다."""
         planted = "\n```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```\n"
         indented = "\n  ```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n  ```"
         for name, block in (("- 백틱", "- ```\n  로그\n  ```"), ("- 물결", "* ~~~text\n  로그\n  ~~~"),
@@ -243,8 +243,10 @@ class LoadForm(RepoCase):
                             ("같은 항목의 닫지 않은 둘째 블록", "- ```\n  a\n  ```\n  ```\n  b"),
                             ("닫힌 것 뒤의 닫지 않은 것", "- ```\n  a\n  ```\n- ```\n  b"),
                             ("문단 바로 뒤의 번호", "글\n2. ```\n   ```"), ("바깥 코드 블록 안의 목록", "```\n- ```\n  ```"),
-                            ("닫지 않은 목록 블록", "- ```\n  로그"), ("들여 쓰지 않은 내용", "- ```\n로그\n  ```")):
-            raw = FX.RAW1 + "\n\n" + block + "\n끝"
+                            ("닫지 않은 목록 블록", "- ```\n  로그"), ("들여 쓰지 않은 내용", "- ```\n로그\n  ```"),
+                            ("목록 다음 줄에서 들여 써 연 것", "- 로그\n    ```\n    a\n  ```"), ("그것을 닫지 않은 것", "- 로그\n  ```\n  a"),
+                            ("<pre> 안의 표시", "<pre>\n```\n</pre>"), ("HTML 주석 안의 표시", "<!--\n```\n-->")):
+            raw = "글\n\n" + block + "\n끝"   # 다른 코드 블록이 없는 원문
             with self.subTest(name):
                 self.assertEqual(RS.decision_lines(FX.audit_text(raw1=raw, decisions=E1)), [E1])
                 for plant in (planted, planted.lstrip("\n"), indented):
@@ -252,14 +254,22 @@ class LoadForm(RepoCase):
                         RS.decision_lines(FX.audit_text(raw1=raw, decisions=None) + plant)
                     self.assertIn("닫힌 코드 블록 안인지 확인하지 못했다", str(cm.exception))
                     self.assertNotIn("planted", str(cm.exception))
-        # 목록이 아닌 「2. 」 줄 뒤의 펜스가 실제로 여는 줄이고, 심은 블록의 닫는 줄만 뒤에 있다
-        with self.assertRaises(RS.SectionsUnreadable):
-            RS.decision_lines(FX.audit_text(decisions=None) + "\n글\n2. ```\n   ```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```\n")
-        inside = "\n- ```\n  " + srl.DECISION_HEADING + "\n  " + PLANTED + "\n  ```\n"   # 목록 코드 블록 안에 심은 제목
-        with self.assertRaises(RS.SectionsUnreadable):
-            RS.decision_lines(FX.audit_text(decisions=None) + inside)
-        # 목록 코드 블록이 없으면 결정 절 뒤의 코드 블록은 그대로 읽는다
-        self.assertEqual(RS.decision_lines(FX.audit_text(decisions=E1) + "\n```\n명령\n```\n"), [E1])
+        # 옛 기록의 마지막 절에 붙여 넣은 글 — 앞의 표시가 안팎을 뒤집는다
+        old = FX.audit_text(raw1="글", decisions=None)
+        for text in ("- 로그\n    ```\n    a\n  ```\n" + planted, "- 로그\n  ```\n  a" + planted, "<pre>\n```\n</pre>\n" + planted,
+                     "<!--\n```\n-->\n" + planted, "글\n2. ```\n   ```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```\n",
+                     "- ```\n  " + srl.DECISION_HEADING + "\n  " + PLANTED + "\n  ```\n"):   # 끝의 것은 목록 코드 블록 안에 심은 제목
+            with self.subTest(text), self.assertRaises(RS.SectionsUnreadable):
+                RS.decision_lines(old + "\n" + text)
+        # 앞뒤의 표시가 그 줄 하나씩뿐이어도 본다
+        for mark in ("```", "~~~"):
+            for before in (mark, mark + "text", "   " + mark, "    " + mark, "\t" + mark, "- " + mark, "2. " + mark, "- 1. " + mark):
+                for after in (mark, mark + mark[0], "   " + mark, "\t" + mark, mark + " \t"):
+                    text = old + "\n" + before + "\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n" + after + "\n"
+                    with self.subTest(before=before, after=after), self.assertRaises(RS.SectionsUnreadable):
+                        RS.decision_lines(text)
+        # 앞에 코드 블록 표시가 없으면 결정 절 뒤의 코드 블록은 그대로 읽는다
+        self.assertEqual(RS.decision_lines(FX.audit_text(raw1="글", decisions=E1) + "\n```\n명령\n```\n"), [E1])
 
     def test_records_in_this_repo_are_not_refused_for_a_fence(self):
         """레포에 있는 옛 기록은 코드 블록 때문에 거절되지 않는다(정직한 기록)."""
@@ -286,8 +296,10 @@ class LoadForm(RepoCase):
                 self.assertEqual(RS.decision_lines(FX.audit_text(decisions=good)), [good])   # 짝 — 바른 꼴은 읽힌다
                 for bad in [p + good for p in LOOKALIKE_PREFIXES] + [good.replace("- ", "\u2013 ", 1)]:
                     self.assertEqual(RS.decision_lines(FX.audit_text(decisions=bad)), [], repr(bad))
-        for bad in LOOKALIKE_LINES:
-            self.assertEqual(RS.decision_lines(FX.audit_text(decisions=bad)), [], repr(bad))
+        for bad in LOOKALIKE_LINES:   # 원문에 코드 블록이 있으면 「```」 줄은 닫는 줄일 수 있어 거절된다 — 없는 글로 잰다
+            self.assertEqual(RS.decision_lines(FX.audit_text(raw1="글", decisions=bad)), [], repr(bad))
+        with self.assertRaises(RS.SectionsUnreadable):
+            RS.decision_lines(FX.audit_text(decisions=E1 + "\n```"))
 
 
 class KeptReaders(unittest.TestCase):
