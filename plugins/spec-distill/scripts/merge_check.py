@@ -69,8 +69,12 @@ from state_path import StateRootError, ensure_state_root, state_root  # noqa: E4
 SELECT = HERE / "run-test-selection.sh"
 DIFF = HERE / "diff-test-results.py"
 SCOPE = HERE / "compute-test-scope-candidates.sh"
+# pytest 가 요약 줄에 적는 이름 — `<파일>::<이름>[<매개변수>]` 이거나 `.py` 파일이고, 뒤에 ` - <사유>` 가 붙을 수 있다. 파일과 매개변수에는
+# 빈칸도 ` - ` 도 들 수 있어, `::` 뒤에서는 대괄호 밖의 첫 ` - ` 까지가 이름이다. 끝을 정하지 못하면 줄 끝까지 읽는다
+PYTEST_NAME = r"\S.*?(?:\.\w+::(?:[^\[\n]*?(?:\[.*?\])?(?= - |$)|.*)|\.py(?= - |$))"
 KNOWN_SHAPES = (
-    ("pytest", re.compile(r"^(?:FAILED|ERROR) (?!\()(\S+)", re.M)),
+    # 그 꼴이 아닌 줄은 첫 낱말만 읽는다 — `ERROR` 로 시작하는 로그의 시각 같은 글이 이름에 들면 실행마다 다른 이름이 된다
+    ("pytest", re.compile(r"^(?:FAILED|ERROR) (?!\()(%s|\S+)" % PYTEST_NAME, re.M)),
     ("unittest", re.compile(r"^(?:FAIL|ERROR): (\S+ \([^()\s]*\).*)$", re.M)),
     ("tap", re.compile(r"^\s*not ok \d+ - (.+)$", re.M)),
     ("✗ 표시", re.compile(r"^\s*✗ (.+)$", re.M)),
@@ -83,8 +87,10 @@ RUNNER_SHAPES = {
     "shell": (("✗ · FAIL: 표시", re.compile(r"^\s*(?:✗|FAIL:) (.+)$", re.M)), KNOWN_SHAPES[2]),
 }
 # 실패를 알리는 꼴의 줄 — 위 모양이 이름으로 읽지 못한 것을 말없이 버리지 않으려고 본다(unread_lines). `FAIL:` 은 들여쓴 줄도 본다.
-# 실패가 0 이라는 집계(`FAIL: 0` · `FAIL: 0 / 12`)는 실패를 알리지 않는다
-FAILURE_LINE = re.compile(r"^(?:[ \t]*FAIL|ERROR): (?![ \t]*0+(?:[ \t]*/[ \t]*\d+)?[ \t]*$).*\S", re.M)
+# 실패가 0 이라는 집계(`FAIL: 0` · `FAIL: 0 / 12`)는 실패를 알리지 않는다 — 「12개 중 0개 통과」 의 뜻일 수도 있어 뺀 줄을 보인다(zero_tallies)
+_ZERO = r"[ \t]*0+(?:[ \t]*/[ \t]*\d+)?[ \t]*$"
+FAILURE_LINE = re.compile(r"^(?:[ \t]*FAIL|ERROR): (?!%s).*\S" % _ZERO, re.M)
+ZERO_TALLY = re.compile(r"^(?:[ \t]*FAIL|ERROR): %s" % _ZERO, re.M)
 # 줄 머리 · 끝의 진행 표시(`[ 50%]` · pytest-xdist 의 `[gw0]`)
 PROGRESS = r"(?:\[(?:[ \t]*\d+%|gw\d+)\][ \t]*)*"
 NEW, FIXED = ("NEW_REGRESSION", "NEW_TEST_RED"), ("FIXED",)
@@ -176,6 +182,17 @@ def unread_lines(side, other, shapes=None) -> list:
     return sorted({neutral(ln, tree, tmp).rstrip() for ln in lines if not names_in(ln, shapes=shapes)[0]} - seen)
 
 
+def zero_tallies(side, other) -> list:
+    """side 의 실패 0 집계 줄 가운데 other 의 출력에 없는 것. side · other 는 (출력, 사본, 임시 폴더)."""
+    seen = {ln.strip() for ln in neutral(*other).split("\n")}
+    return sorted({m.group(0).strip() for m in ZERO_TALLY.finditer(side[0])} - seen)
+
+
+def note_tallies(res: dict, lines: list) -> None:
+    if lines:
+        res["notes"].append("실패가 0 이라는 집계로 보고 판정에 쓰지 않은 줄: %s" % " · ".join(lines))
+
+
 def failed_line(name: str):
     """그 이름의 결과 자리에 실패 낱말이 있는 줄의 모양 — 낱말이 줄 머리에 있고 바로 다음이 이름이거나, 이름 바로 뒤에 낱말이 오고 줄이 끝난다
     (이때 이름 앞의 다른 낱말은 가리지 않는다 — `case a FAILED`).
@@ -191,7 +208,7 @@ def failed_line(name: str):
 
 def fresh_names(names, other) -> tuple:
     """(새 실패로 셀 이름, other 의 출력에도 실패했다는 줄이 있는 이름) — other 가 실패했는데 이름을 하나도 읽지 못했을 때 쓴다.
-    other 는 (출력, 사본, 임시 폴더). 실패했다는 줄은 failed_line 이 정하고, 가르지 못하는 줄은 치지 않는다 — 새 실패로 센다."""
+    other 는 (출력, 사본, 임시 폴더). 실패했다는 줄은 failed_line 이 정한다. 그 꼴에 맞는 줄이 없는 이름은 새 실패로 센다."""
     lines, seen = [ln.rstrip() for ln in neutral(*other).split("\n")], set()
     for name in names:
         rx = failed_line(name)
@@ -606,6 +623,8 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
     if m_rc == 0 and not m_names and not odd:
         res["notes"].append("기준 사본은 돌리지 않았다 — 합친 사본이 종료 코드 0 이고 실패 이름이 없다")
         res["fixed_unmeasured"] = "기준 사본을 돌지 않았다"
+        if not pattern:
+            note_tallies(res, zero_tallies(m_side, ("", base, tmps["base"])))
         return res
     only = None
     if m_names:
@@ -654,6 +673,7 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
     if not pattern:
         fresh = unread_lines(m_side, b_side)
         add_unread(res, "(test_command)", fresh if m_rc != 0 else [ln for ln in fresh if ln in odd])
+        note_tallies(res, zero_tallies(m_side, b_side))
     return res
 
 
@@ -769,6 +789,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
         if line.startswith("degrade_causes: ") and line != "degrade_causes: []":
             res["notes"].append("귀속 강등: %s" % line[len("degrade_causes: "):])
     base_unread = False   # 기준 사본에만 있는, 이름으로 읽지 못한 실패 줄이 있다
+    tallies = set()
     red = {"merged": [], "base": []}   # 쪽마다 빨간 단위 — 귀속 판정이 가린다(NEW 는 합친 사본, FIXED 는 기준 사본, 둘 다 있던 건 양쪽, 못 돈 단위는 출력이 있는 쪽 모두)
     for runner, unit, verdict in parse_attributions(p.stdout):
         if verdict in NEW:
@@ -820,8 +841,10 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
         # 셸 단위의 `ERROR:` 는 진단 줄이다 — 이 꼴로 실패를 알리는 러너만 본다
         if runner == "unittest" and (verdict in NEW or verdict == "PRE_EXISTING"):
             add_unread(res, unit, unread_lines(m_side, b_side, shapes))
+            tallies.update(zero_tallies(m_side, b_side))
             if verdict == "PRE_EXISTING":   # 기준 단위가 통과했으면 고쳐질 실패가 없다
                 base_unread = base_unread or bool(unread_lines(b_side, m_side, shapes))
+    note_tallies(res, sorted(tallies))
     if (res["unit_only"] or base_unread) and not res["fixed"]:   # 센 고쳐짐이 있으면 그대로 보인다
         res["fixed_unmeasured"] = "이름으로 견주지 못한 단위나 줄이 있다"
     for side, logs in (("merged", m_logs), ("base", b_logs)):

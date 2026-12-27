@@ -140,6 +140,33 @@ else
   no "pytest 가 없어 1c 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
 fi
 
+# 1d — pytest: 이름에 빈칸이 든 새 실패를, 첫 빈칸까지 글자가 같은 옛 실패로 세지 않는다. 짝: 사유만 달라진 옛 실패는 새 실패가 아니다
+if python3 -m pytest --version >/dev/null 2>&1; then
+  params() {  # params <실패할 값 목록> <사유 글> — 매개변수 이름에 빈칸과 ` - ` 가 든 테스트 파일
+    printf 'import pytest\n\n@pytest.mark.parametrize("v", ["a b", "a c", "a - b", "a - c"])\ndef test_p(v):\n    assert v not in %s, "%s"' "$1" "$2"
+  }
+  FAIL_D=$'def test_d():\n    assert 0'
+  mkrepo ps; put pytest.ini '[pytest]'; put tests/test_x.py "$(params '["a c", "a - c"]' 'old - [x]')"
+  put "my dir/test_d.py" "$FAIL_D"; push_base
+  put tests/test_x.py "$(params '["a c", "a - c", "a b", "a - b"]' 'old - [x]')"; branch_with feature/ps-new
+  put tests/test_x.py "$(params '["a c", "a - c"]' 'other [y] - z')"; branch_with feature/ps-same
+  put "my dir/test_e.py" "$FAIL_D"; branch_with feature/ps-dir
+  PYT="python3 -m pytest -q -p no:cacheprovider"
+  for how in "테스트 명령" "탐지 경로"; do
+    cmd=(); [ "$how" = "테스트 명령" ] && cmd=(--test-command "$PYT")
+    out="$(mc --branch feature/ps-new ${cmd[@]+"${cmd[@]}"})"; rc=$?
+    assert_eq "$rc" "1" "pytest 이름의 빈칸(${how}): 새 실패 → rc 1"
+    assert_grep "$out" '^- 이 브랜치에만 있는 실패 2개: .*tests/test_x\.py::test_p\[a - b\] · .*tests/test_x\.py::test_p\[a b\]$' "pytest 이름의 빈칸(${how}): 새 실패의 이름 전체"
+    out="$(mc --branch feature/ps-same ${cmd[@]+"${cmd[@]}"})"; rc=$?
+    assert_eq "$rc" "0" "pytest 이름의 빈칸(${how} · 짝): 사유만 달라진 옛 실패 → rc 0"
+  done
+  out="$(mc --branch feature/ps-dir --test-command "$PYT")"; rc=$?
+  assert_eq "$rc" "1" "pytest 경로의 빈칸: 새 파일의 실패 → rc 1"
+  assert_contains "$out" "이 브랜치에만 있는 실패 1개: my dir/test_e.py::test_d" "pytest 경로의 빈칸: 새 실패의 이름 전체"
+else
+  no "pytest 가 없어 1d 번 장면을 돌리지 못했다 — 이 기계에 pytest 를 깔고 다시 돈다"
+fi
+
 # 1a — pytest: 영어가 아닌 글자가 든 폴더의 테스트도 단위로 짝지어 돈다(git 의 core.quotePath 기본값은
 # 그런 경로를 따옴표 · 8진 이스케이프로 감싸 낸다 — 그 글자 그대로 넘기면 단위가 빠져 새 실패가 사라진다)
 if python3 -m pytest --version >/dev/null 2>&1; then
@@ -470,9 +497,18 @@ put run.sh 'echo "FAIL: 0 pages rendered"'; branch_with feature/br-zero-name
 for b in br-zero br-zero-of br-zero-pad; do
   out="$(mc --branch "feature/$b" --test-command "bash run.sh")"; rc=$?
   assert_eq "$rc" "0" "종료 코드 0 의 실패 0 집계는 실패 줄이 아니다 → rc 0($b)"
+  [ "$b" = br-zero-of ] && assert_eq "$(printf '%s\n' "$out" | sed '/^판정: /,$d' | grep -c 'FAIL: 0 / 12')" "1" "실패 0 집계: 뺀 줄을 판정 줄 위에 한 번 보인다"
 done
 out="$(mc --branch feature/br-zero-name --test-command "bash run.sh")"; rc=$?
 assert_eq "$rc" "4" "실패 0 집계(짝): 0 으로 시작하는 실패 글은 버리지 않는다 → rc 4"
+both_red br-zero-red $'echo "  ✗ a"\necho "FAIL: 3/12"' $'echo "  ✗ a"\necho "FAIL: 0/12"'
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c 'FAIL: 0/12')" "0 1" "양쪽 다 실패: 합친 쪽에만 있는 실패 0 집계는 판정에 쓰지 않고 보인다"
+both_red br-zero-both $'echo "  ✗ a"\necho "FAIL: 0/12"' $'echo "  ✗ a"\necho "FAIL: 0/12"'
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c 'FAIL: 0/12')" "0 0" "양쪽 다 실패(짝): 두 사본에 같은 집계는 보이지 않는다"
+mkrepo bz; put tests/__init__.py ''; ZERO_T=$'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        print("FAIL: %s/12")\n        self.fail("old")'
+put tests/test_x.py "$(printf "$ZERO_T" 3)"; push_base; put tests/test_x.py "$(printf "$ZERO_T" 0)"; branch_with feature/bz
+out="$(mc --branch feature/bz)"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c 'FAIL: 0/12')" "0 1" "탐지 경로: 합친 쪽에만 있는 실패 0 집계는 판정에 쓰지 않고 보인다"
 # 5b — 탐지 경로도 같다: 기준 단위의 실패를 이름으로 읽지 못했을 때
 mkrepo bu; put tests/__init__.py ''
 SPACED_ONLY=$'import unittest\nclass T(unittest.TestCase):\n    pass\nsetattr(T, "test_b(1, 2)", lambda self: self.fail("spaced"))'
@@ -853,6 +889,15 @@ assert_eq "$NAMES" "$(printf "%s\n" "['a.py::t1'] pytest" "['t2 (m.C)'] unittest
 MIXED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
 n, s = m.names_in("FAILED a.py::t1 - x\nnot ok 3 - t3\n  ✗ t4", None); print(sorted(n), s)' "$ROOT/plugins/spec-distill/scripts")"
 assert_eq "$MIXED" "['a.py::t1', 't3', 't4'] pytest · tap · ✗ 표시" "names_in: 한 출력에 섞인 알려진 꼴을 전부 센다"
+# 10a — pytest 이름은 대괄호 밖의 첫 ` - ` 까지다. pytest 이름의 꼴이 아닌 줄은 첫 낱말만 읽는다 — 시각이 든 로그가 실행마다 다른 이름이 되지 않는다
+NODES="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
+for t in ("FAILED t.py::p[a b] - assert [1] == [2]", "FAILED t.py::p[a - b] - x", "FAILED t.py::p[x]y z]", "FAILED t.py::K::m[a b]  ",
+          "FAILED t.py::p - d[a - b]", "ERROR my dir/t.py", "ERROR my dir/t.py - boom", "FAILED my - dir/t.py::q - boom",
+          "ERROR 2026-12-28 12:00:01,123 - retry", "ERROR retry at 12:01", "ERROR std::bad_alloc at 12:01", "ERROR    root:t.py:5 x", "FAILED (failures=1)"):
+    print(sorted(m.names_in(t, shapes=m.RUNNER_SHAPES["pytest"])[0]))' "$ROOT/plugins/spec-distill/scripts")"
+assert_eq "$NODES" "$(printf "%s\n" "['t.py::p[a b]']" "['t.py::p[a - b]']" "['t.py::p[x]y z]']" "['t.py::K::m[a b]']" \
+  "['t.py::p']" "['my dir/t.py']" "['my dir/t.py']" "['my - dir/t.py::q']" \
+  "['2026-12-28']" "['retry']" "['std::bad_alloc']" "[]" "[]")" "names_in: pytest 이름의 끝"
 # 10b — 러너별 모양: 셸은 ✗ · FAIL: · tap 만, 모르는 러너는 이름을 뽑지 않는다
 SHAPED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
 t = "ERROR: diag\n  ✗ a\nFAIL: b (m.C)\nnot ok 1 - c\nFAILED x.py::d - e"
