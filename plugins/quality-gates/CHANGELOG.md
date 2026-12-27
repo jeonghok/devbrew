@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [Unreleased]
+## [19.23.1] — 2026-12-28
 
 ### Changed
 - 함께 싣는 `reclaim.py` 에 git 이 무시하는 파일을 보이는 함수가 더해졌다. spec-distill 의 작업 폴더 정리가 쓴다. quality-gates 의 동작은 그대로다.

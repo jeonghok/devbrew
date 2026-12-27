@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [13.31.0] — 2026-12-28
 
 ### Changed
 - **옛 판이 쓴 현황판을 읽지 않고 다시 쓴다** — 상태 브랜치의 STATUS 에 「편지」 절이 남아 있으면 `conductor_status.py sync` 가 「앞의 STATUS 를 읽지 못해 새로 쓴다」 고 알리고 새 꼴로 쓴다. 한 번 쓴 뒤에는 그 알림이 나오지 않는다. 그 로드맵의 리더가 `sync` 를 돌리기 전까지는, 다른 로드맵의 세션에서 `conductor_status.py show` 를 보면 그 로드맵의 기다리는 질문 대신 「STATUS 를 읽지 못했다」 가 나온다.
