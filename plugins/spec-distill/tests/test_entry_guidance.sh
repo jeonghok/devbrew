@@ -21,7 +21,7 @@ cond() { awk '$0=="## 지휘 절차"{f=1;next} f&&/^## /{exit} f' "$1"; }
 for f in "$TPL"; do
   C="$(cond "$f")"
   assert_contains "$C" '/spec-distill:epic-conductor' "AC37: ${f##*/} 지휘 절차가 리더 호출을 안내한다"
-  assert_contains "$C" '실행 방식과 머지의 승인은 리더의 지휘 절차를 따른다' "AC37: ${f##*/} 실행 방식 · 머지는 리더의 지휘 절차를 가리킨다"
+  assert_contains "$C" '머지는 사용자가 승인한다. 실행 방식과 승인을 받는 법은 리더의 지휘 절차를 따른다' "AC37: ${f##*/} 머지는 사용자가 승인하고, 실행 방식과 승인을 받는 법은 지휘 절차를 가리킨다"
   assert_not_contains "$C" "$SHARED" "AC37: ${f##*/} 공유 문장을 옮겨 적지 않는다(양성 짝: 아래 conducting.md 의 한 번)"
   assert_contains "$C" '손으로 따르는 절차' "AC37: ${f##*/} 리더를 끈 경우의 손 절차를 가리킨다"
   assert_eq "$(printf '%s\n' "$C" | grep -cE '^[0-9]+\. ' || true)" "0" "AC37: ${f##*/} 지휘 절차에 옛 번호 걸음이 없다"
