@@ -360,9 +360,9 @@ skill 하나인 플러그인이다. 사용자가 직접 부를 수 있고, 리�
 - Task 4: Ruling: 리더의 방향 고침(impl-fix-1.md)을 따른다 — 사람이 할 환경 설정(Step 4)과 README 1절을 없애고 setup.sh 를 세션 안에서 돌린다. 갖출 것은 계정 · 로캘 · ssh · pytest/pyyaml · bash 뿐 — 틀리면 준비 시간이 매 세션 든다
 - Task 5: Ruling: uv 와 UTF-8 아닌 로캘을 setup.sh 에 더한다 — 리더의 「setup.sh 는 고치지 말고」 는 bash 받는 곳 이야기로 읽고, impl-fix-1 의 「없어서 FAILED 가 난 것만 Task 5 에서 더한다」 를 따른다 — 틀리면 그 커밋 하나를 되돌린다
 - Task 5: Ruling: 고친 커밋의 확인을 새 세션이 아니라 첫 클라우드 세션에서 실패했던 파일 28개만 다시 돌려 한다(GitHub 에서 브랜치를 받는다) — 전체를 다시 돌리지 않으므로 다른 파일의 새 실패는 Task 6 의 다시 재기에서 처음 보인다
-- Task 5: Ruling: 옛 git 에서 만들 수 없는 두 경우는 그 환경에서만 건너뛰고 SKIPPED 로 보인다(test_team_write.sh AC41 조상 검사 실패 — git 2.43 은 깨진 이력에 rc 1 · test_workspace.py 상대 경로 워크트리 — git 2.48 부터) — 맥에서는 그대로 돈다. 틀리면 리눅스에서만 나는 이 두 자리의 결함을 놓친다
+- Task 5: Ruling: 옛 git 에서 만들 수 없는 두 경우는 그 환경에서만 건너뛰고 SKIPPED 로 보인다(test_team_write.sh AC41 조상 검사 실패 — git 2.43 은 깨진 이력에 rc 1 · test_workspace.py 상대 경로 워크트리 — git 2.48 부터) — 맥에서는 그대로 돈다. 틀리면 리눅스에서만 나는 이 두 자리의 결함을 놓친다 — 2026-12-28 품질 리뷰 뒤 바꿈: 조상 검사 실패 쪽은 건너뛰지 않고 제품(`team_check.py`)을 고쳐 옛 git 에서도 돈다. 상대 경로 워크트리만 건너뛴다
 - Final: Ruling: Task 2 의 「zsh 갈래를 말없이 줄이는 테스트는 고치지 않는다」 를 거둔다 — 까닭(setup.sh 가 zsh 를 깐다)이 방향 고침 뒤로 틀렸다. zsh 는 여전히 깔지 않고 SKIPPED 로 보여 맥이 돌리게 한다 — 틀리면 그 파일들을 맥이 한 번 더 돌 뿐이다
-- Final: Ruling: 리뷰어가 판단하지 않은 네 가지(os.kill 과 ps 사이에 사라진 프로세스는 「알 수 없음」 · reclaim.pid_alive 는 좀비를 산 것으로 봄 · conductor_ledger 의 다른 resolve() · 클라우드의 origin/HEAD 는 올라간 로컬 main)는 그대로 둔다 — 앞의 셋은 지우지 않는 쪽으로 틀리거나 이미 푼 경로이고, 마지막은 최종 판정을 맥의 대조가 낸다 — 틀리면 목록에 「알 수 없음」 이 잠깐 나오거나 로컬 main 이 낡았을 때 클라우드의 실패가 달라진다
+- Final: Ruling: 리뷰어가 판단하지 않은 네 가지(os.kill 과 ps 사이에 사라진 프로세스는 「알 수 없음」 · reclaim.pid_alive 는 좀비를 산 것으로 봄 · conductor_ledger 의 다른 resolve() · 클라우드의 origin/HEAD 는 올라간 로컬 main)는 그대로 둔다 — 앞의 셋은 지우지 않는 쪽으로 틀리거나 이미 푼 경로이고, 마지막은 최종 판정을 맥의 대조가 낸다 — 틀리면 목록에 「알 수 없음」 이 잠깐 나오거나 로컬 main 이 낡았을 때 클라우드의 실패가 달라진다 — 2026-12-28 품질 리뷰 뒤 바꿈: os.kill 과 ps 사이에 사라진 프로세스는 이제 끝난 것으로 본다. 나머지 셋은 그대로다
 
 ## 구현 대조 — docs/superpowers/plans/2026-12-27-cloud-session-handoff-pr1.md
 
