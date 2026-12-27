@@ -1644,6 +1644,12 @@ class CommandLineIdentity(StateRepoCopy):   # B2 — 함수 안에서 가져온 
         self.assertIn('if __name__ == "__main__":\n    import conductor_branch as _self\n    sys.exit(_self.main())', src)
 
 
+def tidied(trace):
+    """trace 에 배경 정리가 떴는지. 옛 git(2.43)의 receive-pack 은 maintenance 가 아니라 gc 를 띄운다."""
+    text = trace.read_text(encoding="utf-8")
+    return '"maintenance"' in text or '"gc"' in text
+
+
 class NoBackgroundMaintenance(StateRepo):   # #413 — fetch · push 뒤 git 이 띄우는 배경 정리가 테스트 레포의 낱개 객체를 팩으로 묶는다
     def fetch_traced(self, env):
         other = self.clone("m%d" % len(list(self.t.iterdir())))
@@ -1654,7 +1660,7 @@ class NoBackgroundMaintenance(StateRepo):   # #413 — fetch · push 뒤 git 이
         trace = self.t / ("trace-" + other.name)
         subprocess.run(["git", "fetch", "-q", "origin"], cwd=str(self.w), env=dict(env, GIT_TRACE2_EVENT=str(trace)),
                        check=True, capture_output=True)
-        return '"maintenance"' in trace.read_text(encoding="utf-8")
+        return tidied(trace)
 
     def push_traced(self, remote):
         """self.w 에서 커밋 하나를 remote 로 push 하고, 받는 쪽(receive-pack)까지 담긴 trace 에 정리가 떴는지."""
@@ -1666,7 +1672,7 @@ class NoBackgroundMaintenance(StateRepo):   # #413 — fetch · push 뒤 git 이
         # file:// 원격은 git 이 GIT_CONFIG_COUNT 를 지운 채 receive-pack 을 띄운다 — 받는 쪽은 그 레포 자신의 설정만 본다
         subprocess.run(["git", "push", "-q", "file://%s" % remote, "HEAD:refs/heads/p%d" % n], cwd=str(self.w),
                        env=dict(ENV, GIT_TRACE2_EVENT=str(trace)), check=True, capture_output=True)
-        return '"maintenance"' in trace.read_text(encoding="utf-8")
+        return tidied(trace)
 
     def test_fixture_env_runs_no_maintenance_after_fetch(self):
         self.assertFalse(self.fetch_traced(ENV))
