@@ -6,7 +6,7 @@ description: >
   context-brief in the intent folder (`intent_dir`). 종료는 커버리지 원장의 floor
   5차원(root-problem/landscape/skepticism/blind-spot/open-questions)이 모두
   closed이고 포화 판정자가 «포화»를 내거나 사용자가 종료를 고를 때, 또는 모델 판단으로 건너뛸 때(건너뜀 줄을 남긴다)이며,
-  check_brief.py의 구조적 게이트로 기계적 검증합니다(Law 1).
+  check_brief.py의 구조적 게이트로 기계적 검증합니다.
   Optionally hands the brief to superpowers:brainstorming.
 metadata:
   cost_class: variable
@@ -109,7 +109,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md
 아니라 **강한 문제공간 stage**입니다. 매 라운드 묻되, 종료는
 **커버리지 원장의 floor 5차원**(root-problem/landscape/skepticism/blind-spot/open-questions)이 **모두 `closed`**이고
 포화 판정자가 «포화»를 내거나 사용자가 종료를 고를 때, 또는 모델 판단으로 건너뛸 때(건너뜀 줄을 남긴다)만 허용됩니다(`## 조사 상한 · 포화 판정`) — landscape·skepticism 등
-통과 의례 메커니즘이 각 차원을 채우는 수단이며, `check_brief.py`가 이를 기계적으로 검증합니다(Law 1 구조 게이트).
+통과 의례 메커니즘이 각 차원을 채우는 수단이며, `check_brief.py`가 이를 기계적으로 검증합니다(구조 게이트).
 
 산출물은 `spec.md`가 아니라 **context brief**(다음 단계에 넘기는 meta-prompt)이며, 이
 brief는 **단독 완결 terminal 산출물**입니다 — superpowers가 있으면 하나짜리 일을 리더로 넘길 수 있는 레포에서는 리더로, 아니면 기본으로 brainstorming으로
@@ -159,7 +159,7 @@ State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조
 상위집합이고 §3 이 그 중 열린 것이다. `RC<n>` 은 별 state 키를 두지 않는다: V1 이 붙이고 audit §5 의
 확인 줄이 곧 레지스터이며, 확인 줄 없는 `RC<n>` 은 게이트가 red 로 잡는다.
 
-**Secret 기록 금지** (P21): 사용자 답변에 token/key/credential 패턴 감지 시 placeholder로 치환 후
+**Secret 기록 금지**: 사용자 답변에 token/key/credential 패턴 감지 시 가림표(placeholder)로 치환 후
 기록합니다. **치환 토큰은 `<REDACTED>` 또는 `<REDACTED:라벨>` 형태**로 씁니다(다른 허용 형태:
 `<SECRET:...>` · `<TOKEN:...>` · `<KEY:...>` · `<CREDENTIAL:...>` · `<PLACEHOLDER:...>`).
 `check_verbatim_coverage.py`가 payload §6 ∪ audit §6 원문 대조에서 **이 토큰 집합**을 보고 L2를 advisory로 강등하므로,
@@ -233,7 +233,7 @@ OQ<n>: <무엇을 정하는지 한 줄> · 추천: <권한 선택지 이름 | �
   것에도 종속되지 않는다.** steelman 경로는 `references/steelman.md` Step 2 가 V1 의 특수 경우이므로
   두 번 확인하지 않고, 판정만 audit §3 `ST<N>` 과 확인 줄 자리 양쪽에 적는다. 판정이 `반증` 이면 그 항목이
   닿는 확정을 payload §5 에 *원래 / 재결정 / 근거* 세 칸으로 남기고(재결정 자체는 사용자 동의로만
-  한다 — P23), 그 차원을 재개방할 수 있다. 결정에 닿는 웹 주장(`evidence[]`)은 `${CLAUDE_PLUGIN_ROOT}/references/fresh-evidence.md`
+  한다), 그 차원을 재개방할 수 있다. 결정에 닿는 웹 주장(`evidence[]`)은 `${CLAUDE_PLUGIN_ROOT}/references/fresh-evidence.md`
   원칙 2 대로 본체가 1차 자료로 한 번 더 확인하거나 «지금 이해»에 「확인 못 함」으로 둔다.
 - **결정 연결은 §4·§5 에 달고 §3·§0 이 그것을 되가리킨다.** 조사 항목 줄 끝에 레포 `[RC3 → OQ1]` ·
   `[RC3 → 없음]`, 웹 `[→ OQ1]` · `[→ 없음]` 중 하나를 쓴다 — 레포 주장은 연결 안에 항상 `RC<n>` 을
@@ -405,7 +405,7 @@ dispatch 하지 않고 본체가 직접 조사한다 — 공시는 loud advisory
 - id: S<N>                 # N = user_statements.length + 1 + (최초 요청 원문 있으면 1, 없으면 0 — finishing.md S1 예약과 합의)
   source: verbatim         # verbatim(발화 그대로) | chosen(고른 선택지 라벨 + 요지)
   round: <int>
-  text: "<사용자가 실제로 한 말>"    # P21 secret placeholder 치환 · 「경로 적기」 적용
+  text: "<사용자가 실제로 한 말>"    # 비밀값을 가림표로 바꾸는 치환 · 「경로 적기」 적용
 ```
 
 `status` 필드는 없습니다. `section:` 해답공간 앵커도 없습니다 — 문제공간의 답변을 답이
@@ -460,7 +460,7 @@ orchestrator). 첫 dispatch 는 필수이고(하한 — 작은 일의 건너뜀�
 `WebSearch`/`WebFetch`를 보유한다. kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`이면
 dispatch 프롬프트에 `web_disabled: true`를 실어 **codebase 근거만으로 차원을 제안**하게 하고,
 loud advisory를 남긴다: `[spec-distill] web 비활성 — coverage-mapper가 codebase 근거만 사용`.
-`coverage-mapper`는 `tools:`에 `Bash`가 없어 스스로 확인할 수 없다(Law 2) — orchestrator가
+`coverage-mapper`는 `tools:`에 `Bash`가 없어 스스로 확인할 수 없다 — orchestrator가
 유일한 집행 지점이다.
 
 ```bash
@@ -560,7 +560,7 @@ Agent({ description: "Adversarial premortem", subagent_type: "spec-distill:blind
 근거를 확인하고 `repo_claims` 를 산출해 V1 을 태운다. 웹 근거만 사라지고 내부 축은 돈다. prober 경로든 강등
 경로든 `repo_claims` 의 첫 산출이면 3-path routing 절의 internal_research admit 이 여기서도 돈다.
 
-## 5 통과 의례 (Law 1 구조 게이트)
+## 5 통과 의례 (구조 게이트)
 
 brief 작성(+ optional brainstorming invoke)은 다음 5 의례를 **모두 통과**해야 허용됩니다.
 하나라도 미충족이면 종료 차단. 종료 직전 `check_brief.py gate`로 **기계적 검증**:
@@ -593,10 +593,10 @@ audit §6 에 사용자 선택(☑)으로 있을 때만 받는다. 조사 시점
 - kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 또는 web 도구 부재 → **loud** 생략(crash 금지):
   `[spec-distill] web 비활성 — landscape 생략, codebase 근거만 사용`.
 
-### Steelman 의심 게이트 (P17)
+### Steelman 의심 게이트
 
 의심 trigger 의 기본은 landscape 모순 / 알려진 anti-pattern / 기존 사용자 제약과의 충돌이다. 절차 전문(전제 도출 ·
-`steelman-builder` dispatch · 게이트-전 확인 · 게이트 제시 블록 · 유지/보완/전환/보류 게이트 · 기록 · steelman 0건의
+`steelman-builder` dispatch · 게이트-전 확인 · 게이트 제시 블록 · 유지/보완/전환/보류 게이트(선택은 사용자가 한다) · 기록 · steelman 0건의
 `검토 —` 항목 · web 비활성 시 steelman 자동 생략)은 `references/steelman.md` 다 — 이 게이트에 들어갈 때 그 파일을 Read 한다.
 
 ```

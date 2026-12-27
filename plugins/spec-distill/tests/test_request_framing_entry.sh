@@ -140,7 +140,7 @@ assert_contains "$SECOND" '컨텍스트 쌓기가 아닌 단계를 부르는 것
 assert_contains "$SECOND" '기타 칸 「/new 후」 도 같은 결과면 두 줄과 함께 사유 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다.' "2차 B: 의도 맞추기 「/new 후」 도 미커밋이면 커밋 안내를 낸다"
 assert_not_contains "$SECOND" '미커밋이면 컨텍스트 쌓기가 아닌 단계는 git 저장소가 아닐 때만 부른다' "2차 A: 옛 꼴 문장이 없다(양성 짝: 위 문장 전체 단언)"
 # 최종 리뷰(재등급 Important) — AP2 가드가 미커밋 멈춤 갈래를 polite stop 으로 부르면 모델이 그래도 부를 수 있다
-AP2I="$(awk 'index($0,"- **polite stop 금지 (AP2)**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$SK" | tr '\n' ' ' | tr -s ' ')"
+AP2I="$(awk 'index($0,"- **polite stop 금지**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$SK" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$AP2I" '컨텍스트 쌓기를 부르지 않고 설명만 하고 끝내는 것입니다' "Final-AP2(양성 대조): 의도 맞추기 AP2 불릿을 떴다"
 assert_contains "$AP2I" '미커밋이라 고른 다음 단계를 부르지 않고 턴을 끝내는 갈래는 polite stop 이 아니다' "Final-AP2: 의도 맞추기 AP2 가 미커밋 멈춤 갈래를 polite stop 에서 뺀다"
 grep -qE '\(③ · ④\)|①/② 에서만' <<<"$gate_flat" && no "AC12: 옛 ③/④ · ①/② 표기가 게이트 절에 남음" || ok "AC12: 옛 ③/④ · ①/② 표기 부재"

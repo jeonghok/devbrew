@@ -180,7 +180,7 @@ STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROO
 ## 건너뜀 — 모델 판단
 
 나누지 않은 작은 일의 brief 면 이 자리의 부품 둘 — 재비판 · codex — 을 이유를 적고 건너뛸 수 있다. 탐지(첫 검토)는 건너뛰지 않는다 —
-리뷰 전체를 건너뛰면 쓴 쪽이 스스로 통과시킨다(Law 2). brief §7 에 `분해됨 — ` 줄이 있으면(나눈 일) 아무것도 건너뛰지 않는다. 나눈 일이면 적힌 건너뜀 줄을 구조 검사가 막는다.
+리뷰 전체를 건너뛰면 쓴 쪽이 스스로 통과시킨다. brief §7 에 `분해됨 — ` 줄이 있으면(나눈 일) 아무것도 건너뛰지 않는다. 나눈 일이면 적힌 건너뜀 줄을 구조 검사가 막는다.
 
 - **기록.** 건너뛰는 그 라운드에 상태 파일(`$STATE`) 본문 `## audit §2 대기 줄` 에 `- 모델 판단으로 건너뜀 — <재비판 | codex>: <이유>` 한 줄을 더한다.
   줄은 자리마다 하나이고 마지막 라운드의 사실을 말한다 — 그 자리의 줄이 이미 있으면 이유만 바꿔 쓰고, 앞 라운드에서 건너뛴 부품을 이번 라운드에 돌렸으면 그 줄을 지운다.
@@ -235,7 +235,7 @@ drop_bundle() {   # 직전 라운드 번들 — 지운다, 못 지우면 0바이
 gate_rc=0; python3 "$PR/scripts/check_brief.py" gate "$PAYLOAD" || gate_rc=$?
 if [ "$gate_rc" -ne 0 ]; then
   drop_bundle || true
-  echo "[spec-distill] 구조 게이트 미통과(위 사유) — 이 라운드를 시작하지 않는다 (Law 1). 그 사유를 고치고 이 절부터 다시 탄다." >&2
+  echo "[spec-distill] 구조 게이트 미통과(위 사유) — 이 라운드를 시작하지 않는다. 그 사유를 고치고 이 절부터 다시 탄다." >&2
   exit 1
 fi
 vc_rc=0; python3 "$PR/scripts/check_verbatim_coverage.py" "$PAYLOAD" "$STATE" "$AUDIT" || vc_rc=$?
@@ -717,7 +717,7 @@ python3 "$PR/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render 
 - **리뷰 완료 여부도 엔진 출력에서 읽는다** — 같은 요약의 `round_reviewed` 가 거짓이면(사유 `unreviewed_reason` — 「미검증」
   둘, 또는 finalize 보고서가 없는 `unrouted`) 라벨이 없어도 그 사실과 사유를 그대로 Step B 로 넘긴다 — 그 라운드는 리뷰
   완료가 아니고, 렌더 첫 줄도 「이상 없음」·「경고 없음」이 아니다.
-- **polite stop 금지 (AP2)** — 이 skill 을 끝내는 모든 경로는 게이트 결과를 싣고 Step B 로 돌아가거나,
+- **polite stop 금지** — 이 skill 을 끝내는 모든 경로는 게이트 결과를 싣고 Step B 로 돌아가거나,
   게이트를 거치지 않는 예외 경로(진입 게이트 차단 · 엔진 상태 디렉토리 없음 · 엔진 init 거부 ·
   번들 실패 · 결과 글을 내지 못함)면 record 와 명시적 advisory 단락을 동반하고 Step B 로 돌아간다. 조용한 종료는 금지다.
 

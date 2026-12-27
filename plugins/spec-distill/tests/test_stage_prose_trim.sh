@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/skills/context-build/* plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/README.md plugins/spec-distill/dependencies.md
 # 글 줄이기 — 앞단 글에 풀 수 없는 옛 설계 번호 · 옛 판 번호 · 날짜 실측 표기가 없고(AC30), 낡은 서술이 고쳐졌고(AC29),
-# 이유 문장 안에만 있던 지시가 지시 문장으로 남았다(AC31). 번호 스캐너는 철학 번호(P · AP · Law)와 결과물의 살아 있는 번호
+# 이유 문장 안에만 있던 지시가 지시 문장으로 남았다(AC31). 번호 스캐너는 전제 번호(P)와 결과물의 살아 있는 번호
 # (S · K · OQ · RC · ST · 라운드 R)를 옛 번호로 잡지 않는다 — 아래 자기 시험이 그것을 잰다(양의 짝).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_stage_prose_trim.sh
@@ -49,7 +49,7 @@ OLD = re.compile(
     r"|(?<!\d)20\d\d-[01]\d-[0-3]\d(?!\d)"
 )
 SELF_BAD = "C43 절 · (C4) · C5, · C8 — · G1 · G2 · N1a · N1b · N2 · NG4·P17 · NG7 · AC1 · AC12 · D6 · OQ6 · R2a 의 · v0.24.0 · [0.57.0] · 2026-09-10"
-SELF_LIVE = "S1 S12 K1 RC3 OQ1 OQ4 R1 R5 P21 AP2 Law 1 C1 C2 D5 ST1 <YYYY-MM-DD> 3-path"
+SELF_LIVE = "S1 S12 K1 RC3 OQ1 OQ4 R1 R5 P1 C1 C2 D5 ST1 <YYYY-MM-DD> 3-path"
 
 args = sys.argv[1:]
 if args == ["--self"]:
@@ -68,7 +68,7 @@ PY
 
 scan_ids --self > "$TMPD/self.txt"
 assert_eq "$(sed -n 's/^self-bad //p' "$TMPD/self.txt")" "19" "AC30(양성 대조): 스캐너가 금지 글자 열아홉을 모두 잡는다"
-assert_eq "$(sed -n 's/^self-live //p' "$TMPD/self.txt")" "0 " "AC30(양성 대조): 살아 있는 번호(S · K · RC · OQ · 라운드 R · P · AP · C1 · C2 · D5 · ST)는 잡지 않는다"
+assert_eq "$(sed -n 's/^self-live //p' "$TMPD/self.txt")" "0 " "AC30(양성 대조): 살아 있는 번호(S · K · RC · OQ · 라운드 R · P · C1 · C2 · D5 · ST)는 잡지 않는다"
 
 for f in "${NUM_FILES[@]}"; do
   [ -s "$ROOT/$f" ] && ok "AC30(양의 짝): 번호 코퍼스에 ${f} 가 있다" || no "AC30: 번호 코퍼스의 ${f} 가 없거나 비었다 — 부재 단언이 공허하다"

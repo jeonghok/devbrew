@@ -1,4 +1,4 @@
-### Steelman 의심 게이트 (P17)
+### Steelman 의심 게이트
 
 의심된 방향에 대해 steelman-builder 가 **원안과 대안 양쪽**의 최강 케이스를 사용자 goal 기준으로 쓰고,
 근거가 핵심 전제에 닿는지 판정한 뒤 추천을 낸다. 재검토를 여는 열쇠는 하나 — 새 근거가 핵심 전제와
@@ -45,7 +45,7 @@ else
 fi
 ```
 
-새 근거 또는 바뀐 전제가 있으면 같은 방향도 다시 부르고, 입력이 같으면 부르지 않는다 — 사용자가 받아들인 `premise_list_challenge` 도 바뀐 전제다. 횟수가 아니라 입력의 반복으로 멈춘다(AP16).
+새 근거 또는 바뀐 전제가 있으면 같은 방향도 다시 부르고, 입력이 같으면 부르지 않는다 — 사용자가 받아들인 `premise_list_challenge` 도 바뀐 전제다. 횟수가 아니라 입력의 반복으로 멈춘다.
 
 두 슬롯은 `context-build/SKILL.md` 의 `## 조사 주장 계약` 펜스와 `orchestration.open_decisions[]`
 에서 온다. 계약 펜스의 rc 가 0 이 아니면 **dispatch 하지 않는다** — `fail-closed` 가 막는 것은 «그
@@ -138,7 +138,7 @@ audit §3 `#### ST<N> — <요지>` 블록 순서: dispatch 입력(goal S-id · 
 **수동 의심 게이트**로 전환한다. 이 경우 §5 항목은 사용자 판단(유지/보완/전환/보류)을 근거로 기록하되 URL 부재 사유를
 명시한다. 보류는 §3 OQ 에도 박제한다.
 
-#### Law 2 경계
+#### 분리 리뷰와의 경계
 
-steelman 게이트는 Law 2 분리 메커니즘이 *아니다* — Law 2 분리 reviewer 는 brief 와 설계문서(brainstorming `-design.md`)에
-적용된다. steelman 은 문제공간 품질을 끌어올리는 Law 1급 skepticism 의례다.
+steelman 게이트는 쓰는 쪽과 리뷰하는 쪽을 나누는 장치가 *아니다* — 그 분리 리뷰는 brief 와 설계문서(brainstorming `-design.md`)에
+적용된다. steelman 은 구현 전에 방향을 분명히 하려고 문제공간 품질을 끌어올리는 skepticism 의례다.

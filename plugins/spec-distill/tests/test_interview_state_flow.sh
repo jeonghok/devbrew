@@ -304,8 +304,11 @@ import sys
 t = " ".join(open(sys.argv[1], encoding="utf-8").read().split())
 i = t.find("본문 맨 앞에는 `## 풀린 입력` 블록을 두고")
 s = t[i:t.find("- 판결이", i)] if i >= 0 else ""
-sys.exit(0 if ("P21 secret placeholder 치환을 적용한 뒤 그대로 적는다" in s and "치환 뒤에는 이 블록을 고치지 않는다" in s
-               and "<REDACTED>" in s) else 1)
+want = ("본문 맨 앞에는 `## 풀린 입력` 블록을 두고 「풀린 입력」(진입 단계 2 의 결과 — 기록으로 시작했으면 Read 한 기록 전문, "
+        "NEW 면 받은 요청 그대로)에 비밀값을 가림표로 바꾸는 치환을 적용한 뒤 그대로 적는다 — token · key · credential 꼴은 "
+        "SKILL 의 치환 토큰(`<REDACTED>` · `<REDACTED:라벨>` 등)으로, 전체 경로는 SKILL 의 「경로 적기」 대로 바꾼다. "
+        "framing 없이 시작한 컨텍스트 쌓기와")   # 다음 문장의 첫머리까지 — 사이에 예외를 끼우면 실패한다
+sys.exit(0 if s.startswith(want) and "치환 뒤에는 이 블록을 고치지 않는다" in s else 1)
 PY
 grep -qF "ARG_PATH='<후보 경로>'" "$SF" && grep -qF '판결이 RESUME 일 때만' "$SF" \
   && ok "fix2: 이어 감을 고르면 그 후보로 진입 펜스를 다시 돌려 RESUME 일 때만 간다(문면)" || no "fix2: ASK 이어 감의 재판정 문면 없음"

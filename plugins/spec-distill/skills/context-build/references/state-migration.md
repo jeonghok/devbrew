@@ -57,4 +57,4 @@
 
 상태 파일의 스키마를 옮겼다는 것을 사용자에게 알린다 — `coverage_mapper_dispatches` · `blind_spot_dispatches` 의 값을 `research_dispatches` 로 이월했다는 것, `research_limit` · `saturation_limit` · `research_log` · `saturation_log` 를 더했다는 것, `non_user_streak` · `touched` 를 지웠다는 것, `research_dispatches.open_researcher` 를 0 으로 더했다는 것.
 
-자동 promote 가 실패하면(파일 corruption 등) 구세션의 진행 중 상태를 잇지 못한다는 것과 세션을 새로 시작하기를 권한다는 것을 알리고, 상태 파일은 보존한다 (P14).
+자동 promote 가 실패하면(파일 corruption 등) 구세션의 진행 중 상태를 잇지 못한다는 것과 세션을 새로 시작하기를 권한다는 것을 알리고, 상태 파일은 보존한다.
