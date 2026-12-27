@@ -669,6 +669,13 @@ class NonGitCheckCli(unittest.TestCase):
         cp = run_check(self.top, "--record", NG_REC)
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)   # 짝 — 찾는 자리는 그대로다
 
+    def test_outside_path_is_called_outside_when_not_a_repo(self):
+        """짝 — 저장소가 아니라는 답이면 작업 폴더가 루트라 「작업 트리 밖이다」 가 맞다."""
+        record = str(put(self.outside(), "r-intent.md", REC))
+        cp = run_check(self.top, "--record", record)
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+        self.assertTrue(cp.stderr.rstrip("\n").endswith("%s: 작업 트리 밖이다" % record), cp.stderr)
+
     def test_dotdot_and_link_keep_their_own_reason(self):
         """`..` 과 링크는 git 과 상관없이 확인한 사실이다 — git 이 거부해도 저장소가 아닌 폴더에서와 같은 까닭을 낸다."""
         far = self.outside()
