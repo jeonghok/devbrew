@@ -17,7 +17,7 @@
 #   usage                  모르는 갈래 · 빠진 인자 · 숫자가 아닌 번호는 2
 #   finish_mark            끝 표시: UTC 시각 한 줄 · 새 비평의 첫 대상이 지운다 · 몫 폴더가 없거나, 그 폴더나 세션 폴더가 링크거나,
 #                          리포 밖이거나, 시각을 얻지 못하면 쓰지 않고 실패한다
-#   open_clears_or_fails   앞 비평의 파일을 지우지 못하면 새 비평을 시작하지 않는다
+#   open_clears_or_fails   앞 비평의 파일이 하나라도 남으면 첫 대상도 뒤 대상도 열지 않는다 — 앞 비평이 끝났든 끊겼든, 일부만 지워졌든
 #   open_target_number     대상 번호가 1 이상의 정수가 아니면 2 — 앞 비평의 끝 표시를 둔 채 시작하지 않는다
 #   targets_rounds_kept    대상 둘 · 라운드 둘: 산출물 이름이 서로 다르고 뒤의 것이 앞의 것을 바꾸지 않는다 · 세션 폴더 밖에 파일이 없다
 #   synth_*                합성기 대조 — 값 없음 · 읽지 못함 · 인용 · 일부 · 블록 안의 값 줄 · 원본 그대로 · 사용법
@@ -277,9 +277,9 @@ assert_grep "$stamp" '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' "끝난 시각 �
 assert_eq "$(wc -l < "$AC/finished" | tr -d ' ')" 1 "표시 파일은 한 줄"
 [[ ! "$stamp" < "$t0" && ! "$stamp" > "$t1" ]]; assert_eq "$?" 0 "지역 시간대와 상관없이 UTC (${t0} ≤ ${stamp} ≤ ${t1})"
 mark() { [ -e "$AC/finished" ] && echo 있음 || echo 없음; }
-run_fence "$R" "$TMP/setup2.sh" >/dev/null 2>&1; after_second="$(mark)"
+run_fence "$R" "$TMP/setup2.sh" >/dev/null 2>&1; after_second="$? $(mark)"
 run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1; after_first="$(mark)"
-assert_eq "$after_second $after_first" "있음 없음" "새 비평의 첫 대상만 앞 표시를 지운다"
+assert_eq "$after_second $after_first" "1 있음 없음" "새 비평의 첫 대상만 앞 표시를 지우고, 그 전에는 뒤 대상을 열지 않는다"
 R2="$TMP/r8"; mkrepo "$R2"; before="$(ls -A "$R2")"
 run_fence "$R2" "$TMP/finish.sh" >/dev/null 2>"$TMP/finish.err"; rc_no_folder=$?
 assert_eq "$rc_no_folder $(ls -A "$R2")" "1 $before" "몫 폴더가 없으면 만들지 않고 실패한다"
@@ -314,15 +314,23 @@ assert_contains "$(cat "$TMP/finish.err")" "not a git repository" "리포 밖 �
 assert_eq "$(rc_of finish) $(rc_of finish "${at[@]}")" "2 2" "finish 는 --session 만 받는다"
 
 note "── open_clears_or_fails"
-R="$TMP/r10"; mkrepo "$R"; AC="$R/.claude/quality-gates/$SID/artifact-critique"
-run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1; run_fence "$R" "$TMP/finish.sh"
-chmod a-w "$AC"
-for n in "" 2; do   # 첫 대상이 멈춘 뒤 다음 대상으로 가도 끝 표시를 둔 채 돌지 않는다
-  out="$(run_fence "$R" "$TMP/setup$n.sh" 2>"$TMP/open.err")"; rc=$?
-  assert_eq "$rc [$out] $(mark)" "1 [] 있음" "앞 비평의 파일이 남으면 실패하고 폴더 줄을 내지 않는다: 대상 ${n:-1}"
-  assert_contains "$(cat "$TMP/open.err")" "$STOP_LINE" "멈춤 줄: 대상 ${n:-1}"
+R="$TMP/r10"; mkrepo "$R"; RD="$R/.claude/quality-gates/$SID"; AC="$RD/artifact-critique"
+for before in 끝난 끊긴; do
+  for held in artifact-critique artifact-critique/held codex; do   # 하나도 못 지움 · 나머지만 지워짐 · codex 의 첫 글만 남음
+    run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
+    [ "$before" = 끊긴 ] || run_fence "$R" "$TMP/finish.sh"
+    mkdir -p "$RD/$held"; echo "앞 비평" > "$RD/$held/prompt-t1-r2.md"; chmod a-w "$RD/$held"
+    for n in "" 2; do   # 첫 대상이 멈추면 본문은 다음 대상으로 간다
+      out="$(run_fence "$R" "$TMP/setup$n.sh" 2>"$TMP/open.err")"; rc=$?
+      assert_eq "$rc $(grep -c artifact-critique-dir <<< "$out")" "1 0" "$before 비평의 $held 를 지우지 못하면 열지 않는다: 대상 ${n:-1}"
+      assert_contains "$(cat "$TMP/open.err")" "$STOP_LINE" "멈춤 줄: $before 비평 · $held · 대상 ${n:-1}"
+    done
+    chmod u+w "$RD/$held"
+    run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1; rc=$?; run_fence "$R" "$TMP/setup2.sh" >/dev/null 2>&1
+    assert_eq "$rc $? $(find "$RD" -name 'prompt-t*')" "0 0 " "지울 수 있으면 지우고 둘 다 연다(양의 짝): $before 비평 · $held"
+  done
 done
-chmod u+w "$AC"
+run_fence "$R" "$TMP/finish.sh"
 
 note "── open_target_number"
 for bad in 01 0 "" "<대상 번호>" "1 " t1; do

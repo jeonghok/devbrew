@@ -418,6 +418,32 @@ class Critique(Fences):
         self.assertEqual(self.start_round(1, 3), ["UNAVAILABLE", "hc_missing"], self.err)
         self.assertEqual(self.wait_round(1, 3), ["UNAVAILABLE", "hc_missing"], self.err)
 
+    def test_a_run_that_cannot_be_read_is_not_taken_for_not_started(self):
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        state, = self.run_dir.glob("run-*.json")
+        whole, moved = state.read_text(encoding="utf-8"), self.put(self.run_dir / "findings-t1-r1.yaml", self.STALE)
+        self.addCleanup(state.write_text, whole, encoding="utf-8")   # 임시 폴더를 치우려면 읽혀야 한다
+        for broken in (whole[:40].encode(), b"\xff", b"[]", b'{"closed": false}'):
+            with self.subTest(broken):
+                state.write_bytes(broken)
+                self.assertEqual(self.wait_round(1, 1), ["FAILED", "state_unreadable"], self.err)
+                self.assertIn(state.name, self.err)
+                self.assertEqual(moved.read_text(encoding="utf-8"), self.STALE)   # 이미 옮긴 목록은 그대로다
+        self.assertEqual(self.start_round(1, 1), ["FAILED", "state_unreadable"], self.err)
+        self.assertEqual(self.wait_round(1, 1), ["FAILED", "state_unreadable"], self.err)
+        self.start_round(1, 2)
+        (self.run_dir / "findings-t1-r2.yaml").unlink()
+        state.write_text('{"closed": true}', encoding="utf-8")   # 닫혔다고 읽히면 이번 라운드에 도는 것이 아니다
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
+        broken = self.put(self.top / "깨진 글.json", "{")
+        for name in ("run-0123abcd.json", "run-x.json"):   # codex_review.py 가 실행으로 세지 않는 것: 링크와 다른 꼴의 이름
+            with self.subTest(name):
+                odd = self.run_dir / name
+                odd.symlink_to(broken) if name == "run-0123abcd.json" else self.put(odd, "{")
+                self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
+                odd.unlink()
+
     def test_an_earlier_run_is_closed_before_the_first_document_only(self):
         self.begin(1)
         self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)

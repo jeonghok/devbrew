@@ -628,7 +628,7 @@ case_grammar_covers_critique_names() {
   names=$(grep -ohE '\$(AC|RD/codex)/[a-z][A-Za-z0-9<>${}-]*(\.(yaml|txt|md|json))?' "$PLUGIN_DIR/skills/artifact-critique/SKILL.md" "$PLUGIN_DIR/scripts/artifact_round.sh" \
     | sed -E 's/^\$AC/artifact-critique/; s/^\$RD\///; s/\$\{([TRi])\}/<\1>/g' | sort -u)
   n=$(printf '%s\n' "$names" | grep -c .)
-  assert_eq "$n" 8 "SKILL.md 와 artifact_round.sh 에서 파일 이름 여덟을 읽었다"
+  assert_eq "$n" 9 "SKILL.md 와 artifact_round.sh 에서 파일 이름 아홉을 읽었다"
   doc=$(grep '^`artifact-critique/`' "$PLUGIN_DIR/skills/quality-pipeline/references/state-file-format.md")
   mkfix
   local S="$R/.claude/quality-gates/sess12345"

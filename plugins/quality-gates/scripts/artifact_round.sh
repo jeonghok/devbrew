@@ -13,7 +13,7 @@
 #   finish       --session <id>                             끝 표시 artifact-critique/finished (UTC 시각 한 줄)
 #
 # 어디서 불러도 작업 트리 루트의 .claude/quality-gates/<id>/ 를 쓴다.
-# 종료 코드: 2 사용법(숫자가 아닌 번호 포함) · 1 리포나 몫 폴더가 없음, open · restart 가 앞 파일을 지우지 못함, finish 가 쓰지 못함 · merge 와 synth 는 부른 명령의 것.
+# 종료 코드: 2 사용법(숫자가 아닌 번호 포함) · 1 리포나 몫 폴더가 없음, open · restart 가 앞 파일을 지우지 못함, 뒤 대상의 open 이 이번 비평의 열림 표시를 찾지 못함, finish 가 쓰지 못함 · merge 와 synth 는 부른 명령의 것.
 #           codex-* 는 codex_review.py 를 불렀으면 0 이고, 그 종료 코드는 `codex rc=<n>` 줄에 있다.
 #           부르지 않고 판결을 냈으면 그 판결의 것이다(FAILED 1 · UNAVAILABLE 3).
 set -u
@@ -85,6 +85,8 @@ round_folder() {
 }
 codex_review() { ( cd "$TOP" && python3 -I -X utf8 "$S/codex_review.py" "$@" ); }
 
+# 열림 표시 artifact-critique/opened: 첫 대상의 open 이 앞 비평의 파일을 다 지웠다는 뜻이다. 뒤 대상은 이것이 있을 때만 연다.
+# 일부만 지우고 멈추면 이 표시도 지워져 있다. 이것까지 지우지 못했으면 앞 비평의 표시가 남으므로, 쓸 수 없는 자리의 표시는 믿지 않는다.
 open_folder() {
   target_number
   "$S/setup-qg.sh" --ensure --session-id "$SID" >/dev/null || no_folder ""
@@ -92,12 +94,13 @@ open_folder() {
     rm -rf -- "$AC" || no_folder "(앞 비평의 파일을 지우지 못했다: $AC)"
     if [ -d "$RD/codex" ] && [ ! -L "$RD/codex" ]; then
       codex_review close --now --run-dir "$RD/codex"; echo "앞 실행의 codex 닫기 rc=$?"
-      find "$RD/codex" \( -type f -o -type l \) \( -name 'prompt-t*' -o -name 'findings-t*' \) -exec rm -f {} +
+      find "$RD/codex" \( -type f -o -type l \) \( -name 'prompt-t*' -o -name 'findings-t*' \) -exec rm -f {} + \
+        || no_folder "(앞 비평의 codex 파일을 지우지 못했다: $RD/codex)"
     fi
-  elif [ -e "$AC/finished" ]; then
-    no_folder "(앞 비평의 끝 표시가 남아 있다 — 첫 대상의 open 이 지우지 못했거나 돌지 않았다: $AC/finished)"
+    mkdir "$AC" && : > "$AC/opened" || no_folder "(몫 폴더를 새로 만들지 못했다: $AC)"
+  elif [ ! -f "$AC/opened" ] || [ ! -w "$AC/opened" ] || [ ! -w "$AC" ] || [ -e "$AC/finished" ]; then
+    no_folder "(첫 대상의 open 이 이번 비평의 폴더를 열지 못했거나 돌지 않았다: $AC)"
   fi
-  mkdir -p "$AC" || no_folder ""
   echo "artifact-critique-dir: $AC"
 }
 
@@ -135,7 +138,7 @@ codex_start() {
     --out "$RD/codex/findings-t${T}-r${R}.yaml" --session "$SID" --session-dir "$here"; echo "codex rc=$?"
 }
 
-# 이번 라운드의 첫 글로 띄운 실행이 있으면 `run`, 없으면 이미 난 판결. 첫 글은 `start` 가 앞 창을 기다리다 띄우지 않고
+# 이번 라운드의 첫 글로 띄운 실행이나 어느 라운드의 것인지 읽지 못한 실행이 있으면 `run`, 없으면 이미 난 판결. 첫 글은 `start` 가 앞 창을 기다리다 띄우지 않고
 # 끝나도(PENDING close) 남는다. `start` 가 실패하면 실행을 닫고 목록 자리에 사유만 남긴다(codex_review.py 의 write_failure).
 codex_standing() {   # codex_standing <첫 글> <목록>
   python3 -I -X utf8 -c '
@@ -150,13 +153,17 @@ def text(path):
 
 runs = []
 for path in glob.glob(os.path.join(glob.escape(os.path.dirname(prompt)), "run-*.json")):
+    if not re.fullmatch(r"run-[0-9a-f]{8}\.json", os.path.basename(path)) or os.path.islink(path):
+        continue   # codex_review.py 도 실행으로 세지 않는다
     try:
         run = json.loads(text(path))
     except (OSError, ValueError, RecursionError):
         run = None
     runs.append(run if isinstance(run, dict) else {})   # 읽지 못한 실행은 닫혔다고 보지 않는다
 written = os.stat(prompt).st_mtime
-mine = [r for r in runs if r.get("prompt") == prompt and isinstance(r.get("started_at"), (int, float)) and r["started_at"] >= written]
+known = [r for r in runs if isinstance(r.get("prompt"), str) and isinstance(r.get("started_at"), (int, float))]
+mine = [r for r in known if r["prompt"] == prompt and r["started_at"] >= written]
+unknown = [r for r in runs if r not in known and r.get("closed") is not True]   # 이번 라운드의 것일 수도 있다
 try:
     told = re.fullmatch(r"meta:\n  codex_failed: true\n  reason: \"([A-Za-z0-9_]+)\"\n", text(out))
 except (OSError, ValueError):
@@ -168,7 +175,7 @@ if told and all(r.get("closed") is True for r in mine):
     absent = absent or reason == "hc_missing" and all(r.get("closed") is True for r in runs)
     print("UNAVAILABLE" if absent else "FAILED", reason)
 else:
-    print("run" if mine else "FAILED not_started")
+    print("run" if mine or unknown else "FAILED not_started")   # 읽지 못한 까닭과 경로는 wait 가 말한다
 ' "$1" "$2"
 }
 codex_wait() {
@@ -180,7 +187,7 @@ codex_wait() {
     "FAILED not_started")
       echo "[quality-gates] 이번 라운드의 codex 를 아직 띄우지 않았다 — 남아 있는 답은 앞 실행의 것이라 받지 않는다" >&2 ;;
     "FAILED run_unknown") echo "[quality-gates] 이번 라운드의 codex 를 띄웠는지 알아내지 못했다: $prompt" >&2 ;;
-    *) echo "[quality-gates] 이번 라운드의 codex 는 도는 것이 없다 — start 가 남긴 사유다" >&2 ;;
+    *) echo "[quality-gates] 이번 라운드의 start 가 남긴 사유다: $RD/codex/findings-t${T}-r${R}.yaml" >&2 ;;
   esac
   echo "codex-review: $told"
   case "$told" in UNAVAILABLE*) exit 3 ;; *) exit 1 ;; esac
