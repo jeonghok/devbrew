@@ -6,20 +6,25 @@ S="plugins/quality-gates/skills/artifact-critique/SKILL.md"
 RS="plugins/quality-gates/scripts/artifact_round.sh"   # 라운드의 셸 — 본문은 갈래로 부른다
 . shared/tests/assert.sh
 
+# 앞 글(압축된 뒤에 할 일 · 안전 규칙과 단계 요약)에도 스크립트 이름과 규칙이 나온다. 절차를 보는 단언은 진입 게이트부터만 본다.
+body_lines() { awk '/^## 진입 게이트/{f=1} f' "$S"; }
+BODY="$(body_lines)"
+section() { awk -v h="$1" '$0==h{f=1; print; next} f&&/^## /{exit} f' "$S"; }   # section <## 제목 줄>
+
 # frontmatter + narrow Bash allowlist (no wildcard)
 assert_file_grep "$S" '^name: artifact-critique$' "skill name"
 assert_file_absent "$S" '^\s*-\s*Bash\(\*\)\s*$' "no Bash(*) wildcard (narrow allowlist)"
 assert_contains "$(cat "$S")" 'classify_artifact_target.py' "wires E1 classifier"
-assert_contains "$(cat "$S")" 'artifact_branch_guard.sh' "wires E2 branch guard"
-assert_contains "$(cat "$S")" 'artifact_change_signal.sh' "wires change signal"
-assert_contains "$(cat "$S")" 'artifact_commit.sh' "wires commit-scope"
+assert_contains "$BODY" 'artifact_branch_guard.sh' "wires E2 branch guard"
+assert_contains "$BODY" 'artifact_change_signal.sh' "wires change signal"
+assert_contains "$BODY" 'artifact_commit.sh' "wires commit-scope"
 for verb in merge synth; do
   assert_contains "$(cat "$S")" "artifact_round.sh\" $verb " "wires synthesizer: $verb"
 done
 assert_contains "$(cat "$RS")" 'synthesize_artifact_findings.py" --phase key' "merge 는 합성기의 key 걸음을 부른다"
 assert_contains "$(cat "$RS")" 'synthesize_artifact_findings.py" --phase synth' "synth 는 합성기의 synth 걸음을 부른다"
-assert_contains "$(cat "$S")" 'artifact_stagnation.py' "wires stagnation"
-assert_contains "$(cat "$S")" 'artifact_max_rounds.sh' "wires max-rounds"
+assert_contains "$BODY" 'artifact_stagnation.py' "wires stagnation"
+assert_contains "$BODY" 'artifact_max_rounds.sh' "wires max-rounds"
 for verb in start wait close; do
   assert_contains "$(cat "$S")" "artifact_round.sh\" codex-$verb " "codex 를 herdr 창으로 부른다: $verb"
   assert_contains "$(cat "$RS")" "codex_review $verb " "라운드 스크립트가 codex_review.py 를 부른다: $verb"
@@ -27,7 +32,7 @@ done
 assert_contains "$(cat "$RS")" 'python3 -I -X utf8 "$S/codex_review.py" "$@"' "라운드 스크립트는 codex_review.py 로만 codex 를 띄운다"
 
 # E1 three-branch classify
-assert_file_grep "$S" 'code.*(종료|안내|exit)|코드.*종료' "E1 code -> stop"
+assert_grep "$BODY" 'code.*(종료|안내|exit)|코드.*종료' "E1 code -> stop"
 assert_contains "$(cat "$S")" 'ambiguous' "E1 ambiguous branch"
 # 본문의 게이트 호출(백틱으로 감싼 `AskUserQuestion` 뒤에 「으로」 나 「:」)만 잰다 — 낱말만 언급한 산문으로는 통과하지 않는다.
 assert_file_grep "$S" '`AskUserQuestion`(으로|:)' "E1/E3 gates call AskUserQuestion in the body (call form followed by 으로 or :, not a bare mention in prose)"
@@ -60,8 +65,8 @@ assert_not_contains "$E3" '동의 범위 = 실행 범위' "E3 에 동의 범위 
 assert_not_contains "$(cat "$S")" 'Upfront 동의 게이트' "SKILL 에 Upfront 동의 게이트 없다"
 
 # read-only reviewer dispatch (Law 2)
-assert_contains "$(cat "$S")" 'artifact-critic' "dispatches artifact-critic"
-assert_contains "$(cat "$S")" 'artifact-adversarial' "dispatches artifact-adversarial"
+assert_contains "$BODY" 'artifact-critic' "dispatches artifact-critic"
+assert_contains "$BODY" 'artifact-adversarial' "dispatches artifact-adversarial"
 # 리뷰어 dispatch 의 프롬프트 칸 `project_dir: <project_dir>` 를 잰다 — E2 머리 · E2c 의 스크립트 인자에는 없는 꼴이다.
 assert_contains "$(cat "$S")" 'project_dir: <project_dir>' "threads project_dir to reviewers (prompt field, body-unique)"
 
@@ -73,21 +78,19 @@ assert_file_grep "$S" '리뷰 실패\(' "codex runtime-fail degrade line (distin
 # degraded-adversarial -> NEEDS_RESOLUTION ; un-adjudicated fail-closed 알림
 # 이 degraded 게이트 질문 문장은 step 4 본문에만 있다 — 종료 사유 요약의 NEEDS_RESOLUTION 토큰으로는 통과하지 않는다.
 # 알릴 것이 여럿인 문장은 그 문장만 잘라 사실마다 짧게 잰다 — 문장의 머리가 없으면 창이 비어 모두 실패한다.
-FLAT="$(tr '\n' ' ' < "$S" | tr -s ' ')"
+FLAT="$(tr '\n' ' ' <<< "$BODY" | tr -s ' ')"
 sent() { grep -oE -- "$1" <<< "$FLAT" | head -1; }
-DEG="$(sent '재시도할지 중단할지 묻는다\([^)]*\)\. [^.]*\.')"
+DEG="$(sent '재시도할지 중단할지 묻는다\. [^.]*\.')"
 assert_contains "$DEG" '재시도할지 중단할지 묻는다' "degraded adversarial -> NEEDS_RESOLUTION (enforcement body, not 종료 summary)"
 assert_contains "$DEG" '질문에서 이번 라운드 adversarial 판정 실패' "degraded adversarial: 질문에서 이번 라운드의 판정 실패를 알린다"
 assert_contains "$DEG" '(`degraded_reason`)를 알려' "degraded adversarial: 실패의 사유를 알린다"
 assert_file_grep "$S" '`unadjudicated > 0` → 반박자가 판정하지 못한 지적의 수를 알린다' "판정 못 한 지적의 수를 알린다"
 
-# fan-out statement — 비평자 수는 기본 1 · 사용자가 E3 에서 정한다. 「3」 한 글자가 아니라 기본값 문장 그 자체를 잰다(본문에만 있다).
-assert_contains "$(cat "$S")" '라운드당 디스패치는 기본 3(비평자 1 · codex 가용 시 1 · 반박자 1)이다' "fan-out 기본 3 documented"
+# 라운드마다 부르는 수는 E3 의 질문이 알린다 — 비평자 기본 1명이면 3이다.
+assert_contains "$E3" '(1명이면 3)' "fan-out 기본 3 documented"
 
-# ORDERING LOCK: change-signal reference BEFORE commit reference — 본문(frontmatter 제외)에서 각 스크립트 이름의
+# ORDERING LOCK: change-signal reference BEFORE commit reference — 진입 게이트 뒤에서 각 스크립트 이름의
 # 마지막 자리로 잰다(E2b 의 루프 앞 호출이 첫 자리를 채우므로) — 루프의 6b 가 7 앞이다.
-fm_end="$(awk '/^---$/{n++; if (n==2){print NR; exit}}' "$S" 2>/dev/null)"
-body_lines() { tail -n "+$((${fm_end:-0}+1))" "$S" 2>/dev/null; }
 sig_ln="$(body_lines | grep -nF 'artifact_change_signal.sh' | tail -1 | cut -d: -f1)"
 com_ln="$(body_lines | grep -nF 'artifact_commit.sh' | tail -1 | cut -d: -f1)"
 if [ -n "$sig_ln" ] && [ -n "$com_ln" ] && [ "$sig_ln" -lt "$com_ln" ]; then
@@ -96,7 +99,7 @@ else
   no "change signal must appear before commit (sig=$sig_ln com=$com_ln)"
 fi
 # ...and the SKILL states the signal is pre-commit
-assert_file_grep "$S" '커밋 전|커밋-전|pre-commit|BEFORE.*commit|before the commit' "SKILL states signal is pre-commit"
+assert_grep "$BODY" '커밋 전|커밋-전|pre-commit|BEFORE.*commit|before the commit' "SKILL states signal is pre-commit"
 
 # ORDERING LOCK: path-auth (E2c) must run BEFORE the reviewers read the artifact — 아니면 project_dir 밖을 가리키는
 # tracked symlink 를 critic/codex 가 먼저 읽는다(수렴 라운드는 step 6 을 건너뛴다). 본문에서 artifact_path_auth.py 의
@@ -114,11 +117,15 @@ fi
 # 띄우기 펜스가 넘기는 첫 줄 <canonical> 로(커밋 · change-signal 의 <path> 는 프롬프트 칸이 아니다).
 canon_n="$(grep -cF 'artifact_path: <artifact_path>${CANONICAL_PATH}</artifact_path>' "$S")"
 [ "$canon_n" -ge 2 ] && ok "critic + adversarial thread artifact_path: <artifact_path>\${CANONICAL_PATH}</artifact_path> (count=$canon_n)" || no "expected >=2 artifact_path: <artifact_path>\${CANONICAL_PATH}</artifact_path> (got $canon_n)"
-if grep -qF 'artifact_path: <path>' "$S"; then
-  no "a reviewer dispatch still threads raw artifact_path: <path>"
-else
-  ok "no reviewer dispatch threads raw artifact_path: <path>"
-fi
+# 칸의 모든 모습을 뽑아 인가한 값 하나뿐인지 본다 — 금지 글자 하나만 보면 다르게 적은 raw 경로가 통과한다.
+raw_paths() {
+  grep -oE '<artifact_path>[^<]*' "$1" | grep -vxF '<artifact_path>${CANONICAL_PATH}'
+  grep -oE 'artifact_path:.{0,16}' "$1" | grep -vxF 'artifact_path: <artifact_path>'
+}
+for f in "$S" "$RS"; do
+  assert_file_absent "$f" 'artifact_path: <path>' "no reviewer dispatch threads raw artifact_path: <path>: ${f##*/}"
+  assert_eq "$(raw_paths "$f")" "" "리뷰어의 경로 칸은 인가한 canonical 뿐이다: ${f##*/}"
+done
 assert_eq "$(grep -A1 -F 'artifact_round.sh" codex-start' "$S" | tail -n 1)" '<canonical>' "codex 의 첫 글은 <canonical> 로 적는다, not raw <path>"
 # step-6 edit must re-verify the canonical is UNCHANGED vs E2c (swap detection), not
 # blindly re-resolve; body-unique phrase from the step-6 mismatch-reject guidance.
@@ -127,55 +134,53 @@ assert_contains "$(cat "$S")" 'canonical mismatch' "step-6 rejects on canonical 
 # final summary contract
 assert_file_grep "$S" '라운드.*히스토리|round.*history|커밋 SHA|commit SHA' "final summary: rounds + commit SHAs"
 
-# 사전 검사 줄 자리에 감시줄을 끼운 글에서 kill switch 목록 절이 앞 5,000토큰(어림) 안에서 시작한다.
-# 압축된 뒤에도 끄기 안내가 모델에게 남게 하려는 것이다. 5,000 은 공식 문서의 값이고 이 레포가 잰 것과는 다르다.
-# 어림: frontmatter 를 빼고, ASCII 는 3자에 1토큰 · 그 밖의 글자는 1자에 1토큰으로 센다(많게 잡는 쪽).
+# 자동 압축 뒤에는 앞 20,000자쯤만 다시 붙는다 — 그때 있어야 하는 절은 끝까지 그 안에 든다. 전체 크기는 보지 않는다.
+# 모델에게 실리는 글로 잰다: frontmatter 를 빼고, 플러그인 경로를 100자로, 사전 검사 줄을 감시줄로 채운다.
 ks_lines="$(grep -n '^## kill switch$' "$S" | cut -d: -f1)"
 gate_line="$(grep -n '^## 진입 게이트' "$S" | head -1 | cut -d: -f1)"
-assert_eq "$(printf '%s\n' "$ks_lines" | grep -c .)" "1" "kill switch 목록 절은 하나다"
-loaded="$(PYTHONDONTWRITEBYTECODE=1 python3 -c '
-import io, sys
-LIMIT = 5000
-def toks(s):
-    a = sum(1 for c in s if ord(c) < 128)
-    return (len(s) - a) + a / 3.0
-def boundary(lines):
-    start = lines.index("---", 1) + 1 if lines and lines[0] == "---" else 0
-    cum = 0.0
-    for i in range(start, len(lines)):
-        cum += toks(lines[i] + "\n")
-        if cum > LIMIT:
-            return i
-    return None
-L = io.open(sys.argv[1], encoding="utf-8").read().split("\n")
-pre = [i for i, l in enumerate(L) if l.startswith("!") and "entry_preflight.py" in l]
-if len(pre) != 1:
-    print("no"); sys.exit(0)
-M = L[:pre[0]] + ["[devbrew-entry] ok plugin=quality-gates skill=artifact-critique root=/r"] + L[pre[0] + 1:]
-ks = [i + 1 for i, l in enumerate(M) if l == "## kill switch"]
-b = boundary(M)
-print((ks[0] if len(ks) == 1 else 0), len(M) + 1 if b is None else b + 1)
+ENDS="$(python3 -I -c '
+import io, re, sys
+P = "/" + "p" * 99
+text = re.sub(r"\A---\n.*?\n---\n", "", io.open(sys.argv[1], encoding="utf-8").read(), flags=re.S)
+text = text.replace("${CLAUDE_PLUGIN_ROOT}", P).replace("${CLAUDE_SKILL_DIR}", P)
+text, pre = re.subn(r"(?m)^!`.*entry_preflight\.py.*`$", "[devbrew-entry] ok plugin=quality-gates skill=artifact-critique root=" + P, text)
+heads, fence, at = [], False, 0
+for line in text.splitlines(True):
+    if line.startswith("```"):
+        fence = not fence
+    elif not fence and line.startswith("## "):
+        heads.append((line.strip(), at))
+    at += len(line)
+names = [h for h, _ in heads]
+for i, h in enumerate(names):
+    if pre == 1 and names.count(h) == 1:
+        print("%d\t%s" % (heads[i + 1][1] if i + 1 < len(heads) else at, h))
 ' "$S")"
-ks_loaded="${loaded%% *}"
-bound="${loaded##* }"
-[ "$loaded" = "no" ] && ks_loaded="" && bound=""
+end_of() { awk -F'\t' -v h="$1" '$2==h{print $1; f=1} END{if (!f) print 0}' <<< "$ENDS"; }   # 없거나 둘이면 0
+for h in '## 압축된 뒤에 할 일' '## 안전 규칙과 단계 요약' '## kill switch'; do
+  [ "$(end_of "$h")" -gt 0 ] && [ "$(end_of "$h")" -le 20000 ]; assert_eq "$?" 0 "앞 20,000자 안: $h"
+done
 if [ -n "$ks_lines" ] && [ -n "$gate_line" ] && [ "$ks_lines" -lt "$gate_line" ]; then
   ok "kill switch 목록 절이 진입 게이트보다 앞이다"
 else
   no "kill switch 목록 절(L${ks_lines:-?})이 진입 게이트(L${gate_line:-?})보다 앞이 아니다"
 fi
-if [ "$loaded" = "no" ]; then
-  no "사전 검사 줄이 정확히 하나가 아니다"
-elif [ -n "$ks_loaded" ] && [ "$ks_loaded" -gt 0 ] && [ -n "$bound" ] && [ "$ks_loaded" -lt "$bound" ]; then
-  ok "kill switch 목록 절이 앞 5,000토큰 안에서 시작한다(감시줄을 끼운 글 L${ks_loaded} · 경계 L${bound})"
-else
-  no "kill switch 목록 절(L${ks_loaded:-?})이 앞 5,000토큰 경계(L${bound:-?}) 밖이다"
-fi
 assert_contains "$(sed -n "${ks_lines:-1},\$p" "$S" | sed -n '1,/^## [^k]/p')" 'DEVBREW_QUALITY_GATES_DISABLE_CODEX=1' "kill switch 목록 절에 codex 스위치 줄이 그대로 있다(양의 짝)"
+
+# 앞 글 — 압축된 뒤에는 이것만 남을 수 있다.
+COMPACT="$(section '## 압축된 뒤에 할 일')"
+for w in '추측하지 않' '다시 띄우지 않' 'E2c' '0 단계' 'critic-<i>-t<T>-r<R>.yaml' 'critique(round'; do
+  assert_contains "$COMPACT" "$w" "압축된 뒤에 할 일: $w"
+done
+SAFE="$(section '## 안전 규칙과 단계 요약')"
+assert_eq "$(awk '/^\| *규칙 *\|/{f=1; next} f&&/^\|-/{next} f&&/^\|/{n++; next} f{exit} END{print n+0}' <<< "$SAFE")" 9 "안전 규칙은 아홉 줄이다"
+for w in artifact_path_auth.py artifact_change_signal.sh artifact_commit.sh artifact_stagnation.py; do
+  assert_contains "$SAFE" "$w" "단계 요약: $w"
+done
 
 # 여러 대상 · 「지적만 받기」 읽기 전용 모드 · 상한에서 사용자가 엶 · 비평자 수.
 # 모든 문구는 본문에만 있다(제목 · frontmatter 는 영어거나 이 문구를 담지 않는다).
-assert_file_grep "$S" '지적만 받기' "읽기 전용 모드"
+assert_grep "$BODY" '지적만 받기' "읽기 전용 모드"
 assert_file_grep "$S" '편집 · 커밋을 하지 않는다' "지적만 받기는 커밋하지 않는다"
 assert_file_grep "$S" '대상이 여럿' "여러 대상"
 assert_file_grep "$S" '비평자 <k>명\(기본 1명\)' "라운드마다 기본값과 쓴 수를 공시"
@@ -187,19 +192,23 @@ assert_contains "$(cat "$S")" '「지적만 받기」는 E2 의 `project_dir:` �
 # 지적만 받기 · 대상 여럿이 연 보안 불변식을 문장째 잰다.
 # 지적만 받기로 가는 문장은 모두 E2c(경로 인가)로 간다 — E3 등 다른 단계로 가면 인가 없이 바깥 파일이 codex 에 간다.
 # 단위는 줄이 아니라 문단(빈 줄로 나뉨)이다 — 「지적만 받기」와 「… 로 간다」가 줄바꿈으로 갈라져도 잡힌다.
-fo_routes="$(PYTHONDONTWRITEBYTECODE=1 python3 -I -c '
+fo_routes() {   # fo_routes <파일> — 「<수> <서로 다른 자리…>」
+  PYTHONDONTWRITEBYTECODE=1 python3 -I -c '
 import io, re, sys
 paras = io.open(sys.argv[1], encoding="utf-8").read().split("\n\n")
-hits = [m for p in paras if "지적만 받기" in p for m in re.findall(r"E[0-9][a-z]? 로 간다", p.replace("\n", " "))]
+hits = [m for p in paras if "지적만 받기" in p for m in re.findall(r"(E[0-9][a-z]?|루프) ?(?:로|부터) [^.]{0,10}간다", p.replace("\n", " "))]
 print(len(hits), " ".join(sorted(set(hits))))
-' "$S")"
-assert_eq "${fo_routes#* }" "E2c 로 간다" "지적만 받기 문단의 「… 로 간다」는 모두 E2c 다(음성)"
+' "$1"
+}
+assert_eq "$(fo_routes "$RS")" "0 " "라운드 스크립트에 지적만 받기의 길 안내가 없다(음성)"
+fo_routes="$(fo_routes "$S")"
+assert_eq "${fo_routes#* }" "E2c" "지적만 받기 문단의 「… 로 간다」는 모두 E2c 다(음성)"
 [ "${fo_routes%% *}" -ge 3 ] 2>/dev/null && ok "지적만 받기 문단의 길 안내가 셋 이상 잡힌다(창이 비지 않았다, n=${fo_routes%% *})" \
   || no "지적만 받기 문단의 길 안내 수가 셋 미만(${fo_routes%% *})"
 assert_contains "$(cat "$S")" '지적만 받는다. 모드를 바꾸고 E2c 로 간다) /' "멈출 때의 선택: 지적만 받기로 진행은 E2c 로 간다(양성 짝)"
 assert_contains "$(cat "$S")" '「고치며 돌기」에서 `branch_ok: false`면 아래 사실을 알리고 멈춘 이유로 모은다' "고치며 돌기는 branch_ok: false 를 멈춘 이유로 모은다"
 assert_contains "$(cat "$S")" '「고치며 돌기」에서만, 대상마다:' "E2b 는 고치며 돌기에서 대상마다 돈다"
-assert_contains "$(cat "$S")" '리뷰어 read가 인가보다 앞서는 순서 버그). 두 모드 모두, 대상마다:' "E2c 경로 인가는 두 모드 모두 대상마다 돈다"
+assert_grep "$FLAT" '산출물을 \*\*읽기 전에\*\* 대상 경로를 인가하고[^.]*\. 두 모드 모두, 대상마다:' "E2c 경로 인가는 읽기 전에, 두 모드 모두 대상마다 돈다"
 assert_contains "$(cat "$S")" '고르면 E2 의 `branch_ok` 검사와 E2b 를 다시 돈다 — `project_dir` 는 E2 에서 얼린 값 그대로' "고치며 돌기로 바꾸면 브랜치 · clean 검사를 다시 돈다(project_dir 는 그대로)"
 assert_contains "$(cat "$S")" '`auth: reject` → **종료**. `<path>` 를 거부했다는 것을 `reason:` 에 맞는 까닭과 함께 알린다' "E2c 거부는 실행을 끝낸다"
 # 여러 대상: 질문 하나 · 실행 전체 전환 · 그 대상만 빼기 · canonical 로 중복 합치기.
@@ -242,7 +251,7 @@ assert_contains "$(cat "$S")" '「1명」 · 「2명」 · 「3명」' "E3 비�
 assert_contains "$(cat "$S")" '대상이 여럿이면 대상마다 이 루프를 차례로 돈다' "대상마다 라운드 · 커밋 · 상한"
 assert_contains "$(cat "$S")" '--critics "<비평자 수>" [--codex]' "2.5 가 비평자 k 명의 지적을 모두 합친다"
 assert_contains "$(cat "$S")" '`<비평자 수>` 는 `<k>` 이고' "2.5 의 비평자 수는 E3 에서 정한 k 다"
-assert_contains "$(cat "$S")" 'critic-<i>-t<T>-r<R>.yaml' "1: 비평자마다 자기 파일"
+assert_contains "$BODY" 'critic-<i>-t<T>-r<R>.yaml' "1: 비평자마다 자기 파일"
 assert_contains "$(cat "$S")" '5~9 와 편집 · 커밋을 하지 않는다(종료 사유 `findings_only`)' "지적만 받기는 4 뒤에 보고하고 끝낸다"
 assert_contains "$(cat "$S")" '`추가 라운드 승인: <label | typed> · <원문>`' "상한에서 연 승인의 기록 줄(출처 label | typed)"
 assert_contains "$(cat "$S")" 'converged / max_rounds(N) / stagnant(reason) / findings_only /' "종료 사유 목록에 findings_only"
@@ -291,6 +300,7 @@ assert_contains "$LIST" '`codex-wait`' "2: 읽을 수 없는 목록은 codex-wai
 assert_contains "$LIST" '다시 옮긴다' "2: 읽을 수 없는 목록은 원문에서 다시 옮긴다"
 assert_contains "$LIST" '4 의 판정 실패 질문' "2: 다시 옮기지 못하면 묻는다"
 assert_grep "$(step 2. 2.5 | tr '\n' ' ' | tr -s ' ')" '여기와 4 가 `codex-review\.md`[^.]*「실패」[^.]*「재비판에 넘긴 뒤에는[^.]*앞선다' "2: 원문이 있는 깨진 목록은 이 본문이 codex-review.md 보다 앞선다"
+assert_grep "$(step 2. 2.5 | tr '\n' ' ' | tr -s ' ')" '`FAILED` 여도[^.]*앞서 나온 `DONE`[^.]*원문이 있으면 거기서 옮긴다' "2: codex-wait 가 실패해도 이번 라운드의 앞선 원문이 있으면 거기서 옮긴다"
 assert_contains "$(step 2.5 3.)" '묻지 않고 빼지 않는다' "2.5: 읽을 수 없는 목록을 묻지 않고 빼지 않는다"
 
 # 펜스 줄까지 저장한 비평자 파일은 합성 스크립트가 잃은 것으로 센다.
@@ -301,6 +311,8 @@ RETRY="$(step 4. 4b. | sed -n '/묻기 전에/,$p' | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$RETRY" '`sources_failed`' "4 재시도: 병합 원본의 sources_failed 를 본다"
 assert_contains "$RETRY" '`degraded_reason` 만으로 정하지 않는다' "4 재시도: degraded_reason 만으로 정하지 않는다"
 assert_grep "$RETRY" '`sources_failed` 가 0 보다 큰데[^.]*비평자 파일이 깨진 것' "4 재시도: codex 쪽이 멀쩡한데 잃은 것이 있으면 비평자 파일이 깨진 것이다"
+assert_grep "$RETRY" 'codex 의 `<목록>` 인데 `meta:` 의 `codex_failed` 가 불리언 `false` 가 아니다' "4 재시도: codex 의 목록도 meta 가 틀리면 깨진 것이다"
+assert_grep "$RETRY" '비평자 파일이 깨졌으면[^.]*질문에서 그 파일을 알린다' "4 질문: 깨진 비평자 파일을 알린다"
 assert_grep "$RETRY" '가릴 수 없으면[^.]*모두' "4 재시도: 어느 비평자인지 가릴 수 없으면 모두 다시 부른다"
 assert_grep "$RETRY" '비평자 파일이 있으면[^.]*그 비평자만' "4 재시도: 깨진 비평자부터 다시 부른다"
 assert_grep "$RETRY" '반박자만 실패[^.]*2\.5 부터' "4 재시도: 반박자만 실패했으면 병합부터"

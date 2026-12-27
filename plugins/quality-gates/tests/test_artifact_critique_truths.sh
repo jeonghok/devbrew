@@ -20,7 +20,7 @@ assert_contains "$(cat "$SK")" "\`tools: ${tools}\`" "egress 문장이 adversari
 bad_quotes="$(grep -oE '`tools: [^`]*`' "$SK" | grep -vxF "\`tools: ${tools}\`")"
 assert_eq "$bad_quotes" "" "SKILL 이 인용한 tools 줄 가운데 실제 tools 줄과 다른 것이 없다(음성 — 위 양성 단언이 짝)"
 assert_contains "$(cat "$SK")" "adversarial 은 egress 도구가 없다" "고친 문장이 실제 tools 를 말한다(양성 짝)"
-# E2c 는 경로 문자열을 고정한다(inode 아님 — E2c 의 TOCTOU 한계 절) — 「그 파일로 고정」은 그보다 큰 약속이다.
+# E2c 는 경로 문자열을 고정한다(inode 는 고정하지 않는다) — 「그 파일로 고정」은 그보다 큰 약속이다.
 assert_file_absent "$SK" '그 파일로 고정' "egress 문장은 경로를 고정한다고 말한다(미룸)"
 assert_contains "$(cat "$SK")" "E2c 가 인가한 그 경로로 읽게" "egress 문장 양성 짝(그 경로로)"
 finish

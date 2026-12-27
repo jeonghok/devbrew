@@ -152,8 +152,13 @@ assert_eq "$(tail -n 1 "$CX/prompt-t1-r1.md")" "끝 줄" "첫 글의 끝 줄"
 note "── dispatch_path_tag"
 SF="$(cat "$S")"
 assert_contains "$SF" '<merged_findings_file>${MERGED_FINDINGS_FILE}</merged_findings_file>' "반박자 dispatch 는 경로 칸"
-assert_not_contains "$SF" '<merged_findings>${MERGED_FINDINGS}' "반박자 dispatch 에 글 칸이 없다"
-assert_not_contains "$SF" '그대로 inline' "병합 내용을 프롬프트에 inline 하던 글이 없다"
+for f in "$S" "$ROUND"; do
+  g="$(cat "$f")"
+  assert_not_contains "$g" '<merged_findings>${MERGED_FINDINGS}' "반박자 dispatch 에 글 칸이 없다: ${f##*/}"
+  assert_not_contains "$g" '그대로 inline' "병합 내용을 프롬프트에 inline 하던 글이 없다: ${f##*/}"
+  # 다르게 적은 글 칸도 잡는다 — 지적을 싣는 칸은 경로 칸 하나뿐이다
+  assert_eq "$(grep -oE '<merged_findings[^>]*>[^<]*' <<< "$g" | grep -vxF '<merged_findings_file>${MERGED_FINDINGS_FILE}')" "" "지적을 싣는 칸은 경로 칸뿐이다: ${f##*/}"
+done
 assert_not_contains "$SF" 'merged.yaml' "작업 폴더의 merged.yaml 이 본문에 없다"
 assert_contains "$SF" 'QG_INPUT_UNREADABLE: <읽지 못한 경로>' "읽지 못함 한 줄 글자"
 RSH="$(cat "$ROUND" 2>/dev/null)"
