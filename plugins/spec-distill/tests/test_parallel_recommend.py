@@ -400,6 +400,15 @@ class IntentsBuildUnit(unittest.TestCase):
         self.assertEqual(text.splitlines()[:2], [first, NONE_LINE])
         self.assertEqual(warns, [first])
 
+    def test_base_is_the_oldest_of_several_design_docs(self):
+        newer, older = "a" * 40, "b" * 40   # git log 의 차례 — 새것 먼저
+        log = "\x00%s\n\nA\ts/E1-two.md\n\x00%s\n\nA\ts/E1.md\n" % (newer, older)
+        for specs in (["s/E1.md", "s/E1-two.md"], ["s/E1-two.md", "s/E1.md"]):
+            text, warns = self.build([{"id": "E1", "stage": "구현 중", "specs": specs}], [(("log",), (0, log, ""))])
+            self.assertIn(older[:8], text.splitlines()[0])
+            self.assertNotIn(newer[:8], text)
+            self.assertEqual(warns, [])
+
     def test_unreadable_unknown_and_docless(self):
         blocks = [{"id": "E1", "stage": "구현 중", "specs": ["s/E1.md"]},
                   {"id": "E2", "stage": "구현 중", "specs": ["s/E2.md"], "tip": "b" * 40},

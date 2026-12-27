@@ -10,6 +10,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 MC="$ROOT/plugins/spec-distill/scripts/merge_check.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
+Tn="$(printf '%s' "$T" | sed 's#//*#/#g')"   # TMPDIR 끝 `/` 로 생긴 `//` 를 Python 경로처럼 하나로 본다
 CT=""   # 장면 18 이 /tmp 아래에 만드는 호출한 쪽 임시 폴더 — trap 이 함께 지운다
 NG=""   # 장면 19 가 /tmp 아래에 만드는 후보 폴더 — trap 이 함께 지운다
 trap 'chmod -R u+rwX "$T" 2>/dev/null; rm -rf "$T"; [ -n "$CT" ] && rm -rf "$CT"; [ -n "$NG" ] && rm -rf "$NG"' EXIT
@@ -608,7 +609,7 @@ else:
 if [ "$(id -u)" != 0 ]; then
   out="$(drop_broken "$T/stuck" shut 2>&1)"; rc=$?
   assert_eq "$rc $([ -d "$T/stuck/merged" ] && echo 남음)" "0 남음" "지우지 못한 사본: 준비 — 폴더가 남았다"
-  assert_contains "$out" "$T/stuck/merged" "지우지 못한 사본: 남은 경로를 댄다"
+  assert_contains "$out" "$Tn/stuck/merged" "지우지 못한 사본: 남은 경로를 댄다"
   assert_not_contains "$out" "prune" "지우지 못한 사본: prune 을 권하지 않는다"
   assert_eq "$(git -C "$W" config --local --get devbrew.worktree.merged.purpose)" "merge-check" "지우지 못한 사본: 폴더가 남았으면 주인 기록도 남긴다"
   rm -rf "$T/stuck"; git -C "$W" worktree prune
@@ -1141,7 +1142,6 @@ import merge_check as m
 rc, out = m.run_command("printf \"<%s>\" \"$PYTHONPYCACHEPREFIX\"", Path(sys.argv[2]), Path(sys.argv[2]) / "side-tmp")
 print(out.split("\n")[0])' "$ROOT/plugins/spec-distill/scripts" "$T" )
 }
-Tn="$(printf '%s' "$T" | sed 's#//*#/#g')"   # TMPDIR 끝 `/` 로 생긴 `//` 를 Python 경로처럼 하나로 본다
 assert_eq "$(pyc_probe unset)" "<$Tn/side-tmp/pycache>" "pycache: 테스트 명령의 캐시 자리는 사본 임시 폴더 아래다"
 assert_eq "$(pyc_probe empty)" "<$Tn/side-tmp/pycache>" "pycache: 빈 값은 정하지 않은 것으로 본다"
 assert_eq "$(pyc_probe /x/mine)" "</x/mine>" "pycache: 사용자가 정한 값은 그대로다"

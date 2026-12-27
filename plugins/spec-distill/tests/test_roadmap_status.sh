@@ -2093,7 +2093,9 @@ rw_tree() {  # rw_tree — 픽스처의 폴더 · 파일 · 링크마다 한 줄
   python3 -I - "$W" <<'PY'
 import hashlib, os, stat, sys
 top = sys.argv[1]
-paths = [top] + [os.path.join(d, n) for d, dirs, files in os.walk(top) for n in dirs + files]
+def stop(exc):   # os.walk 는 열지 못한 폴더를 말없이 건너뛴다
+    raise exc
+paths = [top] + [os.path.join(d, n) for d, dirs, files in os.walk(top, onerror=stop) for n in dirs + files]
 for p in sorted(paths):
     mode = os.lstat(p).st_mode
     body = os.readlink(p) if stat.S_ISLNK(mode) else "-"
@@ -2105,9 +2107,9 @@ PY
 }
 rw_probe() {  # rw_probe <roadmap_status.py> — 쓸 수 있는 픽스처에서 돌려 바뀐 줄(< 앞 · > 뒤)을 낸다(없으면 빈 출력)
   local rc
-  rw_tree > "$T/rw.before"
+  rw_tree > "$T/rw.before" || echo "돌리기 앞의 픽스처를 다 읽지 못했다"
   (cd "$W" && PATH="$RB:$PATH" python3 "$1" --json docs/rm30/roadmap.md > "$T/rw.json" 2> "$T/rw.err"); rc=$?
-  rw_tree > "$T/rw.after"
+  rw_tree > "$T/rw.after" || echo "돌린 뒤의 픽스처를 다 읽지 못했다"
   [ "$rc" = "1" ] || echo "rc $rc: $(head -c 300 "$T/rw.json")"
   grep -q "'docs/rm30/roadmap.md'" "$T/rw.before" || echo "픽스처를 읽지 못했다"
   diff "$T/rw.before" "$T/rw.after" | grep '^[<>]'
@@ -2132,7 +2134,7 @@ assert_contains "$(js "$T/ro.json" "r['unknown_reasons']")" "PermissionError" "�
 rw_out="$(rw_probe "$(ro_variant 'try:
         Path(git.cwd, "probe.md").write_text("x", encoding="utf-8")
         Path(git.cwd, "probe-dir").mkdir()
-        Path(git.cwd, "probe-link").symlink_to("probe.md")
+        Path(git.cwd, "probe-link").symlink_to("probe-target")
         Path(git.cwd, ".git", "probe").write_text("x", encoding="utf-8")
         Path(git.cwd, "docs/rm30/roadmap.md").chmod(0o755)
     except OSError:
