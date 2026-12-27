@@ -209,7 +209,7 @@ qg 와 같은 시작 스크립트가 `--ensure` 로 얻는다(세션 마커 `res
 
 **1. critic** — `artifact-critic` 을 비평자 `<k>` 명(E3 에서 정한 수, 기본 1)만큼 나란히 디스패치(read-only). 각
    프롬프트에 frozen `project_dir` + 그 대상의 E2c 인가 `canonical` 경로(raw `<path>` 아님 — symlink escape 봉쇄)
-   스레딩. i 번째 비평자의 `findings:` YAML을 `$AC/critic-<i>-t<T>-r<R>.yaml` 에 저장(i = 1..`<k>`, `$AC` 는 0 이 낸 폴더,
+   스레딩. i 번째 비평자의 `findings:` YAML만 펜스 줄과 블록 밖 글 없이 `$AC/critic-<i>-t<T>-r<R>.yaml` 에 저장(i = 1..`<k>`, `$AC` 는 0 이 낸 폴더,
    `R` 은 라운드 번호) — 작업 폴더에 두면 다음 라운드의 codex 가 리뷰할 변경으로 읽는다.
 
 ```bash
@@ -272,6 +272,7 @@ codex 의 지적을 쓰지 못하는 경우는 셋이다. 앞의 둘은 서로 �
 - 둘 다 아닌데 `<목록>` 이 없거나 0바이트거나, `codex_failed` 를 읽을 수 없거나, `findings` 가 목록이 아니다 — `codex-wait` 펜스를 다시
   돌린다. `DONE` 이면 그 줄이 댄 원문에서 `<목록>` 을 다시 옮긴다. 옮기지 못하면 병합하는 대신 4 의 판정 실패 질문으로 간다(알리는 사유는
   codex 의 지적을 읽지 못했다는 것이다). `FAILED` 면 원문이 없으니 위의 실패다.
+  원문이 있는데 목록이 깨졌으면 여기와 4 가 `codex-review.md` 의 「실패」 절과 「재비판에 넘긴 뒤에는 목록을 고치지 않는다」 보다 앞선다.
 
 **2.5 merge + key** — 이번 라운드의 codex 가 `STARTED` 였고 `FAILED` 로 끝나지 않았으면, 합치기 바로 앞에서 `wait` 펜스를 한 번 더 돌려 늘어난 답이
 있는지 본다(`codex-review.md` 의 「흐름」 4). 그다음 비평자 `<k>` 명(+가용·성공 시 codex)의 findings를 dedup하고 dedup_key를 주입해 몫 폴더의
@@ -352,8 +353,10 @@ QG_ADV_VERDICTS_<8 hex>
   알려 원인(adversarial 실패인지 findings 로드 실패인지 소스 유실인지)을 알 수 있게 한다. `adversarial_slot` 이
   `끝 값 없음` · `읽지 못함` 이면 그 값도 알린다.
   - **묻기 전에** 깨진 파일을 찾는다 — `degraded_reason` 만으로 정하지 않는다(반박자도 실패했으면 `adversarial` 만 나온다). 병합 원본의
-    `sources_failed`(비평자와 codex 쪽에서 잃은 수)와 이번 라운드의 비평자 파일 `<k>` 개, `--codex` 로 실은 `<목록>` 을 본다. 없는 파일,
-    지적의 목록으로 읽히지 않는 파일, 항목이 키와 값의 묶음이 아닌 파일이 깨진 파일이다.
+    `sources_failed`(비평자와 codex 쪽에서 잃은 수)와 이번 라운드의 비평자 파일 `<k>` 개, `--codex` 로 실은 `<목록>` 을 본다. 깨진 파일은
+    이렇다: 없다, 파일 전체가 지적의 목록으로 읽히는 YAML 하나가 아니다(펜스 줄이나 다른 글이 섞였거나 `findings:` 에 값이 없다), 키와
+    값의 묶음이 아닌 항목이 있다, 비평자 파일인데 `meta:` 나 `codex_failed` 가 있다. `sources_failed` 가 0 보다 큰데 codex 의 `<목록>` 이
+    멀쩡하거나 싣지 않았으면 비평자 파일이 깨진 것이다. 어느 비평자인지 가릴 수 없으면 모두 깨진 것으로 본다.
   - codex 의 `<목록>` 이 깨졌으면 `codex-wait` 펜스의 `DONE` 줄이 댄 원문에서 다시 옮긴다. 여기서든 2 에서든 옮기지 못했으면 codex 의
     지적을 읽지 못했다고 알리고 질문에 갈래 **codex 없이 이어 가기** 를 더한다. 다른 경우에는 이 갈래를 내지 않는다. 고르면 이 라운드의
     2.5 를 `codex-wait` 와 `--codex` 없이 돈다.

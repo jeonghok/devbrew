@@ -290,12 +290,18 @@ assert_contains "$(step 2. 2.5)" '원문이 있어도' "2: codex_failed: true �
 assert_contains "$LIST" '`codex-wait`' "2: 읽을 수 없는 목록은 codex-wait 로 원문을 찾는다"
 assert_contains "$LIST" '다시 옮긴다' "2: 읽을 수 없는 목록은 원문에서 다시 옮긴다"
 assert_contains "$LIST" '4 의 판정 실패 질문' "2: 다시 옮기지 못하면 묻는다"
+assert_grep "$(step 2. 2.5 | tr '\n' ' ' | tr -s ' ')" '여기와 4 가 `codex-review\.md`[^.]*「실패」[^.]*「재비판에 넘긴 뒤에는[^.]*앞선다' "2: 원문이 있는 깨진 목록은 이 본문이 codex-review.md 보다 앞선다"
 assert_contains "$(step 2.5 3.)" '묻지 않고 빼지 않는다' "2.5: 읽을 수 없는 목록을 묻지 않고 빼지 않는다"
+
+# 펜스 줄까지 저장한 비평자 파일은 합성 스크립트가 잃은 것으로 센다.
+assert_contains "$(step 1. 2.)" '펜스 줄' "1: 비평자의 답은 펜스 줄 없이 저장한다"
 
 # 판정 실패 뒤의 재시도 — 어디서 다시 시작하나.
 RETRY="$(step 4. 4b. | sed -n '/묻기 전에/,$p' | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$RETRY" '`sources_failed`' "4 재시도: 병합 원본의 sources_failed 를 본다"
 assert_contains "$RETRY" '`degraded_reason` 만으로 정하지 않는다' "4 재시도: degraded_reason 만으로 정하지 않는다"
+assert_grep "$RETRY" '`sources_failed` 가 0 보다 큰데[^.]*비평자 파일이 깨진 것' "4 재시도: codex 쪽이 멀쩡한데 잃은 것이 있으면 비평자 파일이 깨진 것이다"
+assert_grep "$RETRY" '가릴 수 없으면[^.]*모두' "4 재시도: 어느 비평자인지 가릴 수 없으면 모두 다시 부른다"
 assert_grep "$RETRY" '비평자 파일이 있으면[^.]*그 비평자만' "4 재시도: 깨진 비평자부터 다시 부른다"
 assert_grep "$RETRY" '반박자만 실패[^.]*2\.5 부터' "4 재시도: 반박자만 실패했으면 병합부터"
 assert_grep "$RETRY" 'codex 는 다시 띄우지 않' "4 재시도: 도는 codex 를 다시 띄우지 않는다"
