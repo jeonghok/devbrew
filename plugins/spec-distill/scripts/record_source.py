@@ -246,7 +246,8 @@ def with_note(brief_text: str) -> str:
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
 def _err(msg: str) -> int:
-    print("[record_source] %s" % msg, file=sys.stderr)
+    """사유를 한 줄로 낸다 — 사유에 실린 경로에 줄바꿈이 있어도 줄이 나뉘지 않는다."""
+    print("[record_source] %s" % " ".join(msg.splitlines()), file=sys.stderr)
     return 2
 
 

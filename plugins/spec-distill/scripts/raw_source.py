@@ -432,7 +432,8 @@ def _write_atomic(path: Path, text: str) -> None:
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
 def _err(msg: str) -> int:
-    print("[raw_source] %s" % msg, file=sys.stderr)
+    """사유를 한 줄로 낸다 — 사유에 실린 경로에 줄바꿈이 있어도 줄이 나뉘지 않는다."""
+    print("[raw_source] %s" % " ".join(msg.splitlines()), file=sys.stderr)
     return 2
 
 
@@ -500,7 +501,7 @@ def main(argv: "list[str] | None" = None) -> int:
     try:
         return _cmd_locate(a) if a.cmd == "locate" else _cmd_place(a)
     except (ValueError, OSError) as exc:   # StateUnreadable · SectionsUnreadable · PlaceRefused · 인자 꼴 · 읽을 수 없는 경로
-        return _err(" ".join(str(exc).splitlines()))
+        return _err(str(exc))
 
 
 if __name__ == "__main__":

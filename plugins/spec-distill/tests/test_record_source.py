@@ -455,6 +455,11 @@ class CheckCli(RepoCase):
         self.assertEqual((cp.returncode, cp.stdout), (0, "record-source: LOADABLE\n"))
         self.assertEqual(cp.stderr, "")
 
+    def test_newline_in_path_stays_on_the_reason_line(self):   # 거절한 경로의 둘째 줄이 판결처럼 보이지 않는다
+        for cp in (run_check(self.root, "--record", "a\nrecord-source: LOADABLE"),
+                   run_place(self.root, "--interview", "missing\nfile.md")):
+            self.assertEqual((cp.returncode, len(cp.stderr.splitlines()), cp.stdout), (2, 1, ""), cp.stderr)
+
     def test_absolute_path_is_accepted(self):
         put(self.root, REC_REL, REC)
         cp = run_check(self.root, "--record", os.path.join(self.root, REC_REL))

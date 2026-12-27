@@ -273,6 +273,13 @@ class InterviewMode(RepoCase):
         self.assertIn("[raw_source]", cp.stderr)
         self.assertNotIn("raw-source:", cp.stdout)
 
+    def test_place_missing_file_with_newline_in_name_is_one_line(self):
+        cp = subprocess.run([sys.executable, RAW, "place", "--interview", "missing\nfile.md"], cwd=self.repo,
+                            capture_output=True, text=True, encoding="utf-8",
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual((cp.returncode, len(cp.stderr.splitlines()), cp.stdout), (2, 1, ""), cp.stderr)
+        self.assertIn("missing file.md", cp.stderr)
+
     def test_unreadable_path_is_one_line(self):
         """파일 검사가 OSError 를 내는 경로 — 300자 이름, 권한 0 인 폴더 안(root 로 돌면 뒤의 것은 건너뛴다)."""
         long = "a" * 300 + ".md"

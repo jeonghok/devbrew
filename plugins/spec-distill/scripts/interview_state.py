@@ -129,6 +129,12 @@ def foreign_tree_reason(path: str, cwd: str | None) -> str | None:
     return None if same else "지금 작업 트리 {0} 밖이다".format(real_cwd_root)
 
 
+def reject(arg: str, why: str) -> int:
+    """거절 판결 줄을 내고 rc 2 를 돌려준다. 인자의 줄바꿈은 접는다 — 인자의 둘째 줄이 마지막 줄(판결)로 읽히지 않는다."""
+    print(" ".join("context-state: REJECT {0} ({1})".format(arg, why).splitlines()))
+    return 2
+
+
 def refuse_seed(arg: str, cwd: str | None) -> int:
     """옛 seed 로 부른 진입 — 시작하지 않고, 그 seed 로 시작한 끝나지 않은 상태 파일을 `candidate:` 로 알린다. 쓰는 것은 없다.
     작업 트리를 확인하지 못했거나 seed 가 링크 · 지금 작업 트리 밖이면 후보를 찾지 않는다. 다른 작업 트리의 seed 면 그 트리에서
@@ -146,8 +152,7 @@ def refuse_seed(arg: str, cwd: str | None) -> int:
         rel, _why = tree_rel(arg, cwd)
         for c in resume_candidates(arg, rel) if rel is not None else []:
             print("candidate: {0}".format(c))
-    print("context-state: REJECT {0} ({1})".format(arg, SEED_REFUSED.format(how)))
-    return 2
+    return reject(arg, SEED_REFUSED.format(how))
 
 
 def seed_value(seed: str, cwd: str | None) -> str:
@@ -210,24 +215,19 @@ def cmd_entry(a) -> int:
             said = unchecked_tree_reason(arg, cwd) if why in OUTSIDE_REASONS and not is_git else None
             if said:   # git 이 거부하면 루트가 cwd 자신이라, 그 밖에 있어도 작업 트리 밖인지는 모른다
                 why = "작업 트리를 확인하지 못했다 — {0}".format(said)
-            print("context-state: REJECT {0} ({1})".format(arg, why))
-            return 2
+            return reject(arg, why)
         why = unsafe_name(abs_arg, root)
         if why:
-            print("context-state: REJECT {0!r} ({1})".format(arg, why))
-            return 2
+            return reject(repr(arg), why)
         why = sibling_reason(abs_arg, root)
         if why:
-            print("context-state: REJECT {0} ({1})".format(arg, why))
-            return 2
+            return reject(arg, why)
         fm = frontmatter_scalars(abs_arg)
         have = None if fm is None else fm.get("type")
         if not kind_matches(have, CONTEXT_STATE):
-            print("context-state: REJECT {0} (type: {1})".format(arg, have or "없음"))
-            return 2
+            return reject(arg, "type: {0}".format(have or "없음"))
         if os.path.exists(abs_arg[:-len(".state.md")] + ".md"):
-            print("context-state: REJECT {0} (이미 끝난 컨텍스트 쌓기다 — brief 가 있다)".format(arg))
-            return 2
+            return reject(arg, "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
         print("context-state: RESUME {0}".format(abs_arg))
         return 0
     leg = legacy_state(a.session, a.cwd)
@@ -237,20 +237,16 @@ def cmd_entry(a) -> int:
     if arg and record_source.is_record(arg):
         said = unchecked_tree_reason(arg, a.cwd)
         if said:
-            print("context-state: REJECT {0} (작업 트리를 확인하지 못했다 — {1})".format(arg, said))
-            return 2
+            return reject(arg, "작업 트리를 확인하지 못했다 — {0}".format(said))
         rel, why = tree_rel(arg, a.cwd)
         if rel is None:
-            print("context-state: REJECT {0} (기록 파일이 링크이거나 작업 트리 밖이다 — {1})".format(arg, why))
-            return 2
+            return reject(arg, "기록 파일이 링크이거나 작업 트리 밖이다 — {0}".format(why))
         why = foreign_tree_reason(arg, a.cwd)
         if why:   # 다른 작업 트리의 기록 — 상태 파일은 이 트리에 생겨 끝낼 때 그 기록을 못 찾거나 엉뚱한 기록을 싣는다
-            print("context-state: REJECT {0} (기록 파일이 다른 작업 트리에 있다 — {1})".format(arg, why))
-            return 2
+            return reject(arg, "기록 파일이 다른 작업 트리에 있다 — {0}".format(why))
         why = nongit_record_reason(arg, a.cwd)
         if why:   # 진입이 받은 기록은 끝맺음이 같은 파일로 찾아야 한다
-            print("context-state: REJECT {0} (기록 파일이 의도 폴더 바로 아래에 있지 않다 — {1})".format(arg, why))
-            return 2
+            return reject(arg, "기록 파일이 의도 폴더 바로 아래에 있지 않다 — {0}".format(why))
         cands = resume_candidates(arg, rel, record_source.STATE_KEY)
         if cands:
             for c in cands:
