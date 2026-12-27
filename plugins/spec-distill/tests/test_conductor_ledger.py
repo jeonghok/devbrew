@@ -540,7 +540,7 @@ class SessionDefault(Repo):
             self.assertIn("세션 번호를 얻지 못했다", out, cmd)
         self.assertEqual((self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes()), before)
 
-    def test_resolver_english_line_is_not_shown(self):
+    def test_resolver_line_is_not_shown(self):
         self.env()
         script = str(Path(L.__file__).resolve())
         clean = {k: v for k, v in os.environ.items() if k not in self.ENV_KEYS}
@@ -551,7 +551,7 @@ class SessionDefault(Repo):
             p = subprocess.run(args, capture_output=True, encoding="utf-8", env=clean)
             self.assertEqual(p.returncode, 3, p.stderr)
             self.assertIn("세션 번호를 얻지 못했다", p.stdout)
-            self.assertNotIn("session_id unresolved", p.stdout + p.stderr, repr(given))
+            self.assertNotIn("세션 id 를 환경 변수에서 찾지 못했다", p.stdout + p.stderr, repr(given))
 
     def test_explicit_session_wins(self):
         self.env(DEVBREW_SPEC_DISTILL_SESSION_ID="session-plan1-a")

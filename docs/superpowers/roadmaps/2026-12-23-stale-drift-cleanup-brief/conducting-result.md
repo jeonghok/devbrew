@@ -154,7 +154,7 @@
 | 14-RC9 | 레포 설정의 옛 키 `interview_dir` 를 읽는다 | shared/settings/repo_defaults.py:380 | 닫음 | 옛 키를 쓰는 다른 레포에 알림을 주는 길이다. 걷으면 그 레포의 기록 폴더가 말없이 바뀔 수 있다 | 닫음 |
 | 14-RC24 | 옛 재분해 이력 줄과 번호 없는 위험 줄을 읽는다 | shared/settings/roadmap_model.py:283 | 지움 | 옛 재분해 이력 한 줄을 읽는 갈래를 걷는다(사용자 2026-12-25). 이 레포의 로드맵에 그런 줄이 없고, 읽은 값을 쓰는 운영 코드도 없다. 번호 없는 위험 줄은 지금 상태 파일도 쓰는 꼴이라 남긴다 | PR 2 뒷부분 |
 | 14-RC16 | 지금 쓰는 형식을 코드와 글이 「옛 형식」 이라 부른다 | SD/scripts/merge_prep.py:341 외 | 닫음 | 새 형식을 기본으로 켜는 일이 지휘 맥락 경제 E5 에 잡혀 있어, 이름을 바꾸면 곧 다시 바꾼다. 「옛 형식」 갈래를 걷을 대상으로 세지 않는다 | 닫음 |
-| 12-RC14 · 11-RC24 | 어느 지시서도 부르지 않는 명령이 있다: `ledger pr-handoffs` · `roadmap_write.py migrate` · `conductor_state.py path/show` · `conductor_toc.py files/step` | SD/scripts/conductor_ledger.py:2536 외 | 닫음 | `pr-handoffs` 는 42-RC6 에서 쓸지 본다. `migrate` 는 옛 로드맵을 옮길 R5 가 쓸 수 있다. 나머지는 사람이 상태를 볼 때 쓰는 명령이고 틀린 말을 하지 않는다 | 닫음 |
+| 12-RC14 · 11-RC24 | 어느 지시서도 부르지 않는 명령이 있다: `ledger pr-handoffs` · `roadmap_write.py migrate` · `conductor_state.py path/show` · `conductor_toc.py files/step` | SD/scripts/conductor_ledger.py:2536 외 | 닫음 | `pr-handoffs` 는 42-RC6 에서 쓸지 본다. `migrate` 는 지움 — E6 둘째 PR, 사용자 2026-12-27. 나머지는 사람이 상태를 볼 때 쓰는 명령이고 틀린 말을 하지 않는다 | 닫음 |
 | 11-RC26 | `--merge` · `--head` 는 테스트만 쓴다 | SD/scripts/merged_pr_range.py | 닫음 | 손으로 범위를 볼 때 쓰는 옵션이다. 해가 없다 | 닫음 |
 | 12-RC16 | Lookout 수집기 다섯을 부르는 곳이 `main` 에 없다 | SD/scripts/lookout_collect.py 외 | 닫음 | #495 의 화면이 부른다. 지우지 않는다 | 닫음 |
 | 12-RC24 · 26-RC30 | 끝난 단계 낱말 쌍이 여러 파일에 따로 적혀 있다 | SD/scripts/roadmap_status.py:79 · conductor_ledger.py:74 · conductor_branch.py:49 · control_plane.py:54 · roadmap_write.py:374 · deferral.py:133(글) · shared/settings/roadmap_model.py:743 | 고침 | `roadmap_model` 의 이름 하나를 가져다 쓴다. 시각 꼴과 작업 폴더 목록 해석은 그대로 둔다 | PR 2 뒷부분 |

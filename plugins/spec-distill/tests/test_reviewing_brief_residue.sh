@@ -161,7 +161,7 @@ sys.path.insert(0, sys.argv[1])
 import state_path, docreview_state
 for s in sys.argv[4:]:
     os.environ["DEVBREW_SPEC_DISTILL_SESSION_ID"] = s
-    if state_path.resolve_session_id(None) != s:
+    if state_path.resolve_session_id() != s:
         print("BAD", s)
     try:
         print("DIR", s, docreview_state.state_dir_for(sys.argv[2] + "/" + s + "/.claude/spec-distill", sys.argv[3]))

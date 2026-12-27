@@ -12,7 +12,6 @@
                           (--approval 은 create · update 에서 여러 번 줄 수 있다. team 형식이면 있던 과제의 INTENT.md 는
                           다시 쓰지 않고, 목표 · 범위 · 지시 원문 범위가 바뀐 과제는 손으로 고칠 글을 낸다)
   roadmap_write.py extract --roadmap <로드맵>     로드맵 블록 · 묶음에서 분해안 표를 뽑아 낸다(쓰지 않는다)
-  roadmap_write.py migrate --roadmap <로드맵>     로드맵 블록을 새 형식으로 다시 쓴다(재분해 이력은 그대로)
   roadmap_write.py original --brief <brief> --out <로드맵 폴더> [--framing-audit <경로>]
                           team 형식의 원자료 사본(original.md)을 만들거나 끝에 덧붙인다(분해안을 쓰기 전에 부른다).
                           audit 은 brief 경로의 `.md` 를 `.audit.md` 로 바꾼 파일이다
@@ -56,8 +55,8 @@ import team_check  # noqa: E402
 import team_layout  # noqa: E402
 import team_write  # noqa: E402
 from roadmap_model import (  # noqa: E402
-    DATE_RE, FormatError, brief_risk_numbers, brief_section, brief_universe, frontmatter, id_sort_key, parse_roadmap,
-    quotes, section_body, strip_quotes, unquote)
+    DATE_RE, FormatError, brief_risk_numbers, brief_section, brief_universe, frontmatter, id_sort_key, section_body,
+    strip_quotes, unquote)
 from state_path import git_tree  # noqa: E402
 
 RS = Path(__file__).resolve().parent / "roadmap_status.py"
@@ -531,76 +530,6 @@ def cmd_update(a) -> int:
     return EXIT_TODO if todo else 0
 
 
-SCOPE_PREFIX = "- 범위: "
-
-
-def migrated_text(old_text: str, read_bundle=None) -> str:
-    """블록의 `- 범위: 한다 … / 안 한다 …` 한 줄만 하위 항목 꼴로 바꾸고 나머지 글자는 그대로 둔다.
-
-    바꿀 수 없는 범위 줄(한다 · 안 한다 가 한 번씩이 아닌 꼴)이나 옮긴 뒤 블록 칸이 달라지는 경우는 Refused.
-    `read_bundle` 은 옛 호출 꼴과 맞추려고 받을 뿐 쓰지 않는다 — 묶음 파일은 읽지도 고치지도 않는다."""
-    _meta, blocks_before, _rec, _risk, errors = parse_roadmap(old_text)
-    if errors:
-        raise Refused("로드맵 형식 오류가 있어 옮기지 않는다 — %s" % " / ".join(errors))
-    lines = old_text.splitlines(keepends=True)
-    start = next((i for i, l in enumerate(lines) if l.rstrip("\r\n") == "## 에픽"), None)
-    if start is None:
-        raise Refused("`## 에픽` 절이 없다")
-    end = next((j for j in range(start + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
-    out, block = list(lines[:start + 1]), None
-    for line in lines[start + 1:end]:
-        body = line.rstrip("\r\n")
-        eol = line[len(body):]
-        if body.startswith("### "):
-            block = body[4:].split(" — ", 1)[0]
-        elif block is not None and body.startswith(SCOPE_PREFIX):
-            value = body[len(SCOPE_PREFIX):]
-            if not R.SCOPE_RE.fullmatch(value) or value.count(" / 안 한다 ") != 1:
-                raise Refused("%s 의 범위가 `한다 … / 안 한다 …` 한 번씩이 아니라 옮길 수 없다: %r" % (block, value))
-            m = R.SCOPE_RE.fullmatch(value)
-            out.extend(["- 범위:" + eol, "  - 한다: " + m.group(1) + eol, "  - 안 한다: " + m.group(2) + eol])
-            continue
-        out.append(line)
-    new_text = "".join(out + lines[end:])
-    lost = set(quotes(old_text)) - set(quotes(new_text))
-    if lost:
-        raise Refused("옮기면 원문 인용이 사라진다 — %s" % " · ".join(sorted(lost)))
-    after = parse_roadmap(new_text)
-    blocks_after = after[1]
-    if after[4] or [b["id"] for b in blocks_before] != [b["id"] for b in blocks_after]:
-        raise Refused("옮긴 로드맵을 되읽으니 형식이 달라졌다 — %s" % " / ".join(after[4]))
-    for x, y in zip(blocks_before, blocks_after):
-        fx, fy = dict(x["fields"]), dict(y["fields"])
-        for f in (fx, fy):
-            if isinstance(f.get("범위"), list):
-                f["범위"] = R.scope_text(f["범위"])
-        if x["title"] != y["title"] or fx != fy:
-            raise Refused("%s 블록의 칸이 옮기기 전과 다르다" % x["id"])
-    return new_text
-
-
-def cmd_migrate(a) -> int:
-    roadmap = Path(os.path.realpath(a.roadmap))
-    top = git_top(roadmap)
-    rdir = roadmap.parent
-    old_text = read(roadmap, keep_newlines=True)
-    new_text = migrated_text(old_text, lambda n: read(rdir / n) if (rdir / n).is_file() else None)
-    if new_text == old_text:
-        print("[spec-distill] 옮길 것이 없다 — 블록이 이미 새 형식이다")
-        return 0
-    txn = Txn()
-
-    def body():
-        txn.write(roadmap, new_text)
-        reasons = validate(top, roadmap)
-        if reasons:
-            raise Refused("검증 실패 — %s" % " / ".join(reasons))
-
-    run_txn(txn, body)
-    print("[spec-distill] 로드맵 블록을 새 형식으로 옮겼다: %s — 재분해 이력은 옮기지 않았다" % rel(top, roadmap))
-    return 0
-
-
 def check_counts(brief: str, audit: str, table_text: str) -> dict:
     """분해안 표의 미배정 · 고아 · 모르는 번호(정렬된 목록). 셈은 roadmap_status 와 같다. 셀 수 없으면 FormatError ·
     TableError."""
@@ -678,8 +607,6 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--plan-table")
     e = sub.add_parser("extract")
     e.add_argument("--roadmap", required=True)
-    m = sub.add_parser("migrate")
-    m.add_argument("--roadmap", required=True)
     u = sub.add_parser("update")
     for flag in ("--roadmap", "--brief", "--audit", "--plan-table", "--date", "--change"):
         u.add_argument(flag, required=True)
@@ -712,7 +639,7 @@ def cmd_job(a) -> int:
     return {"new": team_write.cmd_job_new, "sync": team_write.cmd_job_sync}[a.job_cmd](a, sys.modules[__name__])
 
 
-COMMANDS = {"check": cmd_check, "create": cmd_create, "update": cmd_update, "extract": cmd_extract, "migrate": cmd_migrate,
+COMMANDS = {"check": cmd_check, "create": cmd_create, "update": cmd_update, "extract": cmd_extract,
             "original": cmd_original, "job": cmd_job}
 
 

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+- **세션 id 를 찾지 못했을 때의 줄을 지금 동작에 맞췄다** — `state_path.py session-id` 가 표준 오류로 내는 줄이 「[spec-distill] 세션 id 를 환경 변수에서 찾지 못했다」 다. 전에는 이제 없는 훅의 입력과 상태 쓰기를 말했다. 종료 코드 1 과 빈 표준 출력은 그대로다.
+
+### Removed
+- **`roadmap_write.py migrate`** — 옛 로드맵 블록의 `- 범위:` 한 줄을 하위 항목 꼴로 바꾸던 명령이다. 부르는 곳이 없어 지웠다. 이제 부르면 사용법 오류(종료 코드 2)다. 한 줄로 적힌 옛 범위는 전처럼 읽는다.
+
 ### Fixed
 - **UTF-8 이 아닌 로캘에서도 문서 리뷰 엔진의 스크립트 셋이 경로와 결과를 바르게 낸다** — `docreview_state.py` · `docreview_route.py` · `docreview_anchor.py` 는 로캘과 상관없이 표준 출력과 표준 오류를 UTF-8 로 낸다. 전에는 `en_US.ISO8859-1` · `ko_KR.eucKR` 에서 `prepare-recritic` · `finalize` · 결과 글(`gate --render`)이 `text_encoding_invalid` 로 끝났다. `finalize` 는 원장을 저장한 뒤에 멈춰, 다음 `gate` 가 검증되지 않은 라운드를 정상으로 냈다. 한글이 든 상태 폴더의 경로는 ISO8859-1 에서 `text_encoding_invalid` 로 끝났고 EUC-KR 에서는 EUC-KR 바이트로 나갔다.
 - **로캘의 글자표로 풀린 인자의 경로를 원래 바이트로 낸다** — 인자를 로캘의 글자표로 푸는 환경에서는 `docreview_state.py state-dir-for` 가 한글이 든 상태 폴더의 경로를 깨진 글자로 내고도 종료 코드 0 으로 끝났다. 이제 `docreview_state.py` · `docreview_route.py` · `docreview_anchor.py` 가 결과와 거부 줄의 경로 칸, 전문 파일의 경로를 받은 바이트로 낸다. macOS 는 인자를 늘 UTF-8 로 풀어 해당하지 않는다. 인자가 latin-1 로 풀린 상태를 흉내 내 확인했고, 리눅스에서 돌려 보지는 않았다.

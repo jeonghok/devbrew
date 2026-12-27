@@ -103,8 +103,8 @@ def session_or_fail(given: Optional[str]) -> str:
     """--session 을 비지 않은 글로 받았으면 그대로, 없거나 비면 이 세션의 번호. 얻지 못하면 기계 상태를 쓰기 전에 Fail(3)."""
     if given:
         return given
-    with contextlib.redirect_stderr(io.StringIO()):   # 해결자의 영어 줄은 사람에게 내지 않는다
-        sid = resolve_session_id(None)
+    with contextlib.redirect_stderr(io.StringIO()):   # 해결자의 줄은 내지 않는다 — 아래 Fail 이 할 일까지 알린다
+        sid = resolve_session_id()
     if not sid:
         raise Fail(3, "세션 번호를 얻지 못했다 — --session 을 주거나 Claude Code 세션 안에서 부른다. 기계 상태를 쓰지 않았다")
     return sid
