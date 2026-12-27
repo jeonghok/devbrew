@@ -418,7 +418,7 @@
 
 - [ ] **Step 2: 판과 기록을 본다.** `git diff origin/main --name-only` 에 `plugin.json` 이 없다. 두 `CHANGELOG.md` 에 `## [Unreleased]` 가 있다. 지우거나 줄인 확인이 승인된 표에 있고, 상대 없이 사라진 것은 `docs/removed-tests.md` 에 있다.
 
-- [ ] **Step 3: 브랜치 전체를 리뷰한다.** 리뷰 글에 설계의 `## Acceptance Criteria` 를 그대로 싣는다. AC 마다 한 줄 `AC1: 구현됨 — 근거`(구현됨 · 미룸 · 빠짐)로 답하게 해 git 이 추적하지 않는 `$TMPDIR/ac-report.md` 에 적는다. AC1–AC8 · AC10 · AC14 는 #583 이 받았으므로 그 자리가 이 PR 뒤에도 그대로인지 본다. 함께 묻는다.
+- [ ] **Step 3: 브랜치 전체를 리뷰한다.** 리뷰 글에 설계의 `## Acceptance Criteria` 를 그대로 싣는다. AC 마다 한 줄 `AC1: 구현됨 — 근거`(구현됨 · 미룸 · 빠짐)로 답하게 해 git 이 추적하지 않는 `$TMPDIR/ac-report.md` 에 적는다. AC1 · AC2 · AC3 · AC4 · AC5 · AC6 · AC7 · AC8 · AC10 · AC14 는 #583 이 받았으므로 그 자리가 이 PR 뒤에도 그대로인지 본다. 함께 묻는다.
   - 설계 `## 있는 것 검토` 가 고른 것을 실제로 썼는가. 같은 것을 다시 만들지 않았는가(`git_tree` · `stdout_utf8` · `to_newlines` · `unchecked_tree_reason`).
   - 비밀값 · 믿지 않는 입력 · 리뷰어의 도구 제한에 관한 문장의 범위가 줄지 않았는가. 앞뒤 글을 나란히 놓고 답한다.
   - 과제 사이의 이음매: 과제 3 의 「셀 수 없음」 줄을 읽는 글 · 과제 8 이 바꾼 표지를 찾는 다른 테스트.
