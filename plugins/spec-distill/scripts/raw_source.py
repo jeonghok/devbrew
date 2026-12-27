@@ -342,26 +342,20 @@ def unloadable_line(problems: "list[tuple[str, int, str]]") -> str:
 
 # ── 리뷰 번들 블록 ───────────────────────────────────────────────────────────────
 
-_LIST_FENCE_RE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)+(?:`{3}|~{3})")   # 목록 항목으로 바로 여는 코드 블록
 _FENCE_CLOSE_RE = re.compile(r"^[ \t]*(?:`{3,}|~{3,})[ \t]*$")
 
 
 def _refuse_fenced_decision_heading(text: str) -> None:
-    """`section_body` 가 고를 `## 6` 제목 줄이 닫힌 코드 블록 안이면 `SectionsUnreadable` — 원문에 붙여 넣은 블록의 줄이다.
-    닫히지 않은 코드 블록 안이면 거절하지 않는다(닫지 않고 붙인 로그 뒤의 진짜 절). `section6.fence_spans_in` 은 목록 항목으로 연
-    블록을 보지 않아 그 뒤의 안팎이 뒤집힐 수 있다. 그렇게 여는 꼴의 줄이 앞에 있고 닫는 꼴의 줄이 뒤에 있으면 가르지 않고 거절한다 — 닫는 줄이
-    뒤에 없으면 닫힌 블록 안일 수 없고, 정직한 기록의 `## 6` 은 결정 줄만 있는 마지막 절이다."""
+    """`section_body` 가 고를 `## 6` 제목 줄이 닫힌 코드 블록 안일 수 있으면 `SectionsUnreadable` — 원문에 붙여 넣은 블록의 줄일 수 있다.
+    안팎은 재지 않는다. 목록 · 들여쓰기 · HTML 조각이 그 판정을 뒤집을 수 있다. 닫힌 블록 안이려면 앞에 코드 블록 표시가 든 줄, 뒤에
+    닫는 줄이 반드시 있으므로 둘 다 있을 때만 거절한다. 정직한 기록의 `## 6` 은 결정 줄만 있는 마지막 절이라 뒤에 닫는 줄이 없다."""
     found = [i for i, ok in srl.heading_lines(text, srl.DECISION_HEADING) if ok]
     if not found:
         return
     lines, k = text.split("\n"), found[0]
-    if any(map(_LIST_FENCE_RE.match, lines[:k])) and any(map(_FENCE_CLOSE_RE.match, lines[k + 1:])):
-        raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안인지 확인하지 못했다 — 줄 %d. 목록 항목에서 코드 블록을 "
-                                 "여는 꼴의 줄이 앞에 있고, 코드 블록을 닫는 꼴의 줄이 뒤에 있다" % (srl.DECISION_HEADING, k + 1))
-    pos = sum(len(line) + 1 for line in lines[:k])
-    t = text + "\n"   # 끝 줄바꿈이 없으면 닫힌 블록과 닫히지 않은 블록의 끝이 같다
-    if any(a <= pos < b and b != len(t) for a, b in section6.fence_spans_in(t)):
-        raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안에 있다 — 줄 %d" % (srl.DECISION_HEADING, k + 1))
+    if any("```" in line or "~~~" in line for line in lines[:k]) and any(map(_FENCE_CLOSE_RE.match, lines[k + 1:])):
+        raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안인지 확인하지 못했다 — 줄 %d. 앞에 코드 블록 표시"
+                                 "(``` 나 ~~~)가 있고 뒤에 코드 블록을 닫는 꼴의 줄이 있다" % (srl.DECISION_HEADING, k + 1))
 
 
 def decision_lines(audit_text: str) -> "list[str]":
