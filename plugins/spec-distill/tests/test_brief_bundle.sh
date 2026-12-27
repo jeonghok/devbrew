@@ -17,7 +17,7 @@ want="$(env LC_ALL=en_US.UTF-8 python3 "$B" "$FX/interview-brief-valid.md" "$FX/
 for loc in en_US.ISO8859-1 ko_KR.eucKR; do
   if ! grep -qx "$loc" <<< "$have"; then printf '  SKIP: %s — locale -a 에 없다\n' "$loc"; continue; fi
   got="$(set -o pipefail; env -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>"$LOCERR" | shasum)"; rc=$?
-  [[ "$rc:$got" = "0:$want" ]] && ok "로캘 ${loc}: rc 0 이고 번들의 바이트가 UTF-8 로캘 때와 같다" || no "로캘 ${loc}: rc ${rc} — 번들이 UTF-8 로캘 때와 다르다: $(tail -n 3 "$LOCERR" | tr '\n' ' ')"
+  [[ "$rc:$got" = "0:$want" ]] && ok "로캘 ${loc}: rc 0 이고 번들의 바이트가 UTF-8 로캘 때와 같다" || no "로캘 ${loc}: rc ${rc} — 번들이 UTF-8 로캘 때와 다르다: $(tail -n 3 "$LOCERR" | LC_ALL=C tr '\n' ' ')"
 done
 rm -f "$LOCERR"
 
