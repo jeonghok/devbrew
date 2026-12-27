@@ -82,11 +82,9 @@ EOF
 chmod +x "$T/bin/ssh"
 export GH_LOG="$T/gh.log" GH_BODY_COPY="$T/body.sent"
 
-# gh 가 없는 PATH — git · python3 만 링크로 둔다.
-mkdir -p "$T/nogh"
-ln -s "$(command -v git)" "$T/nogh/git"
-ln -s "$(command -v python3)" "$T/nogh/python3"
-NOGH_PATH="$T/nogh:/usr/bin:/bin"
+# gh 가 없는 PATH — sink 가 gh 를 찾을 때까지 쓰는 도구만 링크로 둔다(리눅스는 gh 가 /usr/bin 에 있다).
+NOGH_PATH="$T/nogh"; mkdir -p "$NOGH_PATH"
+for c in bash git python3 cat dirname mktemp rm; do ln -s "$(command -v "$c")" "$NOGH_PATH/$c"; done
 
 OPEN_PR='7\tOPEN\thttps://github.com/o/r/pull/7\tmain\t@HEAD@\tfalse'
 # 확인 갈래의 gh 호출 두 줄(가짜 gh 기록 꼴 — 인자를 빈칸 하나로 잇는다).
