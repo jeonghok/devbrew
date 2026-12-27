@@ -129,7 +129,15 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                     want = want.replace("\n과제 경계마다 ", "\n" + SCOPE_LINE + "\n" + FIX_LINE + "\n과제 경계마다 ", 1)
             # 기준 커밋의 글은 「리더」 로 바꾸기 전의 낱말로 쓰였다 — 기준 글에만 같은 치환을 얹는다(지금 글에 옛 낱말이 돌아오면 붉다)
             want = re.sub(r"지휘(?:자|(?= 세션))", "리더", want)
-            self.assertEqual(fence_under(self.TEXT, heading), want, heading)
+            now = fence_under(self.TEXT, heading)
+            if heading == "### 계획 agent":   # 대조 줄 바로 뒤에 계획에 적는 경로의 규칙 줄 하나 — 자리와 수만 본다
+                lines = now.split("\n")
+                at = [i for i, l in enumerate(lines) if l.startswith("계획 문서는 커밋되므로 ")]
+                self.assertEqual(len(at), 1, heading)
+                self.assertTrue(lines[at[0] - 1].startswith('python3 "<SD>"/scripts/check_bundle_coverage.py --plan '), heading)
+                del lines[at[0]]
+                now = "\n".join(lines)
+            self.assertEqual(now, want, heading)
 
 
 POINTER = "team 형식 로드맵이면 `<SD>/references/conducting-team.md` 를 따른다"
