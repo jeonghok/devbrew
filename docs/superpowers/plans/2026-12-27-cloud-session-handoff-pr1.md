@@ -81,6 +81,8 @@
 
 ### Task 2: 건너뛴 테스트를 이름으로 낸다
 
+**AC:** AC3. 근거는 `tools/suite/test_suite_skipped.py` 다.
+
 **Files:**
 - Modify: `tools/suite/run_unittest_dir.py` · `tools/suite/run_one.sh` · `tools/suite/run-all.sh`
 - Modify: `tools/suite/test_suite_timing.py`(`RepoMixin.run_all`) · `tools/suite/test_suite_parallel.py`(`test_stop_leaves_no_process`)
@@ -189,6 +191,8 @@ printf '%s: x\n' <Step 4 표의 파일들> > "$TMPDIR/markers.txt" && SUITE_ONLY
 
 ### Task 3: `SKIPPED` 줄로 만든 목록을 받는다
 
+**AC:** AC4. 근거는 `tools/suite/test_suite_only_failed.py` 다.
+
 **Files:**
 - Modify: `tools/suite/run-all.sh`(`only_kind` · `only_present` · `add_py_dir` 와 그것을 부르는 반복문)
 - Test: `tools/suite/test_suite_only_failed.py`
@@ -243,6 +247,8 @@ def test_skipped_lines_round_trip(self):
 
 ### Task 4: 클라우드 환경을 갖추고 첫 실패 목록을 받는다 (클라우드 1번)
 
+**AC:** AC1 의 환경과 일반 계정.
+
 **Files:**
 - Create: `tools/cloud-env/setup.sh` · `tools/cloud-env/README.md`
 
@@ -287,6 +293,8 @@ def test_skipped_lines_round_trip(self):
 
 ### Task 5: 리눅스의 실패를 고친다
 
+**AC:** AC1 의 실패 고치기, AC2 의 둘째 문장(근거는 Step 4 의 맥 `SKIPPED` 줄).
+
 **Files:**
 - Modify: 아래 표의 파일과 `cloud-run-1.txt` 에 나온 파일
 
@@ -319,6 +327,8 @@ SUITE_ONLY_FAILED_FILE="$TMPDIR/changed.txt" bash tools/suite/run-all.sh
 
 ### Task 6: 다시 재고 기준에 견준다 (클라우드 1번, 실패가 남으면 그만큼 더)
 
+**AC:** AC1(근거는 Step 5 의 종료 코드와 `SUITE` 줄) · AC2(리더의 스위트 대조 판정) · AC5(PR 본문의 「다시 잰 값」. 설계문서의 절은 머지 뒤 첫 문서 변경에서 채운다).
+
 **Files:** 없음. 값은 PR 본문에 적는다.
 
 - [ ] **Step 1:** 품질 게이트와 리뷰에서 나온 고침까지 끝낸 뒤 `git fetch origin && git merge origin/main` 으로 기본 브랜치를 합친다. 이 끝 커밋이 AC1 과 AC2 의 커밋이다. 뒤에 커밋이 더해지면 다시 돌려야 하므로 순서를 지킨다.
@@ -339,13 +349,3 @@ SUITE_ONLY_FAILED_FILE="$TMPDIR/changed.txt" bash tools/suite/run-all.sh
   - 둘 다 넘으면 둘째 PR 을 따로 계획한다.
   - 하나라도 넘지 못하면 무엇이 모자랐는지 보이고 멈춘다. 첫 PR 은 그대로 머지할 수 있다.
   - 설계문서의 「다시 잰 값」 절은 이 PR 에서 채우지 않는다. 커밋이 더해지면 방금 끝난 두 확인이 그 끝의 것이 아니게 된다. 머지 뒤 첫 문서 변경(둘째 PR, 만들지 않으면 문서 PR)에서 PR 본문의 값을 옮기고, 리더에게 남은 일로 넘긴다.
-
-## AC 와 Task
-
-| AC | Task | 근거가 되는 것 |
-|---|---|---|
-| AC1 | 4 · 5 · 6 | Task 6 Step 5 의 `SUITE` 줄과 종료 코드 |
-| AC2 | 5 · 6 | 리더의 스위트 대조 판정 · Task 5 Step 4 의 맥 `SKIPPED` 줄 |
-| AC3 | 2 | `tools/suite/test_suite_skipped.py` |
-| AC4 | 3 | `tools/suite/test_suite_only_failed.py` |
-| AC5 | 6 | PR 본문의 「다시 잰 값」. 설계문서 절은 머지 뒤 첫 문서 변경에서 채운다 |
