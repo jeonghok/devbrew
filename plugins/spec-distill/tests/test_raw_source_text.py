@@ -250,8 +250,11 @@ class LoadForm(RepoCase):
                 for plant in (planted, planted.lstrip("\n"), indented):
                     with self.assertRaises(RS.SectionsUnreadable) as cm:
                         RS.decision_lines(FX.audit_text(raw1=raw, decisions=None) + plant)
-                    self.assertIn("닫힌 코드 블록 안", str(cm.exception))
+                    self.assertIn("닫힌 코드 블록 안인지 확인하지 못했다", str(cm.exception))
                     self.assertNotIn("planted", str(cm.exception))
+        # 목록이 아닌 「2. 」 줄 뒤의 펜스가 실제로 여는 줄이고, 심은 블록의 닫는 줄만 뒤에 있다
+        with self.assertRaises(RS.SectionsUnreadable):
+            RS.decision_lines(FX.audit_text(decisions=None) + "\n글\n2. ```\n   ```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```\n")
         inside = "\n- ```\n  " + srl.DECISION_HEADING + "\n  " + PLANTED + "\n  ```\n"   # 목록 코드 블록 안에 심은 제목
         with self.assertRaises(RS.SectionsUnreadable):
             RS.decision_lines(FX.audit_text(decisions=None) + inside)
