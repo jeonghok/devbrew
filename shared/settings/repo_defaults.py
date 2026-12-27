@@ -409,30 +409,41 @@ _origin_prefix = _rm.DEFAULT_REF.rsplit("/", 1)[0] + "/"   # refs/remotes/origin
 git_bin_dir = None   # 부르는 쪽이 찾은 git 의 폴더 — 있으면 PATH 앞에 둔다(conductor_ledger 가 정한다)
 
 
+def _call_git(cwd: str, args: tuple, where: str = "repo", timeout: float = 5, stderr=subprocess.DEVNULL, **extra_env):
+    """git 을 부른 결과(CompletedProcess). 시간 상한 안에 답이 없거나 git 을 못 부르면 SettingsError."""
+    env = dict(os.environ, **_GIT_ENV, **extra_env)
+    if git_bin_dir:
+        env["PATH"] = git_bin_dir + os.pathsep + env.get("PATH", "")
+    try:
+        return subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=stderr, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SettingsError("unreadable", where, "git 을 부르지 못했다(%s) — git 이 있는지, 레포 안에서 불렀는지 확인한다"
+                            % type(exc).__name__)
+
+
 def _git(cwd: str, *args: str, where: str = "repo", timeout: float = 5, allowed=GIT_ALLOWED) -> tuple:
     """(rc, stdout 바이트). 시간 상한 안에 답이 없거나 git 을 못 부르면 SettingsError — 「없음」으로 읽지 않는다."""
     if not args or args[0] not in allowed:
         raise ValueError("허용 밖 git 하위 명령: %r" % (args[:1],))
     if args[0] == "config" and args[1:2] != ("--get",):
         raise ValueError("git config 는 --get 꼴만 부른다: %r" % (args,))
-    env = dict(os.environ, **_GIT_ENV)
-    if git_bin_dir:
-        env["PATH"] = git_bin_dir + os.pathsep + env.get("PATH", "")
-    try:
-        proc = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise SettingsError("unreadable", where, "git 을 부르지 못했다(%s) — git 이 있는지, 레포 안에서 불렀는지 확인한다"
-                            % type(exc).__name__)
+    proc = _call_git(cwd, args, where, timeout)
     return proc.returncode, proc.stdout
 
 
 def _toplevel(cwd: str) -> str:
-    rc, out = _git(cwd, "rev-parse", "--show-toplevel")
-    top = out.decode("utf-8", "replace").strip()
-    if rc != 0 or not top:
+    """작업 트리 루트. 「git 레포가 아니다」 는 git 이 저장소를 찾지 못했다고 답했을 때만이고, 거부 같은 다른 실패는 git 의 말을 싣는다."""
+    proc = _call_git(cwd, ("rev-parse", "--show-toplevel"), stderr=subprocess.PIPE, LC_ALL="C")
+    top = proc.stdout.decode("utf-8", "replace").strip()
+    if proc.returncode == 0 and top:
+        return top
+    said = " ".join(proc.stderr.decode("utf-8", "replace").split())
+    # 괄호까지 본다 — 연결이 깨진 워크트리에서도 git 은 `not a git repository: <경로>` 라고 한다.
+    if "not a git repository (or any " in said:
         raise SettingsError("unreadable", "repo", "git 레포가 아니다: %s — 레포 안에서 부르거나 --root 로 레포를 준다" % cwd)
-    return top
+    raise SettingsError("unreadable", "repo", "작업 트리를 확인하지 못했다: %s — %s"
+                        % (cwd, said or "git rc %d, 출력 없음" % proc.returncode))
 
 
 def _outside_repo(base: str) -> bool:
