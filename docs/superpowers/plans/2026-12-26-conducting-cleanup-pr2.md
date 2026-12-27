@@ -24,10 +24,10 @@
 - `"python3"` 리터럴 금지 · 파일을 열 때 `encoding` 명시 · Python 3.9 문법만 · 새 실행 파일은 100755.
 - 로드맵 · 이슈 · push · PR · 머지는 리더와 사용자의 몫이다.
 - 테스트는 고친 파일을 덮는 것만, 한 번에 하나씩, 1분 부하가 25 아래일 때 시작한다. 앞에 `TMPDIR=<레포 밖의 임시 폴더>` 를 둔다. 레포 안의 `TMPDIR` 에서는 몇 칸이 거짓으로 실패한다.
-- 전체 스위트는 구현 중에 돌리지 않는다. 머지 전에 리더가 한 번 돌린다. 꼭 돌려야 하면 이 꼴로만 돌린다: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <담당자> --wait 1800 -- bash -c '<스위트 명령>'`
+- 전체 스위트는 구현 중에 돌리지 않는다. 머지 전에 리더가 한 번 돌린다. 꼭 돌려야 하면 이 꼴로만 돌린다: `python3 "<spec-distill 플러그인 폴더>"/scripts/suite_lock.py run --lock <본 checkout>/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <담당자> --wait 1800 -- bash -c '<스위트 명령>'`
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 뒤로 옮기기 · 기계 상태의 확인한 끝 절과 상태 브랜치 쓰기. 커밋은 pathspec 으로 한다.
 - 커밋 글: 한국어 Conventional Commits, `Spec: docs/superpowers/specs/2026-12-24-conducting-cleanup-design.md` 줄, 그 아래 `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. 과제의 커밋 걸음은 제목만 적는다.
-- 하위 agent 에게 보내는 글에는 위 스위트 줄 · 금지 줄과 `리더 모델: Opus 5.6` 을 그대로 싣는다. 띄울 때마다 `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 로 읽은 model · effort 를 함께 싣는다. skill 의 cheapest · fast · cheap 은 standard, standard · mid-tier 는 strong, most capable 은 top 으로 읽는다. light 는 사람이 말한 일에만 쓴다. 읽지 못하면 두 칸을 빼고 사유 줄을 보인다.
+- 하위 agent 에게 보내는 글에는 위 스위트 줄 · 금지 줄과 `리더 모델: Opus 5.6` 을 그대로 싣는다. 띄울 때마다 `python3 "<spec-distill 플러그인 폴더>"/scripts/model_tier.py tier <top|strong|standard|light> --leader "Opus 5.6"` 로 읽은 model · effort 를 함께 싣는다. skill 의 cheapest · fast · cheap 은 standard, standard · mid-tier 는 strong, most capable 은 top 으로 읽는다. light 는 사람이 말한 일에만 쓴다. 읽지 못하면 두 칸을 빼고 사유 줄을 보인다.
 
 ## Review Focus
 
@@ -500,7 +500,7 @@ echo hi
 - [ ] **Step 4: 설계의 `## 미룸` 표에 옮긴다.** 미룸 · 빠짐과, 리뷰가 뒤로 미룬 것마다 항목 · 이유 · 받는 곳. 뒤 묶음의 몫은 받는 곳을 `E7` 로 적는다.
 - [ ] **Step 5: 대조를 돌린다**
 
-Run: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-conducting-cleanup-design.md <보고 파일>`
+Run: `python3 "<spec-distill 플러그인 폴더>"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-conducting-cleanup-design.md <보고 파일>`
 Expected: 경고가 나오면 PR 을 만들기 전에 사용자에게 그대로 보인다.
 
 - [ ] **Step 6: 결과 파일에 적는다** — 고친 처분표 행과 커밋, 고치지 않은 행과 까닭, 돌린 테스트와 돌리지 않은 것.
