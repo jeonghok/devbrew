@@ -750,6 +750,40 @@ class TestRecord(Base):
                     got = self.run_in_locale(loc)
                     self.assertEqual(got[:2], (rc, ("\n".join(lines) + "\n").encode("utf-8")), got[2])
 
+    def test_child_reasons_are_whole_in_any_locale(self):
+        """하위 스크립트가 stderr 에 낸 사유도 STOP 줄에 온전히 실린다 — 깨지면 `roadmap-draft/SKILL.md` 가 글자로 보는
+        「링크를 거친다 (…)」 가 없어, 폴더 배치 문제인데 결과물을 고치라고 한다."""
+        def folder_link():
+            sp = self.repo / "docs" / "superpowers"
+            (sp / "real-roadmaps").mkdir(parents=True)
+            os.symlink(str(sp / "real-roadmaps"), str(sp / "roadmaps"))
+            return self.brief, ": 링크를 거친다 (docs/superpowers/roadmaps)\n"
+
+        def other_folder():
+            brief = Path(self.brief)
+            other = self.repo / "docs" / "다른 곳"
+            other.mkdir()
+            for f in (self.brief, self.audit, self.state):
+                shutil.copy(f, str(other / Path(f).name))
+            git(self.repo, "add", "-A")
+            git(self.repo, "commit", "-q", "-m", "other")
+            return str(other / brief.name), "의 부모는 docs/다른 곳/ 인데 정해진 폴더는 docs/iv/ 다(intent_dir)"
+
+        def no_default_branch():
+            git(self.repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+            return self.brief, "기본 브랜치 판정이 실패했다(repo_defaults.py default-branch rc "
+
+        for prepare in (folder_link, other_folder, no_default_branch):
+            self.build()
+            self.move_to_korean_folder()
+            brief, said = prepare()
+            whole = self.run_in_locale("en_US.UTF-8", args=["--brief", brief])
+            self.assertEqual(whole[0], 1, whole)
+            self.assertIn(said, whole[1].decode("utf-8"))
+            for loc in ("C", "en_US.ISO8859-1", "ko_KR.eucKR"):
+                with self.subTest(prepare.__name__, loc=loc):
+                    self.assertEqual(self.run_in_locale(loc, args=["--brief", brief])[:2], whole[:2])
+
     def test_raw_source_verdicts_are_utf8_in_any_locale(self):
         """`raw_source.py locate` 의 FOUND(한글 절대경로) · LOST 도 같다 — 깨지면 받은 쪽이 원문 파일을 찾지 못한다."""
         raw = SCRIPT.with_name("raw_source.py")
