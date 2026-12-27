@@ -444,6 +444,23 @@ class Critique(Fences):
                 self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
                 odd.unlink()
 
+    def test_a_folder_that_cannot_be_read_is_not_taken_for_not_started(self):
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        self.addCleanup(self.run_dir.chmod, 0o700)
+        for mode in (0o300, 0o600, 0):   # 목록을 볼 수 없음 · 안의 파일에 닿을 수 없음 · 둘 다
+            with self.subTest(oct(mode)):
+                self.run_dir.chmod(mode)
+                self.assertEqual(self.wait_round(1, 1), ["FAILED", "run_unknown"], self.err)
+                self.assertIn(str(self.run_dir), self.err)
+        self.run_dir.chmod(0o700)
+        with mock.patch.dict(os.environ, DEVBREW_QUALITY_GATES_DISABLE_CODEX="1"):
+            self.assertEqual(self.start_round(1, 2), ["UNAVAILABLE", "kill_switch"], self.err)
+        told = self.run_dir / "findings-t1-r2.yaml"
+        told.chmod(0)   # start 가 남긴 사유가 있는데 읽을 수 없다
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "run_unknown"], self.err)
+        self.assertIn(str(told), self.err)
+
     def test_an_earlier_run_is_closed_before_the_first_document_only(self):
         self.begin(1)
         self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)

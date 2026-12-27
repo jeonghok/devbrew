@@ -13,7 +13,7 @@
 #   finish       --session <id>                             끝 표시 artifact-critique/finished (UTC 시각 한 줄)
 #
 # 어디서 불러도 작업 트리 루트의 .claude/quality-gates/<id>/ 를 쓴다.
-# 종료 코드: 2 사용법(숫자가 아닌 번호 포함) · 1 리포나 몫 폴더가 없음, open · restart 가 앞 파일을 지우지 못함, 뒤 대상의 open 이 이번 비평의 열림 표시를 찾지 못함, finish 가 쓰지 못함 · merge 와 synth 는 부른 명령의 것.
+# 종료 코드: 2 사용법(숫자가 아닌 번호 포함) · 1 리포나 몫 폴더가 없음, open · restart 가 앞 파일을 지우지 못함, 뒤 대상의 open 이 믿을 수 있는 열림 표시를 찾지 못함, finish 가 쓰지 못함 · merge 와 synth 는 부른 명령의 것.
 #           codex-* 는 codex_review.py 를 불렀으면 0 이고, 그 종료 코드는 `codex rc=<n>` 줄에 있다.
 #           부르지 않고 판결을 냈으면 그 판결의 것이다(FAILED 1 · UNAVAILABLE 3).
 set -u
@@ -26,7 +26,11 @@ usage() {
   sed -n '/^#   open /,/^#   finish /s/^# *//p' "$0" >&2
   exit 2
 }
-no_folder() { echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다$1" >&2; exit 1; }
+no_folder() {
+  local stop="이 대상의 비평을 멈춘다"
+  [ "$CMD $T" != "open 1" ] || stop="비평 전체를 끝낸다"
+  echo "[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — $stop$1" >&2; exit 1
+}
 
 CMD="${1:-}"
 [ $# -gt 0 ] && shift
@@ -85,8 +89,9 @@ round_folder() {
 }
 codex_review() { ( cd "$TOP" && python3 -I -X utf8 "$S/codex_review.py" "$@" ); }
 
-# 열림 표시 artifact-critique/opened: 첫 대상의 open 이 앞 비평의 파일을 다 지웠다는 뜻이다. 뒤 대상은 이것이 있을 때만 연다.
-# 일부만 지우고 멈추면 이 표시도 지워져 있다. 이것까지 지우지 못했으면 앞 비평의 표시가 남으므로, 쓸 수 없는 자리의 표시는 믿지 않는다.
+# 열림 표시 artifact-critique/opened: 첫 대상의 open 이 앞 비평의 파일을 다 지우고 둔다. 어느 비평의 것인지는 담지 않는다.
+# 첫 대상의 open 이 지우기 전에 실패하면 끊긴 앞 비평의 표시가 그대로 남는다. 그때 뒤 대상을 막는 것은 본문이다 — 첫 대상이 실패하면 전체를 끝낸다.
+# 여기서는 권한 때문에 지우지 못한 것만 막는다: 일부만 지웠으면 표시도 지워져 있고, 하나도 지우지 못했으면 읽거나 쓸 수 없는 자리에 있다.
 open_folder() {
   target_number
   "$S/setup-qg.sh" --ensure --session-id "$SID" >/dev/null || no_folder ""
@@ -98,8 +103,8 @@ open_folder() {
         || no_folder "(앞 비평의 codex 파일을 지우지 못했다: $RD/codex)"
     fi
     mkdir "$AC" && : > "$AC/opened" || no_folder "(몫 폴더를 새로 만들지 못했다: $AC)"
-  elif [ ! -f "$AC/opened" ] || [ ! -w "$AC/opened" ] || [ ! -w "$AC" ] || [ -e "$AC/finished" ]; then
-    no_folder "(첫 대상의 open 이 이번 비평의 폴더를 열지 못했거나 돌지 않았다: $AC)"
+  elif [ ! -f "$AC/opened" ] || [ ! -w "$AC/opened" ] || [ ! -r "$AC" ] || [ ! -w "$AC" ] || [ -e "$AC/finished" ]; then
+    no_folder "(첫 대상의 open 이 둔 열림 표시가 없거나 믿을 수 없다: $AC/opened)"
   fi
   echo "artifact-critique-dir: $AC"
 }
@@ -142,31 +147,45 @@ codex_start() {
 # 끝나도(PENDING close) 남는다. `start` 가 실패하면 실행을 닫고 목록 자리에 사유만 남긴다(codex_review.py 의 write_failure).
 codex_standing() {   # codex_standing <첫 글> <목록>
   python3 -I -X utf8 -c '
-import glob, json, os, re, stat, sys
+import json, os, re, stat, sys
 prompt, out = sys.argv[1:]
 
 def text(path):
     if not stat.S_ISREG(os.lstat(path).st_mode):   # 레포가 심은 링크나 파이프는 열지 않는다
-        raise OSError(path)
+        raise ValueError(path)
     with open(path, encoding="utf-8") as fh:
         return fh.read()
 
+# 읽지 못해 난 오류는 잡지 않는다 — 까닭 한 줄로 끝나고 부른 쪽이 run_unknown 으로 답한다. 첫 글이 없을 때만 띄우지 않은 것이다.
+sys.excepthook = lambda kind, exc, _: print("[quality-gates] %s: %s" % (kind.__name__, exc), file=sys.stderr)
+try:
+    first = os.stat(prompt)
+except (FileNotFoundError, NotADirectoryError):
+    first = None
+if first is None or not stat.S_ISREG(first.st_mode):
+    print("FAILED not_started")
+    sys.exit()
 runs = []
-for path in glob.glob(os.path.join(glob.escape(os.path.dirname(prompt)), "run-*.json")):
-    if not re.fullmatch(r"run-[0-9a-f]{8}\.json", os.path.basename(path)) or os.path.islink(path):
+for name in os.listdir(os.path.dirname(prompt)):
+    path = os.path.join(os.path.dirname(prompt), name)
+    if not re.fullmatch(r"run-[0-9a-f]{8}\.json", name) or os.path.islink(path):
         continue   # codex_review.py 도 실행으로 세지 않는다
     try:
         run = json.loads(text(path))
     except (OSError, ValueError, RecursionError):
         run = None
     runs.append(run if isinstance(run, dict) else {})   # 읽지 못한 실행은 닫혔다고 보지 않는다
-written = os.stat(prompt).st_mtime
+written = first.st_mtime
 known = [r for r in runs if isinstance(r.get("prompt"), str) and isinstance(r.get("started_at"), (int, float))]
 mine = [r for r in known if r["prompt"] == prompt and r["started_at"] >= written]
 unknown = [r for r in runs if r not in known and r.get("closed") is not True]   # 이번 라운드의 것일 수도 있다
 try:
     told = re.fullmatch(r"meta:\n  codex_failed: true\n  reason: \"([A-Za-z0-9_]+)\"\n", text(out))
-except (OSError, ValueError):
+except (FileNotFoundError, ValueError):
+    told = None
+except OSError:
+    if not mine and not unknown:
+        raise   # start 가 사유를 남겼을 수 있다
     told = None
 if told and all(r.get("closed") is True for r in mine):
     reason = told.group(1)
@@ -179,9 +198,9 @@ else:
 ' "$1" "$2"
 }
 codex_wait() {
-  local prompt="$RD/codex/prompt-t${T}-r${R}.md" told="FAILED not_started"
+  local prompt="$RD/codex/prompt-t${T}-r${R}.md" told
   round_numbers
-  [ ! -f "$prompt" ] || told="$(codex_standing "$prompt" "$RD/codex/findings-t${T}-r${R}.yaml")" || told="FAILED run_unknown"
+  told="$(codex_standing "$prompt" "$RD/codex/findings-t${T}-r${R}.yaml")" || told="FAILED run_unknown"
   case "$told" in
     run) codex_review wait --run-dir "$RD/codex" --prompt "$prompt"; echo "codex rc=$?"; return ;;
     "FAILED not_started")

@@ -17,7 +17,8 @@
 #   usage                  모르는 갈래 · 빠진 인자 · 숫자가 아닌 번호는 2
 #   finish_mark            끝 표시: UTC 시각 한 줄 · 새 비평의 첫 대상이 지운다 · 몫 폴더가 없거나, 그 폴더나 세션 폴더가 링크거나,
 #                          리포 밖이거나, 시각을 얻지 못하면 쓰지 않고 실패한다
-#   open_clears_or_fails   앞 비평의 파일이 하나라도 남으면 첫 대상도 뒤 대상도 열지 않는다 — 앞 비평이 끝났든 끊겼든, 일부만 지워졌든
+#   open_clears_or_fails   첫 대상의 open 이 앞 비평의 파일을 지우다 실패하면 뒤 대상도 열지 않는다 — 앞 비평이 끝났든 끊겼든, 일부만 지워졌든.
+#                          지우기 전에 실패한 것은 여기서 보지 않는다 — 본문이 뒤 대상을 부르지 않는다(test_artifact_critique_skill.sh)
 #   open_target_number     대상 번호가 1 이상의 정수가 아니면 2 — 앞 비평의 끝 표시를 둔 채 시작하지 않는다
 #   targets_rounds_kept    대상 둘 · 라운드 둘: 산출물 이름이 서로 다르고 뒤의 것이 앞의 것을 바꾸지 않는다 · 세션 폴더 밖에 파일이 없다
 #   synth_*                합성기 대조 — 값 없음 · 읽지 못함 · 인용 · 일부 · 블록 안의 값 줄 · 원본 그대로 · 사용법
@@ -32,6 +33,7 @@ SYN="$PLUGIN_ROOT/scripts/synthesize_artifact_findings.py"
 NONCE="$PLUGIN_ROOT/scripts/qg_nonce.py"
 FENCE="$PLUGIN_ROOT/tests/lib/skill_fence.py"
 STOP_LINE="[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 이 대상의 비평을 멈춘다"
+STOP_ALL="[quality-gates] 문서 비평의 세션 폴더를 얻지 못했다 — 비평 전체를 끝낸다"   # 첫 대상
 SID=artslots0001
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
@@ -82,12 +84,12 @@ R="$TMP/r2"; mkrepo "$R"
 fence "$SETUP_MARK" "$TMP/setup-bad.sh" --sub '<session-id>' 'bad id!' --sub '<대상 번호>' 1
 run_fence "$R" "$TMP/setup-bad.sh" >"$TMP/bad.out" 2>"$TMP/bad.err"; rc=$?
 [ "$rc" -ne 0 ]; assert_eq "$?" 0 "세션 id 꼴 밖이면 rc ≠ 0 (rc=${rc})"
-assert_contains "$(cat "$TMP/bad.err")" "$STOP_LINE" "멈춤 줄"
+assert_contains "$(cat "$TMP/bad.err")" "$STOP_ALL" "멈춤 줄: 첫 대상이면 전체를 끝낸다"
 assert_contains "$(cat "$TMP/bad.err")" "허용 모양" "setup-qg.sh 의 사유를 그대로 보인다"
 [ ! -e "$R/.claude" ]; assert_eq "$?" 0 "몫 폴더 · 세션 폴더를 만들지 않는다"
 fence "$SETUP_MARK" "$TMP/setup-env.sh" --sub '<session-id>' "$SID" --sub '<대상 번호>' 1
 ( cd "$R" && CLAUDE_CODE_SESSION_ID=othersess0002 CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$TMP/setup-env.sh" ) >/dev/null 2>"$TMP/env.err"; rc=$?
-[ "$rc" -ne 0 ] && grep -q -F "$STOP_LINE" "$TMP/env.err"; assert_eq "$?" 0 "다른 세션 id 를 거절하면 멈춘다"
+[ "$rc" -ne 0 ] && grep -q -F "$STOP_ALL" "$TMP/env.err"; assert_eq "$?" 0 "다른 세션 id 를 거절하면 멈춘다"
 [ ! -e "$R/.claude/quality-gates/$SID/artifact-critique" ]; assert_eq "$?" 0 "거절된 세션에 몫 폴더가 없다"
 
 note "── merged_written_under_session"
@@ -316,18 +318,20 @@ assert_eq "$(rc_of finish) $(rc_of finish "${at[@]}")" "2 2" "finish 는 --sessi
 note "── open_clears_or_fails"
 R="$TMP/r10"; mkrepo "$R"; RD="$R/.claude/quality-gates/$SID"; AC="$RD/artifact-critique"
 for before in 끝난 끊긴; do
-  for held in artifact-critique artifact-critique/held codex; do   # 하나도 못 지움 · 나머지만 지워짐 · codex 의 첫 글만 남음
+  for case in a-w:artifact-critique a-r:artifact-critique a-w:artifact-critique/held a-w:codex; do   # 하나도 못 지움 · 목록을 못 봐 못 지움 · 나머지만 지워짐 · codex 의 첫 글만 남음
+    held="${case#*:}"
     run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
     [ "$before" = 끊긴 ] || run_fence "$R" "$TMP/finish.sh"
-    mkdir -p "$RD/$held"; echo "앞 비평" > "$RD/$held/prompt-t1-r2.md"; chmod a-w "$RD/$held"
-    for n in "" 2; do   # 첫 대상이 멈추면 본문은 다음 대상으로 간다
+    mkdir -p "$RD/$held"; echo "앞 비평" > "$RD/$held/prompt-t1-r2.md"; chmod "${case%%:*}" "$RD/$held"
+    for n in "" 2; do   # 본문은 첫 대상이 실패하면 끝낸다 — 그래도 뒤 대상을 부른 경우
+      stop="$STOP_ALL"; [ -z "$n" ] || stop="$STOP_LINE"
       out="$(run_fence "$R" "$TMP/setup$n.sh" 2>"$TMP/open.err")"; rc=$?
-      assert_eq "$rc $(grep -c artifact-critique-dir <<< "$out")" "1 0" "$before 비평의 $held 를 지우지 못하면 열지 않는다: 대상 ${n:-1}"
-      assert_contains "$(cat "$TMP/open.err")" "$STOP_LINE" "멈춤 줄: $before 비평 · $held · 대상 ${n:-1}"
+      assert_eq "$rc $(grep -c artifact-critique-dir <<< "$out")" "1 0" "$before 비평의 파일을 지우지 못하면 열지 않는다: $case · 대상 ${n:-1}"
+      assert_contains "$(cat "$TMP/open.err")" "$stop" "멈춤 줄: $before 비평 · $case · 대상 ${n:-1}"
     done
-    chmod u+w "$RD/$held"
+    chmod u+rw "$RD/$held"
     run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1; rc=$?; run_fence "$R" "$TMP/setup2.sh" >/dev/null 2>&1
-    assert_eq "$rc $? $(find "$RD" -name 'prompt-t*')" "0 0 " "지울 수 있으면 지우고 둘 다 연다(양의 짝): $before 비평 · $held"
+    assert_eq "$rc $? $(find "$RD" -name 'prompt-t*')" "0 0 " "지울 수 있으면 지우고 둘 다 연다(양의 짝): $before 비평 · $case"
   done
 done
 run_fence "$R" "$TMP/finish.sh"
