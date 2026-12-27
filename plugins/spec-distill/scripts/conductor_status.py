@@ -631,6 +631,10 @@ def suites(root, table: list, me: str, unread: Optional[list] = None) -> list:
             if unread is not None:
                 unread.append(CB.visible(road.name))
             continue
+        if held["owner"] == suite_lock.UNREAD_OWNER:   # 주인이 살았는지 모른다 — 도는 스위트라고 하지 않는다
+            if unread is not None:
+                unread.append(CB.visible(road.name))
+            continue
         if held["held"] and held["busy"]:
             m = HOLD_TIME_RE.fullmatch(held["taken_at"])
             out.append({"roadmap": CB.visible(road.name), "since": m.group(1) if m else NO_TIME})

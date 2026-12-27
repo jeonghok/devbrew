@@ -149,6 +149,19 @@ class Computed(CrossRepo):
         (mine / "owner").write_text("%d alpha-suite\n" % os.getpid(), encoding="utf-8")
         self.assertEqual(self.view()["suites"], [])                        # 내 로드맵의 스위트는 「다른 로드맵」 이 아니다
 
+    def test_unreadable_suite_owner_is_not_called_a_running_suite(self):
+        """주인 기록을 읽지 못한 잠금은 도는 스위트라고 하지 않고 잠금을 읽지 못한 로드맵으로 보인다."""
+        lock = suite_lock.lock_path(cs.machine_dir(state_root(str(self.w)), rm(BETA)))
+        lock.mkdir(parents=True)
+        (lock / "owner").write_bytes(b"\xff\n")
+        v = self.view()
+        self.assertEqual(v["suites"], [])
+        self.assertEqual([name for name, why in v["unchecked_roadmaps"] if why == CS.SUITE_UNREAD], [BETA])
+        (lock / "owner").write_text("human suite\n", encoding="utf-8")   # 번호 없는 주인은 전처럼 도는 스위트에 든다
+        v = self.view()
+        self.assertEqual([s["roadmap"] for s in v["suites"]], [BETA])
+        self.assertEqual([name for name, why in v["unchecked_roadmaps"] if why == CS.SUITE_UNREAD], [])
+
     def test_uncountable_roadmap_is_named_not_dropped(self):
         self.put({"docs/superpowers/roadmaps/2026-01-05-broken/roadmap.md": "---\ntype: roadmap\nsource_brief: b.md\n---\n\n# 깨진 로드맵\n"})
         self.assertEqual([n for n, _why in self.view()["unchecked_roadmaps"]], ["2026-01-05-broken"])

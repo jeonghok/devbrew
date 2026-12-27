@@ -145,8 +145,8 @@ def not_lock(d: Path) -> str:
 
 
 class Busy(Exception):
-    """잠금을 잡지 못했다. stuck 이면 바빠서가 아니라 주인 없는 잠금을 옮기지 못했거나 잠금 자리에 잠금 꼴이 아닌 것이
-    있어서다 — 기다려도 풀리지 않는다."""
+    """잠금을 잡지 못했다. stuck 이면 주인 없는 잠금을 옮기지 못했거나 잠금 자리가 잠금 꼴이 아니어서다 — 잠금 꼴이
+    아니면 기다리지 않고 멈춘다. 다른 파일이 섞인 산 잠금은 그 주인이 풀면 없어지지만, 그 밖에는 사람이 치워야 한다."""
 
     def __init__(self, msg, stuck=False):
         super().__init__(msg)
@@ -180,8 +180,7 @@ def take(d: Path, owner: str, wait: float = 0, say=print) -> None:
             if inside != LOCK:
                 if not os.path.lexists(str(d)):
                     continue
-                held = inside != OTHER and s["busy"] and s["owner"]   # 산 주인이나 읽지 못한 주인이 있다
-                raise Busy(_line(d, s, inside) if held else not_lock(d), stuck=True)
+                raise Busy(_line(d, s, inside) if inside != OTHER and s["owner"] else not_lock(d), stuck=True)
             if s["busy"]:
                 if time.time() >= deadline:
                     raise Busy(describe(d))
@@ -228,7 +227,7 @@ def take(d: Path, owner: str, wait: float = 0, say=print) -> None:
 
 
 def drop(d: Path) -> None:
-    """이 프로세스가 주인일 때만 푼다."""
+    """이 프로세스가 주인일 때만 푼다. 잠금 폴더째 지운다 — 섞인 파일도 함께 없어진다."""
     d = Path(d)
     if state(d)["pid"] == os.getpid():
         shutil.rmtree(str(d), ignore_errors=True)

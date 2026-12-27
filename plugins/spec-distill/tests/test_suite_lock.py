@@ -485,7 +485,8 @@ class Cli(unittest.TestCase):
         (self.d / "owner").write_text("%d gone t\n" % dead_pid(), encoding="utf-8")
         (self.d / "notes.txt").write_text("keep\n", encoding="utf-8")
         rc, out, mark = self._run_marking()
-        self._refused(rc, out, mark)
+        self._refused(rc, out, mark, why="주인 프로세스가 끝났다(남은 잠금)")
+        self.assertNotIn(sl.not_lock(self.d), out)
         self.assertEqual(sorted(os.listdir(str(self.d))), ["notes.txt", "owner"])
         self.assertEqual((self.d / "notes.txt").read_text(encoding="utf-8"), "keep\n")
 
@@ -530,6 +531,23 @@ class Cli(unittest.TestCase):
         rc, out, mark = self._run_marking()
         self._refused(rc, out, mark)
         self.assertEqual((self.d / "owner" / "data.txt").read_text(encoding="utf-8"), "keep\n")
+
+    def test_owner_named_folder_is_not_an_unread_owner(self):
+        """`owner` 가 폴더면 읽지 못한 주인 기록이 아니라 주인 기록이 없는 것이다 — 60초가 지나면 잡힌 것으로 보지 않는다."""
+        (self.d / "owner").mkdir(parents=True)
+        self._age(self.d)
+        s = sl.state(self.d)
+        self.assertEqual((s["busy"], s["owner"]), (False, ""), s)
+
+    def test_empty_owner_with_other_file_is_not_a_lock(self):
+        """다른 파일이 섞였는데 `owner` 가 비어 있으면 말할 주인이 없다 — 상태 줄도 못 잡은 까닭도 잠금이 아닌 것이 있다고 한다."""
+        self.d.mkdir()
+        (self.d / "owner").write_text("", encoding="utf-8")
+        (self.d / "notes.txt").write_text("keep\n", encoding="utf-8")
+        self.assertEqual(sl.describe(self.d), "스위트 잠금: " + sl.not_lock(self.d))
+        rc, out, mark = self._run_marking()
+        self._refused(rc, out, mark)
+        self.assertEqual(sorted(os.listdir(str(self.d))), ["notes.txt", "owner"])
 
     def test_symlink_at_lock_path_is_not_lock_shaped(self):
         """잠금 자리가 폴더를 가리키는 링크면(빈 폴더라도 · 나이와 무관하게) 링크도 대상도 건드리지 않는다."""
