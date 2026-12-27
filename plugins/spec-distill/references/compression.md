@@ -38,7 +38,8 @@
 
 ## brief 가 이 계약을 게이트로 집행한다
 
-payload 외부 URL 금지 · §6 은 사용자 원문 S1~Sn 전부 · landscape 원자료는 audit 결속. 집행 지점은 `check_brief.py` 하나다.
+- `check_brief.py` 는 payload 와 audit 만 읽고 이것을 본다 — payload 의 §6 밖에 외부 URL 이 없다 · payload §6 의 원문 번호가 S1 부터 빠짐없고 audit §6 의 앵커를 다 담는다 · payload §4 가 쓴 «출처키» 가 audit §7 에 선언돼 있다.
+- §6 은 사용자 원문 S1~Sn 전부다. 상태 파일에 적힌 발화가 빠짐없이 담겼는지는 `check_verbatim_coverage.py` 가 상태 파일과 견준다 — brief 리뷰의 진입 게이트에서 돈다.
 
 ## 이 규약은 앞 단계의 결정을 봉인하지 않는다
 

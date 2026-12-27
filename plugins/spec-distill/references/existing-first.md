@@ -84,7 +84,7 @@ Use this skill when:
 |--------|--------|
 | Exact match, well-maintained, MIT/Apache | **Adopt** — after user approval, install and use directly |
 | Partial match, good foundation | **Extend** — after user approval, install + write thin wrapper |
-| Multiple weak matches | **Compose** — combine 2-3 small packages |
+| Multiple weak matches | **Compose** — after user approval, combine 2-3 small packages |
 | Nothing suitable found | **Build** — write custom, but informed by research |
 
 ## How to Use
