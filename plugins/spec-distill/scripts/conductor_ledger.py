@@ -2277,6 +2277,7 @@ def _check_traces(rs, team, job: str, tips: list) -> tuple:
 
 
 NOT_COUNTED = "줄로 세지 않는다"
+RENEWED = "승인한 판 뒤에 본문이 바뀌었지만, 뒤에 다시 승인받은 줄이 지금 본문으로 지난다 — 할 일이 없다"
 
 
 def _counts_off(scope, raw: str) -> bool:
@@ -2299,6 +2300,13 @@ def _retry_of(gate: str) -> tuple:
     return g.plan, g.attempt
 
 
+def _renewed(got, later: list) -> bool:
+    """낡은 줄 뒤에 같은 관문의 줄이 지났는가 — 본문을 고쳐 다시 승인받은 것이다."""
+    def gate(verdict):
+        return verdict.line.kind, verdict.line.plan, verdict.line.gate
+    return got.verdict == HL.STALE and any(x.verdict == HL.PASS and gate(x) == gate(got) for x in later)
+
+
 def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
     """그 종류(와 계획)의 줄이 하나라도 있는가 — 그 관문 이름의 건너뜀 줄도 센다. 꼴을 못 읽은 계획 검토 줄은 어느 계획의 것인지 모른다."""
     name = HL.gate_name(kind, plan) if kind in (HL.KIND_SPEC, HL.KIND_PLAN) else None
@@ -2315,7 +2323,7 @@ def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
 
 def c_human_check(root, a) -> int:
     """human-check — 그 과제의 사람 줄마다 대조 판정을 보이고, 관문 표로 있어야 하는데 줄이 하나도 없는 자리를 드러낸다(J24).
-    아무것도 쓰지 않는다. 0 모두 지남 · 1 지나지 못한 줄이나 없는 줄 · 2 사용법 · 3 읽지 못함."""
+    낡은 줄은 뒤에 다시 승인받은 줄이 지나면 실패로 치지 않는다. 아무것도 쓰지 않는다. 0 모두 지남 · 1 지나지 못한 줄이나 없는 줄 · 2 사용법 · 3 읽지 못함."""
     team, rs, reader, main, branches, merged, plain, warns = _check_job(root, a)
     pick, open_tips, notes = _check_tips(rs, branches, merged, main)
     every = reader.job_tips(branches)
@@ -2331,7 +2339,7 @@ def c_human_check(root, a) -> int:
     for note in warns + notes + list(more):
         out.append("알림: %s" % note)
     told = len(out)   # 이력 알림은 판정이 끝난 뒤 지금의 알림 줄들 바로 뒤에 넣는다
-    shown = 0
+    shown, judged = 0, []
     for raw in lines:
         if HL.is_human(raw) is None:
             continue
@@ -2349,10 +2357,14 @@ def c_human_check(root, a) -> int:
             got = _match_unplanned(scope_at, open_tips, main, raw)
         else:   # 계획 번호가 있는 줄 · 꼴을 못 읽은 줄(끝과 상관없이 근거 없음)은 고른 끝 하나에서 본다
             got = HL.match(scope_at(pick(parsed.plan if parsed is not None else None)), raw)
+        judged.append((raw, got))
+    for at, (raw, got) in enumerate(judged):
         out.append("%s — %s" % (got.verdict, raw))
-        if got.verdict != HL.PASS:
-            out.append("    사유: %s" % got.why)
-            ok = False
+        if got.verdict == HL.PASS:
+            continue
+        renewed = _renewed(got, [x for _raw, x in judged[at + 1:]])
+        out.append("    사유: %s" % (RENEWED if renewed else got.why))
+        ok = ok and renewed
     plans, results, received = _check_traces(rs, team, a.job, every)
     for kind, plan, trace in HL.expected(plain, plans, results, received):
         scope = scope_at(pick(plan))

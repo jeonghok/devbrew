@@ -400,9 +400,21 @@ for v in "근거 없음" "어긋남" "낡음" "확인 못 함"; do
   assert_eq "$(grep -c "^${v} — " "$T/led.txt")" "1" "54: ${v} 줄이 하나"
 done
 assert_eq "$(grep -c '^지남 — ' "$T/led.txt")" "2" "54: 진짜 줄 둘은 지남"
+assert_contains "$(grep -A1 '^낡음 — ' "$T/led.txt")" "다시 승인받는다" "54: 지난 줄이 낡은 줄보다 앞이면 다시 승인받은 것으로 보지 않는다"
 assert_eq "$(grep -c '^    사유: ' "$T/led.txt")" "4" "54: 지나지 못한 줄마다 사유가 아래에 붙는다"
 assert_eq "$(awk 'prev !~ /^지남 — / && prev != "" && $0 ~ /^    사유: / {n++} {prev=$0} END{print n+0}' "$T/led.txt")" "4" "54: 사유 줄은 지나지 못한 줄 바로 아래다"
 assert_eq "$(grep -c '^줄 없음' "$T/led.txt")" "0" "54: 줄이 있는 종류는 줄 없음에 다시 내지 않는다"
+
+# 묶음 V — 설계를 고쳐 다시 승인받았다. 앞 승인 줄은 낡음으로 보이지만 뒤 줄이 지나므로 실패로 치지 않는다. 60
+repo_copy "$T0/again" "$T0/t3" && ok "V: 팀 레포를 세웠다" || { no "V: 팀 레포를 세우지 못했다"; finish; exit 1; }
+put "$E1/design.md" "$(printf '# 설계\n\n본문 둘\n\n## Acceptance Criteria\n\n- AC1: 자리표시\n')" && g commit -qm "E1 설계 고침" && push_br feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "60: 다시 승인받기 전에는 1"
+assert_contains "$(cat "$T/led.txt")" "다시 승인받는다" "60: 다시 승인받으라고 한다"
+approved "spec 승인" E1 - - 2026-11-22 && push_br feature/tm-e1 && ok "60: 준비 — 다시 승인받았다" || no "60: 준비 — 다시 승인받지 못했다: $(cat "$T/led.txt")"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60: 뒤 승인 줄이 지나면 0"
+assert_eq "$(grep -c '^지남 — - spec 승인 · 2026-11-22' "$T/led.txt")" "1" "60: 뒤 승인 줄은 지남"
+assert_eq "$(grep -c '^낡음 — - spec 승인 · 2026-11-20' "$T/led.txt")" "1" "60: 앞 승인 줄은 낡음 그대로 보인다"
+assert_not_contains "$(cat "$T/led.txt")" "다시 승인받는다" "60: 할 일이 없는데 다시 승인받으라고 하지 않는다"
 
 # 묶음 L — 승인 줄 없이 받음 줄만 손으로 적었다. 55
 repo_copy "$T0/l" "$T0/t2" && ok "L: 팀 레포를 세웠다" || { no "L: 팀 레포를 세우지 못했다"; finish; exit 1; }
