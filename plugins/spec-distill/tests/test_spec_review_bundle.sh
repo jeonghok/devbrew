@@ -153,6 +153,30 @@ for c in "한 파일:docs/rmbad/R3.md" "team:$TB/jobs/R3/INTENT.md"; do
   assert_contains "$nbr" "이웃 에픽의 결정 — 셀 수 없음: R3: 의존 'R99' 가 로드맵의 다른 블록이 아니다" "AC5(${layout}): 형식이 깨지면 사유와 함께 셀 수 없다고 한다"
   assert_not_contains "$nbr" "이웃 에픽 없음" "AC5(${layout}): 이웃이 없다고 하지 않는다"
 done
+# 형식 문제가 있어도 상태 계산이 끝까지 갔으면 이웃이 없는 것은 확인한 사실이다 — 의존도 겹침도 없는 에픽 + 위험 번호표만 다름.
+for e in R1 R3; do
+  put "docs/rmiso/$e.md" "$(sed 's#docs/rm/roadmap.md#docs/rmiso/roadmap.md#' "$W/docs/rm/$e.md")\n"
+done
+{ printf -- '---\ntype: roadmap\nsource_brief: docs/nb/brief.md\n---\n\n# 이웃 없는 로드맵\n\n## 에픽\n\n'
+  bad_block R1 없음 R1.md; bad_block R3 없음 R3.md
+  printf '## 결정 기록\n\n## 위험 번호표\n\n- K9 — 위험 — 숨은 가정: 이웃이 안 보인다 — 없음 [RC1]\n'
+} > "$W/docs/rmiso/roadmap.md"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmiso/R3.md --root "$W")"
+assert_contains "$nbr" "위험 번호표가 brief §5 위험 줄과 다르다" "양성 대조: 이웃 없는 로드맵에도 위험 번호표가 다른 형식 문제가 있다"
+assert_eq "$(last "$nbr")" "이웃 에픽의 결정 — 설계문서가 있는 이웃 에픽 없음" "이웃이 없으면 위험 번호표가 달라도 없다고 한다"
+# 이웃을 세지 못했으면 「없음」 이 아니다 — 기본 브랜치를 모름 · git 읽기 실패. 두 경우 모두 이웃(R1 · R4)의 설계문서가 있다.
+g symbolic-ref -d refs/remotes/origin/HEAD
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
+g remote set-head origin main
+assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: 기본 브랜치를 알 수 없다" "기본 브랜치를 모르면 사유와 함께 셀 수 없다고 한다"
+objs=""
+for b in main feature/r4; do
+  o="$(g rev-parse "$b:docs/superpowers/specs")"; o="${o%"${o#??}"}/${o#??}"; objs="$objs $o"
+  mkdir -p "$T/held/${o%/*}" && mv "$W/.git/objects/$o" "$T/held/$o"
+done
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
+for o in $objs; do mv "$T/held/$o" "$W/.git/objects/$o"; done
+assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: git 읽기 실패 — git grep 실패" "git 이 설계문서 폴더를 읽지 못하면 사유와 함께 셀 수 없다고 한다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────
@@ -197,6 +221,8 @@ assert_contains "$POS_PARA" "로드맵 속 위치를 보일 수 없다" "AC17: �
 assert_contains "$POS_PARA" "그 뒤의 글을 질문에서 그대로 알린다" "AC17: 그 줄을 질문에서 알리게 한다"
 assert_contains "$POS_PARA" "channel_lines" "AC17: 그 줄을 channel_lines 에 넣는다"
 assert_contains "$DEG_SEC" "「로드맵 속 위치를 보일 수 없다」 줄이 있어도 같다" "AC17: degrade 채널의 「이상 없음」 조건"
+assert_contains "$POS_PARA" "이웃 에픽의 결정 — 셀 수 없음" "위치 문단이 이웃을 세지 못한 줄도 다룬다"
+assert_contains "$DEG_SEC" "「이웃 에픽의 결정 — 셀 수 없음」" "degrade 채널의 「이상 없음」 조건이 이웃을 세지 못한 줄도 본다"
 # ── R5 AC6 — 이웃 읽기가 산출물을 읽는다 ─────────────────────────────────────
 g checkout -q main
 nb_bundle R7 "C1"

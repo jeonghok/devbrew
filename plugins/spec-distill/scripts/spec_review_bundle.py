@@ -13,7 +13,7 @@ entry 의 마지막 줄은 `bundle-entry: PROCEED <정답 출처 절대경로 �
 team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 대조는 같은 폴더의 번호 파일로 한다
 (번호 파일이 없는 단순 작업은 건너뜀 한 줄).
 neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 그 에픽이 로드맵에 없으면 아무것도 내지 않는다.
-상태 계산이 로드맵 형식 문제를 냈고 이웃의 결정을 하나도 찾지 못했으면 두 형식 모두 「없음」 이 아니라 「셀 수 없음」 줄에 그 사유를 낸다.
+이웃의 결정을 하나도 찾지 못했을 때 이웃을 세지 못했으면(uncounted_neighbors) 두 형식 모두 「없음」 이 아니라 「셀 수 없음」 줄에 그 사유를 낸다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
 넘김 확인만 `- 넘김 확인 · <준 에픽> · <8자> · <근거>`(날짜 칸 없음)다. 과제 파일이 없거나 칸을 읽지 못하면 「셀 수 없음」 줄이다.
 rejected 는 설계문서 `## 번호 대조` 표의 「기각」 행을 번호 수와 목록으로 낸다(승인 게이트 2단계 앞 글 — N18).
@@ -118,6 +118,18 @@ def _line(b: dict) -> str:
                                   (" · " + " · ".join(extra)) if extra else "")
 
 
+def uncounted_neighbors(git, report: dict) -> list:
+    """이웃을 세지 못한 사유들. 비었으면 센 것이다 — 그때 이웃이 없으면 「없음」 이 맞다.
+    위험 번호표만 다른 것처럼 끝까지 계산한 형식 문제는 의존 · 겹침 · 단계를 바꾸지 않으므로 사유가 아니다."""
+    why = []
+    if report["handoffs"] is None:   # 상태 계산이 앞에서 멈췄다 — 의존 · 겹침이 비어 온다
+        why += report["format_errors"]
+    if report["default_branch"] is None:   # 모든 단계가 「알 수 없음」 이고 설계문서를 찾지 않았다
+        why.append(git.default_reason or rs.NO_DEFAULT)
+    why += ["git 읽기 실패 — %s" % f for f in git.failures]
+    return list(dict.fromkeys(why))
+
+
 def neighbors(bundle: str, root: str) -> list:
     bpath = _resolve(bundle, root)
     btext = _read(bpath)
@@ -158,11 +170,13 @@ def neighbors(bundle: str, root: str) -> list:
         team = team_layout.layout_of(frontmatter(_read(os.path.join(root, rel)) or "")) == team_layout.LAYOUT_TEAM
     except team_layout.UnknownLayout as exc:   # 모르는 형식은 옛 형식 규칙으로 읽지 않는다
         return out + ["이웃 에픽의 결정 — 셀 수 없음: %s" % cbc.unknown_layout(rel, exc.value)]
-    # 형식이 깨지면 의존이 비어 올 수 있다 — 하나도 못 찾은 것은 「없음」 이 아니라 셀 수 없음이다(찾은 결정은 그대로 낸다)
-    broken = " — 셀 수 없음: %s" % " · ".join(report["format_errors"]) if report["format_errors"] else ""
+
+    def head(dec, none):   # 찾은 결정이 있으면 그대로 낸다. 하나도 못 찾았으면 없는 것과 세지 못한 것을 가른다
+        why = [] if dec else uncounted_neighbors(git, report)
+        return "이웃 에픽의 결정" + ("" if dec else " — 셀 수 없음: " + " · ".join(why) if why else " — " + none)
     if team:
         dec = _team_decisions(git, main, report["blocks"], near)
-        return out + ["이웃 에픽의 결정" + ("" if dec else broken or " — 과제 폴더가 있는 이웃 에픽 없음")] + dec
+        return out + [head(dec, "과제 폴더가 있는 이웃 에픽 없음")] + dec
     dec = []
     for b in report["blocks"]:
         if b["id"] not in near or not b["specs"]:
@@ -184,8 +198,7 @@ def neighbors(bundle: str, root: str) -> list:
                 dec += ["    " + l for l in lines]
             else:
                 dec.append("  %s — 결정 줄 없음 — %s" % (b["id"], spec))
-    out.append("이웃 에픽의 결정" + ("" if dec else broken or " — 설계문서가 있는 이웃 에픽 없음"))
-    return out + dec
+    return out + [head(dec, "설계문서가 있는 이웃 에픽 없음")] + dec
 
 
 def _team_decisions(git, main, blocks: list, near: set) -> list:
