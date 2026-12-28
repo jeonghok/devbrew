@@ -39,7 +39,7 @@ python3 -I "$SDP/scripts/raw_source.py" locate --interview "$BAD_STATE" --absolu
 CRASH_ROOT="$W/crash-root"; mkdir -p "$CRASH_ROOT/scripts"
 printf 'raise PermissionError(13, "가짜")\n' > "$CRASH_ROOT/scripts/raw_source.py"
 SHELLS="/bin/bash"
-[ -x /bin/zsh ] && SHELLS="$SHELLS /bin/zsh"
+if [ -x /bin/zsh ]; then SHELLS="$SHELLS /bin/zsh"; else echo "  SKIP: 원자료 진입 펜스(zsh) — /bin/zsh 가 없다"; fi
 
 # run_fence <state-file.md> <셸> <STATE> <꼬리표> — $W/<꼬리표>.{out,err,rc}
 run_fence() {
@@ -158,7 +158,7 @@ si = flat("skills/context-build/references/seed-input.md")
 want("seed_input_s1", "「풀린 입력」 원문 그대로다" not in si
      and "seed 가 아니라 원자료다" in si)
 want("seed_input_paths", "그 dispatch 에는 원자료의 경로도 함께 준다" in si  # Ruling: 옛 문장 그대로 — 받는 곳 「그 dispatch 에는」 을 다른 테스트가 물지 않는다
-     and "audit 경로는 `raw_source.py` 의 판결 줄에서 받은 것이다" in si)
+     and "원자료의 경로는 `raw_source.py` 의 판결 줄에서 받은 것이다" in si)
 
 rf = flat("skills/intent-sync/SKILL.md")
 want("framing_sentence",

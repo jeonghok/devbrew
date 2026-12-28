@@ -120,13 +120,7 @@ for lit in '`## 생성 기록` 에 적힌 파일을 지운다' '결과물 §7 �
 done
 assert_file_absent "$FIN" '항목이 바뀌면 확정 직후' "옛 「항목이 바뀌면」 재생성 조건이 없다"
 
-# ── AC7 — 분해된 일의 다음 단계 줄 ──────────────────────────────────────────
-MARK='**리더 줄 — 로드맵 PR 이 머지된 뒤**'
-DLINE="$(awk -v m="$MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$RD")"
-case "$DLINE" in
-  '`/spec-distill:epic-conductor <roadmap-path>`') ok "분해된 일: 다음 단계 줄이 리더 호출" ;;
-  *) no "분해된 일: 다음 단계 줄이 다르다: $DLINE" ;;
-esac
+# ── AC7 — 나누지 않은 일의 다음 단계 줄 ──────────────────────────────────────────
 n_brief="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
 assert_eq "$n_brief" "1" "나누지 않은 일의 brief 줄은 그대로 하나"
 
@@ -172,8 +166,8 @@ done
 # ── R3 넘김 — 분해된 일의 설계는 에픽 넘김 줄 · --bundle 로 ──────────────────
 RTPL="$SD/templates/roadmap-template.md"
 CONDUCT="$(win "$RTPL" '## 지휘 절차' '## ')"
-# Ruling: 옛 문장 그대로 — 「실행 방식은」 을 다른 테스트가 물지 않는다
-for lit in '/spec-distill:epic-conductor {{ROADMAP}}' '손으로 따르는 절차' '실행 방식은 writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다.'; do
+# 틀은 머지를 사용자가 승인한다는 것만 적는다. 실행 방식과 승인을 받는 법은 형식(team 등)마다 달라 옮겨 적지 않고 지휘 절차를 가리킨다
+for lit in '/spec-distill:epic-conductor {{ROADMAP}}' '손으로 따르는 절차' '머지는 사용자가 승인한다. 실행 방식과 승인을 받는 법은 리더의 지휘 절차를 따른다.'; do
   has "$CONDUCT" "$lit" "로드맵 템플릿 지휘 절차: $lit"
 done
 # Ruling: 옛 문장 그대로 — 「`${CLAUDE_PLUGIN_ROOT}/references/」 을 다른 테스트가 물지 않는다
@@ -223,9 +217,9 @@ case "$UP" in *'(지휘 절차 6)'*) no "재분해 6: 로드맵의 지휘 절차
 
 # ── AC11 — 재결정 규약 한 줄 ────────────────────────────────────────────────
 PG="$SD/references/proceed-gate.md"
-P23="$(win "$PG" '## 재결정 규약 (P23)' '## ')"
-has "$P23" '분해 단위의 변경은 `${CLAUDE_PLUGIN_ROOT}/references/redecompose.md` 로' "proceed-gate: 재결정 규약 절에 분해 단위 한 줄"
-has "$P23" '보고 후 재결정 허용' "proceed-gate: 확정 항목 단위 규약은 그대로"
+REDEC="$(win "$PG" '## 재결정 규약' '## ')"
+has "$REDEC" '분해 단위의 변경은 `${CLAUDE_PLUGIN_ROOT}/references/redecompose.md` 로' "proceed-gate: 재결정 규약 절에 분해 단위 한 줄"
+has "$REDEC" '보고 후 재결정 허용' "proceed-gate: 확정 항목 단위 규약은 그대로"
 
 # ── AC11 e2e — Step A 8 펜스를 잘라 셸 메타문자가 든 제목 · 승인 원문으로 돈다 ──────
 FENCE="$(win "$RD" '## 5. 생성' '## ' \

@@ -341,7 +341,7 @@ if nonempty "spec-review 게이트 절" "$GATE"; then
   for n in '압축 게이트' '/compact' '①/②'; do
     assert_not_contains "$STOP" "$n" "spec-review 정지 요건 불릿에 지운 압축 꼴의 말이 없다 — $n (양성 짝: 위 단언)"
   done
-  POL="$(printf '%s\n' "$GATE" | awk '/^- \*\*polite stop 금지 \(AP2\)\*\*/{f=1;print;next} f&&/^- /{f=0} f' | tr '\n' ' ' | tr -s ' ')"
+  POL="$(printf '%s\n' "$GATE" | awk '/^- \*\*polite stop 금지\*\*/{f=1;print;next} f&&/^- /{f=0} f' | tr '\n' ' ' | tr -s ' ')"
   [ -n "$POL" ] && ok "spec-review(양성): polite stop 불릿을 읽었다" || no "spec-review: polite stop 불릿이 없다 — 아래 단언이 공허하다"
   assert_contains "$POL" '같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다' "AC6: 「승인」 의 완료는 같은 턴에 writing-plans 또는 리더를 부르는 것"
   assert_contains "$POL" '「/new 후」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다' "AC8 · #382: 「/new 후」 의 완료는 (로드맵 에픽이면 승인 줄 뒤) 두 줄과 위치 노출 뒤 턴 종료"

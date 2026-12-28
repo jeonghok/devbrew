@@ -128,7 +128,7 @@ sys.path.insert(0, scripts)
 import state_path, docreview_state as ds
 for sid in sys.argv[4:]:
     os.environ["DEVBREW_SPEC_DISTILL_SESSION_ID"] = sid
-    if state_path.resolve_session_id(None) != sid:
+    if state_path.resolve_session_id() != sid:
         print("BAD", sid)
     try:
         print("DIR", sid, ds.state_dir_for(os.path.join(scratch, sid, ".claude", "spec-distill"), doc))

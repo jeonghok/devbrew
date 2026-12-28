@@ -104,6 +104,15 @@ field() {
     }' <<< "$2"
 }
 
+# running <pid> — 아직 돌고 있나. 끝났는데 부모가 거두지 않은 프로세스(Z)는 돌고 있는 것이 아니다(kill -0 은 이것도 0 이다).
+# ps 가 답하지 않으면(막힌 샌드박스) kill -0 의 답을 따른다.
+running() {
+  local st
+  kill -0 "$1" 2>/dev/null || return 1
+  st="$(ps -o stat= -p "$1" 2>/dev/null)" || { kill -0 "$1" 2>/dev/null; return; }
+  case "$st" in Z*) return 1 ;; esac
+}
+
 finish() {
   printf '\nTotal: %d | Pass: %d | Fail: %d\n' "$((_ASSERT_PASS+_ASSERT_FAIL))" "$_ASSERT_PASS" "$_ASSERT_FAIL"
   [ "$_ASSERT_FAIL" -eq 0 ]

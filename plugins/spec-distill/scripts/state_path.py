@@ -54,23 +54,14 @@ from legacy_names import (  # noqa: E402
 SESSION_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,}$")
 
 
-def resolve_session_id(payload: dict | None = None) -> str | None:
-    """Resolve session_id with precedence: test override → CLAUDE_CODE_SESSION_ID → payload.
+def resolve_session_id() -> str | None:
+    """이 세션의 id — 환경 변수 `DEVBREW_SPEC_DISTILL_SESSION_ID`(세션 id 를 손으로 댈 때), 없거나 비면 `CLAUDE_CODE_SESSION_ID`.
 
-    Returns None + loud stderr on unresolved or charset/length validation failure.
-    Caller must skip state write but may still emit advisory output.
+    둘 다 없거나 값의 글자 · 길이가 `SESSION_PATTERN` 에 맞지 않으면 stderr 한 줄을 내고 None 이다.
     """
-    sid = (
-        os.environ.get("DEVBREW_SPEC_DISTILL_SESSION_ID")
-        or os.environ.get("CLAUDE_CODE_SESSION_ID")
-        or (payload or {}).get("session_id")
-    )
+    sid = os.environ.get("DEVBREW_SPEC_DISTILL_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not sid:
-        print(
-            "[spec-distill] session_id unresolved (env+payload empty) — "
-            "state write skipped",
-            file=sys.stderr,
-        )
+        print("[spec-distill] 세션 id 를 환경 변수에서 찾지 못했다", file=sys.stderr)
         return None
     if not SESSION_PATTERN.match(sid):
         truncated = sid[:32] + ("..." if len(sid) > 32 else "")
@@ -108,20 +99,25 @@ def _common_dir(cwd: str) -> Path | None:
     return git_dir
 
 
-def state_root(cwd: str | None = None) -> Path:
-    """Return <main_repo>/.claude/spec-distill. cwd fallback on git failure.
-    `holder_history.state_root` 는 이 함수의 사본이라 같이 맞춰야 한다 — `test_human_lines.py` 의 `HolderHistory.test_state_root_is_the_state_path_one` 이 둘을 묶는다."""
+def find_state_root(cwd: str | None = None) -> tuple[Path, bool]:
+    """(`state_root` 의 자리, git 이 답한 자리인가). git 이 답하지 않았으면 cwd 기준이고, 그렇다고 한 줄을 낸다."""
     if cwd is None:
         cwd = os.getcwd()
     common = _common_dir(cwd)
     if common is not None:
-        return state_root_for_common(common)
+        return state_root_for_common(common), True
     fallback = Path(cwd) / ".claude" / "spec-distill"
     print(
         f"[spec-distill] state root fallback: cwd ({cwd}) — main repo 미해석",
         file=sys.stderr,
     )
-    return fallback
+    return fallback, False
+
+
+def state_root(cwd: str | None = None) -> Path:
+    """Return <main_repo>/.claude/spec-distill. cwd fallback on git failure.
+    `holder_history.state_root` 는 이 함수의 사본이라 같이 맞춰야 한다 — `test_human_lines.py` 의 `HolderHistory.test_state_root_is_the_state_path_one` 이 둘을 묶는다."""
+    return find_state_root(cwd)[0]
 
 
 class StateRootError(RuntimeError):
@@ -288,12 +284,6 @@ def intent_dirs(root: Path, is_git: bool) -> tuple[Path | None, Path | None, str
     return under(new_rel), under(old_rel), None
 
 
-def interview_dir(root: Path, is_git: bool) -> tuple[Path | None, str | None]:
-    """(새 의도 폴더, 사유) — `intent_dirs` 의 새 폴더만. 이름은 부르는 쪽이 둘이라 그대로 둔다."""
-    new, _old, why = intent_dirs(root, is_git)
-    return new, why
-
-
 OUTSIDE = "작업 트리 밖이다"
 REALLY_OUTSIDE = "실제 위치가 작업 트리 밖이다"
 # `inside_root` 의 사유 가운데 root 가 작업 트리의 루트여야 참인 것 — 나머지(`..` · 링크)는 root 와 상관없이 확인한 사실이다.
@@ -380,7 +370,7 @@ def _path_problem(d: Path, root: Path, stem: str) -> str | None:
 
 def interview_state_path(topic: str, date: str | None = None, cwd: str | None = None,
                          hhmm: str | None = None) -> tuple[Path | None, list[str]]:
-    """`<작업 트리 루트>/<의도 폴더>/<날짜>-<topic>-context.state.md` — 의도 폴더는 `interview_dir()`(새 폴더).
+    """`<작업 트리 루트>/<의도 폴더>/<날짜>-<topic>-context.state.md` — 의도 폴더는 `intent_dirs()` 의 새 폴더다.
 
     계산한 세 자리(상태 · brief · audit) 중 이미 있는 파일의 `type:` 이 그 자리의 종류(옛 글자 포함)와 다르면
     경로를 내지 않는다 — seed(`intent-seed`) · seed audit(`intent-seed-audit`) 위에 컨텍스트 쌓기를 시작하지 않는다.
@@ -490,7 +480,7 @@ def shown(path: str | os.PathLike) -> str:
 
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
-        print("usage: state_path.py {state-root|session-id|context-state} …", file=sys.stderr)
+        print("usage: state_path.py {state-root|state-root-for|session-id|context-state|path-inside|payload-root} …", file=sys.stderr)
         return 2
     sub = argv[1]
     if sub in ("state-root", "state-root-for"):
@@ -525,14 +515,13 @@ def main(argv: list[str]) -> int:
         _print_path(root)
         return 0
     if sub == "session-id":
-        # env-only resolve (no hook payload on the CLI path). Skills use this sid as the
-        # owner of a ledger's review marker (`ledger_marker.py --session`) and as the context-build
-        # session (`interview_state.py --session` — it also finds the previous version's
-        # per-session context-build record to migrate).
+        # Skills use this sid as the owner of a ledger's review marker (`ledger_marker.py --session`)
+        # and as the context-build session (`interview_state.py --session` — it also finds the
+        # previous version's per-session context-build record to migrate).
         # 계약: 풀리지 않으면 exit 1, stdout 은 비어 있다.
         # 규칙: 호출자는 빈 sid 로 표지를 잡거나 확인하지 않는다. 호출자는 여기 적지 않고
         # `git grep -n 'state_path.py" session-id'` 로 센다.
-        sid = resolve_session_id(None)
+        sid = resolve_session_id()
         if sid is None:
             return 1
         print(sid)

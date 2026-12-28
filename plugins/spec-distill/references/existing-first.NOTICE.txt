@@ -22,12 +22,24 @@ existing-first.md 의 「# /search-first — Research Before You Code」 부터 
 - 40행
   - 원문: │     community, docs, license, deps)         │
   - 바꾼 글: │     maint, community, docs, license, deps)  │
+- 58행
+  - 원문: | Exact match, well-maintained, MIT/Apache | **Adopt** — install and use directly |
+  - 바꾼 글: | Exact match, well-maintained, MIT/Apache | **Adopt** — after user approval, install and use directly |
+- 59행
+  - 원문: | Partial match, good foundation | **Extend** — install + write thin wrapper |
+  - 바꾼 글: | Partial match, good foundation | **Extend** — after user approval, install + write thin wrapper |
+- 60행
+  - 원문: | Multiple weak matches | **Compose** — combine 2-3 small packages |
+  - 바꾼 글: | Multiple weak matches | **Compose** — after user approval, combine 2-3 small packages |
 - 73행
   - 원문: 아래 바꾼 글에서 「 -I」 를 뺀 줄이다
   - 바꾼 글: | Package registry | `npm --version`, `python -I -m pip --version`, or project package manager | Use web/docs search and avoid claiming registry coverage |
 - 75행
   - 원문: | MCP/docs tools | Available tool list or local MCP config | Fall back to official docs/web search |
   - 바꾼 글: | MCP/docs tools | Available tool list | Fall back to official docs/web search |
+- 78행
+  - 원문: ### Quick Mode (inline)
+  - 바꾼 글: ### Quick Check (inline)
 - 84행
   - 원문: 2. Is there an MCP for this? → Check `~/.claude/settings.json` and search
   - 바꾼 글: 2. Is there an MCP for this? → Check the available tool list and search

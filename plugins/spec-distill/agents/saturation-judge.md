@@ -18,7 +18,7 @@ description: >
   dimensions are closed, to judge whether more research could still change an open
   decision or open a new one. It reads the raw research outputs itself, marks the
   novelty of each, and returns saturated or not_saturated with the gaps to look at
-  next. Independent judge, read-only by design (Law 2 frontmatter scoping) — it never
+  next. Independent judge, read-only by design (frontmatter scoping) — it never
   receives the context-build stage's own summary, the user's words or its previous verdicts.
 
   <example>Context: All five floor dimensions just closed.
