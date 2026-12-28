@@ -453,6 +453,44 @@ slot_stop() {   # slot_stop <라벨> <갈래> <입력> <이유 조각>
   [ ! -e "$RD/verdict.out" ] && ok "자리 — $1: verdict.out 을 쓰지 않는다" || no "자리 — $1: verdict.out 이 생겼다"
 }
 
+after_slot() {   # after_slot <자리> <더할 글> — 표준 입력의 그 자리 줄 뒤에 글을 더한다
+  local l
+  while IFS= read -r l; do
+    printf '%s\n' "$l"
+    case "$l" in "$1 "*) printf '%s\n' "$2" ;; esac
+  done
+}
+
+# 버린 줄은 표준 오류로 알린다 — 판정과 종료 코드는 첫 줄만 넣은 때와 같다. 빈 줄만 이어진 입력과 정상 입력에는 아무것도 내지 않는다.
+dropped_lines_are_told() {
+  local ax other m in want blank=$' \t\n\n  \r'
+  for ax in R D S E; do
+    rv final "$(final_in | after_slot "QG_ARGS_$ax" "qg-verdict-args: --new-failures 3 --defect")"
+    assert_eq "$RC $OUT" "0 $(final_text "$HEADSHA")" "버린 줄($ax): 판정은 첫 줄만 넣은 때와 같다"
+    assert_eq "$(printf '%s\n' "$ERR" | grep -c "^\[quality-gates\].*QG_ARGS_$ax ")" "1" "버린 줄($ax): 어느 자리인지 한 줄로 알린다"
+    for other in R RR D S E; do
+      [ "$other" = "$ax" ] || assert_not_contains "$ERR" "QG_ARGS_$other " "버린 줄($ax): 다른 자리($other)는 말하지 않는다"
+    done
+    rv final "$(final_in | after_slot "QG_ARGS_$ax" "$blank")"
+    assert_eq "$RC $OUT|$ERR" "0 $(final_text "$HEADSHA")|" "빈 줄만 이어짐($ax): 판정이 같고 알리지 않는다"
+  done
+  rv final "$(final_in | after_slot QG_ARGS_D "x
+
+줄 둘째" | after_slot QG_ARGS_E "y")"
+  assert_eq "$RC $OUT" "0 $(final_text "$HEADSHA")" "버린 줄(두 자리): 판정은 첫 줄만 넣은 때와 같다"
+  assert_grep "$ERR" 'QG_ARGS_D .*[^0-9]2줄' "버린 줄(두 자리): 버린 줄 수를 말한다(빈 줄은 세지 않는다)"
+  assert_grep "$ERR" 'QG_ARGS_E .*[^0-9]1줄' "버린 줄(두 자리): 다른 자리도 따로 알린다"
+  for m in final trivia scope-empty; do
+    in="QG_ARGS_S $NOT_RANGE"; want="$(short_text "$m" "$HEADSHA")"
+    [ "$m" = final ] && { in="$(final_in)"; want="$(final_text "$HEADSHA")"; }
+    rv "$m" "$in"
+    assert_eq "$RC $OUT|$ERR" "0 $want|" "정상 입력($m): 알림이 없다"
+    rv "$m" "$(printf '%s\n' "$in" | after_slot QG_ARGS_S "$RANGE_LINE")"
+    assert_eq "$RC $OUT" "0 $want" "버린 줄($m 의 범위): 판정이 같다"
+    assert_contains "$ERR" "QG_ARGS_S " "버린 줄($m 의 범위): 알린다"
+  done
+}
+
 # 자리 이름 — 빠졌거나 두 번이거나 모르는 이름이면 다른 자리의 값으로 읽지 않고 멈춘다.
 case_slots() {
   slot_stop "첫 줄에 이름 없음" final "$(final_in | sed 's/^QG_ARGS_R //')" "1번째 줄이"
@@ -482,6 +520,7 @@ QG_ARGS_S $NOT_RANGE" "1번째 줄이"
   rv final "$(final_in | sed 's/^QG_ARGS_S /qg-verdict-args: --new-failures 7\
 &/')"
   assert_eq "$RC $OUT" "0 $(final_text "$HEADSHA")" "자리 — 차등 자리에 두 줄: 첫 줄만 쓴다"
+  dropped_lines_are_told
   # 마지막 줄에 줄바꿈이 없어도 읽는다
   OUT="$(cd "$R" && printf 'QG_ARGS_S %s' "$NOT_RANGE" | bash "$RVS" trivia --session "$SID" 2>&1)"
   assert_eq "$OUT" "$(short_text trivia "$HEADSHA")" "자리 — 끝 줄바꿈이 없는 입력도 읽는다"
