@@ -2081,7 +2081,7 @@ def team_doc_form_problems(text: str):
     return [] if len(lines) == 1 and "`--job <과제> --plan <n>`" in lines[0] else ["team 지시서"]
 
 
-CLOUD = "클라우드에 맡기기"
+CLOUD = "references/merge-cloud.md"
 
 
 class DocLocks(unittest.TestCase):
@@ -2178,18 +2178,17 @@ class DocLocks(unittest.TestCase):
         for where, text in (("틀 머리", head), ("차례 줄", toc[0])):
             self.assertTrue("맡는 일 — 처음" in text, where)
 
-    def test_both_blocks_point_at_the_cloud_section(self):
-        """가리키는 절이 없거나 한 갈래에만 있으면 그 담당자는 cloud-suite 가 깔려 있어도 맥에서 전부 돈다."""
+    def test_both_blocks_point_at_the_cloud_file(self):
+        """가리키는 줄이 한 갈래에만 있으면 그 담당자는 cloud-suite 가 깔려 있어도 맥에서 전부 돈다."""
         sections = M.parse_template(doc("skills/epic-conductor/references/merge-prep.md")).sections
-        self.assertIn(CLOUD, list(sections))
         for block in (M.S_FIRST, M.S_RECHECK):
             line = next((ln for ln in sections[block].split("\n") if "`cloud-suite:cloud-suite`" in ln), "")
-            self.assertIn("`<SD>/skills/epic-conductor/references/merge-prep.md` 의 `## %s`" % CLOUD, line, block)
+            self.assertIn("`<SD>/%s`" % CLOUD, line, block)
             self.assertIn("없으면", line, block)
 
-    def test_cloud_section_commands(self):
-        """절의 명령을 그대로 돌린다 — 결과 줄에서 목록을 뽑고, 없는 대상을 알리고, 대조가 준 목록이 우리 목록을 이긴다."""
-        blocks = re.findall(r"```bash\n(.*?)```", M.parse_template(doc("skills/epic-conductor/references/merge-prep.md")).sections[CLOUD], re.S)
+    def test_cloud_file_commands(self):
+        """그 파일의 명령을 그대로 돌린다 — 결과 줄에서 목록을 뽑고, 없는 대상을 알리고, 대조가 준 목록이 우리 목록을 이긴다."""
+        blocks = re.findall(r"```bash\n(.*?)```", doc(CLOUD), re.S)
         self.assertEqual(len(blocks), 2, blocks)
         with tempfile.TemporaryDirectory() as d:
             got, listed = Path(d, "got.txt"), Path(d, "list.txt")
