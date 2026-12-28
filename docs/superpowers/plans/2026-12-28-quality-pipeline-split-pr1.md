@@ -24,7 +24,7 @@
 
 **바꾸지 않는 것**
 
-- 질문 · 순서 · 판정 기준 · 리뷰어 구성은 그대로다. 옮긴 펜스는 같은 입력에 표준 출력, 있던 오류 줄, 종료 코드, 남기는 파일이 글자까지 같다. 다를 수 있는 것은 설계 2 의 예외 여섯뿐이다. 그 밖에 달라질 것 같으면 구현하기 전에 멈추고 묻는다.
+- 질문 · 순서 · 판정 기준 · 리뷰어 구성은 그대로다. 옮긴 펜스는 같은 입력에 표준 출력, 있던 오류 줄, 종료 코드, 남기는 파일이 글자까지 같다. 다를 수 있는 것은 설계 2 의 예외 여덟뿐이다. 그 밖에 달라질 것 같으면 구현하기 전에 멈추고 묻는다.
 - 새로 더하는 안내는 표준 오류의 따로 된 줄로만 내고, 줄마다 `<보고>/new-lines.md` 에 적는다. 절 · 펜스 이름만 고친 오류 줄은 `<보고>/renamed-lines.md` 에 전후를 적는다.
 - `--new-failures` 의 값 셋(`<수>` · `<수>-partial` · `unmeasured`)과 `verdict.py --emit-args` 가 정한다는 것, 메모 지우기가 실행 임시 폴더 지우기보다 앞이라는 순서(#567)를 지킨다. #581 이 뺀 번호와 낡은 말을 다시 넣지 않는다.
 - 이미 있는 스크립트(`verdict.py` · `synthesize_findings.py` · `render-terminal.py` · `publish-comment.sh` · `setup-qg.sh` · `qg-worktree.sh` · `codex_review.py` 등)의 인자와 출력, `allowed-tools`, `skills/artifact-critique/`, `qg-review.md`, 외부 플러그인의 글은 고치지 않는다.
@@ -37,7 +37,7 @@
 - 고친 파일을 덮는 것만, 한 번에 하나씩, `PYTHONDONTWRITEBYTECODE=1` 을 붙여 돌린다. 고장 심기는 레포 밖 사본에서 한다.
 - 새 셸 파일은 실행 비트(100755)로 커밋한다. 새 셸 테스트는 임시 폴더를 만든 뒤 `cd` 하고 `pwd -P` 로 받은 경로를 쓴다. `TMPDIR` 이 `/` 로 끝나거나 링크를 지나도 통과해야 한다.
 - 셸을 스크립트로 옮기는 과제(2–6)는 저마다 **앞 실행의 파일이 남은 경우 · 지우지 못한 경우 · 폴더를 읽지 못한 경우**를 테스트에 넣고, 새 스크립트마다 **레포의 하위 폴더에서 부른 케이스**를 하나 둔다(루트의 세션 폴더를 쓰고 하위 폴더에 아무것도 만들지 않는다). root 로 돌면 권한 케이스는 건너뛴다고 낸다.
-- `shared/tests/test_plugin_root_no_cwd_fallback.sh` 의 `N_GUARD_FENCE_MIN`(지금 150, 실제도 150)은 펜스를 없앤 커밋마다 새 실제 수로 내리고, 줄어든 수가 없앤 펜스 수와 같은지 커밋 메시지에 적는다.
+- `shared/tests/test_plugin_root_no_cwd_fallback.sh` 의 `N_GUARD_FENCE_MIN`(지금 150, 실제도 150)은 펜스를 없앤 커밋마다 새 실제 수로 내리고, 줄어든 수가 없앤 펜스 수와 같은지 커밋 메시지에 적는다. 같은 파일의 「축 2 대상 reference 펜스」 하한(지금 40)도 같은 규칙이고, 펜스가 늘면 올린다(사용자 2026-12-28).
 - 전체 스위트는 리더의 머지 전 대조 몫이다. 꼭 돌려야 하면 이 꼴로만 돌리고, 하위 agent 에게 보내는 글에도 이 줄과 실제 잠금 경로를 싣는다: `python3 "$SD"/scripts/suite_lock.py run --lock <보낸 글의 스위트 잠금 경로> --owner <이름> --wait <초> -- bash -c 'bash tools/suite/run-all.sh'`
 
 **하위 agent.** 띄울 때마다 `python3 "$SD"/scripts/model_tier.py tier <top|strong|standard|light> --leader claude-opus-5-6` 의 값을 Agent 의 `model` · `effort` 에 싣는다. superpowers 의 cheapest · fast · cheap model 은 표준(standard), standard · mid-tier 는 센(strong), most capable 은 최상(top)이고, 한 칸 위는 표준 → 센 → 최상이다. 못 읽으면 두 칸을 빼고 사유 줄을 보인다. 등급을 옮겼을 때만 앞 등급 · 고른 등급 · 이유를 한 줄 알린다. 가벼운 등급은 사람이 명시한 일에만, 더 높은 모델은 사용자가 말했을 때만 쓴다. 모듈이 낸 리더 모델 알림 줄은 보인다.
