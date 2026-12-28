@@ -61,10 +61,7 @@ PY
 obs_setup() {
   OBS_SCRATCH="$1"
   OBS_MOCKBIN="$OBS_SCRATCH/bin"
-  # sentinel은 **입력 파일**에 심는다. 빌더가 그것을 프롬프트에 치환하므로,
-  # sentinel이 stdin에 있으면 프롬프트가 stdin으로 갔다는 뜻이고 argv에 있으면
-  # argv로 샜다는 뜻이다. 프롬프트 전문 대조보다 강하다 — `$(cat f)`가 후행 개행을
-  # 삭제해도 sentinel은 온전하다.
+  # `test_codex_gate_observation.sh` 가 게이트에 줄 입력 파일의 첫 줄로 쓴다.
   OBS_SENTINEL='CODEX_OBS_SENTINEL_7f3a9c2b'
   mkdir -p "$OBS_SCRATCH/bin"
   cp "$OBS_REPO/plugins/quality-gates/tests/mocks/capture-codex/codex" "$OBS_SCRATCH/bin/codex" || {
