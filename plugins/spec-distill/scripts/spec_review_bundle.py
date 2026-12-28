@@ -13,11 +13,14 @@ entry 의 마지막 줄은 `bundle-entry: PROCEED <정답 출처 절대경로 �
 team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 대조는 같은 폴더의 번호 파일로 한다
 (번호 파일이 없는 단순 작업은 건너뜀 한 줄).
 neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 그 에픽이 로드맵에 없으면 아무것도 내지 않는다.
-이웃 가운데 읽지 못했거나 세지 못한 것(uncounted_neighbors)이 하나라도 있으면 두 형식 모두 「이웃 에픽의 결정」 줄이
-「셀 수 없음」 과 그 사유(어느 에픽인지)를 낸다. 찾은 결정은 그 아래에 그대로 보인다.
-다만 브랜치가 여럿인 이웃(일부만 머지된 것 포함)은 상태 계산이 고른 한 브랜치의 끝만 읽고, 나머지 브랜치는 사유로 내지 않는다.
-단계를 몰라 읽을 사본을 고르지 못한 이웃은 기본 브랜치의 사본으로 대신 읽지 않는다. 옛 형식에서 origin 끝이 다 들어 있다고
-확인되지 않은 로컬 끝을 읽었으면(stale_tips) 그것도 사유다.
+이웃 가운데 읽지 못했거나 세지 못한 것이 있으면 두 형식 모두 「이웃 에픽의 결정」 줄이 「셀 수 없음」 과 그 사유(어느 에픽인지)를
+낸다. 찾은 결정은 그 아래에 그대로 보인다. 문서나 브랜치 끝이 「없다」 는 것은 git 이 오류 없이 그렇게 답했을 때만이다 —
+옛 형식 이웃의 문서는 상태 계산의 목록에 없으면 여기서 다시 확인하고(uncounted_neighbors), 참조는 있는데 커밋을 읽지 못한 끝과
+옛 형식에서 origin 끝이 다 들어 있다고 확인되지 않은 로컬 끝도 사유다(unread_tips).
+사유로 내지 못하는 것이 둘 있다. 브랜치가 여럿인 이웃(일부만 머지된 것 포함)은 상태 계산이 고른 한 브랜치의 끝만 읽고 나머지는
+말하지 않는다. 참조 파일을 권한 때문에 열지 못하면 git 이 오류 없이 없다고 답해 없는 것으로 읽는다.
+상태 계산이 세지 않았는데 읽히는 문서는 읽지 못한 것이 아니다 — 끝난 에픽인지 확인하지 못했다는 말을 그 이웃의 줄에 적고 결정을 보인다.
+단계를 몰라 읽을 사본을 고르지 못한 이웃은 기본 브랜치의 사본으로 대신 읽지 않는다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
 넘김 확인만 `- 넘김 확인 · <준 에픽> · <8자> · <근거>`(날짜 칸 없음)다. 과제 파일이 없거나(어느 쪽에 없는지 댄다)
 칸을 읽지 못하면 「셀 수 없음」 줄이다.
@@ -151,44 +154,83 @@ def _doc(fields: dict) -> tuple:
     return ("산출물을", "산출물이") if "산출물" in fields else ("설계문서를", "설계문서가")
 
 
-def stale_tips(git, blocks: list, near: set) -> list:
-    """옛 형식의 상태 계산은 로컬 끝을 먼저 읽는다(team 은 read_tip 이 가른다). origin 끝이 그 안에 있다고 확인되지 않은 이웃의 사유."""
+def _end(git, ref: str) -> tuple:
+    """(그 참조의 커밋 | None, 읽지 못한 사유 | None). 둘 다 None 이면 참조가 없는 것이다."""
+    rc, _out, err = git.run_err("rev-parse", "--verify", "--quiet", ref)
+    if rc == 0:   # 참조가 가리키는 커밋이 없거나 손상돼도 여기까지는 0 이다
+        commit = git.commit(ref)
+        return commit, None if commit else "의 커밋을 읽지 못했다"
+    if rc == 1 and not err.strip():
+        return None, None
+    git.fail("rev-parse", rc, err)
+    return None, "가 있는지 확인하지 못했다(%s)" % git.failures.pop()
+
+
+def unread_tips(git, blocks: list, near: set, team: bool) -> list:
+    """이웃의 브랜치 끝 가운데 읽지 못한 것의 사유. 상태 계산은 커밋을 읽지 못한 끝을 없는 끝으로 친다(두 형식 모두).
+    옛 형식의 상태 계산은 로컬 끝을 먼저 읽으므로(team 은 read_tip 이 가른다) origin 끝이 그 안에 다 있다고 확인되지 않은 것도 낸다."""
     out = []
     for b in blocks:
-        branch = next((st["branch"] for st in b.get("branch_states") or [] if b["tip"] and st["tip"] == b["tip"]), None)
-        remote = git.commit("refs/remotes/origin/" + branch) if branch and b["id"] in near else None
-        if remote and remote != b["tip"] and not git.is_ancestor(remote, b["tip"]):
-            out.append("%s %s 의 로컬 끝을 읽었다. origin/%s 의 커밋이 거기 다 있다고 확인되지 않았다" % (b["id"], branch, branch))
+        for st in (b.get("branch_states") or []) if b["id"] in near else []:
+            br, tip = st["branch"], st["tip"]
+            (_local, local_bad), (remote, remote_bad) = _end(git, "refs/heads/" + br), _end(git, "refs/remotes/origin/" + br)
+            out += ["%s 로컬 %s %s" % (b["id"], br, local_bad)] if local_bad else []
+            out += ["%s origin/%s %s" % (b["id"], br, remote_bad)] if remote_bad else []
+            if not team and remote and tip == b["tip"] and remote != tip and not git.is_ancestor(remote, tip):
+                out.append("%s %s 의 로컬 끝을 읽었다. origin/%s 의 커밋이 거기 다 있다고 확인되지 않았다" % (b["id"], br, br))
     return out
 
 
-def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: bool) -> list:
-    """이웃의 설계문서를 찾는 길에서 난 실패들. 비었으면 센 것이다 — 그때 이웃이 없으면 「없음」 이 맞다.
-    near 는 이웃이거나 함께 진행 중일 수 있는 에픽 가운데 결정을 읽어 보지 못한 것이다. 다른 에픽이나 이 에픽 자신을 읽다가 난 실패는 넣지 않는다."""
+def _bundle_docs(git, tree: str, bundle: str, specs_dir: str) -> list:
+    """그 트리에서 묶음을 source_intent 로 드는 설계문서. 폴더의 문서를 하나라도 읽지 못하면 failures 에 남는다 —
+    git grep 은 다른 문서가 맞으면 그때도 종료 코드 0 이고 표준 오류로만 알린다(rs.find_specs 는 그것을 보지 않는다)."""
+    rc, out, err = git.run_err("grep", "-l", "-z", "-F", "-e", bundle, tree, "--", specs_dir)
+    if err.strip() or rc not in (0, 1):
+        git.fail("grep", rc, "\n".join(sorted(err.splitlines())))   # 읽지 못한 문서가 여럿이면 git 이 대는 차례가 돌 때마다 다르다
+    # 도중에 멈췄으면(손상된 객체) 앞서 나온 문서도 쓰지 않는다 — 상태 계산도 그때 비워 둬, 단계가 어긋난 것으로 읽힌다
+    paths = [p[len(tree) + 1:] for p in out.split("\0") if p] if rc == 0 else []
+    return [p for p in paths if unquote(legacy_names.source_of(frontmatter(git.blob(tree, p) or ""))) == bundle]
+
+
+def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: bool) -> tuple:
+    """(상태 계산의 목록에 없는데 읽히는 문서 {에픽: [경로 …]}, 이웃의 설계문서를 찾는 길에서 난 실패들). 둘 다 비었으면 그 목록이 전부다.
+    near 는 이웃이거나 함께 진행 중일 수 있는 에픽이다(team 은 과제 파일을 읽어 본 이웃을 뺀다 — 결정이 거기에만 있다).
+    b["specs"] 는 상태 계산이 읽지 못한 문서를 말없이 뺀 목록이라, 거기 없는 문서는 없다고 확인될 때만 넘어간다. 거기 있는 문서를
+    읽지 못한 것은 neighbors 가 낸다. 다른 에픽이나 이 에픽 자신을 읽다가 난 실패는 넣지 않는다."""
     if report["handoffs"] is None:   # 상태 계산이 앞에서 멈췄다 — 의존 · 겹침이 비어 온다
-        return report["format_errors"]
+        return {}, report["format_errors"]
     found = [b for b in report["blocks"] if b["id"] in near and b["kind"] != "decision"]
     if not found or main is None:
-        return ["%s %s" % (" · ".join(b["id"] for b in found), git.default_reason or rs.NO_DEFAULT)] if found else []
-    parsed, why = {p["id"]: p for p in rs.parse_roadmap(_read(roadmap) or "")[1]}, {}
+        return {}, ["%s %s" % (" · ".join(b["id"] for b in found), git.default_reason or rs.NO_DEFAULT)] if found else []
+    parsed, late, why = {p["id"]: p for p in rs.parse_roadmap(_read(roadmap) or "")[1]}, {}, {}
     for b in found:
         told, got, fields = len(git.failures), [], parsed[b["id"]]["fields"]
-        tree = b["tip"] or main   # 상태 계산은 머지를 못 보면(얕은 클론 · squash) 기본 브랜치를 보지 않는다
+        tree = _tree(b, main)   # 상태 계산은 머지를 못 보면(얕은 클론 · squash) 기본 브랜치를 보지 않는다
         design = b["job"]["intent"].rpartition("/")[0] + "/" + team_layout.DESIGN_FILE if team else fields.get("spec", "")
         docs = rs.field_list(fields.get("산출물", design))
-        if not b["tip"] and b["stage"] == "알 수 없음":   # 브랜치 이름을 떼어 같은 사유를 한 번만 낸다
+        if not tree:   # 단계를 몰라 읽을 사본을 고르지 못했다. 브랜치 이름을 떼어 같은 사유를 한 번만 낸다
             states = [st["uncountable"][len(st["branch"]) + 2:] for st in b["branch_states"] if st.get("uncountable")]
             got, docs = ["단계 알 수 없음 — " + w for w in states or [b["reason"]]], []
-        elif not docs:
-            docs = rs.find_specs(git, tree, parsed[b["id"]], b["bundle"], report["settings"]["specs_dir"])
-        for path in docs:
-            if _in_tree(git, tree, path):   # 문서가 있는데 상태 계산은 세지 않았다
-                got.append((_doc(fields)[0] + " 읽지 못했다 — " if git.blob(tree, path) is None else
-                            "단계는 %s인데 %s에 %s 있다(끝난 에픽인지 확인하지 못했다) — "
-                            % (b["stage"], _where(tree, main), _doc(fields)[1])) + path)
+        elif b["bundle"] and "산출물" not in fields and not docs:
+            docs = _bundle_docs(git, tree, b["bundle"], report["settings"]["specs_dir"])
+        for path in (p for p in docs if p not in b["specs"]):
+            there = _in_tree(git, tree, path)
+            if there is None:
+                got.append("%s 있는지 확인하지 못했다(%s) — %s" % (_doc(fields)[1], git.failures.pop(), path))
+            elif there and git.blob(tree, path) is None:
+                got.append("%s 읽지 못했다 — %s" % (_doc(fields)[0], path))
+            elif there:
+                late.setdefault(b["id"], []).append(path)
         for w in dict.fromkeys(got + ["git 읽기 실패 — " + f for f in git.failures[told:]]):
             why.setdefault(w, []).append(b["id"])
-    return ["%s %s" % (" · ".join(ids), w) for w, ids in why.items()]
+    return late, ["%s %s" % (" · ".join(ids), w) for w, ids in why.items()]
+
+
+def _late_note(b: dict, main) -> str:
+    """상태 계산이 세지 않은 문서를 읽은 줄의 꼬리 — 아직 시작하지 않은 에픽이 고칠 파일을 적은 것인지, 머지를 알아보지 못한
+    에픽(얕은 클론 · squash)인지 git 으로는 가르지 못한다."""
+    return " — 단계는 %s인데 %s에 %s 있다(끝난 에픽인지 확인하지 못했다)" % (
+        b["stage"], _where(_tree(b, main), main), _doc(b["extras"])[1])
 
 
 def neighbors(bundle: str, root: str) -> list:
@@ -232,22 +274,23 @@ def neighbors(bundle: str, root: str) -> list:
     except team_layout.UnknownLayout as exc:   # 모르는 형식은 옛 형식 규칙으로 읽지 않는다
         return out + ["이웃 에픽의 결정 — 셀 수 없음: %s" % cbc.unknown_layout(rel, exc.value)]
 
+    maybe = near | {p["id"] for p in me.get("parallel") or []}
+    seen = {b["id"] for b in report["blocks"] if team and b["id"] in near and _tree(b, main)}   # 과제 파일을 읽어 본다
+    late, lost = uncounted_neighbors(git, report, main, maybe - seen, os.path.join(root, rel), team)
+    lost = unread_tips(git, report["blocks"], maybe, team) + lost
+
     def head(dec, unread, none):   # 결정을 찾았어도 읽지 못했거나 세지 못한 이웃이 있으면 그것을 댄다
-        tried = {b["id"] for b in report["blocks"] if b["id"] in near and _tree(b, main)
-                 and (team and (b.get("job") or {}).get("intent") or not team and b["specs"])}
-        maybe = near | {p["id"] for p in me.get("parallel") or []}
-        why = unread + ([] if team else stale_tips(git, report["blocks"], maybe)) + uncounted_neighbors(
-            git, report, main, maybe - tried, os.path.join(root, rel), team)
-        return "이웃 에픽의 결정" + (" — 셀 수 없음: " + " · ".join(why) if why else "" if dec else " — " + none)
+        why = unread + lost
+        return "이웃 에픽의 결정" + (" — 셀 수 없음: " + " · ".join(why) if why else "" if dec else
+                               " — 결정 줄이 있는 이웃 에픽 없음" if late else " — " + none)   # 문서는 있었다
     if team:
-        dec, unread = _team_decisions(git, main, report["blocks"], near)
+        dec, unread = _team_decisions(git, main, report["blocks"], near, late)
         return out + [head(dec, unread, "과제 폴더가 있는 이웃 에픽 없음")] + dec
     dec, unread = [], []   # 보일 줄 · 읽지 못한 이웃의 사유
     for b in report["blocks"]:
-        if b["id"] not in near or not b["specs"]:
-            continue
-        tree = _tree(b, main)
-        for spec in b["specs"]:
+        tree, extra = _tree(b, main), late.get(b["id"], [])
+        for spec in (b["specs"] if b["id"] in near else []) + extra:
+            note = _late_note(b, main) if spec in extra else ""
             text = git.blob(tree, spec) if tree else None
             if text is None:
                 what = _doc(b["extras"])[0]
@@ -263,21 +306,22 @@ def neighbors(bundle: str, root: str) -> list:
                 continue
             lines = [l for l in body.splitlines() if DECISION_LINE_RE.match(l)]
             if lines:
-                dec.append("  %s — %s" % (b["id"], spec))
+                dec.append("  %s — %s%s" % (b["id"], spec, note))
                 dec += ["    " + l for l in lines]
-            else:
-                dec.append("  %s — 결정 줄 없음 — %s" % (b["id"], spec))
+            elif b["id"] in near:   # 함께 갈 수 있기만 한 에픽은 결정 줄이 있을 때만 보인다
+                dec.append("  %s — 결정 줄 없음 — %s%s" % (b["id"], spec, note))
     return out + [head(dec, unread, "설계문서가 있는 이웃 에픽 없음")] + dec
 
 
-def _team_decisions(git, main, blocks: list, near: set) -> tuple:
+def _team_decisions(git, main, blocks: list, near: set, late=()) -> tuple:
     """team 이웃(과제 폴더가 있는 블록)마다 그 트리의 INTENT.md 결정 기록 줄. 없음 · 못 읽음 · 칸 깨짐은 「셀 수 없음」 이다.
+    late 는 함께 갈 수 있기만 한데 상태 계산이 세지 않은 문서가 있는 에픽이다 — 결정 줄이 있을 때만 보인다.
     (보일 줄, 읽지 못한 이웃의 사유). 읽을 트리가 없는 이웃의 사유는 uncounted_neighbors 가 낸다(기본 브랜치나 단계를 모른다)."""
     dec, unread = [], []
     for b in blocks:
         job = b.get("job") or {}
         path = job.get("intent")
-        if b["id"] not in near or not path:
+        if not path or b["id"] not in near and b["id"] not in late:
             continue
         tree, why, lines = _tree(b, main), None, []
         text = git.blob(tree, path) if tree else None
@@ -296,9 +340,9 @@ def _team_decisions(git, main, blocks: list, near: set) -> tuple:
             unread += ["%s %s — %s" % (b["id"], why, path)] if tree else []
             continue
         if lines:
-            dec.append("  %s — %s" % (b["id"], path))
+            dec.append("  %s — %s%s" % (b["id"], path, _late_note(b, main) if b["id"] in late else ""))
             dec += ["    " + l for l in lines]
-        else:
+        elif b["id"] in near:
             dec.append("  %s — 결정 줄 없음 — %s" % (b["id"], path))
     return dec, unread
 

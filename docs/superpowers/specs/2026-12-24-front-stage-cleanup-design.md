@@ -500,7 +500,7 @@ PR 1 의 브랜치는 `feature/stale-front-stage`, PR 2 는 `feature/stale-front
 | AC11 의 둘째 PR 몫 — 처분표의 PR 2 행마다 끝난 자리 적기 | 설계가 PR 2 로 나눈 일이다 | PR 2 — 끝남: 처분표의 끝난 자리 |
 | AC13 — 새 로드맵의 번호를 `E<숫자>` 로 하라는 문장 | 설계가 PR 2 로 나눈 일이다 | PR 2 — 끝남: `0291a3497` |
 | 지휘 스크립트(`roadmap_status.py` · `conductor_ledger.py` · `team_check.py` 등)가 git 의 거부를 「레포 안이 아니다」 라고 한다 | 지휘 스크립트이고 이 설계가 적은 고칠 자리 목록 밖이다 | 정비 E7 |
-| `roadmap_status.py` 의 `find_specs` 가, 로드맵이 경로로 적은 설계문서를 git 이 읽지 못하면 말없이 뺀다 | 지휘 스크립트 셋(`roadmap_status.py` · `gone_specs.py` · `user_words.py`)이 함께 쓴다 | 정비 E7 |
+| `roadmap_status.py` 의 `find_specs` 가, 로드맵이 경로로 적은 설계문서를 git 이 읽지 못하면 말없이 뺀다(산출물 둘 가운데 하나만 읽지 못할 때도). 묶음으로 찾을 때 쓰는 `Git.grep_files` 도 git grep 이 종료 코드 0 이면 표준 오류를 버려, 다른 문서가 맞으면 읽지 못한 문서를 말없이 뺀다. 설계 리뷰의 이웃 결정(`spec_review_bundle.py`)에서는 둘 다 풀렸고, 상태 계산 쪽에는 남아 있다 | 지휘 스크립트 셋(`roadmap_status.py` · `gone_specs.py` · `user_words.py`)이 함께 쓴다 | 정비 E7 |
 | 브랜치가 여럿인 이웃 에픽(일부만 머지된 것 포함)은 한 브랜치의 끝만 읽어, 다른 브랜치나 기본 브랜치에만 있는 결정이 빠진다(재현함) | 읽을 끝을 `roadmap_status.py` 가 고른다. 단계 계산 전체에 걸리는 선택이다 | 정비 E7 |
 | `roadmap_status.py` 의 `Git.absent` 가 윗폴더의 트리를 읽지 못해도 「없다」 고 답하고 실패를 남기지 않는다 | 지휘 쪽 모듈이다 | 정비 E7 |
 | UTF-8 이 아닌 로캘에서 `check_brief.py gate` 와 `ledger_marker.py takeover` 가 글을 내다 죽는다(`takeover` 는 표지를 바꿔 쓴 뒤다). 인자를 latin-1 로 푸는 환경이면 `docreview_state.py log-decision --quote` 가 사용자의 말을 깨진 채 성공으로 적는다 — 그런 환경을 흉내 낸 파이썬에서만 재현했다 | 넘어온 자리 밖이고, 실제로 걸리는 환경이 있는지 아직 모른다 | 정비 E9 |

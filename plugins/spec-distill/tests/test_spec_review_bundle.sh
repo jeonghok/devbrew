@@ -229,15 +229,24 @@ assert_contains "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1
 # 상태 계산이 머지를 못 본 이웃 — 얕은 클론의 머지 · squash 머지, 둘 다 브랜치가 지워짐. 설계문서는 기본 브랜치에 있다.
 cp -R "$W/docs/rmout" "$T/shallow/docs/" && git -C "$T/shallow" update-ref -d refs/remotes/origin/feature/r1
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmout/R3.md --root "$T/shallow")"
-assert_eq "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R1 단계는 준비인데 기본 브랜치에 산출물이 있다(끝난 에픽인지 확인하지 못했다) — docs/superpowers/specs/r1-design.md" "얕은 클론에서 머지를 못 본 이웃을 없다고 하지 않는다"
+unsure="(끝난 에픽인지 확인하지 못했다)"
+assert_eq "$(nbr_head)" "이웃 에픽의 결정" "얕은 클론에서 머지를 못 본 이웃: 문서를 읽었으니 머리 줄에 아무것도 붙지 않는다"
+assert_contains "$nbr" "$(printf '  R1 — docs/superpowers/specs/r1-design.md — 단계는 준비인데 기본 브랜치에 산출물이 있다%s\n    - B1 · 결정 · 2026-10-15 · 첫 결정' "$unsure")" "얕은 클론에서 머지를 못 본 이웃: 결정을 보이고 끝난 에픽인지 모른다는 말은 그 줄에 적는다"
 { nb_block R8 없음 없음; nb_block R3 R8 없음; } | small_roadmap rmsquash
 sed 's#docs/rm/roadmap.md#docs/rmsquash/roadmap.md#; s/R1/R8/' "$W/docs/rm/R1.md" > "$W/docs/rmsquash/R8.md"
 g checkout -q main && spec_with docs/superpowers/specs/r8-design.md docs/rmsquash/R8.md '- B8 · 결정 · 2026-10-15 · 합쳐서 머지됨' && g add -- docs/superpowers && g commit -qm "r8 (#8)" && g push -q origin main; g checkout -q feature/r3
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmsquash/R3.md --root "$W")"
-assert_eq "$(last "$nbr")" "이웃 에픽의 결정 — 셀 수 없음: R8 단계는 준비인데 기본 브랜치에 설계문서가 있다(끝난 에픽인지 확인하지 못했다) — docs/superpowers/specs/r8-design.md" "squash 로 머지되고 브랜치가 지워진 이웃을 없다고 하지 않는다"
+assert_eq "$(nbr_head)" "이웃 에픽의 결정" "squash 로 머지되고 브랜치가 지워진 이웃: 머리 줄에 아무것도 붙지 않는다"
+assert_contains "$nbr" "$(printf '  R8 — docs/superpowers/specs/r8-design.md — 단계는 준비인데 기본 브랜치에 설계문서가 있다%s\n    - B8 · 결정 · 2026-10-15 · 합쳐서 머지됨' "$unsure")" "squash 로 머지되고 브랜치가 지워진 이웃: 결정을 보이고 끝난 에픽인지 모른다는 말은 그 줄에 적는다"
 # 읽지 못한 이웃은 찾은 결정이 있어도 머리 줄에 나온다 — 하나만 실패 · 모두 실패. R1(머지됨)과 R4(설계 중)가 이웃이다.
 hide() { hid="$(g rev-parse "$1")"; hid="${hid%"${hid#??}"}/${hid#??}"; mkdir -p "$T/held/${hid%/*}"; mv "$W/.git/objects/$hid" "$T/held/$hid"; }
 unhide() { mv "$T/held/$hid" "$W/.git/objects/$hid"; }
+near_without() {  # near_without <묶음> [<치울 객체>…] — 그 객체들을 치운 채 neighbors 를 돌려 nbr 에 담고 되돌린다
+  local bundle="$1" gone="" o; shift
+  for o in "$@"; do hide "$o"; gone="$gone $hid"; done
+  nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle "$bundle" --root "$W")"
+  for hid in $gone; do unhide; done
+}
 outputs() { sed "s#^- 경로 예약:.*#&\\
 - 산출물: $1#"; }   # outputs <경로들> — 산출물 칸을 더한다
 r1doc=docs/superpowers/specs/r1-design.md r4doc=docs/superpowers/specs/r4-design.md
@@ -283,6 +292,116 @@ assert_eq "$(nbr_head)" "이웃 에픽의 결정" "로컬과 origin 이 같으�
 g checkout -q feature/r12 && g commit -q --allow-empty -m "r12 아직 올리지 않음" && g checkout -q feature/r3
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmbehind/R3.md --root "$W")"
 assert_eq "$(nbr_head)" "이웃 에픽의 결정" "로컬이 origin 보다 앞서기만 하면 머리 줄에 아무것도 붙지 않는다"
+# 브랜치 끝의 참조는 있는데 그 커밋을 읽지 못하면 그 끝이 없는 것이 아니다
+r12_run() { near_without docs/rmbehind/R3.md "$@"; }
+r12_run "origin/feature/r12"
+assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R12 origin/feature/r12 의 커밋을 읽지 못했다" "origin 끝만 손상(로컬이 앞섬): 로컬만 읽고 끝내지 않는다"
+assert_contains "$nbr" "    - B12 · 결정" "origin 끝만 손상: 로컬 끝에서 읽은 결정은 그대로 보인다"
+r12_run "feature/r12"
+assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R12 로컬 feature/r12 의 커밋을 읽지 못했다" "로컬 끝만 손상: origin 만 읽고 끝내지 않는다"
+r12_ref="$W/.git/refs/remotes/origin/feature/r12"; cp "$r12_ref" "$T/r12.ref"; printf '깨진 참조\n' > "$r12_ref"
+r12_run; cp "$T/r12.ref" "$r12_ref"
+assert_contains "$(nbr_head)" "R12 origin/feature/r12 가 있는지 확인하지 못했다" "origin 참조 파일이 깨짐: 참조가 없다고 하지 않는다"
+r12_tip="$(g rev-parse feature/r12)"; g branch -q -D feature/r12
+r12_run
+assert_eq "$(nbr_head)" "이웃 에픽의 결정" "로컬이 없고 origin 끝이 온전함: 머리 줄에 아무것도 붙지 않는다"
+r12_run "origin/feature/r12"
+assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R12 origin/feature/r12 의 커밋을 읽지 못했다" "로컬이 없고 origin 끝이 손상: 아직 시작하지 않은 이웃으로 읽지 않는다"
+g branch -q feature/r12 "$r12_tip"
+# 옛 형식 이웃의 문서를 찾는 길 × 문서 수 × 읽힘 × 묶음을 언급하는 다른 문서. git grep 은 다른 문서가 맞으면 못 읽은 문서가 있어도 종료 코드가 0 이다.
+cell_docs() {  # cell_docs <번호> <문서 수> [언급] — feature/r<번호> 에 R<번호> 의 설계문서들과, 그 묶음을 본문에서 언급하기만 하는 문서
+  local i=0
+  g checkout -q -b "feature/r$1" main
+  while [ "$i" -lt "$2" ]; do i=$((i + 1)); spec_with "$SD/r$1-$i.md" "docs/rmcell/R$1.md" "- B$1$i · 결정 · 2026-10-15 · 문서 $i"; done
+  [ -z "${3:-}" ] || put "$SD/r$1-note.md" "---\nsource_intent: docs/nb/brief.md\n---\n\n# docs/rmcell/R$1.md 를 언급한다\n"
+  g add -- docs/superpowers && g commit -q --allow-empty -m "r$1"; g checkout -q feature/r3
+}
+cell_map() {  # cell_map <번호> — 표준 입력이 R<번호> 블록이고 R3 이 거기에 의존한다
+  { cat; nb_block R3 "R$1" 없음; } | small_roadmap rmcell
+  sed "s#docs/rm/roadmap.md#docs/rmcell/roadmap.md#; s/R1/R$1/" "$W/docs/rm/R1.md" > "$W/docs/rmcell/R$1.md"
+}
+cell() {  # cell <이름> <머리 줄(글자 그대로) | ~<머리 줄에 든 글>> <보일 결정 수> [치울 객체…]
+  local name="$1" want="$2" n="$3"; shift 3
+  near_without docs/rmcell/R3.md "$@"
+  case "$want" in
+    "~"*) assert_contains "$(nbr_head)" "${want#"~"}" "$name: 머리 줄" ;;
+    *) assert_eq "$(nbr_head)" "$want" "$name: 머리 줄" ;;
+  esac
+  assert_eq "$(printf '%s\n' "$nbr" | grep -c '^    - B')" "$n" "$name: 읽은 결정 ${n}개를 보인다"
+}
+SD=docs/superpowers/specs clean="이웃 에픽의 결정" uncounted="이웃 에픽의 결정 — 셀 수 없음: "
+cell_docs 41 1; cell_docs 42 1 언급; cell_docs 43 2; cell_docs 44 2 언급; cell_docs 45 0 언급
+unread() { printf '~%sR%s git 읽기 실패 — git grep 실패' "$uncounted" "$1"; }
+nb_block R41 없음 없음 | cell_map 41
+cell "묶음 · 문서 하나 · 읽힘" "$clean" 1
+cell "묶음 · 문서 하나 · 못 읽음" "$(unread 41)" 0 "feature/r41:$SD/r41-1.md"
+nb_block R42 없음 없음 | cell_map 42
+cell "묶음 · 문서 하나 · 언급 있음 · 읽힘" "$clean" 1
+cell "묶음 · 문서 하나 · 언급 있음 · 못 읽음" "$(unread 42)" 0 "feature/r42:$SD/r42-1.md"
+assert_contains "$(nbr_head)" "$SD/r42-1.md" "묶음 · 못 읽은 문서가 어느 것인지 git 의 말을 싣는다"
+cell "묶음 · 언급하는 문서만 못 읽음(이웃의 문서인지 모른다)" "$(unread 42)" 1 "feature/r42:$SD/r42-note.md"
+nb_block R43 없음 없음 | cell_map 43
+cell "묶음 · 문서 둘 · 읽힘" "$clean" 2
+cell "묶음 · 문서 둘 · 하나만 못 읽음" "$(unread 43)" 1 "feature/r43:$SD/r43-2.md"
+cell "묶음 · 문서 둘 · 둘 다 못 읽음" "$(unread 43)" 0 "feature/r43:$SD/r43-1.md" "feature/r43:$SD/r43-2.md"
+nb_block R44 없음 없음 | cell_map 44
+cell "묶음 · 문서 둘 · 언급 있음 · 읽힘" "$clean" 2
+cell "묶음 · 문서 둘 · 언급 있음 · 하나만 못 읽음" "$(unread 44)" 1 "feature/r44:$SD/r44-2.md"
+cell "묶음 · 문서 둘 · 언급 있음 · 둘 다 못 읽음" "$(unread 44)" 0 "feature/r44:$SD/r44-1.md" "feature/r44:$SD/r44-2.md"
+hide "feature/r44:$SD/r44-2.md"; printf 'garbage' > "$W/.git/objects/$hid"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmcell/R3.md --root "$W" 2>/dev/null)"
+rm -f "$W/.git/objects/$hid"; unhide
+assert_contains "$(nbr_head)" "${uncounted}R44 git 읽기 실패 — git grep 실패(rc 128)" "묶음 · 문서 둘 · 하나가 손상됨(git grep 이 도중에 멈춘다): 머리 줄"
+assert_not_contains "$(nbr_head)" "단계는" "묶음 · 문서 둘 · 하나가 손상됨: 멈추기 전에 나온 문서로 단계가 어긋났다고 하지 않는다"
+nb_block R45 없음 없음 | cell_map 45
+cell "묶음 · 설계문서 없음 · 언급만 있음" "$none_line" 0
+nb_block R44 없음 없음 | outputs "$SD/r44-1.md, $SD/r44-2.md" | cell_map 44
+cell "산출물 둘 · 읽힘" "$clean" 2
+cell "산출물 둘 · 하나만 못 읽음" "${uncounted}R44 산출물을 읽지 못했다 — $SD/r44-2.md" 1 "feature/r44:$SD/r44-2.md"
+cell "산출물 둘 · 둘 다 못 읽음" "${uncounted}R44 산출물을 읽지 못했다 — $SD/r44-1.md · R44 산출물을 읽지 못했다 — $SD/r44-2.md" 0 "feature/r44:$SD/r44-1.md" "feature/r44:$SD/r44-2.md"
+cell "산출물 둘 · 읽힘 · 폴더의 상관없는 문서만 못 읽음" "$clean" 2 "feature/r44:$SD/r44-note.md"
+cell "산출물 둘 · 폴더의 트리를 못 읽음" "~${uncounted}R44 산출물이 있는지 확인하지 못했다(git ls-tree 실패" 0 "feature/r44:$SD"
+assert_contains "$(nbr_head)" "— $SD/r44-2.md" "산출물 둘 · 폴더의 트리를 못 읽음: 확인하지 못한 경로를 댄다"
+nb_block R44 없음 없음 | outputs "$SD/r44-1.md, $SD/아직-없음.md" | cell_map 44
+cell "산출물 둘 · 하나는 아직 만들지 않음" "$clean" 1
+nb_block R41 없음 없음 | outputs 없음 | cell_map 41
+cell "산출물 칸이 「없음」 · 묶음을 드는 문서가 있음(상태 계산처럼 칸을 따른다)" "$none_line" 0
+nb_block R1 없음 없음 | outputs "$r1doc, $SD/r8-design.md" | cell_map 1
+cell "머지된 이웃 · 산출물 둘 · 하나만 못 읽음" "${uncounted}R1 산출물을 읽지 못했다 — $SD/r8-design.md" 1 "main:$SD/r8-design.md"
+spec_field() { sed "s#^- 묶음:.*#- 묶음: 없음#; s#^- 경로 예약:.*#&\\
+- spec: $1\\
+- 발화: S1\\
+- 항목: C1#"; }   # spec_field <경로> — 묶음 없이 spec 칸으로 적은 블록
+nb_block R42 없음 없음 | spec_field "$SD/r42-1.md" | cell_map 42
+cell "spec 칸 · 읽힘" "$clean" 1
+cell "spec 칸 · 못 읽음" "${uncounted}R42 설계문서를 읽지 못했다 — $SD/r42-1.md" 0 "feature/r42:$SD/r42-1.md"
+cell "spec 칸 · 읽힘 · 폴더의 상관없는 문서만 못 읽음" "$clean" 1 "feature/r42:$SD/r42-note.md"
+nb_block R42 없음 없음 | spec_field "$SD/아직-없음.md" | cell_map 42
+cell "spec 칸 · 아직 만들지 않음" "$none_line" 0
+# 시작하지 않은 에픽이 산출물 칸에 이미 있던 파일을 적음 — squash 로 머지된 것과 git 으로 가를 수 없어 같은 꼴로 나온다. 브랜치 r46 은 없다.
+late46="— 단계는 준비인데 기본 브랜치에 산출물이 있다$unsure"
+nb_block R46 없음 없음 | outputs "docs/nb/brief.md, $SD/r8-design.md, $SD/아직-없음.md" | cell_map 46
+cell "시작하지 않은 이웃 · 이미 있던 파일 · 읽힘" "$clean" 1
+assert_contains "$nbr" "  R46 — 결정 줄 없음 — docs/nb/brief.md $late46" "시작하지 않은 이웃 · 이미 있던 파일에 결정 줄이 없음: 없다고 하지 않고 그 줄에서 알린다"
+assert_contains "$nbr" "  R46 — $SD/r8-design.md $late46" "시작하지 않은 이웃 · 이미 있던 파일에 결정 줄이 있음: 결정과 함께 그 줄에서 알린다"
+cell "시작하지 않은 이웃 · 이미 있던 파일 둘 · 하나만 못 읽음" "${uncounted}R46 산출물을 읽지 못했다 — docs/nb/brief.md" 1 "main:docs/nb/brief.md"
+# 의존도 겹침도 없이 함께 갈 수 있기만 한 에픽 — 결정 줄이 있을 때만 보인다
+{ nb_block R46 없음 없음 | outputs "docs/nb/brief.md, $SD/r8-design.md"; nb_block R3 없음 없음; } | small_roadmap rmcell
+cell "함께 갈 수 있기만 한 에픽 · 읽힘" "$clean" 1
+assert_contains "$nbr" "  R46 — $SD/r8-design.md $late46" "함께 갈 수 있기만 한 에픽: 결정과 함께 그 줄에서 알린다"
+assert_not_contains "$nbr" "결정 줄 없음" "함께 갈 수 있기만 한 에픽: 결정 줄이 없는 파일은 말하지 않는다"
+{ nb_block R46 없음 없음 | outputs docs/nb/brief.md; nb_block R3 없음 없음; } | small_roadmap rmcell
+cell "함께 갈 수 있기만 한 에픽 · 결정 줄 없는 파일만 있음" "이웃 에픽의 결정 — 결정 줄이 있는 이웃 에픽 없음" 0
+assert_eq "$(last "$nbr")" "$(nbr_head)" "함께 갈 수 있기만 한 에픽 · 결정 줄 없는 파일만 있음: 이웃별 줄이 없다"
+cell "함께 갈 수 있기만 한 에픽 · 못 읽음" "${uncounted}R46 산출물을 읽지 못했다 — docs/nb/brief.md" 0 "main:docs/nb/brief.md"
+# 객체를 치우지 않은 부분 클론 — 다른 브랜치의 문서는 아직 받지 않았고 스크립트는 받아 오지 않는다
+nb_block R42 없음 없음 | cell_map 42
+g config uploadpack.allowFilter true
+git clone -q --filter=blob:none -b feature/r3 "file://$W" "$T/partial" 2>/dev/null
+git -C "$T/partial" remote set-head origin main; cp -R "$W/docs/rmcell" "$T/partial/docs/"
+assert_contains "$(git -C "$T/partial" rev-list --objects --all --missing=print)" "?$(g rev-parse "feature/r42:$SD/r42-1.md")" "양성 대조: 부분 클론에 이웃의 설계문서 객체가 없다"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmcell/R3.md --root "$T/partial")"
+assert_contains "$(nbr_head)" "${uncounted}R42 git 읽기 실패 — git grep 실패" "부분 클론: 받지 않은 이웃의 설계문서를 없다고 하지 않는다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────
