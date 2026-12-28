@@ -38,7 +38,7 @@ extract_sk() {
   local T0; T0="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
   sec_s="$(subsec "$1" '### 비밀값 가리기 — 사용자의 말을 쓰기 전에')"
   sj="$(printf '%s\n' "$sec_s" | join)"
-  # 토큰 모양 집합 — 새 절 == 인터뷰 본문 「Secret 기록 금지」 문단, 각 토큰이 호스트의 P21 정규식에 맞는다.
+  # 토큰 모양 집합 — 새 절 == 인터뷰 본문 「Secret 기록 금지」 문단, 각 토큰이 호스트의 비밀 가림표 정규식에 맞는다.
   printf '%s\n' "$sec_s" > "$T0/sec.txt"
   para "$ROOT/plugins/spec-distill/skills/context-build/SKILL.md" '**Secret 기록 금지**' > "$T0/iv.txt"
   python3 -I -c '

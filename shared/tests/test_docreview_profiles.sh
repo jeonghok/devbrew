@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/*/references/docreview-profiles/*.md shared/docreview/scripts/docreview_state.py plugins/spec-distill/scripts/build_brief_bundle.py
 #
-# 프로필 셋의 frontmatter 가 열 필드 스키마를 지키고, 스키마를 깨는 변이가 진입 실패(rc 2)인지 잰다.
+# 프로필의 frontmatter 가 스키마(필수 칸과 선택 칸)를 지키고, 스키마를 깨는 변이가 진입 실패(rc 2)인지 잰다.
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
   git ls-files -- 'plugins/*/references/docreview-profiles/*.md'

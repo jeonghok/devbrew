@@ -95,9 +95,9 @@ assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 �
 # 덧붙임)을 못 잡는다 — 이 불릿을 고치면 여기 기대 글자도 함께 고친다.
 B3_OPT1_WANT="$(printf '%s\n' '- **확정하고 이어서 brainstorming**: 확정 후보를 `status: confirmed`로 반영 → brief 재저장 →' '  `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 단계 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을' '  따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.' '  부르는 것은 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄을 냈을 때뿐이다 — 뒤 줄이면 커밋하지 않았다는 것과 그 사유를 알린 채 부른다(다음 단계도 커밋할 곳이 없다).' '  그 밖의 결과는 모두 부르지 않는다 — 「커밋 입력 부재」 줄이면 `BRIEF` 를 Step A.5 의 PAYLOAD 절대경로로 다시 채워 펜스를 다시 돌고, 그 밖이면 사유 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다 — 다음 단계는 커밋된 brief 를 받아야 하고, 기본 브랜치 위면 다음 단계가 설계문서를 그 브랜치에 커밋한다.' '  Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.' '  부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' | tr '\n' ' ' | tr -s ' ')"
 assert_eq "$B3_OPT1" "$B3_OPT1_WANT" "AC5: brainstorming 선택지 불릿이 기대 글자와 같다(미커밋이면 부르지 않는다 — 뒤집는 문장이 끼면 실패)"
-AP2="$(awk 'index($0,"- **AP2 polite-stop 금지**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
-assert_contains "$AP2" '부르지 않고 설명만 하고 끝내도 polite stop 이다' "AC5(양성 대조): AP2 불릿을 떴다"
-assert_contains "$AP2" '커밋하지 못해 부르지 않고 턴을 끝내는 B-3 의 갈래는 polite stop 이 아니다' "AC5: 미커밋으로 멈추는 갈래는 polite stop 이 아니라고 AP2 가 밝힌다"
+POLITE="$(awk 'index($0,"- **polite stop 금지**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$POLITE" '부르지 않고 설명만 하고 끝내도 polite stop 이다' "AC5(양성 대조): 「polite stop 금지」 불릿을 떴다"
+assert_contains "$POLITE" '커밋하지 못해 부르지 않고 턴을 끝내는 B-3 의 갈래는 polite stop 이 아니다' "AC5: 미커밋으로 멈추는 갈래는 polite stop 이 아니라고 그 불릿이 밝힌다"
 B3_SPLIT_OTHER="$(awk 'index($0,"- **나눈 일 — 기타 칸**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$B3_SPLIT_OTHER" '「여기서 계속」 은 「나눈 일 ①」 로 읽는다.' "Review Focus 1(양성 대조): 「나눈 일 — 기타 칸」 불릿을 떴다"
 assert_contains "$B3_SPLIT_OTHER" '맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 「나눈 일 — 기타 칸」 도 맥락 압축을 뜻하는 말은 다시 묻는다(하나짜리 일의 기타 칸과 같다)"
