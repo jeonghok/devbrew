@@ -195,6 +195,9 @@ class Git:
 
     def _ask(self, rev: str, path: str) -> list:
         """git 이 그 경로를 따라간 답의 첫 줄을 낱말로 가른 것."""
+        if "\n" in path:   # 표준 입력으로는 앞 줄만 물어 다른 파일의 답이 온다 — 따라간 끝이라 링크가 아니므로 인자로 묻는다
+            oid = self.run("rev-parse", "--verify", "--quiet", "%s:%s" % (rev, path))[1].strip()
+            return [oid, self.run("cat-file", "-t", oid)[1].strip(), "0"] if oid else ["missing"]
         _rc, out, _err = self.run_err("cat-file", "--batch-check", "--follow-symlinks", text="%s:%s\n" % (rev, path))
         return out.split("\n", 1)[0].split(" ")
 

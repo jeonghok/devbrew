@@ -231,6 +231,10 @@ for pair in "./nowhere.md|dang" "./design.md|loop" "./../../../../../../../../..
   back "$FIRST"
 done
 
+unlink "$W/$E1/design.md"; cp "$W/shared/design.md" "$W/$E1/real.md"; ln -s "$(printf './real.md\nx')" "$W/$E1/design.md"; step "대상 이름에 줄바꿈"; now > /dev/null
+assert_contains "$(said "$T/s.json" E1)" "$(why_of dang)" "./ 링크: 대상 이름의 줄바꿈 앞만 읽어 다른 파일을 읽지 않는다"
+back "$FIRST"
+
 # ── 링크가 끊어진 것과 그 아래에 파일이 없는 것 ──
 lnk "$E1/results" ok; step "결과 폴더가 링크"
 assert_eq "$(now)" "0 · 구현 끝" "없는 파일: 멀쩡한 결과 폴더 링크"
