@@ -18,7 +18,8 @@ neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 �
 상태 계산이 넘긴 것은 알리지 못한다.
 직접 묻는 것은 셋이다 — 상태 계산의 목록에 없는 옛 형식 이웃의 문서(uncounted_neighbors), 이웃의 브랜치 끝(unread_tips — 커밋을
 읽지 못한 끝과, 옛 형식에서 origin 끝이 다 들어 있다고 확인되지 않은 로컬 끝), 뒤 계획을 찾을 로드맵 사본(unread_later —
-이 에픽을 뺀 머지된 에픽 전부와, 상태 계산이 세지 않은 문서가 기본 브랜치에서 읽히는 이웃. team 형식은 의존도 겹침도 없이 함께 갈 수 있는 과제만이다.
+이 에픽을 뺀 머지된 에픽 전부와, 상태 계산이 세지 않은 문서가 기본 브랜치에서 읽히는 이웃(team 형식은 의존도 겹침도 없이 함께 갈 수
+있는 과제만)이다.
 뒤쪽은 머지를 알아보지 못한 것일 수 있어, 남아 있는 뒤 계획의 브랜치도 그 결정까지 읽었는지 확인하지 못했다고 낸다).
 알리지 못한다고 아는 것은 여섯이다 — 머지된 이웃은 기본 브랜치만 읽어, 머지된 뒤 origin 에 더한 결정은 알리지 못한다.
 에픽 블록을 읽지 못할 만큼 형식이 깨진 로드맵 사본에만 적힌 뒤 계획의 브랜치는 찾지 못한다.
@@ -202,7 +203,8 @@ def unread_later(git, blocks: list, epic: str, late: dict, main, rel: str) -> li
     여기서 찾고, 남아 있는 브랜치를 낸다. squash 로 기본 브랜치에 들어간 것일 수 있어, 그 결정을 읽지 않았다고 하지는 않는다."""
     ids = [b["id"] for b in blocks if b["id"] != epic and b["stage"] == "머지됨" or b["id"] in late]
     told = len(git.failures)
-    lost = [t[:8] for t in (git.unmerged_tips(main) if ids else []) if git.blob(t, rel) is None and _in_tree(git, t, rel) is not False]
+    lost = [t[:8] for t in (git.unmerged_tips(main) if ids else []) if re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", t)   # 서명 확인 줄이 섞인다
+            and git.blob(t, rel) is None and _in_tree(git, t, rel) not in (False, "tree")]   # 그 경로가 없거나 폴더면 읽지 못한 것이 아니다
     why = ["로드맵 사본을 읽지 못한 브랜치 끝 %d곳 — %s" % (len(lost), " · ".join(lost[:3]))] if lost else git.failures[told:]
     out = ["%s 뒤 계획의 브랜치가 있는지 확인하지 못했다(%s)" % (" · ".join(ids), " · ".join(why))] if why else []
     later = rs.extra_branches(git, main, rel, [b for b in blocks if b["id"] in late])[0] if late else {}
