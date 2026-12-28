@@ -84,6 +84,9 @@ def template_tail() -> str:
     return "%s/%s/%s" % (name, team_files.TEMPLATES.relative_to(root).as_posix(), team_layout.HANDBOOK_FILE)
 
 
+TASK_FILES = (team_layout.INTENT_FILE, team_layout.SOURCES_FILE, team_layout.DESIGN_FILE)
+
+
 def _short(commit: str) -> str:
     return commit[:8]
 
@@ -152,6 +155,26 @@ def _touchers(git, rows: list, path: str, unknown: list) -> Optional[tuple]:
     return list(reversed(commits)), merged
 
 
+def _task_file(team, path: str) -> bool:
+    """과제 폴더들 아래의 그 경로가 스크립트가 읽는 과제 파일이거나 그것이 든 폴더인가."""
+    parts = path[len(team.jobs) + 1:].split("/")[1:]   # 과제 이름 뒤
+    return (not parts or parts[0] == team_layout.RESULTS_DIR
+            or len(parts) == 1 and (parts[0] in TASK_FILES or team_layout.plan_number(parts[0]) is not None))
+
+
+def _behind(git, revs: list, paths: list, team, own: str) -> Optional[dict]:
+    """{지킬 파일의 링크가 가리키는 경로: 그 지킬 파일} — 다른 과제 폴더에서는 과제 파일의 링크만 본다(그 밖의 링크는 읽는 글을
+    바꾸지 않는다). 그 과제 폴더(own) 안을 가리키는 것은 뺀다. 못 읽으면 None."""
+    found = {}
+    for rev in revs:
+        under = git.links_under(rev, [team.jobs + "/"])
+        if under is None:
+            return None
+        asked = paths + [p for p in under if not p.startswith(own) and _task_file(team, p)]
+        found.update((p, via) for p, via in git.behind(rev, asked).items() if p and not p.startswith(own))
+    return found
+
+
 def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, out: Guard):
     own = team.job(job) + "/"
     jobs = team.jobs + "/"
@@ -159,7 +182,12 @@ def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, 
     if tpl is None:
         out.unknown.append(UNREAD % "공통 규칙 파일 틀의 자리")
         return
-    paths = [team.rules, team_layout.handbook(team.roadmaps_dir), jobs] + tpl
+    paths = [team.rules, team_layout.handbook(team.roadmaps_dir)] + tpl
+    links = _behind(git, [base, tip], paths, team, own)
+    if links is None:
+        out.unknown.append(UNREAD % "지킬 파일이 가리키는 자리")
+        return
+    paths += [jobs] + list(links)
     rc, left = git.diff_names(base, tip, paths)
     if rc != 0:
         out.unknown.append(UNREAD % "지킬 파일의 남은 변경")
@@ -178,7 +206,9 @@ def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, 
             text = " · ".join(_short(c) for c in commits)
             if merged or not commits:
                 text = (text + " " + MERGE_RULES) if text else MERGE_RULES
-            out.problems.append((OTHER_JOB_CHANGED if path.startswith(jobs) else RULES_CHANGED) % (path, text))
+            via = next((links[p] for p in sorted(links, key=len, reverse=True) if path == p or path.startswith(p + "/")), path)
+            shown = path if via == path or path.startswith(jobs) else "%s(링크가 가리키는 %s)" % (via, path)
+            out.problems.append((OTHER_JOB_CHANGED if via.startswith(jobs) else RULES_CHANGED) % (shown, text))
         else:
             first, last = (_short(commits[0]), _short(commits[-1])) if commits else (NOT_FOUND, NOT_FOUND)
             out.notes.append(REVERTED % (path, first, last))

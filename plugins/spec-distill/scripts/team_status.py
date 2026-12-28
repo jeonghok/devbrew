@@ -126,6 +126,7 @@ def edits_since(git, tip: str, trust, paths: list):
             if words[0] not in own:
                 return None
             merges[words[0]] = words[1:]
+    paths = list(paths) + list(git.following().behind(tip, paths))   # 링크면 읽는 글은 가리키는 파일의 것이다
     rc, out = git.changed_by(rng, paths)   # 경로는 레포 뿌리 기준(cwd 가 하위 폴더여도 같다)
     if rc != 0:
         return None
@@ -180,6 +181,7 @@ def rules_tip(git, team, on: bool, rows) -> tuple:
     갈라졌거나 조상 관계를 잴 수 없거나 확인되지 않은 남의 고침이 있거나 재지 못하면 끝 없이 알림 한 줄 — 규칙은 기본 브랜치의 글을 읽는다."""
     if not on:
         return None, []
+    git = git.following()   # 이 끝을 읽는 시작 묶음과 같이 읽는다
     try:
         tip, _note = branch_tip.tip(git.cwd, team_layout.STATE_BRANCH_PREFIX + team.name)
     except branch_tip.Unmeasured as exc:

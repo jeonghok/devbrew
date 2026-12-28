@@ -110,6 +110,30 @@ class RulesTip(TeamRepo):   # R3 AC15 · AC21 · AC14
         self.assertIsNone(tip)
         self.assertEqual(notes, ["확인되지 않은 남의 고침 1 — 규칙은 기본 브랜치의 글을 읽는다"])
 
+    def raw_commit(self, entries):
+        """상태 브랜치 끝에 (모드, 경로, 글)들을 얹은 커밋을 올린다 — 스크립트가 만들지 않는 링크도 넣을 수 있다."""
+        tip = self.tip()
+        self.g("read-tree", "--index-output=" + str(self.t / "raw.index"), tip)
+        env = dict(os.environ, GIT_INDEX_FILE=str(self.t / "raw.index"))
+        def git(*args, data=None):
+            return subprocess.run(["git", *args], cwd=str(self.w), env=env, input=data, capture_output=True, encoding="utf-8", check=True).stdout.strip()
+        for mode, path, text in entries:
+            git("update-index", "--add", "--cacheinfo", "%s,%s,%s" % (mode, git("hash-object", "-w", "--stdin", data=text), path))
+        commit = git("commit-tree", git("write-tree"), "-p", tip, "-m", "손 커밋")
+        git("update-ref", "refs/heads/conductor/" + ALPHA, commit)
+        git("push", "-q", "origin", SPEC.split(":")[0])
+        git("fetch", "-q", "origin", SPEC)
+        return commit
+
+    def test_a_foreign_edit_behind_a_linked_copy_is_counted(self):   # 규칙 사본이 링크면 가리키는 파일을 고친 것도 남의 고침이다
+        self.write({self.team.rules: TEAM_RULE + "\n"})
+        linked = self.raw_commit([("120000", self.team.rules, "real-rules.md"), ("100644", self.team.path("real-rules.md"), TEAM_RULE + "\n")])
+        LS.confirm(str(self.w), rm(ALPHA), SID, linked)
+        self.assertEqual(self.tip_of(), (linked, []))   # 양성 대조 — 확인한 링크는 읽는다
+        self.raw_commit([("100644", self.team.path("real-rules.md"), TEAM_RULE + "\n- [남] 새 규칙 · 조건: 역할=worker · 출처: a · 확인: b\n")])
+        self.assertEqual(self.tip_of(), (None, ["확인되지 않은 남의 고침 1 — 규칙은 기본 브랜치의 글을 읽는다"]))
+        self.assertEqual(len(LS.foreign(str(self.w), rm(ALPHA), self.tip(), TS.rules_paths(self.team))), 1)   # 현황 · 규칙 쓰기도 같은 수를 센다
+
     def test_foreign_copy_is_counted_from_a_subfolder(self):   # 경로 인자는 레포 뿌리 기준이다 — cwd 가 하위 폴더여도 같다
         self.foreign_edit()
         got = TS.rules_tip(RS.Git(str(self.w / ROADMAPS)), self.team, True, self.rows())

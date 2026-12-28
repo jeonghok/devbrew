@@ -2,11 +2,6 @@
 # 커밋에 든 링크인 과제 파일 — 멀쩡한 링크는 가리키는 파일의 글로 읽고, 읽지 못하는 링크는 그 까닭을 말한다(AC11).
 # 문서 × 링크 모양마다 상태 계산 · 결과 대조 · 시작 묶음 · human-check · audit 를 부른다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_team_links.sh
-# guards: plugins/spec-distill/scripts/roadmap_status.py
-# guards: plugins/spec-distill/scripts/team_status.py
-# guards: plugins/spec-distill/scripts/job_results.py
-# guards: plugins/spec-distill/scripts/human_lines.py
-# guards: plugins/spec-distill/scripts/start_bundle.py
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"

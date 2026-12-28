@@ -2,14 +2,6 @@
 # 커밋에 든 링크인 과제 파일 — 기본 브랜치와 작업 트리에서 읽은 까닭 · 종료 코드를 견주고, 가리키는 파일이 바뀐 것을 판 견주기와
 # 받은 뒤 변경이 알아보는지 본다(AC11). 문서마다 다섯 모양을 재는 표는 test_team_links.sh 에 있다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_team_links_flow.sh
-# guards: plugins/spec-distill/scripts/roadmap_status.py
-# guards: plugins/spec-distill/scripts/human_lines.py
-# guards: plugins/spec-distill/scripts/job_results.py
-# guards: plugins/spec-distill/scripts/job_guard.py
-# guards: plugins/spec-distill/scripts/start_bundle.py
-# guards: plugins/spec-distill/scripts/team_rules.py
-# guards: plugins/spec-distill/scripts/review_intents.py
-# guards: plugins/spec-distill/scripts/lookout_epics.py
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
@@ -131,4 +123,35 @@ back "$TIP"
 lnk "$E1/design.md" dang; lnk "$E1/plan-1.md" dang; step "설계 · 계획이 끊어진 링크"
 assert_contains "$(pack dang)" "읽지 못함 — $(why_of dang)" "통합 리뷰 묶음: 끊어진 링크라고 말한다"
 assert_contains "$(plan_seen)" "$(why_of dang)" "Lookout: 끊어진 링크라고 말한다"
+back "$TIP"
+
+# ── 링크 폴더를 지난 뒤 `..` 로 나가는 링크 — git 처럼 가리키는 폴더의 위로 간다 ──
+mkdir -p "$W/$E1/deep/in" && echo "글" > "$W/$E1/deep/in/keep.md" && mv "$W/$E1/design.md" "$W/$E1/deep/real.md" && ln -s deep/in "$W/$E1/far" && ln -s far/../real.md "$W/$E1/design.md"
+step "폴더 링크 너머의 설계"
+assert_eq "$(now)" "0 · 구현 끝" "\`..\`: 폴더 링크를 지나는 링크의 글을 읽는다"
+swap "$E1/deep/real.md" "읽는다." "고쳐 읽는다."; step "폴더 링크 너머의 본문"
+assert_eq "$(now)" "0 · 설계 중" "\`..\`: 그 글이 바뀌면 승인이 낡는다"
+back "$TIP"
+
+# ── 지킬 다른 파일 — 다른 과제 파일 · 규칙 파일이 가리키는 파일을 과제 브랜치에서 고친다 ──
+repo_copy "$T0/guard" new || no "지킬 파일 레포를 세우지 못했다"
+mkdir -p "$W/keep/folder"
+lnk "$E3/INTENT.md" ok; mv "$W/$E3/real-INTENT.md" "$W/keep/intent.md"; ln -sfn "$(printf '%s' "$E3" | sed 's#[^/]*#..#g')/keep/intent.md" "$W/$E3/INTENT.md"
+[ -e "$W/$TM/RULES.md" ] || put "$TM/RULES.md" "# 규칙"
+mv "$W/$TM/RULES.md" "$W/keep/rules.md"; ln -s "$(printf '%s' "$TM" | sed 's#[^/]*#..#g')/keep/rules.md" "$W/$TM/RULES.md"
+mv "$W/$E3/results" "$W/$E3/results-old"; echo "예" > "$W/keep/folder/note.md"
+ln -s "$(printf '%s' "$E3" | sed 's#[^/]*#..#g')/keep/folder" "$W/$E3/results"
+echo "글" > "$W/keep/free.md"; ln -s "$(printf '%s' "$E3" | sed 's#[^/]*#..#g')/keep/free.md" "$W/$E3/memo.md"
+echo "글" > "$W/keep/up.md"; ln -s results/../up.md "$W/$E3/plan-9.md"   # 폴더 링크를 따라간 뒤 그 위로 — keep/up.md
+step "지킬 파일이 링크"
+received_e1
+KEPT="$(g rev-parse HEAD)"
+for f in intent.md rules.md folder/note.md up.md; do
+  echo "더한 줄" >> "$W/keep/$f"; step "링크 너머 $f 고침"
+  assert_eq "$(rcheck --job E1 --result "$R1")" "1" "지킬 파일: 링크가 가리키는 keep/$f 를 과제 브랜치에서 고치면 거절한다"
+  assert_contains "$(reasons)" "keep/$f" "지킬 파일: 고친 keep/$f 를 댄다"
+  back "$KEPT"
+done
+echo "더한 줄" >> "$W/keep/free.md"; step "과제 파일이 아닌 링크 너머"
+assert_eq "$(rcheck --job E1 --result "$R1")" "0" "지킬 파일: 과제 파일이 아닌 링크가 가리키는 파일은 막지 않는다"
 finish

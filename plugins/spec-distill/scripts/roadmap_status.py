@@ -31,7 +31,6 @@ import datetime
 import errno
 import json
 import os
-import posixpath
 import re
 import subprocess
 import sys
@@ -120,13 +119,14 @@ def _top_literal(paths: list) -> list:
 
 
 class Git:
+    links = False   # 링크를 따라가 읽나 — following() 이 켠다
+
     def __init__(self, cwd: str):
         self.cwd = cwd
         self.env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_OPTIONAL_LOCKS="0",
                         GIT_TERMINAL_PROMPT="0", LC_ALL="C")
         self.failures = []
         self.default_reason = None
-        self.links = False
 
     def following(self) -> "Git":
         """새 형식의 과제 파일을 커밋에서 읽는 Git — 경로가 링크면(가는 길의 폴더가 링크여도) 그 트리 안에서 따라간 파일을
@@ -164,7 +164,8 @@ class Git:
         return out.strip() if rc == 0 else None
 
     def blob(self, rev: str, path: str):
-        rc, out, err = self.run_err("cat-file", "blob", "%s:%s" % (rev, path))
+        name = "%s:%s" % (rev, path)
+        rc, out, err = self.run_err("cat-file", "blob", name) if self.links else (*self.run("cat-file", "blob", name), "")
         if self.links and (rc or "\n" not in out):   # 줄바꿈이 있는 글은 링크가 아니다 — git 을 더 부르지 않는다
             kind, oid = self.follow(rev, path)
             if kind != "blob" or (rc and not PATH_NOT_IN_TREE_RE.search(err)):   # 뒤의 것은 있는 파일을 git 이 읽지 못한 것이다
@@ -201,31 +202,52 @@ class Git:
         return int(out) if rc == 0 and out.strip().isdigit() else None
 
     def behind(self, rev: str, paths: list) -> dict:
-        """{트리 안에서 이어 가리키는 경로: 그 링크를 지나는 paths 의 경로} — 가는 길의 폴더가 링크면 그 폴더 경로도 든다. 링크를 지나는
-        경로가 없으면 빈 것이다. 그 경로들이 바뀌면 paths 의 글도 바뀔 수 있다."""
-        out, left, seen = {}, {p: p for p in paths} if self.links else {}, set(paths)   # left: 지금 볼 경로 -> 처음 경로
-        for _hop in range(LINK_HOPS):
-            heads = {"/".join(p.split("/")[:n]) for p in left for n in range(1, p.count("/") + 2)}
+        """{트리 안에서 이어 가리키는 경로: 그 링크를 지나는 paths 의 경로} — 가는 길의 폴더가 링크면 그 링크도 든다. 끝에 닿은 경로가
+        마지막이다. 링크를 지나는 경로가 없으면 빈 것이다. 그 경로들이 바뀌면 paths 의 글도 바뀔 수 있다. `..` 는 git 처럼
+        링크를 따라간 폴더의 위다."""
+        out, seen = {}, set()
+        left = [((), tuple(p.split("/")), p, 0) for p in paths] if self.links else []   # (링크가 아닌 것으로 본 앞, 남은 조각, 처음 경로, 지난 링크 수)
+        while left:
+            steps = []
+            for done, rest, first, hops in left:
+                rest = tuple(x for x in rest if x not in ("", "."))
+                cut = rest.index("..") if ".." in rest else len(rest)
+                steps.append((done, rest[:cut], rest[cut:], first, hops))
+            heads = {"/".join(done + run[:n]) for done, run, _rest, _first, _hops in steps for n in range(1, len(run) + 1)}
             rc, listed, _err = self.run_err("ls-tree", "--full-tree", "-z", rev, "--", *sorted(heads)) if heads else (1, "", "")
             links = {name: meta.split(" ")[2] for meta, name in (e.split("\t", 1) for e in listed.split("\0") if e)
                      if meta.startswith("120000 ") and name in heads} if rc == 0 else {}
-            then = {}
-            for now, first in left.items():
-                at = min((k for k in links if now == k or now.startswith(k + "/")), key=len, default=None)
-                if at is None:
+            left = []
+            for done, run, rest, first, hops in steps:
+                n = next((n for n in range(1, len(run) + 1) if "/".join(done + run[:n]) in links), None)
+                if n is not None:
+                    at = "/".join(done + run[:n])
+                    if at != first:
+                        out.setdefault(at, first)
+                    to = self.run("cat-file", "blob", links[at])[1]
+                    then = (done + run[:n - 1], tuple(to.split("/")) + run[n:] + rest, first, hops + 1)
+                    if to.startswith("/") or hops >= LINK_HOPS:
+                        continue
+                elif rest:   # `..` — 레포 밖으로 나가면 더 볼 것이 없다
+                    if not done + run:
+                        continue
+                    then = ((done + run)[:-1], rest[1:], first, hops)
+                else:
+                    if hops:
+                        out.setdefault("/".join(done + run), first)
                     continue
-                to = posixpath.normpath(posixpath.join(posixpath.dirname(at), self.run("cat-file", "blob", links[at])[1]))
-                news = [at] if at != first else []
-                if not to.startswith(("/", "../")) and to != "..":
-                    then[to + now[len(at):]] = first
-                    news += [to, to + now[len(at):]]
-                for p in news:
-                    out.setdefault(p, first)
-            left = {p: first for p, first in then.items() if p not in seen}
-            seen.update(left)
-            if not left:
-                break
+                if then[:3] not in seen:
+                    seen.add(then[:3])
+                    left.append(then)
         return out
+
+    def links_under(self, rev: str, folders: list):
+        """rev 의 트리에서 folders 아래의 링크 경로들(정렬). 못 읽으면 failures 에 남기고 None."""
+        rc, out, err = self.run_err("ls-tree", "--full-tree", "-r", "-z", rev, "--", *folders) if folders else (0, "", "")
+        if rc != 0:
+            self.fail("ls-tree", rc, err)
+            return None
+        return sorted(e.split("\t", 1)[1] for e in out.split("\0") if e.startswith("120000 "))
 
     def exists(self, rev: str, path: str) -> bool:
         """그 경로에 무엇이 있다 — 읽지 못하는 링크도 있는 것이다."""
