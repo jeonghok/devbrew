@@ -5,7 +5,9 @@
 #   run_start.sh review-tree --session <id>            범위 모드의 리뷰 트리를 만들어 review-tree.txt 에 적는다
 #   run_start.sh tmp --session <id>                    실행 임시 폴더와 의도 원본을 만든다. 표준 입력은 `intent:` 줄 하나다
 #
-# open 은 `--` 뒤의 인자를 그대로 setup-qg.sh 에 넘긴다. 세션 id 도 거기서 검사한다.
+# open 은 `--` 뒤의 인자를 그대로 setup-qg.sh 에 넘긴다. 세션 id 도 거기서 검사한다. 앞 실행의 임시 폴더는 그 앞에서
+# 지우므로, 이 세션의 id(CLAUDE_CODE_SESSION_ID)가 있고 받은 id 와 다르면 지우지 않고 넘긴다.
+# 실행 임시 폴더의 기록(run-tmp.txt)이 있는데 읽지 못하면 open 은 그 기록을 남기고, tmp 는 덮어쓰지 않고 1 로 멈춘다.
 # 앞 실행의 파일을 지우지 못하면 이름을 표준 오류 한 줄로 알리고, 종료 코드는 그 일 때문에 바뀌지 않는다.
 #
 # 표준 출력: open 은 부른 스크립트들의 줄과 `preflight-stop rc=<n>` · review-tree 는 `review_tree: <경로>` 와
@@ -30,6 +32,9 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/${SID}"
 
+# record_readable — 실행 임시 폴더의 기록을 읽을 수 있으면 참. 없어도 거짓이다. 읽지 못한 까닭은 run_cleanup.sh run-tmp 가 알린다.
+record_readable() { [ -f "$RD/run-tmp.txt" ] && head -n 1 "$RD/run-tmp.txt" >/dev/null 2>&1; }
+
 # tell_leftovers <경로…> — 지우려던 파일 가운데 없다고 확인하지 못한 것의 이름을 표준 오류 한 줄로 낸다. 모두 없으면 말이 없다.
 tell_leftovers() {
   local p why names=""
@@ -45,8 +50,8 @@ tell_leftovers() {
 }
 
 open_session() {
-  local stale rc codex_left=""
-  [ "$GOOD_SID" = 0 ] || "$HERE/run_cleanup.sh" run-tmp --session "$SID"
+  local stale rc i codex_left=""
+  if [ "$GOOD_SID" = 1 ] && [ "${CLAUDE_CODE_SESSION_ID:-$SID}" = "$SID" ]; then "$HERE/run_cleanup.sh" run-tmp --session "$SID"; fi
   "$HERE/setup-qg.sh" --ensure --session-id "$SID" "$@" || exit
   if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$HERE/setup-qg.sh" --session-id "$SID" "$@" || exit; fi
   bash "$HERE/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"
@@ -54,6 +59,9 @@ open_session() {
   elif ( cd "$TOP" && python3 -I -X utf8 "$HERE/codex_review.py" close --now --run-dir "$RD/codex" ); then rm -rf -- "$RD/codex" || codex_left="$RD/codex"
   else rm -f "$RD/codex/prompt.md" "$RD/codex/findings.yaml"; fi
   stale=("$RD/differential.yaml" "$RD/differential-not-counted.md" "$RD/verdict.out" "$RD/intent.md" "$RD/topic-scope.txt" "$RD/range-scope.txt" "$RD/review-tree.txt" "$RD/run-tmp.txt" "$RD/comment-head.md" "$RD/comment.md" "$RD/publish.out" "$RD/publish.err" "$RD/publish-at.txt" "$RD/e2e-record.md" "$RD/e2e-flip.md" "$RD/e2e-evidence.tsv" "$RD/e2e-cmd.txt" "$RD/e2e-gate.txt" "$RD/e2e-before.txt" "$RD/e2e-after.txt" "$RD/findings-pre-merge.yaml" "$RD/suite-overlap.txt")
+  if ! record_readable; then
+    for i in "${!stale[@]}"; do [ "${stale[$i]}" != "$RD/run-tmp.txt" ] || unset "stale[$i]"; done
+  fi
   rm -f "${stale[@]}"
   ( cd "$RD" && find . ! -name . -prune -type f -name 'review-i*' -exec rm -f {} + ); rc=$?
   tell_leftovers "${stale[@]}" ${codex_left:+"$codex_left"} "$RD/codex/prompt.md" "$RD/codex/findings.yaml"
@@ -79,7 +87,8 @@ make_run_tmp() {
   [ -n "$line" ] || usage "표준 입력에 intent: 줄이 없다"
   "$HERE/run_cleanup.sh" run-tmp --session "$SID"
   RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")" || { echo "[quality-gates] 실행 임시 폴더(RV)를 만들지 못했다 — 리뷰어를 부르지 않고 멈춘다" >&2; exit 1; }
-  printf '%s\n' "$RV" > "$RD/run-tmp.txt" || { rm -rf -- "$RV"; echo "[quality-gates] 실행 임시 폴더 경로를 세션 폴더에 적지 못했다 — 리뷰어를 부르지 않고 멈춘다" >&2; exit 1; }
+  { record_readable || { [ ! -e "$RD/run-tmp.txt" ] && [ ! -L "$RD/run-tmp.txt" ]; }; } && printf '%s\n' "$RV" > "$RD/run-tmp.txt" \
+    || { rm -rf -- "$RV"; echo "[quality-gates] 실행 임시 폴더 경로를 세션 폴더에 적지 못했다 — 리뷰어를 부르지 않고 멈춘다" >&2; exit 1; }
   { printf '%s' "$line"; if [ -f "$RD/intent.md" ]; then cat "$RD/intent.md"; fi; } > "$RV/intent-src.txt" || { echo "[quality-gates] 의도 원본을 RV 에 쓰지 못했다 — 리뷰어를 부르지 않고 멈춘다" >&2; exit 1; }
   echo "RV: $RV"
 }

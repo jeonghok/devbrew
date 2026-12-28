@@ -8,9 +8,10 @@
 # --memo 는 차등 테스트의 메모다: 만들었으면 그 절대 경로, 만들지 않았으면 `없음`, 경로를 잃었으면 `모름`.
 # 이름과 등록으로 이 세션의 것임을 확인한 것만 지운다. 이 세션의 codex 복사본은 codex_review.py close 가 지운다.
 # finish 와 stop 은 하나를 지우지 못해도 나머지를 마저 한다.
+# run-tmp.txt 를 읽지 못하면 까닭을 알리고 그 기록을 지우지 않는다 — 폴더의 자리가 거기에만 있다.
 #
 # 표준 출력: 지운 것마다 한 줄. 지우지 못했거나 확인하지 못한 것은 경로와 까닭을 표준 오류로 낸다.
-# exit: 0 남은 것이 없다(run-tmp 는 폴더를 지우지 못해도 0 — 표준 오류로 알린다) ·
+# exit: 0 남은 것이 없다(run-tmp 는 폴더를 지우지 못하거나 기록을 읽지 못해도 0 — 표준 오류로 알린다) ·
 #       1 git 리포 밖이다, 또는 run-tmp 가 기록(run-tmp.txt)을 지우지 못했다 ·
 #       2 사용법 오류, 또는 finish · stop 이 지우지 못했거나 확인하지 못한 것이 있다(판정은 바뀌지 않는다)
 set -u
@@ -46,17 +47,32 @@ absent() {
   return 1
 }
 
+# read_record — 실행 임시 폴더 기록의 첫 줄을 DIR 에 읽는다. 0 읽었다 · 1 기록이 없다 · 2 있는데 읽지 못했다(까닭은 WHY).
+read_record() {
+  local rec="$RD/run-tmp.txt"
+  DIR=""
+  if [ -f "$rec" ]; then
+    DIR="$(head -n 1 "$rec" 2>/dev/null)" && return 0
+    WHY="$(LC_ALL=C head -n 1 "$rec" 2>&1 >/dev/null)"; WHY="${WHY:-까닭을 알 수 없다}"
+  else
+    if absent "$rec"; then return 1; fi
+    WHY="${WHY:-파일이 아니다}"
+  fi
+  return 2
+}
+
 # remove_run_tmp — 기록이 가리키는 실행 임시 폴더를 지우고 기록을 지운다. 마지막 이름이 qg-run. 인 폴더만 지운다.
 remove_run_tmp() {
   local rec="$RD/run-tmp.txt" dir err
-  if [ ! -f "$rec" ]; then
-    if absent "$rec"; then TMP_STATE=none; return 0; fi
-    TMP_STATE=left
-    printf '%s\n' "[quality-gates] 실행 임시 폴더의 기록을 읽지 못해 폴더가 남았는지 모른다 — ${rec} (${WHY:-파일이 아니다})" >&2
-    return 0
-  fi
+  read_record
+  case $? in
+    1) TMP_STATE=none; return 0 ;;
+    2) TMP_STATE=left
+       printf '%s\n' "[quality-gates] 실행 임시 폴더의 기록을 읽지 못해 폴더가 남았는지 모른다 — ${rec} (${WHY})" >&2
+       return 0 ;;
+  esac
   TMP_STATE=left
-  dir="$(head -n 1 "$rec")"
+  dir="$DIR"
   case "${dir##*/}" in
     qg-run.?*)
       if [ -L "$dir" ]; then printf '%s\n' "[quality-gates] 실행 임시 폴더를 지우지 않았다 — ${dir} (기록이 폴더가 아니라 링크라서)" >&2
@@ -73,11 +89,13 @@ remove_run_tmp() {
 
 # remove_memo — 메모를 지운다. 실행 임시 폴더 안에 있으므로 그 폴더보다 먼저 부른다. 까닭을 냈으면 거짓이다.
 remove_memo() {
-  local dir
-  dir="$(head -n 1 "$RD/run-tmp.txt" 2>/dev/null)"
-  if [ -d "$dir" ]; then TMPDIR="$dir" "$HERE/qg-worktree.sh" memo-drop "$MEMO"
+  local got
+  read_record; got=$?
+  if [ -d "$DIR" ]; then TMPDIR="$DIR" "$HERE/qg-worktree.sh" memo-drop "$MEMO"
   elif [ -e "$MEMO" ]; then
-    echo "[quality-gates] 메모를 지우지 않았다: ${MEMO} — 실행 임시 폴더를 찾지 못했다(${RD}/run-tmp.txt 의 첫 줄: ${dir:-읽은 값 없음})" >&2; return 2
+    if [ "$got" = 2 ]; then printf '%s\n' "[quality-gates] 메모를 지우지 않았다: ${MEMO} — 실행 임시 폴더의 기록을 읽지 못했다(${WHY})" >&2
+    else echo "[quality-gates] 메모를 지우지 않았다: ${MEMO} — 실행 임시 폴더를 찾지 못했다(${RD}/run-tmp.txt 의 첫 줄: ${DIR:-읽은 값 없음})" >&2; fi
+    return 2
   fi
 }
 

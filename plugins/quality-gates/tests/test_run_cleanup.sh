@@ -8,9 +8,9 @@
 #
 # 케이스(정리): finish_with_paths · finish_keeps_near_names · finish_leaves_diff_trees · stop_lost_trees · stop_review_tree_same_place · stop_leaves_others ·
 #   memo_unknown_with_tmp · memo_unknown_without_tmp · nothing_made · cannot_remove · cannot_read · unmeasured_trees ·
-#   list_unreadable · called_from_subdir · bad_arguments · run_tmp_record_stays
+#   list_unreadable · called_from_subdir · bad_arguments · run_tmp_record_stays · record_unreadable
 # 케이스(준비): open_leftover_stays · open_unreadable_folder · open_from_subdir · review_tree_from_subdir · tmp_from_subdir ·
-#   tmp_without_intent_line
+#   tmp_without_intent_line · open_other_session_keeps_tmp · open_own_or_unknown_session · open_record_unreadable · tmp_record_unreadable
 set -u
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$REPO/shared/tests/assert.sh"
@@ -40,12 +40,14 @@ fresh() {
   printf 'mode: range\nstatus: ok\nstart: %s\nend: %s\n' "$START" "$END" > "$RD/range-scope.txt"
 }
 # run <스크립트> <인자…> — G 에서(AT 이 있으면 G 의 그 하위 폴더에서) 돌린다. OUT · ERR · RC. 이 테스트의 레포가 아니면 돌리지 않는다.
-AT=""; SCRIPTS="$S"
+# 이 세션의 번호(CLAUDE_CODE_SESSION_ID)는 OWN 이다 — 비면 그 변수를 지우고 부른다.
+AT=""; SCRIPTS="$S"; OWN="$SID"
 run() {
   local n="$1" top; shift
   top="$(cd "$G/$AT" && git rev-parse --show-toplevel)"
   case "$top" in "$T"/*) ;; *) OUT=""; ERR="이 테스트의 레포가 아니다: $top"; RC=98; return ;; esac
-  ( cd "$G/$AT" && TMPDIR="$T/td" CLAUDE_CODE_SESSION_ID="$SID" CLAUDE_PID="$$" "$SCRIPTS/$n" "$@" ) > "$T/out" 2> "$T/err" < "${IN:-/dev/null}"; RC=$?
+  ( cd "$G/$AT" && { unset CLAUDE_CODE_SESSION_ID; [ -z "$OWN" ] || export CLAUDE_CODE_SESSION_ID="$OWN"; } &&
+    TMPDIR="$T/td" CLAUDE_PID="$$" "$SCRIPTS/$n" "$@" ) > "$T/out" 2> "$T/err" < "${IN:-/dev/null}"; RC=$?
   OUT="$(cat "$T/out")"; ERR="$(cat "$T/err")"
 }
 wt() { ( cd "$G" && TMPDIR="$T/td" "$S/qg-worktree.sh" "$@" ); }
@@ -259,6 +261,45 @@ if [ "$IS_ROOT" = 1 ]; then note "  (root 라 건너뛴다)"; else
   gone "$TMP" "실행 임시 폴더"; kept "$RD/run-tmp.txt" "기록은 남았다"
 fi
 
+# 읽지 못한 기록: 권한 000 은 쓰지도 못하고 200 은 쓸 수는 있다. 어느 쪽이든 기록이 남고 글이 사실이어야 한다
+UNREAD='^\[quality-gates\] 실행 임시 폴더의 기록을 읽지 못해 폴더가 남았는지 모른다 — .*/run-tmp\.txt (.*Permission denied)$'
+# record_kept <이름> — 기록이 글자까지 남았고, 까닭을 사실대로 한 번 말했다.
+record_kept() {
+  chmod 600 "$RD/run-tmp.txt" 2>/dev/null
+  assert_eq "$(cat "$RD/run-tmp.txt" 2>/dev/null)" "$TMP" "$1: 읽지 못한 기록이 그대로 남는다"
+  kept "$TMP" "$1: 그 실행 임시 폴더도 그대로다"
+  assert_eq "$(err_lines "$UNREAD")" "1" "$1: 읽지 못했다고 경로와 까닭을 한 번 말한다"
+  assert_not_contains "$ERR" "가리키지 않아" "$1: 기록의 값을 아는 것처럼 말하지 않는다"
+  assert_not_contains "$OUT" "run-tmp: removed" "$1: 지웠다고 하지 않는다"
+}
+note "── record_unreadable"
+if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘는다)"; else
+  for m in 000 200; do
+    fresh "unread-$m"; make_tmp; chmod "$m" "$RD/run-tmp.txt"
+    run run_cleanup.sh run-tmp --session "$SID"
+    assert_eq "$RC" "0" "run-tmp($m): 폴더를 지우지 못한 것처럼 0"
+    record_kept "run-tmp($m)"
+    for how in finish stop; do
+      chmod "$m" "$RD/run-tmp.txt"; run run_cleanup.sh "$how" --session "$SID" --memo 없음
+      assert_eq "$RC" "2" "$how($m): 남았을 수 있어 2"
+      record_kept "$how($m)"
+      assert_not_contains "$ERR" "메모" "$how($m): 만들지 않은 메모는 말하지 않는다"
+      chmod "$m" "$RD/run-tmp.txt"; run run_cleanup.sh "$how" --session "$SID" --memo 모름
+      assert_eq "$RC:$(err_lines '메모가 남았을 수 있다')" "2:1" "$how($m): 메모의 자리를 모르면 남았을 수 있다고 한 번 말한다"
+      record_kept "$how($m) 메모 모름"
+      chmod "$m" "$RD/run-tmp.txt"; run run_cleanup.sh "$how" --session "$SID" --memo "$MEMO"
+      assert_eq "$RC:$(err_lines "메모를 지우지 않았다: $MEMO — 실행 임시 폴더의 기록을 읽지 못했다")" "2:1" "$how($m): 메모를 지우지 않은 까닭이 읽지 못한 기록이다"
+      assert_not_contains "$ERR" "읽은 값 없음" "$how($m): 빈 기록처럼 말하지 않는다"
+      kept "$MEMO" "$how($m): 메모도 그대로다"
+      record_kept "$how($m) 메모 경로"
+    done
+  done
+fi
+fresh emptyrec; : > "$RD/run-tmp.txt"
+run run_cleanup.sh run-tmp --session "$SID"
+assert_eq "$RC:$(err_lines '가리키지 않아 지우지 않았다')" "0:1" "빈 기록은 읽은 것이다 — 전과 같은 줄을 낸다"
+gone "$RD/run-tmp.txt" "빈 기록"
+
 # ── 준비 ──
 # result.md 가 있고 판정이 없으면 setup 이 폴더를 다시 만들지 않아, 앞 실행의 파일은 open 이 지운다
 leftover() { fresh "$1"; printf '# 결과\n' > "$RD/result.md"; }
@@ -346,5 +387,45 @@ note "── tmp_without_intent_line"
 run run_start.sh tmp --session "$SID"
 assert_eq "$RC:$OUT" "2:" "표준 입력이 비면 사용법 오류로 2"
 kept "$TMP" "앞의 실행 임시 폴더를 지우지 않는다"
+
+note "── open_other_session_keeps_tmp"
+leftover other; make_tmp; : > "$RD/verdict.out"
+OWN="another1-session"; run run_start.sh open --session "$SID" --; OWN="$SID"
+assert_eq "$RC" "1" "다른 세션의 번호면 전처럼 1 로 거절한다"
+assert_eq "$OUT" "" "지웠다는 줄이 없다"
+assert_eq "$ERR" "[quality-gates] --session-id '$SID' 가 이 세션의 id 와 다르다 — 다른 세션의 폴더는 지우지 않는다. 아무것도 쓰지 않았다. 이 세션의 id: another1-session" "setup 의 거절 줄 그대로다"
+kept "$TMP" "그 세션의 실행 임시 폴더"; kept "$RD/verdict.out" "그 세션의 다른 파일"
+assert_eq "$(cat "$RD/run-tmp.txt" 2>/dev/null)" "$TMP" "그 세션의 기록이 그대로다"
+
+note "── open_own_or_unknown_session"
+for OWN in "$SID" ""; do
+  leftover "own-${OWN:-none}"; make_tmp
+  run run_start.sh open --session "$SID" --
+  assert_eq "$RC:$(printf '%s\n' "$OUT" | head -n 1)" "0:run-tmp: removed" "이 세션의 번호가 「${OWN:-없음}」 이면 전처럼 지운다"
+  gone "$TMP" "앞 실행의 임시 폴더(${OWN:-번호 없음})"; gone "$RD/run-tmp.txt" "그 기록(${OWN:-번호 없음})"
+done
+OWN="$SID"
+
+note "── open_record_unreadable · tmp_record_unreadable"
+if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘는다)"; else
+  for m in 000 200; do
+    leftover "openunread-$m"; make_tmp; : > "$RD/verdict.out"; chmod "$m" "$RD/run-tmp.txt"
+    run run_start.sh open --session "$SID" --
+    assert_eq "$RC" "0" "open($m): 종료 코드는 전과 같다"
+    record_kept "open($m)"
+    assert_eq "$(err_lines '앞 실행의 파일을 지우지 못했다')" "0" "open($m): 지우려 한 적 없는 기록을 지우지 못했다고 하지 않는다"
+    gone "$RD/verdict.out" "open($m): 다른 파일은 지운다"
+    mkdir "$RD/verdict.out"; chmod "$m" "$RD/run-tmp.txt"
+    run run_start.sh open --session "$SID" --; rmdir "$RD/verdict.out"
+    assert_eq "$(printf '%s\n' "$ERR" | grep '앞 실행의 파일을 지우지 못했다' | grep -c 'run-tmp')" "0" "open($m): 다른 파일을 댈 때도 그 기록은 넣지 않는다"
+    record_kept "open($m) 다른 파일이 남음"
+    chmod "$m" "$RD/run-tmp.txt"; before="$(ls "$T/td")"
+    IN="$T/in" run run_start.sh tmp --session "$SID"
+    assert_eq "$RC:$OUT" "1:" "tmp($m): 덮어쓰지 않고 1 로 멈춘다"
+    assert_contains "$ERR" "실행 임시 폴더 경로를 세션 폴더에 적지 못했다 — 리뷰어를 부르지 않고 멈춘다" "tmp($m): 있던 멈춤 줄을 낸다"
+    assert_eq "$(ls "$T/td")" "$before" "tmp($m): 새로 만든 폴더를 남기지 않는다"
+    record_kept "tmp($m)"
+  done
+fi
 
 finish
