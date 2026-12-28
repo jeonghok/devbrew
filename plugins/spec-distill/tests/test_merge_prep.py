@@ -2081,6 +2081,9 @@ def team_doc_form_problems(text: str):
     return [] if len(lines) == 1 and "`--job <과제> --plan <n>`" in lines[0] else ["team 지시서"]
 
 
+CLOUD = "클라우드에 맡기기"
+
+
 class DocLocks(unittest.TestCase):
     """리더 지시서 · 역할 문서에서 지우면 리더가 하는 일이 달라지는 문장(설계 §4 · AC21 · AC23 · AC26 · AC29)."""
 
@@ -2174,6 +2177,35 @@ class DocLocks(unittest.TestCase):
         self.assertEqual(len(toc), 1, toc)
         for where, text in (("틀 머리", head), ("차례 줄", toc[0])):
             self.assertTrue("맡는 일 — 처음" in text, where)
+
+    def test_both_blocks_point_at_the_cloud_section(self):
+        """가리키는 절이 없거나 한 갈래에만 있으면 그 담당자는 cloud-suite 가 깔려 있어도 맥에서 전부 돈다."""
+        sections = M.parse_template(doc("skills/epic-conductor/references/merge-prep.md")).sections
+        self.assertIn(CLOUD, list(sections))
+        for block in (M.S_FIRST, M.S_RECHECK):
+            line = next((ln for ln in sections[block].split("\n") if "`cloud-suite:cloud-suite`" in ln), "")
+            self.assertIn("`<SD>/skills/epic-conductor/references/merge-prep.md` 의 `## %s`" % CLOUD, line, block)
+            self.assertIn("없으면", line, block)
+
+    def test_cloud_section_commands(self):
+        """절의 명령을 그대로 돌린다 — 결과 줄에서 목록을 뽑고, 없는 대상을 알리고, 대조가 준 목록이 우리 목록을 이긴다."""
+        blocks = re.findall(r"```bash\n(.*?)```", M.parse_template(doc("skills/epic-conductor/references/merge-prep.md")).sections[CLOUD], re.S)
+        self.assertEqual(len(blocks), 2, blocks)
+        with tempfile.TemporaryDirectory() as d:
+            got, listed = Path(d, "got.txt"), Path(d, "list.txt")
+            Path(d, "there.sh").touch()
+            got.write_text("rc 1\nFAILED there.sh: 가: 나\nSKIPPED gone.sh: 다 — 까닭\n알림: FAILED 아님\nSUITE 커밋 x\n", encoding="utf-8")
+
+            def run(text, **kv):
+                return subprocess.run(["bash", "-c", text], cwd=d, env=dict({k: v for k, v in env().items() if k != "SUITE_ONLY_FAILED_FILE"}, **kv),
+                                      capture_output=True, encoding="utf-8", check=True).stdout
+            out = run(blocks[0].replace("<결과 줄 파일>", str(got)).replace("<목록>", str(listed)))
+            self.assertEqual(listed.read_text(encoding="utf-8"), "there.sh: 가: 나\ngone.sh: 다 — 까닭\n")
+            self.assertEqual(out, "없는 대상: gone.sh\n")
+            arg = re.search(r"--test-command '([^']+)'", blocks[1]).group(1)
+            cmd = arg.replace("<목록>", str(listed)).replace("<테스트 명령>", "sh -c 'echo \"$SUITE_ONLY_FAILED_FILE\"'")
+            self.assertEqual(run(cmd), "%s\n" % listed)
+            self.assertEqual(run(cmd, SUITE_ONLY_FAILED_FILE="/tool/list"), "/tool/list\n")
 
     def test_role_docs_have_merge_prep_line(self):
         line = "- 머지 준비는 담당자에게 맡기고 결과 파일을 산출물과 대조한 뒤 보인다."
