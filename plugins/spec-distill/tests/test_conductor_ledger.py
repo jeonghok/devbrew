@@ -5396,10 +5396,10 @@ class ReviewPack(Repo):
         out_dir = self.t / "pack3"
         real = L.git
 
-        def broken(cwd, *args):
+        def broken(cwd, *args, **kw):
             if "diff" in args:
                 return 128, "", "boom"
-            return real(cwd, *args)
+            return real(cwd, *args, **kw)
         L.git = broken
         try:
             rc, out = self.cli("review-pack", "--roadmap", RM, "--epic", "A1", "--branch", "feature/a1",

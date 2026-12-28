@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import branch_tip  # noqa: E402
 import legacy_names  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_model as M  # noqa: E402
@@ -72,14 +73,11 @@ def _commit_of(top, ref: str):
 
 
 def is_ancestor(top, commit: str, of: Optional[str]) -> Optional[bool]:
-    """commit 이 of 의 조상(같은 커밋 포함)이다. 확인하지 못했으면 None — of 를 모르거나(None) git 이 실패했다(종료 코드 0 · 1 밖).
-    옛 git(2.43)은 이력을 읽지 못해도 오류 글만 내고 1 로 끝난다 — 오류 글이 있는 1 도 실패다."""
+    """commit 이 of 의 조상(같은 커밋 포함)이다. 확인하지 못했으면 None — of 를 모르거나(None) git 이 실패했다(`branch_tip.ancestor_answer`)."""
     if of is None:
         return None
     rc, _out, err = _git(top, ("merge-base", "--is-ancestor", commit, of), dict(os.environ, LC_ALL="C"))
-    if rc == 1 and any(line.startswith(b"error:") for line in err.splitlines()):
-        return None
-    return {0: True, 1: False}.get(rc)
+    return branch_tip.ancestor_answer(rc, err.decode("utf-8", "replace"))
 
 
 def _has_path(top, commit: str, rel: str) -> bool:

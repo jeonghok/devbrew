@@ -110,8 +110,8 @@ def session_or_fail(given: Optional[str]) -> str:
     return sid
 
 
-def git(cwd, *args):
-    p = subprocess.run([GIT, *args], cwd=str(cwd), capture_output=True, encoding="utf-8", errors="replace")
+def git(cwd, *args, env=None):
+    p = subprocess.run([GIT, *args], cwd=str(cwd), env=env, capture_output=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stdout.rstrip("\n"), p.stderr.strip()
 
 
@@ -2891,10 +2891,11 @@ def c_review_pack(root, a) -> int:
                 skipped.append("%s(%s): 브랜치를 찾지 못했다(아직 안 만들었거나 받지 않음) — 충돌 미리 보기에서 빠짐"
                                % (b["id"], br))
                 continue
-            rc = git(root, "merge-base", "--is-ancestor", other, DEFAULT_REF)[0]
-            if rc == 0:
+            rc, _o, err = git(root, "merge-base", "--is-ancestor", other, DEFAULT_REF, env=dict(os.environ, LC_ALL="C"))
+            entered = branch_tip.ancestor_answer(rc, err)
+            if entered:
                 continue  # 이미 기본 브랜치에 들어갔다
-            if rc != 1:
+            if entered is None:
                 warns.append("%s(%s) 가 기본 브랜치에 들어갔는지 읽지 못했다 — 열린 것으로 다룬다" % (b["id"], br))
             name = "open-%s-%s.diff" % (b["id"], br.replace("/", "_"))
             put(name, _pack_diff(root, other, warns, name))
@@ -2939,7 +2940,8 @@ def c_review_pack(root, a) -> int:
     import review_intents  # 상태 계산을 끌어오므로 늦게 불러온다
     try:
         intents, more = review_intents.build(_status(root, a.roadmap), a.epic, tip,
-                                             lambda *args: git(root, "-c", "core.quotePath=false", *args))
+                                             lambda *args: git(root, "-c", "core.quotePath=false", *args,
+                                                               env=dict(os.environ, LC_ALL="C")))
         warns.extend(more)
     except Fail as exc:
         intents, more = review_intents.uncountable(exc)

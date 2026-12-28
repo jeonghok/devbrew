@@ -2,6 +2,7 @@
 """review_intents.py — 통합 리뷰 묶음의 intents.md: 이 PR 과 함께 진행된 다른 에픽들의 설계문서 전문(설계 §5 · 결정 D2.2)."""
 from __future__ import annotations
 
+from branch_tip import ancestor_answer
 from control_plane import clean
 from roadmap_model import DEFAULT_REF
 from roadmap_status import first_added, parse_fp_events
@@ -53,8 +54,8 @@ def _first_parent_line(git_fn):
 
 def _before(commit: str, base: str, git_fn):
     """commit 이 base 이거나 그 조상이면 True, 아니면 False, 읽지 못하면 None."""
-    rc = git_fn("merge-base", "--is-ancestor", commit, base)[0]
-    return True if rc == 0 else False if rc == 1 else None
+    rc, _out, err = git_fn("merge-base", "--is-ancestor", commit, base)
+    return ancestor_answer(rc, err)
 
 
 def _memo(memo: dict, key: str, make):
@@ -185,7 +186,7 @@ def uncountable(why) -> tuple:
 
 
 def build(report: dict, epic: str, tip: str, git_fn) -> tuple:
-    """(intents.md 글, 경고 줄들). git_fn(*args) -> (rc, stdout, stderr) 는 레포에 묶인 git."""
+    """(intents.md 글, 경고 줄들). git_fn(*args) -> (rc, stdout, stderr) 는 레포에 묶이고 LC_ALL=C 로 도는 git."""
     warns = []
     base, first, warn = _base(report, epic, tip, git_fn)
     if warn:

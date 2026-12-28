@@ -39,6 +39,7 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parent
 sys.path.insert(0, str(HERE))
+import branch_tip  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import gh_repo  # noqa: E402
 import model_tier  # noqa: E402
@@ -765,11 +766,12 @@ def _ancestor(git, a: str, b: str) -> Optional[bool]:
     이력이 잘려 「아니다」 를 믿을 수 없을 때다(`Git.is_ancestor` 는 이것들도 False 로 낸다)."""
     if not (_COMMIT_RE.fullmatch(a) and _COMMIT_RE.fullmatch(b)):
         return None
-    rc = git.run_err("merge-base", "--is-ancestor", a, b)[0]
-    if rc == 1:
+    rc, _out, err = git.run_err("merge-base", "--is-ancestor", a, b)
+    answer = branch_tip.ancestor_answer(rc, err)
+    if answer is False:
         src, out, _err = git.run_err("rev-parse", "--is-shallow-repository")
         return False if src == 0 and out.strip() == "false" else None
-    return True if rc == 0 else None
+    return answer
 
 
 def check_judged(git, tip: str, base: str, tip_now: str, base_now: str, judged: str, bad: List[str]) -> None:

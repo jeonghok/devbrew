@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -1224,6 +1225,24 @@ class CheckFetchTests(CheckRepo):
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(self.gh_calls(), "")
+
+    def test_ancestor_unread_by_an_old_git_is_none(self):
+        # 옛 git(2.43)은 이력을 읽지 못해도 오류 글을 적고 1 로 끝난다 — 「조상이 아니다」 가 아니다
+        ids = []
+        for n in range(4):
+            git(self.w, "commit", "-q", "--allow-empty", "-m", "og%d" % n)
+            ids.append(self.rev("HEAD"))
+        self.assertIs(M._ancestor(M.roadmap_status.Git(str(self.w)), ids[0], ids[3]), True)
+        (self.w / ".git" / "objects" / ids[2][:2] / ids[2][2:]).unlink()
+        old = self.t / "oldgit"
+        old.mkdir()
+        (old / "git").write_text('#!/bin/bash\n"%s" "$@"; rc=$?\n[ "$rc" = 128 ] && { echo "error: Could not read x" >&2; exit 1; }\n'
+                                 'exit "$rc"\n' % shutil.which("git"), encoding="utf-8")
+        (old / "git").chmod(0o755)
+        with mock.patch.dict(os.environ, PATH="%s:%s" % (old, os.environ["PATH"])):
+            reader = M.roadmap_status.Git(str(self.w))
+            self.assertEqual(reader.run("merge-base", "--is-ancestor", ids[0], ids[3])[0], 1)
+            self.assertIsNone(M._ancestor(reader, ids[0], ids[3]))
 
     def test_stale_branch_tip_is_refused(self):
         self.push_from_clone("feature/a1")
