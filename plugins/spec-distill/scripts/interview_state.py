@@ -145,14 +145,17 @@ def reject(arg: str, why: str) -> int:
     return 2
 
 
-def refuse_seed(arg: str, cwd: str | None) -> int:
+def refuse_seed(arg: str, cwd: str | None, unchecked: str | None = None) -> int:
     """옛 seed 로 부른 진입 — 시작하지 않고, 그 seed 로 시작한 끝나지 않은 상태 파일을 `candidate:` 로 알린다. 쓰는 것은 없다.
     작업 트리를 확인하지 못했거나 seed 가 링크 · 지금 작업 트리 밖이면 후보를 찾지 않는다. 다른 작업 트리의 seed 면 그 트리에서
-    부르라고 하고, 어느 작업 트리에도 없는 seed 면 가리킬 트리가 없으므로 정해진 글자 그대로다."""
+    부르라고 하고, 어느 작업 트리에도 없는 seed 면 가리킬 트리가 없으므로 정해진 글자 그대로다.
+    unchecked 는 `legacy_state` 의 알림 줄이다 — 작업 트리를 확인하지 못했으면 아래 줄이 같은 말을 하므로 내지 않는다."""
     cwd = cwd or os.getcwd()
     folder = os.path.dirname(physical_cwd_prefix(os.path.abspath(os.path.join(cwd, arg)), cwd))
     how = "그 상태 파일의 경로로 부른다"
     said = unchecked_tree_reason(arg, cwd)
+    if unchecked and not said:
+        print(unchecked, file=sys.stderr)
     if said:
         print("[spec-distill] 작업 트리를 확인하지 못해 후보를 찾지 않았다 — {0}".format(said), file=sys.stderr)
     elif foreign_tree_reason(arg, cwd):
@@ -274,7 +277,7 @@ def cmd_entry(a) -> int:
         print("context-state: NEW")
         return 0
     if arg and kind_matches((frontmatter_scalars(arg) or {}).get("type"), INTENT_SEED):
-        return refuse_seed(arg, a.cwd)
+        return refuse_seed(arg, a.cwd, unchecked)
     if arg and os.path.isfile(arg) and frontmatter_scalars(arg) is None:
         # 머리를 읽지 못했다(권한 · UTF-8 아님) — 기록 · seed 가 아니라고 확인한 것이 아니다. 판결은 그대로 두고 사실을 알린다.
         print("[spec-distill] 진입 인자의 머리를 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — 기록 · seed 인지 확인하지 못했다: {0}".format(arg),

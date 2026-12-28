@@ -890,6 +890,7 @@ class LegacyUncheckedTest(Base):
         rec = str(self.put("2026-12-09-t-intent.md", "intent-record", where=self.new))
         for name, cwd, args, want in (("migrate", sub, ("migrate-legacy", "--topic", "t"), 2), ("entry", sub, ("entry",), 0),
                                       ("entry · 기록", sub, ("entry", "--arg", rec), 0),
+                                      ("entry · 옛 seed", sub, ("entry", "--arg", str(self.put("s.md", "interview-seed"))), 2),
                                       ("짝 — 저장소 아님", plain, ("migrate-legacy", "--topic", "t"), 1)):
             with self.subTest(name):
                 (fake / "git.called").unlink(missing_ok=True)
