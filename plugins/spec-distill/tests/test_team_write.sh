@@ -2401,6 +2401,8 @@ git init -q "$KO" && git -C "$KO" add -A \
   && git -C "$KO" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm b || no "한글 경로 레포를 만들지 못했다"
 for loc in en_US.UTF-8 en_US.ISO8859-1 ko_KR.eucKR C; do
   inloc() { env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 "$@"; }
+  # 맥의 파이썬은 로캘과 상관없이 경로를 UTF-8 로 다루고, 리눅스의 파이썬은 그 로캘의 글자표로 다룬다
+  [ "$(inloc python3 -c 'import sys; print(sys.getfilesystemencoding())')" = utf-8 ] || { echo "  SKIP: 한글 경로(${loc}) — 이 파이썬은 이 로캘에서 경로를 UTF-8 로 다루지 않는다"; continue; }
   cs="$(inloc python3 -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')"
   # 로캘이 이 컴퓨터에 없으면 다른 글자표로 돌아 아래가 아무것도 재지 않는다 — 여기서 실패로 알린다
   case "$loc" in en_US.UTF-8) want=utf-8 ;; en_US.ISO8859-1) want=iso8859-1 ;; ko_KR.eucKR) want=euc_kr ;; C) want=ascii ;; esac
