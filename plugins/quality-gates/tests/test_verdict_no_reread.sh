@@ -596,6 +596,7 @@ case_where_and_how_it_is_called() {
   usage_stop trivia --session ""
   usage_stop trivia --session ../../../x
   usage_stop trivia --session "<session-id>"
+  assert_contains "$(cat "$T/o2")" "세션 id 가 패턴([A-Za-z0-9_-]{8,}) 밖이다 — 사용:" "사용법 오류: 세션 번호의 꼴을 온전히 댄다(bash 3.2 의 중괄호 확장에 깨지지 않는다)"
   usage_stop trivia --session "$SID" extra
   [ ! -e "$RD/verdict.out" ] && ok "사용법 오류: verdict.out 을 쓰지 않는다" || no "사용법 오류: verdict.out 이 생겼다"
   # 임시 폴더가 레포 안이어도 잰다 — git 이 T 위로 올라가지 않게 막는다

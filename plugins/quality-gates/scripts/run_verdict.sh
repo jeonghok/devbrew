@@ -26,13 +26,13 @@ case "$MODE" in
   trivia|scope-empty) SLOTS="QG_ARGS_S" ;;
   *) BAD="첫 인자가 갈래 이름이 아니다" ;;
 esac
-{ [ $# -eq 3 ] && [ "$2" = --session ]; } || BAD="${BAD:-"--session <id> 하나를 받는다"}"
+{ [ $# -eq 3 ] && [ "$2" = --session ]; } || { [ -n "$BAD" ] || BAD="--session <id> 하나를 받는다"; }
 SID=""; PREV=""
 for ARG in "$@"; do
   [ "$PREV" = --session ] && [[ "$ARG" =~ ^[A-Za-z0-9_-]{8,}$ ]] && { SID="$ARG"; break; }
   PREV="$ARG"
 done
-[ -n "$SID" ] || usage "${BAD:-"세션 id 가 패턴([A-Za-z0-9_-]{8,}) 밖이다"}"
+[ -n "$SID" ] || { [ -n "$BAD" ] || BAD="세션 id 가 패턴([A-Za-z0-9_-]{8,}) 밖이다"; usage "$BAD"; }
 [ -z "$BAD" ] || [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || usage "$BAD"
 
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
