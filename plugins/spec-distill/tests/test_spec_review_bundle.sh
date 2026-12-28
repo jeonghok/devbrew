@@ -460,18 +460,26 @@ assert_grep "$nbr" '^  의존: R1 이웃 R1 — 일부 머지 1/2 · ' "양성 �
 cell "머지된 이웃 · 뒤 계획의 로드맵 사본을 못 읽음" "${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳 — $(g rev-parse feature/r1b | cut -c1-8))" 0 "feature/r1b:docs/rmcell/roadmap.md"
 cell "머지된 이웃 · 상관없는 브랜치 끝이 손상됨(git log 가 멈춘다)" "~${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(git log 실패" 0 "feature/r42"
 # 머지를 알아보지 못한 이웃(R8 — squash 로 머지되고 브랜치가 지워짐)의 뒤 계획 — 상태 계산은 이 이웃의 로드맵 사본을 찾아보지 않는다
-nb_block R8 없음 없음 | outputs "$SD/r8-design.md" | cell_map 8
+nb_block R8 없음 없음 | outputs "$SD/r8-design.md, $SD/r8b.md" | cell_map 8
 sed 's#^- 브랜치: feature/r8$#- 브랜치: feature/r8, feature/r8b#' "$W/docs/rmcell/roadmap.md" > "$T/later.md"
 cp "$W/docs/rmcell/"* "$T/rmcell.held/"; g checkout -q -b feature/r8b main && mkdir -p "$W/docs/rmcell" && cp "$T/later.md" "$W/docs/rmcell/roadmap.md"
-g add -- docs/rmcell/roadmap.md && g commit -qm "r8 의 둘째 계획"; g checkout -q feature/r3; mkdir -p "$W/docs/rmcell" && cp "$T/rmcell.held/"* "$W/docs/rmcell/"
-later8="${uncounted}R8 뒤 계획의 브랜치 feature/r8b 의 결정을 읽지 않았다"
+spec_with "$SD/r8b.md" docs/rmcell/R8.md '- B8 · 결정 · 2026-10-15 · 둘째 계획의 결정'; g add -- docs/superpowers docs/rmcell/roadmap.md && g commit -qm "r8 의 둘째 계획"; g checkout -q feature/r3; mkdir -p "$W/docs/rmcell" && cp "$T/rmcell.held/"* "$W/docs/rmcell/"
+later8="${uncounted}R8 단계는 준비인데 기본 브랜치에 문서가 있고, 뒤 계획의 브랜치 feature/r8b 이 남아 있다(그 결정까지 읽었는지 확인하지 못했다)"
 cell "머지를 알아보지 못한 이웃 · 뒤 계획의 브랜치 있음" "$later8" 1
 cell "머지를 알아보지 못한 이웃 · 뒤 계획의 로드맵 사본을 못 읽음" "${uncounted}R8 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳 — $(g rev-parse feature/r8b | cut -c1-8))" 1 "feature/r8b:docs/rmcell/roadmap.md"
 g branch -q -m feature/r8b r8-copy
 cell "머지를 알아보지 못한 이웃 · 뒤 계획의 이름만 남고 브랜치는 지워짐" "$clean" 1
 g update-ref refs/remotes/origin/feature/r8b r8-copy
 cell "머지를 알아보지 못한 이웃 · 뒤 계획의 브랜치가 origin 에만 있음" "$later8" 1
-g update-ref -d refs/remotes/origin/feature/r8b; g branch -q -D r8-copy
+g update-ref -d refs/remotes/origin/feature/r8b; g branch -q -m r8-copy feature/r8b
+# 뒤 계획도 기본 브랜치에 들어갔는데 브랜치가 남았고, 이 작업 트리의 로드맵은 뒤처져 있다 — 그 결정은 읽혔다
+onto_main() { g commit-tree "feature/r8b^{tree}" -p "$main8" "$@"; }   # r8b 는 main 에서 갈라져 트리가 합친 것과 같다
+main8="$(g rev-parse origin/main)"; g update-ref refs/remotes/origin/main "$(onto_main -m "r8b (#9)")"
+cell "뒤 계획이 squash 로 머지되고 브랜치가 남음 · 작업 트리가 뒤처짐(읽지 않았다고 단정하지 않는다)" "$later8" 2
+g update-ref refs/remotes/origin/main "$(onto_main -p feature/r8b -m "r8b 를 합친다")"
+g branch -q r8-open "$(g commit-tree "feature/r8b^{tree}" -p origin/main -m "main 에서 갈라진 다른 브랜치")"   # 이 끝의 사본이 r8b 를 이름으로 든다
+cell "뒤 계획이 머지 커밋으로 들어가고 브랜치가 남음 · 작업 트리가 뒤처짐" "$clean" 2
+g update-ref refs/remotes/origin/main "$main8"; g branch -q -D r8-open feature/r8b
 # 객체를 치우지 않은 부분 클론 — 다른 브랜치의 문서는 아직 받지 않았고 스크립트는 받아 오지 않는다. 묶음을 언급하는 문서는
 # 체크아웃한 브랜치에도 같은 내용으로 있어 받아진다 — 그래야 git grep 이 종료 코드 0 으로 끝난다
 nb_block R42 없음 없음 | cell_map 42

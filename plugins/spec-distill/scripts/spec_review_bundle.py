@@ -18,12 +18,15 @@ neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 �
 상태 계산이 넘긴 것은 알리지 못한다.
 직접 묻는 것은 셋이다 — 상태 계산의 목록에 없는 옛 형식 이웃의 문서(uncounted_neighbors), 이웃의 브랜치 끝(unread_tips — 커밋을
 읽지 못한 끝과, 옛 형식에서 origin 끝이 다 들어 있다고 확인되지 않은 로컬 끝), 뒤 계획을 찾을 로드맵 사본(unread_later —
-머지된 이웃과, 상태 계산이 세지 않은 문서가 읽히는 에픽. 뒤쪽은 머지를 알아보지 못한 것일 수 있어 찾은 뒤 계획의 브랜치도 낸다).
-알리지 못한다고 아는 것은 여섯이다 — 머지된 이웃은 기본 브랜치만 읽어, 머지된 뒤 origin 에 더한 결정은 알리지 못한다.
+머지된 이웃과, 상태 계산이 세지 않은 문서가 기본 브랜치에서 읽히는 이웃. team 형식은 의존도 겹침도 없이 함께 갈 수 있는 과제만이다.
+뒤쪽은 머지를 알아보지 못한 것일 수 있어, 남아 있는 뒤 계획의 브랜치도 그 결정까지 읽었는지 확인하지 못했다고 낸다).
+알리지 못한다고 아는 것은 일곱이다 — 머지된 이웃은 기본 브랜치만 읽어, 머지된 뒤 origin 에 더한 결정은 알리지 못한다.
 에픽 블록을 읽지 못할 만큼 형식이 깨진 로드맵 사본에만 적힌 뒤 계획의 브랜치는 찾지 못한다.
 브랜치가 여럿인 이웃(일부만 머지된 것 포함)은 상태 계산이 고른 한 브랜치의 끝만 읽는다.
 권한 때문에 열지 못한 참조 파일은 git 이 오류 없이 없다고 답한다. 머리말이 닫히지 않은 설계문서는 이웃의 것으로 세지 않는다.
 의존도 경로 예약 겹침도 없는 에픽은 뒤 계획의 로드맵 사본을 읽지 못하면 머지된 것으로 세어져 이웃에서 빠진다.
+머지를 알아보지 못한 이웃 가운데 team 형식에서 의존이나 경로 예약 겹침이 있는 것과
+옛 형식에서 squash 로 머지됐는데 첫 브랜치가 남은 것은 뒤 계획의 브랜치를 확인하지 않는다.
 상태 계산이 세지 않았는데 읽히는 문서는 읽지 못한 것이 아니다 — 끝난 에픽인지 확인하지 못했다는 말을 그 이웃의 줄에 적고 결정을 보인다.
 단계를 몰라 읽을 사본을 고르지 못한 이웃은 기본 브랜치의 사본으로 대신 읽지 않는다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
@@ -196,15 +199,16 @@ def unread_tips(git, blocks: list, near: set, team: bool) -> list:
 def unread_later(git, blocks: list, near: set, late: dict, main, rel: str) -> list:
     """머지된 이웃과 late(머지를 알아보지 못했을 수 있는 에픽)의 뒤 계획 브랜치를 찾는 길에서 읽지 못한 것의 사유 — 그 브랜치는 자기
     로드맵 사본에만 적혀 있고, 상태 계산(rs.extra_branches)은 읽지 못한 사본을 말없이 넘긴다. 상태 계산은 late 의 뒤 계획을 찾지 않아
-    여기서 찾고, 남아 있는 브랜치를 낸다."""
+    여기서 찾고, 남아 있는 브랜치를 낸다. squash 로 기본 브랜치에 들어간 것일 수 있어, 그 결정을 읽지 않았다고 하지는 않는다."""
     ids = [b["id"] for b in blocks if b["id"] in near and b["stage"] == "머지됨" or b["id"] in late]
     told = len(git.failures)
     lost = [t[:8] for t in (git.unmerged_tips(main) if ids else []) if git.blob(t, rel) is None and _in_tree(git, t, rel) is not False]
     why = ["로드맵 사본을 읽지 못한 브랜치 끝 %d곳 — %s" % (len(lost), " · ".join(lost[:3]))] if lost else git.failures[told:]
     out = ["%s 뒤 계획의 브랜치가 있는지 확인하지 못했다(%s)" % (" · ".join(ids), " · ".join(why))] if why else []
     later = rs.extra_branches(git, main, rel, [b for b in blocks if b["id"] in late])[0] if late else {}
-    return out + ["%s 뒤 계획의 브랜치 %s 의 결정을 읽지 않았다" % (i, br) for i, names in later.items() for br in names
-                  if any(bad or tip and not git.is_ancestor(tip, main)   # 지워졌거나 기본 브랜치에 다 있으면 읽지 않은 것이 없다
+    return out + ["%s 단계는 %s인데 %s에 문서가 있고, 뒤 계획의 브랜치 %s 이 남아 있다(그 결정까지 읽었는지 확인하지 못했다)"
+                  % (b["id"], b["stage"], _where(_tree(b, main), main), br) for b in blocks for br in later.get(b["id"], [])
+                  if any(bad or tip and not git.is_ancestor(tip, main)   # 지워진 것과 기본 브랜치에 다 들어간 것은 내지 않는다
                          for tip, bad in (_end(git, p + br) for p in ("refs/heads/", "refs/remotes/origin/")))]
 
 
