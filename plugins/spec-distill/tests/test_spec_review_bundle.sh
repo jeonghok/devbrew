@@ -394,14 +394,74 @@ assert_not_contains "$nbr" "결정 줄 없음" "함께 갈 수 있기만 한 에
 cell "함께 갈 수 있기만 한 에픽 · 결정 줄 없는 파일만 있음" "이웃 에픽의 결정 — 결정 줄이 있는 이웃 에픽 없음" 0
 assert_eq "$(last "$nbr")" "$(nbr_head)" "함께 갈 수 있기만 한 에픽 · 결정 줄 없는 파일만 있음: 이웃별 줄이 없다"
 cell "함께 갈 수 있기만 한 에픽 · 못 읽음" "${uncounted}R46 산출물을 읽지 못했다 — docs/nb/brief.md" 0 "main:docs/nb/brief.md"
-# 객체를 치우지 않은 부분 클론 — 다른 브랜치의 문서는 아직 받지 않았고 스크립트는 받아 오지 않는다
+{ nb_block R45 없음 없음; nb_block R46 R45 없음 | outputs "$SD/r8-design.md"; } | cell_map 46
+cell "대기 중인 이웃 · 이미 있던 파일 · 읽힘" "$clean" 1
+assert_contains "$nbr" "  R46 — $SD/r8-design.md — 단계는 대기인데 기본 브랜치에 산출물이 있다$unsure" "대기 중인 이웃 · 이미 있던 파일: 준비일 때와 같은 꼴로 그 줄에서 알린다"
+# 산출물 칸이 폴더 — 읽지 못한 것이 아니다(시작하지 않은 이웃 · 머지된 이웃)
+nb_block R46 없음 없음 | outputs "docs/nb/" | cell_map 46
+cell "산출물이 폴더 · 시작하지 않은 이웃" "$clean" 0
+assert_contains "$nbr" "  R46 — 산출물이 폴더라 결정을 찾아보지 않았다 — docs/nb/" "산출물이 폴더: 찾아보지 않았다고 그 줄에 적는다"
+nb_block R1 없음 없음 | outputs "$r1doc, docs/nb" | cell_map 1
+cell "산출물 하나가 폴더 · 머지된 이웃" "$clean" 1
+# 머지된 이웃은 기본 브랜치를 읽는다 — 머지한 뒤 브랜치 끝에 더한 결정은 거기 없다
+nb_block R1 없음 없음 | cell_map 1
+g push -q origin feature/r1
+near_without docs/rm/R3.md
+assert_not_contains "$(nbr_head)" "R1 " "머지된 이웃 · origin 끝이 기본 브랜치에 다 있음: 사유가 아니다"
+g checkout -q feature/r1 && spec_with "$SD/r1-design.md" docs/rm/R1.md '- B1 · 결정 · 2026-10-15 · 첫 결정\n- B17 · 결정 · 2026-10-16 · 머지한 뒤에 더했다' && g add -- docs/superpowers && g commit -qm "r1 머지 뒤 결정" && g push -q origin feature/r1
+g checkout -q feature/r3 && g branch -q -f feature/r1 feature/r1~1
+near_without docs/rm/R3.md
+assert_contains "$(nbr_head)" "R1 머지됐다고 보고 기본 브랜치를 읽었다. origin/feature/r1 의 커밋이 거기 다 있다고 확인되지 않았다" "머지된 이웃 · origin 끝이 앞섬: 머지 뒤의 결정을 읽지 않았다고 알린다"
+assert_contains "$nbr" "    - B1 · 결정" "머지된 이웃 · origin 끝이 앞섬: 기본 브랜치에서 읽은 결정은 그대로 보인다"
+g push -q -f origin feature/r1
+# PR 캐시로 머지됨이라 아는 squash 머지 — 남은 브랜치 끝은 머지된 PR 의 끝이라 기본 브랜치에 없어도 사유가 아니다. 그 뒤에 더한 로컬 커밋은 사유다
+g checkout -q -b feature/r47 main && spec_with "$SD/r47-1.md" docs/rmcell/R47.md '- B47 · 결정 · 2026-10-15 · squash' && g add -- docs/superpowers && g commit -qm "r47" && g push -q origin feature/r47
+g checkout -q main && g merge -q --squash feature/r47 && g commit -qm "r47 (#47)" && g push -q origin main; g checkout -q feature/r3
+nb_block R47 없음 없음 | cell_map 47
+mkdir -p "$W/.claude/spec-distill/conductor/rmcell"
+python3 - "$S" "$W/.claude/spec-distill/conductor/rmcell/machine.md" "$(g rev-parse feature/r47)" "$(g rev-parse main)" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import conductor_state as cs
+data = cs.empty()
+data["PR"].append({"브랜치": "feature/r47", "번호": "#47", "상태": "머지됨", "확인한 때": "2026-10-20 10:00", "headRefOid": sys.argv[3],
+                   "교차 레포": "아니오", "baseRefName": "main", "mergeCommit": sys.argv[4], "쓴 세션": "session-aaaa1111"})
+data[cs.EPIC_PR].append({"에픽": "R47", "브랜치": "feature/r47", "번호": "#47", "적은 때": "2026-10-20 10:00", "쓴 세션": "session-aaaa1111"})
+open(sys.argv[2], "w", encoding="utf-8").write(cs.render_machine("docs/rmcell/roadmap.md", data))
+PY
+cell "squash 로 머지된 이웃 · 남은 브랜치가 PR 의 끝 그대로" "$clean" 1
+assert_grep "$nbr" '^  의존: R47 이웃 R47 — 머지됨 · ' "양성 대조: PR 캐시로 머지됨이다"
+g checkout -q feature/r47 && g commit -q --allow-empty -m "r47 머지 뒤" && g checkout -q feature/r3
+cell "squash 로 머지된 이웃 · 로컬에 머지 뒤의 커밋" "${uncounted}R47 머지됐다고 보고 기본 브랜치를 읽었다. 로컬 feature/r47 의 커밋이 거기 다 있다고 확인되지 않았다" 1
+rm -rf "$W/.claude/spec-distill/conductor/rmcell"
+# 머지된 이웃의 뒤 계획 브랜치는 자기 로드맵 사본에만 적혀 있다 — 사본을 읽지 못하면 그 브랜치가 없는 것이 아니다
+nb_block R1 없음 없음 | cell_map 1; g checkout -q -b feature/r1b main
+sed 's#^- 브랜치: feature/r1$#- 브랜치: feature/r1, feature/r1b#' "$W/docs/rmcell/roadmap.md" > "$T/later.md"
+cell "머지된 이웃 · 뒤 계획의 브랜치 없음" "$none_line" 0
+sed 's#docs/rm/R1.md#docs/rmcell/R1.md#; s#첫 결정#둘째 계획의 결정#' "$W/$r1doc" > "$W/$SD/r1b.md"
+mkdir -p "$T/rmcell.held" && cp "$W/docs/rmcell/"* "$T/rmcell.held/" && cp "$T/later.md" "$W/docs/rmcell/roadmap.md"
+g add -- docs/superpowers docs/rmcell/roadmap.md && g commit -qm "r1 의 둘째 계획"; g checkout -q feature/r3; mkdir -p "$W/docs/rmcell" && cp "$T/rmcell.held/"* "$W/docs/rmcell/"
+cell "머지된 이웃 · 뒤 계획의 브랜치 있음" "$clean" 1
+assert_grep "$nbr" '^  의존: R1 이웃 R1 — 일부 머지 1/2 · ' "양성 대조: 로드맵 사본을 읽으면 뒤 계획의 브랜치를 찾는다"
+cell "머지된 이웃 · 뒤 계획의 로드맵 사본을 못 읽음" "${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳 — $(g rev-parse feature/r1b | cut -c1-8))" 0 "feature/r1b:docs/rmcell/roadmap.md"
+cell "머지된 이웃 · 상관없는 브랜치 끝이 손상됨(git log 가 멈춘다)" "~${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(git log 실패" 0 "feature/r42"
+# 객체를 치우지 않은 부분 클론 — 다른 브랜치의 문서는 아직 받지 않았고 스크립트는 받아 오지 않는다. 묶음을 언급하는 문서는
+# 체크아웃한 브랜치에도 같은 내용으로 있어 받아진다 — 그래야 git grep 이 종료 코드 0 으로 끝난다
 nb_block R42 없음 없음 | cell_map 42
+g show "feature/r42:$SD/r42-note.md" > "$W/$SD/r42-note.md" && g add -- "$SD/r42-note.md" && g commit -qm "r42 를 언급하는 문서"
 g config uploadpack.allowFilter true
 git clone -q --filter=blob:none -b feature/r3 "file://$W" "$T/partial" 2>/dev/null
 git -C "$T/partial" remote set-head origin main; cp -R "$W/docs/rmcell" "$T/partial/docs/"
-assert_contains "$(git -C "$T/partial" rev-list --objects --all --missing=print)" "?$(g rev-parse "feature/r42:$SD/r42-1.md")" "양성 대조: 부분 클론에 이웃의 설계문서 객체가 없다"
-nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmcell/R3.md --root "$T/partial")"
-assert_contains "$(nbr_head)" "${uncounted}R42 git 읽기 실패 — git grep 실패" "부분 클론: 받지 않은 이웃의 설계문서를 없다고 하지 않는다"
+missing="$(git -C "$T/partial" rev-list --objects --all --missing=print)"
+assert_contains "$missing" "?$(g rev-parse "feature/r42:$SD/r42-1.md")" "양성 대조: 부분 클론에 이웃의 설계문서 객체가 없다"
+assert_not_contains "$missing" "?$(g rev-parse "feature/r42:$SD/r42-note.md")" "양성 대조: 부분 클론에 묶음을 언급하는 문서의 객체는 있다"
+partial() { nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmcell/R3.md --root "$T/partial")"; }
+partial
+assert_contains "$(nbr_head)" "${uncounted}R42 git 읽기 실패 — git grep 실패(rc 0)" "부분 클론: 받지 않은 이웃의 설계문서를 없다고 하지 않는다"
+nb_block R1 없음 없음 | cell_map 1; cp "$W/docs/rmcell/"* "$T/partial/docs/rmcell/"
+partial
+assert_grep "$nbr" '^  의존: R1 이웃 R1 — 머지됨 · ' "양성 대조: 부분 클론에서는 뒤 계획의 브랜치를 찾지 못한다"
+assert_contains "$(nbr_head)" "R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳" "부분 클론 · 머지된 이웃: 받지 않은 로드맵 사본을 읽은 것으로 치지 않는다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────
