@@ -83,12 +83,11 @@ DESIGN_LINE = ("**사용자 원문 절의 첫 칸을 읽는 법** — 정답 출
 def protect_ok(text):
     """「자르지 않는 것」 절에 보호 문장만 든 항목이 하나 있다(보안 갈래).
 
-    항목은 `- ` 줄에서 다음 `- ` 줄 앞까지다 — 같은 줄이나 이어지는 줄에 예외를 붙이면 등호가 깨진다.
-    절 제목과 첫 항목 사이에는 글이 없어야 한다.
-    따로 세운 `- ` 항목에 적은 예외는 잡지 못한다."""
+    그 절에는 한 줄짜리 `- ` 항목만 있어야 한다 — 항목 앞뒤나 사이에 끼운 문단, 이어지는 줄, 들여 쓴 항목은 모두 걸린다.
+    보호 문장과 같은 줄에 붙인 예외는 등호가 깨진다. 따로 세운 `- ` 항목이나 다른 절에 적은 예외는 잡지 못한다."""
     sec = re.search(r"^### 자르지 않는 것\n(.*?)(?=^#{2,3} |\Z)", body_of(text), re.S | re.M)
-    head, *items = re.split(r"^- ", sec.group(1), flags=re.M) if sec else [""]
-    return not head.strip() and [i.rstrip("\n") for i in items].count(PROTECT) == 1
+    lines = [ln for ln in sec.group(1).split("\n") if ln.strip()] if sec else []
+    return all(ln.startswith("- ") for ln in lines) and lines.count("- " + PROTECT) == 1
 
 
 def profile_fails(b, d):
@@ -154,6 +153,9 @@ try:
                          ("다음 줄에 예외", PROTECT + "\n다만 간결 모드에서는 자를 수 있다.")):
             muts.append((want + " " + how, want, tgt, PROTECT, new, None))
         muts.append((want + " 첫 항목 앞에 예외", want, tgt, KEEP[0] + "\n", KEEP[0] + "\n\n간결 모드에서는 아래를 자를 수 있다.\n", None))
+        muts.append((want + " 바로 앞에 예외 문단", want, tgt, "- " + PROTECT, "\n간결 모드에서는 아래를 자를 수 있다.\n\n- " + PROTECT, None))
+        muts.append((want + " 바로 앞에 들여 쓴 예외", want, tgt, "- " + PROTECT, "  - 간결 모드에서는 아래를 자를 수 있다.\n- " + PROTECT, None))
+        muts.append((want + " 앞쪽 항목 사이에 예외 문단", want, tgt, "- 사용자가 완전판을", "\n간결 모드에서는 아래를 자를 수 있다.\n\n- 사용자가 완전판을", KEEP[0]))
     muts.append(("design 줄 삭제", "design_sentence", "d", DESIGN_LINE, "", None))
     muts.append(("design 줄인 글이다 반전", "design_sentence", "d", "줄인 글이다.", "사용자의 글자다.", None))
     for label, want, tgt, old, new, after in muts:
