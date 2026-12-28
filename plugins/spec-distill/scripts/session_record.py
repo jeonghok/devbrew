@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """session_record.py — 세션 기록에서 질문 창(AskUserQuestion)의 답을 읽는다. 읽기만 하고 표준 라이브러리만 쓴다.
 
-- answers(path): 읽은 답. find(path, key): 그 중 `<uuid>#<n>` 인 것.
+- answers(path): 읽은 답.
 - duplicates(path): 한 호출 안에 글이 같은 질문이 둘이라 쓰지 않은 호출의 질문 글.
 - unreadable(path): 질문을 읽지 못해 쓰지 않았지만 짝이 되는 결과(오류 아님 · 곁가지 아님)가 있는 호출.
   답으로 싣지 않는다. 쓸 답을 찾지 못했을 때 「읽지 못한 질문 창 호출이 있다」 를 알리는 데 쓴다.
@@ -304,13 +304,6 @@ def _result(session, call, res, block, out):
 
 def answers(path):
     return _scan(path)[0]
-
-
-def find(path, key):
-    for a in answers(path):
-        if a.key == key:
-            return a
-    return None
 
 
 def duplicates(path):

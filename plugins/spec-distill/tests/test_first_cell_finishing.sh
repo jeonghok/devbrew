@@ -209,7 +209,8 @@ RC2_LINE='[spec-distill] 원자료 판결 종료 코드 2 — 판결 줄이 없�
 RC3_LINE='[spec-distill] 원자료 판결 종료 코드 3 — 위 판결 줄대로 간다(멈추지 않는다)'
 RC4_LINE='[spec-distill] 원자료 판결 종료 코드 4 — 위 판결 줄대로 간다(멈추지 않는다)'
 RC1_LINE='[spec-distill] 원자료 판결 종료 코드 1 — 판결 줄이 없다. 아래 마지막 갈래대로 멈춘다'
-SHELLS="bash"; [ -x /bin/zsh ] && SHELLS="bash /bin/zsh"
+SHELLS="bash"
+if [ -x /bin/zsh ]; then SHELLS="bash /bin/zsh"; else echo "  SKIP: 원자료 판결 펜스(zsh) — /bin/zsh 가 없다"; fi
 for sh in $SHELLS; do
   o2="$(verdict_says "$FIN" "$sh" 2)"; o3="$(verdict_says "$FIN" "$sh" 3)"; o0="$(verdict_says "$FIN" "$sh" 0)"
   assert_eq "$o2" "$RC2_LINE" "locate 펜스(${sh}) — 종료 코드 2 는 판결 줄이 없어 멈춘다고 말한다"

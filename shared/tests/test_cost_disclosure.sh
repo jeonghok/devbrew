@@ -115,7 +115,7 @@ assert_contains "$W_AC" '지출 승인을 묻지 않는다' "(나) artifact-crit
 
 # ── RC14 — 루프 상한은 남는다 ──────────────────────────────────
 for lit in 'effective_max_rounds' 'artifact_stagnation.py'; do
-  assert_contains "$(cat "$AC")" "$lit" "RC14 artifact-critique: $lit"
+  assert_contains "$(awk '/^## 진입 게이트/{f=1} f' "$AC")" "$lit" "RC14 artifact-critique: $lit"
 done
 
 finish

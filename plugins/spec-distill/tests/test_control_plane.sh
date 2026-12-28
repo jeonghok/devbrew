@@ -17,9 +17,6 @@ W="$T/work"; U="$T/up"; S="$T/scripts"; LOG="$S/calls.log"; CACHE="$W/.git/devbr
 SLONG="$ROOT/plugins/spec-distill/tests/fixtures/statusline_long.py"   # 상태줄의 내용을 볼 때 — 제한 300초. 걸린 시간을 보는 확인은 control_plane.py 를 직접 부른다
 export STATUSLINE_LONG_FAILS="$T/statusline-long-fails"   # 도우미의 실패가 모이는 곳 — 끝에서 비었는지 본다
 RM="docs/superpowers/roadmaps/rm/roadmap.md"
-sp_off() {  # 인터뷰 상태 파일 지원이 꺼진 state_path.py — 진짜 모듈에서 지원 표지만 지운다
-  sed 's/context-state/context_state/g' "$REAL/state_path.py" > "$1"
-}
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
 u() { git -C "$U" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
 push_file() {  # push_file <경로> <내용> — 다른 사본(U)이 main 에 올리고 W 는 받기만 한다 — W 의 로컬 브랜치는 그대로다
@@ -56,10 +53,9 @@ push_file "$RM" "$(rmtext 로드맵)"
 mkdir -p "$S"
 cp "$REAL/control_plane.py" "$REAL/conductor_state.py" "$REAL/repo_defaults.py" \
   "$REAL/ledger_marker.py" "$REAL/roadmap_model.py" "$REAL/team_layout.py" "$REAL/section6.py" "$REAL/brief_body.py" "$REAL/suite_lock.py" \
-  "$REAL/workflow_superpowers.py" "$REAL/legacy_names.py" "$S/"
+  "$REAL/workflow_superpowers.py" "$REAL/legacy_names.py" "$REAL/state_path.py" "$S/"
 # 기계 상태 읽기는 scripts/ 의 형제 .claude-plugin/plugin.json 에서 자기 판을 읽는다 — 사본(S · m-*)의 부모에도 둔다
 mkdir -p "$T/.claude-plugin" && cp "$ROOT/plugins/spec-distill/.claude-plugin/plugin.json" "$T/.claude-plugin/"
-sp_off "$S/state_path.py"
 cat > "$S/roadmap_status.py" <<'PY'
 #!/usr/bin/env python3
 """테스트 대역 — 부를 때마다 calls.log 에 인자를 적고 stub-<로드맵 폴더>.json(없으면 report.json)을 낸다."""
@@ -120,8 +116,8 @@ push_file other.txt "다른 파일"
 sl >/dev/null; assert_eq "$(calls)" "3" "키 요소 — origin/main 커밋만 바뀌어도(로드맵 그대로) 다시 계산"
 push_file "$RM" "$(rmtext '로드맵 바뀜')"
 sl >/dev/null; assert_eq "$(calls)" "4" "키 요소 — 대상 로드맵 사본이 바뀌면 다시 계산"
-cp "$REAL/state_path.py" "$S/state_path.py"
-sl >/dev/null; assert_eq "$(calls)" "4" "인터뷰 상태 파일 지원이 켜져도 키가 아니므로 다시 계산하지 않는다"
+printf '# 내용이 바뀐 사본\n' >> "$S/state_path.py"   # 같은 내용을 다시 깔면 내용이 키에 들어도 드러나지 않는다
+sl >/dev/null; assert_eq "$(calls)" "4" "state_path.py 의 내용이 바뀌어도 키가 아니므로 다시 계산하지 않는다"
 write_state "$STATE_DIR" 2026-10-15-t-context.state.md 1
 assert_eq "$(sl)" "$LINE · 컨텍스트 쌓기 조사 3/20" "진행 중 인터뷰 조각"
 assert_eq "$(calls)" "4" "진행 중 컨텍스트 쌓기 상태 파일이 생겨도 상태 계산은 다시 부르지 않는다(인터뷰는 캐시 밖)"
@@ -149,7 +145,7 @@ assert_eq "$(sl)" "$LINE" "짝 brief 가 생기면 진행 중이 아니다"
 printf -- '---\ntype: context-state\n' > "$STATE_DIR/2026-10-16-u-context.state.md"
 assert_eq "$(sl)" "$LINE · 컨텍스트 쌓기 셀 수 없음" "읽지 못한 상태 파일은 셀 수 없음 — 로드맵 부분은 그대로"
 assert_contains "$(show)" "    docs/superpowers/intent/2026-10-16-u-context.state.md — 셀 수 없음(frontmatter 가 닫히지 않았다)" "지도에 사유"
-rm -f "$STATE_DIR/2026-10-16-u-context.state.md"; sp_off "$S/state_path.py"
+rm -f "$STATE_DIR/2026-10-16-u-context.state.md"
 
 echo "=== 받은 시각은 캐시 밖(AC13) ==="
 sl >/dev/null; before="$(calls)"
@@ -261,7 +257,7 @@ pg add -A && pg commit -qm init && pg push -q -u origin main && pg remote set-he
   || no "픽스처: 설정 폴더가 다른 레포를 만들지 못했다"
 WANT="$(printf '%s\n' plan/roadmaps/pa/roadmap.md plan/roadmaps/pb/plan.md plan/roadmaps/pc/broken.md)"
 cp_list="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import control_plane as cp
-r = cp.Repo(sys.argv[2], cp.Deadline(30)); tree, folder, why = cp.listing(r, cp.default_ref(r)[0])
+r = cp.Repo(sys.argv[2], cp.Deadline(30)); tree, folder, why = cp.listing_full(r, cp.default_ref(r)[0])[:3]
 print("\n".join(cp.candidates(r, tree, folder)[0])); print(why or "사유 없음")' "$S" "$P")"
 assert_eq "$cp_list" "$WANT
 사유 없음" "상태줄 후보: 설정 폴더 바로 아래 폴더의 type: roadmap 과 못 읽는 후보만(기본 폴더 · 템플릿 · 두 단계 · 다른 표지 아님)"
@@ -373,10 +369,8 @@ assert_contains "$out" "rm 외 1 · " "표준 입력 JSON 의 cwd 도 쓴다"
 git init -q "$T/noorigin"
 assert_eq "$(cd "$T/noorigin" && python3 "$SLONG" "$S/control_plane.py" </dev/null)" "" "origin 없는 레포 — 빈 줄"
 mkdir -p "$T/noorigin/docs/superpowers/intent"
-cp "$REAL/state_path.py" "$S/state_path.py"
 write_state "$T/noorigin/docs/superpowers/intent" 2026-10-15-v-context.state.md 2
 assert_eq "$(cd "$T/noorigin" && python3 "$SLONG" "$S/control_plane.py" </dev/null)" "컨텍스트 쌓기 조사 4/20" "로드맵 없이 진행 중 인터뷰 — 인터뷰 조각만"
-sp_off "$S/state_path.py"
 
 echo "=== 진짜 상태 계산과의 인자 계약 ==="
 out="$(cd "$W" && python3 "$REAL/control_plane.py" show docs/superpowers/roadmaps/none/roadmap.md)"
@@ -420,12 +414,10 @@ rm -f "$CACHE"; msl refs >/dev/null; c1="$(mcalls refs)"; g branch -q topic2; ms
 mutant main 'mode, main or "-",' 'mode, "-",'
 rm -f "$CACHE"; msl main >/dev/null; c1="$(mcalls main)"; push_file other2.txt "또"; msl main >/dev/null; c2="$(mcalls main)"
 [ "$c1" -gt 0 ] && [ "$c2" = "$c1" ] && ok "변이 잡힘: origin/main 요소를 빼면 커밋 단언이 RED" || no "변이 생존: origin/main 요소($c1 → $c2)"
-mutant stamps 'interview = read_interviews(supported, files, folder_error, deadline)  # 캐시 밖' 'interview = {"supported": False, "items": [], "errors": []}  # 캐시 밖'
-cp "$REAL/state_path.py" "$T/m-stamps/state_path.py"
+mutant stamps 'interview = read_interviews(files, folder_error, deadline)  # 캐시 밖' 'interview = {"items": [], "errors": []}  # 캐시 밖'
 write_state "$STATE_DIR" 2026-10-15-t-context.state.md 1; rm -f "$STATE_DIR/2026-10-15-t-context.md"
 rm -f "$CACHE"; msl stamps >/dev/null
-mutant stampsctl 'interview = read_interviews(supported, files, folder_error, deadline)  # 캐시 밖' 'interview = read_interviews(supported, files, folder_error, deadline)  # 캐시 밖'
-cp "$REAL/state_path.py" "$T/m-stampsctl/state_path.py"
+mutant stampsctl 'interview = read_interviews(files, folder_error, deadline)  # 캐시 밖' 'interview = read_interviews(files, folder_error, deadline)  # 캐시 밖'
 [[ "$(msl stampsctl)" == *"컨텍스트 쌓기 조사 3/20" ]] && ok "양성 대조: 변이 없는 사본은 인터뷰 조각을 낸다" || no "양성 대조 실패 — 아래 단언이 공허하다"
 [[ "$(msl stamps)" != *"컨텍스트 쌓기 조사"* ]] && ok "변이 잡힘: 인터뷰를 안 읽으면 인터뷰 조각 단언이 RED" || no "변이 생존: 인터뷰 읽기"
 rm -rf "$W/docs/superpowers/intent"
@@ -452,8 +444,8 @@ within() {  # within <timed 출력> <초> — 시간 안에 끝났는가
 }
 body() { printf '%s' "${1%@*}"; }
 slfifo() { body "$(cd "$W" && timed 330 python3 "$SLONG" "$S/control_plane.py" </dev/null)"; }   # 파이프가 놓인 자리의 내용 — 상태줄의 제한은 막힌 열기를 끊지 못하니 도우미의 300초보다 긴 바깥 상한을 둔다
-alive() {  # alive <pid 파일> — 아직 살아 있는 pid 수
-  n=0; for pid in $(cat "$1" 2>/dev/null); do kill -0 "$pid" 2>/dev/null && n=$((n + 1)); done; echo "$n"
+alive() {  # alive <pid 파일> — 아직 돌고 있는 pid 수. 끝났는데 부모가 거두지 않은 것(Z)은 세지 않는다
+  n=0; for pid in $(cat "$1" 2>/dev/null); do running "$pid" && n=$((n + 1)); done; echo "$n"
 }
 HANG="$T/hang"; mkdir -p "$HANG"
 printf '#!/bin/sh\nsleep 30 &\necho $! >> "%s/orphans"\nwait\n' "$HANG" > "$HANG/git"; chmod +x "$HANG/git"
@@ -478,7 +470,7 @@ within "$out" 3 && ok "닫히지 않는 표준 입력 — 기다리지 않는다
 out="$( (printf '{"cwd": "'; sleep 4) | (cd "$W" && python3 "$SLONG" "$S/control_plane.py") )"
 assert_eq "$out" "$LINE2" "읽다 만 입력은 버리고 프로세스 cwd 를 쓴다"
 
-cp "$REAL/state_path.py" "$S/state_path.py"; mkdir -p "$STATE_DIR"
+mkdir -p "$STATE_DIR"
 python3 -I -c 'import sys
 with open(sys.argv[1], "w", encoding="utf-8") as fh:
     fh.write("---\ntype: context-state\n  research_limit: " + "9" * 30000000 + "\n---\n")' "$STATE_DIR/2026-10-17-big-context.state.md"
@@ -506,7 +498,9 @@ mkfifo "$T/fifo"; ln -s "$T/fifo" "$STATE_DIR/2026-10-20-link-context.state.md"
 out="$(cd "$W" && timed 15 python3 "$S/control_plane.py" statusline </dev/null)"
 within "$out" 6 && ok "파이프 · 파이프로 가는 링크 — 기다리지 않는다(${out##*@}초)" || no "파이프에 상태줄이 막혔다: $out"
 assert_eq "$(slfifo)" "$LINE2 · 컨텍스트 쌓기 셀 수 없음" "파이프 · 링크 상태 파일은 셀 수 없음"
-out="$(show)"
+# 파이프를 열고 기다리게 되면 끝나지 않는다 — 상한이 있어야 멈추지 않고 실패한다. 빠르기를 재는 것이 아니라 60초를 준다:
+# 이 호출은 0.3초 걸린다(2026-12-27, 1분 부하 11 에서 열 번). 부하 때문에 200배 느려져도 실패하지 않는다.
+out="$(cd "$W" && timed 60 python3 "$S/control_plane.py" show </dev/null)"
 assert_contains "$out" "2026-10-20-pipe-context.state.md — 셀 수 없음(일반 파일이 아니다)" "사유: 일반 파일이 아니다"
 assert_contains "$out" "2026-10-20-link-context.state.md — 셀 수 없음(읽지 못했다(" "링크는 따라가지 않는다"
 rm -rf "$STATE_DIR"; mkdir -p "$T/real-interview"; ln -s "$T/real-interview" "$STATE_DIR"
@@ -529,7 +523,7 @@ mutant stdin 'end = time.monotonic() + STDIN_WAIT' 'end = time.monotonic() + 30'
 out="$( (printf '{"cwd": "'; sleep 4) | (cd "$W" && timed 15 python3 "$T/m-stdin/control_plane.py" statusline) )"
 within "$out" 3 && no "변이 생존: 표준 입력 대기 상한" || ok "변이 잡힘: 입력을 끝까지 기다리면 시간 단언이 RED"
 mutant digits 'value.isdigit() and len(value) <= 9' 'value.isdigit()'
-cp "$REAL/state_path.py" "$T/m-digits/state_path.py"; mkdir -p "$STATE_DIR"
+mkdir -p "$STATE_DIR"
 python3 -I -c 'import sys
 with open(sys.argv[1], "w", encoding="utf-8") as fh:
     fh.write("---\ntype: context-state\norchestration:\n  research_dispatches: {a: 1}\n  research_limit: " + "9" * 60000 + "\n---\n")' "$STATE_DIR/2026-10-18-digits-context.state.md"
@@ -538,7 +532,7 @@ assert_contains "$out" "2026-10-18-digits-context.state.md" "양성 짝: 자릿�
 case "$out" in *"research_limit 가 수가 아니다"*) no "변이 생존: 자릿수 상한" ;; *) ok "변이 잡힘: 자릿수 상한이 없으면 사유 단언이 RED" ;; esac
 rm -rf "$STATE_DIR"
 mutant cap 'STATE_MAX_BYTES = 1 << 16' 'STATE_MAX_BYTES = 1 << 26'
-cp "$REAL/state_path.py" "$T/m-cap/state_path.py"; mkdir -p "$STATE_DIR"
+mkdir -p "$STATE_DIR"
 python3 -I -c 'import sys
 with open(sys.argv[1], "w", encoding="utf-8") as fh:
     fh.write("---\ntype: context-state\n  research_limit: " + "9" * 30000000 + "\n---\n")' "$STATE_DIR/2026-10-17-big-context.state.md"
@@ -547,7 +541,7 @@ assert_contains "$out" "2026-10-17-big-context.state.md — 셀 수 없음(" "�
 case "$out" in *"바이트를 넘는다"*) no "변이 생존: 크기 상한" ;; *) ok "변이 잡힘: 크기 상한이 없으면 사유 단언이 RED" ;; esac
 rm -rf "$STATE_DIR"
 mutant nonblock 'os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)' 'os.O_RDONLY'
-cp "$REAL/state_path.py" "$T/m-nonblock/state_path.py"; mkdir -p "$STATE_DIR"
+mkdir -p "$STATE_DIR"
 mkfifo "$STATE_DIR/2026-10-20-pipe-context.state.md"
 # 상한 6.5초는 위 파이프 단언(「파이프 · 파이프로 가는 링크 — 기다리지 않는다」 의 within 6)의 허용보다 0.5초 길다
 # — 그 안에 끝나는 느린 실행을 멈춤으로 세지 않는다
@@ -706,7 +700,7 @@ assert_contains "$out" "rm 외 1 · 설계 2" "installPath 의 control_plane.py 
 rm -f "$T/cache/devbrew/spec-distill/9.9.9/scripts/control_plane.py"
 out="$(cd "$W" && CLAUDE_CONFIG_DIR="$T/cfg" sh "$T/sl.sh" </dev/null)"
 assert_eq "$out" "상태줄 꺼짐 — 플러그인을 못 찾음" "installPath 에 control_plane.py 가 없으면(옛 버전) 꺼짐 문구"
-for want in '"statusLine"' '이어 붙' 'spec-distill:statusline' '플러그인이 대신 켜 줄 수 없' '상태줄 — 시간 초과'; do
+for want in '"statusLine"' '이어 붙' '플러그인이 대신 켜 줄 수 없' '상태줄 — 시간 초과'; do
   assert_contains "$(cat "$README")" "$want" "README 에 '$want'"
 done
 
@@ -740,7 +734,7 @@ assert_eq "$(calls)" "$c1" "양성 대조: 코드가 그대로면 캐시를 쓴�
 age "$S/roadmap_status.py" 120; sl >/dev/null
 [ "$(calls)" -gt "$c1" ] && ok "상태 계산 코드가 바뀌면 캐시를 쓰지 않는다" || no "코드가 바뀌어도 옛 캐시를 썼다"
 mutant short 'return value if len(value) <= 80 else value[:80] + "…"' 'return value'
-cp "$REAL/state_path.py" "$T/m-short/state_path.py"; mkdir -p "$STATE_DIR"
+mkdir -p "$STATE_DIR"
 python3 -I -c 'import sys
 with open(sys.argv[1], "w", encoding="utf-8") as fh:
     fh.write("---\ntype: context-state\norchestration:\n  research_dispatches: {a: 1}\n  research_limit: " + "9" * 60000 + "\n---\n")' "$STATE_DIR/2026-10-18-digits-context.state.md"
@@ -750,7 +744,6 @@ assert_contains "$out" "2026-10-18-digits-context.state.md — 셀 수 없음(" 
 rm -rf "$STATE_DIR"
 
 echo "=== 의도 폴더는 기본 브랜치의 레포 설정 ==="
-cp "$REAL/state_path.py" "$S/state_path.py"
 push_file .devbrew.md "$(printf -- '---\nintent_dir: notes/iv/\n---')"
 write_state "$W/notes/iv" 2026-10-20-n-context.state.md 2
 write_state "$STATE_DIR" 2026-10-20-d-context.state.md 7
@@ -773,7 +766,7 @@ rm -rf "$W/notes/iv"; write_state "$W/notes/old" 2026-10-06-o2-context.state.md 
 out="$(show)"
 assert_contains "$out" "컨텍스트 쌓기: 진행 중 2개" "두 키가 같은 폴더면 한 번만 센다(그 폴더의 두 꼴 파일 둘)"
 assert_not_contains "$out" "진행 중 4개" "같은 폴더를 두 번 읽지 않는다"
-rm -rf "$STATE_DIR" "$W/notes"; sp_off "$S/state_path.py"
+rm -rf "$STATE_DIR" "$W/notes"
 
 echo "=== AC18 한 출처 — 적은 번호가 있는 브랜치는 이름으로 고르지 않는다 ==="
 recorded() {  # recorded <scripts 폴더> — 적은 #7(머지됨) 곁에 열린 #9 · 더 새 머지 #11. 「pr_fact merged_prs」 번호를 낸다

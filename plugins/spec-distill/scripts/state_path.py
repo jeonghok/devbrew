@@ -21,12 +21,18 @@ CLI:
   python3 state_path.py payload-root <PAYLOAD>
                                               → prints the root PAYLOAD's writes are measured against: the git
                                                 toplevel of its folder; if git sees no tree there but a lexical
-                                                ancestor has `.git`, exit 2 (the folder goes through a link);
-                                                else (not a repository) the lexical folder
+                                                ancestor has `.git`, exit 2 — git says it is not a repository:
+                                                the folder goes through a link; any other git failure: the tree
+                                                could not be checked (git's message). No `.git` above: the lexical
+                                                folder, plus one stderr line if git failed for any reason other
+                                                than "not a repository". git's message is left out when the folder
+                                                goes through a link
   python3 state_path.py state-root-for <DOC> [--ensure]
                                               → prints the state root of the repository DOC lives in; empty DOC is
-                                                `state-root`; DOC's folder through a link → exit 2 (payload-root's
-                                                reason); DOC outside any git tree → `state-root` + one stderr notice.
+                                                `state-root`; payload-root refuses DOC's folder → exit 2 (its
+                                                reason); DOC outside any git tree, or in a folder git could not
+                                                check with no `.git` above → `state-root` + one stderr notice that
+                                                says which.
                                                 --ensure ensures that same root (DOC's repository) as `state-root --ensure`
 """
 from __future__ import annotations
@@ -48,23 +54,14 @@ from legacy_names import (  # noqa: E402
 SESSION_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,}$")
 
 
-def resolve_session_id(payload: dict | None = None) -> str | None:
-    """Resolve session_id with precedence: test override → CLAUDE_CODE_SESSION_ID → payload.
+def resolve_session_id() -> str | None:
+    """이 세션의 id — 환경 변수 `DEVBREW_SPEC_DISTILL_SESSION_ID`(세션 id 를 손으로 댈 때), 없거나 비면 `CLAUDE_CODE_SESSION_ID`.
 
-    Returns None + loud stderr on unresolved or charset/length validation failure.
-    Caller must skip state write but may still emit advisory output.
+    둘 다 없거나 값의 글자 · 길이가 `SESSION_PATTERN` 에 맞지 않으면 stderr 한 줄을 내고 None 이다.
     """
-    sid = (
-        os.environ.get("DEVBREW_SPEC_DISTILL_SESSION_ID")
-        or os.environ.get("CLAUDE_CODE_SESSION_ID")
-        or (payload or {}).get("session_id")
-    )
+    sid = os.environ.get("DEVBREW_SPEC_DISTILL_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not sid:
-        print(
-            "[spec-distill] session_id unresolved (env+payload empty) — "
-            "state write skipped",
-            file=sys.stderr,
-        )
+        print("[spec-distill] 세션 id 를 환경 변수에서 찾지 못했다", file=sys.stderr)
         return None
     if not SESSION_PATTERN.match(sid):
         truncated = sid[:32] + ("..." if len(sid) > 32 else "")
@@ -89,32 +86,38 @@ def _common_dir(cwd: str) -> Path | None:
     try:
         cp = subprocess.run(
             ["git", "rev-parse", "--git-common-dir"],
-            cwd=cwd, capture_output=True, text=True, timeout=5, check=False,
+            cwd=cwd, capture_output=True, timeout=5, check=False,
         )
     except (subprocess.TimeoutExpired, OSError, FileNotFoundError):
         return None
-    if cp.returncode != 0 or not cp.stdout.strip():
+    said = os.fsdecode(cp.stdout).strip()   # 로캘의 글자표로 풀지 않는다 — git_tree 와 같은 까닭이다
+    if cp.returncode != 0 or not said:
         return None
-    git_dir = Path(cp.stdout.strip())
+    git_dir = Path(said)
     if not git_dir.is_absolute():
         git_dir = (Path(cwd) / git_dir).resolve()
     return git_dir
 
 
-def state_root(cwd: str | None = None) -> Path:
-    """Return <main_repo>/.claude/spec-distill. cwd fallback on git failure.
-    `holder_history.state_root` 는 이 함수의 사본이라 같이 맞춰야 한다 — `test_human_lines.py` 의 `HolderHistory.test_state_root_is_the_state_path_one` 이 둘을 묶는다."""
+def find_state_root(cwd: str | None = None) -> tuple[Path, bool]:
+    """(`state_root` 의 자리, git 이 답한 자리인가). git 이 답하지 않았으면 cwd 기준이고, 그렇다고 한 줄을 낸다."""
     if cwd is None:
         cwd = os.getcwd()
     common = _common_dir(cwd)
     if common is not None:
-        return state_root_for_common(common)
+        return state_root_for_common(common), True
     fallback = Path(cwd) / ".claude" / "spec-distill"
     print(
         f"[spec-distill] state root fallback: cwd ({cwd}) — main repo 미해석",
         file=sys.stderr,
     )
-    return fallback
+    return fallback, False
+
+
+def state_root(cwd: str | None = None) -> Path:
+    """Return <main_repo>/.claude/spec-distill. cwd fallback on git failure.
+    `holder_history.state_root` 는 이 함수의 사본이라 같이 맞춰야 한다 — `test_human_lines.py` 의 `HolderHistory.test_state_root_is_the_state_path_one` 이 둘을 묶는다."""
+    return find_state_root(cwd)[0]
 
 
 class StateRootError(RuntimeError):
@@ -181,10 +184,10 @@ def _check_state_root(root: Path, cwd: str) -> None:
     env = dict((k, v) for k, v in os.environ.items() if k not in _GIT_ENV)
     try:
         bare = subprocess.run(["git", "--git-dir", str(common), "config", "--bool", "core.bare"],
-                              capture_output=True, text=True, timeout=10, check=False, env=env)
+                              capture_output=True, timeout=10, check=False, env=env)
     except (subprocess.TimeoutExpired, OSError):
         bare = None
-    if bare is not None and bare.returncode == 0 and bare.stdout.strip() == "true":
+    if bare is not None and bare.returncode == 0 and bare.stdout.strip() == b"true":
         return
     top = common.parent
     rel = os.path.relpath(os.path.abspath(str(root)), os.path.abspath(str(top)))
@@ -193,8 +196,8 @@ def _check_state_root(root: Path, cwd: str) -> None:
 
     def git(*args):
         try:
-            return subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True,
-                                  timeout=10, check=False, env=env)
+            return subprocess.run(["git", "-C", str(top), *args], capture_output=True,
+                                  encoding="utf-8", errors="replace", timeout=10, check=False, env=env)
         except (subprocess.TimeoutExpired, OSError) as exc:
             raise StateRootError("상태 폴더가 무시되는지 확인하지 못했다(git: {0}) — git 이 도는지 확인한 뒤 다시 돈다".format(
                 type(exc).__name__))
@@ -221,18 +224,43 @@ _SLOTS = ((".state.md", CONTEXT_STATE), (".md", CONTEXT_BRIEF), (".audit.md", CO
 _HHMM = re.compile(r"^([01]\d|2[0-3])[0-5]\d$")
 
 
-def worktree_root(cwd: str | None = None) -> tuple[Path, bool]:
-    """(작업 트리 루트, git 인가). 메인 레포가 아니라 이 cwd 가 속한 worktree 의 루트다."""
+def _one_line(text: str) -> str:
+    return " ".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def git_tree(cwd: str | os.PathLike | None = None, timeout: float | None = 5) -> tuple[str | None, str, str]:
+    """(작업 트리 루트, 종류, git 의 말). 종류는 "ok" · "not_repo"(git 이 저장소를 찾지 못했다고 답했다) ·
+    "unknown"(거부 · 시간 초과 · git 을 부르지 못함). ok 가 아니면 루트는 None, unknown 이 아니면 말은 "".
+    git 의 출력을 로캘의 글자표로 풀지 않는다 — UTF-8 이 아닌 로캘에서도 한글이 든 루트가 그 폴더를 그대로 가리킨다."""
     cwd = cwd or os.getcwd()
     try:
         cp = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            cwd=cwd, capture_output=True, text=True, timeout=5, check=False,
+            ["git", "-C", os.fspath(cwd), "rev-parse", "--show-toplevel"],
+            capture_output=True, timeout=timeout, check=False,
+            env=dict(os.environ, LC_ALL="C"),
         )
-        if cp.returncode == 0 and cp.stdout.strip():
-            return Path(cp.stdout.strip()), True
-    except (subprocess.TimeoutExpired, OSError):
-        pass
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return None, "unknown", _one_line(str(exc))
+    top, err = os.fsdecode(cp.stdout).strip(), cp.stderr.decode("utf-8", errors="replace")
+    if cp.returncode == 0 and top:
+        return top, "ok", ""
+    # 괄호까지 본다 — 연결이 깨진 워크트리에서도 git 은 `not a git repository: <경로>` 라고 한다.
+    if cp.returncode != 0 and "not a git repository (or any " in err:
+        return None, "not_repo", ""
+    return None, "unknown", _one_line(err) or "git rc {0}, 출력 없음".format(cp.returncode)
+
+
+def said_at(folder: str, said: str) -> str:
+    """`folder` 에서 `git_tree` 가 받은 git 의 말 — 폴더가 링크를 거치면 싣지 않는다. 링크 너머의 경로가 들어 있을 수 있다."""
+    return said if os.path.realpath(folder) == folder else "그 파일의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
+
+
+def worktree_root(cwd: str | None = None) -> tuple[Path, bool]:
+    """(작업 트리 루트, git 인가). 메인 레포가 아니라 이 cwd 가 속한 worktree 의 루트다."""
+    cwd = cwd or os.getcwd()
+    top, kind, _said = git_tree(cwd)
+    if kind == "ok":
+        return Path(top), True
     return Path(cwd).resolve(), False
 
 
@@ -256,10 +284,10 @@ def intent_dirs(root: Path, is_git: bool) -> tuple[Path | None, Path | None, str
     return under(new_rel), under(old_rel), None
 
 
-def interview_dir(root: Path, is_git: bool) -> tuple[Path | None, str | None]:
-    """(새 의도 폴더, 사유) — `intent_dirs` 의 새 폴더만. 이름은 부르는 쪽이 둘이라 그대로 둔다."""
-    new, _old, why = intent_dirs(root, is_git)
-    return new, why
+OUTSIDE = "작업 트리 밖이다"
+REALLY_OUTSIDE = "실제 위치가 작업 트리 밖이다"
+# `inside_root` 의 사유 가운데 root 가 작업 트리의 루트여야 참인 것 — 나머지(`..` · 링크)는 root 와 상관없이 확인한 사실이다.
+OUTSIDE_REASONS = (OUTSIDE, REALLY_OUTSIDE)
 
 
 def inside_root(path, root) -> str | None:
@@ -268,7 +296,7 @@ def inside_root(path, root) -> str | None:
         return "'..' 성분이 있다"  # 링크 뒤의 '..' 는 문자열 정규화로 알 수 없다
     rel = os.path.relpath(os.path.abspath(str(path)), os.path.abspath(str(root)))
     if rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
-        return "작업 트리 밖이다"
+        return OUTSIDE
     cur = os.path.abspath(str(root))
     parts = [] if rel == "." else rel.split(os.sep)
     for i, part in enumerate(parts):
@@ -281,7 +309,7 @@ def inside_root(path, root) -> str | None:
     real_root = os.path.realpath(str(root))
     real = os.path.realpath(probe)
     if real != real_root and not real.startswith(real_root + os.sep):
-        return "실제 위치가 작업 트리 밖이다"
+        return REALLY_OUTSIDE
     return None
 
 
@@ -326,8 +354,9 @@ def _slot_problem(d: Path, stem: str) -> str | None:
         fm = frontmatter_scalars(p)
         have = None if fm is None else fm.get("type")
         if not kind_matches(have, kind):
+            shown = "읽지 못함" if fm is None else have or "없음"
             return ("[spec-distill] 계산한 자리에 다른 종류의 파일이 있다 — {0} (type: {1}). "
-                    "남의 파일 위에 컨텍스트 쌓기를 시작하지 않는다.".format(p, have or "없음"))
+                    "남의 파일 위에 컨텍스트 쌓기를 시작하지 않는다.".format(p, shown))
     return None
 
 
@@ -341,7 +370,7 @@ def _path_problem(d: Path, root: Path, stem: str) -> str | None:
 
 def interview_state_path(topic: str, date: str | None = None, cwd: str | None = None,
                          hhmm: str | None = None) -> tuple[Path | None, list[str]]:
-    """`<작업 트리 루트>/<의도 폴더>/<날짜>-<topic>-context.state.md` — 의도 폴더는 `interview_dir()`(새 폴더).
+    """`<작업 트리 루트>/<의도 폴더>/<날짜>-<topic>-context.state.md` — 의도 폴더는 `intent_dirs()` 의 새 폴더다.
 
     계산한 세 자리(상태 · brief · audit) 중 이미 있는 파일의 `type:` 이 그 자리의 종류(옛 글자 포함)와 다르면
     경로를 내지 않는다 — seed(`intent-seed`) · seed audit(`intent-seed-audit`) 위에 컨텍스트 쌓기를 시작하지 않는다.
@@ -355,9 +384,13 @@ def interview_state_path(topic: str, date: str | None = None, cwd: str | None = 
         return None, ["[spec-distill] 날짜가 YYYY-MM-DD 가 아니다: {0!r}".format(date)]
     if hhmm is not None and not _HHMM.fullmatch(hhmm):
         return None, ["[spec-distill] 시각이 HHMM 이 아니다: {0!r}".format(hhmm)]
-    root, is_git = worktree_root(cwd)
-    if not is_git:
+    top, kind, said = git_tree(cwd)
+    is_git = kind == "ok"
+    root = Path(top) if is_git else Path(cwd or os.getcwd()).resolve()
+    if kind == "not_repo":
         msgs.append("[spec-distill] git 저장소가 아니다 — {0} 기준으로 경로를 냈다".format(root))
+    elif kind == "unknown":
+        msgs.append("[spec-distill] 작업 트리를 확인하지 못했다 — {0} — {1} 기준으로 경로를 냈다".format(said, root))
     new_d, _old_d, why = intent_dirs(root, is_git)
     d, tail = new_d, CONTEXT_TAIL
     if d is None:
@@ -388,49 +421,66 @@ def interview_state_path(topic: str, date: str | None = None, cwd: str | None = 
     return d / (stem + ".state.md"), msgs
 
 
-def payload_root(payload: str) -> tuple[str | None, bool, str | None]:
-    """(뿌리, git 인가, 거부 사유). 뿌리는 payload 폴더의 git 최상위; git 이 못 보는데 어휘적 조상에
-    `.git` 이 있으면 (None, False, 사유) — 폴더가 링크를 거친다; 저장소가 아니면 (그 폴더, False, None)."""
+def payload_root(payload: str) -> tuple[str | None, bool, str | None, str | None]:
+    """(뿌리, git 인가, 거부 사유, 확인하지 못한 까닭). 뿌리는 payload 폴더의 git 최상위; git 이 못 보는데 어휘적 조상에
+    `.git` 이 있으면 (None, False, 사유) — git 이 저장소가 아니라고 답했으면 폴더가 링크를 거친다, 그 밖의
+    실패면 확인하지 못했다(git 의 말); 조상에 `.git` 이 없으면 (그 폴더, False, None, 까닭) — 까닭은 git 이
+    저장소가 아니라고 답했으면 None, 그 밖의 실패면 git 의 말이다."""
     d = os.path.dirname(os.path.abspath(payload))
-    try:
-        cp = subprocess.run(["git", "-C", d, "rev-parse", "--show-toplevel"],
-                            capture_output=True, text=True, timeout=5, check=False)
-        top = cp.stdout.strip() if cp.returncode == 0 else ""
-    except (subprocess.TimeoutExpired, OSError):
-        top = ""
-    if top:
-        return top, True, None
+    top, kind, said = git_tree(d)
+    if kind == "ok":
+        return top, True, None, None
+    said = said_at(d, said)
     cur = d
     while True:
         if os.path.lexists(os.path.join(cur, ".git")):
+            if kind == "unknown":
+                return None, False, "[spec-distill] 작업 트리를 확인하지 못했다 — {0}: {1}".format(said, d), None
             return None, False, ("[spec-distill] payload 폴더가 저장소({0}) 안인데 git 은 그 밖으로 본다 — "
-                                 "링크를 거친다: {1}".format(cur, d))
+                                 "링크를 거친다: {1}".format(cur, d)), None
         parent = os.path.dirname(cur)
         if parent == cur:
             break
         cur = parent
-    return d, False, None
+    return d, False, None, said if kind == "unknown" else None
 
 
 def _root_for_doc(doc: str) -> tuple[str | None, Path | None]:
-    """(상태 루트를 고른 cwd, 상태 루트) — DOC 가 사는 레포. 링크를 거치면 사유를 내고 (None, None)."""
+    """(상태 루트를 고른 cwd, 상태 루트) — DOC 가 사는 레포. `payload_root` 가 거부하면 사유를 내고 (None, None)."""
     if not doc:
         return None, state_root()
-    _root, is_git, why = payload_root(doc)
+    _root, is_git, why, unchecked = payload_root(doc)
     if why:
         print(why, file=sys.stderr)
         return None, None
     if is_git:
         d = os.path.dirname(os.path.abspath(doc))
         return d, state_root(d)
-    print("[spec-distill] 문서가 git 작업 트리 밖이다 — 지금 작업 폴더의 레포 원장을 쓴다: {0}".format(doc),
-          file=sys.stderr)
+    fact = "문서가 git 작업 트리 밖이다" if unchecked is None else "작업 트리를 확인하지 못했다 — {0}".format(unchecked)
+    print("[spec-distill] {0} — 지금 작업 폴더의 레포 원장을 쓴다: {1}".format(fact, doc), file=sys.stderr)
     return None, state_root()
+
+
+def _print_path(path: str | os.PathLike) -> None:
+    """경로를 파일 시스템의 바이트 그대로 한 줄로 낸다 — 로캘의 글자표에 없는 글자가 들어도 예외가 나지 않는다."""
+    sys.stdout.buffer.write(os.fsencode(path) + b"\n")
+    sys.stdout.buffer.flush()
+
+
+def stdout_utf8() -> None:
+    """stdout 을 로캘과 상관없이 UTF-8 로 정한다 — 글자표에 없는 글자로 판결 줄이 죽거나, 읽는 쪽이 다른 글자표로 푼 줄을 받지 않게 한다."""
+    if hasattr(sys.stdout, "reconfigure"):   # 한 프로세스에서 부르는 쪽이 stdout 을 바꿔 두었을 수 있다
+        sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
+
+
+def shown(path: str | os.PathLike) -> str:
+    """UTF-8 로 정한 stdout 에 싣는 경로 — 파일 시스템의 바이트가 그대로 나가게 한다."""
+    return os.fsencode(path).decode("utf-8", "surrogateescape")
 
 
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
-        print("usage: state_path.py {state-root|session-id|context-state} …", file=sys.stderr)
+        print("usage: state_path.py {state-root|state-root-for|session-id|context-state|path-inside|payload-root} …", file=sys.stderr)
         return 2
     sub = argv[1]
     if sub in ("state-root", "state-root-for"):
@@ -462,17 +512,16 @@ def main(argv: list[str]) -> int:
                 return 3
             for line in notes:
                 print(line, file=sys.stderr)
-        print(str(root))
+        _print_path(root)
         return 0
     if sub == "session-id":
-        # env-only resolve (no hook payload on the CLI path). Skills use this sid as the
-        # owner of a ledger's review marker (`ledger_marker.py --session`) and as the context-build
-        # session (`interview_state.py --session` — it also finds the previous version's
-        # per-session context-build record to migrate).
+        # Skills use this sid as the owner of a ledger's review marker (`ledger_marker.py --session`)
+        # and as the context-build session (`interview_state.py --session` — it also finds the
+        # previous version's per-session context-build record to migrate).
         # 계약: 풀리지 않으면 exit 1, stdout 은 비어 있다.
         # 규칙: 호출자는 빈 sid 로 표지를 잡거나 확인하지 않는다. 호출자는 여기 적지 않고
         # `git grep -n 'state_path.py" session-id'` 로 센다.
-        sid = resolve_session_id(None)
+        sid = resolve_session_id()
         if sid is None:
             return 1
         print(sid)
@@ -489,17 +538,20 @@ def main(argv: list[str]) -> int:
             print(m, file=sys.stderr)
         if path is None:
             return 2
-        print(str(path))
+        _print_path(path)
         return 0
     if sub == "payload-root":
         if len(argv) != 3 or not argv[2]:
             print("usage: state_path.py payload-root <PAYLOAD>", file=sys.stderr)
             return 2
-        root, _is_git, why = payload_root(argv[2])
+        root, _is_git, why, unchecked = payload_root(argv[2])
         if why:
             print(why, file=sys.stderr)
             return 2
-        print(root)
+        if unchecked is not None:
+            print("[spec-distill] 작업 트리를 확인하지 못했다 — {0} — payload 의 폴더를 루트로 낸다: {1}".format(unchecked, root),
+                  file=sys.stderr)
+        _print_path(root)
         return 0
     if sub == "path-inside":
         if "--root" not in argv or argv.index("--root") + 1 >= len(argv):

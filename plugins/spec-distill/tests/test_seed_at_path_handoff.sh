@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/**
 #
-# seed `@경로` 핸드오프 — framing 게이트(이어 가는 게이트 · 기타 칸 `/new` 후 → `/spec-distill:context-build @<기록 경로>`) ·
+# 기록 `@경로` 핸드오프 — 의도 맞추기 게이트(이어 가는 게이트 · 기타 칸 `/new` 후 → `/spec-distill:context-build @<기록 경로>`) ·
 # 공유 계약의 이어 가는 게이트 · 기타 칸 「/new 후」 · context-build `## 진입 단계` 2 · 옛 호출 모양 부재 · 이름 가드 공백 거부.
 #
 # 정본 `references/proceed-gate.md` 에 대한 단언은 **정본 자체**를 대상으로 한다 — 채택자
@@ -95,8 +95,6 @@ rows="$(printf '%s\n' "$call" | grep -E '^\| [①②③④] \|')"
 nrows="$(printf '%s\n' "$rows" | grep -c .)"
 assert_contains "$cf" '선택지는 「이어서 컨텍스트 쌓기」' "AC4(양성): 호출 모양 절을 읽었고 이어 가는 게이트의 첫 선택지가 있다"
 assert_eq "$nrows" "0" "AC4: 호출 모양 절에 옵션 표 행(①–④)이 없다 (양성 짝: 위 이어서 단언)"
-assert_not_contains "$cf" '압축 게이트' "AC4: 호출 모양 절에 지운 「압축 게이트」 가 없다 (양성 짝: 위 이어서 단언)"
-assert_not_contains "$cf" '/compact' "AC1: 호출 모양 절에 /compact 가 없다 (양성 짝: 위 이어서 단언)"
 assert_not_contains "$cf" '바로 진행' "AC1: 호출 모양 절에 「바로 진행」 행이 없다 (양성 짝: 위 이어서 단언)"
 assert_contains "$cf" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면' "AC8(양성): 기타 칸 「/new 후」 갈래가 남는다"
 assert_contains "$cf" '맥락 압축을 뜻하는 말을 적으면 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 의도 맞추기 기타 칸도 맥락 압축을 뜻하는 말은 다시 묻는다"
@@ -130,12 +128,8 @@ SEC_SK="$(awk 'BEGIN{RS=""} index($0,"**다른 다음 단계(둘째 질문).**")
 for n in '둘째 질문이 떠도 선택지는 셋이고, 「이어서」 갈래(「이어서 다음 단계로」)는 특정 단계를 가리키지 않는다' '「이어서」 를 고르면 handoff 직전 커밋 뒤 같은 턴에 고른 단계를 부른다'; do
   assert_contains "$SEC_SK" "$n" "AC4: 둘째 질문 — $n"
 done
-SKF="$(cat "$SK")"
-assert_not_contains "$SKF" '압축 게이트' "AC2 · AC4: intent-sync 에 지운 「압축 게이트」 가 없다 (양성 짝: 위 둘째 질문 단언)"
-assert_not_contains "$SKF" '/compact' "AC1: intent-sync 에 /compact 가 없다 (양성 짝: 위 이어서 · 둘째 질문 단언)"
-assert_not_contains "$SKF" '네 옵션' "AC2 · AC4: intent-sync 에 지운 「네 옵션」 이 없다 (양성 짝: 위 선택지 셋 단언)"
 
-assert_contains "$(cat "$SK")" '5. 진행 게이트에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회' "워크트리 절차: 이어 가는 게이트의 선택도 handoff 직전 커밋"
+assert_contains "$(cat "$SK")" '5. 걸음 5 의 끝 질문에서 「이어서 컨텍스트 쌓기」(둘째 질문이 뜨면 「이어서 다음 단계로」) 나 기타 칸 「/new 후」 를 고르면 **handoff 직전** 커밋 1회' "워크트리 절차: 이어 가는 게이트의 선택도 handoff 직전 커밋"
 assert_not_contains "$(cat "$SK")" '「이어서 컨텍스트 쌓기」 나 ①/② 를 고르면' "워크트리 절차: 옛 ①/② 문장이 없다 (양성 짝: 위 단언)"
 gb="$(block '^### 두 가드' '^##' "$SK")"
 stop="$(printf '%s\n' "$gb" | awk '/^- \*\*명령 노출 뒤 조기 진행 금지\*\*/{f=1; print; next} f && /^- /{f=0} f' | flat)"
@@ -147,9 +141,7 @@ done
 [ -n "$pol" ] && ok "§1(양성): polite stop 불릿을 읽었다" || no "§1(양성): polite stop 불릿이 없다 — 아래 단언이 공허하다"
 assert_contains "$pol" '두 줄 명령을 노출하지 않고 설명만 하고 끝내는 것' "§1: 핸드오프 옵션의 polite stop 정의"
 assert_contains "$pol" '컨텍스트 쌓기를 부르지 않고 설명만 하고 끝내는 것' "이어 가는 게이트: polite stop = 컨텍스트 쌓기를 부르지 않고 설명만"
-assert_not_contains "$gb" 'cross-compact' "AC8: 가드 2 의 옛 이름이 없다 (양성 짝: 위 정지 가드 단언)"
 assert_not_contains "$gb" '①/②' "AC8: 두 가드에 지운 ①/② 가 없다 (양성 짝: 위 정지 가드 · polite stop 단언)"
-assert_not_contains "$gb" '압축 게이트' "AC8: 두 가드에 지운 압축 게이트가 없다 (양성 짝: 위 정지 가드 단언)"
 assert_not_contains "$gb" '다음 단계로 가지 않는 것은' "§1: 옛 polite stop 문면이 남지 않았다"
 
 # ── 이름 가드: 공백 거부 — 문구가 아니라 case 패턴을 실제로 돌려 잰다 ──────
@@ -177,11 +169,9 @@ for n in '「이어서 <다음 단계>」 · 「수정 필요」 · '; do
   assert_contains "$OPTS" "$n" "AC35: 이어 가는 게이트 선택지 셋 — $n"
 done
 assert_not_contains "$OPTS" '/new' "AC4: 「이어서」 선택지가 /new 를 못박지 않는다"
-assert_not_contains "$STEPB_F" '맨 `/compact`' "AC1(next-session): Step B 에 맨 /compact 노출이 없다 (양성 짝: 아래 기타 칸 「/new 후」)"
 assert_contains "$CONT" '기타 칸에 「`/new` 후」(같은 뜻의 말 포함)를 적으면 고유 단계를 마친 뒤 `/new` 와 다음 단계 줄 두 줄' "AC1(next-session): 기타 칸 「/new 후」 = /new + 다음 단계 줄"
 NSC="$(block '^## 다음 단계 명령' '^## ' "$CANON" | flat)"
 assert_contains "$NSC" '첫 줄은 `/new` 하나다.' "AC1(next-session): 규칙 1 — 첫 줄은 /new 하나"
-assert_not_contains "$NSC" '/compact' "AC1(next-session): 다음 단계 명령 절에 /compact 가 없다 (양성 짝: 위 단언)"
 assert_not_contains "$stepb" '바로 진행' "AC1(next-session): Step B 에 「바로 진행」이 없다 (양성 짝: 위 선택지 셋)"
 # 기타 칸 — 정본 Step B 에 「여기서 계속」 을 따로 다루는 문단이 없다 — 「이어서」 로 읽는다.
 for n in '**기타 칸 — 「여기서 계속」.**' '압축 없이 이 세션에서 다음 세션 줄의 지시를 그대로 따른다' '①/② 고유 단계' \
@@ -225,11 +215,9 @@ assert_not_contains "$g1" '바로 진행' "AC1(next-session): 가드 1 에 「�
 g2="$(block '^### 가드 2' '^##' "$CANON" | flat)"
 [ -n "$g2" ] && ok "AC1(next-session)(양성): 가드 2 블록을 읽었다" || no "AC1(next-session)(양성): 가드 2 블록이 없다 — 아래 단언이 공허하다"
 assert_contains "$g2" '명령 노출 뒤 조기 진행 금지 (AC19)' "§2: 가드 2 제목 — 명령 노출 뒤 조기 진행 금지(앵커 번호 AC19 는 그대로)"
-assert_not_contains "$g2" 'cross-compact' "§2: 가드 2 의 옛 이름이 없다 (양성 짝: 위 단언)"
 assert_contains "$g2" '**명령을 노출하면 그 턴은 거기서 종료(STOP)한다.**' "AC4: 가드 2 — 명령 노출 → 턴 종료"
 assert_contains "$g2" '기타 칸 「`/new` 후」 를 고르면' "AC1(next-session): 가드 2 — 대상은 기타 칸 「/new 후」"
 assert_contains "$g2" '이 가드는 이어 가는 게이트의 기타 칸 「`/new` 후」 와 로드맵 잡기가 머지 뒤 기타 칸 「`/new` 후」 로 보이는 두 줄에 선다.' "AC8: 가드 2 는 기타 칸 「/new 후」 두 자리(이어 가는 게이트 · 로드맵 잡기 머지 뒤)에만 선다"
-assert_not_contains "$g2" '/compact' "AC1(next-session): 가드 2 에 /compact 가 없다 (양성 짝: 위 단언)"
 assert_not_contains "$g2" '바로 진행' "AC1(next-session): 가드 2 에 「바로 진행」이 없다"
 assert_not_contains "$g2" '명시적 예외' "AC1(next-session): 가드 2 의 정지 요건에 예외가 없다"
 assert_not_contains "$g2" '여기서 계속' "AC35: 기타 칸 규칙은 가드 2 블록이 아니라 Step B 에 있다(양성 짝: Step B 단언)"
@@ -262,18 +250,11 @@ fi
 assert_file_grep "$SK" '/spec-distill:context-build @<기록 경로>' "AC6: 새 모양(완전명)이 ${SK#"$ROOT"/} 에 있다"
 # README 는 사람용이라 짧은 이름을 쓴다(D5) — 호출 이름이 아니라 핸드오프 모양만 잰다.
 assert_file_grep "$README" '/context-build @<기록 경로>' "AC6: 새 모양(@<기록 경로>)이 ${README#"$ROOT"/} 에 있다"
-assert_file_grep "$README" '/context-build @<seed 경로>' "AC6: 옛 seed 의 모양(@<seed 경로>)도 ${README#"$ROOT"/} 에 남아 있다(옛 seed 길을 그대로 받는다)"
 
 # ── 풀어 쓴 옛 서술의 동기화 (§4 목록) ──────────────────────────────────
-TPL="$SD/templates/interview-seed-audit-template.md"
-SEEDIN="$SD/skills/context-build/references/seed-input.md"
 FIN="$SD/skills/context-build/references/finishing.md"
-assert_file_grep   "$TPL"    '`/spec-distill:context-build @<seed 경로>` 가 가리키는 것은 payload' "§4: audit 템플릿 인용 블록이 새 모양"
-assert_file_absent "$TPL"    '첫 턴에 붙여넣는' "§4: audit 템플릿에 옛 핸드오프 서술이 없다"
-assert_file_grep   "$SEEDIN" '`/spec-distill:context-build @<seed 경로>` 를 치게 하고' "§4: seed-input 도착 경로가 새 모양"
-assert_file_absent "$SEEDIN" '붙여넣게 하고' "§4: seed-input 에 옛 도착 경로가 없다"
-# 두 도착 경로(`@경로` · 붙여넣기) 모두 「풀린 입력」이 seed 전문이 된다 — finishing 은 그 조건 하나로 S1 갈래를 연다.
-assert_file_grep   "$FIN"    '「풀린 입력」이 `intent-seed`\(옛 `interview-seed`\) 전문이면 `S1` 의 본문을 손으로 옮겨 치지 않는다' "§4: finishing S1 문장이 seed 전문(두 도착 경로)의 갈래를 적는다"
+# 옛 seed 로 시작한 일을 이어 가면 「풀린 입력」이 seed 전문이다 — finishing 은 그 조건으로 S1 갈래를 연다.
+assert_file_grep   "$FIN"    '「풀린 입력」이 `intent-seed`\(옛 `interview-seed`\) 전문이면 `S1` 의 본문을 손으로 옮겨 치지 않는다' "§4: finishing S1 문장이 seed 전문의 갈래를 적는다"
 assert_file_absent "$README" '다음 세션 첫 턴에 붙여넣는 메시지' "§4: README 흐름도에 옛 서술이 없다"
 
 finish

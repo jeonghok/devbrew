@@ -2,19 +2,17 @@
 
 이 stage 전체가 **확산**이고(라운드 질문·landscape sweep·steelman·blind-spot premortem), Step A 는 그 결과를 **압축**해 payload 로 내보낸다 — 압축 규약 정본은 `${CLAUDE_PLUGIN_ROOT}/references/compression.md` 다. 남기는 불변량은 의도·steering·방향·goal 넷, 나머지 원자료(질문 라운드 전문·landscape 원문·steelman 중간 추론)는 audit 에 남는다.
 
-오늘부터 `context-brief` 도 이 규약을 **게이트로 집행**한다 — payload 외부 URL 금지 · §6 은 사용자 원문 S1~Sn 전부 · landscape 원자료는 audit 결속. 집행 지점은 아래 Step A ⑦ 의 `check_brief.py` 다.
-
-종료 driver는 **커버리지 원장의 floor 5차원이 전부 `closed`** 이고 마지막 포화 판정이 «포화» 이거나 사용자가 종료를 고른 것이다(고정 라운드 수가 아니다 — 이중 종료).
+종료 driver는 **커버리지 원장의 floor 5차원이 전부 `closed`** 이고 마지막 포화 판정이 «포화» 이거나, 사용자가 종료를 골랐거나, 나누지 않을 작은 일이라 포화 판정을 모델 판단으로 건너뛴 것이다(고정 라운드 수가 아니다).
 다음을 모두 만족하면 brief를 작성합니다:
 
-- floor `root_problem` closed — root_problem 이 사용자 원문 인용으로 닫힘(R1 계열).
-- floor `landscape` closed — landscape가 인용과 함께 수집(R2 계열, web sweep 메커니즘 유지).
-- floor `skepticism` closed — 의심 방향이 모두 steelman 통과(R3 계열, steelman-builder 게이트 유지).
+- floor `root_problem` closed — root_problem 이 사용자 원문 인용으로 닫힘(「사용자 말 그대로」 의례).
+- floor `landscape` closed — landscape가 인용과 함께 수집(「Landscape 수집」 의례, web sweep 메커니즘 유지).
+- floor `skepticism` closed — 의심 방향이 모두 steelman 통과(「Skepticism 통과」 의례, steelman-builder 게이트 유지).
 - floor `blind_spot` closed — blind-spot-prober가 unknown-unknown을 표면화하고 payload §5의 `위험` 항목에 기록.
 - floor `open_questions` closed — 미해결 명시(박제, "유추 금지").
 
 각 차원의 status 전이(open→in-progress→closed)와 evidence 기록은 **orchestrator만** 수행하며
-(coverage-mapper·blind-spot-prober는 read-only 제안자, Law 2), 상태 파일에 쓰는 동시에
+(coverage-mapper·blind-spot-prober는 read-only 제안자), 상태 파일에 쓰는 동시에
 audit §1 `## Coverage Ledger`에 직렬화합니다.
 
 **사용자-승인 박제로 닫힌 floor** — `evidence` 가 `사용자-승인 박제` 로 시작하는 차원은
@@ -63,7 +61,7 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    - id: S1
      source: verbatim
      round: 0
-     text: "<「풀린 입력」 원문 그대로>"    # P21 secret placeholder 치환 · SKILL 의 「경로 적기」 적용
+     text: "<「풀린 입력」 원문 그대로>"    # 비밀값을 가림표로 바꾸는 치환 · SKILL 의 「경로 적기」 적용
    ```
    존재하면(인자 있음) `user_statements`의 id 번호도 이 예약을 반영해 `S1`이 아니라
    `S2`부터 시작합니다 — 최초 요청 원문 있으면 1, 없으면 0 을 더해 SKILL.md `사용자 발화
@@ -82,7 +80,7 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    elif [ "${rc}" -ne 0 ]; then printf '%s\n' "[spec-distill] 원자료 판결 종료 코드 ${rc} — 판결 줄이 없다. 아래 마지막 갈래대로 멈춘다" >&2; fi
    ```
    - `raw-source: FOUND <경로>` — 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 `python3 "$SD/scripts/raw_source.py" place --interview "<payload 경로>"` 를 같은 꼴의 펜스로 돌린다. 마지막 줄이 `raw-source: PLACED …` 면 스크립트가 `S1` 항목을 써 넣었다 — 앵커 라벨은 「최초 요청(원자료 — framing 기록의 원문 절과 질문 전체 절)」 이고 본문은 framing 기록의 두 절이 글자 그대로다. 그 항목에 손대지 않는다. seed 전문은 payload 에 싣지 않는다.
-   - `place` 의 마지막 줄이 `raw-source: UNLOADABLE <n>줄 — 첫 줄 …` 이면 그 글은 결과물 문법이 받지 않아 그대로 싣지 못한다. 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 그대로 싣지 못함 — 모델이 줄인 글. 원자료는 framing 기록의 원문 절과 질문 전체 절):` 로 쓰고 본문에 seed 전문(「풀린 입력」)을 지금 규칙대로 싣는다(P21 치환 · 열 0 펜스). 사용자에게 결과물 문법이 받지 않는 줄이 있어 원자료를 그대로 싣지 못했다는 것, 그런 줄의 수와 첫 줄의 자리(판결 줄의 절 이름과 줄 번호), 첫 칸에는 seed 전문(모델이 줄인 글)을 실었다는 것을 알린다. 원문의 글자를 고쳐 싣지 않는다. 한 절만 싣지도 않는다.
+   - `place` 의 마지막 줄이 `raw-source: UNLOADABLE <n>줄 — 첫 줄 …` 이면 그 글은 결과물 문법이 받지 않아 그대로 싣지 못한다. 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 그대로 싣지 못함 — 모델이 줄인 글. 원자료는 framing 기록의 원문 절과 질문 전체 절):` 로 쓰고 본문에 seed 전문(「풀린 입력」)을 지금 규칙대로 싣는다(비밀값을 가림표로 바꾸는 치환 · 열 0 펜스). 사용자에게 결과물 문법이 받지 않는 줄이 있어 원자료를 그대로 싣지 못했다는 것, 그런 줄의 수와 첫 줄의 자리(판결 줄의 절 이름과 줄 번호), 첫 칸에는 seed 전문(모델이 줄인 글)을 실었다는 것을 알린다. 원문의 글자를 고쳐 싣지 않는다. 한 절만 싣지도 않는다.
    - `raw-source: LOST <사유>` — 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 찾지 못함 — 모델이 줄인 글):` 로 쓰고 본문에 seed 전문을 지금 규칙대로 싣는다.
    - `raw-source: NO-FRAMING` — 위의 「풀린 입력」 규칙 그대로다.
      - 상태 파일 머리에 `intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) 첫 칸을 손으로 옮기지 않는다. 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 `python3 "$SD/scripts/record_source.py" place --interview "<payload 경로>"` 를 위 펜스와 같은 머리(루트 변수 줄 · `PAYLOAD_P`)로 돌린다 — 위 펜스의 종료 코드 두 줄은 옮기지 않는다. 이 갈래의 종료 코드는 셋으로 가른다: 0 이면 아래 판결 줄을 따르고, 4 면 기록을 고쳐 다시 돌리고(아래 `UNLOADABLE`), 그 밖이면 판결 줄 없이 끝난 것이라 멈춘다(아래 `[record_source]` 줄). 스크립트가 기록 전문을 `S1` 항목으로 싣고 그 앵커 줄 바로 위에 첫 칸 읽는 법 한 줄을 둔다. 마지막 줄마다:
@@ -124,16 +122,18 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    실패 양식 처분 S · open_questions = OQ 목록 확인 S. 사용자-승인 박제 행은 앵커가 접두 **뒤**에
    옵니다: `사용자-승인 박제(@S12) — §Open Questions 참조`. 재개방된 차원은 행 끝에
    `(재개방 <n>회 — <마지막 사유>)` 접미를 붙입니다(state `reopen_log` 의 마지막 항목).
-   같은 시점에 **audit §2 Budget** 의 **불릿(데이터) 줄**에 `coverage-mapper <k>` 를 씁니다
+   같은 시점에 **audit §2 Budget** 의 **불릿(데이터) 줄**에 `coverage-mapper <k>` 를 **한 줄만** 씁니다
    (state `orchestration.research_dispatches.coverage_mapper`) — 게이트는 `- ` 로 시작하는 줄만 읽으므로
-   설명 산문에 적은 숫자는 세어지지 않습니다. dispatch 가 불가능했던 환경이면
-   `coverage-mapper 0 (unavailable: <이유>)` — 게이트는 이를 advisory 로 통과시키고 Step B 가
-   사람에게 보입니다.
+   설명 산문에 적은 숫자는 세어지지 않고, mapper 줄이 둘이면 앞의 것만 봅니다.
+   `<k>` 가 1 이상이면 그 수를 씁니다 — 대기 줄 블록에 앞서 실패한 `coverage-mapper 0 (unavailable: …)` 줄이 남아 있어도 그 줄은 옮기지 않습니다.
+   `<k>` 가 0 이고 대기 줄 블록에 그 줄이 있으면 새로 짓지 않고 그 줄을 글자 그대로 여기 씁니다(둘 이상이면 마지막 것). 이때 audit 틀 데이터 줄의 `coverage-mapper <k>` 칸은 뺍니다 — 두 번 싣지 않습니다.
+   그 줄도 없는데 dispatch 가 불가능했던 환경이면 `coverage-mapper 0 (unavailable: <이유>)` 를 씁니다. 사유가 있는 0 은 게이트가 advisory 로
+   통과시키고 Step B 가 사람에게 보입니다.
    모델 판단으로 첫 범위 조사를 건너뛰었으면 `coverage-mapper 0` 으로 적는다 — 대기 줄 블록의
    `- 모델 판단으로 건너뜀 — 범위 조사: <이유>` 줄이 그 0 을 받친다(줄이 없으면 게이트가 막는다).
    그 아래에 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/saturation.md` 의 `### audit §2 줄` 형식으로 조사 호출 줄
    한 줄을 쓰고(state `research_dispatches` · `research_limit` · `research_log` 의 `device: orchestrator` 수), 이어서 state 본문
-   `## audit §2 대기 줄` 블록을 글자 그대로 순서대로 옮겨 씁니다 — 상한 도달 · 판정 상한 도달 · 포화 판정 · 사용자 종료 · 모델 판단으로 건너뜀 줄이
+   `## audit §2 대기 줄` 블록을 글자 그대로 순서대로 옮겨 씁니다(위에서 다룬 `coverage-mapper 0 (unavailable: …)` 줄은 뺍니다 — 이 블록에서 audit §2 를 다시 지을 때도 같습니다) — 상한 도달 · 판정 상한 도달 · 포화 판정 · 사용자 종료 · 모델 판단으로 건너뜀 줄이
    사건 순간 거기 쌓였습니다. 다시 짓거나 요약하지 않고, 블록에 없는 줄을 기억으로 보태지 않습니다.
    게이트는 `포화 판정 <k>:` · `사용자 종료(@S<n>)` 줄의 **마지막**을 봅니다.
    같은 때에 state 본문 각 `## R<n>` 의 `- 대체됨: <앞 믿음> → <바로잡은 사실> (조사 <n>)` 줄을 라운드 순서대로 audit
@@ -188,7 +188,7 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    확인해서 줄을 적는다. 게이트도 같은 것을 본다(형태 ∀).
 
    V1 판정이 `반증` 이었던 항목은 그 항목이 닿는 확정을 payload §5 에 *원래 / 재결정 / 근거* 세 칸으로
-   남긴다. **재결정 자체는 사용자 동의로만 한다**(P23) — 이 규약은 기록 형식이고 판정 권한이 아니다.
+   남긴다. **재결정 자체는 사용자 동의로만 한다** — 이 규약은 기록 형식이고 판정 권한이 아니다.
 
 7. **기계적 게이트 검증** — 직렬화 직후. payload 경로만 넘기면 게이트가 `audit_file`로
    audit을 해석합니다:
@@ -207,9 +207,9 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    python3 "$SD/scripts/roadmap_write.py" check --brief "$PL" --audit "${PL%.md}.audit.md"
    ```
 
-### Step A.5 — brief 리뷰 파이프라인 진입 (Law 2 분리 리뷰)
+### Step A.5 — brief 리뷰 파이프라인 진입 (분리 리뷰)
 
-게이트(Step A 7)를 통과한 payload는 **Law 1 구조 자기검사**를 마친 것이고, 아직 **분리 리뷰**를 받지 않았습니다. 여기서 `reviewing-brief` skill로 넘깁니다 — 문서 리뷰 엔진이 층 1(방향성)·층 2(충실도)를 보며, 절차는 그 skill이 소유합니다(여기에 복제하지 않습니다).
+게이트(Step A 7)를 통과한 payload는 **구조 자기검사**를 마친 것이고, 아직 **분리 리뷰**를 받지 않았습니다. 여기서 `reviewing-brief` skill로 넘깁니다 — 문서 리뷰 엔진이 층 1(방향성)·층 2(충실도)를 보며, 절차는 그 skill이 소유합니다(여기에 복제하지 않습니다).
 
 핸드오프 변수 2개를 **절대경로**로 세팅합니다(엔진은 상대 문서 경로를 거부하고, codex 산출물 경로는 그 skill 이 도출합니다). 펜스의 `STATE_F` 자리표는 이 컨텍스트 쌓기의 상태 파일 절대경로로 바꾼다 — payload 는 그 줄기에서 짓고 의도 폴더와 파일 이름으로 다시 짓지 않는다:
 
@@ -278,13 +278,10 @@ Step A가 끝난 시점에 `user_sourced_items`는 **전부 `provisional`**입�
 - 확정으로 올리지 않은 발화의 수와, 발화마다의 번호(`S<n>`)와 이유 — state `user_statements` 중 어느 `user_sourced_items`
   의 `evidence` 에도 쓰이지 않은 발화다. 0개면 0개라고 알린다.
 - 위험으로 보낸 참고의 수와, 항목마다의 id 와 이유 — B-A 가 §5 `위험 — 리뷰 참고` 로 보낸 항목이다.
-- (붙여넣은 seed 로 시작한 세션만) 출처를 가르지 못한 seed 문장의 수와 그 까닭(붙여넣기라 분류기를 돌리지 못했다) —
-  이 폴더의 `seed-input.md` 가 R1 에서 알린 것을 다시 알립니다.
 
-「확정 목록 수정」에서 사용자는 이 다섯을 고칠 수 있습니다 — §1 줄을 고치거나 빼고(출처 표시도 함께, 줄 끝
+「확정 목록 수정」에서 사용자는 이 넷을 고칠 수 있습니다 — §1 줄을 고치거나 빼고(출처 표시도 함께, 줄 끝
 `⟨S<n>⟩` | `⟨모델 추론⟩` 모양을 지킨다), 안 올린 발화를 확정 후보에 더하고, 위험으로 보낸 참고를 §3 열린 질문으로
-올리고(§0 에도 `[열림]` 으로 — §0 · §3 이 같은 OQ 집합을 갖는다. 올린 항목의 §5 `위험 — 리뷰 참고` 줄은 같은 write 에서 지운다), 붙여넣은 seed 의 문장 중 자기 말을 사용자 출처로
-표시해 확정 후보에 더합니다(`source: verbatim` · `evidence: S1`). 고친 뒤 `check_brief.py gate` 를 다시 돕니다.
+올리고(§0 에도 `[열림]` 으로 — §0 · §3 이 같은 OQ 집합을 갖는다. 올린 항목의 §5 `위험 — 리뷰 참고` 줄은 같은 write 에서 지운다). 고친 뒤 `check_brief.py gate` 를 다시 돕니다.
 
 **재제시 상한**: 최초 제시는 0회째입니다. 사용자가 「확정 목록
 수정」을 고를 때마다 state 의 `confirm_repost_count` 를 +1 합니다. 2회에 닿은 뒤 다시 「확정 목록 수정」 을 고르면 강등하지 않고,
@@ -292,11 +289,7 @@ Step A가 끝난 시점에 `user_sourced_items`는 **전부 `provisional`**입�
 「계속 고친다(2번 더)」 · 「지금 목록으로 확정」 · 「brief 만 종료」 가운데 하나를 고르게 하고, 갈래마다 할 일은 B-3 의 「재제시 상한 질문의 답」 대로입니다.
 무엇을 할지는 사용자가 매번 고릅니다.
 
-카운터는 프로즈 self-tracking이 아니라 상태 파일에 씁니다:
-
-```bash
-# confirm_repost_count 는 상태 파일(<줄기>.state.md)의 frontmatter 에 Edit 로 쓴다(「확정 목록 수정」 마다 +1, 「계속 고친다(2번 더)」는 0 으로 되돌림)
-```
+카운터는 프로즈 self-tracking이 아니라 상태 파일에 씁니다 — `confirm_repost_count` 는 상태 파일(`<줄기>.state.md`)의 frontmatter 에 Edit 로 쓴다(「확정 목록 수정」 마다 +1, 「계속 고친다(2번 더)」는 0 으로 되돌림).
 
 #### B-A — 참고(advisory) 목록 — 한 번 보이고 §3 · §5 에 박제
 
@@ -321,7 +314,7 @@ if [ "$paths_ok" -eq 1 ] && [ -n "${STATE_DIR:-}" ] && [ -d "$STATE_DIR" ] && [ 
   python3 "$SD/scripts/ledger_marker.py" acquire --dir "$STATE_DIR" --session "$harness_sid" >/dev/null || lm_rc=$?
 fi
 if [ "$paths_ok" -ne 1 ]; then
-  echo "[spec-distill] 참고(advisory) 목록 건너뜀 — brief · audit · 상태 파일 중 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}'). audit 에 쓰지 않는다. 게이트 앞 글에 싣는다."
+  echo "[spec-distill] 참고(advisory) 목록 건너뜀 — brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}'). audit 에 쓰지 않는다. 게이트 앞 글에 싣는다."
 elif [ -z "${STATE_DIR:-}" ] || [ ! -f "$STATE_DIR/docreview-state.md" ]; then
   echo "[spec-distill] 참고(advisory) 목록 없음 — brief 리뷰 원장이 없다(STATE_DIR='${STATE_DIR:-}'): 리뷰가 skip 됐거나 원장이 정리됐다. 게이트 앞 글에 싣는다."
 elif [ "$lm_rc" -eq 3 ]; then
@@ -539,7 +532,7 @@ TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DI
 **하나짜리 일의 두 길.** B-2 의 판결이 `leader-usable: YES` 면 이어 가는 갈래(둘째 질문이 있을 때의 이름 포함)와 기타 칸의 「/new 후」 · 「여기서 계속」 은 바로 아래 불릿으로 간다. 이 절에서 brainstorming 이나 둘째 질문에서 고른 skill 로 넘기는 글은 `YES` 가 아닐 때의 것이다.
 
 - **확정하고 이어서 리더 — 로드맵 PR 머지까지**: 아래 확정 반영 절차 → brief 재저장 → `check_brief.py gate` 재실행(통과 확인) → Step A 8 의 위험 번호 검사 → 아래 커밋 펜스(`context-commit`) → 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄을 냈으면 같은 턴에 아래 파일을 Read 로 읽고 「컨텍스트 쌓기를 거친 일」 로 「만들기」 부터 따른다.
-  「커밋 입력 부재」 줄이면 자리표를 채워 펜스를 다시 돌고, 그 밖의 결과면 그 파일의 「되지 않을 때」 로 간다.
+  「커밋 입력 부재」 줄이면 `BRIEF` 를 Step A.5 의 PAYLOAD 절대경로로 다시 채워 펜스를 다시 돌고, 그 밖의 결과면 그 파일의 「되지 않을 때」 로 간다.
   둘째 질문에서 제안을 골랐으면 그 흐름과 산출물을 그 파일 「만들기」 의 `--flow` · `--output` 으로 넘긴다. 「리더 — 기본 설계 흐름으로」 를 골랐으면 `--flow` 없이 「만들기」 로 간다.
   고른 갈래의 이름이 「확정하고 이어서 다음 단계로」 였으면 그 이름이 머지를 밝히지 않았으므로 로드맵 PR 의 머지를 묻는다.
   기타 칸의 「/new 후」 · 「여기서 계속」 도 커밋 펜스까지 같고, 그 뒤는 그 파일의 「기타 칸」 을 따른다.
@@ -576,7 +569,7 @@ TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DI
   `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 단계 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을
   따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.
   부르는 것은 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄을 냈을 때뿐이다 — 뒤 줄이면 커밋하지 않았다는 것과 그 사유를 알린 채 부른다(다음 단계도 커밋할 곳이 없다).
-  그 밖의 결과는 모두 부르지 않는다 — 「커밋 입력 부재」 줄이면 자리표를 채워 펜스를 다시 돌고, 그 밖이면 사유 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다 — 다음 단계는 커밋된 brief 를 받아야 하고, 기본 브랜치 위면 다음 단계가 설계문서를 그 브랜치에 커밋한다.
+  그 밖의 결과는 모두 부르지 않는다 — 「커밋 입력 부재」 줄이면 `BRIEF` 를 Step A.5 의 PAYLOAD 절대경로로 다시 채워 펜스를 다시 돌고, 그 밖이면 사유 · 손으로 커밋할 파일 목록 · 다음 단계 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 다음 단계 줄을 입력하라고 알린 뒤 턴을 끝낸다 — 다음 단계는 커밋된 brief 를 받아야 하고, 기본 브랜치 위면 다음 단계가 설계문서를 그 브랜치에 커밋한다.
   Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.
   부르지 않은 채 설명만 하고 끝내면 polite stop 이다.
 
@@ -584,10 +577,10 @@ TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DI
   첫 줄은 맨 `/new`(뒤에 아무것도 붙이지 않는다 — 붙인 텍스트는 세션 이름이 된다), 둘째 줄은 위 다음 단계 줄이다.
   두 줄을 따로 입력하라는 안내와 git 작업 트리 루트의 절대경로를 함께 낸다(정본
   `## 다음 단계 명령` 규칙 1 · 7).
-  커밋 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄 밖의 결과를 냈으면 두 줄과 함께 사유 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다. 「커밋 입력 부재」 줄이면 자리표를 채워 펜스를 다시 돈 뒤 그 결과로 정한다.
+  커밋 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄 밖의 결과를 냈으면 두 줄과 함께 사유 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다. 「커밋 입력 부재」 줄이면 `BRIEF` 를 Step A.5 의 PAYLOAD 절대경로로 다시 채워 펜스를 다시 돈 뒤 그 결과로 정한다.
   → **여기서 턴 종료(STOP). 같은 턴에서 `brainstorming`을 호출하지 말 것.** brainstorming 진입은
   사용자가 두 줄을 실제로 입력한 **다음 턴**에 **사용자 트리거**로만 일어난다 — 모델은 자동 진입하지
-  *않고* 신호를 기다리며, 사용자가 redirect하면 미진입(P17). 「여기서 계속」 은 「확정하고 이어서 …」 로 읽고,
+  *않고* 신호를 기다리며, 사용자가 redirect하면 미진입. 「여기서 계속」 은 「확정하고 이어서 …」 로 읽고,
   맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다.
 
 - **확정 목록 수정**: 확정 전이 없음. `confirm_repost_count` +1 후 B-0 으로 돌아가 수정된
@@ -600,16 +593,16 @@ TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DI
 
 - **나눈 일 ② 확정 목록 수정 · ③ brief만 종료**: 위 「확정 목록 수정」 · 「brief만 종료」 그대로.
 
-- **나눈 일 — 기타 칸**: 「/new 후」 면 「나눈 일 ①」 을 커밋 펜스까지 돈 뒤 `/new` 와 로드맵 잡기 줄 두 줄을 아래 문단대로 보이고 **턴 종료(STOP)** 한다 — 같은 턴에서 로드맵 잡기를 호출하지 않고, 진입은 사용자가 두 줄을 입력한 **다음 턴**의 사용자 트리거로만 일어난다. 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄 밖의 결과를 냈으면 두 줄과 함께 사유 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다. 「여기서 계속」 은 「나눈 일 ①」 로 읽는다. 맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다.
+- **나눈 일 — 기타 칸**: 「/new 후」 면 「나눈 일 ①」 을 커밋 펜스까지 돈 뒤 `/new` 와 로드맵 잡기 줄 두 줄을 아래 문단대로 보이고 **턴 종료(STOP)** 한다 — 같은 턴에서 로드맵 잡기를 호출하지 않고, 진입은 사용자가 두 줄을 입력한 **다음 턴**의 사용자 트리거로만 일어난다. 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄 밖의 결과를 냈으면 두 줄과 함께 사유 · 손으로 커밋할 파일 목록 · 위치를 보이고, 브랜치에서 커밋한 뒤 두 줄을 입력하라고 알린다. 「커밋 입력 부재」 줄이면 `BRIEF` 를 Step A.5 의 PAYLOAD 절대경로로 다시 채워 펜스를 다시 돈 뒤 그 결과로 정한다. 「여기서 계속」 은 「나눈 일 ①」 로 읽는다. 맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다.
 
 **끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과 · Step A 8 의 대상이면 위험 번호 검사 통과 뒤 다음 skill 을 부르거나 두 줄을 노출하기 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.** 나눈 일 ①(B-1 의 같은 이름 포함)은 확정 반영 · 게이트 재실행 통과 · 위험 번호 검사 통과 뒤 로드맵 잡기를 부르기 전, 한 번. 「확정 목록 수정」 은 커밋하지 않는다.
 게이트 재실행이 통과하지 않으면 커밋하지 않는다. Step A 8 의 대상이면 위험 번호 검사가 `brief-risk: OK` 를 내지 않아도 커밋하지 않는다 — 그 자리에서 고친 뒤 게이트와 검사를 다시 돈다. 펜스의 `BRIEF` 자리표를 Step A.5 의 PAYLOAD 절대경로로 바꿔 돌리고,
 나온 `[spec-distill]` 줄을 그대로 보인다. 펜스는 brief 가 사는 레포(`top`)를 기준으로 돌고 해결자 `repo_defaults.py` 를 모두 `--root "$top"` 으로 부른다.
 넣는 것은 brief · audit · 상태 파일 셋(과 아래 framing 기록 · seed · 의도 맞추기 기록)뿐이다 — 나눈 일이어도 로드맵 폴더는 넣지 않는다(로드맵은 로드맵 잡기가 만들어 커밋한다).
 brief 가 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니거나, 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있거나, 같은 커밋에 넣을 framing 기록 · seed · 의도 맞추기 기록이 같은 규칙의 의도 폴더 바로 아래가 아니거나 작업 트리 밖이거나 링크를 거치면 커밋하지 않는다.
-기본 브랜치는 `default-branch --check-remote` 로 얻는다 — 기본 브랜치가 없거나 원격과 다르면 커밋하지 않고, 원격과 대조하지 못하면 그 알림을 보이고 커밋한다. 커밋하지 않은 갈래에서 다음 단계를 부를지는 B-3 의 각 불릿이 정한다. 새로 커밋할 변경이 없으면(파일이 이미 커밋돼 있다) 새 커밋 없이 「커밋했다」 줄로 끝난다.
-원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 알린다. 펜스는 이 둘을 첫 거절보다 앞에서 알아 두므로, 커밋하지 않는 어느 갈래(git 저장소가 아님은 뺀다)의 손으로 커밋할 목록에도 알 수 있는 만큼 그 둘이 든다. seed 경로는 상태 파일의 `seed:` 값이다.
-기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록(상태 파일의 `intent_record:` 값)도 같다 — 의도 맞추기가 커밋하지 못한 기록(기본 브랜치 · detached HEAD 위였거나 커밋이 실패했다)은 여기서 결과물과 같은 커밋에 들고, 손으로 커밋할 목록에도 든다. git 이 그 경로를 재지 못하면 빼지 않고 위 경로 확인에 맡긴다. 그 값이 파일을 가리키지 않으면(없음 · 지움 · 폴더) 조용히 빼지 않고, 그 사실과 손으로 커밋할 목록을 보이고 커밋하지 않는다.
+기본 브랜치는 `default-branch --check-remote` 로 얻는다 — 기본 브랜치가 없거나 원격과 다르면 커밋하지 않고, 원격과 대조하지 못하면 그 알림을 보이고 커밋한다. 커밋하지 않은 갈래에서 다음 단계를 부를지는 B-3 의 각 불릿이 정한다. 새로 커밋할 변경이 없으면(파일이 이미 커밋돼 있다) 새 커밋 없이 「커밋했다」 줄로 끝난다 — 그 줄의 sha 는 새 커밋이 아니라 지금 HEAD 다.
+원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 알린다. 펜스는 이 둘을 첫 거절보다 앞에서 알아 두므로, 커밋하지 않는 어느 갈래(git 저장소가 아님 · 작업 트리를 확인하지 못함은 뺀다)의 손으로 커밋할 목록에도 알 수 있는 만큼 그 둘이 든다. seed 경로는 상태 파일의 `seed:` 값이다.
+기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록(상태 파일의 `intent_record:` 값)도 같다 — 의도 맞추기가 커밋하지 못한 기록(기본 브랜치 · detached HEAD 위였거나 커밋이 실패했다)은 여기서 결과물과 같은 커밋에 들고, 손으로 커밋할 목록에도 든다(git 저장소가 아님 · 작업 트리를 확인하지 못함은 뺀다). git 이 그 경로를 재지 못하면 빼지 않고 위 경로 확인에 맡긴다. 그 값이 파일을 가리키지 않으면(없음 · 지움 · 폴더) 조용히 빼지 않고, 그 사실과 손으로 커밋할 목록을 보이고 커밋하지 않는다.
 
 <!-- context-commit:begin -->
 ```bash
@@ -626,7 +619,14 @@ AUDIT_F="${stem}.audit.md"
 STATE_F="${stem}.state.md"
 FILES="${BRIEF} · ${AUDIT_F} · ${STATE_F}"
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || { echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 파일은 docs 에 있다: ${FILES}"; exit 0; }
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | LC_ALL=C tr '\n' ' ')" || :
+  case "$why" in
+    *"not a git repository (or any "*) echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 파일은 docs 에 있다: ${FILES}" ;;
+    *) echo "[spec-distill] 커밋하지 않았다 — 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}. 확인한 뒤 직접 커밋하라: ${FILES}" ;;
+  esac
+  exit 0
+fi
 # 원자료를 찾은 컨텍스트 쌓기의 framing 기록 파일 · seed 파일 — 첫 거절보다 앞에서 알아 둔다(거절 갈래의 손 목록에도 들어간다). 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있는 것만 넣는다. seed 경로는 상태 파일의 seed 값(레포 상대)이고 기록 경로에서 짓지 않는다.
 RAW_A=""
 RAW_S=""
@@ -648,22 +648,24 @@ rst="?"; [ -z "$RAW_R" ] || rst="$(git -C "$top" status --porcelain -- "$RAW_R" 
 [ -n "$rst" ] || [ ! -f "$RAW_R" ] || RAW_R=""
 FILES="${FILES}${RAW_A:+ · ${RAW_A}}${RAW_S:+ · ${RAW_S}}${RAW_R:+ · ${RAW_R}}"
 echo "[spec-distill] 읽은 트리: 이 작업공간"
-python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F" || { echo "[spec-distill] 커밋하지 않았다 — 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 if [ -n "${RAW_A}${RAW_S}" ]; then
-  [ -z "$RAW_A" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_A" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-  [ -z "$RAW_S" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_S" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+  [ -z "$RAW_A" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_A" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+  [ -z "$RAW_S" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_S" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
   python3 "$SD/scripts/state_path.py" path-inside --root "$top" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || { echo "[spec-distill] 커밋하지 않았다 — framing 기록 파일이나 seed 파일이 작업 트리 밖이거나 링크를 거친다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 fi
 if [ -n "$RAW_R" ]; then
   [ -f "$RAW_R" ] || [ -L "$RAW_R" ] || { echo "[spec-distill] 커밋하지 않았다 — 상태 파일의 의도 맞추기 기록 경로가 파일을 가리키지 않는다: ${RAW_R}. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-  python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_R" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+  python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_R" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
   python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$RAW_R" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 작업 트리 밖이거나 링크를 거친다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 fi
 d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유). 고친 뒤 다시 돌리거나 직접 커밋하라: ${FILES}"; exit 0; }
-cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
+b_rc=0
+cur="$(git -C "$top" branch --show-current)" || b_rc=$?
+[ "$b_rc" -eq 0 ] || { echo "[spec-distill] 커밋하지 않았다 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 브랜치에서 커밋하라: ${FILES}"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 브랜치에서 커밋하라: ${FILES}"; exit 0; }
 [ -z "${RAW_A}${RAW_S}" ] || echo "[spec-distill] framing 기록 쪽의 커밋되지 않은 변경을 같은 커밋에 넣는다: ${RAW_A}${RAW_A:+${RAW_S:+ · }}${RAW_S}"
@@ -697,7 +699,7 @@ fi
 두 가드의 **전문은 `proceed-gate.md` 의 `## Step C`** 입니다(Step B 머리의 포인터).
 여기 남는 것은 이 skill 의 어휘로만 성립하는 두 문장입니다:
 
-- **AP2 polite-stop 금지**: 「확정하고 이어서 …」 를 고르고 "brief 완결!"만 narrate 하며 같은 턴에 다음 skill 을 부르지 않은 채 끝내는 것은 **polite stop** — 금지(「이어서」 의 완료는 B-3 대로 커밋 펜스 뒤 같은 턴에 brainstorming(또는 고른 skill)을 부르는 것이다 — 리더로 넘기는 일은 같은 턴에 `single-roadmap.md` 를 따르고, 나눈 일은 「나눈 일 ①」 이 같은 턴에 로드맵 잡기를 부른다. 부르지 않고 설명만 하고 끝내도 polite stop 이다. 커밋하지 못해 부르지 않고 턴을 끝내는 B-3 의 갈래는 polite stop 이 아니다). 기타 칸 「/new 후」 의 완료는 두 줄 명령과 위치를 노출하고 턴을 끝내는 것이고, 명령을 노출하지 않고 설명만 하고 끝내면 polite stop 이다. Step B 를 *종료*하는
+- **polite stop 금지**: 「확정하고 이어서 …」 를 고르고 "brief 완결!"만 narrate 하며 같은 턴에 다음 skill 을 부르지 않은 채 끝내는 것은 **polite stop** — 금지(「이어서」 의 완료는 B-3 대로 커밋 펜스 뒤 같은 턴에 brainstorming(또는 고른 skill)을 부르는 것이다 — 리더로 넘기는 일은 같은 턴에 `single-roadmap.md` 를 따르고, 나눈 일은 「나눈 일 ①」 이 같은 턴에 로드맵 잡기를 부른다. 부르지 않고 설명만 하고 끝내도 polite stop 이다. 커밋하지 못해 부르지 않고 턴을 끝내는 B-3 의 갈래는 polite stop 이 아니다). 기타 칸 「/new 후」 의 완료는 두 줄 명령과 위치를 노출하고 턴을 끝내는 것이고, 명령을 노출하지 않고 설명만 하고 끝내면 polite stop 이다. Step B 를 *종료*하는
   모든 경로는 (a) 위 proceed 게이트(선택지 셋)를 거치거나, (b) superpowers 가 없을 때의 B-1 끝 질문
   (선택지 셋)을 거친다 — 질문 없는 **silent 종료 금지**.
 - **명령 노출 뒤 조기 진행 금지**: 기타 칸 「/new 후」 의 정지 요건과 다음 턴 진입 조건은 B-3 의 「하나짜리 일 — 기타 칸」 불릿에 인라인으로

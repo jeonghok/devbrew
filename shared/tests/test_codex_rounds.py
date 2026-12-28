@@ -4,7 +4,7 @@
 복사본은 문서가 사는 작업 폴더에서 뜨고 거기서 지워진다 · 다른 세션이 리뷰 중인 문서에서는 띄우지도 답을 받지도 않고, 다른 세션이 띄운 창은 닫지 않는다 ·
 원장을 치울 때도, 문서의 폴더가 지워졌을 때도 열린 창이 남지 않는다 · 첫 글이 가리키는 문서는 codex 가 읽을 수 있는 자리에 있고, 그런 자리가 없으면 띄우지 않는다.
 """
-# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/quality-gates/skills/artifact-critique/SKILL.md
+# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/artifact_round.sh
 import importlib.util
 import json
 import os
@@ -67,13 +67,20 @@ class Fences(base.StartBase):
         subprocess.run(git + ["-C", str(other), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
         return other
 
+    def begin_turn(self, turn="t"):
+        """마지막 실행의 세션 기록에 턴의 시작을 적는다."""
+        self.record_event({"type": "task_started", "turn_id": turn, "started_at": int(time.time())})
+
     def finish_turn(self, answer, turn="t"):
         """마지막 실행의 세션 기록에 답 하나를 적는다."""
+        self.begin_turn(turn)
+        self.record_event({"type": "task_complete", "turn_id": turn, "last_agent_message": answer})
+
+    def record_event(self, event):
         record = Path(self.states()[-1]["record"])
         text = record.read_text(encoding="utf-8")
-        lines = [{"type": "task_started", "turn_id": turn, "started_at": int(time.time())}, {"type": "task_complete", "turn_id": turn, "last_agent_message": answer}]
-        record.write_text(text[:text.rindex("\n") + 1] + "".join(
-            json.dumps({"timestamp": "2026-12-24T00:00:00.000Z", "type": "event_msg", "payload": p}) + "\n" for p in lines), encoding="utf-8")
+        record.write_text(text[:text.rindex("\n") + 1] + json.dumps(
+            {"timestamp": "2026-12-24T00:00:00.000Z", "type": "event_msg", "payload": event}) + "\n", encoding="utf-8")
 
 
 class Rounds(Fences):
@@ -279,7 +286,9 @@ class Brief(Rounds):
         blank = "<<'DEVBREW_MODEL_SKIP_EOF' || true\n"
         reason = (blank + "\n", blank + "작은 일 $(id) '\"\n--now\n")
         self.assertEqual(self.start_round(reason), ["SKIPPED"], self.err)
-        if shutil.which("zsh"):   # Bash 도구의 셸은 사용자의 것이고, zsh 는 따옴표 없는 변수를 낱말로 쪼개지 않는다
+        with self.subTest(shell="zsh"):   # Bash 도구의 셸은 사용자의 것이고, zsh 는 따옴표 없는 변수를 낱말로 쪼개지 않는다
+            if not shutil.which("zsh"):
+                self.skipTest("zsh 가 없다")
             self.assertEqual(self.start_round(reason, shell=("zsh", "-fc", "")), ["SKIPPED"], self.err)
         self.assertEqual(self.hc_calls(), [])
         self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)
@@ -296,6 +305,9 @@ class Brief(Rounds):
 
 
 class Critique(Fences):
+    START = 'artifact_round.sh" codex-start'
+    plugin = QG
+
     def setUp(self):
         super().setUp()
         self.run_dir = self.repo / ".claude/quality-gates" / SESSION / "codex"
@@ -303,25 +315,24 @@ class Critique(Fences):
         self.fake_codex()
         self.doc = self.put(self.repo / "docs/설계 it's \"a.md", "# 제목\n")
 
-    def fence(self, marker, turn, number, doc=None, *subs, skill="artifact-critique"):
+    def fence(self, marker, turn, number, doc=None, skill="artifact-critique", tail=""):
         """펜스 하나를 대상 번호와 라운드 번호로 채워 돌려, 판결 줄의 낱말들을 낸다."""
         fills = {"<session-id>": SESSION, "<8 hex>": "0a1b2c3d", "<대상 번호>": str(turn), "<라운드 번호>": str(number),
                  "<canonical>": str(self.doc if doc is None else doc), "<위 표의 값>": "HEAD"}
         tool = [sys.executable, str(QG / "tests/lib/skill_fence.py"), str(QG / "skills" / skill / "SKILL.md"), marker]
         body = subprocess.run(tool, check=True, stdout=subprocess.PIPE).stdout.decode()
-        for old, new in (*fills.items(), *subs):
-            self.assertTrue(old in body or old in fills)
+        for old, new in fills.items():
             body = body.replace(old, new)
-        return self.run_fence(("/bin/bash", "-c", ""), body, self.repo, {"CLAUDE_PLUGIN_ROOT": str(QG)})
+        return self.run_fence(("/bin/bash", "-c", ""), body.rstrip("\n") + tail + "\n", self.repo, {"CLAUDE_PLUGIN_ROOT": str(self.plugin)})
 
     def begin(self, turn):
-        return self.fence("setup-qg.sh", turn, 1)
+        return self.fence('artifact_round.sh" open', turn, 1)
 
     def start_round(self, turn, number, doc=None):
-        return self.fence('codex_review.py" start', turn, number, doc)
+        return self.fence(self.START, turn, number, doc)
 
     def wait_round(self, turn, number):
-        return self.fence('codex_review.py" wait', turn, number)
+        return self.fence('artifact_round.sh" codex-wait', turn, number)
 
     def prompt_of(self, turn, number):
         return (self.run_dir / ("prompt-t%d-r%d.md" % (turn, number))).read_text(encoding="utf-8")
@@ -335,8 +346,7 @@ class Critique(Fences):
         moved = self.put(self.run_dir / "findings-t1-r1.yaml", self.STALE)
         for place in ((1, 2), (2, 1)):   # 다음 라운드 · 다음 문서를 띄우기 전에 맥락을 잃은 자리
             self.assertEqual(self.wait_round(*place), ["FAILED", "not_started"])
-        begin = '( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" start'   # 첫 글만 쓰고 끊긴 자리
-        self.assertEqual(self.fence('codex_review.py" start', 1, 2, None, (begin, "exit 0\n" + begin)), [])
+        self.put(self.run_dir / "prompt-t1-r2.md", "둘째 라운드의 첫 글\n")   # 첫 글만 쓰고 끊긴 자리
         self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
         self.assertEqual(self.start_round(1, 2)[0], "STARTED", self.err)
         self.finish_turn("둘째 라운드의 지적")
@@ -350,11 +360,108 @@ class Critique(Fences):
     def test_inherited_git_variables_do_not_open_the_secrets_of_the_sessions_folder(self):
         other, secret = self.other_repo(), self.put(self.repo / ".env")
         self.run_dir = other / ".claude/quality-gates" / SESSION / "codex"
-        for skill in ("quality-pipeline", "artifact-critique"):
+        for skill, start in (("quality-pipeline", 'codex_review.py" start'), ("artifact-critique", self.START)):
             with self.subTest(skill), mock.patch.dict(os.environ, GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other), FAKE_RUN_DIR=str(self.run_dir)):
                 self.fake_codex()
-                self.assertEqual(self.fence('codex_review.py" start', 1, 1, skill=skill)[0], "STARTED", self.err)
+                self.assertEqual(self.fence(start, 1, 1, skill=skill)[0], "STARTED", self.err)
                 self.assertIn(str(secret), next(word for word in self.hc_calls("run")[-1]["argv"] if ".filesystem=" in word))
+
+    def test_a_round_whose_start_only_waited_is_not_taken_for_started(self):
+        self.plugin = self.top / "plugin"   # 도는 턴을 8분이 아니라 1초만 기다리는 사본
+        (self.plugin / "scripts").mkdir(parents=True)
+        for path in (QG / "scripts").iterdir():
+            (self.plugin / "scripts" / path.name).symlink_to(path)
+        script = self.plugin / "scripts/codex_review.py"
+        text = script.read_text(encoding="utf-8")
+        self.assertEqual(text.count("\nWAIT_LIMIT = 480 "), 1)
+        script.unlink()
+        self.put(script, text.replace("\nWAIT_LIMIT = 480 ", "\nWAIT_LIMIT = 1 "))
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        self.begin_turn()
+        self.assertEqual(self.start_round(1, 2), ["PENDING", "close"], self.err)
+        self.assertTrue(self.prompt_of(1, 2))   # 첫 글은 남는다. 라운드 번호와 문서를 여기서 알아본다
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
+        self.finish_turn("첫 라운드의 지적")
+        self.assertEqual(self.start_round(1, 2)[0], "STARTED", self.err)
+        self.begin_turn()
+        self.assertEqual(self.wait_round(1, 2), ["PENDING", "answer"], self.err)   # 도는 것은 그대로 기다린다
+        self.assertEqual(self.start_round(1, 2), ["PENDING", "close"], self.err)
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)   # 같은 라운드를 다시 띄우려던 것. 도는 창은 앞의 첫 글을 받았다
+        self.finish_turn("앞의 첫 글로 낸 지적")
+        self.assertEqual(self.start_round(1, 2)[0], "STARTED", self.err)
+        self.finish_turn("둘째 라운드의 지적")
+        self.assertEqual(self.wait_round(1, 2), ["DONE", self.states()[-1]["raw"]], self.err)
+
+    def test_a_round_that_did_not_start_tells_its_verdict_again(self):
+        self.begin(1)
+        with mock.patch.dict(os.environ, DEVBREW_QUALITY_GATES_DISABLE_CODEX="1"):
+            self.assertEqual(self.start_round(1, 1), ["UNAVAILABLE", "kill_switch"], self.err)
+        self.assertEqual(self.wait_round(1, 1), ["UNAVAILABLE", "kill_switch"], self.err)   # 끈 것을 실패로 알리지 않는다
+        with mock.patch.dict(os.environ, FAKE_CONTEXT='"none"'):   # 띄웠지만 확인하지 못해 닫은 실행
+            failed = self.start_round(1, 2)
+        self.assertEqual((failed[0], self.states()[-1]["closed"]), ("FAILED", True), self.err)
+        self.assertEqual(self.wait_round(1, 2), failed, self.err)
+        reasons = re.findall(r"emit_skip '([a-z_]+)'", (QG / "scripts/detect_codex.sh").read_text(encoding="utf-8"))
+        self.assertGreater(len(reasons), 5)
+        for reason in reasons:
+            with self.subTest(reason):
+                self.cr.write_failure(self.run_dir / "findings-t1-r1.yaml", reason)
+                self.assertEqual(self.wait_round(1, 1), ["UNAVAILABLE", reason], self.err)
+
+    def test_a_missing_hc_is_a_failure_only_when_a_window_may_be_left(self):
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        self.hide("hc")
+        self.assertEqual(self.start_round(1, 2), ["FAILED", "hc_missing"], self.err)
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "hc_missing"], self.err)
+        for state in self.run_dir.glob("run-*.json"):
+            state.write_text(state.read_text(encoding="utf-8").replace('"closed": false', '"closed": true'), encoding="utf-8")
+        self.assertEqual(self.start_round(1, 3), ["UNAVAILABLE", "hc_missing"], self.err)
+        self.assertEqual(self.wait_round(1, 3), ["UNAVAILABLE", "hc_missing"], self.err)
+
+    def test_a_run_that_cannot_be_read_is_not_taken_for_not_started(self):
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        state, = self.run_dir.glob("run-*.json")
+        whole, moved = state.read_text(encoding="utf-8"), self.put(self.run_dir / "findings-t1-r1.yaml", self.STALE)
+        self.addCleanup(state.write_text, whole, encoding="utf-8")   # 임시 폴더를 치우려면 읽혀야 한다
+        for broken in (whole[:40].encode(), b"\xff", b"[]", b'{"closed": false}'):
+            with self.subTest(broken):
+                state.write_bytes(broken)
+                self.assertEqual(self.wait_round(1, 1), ["FAILED", "state_unreadable"], self.err)
+                self.assertIn(state.name, self.err)
+                self.assertEqual(moved.read_text(encoding="utf-8"), self.STALE)   # 이미 옮긴 목록은 그대로다
+        self.assertEqual(self.start_round(1, 1), ["FAILED", "state_unreadable"], self.err)
+        self.assertEqual(self.wait_round(1, 1), ["FAILED", "state_unreadable"], self.err)
+        self.start_round(1, 2)
+        (self.run_dir / "findings-t1-r2.yaml").unlink()
+        state.write_text('{"closed": true}', encoding="utf-8")   # 닫혔다고 읽히면 이번 라운드에 도는 것이 아니다
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
+        broken = self.put(self.top / "깨진 글.json", "{")
+        for name in ("run-0123abcd.json", "run-x.json"):   # codex_review.py 가 실행으로 세지 않는 것: 링크와 다른 꼴의 이름
+            with self.subTest(name):
+                odd = self.run_dir / name
+                odd.symlink_to(broken) if name == "run-0123abcd.json" else self.put(odd, "{")
+                self.assertEqual(self.wait_round(1, 2), ["FAILED", "not_started"], self.err)
+                odd.unlink()
+
+    def test_a_folder_that_cannot_be_read_is_not_taken_for_not_started(self):
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        self.addCleanup(self.run_dir.chmod, 0o700)
+        for mode in (0o300, 0o600, 0):   # 목록을 볼 수 없음 · 안의 파일에 닿을 수 없음 · 둘 다
+            with self.subTest(oct(mode)):
+                self.run_dir.chmod(mode)
+                self.assertEqual(self.wait_round(1, 1), ["FAILED", "run_unknown"], self.err)
+                self.assertIn(str(self.run_dir), self.err)
+        self.run_dir.chmod(0o700)
+        with mock.patch.dict(os.environ, DEVBREW_QUALITY_GATES_DISABLE_CODEX="1"):
+            self.assertEqual(self.start_round(1, 2), ["UNAVAILABLE", "kill_switch"], self.err)
+        told = self.run_dir / "findings-t1-r2.yaml"
+        told.chmod(0)   # start 가 남긴 사유가 있는데 읽을 수 없다
+        self.assertEqual(self.wait_round(1, 2), ["FAILED", "run_unknown"], self.err)
+        self.assertIn(str(told), self.err)
 
     def test_an_earlier_run_is_closed_before_the_first_document_only(self):
         self.begin(1)
@@ -362,9 +469,19 @@ class Critique(Fences):
         self.begin(2)
         self.assertFalse(self.states()[-1]["closed"])
         self.assertTrue(self.prompt_of(1, 1))   # 둘째 문서에서는 이 비평의 것을 지우지 않는다
+        self.begin_turn()
         self.begin(1)   # 턴이 도는 채로 끊긴 뒤 새로 부른 비평
         self.assertEqual((self.states()[-1]["closed"], self.wait_round(1, 1)), (True, ["FAILED", "not_started"]), self.err)
         self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+
+    def test_stopping_midway_closes_the_window_of_a_running_turn(self):
+        # `--now` 가 빠지면 도는 턴을 `codex_review.py` 의 WAIT_LIMIT(8분)까지 기다린 뒤에야 실패한다
+        self.begin(1)
+        self.assertEqual(self.start_round(1, 1)[0], "STARTED", self.err)
+        self.begin_turn()
+        self.assertEqual(len(list(self.hc_dir.glob("*.window"))), 1)
+        self.assertEqual(self.fence('artifact_round.sh" codex-close', 1, 1, tail=" --now"), ["CLOSED"], self.err)   # 답을 기다리지 않는다
+        self.assertEqual((self.states()[-1]["closed"], list(self.hc_dir.glob("*.window"))), (True, []))
 
     def test_the_first_message_names_a_file_codex_can_read(self):
         self.begin(1)

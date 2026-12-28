@@ -30,10 +30,10 @@ user-invocable: false
 인자 2>"` 를 둔다. Bash 도구는 호출마다 새 셸이라 앞 호출의 대입이 남지 않는다. 인자 없이 들어왔으면(직접
 호출) loud advisory 를 내고 두 경로를 사용자에게 확인한다.
 
-아래 블록이 이 skill 의 **머리**다. 이 파일의 bash 블록은 전부 이 머리의 줄들로 시작하고, `## 절차` 의
+아래 블록이 이 skill 의 **머리**다. 머리가 정하는 변수를 쓰면서 스스로 정하지 않는 블록에는 이 머리를 앞에 붙이고, `## 절차` 의
 엔진 호출도 이 머리를 앞에 붙인 같은 Bash 호출에서 돈다. 머리가 상대경로를 `$(pwd)/` 로 절대화한다 —
-엔진은 상대 `--doc` 을 `doc_not_absolute` 로 거부하고, 번들 자리도 그 절대경로의 함수다. payload · audit · 상태 파일
-중 하나라도 링크를 거치거나 작업 트리(`state_path.py payload-root` 가 낸 루트) 밖이면 머리가 사유를 보이고 멈춘다 — 그 경로들에 쓰지 않는다. 마지막 줄은
+엔진은 상대 `--doc` 을 `doc_not_absolute` 로 거부하고, 번들 자리도 그 절대경로의 함수다. `state_path.py payload-root` 가
+실패하거나, payload · audit · 상태 파일 중 하나라도 링크를 거치거나 그 명령이 낸 루트 밖이면 머리가 사유를 보이고 멈춘다 — 그 경로들에 쓰지 않는다. 마지막 줄은
 degrade 원장을 연다(부재 키만 추가하므로 몇 번 돌아도 같다):
 
 ```bash
@@ -44,7 +44,7 @@ harness_sid="$(python3 "$PR/scripts/state_path.py" session-id || true)"; ROOT="$
 STATE="${PAYLOAD:+${PAYLOAD%.md}.state.md}"   # degrade 원장 — 그 컨텍스트 쌓기의 상태 파일
 STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)"   # 엔진 상태 — 이 payload 만의 디렉토리
 [ -z "${STATE_DIR:-}" ] || python3 "$PR/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일 중 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
+[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
 DEGRADE_FALLBACK_FILE="${STATE_DIR:+$STATE_DIR/brief-degrade-fallback.txt}"   # 원장 자리를 만들지 않는다 — 원장 열기 전이면 아래 줄이 임시 폴더로 보낸다
 python3 "$PR/scripts/nofollow_write.py" append --out "${DEGRADE_FALLBACK_FILE:-/nonexistent/brief-degrade}" </dev/null 2>/dev/null || DEGRADE_FALLBACK_FILE="${TMPDIR:-/tmp}/brief-degrade-fallback.${harness_sid:-nosid}.txt"
 BUNDLE="${STATE_DIR:+$STATE_DIR/brief-bundle.md}"
@@ -87,7 +87,7 @@ harness_sid="$(python3 "$PR/scripts/state_path.py" session-id || true)"; ROOT="$
 STATE="${PAYLOAD:+${PAYLOAD%.md}.state.md}"   # degrade 원장 — 그 컨텍스트 쌓기의 상태 파일
 STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)"   # 엔진 상태 — 이 payload 만의 디렉토리
 [ -z "${STATE_DIR:-}" ] || python3 "$PR/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일 중 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
+[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
 DEGRADE_FALLBACK_FILE="${STATE_DIR:+$STATE_DIR/brief-degrade-fallback.txt}"   # 원장 자리를 만들지 않는다 — 원장 열기 전이면 아래 줄이 임시 폴더로 보낸다
 python3 "$PR/scripts/nofollow_write.py" append --out "${DEGRADE_FALLBACK_FILE:-/nonexistent/brief-degrade}" </dev/null 2>/dev/null || DEGRADE_FALLBACK_FILE="${TMPDIR:-/tmp}/brief-degrade-fallback.${harness_sid:-nosid}.txt"
 BUNDLE="${STATE_DIR:+$STATE_DIR/brief-bundle.md}"
@@ -95,10 +95,14 @@ python3 "$PR/scripts/brief_review_state.py" degrade-append "$STATE" --component 
   || printf '%s\n' "- (state 기록 실패) component=<a> axis=<b> status=<c> reason=<r>" | python3 "$PR/scripts/nofollow_write.py" append --out "$DEGRADE_FALLBACK_FILE"
 ```
 
-### 표지와 원장 열기 — 라운드마다 선결 앞
+### 표지와 원장 열기 — 라운드마다 맨 먼저
 
-절차서의 선결(`mkdir -p` · `init`) 앞에 매 라운드 이 펜스를 같은 Bash 호출 앞에 이어 붙여 돈다(`$PAYLOAD` · `$AUDIT`
-대입이 먼저다). 정리가 남은 codex 창을 닫을 수 있으니 Bash 제한 시간을 600초(`timeout: 600000`)로 준다. 마지막 줄이 판결이고, `HELD` 가 아니면 펜스가 rc 3 으로 끝나 같은 호출의 뒤 명령이 돌지 않는다. 원장 자리가 레포 밖이거나 레포 꼭대기 아래에서 링크(`.claude` · `spec-distill` · `.docreview` 포함)를
+매 라운드 이 펜스부터 돈다(`$PAYLOAD` · `$AUDIT` 대입이 먼저다).
+
+- 첫 라운드 — 이 펜스 → `## 진입 게이트` → `## 번들` → 절차서의 선결(`mkdir -p` · `init`) → 1단계.
+- 다음 라운드 — 저자 수정 뒤 같은 순서를 처음부터 다시 돈다. 표지가 그대로 이 세션 것이면 이 펜스는 원장 정리 없이 `HELD` 를 내고, `init` 은 있는 원장을 그대로 둔다.
+
+정리가 남은 codex 창을 닫을 수 있으니 Bash 제한 시간을 600초(`timeout: 600000`)로 준다. 마지막 줄이 판결이고, `HELD` 가 아니면 펜스가 rc 3 으로 끝나 같은 호출의 뒤 명령이 돌지 않는다. 원장 자리가 레포 밖이거나 레포 꼭대기 아래에서 링크(`.claude` · `spec-distill` · `.docreview` 포함)를
 지나면 만들지 않는다. 원장 정리는
 이 세션이 이미 표지를 쥔 다음 라운드가 아니면 원장 자리를 만들기 전에 한 번 돈다.
 
@@ -176,7 +180,7 @@ STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROO
 ## 건너뜀 — 모델 판단
 
 나누지 않은 작은 일의 brief 면 이 자리의 부품 둘 — 재비판 · codex — 을 이유를 적고 건너뛸 수 있다. 탐지(첫 검토)는 건너뛰지 않는다 —
-리뷰 전체를 건너뛰면 쓴 쪽이 스스로 통과시킨다(Law 2). brief §7 에 `분해됨 — ` 줄이 있으면(나눈 일) 아무것도 건너뛰지 않는다 — 구조 게이트가 그 규칙을 받친다.
+리뷰 전체를 건너뛰면 쓴 쪽이 스스로 통과시킨다. brief §7 에 `분해됨 — ` 줄이 있으면(나눈 일) 아무것도 건너뛰지 않는다. 나눈 일이면 적힌 건너뜀 줄을 구조 검사가 막는다.
 
 - **기록.** 건너뛰는 그 라운드에 상태 파일(`$STATE`) 본문 `## audit §2 대기 줄` 에 `- 모델 판단으로 건너뜀 — <재비판 | codex>: <이유>` 한 줄을 더한다.
   줄은 자리마다 하나이고 마지막 라운드의 사실을 말한다 — 그 자리의 줄이 이미 있으면 이유만 바꿔 쓰고, 앞 라운드에서 건너뛴 부품을 이번 라운드에 돌렸으면 그 줄을 지운다.
@@ -216,7 +220,7 @@ harness_sid="$(python3 "$PR/scripts/state_path.py" session-id || true)"; ROOT="$
 STATE="${PAYLOAD:+${PAYLOAD%.md}.state.md}"   # degrade 원장 — 그 컨텍스트 쌓기의 상태 파일
 STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)"   # 엔진 상태 — 이 payload 만의 디렉토리
 [ -z "${STATE_DIR:-}" ] || python3 "$PR/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일 중 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
+[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
 DEGRADE_FALLBACK_FILE="${STATE_DIR:+$STATE_DIR/brief-degrade-fallback.txt}"   # 원장 자리를 만들지 않는다 — 원장 열기 전이면 아래 줄이 임시 폴더로 보낸다
 python3 "$PR/scripts/nofollow_write.py" append --out "${DEGRADE_FALLBACK_FILE:-/nonexistent/brief-degrade}" </dev/null 2>/dev/null || DEGRADE_FALLBACK_FILE="${TMPDIR:-/tmp}/brief-degrade-fallback.${harness_sid:-nosid}.txt"
 BUNDLE="${STATE_DIR:+$STATE_DIR/brief-bundle.md}"
@@ -231,7 +235,7 @@ drop_bundle() {   # 직전 라운드 번들 — 지운다, 못 지우면 0바이
 gate_rc=0; python3 "$PR/scripts/check_brief.py" gate "$PAYLOAD" || gate_rc=$?
 if [ "$gate_rc" -ne 0 ]; then
   drop_bundle || true
-  echo "[spec-distill] 구조 게이트 미통과 — 이 라운드를 시작하지 않는다 (Law 1). failures 를 고치고 이 절부터 다시 탄다." >&2
+  echo "[spec-distill] 구조 게이트 미통과(위 사유) — 이 라운드를 시작하지 않는다. 그 사유를 고치고 이 절부터 다시 탄다." >&2
   exit 1
 fi
 vc_rc=0; python3 "$PR/scripts/check_verbatim_coverage.py" "$PAYLOAD" "$STATE" "$AUDIT" || vc_rc=$?
@@ -243,7 +247,7 @@ fi
 if [ "$vc_rc" -ne 0 ] && [ "$vc_skip" -ne 1 ]; then
   drop_bundle || true
   case "$vc_rc" in
-    1) echo "[spec-distill] §6 원문 완전성 위반이나 닫은 답의 출처 위반이나 첫 칸 · 답 표시 위반 — 이 라운드를 시작하지 않는다. 아래 표대로 고치고 이 절부터 다시 탄다." >&2 ;;
+    1) echo "[spec-distill] §6 원문 완전성 위반이나 닫은 답의 출처 위반이나 첫 칸 · 답 표시 위반(위 사유) — 이 라운드를 시작하지 않는다. 아래 표대로 고치고 이 절부터 다시 탄다." >&2 ;;
     *) echo "[spec-distill] 원문이 빠짐없이 옮겨졌는지 확인하지 못했다(check_verbatim_coverage rc ${vc_rc}) — 이 라운드를 시작하지 않는다. 사용자에게 「멈춘다」 · 「검사 없이 계속」을 묻는다." >&2
        [ "${DEVBREW_SPEC_DISTILL_SKIP_VC_ONCE:-}" != 1 ] || echo "[spec-distill] 건너뛰기 변수가 켜져 있지만 건너뛰지 않는다 — audit 「게이트 실행 기록」 절에 오늘 날짜로 이 종료 코드(rc ${vc_rc})를 건너뛴다는 증거 줄이 없다. 사용자가 「검사 없이 계속」을 고르면 그 줄을 먼저 적고 다시 돈다." >&2 ;;
   esac
@@ -259,7 +263,7 @@ fi
 | `0` | 위반 없음 | 번들로. **단 `advisories` 가 비어 있지 않으면** 그 줄들을 record(`verbatim_coverage` / `completeness` / `degraded`)로 남긴다 — 「이 발화는 대조하지 못했다」가 사람에게 닿지 않으면 강등이 통과로 보인다 |
 | `1` | 위반(`missing_ids`/`not_contained`) | **차단.** payload §6 · audit §6 에 **추가만** 해서(같은 글자로) 보완하고 이 절을 다시 탄다 |
 | `1`(`not_chosen`) | 컨텍스트 쌓기를 닫은 답(외부 선례 무관 · 사용자 판단 포화)의 S 가 state 에 고른 선택지(`source: chosen`)로 기록돼 있지 않다 | **차단 — 건너뛰지 않는다.** 리뷰를 멈추고 검사 출력 `advisories` 의 「컨텍스트 쌓기를 닫은 답 …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 그 닫힌 질문을 `AskUserQuestion` 선택지로 다시 묻는다(닫는 선택지 · 「조사 계속」). **닫는 선택지**면 새 `chosen` S 를 state `user_statements` 에 기록하고, 닫힌 답의 종류에 따라 한 곳만 바꾼다 — **사용자 판단 포화**였으면 그 S 를 가리키는 새 포화 판정 줄을 state `## audit §2 대기 줄` 블록 **한 곳에만** 덧붙인다(옛 줄은 고치지 않고 기록으로 남긴다 — 게이트는 마지막 줄을 본다). **외부 선례 무관**이었으면 포화 줄은 건드리지 않고 brief §4 그 줄의 `@S` 만 새 S 로 바꾼다(외부 선례 답을 조사 전체를 끝내는 승인으로 읽지 않게). 그다음 Step A 에서 state 로부터 다시 짓는 걸음(payload §6 · audit §6 · audit §2 옮기기)과 7 게이트 · 8 위험 번호 검사(그 걸음의 대상만)를 다시 돈 뒤 Step A.5 로 돌아간다 — audit §2 는 대기 줄 블록에서 다시 지어지므로 줄이 두 번 실리지 않고, §6 들은 state 에서 다시 지어져 새 S 가 더해질 뿐이다. **「조사 계속」**이면 같은 세션의 라운드 루프로 돌아가고, 다시 닫을 때 finishing 을 처음부터 돈다 |
-| `1`(`first_cell`) | 첫 칸(`S1`)이 원자료 판결과 맞지 않는다 — 글자가 framing 기록과 다르거나 라벨이 판결과 어긋난다 | **차단 — 건너뛰지 않는다.** 검사 출력 `advisories` 의 「첫 칸 위반 — …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 판결대로 Step A 3 의 갈래를 다시 탄다(찾음이면 `place`, 아니면 그 갈래의 앵커 줄로 고쳐 쓴다). 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 고치지 않는다 |
+| `1`(`first_cell`) | 첫 칸(`S1`)이 원자료 판결과 맞지 않는다 — 글자가 framing 기록과 다르거나 라벨이 판결과 어긋난다. 의도 맞추기 기록으로 시작한 일(상태 파일 머리에 `intent_record:` 칸이 있다)이면 글자가 그 기록 파일과 다를 때도 여기다(`record_mismatch`) — 첫 칸을 손으로 옮겨 적었거나, 실은 뒤에 첫 칸이나 기록이 바뀌었다 | **차단 — 건너뛰지 않는다.** 검사 출력 `advisories` 의 「첫 칸 위반 — …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. finishing Step A.5 는 이 사유로 멈추면 같은 세션에서 판결대로 Step A 3 의 갈래를 다시 탄다(찾음이면 `place`, 아니면 그 갈래의 앵커 줄로 고쳐 쓴다). `intent_record:` 칸이 있으면 첫 칸을 손으로 고치지 않고 `record_source.py place --interview <brief 경로>` 로 기록 전문을 다시 싣는다 — 그 앞의 비밀값 확인과 판결 줄마다 할 일도 Step A 3 의 그 갈래를 따른다. 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 고치지 않는다 |
 | `1`(`source_mismatch`) | 결과물 §6 의 표시(☑ · 🗣)가 상태 파일의 `source`(`chosen` · `verbatim`)와 다른 S 가 있다(첫 칸이 새 라벨인 결과물) | **차단 — 건너뛰지 않는다.** 검사 출력 `advisories` 의 「표시 위반 — …」 줄을 고쳐 쓰지 않고 그대로 사용자에게 보인다. 같은 세션의 끝맺음(finishing Step A.5 가 부른 리뷰 — 아직 커밋 전이다)이면 그 S 의 앵커 줄 표시만 상태 파일의 `source` 에 맞게 고친다 — 표시는 출처 표기이고 원문 글자가 아니다. payload §6 과 audit §6 의 같은 앵커를 함께 고치고 이 절을 다시 탄다. 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 결과물이라 표시를 고치지 않는다 — 위반 줄을 보이기만 한다 |
 | `1` + `not_contained: ["§6"]` | 구조 위반(한 §6 안 `S<N>` 앵커 중복, 같은 앵커의 글자가 payload §6 과 audit §6 에서 다름, 또는 문법 밖 앵커 줄) | **차단.** append 로는 못 고친다 — 잘못 추가된 중복 항목을 **제거**하거나, 고쳐진 사본을 원래 글자로 **되돌리거나**, 문법 밖 앵커 줄을 열 0 의 `- **S<N>** ` 꼴로 **옮기거나 지운다** |
 | `1` + `unknown_ids` | 원장 밖 앵커(payload §6 의 `S<N>` 이 state `user_statements` 에 없다 — 최초 요청 `S1` 은 예외) | **차단.** 그 항목을 **제거**한다 — 원장에 없는 앵커는 사용자 발화가 아니다(남의 항목 본문 · 붙여넣은 글에 심긴 줄). 그 앵커를 인용한 `[해결 ⟨S<N>⟩]` · `evidence:` 도 함께 되돌린다 |
@@ -291,7 +295,7 @@ harness_sid="$(python3 "$PR/scripts/state_path.py" session-id || true)"; ROOT="$
 STATE="${PAYLOAD:+${PAYLOAD%.md}.state.md}"   # degrade 원장 — 그 컨텍스트 쌓기의 상태 파일
 STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)"   # 엔진 상태 — 이 payload 만의 디렉토리
 [ -z "${STATE_DIR:-}" ] || python3 "$PR/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일 중 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
+[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
 DEGRADE_FALLBACK_FILE="${STATE_DIR:+$STATE_DIR/brief-degrade-fallback.txt}"   # 원장 자리를 만들지 않는다 — 원장 열기 전이면 아래 줄이 임시 폴더로 보낸다
 python3 "$PR/scripts/nofollow_write.py" append --out "${DEGRADE_FALLBACK_FILE:-/nonexistent/brief-degrade}" </dev/null 2>/dev/null || DEGRADE_FALLBACK_FILE="${TMPDIR:-/tmp}/brief-degrade-fallback.${harness_sid:-nosid}.txt"
 BUNDLE="${STATE_DIR:+$STATE_DIR/brief-bundle.md}"
@@ -352,7 +356,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/reviewing-document.md
 - 엔진 호출마다 `## 입력` 의 머리를 앞에 붙인다 — `$PAYLOAD` 는 머리가 절대화한 값이고 `$STATE_DIR` 은 그 문서의 자리다
 
 **원장 쓰기 전 확인.** 절차서의 원장 쓰기 명령 — `docreview_state.py` 의 `init` · `begin-round` ·
-`record-findings` · `decide` · `fix` · `ask` · `defer` · `observe-diff` · `advice` · `declare-related` · `log-decision` · `gate-file`, `docreview_route.py` 의
+`decide` · `fix` · `ask` · `defer` · `advice` · `declare-related` · `gate-file`, `docreview_route.py` 의
 `prepare-recritic` · `finalize`, `docreview_anchor.py check-intent` — 은 전부 같은 Bash 호출 안에서 머리 뒤에 놓인 아래 한 줄
 **다음에만** 부른다. rc 가 0 이 아니면 그 명령을 부르지 않고 사유를 보이고 멈춘다 — 다른 세션이 표지를 넘겨받았거나
 표지가 없다.
@@ -363,7 +367,7 @@ g_out="$(python3 "$PR/scripts/ledger_marker.py" check --dir "$STATE_DIR" --sessi
 ```
 <!-- ledger-guard:end -->
 
-상한은 그 문서가 정하는 재리뷰 상한(기본 2 — 게이트 둘째 줄이 알린다)이다. 재리뷰 상한은 안전 정지이고 승인 게이트에서 사용자가 연다 — 라운드 4 이상은
+상한은 그 문서가 정하는 재리뷰 상한(기본 2 — 게이트 둘째 줄이 알린다)이다. 재리뷰 상한은 안전 정지이고 승인 게이트에서 사용자가 연다 — 상한 뒤의 라운드는
 사용자가 승인 게이트에서 고른 선택지 이름이나 기타 칸에 쓴 말을 승인으로 남겨(출처와 함께 기록) 열어야만 돈다.
 
 **4단계 codex.** `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 를 읽고 그 절차를 따른다(도중에 맥락을 잃었으면 다시 읽는다). 절차에 줄 것은
@@ -474,7 +478,7 @@ harness_sid="$(python3 "$PR/scripts/state_path.py" session-id || true)"; ROOT="$
 STATE="${PAYLOAD:+${PAYLOAD%.md}.state.md}"   # degrade 원장 — 그 컨텍스트 쌓기의 상태 파일
 STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)"   # 엔진 상태 — 이 payload 만의 디렉토리
 [ -z "${STATE_DIR:-}" ] || python3 "$PR/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일 중 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
+[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
 DEGRADE_FALLBACK_FILE="${STATE_DIR:+$STATE_DIR/brief-degrade-fallback.txt}"   # 원장 자리를 만들지 않는다 — 원장 열기 전이면 아래 줄이 임시 폴더로 보낸다
 python3 "$PR/scripts/nofollow_write.py" append --out "${DEGRADE_FALLBACK_FILE:-/nonexistent/brief-degrade}" </dev/null 2>/dev/null || DEGRADE_FALLBACK_FILE="${TMPDIR:-/tmp}/brief-degrade-fallback.${harness_sid:-nosid}.txt"
 BUNDLE="${STATE_DIR:+$STATE_DIR/brief-bundle.md}"
@@ -515,7 +519,7 @@ harness_sid="$(python3 "$PR/scripts/state_path.py" session-id || true)"; ROOT="$
 STATE="${PAYLOAD:+${PAYLOAD%.md}.state.md}"   # degrade 원장 — 그 컨텍스트 쌓기의 상태 파일
 STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)"   # 엔진 상태 — 이 payload 만의 디렉토리
 [ -z "${STATE_DIR:-}" ] || python3 "$PR/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일 중 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
+[ -z "${PAYLOAD:-}" ] || { rb_top="$(python3 "$PR/scripts/state_path.py" payload-root "$PAYLOAD")" && python3 "$PR/scripts/state_path.py" path-inside --root "$rb_top" "$PAYLOAD" ${AUDIT:+"$AUDIT"} "$STATE"; } || { echo "[spec-distill] brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유 · PAYLOAD='${PAYLOAD}') — 그 경로들에 쓰지 않고 멈춘다. record 를 남기지 않고 이 사유를 Step B 게이트 앞 글에 싣는다." >&2; exit 1; }
 DEGRADE_FALLBACK_FILE="${STATE_DIR:+$STATE_DIR/brief-degrade-fallback.txt}"   # 원장 자리를 만들지 않는다 — 원장 열기 전이면 아래 줄이 임시 폴더로 보낸다
 python3 "$PR/scripts/nofollow_write.py" append --out "${DEGRADE_FALLBACK_FILE:-/nonexistent/brief-degrade}" </dev/null 2>/dev/null || DEGRADE_FALLBACK_FILE="${TMPDIR:-/tmp}/brief-degrade-fallback.${harness_sid:-nosid}.txt"
 BUNDLE="${STATE_DIR:+$STATE_DIR/brief-bundle.md}"
@@ -600,8 +604,8 @@ Agent({
 ```
 
 6단계 재비판 — 입력 슬롯은 **다섯**이고 그중 `diff` 와 `related_changes` 는 **선택**이다: 같은 번들 내용 · `prep.json` 의
-`items`(출처 라벨 없음) · 프로필 · `diff`(선택) · `related_changes`(선택 — 위 탐지와 같은 출력). 이 자리(문서 경로)는 `diff` 를 싣지 않는다 —
-싣는 것은 코드 경로뿐이고, 재비판자는 `diff` 를 못 받으면 「이 변경이 도입했는가」 축을 쓰지
+`items`(출처 라벨 없음) · 프로필 · `diff`(선택) · `related_changes`(선택 — 위 탐지와 같은 출력). 이 자리는 `diff` 를 싣지 않는다 —
+재비판자는 `diff` 를 못 받으면 「이 변경이 도입했는가」 축을 쓰지
 않는다. dispatch 사유도, 이전 대화도, 어느 리뷰어가 냈는지도 넣지 않는다 — 알면 판단이 그
 프레이밍을 흡수한다. 출력은 verbatim 파일(`recritic.txt`)로.
 
@@ -713,7 +717,7 @@ python3 "$PR/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render 
 - **리뷰 완료 여부도 엔진 출력에서 읽는다** — 같은 요약의 `round_reviewed` 가 거짓이면(사유 `unreviewed_reason` — 「미검증」
   둘, 또는 finalize 보고서가 없는 `unrouted`) 라벨이 없어도 그 사실과 사유를 그대로 Step B 로 넘긴다 — 그 라운드는 리뷰
   완료가 아니고, 렌더 첫 줄도 「이상 없음」·「경고 없음」이 아니다.
-- **polite stop 금지 (AP2)** — 이 skill 을 끝내는 모든 경로는 게이트 결과를 싣고 Step B 로 돌아가거나,
+- **polite stop 금지** — 이 skill 을 끝내는 모든 경로는 게이트 결과를 싣고 Step B 로 돌아가거나,
   게이트를 거치지 않는 예외 경로(진입 게이트 차단 · 엔진 상태 디렉토리 없음 · 엔진 init 거부 ·
   번들 실패 · 결과 글을 내지 못함)면 record 와 명시적 advisory 단락을 동반하고 Step B 로 돌아간다. 조용한 종료는 금지다.
 

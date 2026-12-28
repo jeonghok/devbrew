@@ -12,11 +12,10 @@ source_brief: {{SOURCE_BRIEF}}
 {{EPICS}}
 ## 지휘 절차
 
-이 로드맵은 리더가 이끈다 — `/spec-distill:epic-conductor {{ROADMAP}}`. 다시 불러도 git 과 기계 상태에서 상태를 다시 계산해 같은 자리에서 잇는다. 리더 없이 진행하려면 리더를 부르지 않은 채 spec-distill 의 `references/conducting.md` 끝 절 「손으로 따르는 절차」 를 따른다.
+이 로드맵은 리더가 이끈다 — `/spec-distill:epic-conductor {{ROADMAP}}`. 다시 불러도 git 과 기계 상태에서 상태를 다시 계산해 같은 자리에서 잇는다. 리더 없이 진행하려면 리더를 부르지 않은 채 spec-distill 의 `references/conducting-manual.md` 「손으로 따르는 절차」 를 따른다.
 
 - 사람 몫(brainstorming · spec 승인 · 계획의 설계에 없던 결정)은 리더 세션이 한 번에 한 에픽씩 배경과 함께 묻는다.
-- 실행 방식은 writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설계에 없던 결정이 있을 때만 기다린다.
-- 머지는 사용자가 승인한다.
+- 머지는 사용자가 승인한다. 실행 방식과 승인을 받는 법은 리더의 지휘 절차를 따른다.
 
 ## 결정 기록
 

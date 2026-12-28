@@ -73,6 +73,15 @@ else
   no "코퍼스: skills/*/SKILL.md 를 ${#SKILLS[@]}건 도출했다 — skill 폴더는 ${n_skill_dirs}개, SKILL 스캔이 조용히 좁아졌다"
 fi
 
+has_token() { grep -qiF -- "$1" "$2"; }   # has_token <낱말> <파일> — 아래 부재 확인과 양성 대조가 같은 식을 쓴다
+
+# 양성 대조 — 금지 낱말을 심은 글(TOKENS 와 따로 적었다)에서 같은 식이 셋을 다 잡는다. 식이나 목록이 깨지면 여기서 실패한다.
+planted=0
+for tok in "${TOKENS[@]+"${TOKENS[@]}"}"; do
+  has_token "$tok" <(printf '%s\n' 'x wall_clock_started_at: 1' 'DEVBREW_SPEC_DISTILL_TIMEOUT_MIN=30' 'the Wall-Clock limit') && planted=$((planted + 1))
+done
+assert_eq "$planted" "3" "양성 대조: 금지 낱말을 심은 글에서 같은 식이 셋을 다 잡는다"
+
 for surface in "${SURFACES[@]}"; do
   rel="${surface#"$REPO_ROOT"/}"
   if [[ ! -f "$surface" ]]; then
@@ -80,7 +89,7 @@ for surface in "${SURFACES[@]}"; do
     continue
   fi
   for tok in "${TOKENS[@]}"; do
-    if grep -qiF -- "$tok" "$surface"; then
+    if has_token "$tok" "$surface"; then
       no "$rel still contains token '$tok'"
     else
       ok "$rel free of '$tok'"

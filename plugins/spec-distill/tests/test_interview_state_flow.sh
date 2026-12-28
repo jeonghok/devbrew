@@ -5,7 +5,7 @@ ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT_REPO/plugins/spec-distill"
 . "$ROOT_REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS DEVBREW_SPEC_DISTILL_TTL_HOURS
+unset DEVBREW_SPEC_DISTILL_TTL_HOURS
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 
@@ -61,7 +61,7 @@ t = open(sys.argv[1], encoding="utf-8").read()
 i = t.find("### 진입 판결")
 print(t[i:t.find("\n### ", i + 1)] if i >= 0 else "")' "$SF")"
 printf '%s\n' "$SF_VERDICT" | grep -qF '`context-state: RESUME <경로>`' && ok "AC3: state-file.md 판결 표에 RESUME 행" || no "AC3: state-file.md 판결 표에 RESUME 행이 없다"
-for v in 'context-state: ASK`' 'context-state: LEGACY <경로>`' 'context-state: NEW-SEED <주제> seed=<경로>`' 'context-state: NEW`'; do
+for v in 'context-state: ASK`' 'context-state: LEGACY <경로>`' 'context-state: NEW`'; do
   printf '%s\n' "$SF_VERDICT" | grep -qF -- "$v" && ok "AC3: state-file.md 판결 표에 「${v}」" || no "AC3: state-file.md 판결 표에 「${v}」 이 없다"
 done
 grep -qF 'context-state: REJECT …' "$SK" && ok "AC3: SKILL 이 REJECT 에서 멈춘다" || no "AC3: SKILL 에 REJECT 판결이 없다"
@@ -90,9 +90,9 @@ rm -f "$D2/2026-10-15-l-interview.audit.md" "$D2/2026-10-15-l-interview.state.md
 printf -- '---\ntype: interview-seed\n---\n' > "$D/2026-10-15-s-interview.md"
 printf -- '---\ntype: interview-seed-audit\n---\n' > "$D/2026-10-15-s-interview.audit.md"
 v="$(ent "$D/2026-10-15-s-interview.md")"
-assert_eq "$v" "context-state: NEW-SEED s-brief seed=docs/superpowers/interview/2026-10-15-s-interview.md" "AC3: seed 로 시작하면 주제에 -brief 꼬리"
+assert_eq "$v" "context-state: REJECT $D/2026-10-15-s-interview.md (옛 seed 로는 시작하지 않는다 — /spec-distill:intent-sync 로 새 기록을 만든다. 이미 시작한 일이면 그 상태 파일의 경로로 부른다)" "AC3: 옛 seed 로는 시작하지 않는다"
 p="$(cd "$iv" && python3 "$SD/scripts/state_path.py" context-state --topic s-brief --date 2026-10-15)"
-case "$p" in "$iv/docs/superpowers/intent/2026-10-15-s-brief-context.state.md") ok "AC3: 옛 seed 로 시작해도 새 폴더 · 새 꼴 경로(seed 와 겹치지 않는다)";; *) no "AC3: 경로 $p";; esac
+case "$p" in "$iv/docs/superpowers/intent/2026-10-15-s-brief-context.state.md") ok "AC3: 옛 폴더에 같은 날짜의 파일이 있어도 새 폴더 · 새 꼴 경로";; *) no "AC3: 경로 $p";; esac
 grep -qF 'type: context-state' "$SF" && grep -qF 'seed: <' "$SF" && ok "AC3: state-file.md 가 첫 두 키를 정한다" || no "AC3: 첫 두 키 문면"
 grep -qF 'state_path.py" context-state --topic' "$SF" && grep -qF '그 출력 경로에만' "$SF" \
   && ok "AC3: 상태 파일은 스크립트가 낸 경로에만 만든다(문면)" || no "AC3: 상태 파일 자리를 스크립트 출력으로 묶지 않았다"
@@ -148,11 +148,6 @@ runc() {   # runc <클론> → 자리표를 그 클론의 brief 절대경로로 
   local brief="$1/docs/superpowers/interview/2026-10-15-t-interview.md"
   ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$brief}" 2>&1 )
 }
-c1="$(mk on-main)"
-o="$(runc "$c1")"
-assert_eq "$(git -C "$c1" rev-list --count HEAD)" "1" "AC5: 기본 브랜치에서는 커밋하지 않는다"
-printf '%s\n' "$o" | grep -qF '브랜치에서 커밋하라' && printf '%s\n' "$o" | grep -qF '2026-10-15-t-interview.state.md' \
-  && ok "AC5: 기본 브랜치 — 세 경로와 안내를 보인다" || no "AC5: 기본 브랜치 출력: $o"
 c2="$(mk on-feature)"; git -C "$c2" switch -q -c feature/x
 printf 'y\n' > "$c2/other.txt"; git -C "$c2" add other.txt
 o="$(runc "$c2")"
@@ -193,9 +188,6 @@ o="$(runc "$c2l")"
 assert_contains "$o" "brief · audit · 상태 파일을 커밋했다 — " "qg 8차: 경로에 < 가 있어도 커밋한다"
 git -C "$c2" diff --cached --name-only | grep -qx other.txt && ok "Review Focus: staged_other_stays_staged" || no "staged 다른 파일이 사라졌다"
 c3="$(mk no-head)"; git -C "$c3" switch -q -c feature/y; git -C "$c3" remote set-head origin -d >/dev/null 2>&1
-o="$(runc "$c3")"
-assert_eq "$(git -C "$c3" rev-list --count HEAD)" "1" "AC5: origin/HEAD 가 없으면 커밋하지 않는다"
-printf '%s\n' "$o" | grep -qF '기본 브랜치를 판정하지 못했다' && ok "AC5: 그 사유를 보인다" || no "AC5: 사유 없음: $o"
 o="$(cd "$c3" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$cf" 2>&1)"
 printf '%s\n' "$o" | grep -qF '커밋 입력 부재' && ok "AC5: BRIEF 가 비면 커밋하지 않고 사유를 보인다" || no "AC5: BRIEF 부재 출력: $o"
 
@@ -270,7 +262,7 @@ printf -- '---\ntype: interview-state\nseed: docs/elsewhere/2026-10-15-s-intervi
 o="$(runc "$r4")"
 assert_eq "$(git -C "$r4" rev-list --count HEAD)" "1" "B9 ④: 인터뷰 폴더 밖의 framing 기록 · seed 면 커밋하지 않는다"
 assert_eq "$(git -C "$r4" diff --cached --name-only)" "" "B9 ④: 그때 아무것도 stage 하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "B9 ④: 그 사유를 보인다"
+assert_contains "$o" "커밋하지 않았다 — framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다" "B9 ④: 그 사유를 보인다"
 assert_contains "$o" "$r4/docs/elsewhere/2026-10-15-s-interview.audit.md" "B9 ④: 사유 줄에 기록 파일 경로가 있다"
 # ⑤ 같은 폴더 밖에서 기록은 깨끗하고 seed 만 고쳤다 → seed 쪽 판정이 커밋을 막는다
 r5="$(mkraw raw-elsewhere-seed fresh)"; mkdir -p "$r5/docs/elsewhere"
@@ -280,7 +272,7 @@ printf -- '---\ntype: interview-state\nseed: docs/elsewhere/2026-10-15-s-intervi
 printf -- '---\ntype: interview-seed\n---\n<REDACTED>\n' > "$r5/docs/elsewhere/2026-10-15-s-interview.md"
 o="$(runc "$r5")"
 assert_eq "$(git -C "$r5" rev-list --count HEAD)" "2" "B9 ⑤: 인터뷰 폴더 밖의 seed 만 고쳤어도 커밋하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "B9 ⑤: seed 쪽 사유를 보인다"
+assert_contains "$o" "커밋하지 않았다 — seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다" "B9 ⑤: seed 쪽 사유를 보인다"
 # ⑥ 기본 브랜치 위에서 기록 · seed 가 커밋된 적 없다 → 커밋하지 않고, 넣는다는 알림 없이 「브랜치에서 커밋하라」 목록에 두 파일이 든다
 r6="$(mkraw raw-main fresh)"; git -C "$r6" switch -q main
 o="$(runc "$r6")"
@@ -307,13 +299,16 @@ sys.exit(0 if "type: context-state" in s3 and "type: context-state" in s35 else 
 PY
 grep -qF '본문 맨 앞에는 `## 풀린 입력` 블록을 두고' "$SF" && grep -qF 'NEW 면 받은 요청' "$SF" \
   && ok "fix1: 만들 때 「풀린 입력」을 블록에 남긴다(문면)" || no "fix1: 풀린 입력 블록 문면 없음"
-python3 -I - "$SF" <<'PY' && ok "fix2: 풀린 입력 블록은 P21 치환본이고 치환 뒤에만 고치지 않는다(블록 지시 문장 안)" || no "fix2: 풀린 입력 블록 지시에 P21 치환이 없다 — 비밀이 그대로 커밋된다"
+python3 -I - "$SF" <<'PY' && ok "fix2: 풀린 입력 블록은 비밀값을 가림표로 바꾼 글이고 치환 뒤에만 고치지 않는다(블록 지시 문장 안)" || no "fix2: 풀린 입력 블록 지시에 비밀값 치환이 없다 — 비밀이 그대로 커밋된다"
 import sys
 t = " ".join(open(sys.argv[1], encoding="utf-8").read().split())
 i = t.find("본문 맨 앞에는 `## 풀린 입력` 블록을 두고")
 s = t[i:t.find("- 판결이", i)] if i >= 0 else ""
-sys.exit(0 if ("P21 secret placeholder 치환을 적용한 뒤 그대로 적는다" in s and "치환 뒤에는 이 블록을 고치지 않는다" in s
-               and "<REDACTED>" in s) else 1)
+want = ("본문 맨 앞에는 `## 풀린 입력` 블록을 두고 「풀린 입력」(진입 단계 2 의 결과 — 기록으로 시작했으면 Read 한 기록 전문, "
+        "NEW 면 받은 요청 그대로)에 비밀값을 가림표로 바꾸는 치환을 적용한 뒤 그대로 적는다 — token · key · credential 꼴은 "
+        "SKILL 의 치환 토큰(`<REDACTED>` · `<REDACTED:라벨>` 등)으로, 전체 경로는 SKILL 의 「경로 적기」 대로 바꾼다. "
+        "framing 없이 시작한 컨텍스트 쌓기와")   # 다음 문장의 첫머리까지 — 사이에 예외를 끼우면 실패한다
+sys.exit(0 if s.startswith(want) and "치환 뒤에는 이 블록을 고치지 않는다" in s else 1)
 PY
 grep -qF "ARG_PATH='<후보 경로>'" "$SF" && grep -qF '판결이 RESUME 일 때만' "$SF" \
   && ok "fix2: 이어 감을 고르면 그 후보로 진입 펜스를 다시 돌려 RESUME 일 때만 간다(문면)" || no "fix2: ASK 이어 감의 재판정 문면 없음"

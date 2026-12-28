@@ -11,6 +11,7 @@ RW="$S/roadmap_write.py"
 RS="$S/roadmap_status.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
+T="$(cd "$T" && pwd -P)" || exit 1   # TMPDIR 가 / 로 끝나거나 링크를 거치면(macOS 기본은 둘 다 그렇다) 스크립트가 내는 경로와 글자가 다르다. 겹친 / 를 없애고 링크도 푼다
 trap 'rm -rf "$T"' EXIT
 W="$T/repo"
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
@@ -714,7 +715,7 @@ cell "$T/goal.md" "$T/far.md" E2 "지시 원문 범위" "9999–10000"
 assert_eq "$(changed_rows "$T/goal.md" "$T/far.md")" "E2 " "픽스처 far.md: 범위만 바뀐 표(E2 의 범위 칸만)"
 assert_eq "$(tupdate "$T/far.md")" "1" "Review Focus 5: 있던 과제(E2)의 범위가 파일 밖: rc 1"
 assert_contains "$(cat "$T/out.txt")" "9999–10000" "있던 과제의 범위가 파일 밖: 그 범위를 짚는다"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다" "범위만 바뀐 표의 범위가 파일 밖: 손으로 고칠 글 대신 쓰지 않았다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — " "범위만 바뀐 표의 범위가 파일 밖: 손으로 고칠 글 대신 쓰지 않았다고 멈춘다"
 assert_not_contains "$(cat "$T/out.txt")" "손으로 고칠 것" "범위가 파일 밖: 파일 밖 범위를 손으로 적으라고 하지 않는다"
 same_tree "있던 과제의 범위가 파일 밖"
 E4ROW='| E4 | 넷째 과제 | 묶음 | 넷째를 연다 | 한다 넷 / 안 한다 다섯 | E2 | feature/t-e4 | 없음 | K1 | 없음 | 없음 | 2–3 |'
@@ -870,7 +871,7 @@ jobnew_on() {  # jobnew_on <브랜치> <job new 인자…> — 그 브랜치를 
   echo "$rc"
 }
 jobnew() {  # jobnew <job new 인자…> — --branch 의 브랜치에서 부른다(job new 는 지금 브랜치가 --branch 와 같아야 한다)
-  local b="" prev
+  local b="" prev=""
   for a in "$@"; do [ "$prev" = "--branch" ] && b="$a"; prev="$a"; done
   if [ -n "$b" ]; then jobnew_on "$b" "$@"; else jobnew_raw "$@"; fi
 }
@@ -1651,10 +1652,10 @@ gx "$NH" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "모�
 assert_eq "$(gx "$NH" status --porcelain)" "" "모름 픽스처: 작업 트리가 깨끗하다"
 b_nh="$(snap "$NH")"
 assert_eq "$(nhupdate "$T/nh-goal.md")" "1" "단계를 셀 수 없다 · 의도를 바꾼 표: rc 1"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 의도를 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 의도를 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
 [ "$(snap "$NH")" = "$b_nh" ] && ok "단계를 셀 수 없다 · 의도를 바꾼 표: 나무 그대로" || no "단계를 셀 수 없다 · 의도를 바꾼 표: 나무가 바뀌었다"
 assert_eq "$(nhupdate "$T/nh-range.md")" "1" "단계를 셀 수 없다 · 범위만 바꾼 표: rc 1(종료 코드 4 가 아니다)"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 범위만 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 범위만 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
 assert_not_contains "$(cat "$T/out.txt")" "손으로 고칠 것" "단계를 셀 수 없다 · 범위만 바꾼 표: 고칠 글을 내지 않는다"
 [ "$(snap "$NH")" = "$b_nh" ] && ok "단계를 셀 수 없다 · 범위만 바꾼 표: 나무 그대로" || no "단계를 셀 수 없다 · 범위만 바꾼 표: 나무가 바뀌었다"
 
@@ -1942,13 +1943,22 @@ gx "$SRC" checkout -q -b broken-base refs/remotes/origin/HEAD && gx "$SRC" commi
   && mkdir -p "$SRC/docs/x" && printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/plain-doc.md" && gx "$SRC" add -- docs/x/plain-doc.md && gx "$SRC" commit -qm broken-2 && gx "$SRC" checkout -q "$br" || no "픽스처: 깨뜨릴 기준을 만들지 못했다"
 broken_obj="$SRC/.git/objects/${broken_oid:0:2}/${broken_oid:2}"
 mv "$broken_obj" "$T/broken.obj" || no "픽스처: 지울 커밋 객체가 낱개 파일이 아니다"
-gx "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> /dev/null; assert_eq "$?" "128" "픽스처: 그 기준의 조상 검사는 실패한다(128)"
+LC_ALL=C gx "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> "$T/broken.err"; broken_rc=$?
+# 옛 git(2.43)은 이때 오류를 적고도 「조상이 아니다」 의 종료 코드 1 로 끝난다
+case "$broken_rc" in 128) broken_said=실패 ;; 1) grep -q '^error:' "$T/broken.err" && broken_said=실패 || broken_said="1 · 오류 글 없음" ;; *) broken_said="$broken_rc" ;; esac
+assert_eq "$broken_said" "실패" "픽스처: 그 기준의 조상 검사는 실패한다(128, 옛 git 은 오류 글과 1)"
 gx "$SRC" merge-base --is-ancestor "$over_commit" HEAD && ok "픽스처: 그 출처 커밋은 HEAD 의 조상이다" || no "픽스처: 그 출처 커밋이 HEAD 의 조상이 아니다"
 assert_eq "$(srccheck --base broken-base)" "0" "AC41 조상 검사 실패: 옮긴 줄이 지금 HEAD 에 있으면 조상인지와 상관없이 rc 0"
 plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
 assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 ${over_commit:0:12} 가 기준 broken-base 의 조상인지 보지 못했다" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 사유"
 assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 조상이 아니라고 말하지 않는다"
+# 옛 git 을 본뜬 git — 조상 검사가 실패하면 오류를 적고 종료 코드 1 로 끝난다
+mkdir -p "$T/oldgit" && printf '#!/bin/bash\n"%s" "$@"; rc=$?\ncase " $* " in *" --is-ancestor "*) [ "$rc" = 128 ] && { echo "error: Could not read %s" >&2; exit 1; } ;; esac\nexit "$rc"\n' "$(command -v git)" "$broken_oid" > "$T/oldgit/git" && chmod +x "$T/oldgit/git"
+PATH="$T/oldgit:$PATH" git -C "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> /dev/null; assert_eq "$?" "1" "픽스처: 옛 git 을 본뜬 git 은 깨진 이력에 1 로 끝난다"
+assert_eq "$(PATH="$T/oldgit:$PATH" srccheck --base broken-base)" "3" "AC41 조상 검사 실패(옛 git): 종료 코드 1 이어도 오류 글이 있으면 rc 3"
+assert_contains "$(cat "$T/chk.txt")" "조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 ${over_commit:0:12} 가 기준 broken-base 의 조상인지 보지 못했다" "AC41 조상 검사 실패(옛 git): 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패(옛 git): 조상이 아니라고 말하지 않는다"
 cp "$T/src.o" "$SRCO"
 # HEAD 의 조상도 아닌 출처 커밋 — 기준의 같은 줄과 견주되, 조상이 아니라고 말하지 않는다
 gx "$SRC" checkout -q -b broken-side "$over_commit" && printf '> 옆 갈래의 줄\n' >> "$SRC/docs/x/over-seed.audit.md" && gx "$SRC" commit -qm broken-side -- docs/x/over-seed.audit.md \
@@ -2362,5 +2372,45 @@ assert_eq "$(ttc "$CL" "$T/cl.md" "${RD}cl")" "0" "autocrlf LF 출처: create --
 assert_eq "$(grep -c $'\r' "$CL/${RD}cl/intent/original.md")" "0" "autocrlf LF 출처: 사본 바이트가 블롭 그대로다(CR 없음)"
 assert_eq "$( (cd "$CL" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}cl2") >/dev/null 2>&1; echo $?)" "0" "autocrlf LF 출처: original rc 0"
 cmp -s "$CL/${RD}cl/intent/original.md" "$CL/${RD}cl2/intent/original.md" && ok "autocrlf LF 출처: original 사본이 create 사본과 같다" || no "autocrlf LF 출처: 두 사본이 다르다"
+
+# ── 작업 트리를 정하지 못할 때의 사유 — 깨지면: git 이 거부한 레포의 사용자가 「git 작업 트리 밖이다」 라는 틀린 까닭을 받는다 ──
+toporig() {  # toporig <폴더> [<남의 소유로 볼까 0|1>] — 그 폴더를 --out 으로 original 을 부른다, rc 를 echo 한다
+  (cd "$T" && GIT_TEST_ASSUME_DIFFERENT_OWNER="${2:-0}" python3 "$RW" original --brief "$1/b.md" --out "$1/새 폴더") > "$T/out.txt" 2>&1; echo $?
+}
+mkdir -p "$T/top-plain" "$T/top-cut"
+assert_eq "$(toporig "$T/top-plain")" "2" "저장소가 아닌 폴더: rc 2"
+assert_contains "$(cat "$T/out.txt")" "git 작업 트리 밖이다: $T/top-plain" "저장소가 아닌 폴더: 작업 트리 밖이라고 한다"
+assert_not_contains "$(cat "$T/out.txt")" "확인하지 못했다" "저장소가 아닌 폴더: 확인하지 못했다고 하지 않는다"
+git init -q "$T/top-v99" && git -C "$T/top-v99" config core.repositoryformatversion 99
+git init -q "$T/top-owner"
+printf 'gitdir: %s/없는폴더\n' "$T" > "$T/top-cut/.git"
+for row in "top-v99|0|found 99" "top-owner|1|safe.directory" "top-cut|0|not a git repository: "; do
+  d="${row%%|*}"; said="${row##*|}"; owner="${row#*|}"; owner="${owner%%|*}"
+  assert_eq "$(toporig "$T/$d" "$owner")" "2" "git 이 거부한 폴더(${d}): rc 는 그대로 2"
+  assert_contains "$(cat "$T/out.txt")" "작업 트리를 확인하지 못했다 — " "git 이 거부한 폴더(${d}): 확인하지 못했다고 한다"
+  assert_contains "$(cat "$T/out.txt")" "$said" "git 이 거부한 폴더(${d}): git 의 말이 있다"
+  assert_not_contains "$(cat "$T/out.txt")" "작업 트리 밖이다" "git 이 거부한 폴더(${d}): 작업 트리 밖이라고 하지 않는다"
+  [ ! -e "$T/$d/새 폴더" ] && ok "git 이 거부한 폴더(${d}): 아무것도 만들지 않는다" || no "git 이 거부한 폴더(${d}): 폴더를 만들었다"
+done
+# 한글 경로의 레포를 글자표가 UTF-8 이 아닌 로캘에서 — 깨지면: 멀쩡한 레포를 읽지 못했다거나 작업 트리 밖이라고 하며 쓰지 않는다
+KO="$T/한글 레포"
+mkdir -p "$KO/docs"
+printf -- '---\ntype: context-brief\n---\n\n# b\n\n## 6. 사용자 원문\n\n- **S1** 🗣 최초 요청:\n  > 가\n\n## 7. Next Action\n\n- 없음\n' > "$KO/docs/b.md"
+printf -- '---\ntype: context-audit\n---\n\n## 6. 사용자 원문\n\n- **S2** ☑ 선택:\n  > 나\n' > "$KO/docs/b.audit.md"
+git init -q "$KO" && git -C "$KO" add -A \
+  && git -C "$KO" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm b || no "한글 경로 레포를 만들지 못했다"
+for loc in en_US.UTF-8 en_US.ISO8859-1 ko_KR.eucKR C; do
+  inloc() { env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 "$@"; }
+  # 맥의 파이썬은 로캘과 상관없이 경로를 UTF-8 로 다루고, 리눅스의 파이썬은 그 로캘의 글자표로 다룬다
+  [ "$(inloc python3 -c 'import sys; print(sys.getfilesystemencoding())')" = utf-8 ] || { echo "  SKIP: 한글 경로(${loc}) — 이 파이썬은 이 로캘에서 경로를 UTF-8 로 다루지 않는다"; continue; }
+  cs="$(inloc python3 -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')"
+  # 로캘이 이 컴퓨터에 없으면 다른 글자표로 돌아 아래가 아무것도 재지 않는다 — 여기서 실패로 알린다
+  case "$loc" in en_US.UTF-8) want=utf-8 ;; en_US.ISO8859-1) want=iso8859-1 ;; ko_KR.eucKR) want=euc_kr ;; C) want=ascii ;; esac
+  assert_eq "$cs" "$want" "한글 경로(${loc}): 이 로캘의 글자표로 돈다"
+  out_rel="docs/superpowers/roadmaps/t-${want}"
+  (cd "$KO" && inloc python3 "$RW" original --brief docs/b.md --out "$out_rel") > "$T/out.txt" 2>&1
+  assert_eq "$?" "0" "한글 경로(${loc}): 원자료 사본을 쓴다"
+  assert_file_has "$KO/$out_rel/intent/original.md" "최초 요청" "한글 경로(${loc}): 사본이 그 레포 안에 있다"
+done
 
 finish

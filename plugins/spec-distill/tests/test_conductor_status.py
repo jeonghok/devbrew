@@ -6,6 +6,7 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_c
 """
 from __future__ import annotations
 
+import contextlib
 import datetime
 import os
 import socket
@@ -21,6 +22,7 @@ import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402
 import conductor_status as CS  # noqa: E402
+import leader_seat as LS  # noqa: E402
 from state_path import state_root  # noqa: E402
 
 KST = datetime.timezone(datetime.timedelta(hours=9))
@@ -82,19 +84,6 @@ class Shape(StatusRepo):
             with self.assertRaises(CS.StatusError, msg=old):
                 CS.parse_status(bad)
 
-    def test_old_shape_with_a_letters_section_is_read_and_the_section_dropped(self):   # AC2 · 섞인 판(설계 §1.3)
-        CS.sync(self.w, rm(ALPHA), SID, now=T0)
-        new = self.status_text()
-        old = new.replace("## 작업\n- 없음\n\n", "## 작업\n- 없음\n\n## 편지\n- 보낸 글 3 · 아직 받지 않은 보낸 글 1 · 답 기다리는 글 0 · 받은 글 2\n- 낯선 줄\n\n")
-        self.assertNotEqual(old, new)
-        self.assertEqual(CS.parse_status(old), CS.parse_status(new))           # 편지 절을 버린 다섯 절
-        self.assertEqual(list(CS.parse_status(old).sections), list(CS.STATUS_SECTIONS))
-        for bad in (new.replace("## 작업\n- 없음\n\n", "## 작업\n- 없음\n\n## 편지\n\n"),                       # 본문 없는 편지 절
-                    new.replace("## 에픽\n", "## 편지\n- x\n\n## 에픽\n"),                                        # 다섯째가 아닌 자리
-                    new + "\n## 편지\n- x\n"):                                                                  # 맨 끝
-            with self.assertRaises(CS.StatusError):
-                CS.parse_status(bad)
-
     def test_material_fills_every_section(self):
         self.epic_branch("feature/a1", {"src/a.py": "x\n"})
 
@@ -142,6 +131,79 @@ class Shape(StatusRepo):
         self.assertEqual(CS.rules_gap(self.w, rm(ALPHA), CB.local_tip(self.w, ALPHA)), 3)   # 뺀 줄 1 + 더한 줄 2
         CS.sync(self.w, rm(ALPHA), SID, now=T0)
         self.assertIn("## 안 올린 규칙 고침\n- 3줄\n", self.status_text())
+
+    @contextlib.contextmanager
+    def unreadable_blob(self, commit):
+        """그 커밋의 규칙 파일 blob 을 잠시 치운다 — 파일은 트리에 있고 git 이 읽지 못한다."""
+        oid = self.g("rev-parse", "%s:%s" % (commit, self.team.rules))
+        blob = self.w / ".git" / "objects" / oid[:2] / oid[2:]
+        away = blob.with_name(blob.name + ".away")
+        blob.rename(away)
+        try:
+            self.assertIsNone(CB.read(self.w, commit, self.team.rules))   # 양성 대조 — 정말 읽지 못한다
+            yield
+        finally:
+            away.rename(blob)
+
+    def test_rules_gap_without_a_default_branch_is_not_counted(self):
+        """기본 브랜치를 찾지 못하면 견줄 정본을 모른다 — 사본의 줄 전부를 안 올린 고침으로 세지 않는다."""
+        self.put({self.team.rules: "- 규칙 하나\n- 규칙 둘\n"})
+        self.g("push", "-q", "origin", "trunk")
+        no_copy = CB.local_tip(self.w, ALPHA)
+        for body, count in (("- 규칙 하나\n- 규칙 둘\n", 0), ("- 규칙 하나\n", 1), ("", 2)):
+            with self.subTest(body):
+                self.g("remote", "set-head", "origin", "trunk")
+                CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.rules: body}, "규칙")
+                tip = CB.local_tip(self.w, ALPHA)
+                self.assertEqual(CS.rules_gap(self.w, rm(ALPHA), tip), count)   # 양의 짝
+                self.g("symbolic-ref", "-d", "refs/remotes/origin/HEAD")
+                self.assertIsNone(CS.rules_gap(self.w, rm(ALPHA), tip))
+                self.assertEqual(CS.rules_gap(self.w, rm(ALPHA), no_copy), 0)   # 사본이 없으면 견줄 것이 없다
+                p = subprocess.run([sys.executable, str(SCRIPTS / "conductor_branch.py"), "--root", str(self.w), "delete",
+                                    "--roadmap", rm(ALPHA), "--session", SID], cwd=str(self.w), env=ENV,
+                                   capture_output=True, encoding="utf-8")
+                self.assertRegex(p.stdout + p.stderr, r"안 올린 규칙 고침 (?!\d).*기본 브랜치")
+
+    def test_unreadable_rules_copy_is_not_zero_unpushed_edits(self):
+        self.put({self.team.rules: "- 규칙 하나\n"})
+        self.g("push", "-q", "origin", "trunk")
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.rules: "- 규칙 하나\n"}, "규칙")
+        delete = ("conductor_branch.py", "delete")
+        branch = ("conductor_branch.py", "rules-branch", "--branch", "chore/alpha-rules")
+
+        def run(script, cmd, *more):
+            p = subprocess.run([sys.executable, str(SCRIPTS / script), "--root", str(self.w), cmd, "--roadmap", rm(ALPHA),
+                                "--session", SID, *more], cwd=str(self.w), env=ENV, capture_output=True, encoding="utf-8")
+            return p.returncode, p.stdout + p.stderr
+
+        def section(tip):
+            status = CS.build_status(self.w, rm(ALPHA), SID, tip, now=T0)
+            self.assertEqual(CS.parse_status(CS.render_status(status)), status)
+            return status.sections[CS.STATUS_SECTIONS[-1]]
+
+        tip = CB.local_tip(self.w, ALPHA)
+        self.assertEqual((CS.rules_gap(self.w, rm(ALPHA), tip), section(tip)), (0, ["0줄"]))   # 양의 짝 — 사본이 정본과 같다
+        self.assertIn("안 올린 규칙 고침 0줄", run(*delete)[1])
+        rc, out = run(*branch)
+        self.assertEqual(rc, 1, out)
+        self.assertIn(LS.NOTHING, out)
+
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.rules: "- 규칙 하나\n- 규칙 둘\n"}, "규칙")
+        tip = CB.local_tip(self.w, ALPHA)
+        for side, commit in (("사본", tip), ("정본", self.g("rev-parse", "origin/trunk"))):
+            with self.subTest(side), self.unreadable_blob(commit):
+                self.assertIsNone(CS.rules_gap(self.w, rm(ALPHA), tip))
+                self.assertNotRegex(section(tip)[0], r"\d")
+                rc, out = run(*delete)
+                self.assertEqual(rc, 1, out)
+                self.assertIn(CS.STATUS_SECTIONS[-1], out)                # 규칙 칸은 빠지지 않는다
+                self.assertNotRegex(out, CS.STATUS_SECTIONS[-1] + r" \d")   # 수를 말하지 않는다
+                self.assertIn("수를 센 끝: " + tip, out)
+                if side == "사본":
+                    rc, out = run(*branch)
+                    self.assertEqual(rc, 3, out)
+                    self.assertNotIn(LS.NOTHING, out)
+                    self.assertIsNone(CB.branch_tip.resolve(self.w, "refs/heads/chore/alpha-rules"))
 
 
 class Sync(StatusRepo):
@@ -383,6 +445,20 @@ class WindowAndFloor(StatusRepo):
         self.assertTrue(out.wrote)
         self.assertIn("앞의 STATUS 를 읽지 못해 새로 쓴다", out.notes)
         CS.parse_status(self.status_text())
+
+    def test_old_status_with_a_letters_section_is_rewritten_once(self):   # AC18 — 옛 판이 쓴 현황판
+        CS.sync(self.w, rm(ALPHA), SID, now=T0)
+        new = self.status_text()
+        old = new.replace("## 작업\n- 없음\n\n", "## 작업\n- 없음\n\n## 편지\n- 보낸 글 3 · 받은 글 2\n\n")
+        self.assertNotEqual(old, new)
+        CB.write(self.w, rm(ALPHA), SID, lambda base: {self.team.status: old}, "옛 현황판")
+        out = CS.sync(self.w, rm(ALPHA), SID, now=T0)
+        self.assertTrue(out.wrote)
+        self.assertIn("앞의 STATUS 를 읽지 못해 새로 쓴다", out.notes)
+        self.assertEqual(self.status_text(), new)
+        again = CS.sync(self.w, rm(ALPHA), SID, now=T0)
+        self.assertFalse(again.wrote)
+        self.assertNotIn("앞의 STATUS 를 읽지 못해 새로 쓴다", again.notes)
 
 
 class Waiting(StatusRepo):

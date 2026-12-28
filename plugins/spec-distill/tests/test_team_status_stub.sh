@@ -112,7 +112,6 @@ job_sources "C1, D2, OQ1, S1, S2"
 # ── team: 번호 대조를 하고 단계를 계산한다 ──────────────────────────────────
 rc="$(status_of "$T/team.json")"
 assert_eq "$rc" "0" "team 로드맵: 단계를 계산한다 — 이상 없음(0)"
-assert_not_contains "$(js "$T/team.json" "' | '.join(r['unknown_reasons'])")" "이 판은" "team: 멈춤 사유가 없다"
 assert_eq "$(js "$T/team.json" "[r[k] for k in ('format_errors','unassigned','orphans','unknown_ids')]")" "[[], [], [], []]" "team: 번호 네 목록은 센다"
 assert_eq "$(js "$T/team.json" "sorted(set(b['stage'] for b in r['blocks']))")" "['준비']" "team: 브랜치가 없는 블록은 준비"
 assert_eq "$(js "$T/team.json" "[(b['id'], b['reason'], b['ids']) for b in r['blocks']]")" \
@@ -161,7 +160,6 @@ assert_eq "$(js "$T/unk-old.json" "[(b['stage'], b['reason']) for b in r['blocks
 team_roadmap '' E1.md > "$W/$RM"
 rc="$(status_of "$T/old.json")"
 [ "$rc" != "3" ] && ok "옛 형식: rc 가 3 이 아니다($rc)" || no "옛 형식: rc 가 3 이다 — $(js "$T/old.json" "r['unknown_reasons'] + r['format_errors']")"
-assert_not_contains "$(js "$T/old.json" "' | '.join(r['unknown_reasons'])")" "이 판은 team 형식의 단계를 계산하지 않는다" "옛 형식: team 멈춤 사유가 없다"
 assert_not_contains "$(js "$T/old.json" "' | '.join(r['unknown_reasons'])")" "모르는 형식" "옛 형식: 모르는 형식 사유가 없다"
 assert_eq "$(js "$T/old.json" "[r[k] for k in ('format_errors','unassigned','orphans','unknown_ids')]")" "[[], [], [], []]" "옛 형식: 번호 네 목록이 빈 목록"
 assert_eq "$(js "$T/old.json" "'알 수 없음' in [b['stage'] for b in r['blocks']]")" "False" "옛 형식: 블록 단계를 계산한다(알 수 없음이 아니다)"

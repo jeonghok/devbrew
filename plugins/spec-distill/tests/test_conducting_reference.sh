@@ -232,7 +232,7 @@ assert_eq "$(acs_in_plan "$SYN_OK")" "yes" "양성 짝: --plan 문장에 --acs �
 
 # PR 캐시는 `ledger pr-refresh` 로만 채운다(R8 계획 2 Task 2) — 걸음 1 맞추기 · PR 을 연 뒤 · 머지 전 확인 · 다음 에픽 착수 직전.
 cyc() {  # cyc <n> [파일] — 지휘 순환 걸음 n(`### n.` 절)의 글
-  awk -v h="### $1. " 'index($0, h)==1{f=1; next} f && /^#{2,3} /{exit} f' "${2:-$LOOPF}"
+  awk -v h="### $1. " 'index($0, h)==1{f=1; next} f && /^###? /{exit} f' "${2:-$LOOPF}"
 }
 for n in 1 3 4 5; do
   [ -n "$(cyc "$n")" ] && ok "지휘 순환 걸음 $n 을 읽었다" || no "지휘 순환 걸음 $n 이 비었다 — 아래 단언이 공허하다"
@@ -344,7 +344,7 @@ for lit in '다시 만들 수 있는 것(PR 번호 · 자원 · 기다리는 질
 done
 assert_eq "$(rebuild_names_epic '다시 만들 수 있는 것(PR 캐시(`## PR`) · 자원 · 기다리는 질문)은 주인에서 다시 모은다.')" "" "양성 짝(걸음 1 목록): PR 캐시 · 자원 · 기다리는 질문은 잡지 않는다"
 cyc_head() {  # cyc_head [파일] — `## 지휘 순환` 머리(걸음 1 앞까지)
-  awk '$0=="## 지휘 순환"{f=1; next} f && /^#{2,3} /{exit} f' "${1:-$LOOPF}"
+  awk '$0=="## 지휘 순환"{f=1; next} f && /^###? /{exit} f' "${1:-$LOOPF}"
 }
 HEAD_BULLET="$(cyc_head | grep -F -- 'pr-record' || true)"
 [ -n "$HEAD_BULLET" ] && ok "지휘 순환 머리에 번호 적기 불릿이 있다" || no "지휘 순환 머리에 번호 적기 불릿이 없다"

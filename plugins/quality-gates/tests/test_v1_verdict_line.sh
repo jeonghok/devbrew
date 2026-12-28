@@ -22,12 +22,12 @@ assert_grep "$out" '^verdict: defect$' "기존 verdict: 줄이 판정 줄 앞에
 
 # shellcheck disable=SC2086
 out="$(python3 "$V" --reason scope-empty $L)"
-assert_eq "$(printf '%s\n' "$out" | tail -n 1 | cut -d'·' -f1)" "qg: not-certified (scope-empty) " \
+assert_eq "$(printf '%s\n' "$out" | tail -n 1 | sed 's/·.*//')" "qg: not-certified (scope-empty) " \
   "not-certified 는 사유를 괄호로 싣는다"
 
 # shellcheck disable=SC2086
 out="$(python3 "$V" $L)"
-assert_eq "$(printf '%s\n' "$out" | tail -n 1 | cut -d'·' -f1)" "qg: clean " "clean 은 사유가 없다"
+assert_eq "$(printf '%s\n' "$out" | tail -n 1 | sed 's/·.*//')" "qg: clean " "clean 은 사유가 없다"
 
 # 판정 줄 값이 비거나 이상하면 문자열을 만들지 않는다
 python3 "$V" --line --blocking 1 >/dev/null 2>&1

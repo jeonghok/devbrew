@@ -1,6 +1,6 @@
 ---
 type: context-audit
-payload: <YYYY-MM-DD>-<kebab-topic>-context.md
+payload: <줄기>.md
 created_at: YYYY-MM-DD
 session_id: <uuid>
 source: spec-distill context-build
@@ -14,7 +14,7 @@ source: spec-distill context-build
 ## 1. Coverage Ledger
 
 (커버리지 원장 직렬화 — floor 5행(전부 closed + evidence) + derived(≥1행 OR N/A sentinel).
- orchestrator가 상태 파일(`<YYYY-MM-DD>-<kebab-topic>-context.state.md`)에서 직렬화한다. evidence는 실재 `S<N>` 앵커를 인용해야 한다(AC3).
+ orchestrator가 상태 파일(`<줄기>.state.md`)에서 직렬화한다. evidence는 실재 `S<N>` 앵커를 인용해야 한다(AC3).
  아래의 `S1`은 **예시**이며, 실제로는 그 차원의 닫힘을 근거한 실제 `S<N>`으로 — 행마다
  서로 다른 발화로 — 바뀐다.
  payload 가 레포 주장(`RC<n>`)을 하나라도 실으면 **정확히 `derived:internal_research`** 라는
@@ -122,7 +122,7 @@ brief §7 이 나눈 일(`분해됨 — <로드맵 경로>`)이면 건너뜀 줄
 ## 6. 사용자 원문
 
 (`S1`을 제외한 발화 전량. **append-only** — `S<N>` 항목 추가만 허용하고 기존 항목 본문은
- 바꾸지 않는다(P21 placeholder 치환만 예외). 요약·재서술·발췌 금지.
+ 바꾸지 않는다(비밀값을 가림표로 바꾸는 치환만 예외). 요약·재서술·발췌 금지.
  payload §6 이 S1~Sn 전량을 갖고 이 절은 그 S2 이상의 같은 글자 사본이다 — `check_verbatim_coverage.py` 가
  같은 앵커의 글자를 대조하고, 이 절에만 있는 앵커는 payload 쪽 누락으로 잡는다.)
 
@@ -133,7 +133,7 @@ brief §7 이 나눈 일(`분해됨 — <로드맵 경로>`)이면 건너뜀 줄
 
 ## 7. 확산 원자료
 
-(payload §4가 쓴 «출처키» 마다 원자료 URL을 여기 선언한다. 집합 포함 검사(N2)이므로
+(payload §4가 쓴 «출처키» 마다 원자료 URL을 여기 선언한다. 집합 포함 검사이므로
  개수·순서는 무관 — payload가 쓴 키가 이 목록에 있기만 하면 된다. 두 payload 항목이
  같은 키를 써도 여기는 한 번만 선언하면 된다.)
 

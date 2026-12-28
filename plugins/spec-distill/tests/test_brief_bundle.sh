@@ -4,12 +4,22 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SD="$REPO_ROOT/plugins/spec-distill"
 B="$SD/scripts/build_brief_bundle.py"
 FX="$SD/tests/fixtures"
-fail=0; ok(){ printf '  ok  %s\n' "$1"; }; no(){ printf '  NO  %s\n' "$1"; fail=1; }
+. "$REPO_ROOT/shared/tests/assert.sh"
 
 out="$(python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] && ok "T1: 정상 경로 rc 0" || no "T1: 정상 경로 rc $rc"
 printf '%s' "$out" | grep -qF '<<<PAYLOAD>>>' && ok "T2: PAYLOAD 라벨" || no "T2: PAYLOAD 라벨 부재"
 printf '%s' "$out" | grep -qF '<<<AUDIT-VERBATIM>>>' && ok "T3: AUDIT-VERBATIM 라벨" || no "T3: 라벨 부재"
+
+# 글자표가 UTF-8 이 아닌 로캘에서도 같은 바이트의 번들을 낸다 — 깨지면 brief 리뷰가 빈 번들로 멈춘다
+have="$(locale -a 2>/dev/null)"; LOCERR="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
+want="$(env LC_ALL=en_US.UTF-8 python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>/dev/null | shasum)"
+for loc in en_US.ISO8859-1 ko_KR.eucKR; do
+  if ! grep -qx "$loc" <<< "$have"; then printf '  SKIP: %s — locale -a 에 없다\n' "$loc"; continue; fi
+  got="$(set -o pipefail; env -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>"$LOCERR" | shasum)"; rc=$?
+  [[ "$rc:$got" = "0:$want" ]] && ok "로캘 ${loc}: rc 0 이고 번들의 바이트가 UTF-8 로캘 때와 같다" || no "로캘 ${loc}: rc ${rc} — 번들이 UTF-8 로캘 때와 다르다: $(tail -n 3 "$LOCERR" | LC_ALL=C tr '\n' ' ')"
+done
+rm -f "$LOCERR"
 
 # (ㄴ) 실린 절의 내부 헤딩은 벗긴다 — 안 벗기면 `## 6. 사용자 원문` 이 번들에 둘이 되고
 # 「§6 을 보라」는 지시가 먼저 나오는 payload §6 에 걸린다. 이 절이 닫으려는 fail-open 이다.
@@ -110,7 +120,7 @@ spec = importlib.util.spec_from_file_location("brief_bundle_mod", script)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
-EXPECTED = ("audit_file", "name", "created_at")  # task-9 브리프 §interface 3키 계약
+EXPECTED = ("audit_file", "name", "created_at")  # 번들이 frontmatter 에서 떼는 칸 셋
 actual = tuple(mod.REDACT_KEYS)
 missing = [k for k in EXPECTED if k not in actual]
 extra = [k for k in actual if k not in EXPECTED]
@@ -535,6 +545,15 @@ PY
   done
 done
 [[ $n13 -eq 6 ]] || no "RS13(양성): 갈래를 ${n13}개 돌았다(6 기대)"
+
+# RS14 — 상태 파일에 적힌 seed 경로를 확인할 수 없다(너무 긴 이름) → 파이썬 오류 전체가 아니라 사유 한 줄 · rc 2
+m14="$(rs_make "$RSD/r14" no-framing)"; s14="$(kv state "$m14")"
+sed "s/^seed: .*/seed: $(printf 'a%.0s' {1..300}).md/" "$s14" > "$RSD/s14" && cp "$RSD/s14" "$s14"
+[[ "$(grep -c '^seed: aaaa' "$s14")" = 1 ]] || no "RS14(전제): 상태 파일의 seed 줄을 바꾸지 못했다"
+o14="$(python3 "$B" "$(kv brief "$m14")" "$(kv audit "$m14")" 2>"$RSD/e14")"; r14=$?
+{ [[ $r14 -eq 2 ]] && [[ -z "$o14" ]] && [[ "$(grep -c . "$RSD/e14")" = 1 ]] && grep -q '^원자료 판결을 받지 못했다 — ' "$RSD/e14"; } \
+  && ok "RS14: seed 경로를 확인할 수 없으면 rc 2 · 빈 출력 · 사유 한 줄" \
+  || no "RS14: rc $r14 · 출력 ${#o14}자 — $(tail -n 3 "$RSD/e14")"
 rm -rf "$RSD"
 
-exit $fail
+finish

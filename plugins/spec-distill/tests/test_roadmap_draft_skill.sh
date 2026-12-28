@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/*
+# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/* plugins/spec-distill/README.md plugins/spec-distill/CHANGELOG.md plugins/spec-distill/.claude-plugin/plugin.json plugins/spec-distill/scripts/repo_defaults.py shared/settings/repo_defaults.py plugins/spec-distill/scripts/state_path.py plugins/spec-distill/scripts/single_roadmap.py
 # roadmap-draft skill 글 · 커밋 펜스 락(AC6 · AC7 · AC8 · AC9 · AC11 · AC12 · AC13 · AC14).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다. 커밋 펜스(roadmap-commit)만 뽑아 임시 저장소에서 돌린다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_roadmap_draft_skill.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT/plugins/spec-distill"
-if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: roadmap-draft 글 + 부재 단언의 코퍼스(skill 글 · reference)
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: roadmap-draft 글 + 부재 단언의 코퍼스(skill 글 · reference) + 판 · 변경 기록 · README + 커밋 펜스가 부르는 스크립트
   git -C "$ROOT" ls-files -- plugins/spec-distill/skills plugins/spec-distill/references
+  printf '%s\n' plugins/spec-distill/README.md plugins/spec-distill/CHANGELOG.md plugins/spec-distill/.claude-plugin/plugin.json \
+    plugins/spec-distill/scripts/repo_defaults.py shared/settings/repo_defaults.py \
+    plugins/spec-distill/scripts/state_path.py plugins/spec-distill/scripts/single_roadmap.py
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 SK="$SD/skills/roadmap-draft/SKILL.md"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
@@ -59,6 +61,10 @@ has "$SK" '다른 로드맵의 경로 예약과 겹치는지 본다 — 겹침�
 # ── 분해안 표 · 고치기(AC8) ────────────────────────────────────────────────────
 has "$SK" 'python3 "$SD/scripts/roadmap_write.py" check --brief'
 has "$SK" '고친 횟수: '
+# 새 에픽 번호 — 표 아래 「번호는」 줄에서만 잰다(「그대로 둔다」 는 다른 줄에도 있다)
+num_line="$(grep -E '^ +- 번호는 ' "$SK")"
+assert_contains "$num_line" 'E<숫자>' "번호: 새 에픽은 E 로 매긴다"
+assert_contains "$num_line" '그대로 둔다' "번호: 이미 도는 로드맵의 번호는 바꾸지 않는다"
 lacks_all 'decompose_edits'
 # ── 생성(AC14 · AC9) ───────────────────────────────────────────────────────────
 has "$SK" 'roadmap_write.py" create --brief'
@@ -139,13 +145,13 @@ assert_contains "$o" "커밋하지 않았다 — 결과물 §7 의 분해됨 줄
 c="$(mk notrm "분해됨 — $RREL/R1.md")"; generated "$c"
 o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "2" "로드맵 아님: 커밋하지 않는다"
-assert_contains "$o" "로드맵 꼴이 아니다" "로드맵 아님: 사유를 보인다"
+assert_contains "$o" "로드맵 꼴인지 확인하지 못했거나 아니다" "로드맵 아님: 사유를 보인다"
 
 # 5. 로드맵 폴더가 정해진 폴더 바로 아래가 아니면 커밋하지 않는다
 c="$(mk wide "분해됨 — docs/x/roadmap.md")"; generated "$c"; mkdir -p "$c/docs/x"; printf -- '---\ntype: roadmap\n---\n' > "$c/docs/x/roadmap.md"
 o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "2" "폴더 밖: 커밋하지 않는다"
-assert_contains "$o" "정해진 로드맵 폴더 바로 아래가 아니다" "폴더 밖: 사유를 보인다"
+assert_contains "$o" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다" "폴더 밖: 사유를 보인다"
 
 # 6. 끝내기 커밋에서 옮겨 온 로드맵 폴더 판정 — 이 판정은 이제 로드맵 잡기의 커밋 펜스에만 있다(AC5)
 stated() {   # stated <클론> → 상태 파일에 두 절을 더해 커밋할 변경을 만든다(로드맵 폴더는 만들지 않는다)
@@ -160,21 +166,21 @@ refused_rd() {   # refused_rd <클론> <출력> <라벨> <사유 조각>
   case "$2" in *"커밋하지 않았다"*"$4"*"$STEM.state.md"*) ok "$3: 사유와 손 목록을 보인다" ;; *) nob "$3: 사유 · 손 목록이 없다" "$2" ;; esac
 }
 c="$(mk wide2 "분해됨 — docs/superpowers/roadmaps/roadmap.md")"; stated "$c"; rmdir_at "$c" docs/superpowers/roadmaps
-o="$(runc "$c")"; refused_rd "$c" "$o" "roadmaps 폴더 자체" "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "roadmaps 폴더 자체" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 c="$(mk dot "분해됨 — docs/superpowers/roadmaps/./roadmap.md")"; stated "$c"; rmdir_at "$c" "$RREL"
-o="$(runc "$c")"; refused_rd "$c" "$o" "폴더 이름 ." "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "폴더 이름 ." "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 c="$(mk case1 "분해됨 — docs/superpowers/Roadmaps/2026-10-15-t/roadmap.md")"; stated "$c"; rmdir_at "$c" "$RREL"
-o="$(runc "$c")"; refused_rd "$c" "$o" "대소문자(부모)" "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "대소문자(부모)" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 assert_contains "$o" "대소문자만 다른 경로" "대소문자(부모): 해결자의 사유를 보인다"
 c="$(mk case2 "분해됨 — docs/superpowers/roadmaps/2026-10-15-T/roadmap.md")"; stated "$c"; rmdir_at "$c" "$RREL"
-o="$(runc "$c")"; refused_rd "$c" "$o" "대소문자(폴더)" "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "대소문자(폴더)" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 assert_contains "$o" "대소문자만 다른 경로" "대소문자(폴더): 해결자의 사유를 보인다"
 # 레포 설정 roadmaps_dir — 설정의 폴더가 기준이다
 c="$(mk cfg-ok "분해됨 — plan/roadmaps/x/roadmap.md" 'roadmaps_dir: plan/roadmaps/')"; stated "$c"; rmdir_at "$c" plan/roadmaps/x
 o="$(runc "$c")"
 assert_eq "$(files_of_head "$c")" "$STEM.state.md plan/roadmaps/x/R1.md plan/roadmaps/x/roadmap.md " "설정 roadmaps_dir: 설정 폴더 아래 로드맵 폴더와 상태 파일이 한 커밋에"
 c="$(mk cfg-def "$DEC" 'roadmaps_dir: plan/roadmaps/')"; stated "$c"; rmdir_at "$c" "$RREL"
-o="$(runc "$c")"; refused_rd "$c" "$o" "설정 roadmaps_dir · 기본 자리" "정해진 로드맵 폴더 바로 아래가 아니다"
+o="$(runc "$c")"; refused_rd "$c" "$o" "설정 roadmaps_dir · 기본 자리" "정해진 로드맵 폴더 바로 아래인지 확인하지 못했거나 아니다"
 # 폴더가 없다 · 폴더가 아니다 · 비었다 · git 이 무시하는 파일뿐이다
 c="$(mk gone "$DEC")"; stated "$c"
 o="$(runc "$c")"; refused_rd "$c" "$o" "폴더 없음" "로드맵 폴더가 없거나 폴더가 아니다"

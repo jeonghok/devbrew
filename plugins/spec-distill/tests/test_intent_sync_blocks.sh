@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/interview_state.py plugins/spec-distill/scripts/repo_defaults.py
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/interview_state.py plugins/spec-distill/scripts/record_source.py plugins/spec-distill/scripts/repo_defaults.py shared/settings/repo_defaults.py
 # 의도 맞추기 다시 짜기 AC4 · AC5 · AC7 — 의도 맞추기 글의 실행 블록 둘(기록 경로 · 넘기기 전 커밋)을 표지로 뽑아
 # 임시 git 레포에서 실제로 돌린다. 경로는 의도 폴더 안의 `<오늘>-<주제>-intent.md` 이고 진입 판정이 그 이름에서 주제를 뗀다 ·
 # 있는 기록은 덮어쓰지 않는다 · 커밋은 그 기록 하나만 넣고 기본 브랜치 · detached HEAD 에서는 하지 않는다(#467). 블록을 부르는 순서는 재지 못한다.
@@ -9,7 +9,7 @@ ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT_REPO/plugins/spec-distill"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/interview_state.py \
-    plugins/spec-distill/scripts/repo_defaults.py
+    plugins/spec-distill/scripts/record_source.py plugins/spec-distill/scripts/repo_defaults.py shared/settings/repo_defaults.py
   exit 0
 fi
 . "$ROOT_REPO/shared/tests/assert.sh"
@@ -120,6 +120,14 @@ refused "기준: 기본 브랜치(이미 커밋돼 있음)" "$drec" "[spec-disti
 git -C "$drepo" checkout -q --detach
 refused "기준: detached HEAD" "$drec" "[spec-distill] 미커밋 — 브랜치 위가 아니다(detached HEAD)"
 git -C "$drepo" checkout -q -b fix/d
+# 브랜치를 읽는 git 이 실패하면 detached HEAD 라 하지 않는다(git 이 모르는 column.branch 값이면 `git branch` 만 실패한다)
+git -C "$drepo" config column.branch bogus
+git -C "$drepo" branch --show-current >/dev/null 2>&1 && no "기준(전제): 브랜치 읽기가 실패하지 않는다" || ok "기준(전제): 브랜치 읽기가 실패한다"
+refused "기준: 브랜치를 읽지 못함" "$drec" "[spec-distill] 미커밋 — 현재 브랜치를 읽지 못했다"
+o="$(run_d "$drec")"
+assert_contains "$o" "fatal:" "기준: 브랜치를 읽지 못함: git 의 말을 보인다"
+assert_not_contains "$o" "detached HEAD" "기준: 브랜치를 읽지 못함: detached HEAD 라 하지 않는다(양성 짝: 위 칸)"
+git -C "$drepo" config --unset column.branch
 # 양성 짝 — 같은 기록을 기능 브랜치에서 돌리면 이미 커밋된 것으로 본다(위 거절이 기록 때문이 아니라 브랜치 때문이다)
 o="$(run_d "$drec")"; rc=$?
 assert_eq "$rc|$(printf '%s\n' "$o" | tail -n 1)" "0|record-commit: COMMITTED ${dman}" "기준(양성 짝): 기능 브랜치에서는 이미 커밋된 기록을 커밋한 것으로 본다"
@@ -187,5 +195,25 @@ $(fence "$S" "$2")" 2>&1 ); }   # run_ng <앞에 붙일 대입 줄> <표지 이�
 else
   no "git 아님(전제): 임시 폴더가 git 안에 있다 — 아래 단언을 건너뛴다"
 fi
+
+# git 이 다른 이유로 거부한 폴더(모르는 저장소 판 · 연결이 깨진 워크트리) — 저장소가 아니라고 하지 않고 git 의 말을 싣는다
+git init -q "$T/rej" && git -C "$T/rej" config core.repositoryformatversion 99
+git -C "$repo" worktree add -q --detach "$T/bwt"
+[ -f "$T/bwt/.git" ] && ok "git 거부(전제): 끊을 워크트리가 만들어졌다" || no "git 거부(전제): git worktree add 가 워크트리를 만들지 못했다"
+rm -rf "$repo/.git/worktrees/bwt"
+for d in "$T/rej" "$T/bwt"; do
+  why="$(cd "$d" && LC_ALL=C git rev-parse --show-toplevel 2>&1)" && why=""
+  case "$why" in
+    *"not a git repository (or any "*) no "git 거부(전제 ${d##*/}): git 이 저장소가 아니라고 답한다 — 거부를 내는 준비물이 아니다: ${why}" ;;
+    *fatal:*) ok "git 거부(전제 ${d##*/}): git 이 다른 이유로 거부한다" ;;
+    *) no "git 거부(전제 ${d##*/}): git 이 거부하지 않는다: ${why}" ;;
+  esac
+  rc=0; o="$(cd "$d" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "RECORD='${d}/r.md'
+$(fence "$S" record-commit)" 2>&1)" || rc=$?
+  assert_eq "$rc" "1" "git 거부(${d##*/}): 커밋 블록이 rc 1 로 멈춘다"
+  assert_contains "$o" "미커밋 — 작업 트리를 확인하지 못했다 — " "git 거부(${d##*/}): 확인하지 못했다고 한다"
+  assert_contains "$o" "fatal:" "git 거부(${d##*/}): git 의 말을 싣는다"
+  assert_not_contains "$o" "git 저장소가 아니다" "git 거부(${d##*/}): 저장소가 아니라고 하지 않는다"
+done
 
 finish

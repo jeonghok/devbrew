@@ -8,20 +8,23 @@
   - 로컬과 origin 중 하나만 있거나 같으면 그것(알릴 줄 없음)
   - 둘이 다르면 앞선 쪽을 쓰고 알릴 줄(두 끝 8자를 함께)을 낸다 — 갈라졌으면 TipError, 조상 관계를 잴 수 없으면 그 갈래인
     Unmeasured(부르는 쪽은 검사 불가 3 — TipError 를 잡으면 둘 다 잡는다)
+
+`ancestor_answer(rc, err)` — git 의 조상 검사가 낸 답을 읽는다. 다른 스크립트의 조상 검사도 이것으로 읽는다.
 """
 from __future__ import annotations
 
 import os
 import subprocess
+from typing import Optional
 
 GIT_ALLOWED = frozenset({"rev-parse", "merge-base"})
 _IMPORT_PATH = os.environ.get("PATH", "")   # import 때의 PATH — 그 뒤 PATH 에서 git 이 빠져도 같은 git 을 부른다
 
 
 def _env():
-    """자식 프로세스의 환경 — PATH 는 import 때의 PATH 를 앞에 둔다(빈 칸은 현재 폴더라 넣지 않는다)."""
+    """자식 프로세스의 환경 — PATH 는 import 때의 PATH 를 앞에 둔다(빈 칸은 현재 폴더라 넣지 않는다). 오류 글은 영어로 받는다."""
     parts = [p for p in (_IMPORT_PATH, os.environ.get("PATH", "")) if p]
-    env = dict(os.environ)
+    env = dict(os.environ, LC_ALL="C")
     if parts:
         env["PATH"] = os.pathsep.join(parts)
     return env
@@ -45,7 +48,16 @@ class TipError(Exception):
 
 
 class Unmeasured(TipError):
-    """조상 관계를 재지 못했다(`merge-base --is-ancestor` 가 0 · 1 밖으로 끝났다) — 갈라졌는지 모른다."""
+    """조상 관계를 재지 못했다(`ancestor_answer` 가 None 이다) — 갈라졌는지 모른다."""
+
+
+def ancestor_answer(rc: int, err: str) -> Optional[bool]:
+    """`git merge-base --is-ancestor` 의 답 — 조상이면(같은 커밋도) True, 아니면 False, 확인하지 못했으면 None.
+    옛 git(2.43)은 이력을 읽지 못해도 오류 글만 내고 1 로 끝난다 — 오류 글이 있는 1 도 확인하지 못한 것이다.
+    err 는 LC_ALL=C 로 부른 표준 오류여야 한다 — 오류 글의 머리(`error:`)는 언어 설정을 따라 바뀐다."""
+    if rc == 1 and any(line.startswith("error:") for line in err.splitlines()):
+        return None
+    return {0: True, 1: False}.get(rc)
 
 
 def _git(root, *args):
@@ -62,8 +74,9 @@ def resolve(root, ref: str):
 
 def _is_ancestor(root, a: str, b: str) -> bool:
     rc, _o, err = _git(root, "merge-base", "--is-ancestor", a, b)
-    if rc in (0, 1):
-        return rc == 0
+    answer = ancestor_answer(rc, err)
+    if answer is not None:
+        return answer
     raise Unmeasured("조상 관계를 잴 수 없다(%s · %s): %s" % (a[:8], b[:8], err[-200:]))
 
 

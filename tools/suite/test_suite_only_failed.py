@@ -9,11 +9,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from test_suite_timing import (  # noqa: E402
-    RepoMixin, BASE, BASE_WITHOUT_FAIL, NODE, NODE_TEST, FAIL_OUT, clean_env)
+    RepoMixin, BASE, BASE_WITHOUT_FAIL, NODE, NODE_TEST, PASS_PY, FAIL_OUT, clean_env)
 
 NODE_PATH = "plugins/p/tests/n.test.mjs"
 ALL_TARGETS = 2 + 2   # BASE 의 셸 둘 · python 둘(node 없는 레포 — shared/tests 는 셸 테스트뿐이다)
 PARTIAL = "run-all: 일부만 돌았다 — 대상 %d개(SUITE_ONLY_FAILED_FILE)\n"
+TWO_PY = {"plugins/p/tests/test_u.py": PASS_PY, "plugins/p/tests/test_v.py": PASS_PY,
+          "plugins/p/tests/sub/__init__.py": "", "plugins/p/tests/sub/test_w.py": PASS_PY,
+          "shared/tests/test_a.py": PASS_PY, "tools/x/test_t.py": PASS_PY}
 DROPPED = "run-all: 실패 목록을 읽지 못해 전부 돈다 — %s: %s\n"
 
 
@@ -141,6 +144,34 @@ class OnlyFailedTests(RepoMixin, unittest.TestCase):
                               "plugins/p/tests/u.test.mjs: x\n")
         rc, out, err, ran = self.run_listed(repo, only)
         self.assertEqual((rc, out, err, ran), (0, "", PARTIAL % 0, []))
+
+    def test_python_file_line_runs_only_that_file(self):
+        repo = self.make_repo(TWO_PY)
+        for path in ("plugins/p/tests/test_v.py", "plugins/p/tests/sub/test_w.py", "shared/tests/test_a.py",
+                     "tools/x/test_t.py"):
+            rc, out, err, ran = self.run_listed(repo, self.list_file(path + ": test_v.T.test_1 — no x\n"))
+            self.assertEqual((rc, out, err, ran), (0, "", PARTIAL % 1, [path]))
+
+    def test_folder_and_file_in_the_list_run_once(self):
+        repo = self.make_repo(TWO_PY)
+        only = self.list_file("plugins/p/tests: FAIL: a (m.C)\nplugins/p/tests/test_v.py: b — c\n")
+        rc, out, err, ran = self.run_listed(repo, only)
+        self.assertEqual(sorted(ran), ["plugins/p/tests/sub/test_w.py", "plugins/p/tests/test_u.py",
+                                       "plugins/p/tests/test_v.py"])
+
+    def test_python_file_that_the_loops_do_not_run_is_not_counted(self):
+        repo = self.make_repo(dict(TWO_PY, **{"plugins/p/tests/fixtures/test_fx.py": PASS_PY}))
+        only = self.list_file("plugins/p/tests/fixtures/test_fx.py: x\nplugins/p/tests/test_gone.py: x\n")
+        self.assertEqual(self.run_listed(repo, only), (0, "", PARTIAL % 0, []))
+
+    def test_skipped_lines_round_trip(self):
+        repo = self.make_repo({"plugins/p/tests/test_u.py": PASS_PY, "plugins/p/tests/test_v.py":
+                               PASS_PY.replace("class T", "@unittest.skip('no x')\nclass T"),
+                               "shared/tests/test_s.sh": 'echo "  SKIP: case_a — no tool"\n'})
+        self.run_all(repo)
+        lines = [l[len("SKIPPED "):] for l in self.tail if l.startswith("SKIPPED ")]
+        rc, out, err, ran = self.run_listed(repo, self.list_file("\n".join(lines) + "\n"))
+        self.assertEqual((rc, sorted(ran)), (0, ["plugins/p/tests/test_v.py", "shared/tests/test_s.sh"]))
 
     def test_duplicate_names_same_target_once(self):
         files = dict(BASE)

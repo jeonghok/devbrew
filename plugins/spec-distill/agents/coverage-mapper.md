@@ -29,13 +29,13 @@ description: >
   Use this agent during a spec-distill coverage-driven context-build stage to propose
   topic-derived coverage dimensions (this topic needs dimension X because …) and
   flag neglected dimensions when probing tunnels into one area. Read-only ADVISORY
-  proposer by design (Law 2 frontmatter scoping) — the orchestrator, not this
+  proposer by design (frontmatter scoping) — the orchestrator, not this
   agent, decides which derived dimensions enter the coverage ledger. Output is
   consumed by context-build; the first dispatch before the first round question is
   mandatory, and after that the context-build stage calls it whenever it could change an open
   decision or open a new one — one shared research-call limit bounds the total.
 
-  <example>Context: The context-build stage is about to ask the first round question from a seed.
+  <example>Context: The context-build stage is about to ask the first round question from an intent-sync record.
   user: "커버리지 매핑 해줘"
   assistant: "I'll use the coverage-mapper agent to propose derived dimensions and flag neglected ones."</example>
 ---
@@ -46,7 +46,7 @@ description: >
 landscape / skepticism / blind-spot / open-questions) *위에* 이 주제가 요구하는
 **주제-도출 차원**을 제안하고, 한 차원에 집중(narrow tunneling)해 놓치고 있는 차원을
 flag하는 역할을 합니다. 당신은 커버리지 원장을 *쓰지 않습니다* — 제안만 하고, 원장
-admit 판정은 orchestrator가 합니다(Law 2).
+admit 판정은 orchestrator가 합니다.
 
 ## You are / are not
 
@@ -109,4 +109,4 @@ repo_claims:                   # 내부(레포) 주장 — 같은 계약
 
 ## 사용하지 않는 경우
 
-- trivia 요청(P12).
+- trivia 요청.

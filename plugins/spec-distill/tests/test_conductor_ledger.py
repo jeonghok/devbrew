@@ -540,7 +540,7 @@ class SessionDefault(Repo):
             self.assertIn("세션 번호를 얻지 못했다", out, cmd)
         self.assertEqual((self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes()), before)
 
-    def test_resolver_english_line_is_not_shown(self):
+    def test_resolver_line_is_not_shown(self):
         self.env()
         script = str(Path(L.__file__).resolve())
         clean = {k: v for k, v in os.environ.items() if k not in self.ENV_KEYS}
@@ -551,7 +551,7 @@ class SessionDefault(Repo):
             p = subprocess.run(args, capture_output=True, encoding="utf-8", env=clean)
             self.assertEqual(p.returncode, 3, p.stderr)
             self.assertIn("세션 번호를 얻지 못했다", p.stdout)
-            self.assertNotIn("session_id unresolved", p.stdout + p.stderr, repr(given))
+            self.assertNotIn("세션 id 를 환경 변수에서 찾지 못했다", p.stdout + p.stderr, repr(given))
 
     def test_explicit_session_wins(self):
         self.env(DEVBREW_SPEC_DISTILL_SESSION_ID="session-plan1-a")
@@ -746,7 +746,7 @@ class Roadmaps(Repo):
         self.assertIn("100755", sh(self.w, "ls-tree", "HEAD", "--", "plan/roadmaps/ex/roadmap.md"))
         self.assertIn("120000", sh(self.w, "ls-tree", "HEAD", "--", "plan/roadmaps/ln/roadmap.md"))
         repo = cp.Repo(str(self.w), cp.Deadline(60))
-        tree, folder, why = cp.listing(repo, cp.default_ref(repo)[0])
+        tree, folder, why = cp.listing_full(repo, cp.default_ref(repo)[0])[:3]
         self.assertIsNone(why)
         paths, unchecked, failed = cp.candidates(repo, tree, folder)
         self.assertEqual(sorted(unchecked), ["plan/roadmaps/lfs/roadmap.md", "plan/roadmaps/ln/roadmap.md",
@@ -1067,6 +1067,62 @@ class Resources(Repo):
         self.assertEqual(rc, 0, out)
         self.assertFalse(outer.exists())
 
+    def _ignore(self, *patterns):
+        exclude = self.w / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        exclude.write_text("".join(p + "\n" for p in patterns), encoding="utf-8")
+
+    def test_cleanup_check_shows_ignored_files_and_does_not_call_it_clean(self):
+        self._ignore("*.env")
+        p = self.add_wt("wt-ig1", "feature/ig1")
+        rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual((rc, "깨끗하다" in out), (0, True), out)
+        (p / ".env").write_text("x", encoding="utf-8")
+        self._lock(p, self._live_pid())
+        rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual((rc, ".env" in out, "깨끗하다" in out), (0, True, False), out)
+        self.assertIn("--unlock", out)   # 무시된 파일이 있어도 바깥 잠금은 알린다
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한 없는 폴더도 읽는다")
+    def test_cleanup_check_does_not_call_a_folder_git_could_not_open_clean(self):
+        self._ignore("*.env")
+        p = self.add_wt("wt-ig4", "feature/ig4")
+        locked = p / "locked"
+        locked.mkdir()
+        (locked / "s.env").write_text("x", encoding="utf-8")
+        self.addCleanup(locked.chmod, 0o755)
+        locked.chmod(0)
+        rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual((rc, "locked/" in out, "깨끗하다" in out), (0, True, False), out)
+
+    def test_cleanup_shows_ignored_files_before_removing(self):
+        self._ignore("*.env")
+        p = self._owned_wt("wt-ig2", "feature/ig2")
+        (p / ".env").write_text("x", encoding="utf-8")
+        seen = []
+        real = L._remove_worktree
+
+        def removing(*args, **kw):
+            seen.append(sys.stdout.getvalue())
+            return real(*args, **kw)
+        with mock.patch.object(L, "_remove_worktree", removing):
+            rc, out = self._cleanup(p)
+        self.assertEqual((rc, p.exists()), (0, False), out)
+        self.assertEqual((len(seen), ".env" in seen[0]), (1, True), out)
+
+    def test_ignored_files_of_a_nested_worktree_name_that_worktree(self):
+        self._ignore("*.env")
+        outer = self._owned_wt("wt-ig3", "feature/ig3")
+        inner = self._nested(outer, "agent-ig3")
+        (inner / "비밀 값.env").write_text("x", encoding="utf-8")
+        (outer / "바깥.env").write_text("x", encoding="utf-8")
+        for call in (lambda: self.cli("cleanup-check", "--path", str(outer)), lambda: self._cleanup(outer)):
+            rc, out = call()
+            self.assertEqual(rc, 0, out)
+            self.assertEqual([str(inner.resolve()) in l for l in out.splitlines() if "비밀 값.env" in l], [True], out)
+            self.assertEqual([str(inner.resolve()) in l for l in out.splitlines() if "바깥.env" in l], [False], out)
+        self.assertFalse(outer.exists())
+
     def test_may_unlock_live_reason_hints_unlock_only_for_own_lock(self):
         reason = "claude agent agent-x (pid 4242 start Thu Dec  3 10:33:06 2026)"
         _ok, own = L.may_unlock(reason, lambda pid: True)
@@ -1258,6 +1314,8 @@ class Resources(Repo):
         self.assertIn("정리했다", out)
         self.assertFalse(p.exists())
         self.assertEqual(len(err.getvalue().splitlines()), 1, err.getvalue())
+        self.assertIn("boom", err.getvalue(), "그 한 줄에 실패 사유가 든다")
+        self.assertNotIn("지우지 못했다", err.getvalue(), "지우기 전이라 지우지 못했다고 하지 않는다")
         self.assertEqual(self._owner_keys(), "", "짐작으로 지운다")
 
     def test_cleanup_disowns_removed_merge_copy(self):
@@ -1703,6 +1761,43 @@ class Resources(Repo):
         self.assertNotIn(str(known.resolve()), out)
         self.assertNotIn(str(self.w.resolve()) + "\t", out)
         self.assertIn("feature/stray", out)
+
+    def test_orphans_symlink_loop_skips_only_its_row(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        known, stray = self.add_wt("known"), self.add_wt("stray", "feature/stray")
+        spin = self.t / "spin"
+        spin.symlink_to(spin)
+        for p in (spin / "x", known):
+            self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · %s · A1 · 설계 · t" % p)
+        rc, out = self.cli("orphans", "--roadmap", RM)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([ln.split("\t")[0] for ln in out.splitlines() if "\t" in ln], [str(stray.resolve())])
+        self.assertEqual(len([ln for ln in out.splitlines() if str(spin / "x") in ln]), 1, out)
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한 없는 폴더도 읽는다")
+    def test_orphans_tells_ignored_files_from_changes_and_from_unread(self):   # AC8
+        self._ignore("*.env")
+        trees = {name: self.add_wt("wt-" + name, "feature/" + name) for name in ("clean", "env", "changed", "both", "unread")}
+        for name in ("env", "both"):
+            (trees[name] / ".env").write_text("x", encoding="utf-8")
+        for name in ("changed", "both"):
+            (trees[name] / "new.txt").write_text("x", encoding="utf-8")
+        locked = trees["unread"] / "locked"
+        locked.mkdir()
+        self.addCleanup(locked.chmod, 0o755)
+        locked.chmod(0)
+        rc, out = self.cli("orphans", "--roadmap", RM)
+        self.assertEqual(rc, 0, out)
+        rows = [ln.split("\t") for ln in out.splitlines()]
+        self.assertEqual({len(r) for r in rows}, {3}, out)
+        cell = {name: next(r[2] for r in rows if r[0] == str(p.resolve())) for name, p in trees.items()}
+        self.assertEqual({name: "깨끗" in c for name, c in cell.items()},
+                         {"clean": True, "env": False, "changed": False, "both": False, "unread": False}, out)
+        self.assertEqual(len(set(cell.values())), 5, out)   # 있는 것과 확인하지 못한 것을 다르게 말한다
+        self.assertEqual({name: "무시" in c for name, c in cell.items() if name != "clean"},
+                         {"env": True, "changed": False, "both": True, "unread": True}, out)
+        self.assertTrue(cell["both"].startswith(cell["changed"]), out)   # 바뀐 것의 수에 무시된 파일을 더하지 않는다
+        self.assertEqual({name: "못" in c for name, c in cell.items()}, {n: n == "unread" for n in cell}, out)
 
     def test_orphans_skips_merge_check_copies(self):   # AC38 — 스위트 대조가 남긴 사본은 주인 모를 것이 아니다
         self.cli("claim", "--roadmap", RM, "--session", SID)
@@ -2779,6 +2874,17 @@ class CleanupAgent(Seats):
         self.assertTrue(other.exists() and other_pair.exists())
         self.assertIn("worktree-agent-a1", sh(self.w, "branch", "--list", "worktree-agent-a1"))
 
+
+    def test_cleanup_agent_symlink_loop_row_of_another_does_not_hold_it(self):
+        wt, pair = self.worker()
+        spin = self.t / "spin"
+        spin.symlink_to(spin)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "tmp · %s · A2 · 일회용 · t" % (spin / "x"))
+        rc, out = self.put_away()
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(wt.exists() or pair.exists(), out)
+        self.assertEqual([r[1] for r in self.resources()], [str(spin / "x")])
+        self.assertIn(str(spin / "x"), out)
 
     def assertBuilderKept(self, num, wt, pair, got):
         """워크트리만 없다 — 임시 폴더와 그 자원 줄은 남고, 그 폴더를 가리키는 주인 기록도 남는다."""
@@ -5396,10 +5502,10 @@ class ReviewPack(Repo):
         out_dir = self.t / "pack3"
         real = L.git
 
-        def broken(cwd, *args):
+        def broken(cwd, *args, **kw):
             if "diff" in args:
                 return 128, "", "boom"
-            return real(cwd, *args)
+            return real(cwd, *args, **kw)
         L.git = broken
         try:
             rc, out = self.cli("review-pack", "--roadmap", RM, "--epic", "A1", "--branch", "feature/a1",
@@ -6501,19 +6607,25 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertEqual((rc, "갈라졌다" in out, LS.SYNC_FIRST in out), (1, True, True), out)
         self.assertRegex(out, self.RERUN)
 
+    def keeps_moving(self, theirs):
+        """커밋을 만드는 사이 같은 레포의 다른 쓰기가 끝을 옮긴다 — `theirs` 면 다른 프로세스의 커밋, 아니면 이 프로세스가 만든 커밋으로."""
+        real, ref = LS.CB._build_commit, LS.CB.ref_of(TLS.ALPHA)
+
+        def moved(*args, **kwargs):
+            made, tip = real(*args, **kwargs), self.g("rev-parse", ref)
+            text = LS.CB.MESSAGE % ("시험", (TLS.OTHER if theirs else TLS.SID)[:8])
+            self.g("update-ref", ref, self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m", text) if theirs
+                   else real(str(self.w), tip, {}, text, True))
+            return made
+        return mock.patch.object(LS.CB, "_build_commit", side_effect=moved)
+
     def test_a_branch_that_keeps_moving_does_not_say_to_run_again_once_lines_may_be_gone(self):
-        text, real, ref = "지울 줄", LS.CB._build_commit, LS.CB.ref_of(TLS.ALPHA)
+        text = "지울 줄"
         for theirs in (True, False):   # 남의 커밋이 끼어 끝이 움직였다 · 내 커밋만으로 움직였다(남은 수를 안다)
             with self.subTest(theirs=theirs):
                 self.add("A1 · 지휘 기록 · " + text)
                 self.on_machine(text)
-
-                def moved(*args, **kwargs):   # 커밋을 만드는 사이 같은 레포의 다른 쓰기가 끝을 옮겼다
-                    made, tip = real(*args, **kwargs), self.g("rev-parse", ref)
-                    self.g("update-ref", ref, self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m",
-                                                     LS.CB.MESSAGE % ("시험", (TLS.OTHER if theirs else TLS.SID)[:8])))
-                    return made
-                with mock.patch.object(LS.CB, "_build_commit", side_effect=moved):
+                with self.keeps_moving(theirs):
                     rc, out = self.drop(text)
                 self.assertEqual((rc, "계속 바뀌어" in out, text in self.pending_text()), (3, True, True), out)
                 if theirs:
@@ -6521,6 +6633,14 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
                 else:
                     self.assertIn(L.CALL_AGAIN, out)
                 self.assertEqual(self.drop(text)[0], 0)
+
+    def test_a_failure_that_changed_nothing_keeps_the_advice_to_run_again(self):
+        self.add("A1 · 지휘 기록 · 지울 줄")   # 상태 브랜치에만 있다
+        with self.keeps_moving(theirs=False):
+            rc, out = self.drop("지울 줄")
+        self.assertEqual((rc, "지울 줄" in self.pending_text()), (3, True), out)
+        self.assertNotIn(L.CALL_AGAIN, out)   # 일부만 바꿨을 때의 안내가 아니다
+        self.assertRegex(out, self.RERUN)   # 사유에 붙어 온 안내
 
     def others_meanwhile(self, change, broken, left, fetch=False, message=LS.CB.MESSAGE):
         """`drop` · `flush` 가 읽은 뒤 다른 기계가 대기 줄을 `change(줄들)` 로 바꿔 올렸고 이쪽 걸음은 `broken`(mock patch) 으로 실패한다.
@@ -7015,6 +7135,23 @@ class EpicCleanup(EpicFolders):
         self.assertIn(str(self.paths["copy"]), self._row_paths())
         for k in ("tmp", "pack"):   # 한 대상이 막혀도 다른 대상은 지운다
             self.assertFalse(self.paths[k].exists(), k)
+        self.assertIn("스위트가 끝난 뒤", out)
+
+    def test_cleanup_does_not_call_an_unknown_lock_owner_a_running_suite(self):
+        """주인이 살았는지 모르는 잠금이면 사본은 두되, 스위트가 돌고 있다거나 끝나기를 기다리라고 하지 않는다."""
+        lock = suite_lock.lock_path(self.mdir)
+        lock.mkdir(parents=True)
+        for raw, shown in ((b"\xff\xfe t\n", "UnicodeDecodeError"), (b"human suite\n", "human suite")):
+            with self.subTest(shown):
+                (lock / "owner").write_bytes(raw)
+                rc, out = self._epic()
+                self.assertEqual(rc, 1, out)
+                self.assertTrue(self.paths["copy"].exists())
+                self.assertIn(str(self.paths["copy"]), self._row_paths())
+                self.assertNotIn("스위트가 끝난 뒤", out)
+                self.assertNotIn("쥐고 있다", out)
+                self.assertIn(shown, out)
+                self.assertIn(str(lock), out)
 
     def test_epic_cleanup_symlink_is_not_removed_rc3(self):
         shutil.rmtree(str(self.paths["tmp"]))
@@ -7026,6 +7163,22 @@ class EpicCleanup(EpicFolders):
         self.assertTrue(outside.is_dir())
         self.assertIn(str(self.paths["tmp"]), self._row_paths())
         self.assertFalse(self.paths["pack"].exists())
+
+    def test_epic_cleanup_symlink_loop_keeps_only_its_row(self):
+        # 맴도는 링크 아래의 대상은 일회용인지도 정하지 못한다 — 그 줄만 남고, 앞에서 지운 것의 줄 정리와 뒤의 대상은 끝까지 간다
+        review = self.paths["pack"].parent
+        shutil.rmtree(str(review))
+        review.symlink_to(review)
+        rc, out = self._epic()
+        self.assertEqual(rc, 3, out)
+        said, = [l for l in out.splitlines() if str(self.paths["pack"]) in l]
+        self.assertTrue(said.startswith("못 지움"), out)
+        self.assertIn("못 지움 1", out)
+        rows = self._row_paths()
+        self.assertIn(str(self.paths["pack"]), rows)
+        for k in ("tmp", "live", "copy"):
+            self.assertFalse(self.paths[k].exists(), k)
+            self.assertNotIn(str(self.paths[k]), rows, k)
 
     def test_epic_cleanup_needs_seat(self):
         self.cli("release", "--roadmap", RM, "--session", SID)

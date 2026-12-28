@@ -18,7 +18,7 @@ allowed-tools:
 # spec-review — 문서 리뷰 엔진의 design doc 자리
 
 이 skill 은 진입 껍데기다. 한 라운드의 절차는 공유 엔진이 갖고 있고, 여기 남는 것은 이 자리의
-것 — 진입 검사 · 입력 · 프로필 · dispatch 둘 · 게이트 · degrade 채널 — 뿐이다.
+것 — 진입 단계 · 입력 · 프로필 · dispatch 둘 · 게이트 · degrade 채널 — 뿐이다.
 
 !`python3 "${CLAUDE_SKILL_DIR}/../../scripts/entry_preflight.py" spec-distill spec-review`
 
@@ -42,71 +42,9 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 
 | 결과 | 동작 |
 |---|---|
-| rc 0 (`[devbrew-deps] ok …`) | 아래 `## 진입 검사`(1.5)로 간다 |
+| rc 0 (`[devbrew-deps] ok …`) | 아래 `## 입력` 으로 간다 |
 | rc 3 (`[devbrew-deps] 멈춤 …`) | 펜스 출력을 그대로 보이고 멈춘다 — 위 복귀 문장을 덧붙인다 |
 | 그 밖 | 의존 확인이 실패해 필요한 프로그램을 확인하지 못했다는 것과 rc 값을 알리고, 위 복귀 문장과 펜스 출력을 내고 멈춘다 |
-
-## 진입 검사
-
-`## 진입 단계` 의 감시줄 판독과 의존 확인 펜스 다음(1.5)에 한 번 돈다 — 인자 해석·후보 제시보다, 엔진 라운드보다 앞이다. 검사는
-이 펜스가 하고, 산문은 펜스 출력의 **마지막 줄**(판결)만
-읽는다 — 조건을 산문으로 적지 않는다. 산문 조건은 집행되지 않는다.
-
-<!-- review-entry:begin -->
-```bash
-SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라 — 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)." >&2; exit 1; }
-ENTRY="$SD/scripts/review_entry.py"
-RETURN_MSG="[spec-distill] 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)."
-if [ ! -f "$ENTRY" ]; then
-  block="$(printf '%s\n' "[spec-distill] 진입 검사 실패(끔으로 친다) — 모듈 부재: $ENTRY" "review-entry: DISABLED:entry_check_failed")"
-else
-  entry_err="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX" 2>/dev/null || printf '/dev/null')"
-  entry_out="$(python3 "$ENTRY" 2>"$entry_err")"; entry_rc=$?
-  entry_err_last="$(tail -n 1 "$entry_err" 2>/dev/null)"
-  [ "$entry_err" != /dev/null ] && rm -f "$entry_err"
-  if [ "$entry_rc" -ne 0 ]; then
-    block="$(printf '%s\n' "[spec-distill] 진입 검사 실패(끔으로 친다) — $ENTRY rc=$entry_rc: $entry_err_last" "review-entry: DISABLED:entry_check_failed")"
-  else
-    block="$(printf '%s' "$entry_out" | python3 -I -X utf8 -c '
-import json, sys
-sys.stdout.reconfigure(encoding="utf-8")
-raw = sys.stdin.buffer.read().decode("utf-8", "replace")
-try:
-    d = json.loads(raw)
-except ValueError:
-    d = None
-ok = (isinstance(d, dict)
-      and isinstance(d.get("advisories"), list)
-      and all(isinstance(a, str) and "\n" not in a and "\r" not in a for a in d["advisories"]))
-if not ok:
-    print("[spec-distill] 진입 검사 실패(끔으로 친다) — 출력이 계약(JSON 객체 · advisories 문자열 배열 · 개행 없음)을 어긴다: " + raw[:120].replace("\n", " "))
-    print("review-entry: DISABLED:entry_check_failed")
-    sys.exit(0)
-for a in d["advisories"]:
-    print(a)
-print("review-entry: PROCEED")
-')" || block="$(printf '%s\n' "[spec-distill] 진입 검사 실패(끔으로 친다) — 출력 계약 검사기 자체가 실패했다" "review-entry: DISABLED:entry_check_failed")"
-  fi
-fi
-verdict="$(printf '%s\n' "$block" | tail -n 1)"
-case "$verdict" in
-  "review-entry: PROCEED"|"review-entry: DISABLED:"?*) ;;
-  *) verdict="review-entry: DISABLED:entry_check_failed" ;;
-esac
-printf '%s\n' "$block" | sed '$d'
-[ "$verdict" = "review-entry: PROCEED" ] || printf '%s\n' "$RETURN_MSG"
-printf '%s\n' "$verdict"
-```
-<!-- review-entry:end -->
-
-마지막 줄이 정확히 `review-entry: PROCEED` 일 때만 `## 입력` 을 거쳐 `## 절차` 로 간다.
-그 밖이면 — `review-entry: DISABLED:<사유>` — 펜스가 낸 `[spec-distill]` 줄(실패 사유 ·
-advisory · 복귀 지시)을 **그대로** 보이고 게이트 없이 끝난다(그 줄들의 마지막이 복귀
-지시다). `PROCEED` 여도 `[spec-distill]` 줄(은퇴
-스위치 공시)이 있으면 그대로 보인다.
-
-진입
-검사 자신이 실패하면(모듈 부재 · rc≠0 · 출력 계약 위반 · 검사기 자체 실패) 끔으로 친다.
 
 ## 입력
 
@@ -162,10 +100,10 @@ esac
 
 <!-- review-candidates:begin -->
 ```bash
-SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라 — 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)." >&2; exit 1; }
 top="$(git rev-parse --show-toplevel)"
 SPECS="$(python3 "$SD/scripts/repo_defaults.py" get specs_dir --root "$top")" || SPECS=""
-[ -n "$SPECS" ] || { echo "[spec-distill] 설계문서 폴더를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다" >&2; exit 1; }
+[ -n "$SPECS" ] || { echo "[spec-distill] 설계문서 폴더를 정하지 못했다 — 위 줄의 사유를 고친 뒤 다시 돌린다. 고치지 못하면: 리뷰 없이 끝났다 — writing-plans 로 가기 전에 설계문서 경로를 보이고 사용자에게 검토를 요청하라(brainstorming 이 설계문서 점검을 마친 뒤 문서를 승인받는 자리)." >&2; exit 1; }
 git -C "$top" -c core.quotePath=false log -n 50 --diff-filter=A --name-only --pretty=format: -- "${SPECS}*-design.md" | awk 'BEGIN{FS="\037"} NF && !seen[$NF]++' | while IFS= read -r p; do [ -e "$top/$p" ] && printf '%s/%s\n' "$top" "$p"; done | head -n 5
 git -C "$top" -c core.quotePath=false ls-files --others --exclude-standard -- "${SPECS}*-design.md" | while IFS= read -r p; do [ -e "$top/$p" ] && printf '%s/%s\n' "$top" "$p"; done
 ```
@@ -320,12 +258,12 @@ PROFILE="${CLAUDE_PLUGIN_ROOT}/references/docreview-profiles/design-doc.md"
 Read ${CLAUDE_PLUGIN_ROOT}/references/reviewing-document.md
 ```
 
-그 파일의 여덟 단계를 **한 턴 안에서** 돈다. 절차를 여기 복사하지 않는다 — 네 자리가 같은 절차를
+그 파일의 여덟 단계를 **한 턴 안에서** 돈다. 절차를 여기 복사하지 않는다 — 다른 자리도 같은 절차를
 쓰기 때문에 공유 정본에 두는 것이다. `--state-dir` 는 위 `$STATE_DIR` 이고, 상한은 그 문서가 정하는
-재리뷰 상한(기본 2 — 게이트 둘째 줄이 알린다)이다(라운드 4 이상은 사용자가 승인 게이트에서 열어야만 돈다).
+재리뷰 상한(기본 2 — 게이트 둘째 줄이 알린다)이다(상한 뒤의 라운드는 사용자가 승인 게이트에서 열어야만 돈다).
 
 **원장 쓰기 전 확인.** 절차서의 원장 쓰기 명령 — `docreview_state.py` 의 `init` · `begin-round` ·
-`record-findings` · `decide` · `fix` · `ask` · `defer` · `observe-diff` · `advice` · `declare-related` · `log-decision` · `gate-file`, `docreview_route.py` 의
+`decide` · `fix` · `ask` · `defer` · `advice` · `declare-related` · `log-decision` · `gate-file`, `docreview_route.py` 의
 `prepare-recritic` · `finalize`, `docreview_anchor.py check-intent` — 은 전부 같은 Bash 호출 안에서 아래 한 줄
 **다음에만** 부른다. rc 가 0 이 아니면 그 명령을 부르지 않고 사유를 보이고 멈춘다 — 다른 세션이 표지를 넘겨받았거나
 표지가 없다.
@@ -471,8 +409,8 @@ Agent({
 ```
 
 6단계 재비판 — 입력 슬롯은 **다섯**이고 그중 `diff` 와 `related_changes` 는 **선택**이다: 문서 · `prep.json` 의
-`items`(출처 라벨 없음) · 프로필 · `diff`(선택) · `related_changes`(선택 — 위 탐지와 같은 출력). 이 자리(문서 경로)는 `diff` 를 싣지 않는다 —
-싣는 것은 코드 경로뿐이고, 재비판자는 `diff` 를 못 받으면 「이 변경이 도입했는가」 축을 쓰지
+`items`(출처 라벨 없음) · 프로필 · `diff`(선택) · `related_changes`(선택 — 위 탐지와 같은 출력). 이 자리는 `diff` 를 싣지 않는다 —
+재비판자는 `diff` 를 못 받으면 「이 변경이 도입했는가」 축을 쓰지
 않는다. dispatch 사유도, 이전 대화도, 어느 리뷰어가 냈는지도 넣지 않는다 — 그것을 알면 판단이 그
 프레이밍을 흡수한다. 출력은 verbatim 파일(`recritic.txt`)로.
 
@@ -653,7 +591,7 @@ python3 "$SD/scripts/spec_review_bundle.py" rejected --spec "${spec_path:-}" --r
 ```
 <!-- rejected-numbers:end -->
 
-**로드맵 속 위치와 이웃 결정 — 2단계 질문 바로 앞.** 진입 펜스의 `PROCEED` 뒤 경로가 `-` 가 아니면 2단계 질문 앞에서 아래 펜스를 돌려 출력을 알린다. 출력이 없으면(brief · 로드맵 밖) 아무것도 알리지 않는다. 펜스 앞에 `bundle_path` · `repo_root` 의 경로 대입 줄을 붙인다. 출력에 `[spec-distill] 로드맵 속 위치를 보일 수 없다` 로 시작하는 줄이 있으면 그 줄을 `channel_lines` 에 넣고 그 뒤의 글을 질문에서 그대로 알린다 — 그때 「이상 없음」·「경고 없음」을 쓰지 않는다.
+**로드맵 속 위치와 이웃 결정 — 2단계 질문 바로 앞.** 진입 펜스의 `PROCEED` 뒤 경로가 `-` 가 아니면 2단계 질문 앞에서 아래 펜스를 돌려 출력을 알린다. 출력이 없으면(brief · 로드맵 밖) 아무것도 알리지 않는다. 펜스 앞에 `bundle_path` · `repo_root` 의 경로 대입 줄을 붙인다. 출력에 `[spec-distill] 로드맵 속 위치를 보일 수 없다` 나 `이웃 에픽의 결정 — 셀 수 없음` 으로 시작하는 줄이 있으면 그 줄을 `channel_lines` 에 넣고 그 뒤의 글을 질문에서 그대로 알린다 — 그때 「이상 없음」·「경고 없음」을 쓰지 않는다.
 
 <!-- roadmap-position:begin -->
 ```bash
@@ -771,14 +709,14 @@ python3 "$SD/scripts/docreview_state.py" log-decision --state-dir "$STATE_DIR" -
 
 - **명령 노출 뒤 조기 진행 금지 — 「/new 후」 의 정지 요건** — 기타 칸 「/new 후」 로 두 줄을 노출한 자리에만 선다. 그 자리에서 **턴 종료(STOP)** 한다. 같은 턴에서 `writing-plans` 를
   호출하지 않는다(로드맵 에픽이면 리더도 — 명령 전 진입은 「/new 후」 를 무력화한다). 진입은 사용자가 두 줄을 실제로 입력한
-  **다음 턴**에 사용자 트리거로만 일어나고, 사용자가 redirect 하면 미진입한다(P17).
-- **polite stop 금지 (AP2)** — 기타 칸 「/new 후」 를 골랐는데 narrate 만 하고 `### 미커밋 확인` 과 두 줄 명령 노출을
+  **다음 턴**에 사용자 트리거로만 일어나고, 사용자가 redirect 하면 미진입한다.
+- **polite stop 금지** — 기타 칸 「/new 후」 를 골랐는데 narrate 만 하고 `### 미커밋 확인` 과 두 줄 명령 노출을
   skip 하면 polite stop 이다. 「/new 후」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 두 줄과 위치 노출 → 턴 종료다. 이어 가는 게이트의 「승인」 의 완료는 미커밋 확인 → (로드맵 에픽이면 승인 줄 펜스 →) 커밋 펜스 → 같은 턴에 `writing-plans`(로드맵 에픽이면 `spec-distill:epic-conductor`)를 부르는 것이다. 리더로 넘기는 일(위 판결이 `YES`)은 둘 다 미커밋 확인 뒤 `single-roadmap.md` 를 끝까지 따르는 것이 완료다.
   이 skill 을 종료하는 모든 경로는 이 게이트를 거치거나, 게이트를
   거치지 않는 예외 경로(`### 대상 부재` — `## 입력` 의 상태 리졸버·session id 출구는 그 하위 경우다 ·
-  `## 진입 검사` 의 끔)면 명시적 advisory 단락을 동반한다 —
+  `## 진입 단계` 의 멈춤)면 명시적 advisory 단락을 동반한다 —
   게이트-less silent 종료는 금지다.
-- **재결정 규약 (P23)** — `decide` 처분이 컨텍스트 쌓기가 이미 확정한 항목을 겨냥하면 조용히 덮어쓰지
+- **재결정 규약** — `decide` 처분이 컨텍스트 쌓기가 이미 확정한 항목을 겨냥하면 조용히 덮어쓰지
   않는다. 설계문서 `## 결정 기록` 에 *원래 / 재결정 후보 / 근거* 한 줄을 결정 줄 펜스로 적어(사용자 말은 그
   결정을 고른 답) 다음 라운드로 들고 가고,
   확정이 실제로 뒤집히는 자리는 이 승인 게이트 하나다 — 사용자가 판정한다. 하류의 반증은 보고의
@@ -900,7 +838,14 @@ SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 
 case "${spec_path:-}" in "") echo "[spec-distill] 커밋하지 않았다 — spec_path 가 비었다(「## 입력」의 경로 대입 줄로 이 펜스와 같은 Bash 호출에서 대입한다). 직접 커밋하라: (경로 없음)"; echo "spec-commit: REFUSED 입력 없음"; exit 0 ;; esac
 [ -f "$spec_path" ] || { echo "[spec-distill] 커밋하지 않았다 — 설계문서가 없다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 파일 없음"; exit 0; }
 top="$(git -C "$(dirname -- "$spec_path")" rev-parse --show-toplevel 2>/dev/null)" || top=""
-[ -n "$top" ] || { echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED git 저장소가 아니다"; exit 0; }
+if [ -z "$top" ]; then
+  why="$(LC_ALL=C git -C "$(dirname -- "$spec_path")" rev-parse --show-toplevel 2>&1 >/dev/null | LC_ALL=C tr '\n' ' ')" || :
+  case "$why" in
+    *"not a git repository (or any "*) echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED git 저장소가 아니다" ;;
+    *) echo "[spec-distill] 커밋하지 않았다 — 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}. 확인한 뒤 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}" ;;
+  esac
+  exit 0
+fi
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$spec_path" || { echo "[spec-distill] 커밋하지 않았다 — 설계문서가 작업 트리 밖이거나 링크를 거친다(위 사유). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 작업 트리 밖"; exit 0; }
 l_rc=0; l_err="$(git -C "$top" ls-files --error-unmatch -- "$spec_path" 2>&1 >/dev/null)" || l_rc=$?
 [ "$l_rc" -ne 1 ] || { echo "[spec-distill] 커밋하지 않았다 — git 이 추적하지 않는 문서다(이 펜스는 새 파일을 올리지 않는다). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 추적하지 않는 문서"; exit 0; }
@@ -911,7 +856,8 @@ s_rc=0; s_out="$(git -C "$top" status --porcelain --ignored --untracked-files=al
 d_rc=0
 def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
 [ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 기본 브랜치 판정 실패"; exit 0; }
-cur="$(git -C "$top" branch --show-current 2>/dev/null)" || cur=""
+b_rc=0; cur="$(git -C "$top" branch --show-current)" || b_rc=$?
+[ "$b_rc" -eq 0 ] || { echo "[spec-distill] 커밋하지 않았다 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 브랜치 확인 실패"; exit 0; }
 [ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED detached HEAD"; exit 0; }
 [ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 직접 커밋하라: ${spec_path}"; echo "spec-commit: REFUSED 기본 브랜치"; exit 0; }
 stem="$(basename -- "$spec_path")"; stem="${stem%.md}"
@@ -946,4 +892,4 @@ fi
 
 게이트를 띄우기 **직전에** 이 셋을 읽어 하나도 빠뜨리지 않고 알리고, 승인 게이트 질문의
 본문은 정본(`proceed-gate.md`)의 본문 규칙대로 싣는다. 셋 다 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다
-— 그 문구는 **채널을 실제로 읽었다는 주장**이므로, 읽지 않은 채 쓰지 않는다. 번호 대조 경고가 있으면 셋이 비었어도 「이상 없음」·「경고 없음」은 쓰지 않는다. 「로드맵 속 위치를 보일 수 없다」 줄이 있어도 같다.
+— 그 문구는 **채널을 실제로 읽었다는 주장**이므로, 읽지 않은 채 쓰지 않는다. 번호 대조 경고가 있으면 셋이 비었어도 「이상 없음」·「경고 없음」은 쓰지 않는다. 「이웃 에픽의 결정 — 셀 수 없음」 이나 「로드맵 속 위치를 보일 수 없다」 줄이 있어도 같다.
