@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-07-flaky-suite-tests-design.md`
 
-**Worktree:** `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests` (브랜치 `fix/flaky-suite-tests`). 모든 명령은 이 폴더에서, 절대 경로로.
+**Worktree:** `.claude/worktrees/flaky-suite-tests` (브랜치 `fix/flaky-suite-tests`). 모든 명령은 이 폴더에서, 절대 경로로.
 
 ## Global Constraints
 
@@ -62,14 +62,14 @@ class RefusedForms(unittest.TestCase):   # #399 — 해시 앞 여덟 글자가 
 
 - [ ] **Step 2: 실패를 본다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests/plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_branch.RefusedForms -v`
+Run: `cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_branch.RefusedForms -v`
 Expected: ERROR — `NameError: name 'refused_forms' is not defined`
 
 - [ ] **Step 3: `refused_forms(tip)` 를 만들고 원래 테스트가 쓰게 한다** — 지금 목록 `(tip[:7], tip[:9], tip[:39], tip + "0", tip[:8].upper(), "g" * 8, "", tip[:8] + " ", "0" * 8, "0" * 40)` 에서 `tip[:8].upper()` 는 `tip[:8]` 과 다를 때만 넣고, `tip.upper()` 를 늘 더한다. `Delete.test_the_counted_tip_…` 의 첫 `for bad in (…)` 를 `for bad in refused_forms(tip)` 로 바꾼다. 기대 종료 코드 식(`"0" * 8` · `"0" * 40` 만 1, 나머지 2)은 그대로 — `tip.upper()` 는 `[0-9a-f]` 꼴 검사에 걸려 2 다.
 
 - [ ] **Step 4: 통과를 본다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests/plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_branch.RefusedForms test_conductor_branch.Delete -v`
+Run: `cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_branch.RefusedForms test_conductor_branch.Delete -v`
 Expected: 모두 OK
 
 - [ ] **Step 5: 커밋**
@@ -118,14 +118,14 @@ class NoBackgroundMaintenance(StateRepo):   # #413 — fetch · push 뒤 git 이
 
 - [ ] **Step 2: 실패를 본다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests/plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_branch.NoBackgroundMaintenance -v`
+Run: `cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_branch.NoBackgroundMaintenance -v`
 Expected: `test_fixture_env_runs_no_maintenance_after_fetch` FAIL, 양성 짝 OK
 
 - [ ] **Step 3: `GIT_ENV` 에 다섯 키를 더한다** — 위 Produces 값 그대로. 주석 한 줄: 「git 이 fetch · push 뒤 배경에서 띄우는 정리(maintenance · gc)를 끈다 — 테스트 레포의 객체 상태가 테스트 밖에서 바뀌지 않게(#413)」. 바깥 환경에 이미 `GIT_CONFIG_COUNT` 가 있으면 덮는다(테스트 레포는 바깥 설정을 타지 않는 것이 이 픽스처의 뜻이다).
 
 - [ ] **Step 4: 통과를 보고, 원장 테스트 · 픽스처를 쓰는 모듈이 그대로인지 본다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests/plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_branch test_conductor_ledger test_leader_seat 2>&1 | tail -3`
+Run: `cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_conductor_branch test_conductor_ledger test_leader_seat 2>&1 | tail -3`
 Expected: `OK` (실패가 있으면 이 과제 전의 커밋에서 같은 명령으로 같은 실패가 나는지 견준다)
 
 - [ ] **Step 5: 커밋**
@@ -157,14 +157,14 @@ git commit -m "test(spec-distill): 테스트 레포에서 git 배경 정리를 �
 
 - [ ] **Step 2: 실패를 본다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests/plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_suite_lock.Lock.test_wait_queues_even_when_the_waiter_starts_late -v`
+Run: `cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_suite_lock.Lock.test_wait_queues_even_when_the_waiter_starts_late -v`
 Expected: FAIL — `said` 에 「기다린다(줄)」 이 없다
 
 - [ ] **Step 3: 도우미를 신호로 바꾼다** — `say` 를 받은 글을 `said` 에 쌓고 「기다린다(줄)」 이 든 글이면 `threading.Event` 를 세우는 함수로 바꾼다. 지우는 스레드는 `time.sleep(0.6)` 대신 그 신호를 `wait(timeout=10)` 으로 기다린 뒤 `shutil.rmtree`. 신호가 안 오면 지우지 않고 끝난다 — 그러면 `take` 가 `wait=10` 끝에 `Busy` 로 멈춰 테스트가 실패한다(멈춰 있지 않는다). `sl.POLL = 0.2` 바꾸기 · 되돌리기와 `th.join()` 은 그대로.
 
 - [ ] **Step 4: 통과를 본다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests/plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_suite_lock -v 2>&1 | tail -3`
+Run: `cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_suite_lock -v 2>&1 | tail -3`
 Expected: `OK`
 
 - [ ] **Step 5: 커밋**
@@ -194,7 +194,7 @@ git commit -m "test(spec-distill): 잠금 기다림 테스트의 순서를 시�
 
 - [ ] **Step 2: 실패를 본다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests/tools/suite && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_suite_timing test_suite_only_failed 2>&1 | tail -5`
+Run: `cd tools/suite && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_suite_timing test_suite_only_failed 2>&1 | tail -5`
 Expected: `FAIL_OUT` 를 쓰는 케이스들과 새 python 케이스가 FAIL, 나머지 두 새 케이스는 OK
 
 - [ ] **Step 3: `emit` 을 고친다** — 이름 줄을 냈거나 rc≠0 일 때, `out` 이 비어 있지 않으면 `printf '%s\n' "$out" | sed 's/^/    | /'` 로 싣는다. 머리 주석 첫 줄을 「실패마다 `FAILED <파일>: <이름>` 한 줄, 그 뒤에 그 대상의 출력을 `    | ` 를 붙여 싣는다(대조의 실패 이름 정규식에 걸리지 않게)」 로 고친다.
@@ -237,7 +237,7 @@ git commit -m "feat(suite): run-all 이 실패한 대상의 출력을 접두를 
 
 - [ ] **Step 2: 실패를 본다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/flaky-suite-tests && PYTHONDONTWRITEBYTECODE=1 bash plugins/spec-distill/tests/test_merge_check.sh 2>&1 | grep -E "✗|passed|failed" | tail -15; bash plugins/spec-distill/tests/test_conducting_loop.sh 2>&1 | grep "✗"`
+Run: `cd .claude/worktrees/flaky-suite-tests && PYTHONDONTWRITEBYTECODE=1 bash plugins/spec-distill/tests/test_merge_check.sh 2>&1 | grep -E "✗|passed|failed" | tail -15; bash plugins/spec-distill/tests/test_conducting_loop.sh 2>&1 | grep "✗"`
 Expected: 새 단언들이 ✗(13b 의 양의 짝 · 장면 12 의 부재 단언은 이미 ✓ 일 수 있다), 걸음 5 의 `실패 출력` ✗
 
 - [ ] **Step 3: `merge_check.py` 를 고친다**

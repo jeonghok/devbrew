@@ -72,6 +72,7 @@ assert_eq "$(last "$out")" "bundle-entry: REFUSE" "AC11: 없는 파일 → 거�
 assert_contains "$out" "[spec-distill] --bundle 'docs/rm/없음.md' 을 정답 출처로 쓸 수 없다 — 파일이 없다." "AC11: 거부 사유 문면"
 out="$(entry "$SPEC" docs/rm/roadmap.md)"
 assert_contains "$out" "frontmatter type 이 epic-bundle · context-brief 가 아니다(roadmap)" "AC11: 틀린 type → 거부"
+assert_contains "$out" "epic-bundle · context-brief · job" "AC6: 거절 글이 받는 종류를 모두 댄다"
 assert_eq "$(last "$out")" "bundle-entry: REFUSE" "AC11: 틀린 type → 거부 종료 줄"
 out="$(entry "$SPEC" docs/rm/R4.md)"
 assert_contains "$out" "설계문서 source_intent(docs/rm/R3.md) 와 다른 파일이다" "AC11: 다른 묶음 → 거부"
@@ -116,6 +117,42 @@ assert_eq "$nbr" "" "AC14: brief 로 불리면 내지 않는다"
 put docs/rm/R9.md '---\ntype: epic-bundle\nepic: R9\nroadmap: docs/rm/roadmap.md\nsource_brief: docs/nb/brief.md\nids: [C1]\n---\n'
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R9.md --root "$W")"
 assert_eq "$nbr" "" "AC14: 로드맵 밖 에픽이면 내지 않는다"
+# 셀 수 없음은 형식 문제일 때다 — 다른 검사 불가(brief 의 audit 을 못 읽음)면 이웃의 결정은 그대로 낸다.
+mv "$W/docs/nb/brief.audit.md" "$T/brief.audit.held"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
+mv "$T/brief.audit.held" "$W/docs/nb/brief.audit.md"
+assert_contains "$nbr" "번호 전체 집합을 셀 수 없다" "양성 대조: 형식 문제가 아닌 검사 불가가 있는 로드맵이다"
+assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "AC5: 형식 문제가 아닌 검사 불가에서는 이웃의 결정을 지우지 않는다"
+# 위험 번호표만 brief §5 와 달라도 형식 문제지만 의존은 계산된다 — 찾은 이웃의 결정은 전처럼 낸다.
+cp "$W/docs/rm/roadmap.md" "$T/rm.held"
+sed 's/^- K1 — /- K9 — /' "$T/rm.held" > "$W/docs/rm/roadmap.md"
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rm/R3.md --root "$W")"
+cp "$T/rm.held" "$W/docs/rm/roadmap.md"
+assert_contains "$nbr" "위험 번호표가 brief §5 위험 줄과 다르다" "양성 대조: 위험 번호표가 다른 형식 문제가 있는 로드맵이다"
+assert_contains "$nbr" "    - B1 · 결정 · 2026-10-15 · 첫 결정" "AC5: 형식 문제가 있어도 찾은 이웃의 결정은 낸다"
+assert_eq "$(printf '%s\n' "$nbr" | grep '^이웃 에픽의 결정')" "이웃 에픽의 결정" "AC5: 찾은 결정이 있으면 셀 수 없다고 하지 않는다"
+# AC5 — 의존 칸이 깨진 로드맵은 이웃을 알 수 없다. 「이웃 에픽 없음」 이 아니라 사유를 댄 셀 수 없음이다(두 형식 모두).
+bad_block() {  # bad_block <id> <의존> <묶음 값>
+  printf '### %s — 이웃 %s\n- 의도: %s\n- 범위: %s\n- 의존: %s\n- 브랜치: feature/bad-%s\n- 묶음: %s\n- 경로 예약: 없음\n\n' "$1" "$1" "$1" "$1" "$2" "$1" "$3"
+}
+bad_roadmap() {  # bad_roadmap <경로> <머리에 더할 줄(%b)> <R1 묶음> <R3 묶음>
+  { printf -- '---\ntype: roadmap\nsource_brief: docs/nb/brief.md\n%b---\n\n# 깨진 로드맵\n\n## 에픽\n\n' "$2"
+    bad_block R1 없음 "$3"; bad_block R3 "R1, R99" "$4"
+    printf '## 결정 기록\n\n## 위험 번호표\n\n- K1 — 위험 — 숨은 가정: 이웃이 안 보인다 — 없음 [RC1]\n'
+  } > "$W/$1"
+}
+put docs/rmbad/R3.md '---\ntype: epic-bundle\nepic: R3\nroadmap: docs/rmbad/roadmap.md\n---\n'
+bad_roadmap docs/rmbad/roadmap.md '' R1.md R3.md
+TB=docs/superpowers/roadmaps/tbad
+put "$TB/jobs/R3/INTENT.md" "---\ntype: job\njob: R3\nroadmap: $TB/roadmap.md\n---\n"
+bad_roadmap "$TB/roadmap.md" 'layout: team\n' jobs/R1/sources.md jobs/R3/sources.md
+for c in "한 파일:docs/rmbad/R3.md" "team:$TB/jobs/R3/INTENT.md"; do
+  layout="${c%%:*}"
+  nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle "${c#*:}" --root "$W")"; rc=$?
+  assert_eq "$rc" "0" "AC5(${layout}): 형식이 깨져도 종료 코드는 0"
+  assert_contains "$nbr" "이웃 에픽의 결정 — 셀 수 없음: R3: 의존 'R99' 가 로드맵의 다른 블록이 아니다" "AC5(${layout}): 형식이 깨지면 사유와 함께 셀 수 없다고 한다"
+  assert_not_contains "$nbr" "이웃 에픽 없음" "AC5(${layout}): 이웃이 없다고 하지 않는다"
+done
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────
@@ -150,14 +187,14 @@ assert_contains "$INPUT_SEC" "--bundle" "AC11: ## 입력 이 --bundle 을 받는
 assert_contains "$INPUT_SEC" "source_intent" "AC11: ## 입력 이 source_intent 대조를 말한다"
 assert_contains "$INPUT_SEC" "옛 문서는 \`source_interview\`" "AC11: ## 입력 이 옛 머리 키도 읽는다고 말한다"
 GATE_SEC="$(awk '/^## 게이트$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
-assert_contains "$GATE_SEC" "진입 펜스가 낸 \`질문 줄:\` 뒤의 글을 질문의 경고 줄에 그대로 잇고, 번호 대조 줄 전체를 \`channel_lines\` 에 넣는다" "AC12: 게이트가 번호 대조 줄을 질문의 경고 줄에 잇는다"
+assert_contains "$GATE_SEC" "진입 펜스가 낸 \`질문 줄:\` 뒤의 글을 질문에서 그대로 알리고, 번호 대조 줄 전체를 \`channel_lines\` 에 넣는다" "AC12: 게이트가 번호 대조 줄을 질문에서 알리게 한다"
 assert_file_grep "$SKILL" '^argument-hint: .*--bundle' "argument-hint 에 --bundle"
 DEG_SEC="$(awk '/^## degrade 채널$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
-assert_contains "$DEG_SEC" "진입 펜스의 \`질문 줄:\` 뒤의 글을 질문의 경고 줄에 그대로 잇고" "AC12: degrade 채널이 번호 대조의 짧은 줄을 질문의 경고 줄에 잇는다"
+assert_contains "$DEG_SEC" "진입 펜스의 \`질문 줄:\` 뒤의 글을 질문에서 그대로 알리고" "AC12: degrade 채널이 번호 대조의 짧은 줄을 질문에서 알리게 한다"
 assert_contains "$DEG_SEC" "번호 대조 경고가 있으면 셋이 비었어도 「이상 없음」·「경고 없음」은 쓰지 않는다" "AC12: degrade 채널의 「이상 없음」 조건이 번호 대조 경고 0 을 요구한다"
 POS_PARA="$(awk 'index($0,"**로드맵 속 위치와 이웃 결정 — 2단계 질문 바로 앞.**"){print; exit}' "$SKILL")"
 assert_contains "$POS_PARA" "로드맵 속 위치를 보일 수 없다" "AC17: 위치 문단이 그 줄을 다룬다"
-assert_contains "$POS_PARA" "질문의 경고 줄" "AC17: 그 줄을 질문의 경고 줄에 싣는다"
+assert_contains "$POS_PARA" "그 뒤의 글을 질문에서 그대로 알린다" "AC17: 그 줄을 질문에서 알리게 한다"
 assert_contains "$POS_PARA" "channel_lines" "AC17: 그 줄을 channel_lines 에 넣는다"
 assert_contains "$DEG_SEC" "「로드맵 속 위치를 보일 수 없다」 줄이 있어도 같다" "AC17: degrade 채널의 「이상 없음」 조건"
 # ── R5 AC6 — 이웃 읽기가 산출물을 읽는다 ─────────────────────────────────────
@@ -214,7 +251,11 @@ pa="$(pos_of '<!-- advice-display:begin -->')"; pb="$(pos_of '<!-- rejected-numb
 { [ -n "$pa" ] && [ -n "$pb" ] && [ -n "$pc" ] && [ "$pa" -lt "$pb" ] && [ "$pb" -lt "$pc" ]; } \
   && ok "AC34: 기각 펜스는 참고 목록 뒤 · 로드맵 위치 앞" || no "AC34: 펜스 순서가 다르다(${pa} · ${pb} · ${pc})"
 GATE_RJ="$(awk '/^## 게이트$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
-assert_contains "$GATE_RJ" "이 수는 질문의 경고 줄에 싣지 않는다" "AC34: 기각 수는 경고가 아니다"
+assert_contains "$GATE_RJ" "이 수는 경고로 알리지 않는다" "AC34: 기각 수는 경고가 아니다"
 assert_contains "$GATE_RJ" "**기각한 번호 — 2단계 질문 앞(N18).**" "AC34: 게이트 절에 기각 문단 머리"
+
+# AC30 — `--bundle` 을 설명하는 세 자리(머리 설명 · 인자 힌트 · 본문)가 모두 과제 파일을 말한다
+BUNDLE_SAYS="$(grep -oE -- '--bundle <[^>]*brief[^>]*>' "$SKILL")"
+assert_eq "$(printf '%s\n' "$BUNDLE_SAYS" | grep -c .) $(printf '%s\n' "$BUNDLE_SAYS" | grep -cE '과제 파일|job file')" "3 3" "AC30: --bundle 설명 세 자리가 과제 파일을 말한다"
 
 finish

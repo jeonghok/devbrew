@@ -222,6 +222,16 @@ class Epics(StateRepoCopy):
         _b, _n, issues = le.wanted(str(self.w), self.atlas(), cp.Deadline(cp.SHOW_BUDGET))
         self.assertEqual(issues, [337])
 
+    def test_issue_links_compare_the_host_as_github_does(self):   # origin 이 www 여도 origin_repo 는 github.com 이다
+        links = ("https://www.github.com/o/r/issues/6 https://github.com/o/r/issues/7 https://WWW.GitHub.com/O/R/issues/8 "
+                 "https://github.com.example.org/o/r/issues/9 https://evilgithub.com/o/r/issues/10 https://ghe.example.org/o/r/issues/11")
+        with mock.patch.object(le.gh_repo, "_origin_url", return_value="https://www.github.com/o/r\n"):
+            le.origin_slug.cache_clear()
+            self.addCleanup(le.origin_slug.cache_clear)
+            repo = le.origin_repo("/www-origin")
+        self.assertEqual(le.doc_issue_numbers(links, repo), [6, 7, 8])
+        self.assertEqual(le.doc_issue_numbers(links, ("ghe.example.org", "o", "r")), [11])
+
     def test_roadmap_issues_come_from_its_document(self):   # R1
         found = {n: {"number": n, "title": "t%d" % n, "state": "OPEN", "url": "https://github.com/o/r/issues/%d" % n}
                  for n in (5, 41, 337)}
@@ -367,6 +377,64 @@ class Epics(StateRepoCopy):
         self.assertEqual([p["number"] for p in item["epics"][0]["prs"]], [3])
         self.assertFalse([p for p in problems if "기계 상태" in p[2]])
 
+    # ── `prs_read` — 이번 수집에서 그 에픽의 모든 브랜치의 PR 답을 받아 귀속까지 했는가(결정 B49) ──
+
+    def test_prs_read_needs_an_answer_for_every_branch(self):
+        """두 브랜치 에픽 하나 — a 는 적힌 번호(#7), b 는 브랜치 규칙. 답이 「그런 PR 없음」 이어도 받은 것이다."""
+        machine = {"PR": [cache_row("#7", "머지됨", branch="a"), cache_row("#8", "머지됨", branch="b")],
+                   cs.EPIC_PR: [epic_row("#7", branch="a")]}
+
+        def read(by_number, by_branch, base="trunk", rows=machine):
+            gh = {"by_number": by_number, "by_branch": by_branch, "issues": {}}
+            return le.epic_prs("B1", ["a", "b"], rows, gh, base)[1]
+
+        seven, eight = gh_pr(7, "merged", branch="a"), gh_pr(8, "merged", branch="b")
+        cases = [
+            ("모두 받음", ({7: seven}, {"a": [], "b": [eight]}), True),
+            ("번호를 찾지 못했다는 답 · 빈 목록", ({7: None}, {"b": []}), True),
+            ("적힌 번호의 답이 없다", ({}, {"a": [seven], "b": [eight]}), False),
+            ("한 브랜치의 답이 없다", ({7: seven}, {"a": []}), False),
+            ("아무 답도 없다", ({}, {}), False),
+            ("기본 브랜치를 모르면 귀속하지 못한다", ({7: seven}, {"a": [], "b": [eight]}, None), False),
+        ]
+        for name, args, want in cases:
+            with self.subTest(name):
+                self.assertIs(read(*args), want)
+        both = dict(machine, **{cs.EPIC_PR: [epic_row("#7", branch="a"), epic_row("#8", branch="b")]})
+        self.assertIs(read({7: seven, 8: eight}, {}, None, both), True)   # 적힌 번호는 기본 브랜치를 몰라도 귀속한다
+        self.assertIs(le.epic_prs("B1", ["a", "b"], machine, None, "trunk")[1], False)   # GitHub 을 묻지 않았다
+        later = {"by_number": {7: seven}, "by_branch": {}}
+        self.assertIs(le.epic_prs("B1", ["b", "a"], machine, later, "trunk")[1], False)   # 뒤 브랜치의 답이 앞의 빈 답을 덮지 않는다
+        cut = {"by_number": {7: seven}, "by_branch": {"b": [eight]}, "branch_more": ["b"]}   # b 의 PR 이 한 쪽에 다 들어오지 않았다
+        prs, got = le.epic_prs("B1", ["a", "b"], machine, cut, "trunk")
+        self.assertEqual(([p["number"] for p in prs], got), ([7, 8], False))
+        self.assertIs(le.epic_prs("B1", ["a", "b"], machine, dict(cut, branch_more=["a"]), "trunk")[1], True)   # a 는 적힌 번호로 읽었다
+        self.assertIs(le.epic_prs("B1", [], machine, {"by_number": {}, "by_branch": {}}, "trunk")[1], True)   # 물을 브랜치가 없다
+        self.assertIs(le.epic_prs("B1", [], machine, None, "trunk")[1], False)
+
+    def test_prs_read_ignores_reasons_that_are_not_about_prs(self):
+        gh = {"by_number": {}, "issues": {}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}}
+        with mock.patch.object(le.cs, "holder", side_effect=cs.MachineError("표지가 깨졌다")):
+            item, problems = self.entry(gh=gh, machine={"PR": [], cs.EPIC_PR: []})
+        self.assertTrue([p for p in problems if "지휘 표지" in p[2]], problems)   # 양성 대조 — 표지를 읽지 못했다
+        self.assertIs(item["epics"][0]["prs_read"], True)
+        atlas = self.atlas()
+        report = self.report(atlas)
+        report["machine"], report["machine_error"] = None, "3줄: 읽지 못한 줄 'x'"   # 짝 — 리더의 기록이면 거짓이다
+        self.assertIs(self.entry(atlas=atlas, gh=gh)[0]["epics"][0]["prs_read"], False)
+
+    def test_prs_read_of_an_unknown_stage_follows_its_branches(self):
+        """단계가 「알 수 없음」 이어도 브랜치를 아는 블록은 답을 받은 대로다 — 모르는 것은 브랜치 목록까지 빈 블록뿐이다."""
+        gh = {"by_number": {}, "issues": {}, "by_branch": {"feature/b1": [gh_pr(3, "merged")]}}
+        atlas = self.atlas()
+        block = self.report(atlas)["blocks"][0]
+        for stage, branches, want in (("알 수 없음", ["feature/b1"], (True, 1, 1)), ("알 수 없음", [], (False, 0, 0)),
+                                      ("준비", [], (True, 0, 0))):
+            with self.subTest(stage=stage, branches=branches):
+                block.update(stage=stage, branches=branches)
+                got = self.entry(atlas=atlas, gh=gh, machine={"PR": [], cs.EPIC_PR: []})[0]["epics"][0]
+                self.assertEqual((got["prs_read"], got["merged"], got["total"]), want)
+
     # ── 마지막 리뷰의 고침 ──
 
     def lose(self, commit: str, path: str):
@@ -441,6 +509,23 @@ class Epics(StateRepoCopy):
         atlas["default_commit"] = self.g("rev-parse", "HEAD")
         e, problems = self.epic_problems(atlas)
         self.assertEqual((e["receives"], e["gives"], problems), ([], [], []))
+
+    def test_interface_lines_inside_a_four_backtick_block_are_examples(self):
+        block = "````md\n```bash\n- 받는 것: 예시\n```\n- 넘기는 것: 예시\n## 다른 절\n```text\n- 받는 것: 예시\n````\n"
+        self.commit_at(T_PLAN, {BUNDLE: "# B1\n\n## 7. 인터페이스\n\n%s- 받는 것: 설정\n- 넘기는 것:\n  - 현황 자료\n    ```text\n    예\n"
+                                        "    ```\n  - 로그\n" % block})
+        atlas = self.atlas()
+        atlas["default_commit"] = self.g("rev-parse", "HEAD")
+        e, problems = self.epic_problems(atlas)
+        self.assertEqual((e["receives"], e["gives"], problems), (["설정"], ["현황 자료", "로그"], []))
+
+    def test_interface_lines_after_a_list_block_closed_at_another_depth(self):
+        self.commit_at(T_PLAN, {BUNDLE: "# B1\n\n## 7. 인터페이스\n\n1. 단계\n\n    ```text\n    x\n   ```\n- 받는 것: 설정\n\n```\ny\n```\n"
+                                        "- 넘기는 것: 현황 자료\n"})
+        atlas = self.atlas()
+        atlas["default_commit"] = self.g("rev-parse", "HEAD")
+        e, problems = self.epic_problems(atlas)
+        self.assertEqual((e["receives"], e["gives"], problems), (["설정"], ["현황 자료"], []))
 
     # ── 사용자 답 3 — 로드맵 형식 ──
 

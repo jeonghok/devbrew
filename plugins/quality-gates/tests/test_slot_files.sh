@@ -466,8 +466,8 @@ out="$(split_slot security 3 1)"; rc=$?
 out="$(split_slot security 4 1)"; rc=$?
 [ "$rc" -ne 0 ] && ok "diff 에 없는 경로가 적힌 묶음이면 나눠 돌림 펜스가 멈춘다" || no "diff 에 없는 경로인데 0 으로 끝났다"
 [ ! -e "$RDIR/review-i1-slot-security-b4-t1-diff.txt" ] && ok "멈춘 묶음(diff 에 없는 경로)의 diff 사본이 없다" || no "멈춘 묶음(diff 에 없는 경로)의 diff 사본이 남았다"
-hd="$(printf '%s\n' "$S3W" | grep -nE "<<'?[A-Z_]+" | grep -vE 'QG_INTENT_LINE_<8 hex>|QG_RESP_<8 hex>')"
-[ -z "$hd" ] && ok "Step 3 의 here-doc 은 의도 줄 · 응답 둘뿐 — diff · 경로 목록을 손으로 쓰는 here-doc 이 없다" \
+hd="$(printf '%s\n' "$S3W" | grep -nE "<<'?[A-Z_]+" | grep -vE 'QG_INTENT_LINE_<8 hex>|QG_RESP_<8 hex>|QG_CODEX_PROMPT_<8 hex>')"
+[ -z "$hd" ] && ok "Step 3 의 here-doc 은 의도 줄 · 응답 · codex 첫 글 셋뿐 — diff · 경로 목록을 손으로 쓰는 here-doc 이 없다" \
   || { no "Step 3 에 다른 here-doc 이 있다"; printf '%s\n' "$hd" | sed 's/^/      /'; }
 
 note "── finer_split_runs"
@@ -620,7 +620,10 @@ for m in 'synth-review.out"' '--pre-merge-out "$RD/findings-pre-merge.yaml"'; do
 done
 
 note "── pre_anon_not_in_session"
-assert_not_grep "$(cat "$SKILLF")" '\$RD/findings\.yaml|\$RD/recritic-map|\$RD/resp-' "본문에 세션 폴더의 익명화 전 목록 · 대응표 · 응답 사본이 없다"
+RD_PRE_ANON='\$(RD|\{RD\})/(findings\.yaml|recritic-map|resp-)'
+assert_grep '"$RD/recritic-map.json"' "$RD_PRE_ANON" "심은 \$RD 표기를 잡는다"
+assert_grep '"${RD}/findings.yaml"' "$RD_PRE_ANON" "심은 \${RD} 표기를 잡는다"
+assert_not_grep "$(cat "$SKILLF")" "$RD_PRE_ANON" "본문에 세션 폴더의 익명화 전 목록 · 대응표 · 응답 사본이 없다"
 assert_count_ge "grep -c '\$RV/recritic-map.json' '$SKILLF'" 1 "대응표는 \$RV 에 있다(양성 짝)"
 
 note "── slot_copies_cleared_next_start"

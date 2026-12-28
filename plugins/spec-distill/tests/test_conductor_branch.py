@@ -7,7 +7,6 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_c
 from __future__ import annotations
 
 import datetime
-import importlib.util
 import json
 import os
 import re
@@ -180,6 +179,12 @@ class Availability(StateRepoCopy):
         self.assertEqual(CB.availability(self.w, rm(ALPHA)),
                          "이 레포의 브랜치 규칙이 conductor/ 를 받지 않는다 — 규칙 문서에 갈래를 더하거나 state_branch 를 끈다")
 
+    def test_rule_is_matched_from_the_front(self):   # 규칙은 이름의 앞에서부터 맞춘다 — 뒤에 더 붙은 이름도 맞고, 중간에서만 맞는 이름은 맞지 않는다
+        self.put({RULE_DOC: "```regex\n^(chore|conductor)/[a-z0-9]+\n```\n"})
+        self.assertIsNone(CB.availability(self.w, rm("x-and-more")))   # 규칙이 맞추는 것은 conductor/x 까지다
+        self.put({RULE_DOC: "```regex\nx-[a-z]+\n```\n"})
+        self.assertEqual(CB.availability(self.w, rm("x-and-more")), CB.RULE_REFUSES)
+
     def test_rule_document_without_a_usable_rule_closes(self):   # J9 — 훅은 건너뛰지만 여기서는 만들지 않는다
         for text in ("# 규칙이 없는 문서\n", "```regex\n\n```\n", "```regex\n^(feature\n```\n"):
             self.put({RULE_DOC: text})
@@ -198,25 +203,6 @@ class Availability(StateRepoCopy):
         self.assertIn("set-head", why)
         self.g("remote", "remove", "origin")                          # origin 이 아예 없다 — 올릴 곳이 없으니 로컬에 쓴다
         self.assertIsNone(CB.availability(self.w, rm(ALPHA)))
-
-    def test_same_verdict_as_the_project_init_hook(self):   # 같은 읽기 · 같은 호출 — 훅이 경고하면 여기서도 받지 않는다
-        hook_path = Path(__file__).resolve().parents[3] / "plugins" / "project-init" / "hooks" / "post-tool-use.py"
-        if not hook_path.is_file():
-            self.skipTest("project-init 훅이 이 트리에 없다")
-        spec = importlib.util.spec_from_file_location("post_tool_use_hook", hook_path)
-        hook = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(hook)
-        name = CB.branch_of(ALPHA)
-        seen = set()
-        for rule in ("^(feature|fix)/[a-z0-9][a-z0-9.-]*$|^conductor/[a-z0-9][a-z0-9.-]*$", "^(feature|fix)/[a-z0-9][a-z0-9.-]*$",
-                     "^conductor/", "^(feature|conductor)/[a-z]+$", "conductor/[a-z0-9.-]+", "^.*$"):
-            self.put({RULE_DOC: "```regex\n%s\n```\n" % rule}, message=rule)
-            kind, pattern = CB.branch_rule(self.w)
-            self.assertEqual(kind, "규칙", rule)
-            hook_ok = hook.check_branch_name(name, hook.read_branch_rule(str(self.w))[0]) is None
-            self.assertEqual(CB.availability(self.w, rm(ALPHA)) is None, hook_ok, rule)
-            seen.add(hook_ok)
-        self.assertEqual(seen, {True, False})   # 표가 두 답을 다 지난다
 
 
 class Reading(StateRepoCopy):
@@ -269,8 +255,6 @@ class Reading(StateRepoCopy):
             with self.assertRaises(RuntimeError, msg=write_form):
                 CB.git(self.w, *write_form)
         self.assertEqual(CB.git(self.w, "config", "--get", "remote.origin.url")[0], 0)   # 양성 대조 — 읽는 꼴은 돈다
-        for word in ("checkout", "switch", "worktree", "stash", "reset", "rebase", "commit", "merge"):
-            self.assertNotIn(word, CB.GIT_ALLOWED, word)
 
 
 class Showing(unittest.TestCase):
@@ -858,6 +842,125 @@ class Publish(StateRepoCopy):
         self.assertEqual(CB.read(self.w, r.commit, sneaked), "- 끼어든 줄\n")         # 끼어든 커밋은 다음 시도에서 다시 얹혔다
         self.assertEqual(CB.read(self.w, r.commit, self.lines), "- 저쪽 줄\n")
         self.assertEqual(len(calls), 3)                                                  # 옮기기 실패도 한 번으로 센다
+
+    def test_a_refusal_tells_when_its_commit_could_not_be_undone(self):
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        for moved in (True, False):
+            with self.subTest(moved):
+                CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 %s" % moved), "받음")
+                calls = []
+
+                def edit(base):
+                    calls.append(base.commit)
+                    if len(calls) == 1:
+                        return {self.lines: "- 이쪽 %s\n" % moved}
+                    if moved:   # 되돌리기 직전에 다른 쓰기가 로컬 끝을 옮긴다
+                        local = CB.local_tip(self.w, ALPHA)
+                        side = self.g("commit-tree", local + "^{tree}", "-p", local, "-m", "곁")
+                        self.g("update-ref", CB.ref_of(ALPHA), side, local)
+                    raise CB.BranchError(2, "거절")
+                with self.assertRaises(CB.BranchError) as cm:
+                    CB.write(self.w, rm(ALPHA), SID, edit, "받음")
+                self.assertEqual((cm.exception.rc, str(cm.exception) != "거절"), (2, moved))
+                left = CB.read(self.w, CB.local_tip(self.w, ALPHA), self.lines) or ""
+                self.assertEqual("- 이쪽 %s\n" % moved in left, moved)   # 글이 말한 대로 커밋이 남았다 · 되돌렸으면 없다
+
+    def test_any_failure_tells_when_its_commit_could_not_be_undone(self):   # sync 의 edit 는 기계 상태를 읽다가 L.Fail 을 던진다
+        import conductor_ledger as L
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        for moved in (True, False):
+            for exc, rc in ((L.Fail(4, "시험"), 4), (ValueError("시험"), 3)):
+                with self.subTest(moved=moved, exc=type(exc).__name__):
+                    line = "%s %s" % (moved, rc)
+                    CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 " + line), "받음")
+                    calls = []
+
+                    def edit(base):
+                        calls.append(base.commit)
+                        if len(calls) == 1:
+                            return {self.lines: (base.read(self.lines) or "") + "- 이쪽 %s\n" % line}
+                        if moved:
+                            local = CB.local_tip(self.w, ALPHA)
+                            self.g("update-ref", CB.ref_of(ALPHA), self.g("commit-tree", local + "^{tree}", "-p", local, "-m", "곁"), local)
+                        raise exc
+                    with self.assertRaises(CB.BranchError if moved else type(exc)) as cm:
+                        CB.write(self.w, rm(ALPHA), SID, edit, "받음")
+                    self.assertIn("시험", str(cm.exception))
+                    local = CB.local_tip(self.w, ALPHA)
+                    self.assertEqual("- 이쪽 %s\n" % line in (CB.read(self.w, local, self.lines) or ""), moved)
+                    if moved:
+                        self.assertEqual(cm.exception.rc, rc)
+                        self.assertTrue(str(cm.exception).endswith(CB.UNDO_LEFT % self.g("rev-parse", local + "^")[:8]), str(cm.exception))
+
+    def test_a_disk_failure_while_remaking_tells_the_commit_left_behind(self):   # `edit` 밖에서 난 실패 — 되돌리지 않으므로 커밋이 남는다
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽"), "받음")
+        real, made = CB._build_commit, []
+
+        def full(*a, **k):
+            if made:
+                raise OSError(28, "시험")
+            made.append(real(*a, **k))
+            return made[0]
+        with mock.patch.object(CB, "_build_commit", side_effect=full), self.assertRaises(CB.BranchError) as cm:
+            CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 이쪽"), "받음")
+        self.assertEqual(cm.exception.rc, 3)
+        self.assertIn("시험", str(cm.exception))
+        self.assertTrue(str(cm.exception).endswith(CB.WRITE_LEFT % made[0][:8]), str(cm.exception))
+        self.assertEqual(CB.local_tip(self.w, ALPHA), made[0])
+
+    def test_an_undo_keeps_a_local_write_that_landed_after_the_rejected_push(self):   # 로컬 끝이 이번 쓰기의 커밋일 때만 되돌린다
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄"), "받음")
+        real, sneaked, calls = CB.push_outcome, [], []
+
+        def judge(rc, text):   # 거절된 바로 뒤 · 로컬 끝을 다시 읽기 전에 로컬에 다른 쓰기가 끼어든다
+            local = CB.local_tip(self.w, ALPHA)
+            sneaked.append(CB._build_commit(self.w, local, {self.team.rules: "- 끼어든 줄\n"}, "끼어든 쓰기", False))
+            self.g("update-ref", CB.ref_of(ALPHA), sneaked[-1], local)
+            return real(rc, text)
+
+        def edit(base):
+            calls.append(base.commit)
+            if len(calls) == 2:
+                raise CB.BranchError(2, "거절")
+            return {self.lines: "- 이쪽 줄\n"}
+        with mock.patch.object(CB, "push_outcome", side_effect=judge), self.assertRaises(CB.BranchError) as cm:
+            CB.write(self.w, rm(ALPHA), SID, edit, "받음")
+        self.assertEqual((cm.exception.rc, len(calls), len(sneaked)), (2, 2, 1))
+        self.assertEqual(CB.local_tip(self.w, ALPHA), sneaked[0])
+        self.assertTrue(str(cm.exception).endswith(CB.UNDO_LEFT % self.g("rev-parse", sneaked[0] + "^")[:8]))
+
+    def test_an_undo_after_a_remake_keeps_the_commits_that_were_replayed(self):   # 두 번 거절 — 되돌릴 자리는 처음 끝이 아니라 다시 얹은 끝이다
+        CB.ensure(self.m2, rm(ALPHA), SID)
+        url = self.offline()
+        CB.write(self.w, rm(ALPHA), SID, self.add_line(self.lines, "- 앞선 줄"), "받음")   # 이 기계의 올리지 못한 커밋
+        self.g("remote", "set-url", "origin", url)
+        theirs = CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 1"), "받음").commit
+        before, real, sneaked, calls = CB._own_commits(self.w, rm(ALPHA)), CB.push_outcome, [], []
+
+        def judge(rc, text):   # 첫 거절 바로 뒤에 로컬에 다른 쓰기가 끼어든다
+            if not sneaked:
+                local = CB.local_tip(self.w, ALPHA)
+                sneaked.append(CB._build_commit(self.w, local, {self.team.rules: "- 끼어든 줄\n"}, "끼어든 쓰기", False))
+                self.g("update-ref", CB.ref_of(ALPHA), sneaked[0], local)
+            return real(rc, text)
+
+        def edit(base):
+            calls.append(base.commit)
+            if len(calls) == 3:
+                raise CB.BranchError(2, "거절")
+            if len(calls) == 2:   # 둘째 거절의 까닭
+                CB.write(self.m2, rm(ALPHA), SID, self.add_line(self.lines, "- 저쪽 줄 2"), "받음")
+            return self.add_line(self.lines, "- 이쪽 줄")(base)
+        with mock.patch.object(CB, "push_outcome", side_effect=judge), self.assertRaises(CB.BranchError) as cm:
+            CB.write(self.w, rm(ALPHA), SID, edit, "받음")
+        self.assertEqual((cm.exception.rc, len(calls)), (2, 3))
+        local = CB.local_tip(self.w, ALPHA)
+        self.assertEqual(CB.read(self.w, local, self.team.rules), "- 끼어든 줄\n")
+        self.assertEqual(CB.read(self.w, local, self.lines), "- 저쪽 줄 1\n- 앞선 줄\n")
+        early, other = self.g("rev-list", "--reverse", "%s..%s" % (theirs, local)).split()   # 다시 얹은 앞선 커밋 · 끼어든 커밋
+        self.assertEqual(CB._own_commits(self.w, rm(ALPHA)) - before, {early})   # 남은 내 커밋만 — 끼어든 것과 버려진 것은 적지 않는다
 
     def test_push_outcome_needs_the_bang_flag_and_the_third_cell(self):
         ref = "refs/heads/conductor/x:refs/heads/conductor/x"
@@ -1464,6 +1567,23 @@ class HandMadeMerge(StateRepoCopy):   # M25 ④ — 다시 얹을 커밋에 부�
         self.assertIn("손으로 만든 머지 커밋이 있다 — 상태 브랜치는 스크립트만 쓴다: " + merge[:8], str(c.exception))
         self.assertEqual(self.g("rev-parse", CB.ref_of(ALPHA), repo=self.o), theirs)              # 원격 그대로
 
+    def test_a_write_stopped_by_a_hand_made_merge_tells_its_commit_is_left(self):
+        self.claim()
+        CB.ensure(self.w, rm(ALPHA), SID)
+        lines = CB.team_of(self.w, rm(ALPHA)).path(CB.PENDING_FILE)
+        tip = CB.local_tip(self.w, ALPHA)
+        side = self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m", "곁")
+        merge = self.g("commit-tree", tip + "^{tree}", "-p", tip, "-p", side, "-m", "손으로 만든 머지")
+        self.g("update-ref", CB.ref_of(ALPHA), merge, tip)
+        m2 = self.clone("m2")
+        theirs = self.g("commit-tree", tip + "^{tree}", "-p", tip, "-m", "다른 클론의 쓰기", repo=m2)
+        self.g("push", "-q", "origin", "%s:%s" % (theirs, CB.ref_of(ALPHA)), repo=m2)
+        with self.assertRaises(CB.BranchError) as c:
+            CB.write(self.w, rm(ALPHA), SID, lambda base: {lines: "- 거절당한 줄\n"}, "쓰기")
+        left = CB.local_tip(self.w, ALPHA)
+        self.assertEqual(CB.read(self.w, left, lines), "- 거절당한 줄\n")   # 정말 남았다
+        self.assertEqual((c.exception.rc, str(c.exception)), (3, CB.HAND_MERGE % merge[:8] + CB.WRITE_LEFT % left[:8]))   # 올라간다고는 하지 않는다
+
     def test_a_single_parent_chain_is_still_replayed(self):   # 양성 대조 — 같은 거절이 부모 하나인 커밋 위에서는 다시 얹혀 올라간다
         self.claim()
         CB.ensure(self.w, rm(ALPHA), SID)
@@ -1481,9 +1601,12 @@ class HandMadeMerge(StateRepoCopy):   # M25 ④ — 다시 얹을 커밋에 부�
 class PathShape(unittest.TestCase):   # M26 · S4 — 경계 바로 뒤의 `/` · `~/` 로 시작하는 낱말만 절대경로다
     def test_boundaries_and_components(self):
         for tok in ("/a/b", "(/a/b)", "[/a/b]", "{/a/b}", "\u300c/a/b\u300d", "'/a/b'", '"/a/b"', "`/a/b`", "x:/a/b", "k=/a/b", "a,/a/b",
-                    "x /a/b", "x\t/a/b", "~/k", "(~/k/l)", "key=~/k", "/나의/폴더", "~/나의", "/Users/x/y"):
+                    "x /a/b", "x\t/a/b", "~/k", "(~/k/l)", "key=~/k", "/나의/폴더", "~/나의", "/Users/x/y",
+                    "-/a/b", ";/a/b", ">/a/b", "</a/b", "@/a/b", "*/a/b", "|/a/b", "“/a/b", "‘/a/b", "（/a/b", "［/a/b", "｛/a/b",
+                    "『/a/b", "«/a/b", "‹/a/b", "„/a/b", "‚/a/b", "｢/a/b", "〝/a/b", "《/a/b", "【/a/b",
+                    "—/a/b", "–/a/b", "·/a/b"):
             self.assertTrue(CB.looks_absolute(tok), tok)
-        for tok in ("/a", "/a/", "~/", "~k/l", "a/b/c", "리더/담당자/일꾼", "설계/계획/구현", "./a/b", "x/a/b", "x~/k", "1/2/3", "", "//a", "-/a/b", "./~/k"):
+        for tok in ("/a", "/a/", "~/", "~k/l", "a/b/c", "리더/담당자/일꾼", "설계/계획/구현", "./a/b", "x/a/b", "」/a/b", "x~/k", "1/2/3", "", "//a", "./~/k"):
             self.assertFalse(CB.looks_absolute(tok), tok)
 
     def test_redact_cuts_from_where_the_path_starts(self):

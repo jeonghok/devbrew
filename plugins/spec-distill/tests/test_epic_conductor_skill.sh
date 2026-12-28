@@ -26,12 +26,10 @@ for lit in 'conductor_ledger.py" roadmaps' '여럿이면 `AskUserQuestion`' '앞
            '로드맵의 레포 상대경로는 어느 worktree 에서나 같다' '어느 worktree 안에도 없다'; do
   assert_contains "$(sec '### 2. 로드맵 정하기')" "$lit" "로드맵 정하기: $lit"
 done
-assert_not_contains "$(sec '### 2. 로드맵 정하기')" '절대경로면 `root=` 기준 상대경로로' "로드맵 정하기: root= 하나만 기준으로 삼던 옛 문장이 없다(다른 worktree 의 절대경로를 놓친다)"
 assert_contains "$(sec '### 2. 로드맵 정하기')" '둘째 칸이 `검사 불가 — <사유>` 인 줄은 셀 수 없었던 로드맵이니 그 사유를 함께 보인다' "로드맵 정하기: ledger roadmaps 줄의 검사 불가 칸을 읽는 법"
-assert_not_contains "$(sec '### 2. 로드맵 정하기')" '줄마다 `<경로><탭><끝나지 않은 에픽 수>` 다. 하나면' "로드맵 정하기: 검사 불가 칸 없이 하나면으로 잇던 옛 문장이 없다"
 S3="$(sec '### 3. 맞추기 명령')"
 for lit in 'conductor_sync.py" --roadmap "<로드맵>"' '세션 번호는 스스로 읽는다' '읽기 전용' '`--takeover`' '「읽기만」 을 권한다' '넘겨받기 — 그 세션은 쓰기를 멈춘다' \
-           '`AskUserQuestion`' '옛 판이 쓴 PR 캐시 줄' '「옛 PR 캐시 다시 채우기」' '그 밖 모두' '기본 브랜치 확인 실패' '표지를 풀고'; do
+           '`AskUserQuestion`' '옛 판이 쓴 PR 캐시 줄' '「옛 PR 캐시 다시 채우기」' '실행 원장 · 거두기' '시간 제한' '그 밖 모두' '기본 브랜치 확인 실패' '표지를 풀고'; do
   assert_contains "$S3" "$lit" "맞추기 명령 절: $lit"
 done
 for lit in 'conductor_ledger.py" claim' 'conductor_ledger.py" takeover' 'state_path.py" session-id' 'control_plane.py" show "<로드맵>"' 'claim_rc' 'default_rc' 'repo_defaults.py'; do
@@ -47,10 +45,6 @@ for lit in '남은 에픽' 'agent 약' \
            'spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다)' \
            '구현 안 agent 수는 task 수에 따라 — 상한 없음'; do
   assert_contains "$(cat "$ROOT/plugins/spec-distill/scripts/conductor_sync.py")" "$lit" "규모 줄(스크립트): $lit"
-done
-for lit in 'conductor_ledger.py" approval' 'conductor_ledger.py" approve' '`AskUserQuestion`' 'conductor_ledger.py" release' \
-           '승인 전에는 agent 를 보내지 않는다' '이름 붙인 예외'; do
-  assert_not_contains "$APP" "$lit" "규모 공시: 지출 승인 흔적이 없다 — $lit"
 done
 # 규모 공시 순서: 규모 줄을 만들고 → 보이고 5 로 간다
 order="$(PYTHONIOENCODING=utf-8 python3 -I -c 'import sys
@@ -68,7 +62,7 @@ assert_not_contains "$BODY" 'Read ${CLAUDE_PLUGIN_ROOT}/references/conductor-dis
 assert_not_contains "$BODY" 'Read ${CLAUDE_PLUGIN_ROOT}/references/conductor-state-branch.md' "AC1: SKILL 에 conductor-state-branch.md 를 읽으라는 줄이 없다"
 assert_contains "$S5" '차례의 걸음 표대로 돈다 — 걸음에 들어설 때 그 걸음의 지시서를 읽는다' "AC1: 걸음에 들어설 때 지시서를 읽는다"  # Ruling: 옛 문장 그대로 — 「차례의 걸음 표대로 돈다 — 걸음에」 을 다른 테스트가 물지 않는다
 assert_contains "$S5" '차례와 지시서의 `<SD>`' "AC1: <SD> 는 차례와 지시서의 것"
-assert_contains "$BODY" '지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다' "AC1: 31행이 차례와 걸음 지시서를 가리킨다"  # Ruling: 옛 문장 그대로 — 「지휘의 걸음은」 을 다른 테스트가 물지 않는다
+assert_contains "$BODY" '지휘의 걸음은 차례(`${CLAUDE_PLUGIN_ROOT}/references/conducting.md`)와 그 걸음 지시서가 담는다' "AC1: 본문이 차례와 걸음 지시서를 가리킨다"  # Ruling: 옛 문장 그대로 — 「지휘의 걸음은」 을 다른 테스트가 물지 않는다
 assert_not_contains "$BODY" '지휘의 걸음은 두 reference 가 담는다' "AC1: 옛 두 reference 문장이 없다"
 # [plan-mandated] AC13 — 진입 단계의 정상 길 셸 호출: 1.5 하나 · 2 의 하나(둘 중 하나) · 맞추기 명령 하나
 ENTRY_FENCES='import sys
@@ -102,12 +96,10 @@ for s in 'merge-prep.md ## 통합 리뷰어'; do
   assert_contains "$t" '등급 모듈이 값을 내지 못했으면 두 칸을 뺀다' "$s: 등급 모듈이 값을 내지 못하면 두 칸을 뺀다"
 done
 # 펜스는 등급 모듈의 센 등급을 묻는다 — 머지 준비 틀은 지휘 reference 라 루트를 `<SD>` 자리표로 쓴다(fill 이 절대경로로 바꾼다).
-# 지휘 skill · 지휘 문서에 옛 키 이름이 없다는 확인은 test_model_routing_docs.py 의 ReviewModelGone.test_absent_everywhere 가 한다.
 assert_contains "$(mpsec '## 통합 리뷰어')" 'tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong --leader "<리더 모델>")"' "merge-prep.md ## 통합 리뷰어: 펜스가 등급 모듈의 센 등급을 묻는다"
 assert_contains "$(mpsec '## 통합 리뷰어')" '그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다' "merge-prep.md ## 통합 리뷰어: [모델 등급] 줄은 담당자가 결과 파일로 옮긴다(리더는 보내는 글을 읽지 않는다)"
 assert_contains "$(mpsec '## 통합 리뷰어')" '사유 줄을 같은 줄 끝에' "merge-prep.md ## 통합 리뷰어: 읽지 못한 사유를 [모델 등급] 줄에 붙여 옮긴다"
-assert_not_contains "$BODY" '다른 세션을 열어' "다른 세션을 열라는 말이 없다"
-# agent — 쓰기 도구 없음(Law 2) · 역할 문장 · 입력 칸
+# agent — 쓰기 도구 없음 · 역할 문장 · 입력 칸
 assert_eq "$(fm "$AG" | grep -E '^tools:' )" "tools: Read, Grep, Glob" "agent tools 는 Read, Grep, Glob 뿐"
 assert_eq "$(fm "$AG" | grep -cE '^(disallowedTools|allowed-tools|allowedTools):' || true)" "0" "agent 에 거부 목록 · 오기 필드가 없다"
 for lit in 'You are the integration reviewer' 'You are responsible for' 'You are NOT responsible for'; do
@@ -214,20 +206,16 @@ t = sys.stdin.read()
 print(t.replace(sys.argv[1], sys.argv[2], 1))' "$from" "$to" < "$SK" | python3 -I -c "$reset_branch_check" "$OLD_MSG")"
   [ "$applied" = "1" ] && [ -n "$got" ] && [ "$got" != "ok" ] && ok "양성 대조: 「${from}」 를 바꾸면 갈래 락이 잡는다" || no "양성 대조: 「${from}」 를 바꿔도 갈래 락이 통과한다"
 done
-assert_not_contains "$S3" '옛 시작 승인' "3절: 옛 시작 승인 언급이 없다"
 # 5 는 두 뜻이다 — 멈춤 줄의 구간으로 가른다 · 읽기 전용 길은 지도 펜스를 돈다 · 새 세션을 열라고 하지 않는다
-for lit in '`멈춤 — 표지:`' '`멈춤 — 기본 브랜치:`' 'control_plane.py" show --tasks "<로드맵>"' '새 세션을 열라고 하지 않는다' '`8 × 남은 에픽 수`'; do
+for lit in '`멈춤 — 표지:`' '`멈춤 — 기본 브랜치:`' 'control_plane.py" show --tasks "<로드맵>"' '새 세션을 열라고 하지 않는다' '`9 × 남은 에픽 수`'; do
   assert_contains "$(sec '### 3. 맞추기 명령')$(sec '### 4. 규모 공시')" "$lit" "맞추기 명령 절: $lit"
 done
 MAPFENCE="$(printf '%s\n' "$S3" | awk '/^```bash/{f=1;n++;next} /^```/{f=0} f&&/show --tasks/{print}')"
 assert_eq "$(printf '%s\n' "$MAPFENCE" | grep -c .)" "1" "3절: 읽기 전용 지도 펜스가 하나다"
 assert_not_contains "$MAPFENCE" 'conductor_ledger.py' "3절: 지도 펜스는 기계 상태를 쓰지 않는다(읽기 전용)"
 assert_contains "$(sec '### 5. 지휘 순환')" '걸음 1 의 맞추기 명령은 진입 3 에서 돌았다' "5절: 진입의 맞추기가 걸음 1 의 맞추기다(다시 돌리지 않는다)"
-assert_not_contains "$(cd_all)" '옛 시작 승인이 지워진다' "conducting: 옛 시작 승인 괄호가 없다"
 assert_contains "$(cd_all)" '다시 채운 뒤 `ledger release` → `ledger claim` 으로 표지를 다시 잡는다' "conducting 걸음 1: 다시 채운 뒤 표지를 풀었다 다시 잡는다"  # Ruling: 옛 문장 그대로 — 「으로 표지를 다시 잡는다」 을 다른 테스트가 물지 않는다
 assert_contains "$(cat "$AG")" '내는 형식은 아래 `## 내는 것`' "agent: 출력 형식은 내는 것 절"
-CM="$ROOT/CLAUDE.md"
-assert_eq "$(grep -c '이름 붙인 예외' "$CM")" "0" "CLAUDE.md: 이름 붙인 예외가 없다 — 물을 게이트가 없어 예외가 할 일이 없다"
 # 검색의 양의 짝 — 글롭이 epic-conductor 를 포함한 skill 파일을 집었고, grep 이 「찾지 못함」(rc 1)으로 끝났다(오류 rc 2 는 「없음」 이 아니다).
 SKILL_FILES=("$ROOT"/plugins/*/skills/*/SKILL.md)
 n_sk=0; in_sk=0

@@ -230,7 +230,7 @@ round-4에서 **실측된 결함**: `spec-reviewer`가 `**Status:**` 대신 `## 
 - [ ] **Step 1: baseline 재확인 (회귀 판별 기준선)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 pass=0; fail=0; failed=""
 for t in plugins/spec-distill/tests/test_*.sh; do
   if bash "$t" >/dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); failed="$failed $(basename "$t")"; fi
@@ -246,7 +246,7 @@ Expected: `BASH: pass=43 fail=0 FAILED:` + `Ran 120 tests ... OK (skipped=1)`.
 
 ```bash
 set -u
-REPO=/Users/jeonghokim/Downloads/devbrew
+REPO=<레포 루트>
 WORK="${CLAUDE_JOB_DIR:-/tmp}/tmp/sd-probe"
 rm -rf "$WORK" || exit 1
 mkdir -p "$WORK" || exit 1
@@ -379,7 +379,7 @@ for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
         print(sid); break
 PY
 )"
-TR="$HOME/.claude/projects/-Users-jeonghokim-Downloads-devbrew/$SID.jsonl"
+TR="$HOME/.claude/projects/-Users-<이름>-Downloads-devbrew/$SID.jsonl"
 echo "SID=$SID"; test -f "$TR" && echo "transcript found" || echo "transcript MISSING"
 grep -o '"name":"[A-Za-z0-9_-]*"' "$TR" | sort | uniq -c | sort -rn | head -20
 ```
@@ -457,7 +457,7 @@ sidechain 구분이 불가하면(트랜스크립트 스키마 차이) **P3를 �
 - [ ] **Step 7: 임시 하니스 폐기 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 rm -rf "${CLAUDE_JOB_DIR:-/tmp}/tmp/sd-probe"
 git status --short   # 감사 문서 1개(+ 인덱스)만 보여야 한다. plugins/ 변경 0건.
 git add docs/audits/2026-07-27-spec-distill-zero-tool-probe.md docs/audits/README.md
@@ -1605,7 +1605,7 @@ Expected: (a)~(d) 각각 `1` 이상, 마지막 `OK`.
 - [ ] **Step 6: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/scripts/brief_review_state.py \
         plugins/spec-distill/tests/test_brief_review_state.py
 git commit -m "feat(spec-distill): brief 리뷰 state 모듈 — 전이 경계값(==2) clamp + degradation record 4필드"
@@ -2068,7 +2068,7 @@ Expected: (a)~(d) 각각 `1` 이상, 마지막 `OK`.
 - [ ] **Step 6: 기존 스위트 회귀 확인 (`merge_review.py` import 부작용 없음)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests
+cd plugins/spec-distill/tests
 python3 -m unittest discover -s . -p "test_*.py" -t . 2>&1 | tail -3
 ```
 Expected: `OK` — 총 테스트 수가 baseline 120에서 신규만큼 증가.
@@ -2076,7 +2076,7 @@ Expected: `OK` — 총 테스트 수가 baseline 120에서 신규만큼 증가.
 - [ ] **Step 7: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/scripts/merge_brief_review.py \
         plugins/spec-distill/tests/test_merge_brief_review.py
 git commit -m "feat(spec-distill): 충실도 병합 — fail-closed 합집합 + codex binding + 판정불가 fail-closed"
@@ -4564,7 +4564,7 @@ PY
 - [ ] **Step 7: 전체 스위트 실행 (최종 회귀 확인)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 pass=0; fail=0; failed=""
 for t in plugins/spec-distill/tests/test_*.sh; do
   if bash "$t" >/dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); failed="$failed $(basename "$t")"; fi

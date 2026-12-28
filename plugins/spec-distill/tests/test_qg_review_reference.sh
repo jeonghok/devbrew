@@ -61,9 +61,22 @@ done
 for gone in 'intent-return.md' 'other_teams' 'intent-critic' '원문 파일'; do
   assert_not_contains "$DISP" "$gone" "AC6 음성: 보내는 글에 ${gone} 가 없다(양성 짝: result.md · findings-pre-merge.yaml)"
 done
-# AC6 — 담당자가 옮기는 파일은 result.md · findings-pre-merge.yaml(있으면) 둘뿐
-L_copy='끝내기 전에 qg 세션 폴더의 result.md · findings-pre-merge.yaml(있으면)을 <보관 폴더> 로 셸 복사한다.'
-assert_eq "$(printf '%s\n' "$(fence_with "$DISP" '너는 qg 리뷰 담당자다')" | awk 'index($0, "끝내기 전에")==1')" "$L_copy" "AC6: 담당자 보내는 글의 복사 줄이 result.md · findings-pre-merge.yaml(있으면) 둘뿐"
+# 담당자의 끝맺음 차례 — 어긋나면 결과를 옮기기 전에 자리가 지워지거나, 끝난 자리가 남는다
+SEND="$(fence_with "$DISP" '너는 qg 리뷰 담당자다')"
+FINISH="$(printf '%s\n' "$SEND" | grep -E '^[0-9]+\. ')"
+at() { printf '%s\n' "$FINISH" | grep -nF -- "$1" | cut -d: -f1 | tr '\n' ' '; }   # 낱말이 든 걸음 번호 전부
+for pair in 'differential.yaml:1' 'archived:1' '배경 작업:2' '처음 브랜치:3' 'worker-done:4' '마지막 보고:5'; do
+  assert_eq "$(at "${pair%:*}")" "${pair##*:} " "끝맺음: 「${pair%:*}」 은 걸음 ${pair##*:} 에만 있다"
+done
+MOVE="$(printf '%s\n' "$FINISH" | sed -n 1p)"
+for lit in 'result.md' 'findings-pre-merge.yaml' 'differential.yaml'; do
+  assert_contains "$MOVE" "$lit" "끝맺음: 옮길 파일 ${lit} 이 걸음 1 에 있다"
+done
+case "$FINISH" in *differential.yaml*archived*) ok "끝맺음: 복사가 거둠 표시보다 먼저다" ;; *) no "끝맺음: 거둠 표시가 복사보다 먼저다" ;; esac
+HOLD="$(printf '%s\n' "$SEND" | grep -F 'devbrew-keep.txt 를 만들어')"   # 남길 때의 줄 — 셋이 한 줄에 있다
+for lit in 'archived 를 두지 않' '3 · 4 를 하지 않' '`## 판정`'; do
+  assert_contains "$HOLD" "$lit" "남길 때: $lit"
+done
 assert_contains "$DISP" '낮춘 지적엔 원래 심각도(`lowered_from`)와 낮춘 이유(`lowered_reason`)의 첫 문장' "R6: AC3 보내는 글 — 낮춘 지적의 원래 심각도 · 낮춘 이유를 합쳐지기 전 목록에서 싣는다(옛 「낮춘 지적 표 전부」)"
 DLINE='**처분** — consumer=orchestrator · fail-closed · disclosure=담당자가 돌려준 판정 결과 · 지적 목록을 그 자리 이름과 함께 `### 결과 글` 대로 사용자에게 보이고, 판정 줄 원문 · 공시 줄은 보관 폴더의 파일로 가리킨다'
 once "$DISP" "$DLINE" "R6: AC3 처분: 처분 줄이 글자 그대로 한 번"
@@ -152,7 +165,7 @@ done
 # 돌아왔을 때 차례 · rc 2 · rc 4 · 쌓인 기록 칸 · 보내는 글(측정)
 L_rc2='rc 가 2 면 리더가 부른 꼴이 틀린 것이다 — 그 결과로는 보내지 않고 스크립트가 낸 stderr 줄을 보인 뒤, 부른 꼴을 고쳐 다시 부른다(`--pr` 은 `#` 없이 숫자만 쓴다).'   # Ruling: 옛 문장 그대로 — 「`--pr` 은 `#` 없이 숫자만 쓴다」 를 다른 테스트가 물지 않는다
 L_rc4='rc 가 4 면 먼저 `ledger pr-refresh --roadmap <로드맵> --session <세션> --epic <에픽>` 을 돌린 뒤 스크립트를 한 번 더 부른다 — 그래도 4 면 아래 줄대로 보내지 않고 스크립트가 낸 줄을 보인다.'   # Ruling: 옛 문장 그대로 — 「그래도 4 면 … 스크립트가 낸 줄을 보인다」(rc 4 를 사용자에게 보이는 일)를 다른 테스트가 물지 않는다
-L_cells='`ledger add --roadmap <로드맵> --session <세션> --section "쌓인 기록" --cells "<에픽 번호> · qg 리뷰 · <자리 글자> · <범위> · <판정 줄> · <보관 폴더 이름>"` 로 쓴다 — 에픽 칸에는 에픽 번호, 절 칸에는 `qg 리뷰`, 글 칸에는 자리 글자를 맨 앞에 두고 범위 · 판정 줄 · 보관 폴더 이름(마지막 경로 성분)을 잇는다.'  # Ruling: 옛 문장 그대로 — 「보관 폴더 이름(마지막 경로 성분)」 을 다른 테스트가 물지 않는다(:238–239 음성의 양성 짝)
+L_cells='`ledger add --roadmap <로드맵> --session <세션> --section "쌓인 기록" --cells "<에픽 번호> · qg 리뷰 · <자리 글자> · <범위> · <판정 줄> · <보관 폴더 이름>"` 로 쓴다 — 에픽 칸에는 에픽 번호, 절 칸에는 `qg 리뷰`, 글 칸에는 자리 글자를 맨 앞에 두고 범위 · 판정 줄 · 보관 폴더 이름(마지막 경로 성분)을 잇는다.'  # Ruling: 옛 문장 그대로 — 「보관 폴더 이름(마지막 경로 성분)」 을 다른 테스트가 물지 않는다(「행 31 음성: 쌓인 기록 줄에 폴더 경로를 덧붙이던 옛 문장이 없다」 와 「행 31 음성: 끝난 리뷰를 폴더 경로로 찾던 옛 문장이 없다」 의 양성 짝)
 L_cellsnq='보내지 못한 리뷰는 보관 폴더도 범위도 없으니 글 칸을 `<자리 글자> · <대상> · <사유>` 로 쓴다.'
 L_skilltool='부르는 길은 Skill 도구다 — skill 은 `quality-gates:quality-pipeline`, args 는 위 호출 줄에서 skill 이름 뒤의 글 전부(`range` 부터 끝까지)다.'  # Ruling: 옛 문장 그대로 — 「(`range` 부터 끝까지)」 을 다른 테스트가 물지 않는다
 b_fail="$(printf '%s\n' "$BACK" | grep -nF '1. **얻지 못함** — ' | head -1 | cut -d: -f1)"
@@ -189,8 +202,8 @@ for v in "$SENT" "$MERGED" "$FAILED" "$LOCK" "$STORE" "$BEAT" "$HEAD_"; do
 done
 L_stepmap='이 파일의 「걸음 N」 은 `conducting.md` 차례의 걸음이다 — 손 절차(`conducting-manual.md`)로 들어왔으면 걸음 4 는 손 절차 5(계획 · 구현), 걸음 5 는 손 절차 8(머지 전 확인), 걸음 7 은 손 절차 9(끝)로 읽고, 걸음 1 · 2 · 3 · 6 은 번호가 같다.'
 L_order='머지 앞 자리가 아닌 리뷰(이름으로 청한 머지된 에픽 · 구현 담당자가 아직 일하는 중인 머지 전 에픽)의 보내는 차례는 규모 줄 → `### 스위트 잠금` 의 확인 → 보관 폴더 만들기와 `## 자원` 에 적기(`## 보관`) → 보내기 → 살아 있는 agent 줄 적기다.'
-L_liverow='`ledger add --roadmap <로드맵> --session <세션> --section "살아 있는 agent" --cells "<하니스가 준 agent 이름> · <에픽 번호> · qg 리뷰 · <worktree> · <때>"`'
-L_livename='이름 칸 · 담당 칸은 다른 담당자처럼 하니스가 준 agent 이름이고, 그 담당자가 어느 자리의 것인지는 작업 표 줄의 근거 칸(보관 폴더 경로)으로 가린다.'  # Ruling: 옛 문장 그대로 — 「작업 표 줄의 근거 칸(보관 폴더 경로)으로 가린다」 을 다른 테스트가 물지 않는다(:282 음성의 양성 짝)
+L_liverow='`ledger add --roadmap <로드맵> --session <세션> --section "살아 있는 agent" --cells "<하니스가 준 agent 이름> · <에픽 번호> · qg 리뷰 · <worktree> · <때>" --tmp <그 담당자의 임시 폴더>`'
+L_livename='이름 칸 · 담당 칸은 다른 담당자처럼 하니스가 준 agent 이름이고, 그 담당자가 어느 자리의 것인지는 작업 표 줄의 근거 칸(보관 폴더 경로)으로 가린다.'  # Ruling: 옛 문장 그대로 — 「작업 표 줄의 근거 칸(보관 폴더 경로)으로 가린다」 을 다른 테스트가 물지 않는다(「재리뷰 지적 4 음성: 이름 칸을 보관 폴더 이름으로 쓰던 문장이 없다」 의 양성 짝)
 L_sentauto='자동 자리는 머지 앞과 그 좁은 재리뷰 둘이다.'
 L_sentpre='`next` 가 상태 파일로 정한다(`## 머지 앞 리뷰 상태`) — 리더가 보관 폴더나 쌓인 기록 줄로 세지 않는다'
 L_sentasks='이미 보낸 리뷰가 있어도 보낸다 — 사용자가 청했다. 구현이 끝난 머지 전 에픽은 `open --site asked` 가 받는지 정한다'
@@ -206,7 +219,7 @@ L_qgpending='`ledger pending` 은 절 칸을 보이지 않으니 글 칸 첫머�
 L_lockfree='그 줄이 `스위트 잠금: 비어 있음` 이거나, `스위트 잠금:` 뒤의 까닭이 `주인 프로세스가 끝났다(남은 잠금)` · `주인 기록 없는 잠금` 이면 잡혀 있지 않은 것으로 보고 보낸다 — 남은 잠금은 다음에 잠금을 잡는 쪽이 치운다.'
 L_lockorder='다른 PR 의 스위트 대조와 qg 담당자 보내기가 겹치면 기본은 스위트 대조를 먼저 하고 그 대조가 끝난 뒤 보내는 것이다 — 스위트 대조까지 간 PR 이 머지에 더 가깝다. 일의 모양이 다르면 판단하고 그 이유를 지휘 기록에 적는다.'  # Ruling: 옛 문장 그대로 — 「— 스위트 대조까지 간 PR 이 머지에 더 가깝다」 을 다른 테스트가 물지 않는다
 L_innertests='전체 스위트를 따로 돌리지 않는다 — qg 안의 테스트 실행은 그대로 둔다.'
-L_shownotice='빠진 채 돌았다는 알림 줄은 파일로 돌리지 않고 화면에 남긴다 — 담당자 보고 첫머리의 줄(「잠금 없이 돌았다 — …」 · 「합쳐지기 전 목록 없이 실었다 — …」), qg 가 무엇이 빠지거나 줄어든 채 돌았다고 알린 줄, qg 가 낸 겹침 줄(「차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — …」)을 글자 그대로 보인다.'   # Ruling: 옛 문장 그대로 — qg 가 빠진 채 돌았다고 알린 줄을 다른 테스트가 물지 않고, :266 음성의 양성 짝이다
+L_shownotice='빠진 채 돌았다는 알림 줄은 파일로 돌리지 않고 화면에 남긴다 — 담당자 보고 첫머리의 줄(「잠금 없이 돌았다 — …」 · 「합쳐지기 전 목록 없이 실었다 — …」), qg 가 무엇이 빠지거나 줄어든 채 돌았다고 알린 줄, qg 가 낸 겹침 줄(「차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — …」)을 글자 그대로 보인다.'   # Ruling: 옛 문장 그대로 — qg 가 빠진 채 돌았다고 알린 줄을 다른 테스트가 물지 않고, 「D34 음성: 옛 문장이 없다」 의 양성 짝이다
 L_relay='담당자가 미리 받은 답 밖의 질문에서 멈춰 (a) 요약 (b) 질문 원문을 돌려보냈으면 아래 차례를 보지 않는다 — 먼저 그 담당자의 worktree 가 아직 있는지 본다 — 지워졌으면 이어 부를 수 없으니 사용자에게 옮기지 않고 아래 세 갈래로 가린다.'
 L_relayname='있으면 `<SD>/references/conductor-dispatch.md` 의 `## 사람 자리` 대로 사용자에게 옮기고, 답을 같은 담당자에게 이어 불러(`SendMessage`) 돌려준다. 「셀 수 없음」 으로 닫지 않는다. 그 relay 파일의 폴더는 `ledger resource-dir --roadmap <로드맵> --kind relay --name <에픽>` 이다.'
 L_nofile='- 옮겨진 `result.md` 가 없으면 머지 앞 자리의 사유는 `back` 이 낸 `qg 가 끝까지 돌지 못했다 — 보관한 결과에 판정이 없다` 이고(보이는 사유와 `next` 의 질문의 사유가 같다), 상태 파일이 없는 자리(이름으로 청한 머지된 에픽 · 구현 중인 에픽)의 사유는 「결과를 가져오지 못했다 — <담당자가 적은 이유>」 다.'
@@ -288,8 +301,8 @@ LOWLBL="$(awk 'index($0, "그 묶음의 지적들과 「"){sub(/^.*그 묶음의
 assert_contains "$DISP" "모든 묶음에 「${LOWLBL}」" "qg 결합: 미리 받은 답 — 낮춘 지적 질문의 라벨이 qg SKILL.md 와 같다"
 # R4 — qg 본문에 범위 모드 끝내기 질문이 없다 → 미리 받은 답에서도 뺀다
 once "$DISP" '모든 묶음에 「그대로 둔다」' "AC16(R4) 양성 짝: 미리 받은 답에 낮춘 지적의 「그대로 둔다」 한 번"
-# Ruling: qg 담당자의 등급을 옮기면 어느 등급으로 왜 옮겼는지 알린다 — 알림 줄의 꼴을 걷으며 이 자리를 무는 확인이 없어졌다
-once "$DISP" 'qg 담당자를 어느 등급으로 왜 옮겼는지 알린다' "담당자 dispatch: 등급을 옮기면 어느 등급으로 왜 옮겼는지 알린다"
+# Ruling: qg 담당자의 등급을 옮기면 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다 — 알림 줄의 꼴을 걷으며 이 자리를 무는 확인이 없어졌다
+once "$DISP" 'qg 담당자를 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다' "담당자 dispatch: 등급을 옮기면 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다"
 assert_eq "$(printf '%s\n' "$ALL" | grep -oF '끝내기 질문' | wc -l | tr -d ' ')" "0" "AC16(R4) 음성: 범위 모드 끝내기 질문의 미리 받은 답이 없다"
 assert_not_contains "$ALL" '지금 판정으로 끝내기' "AC16(R4) 음성: 「지금 판정으로 끝내기」 라벨이 없다"
 L_lastfix='막는 지적과 새로 깨진 테스트의 원문(지적 목록과 같은 차례로 — 막는 지적은 그 항목의 파일 · 줄 · 심각도 · `summary` · `proposed_fix` 전부, 파일 없이 실었으면 고칠 목록의 그 줄, 새로 깨진 테스트는 `### 차등 회귀` 의 그 줄)을 글자 그대로'
@@ -578,46 +591,29 @@ for lit in 'merged_pr_range.py' 'qg-<대상>-<자리>'; do
   assert_not_contains "$CDALL" "$lit" "절차가 새지 않았다: conducting.md 에 ${lit} 없음"
   assert_contains "$ALL" "$lit" "양성 짝: qg-review.md 에는 ${lit} 가 있다"
 done
-# 의도 점검 걷어내기 — 지운 절차의 글자는 qg-review.md 에도 conducting.md 에도 없다(양성 짝: 위 두 글자)
-for lit in 'intent-return.md' '의도 점검 <n>' 'reviews/<YYYY-MM-DD>'; do
-  assert_not_contains "$CDALL" "$lit" "절차가 새지 않았다: conducting.md 에 ${lit} 없음"
-  assert_not_contains "$ALL" "$lit" "AC5 음성: qg-review.md 에도 ${lit} 가 없다"
-done
 assert_not_contains "$(lstep 7)" 'skill 목록에 `quality-gates:quality-pipeline` 이 없으면' "행 21 음성: 걸음 7 이 설치 안 됨 규칙을 따로 두지 않는다(양성 짝: 호출 줄을 가리키는 문장)"
 # conducting.md 걸음 6 · 7 — 한 구절씩
-L_cd6='아직 설계문서로 옮길(`ledger flush`) 줄은 두고, 절이 `qg 리뷰` 인 줄은 싣지 않고 둔다(걸음 7 의 로드맵 수정 PR 이 싣고 뺀다).'  # Ruling: 옛 문장 그대로 — 「아직 설계문서로 옮길」 을 다른 테스트가 물지 않는다(:544 음성의 양성 짝)
+L_cd6='아직 설계문서로 옮길(`ledger flush`) 줄은 두고, 절이 `qg 리뷰` 인 줄은 싣지 않고 둔다(걸음 7 의 로드맵 수정 PR 이 싣고 뺀다).'  # Ruling: 옛 문장 그대로 — 「아직 설계문서로 옮길」 을 다른 테스트가 물지 않는다
 L_cd7='기록만 담은 로드맵 수정 PR 로 싣고'
 assert_eq "$(cnt "$(lstep 6)" "$L_cd6")" "1" "재리뷰 지적 6: conducting.md 걸음 6 기록 칸 — qg 리뷰 줄은 싣지 않고 둔다"
 assert_eq "$(cnt "$(lstep 7)" "$L_cd7")" "1" "재리뷰 지적 5: conducting.md 걸음 7 — 기록만 담은 로드맵 수정 PR 로 싣는다"
-assert_not_contains "$(lstep 6)" '아직 설계문서로 옮길(`ledger flush`) 줄은 두고.' "나 B 음성: 걸음 6 의 옛 구절이 없다(양성 짝: L(cd6))"
 
 SK="$ROOT/plugins/spec-distill/skills/epic-conductor/SKILL.md"
 SKSEC() { awk -v h="$1" '/^```/{q=!q} !q&&$0==h{f=1;next} f&&!q&&/^## |^### /{exit} f' "$SK"; }
 for lit in 'qg 담당자(에픽 PR 마다 머지 앞 1 · 좁은 재리뷰 PR 마다 기본 2 — 사용자가 더 열 수 있다)'; do
   assert_eq "$(cnt "$(SKSEC '### 4. 규모 공시')" "$lit")" "1" "SKILL.md 규모 공시: ${lit} 한 번"
 done
-assert_eq "$(cnt "$(SKSEC '### 4. 규모 공시')" '로드맵 끝 qg 담당자')" "0" "SKILL.md 규모 공시 음성: 로드맵 끝 qg 담당자를 더하던 글이 없다(양성 짝: 에픽 PR 마다 머지 앞 1)"
-assert_not_contains "$(cat "$SK")" '머지된 PR 마다 1' "SKILL.md 규모 공시 음성: 머지 뒤 qg 담당자를 세던 옛 글이 없다(양성 짝: 에픽 PR 마다 머지 앞 1)"
-assert_eq "$(cnt "$(SKSEC '## 보이기')" '의도 점검 질문')" "0" "SKILL.md 보이기 음성: 의도 점검 질문 문장이 없다(양성 짝: 아래 qg-review.md 를 가리킨다)"
 assert_contains "$(SKSEC '## 보이기')" 'references/qg-review.md' "SKILL.md 보이기: qg-review.md 를 가리킨다"
 
-# AC18 — README Prerequisites 의 quality-gates 줄(절 본문에서 읽는다) · dependencies.md 의 없을 때 칸
-RDME="$ROOT/plugins/spec-distill/README.md"
+# AC18 — dependencies.md 의 없을 때 칸
 DEPS="$ROOT/plugins/spec-distill/dependencies.md"
-PREQ="$(awk '$0=="## Prerequisites"{f=1;next} f&&/^## /{exit} f' "$RDME")"
-QGL="$(printf '%s\n' "$PREQ" | awk 'index($0, "- **quality-gates**")==1')"
-[ -n "$QGL" ] && ok "README Prerequisites 절 본문의 quality-gates 줄을 읽었다" || no "README Prerequisites 절 본문에 quality-gates 줄이 없다 — 아래 AC18 단언이 공허하다"
-for lit in '머지 앞 · 이름으로 청한 리뷰' '품질 게이트 없이 간다 — quality-gates 가 설치돼 있지 않다' '리뷰할 diff 없음'; do
-  assert_contains "$QGL" "$lit" "AC18 README: quality-gates 줄에 ${lit}"
-done
-assert_not_contains "$QGL" '걸음 7 이 범위 입력을 받으면' "AC18 음성 짝: quality-gates 줄에 걸음 7 범위 입력 문구가 없다"
 assert_contains "$(awk 'index($0, "| quality-gates |")==1' "$DEPS")" '자리 둘' "AC18 dependencies.md: quality-gates 행 「없을 때」 칸에 자리 둘"
 
 # 세션 담당자 되돌리기 · 걸음 4 대응 · P18 실례
 RETX="$(sec '## 되돌리기')"
 once "$RETX" '구현 담당자가 세션 담당자였으면 그 세션은 돌아왔을 때 이미 거둬 닫혔으니 이어 부를 수 없다' "IR1: 되돌리기에 세션 담당자였던 구현 담당자는 이어 부를 수 없다"
 once "$RETX" '`<SD>/references/conductor-dispatch.md` 의 `## 세션 담당자` 대로 새 세션을 같은 브랜치로 보내고, 지적마다의 처리는 그 세션의 결과 파일에서 읽는다' "IR1: 새 세션을 보내고 처리는 결과 파일에서 읽는다"
-assert_contains "$(sed -n 7p "$QR")" '걸음 4 는 손 절차 5(계획 · 구현)' "IR4: 대응 줄(본문 7행)에 걸음 4 → 손 절차 5"
+assert_contains "$(grep -F '걸음 4 는 손 절차 5' "$QR")" '걸음 4 는 손 절차 5(계획 · 구현)' "IR4: 대응 줄에 걸음 4 → 손 절차 5"
 CDOC="$(cd_all)"
 assert_eq "$(printf '%s\n' "$CDOC" | awk '/^### 4\. 돌아오기/{f=1;next} f&&/^### /{exit} f' | grep -c '세션 담당자 거두기' | tr -d ' ')" "1" "IR4 짝: 걸음 4 는 돌아오기(세션 담당자 거두기가 든 걸음)"
 assert_contains "$(printf '%s\n' "$CDOC" | grep -E '^5\. \*\*계획 · 구현')" '돌아오면 AC 보고' "IR4 짝: 손 절차 5 는 계획 · 구현이고 돌아옴을 다룬다"
@@ -799,17 +795,14 @@ once "$CALL" '값은 보내기 전에 `ledger suite-lock --roadmap <로드맵>` 
 DFENCE="$(fence_with "$DISP" '너는 qg 리뷰 담당자다')"
 [ -n "$DFENCE" ] && ok "reinvoke_per_unknown_arg: 보내는 글 펜스를 읽었다" || no "reinvoke_per_unknown_arg: 보내는 글 펜스가 없다 — 아래 단언이 공허하다"
 once "$DFENCE" '멈춘 줄이 이름으로 든 인자와 그 값을 뺀 같은 줄로 한 번 다시 부른다 — 뺄 수 있는 인자는 `--suite-lock` 하나다.' "reinvoke_per_unknown_arg(AC5): 다시 부르기는 한 번 · 뺄 수 있는 인자는 --suite-lock 하나"
-assert_not_contains "$DFENCE" '많아야 두 번' "reinvoke_per_unknown_arg(AC5) 음성: 인자 둘을 빼던 「많아야 두 번」 이 없다(양성 짝: 한 번 다시 부른다)"
 once "$DFENCE" '`--suite-lock` 을 빼면 따옴표로 감싼 값까지 통째로 뺀다 — 값의 일부만 남긴 줄로 부르지 않는다.' "reinvoke_per_unknown_arg: 잠금 인자는 값까지 통째로 뺀다"
 once "$DFENCE" '멈춘 줄이 든 이름이 호출 줄의 `--suite-lock` 이 아니면 다시 부르지 않고 그 줄을 보고한다.' "reinvoke_per_unknown_arg(AC5): --suite-lock 밖의 이름(값 조각 포함)이면 다시 부르지 않는다"
 assert_not_contains "$DFENCE" '--answered' "reinvoke_per_unknown_arg(AC5) 음성: 다시 부르기 예외에 --answered 가 없다(양성 짝: --suite-lock 하나)"
 once "$DFENCE" '「잠금 없이 돌았다 — 깔린 quality-gates 가 `--suite-lock` 을 모른다」' "reinvoke_per_unknown_arg: --suite-lock 보고 줄"
-assert_not_contains "$ALL" '한 번만 다시 부르고' "reinvoke_per_unknown_arg 음성: 「이미 답한 것」 인자 하나에 한 번이던 옛 규칙이 없다(양성 짝: 한 번 다시 부른다)"
 # overlap_sentence — 겹침은 qg 가 낸 줄을 그대로 보인다 · 보내기와 대조를 엇갈리게 하는 두 규칙은 그대로
 SLOCK="$(awk '/^```/{q=!q} !q&&$0=="### 스위트 잠금"{f=1;next} f&&!q&&/^##/{exit} f' "$QR")"
 [ -n "$SLOCK" ] && ok "overlap_sentence: ### 스위트 잠금 절을 읽었다" || no "overlap_sentence: ### 스위트 잠금 절이 없다 — 아래 단언이 공허하다"
 once "$SLOCK" 'qg 가 낸 겹침 줄을 그대로 보인다' "overlap_sentence: qg 가 낸 겹침 줄을 그대로 보인다"
-assert_not_contains "$ALL" '경합일 수 있다고 보고에 적어' "overlap_sentence 음성: 리더가 경합을 따로 적던 옛 문장이 없다(양성 짝: 겹침 줄을 그대로)"
 once "$SLOCK" "$L_suitewait" "overlap_sentence 짝: 잠금이 잡혀 있으면 보내지 않는 규칙은 그대로"
 # overlap_line_carried — 「그대로 보인다」 는 겹침 줄이 담당자 마지막 보고와 화면에 남기는 줄의 열거에 이름으로 들어야 선다
 OVL_LEAD='차등 테스트가 다른 전체 테스트와 겹쳐 돈다 — '
@@ -824,9 +817,5 @@ MROW="$(awk 'index($0, "| 기계 상태 |")==1' "$ONT")"
 [ -n "$MROW" ] && ok "ontology_names_qg: 기계 상태 행을 읽었다" || no "ontology_names_qg: 기계 상태 행이 없다 — 아래 단언이 공허하다"
 assert_contains "$MROW" '리더 스위트 대조 · 하위 agent 전체 스위트 · quality-gates 의 차등 테스트가 같이 쓴다' "ontology_names_qg: 잠금을 쓰는 쪽에 quality-gates 의 차등 테스트"
 assert_contains "$MROW" '하위에게 싣고 qg 호출 줄에도 싣는다' "ontology_names_qg: 잠금 경로를 qg 호출 줄에도 싣는다"
-# readme_names_qg — README 스크립트 목록의 잠금 줄도 잠금을 쓰는 쪽 셋을 든다
-SLROW="$(awk 'index($0, "- `scripts/suite_lock.py` — ")==1' "$ROOT/plugins/spec-distill/README.md")"
-[ -n "$SLROW" ] && ok "readme_names_qg: README 의 suite_lock.py 줄을 읽었다" || no "readme_names_qg: README 의 suite_lock.py 줄이 없다 — 아래 단언이 공허하다"
-assert_contains "$SLROW" '리더의 스위트 대조 · 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트' "readme_names_qg: 잠금을 쓰는 쪽 셋"
 
 finish

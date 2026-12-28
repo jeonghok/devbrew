@@ -609,7 +609,7 @@ repo_claims:
     path: "plugins/spec-distill/skills/context-build/SKILL.md"
     anchor: "결정은 위 규칙대로 같은 호출에 묶을 수 있다 — 되묻기는 직전 답에 기대므로 묶지 않는다. landscape·"
     line: 209
-    claim: "[337-본문-이유열넷-01] 남아 있음 — 열넷 목록은 git 밖 파일 /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-af86ce5b6a0b7f307/.claude/tmp/f5-plan3/pr-body.md 45-62행에서 찾았다(그때 줄 212 · 남김-지시). 이 이유 구절은 지금도 있고 test_open_research.sh:68 이 그 문장을 글자로 문다. 닿는 파일: plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/tests/test_open_research.sh"
+    claim: "[337-본문-이유열넷-01] 남아 있음 — 열넷 목록은 git 밖 파일 .claude/tmp/f5-plan3/pr-body.md 45-62행에서 찾았다(그때 줄 212 · 남김-지시). 이 이유 구절은 지금도 있고 test_open_research.sh:68 이 그 문장을 글자로 문다. 닿는 파일: plugins/spec-distill/skills/context-build/SKILL.md, plugins/spec-distill/tests/test_open_research.sh"
     touches: []
     decides: []
   - id: RC26
@@ -798,7 +798,7 @@ repo_claims:
     claim: "[337-본문-표대조] 달라짐 — `## 미룸` 표에서 받는 곳이 #337 인 행은 29개(477-485 · 487-493 · 494-499 · 501-507)이고 모두 이슈 사본(9-47행의 16 + 53-77행의 13)에 있다. 다만 495행(check-path 종료 코드 3)만 설계문서 쪽이 길다. 사본 55행에 없는 「같은 §7 확인의 path-inside 거절도 같은 사유 줄로 같은 길 둘에 간다 — 링크 성분은 레포 배치 탓일 수 있어 두 길로는 풀리지 않는다(커밋 펜스는 「확인한 뒤 직접 커밋하라」)」 가 더해져 있다. 닿는 파일: plugins/spec-distill/scripts/roadmap_draft_entry.py, plugins/spec-distill/skills/roadmap-draft/SKILL.md"
     touches: []
     decides: [OQ8]
-unanswered: "사본 53-77행의 「계획 4 가 더한 행」 13개는 질문 범위(9-47행) 밖이라 상태를 읽지 않았다. Law 1 항목의 「지휘 로드맵 R5 에 알린다」 를 했는지도 레포 글로 확인하지 못했다. 이유 문장 열넷의 목록은 레포 안에 없고, git 밖의 PR #335 본문 초안(/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-af86ce5b6a0b7f307/.claude/tmp/f5-plan3/pr-body.md 45-62행)에서 찾았다."
+unanswered: "사본 53-77행의 「계획 4 가 더한 행」 13개는 질문 범위(9-47행) 밖이라 상태를 읽지 않았다. Law 1 항목의 「지휘 로드맵 R5 에 알린다」 를 했는지도 레포 글로 확인하지 못했다. 이유 문장 열넷의 목록은 레포 안에 없고, git 밖의 PR #335 본문 초안(.claude/tmp/f5-plan3/pr-body.md 45-62행)에서 찾았다."
 ```
 
 결과는 모두 51개입니다(사용자가 정한 것 3 · 미룸 사본 16행을 자리마다 나눈 44 · 표 대조 1 · 그 밖은 위 목록 그대로).
@@ -1038,15 +1038,15 @@ unanswered: "약한 락④ 「몇 부분 문자열 락」 은 정본이 어느 �
   - 같은 파일 205행이 리뷰 기준 ③ 문장을 문다.
   - 같은 파일 207행이 coverage-mapper 의 데이터 문장 글자를 문다.
 - 주요 파일:
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/scripts/raw_source.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/scripts/roadmap_draft_entry.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/scripts/repo_defaults.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/scripts/build_brief_bundle.py
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/reviewing-brief/SKILL.md
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/SKILL.md
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/context-build/references/finishing.md
-  - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/agents/coverage-mapper.md
+  - plugins/spec-distill/scripts/raw_source.py
+  - plugins/spec-distill/scripts/roadmap_draft_entry.py
+  - plugins/spec-distill/scripts/repo_defaults.py
+  - plugins/spec-distill/scripts/build_brief_bundle.py
+  - plugins/spec-distill/skills/reviewing-brief/SKILL.md
+  - plugins/spec-distill/skills/roadmap-draft/SKILL.md
+  - plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
+  - plugins/spec-distill/skills/context-build/references/finishing.md
+  - plugins/spec-distill/agents/coverage-mapper.md
 ~~~~
 
 ### 조사 4 — repo-researcher · R1 · 묶음 1
@@ -1601,8 +1601,8 @@ unanswered: "아래 다섯은 레포가 답하지 못했다. (1) 사용자가 �
 ```
 
 ### 읽은 파일 가운데 이 작업 트리 밖의 것
-- E2 계획 2 브랜치 worktree 의 설계 사본: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/leader-clear-resume/docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md
-- E2 계획 2 브랜치 worktree 의 계획: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/leader-clear-resume/docs/superpowers/plans/2026-11-29-leader-step-guides-plan2.md
+- E2 계획 2 브랜치 worktree 의 설계 사본: docs/superpowers/specs/2026-11-24-leader-step-guides-restart-design.md
+- E2 계획 2 브랜치 worktree 의 계획: docs/superpowers/plans/2026-11-29-leader-step-guides-plan2.md
 - 이 둘은 머지되지 않은 브랜치의 작업 트리 사본이다. 기본 브랜치의 사실로 쓰기 전에 다시 확인해야 한다.
 
 ### 다시 확인할 때 참고할 것
@@ -1848,15 +1848,15 @@ unanswered: "#267 의 5 · 6 · 8 · 9 · 11 · 12 · 14 · 16번은 #346 으로
 - **#277:** 여전히 0건입니다. 다만 고칠 바탕이 리뷰어 칸 경로 · 끝 값 계약으로 바뀌었습니다.
 
 읽은 핵심 파일:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/shared/codex/codex_findings_to_yaml.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/plugin-audit/scripts/codex_audit_to_json.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/scripts/gh_repo.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/scripts/interview_state.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/shared/docreview/scripts/docreview_state.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/scripts/roadmap_status.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/shared/suite-lock/suite_lock.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/quality-gates/scripts/with-suite-lock.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/quality-gates/skills/quality-pipeline/SKILL.md
+- shared/codex/codex_findings_to_yaml.py
+- plugins/plugin-audit/scripts/codex_audit_to_json.py
+- plugins/spec-distill/scripts/gh_repo.py
+- plugins/spec-distill/scripts/interview_state.py
+- shared/docreview/scripts/docreview_state.py
+- plugins/spec-distill/scripts/roadmap_status.py
+- shared/suite-lock/suite_lock.py
+- plugins/quality-gates/scripts/with-suite-lock.sh
+- plugins/quality-gates/skills/quality-pipeline/SKILL.md
 ~~~~
 
 ### 조사 8 — repo-researcher · R1 · 묶음 1
@@ -2513,12 +2513,12 @@ Sources:
 - [Do Small Code Changes Merge Faster? (arXiv 2203.05045)](https://arxiv.org/pdf/2203.05045)
 
 관련 파일:
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/tests/test_finish_pr_merge.sh
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/docs/testing.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/scripts/legacy_names.py
-- /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/E5.md
+- plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
+- plugins/spec-distill/tests/test_finish_pr_merge.sh
+- docs/testing.md
+- docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md
+- plugins/spec-distill/scripts/legacy_names.py
+- docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/E5.md
 ~~~~
 
 - 확인 RC232 — 확인 — plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md#**머지 뒤.** 머지가 확인되면 언제나 지휘자를 부르는 명령 줄을 보이고 턴을 끝낸다 (줄 3) — 같은 문단이 「머지 뒤 origin 을 받지 못했다」 줄을 함께 보이게 한다는 주장과 일치 (조사 10 의 RC1)
@@ -2695,12 +2695,12 @@ repo_claims:
     decides: [OQ6]
 ```
 
-모든 경로는 레포 루트 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/` 기준입니다. 핵심 파일:
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/SKILL.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/references/proceed-gate.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/references/conducting-resume.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/tests/test_finish_pr_merge.sh`
+모든 경로는 레포 루트 `.claude/worktrees/issue-337-followup/` 기준입니다. 핵심 파일:
+- `plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md`
+- `plugins/spec-distill/skills/roadmap-draft/SKILL.md`
+- `plugins/spec-distill/references/proceed-gate.md`
+- `plugins/spec-distill/references/conducting-resume.md`
+- `plugins/spec-distill/tests/test_finish_pr_merge.sh`
 
 Sources:
 - [Anthropic — Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
@@ -3591,12 +3591,12 @@ repo_claims:
     decides: [OQ6]
 ```
 
-모든 경로는 레포 루트 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/` 기준입니다. 핵심 파일:
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/SKILL.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/references/proceed-gate.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/references/conducting-resume.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/tests/test_finish_pr_merge.sh`
+모든 경로는 레포 루트 `.claude/worktrees/issue-337-followup/` 기준입니다. 핵심 파일:
+- `plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md`
+- `plugins/spec-distill/skills/roadmap-draft/SKILL.md`
+- `plugins/spec-distill/references/proceed-gate.md`
+- `plugins/spec-distill/references/conducting-resume.md`
+- `plugins/spec-distill/tests/test_finish_pr_merge.sh`
 
 Sources:
 - [Anthropic — Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)

@@ -15,9 +15,7 @@ from __future__ import annotations
 import json
 
 
-# `_yaml_scalar` 가 인용해야 하는 문자 — **두 축**이다. 이 두 상수는
-# `shared/codex/codex_findings_to_yaml.py` 와 같은 값이어야 한다(정본과 이 소비자가
-# 다른 인용 규칙을 쓰면 census #45 가 닫은 drift 가 되살아난다).
+# `_yaml_scalar` 가 인용해야 하는 문자 — **두 축**이다.
 #
 # _YAML_UNSAFE_ANYWHERE — 문자열 어디에 있어도 위험: 매핑 구분자 `:` · 주석 `#` ·
 #   인용부호 · 개행 · flow collection 지시자 `[]{}`.
@@ -52,14 +50,10 @@ def _yaml_scalar(v) -> str:
 
     2026-08-19 추가: 세 사본의 합집합은 **문자 멤버십** 축만 갖고 있어서 위치 축의
     잔여 구멍이 남아 있었다 — `- dash` 처럼 block sequence 지시자로 시작하는 값이
-    인용 없이 나가 ScannerError 를 냈다(실측). `_YAML_UNSAFE_FIRST` 가 그 축이고,
-    정본(`shared/codex/codex_findings_to_yaml.py`)과 **같은 값**을 쓴다.
+    인용 없이 나가 ScannerError 를 냈다(실측). `_YAML_UNSAFE_FIRST` 가 그 축이다.
 
     ensure_ascii=False: 이 리포는 Korean-primary 이고 advisory 는 한국어다 —
     \\uXXXX 로 escape 하면 사람이 읽는 게이트가 판독 불가가 된다. 산출 파일은 UTF-8.
-    정본(`shared/codex/codex_findings_to_yaml.py`)도 **같다** — 인용 여부(위 두
-    상수)도 표기(ensure_ascii)도 같다. 2026-08-19 이전에는 정본만 기본값(True)이라
-    한국어가 \\uXXXX 로 나갔고, 인용 술어를 넓히면서 그 노출이 늘어 함께 맞췄다.
     """
     if isinstance(v, bool):
         return "true" if v else "false"

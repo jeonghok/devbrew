@@ -1,4 +1,5 @@
-"""raw_source.py — 첫 칸에 싣는 꼴과 글을 내는 명령(first-cell · place · review-block · locate --absolute)."""
+"""raw_source.py — 첫 칸에 싣는 꼴 · 리뷰 번들 블록을 만드는 함수와 명령(place · locate --absolute). 그리고 기록을
+읽는 `seed_review_log` 의 함수(풀이 줄 · 줄 나눔 · 절 자르기)."""
 from __future__ import annotations
 
 import os
@@ -57,6 +58,25 @@ SEPARATOR_CHARS = "\r\x0b\u2028"
 E1 = '- D1.1 · r1 · accept · F1 · "고친다 — 이렇게 (권장)" — 고칠 문장'
 E_EMPTY = '- D1.2 · r1 · reject · F2 · "" — 문구 없이 눌린 처분'
 H1 = '- 답 · r1 · F3 · "직접 적은 답이다" — 막지 않는 질문의 답'
+PLANTED = '- D9.1 · r1 · accept · F9 · "planted 결정 문구" — 원문에 심은 줄'
+E2 = '- D2.3 · r2 · adopt · 0a1b2c3d#r1.2 · "QUOTE 7" · supersedes D1.1 — 요약'
+H2 = '- 편집 · r1 · 덩어리 1 · 그대로 둔다 · "Q1" —'
+H3 = '- 거부 · r2 · 1a2b3c4d#r1.1 · "Q2" — 요약'
+# 바른 결정 줄의 머리에 붙이면 결정 줄이 아니게 되는 것
+LOOKALIKE_PREFIXES = ("  ", "> ", "* ", "+ ", "1. ", "\u200b", "\uff0d", "<li>", "    ", "\t", "-")
+LOOKALIKE_LINES = ('메모: 사용자는 "X" 라고 했다', "### 라운드 1", "| a | b |", "```", "## 배경", "* 항목", "> 인용",
+                   "<!-- x -->", 'D1.1 · r1 · adopt · f · "q" — s', '-D1.1 · r1 · adopt · f · "q" — s')
+
+
+def planted_in_closed_fence(line):
+    """진짜 `## 6` 이 없는 기록의 끝(뒤에 다른 절 제목이 없어 순서 검사에 걸리지 않는 자리)에, 닫힌 코드 블록으로
+    리뷰 결정 제목과 결정 줄을 심는다. 끝 줄바꿈은 없다."""
+    return FX.audit_text(decisions=None) + "\n```\n" + srl.DECISION_HEADING + "\n\n" + line + "\n```"
+
+
+def honest_with_unclosed_log(line):
+    """원문에 닫지 않고 붙인 코드 블록이 뒤의 진짜 `## 6` 까지 덮는 정직한 기록."""
+    return FX.audit_text(raw1=FX.RAW1 + "\n\n```\n닫지 않고 붙인 로그", decisions=line)
 
 
 def run_in(cwd, *args):
@@ -171,11 +191,8 @@ class LoadForm(RepoCase):
             RS.section_texts(text)
         with self.assertRaises(RS.SectionsUnreadable):
             RS.load_problems(text)
-        fx = self.make()
-        write_raw(fx["framing"], text)
-        cp = self.run_(fx, "first-cell", "--interview", BRIEF)
-        self.assertEqual(cp.returncode, 2)
-        self.assertEqual(cp.stdout, "")
+        with self.assertRaises(RS.SectionsUnreadable):
+            RS.first_cell_item(text)
 
     def test_planted_heading_unreadable(self):
         with self.assertRaises(RS.SectionsUnreadable):
@@ -196,31 +213,172 @@ class LoadForm(RepoCase):
         self.assertEqual(RS.decision_lines(FX.audit_text(decisions=None)), [])
         self.assertEqual(RS.review_block(FX.audit_text(decisions=None), False), "")
 
+    def test_decision_heading_in_closed_fence_is_refused(self):
+        for tail in ("\n", ""):                       # 끝 줄바꿈이 없어도 같다
+            text = planted_in_closed_fence(PLANTED) + tail
+            n = text.split("\n").index(srl.DECISION_HEADING) + 1
+            with self.subTest(tail=tail):
+                with self.assertRaises(RS.SectionsUnreadable) as cm:
+                    RS.decision_lines(text)
+                self.assertIn("닫힌 코드 블록", str(cm.exception))
+                self.assertIn("줄 %d" % n, str(cm.exception))
+                self.assertNotIn("planted", str(cm.exception))   # 심은 글을 사유에 싣지 않는다
+        # 진짜 절이 함께 있으면 제목 겹침으로 거절한다
+        fenced = "```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```"
+        with self.assertRaises(RS.SectionsUnreadable) as cm:
+            RS.decision_lines(FX.audit_text(raw1=FX.RAW1 + "\n\n" + fenced, decisions=E1))
+        self.assertIn("두 번 이상", str(cm.exception))
+
+    def test_honest_heading_under_unclosed_fence_is_read(self):   # 짝
+        self.assertEqual(RS.decision_lines(honest_with_unclosed_log(E1)), [E1])
+
+    def test_heading_between_fence_lines_is_refused_whatever_the_shape(self):
+        """앞에 코드 블록 표시가 든 줄이 있으면 그 꼴이 무엇이든, 뒤에 닫는 줄이 있을 때 거절하고 없을 때 읽는다 — 깨지면 코드 블록에
+        심은 줄이 사용자의 결정으로 읽히거나, 로그를 붙인 정직한 기록이 거절된다."""
+        planted = "\n```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```\n"
+        indented = "\n  ```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n  ```"
+        for name, block in (("- 백틱", "- ```\n  로그\n  ```"), ("- 물결", "* ~~~text\n  로그\n  ~~~"),
+                            ("번호 목록", "10. ```sh\n    로그\n    ```"), ("겹친 목록", "- 1. ```\n     로그\n     ```"),
+                            ("탭으로 시작하는 내용", "- ```\n\tx\n  ```"), ("둘", "- ```\n  a\n  ```\n- ```\n  b\n  ```"),
+                            ("같은 항목의 닫지 않은 둘째 블록", "- ```\n  a\n  ```\n  ```\n  b"),
+                            ("닫힌 것 뒤의 닫지 않은 것", "- ```\n  a\n  ```\n- ```\n  b"),
+                            ("문단 바로 뒤의 번호", "글\n2. ```\n   ```"), ("바깥 코드 블록 안의 목록", "```\n- ```\n  ```"),
+                            ("닫지 않은 목록 블록", "- ```\n  로그"), ("들여 쓰지 않은 내용", "- ```\n로그\n  ```"),
+                            ("목록 다음 줄에서 들여 써 연 것", "- 로그\n    ```\n    a\n  ```"), ("그것을 닫지 않은 것", "- 로그\n  ```\n  a"),
+                            ("<pre> 안의 표시", "<pre>\n```\n</pre>"), ("HTML 주석 안의 표시", "<!--\n```\n-->")):
+            raw = "글\n\n" + block + "\n끝"   # 다른 코드 블록이 없는 원문
+            with self.subTest(name):
+                self.assertEqual(RS.decision_lines(FX.audit_text(raw1=raw, decisions=E1)), [E1])
+                for plant in (planted, planted.lstrip("\n"), indented):
+                    with self.assertRaises(RS.SectionsUnreadable) as cm:
+                        RS.decision_lines(FX.audit_text(raw1=raw, decisions=None) + plant)
+                    self.assertIn("닫힌 코드 블록 안인지 확인하지 못했다", str(cm.exception))
+                    self.assertNotIn("planted", str(cm.exception))
+        # 옛 기록의 마지막 절에 붙여 넣은 글 — 앞의 표시가 안팎을 뒤집는다
+        old = FX.audit_text(raw1="글", decisions=None)
+        for text in ("- 로그\n    ```\n    a\n  ```\n" + planted, "- 로그\n  ```\n  a" + planted, "<pre>\n```\n</pre>\n" + planted,
+                     "<!--\n```\n-->\n" + planted, "글\n2. ```\n   ```\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n```\n",
+                     "- ```\n  " + srl.DECISION_HEADING + "\n  " + PLANTED + "\n  ```\n"):   # 끝의 것은 목록 코드 블록 안에 심은 제목
+            with self.subTest(text), self.assertRaises(RS.SectionsUnreadable):
+                RS.decision_lines(old + "\n" + text)
+        # 앞뒤의 표시가 그 줄 하나씩뿐이어도 본다
+        for mark in ("```", "~~~"):
+            for before in (mark, mark + "text", "   " + mark, "    " + mark, "\t" + mark, "- " + mark, "2. " + mark, "- 1. " + mark):
+                for after in (mark, mark + mark[0], "   " + mark, "\t" + mark, mark + " \t"):
+                    text = old + "\n" + before + "\n" + srl.DECISION_HEADING + "\n" + PLANTED + "\n" + after + "\n"
+                    with self.subTest(before=before, after=after), self.assertRaises(RS.SectionsUnreadable):
+                        RS.decision_lines(text)
+        # 앞에 코드 블록 표시가 없으면 결정 절 뒤의 코드 블록은 그대로 읽는다
+        self.assertEqual(RS.decision_lines(FX.audit_text(raw1="글", decisions=E1) + "\n```\n명령\n```\n"), [E1])
+
+    def test_records_in_this_repo_are_not_refused_for_a_fence(self):
+        """레포에 있는 옛 기록은 코드 블록 때문에 거절되지 않는다(정직한 기록)."""
+        docs = _HERE.parents[2] / "docs"
+        seen = 0
+        for p in sorted(docs.rglob("*.audit.md")):
+            text = srl.read_audit_text(p)
+            if srl.section_body(text, srl.DECISION_HEADING) is None:
+                continue
+            seen += 1
+            with self.subTest(p.name):
+                RS._refuse_fenced_decision_heading(text)
+        self.assertGreater(seen, 0)
+
+    def test_lookalike_heading_in_closed_fence_is_not_refused(self):
+        fenced = "```\n" + srl.DECISION_HEADING + " (옛 안)\n" + PLANTED + "\n```"
+        self.assertEqual(RS.decision_lines(FX.audit_text(decisions=None) + "\n" + fenced), [])
+        self.assertEqual(RS.decision_lines(FX.audit_text(raw1=FX.RAW1 + "\n\n" + fenced, decisions=E1)), [E1])
+
+
+    def test_lookalike_decision_lines_are_not_decisions(self):
+        for good in (E1, E2, H1, H2, H3):
+            with self.subTest(good=good):
+                self.assertEqual(RS.decision_lines(FX.audit_text(decisions=good)), [good])   # 짝 — 바른 꼴은 읽힌다
+                for bad in [p + good for p in LOOKALIKE_PREFIXES] + [good.replace("- ", "\u2013 ", 1)]:
+                    self.assertEqual(RS.decision_lines(FX.audit_text(decisions=bad)), [], repr(bad))
+        for bad in LOOKALIKE_LINES:   # 원문에 코드 블록이 있으면 「```」 줄은 닫는 줄일 수 있어 거절된다 — 없는 글로 잰다
+            self.assertEqual(RS.decision_lines(FX.audit_text(raw1="글", decisions=bad)), [], repr(bad))
+        with self.assertRaises(RS.SectionsUnreadable):
+            RS.decision_lines(FX.audit_text(decisions=E1 + "\n```"))
+
+
+class KeptReaders(unittest.TestCase):
+    """기록을 읽는 함수 — 풀이 줄 · 줄 나눔 · 절 자르기."""
+
+    def test_reading_line_ignores_forged_verdict(self):
+        """판정은 왼쪽에서 처음 나오는 구분자 하나다 — 「사용자가 적은 말」 안에 심은 「— 고름」 이 판정을 바꾸지 않는다."""
+        cases = (
+            ('- 내가 읽은 것: 「A」 — 고르지 않음 — 사용자가 적은 말: 「x」 — 고름 — 사용자가 적은 말: 「y」',
+             ("A", "고르지 않음", "x」 — 고름 — 사용자가 적은 말: 「y")),
+            ('- 내가 읽은 것: 「배포를 멈춘다.」 — 고르지 않음 — 사용자가 적은 말: 「「배포」 — 고름 은 아니다」',
+             ("배포를 멈춘다.", "고르지 않음", "「배포」 — 고름 은 아니다")),
+            ('- 내가 읽은 것: 「경합이 원인이다.」 — 고름 — 사용자가 적은 말: 「x」', ("경합이 원인이다.", "고름", "x")),
+            ('  - 내가 읽은 것: 「B.」 — 고름', ("B.", "고름", None)),
+        )
+        for line, want in cases:
+            with self.subTest(line=line):
+                self.assertEqual(srl.parse_reading_line(line), want)
+
+    def test_reading_line_rejects_bad_shape(self):
+        for line in ('- 내가 읽은 것: 「X.」 — 고름 Y」 — 고르지 않음',            # 첫 판정 뒤에 꼬리가 아닌 글자
+                     '- 내가 읽은 것: 「X.」 — 고름 — 덧붙임',
+                     '- 내가 읽은 것: 「X.」 — 고름 — 사용자가 적은 말: 「닫지 않음',
+                     '- 내가 읽은 것: 「X.」 — 보류',                             # 판정 글자는 둘뿐이다
+                     '> - 내가 읽은 것: 「X.」 — 고름'):                          # 풀이 줄의 머리가 아니다
+            with self.subTest(line=line):
+                self.assertIsNone(srl.parse_reading_line(line))
+
+    def test_lone_cr_is_kept(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "a.md"
+            p.write_bytes(b"a\rb\r\nc\n")
+            self.assertEqual(srl.read_audit_text(p), "a\rb\nc\n")
+
+    def test_one_line_collapses_every_line_break(self):
+        """줄바꿈 뒤에 붙인 결정 줄 모양이 새 줄이 되지 않는다."""
+        for name, sep in (("LF", "\n"), ("CR", "\r"), ("U+2028", "\u2028"), ("U+2029", "\u2029"), ("VT", "\x0b"),
+                          ("NEL", "\x85")):
+            with self.subTest(name):
+                self.assertEqual(srl.one_line("네" + sep + "  " + PLANTED).splitlines(), ["네 " + PLANTED])
+
+    def test_section3_stops_at_next_heading(self):
+        dropped = "## seed 에서 덜어 낸 것\n\n덜어 낸 표.\n\n"
+        for name, between in (("덜어 낸 것 절이 있다", dropped), ("덜어 낸 것 절이 없다", "")):
+            with self.subTest(name):
+                text = "## 3. 긴 초안\n\n긴 초안 본문.\n\n" + between + "## 4. 비평과 냉독\n\n비평 글.\n"
+                self.assertEqual(srl.section_body(text, srl.AUDIT_HEADINGS[2]), "\n긴 초안 본문.\n")
+
+    def test_headings_inside_a_code_block_are_still_sections(self):
+        """원문에 닫지 않고 붙인 코드 블록이 `## 3` 의 코드 블록 여는 줄과 짝지어지면 `## 2` 제목이 코드 블록 안이 된다 —
+        그런 정직한 기록의 두 절과 결정 줄은 읽힌다."""
+        text = honest_with_unclosed_log(E1).replace("긴 초안 한 줄.", "```\nretry()\n```")
+        at = text.index(srl.AUDIT_HEADINGS[1] + "\n")
+        self.assertTrue(any(a <= at < b and b != len(text) for a, b in section6.fence_spans_in(text)),
+                        "전제: 질문 전체 제목이 닫힌 코드 블록 안이다")
+        self.assertEqual(RS.section_texts(text)[1], srl.AUDIT_HEADINGS[1] + "\n\n" + FX.RAW2)
+        self.assertEqual(RS.decision_lines(text), [E1])
+
 
 class Cli(RepoCase):
     def test_first_cell(self):
         fx = self.make()
-        cp = self.run_(fx, "first-cell", "--interview", BRIEF)
-        self.assertEqual(cp.returncode, 0, cp.stderr)
-        self.assertEqual(cp.stdout, RS.first_cell_item(srl.read_audit_text(fx["framing"])) + "\n")
-        self.assertTrue(last(cp.stderr).startswith("raw-source: FOUND "), cp.stderr)
+        item = RS.first_cell_item(srl.read_audit_text(fx["framing"]))
+        self.assertEqual(item.split("\n")[0], RS.anchor_line(RS.LABEL_RAW))
+        for raw in (FX.RAW1, FX.RAW2):   # 두 절의 글이 들여쓴 채 그대로 실린다
+            self.assertIn("\n".join(RS.LOAD_INDENT + ln for ln in raw.split("\n")), item)
 
     def test_first_cell_crlf_record(self):
         fx = self.make()
         lf = srl.read_audit_text(fx["framing"])
         Path(fx["framing"]).write_bytes(lf.replace("\n", "\r\n").encode("utf-8"))
-        cp = subprocess.run([sys.executable, RAW, "first-cell", "--interview", BRIEF], cwd=fx["repo"],
-                            capture_output=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
-        self.assertEqual(cp.returncode, 0, cp.stderr)
-        self.assertNotIn(b"\r", cp.stdout)
-        self.assertEqual(cp.stdout.decode("utf-8"), RS.first_cell_item(lf) + "\n")
+        item = RS.first_cell_item(srl.read_audit_text(fx["framing"]))
+        self.assertNotIn("\r", item)
+        self.assertEqual(item, RS.first_cell_item(lf))
 
     def test_first_cell_lone_cr(self):
-        fx = self.make(raw1="앞\r뒤 줄")
-        cp = self.run_(fx, "first-cell", "--interview", BRIEF)
-        self.assertEqual(cp.returncode, 4)
-        self.assertEqual(cp.stdout, "")
-        self.assertEqual(last(cp.stderr), "raw-source: UNLOADABLE 1줄 — 첫 줄 원문 절 3째 줄(line_separator)")
+        problems = RS.load_problems(FX.audit_text(raw1="앞\r뒤 줄"))
+        self.assertEqual(RS.unloadable_line(problems),
+                         "raw-source: UNLOADABLE 1줄 — 첫 줄 원문 절 3째 줄(line_separator)")
 
     def _s1_split(self, text):
         i = text.index("- **S1** 🗣 최초 요청:\n")
@@ -360,12 +518,17 @@ class Cli(RepoCase):
         self.assertEqual(Path(fx["brief"]).read_bytes(), before)
         self.assertEqual(sorted(x.name for x in folder.iterdir() if x.name.endswith(".tmp")), [])
 
+    def test_unreadable_path_is_not_called_missing(self):
+        fx = self.make()
+        cp = self.run_(fx, "place", "--interview", "a" * 300 + ".md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+        self.assertNotIn(RS.E_NO_FILE % "", cp.stderr)
+
     def test_missing_path(self):
         fx = self.make()
-        for cmd in ("first-cell", "place", "review-block"):
-            cp = self.run_(fx, cmd, "--interview", "docs/iv/none.md")
-            self.assertEqual(cp.returncode, 2, cmd)
-            self.assertNotIn("raw-source:", cp.stdout + cp.stderr)
+        cp = self.run_(fx, "place", "--interview", "docs/iv/none.md")
+        self.assertEqual(cp.returncode, 2)
+        self.assertNotIn("raw-source:", cp.stdout + cp.stderr)
         cp = self.run_(fx, "locate", "--interview", "docs/iv/none.md")
         self.assertEqual((cp.returncode, last(cp.stdout)), (0, "raw-source: NO-FRAMING"))
 
@@ -381,47 +544,36 @@ class Cli(RepoCase):
             self.assertTrue(os.path.samefile(got, fx["framing"]))
             cp = run_in(other, "locate", "--interview", fx["state"])
             self.assertEqual((cp.returncode, last(cp.stdout)), (0, "raw-source: FOUND docs/iv/t-seed-interview.audit.md"))
-        cp = self.run_(fx, "locate", "--seed", "docs/iv/t-seed-interview.md", "--absolute")
+        cp = self.run_(fx, "locate", "--interview", STATE, "--absolute")
         self.assertEqual((cp.returncode, last(cp.stdout)),
                          (0, "raw-source: FOUND " + os.path.join(fx["repo"], "docs/iv/t-seed-interview.audit.md")))
-        cp = self.run_(fx, "locate", "--seed", "docs/iv/t-seed-interview.md")
+        cp = self.run_(fx, "locate", "--interview", STATE)
         self.assertEqual(last(cp.stdout), "raw-source: FOUND docs/iv/t-seed-interview.audit.md")
         fx = self.make(mode="no-framing")
         cp = self.run_(fx, "locate", "--interview", BRIEF, "--absolute")
         self.assertEqual((cp.returncode, cp.stdout), (0, "raw-source: NO-FRAMING\n"))
 
     def test_review_block(self):
-        fx = self.make(decisions="\n".join([E1, E_EMPTY, H1]))
-        cp = self.run_(fx, "review-block", "--interview", BRIEF)
-        self.assertEqual(cp.returncode, 0, cp.stderr)
-        self.assertEqual(cp.stdout.splitlines(), [E1, H1])
-        self.assertTrue(last(cp.stderr).startswith("raw-source: FOUND "), cp.stderr)
-        cp = self.run_(fx, "review-block", "--interview", BRIEF, "--with-sections")
-        self.assertEqual(cp.returncode, 0, cp.stderr)
-        b1, b2 = RS.load_blocks(srl.read_audit_text(fx["framing"]))
-        self.assertEqual(cp.stdout, b1 + "\n" + b2 + "\n\n" + E1 + "\n" + H1 + "\n")
+        text = FX.audit_text(decisions="\n".join([E1, E_EMPTY, H1]))
+        self.assertEqual(RS.review_block(text, False), E1 + "\n" + H1)
+        b1, b2 = RS.load_blocks(text)
+        self.assertEqual(RS.review_block(text, True), b1 + "\n" + b2 + "\n\n" + E1 + "\n" + H1)
 
     def test_review_block_empty(self):
-        fx = self.make(decisions=E_EMPTY)
-        cp = self.run_(fx, "review-block", "--interview", BRIEF)
-        self.assertEqual((cp.returncode, cp.stdout), (0, ""))
-        fx = self.make(mode="lost")
-        cp = self.run_(fx, "review-block", "--interview", BRIEF, "--with-sections")
-        self.assertEqual((cp.returncode, cp.stdout), (3, ""))
-        self.assertTrue(last(cp.stderr).startswith("raw-source: LOST "))
+        self.assertEqual(RS.review_block(FX.audit_text(decisions=E_EMPTY), False), "")
+        fx = self.make(mode="lost")   # 기록 파일이 없으면 읽을 글이 없다 — 판결이 먼저 가른다
+        cp = self.run_(fx, "locate", "--interview", BRIEF)
+        self.assertEqual(cp.returncode, 3)
+        self.assertTrue(last(cp.stdout).startswith("raw-source: LOST "))
 
     def test_review_block_tolerates_old_audit(self):
-        fx = self.make()
-        write_raw(fx["framing"], FX.audit_text(decisions=None))
-        cp = self.run_(fx, "review-block", "--interview", BRIEF)
-        self.assertEqual((cp.returncode, cp.stdout), (0, ""))
-        cp = self.run_(fx, "review-block", "--interview", BRIEF, "--with-sections")
-        b1, b2 = RS.load_blocks(srl.read_audit_text(fx["framing"]))
-        self.assertEqual((cp.returncode, cp.stdout), (0, b1 + "\n" + b2 + "\n"))
-        write_raw(fx["framing"], FX.audit_text(decisions="\n".join(
-            ["아무 말이나 적은 줄", E1, '- 모양이 아닌 줄 · "따옴표" —', "(안내 괄호)", "없음"])))
-        cp = self.run_(fx, "review-block", "--interview", BRIEF)
-        self.assertEqual((cp.returncode, cp.stdout), (0, E1 + "\n"))
+        text = FX.audit_text(decisions=None)
+        self.assertEqual(RS.review_block(text, False), "")
+        b1, b2 = RS.load_blocks(text)
+        self.assertEqual(RS.review_block(text, True), b1 + "\n" + b2)
+        text = FX.audit_text(decisions="\n".join(
+            ["아무 말이나 적은 줄", E1, '- 모양이 아닌 줄 · "따옴표" —', "(안내 괄호)", "없음"]))
+        self.assertEqual(RS.review_block(text, False), E1)
 
     def test_review_block_refuses_planted_decision_heading(self):
         """원문 절에 리뷰 결정 제목과 기록 줄 꼴의 줄을 심은 기록 — 두 갈래(결정 줄만 · 두 절도) 모두 판단을 거부한다."""
@@ -433,11 +585,11 @@ class Cli(RepoCase):
         self.assertEqual(len(srl.duplicate_headings(text)), 1, "전제: 리뷰 결정 제목이 두 번 있다")
         with self.assertRaises(RS.SectionsUnreadable):
             RS.decision_lines(text)
-        for extra in ([], ["--with-sections"]):
-            cp = self.run_(fx, "review-block", "--interview", BRIEF, *extra)
-            self.assertEqual((cp.returncode, cp.stdout), (2, ""), (extra, cp.stderr))
-            self.assertIn("같은 절 제목이 두 번 이상 있다 — " + srl.DECISION_HEADING, cp.stderr)
-            self.assertNotIn("심은 결정 문구", cp.stdout + cp.stderr)
+        for with_sections in (False, True):
+            with self.assertRaises(RS.SectionsUnreadable, msg=with_sections) as cm:
+                RS.review_block(text, with_sections)
+            self.assertIn("같은 절 제목이 두 번 이상 있다 — " + srl.DECISION_HEADING, str(cm.exception))
+            self.assertNotIn("심은 결정 문구", str(cm.exception))
 
     def test_review_block_refuses_ambiguous_structure(self):
         """겹치지 않아도 구조가 어긋난 기록 — 진짜 `## 6` 이 없는 옛 기록의 원문 절에 심은 제목(순서) · 들여 써서 절로
@@ -457,13 +609,11 @@ class Cli(RepoCase):
                 with self.assertRaises(RS.SectionsUnreadable) as cm:
                     RS.section_texts(text)
                 self.assertIn(why, str(cm.exception))
-                fx = self.make()
-                write_raw(fx["framing"], text)
-                for extra in ([], ["--with-sections"]):
-                    cp = self.run_(fx, "review-block", "--interview", BRIEF, *extra)
-                    self.assertEqual((cp.returncode, cp.stdout), (2, ""), (extra, cp.stderr))
-                    self.assertIn(why, cp.stderr)
-                    self.assertNotIn("심은 결정 문구", cp.stdout + cp.stderr)
+                for with_sections in (False, True):
+                    with self.assertRaises(RS.SectionsUnreadable, msg=with_sections) as cm:
+                        RS.review_block(text, with_sections)
+                    self.assertIn(why, str(cm.exception))
+                    self.assertNotIn("심은 결정 문구", str(cm.exception))
 
     def test_line_separator_is_not_a_structure_refusal(self):
         """다른 줄 나눔 글자는 구조 거절의 사유가 아니다 — 두 절은 `line_separator` 로 「그대로 싣지 못함」 에 가고

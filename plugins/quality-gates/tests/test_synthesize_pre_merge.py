@@ -21,6 +21,7 @@ sys.path.insert(0, str(SCRIPT.parent))
 spec.loader.exec_module(mod)
 
 FLAG = '--pre-merge-out "$RD/findings-pre-merge.yaml"'
+AS_ROOT = os.geteuid() == 0
 A1 = {"agent": "security-reviewer", "file": "src/a.py", "line": 41, "severity": "IMPORTANT",
       "summary": "캐시 키를 검증하지 않는다", "proposed_fix": "키를 검증한다"}
 A2 = {"agent": "security-reviewer", "file": "src/a.py", "line": 41, "severity": "IMPORTANT",
@@ -99,6 +100,7 @@ class TestPreMergeOut(unittest.TestCase):
         self.assertEqual(rc2, rc1)
         self.assertEqual(out2, out1)
         self.assertIn("[synthesize_findings] 합치기 전 목록을 쓰지 못했다 — ", err2)
+        self.assertNotIn("앞 실행의 목록", err2)
 
     def test_verdict_failure_leaves_no_pre_merge(self):
         # AC22 — 판정 계산이 멈추면(읽지 못하는 --scope → rc 4) 합치기 전 목록 파일이 생기지 않는다.
@@ -126,9 +128,34 @@ class TestPreMergeOut(unittest.TestCase):
         self.assertEqual(rc2, rc1)
         self.assertEqual(out2, out1)
         self.assertIn("[synthesize_findings] 합치기 전 목록을 쓰지 못했다 — ", err2)
+        self.assertNotIn("앞 실행의 목록", err2)
         self.assertIsNone(doc2)
         self.assertNotIn("pre.yaml", seen["names"])
         self.assertEqual([n for n in seen["names"] if "pre.yaml" in n], [], seen["names"])
+
+    @unittest.skipIf(AS_ROOT, "root 는 권한에 막히지 않는다")
+    def test_old_file_that_cannot_be_removed_is_reported(self):
+        # AC6 — 쓰기도 지우기도 실패하면 오류 줄에 앞 실행의 목록 이야기가 붙는다 · rc · stdout 그대로.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        # 두 실패의 예외 이름이 갈리게 긴 이름을 쓴다 — 옛 파일 이름은 한도 안이고 임시 파일 이름은
+        # 한도를 넘어, 쓰기는 OSError(이름이 너무 김) · 지우기는 PermissionError 가 된다.
+        old = Path(tmp.name) / ("p" * (os.pathconf(tmp.name, "PC_NAME_MAX") - 5))
+        old.write_text("findings: [옛 실행]\n", encoding="utf-8")
+        os.chmod(tmp.name, 0o500)
+        self.addCleanup(os.chmod, tmp.name, 0o700)   # 거꾸로 돈다 — 폴더를 지우기 앞에서 푼다
+        rc1, out1, _e1, _d1 = run_synth([A1, A2, B], LOWER_B, "{d}/pre.yaml")
+        rc2, out2, err2, _d2 = run_synth([A1, A2, B], LOWER_B, str(old))
+        self.assertEqual(rc2, rc1, err2)
+        self.assertEqual(out2, out1)
+        lines = err2.splitlines()
+        self.assertEqual(len(lines), 1, err2)
+        self.assertTrue(lines[0].startswith("[synthesize_findings] 합치기 전 목록을 쓰지 못했다 — "), err2)
+        self.assertIn("앞 실행의 목록", lines[0])
+        write_part, unlink_part = lines[0].split("앞 실행의 목록", 1)
+        self.assertIn("— OSError", write_part)
+        self.assertIn("PermissionError", unlink_part)
+        self.assertEqual(old.read_text(encoding="utf-8"), "findings: [옛 실행]\n")
 
     def test_tmp_not_following_symlink(self):
         # 옛 임시 파일 이름(`<대상>.tmp`) 자리에 링크를 미리 두어도 링크 너머가 바뀌지 않고, 대상은 보통 파일이다.

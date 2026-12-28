@@ -49,7 +49,7 @@
 - **판.** spec-distill **minor**. 번호는 머지 직전 `origin/main` 위의 다음 minor(지금 예상 8.28.0 — R3 계획 1 이 8.26.0 · R2 계획 2 가 8.27.0). **판 번호 리터럴을 테스트에 쓰지 않는다** — CHANGELOG 절은 `.claude-plugin/plugin.json` 의 판으로 고른다(`"\n## [%s]" % version`).
 - **커밋.** 한국어 Conventional Commits(type · scope 는 영어) · pathspec 커밋 · `git stash` · HEAD 뒤로 옮기기 · push · 다른 worktree 의 git 금지.
 - **전체 스위트**는 이 줄로만 돈다(지휘자 대조와 같은 공유 잠금 — 못 잡으면 주인 · 잡은 시각을 보고한다. `--owner` 는 도는 agent 의 이름). 과제 안에서는 그 과제가 이름 댄 테스트만 돈다. 구현 담당이 하위 agent 를 띄우면 그 글에도 이 줄과 경로를 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner r3-impl-2 --wait 10800 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-conductor-context-economy-brief/files/suite-lock --owner r3-impl-2 --wait 10800 -- bash -c 'bash tools/suite/run-all.sh'`
 
 ## Review Focus
 
@@ -1520,7 +1520,7 @@ git commit -m "test(spec-distill): 리더가 쓰는 자리의 끝에서 끝과 �
 
 리뷰 보고는 git 이 추적하지 않는 파일에 적는다 — 지휘자가 준 임시 폴더의 `r3-plan2-ac-report.md`(없으면 상태 루트 `python3 plugins/spec-distill/scripts/state_path.py state-root` 가 내는 폴더 아래 같은 이름). 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다 — 올릴 행을 보고에 적고 지휘자가 올린다. PR 을 만들기 전에
 
-`python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-19-conductor-state-branch-design.md <보고 파일 경로> --acs "AC12 · AC14~AC21"`
+`python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.19.2"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-19-conductor-state-branch-design.md <보고 파일 경로> --acs "AC12 · AC14~AC21"`
 
 을 돌려 경고를 사용자에게 보인다. PR 본문에는 사용자가 고른 여덟(Q1 · Q2 · H1 · H2 · M22 · M25① · 제안 5 · lease — 사용자 2026-11-20 「여덟 모두 권장대로」) · 사용자가 정한 넷(U1 – U4)과 건너뛴 과제 · ★ 표시 결정 · 과제 19 의 변이 표와 기준 코드 대조 · 아래 「재지 못함」 · 「고치지 않고 둔 것」 을 적는다.
 

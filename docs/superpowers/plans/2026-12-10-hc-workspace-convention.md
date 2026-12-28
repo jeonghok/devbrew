@@ -248,7 +248,7 @@ def test_list_writes_nothing(self):
 ```
 
 - [ ] **Step 2:** 실행 → FAIL. **Step 3:** 구현. **Step 4:** PASS.
-- [ ] **Step 5: 이 Mac 실측(§6)** — 실제 환경에서 읽기만: `python3 shared/workspace/workspace.py list --repo /Users/jeonghokim/Downloads/devbrew --json > <scratchpad>/list.json` 의 걸린 시간을 `time` 으로 재고 worktree 수 · `unknown` 칸 수를 센다. 5초 안이면 나누지 않는다. 넘으면 `--brief`(세션 · 안 커밋 · 머지됨 칸을 읽지 않음)를 더하고 그 결정을 커밋에 적는다.
+- [ ] **Step 5: 이 Mac 실측(§6)** — 실제 환경에서 읽기만: `python3 shared/workspace/workspace.py list --repo <레포 루트> --json > <scratchpad>/list.json` 의 걸린 시간을 `time` 으로 재고 worktree 수 · `unknown` 칸 수를 센다. 5초 안이면 나누지 않는다. 넘으면 `--brief`(세션 · 안 커밋 · 머지됨 칸을 읽지 않음)를 더하고 그 결정을 커밋에 적는다.
 - [ ] **Step 6:** 커밋 `feat(workspace): 레포 × worktree × 상태 × 주인 목록`.
 
 ### Task 5: 약속 문서 · 싣기 — AC9 · AC10
@@ -348,7 +348,7 @@ def test_list_writes_nothing(self):
   - 이 계획이 시험 코드를 미리 적었다는 사실(plan-mandated) — 그 시험들도 같은 눈으로 보라고.
 - [ ] **Step 2:** 리뷰가 낸 AC 보고를 git 이 추적하지 않는 파일(`.claude/` 아래, 예: `.claude/spec-distill/ac-report-hc-workspace-convention.md`)에 적는다. 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리고 커밋.
 - [ ] **Step 3:** 머지 전 전체 스위트 대조 한 번(Global Constraints) — 그 전에 qg 를 돌린다.
-- [ ] **Step 4:** `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.10.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md <보고 파일>` → 경고를 사용자에게 보인다.
+- [ ] **Step 4:** `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.10.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-09-hc-workspace-convention-design.md <보고 파일>` → 경고를 사용자에게 보인다.
 - [ ] **Step 5:** PR(`main` 으로, 한국어 본문) — 원격 갈래 손 확인 · 이 기계 실측 · 목록 실측 시간 · 판 올림을 싣는다.
 
 ### Task 11: 이 Mac 이행 (머지 뒤 · 사용자 확인 뒤 · 손일) — AC19

@@ -119,6 +119,20 @@ out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$NG" 2>
 got=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$NG" 2>/dev/null)
 assert_eq "$got" "$NG/docs/superpowers/intent/2026-10-15-t-context.state.md" "§1-2: git 이 아니면 --cwd 기준 경로"
 assert_contains "$out" "git 저장소가 아니다" "§1-2: git 이 아니면 그 사실을 stderr 로 낸다"
+# git 이 다른 이유로 거부한 폴더(모르는 저장소 판 · 연결이 깨진 워크트리) — 저장소가 아니라고 하지 않고 git 의 말을 싣는다
+REJ="$WORK/rejected-repo"; git init -q "$REJ" && git -C "$REJ" config core.repositoryformatversion 99
+BWT="$WORK/broken-wt"; git -C "$WORK/main-repo" worktree add -q --detach "$BWT"
+[ -f "$BWT/.git" ] && ok "전제: 끊을 워크트리가 실제로 만들어졌다" || no "전제: git worktree add 가 워크트리를 만들지 못했다 — 아래 깨진 워크트리 칸이 없는 폴더를 잰다"
+rm -rf "$WORK/main-repo/.git/worktrees/broken-wt"
+for d in "$REJ" "$BWT"; do
+  out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$d" 2>&1 >/dev/null)
+  got=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$d" 2>/dev/null); rc=$?
+  assert_contains     "$out" "작업 트리를 확인하지 못했다" "git 거부(${d}): 확인하지 못했다고 한다"
+  assert_contains     "$out" "fatal:" "git 거부(${d}): git 의 말을 싣는다"
+  assert_not_contains "$out" "git 저장소가 아니다" "git 거부(${d}): 저장소가 아니라고 하지 않는다"
+  assert_eq "$rc" "0" "git 거부(${d}): 종료 코드는 그대로다"
+  assert_eq "$got" "$d/docs/superpowers/intent/2026-10-15-t-context.state.md" "git 거부(${d}): 경로는 그대로다"
+done
 # 옛 종류 글자는 새 줄기 자리에서도 그 자리의 종류다 — 끝난 일로 보고 남의 파일로 막지 않는다
 put_type "$D/2026-10-16-o-context.md" interview-brief
 out=$(python3 "$HELPER" context-state --topic o --date 2026-10-16 --time 0930 --cwd "$IV" 2>/dev/null); rc=$?
@@ -196,8 +210,67 @@ assert_eq "$rc" "2" "payload-root: 인터뷰 폴더가 끊긴 링크면 rc 2"
 PNG="$WORK/pr-nongit/sub"; mkdir -p "$PNG"
 got=$(python3 "$HELPER" payload-root "$PNG/x-interview.md" 2>/dev/null); rc=$?
 assert_eq "$rc:$got" "0:$PNG" "payload-root: 저장소가 아니면 payload 의 폴더(양성 대조)"
+mkdir -p "$REJ/docs"
+pout=$(python3 "$HELPER" payload-root "$REJ/docs/x-interview.md" 2>&1 >/dev/null); rc=$?
+assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(거부): 확인하지 못했다고 한다"
+assert_contains     "$pout" "fatal:" "payload-root(거부): git 의 말을 싣는다"
+assert_contains     "$pout" "$REJ/docs" "payload-root(거부): 확인하지 못한 폴더를 댄다"
+assert_not_contains "$pout" "링크를 거친다" "payload-root(거부): 링크를 까닭으로 대지 않는다"
+assert_eq "$rc" "2" "payload-root(거부): 멈추는 종료 코드는 그대로다"
+# 거부된 레포를 레포 밖의 링크로 가리킨다. 「소유」 는 git 의 시험용 변수로 남의 레포처럼 보게 한다 — git 의 말에 링크 너머의
+# 실제 경로가 든다. 폴더로 간 링크는 위에 .git 이 보이지 않아 그 폴더가 루트이고, 레포로 간 링크는 .git 이 보여 멈춘다
+OWN="$WORK/owned-repo"; mkdir -p "$OWN/docs" && git init -q "$OWN"; ln -s "$OWN/docs" "$WORK/lnk-docs"; ln -s "$OWN" "$WORK/lnk-repo"
+owned() { GIT_TEST_ASSUME_DIFFERENT_OWNER=1 "$@"; }
+assert_contains "$(owned git -C "$WORK/lnk-docs" rev-parse --show-toplevel 2>&1)" "$OWN" "전제: git 이 거부하며 링크 너머의 경로를 댄다"
+for row in "lnk-docs|0|$WORK/lnk-docs" "lnk-repo|2|"; do
+  l="${row%%|*}"; want="${row#*|}"
+  pout=$(owned python3 "$HELPER" payload-root "$WORK/$l/x-interview.md" 2>&1 >/dev/null)
+  got=$(owned python3 "$HELPER" payload-root "$WORK/$l/x-interview.md" 2>/dev/null); rc=$?
+  assert_eq "$rc|$got" "$want" "payload-root(${l} · 거부): 경로와 종료 코드는 그대로다"
+  assert_contains     "$pout" "작업 트리를 확인하지 못했다" "payload-root(${l} · 거부): 확인하지 못했다고 한다"
+  assert_not_contains "$pout" "작업 트리 밖" "payload-root(${l} · 거부): 작업 트리 밖이라 하지 않는다"
+  assert_not_contains "$pout" "$OWN" "payload-root(${l} · 거부): 링크 너머의 경로를 싣지 않는다"
+  assert_eq "$(printf '%s\n' "$pout" | wc -l | tr -d ' ')" "1" "payload-root(${l} · 거부): 한 줄이다"
+done
+# 짝 — 링크 너머가 진짜로 저장소가 아니면 확인한 것이라 말이 없다
+ln -s "$PNG" "$WORK/lnk-plain"
+pout=$(python3 "$HELPER" payload-root "$WORK/lnk-plain/x-interview.md" 2>&1); rc=$?
+assert_eq "$rc:$pout" "0:$WORK/lnk-plain" "payload-root(링크 너머 저장소 아님): 경로만 낸다"
 python3 "$HELPER" payload-root >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "2" "payload-root: 인자가 없으면 rc 2"
+# 글자표가 UTF-8 이 아닌 로캘에서도 한글이 든 경로를 바이트 그대로 낸다 — 깨지면: brief 리뷰와 컨텍스트 쌓기가 멀쩡한 레포에서 멈춘다
+PKO="$WORK/한글 레포"; mkdir -p "$PKO/docs" "$WORK/한글 폴더" && git -C "$PKO" init -q
+PKS="$PKO/.claude/spec-distill"
+# 연결된 워크트리에서는 git 이 공용 폴더를 절대경로로 답한다(본 레포의 하위 폴더에서는 `../.git` 이라 한글이 없다)
+git -C "$PKO" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m init; git -C "$PKO" worktree add -q --detach "$WORK/한글 곁가지"
+for loc in en_US.ISO8859-1 ko_KR.eucKR C; do
+  inloc() { (cd "$PKO/docs" && env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 "$@"); }
+  cs=$(inloc -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')
+  case "$loc" in en_US.ISO8859-1) want=iso8859-1 ;; ko_KR.eucKR) want=euc_kr ;; C) want=ascii ;; esac
+  assert_eq "$cs" "$want" "한글 경로(${loc}): 그 로캘의 글자표로 돈다(로캘이 없으면 여기서 실패한다)"
+  got=$(inloc "$HELPER" payload-root "$PKO/docs/x.md" 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKO" "payload-root(${loc}): 한글 경로의 루트를 그대로 낸다"
+  got=$(inloc "$HELPER" payload-root "$WORK/한글 폴더/x.md" 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$WORK/한글 폴더" "payload-root(${loc}): 저장소가 아닌 한글 폴더를 그대로 낸다"
+  got=$(inloc "$HELPER" state-root 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKS" "state-root(${loc}): 한글 경로를 그대로 낸다"
+  got=$(inloc "$HELPER" state-root "$WORK/한글 곁가지" 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKS" "state-root(${loc}): 연결된 워크트리에서도 본 레포의 한글 경로를 낸다"
+  got=$(inloc "$HELPER" state-root-for "$PKO/docs/x.md" --ensure 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKS" "state-root-for --ensure(${loc}): 한글 경로를 그대로 낸다"
+  got=$(inloc "$HELPER" context-state --topic t --date 2026-10-15 2>/dev/null); rc=$?
+  assert_eq "$rc:$got" "0:$PKO/docs/superpowers/intent/2026-10-15-t-context.state.md" "context-state(${loc}): 한글 경로를 그대로 낸다"
+done
+# 이미 있는 상태 파일을 읽지 못하면 「type 이 없다」 고 하지 않는다. 짝은 읽었는데 칸이 없는 파일이다
+UR="$WORK/iv-unread"; mkdir -p "$UR/docs/superpowers/intent" && git -C "$UR" init -q
+URF="$UR/docs/superpowers/intent/2026-10-15-t-context.state.md"
+printf '\377\376bad' > "$URF"
+out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$UR" 2>&1 >/dev/null); rc=$?
+assert_eq "$rc" "2" "context-state: 읽지 못하는 상태 파일이 있으면 rc 2"
+assert_contains "$out" "(type: 읽지 못함)" "context-state: 읽지 못했다고 한다"
+printf -- '---\nseed: 없음\n---\n' > "$URF"
+out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$UR" 2>&1 >/dev/null)
+assert_contains "$out" "(type: 없음)" "context-state: 읽었는데 칸이 없으면 없다고 한다"
 LV="$WORK/iv-link"; mkdir -p "$LV/docs/superpowers" && git -C "$LV" init -q
 ln -s "$OUTD" "$LV/docs/superpowers/intent"
 python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$LV" >/dev/null 2>&1; rc=$?

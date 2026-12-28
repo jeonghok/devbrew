@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""우리 허용 문법(brief_body · seed_body)을 실제 CommonMark 파서(markdown-it-py)와 교차 확인한다(AC19).
+"""우리 허용 문법(brief_body)을 실제 CommonMark 파서(markdown-it-py)와 교차 확인한다(AC19).
 
 두 방향을 잰다.
   - 우리가 앵커 · 결정 줄 · 절 머리로 받은 줄은 파서도 같은 구조(최상위 목록 항목 · h2)로 본다.
@@ -21,7 +21,6 @@ except ImportError:
     MarkdownIt = None
 import brief_body as B  # noqa: E402
 import section6  # noqa: E402
-import seed_body as S  # noqa: E402
 
 
 def load_tests(loader, tests, pattern):
@@ -385,95 +384,6 @@ class RealBriefs(unittest.TestCase):
                     self.assertTrue(got <= any_items,
                                     "§%s: 우리가 결정 항목으로 받은 줄을 파서는 최상위 목록 항목으로 보지 않는다: %s"
                                     % (num, sorted(got - any_items)))
-
-
-STRUCT_BLOCKS = {"heading_open", "bullet_list_open", "ordered_list_open", "fence", "code_block", "blockquote_open",
-                 "html_block", "hr", "table_open"}
-SEED_CASES = [
-    ("글머리 목록", "- 항목"), ("별표 목록", "* 항목"), ("더하기 목록", "+ 항목"), ("번호 목록", "1. 항목"),
-    ("괄호 번호 목록", "1) 항목"), ("ATX 제목", "# 제목"), ("인용", "> 인용"), ("들여 쓴 코드", "    코드"),
-    ("백틱 펜스", "```\n코드\n```"), ("물결 펜스", "~~~\n코드\n~~~"), ("HTML 블록", "<div>x</div>"),
-    ("표", "| a | b |\n|---|---|\n| c | d |"), ("가로줄", "---"), ("별표 가로줄", "***"),
-    ("setext 밑줄", "제목\n==="), ("setext 대시 밑줄", "제목\n---"),
-    ("인라인 링크", "앞 [글](x) 뒤"), ("자동 링크", "앞 <https://x.y> 뒤"), ("인라인 HTML", "앞 <b>굵게</b> 뒤"),
-    ("한 칸 들인 목록", " - 항목"), ("세 칸 들인 제목", "   # 제목"),
-    ("가림 표시 둘레의 진짜 HTML", "앞 <REDACTEDX> 뒤"),
-    ("가림 표시와 같은 줄의 진짜 HTML", "키 <REDACTED> 와 <b>굵게</b> 다."),
-    ("가림 표시를 감싼 꺾쇠", "키 <<REDACTED>> 다."),
-]
-
-
-def seed_structure_lines(body):
-    """파서가 구조로 읽는 본문 줄 — 블록은 시작 줄(setext 은 밑줄 줄), 인라인 구조는 문단의 줄 범위."""
-    spans, found = [], set()
-    for t in MD.parse(body):
-        if t.level == 0 and t.type in STRUCT_BLOCKS and t.map:
-            if t.type == "heading_open" and t.markup in ("=", "-"):
-                found.add(t.map[1])
-            else:
-                found.add(t.map[0] + 1)
-        elif t.type == "inline" and t.map and _inline_structure(t.children):
-            spans.append((t.map[0] + 1, t.map[1]))
-    return found, spans
-
-
-def _inline_structure(children):
-    """인라인 자식 중 구조로 세는 것이 있는가 — 가림 표시(`<REDACTED>` 는 html_inline, `<REDACTED:라벨>` 은 autolink)는 뺀다."""
-    for i, c in enumerate(children):
-        if c.type == "html_inline" and B.P21_PLACEHOLDER_RE.fullmatch(c.content):
-            continue
-        if c.type == "link_open" and c.markup == "autolink":
-            nxt = children[i + 1] if i + 1 < len(children) else None
-            if nxt is not None and nxt.type == "text" and B.P21_PLACEHOLDER_RE.fullmatch("<" + nxt.content + ">"):
-                continue
-            return True
-        if c.type in ("link_open", "image", "html_inline"):
-            return True
-    return False
-
-
-class SeedGrammar(unittest.TestCase):
-    def check(self, text):
-        sp = S.parse_seed(text)
-        offset = sp.head.count("\n")
-        rejected = {n - offset for n, _why in sp.rejected}
-        found, spans = seed_structure_lines(sp.body)
-        missing = [ln for ln in sorted(found) if ln not in rejected]
-        missing += [a for a, b in spans if not any(a <= r <= b for r in rejected)]
-        return missing, rejected
-
-    def test_real_seeds(self):
-        docs = docs_of_type("interview-seed")
-        self.assertGreater(len(docs), 0, "실제 seed 가 하나도 없다 — 코퍼스가 비면 이 락은 공허하다")
-        for p, text in docs:
-            with self.subTest(p):
-                missing, _rej = self.check(text)
-                self.assertEqual(missing, [], "파서는 구조로 보는데 우리는 거부하지 않은 seed 본문 줄(번호): %s" % missing)
-
-    def test_structure_classes(self):
-        for name, body in SEED_CASES:
-            with self.subTest(name):
-                text = "---\ntype: interview-seed\n---\n\n문장 하나.\n\n" + body + "\n"
-                missing, _rej = self.check(text)
-                self.assertEqual(missing, [], "%s: 파서는 구조로 보는데 우리는 거부하지 않은 본문 줄 %r" % (name, body))
-
-    def test_placeholder_is_not_structure(self):
-        text = "---\ntype: interview-seed\n---\n\n문장 하나.\n\n키 <REDACTED:api-key> 와 <REDACTED> 를 썼다.\n"
-        self.assertEqual(self.check(text), ([], set()))
-
-    def test_structure_exclusion_is_narrow(self):
-        """제외가 좁다 — 진짜 HTML · 자동 링크는 구조로 세고, 가림 표시만 뺀다(제외를 넓히면 RED)."""
-        for mark in ["<REDACTEDX>", "<b>", "<https://x.y>"]:
-            with self.subTest(mark):
-                _found, spans = seed_structure_lines("문장 하나.\n\n앞 %s 뒤\n" % mark)
-                self.assertNotEqual(spans, [], "%s 는 구조로 세어야 한다" % mark)
-        for mark in ["<REDACTED>", "<REDACTED:api-key>"]:
-            with self.subTest(mark):
-                self.assertEqual(seed_structure_lines("문장 하나.\n\n앞 %s 뒤\n" % mark), (set(), []))
-
-    def test_seed_positive_control(self):
-        sp = S.parse_seed("---\ntype: interview-seed\n---\n\n문장 하나.\n\n- 항목\n")
-        self.assertEqual([n for n, _w in sp.rejected], [7])
 
 
 FENCE_CORPUS = [

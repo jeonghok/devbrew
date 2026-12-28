@@ -1,6 +1,6 @@
 ---
 type: context-audit
-payload: <YYYY-MM-DD>-<kebab-topic>-context.md
+payload: <줄기>.md
 created_at: YYYY-MM-DD
 session_id: <uuid>
 source: spec-distill context-build
@@ -14,7 +14,7 @@ source: spec-distill context-build
 ## 1. Coverage Ledger
 
 (커버리지 원장 직렬화 — floor 5행(전부 closed + evidence) + derived(≥1행 OR N/A sentinel).
- orchestrator가 상태 파일(`<YYYY-MM-DD>-<kebab-topic>-context.state.md`)에서 직렬화한다. evidence는 실재 `S<N>` 앵커를 인용해야 한다(AC3).
+ orchestrator가 상태 파일(`<줄기>.state.md`)에서 직렬화한다. evidence는 실재 `S<N>` 앵커를 인용해야 한다(AC3).
  아래의 `S1`은 **예시**이며, 실제로는 그 차원의 닫힘을 근거한 실제 `S<N>`으로 — 행마다
  서로 다른 발화로 — 바뀐다.
  payload 가 레포 주장(`RC<n>`)을 하나라도 실으면 **정확히 `derived:internal_research`** 라는
@@ -116,7 +116,7 @@ brief §7 이 나눈 일(`분해됨 — <로드맵 경로>`)이면 건너뜀 줄
 
 - 라운드: <n> · 재리뷰 카운트 <k> · 추가 라운드 <m> — 승인 게이트 도달 사유: <열린 것 없음|상한|stagnation|미검증> · 리뷰 완료: <예 | 아니오 — <unreviewed_reason>>
 - 결정: `## 8. 리뷰 결정` <n>건 · 열린 채 남은 항목 <n>건(<ask·decide 의 id>)
-- codex: <있음 | 없음 — <skip_reason>> · 웹: Claude <doc-critic-web | doc-critic(DISABLE_WEB) | doc-critic(프로필 판독 불가)> · codex <켜짐 | 꺼짐(DISABLE_WEB) | codex 부재>
+- codex: <있음 — 라운드마다 <상태 폴더 기준 원문 경로> · 옮긴 지적 <n>개 | 없음 — <skip_reason>> · 웹: Claude <doc-critic-web | doc-critic(DISABLE_WEB) | doc-critic(프로필 판독 불가)> · codex <켜짐 | 꺼짐(DISABLE_WEB) | codex 부재>
 - degrade: <component:reason 한 줄씩 | 없음>
 
 ## 6. 사용자 원문

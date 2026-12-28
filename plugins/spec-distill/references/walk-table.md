@@ -4,7 +4,7 @@
 
 | 걸음 | 누가 | 단계 | 관문 | 작업 방식 | 상한 | 도구 |
 |---|---|---|---|---|---|---|
-| 방향 확인 | 사람 · leader | — | — | superpowers:brainstorming | — | — |
+| 방향 확인 | 사람 · leader | — | — | — | — | — |
 | 설계 대화 | 사람 · leader | design | — | superpowers:brainstorming | — | — |
 | 설계 검토 | leader | design | — | spec-distill:spec-review | 리뷰 엔진의 재리뷰 상한 | — |
 | 설계 승인 | 사람 | — | spec 승인 | — | — | — |

@@ -103,10 +103,21 @@ class Listing(Base):
                 {"pid": "8", "sessionId": SID, "cwd": "/x", "kind": "interactive"},
                 {"pid": 9, "sessionId": "a b", "cwd": "/x", "kind": "interactive"}]
         self.fake_claude(json.dumps(rows))
-        self.assertEqual(ls.list_sessions(), [{"pid": 7, "session_id": SID, "cwd": "/x", "kind": "interactive"}])
+        self.assertEqual(ls.list_sessions(), [{"pid": 7, "session_id": SID, "cwd": "/x", "kind": "interactive",
+                                             "waiting_for": None}])
         self.fake_claude(json.dumps(rows), rc=1)
         with self.assertRaises(ls.SessionsStop):
             ls.list_sessions()
+
+    def test_waiting_for_is_carried_as_given(self):           # 결정 B32
+        rows = [{"pid": 1, "sessionId": SID, "cwd": "/w", "kind": "interactive", "status": "waiting",
+                 "waitingFor": "input needed"},
+                {"pid": 2, "sessionId": SID, "cwd": "/w", "kind": "interactive", "status": "busy"},
+                {"pid": 3, "sessionId": SID, "cwd": "/w", "kind": "interactive", "waitingFor": 7}]
+        self.fake_claude(json.dumps(rows))
+        got = ls.list_sessions()
+        self.assertEqual([r["waiting_for"] for r in got], ["input needed", None, None])
+        self.assertEqual(set(got[0]), {"pid", "session_id", "cwd", "kind", "waiting_for"})
 
     def test_not_an_array_stops(self):
         self.fake_claude('{"pid": 7}')

@@ -16,7 +16,7 @@
 
 이 절은 모든 task의 요구사항에 **암묵적으로 포함**된다. 매 task마다 다시 읽을 필요는 없지만, 위반은 그 task의 실패다.
 
-- **작업 위치**: `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+qg-impact-driven-runtime` (브랜치 `feature/qg-impact-driven-runtime`). 절대 main 체크아웃(`/Users/jeonghokim/Downloads/devbrew`)에서 편집하지 말 것.
+- **작업 위치**: `.claude/worktrees/feature+qg-impact-driven-runtime` (브랜치 `feature/qg-impact-driven-runtime`). 절대 main 체크아웃(`<레포 루트>`)에서 편집하지 말 것.
 - **플러그인 루트**: `plugins/quality-gates/`. 이 plan의 모든 상대 경로는 별도 명시가 없으면 이 디렉토리 기준이다.
 - **셸 호환**: 모든 `.sh`는 `#!/usr/bin/env bash` + macOS 기본 bash **3.2**에서 동작해야 한다. `mapfile`/`readarray`/연관배열(`declare -A`)/`${var^^}` 금지. 빈 배열을 `set -u` 아래서 `"${arr[@]}"`로 전개하면 bash 3.2가 에러를 내므로 전개 전에 `[[ ${#arr[@]} -eq 0 ]]` 가드를 둔다.
 - **Python 의존성 0**: 표준 라이브러리만. `PyYAML`·`jq` 금지 (대상 레포에 없을 수 있음). 생성 파일 read는 **반드시** `encoding="utf-8"` 명시 — non-UTF-8 locale에서 조용히 fail-open된다.

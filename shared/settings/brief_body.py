@@ -3,7 +3,7 @@
 r"""brief_body.py — brief 를 읽는 허용 문법 하나: 줄 나눔 · 정규형 · 절 경계 · §6 앵커 줄 · 결정 줄 · 원문 번호 참조 · §4 항목.
 
 `check_brief` · `check_verbatim_coverage` · `roadmap_model` · `roadmap_render` 가 함께 쓴다 — 판독기마다 같은 줄을 다르게
-읽는 틈을 없앤다(`seed_body.py` 방식). 줄은 `split_lines` 로만 자르고, 분류는 정규형(`canon` · `fold`) 위에서 한다.
+읽는 틈을 없앤다. 줄은 `split_lines` 로만 자르고, 분류는 정규형(`canon` · `fold`) 위에서 한다.
 정규형으로는 구조(앵커 · 결정 줄 · 목록 머리)처럼 보이는데 날 글자로는 문법 밖인 줄은 사유 이름과 함께 거부한다.
 표준 라이브러리와 같은 폴더의 `section6` 만 쓰고 파일을 읽지 않는다.
 """
@@ -470,7 +470,7 @@ P21_PLACEHOLDER_RE = re.compile(
 )
 # HTML 요소 이름 — WHATWG 요소 색인 + 옛 요소 · 원문 텍스트 요소 + CommonMark HTML 블록 6종 이름. 속성 없는 여는 태그라도 이 이름이면
 # 진짜 요소라 브라우저가 뒤 글을 가리거나 가짜 앵커를 그리므로 자리 표시 낱말로 두지 않는다(`<file>` · `<date>` 는 요소가 아니다).
-HTML_ELEMENT_NAMES = section6.HTML_ELEMENT_NAMES   # 요소 이름 표는 section6 이 소유한다(seed_body 도 쓴다)
+HTML_ELEMENT_NAMES = section6.HTML_ELEMENT_NAMES   # 요소 이름 표는 section6 이 소유한다
 _BARE_OPEN_TAG_RE = re.compile(r"<([A-Za-z][A-Za-z0-9-]*)>")   # 속성 · 공백 · `/` 가 없는 여는 태그 — 자리 표시 낱말(`<file>`)로 둔다
 _PLACEHOLDER_OK_RE = re.compile(r"S<[Nn]>(?=(?:\*\*|__)?(?![\d<*_]))")
 

@@ -10,9 +10,10 @@
 entry 의 마지막 줄은 `bundle-entry: PROCEED <정답 출처 절대경로 또는 ->` 이거나 `bundle-entry: REFUSE` 다.
 `--bundle` 이 있으면 PROCEED 바로 앞 줄이 `번호 대조 경고 <N>개` 다. `--bundle` 은 리뷰어에게 가지 않는다 —
 그 값이 설계문서 frontmatter `source_intent`(옛 기록은 옛 머리 키) 와 같은 파일인지 확인하고 진입 대조 · 로드맵 위치의 입력이 된다.
-team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 대조는 같은 폴더의 번호 파일로 하고
-(번호 파일이 없는 단순 작업은 건너뜀 한 줄), 경고 수 앞에 리뷰어의 정답 출처 알림(TEAM_NOTICE) 한 줄을 낸다.
+team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 대조는 같은 폴더의 번호 파일로 한다
+(번호 파일이 없는 단순 작업은 건너뜀 한 줄).
 neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 그 에픽이 로드맵에 없으면 아무것도 내지 않는다.
+상태 계산이 로드맵 형식 문제를 냈고 이웃의 결정을 하나도 찾지 못했으면 두 형식 모두 「없음」 이 아니라 「셀 수 없음」 줄에 그 사유를 낸다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
 넘김 확인만 `- 넘김 확인 · <준 에픽> · <8자> · <근거>`(날짜 칸 없음)다. 과제 파일이 없거나 칸을 읽지 못하면 「셀 수 없음」 줄이다.
 rejected 는 설계문서 `## 번호 대조` 표의 「기각」 행을 번호 수와 목록으로 낸다(승인 게이트 2단계 앞 글 — N18).
@@ -37,9 +38,6 @@ from roadmap_model import FormatError, frontmatter, section_body, unquote  # noq
 
 KINDS = ("epic-bundle",) + legacy_names.kinds(legacy_names.CONTEXT_BRIEF)
 JOB_KIND = "job"
-TEAM_NOTICE = ("[spec-distill] team 형식 — 리뷰어가 번호 항목(%s)과 원자료(%s)를 정답으로 읽지 못한다. "
-               "리뷰어에게 가는 정답 출처는 %s 하나다."
-               % (team_layout.SOURCES_FILE, team_layout.original_rel(), team_layout.INTENT_FILE))
 TASK_SKIP = "번호 대조 건너뜀 — 번호 파일이 없는 과제다(단순 작업)."
 DECISION_LINE_RE = re.compile(r"- (?:[BU]\d+ · 결정 · |D\d+\.\d+ · )")
 REJECTED_HEAD = "이 설계가 받지 않기로 한 번호(번호 대조의 기각)"
@@ -78,7 +76,9 @@ def entry(spec: str, bundle: str, root: str) -> list:
     bmeta = frontmatter(btext)
     kind = unquote(bmeta.get("type", ""))
     if kind not in KINDS and kind != JOB_KIND:
-        return refuse("frontmatter type 이 epic-bundle · %s 가 아니다(%s)" % (legacy_names.CONTEXT_BRIEF, kind or "없음"))
+        named = [k for k in KINDS if k not in legacy_names.OLD_KIND.values()] + [JOB_KIND]   # 옛 이름은 읽되 대지 않는다
+        return refuse("frontmatter type 이 epic-bundle · %s 가 아니다(%s) — 받는 종류는 %s"
+                      % (legacy_names.CONTEXT_BRIEF, kind or "없음", " · ".join(named)))
     spath = _resolve(spec, root)
     stext = _read(spath)
     if stext is None:
@@ -91,7 +91,7 @@ def entry(spec: str, bundle: str, root: str) -> list:
     if kind == JOB_KIND:
         text, warnings, ask = _job_coverage(bpath, unquote(bmeta.get("kind", "")), spath)
         return [text] + (["질문 줄: " + ask] if ask else []) + [
-            TEAM_NOTICE, "번호 대조 경고 %d개" % warnings, "bundle-entry: PROCEED %s" % bpath]
+            "번호 대조 경고 %d개" % warnings, "bundle-entry: PROCEED %s" % bpath]
     result = cbc.coverage(bpath, spath)
     ask = cbc.short_line(result)
     return [cbc.render(result)] + (["질문 줄: " + ask] if ask else []) + [
@@ -158,9 +158,11 @@ def neighbors(bundle: str, root: str) -> list:
         team = team_layout.layout_of(frontmatter(_read(os.path.join(root, rel)) or "")) == team_layout.LAYOUT_TEAM
     except team_layout.UnknownLayout as exc:   # 모르는 형식은 옛 형식 규칙으로 읽지 않는다
         return out + ["이웃 에픽의 결정 — 셀 수 없음: %s" % cbc.unknown_layout(rel, exc.value)]
+    # 형식이 깨지면 의존이 비어 올 수 있다 — 하나도 못 찾은 것은 「없음」 이 아니라 셀 수 없음이다(찾은 결정은 그대로 낸다)
+    broken = " — 셀 수 없음: %s" % " · ".join(report["format_errors"]) if report["format_errors"] else ""
     if team:
         dec = _team_decisions(git, main, report["blocks"], near)
-        return out + ["이웃 에픽의 결정" + ("" if dec else " — 과제 폴더가 있는 이웃 에픽 없음")] + dec
+        return out + ["이웃 에픽의 결정" + ("" if dec else broken or " — 과제 폴더가 있는 이웃 에픽 없음")] + dec
     dec = []
     for b in report["blocks"]:
         if b["id"] not in near or not b["specs"]:
@@ -182,7 +184,7 @@ def neighbors(bundle: str, root: str) -> list:
                 dec += ["    " + l for l in lines]
             else:
                 dec.append("  %s — 결정 줄 없음 — %s" % (b["id"], spec))
-    out.append("이웃 에픽의 결정" + ("" if dec else " — 설계문서가 있는 이웃 에픽 없음"))
+    out.append("이웃 에픽의 결정" + ("" if dec else broken or " — 설계문서가 있는 이웃 에픽 없음"))
     return out + dec
 
 

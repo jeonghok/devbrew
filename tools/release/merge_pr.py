@@ -339,7 +339,7 @@ def check(pr: int, bumps: dict[str, str]) -> Plan:
     check_pr(pr, branch, name, head)
     code, out, err = _run("merge-base", "--is-ancestor", main, head)
     if code == 1:
-        raise Stop("origin/%s(%s) 이 지금 브랜치에 들어 있지 않다 — `--sync` 로 맞추고 전체 테스트를 다시 돌린 뒤 부른다"
+        raise Stop("origin/%s(%s) 이 지금 브랜치에 들어 있지 않다 — `--sync` 로 맞추고, 전체 테스트를 다시 돌릴지 pr-process.md 의 3 으로 정한 뒤 부른다"
                    % (name, main[:9]))
     if code:
         raise _failed(("merge-base", "--is-ancestor", main, head), code, out, err)

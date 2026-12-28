@@ -48,6 +48,37 @@ class Plan(unittest.TestCase):
         self.assertEqual(WS.task_heads(odd), [(3, "가 나"), (None, "번호 없음"), (12, "줄표")])
         self.assertEqual(len(WS.task_heads(odd)), WS.task_total(odd))
 
+    # 네 백틱 블록 안에 세 백틱 블록 하나와 짝 없는 세 백틱 줄 하나
+    NESTED = ("### Task 1: 앞 (AC1)\n\n````md\n```bash\n### Task 7: 예시\n```\n### Task 8: 예시\n## 예시 절\n```text\n### Task 9: 예시\n````\n\n"
+              "AC2\n\n### Task 2: 뒤 (AC3)\n\n## 다른 절\n\nAC4\n")
+
+    def test_task_heads_skip_a_four_backtick_block(self):   # AC12
+        for plan in (self.NESTED, self.NESTED.replace("\n", "\r\n"), self.NESTED.replace("````md", "~~~~md").replace("````", "~~~~")):
+            self.assertEqual(WS.task_heads(plan), [(1, "앞 (AC1)"), (2, "뒤 (AC3)")])
+            self.assertEqual(WS.task_total(plan), 2)
+
+    def test_task_text_reads_past_a_four_backtick_block(self):   # AC12 — 블록 안 머리는 절을 끊지 않고 블록 뒤 머리는 끊는다
+        text = WS.task_text(self.NESTED)
+        for inside in ("### Task 8: 예시", "## 예시 절", "AC2", "AC3"):
+            self.assertIn(inside, text)
+        self.assertNotIn("AC4", text)
+
+    def test_a_list_block_closed_at_another_depth_hides_nothing_after_it(self):   # 네 칸 들여 열고 세 칸에서 닫은 블록
+        plan = ("### Task 1: 가\n1. 단계\n\n    ```text\n    x\n   ```\n### Task 2: 나\n```bash\ny\n```\n### Task 3: 다\n\nAC3\n\n"
+                "## 다른 절\n\nAC4\n")
+        self.assertEqual(WS.task_heads(plan), [(1, "가"), (2, "나"), (3, "다")])
+        self.assertIn("AC3", WS.task_text(plan))
+        self.assertNotIn("AC4", WS.task_text(plan))
+
+    def test_a_list_block_ends_with_its_list(self):   # 목록 안에서 연 블록은 들여 쓰지 않은 줄에서 목록과 함께 끝난다
+        self.assertEqual(WS.task_total("- 항목\n  ~~~\n  x\n### Task 1: 가\n\n- 항목\n  ~~~\n  y\n  ~~~\n### Task 2: 나\n"), 2)
+        self.assertEqual(WS.task_total("- 항목\n  ````md\n  ```\n  ### Task 9: 예시\n  ````\n### Task 1: 가\n"), 1)
+
+    def test_unclosed_blocks_read_as_before(self):   # 닫히지 않은 물결표 줄은 뒤를 가리지 않고, 닫히지 않은 백틱 블록은 끝까지 가린다
+        self.assertEqual(WS.task_total("### Task 1: 가\n~~~\n### Task 2: 나\n"), 2)
+        self.assertEqual(WS.task_total("### Task 1: 가\n```\n### Task 2: 나\n"), 1)
+        self.assertEqual(WS.task_total("### Task 1: 가\n````md\n```\n```\n### Task 2: 나\n"), 1)
+
 
 class Ledger(unittest.TestCase):
     def test_lines_in_ledger_order(self):
@@ -93,7 +124,10 @@ class OnePlaceForTheTaskShape(unittest.TestCase):   # AC17 — 변환기 밖에 
 class OneRulingRule(unittest.TestCase):   # R3 AC18 — 판정 줄 규칙 하나(Q1 = 가)
     CASES = (("- Ruling: 가", "가"), ("Ruling: 나", "나"), ("Task 3: Ruling: 다", "다"),
              ("- **Ruling: 라**", "라**"), ("- parked — x — Ruling: 마", "마"),
-             ("원장의 `Ruling:` 줄을 읽는다", "` 줄을 읽는다"), ("판정 없음", None), ("Ruling:", None))
+             ("원장의 `Ruling:` 줄을 읽는다", "` 줄을 읽는다"), ("판정 없음", None), ("Ruling:", None),
+             ("Ruling 3: 가", "가"), ("Ruling R-T1a: 가", "가"), ("Ruling F1 (T5/T6): 가", "가"),
+             ("- **Ruling 3:** 가", "가"), ("**Ruling:** 가", "가"), ("**Ruling:**", None),
+             ("Ruling out: 가", None), ("Ruling 3 — 가", None))
 
     def test_the_rule(self):
         for line, said in self.CASES:
@@ -103,9 +137,23 @@ class OneRulingRule(unittest.TestCase):   # R3 AC18 — 판정 줄 규칙 하나
         text = "\n".join(line for line, _said in self.CASES)
         picked = [l for l, s in self.CASES if s is not None]
         self.assertEqual(cs.ledger_rulings(text), [l.strip() for l in picked])
-        self.assertEqual(WS.ledger_lines(text, 3), ["Ruling: " + s for _l, s in self.CASES if s is not None])
+        self.assertEqual(WS.ledger_lines(text, 3),   # 같은 글을 내는 줄은 한 번만
+                         list(dict.fromkeys("Ruling: " + s for _l, s in self.CASES if s is not None)))
         with mock.patch.object(WS, "ruling_said", return_value=None):   # 함수를 바꾸면 둘의 답이 함께 바뀐다
             self.assertEqual((cs.ledger_rulings(text), WS.ledger_lines(text, 3)), ([], []))
+
+    def test_line_separators_inside_a_ruling_do_not_cut_it(self):
+        text = "- Ruling: 앞\u2028뒤\x0b끝\r\n- Task 1: complete (commits aaaaaaa..bbbbbbb)\r\n"
+        self.assertEqual(cs.ledger_rulings(text), ["- Ruling: 앞\\u2028뒤\\x0b끝"])
+        self.assertEqual(WS.ledger_lines(text, 1), ["Ruling: 앞\\u2028뒤\\x0b끝", "Task 1/1: 끝 — bbbbbbb"])
+
+    def test_every_splitlines_separator_is_shown_not_cut(self):
+        for sep, shown in (("\r", "\\r"), ("\x0b", "\\x0b"), ("\x0c", "\\x0c"), ("\x1c", "\\x1c"), ("\x1d", "\\x1d"),
+                           ("\x1e", "\\x1e"), ("\x85", "\\x85"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+            with self.subTest(sep=repr(sep)):
+                text = "- Ruling: 앞%s뒤\n" % sep
+                self.assertEqual(cs.ledger_rulings(text), ["- Ruling: 앞%s뒤" % shown])
+                self.assertEqual(WS.ledger_lines(text, 1), ["Ruling: 앞%s뒤" % shown])
 
     def test_result_file_grammar_is_unchanged(self):   # 결과 파일 기계 줄은 줄 머리 — 형식 정본의 계약 · 빈 판정 줄도 지금처럼 판정
         r = F.parse_result("---\ntype: job-result\nstage: plan\nattempt: 1\nrole: worker\nhead: %s\nbundle_at: %s\njob_at: %s\n---\n\nRuling: 가\nRuling:\n메모 — Ruling: 나\n" % (("a" * 40,) * 3))

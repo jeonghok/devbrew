@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # T9/AC4/AC13a-b — artifact-adversarial: frontmatter 에 model 키 없음(모델은 띄울 때 등급에서) + read-only + verdict schema.
 set -u
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 A="plugins/quality-gates/agents/artifact-adversarial.md"
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. shared/tests/assert.sh
 
 assert_file_grep "$A" '^name: artifact-adversarial$' "name is artifact-adversarial"
 MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"

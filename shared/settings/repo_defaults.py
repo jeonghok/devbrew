@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """repo_defaults.py — 설정 해결자: 로드맵 · 레포 설정 파일(기본 브랜치 판) · 사용자 설정 파일 · 기본값을 합친다.
 
-외부 도구가 정한 기본 경로(superpowers 의 설계문서 · 계획 폴더, SDD 의 작업 폴더, 하니스의 worktree 폴더)와 이 플러그인의 리더 상태
+외부 도구가 정한 기본 경로(superpowers 의 설계문서 · 계획 폴더, SDD 의 작업 폴더, 하니스의 worktree 폴더, herdr 의 홈 폴더)와 이 플러그인의 리더 상태
 폴더 이름은 이 모듈에만 글자로 둔다. 다른 스크립트는 `resolve` 로 값과 출처를 얻는다. 읽기만 한다.
 """
 from __future__ import annotations
@@ -25,13 +25,12 @@ PLANS_DIR = "docs/superpowers/plans/"
 SDD_WORKSPACE = ".superpowers/sdd/"
 CONDUCTOR_DIR = "conductor"
 WORKTREE_HOME = ".claude/worktrees/"   # 하니스(EnterWorktree)가 worktree 를 두고 옮겨 갈 수 있는 폴더 — 외부 도구 기본값
+HERDR_HOME = "~/.config/herdr-app"     # herdr 의 홈 폴더 — 외부 도구 기본값(환경 변수 HERDR_APP_HOME 이 없을 때)
 MERGE_CHECK_DIR = "merge-check"        # 기계 상태 폴더 안의 스위트 대조 일회용 사본 자리(잠금은 suite_lock.py 의 공유 잠금)
 PARALLEL_DEFAULT = 3                   # 리더가 동시에 돌리는 큰 작업의 권장 수 — 기본값이지 상한이 아니다(사용자가 늘린다)
 VERSION_FILE = "plugin.json"             # 플러그인 판 파일의 이름
 SHARED_FILES = (VERSION_FILE, "CHANGELOG.md", "README.md")   # 에픽이 함께 건드려 겹치기 쉬운 공유 파일 이름 — 기본값이지 상한이 아니다
 DIR_KEYS = ("specs_dir", "plans_dir")
-TEXT_KEYS = ("test_command",)
-COUNT_KEYS = ("parallel_default",)
 RULES_BUDGET = 8192                    # 팀 규칙 파일의 바이트 예산(UTF-8) — 기본값이지 상한이 아니다
 HANDBOOK_BUDGET = 16384                # 팀 간 공유 규칙 파일의 바이트 예산(UTF-8)
 BUDGET_KEYS = ("rules_budget", "handbook_budget")
@@ -529,7 +528,7 @@ def _read_blob(top: str, commit: str, path: str, where: str, run=None):
     if not entry:
         return None
     mode, _type, sha = entry.split("\t", 1)[0].split(" ")
-    if mode != "100644":
+    if mode not in ("100644", "100755"):   # 링크(120000) · 서브모듈은 받지 않는다
         raise SettingsError("not_regular_file", where, "%s 가 기본 브랜치에서 일반 파일이 아니다(mode %s) — 링크가 아닌 일반 파일로 커밋한다"
                             % (path, mode))
     rc, blob = run("cat-file", "blob", sha)
@@ -543,14 +542,9 @@ def _read_blob(top: str, commit: str, path: str, where: str, run=None):
         raise SettingsError("unreadable", where, "%s 가 UTF-8 글이 아니다 — UTF-8 로 저장해 커밋한다" % path)
 
 
-def read_repo_file(cwd: str) -> tuple:
+def _repo_file(top: str, commit, run=None) -> tuple:
     """(레포 층, 출처 라벨, 알림). 레포 설정 파일은 기본 ref 판에서 읽는다 — 작업 트리의 판은 쓰지 않는다.
     기본 ref 가 없으면 (None, None, [알림]); 기본 ref 에 파일이 없으면 (None, 라벨, 알림)."""
-    top = _toplevel(cwd)
-    return _repo_file(top, _default_commit(top))
-
-
-def _repo_file(top: str, commit, run=None) -> tuple:
     in_worktree = os.path.lexists(os.path.join(top, SETTINGS_FILE))
     if commit is None:
         notice = "기본 브랜치를 알 수 없어(origin/HEAD 없음) 레포 설정 파일을 읽지 못하고 기본값을 쓴다"

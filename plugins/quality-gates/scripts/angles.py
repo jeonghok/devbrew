@@ -15,6 +15,9 @@ finding 의 `agent:` 원문 == 디스패치한 agent 의 frontmatter `name:`(플
 없음). 두 쪽 다 `_PERFORMER` 문법을 만족해야 하고, 이 모듈은 **정규화하지 않는다** —
 대소문자를 접거나 접두를 떼는 것은 「같은 리뷰어일 것이다」라는 추측이고, 그 추측이
 틀리면 AC10a 가 조용히 열린다. `agent:` 를 찍는 쪽은 오케스트레이터다.
+
+명령줄 진입점(`main` — `--angles` · `--author`)은 테스트용이다. 실제 실행에서는
+`synthesize_findings.py` 가 이 모듈을 import 해 쓴다.
 """
 import argparse
 import re
@@ -24,8 +27,8 @@ import sys
 ANGLES = ("security", "adjudication", "different-premise")
 
 # 부재가 판정을 **막는** 각도 (§6.3.1 표의 앞 두 행 · AC11). 셋째 행
-# `different-premise` 는 여기 없다 — 헌장의 「모델 다양성 손실은 공시하고 막지
-# 않는다」 그대로다(AC12). 이 집합에 셋째를 넣으면 codex 가 못 도는 실행이 전부
+# `different-premise` 는 여기 없다 — 모델 다양성 손실은 공시하고 막지
+# 않는다(AC12). 이 집합에 셋째를 넣으면 codex 가 못 도는 실행이 전부
 # 미판정이 된다.
 BLOCKING_ANGLES = ("security", "adjudication")
 
@@ -190,15 +193,15 @@ def check_self_adjudication(states, finding_authors):
     """AC10a — 자기 finding 을 자기가 판정하면 exit 4. **판정 각도에 한정**한다.
 
     `finding_authors` 는 그 실행이 실제로 «낸» finding 에서 도출한 수행자 집합이다
-    (계획 R-H). 각도 파일 자신에서 뽑으면 그것은 자기-일관성 검사이지 Law 2
-    검사가 아니다 — 저자가 이름을 달리 적는 것만으로 조용해진다.
+    (계획 R-H). 각도 파일 자신에서 뽑으면 그것은 자기-일관성 검사이지 자기 판정을
+    막는 검사가 아니다 — 저자가 이름을 달리 적는 것만으로 조용해진다.
     """
     for name in SELF_ADJUDICATION_FORBIDDEN:
         performer = performer_of(states[name])
         if performer is not None and performer in finding_authors:
             fail4(f"'{name}' 각도가 이 실행에서 finding 을 낸 "
                   f"'{performer}' 에게 접혔다 — 자기 finding 자기 판정은 "
-                  "Law 2 위반이다 (AC10a)")
+                  "허용하지 않는다 (AC10a)")
 
 
 def is_absent(state):

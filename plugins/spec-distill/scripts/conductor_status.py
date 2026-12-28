@@ -9,7 +9,7 @@ STATUS 는 이 스크립트가 계산해 상태 브랜치에 쓴다. 손으로 �
 `waiting lower-others` 는 다른 세션이 건 질문 창 줄을 내리고 지운 줄을 한 줄씩 낸다(맞추기 명령이 부른다).
 
 가져오는 모듈은 `conductor_branch` · `conductor_ledger` · `conductor_state` · `repo_defaults` · `roadmap_model` ·
-`roadmap_status` · `suite_lock` · `state_path` · `team_status`(남의 고침을 세는 읽기 함수) 다.
+`roadmap_status` · `rules_copy` · `suite_lock` · `state_path` · `team_status`(남의 고침을 세는 읽기 함수) 다.
 `sync` 는 함수 안에서 `leader_seat` 를 가져온다(규칙 사본의 같아짐 · 갈라짐 · 남의 고침 · 확인한 끝 줄이기) — `show` 는 가져오지 않는다.
 """
 from __future__ import annotations
@@ -31,16 +31,16 @@ import conductor_state as cs  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_model  # noqa: E402
 import roadmap_status as RS  # noqa: E402
+import rules_copy  # noqa: E402
 import suite_lock  # noqa: E402
 import team_status as TS  # noqa: E402
 from state_path import state_root  # noqa: E402
 
 STATUS_SECTIONS = ("에픽", "열린 PR", "기다리는 질문", "작업", "안 올린 규칙 고침")
-LEGACY_SECTION = "편지"   # 옛 판이 쓴 현황판의 절 — 읽고 버린다
-LEGACY_AFTER = "작업"     # 그 절이 오던 자리 바로 앞 절
 NONE_LINE = "없음"
 STALE_AFTER = 3600   # 초 — 마지막 계산이 이보다 낡으면 달라진 것이 없어도 다시 쓴다
 OTHER_SESSION = "다른 세션이 이 로드맵의 현황을 쓰고 있다"
+NOT_FETCHED = "원격의 상태 브랜치를 받아 오지 못했다 — %s"
 UNCHANGED = "달라진 것이 없다 — 쓰지 않았다"
 TITLE_HEAD = "# STATUS — "
 ROADMAP_HEAD = "- 로드맵: "
@@ -76,6 +76,7 @@ class Synced(NamedTuple):
     result: Optional[CB.Result]
     notes: tuple
     wrote: bool
+    lost: Optional[str] = None   # 앞의 쓰기를 마친 뒤 지휘 표지가 이 세션 것이 아니어서 `확인한 끝` 절을 고치지 못한 까닭 — 있으면 명령은 3 이다
 
 
 # ── 꼴 ───────────────────────────────────────────────────────────────────────
@@ -89,8 +90,7 @@ def render_status(status: Status) -> str:
 
 
 def parse_status(text: str) -> Status:
-    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다.
-    다섯째 자리의 옛 「편지」 절은 읽고 버린다(옛 판이 쓴 현황판)."""
+    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다."""
     if not isinstance(text, str) or not text.endswith("\n") or text.endswith("\n\n"):
         raise StatusError("글이 줄바꿈 하나로 끝나지 않는다")
     lines = text[:-1].split("\n")
@@ -105,8 +105,7 @@ def parse_status(text: str) -> Status:
     if CB.parse_stamp(computed) is None:
         raise StatusError("계산 시각이 달력에 없다")
     sections, i = {}, 4
-    def read_section(name):
-        nonlocal i
+    for name in STATUS_SECTIONS:
         if i + 2 > len(lines) or lines[i] != "" or lines[i + 1] != "## " + name:
             raise StatusError("절 %s 의 자리가 다르다" % name)
         i += 2
@@ -116,12 +115,7 @@ def parse_status(text: str) -> Status:
             i += 1
         if not body:
             raise StatusError("절 %s 에 줄이 없다" % name)
-        return body
-
-    for name in STATUS_SECTIONS:
-        sections[name] = read_section(name)
-        if name == LEGACY_AFTER and i + 1 < len(lines) and lines[i] == "" and lines[i + 1] == "## " + LEGACY_SECTION:
-            read_section(LEGACY_SECTION)
+        sections[name] = body
     if i != len(lines):
         raise StatusError("절 밖에 글이 더 있다")
     return Status(lines[0][len(TITLE_HEAD):], lines[2][len(ROADMAP_HEAD):], computed, m.group(1), m.group(2), sections)
@@ -160,17 +154,28 @@ def scrub(text: str, root) -> str:
 
 # ── 계산 ─────────────────────────────────────────────────────────────────────
 
-def rules_gap(root, roadmap_rel: str, tip: Optional[str]) -> int:
-    """상태 브랜치의 규칙 사본과 기본 브랜치의 그 파일에서 한쪽에만 있는 줄 수(더한 줄 + 뺀 줄). 사본이 없으면 0(J19)."""
+def rules_gap(root, roadmap_rel: str, tip: Optional[str]) -> Optional[int]:
+    """상태 브랜치의 규칙 사본과 기본 브랜치의 그 파일에서 한쪽에만 있는 줄 수(더한 줄 + 뺀 줄). 사본이 없으면 0(J19).
+    어느 쪽이든 읽지 못했거나 기본 브랜치를 찾지 못했으면 None."""
     if tip is None:
         return 0
     path = CB.team_of(root, roadmap_rel).rules
-    mine = CB.read(root, tip, path)
-    if mine is None:
+    mine = rules_copy.at(root, tip, path)
+    if mine.state == rules_copy.STATES[1]:
         return 0
     base = repo_defaults.default_branch(str(root))[0]
-    theirs = (CB.read(root, base, path) if base else None) or ""
-    return sum(1 for d in difflib.ndiff(theirs.splitlines(), mine.splitlines()) if d.startswith(("+ ", "- ")))
+    if base is None:   # 견줄 정본을 모른다 — 정본에 파일이 없는 것과 다르다
+        return None
+    theirs = rules_copy.at(root, base, path)
+    if rules_copy.STATES[2] in (mine.state, theirs.state):
+        return None
+    before = theirs.text or ""
+    return sum(1 for d in difflib.ndiff(before.splitlines(), mine.text.splitlines()) if d.startswith(("+ ", "- ")))
+
+
+def gap_text(gap: Optional[int]) -> str:
+    """`rules_gap` 의 값 → STATUS 의 줄과 `delete` 앞의 줄에 싣는 글."""
+    return "세지 못함(규칙 파일이나 기본 브랜치를 읽지 못함)" if gap is None else "%d줄" % gap
 
 
 def leftovers(root, roadmap_rel: str, tip: Optional[str] = None) -> dict:
@@ -241,7 +246,7 @@ def build_status(root, roadmap_rel: str, session: str, tip: Optional[str], now=N
         when = _local_stamp(sent_at.get(w["담당"], NO_TIME), now) if owner else NO_TIME
         work.append("%s · %s · 담당자 %d · %s" % (scrub(w["종류"], root), scrub(w["이름"], root), 1 if owner else 0, when))
     sections = {"에픽": epics, "열린 PR": prs, "기다리는 질문": asking, "작업": work,
-                "안 올린 규칙 고침": ["%d줄" % rules_gap(root, roadmap_rel, tip)]}
+                "안 올린 규칙 고침": [gap_text(rules_gap(root, roadmap_rel, tip))]}
     for name in STATUS_SECTIONS:
         sections[name] = sections[name] or [NONE_LINE]
     return Status(_title(root, roadmap_rel, team.name, base), roadmap_rel, CB.stamp(now), base[:8], session[:8], sections)
@@ -283,17 +288,38 @@ def foreign_line(n: Optional[int]) -> Optional[str]:
 
 
 def _settled(LS, root, roadmap_rel: str, session: str, name: str) -> tuple:
-    """쓴 뒤 읽을 끝에서 두 쪽 남의 고침을 세고 `확인한 끝` 절을 줄인다 — 알릴 줄들."""
+    """쓴 뒤 읽을 끝에서 두 쪽 남의 고침을 세고 `확인한 끝` 절을 줄인다 → (알릴 줄들, `Synced.lost`)."""
     seen, _split = CB.seen_tip(root, name)
     told = []
-    n = LS.settle(root, roadmap_rel, session, seen, told) if seen is not None else None
+    try:
+        n = LS.settle(root, roadmap_rel, session, seen, told) if seen is not None else None
+    except cs.NotHolder as exc:
+        return tuple(told), LS.not_holder(exc)
     line = foreign_line(n)
-    return tuple(told) + ((line,) if line else ())
+    return tuple(told) + ((line,) if line else ()), None
+
+
+def _left_behind(LS, root, name: str) -> bool:
+    """origin 이 있는데 받아 둔 추적 ref 가 없거나 로컬 끝을 담지 않는가 — 앞선 올리기가 실패해 남은 커밋이 있을 수 있다."""
+    if CB._origin_exists(root) is not True:
+        return False
+    tracked = CB.tracked_tip(root, name)
+    return tracked is None or not LS._holds(root, CB.local_tip(root, name), tracked)
+
+
+def _track(root, name: str) -> tuple:
+    """추적 ref 가 로컬 끝과 다르거나 없으면 한 번 받아 온다 — 받아 오기 설정이 상태 브랜치를 덮지 않아도 추적 ref 가 생긴다.
+    받지 못했을 때의 알릴 줄들."""
+    if CB._origin_exists(root) is not True or CB.tracked_tip(root, name) == CB.local_tip(root, name):
+        return ()
+    _tip, why = CB._fetch(root, name)
+    return (NOT_FETCHED % why,) if why else ()
 
 
 def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = True) -> Synced:
     """STATUS 를 계산해 상태 브랜치에 쓴다. 규칙 사본이 기본 브랜치의 지금 글과 같고 규칙 쪽에 확인되지 않은 남의 고침이 없으면
     같은 커밋에서 사본과 `rules-base.md` 를 지운다(STATUS 가 같아도 쓴다). 사본이 갈라졌으면 알린다.
+    달라진 것이 없어도 앞서 올리지 못한 커밋이 남았으면 올린다 — 거절돼 원격 끝 위에 다시 얹었으면 그 끝에서 STATUS 를 다시 쓴다.
     쓰든 안 쓰든 끝에 읽을 끝의 확인되지 않은 남의 고침(규칙 · 대기 줄)을 세어 알리고 `확인한 끝` 절을 줄인다(M5)."""
     import leader_seat as LS   # 함수 안에서 가져온다 — 현황 화면(show)이 리더 자리를 끌어오지 않게
     now = now or datetime.datetime.now().astimezone()
@@ -309,9 +335,14 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
         raise CB.BranchError(1, "상태 브랜치가 없다 — 먼저 conductor_branch.py ensure 를 돌린다")
     notes = []
     tip, split = CB.seen_tip(root, team.name)
-    if tip is None:
+    apart = tip is None
+    if apart:
         tip = local
-        notes.append(CB.visible(split or "앞선 끝을 가리지 못했다"))
+
+    def still_apart():   # 쓴 뒤에도 갈라져 있을 때만 알린다 — 올리기가 거절되면 다시 얹어 맞춘다
+        now_tip, why = CB.seen_tip(root, team.name) if apart else (local, None)
+        return () if now_tip is not None else (CB.visible(why or "앞선 끝을 가리지 못했다"),)
+
     old_text = CB.read(root, tip, team.status)
     old = None
     if old_text is not None:
@@ -325,8 +356,10 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
         claimed, at = _claimed_at(root, roadmap_rel), CB.parse_stamp(old.computed)
         if old.session != session[:8] and claimed is not None and at is not None and at > claimed:
             notes.append("%s — 세션 %s · %s" % (OTHER_SESSION, old.session, old.computed))
-    if LS.rules_state(root, roadmap_rel, tip).verdict == LS.VERDICTS[3]:
-        notes.append(LS.DIVERGED + " — conductor_branch.py rules-branch 는 만들지 않는다")
+
+    def rules_apart():   # 쓴 뒤의 끝에서 본다 — 남의 끝 위에 다시 얹으며 갈라질 수 있다
+        rules = LS.rules_state(root, roadmap_rel, CB.seen_tip(root, team.name)[0] or CB.local_tip(root, team.name))
+        return (LS.diverged(rules, " — conductor_branch.py rules-branch 는 만들지 않는다"),) if rules.verdict == LS.VERDICTS[3] else ()
 
     def droppable(commit):   # 머지된 사본 — 지금 글과 같고 규칙 쪽 남의 고침이 0 일 때만(재지 못함도 남긴다)
         return (commit is not None and LS.rules_state(root, roadmap_rel, commit).verdict == LS.VERDICTS[1]
@@ -336,7 +369,13 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
     if old is not None and not droppable(tip) and _without_stamp(fresh) == _without_stamp(old_text):   # 지울 사본이 있으면 바뀐 것이다
         age = (now - CB.parse_stamp(old.computed)).total_seconds()
         if age <= STALE_AFTER:
-            return Synced(None, tuple(notes) + (UNCHANGED,) + _settled(LS, root, roadmap_rel, session, team.name), False)
+            left = CB.push_local(root, roadmap_rel, session) if _left_behind(LS, root, team.name) else None
+            notes.extend(left.notes if left else ())
+            if left is None or left.onto is None:
+                notes.extend((UNCHANGED,) + _track(root, team.name))
+                apart_now, (told, lost) = still_apart(), _settled(LS, root, roadmap_rel, session, team.name)
+                return Synced(None, apart_now + rules_apart() + tuple(notes) + told, False, lost)
+            tip, split = CB.seen_tip(root, team.name)   # 원격 끝 위에 다시 얹었다 — 아래에서 새 끝 위에 다시 계산한다
     if split is None:   # 받아 온 끝 위에서 쓴다 — 로컬 끝에서 고침을 셈하면 남의 끝을 못 보고 「바뀐 것 없음」 으로 끝날 수 있다
         notes.extend(LS.catch_up(root, team.name, tip))   # 앞당겼으면 「다른 곳에서 이 브랜치에 썼다」 — 다시 만들 때와 같은 알림
 
@@ -347,7 +386,9 @@ def sync(root, roadmap_rel: str, session: str, now=None, lower_window: bool = Tr
         return changes
 
     res = CB.write(root, roadmap_rel, session, edit, "STATUS")
-    return Synced(res, tuple(notes) + tuple(res.notes) + _settled(LS, root, roadmap_rel, session, team.name), res.commit is not None)
+    notes.extend(res.notes + _track(root, team.name))
+    apart_now, (told, lost) = still_apart(), _settled(LS, root, roadmap_rel, session, team.name)
+    return Synced(res, apart_now + rules_apart() + tuple(notes) + told, res.commit is not None, lost)
 
 
 # ── waiting ──────────────────────────────────────────────────────────────────
@@ -357,8 +398,8 @@ def waiting_add(root, roadmap_rel: str, session: str, epic: str, kind: str, via:
     이 세션이 건 것이면 앞 질문은 답을 받은 것이라 새 줄로 바꾸고(언제부터 지금), 그 밖(턴 끝 · 다른 세션의 줄)은 아직 기다리는
     질문이라 언제부터를 두고 건 길 · 세션만 새 값으로 바꾼다(M24 — 턴 끝 줄을 질문 창으로 다시 물으면 다음 sync 가 내린다)."""
     now = now or datetime.datetime.now().astimezone()
-    if not (cs.ASK_EPIC_RE.fullmatch(epic) or epic == cs.ASK_NO_EPIC):
-        raise CB.BranchError(2, "에픽은 에픽 이름이거나 %s 다: %s" % (cs.ASK_NO_EPIC, CB.visible(repr(epic))))
+    if not cs.ask_epic_ok(epic):
+        raise CB.BranchError(2, "%s: %s" % (cs.ASK_EPIC_WANT, CB.visible(repr(epic))))
     if kind not in cs.ASK_KINDS:
         raise CB.BranchError(2, "종류는 %s 중 하나다: %s" % (SEP.join(cs.ASK_KINDS), CB.visible(repr(kind))))
     if via not in cs.ASK_VIA:
@@ -522,7 +563,7 @@ def version_claims(root, git, main: str, open_by_roadmap: dict, shared) -> tuple
     """(같은 판을 둘 이상이 잡은 것, 읽지 못한 판 파일 수). 판 파일 이름이 공유 파일 목록에 없으면 ([], 0)."""
     if repo_defaults.VERSION_FILE not in shared:
         return [], 0
-    rc, out, err = git.run_err("ls-tree", "-r", "-z", "--name-only", main)
+    rc, out, err = git.run_err("ls-tree", "-r", "-z", "--full-tree", "--name-only", main)   # 하위 폴더에서 불러도 레포 전체를 센다
     if rc != 0:
         git.fail("ls-tree", rc, err)
         return [], 0
@@ -589,6 +630,10 @@ def suites(root, table: list, me: str, unread: Optional[list] = None) -> list:
         try:
             held = suite_lock.state(suite_lock.lock_path(cs.machine_dir(state_root(str(root)), road.path)))
         except (cs.MachineError, OSError):
+            if unread is not None:
+                unread.append(CB.visible(road.name))
+            continue
+        if held["owner"] == suite_lock.UNREAD_OWNER:   # 주인이 살았는지 모른다 — 도는 스위트라고 하지 않는다
             if unread is not None:
                 unread.append(CB.visible(road.name))
             continue
@@ -676,14 +721,16 @@ def _fetch_skips_state_branches(root) -> bool:
 
 
 def _waiting_rows(status: Status) -> tuple:
-    """남이 쓴 STATUS 의 「기다리는 질문」 절 — (닫힌 꼴인 줄들, 꼴 밖이라 내지 않은 줄 수). 세 칸이 모두 닫힌 꼴일 때만 낸다."""
+    """남이 쓴 STATUS 의 「기다리는 질문」 절 — (닫힌 꼴인 줄들, 꼴 밖이라 내지 않은 줄 수). 세 칸이 모두 닫힌 꼴일 때만 낸다.
+    로드맵 밖 과제의 이름에 쓴 쪽의 기계 이름이 들었으면 `scrub` 이 그 자리를 `MACHINE_MARK` 로 바꿔 두었다 — 그 이름 안에서만 글자 하나로 본다."""
     rows, bad = [], 0
+    task = cs.ASK_NO_EPIC + "("
     for line in status.sections["기다리는 질문"]:
         if line == NONE_LINE:
             continue
         cells = line.split(SEP)
-        if (len(cells) == 3 and (cs.ASK_EPIC_RE.fullmatch(cells[0]) or cells[0] == cs.ASK_NO_EPIC) and cells[1] in cs.ASK_KINDS
-                and CB.parse_stamp(cells[2]) is not None):
+        epic = cells[0].replace(MACHINE_MARK, "x") if cells[0].startswith(task) else cells[0]
+        if len(cells) == 3 and cs.ask_epic_ok(epic) and cells[1] in cs.ASK_KINDS and CB.parse_stamp(cells[2]) is not None:
             rows.append({"epic": cells[0], "kind": cells[1], "since": cells[2]})
         else:
             bad += 1
@@ -774,7 +821,7 @@ def _touch_lines(view: dict) -> list:
         out.append("- 바꾼 파일 겹침: %s — %s %s · 이 로드맵 %s%s" % (r["path"], r["roadmap"], r["theirs"], r["mine"], unchecked(r["unchecked"])))
     for v in view["versions"]:
         n = len(v["holders"])
-        out.append("- 판 번호: %s — 기본 브랜치 %s · %s 을 %s 잡았다(%s) — 먼저 머지되는 쪽이 그 번호, 뒤쪽은 다시 잡는다" % (
+        out.append("- 판 번호: %s — 기본 브랜치 %s · %s 을 %s 잡았다(%s)" % (
             v["name"], v["base"], v["version"], "둘이" if n == 2 else "%d개 브랜치가" % n,
             " · ".join("%s %s" % (who(road), branch) for road, branch in v["holders"])))
     for m in view["moves"]:
@@ -786,7 +833,9 @@ def _touch_lines(view: dict) -> list:
         out.append("- 검사 불가: %s — %s" % (name, why))
     if view["version_unreadable"]:
         out.append("- 읽지 못한 판 파일 %d" % view["version_unreadable"])
-    if view["bad_names"]:
+    if view["bad_names"] is None:
+        out.append("- 이름 꼴이 틀린 상태 브랜치를 세지 못했다 — 브랜치 목록(git for-each-ref)을 읽지 못했다")
+    elif view["bad_names"]:
         out.append("- 이름 꼴이 틀린 상태 브랜치 %d" % view["bad_names"])
     return out or ["- 닿는 것 없음"]
 
@@ -887,7 +936,9 @@ def main(argv=None) -> int:
         return 3
     for line in extra + list(out.notes):
         print("[spec-distill] " + line)
-    return 0
+    if out.lost:
+        print("[spec-distill] " + out.lost, file=sys.stderr)
+    return 3 if out.lost else 0
 
 
 if __name__ == "__main__":

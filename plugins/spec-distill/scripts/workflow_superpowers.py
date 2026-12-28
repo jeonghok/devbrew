@@ -18,6 +18,7 @@ from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import repo_defaults  # noqa: E402
+import section6  # noqa: E402
 import team_layout  # noqa: E402
 
 TASK_HEAD = "### Task"
@@ -26,26 +27,53 @@ NO_COMMIT = "없음"
 _COMPLETE_RE = re.compile(r"Task ([0-9]+): complete")
 _COMMITS_RE = re.compile(r"commits [^\s.]+\.\.([0-9a-f]{7,64})(?![0-9A-Za-z])")
 _BULLETS = ("- ", "* ")
+# `Ruling:` 과 번호가 든 이름이 붙은 꼴(`Ruling 3:` · `Ruling R-T1a:` · `Ruling F1 (T5/T6):`). `Ruling out:` 은 판정이 아니다.
+_RULING_RE = re.compile(r"Ruling(?: (?=[\w-]*\d)[\w-]+(?: \([^()]*\))?)?:")
 
 
-def _fenced(lines):
-    """(줄, 펜스 안 · 펜스 줄 자신이면 True) 짝들."""
-    inside = False
-    for line in lines:
-        if line.lstrip().startswith("```"):
-            inside = not inside
+def _long_blocks(lines) -> dict:
+    """백틱 넷 이상이나 물결표로 연 닫힌 코드 블록 — {여는 줄 번호: 닫는 줄 번호}, 0부터. 여는 줄보다 덜 들여 쓴 줄이 든 블록은
+    뺀다 — 목록 안의 블록이면 그 줄에서 목록과 함께 끝난다."""
+    text = "\n".join(lines) + "\n"
+    out = {}
+    for start, end in section6.fence_spans_in(text):
+        block = text[start:end].split("\n")
+        opener = block[0].lstrip(" ")
+        indent = block[0][:len(block[0]) - len(opener)]
+        closed = end < len(text)   # 닫히지 않은 구간은 글 끝까지다
+        if closed and opener.startswith(("````", "~~~")) and all(ln.startswith(indent) for ln in block if ln.strip()):
+            first = text.count("\n", 0, start)
+            out[first] = first + len(block) - 1
+    return out
+
+
+def _fence_mark(line: str) -> bool:
+    return line.lstrip().startswith("```")
+
+
+def fenced_lines(lines, opens=_fence_mark, closes=_fence_mark):
+    """(줄, 펜스 안 · 펜스 줄 자신이면 True) 짝들. 펜스는 `opens` 인 줄에서 열고 `closes` 인 줄에서 닫는다. 그 밖에서 여는
+    `_long_blocks` 의 블록은 통째로 펜스다 — 안의 ``` 줄은 열지도 닫지도 않는다."""
+    long_blocks = _long_blocks(lines)
+    inside, until = False, -1
+    for i, line in enumerate(lines):
+        if not inside:
+            until = long_blocks.get(i, until)
+        if i <= until:
+            yield line, True
+        elif inside:
+            inside = not closes(line)
             yield line, True
         else:
+            inside = opens(line)
             yield line, inside
 
 
 def task_text(plan_text: str) -> str:
     """task 절들(머리 줄 포함)을 이어 붙인 글. 펜스 안 줄은 절 경계가 아니지만 본문에는 든다."""
-    out, on, in_fence = [], False, False
-    for line in plan_text.splitlines():
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-        elif not in_fence and (line.startswith("## ") or line.startswith("### ")):
+    out, on = [], False
+    for line, fenced in fenced_lines(plan_text.splitlines()):
+        if not fenced and (line.startswith("## ") or line.startswith("### ")):
             on = line.startswith(TASK_HEAD)
         if on:
             out.append(line)
@@ -54,7 +82,7 @@ def task_text(plan_text: str) -> str:
 
 def task_total(plan_text: str) -> int:
     """펜스 밖에서 task 절 머리로 시작하는 줄의 수."""
-    return sum(1 for line, fenced in _fenced(plan_text.splitlines()) if not fenced and line.startswith(TASK_HEAD))
+    return sum(1 for line, fenced in fenced_lines(plan_text.splitlines()) if not fenced and line.startswith(TASK_HEAD))
 
 
 _HEAD_NUMBER_RE = re.compile(r"\s*([0-9]+)\s*(?:[:.—-]\s*)?(.*)")
@@ -63,7 +91,7 @@ _HEAD_NUMBER_RE = re.compile(r"\s*([0-9]+)\s*(?:[:.—-]\s*)?(.*)")
 def task_heads(plan_text: str) -> list:
     """`task_total` 이 세는 줄마다 (번호 int 또는 None, 제목). `### Task 3: 가 나` 는 (3, "가 나"), 번호가 없으면 (None, 나머지)."""
     out = []
-    for line, fenced in _fenced(plan_text.splitlines()):
+    for line, fenced in fenced_lines(plan_text.splitlines()):
         if fenced or not line.startswith(TASK_HEAD):
             continue
         rest = line[len(TASK_HEAD):].rstrip()
@@ -84,17 +112,36 @@ RULING_MARK = "Ruling:"
 
 
 def ruling_said(line: str) -> Optional[str]:
-    """판정 줄 규칙 하나 — 줄 어디든 `RULING_MARK` 가 있으면 첫 그것 뒤의 글(앞뒤 공백 뺀). 비면 판정이 아니다."""
-    if RULING_MARK not in line:
+    """판정 줄 규칙 하나 — 줄 어디든 `_RULING_RE` 가 맞으면 첫 그것 뒤의 글(콜론에 바로 붙은 `**` 하나와 앞뒤 공백 뺀).
+    비면 판정이 아니다."""
+    m = _RULING_RE.search(line)
+    if m is None:
         return None
-    said = line.split(RULING_MARK, 1)[1].strip()
-    return said or None
+    said = line[m.end():]
+    if said.startswith("**"):
+        said = said[2:]
+    return said.strip() or None
+
+
+def ledger_text_lines(text: str) -> list:
+    """원장 글의 줄 — `\n` 으로만 나눈다. 줄 끝의 `\r` 하나는 떼고, `str.splitlines()` 가 나누는 나머지 글자는
+    `\u2028` 같은 보이는 표기로 바꾼다. 뒤에서 이 줄을 `splitlines()` 로 다시 읽어도 잘리지 않는다."""
+    out = []
+    for line in text.split("\n"):
+        if line.endswith("\r"):
+            line = line[:-1]
+        shown = []
+        for part in line.splitlines(True):
+            body = part.splitlines()[0]
+            shown.append(body + part[len(body):].encode("unicode_escape").decode("ascii"))
+        out.append("".join(shown))
+    return out
 
 
 def ledger_lines(ledger_text: str, total: int) -> list:
     """구현 원장에서 결과 파일에 실을 줄들(원장의 차례) — 끝난 Task 줄과 Ruling 줄. 그 밖의 줄은 내지 않는다."""
     out, done = [], set()
-    for raw in ledger_text.splitlines():
+    for raw in ledger_text_lines(ledger_text):
         line = _unbullet(raw)
         m = _COMPLETE_RE.match(line)
         if m and int(m.group(1)) >= 1:

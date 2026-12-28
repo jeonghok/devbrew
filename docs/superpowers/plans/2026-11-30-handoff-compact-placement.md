@@ -446,4 +446,4 @@ git commit -m "docs(spec-distill): 넘김 맥락 정리를 README · CHANGELOG �
   - 세 채택자의 이어 가는 게이트 블록 안에 완료 동작 · polite stop 금지 · 실패 갈래가 함께 있는지(정본 `## 검증` 리뷰 레이어).
   - 끝에서 끝 흐름: intent-sync ① → context-build 진입 · 나눈 일 ① → roadmap-draft 진입(커밋 판결 읽기) · spec-review 승인 → 커밋 펜스 판결 → writing-plans 진입. 각 넘김에서 판결 줄을 누가 읽고 무엇으로 갈라지는지.
 - [ ] **Step 5: 미룸 표** — 리뷰가 미룸 · 빠짐으로 본 것과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올리고 커밋한다.
-- [ ] **Step 6: 묶음 대조** — PR 을 만들기 전에 Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/10.2.0/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/docs/superpowers/specs/2026-11-30-handoff-compact-placement-design.md .superpowers/handoff-compact/ac-report.md` · 경고를 사용자에게 그대로 보인다.
+- [ ] **Step 6: 묶음 대조** — PR 을 만들기 전에 Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/10.2.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-30-handoff-compact-placement-design.md .superpowers/handoff-compact/ac-report.md` · 경고를 사용자에게 그대로 보인다.

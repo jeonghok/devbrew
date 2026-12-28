@@ -45,6 +45,42 @@ last() { printf '%s\n' "$1" | tail -n 1; }
 r="$(mkrepo clean)"; out="$(run "$r/docs/specs/a-design.md" "$r")"
 assert_eq "$(last "$out")" "spec-commit: CLEAN" "test_clean: 커밋된 그대로면 CLEAN"
 
+# test_design_on_the_default_branch — 깨지면: 기본 브랜치에서 설계를 승인한 사용자가 리더 선택지를 고른 뒤에 막힌다.
+# 게이트 앞의 판결 펜스(leader-usable)는 NO 이고, 그 갈래의 커밋 펜스는 커밋된 문서에 CLEAN 을 낸다(이어서 writing-plans).
+GATE="$(fence "$SR" leader-usable)"
+[ -n "$GATE" ] && ok "양성: leader-usable 펜스를 뽑았다" || no "SKILL.md 에 leader-usable 펜스가 없다"
+r="$(mkrepo gate)"; g -C "$r" config remote.origin.url https://github.com/o/r.git
+mkdir -p "$T/gh"; printf '#!/bin/sh\nexit 1\n' > "$T/gh/gh"; chmod +x "$T/gh/gh"
+gate() { BODY="$GATE" PATH="$T/gh:$PATH" run "$r/docs/specs/a-design.md" "$r" | head -n 1; }
+assert_eq "$(gate)" "leader-usable: YES" "test_design_on_the_default_branch: 작업 브랜치면 YES"
+g -C "$r" checkout -q main
+case "$(gate)" in "leader-usable: NO "*main*) ok "test_design_on_the_default_branch: 기본 브랜치면 NO 와 이유" ;; *) no "test_design_on_the_default_branch: NO 가 아니다 — $(gate)" ;; esac
+assert_eq "$(last "$(run "$r/docs/specs/a-design.md" "$r")")" "spec-commit: CLEAN" "test_design_on_the_default_branch: 옛 갈래의 커밋 펜스는 CLEAN"
+
+# test_unknown_default_branch — `git init` 뒤 push 만 한 레포에는 origin/HEAD 가 없다. 게이트의 판결은 NO 이고, 글의 펜스가
+# 원격에 물어 origin/HEAD 를 만들면 다시 돌린 판결이 갈린다. 원격은 가짜 ssh 가 여는 로컬 저장소다.
+ASK="$(fence "$SR" ask-default-branch)"
+[ -n "$ASK" ] && ok "양성: ask-default-branch 펜스를 뽑았다" || no "SKILL.md 에 ask-default-branch 펜스가 없다"
+printf '#!/bin/sh\n[ -e "%s/down" ] && exit 255\nexec git upload-pack "%s"\n' "$T" "$r.origin.git" > "$T/ssh"; chmod +x "$T/ssh"
+g -C "$r" config remote.origin.url git@github.com:o/r.git; g -C "$r" config core.sshCommand "$T/ssh"
+ask() { BODY="$ASK" run "$r/docs/specs/a-design.md" "$T" >/dev/null; }
+g -C "$r" remote set-head origin --delete
+case "$(gate)" in "leader-usable: NO "*) ok "test_unknown_default_branch: 모르면 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
+: > "$T/down"; ask
+case "$(gate)" in "leader-usable: NO "*) ok "test_unknown_default_branch: 원격에 닿지 못하면 그대로 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
+assert_eq "$(last "$(run "$r/docs/specs/a-design.md" "$r")")" "spec-commit: CLEAN" "test_unknown_default_branch: 옛 갈래의 커밋 펜스는 CLEAN"
+rm -f "$T/down"; ask
+case "$(gate)" in "leader-usable: NO "*"기본 브랜치 main 위다"*) ok "test_unknown_default_branch: 알아낸 뒤 기본 브랜치면 NO" ;; *) no "test_unknown_default_branch: NO 가 아니다 — $(gate)" ;; esac
+g -C "$r" remote set-head origin --delete; g -C "$r" checkout -q feat; ask
+assert_eq "$(gate)" "leader-usable: YES" "test_unknown_default_branch: 알아낸 뒤 작업 브랜치면 YES"
+# 깨지면: 경로를 대입하지 않은 펜스가 지금 폴더에 있는 레포의 origin/HEAD 를 바꾼다
+g -C "$r" remote set-head origin --delete
+for sh_bin in bash zsh; do
+  command -v "$sh_bin" >/dev/null 2>&1 || continue
+  ( cd "$r" && unset spec_path && "$sh_bin" -c "$ASK" >/dev/null 2>&1 ) && no "test_ask_without_a_path(${sh_bin}): 종료 코드가 0 이다" || ok "test_ask_without_a_path(${sh_bin}): 실패로 끝난다"
+  g -C "$r" symbolic-ref -q refs/remotes/origin/HEAD >/dev/null && no "test_ask_without_a_path(${sh_bin}): 지금 폴더의 origin/HEAD 를 바꿨다" || ok "test_ask_without_a_path(${sh_bin}): 지금 폴더의 레포를 건드리지 않는다"
+done
+
 # test_commits_only_spec
 r="$(mkrepo only)"; printf '# A\nmore\n' > "$r/docs/specs/a-design.md"; printf 'y\n' > "$r/other.txt"; g -C "$r" add other.txt
 out="$(run "$r/docs/specs/a-design.md" "$r")"
@@ -67,10 +103,38 @@ out="$(run "$r/docs/specs/a-design.md" "$r")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_detached: REFUSED" ;; *) no "test_refuses_detached: REFUSED 가 아니다 — $(last "$out")" ;; esac
 assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_detached: HEAD 그대로"
 
+# test_refuses_unread_branch — 브랜치를 읽는 git 이 실패하면 detached HEAD 라 하지 않는다(git 이 모르는 column.branch 값이면 `git branch` 만 실패한다)
+r="$(mkrepo unreadbranch)"; g -C "$r" config column.branch bogus; printf '# A\nmore\n' > "$r/docs/specs/a-design.md"; h0="$(g -C "$r" rev-parse HEAD)"
+g -C "$r" branch --show-current >/dev/null 2>&1 && no "전제(브랜치 읽기): 실패하지 않는다" || ok "전제(브랜치 읽기): 실패한다"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: REFUSED 브랜치 확인 실패" "test_refuses_unread_branch: 마지막 줄이 읽지 못했다는 판결이다"
+assert_contains "$out" "fatal:" "test_refuses_unread_branch: git 의 말을 보인다"
+assert_not_contains "$out" "detached HEAD" "test_refuses_unread_branch: detached HEAD 라 하지 않는다(양성 짝: test_refuses_detached)"
+assert_contains "$out" "직접 커밋하라: $r/docs/specs/a-design.md" "test_refuses_unread_branch: 손으로 커밋할 경로를 보인다"
+assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_unread_branch: HEAD 그대로"
+
 # test_refuses_outside_git
 mkdir -p "$T/plain"; printf '# A\n' > "$T/plain/a-design.md"
 out="$(run "$T/plain/a-design.md" "$T/plain")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_outside_git: REFUSED" ;; *) no "test_refuses_outside_git: REFUSED 가 아니다 — $(last "$out")" ;; esac
+assert_eq "$(last "$out")" "spec-commit: REFUSED git 저장소가 아니다" "test_refuses_outside_git: 저장소를 찾지 못한 폴더는 저장소가 아니라고 한다"
+
+# test_refuses_rejected_repo — 깨지면: git 이 거부한 저장소의 사용자가 「git 저장소가 아니다」 라는 틀린 까닭을 받는다.
+# 「소유」 는 git 의 시험용 변수로 남의 레포처럼 보게 한다. 그때 git 의 말은 여러 줄인데, 판결은 그래도 마지막 한 줄이다.
+for kind in 판99 소유 깨진워크트리; do
+  r="$(mkrepo "rej-$kind")"; owner=0; said=""
+  case "$kind" in
+    판99) g -C "$r" config core.repositoryformatversion 99; said="found 99" ;;
+    소유) owner=1; said="safe.directory" ;;
+    깨진워크트리) rm -rf "$r/.git"; printf 'gitdir: %s/없는폴더\n' "$T" > "$r/.git"; said="not a git repository: " ;;
+  esac
+  git_says="$(cd "$r" && LC_ALL=C GIT_TEST_ASSUME_DIFFERENT_OWNER="$owner" git rev-parse --show-toplevel 2>&1)" && no "전제(${kind}): git 이 거부하지 않는다" || assert_contains "$git_says" "$said" "전제(${kind}): git 이 거부하고 까닭을 댄다"
+  [ "$kind" != 소유 ] || { [ "$(printf '%s\n' "$git_says" | wc -l | tr -d ' ')" -gt 1 ] && ok "전제(소유): git 의 말이 여러 줄이다" || no "전제(소유): git 의 말이 한 줄이다"; }
+  out="$(GIT_TEST_ASSUME_DIFFERENT_OWNER="$owner" run "$r/docs/specs/a-design.md" "$T")"
+  case "$(last "$out")" in "spec-commit: REFUSED 작업 트리를 확인하지 못했다"*"$said"*) ok "test_refuses_rejected_repo(${kind}): 마지막 줄이 확인하지 못했다는 것과 git 의 말이다" ;; *) no "test_refuses_rejected_repo(${kind}): 마지막 줄이 다르다 — $(last "$out")" ;; esac
+  assert_not_contains "$out" "git 저장소가 아니다" "test_refuses_rejected_repo(${kind}): 저장소가 아니라고 하지 않는다"
+  assert_contains "$out" "직접 커밋하라: $r/docs/specs/a-design.md" "test_refuses_rejected_repo(${kind}): 손으로 커밋할 경로를 보인다"
+done
 
 # test_refuses_untracked — git add 를 하지 않는다: 추적하지 않는 문서는 커밋하지 않고 손 커밋을 보인다
 r="$(mkrepo untracked)"; printf '# N\n' > "$r/docs/specs/n-design.md"; h0="$(g -C "$r" rev-parse HEAD)"
@@ -170,7 +234,7 @@ assert_eq "$rc" "0" "test_approval_empty_choice: 펜스 rc 0 — 흐름을 막�
 assert_eq "$(last "$out")" "approval-line: SKIPPED 고른 글 없음" "test_approval_empty_choice: SKIPPED 고른 글 없음"
 assert_contains "$out" "spec 승인을 다시 물을 수 있다" "test_approval_empty_choice: 리더가 다시 물을 수 있다고 알린다"
 assert_eq "$(g -C "$r" status --porcelain)" "" "test_approval_empty_choice: 설계문서가 바뀌지 않는다"
-assert_contains "$(cat "$SR")" '- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글 그대로). 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 리더 부르기는 그대로 잇는다' "spec-review: approval_choice 정의 줄 — 여러 줄 글은 비워 넘겨 흐름을 잇는다(#382 리뷰 4 · 5)"
+assert_contains "$(cat "$SR")" '- `approval_choice` — 승인 게이트에서 고른 선택지 원문(기타 칸이면 사용자가 적은 글. token · key · credential 로 보이는 값은 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다. 전체 경로는 레포 루트 기준이나 `~/` 로 시작하게 바꾸고, 그 밖의 글자는 그대로 둔다). `single-roadmap.md` 를 따르는 일은 그 파일이 정한 고른 글을 넣는다. 그 밖에 기타 칸 글이 여러 줄이면 이 변수만은 멈추지 않고 값 줄을 빈 줄로 둔다 — 승인 줄 펜스가 승인 줄만 건너뛰고 커밋 · 리더 부르기는 그대로 잇는다' "spec-review: approval_choice 정의 줄 — 여러 줄 글은 비워 넘겨 흐름을 잇는다(#382 리뷰 4 · 5)"
 
 # test_approval_dash_choice — 「-」 로 시작하는 기타 칸 글도 옵션으로 읽히지 않고 승인 줄에 든다(#382 리뷰 1)
 r="$(mkrepo apprdash)"; rmdoc "$r"

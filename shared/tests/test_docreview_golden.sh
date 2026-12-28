@@ -2,7 +2,7 @@
 # guards: shared/docreview/scripts/*.py shared/tests/fixtures/docreview/**
 #
 # 골든 락 — `cmd_finalize` 의 **실제 산출물**(`fin.json` + 그 결과 `docreview-state.md`)이
-# 고정값과 바이트로 같은가. 대표 케이스 셋을 `capture_finalize_golden.sh` 로 다시 떠서
+# 고정값과 바이트로 같은가. 대표 케이스를 `capture_finalize_golden.sh` 로 다시 떠서
 # committed `golden/` 과 `diff` 한다.
 # `gate` JSON · `gate --render` 도 고정한다 — must_catch 가 없는 프로필의 finalize 보고서와 게이트 렌더가
 # 변경 전과 바이트 동일하다(설계 2026-09-27-review-stopping-criterion AC3). 케이스는 must_catch 를 뺀 사본
@@ -11,23 +11,23 @@
 # ── 왜 케이스 스위트로는 부족한가 ─────────────────────────────────────────
 # 케이스 스위트의 단언이 **읽지 않는** 출력 필드(`by_disposition`·`defers`·`advisory`·
 # `blocks`·`adjudication_*`)의 회귀는 그 스위트가 원리적으로 못 본다. 실측: `_build_report`
-# 의 `"defers"` 한 줄을 지우면 골든 세 파일이 전부 깨지는데 그 세 케이스의 단언은 0 fail 이다
+# 의 `"defers"` 한 줄을 지우면 골든 파일은 깨지는데 그 케이스들의 단언은 0 fail 이다
 # (`test_docreview_route.sh` 전체로는 1건 RED 가 나지만 그것은 골든 밖 케이스 T08 이다).
 #
 # ── 왜 이 파일이 따로 있는가 ──────────────────────────────────────────────
-# 골든을 **사람이 기억해서 돌리는 스크립트**로만 두면 락이 아니다. 리뷰가 골든 6파일과
+# 골든을 **사람이 기억해서 돌리는 스크립트**로만 두면 락이 아니다. 리뷰가 골든 파일과
 # 캡처 스크립트를 통째로 지우고 전체 스위트를 돌렸더니 **전부 GREEN** 이었다 — 어떤 락도
 # 그것을 안 읽고 있었다. 이 파일이 그 배선이고, 아래 «코퍼스 하한»이 같은 삭제를 다시
 # 잡는다(부재 락은 코퍼스를 통째로 지우면 공허하게 통과한다 — 하한이 그 짝이다).
 #
 # ── `--emit-scanned` 의 분담 ──────────────────────────────────────────────
 # 이 락이 `golden/**` 과 `capture_finalize_golden.sh` 를 **실제로 읽는** 유일한 락이다.
-# 형제 `test_docreview_mutations.sh` 는 그 일곱을 한 번도 안 읽으므로 자기 emit 에서 뺐다
+# 형제 `test_docreview_mutations.sh` 는 그 파일들을 한 번도 안 읽으므로 자기 emit 에서 뺐다
 # (선언 ⊃ 실제 = 「선택은 되는데 아무것도 안 본다」). 둘을 합쳐야 선언과 실제가 맞는다.
 if [ "${1:-}" = "--emit-scanned" ]; then
   git ls-files -- 'shared/docreview/scripts/*.py'
   bash "$(dirname "$0")/docreview_fixture_corpus.sh"
-  # 도출기가 형제들을 위해 빼 둔 일곱 — 이 락만 실제로 읽으므로 이 락만 더한다.
+  # 도출기가 형제들을 위해 빼 둔 파일 — 이 락만 실제로 읽으므로 이 락만 더한다.
   git ls-files -- 'shared/tests/fixtures/docreview/golden/*' \
                   'shared/tests/fixtures/docreview/capture_finalize_golden.sh'
   exit 0

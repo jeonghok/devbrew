@@ -6,6 +6,7 @@ roadmap_draft_entry.py --brief <결과물 경로>
 
 출력(차례대로, 각 한 줄)
   raw-source: FOUND <경로> | LOST <사유> | NO-FRAMING     (raw_source.py locate 의 줄 그대로)
+  intent-record: <절대경로>                               (NO-FRAMING 이고 상태 파일의 `intent_record:` 가 기록을 가리킬 때)
   roadmap-entry: STOP <사유>                              (멈출 사유마다 — 모두 낸다)
   roadmap-entry: RESUME <무엇이 있는가>                   (멈출 사유가 없고 상태 파일에 분해안 표나 생성 기록이 있을 때)
   roadmap-entry: OK | RESUME | STOP                       (마지막 줄 — 늘 판결 하나)
@@ -23,7 +24,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from check_brief import SPLIT_LINE_PREFIX, payload_is_split  # noqa: E402
 import legacy_names  # noqa: E402
-from state_path import frontmatter_scalars  # noqa: E402
+from record_source import RecordRefused, recorded  # noqa: E402
+from state_path import frontmatter_scalars, git_tree, shown, stdout_utf8  # noqa: E402
 
 PLAN_HEADING = "## 분해안"
 LOG_HEADING = "## 생성 기록"
@@ -129,20 +131,22 @@ def roadmap_path(brief_text: str) -> str:
 
 
 def _run(cmd: "list[str]") -> "tuple[int, str]":
-    try:
-        p = subprocess.run(cmd, capture_output=True, timeout=120)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise InternalError("하위 프로세스를 부르지 못했다: %s" % exc)
-    return p.returncode, p.stdout.decode("utf-8", "replace")
+    return _run_err(cmd)[:2]
 
 
 def _run_err(cmd: "list[str]") -> "tuple[int, str, str]":
-    """_run 과 같되 stderr 도 돌려준다 — 하위 스크립트가 stderr 에 싣는 사유 · 해결 안내를 STOP 사유에 옮길 때 쓴다."""
+    """우리 파이썬 스크립트를 부른다 — 로캘과 상관없이 UTF-8 로 말하게 하고 (rc, stdout, stderr) 를 돌려준다. stderr 는 하위 스크립트의
+    사유 · 해결 안내를 STOP 사유에 옮길 때 쓴다."""
     try:
-        p = subprocess.run(cmd, capture_output=True, timeout=120)
+        p = subprocess.run(cmd, capture_output=True, timeout=120, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
     except (OSError, subprocess.SubprocessError) as exc:
         raise InternalError("하위 프로세스를 부르지 못했다: %s" % exc)
-    return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+    return p.returncode, p.stdout.decode("utf-8", "surrogateescape"), p.stderr.decode("utf-8", "replace")
+
+
+def _as_path(said: str) -> str:
+    """UTF-8 로 읽은 글 속의 경로를 파일을 여는 데 쓸 경로로 — 파일 시스템의 글자표가 UTF-8 이 아니어도 같은 바이트를 가리킨다."""
+    return os.fsdecode(said.encode("utf-8", "surrogateescape"))
 
 
 def _first_line(out: str, prefix: str) -> "str | None":
@@ -182,17 +186,17 @@ def run(brief: str) -> int:
         print("[roadmap_draft_entry] --brief 는 있는 .md 파일이어야 한다: %s" % brief, file=sys.stderr)
         return 2
     folder = os.path.dirname(os.path.realpath(brief))
-    rc, top = _git(folder, "rev-parse", "--show-toplevel")
-    top = top.strip()
-    if rc != 0 or not top:
-        print("[roadmap_draft_entry] git 저장소가 아니다: %s" % folder, file=sys.stderr)
+    top, kind, said = git_tree(folder, timeout=30)
+    if kind != "ok":
+        why = "git 저장소가 아니다: %s" % folder if kind == "not_repo" else "작업 트리를 확인하지 못했다 — %s" % said
+        print("[roadmap_draft_entry] %s" % why, file=sys.stderr)
         return 2
     audit, state = legacy_names.siblings(brief)
 
-    rc, out = _run([sys.executable, str(HERE / "raw_source.py"), "locate", "--interview", brief, "--absolute"])
+    rc, out, err = _run_err([sys.executable, str(HERE / "raw_source.py"), "locate", "--interview", brief, "--absolute"])
     raw_line = _first_line(out, "raw-source: ")
     if raw_line is None:
-        raise InternalError("raw_source.py locate 가 판결 줄을 내지 않았다 (rc %d)" % rc)
+        raise InternalError("raw_source.py locate 가 판결 줄을 내지 않았다 (rc %d): %s" % (rc, err.strip()))
     print(raw_line)
 
     stops: "list[str]" = []
@@ -207,9 +211,9 @@ def run(brief: str) -> int:
     def check(path: str, subject_never: str, subject_dirty: "str | None") -> str:
         st = commit_state(path)
         if st == "never":
-            stops.append("%s 커밋된 적이 없다: %s" % (subject_never, path))
+            stops.append("%s 커밋된 적이 없다: %s" % (subject_never, shown(path)))
         elif st == "dirty" and subject_dirty:
-            stops.append("%s 커밋하지 않은 변경이 있다: %s" % (subject_dirty, path))
+            stops.append("%s 커밋하지 않은 변경이 있다: %s" % (subject_dirty, shown(path)))
         return st
 
     check(brief, "결과물이", "결과물에")
@@ -217,7 +221,7 @@ def run(brief: str) -> int:
     state_status = check(state, "상태 파일이", None)  # 커밋 뒤 변경은 아래에서 두 절 안 · 밖으로 가른다
     state_text = _read(state) if os.path.isfile(state) else ""
     if state_status != "never" and not os.path.isfile(state):
-        stops.append("상태 파일이 커밋된 뒤 작업 트리에서 지워졌다: %s" % state)
+        stops.append("상태 파일이 커밋된 뒤 작업 트리에서 지워졌다: %s" % shown(state))
     elif state_status != "never":
         sfolder, sname = _split_path(state)
         hrc, head_text = _git(sfolder, "show", "HEAD:./" + sname)
@@ -228,14 +232,24 @@ def run(brief: str) -> int:
             stops.append("상태 파일의 커밋 뒤 변경이 두 절 밖에 있다: %s" % " · ".join(names))
 
     if raw_line.startswith("raw-source: FOUND "):
-        raw_audit = raw_line[len("raw-source: FOUND "):]
+        raw_audit = _as_path(raw_line[len("raw-source: FOUND "):])
         # seed 경로는 기록 경로에서 거꾸로 짓지 않는다 — raw_source 가 읽은 그 상태 파일의 `seed:` 값이다.
         fm = frontmatter_scalars(state) or {}
         seed_val = fm.get("seed", "")
-        raw_seed = os.path.join(top, seed_val) if seed_val and seed_val != "없음" else ""
+        raw_seed = os.path.join(top, _as_path(seed_val)) if seed_val and seed_val != "없음" else ""
         for p in (raw_audit, raw_seed):
             if p and os.path.exists(p):
                 check(p, "원자료가", "원자료에")
+    elif raw_line == "raw-source: NO-FRAMING" and os.path.isfile(state):
+        # 의도 맞추기 기록으로 시작한 일은 seed 가 없어 NO-FRAMING 이다 — 원자료는 `intent_record:` 의 기록이다.
+        try:
+            record = recorded(Path(state))
+        except RecordRefused as exc:
+            stops.append(str(exc))
+        else:
+            if record is not None:
+                print("intent-record: %s" % shown(record))
+                check(str(record), "원자료가", "원자료에")
 
     brief_text = _read(brief)
     if not payload_is_split(brief_text):
@@ -303,6 +317,7 @@ def run(brief: str) -> int:
 
 
 def main(argv: "list[str] | None" = None) -> int:
+    stdout_utf8()
     ap = argparse.ArgumentParser(prog="roadmap_draft_entry.py")
     ap.add_argument("--brief", required=True)
     args = ap.parse_args(argv)

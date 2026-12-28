@@ -8,7 +8,10 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 
 명령줄:
   merge_check.py run --roadmap <로드맵 레포 상대경로> --branch <브랜치|origin/브랜치> [--keep-merged] [--no-fetch] [--wait <초>] [--root <레포>]
-                    [--test-command <명령>] [--test-failure-pattern <정규식>] [--result <레포 상대경로>]
+                    [--test-command <명령>] [--test-failure-pattern <정규식>] [--result <레포 상대경로>] [--tested <커밋 40자>]
+
+`--tested` 는 여러 브랜치를 이미 합쳐 둔 커밋이다. 주면 새로 합치지 않고 그 커밋을 합친 사본으로 쓴다. 지금 기본 브랜치 끝과
+`--branch` 의 끝이 그 커밋에 들어 있어야 한다 — 아니거나 확인하지 못하면 검사 불가다.
 
 무엇을 돌리나: 해결자(`repo_defaults.resolve`)가 낸 `test_command` 가 있으면 그것 — 실패 이름은 `test_failure_pattern`
 (정규식, 묶음이 있으면 첫 묶음) 또는 알려진 모양. 해결자는 기본 브랜치의 로드맵 · 레포 설정 파일 순으로 찾고 출처를 함께
@@ -19,20 +22,24 @@ quality-gates 의 차등 테스트와 같은 공유 스위트 잠금(`suite_lock
 폴더의 공유본 링크로 러너 탐지 · 배정 · 단위 실행 · 귀속을 하고, 양쪽 다 빨간 단위는 그 단위의 러너 출력에서 그
 러너의 실패 모양으로만 이름을 뽑아 대조한다(모양을 모르는 러너는 단위 수준만).
 테스트 명령은 한 바퀴다 — 합친 사본을 먼저 돌고, 깨끗하면(종료 코드 0 · 실패 이름 없음) 기준 사본을 돌지 않는다. 실패 이름이
-있으면 그 목록(`SUITE_ONLY_FAILED_FILE`)을 건네 기준 사본을 돌고, 이름을 뽑지 못했으면 기준 사본을 전부 돈다.
+있으면 그 목록(`SUITE_ONLY_FAILED_FILE`)을 건네 기준 사본을 돌고, 이름을 뽑지 못했으면 기준 사본을 전부 돈다. 정규식이 없으면,
+종료 코드가 0 이어도 이름으로 읽지 못한 `FAIL:` 줄이 있을 때 기준 사본을 돈다(실패가 0 이라는 집계 줄은 뺀다).
 테스트에 주는 TMPDIR 은 git 작업 트리 밖에 사본마다 하나씩 만들고(링크를 푼 경로) 대조가 끝나면 지운다 — 그런 자리가
 없으면 알리고 실행 폴더 안을 쓴다.
 
-종료 코드: 0 새 실패 없음 · 1 새 실패 있음 · 3 검사 불가 · 4 새 실패는 없으나 이름 대조 불가 단위가 있다 ·
-5 다른 스위트가 도는 중(공유 잠금) · 6 테스트 명령을 모른다(사용자에게 묻는다) · 7 스위트 대조 없음(테스트 없음).
+종료 코드: 0 새 실패 없음 · 1 새 실패 있음 · 3 검사 불가 · 4 새 실패는 없으나 이름 대조 불가 단위나 줄이 있다 ·
+5 공유 잠금이 잡혀 있다(다른 스위트가 도는 중이거나, 주인이 살았는지 모른다) · 6 테스트 명령을 모른다(사용자에게 묻는다) · 7 스위트 대조 없음(테스트 없음).
 
 본 실패 알림: `--result <레포 상대경로>` 를 주면 `--branch` 의 끝 커밋에서 그 파일을 읽어(작업 폴더의 파일이 아니다)
 담당자가 적은 「본 실패」 이름 가운데 보고가 보이는 실패 줄 항목이 가리키는 이름(탐지 경로는 `<단위>: ` 를 뗀 이름)과
 글자가 같지 않은 이름을 `판정:` 줄 바로 위에 알린다. 읽지 못하거나 풀다 멈추면 견주지 못했다고 사유와 함께 알린다. 어느 쪽이든 판정 줄 · 종료 코드는 주지 않았을 때와 같다.
 
 실패 출력: 작업 폴더는 대조가 끝나면 지워져 실패한 테스트의 출력도 함께 사라진다. 그래서 실패가 있던 쪽의 출력 전체를
-`merge-check/failed-output/<실행 이름>-<merged|base>.txt` 에 남기고, 그 경로를 `판정:` 줄 바로 위에 알린다. 최근 대조
+`merge-check/failed-output/<실행 이름>-<merged|base>.txt` 에 남기고, 그 경로를 `판정:` 줄 위에 알린다. 최근 대조
 5번 몫만 둔다. 작업 폴더 정리와 orphans 정리가 지우지 않는 자리다. 남기지 못해도 판정은 그대로다.
+
+알림: 테스트 명령(test_command)이 낸 줄 가운데 `알림: ` 으로 시작하는 줄을 `- 알림(<사본>): <글>` 로 `판정:` 줄 위에 옮긴다.
+알림이 있으면 통과한 쪽의 출력도 같은 자리에 남긴다. 판정과 종료 코드에는 쓰지 않는다.
 """
 from __future__ import annotations
 
@@ -42,6 +49,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -63,7 +71,7 @@ DIFF = HERE / "diff-test-results.py"
 SCOPE = HERE / "compute-test-scope-candidates.sh"
 KNOWN_SHAPES = (
     ("pytest", re.compile(r"^(?:FAILED|ERROR) (?!\()(\S+)", re.M)),
-    ("unittest", re.compile(r"^(?:FAIL|ERROR): (.+)$", re.M)),
+    ("unittest", re.compile(r"^(?:FAIL|ERROR): (\S+ \([^()\s]*\).*)$", re.M)),
     ("tap", re.compile(r"^\s*not ok \d+ - (.+)$", re.M)),
     ("✗ 표시", re.compile(r"^\s*✗ (.+)$", re.M)),
 )
@@ -74,6 +82,11 @@ RUNNER_SHAPES = {
     "unittest": (KNOWN_SHAPES[1],),
     "shell": (("✗ · FAIL: 표시", re.compile(r"^\s*(?:✗|FAIL:) (.+)$", re.M)), KNOWN_SHAPES[2]),
 }
+# 실패를 알리는 꼴의 줄 — 위 모양이 이름으로 읽지 못한 것을 말없이 버리지 않으려고 본다(unread_lines). `FAIL:` 은 들여쓴 줄도 본다.
+# 실패가 0 이라는 집계(`FAIL: 0` · `FAIL: 0 / 12`)는 실패를 알리지 않는다
+FAILURE_LINE = re.compile(r"^(?:[ \t]*FAIL|ERROR): (?![ \t]*0+(?:[ \t]*/[ \t]*\d+)?[ \t]*$).*\S", re.M)
+# 줄 머리 · 끝의 진행 표시(`[ 50%]` · pytest-xdist 의 `[gw0]`)
+PROGRESS = r"(?:\[(?:[ \t]*\d+%|gw\d+)\][ \t]*)*"
 NEW, FIXED = ("NEW_REGRESSION", "NEW_TEST_RED"), ("FIXED",)
 ARG_LABEL = "이 호출의 인자(사용자 답)"
 # 기준 사본의 부분 실행에만 건네는 실패 목록 — 실행 폴더의 파일, 합친 쪽 이름을 정렬해 한 줄에 하나(utf-8)
@@ -94,6 +107,8 @@ OUTPUT_FILE_RE = re.compile(r"^(run-.+)-(merged|base)\.txt$")
 SEEN_UNSHOWN = ("- 알림: 담당자가 결과 파일에 적은 실패 가운데 이 대조의 실패 항목과 글자가 같지 않은 이름 %d개: %s"
                 " — 담당자가 적은 글이고, 기계는 글자만 견줬다(줄여 적은 이름은 위 실패 줄에 있어도 여기 든다)")
 SEEN_UNREAD = "- 알림: 결과 파일을 읽지 못해 담당자가 본 실패를 이 대조와 견주지 못했다: %s — %s"
+SEEN_NAMELESS = "- 알림: %s — 그 줄은 이 대조와 견주지 못했다" % team_files.SEEN_UNREAD
+_COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 FAIL_KEYS = ("new", "fixed", "both", "unit_only")   # 대조의 실패 줄 — 이 브랜치에만 · 기본 브랜치에만 · 양쪽 다 · 이름 대조 불가
 TMP_FALLBACK_NOTE = ("[spec-distill] git 작업 트리 밖 임시 폴더를 찾지 못해 실행 폴더 안을 쓴다 — "
                      "임시 폴더가 git 밖이라고 가정한 테스트가 다르게 돌 수 있다")
@@ -108,10 +123,6 @@ class Stop(Exception):
 def git(cwd, *args):
     p = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stdout.strip(), p.stderr.strip()
-
-
-def stamp() -> str:
-    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def pattern_error(pattern: str):
@@ -156,6 +167,52 @@ def side_names(text: str, tree: Path, tmp: Path, pattern=None, shapes=None):
     return {neutral(n, tree, tmp) for n in names}, shape
 
 
+def unread_lines(side, other, shapes=None) -> list:
+    """side 의 `FAIL:` · `ERROR:` 줄 가운데 모양들이 이름으로 읽지 못했고 other 의 출력에 같은 줄이 없는 것 — 경로는 자리표시로
+    바꿔 견준다. side · other 는 (출력, 사본, 임시 폴더). 이름이 읽힌 다른 실패 옆에서 새 실패가 말없이 빠지지 않게 한다."""
+    text, tree, tmp = side
+    seen = {ln.rstrip() for ln in neutral(*other).split("\n")}
+    lines = (m.group(0) for m in FAILURE_LINE.finditer(text))
+    return sorted({neutral(ln, tree, tmp).rstrip() for ln in lines if not names_in(ln, shapes=shapes)[0]} - seen)
+
+
+def failed_line(name: str):
+    """그 이름의 결과 자리에 실패 낱말이 있는 줄의 모양 — 낱말이 줄 머리에 있고 바로 다음이 이름이거나, 이름 바로 뒤에 낱말이 오고 줄이 끝난다
+    (이때 이름 앞의 다른 낱말은 가리지 않는다 — `case a FAILED`).
+    이름 뒤가 줄 끝이나 ` - <사유>` 가 아니면 더 긴 다른 이름일 수 있어 치지 않는다. `::` 를 든 이름은
+    `FAIL` 뒤에서 빈칸 뒤의 글도 사유로 본다(빈칸이 든 매개변수 이름과는 가르지 못한다). `ERROR` 는 로그와 안내의 머리이기도 해서(`ERROR: <이름> not found`) 그렇게 보지 않는다."""
+    n, end = re.escape(name), r"(?:$|[ \t]+- %s)"
+    reason = end % (r"|:?[ \t]" if "::" in name else "")
+    end = end % ""
+    return re.compile(r"[ \t]*%s(?:(?:(?:FAIL|FAILED|FAILURE):?[ \t]+|✗[ \t]*|not ok \d+ (?:- )?)%s%s|ERROR:?[ \t]+%s%s"
+                      r"|[\w \t]*(?<!\S)%s(?:[ \t]+(?:\.\.\.|-)|:)?[ \t]+(?:FAIL|FAILED|FAILURE|ERROR|✗|not ok)[ \t]*%s$)"
+                      % (PROGRESS, n, reason, n, end, n, PROGRESS))
+
+
+def fresh_names(names, other) -> tuple:
+    """(새 실패로 셀 이름, other 의 출력에도 실패했다는 줄이 있는 이름) — other 가 실패했는데 이름을 하나도 읽지 못했을 때 쓴다.
+    other 는 (출력, 사본, 임시 폴더). 실패했다는 줄은 failed_line 이 정하고, 가르지 못하는 줄은 치지 않는다 — 새 실패로 센다."""
+    lines, seen = [ln.rstrip() for ln in neutral(*other).split("\n")], set()
+    for name in names:
+        rx = failed_line(name)
+        if any(name in ln and rx.match(ln) for ln in lines):
+            seen.add(name)
+    return sorted(set(names) - seen), sorted(seen)
+
+
+BASE_NAMELESS = "기본 브랜치 사본도 실패했으나 그 이름을 뽑지 못했다"
+MAYBE_OLD = "(새 실패로 센 이름이 기본 브랜치에서도 실패했는지는 확인하지 못했다)"
+SEEN_IN_BASE = "새 실패인지 모른다(기본 브랜치 사본의 출력에도 이 이름이 실패했다는 줄이 있다)"
+
+
+def add_unread(res: dict, unit: str, lines: list) -> None:
+    """합친 사본에만 있는 읽지 못한 줄을 「이름 대조 불가」 에 넣는다 — 새 실패로 세지 않는다. 본 실패는 줄 머리를 뗀 글과 견준다."""
+    for line in lines:
+        text = "%s — 이름으로 읽지 못한 줄(기본 브랜치 사본의 출력에 없다): %s" % (unit, line)
+        res.setdefault("names", {})[text] = line.partition(": ")[2].strip()
+        res["unit_only"].append(text)
+
+
 # ── 잠금 ─────────────────────────────────────────────────────────────────────
 # 하위 agent 의 전체 스위트 · quality-gates 의 차등 테스트와 같은 잠금 하나(`suite_lock.py`) — 리더 대조와 담당자 스위트가
 # 같은 시각에 돌지 않는다. qg 는 잠금이 잡혀 있으면 기다리지 않고 겹침 줄을 내며 잠금 없이 돈다.
@@ -164,8 +221,10 @@ def take_lock(d: Path, branch: str, wait: float = 0) -> None:
     try:
         suite_lock.take(d, "merge_check %s" % branch, wait)
     except suite_lock.Busy as exc:
-        if exc.stuck:   # 기다려도 풀리지 않는다 — 「다른 스위트가 도는 중」 이 아니다
+        if exc.stuck:   # 잠금 꼴이 아니거나(다른 파일이 섞인 산 잠금도) 남은 잠금을 옮기지 못했다
             raise Stop(3, "스위트 잠금을 잡지 못했다(%s) — 잠금 %s" % (exc, d))
+        if exc.unsure:   # 주인이 살았는지 모른다 — 기다리면 풀린다고 하지 않는다
+            raise Stop(5, "스위트 잠금이 잡혀 있는데 다른 스위트가 도는지 모른다(%s) — 잠금 %s" % (exc, d))
         raise Stop(5, "다른 스위트가 도는 중이다(%s) — 끝난 뒤 다시 돈다(잠금 %s)" % (exc, d))
 
 
@@ -233,17 +292,63 @@ def check_space(root: Path, rev: str, where: Path) -> None:
                    % (free, need, rev, SPACE_FACTOR, SPACE_MARGIN))
 
 
-def make_copies(root: Path, work: Path, branch: str):
+FETCH_FAILED = "원격을 받지 못해 --tested 커밋에 지금 기본 브랜치 끝이 들었는지 확인하지 못했다(%s)"
+HEAD_UNCHECKED = ("원격의 기본 브랜치가 지금도 %s 인지 확인하지 못해 --tested 커밋을 시험하지 않았다 — "
+                  "`git ls-remote --symref origin HEAD` 가 답하는지 보고 다시 부른다")
+TESTED_MARK = "- 시험한 커밋: %s — 여러 브랜치를 이미 합쳐 둔 커밋이다"   # merge_prep.py 가 이 줄로 새로 합친 실행과 가른다
+
+
+def check_tested(root: Path, tested: str, inside) -> None:
+    """이미 합쳐 둔 커밋 tested 에 inside((이름, 커밋) 들)가 모두 들어 있는지 본다 — 아니거나 확인하지 못하면 Stop(3)."""
+    for name, commit in inside:
+        rc, _o, err = git(root, "merge-base", "--is-ancestor", commit, tested)
+        if rc:
+            whole = rc == 1 and git(root, "rev-parse", "--is-shallow-repository")[1].strip() == "false"
+            raise Stop(3, "--tested 커밋 %s 에 %s(%s)이 %s" % (
+                tested[:8], name, commit[:8], "들어 있지 않다" if whole
+                else "들어 있는지 확인하지 못했다: %s" % (err[-200:] or "이력이 잘린 얕은 클론이거나 그런지 알 수 없다")))
+
+
+def fetch_with_default(root: Path):
+    """원격을 받는다. 클론의 fetch 설정이 기본 브랜치를 빼놓아도 그 추적 ref 를 함께 갱신한다. (종료 코드, 표준 출력, 표준 오류)."""
+    rc, full, _e = git(root, "symbolic-ref", "--quiet", DEFAULT_REF)
+    name = full[len("refs/remotes/origin/"):] if rc == 0 else ""
+    also = ["-c", "remote.origin.fetch=+refs/heads/%s:%s" % (name, full)] if name else []   # -c 는 레포 설정에 더한다
+    return git(root, *also, "fetch", "--quiet", "origin")
+
+
+def check_still(root: Path, ref_name: str, before: str, remote: bool) -> None:
+    """잠금을 기다린 뒤에도 기본 브랜치가 시작할 때(before)와 같은지 본다 — 아니거나 확인하지 못하면 Stop(3).
+    이미 합쳐 둔 커밋은 새로 합치지 않고, 테스트 명령도 시작할 때의 기본 브랜치에서 읽었다. remote 가 거짓이면 원격에
+    묻지 않고 받아 둔 것만 견준다 — 그것도 다른 작업 폴더가 원격을 받으면 움직인다."""
+    if remote:
+        rc, _o, err = fetch_with_default(root)
+        if rc:
+            raise Stop(3, FETCH_FAILED % err[-200:])
+        state, line = repo_defaults.check_remote_head(str(root), ref_name)
+        if state != "same":
+            raise Stop(3, HEAD_UNCHECKED % ref_name if state == "unchecked" else line)
+    now = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")[1]
+    if now != before:
+        raise Stop(3, "잠금을 기다리는 동안 기본 브랜치가 움직였다(%s → %s) — 합쳐 둔 커밋에 새 끝이 들었는지 보고 다시 부른다" % (before[:8], now[:8]))
+
+
+def make_copies(root: Path, work: Path, branch: str, tested=None):
+    """(기준 사본, 합친 사본, 기본 브랜치 끝, 브랜치 끝, 합친 커밋). tested 가 있으면 합치지 않고 그 커밋을 합친 사본으로 쓴다."""
     rc, base_sha, _e = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")
     if rc:
         raise Stop(3, NO_DEFAULT)
     tip = branch_tip(root, branch)
+    if tested is not None:
+        check_tested(root, tested, (("지금 기본 브랜치 끝", base_sha), ("브랜치 끝", tip)))
     base, merged = work / "base", work / "merged"
-    for d in (base, merged):
-        rc, _o, err = git(root, "worktree", "add", "--detach", str(d), base_sha)
+    for d, sha in ((base, base_sha), (merged, tested or base_sha)):
+        rc, _o, err = git(root, "worktree", "add", "--detach", str(d), sha)
         if rc:
             raise Stop(3, "사본을 만들지 못했다(%s): %s" % (d, err))
         owner_record.record("own", d, purpose=repo_defaults.MERGE_CHECK_DIR)
+    if tested is not None:
+        return base, merged, base_sha, tip, tested
     rc, _o, err = git(merged, "-c", "user.name=merge-check", "-c", "user.email=merge-check@invalid",
                       "-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-edit", tip)
     if rc:
@@ -255,16 +360,20 @@ def make_copies(root: Path, work: Path, branch: str):
 
 
 def drop_copy(root: Path, d: Path, work: Path) -> None:
-    """일회용 사본만 지운다 — work 밖 경로는 건드리지 않는다. 테스트가 남긴 파일 때문에 rmtree 뒤 prune."""
+    """일회용 사본만 지운다 — work 밖 경로는 건드리지 않는다. git 이 지우지 못하면 폴더를 직접 지운다."""
     if work not in d.parents:
         return
     existed = d.exists()   # 만든 적 없는 사본(일찍 멈춘 실행)이면 남은 다른 기록을 짐작으로 지우지 않는다
     name = owner_record.admin_name(d) if existed else None   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
-    rc, _o, _e = git(root, "worktree", "remove", "--force", str(d))
+    rc, _o, err = git(root, "worktree", "remove", "--force", str(d))
     if rc and d.exists():
         shutil.rmtree(str(d), ignore_errors=True)
-        print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — "
-              "남은 git worktree 등록은 사용자가 정리한다(git worktree prune)(%s)" % d)
+        if d.exists():
+            print("[spec-distill] 일회용 사본을 지우지 못했다 — 남은 폴더는 사용자가 정리한다: %s (git: %s)"
+                  % (d, " ".join(err.split())))
+        else:
+            print("[spec-distill] 일회용 사본을 git 으로 지우지 못해 폴더만 지웠다 — "
+                  "남은 git worktree 등록은 사용자가 정리한다(git worktree prune)(%s)" % d)
     if existed and not d.exists():
         owner_record.record("disown", d, repo=root, name=name)
 
@@ -373,15 +482,15 @@ def drop_tmps(tmps: dict) -> None:
 
 # ── 실패 출력 ────────────────────────────────────────────────────────────────
 
-def keep_output(work: Path, side: str, text: str):
-    """실패가 있던 쪽의 출력을 작업 폴더 밖(`<merge-check>/failed-output/<실행 이름>-<쪽>.txt`)에 남기고 경로를 돌려준다.
+def keep_output(work: Path, side: str, text: str, what: str = "실패 출력"):
+    """실패나 알림이 있던 쪽의 출력을 작업 폴더 밖(`<merge-check>/failed-output/<실행 이름>-<쪽>.txt`)에 남기고 경로를 돌려준다.
     쓰지 못하면 알리고 None — 판정은 그대로다."""
     path = work.parent / FAILED_OUTPUT_DIR / ("%s-%s.txt" % (work.name, side))
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     except OSError as exc:
-        print("[spec-distill] 실패 출력을 남기지 못했다(%s) — 판정은 그대로다" % type(exc).__name__)
+        print("[spec-distill] %s을 남기지 못했다(%s) — 판정은 그대로다" % (what, type(exc).__name__))
         return None
     return path
 
@@ -425,9 +534,22 @@ def run_command(cmd: str, tree: Path, tmp: Path, only_failed=None):
     env.pop(ONLY_FAILED_ENV, None)
     if only_failed is not None:
         env[ONLY_FAILED_ENV] = str(only_failed)
-    p = subprocess.run(["bash", "-c", cmd], cwd=str(tree), env=env,
-                       capture_output=True, encoding="utf-8", errors="replace")
-    return p.returncode, p.stdout + "\n" + p.stderr
+    p = subprocess.Popen(["bash", "-c", cmd], cwd=str(tree), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         encoding="utf-8", errors="replace")
+    try:
+        out, err = p.communicate()
+    except KeyboardInterrupt:   # 터미널의 Ctrl-C 는 명령도 함께 받는다 — 띄운 테스트를 스스로 치울 시간을 준다
+        old = signal.signal(signal.SIGINT, signal.SIG_IGN)   # 한 번 더 눌러도 치우는 도중에 끝내지 않는다
+        try:
+            p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        finally:
+            signal.signal(signal.SIGINT, old)
+        raise
+    finally:
+        p.kill()   # 이미 끝났으면 아무 일도 없다
+    return p.returncode, out + "\n" + err
 
 
 def compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmps: dict, sources=None) -> dict:
@@ -435,7 +557,7 @@ def compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmp
     돌렸는지(`base_run`)를 예외에 싣는다 — 머리 줄의 꼬리가 그것을 쓴다."""
     sources = sources or {}
     res = {"new": [], "fixed": [], "both": [], "unit_only": [], "fixed_unmeasured": None, "base_run": "skipped",
-           "outputs": [],
+           "outputs": [], "alarms": [],
            "notes": ["무엇을 돌렸나: test_command(`%s`)%s" % (cmd, sources.get("test_command", ""))]}
     if pattern:
         res["notes"].append("실패 이름 정규식: test_failure_pattern(`%s`)%s" % (pattern, sources.get("test_failure_pattern", "")))
@@ -450,20 +572,38 @@ def compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmp
         raise
 
 
-def _keep_into(res: dict, work: Path, side: str, text: str) -> None:
-    path = keep_output(work, side, text)
+def _keep_into(res: dict, work: Path, side: str, text: str, what: str = "실패 출력") -> None:
+    path = keep_output(work, side, text, what)
     if path is not None:
-        res["outputs"].append((side, path))
+        res["outputs"].append((side, path, what))
+
+
+ALARM = "알림: "   # 테스트 명령이 판정과 따로 사람에게 전하는 줄의 머리
+
+
+def _without_alarms(text: str) -> str:
+    """알림 줄을 뺀 출력 — 실패 이름은 여기서 뽑는다. 줄 머리를 못박지 않은 정규식이면 알림 글도 맞는다."""
+    return "\n".join(ln for ln in text.split("\n") if not ln.startswith(ALARM))
+
+
+def _keep_side(res: dict, work: Path, side: str, text: str, failed: bool) -> None:
+    """그 쪽 출력의 알림 줄을 모으고, 실패나 알림이 있으면 출력을 남긴다."""
+    alarms = [ln[len(ALARM):] for ln in text.split("\n") if ln.startswith(ALARM)]
+    res["alarms"] += [(side, a) for a in alarms]
+    if failed or alarms:
+        _keep_into(res, work, side, text, "실패 출력" if failed else "테스트 출력")
 
 
 def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tmps: dict, res: dict) -> dict:
     m_rc, m_out = run_command(cmd, merged, tmps["merged"])
     if m_rc == 127:
         raise Stop(3, "테스트 명령을 실행하지 못했다(rc 127): %s" % cmd)
-    m_names, shape = side_names(m_out, merged, tmps["merged"], pattern)
-    if m_rc != 0 or m_names:
-        _keep_into(res, work, "merged", m_out)
-    if m_rc == 0 and not m_names:
+    m_names, shape = side_names(_without_alarms(m_out), merged, tmps["merged"], pattern)
+    m_side = (_without_alarms(m_out), merged, tmps["merged"])
+    # 종료 코드가 0 이면 `ERROR:` 줄은 로그로 보고 `FAIL:` 줄만 본다
+    odd = [] if pattern or m_rc != 0 else [ln for ln in unread_lines(m_side, ("", base, tmps["base"])) if ln.lstrip().startswith("FAIL: ")]
+    _keep_side(res, work, "merged", m_out, bool(m_rc != 0 or m_names or odd))
+    if m_rc == 0 and not m_names and not odd:
         res["notes"].append("기준 사본은 돌리지 않았다 — 합친 사본이 종료 코드 0 이고 실패 이름이 없다")
         res["fixed_unmeasured"] = "기준 사본을 돌지 않았다"
         return res
@@ -476,16 +616,25 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
         res["fixed_unmeasured"] = "기준 사본을 실패 목록으로만 돌렸다"
         res["base_run"] = "listed"
     else:
-        res["notes"].append("기준 사본은 전부 돌렸다 — 합친 사본이 실패했으나 이름을 뽑지 못했다")
+        res["notes"].append("기준 사본은 전부 돌렸다 — %s" % ("합친 사본이 종료 코드 0 인데 이름으로 읽지 못한 `FAIL:` 줄을 냈다" if odd
+                                                       else "합친 사본이 실패했으나 이름을 뽑지 못했다"))
+        res["fixed_unmeasured"] = "합친 사본의 실패 이름을 뽑지 못했다"
         res["base_run"] = "full"
     b_rc, b_out = run_command(cmd, base, tmps["base"], only)
     if b_rc == 127:
         raise Stop(3, "테스트 명령을 실행하지 못했다(rc 127): %s" % cmd)
-    b_names, _s = side_names(b_out, base, tmps["base"], pattern)
-    if b_rc != 0 or b_names:
-        _keep_into(res, work, "base", b_out)
-    named = (b_rc == 0 or b_names) and (m_rc == 0 or m_names)
-    if named:
+    b_names, _s = side_names(_without_alarms(b_out), base, tmps["base"], pattern)
+    _keep_side(res, work, "base", b_out, bool(b_rc != 0 or b_names))
+    b_side = (_without_alarms(b_out), base, tmps["base"])
+    if m_names and b_rc != 0 and not b_names:   # 합친 쪽에서 읽은 이름은 기준 쪽을 못 읽었다고 버리지 않는다
+        res["new"], seen = fresh_names(m_names, b_side)
+        res["unit_only"].append("(test_command) — %s%s" % (BASE_NAMELESS, MAYBE_OLD if res["new"] else ""))
+        for n in seen:
+            text = "(test_command) — %s: %s" % (SEEN_IN_BASE, n)
+            res.setdefault("names", {})[text] = n
+            res["unit_only"].append(text)
+        res["notes"].append("실패 이름 모양: %s" % shape)
+    elif (b_rc == 0 or b_names) and (m_rc == 0 or m_names):
         res["new"] = sorted(m_names - b_names)
         res["fixed"] = sorted(b_names - m_names)
         res["both"] = sorted(b_names & m_names)
@@ -495,10 +644,16 @@ def _compare_command(cmd: str, pattern, base: Path, merged: Path, work: Path, tm
             res["new"].append("(test_command) 전체 — 종료 코드만 실패")
     elif m_rc != 0 and b_rc == 0:
         res["new"].append("(test_command) 전체 — 이름 대조 불가 — 단위 수준만")
+    elif m_rc != 0 and b_names:
+        res["unit_only"].append("(test_command) — 양쪽 다 실패, 합친 사본의 이름을 뽑지 못했다(기본 브랜치 사본의 실패 %d개: %s)"
+                                % (len(b_names), " · ".join(sorted(b_names))))
     elif m_rc != 0:
         res["unit_only"].append("(test_command) — 양쪽 다 실패, 이름을 뽑지 못했다")
     elif b_rc != 0:
         res["fixed"].append("(test_command) 전체")
+    if not pattern:
+        fresh = unread_lines(m_side, b_side)
+        add_unread(res, "(test_command)", fresh if m_rc != 0 else [ln for ln in fresh if ln in odd])
     return res
 
 
@@ -597,7 +752,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                           % (count, repo_defaults.SETTINGS_FILE))
         raise Stop(7, "스위트 대조 없음 — 이 레포에서 테스트를 찾지 못했다. 통합 리뷰만 한다")
     res = {"new": [], "fixed": [], "both": [], "unit_only": [],
-           "outputs": [], "names": {},
+           "outputs": [], "alarms": [], "names": {},
            "notes": ["무엇을 돌렸나: 탐지한 러너 %s" % " · ".join(sorted({r for _u, r, _g in rows}))]}
     files = [u for u, _r, g in rows if g == "file"]
     if count is not None and len(files) < count and not any(g == "bulk" for _u, _r, g in rows):
@@ -613,6 +768,7 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
     for line in p.stdout.splitlines():
         if line.startswith("degrade_causes: ") and line != "degrade_causes: []":
             res["notes"].append("귀속 강등: %s" % line[len("degrade_causes: "):])
+    base_unread = False   # 기준 사본에만 있는, 이름으로 읽지 못한 실패 줄이 있다
     red = {"merged": [], "base": []}   # 쪽마다 빨간 단위 — 귀속 판정이 가린다(NEW 는 합친 사본, FIXED 는 기준 사본, 둘 다 있던 건 양쪽, 못 돈 단위는 출력이 있는 쪽 모두)
     for runner, unit, verdict in parse_attributions(p.stdout):
         if verdict in NEW:
@@ -632,6 +788,8 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
         shapes = RUNNER_SHAPES.get(runner, ())
         b_names, _s = side_names(b_logs.get((runner, unit), ""), base, tmps["base"], shapes=shapes)
         m_names, _s = side_names(m_logs.get((runner, unit), ""), merged, tmps["merged"], shapes=shapes)
+        m_side = (m_logs.get((runner, unit), ""), merged, tmps["merged"])
+        b_side = (b_logs.get((runner, unit), ""), base, tmps["base"])
         if verdict in NEW:
             fresh = sorted(m_names - b_names)
             res["new"] += [_item(res, unit, n) for n in fresh] or [_item(res, unit, why="이름 대조 불가 — 단위 수준만")]
@@ -642,10 +800,30 @@ def compare_detected(base: Path, merged: Path, base_sha: str, merged_sha: str, w
                 res["new"] += [_item(res, unit, n) for n in sorted(m_names - b_names)]
                 res["fixed"] += [_item(res, unit, n) for n in sorted(b_names - m_names)]
                 res["both"] += [_item(res, unit, n) for n in sorted(b_names & m_names)]
+            elif m_names:   # 합친 쪽에서 읽은 이름은 기준 쪽을 못 읽었다고 버리지 않는다
+                fresh, seen = fresh_names(m_names, b_side)
+                res["new"] += [_item(res, unit, n) for n in fresh]
+                res["unit_only"].append(_item(res, unit, why=BASE_NAMELESS + (MAYBE_OLD if fresh else "")))
+                for n in seen:
+                    text = "%s — %s: %s" % (unit, SEEN_IN_BASE, n)
+                    res["names"][text] = n
+                    res["unit_only"].append(text)
+            elif b_names:
+                res["unit_only"].append(_item(res, unit, why="양쪽 다 빨강, 합친 사본의 이름을 뽑지 못했다(기본 브랜치 사본의 실패 %d개: %s)"
+                                              % (len(b_names), " · ".join(sorted(b_names)))))
             else:
                 res["unit_only"].append(_item(res, unit, why="양쪽 다 빨강, 이름을 뽑지 못했다"))
         elif verdict in ("SILENT_DROP", "BASELINE_UNRUNNABLE"):
-            res["unit_only"].append(_item(res, unit, why=verdict))
+            read = ["%s의 실패 %d개: %s" % (SIDE_LABELS[side], len(names), " · ".join(sorted(names)))
+                    for side, names in (("merged", m_names), ("base", b_names)) if names]
+            res["unit_only"].append(_item(res, unit, why=verdict + ("(%s)" % " / ".join(read) if read else "")))
+        # 셸 단위의 `ERROR:` 는 진단 줄이다 — 이 꼴로 실패를 알리는 러너만 본다
+        if runner == "unittest" and (verdict in NEW or verdict == "PRE_EXISTING"):
+            add_unread(res, unit, unread_lines(m_side, b_side, shapes))
+            if verdict == "PRE_EXISTING":   # 기준 단위가 통과했으면 고쳐질 실패가 없다
+                base_unread = base_unread or bool(unread_lines(b_side, m_side, shapes))
+    if (res["unit_only"] or base_unread) and not res["fixed"]:   # 센 고쳐짐이 있으면 그대로 보인다
+        res["fixed_unmeasured"] = "이름으로 견주지 못한 단위나 줄이 있다"
     for side, logs in (("merged", m_logs), ("base", b_logs)):
         if red[side]:
             _keep_into(res, work, side, "".join("== %s %s ==\n%s\n" % (r, u, logs.get((r, u), "")) for r, u in red[side]))
@@ -663,7 +841,7 @@ def _item(res: dict, unit: str, name=None, why=None) -> str:
 # ── 보고 ─────────────────────────────────────────────────────────────────────
 
 def _hidden(res: dict, key: str) -> bool:
-    """보고가 그 실패 줄의 항목을 보이지 않는가 — 고쳐짐을 재지 않았으면(기준 사본을 돌지 않았거나 목록으로만 돌았다)
+    """보고가 그 실패 줄의 항목을 보이지 않는가 — 고쳐짐을 재지 않았으면(까닭은 res["fixed_unmeasured"])
     고쳐짐 줄은 「재지 않았다」 로만 나온다. report 와 seen_line 이 같은 규칙을 쓴다."""
     return key == "fixed" and bool(res.get("fixed_unmeasured"))
 
@@ -689,7 +867,7 @@ def read_result(root: Path, tip: str, path: str):
 
 
 def seen_line(res: dict, root: Path, tip: str, path: str):
-    """`--result` 의 알림 한 줄 또는 None. 담당자가 적은 본 실패 이름이 보고가 보이는 실패 줄 항목(shown_items)의 글자나
+    """`--result` 의 알림(이름이 없는 본 실패 줄이 있으면 그 알림이 한 줄 더) 또는 None. 담당자가 적은 본 실패 이름이 보고가 보이는 실패 줄 항목(shown_items)의 글자나
     그 항목이 가리키는 이름(탐지 경로는 `<단위>: ` 를 뗀 이름, 이름 없는 항목은 단위 — res["names"])과 같을 때만 나온 것이다.
     앞머리 · 일부만 같은 이름(test_a 와 test_ab)은 나온 것이 아니다 — 가를 수 없으면 알린다. 기계 줄을 빠뜨린 결과 파일
     (team_files.lost_lines)과 읽기 · 풀이가 예외로 멈춘 결과 파일은 견주지 못한 것으로 알린다 — 판정 줄을 막지 않는다."""
@@ -709,23 +887,28 @@ def seen_line(res: dict, root: Path, tip: str, path: str):
     for name in result.seen:
         if name not in unshown and name not in present:
             unshown.append(name)
-    return SEEN_UNSHOWN % (len(unshown), " · ".join(unshown)) if unshown else None
+    lines = [SEEN_UNSHOWN % (len(unshown), " · ".join(unshown))] if unshown else []
+    if team_files.SEEN_UNREAD in result.unread:
+        lines.append(SEEN_NAMELESS)
+    return "\n".join(lines) or None
 
 
 def report(res: dict, before_verdict=None) -> int:
-    """before_verdict 는 `판정:` 줄 바로 위에 내는 알림 한 줄(없으면 None) — 판정과 종료 코드에 쓰지 않는다."""
+    """before_verdict 는 `판정:` 줄 바로 위에 내는 알림(없으면 None) — 판정과 종료 코드에 쓰지 않는다."""
     for note in res["notes"]:
         print("- " + note)
     for label, key in (("이 브랜치에만 있는 실패", "new"), ("기본 브랜치에만 있는 실패(고쳐짐)", "fixed"),
                        ("양쪽 다 있는 실패", "both")):
-        if _hidden(res, key):   # 기준 사본을 돌지 않았거나 목록으로만 돌았다
+        if _hidden(res, key):
             print("- %s — 재지 않았다(%s)" % (label, res["fixed_unmeasured"]))
             continue
         print("- %s %d개%s" % (label, len(res[key]), (": " + " · ".join(res[key])) if res[key] else ""))
     if res["unit_only"]:
         print("- 이름 대조 불가 — 단위 수준만 %d개: %s" % (len(res["unit_only"]), " · ".join(res["unit_only"])))
-    for side, path in res.get("outputs", []):
-        print("- 실패 출력 — %s: %s" % (SIDE_LABELS[side], path))
+    for side, path, what in res["outputs"]:
+        print("- %s — %s: %s" % (what, SIDE_LABELS[side], path))
+    for side, text in res["alarms"]:
+        print("- 알림(%s): %s" % (SIDE_LABELS[side], text))
     if before_verdict:
         print(before_verdict)
     if res["new"]:
@@ -779,10 +962,17 @@ def suite_settings(root: Path, roadmap: str, given=None) -> tuple:
 
 
 def run(root: Path, a) -> int:
+    if a.tested is not None and not _COMMIT_RE.fullmatch(a.tested):
+        raise Stop(3, "--tested 는 커밋 40자다: %r" % a.tested)
     if not a.no_fetch:
-        rc, _o, err = git(root, "fetch", "--quiet", "origin")
+        rc, _o, err = git(root, "fetch", "--quiet", "origin") if a.tested is None else fetch_with_default(root)
+        if rc and a.tested is not None:
+            raise Stop(3, FETCH_FAILED % err[-200:])
         if rc:
             print("[spec-distill] git fetch 가 실패했다 — 받아 둔 기본 브랜치로 대조한다(%s)" % err[-200:])
+    if a.tested is not None and git(root, "rev-parse", "--verify", "--quiet", a.tested + "^{commit}")[1] != a.tested:
+        raise Stop(3, "--tested %s 은 커밋이 아니거나 이 레포에 없다" % a.tested)
+    started = git(root, "rev-parse", "--verify", "--quiet", DEFAULT_REF + "^{commit}")[1]
     try:
         _sha, ref_name, why = repo_defaults.default_branch(str(root))
         if why:
@@ -795,6 +985,8 @@ def run(root: Path, a) -> int:
         raise Stop(3, str(exc))
     if state == "differs":
         raise Stop(3, line)
+    if state == "unchecked" and a.tested is not None and not a.no_fetch:
+        raise Stop(3, HEAD_UNCHECKED % ref_name)
     if state == "unchecked":
         print("[spec-distill] " + line)
     sroot = state_root(str(root))
@@ -816,14 +1008,16 @@ def run(root: Path, a) -> int:
         space_rev, _n = branch_tip_mod.tip(root, a.branch)
     except branch_tip_mod.TipError:
         space_rev = None
-    check_space(root, space_rev or a.branch, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
+    check_space(root, a.tested or space_rev or a.branch, mdir)   # 잠금을 잡고 폴더를 만들기 전에 본다
     lock = suite_lock.lock_path(mroot)
     take_lock(lock, a.branch, a.wait)
     work = mdir / ("run-%s-%d" % (datetime.datetime.now().strftime("%Y%m%d%H%M%S"), os.getpid()))
     keep, tmps = None, {}
     try:
+        if a.tested is not None:
+            check_still(root, ref_name, started, not a.no_fetch)
         work.mkdir(parents=True)
-        base, merged, base_sha, tip, merged_sha = make_copies(root, work, a.branch)
+        base, merged, base_sha, tip, merged_sha = make_copies(root, work, a.branch, a.tested)
         tmps, note = side_tmps(work)
         if note:
             print(note)
@@ -836,8 +1030,12 @@ def run(root: Path, a) -> int:
                 print(head + HEAD_TAILS.get(getattr(exc, "base_run", None), HEAD_TAILS["skipped"]))
                 raise
             print(head + HEAD_TAILS[res["base_run"]])
+            if a.tested is not None:
+                print(TESTED_MARK % a.tested)
         else:
             print(head + HEAD_TAILS["detected"])
+            if a.tested is not None:
+                print(TESTED_MARK % a.tested)
             res = compare_detected(base, merged, base_sha, merged_sha, work, tmps)
         if a.keep_merged:
             keep = merged
@@ -873,6 +1071,7 @@ def main(argv=None) -> int:
     r.add_argument("--root")
     r.add_argument("--test-command", help="종료 코드 6 에 사용자가 답한 테스트 명령 — 이 호출에만 쓴다")
     r.add_argument("--test-failure-pattern", help="종료 코드 6 에 사용자가 답한 실패 이름 정규식 — 이 호출에만 쓴다")
+    r.add_argument("--tested", help="여러 브랜치를 이미 합쳐 둔 커밋 40자 — 새로 합치지 않고 이 커밋을 시험한다")
     r.add_argument("--result", help="구현 결과 파일(레포 상대경로) — --branch 의 끝 커밋에서 읽어 담당자가 본 실패를 알림에만 쓴다")
     a = ap.parse_args(argv)
     try:

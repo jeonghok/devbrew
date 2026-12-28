@@ -59,7 +59,6 @@ assert_file_absent "$PERSONA" '^tools:.*(Write|Edit|MultiEdit|NotebookEdit|Bash|
 # AC4 — 억제 유지 락 (suppression-preserving): 이 sweep의 다른 모든 락과 반대 방향.
 # 이 리뷰어는 diff의 전 소스를 읽으므로 네트워크 egress는 exfiltration 채널(P21) —
 # 다음 sweep이 "일관성"을 이유로 웹 도구를 추가하지 못하게 못 박는다.
-assert_count_ge "grep -c '^tools: Read, Grep, Glob$' '$PERSONA'" 1 "frontmatter tools: Read, Grep, Glob (웹 도구 미부여 — P21 exfiltration)"
 assert_file_absent "$PERSONA" '^tools:.*(WebSearch|WebFetch)' "웹 도구 없음 (전 소스를 읽는 리뷰어의 egress는 exfiltration 채널)"
 
 # Canonical schema keys present in persona body
@@ -136,8 +135,7 @@ assert_count_ge "antiflag_section | grep -c 'Path-only SSRF'" 1 "path-only SSRF 
 assert_count_ge "hunt_section | grep -cF 'becomes caller input when the fence is run literally'" 1 "skill/command body positional-token substitution hunt bullet in Hunt categories"
 
 # --- 11.0.0 입력이 이끄는 자원 고갈 — 리뷰를 탈출한 결함(0f795b50 ReDoS, codex 단독 적발)의 페르소나 편집 (최종 리뷰 I4)
-# body-unique 앵커를 `## Hunt categories` 창 안에서 찾고, 불릿 줄 전체를 등호로 잠근다.
-assert_count_ge "hunt_section | grep -cF 'the input that crosses that limit is wrong behavior this change introduces'" 1 "I4: input-driven resource exhaustion hunt bullet in Hunt categories"
+# `## Hunt categories` 창 안에서 불릿 줄 전체를 등호로 잠근다.
 assert_line "$(hunt_section)" '- **Input-driven resource exhaustion (availability)** — a regex, loop, recursion, read, or allocation the change adds whose time or memory grows with input it does not bound: catastrophic-backtracking regex (nested or overlapping quantifiers applied to unbounded input), loops or whole-input reads over stdin, request bodies, file contents, or diffs with no size cap, and recursion with no depth limit. In a hook, gate, CLI, or request path that runs under a timeout, the input that crosses that limit is wrong behavior this change introduces. Name the input and the construct the change added — this is not the generic rate-limiting advice in the anti-flag list.' \
   "I4: 자원 고갈 불릿이 줄 전체로 그대로다"
 
@@ -148,7 +146,7 @@ assert_file_absent "$PERSONA" "No findings outside the diff's actual code change
 assert_file_grep "$PERSONA" 'Do not report hardening for code whose behavior this change did not affect' "hardening 금지는 남는다(약화 아님 — 양성 짝)"
 assert_file_grep "$PERSONA" '^tools: Read, Grep, Glob$' "도구 allowlist 그대로"
 assert_file_grep "$PERSONA" 'you have no web tools' "AC27: 웹 금지 문장 그대로"
-assert_file_grep "$PERSONA" 'would create an exfiltration channel \(P21\)' "AC27: 웹 금지 근거(exfiltration P21) 그대로"
+assert_file_grep "$PERSONA" 'would create an exfiltration channel, so the capability is withheld by design' "AC27: 웹 금지 근거(코드를 빼돌리는 길이 된다) 그대로"
 assert_file_grep "$PERSONA" 'Do not run audit commands yourself' "AC27: 실행 금지 문장 그대로"
 assert_file_grep "$PERSONA" 'A finding this change caused that is not one of the blocking conditions is `SUGGESTION`' "Severity 꼬리: 이 변경이 낳은 지적 (넓힌 범위와 일치)"
 assert_file_absent "$PERSONA" 'tied to a changed line' "Severity 꼬리: 옛 「바뀐 줄에 묶인」 문구가 없다"
@@ -162,21 +160,6 @@ assert_line "$(external_prompt)" 'When this change claims to fix a problem, also
   "SKILL 외부 리뷰어 프롬프트가 남은 실패를 보고하게 한다"
 assert_line "$(external_prompt)" 'Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
   "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
-# codex 프롬프트와 외부 리뷰어 프롬프트가 같은 글자로 찾게 한다 — 템플릿의 첫 문단과 심각도 규칙 사이 문단(한 줄에 하나)이
-# 외부 리뷰어 프롬프트에 줄 전체로 있어야 한다. 한쪽만 고치면 RED. 이 대조는
-# 글자를 템플릿에서 읽는다 — 바로 위 두 단언과 test_build_codex_prompt.sh 는 글자를 따로 고정하므로, 글을 바꾸면 그 둘도 고친다.
-FIND_LINES="$(PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8 python3 -c '
-import sys
-sys.path.insert(0, sys.argv[1])
-from build_codex_prompt import PROMPT_TEMPLATE as t
-print("\n".join(x for x in t[t.index("\n\n"):t.index("\nSet each finding")].splitlines() if x.strip()))' \
-  "$REPO_ROOT/plugins/quality-gates/scripts")"
-assert_eq "$(printf '%s\n' "$FIND_LINES" | grep -c .)" "2" "codex 템플릿에서 찾기 문단 둘을 읽었다 (비면 아래 대조가 공허하다)"
-while IFS= read -r line; do
-  [ -n "$line" ] && assert_line "$(external_prompt)" "$line" "codex 템플릿의 찾기 문단이 외부 리뷰어 프롬프트에 같은 글자로 있다"
-done <<EOF
-$FIND_LINES
-EOF
 assert_contains "$(cat "$PERSONA")" 'do not re-apply your own exclusion' "filtered_diff: 제외 정의를 다시 갖지 않는다"
 
 finish

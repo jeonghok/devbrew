@@ -167,7 +167,7 @@ shared 는 플러그인 아님. PR 분할 여부.
 > - 「플러그인 자체는 남긴다 — 제거하는 안은 고르지 않았다」 follows from the answer 「산출 경로를 옮긴다」. It honestly records that the user did not choose removal, so it is not a closure.
 > - 「이관하는 작업이 아니다」 restates 「남기지 않는다」.
 >
-> **The 2026-08-16 weight-reduction claim is not in this session's ground truth, but the repo confirms it.** `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/resolve-audits/docs/superpowers/interview/2026-08-16-devbrew-weight-reduction-interview.md` has the confirmed C12 at line 221. At line 403 it quotes the user: "이거만 아카이브 행, 결국 이거도 해결 후 제거할거임". The seed uses this as background only and adds no new requirement from it, so it is not an unfounded addition.
+> **The 2026-08-16 weight-reduction claim is not in this session's ground truth, but the repo confirms it.** `docs/superpowers/interview/2026-08-16-devbrew-weight-reduction-interview.md` has the confirmed C12 at line 221. At line 403 it quotes the user: "이거만 아카이브 행, 결국 이거도 해결 후 제거할거임". The seed uses this as background only and adds no new requirement from it, so it is not an unfounded addition.
 >
 > **No example was promoted to a requirement.** The list in the round-1 question (§7-4 · A6-1/CX-2 · 선재 RED 등) was written by the author, not the user. The seed treats the resulting 5 candidates plus the borderline ones only as items to measure.
 >
@@ -250,7 +250,7 @@ shared 는 플러그인 아님. PR 분할 여부.
 > <diff> 를 받지 않았으므로 «이 변경이 도입했는가» 축은 쓰지 않았다. 네 건 모두 기각했다.
 >
 > - **f1~f3:** 지적된 «(사용자 확인)» 문장이 전부 `## 질문 전체` 의 라운드 2·3 확인 질문에 「— 고름」으로 글자 그대로 있다. 프로필의 inference_as_decision 정의(«고름» 풀이에 없을 때만 해당)에 걸리지 않는다.
-> - **f4:** 문서 안에서 «락 순감 금지»는 검증할 열린 긴장으로만 적혀 있다. 두 과거 결정은 리포의 이전 인터뷰에 사용자 원문으로 남아 있다(/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/resolve-audits/docs/superpowers/interview/2026-08-16-devbrew-weight-reduction-interview.md:221, :394, :403).
+> - **f4:** 문서 안에서 «락 순감 금지»는 검증할 열린 긴장으로만 적혀 있다. 두 과거 결정은 리포의 이전 인터뷰에 사용자 원문으로 남아 있다(docs/superpowers/interview/2026-08-16-devbrew-weight-reduction-interview.md:221, :394, :403).
 >
 > «(사용자 확인)» 문장 여덟 개를 모두 확인 질문의 「고름」 풀이와 대조했다. 층 1 에서 놓친 결함은 찾지 못했다.
 

@@ -85,6 +85,25 @@ rc="$(sync E1 implement-plan-1-1.md --ledger "$T/ledger4.md" --plan-file "$T/pla
 cmp -s "$W/$R" "$T/closed.md" && ok "job sync: 새 Task 줄을 거절해도 바이트 그대로" || no "job sync: 끝난 파일에 Task 줄을 덧붙였다"
 
 printf '# 구현 원장\n\n- Task 1: complete (commits 0a0a0a0..1b1b1b1 — 첫 걸음)\n- Ruling: Q-1 — 이름은 그대로 — 근거 하나\n- Task 2: complete (커밋 없음 — 읽기뿐)\n- Task 3: 진행 중\n' > "$T/ledger0.md"   # 위 원장의 처음 꼴(뒤에서 더해지기 전)
+# ── 꼴이 틀린 두 줄이 있어도 맞춘다(AC44) ─────────────────────────────────────────────
+F26="$RES/implement-plan-1-26.md"
+assert_eq "$(sync E1 implement-plan-1-26.md --role worker --bundle-at "$B" --job-at "$J0")" "0" "AC44: 맞출 파일을 만든다"
+printf '본 실패:\n미리 받은 답: 자리만\n' >> "$F26"
+unread_two="$(printf '%s\n' "[spec-distill] 알림: 「본 실패」 줄에 이름이 없어 읽지 않았다" "[spec-distill] 알림: 「미리 받은 답」 줄의 꼴이 달라 읽지 않았다(\`미리 받은 답: <자리> — <답>\`): 미리 받은 답: 자리만")"
+assert_eq "$(sync E1 implement-plan-1-26.md --bundle-at "$B" --job-at "$J0")" "0" "AC44: 끝내지 않고 맞춰도 rc 0"
+assert_eq "$(grep -F '알림: ' "$T/out.txt")" "$unread_two" "AC44: 끝내지 않는 호출도 읽지 않은 두 줄을 알린다"
+assert_eq "$(sync E1 implement-plan-1-26.md --end "$J")" "0" "AC44: 꼴이 틀린 두 줄이 있는 파일도 끝낸다"
+assert_eq "$(rattr "$F26" end):$(grep -cx -e '본 실패:' -e '미리 받은 답: 자리만' "$F26")" "$J:2" "AC44: 끝 줄이 붙고 두 줄은 그대로다"
+assert_eq "$(grep -F '알림: ' "$T/out.txt")" "$unread_two" "AC44: 끝내면서 읽지 않은 두 줄을 알린다"
+cp "$F26" "$T/f26.before"
+assert_eq "$(sync E1 implement-plan-1-26.md --end "$J")" "0" "AC44: 끝난 뒤 같은 끝을 다시 줘도 rc 0"
+assert_eq "$(grep -F '알림: ' "$T/out.txt")" "$unread_two" "AC44: 바뀐 것이 없어도 읽지 않은 두 줄을 알린다"
+cmp -s "$F26" "$T/f26.before" && ok "AC44: 알리기만 하고 파일은 바이트 그대로" || no "AC44: 알리면서 파일을 바꿨다"
+F27="$RES/implement-plan-1-27.md"
+assert_eq "$(sync E1 implement-plan-1-27.md --role worker --bundle-at "$B" --job-at "$J0")" "0" "AC44: 꼴이 맞는 짝 — 맞출 파일을 만든다"
+printf '본 실패: 없음\n본 실패: tests/a.sh\n미리 받은 답: 자리 — 답\n' >> "$F27"
+assert_eq "$(sync E1 implement-plan-1-27.md --end "$J")" "0" "AC44: 꼴이 맞는 짝 — 끝낸다"
+assert_not_contains "$(cat "$T/out.txt")" "알림: " "AC44: 꼴이 맞거나 「없음」 이면 알림이 없다"
 # ── 끝은 머리의 head 도 바꾼다 · 만들면서 끝내기 · 있는 머리는 그대로 ────────────────
 F6="$RES/implement-plan-1-6.md"
 assert_eq "$(sync E1 implement-plan-1-6.md --role worker --bundle-at "$B" --job-at "$J0")" "0" "head: 머리 head 가 끝 커밋과 다른 파일을 만든다"
@@ -195,6 +214,13 @@ assert_eq "$(sync E1 implement-plan-1-11.md --ledger "$T/ledger0.md" --plan-file
 assert_eq "$(grep -cx 'Task 1/3: 끝 — 1b1b1b1' "$F11")" "2" "펜스: 인용 한 줄 + 진짜 한 줄"
 assert_eq "$(rattr "$F11" tasks)" "[(1, 3, '끝', '1b1b1b1'), (2, 3, '끝', '없음')]" "펜스: 읽기는 펜스 밖의 두 줄만 센다"
 
+# ── 원장의 줄 안 `\r` 은 판정을 자르지 않는다 ──────────────────────────────────
+F60="$RES/implement-plan-1-60.md"
+assert_eq "$(sync E1 implement-plan-1-60.md --role worker --bundle-at "$B" --job-at "$J0")" "0" "줄 안 CR: 준비"
+printf -- '- Ruling: front\rback\n' > "$T/ledger-cr.md"
+assert_eq "$(sync E1 implement-plan-1-60.md --ledger "$T/ledger-cr.md" --plan-file "$T/plan.md")" "0" "줄 안 CR: 원장에서 줄을 낸다"
+assert_eq "$(grep '^Ruling: ' "$F60")" 'Ruling: front\rback' "줄 안 CR: 뒤쪽 글이 남는다"
+
 # ── 계획과 원장이 어긋나면 진행 줄을 쓰지 않는다 ──────────────────────────────────
 printf '# 계획 없음\n\n내용뿐\n' > "$T/plan0.md"
 printf '# 한 단계\n\n### Task 1: 하나\n' > "$T/plan1.md"
@@ -215,7 +241,7 @@ assert_eq "$(grep -c '^Task 1/' "$F13")" "2" "전체 수 변화: 글자 그대�
 rc="$(sync E1 implement-plan-1-12.md --ledger "$T/ledger0.md" --plan-file "$T/plan0.md")"
 assert_eq "$rc $(grep -c '^\[spec-distill\] 결과 파일을 맞추지 않았다 — ' "$T/out.txt") $(grep -c '로드맵을 쓰지 않았다' "$T/out.txt")" "1 1 0" "거절 머리: job sync 의 거절은 「결과 파일을 맞추지 않았다」 다(b1 1a)"
 (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name fix-typo --branch nope/x --paths docs/a.md --goal "오타" < /dev/null) > "$T/new.txt" 2>&1; rc=$?   # 지금 브랜치가 --branch 와 달라 거절된다
-assert_eq "$rc $(grep -c '^\[spec-distill\] 로드맵을 쓰지 않았다 — ' "$T/new.txt")" "1 1" "거절 머리: 다른 명령의 거절 머리는 그대로다(양성 대조)"
+assert_eq "$rc $(grep -c '^\[spec-distill\] 쓰지 않았다 — ' "$T/new.txt")" "1 1" "거절 머리: 과제 폴더를 만드는 명령의 거절은 로드맵을 대지 않는다"
 
 # ── 거절 · 사용법 ────────────────────────────────────────────────────────────
 A="implement-plan-1-2.md"

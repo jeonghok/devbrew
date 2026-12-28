@@ -3,7 +3,7 @@
 #
 # 세 축을 함께 잰다. (1) 삭제 대상 파일이 추적 트리에 없다. (2) 옛 게시 표면의 개념 별칭(명령 · skill · agent ·
 # 스크립트 이름 · 옛 corpus 헤더)이 살아 있는 코퍼스 어디에도 없다. (3) 양의 짝 — 새 sink 가 실행 파일로 있고,
-# render-terminal 은 `table` 하나만 남았고, qg 진입이 파이프라인 skill 을 부른다.
+# render-terminal 은 `table` 하나만 남았고, 파이프라인 skill 이 곧 진입이다.
 # 코퍼스에서 빼는 것과 이유: 각 플러그인 CHANGELOG(이력) · docs/archive · docs/superpowers(이력 문서) ·
 # 이 파일 자신(토큰 목록).
 # (qg v10 ③ plan 이 쓴 테스트 코드다 — 리뷰는 이 파일도 검사 대상으로 본다.)

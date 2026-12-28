@@ -147,7 +147,9 @@ attribution_status: degraded
 degrade_causes: [silent-drop]
 new_failures: 1
 unclaimed: []
-per_adapter: []'
+per_adapter:
+  - runner: bash
+    counts: {still_green: 3, new_regression: 1, pre_existing: 0, fixed: 0, new_test_green: 0, new_test_red: 0, silent_drop: 1, baseline_unrunnable: 0}'
 
 va_prep "$IMP1" 'verdicts:
   - {f: f1, verdict: confirm}'
@@ -193,7 +195,7 @@ check "리뷰 줄 + 차등 줄로 다시 낸 판정이 합성기의 판정과 �
   "$(printf '%s\n' "$joined" | grep -E '^(verdict|reason|reasons): ' || true)" \
   "$(printf '%s\n' "$out" | grep -E '^(verdict|reason|reasons): ' || true)"
 check "그 판정 줄이 리뷰 축 수와 차등 새 실패를 싣는다" "$(printf '%s\n' "$joined" | tail -n 1)" \
-  "qg: defect · 막는 지적 0 · 선택 1 · 차등 새 실패 1 · abc1234"
+  "qg: defect · 막는 지적 0 · 선택 1 · 차등 새 실패 1(확인 못 한 것 있음) · abc1234"
 rm -rf "$VT"
 
 va_prep '- "CRITICAL: bare string"' 'verdicts: []'

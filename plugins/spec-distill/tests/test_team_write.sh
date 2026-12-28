@@ -11,6 +11,7 @@ RW="$S/roadmap_write.py"
 RS="$S/roadmap_status.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
+T="$(cd "$T" && pwd)" || exit 1   # TMPDIR 가 / 로 끝나면(macOS 기본) 겹친 / 가 남아 스크립트가 내는 경로와 글자가 다르다
 trap 'rm -rf "$T"' EXIT
 W="$T/repo"
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
@@ -714,7 +715,7 @@ cell "$T/goal.md" "$T/far.md" E2 "지시 원문 범위" "9999–10000"
 assert_eq "$(changed_rows "$T/goal.md" "$T/far.md")" "E2 " "픽스처 far.md: 범위만 바뀐 표(E2 의 범위 칸만)"
 assert_eq "$(tupdate "$T/far.md")" "1" "Review Focus 5: 있던 과제(E2)의 범위가 파일 밖: rc 1"
 assert_contains "$(cat "$T/out.txt")" "9999–10000" "있던 과제의 범위가 파일 밖: 그 범위를 짚는다"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다" "범위만 바뀐 표의 범위가 파일 밖: 손으로 고칠 글 대신 쓰지 않았다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — " "범위만 바뀐 표의 범위가 파일 밖: 손으로 고칠 글 대신 쓰지 않았다고 멈춘다"
 assert_not_contains "$(cat "$T/out.txt")" "손으로 고칠 것" "범위가 파일 밖: 파일 밖 범위를 손으로 적으라고 하지 않는다"
 same_tree "있던 과제의 범위가 파일 밖"
 E4ROW='| E4 | 넷째 과제 | 묶음 | 넷째를 연다 | 한다 넷 / 안 한다 다섯 | E2 | feature/t-e4 | 없음 | K1 | 없음 | 없음 | 2–3 |'
@@ -1651,10 +1652,10 @@ gx "$NH" rev-parse -q --verify refs/remotes/origin/HEAD > /dev/null && no "모�
 assert_eq "$(gx "$NH" status --porcelain)" "" "모름 픽스처: 작업 트리가 깨끗하다"
 b_nh="$(snap "$NH")"
 assert_eq "$(nhupdate "$T/nh-goal.md")" "1" "단계를 셀 수 없다 · 의도를 바꾼 표: rc 1"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 의도를 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 의도를 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
 [ "$(snap "$NH")" = "$b_nh" ] && ok "단계를 셀 수 없다 · 의도를 바꾼 표: 나무 그대로" || no "단계를 셀 수 없다 · 의도를 바꾼 표: 나무가 바뀌었다"
 assert_eq "$(nhupdate "$T/nh-range.md")" "1" "단계를 셀 수 없다 · 범위만 바꾼 표: rc 1(종료 코드 4 가 아니다)"
-assert_contains "$(cat "$T/out.txt")" "로드맵을 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 범위만 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
+assert_contains "$(cat "$T/out.txt")" "[spec-distill] 쓰지 않았다 — 머지 여부를 알 수 없다" "단계를 셀 수 없다 · 범위만 바꾼 표: 머지 여부를 알 수 없다고 멈춘다"
 assert_not_contains "$(cat "$T/out.txt")" "손으로 고칠 것" "단계를 셀 수 없다 · 범위만 바꾼 표: 고칠 글을 내지 않는다"
 [ "$(snap "$NH")" = "$b_nh" ] && ok "단계를 셀 수 없다 · 범위만 바꾼 표: 나무 그대로" || no "단계를 셀 수 없다 · 범위만 바꾼 표: 나무가 바뀌었다"
 
@@ -1662,6 +1663,7 @@ assert_not_contains "$(cat "$T/out.txt")" "손으로 고칠 것" "단계를 셀 
 # 출처는 로드맵 source_brief · 그 audit · framing audit(견주는 파일의 머리 type 이 intent-seed-audit — 옛 기록은 interview-seed-audit) 가운데 하나다.
 fresh src
 SRC="$T/src"
+gx "$SRC" config maintenance.auto false && gx "$SRC" config gc.auto 0   # 커밋 뒤의 자동 묶기를 끈다 — 아래에서 낱개 객체 파일을 치운다(#529)
 assert_eq "$(ttc "$SRC" "$T/src.md" "${RD}src")" "0" "출처 픽스처: create --layout team rc 0"
 gx "$SRC" add -- "${RD}src" && gx "$SRC" commit -qm src-team && gx "$SRC" push -q origin main
 SRCO="$SRC/${RD}src/intent/original.md"
@@ -1757,7 +1759,7 @@ gx "$SRC" rm -q -- docs/x/gone-seed.audit.md && gx "$SRC" commit -qm gone-seed-r
 plant "$SRC" "$SRCO" docs/x/gone-seed.audit.md "$gone_commit" 7 7
 assert_eq "$(srccheck)" "1" "AC1 넣었다 지운 기록: 커밋했다 지운 framing 꼴 파일의 줄은 rc 1"
 assert_contains "$(cat "$T/chk.txt")" "출처 docs/x/gone-seed.audit.md 가 지금 HEAD 에 없고 출처 커밋 ${gone_commit:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다" "AC1 넣었다 지운 기록: 사유"
-assert_contains "$(cat "$T/chk.txt")" "그 파일을 되살리거나 기본 브랜치에 먼저 머지한다" "AC1 넣었다 지운 기록: 할 일"
+assert_contains "$(cat "$T/chk.txt")" "그 파일을 되살리거나 기본 브랜치에 먼저 머지 커밋으로 머지한다" "AC1 넣었다 지운 기록: 할 일"
 # 얕은 복제 — 지운 커밋과 그 앞 커밋만 든 복제에서는 기준 이력을 읽을 수 없어 검사 불가다(--no-local 이 아니면 depth 를 무시한다)
 rm -rf "$T/shal"
 git clone -q --no-local --depth 2 "file://$T/src" "$T/shal"
@@ -2050,7 +2052,7 @@ edit_plant_revert docs/iv/t-brief-interview.md "  > 팀 폴더를 만들어 달�
 gx "$SRC" rm -q -- docs/iv/t-brief-interview.md && gx "$SRC" commit -qm brief-removed || no "픽스처: brief 를 지워 커밋하지 못했다"
 assert_eq "$(srccheck)" "1" "AC41 조상이 아닌 커밋에서 옮긴 뒤 brief 를 지움: rc 1"
 gx "$SRC" cat-file -e refs/remotes/origin/HEAD:docs/iv/t-brief-interview.md 2>/dev/null && ok "픽스처: 지운 brief 는 기준에 있던 파일이다" || no "픽스처: 지운 brief 가 기준에 없다"
-assert_contains "$(cat "$T/chk.txt")" "출처 docs/iv/t-brief-interview.md 가 지금 HEAD 에 없고 출처 커밋 ${EPR:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다 — 기준 이력 밖의 출처는 지금 HEAD 에도 있어야 받는다. 그 파일을 되살리거나 기본 브랜치에 먼저 머지한다" "AC41 기준에 있던 brief 를 고쳐 옮긴 뒤 지움: 사유가 확인한 것만 말한다"
+assert_contains "$(cat "$T/chk.txt")" "출처 docs/iv/t-brief-interview.md 가 지금 HEAD 에 없고 출처 커밋 ${EPR:0:12} 가 기준 refs/remotes/origin/HEAD 의 조상이 아니다 — 기준 이력 밖의 출처는 지금 HEAD 에도 있어야 받는다. 그 파일을 되살리거나 기본 브랜치에 먼저 머지 커밋으로 머지한다" "AC41 기준에 있던 brief 를 고쳐 옮긴 뒤 지움: 사유가 확인한 것만 말한다"
 gx "$SRC" checkout -q "$brief_before" -- docs/iv/t-brief-interview.md && gx "$SRC" commit -qm brief-back || no "픽스처: 지운 brief 를 되살리지 못했다"
 cp "$T/src.o" "$SRCO"
 assert_eq "$(srccheck)" "0" "AC41 brief 를 되살린 뒤의 사본은 rc 0(양성 짝)"
@@ -2361,5 +2363,43 @@ assert_eq "$(ttc "$CL" "$T/cl.md" "${RD}cl")" "0" "autocrlf LF 출처: create --
 assert_eq "$(grep -c $'\r' "$CL/${RD}cl/intent/original.md")" "0" "autocrlf LF 출처: 사본 바이트가 블롭 그대로다(CR 없음)"
 assert_eq "$( (cd "$CL" && python3 "$RW" original --brief docs/iv/t-brief-interview.md --out "${RD}cl2") >/dev/null 2>&1; echo $?)" "0" "autocrlf LF 출처: original rc 0"
 cmp -s "$CL/${RD}cl/intent/original.md" "$CL/${RD}cl2/intent/original.md" && ok "autocrlf LF 출처: original 사본이 create 사본과 같다" || no "autocrlf LF 출처: 두 사본이 다르다"
+
+# ── 작업 트리를 정하지 못할 때의 사유 — 깨지면: git 이 거부한 레포의 사용자가 「git 작업 트리 밖이다」 라는 틀린 까닭을 받는다 ──
+toporig() {  # toporig <폴더> [<남의 소유로 볼까 0|1>] — 그 폴더를 --out 으로 original 을 부른다, rc 를 echo 한다
+  (cd "$T" && GIT_TEST_ASSUME_DIFFERENT_OWNER="${2:-0}" python3 "$RW" original --brief "$1/b.md" --out "$1/새 폴더") > "$T/out.txt" 2>&1; echo $?
+}
+mkdir -p "$T/top-plain" "$T/top-cut"
+assert_eq "$(toporig "$T/top-plain")" "2" "저장소가 아닌 폴더: rc 2"
+assert_contains "$(cat "$T/out.txt")" "git 작업 트리 밖이다: $T/top-plain" "저장소가 아닌 폴더: 작업 트리 밖이라고 한다"
+assert_not_contains "$(cat "$T/out.txt")" "확인하지 못했다" "저장소가 아닌 폴더: 확인하지 못했다고 하지 않는다"
+git init -q "$T/top-v99" && git -C "$T/top-v99" config core.repositoryformatversion 99
+git init -q "$T/top-owner"
+printf 'gitdir: %s/없는폴더\n' "$T" > "$T/top-cut/.git"
+for row in "top-v99|0|found 99" "top-owner|1|safe.directory" "top-cut|0|not a git repository: "; do
+  d="${row%%|*}"; said="${row##*|}"; owner="${row#*|}"; owner="${owner%%|*}"
+  assert_eq "$(toporig "$T/$d" "$owner")" "2" "git 이 거부한 폴더(${d}): rc 는 그대로 2"
+  assert_contains "$(cat "$T/out.txt")" "작업 트리를 확인하지 못했다 — " "git 이 거부한 폴더(${d}): 확인하지 못했다고 한다"
+  assert_contains "$(cat "$T/out.txt")" "$said" "git 이 거부한 폴더(${d}): git 의 말이 있다"
+  assert_not_contains "$(cat "$T/out.txt")" "작업 트리 밖이다" "git 이 거부한 폴더(${d}): 작업 트리 밖이라고 하지 않는다"
+  [ ! -e "$T/$d/새 폴더" ] && ok "git 이 거부한 폴더(${d}): 아무것도 만들지 않는다" || no "git 이 거부한 폴더(${d}): 폴더를 만들었다"
+done
+# 한글 경로의 레포를 글자표가 UTF-8 이 아닌 로캘에서 — 깨지면: 멀쩡한 레포를 읽지 못했다거나 작업 트리 밖이라고 하며 쓰지 않는다
+KO="$T/한글 레포"
+mkdir -p "$KO/docs"
+printf -- '---\ntype: context-brief\n---\n\n# b\n\n## 6. 사용자 원문\n\n- **S1** 🗣 최초 요청:\n  > 가\n\n## 7. Next Action\n\n- 없음\n' > "$KO/docs/b.md"
+printf -- '---\ntype: context-audit\n---\n\n## 6. 사용자 원문\n\n- **S2** ☑ 선택:\n  > 나\n' > "$KO/docs/b.audit.md"
+git init -q "$KO" && git -C "$KO" add -A \
+  && git -C "$KO" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm b || no "한글 경로 레포를 만들지 못했다"
+for loc in en_US.UTF-8 en_US.ISO8859-1 ko_KR.eucKR C; do
+  inloc() { env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 "$@"; }
+  cs="$(inloc python3 -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')"
+  # 로캘이 이 컴퓨터에 없으면 다른 글자표로 돌아 아래가 아무것도 재지 않는다 — 여기서 실패로 알린다
+  case "$loc" in en_US.UTF-8) want=utf-8 ;; en_US.ISO8859-1) want=iso8859-1 ;; ko_KR.eucKR) want=euc_kr ;; C) want=ascii ;; esac
+  assert_eq "$cs" "$want" "한글 경로(${loc}): 이 로캘의 글자표로 돈다"
+  out_rel="docs/superpowers/roadmaps/t-${want}"
+  (cd "$KO" && inloc python3 "$RW" original --brief docs/b.md --out "$out_rel") > "$T/out.txt" 2>&1
+  assert_eq "$?" "0" "한글 경로(${loc}): 원자료 사본을 쓴다"
+  assert_file_has "$KO/$out_rel/intent/original.md" "최초 요청" "한글 경로(${loc}): 사본이 그 레포 안에 있다"
+done
 
 finish

@@ -519,7 +519,8 @@ METHOD_OK = {"strip", "lstrip", "rstrip", "split", "rsplit", "partition", "rpart
              "upper", "casefold", "join", "format", "encode", "decode", "splitlines", "count", "find", "index", "get",
              "items", "keys", "values", "append", "extend", "add", "update", "pop", "setdefault", "copy", "group", "groups",
              "match", "fullmatch", "search", "finditer", "findall", "sub", "resolve", "exists", "is_file", "is_dir",
-             "is_symlink", "read_text", "relative_to", "with_suffix", "insert", "isascii", "isalnum", "isdigit"}
+             "is_symlink", "read_text", "relative_to", "with_suffix", "insert", "isascii", "isalnum", "isalpha",
+             "isdigit", "isdecimal"}
 _MODS, _IMPORT_SCANNED = {}, set()
 
 
@@ -1635,6 +1636,20 @@ sub_file docs/rm3/roadmap.md ' · docs/research/o2.md\n' '\n'
 g add -- docs && g commit -qm "o1 산출물 하나"; rm3_status "$T/rm3m.json"
 out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
 assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "0:finish-check: DONE" "산출물이 모두 있으면 finish-check 는 DONE"
+# 남은 브랜치가 첫 머지 전에 갈라졌으면 상태 계산은 머지된 산출물을 그 브랜치 끝에서 찾지 못한다 — 사유가 그 자리를 말한다
+g checkout -q -b feature/o1b "$(g log -1 --merges --grep='#32 ' --format=%H main)^1"; commit_file src/o1b.txt o1b "o1 둘째 브랜치"
+g checkout -q main; sub_file docs/rm3/roadmap.md '브랜치: feature/o1\n' '브랜치: feature/o1 · feature/o1b\n'
+g add -- docs && g commit -qm "o1 브랜치 둘"; rm3_status "$T/rm3m.json"
+assert_eq "$(stage "$T/rm3m.json" O1):$(g cat-file -t origin/main:docs/research/o1.md)" "일부 머지 1/2:blob" "픽스처: O1 은 일부 머지이고 산출물은 기본 브랜치에 있다"
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc" "3" "남은 브랜치 끝에 머지된 산출물이 없으면 finish-check 는 UNKNOWN(rc 3)"
+line="$(printf '%s\n' "$out" | grep -F docs/research/o1.md)"
+assert_contains "$line" "feature/o1b" "사유가 산출물을 찾은 브랜치를 말한다"
+assert_not_contains "$line" "잃" "기본 브랜치에 있는 산출물을 잃었다고 말하지 않는다"
+g checkout -q feature/o1b; g merge -q -m "기본 브랜치 합침" main; g checkout -q main
+out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
+assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "0:finish-check: DONE" "남은 브랜치에 기본 브랜치를 합치면 산출물을 찾는다"
+g branch -q -D feature/o1b; g revert --no-edit HEAD >/dev/null
 mkdir -p "$W/docs/archive"; g mv "$K2SPEC" docs/archive/k2-design.md; g commit -qm "k2 설계문서 옮김"; rm3_status "$T/rm3m.json"
 out="$(ledger finish-check --roadmap docs/rm3/roadmap.md 2>&1)"; rc=$?
 assert_eq "$rc" "3" "머지된 에픽의 설계문서를 옮겨 찾지 못하면 finish-check 는 UNKNOWN(rc 3)"
@@ -2072,6 +2087,34 @@ PY
 }
 assert_eq "$(ro_probe "$RS")" "" "읽기 전용 행동: gh 없음 · git 은 허용 목록 · 픽스처 그대로 · rc 1"
 assert_eq "$(stage "$T/ro.json" S30)" "머지됨" "읽기 전용 행동: 읽기 전용이어도 PR 캐시 판정은 그대로(기계 상태를 읽었다)"
+# 위 실행은 쓰기를 막아 두므로 막힌 쓰기의 오류를 삼키면(try/except) 흔적이 없다 — 쓸 수 있는 채로 한 번 더 돌려 앞뒤를 견준다.
+# `.git` 까지 모두 견준다. 고치지 않은 스크립트를 돌려 보니 `.git/index` 를 비롯해 바뀌는 것이 없어 빼는 자리를 두지 않았다(2026-12-27).
+rw_tree() {  # rw_tree — 픽스처의 폴더 · 파일 · 링크마다 한 줄: 종류와 모드 · 내용 해시나 링크 대상 · 경로
+  python3 -I - "$W" <<'PY'
+import hashlib, os, stat, sys
+top = sys.argv[1]
+def stop(exc):   # os.walk 는 열지 못한 폴더를 말없이 건너뛴다
+    raise exc
+paths = [top] + [os.path.join(d, n) for d, dirs, files in os.walk(top, onerror=stop) for n in dirs + files]
+for p in sorted(paths):
+    mode = os.lstat(p).st_mode
+    body = os.readlink(p) if stat.S_ISLNK(mode) else "-"
+    if stat.S_ISREG(mode):
+        with open(p, "rb") as fh:
+            body = hashlib.sha256(fh.read()).hexdigest()
+    print(stat.filemode(mode), ascii(body), ascii(os.path.relpath(p, top)))
+PY
+}
+rw_probe() {  # rw_probe <roadmap_status.py> — 쓸 수 있는 픽스처에서 돌려 바뀐 줄(< 앞 · > 뒤)을 낸다(없으면 빈 출력)
+  local rc
+  rw_tree > "$T/rw.before" || echo "돌리기 앞의 픽스처를 다 읽지 못했다"
+  (cd "$W" && PATH="$RB:$PATH" python3 "$1" --json docs/rm30/roadmap.md > "$T/rw.json" 2> "$T/rw.err"); rc=$?
+  rw_tree > "$T/rw.after" || echo "돌린 뒤의 픽스처를 다 읽지 못했다"
+  [ "$rc" = "1" ] || echo "rc $rc: $(head -c 300 "$T/rw.json")"
+  grep -q "'docs/rm30/roadmap.md'" "$T/rw.before" || echo "픽스처를 읽지 못했다"
+  diff "$T/rw.before" "$T/rw.after" | grep '^[<>]'
+}
+assert_eq "$(rw_probe "$RS")" "" "읽기 전용 행동: 쓸 수 있는 픽스처에서도 아무것도 바꾸지 않는다 · rc 1"
 ROP="$T/ro-plug"
 ro_variant() {  # ro_variant <넣을 문장> — 플러그인 사본의 build() 첫머리에 문장을 넣고 그 roadmap_status.py 경로를 낸다
   rm -rf "$ROP"; mkdir -p "$ROP/scripts" "$ROP/.claude-plugin"
@@ -2087,6 +2130,19 @@ open(p, "w", encoding="utf-8").write(s.replace(anchor, "    " + add + "\n" + anc
 ro_out="$(ro_probe "$(ro_variant 'Path(git.cwd, ".claude", "spec-distill", "probe.md").write_text("x", encoding="utf-8")')")"
 assert_contains "$ro_out" "rc 3: " "양성 대조: 상태 폴더에 쓰기를 넣으면 읽기 전용 행동 검사가 RED(쓰기가 막혀 rc 3)"
 assert_contains "$(js "$T/ro.json" "r['unknown_reasons']")" "PermissionError" "양성 대조: RED 의 까닭이 막힌 쓰기다"
+# 오류를 삼키는 쓰기 — 새 파일 · 빈 폴더 · 링크 · 모드 · .git 안의 파일을 한 번에 넣고 하나씩 잡히는지 본다
+rw_out="$(rw_probe "$(ro_variant 'try:
+        Path(git.cwd, "probe.md").write_text("x", encoding="utf-8")
+        Path(git.cwd, "probe-dir").mkdir()
+        Path(git.cwd, "probe-link").symlink_to("probe-target")
+        Path(git.cwd, ".git", "probe").write_text("x", encoding="utf-8")
+        Path(git.cwd, "docs/rm30/roadmap.md").chmod(0o755)
+    except OSError:
+        pass')")"
+for p in probe.md probe-dir probe-link .git/probe docs/rm30/roadmap.md; do
+  assert_contains "$rw_out" "'$p'" "양성 대조: 오류를 삼키는 쓰기를 넣으면 쓸 수 있는 실행이 잡는다 — $p"
+done
+rm -f "$W/probe.md" "$W/probe-link" "$W/.git/probe"; rmdir "$W/probe-dir"; chmod 644 "$W/docs/rm30/roadmap.md"
 assert_contains "$(ro_probe "$(ro_variant 'subprocess.run(["gh", "pr", "list"])')")" "gh 를 불렀다: pr list" "양성 대조: gh 를 부르면 RED"
 assert_contains "$(ro_probe "$(ro_variant 'subprocess.run(["git", "-C", git.cwd, "fetch", "-q", "origin"], capture_output=True)')")" "허용 밖 git: -C" "양성 대조: 허용 밖 git(fetch)을 부르면 RED"
 

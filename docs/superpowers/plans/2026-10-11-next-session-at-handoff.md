@@ -70,7 +70,7 @@
 - [ ] **Step 1: base 이동 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git fetch -q origin && git merge-base --is-ancestor origin/main HEAD && echo BASE_OK
 git status --short
 ```
@@ -110,7 +110,7 @@ sort -o "$out/fails.txt" "$out/fails.txt"
 - [ ] **Step 3: baseline 을 뜬다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash ~/.claude/sdd-mirror/next-session-at-handoff/collect_fails.sh ~/.claude/sdd-mirror/next-session-at-handoff/baseline
 wc -l < ~/.claude/sdd-mirror/next-session-at-handoff/baseline/fails.txt
 cat ~/.claude/sdd-mirror/next-session-at-handoff/baseline/fails.txt
@@ -190,7 +190,7 @@ assert_contains "$ver" '「다음 세션 줄 — ①/② 공통」 블록' "AC1(
 
 - [ ] **Step 2: RED 를 확인한다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/spec-distill/tests/test_seed_at_path_handoff.sh | grep -E '✗|^Total'`
+Run: `cd <레포 루트> && bash plugins/spec-distill/tests/test_seed_at_path_handoff.sh | grep -E '✗|^Total'`
 Expected: `✗` 줄이 `AC1(next-session)` · `AC4(next-session)` 단언들에서 나온다(① 행 · ② 행 · Step B 바로 진행 · 채우는 것 둘 · 가드 1 둘 · 가드 2 의 「①/②(`/new`…」 · 바로 진행 · 명시적 예외 · 앵커 둘). 그 밖의 기존 단언은 `✓`.
 
 - [ ] **Step 3: 정본을 고친다 — 「각 skill 이 채우는 것」**
@@ -322,7 +322,7 @@ new_string:
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/spec-distill/tests/test_seed_at_path_handoff.sh | grep -E '✗|^Total'
 bash plugins/spec-distill/tests/test_proceed_gate_adopters.sh | grep -E '✗|^Total'
 bash plugins/spec-distill/tests/test_plain_gate_templates.sh | grep -E '✗|^Total'
@@ -348,7 +348,7 @@ new_string:
 - [ ] **Step 11: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git commit -m "feat(spec-distill): proceed 게이트 정본에 다음 세션 명령 규칙을 둔다
 
 ①은 /new, ②는 /compact 로 고정하고 「바로 진행」 예외를 없앤다.
@@ -558,12 +558,12 @@ finish
 
 그리고:
 ```bash
-chmod +x /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill/tests/test_next_session_command.sh
+chmod +x plugins/spec-distill/tests/test_next_session_command.sh
 ```
 
 - [ ] **Step 2: RED 를 확인한다**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && bash plugins/spec-distill/tests/test_next_session_command.sh | grep -E '✗|^Total'`
+Run: `cd <레포 루트> && bash plugins/spec-distill/tests/test_next_session_command.sh | grep -E '✗|^Total'`
 Expected: `Fail: 6` — 채택자 셋 각각의 `표면에 「따로 입력」 안내가 있다` 와 `표지 줄이 0개 — 정확히 1개여야 한다`. 정본 단언(규칙 1~7 · 표지 정의 · 한도 표 둘)과 채택자 도출은 전부 `✓`.
 
 - [ ] **Step 3: request-framing — 표지 블록을 더한다**
@@ -613,7 +613,7 @@ new_string:
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/spec-distill/tests/test_next_session_command.sh | grep -E '✗|^Total'
 for t in test_seed_at_path_handoff test_request_framing_entry test_proceed_gate_adopters test_plain_gate_templates; do
   echo "== $t"; bash plugins/spec-distill/tests/$t.sh | grep -E '✗|^Total'; done
@@ -623,7 +623,7 @@ Expected: 새 락 `Fail: 4` — 남은 `✗` 는 `spec-interview:` · `spec-revi
 - [ ] **Step 7: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/tests/test_next_session_command.sh
 git commit -m "test(spec-distill): 다음 세션 줄 락을 더하고 request-framing 에 표지를 둔다
 
@@ -857,7 +857,7 @@ assert_eq "$(grep -c '/compact .*사람에게 쓰는 글 규칙' "$RS" || true)"
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in test_conducting_interview_stage test_review_handoff_order test_plain_gate_templates test_next_session_command; do
   echo "== $t"; bash plugins/spec-distill/tests/$t.sh | grep -E '✗|^Total'; done
 ```
@@ -1017,7 +1017,7 @@ new_string:
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in test_conducting_interview_stage test_review_handoff_order test_plain_gate_templates test_next_session_command test_brief_review_entry test_proceed_gate_adopters test_seed_at_path_handoff; do
   echo "== $t"; bash plugins/spec-distill/tests/$t.sh | grep -E '✗|^Total'; done
 grep -nE '바로 brainstorming|/compact interview brief|명시적 예외' plugins/spec-distill/skills/spec-interview/references/finishing.md
@@ -1027,7 +1027,7 @@ Expected: `test_next_session_command` 의 남은 `✗` 는 `spec-review:` 단언
 - [ ] **Step 14: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git commit -m "feat(spec-distill): interview 끝에 /new · /compact 뒤 다음 세션 줄을 낸다
 
 ①·② 가 같은 @<brief 절대경로> 줄을 쓰고 「바로 brainstorming」을 없앤다.
@@ -1131,7 +1131,7 @@ print("ok" if m and not re.search(r"<[^<>]+>", l[m.end():]) else "no")')" "ok" "
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in test_review_handoff_order test_plain_gate_templates test_next_session_command; do
   echo "== $t"; bash plugins/spec-distill/tests/$t.sh | grep -E '✗|^Total'; done
 ```
@@ -1190,7 +1190,7 @@ new_string:
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in test_review_handoff_order test_plain_gate_templates test_next_session_command test_proceed_gate_adopters test_seed_at_path_handoff test_conducting_interview_stage; do
   echo "== $t"; bash plugins/spec-distill/tests/$t.sh | grep -E '✗|^Total'; done
 python3 shared/entry/check_invocation_surface.py; echo "surface rc=$?"
@@ -1201,7 +1201,7 @@ Expected: 여섯 락 모두 `Fail: 0`. surface rc=0(`[invocation-surface] GREEN`
 - [ ] **Step 7: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git commit -m "feat(spec-distill): 설계문서 승인 게이트도 /new · /compact 뒤 다음 세션 줄을 낸다
 
 ①·② 가 같은 @<설계문서 절대경로> 줄을 쓰고 「바로 writing-plans」를 없앤다.
@@ -1327,7 +1327,7 @@ new_string:
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in plugins/spec-distill/tests/test_readme_sync.sh plugins/spec-distill/tests/test_seed_at_path_handoff.sh; do echo "== $t"; bash $t | grep -E '✗|^Total'; done
 for t in shared/tests/test_*.sh; do bash "$t" >/dev/null 2>&1 || echo "RED $t"; done
 python3 -c 'import json;print(json.load(open("plugins/spec-distill/.claude-plugin/plugin.json"))["version"])'
@@ -1337,7 +1337,7 @@ Expected: 두 락 `Fail: 0` — 단 `test_readme_sync.sh` 는 base(3a8d7d1d)의 
 - [ ] **Step 8: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git commit -m "docs(spec-distill): 다음 세션 줄 게이트를 문서와 버전에 반영한다
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- plugins/spec-distill/README.md CLAUDE.md plugins/spec-distill/.claude-plugin/plugin.json plugins/spec-distill/CHANGELOG.md
@@ -1357,7 +1357,7 @@ Expected: 4 files changed.
 - [ ] **Step 1: 스위트를 다시 떠서 baseline 과 이름으로 비교한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 M=~/.claude/sdd-mirror/next-session-at-handoff
 bash $M/collect_fails.sh $M/after
 comm -13 $M/baseline/fails.txt $M/after/fails.txt > $M/new_fails.txt
@@ -1370,7 +1370,7 @@ Expected: 새 FAIL 0. 사라진 FAIL 이 있으면 이 작업이 바꾼 단언 �
 - [ ] **Step 2: 표면 락 · guards 커버리지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 shared/entry/check_invocation_surface.py; echo "surface rc=$?"
 bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh | grep -E '✗|^Total|next_session'
 bash plugins/quality-gates/tests/test_guards_declaration_mapping.sh | grep -E '✗|^Total'
@@ -1496,7 +1496,7 @@ sys.exit(1 if bad else 0)
 - [ ] **Step 4: 변이를 돌린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git status --short   # 비어 있어야 한다
 PYTHONDONTWRITEBYTECODE=1 python3 ~/.claude/sdd-mirror/next-session-at-handoff/mutate.py "$(pwd)"; echo "rc=$?"
 git diff HEAD --quiet && echo CLEAN

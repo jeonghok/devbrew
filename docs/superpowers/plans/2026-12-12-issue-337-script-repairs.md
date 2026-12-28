@@ -23,7 +23,7 @@
 - 판: spec-distill · quality-gates · project-init 을 patch 로 한 번씩 올린다. 번호는 구현 때의 기본 브랜치(`origin/main`) 판에서 patch 를 하나 올린 값이다(계획을 쓴 때 12.17.1 · 19.6.1 · 6.2.0). CHANGELOG 항목은 플러그인마다 하나다.
 - 테스트 명령에 `LC_ALL` 을 붙이지 않는다. 테스트의 임시 폴더는 레포 밖의 물리 경로(심볼릭 링크를 거치지 않는 경로 — 예: `/private/tmp/…`)에 둔다. 셸 테스트는 `/bin/bash`(3.2)로 돈다 — 셸 파일에 `$var` 를 쓰고 바로 뒤에 한글 · 「」 가 오면 `${var}` 로 감싼다.
 - 전체 스위트는 과제에 넣지 않는다 — 지휘자가 머지 전 대조에서 돌린다. 돌려야 할 때는 이 줄로만 돈다(공유 잠금 — 못 잡으면 주인 · 잡은 시각을 보고한다):
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner i337-e6-<과제> --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner i337-e6-<과제> --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'`
 - 커밋은 pathspec 으로 한다(`git add <파일>` 후 `git commit -m … -- <파일>` 또는 `git commit <파일> -m …`). `git stash` · `git add -A` 를 쓰지 않는다. 지휘 세션이 설계문서를 고칠 수 있으니 그 파일을 되돌리지 않는다.
 - 커밋 메시지는 Conventional Commits, 설명은 한국어다(예: `fix(spec-distill): 구조 게이트 거부 말에서 번호 꼬리표를 뗀다`). 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - 구현의 문(설계 §4)에서 사용자가 항목을 처분으로 넘기거나 뒤따르는 PR 로 가르면, 리더가 설계를 그 결정대로 고친 뒤 이 계획의 그 과제와 판 올림 행을 고쳐서 시작한다 — 이 계획은 그 결과를 미리 정하지 않는다.
@@ -615,7 +615,7 @@ git commit -m "chore(release): spec-distill · quality-gates · project-init 판
 **PR 을 만들기 전에:**
 
 ```bash
-python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/e6-script-repairs/docs/superpowers/specs/2026-12-12-issue-337-script-repairs-design.md <final-review-ac.md 경로>
+python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-12-issue-337-script-repairs-design.md <final-review-ac.md 경로>
 ```
 
 나온 경고를 사용자에게 보인다(리더를 거쳐).

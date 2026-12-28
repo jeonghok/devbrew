@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/references/compression.md
+# guards: plugins/spec-distill/skills/intent-sync/SKILL.md
 #
 # `intent-sync` skill 의 `## 진입 단계` 가 자기 책임을 실제로 담고 있는가 — kill switch ·
 # trivia escape 포인터(+ `<command>` 완전명) · `/intent-sync` 명령 파일의 부재.
@@ -26,7 +26,6 @@ CMD="$SD/skills/intent-sync/SKILL.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/intent-sync/SKILL.md"
-  echo "plugins/spec-distill/references/compression.md"
   exit 0
 fi
 
@@ -60,17 +59,10 @@ grep -qF '이 단계의 추론 · 읽은 사실 · 확인 못 한 것 · 아직 
 grep -qF '`## 모델의 메모` 에 「확인 못 함」 으로 적는다' <<<"$(fsec '## 걸음 3 — 먼저 읽기')" \
   && ok "AC11: 찾지 못한 사실은 모델의 메모에 「확인 못 함」 으로 적는다(걸음 3)" || no "AC11: 걸음 3 에 「확인 못 함」 규칙이 없다"
 
-# --- compression.md 의 확정 표시 규약 절 (블록 스코프) -------------------------------------
-CMP="$ROOT/plugins/spec-distill/references/compression.md"
-cmp_block="$(awk '/^## 확정 표시와 마지막 문단/{f=1;print;next} /^## /{f=0} f' "$CMP")"
-{ [[ -n "$cmp_block" ]] && grep -qF '(사용자 확인)' <<<"$cmp_block" && grep -qF '다시 검증할 것 —' <<<"$cmp_block"; } \
-  && ok "AC11: compression.md 규약 절" || no "AC11: compression.md 규약 절 부재"
-
 # --- v0.57.0 AC12: 워크트리 (블록 스코프) -------------------------------------------------
 wt_block="$(awk '/^## 워크트리 — 진입 직후/{f=1;print;next} /^## /{f=0} f' "$SK")"
 wt_flat="$(tr '\n' ' ' <<<"$wt_block" | tr -s ' ')"
 { [[ -n "$wt_block" ]] && grep -qF '단독 `AskUserQuestion` 하나를 띄워 하나를 고르게 한다' <<<"$wt_block"; } && ok "AC12: 워크트리 절 + 단독 AskUserQuestion" || no "AC12: 워크트리 절/질문 부재"
-grep -qE 'audit[^.]{0,20}첫 write[^.]{0,10}전|첫 write 전' <<<"$wt_flat" && ok "AC12: audit 첫 write 전에 묻는다" || no "AC12: 시점(첫 write 전) 부재"
 grep -qF '<접두><kebab-topic>' <<<"$wt_block" && ok "AC12: <접두><kebab-topic> 이름" || no "AC12: 브랜치 이름 규약 부재"
 grep -qF 'repo_defaults.py" get branch_prefix' <<<"${wt_block%%하나를 띄워 하나를 고르게 한다*}" && ok "AC12: 브랜치 접두는 질문 앞에 레포 설정에서 얻는다" || no "AC12: 질문 앞에 브랜치 접두를 얻는 줄이 없다"
 grep -qF 'feature/' <<<"$wt_block" && no "AC12: 워크트리 절에 브랜치 접두 글자(feature/)가 남았다" || ok "AC12: 워크트리 절에 브랜치 접두 글자가 없다"
@@ -83,12 +75,10 @@ grep -qF 'feature/' <<<"$wt_block" && no "AC12: 워크트리 절에 브랜치 �
 pre_q="${wt_block%%하나를 띄워 하나를 고르게 한다*}"
 grep -qF 'git rev-list --count' <<<"$pre_q" && ok "AC12: 로컬 전용 커밋 확인이 질문 앞에 있다" || no "AC12: 로컬 전용 커밋 확인이 질문 앞에 없다"
 # v1.0.1: 빈 요청에는 워크트리 이름을 댈 주제가 없다. 주제 질문이 워크트리 질문 «앞»에 있는지
-# (위치 축 — 절 안 어딘가가 아니라 pre_q), 그 답이 audit 원문으로 가는지, 진입 단계가 순서를
-# 다시 정하지 않고 이 절을 가리키는지.
+# (위치 축 — 절 안 어딘가가 아니라 pre_q), 진입 단계가 순서를 다시 정하지 않고 이 절을 가리키는지.
 grep -qF '무엇을 맡길지' <<<"$pre_q" && ok "AC12: 빈 요청의 주제 질문이 워크트리 질문 앞에 있다" || no "AC12: 빈 요청의 주제 질문이 워크트리 질문 앞에 없다"
 grep -qF '건너뛰는 경우도 같다' <<<"$(tr '\n' ' ' <<<"$pre_q" | tr -s ' ')" && ok "AC12: 워크트리를 건너뛰어도 주제 질문이 먼저다" || no "AC12: 워크트리를 건너뛰는 경로에서 주제 질문 순서가 빠졌다"
 grep -qF '첫 행동**이다(빈 요청일 때만' <<<"$wt_flat" && ok "AC12: «첫 행동» 문장이 빈 요청 예외를 스스로 밝힌다" || no "AC12: «첫 행동» 문장이 빈 요청 예외 없이 단정한다 — 절 안에서 모순"
-grep -qE '1\. 원문[^.]{0,20}첫 항목' <<<"$wt_flat" && ok "AC12: 주제 질문의 답이 audit 원문 첫 항목으로 간다" || no "AC12: 주제 질문의 답이 audit 원문으로 가는 규칙 부재"
 { grep -qF '무엇을 맡길지' <<<"$ENTRY" && grep -qF '워크트리 — 진입 직후' <<<"$ENTRY"; } && ok "AC12: 진입 단계가 빈 요청 순서의 정본으로 워크트리 절을 가리킨다" || no "AC12: 진입 단계의 빈 요청 안내가 워크트리 절을 안 가리킨다"
 askq_block="$(awk -v h='단독 `AskUserQuestion`' 'index($0,h)==1{f=1} f&&/^$/{exit} f' <<<"$wt_block")"
 grep -qF 'LOCAL_ONLY_NOTE' <<<"$askq_block" && ok "AC12: 질문 본문에 로컬 전용 커밋 안내가 실린다" || no "AC12: 질문 본문에 로컬 전용 커밋 안내 부재"
@@ -108,11 +98,12 @@ grep -qF '"@{u}"' <<<"$rev_line" \
 grep -qF '"$base"..HEAD' <<<"$rev_line" \
   && ok "AC12: 발산을 «워크트리가 실제로 쓰는 base» 기준으로 잰다" \
   || no "AC12: rev-list 가 도출한 base 를 안 쓴다 — 산문의 «origin 기준» 주장과 갈린다"
-grep -qF 'refs/remotes/origin/HEAD' <<<"$pre_q" \
+grep -qF 'repo_defaults.py" default-branch --root' <<<"$pre_q" \
   && ok "AC12: origin 의 기본 브랜치를 열거가 아니라 도출한다" \
   || no "AC12: origin 기본 브랜치 도출이 없다 — main 하드코딩은 다른 기본 브랜치 리포서 틀린다"
 # R8 AC9 · AC11 — base 펜스를 실제 저장소에서 돈다. origin/HEAD 가 없으면 main/master 로 대체하지 않고 「확인 못함」,
 # 로컬 브랜치 origin/main 이 있어도 base 는 origin/HEAD 의 전체 참조 이름에서 온다.
+r8_run() { ( cd "$bsr/c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$base_fence" ); }
 base_fence="$(awk '/^```bash$/{c=1;b="";next} c&&/^```$/{c=0; if (index(b, "git rev-list --count")) {printf "%s", b; exit}; next} c{b=b $0 "\n"}' <<<"$pre_q")"
 grep -qF 'LOCAL_ONLY_NOTE=' <<<"$base_fence" && ok "R8(양성대조): base 펜스를 뽑았다" || no "R8(양성대조): base 펜스가 비었다 — 아래 칸이 공허하다"
 bsr="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$bsr" ] && [ -d "$bsr" ] || { echo "mktemp 실패"; exit 1; }
@@ -122,15 +113,13 @@ git -C "$bsr/c" config user.email t@t.t; git -C "$bsr/c" config user.name t
 git -C "$bsr/c" commit -q --allow-empty -m a; git -C "$bsr/c" push -q origin main 2>/dev/null
 git -C "$bsr/c" commit -q --allow-empty -m b
 git -C "$bsr/c" remote set-head origin -d >/dev/null 2>&1
-assert_contains "$(cd "$bsr/c" && bash -c "$base_fence" 2>&1)" "확인 못함" "R8 AC9: origin/HEAD 가 없으면 origin/main 이 있어도 「확인 못함」(main/master 대체 없음)"
-assert_contains "$(cd "$bsr/c" && bash -c "$base_fence" 2>&1)" "git remote set-head origin --auto" "R8 AC9: 「확인 못함」 줄이 기본 브랜치를 정하는 명령을 알린다"
+assert_contains "$(r8_run 2>&1)" "확인 못함" "R8 AC9: origin/HEAD 가 없으면 origin/main 이 있어도 「확인 못함」(main/master 대체 없음)"
+assert_contains "$(r8_run 2>/dev/null)" "git remote set-head origin --auto" "R8 AC9: 「확인 못함」 줄이 기본 브랜치를 정하는 명령을 알린다"
 git -C "$bsr/c" remote set-head origin main >/dev/null 2>&1; git -C "$bsr/c" branch origin/main HEAD
-assert_eq "$(cd "$bsr/c" && bash -c "$base_fence" 2>/dev/null)" "origin/main 에 없는 커밋 1개 — 워크트리 기본 base 엔 안 들어온다" \
+assert_eq "$(r8_run 2>/dev/null)" "origin/main 에 없는 커밋 1개 — 워크트리 기본 base 엔 안 들어온다" \
   "R8 AC11: 로컬 브랜치 origin/main 이 있어도 base 는 origin/HEAD 의 전체 참조 이름에서 온다"
 rm -rf "$bsr"
 { grep -qF '실측한 것' <<<"$wt_block" && grep -qF '실측 밖' <<<"$wt_block"; } && ok "AC12: 단정 범위 문장이 잰 것/안 잰 것을 가른다" || no "AC12: 단정 범위 문장이 자기모순(모두 단정 안 함으로 읽힘)"
-grep -qF '워크트리 없음 —' <<<"$wt_block" && ok "AC12: 거절/부재 시 audit §5 문구" || no "AC12: 강등 문구 부재"
-grep -qE '(거절|부재|스위치)[^.]{0,60}seed[^.]{0,20}막지 않' <<<"$wt_flat" && ok "AC12: 어느 경우도 seed 작성을 막지 않는다" || no "AC12: 비차단 선언 부재"
 # 끝 질문과 handoff 직전 커밋 — `## 걸음 5 — 끝` 절(코드 펜스 안의 `## ` 는 경계로 보지 않는다)
 gate_block="$(awk '/^```/{c=!c} !c&&/^## /{if(f)exit; if(index($0,"## 걸음 5 — 끝")==1)f=1} f' "$SK")"
 gate_flat="$(tr '\n' ' ' <<<"$gate_block" | tr -s ' ')"

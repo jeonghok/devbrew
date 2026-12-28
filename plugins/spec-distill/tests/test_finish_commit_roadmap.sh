@@ -2,6 +2,7 @@
 # 끝내기 커밋(context-commit 펜스)의 범위와 재분해 표의 자리.
 # AC5 — 나눈 일이어도 끝내기 커밋은 결과물 · audit · 상태 파일만 넣는다. 로드맵 폴더는 로드맵 잡기의 커밋 펜스(roadmap-commit)가
 # 넣고, 그 판정(도출 · roadmaps_dir · roadmap-check · 폴더 · 링크)은 test_roadmap_draft_skill.sh 가 잰다.
+# 그 펜스의 하나짜리 갈래(분해됨 줄이 없는 brief)는 여기 3d 가 잰다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_finish_commit_roadmap.sh
 set -u
 ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -109,8 +110,33 @@ assert_eq "$(cat "$T/outside-rm/roadmap.md")" "밖" "보안: 링크 너머 파�
 ng="$T/nogit"; mkdir -p "$ng/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$ng/$STEM$s"; done
 if git -C "$ng" rev-parse --show-toplevel >/dev/null 2>&1; then no "전제: $ng 가 git 저장소 안이다 — 아래 칸이 공허하다"; else ok "전제: $ng 는 git 저장소 밖이다"; fi
 assert_contains "$(runc "$ng")" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다" "git 밖: 펜스가 「커밋하지 않았다 — git 저장소가 아니다」 줄을 낸다(B-3 이 부르는 두 줄 중 하나)"
-# 3c. 잘못 채운 BRIEF — 파일이 없는 경로는 「git 저장소가 아니다」(부르는 근거) 가 아니라 「커밋 입력 부재」 다(양성 짝: 3b — 파일이 있는 git 밖)
+# 3b-2. git 이 작업 트리를 거부한 자리(형식 판이 새것인 저장소 · 등록이 사라진 worktree)는 저장소가 아니라고 단정하지 않는다. 종료 코드는 3b 와 같다
+rejected() {   # rejected <이름> → 결과물 셋이 있고 git 이 거부하는 폴더 둘의 경로(한 줄에 하나)
+  local v="$T/$1-v99" b="$T/$1-base" w="$T/$1-cut" d s
+  git init -q "$v"; git -C "$v" config core.repositoryformatversion 99
+  git init -q -b main "$b"; git -C "$b" -c user.name=t -c user.email=t@t.t commit -q --allow-empty -m init
+  git -C "$b" worktree add -q --detach "$w" 2>/dev/null; rm -rf "$b/.git/worktrees/$1-cut"
+  for d in "$v" "$w"; do
+    mkdir -p "$d/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$d/$STEM$s"; done
+    printf '%s\n' "$d"
+  done
+}
+cannot_tell() {   # cannot_tell <출력> <rc> <저장소가 아닌 폴더의 rc> <라벨> <손 목록의 첫 파일>
+  assert_contains "$1" "[spec-distill] 커밋하지 않았다 — 작업 트리를 확인하지 못했다 — fatal:" "$4: 확인하지 못했다는 것과 git 의 말을 낸다"
+  assert_not_contains "$1" "git 저장소가 아니다" "$4: 저장소가 아니라고 하지 않는다"
+  assert_contains "$1" "확인한 뒤 직접 커밋하라: $5" "$4: 손 목록을 낸다"
+  assert_eq "$2" "$3" "$4: 종료 코드가 저장소가 아닌 폴더와 같다"
+}
 runp() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$2}" 2>&1 ); }   # runp <cwd> <BRIEF 값>
+# 저장소 밖에서 돌린다 — git 이 말하는 까닭을 결과물의 폴더가 아니라 cwd 에서 받으면 「저장소가 아니다」 가 된다
+runc "$ng" >/dev/null; ng_rc=$?; assert_eq "$ng_rc" "0" "git 밖: 종료 코드 0"
+while IFS= read -r d; do
+  o="$(runp "$ng" "$d/$STEM.md")"; rc=$?
+  cannot_tell "$o" "$rc" "$ng_rc" "git 이 거부함(${d##*-})" "$d/$STEM.md"
+done <<EOF_R
+$(rejected fin)
+EOF_R
+# 3c. 잘못 채운 BRIEF — 파일이 없는 경로는 「git 저장소가 아니다」(부르는 근거) 가 아니라 「커밋 입력 부재」 다(양성 짝: 3b — 파일이 있는 git 밖)
 c="$(mk badbrief)"; git -C "$c" switch -q main
 for bad in "$c/gone/$STEM.md" "$c/<wt>/$STEM.md" "~/$STEM.md" "$STEM.md.missing"; do
   o="$(runp "$c" "$bad")"
@@ -118,6 +144,60 @@ for bad in "$c/gone/$STEM.md" "$c/<wt>/$STEM.md" "~/$STEM.md" "$STEM.md.missing"
   assert_not_contains "$o" "git 저장소가 아니다" "없는 BRIEF($bad): 부르는 근거 줄을 내지 않는다"
 done
 assert_eq "$(nhead "$c")" "1" "없는 BRIEF: 커밋하지 않는다"
+
+# 3d. 로드맵 잡기의 커밋 펜스(roadmap-commit) — brief §7 에 분해됨 줄이 없으면(에픽 하나짜리) 로드맵 폴더를 brief 이름에서 얻는다(하나짜리 로드맵 설계 AC7).
+# 분해됨 줄이 있는 brief 의 판정은 test_roadmap_draft_skill.sh 가 잰다.
+RPH='<결과물 절대경로>'
+rcf="$(fence "$SD/skills/roadmap-draft/SKILL.md" roadmap-commit)"
+case "$rcf" in *"BRIEF=\"$RPH\""*) ok "전제: 로드맵 잡기의 커밋 펜스에 BRIEF 자리표" ;; *) no "전제: 로드맵 잡기의 커밋 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
+runr() { ( cd "${2:-$1}" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${rcf//"$RPH"/$1/$STEM.md}" 2>&1 ); }   # runr <클론> [<cwd>] → 그 펜스의 출력
+# git 저장소 밖과 git 이 거부한 자리 — 끝내기 커밋 펜스(3b · 3b-2)와 같은 두 갈래다
+o="$(runr "$ng")"; ng_rc=$?; assert_eq "$ng_rc" "0" "로드맵 잡기 · git 밖: 종료 코드 0"
+assert_contains "$o" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 확인한 뒤 직접 커밋하라: $ng/$STEM.state.md" "로드맵 잡기 · git 밖: 저장소가 아니라는 줄과 손 목록을 낸다"
+while IFS= read -r d; do
+  o="$(runr "$d" "$ng")"; rc=$?
+  cannot_tell "$o" "$rc" "$ng_rc" "로드맵 잡기 · git 이 거부함(${d##*-})" "$d/$STEM.state.md"
+done <<EOF_R
+$(rejected rd)
+EOF_R
+kept() { git -C "$1" add -- "$STEM.md" "$STEM.audit.md" "$STEM.state.md"; git -C "$1" commit -q -m context; printf '## 분해안\n' >> "$1/$STEM.state.md"; }   # 앞 단계가 세 파일을 커밋했고 생성기가 상태 파일을 고쳤다
+NODEC="superpowers:brainstorming 으로 간다."
+RMFILES="$STEM.state.md $RREL/R1.md $RREL/roadmap.md "
+c="$(mk one)"; roadmap "$c"; brief7 "$c" "$NODEC"; kept "$c"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(files_of_head "$c")" "3 $RMFILES" "하나짜리: 로드맵 폴더와 상태 파일이 한 커밋에 든다"
+assert_contains "$o" "[spec-distill] 로드맵 폴더 · 상태 파일을 커밋했다 — " "하나짜리: PR 단계가 읽는 성공 줄을 낸다"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c")" "3" "하나짜리 · 다시 돌림: 새 커밋이 생기지 않는다"
+assert_contains "$o" "로드맵 폴더 · 상태 파일은 이미 커밋돼 있다" "하나짜리 · 다시 돌림: 이미 커밋돼 있다는 줄을 낸다"
+# 짧은 brief — 아직 커밋된 적 없는 brief · audit 은 같은 커밋에 든다. 끊긴 앞 실행이 stage 만 해 둔 것도 같다
+for how in untracked staged; do
+  c="$(mk "one-$how")"; roadmap "$c"; brief7 "$c" "$NODEC"
+  [ "$how" = untracked ] || git -C "$c" add -- "$STEM.md" "$STEM.audit.md"
+  o="$(runr "$c")"
+  assert_eq "$(nhead "$c") $(files_of_head "$c")" "2 $STEM.audit.md $STEM.md $RMFILES" "하나짜리 · 새 brief(${how}): brief · audit 도 같은 커밋에 든다"
+done
+# 분해됨 줄이 있으면 새 brief 여도 넣지 않는다(위 칸의 짝 — 나눈 일은 그대로다)
+c="$(mk split-new)"; roadmap "$c"; brief7 "$c" "$DEC"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(files_of_head "$c")" "2 $RMFILES" "나눈 일 · 새 brief: 로드맵 폴더와 상태 파일만 커밋한다"
+c="$(mk one-gone)"; brief7 "$c" "$NODEC"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c")" "1" "하나짜리 · 로드맵 폴더 없음: 커밋하지 않는다"
+assert_eq "$(git -C "$c" diff --cached --name-only)" "" "하나짜리 · 로드맵 폴더 없음: 아무것도 stage 하지 않는다"
+case "$o" in *"커밋하지 않았다"*"로드맵 폴더가 없거나 폴더가 아니다($c/$RREL)"*"$STEM.md"*) ok "하나짜리 · 로드맵 폴더 없음: 사유 · 폴더 · 손 목록(새 brief 포함)을 보인다" ;; *) nob "하나짜리 · 로드맵 폴더 없음: 사유나 손 목록이 없다" "$o" ;; esac
+# 보안 — 새 audit 이 밖으로 가는 링크면 커밋하지 않는다
+c="$(mk one-link)"; roadmap "$c"; brief7 "$c" "$NODEC"; printf '밖\n' > "$T/outside-audit.md"; ln -sf "$T/outside-audit.md" "$c/$STEM.audit.md"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "1 " "보안: 하나짜리의 새 audit 이 링크면 커밋도 stage 도 하지 않는다"
+assert_contains "$o" "링크를 거치는" "보안: 하나짜리의 새 audit 이 링크면 그 사유를 보인다"
+# 조사를 건너뛴 하나짜리 brief — 펜스는 건너뜀 줄을 보지 않는다
+c="$(mk one-skip)"; roadmap "$c"
+SKIPL='- 모델 판단으로 건너뜀 — 범위 조사: 이미 아는 자리다'
+printf -- '---\ntype: context-brief\n---\n## 2. 제약\n\n%s\n\n## 7. Next Action\n\n%s\n' "$SKIPL" "$NODEC" > "$c/$STEM.md"
+printf '## 2. Budget Consumption\n\n%s\n' "$SKIPL" > "$c/$STEM.audit.md"; kept "$c"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(files_of_head "$c")" "3 $RMFILES" "하나짜리 · 건너뜀 줄: 로드맵 폴더와 상태 파일이 한 커밋에 든다"
 
 # 4. 거부 — 커밋 · stage 0, 사유 한 줄에 경로들
 refused() {   # refused <클론> <출력> <라벨> <사유 조각>
@@ -127,7 +207,11 @@ refused() {   # refused <클론> <출력> <라벨> <사유 조각>
 }
 # 4a. 레포 설정 intent_dir(옛 키만 있는 레포도) — brief 가 그 폴더 바로 아래가 아니면 멈춘다
 c="$(mk cfg-iv 'interview_dir: notes/')"; brief7 "$c" "superpowers:brainstorming 으로 간다."
-o="$(runc "$c")"; refused "$c" "$o" "설정 옛 키 interview_dir · 다른 자리" "정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다"
+o="$(runc "$c")"; refused "$c" "$o" "설정 옛 키 interview_dir · 다른 자리" "정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다"
+# 레포 설정을 읽지 못하면 자리를 판정하지 못한 것이다 — 폴더 밖이라고만 하지 않는다
+c="$(mk cfg-bad 'intent_dir: ../밖/')"; brief7 "$c" "superpowers:brainstorming 으로 간다."
+o="$(runc "$c")"; refused "$c" "$o" "설정을 읽지 못함" "바로 아래인지 확인하지 못했거나 아니다"
+assert_contains "$o" "intent_dir" "설정을 읽지 못함: 위 사유가 설정 키를 댄다"
 # 설정에 새 키만 있으면 옛 의도 폴더는 옛 기본 폴더다 — 그 폴더의 옛 꼴 결과물(이어 온 일)은 받는다
 c="$(mk cfg-in 'intent_dir: notes/')"; brief7 "$c" "superpowers:brainstorming 으로 간다."
 o="$(runc "$c")"; only_three "$c" "$o" "설정 intent_dir 만 · 옛 기본 폴더의 옛 꼴 결과물"
@@ -138,6 +222,21 @@ o="$(runc "$c")"
 assert_eq "$(nhead "$c")" "1" "기본 브랜치: 커밋하지 않는다"
 case "$o" in *"커밋하지 않았다 — 지금 기본 브랜치(main)에 있다. 브랜치에서 커밋하라: $c/$STEM.md · $c/$STEM.audit.md · $c/$STEM.state.md"*) ok "기본 브랜치: 미커밋 줄의 손 목록은 세 파일" ;; *) nob "기본 브랜치: 미커밋 줄의 손 목록이 세 파일이 아니다" "$o" ;; esac
 assert_not_contains "$o" "$c/$RREL" "기본 브랜치: 미커밋 줄에 로드맵 폴더가 없다(양성 짝: 위 단언)"
+# 5a. 브랜치를 읽는 git 이 실패하면 detached HEAD 라 하지 않는다 — 끝내기 · 로드맵 잡기 두 커밋 펜스
+#     (git 이 모르는 column.branch 값이면 `git branch` 만 실패한다)
+for who in 끝내기 "로드맵 잡기"; do
+  c="$(mk "nobranch-${#who}")"; roadmap "$c"; brief7 "$c" "$DEC"
+  git -C "$c" switch -q --detach
+  [ "$who" = 끝내기 ] && o="$(runc "$c")" || o="$(runr "$c")"
+  refused "$c" "$o" "${who} · detached HEAD" "지금 브랜치 위가 아니다(detached HEAD)"
+  git -C "$c" switch -q -; git -C "$c" config column.branch bogus
+  git -C "$c" branch --show-current >/dev/null 2>&1 && no "${who}(전제): 브랜치 읽기가 실패하지 않는다" || ok "${who}(전제): 브랜치 읽기가 실패한다"
+  rc=0; if [ "$who" = 끝내기 ]; then o="$(runc "$c")" || rc=$?; else o="$(runr "$c")" || rc=$?; fi
+  refused "$c" "$o" "${who} · 브랜치를 읽지 못함" "현재 브랜치를 읽지 못했다"
+  assert_eq "$rc" "0" "${who} · 브랜치를 읽지 못함: 종료 코드는 detached HEAD 와 같다"
+  assert_contains "$o" "fatal:" "${who} · 브랜치를 읽지 못함: git 의 말을 보인다"
+  assert_not_contains "$o" "detached HEAD" "${who} · 브랜치를 읽지 못함: detached HEAD 라 하지 않는다"
+done
 # 5b. AC11 — 로컬 브랜치 origin/main 이 있어도 기본 브랜치 검사가 켜져 있다
 c="$(mk shadow)"; git -C "$c" branch origin/main main; git -C "$c" switch -q main; brief7 "$c" "superpowers:brainstorming 으로 간다."
 o="$(runc "$c")"
@@ -285,7 +384,7 @@ assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$SEED" 
 c="$(mkb old-newform)"; S="$OLDD/2026-11-24-x-context"; put3 "$c" "$S"
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(nhead "$c")" "1" "old_folder_new_form_rejected: 커밋하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "old_folder_new_form_rejected: 펜스의 거절 줄"
+assert_contains "$o" "커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다" "old_folder_new_form_rejected: 펜스의 거절 줄"
 assert_contains "$o" "옛 의도 폴더(docs/superpowers/interview/)는 옛 꼴 이름" "old_folder_new_form_rejected: 사유가 옛 의도 폴더 규칙을 댄다"
 # 글자 — 펜스는 새 키로 판정하고, 결과물 경로를 의도 폴더 + 파일 이름으로 짓지 않는다
 assert_file_grep "$FIN" 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "글자: 리뷰 넘김 펜스가 상태 파일 줄기에서 payload 를 짓는다"
@@ -334,7 +433,7 @@ recfx "$c" "$S" "docs/elsewhere/2026-11-24-r-intent.md"; mv "$c/$INTREL" "$c/doc
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(nhead "$c")" "1" "기록 · 의도 폴더 밖: 커밋하지 않는다"
 assert_eq "$(git -C "$c" diff --cached --name-only)" "" "기록 · 의도 폴더 밖: 아무것도 stage 하지 않는다"
-assert_contains "$o" "커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니다" "기록 · 의도 폴더 밖: 그 사유를 보인다"
+assert_contains "$o" "커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다" "기록 · 의도 폴더 밖: 그 사유를 보인다"
 assert_eq "$(hand_of "$o")" "$(want_of "$c" "$S.md" "$S.audit.md" "$S.state.md" docs/elsewhere/2026-11-24-r-intent.md)" "기록 · 의도 폴더 밖: 손 목록에 기록이 든다"
 c="$(mkb rec-link)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
 mkdir -p "$T/rec-link-out"; mv "$c/$INTREL" "$T/rec-link-out/r.md"; ln -s "$T/rec-link-out/r.md" "$c/$INTREL"

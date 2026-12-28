@@ -52,7 +52,7 @@ class LineShape(unittest.TestCase):
         team_file = next(TOC.resolve(ref, e.guide) for e in toc.extras if e.guide.endswith("/conducting-team.md"))
         team = ("\n" + team_file.read_text(encoding="utf-8")).split("\n## team 형식 로드맵\n", 1)[1].split("\n## ", 1)[0]
         def offered(label, text):   # 「이름」 과 「이름 (권장)」 두 꼴을 닫는 괄호까지 받는다
-            return re.search("「%s(?: %s)?」" % (re.escape(label), re.escape(H.RECOMMENDED)), text) is not None
+            return re.search("「%s(?: %s)?」" % (re.escape(label), re.escape("(권장)")), text) is not None
         for path in ("references/conducting.md", "references/proceed-gate.md", "skills/spec-review/SKILL.md"):
             body = text if path == "references/conducting.md" else (ref / path).read_text(encoding="utf-8")
             self.assertTrue(offered(H.PASS_LABELS[H.KIND_SPEC][0], body), path)
@@ -382,6 +382,27 @@ class HolderHistory(unittest.TestCase):   # 설계 §2.2 — 기계 상태의 �
                     errs.append(err.getvalue())
                 self.assertEqual(errs[0], errs[1])                    # 물러섬의 stderr 한 줄도 같다
                 self.assertEqual(bool(errs[0]), name == "git 실패 물러섬")
+
+    def test_state_root_copy_agrees_in_non_utf8_locales(self):
+        """한글 경로의 연결된 워크트리(git 이 공용 폴더를 절대경로로 답한다)에서도 사본이 쓰는 쪽과 같은 자리를 읽는다 —
+        깨지면 다른 세션의 이력이 오류 없이 빈 값이 된다. 로캘은 시작할 때 정해지므로 하위 프로세스로 잰다."""
+        repo = Path(os.path.realpath(self.root), "한글 레포")
+        wt = Path(os.path.realpath(self.root), "한글 곁가지")
+        for args in (("init", "-q", str(repo)), ("-C", str(repo), "commit", "-q", "--allow-empty", "-m", "처음"),
+                     ("-C", str(repo), "worktree", "add", "-q", "--detach", str(wt))):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args],
+                           check=True, capture_output=True)
+        want = os.fsencode(repo / ".claude" / "spec-distill")
+        code = ("import codecs, locale, os, sys; sys.path.insert(0, sys.argv[1]); import holder_history, state_path; "
+                "sys.stdout.buffer.write(b'\\n'.join([codecs.lookup(locale.getpreferredencoding(False)).name.encode()] + "
+                "[os.fsencode(m.state_root(sys.argv[2])) for m in (holder_history, state_path)]))")
+        base = {k: v for k, v in os.environ.items() if k not in ("LANG", "LC_CTYPE", "PYTHONIOENCODING")}
+        for loc, charset in (("en_US.UTF-8", b"utf-8"), ("en_US.ISO8859-1", b"iso8859-1"), ("ko_KR.eucKR", b"euc_kr"), ("C", b"ascii")):
+            for cwd in (repo, wt):
+                with self.subTest(loc=loc, cwd=cwd.name):
+                    cp = subprocess.run([sys.executable, "-c", code, str(SCRIPTS), str(cwd)], capture_output=True, timeout=60,
+                                        env=dict(base, LC_ALL=loc, PYTHONUTF8="0", PYTHONCOERCECLOCALE="0"))
+                    self.assertEqual(cp.stdout.split(b"\n"), [charset, want, want], cp.stderr.decode("utf-8", "replace"))
 
 
 if __name__ == "__main__":

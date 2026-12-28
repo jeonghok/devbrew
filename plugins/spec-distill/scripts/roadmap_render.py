@@ -19,7 +19,7 @@ import team_files  # noqa: E402
 import team_layout  # noqa: E402
 from brief_body import section4_items  # noqa: E402
 from roadmap_model import (  # noqa: E402
-    BLOCK_ID_RE, EXTRA_FIELDS, KEY_RE, RC_RE, FormatError, brief_risk_numbers, brief_section, brief_universe, bundle_ids, section5_lines,
+    BLOCK_ID_RE, EXTRA_FIELDS, KEY_RE, RC_RE, RISK_LINE_RE, FormatError, brief_risk_numbers, brief_section, brief_universe, bundle_ids, section5_lines,
     field_text, id_sort_key, is_quote, is_team, parse_ids, parse_roadmap, section_body)
 
 TABLE_HEADING = "## 분해안"
@@ -262,7 +262,7 @@ def extract_rows(roadmap_text: str, read_bundle) -> list:
 
 @dataclass
 class BriefIndex:
-    lines: dict      # 번호 → brief 줄(§2 C · D · §0 OQ · §4 «key» · RC) — RC · ST 의 §5 줄들은 `s5`
+    lines: dict      # 번호 → brief 줄(§2 C · D · §0 OQ(해결된 것은 §3) · §4 «key» · RC) — RC · ST 의 §5 줄들은 `s5`
     k_lines: dict    # K<n> → "- K<n> — <brief §5 위험 줄 원문>"
     goal: str        # brief §1 본문
     s6: str          # brief §6 본문 + 빈 줄 + audit §6 중 brief §6 에 없는 S<n> 항목
@@ -306,9 +306,19 @@ def _merge_s6(b6: str, a6: str) -> str:
 
 def _section4_index(brief: str) -> dict:
     """§4 «key» → 그 key 가 머리 줄에 있는 항목(머리 줄 + 들여쓴 본문 줄). 항목 규칙은 게이트의
-    `brief_body.section4_items` 하나다. 본문 줄에만 있는 key 는 그 항목으로 간다. 항목 밖 줄의 key 는 세지 않는다."""
+    `brief_body.section4_items` 하나다. 본문 줄에만 있는 key 는 그 항목으로 간다. 항목 밖 줄의 key 는 세지 않는다.
+    머리 줄과 본문 줄은 원문의 들여쓰기 그대로 싣는다 — `section4_items` 는 앞뒤 공백을 걷어 내므로 원래 줄을 차례로 찾는다."""
     out = {}
-    items = [(head, "\n".join([head] + ["  " + b for b in body]), body) for head, body in section4_items(_body(brief, "## 4."))]
+    s4 = _body(brief, "## 4.")
+    raw = iter(brief_body.split_lines(brief_body.FENCE_RE.sub("", s4)))   # `section4_items` 가 읽는 줄과 같다
+
+    def original(stripped):
+        return next(line for line in raw if line.strip() == stripped).rstrip()
+
+    items = []
+    for head, body in section4_items(s4):
+        first = original(head)   # 머리 줄을 지나야 항목 밖의 같은 글 줄을 본문으로 잡지 않는다
+        items.append((head, "\n".join([first] + [original(b) for b in body]), body))
     for head, text, _body_lines in items:
         for key in KEY_RE.findall(head) + RC_RE.findall(head):
             out[key] = text
@@ -327,6 +337,9 @@ def index_brief(brief: str, audit: str) -> BriefIndex:
             lines[m.group(1)] = line
     for oq, line in brief_body.decision_entries(_body(brief, "## 0."))[0]:   # brief_universe 와 같은 판독
         if oq:
+            lines[oq] = line
+    for oq, line in brief_body.decision_entries(_body(brief, "## 3."))[0]:
+        if oq and "[해결" in line:   # 해결된 질문의 답은 §3 의 줄에만 있다
             lines[oq] = line
     lines.update(_section4_index(brief))
     found = brief_body.audit_subset_problems(audit)   # 방어층 — brief_universe 가 먼저 같은 검사를 하지만 이 함수가 따로 불려도 막는다
@@ -412,8 +425,13 @@ def bundle_parts(r: Row, idx: BriefIndex) -> tuple:
             keys.append(idx.lines[t])
     c_d = pick(lambda t: t[:1] in ("C", "D") and t[1:].isdigit())
     oq = pick(lambda t: t.startswith("OQ"))
+    def carried_by_k(line):   # 배정된 K 줄이 이 §5 위험 줄의 글을 싣는다 — 번호를 박지 않은 옛 brief 의 줄도 글로 맞춘다
+        m = RISK_LINE_RE.match(line)
+        return bool(m) and any(idx.k_lines.get(t) == "- %s — 위험 — %s" % (t, line[m.end():]) for t in ids)
+
     def cited(prefix):   # §4 머리의 항목 · §5 의 줄들 — brief 에 나온 차례(§4 가 §5 앞)
-        return [line for t in ids if t.startswith(prefix) for line in ([idx.lines[t]] if t in idx.lines else []) + idx.s5.get(t, [])]
+        return [line for t in ids if t.startswith(prefix) for line in ([idx.lines[t]] if t in idx.lines else [])
+                + [s for s in idx.s5.get(t, []) if not carried_by_k(s)]]
     rest = cited("RC") + cited("ST") + [idx.k_lines[t] for t in ids if t.startswith("K")]
     groups = tuple(list(dict.fromkeys(g)) for g in (c_d, oq, keys, rest))   # 한 줄에 번호 둘이어도 그 줄은 한 번만
     if len(team_files.SOURCE_PARTS) != len(groups):

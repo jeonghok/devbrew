@@ -27,14 +27,12 @@ degrade 가 된다.
   ★ `LC_ALL=C`·`LANG=C` 만으로는 로케일이 안 바뀐다 — 이 macOS 파이썬은 PEP 538/540
   coercion 으로 C/POSIX 로케일을 조용히 UTF-8 로 승격시킨다(`locale.getpreferredencoding()`
   실측: `LC_ALL=C LANG=C` 만 주면 여전히 `UTF-8`). 진짜 non-UTF-8 기본 인코딩을 강제하려면
-  `PYTHONUTF8=0`·`PYTHONCOERCECLOCALE=0` 이 함께 필요하다 — 이 조합은
-  `plugins/project-init/tests/test_post_tool_use.py::test_utf8_strategy_read_under_non_utf8_locale`
-  가 이미 쓰는 검증된 패턴이다(devbrew MEMORY: "성숙한 레퍼런스를 바닥부터 재구현하지
-  말 것"). 브리프 스켈레톤의 `PYTHONIOENCODING=ascii` 만으로는 `getpreferredencoding()`
-  이 안 바뀌어 이 테스트가 fix 유무와 무관하게 항상 통과했을 것이다 — 측정 안 되는
-  락이 될 뻔한 것을 실행해서 잡았다.
+  `PYTHONUTF8=0`·`PYTHONCOERCECLOCALE=0` 이 함께 필요하다 — 이 조합이 기본 인코딩을
+  실제로 바꾸는지는 아래 `test_getpreferredencoding_sanity` 가 확인한다. 브리프
+  스켈레톤의 `PYTHONIOENCODING=ascii` 만으로는 `getpreferredencoding()` 이 안
+  바뀌어 이 테스트가 fix 유무와 무관하게 항상 통과했을 것이다 — 측정 안 되는 락이
+  될 뻔한 것을 실행해서 잡았다.
 """
-import json
 import os
 import pathlib
 import subprocess
@@ -44,13 +42,6 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 PLUGIN_ROOT = pathlib.Path(__file__).resolve().parents[1]
 VERDICT = PLUGIN_ROOT / "scripts" / "verdict.py"
-
-# 이미 확인한 예외 — 실제 텍스트를 읽거나 쓰지 않아 encoding 이 의미가 없다.
-_KNOWN_EXCEPTIONS = {
-    # docstring 안의 산문 언급이지 호출이 아니다 (Task 30 axis 2 조사로 확정).
-    "plugins/quality-gates/scripts/build_codex_prompt.py": {17},
-}
-
 
 def _full_call(lines: list, start_idx: int) -> str:
     """`start_idx`(0-based)에서 시작하는 호출문을 괄호 깊이로 끝까지 모은다.
@@ -89,10 +80,7 @@ def _find_offenders(paths):
                 continue  # "rb"/"wb" — 바이너리 모드는 대상이 아니다
             if "encoding" in block:
                 continue
-            lineno = i + 1
-            if lineno in _KNOWN_EXCEPTIONS.get(rel, set()):
-                continue
-            offenders.append(f"{rel}:{lineno}")
+            offenders.append(f"{rel}:{i + 1}")
     return offenders
 
 
@@ -110,34 +98,9 @@ class ProductionEncodingSweep(unittest.TestCase):
             + "\n".join(offenders),
         )
 
-    def test_the_known_exceptions_are_still_exceptions(self):
-        """계측기 확인 — 예외 목록이 실제로 그 줄을 가리키는지.
-
-        `_KNOWN_EXCEPTIONS` 를 조용히 넓혀서 위 테스트를 헐겁게 만드는 편집을
-        여기서 잡는다: 목록의 줄이 여전히 offender **모양**(encoding 없음)이어야 하고,
-        그 개수가 정확히 1이어야 한다 — 늘어나면 새 예외가 몰래 추가된 것이다.
-        """
-        paths = sorted(ROOT.glob("plugins/*/hooks/*.py")) + \
-            sorted(ROOT.glob("plugins/*/scripts/*.py"))
-        with_exceptions_disabled = _find_offenders_without_allowlist(paths)
-        flagged = {f"{rel}:{n}" for rel, ns in _KNOWN_EXCEPTIONS.items() for n in ns}
-        self.assertEqual(set(with_exceptions_disabled) & flagged, flagged,
-                         "알려진 예외 중 일부가 더 이상 offender 모양이 아니다 — "
-                         "목록이 stale 하다")
-        self.assertEqual(sum(len(v) for v in _KNOWN_EXCEPTIONS.values()), 1)
-
-
-def _find_offenders_without_allowlist(paths):
-    saved = dict(_KNOWN_EXCEPTIONS)
-    _KNOWN_EXCEPTIONS.clear()
-    try:
-        return _find_offenders(paths)
-    finally:
-        _KNOWN_EXCEPTIONS.update(saved)
-
 
 class LocaleRegressionTests(unittest.TestCase):
-    """서브프로세스로 실제 production 훅을 non-UTF-8 기본 인코딩 아래 돌린다."""
+    """서브프로세스로 실제 production 스크립트(`verdict.py`)를 non-UTF-8 기본 인코딩 아래 돌린다."""
 
     def _non_utf8_env(self):
         env = dict(os.environ)
@@ -149,16 +112,11 @@ class LocaleRegressionTests(unittest.TestCase):
         getpreferredencoding()`) 만 non-UTF-8 로 강제하고, `sys.stdin` 은 별도로
         UTF-8 로 고정한다.
 
-        훅은 `json.load(sys.stdin)` 으로 payload 를 받는다 — `sys.stdin` 의
-        인코딩도 로케일을 따르므로, `LC_ALL=C` 아래서 stdin 까지 같이
-        non-UTF-8 이 되면 파이프로 보낸 UTF-8 바이트가 `surrogateescape` 로
-        깨진 채 들어와 `write_text(..., encoding="utf-8")` 에서 무관한
-        `UnicodeEncodeError`(surrogates not allowed)가 난다 — **이 axis 가 고친
-        지점과 다른 결함**이다(stdin 인코딩은 Task 30 스코프 밖). `PYTHONIOENCODING`
-        은 `getpreferredencoding()` 에 영향을 주지 않고 `sys.stdin`/`stdout` 만
-        고정한다(실측: 아래 두 env var 조합에서 `getpreferredencoding()`은 여전히
-        `US-ASCII`, `sys.stdin.encoding`은 `utf-8`) — 그래서 read_text/write_text
-        경로만 골라 흔들 수 있다.
+        지금 운반체인 `verdict.py` 는 stdin 을 읽지 않는다. `sys.stdin` 을 UTF-8 로
+        고정하는 것은 파일을 여는 기본 인코딩만 흔들기 위해서다. `PYTHONIOENCODING`
+        은 `getpreferredencoding()` 에 영향을 주지 않고 `sys.stdin`/`stdout`/`stderr`
+        만 고정한다(실측: 이 환경에서 `getpreferredencoding()` 은 `US-ASCII`,
+        `sys.stdin.encoding` 은 `utf-8`).
         """
         env = self._non_utf8_env()
         env["PYTHONIOENCODING"] = "utf-8"

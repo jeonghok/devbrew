@@ -166,9 +166,9 @@ source: spec-distill request-framing
 > 먼저 통과한 것: 초안에서 «(사용자 확인)» 이 붙은 문장 열하나는 모두 audit `## 2. 질문 전체` 의 「고름」 풀이와 글자 그대로 맞는다(`inference_as_decision` 0건). 측정 숫자(872 · 827 · 36/31 · 25/17 · 28/14 · 67/0)도 audit `## 3` 마 의 표와 맞는다. 원문에 근거 없는 요구·제약이 더해진 곳은 찾지 못했다(`unfounded_addition` 0건).
 >
 > 읽은 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/seed-bundle.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/seed-profile.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-11-15-present-tradeoffs-interview.audit.md (측정 표와 `## 3` 다 · 아 를 대조하려고 읽음)
+> - .claude/docreview-inputs/seed-bundle.md
+> - .claude/docreview-inputs/seed-profile.md
+> - docs/superpowers/interview/2026-11-15-present-tradeoffs-interview.audit.md (측정 표와 `## 3` 다 · 아 를 대조하려고 읽음)
 >
 > ```docreview-layer1
 > - ref: c1
@@ -305,9 +305,9 @@ source: spec-distill request-framing
 > `<diff>`를 받지 않아 「이 변경이 도입했는가」 축은 쓰지 않았습니다. 받은 번들 밖의 파일(audit 원본 등)은 열지 않았습니다.
 >
 > 읽은 입력 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/seed-bundle-recritic.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/findings.json
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/seed-profile.md
+> - .claude/docreview-inputs/seed-bundle-recritic.md
+> - .claude/docreview-inputs/findings.json
+> - .claude/docreview-inputs/seed-profile.md
 
 ### 라운드 2 — 탐지 1 (doc-critic)
 
@@ -344,10 +344,10 @@ source: spec-distill request-framing
 >
 > ## 읽은 파일
 >
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/seed-bundle.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/seed-profile.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/docs/superpowers/interview/2026-11-15-present-tradeoffs-interview.audit.md (측정 표와 `## 3` 다 · 마 · 사 · 아 대조용)
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/findings.json (이전 라운드 finding 과 겹치는지 확인용)
+> - .claude/docreview-inputs/seed-bundle.md
+> - .claude/docreview-inputs/seed-profile.md
+> - docs/superpowers/interview/2026-11-15-present-tradeoffs-interview.audit.md (측정 표와 `## 3` 다 · 마 · 사 · 아 대조용)
+> - .claude/docreview-inputs/findings.json (이전 라운드 finding 과 겹치는지 확인용)
 
 ### 라운드 2 — codex
 
@@ -385,9 +385,9 @@ source: spec-distill request-framing
 > - **기각 축**: `<diff>` 를 받지 않아 「이 변경이 도입했는가」는 쓰지 않았다.
 >
 > 읽은 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/seed-bundle-recritic.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/findings.json
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/present-tradeoffs/.claude/docreview-inputs/seed-profile.md
+> - .claude/docreview-inputs/seed-bundle-recritic.md
+> - .claude/docreview-inputs/findings.json
+> - .claude/docreview-inputs/seed-profile.md
 
 ### 냉독 (seed-readback)
 

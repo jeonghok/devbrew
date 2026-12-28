@@ -92,26 +92,16 @@ class Procedure(unittest.TestCase):
         self.assertNotIn("conductor_branch.py", step(4))
         self.assertIn(CS.OWN_EDITS.split(" %d")[0], whole)   # 코드 상수의 앞부분 — 걸음 1 의 문장이 show 가 내는 글자와 묶인다
 
-    def test_conducting_toc_says_leaders_can_talk_and_letters_are_gone(self):   # AC8 — §1.2 표
+    def test_conducting_toc_says_leaders_can_talk(self):   # AC8 — §1.2 표
         toc = (PLUGIN / TOC.TOC_REL).read_text(encoding="utf-8")
         for s in ADDED:                                                                     # 사용자가 정한 글자 그대로
             self.assertEqual(toc.count(s), 1, s)
         refs = PLUGIN / "references"
-        gone = {"conducting.md": ("편지", "온 글이 있을 때"),
-                "conducting-step-1.md": ("온 글", "받음 줄"),
-                "conductor-state-branch.md": ("편지", "inbox", "received.md", "conductor_mail", "온 글", "수 넷", "세 묶음", "`send`", "`ack`"),
-                "redecompose.md": ("편지",),
-                "roadmap-ontology.md": ("편지", "받음 줄"),
-                "team-files.md": ("inbox/", "편지", "received.md")}
-        for name, words in gone.items():
-            text = (refs / name).read_text(encoding="utf-8")
-            for w in words:
-                self.assertNotIn(w, text, (name, w))
         kept = {"conducting-step-4.md": ("그동안 온 글은 닿지 않았을 수 있다",),                   # hc 로 들어온 글
                 "conductor-dispatch.md": ("꼬리표가 붙어 들어온 글은 담당자의 알림이다",),
                 "team-files.md": ("**받음 줄.** 통과하면",),                                       # 결과 대조의 받음 줄
                 "conducting-team.md": ("결과 대조 · 받음 줄",),
-                "conductor-state-branch.md": ("STATUS 는 원격에 올라간다 — secret 을 적지 않는다",   # 보안 갈래(P21)
+                "conductor-state-branch.md": ("STATUS 는 원격에 올라간다 — secret 을 적지 않는다",   # 보안 갈래
                                               "스크립트는 secret 의 꼴을 가려내지 않는다"),
                 "redecompose.md": ("다른 로드맵에 알릴 일(예약 파일 · 머지 순서)은 그 로드맵의 리더 세션에 알린다.",)}
         for name, phrases in kept.items():
@@ -120,7 +110,7 @@ class Procedure(unittest.TestCase):
                 self.assertIn(s, text, (name, s))
 
 
-NEW_MODULES = {"conductor_branch.py", "conductor_status.py", "leader_seat.py"}   # leader_seat — S13
+NEW_MODULES = {"conductor_branch.py", "conductor_status.py", "leader_seat.py", "rules_copy.py"}   # leader_seat — S13
 
 
 def closure(start: str, top_only: bool = False, scripts=None) -> set:
@@ -165,7 +155,7 @@ class Closure(unittest.TestCase):   # J41 — 상태 계산은 새 모듈을 가
             self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, set())   # 심기 전에는 비어 있다
             path = copy / "roadmap_status.py"
             path.write_text("import conductor_status\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
-            self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, {"conductor_status.py", "conductor_branch.py", "leader_seat.py"})
+            self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, {"conductor_status.py", "conductor_branch.py", "leader_seat.py", "rules_copy.py"})
 
 
 class Documents(unittest.TestCase):   # R3 AC19
@@ -235,8 +225,8 @@ class LeaderSeatDocs(unittest.TestCase):   # R3 AC12(걸음 5) · AC19
                       "규칙 사본 · `rules-base.md` 쪽의 `씀` 고침은 이 명령이 그 파일을 지우며 함께 되돌리므로 세지 않는다.",
                       "`confirm --confirmed <확인할 끝>` 으로만 접는다 — 예외는 `rules-reset` 하나다: "
                       "대기 줄을 바꾼 `씀` 커밋이 없을 때만 접는다(규칙 쪽 `씀` 고침은 그 명령이 사본을 지우며 되돌린다). "
-                      "남의 고침을 재지 못하는 동안에는 이 목록도 나오지 않고, `confirm` 이 다시 센 보고에도 `씀` 커밋은 실리지 않는다 — "
-                      "그때는 「남의 고침을 재지 못했다」 가 나온다. 직접 심은 `확인` 줄은 드러나지도 않는다",
+                      "남의 고침을 재지 못하는 동안에는 `show` 에 이 목록이 나오지 않고 「남의 고침을 재지 못했다」 가 나온다 — "
+                      "`confirm` 의 보고에는 「재지 못한 까닭: …」 줄과 함께 `씀` 커밋도 실린다(읽지 못한 커밋은 「바꾼 경로를 읽지 못했다」 로 나온다). 직접 심은 `확인` 줄은 드러나지도 않는다",
                       "| " + RESET_NOTE + "(`rules-reset`) | 0 | " + ROW_DO + " |"):
             self.assertIn(words, text, words)
         self.assertNotIn("E3", text)   # 배포되는 문서에 이 레포의 에픽 번호를 두지 않는다

@@ -30,7 +30,7 @@
 - 「머지 뒤」 블록은 `**머지 뒤.**` 로 시작하는 줄부터 첫 빈 줄 앞까지다 — 이끄는 문장 한 줄 아래에 빈 줄 없이 `- ` 목록을 잇는다(락이 그 범위만 읽는다).
 - 새 셸 코드에서 변수 바로 뒤에 한글이 오면 `${v}` 로 쓴다(bash 3.2 가 `$v` 뒤 비ASCII 글자의 바이트를 먹는다).
 - 테스트는 과제마다 닿는 것만 돈다. **전체 스위트는 구현 과제에서 돌리지 않는다** — 지휘자의 머지 전 대조 한 번에 맡긴다(전체 스위트는 한 시간이 넘고 공유 잠금을 쥔다). 그래도 전체 스위트가 필요해지면 이 줄로만 돈다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/10.1.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner e2-impl --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'` — 못 잡으면 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다.
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/10.1.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/suite-lock --owner e2-impl --wait 1800 -- bash -c 'bash tools/suite/run-all.sh'` — 못 잡으면 주인 · 잡은 시각을 보고한다. 하위 agent 에게 보내는 글에도 이 줄을 그대로 싣는다.
 - 사라지거나 뒤집히는 확인은 Task 2 의 다섯 칸 표를 **사람이** 승인한 뒤에만 지운다 — 구현 담당자가 스스로 승인하지 않는다.
 - 금지: `git stash` · 다른 worktree 의 git · HEAD 뒤로 옮기기. 커밋은 pathspec 으로.
 
@@ -353,7 +353,7 @@ git commit -m "chore(spec-distill): 머지 뒤 꼴의 판 올림과 기록"
 
 **Files:**
 - Modify: 설계문서 `## 미룸` (미룬 것이 있으면)
-- Create(추적 안 함): `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E2/final-review-ac.md` · 같은 폴더의 `pr-body.md`
+- Create(추적 안 함): `.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E2/final-review-ac.md` · 같은 폴더의 `pr-body.md`
 
 - [ ] **Step 1: 닿는 시험을 도출해 돈다** — 아래 스크립트를 TMPDIR 에 두고 돌려 목록을 얻는다(레포에 넣지 않는다).
 
@@ -402,5 +402,5 @@ git commit -m "docs(spec): E2 구현 뒤 미룸 표"
 
 - [ ] **Step 6: PR 본문 초안과 덮음 점검**
   - `…/report/E2/pr-body.md` 에: 바뀐 동작 요약 · Task 2 의 승인된 다섯 칸 표와 승인 답 · 판 올림 · 「알림」 절(받는 곳 셋 — 지휘 맥락 경제 로드맵의 리더 · 넘김 맥락 정리 일 · 화면 글 로드맵의 E2. 알릴 것 — 로드맵 잡기와 지휘 사이에 압축 꼴이 선다 · `conducting-resume.md` 의 끊기 좋은 자리 목록은 고치지 않았다 · 정본에서 고친 세 문장 · 지휘 맥락 경제 로드맵에는 정본 새 문장의 낱말 「지휘자」 와 그 락. 보낸 사실은 지휘자가 PR 을 열 때 채운다) · `ask-sites.tsv` 가 로드맵 경로 예약 밖이라는 한 줄.
-  - Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/10.1.0/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/.claude/worktrees/e2-merge-continue/docs/superpowers/specs/2026-11-30-merge-continue-conducting-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E2/final-review-ac.md`
+  - Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/10.1.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-30-merge-continue-conducting-design.md .claude/spec-distill/conductor/2026-11-29-issue-337-followup-brief/files/report/E2/final-review-ac.md`
   - 경고가 있으면 사용자에게 그대로 보인다(PR 을 만들기 전).

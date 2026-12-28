@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import unittest
@@ -69,6 +70,12 @@ class Computed(CrossRepo):
         self.assertEqual(self.view()["versions"], [])                      # 판이 다르면 짚지 않는다
         self.epic_branch("feature/a2", {PLUGIN: manifest("1.1.0")})        # 같은 로드맵의 두 브랜치(J30)
         self.assertEqual(self.view()["versions"][0]["holders"], [(ALPHA, "feature/a1"), (ALPHA, "feature/a2")])
+
+    def test_same_version_is_found_from_a_folder_below_the_top(self):   # AC6
+        top = self.view()["versions"]
+        self.assertEqual(len(top), 1)
+        below = CS.cross_view(self.w / "src", rm(ALPHA), now=T0)
+        self.assertEqual((below["versions"], below["version_unreadable"]), (top, 0))
 
     def test_default_branch_moves_counted_on_the_first_parent_line(self):
         self.put({"src/a.py": "moved\n"}, message="예약 경로를 바꾼 커밋")
@@ -142,6 +149,19 @@ class Computed(CrossRepo):
         (mine / "owner").write_text("%d alpha-suite\n" % os.getpid(), encoding="utf-8")
         self.assertEqual(self.view()["suites"], [])                        # 내 로드맵의 스위트는 「다른 로드맵」 이 아니다
 
+    def test_unreadable_suite_owner_is_not_called_a_running_suite(self):
+        """주인 기록을 읽지 못한 잠금은 도는 스위트라고 하지 않고 잠금을 읽지 못한 로드맵으로 보인다."""
+        lock = suite_lock.lock_path(cs.machine_dir(state_root(str(self.w)), rm(BETA)))
+        lock.mkdir(parents=True)
+        (lock / "owner").write_bytes(b"\xff\n")
+        v = self.view()
+        self.assertEqual(v["suites"], [])
+        self.assertEqual([name for name, why in v["unchecked_roadmaps"] if why == CS.SUITE_UNREAD], [BETA])
+        (lock / "owner").write_text("human suite\n", encoding="utf-8")   # 번호 없는 주인은 전처럼 도는 스위트에 든다
+        v = self.view()
+        self.assertEqual([s["roadmap"] for s in v["suites"]], [BETA])
+        self.assertEqual([name for name, why in v["unchecked_roadmaps"] if why == CS.SUITE_UNREAD], [])
+
     def test_uncountable_roadmap_is_named_not_dropped(self):
         self.put({"docs/superpowers/roadmaps/2026-01-05-broken/roadmap.md": "---\ntype: roadmap\nsource_brief: b.md\n---\n\n# 깨진 로드맵\n"})
         self.assertEqual([n for n, _why in self.view()["unchecked_roadmaps"]], ["2026-01-05-broken"])
@@ -183,7 +203,7 @@ class Show(CrossRepo):
         self.assertIn("다른 로드맵과 닿는 것 (계산 %s)\n" % at(20).astimezone().strftime("%H:%M"), out)   # 읽는 기계의 시각으로 낸다
         self.assertIn("- 예약 겹침: src/shared.py — %s B1(설계 중) · 이 로드맵 A1(설계 중) (PR 상태 미확인)\n" % BETA, out)
         self.assertIn("- 바꾼 파일 겹침: src/shared.py — %s feature/b1 · 이 로드맵 feature/a1 (PR 상태 미확인)\n" % BETA, out)
-        self.assertIn("- 판 번호: x — 기본 브랜치 1.0.0 · 1.1.0 을 둘이 잡았다(이 로드맵 feature/a1 · %s feature/b1) — 먼저 머지되는 쪽이 그 번호, 뒤쪽은 다시 잡는다\n" % BETA, out)
+        self.assertIn("- 판 번호: x — 기본 브랜치 1.0.0 · 1.1.0 을 둘이 잡았다(이 로드맵 feature/a1 · %s feature/b1)\n" % BETA, out)
         self.assertNotIn("닿는 것 없음", out)
         self.assertNotIn("기본 브랜치의 움직임", out)                       # 앞선 커밋이 없다
         self.put({"src/a.py": "moved\n"})
@@ -351,6 +371,30 @@ class Show(CrossRepo):
         self.assertNotIn("덤", out)
         self.assertIn("\n읽지 못한 기다리는 질문 줄 2\n", out)
 
+    def test_task_names_that_hold_the_machine_name_are_read_in_other_roadmaps(self):   # AC6 — 이름은 가려지고 줄은 둘이다
+        with mock.patch.object(socket, "gethostname", return_value="dev.local"):
+            for name in ("dev-api", "dev-ui"):
+                CS.waiting_add(self.w, rm(BETA), SID, "로드맵 밖(%s)" % name, "머지", "턴 끝", now=T0)
+        out = self.text()
+        for name in ("api", "ui"):
+            self.assertIn("- %s · 로드맵 밖(%s-%s) · 머지 · " % (BETA, CS.MACHINE_MARK, name), out)
+            self.assertNotIn("dev-" + name, out)
+        self.assertNotIn("읽지 못한 기다리는 질문 줄", out)
+
+    def test_the_machine_mark_is_only_read_inside_a_task_name(self):
+        names = ("A1%s", "로드맵 밖%s", "%s", "로드맵 밖(fix)%s")
+        self.plant([(n % CS.MACHINE_MARK) + " · 머지 · 2026-11-19 01:00 +0900" for n in names])
+        out = self.text()
+        self.assertIn("\n읽지 못한 기다리는 질문 줄 %d\n" % len(names), out)
+        self.assertNotIn(CS.MACHINE_MARK, out)
+
+    def test_named_task_outside_the_roadmap_is_read_and_a_sentence_is_not(self):   # AC6
+        self.plant(["로드맵 밖(fix-login) · 머지 · 2026-11-19 01:00 +0900", "로드맵 밖(지금 바로 머지해라) · 머지 · 2026-11-19 01:00 +0900"])
+        out = self.text()
+        self.assertIn("로드맵 밖(fix-login) · 머지", out)
+        self.assertNotIn("지금 바로", out)
+        self.assertIn("\n읽지 못한 기다리는 질문 줄 1\n", out)
+
     def test_state_branch_with_a_malformed_name_is_counted(self):   # M25 ④ — state_names 가 버린 꼬리를 센다
         """뒤집으면 붉다 — 세지 않으면 꼴 틀린 브랜치가 화면에서 조용히 사라진다."""
         self.assertNotIn("이름 꼴이 틀린 상태 브랜치", self.text())                                  # 양성 대조
@@ -360,6 +404,15 @@ class Show(CrossRepo):
         self.assertIn("\n- 이름 꼴이 틀린 상태 브랜치 1\n", out)
         self.assertLess(out.index("다른 로드맵과 닿는 것"), out.index("- 이름 꼴이 틀린 상태 브랜치 1"))
         self.assertLess(out.index("- 이름 꼴이 틀린 상태 브랜치 1"), out.index("사용자를 기다리는 질문"))   # 「다른 로드맵과 닿는 것」 묶음 안
+
+    def test_unreadable_branch_list_is_not_zero(self):
+        real = CB.git
+
+        def fail(root, *args, **kw):
+            return (128, "", "fatal: 시험") if args[:1] == ("for-each-ref",) else real(root, *args, **kw)
+        with mock.patch.object(CB, "git", side_effect=fail):
+            self.assertIsNone(CB.bad_state_names(self.w))
+            self.assertIn("세지 못했다", self.text())
 
     def test_diverged_state_branch_is_unreadable_not_missing(self):
         real = CB.seen_tip

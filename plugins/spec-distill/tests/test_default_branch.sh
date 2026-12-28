@@ -167,7 +167,9 @@ printf '%s\n' 'import json, sys' \
 TW="$T/trunk/work"
 mkdir -p "$TW/docs/superpowers/roadmaps/rm" && printf -- '---\ntype: roadmap\n---\nx\n' > "$TW/docs/superpowers/roadmaps/rm/roadmap.md"
 g "$TW" add -A && g "$TW" commit -qm rm && g "$TW" push -q origin trunk && g "$TW" fetch -q origin
-line="$(cd "$TW" && python3 "$S/control_plane.py" statusline </dev/null)"
+# 받은 시각을 하루 앞으로 — 부르는 동안 1분이 지나도 「받은 지 0분」 이다
+python3 -I -c 'import os, sys, time; t = time.time() + 86400; os.utime(sys.argv[1], (t, t))' "$TW/.git/FETCH_HEAD"
+line="$(cd "$TW" && python3 "$ROOT/plugins/spec-distill/tests/fixtures/statusline_long.py" "$S/control_plane.py" </dev/null)"
 assert_contains "$line" "· 기본 브랜치 trunk · 받은 지 0분(어느 원격 · 브랜치든)" "statusline_names_default: 기본 브랜치 이름과 받은 시각의 범위"
 assert_contains "$line" "rm · 설계 1" "양성 대조: 상태줄이 로드맵을 셌다"
 

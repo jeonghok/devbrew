@@ -381,5 +381,27 @@ assert_eq "$([ -e "$M/ran" ] && cat "$M/ran" || echo none)" "none" "E6: topic-he
 (cd "$R" && git add wip.txt) >/dev/null 2>&1
 assert_grep "$([ -e "$M/ran" ] && cat "$M/ran" || echo none)" '^post-index-change$' \
   "E6: 같은 fixture 에서 git add 를 직접 하면 훅이 돈다 (양의 짝)"
+# 브랜치 둘 — 같은 키를 선언한 topicB 를 더해 합치기 걸음(combine-tips.sh)까지 간다.
+# 지금 합치는 명령(git merge-tree · commit-tree)은 훅을 부르지 않는다 — 합치기가 ref 나 index 를 건드리게 바뀌고 훅 끄기가 빠졌을 때 잡는다.
+(
+  cd "$R" || exit 1
+  git commit -qm wip
+  git checkout -q -b topicB main
+  echo b1 > b.txt; git add b.txt
+  git commit -qm "b1
+
+Spec: docs/x-design.md#e6"
+  echo dirty > wip2.txt
+) >/dev/null 2>&1
+rm -f "$M/ran"
+out="$(cd "$R" && DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1 bash "$TH" "e6session0002" 2>/dev/null)"
+ran="$([ -e "$M/ran" ] && cat "$M/ran" || echo none)"
+assert_eq "$(field status "$out")" "ok" "E6(브랜치 둘): topic-head 가 합치기까지 돌았다 (status: ok)"
+assert_eq "$(git -C "$R" ls-tree --name-only "$(field tree "$out")" -- a.txt b.txt wip2.txt | tr '\n' ' ')" "a.txt b.txt wip2.txt " \
+  "E6(브랜치 둘): 합친 트리에 두 브랜치와 미커밋 변경이 다 있다"
+assert_eq "$ran" "none" "E6(브랜치 둘): 합칠 때도 저장소 git 훅을 하나도 돌리지 않는다"
+(cd "$R" && git merge -q -m merged topicA) >/dev/null 2>&1
+assert_grep "$([ -e "$M/ran" ] && cat "$M/ran" || echo none)" '^reference-transaction$' \
+  "E6(브랜치 둘): 같은 fixture 에서 git 으로 직접 합치면 훅이 돈다 (양의 짝)"
 
 finish

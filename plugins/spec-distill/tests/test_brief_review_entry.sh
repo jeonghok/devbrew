@@ -215,7 +215,7 @@ grep -qF '# confirmed 0건 — 사용자가 전부 잠정으로 판단' "${CI_FI
 WB2="$(window '^#### B-2')"
 [[ -n "$WB2" ]] && ok "B-2 윈도우 존재" || no "B-2 윈도우 부재"
 grep -qF 'AskUserQuestion' <<<"$WB2" && ok "B-2 게이트 보존" || no "B-2 게이트 손실"
-grep -qF '갈래는 「확정하고 이어서 brainstorming」 · 「확정 목록 수정」 · 「brief만 종료」 셋이고' <<<"$WB2" \
+grep -qF '갈래는 「확정하고 이어서 리더 — 로드맵 PR 머지까지」 · 「확정 목록 수정」 · 「brief만 종료」 셋이고' <<<"$WB2" \
   && ok "B-2 3갈래 구조 (이어 가는 게이트)" || no "B-2 갈래가 확정하고 이어서 · 확정 목록 수정 · brief만 종료 셋이 아니다"
 for tok in 'degrade'; do
   grep -qF "$tok" <<<"$WB2" && ok "B-2 절에 '$tok' 이 있다 (느슨한 substring, defense-in-depth)" || no "B-2에 '$tok' 부재"

@@ -23,7 +23,7 @@
 - 판: plugin-audit minor · project-init · quality-gates · spec-distill patch. 플러그인마다 이 PR 에서 정확히 한 번 올린다. 지금 기본 브랜치(6691b73d) 위에서는 1.8.0 · 5.4.2 · 14.10.1 · 8.16.1 이다 — 머지 직전 기본 브랜치가 움직였으면 그 위에서 다시 정한다.
 - 커밋은 pathspec 으로, 메시지는 한국어 Conventional Commits(`<type>(<scope>): <설명>`) 에 세션이 받은 `Co-Authored-By:` 줄을 단다.
 - 전체 스위트는 공유 잠금으로만 돈다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.14.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
   못 잡으면 주인 · 잡은 시각을 보고한다. 과제 안의 좁은 테스트는 잠금 없이 돈다.
 
 ## Review Focus
@@ -622,7 +622,7 @@ Expected: 돌면 결과를 PR 본문에 적는다. `claude` 가 없거나 실패
 
 - [ ] **Step 3: 전체 스위트(AC16)**
 
-Run: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
+Run: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.14.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-framing-interview-constraint-audit-brief/files/suite-lock --owner <이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
 Expected: `FAILED` 줄 가운데 기본 브랜치에도 있는 것(worktree 에서만 나는 기존 실패 — 예: `TestCrossResolverAdvisory`)을 뺀 나머지 0. 기본 브랜치 쪽 실패 목록은 지휘자의 대조가 정본이다 — 이 브랜치에만 있어 보이는 실패가 있으면 이름을 적어 보고한다. 잠금을 못 잡으면 주인 · 잡은 시각을 보고한다.
 
 - [ ] **Step 4: 마지막 전체 리뷰에 AC 목록을 싣는다**
@@ -635,7 +635,7 @@ Expected: `FAILED` 줄 가운데 기본 브랜치에도 있는 것(worktree 에�
 
 - [ ] **Step 6: PR 전 대조**
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl <이 worktree 의 설계문서 절대경로> <.claude/tmp/f6/ac-report.md 절대경로>`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.14.0/scripts/check_bundle_coverage.py --impl <이 worktree 의 설계문서 절대경로> <.claude/tmp/f6/ac-report.md 절대경로>`
 Expected: 첫 줄과 경고를 사용자에게 그대로 보인다(rc 1 은 경고다 — 막지 않는다).
 
 - [ ] **Step 7: PR 본문 재료를 모은다**

@@ -9,15 +9,18 @@ Run: cd plugins/spec-distill/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unitt
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qg_review_file as F  # noqa: E402
 import qg_review_state as Q  # noqa: E402
+import conductor_ledger as L  # noqa: E402
 from qg_review_state_fixture import BASE, EPIC, HEAD, ROADMAP, SESSION, Rig  # noqa: E402
 
 TARGET = "pr12"
@@ -654,6 +657,209 @@ class TestQgReviewState(unittest.TestCase):
             with self.subTest(verdict=verdict):
                 self.assertEqual(read(verdict, True), read(verdict, False))
 
+    # ------------------------------------------------------------ 돌아온 담당자의 자리
+
+    SEAT = "담당자의 자리 · "
+
+    def leader(self, script="", **env):
+        """표지를 쥔 리더의 셸. hc 는 live 터미널이 없다고 답하는 가짜이고, 정리가 부를 때마다 셸 글 script 가 먼저 돈다."""
+        box = self.rig.t / "hc-bin"
+        box.mkdir(exist_ok=True)
+        (box / "hc").write_text("#!/bin/bash\n[ \"$1\" = ls ] || exit 64\ntouch '%s'\n%s\necho '{\"terminals\": []}'\n"
+                                % (self.rig.t / "hc-called", script), encoding="utf-8")
+        (box / "hc").chmod(0o755)
+        clean = {k: v for k, v in os.environ.items() if k not in ("DEVBREW_SPEC_DISTILL_SESSION_ID", "CLAUDE_CODE_SESSION_ID")}
+        clean.update({"CLAUDE_CODE_SESSION_ID": SESSION, "CLAUDE_PID": str(os.getpid()), "LC_ALL": "en_US.UTF-8",
+                      "PATH": "%s:/usr/bin:/bin:/usr/sbin:/sbin" % box}, **env)
+        patch = mock.patch.dict(os.environ, clean, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def seat(self, num) -> Path:
+        """등록까지 마친 qg 담당자 하나의 워크트리."""
+        wt = self.rig.repo / ".claude" / "worktrees" / ("agent-" + num)
+        self.rig.git("worktree", "add", "-q", "-b", "worktree-agent-" + num, str(wt))
+        rc, out = self.rig.ledger("add", "--roadmap", ROADMAP, "--session", SESSION, "--section", "살아 있는 agent",
+                                  "--cells", "%s · %s · qg 리뷰 · - · t" % (num, EPIC))
+        self.assertEqual(rc, 0, out)
+        return wt
+
+    def came_home(self, worker="a1", target=TARGET, verdict="clean", marker=True):
+        """담당자 a1 이 결과와 끝남 표시를 남기고 돌아왔다 — (워크트리, 보관 폴더). 다른 담당자 b2 도 있다."""
+        self.leader()
+        wt = self.seat("a1")
+        self.seat("b2")
+        folder = self.put(review("premerge", 1, self.base_sha, self.c1, target=target, stage="보냄" if worker else "보내는 중",
+                                 worker="%s · %s" % (worker, AT) if worker else ""))
+        if verdict:
+            self.rig.write_result(folder, verdict, self.base_sha, self.c1)
+        if marker:
+            (folder / "worker-done").write_text("", encoding="utf-8")
+        return wt, folder
+
+    def back_both(self, folder, target=TARGET, env=None):
+        """인자 없이 부르고, 상태 파일을 되돌린 뒤 `--reported` 로 부른다 — 덧붙은 줄들. 종료 코드 · 앞 글 · 상태 파일은 같아야 한다."""
+        state, seats = folder / F.STATE_NAME, self.rig.git("worktree", "list")
+        before = state.read_bytes()
+        args = ("back", "--roadmap", ROADMAP, "--target", target, "--repo", str(self.rig.repo), "--at", LATER)
+        plain = self.rig.run(*args)
+        judged = state.read_bytes()
+        self.assertEqual((plain.returncode, self.rig.git("worktree", "list")), (0, seats), plain.stdout)
+        self.assertNotIn(self.SEAT, plain.stdout)
+        self.assertNotEqual(judged, before)
+        state.write_bytes(before)
+        got = self.rig.run(*args, "--reported", env=env)
+        self.assertEqual((got.returncode, got.stdout[:len(plain.stdout)], state.read_bytes()), (0, plain.stdout, judged),
+                         got.stdout + got.stderr)
+        said = got.stdout[len(plain.stdout):].splitlines()
+        self.assertTrue(said and all(x.startswith(self.SEAT) for x in said), got.stdout)
+        return said
+
+    def assertStays(self, wt, said, *words):
+        """아무것도 거두지 않았고 까닭이 한 줄이다."""
+        self.assertEqual((len(said), wt.exists()), (1, True), said)
+        for word in words:
+            self.assertIn(word, said[0])
+        self.assertEqual(len(L.load(self.rig.repo, ROADMAP)["살아 있는 agent"]), 2)
+
+    def test_back_cleans_when_all_three(self):
+        for verdict in ("clean", "defect", "not-certified (trivia)"):   # 리뷰할 것 없음도 얻은 결과다
+            with self.subTest(verdict=verdict):
+                self.setUp()
+                wt, folder = self.came_home(verdict=verdict)
+                said = self.back_both(folder)
+                self.assertFalse(wt.exists(), said)
+                self.assertIn(str(wt), said[0])
+                self.assertEqual([r["이름"] for r in L.load(self.rig.repo, ROADMAP)["살아 있는 agent"]], ["b2"])
+                self.assertTrue((wt.parent / "agent-b2").exists())
+                self.assertTrue((folder / "worker-done").exists() and (folder / "result.md").exists())
+
+    def test_back_only_judges_when_one_is_missing(self):   # 인자를 뺀 경우는 back_both 가 본다
+        def as_link(folder):
+            (folder / "worker-done").symlink_to(folder / "result.md")
+        for case, kw, spoil, words in (
+                ("결과", {"verdict": None}, None, ("결과",)),
+                ("다른 범위의 결과", {"verdict": None}, lambda f: self.rig.write_result(f, "clean", self.c1, self.c1), ("결과",)),
+                ("표시", {"marker": False}, None, ("worker-done",)),
+                ("표시가 폴더", {"marker": False}, lambda f: (f / "worker-done").mkdir(), ("worker-done",)),
+                ("표시가 링크", {"marker": False}, as_link, ("worker-done",)),
+                ("둘 다", {"verdict": None, "marker": False}, None, ("결과", "worker-done"))):
+            with self.subTest(case=case):
+                self.setUp()
+                wt, folder = self.came_home(**kw)
+                if spoil:
+                    spoil(folder)
+                said = self.back_both(folder)
+                self.assertStays(wt, said, *words)
+                self.assertEqual([w for w in ("결과", "worker-done") if w in said[0]], list(words))
+                self.assertFalse((self.rig.t / "hc-called").exists())   # 정리를 부르지도 않았다
+
+    def test_back_cleanup_failure_changes_nothing(self):
+        def changed(wt):
+            (wt / "src" / "a.py").write_text("고쳤다\n", encoding="utf-8")
+            (wt / "devbrew-keep.txt").write_text("질문을 남겼다", encoding="utf-8")   # 까닭이 둘이어도 한 줄이다
+
+        def taken_over(wt):
+            self.assertEqual(self.rig.ledger("takeover", "--roadmap", ROADMAP, "--session", "session-bbbb2222")[0], 0)
+        for case, spoil, env, words in (   # 리더는 정리의 종료 코드로 다음 일을 고른다 — 정리를 부르지 못했으면 코드가 없다
+                ("고친 파일", changed, {}, ("종료 코드 1", "src/a.py")),
+                ("다른 세션의 표지", taken_over, {}, ("종료 코드 5", "session-bbbb2222")),
+                ("세션 번호를 모른다", None, {"CLAUDE_CODE_SESSION_ID": ""}, ("세션",)),
+                ("장부를 읽지 못한다", lambda wt: self.rig.machine.write_text("깨진 글", encoding="utf-8"), {},
+                 ("종료 코드 3", "기계 상태를 읽지 못했다"))):
+            with self.subTest(case=case):
+                self.setUp()
+                wt, folder = self.came_home()
+                good = self.rig.machine.read_text(encoding="utf-8")
+                if spoil:
+                    spoil(wt)
+                said = self.back_both(folder, env=env)
+                self.rig.machine.write_text(good, encoding="utf-8")
+                self.assertStays(wt, said, *words)
+
+    def test_back_survives_a_cleanup_that_is_cut_off(self):
+        """정리 도중의 Ctrl-C 와 SystemExit — 상태 파일은 그때 이미 다 적혔고 종료 코드는 같다."""
+        site = self.rig.t / "site"   # 앞 Rig 의 폴더도 테스트가 끝날 때까지 남는다
+        site.mkdir()
+        (site / "sitecustomize.py").write_text(   # 배경에서 돌면 SIGINT 를 무시하는 채로 물려받는다
+            "import signal, sys\nsignal.signal(signal.SIGINT, signal.default_int_handler)\n"
+            "signal.signal(signal.SIGUSR1, lambda *a: sys.exit(7))\n", encoding="utf-8")
+        for name in ("INT", "USR1"):
+            with self.subTest(signal=name):
+                self.setUp()
+                wt, folder = self.came_home()
+                seen = self.rig.t / "state-seen"
+                self.leader("cp '%s' '%s'\nkill -%s $PPID\nsleep 1" % (folder / F.STATE_NAME, seen, name), PYTHONPATH=str(site))
+                self.assertStays(wt, self.back_both(folder), {"INT": "KeyboardInterrupt", "USR1": "SystemExit"}[name], "자리", "확인하지 못했다")
+                self.assertEqual(seen.read_bytes(), (folder / F.STATE_NAME).read_bytes())
+
+    def test_back_that_cannot_write_cleans_nothing(self):   # 판정을 적지 못했으면 결과를 아직 쓴 것이 아니다
+        for extra in ((), ("--reported",)):
+            with self.subTest(extra=extra):
+                self.setUp()
+                wt, folder = self.came_home()
+                before = (folder / F.STATE_NAME).read_bytes()
+                folder.chmod(0o555)
+                self.addCleanup(folder.chmod, 0o755)
+                got = self.rig.run("back", "--roadmap", ROADMAP, "--target", TARGET, "--repo", str(self.rig.repo), "--at", LATER, *extra)
+                self.assertEqual((got.returncode, wt.exists(), (folder / F.STATE_NAME).read_bytes()), (3, True, before), got.stdout)
+                self.assertNotIn(self.SEAT, got.stdout)
+                self.assertFalse((self.rig.t / "hc-called").exists())
+                self.assertEqual(len(L.load(self.rig.repo, ROADMAP)["살아 있는 agent"]), 2)
+
+    def test_back_from_an_epic_worktree(self):
+        """`--repo` 가 에픽의 워크트리이고, 담당자의 워크트리는 부른 리더의 산 프로세스가 잠갔다 — 거둔다."""
+        wt, folder = self.came_home()
+        epic = self.rig.t / "epic"
+        self.rig.git("worktree", "add", "-q", "-b", "feature/epic", str(epic))
+        self.rig.git("worktree", "lock", "--reason", "claude agent agent-a1 (pid %d start x)" % os.getpid(), str(wt))
+        got = self.rig.run("back", "--roadmap", ROADMAP, "--target", TARGET, "--repo", str(epic), "--at", LATER, "--reported")
+        self.assertEqual((got.returncode, wt.exists(), epic.exists()), (0, False, True), got.stdout + got.stderr)
+        self.assertEqual([r["이름"] for r in L.load(self.rig.repo, ROADMAP)["살아 있는 agent"]], ["b2"])
+
+    def test_back_says_a_name_it_cannot_print(self):   # 까닭에 든 파일 이름이 UTF-8 이 아니어도 종료 코드가 같다
+        wt, folder = self.came_home()
+        odd = os.fsencode(str(wt / ".claude" / "quality-gates")) + b"/s\xff"
+        try:
+            os.makedirs(odd)
+        except OSError:
+            self.skipTest("이 파일 시스템은 UTF-8 이 아닌 이름을 받지 않는다")
+        with open(odd + b"/result.md", "w", encoding="utf-8") as fh:
+            fh.write("x")
+        self.assertStays(wt, self.back_both(folder))
+
+    def test_back_does_not_guess_the_worker(self):
+        for worker in ("", "-", "a1 · b2", " a1"):   # 보내는 중에 끊겼거나, 이름이 될 수 없는 글이다
+            with self.subTest(worker=worker):
+                self.setUp()
+                wt, folder = self.came_home(worker=worker)
+                if worker == "-":   # 장부의 빈 칸이다 — 이름을 적지 않은 줄의 자리를 거두지 않는다
+                    L.update(self.rig.repo, ROADMAP, SESSION, lambda d: d["살아 있는 agent"][0].update({"이름": "-"}))
+                self.assertStays(wt, self.back_both(folder), "상태 파일", "이름")
+                self.assertFalse((self.rig.t / "hc-called").exists())
+
+    def test_back_cleans_the_worker_it_was_sent_to(self):
+        wt, folder = self.came_home(worker="b2")
+        self.back_both(folder)
+        self.assertEqual((wt.exists(), (wt.parent / "agent-b2").exists()), (True, False))
+
+    def test_back_with_team_target(self):
+        wt, folder = self.came_home(target="t1-plan1")
+        said = self.back_both(folder, target="t1-plan1")
+        self.assertFalse(wt.exists(), said)
+
+    def test_marker_alone_is_not_obtained(self):   # AC23
+        for worker, row in (("", "R1b"), ("a1", "R1e")):
+            with self.subTest(worker=worker):
+                self.setUp()
+                wt, folder = self.came_home(worker=worker, verdict=None)
+                lines = self.next()
+                self.assertEqual((self.row(lines), self.kind(lines)), (row, "돌아옴"))
+                self.assertStays(wt, self.back_both(folder), "결과")
+                rv = self.reviews()[-1]
+                self.assertEqual((rv.stage, rv.result.kind, rv.result.reason, [a.kind for a in rv.asks]),
+                                 ("돌아옴", "얻지 못함", NO_VERDICT, [FAILED]))
+
     def at_cap_rechecks(self):
         """차례 1(첫 리뷰) · 2(좁은 재리뷰 하나) — 재리뷰로 이어짐으로 닫힘. (c2, c3) 를 낸다."""
         c2 = self.code()
@@ -880,6 +1086,333 @@ class TestQgReviewState(unittest.TestCase):
                 self.assertEqual(self.record([{"kind": "return_moved", "value": "옮김"},
                                               {"kind": "handling", "finding": 1, "value": bad}]).returncode, 2, bad)
             self.assertEqual(self.state_bytes(folder), before)
+
+    def fixed(self, commit):
+        return [{"kind": "return_moved", "value": "옮김"},
+                {"kind": "handling", "finding": 1, "value": "고친 커밋 " + commit}]
+
+    def fix_on_another_branch(self) -> str:
+        """고친 커밋을 다른 브랜치에만 두고 리뷰받는 브랜치로 돌아온다."""
+        self.rig.git("checkout", "-q", "-b", "elsewhere")
+        fix = self.code()
+        self.rig.git("checkout", "-q", HEAD)
+        return fix
+
+    def test_record_refuses_when_the_fix_commit_is_not_in_this_checkout(self):
+        folder = self.returned(blocking=[finding("지적 1")], returns=[self.ret(1)])
+        fix = self.fix_on_another_branch()
+        before = self.state_bytes(folder)
+        for given in (fix, fix[:10]):
+            said = "\n".join(self.refused(self.record(self.fixed(given))))
+            self.assertIn(given, said)
+            self.assertIn(self.rig.sha()[:12], said)
+            self.assertEqual(self.state_bytes(folder), before)
+
+    def test_record_accepts_the_new_hash_after_a_rebase(self):
+        self.returned(blocking=[finding("지적 1")], returns=[self.ret(1)])
+        old = self.code()
+        new = self.rig.rewrite_branch()
+        self.refused(self.record(self.fixed(old)))
+        rv, _lines = self.recorded(self.fixed(new))
+        self.assertEqual((rv.blocking[0].handling, rv.stage, rv.close_reason),
+                         ("고친 커밋 " + new, "닫힘", "재리뷰로 이어짐"))
+
+    def all_states(self) -> dict:
+        return {p: p.read_bytes() for p in self.rig.report_root.glob("*/" + F.STATE_NAME)}
+
+    def second_returned(self, *others, **kw) -> str:
+        """차례 1(닫힘) 뒤 차례 2 의 지적 1 이 고친 커밋으로 적혀 있다 — 나머지 지적은 `others`. 그 해시를 낸다."""
+        c2 = self.code()
+        self.put(self.closed_rereview("고친 커밋 " + c2))
+        fix = self.code()
+        self.returned(2, self.c1, c2, site="recheck", blocking=[finding("지적 1", "고친 커밋 " + fix), *others], **kw)
+        return fix
+
+    def test_record_with_input_refuses_when_a_written_fix_is_not_in_this_checkout(self):
+        rebuttal = {"kind": "handling", "finding": 2, "value": "반박 — 설계가 그렇게 정했다"}
+        moved = {"kind": "return_moved", "value": "옮김"}
+        cases = (
+            ("물을 것", (finding("지적 2", "반박 — 설계가 그렇게 정했다"),), {"asks": [ask(UNFIXED, "q-unfixed-1")]},
+             ([item_answer("q-unfixed-1", UNFIXED, "다시 돌려보낸다")], [item_answer("q-unfixed-1", UNFIXED, STOP)])),
+            ("돌려보낼 것", (finding("지적 2"),), {},
+             ([urgent(LEAVE)], [{"kind": "stop_rule", "text": "두 번 뒤 멈춘다"}],
+              [{"kind": "pick", "text": "제안", "from_order": 2, "pick_kind": "고른 제안"}],
+              [{"kind": "return", "worker": "impl-w2", "handling_file": self.handling_file(2)}])),
+            ("돌려보냄", (finding("지적 2", F.RETURNED_AGAIN),), {"returns": [self.ret(1, "옮김"), self.ret(2)]},
+             ([{"kind": "return_moved", "value": "처리 파일 없이 끝남"}], [moved, rebuttal],
+              [moved, dict(rebuttal, finding=1, value="고친 커밋 " + self.c1)])))
+        for label, others, kw, inputs in cases:
+            self.setUp()
+            fix = self.second_returned(*others, **kw)
+            self.rig.git("checkout", "-q", "--detach", self.c1)     # 리뷰받는 브랜치가 아닌 자리
+            before = self.all_states()
+            self.assertEqual(len(before), 2)
+            for items in inputs:
+                with self.subTest(case=label, kind=items[-1]["kind"]):
+                    said = "\n".join(self.refused(self.record(items)))
+                    self.assertIn(fix, said)
+                    self.assertIn(self.c1[:12], said)
+                    self.assertEqual(self.all_states(), before)
+            self.rig.git("checkout", "-q", HEAD)                    # 짝 — 맞는 자리에서는 받는다
+            with self.subTest(case=label, place="리뷰받는 브랜치"):
+                self.ok(self.record(inputs[0]))
+
+    def test_written_fix_after_a_rebase_goes_on_through_a_bare_record(self):
+        with self.subTest(case="옮길 돌려보냄이 있다 — 이미 적힌 해시와 이번 해시가 섞임"):
+            old = self.second_returned(finding("지적 2", F.RETURNED_AGAIN), returns=[self.ret(1, "옮김"), self.ret(2)])
+            new = self.rig.rewrite_branch()
+
+            def both(one, two):
+                return [{"kind": "return_moved", "value": "옮김"}] + [
+                    {"kind": "handling", "finding": n, "value": "고친 커밋 " + h} for n, h in ((1, one), (2, two)) if h]
+
+            said = "\n".join(self.refused(self.record(both(None, old[:9]))))
+            self.assertIn("지적 1 의 " + old, said)
+            self.assertIn("지적 2 의 " + old[:9], said)
+            rv, lines = self.recorded()
+            self.assertEqual([f.handling for f in rv.blocking], [F.NO_HANDLING, F.RETURNED_AGAIN])
+            self.assertIn(OUT_OF_RANGE % old, lines)
+            rv, _lines = self.recorded(both(new, new))
+            self.assertEqual((rv.close_reason, {f.handling for f in rv.blocking}), ("재리뷰로 이어짐", {"고친 커밋 " + new}))
+        with self.subTest(case="닫힌 리뷰 — 다시 돌려보내 새 해시를 받는다"):
+            self.setUp()
+            old = self.code()
+            self.put(self.closed_rereview("고친 커밋 " + old))
+            new = self.rig.rewrite_branch()
+            pick = [{"kind": "pick", "text": "제안", "from_order": 1, "pick_kind": "고른 제안"}]
+            self.refused(self.record(pick))
+            self.recorded()
+            self.assertEqual(self.row(self.next()), "R7d")
+            self.recorded([{"kind": "return", "worker": "impl-w2", "handling_file": self.handling_file(2)}])
+            rv, _lines = self.recorded(self.fixed(new))
+            self.assertEqual((rv.close_reason, rv.blocking[0].handling), ("재리뷰로 이어짐", "고친 커밋 " + new))
+            self.recorded(pick)
+        with self.subTest(case="멈춘 에픽 — 다른 답으로 이어 간다"):
+            self.setUp()
+            old = self.second_returned(finding("지적 2", "반박 — 설계가 그렇게 정했다"), returns=[self.ret(1, "옮김")],
+                                       asks=[ask(UNFIXED, "q-unfixed-1")])
+            self.recorded([item_answer("q-unfixed-1", UNFIXED, STOP)])
+            self.rig.rewrite_branch()
+            again = [item_answer("q-unfixed-1", UNFIXED, "다시 돌려보낸다")]
+            self.refused(self.record(again))
+            rv, _lines = self.recorded()
+            self.assertEqual((rv.close_reason, rv.blocking[0].handling), ("에픽을 멈춤", F.NO_HANDLING))
+            rv, _lines = self.recorded(again)
+            self.assertEqual([f.handling for f in rv.blocking], [F.NO_HANDLING, F.RETURNED_AGAIN])
+            self.assertEqual(self.row(self.next()), "R7d")
+
+    def test_urgent_stop_after_a_rebase_can_go_on(self):
+        """급한 배포로 멈춘 리뷰를 되돌리면 빈 돌려보냄이 두 번째가 된다 — 질문은 에픽을 다시 이은 뒤에만 생긴다."""
+        def stopped():
+            self.setUp()
+            self.returned(blocking=[finding("지적 1"), finding("지적 2")],
+                          returns=[self.ret(1, "처리 파일 없이 끝남"), self.ret(2)])
+            self.recorded([{"kind": "return_moved", "value": "옮김"},
+                           {"kind": "handling", "finding": 1, "value": "고친 커밋 " + self.code()},
+                           {"kind": "handling", "finding": 2, "value": F.NO_HANDLING}])
+            self.recorded([urgent(STOP)])
+            self.rig.rewrite_branch()
+            self.refused(self.record([urgent(LEAVE)]))
+            for _ in range(2):                                       # 두 번 불러도 같다
+                rv, _lines = self.recorded()
+                self.assertEqual((rv.close_reason, rv.asks, [f.handling for f in rv.blocking]),
+                                 ("에픽을 멈춤", [], [F.NO_HANDLING] * 2))
+                self.assertEqual(self.row(self.next()), "R2")
+
+        with self.subTest(case="남기고 간다"):
+            stopped()
+            rv, _lines = self.recorded([urgent(LEAVE)])
+            self.assertEqual((rv.asks, {f.handling for f in rv.blocking}), ([], {F.USER_LEFT}))
+        with self.subTest(case="고친 뒤 간다 — 두 번째 빈 돌려보냄의 질문이 그때 나온다"):
+            stopped()
+            rv, _lines = self.recorded([urgent(FIX)])
+            self.assertEqual((rv.stage, [a.id for a in rv.asks]), ("돌아옴", ["q-unfixed-2"]))
+            self.assertEqual(self.row(self.next()), "R4")
+            rv, _lines = self.recorded([item_answer("q-unfixed-2", UNFIXED, "다시 돌려보낸다")])
+            self.assertEqual((rv.asks, {f.handling for f in rv.blocking}), ([], {F.RETURNED_AGAIN}))
+            self.assertEqual(self.row(self.next()), "R7d")
+        with self.subTest(case="다른 말로 다시 멈춘다 — 그 뒤에도 이어진다"):
+            stopped()
+            rv, _lines = self.recorded([urgent(STOP, "아직 멈춰 두자")])
+            self.assertEqual((rv.close_reason, rv.asks), ("에픽을 멈춤", []))
+            rv, _lines = self.recorded([urgent(LEAVE)])
+            self.assertEqual({f.handling for f in rv.blocking}, {F.USER_LEFT})
+
+    def test_written_unknown_hash_is_reverted_with_input_too(self):
+        self.returned(blocking=[finding("지적 1", "고친 커밋 deadbeef"), finding("지적 2", "반박 — 설계가 그렇게 정했다")],
+                      returns=[self.ret(1, "옮김")], asks=[ask(UNFIXED, "q-unfixed-1")])
+        rv, lines = self.recorded([item_answer("q-unfixed-1", UNFIXED, "다시 돌려보낸다")])
+        self.assertEqual([f.handling for f in rv.blocking], [F.NO_HANDLING, F.RETURNED_AGAIN])
+        self.assertIn(OUT_OF_RANGE % "deadbeef", lines)
+
+    def test_next_without_base_commits_names_the_place_it_looked_at(self):
+        self.put(self.closed_rereview("고친 커밋 " + self.code()))
+        self.rig.git("checkout", "-q", "--detach", self.c1)         # 브랜치는 그대로다 — 자리만 틀렸다
+        lines = self.next()
+        self.assertEqual(self.row(lines), "R7f")
+        self.assertIn("--repo", lines[0])
+        self.assertIn(self.c1[:12], lines[0])
+
+    def test_unknown_hash_is_still_reverted(self):
+        self.returned(blocking=[finding("지적 1")], returns=[self.ret(1)])
+        rv, lines = self.recorded(self.fixed("deadbeef"))
+        self.assertEqual((rv.blocking[0].handling, rv.returns[0].moved), (F.NO_HANDLING, "옮겼으나 범위 밖 커밋"))
+        self.assertIn(OUT_OF_RANGE % "deadbeef", lines)
+
+    # ---- 남긴 지적과 그 뒤의 커밋
+
+    def leave_all(self):
+        return self.recorded([item_answer("q-cap", ASK_KIND_TWO, LEAVE)])
+
+    def test_left_findings_close_when_only_records_changed(self):
+        self.two_max_returned()
+        self.rig.commit({"docs/superpowers/specs/other-design.md": "# 다른 설계\n", "CHANGELOG.md": "# 바뀐 것\n"}, "docs")
+        rv, _lines = self.leave_all()
+        self.assertEqual((rv.stage, rv.close_reason), ("닫힘", "사용자가 남김"))
+        self.assertEqual(self.gate_reasons(), [])
+
+    def test_left_findings_still_recheck_when_code_changed(self):
+        self.two_max_returned()
+        docs = self.rig.commit({"CHANGELOG.md": "# 바뀐 것\n"}, "docs")
+        both = self.rig.commit({"CHANGELOG.md": "# 또\n", "src/a.py": "a = 9\n"}, "code and docs")
+        rv, lines = self.leave_all()
+        self.assertEqual((rv.stage, rv.close_reason), ("닫힘", "재리뷰로 이어짐"))
+        self.assertEqual(self.gate_reasons(), [7])
+        for said in ("\n".join(lines), "\n".join(self.next())):
+            self.assertIn(both[:8], said)
+            self.assertNotIn(docs[:8], said)
+        with self.subTest(case="리뷰받은 코드 커밋을 브랜치에서 뺐다"):
+            self.setUp()
+            self.two_max_returned()
+            self.rig.git("reset", "-q", "--hard", self.base_sha)
+            self.rig.commit({"CHANGELOG.md": "# 바뀐 것\n"}, "docs")
+            rv, _lines = self.leave_all()
+            self.assertEqual((rv.close_reason, self.gate_reasons()), ("재리뷰로 이어짐", [7]))
+
+    def test_a_fixed_finding_always_rechecks(self):
+        fix = self.rig.commit({"CHANGELOG.md": "# 바뀐 것\n"}, "docs")
+        self.returned(blocking=[finding("지적 1", "고친 커밋 " + fix), finding("지적 2", "반박 — 설계가 그렇게 정했다")],
+                      asks=[ask(ASK_KIND_TWO, "q-cap")])
+        rv, _lines = self.leave_all()
+        self.assertEqual([f.handling for f in rv.blocking], ["고친 커밋 " + fix, F.USER_LEFT])
+        self.assertEqual((rv.close_reason, self.gate_reasons()), ("재리뷰로 이어짐", [7]))
+
+    def test_records_only_by_path(self):
+        dirs = ("docs/superpowers/specs/", "docs/superpowers/plans/", str(Path(ROADMAP).parent))
+
+        def only(start, record_dirs=dirs) -> bool:
+            return Q.GitState(self.rig.repo, self.rig.sha(), Q.exclusions(spec=SPEC), start,
+                              record_dirs=record_dirs).records_only
+
+        def move(old, new) -> str:
+            (self.rig.repo / new).parent.mkdir(parents=True, exist_ok=True)
+            self.rig.git("mv", old, new)
+            return "mv"
+
+        self.rig.commit({"src/moved.py": "m = 1\n", "docs/superpowers/plans/tool.md": "t\n"}, "ready")
+        for label, paths, want in (
+                ("계획 폴더", {"docs/superpowers/plans/p.md": "p\n"}, True),
+                ("로드맵 폴더", {str(Path(ROADMAP).parent / "A1.md"): "a\n"}, True),
+                ("어느 폴더의 CHANGELOG · README", {"plugins/x/CHANGELOG.md": "c\n", "README.md": "r\n"}, True),
+                ("다른 로드맵 폴더", {"docs/superpowers/roadmaps/other/A1.md": "a\n"}, False),
+                ("이름이 앞만 같은 폴더", {"docs/superpowers/specs-x/a.md": "x\n"}, False),
+                ("이름이 뒤만 같은 파일", {"docs/MY-README.md": "x\n"}, False),
+                ("한글 이름의 코드", {"src/가.py": "x\n"}, False)):
+            with self.subTest(case=label):
+                start = self.rig.sha()
+                self.rig.commit(paths, label)
+                self.assertIs(only(start), want)
+        for label, old, new in (("코드를 기록 폴더로 옮김", "src/moved.py", "docs/superpowers/specs/moved.py"),
+                                ("기록을 코드 폴더로 옮김", "docs/superpowers/plans/tool.md", "src/tool.md")):
+            with self.subTest(case=label):
+                start = self.rig.sha()
+                move(old, new)
+                self.rig.git("commit", "-q", "-m", label)
+                self.assertFalse(only(start))
+        with self.subTest(case="코드를 바꿨다가 되돌림"):
+            start = self.rig.sha()
+            self.rig.commit({"src/a.py": "a = 7\n"}, "change")
+            self.rig.git("revert", "--no-edit", "HEAD")
+            self.assertFalse(only(start))
+        with self.subTest(case="폴더 목록이 빔"):
+            start = self.rig.sha()
+            self.rig.commit({"README.md": "r2\n"}, "readme")
+            self.assertTrue(only(start, ()))
+            self.rig.commit({"docs/superpowers/plans/p.md": "p2\n"}, "plan")
+            self.assertFalse(only(start, ()))
+            self.assertFalse(only(start, ("", ".", "/")))
+        with self.subTest(case="그 사이 커밋 없음"):
+            self.assertFalse(only(self.rig.sha()))
+        with self.subTest(case="git 이 답하지 못함"), self.assertRaises(Q.GitError):
+            only("0" * 40)
+
+    def test_records_only_with_merge(self):
+        def merged(paths, resolve=None) -> bool:
+            """기본 브랜치에 `paths` 를 커밋해 합친다. `resolve` 는 합치면서 손으로 더한 파일. 기록만 바뀌었다고 읽나."""
+            self.setUp()
+            self.rig.git("checkout", "-q", BASE)
+            self.rig.commit(paths, "trunk")
+            self.rig.git("checkout", "-q", HEAD)
+            self.rig.git("merge", "-q", "--no-ff", "--no-commit", BASE)
+            self.rig.commit(resolve or {}, "merge trunk")
+            self.assertEqual(len(self.rig.git("rev-list", "--merges", self.c1 + "..HEAD").split()), 1)
+            return Q.GitState(self.rig.repo, self.rig.sha(), Q.exclusions(spec=SPEC), self.c1,
+                              record_dirs=("docs/superpowers/plans/",)).records_only
+
+        doc = {"docs/superpowers/plans/p.md": "p\n"}
+        self.assertTrue(merged(doc))
+        self.assertFalse(merged(dict(doc, **{"src/new.py": "n\n"})))        # 머지가 들여온 코드
+        self.assertFalse(merged(doc, {"src/by_hand.py": "h\n"}))           # 머지 커밋이 스스로 더한 코드
+        self.assertFalse(merged(doc, {"src/a.py": "a = 1\n"}))             # 리뷰받은 코드를 기본 브랜치 것으로 되돌린 머지
+
+    def repo_settings(self, *lines):
+        """기본 브랜치의 레포 설정 파일을 둔다 — 해결자는 origin/HEAD 의 판을 읽는다."""
+        self.rig.git("checkout", "-q", BASE)
+        self.rig.commit({".devbrew.md": "\n".join(("---",) + lines + ("---", ""))}, "settings")
+        self.rig.git("update-ref", "refs/remotes/origin/" + BASE, BASE)
+        self.rig.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + BASE)
+        self.rig.git("checkout", "-q", HEAD)
+
+    def test_broken_repo_settings_leave_only_the_roadmap_folder(self):
+        """설정이 깨졌으면 네 명령이 종료 코드의 뜻을 지키고, 까닭을 알리고, 로드맵 폴더만 기록 폴더로 본다."""
+        leave = [item_answer("q-cap", ASK_KIND_TWO, LEAVE)]
+        for label, lines, named in (("틀린 specs_dir", ("specs_dir: ../x",), "../x"),
+                                    ("틀린 plans_dir", ("plans_dir: /abs",), "/abs"),
+                                    ("모르는 키", ("specs_dir: design/", "no_such_key: 1"), "no_such_key")):
+            def told(proc, rc=0):
+                self.assertEqual(proc.returncode, rc, proc.stdout + proc.stderr)
+                self.assertIn(named, proc.stderr)
+                return proc.stdout.splitlines()
+
+            with self.subTest(case=label, changed="기본 설계문서 · 계획 폴더"):
+                self.setUp()
+                self.repo_settings(*lines)
+                self.two_max_returned()
+                self.rig.commit({"docs/superpowers/specs/o.md": "o\n", "docs/superpowers/plans/p.md": "p\n"}, "docs")
+                told(self.record(leave))
+                self.assertEqual(self.reviews()[-1].close_reason, "재리뷰로 이어짐")
+                self.assertEqual(self.row(told(self.rig.run("next", *self.common()))), "R7e")
+                self.assertEqual(told(self.gate(), rc=1)[:1], ["관문 · 닫힘"])
+                self.folder_of(told(self.open("recheck")))
+            with self.subTest(case=label, changed="로드맵 폴더"):
+                self.setUp()
+                self.repo_settings(*lines)
+                self.two_max_returned()
+                self.rig.commit({str(Path(ROADMAP).parent / "A1.md"): "a\n"}, "bundle")
+                told(self.record(leave))
+                self.assertEqual(self.reviews()[-1].close_reason, "사용자가 남김")
+                self.assertEqual(told(self.gate()), ["관문 · 열림"])
+
+    def test_record_folders_come_from_the_repo_settings(self):
+        self.repo_settings("specs_dir: design/", "plans_dir: plan/")
+        self.two_max_returned()
+        self.rig.commit({"design/a.md": "a\n", "plan/b.md": "b\n", str(Path(ROADMAP).parent / "A1.md"): "c\n"}, "docs")
+        rv, _lines = self.leave_all()
+        self.assertEqual((rv.close_reason, self.gate_reasons()), ("사용자가 남김", []))
+        with self.subTest(case="설정에 없는 폴더 — 짝"):
+            self.rig.commit({"docs/superpowers/specs/other.md": "o\n"}, "not a record here")
+            rv, _lines = self.recorded()
+            self.assertEqual(rv.close_reason, "재리뷰로 이어짐")
 
     def test_open_never_moves_previous(self):
         c2 = self.code()
@@ -1435,6 +1968,25 @@ class TestQgReviewState(unittest.TestCase):
                 self.assertTrue(any(x.startswith("리더가 가린다 · ") for x in lines), lines)
                 self.assertIn("처리 파일 없이 끝남", lines[0])
 
+    def test_next_without_alive_does_not_claim_the_worker_ended(self):
+        self.sent()
+        lines = self.next()
+        self.assertEqual((self.row(lines), self.kind(lines)), ("R1e", "돌아옴"))
+        self.assertIn("qg-w1", lines[0])
+        self.assertIn("--alive", lines[0])
+        self.assertEqual(self.kind(self.next("qg-w1")), "기다린다")
+        for label, header, row in (("처리 파일 있음", True, "R7b"), ("처리 파일 없음", False, "R7c")):
+            with self.subTest(case=label):
+                self.setUp()
+                self.returned(blocking=[finding("지적 1")], returns=[self.ret(1)])
+                if header:
+                    self.rig.write_handling(self.handling_file(1), ["1 · 반박"])
+                lines = self.next()
+                self.assertEqual((self.row(lines), self.kind(lines)), (row, "답 적기"))
+                self.assertIn("impl-w1", lines[0])
+                self.assertIn("--alive", lines[0])
+                self.assertEqual(self.kind(self.next("impl-w1")), "기다린다")
+
     def test_reverted_commit_notice(self):
         self.returned(blocking=[finding("지적 1")], returns=[self.ret(1)])
         self.recorded([{"kind": "return_moved", "value": "옮김"},
@@ -1823,8 +2375,9 @@ class TestQgReviewState(unittest.TestCase):
     def test_render_refuses_approval_kind(self):
         proc = self.render("approval")
         self.assertEqual(proc.returncode, 2)
-        for kind in ("pr-body", "return-list", "team-fence"):
-            self.assertIn(kind, proc.stderr)
+        why = proc.stderr.partition(" error: ")[2]   # 거절 문장 — 앞의 사용법 줄은 어떤 인자 오류에나 나온다
+        for part in ("--kind", "approval", "pr-body", "return-list", "team-fence"):
+            self.assertIn(part, why, proc.stderr)
 
     def test_render_no_qg_without_state_is_refused(self):
         proc = self.render("pr-body", "--no-qg")
