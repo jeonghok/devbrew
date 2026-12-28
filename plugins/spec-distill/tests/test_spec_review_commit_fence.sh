@@ -104,10 +104,38 @@ out="$(run "$r/docs/specs/a-design.md" "$r")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_detached: REFUSED" ;; *) no "test_refuses_detached: REFUSED 가 아니다 — $(last "$out")" ;; esac
 assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_detached: HEAD 그대로"
 
+# test_refuses_unread_branch — 브랜치를 읽는 git 이 실패하면 detached HEAD 라 하지 않는다(git 이 모르는 column.branch 값이면 `git branch` 만 실패한다)
+r="$(mkrepo unreadbranch)"; g -C "$r" config column.branch bogus; printf '# A\nmore\n' > "$r/docs/specs/a-design.md"; h0="$(g -C "$r" rev-parse HEAD)"
+g -C "$r" branch --show-current >/dev/null 2>&1 && no "전제(브랜치 읽기): 실패하지 않는다" || ok "전제(브랜치 읽기): 실패한다"
+out="$(run "$r/docs/specs/a-design.md" "$r")"
+assert_eq "$(last "$out")" "spec-commit: REFUSED 브랜치 확인 실패" "test_refuses_unread_branch: 마지막 줄이 읽지 못했다는 판결이다"
+assert_contains "$out" "fatal:" "test_refuses_unread_branch: git 의 말을 보인다"
+assert_not_contains "$out" "detached HEAD" "test_refuses_unread_branch: detached HEAD 라 하지 않는다(양성 짝: test_refuses_detached)"
+assert_contains "$out" "직접 커밋하라: $r/docs/specs/a-design.md" "test_refuses_unread_branch: 손으로 커밋할 경로를 보인다"
+assert_eq "$(g -C "$r" rev-parse HEAD)" "$h0" "test_refuses_unread_branch: HEAD 그대로"
+
 # test_refuses_outside_git
 mkdir -p "$T/plain"; printf '# A\n' > "$T/plain/a-design.md"
 out="$(run "$T/plain/a-design.md" "$T/plain")"
 case "$(last "$out")" in "spec-commit: REFUSED "?*) ok "test_refuses_outside_git: REFUSED" ;; *) no "test_refuses_outside_git: REFUSED 가 아니다 — $(last "$out")" ;; esac
+assert_eq "$(last "$out")" "spec-commit: REFUSED git 저장소가 아니다" "test_refuses_outside_git: 저장소를 찾지 못한 폴더는 저장소가 아니라고 한다"
+
+# test_refuses_rejected_repo — 깨지면: git 이 거부한 저장소의 사용자가 「git 저장소가 아니다」 라는 틀린 까닭을 받는다.
+# 「소유」 는 git 의 시험용 변수로 남의 레포처럼 보게 한다. 그때 git 의 말은 여러 줄인데, 판결은 그래도 마지막 한 줄이다.
+for kind in 판99 소유 깨진워크트리; do
+  r="$(mkrepo "rej-$kind")"; owner=0; said=""
+  case "$kind" in
+    판99) g -C "$r" config core.repositoryformatversion 99; said="found 99" ;;
+    소유) owner=1; said="safe.directory" ;;
+    깨진워크트리) rm -rf "$r/.git"; printf 'gitdir: %s/없는폴더\n' "$T" > "$r/.git"; said="not a git repository: " ;;
+  esac
+  git_says="$(cd "$r" && LC_ALL=C GIT_TEST_ASSUME_DIFFERENT_OWNER="$owner" git rev-parse --show-toplevel 2>&1)" && no "전제(${kind}): git 이 거부하지 않는다" || assert_contains "$git_says" "$said" "전제(${kind}): git 이 거부하고 까닭을 댄다"
+  [ "$kind" != 소유 ] || { [ "$(printf '%s\n' "$git_says" | wc -l | tr -d ' ')" -gt 1 ] && ok "전제(소유): git 의 말이 여러 줄이다" || no "전제(소유): git 의 말이 한 줄이다"; }
+  out="$(GIT_TEST_ASSUME_DIFFERENT_OWNER="$owner" run "$r/docs/specs/a-design.md" "$T")"
+  case "$(last "$out")" in "spec-commit: REFUSED 작업 트리를 확인하지 못했다"*"$said"*) ok "test_refuses_rejected_repo(${kind}): 마지막 줄이 확인하지 못했다는 것과 git 의 말이다" ;; *) no "test_refuses_rejected_repo(${kind}): 마지막 줄이 다르다 — $(last "$out")" ;; esac
+  assert_not_contains "$out" "git 저장소가 아니다" "test_refuses_rejected_repo(${kind}): 저장소가 아니라고 하지 않는다"
+  assert_contains "$out" "직접 커밋하라: $r/docs/specs/a-design.md" "test_refuses_rejected_repo(${kind}): 손으로 커밋할 경로를 보인다"
+done
 
 # test_refuses_untracked — git add 를 하지 않는다: 추적하지 않는 문서는 커밋하지 않고 손 커밋을 보인다
 r="$(mkrepo untracked)"; printf '# N\n' > "$r/docs/specs/n-design.md"; h0="$(g -C "$r" rev-parse HEAD)"

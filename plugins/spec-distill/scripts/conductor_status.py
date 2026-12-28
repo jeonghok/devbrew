@@ -9,7 +9,7 @@ STATUS 는 이 스크립트가 계산해 상태 브랜치에 쓴다. 손으로 �
 `waiting lower-others` 는 다른 세션이 건 질문 창 줄을 내리고 지운 줄을 한 줄씩 낸다(맞추기 명령이 부른다).
 
 가져오는 모듈은 `conductor_branch` · `conductor_ledger` · `conductor_state` · `repo_defaults` · `roadmap_model` ·
-`roadmap_status` · `suite_lock` · `state_path` · `team_status`(남의 고침을 세는 읽기 함수) 다.
+`roadmap_status` · `rules_copy` · `suite_lock` · `state_path` · `team_status`(남의 고침을 세는 읽기 함수) 다.
 `sync` 는 함수 안에서 `leader_seat` 를 가져온다(규칙 사본의 같아짐 · 갈라짐 · 남의 고침 · 확인한 끝 줄이기) — `show` 는 가져오지 않는다.
 """
 from __future__ import annotations
@@ -31,13 +31,12 @@ import conductor_state as cs  # noqa: E402
 import repo_defaults  # noqa: E402
 import roadmap_model  # noqa: E402
 import roadmap_status as RS  # noqa: E402
+import rules_copy  # noqa: E402
 import suite_lock  # noqa: E402
 import team_status as TS  # noqa: E402
 from state_path import state_root  # noqa: E402
 
 STATUS_SECTIONS = ("에픽", "열린 PR", "기다리는 질문", "작업", "안 올린 규칙 고침")
-LEGACY_SECTION = "편지"   # 옛 판이 쓴 현황판의 절 — 읽고 버린다
-LEGACY_AFTER = "작업"     # 그 절이 오던 자리 바로 앞 절
 NONE_LINE = "없음"
 STALE_AFTER = 3600   # 초 — 마지막 계산이 이보다 낡으면 달라진 것이 없어도 다시 쓴다
 OTHER_SESSION = "다른 세션이 이 로드맵의 현황을 쓰고 있다"
@@ -91,8 +90,7 @@ def render_status(status: Status) -> str:
 
 
 def parse_status(text: str) -> Status:
-    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다.
-    다섯째 자리의 옛 「편지」 절은 읽고 버린다(옛 판이 쓴 현황판)."""
+    """꼴이 이 모듈이 쓰는 것과 다르면 StatusError — 남이 쓴 글일 수 있으니 이 밖의 예외는 내지 않는다."""
     if not isinstance(text, str) or not text.endswith("\n") or text.endswith("\n\n"):
         raise StatusError("글이 줄바꿈 하나로 끝나지 않는다")
     lines = text[:-1].split("\n")
@@ -107,8 +105,7 @@ def parse_status(text: str) -> Status:
     if CB.parse_stamp(computed) is None:
         raise StatusError("계산 시각이 달력에 없다")
     sections, i = {}, 4
-    def read_section(name):
-        nonlocal i
+    for name in STATUS_SECTIONS:
         if i + 2 > len(lines) or lines[i] != "" or lines[i + 1] != "## " + name:
             raise StatusError("절 %s 의 자리가 다르다" % name)
         i += 2
@@ -118,12 +115,7 @@ def parse_status(text: str) -> Status:
             i += 1
         if not body:
             raise StatusError("절 %s 에 줄이 없다" % name)
-        return body
-
-    for name in STATUS_SECTIONS:
-        sections[name] = read_section(name)
-        if name == LEGACY_AFTER and i + 1 < len(lines) and lines[i] == "" and lines[i + 1] == "## " + LEGACY_SECTION:
-            read_section(LEGACY_SECTION)
+        sections[name] = body
     if i != len(lines):
         raise StatusError("절 밖에 글이 더 있다")
     return Status(lines[0][len(TITLE_HEAD):], lines[2][len(ROADMAP_HEAD):], computed, m.group(1), m.group(2), sections)
@@ -162,17 +154,28 @@ def scrub(text: str, root) -> str:
 
 # ── 계산 ─────────────────────────────────────────────────────────────────────
 
-def rules_gap(root, roadmap_rel: str, tip: Optional[str]) -> int:
-    """상태 브랜치의 규칙 사본과 기본 브랜치의 그 파일에서 한쪽에만 있는 줄 수(더한 줄 + 뺀 줄). 사본이 없으면 0(J19)."""
+def rules_gap(root, roadmap_rel: str, tip: Optional[str]) -> Optional[int]:
+    """상태 브랜치의 규칙 사본과 기본 브랜치의 그 파일에서 한쪽에만 있는 줄 수(더한 줄 + 뺀 줄). 사본이 없으면 0(J19).
+    어느 쪽이든 읽지 못했거나 기본 브랜치를 찾지 못했으면 None."""
     if tip is None:
         return 0
     path = CB.team_of(root, roadmap_rel).rules
-    mine = CB.read(root, tip, path)
-    if mine is None:
+    mine = rules_copy.at(root, tip, path)
+    if mine.state == rules_copy.STATES[1]:
         return 0
     base = repo_defaults.default_branch(str(root))[0]
-    theirs = (CB.read(root, base, path) if base else None) or ""
-    return sum(1 for d in difflib.ndiff(theirs.splitlines(), mine.splitlines()) if d.startswith(("+ ", "- ")))
+    if base is None:   # 견줄 정본을 모른다 — 정본에 파일이 없는 것과 다르다
+        return None
+    theirs = rules_copy.at(root, base, path)
+    if rules_copy.STATES[2] in (mine.state, theirs.state):
+        return None
+    before = theirs.text or ""
+    return sum(1 for d in difflib.ndiff(before.splitlines(), mine.text.splitlines()) if d.startswith(("+ ", "- ")))
+
+
+def gap_text(gap: Optional[int]) -> str:
+    """`rules_gap` 의 값 → STATUS 의 줄과 `delete` 앞의 줄에 싣는 글."""
+    return "세지 못함(규칙 파일이나 기본 브랜치를 읽지 못함)" if gap is None else "%d줄" % gap
 
 
 def leftovers(root, roadmap_rel: str, tip: Optional[str] = None) -> dict:
@@ -243,7 +246,7 @@ def build_status(root, roadmap_rel: str, session: str, tip: Optional[str], now=N
         when = _local_stamp(sent_at.get(w["담당"], NO_TIME), now) if owner else NO_TIME
         work.append("%s · %s · 담당자 %d · %s" % (scrub(w["종류"], root), scrub(w["이름"], root), 1 if owner else 0, when))
     sections = {"에픽": epics, "열린 PR": prs, "기다리는 질문": asking, "작업": work,
-                "안 올린 규칙 고침": ["%d줄" % rules_gap(root, roadmap_rel, tip)]}
+                "안 올린 규칙 고침": [gap_text(rules_gap(root, roadmap_rel, tip))]}
     for name in STATUS_SECTIONS:
         sections[name] = sections[name] or [NONE_LINE]
     return Status(_title(root, roadmap_rel, team.name, base), roadmap_rel, CB.stamp(now), base[:8], session[:8], sections)
@@ -630,6 +633,10 @@ def suites(root, table: list, me: str, unread: Optional[list] = None) -> list:
             if unread is not None:
                 unread.append(CB.visible(road.name))
             continue
+        if held["owner"] == suite_lock.UNREAD_OWNER:   # 주인이 살았는지 모른다 — 도는 스위트라고 하지 않는다
+            if unread is not None:
+                unread.append(CB.visible(road.name))
+            continue
         if held["held"] and held["busy"]:
             m = HOLD_TIME_RE.fullmatch(held["taken_at"])
             out.append({"roadmap": CB.visible(road.name), "since": m.group(1) if m else NO_TIME})
@@ -814,7 +821,7 @@ def _touch_lines(view: dict) -> list:
         out.append("- 바꾼 파일 겹침: %s — %s %s · 이 로드맵 %s%s" % (r["path"], r["roadmap"], r["theirs"], r["mine"], unchecked(r["unchecked"])))
     for v in view["versions"]:
         n = len(v["holders"])
-        out.append("- 판 번호: %s — 기본 브랜치 %s · %s 을 %s 잡았다(%s) — 먼저 머지되는 쪽이 그 번호, 뒤쪽은 다시 잡는다" % (
+        out.append("- 판 번호: %s — 기본 브랜치 %s · %s 을 %s 잡았다(%s)" % (
             v["name"], v["base"], v["version"], "둘이" if n == 2 else "%d개 브랜치가" % n,
             " · ".join("%s %s" % (who(road), branch) for road, branch in v["holders"])))
     for m in view["moves"]:

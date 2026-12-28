@@ -35,7 +35,7 @@ description: >
   mandatory, and after that the context-build stage calls it whenever it could change an open
   decision or open a new one — one shared research-call limit bounds the total.
 
-  <example>Context: The context-build stage is about to ask the first round question from a seed.
+  <example>Context: The context-build stage is about to ask the first round question from an intent-sync record.
   user: "커버리지 매핑 해줘"
   assistant: "I'll use the coverage-mapper agent to propose derived dimensions and flag neglected ones."</example>
 ---

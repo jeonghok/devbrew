@@ -19,7 +19,6 @@ from roadmap_model import FIELDS, FORBIDDEN, REQUIRED, section_body  # noqa: E40
 from roadmap_render import BUNDLE_FORMAT  # noqa: E402
 from conductor_state import COLUMNS  # noqa: E402
 import legacy_names  # noqa: E402  — 설계문서 머리 키(새 키 · 옛 키)
-from repo_defaults import COUNT_KEYS, DIR_KEYS, TEXT_KEYS  # noqa: E402
 from repo_defaults import KEYS as SETTING_KEYS  # noqa: E402  — 레포 설정의 닫힌 키 집합
 
 DOC = PLUGIN / "references" / "roadmap-ontology.md"
@@ -61,8 +60,8 @@ def frontmatter_keys() -> set:
     return {l.split(":")[0] for l in block.splitlines() if ":" in l}
 
 
-KEYS = (frontmatter_keys() | set(DIR_KEYS) | set(TEXT_KEYS) | set(COUNT_KEYS) | set(SETTING_KEYS)
-        | {"source_brief", "roadmap"} | set(legacy_names.head_keys()))
+KEYS = (frontmatter_keys() | set(SETTING_KEYS) | {"source_brief", "roadmap"}
+        | {legacy_names.HEAD_KEY, legacy_names.OLD_HEAD_KEY})
 
 
 def link_ok(token: str, corpus: str) -> bool:

@@ -432,6 +432,17 @@ class TemplateMatchesConstants(unittest.TestCase):
         self.assertEqual(sorted(tpl.sections), ["가", "나"])
         self.assertEqual(tpl.sections["가"], "## 안")
 
+    def test_headings_inside_a_four_backtick_block_are_not_sections(self):   # 닫히지 않은 물결표 줄은 뒤를 가리지 않는다
+        block = "````md\n```bash\necho hi\n```\n## 안\n- 예시\n````\n"
+        tpl = M.parse_template("# t\n\n## 가\n\n%s\n## 나\n\n~~~\n\n## 다\n" % block)
+        self.assertEqual(sorted(tpl.sections), ["가", "나", "다"])
+        self.assertEqual(tpl.sections["가"], block.strip())
+
+    def test_odd_blocks_hide_no_later_heading(self):
+        for block in (CheckTests.LIST_BLOCK, CheckTests.ONE_LINE):
+            tpl = M.parse_template("# t\n\n## 가\n\n%s\n## 나\n\n```bash\n## 안\n```\n\n## 다\n" % block)
+            self.assertEqual(sorted(tpl.sections), ["가", "나", "다"], block)
+
 
 class Paths(FillRepo):
     def test_read_paths_do_not_create_and_refuse_links(self):
@@ -1039,6 +1050,48 @@ class CheckTests(CheckRepo):
         self.assertEqual(rc, 0, out + err)
         self.assertNotIn("펜스가 닫히지 않았다", out)
 
+    def test_four_backtick_quote_in_review_section(self):   # 네 백틱 블록 안의 세 백틱 줄 하나는 블록을 닫지 않는다
+        valid = "- 리뷰어 원문: %s\n" % self.review
+        quote = "````md\n```text\n### 이 PR 이 고침\n- %s: 예시\n````\n" % M.REVIEWER_DOWN
+        self.write_all(review=valid + quote)
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.write_all(review=valid + quote + "- %s: 사용 한도\n" % M.REVIEWER_DOWN)   # 짝 — 블록 뒤의 보고는 소절 앞의 것으로 읽는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any("사용 한도" in ln and "첫 소절 앞" in ln for ln in out.splitlines()), out)
+
+    def test_four_backtick_quote_of_a_section_head(self):   # 블록 안의 `## 막힘` 은 절이 아니고, 블록 뒤의 절은 절이다
+        text = self.result.read_text(encoding="utf-8")
+        quote = "````md\n```bash\necho hi\n```\n## 막힘\n- 예시\n````\n"
+        self.result.write_text(text.replace("## 막힘\n", quote + "## 막힘\n", 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.result.write_text(text.replace("## 막힘\n", "~~~\n## 막힘\n", 1), encoding="utf-8")   # 닫히지 않은 물결표 줄은 뒤를 가리지 않는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+
+    LIST_BLOCK = "1. 단계\n\n    ```text\n    x\n   ```\n"   # 네 칸 들여 열고 세 칸에서 닫은 블록
+    ONE_LINE = "```x``` 는 값이다\n```text\ny\n```\n"   # 줄 머리의 한 줄 인라인 코드와 보통 블록
+
+    def test_odd_blocks_hide_no_later_section(self):
+        """앞 절에 이런 블록이 있고 뒤 절에 보통 블록이 있어도 절과 키를 다 읽는다."""
+        for after, block in (("## 통합 리뷰\n", self.LIST_BLOCK), ("## 통합 리뷰\n", self.ONE_LINE), ("## 리뷰 뒤 반영\n", self.LIST_BLOCK)):
+            self.write_all()
+            text = self.result.read_text(encoding="utf-8").replace("## 막힘\n", "```text\n예\n```\n\n## 막힘\n", 1)
+            self.result.write_text(text.replace(after, block + after, 1), encoding="utf-8")   # 블록은 앞 절의 맨 끝에 온다
+            rc, out, err = self.check()
+            self.assertEqual(rc, 0, (after, block, out + err))
+
+    def test_unclosed_list_fence_names_its_reason_with_a_later_block(self):   # 뒤 절의 블록과 짝지어 「절이 없다」 고 하지 않는다
+        self.write_all(review="- 리뷰어 원문: %s\n  ```text\n- 다른 말\n" % self.review)
+        text = self.result.read_text(encoding="utf-8")
+        self.result.write_text(text.replace("## 막힘\n", "```text\n예\n```\n\n## 막힘\n", 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 1, out + err)
+        self.assertTrue(any(ln.startswith("- 통합 리뷰: ") and "펜스가 닫히지 않았다" in ln for ln in out.splitlines()), out)
+        self.assertFalse(any(ln.startswith("- 결과 파일: ") for ln in out.splitlines()), out)
+
     def test_blocked_section_is_a_mismatch(self):
         text = self.result.read_text(encoding="utf-8")
         for body in ("- 막힌 곳: 테스트 명령을 모른다\n", "스위트가 멈췄다\n"):
@@ -1055,6 +1108,10 @@ class CheckTests(CheckRepo):
         text = self.result.read_text(encoding="utf-8")
         fenced = "## 리뷰 뒤 반영\n```text\n- 고친 것: 예시\n- 쓴 절: 예시\n```\n"
         self.result.write_text(text.replace("## 리뷰 뒤 반영\n", fenced, 1), encoding="utf-8")
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        nested = "## 리뷰 뒤 반영\n````md\n```text\n- 고친 것: 예시\n```\n- 쓴 절: 예시\n````\n"
+        self.result.write_text(text.replace("## 리뷰 뒤 반영\n", nested, 1), encoding="utf-8")
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
         # 짝 — 펜스 밖이면 겹친 키로 잡힌다
@@ -1263,6 +1320,58 @@ class CheckFetchTests(CheckRepo):
         self.assertIn("「다시 대조」 담당자를 보낸다", lines[1])
         self.assertLess(lines[1].index("먼저 판단"), lines[1].index("「다시 대조」"))   # 기준을 보고 나서 보낸다
         self.assertIn(self.base[:8], lines[1])
+
+    def test_current_ends_says_how_to_set_the_default_branch(self):
+        git(self.w, "remote", "set-head", "origin", "--delete")
+        with self.assertRaises(M.L.Fail) as ctx:
+            M.current_ends(self.w, "feature/a1", False)
+        self.assertEqual(ctx.exception.rc, 3)
+        self.assertIn("git remote set-head origin --auto", str(ctx.exception))
+        rc, out, err = self.check()
+        self.assertEqual((rc, out), (3, ""), err)
+        self.assertIn("git remote set-head origin --auto", err)
+
+    def test_current_ends_without_origin_says_to_add_it(self):
+        git(self.w, "remote", "remove", "origin")
+        with self.assertRaises(M.L.Fail) as ctx:
+            M.current_ends(self.w, "feature/a1", False)
+        self.assertEqual(ctx.exception.rc, 3)
+        self.assertIn("git remote add origin", str(ctx.exception))
+
+    def test_current_ends_reads_a_default_branch_not_named_main(self):
+        git(self.w, "push", "-q", "origin", "origin/main:refs/heads/release/2")
+        git(self.w, "fetch", "-q", "origin")
+        git(self.w, "remote", "set-head", "origin", "release/2")
+        git(self.bare, "symbolic-ref", "HEAD", "refs/heads/release/2")   # 원격의 기본 브랜치도 같다
+        git(self.w, "branch", "origin/release/2", "origin/feature/a1")   # 원격 추적 ref 와 짧은 이름이 같은 로컬 브랜치
+        self.push_from_clone("release/2")
+        old = self.rev("refs/remotes/origin/release/2")
+        tip, base = M.current_ends(self.w, "feature/a1", True)
+        self.assertEqual(tip, self.tip)
+        self.assertEqual(base, self.rev("refs/remotes/origin/release/2"))
+        self.assertNotEqual(base, old)
+
+    def test_default_branch_other_than_the_remotes_is_refused(self):   # 26-RC27
+        git(self.w, "push", "-q", "origin", "origin/main:refs/heads/trunk")
+        git(self.bare, "symbolic-ref", "HEAD", "refs/heads/trunk")
+        for case in ("원격에 옛 이름이 남아 있다", "원격에서 옛 이름이 지워졌다"):
+            with self.subTest(case):
+                rc, out, err = self.check()
+                self.assertEqual((rc, out), (3, ""), err)
+                self.assertIn("trunk", err)
+                self.assertIn("git remote set-head origin --auto", err)
+            git(self.bare, "update-ref", "-d", "refs/heads/main")
+        rc, out, err = self.check(fetch=False)   # 받아 오지 않을 때는 원격에 묻지 않는다
+        self.assertEqual((rc, err), (0, ""), out)
+
+    def test_unanswered_remote_head_is_told_and_goes_on(self):   # 26-RC27
+        git(self.bare, "symbolic-ref", "HEAD", "refs/heads/none")   # 원격이 HEAD 를 대지 않는다
+        rc, out, err = self.check()
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn("main", err)
+        self.assertEqual(len(err.splitlines()), 1, err)
+        git(self.bare, "symbolic-ref", "HEAD", "refs/heads/main")
+        self.assertEqual(self.check()[2], "")   # 짝 — 견주었으면 알림이 없다
 
     def test_git_failure_is_3_not_a_verdict(self):
         git(self.w, "remote", "set-url", "origin", str(self.t / "nowhere.git"))

@@ -10,9 +10,10 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 MC="$ROOT/plugins/spec-distill/scripts/merge_check.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
+Tn="$(printf '%s' "$T" | sed 's#//*#/#g')"   # TMPDIR 끝 `/` 로 생긴 `//` 를 Python 경로처럼 하나로 본다
 CT=""   # 장면 18 이 /tmp 아래에 만드는 호출한 쪽 임시 폴더 — trap 이 함께 지운다
 NG=""   # 장면 19 가 /tmp 아래에 만드는 후보 폴더 — trap 이 함께 지운다
-trap 'chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"; [ -n "$CT" ] && rm -rf "$CT"; [ -n "$NG" ] && rm -rf "$NG"' EXIT
+trap 'chmod -R u+rwX "$T" 2>/dev/null; rm -rf "$T"; [ -n "$CT" ] && rm -rf "$CT"; [ -n "$NG" ] && rm -rf "$NG"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1
 RM="plan/rm/roadmap.md"
 
@@ -194,6 +195,17 @@ assert_eq "$(fo_lines "$out" "합친 사본")" "0" "고쳐짐만: 합친 사본�
 assert_eq "$(fo_lines "$out" "기본 브랜치 사본")" "1" "고쳐짐만: 기본 브랜치 사본의 실패 출력 줄이 하나다"
 assert_contains "$(cat "$(fo_path "$out" "기본 브랜치 사본")" 2>&1)" "AssertionError" "고쳐짐만: 기본 브랜치 사본 파일에 그 단위의 traceback 이 있다"
 
+# 2e — unittest: 함수 안에서 만든 클래스의 새 실패(이름에 `<locals>` 가 든다)도 이미 있던 실패 옆에서 새 실패다
+mkrepo ul; put tests/__init__.py ''
+OLD_T=$'import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.fail("old")'
+put tests/test_y.py "$OLD_T"; push_base
+put tests/test_y.py "$OLD_T"$'\ndef mk():\n    class L(unittest.TestCase):\n        def test_l(self):\n            self.fail("new")\n    return L\nL = mk()'
+branch_with feature/ul
+out="$(mc --branch feature/ul)"; rc=$?
+assert_eq "$rc" "1" "unittest <locals>: 이미 있던 실패 옆의 새 실패 → rc 1"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: tests[^ ]*: test_l \(.*<locals>' "unittest <locals>: 새 실패로 이름이 나온다"
+assert_grep "$out" '^- 양쪽 다 있는 실패 1개: .*test_a ' "unittest <locals>: 원래 있던 실패는 양쪽 다 있는 실패다"
+
 # 2c — 돌지 못한 단위(rc 127 → unrun): 합친 사본에서 못 돈 단위(SILENT_DROP)는 합친 사본 쪽, 기본 브랜치에서
 #      못 돈 단위(BASELINE_UNRUNNABLE)는 기본 브랜치 쪽에 그 출력을 남긴다 — 이름으로 가르지 못해도 왜 못 돌았는지 보인다
 mkrepo un
@@ -274,6 +286,87 @@ out="$(mc --branch feature/se)"; rc=$?
 assert_eq "$rc" "1" "셸: ERROR: 진단 줄이 있어도 양쪽 빨간 단위 안의 새 ✗ 실패 → rc 1"
 assert_contains "$out" "tests/t.sh: b" "셸: 새 실패 이름 b"
 assert_not_contains "$out" "could not reach cache" "셸: ERROR: 진단 줄은 실패 이름이 아니다"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 0개" "셸: 모든 단위를 이름으로 견줬으면 고쳐짐 0 을 수로 보인다"
+
+# 3c — 탐지 경로: 이름으로 견주지 못한 단위가 있고 센 고쳐짐이 없으면 0 이라고 하지 않는다. 다른 단위에서 센 고쳐짐은 그대로 보인다
+mkrepo dn
+put tests/t.sh $'#!/usr/bin/env bash\necho "  ✗ old"\nexit 1'; put tests/u.sh $'#!/usr/bin/env bash\nexit 1'; chmod +x "$W"/tests/*.sh
+push_base
+put tests/t.sh $'#!/usr/bin/env bash\nexit 1'
+branch_with feature/dn
+put tests/t.sh $'#!/usr/bin/env bash\nexit 1'; put tests/u.sh $'#!/usr/bin/env bash\nexit 0'
+resfile jobs/J1/results/implement-1.md "본 실패: tests/u.sh"
+branch_with feature/dn2
+out="$(mc --branch feature/dn)"; rc=$?
+assert_eq "$rc" "4" "탐지 경로 · 이름 없음: rc 4"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다" "탐지 경로 · 이름 없음: 고쳐진 수를 0 으로 적지 않는다"
+out="$(mc --branch feature/dn2 --result jobs/J1/results/implement-1.md)"; rc=$?
+assert_eq "$rc" "4" "탐지 경로 · 다른 단위의 고쳐짐: rc 4"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 1개: tests/u.sh" "탐지 경로 · 다른 단위의 고쳐짐: 센 것은 수와 이름으로 보인다"
+assert_contains "$out" "이름 대조 불가 — 단위 수준만 1개: tests/t.sh" "탐지 경로 · 다른 단위의 고쳐짐: 견주지 못한 단위도 보인다"
+assert_not_contains "$out" "- 알림: 담당자가 결과 파일에 적은 실패" "탐지 경로 · 다른 단위의 고쳐짐: 보인 항목은 본 실패 알림에 들지 않는다"
+
+# 3d — 이름으로 읽지 못한 `FAIL:` · `ERROR:` 줄이 합친 사본에만 있으면 이름이 읽힌 옛 실패 옆에서도 드러난다(rc 4, 새 실패로 세지 않는다)
+NEWLINE='- 이름 대조 불가 — 단위 수준만 1개: .*'
+mkrepo us; put run.sh $'echo "  ✗ old"\necho "ERROR: cannot open $PWD/a b"\nexit 1'; push_base
+put run.sh $'echo "  ✗ old"\necho "ERROR: cannot open $PWD/a b"\necho "FAIL: test_new"\nexit 1'
+resfile jobs/J1/results/implement-1.md "본 실패: test_new"; branch_with feature/us
+put x.txt x; branch_with feature/us-same
+put run.sh $'echo "  ✗ old"\necho "ERROR: log line"'; branch_with feature/us-pass
+put run.sh $'echo "ERROR: log line"'; branch_with feature/us-clean
+out="$(mc --branch feature/us --test-command "bash run.sh" --result jobs/J1/results/implement-1.md)"; rc=$?
+assert_eq "$rc" "4" "읽지 못한 줄(셸): 옛 실패 옆의 새 FAIL: 줄 → rc 4"
+assert_grep "$out" "^${NEWLINE}FAIL: test_new\$" "읽지 못한 줄(셸): 그 줄만 보인다 — 양쪽에 다 있는 줄은 경로가 달라도 들지 않는다"
+assert_contains "$out" "이 브랜치에만 있는 실패 0개" "읽지 못한 줄(셸): 새 실패로 세지 않는다"
+assert_not_contains "$out" "- 알림: 담당자가 결과 파일에 적은 실패" "읽지 못한 줄(셸): 보인 줄의 이름은 본 실패 알림에 들지 않는다"
+out="$(mc --branch feature/us --test-command "bash run.sh" --test-failure-pattern '^  ✗ (.+)$')"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c '이름 대조 불가')" "0 0" "읽지 못한 줄(양의 짝): 실패 이름 정규식을 정했으면 그대로다"
+out="$(mc --branch feature/us-same --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc $(printf '%s\n' "$out" | grep -c '이름 대조 불가')" "0 0" "읽지 못한 줄(양의 짝): 같은 줄이 양쪽에 있으면 알리지 않는다"
+for b in us-pass us-clean; do
+  out="$(mc --branch "feature/$b" --test-command "bash run.sh")"; rc=$?
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -c '이름 대조 불가')" "0 0" "읽지 못한 줄(양의 짝): 합친 사본이 통과했으면 ERROR: 줄은 알리지 않는다(${b})"
+done
+g checkout -q -b feature/us-blank; put run.sh $'echo "  ✗ old"\necho "  ✗ brandnew"\necho "ERROR:  "\nexit 1'; g add -A; g commit -qm blank; g checkout -q trunk
+out="$(mc --branch feature/us-blank --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "1" "머리 뒤가 빈칸뿐인 줄: 옆의 새 실패가 rc 1 그대로다"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: brandnew" "머리 뒤가 빈칸뿐인 줄: 새 실패의 이름이 나온다"
+ODD="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m; from pathlib import Path
+a, b = (Path("/w/base"), Path("/t/b")), (Path("/w/merged"), Path("/t/m"))
+for t in ("ERROR:", "ERROR: ", "FAIL: \t ", "ERROR: \r", "ERROR: \u3000", "ERROR: \x0c", "ERROR: x\r", "ERROR:  x y", "ERROR: /w/merged", "FAIL: /t/m "):
+    res = {"unit_only": []}
+    m.add_unread(res, "u", m.unread_lines((t, *b), ("", *a))); print(len(res["unit_only"]), sorted(res.get("names", {}).values()))' "$ROOT/plugins/spec-distill/scripts" 2>&1)"
+assert_eq "$ODD" "$(printf '%s\n' "0 []" "0 []" "0 []" "0 []" "0 []" "0 []" "1 ['x']" "1 ['x y']" "1 ['<tree>']" "1 ['<tmp>']")" "읽지 못한 줄: 글이 없는 줄은 버리고, 캐리지 리턴 · 빈칸 · 경로만 있는 줄도 읽는다"
+mkrepo uy; put tests/__init__.py ''; put "tests/test-y.py" 'import unittest'
+SPACED=$'\nsetattr(T, "test_b(1, 2)", lambda self: self.fail("spaced"))'
+put tests/test_x.py "$OLD_T"; push_base
+put "tests/test-y.py" $'import unittest\nclass T(unittest.TestCase):\n    def test_b(self):\n        self.fail("new")'; branch_with feature/uy-dash
+put tests/test_x.py "$OLD_T$SPACED"; branch_with feature/uy-space
+out="$(mc --branch feature/uy-dash --test-command "python3 -m unittest tests.test_x tests.test-y")"; rc=$?
+assert_eq "$rc" "1" "unittest: 하이픈이 든 모듈의 새 실패가 옛 실패 옆에 있어도 rc 1"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: test_b \(tests\.test-y\.T' "unittest: 하이픈이 든 모듈의 새 실패 이름"
+out="$(mc --branch feature/uy-space --test-command "python3 -m unittest tests.test_x")"; rc=$?
+assert_eq "$rc" "4" "읽지 못한 줄(unittest): 이름에 빈칸이 든 새 실패가 옛 실패 옆에 있으면 rc 4"
+assert_grep "$out" "^${NEWLINE}FAIL: test_b\(1, 2\) " "읽지 못한 줄(unittest): 그 줄을 보인다"
+out="$(mc --branch feature/uy-space)"; rc=$?
+assert_eq "$rc" "4" "읽지 못한 줄(탐지 경로): 이름에 빈칸이 든 새 실패가 옛 실패 옆에 있으면 rc 4"
+assert_grep "$out" "^${NEWLINE}FAIL: test_b\(1, 2\) " "읽지 못한 줄(탐지 경로): 그 줄을 보인다"
+mkrepo uz; put tests/__init__.py ''; put tests/test_x.py "$OLD_T$SPACED"; push_base
+put tests/test_x.py "$OLD_T"; branch_with feature/uz
+out="$(mc --branch feature/uz)"; rc=$?
+assert_eq "$rc" "0" "읽지 못한 줄(탐지 경로): 기준 사본에만 있으면 rc 0"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다" "읽지 못한 줄(탐지 경로): 기준 사본에만 있으면 고쳐진 수를 0 으로 적지 않는다"
+mkrepo ub; put tests/__init__.py ''; put tests/test_x.py "$OLD_T"
+OK_Z=$'import sys, unittest\nclass T(unittest.TestCase):\n    def test_z(self):\n        self.assertEqual(1, 1)'
+put tests/test_z.py "$OK_Z"$'\nsys.stderr.write("ERROR: log line\\n")'; push_base
+put tests/test_x.py "$OLD_T"$'\n    def test_c(self):\n        self.fail("new")\nimport sys\nsys.stderr.write("ERROR:  \\n")'; branch_with feature/ub
+put tests/test_z.py $'import unittest\nclass T(unittest.TestCase):\n    def test_z(self):\n        self.assertEqual(1, 2)'; branch_with feature/ub-log
+out="$(mc --branch feature/ub)"; rc=$?
+assert_eq "$rc" "1" "머리 뒤가 빈칸뿐인 줄(탐지 경로): 옆의 새 실패가 rc 1 그대로다"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: .*: test_c ' "머리 뒤가 빈칸뿐인 줄(탐지 경로): 새 실패의 이름이 나온다"
+out="$(mc --branch feature/ub-log)"; rc=$?
+assert_eq "$rc" "1" "통과한 기준 단위의 ERROR: 줄: rc 1"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 0개" "통과한 기준 단위의 ERROR: 줄: 고쳐진 실패가 있을 수 없으니 수를 그대로 보인다"
 
 # 4 — test_command(node --test tap) · 목록을 건넨 대조는 고쳐짐을 재지 않았다고 말한다(이름 붙은 고쳐짐은 3 이 잰다)
 mkrepo nd 'test_command: node --test --test-reporter=tap tests/a.test.js\n'
@@ -291,6 +384,115 @@ mkrepo nn 'test_command: bash -c "exit 1"\n'; put a.txt a; push_base; put b.txt 
 out="$(mc --branch feature/nn)"; rc=$?
 assert_eq "$rc" "4" "이름 없는 명령 · 양쪽 빨강 → rc 4"
 assert_contains "$out" "이름 대조 불가 — 단위 수준만" "이름 없는 명령: 단위 수준 공시"
+
+# 5a — 기준 사본의 실패를 이름으로 읽지 못해도 합친 사본에서 읽은 새 실패는 버리지 않는다(정규식 없음)
+OLDPAGE='echo "FAIL: login page renders"'; OLDERR='echo "ERROR: old thing"'
+both_red() {  # both_red <이름> <기준의 본문> <합친 쪽의 본문> [테스트 명령 뒤의 인자…] — out · rc 를 낸다
+  local n="$1" b="$2" m="$3"; shift 3
+  mkrepo "$n"; put run.sh "$b"$'\nexit 1'; push_base
+  put run.sh "$m"$'\nexit 1'; branch_with "feature/$n"
+  out="$(mc --branch "feature/$n" --test-command "bash run.sh" "$@")"; rc=$?
+}
+both_red br-a "$OLDPAGE" "$OLDPAGE"$'\necho "FAIL: test_a (mod.Case.test_a)"'
+assert_eq "$rc" "1" "기준 이름을 못 읽음(unittest): 새 실패 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: test_a (mod.Case.test_a)" "기준 이름을 못 읽음(unittest): 새 실패의 이름"
+assert_grep "$out" '^- 이름 대조 불가 — 단위 수준만 1개: \(test_command\)' "기준 이름을 못 읽음(unittest): 읽지 못한 기준 쪽 실패도 보인다"
+both_red br-b "$OLDERR" "$OLDERR"$'\necho "FAILED tests/x.py::test_new - boom"'
+assert_eq "$rc" "1" "기준 이름을 못 읽음(pytest): 새 실패 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: tests/x.py::test_new" "기준 이름을 못 읽음(pytest): 새 실패의 이름"
+both_red br-seen $'echo "FAIL: tests/x.py::test_old broke"' $'echo "FAIL: tests/x.py::test_old broke"\necho "FAILED tests/x.py::test_old - boom"'
+assert_eq "$rc" "4" "기준 이름을 못 읽음(짝): 기준 출력에 같은 이름이 실패했다는 줄이 있으면 새 실패로 세지 않는다 → rc 4"
+assert_contains "$out" "이 브랜치에만 있는 실패 0개" "기준 이름을 못 읽음(짝): 새 실패 0개"
+assert_grep "$out" '^- 이름 대조 불가.*tests/x\.py::test_old( |$)' "기준 이름을 못 읽음(짝): 읽은 이름을 버리지 않고 보인다"
+both_red br-longer $'echo "FAIL: tests/x.py::test_new_page"' $'echo "FAIL: tests/x.py::test_new_page"\necho "FAILED tests/x.py::test_new - boom"'
+assert_eq "$rc" "1" "기준 이름을 못 읽음: 더 긴 다른 이름이 든 줄은 같은 이름이 아니다 → rc 1"
+i=0
+for okline in "test_a (mod.Case.test_a) ... ok" "ok 3 - test_a (mod.Case.test_a)" "  ✓ test_a (mod.Case.test_a)" \
+  "test_a (mod.Case.test_a)" "test_a (mod.Case.test_a) ... skipped" "PASS: test_a (mod.Case.test_a)" \
+  "test_a (mod.Case.test_a) ... ERROR:root:retrying"; do
+  i=$((i + 1))
+  both_red "br-ok$i" "echo '$okline'"$'\n'"$OLDPAGE" "$OLDPAGE"$'\necho "FAIL: test_a (mod.Case.test_a)"'
+  assert_eq "$rc" "1" "기준 이름을 못 읽음: 기준에서 실패했다는 줄이 아니면 이름이 있어도 새 실패다 → rc 1(${okline})"
+done
+for okline in "tests/x.py::test_new PASSED [ 50%]" "PASSED tests/x.py::test_new" "[gw0] [ 50%] PASSED tests/x.py::test_new" \
+  "ERROR: not found: /w/tests/x.py::test_new" "ERROR: file or directory not found: tests/x.py::test_new" \
+  "tests/x.py::test_new ERROR retrying" "ERROR: found no collectors for /w/tests/x.py::test_new" "ERROR: no such test: tests/x.py::test_new" \
+  "ERROR: tests/x.py::test_new not found" "tests/x.py::test_new PASSED, 0 FAILED" \
+  "FAIL: tests/x.py::test_new[a]" "FAIL: tests/x.py::test_new-2" "tests/x.py::test_new[a] FAILED"; do
+  i=$((i + 1))
+  both_red "br-ok$i" "echo '$okline'"$'\n'"$OLDPAGE" "$OLDPAGE"$'\necho "FAILED tests/x.py::test_new - boom"'
+  assert_eq "$rc" "1" "기준 이름을 못 읽음: 기준에서 실패했다는 줄이 아니면 이름이 있어도 새 실패다 → rc 1(${okline})"
+done
+for badline in "tests/x.py::test_new FAILED [ 50%]" "[gw0] [ 50%] FAILED tests/x.py::test_new" "tests/x.py::test_new ... ERROR" \
+  "ERROR: tests/x.py::test_new"; do
+  i=$((i + 1))
+  both_red "br-bad$i" "echo '$badline'"$'\n'"$OLDPAGE" "$OLDPAGE"$'\necho "FAILED tests/x.py::test_new - boom"'
+  assert_eq "$rc" "4" "기준 이름을 못 읽음(짝): 결과 자리에 실패 낱말이 있으면 새 실패로 세지 않는다 → rc 4(${badline})"
+done
+both_red br-page $'echo "  FAIL: login page"' $'echo "  FAIL: login page"\necho "  ✗ login"'
+assert_eq "$rc" "1" "기준 이름을 못 읽음: 빈칸으로 이어지는 더 긴 이름은 같은 이름이 아니다 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: login" "빈칸으로 이어지는 더 긴 이름: 새 실패의 이름"
+both_red br-notest 'echo "ERROR: no such test: tests/new.sh"' 'echo "FAILED tests/new.sh"' --test-failure-pattern '^FAILED (.+)$'
+assert_eq "$rc" "1" "정규식을 정했을 때: 기준에 그 테스트가 없다는 줄은 실패했다는 줄이 아니다 → rc 1"
+both_red br-indent 'echo "  ✗ a"' $'echo "  ✗ a"\necho "  FAIL: b"'
+assert_eq "$rc" "4" "양쪽 다 실패: 합친 쪽에만 있는 들여쓴 FAIL: 줄 → rc 4"
+assert_grep "$out" '^- 이름 대조 불가.*FAIL: b$' "양쪽 다 실패: 들여쓴 FAIL: 줄을 보인다"
+both_red br-tally $'echo "  ✗ a"\necho "FAIL: 1"' $'echo "  ✗ a"\necho "FAIL: 2"'
+assert_eq "$rc" "4" "양쪽 다 실패: 늘어난 집계는 버리지 않는다 → rc 4"
+both_red br-line "$OLDPAGE" "$OLDPAGE"$'\necho "FAIL: other page renders"'
+assert_eq "$rc" "4" "양쪽 다 이름을 못 읽음: rc 4"
+assert_grep "$out" '^- 이름 대조 불가.*FAIL: other page renders$' "양쪽 다 이름을 못 읽음: 합친 사본에만 있는 줄을 보인다"
+both_red br-mless $'echo "FAILED tests/x.py::test_old - boom"' 'echo crashed'
+assert_eq "$rc" "4" "합친 쪽만 이름을 못 읽음: rc 4"
+assert_grep "$out" '^- 이름 대조 불가.*tests/x\.py::test_old' "합친 쪽만 이름을 못 읽음: 기준에서 읽은 이름을 버리지 않는다"
+both_red br-pat 'echo crashed' 'echo "BAD: beta"' --test-failure-pattern '^BAD: (.+)$'
+assert_eq "$rc" "1" "정규식을 정했을 때도 기준 이름을 못 읽었다고 새 실패를 버리지 않는다 → rc 1"
+assert_contains "$out" "이 브랜치에만 있는 실패 1개: beta" "정규식을 정했을 때: 새 실패의 이름"
+mkrepo br-pass; put run.sh "$OLDPAGE"$'\nexit 1'; push_base; put run.sh 'echo "FAILED tests/x.py::test_new - boom"'; branch_with feature/br-pass
+out="$(mc --branch feature/br-pass --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "1" "합친 사본이 종료 코드 0 이어도 읽은 실패 이름은 버리지 않는다 → rc 1"
+mkrepo br-odd; put run.sh 'echo "FAIL: 0"'; push_base
+put run.sh $'echo "FAIL: 0"\necho "ERROR: log line"\necho "FAIL: test_new"'; branch_with feature/br-odd
+put run.sh $'echo "FAIL: 0"\necho "ERROR: log line"'; branch_with feature/br-odd-same
+out="$(mc --branch feature/br-odd --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "4" "합친 사본이 종료 코드 0 인데 새 FAIL: 줄을 냈으면 rc 4"
+assert_grep "$out" '^- 이름 대조 불가 — 단위 수준만 1개: .*FAIL: test_new$' "종료 코드 0 의 새 FAIL: 줄: 그 줄만 보인다(ERROR: 로그 줄은 아니다)"
+out="$(mc --branch feature/br-odd-same --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "0" "종료 코드 0 의 FAIL: 줄(짝): 기준 사본에도 있는 줄이면 rc 0"
+mkrepo br-in; put run.sh 'exit 0'; push_base; put run.sh 'echo "  FAIL: b"'; branch_with feature/br-in
+out="$(mc --branch feature/br-in --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "4" "종료 코드 0 의 들여쓴 FAIL: 줄 → rc 4"
+assert_grep "$out" '^- 이름 대조 불가 — 단위 수준만 1개: .*FAIL: b$' "종료 코드 0 의 들여쓴 FAIL: 줄을 보인다"
+mkrepo br-zero; put run.sh $'echo "FAIL: 1"\nexit 1'; push_base
+put run.sh 'echo "FAIL: 0"'; branch_with feature/br-zero; put run.sh 'echo "FAIL: 0 / 12"'; branch_with feature/br-zero-of
+put run.sh 'echo "FAIL:   0"'; branch_with feature/br-zero-pad
+put run.sh 'echo "FAIL: 0 pages rendered"'; branch_with feature/br-zero-name
+for b in br-zero br-zero-of br-zero-pad; do
+  out="$(mc --branch "feature/$b" --test-command "bash run.sh")"; rc=$?
+  assert_eq "$rc" "0" "종료 코드 0 의 실패 0 집계는 실패 줄이 아니다 → rc 0($b)"
+done
+out="$(mc --branch feature/br-zero-name --test-command "bash run.sh")"; rc=$?
+assert_eq "$rc" "4" "실패 0 집계(짝): 0 으로 시작하는 실패 글은 버리지 않는다 → rc 4"
+# 5b — 탐지 경로도 같다: 기준 단위의 실패를 이름으로 읽지 못했을 때
+mkrepo bu; put tests/__init__.py ''
+SPACED_ONLY=$'import unittest\nclass T(unittest.TestCase):\n    pass\nsetattr(T, "test_b(1, 2)", lambda self: self.fail("spaced"))'
+put tests/test_x.py "$SPACED_ONLY"; push_base
+put tests/test_x.py "$SPACED_ONLY"$'\nsetattr(T, "test_c", lambda self: self.fail("new"))'; branch_with feature/bu
+out="$(mc --branch feature/bu)"; rc=$?
+assert_eq "$rc" "1" "탐지 경로 · 기준 이름을 못 읽음: 새 실패 → rc 1"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: .*: test_c ' "탐지 경로 · 기준 이름을 못 읽음: 새 실패의 이름"
+mkrepo bs; put tests/t.sh $'#!/usr/bin/env bash\necho "case a FAILED"\nexit 1'; chmod +x "$W/tests/t.sh"; push_base
+put tests/t.sh $'#!/usr/bin/env bash\necho "  ✗ a"\necho "  ✗ b"\nexit 1'; branch_with feature/bs
+out="$(mc --branch feature/bs)"; rc=$?
+assert_eq "$rc" "1" "탐지 경로(셸) · 기준 이름을 못 읽음: 새 실패 → rc 1"
+assert_grep "$out" '^- 이 브랜치에만 있는 실패 1개: tests/t\.sh: b$' "탐지 경로(셸): 기준에서도 실패했다는 이름은 세지 않는다"
+assert_grep "$out" '^- 이름 대조 불가.*tests/t\.sh.*: a( |$)' "탐지 경로(셸): 세지 않은 이름도 보인다"
+
+mkrepo bn; put tests/t.sh $'#!/usr/bin/env bash\nexit 127'; chmod +x "$W/tests/t.sh"; push_base
+put tests/t.sh $'#!/usr/bin/env bash\necho "  ✗ brandnew"\nexit 1'; branch_with feature/bn
+out="$(mc --branch feature/bn)"; rc=$?
+assert_eq "$rc" "4" "탐지 경로 · 기준 단위가 못 돌았다: rc 4"
+assert_grep "$out" '^- 이름 대조 불가.*tests/t\.sh.*brandnew' "탐지 경로 · 기준 단위가 못 돌았다: 합친 쪽에서 읽은 이름을 보인다"
 
 # 6 — test_failure_pattern 이 이긴다
 mkrepo pt 'test_command: bash run.sh\ntest_failure_pattern: "^BAD: (.+)$"\n'
@@ -436,7 +638,16 @@ out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "5" "프로세스 번호 없는 주인(사람 · 다른 도구가 쓴 잠금)은 오래돼도 훔치지 않는다 → rc 5"
 assert_contains "$out" "r2a-plan2-impl" "그 주인을 보인다"
 assert_eq "$(cat "$LOCKD/owner")" "r2a-plan2-impl 2026-10-19 08:07" "남의 잠금을 그대로 둔다"
+assert_not_contains "$out" "다른 스위트가 도는 중" "주인이 살았는지 모르는 잠금을 도는 중이라고 하지 않는다(번호 없는 주인)"
+printf '\377\376 x\n' > "$LOCKD/owner"; touch -t 202610190807 "$LOCKD"
+out="$(mc --branch feature/ut)"; rc=$?
+assert_eq "$rc" "5" "읽지 못한 주인 기록 → rc 5"
+assert_not_contains "$out" "다른 스위트가 도는 중" "읽지 못한 주인 기록: 다른 스위트가 도는 중이라고 하지 않는다"
+assert_contains "$out" "UnicodeDecodeError" "읽지 못한 주인 기록: 까닭을 보인다"
+assert_contains "$out" "$LOCKD" "읽지 못한 주인 기록: 사람이 볼 잠금 폴더를 댄다"
 printf '%s x\n' "$$" > "$LOCKD/owner"
+out="$(mc --branch feature/ut)"
+assert_contains "$out" "다른 스위트가 도는 중" "양의 짝: 산 주인이면 도는 중이라고 한다"
 out="$(cd "$W" && python3 "$MC" run --roadmap "$RM" --no-fetch --branch feature/ut --wait 1 2>&1)"; rc=$?
 assert_eq "$rc" "5" "--wait 안에 못 잡으면 rc 5"
 assert_contains "$out" "기다린다(줄)" "--wait 는 줄을 선다고 알린다"
@@ -495,6 +706,42 @@ assert_eq "$rc" "0" "주인 기록 실패: 사본 만들기가 끝까지 간다"
 assert_contains "$out" "copies True True" "주인 기록 실패: 사본 둘이 만들어진다"
 assert_eq "$(grep -c '잠금' "$T/own-fails.err")" "2" "주인 기록 실패: 사본마다 경고 한 줄"
 assert_eq "$(wc -l < "$T/own-fails.err" | tr -d ' ')" "2" "주인 기록 실패: 경고 밖의 표준 오류는 없다"
+# 9d — git 이 지우지 못한 사본: 폴더가 남았으면 경로를 대고 prune 을 권하지 않는다. 폴더를 지웠으면 prune 을 안내한다(양의 짝)
+drop_broken() {  # drop_broken <실행 폴더> <shut|nogit> — 사본을 만들어 망가뜨리고 drop_copy 를 부른다. 권한은 어느 경우든 되돌린다
+  python3 -c 'import pathlib, sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
+root, work = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+d = work / "merged"; shut = d / "shut"
+rc, _o, err = m.git(root, "worktree", "add", "--detach", str(d), "HEAD")
+assert rc == 0, err
+m.owner_record.record("own", d, purpose="merge-check")
+if sys.argv[4] == "nogit":
+    (d / ".git").write_text("gitdir: /no-such-dir\n", encoding="utf-8")
+    m.drop_copy(root, d, work)
+else:
+    shut.mkdir(); (shut / "f").write_text("x", encoding="utf-8"); shut.chmod(0)
+    try:
+        m.drop_copy(root, d, work)
+    finally:
+        shut.chmod(0o755)' "$ROOT/plugins/spec-distill/scripts" "$W" "$1" "$2"
+}
+if [ "$(id -u)" != 0 ]; then
+  out="$(drop_broken "$T/stuck" shut 2>&1)"; rc=$?
+  assert_eq "$rc $([ -d "$T/stuck/merged" ] && echo 남음)" "0 남음" "지우지 못한 사본: 준비 — 폴더가 남았다"
+  assert_contains "$out" "$Tn/stuck/merged" "지우지 못한 사본: 남은 경로를 댄다"
+  assert_not_contains "$out" "prune" "지우지 못한 사본: prune 을 권하지 않는다"
+  assert_eq "$(git -C "$W" config --local --get devbrew.worktree.merged.purpose)" "merge-check" "지우지 못한 사본: 폴더가 남았으면 주인 기록도 남긴다"
+  rm -rf "$T/stuck"; git -C "$W" worktree prune
+  git -C "$W" config --remove-section devbrew.worktree.merged
+else
+  echo "  - 건너뜀(root): 지울 수 없는 폴더를 만들지 못한다"
+fi
+out="$(drop_broken "$T/nogit" nogit 2>"$T/nogit.err")"; rc=$?
+assert_eq "$rc $([ -e "$T/nogit/merged" ] || echo 없음)" "0 없음" "폴더만 지운 사본: 준비 — 폴더가 없다"
+assert_contains "$out" "git worktree prune" "폴더만 지운 사본: 남은 등록을 지우는 명령을 안내한다"
+assert_contains "$(cat "$T/nogit.err")" "fatal: not a git repository" "관리 이름을 읽지 못함: git 의 사유를 보인다"
+assert_not_contains "$(cat "$T/nogit.err")" "지우지 못했다" "관리 이름을 읽지 못함: 주인 기록을 지우지 못했다고 하지 않는다"
+assert_eq "$(owner_keys)" "" "관리 이름을 읽지 못함: 주인 기록은 경로로 찾아 지웠다"
+git -C "$W" worktree prune
 g remote set-head origin -d
 out="$(mc --branch feature/ut)"; rc=$?
 assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
@@ -596,23 +843,27 @@ assert_eq "$rc $(printf '%s\n' "$out" | grep -c "^- 시험한 커밋: ")" "0 1" 
 
 # 10 — names_in: 알려진 모양 · 모양 없음
 NAMES="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
-for t in ("FAILED a.py::t1 - x", "FAIL: t2 (m.C)", "not ok 3 - t3", "  ✗ t4", "ERROR x.py::t5 - e", "nothing here"):
+for t in ("FAILED a.py::t1 - x", "FAIL: t2 (m.C)", "not ok 3 - t3", "  ✗ t4", "ERROR x.py::t5 - e", "nothing here",
+          "ERROR: 설정을 읽지 못했다", "ERROR: test_a (mod.Case)", "FAIL: test_b (mod.Case.test_b)",
+          "FAIL: test_l (mod.mk.<locals>.L)", "FAIL: dm ()", "FAIL: test_c (tests.test-y.T)"):
     print(sorted(m.names_in(t, None)[0]), m.names_in(t, None)[1])' "$ROOT/plugins/spec-distill/scripts")"
-assert_eq "$NAMES" "$(printf "%s\n" "['a.py::t1'] pytest" "['t2 (m.C)'] unittest" "['t3'] tap" "['t4'] ✗ 표시" "['x.py::t5'] pytest" "[] None")" "names_in: 알려진 모양 넷과 모양 없음"
+assert_eq "$NAMES" "$(printf "%s\n" "['a.py::t1'] pytest" "['t2 (m.C)'] unittest" "['t3'] tap" "['t4'] ✗ 표시" "['x.py::t5'] pytest" "[] None" \
+  "[] None" "['test_a (mod.Case)'] unittest" "['test_b (mod.Case.test_b)'] unittest" \
+  "['test_l (mod.mk.<locals>.L)'] unittest" "['dm ()'] unittest" "['test_c (tests.test-y.T)'] unittest")" "names_in: 알려진 모양 넷과 모양 없음 · unittest 의 꼴이 아닌 ERROR: 줄은 이름이 아니다"
 MIXED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
 n, s = m.names_in("FAILED a.py::t1 - x\nnot ok 3 - t3\n  ✗ t4", None); print(sorted(n), s)' "$ROOT/plugins/spec-distill/scripts")"
 assert_eq "$MIXED" "['a.py::t1', 't3', 't4'] pytest · tap · ✗ 표시" "names_in: 한 출력에 섞인 알려진 꼴을 전부 센다"
 # 10b — 러너별 모양: 셸은 ✗ · FAIL: · tap 만, 모르는 러너는 이름을 뽑지 않는다
 SHAPED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m
-t = "ERROR: diag\n  ✗ a\nFAIL: b\nnot ok 1 - c\nFAILED x.py::d - e"
+t = "ERROR: diag\n  ✗ a\nFAIL: b (m.C)\nnot ok 1 - c\nFAILED x.py::d - e"
 for r in ("shell", "pytest", "unittest", "jest"):
     print(r, sorted(m.names_in(t, shapes=m.RUNNER_SHAPES.get(r, ()))[0]))' "$ROOT/plugins/spec-distill/scripts")"
-assert_eq "$SHAPED" "$(printf "%s\n" "shell ['a', 'b', 'c']" "pytest ['x.py::d']" "unittest ['b', 'diag']" "jest []")" "names_in: 러너별 모양만 쓴다"
+assert_eq "$SHAPED" "$(printf "%s\n" "shell ['a', 'b (m.C)', 'c']" "pytest ['x.py::d']" "unittest ['b (m.C)']" "jest []")" "names_in: 러너별 모양만 쓴다"
 # 10c — 두 사본의 경로 글자: 같은 실패가 사본 · 임시 폴더 경로 때문에 새 실패로 갈리지 않는다(양성 짝: 자리표시 없이는 갈린다)
 NEUT="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import merge_check as m; from pathlib import Path
 w = Path("/w/run-1")
 def side(s):
-    return "FAILED a.py::t - x\nERROR: cannot open %s/%s/f\n  ✗ tmp %s/tmp-%s/x" % (w, s, w, s)
+    return "FAILED a.py::t - x\nERROR: test_f (m.C) [%s/%s/f]\n  ✗ tmp %s/tmp-%s/x" % (w, s, w, s)
 raw = sorted(m.names_in(side("merged"), None)[0] - m.names_in(side("base"), None)[0])
 neu = sorted(m.names_in(m.neutral(side("merged"), w / "merged", w / "tmp-merged"), None)[0]
              - m.names_in(m.neutral(side("base"), w / "base", w / "tmp-base"), None)[0])
@@ -847,12 +1098,19 @@ out="$(SUITE_ONLY_FAILED_FILE="$T/stale-list" MC_LOG="$T/nf.log" mc --branch fea
 assert_eq "$rc" "1" "이름 없는 실패: rc 1"
 assert_contains "$out" "(test_command) 전체 — 이름 대조 불가 — 단위 수준만" "이름 없는 실패: 단위 수준 새 실패"
 assert_contains "$out" "기준 사본은 전부 돌렸다" "이름 없는 실패: 기준 사본을 전부 돌렸다고 알린다"
-assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) 0개" "이름 없는 실패: 전부 돈 기준 사본으로 고쳐짐을 센다"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다" "이름 없는 실패: 합친 사본의 이름을 모르면 고쳐진 수를 0 으로 적지 않는다"
 assert_eq "$(logn "$T/nf.log" base)" "1" "이름 없는 실패: 기준 사본에서 한 번 돌았다"
 assert_eq "$(logn "$T/nf.log" merged)" "1" "이름 없는 실패: 합친 사본에서 한 번 돌았다"
 assert_eq "$(logcol2 "$T/nf.log" base)" "" "이름 없는 실패: 기준 사본을 전부 돌 때도 호출한 쪽 목록 변수를 빼고 돈다"
 assert_eq "$(logcol2 "$T/nf.log" merged)" "" "이름 없는 실패: 합친 사본도 호출한 쪽 목록 변수를 빼고 돈다"
 assert_eq "$(headline "$out" feature/nf "과 기본 브랜치 사본을 돌렸다 — 기본 브랜치 사본은 목록 없이 전부 돌렸다")" "1" "이름 없는 실패: 머리 줄이 기본 브랜치 사본을 전부 돌렸다고 말한다"
+# 15b — 기준 사본에는 이름이 있는데 합친 사본의 이름을 읽지 못했다(두 쪽 다 이름이 있을 때 수가 나오는 짝은 3 이다)
+mkrepo nh 'test_command: bash run.sh\n'
+put run.sh $'echo "  ✗ old"\nexit 1'; push_base
+put run.sh 'exit 1'; branch_with feature/nh
+out="$(mc --branch feature/nh)"; rc=$?
+assert_eq "$rc" "4" "한쪽만 이름 없음: rc 4"
+assert_contains "$out" "기본 브랜치에만 있는 실패(고쳐짐) — 재지 않았다" "한쪽만 이름 없음: 고쳐진 수를 0 으로 적지 않는다"
 
 # 16 — AC24: 대상 경로를 뺀 이름 — 러너가 목록을 버리고 기준 사본을 전부 돈다
 mkrepo rb 'test_command: bash tools/suite/run-all.sh\ntest_failure_pattern: "^FAILED [^:]+: (.+)$"\n'
@@ -1116,7 +1374,6 @@ import merge_check as m
 rc, out = m.run_command("printf \"<%s>\" \"$PYTHONPYCACHEPREFIX\"", Path(sys.argv[2]), Path(sys.argv[2]) / "side-tmp")
 print(out.split("\n")[0])' "$ROOT/plugins/spec-distill/scripts" "$T" )
 }
-Tn="$(printf '%s' "$T" | sed 's#//*#/#g')"   # TMPDIR 끝 `/` 로 생긴 `//` 를 Python 경로처럼 하나로 본다
 assert_eq "$(pyc_probe unset)" "<$Tn/side-tmp/pycache>" "pycache: 테스트 명령의 캐시 자리는 사본 임시 폴더 아래다"
 assert_eq "$(pyc_probe empty)" "<$Tn/side-tmp/pycache>" "pycache: 빈 값은 정하지 않은 것으로 본다"
 assert_eq "$(pyc_probe /x/mine)" "</x/mine>" "pycache: 사용자가 정한 값은 그대로다"

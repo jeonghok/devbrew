@@ -92,26 +92,16 @@ class Procedure(unittest.TestCase):
         self.assertNotIn("conductor_branch.py", step(4))
         self.assertIn(CS.OWN_EDITS.split(" %d")[0], whole)   # 코드 상수의 앞부분 — 걸음 1 의 문장이 show 가 내는 글자와 묶인다
 
-    def test_conducting_toc_says_leaders_can_talk_and_letters_are_gone(self):   # AC8 — §1.2 표
+    def test_conducting_toc_says_leaders_can_talk(self):   # AC8 — §1.2 표
         toc = (PLUGIN / TOC.TOC_REL).read_text(encoding="utf-8")
         for s in ADDED:                                                                     # 사용자가 정한 글자 그대로
             self.assertEqual(toc.count(s), 1, s)
         refs = PLUGIN / "references"
-        gone = {"conducting.md": ("편지", "온 글이 있을 때"),
-                "conducting-step-1.md": ("온 글", "받음 줄"),
-                "conductor-state-branch.md": ("편지", "inbox", "received.md", "conductor_mail", "온 글", "수 넷", "세 묶음", "`send`", "`ack`"),
-                "redecompose.md": ("편지",),
-                "roadmap-ontology.md": ("편지", "받음 줄"),
-                "team-files.md": ("inbox/", "편지", "received.md")}
-        for name, words in gone.items():
-            text = (refs / name).read_text(encoding="utf-8")
-            for w in words:
-                self.assertNotIn(w, text, (name, w))
         kept = {"conducting-step-4.md": ("그동안 온 글은 닿지 않았을 수 있다",),                   # hc 로 들어온 글
                 "conductor-dispatch.md": ("꼬리표가 붙어 들어온 글은 담당자의 알림이다",),
                 "team-files.md": ("**받음 줄.** 통과하면",),                                       # 결과 대조의 받음 줄
                 "conducting-team.md": ("결과 대조 · 받음 줄",),
-                "conductor-state-branch.md": ("STATUS 는 원격에 올라간다 — secret 을 적지 않는다",   # 보안 갈래(P21)
+                "conductor-state-branch.md": ("STATUS 는 원격에 올라간다 — secret 을 적지 않는다",   # 보안 갈래
                                               "스크립트는 secret 의 꼴을 가려내지 않는다"),
                 "redecompose.md": ("다른 로드맵에 알릴 일(예약 파일 · 머지 순서)은 그 로드맵의 리더 세션에 알린다.",)}
         for name, phrases in kept.items():
@@ -120,7 +110,7 @@ class Procedure(unittest.TestCase):
                 self.assertIn(s, text, (name, s))
 
 
-NEW_MODULES = {"conductor_branch.py", "conductor_status.py", "leader_seat.py"}   # leader_seat — S13
+NEW_MODULES = {"conductor_branch.py", "conductor_status.py", "leader_seat.py", "rules_copy.py"}   # leader_seat — S13
 
 
 def closure(start: str, top_only: bool = False, scripts=None) -> set:
@@ -165,7 +155,7 @@ class Closure(unittest.TestCase):   # J41 — 상태 계산은 새 모듈을 가
             self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, set())   # 심기 전에는 비어 있다
             path = copy / "roadmap_status.py"
             path.write_text("import conductor_status\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
-            self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, {"conductor_status.py", "conductor_branch.py", "leader_seat.py"})
+            self.assertEqual(closure("roadmap_status.py", scripts=copy) & NEW_MODULES, {"conductor_status.py", "conductor_branch.py", "leader_seat.py", "rules_copy.py"})
 
 
 class Documents(unittest.TestCase):   # R3 AC19

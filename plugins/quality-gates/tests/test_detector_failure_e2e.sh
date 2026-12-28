@@ -187,12 +187,15 @@ fresh unread
 slot security 1 >/dev/null
 resp security 1 1 "$(values security 1 1)
 []" >/dev/null
-chmod 000 "$RDIR"
-out="$(checkrev security)"; rc=$?
-chmod 700 "$RDIR"
-assert_eq "$rc" "4" "세션 폴더를 읽지 못하면 리뷰어 대조가 rc 4"
-assert_contains "$out" "[qg_nonce] 읽지 못했다" "그때 stderr 에 읽지 못했다 줄"
-assert_not_contains "$out" "security: " "그때 리뷰어 판정 줄이 없다"
+if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽는다 — 세션 폴더를 읽지 못할 때의 확인 셋)"
+else
+  chmod 000 "$RDIR"
+  out="$(checkrev security)"; rc=$?
+  chmod 700 "$RDIR"
+  assert_eq "$rc" "4" "세션 폴더를 읽지 못하면 리뷰어 대조가 rc 4"
+  assert_contains "$out" "[qg_nonce] 읽지 못했다" "그때 stderr 에 읽지 못했다 줄"
+  assert_not_contains "$out" "security: " "그때 리뷰어 판정 줄이 없다"
+fi
 pin_line '- 마지막 줄이 `<리뷰어 이름>: …` 이 아니고 펜스가 0 이 아닌 값으로 끝나면(rc 4 `[qg_nonce] 읽지 못했다 — <경로>` · rc 2 「리뷰어 이름이 꼴 밖이다」) stderr 줄을 그대로 보이고 그 리뷰어를 `fail: 응답 없음` 과 같이 센다 — 지금의 죽은 리뷰어 길이다(끝 줄에서 위 두 사유를 대지 않는다). 대조를 다시 돌리지 않는다.' \
   "SKILL — 판정 줄 없이 0 이 아닌 대조는 그 리뷰어를 응답 없음으로 센다"
 

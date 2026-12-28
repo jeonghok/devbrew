@@ -241,7 +241,7 @@ assert_eq "$(grep -c '^Task 1/' "$F13")" "2" "전체 수 변화: 글자 그대�
 rc="$(sync E1 implement-plan-1-12.md --ledger "$T/ledger0.md" --plan-file "$T/plan0.md")"
 assert_eq "$rc $(grep -c '^\[spec-distill\] 결과 파일을 맞추지 않았다 — ' "$T/out.txt") $(grep -c '로드맵을 쓰지 않았다' "$T/out.txt")" "1 1 0" "거절 머리: job sync 의 거절은 「결과 파일을 맞추지 않았다」 다(b1 1a)"
 (cd "$W" && python3 "$RW" job new --roadmap "$RM" --name fix-typo --branch nope/x --paths docs/a.md --goal "오타" < /dev/null) > "$T/new.txt" 2>&1; rc=$?   # 지금 브랜치가 --branch 와 달라 거절된다
-assert_eq "$rc $(grep -c '^\[spec-distill\] 로드맵을 쓰지 않았다 — ' "$T/new.txt")" "1 1" "거절 머리: 다른 명령의 거절 머리는 그대로다(양성 대조)"
+assert_eq "$rc $(grep -c '^\[spec-distill\] 쓰지 않았다 — ' "$T/new.txt")" "1 1" "거절 머리: 과제 폴더를 만드는 명령의 거절은 로드맵을 대지 않는다"
 
 # ── 거절 · 사용법 ────────────────────────────────────────────────────────────
 A="implement-plan-1-2.md"

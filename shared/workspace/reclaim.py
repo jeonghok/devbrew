@@ -2,8 +2,8 @@
 
 등록된 worktree 목록(`worktrees`), 잠금 판정(`agent_lock_owner` · `pid_alive` · `may_unlock`), 지우면 잃는 것
 (`dirty_lines` · `unreachable_head_lines`, 중첩 worktree 폴더 줄은 `is_nested_folder_line`)를 보는 함수들은 지우지 않고,
-확인하지 못하면 `Fail`(종료 코드 `rc`)을 낸다. spec-distill · quality-gates 가 `scripts/reclaim.py` 심볼릭 링크로
-싣는다.
+확인하지 못하면 `Fail`(종료 코드 `rc`)을 낸다. 지우기를 막지 않고 보이기만 하는 `ignored_lines` 는 확인하지 못한 것도 줄로
+낸다. spec-distill · quality-gates 가 `scripts/reclaim.py` 심볼릭 링크로 싣는다.
 
 명령줄: `reclaim.py sweep [--repo <경로>] [--dry-run]` — `agent_reasons`(qg 담당자의 워크트리) · `copy_reasons`(qg 의 코드
 사본)의 조건을 모두 본 것만 지운다. 안쪽에 다른 워크트리가 있으면 그것까지 모두 지워도 될 때만 안쪽부터 지운다. 워크트리와
@@ -150,6 +150,23 @@ def dirty_lines(path: Path, planned: frozenset = frozenset()) -> list:
     lines = ["바뀐 파일: %s" % l[3:] for l in out.splitlines() if l.strip()]
     lines.extend(sdd_lines(path))
     lines.extend(unreachable_head_lines(path, planned))
+    return lines
+
+
+def ignored_lines(path: Path) -> list:
+    """git 이 무시하는 파일 — 무시된 것만 든 폴더는 무시 규칙에 없어도 폴더 이름 하나로 묶인다. `git worktree remove` 는
+    이것을 묻지 않고 함께 지운다. 지우기를 막는 `dirty_lines` 와 섞지 않는다. 확인하지 못한 것이 있으면 예외 대신 그렇다는 한
+    줄을 끝에 낸다."""
+    try:
+        rc, out, err = git(path, "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=normal",
+                           "--ignored", "-z")   # -z 는 빈칸 · 따옴표가 든 이름도 감싸지 않고 낸다
+    except OSError as exc:
+        rc, out, err = 1, "", str(exc)
+    # 줄바꿈 같은 제어 글자는 `\n` 꼴로 바꾼다 — 이름 하나가 여러 줄로 보이지 않게
+    lines = ["무시된 파일: %s" % "".join(c if c.isprintable() else repr(c)[1:-1] for c in l[3:])
+             for l in out.split("\0") if l.startswith("!! ")]
+    if rc or err:   # 열지 못한 폴더는 경고만 나오고 0 으로 끝난다
+        lines.append("무시된 파일을 %s확인하지 못했다(%s): %s" % ("" if rc else "모두 ", path, " ".join(err.split())))
     return lines
 
 
