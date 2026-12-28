@@ -147,6 +147,8 @@ if [ "$IS_ROOT" = 0 ]; then
   assert_eq "$RC:$(err_lines 메모)" "2:1" "폴더를 지우지 못했으면 2 이고 메모 줄이 하나"
   assert_contains "$ERR" "$TMP " "지우지 못한 폴더의 경로를 낸다"
   chmod 700 "$TMP/locked"
+else
+  echo "  SKIP: memo_unknown_without_tmp · 지우지 못한 폴더 — root 는 권한을 넘는다"
 fi
 
 note "── nothing_made"
@@ -162,7 +164,10 @@ for m in finish stop; do
 done
 gone "$G/.claude" "정리는 폴더를 만들지 않는다"
 
-if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘는다 — cannot_remove · cannot_read)"; else
+if [ "$IS_ROOT" = 1 ]; then
+  echo "  SKIP: cannot_remove — root 는 권한을 넘는다"
+  echo "  SKIP: cannot_read — root 는 권한을 넘는다"
+else
 note "── cannot_remove"
 fresh stuck1; make_tmp
 BT="$(base_tree "$SID")"; RT="$(head_tree "$SID")"; printf '%s\n' "$RT" > "$RD/review-tree.txt"
@@ -254,7 +259,9 @@ assert_eq "$RC:$(err_lines "$USAGE")" "2:1" "빈 메모 자리는 사용법 줄�
 kept "$TMP" "사용법 오류면 아무것도 지우지 않는다"
 
 note "── run_tmp_record_stays"
-if [ "$IS_ROOT" = 1 ]; then note "  (root 라 건너뛴다)"; else
+if [ "$IS_ROOT" = 1 ]; then
+  echo "  SKIP: run_tmp_record_stays — root 는 권한을 넘는다"
+else
   fresh recstay; make_tmp; chmod 500 "$RD"
   run run_cleanup.sh run-tmp --session "$SID"; chmod 700 "$RD"
   assert_eq "$RC:$OUT" "1:run-tmp: removed" "폴더는 지웠고 기록을 지우지 못하면 1"
@@ -273,7 +280,9 @@ record_kept() {
   assert_not_contains "$OUT" "run-tmp: removed" "$1: 지웠다고 하지 않는다"
 }
 note "── record_unreadable"
-if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘는다)"; else
+if [ "$IS_ROOT" = 1 ]; then
+  echo "  SKIP: record_unreadable — root 는 권한을 넘는다"
+else
   for m in 000 200; do
     fresh "unread-$m"; make_tmp; chmod "$m" "$RD/run-tmp.txt"
     run run_cleanup.sh run-tmp --session "$SID"
@@ -353,7 +362,10 @@ if [ "$IS_ROOT" = 0 ]; then
   assert_eq "$(printf '%s\n' "$LINE" | wc -l | tr -d ' ')" "1" "알리는 줄이 하나"
   assert_contains "$LINE" "확인하지 못했다" "남은 것이 있는지 확인하지 못했다고 한다"
   gone "$RD/verdict.out" "이름을 아는 파일은 지웠다"
-else note "  (건너뜀: root 는 권한을 넘는다 — open_leftover_stays 의 쓰기 금지 · open_unreadable_folder)"; fi
+else
+  echo "  SKIP: open_leftover_stays · 쓰기 금지 — root 는 권한을 넘는다"
+  echo "  SKIP: open_unreadable_folder — root 는 권한을 넘는다"
+fi
 
 note "── open_from_subdir"
 leftover open5; : > "$RD/verdict.out"
@@ -423,7 +435,10 @@ done
 OWN="$SID"
 
 note "── open_record_unreadable · tmp_record_unreadable"
-if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘는다)"; else
+if [ "$IS_ROOT" = 1 ]; then
+  echo "  SKIP: open_record_unreadable — root 는 권한을 넘는다"
+  echo "  SKIP: tmp_record_unreadable — root 는 권한을 넘는다"
+else
   for m in 000 200; do
     leftover "openunread-$m"; make_tmp; : > "$RD/verdict.out"; chmod "$m" "$RD/run-tmp.txt"
     run run_start.sh open --session "$SID" --

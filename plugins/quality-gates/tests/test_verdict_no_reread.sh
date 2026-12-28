@@ -456,7 +456,11 @@ case_stale_verdict_out() {
   ERR="$(trap '' XFSZ; ulimit -f 0; cd "$R" && final_in | bash "$RVS" final --session "$SID" 2>&1 >/dev/null)"
   assert_contains "$ERR" "verdict.out 에 쓰지 못했다" "쓰지 못함: 쓰지 못했다고 말한다"
   assert_not_contains "$ERR" "$OLD_LINE" "쓰지 못함: 앞 판정 줄을 오류로도 내지 않는다"
-  if [ "$(id -u)" = 0 ]; then note "  - root 라 권한 케이스를 건너뛴다"
+  if [ "$(id -u)" = 0 ]; then
+    echo "  SKIP: stale_verdict_out · 읽기 전용 — root 는 권한을 넘어 읽고 쓴다"
+    echo "  SKIP: stale_verdict_out · 폴더가 555 — root 는 권한을 넘어 읽고 쓴다"
+    echo "  SKIP: stale_verdict_out · 폴더가 000 — root 는 권한을 넘어 읽고 쓴다"
+    echo "  SKIP: stale_verdict_out · 만들지 못함 — root 는 권한을 넘어 읽고 쓴다"
   else
     rm -rf "$RD"; mkdir -p "$RD"
     printf 'verdict: clean\n%s\n' "$OLD_LINE" > "$RD/verdict.out"; chmod 444 "$RD/verdict.out"

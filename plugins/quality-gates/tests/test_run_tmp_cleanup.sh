@@ -238,6 +238,8 @@ if [ "$IS_ROOT" = 0 ]; then   # 메모는 폴더와 함께가 아니라 따로, 
   assert_eq "$?" "2" "폴더를 지우지 못하면 rc 2"
   [ -n "$MEMO" ] && [ ! -e "$MEMO" ] && [ -d "$RVD" ] && ok "폴더를 지우지 못해도 메모는 지웠다" || no "메모가 남았다: ${MEMO:-없음}"
   unstick "$RVD"
+else
+  echo "  SKIP: memo_dropped_at_end · 지우지 못한 폴더 — root 는 권한을 넘어 지운다"
 fi
 
 note "── memo_of_dead_run_swept"

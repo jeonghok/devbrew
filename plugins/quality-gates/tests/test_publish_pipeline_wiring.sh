@@ -266,7 +266,11 @@ case_publish_at() {
   assert_eq "$(grep -c . "$SINK_LOG") $(printf '%s\n' "$OUT" | head -n 1)" "1 posted: x" "publish_stale_at($sh): 게시는 한 번 했고 그 결과 줄을 알림 앞에 보인다"
   assert_eq "$(cat "$(AT_FILE)")" "4321 87" "publish_stale_at($sh): 맞지 않는 자리 기록을 고쳐 적지 않는다"
 
-  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽고 쓴다)"; return; fi
+  if [ "$(id -u)" = 0 ]; then
+    echo "  SKIP: result_unwritable (${sh}) — root 는 권한을 넘어 읽고 쓴다"
+    echo "  SKIP: session_folder_unreadable (${sh}) — root 는 권한을 넘어 읽고 쓴다"
+    return
+  fi
   # result_unwritable — result.md 를 쓸 수 없다. 쓸 수 있게 된 뒤 다시 돌리면 남긴다.
   fresh_proj; before="$(cksum < "$R")"; chmod 444 "$R"
   SINK_LAST="posted: x" run_fence "$sh"
@@ -338,7 +342,7 @@ QG_ARGS_E $L --e2e pass --e2e-overridden" ;; stopped-then-good|twice) mode=trivi
   done
   # 막는 쪽 — 기록한 뒤 마지막 판정이 달라졌거나 확인할 수 없다
   for how in stopped stopped-rerecorded usage-stopped other-verdict other-commit other-line empty dir link unreadable; do
-    [ "$how" = unreadable ] && [ "$(id -u)" = 0 ] && { note "  (건너뜀 — $how: root 는 권한을 넘어 읽는다)"; continue; }
+    [ "$how" = unreadable ] && [ "$(id -u)" = 0 ] && { echo "  SKIP: last_verdict · ${how} (${sh}) — root 는 권한을 넘어 읽는다"; continue; }
     start_run; in="QG_ARGS_S 범위 아님"; verdict_in trivia "$in"; record_all
     case "$how" in
       stopped) verdict_in trivia "QG_ARGS_S 깨진 줄"; vl="$GONE" ;;
@@ -371,7 +375,7 @@ case_fresh_files() {
   SINK_LAST="posted: x" run_fence "$sh"
   assert_eq "$OUT $(grep -c OLD "$SINK_BODY_COPY" "$d/publish.out" "$d/publish.err" | sed 's/.*://' | tr -d '\n')" "posted: x 000" "fresh_files($sh): 앞 실행의 글을 새로 쓴다"
   for what in comment-dir comment-444 head-000 out-dir out-444 err-dir err-444; do
-    case "$what" in *-444|*-000) if [ "$(id -u)" = 0 ]; then note "  (건너뜀 — $what: root 는 권한을 넘어 읽고 쓴다)"; continue; fi ;; esac
+    case "$what" in *-444|*-000) if [ "$(id -u)" = 0 ]; then echo "  SKIP: fresh_files · ${what} (${sh}) — root 는 권한을 넘어 읽고 쓴다"; continue; fi ;; esac
     fresh_proj; d="${R%/result.md}"
     case "$what" in
       comment-dir) mkdir "$d/comment.md"; want="$NOT_FRESH" ;;

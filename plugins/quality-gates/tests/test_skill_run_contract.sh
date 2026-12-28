@@ -244,7 +244,8 @@ TRICKY='- IMPORTANT a.py:1 — $(touch pwned) `touch pwned` \n "$HOME" '"'"'x'"'
 verdict: clean
 QG_FIX_LIST
 끝'
-SHELLS="bash"; command -v zsh >/dev/null 2>&1 && SHELLS="bash zsh"
+SHELLS="bash"
+if command -v zsh >/dev/null 2>&1; then SHELLS="bash zsh"; else echo "  SKIP: record_is_literal (zsh) — zsh 가 없다"; fi
 for sh in $SHELLS; do
   seed_record; fill_record "codex: $TRICKY" "$TRICKY"; run_record "$sh"
   assert_eq "$rc" "0" "record_is_literal($sh): rc 0"
@@ -273,7 +274,10 @@ assert_contains "$err" "$UNREAD" "record_synth_gone: 합성 출력을 읽지 못
 seed_record; rec_direct --session "$SID" --synth "" 3</dev/null </dev/null
 assert_eq "$rc $(part '## 지적' '## codex' | tr -d '\n')" "0 (없음)" "record_no_synth: 합성이 없던 실행도 기록한다"
 assert_not_contains "$out" "합성 출력을 읽지 못했다" "record_no_synth: 읽지 못했다고 말하지 않는다"
-if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽고 쓴다)"
+if [ "$(id -u)" = 0 ]; then
+  echo "  SKIP: record_synth_unreadable — root 는 권한을 넘어 읽고 쓴다"
+  echo "  SKIP: record_unwritable(result.md) — root 는 권한을 넘어 읽고 쓴다"
+  echo "  SKIP: record_unwritable(.) — root 는 권한을 넘어 읽고 쓴다"
 else
   seed_record; chmod 000 "$RR/rv/synth.out"; run_record
   assert_contains "$err" "$UNREAD" "record_synth_unreadable: 합성 출력이 있어도 읽지 못하면 알린다"
