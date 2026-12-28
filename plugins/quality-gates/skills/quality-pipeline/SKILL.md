@@ -1217,6 +1217,9 @@ QG_CODEX_RECORD_<8 hex>
 QG_FIX_LIST_<8 hex>
 ```
 
+2 로 끝났고 stderr 에 `run_record.sh: … — 사용: …` 줄이 있으면 인자나 heredoc 자리가 틀려 아무것도 적지 않은 것이다 — 아래 「실행 임시 폴더 지우기」 펜스가 `synth.out` 을 지우기 전에 고쳐 다시 부른다.
+그 밖에 0 이 아닌 값으로 끝나면 결과 파일에 아무것도 적지 못했거나 `## 뒤집기` 의 글이 빠진 것이다 — stderr 를 그대로 보이고, 결과를 적었다고 말하지 않는다.
+
 Print the verdict line (the last line of `$RD/verdict.out`) on its own line, and tell the user the path of the local result (`$RD/result.md`).
 막는 지적이나 차등 defect 가 있으면(고칠 목록의 `### 막는 지적` · `### 차등 회귀` 에 줄이 하나라도 있으면) 고칠 목록이 `result.md` 의 `## 고칠 목록` 에 있다는 것과, 고친 뒤 qg 를 다시 부른다는 것을 알린다 — 묻지 않는다. 두 절이 모두 `(없음)` 이면(clean 실행 · 제안만 남은 실행 포함) 알리지 않는다.
 
@@ -1282,7 +1285,8 @@ cat > "$TOP/.claude/quality-gates/$SID/comment-head.md" <<'QG_COMMENT_HEAD_<8 he
 QG_COMMENT_HEAD_<8 hex>
 ```
 
-**2. 게시** — `<session-id>` 에 이 세션의 id 를 그대로 넣고 돌린다. sink 는 리포 루트에서 돈다(펜스가 `cd` 한다). 마지막 줄을 그대로 보인다.
+**2. 게시** — `<session-id>` 에 이 세션의 id 를 그대로 넣고 돌린다. sink 는 리포 루트에서 돈다(스크립트가 `cd` 한다). 마지막 줄을 그대로 보인다.
+1 이나 2 로 끝나면 게시하지 않았고 결과 줄도 없다 — stderr 를 그대로 보이고, 2 이고 `run_publish.sh: … — 사용: …` 줄이 있으면 인자를 고쳐 다시 부른다.
 펜스가 `result.md` 의 `## 게시` 절에 같은 줄을 남긴다(K-2). sink 가 이미 단 댓글을 확인하지 못하고 게시했으면 펜스가
 sink 의 그 한 줄(`> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).`)을
 결과 줄 앞에 보인다 — 그대로 보인다.

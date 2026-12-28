@@ -261,6 +261,7 @@ case_publish_at() {
   SINK_LAST="posted: x" run_fence "$sh"
   assert_eq "$(cksum < "$R")" "$before" "publish_stale_at($sh): 남의 자리에 바꿔 쓰지 않는다"
   assert_contains "$OUT" "게시 절 자리 기록이 결과 파일과 맞지 않는다" "publish_stale_at($sh): 있던 알림이 그대로 난다"
+  assert_eq "$(grep -c . "$SINK_LOG") $(printf '%s\n' "$OUT" | head -n 1)" "1 posted: x" "publish_stale_at($sh): 게시는 한 번 했고 그 결과 줄을 알림 앞에 보인다"
   assert_eq "$(cat "$(AT_FILE)")" "4321 87" "publish_stale_at($sh): 맞지 않는 자리 기록을 고쳐 적지 않는다"
 
   if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽고 쓴다)"; return; fi
