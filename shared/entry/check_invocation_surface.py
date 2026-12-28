@@ -29,6 +29,10 @@ ENTRY_SKILLS = (
     ("quality-gates", "artifact-critique"),
 )
 
+# 축 C 를 보지 않는 진입 skill. 끄기 변수도 스크립트도 없는 플러그인이라 사전 검사가 볼 것이 없다.
+# 플러그인에 끄기 변수나 스크립트가 생기면 여기서 뺀다.
+NO_PREFLIGHT = frozenset({("cloud-suite", "cloud-suite")})
+
 # 축 E — 공식 skill frontmatter 키 20개. devbrew 의 cost_class 는 공식 키 `metadata` 아래에 둔다(CLAUDE.md 컴포넌트 격리).
 # 출처: https://code.claude.com/docs/en/skills frontmatter reference (확인 2026-10-09).
 # `claude plugin validate --strict` 는 미지 키를 잡지 않는다(E0 실측 2026-10-09, CLI 2.1.294).
@@ -188,7 +192,8 @@ class Scan:
                 L.add("A", rel, 1, "진입 skill 이름 '%s' 이 kebab 두 단어 이상이 아니다" % name)
             elif head_word.endswith("ing"):
                 L.add("A", rel, 1, "진입 skill 이름 '%s' 의 첫 단어가 동명사다 — 동명사는 내부 skill 의 몫" % name)
-            self.check_head(plugin, d, rel, text, fm, body_at)
+            if (plugin, d) not in NO_PREFLIGHT:
+                self.check_head(plugin, d, rel, text, fm, body_at)
         dmi = set((p, d) for (p, d), (_r, _t, fm, _b) in self.skills.items()
                   if fm and not is_internal(fm) and first(fm, "disable-model-invocation").lower() == "true")
         for p, d in sorted(dmi):

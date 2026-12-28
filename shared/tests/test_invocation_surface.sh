@@ -105,6 +105,12 @@ variant c4; edit "$TMP/v-c4/$SR" "allowed-tools:
 " "allowed-tools:
   - Read
 "; expect_red "$TMP/v-c4" C "C 추가: allowed-tools 에 다른 도구" "allowed-tools"
+# 사전 검사 없이 두는 skill 은 이름 붙인 하나뿐이다 — 같은 글을 다른 이름으로 두면 RED
+bare_skill() {   # bare_skill <dir> <skill> — cloud-suite 플러그인에 사전 검사 없는 진입 skill 을 둔다
+  put "$1/plugins/cloud-suite/skills/$2/SKILL.md" "$(printf -- '---\nname: %s\ndescription: x\nmetadata:\n  cost_class: high\n---\n\n본문' "$2")"
+}
+variant c_np; bare_skill "$TMP/v-c_np" cloud-suite; expect_green "$TMP/v-c_np" "C 예외: 이름 붙인 skill 은 사전 검사 없이 GREEN"
+variant c_npx; bare_skill "$TMP/v-c_npx" other-suite; expect_red "$TMP/v-c_npx" C "C 예외 대조: 같은 플러그인의 다른 skill 은 RED" "정확히 하나"
 variant c5; edit "$TMP/v-c5/$SR" "[shell command execution disabled by policy]" "정책"; expect_red "$TMP/v-c5" C "C 삭제: 정책 판독 행" "감시줄 판독 행"
 variant c12; edit "$TMP/v-c12/$SR" "| 감시줄 없음 · 그 밖 | 멈춘다 |
 " ""; expect_red "$TMP/v-c12" C "C 삭제: 감시줄 없음 판독 행(fail-closed)" "감시줄 판독 행"

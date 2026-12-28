@@ -1,0 +1,8 @@
+{
+  "name": "cloud-suite",
+  "description": "Runs a repository's full test suite in a Claude cloud session instead of on your machine, then brings back which tests failed or were skipped so that only those need to run locally. Each run starts one new cloud session, uploads all local branches, and uses your subscription.",
+  "version": "0.1.0",
+  "author": {
+    "name": "jeonghokim"
+  }
+}
