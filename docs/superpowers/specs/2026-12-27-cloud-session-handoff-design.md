@@ -363,6 +363,7 @@ skill 하나인 플러그인이다. 사용자가 직접 부를 수 있고, 리�
 - Task 5: Ruling: 옛 git 에서 만들 수 없는 두 경우는 그 환경에서만 건너뛰고 SKIPPED 로 보인다(test_team_write.sh AC41 조상 검사 실패 — git 2.43 은 깨진 이력에 rc 1 · test_workspace.py 상대 경로 워크트리 — git 2.48 부터) — 맥에서는 그대로 돈다. 틀리면 리눅스에서만 나는 이 두 자리의 결함을 놓친다 — 2026-12-28 품질 리뷰 뒤 바꿈: 조상 검사 실패 쪽은 건너뛰지 않고 제품(`team_check.py`)을 고쳐 옛 git 에서도 돈다. 상대 경로 워크트리만 건너뛴다
 - Final: Ruling: Task 2 의 「zsh 갈래를 말없이 줄이는 테스트는 고치지 않는다」 를 거둔다 — 까닭(setup.sh 가 zsh 를 깐다)이 방향 고침 뒤로 틀렸다. zsh 는 여전히 깔지 않고 SKIPPED 로 보여 맥이 돌리게 한다 — 틀리면 그 파일들을 맥이 한 번 더 돌 뿐이다
 - Final: Ruling: 리뷰어가 판단하지 않은 네 가지(os.kill 과 ps 사이에 사라진 프로세스는 「알 수 없음」 · reclaim.pid_alive 는 좀비를 산 것으로 봄 · conductor_ledger 의 다른 resolve() · 클라우드의 origin/HEAD 는 올라간 로컬 main)는 그대로 둔다 — 앞의 셋은 지우지 않는 쪽으로 틀리거나 이미 푼 경로이고, 마지막은 최종 판정을 맥의 대조가 낸다 — 틀리면 목록에 「알 수 없음」 이 잠깐 나오거나 로컬 main 이 낡았을 때 클라우드의 실패가 달라진다 — 2026-12-28 품질 리뷰 뒤 바꿈: os.kill 과 ps 사이에 사라진 프로세스는 이제 끝난 것으로 본다. 나머지 셋은 그대로다
+- 품질 리뷰: Ruling: 옛 git 이 이력을 읽지 못하고 오류 글과 종료 코드 1 을 내는 문제는 spec-distill 에서 「확인하지 못함」 을 따로 내는 자리만 고친다. `tools/release/merge_pr.py` 는 「들어 있지 않다」 로 멈추는 쪽이고, quality-gates 의 `resolve-range.sh` · `resolve-topic.sh` 는 실패와 「아니다」 를 원래 가르지 않고, `review-diff.sh` 는 1 을 받으면 merge-base 를 다시 부른다 — 이 PR 에서는 두었다. `cleanup --epic` 이 정상 심볼릭 링크의 자원 줄을 빼는 문제는 이 PR 전부터 있었고 여기서 고치지 않는다 — 틀리면 이력이 깨진 저장소에서 틀린 까닭을 보거나, 남은 링크를 손으로 지워야 한다
 
 ## 구현 대조 — docs/superpowers/plans/2026-12-27-cloud-session-handoff-pr1.md
 
