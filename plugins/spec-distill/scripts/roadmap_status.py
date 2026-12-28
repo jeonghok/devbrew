@@ -178,8 +178,13 @@ class Git:
     def follow(self, rev: str, path: str) -> tuple:
         """(종류, 객체 번호 | None) — 그 트리에서 링크를 따라간 끝. 종류는 blob · tree 같은 객체의 것, UNFOLLOWED 의 까닭 이름,
         missing(그 경로가 없다), 빈 글(git 이 답하지 못했다) 가운데 하나다."""
-        _rc, out, _err = self.run_err("cat-file", "--batch-check", "--follow-symlinks", text="%s:%s\n" % (rev, path))
-        words = out.split("\n", 1)[0].split(" ")
+        words = self._ask(rev, path)
+        if words[0] == "dangling":   # git 은 링크에 적힌 `.` 을 풀지 못해 `./a.md` 도 끊어졌다고 한다 — 직접 따라간 끝을 다시 묻는다
+            end = (self._walk(rev, [path]) or ({}, {}))[1].get(path, path)
+            if end in UNFOLLOWED:
+                return end, None
+            again = self._ask(rev, end) if end != path else words
+            words = words if again[-1] == "missing" else again
         if words[0] in ("dangling", "notdir") and self._plain_missing(rev, path):
             return "missing", None
         if words[0] in UNFOLLOWED:
@@ -187,6 +192,11 @@ class Git:
         if words[-1] == "missing":
             return "missing", None
         return (words[1], words[0]) if len(words) == 3 else ("", None)
+
+    def _ask(self, rev: str, path: str) -> list:
+        """git 이 그 경로를 따라간 답의 첫 줄을 낱말로 가른 것."""
+        _rc, out, _err = self.run_err("cat-file", "--batch-check", "--follow-symlinks", text="%s:%s\n" % (rev, path))
+        return out.split("\n", 1)[0].split(" ")
 
     def _plain_missing(self, rev: str, path: str) -> bool:
         """그 경로가 끊어진 링크가 아니라 그냥 없는 것인가 — git 은 멀쩡한 폴더 링크 아래의 없는 파일도 dangling, 보통 파일 아래의
@@ -218,7 +228,12 @@ class Git:
         """{트리 안에서 이어 가리키는 경로: 그 링크를 지나는 paths 의 경로} — 가는 길의 폴더가 링크면 그 링크도 든다. 끝에 닿은 경로가
         마지막이다. 링크를 지나는 경로가 없으면 빈 것이다. 그 경로들이 바뀌면 paths 의 글도 바뀔 수 있다. `..` 는 git 처럼
         링크를 따라간 폴더의 위다. git 이 읽지 못하면 failures 에 남기고 None 이다 — 링크가 없는 것과 다르다."""
-        out, seen = {}, set()
+        got = self._walk(rev, paths)
+        return got if got is None else got[0]
+
+    def _walk(self, rev: str, paths: list):
+        """(behind 의 답, {처음 경로: 끝에 닿은 경로 | 끝에 닿지 못한 까닭 이름(loop · symlink)}). git 이 읽지 못하면 None."""
+        out, ends, seen = {}, {}, set()
         left = [((), tuple(p.split("/")), p, 0) for p in paths] if self.links else []   # (링크가 아닌 것으로 본 앞, 남은 조각, 처음 경로, 지난 링크 수)
         while left:
             steps = []
@@ -227,13 +242,13 @@ class Git:
                 cut = rest.index("..") if ".." in rest else len(rest)
                 steps.append((done, rest[:cut], rest[cut:], first, hops))
             heads = {"/".join(done + run[:n]) for done, run, _rest, _first, _hops in steps for n in range(1, len(run) + 1)}
-            rc, listed, err = self.run_err("ls-tree", "--full-tree", "-z", rev, "--", *_top_literal(sorted(heads)),
+            rc, listed, err = self.run_err("ls-tree", "--full-tree", "-t", "-z", rev, "--", *_top_literal(sorted(heads)),
                                            env=self.pathspec_env()) if heads else (0, "", "")
             if rc != 0:
                 self.fail("ls-tree", rc, err)
                 return None
-            links = {name: meta.split(" ")[2] for meta, name in (e.split("\t", 1) for e in listed.split("\0") if e)
-                     if meta.startswith("120000 ") and name in heads}
+            entries = {name: meta.split(" ") for meta, name in (e.split("\t", 1) for e in listed.split("\0") if e)}
+            links = {name: meta[2] for name, meta in entries.items() if meta[0] == "120000" and name in heads}
             left = []
             for done, run, rest, first, hops in steps:
                 n = next((n for n in range(1, len(run) + 1) if "/".join(done + run[:n]) in links), None)
@@ -247,19 +262,26 @@ class Git:
                         return None
                     then = (done + run[:n - 1], tuple(to.split("/")) + run[n:] + rest, first, hops + 1)
                     if to.startswith("/") or hops >= LINK_HOPS:
+                        ends[first] = "symlink" if to.startswith("/") else "loop"
                         continue
                 elif rest:   # `..` — 레포 밖으로 나가면 더 볼 것이 없다
                     if not done + run:
+                        ends[first] = "symlink"
+                        continue
+                    if run and entries.get("/".join(done + run), ("", ""))[1] != "tree":   # 없는 폴더나 파일의 위로는 가지 못한다
                         continue
                     then = ((done + run)[:-1], rest[1:], first, hops)
                 else:
                     if hops:
                         out.setdefault("/".join(done + run), first)
+                    ends[first] = "/".join(done + run)
                     continue
-                if then[:3] not in seen:
-                    seen.add(then[:3])
-                    left.append(then)
-        return out
+                if then[:3] in seen:   # 같은 자리로 돌아왔다
+                    ends[first] = "loop"
+                    continue
+                seen.add(then[:3])
+                left.append(then)
+        return out, ends
 
     def links_under(self, rev: str, folders: list):
         """rev 의 트리에서 folders 아래의 링크 경로들(정렬). 못 읽으면 failures 에 남기고 None."""

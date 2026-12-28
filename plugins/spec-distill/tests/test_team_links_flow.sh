@@ -2,7 +2,16 @@
 # 커밋에 든 링크인 과제 파일 — 기본 브랜치와 작업 트리에서 읽은 까닭 · 종료 코드를 견주고, 가리키는 파일이 바뀐 것을 판 견주기와
 # 받은 뒤 변경이 알아보는지 본다(AC11). 문서마다 다섯 모양을 재는 표는 test_team_links.sh 에 있다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_team_links_flow.sh
+# guards: plugins/spec-distill/scripts/roadmap_status.py
+# guards: plugins/spec-distill/scripts/human_lines.py
+# guards: plugins/spec-distill/scripts/job_results.py
+# guards: plugins/spec-distill/scripts/job_guard.py
+# guards: plugins/spec-distill/scripts/start_bundle.py
+# guards: plugins/spec-distill/scripts/team_rules.py
+# guards: plugins/spec-distill/scripts/review_intents.py
+# guards: plugins/spec-distill/scripts/lookout_epics.py
 set -u
+[ "${1:-}" = "--emit-scanned" ] && exit 0   # 스크립트를 돌려 보는 테스트라 훑는 파일이 없다 — 위 선언은 테스트 고르기에 쓴다
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 T0="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
@@ -206,6 +215,21 @@ unlink "$W/$E1/INTENT.md"; mv "$W/$E1/real-INTENT.md" "$W/$E1/INTENT.md"; step "
 assert_eq "$(rcheck --job E1 --result "$R1")" "1" "중간 링크: 가리키는 파일에서 고친 칸을 거절한다"
 assert_not_contains "$(cat "$T/c.txt")" "내부 오류" "중간 링크: 예외로 끝나지 않는다"
 back "$FIRST"
+
+# ── `./` 로 적은 링크 — git 의 --follow-symlinks 는 `.` 을 풀지 못해 끊어졌다고 답한다 ──
+for doc in INTENT.md design.md plan-1.md results; do
+  [ ! -L "$W/$E1/$doc" ] || unlink "$W/$E1/$doc"
+  case "$doc" in design.md) mv "$W/shared/design.md" "$W/$E1/real-$doc" ;; plan-1.md) mv "$W/shared/plan.md" "$W/$E1/real-$doc" ;; *) mv "$W/$E1/$doc" "$W/$E1/real-$doc" ;; esac
+  ln -s "./real-$doc" "$W/$E1/$doc"; step "./ 링크 $doc"
+  assert_eq "$(now)" "0 · 구현 끝" "./ 링크 $doc: 가리키는 글을 읽는다"
+  assert_not_contains "$(said "$T/s.json" E1)" "링크" "./ 링크 $doc: 끊어졌다고 하지 않는다"
+  back "$FIRST"
+done
+for pair in "./nowhere.md|dang" "./design.md|loop" "./../../../../../../../../../x.md|away" "./INTENT.md/x|flat" "nofolder/../real.md|dang"; do
+  unlink "$W/$E1/design.md"; cp "$W/shared/design.md" "$W/$E1/real.md"; ln -s "${pair%%|*}" "$W/$E1/design.md"; step "./ 깨진 링크 ${pair##*|}"; now > /dev/null
+  assert_contains "$(said "$T/s.json" E1)" "$(why_of "${pair##*|}")" "./ 깨진 링크 ${pair##*|}: 까닭을 가려 말한다"
+  back "$FIRST"
+done
 
 # ── 링크가 끊어진 것과 그 아래에 파일이 없는 것 ──
 lnk "$E1/results" ok; step "결과 폴더가 링크"
