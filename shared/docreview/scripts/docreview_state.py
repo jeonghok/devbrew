@@ -95,11 +95,32 @@ def _safe_load_unique(text):
         loader.dispose()
 
 
+def shown_path(path):
+    """UTF-8 로 정한 출력에 싣는 경로 — 로캘의 글자표로 푼 인자를 원래 바이트로 되돌린다. 글자가 아니거나 그 글자표로 되돌릴 수
+    없는 값은 그대로다."""
+    try:
+        return os.fsencode(path).decode("utf-8", "surrogateescape")
+    except (TypeError, UnicodeEncodeError):
+        return path
+
+
+PATH_KEYS = frozenset(("root", "doc", "path", "file", "state_dir", "state_doc", "requested_doc", "profile", "state_profile",
+                       "requested_profile", "log_file", "ledger_doc"))   # `fail` 의 칸 가운데 경로
+
+
 def fail(reason, **extra):
     out = {"ok": False, "reason": reason}
-    out.update(extra)
+    out.update((k, shown_path(v) if k in PATH_KEYS else v) for k, v in extra.items())
     print(json.dumps(out, ensure_ascii=False), file=sys.stderr)
     return 1
+
+
+def utf8_streams() -> None:
+    """stdout · stderr 를 로캘과 상관없이 UTF-8 로 정한다 — 부르는 펜스는 이 바이트를 그대로 폴더 경로 · 파일로 받는다. 이 파일과
+    `docreview_route.py` · `docreview_anchor.py` 의 `main` 첫머리가 부른다."""
+    for stream, errors in ((sys.stdout, "surrogateescape"), (sys.stderr, "backslashreplace")):
+        if hasattr(stream, "reconfigure"):   # 한 프로세스에서 부르는 쪽이 stream 을 바꿔 두었을 수 있다
+            stream.reconfigure(encoding="utf-8", errors=errors)   # `errors` 를 빼면 strict 가 된다
 
 
 # ── slug ────────────────────────────────────────────────────────────────
@@ -962,7 +983,7 @@ def cmd_state_dir_for(a) -> int:
         return fail("doc_empty")
     if not os.path.isabs(a.doc):
         return fail("doc_not_absolute", doc=a.doc)
-    print(state_dir_for(a.root, a.doc))
+    print(shown_path(state_dir_for(a.root, a.doc)))
     return 0
 
 
@@ -1010,6 +1031,7 @@ def cmd_profile_check(a) -> int:
         fail("profile_invalid", detail=str(e), profile=a.profile)
         return 2
     pub = {k: v for k, v in prof.items() if k != "body"}
+    pub["path"] = shown_path(pub["path"])
     print(json.dumps(pub, ensure_ascii=False, indent=1))
     return 0
 
@@ -2548,7 +2570,7 @@ def cmd_gate(a) -> int:
     if a.render:
         text = render_gate(st, g)
         if with_full_text:
-            text += "\n" + _ask.full_text_line(a.gate_file_result)
+            text += "\n" + _ask.full_text_line(shown_path(a.gate_file_result))
         print(text)
     else:
         print(json.dumps(dict(g, writer_trust_notice=WRITER_TRUST_NOTICE), ensure_ascii=False))
@@ -2620,8 +2642,8 @@ def cmd_gate_file(a) -> int:
         _nfw.replace_bytes(path, text.encode("utf-8"))
     except (OSError, UnicodeError) as e:
         return fail("gate_file_write_failed", path=path, detail=str(e))
-    _emit({"ok": True, "path": path,
-           "shown": _ask.display_path(path, os.getcwd(), os.path.expanduser("~")), "round": n})
+    _emit({"ok": True, "path": shown_path(path),
+           "shown": shown_path(_ask.display_path(path, os.getcwd(), os.path.expanduser("~"))), "round": n})
     return 0
 
 
@@ -2824,6 +2846,7 @@ def unencodable_text_arg(a):
 
 
 def main(argv=None) -> int:
+    utf8_streams()
     a = build_parser().parse_args(argv)
     bad = unencodable_text_arg(a)
     if bad:   # 원장을 읽거나 바꾸기 전에 멈춘다 — 저장된 글자는 뒤 라운드의 출력에서 죽는다

@@ -345,10 +345,15 @@ def git_files(pattern):
     return subprocess.check_output(["git", "ls-files", pattern], cwd=str(REPO), text=True).split("\n")[:-1]
 
 
-def docs_of_type(kind):
-    """추적된 interview 문서 중 frontmatter `type:` 이 kind 인 것 — 파일 이름이 아니라 frontmatter 로 고른다."""
+# 결과물의 자리와 type — 지금 만드는 것(의도 폴더 · context-brief)과 옛 것(interview 폴더 · interview-brief).
+BRIEF_KINDS = (("docs/superpowers/intent/*.md", "context-brief"),
+               ("docs/superpowers/interview/*.md", "interview-brief"))
+
+
+def docs_of_type(pattern, kind):
+    """추적된 문서 중 frontmatter `type:` 이 kind 인 것 — 파일 이름이 아니라 frontmatter 로 고른다."""
     out = []
-    for p in git_files("docs/superpowers/interview/*.md"):
+    for p in git_files(pattern):
         text = (REPO / p).read_text(encoding="utf-8")
         m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
         t = re.search(r"^type:[ \t]*(\S+)", m.group(1), re.M) if m else None
@@ -362,8 +367,11 @@ _COL0 = re.compile(r"^[-*][ \t]")
 
 class RealBriefs(unittest.TestCase):
     def test_real_briefs(self):
-        docs = docs_of_type("interview-brief")
-        self.assertGreater(len(docs), 0, "실제 brief 가 하나도 없다 — 코퍼스가 비면 이 락은 공허하다")
+        docs = []
+        for pattern, kind in BRIEF_KINDS:
+            found = docs_of_type(pattern, kind)
+            self.assertGreater(len(found), 0, "%s 에 type %s 인 brief 가 하나도 없다 — 이 자리를 견주지 못했다" % (pattern, kind))
+            docs += found
         for p, text in docs:
             with self.subTest(p):
                 m = B.FRONTMATTER_RE.match(text)

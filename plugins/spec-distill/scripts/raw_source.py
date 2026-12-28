@@ -18,14 +18,17 @@ locate 의 판결 줄 — stdout 마지막 줄이다(다른 줄은 stdout 에 �
 인자 오류 · 읽지 못함 · 쓰지 못함은 stderr `[raw_source] …` 한 줄이다(판결 줄은 내지 않는다). place 의 P 는 있는 파일이어야 한다.
 
 찾는 길: 상태 파일 `seed:` 값(작업 트리 루트 기준 상대 경로) 끝의 `.md` 를 `.audit.md` 로 바꾼 파일이다. 적힌 글자에서
-도출하고, seed 머리의 `audit_file:` 은 읽지 않는다. seed 와 기록 파일이 작업 트리 안이고 링크를 거치지 않을 때만
+도출하고, seed 머리의 `audit_file:` 은 읽지 않는다. git 이 거부해 작업 트리 루트를 모르면 판결을 내지 않는다(종료 코드 2). seed 와 기록 파일이 작업 트리 안이고 링크를 거치지 않을 때만
 따라간다(쓰는 쪽 `seed_value` 와 같은 `state_path.inside_root`). 아니면 LOST 다.
 
-옆 생성기(`team_write._framing_from_state`)와 다른 갈래 둘:
+옆 생성기(`team_write._framing_from_state`)와 다른 갈래:
 - `seed:` 가 `없음` 이거나 비었는데 `## 풀린 입력` 이 seed 인 컨텍스트 쌓기를 옆 생성기는 framing 없는 컨텍스트 쌓기로 읽고
   이 모듈은 찾지 못함으로 읽는다 — 그쪽은 옮겨 적을 기록 파일이 없다는 것만 알면 되고, 이쪽은 첫 입력이 모델이 줄인 글이라는
   것까지 알아야 한다.
-- 링크이거나 작업 트리 밖인 seed · 기록 파일을 옆 생성기는 따라 읽고 이 모듈은 LOST 로 읽는다.
+- 기록 파일이 실제로 작업 트리 안에 있으면, seed 나 기록 파일의 경로가 링크 · `..` 를 거쳐도 옆 생성기는 따라 읽고 이 모듈은
+  LOST 로 읽는다. 기록 파일이 작업 트리 밖이면 어느 쪽도 싣지 않는다 — 옆 생성기는 사용법 오류로 멈춘다.
+- 기록 파일의 `type` 이 framing 기록이 아니면 이 모듈은 LOST 로 읽고, 옆 생성기는 `type` 을 보지 않고 경로를 낸다 —
+  그 경로를 받은 `team_write.wanted_sections` 가 거절한다.
 
 기록 파일은 `seed_review_log.read_audit_text` 로 읽는다(`\\r\\n` 만 `\\n` 으로). 두 절(원문 절 · 질문 전체 절)의 줄에
 다른 줄 나눔 글자(홀로 선 `\\r` · U+2028 등 — `seed_review_log.separator_lines`)가 있으면 그 줄은 `line_separator` 로
@@ -44,7 +47,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from state_path import frontmatter_scalars, inside_root, shown, stdout_utf8, worktree_root  # noqa: E402
+from state_path import (  # noqa: E402
+    frontmatter_scalars, git_tree, inside_root, physical_cwd_prefix, said_at, shown, stdout_utf8, worktree_root,
+)
 import brief_body  # noqa: E402
 import legacy_names  # noqa: E402
 import section6  # noqa: E402
@@ -185,7 +190,8 @@ def state_of(path: str) -> Path:
 
 
 def locate_from_state(state: "Path") -> Verdict:
-    """상태 파일을 그대로 받는다(이름에서 도출하지 않는다). 없으면 NO-FRAMING."""
+    """상태 파일을 그대로 받는다(이름에서 도출하지 않는다). 없으면 NO-FRAMING.
+    git 이 거부하면 `seed:` 의 기준 폴더를 모르므로 판결을 내지 않는다(StateUnreadable)."""
     state = Path(state)
     if not _is_file(state):
         return Verdict("NO-FRAMING", None, None)
@@ -194,6 +200,10 @@ def locate_from_state(state: "Path") -> Verdict:
         raise StateUnreadable("상태 파일을 읽지 못했다 — %s" % state)
     seed = fm.get("seed", "")
     if seed and seed != SEED_NONE:
+        _top, kind, said = git_tree(state.parent)
+        if kind == "unknown":
+            folder = physical_cwd_prefix(os.path.abspath(str(state.parent)), os.getcwd())
+            raise StateUnreadable("작업 트리를 확인하지 못했다 — %s" % said_at(folder, said))
         return _chain(seed, worktree_root(str(state.parent))[0])
     try:
         text = state.read_text(encoding="utf-8")
@@ -348,12 +358,14 @@ _FENCE_CLOSE_RE = re.compile(r"^[ \t]*(?:`{3,}|~{3,})[ \t]*$")
 def _refuse_fenced_decision_heading(text: str) -> None:
     """`section_body` 가 고를 `## 6` 제목 줄이 닫힌 코드 블록 안일 수 있으면 `SectionsUnreadable` — 원문에 붙여 넣은 블록의 줄일 수 있다.
     안팎은 재지 않는다. 목록 · 들여쓰기 · HTML 조각이 그 판정을 뒤집을 수 있다. 닫힌 블록 안이려면 앞에 코드 블록 표시가 든 줄, 뒤에
-    닫는 줄이 반드시 있으므로 둘 다 있을 때만 거절한다. 정직한 기록의 `## 6` 은 결정 줄만 있는 마지막 절이라 뒤에 닫는 줄이 없다."""
+    닫는 줄이 반드시 있으므로 둘 다 있을 때만 거절한다. 정직한 기록의 `## 6` 은 결정 줄만 있는 마지막 절이라 뒤에 닫는 줄이 없다.
+    닫는 줄은 다른 줄 나눔 글자에서도 나눠 찾는다 — 홀로 선 `\\r` 뒤의 닫는 줄도 코드 블록을 닫는다."""
     found = [i for i, ok in srl.heading_lines(text, srl.DECISION_HEADING) if ok]
     if not found:
         return
     lines, k = text.split("\n"), found[0]
-    if any("```" in line or "~~~" in line for line in lines[:k]) and any(map(_FENCE_CLOSE_RE.match, lines[k + 1:])):
+    after = srl.to_newlines("\n".join(lines[k + 1:])).split("\n")
+    if any("```" in line or "~~~" in line for line in lines[:k]) and any(map(_FENCE_CLOSE_RE.match, after)):
         raise SectionsUnreadable("framing 기록의 「%s」 줄이 닫힌 코드 블록 안인지 확인하지 못했다 — 줄 %d. 앞에 코드 블록 표시"
                                  "(``` 나 ~~~)가 있고 뒤에 코드 블록을 닫는 꼴의 줄이 있다" % (srl.DECISION_HEADING, k + 1))
 

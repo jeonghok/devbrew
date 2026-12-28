@@ -17,7 +17,7 @@ description: >
   Use this agent during a spec-distill context-build stage to answer one repository question
   with evidence — it reads the implementation (not indexes or descriptions) and
   returns repo_claims in the research-claims contract shape, each tied to the open
-  decisions it touches. Read-only by design (Law 2 frontmatter scoping): no write,
+  decisions it touches. Read-only by design (frontmatter scoping): no write,
   no shell, no web. The context-build stage verifies every claim itself (V1) before using it.
 
   <example>Context: An open decision depends on how the gate parses audit §2.

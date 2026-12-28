@@ -495,6 +495,23 @@ class CheckCli(RepoCase):
                 self.assertEqual(why[0], brief_body.ANCHOR_REASON_TEXT[why[1]])     # 코드 이름만이 아니라 풀이 글
                 self.assertEqual(body[1], "record-source: UNLOADABLE 1줄 — 첫 줄 기록 7째 줄(%s)" % why[1])
 
+    def test_caught_lines_are_the_same_in_a_non_utf8_locale(self):
+        """로캘의 글자표에 없는 글자 때문에 판정 줄을 내다 죽으면 부른 쪽은 걸린 줄을 듣지 못한다."""
+        put(self.root, REC_REL, rec_with("- S2 는 빼자"))
+        want = run_check(self.root, "--record", REC_REL)
+        self.assertEqual((want.returncode, last(want)),
+                         (4, "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(anchor_in_body)"), want.stderr)
+        have = subprocess.run(["locale", "-a"], capture_output=True).stdout.decode("utf-8", "replace").split()
+        for loc in ("en_US.ISO8859-1", "ko_KR.eucKR"):
+            with self.subTest(loc):
+                if loc not in have:
+                    self.skipTest("%s — locale -a 에 없다" % loc)
+                env = {k: v for k, v in os.environ.items() if k not in ("LANG", "LC_CTYPE", "PYTHONIOENCODING")}
+                env.update(LC_ALL=loc, PYTHONUTF8="0", PYTHONDONTWRITEBYTECODE="1")
+                cp = subprocess.run([sys.executable, RECORD, "check", "--record", REC_REL], cwd=self.root,
+                                    capture_output=True, env=env)
+                self.assertEqual((cp.returncode, cp.stdout), (4, want.stdout.encode("utf-8")), cp.stderr)
+
     def test_handoff_list_line_is_caught(self):
         cp = self.check(rec_with("찾기", "", "## 뒤 단계로 넘김", "- S3 · R2 가운데 저장소 고르기"))
         self.assertEqual(cp.returncode, 4)

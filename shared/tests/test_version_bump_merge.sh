@@ -153,7 +153,7 @@ assert_eq "$(check_repo "$R" "$(g merge-base HEAD trunk)")" "" "T': 트렁크가
 note "이 레포 HEAD"
 DEF="$(git -C "$ROOT" symbolic-ref -q --short refs/remotes/origin/HEAD)"
 if [ -z "$DEF" ]; then
-  ok "건너뜀 — 기본 브랜치를 모른다(origin/HEAD 없음)"
+  echo "  SKIP: 이 레포 HEAD — 기본 브랜치를 모른다(origin/HEAD 없음)"
 else
   BASE="$(git -C "$ROOT" merge-base HEAD "$DEF")"
   if [ -z "$BASE" ]; then

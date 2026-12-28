@@ -33,7 +33,7 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
 - 의도: 의도 맞추기 · 컨텍스트 쌓기 · 로드맵 잡기가 도중에 압축되거나 끊겨도 다음 단계로 넘어간다
 - 범위:
   - 한다: PR 둘로 나누기(첫째 context-build 와 압축 알림, 둘째 intent-sync 와 roadmap-draft. 둘째는 첫째가 머지된 뒤) · 셋을 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 본문에는 흐름만 두고 남는 글을 업무 단위의 파일로 옮기기(context-build · finishing.md) · intent-sync 와 roadmap-draft 는 줄이기만 하기 · 본문 맨 앞에 압축됐으면 지금 단계의 파일을 다시 읽으라고 적기 · 끊기는 곳 둘 고치기(컨텍스트 쌓기의 마무리 도중 · 의도 맞추기의 넘김 목록) · 끝난 일을 상태 파일에 적어 가르기 · 의도 맞추기와 로드맵 잡기, 지휘자로 넘기는 하나짜리 일도 압축 알림에 넣기 · 다음 단계로 넘기는 경로를 레포 상대경로로 바꾸기 · 셋을 실제 압축으로 전후 견주기 · 압축된 뒤에 필요한 글은 앞 20,000자 안에 두기(크기는 권장이고 통과 조건이 아니다) · skill 사이의 부름이 이어지는지 확인하기
-  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E10, 하나짜리 일의 지휘자 로드맵(2026-12-23-single-spec-conductor) E1, 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E6, feature/conductor-epic-briefing, feature/epic-context-carryover 머지가 나올 때까지 시작하지 않는다. 첫째 PR 은 feature/codex-doc-reviews 를, 둘째 PR 은 feature/leader-merge-coordination 을 더 기다린다 · E4 · E6 · E5 의 둘째 PR 과 동시에 고치기(spec-distill 은 하나씩 한다) · 문서 리뷰 엔진 · 같은 파일을 예약한 다른 로드맵의 에픽에 브랜치가 생겼는데 그 머지를 기다리지 않고 시작하기(시작하기 전에 다시 본다)
+  - 안 한다: 막힘 — 첫째 PR 은 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E6 마지막 PR(feature/stale-front-stage-text) 머지가, 둘째 PR 은 거기에 더해 이 에픽의 첫째 PR 과 feature/team-layout-default 머지가 나올 때까지 시작하지 않는다(계획은 먼저 쓴다) · E4 · E6 · E5 의 둘째 PR 과 동시에 고치기(spec-distill 은 하나씩 한다) · 문서 리뷰 엔진 · 같은 파일을 예약한 다른 로드맵의 에픽에 브랜치가 생겼는데 그 머지를 기다리지 않고 시작하기(시작하기 전에 다시 본다)
 - 의존: E1
 - 브랜치: feature/front-stage-compaction, feature/intent-roadmap-compaction
 - 묶음: E3.md
@@ -42,10 +42,10 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
 ### E4 — 문서 리뷰 skill 둘
 - 의도: 설계문서와 결과물의 리뷰가 라운드 도중에 압축되거나 끊겨도 하던 라운드를 잇는다
 - 범위:
-  - 한다: spec-review 와 reviewing-brief 를 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 둘에 겹치는 설명 합치기 · 본문에는 흐름만 두고 남는 글을 업무 단위의 파일로 옮기기 · 본문 맨 앞에 압축됐으면 지금 단계의 파일을 다시 읽으라고 적기 · 다시 들어올 때 하던 라운드를 잇게 고치기 · 둘을 실제 압축으로 전후 견주기 · spec-review 의 「컨텍스트 쌓기 다시 열기」 가 넘길 것과 끝난 일의 처리 정하기 · spec-review 가 지휘자에게 넘기는 경로를 레포 상대경로로 바꾸기 · 설계 승인에서 바로 지휘자로 넘긴 하나짜리 일을 압축 알림에 넣기 · 압축된 뒤에 필요한 글은 앞 20,000자 안에 두기(크기는 권장이고 통과 조건이 아니다) · skill 사이의 부름이 이어지는지 확인하기
-  - 안 한다: 막힘 — 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E10, 하나짜리 일의 지휘자 로드맵(2026-12-23-single-spec-conductor) E1, 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E6, feature/codex-doc-reviews 머지가 나올 때까지 시작하지 않는다 · E3 · E6 · E5 의 둘째 PR 과 동시에 고치기(spec-distill 은 하나씩 한다) · 리뷰어 · 상한 · 판정 기준 바꾸기 · 같은 파일을 예약한 다른 로드맵의 에픽에 브랜치가 생겼는데 그 머지를 기다리지 않고 시작하기(시작하기 전에 다시 본다)
+  - 한다: PR 둘로 나누기(첫째 reviewing-brief 와 두 skill 이 함께 쓰는 엔진, 둘째 spec-review. 둘째는 첫째가 머지된 뒤) · spec-review 와 reviewing-brief 를 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 둘에 겹치는 설명 합치기 · 본문에는 흐름만 두고 남는 글을 업무 단위의 파일로 옮기기 · 본문 맨 앞에 압축됐으면 지금 단계의 파일을 다시 읽으라고 적기 · 다시 들어올 때 하던 라운드를 잇게 고치기 · 둘을 실제 압축으로 전후 견주기 · spec-review 의 「컨텍스트 쌓기 다시 열기」 가 넘길 것과 끝난 일의 처리 정하기 · spec-review 가 지휘자에게 넘기는 경로를 레포 상대경로로 바꾸기 · 설계 승인을 기다리는 동안에도 압축 알림을 내기 · 설계 승인에서 바로 지휘자로 넘긴 하나짜리 일을 압축 알림에 넣기 · 압축된 뒤에 필요한 글은 앞 20,000자 안에 두기(크기는 권장이고 통과 조건이 아니다) · skill 사이의 부름이 이어지는지 확인하기
+  - 안 한다: 막힘 — 첫째 PR 은 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E6 마지막 PR(feature/stale-front-stage-text) 머지가, 둘째 PR 은 거기에 더해 이 에픽의 첫째 PR 과 E3 의 두 PR 머지가 나올 때까지 시작하지 않는다 · E3 · E6 · E5 의 둘째 PR 과 동시에 고치기(spec-distill 은 하나씩 한다) · 리뷰어 · 상한 · 판정 기준 바꾸기 · 같은 파일을 예약한 다른 로드맵의 에픽에 브랜치가 생겼는데 그 머지를 기다리지 않고 시작하기(시작하기 전에 다시 본다)
 - 의존: E1
-- 브랜치: feature/doc-review-compaction
+- 브랜치: feature/doc-review-compaction, feature/spec-review-compaction
 - 묶음: E4.md
 - 경로 예약: 없음
 
@@ -53,17 +53,17 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
 - 의도: 품질 리뷰가 도중에 압축돼도 남은 단계를 잃지 않는다
 - 범위:
   - 한다: PR 둘로 나누기(첫째 quality-pipeline, 둘째 qg-review.md. 서로 기다리지 않는다) · quality-pipeline 을 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 본문에는 흐름만 두고 남는 글을 업무 단위의 단계 파일로 옮기기 · 본문 맨 앞에 압축됐으면 지금 단계의 파일을 다시 읽으라고 적기 · 판정 뒤 게시 전에 압축되면 게시가 남았다고 알리기 · qg-review.md 줄이고 나누기 · 실제 압축으로 전후 견주고 거기서 드러난 것만 고치기 · 압축된 뒤에 필요한 글은 앞 20,000자 안에 두기(크기는 권장이고 통과 조건이 아니다) · skill 사이의 부름이 이어지는지 확인하기
-  - 안 한다: 막힘 — 첫째 PR 은 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E4, feature/codex-dispatch-check, feature/codex-doc-reviews, feature/conductor-resource-use 머지가, 둘째 PR 은 정비 로드맵의 E7, 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E10, feature/conductor-resource-use 머지가 나올 때까지 시작하지 않는다 · 첫째 PR 을 E2 와, 둘째 PR 을 E3 · E4 · E6 과 동시에 고치기(같은 플러그인은 하나씩 한다) · 끝난 리뷰를 이어 쓰는 장치 만들기(모델과 자동 압축에 맡긴다) · 탐지 리뷰어 교체와 남은 기능의 처분(qg 다시 짜기 로드맵의 E5 가 이 에픽 뒤에 한다) · 판정 기준 바꾸기 · 같은 파일을 예약한 다른 로드맵의 에픽에 브랜치가 생겼는데 그 머지를 기다리지 않고 시작하기(시작하기 전에 다시 본다)
+  - 안 한다: 막힘 — 둘째 PR 은 feature/team-layout-default 머지가 나올 때까지 시작하지 않는다(첫째 PR 은 시작했다) · 첫째 PR 을 E2 와, 둘째 PR 을 E3 · E4 · E6 과 동시에 고치기(같은 플러그인은 하나씩 한다) · 끝난 리뷰를 이어 쓰는 장치 만들기(모델과 자동 압축에 맡긴다) · 탐지 리뷰어 교체와 남은 기능의 처분(qg 다시 짜기 로드맵의 E5 가 이 에픽 뒤에 한다) · 판정 기준 바꾸기 · 같은 파일을 예약한 다른 로드맵의 에픽에 브랜치가 생겼는데 그 머지를 기다리지 않고 시작하기(시작하기 전에 다시 본다. 첫째 PR 은 feature/cloud-session-handoff-e1 과 feature/standard-terms-output 을 기다리지 않고, 뒤에 머지하는 쪽이 합친다)
 - 의존: E1
 - 브랜치: feature/quality-pipeline-compaction, feature/qg-review-split
 - 묶음: E5.md
-- 경로 예약: 없음
+- 경로 예약: plugins/quality-gates/skills/quality-pipeline/SKILL.md, plugins/quality-gates/skills/quality-pipeline/references/, plugins/quality-gates/references/e2e.md, plugins/quality-gates/references/codex-review.md, plugins/quality-gates/scripts/run_verdict.sh, plugins/quality-gates/scripts/run_cleanup.sh, plugins/quality-gates/scripts/run_start.sh, plugins/quality-gates/scripts/run_record.sh, plugins/quality-gates/scripts/run_publish.sh, plugins/quality-gates/scripts/reviewer_models.sh, plugins/quality-gates/scripts/review_slots.sh, plugins/quality-gates/scripts/differential_axis.sh, plugins/quality-gates/scripts/session_progress.py, plugins/quality-gates/scripts/check-review-scope.sh, plugins/quality-gates/scripts/review-diff.sh, plugins/quality-gates/agents/security-reviewer.md, plugins/quality-gates/hooks/session-progress-notice.py, plugins/quality-gates/README.md, plugins/quality-gates/CHANGELOG.md, plugins/quality-gates/tests/, plugins/spec-distill/tests/test_stage_words.sh, plugins/spec-distill/tests/test_qg_review_reference.sh, shared/tests/model-tier-sites.tsv, shared/tests/test_model_tier_sites.sh, shared/tests/test_plugin_root_no_cwd_fallback.sh, shared/tests/test_codex_rounds.py, docs/plugin-authoring.md, docs/removed-tests.md
 
 ### E6 — 지휘 참고 파일
 - 의도: 지휘 도중 압축돼도 하던 일에 필요한 글만 다시 읽어 이어 간다
 - 범위:
   - 한다: team-files.md 와 conductor-dispatch.md 를 다시 재고 먼저 줄이기(셸 코드는 스크립트로 옮기고 되풀이와 실행에 쓰이지 않는 글은 뺀다) · 그래도 넘으면 업무 단위로 나누기 · 그 파일을 가리키는 자리와 글을 확인하는 테스트 옮기기 · 압축된 뒤에 필요한 글은 앞 20,000자 안에 두기(크기는 권장이고 통과 조건이 아니다) · skill 사이의 부름이 이어지는지 확인하기
-  - 안 한다: 막힘 — 정비 로드맵(2026-12-23-stale-drift-cleanup-brief)의 E7, 지휘 맥락 경제 로드맵(2026-11-14-conductor-context-economy-brief) E6 의 첫 PR(feature/principles-flow), 화면 로드맵(2026-12-06-artifact-dashboard-brief) E2 의 PR 둘(feature/herdr-required-entry · feature/herdr-worker-cleanup), 화면 글을 걷는 로드맵(2026-11-29-obvious-tradeoff-text-brief)의 E10, feature/leader-merge-coordination, feature/conductor-epic-briefing, feature/epic-context-carryover, feature/conductor-resource-use, feature/codex-dispatch-check, feature/codex-doc-reviews 머지가 나올 때까지 시작하지 않는다 · E3 · E4 · E5 의 둘째 PR 과 동시에 고치기(spec-distill 은 하나씩 한다) · 기준 안에 있는 epic-conductor 본문 · 형식 정본의 규칙 바꾸기 · 같은 파일을 예약한 다른 로드맵의 에픽에 브랜치가 생겼는데 그 머지를 기다리지 않고 시작하기(시작하기 전에 다시 본다)
+  - 안 한다: 막힘 — 화면 로드맵(2026-12-06-artifact-dashboard-brief) E2 의 PR 둘(feature/herdr-required-entry · feature/herdr-worker-cleanup)과 feature/team-layout-default 머지가 나올 때까지 시작하지 않는다 · E3 · E4 · E5 의 둘째 PR 과 동시에 고치기(spec-distill 은 하나씩 한다) · 기준 안에 있는 epic-conductor 본문 · 형식 정본의 규칙 바꾸기 · 같은 파일을 예약한 다른 로드맵의 에픽에 브랜치가 생겼는데 그 머지를 기다리지 않고 시작하기(시작하기 전에 다시 본다)
 - 의존: E1
 - 브랜치: feature/conducting-reference-split
 - 묶음: E6.md
@@ -107,6 +107,11 @@ source_brief: docs/superpowers/intent/2026-12-23-skill-size-compaction-brief-con
   - 「그리고 스킬 서로 잘 호출 되는지도 봐줘」
   - 「앞으로」
   - 「이대로 다시 나눈다」
+
+### 2026-12-28 · 머지된 것을 기다린다는 글을 빼고, E4 를 승인된 설계대로 PR 둘로 하고, 설계 승인을 기다리는 동안의 압축 알림을 E4 에 더하고, E5 첫째 PR 의 경로 예약을 적는다
+- 바뀜: 바뀐 에픽 E3 · E4 · E5 · E6 「이대로 다시 나눈다 (Recommended)」
+- 원문:
+  - 「이대로 다시 나눈다 (Recommended)」
 
 ## 위험 번호표
 
