@@ -311,7 +311,10 @@ def _read_list(git, base: Base, job: str, stage: str, names: list) -> list:
         if why or not git.exists(base.commit, sources) and not git.absent(base.commit, sources):
             raise Unchecked("읽지 못했다: %s" % sources + (" — " + why if why else ""))
         if git.exists(base.commit, sources):   # `<커밋>:<경로>` 로 읽으면 git 은 링크를 따라가지 않는다 — 가리키는 파일의 경로를 적는다
-            read.append("%s:%s" % (base.commit, ([sources] + list(git.behind(base.commit, [sources])))[-1]))
+            behind = git.behind(base.commit, [sources])
+            if behind is None:
+                raise Unchecked("읽지 못했다: %s" % sources)
+            read.append("%s:%s" % (base.commit, [sources, *behind][-1]))
     read.append(team.intent(job))
     if team_layout.DESIGN_FILE in names:
         read.append(team.design(job))

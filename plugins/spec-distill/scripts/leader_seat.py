@@ -706,8 +706,18 @@ def _first_parent(root, commit: str) -> Optional[str]:
     return out if rc == 0 and CB.OID_RE.fullmatch(out) else None
 
 
+def _with_targets(git, tip: str, watched: list) -> list:
+    """지켜보는 경로들과, 그것이 tip 에서 링크면 가리키는 경로들. 읽지 못하면 BranchError(3)."""
+    behind = git.following().behind(tip, watched)
+    if behind is None:
+        raise CB.BranchError(3, FOREIGN_UNMEASURED + " — 링크를 읽지 못했다")
+    return [*watched, *behind]
+
+
 def _commit_lines(root, commit: str, paths, watched: list, parents: int = 1) -> list:
-    """커밋 하나의 보고 — `<8자> · <때> · [머지 커밋 · 부모 n · ]<경로들>` 과 지켜보는 경로마다 첫째 부모와의 차이(줄마다 `│ `)."""
+    """커밋 하나의 보고 — `<8자> · <때> · [머지 커밋 · 부모 n · ]<경로들>` 과 지켜보는 경로마다 첫째 부모와의 차이(줄마다 `│ `).
+    그 커밋에서 링크인 경로는 가리키는 파일의 글끼리도 견준다 — 그 파일이 이 커밋에서 바뀌지 않았어도 규칙으로 읽히는 글이다."""
+    git = Git(str(root)).following()
     parent = _first_parent(root, commit)
     head = [commit[:8], CB._commit_stamp(root, commit)] + ([MERGE_MARK % parents] if parents > 1 else [])
     out = [" · ".join(head + [", ".join(CB.visible(p) for p in paths) or "-"])]
@@ -715,6 +725,10 @@ def _commit_lines(root, commit: str, paths, watched: list, parents: int = 1) -> 
         if path in watched:
             out += _diff(CB.read(root, parent, path) if parent else None, CB.read(root, commit, path),
                          path + " (첫째 부모)", path + " (이 커밋)")
+            to = _with_targets(git, commit, [path])[1:]
+            if to:
+                out += _diff(git.blob(parent, path) if parent else None, git.blob(commit, path),
+                             path + " 로 읽는 글(첫째 부모)", "%s 로 읽는 글(이 커밋) — %s" % (path, CB.visible(to[-1])))
     return out
 
 
@@ -723,8 +737,8 @@ def _foreign_report(root, team, tip: str, rows: list) -> tuple:
     그래도 None 이면 범위의 `씀` 밖 커밋 전부를 보인다 — 판정이 None 이었으면 보일 커밋이 없어도 확인이 필요하다
     (재지 못함을 빠져나가는 길이 confirm 이다). 셋째 값은 남의 고침을 센 그 범위의 것이고, 판정이 None 이었으면
     보고 끝에 재지 못한 까닭 한 줄이 붙는다(확인된 것만)."""
-    git, watched = Git(str(root)), _watched(team)
-    trust = TS.trust_of(rows)
+    git = Git(str(root))
+    watched, trust = _with_targets(git, tip, _watched(team)), TS.trust_of(rows)
     got = TS.split_edits(git, tip, trust, watched)
     found, listed = got if got is not None else (None, [])
     lead = ""

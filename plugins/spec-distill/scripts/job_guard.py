@@ -164,15 +164,62 @@ def _task_file(team, path: str) -> bool:
 
 def _behind(git, revs: list, paths: list, team, own: str) -> Optional[dict]:
     """{지킬 파일의 링크가 가리키는 경로: 그 지킬 파일} — 다른 과제 폴더에서는 과제 파일의 링크만 본다(그 밖의 링크는 읽는 글을
-    바꾸지 않는다). 그 과제 폴더(own) 안을 가리키는 것은 뺀다. 못 읽으면 None."""
+    바꾸지 않는다). 가리키는 폴더 안의 링크도 새 경로가 없을 때까지 잇는다. 그 과제 폴더(own) 안을 가리키는 것은 뺀다.
+    못 읽으면 None."""
     found = {}
     for rev in revs:
-        under = git.links_under(rev, [team.jobs + "/"])
-        if under is None:
-            return None
-        asked = paths + [p for p in under if not p.startswith(own) and _task_file(team, p)]
-        found.update((p, via) for p, via in git.behind(rev, asked).items() if p and not p.startswith(own))
+        asked = {p: p for p in paths + [team.jobs]}   # 실제 경로 -> 그것으로 읽는 지킬 경로
+        folders, seen = {team.jobs: team.jobs}, set()
+        while asked or folders:
+            under = git.links_under(rev, [f + "/" for f in folders])
+            if under is None:
+                return None
+            for p in under:
+                as_read = _read_as(folders, p)
+                if not as_read.startswith(own) and (not as_read.startswith(team.jobs + "/") or _task_file(team, as_read)):
+                    asked[p] = as_read
+            asked = {p: as_read for p, as_read in asked.items() if p not in seen}
+            seen.update(asked)
+            got = git.behind(rev, list(asked)) if asked else {}
+            if got is None:
+                return None
+            folders = {p: asked[via] for p, via in got.items() if p and p not in seen and not p.startswith(own)}
+            seen.update(folders)
+            for p, as_read in folders.items():
+                found.setdefault(p, as_read)
+            asked = {}
     return found
+
+
+def _read_as(links: dict, path: str) -> str:
+    """path 의 글이 어느 지킬 경로로 읽히나 — 링크가 가리키는 자리가 아니면 그 경로 그대로."""
+    for real in sorted(links, key=len, reverse=True):
+        if path == real:
+            return links[real]
+        if path.startswith(real + "/") and not links[real].startswith(real + "/"):   # 뒤의 것은 지킬 경로로 가는 길의 링크다
+            return links[real] + path[len(real):]
+    return path
+
+
+def _linked_rows(git, rows: list, path: str, ends: list) -> Optional[list]:
+    """rows 에서 과제 파일이 링크였던 동안 가리키는 파일을 고친 커밋도 과제 파일(path)을 고친 것으로 센 것. 못 읽으면 None."""
+    parts = path.split("/")
+    ways = {"/".join(parts[:n]) for n in range(1, len(parts) + 1)}
+    for commit in ends + [c for c, names, ps in rows if len(ps) >= 2 or names & ways]:   # 링크가 생길 수 있는 커밋들
+        got = git.behind(commit, [path])
+        if got is None:
+            return None
+        if got:
+            break
+    else:
+        return rows
+    out = []
+    for commit, names, ps in rows:
+        got = git.behind(commit, [path])
+        if got is None:
+            return None
+        out.append((commit, names | {path} if names.intersection(got) else names, ps))
+    return out
 
 
 def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, out: Guard):
@@ -182,12 +229,12 @@ def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, 
     if tpl is None:
         out.unknown.append(UNREAD % "공통 규칙 파일 틀의 자리")
         return
-    paths = [team.rules, team_layout.handbook(team.roadmaps_dir)] + tpl
+    paths = [team.rules, team_layout.handbook(team.roadmaps_dir)] + [p for p in tpl if not p.startswith(own)]
     links = _behind(git, [base, tip], paths, team, own)
     if links is None:
         out.unknown.append(UNREAD % "지킬 파일이 가리키는 자리")
         return
-    paths += [jobs] + list(links)
+    paths += [team.jobs] + list(links)
     rc, left = git.diff_names(base, tip, paths)
     if rc != 0:
         out.unknown.append(UNREAD % "지킬 파일의 남은 변경")
@@ -196,8 +243,8 @@ def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, 
     if touched is None:
         out.unknown.append(UNREAD % "지킬 파일을 건드린 커밋")
         return
-    left = sorted(p for p in left if not p.startswith(own))
-    for path in left + sorted(p for p in touched if not p.startswith(own) and p not in left):
+    left = sorted(p for p in left if not _read_as(links, p).startswith(own))
+    for path in left + sorted(p for p in touched if not _read_as(links, p).startswith(own) and p not in left):
         got = _touchers(git, rows, path, out.unknown)
         if got is None:
             return
@@ -206,9 +253,9 @@ def _protected(git, main: str, tip: str, team, job: str, base: str, rows: list, 
             text = " · ".join(_short(c) for c in commits)
             if merged or not commits:
                 text = (text + " " + MERGE_RULES) if text else MERGE_RULES
-            via = next((links[p] for p in sorted(links, key=len, reverse=True) if path == p or path.startswith(p + "/")), path)
-            shown = path if via == path or path.startswith(jobs) else "%s(링크가 가리키는 %s)" % (via, path)
-            out.problems.append((OTHER_JOB_CHANGED if via.startswith(jobs) else RULES_CHANGED) % (shown, text))
+            via = _read_as(links, path)
+            shown = path if via == path else "%s(링크가 가리키는 %s)" % (via, path)
+            out.problems.append((OTHER_JOB_CHANGED if (via + "/").startswith(jobs) else RULES_CHANGED) % (shown, text))
         else:
             first, last = (_short(commits[0]), _short(commits[-1])) if commits else (NOT_FOUND, NOT_FOUND)
             out.notes.append(REVERTED % (path, first, last))
@@ -509,8 +556,10 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
 
 def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list, out: Guard):
     path = team.intent(job)
-    if git.behind(tip, [path]) or git.behind(base, [path]):   # 가리키는 파일을 고친 커밋도 과제 파일을 고친 커밋이다
-        rows = [(c, names | {path} if names.intersection(git.behind(c, [path])) else names, ps) for c, names, ps in rows]
+    rows = _linked_rows(git, rows, path, [tip, base])
+    if rows is None:
+        out.unknown.append(UNREAD % "과제 파일이 가리키는 자리")
+        return
     parents = {commit: ps for commit, _names, ps in rows}
     mine = [commit for commit, names, ps in rows if len(ps) >= 2 or path in names]   # 새 것부터
     versions = _Versions(git, path)
@@ -525,7 +574,8 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
     start, creator = base, None
     if git.blob(base, path) is None:
         if not git.absent(base, path):
-            out.unknown.append(UNREAD % ("기준 판 %s 의 %s" % (_short(base), path)))
+            why = git.why(base, path)
+            out.unknown.append(UNREAD % ("기준 판 %s 의 %s" % (_short(base), path) + (" — " + why if why else "")))
             return
         roots = [c for c, names, ps in reversed(rows) if path in names and len(ps) < 2
                  and (not ps or git.absent(ps[0], path))]   # 오래된 것부터(조상이 늘 앞)

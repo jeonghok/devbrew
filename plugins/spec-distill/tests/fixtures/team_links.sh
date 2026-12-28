@@ -37,7 +37,7 @@ why_of() {
     dang) echo "가리키는 파일이 없는 링크" ;;
     loop) echo "Too many levels of symbolic links" ;;
     flat) echo "Not a directory" ;;
-    away) echo "레포 밖을 가리키는 링크" ;;
+    away) echo "커밋 밖을 가리키는 링크" ;;
   esac
 }
 

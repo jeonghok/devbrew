@@ -126,7 +126,10 @@ def edits_since(git, tip: str, trust, paths: list):
             if words[0] not in own:
                 return None
             merges[words[0]] = words[1:]
-    paths = list(paths) + list(git.following().behind(tip, paths))   # 링크면 읽는 글은 가리키는 파일의 것이다
+    behind = git.following().behind(tip, paths)   # 링크면 읽는 글은 가리키는 파일의 것이다
+    if behind is None:
+        return None
+    paths = [*paths, *behind]
     rc, out = git.changed_by(rng, paths)   # 경로는 레포 뿌리 기준(cwd 가 하위 폴더여도 같다)
     if rc != 0:
         return None

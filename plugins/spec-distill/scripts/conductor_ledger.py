@@ -570,15 +570,18 @@ def _ref(b: dict) -> str:
     return b.get("tip") or DEFAULT_REF
 
 
-def _doc(root, b: dict, path: str, team: bool = False) -> tuple:
-    """(문서 글, 읽지 못한 까닭). 읽지 못하면 글이 None — 빈 글과 다른 사실이다. 까닭은 새 형식의 링크일 때만 안다."""
-    if team:
-        import roadmap_status
-        rs = roadmap_status.Git(str(root)).following()
-        text = rs.blob(_ref(b), path)
-        return text, rs.why(_ref(b), path) if text is None else ""
+def _doc(root, b: dict, path: str):
+    """문서 글. 읽지 못하면 None — 빈 글과 다른 사실이다."""
     rc, text, _e = git(root, "show", "%s:%s" % (_ref(b), path))
-    return (text if rc == 0 else None), ""
+    return text if rc == 0 else None
+
+
+def _team_doc(root, b: dict, path: str) -> tuple:
+    """새 형식의 (문서 글, 읽지 못한 까닭) — 링크면 가리키는 파일을 읽는다. 읽지 못하면 글이 None 이고, 까닭은 링크일 때만 안다."""
+    import roadmap_status
+    rs = roadmap_status.Git(str(root)).following()
+    text = rs.blob(_ref(b), path)
+    return text, rs.why(_ref(b), path) if text is None else ""
 
 
 HANDOFF_STOP = "PR 인계를 읽지 못했다 — %s"
@@ -2822,7 +2825,7 @@ def c_audit(root, a) -> int:
         add("설계문서", ["셀 수 없음 — %s" % (b.get("reason") or "단계를 알 수 없다")], 0, True)
         specs = []
     for spec in specs:
-        text, why = _doc(root, b, spec, team)
+        text, why = _team_doc(root, b, spec) if team else (_doc(root, b, spec), "")
         texts[spec] = text
         if text is None:
             for label in ("기각한 번호", "미룸") + (() if team else ("판정",)):

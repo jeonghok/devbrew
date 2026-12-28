@@ -384,6 +384,8 @@ class SpecsDir(unittest.TestCase):
         import roadmap_status as rs
 
         class FakeGit:
+            links = False
+
             def __init__(self, err):
                 self.err, self.failures = err, []
 

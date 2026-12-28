@@ -358,8 +358,10 @@ def body_of(name: str, text: str) -> str:
 
 def _changers(git, tip: str, path: str, *more) -> tuple:
     """(rc, 커밋들 — 새것부터, 표준 오류) — tip 에서 닿는 커밋 가운데 path 나 path 가 링크로 지나는 파일을 고친 것."""
-    behind = [p for p in git.behind(tip, [path]) if p != path]
-    rc, out, err = git.run_err("log", *more, "--format=%H", tip, "--", *[":(top,literal)" + p for p in [path] + behind])
+    behind = git.behind(tip, [path])
+    if behind is None:
+        return 1, [], ""
+    rc, out, err = git.run_err("log", *more, "--format=%H", tip, "--", *[":(top,literal)" + p for p in [path, *behind]])
     return rc, [c for c in out.split("\n") if c], err
 
 
@@ -370,7 +372,8 @@ def version(git, tip: str, path: str) -> Optional[str]:
         return None
     rc, commits, err = _changers(git, tip, path)
     if rc != 0:
-        git.fail("log", rc, err)
+        if err:   # 빈 글이면 링크를 읽지 못한 것이고 까닭은 이미 남았다
+            git.fail("log", rc, err)
         return None
     if not commits:
         return None

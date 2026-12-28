@@ -143,15 +143,79 @@ mv "$W/$E3/results" "$W/$E3/results-old"; echo "예" > "$W/keep/folder/note.md"
 ln -s "$(printf '%s' "$E3" | sed 's#[^/]*#..#g')/keep/folder" "$W/$E3/results"
 echo "글" > "$W/keep/free.md"; ln -s "$(printf '%s' "$E3" | sed 's#[^/]*#..#g')/keep/free.md" "$W/$E3/memo.md"
 echo "글" > "$W/keep/up.md"; ln -s results/../up.md "$W/$E3/plan-9.md"   # 폴더 링크를 따라간 뒤 그 위로 — keep/up.md
+echo "글" > "$W/keep/inner.md"; ln -s ../inner.md "$W/keep/folder/implement-plan-9-1.md"   # 가리키는 폴더 안의 링크
+echo "글" > "$W/keep/colon.md"; ln -s keep/colon.md "$W/:colon.md"   # git 이 경로 꼴로 읽을 이름의 링크를 거친다
+ln -s "$(printf '%s' "$E3" | sed 's#[^/]*#..#g')/:colon.md" "$W/$E3/plan-8.md"
 step "지킬 파일이 링크"
 received_e1
 KEPT="$(g rev-parse HEAD)"
-for f in intent.md rules.md folder/note.md up.md; do
-  echo "더한 줄" >> "$W/keep/$f"; step "링크 너머 $f 고침"
-  assert_eq "$(rcheck --job E1 --result "$R1")" "1" "지킬 파일: 링크가 가리키는 keep/$f 를 과제 브랜치에서 고치면 거절한다"
-  assert_contains "$(reasons)" "keep/$f" "지킬 파일: 고친 keep/$f 를 댄다"
+for f in keep/intent.md keep/rules.md keep/folder/note.md keep/up.md keep/inner.md keep/colon.md; do
+  echo "더한 줄" >> "$W/$f"; step "링크 너머 $f 고침"
+  assert_eq "$(rcheck --job E1 --result "$R1")" "1" "지킬 파일: 링크가 가리키는 $f 를 과제 브랜치에서 고치면 거절한다"
+  assert_contains "$(reasons)" "$f" "지킬 파일: 고친 $f 를 댄다"
   back "$KEPT"
 done
 echo "더한 줄" >> "$W/keep/free.md"; step "과제 파일이 아닌 링크 너머"
 assert_eq "$(rcheck --job E1 --result "$R1")" "0" "지킬 파일: 과제 파일이 아닌 링크가 가리키는 파일은 막지 않는다"
+
+# ── 과제 폴더들의 자리가 링크 — 자기 과제의 변경은 그대로 받고 다른 과제의 것은 거절한다 ──
+repo_copy "$T0/jobs" new || no "과제 폴더 레포를 세우지 못했다"
+mv "$W/$TM/jobs" "$W/$TM/real-jobs"; ln -s real-jobs "$W/$TM/jobs"; step "과제 폴더들이 링크"
+kept() {  # kept — 지금 끝에서 E1 의 지킬 파일 셋 대조가 낸 문제와 읽지 못한 것
+  python3 - "$S" "$W" "$RD" "$(basename "$TM")" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import job_guard, roadmap_status, team_layout
+git = roadmap_status.Git(sys.argv[2]).following()
+got = job_guard.guard(git, git.commit("origin/main"), git.commit("HEAD"), team_layout.Team(sys.argv[3], sys.argv[4]), "E1")
+print(" | ".join(got.problems + got.unknown) or "없음")
+PY
+}
+g checkout -q -b feature/tm-e1
+echo "글" > "$W/$TM/real-jobs/E1/note.md"; step "자기 과제의 파일"
+assert_eq "$(kept)" "없음" "과제 폴더들이 링크: 자기 과제의 변경은 막지 않는다"
+echo "더한 줄" >> "$W/$TM/real-jobs/E3/INTENT.md"; step "링크 너머 다른 과제"
+assert_contains "$(kept)" "다른 과제 폴더의 $E3/INTENT.md(링크가 가리키는 $TM/real-jobs/E3/INTENT.md)" "과제 폴더들이 링크: 다른 과제의 변경은 거절한다"
+
+# ── 링크가 받음보다 먼저 있다 — 링크 자체는 그대로고 가리키는 파일만 바뀐다 ──
+repo_copy "$T0/first" new || no "먼저 있는 링크 레포를 세우지 못했다"
+mkdir -p "$W/shared"; echo "글" > "$W/shared/keep.md"
+ln -s "$(printf '%s' "$E1" | sed 's#[^/]*#..#g')/shared" "$W/$E1/alias"; ln -s alias/design.md "$W/$E1/design.md"; ln -s alias/plan.md "$W/$E1/plan-1.md"
+step "문서 자리가 링크"
+put() { mkdir -p "$(dirname "$W/$1")"; printf '%s\n' "$2" > "$W/$1"; g add -A; }   # 링크 너머의 파일도 함께 더한다
+received_e1
+assert_eq "$(now)" "0 · 구현 끝" "먼저 있는 링크: 받았다"
+FIRST="$(g rev-parse HEAD)"
+echo "글" > "$W/shared/memo.md"; step "가리키는 폴더의 다른 파일"
+assert_eq "$(now)" "0 · 구현 끝" "먼저 있는 링크: 지나는 폴더의 다른 파일은 받은 뒤의 변경이 아니다"
+back "$FIRST"
+for pair in "plan.md|AC1 을 만든다.|plan-1.md" "design.md|읽는다.|design.md"; do
+  f="${pair%%|*}"; old="${pair#*|}"; old="${old%|*}"
+  swap "shared/$f" "$old" "다르게 $old"; step "가리키는 $f"; now > /dev/null
+  assert_contains "$(said "$T/s.json" E1)" "받은 뒤 바뀜: $R1 — $E1/${pair##*|}" "먼저 있는 링크: 가리키는 $f 의 변경을 ${pair##*|} 의 변경으로 센다"
+  back "$FIRST"
+done
+
+# ── 과제 파일이 중간에만 링크였던 이력 — 갈래 둘이 가리키는 파일의 같은 칸을 똑같이 고친다 ──
+GOAL="$(awk '/^## 목표/{on=1;next} on&&NF{print;exit}' "$W/$E1/INTENT.md")"
+lnk "$E1/INTENT.md" ok; step "잠깐 링크"; g branch side
+swap "$E1/real-INTENT.md" "$GOAL" "바꾼 목표."; step "갈래 하나"
+g checkout -q side; swap "$E1/real-INTENT.md" "$GOAL" "바꾼 목표."; g commit -qam "갈래 둘" || fail_step "갈래 둘"
+g checkout -q feature/tm-e1; g merge -q --no-edit side || fail_step "갈래 합치기"
+unlink "$W/$E1/INTENT.md"; mv "$W/$E1/real-INTENT.md" "$W/$E1/INTENT.md"; step "링크를 푼다"
+assert_eq "$(rcheck --job E1 --result "$R1")" "1" "중간 링크: 가리키는 파일에서 고친 칸을 거절한다"
+assert_not_contains "$(cat "$T/c.txt")" "내부 오류" "중간 링크: 예외로 끝나지 않는다"
+back "$FIRST"
+
+# ── 링크가 끊어진 것과 그 아래에 파일이 없는 것 ──
+lnk "$E1/results" ok; step "결과 폴더가 링크"
+assert_eq "$(now)" "0 · 구현 끝" "없는 파일: 멀쩡한 결과 폴더 링크"
+assert_not_contains "$(said "$T/s.json" E1)" "막힘 파일을 읽지 못했다" "없는 파일: 결과 폴더 링크 아래에 막힘 파일이 없는 것을 읽지 못했다고 하지 않는다"
+repo_copy "$T0/none" new || no "없는 파일 레포를 세우지 못했다"
+echo "안내" > "$W/$TM/jobs/README.md"; mkdir -p "$W/real"; mv "$W/$E1" "$W/real/E1"
+ln -s "$(printf '%s' "$TM/jobs" | sed 's#[^/]*#..#g')/real/E1" "$W/$E1"; step "과제 폴더가 링크"
+g checkout -q -b feature/tm-e1; g commit -q --allow-empty -m "설계 시작"; push_br feature/tm-e1; now > /dev/null
+assert_contains "$(said "$T/s.json" E1)" "design.md 없음" "없는 파일: 설계문서가 없다고 말한다"
+assert_not_contains "$(said "$T/s.json" E1)" "링크" "없는 파일: 멀쩡한 폴더 링크 아래의 없는 파일을 끊어진 링크라고 하지 않는다"
+assert_not_contains "$(cat "$T/s.json")" "과제 README.md" "없는 파일: 과제 폴더들 자리의 보통 파일을 과제로 세지 않는다"
 finish

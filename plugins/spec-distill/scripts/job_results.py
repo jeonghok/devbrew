@@ -320,7 +320,10 @@ def receipt(git, main: str, tip: str, team, job: str, intent_text: str, stage: s
     docs = [design] + [team.job(job, n) for n in git.names(tip, team.job(job)) or [] if team_layout.plan_number(n) is not None]
     links = {}   # 링크인 문서 · 산출물이 가리키는 경로 -> 그 문서 · 산출물 — 가리키는 파일만 바뀌어도 받은 뒤의 변경이다
     for rev in (head, tip):
-        links.update(git.behind(rev, docs + list(outputs)))
+        got = git.behind(rev, docs + list(outputs))
+        if got is None:
+            return NOT_COUNTED, notes + [file_note(NOT_COUNTED_HEAD, last.name, "받은 뒤의 변경을 읽지 못했다")], latest
+        links.update(got)
     outputs = list(outputs) + [p for p, first in links.items() if first in outputs]
     changed = git.touched(tip, [head, main], list(reserved) + outputs + [design, job_dir] + list(links))
     if changed is None:
