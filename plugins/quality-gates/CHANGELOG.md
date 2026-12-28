@@ -3,7 +3,7 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
-## [Unreleased]
+## [19.23.2] — 2026-12-28
 
 ### Fixed
 - **방금 끝난 claude 프로세스 때문에 워크트리의 세션을 「알 수 없음」 으로 내지 않는다** — 프로세스가 끝났는데 부모가 아직 거두지 않았거나, 목록을 만드는 사이에 끝나 사라지면 그렇게 나왔다.
