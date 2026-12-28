@@ -105,7 +105,7 @@ skill 하나인 플러그인이다. 사용자가 직접 부를 수 있고, 리�
 
 ### §5 머지 단계 연결 (둘째 PR)
 
-머지 준비 지시서(`merge-prep.md`)에 갈래 하나를 더한다. `cloud-suite` 의 skill 이 목록에 없으면 이 갈래를 타지 않는다.
+머지 준비 지시서(`merge-prep.md`)에 갈래 하나를 더한다. 절차는 새 파일 `plugins/spec-distill/references/merge-cloud.md` 에 두고 `merge-prep.md` 와 `merge-order.md` 가 가리킨다. `cloud-suite` 의 skill 이 목록에 없으면 이 갈래를 타지 않는다.
 
 1. 맡기는 커밋은 스위트 대조가 시험할 합친 사본과 내용이 같아야 한다. 브랜치 끝이 지금의 기본 브랜치를 담고 있으면 그 끝을 `cloud-suite` 로 맡긴다. 담고 있지 않으면 먼저 합쳐 올린다. 클라우드에 시킬 명령은 스위트 대조가 쓰는 것과 같게 넘긴다(로드맵에 적힌 것, 없으면 레포 설정). 대조 명령에 `--tested` 가 있거나 여러 PR 을 묶어 시험한 출력을 이미 받았으면 이 갈래를 타지 않고 지금처럼 간다. 첫 버전은 맥에서 하기로 사용자가 정했다(2026-12-27).
 2. 결과를 받았고 기본 브랜치가 그사이 움직이지 않았으면, `FAILED` · `SKIPPED` 줄에서 머리 낱말을 뗀 목록 파일을 만든다. 목록의 대상이 작업 폴더에 없으면 잘못 옮긴 것이므로 받지 못한 것으로 본다.
@@ -164,7 +164,7 @@ skill 하나인 플러그인이다. 사용자가 직접 부를 수 있고, 리�
 | 1 | 클라우드 환경의 설치 스크립트 글(새 파일) |
 | 2 | `plugins/cloud-suite/`(새 플러그인) · `.claude-plugin/marketplace.json` 과 `README.md` 의 목록 |
 | 2 | `shared/entry/check_invocation_surface.py` 와 그 테스트 · `shared/tests/test_entry_dep_needs.sh` · `docs/plugin-authoring.md`. 스크립트가 없는 이 skill 을 진입 사전 검사에서 이름으로 뺀다 |
-| 2 | `plugins/spec-distill/skills/epic-conductor/references/merge-prep.md` 와 그 테스트 · `plugins/spec-distill/references/merge-order.md` · `plugins/spec-distill/CHANGELOG.md` 의 `## [Unreleased]` |
+| 2 | `plugins/spec-distill/skills/epic-conductor/references/merge-prep.md` 와 그 테스트 · `plugins/spec-distill/references/merge-cloud.md`(새 파일) · `plugins/spec-distill/references/merge-order.md` · `plugins/spec-distill/README.md` · `plugins/spec-distill/CHANGELOG.md` 의 `## [Unreleased]` |
 
 플러그인의 설치본이 바뀌면 그 플러그인의 `CHANGELOG.md` 에도 적는다.
 
@@ -378,6 +378,8 @@ skill 하나인 플러그인이다. 사용자가 직접 부를 수 있고, 리�
 | c6fea743#r3.1 | 참고(ambiguity) #5-머지-단계-연결-둘째-pr — 클라우드에서만 난 실패를 결과 파일에 적는 일이 상류 · 하류 연계에만 있고 §5 의 단계에는 없으며, 결과 파일의 어느 절에 적는지도 없다. — 고치면: §5 4 를 「결과 파일의 `## 리더가 할 것` 에 클라우드에서 돌렸다는 것 · `SUITE` 줄 · `알림:` 줄 · 클라우드에서 실패했지만 맥에서 나지 않은 이름을 적는다」 로 고친다. |
 | dfd7c747#r3.1 | 참고(testing) #확인-계획 — 「다시 잰 값」 을 PR 1 머지 전에 이 문서에 적으면 브랜치 끝이 바뀌어, 방금 끝난 클라우드와 맥의 확인이 그 끝의 것이 아니게 된다. — 고치면: AC5 행을 둘로 가른다. 머지 전에는 값과 기준에 견준 결과를 PR 본문과 사용자에게 보인다. 이 문서의 「다시 잰 값」 절은 PR 1 을 머지한 뒤의 첫 문서 변경(PR 2, 만들지 않으면 문서 PR)에서 적는다. |
 
+둘째 PR 에서 위 표의 b3f47deb · f65fb561 · 3c8de47c · c6fea743 은 §4 · §5 에, 7b7d0951 · dfd7c747 은 AC5 와 확인 계획에 넣었다.
+
 ## 판정
 
 ### docs/superpowers/plans/2026-12-27-cloud-session-handoff-pr1.md
@@ -394,6 +396,14 @@ skill 하나인 플러그인이다. 사용자가 직접 부를 수 있고, 리�
 - Final: Ruling: 리뷰어가 판단하지 않은 네 가지(os.kill 과 ps 사이에 사라진 프로세스는 「알 수 없음」 · reclaim.pid_alive 는 좀비를 산 것으로 봄 · conductor_ledger 의 다른 resolve() · 클라우드의 origin/HEAD 는 올라간 로컬 main)는 그대로 둔다 — 앞의 셋은 지우지 않는 쪽으로 틀리거나 이미 푼 경로이고, 마지막은 최종 판정을 맥의 대조가 낸다 — 틀리면 목록에 「알 수 없음」 이 잠깐 나오거나 로컬 main 이 낡았을 때 클라우드의 실패가 달라진다 — 2026-12-28 품질 리뷰 뒤 바꿈: os.kill 과 ps 사이에 사라진 프로세스는 이제 끝난 것으로 본다. 나머지 셋은 그대로다
 - 품질 리뷰: Ruling: 옛 git 이 이력을 읽지 못하고 오류 글과 종료 코드 1 을 내는 문제는 spec-distill 에서 「확인하지 못함」 을 따로 내는 자리만 고친다. `tools/release/merge_pr.py` 는 「들어 있지 않다」 로 멈추는 쪽이고, quality-gates 의 `resolve-range.sh` · `resolve-topic.sh` 는 실패와 「아니다」 를 원래 가르지 않고, `review-diff.sh` 는 1 을 받으면 merge-base 를 다시 부른다 — 이 PR 에서는 두었다. `cleanup --epic` 이 정상 심볼릭 링크의 자원 줄을 빼는 문제는 이 PR 전부터 있었고 여기서 고치지 않는다 — 틀리면 이력이 깨진 저장소에서 틀린 까닭을 보거나, 남은 링크를 손으로 지워야 한다
 - 다시 재기: Ruling: UTF-8 이 아닌 로캘에서 한글 경로를 다루는 테스트(#583 · #587 이 더했다)는 하위 파이썬의 `sys.getfilesystemencoding()` 이 utf-8 이 아니면 건너뛰고 `SKIPPED` 로 보인다. 맥의 파이썬은 로캘과 상관없이 경로를 UTF-8 로 다루고 리눅스의 파이썬은 그 로캘의 글자표로 다루는 운영체제의 차이다. 「고칠 수 있는 것을 건너뜀으로 바꾸지 않는다」 에서 벗어난다 — 고치려면 경로를 받고 견주고 보이는 자리를 모두 바꿔야 하고, `ko_KR.eucKR` 은 명령 인자를 받을 때 이미 글자가 달라져 있다 — 틀리면 UTF-8 이 아닌 로캘을 쓰는 리눅스에서 한글 폴더의 레포를 읽지 못하는 것을 테스트가 알리지 않는다
+
+### docs/superpowers/plans/2026-12-28-cloud-session-handoff-pr2.md
+
+- Task 1: Ruling: 진입 사전 검사와 의존 확인에서 `cloud-suite` 만 이름으로 뺀다(`check_invocation_surface.py` · `test_entry_dep_needs.sh` · 저술 가이드) — 스크립트도 끄기 변수도 없어 검사할 것이 없다 — 틀리면 예외를 지우고 사전 검사 링크와 `switches.md` 를 둔다
+- Task 1: Ruling: 끄기 변수 표가 없는 플러그인의 README 는 표지가 0쌍이어야 한다고 `test_switch_tables.sh` 를 고친다 — 표가 있는 플러그인의 요구는 그대로다 — 틀리면 `cloud-suite` 에 빈 표를 둔다
+- Task 1: Ruling: 결과 줄이 가리키는 파일이 작업 폴더에 없거나, `SUITE` 줄을 내는 명령인데 그 줄이 없으면 받지 못한 것으로 본다 — 실행기는 없는 대상을 말없이 빼고, 도중에 끊긴 결과는 실패가 적어 보인다 — 틀리면 맥에서 전부 한 번 더 돈다
+- Task 2: Ruling: 머지 단계의 절차를 `merge-prep.md` 의 절이 아니라 `references/merge-cloud.md` 에 둔다 — 담당자는 채운 글만 받아 절을 읽으려면 틀 전체를 다시 열어야 하고, `merge-order.md` 도 같은 절차를 가리킨다 — 틀리면 절로 되돌린다
+- Task 2: Ruling: 세션 링크 · 두 커밋 · 몇 번째인지를 스위트 출력 파일 옆 `.cloud` 파일에 적는다 — 압축된 담당자가 세션을 또 띄우지 않게 한다. 맡긴 일을 관리하는 기록은 아니다 — 틀리면 세션이 하나 더 뜬다
 
 ## 구현 대조 — docs/superpowers/plans/2026-12-27-cloud-session-handoff-pr1.md
 

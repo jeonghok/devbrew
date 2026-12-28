@@ -30,7 +30,7 @@
 | 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 파일 |
 |---|---|---|---|
 | `check_invocation_surface.py` | 사전 검사가 없어도 되는 skill 은 이름 붙인 하나뿐이다 | 예외가 다른 skill 로 새는 것을 잡는다. SKILL 글의 옳고 그름은 못 잡는다 | `shared/tests/test_invocation_surface.sh` |
-| `merge-prep.md` 「클라우드에 맡기기」 의 명령 | 결과 줄에서 목록이 나오고, 대조 도구가 준 목록이 있으면 그것이 쓰인다 | 명령의 글자 오류를 잡는다. 담당자가 절차를 따르는지는 못 잡는다 | `plugins/spec-distill/tests/test_merge_prep.py` |
+| `merge-cloud.md` 의 명령 | 결과 줄에서 목록이 나오고, 대조 도구가 준 목록이 있으면 그것이 쓰인다 | 명령의 글자 오류를 잡는다. 담당자가 절차를 따르는지는 못 잡는다 | `plugins/spec-distill/tests/test_merge_prep.py` |
 | `merge_prep.py fill` 이 낸 글 | 두 갈래 모두 그 절을 가리키고 그 절이 있다 | 가리키는 이름이 어긋난 것을 잡는다 | `plugins/spec-distill/tests/test_merge_prep.py` |
 
 ---
@@ -59,7 +59,7 @@
 
 **Interfaces:**
 - Consumes: Task 1 의 skill 이름과 결과 파일
-- Produces: `merge-prep.md` 의 `## 클라우드에 맡기기` 절
+- Produces: `plugins/spec-distill/references/merge-cloud.md`(처음에는 `merge-prep.md` 의 절로 썼다가 자기 자신을 가리키는 포인터가 되어 옮겼다)
 
 - [ ] **Step 1:** 위 「테스트할 자리」 의 둘째 · 셋째 줄을 테스트로 쓰고 실패를 본다.
 - [ ] **Step 2:** 「처음」 1 과 「다시 대조」 2 에 그 절을 가리키는 줄을 더한다. skill 이 목록에 없으면 읽지 않는다.
