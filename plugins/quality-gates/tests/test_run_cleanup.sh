@@ -10,7 +10,7 @@
 #   memo_unknown_with_tmp · memo_unknown_without_tmp · nothing_made · cannot_remove · cannot_read · unmeasured_trees ·
 #   list_unreadable · called_from_subdir · bad_arguments · run_tmp_record_stays · record_unreadable
 # 케이스(준비): open_leftover_stays · open_unreadable_folder · open_from_subdir · review_tree_from_subdir · tmp_from_subdir ·
-#   tmp_without_intent_line · open_other_session_keeps_tmp · open_own_or_unknown_session · open_record_unreadable · tmp_record_unreadable
+#   tmp_without_intent_line · open_other_session_keeps_tmp · open_other_session_when_setup_passes · open_own_or_unknown_session · open_record_unreadable · tmp_record_unreadable · record_not_a_file
 set -u
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$REPO/shared/tests/assert.sh"
@@ -397,6 +397,22 @@ assert_eq "$ERR" "[quality-gates] --session-id '$SID' 가 이 세션의 id 와 �
 kept "$TMP" "그 세션의 실행 임시 폴더"; kept "$RD/verdict.out" "그 세션의 다른 파일"
 assert_eq "$(cat "$RD/run-tmp.txt" 2>/dev/null)" "$TMP" "그 세션의 기록이 그대로다"
 
+note "── open_other_session_when_setup_passes"
+# setup 은 --help 나 뒤에 온 --session-id 가 있으면 0 으로 끝난다. 그래도 받은 번호의 폴더는 남의 것이다
+listing() { ( cd "$RD" && find . | sort && find . -type f | sort | while IFS= read -r f; do echo "$f: $(cat "$f")"; done ); }
+for judged in "" "## 판정"; do for how in --help "--session-id another1-session"; do
+  leftover "passes-${judged:+done}${how%% *}"; make_tmp; [ -z "$judged" ] || printf '\n%s\n' "$judged" >> "$RD/result.md"
+  for f in verdict.out review-i1.diff review-tree.txt e2e-app.pgid; do echo "$f" > "$RD/$f"; done
+  mkdir "$RD/codex"; echo old > "$RD/codex/prompt.md"
+  before="$(listing)"; label="「${how}」 · ${judged:-끝나지 않은 실행}"
+  OWN="another1-session"; run run_start.sh open --session "$SID" -- $how; OWN="$SID"
+  assert_eq "$RC" "1" "$label: setup 이 0 을 내도 1 로 멈춘다"
+  assert_eq "$ERR" "[quality-gates] 받은 세션 번호 '$SID' 가 이 세션의 번호와 다르다 — 그 세션의 폴더에 손대지 않고 멈춘다. 이 세션의 id: another1-session" "$label: 까닭을 한 줄로 댄다"
+  assert_eq "$(listing)" "$before" "$label: 그 세션 폴더의 파일과 내용이 그대로다"
+  kept "$TMP" "$label: 그 세션의 실행 임시 폴더"
+  assert_not_contains "$OUT" "preflight-stop" "$label: 그 세션의 앱을 내리려 하지 않는다"
+done; done
+
 note "── open_own_or_unknown_session"
 for OWN in "$SID" ""; do
   leftover "own-${OWN:-none}"; make_tmp
@@ -427,5 +443,21 @@ if [ "$IS_ROOT" = 1 ]; then note "  (건너뜀: root 는 권한을 넘는다)"; 
     record_kept "tmp($m)"
   done
 fi
+
+note "── record_not_a_file"
+for k in dir link; do
+  leftover "rec-$k"
+  if [ "$k" = dir ]; then mkdir "$RD/run-tmp.txt"; else ln -s "$T/nowhere-$k" "$RD/run-tmp.txt"; fi
+  same() { if [ "$k" = dir ]; then [ -d "$RD/run-tmp.txt" ]; else [ "$(readlink "$RD/run-tmp.txt")" = "$T/nowhere-$k" ] && [ ! -e "$T/nowhere-$k" ]; fi; }
+  run run_start.sh open --session "$SID" --
+  assert_eq "$RC:$(err_lines '기록을 읽지 못해 .*(파일이 아니다)$'):$(err_lines '^\[quality-gates\]')" "0:1:1" "open($k): 읽지 못한 까닭 한 줄만 내고 이어 간다"
+  same && ok "open($k): 기록을 그대로 둔다" || no "open($k): 기록이 바뀌었다"
+  before="$(ls "$T/td")"
+  IN="$T/in" run run_start.sh tmp --session "$SID"
+  assert_eq "$RC:$OUT" "1:" "tmp($k): 쓰지 않고 1 로 멈춘다"
+  assert_contains "$ERR" "실행 임시 폴더 경로를 세션 폴더에 적지 못했다" "tmp($k): 있던 멈춤 줄을 낸다"
+  same && ok "tmp($k): 기록을 그대로 두고 링크 너머에 쓰지 않는다" || no "tmp($k): 기록이 바뀌었거나 링크 너머에 썼다"
+  assert_eq "$(ls "$T/td")" "$before" "tmp($k): 새로 만든 폴더를 남기지 않는다"
+done
 
 finish

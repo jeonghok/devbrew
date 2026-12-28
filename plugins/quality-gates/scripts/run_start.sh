@@ -5,14 +5,16 @@
 #   run_start.sh review-tree --session <id>            범위 모드의 리뷰 트리를 만들어 review-tree.txt 에 적는다
 #   run_start.sh tmp --session <id>                    실행 임시 폴더와 의도 원본을 만든다. 표준 입력은 `intent:` 줄 하나다
 #
-# open 은 `--` 뒤의 인자를 그대로 setup-qg.sh 에 넘긴다. 세션 id 도 거기서 검사한다. 앞 실행의 임시 폴더는 그 앞에서
-# 지우므로, 이 세션의 id(CLAUDE_CODE_SESSION_ID)가 있고 받은 id 와 다르면 지우지 않고 넘긴다.
+# open 은 `--` 뒤의 인자를 그대로 setup-qg.sh 에 넘긴다. 세션 id 도 거기서 검사한다.
+# 이 세션의 id(CLAUDE_CODE_SESSION_ID)가 있고 받은 id 와 다르면, setup 이 거절하지 않아도(--help 등) open 은 그 세션의
+# 폴더에 손대지 않고 1 로 멈춘다.
 # 실행 임시 폴더의 기록(run-tmp.txt)이 있는데 읽지 못하면 open 은 그 기록을 남기고, tmp 는 덮어쓰지 않고 1 로 멈춘다.
+# 다만 앞 실행이 끝난 세션이면 setup 이 폴더를 새로 만들어 그 기록도 없어진다.
 # 앞 실행의 파일을 지우지 못하면 이름을 표준 오류 한 줄로 알리고, 종료 코드는 그 일 때문에 바뀌지 않는다.
 #
 # 표준 출력: open 은 부른 스크립트들의 줄과 `preflight-stop rc=<n>` · review-tree 는 `review_tree: <경로>` 와
 #            `qg-verdict-args: --sha <커밋>` · tmp 는 `RV: <경로>`
-# exit: 0 준비했다 · 1 git 리포 밖이거나 만들지 못했다 · 2 사용법 오류 · 6 리뷰 트리를 만들거나 적지 못했다.
+# exit: 0 준비했다 · 1 git 리포 밖이거나, 만들지 못했거나, open 이 받은 id 가 이 세션의 것이 아니다 · 2 사용법 오류 · 6 리뷰 트리를 만들거나 적지 못했다.
 #       open 은 setup-qg.sh 가 거절하면 그 종료 코드, 앞 실행의 review-i* 를 지우지 못하면 find 의 종료 코드로 멈춘다
 set -u
 
@@ -50,9 +52,10 @@ tell_leftovers() {
 }
 
 open_session() {
-  local stale rc i codex_left=""
-  if [ "$GOOD_SID" = 1 ] && [ "${CLAUDE_CODE_SESSION_ID:-$SID}" = "$SID" ]; then "$HERE/run_cleanup.sh" run-tmp --session "$SID"; fi
+  local stale rc i codex_left="" own="${CLAUDE_CODE_SESSION_ID:-$SID}"
+  if [ "$GOOD_SID" = 1 ] && [ "$own" = "$SID" ]; then "$HERE/run_cleanup.sh" run-tmp --session "$SID"; fi
   "$HERE/setup-qg.sh" --ensure --session-id "$SID" "$@" || exit
+  [ "$own" = "$SID" ] || { printf '%s\n' "[quality-gates] 받은 세션 번호 '${SID}' 가 이 세션의 번호와 다르다 — 그 세션의 폴더에 손대지 않고 멈춘다. 이 세션의 id: ${own}" >&2; exit 1; }
   if grep -q '^## 판정$' "$RD/result.md" 2>/dev/null; then "$HERE/setup-qg.sh" --session-id "$SID" "$@" || exit; fi
   bash "$HERE/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"
   if [ -L "$RD/codex" ] || [ ! -d "$RD/codex" ]; then :
