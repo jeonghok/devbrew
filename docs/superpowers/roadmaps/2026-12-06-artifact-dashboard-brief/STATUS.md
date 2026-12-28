@@ -1,20 +1,20 @@
 # STATUS — 병렬로 흩어진 작업을 한 자리에서 따라가기 — herdr 기반 현황 · 산출물 · 리뷰 배경 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md
-- 계산: 2026-12-28 20:41 +0900 · 기준 커밋 b7459fdc · 지휘 세션 a1fe46f8
+- 계산: 2026-12-28 20:50 +0900 · 기준 커밋 b7459fdc · 지휘 세션 a1fe46f8
 
 ## 에픽
 - E1 큰 그림과 현황 화면(칸반) · 산출물 · 일부 머지 2/4 · feature/lookout-roadmap-views — 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-21-lookout-roadmap-views.md
 - E2 herdr 필수화와 설치 안내 · 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-24-herdr-required-entry-pr1.md
 - E3 도표와 같은 이해 · 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-25-diagram-required-docs-pr1.md
 - E4 리뷰 배경과 리뷰어가 herdr 에서 보이게 하기 · 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-26-review-background-view.md
-- E5 모델 · 추론 강도 표시 · 설계 중 · 브랜치 있음 · spec 없음
+- E5 모델 · 추론 강도 표시 · 설계 중 · spec 있음
 
 ## 열린 PR
 - 없음
 
 ## 기다리는 질문
-- 없음
+- E5 · 설계 대화 · 2026-12-28 20:50 +0900
 
 ## 작업
 - 에픽 · 큰 그림과 현황 화면 — Lookout · 담당자 1 · -
