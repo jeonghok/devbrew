@@ -344,6 +344,15 @@ cell "묶음 · 문서 하나 · 언급 있음 · 읽힘" "$clean" 1
 cell "묶음 · 문서 하나 · 언급 있음 · 못 읽음" "$(unread 42)" 0 "feature/r42:$SD/r42-1.md"
 assert_contains "$(nbr_head)" "$SD/r42-1.md" "묶음 · 못 읽은 문서가 어느 것인지 git 의 말을 싣는다"
 cell "묶음 · 언급하는 문서만 못 읽음(이웃의 문서인지 모른다)" "$(unread 42)" 1 "feature/r42:$SD/r42-note.md"
+# 온전한 레포에서 git 이 표준 오류로 내는 다른 말(.gitattributes 의 문법 경고 · 추적 출력)은 읽지 못한 것이 아니다
+printf '!*.md text\n' > "$W/.gitattributes"
+assert_contains "$(g grep -l -F -e docs/rmcell/R42.md feature/r42 -- "$SD" 2>&1 >/dev/null)" "Negative patterns" "양성 대조: git grep 이 .gitattributes 경고를 낸다"
+cell "묶음 · .gitattributes 경고 · 읽힘" "$clean" 1
+nb_block R49 없음 없음 | cell_map 49
+cell "묶음 · .gitattributes 경고 · 맞는 문서 없음" "$none_line" 0
+rm -f "$W/.gitattributes"
+nb_block R42 없음 없음 | cell_map 42
+GIT_TRACE=1 cell "묶음 · 추적 출력을 켬 · origin 에 없는 브랜치" "$clean" 1
 nb_block R43 없음 없음 | cell_map 43
 cell "묶음 · 문서 둘 · 읽힘" "$clean" 2
 cell "묶음 · 문서 둘 · 하나만 못 읽음" "$(unread 43)" 1 "feature/r43:$SD/r43-2.md"
@@ -450,6 +459,19 @@ cell "머지된 이웃 · 뒤 계획의 브랜치 있음" "$clean" 1
 assert_grep "$nbr" '^  의존: R1 이웃 R1 — 일부 머지 1/2 · ' "양성 대조: 로드맵 사본을 읽으면 뒤 계획의 브랜치를 찾는다"
 cell "머지된 이웃 · 뒤 계획의 로드맵 사본을 못 읽음" "${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳 — $(g rev-parse feature/r1b | cut -c1-8))" 0 "feature/r1b:docs/rmcell/roadmap.md"
 cell "머지된 이웃 · 상관없는 브랜치 끝이 손상됨(git log 가 멈춘다)" "~${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(git log 실패" 0 "feature/r42"
+# 머지를 알아보지 못한 이웃(R8 — squash 로 머지되고 브랜치가 지워짐)의 뒤 계획 — 상태 계산은 이 이웃의 로드맵 사본을 찾아보지 않는다
+nb_block R8 없음 없음 | outputs "$SD/r8-design.md" | cell_map 8
+sed 's#^- 브랜치: feature/r8$#- 브랜치: feature/r8, feature/r8b#' "$W/docs/rmcell/roadmap.md" > "$T/later.md"
+cp "$W/docs/rmcell/"* "$T/rmcell.held/"; g checkout -q -b feature/r8b main && mkdir -p "$W/docs/rmcell" && cp "$T/later.md" "$W/docs/rmcell/roadmap.md"
+g add -- docs/rmcell/roadmap.md && g commit -qm "r8 의 둘째 계획"; g checkout -q feature/r3; mkdir -p "$W/docs/rmcell" && cp "$T/rmcell.held/"* "$W/docs/rmcell/"
+later8="${uncounted}R8 뒤 계획의 브랜치 feature/r8b 의 결정을 읽지 않았다"
+cell "머지를 알아보지 못한 이웃 · 뒤 계획의 브랜치 있음" "$later8" 1
+cell "머지를 알아보지 못한 이웃 · 뒤 계획의 로드맵 사본을 못 읽음" "${uncounted}R8 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳 — $(g rev-parse feature/r8b | cut -c1-8))" 1 "feature/r8b:docs/rmcell/roadmap.md"
+g branch -q -m feature/r8b r8-copy
+cell "머지를 알아보지 못한 이웃 · 뒤 계획의 이름만 남고 브랜치는 지워짐" "$clean" 1
+g update-ref refs/remotes/origin/feature/r8b r8-copy
+cell "머지를 알아보지 못한 이웃 · 뒤 계획의 브랜치가 origin 에만 있음" "$later8" 1
+g update-ref -d refs/remotes/origin/feature/r8b; g branch -q -D r8-copy
 # 객체를 치우지 않은 부분 클론 — 다른 브랜치의 문서는 아직 받지 않았고 스크립트는 받아 오지 않는다. 묶음을 언급하는 문서는
 # 체크아웃한 브랜치에도 같은 내용으로 있어 받아진다 — 그래야 git grep 이 종료 코드 0 으로 끝난다
 nb_block R42 없음 없음 | cell_map 42

@@ -17,11 +17,13 @@ neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 �
 낸다. 찾은 결정은 그 아래에 그대로 보인다. 알리는 것은 이 확인이 git 에 직접 물어 읽지 못한 것까지고,
 상태 계산이 넘긴 것은 알리지 못한다.
 직접 묻는 것은 셋이다 — 상태 계산의 목록에 없는 옛 형식 이웃의 문서(uncounted_neighbors), 이웃의 브랜치 끝(unread_tips — 커밋을
-읽지 못한 끝과, 옛 형식에서 origin 끝이 다 들어 있다고 확인되지 않은 로컬 끝), 머지된 이웃의 뒤 계획을 찾을 로드맵 사본(unread_later).
-알리지 못한다고 아는 것은 다섯이다 — 머지된 이웃은 기본 브랜치만 읽어, 머지된 뒤 origin 에 더한 결정은 알리지 못한다.
+읽지 못한 끝과, 옛 형식에서 origin 끝이 다 들어 있다고 확인되지 않은 로컬 끝), 뒤 계획을 찾을 로드맵 사본(unread_later —
+머지된 이웃과, 상태 계산이 세지 않은 문서가 읽히는 에픽. 뒤쪽은 머지를 알아보지 못한 것일 수 있어 찾은 뒤 계획의 브랜치도 낸다).
+알리지 못한다고 아는 것은 여섯이다 — 머지된 이웃은 기본 브랜치만 읽어, 머지된 뒤 origin 에 더한 결정은 알리지 못한다.
 에픽 블록을 읽지 못할 만큼 형식이 깨진 로드맵 사본에만 적힌 뒤 계획의 브랜치는 찾지 못한다.
 브랜치가 여럿인 이웃(일부만 머지된 것 포함)은 상태 계산이 고른 한 브랜치의 끝만 읽는다.
 권한 때문에 열지 못한 참조 파일은 git 이 오류 없이 없다고 답한다. 머리말이 닫히지 않은 설계문서는 이웃의 것으로 세지 않는다.
+의존도 경로 예약 겹침도 없는 에픽은 뒤 계획의 로드맵 사본을 읽지 못하면 머지된 것으로 세어져 이웃에서 빠진다.
 상태 계산이 세지 않았는데 읽히는 문서는 읽지 못한 것이 아니다 — 끝난 에픽인지 확인하지 못했다는 말을 그 이웃의 줄에 적고 결정을 보인다.
 단계를 몰라 읽을 사본을 고르지 못한 이웃은 기본 브랜치의 사본으로 대신 읽지 않는다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
@@ -157,15 +159,21 @@ def _doc(fields: dict) -> tuple:
     return ("산출물을", "산출물이") if "산출물" in fields else ("설계문서를", "설계문서가")
 
 
+def _errors(err: str, *also) -> str:
+    """git 의 표준 오류 가운데 읽지 못했다는 줄 — 온전한 레포에서도 .gitattributes 의 문법 경고나 추적 출력(GIT_TRACE)이 섞인다."""
+    return "\n".join(sorted(l for l in err.splitlines() if l.startswith(("error:", "fatal:") + also)))
+
+
 def _end(git, ref: str) -> tuple:
     """(그 참조의 커밋 | None, 읽지 못한 사유 | None). 둘 다 None 이면 참조가 없는 것이다."""
     rc, _out, err = git.run_err("rev-parse", "--verify", "--quiet", ref)
     if rc == 0:   # 참조가 가리키는 커밋이 없거나 손상돼도 여기까지는 0 이다
         commit = git.commit(ref)
         return commit, None if commit else "의 커밋을 읽지 못했다"
-    if rc == 1 and not err.strip():
+    bad = _errors(err, "warning: ignoring broken ref", "warning: ignoring dangling symref")   # 깨진 참조는 없는 참조처럼 1 로 끝나고 이 경고만 다르다
+    if rc == 1 and not bad:
         return None, None
-    git.fail("rev-parse", rc, err)
+    git.fail("rev-parse", rc, bad or err)
     return None, "가 있는지 확인하지 못했다(%s)" % git.failures.pop()
 
 
@@ -185,22 +193,28 @@ def unread_tips(git, blocks: list, near: set, team: bool) -> list:
     return out
 
 
-def unread_later(git, blocks: list, near: set, main, rel: str) -> list:
-    """머지된 이웃의 뒤 계획 브랜치를 찾는 길에서 읽지 못한 것의 사유 — 그 브랜치는 자기 로드맵 사본에만 적혀 있고, 상태 계산
-    (rs.extra_branches)은 읽지 못한 사본을 말없이 넘긴다."""
-    ids = [b["id"] for b in blocks if b["id"] in near and b["stage"] == "머지됨"]
+def unread_later(git, blocks: list, near: set, late: dict, main, rel: str) -> list:
+    """머지된 이웃과 late(머지를 알아보지 못했을 수 있는 에픽)의 뒤 계획 브랜치를 찾는 길에서 읽지 못한 것의 사유 — 그 브랜치는 자기
+    로드맵 사본에만 적혀 있고, 상태 계산(rs.extra_branches)은 읽지 못한 사본을 말없이 넘긴다. 상태 계산은 late 의 뒤 계획을 찾지 않아
+    여기서 찾고, 남아 있는 브랜치를 낸다."""
+    ids = [b["id"] for b in blocks if b["id"] in near and b["stage"] == "머지됨" or b["id"] in late]
     told = len(git.failures)
     lost = [t[:8] for t in (git.unmerged_tips(main) if ids else []) if git.blob(t, rel) is None and _in_tree(git, t, rel) is not False]
     why = ["로드맵 사본을 읽지 못한 브랜치 끝 %d곳 — %s" % (len(lost), " · ".join(lost[:3]))] if lost else git.failures[told:]
-    return ["%s 뒤 계획의 브랜치가 있는지 확인하지 못했다(%s)" % (" · ".join(ids), " · ".join(why))] if why else []
+    out = ["%s 뒤 계획의 브랜치가 있는지 확인하지 못했다(%s)" % (" · ".join(ids), " · ".join(why))] if why else []
+    later = rs.extra_branches(git, main, rel, [b for b in blocks if b["id"] in late])[0] if late else {}
+    return out + ["%s 뒤 계획의 브랜치 %s 의 결정을 읽지 않았다" % (i, br) for i, names in later.items() for br in names
+                  if any(bad or tip and not git.is_ancestor(tip, main)   # 지워졌거나 기본 브랜치에 다 있으면 읽지 않은 것이 없다
+                         for tip, bad in (_end(git, p + br) for p in ("refs/heads/", "refs/remotes/origin/")))]
 
 
 def _bundle_docs(git, tree: str, bundle: str, specs_dir: str) -> list:
     """그 트리에서 묶음을 source_intent 로 드는 설계문서. 폴더의 문서를 하나라도 읽지 못하면 failures 에 남는다 —
     git grep 은 다른 문서가 맞으면 그때도 종료 코드 0 이고 표준 오류로만 알린다(rs.find_specs 는 그것을 보지 않는다)."""
     rc, out, err = git.run_err("grep", "-l", "-z", "-F", "-e", bundle, tree, "--", specs_dir)
-    if err.strip() or rc not in (0, 1):
-        git.fail("grep", rc, "\n".join(sorted(err.splitlines())))   # 읽지 못한 문서가 여럿이면 git 이 대는 차례가 돌 때마다 다르다
+    bad = _errors(err)
+    if bad or rc not in (0, 1):
+        git.fail("grep", rc, bad or err)   # 읽지 못한 문서가 여럿이면 git 이 대는 차례가 돌 때마다 다르다
     # 도중에 멈췄으면(손상된 객체) 앞서 나온 문서도 쓰지 않는다 — 상태 계산도 그때 비워 둬, 단계가 어긋난 것으로 읽힌다
     paths = [p[len(tree) + 1:] for p in out.split("\0") if p] if rc == 0 else []
     texts = {p: git.blob(tree, p) for p in paths}   # 읽지 못한 것은 남긴다 — 부르는 쪽이 사유로 낸다
@@ -293,7 +307,7 @@ def neighbors(bundle: str, root: str) -> list:
     seen = {b["id"] for b in report["blocks"] if team and b["id"] in near and _tree(b, main)}   # 과제 파일을 읽어 본다
     late, lost = uncounted_neighbors(git, report, main, maybe - seen, os.path.join(root, rel), team)
     lost = (unread_tips(git, report["blocks"], maybe, team)
-            + unread_later(git, report["blocks"], near, main, report["roadmap"]) + lost)
+            + unread_later(git, report["blocks"], near, late, main, report["roadmap"]) + lost)
 
     def head(dec, unread, none):   # 결정을 찾았어도 읽지 못했거나 세지 못한 이웃이 있으면 그것을 댄다
         why = unread + lost
