@@ -38,6 +38,7 @@ metadata:
    git rev-parse HEAD
    tail -n 1 /tmp/suite.err
    grep -hE '^(FAILED|SKIPPED|SUITE|알림:) ' /tmp/suite.out /tmp/suite.err
+   echo "LIST $(cat /tmp/suite.out /tmp/suite.err | LC_ALL=C sed -nE 's/^(FAILED|SKIPPED) //p' | LC_ALL=C sort | cksum)"
    grep -q '^SUITE ' /tmp/suite.out || tail -n 40 /tmp/suite.out /tmp/suite.err
 ~~~
 
@@ -65,7 +66,7 @@ Claude 의 설명이 아니라 마지막 명령들의 출력을 읽는다. 사�
 claude -p "<글>" --cloud <세션> < /dev/null
 ```
 
-읽은 줄(`rc` · `FAILED` · `SKIPPED` · `SUITE` · `알림:`)을 레포 밖 임시 파일에 글자 그대로 적는다.
+읽은 줄(`rc` · `FAILED` · `SKIPPED` · `SUITE` · `알림:` · `LIST`)을 레포 밖 임시 파일에 글자 그대로 적는다.
 
 ## 5. 맞춰 보기
 
@@ -73,7 +74,12 @@ claude -p "<글>" --cloud <세션> < /dev/null
 
 - `SUITE` 줄의 커밋이 맡긴 커밋과 같다.
 - `grep -c '^FAILED '` · `grep -c '^SKIPPED '` 의 수가 `SUITE` 줄의 실패 · 건너뜀 수와 같다.
+- 아래 명령이 `LIST` 줄을 낸다. 클라우드가 낸 `FAILED` · `SKIPPED` 줄의 체크섬과 옮겨 적은 줄의 체크섬이 같다는 뜻이다.
 - `FAILED` · `SKIPPED` 줄이 가리키는 파일과 폴더가 모두 작업 폴더에 있다.
+
+```bash
+grep -Fx "LIST $(LC_ALL=C sed -nE 's/^(FAILED|SKIPPED) //p' "<결과 줄 파일>" | LC_ALL=C sort | cksum)" "<결과 줄 파일>"
+```
 
 하나라도 다르면 받지 못한 것이다. 수를 맞추려고 줄을 더하거나 고치지 않는다.
 
