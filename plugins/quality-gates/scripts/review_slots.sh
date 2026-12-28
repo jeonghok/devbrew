@@ -10,7 +10,8 @@
 # recritic 은 앞 재비판 응답(recritic.txt)을 먼저 지우고, 익명 목록 · 대응표 · diff 사본을 RV 에, 칸 넷을 세션 폴더에 쓴다.
 #
 # 표준 출력: 쓴 칸 사본의 경로 — reviewer 는 의도 · diff 차례로 두 줄, recritic 은 범위 · 목록 · diff · 의도 차례로 네 줄
-# exit: 0 모두 썼다 · 1 git 리포 밖이거나 쓰지 못했다 — 리뷰어를 부르지 않는다. reviewer 는 의도 칸 자리에 빈 사본을 남겨 대조가 그 시도를 실패로 세게 한다
+# exit: 0 모두 썼다 · 1 리뷰어를 부르지 않는다 — git 리포 밖이거나(아무것도 남기지 않는다) 쓰지 못했다. reviewer 는 쓰지 못했으면 의도 칸
+#       자리에 빈 사본을 남겨 대조가 그 시도를 실패로 세게 한다
 #       2 reviewer 가 그 빈 사본도 쓰지 못했거나(그렇다는 줄이 있다), 사용법 오류(사용: 줄이 있다 — 아무것도 쓰거나 지우지 않았다)
 set -u
 
@@ -19,7 +20,9 @@ usage() { echo "review_slots.sh: $1 — 사용: review_slots.sh reviewer --sessi
 MODE="${1:-}"
 case "$MODE" in
   reviewer) { [ $# -eq 11 ] || [ $# -eq 12 ] || [ $# -eq 16 ]; } && [ "$2 $4 $6 $8 ${10}" = "--session --rv --name --batch --try" ] \
-      && [ "${12---split}" = --split ] && { [ $# -ne 16 ] || [ "${13} ${15}" = "--plan-batch --lines" ]; } || usage "값을 모두 차례로 받는다" ;;
+      && [ "${12---split}" = --split ] && { [ $# -ne 16 ] || [ "${13} ${15}" = "--plan-batch --lines" ]; } || usage "값을 모두 차례로 받는다"
+    [[ "${11}" != --* ]] || usage "--try 의 값이 -- 로 시작한다"
+    [ $# -ne 16 ] || [[ "${16}" == *,* ]] || usage "--lines 의 값에 쉼표가 없다" ;;
   recritic) [ $# -eq 5 ] && [ "$2 $4" = "--session --rv" ] || usage "--session <id> 와 --rv <RV> 를 차례로 받는다" ;;
   *) usage "첫 인자가 하는 일의 이름이 아니다" ;;
 esac
@@ -33,16 +36,19 @@ RV="$5"
 attach() { python3 "$HERE/qg_nonce.py" attach "$1" "$2"; }
 bundle_paths() { python3 "$HERE/review_batches.py" paths "$RD/review-i1.batches" "$1"; }
 
-# reviewer_slots <리뷰어> <묶음> <시도> [--split [--plan-batch <계획 묶음> --lines <시작,끝>]]
+# reviewer_slots <리뷰어> <묶음> <시도> <whole | batch | lines> [<계획 묶음> <시작,끝>]
+# whole 은 diff 전체, batch 는 계획의 <묶음> 전부, lines 는 <계획 묶음> 에서 <시작,끝> 차례의 경로만 싣는다.
 reviewer_slots() {
-  local R="$1" B="$2" T="$3" I D L
+  local R="$1" B="$2" T="$3" PART="$4" PLAN="${5:-}" SPAN="${6:-}" I D L=""
   I="$RD/review-i1-slot-${R}-b${B}-t${T}-intent.txt"; D="$RD/review-i1-slot-${R}-b${B}-t${T}-diff.txt"
-  L="$RV/bundle-${R}-b${B}-t${T}.txt"
-  {
-    if [ $# -gt 4 ]; then bundle_paths "$6" > "$L.all" && sed -n "${8}p" "$L.all" > "$L"
-    elif [ $# -eq 4 ]; then bundle_paths "$B" > "$L"; fi
-  } && attach "$RV/intent-src.txt" "$I" \
-    && python3 "$HERE/gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" ${4:+--paths-file "$L"} --out "$D" \
+  [ "$PART" = whole ] || L="$RV/bundle-${R}-b${B}-t${T}.txt"   # 실을 경로 목록
+  case "$PART" in
+    whole) ;;
+    batch) bundle_paths "$B" > "$L" ;;
+    lines) bundle_paths "$PLAN" > "$L.all" && sed -n "${SPAN}p" "$L.all" > "$L" ;;
+  esac \
+    && attach "$RV/intent-src.txt" "$I" \
+    && python3 "$HERE/gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" ${L:+--paths-file "$L"} --out "$D" \
     && return
   rm -f "$I" "$D"
   : > "$I" || { echo "[quality-gates] ${R} 의 빈 칸 사본도 쓰지 못했다(묶음 ${B} · 시도 ${T}) — ${R} 를 실패로 센다" >&2; exit 2; }
@@ -64,6 +70,11 @@ recritic_slots() {
 }
 
 case "$MODE" in
-  reviewer) reviewer_slots "$7" "$9" "${@:11}" ;;
+  reviewer)
+    case $# in
+      11) reviewer_slots "$7" "$9" "${11}" whole ;;
+      12) reviewer_slots "$7" "$9" "${11}" batch ;;
+      16) reviewer_slots "$7" "$9" "${11}" lines "${14}" "${16}" ;;
+    esac ;;
   recritic) recritic_slots ;;
 esac

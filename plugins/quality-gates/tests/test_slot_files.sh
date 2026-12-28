@@ -551,6 +551,10 @@ usage_case "짧은 세션 번호" reviewer --session abc --rv "$RVD" --name secu
 usage_case "채우지 않은 세션 번호" recritic --session "<session-id>" --rv "$RVD"
 usage_case "재비판의 빈 세션 번호" recritic --session "" --rv "$RVD"
 usage_case "값이 빠짐" reviewer --session "$SID" --rv "$RVD" --name security --batch 1 --try
+usage_case "--try 의 값이 빠지고 --split 이 이어짐" reviewer --session "$SID" --rv "$RVD" --name security --batch 2 --try --split
+usage_case "--split 이 시도 번호 자리에도 옴" reviewer --session "$SID" --rv "$RVD" --name security --batch 2 --try --split --split
+usage_case "빈 --lines" reviewer --session "$SID" --rv "$RVD" --name security --batch 1 --try 9 --split --plan-batch 2 --lines ""
+usage_case "--lines 에 쉼표가 없음" reviewer --session "$SID" --rv "$RVD" --name security --batch 1 --try 9 --split --plan-batch 2 --lines 2
 usage_case "차례가 다름" reviewer --rv "$RVD" --session "$SID" --name security --batch 1 --try 9
 usage_case "모르는 인자" reviewer --session "$SID" --rv "$RVD" --name security --batch 1 --try 9 --whole
 usage_case "--lines 가 빠짐" reviewer --session "$SID" --rv "$RVD" --name security --batch 1 --try 9 --split --plan-batch 1
@@ -558,6 +562,7 @@ usage_case "재비판에 남는 인자" recritic --session "$SID" --rv "$RVD" --
 assert_eq "$(cd "$G/.claude/quality-gates" && find . "$RVD" | sort; cat "$RVD/recritic.txt")" "$before" "부르는 법이 틀리면 아무것도 쓰거나 지우지 않는다 — 앞 재비판 응답도 그대로다"
 rm -f "$RVD/recritic.txt"
 assert_contains "$S3W" '표준 오류에 `review_slots.sh: … — 사용: …` 줄이 있으면' "본문이 사용법 오류를 그 리뷰어의 시도와 가른다"
+assert_grep "$(printf '%s\n' "$S3W" | grep -F 'review_slots.sh: … — 사용: …')" '고치지 못하면 rc 2 와 같이 그 리뷰어를 실패로 센다' "고치지 못한 사용법 오류도 그 리뷰어의 실패다"
 
 note "── slot_from_subfolder"
 SHS="bash"; if command -v zsh >/dev/null 2>&1; then SHS="bash zsh"; else echo "  SKIP: slot_from_subfolder (zsh) — zsh 가 없다"; fi
