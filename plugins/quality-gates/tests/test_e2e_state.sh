@@ -474,11 +474,12 @@ case_X2_before_fingerprint_rewrite_is_caught() {
   rc=0; (cd "$d" && bash "$ES" compare --before-sha256 NOTHEX "$s/b" "$s/a" >/dev/null 2>&1) || rc=$?
   assert_eq "$rc" "2" "X2: 형식 밖 해시는 exit 2"
   # UTF-8 이 아닌 로케일 — 한국어 줄을 못 찍고 죽어 rc 1(=changed)인데 마지막 줄이 없으면 E3 가 판정안으로 흘린다
-  if locale -a 2>/dev/null | grep -qx 'en_US.ISO8859-15'; then
-    rc=0; out=$(cd "$d" && LC_ALL=en_US.ISO8859-15 LANG=en_US.ISO8859-15 bash "$ES" compare --before-sha256 "$want" "$s/b" "$s/a" 2>/dev/null) || rc=$?
+  local loc; loc=$(locale -a 2>/dev/null | grep -ixE 'en_US\.iso-?8859-?15' | sed -n 1p)   # 맥은 ISO8859-15, 리눅스는 iso885915 로 적는다
+  if [ -n "$loc" ]; then
+    rc=0; out=$(cd "$d" && LC_ALL="$loc" LANG="$loc" bash "$ES" compare --before-sha256 "$want" "$s/b" "$s/a" 2>/dev/null) || rc=$?
     assert_eq "$rc/$(printf '%s\n' "$out" | tail -n 1)" "1/changed: 1" "X2: UTF-8 아닌 로케일에서도 고쳐 쓴 before 가 changed 로 드러난다"
   else
-    note "  (en_US.ISO8859-15 로케일이 없어 UTF-8 아닌 로케일 케이스를 건너뛴다)"
+    echo "  SKIP: X2 UTF-8 아닌 로케일 — en_US.ISO8859-15 로케일이 없다"
   fi
 }
 

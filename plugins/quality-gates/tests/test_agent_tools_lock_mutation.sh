@@ -339,7 +339,7 @@ VARIANT="$(dirname "$TMP")/$(basename "$TMP" | tr 'a-zA-Z' 'A-Za-z')"
 if [ "$VARIANT" != "$TMP" ] && [ -d "$VARIANT/vendor" ]; then
   expect_env RED "대소문자 변형 PYTHONPATH — 문자열로는 루트 밖이지만 (st_dev, st_ino) 조상 걷기로 루트 아래다" PYTHONPATH="$VARIANT/vendor"
 else
-  echo "  (f3c 건너뜀 — 대소문자를 구별하는 파일시스템이라 변형 경로가 없다. 이 셀은 재지 않는다)"
+  echo "  SKIP: f3c — 대소문자를 구별하는 파일시스템이라 변형 경로가 없다"
 fi
 rm -f "$TMP/vendor/yaml.py"
 echo "== L0 (f4): 스캔 루트 아래 vendor/datetime.py — PyYAML 이 import 하는 모듈의 위조 =="

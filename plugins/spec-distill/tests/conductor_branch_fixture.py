@@ -34,7 +34,7 @@ def init_bare(path: Path) -> None:
     """원격 흉내(bare, 기본 브랜치 trunk)를 만든다. 배경 정리는 그 레포 자신의 설정으로도 끈다 — file:// 원격에 push 하면
     git 이 GIT_CONFIG_COUNT 를 지운 채 받는 쪽(receive-pack)을 띄워 GIT_ENV 가 닿지 않는다(#413). 사본(copy_repo)도 설정을 싣는다."""
     subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", str(path)], env=ENV, check=True)
-    for key, value in (("maintenance.auto", "false"), ("gc.auto", "0")):
+    for key, value in (("maintenance.auto", "false"), ("gc.auto", "0"), ("receive.autogc", "false")):
         subprocess.run(["git", "config", key, value], cwd=str(path), env=ENV, check=True)
 
 

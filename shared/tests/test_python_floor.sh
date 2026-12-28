@@ -130,14 +130,16 @@ run_resolver() {   # run_resolver <PATH> [VAR=val …] /bin/sh <해석기> <인�
   printf '%s' "$PAY" | env PATH="$_p" "$@" 2>/dev/null
 }
 
-PATH_FLOOR="$TMP/floor:$TMP/mute:/bin"      # 첫 python3 는 답하지 않고, 대상을 실제로 실행하는 python3.99 후보가 있다
-PATH_SUB="$TMP/sub:/bin"                    # 3.9 를 답하는 python3.9 만 있다 (A6 용)
-PATH_PLAIN="$TMP/plain:/bin"                # 3.9 를 답하는 점 없는 python3 만 있다 (A7 · A9 용)
+# /bin 의 도구만 있고 python 은 없는 폴더 — 리눅스는 /bin 에 python 이 있어 /bin 을 그대로 쓰면 그것이 먼저 잡힌다.
+NOPY_BIN="$TMP/nopy-bin"; mkdir -p "$NOPY_BIN"; ln -s /bin/* "$NOPY_BIN/"; rm -f "$NOPY_BIN"/python*
+PATH_FLOOR="$TMP/floor:$TMP/mute:$NOPY_BIN"      # 첫 python3 는 답하지 않고, 대상을 실제로 실행하는 python3.99 후보가 있다
+PATH_SUB="$TMP/sub:$NOPY_BIN"                    # 3.9 를 답하는 python3.9 만 있다 (A6 용)
+PATH_PLAIN="$TMP/plain:$NOPY_BIN"                # 3.9 를 답하는 점 없는 python3 만 있다 (A7 · A9 용)
 PATH_NONE="$TMP/none"                       # 답하는 Python 이 없다 (A8 · A14 용)
 PATH_BARE="$TMP/floor"                      # coreutils 가 **하나도 없다** (A4 용)
 # 점 없는 `python3` «하나»만 있고, 3단계 글롭이 집을 `python3.*` 는 이 PATH 어디에도
-# 없다 (`/bin` 에 python 이 하나도 없음을 확인했다). 그래서 여기서 대상이 돌면 그것은 2단계다.
-PATH_PLAINFLOOR="$TMP/plainfloor:/bin"      # 2단계의 성공 가지 (A17 용)
+# 없다 (`$NOPY_BIN` 에는 python 이 없다). 그래서 여기서 대상이 돌면 그것은 2단계다.
+PATH_PLAINFLOOR="$TMP/plainfloor:$NOPY_BIN"      # 2단계의 성공 가지 (A17 용)
 R="$ROOT/$RESOLVER"
 
 note "── 축 A: 해석기 행동 ───────────────────────────────────────────────"
@@ -325,26 +327,27 @@ run_in() {   # run_in <cwd> <PATH> — SessionEnd 라 해석에 실패하면 std
      --event SessionEnd --plugin qg --hook h "$TARGET" 2>/dev/null)
 }
 
-# 증인 — 절대 경로 부분(`/bin`·`/usr/sbin`)에 python 이 있으면 되돌린 셸 탐색이 그것을 먼저
+# 증인 — 절대 경로 부분(`$NOPY_BIN`·`/usr/sbin`)에 python 이 있으면 되돌린 셸 탐색이 그것을 먼저
 # 만나 cwd 에 닿지 않는다(끝 빈 항목 형태). 그러면 아래 단언은 변이로도 RED 가 안 되는 장식이다.
-for d in /bin /usr/sbin; do
+for d in "$NOPY_BIN" /usr/sbin; do
   i_py=""
   for f in "$d"/python3*; do [ -e "$f" ] && i_py="$f"; done
-  if [ -n "$i_py" ]; then no "I: 증인 — $d 에 python 이 있다($i_py). 축 I 의 절대 경로 부분을 다시 골라라"
-  else ok "I: 증인 — $d 에 python3* 가 없다"; fi
+  if [ -n "$i_py" ]; then no "I: 증인 — ${d##*/} 에 python 이 있다(${i_py##*/}). 축 I 의 절대 경로 부분을 다시 골라라"
+  else ok "I: 증인 — ${d##*/} 에 python3* 가 없다"; fi
 done
 
 # AC1 — 3단계. 끝 빈 항목은 싣지 않는다: 그 형태는 IFS 분할이 끝 빈 필드를 버려 수정 전에도
 # 안전했고, 변이로 RED 가 될 수 없는 케이스는 단언이 아니라 장식이다(설계 L3).
+# 아래 두 목록의 /bin 은 돌릴 때 $NOPY_BIN 으로 바꾼다.
 for p in ":/bin" "/bin::/usr/sbin" ".:/bin" "rel:/bin"; do
-  run_in "$TMP/c1" "$p" >/dev/null
+  run_in "$TMP/c1" "${p//\/bin/$NOPY_BIN}" >/dev/null
   if [ -f "$I_MARK" ]; then no "I/AC1: PATH='$p' — 3단계가 cwd 의 python3.* 를 실행했다"
   else ok "I/AC1: PATH='$p' — 3단계가 cwd 의 python3.* 를 실행하지 않는다"; fi
 done
 
 # AC2 — 2단계. 셸 탐색은 끝 빈 항목·상대 경로·빈 PATH 도 cwd 로 푼다〔설계 Context/Why 2 실측〕.
 for p in ":/bin" "/bin::/usr/sbin" ".:/bin" "rel:/bin" "/bin:" ""; do
-  run_in "$TMP/c2" "$p" >/dev/null
+  run_in "$TMP/c2" "${p//\/bin/$NOPY_BIN}" >/dev/null
   if [ -f "$I_MARK" ]; then no "I/AC2: PATH='$p' — 2단계가 cwd 의 python3 를 실행했다"
   else ok "I/AC2: PATH='$p' — 2단계가 cwd 의 python3 를 실행하지 않는다"; fi
 done
@@ -352,7 +355,7 @@ done
 # AC3 — 양성 대조. 같은 카나리를 절대 경로로 주면 돈다. 이것이 없으면 위 「마커 없음」은
 # 카나리가 고장 나도 통과한다.
 for d in c1 c1/rel c2 c2/rel a8b; do
-  out="$(run_in "$TMP" "$TMP/$d:/bin")"
+  out="$(run_in "$TMP" "$TMP/$d:$NOPY_BIN")"
   if [ -f "$I_MARK" ]; then ok "I/AC3: 절대 경로로 준 카나리는 돈다 ($d)"
   else no "I/AC3: 절대 경로로 준 카나리도 안 돈다 ($d) — 축 I 의 「마커 없음」이 헛돈다"; fi
   assert_contains "$out" "TARGET-RAN" "I/AC3: 그 카나리가 대상을 exec 한다 ($d)"
@@ -380,7 +383,7 @@ assert_not_contains "$out" "TARGET-RAN" "I/AC8: 대상이 돌지 않는다"
 mkdir -p "$TMP/lnk" "$TMP/dirpy/python3" "$TMP/noexec"
 ln -s "$TMP/plainfloor/python3" "$TMP/lnk/python3"
 printf '#!/bin/sh\necho "3 99"\n' > "$TMP/noexec/python3"   # 실행 비트 없음
-out="$(run_in "$TMP" "$TMP/lnk:/bin")"
+out="$(run_in "$TMP" "$TMP/lnk:$NOPY_BIN")"
 assert_contains "$out" "TARGET-RAN" "I/RF1: 심볼릭 링크인 python3(홈브루 모양)를 고른다"
 out="$(run_in "$TMP" "$TMP/dirpy:$TMP/plainfloor")"
 assert_contains "$out" "TARGET-RAN" "I/RF2: 이름이 python3 인 디렉토리는 건너뛰고 다음 항목의 python3 를 고른다"
@@ -393,14 +396,14 @@ assert_contains "$out" "TARGET-RAN" "I/RF3: 실행 비트 없는 python3 는 건
 mkdir -p "$TMP/home/tb"
 mk_canary "$TMP/home/tb/python3"
 rm -f "$I_MARK"
-(cd "$TMP" && printf '%s' "$PAY" | env HOME="$TMP/home" PATH='~/tb:/bin' /bin/sh "$R" \
+(cd "$TMP" && printf '%s' "$PAY" | env HOME="$TMP/home" PATH="~/tb:$NOPY_BIN" /bin/sh "$R" \
    --event SessionEnd --plugin qg --hook h "$TARGET" >/dev/null 2>&1)
 if [ -f "$I_MARK" ]; then no "I/RF4: PATH 의 글자 그대로 '~/tb' 를 따라 python3 를 실행했다"
 else ok "I/RF4: PATH 의 글자 그대로 '~/tb' 는 절대 경로가 아니라 건너뛴다 (설계 L1)"; fi
 
 # RF4 의 양의 짝 — 같은 카나리를 절대 경로로 주면 돈다. 이것이 없으면 위 「건너뛴다」는
 # 카나리가 고장 나도 통과한다.
-run_in "$TMP" "$TMP/home/tb:/bin" >/dev/null
+run_in "$TMP" "$TMP/home/tb:$NOPY_BIN" >/dev/null
 if [ -f "$I_MARK" ]; then ok "I/RF4: 양의 짝 — '~/tb' 의 카나리는 절대 경로로 주면 돈다"
 else no "I/RF4: 양의 짝이 안 돈다 — 위 「건너뛴다」가 헛돈다"; fi
 
@@ -555,7 +558,7 @@ mkdir -p "$SH_CWD"
 printf '#!/bin/sh\n: > "%s"\n' "$SH_MARK" > "$SH_CWD/sh"; chmod +x "$SH_CWD/sh"
 run_hook_cmd() {   # run_hook_cmd <플러그인 디렉토리> <command>
   rm -f "$SH_MARK"
-  (cd "$SH_CWD" && env PATH=":$TMP/none:/bin" CLAUDE_PLUGIN_ROOT="$ROOT/$1" \
+  (cd "$SH_CWD" && env PATH=":$TMP/none:$NOPY_BIN" CLAUDE_PLUGIN_ROOT="$ROOT/$1" \
      /bin/sh -c "$2" </dev/null >/dev/null 2>&1)
 }
 n_shexec=0

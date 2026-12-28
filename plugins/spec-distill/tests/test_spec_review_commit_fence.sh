@@ -9,6 +9,7 @@ export PYTHONDONTWRITEBYTECODE=1
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 SR="$SD/skills/spec-review/SKILL.md"
+unset GIT_CONFIG_COUNT   # 부른 쪽이 환경 변수로 준 git 설정(url.insteadOf 따위)이 가짜 ssh 를 비껴가게 하지 않는다
 
 fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜스 본문
   awk -v b="<!-- $2:begin -->" -v e="<!-- $2:end -->" '
@@ -76,7 +77,7 @@ assert_eq "$(gate)" "leader-usable: YES" "test_unknown_default_branch: 알아낸
 # 깨지면: 경로를 대입하지 않은 펜스가 지금 폴더에 있는 레포의 origin/HEAD 를 바꾼다
 g -C "$r" remote set-head origin --delete
 for sh_bin in bash zsh; do
-  command -v "$sh_bin" >/dev/null 2>&1 || continue
+  command -v "$sh_bin" >/dev/null 2>&1 || { echo "  SKIP: test_ask_without_a_path(${sh_bin}) — ${sh_bin} 가 없다"; continue; }
   ( cd "$r" && unset spec_path && "$sh_bin" -c "$ASK" >/dev/null 2>&1 ) && no "test_ask_without_a_path(${sh_bin}): 종료 코드가 0 이다" || ok "test_ask_without_a_path(${sh_bin}): 실패로 끝난다"
   g -C "$r" symbolic-ref -q refs/remotes/origin/HEAD >/dev/null && no "test_ask_without_a_path(${sh_bin}): 지금 폴더의 origin/HEAD 를 바꿨다" || ok "test_ask_without_a_path(${sh_bin}): 지금 폴더의 레포를 건드리지 않는다"
 done

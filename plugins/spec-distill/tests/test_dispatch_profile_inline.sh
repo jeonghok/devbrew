@@ -207,7 +207,7 @@ done
 # zsh 가 (only) critic.txt 만 · (none) 아무것도 없음 — zsh 는 맞는 파일이 없는 글롭에서 멈추므로 그 둘은 zsh 에서 잰다.
 # zsh 가 없으면 bash 가 셋을 다 돈다.
 ZSH_BIN="$(command -v zsh 2>/dev/null || true)"
-[ -n "$ZSH_BIN" ] || echo "  - Z(zsh): zsh 없음 — zsh 실행 확인을 건너뛴다"
+[ -n "$ZSH_BIN" ] || echo "  SKIP: Z(zsh) — zsh 가 없다"
 shape_seed() {   # shape_seed <셀> <문서> <only|both|none> → 그 셀의 상태 디렉토리(비면 도출 실패)
   local c; c="$(seed_critic "$1" "$2")"
   [ -n "$c" ] || return 0
@@ -326,7 +326,7 @@ for zsh_name in bash zsh; do
     case "$shape" in
       unlistable)
         if ( cd "$wdir" 2>/dev/null && ls >/dev/null 2>&1 ); then
-          echo "  - $wl: 이 환경에서는 읽기 권한을 빼도 목록이 읽힌다 — 목록 실패 확인을 건너뛴다"
+          echo "  SKIP: ${wl} — 이 환경에서는 읽기 권한을 빼도 목록이 읽힌다"
         else
           assert_eq "$w_rc" "1" "$wl: 목록을 못 읽으면 rc 1"
           assert_contains "$werr" "critic 출력 파일을 비우지 못했다" "$wl: 목록을 못 읽으면 「비우지 못했다」고 보고한다"

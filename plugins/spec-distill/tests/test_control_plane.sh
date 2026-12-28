@@ -444,8 +444,8 @@ within() {  # within <timed 출력> <초> — 시간 안에 끝났는가
 }
 body() { printf '%s' "${1%@*}"; }
 slfifo() { body "$(cd "$W" && timed 330 python3 "$SLONG" "$S/control_plane.py" </dev/null)"; }   # 파이프가 놓인 자리의 내용 — 상태줄의 제한은 막힌 열기를 끊지 못하니 도우미의 300초보다 긴 바깥 상한을 둔다
-alive() {  # alive <pid 파일> — 아직 살아 있는 pid 수
-  n=0; for pid in $(cat "$1" 2>/dev/null); do kill -0 "$pid" 2>/dev/null && n=$((n + 1)); done; echo "$n"
+alive() {  # alive <pid 파일> — 아직 돌고 있는 pid 수. 끝났는데 부모가 거두지 않은 것(Z)은 세지 않는다
+  n=0; for pid in $(cat "$1" 2>/dev/null); do running "$pid" && n=$((n + 1)); done; echo "$n"
 }
 HANG="$T/hang"; mkdir -p "$HANG"
 printf '#!/bin/sh\nsleep 30 &\necho $! >> "%s/orphans"\nwait\n' "$HANG" > "$HANG/git"; chmod +x "$HANG/git"

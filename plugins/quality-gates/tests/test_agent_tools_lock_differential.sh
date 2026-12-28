@@ -289,6 +289,6 @@ dcase RED ok:null "bare tools: (YAML null)" 'tools:'
 
 echo
 if [ "$PARSER" = no ]; then
-  echo "differential: L2 파서 합치 ${SKIP}건 SKIPPED (파서 부재 — 미실행, pass 아님)"
+  echo "  SKIP: L2 파서 합치 ${SKIP}건 — 파서가 없다"
 fi
 finish
