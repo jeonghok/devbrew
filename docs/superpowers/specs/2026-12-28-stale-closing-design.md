@@ -157,7 +157,7 @@ PR 둘로 나눈다. 코드가 먼저이고 문서가 나중이다(사용자 202
 
 - macOS 에서는 어느 로캘에서도 인자가 깨지지 않았다. 사용자의 말이 깨진 채 적히는 길이 없다.
 - 로캘이 정해지지 않은 셸은 `C` 로 돌고, 파이썬이 UTF-8 로 바꿔 읽는다. 리눅스도 이 규칙이 같지만 돌려 보지는 않았다.
-- 남는 것은 사람이 옛 글자표를 일부러 정해 둔 환경뿐이다. 그때 `gate` 는 틀린 결과를 내지 않고 멈춘다. `takeover` 는 표지를 바꿔 쓴 뒤에 죽지만 표지는 바뀌어 있어 다시 부르면 된다.
+- 남는 것은 사람이 옛 글자표를 일부러 정해 둔 환경뿐이다. 그때 `gate` 는 틀린 결과를 내지 않고 멈춘다. `takeover` 는 표지를 바꿔 쓴 뒤에 죽는다(E6 이 봤고 여기서 다시 돌리지는 않았다).
 
 **52 — 나눈 것.**
 
@@ -221,7 +221,7 @@ PR 1 이 고치는 줄을 진행 중인 브랜치와 견줬다(2026-12-28).
 | #584 | `conducting-step-6.md` 의 두 줄(11번) | PR 2 로 옮겼다. 그 밖에는 같은 파일의 다른 줄이다 |
 | E7 뒤 묶음 | `epic-conductor/SKILL.md` 의 표 한 줄(3번) | 그쪽이 고쳤다. E9 는 확인만 한다 |
 | 화면 글 로드맵 | `quality-pipeline/SKILL.md` 의 `fail: 끝 값 없음` 줄과 그것을 읽는 `test_detector_failure_e2e.sh` 의 줄(8번) | E9 가 먼저 한다. 뒤에 합치는 쪽이 두 고침을 다 남긴다 |
-| skill 크기 로드맵 | `quality-pipeline` 의 SKILL 과 references(4 · 8번) · `test_e2e_docs.sh`(17번) | 서로 기다리지 않는다. 뒤에 머지하는 쪽이 맞춘다 |
+| skill 크기 로드맵 | `test_e2e_docs.sh` 의 주석(17번) | 그쪽이 고쳤다. `quality-pipeline` 의 글(4 · 8번)은 지금 같은 줄은 아니지만 다른 파일로 나뉘는 중이다. 서로 기다리지 않고 뒤에 머지하는 쪽이 맞춘다 |
 
 - **화면 글 로드맵**(`feature/standard-terms-output`) — 진입 skill 의 첫 문단 · 표 · 제목과 README · `switches.md` · `shared/README.md` 의 낱말을 바꾼다. #584 뒤라 곧 시작하지 않고, 끄기 변수의 동의 질문은 고치지 않는다. E9 가 먼저 간다. PR 1 이 머지되면 리더가 그쪽에 알린다.
 - **skill 크기 로드맵** — `quality-pipeline` 을 지금 나누고 있다(`feature/quality-pipeline-compaction`). #593 이 머지되면 `context-build` 를 나눈다(`feature/front-stage-compaction`). `intent-sync` · `roadmap-draft` · `reviewing-brief` · `spec-review` 는 그 뒤이고 때는 정해지지 않았다. `epic-conductor` · `lookout-open` · `roadmap-status` 는 고치지 않고 `artifact-critique` 는 끝났다. 겹치는 고침의 표는 그쪽에 보냈다.
