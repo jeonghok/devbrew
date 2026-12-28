@@ -214,6 +214,20 @@ g add -- "$J2I" && g commit -qm "E2 결정" && g update-ref refs/remotes/origin/
 got="$(nbr_block)"; g fetch -q origin; g checkout -q main
 assert_eq "$(printf '%s\n' "$got" | head -n 1)" "이웃 에픽의 결정" "squash 로 머지된 team 에픽: 머리 줄에 아무것도 붙지 않는다"
 assert_contains "$got" "$(printf '  E2 — %s — 단계는 준비인데 기본 브랜치에 산출물이 있다(끝난 에픽인지 확인하지 못했다)\n    - 결정 · 2026-11-16 · 「표는 하나로 둔다」' "$J2I")" "squash 로 머지된 team 에픽: 결정을 보이고 끝난 에픽인지 모른다는 말은 그 줄에 적는다"
+# 의존도 겹침도 없는 E2 의 첫 계획만 머지됨 — 뒤 계획의 로드맵 사본을 읽지 못하면 「머지됨」 이 되어 이웃에서 빠진다
+g checkout -q -b feature/tm-e2 main && put "$TM/jobs/E2/survey.md" "조사 표" && g commit -qm "E2 첫 계획"
+g checkout -q --detach main && g merge -q --no-ff feature/tm-e2 -m "Merge pull request #2 from o/feature/tm-e2" && g update-ref refs/remotes/origin/main HEAD
+assert_eq "$(nbr_block)" "$(printf '이웃 에픽의 결정\n  E3 — 결정 줄 없음 — %s' "$J3I")" "의존 · 겹침이 없는 머지된 team 에픽: 머리 줄에 아무것도 붙지 않는다"
+g checkout -q -b feature/tm-e2b && sed 's#^- 브랜치: feature/tm-e2$#- 브랜치: feature/tm-e2, feature/tm-e2b#' "$W/$RM" > "$T/later.md" && cp "$T/later.md" "$W/$RM"
+decide E2 '- 결정 · 2026-11-17 · 「둘째 계획의 결정」'
+g add -- "$RM" "$J2I" && g commit -qm "E2 둘째 계획"; g checkout -q --detach origin/main
+got="$(nbr_block)"
+assert_eq "$(printf '%s\n' "$got" | head -n 1)" "이웃 에픽의 결정" "의존 · 겹침이 없는 team 에픽의 뒤 계획: 읽히면 머리 줄에 아무것도 붙지 않는다"
+assert_contains "$got" "    - 결정 · 2026-11-17 · 「둘째 계획의 결정」" "의존 · 겹침이 없는 team 에픽의 뒤 계획: 읽히면 그 결정을 보인다"
+COPY="$(g rev-parse "feature/tm-e2b:$RM")"; COPY_FILE="$W/.git/objects/${COPY%"${COPY#??}"}/${COPY#??}"
+mv "$COPY_FILE" "$T/copy-e2"; got="$(nbr_block)"; mv "$T/copy-e2" "$COPY_FILE"
+assert_eq "$(printf '%s\n' "$got" | head -n 1)" "이웃 에픽의 결정 — 셀 수 없음: E2 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳 — $(g rev-parse feature/tm-e2b | cut -c1-8))" "의존 · 겹침이 없는 team 에픽의 뒤 계획: 로드맵 사본을 읽지 못하면 머리 줄이 그 에픽을 댄다"
+g fetch -q origin; g checkout -q main; g branch -q -D feature/tm-e2 feature/tm-e2b
 
 # ── 단순 작업 — 번호 파일이 없는 과제 ───────────────────────────────────────
 printf '오타 하나를 고친다\n' > "$T/said.txt"

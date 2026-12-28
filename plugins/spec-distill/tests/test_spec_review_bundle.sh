@@ -447,6 +447,11 @@ assert_grep "$nbr" "$merged47" "양성 대조: 로컬이 뒤처져도 PR 캐시�
 g checkout -q -B feature/r47 origin/feature/r47 && g merge -q --no-ff -m "기본 브랜치를 합친다" main; g checkout -q feature/r3
 cell "squash 로 머지된 이웃 · 남은 로컬에 기본 브랜치를 합침" "$clean" 1
 assert_grep "$nbr" "$merged47" "양성 대조: 기본 브랜치를 합쳐도 PR 캐시로 머지됨이다"
+# 의존도 겹침도 없는 머지된 에픽 둘(R1 은 머지 커밋, R47 은 squash 뒤 브랜치가 지워짐) — 남은 다른 브랜치에는 이 로드맵 파일이 없다
+g branch -q -D feature/r47; g update-ref -d refs/remotes/origin/feature/r47
+{ nb_block R1 없음 없음; nb_block R47 없음 없음; nb_block R3 없음 없음; } | small_roadmap rmcell
+cell "의존 · 겹침이 없는 머지된 에픽 둘 · 온전한 레포" "$none_line" 0
+cell "의존 · 겹침이 없는 머지된 에픽 둘 · 상관없는 브랜치 끝이 손상됨" "~${uncounted}R1 · R47 뒤 계획의 브랜치가 있는지 확인하지 못했다(git log 실패" 0 "feature/r42"
 rm -rf "$W/.claude/spec-distill/conductor/rmcell"
 # 머지된 이웃의 뒤 계획 브랜치는 자기 로드맵 사본에만 적혀 있다 — 사본을 읽지 못하면 그 브랜치가 없는 것이 아니다
 nb_block R1 없음 없음 | cell_map 1; g checkout -q -b feature/r1b main
@@ -459,6 +464,10 @@ cell "머지된 이웃 · 뒤 계획의 브랜치 있음" "$clean" 1
 assert_grep "$nbr" '^  의존: R1 이웃 R1 — 일부 머지 1/2 · ' "양성 대조: 로드맵 사본을 읽으면 뒤 계획의 브랜치를 찾는다"
 cell "머지된 이웃 · 뒤 계획의 로드맵 사본을 못 읽음" "${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳 — $(g rev-parse feature/r1b | cut -c1-8))" 0 "feature/r1b:docs/rmcell/roadmap.md"
 cell "머지된 이웃 · 상관없는 브랜치 끝이 손상됨(git log 가 멈춘다)" "~${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(git log 실패" 0 "feature/r42"
+# 의존도 겹침도 없으면, 사본을 읽지 못해 「머지됨」 이 된 에픽은 함께 진행 중인 에픽에서도 빠진다
+{ nb_block R1 없음 없음; nb_block R3 없음 없음; } | small_roadmap rmcell
+cell "의존 · 겹침이 없는 에픽 · 뒤 계획의 브랜치 있음" "$clean" 1
+cell "의존 · 겹침이 없는 에픽 · 뒤 계획의 로드맵 사본을 못 읽음" "${uncounted}R1 뒤 계획의 브랜치가 있는지 확인하지 못했다(로드맵 사본을 읽지 못한 브랜치 끝 1곳 — $(g rev-parse feature/r1b | cut -c1-8))" 0 "feature/r1b:docs/rmcell/roadmap.md"
 # 머지를 알아보지 못한 이웃(R8 — squash 로 머지되고 브랜치가 지워짐)의 뒤 계획 — 상태 계산은 이 이웃의 로드맵 사본을 찾아보지 않는다
 nb_block R8 없음 없음 | outputs "$SD/r8-design.md, $SD/r8b.md" | cell_map 8
 sed 's#^- 브랜치: feature/r8$#- 브랜치: feature/r8, feature/r8b#' "$W/docs/rmcell/roadmap.md" > "$T/later.md"
