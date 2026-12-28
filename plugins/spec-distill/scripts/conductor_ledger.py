@@ -570,10 +570,15 @@ def _ref(b: dict) -> str:
     return b.get("tip") or DEFAULT_REF
 
 
-def _doc(root, b: dict, path: str):
-    """문서 글. 읽지 못하면 None — 빈 글과 다른 사실이다."""
+def _doc(root, b: dict, path: str, team: bool = False) -> tuple:
+    """(문서 글, 읽지 못한 까닭). 읽지 못하면 글이 None — 빈 글과 다른 사실이다. 까닭은 새 형식의 링크일 때만 안다."""
+    if team:
+        import roadmap_status
+        rs = roadmap_status.Git(str(root)).following()
+        text = rs.blob(_ref(b), path)
+        return text, rs.why(_ref(b), path) if text is None else ""
     rc, text, _e = git(root, "show", "%s:%s" % (_ref(b), path))
-    return text if rc == 0 else None
+    return (text if rc == 0 else None), ""
 
 
 HANDOFF_STOP = "PR 인계를 읽지 못했다 — %s"
@@ -2030,7 +2035,7 @@ def _human_target(root, a, record: bool = False) -> Target:
     cur = cur if rc == 0 and cur else None
     if cur != write:
         raise Fail(1, "이 worktree 는 %s 다 — %s 를 체크아웃한 worktree 에서 부른다" % (cur or "브랜치 없는 HEAD", write))
-    rs = roadmap_status.Git(str(root))
+    rs = roadmap_status.Git(str(root)).following()
     tip = rs.commit("HEAD")
     if tip is None:
         raise Fail(3, "HEAD 커밋을 읽지 못했다")
@@ -2039,7 +2044,8 @@ def _human_target(root, a, record: bool = False) -> Target:
     path = team.job(a.job, name)
     committed = rs.blob(tip, path)
     if committed is None:
-        raise Fail(1, "%s 이 커밋돼 있지 않다" % path)
+        why = rs.why(tip, path)
+        raise Fail(1, "커밋된 %s" % rs.unread(tip, path) if why else "%s 이 커밋돼 있지 않다" % path)
     try:
         working = (Path(root) / path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -2235,7 +2241,7 @@ def _check_job(root, a) -> tuple:
     if team_layout.job_name_problem(a.job):
         raise Fail(2, "과제 이름이 아니다: %r" % a.job)
     report = _status(root, roadmap)
-    rs = roadmap_status.Git(str(root))
+    rs = roadmap_status.Git(str(root)).following()
     main = _default_sha(root)
     reader = team_status.Reader(rs, main, team, lambda path: rs.blob(main, path), lambda path: rs.absent(main, path))
     block = next((b for b in _roadmap_blocks(root, roadmap) if b.get("id") == a.job and b.get("kind") != "decision"), None)
@@ -2271,6 +2277,9 @@ def _check_traces(rs, team, job: str, tips: list) -> tuple:
         plans.update(n for n in names if team_layout.plan_number(n) is not None)
         results.update(found)
         text = rs.blob(tip, team.intent(job))
+        why = rs.why(tip, team.intent(job)) if text is None else ""
+        if why:
+            raise Fail(3, "결정 기록 칸을 읽지 못했다(%s): %s — %s" % (tip[:8], team.intent(job), why))
         if text is not None:
             try:
                 got += [x.name for x in team_files.received(text)[0] if x.name not in got]
@@ -2281,6 +2290,7 @@ def _check_traces(rs, team, job: str, tips: list) -> tuple:
 
 NOT_COUNTED = "줄로 세지 않는다"
 RENEWED = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문의 뒤 줄이 지금 본문으로 지난다 — 할 일이 없다"
+RENEWED_SKIP = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문을 뒤에 건너뛰었다 — 할 일이 없다"
 
 
 def _counts_off(scope, raw: str) -> bool:
@@ -2290,7 +2300,6 @@ def _counts_off(scope, raw: str) -> bool:
     if kind != HL.KIND_SKIP:
         return HL.passed(one, kind, None, deep=True)[0] is not None
     names = HL.gate_names_in(raw)
-RENEWED_SKIP = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문을 뒤에 건너뛰었다 — 할 일이 없다"
     if len(names) != 1:
         return False
     g = HL.parse_gate(names[0])
@@ -2790,8 +2799,8 @@ def c_pr_record(root, a) -> int:
     return 0
 
 
-def _unread(spec: str, b: dict) -> str:
-    return "셀 수 없음 — %s 을 %s 에서 읽지 못했다" % (spec, _ref(b))
+def _unread(spec: str, b: dict, why: str = "") -> str:
+    return "셀 수 없음 — %s 을 %s 에서 읽지 못했다" % (spec, _ref(b)) + (" — " + why if why else "")
 
 
 def c_audit(root, a) -> int:
@@ -2813,11 +2822,11 @@ def c_audit(root, a) -> int:
         add("설계문서", ["셀 수 없음 — %s" % (b.get("reason") or "단계를 알 수 없다")], 0, True)
         specs = []
     for spec in specs:
-        text = _doc(root, b, spec)
+        text, why = _doc(root, b, spec, team)
         texts[spec] = text
         if text is None:
             for label in ("기각한 번호", "미룸") + (() if team else ("판정",)):
-                add("%s(%s)" % (label, spec), [_unread(spec, b)], 0, True)
+                add("%s(%s)" % (label, spec), [_unread(spec, b, why)], 0, True)
             continue
         label = "기각한 번호(%s)" % spec
         try:
@@ -2973,9 +2982,11 @@ def c_review_pack(root, a) -> int:
         warns.append(str(exc))
     put("handoffs.md", handoffs + "\n")
     import review_intents  # 상태 계산을 끌어오므로 늦게 불러온다
+    import roadmap_status
     try:
         intents, more = review_intents.build(_status(root, a.roadmap), a.epic, tip,
-                                             lambda *args: git(root, "-c", "core.quotePath=false", *args))
+                                             lambda *args: git(root, "-c", "core.quotePath=false", *args),
+                                             roadmap_status.Git(str(root)).following())
         warns.extend(more)
     except Fail as exc:
         intents, more = review_intents.uncountable(exc)

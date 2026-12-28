@@ -137,7 +137,7 @@ def emit(first: str, notices: list, body: list) -> str:
 
 
 def _leader_bundle(roadmap: str) -> str:
-    git = roadmap_status.Git(os.getcwd())
+    git = roadmap_status.Git(os.getcwd()).following()
     base = open_base(git, roadmap)
     role = role_block(git, base, team_layout.LEADER_ROLE)
     rules, notices = rules_block(git, base)
@@ -264,7 +264,8 @@ def _intent(git, commit: str, path: str, job: str, roadmap: str) -> str:
     if text is None:
         if git.absent(commit, path):
             raise Refused("%s 가 %s 에 없다" % (path, commit))
-        raise Unchecked("읽지 못했다: %s" % path)
+        why = "읽지 못했다: %s — %s(%s)" % (path, git.why(commit, path) or (git.failures or ["?"])[-1], commit[:8])
+        raise Refused(why) if git.gone(commit, path) else Unchecked(why)
     try:
         meta = team_files.intent_meta(text)
     except FormatError as exc:
@@ -306,10 +307,11 @@ def _read_list(git, base: Base, job: str, stage: str, names: list) -> list:
     team, read = base.team, []
     if stage == DESIGN:
         sources = team.sources(job)
-        if git.exists(base.commit, sources):
-            read.append("%s:%s" % (base.commit, sources))
-        elif not git.absent(base.commit, sources):
-            raise Unchecked("읽지 못했다: %s" % sources)
+        why = git.why(base.commit, sources)
+        if why or not git.exists(base.commit, sources) and not git.absent(base.commit, sources):
+            raise Unchecked("읽지 못했다: %s" % sources + (" — " + why if why else ""))
+        if git.exists(base.commit, sources):   # `<커밋>:<경로>` 로 읽으면 git 은 링크를 따라가지 않는다 — 가리키는 파일의 경로를 적는다
+            read.append("%s:%s" % (base.commit, ([sources] + list(git.behind(base.commit, [sources])))[-1]))
     read.append(team.intent(job))
     if team_layout.DESIGN_FILE in names:
         read.append(team.design(job))
@@ -327,7 +329,8 @@ def _merged_stop(git, base: Base, blocks: list, job: str, plan: Optional[int], p
     report = roadmap_status.build(git, argparse.Namespace(roadmap=base.team.roadmap, roadmap_file=None, json=False))
     mine = next((b for b in report.get("blocks", []) if b.get("id") == job), None)
     if mine is None:
-        raise Unchecked(UNMERGED_UNKNOWN % "상태 보고에 그 블록이 없다")
+        whys = report.get("format_errors", []) + report.get("unknown_reasons", [])
+        raise Unchecked(UNMERGED_UNKNOWN % " — ".join(["상태 보고에 그 블록이 없다"] + whys[:1]))
     n = plan or 1
     basis, why = team_status.plan_merged(_reader(git, base), dict(mine, fields=block["fields"]), n)
     if why:
@@ -354,7 +357,7 @@ def _noted(stop: str, reader) -> str:
 
 
 def _job_bundle(a) -> str:
-    git = roadmap_status.Git(os.getcwd())
+    git = roadmap_status.Git(os.getcwd()).following()
     base = open_base(git, a.roadmap)
     team, job, stage = base.team, a.job, a.stage
     blocks = _blocks(git, base)

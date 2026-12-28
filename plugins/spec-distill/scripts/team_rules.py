@@ -257,11 +257,11 @@ def read_loaded(opened: Opened, path: str) -> Optional[_Loaded]:
     if text is None:
         if git.absent(opened.rev, path):
             return None
-        raise Unchecked("읽지 못했다: %s — %s" % (path, (git.failures or ["블롭이 아니다"])[-1]))
-    rc, out = git.run("cat-file", "-s", "%s:%s" % (opened.rev, path))
-    if rc != 0 or not out.strip().isdigit():
+        raise Unchecked("읽지 못했다: %s — %s" % (path, git.why(opened.rev, path) or (git.failures or ["블롭이 아니다"])[-1]))
+    size = git.size(opened.rev, path)
+    if size is None:
         raise Unchecked("크기를 재지 못했다: %s" % path)
-    return _Loaded(text, int(out.strip()), "\ufffd" in text)
+    return _Loaded(text, size, "\ufffd" in text)
 
 
 def open_team(roadmap_arg: str, ref: Optional[str] = None, default_branch: bool = False) -> Opened:
@@ -299,7 +299,7 @@ def open_team(roadmap_arg: str, ref: Optional[str] = None, default_branch: bool 
     if layout != team_layout.LAYOUT_TEAM:
         raise Usage("team 형식 로드맵이 아니다 — %s 머리말에 `%s: %s` 가 없다"
                     % (team.roadmap, team_layout.LAYOUT_KEY, team_layout.LAYOUT_TEAM))
-    return opened
+    return opened._replace(git=git.following())
 
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────

@@ -356,23 +356,32 @@ def body_of(name: str, text: str) -> str:
     return _trim_blank_tail(text.split("\n"))
 
 
+def _changers(git, tip: str, path: str, *more) -> tuple:
+    """(rc, 커밋들 — 새것부터, 표준 오류) — tip 에서 닿는 커밋 가운데 path 나 path 가 링크로 지나는 파일을 고친 것."""
+    behind = [p for p in git.behind(tip, [path]) if p != path]
+    rc, out, err = git.run_err("log", *more, "--format=%H", tip, "--", *[":(top,literal)" + p for p in [path] + behind])
+    return rc, [c for c in out.split("\n") if c], err
+
+
 def version(git, tip: str, path: str) -> Optional[str]:
     name = path.rsplit("/", 1)[-1]
     now = git.blob(tip, path)
     if now is None:
         return None
-    rc, out, err = git.run_err("log", "--format=%H", tip, "--", ":(top,literal)" + path)
+    rc, commits, err = _changers(git, tip, path)
     if rc != 0:
         git.fail("log", rc, err)
         return None
-    commits = [c for c in out.split("\n") if c]
     if not commits:
         return None
+    linked = bool(git.behind(tip, [path]))
     want, found = body_of(name, now), commits[0]
     for commit in commits[1:]:
         text = git.blob(commit, path)
         if text is None or body_of(name, text) != want:
             break
+        if linked and _changers(git, commit, path, "-1")[1] != [commit]:   # 링크가 되기 전에 가리키는 파일만 고친 커밋은 이 문서의 판이 아니다
+            continue
         found = commit
     return found[:8]
 
@@ -392,7 +401,8 @@ def shape(scope: Scope, raw: str) -> Verdict:
     path = _path_of(scope, line)
     now = scope.git.blob(scope.tip, path)
     if now is None:
-        return Verdict(UNCHECKED, "%s 을 %s 에서 읽지 못했다" % (line.file, scope.tip[:8]), line, raw)
+        why = scope.git.why(scope.tip, path)
+        return Verdict(UNCHECKED, "%s 을 %s 에서 읽지 못했다%s" % (line.file, scope.tip[:8], " — " + why if why else ""), line, raw)
     commit = scope.git.commit(line.rev)
     then = scope.git.blob(commit, path) if commit else None
     if then is None:
@@ -428,11 +438,10 @@ def _touched(scope: Scope, line: Line, raw: str) -> Optional[Verdict]:
     """줄의 판 커밋이 그 파일을 고친 커밋인가(K10). 아니면 어긋남, git 이 읽지 못하면 확인 못 함, 맞으면 None."""
     path = _path_of(scope, line)
     commit = scope.git.commit(line.rev)
-    rc, out, _err = scope.git.run_err("log", "-1", "--format=%H", commit, "--", ":(top,literal)" + path) \
-        if commit else (1, "", "")
+    rc, got, _err = _changers(scope.git, commit, path, "-1") if commit else (1, [], "")
     if rc != 0:
         return _unchecked(line, raw, "줄의 판 %s 이 %s 을 고쳤는지 git 이 읽지 못했다" % (line.rev, line.file))
-    if out.strip() != commit:
+    if got != [commit]:
         return Verdict(MISMATCH, "줄의 판 %s %s" % (line.rev, NOT_TOUCHED), line, raw)
     return None
 
@@ -714,7 +723,9 @@ def collect(git, team, job: str, tips, names: Optional[dict] = None) -> tuple:
         text = git.blob(tip, path)
         if text is None:
             if not git.absent(tip, path):
-                notes.append("%s 의 결정 기록을 읽지 못했다 — git 이 %s 를 읽지 못했다" % (where, team_layout.INTENT_FILE))
+                why = git.why(tip, path)
+                notes.append("%s 의 결정 기록을 읽지 못했다 — %s" % (where, "%s: %s" % (team_layout.INTENT_FILE, why) if why else
+                                                          "git 이 %s 를 읽지 못했다" % team_layout.INTENT_FILE))
             continue
         try:
             found = team_files.decision_lines(text)

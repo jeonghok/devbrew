@@ -258,7 +258,8 @@ class _Versions:
                 continue
             if len(parents[c]) >= 2 and any(self.git.diff_names(p, c, [self.path]) == (0, []) for p in parents[c]):
                 continue
-            out.append("%s(%s)" % (_short(c), UNSEEN_SPLIT if c in self.unsplit else UNSEEN_GIT))
+            why = UNSEEN_SPLIT if c in self.unsplit else self.git.why(c, self.path) or UNSEEN_GIT
+            out.append("%s(%s)" % (_short(c), why))
         return out
 
     def carried(self, rev: str, parents: dict):
@@ -478,6 +479,8 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
 
 def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list, out: Guard):
     path = team.intent(job)
+    if git.behind(tip, [path]) or git.behind(base, [path]):   # 가리키는 파일을 고친 커밋도 과제 파일을 고친 커밋이다
+        rows = [(c, names | {path} if names.intersection(git.behind(c, [path])) else names, ps) for c, names, ps in rows]
     parents = {commit: ps for commit, _names, ps in rows}
     mine = [commit for commit, names, ps in rows if len(ps) >= 2 or path in names]   # 새 것부터
     versions = _Versions(git, path)
@@ -507,10 +510,11 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
         start, mine = creator, mine[:mine.index(creator)]
     text = git.blob(tip, path)
     if text is None:
-        if git.absent(tip, path):
-            out.problems.append(INTENT_BROKEN % (path, "끝 판에 없다", "그 변경을 되돌리는 커밋을 더한다"))
+        why = git.why(tip, path)
+        if git.gone(tip, path):
+            out.problems.append(INTENT_BROKEN % (path, "끝 판 — " + why if why else "끝 판에 없다", "그 변경을 되돌리는 커밋을 더한다"))
         else:
-            out.unknown.append(UNREAD % ("끝 판의 %s" % path))
+            out.unknown.append(UNREAD % ("끝 판의 %s" % path + (" — " + why if why else "")))
         return
     try:
         now = _split(text)

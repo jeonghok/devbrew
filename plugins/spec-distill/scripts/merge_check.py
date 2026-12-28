@@ -705,10 +705,15 @@ def shown_items(res: dict) -> list:
     return [item for key in FAIL_KEYS if not _hidden(res, key) for item in res.get(key, [])]
 
 def read_result(root: Path, tip: str, path: str):
-    """(결과 파일 글, None) 또는 (None, 사유). 끝 커밋 tip 의 블롭을 읽는다 — 작업 폴더의 파일이 아니다."""
+    """(결과 파일 글, None) 또는 (None, 사유). 끝 커밋 tip 에서 읽는다 — 작업 폴더의 파일이 아니다. 링크면 그 커밋 안에서 가리키는 파일이다."""
     if not path or path.startswith("/") or ".." in path.split("/"):
         return None, "레포 상대 경로가 아니다(비었거나 절대 경로이거나 `..` 가 들었다)"
-    spec = "%s:%s" % (tip, path)
+    import roadmap_status   # 결과 파일을 준 때만 쓴다
+    view = roadmap_status.Git(str(root)).following()
+    kind, oid = view.follow(tip, path)
+    if kind in roadmap_status.UNFOLLOWED and kind != "tree":
+        return None, "끝 커밋 %s 에서 그 경로를 읽지 못했다(%s)" % (tip[:8], view.why(tip, path))
+    spec = oid or "%s:%s" % (tip, path)
     rc, kind, err = git(root, "cat-file", "-t", spec)
     if rc:
         return None, "끝 커밋 %s 에서 그 경로를 읽지 못했다(%s)" % (tip[:8], err.splitlines()[-1] if err else "git rc %d" % rc)

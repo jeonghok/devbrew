@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# 커밋에 든 링크인 과제 파일 — 기본 브랜치와 작업 트리에서 읽은 까닭 · 종료 코드를 견주고, 가리키는 파일이 바뀐 것을 판 견주기와
+# 받은 뒤 변경이 알아보는지 본다(AC11). 문서마다 다섯 모양을 재는 표는 test_team_links.sh 에 있다.
+# Run (리포 루트에서): bash plugins/spec-distill/tests/test_team_links_flow.sh
+# guards: plugins/spec-distill/scripts/roadmap_status.py
+# guards: plugins/spec-distill/scripts/human_lines.py
+# guards: plugins/spec-distill/scripts/job_results.py
+# guards: plugins/spec-distill/scripts/job_guard.py
+# guards: plugins/spec-distill/scripts/start_bundle.py
+# guards: plugins/spec-distill/scripts/team_rules.py
+# guards: plugins/spec-distill/scripts/review_intents.py
+# guards: plugins/spec-distill/scripts/lookout_epics.py
+set -u
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+. "$ROOT/shared/tests/assert.sh"
+T0="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
+[ -n "$T0" ] && [ -d "$T0" ] || exit 1
+trap 'rm -rf "$T0"' EXIT
+T="$T0"
+. "$ROOT/plugins/spec-distill/tests/fixtures/team_repo.sh"
+repo_copy "$T0/a" new && ok "팀 레포를 세웠다(${TM})" || { no "팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; finish; exit 1; }
+. "$ROOT/plugins/spec-distill/tests/fixtures/team_links.sh"
+MAIN="$(g rev-parse HEAD)"
+said() { js "$1" "' | '.join([n for b in r['blocks'] if b['id']=='$2' for n in [str(b['reason'])] + b['warnings'] + b['notes']] + r['format_errors'] + r['unknown_reasons'])"; }
+stage() { js "$T/s.json" "[b['stage'] for b in r['blocks'] if b['id']=='E1'][0]"; }
+now() { echo "$(status "$T/s.json") · $(stage)"; }   # 종료 코드 · E1 의 단계
+
+# ── 기본 브랜치 — 커밋에서 읽은 것과 작업 트리(--roadmap-file)에서 읽은 것 ──
+both() {  # both <문서> <모양> <커밋 rc> <작업 트리 rc>
+  local why here rc=0
+  lnk "$E3/$1" "$2"; step "E3 $1 $2"
+  why="$(why_of "$2")"; here="$why"; [ "$2" != "away" ] || here="$(why_of dang)"   # 작업 트리는 레포 밖도 열어 본다
+  assert_eq "$(status "$T/s.json")" "$3" "기본 브랜치 $1 · $2: 커밋에서 읽은 종료 코드"
+  (cd "$W" && python3 "$RS" --roadmap-file "$RM" --json) > "$T/w.json" 2>/dev/null || rc=$?
+  assert_eq "$rc" "$4" "기본 브랜치 $1 · $2: 작업 트리에서 읽은 종료 코드"
+  if [ -n "$why" ]; then
+    assert_contains "$(said "$T/s.json" E3)" "$why" "기본 브랜치 $1 · $2: 커밋에서 읽은 까닭"
+    assert_contains "$(said "$T/w.json" E3)" "$here" "기본 브랜치 $1 · $2: 작업 트리에서 읽은 까닭"
+  else
+    assert_eq "$(said "$T/s.json" E3)" "$(said "$T/w.json" E3)" "기본 브랜치 $1 · $2: 두 쪽이 같은 말을 한다"
+  fi
+  back "$MAIN"
+}
+both INTENT.md ok 0 0
+for shape in dang loop flat; do both INTENT.md "$shape" 0 0; done
+both INTENT.md away 3 0   # 레포 밖에 파일이 있는지는 커밋만으로 모른다
+both sources.md ok 0 0
+for shape in dang loop flat away; do both sources.md "$shape" 3 3; done
+
+# ── 기준 커밋의 역할 문서 · 번호 파일을 시작 묶음이 싣는다 ──
+ROLE="${RD}leader/CLAUDE.md"; ROLE_LINE="링크 너머의 역할 글"
+lnk "$ROLE" ok; printf '%s\n' "$ROLE_LINE" >> "$W/${RD}leader/real-CLAUDE.md"; lnk "$E1/sources.md" ok; step "역할 문서 · 번호 파일이 링크"
+check 0 "묶음: 멀쩡한 링크" --job E1 --stage design
+assert_contains "$(cat "$T/b.txt")" "$ROLE_LINE" "묶음: 역할 문서 링크가 가리키는 글을 싣는다"
+assert_contains "$(cat "$T/b.txt")" "$(g rev-parse HEAD):$E1/real-sources.md" "묶음: 커밋에서 열 수 있는 번호 파일 경로를 적는다"
+back "$MAIN"
+for doc in "$ROLE" "$E1/sources.md"; do
+  for shape in dang away; do
+    lnk "$doc" "$shape"; step "$doc $shape"
+    check 3 "묶음: $(basename "$doc") · $shape" --job E1 --stage design
+    assert_contains "$(cat "$T/b.err")" "$(why_of "$shape")" "묶음: $(basename "$doc") · $shape — 까닭을 말한다"
+    back "$MAIN"
+  done
+done
+
+# ── 판 견주기 — 링크인 설계문서가 가리키는 파일을 고친다 ──
+received_e1
+TIP="$(g rev-parse HEAD)"
+lnk "$E1/design.md" ok; step "설계가 링크"
+LINKED="$(g rev-parse HEAD)"
+swap "$E1/real-design.md" "| 넘길 일 | 이유 |" "| 넘길 일 | 고친 이유 |"; step "가리키는 파일의 미룸만"
+assert_eq "$(now)" "0 · 구현 끝" "판: 가리키는 파일의 미룸 절만 바뀌면 받은 그대로다"
+swap "$E1/real-design.md" "읽는다." "고쳐 읽는다."; step "가리키는 파일의 본문"
+assert_eq "$(now)" "0 · 설계 중" "판: 가리키는 파일의 본문이 바뀌면 승인이 낡는다"
+assert_contains "$(said "$T/s.json" E1)" "design.md 의 본문이 승인한 판" "판: 낡은 까닭"
+check 1 "판: 낡은 승인으로는 묶음이 나가지 않는다" --job E1 --stage plan --plan 1
+approved "spec 승인" E1 - - 2026-11-23 && push_br feature/tm-e1 || fail_step "다시 승인"
+check 0 "판: 다시 승인하면 묶음이 나간다" --job E1 --stage plan --plan 1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "판: 다시 승인하면 human-check 0"
+assert_eq "$(now)" "0 · 구현 중" "받은 뒤 변경: 다시 승인해도 받음은 낡았다"
+assert_contains "$(said "$T/s.json" E1)" "받은 뒤 바뀜: $R1 — $E1/design.md" "받은 뒤 변경: 가리키는 파일의 본문을 설계문서의 변경으로 센다"
+back "$LINKED"
+cp "$W/$E1/real-design.md" "$W/$E1/other.md"; swap "$E1/other.md" "읽는다." "다르게 읽는다."
+ln -sfn other.md "$W/$E1/design.md"; step "링크가 다른 파일을 가리킨다"
+assert_eq "$(now)" "0 · 설계 중" "판: 링크의 대상이 바뀌면 승인이 낡는다"
+back "$TIP"
+lnk "$E1/plan-1.md" ok; step "계획이 링크"
+swap "$E1/real-plan-1.md" "AC1 을 만든다." "AC1 을 다르게 만든다."; step "가리키는 계획의 본문"
+assert_eq "$(now)" "0 · 구현 중" "받은 뒤 변경: 가리키는 계획 파일이 바뀌면 받음이 낡는다"
+assert_contains "$(said "$T/s.json" E1)" "받은 뒤 바뀜: $R1 — $E1/plan-1.md" "받은 뒤 변경: 가리키는 계획 파일의 변경을 센다"
+back "$TIP"
+
+# ── 막힘 파일 ──
+BLK="$E1/results/BLOCKED.md"
+put "$BLK" "$(printf -- '---\ntype: job-blocked\nstage: implement\nplan: 1\nattempt: 1\nhead: %s\n---\n\n## 무엇에 막혔나\n\n픽스처가 막혔다.\n\n## 풀려면 무엇이 필요한가\n\n리더의 답 하나.' "$TIP")"
+step "막힘 파일"; HELD="$(g rev-parse HEAD)"
+status "$T/s.json" > /dev/null
+BLOCK_SAID="$(said "$T/s.json" E1 | grep -o '막힘: [^|]*')"
+[ -n "$BLOCK_SAID" ] && ok "막힘 파일: 바탕 — 링크가 아니면 막힘을 알린다" || no "막힘 파일: 바탕 — 막힘 알림이 없다: $(said "$T/s.json" E1)"
+for shape in ok dang loop flat away; do
+  lnk "$BLK" "$shape"; step "막힘 파일 $shape"; status "$T/s.json" > /dev/null
+  if [ "$shape" = "ok" ]; then
+    assert_contains "$(said "$T/s.json" E1)" "$BLOCK_SAID" "막힘 파일 · ok: 가리키는 파일의 막힘을 알린다"
+  else
+    assert_contains "$(said "$T/s.json" E1)" "막힘 파일을 읽지 못했다: $BLK — $(why_of "$shape")" "막힘 파일 · $shape: 까닭을 말한다"
+  fi
+  back "$HELD"
+done
+back "$TIP"
+
+# ── 지킬 과제 파일 — INTENT.md 가 가리키는 파일을 고쳐도 과제 파일을 고친 것이다 ──
+lnk "$E1/INTENT.md" ok; step "INTENT.md 가 링크"
+swap "$E1/real-INTENT.md" $'## 하지 않을 것\n' $'## 하지 않을 것\n\n더한 줄\n'; step "가리키는 과제 파일의 칸"
+assert_eq "$(rcheck --job E1 --result "$R1")" "1" "지킬 파일: 가리키는 과제 파일의 칸을 고치면 거절한다"
+assert_contains "$(reasons)" "$(g rev-parse --short=8 HEAD)" "지킬 파일: 고친 커밋을 댄다"
+back "$TIP"
+
+# ── 설계문서 · 계획의 글을 옮겨 싣는 자리 ──
+pack() { led review-pack --roadmap "$RM" --epic E3 --branch main --out "$T/pack$1" > /dev/null; cat "$T/pack$1/intents.md"; }
+plan_seen() {  # Lookout 이 그 계획에서 센 Task 수와 읽지 못한 까닭
+  (cd "$W" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
+import control_plane as cp, lookout_epics as le
+bad = []
+got = le._plan(".", cp.Deadline(30), sys.argv[2], sys.argv[3], "E1", bad, True)
+print(len(got["tasks"]), bad)' "$S" "$(g rev-parse HEAD)" "$E1/plan-1.md")
+}
+lnk "$E1/design.md" ok; lnk "$E1/plan-1.md" ok; step "설계 · 계획이 링크"
+assert_contains "$(pack ok)" "# 링크 픽스처 설계" "통합 리뷰 묶음: 가리키는 설계문서의 글을 싣는다"
+assert_eq "$(plan_seen)" "1 []" "Lookout: 가리키는 계획의 Task 를 센다"
+back "$TIP"
+lnk "$E1/design.md" dang; lnk "$E1/plan-1.md" dang; step "설계 · 계획이 끊어진 링크"
+assert_contains "$(pack dang)" "읽지 못함 — $(why_of dang)" "통합 리뷰 묶음: 끊어진 링크라고 말한다"
+assert_contains "$(plan_seen)" "$(why_of dang)" "Lookout: 끊어진 링크라고 말한다"
+finish
