@@ -145,6 +145,21 @@ class RulesTip(TeamRepo):   # R3 AC15 · AC21 · AC14
             LS.confirm(str(self.w), rm(ALPHA), SID)
         self.assertIn("[숨은] 규칙", str(got.exception))
 
+    def test_a_retargeted_folder_link_shows_the_text_the_copy_reads(self):   # 바뀐 것은 가는 길의 폴더 링크뿐이다
+        self.write({self.team.rules: TEAM_RULE + "\n"})
+        hidden = "- [숨은] 규칙 · 조건: 역할=worker · 출처: a · 확인: b\n"
+        LS.confirm(str(self.w), rm(ALPHA), SID, self.raw_commit([
+            ("100644", self.team.path("one/r.md"), TEAM_RULE + "\n"), ("100644", self.team.path("two/r.md"), hidden),
+            ("120000", self.team.path("way"), "one"), ("120000", self.team.rules, "way/r.md")]))
+        self.raw_commit([("120000", self.team.path("way"), "two")])
+        with self.assertRaises(CB.BranchError) as got:
+            LS.confirm(str(self.w), rm(ALPHA), SID)
+        self.assertIn("[숨은] 규칙", str(got.exception))
+        self.raw_commit([("120000", self.team.path("way"), "/nonexistent-devbrew")])
+        with self.assertRaises(CB.BranchError) as got:
+            LS.confirm(str(self.w), rm(ALPHA), SID)
+        self.assertIn("커밋 밖을 가리키는 링크", str(got.exception))   # 보이지 못하는 글은 그렇다고 말한다
+
     def test_a_failed_link_read_is_unmeasured(self):   # 링크를 찾지 못한 것과 읽지 못한 것은 다르다
         self.write({self.team.rules: TEAM_RULE + "\n"})
         real = RS.Git.run_err
