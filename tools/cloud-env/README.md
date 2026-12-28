@@ -2,7 +2,7 @@
 
 커밋하지 않은 수정과 추적하지 않는 파일이 없는 작업 폴더에서 띄운다. 모든 로컬 브랜치가 함께 올라가고 구독 사용량을 쓴다.
 
-클라우드의 기본 네트워크 설정에서는 `ftp.gnu.org` 가 막혀 bash 3.2 를 받지 못하고 리눅스의 bash 로 돈다.
+맥과 같은 bash 3.2 는 `ftp.gnu.org` 에서 받아 짓는다. 클라우드의 네트워크 설정이 그곳을 막으면 리눅스의 bash 로 돈다.
 
 ```bash
 CCR_FORCE_BUNDLE=1 claude --cloud "<시킬 말>"
@@ -23,7 +23,7 @@ CCR_FORCE_BUNDLE=1 claude --cloud "<시킬 말>"
    git show-ref --verify -q refs/heads/main && git -C /home/suite/repo remote set-head origin main
    chown -R suite: /home/suite/repo
 
-3. 아래 명령을 백그라운드로 돌려 줘. 시간 한도(timeout)는 두 시간(7200000)으로 늘려(기본은 30분이다). 끝날 때까지 턴을 끝내지 말고 기다려.
+3. 아래 명령을 백그라운드로 돌려 줘. 시간 한도(timeout)는 두 시간(7200000)으로 늘려(기본은 30분이다). 끝났다는 알림이 올 때까지 기다리고, 그동안 끝났는지 되풀이해 확인하지 마.
 
    runuser -u suite -- env HOME=/home/suite LANG=en_US.UTF-8 SSL_CERT_FILE=/home/suite/ca-bundle.crt PATH="/opt/suite-bash/bin:$PATH" bash -c 'cd /home/suite/repo && bash tools/suite/run-all.sh > ../suite.out 2> ../suite.err; echo "rc $?" >> ../suite.err'
 
