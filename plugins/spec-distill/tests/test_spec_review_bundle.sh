@@ -280,6 +280,9 @@ done
 g branch -q -f feature/r12 origin/feature/r12
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmbehind/R3.md --root "$W")"
 assert_eq "$(nbr_head)" "이웃 에픽의 결정" "로컬과 origin 이 같으면 머리 줄에 아무것도 붙지 않는다"
+g checkout -q feature/r12 && g commit -q --allow-empty -m "r12 아직 올리지 않음" && g checkout -q feature/r3
+nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmbehind/R3.md --root "$W")"
+assert_eq "$(nbr_head)" "이웃 에픽의 결정" "로컬이 origin 보다 앞서기만 하면 머리 줄에 아무것도 붙지 않는다"
 (cd "$T" && python3 "$SRB" >/dev/null 2>&1); rc=$?
 assert_eq "$rc" "2" "하위 명령 없음 → rc 2"
 # ── 6. SKILL 배선(Task 7) — 펜스를 실제로 돌린다 ───────────────────────────────
