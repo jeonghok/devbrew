@@ -157,7 +157,7 @@ class RecriticSlots(unittest.TestCase):
         (rv / "findings.yaml").write_text(json.dumps(FINDINGS, ensure_ascii=False), encoding="utf-8")
         before = {p: p.read_bytes() for p in (rd / "review-i1.diff", rd / "review-i1.names",
                                               rv / "intent-src.txt", rv / "findings.yaml")}
-        r = _run([sys.executable, str(FENCE), str(SKILL), 'synthesize_findings.py" prepare',
+        r = _run([sys.executable, str(FENCE), str(SKILL), 'review_slots.sh" recritic',
                   "--sub", "<session-id>", sid, "--sub", P_RV, str(rv)])
         self.assertEqual(r.returncode, 0, r.stderr)
         (self.d / "prep.sh").write_text(r.stdout, encoding="utf-8")

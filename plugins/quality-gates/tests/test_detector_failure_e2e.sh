@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/scripts/review_slots.sh
 # test_detector_failure_e2e.sh — 탐지 리뷰어(보안 · 외부)의 끝 값 대조가 실패해도 그 응답의 지적이 재비판과
 # 합성을 거쳐 고칠 목록에 오르고, 리뷰어는 실패로 세어진다(설계 §1 · AC27 · AC35 · AC2).
 #
@@ -27,7 +27,7 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 QGP="$ROOT/plugins/quality-gates"
 SKILL="$QGP/skills/quality-pipeline/SKILL.md"
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "plugins/quality-gates/skills/quality-pipeline/SKILL.md"; exit 0; }
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "plugins/quality-gates/skills/quality-pipeline/SKILL.md" "plugins/quality-gates/scripts/review_slots.sh"; exit 0; }
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 FENCE="$QGP/tests/lib/skill_fence.py"
@@ -57,11 +57,11 @@ run_fence() {
   ( cd "$G" && TMPDIR="$T" CLAUDE_PLUGIN_ROOT="$QGP" bash "$T/$n.sh" ) 2>&1
 }
 slot() {        # <리뷰어> <시도>
-  run_fence 'gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --out' slot \
+  run_fence '--batch 1 --try "<시도 번호>"' slot \
     --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" --sub '<시도 번호>' "$2"
 }
 split_slot() {  # <리뷰어> <묶음> <시도> — 묶음의 경로는 $RDIR/review-i1.batches 에서
-  run_fence 'review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L"' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
+  run_fence '--try "<시도 번호>" --split' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
     --sub '<묶음 번호>' "$2" --sub '<시도 번호>' "$3"
 }
 resp() {        # <리뷰어> <묶음> <시도> <응답 글>
@@ -75,7 +75,7 @@ checkrev() {    # <리뷰어>
 values() { tail -q -n 1 "$RDIR/review-i1-slot-$1-b$2-t$3-"*.txt; }
 # prepare_and_synth <recritic 블록> — Step 3.5 익명화 펜스 → 재비판 응답 → Step 4 합성 펜스.
 prepare_and_synth() {
-  PREP_OUT="$(run_fence 'synthesize_findings.py" prepare' prep --sub "$P_RV" "$RVD")"; PREP_RC=$?
+  PREP_OUT="$(run_fence 'review_slots.sh" recritic' prep --sub "$P_RV" "$RVD")"; PREP_RC=$?
   # 재비판자는 칸 사본 넷의 끝 값을 응답 맨 앞에 적는다(Step 3.5 — 합성기가 견준다).
   { tail -q -n 1 "$RDIR"/review-i1-slot-recritic-b1-t1-*.txt
     printf '재비판을 마쳤다.\n\n```qg-recritic\n%s\n```\n' "$1"; } > "$RVD/recritic.txt"
@@ -200,7 +200,7 @@ pin_line '- 마지막 줄이 `<리뷰어 이름>: …` 이 아니고 펜스가 0
   "SKILL — 판정 줄 없이 0 이 아닌 대조는 그 리뷰어를 응답 없음으로 센다"
 
 note "── no_session_copies_of_responses"
-assert_not_grep "$(cat "$SKILL")" '\$RD/resp-' "본문에 세션 폴더의 응답 사본(\$RD/resp-)이 없다"
+assert_not_grep "$(cat "$SKILL" "$QGP/scripts/review_slots.sh")" '\$RD/resp-' "본문과 칸 사본 스크립트에 세션 폴더의 응답 사본(\$RD/resp-)이 없다"
 bad_resp="$(grep -o '.\{0,4\}resp-' "$SKILL" | grep -v '\$RV/resp-' || true)"
 [ -z "$bad_resp" ] && ok "본문의 resp- 는 모두 \$RV/ 뒤에 있다" || { no "\$RV/ 밖의 resp- 가 있다"; printf '%s\n' "$bad_resp" | sed 's/^/      /'; }
 assert_count_ge "grep -c '\$RV/resp-' '$SKILL'" 1 "본문이 응답 사본을 \$RV 에 쓴다(양성 짝)"

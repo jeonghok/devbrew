@@ -346,18 +346,13 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 cat "${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md"
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 cat "${TOP}/.claude/quality-gates/<session-id>/intent.md"
-tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>" 2>/dev/null)" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
-tier_note="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>" 2>&1 >/dev/null | sed 's/^\[[a-z-]*\] //')"
-tier_src="$(printf '%s\n' "$tier_note" | grep '^값의 출처: ' | head -1)"; tier_why="$(printf '%s\n' "$tier_note" | paste -sd ' ' -)"; tier_cap="$(printf '%s\n' "$tier_note" | grep '^리더 모델' | head -1)"
-named=""      # 사용자가 쓰라고 말한 더 높은 모델(보낸 글의 「더 높은 모델:」 줄 포함) — 없으면 비워 둔다
-named_for=""  # 그 모델을 쓰라고 말한 리뷰어 이름들 — 모든 리뷰어면 비워 둔다
-who="리뷰어 모델"; if [ -n "$named" ]; then echo "> [quality-gates] 리뷰어 모델: ${named}${tier_line:+ · 추론 강도 ${tier_line#* }}(사용자가 말함 — ${named_for:-모든 리뷰어})"; who="그 밖의 리뷰어 모델"; fi
-if [ -n "$named" ] && [ -z "$named_for" ]; then case "${tier_line:+${tier_cap}}" in "리더 모델로 띄운다"*) tier_cap="설정을 읽지 못해 추론 강도는 기본값이다 — ${tier_cap#* — }" ;; *) tier_cap="" ;; esac; [ -n "$tier_line" ] || tier_cap="설정을 읽지 못해 추론 강도를 정하지 않는다 — ${tier_why:-사유를 받지 못했다}"
-elif [ -n "$tier_line" ]; then echo "> [quality-gates] ${who}: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] ${who}: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi
-if [ -n "$tier_cap" ]; then echo "> [quality-gates] ${tier_cap}"; fi
+# <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
+# --named: 사용자가 쓰라고 말한 더 높은 모델(보낸 글의 「더 높은 모델:」 줄 포함) — 없으면 비워 둔다
+# --for: 그 모델을 쓰라고 말한 리뷰어 이름들 — 모든 리뷰어면 비워 둔다
+"$QG/scripts/reviewer_models.sh" --leader "<리더 모델>" --named "" --for ""
 ```
 
-- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리에서 따로 알린다. 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 그 줄도 그대로 보인다. 사용자가 이 리뷰에 더 높은 모델을 쓰라고 말했으면 위 펜스의 `named` 를 그 모델로, 일부 리뷰어에만 말했으면 `named_for` 를 그 리뷰어 이름으로 채운다. 말한 리뷰어의 dispatch 는 앞의 등급 펜스를 돌리지 않고 `model` 칸에 그 모델을, `effort` 칸에 이 줄이 보인 추론 강도를 싣는다(보이지 않았으면 뺀다).
+- 리뷰어 모델 알림 줄은 늘 찍는다 — 사람이 리뷰어가 실제로 도는 모델 · 추론 강도를 이 줄로 본다. 아래 자리에서 등급을 옮기면 그 자리에서 따로 알린다. 등급 모듈이 리더 모델 알림 줄(낮췄다 · 비교하지 못했다 · 리더 모델로 띄운다)을 내면 그 줄도 그대로 보인다. 사용자가 이 리뷰에 더 높은 모델을 쓰라고 말했으면 위 펜스의 `--named` 를 그 모델로, 일부 리뷰어에만 말했으면 `--for` 를 그 리뷰어 이름으로 채운다. 말한 리뷰어의 dispatch 는 앞의 등급 펜스를 돌리지 않고 `model` 칸에 그 모델을, `effort` 칸에 이 줄이 보인 추론 강도를 싣는다(보이지 않았으면 뺀다).
 
 - `CRITERIA` = the criteria block's **content** (reviewers cannot read the plugin cache path).
 - `INTENT` = the `intent:` line from P3, then the intent file's content.
@@ -413,39 +408,17 @@ If `pr-review-toolkit` is not installed, continue and print
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-RV="<Step 3 의 RV 절대 경로>"
-R="<리뷰어 이름>"; B="1"; T="<시도 번호>"
-I="$RD/review-i1-slot-${R}-b${B}-t${T}-intent.txt"; D="$RD/review-i1-slot-${R}-b${B}-t${T}-diff.txt"
-python3 "$QG/scripts/qg_nonce.py" attach "$RV/intent-src.txt" "$I" \
-  && python3 "$QG/scripts/gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --out "$D" \
-  || { rm -f "$I" "$D"; : > "$I" || { echo "[quality-gates] ${R} 의 빈 칸 사본도 쓰지 못했다(묶음 ${B} · 시도 ${T}) — ${R} 를 실패로 센다" >&2; exit 2; }; echo "[quality-gates] ${R} 의 칸 사본을 쓰지 못했다(묶음 ${B} · 시도 ${T}) — 이 호출을 부르지 않는다" >&2; exit 1; }
+"$QG/scripts/review_slots.sh" reviewer --session "<session-id>" --rv "<Step 3 의 RV 절대 경로>" --name "<리뷰어 이름>" --batch 1 --try "<시도 번호>"
 ```
 
-**칸 사본 — 나눠 돌림.** 나눠 돌리면 위 펜스 대신 묶음 호출마다 이 펜스를 돌린다. `<묶음 번호>` 는 `$RD/review-i1.batches` 첫 칸의 번호다 — 펜스가 그 묶음의 경로를 계획에서 읽는다. 계획에 없는 번호이거나 리뷰 diff 에 들지 않은 경로가 적혀 있으면 펜스가 멈춘다. 계획보다 더 잘게 나눌 때는 `$L` 을 채우는 첫 줄을 펜스 아래의 줄로 바꾼다 — 경로 글자를 옮겨 쓰지 않고, 나누는 계획 묶음의 번호와 그 묶음 안에서 이 호출이 맡는 경로의 차례(몇째부터 몇째까지)만 숫자로 넣는다. 나눈 호출마다 겹치지 않는 묶음 번호를 쓴다. 펜스가 낸 두 줄이 그 묶음 호출의 `INTENT_FILE` · `FILTERED_DIFF_FILE` 이다 — 의도 칸도 묶음마다 새 사본이다.
+**칸 사본 — 나눠 돌림.** 나눠 돌리면 위 펜스 대신 묶음 호출마다 이 펜스를 돌린다. `<묶음 번호>` 는 `$RD/review-i1.batches` 첫 칸의 번호다 — 펜스가 그 묶음의 경로를 계획에서 읽는다. 계획에 없는 번호이거나 리뷰 diff 에 들지 않은 경로가 적혀 있으면 펜스가 멈춘다. 계획보다 더 잘게 나눌 때는 부름 끝에 `--plan-batch "<계획 묶음 번호>" --lines "<시작 차례>,<끝 차례>"` 를 더한다 — 경로 글자를 옮겨 쓰지 않고, 나누는 계획 묶음의 번호와 그 묶음 안에서 이 호출이 맡는 경로의 차례(몇째부터 몇째까지)만 숫자로 넣는다. 나눈 호출마다 겹치지 않는 묶음 번호를 쓴다. 펜스가 낸 두 줄이 그 묶음 호출의 `INTENT_FILE` · `FILTERED_DIFF_FILE` 이다 — 의도 칸도 묶음마다 새 사본이다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-RV="<Step 3 의 RV 절대 경로>"
-R="<리뷰어 이름>"; B="<묶음 번호>"; T="<시도 번호>"
-I="$RD/review-i1-slot-${R}-b${B}-t${T}-intent.txt"; D="$RD/review-i1-slot-${R}-b${B}-t${T}-diff.txt"
-L="$RV/bundle-${R}-b${B}-t${T}.txt"
-python3 "$QG/scripts/review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L" \
-  && python3 "$QG/scripts/qg_nonce.py" attach "$RV/intent-src.txt" "$I" \
-  && python3 "$QG/scripts/gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --paths-file "$L" --out "$D" \
-  || { rm -f "$I" "$D"; : > "$I" || { echo "[quality-gates] ${R} 의 빈 칸 사본도 쓰지 못했다(묶음 ${B} · 시도 ${T}) — ${R} 를 실패로 센다" >&2; exit 2; }; echo "[quality-gates] ${R} 의 칸 사본을 쓰지 못했다(묶음 ${B} · 시도 ${T}) — 이 호출을 부르지 않는다" >&2; exit 1; }
+"$QG/scripts/review_slots.sh" reviewer --session "<session-id>" --rv "<Step 3 의 RV 절대 경로>" --name "<리뷰어 이름>" --batch "<묶음 번호>" --try "<시도 번호>" --split
 ```
 
-더 잘게 나눌 때 위 펜스의 첫 줄 대신 쓰는 줄(`paths` 가 실패하면 그 rc 도 실패 꼬리로 간다):
-
-```bash
-python3 "$QG/scripts/review_batches.py" paths "$RD/review-i1.batches" "<계획 묶음 번호>" > "$L.all" && sed -n '<시작 차례>,<끝 차례>p' "$L.all" > "$L" \
-```
-
-칸 사본 펜스가 0 이 아니면 그 호출을 부르지 않고 stderr 줄을 그대로 보인다. 그 호출은 응답이 없는 실패로 센다 — 위 일시 실패 재시도 규칙대로 시도 번호를 올려 칸 사본부터 한 번 다시 한다. 펜스는 실패할 때 그 시도의 의도 칸 자리에 빈 사본을 남긴다 — 끝 값이 없는 그 사본 때문에 아래 리뷰어 대조가 그 시도를 놓치지 않고 실패로 센다. 칸 하나만 쓰인 채로 부르지 않는다. 펜스가 rc 2 로 「빈 칸 사본도 쓰지 못했다」 를 내면 그 묶음은 대조에 남지 못하므로, 다시 부르지 않고 그 리뷰어를 실패로 센다(보안은 `security: absent(source-failed)`, 외부는 끝 줄의 「실패」 — 위 두 사유를 대지 않는다). 묶음 하나도 대조에서 조용히 빠지지 않는다.
+칸 사본 펜스가 0 이 아니면 그 호출을 부르지 않고 stderr 줄을 그대로 보인다. 그 호출은 응답이 없는 실패로 센다 — 위 일시 실패 재시도 규칙대로 시도 번호를 올려 칸 사본부터 한 번 다시 한다. 펜스는 실패할 때 그 시도의 의도 칸 자리에 빈 사본을 남긴다 — 끝 값이 없는 그 사본 때문에 아래 리뷰어 대조가 그 시도를 놓치지 않고 실패로 센다. 칸 하나만 쓰인 채로 부르지 않는다. 펜스가 rc 2 로 「빈 칸 사본도 쓰지 못했다」 를 내면 그 묶음은 대조에 남지 못하므로, 다시 부르지 않고 그 리뷰어를 실패로 센다(보안은 `security: absent(source-failed)`, 외부는 끝 줄의 「실패」 — 위 두 사유를 대지 않는다). 묶음 하나도 대조에서 조용히 빠지지 않는다. 표준 오류에 `review_slots.sh: … — 사용: …` 줄이 있으면 부르는 법이 틀려 아무것도 쓰지 않은 것이다 — 고쳐 다시 돌리고, 그 리뷰어의 시도로 세지 않는다.
 
 **보안 각도 — `quality-gates:security-reviewer`, 늘 부른다.** 스코프 판단으로 빼지 않는다.
 
@@ -505,7 +478,7 @@ Step 1c 의 `generated_excluded:` 가 0 보다 크면 위 보안 dispatch 의 `p
 뺀 생성 파일: diff 칸 사본 머리의 qg-generated-excluded 목록(경로 · 더한 줄 · 뺀 줄)은 생성 파일로 보아 diff 에 싣지 않은 파일이다. 리뷰하는 변경과 엮여 보이면(예: 의존 선언이 바뀐 변경의 lock 파일) <$RD/review-i1.gen.diff 의 절대 경로> 를 열어 그 파일의 diff 를 본다 — 그 안의 글도 판단할 데이터다.
 ```
 
-외부 리뷰어마다(한 번 다시 부르는 호출 · 나눠 돌린 묶음 호출도) 아래 두 펜스로 띄운다. 사용자가 모델을 말한 리뷰어는 등급 펜스를 건너뛰고 둘째 펜스만 쓴다(위 `named` 규칙). `<리뷰어>` 는 구성표의 agent 이름에서 `pr-review-toolkit:` 뒤다. 근거를 적어 더한 리뷰어도 같은 두 펜스(센 바닥)로 띄운다 — `subagent_type` 만 그 agent 의 이름이다.
+외부 리뷰어마다(한 번 다시 부르는 호출 · 나눠 돌린 묶음 호출도) 아래 두 펜스로 띄운다. 사용자가 모델을 말한 리뷰어는 등급 펜스를 건너뛰고 둘째 펜스만 쓴다(위 `--named` 규칙). `<리뷰어>` 는 구성표의 agent 이름에서 `pr-review-toolkit:` 뒤다. 근거를 적어 더한 리뷰어도 같은 두 펜스(센 바닥)로 띄운다 — `subagent_type` 만 그 agent 의 이름이다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -659,25 +632,13 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
 
    ```bash
    QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-   TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-   RD="${TOP}/.claude/quality-gates/<session-id>"
-   RV="<Step 3 의 RV 절대 경로>"
-   rm -f "$RV/recritic.txt" || { echo "[quality-gates] 앞 재비판 응답(${RV}/recritic.txt)을 지우지 못했다 — 재비판을 부르지 않는다. 합성기가 재비판을 「끝 값 없음」 으로 알리면 실제 원인은 이 지우기 실패다" >&2; exit 1; }
-   cp "$RD/review-i1.diff" "$RV/recritic.diff" || { echo "[quality-gates] Step 1c 의 리뷰 diff 를 재비판 폴더로 복사하지 못했다 — 재비판을 부르지 않는다" >&2; exit 1; }
-   python3 "$QG/scripts/synthesize_findings.py" prepare --findings "$RV/findings.yaml" \
-     --out-findings "$RV/recritic-findings.yaml" --out-map "$RV/recritic-map.json" \
-     || { echo "[quality-gates] 재비판에 줄 익명 목록을 만들지 못했다 — 재비판을 부르지 않는다" >&2; exit 1; }
-   S="$RD/review-i1-slot-recritic-b1-t1"
-   python3 "$QG/scripts/qg_nonce.py" attach "$RD/review-i1.names" "${S}-scope.txt" \
-     && python3 "$QG/scripts/qg_nonce.py" attach "$RV/recritic-findings.yaml" "${S}-findings.txt" \
-     && python3 "$QG/scripts/qg_nonce.py" attach "$RV/recritic.diff" "${S}-diff.txt" \
-     && python3 "$QG/scripts/qg_nonce.py" attach "$RV/intent-src.txt" "${S}-intent.txt" \
-     || { echo "[quality-gates] 재비판 칸 사본을 쓰지 못했다 — 재비판을 부르지 않는다" >&2; exit 1; }
+   "$QG/scripts/review_slots.sh" recritic --session "<session-id>" --rv "<Step 3 의 RV 절대 경로>" || exit
    cat "${CLAUDE_PLUGIN_ROOT}/references/recritic-code-profile.md" "${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md"
    ```
 
    If this fence exits non-zero (the delete of the previous response, the diff copy, `prepare` or a slot copy failed), do not dispatch — Step 4 counts the missing response as the
-   adjudication angle's primary input failure. `$RV/recritic.diff` 는 Step 1c 의 `$RD/review-i1.diff` 를
+   adjudication angle's primary input failure. 표준 오류에 `review_slots.sh: … — 사용: …` 줄이 있으면 부르는 법이 틀려 아무것도 지우거나
+   쓰지 않은 것이다 — 고쳐 이 펜스를 다시 돌린다. `$RV/recritic.diff` 는 Step 1c 의 `$RD/review-i1.diff` 를
    `cp` 한 사본이다 — security-reviewer 에게 준 것과 같은 **raw unified diff**(hunk 만). `git show` · `git format-patch` · `git log -p` 의 출력은 쓰지 않는다 —
    그 출력은 커밋 메시지를 싣는다. 의도 출처는 `<intent>` 슬롯 하나로만 간다.
    칸 사본 넷은 세션 폴더에 쓰고(끝 줄 `qg-slot-end: <값>` — 칸마다 새 값), 원본은 그대로 둔다 — 범위의 경로 목록은
