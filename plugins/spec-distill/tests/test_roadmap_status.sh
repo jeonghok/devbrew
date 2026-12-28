@@ -1607,8 +1607,8 @@ g checkout -q main; rm3_status "$T/rm3g.json"
 assert_eq "$(js "$T/rm3g.json" "[(h['item'], h['state']) for h in r['handoffs'][-2:]]")" "[('버릴 일', '받는 곳 없음'), ('새로 할 일', '받는 곳 없음')]" "답 줄이 없으면 버림 · 새 에픽은 받는 곳이 아니다"
 assert_contains "$(warns "$T/rm3g.json" K2)" "받는 곳 없는 미룸 2개: $K2SPEC — 버릴 일 · 새로 할 일" "답 줄 없는 버림 · 새 에픽은 받는 곳 없는 미룸으로 센다"
 g checkout -q feature/k2
-ledger defer-answer --spec "$W/$K2SPEC" --giver K2 --item "버릴 일" --to 버림 --date 2026-12-23 --choice "버린다" >/dev/null 2>&1; rc=$?
-ledger defer-answer --spec "$W/$K2SPEC" --giver K2 --item "새로 할 일" --to "새 에픽" --bundle "정리 묶음" --date 2026-12-23 --choice "새 에픽으로" >/dev/null 2>&1
+ledger defer-answer --roadmap docs/rm3/roadmap.md --spec "$W/$K2SPEC" --giver K2 --item "버릴 일" --to 버림 --date 2026-12-23 --choice "버린다" >/dev/null 2>&1; rc=$?
+ledger defer-answer --roadmap docs/rm3/roadmap.md --spec "$W/$K2SPEC" --giver K2 --item "새로 할 일" --to "새 에픽" --bundle "정리 묶음" --date 2026-12-23 --choice "새 에픽으로" >/dev/null 2>&1
 assert_eq "$rc:$?" "0:0" "defer-answer 로 답 줄 둘을 적는다"
 g add -- docs && g commit -qm "k2 답 줄"
 g checkout -q main; rm3_status "$T/rm3h.json"
@@ -1630,7 +1630,7 @@ assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "1:finish-check: OPEN 1" "�
 assert_contains "$out" "새 에픽 기다림 · K2" "OPEN 의 줄이 남은 행을 보인다"
 pr_merge 31 feature/k2
 sub_file "$K2SPEC" '| 새로 할 일 | 이유 | 새 에픽 |' '| 새로 할 일 | 이유 | M2 |'
-ledger handoff-confirm --spec "$W/$M2SPEC" --giver K2 --giver-spec "$W/$K2SPEC" --item "새로 할 일" --basis "src/m2a.txt" >/dev/null 2>&1; rc=$?
+ledger handoff-confirm --roadmap docs/rm3/roadmap.md --spec "$W/$M2SPEC" --giver K2 --giver-spec "$W/$K2SPEC" --item "새로 할 일" --basis "src/m2a.txt" >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "0" "handoff-confirm 으로 받은 에픽의 설계문서에 확인 줄을 적는다"
 g add -- docs && g commit -qm "m2 넘김 확인"; rm3_status "$T/rm3k.json"
 assert_eq "$(hstate "$T/rm3k.json" "새로 할 일" "h['state']")" "확인됨" "확인 줄을 적은 행은 확인됨이다"

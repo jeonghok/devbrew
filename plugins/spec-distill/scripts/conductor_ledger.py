@@ -34,10 +34,13 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
                                                        0 모두 지남(같은 관문의 뒤 줄이 지난 낡음 포함) · 1 그 밖 · 2 사용법 · 3 읽지 못함
   defer-answer --spec <설계문서 | 산출물> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글 [--roadmap R]
-                                                       미룸 답 줄. 과제 폴더 밖 산출물의 형식은 --roadmap 으로, 안 주면 문서
-                                                       머리말의 roadmap: 으로 가른다
-  handoff-confirm --spec <받는 쪽 설계문서 | INTENT.md> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
-                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함.
+                                                       미룸 답 줄. 과제 폴더 밖 문서의 형식은 --roadmap 으로, 안 주면 문서
+                                                       머리말의 roadmap: 으로 가른다. 둘 다 없으면 쓰지 않고 3
+  handoff-confirm --spec <받는 쪽 설계문서 | INTENT.md> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거 [--roadmap R]
+                                                       넘김 확인 줄. 두 문서가 모두 과제 폴더 밖이면 준 문서의 형식을 위와
+                                                       같이 가른다
+                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함 ·
+                                                       형식을 모름.
                                                        새 형식이면 그 과제 INTENT.md 의 결정 기록에 적는다
   finish-check --roadmap R                             0 남은 넘김 없음 · 1 남은 넘김이 있다 · 3 읽지 못함
   resource-dir --roadmap R [--session S] --kind tmp|relay|report --name 이름 [--epic E] [--purpose 용도]
@@ -3224,7 +3227,7 @@ COMMANDS = {
                                                 p.add_argument("--bundle"), p.add_argument("--date", required=True),
                                                 p.add_argument("--choice", required=True), p.add_argument("--roadmap"))),
     "handoff-confirm": (c_handoff_confirm, lambda p: (_deferred(p), p.add_argument("--giver-spec", required=True),
-                                                      p.add_argument("--basis", required=True))),
+                                                      p.add_argument("--basis", required=True), p.add_argument("--roadmap"))),
     "finish-check": (c_finish_check, lambda p: p.add_argument("--roadmap", required=True)),
     "human-check": (c_human_check, lambda p: (p.add_argument("--roadmap", required=True), p.add_argument("--job", required=True))),
     "rulings": (c_rulings, lambda p: (p.add_argument("--report", required=True),

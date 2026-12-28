@@ -18,12 +18,12 @@
   - `roadmap_write.py check --layout team [--out <로드맵 폴더>]` — 새 형식의 표를 센다. `--out` 이면 셈 줄 뒤에 에픽마다의 원문과 맡지 않은 줄을 낸다.
   - `roadmap_write.py common-docs --roadmap <로드맵> --base <ref> [--for-commit]` — 역할 문서 둘과 `HANDBOOK.md` 가운데 작업 트리에 있고 `<ref>` 에 없는 것을 낸다. 읽지 못하면 3 으로 끝난다. 커밋 걸음이 주는 `--for-commit` 이면, 생성기가 만든 파일이 없거나 git 이 무시할 때도 3 이고, `<ref>` 에 이미 있어 커밋하지 않고 남는 문서를 알린다.
   - `single_roadmap.py make --layout team` — 에픽 하나짜리 새 형식 로드맵을 만든다.
-  - `conductor_ledger.py defer-answer --roadmap <로드맵>` — 미룸 표가 과제 폴더 밖 산출물에 있을 때 로드맵의 형식을 알려 준다. 그 산출물의 머리말에 `roadmap:` 이 없으면 꼭 준다(까닭은 아래 「미룬 일과 끝내기 절차」 에 있다).
+  - `conductor_ledger.py defer-answer --roadmap <로드맵>` — 미룸 표가 과제 폴더 밖 문서에 있을 때 로드맵의 형식을 알려 준다. 그 문서의 `roadmap:` 보다 앞서고, 문서에 `roadmap:` 이 없으면 꼭 준다.
+  - `conductor_ledger.py handoff-confirm --roadmap <로드맵>` — 준 문서와 받는 문서가 모두 과제 폴더 밖일 때 로드맵의 형식을 알려 준다. 준 문서의 `roadmap:` 보다 앞서고, 준 문서에 `roadmap:` 이 없으면 꼭 준다. 로드맵이 옛 형식이면 전처럼 `--spec` 문서에 적고, 새 형식이면 쓰지 않고 2, 읽지 못하면 쓰지 않고 3 으로 끝난다.
 
 ### Changed
 - **미룬 일과 끝내기 절차를 새 형식에서도 쓴다**(`references/deferrals.md`) — 머지 준비 전에 미룬 일의 받는 곳을 사용자에게 묻고, 넘겨받은 일을 대조하고, `finish-check` 가 0 일 때만 로드맵을 끝낸다. 전에는 새 형식의 받는 에픽을 리더가 정했고, `defer-answer` · `handoff-confirm` · `finish-check` 가 새 형식을 받지 않았다.
   - `defer-answer` 는 준 과제, `handoff-confirm` 은 받는 과제의 `INTENT.md` 결정 기록에 적는다. 준 문서가 `--giver` 가 아닌 다른 에픽의 것이면 쓰지 않고 2 로 끝난다. `handoff-confirm` 은 준 문서가 새 형식의 것인데 `--spec` 이 과제 폴더 밖일 때도 2 다. `defer-answer` 는 준 문서가 `--giver` 의 것인지 견주지 못했으면 적고 그 까닭을 알린다.
-  - 준 문서가 과제 폴더 밖 산출물이고 머리말에 `roadmap:` 이 없으면 두 명령은 새 형식인지 알 수 없다. 이때 `--roadmap` 없이 부른 `defer-answer` 와, `--spec` 도 과제 폴더 밖으로 준 `handoff-confirm` 은 형식을 모른다는 알림 없이 `--spec` 문서의 `## 지휘 기록` 에 적고 0 으로 끝난다. 새 형식의 상태 계산은 그 자리를 읽지 않는다. `defer-answer` 에는 `--roadmap <로드맵>` 을, `handoff-confirm` 의 `--spec` 에는 받는 과제의 `INTENT.md` 를 준다.
   - 상태 계산은 `defer-answer` 가 적은 답 줄을 읽어 그 행을 `버림` 이나 `새 에픽 기다림` 으로 보인다. 답 줄이 없으면 전처럼 `받는 곳 없음` 이고, 근거에 답 줄이 없다고 말한다. 전에는 로드맵의 에픽도 이슈 번호도 아니라고 했다.
   - `finish-check` 는 남은 넘김이 없으면 0, 있으면 1, 읽지 못하면 3 이다.
   - 구현 대조(`check_bundle_coverage.py --impl`)가 「새 에픽」 과, 답 줄이 있는 「버림」 을 받는 곳으로 센다. 「새 에픽」 은 답 줄이 없어도 센다.
@@ -34,6 +34,7 @@
 - **옛 형식에서도 달라진 출력**
   - `roadmap_status.py --roadmap-file` 은 묶음 파일이 링크이고 그것이 가리키는 폴더에 들어갈 권한이 없으면, 그 묶음을 읽지 못했다고 말하고 3 으로 끝난다. 전에는 「내부 오류」(3)였고, Python 3.14 에서는 「묶음 없음」 경고(1)였다.
   - `defer-answer` 와 `handoff-confirm` 은 준 문서의 `roadmap:` 이 가리키는 로드맵을 읽지 못하면 아무것도 적지 않고 까닭과 함께 3 으로 끝난다. 전에는 그 로드맵을 읽지 않고 적었다. 문서의 worktree 에 그 파일이 없고 바깥 checkout 에 있으면 그것을 읽어 형식을 가른다.
+  - `defer-answer` 와 `handoff-confirm` 은 문서가 어느 로드맵의 것인지 알 수 없으면 아무것도 적지 않고, `--roadmap` 을 주라는 안내와 함께 3 으로 끝난다. `defer-answer` 는 `--spec` 문서가, `handoff-confirm` 은 준 문서와 받는 문서가 모두 과제 폴더 밖이고 `--roadmap` 도 준 문서의 `roadmap:` 도 없을 때다. 옛 형식 설계문서는 늘 과제 폴더 밖이라, 머리말에 `roadmap:` 이 없으면 이제 `--roadmap <로드맵>` 을 줘야 한다. 전에는 형식을 보지 않고 그 문서의 `## 지휘 기록` 에 적고 0 으로 끝났다.
   - 로드맵을 커밋하는 걸음은 커밋한 뒤 그 커밋에 든 파일을 늘어놓는다.
   - 로드맵 PR 의 파일을 세는 걸음은 작업 트리에서 로드맵 파일을 읽지 못하면 `roadmap-pr-files: UNKNOWN` 을 낸다. 전에는 그 파일을 읽지 않고 세었다.
 

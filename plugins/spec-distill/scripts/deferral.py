@@ -54,12 +54,16 @@ def _is_team(L, roadmap, text: str) -> bool:
     return L._known_layout(frontmatter(text), roadmap) == team_layout.LAYOUT_TEAM
 
 
-def _own_team_roadmap(L, root, doc: Path) -> Optional[str]:
-    """문서 머리말의 `roadmap:` 이 가리키는 team 로드맵. `roadmap:` 이 없거나 옛 형식이면 None. 그 로드맵을 읽지 못하면 어느 자리에
-    적을지 모르므로 Fail(3). root 에 그 파일이 없으면 구현 대조(find_repo)처럼 바깥 checkout 의 것으로 형식을 가른다."""
+def _team_roadmap(L, root, doc: Path, roadmap: Optional[str]) -> Optional[str]:
+    """과제 폴더 밖 문서의 로드맵이 새 형식이면 그 경로, 옛 형식이면 None. roadmap(`--roadmap`)이 문서 머리말의 `roadmap:` 보다
+    앞선다. 둘 다 없거나 그 로드맵을 읽지 못하면 어느 자리에 적을지 모르므로 Fail(3). `roadmap:` 의 파일이 root 에 없으면 구현
+    대조(find_repo)처럼 바깥 checkout 의 것으로 형식을 가른다."""
+    if roadmap is not None:
+        return roadmap if _is_team(L, roadmap, L._read(Path(root) / roadmap)) else None
     roadmap = unquote(frontmatter(L._read(doc)).get("roadmap", ""))
     if not roadmap:
-        return None
+        raise L.Fail(3, "쓰지 않았다 — 문서의 머리말에 roadmap: 값이 없어 로드맵의 형식(layout)을 알 수 없다. --roadmap 에 이 문서의 "
+                        "로드맵을 준다: %s" % doc)
     try:
         outer = None if os.path.lexists(os.path.join(str(root), roadmap)) else find_repo(str(doc), roadmap)
         text = L._read(Path(outer.root if outer else root) / roadmap)
@@ -70,15 +74,12 @@ def _own_team_roadmap(L, root, doc: Path) -> Optional[str]:
 
 def _answer_intent(L, root, spec: Path, giver: str, roadmap) -> tuple:
     """(답 줄을 적을 INTENT.md, 준 문서가 giver 의 것인지 견주지 못한 까닭). INTENT.md 가 None 이면 옛 형식처럼 문서의 `## 지휘 기록` 에 적는다. 과제 폴더 밖
-    산출물은 자리만으로 형식을 알 수 없어 roadmap 으로, 없으면 문서의 `roadmap:` 으로 가른다."""
+    산출물은 자리만으로 형식을 알 수 없어 로드맵으로 가른다(_team_roadmap)."""
     intent = L.team_intent(root, spec)
     if intent is not None:
         _job_is_giver(L, intent, giver, "--spec", spec)
         return intent, ""
-    if roadmap is None:
-        roadmap = _own_team_roadmap(L, root, spec)
-    elif not _is_team(L, roadmap, L._read(Path(root) / roadmap)):
-        roadmap = None
+    roadmap = _team_roadmap(L, root, spec, roadmap)
     if roadmap is None:
         return None, ""
     unsure = _output_of_giver(L, root, roadmap, giver, "--spec", spec)
@@ -89,19 +90,20 @@ def _answer_intent(L, root, spec: Path, giver: str, roadmap) -> tuple:
     return Path(root) / team.intent(giver), unsure
 
 
-def _confirm_intent(L, root, spec: Path, giver: str, giver_spec: Path) -> tuple:
+def _confirm_intent(L, root, spec: Path, giver: str, giver_spec: Path, roadmap: Optional[str]) -> tuple:
     """(확인 줄을 적을 INTENT.md, 준 문서가 giver 의 것임을 견줬는가). INTENT.md 가 None 이면 옛 형식처럼
     문서의 `## 지휘 기록` 에 적는다. 준 문서가 giver 의 것이 아니면 Fail(2), 준 문서가 새 형식 로드맵의 것인데 받는 쪽이 과제 폴더
-    안이 아니면 Fail(2) — 그 문서에 적은 줄은 상태 계산이 읽지 않는다."""
+    안이 아니면 Fail(2) — 그 문서에 적은 줄은 상태 계산이 읽지 않는다. 두 문서가 모두 과제 폴더 밖일 때만 준 문서의 로드맵으로 형식을
+    가른다(_team_roadmap)."""
     intent, from_job = L.team_intent(root, spec), L.team_intent(root, giver_spec)
     if from_job is not None:
         _job_is_giver(L, from_job, giver, "--giver-spec", giver_spec)
         team = True
     elif intent is not None:
-        roadmap = _rel(root, intent.parents[2] / team_layout.ROADMAP_FILE)   # parents[0] 과제 폴더 · [1] 과제 폴더들의 자리 · [2] 팀 폴더
-        return intent, not _output_of_giver(L, root, roadmap, giver, "--giver-spec", giver_spec)
+        own = _rel(root, intent.parents[2] / team_layout.ROADMAP_FILE)   # parents[0] 과제 폴더 · [1] 과제 폴더들의 자리 · [2] 팀 폴더
+        return intent, not _output_of_giver(L, root, own, giver, "--giver-spec", giver_spec)
     else:
-        team = _own_team_roadmap(L, root, giver_spec)
+        team = _team_roadmap(L, root, giver_spec, roadmap)
     if team and intent is None:
         raise L.Fail(2, "쓰지 않았다 — 준 문서가 새 형식(layout: team) 로드맵의 것인데 --spec 은 %s 의 과제 폴더 밖이다. "
                         "--spec 에 받는 과제의 INTENT.md 를 준다: %s" % (root, spec))
@@ -199,7 +201,7 @@ def confirm(L, root, a) -> int:
     _one_lines(L, a, "giver", "item", "basis")
     _giver_id(L, a.giver)
     path, giver_path = Path(a.spec), Path(a.giver_spec)
-    intent, compared = _confirm_intent(L, root, path, a.giver, giver_path)
+    intent, compared = _confirm_intent(L, root, path, a.giver, giver_path, a.roadmap)
     text, rel = _giver_doc(L, root, giver_path)
     line = confirm_line(a.giver, rel, a.item, a.basis)
     if (a.giver, handoff_key(a.giver, rel, a.item)) not in confirmed_keys(line):
