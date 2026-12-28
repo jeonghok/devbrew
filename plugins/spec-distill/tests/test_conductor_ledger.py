@@ -1704,6 +1704,18 @@ class Resources(Repo):
         self.assertNotIn(str(self.w.resolve()) + "\t", out)
         self.assertIn("feature/stray", out)
 
+    def test_orphans_symlink_loop_skips_only_its_row(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        known, stray = self.add_wt("known"), self.add_wt("stray", "feature/stray")
+        spin = self.t / "spin"
+        spin.symlink_to(spin)
+        for p in (spin / "x", known):
+            self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · %s · A1 · 설계 · t" % p)
+        rc, out = self.cli("orphans", "--roadmap", RM)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([ln.split("\t")[0] for ln in out.splitlines() if "\t" in ln], [str(stray.resolve())])
+        self.assertEqual(len([ln for ln in out.splitlines() if str(spin / "x") in ln]), 1, out)
+
     def test_orphans_skips_merge_check_copies(self):   # AC38 — 스위트 대조가 남긴 사본은 주인 모를 것이 아니다
         self.cli("claim", "--roadmap", RM, "--session", SID)
         run = self._mdir() / "merge-check" / "run-z"
@@ -2779,6 +2791,17 @@ class CleanupAgent(Seats):
         self.assertTrue(other.exists() and other_pair.exists())
         self.assertIn("worktree-agent-a1", sh(self.w, "branch", "--list", "worktree-agent-a1"))
 
+
+    def test_cleanup_agent_symlink_loop_row_of_another_does_not_hold_it(self):
+        wt, pair = self.worker()
+        spin = self.t / "spin"
+        spin.symlink_to(spin)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "tmp · %s · A2 · 일회용 · t" % (spin / "x"))
+        rc, out = self.put_away()
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(wt.exists() or pair.exists(), out)
+        self.assertEqual([r[1] for r in self.resources()], [str(spin / "x")])
+        self.assertIn(str(spin / "x"), out)
 
     def assertBuilderKept(self, num, wt, pair, got):
         """워크트리만 없다 — 임시 폴더와 그 자원 줄은 남고, 그 폴더를 가리키는 주인 기록도 남는다."""

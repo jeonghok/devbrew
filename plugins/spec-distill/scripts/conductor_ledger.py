@@ -1369,6 +1369,19 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
     return "지움", "" if was_there else "이미 없었다 — 자원 줄만 뺀다"
 
 
+def _split_loops(rows: list) -> Tuple[list, List[str]]:
+    """자원 줄들을 (경로를 풀 수 있는 줄들, 맴도는 링크라 건너뛴 줄마다 알릴 글)로 나눈다 — 그 줄 하나가 나머지를 막지 않는다."""
+    kept, told = [], []
+    for r in rows:
+        try:
+            resolved(r["경로"])
+        except (OSError, RuntimeError):
+            told.append("자원 줄의 경로를 풀지 못해 건너뛴다(맴도는 심볼릭 링크): %s" % r["경로"])
+        else:
+            kept.append(r)
+    return kept, told
+
+
 def _row_gone(row: dict, gone: set) -> bool:
     """자원 줄의 경로가 gone 에 있나. 풀지 못하는 경로(맴도는 링크)는 지운 폴더가 아니다."""
     try:
@@ -1590,7 +1603,9 @@ def _cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool, l
             held += reported_reasons(scan, seat.worktree, abandon, seat.with_tmp)
         for n in seat.left:
             held += left_reasons(scan, n, seat.with_tmp)
-        rows = [r["경로"] for r in data[RESOURCES] if os.path.isabs(r["경로"]) and any(
+        solid, told = _split_loops(data[RESOURCES])
+        lines += told
+        rows = [r["경로"] for r in solid if os.path.isabs(r["경로"]) and any(
             _is_in(scan, r["경로"], s) for s in seat.spots)]
     except Exception as exc:
         held = ["확인하지 못했다(%s)" % _why(exc)]
@@ -1830,7 +1845,10 @@ def _unowned(scan, path: str) -> bool:
 
 
 def c_orphans(root, a) -> int:
-    known = {str(Path(r["경로"]).resolve()) for r in load(root, a.roadmap)["자원"]}
+    solid, told = _split_loops(load(root, a.roadmap)["자원"])
+    for line in told:
+        print(line)
+    known = {str(resolved(r["경로"])) for r in solid}
     items = worktrees(root)
     conductor = mpath(root, a.roadmap).parent.parent.resolve()   # 지휘 상태 폴더 — 바로 아래가 로드맵마다의 폴더
     stray = [w for w in items[1:] if w["path"] not in known and not _merge_copy(conductor, Path(w["path"]))]
