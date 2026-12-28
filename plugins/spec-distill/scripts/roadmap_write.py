@@ -45,14 +45,15 @@ create 는 표 파일의 `## 생성 기록` 절에 자기가 만든 파일을 �
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import errno
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -117,8 +118,14 @@ def read(path, keep_newlines: bool = False) -> str:
 
 # ── 쓰기 트랜잭션 ────────────────────────────────────────────────────────────
 
-def _atomic(path: Path, data: bytes):
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".roadmap_write.")
+UNMADE = "unmade"   # 기록의 줄 종류 — 적어 두었으나 만들지 못한 자리
+
+
+def _atomic(path: Path, data: bytes, making=lambda path: contextlib.nullcontext(), new: bool = False):
+    """making(경로) 은 새 파일을 만드는 일을 감싼다(Txn.making) — 임시 파일, 그리고 new 면 path 자신."""
+    tmp = str(path.parent / (".roadmap_write." + secrets.token_hex(8)))
+    with making(tmp):
+        fd = os.open(tmp, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         view, done = memoryview(data), 0
         while done < len(data):   # 짧은 쓰기를 다 쓴 것으로 바꿔 놓지 않는다 — 받는 만큼 이어 쓰고, 더 못 받으면 실패다
@@ -135,7 +142,8 @@ def _atomic(path: Path, data: bytes):
             os.umask(mask)
             mode = 0o666 & ~mask
         os.chmod(tmp, mode)
-        os.replace(tmp, str(path))
+        with making(path) if new else contextlib.nullcontext():
+            os.replace(tmp, str(path))
     except BaseException:
         try:
             os.close(fd)
@@ -147,16 +155,27 @@ def _atomic(path: Path, data: bytes):
 
 
 class Txn:
-    """쓴 것을 기억했다가 되돌린다 — 덮어쓴 파일은 원래 바이트로, 새 파일 · 새 폴더는 지운다. journal 을 주면 새로 만드는 자리를 그 파일에도
-    적는다 — 이 프로세스가 되돌리지 못하고 죽어도 부른 쪽이 무엇을 만들었는지 안다."""
+    """쓴 것을 기억했다가 되돌린다 — 덮어쓴 파일은 원래 바이트로, 새 파일 · 새 폴더는 지운다. journal 을 주면 새로 만드는 자리(임시 파일도)를
+    만들기 전에 그 파일에도 적는다 — 이 프로세스가 되돌리지 못하고 어디서 죽어도 부른 쪽이 무엇을 만들었는지 안다."""
 
     def __init__(self, journal=None):
         self.saved, self.created, self.dirs, self.journal = {}, [], [], journal
 
-    def _note(self, kind: str, path: Path):
+    def _note(self, kind: str, path):
         if self.journal:
-            with open(self.journal, "a", encoding="utf-8") as f:
-                f.write(json.dumps([kind, str(path)]) + "\n")
+            with open(self.journal, "a", encoding="utf-8") as f:   # 줄바꿈이 앞에 온다 — 쓰다 만 앞 줄에 붙지 않는다
+                f.write("\n" + json.dumps([kind, str(path)]))
+
+    @contextlib.contextmanager
+    def making(self, path, kind: str = "file"):
+        """먼저 적고 만든다. 만들지 못했으면 그 이름의 것은 남의 것일 수 있어 적은 것을 물린다."""
+        self._note(kind, path)
+        try:
+            yield
+        except BaseException:
+            with contextlib.suppress(OSError):   # 물리지 못해도 만들지 못한 까닭을 낸다
+                self._note(UNMADE, path)
+            raise
 
     def ensure_dir(self, d: Path):
         missing = []
@@ -164,22 +183,23 @@ class Txn:
             missing.append(d)
             d = d.parent
         for m in reversed(missing):
-            m.mkdir()
+            with self.making(m, "dir"):
+                m.mkdir()
             self.dirs.append(m)
-            self._note("dir", m)
 
-    def _remember(self, path: Path):
+    def _remember(self, path: Path) -> bool:
+        """처음 보는 새 파일이면 참."""
         if path in self.saved or path in self.created:
-            return
+            return False
         if path.exists():
             self.saved[path] = path.read_bytes()
-        else:
-            self.created.append(path)
-            self._note("file", path)
+            return False
+        self.created.append(path)
+        return True
 
     def write(self, path: Path, text: str):
-        self._remember(path)
-        _atomic(path, text.encode("utf-8"))
+        new = self._remember(path)
+        _atomic(path, text.encode("utf-8"), self.making, new)
 
     def remove(self, path: Path):
         self._remember(path)

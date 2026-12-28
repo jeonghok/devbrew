@@ -232,9 +232,19 @@ def _generate(top: Path, out: Path, state: Path, new_state: str, args: list) -> 
 
 
 def _journaled(txn, journal: Path) -> None:
-    """생성기가 적어 둔 「새로 만든 자리」 를 거래에 더한다. 다른 세션이 그사이에 만든 것은 거기 없으므로 지우지 않는다."""
+    """생성기가 적어 둔 「새로 만드는 자리」 가운데 지금 있는 것을 거래에 더한다. 다른 세션이 그사이에 만든 것은 거기 없거나
+    생성기가 물렸으므로 지우지 않는다."""
+    noted = {}
     for line in journal.read_text(encoding="utf-8").splitlines():
-        kind, path = json.loads(line)
+        try:
+            kind, path = json.loads(line)
+        except ValueError:   # 빈 줄이거나 쓰다 만 줄이다 — 적고 나서 만들므로 그 자리는 아직 만들지 않았다
+            continue
+        if kind == W.UNMADE:
+            noted.pop(path, None)
+        else:
+            noted[path] = kind
+    for path, kind in noted.items():
         made = txn.dirs if kind == "dir" else txn.created
         if Path(path) not in made and os.path.lexists(path):
             made.append(Path(path))
