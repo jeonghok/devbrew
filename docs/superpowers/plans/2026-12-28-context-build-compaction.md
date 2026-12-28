@@ -24,7 +24,7 @@
 
 경로는 따로 적지 않으면 `plugins/spec-distill/` 아래다. `SKILL` 은 `skills/context-build/SKILL.md`, `refs/` 는 `skills/context-build/references/` 다.
 
-- 묻는 질문, 순서, 판정 기준, 만드는 파일의 뜻은 고치기 전과 같다. 달라지는 것은 설계 4 · 5 와 이 계획의 「설계에 없던 결정」 뿐이다.
+- 묻는 질문, 순서, 판정 기준, 만드는 파일의 뜻은 고치기 전과 같다. 달라지는 것은 설계 2 의 바로잡는 문장 둘, 설계 4 · 5, 이 계획의 「설계에 없던 결정」 뿐이다.
 - 고치지 않는 것: `skills/reviewing-brief/SKILL.md`(가리키는 두 줄만 예외) · `skills/spec-review/` · `skills/epic-conductor/` · `skills/intent-sync/` · `skills/roadmap-draft/` · `docreview_*.py` · quality-gates. 외부 skill 은 나누거나 옮겨 적지 않는다.
 - 20,000자는 권장이다. 크기를 막는 테스트를 새로 두지 않는다. 지킬 것은 AC2 가 말한 것이 본문의 앞 20,000자(플러그인 경로를 채운 글) 안에 드는 것이다. 자연스러운 더 작은 일이 없으면 넘어도 자르지 않고 까닭을 적는다.
 - 규칙은 하나도 빼지 않는다. 두 글의 뜻이나 범위가 다르면 합치지 않고 멈춰 묻는다. 낱말을 바꾸려고 글을 고치지 않는다. 스크립트 출력을 인용한 줄은 스크립트와 글자를 맞춘다.
@@ -41,6 +41,8 @@
 - 루트 변수 펜스의 하한 둘(`shared/tests/test_plugin_root_no_cwd_fallback.sh` 의 `N_GUARD_FENCE_MIN` 과 「축 2 대상 reference 펜스」)은 이 계획이 없앤다고 적은 펜스 수만큼만 내리고, 늘면 올린다. 줄어든 수와 없앤 수가 같은지 커밋 메시지에 적는다. 수는 그때의 기본 브랜치에서 다시 잰다.
 
 ## 설계에 없던 결정
+
+2 와 3 은 사용자가 승인해(2026-12-28 「둘 다 계획대로 (Recommended)」) 설계 4 와 결정 기록 B10 · B11 에 적었다. 나머지는 리더가 받아들였다.
 
 1. 옮긴 펜스는 시작 · 끝 표식(`context-commit`, `advice-ba`, `codex-close`)을 남기고 속만 스크립트 부름으로 바꾼다. 표식으로 펜스를 뽑아 돌리는 테스트가 같은 입력을 새 스크립트까지 보낸다.
 2. 「결과 문서가 마지막 리뷰 뒤로 그대로인지」 는 확정 표시와 참고 줄을 되돌린 글의 절 해시가 마지막 라운드 기록과 같은지로 본다. 기록은 라운드를 시작할 때의 모습이라 그 라운드에서 사용자가 받아들인 고침은 가를 수 없다. 그때는 리뷰를 다시 부른다.
@@ -115,7 +117,7 @@
 
 - [ ] **Step 5:** 기준을 떠 둔다. `git archive HEAD | tar -x -C <보고 폴더>/base-tree`. 크기는 파일마다 글자 수, 줄 수, 플러그인 경로를 채운 글자 수를 적는다(계획을 쓸 때 `SKILL` 39,724자 662줄, `refs/finishing.md` 55,314자 708줄). 루트 변수 펜스의 두 수도 적는다(계획을 쓸 때 150 과 40). `SKILL` 과 `refs/*.md` 의 빈 줄 아닌 줄을 `파일:줄:글` 로 `lines-base.txt` 에 적는다.
 
-### Task 2: 끝내기 커밋을 스크립트로 (AC18)
+### Task 2: 끝내기 커밋을 스크립트로, 틀린 문장 둘 고치기 (AC18)
 
 **Files:**
 - Create: `scripts/context_commit.sh`
@@ -137,7 +139,16 @@
 - [ ] **Step 3:** 펜스 본문을 `context_commit.sh` 로 옮긴다. 판단과 문장은 그대로 두고 `SD` 는 스크립트 자신의 자리에서 얻는다. `pwd -L` 은 하위 셸에서도 `PWD` 를 물려받아 같은 값이다. 주석은 코드만 보고 알 수 없는 까닭만 남긴다.
 - [ ] **Step 4:** 위 테스트 여덟을 하나씩 돌려 통과를 본다. 펜스의 글자를 직접 보던 단언(`git commit` 이 이 펜스에만 있다 등)은 같은 뜻을 스크립트 파일에서 보게 옮긴다.
 - [ ] **Step 5: 옮기기 전과 견준다.** 레포 밖 스크립트로 `base-tree` 의 펜스와 새 펜스를 같은 시험 레포 사본에서 돌려 표준 출력 · 오류 · 종료 코드 · `git log` · `git status` 를 견준다(커밋 해시는 뺀다). 경우: 커밋됨, 이미 커밋됨, git 아님, 기본 브랜치, detached HEAD, 의도 폴더 밖, 상태 파일이 링크, framing 기록이 함께 듦, 의도 맞추기 기록이 함께 듦, 기록이 없음, 훅이 커밋을 거절함. 결과를 `<보고 폴더>/parity.md` 에 적는다.
-- [ ] **Step 6: Commit** — `refactor(spec-distill): 컨텍스트 쌓기의 끝내기 커밋을 스크립트로 옮긴다`
+- [ ] **Step 6: Commit** — `refactor(spec-distill): 컨텍스트 쌓기의 끝내기 커밋을 스크립트로 옮긴다`. 여기까지는 출력이 옮기기 전과 같다.
+- [ ] **Step 7: 틀린 문장 둘을 고친다**(설계 2, B12. 옮기는 커밋과 가른다). 먼저 `test_finish_commit_roadmap.sh` 에 더한다: 의도 폴더가 `notes/intent` 인 레포에서 커밋이 실패하거나 git 저장소가 아닐 때, 나온 줄에 `docs 에 있다` 가 없고 세 파일의 실제 경로가 있다. 실패를 본 뒤 구절만 뺀다.
+
+  | 전 | 후 |
+  |---|---|
+  | `커밋하지 않았다 — git 저장소가 아니다. 파일은 docs 에 있다: <경로들>` | `커밋하지 않았다 — git 저장소가 아니다: <경로들>` |
+  | `커밋이 실패했다(rc <n>) — 파일은 docs 에 있다: <경로들>` | `커밋이 실패했다(rc <n>): <경로들>` |
+
+  글과 다른 스크립트가 읽는 앞부분(「커밋하지 않았다 — git 저장소가 아니다」, 「커밋이 실패했다」)은 그대로다. `rg -F 'docs 에 있다' plugins shared` 로 인용한 글과 테스트를 찾아 함께 고친다(계획을 쓸 때는 펜스의 두 줄뿐이었다). 두 줄을 `<보고 폴더>/corrected.md` 와 `parity.md` 의 「알려진 차이」 에 적는다.
+- [ ] **Step 8:** `test_finish_commit_roadmap.sh` 와 `test_end_gates.sh` 를 다시 통과시키고 커밋한다 — `fix(spec-distill): 끝내기 커밋이 파일 자리를 docs 라고 잘못 말하지 않게 한다`
 
 ### Task 3: 참고 목록을 스크립트로 (AC18)
 
@@ -233,7 +244,7 @@
 - Test: `tests/test_conducting_interview_stage.sh` · `test_saturation_reference.sh` · `test_research_claims_contract.sh` · `test_interview_raw_source_entry.sh`
 
 **Interfaces:**
-- Produces: `<보고 폴더>/removed.md`(뺀 줄마다 원래 자리, 까닭, 대신하는 자리), `<보고 폴더>/corrected.md`.
+- Produces: `<보고 폴더>/removed.md`(뺀 줄마다 원래 자리, 까닭, 대신하는 자리), `<보고 폴더>/corrected.md`(과제 2 가 적은 두 줄 뒤에 잇는다).
 
 - [ ] **Step 1: 어긋난 글을 고친다.** 확정이 확정 목록을 보일 때 일어난다는 글 셋을 「끝 질문의 답에서만」 으로, `refs/saturation.md` 의 「Step A ④」 둘을 실제 걸음 이름으로 고친다. 이미 고쳐진 둘은 그대로인지만 확인해 함께 적는다.
 - [ ] **Step 2: 되풀이를 뺀다.** 남기는 자리는 그 규칙을 쓰는 자리다.
@@ -460,7 +471,7 @@
 
 - [ ] **Step 1:** 끝난 뒤의 글자 수와 줄 수를 `sizes.md` 에 적는다. 20,000자를 넘는 파일은 까닭을, 이미 안이라 나누지 않은 파일(`saturation` · `steelman` · `worktree-entry` · `record-input` · `seed-input` · `state-migration`)은 크기를 적는다.
 - [ ] **Step 2: 줄을 센다.** 레포 밖 스크립트로 `lines-base.txt` 의 줄마다 새 파일에 있는지, 스크립트로 옮긴 목록 · `removed.md` · `corrected.md` 에 있는지 본다. 어디에도 없는 줄이 0 이어야 한다. 아무 줄이나 하나를 새 파일에서 뺀 사본에서 1 이 나오는지 먼저 본다.
-- [ ] **Step 3:** `parity.md` 에 다른 줄이 있으면 이 계획이 적은 고침이나 안내 줄인지 하나씩 가른다. 아니면 고친다.
+- [ ] **Step 3:** `parity.md` 에 다른 줄이 있으면 「알려진 차이」(과제 2 의 두 줄), 이 계획이 적은 고침, 안내 줄 가운데 하나인지 가른다. 아니면 고친다.
 - [ ] **Step 4:** README 와 CHANGELOG 를 적는다. CHANGELOG 에는 마무리 도중에 끊긴 일을 이을 수 있다는 것, `finished` 칸, 새 스크립트, 압축 알림의 고침을 적는다. 판은 고치지 않는다.
 - [ ] **Step 5:** 고친 파일을 이름으로 말하는 테스트를 `git diff --name-only <기준>..HEAD` 와 `rg -l` 로 뽑아 하나씩 돌린다. `shared/tests/` 의 경로 · 인용 · 펜스 검사도 든다. 실패가 0 이어야 한다.
 - [ ] **Step 6: Commit** — `docs(spec-distill): 컨텍스트 쌓기 나누기를 기록한다`
