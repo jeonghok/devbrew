@@ -72,21 +72,21 @@ for lit in '--title "<주제 한 줄>"' '--approval "<승인 원문>"'; do
   case "$STEPA" in *"$lit"*) no "Step A 8(AC11): 옛 인자 꼴이 남아 있다: $lit" ;; *) ok "Step A 8(AC11): 옛 인자 꼴 없음: $lit" ;; esac
 done
 assert_file_absent "$FIN" 'session-id>/state\.local\.md' "finishing: 세션 폴더의 옛 상태 파일 경로가 없다"
-# AC5 — 끝내기 커밋 펜스(context-commit)는 결과물 · audit · 상태 파일(과 B9 의 두 파일)만 넣는다. 로드맵 폴더는 넣지 않는다.
+# AC5 — 끝내기 커밋(context-commit 펜스가 부르는 스크립트)은 결과물 · audit · 상태 파일(과 B9 의 두 파일)만 넣는다. 로드맵 폴더는 넣지 않는다.
 CF="$(awk 'index($0,"<!-- context-commit:begin -->"){f=1;next} index($0,"<!-- context-commit:end -->"){f=0} f' "$FIN")"
-[ -n "$CF" ] || CF="$(awk 'index($0,"<!-- context-commit:begin -->"){f=1;next} index($0,"<!-- context-commit:end -->"){f=0} f' "$FIN")"
-[ -n "$CF" ] && ok "커밋 펜스를 떴다(양성 짝)" || no "커밋 펜스 창이 비었다 — 아래 부재 단언이 공허하다"
+has "$CF" 'bash "$SD/scripts/context_commit.sh" "$BRIEF"' "커밋 펜스가 커밋 스크립트를 부른다"
+CS="$(cat "$SD/scripts/context_commit.sh")"   # 아래는 그 스크립트의 글을 본다
 for tok in 'r7=' 'RDIR' 'roadmaps_dir' 'roadmap-check' '로드맵 폴더가 없어 빼고 진행한다' '로드맵 폴더에 커밋할 파일이 없어' '로드맵 폴더를 커밋했다'; do
-  assert_not_contains "$CF" "$tok" "커밋 펜스(AC5): 로드맵 폴더 갈래 「${tok}」 가 없다"
+  assert_not_contains "$CS" "$tok" "커밋 스크립트(AC5): 로드맵 폴더 갈래 「${tok}」 가 없다"
 done
-has "$CF" 'repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || {' "커밋 펜스: brief 는 해결자의 intent_dir 바로 아래(check-path)"
-has "$CF" 'repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?' "커밋 펜스: 기본 브랜치는 해결자가 원격과 대조해 준다"
-assert_not_contains "$CF" 'symbolic-ref' "커밋 펜스: 기본 브랜치를 symbolic-ref 로 직접 벗기지 않는다(양의 짝: 위 default-branch)"
-has "$CF" 'git -C "$top" add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?' "커밋 펜스(AC5): add 경로는 세 파일과 B9 의 두 파일 · 의도 맞추기 기록(있을 때만)"
-has "$CF" '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?' "커밋 펜스(AC5): commit 경로도 같다"
-has "$CF" 'path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F" || {' "커밋 펜스: 세 파일을 path-inside 로 잰다"
-assert_eq "$(printf '%s\n' "$CF" | grep -c '을 커밋했다 — ')" "1" "커밋 펜스(AC5): 성공 줄은 하나뿐이다"
-has "$CF" '[spec-distill] brief · audit · 상태 파일을 커밋했다 — ' "커밋 펜스(AC5): 성공 줄은 「brief · audit · 상태 파일을 커밋했다」"
+has "$CS" 'repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || {' "커밋 스크립트: brief 는 해결자의 intent_dir 바로 아래(check-path)"
+has "$CS" 'repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?' "커밋 스크립트: 기본 브랜치는 해결자가 원격과 대조해 준다"
+assert_not_contains "$CS" 'symbolic-ref' "커밋 스크립트: 기본 브랜치를 symbolic-ref 로 직접 벗기지 않는다(양의 짝: 위 default-branch)"
+has "$CS" 'git -C "$top" add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?' "커밋 스크립트(AC5): add 경로는 세 파일과 B9 의 두 파일 · 의도 맞추기 기록(있을 때만)"
+has "$CS" '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?' "커밋 스크립트(AC5): commit 경로도 같다"
+has "$CS" 'path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F" || {' "커밋 스크립트: 세 파일을 path-inside 로 잰다"
+assert_eq "$(printf '%s\n' "$CS" | grep -c '을 커밋했다 — ')" "1" "커밋 스크립트(AC5): 성공 줄은 하나뿐이다"
+has "$CS" '[spec-distill] brief · audit · 상태 파일을 커밋했다 — ' "커밋 스크립트(AC5): 성공 줄은 「brief · audit · 상태 파일을 커밋했다」"
 # 로드맵 폴더의 판정(도출 · roadmaps_dir · roadmap-check · 폴더 · 링크)은 로드맵 잡기의 커밋 펜스(roadmap-commit)에 있다.
 RDCF="$(awk 'index($0,"<!-- roadmap-commit:begin -->"){f=1;next} index($0,"<!-- roadmap-commit:end -->"){f=0} f' "$RD")"
 case "$RDCF" in *'RDIR="<'*) no "로드맵 잡기 커밋 펜스: 로드맵 폴더가 모델이 채우는 자리표다" ;; *) ok "로드맵 잡기 커밋 펜스: 로드맵 폴더 자리표가 없다(도출)" ;; esac

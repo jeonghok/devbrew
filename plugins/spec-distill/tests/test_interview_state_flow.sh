@@ -109,7 +109,7 @@ a, a5, b3 = t.find("### Step A —"), t.find("### Step A.5"), t.find("#### B-3")
 c = t.find("<!-- context-commit:begin -->")
 gate = t.find("`check_brief.py gate` 재실행(통과 확인)", b3)
 three = t.find("- **확정 목록 수정**", b3); four = t.find("- **brief만 종료**", b3)
-nocommit = lambda s: "git commit" not in s and "context-commit" not in s and "커밋 펜스" not in s
+nocommit = lambda s: "git commit" not in s and "context-commit" not in s and "context_commit.sh" not in s and "커밋 펜스" not in s
 b1, b2 = t.find("#### B-1"), t.find("#### B-2")
 # Step A 의 비밀값 문단은 B-3 의 펜스를 가리키기만 한다(그 자리에서 커밋하지 않는다) — 가리키는 문장만 뺀다.
 # 옛 포인터는 한 번 있어야 한다. 「그대로 싣는다」 갈래의 문장은 있으면 빼고 볼 뿐 있기를 요구하지 않는다
@@ -122,6 +122,7 @@ ok = ok and nocommit(sa.replace(ptr, "").replace(asis, ""))
 ok = ok and nocommit(t[b2:b3]) and nocommit(t[three:four])
 # B-1 의 끝 질문은 커밋 펜스를 한 번 부른다(「확정하고 끝낸다」) — 펜스 자체는 B-3 에만 있다
 ok = ok and t[b1:b2].count("context-commit") == 1 and "git commit" not in t[b1:b2]
+ok = ok and t.count('bash "$SD/scripts/context_commit.sh"') == 1 and t.find('bash "$SD/scripts/context_commit.sh"') > c
 ok = ok and "context-commit" in t[four:t.find("#### B-4")]
 sys.exit(0 if ok else 1)
 PY
@@ -202,7 +203,7 @@ assert_eq "$(git -C "$c4" diff --cached --name-only)" "" "보안: 링크면 아�
 assert_eq "$(cat "$T/outside.txt")" "outside" "보안: 링크 너머 파일은 그대로다"
 printf '%s\n' "$o" | grep -qF '링크' && printf '%s\n' "$o" | grep -qF '2026-10-15-t-interview.audit.md' \
   && ok "보안: 거부 사유와 세 경로를 보인다" || no "보안: 링크 거부 출력: $o"
-grep -qF 'path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F"' <<<"$cf" && ok "보안: 커밋 펜스가 세 경로를 path-inside 로 잰다" || no "보안: path-inside 관문이 없다"
+grep -qF 'path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F"' "$SD/scripts/context_commit.sh" && ok "보안: 커밋 스크립트가 세 경로를 path-inside 로 잰다" || no "보안: path-inside 관문이 없다"
 # 양성 대조 — cwd 를 링크로 들어왔어도(논리 경로 BRIEF) 커밋한다. 이 칸의 경로는 pwd -P 로 풀지 않는다.
 c5="$(mk via-link)"; git -C "$c5" switch -q -c feature/l
 ln -s "$c5" "$T/lk-c5"

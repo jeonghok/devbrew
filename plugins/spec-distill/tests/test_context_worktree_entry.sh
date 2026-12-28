@@ -61,7 +61,8 @@ import pathlib, re, sys
 root, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 for md in sorted(root.rglob("*.md")):
     for n, body in enumerate(re.findall(r"^```bash\n(.*?)^```$", md.read_text(encoding="utf-8"), re.M | re.S)):
-        if "LC_ALL=C git" not in body or "rev-parse --show-toplevel 2>&1" not in body:
+        asks = "LC_ALL=C git" in body and "rev-parse --show-toplevel 2>&1" in body
+        if not asks and "/scripts/context_commit.sh" not in body:   # 그 갈래를 스크립트로 옮긴 펜스
             continue
         body = re.sub(r'^BRIEF="<.*>"$', 'BRIEF="$DOC"', body, flags=re.M)
         body = re.sub(r'^URL="<.*>"$', 'URL="https://github.com/a/b/pull/1"', body, flags=re.M)

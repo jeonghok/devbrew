@@ -597,10 +597,10 @@ TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DI
 
 **끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과 · Step A 8 의 대상이면 위험 번호 검사 통과 뒤 다음 skill 을 부르거나 두 줄을 노출하기 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.** 나눈 일 ①(B-1 의 같은 이름 포함)은 확정 반영 · 게이트 재실행 통과 · 위험 번호 검사 통과 뒤 로드맵 잡기를 부르기 전, 한 번. 「확정 목록 수정」 은 커밋하지 않는다.
 게이트 재실행이 통과하지 않으면 커밋하지 않는다. Step A 8 의 대상이면 위험 번호 검사가 `brief-risk: OK` 를 내지 않아도 커밋하지 않는다 — 그 자리에서 고친 뒤 게이트와 검사를 다시 돈다. 펜스의 `BRIEF` 자리표를 Step A.5 의 PAYLOAD 절대경로로 바꿔 돌리고,
-나온 `[spec-distill]` 줄을 그대로 보인다. 펜스는 brief 가 사는 레포(`top`)를 기준으로 돌고 해결자 `repo_defaults.py` 를 모두 `--root "$top"` 으로 부른다.
+나온 `[spec-distill]` 줄을 그대로 보인다. 펜스가 부르는 `scripts/context_commit.sh` 는 brief 가 사는 레포를 기준으로 돈다.
 넣는 것은 brief · audit · 상태 파일 셋(과 아래 framing 기록 · seed · 의도 맞추기 기록)뿐이다 — 나눈 일이어도 로드맵 폴더는 넣지 않는다(로드맵은 로드맵 잡기가 만들어 커밋한다).
 brief 가 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 의도 폴더) 바로 아래가 아니거나, 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있거나, 같은 커밋에 넣을 framing 기록 · seed · 의도 맞추기 기록이 같은 규칙의 의도 폴더 바로 아래가 아니거나 작업 트리 밖이거나 링크를 거치면 커밋하지 않는다.
-기본 브랜치는 `default-branch --check-remote` 로 얻는다 — 기본 브랜치가 없거나 원격과 다르면 커밋하지 않고, 원격과 대조하지 못하면 그 알림을 보이고 커밋한다. 커밋하지 않은 갈래에서 다음 단계를 부를지는 B-3 의 각 불릿이 정한다. 새로 커밋할 변경이 없으면(파일이 이미 커밋돼 있다) 새 커밋 없이 「커밋했다」 줄로 끝난다 — 그 줄의 sha 는 새 커밋이 아니라 지금 HEAD 다.
+기본 브랜치는 원격과 대조해 얻는다 — 기본 브랜치가 없거나 원격과 다르면 커밋하지 않고, 원격과 대조하지 못하면 그 알림을 보이고 커밋한다. 커밋하지 않은 갈래에서 다음 단계를 부를지는 B-3 의 각 불릿이 정한다. 새로 커밋할 변경이 없으면(파일이 이미 커밋돼 있다) 새 커밋 없이 「커밋했다」 줄로 끝난다 — 그 줄의 sha 는 새 커밋이 아니라 지금 HEAD 다.
 원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 알린다. 펜스는 이 둘을 첫 거절보다 앞에서 알아 두므로, 커밋하지 않는 어느 갈래(git 저장소가 아님 · 작업 트리를 확인하지 못함은 뺀다)의 손으로 커밋할 목록에도 알 수 있는 만큼 그 둘이 든다. seed 경로는 상태 파일의 `seed:` 값이다.
 기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록(상태 파일의 `intent_record:` 값)도 같다 — 의도 맞추기가 커밋하지 못한 기록(기본 브랜치 · detached HEAD 위였거나 커밋이 실패했다)은 여기서 결과물과 같은 커밋에 들고, 손으로 커밋할 목록에도 든다(git 저장소가 아님 · 작업 트리를 확인하지 못함은 뺀다). git 이 그 경로를 재지 못하면 빼지 않고 위 경로 확인에 맡긴다. 그 값이 파일을 가리키지 않으면(없음 · 지움 · 폴더) 조용히 빼지 않고, 그 사실과 손으로 커밋할 목록을 보이고 커밋하지 않는다.
 
@@ -608,80 +608,7 @@ brief 가 레포 설정의 의도 폴더(`intent_dir` — 옛 꼴 파일은 옛 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BRIEF="<Step A.5 의 PAYLOAD 절대경로>"
-case "$BRIEF" in ""|"<"*) echo "[spec-distill] 커밋 입력 부재 — BRIEF 가 비었거나 자리표 그대로다(Step A.5 의 PAYLOAD 절대경로로 바꿔 다시 돌려라)."; exit 0 ;; esac
-# 없는 파일은 입력 문제다 — 「git 저장소가 아니다」(다음 단계를 부르는 근거)로 떨어지지 않게 먼저 거른다.
-[ -f "$BRIEF" ] || { echo "[spec-distill] 커밋 입력 부재 — BRIEF 파일이 없다: ${BRIEF}(Step A.5 의 PAYLOAD 절대경로로 바꿔 다시 돌려라)."; exit 0; }
-# cwd 접두만 물리 경로로 바꾼다 — 그 아래 성분(링크 포함)은 path-inside 가 잰다.
-cwd_l="$(pwd -L)"
-case "$BRIEF" in "$cwd_l"/*) BRIEF="$(pwd -P)/${BRIEF#"$cwd_l"/}" ;; esac
-stem="${BRIEF%.md}"
-AUDIT_F="${stem}.audit.md"
-STATE_F="${stem}.state.md"
-FILES="${BRIEF} · ${AUDIT_F} · ${STATE_F}"
-top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
-if [ -z "$top" ]; then
-  why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | LC_ALL=C tr '\n' ' ')" || :
-  case "$why" in
-    *"not a git repository (or any "*) echo "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다. 파일은 docs 에 있다: ${FILES}" ;;
-    *) echo "[spec-distill] 커밋하지 않았다 — 작업 트리를 확인하지 못했다 — ${why:-git 이 말을 내지 않았다}. 확인한 뒤 직접 커밋하라: ${FILES}" ;;
-  esac
-  exit 0
-fi
-# 원자료를 찾은 컨텍스트 쌓기의 framing 기록 파일 · seed 파일 — 첫 거절보다 앞에서 알아 둔다(거절 갈래의 손 목록에도 들어간다). 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있는 것만 넣는다. seed 경로는 상태 파일의 seed 값(레포 상대)이고 기록 경로에서 짓지 않는다.
-RAW_A=""
-RAW_S=""
-rv_rc=0
-rv="$(python3 "$SD/scripts/raw_source.py" locate --interview "$BRIEF" --absolute)" || rv_rc=$?
-[ "$rv_rc" -eq 0 ] || [ -z "$rv" ] || printf '%s\n' "$rv"
-case "$rv" in "raw-source: FOUND "*)
-  RAW_A="${rv#raw-source: FOUND }"
-  sv="$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^seed:/{sub(/^seed:[ \t]*/,""); print; exit}' "$STATE_F" 2>/dev/null | tr -d "\"'")" || sv=""
-  case "$sv" in ""|"없음") ;; *) RAW_S="${top}/${sv}" ;; esac ;;
-esac
-[ -z "$RAW_A" ] || [ -n "$(git -C "$top" status --porcelain -- "$RAW_A" 2>/dev/null)" ] || RAW_A=""
-[ -z "$RAW_S" ] || [ -n "$(git -C "$top" status --porcelain -- "$RAW_S" 2>/dev/null)" ] || RAW_S=""
-# 기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록 — 상태 파일의 intent_record 값(레포 상대 · 끝의 빈칸 · CR 은 뗀다). 커밋되지 않은 변경이 있을 때만 넣는다. git 이 재지 못하거나(트리 밖 경로) 그 자리에 일반 파일이 없으면 빼지 않고 아래 확인에 맡긴다.
-RAW_R=""
-rr="$(awk '{sub(/\r$/,"")} NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^intent_record:/{sub(/^intent_record:[ \t]*/,""); sub(/[ \t]+$/,""); print; exit}' "$STATE_F" 2>/dev/null | tr -d "\"'")" || rr=""
-case "$rr" in ""|"없음") ;; *) RAW_R="${top}/${rr}" ;; esac
-rst="?"; [ -z "$RAW_R" ] || rst="$(git -C "$top" status --porcelain -- "$RAW_R" 2>/dev/null)" || rst="?"
-[ -n "$rst" ] || [ ! -f "$RAW_R" ] || RAW_R=""
-FILES="${FILES}${RAW_A:+ · ${RAW_A}}${RAW_S:+ · ${RAW_S}}${RAW_R:+ · ${RAW_R}}"
-echo "[spec-distill] 읽은 트리: 이 작업공간"
-python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F" || { echo "[spec-distill] 커밋하지 않았다 — 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-if [ -n "${RAW_A}${RAW_S}" ]; then
-  [ -z "$RAW_A" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_A" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-  [ -z "$RAW_S" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_S" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-  python3 "$SD/scripts/state_path.py" path-inside --root "$top" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} || { echo "[spec-distill] 커밋하지 않았다 — framing 기록 파일이나 seed 파일이 작업 트리 밖이거나 링크를 거친다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-fi
-if [ -n "$RAW_R" ]; then
-  [ -f "$RAW_R" ] || [ -L "$RAW_R" ] || { echo "[spec-distill] 커밋하지 않았다 — 상태 파일의 의도 맞추기 기록 경로가 파일을 가리키지 않는다: ${RAW_R}. 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-  python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_R" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-  python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$RAW_R" || { echo "[spec-distill] 커밋하지 않았다 — 의도 맞추기 기록 파일이 작업 트리 밖이거나 링크를 거친다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-fi
-d_rc=0
-def="$(python3 "$SD/scripts/repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?
-[ "$d_rc" -eq 0 ] && [ -n "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 기본 브랜치를 판정하지 못했다(위 사유). 고친 뒤 다시 돌리거나 직접 커밋하라: ${FILES}"; exit 0; }
-b_rc=0
-cur="$(git -C "$top" branch --show-current)" || b_rc=$?
-[ "$b_rc" -eq 0 ] || { echo "[spec-distill] 커밋하지 않았다 — 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
-[ -n "$cur" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 브랜치 위가 아니다(detached HEAD). 브랜치에서 커밋하라: ${FILES}"; exit 0; }
-[ "$cur" != "$def" ] || { echo "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(${def})에 있다. 브랜치에서 커밋하라: ${FILES}"; exit 0; }
-[ -z "${RAW_A}${RAW_S}" ] || echo "[spec-distill] framing 기록 쪽의 커밋되지 않은 변경을 같은 커밋에 넣는다: ${RAW_A}${RAW_A:+${RAW_S:+ · }}${RAW_S}"
-[ -z "$RAW_R" ] || echo "[spec-distill] 의도 맞추기 기록의 커밋되지 않은 변경을 같은 커밋에 넣는다: ${RAW_R}"
-c_rc=0
-git -C "$top" add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?
-done_note=""
-if [ "$c_rc" -eq 0 ] && git -C "$top" diff --cached --quiet HEAD -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} 2>/dev/null; then
-  done_note="새로 커밋할 변경이 없다(이미 커밋돼 있다) · "
-fi
-[ "$c_rc" -ne 0 ] || [ -n "$done_note" ] || git -C "$top" commit -q --only -m "docs(context): $(basename -- "$stem") brief · audit · 상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?
-if [ "$c_rc" -ne 0 ]; then
-  echo "[spec-distill] 커밋이 실패했다(rc ${c_rc}) — 파일은 docs 에 있다: ${FILES}"
-else
-  echo "[spec-distill] brief · audit · 상태 파일을 커밋했다 — ${done_note}$(git -C "$top" rev-parse --short HEAD) (${cur})"
-fi
+bash "$SD/scripts/context_commit.sh" "$BRIEF"
 ```
 <!-- context-commit:end -->
 

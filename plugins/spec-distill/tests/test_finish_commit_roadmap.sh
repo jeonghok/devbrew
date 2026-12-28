@@ -20,6 +20,7 @@ nob() { no "$1"; printf '      출력: %s\n' "$2"; }
 FIN="$SD/skills/context-build/references/finishing.md"
 RED="$SD/references/redecompose.md"
 PH='<Step A.5 의 PAYLOAD 절대경로>'
+CC="$SD/scripts/context_commit.sh"; cs="$(cat "$CC")"   # 커밋 펜스가 부르는 스크립트 — 글자 확인은 이 글을 본다
 cf="$(fence "$FIN" context-commit)"
 case "$cf" in *"BRIEF=\"$PH\""*) ok "전제: 커밋 펜스에 BRIEF 자리표" ;; *) no "전제: BRIEF 자리표가 없다 — 아래 칸이 공허하다" ;; esac
 
@@ -58,11 +59,11 @@ only_three() {   # only_three <클론> <출력> <라벨> — 세 파일만 한 �
   assert_not_contains "$2" "로드맵 폴더" "$3: 로드맵 폴더를 말하지 않는다(커밋하지도 빼지도 않는다)"
 }
 
-# 0. 펜스 글 — 로드맵 폴더 갈래가 없다(AC5)
+# 0. 스크립트 글 — 로드맵 폴더 갈래가 없다(AC5)
 for tok in 'roadmap-check' 'roadmaps_dir' '로드맵 폴더를 커밋했다' 'RDIR' 'r7='; do
-  assert_not_contains "$cf" "$tok" "펜스 글(AC5): 「${tok}」 가 없다"
+  assert_not_contains "$cs" "$tok" "스크립트 글(AC5): 「${tok}」 가 없다"
 done
-assert_eq "$(printf '%s\n' "$cf" | grep -c '을 커밋했다 — ')" "1" "펜스 글(AC5): 성공 줄은 하나뿐이다"
+assert_eq "$(printf '%s\n' "$cs" | grep -c '을 커밋했다 — ')" "1" "스크립트 글(AC5): 성공 줄은 하나뿐이다"
 
 # 1. 나눈 일 — §7 에 분해됨 줄과 로드맵 폴더가 있어도 세 파일만 커밋한다. 로드맵 폴더는 커밋되지 않은 채 남는다.
 c="$(mk dec)"; roadmap "$c"; brief7 "$c" "$DEC"
@@ -83,6 +84,18 @@ x="$(mk cwdrepo 'interview_dir: notes/')"; git -C "$x" remote set-head origin -d
 o="$( cd "$x" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$c/$STEM.md}" 2>&1 )"
 only_three "$c" "$o" "다른 레포에서 돌림"
 assert_eq "$(nhead "$x")" "1" "다른 레포에서 돌림: cwd 레포에는 커밋하지 않는다"
+# 1c. 스크립트에 넘긴 경로는 그대로 한 인자다 — 빈칸 · 작은따옴표 · $ 가 든 레포
+odd="$(mk "a b'c\$HOME")"
+o="$(cd "$odd" && bash "$CC" "$odd/$STEM.md" 2>&1)"
+only_three "$odd" "$o" "빈칸 · 작은따옴표 · \$ 가 든 레포"
+# 1d. 인자가 하나가 아니면 어느 것이 brief 인지 고르지 않고 입력 부재를 낸다
+c="$(mk badargs)"
+for n in 0 2; do
+  rc=0
+  if [ "$n" = 0 ]; then o="$(cd "$c" && bash "$CC" 2>&1)" || rc=$?; else o="$(cd "$c" && bash "$CC" "$c/$STEM.md" "$c/$STEM.audit.md" 2>&1)" || rc=$?; fi
+  assert_contains "$o" "[spec-distill] 커밋 입력 부재 — " "인자 ${n}개: 입력 부재를 낸다"
+  assert_eq "$rc $(nhead "$c")" "0 1" "인자 ${n}개: 종료 코드 0 이고 커밋하지 않는다"
+done
 # 2. 나누지 않은 일 — 세 파일만
 c="$(mk nodec)"; roadmap "$c"; brief7 "$c" "superpowers:brainstorming 으로 간다."
 o="$(runc "$c")"; only_three "$c" "$o" "나누지 않음"
@@ -318,10 +331,10 @@ assert_not_contains "$o" "raw-source: " "RC74: 원자료를 찾으면 locate 줄
 # seed 경로의 출처 — 기록 경로에서 거꾸로 짓지 않고 상태 파일의 seed: 값에서 읽는다.
 # raw_source.py locate 가 FOUND 를 낼 때 기록 경로는 seed 이름에서 짓기 때문에(_chain) 두 줄기가 다른 상태는 locate 를 거쳐서는 만들 수 없다 —
 # 행동으로는 위 손 목록의 seed 가 상태 파일의 seed: 값(레포 상대 → git 뿌리에 붙임)과 같은 것만 잰다. 출처는 글자 락으로 문다.
-case "$cf" in *'RAW_S="${RAW_A%.audit.md}.md"'*) no "AC16(부재): 커밋 펜스가 seed 경로를 기록 경로에서 짓는다" ;; *) ok "AC16(부재): 커밋 펜스가 seed 경로를 기록 경로에서 짓지 않는다" ;; esac
-case "$cf" in *'/^seed:/'*'"$STATE_F"'*'RAW_S="${top}/${sv}"'*) ok "AC16(양성 짝): 커밋 펜스가 상태 파일의 seed: 값에서 seed 경로를 얻어 git 뿌리에 붙인다" ;; *) no "AC16(양성 짝): 커밋 펜스가 상태 파일의 seed: 를 읽지 않는다" ;; esac
+case "$cs" in *'RAW_S="${RAW_A%.audit.md}.md"'*) no "AC16(부재): 커밋 스크립트가 seed 경로를 기록 경로에서 짓는다" ;; *) ok "AC16(부재): 커밋 스크립트가 seed 경로를 기록 경로에서 짓지 않는다" ;; esac
+case "$cs" in *'/^seed:/'*'"$STATE_F"'*'RAW_S="${top}/${sv}"'*) ok "AC16(양성 짝): 커밋 스크립트가 상태 파일의 seed: 값에서 seed 경로를 얻어 git 뿌리에 붙인다" ;; *) no "AC16(양성 짝): 커밋 스크립트가 상태 파일의 seed: 를 읽지 않는다" ;; esac
 # 순서 — 첫 거절보다 앞에서 알아 둔다
-p_loc="${cf%%raw_source.py\" locate*}"; p_rej="${cf%%check-path intent_dir \"\$BRIEF\"*}"
+p_loc="${cs%%raw_source.py\" locate*}"; p_rej="${cs%%check-path intent_dir \"\$BRIEF\"*}"
 [ "${#p_loc}" -lt "${#p_rej}" ] && ok "AC16: raw_source.py locate 가 첫 거절(brief 폴더 검사)보다 앞에 있다" || no "AC16: raw_source.py locate 가 첫 거절보다 뒤에 있다"
 
 # 펜스 밖 안내 — README 의 「세 경로를 보입니다」 와 roadmap-draft 의 손 목록 줄이 원자료가 있을 때 framing 기록 · seed 를 댄다

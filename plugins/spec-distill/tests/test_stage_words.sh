@@ -193,7 +193,7 @@ RD="$(git -C "$ROOT" ls-files 'plugins/spec-distill/skills/roadmap-draft/*')"
 some_in "$FIN" '<!-- context-commit:begin -->'
 some_in "$RD" '<!-- roadmap-pr:begin -->'
 some_in "$RD" 'roadmap-merge: MERGED'
-some_in "$FIN" 'docs(context): '
+some_in 'plugins/spec-distill/scripts/context_commit.sh' 'docs(context): '
 some_in "$FIN" 'context brief'
 some_in "plugins/spec-distill/README.md" '컨텍스트 쌓기'
 some_in "plugins/spec-distill/README.md" '로드맵 잡기'

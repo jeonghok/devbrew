@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-brief-template.md
+# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/context_commit.sh plugins/spec-distill/templates/interview-brief-template.md
 #
 # 끝맺음의 첫 칸 규약과 비밀값 멈춤(원자료 정본 사슬 AC8 · AC23).
 #   finishing.md Step A 절(줄 이음한 글) — seed 로 시작한 인터뷰의 S1 은 seed 가 아니라 원자료이고,
 #   `raw_source.py place` 가 싣는다. 그대로 싣지 못함 · 찾지 못함 갈래의 앵커 라벨은 raw_source 모듈의
 #   상수와 글자가 같다. 싣기 전에 비밀값으로 보이는 값에서 멈추고 묻는다 — 기록부터 가리고 첫 칸에서만
-#   가리는 길은 없다. 가린 기록 파일은 커밋 펜스가 결과물과 같은 커밋에 넣는다.
+#   가리는 길은 없다. 가린 기록 파일은 커밋 펜스가 부르는 context_commit.sh 가 결과물과 같은 커밋에 넣는다.
 #   brief 템플릿 §6 안내가 같은 규약을 가리킨다.
 #   Step A.5 — 리뷰가 첫 칸 · 표시로 멈추면 이 끝맺음 안(커밋 전)에서만 고치고, 세션을 넘긴 리뷰는 고치지 않는다.
 #   변이 — 각 단언을 하나씩 깨 그 이름이 실패로 나오는지 본다(변이 자리가 없으면 그것도 실패다).
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
+  echo "plugins/spec-distill/scripts/context_commit.sh"
   echo "plugins/spec-distill/templates/interview-brief-template.md"; exit 0
 fi
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -20,16 +21,17 @@ SD="$REPO_ROOT/plugins/spec-distill"
 export PYTHONDONTWRITEBYTECODE=1
 FIN="$SD/skills/context-build/references/finishing.md"
 TPL="$SD/templates/interview-brief-template.md"
+CC="$SD/scripts/context_commit.sh"
 W="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$W" ] && [ -d "$W" ] || { echo "mktemp 실패"; exit 1; }
 trap 'rm -rf "$W"' EXIT
 
-# finishing_fails <finishing.md> <brief 템플릿> → 실패한 단언 이름을 한 줄씩(통과면 빈 출력)
+# finishing_fails <finishing.md> <brief 템플릿> <context_commit.sh> → 실패한 단언 이름을 한 줄씩(통과면 빈 출력)
 finishing_fails() {
-  python3 -I -B - "$1" "$2" "$SD/scripts" <<'FIRST_CELL_PY'
+  python3 -I -B - "$1" "$2" "$3" "$SD/scripts" <<'FIRST_CELL_PY'
 import re
 import sys
 
-fin_path, tpl_path, scripts = sys.argv[1:4]
+fin_path, tpl_path, commit_path, scripts = sys.argv[1:5]
 sys.path.insert(0, scripts)
 import raw_source as rs  # noqa: E402
 
@@ -45,7 +47,8 @@ a1 = fin.find("### Step A.5", a0 + 1)
 A = joined(fin[a0:a1]) if 0 <= a0 < a1 else ""
 c0 = fin.find("<!-- context-commit:begin -->")
 c1 = fin.find("<!-- context-commit:end -->", c0 + 1)
-fence_lines = fin[c0:c1].split("\n") if 0 <= c0 < c1 else []
+fence = fin[c0:c1] if 0 <= c0 < c1 else ""
+commit_lines = open(commit_path, encoding="utf-8").read().split("\n")
 t0 = tpl.find("\n## 6.")
 t1 = tpl.find("\n## ", t0 + 1)
 T6 = joined(tpl[t0:t1]) if 0 <= t0 < t1 else ""
@@ -68,7 +71,7 @@ def in_order(text, start, *needles):
 
 
 def line_has(marker, token):
-    rows = [ln for ln in fence_lines if marker in ln]
+    rows = [ln for ln in commit_lines if marker in ln]
     return bool(rows) and all(token in ln for ln in rows)
 
 
@@ -92,6 +95,7 @@ checks.append(("secret_order", in_order(A, 0, "framing 기록 파일의 그 값�
                                         "같은 값이 seed 파일이나 상태 파일의 `## 풀린 입력` 블록에 있으면 같은 표시로 함께 가린 뒤",
                                         "그 뒤에 `place` 를 돌린다")))
 checks.append(("secret_same_commit", has("결과물과 같은 커밋에 넣는다")
+               and 'bash "$SD/scripts/context_commit.sh" "$BRIEF"' in fence
                and line_has('git -C "$top" add', "RAW_A") and line_has("commit -q --only", "RAW_A")))
 checks.append(("no_verdict_stop", has("판결 줄 없이 끝나면(종료 코드 2 의 `[raw_source] …` 줄, 또는 스크립트가 예외로 죽어 0 · 3 · 4 가 아닌 종료 코드) 끝맺음을 멈추고 펜스 출력을 그대로 보인다",
                                       "빈 앵커 줄로 나아가지 않는다")))
@@ -113,7 +117,7 @@ for name, passed in checks:
 FIRST_CELL_PY
 }
 
-got="$(finishing_fails "$FIN" "$TPL")"
+got="$(finishing_fails "$FIN" "$TPL" "$CC")"
 for n in s1_not_seed labels place_cmd unloadable_notice secret_stop secret_options secret_order \
          secret_same_commit no_verdict_stop secret_history no_first_cell_only old_rule_gone review_stop_exception \
          template; do
@@ -122,11 +126,11 @@ done
 [ -z "$got" ] || printf '      실패 이름: %s\n' "$(tr '\n' ' ' <<<"$got")"
 
 # 변이 — 사본 하나의 첫 자리를 바꿔(new 가 비면 지운다) 단언 하나가 이름으로 실패하는지 본다.
-# breaks <깰 이름> <fin|tpl> <old> <new>
+# breaks <깰 이름> <fin|tpl|cc> <old> <new>
 breaks() {
-  local want="$1" which="$2" mf="$W/fin.md" mt="$W/tpl.md" out
-  cp "$FIN" "$mf"; cp "$TPL" "$mt"
-  local target="$mf"; [ "$which" = tpl ] && target="$mt"
+  local want="$1" which="$2" mf="$W/fin.md" mt="$W/tpl.md" mc="$W/cc.sh" out
+  cp "$FIN" "$mf"; cp "$TPL" "$mt"; cp "$CC" "$mc"
+  local target="$mf"; [ "$which" = tpl ] && target="$mt"; [ "$which" = cc ] && target="$mc"
   if ! python3 -I -B -c '
 import sys
 p, old, new = sys.argv[1:4]
@@ -136,7 +140,7 @@ if old not in s:
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))' "$target" "$3" "$4"; then
     no "변이 자리 없음 — ${want}: 「${3}」"; return
   fi
-  out="$(finishing_fails "$mf" "$mt")"
+  out="$(finishing_fails "$mf" "$mt" "$mc")"
   if grep -qx -- "$want" <<<"$out"; then ok "변이가 ${want} 를 깬다"; else no "변이가 ${want} 를 깨지 못했다 (실패: $(tr '\n' ' ' <<<"$out"))"; fi
 }
 breaks secret_stop fin '**싣지 않고 멈춘다**' '**싣고 알린다**'
@@ -145,8 +149,9 @@ breaks secret_options fin '「기록부터 가린다」를 권한다.' '「기�
 breaks secret_options fin '「기록부터 가린다」를 권한다.' '「비밀값이 아니다 — 그대로 싣는다」를 권한다.'
 breaks secret_options fin ' · 「비밀값이 아니다 — 그대로 싣는다」 · 「멈춘다」. ' ' · 「멈춘다」 · 「비밀값이 아니다 — 그대로 싣는다」. '
 breaks secret_order fin '그 값을 먼저' '그 값을'
-breaks secret_same_commit fin '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
-breaks secret_same_commit fin 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
+breaks secret_same_commit cc '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
+breaks secret_same_commit fin 'bash "$SD/scripts/context_commit.sh" "$BRIEF"' ':'
+breaks secret_same_commit cc 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
 breaks labels fin '원자료를 찾지 못함 — 모델이 줄인 글' '원자료를 찾지 못함 — 사용자 원문'
 breaks old_rule_gone fin '그대로다(첫 입력이 곧 원자료다):' '그대로다. 그때도 같은 규칙이 그대로 적용됩니다:'
 breaks no_first_cell_only fin '첫 칸에서만 가리는 길은 없다' '첫 칸에서만 가린다'
