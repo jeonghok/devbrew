@@ -2290,6 +2290,7 @@ def _counts_off(scope, raw: str) -> bool:
     if kind != HL.KIND_SKIP:
         return HL.passed(one, kind, None, deep=True)[0] is not None
     names = HL.gate_names_in(raw)
+RENEWED_SKIP = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문을 뒤에 건너뛰었다 — 할 일이 없다"
     if len(names) != 1:
         return False
     g = HL.parse_gate(names[0])
@@ -2303,14 +2304,18 @@ def _retry_of(gate: str) -> tuple:
     return g.plan, g.attempt
 
 
-def _renewed(got, later: list) -> bool:
-    """낡은 줄 뒤에 같은 관문의 줄이 지났는가 — 본문을 고친 뒤 다시 승인받았거나 그 관문을 건너뛴 것이다."""
+def _renewed(got, later: list) -> str:
+    """낡은 줄 뒤에 같은 관문의 줄이 지났으면 할 일이 없는 까닭, 아니면 빈 글 — 본문을 고친 뒤 다시 승인받았거나 그 관문을
+    건너뛴 것이다. 건너뜀 줄은 지금 본문과 견주지 않으므로 견줬다고 하지 않는다."""
     def gate(verdict):
         line = verdict.line
         if line.kind in (HL.KIND_SPEC, HL.KIND_PLAN):
             return HL.gate_name(line.kind, line.plan)   # 그 관문의 건너뜀 줄이 관문 칸에 적는 이름
         return line.gate or line.kind
-    return got.verdict == HL.STALE and any(x.verdict == HL.PASS and gate(x) == gate(got) for x in later)
+    kinds = [x.line.kind for x in later if x.verdict == HL.PASS and gate(x) == gate(got)] if got.verdict == HL.STALE else []
+    if not kinds:
+        return ""
+    return RENEWED if any(kind != HL.KIND_SKIP for kind in kinds) else RENEWED_SKIP
 
 
 def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
@@ -2369,8 +2374,8 @@ def c_human_check(root, a) -> int:
         if got.verdict == HL.PASS:
             continue
         renewed = _renewed(got, [x for _raw, x in judged[at + 1:]])
-        out.append("    사유: %s" % (RENEWED if renewed else got.why))
-        ok = ok and renewed
+        out.append("    사유: %s" % (renewed or got.why))
+        ok = ok and bool(renewed)
     plans, results, received = _check_traces(rs, team, a.job, every)
     for kind, plan, trace in HL.expected(plain, plans, results, received):
         scope = scope_at(pick(plan))
