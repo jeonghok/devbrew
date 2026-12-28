@@ -6,7 +6,7 @@
 # 표준 입력은 자리마다 한 줄이고 `<자리 이름> <값>` 꼴이다. final 은 QG_ARGS_R(리뷰) · QG_ARGS_RR(되올린 뒤 리뷰) ·
 # QG_ARGS_D(차등) · QG_ARGS_S(범위) · QG_ARGS_E(e2e)를, trivia 와 scope-empty 는 QG_ARGS_S 만 받는다. QG_ARGS_RR 의 값은
 # 결과 줄이나 `되올림 없음`, QG_ARGS_S 의 값은 결과 줄이나 `범위 아님`(지금 체크아웃한 커밋을 쓴다)이다. 자리 이름이 없는
-# 줄은 앞 자리의 이어진 줄이다 — QG_ARGS_RR 이면 멈추고, 다른 자리면 버리고 표준 오류로 알린다(빈 줄은 알리지 않는다).
+# 줄은 앞 자리의 이어진 줄이다 — 한 자리에 줄이 둘 이상이면 어느 것이 이번 실행의 것인지 고르지 않고 멈춘다(공백뿐인 줄은 세지 않는다).
 #
 # 세션 폴더의 글은 읽지 않는다 — 검사받는 코드가 그 폴더를 고칠 수 있다. 여는 파일은 쓰는 verdict.out 하나다.
 #
@@ -32,27 +32,19 @@ TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖
 VERDICT_FILE="${TOP}/.claude/quality-gates/$3/verdict.out"
 
 # ── 자리 읽기 ──
-# more_line <줄> — 앞 자리에 이어진 줄. 되올린 자리의 것은 판정 인자를 만들 때 멈추고, 다른 자리의 것은 버린다.
-more_line() {
-  [ "$SLOT" != QG_ARGS_RR ] || { RR_EXTRA="$RR_EXTRA$1"; return; }
-  case "$1" in *[![:space:]]*) DROPPED="$DROPPED$SLOT " ;; esac
-}
-# tell_dropped — 되올린 자리가 아닌 곳에서 줄을 버렸을 때 하는 일은 여기서만 정한다: 자리마다 한 줄로 알리고 이어 간다.
-tell_dropped() {
-  local slot d n
-  for slot in $SLOTS; do
-    n=0; for d in $DROPPED; do [ "$d" != "$slot" ] || n=$((n+1)); done
-    [ "$n" -eq 0 ] || echo "[quality-gates] 판정 입력의 ${slot} 자리에서 첫 줄만 읽고 뒤의 ${n}줄을 버렸다 — 이 자리에 맞는 결과 줄 하나만 넣어 판정 펜스를 다시 돌린다" >&2
-  done
-}
-R_LINE=""; RR_LINE=""; RR_EXTRA=""; D_LINE=""; S_LINE=""; E_LINE=""; DROPPED=""
+R_LINE=""; RR_LINE=""; RR_EXTRA=""; D_LINE=""; S_LINE=""; E_LINE=""
+MANY=""   # 줄이 둘 이상인 자리들(QG_ARGS_RR 은 RR_EXTRA 가 맡는다)
 N=0; SLOT=""; FILLED=" "
 while IFS= read -r LINE || [ -n "$LINE" ]; do
   N=$((N+1)); NAME="${LINE%% *}"
   case "$LINE" in
     *QG_ARGS_*) case " $SLOTS " in *" $NAME "*) ;; *) NAME="" ;; esac ;;
-    *) [ -n "$SLOT" ] && { more_line "$LINE"; continue; }
-       NAME="" ;;
+    *) case "$SLOT:$LINE" in
+         :*) NAME="" ;;
+         QG_ARGS_RR:*) RR_EXTRA="$RR_EXTRA$LINE"; continue ;;
+         *:*[![:space:]]*) case " $MANY" in *" $SLOT "*) ;; *) MANY="$MANY$SLOT " ;; esac; continue ;;
+         *) continue ;;
+       esac ;;
   esac
   [ -n "$NAME" ] || stop "판정 입력의 ${N}번째 줄이 이 판정이 받는 자리 이름(${SLOTS})으로 시작하지 않는다 — 자리마다 한 줄, 자리 이름 · 공백 하나 · 값 꼴로 넣는다. 판정 줄을 만들지 않는다"
   case "$FILLED" in *" $NAME "*) stop "판정 입력에 같은 자리(${NAME})가 두 번 있다 — 자리마다 한 줄만 넣는다. 판정 줄을 만들지 않는다" ;; esac
@@ -63,7 +55,6 @@ while IFS= read -r LINE || [ -n "$LINE" ]; do
     QG_ARGS_S) S_LINE="$VALUE" ;; QG_ARGS_E) E_LINE="$VALUE" ;;
   esac
 done
-tell_dropped
 
 need_scope_line() {
   [ -n "$S_LINE" ] || stop "판정에 넘길 범위 결과 줄이 비었다 — 범위 리뷰면 Preflight 의 리뷰 트리 펜스가 낸 줄을, 아니면 범위 아님 을 글자 그대로 넣는다. 판정 줄을 만들지 않는다"
@@ -147,6 +138,7 @@ else
   case "$MODE" in trivia) WHY=(--reason trivia) ;; *) WHY=(--reason scope-empty) ;; esac
   ARGS=("${WHY[@]}" --line --blocking 0 --optional 0 --new-failures unmeasured "${S_ARGS[@]}" --e2e '안 함')
 fi
+[ -z "$MANY" ] || stop "판정 입력의 ${MANY}자리에 줄이 둘 이상이다 — 자리마다 이번 실행의 맞는 결과 줄 하나만 넣어 판정 펜스를 다시 돌린다. 판정 줄을 만들지 않는다"
 
 # ── 판정 ──
 # 화면에 내는 글은 방금 받은 값이다 — verdict.out 을 다시 읽으면 쓰지 못한 때 앞 실행의 판정이 이번 판정처럼 나온다.
