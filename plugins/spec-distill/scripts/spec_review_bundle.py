@@ -15,8 +15,11 @@ team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 
 neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 그 에픽이 로드맵에 없으면 아무것도 내지 않는다.
 이웃 가운데 읽지 못했거나 세지 못한 것(uncounted_neighbors)이 하나라도 있으면 두 형식 모두 「이웃 에픽의 결정」 줄이
 「셀 수 없음」 과 그 사유(어느 에픽인지)를 낸다. 찾은 결정은 그 아래에 그대로 보인다.
+단계를 몰라 읽을 사본을 고르지 못한 이웃은 기본 브랜치의 사본으로 대신 읽지 않는다. 옛 형식에서 origin 끝이 다 들어 있다고
+확인되지 않은 로컬 끝을 읽었으면(stale_tips) 그것도 사유다.
 team 형식 로드맵에서 이웃의 결정은 그 과제 INTENT.md 의 `## 결정 기록` 줄 그대로다 — `- <종류> · <날짜> · 「…」` 꼴이고
-넘김 확인만 `- 넘김 확인 · <준 에픽> · <8자> · <근거>`(날짜 칸 없음)다. 과제 파일이 없거나 칸을 읽지 못하면 「셀 수 없음」 줄이다.
+넘김 확인만 `- 넘김 확인 · <준 에픽> · <8자> · <근거>`(날짜 칸 없음)다. 과제 파일이 없거나(어느 쪽에 없는지 댄다)
+칸을 읽지 못하면 「셀 수 없음」 줄이다.
 rejected 는 설계문서 `## 번호 대조` 표의 「기각」 행을 번호 수와 목록으로 낸다(승인 게이트 2단계 앞 글 — N18).
 표 절이 없으면 아무것도 내지 않고, 표를 못 읽으면 「셀 수 없음」 줄이다 — 「없음」과 다르다.
 종료 코드는 0 이다(사용법 오류만 2) — 판정은 줄이 말한다. 읽기만 한다(roadmap_status 의 읽기 전용 git 만 부른다).
@@ -131,8 +134,31 @@ def _in_tree(git, tree: str, path: str):
 
 
 def _tree(b: dict, main):
-    """이웃의 결정을 읽을 트리. 기본 브랜치도 브랜치 끝도 모르면 None 이다."""
-    return main if b["stage"] == "머지됨" else (b.get("tip") or main)
+    """이웃의 결정을 읽을 트리. 기본 브랜치도 브랜치 끝도 모르면 None 이다. 끝을 고르지 못해 단계를 모르는 이웃도 None 이다 —
+    기본 브랜치의 사본은 브랜치에서 갱신되기 전의 것일 수 있다."""
+    if b["stage"] == "머지됨":
+        return main
+    return b.get("tip") or (None if b["stage"] == "알 수 없음" else main)
+
+
+def _where(tree: str, main) -> str:
+    return "기본 브랜치" if tree == main else "그 에픽의 브랜치 끝"
+
+
+def _doc(fields: dict) -> tuple:
+    """(목적격, 주격) — 로드맵이 `산출물` 로 적은 파일은 설계문서가 아닐 수 있다."""
+    return ("산출물을", "산출물이") if "산출물" in fields else ("설계문서를", "설계문서가")
+
+
+def stale_tips(git, blocks: list, near: set) -> list:
+    """옛 형식의 상태 계산은 로컬 끝을 먼저 읽는다(team 은 read_tip 이 가른다). origin 끝이 그 안에 있다고 확인되지 않은 이웃의 사유."""
+    out = []
+    for b in blocks:
+        branch = next((st["branch"] for st in b.get("branch_states") or [] if b["tip"] and st["tip"] == b["tip"]), None)
+        remote = git.commit("refs/remotes/origin/" + branch) if branch and b["id"] in near else None
+        if remote and remote != b["tip"] and not git.is_ancestor(remote, b["tip"]):
+            out.append("%s %s 의 로컬 끝을 읽었다. origin/%s 의 커밋이 거기 다 있다고 확인되지 않았다" % (b["id"], branch, branch))
+    return out
 
 
 def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: bool) -> list:
@@ -142,7 +168,7 @@ def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: 
         return report["format_errors"]
     found = [b for b in report["blocks"] if b["id"] in near and b["kind"] != "decision"]
     if not found or main is None:
-        return [git.default_reason or rs.NO_DEFAULT] if found else []
+        return ["%s %s" % (" · ".join(b["id"] for b in found), git.default_reason or rs.NO_DEFAULT)] if found else []
     parsed, why = {p["id"]: p for p in rs.parse_roadmap(_read(roadmap) or "")[1]}, {}
     for b in found:
         told, got, fields = len(git.failures), [], parsed[b["id"]]["fields"]
@@ -156,8 +182,9 @@ def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: 
             docs = rs.find_specs(git, tree, parsed[b["id"]], b["bundle"], report["settings"]["specs_dir"])
         for path in docs:
             if _in_tree(git, tree, path):   # 문서가 있는데 상태 계산은 세지 않았다
-                got.append(("설계문서를 읽지 못했다 — " if git.blob(tree, path) is None else
-                            "단계는 %s인데 기본 브랜치에 설계문서가 있다 — " % b["stage"]) + path)
+                got.append((_doc(fields)[0] + " 읽지 못했다 — " if git.blob(tree, path) is None else
+                            "단계는 %s인데 %s에 %s 있다(끝난 에픽인지 확인하지 못했다) — "
+                            % (b["stage"], _where(tree, main), _doc(fields)[1])) + path)
         for w in dict.fromkeys(got + ["git 읽기 실패 — " + f for f in git.failures[told:]]):
             why.setdefault(w, []).append(b["id"])
     return ["%s %s" % (" · ".join(ids), w) for w, ids in why.items()]
@@ -207,8 +234,9 @@ def neighbors(bundle: str, root: str) -> list:
     def head(dec, unread, none):   # 결정을 찾았어도 읽지 못했거나 세지 못한 이웃이 있으면 그것을 댄다
         tried = {b["id"] for b in report["blocks"] if b["id"] in near and _tree(b, main)
                  and (team and (b.get("job") or {}).get("intent") or not team and b["specs"])}
-        why = unread + uncounted_neighbors(git, report, main, (near | {p["id"] for p in me.get("parallel") or []}) - tried,
-                                           os.path.join(root, rel), team)
+        maybe = near | {p["id"] for p in me.get("parallel") or []}
+        why = unread + ([] if team else stale_tips(git, report["blocks"], maybe)) + uncounted_neighbors(
+            git, report, main, maybe - tried, os.path.join(root, rel), team)
         return "이웃 에픽의 결정" + (" — 셀 수 없음: " + " · ".join(why) if why else "" if dec else " — " + none)
     if team:
         dec, unread = _team_decisions(git, main, report["blocks"], near)
@@ -221,8 +249,9 @@ def neighbors(bundle: str, root: str) -> list:
         for spec in b["specs"]:
             text = git.blob(tree, spec) if tree else None
             if text is None:
-                dec.append("  %s — 설계문서를 읽지 못했다: %s" % (b["id"], spec))
-                unread += ["%s 설계문서를 읽지 못했다 — %s" % (b["id"], spec)] if tree else []
+                what = _doc(b["extras"])[0]
+                dec.append("  %s — %s 읽지 못했다: %s" % (b["id"], what, spec))
+                unread += ["%s %s 읽지 못했다 — %s" % (b["id"], what, spec)] if tree else []
                 continue
             try:
                 body = section_body(text, "## 결정 기록") or ""
@@ -242,7 +271,7 @@ def neighbors(bundle: str, root: str) -> list:
 
 def _team_decisions(git, main, blocks: list, near: set) -> tuple:
     """team 이웃(과제 폴더가 있는 블록)마다 그 트리의 INTENT.md 결정 기록 줄. 없음 · 못 읽음 · 칸 깨짐은 「셀 수 없음」 이다.
-    (보일 줄, 읽지 못한 이웃의 사유). 읽을 트리가 없는 이웃의 사유는 uncounted_neighbors 가 낸다(기본 브랜치를 모른다)."""
+    (보일 줄, 읽지 못한 이웃의 사유). 읽을 트리가 없는 이웃의 사유는 uncounted_neighbors 가 낸다(기본 브랜치나 단계를 모른다)."""
     dec, unread = [], []
     for b in blocks:
         job = b.get("job") or {}
@@ -251,8 +280,11 @@ def _team_decisions(git, main, blocks: list, near: set) -> tuple:
             continue
         tree, why, lines = _tree(b, main), None, []
         text = git.blob(tree, path) if tree else None
-        if text is None:
-            why = "과제 파일이 없다" if tree and _in_tree(git, tree, path) is False else "과제 파일을 읽지 못했다"
+        if main and not tree:
+            why = "단계를 알 수 없어 어느 사본의 결정이 지금 것인지 모른다"
+        elif text is None:
+            why = (_where(tree, main) + "에 과제 파일이 없다" if tree and _in_tree(git, tree, path) is False
+                   else "과제 파일을 읽지 못했다")
         else:
             try:
                 lines = team_files.decision_lines(text)
