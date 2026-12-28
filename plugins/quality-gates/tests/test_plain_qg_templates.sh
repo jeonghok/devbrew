@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/references/e2e.md
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/references/e2e.md plugins/quality-gates/scripts/run_record.sh
 #
 # 쉬운 말 출력 설계 §4 · AC6 — /quality-gates:quality-pipeline 의 질문 · 완료 표 · trivia 줄 · 범위 경고가 한국어이고, 범위 알림은 알릴 내용이 적혀 있고,
 # 완료 보고와 비평 최종 보고가 사용자가 할 일(여럿이거나 함께 할 수 있으면 밝힘)을 알리라고 지시받는다.
@@ -13,12 +13,14 @@ SCANNED=(
   "$Q/skills/quality-pipeline/SKILL.md"
   "$Q/skills/artifact-critique/SKILL.md"
   "$Q/references/e2e.md"
+  "$Q/scripts/run_record.sh"
 )
 [ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; exit 0; }
 . "$REPO_ROOT/shared/tests/assert.sh"
 S="$REPO_ROOT/${SCANNED[0]}"
 CA="$REPO_ROOT/${SCANNED[1]}"
 E2R="$REPO_ROOT/${SCANNED[2]}"
+REC="$REPO_ROOT/${SCANNED[3]}"
 # 산문은 줄바꿈을 지운 본문에서 잰다 — 다시 쓰일 때 문장이 줄을 넘을 수 있다.
 flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 SF="$(flat "$S")"
@@ -26,10 +28,12 @@ SF="$(flat "$S")"
 assert_contains "$SF" '판정 값을 알리고, `not-certified` 면 그 사유도 알린다' "T1: 판정 값과 not-certified 의 사유를 알린다"
 
 # ④ 완료 표 · 완료 보고
-assert_file_grep "$S" 'render-terminal\.py" table --title "Quality Gates — 끝"' "AC6: 완료 표 제목이 한국어다"
-assert_file_absent "$S" 'Quality Gates — Complete' "AC6: 옛 완료 표 제목이 없다"
-assert_file_grep "$S" "^printf '판정\\\\t%s\\\\n결과\\\\tfinished\\\\n'" "AC6 · R15: 완료 표 칸 이름이 한국어이고 결과 칸은 finished 다"
-assert_file_absent "$S" "^printf 'Verdict" "AC6: 옛 영어 칸 이름이 없다"
+assert_file_grep "$REC" 'render-terminal\.py" table --title "Quality Gates — 끝"' "AC6: 완료 표 제목이 한국어다"
+for f in "$S" "$REC"; do
+  assert_file_absent "$f" 'Quality Gates — Complete' "AC6: 옛 완료 표 제목이 없다($(basename "$f"))"
+  assert_file_absent "$f" "^printf 'Verdict" "AC6: 옛 영어 칸 이름이 없다($(basename "$f"))"
+done
+assert_file_grep "$REC" "^printf '판정\\\\t%s\\\\n결과\\\\tfinished\\\\n'" "AC6 · R15: 완료 표 칸 이름이 한국어이고 결과 칸은 finished 다"
 # 완료 보고가 알릴 것 — 「The completion report tells the user」 로 여는 문장만 잘라 사실마다 짧게 잰다. 알리라는 말이 바뀌면 창이 비어 모두 실패한다.
 REP="$(grep -oE 'The completion report tells the user[^.]*\.' <<< "$SF" | head -1)"
 assert_contains "$REP" 'looked once and ended' "완료 보고가 한 번 보고 끝났다는 것을 알린다"

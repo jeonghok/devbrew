@@ -187,19 +187,20 @@ case_final_verdict_goes_through_verdict_py_with_e2e() {
 }
 
 case_K2_result_records_e2e_after_differential() {
-  # K-2 — result.md 절 순서: … ## 차등 테스트 · ## e2e · ## 뒤집기 · ## 게시. 기록 펜스가 그 순서로 옮긴다.
+  # K-2 — result.md 절 순서: … ## 차등 테스트 · ## e2e · ## 뒤집기 · ## 게시. 기록 펜스가 부르는 스크립트가 그 순서로 옮긴다.
   local s p d e f
-  s=$(section "$SKILL" "## Final verdict")
-  assert_contains "$s" 'cat "$RD/e2e-record.md"' "K-2: 기록 펜스가 걷기 기록을 result.md 로 옮긴다"
-  assert_contains "$s" 'cat "$RD/e2e-flip.md"' "K-2: 기록 펜스가 뒤집기 줄을 result.md 로 옮긴다"
+  assert_contains "$(section "$SKILL" "## Final verdict")" '"$QG/scripts/run_record.sh" ' "K-2: 기록 펜스가 기록 스크립트를 부른다"
+  s=$(cat "$PLUGIN_ROOT/scripts/run_record.sh")
+  assert_contains "$s" 'cat "$RD/e2e-record.md"' "K-2: 기록 스크립트가 걷기 기록을 result.md 로 옮긴다"
+  assert_contains "$s" 'cat "$RD/e2e-flip.md"' "K-2: 기록 스크립트가 뒤집기 줄을 result.md 로 옮긴다"
   p=$(nline_in "$s" "printf '\\n## 판정\\n\\n'")
   d=$(nline_in "$s" "printf '\\n## 차등 테스트\\n\\n'")
   e=$(nline_in "$s" "printf '\\n## e2e\\n\\n'")
   f=$(nline_in "$s" "printf '\\n## 뒤집기\\n\\n'")
   if [ -n "$p" ] && [ -n "$d" ] && [ -n "$e" ] && [ -n "$f" ] && [ "$p" -lt "$d" ] && [ "$d" -lt "$e" ] && [ "$e" -lt "$f" ]; then
-    ok "K-2: 기록 펜스가 ## 판정 · ## 차등 테스트 · ## e2e · ## 뒤집기 순서로 쓴다"
+    ok "K-2: 기록 스크립트가 ## 판정 · ## 차등 테스트 · ## e2e · ## 뒤집기 순서로 쓴다"
   else
-    no "K-2: 기록 펜스의 절 순서가 틀렸다 (판정=$p 차등=$d e2e=$e 뒤집기=$f)"
+    no "K-2: 기록 스크립트의 절 순서가 틀렸다 (판정=$p 차등=$d e2e=$e 뒤집기=$f)"
   fi
   local fmt_d fmt_e fmt_f fmt_g
   fmt_d=$(line_of "## 차등 테스트" "$STATE_FMT"); fmt_e=$(line_of "## e2e" "$STATE_FMT")

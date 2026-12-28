@@ -1204,57 +1204,17 @@ RD="${TOP}/.claude/quality-gates/<session-id>"
 ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" close --run-dir "$RD/codex" ); echo "codex rc=$?"
 ```
 
-Then render the summary and record the local result (a trivia run and an empty-filtered-diff run set `SYN=""`). `## 문서 경로` 는 Step 1c 공시 요약 줄(출처 · 쓰인 패턴 · 읽지 못한 패턴 · 뺀 수 · 남긴 수)과 건너뛴 qg 상태 파일 수만 옮긴다(경로 목록은 옮기지 않는다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다 — 수 여섯 줄과 경로 줄을 `gen_files.py section` 이 옮긴다(경로 줄이 많으면 그 스크립트가 줄여 닫는다):
+Then render the summary and record the local result (a trivia run and an empty-filtered-diff run pass `--synth ""`). `## 문서 경로` 는 Step 1c 공시 요약 줄(출처 · 쓰인 패턴 · 읽지 못한 패턴 · 뺀 수 · 남긴 수)과 건너뛴 qg 상태 파일 수만 옮긴다(경로 목록은 옮기지 않는다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다 — 수 여섯 줄과 경로 줄을 `gen_files.py section` 이 옮긴다(경로 줄이 많으면 그 스크립트가 줄여 닫는다):
 
 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 네 자리에 넣는다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-SYN="<Step 3 의 RV 절대 경로>/synth.out"
-printf '판정\t%s\n결과\tfinished\n' "$(tail -n 1 "$RD/verdict.out")" \
-  | "$QG/scripts/render-terminal.py" table --title "Quality Gates — 끝"
-{
-  printf '\n## 판정\n\n'; cat "$RD/verdict.out"
-  if [ -f "$RD/range-scope.txt" ]; then printf '\n## 범위\n\n'; cat "$RD/range-scope.txt"; fi
-  DP="$RD/review-i1.doc-paths"; SSF="$RD/review-i1.self-state"
-  if [ -s "$DP" ]; then
-    printf '\n## 문서 경로\n\n'; awk '/^(exclude|kept)\t/{exit} /^(doc_paths_source|doc_paths|bad_patterns|excluded|kept_model): /' "$DP"
-    if [ -f "$SSF" ]; then printf 'self_state: %s\n' "$(grep -c . "$SSF")"; else echo "self_state: -"; fi
-  fi
-  GF="$RD/review-i1.gen-files"
-  if [ -s "$GF" ]; then printf '\n## 생성 파일\n\n'; python3 "$QG/scripts/gen_files.py" section "$GF" || sed -n '1,6p' "$GF"; fi
-  printf '\n## 지적\n\n'; if [ -f "$SYN" ] && grep -q '^| 심각도 |' "$SYN"; then sed -n '/^| 심각도 |/,/^$/p' "$SYN"; else echo "(없음)"; fi
-  if [ -f "$SYN" ] && grep -q '^| 번호 | 위치 | 원래 심각도 |' "$SYN"; then printf '\n## 낮춘 지적\n\n'; sed -n '/^| 번호 | 위치 | 원래 심각도 |/,/^$/p' "$SYN"; fi
-  if [ -f "$RD/codex/prompt.md" ]; then
-    printf '\n## codex\n\n'
-    cat <<'QG_CODEX_RECORD_<8 hex>'
+"$QG/scripts/run_record.sh" --session "<session-id>" --synth "<Step 3 의 RV 절대 경로>/synth.out" 3<<'QG_CODEX_RECORD_<8 hex>' <<'QG_FIX_LIST_<8 hex>'
 <원문 파일 경로 · 옮긴 지적 수(못 불렀거나 실패했으면 그 사유) · 재비판 뒤에 나와 판정에 넣지 않은 지적(없으면 없음)>
 QG_CODEX_RECORD_<8 hex>
-  fi
-  printf '\n## 고칠 목록\n\n'
-  cat <<'QG_FIX_LIST_<8 hex>'
 <Step 4.5 의 고칠 목록 — ### 막는 지적 · ### 제안 · ### 차등 회귀 세 절, 빈 절은 (없음). trivia 실행과 걸러진 diff 가 빈 실행은 세 절 모두 (없음)>
 QG_FIX_LIST_<8 hex>
-  printf '\n## 차등 테스트\n\n'; if [ -f "$RD/differential.yaml" ]; then cat "$RD/differential.yaml"; else echo "(이번 실행에 차등 출력 없음)"; fi
-  OV="$RD/suite-overlap.txt"; OV_IN=""; OV_NO=""
-  if [ -f "$OV" ] && [ -r "$OV" ] && [ -s "$OV" ]; then
-    IFS="$(printf '\t')" read -r OV_KIND OV_WHO OV_AT < "$OV"
-    case "$OV_KIND" in
-      busy) OV_IN="잠금 주인: ${OV_WHO} · ${OV_AT}" ;;
-      unusable) OV_IN="잠금을 쓸 수 없었다" ;;
-      *) OV_NO="겹침 기록을 읽지 못했다" ;;
-    esac
-  elif [ -e "$OV" ] || [ -L "$OV" ]; then
-    if [ -f "$OV" ] && [ ! -s "$OV" ]; then OV_NO="겹침 기록이 비어 있다"; else OV_NO="겹침 기록을 읽지 못했다"; fi
-  fi
-  if [ -n "$OV_IN" ]; then printf '\n- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았다 — 결과가 경합일 수 있다(%s)\n' "$OV_IN"; fi
-  if [ -n "$OV_NO" ]; then printf '\n- 겹침: 차등 테스트가 다른 전체 테스트와 겹쳐 돌았는지 확인하지 못했다(%s)\n' "$OV_NO"; fi
-  if [ -s "$RD/differential-not-counted.md" ]; then printf '\n커버리지로 세지 않은 테스트:\n\n'; cat "$RD/differential-not-counted.md"; fi
-  if [ -s "$RD/e2e-record.md" ]; then printf '\n## e2e\n\n'; cat "$RD/e2e-record.md"; fi
-  if [ -s "$RD/e2e-flip.md" ]; then printf '\n## 뒤집기\n\n'; cat "$RD/e2e-flip.md"; fi
-} >> "$RD/result.md"
 ```
 
 Print the verdict line (the last line of `$RD/verdict.out`) on its own line, and tell the user the path of the local result (`$RD/result.md`).
@@ -1332,78 +1292,7 @@ sink 의 그 한 줄(`> [quality-gates] 이미 단 댓글을 확인하지 못했
 <!-- publish-fence:begin -->
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-SID="<session-id>"
-[[ "$SID" =~ ^[A-Za-z0-9_-]{8,}$ ]] || { echo "[quality-gates] 세션 id 가 패턴 밖이다 — 게시하지 않는다" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] 리포 루트를 못 찾았다 — 게시하지 않는다" >&2; exit 1; }
-cd "$TOP" || exit 1
-D="$TOP/.claude/quality-gates/$SID"
-RESULT="$D/result.md"
-AT="$D/publish-at.txt"
-# 게시 절(줄은 `line`)을 쓰는 한 자리 — 자리 파일이 없으면 끝에 덧붙이고 자리를 적는다. 있으면 그 자리(머리 `\n## 게시\n` ·
-# 파일 안 · 끝 바이트 줄바꿈 · 그 뒤가 파일 끝이나 `\n## `)의 절을 바꿔 쓰고 길이를 다시 적는다. 맞지 않으면 쓰지 않고 줄 다음에 알림을 낸다.
-put_section() {
-  local head_hex len at_s at_l rsize hl got end
-  len="$(printf '\n## 게시\n\n%s\n' "$line" | wc -c | tr -d ' ')"
-  rsize="$(wc -c < "$RESULT" 2>/dev/null | tr -d ' ')"; [ -n "$rsize" ] || rsize=0
-  if [ ! -e "$AT" ]; then
-    printf '\n## 게시\n\n%s\n' "$line" >> "$RESULT" && printf '%s %s\n' "$rsize" "$len" > "$AT"
-    printf '%s\n' "$line"
-    return 0
-  fi
-  at_s=""; at_l=""
-  read -r at_s at_l < "$AT" 2>/dev/null
-  hl="$(printf '\n## 게시\n' | wc -c | tr -d ' ')"
-  head_hex="$(printf '\n## 게시\n' | od -An -tx1 | tr -d ' \n')"
-  got=""
-  if [[ "$at_s" =~ ^(0|[1-9][0-9]{0,11})$ ]] && [[ "$at_l" =~ ^[1-9][0-9]{0,11}$ ]] && [ "$at_l" -ge "$hl" ] && [ $((at_s + at_l)) -le "$rsize" ]; then
-    got="$(tail -c +$((at_s + 1)) "$RESULT" | head -c "$hl" | od -An -tx1 | tr -d ' \n')"
-    end=$((at_s + at_l))
-    [ "$(tail -c +"$end" "$RESULT" | head -c 1 | od -An -tx1 | tr -d ' \n')" = "0a" ] || got=""
-    if [ "$end" -lt "$rsize" ] && [ "$(tail -c +$((end + 1)) "$RESULT" | head -c 4 | od -An -tx1 | tr -d ' \n')" != "0a232320" ]; then got=""; fi
-  fi
-  if [ -n "$got" ] && [ "$got" = "$head_hex" ] \
-     && { head -c "$at_s" "$RESULT"; printf '\n## 게시\n\n%s\n' "$line"; tail -c +$((at_s + at_l + 1)) "$RESULT"; } > "$RESULT.tmp.$$" \
-     && mv "$RESULT.tmp.$$" "$RESULT"; then
-    printf '%s %s\n' "$at_s" "$len" > "$AT"
-    printf '%s\n' "$line"
-  else
-    rm -f "$RESULT.tmp.$$"
-    printf '%s\n' "$line"
-    printf '%s\n' "> [quality-gates] 게시 절 자리 기록이 결과 파일과 맞지 않는다 — 게시 단계는 그대로 했고(위 줄), 결과 파일의 게시 절은 고쳐 쓰지 않았다."
-  fi
-}
-if [ -f "$D/range-scope.txt" ]; then
-  line="게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)"
-  put_section
-  exit 0
-fi
-vline="$(awk '/^## 판정$/{if(seen)exit; seen=1; f=1; next} f&&/^## /{exit} f' "$RESULT" | grep '^qg: ' | tail -n 1)"
-# 실행 블록(`## 판정` · 빈 줄 · `verdict: `)의 수 — 둘 이상이면 판정이 쌓였다(앞 실행 · 같은 실행의 두 번째 기록). e2e 기록 속 `## 판정` 줄만으로는 세지 않는다.
-runs="$(awk '{ if (b && /^verdict: /) n++; b = (h && /^$/); h = /^## 판정$/ } END { print n+0 }' "$RESULT" 2>/dev/null)"
-if [ "${runs:-0}" -gt 1 ]; then
-  line="게시 안 함 — 결과 파일에 판정이 ${runs}번 쌓였다(세션 id 가 바뀌어 앞 실행의 판정이 남았거나, 같은 실행에서 판정을 두 번 적었을 수 있다) — /quality-gates:quality-pipeline 을 다시 돌린다"
-elif ! st="$(git status --porcelain --untracked-files=no -- . ':!.claude/quality-gates' 2>/dev/null)"; then
-  line="게시 안 함 — 작업 트리 상태를 읽지 못했다(git status 실패)"
-elif [ -n "$st" ]; then
-  line="게시 안 함 — 커밋 안 된 변경이 있다(판정이 PR 의 커밋과 다르다 — 커밋·푸시 뒤 다시 /quality-gates:quality-pipeline)"
-elif [ -z "$vline" ] || [ ! -s "$D/comment-head.md" ]; then
-  line="게시 안 함 — result.md 의 판정 줄이나 이해글이 없다"
-elif grep -q '^qg: ' "$D/comment-head.md"; then
-  line="게시 안 함 — 이해글에 판정 줄 모양이 있다"
-else
-  { cat "$D/comment-head.md"; printf '\n---\n%s\n' "$vline"; } > "$D/comment.md"
-  pub_rc=0
-  bash "$QG/scripts/publish-comment.sh" --body-file "$D/comment.md" > "$D/publish.out" 2> "$D/publish.err" || pub_rc=$?
-  if [ -s "$D/publish.err" ]; then tail -n 5 "$D/publish.err" >&2; fi
-  line="$(tail -n 1 "$D/publish.out")"
-  case "$line" in
-    "posted: "*|"skipped: "*|"failed: "*) ;;
-    *) line="게시 결과 불명 — sink 출력 계약 위반(rc ${pub_rc})" ;;
-  esac
-  # sink 가 이미 단 댓글을 확인하지 못하고 게시했으면 그 한 줄을 결과 줄 앞에 보인다.
-  grep '^> \[quality-gates\] 이미 단 댓글을 확인하지 못했다(' "$D/publish.out"
-fi
-put_section
+"$QG/scripts/run_publish.sh" --session "<session-id>"
 ```
 <!-- publish-fence:end -->
 
@@ -1434,7 +1323,7 @@ stderr 의 설치 · 확인 안내 줄을 그대로 보인다. 판정은 이미 
 turn. You do not edit working-tree files in this run, and you do not write to the repository.
 
 **Local result:** `setup-qg.sh` owns `result.md`'s frontmatter and title. You only append
-sections, with Bash heredoc/`>>`, in the order of [state-file-format](references/state-file-format.md).
+sections, through the record and publish fences, in the order of [state-file-format](references/state-file-format.md).
 
 **No fake user messages:** no continuation sentinel, no emission tag.
 

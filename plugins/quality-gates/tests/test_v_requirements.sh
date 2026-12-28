@@ -89,8 +89,8 @@ case_v9_one_pass_no_code_edits() {
   git -C "$d" init -q -b trunk \
     && git -C "$d" -c core.hooksPath=/dev/null -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
   rd="$(git -C "$d" rev-parse --show-toplevel)/.claude/quality-gates/$sid"; mkdir -p "$rd"
-  fv="$(sec '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /## 판정/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}')"
-  assert_contains "$fv" "cat <<'QG_FIX_LIST_<8 hex>'" "V9 — Final verdict 기록 펜스가 고칠 목록을 따옴표 here-doc 으로 받는다"
+  fv="$(sec '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /run_record\.sh/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}')"
+  assert_grep "$fv" "run_record\.sh\" --session .* <<'QG_FIX_LIST_<8 hex>'\$" "V9 — Final verdict 기록 펜스가 고칠 목록을 따옴표 here-doc 으로 받는다"
   cat > "$T/v9-fill.py" <<'PY'
 import sys
 f = sys.stdin.read().split("\n")
@@ -102,7 +102,8 @@ j = f.index(term, i + 1)
 f[i], f[j] = f[i].replace(term, real), real
 body = ["### 막는 지적", "", "- IMPORTANT src/a.py:41 — 키를 검증하지 않는다 · 고칠 방법: $(touch PWNED)", "",
         "### 제안", "", "(없음)", "", "### 차등 회귀", "", "(없음)"]
-print("\n".join(f[:i + 1] + body + f[j:]).replace("<session-id>", sys.argv[1]).replace("<N>", "1"))
+# 여는 줄과 끝 표지 사이에는 앞 heredoc(codex 기록)의 몸도 있다 — 끝 표지 바로 앞의 자리표 한 줄만 바꾼다.
+print("\n".join(f[:j - 1] + body + f[j:]).replace("<session-id>", sys.argv[1]).replace("<N>", "1"))
 PY
   printf '%s\n' "$fv" | python3 -I "$T/v9-fill.py" "$sid" > "$T/v9-fv.sh"
   printf 'verdict: defect\nqg: defect · 막는 지적 1 · 선택 0 · 차등 새 실패 0 · e2e 안 함 · abc1234\n' > "$rd/verdict.out"

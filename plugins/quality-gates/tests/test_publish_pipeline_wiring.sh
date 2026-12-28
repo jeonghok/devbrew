@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # test_publish_pipeline_wiring.sh — 파이프라인 SKILL.md 의 `## Publish` 절(K-8)과 그 게시 펜스의 행동(defect 판정도 게시 · K-2 `## 게시` · K-3 판정 줄 전사 금지).
 #
-# 게시 펜스는 `<!-- publish-fence:begin -->` · `<!-- publish-fence:end -->` 사이의 bash 펜스다. 그 펜스를 그대로
+# 게시 펜스는 `<!-- publish-fence:begin -->` · `<!-- publish-fence:end -->` 사이의 bash 펜스이고 scripts/run_publish.sh 를 부른다. 그 펜스를 그대로
 # 잘라, 플러그인 루트 토큰 · `<session-id>` 자리표시를 sed 로 채우고 bash 와 zsh(있으면) 양쪽에서 돌린다 —
-# Bash 도구의 셸은 zsh 다. 펜스는 리포 루트에 묶인다(K-1) — 그래서 가짜 프로젝트는 git 리포이고 펜스는 그 하위 디렉토리에서 돈다.
-# 가짜 루트의 sink 는 호출 인자를 기록하고 정해진 마지막 줄을 내는 스텁이다.
+# Bash 도구의 셸은 zsh 다. 스크립트는 리포 루트에 묶인다(K-1) — 그래서 가짜 프로젝트는 git 리포이고 펜스는 그 하위 디렉토리에서 돈다.
+# 가짜 루트에는 진짜 run_publish.sh 를 복사하고, sink 는 호출 인자를 기록하고 정해진 마지막 줄을 내는 스텁이다.
 # (qg v10 ③ plan 이 쓴 테스트 코드다 — 리뷰는 이 파일도 검사 대상으로 본다.)
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,6 +12,7 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+PUBLISH="$PLUGIN_ROOT/scripts/run_publish.sh"
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/qg-pubwire.XXXXXX")" || { echo "mktemp 실패"; exit 1; }
 trap 'rm -rf "$T"' EXIT
@@ -29,10 +30,11 @@ assert_eq "$(printf '%s\n' "$SEC" | grep -cxF '판정이 무엇이든(막는 지
   "Review Focus 4: ## Publish 본문이 defect 판정도 그대로 게시한다고 줄 전체로 한 번 말한다"
 FENCE="$(awk '/^<!-- publish-fence:begin -->$/{f=1;next} /^<!-- publish-fence:end -->$/{f=0} f' "$SKILL" | sed -e '1{/^```bash$/d;}' -e '${/^```$/d;}')"
 [ -n "$FENCE" ] && ok "게시 펜스 본문을 잘라냈다($(printf '%s\n' "$FENCE" | wc -l | tr -d ' ')줄)" || no "게시 펜스 본문이 비었다 — 표지가 죽었다"
-printf '%s\n' "$FENCE" | grep -q 'scripts/publish-comment.sh' \
-  && ok "게시 펜스가 sink 를 부른다(양성 증인)" || no "게시 펜스에 sink 호출이 없다"
-printf '%s\n' "$FENCE" | grep -qE '(^|[^A-Za-z0-9_-])gh[[:space:]]' \
-  && no "게시 펜스가 gh 를 직접 부른다(AC15)" || ok "게시 펜스는 gh 를 직접 부르지 않는다(AC15)"
+assert_eq "$(printf '%s\n' "$FENCE" | tail -n +2)" '"$QG/scripts/run_publish.sh" --session "<session-id>"' "게시 펜스는 루트 가드 뒤에 게시 스크립트만 부른다"
+grep -v '^[[:space:]]*#' "$PUBLISH" | grep -q 'bash "\$HERE/publish-comment.sh" --body-file' \
+  && ok "게시 스크립트가 sink 를 부른다(양성 증인)" || no "게시 스크립트에 sink 호출이 없다"
+{ printf '%s\n' "$FENCE"; grep -v '^[[:space:]]*#' "$PUBLISH"; } | grep -qE '(^|[^A-Za-z0-9_-])gh[[:space:]]' \
+  && no "게시 펜스나 스크립트가 gh 를 직접 부른다(AC15)" || ok "게시 펜스와 스크립트는 gh 를 직접 부르지 않는다(AC15)"
 
 # ── 행동 ────────────────────────────────────────────────────────────────────
 FAKE="$T/plug"; mkdir -p "$FAKE/scripts"
@@ -45,10 +47,10 @@ printf 'progress\n'
 [ -n "${SINK_PRE:-}" ] && printf '%s\n' "$SINK_PRE"
 printf '%s\n' "$SINK_LAST"
 EOF
-chmod +x "$FAKE/scripts/publish-comment.sh"
+chmod +x "$FAKE/scripts/publish-comment.sh"; cp "$PUBLISH" "$FAKE/scripts/"
 SID="testsession-0001"
 export SINK_LOG="$T/sink.log" SINK_BODY_COPY="$T/sent.md" T_SINK_CWD="$T/sink.cwd"
-unset CLAUDE_CODE_SESSION_ID   # 펜스는 환경 변수를 읽지 않는다 — 있으면 그 사실을 가린다
+unset CLAUDE_CODE_SESSION_ID   # 펜스도 스크립트도 환경 변수를 읽지 않는다 — 있으면 그 사실을 가린다
 
 # run_fence <shell> [<session-id 채울 값>] — cwd 는 가짜 프로젝트의 하위 디렉토리. 결과는 RC · OUT · LAST.
 run_fence() {
@@ -236,6 +238,50 @@ posted: x" "notice_line_shown($sh): 확인 못함 줄 · 결과 줄(그 밖의 s
   assert_eq "$OUT" "posted: x" "notice_mid_line_not_shown($sh): 줄 가운데의 같은 글은 보이지 않는다(결과 줄 하나)"
 }
 
+# ── 게시 자리 기록(publish-at.txt) — 결과 파일에 쓴 게시만 남긴다. 어느 길로 끝나도 같다 ──────────────
+case_publish_at() {
+  local sh="$1" route line before size
+  AT_STATE() { [ -e "$(AT_FILE)" ] && echo 있음 || echo 없음; }
+  # publish_at_every_route — 범위 모드 · 게시 안 함 · 게시함 · 건너뜀 · 실패가 모두 자리를 적는다.
+  for route in range dirty posted skipped failed; do
+    fresh_proj; size="$(wc -c < "$R" | tr -d ' ')"
+    case "$route" in
+      range) : > "$T/proj/.claude/quality-gates/$SID/range-scope.txt"; line="$RANGE_LINE" ;;
+      dirty) echo dirty >> "$T/proj/app.txt"; line="$DIRTY" ;;
+      posted) line="posted: x" ;; skipped) line="skipped: no-pr" ;; failed) line="failed: no-origin" ;;
+    esac
+    SINK_LAST="$line" run_fence "$sh"
+    assert_eq "$LAST" "$line" "publish_at_every_route($sh · $route): 결과 줄"
+    assert_eq "$(cat "$(AT_FILE)" 2>/dev/null)" "$size $(printf '\n## 게시\n\n%s\n' "$line" | wc -c | tr -d ' ')" "publish_at_every_route($sh · $route): 자리 기록이 남는다"
+  done
+  [ ! -e "$T/proj/sub/.claude" ] && ok "subdir($sh): 하위 폴더에서 불러도 거기에 아무것도 만들지 않는다" || no "subdir($sh): 하위 폴더에 .claude 가 생겼다"
+
+  # publish_stale_at — 앞 실행의 publish-at.txt 가 남아 있고(준비 단계가 지우지 못했다) 자리가 맞지 않는다.
+  fresh_proj; printf '4321 87\n' > "$(AT_FILE)"; before="$(cksum < "$R")"
+  SINK_LAST="posted: x" run_fence "$sh"
+  assert_eq "$(cksum < "$R")" "$before" "publish_stale_at($sh): 남의 자리에 바꿔 쓰지 않는다"
+  assert_contains "$OUT" "게시 절 자리 기록이 결과 파일과 맞지 않는다" "publish_stale_at($sh): 있던 알림이 그대로 난다"
+  assert_eq "$(cat "$(AT_FILE)")" "4321 87" "publish_stale_at($sh): 맞지 않는 자리 기록을 고쳐 적지 않는다"
+
+  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽고 쓴다)"; return; fi
+  # result_unwritable — result.md 를 쓸 수 없다. 쓸 수 있게 된 뒤 다시 돌리면 남긴다.
+  fresh_proj; before="$(cksum < "$R")"; chmod 444 "$R"
+  SINK_LAST="posted: x" run_fence "$sh"
+  assert_eq "$(AT_STATE)" "없음" "result_unwritable($sh): 쓰지 못한 게시를 끝난 것으로 적지 않는다"
+  assert_eq "$LAST $(cksum < "$R")" "posted: x $before" "result_unwritable($sh): 결과 줄은 내고 결과 파일은 그대로다"
+  assert_contains "$(cat "$T/fence.err")" "result.md: Permission denied" "result_unwritable($sh): 쓰지 못한 파일과 까닭이 표준 오류에 있다"
+  chmod 644 "$R"
+  SINK_LAST="skipped: already-posted" run_fence "$sh"
+  assert_eq "$(AT_STATE) $(tail -n 1 "$R")" "있음 skipped: already-posted" "result_unwritable($sh): 쓸 수 있게 된 뒤 다시 돌리면 남긴다"
+
+  # session_folder_unreadable — 세션 폴더를 읽지 못하면 게시하지 않고 아무것도 적지 않는다.
+  fresh_proj; before="$(cksum < "$R")"; chmod 000 "${R%/result.md}"
+  SINK_LAST="posted: x" run_fence "$sh"
+  chmod 755 "${R%/result.md}"
+  assert_eq "$(cat "$SINK_LOG")$(AT_STATE)" "없음" "session_folder_unreadable($sh): sink 를 부르지 않고 자리도 적지 않는다"
+  assert_eq "$(cksum < "$R")" "$before" "session_folder_unreadable($sh): 결과 파일이 그대로다"
+}
+
 # ── refusal_sentence_absent · 생명주기 2 문장 ──────────────────────────────────────
 PUB_BODY="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SKILL")"
 assert_not_contains "$(cat "$SKILL")" "이 실행은 이미 게시 단계를 돌았다" "refusal_sentence_absent: SKILL 에 거절 줄이 없다"
@@ -415,12 +461,26 @@ for sh in $SHELLS; do
   assert_eq "$(grep -cx 'posted: x' "$R")" "0" "M2($sh): 첫 실행의 posted: x 는 결과 파일에 남지 않는다"
 
   case_rerun_cases "$sh"
+  case_publish_at "$sh"
 
   for bad in "<session-id>" "" "../../../x" "short"; do
     fresh_proj
     SINK_LAST="posted: x" run_fence "$sh" "$bad"
-    [ "$RC" -ne 0 ] && ok "E1($sh): 세션 id '${bad}' 면 비0" || no "E1($sh): 세션 id '${bad}' 로 진행했다"
+    assert_eq "$RC $(cat "$T/fence.err")" "1 [quality-gates] 세션 id 가 패턴 밖이다 — 게시하지 않는다" "E1($sh): 세션 id '${bad}' 면 까닭을 대고 1"
     assert_eq "$(cat "$SINK_LOG")" "" "E1($sh): 세션 id '${bad}' 면 sink 를 부르지 않는다"
   done
 done
+
+# ── 게시 스크립트를 잘못 부르면 2 · git 밖이면 1 — 둘 다 sink 를 부르지 않는다 ──
+: > "$SINK_LOG"
+fresh_proj; before="$(cksum < "$R")"
+for args in "" "--session" "$SID" "--session $SID x" "--body-file $SID"; do
+  err="$(cd "$T/proj" && SINK_LAST="posted: x" bash "$FAKE/scripts/run_publish.sh" $args 2>&1)"; rc=$?
+  assert_eq "$rc $(cksum < "$R")$(cat "$SINK_LOG")" "2 $before" "사용법(「${args}」): 2 로 끝나고 아무것도 하지 않는다"
+  assert_contains "$err" "사용: run_publish.sh --session <id>" "사용법(「${args}」): 쓰는 법을 보인다"
+done
+mkdir -p "$T/nogit"
+err="$(cd "$T/nogit" && GIT_CEILING_DIRECTORIES="$T" bash "$FAKE/scripts/run_publish.sh" --session "$SID" 2>&1)"; rc=$?
+assert_eq "$rc $(ls -A "$T/nogit")" "1 " "git 밖: 1 로 끝나고 아무것도 만들지 않는다"
+assert_contains "$err" "[quality-gates] 리포 루트를 못 찾았다 — 게시하지 않는다" "git 밖: 까닭을 낸다"
 finish

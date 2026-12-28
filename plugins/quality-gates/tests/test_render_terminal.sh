@@ -18,17 +18,12 @@ case_table_aligned() {
 }
 
 case_table_aligned
-# 소비자 배선 — quality-pipeline SKILL 본문(머리말 밖)이 render-terminal 을 부르고, `## Final verdict` 절(펜스 밖 헤딩만
-# 절 경계로 센다)이 `table` 을 부른다. 헤딩부터 EOF 까지 읽으면 뒤따르는 `## Publish` 가 만족시킬 수 있어 절 창으로 잰다.
+# 소비자 배선 — quality-pipeline SKILL 의 `## Final verdict` 절(펜스 밖 헤딩만 절 경계로 센다)이 기록 스크립트를 부르고, 그
+# 스크립트가 render-terminal 의 `table` 을 부른다. 헤딩부터 EOF 까지 읽으면 뒤따르는 `## Publish` 가 만족시킬 수 있어 절 창으로 잰다.
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
-BODY="$(awk '/^---[[:space:]]*$/{n++; next} n>=2{print}' "$SKILL")"
-grep -qF 'render-terminal.py' <<<"$BODY" \
-  && ok "render-terminal.py is called from the SKILL body" \
-  || no "render-terminal.py missing from the SKILL body"
 FV="$(awk '/^```/{inf=!inf} !inf && /^## /{f=($0=="## Final verdict")} f' "$SKILL")"
-if grep -qF 'render-terminal.py" table' <<<"$FV"; then
-  ok "Final verdict uses render-terminal.py table"
-else
-  no "Final verdict does not call render-terminal.py table"
-fi
+grep -qF '"$QG/scripts/run_record.sh" ' <<<"$FV" \
+  && ok "Final verdict calls run_record.sh" || no "Final verdict does not call run_record.sh"
+grep -v '^[[:space:]]*#' "$PLUGIN_ROOT/scripts/run_record.sh" | grep -qF 'render-terminal.py" table' \
+  && ok "run_record.sh uses render-terminal.py table" || no "run_record.sh does not call render-terminal.py table"
 finish

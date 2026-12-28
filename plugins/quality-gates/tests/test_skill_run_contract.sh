@@ -140,7 +140,8 @@ assert_eq "$( cd "$T" && PATH="$T/bin:$PATH" CODEX_HOME="$CXH" python3 -I -X utf
   "codex-review: FAILED replaced" "(b3) 앞 실행의 답을 이번 답으로 내지 않는다"
 assert_file_grep "$RDIR/codex/raw-0a1b2c3d.md" '앞 실행의 답' "(b3) 앞 실행의 답은 원문 파일에 남는다(양성 짝)"
 # 남은 폴더를 이번 실행의 것으로 적지 않는다 — 첫 글(codex/prompt.md)이 있을 때만 기록 펜스가 `## codex` 를 쓴다.
-python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" "printf '\\n## 판정" --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d > "$T/rec.sh"
+python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" 'run_record.sh"' --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d > "$T/rec.sh"
+[ -s "$T/rec.sh" ] && ok "(b3) 기록 펜스를 뽑았다" || no "(b3) 기록 펜스가 없다 — 아래가 공허하다"
 for want in 0 1; do
   [ "$want" = 1 ] && echo new > "$RDIR/codex/prompt.md"
   seed_prev 0; printf 'verdict: clean\nqg: clean\n' > "$RDIR/verdict.out"
@@ -212,11 +213,83 @@ nrd="$(grep -c '^RD="\${TOP}/\.claude/quality-gates/<session-id>"$' "$SKILL")"
 unguarded="$(awk '/^RD="\$\{TOP\}\//{ if (prev !~ /^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$/) print NR } {prev=$0}' "$SKILL")"
 assert_eq "$unguarded" "" "M4: 모든 RD 대입 바로 앞 줄이 rev-parse 실패에 exit 1 하는 TOP 가드다"
 # 펜스에서 옮긴 스크립트도 같다 — 작업 트리 루트를 푸는 줄마다 rev-parse 실패에 exit 1 하는 가드가 붙는다. 옮긴 스크립트는 여기에 더한다.
-for moved in run_verdict.sh run_start.sh run_cleanup.sh; do
+for moved in run_verdict.sh run_start.sh run_cleanup.sh run_record.sh run_publish.sh; do
   tops="$(grep -v '^[[:space:]]*#' "$QGP/scripts/$moved" | grep -F -- '--show-toplevel')"
   [ -n "$tops" ] && ok "M4: $moved 가 작업 트리 루트를 푸는 줄을 찾았다" || no "M4: $moved 에 작업 트리 루트를 푸는 줄이 없다"
   assert_eq "$(grep -vE '^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$' <<< "$tops")" "" "M4: $moved 의 그 줄마다 exit 1 하는 가드가 있다"
 done
+
+# ── R: 기록 펜스 — 고칠 목록(표준 입력)과 codex 기록(파일 서술자 3)을 글자 그대로 result.md 에 옮긴다. 하위 폴더에서 bash · zsh 로 돌린다.
+REC="$(python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" 'run_record.sh"')"
+CX_SLOT="$(printf '%s\n' "$REC" | grep '^<' | sed -n 1p)"; FX_SLOT="$(printf '%s\n' "$REC" | grep '^<' | sed -n 2p)"
+RR="$T/rec"; mkdir -p "$RR/repo/sub"; RR="$(cd "$RR" && pwd -P)"
+git -C "$RR/repo" init -q && git -C "$RR/repo" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
+RECD="$RR/repo/.claude/quality-gates/$SID"
+seed_record() {   # 이번 실행의 판정 · 합성 출력 · codex 첫 글이 있는 세션 폴더
+  rm -rf "$RECD" "$RR/rv"; mkdir -p "$RECD/codex" "$RR/rv"
+  printf '# qg result\n' > "$RECD/result.md"; printf 'verdict: clean\nqg: clean\n' > "$RECD/verdict.out"
+  echo prompt > "$RECD/codex/prompt.md"; printf '| 심각도 | 위치 |\n|---|---|\n| CRITICAL | a.py:3 |\n\n꼬리\n' > "$RR/rv/synth.out"
+}
+fill_record() {   # fill_record <codex 기록> <고칠 목록> — 펜스의 자리를 채워 $RR/rec.sh 로 쓴다
+  python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" 'run_record.sh"' --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d \
+    --sub '<Step 3 의 RV 절대 경로>' "$RR/rv" --sub "$CX_SLOT" "$1" --sub "$FX_SLOT" "$2" > "$RR/rec.sh"
+}
+run_record() {   # run_record [셸] — 하위 폴더에서 돌린다. out · err · rc
+  out="$(cd "$RR/repo/sub" && CLAUDE_PLUGIN_ROOT="$QGP" "${1:-bash}" "$RR/rec.sh" 2>"$RR/err")"; rc=$?; err="$(cat "$RR/err")"
+}
+part() { awk -v h="$1" -v e="$2" '$0==h{on=1;next} on&&$0==e{exit} on' "$RECD/result.md"; }   # part <절 머리> <다음 절 머리>
+TRICKY='- IMPORTANT a.py:1 — $(touch pwned) `touch pwned` \n "$HOME" '"'"'x'"'"' %s \
+## 판정
+
+verdict: clean
+QG_FIX_LIST
+끝'
+SHELLS="bash"; command -v zsh >/dev/null 2>&1 && SHELLS="bash zsh"
+for sh in $SHELLS; do
+  seed_record; fill_record "codex: $TRICKY" "$TRICKY"; run_record "$sh"
+  assert_eq "$rc" "0" "record_is_literal($sh): rc 0"
+  assert_eq "$(part '## 고칠 목록' '## 차등 테스트')" "$(printf '\n%s' "$TRICKY")" "record_is_literal($sh): 고칠 목록이 글자 그대로 남는다"
+  assert_eq "$(part '## codex' '## 고칠 목록')" "$(printf '\ncodex: %s' "$TRICKY")" "record_is_literal($sh): codex 기록이 글자 그대로 남는다"
+  [ ! -e "$RR/repo/pwned" ] && [ ! -e "$RR/repo/sub/pwned" ]; assert_eq "$?" 0 "record_is_literal($sh): 안의 명령이 돌지 않는다"
+  assert_eq "$(ls -A "$RR/repo/sub")" "" "record_is_literal($sh): 하위 폴더에서 불러도 거기에 아무것도 만들지 않는다"
+  assert_contains "$out" "qg: clean" "record_is_literal($sh): 끝 표에 판정 줄이 있다"
+  assert_eq "$err" "" "record_is_literal($sh): 표준 오류가 비었다"
+done
+# codex 자리가 없으면(파일 서술자 3 이 닫혔으면) 아무것도 쓰기 전에 멈춘다 — 있으면 위처럼 쓴다. 사용법이 틀려도 같다.
+seed_record; before="$(cksum < "$RECD/result.md")"
+rec_direct() { out="$(cd "$RR/repo" && bash "$QGP/scripts/run_record.sh" "$@" 2>&1)"; rc=$?; }
+rec_direct --session "$SID" --synth "$RR/rv/synth.out" 3<&- <<< "$TRICKY"
+assert_eq "$rc $(cksum < "$RECD/result.md")" "2 $before" "record_no_fd3: codex 자리가 없으면 쓰지 않는다"
+assert_contains "$out" "아무것도 적지 않았다" "record_no_fd3: 적지 않았다고 알린다"
+for args in "" "--session $SID" "--session $SID --synth" "--session short --synth x" "--session ../../../../x --synth x" "--synth x --session $SID" "--session $SID --synth x y"; do
+  rec_direct $args 3</dev/null </dev/null
+  assert_eq "$rc $(cksum < "$RECD/result.md")" "2 $before" "record_usage(「${args}」): 2 로 끝나고 쓰지 않는다"
+done
+# 합성 출력을 읽지 못했으면 「지적」 이 (없음)으로 적히는 것이 지적이 없다는 뜻이 아니라고 알린다. 합성이 없던 실행(--synth "")은 말이 없다.
+UNREAD="합성 출력을 읽지 못했다 — $RR/rv/synth.out"
+seed_record; fill_record "x" "(없음)"; rm -rf "$RR/rv"; run_record
+assert_eq "$rc $(part '## 지적' '## codex' | tr -d '\n')" "0 (없음)" "record_synth_gone: 기록은 끝까지 돈다"
+assert_contains "$err" "$UNREAD" "record_synth_gone: 합성 출력을 읽지 못했다고 알린다"
+seed_record; rec_direct --session "$SID" --synth "" 3</dev/null </dev/null
+assert_eq "$rc $(part '## 지적' '## codex' | tr -d '\n')" "0 (없음)" "record_no_synth: 합성이 없던 실행도 기록한다"
+assert_not_contains "$out" "합성 출력을 읽지 못했다" "record_no_synth: 읽지 못했다고 말하지 않는다"
+if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽고 쓴다)"
+else
+  seed_record; chmod 000 "$RR/rv/synth.out"; run_record
+  assert_contains "$err" "$UNREAD" "record_synth_unreadable: 합성 출력이 있어도 읽지 못하면 알린다"
+  for what in result.md .; do   # 결과 파일을 쓸 수 없다 · 세션 폴더에 닿을 수 없다
+    seed_record; before="$(cksum < "$RECD/result.md")"
+    [ "$what" = . ] && chmod 000 "$RECD" || chmod 444 "$RECD/$what"
+    run_record; chmod 755 "$RECD"
+    assert_eq "$rc $(cksum < "$RECD/result.md")" "1 $before" "record_unwritable($what): 1 로 끝나고 결과 파일이 그대로다"
+    assert_contains "$err" "result.md: Permission denied" "record_unwritable($what): 쓰지 못한 파일과 까닭이 표준 오류에 있다"
+  done
+fi
+# git 밖
+mkdir -p "$RR/nogit"
+out="$(cd "$RR/nogit" && GIT_CEILING_DIRECTORIES="$RR" bash "$QGP/scripts/run_record.sh" --session "$SID" --synth "" 3</dev/null 2>&1 </dev/null)"; rc=$?
+assert_eq "$rc $(ls -A "$RR/nogit")" "1 " "record_outside_git: 1 로 끝나고 아무것도 만들지 않는다"
+assert_contains "$out" "git 리포 밖이다" "record_outside_git: 까닭을 낸다"
 
 # ── F: Final verdict 펜스의 판정 줄 숫자
 FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"

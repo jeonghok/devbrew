@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh
 # test_range_wiring.sh — 범위 모드(range <시작>[..<끝>])가 파이프라인 전체에 이어져 있다(AC21 · AC22).
 #
 # 문면 락은 각 사실이 적힌 절 창 안에서 잰다(제목이 대신 만족시키지 못하게). 끝에서 끝 사슬은
@@ -11,7 +11,7 @@ set -u
   plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
   plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md \
   plugins/quality-gates/README.md \
-  plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh; exit 0; }
+  plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -21,6 +21,7 @@ SF="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md"
 RM="$PLUGIN_ROOT/README.md"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
 START="$PLUGIN_ROOT/scripts/run_start.sh"; CLEAN="$PLUGIN_ROOT/scripts/run_cleanup.sh"
+RECORD="$PLUGIN_ROOT/scripts/run_record.sh"; PUBLISH="$PLUGIN_ROOT/scripts/run_publish.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
@@ -210,21 +211,22 @@ case_text_locks() {
     "판정 스크립트는 「범위 아님」 일 때만 지금 HEAD 를 쓴다"
   assert_not_contains "$(cat "$RVS")" 'range-scope.txt' "판정 스크립트는 범위 파일을 읽지 않는다"
   assert_grep "$FV" '^\| `QG_ARGS_S` [^|]*\| [^|]*리뷰 트리 펜스가 낸 줄 \|' "Final verdict: 범위 모드면 범위 결과 줄을 넣는다"
-  assert_contains "$(printf '%s\n' "$FV" | fence_with "printf '\n## 판정")" "if [ -f \"\$RD/range-scope.txt\" ]; then printf '\n## 범위\n\n'; cat \"\$RD/range-scope.txt\"; fi" "기록 펜스: 범위 모드면 ## 범위 절을 남긴다"
+  assert_contains "$(printf '%s\n' "$FV" | fence_with 'run_record.sh"')" '"$QG/scripts/run_record.sh" --session "<session-id>" ' "기록 펜스를 뽑았다"
+  assert_contains "$(cat "$RECORD")" "if [ -f \"\$RD/range-scope.txt\" ]; then printf '\n## 범위\n\n'; cat \"\$RD/range-scope.txt\"; fi" "기록 스크립트: 범위 모드면 ## 범위 절을 남긴다"
 
   local PB; PB="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK")"
   assert_contains "$PB" '펜스가 sink 를 부르지 않고' "게시: 범위 모드는 달지 않고 공시한다"
-  # 범위 거절은 게시 펜스 하나 안에 있다 — sink 를 부르는 줄 앞(범위 공시 · sink 에 닿지 않음). 결과 파일의 `## 게시` 줄로
+  # 범위 거절은 게시 펜스가 부르는 스크립트 하나 안에 있다 — sink 를 부르는 줄 앞(범위 공시 · sink 에 닿지 않음). 결과 파일의 `## 게시` 줄로
   # 건너뛰는 첫 검사는 없다(R7 §2 — 심은 줄이 게시를 막지 못한다).
-  local pf; pf="$(printf '%s\n' "$PB" | fence_with 'scripts/publish-comment.sh')"
+  local pf; pf="$(printf '%s\n' "$PB" | fence_with 'run_publish.sh"')$(cat "$PUBLISH")"
   local l_rng l_sink
   assert_not_contains "$pf" "grep -qx '## 게시'" "게시 펜스: 결과 파일의 \`## 게시\` 줄로 건너뛰는 첫 검사가 없다"
   l_rng="$(printf '%s\n' "$pf" | grep -nxF 'if [ -f "$D/range-scope.txt" ]; then' | head -n 1 | cut -d: -f1)"
-  l_sink="$(printf '%s\n' "$pf" | grep -nF 'bash "$QG/scripts/publish-comment.sh"' | head -n 1 | cut -d: -f1)"
+  l_sink="$(printf '%s\n' "$pf" | grep -nF 'bash "$HERE/publish-comment.sh"' | head -n 1 | cut -d: -f1)"
   if [ -n "$l_rng" ] && [ -n "$l_sink" ] && [ "$l_rng" -lt "$l_sink" ]; then
     ok "게시 펜스: 범위 거절이 publish-comment.sh 를 부르는 줄 앞에 있다"
   else no "게시 펜스: 범위 거절 위치 (range=$l_rng sink=$l_sink)"; fi
-  assert_eq "$(printf '%s\n' "$PB" | grep -c '범위 모드라 PR 코멘트를 달지 않는다(범위에는')" "2" "게시: 범위 문구는 설명 한 줄 + 게시 펜스 한 줄뿐이다(따로 떨어진 범위 펜스가 없다)"
+  assert_eq "$(printf '%s\n' "$PB" | cat - "$PUBLISH" | grep -c '범위 모드라 PR 코멘트를 달지 않는다(범위에는')" "2" "게시: 범위 문구는 설명 한 줄 + 게시 스크립트 한 줄뿐이다(따로 떨어진 범위 펜스가 없다)"
 
   echo "[문면 — differential-test.md · state-file-format.md]"
   assert_file_grep "$DT" 'scope0=range' "D0: 범위 모드의 기준선은 시작 커밋"
@@ -477,8 +479,8 @@ case_fences_agree() {
   # 게시 펜스(하나뿐) — 플러그인 루트는 sink 호출을 기록하는 대역이다
   mkdir -p "$ROOT/fakeplug/scripts"
   printf '#!/bin/sh\necho called >> "%s"\necho "posted: x"\n' "$ROOT/sink.log" > "$ROOT/fakeplug/scripts/publish-comment.sh"
-  chmod +x "$ROOT/fakeplug/scripts/publish-comment.sh"; : > "$ROOT/sink.log"
-  body="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK" | fence_with 'scripts/publish-comment.sh' \
+  chmod +x "$ROOT/fakeplug/scripts/publish-comment.sh"; cp "$PUBLISH" "$ROOT/fakeplug/scripts/"; : > "$ROOT/sink.log"
+  body="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK" | fence_with 'run_publish.sh"' \
     | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s|\${CLAUDE_PLUGIN_ROOT}|$ROOT/fakeplug|")"
   run_fence "$body"
   assert_eq "$out" "게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)" "게시 펜스: 범위 모드면 범위 공시 줄"

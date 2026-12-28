@@ -55,7 +55,7 @@ case_R24_differential_line_comes_from_the_machine() {
     "R24: SKILL 은 옛 집계 파일을 읽거나 범주 카운트를 다시 세지 않는다(K 는 new_failures: 에서)"
   grep -qF 'diff-test-results.py' "$REF" && ok "R24 양성 짝: 절차가 diff-test-results.py 를 부른다" || no "R24: 절차가 짝짓기를 부르지 않는다"
 }
-# 기록 펜스는 D5 가 세션 폴더에 남긴 사본을 그대로 붙인다(기록이지 판정 입력이 아니다 — 판정 펜스의 재읽기 부재는
+# 기록 펜스가 부르는 스크립트는 D5 가 세션 폴더에 남긴 사본을 그대로 붙인다(기록이지 판정 입력이 아니다 — 판정 펜스의 재읽기 부재는
 # test_e2e_docs.sh 가 잰다). SKILL 펜스에 메모 경로 자리표시가 없다.
 case_differential_copy_and_record_fence() {
   local d5; d5=$(section "$REF" '## D5 짝짓기')
@@ -67,9 +67,10 @@ case_differential_copy_and_record_fence() {
     'rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md"' "D1: 시작에 세션 폴더에 남은 사본을 지운다"
   assert_contains "$(section "$REF" '## D2 후보와 배정')" '"<memo>/not-counted-i1.md"' \
     "D2: 커버리지로 세지 않는 목록을 메모 파일에 쓴다"
-  local fv; fv=$(section "$SKILL" '## Final verdict')
-  assert_contains "$fv" 'cat "$RD/differential.yaml"' "기록 펜스: ## 차등 테스트 에 사본을 그대로 붙인다"
-  assert_contains "$fv" 'cat "$RD/differential-not-counted.md"' "기록 펜스: 커버리지 제외 목록을 덧붙인다"
+  assert_contains "$(section "$SKILL" '## Final verdict')" '"$QG/scripts/run_record.sh" --session "<session-id>" ' "기록 펜스가 기록 스크립트를 부른다"
+  local rec; rec=$(cat "$PLUGIN_ROOT/scripts/run_record.sh")
+  assert_contains "$rec" 'cat "$RD/differential.yaml"' "기록 스크립트: ## 차등 테스트 에 사본을 그대로 붙인다"
+  assert_contains "$rec" 'cat "$RD/differential-not-counted.md"' "기록 스크립트: 커버리지 제외 목록을 덧붙인다"
   local memo_in_fence
   memo_in_fence=$(awk '/^[ \t]*```bash$/{f=1; next} f && /^[ \t]*```$/{f=0} f && /<memo>/{print NR}' "$SKILL")
   assert_eq "$memo_in_fence" "" "K-3: SKILL 의 bash 펜스에 <memo> 자리표시가 없다"
@@ -77,7 +78,7 @@ case_differential_copy_and_record_fence() {
 # R6 — 메모를 지우는 부름(run_cleanup.sh finish)은 기록 펜스 뒤 · 게시 앞에 명시적으로 있고, D8 이 그 자리를 가리킨다.
 case_R6_memo_drop_after_record_before_publish() {
   local rec d8 pub
-  rec=$(grep -n 'differential-not-counted.md"; fi$' "$SKILL" | tail -1 | cut -d: -f1)
+  rec=$(grep -nF '"$QG/scripts/run_record.sh" --session "<session-id>" ' "$SKILL" | tail -1 | cut -d: -f1)
   d8=$(grep -nF '"$QG/scripts/run_cleanup.sh" finish --session "<session-id>" --memo ' "$SKILL" | head -1 | cut -d: -f1)
   pub=$(grep -n '^## Publish$' "$SKILL" | head -1 | cut -d: -f1)
   if [ -n "$rec" ] && [ -n "$d8" ] && [ -n "$pub" ] && [ "$rec" -lt "$d8" ] && [ "$d8" -lt "$pub" ]; then
@@ -266,7 +267,7 @@ case_two_runners_sequential_no_overlap() {
   rm -rf "$T"
 }
 # 기록 펜스를 뽑아 겹침 기록 있음 · 없음으로 돌린다 — `## 차등 테스트` 에 겹침 줄이 하나 · 없다.
-record_fence() { section "$SKILL" '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /## 판정/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}'; }
+record_fence() { section "$SKILL" '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /run_record\.sh/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}'; }
 run_record() {   # run_record <디렉토리> <겹침 기록 내용 | -> [절 머리] [겹침 기록 권한] → 그 디렉토리 result.md 의 그 절(기본 `## 차등 테스트`)을 낸다
   local d="$1" sid=sidrec0001 rd
   mkdir -p "$d"; git -C "$d" init -q && git -C "$d" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
@@ -322,7 +323,7 @@ case_overlap_line_in_state_file_format() {
 #   (1) 기록 펜스를 겹침 기록 있음 · 없음으로 돌려 `## 판정` 절이 같다(겹침 줄은 `## 차등 테스트` 에만 붙는다)
 #   (2) 판정 펜스(final-verdict 표지 사이)와 D5 펜스(차등 결과 줄을 내는 펜스)가 겹침 기록을 이름으로 들지 않는다
 #   (3) scripts/ 아래 전부(하위 폴더 · shared 에서 링크로 싣는 스크립트 포함 — BSD grep -R 은 링크를 따라가지 않아
-#       find -L 로 연다)에서 겹침 기록을 아는 파일은 감싸개(쓴다) · 리뷰 diff 의 상태 파일 거르기 · 준비(앞 실행의 것을 지운다)뿐이다
+#       find -L 로 연다)에서 겹침 기록을 아는 파일은 감싸개(쓴다) · 리뷰 diff 의 상태 파일 거르기 · 기록(위 1 의 펜스가 부른다) · 준비(앞 실행의 것을 지운다)뿐이다
 case_verdict_unchanged_with_overlap() {
   local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$T" ] || { no "mktemp 실패"; return; }
   local a b
@@ -339,7 +340,7 @@ case_verdict_unchanged_with_overlap() {
   assert_not_contains "$vf" 'suite-overlap' "verdict_unchanged_with_overlap: 판정 펜스가 겹침 기록을 읽지 않는다"
   assert_not_contains "$d5" 'suite-overlap' "verdict_unchanged_with_overlap: D5 펜스가 겹침 기록을 읽지 않는다"
   local readers; readers=$(find -L "$PLUGIN_ROOT/scripts" -type f ! -path '*/__pycache__/*' -exec grep -lI 'suite-overlap' {} + 2>/dev/null | sed "s|$PLUGIN_ROOT/||" | LC_ALL=C sort | tr '\n' ' ')
-  assert_eq "$readers" "scripts/review-diff.sh scripts/run_start.sh scripts/with-suite-lock.sh " "verdict_unchanged_with_overlap: scripts/ 아래 전부에서 겹침 기록을 아는 파일은 감싸개(쓴다) · 리뷰 diff 의 상태 파일 거르기 · 준비(지운다)뿐이다 — 판정 · 합성 스크립트는 읽지 않는다"
+  assert_eq "$readers" "scripts/review-diff.sh scripts/run_record.sh scripts/run_start.sh scripts/with-suite-lock.sh " "verdict_unchanged_with_overlap: scripts/ 아래 전부에서 겹침 기록을 아는 파일은 감싸개(쓴다) · 리뷰 diff 의 상태 파일 거르기 · 기록(## 차등 테스트 에 옮긴다) · 준비(지운다)뿐이다 — 판정 · 합성 스크립트는 읽지 않는다"
   assert_eq "$(grep 'suite-overlap' "$PLUGIN_ROOT/scripts/run_start.sh" | cut -c1-9)" "  stale=(" "verdict_unchanged_with_overlap: 준비에서 겹침 기록의 이름은 지우는 목록 한 줄에만 있다"
   rm -rf "$T"
 }

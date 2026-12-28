@@ -171,15 +171,16 @@ else
 
   # 기록 펜스까지 실제로 돌린다. 앞 실행의 차등 사본은 준비 단계(P2)가 지운다 — test_skill_run_contract.sh 가 잰다.
   SED="$SET/.claude/quality-gates/scopeempty01"
-  REC="$(printf '%s\n' "$FV" | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{if(b ~ /printf .\\n## 판정/) printf "%s", b; f=0; next} f{b=b $0 "\n"}')"
+  REC="$(printf '%s\n' "$FV" | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{if(b ~ /run_record\.sh/) printf "%s", b; f=0; next} f{b=b $0 "\n"}')"
   if [ -z "$REC" ]; then
-    no "Final verdict 에 기록 펜스(## 판정)가 없다"
+    no "Final verdict 에 기록 펜스(run_record.sh)가 없다"
   else
     printf -- '---\nsession_id: "scopeempty01"\n---\n\n# qg result\n' > "$SED/result.md"
     # 이 실행의 문서 경로 요약 줄을 result.md 에 남긴다(파일 목록은 싣지 않는다)
     printf 'doc_paths_source: env\ndoc_paths: README*,docs/human/**\nbad_patterns: [x\nexcluded: 2\nkept_model: 1\nexclude\tREADME.md\nexclude\tdocs/human/a.md\nkept\tdocs/human/SKILL.md\n' > "$SED/review-i1.doc-paths"
     printf '.claude/quality-gates/scopeempty01/a\n.claude/quality-gates/scopeempty01/b\n' > "$SED/review-i1.self-state"
-    printf '%s\n' "$REC" | sed -e 's/<session-id>/scopeempty01/g' -e 's|^SYN=.*$|SYN=""|' > "$SET/rec.sh"
+    printf '%s\n' "$REC" | sed -e 's/<session-id>/scopeempty01/g' -e 's|--synth "[^"]*"|--synth ""|' > "$SET/rec.sh"
+    assert_file_grep "$SET/rec.sh" 'run_record\.sh" --session "scopeempty01" --synth "" 3<<' "빈 diff 실행의 기록 부름에는 합성 출력 경로가 비어 있다"
     rco="$(cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/rec.sh" 2>&1)"; rcr=$?
     assert_eq "$rcr" "0" "기록 펜스 rc 0 (빈 diff 실행)"
     res="$(cat "$SED/result.md")"
