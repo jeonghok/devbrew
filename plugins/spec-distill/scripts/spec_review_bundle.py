@@ -15,10 +15,12 @@ team 형식(AC16): 과제 파일(머리 `type: job`)을 받으면 진입 번호 
 neighbors 는 정답 출처가 에픽 묶음 · 과제 파일이 아니거나 그 에픽이 로드맵에 없으면 아무것도 내지 않는다.
 이웃 가운데 읽지 못했거나 세지 못한 것이 있으면 두 형식 모두 「이웃 에픽의 결정」 줄이 「셀 수 없음」 과 그 사유(어느 에픽인지)를
 낸다. 찾은 결정은 그 아래에 그대로 보인다. 알리는 것은 이 확인이 git 에 직접 물어 읽지 못한 것까지고,
-상태 계산이 말없이 넘긴 것은 알리지 못한다.
+상태 계산이 넘긴 것은 알리지 못한다.
 직접 묻는 것은 셋이다 — 상태 계산의 목록에 없는 옛 형식 이웃의 문서(uncounted_neighbors), 이웃의 브랜치 끝(unread_tips — 커밋을
-읽지 못한 끝과, 읽은 자리에 다 들어 있다고 확인되지 않은 끝), 머지된 이웃의 뒤 계획을 찾을 로드맵 사본(unread_later).
-알리지 못한다고 아는 것도 셋이다 — 브랜치가 여럿인 이웃(일부만 머지된 것 포함)은 상태 계산이 고른 한 브랜치의 끝만 읽는다.
+읽지 못한 끝과, 옛 형식에서 origin 끝이 다 들어 있다고 확인되지 않은 로컬 끝), 머지된 이웃의 뒤 계획을 찾을 로드맵 사본(unread_later).
+알리지 못한다고 아는 것은 다섯이다 — 머지된 이웃은 기본 브랜치만 읽어, 머지된 뒤 origin 에 더한 결정은 알리지 못한다.
+형식이 깨진 로드맵 사본에만 적힌 뒤 계획의 브랜치는 찾지 못한다.
+브랜치가 여럿인 이웃(일부만 머지된 것 포함)은 상태 계산이 고른 한 브랜치의 끝만 읽는다.
 권한 때문에 열지 못한 참조 파일은 git 이 오류 없이 없다고 답한다. 머리말이 닫히지 않은 설계문서는 이웃의 것으로 세지 않는다.
 상태 계산이 세지 않았는데 읽히는 문서는 읽지 못한 것이 아니다 — 끝난 에픽인지 확인하지 못했다는 말을 그 이웃의 줄에 적고 결정을 보인다.
 단계를 몰라 읽을 사본을 고르지 못한 이웃은 기본 브랜치의 사본으로 대신 읽지 않는다.
@@ -167,22 +169,18 @@ def _end(git, ref: str) -> tuple:
     return None, "가 있는지 확인하지 못했다(%s)" % git.failures.pop()
 
 
-def unread_tips(git, blocks: list, near: set, team: bool, main, rel: str) -> list:
+def unread_tips(git, blocks: list, near: set, team: bool) -> list:
     """이웃의 브랜치 끝 가운데 읽지 못한 것의 사유. 상태 계산은 커밋을 읽지 못한 끝을 없는 끝으로 친다(두 형식 모두).
-    읽은 자리에 다 들어 있다고 확인되지 않은 끝도 낸다 — 머지된 이웃은 기본 브랜치를 읽고, 옛 형식의 상태 계산은 로컬 끝을 먼저
-    읽는다(team 은 read_tip 이 가른다). 머지된 PR 의 끝 그대로면(squash) 뺀다."""
-    out, heads = [], {r.get("headRefOid") for r in rs.read_pr_cache(git, rel)[0] if r.get("상태") == "머지됨"}
+    옛 형식의 상태 계산은 로컬 끝을 먼저 읽으므로(team 은 read_tip 이 가른다) origin 끝이 그 안에 다 있다고 확인되지 않은 것도 낸다."""
+    out = []
     for b in blocks:
         for st in (b.get("branch_states") or []) if b["id"] in near else []:
             br, tip = st["branch"], st["tip"]
-            (local, local_bad), (remote, remote_bad) = _end(git, "refs/heads/" + br), _end(git, "refs/remotes/origin/" + br)
-            out += ["%s 로컬 %s %s" % (b["id"], br, local_bad)] if local_bad else []
-            out += ["%s origin/%s %s" % (b["id"], br, remote_bad)] if remote_bad else []
-            if b["stage"] == "머지됨":
-                out += ["%s 머지됐다고 보고 기본 브랜치를 읽었다. %s 의 커밋이 거기 다 있다고 확인되지 않았다" % (b["id"], name)
-                        for name, end in (("로컬 " + br, local), ("origin/" + br, remote))
-                        if end and end not in heads and not git.is_ancestor(end, main)]
-            elif not team and remote and tip == b["tip"] and remote != tip and not git.is_ancestor(remote, tip):
+            (_local, local_bad), (remote, remote_bad) = _end(git, "refs/heads/" + br), _end(git, "refs/remotes/origin/" + br)
+            bad = [("로컬 " + br, local_bad), ("origin/" + br, remote_bad)]
+            out += ["%s %s %s" % (b["id"], " · ".join(n for n, w in bad if w == why), why)   # 두 끝의 사유가 같으면 한 번만
+                    for why in dict.fromkeys(w for _n, w in bad if w)]
+            if not team and remote and tip == b["tip"] and remote != tip and not git.is_ancestor(remote, tip):
                 out.append("%s %s 의 로컬 끝을 읽었다. origin/%s 의 커밋이 거기 다 있다고 확인되지 않았다" % (b["id"], br, br))
     return out
 
@@ -294,7 +292,7 @@ def neighbors(bundle: str, root: str) -> list:
     maybe = near | {p["id"] for p in me.get("parallel") or []}
     seen = {b["id"] for b in report["blocks"] if team and b["id"] in near and _tree(b, main)}   # 과제 파일을 읽어 본다
     late, lost = uncounted_neighbors(git, report, main, maybe - seen, os.path.join(root, rel), team)
-    lost = (unread_tips(git, report["blocks"], maybe, team, main, report["roadmap"])
+    lost = (unread_tips(git, report["blocks"], maybe, team)
             + unread_later(git, report["blocks"], near, main, report["roadmap"]) + lost)
 
     def head(dec, unread, none):   # 결정을 찾았어도 읽지 못했거나 세지 못한 이웃이 있으면 그것을 댄다
@@ -311,7 +309,7 @@ def neighbors(bundle: str, root: str) -> list:
             note = _late_note(b, main) if spec in extra else ""
             text = git.blob(tree, spec) if tree else None
             if tree and text is None and _in_tree(git, tree, spec) == "tree":   # 읽지 못한 것이 아니라 결정 기록이 있을 파일이 아니다
-                dec += ["  %s — 산출물이 폴더라 결정을 찾아보지 않았다 — %s" % (b["id"], spec)] if b["id"] in near else []
+                dec.append("  %s — %s 폴더라 결정을 찾아보지 않았다 — %s" % (b["id"], _doc(b["extras"])[1], spec))
                 continue
             if text is None:
                 what = _doc(b["extras"])[0]

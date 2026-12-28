@@ -214,18 +214,6 @@ g add -- "$J2I" && g commit -qm "E2 결정" && g update-ref refs/remotes/origin/
 got="$(nbr_block)"; g fetch -q origin; g checkout -q main
 assert_eq "$(printf '%s\n' "$got" | head -n 1)" "이웃 에픽의 결정" "squash 로 머지된 team 에픽: 머리 줄에 아무것도 붙지 않는다"
 assert_contains "$got" "$(printf '  E2 — %s — 단계는 준비인데 기본 브랜치에 산출물이 있다(끝난 에픽인지 확인하지 못했다)\n    - 결정 · 2026-11-16 · 「표는 하나로 둔다」' "$J2I")" "squash 로 머지된 team 에픽: 결정을 보이고 끝난 에픽인지 모른다는 말은 그 줄에 적는다"
-# 머지된 team 이웃도 기본 브랜치의 과제 파일을 읽는다 — 머지한 뒤 origin 끝에 더한 결정은 거기 없다
-g checkout -q -b feature/tm-e3 main && put "$TM/jobs/E3/design.md" "$(printf -- '---\ntype: design\n---\n\n# 이어 읽기 — 머지된 이웃 픽스처\n')"
-decide E3 '- 결정 · 2026-11-17 · 「머지에 든 결정」'
-g add -- "$J3I" && g commit -qm "E3 설계" && g update-ref refs/remotes/origin/feature/tm-e3 HEAD
-g checkout -q --detach main && g merge -q --no-ff -m "Merge branch 'feature/tm-e3'" feature/tm-e3 && g update-ref refs/remotes/origin/main HEAD
-merged_e3="$(printf '  E3 — %s\n    - 결정 · 2026-11-17 · 「머지에 든 결정」' "$J3I")"
-assert_eq "$(nbr_block)" "$(printf '이웃 에픽의 결정\n%s' "$merged_e3")" "머지된 team 이웃 · 끝이 기본 브랜치에 다 있음: 머리 줄에 아무것도 붙지 않는다"
-assert_eq "$(grep -c '^  이 에픽에 의존: E3 .* — 머지됨 · ' "$T/out.txt")" "1" "양성 대조: E3 는 머지됨이다"
-g checkout -q --detach feature/tm-e3 && decide E3 '- 결정 · 2026-11-18 · 「머지한 뒤의 결정」' && g add -- "$J3I" && g commit -qm "E3 머지 뒤 결정" && g update-ref refs/remotes/origin/feature/tm-e3 HEAD
-g checkout -q --detach origin/main; got="$(nbr_block)"
-assert_eq "$got" "$(printf '이웃 에픽의 결정 — 셀 수 없음: E3 머지됐다고 보고 기본 브랜치를 읽었다. origin/feature/tm-e3 의 커밋이 거기 다 있다고 확인되지 않았다\n%s' "$merged_e3")" "머지된 team 이웃 · origin 끝이 앞섬: 머지 뒤의 결정을 읽지 않았다고 알린다"
-g fetch -q --prune origin; g checkout -q main; g branch -q -D feature/tm-e3
 
 # ── 단순 작업 — 번호 파일이 없는 과제 ───────────────────────────────────────
 printf '오타 하나를 고친다\n' > "$T/said.txt"

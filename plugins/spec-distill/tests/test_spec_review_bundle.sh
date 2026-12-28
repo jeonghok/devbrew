@@ -293,6 +293,10 @@ g checkout -q feature/r12 && g commit -q --allow-empty -m "r12 아직 올리지 
 nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmbehind/R3.md --root "$W")"
 assert_eq "$(nbr_head)" "이웃 에픽의 결정" "로컬이 origin 보다 앞서기만 하면 머리 줄에 아무것도 붙지 않는다"
 # 브랜치 끝의 참조는 있는데 그 커밋을 읽지 못하면 그 끝이 없는 것이 아니다
+g branch -q r12-ahead feature/r12 && g branch -q -f feature/r12 origin/feature/r12
+near_without docs/rmbehind/R3.md "feature/r12"
+assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R12 로컬 feature/r12 · origin/feature/r12 의 커밋을 읽지 못했다" "로컬과 origin 이 같은 손상된 커밋: 두 끝을 한 사유로 댄다"
+g branch -q -f feature/r12 r12-ahead && g branch -q -D r12-ahead
 r12_run() { near_without docs/rmbehind/R3.md "$@"; }
 r12_run "origin/feature/r12"
 assert_contains "$(nbr_head)" "이웃 에픽의 결정 — 셀 수 없음: R12 origin/feature/r12 의 커밋을 읽지 못했다" "origin 끝만 손상(로컬이 앞섬): 로컬만 읽고 끝내지 않는다"
@@ -385,7 +389,7 @@ cell "시작하지 않은 이웃 · 이미 있던 파일 · 읽힘" "$clean" 1
 assert_contains "$nbr" "  R46 — 결정 줄 없음 — docs/nb/brief.md $late46" "시작하지 않은 이웃 · 이미 있던 파일에 결정 줄이 없음: 없다고 하지 않고 그 줄에서 알린다"
 assert_contains "$nbr" "  R46 — $SD/r8-design.md $late46" "시작하지 않은 이웃 · 이미 있던 파일에 결정 줄이 있음: 결정과 함께 그 줄에서 알린다"
 cell "시작하지 않은 이웃 · 이미 있던 파일 둘 · 하나만 못 읽음" "${uncounted}R46 산출물을 읽지 못했다 — docs/nb/brief.md" 1 "main:docs/nb/brief.md"
-# 의존도 겹침도 없이 함께 갈 수 있기만 한 에픽 — 결정 줄이 있을 때만 보인다
+# 의존도 겹침도 없이 함께 갈 수 있기만 한 에픽 — 결정 줄이 있거나 산출물이 폴더일 때만 보인다
 { nb_block R46 없음 없음 | outputs "docs/nb/brief.md, $SD/r8-design.md"; nb_block R3 없음 없음; } | small_roadmap rmcell
 cell "함께 갈 수 있기만 한 에픽 · 읽힘" "$clean" 1
 assert_contains "$nbr" "  R46 — $SD/r8-design.md $late46" "함께 갈 수 있기만 한 에픽: 결정과 함께 그 줄에서 알린다"
@@ -397,25 +401,23 @@ cell "함께 갈 수 있기만 한 에픽 · 못 읽음" "${uncounted}R46 산출
 { nb_block R45 없음 없음; nb_block R46 R45 없음 | outputs "$SD/r8-design.md"; } | cell_map 46
 cell "대기 중인 이웃 · 이미 있던 파일 · 읽힘" "$clean" 1
 assert_contains "$nbr" "  R46 — $SD/r8-design.md — 단계는 대기인데 기본 브랜치에 산출물이 있다$unsure" "대기 중인 이웃 · 이미 있던 파일: 준비일 때와 같은 꼴로 그 줄에서 알린다"
+{ nb_block R46 없음 없음 | outputs docs/nb; nb_block R3 없음 없음; } | small_roadmap rmcell
+cell "함께 갈 수 있기만 한 에픽 · 산출물이 폴더" "$clean" 0
+assert_contains "$nbr" "  R46 — 산출물이 폴더라 결정을 찾아보지 않았다 — docs/nb" "함께 갈 수 있기만 한 에픽 · 산출물이 폴더: 찾아보지 않은 것을 결정 줄이 없다고 하지 않는다"
 # 산출물 칸이 폴더 — 읽지 못한 것이 아니다(시작하지 않은 이웃 · 머지된 이웃)
 nb_block R46 없음 없음 | outputs "docs/nb/" | cell_map 46
 cell "산출물이 폴더 · 시작하지 않은 이웃" "$clean" 0
 assert_contains "$nbr" "  R46 — 산출물이 폴더라 결정을 찾아보지 않았다 — docs/nb/" "산출물이 폴더: 찾아보지 않았다고 그 줄에 적는다"
 nb_block R1 없음 없음 | outputs "$r1doc, docs/nb" | cell_map 1
 cell "산출물 하나가 폴더 · 머지된 이웃" "$clean" 1
-# 머지된 이웃은 기본 브랜치를 읽는다 — 머지한 뒤 브랜치 끝에 더한 결정은 거기 없다
-nb_block R1 없음 없음 | cell_map 1
-g push -q origin feature/r1
-near_without docs/rm/R3.md
-assert_not_contains "$(nbr_head)" "R1 " "머지된 이웃 · origin 끝이 기본 브랜치에 다 있음: 사유가 아니다"
-g checkout -q feature/r1 && spec_with "$SD/r1-design.md" docs/rm/R1.md '- B1 · 결정 · 2026-10-15 · 첫 결정\n- B17 · 결정 · 2026-10-16 · 머지한 뒤에 더했다' && g add -- docs/superpowers && g commit -qm "r1 머지 뒤 결정" && g push -q origin feature/r1
-g checkout -q feature/r3 && g branch -q -f feature/r1 feature/r1~1
-near_without docs/rm/R3.md
-assert_contains "$(nbr_head)" "R1 머지됐다고 보고 기본 브랜치를 읽었다. origin/feature/r1 의 커밋이 거기 다 있다고 확인되지 않았다" "머지된 이웃 · origin 끝이 앞섬: 머지 뒤의 결정을 읽지 않았다고 알린다"
-assert_contains "$nbr" "    - B1 · 결정" "머지된 이웃 · origin 끝이 앞섬: 기본 브랜치에서 읽은 결정은 그대로 보인다"
+# 머지된 이웃도 참조는 있는데 커밋을 읽지 못한 끝은 댄다
+g checkout -q --detach feature/r1 && g commit -q --allow-empty -m "r1 머지 뒤" && g push -q origin HEAD:refs/heads/feature/r1; g checkout -q feature/r3
+near_without docs/rm/R3.md "origin/feature/r1"
+assert_contains "$(nbr_head)" "R1 origin/feature/r1 의 커밋을 읽지 못했다" "머지된 이웃 · origin 끝이 손상: 그 끝을 댄다"
+assert_contains "$nbr" "    - B1 · 결정" "머지된 이웃 · origin 끝이 손상: 기본 브랜치에서 읽은 결정은 그대로 보인다"
 g push -q -f origin feature/r1
-# PR 캐시로 머지됨이라 아는 squash 머지 — 남은 브랜치 끝은 머지된 PR 의 끝이라 기본 브랜치에 없어도 사유가 아니다. 그 뒤에 더한 로컬 커밋은 사유다
-g checkout -q -b feature/r47 main && spec_with "$SD/r47-1.md" docs/rmcell/R47.md '- B47 · 결정 · 2026-10-15 · squash' && g add -- docs/superpowers && g commit -qm "r47" && g push -q origin feature/r47
+# PR 캐시로 머지됨이라 아는 squash 머지 — 남은 로컬이 기본 브랜치에 없는 커밋을 가져도 온전한 레포다. 머리 줄에 아무것도 붙지 않는다
+g checkout -q -b feature/r47 main && spec_with "$SD/r47-1.md" docs/rmcell/R47.md '- B47 · 결정 · 2026-10-15 · squash' && g add -- docs/superpowers && g commit -qm "r47" && g commit -q --allow-empty -m "r47 둘째" && g push -q origin feature/r47
 g checkout -q main && g merge -q --squash feature/r47 && g commit -qm "r47 (#47)" && g push -q origin main; g checkout -q feature/r3
 nb_block R47 없음 없음 | cell_map 47
 mkdir -p "$W/.claude/spec-distill/conductor/rmcell"
@@ -429,10 +431,13 @@ data["PR"].append({"브랜치": "feature/r47", "번호": "#47", "상태": "머�
 data[cs.EPIC_PR].append({"에픽": "R47", "브랜치": "feature/r47", "번호": "#47", "적은 때": "2026-10-20 10:00", "쓴 세션": "session-aaaa1111"})
 open(sys.argv[2], "w", encoding="utf-8").write(cs.render_machine("docs/rmcell/roadmap.md", data))
 PY
-cell "squash 로 머지된 이웃 · 남은 브랜치가 PR 의 끝 그대로" "$clean" 1
-assert_grep "$nbr" '^  의존: R47 이웃 R47 — 머지됨 · ' "양성 대조: PR 캐시로 머지됨이다"
-g checkout -q feature/r47 && g commit -q --allow-empty -m "r47 머지 뒤" && g checkout -q feature/r3
-cell "squash 로 머지된 이웃 · 로컬에 머지 뒤의 커밋" "${uncounted}R47 머지됐다고 보고 기본 브랜치를 읽었다. 로컬 feature/r47 의 커밋이 거기 다 있다고 확인되지 않았다" 1
+merged47='^  의존: R47 이웃 R47 — 머지됨 · '
+g branch -q -f feature/r47 origin/feature/r47~1
+cell "squash 로 머지된 이웃 · 로컬이 PR 의 끝보다 뒤처짐" "$clean" 1
+assert_grep "$nbr" "$merged47" "양성 대조: 로컬이 뒤처져도 PR 캐시로 머지됨이다"
+g checkout -q -B feature/r47 origin/feature/r47 && g merge -q --no-ff -m "기본 브랜치를 합친다" main; g checkout -q feature/r3
+cell "squash 로 머지된 이웃 · 남은 로컬에 기본 브랜치를 합침" "$clean" 1
+assert_grep "$nbr" "$merged47" "양성 대조: 기본 브랜치를 합쳐도 PR 캐시로 머지됨이다"
 rm -rf "$W/.claude/spec-distill/conductor/rmcell"
 # 머지된 이웃의 뒤 계획 브랜치는 자기 로드맵 사본에만 적혀 있다 — 사본을 읽지 못하면 그 브랜치가 없는 것이 아니다
 nb_block R1 없음 없음 | cell_map 1; g checkout -q -b feature/r1b main
