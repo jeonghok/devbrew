@@ -4180,3 +4180,32 @@ OQ3: 눌러 보는 시험을 지금 할지 화면을 만들 때 할지 · 추천
 - 포화 판정 1: 아직 — 빈 곳 4개
 - 포화 판정 2: 아직 — 빈 곳 5개
 - 포화 판정 2: 사용자 판단 포화(@S28) — 반복 빈 곳
+
+## 분해안
+
+| 번호 | 이름 | 종류 | 의도 | 범위 | 의존 | 브랜치 | 경로 예약 | 배정 번호 | 받는 것 | 넘기는 것 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 새 플러그인 | 묶음 | 아키텍처와 기술 스택을 조사하고 비교해 정하고, 그 결과를 지도 하나로 남겨 사용자와 에이전트가 같이 보게 한다 | 한다 코드가 있으면 탐색해 전체 지도와 모듈 안쪽 그림을 그린다 · 새 프로젝트면 조사하고 후보를 비교해 정한다 · 늘 읽는 글과 모듈의 계약을 둔다 · 불러서 지도를 펴고 코드와 견주고 계약을 연다 · 의도 맞추기나 로드맵으로 넘어간다(spec-distill 이 있으면 부르고 없으면 알린다) · devbrew 와 빈 프로젝트에서 시험한다 / 안 한다 spec-distill 과 Lookout 을 고치기 | 없음 | feature/project-start-plugin | .claude-plugin/marketplace.json, README.md, shared/tests/test_switch_tables.sh, shared/tests/test_check_deps.sh, shared/entry/check_invocation_surface.py | C1, C2, C3, C4, C5, C6, D2, D3, D4, D7, D8, D9, D10, D11, D12, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, OQ1, OQ2, OQ4, OQ5, OQ6, OQ7, OQ9, OQ10, OQ11, OQ12, OQ13, OQ14, OQ15, RC5, RC14, RC15, RC16, RC19, RC22, RC23, RC25, RC38, RC42, RC43, RC47, RC48, RC49, ST1, «repo», «diagram-design», «likec4», «wayfinder», «the-architect», «cc-best», «cc-memory», «cc-plugin-deps», «drift-study», «pr-docs-study», «diagram-study», «c4», K1, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, S1, S2, S3, S4, S7, S8, S9, S10, S11, S12, S13, S14, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30, S31 | artifact-dashboard 로드맵의 E3 설계가 정한 mermaid 목록과 그림을 견주는 방식(그 구현을 기다리지 않는다) | 지도의 자리와 mermaid 목록의 형식 · 모듈 이름 · 모듈 이름표가 붙은 그림 파일 · 지도를 펴고 견주고 계약을 여는 부르는 이름 |
+| E2 | spec-distill 과 잇기 | 묶음 | 로드맵과 설계가 전체 지도에서 시작하고 같은 모듈 이름을 쓰게 한다 | 한다 로드맵 잡기가 새 플러그인을 불러 지도를 펴고 바꿀 모듈을 짚고 코드와 견준다 · 에픽마다 닿는 모듈을 지도의 이름으로 적는다 · 로드맵과 설계가 짚은 모듈의 계약을 연다 / 안 한다 막힘 — artifact-dashboard 로드맵의 E3 머지가 나올 때까지 시작하지 않는다 · 지도의 형식 바꾸기 · Lookout 화면 | E1 | feature/project-map-in-roadmap | 없음 | C1, C2, C3, D6, D13, D17, D19, D20, D22, D23, OQ9, OQ10, RC19, RC22, RC23, RC42, RC49, «repo», K2, K4, K5, K10, S1, S6, S15, S22, S24, S26, S29, S30 | E1 의 지도 형식 · 모듈 이름 · 부르는 이름 · artifact-dashboard 로드맵의 E3 가 머지한 로드맵 도표 | 에픽과 모듈을 잇는 이름 칸 |
+| E4 | Lookout 화면 | 묶음 | 지도를 herdr 의 Lookout 에서 늘 보고 모듈을 눌러 들어가게 한다 | 한다 전체 지도 화면과 모듈 안쪽 그림 화면을 더한다 · 모듈을 눌러 들어가고 가리키는 글을 복사한다 · git 에서 계산한 진행 상태를 모듈 위에 보인다 / 안 한다 막힘 — artifact-dashboard 로드맵의 E3 머지가 나올 때까지 시작하지 않는다 · 화면에서 세션에 글을 직접 보내기 · 그림을 새로 그리기 | E1, E2 | feature/lookout-project-map | 없음 | C1, C3, D5, D7, D12, D22, OQ3, OQ8, OQ9, RC3, RC34, RC35, RC36, RC37, RC39, RC40, RC41, RC47, «repo», «likec4», K8, S1, S5, S7, S14, S28, S29 | E1 의 지도 목록과 이름표가 붙은 그림 파일 · E2 의 에픽과 모듈을 잇는 이름 칸 · artifact-dashboard 로드맵의 E3 가 머지한 그림을 화면에 싣는 길 | 없음 |
+
+고친 횟수: 0
+승인: 「승인 (추천)」
+
+번호 E3 은 비웠다. 결과물에서 「E3」 은 artifact-dashboard 로드맵의 도표 작업을 가리킨다.
+
+경로 예약의 근거:
+- E1 · .claude-plugin/marketplace.json · `plugins` 목록에 새 플러그인을 더한다
+- E1 · README.md · 플러그인 표(33행 부근)에 한 줄을 더한다
+- E1 · shared/tests/test_switch_tables.sh · 「A. tables_readable」 절의 `len(plugins) == 2` — 진입 검사를 둔 플러그인 수(RC25)
+- E1 · shared/tests/test_check_deps.sh · 10행 `PLUGINS` 와 36행 부근의 의존 목록
+- E1 · shared/entry/check_invocation_surface.py · 28행 부근의 진입 skill 목록
+- E1 · 새 플러그인 폴더는 이름이 정해지지 않아(OQ9) 예약에 적지 못했다. 이름이 정해지면 더한다
+- E2 · E4 · 막힌 에픽이라 고칠 자리를 열지 않았다
+
+## 생성 기록
+
+- docs/superpowers/roadmaps/2026-12-28-project-foundation-brief/E1.md
+- docs/superpowers/roadmaps/2026-12-28-project-foundation-brief/E2.md
+- docs/superpowers/roadmaps/2026-12-28-project-foundation-brief/E4.md
+- docs/superpowers/roadmaps/2026-12-28-project-foundation-brief/roadmap.md
