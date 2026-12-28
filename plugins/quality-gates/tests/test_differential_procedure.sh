@@ -74,18 +74,22 @@ case_differential_copy_and_record_fence() {
   memo_in_fence=$(awk '/^[ \t]*```bash$/{f=1; next} f && /^[ \t]*```$/{f=0} f && /<memo>/{print NR}' "$SKILL")
   assert_eq "$memo_in_fence" "" "K-3: SKILL 의 bash 펜스에 <memo> 자리표시가 없다"
 }
-# R6 — 메모 지우기(D8)는 기록 펜스 뒤 · 게시 앞에 명시적으로 있다.
+# R6 — 메모를 지우는 부름(run_cleanup.sh finish)은 기록 펜스 뒤 · 게시 앞에 명시적으로 있고, D8 이 그 자리를 가리킨다.
 case_R6_memo_drop_after_record_before_publish() {
   local rec d8 pub
   rec=$(grep -n 'differential-not-counted.md"; fi$' "$SKILL" | tail -1 | cut -d: -f1)
-  d8=$(grep -n '^Then run D8' "$SKILL" | head -1 | cut -d: -f1)
+  d8=$(grep -nF '"$QG/scripts/run_cleanup.sh" finish --session "<session-id>" --memo ' "$SKILL" | head -1 | cut -d: -f1)
   pub=$(grep -n '^## Publish$' "$SKILL" | head -1 | cut -d: -f1)
   if [ -n "$rec" ] && [ -n "$d8" ] && [ -n "$pub" ] && [ "$rec" -lt "$d8" ] && [ "$d8" -lt "$pub" ]; then
-    ok "R6: D8 이 기록 펜스($rec) 뒤 · Publish($pub) 앞($d8)에 있다"
+    ok "R6: 메모를 지우는 펜스가 기록 펜스($rec) 뒤 · Publish($pub) 앞($d8)에 있다"
   else
-    no "R6: D8 위치 (기록=$rec D8=$d8 Publish=$pub)"
+    no "R6: 메모를 지우는 펜스의 위치 (기록=$rec 지우기=$d8 Publish=$pub)"
   fi
-  assert_contains "$(section "$REF" '## D8 실행 끝 — 메모 지우기')" '"$QG/scripts/qg-worktree.sh" memo-drop "<memo>"' "D8 이 memo-drop 을 부른다"
+  assert_contains "$(cat "$PLUGIN_ROOT/scripts/run_cleanup.sh")" '"$HERE/qg-worktree.sh" memo-drop "$MEMO"' "그 스크립트가 memo-drop 을 부른다"
+  d8=$(section "$REF" '## D8 실행 끝 — 메모 지우기')
+  assert_contains "$d8" '`## Final verdict` 「실행 임시 폴더 지우기」 펜스' "D8 이 지우는 펜스를 가리킨다"
+  assert_contains "$d8" '`--memo`' "D8 이 메모 경로를 넣을 자리를 말한다"
+  assert_eq "$(grep -c '^\*\*실행 임시 폴더 지우기\.\*\*' "$SKILL")" "1" "D8 이 가리키는 문단이 SKILL 에 하나 있다"
 }
 # SKILL 의 차등 절은 reference 를 읽고, 실행이 끝날 때 메모를 지우라고 말한다.
 case_skill_section_wires_the_reference() {
@@ -318,7 +322,7 @@ case_overlap_line_in_state_file_format() {
 #   (1) 기록 펜스를 겹침 기록 있음 · 없음으로 돌려 `## 판정` 절이 같다(겹침 줄은 `## 차등 테스트` 에만 붙는다)
 #   (2) 판정 펜스(final-verdict 표지 사이)와 D5 펜스(차등 결과 줄을 내는 펜스)가 겹침 기록을 이름으로 들지 않는다
 #   (3) scripts/ 아래 전부(하위 폴더 · shared 에서 링크로 싣는 스크립트 포함 — BSD grep -R 은 링크를 따라가지 않아
-#       find -L 로 연다)에서 겹침 기록을 아는 파일은 감싸개(쓴다)와 리뷰 diff 의 상태 파일 거르기뿐이다
+#       find -L 로 연다)에서 겹침 기록을 아는 파일은 감싸개(쓴다) · 리뷰 diff 의 상태 파일 거르기 · 준비(앞 실행의 것을 지운다)뿐이다
 case_verdict_unchanged_with_overlap() {
   local T; T=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$T" ] || { no "mktemp 실패"; return; }
   local a b
@@ -335,7 +339,8 @@ case_verdict_unchanged_with_overlap() {
   assert_not_contains "$vf" 'suite-overlap' "verdict_unchanged_with_overlap: 판정 펜스가 겹침 기록을 읽지 않는다"
   assert_not_contains "$d5" 'suite-overlap' "verdict_unchanged_with_overlap: D5 펜스가 겹침 기록을 읽지 않는다"
   local readers; readers=$(find -L "$PLUGIN_ROOT/scripts" -type f ! -path '*/__pycache__/*' -exec grep -lI 'suite-overlap' {} + 2>/dev/null | sed "s|$PLUGIN_ROOT/||" | LC_ALL=C sort | tr '\n' ' ')
-  assert_eq "$readers" "scripts/review-diff.sh scripts/with-suite-lock.sh " "verdict_unchanged_with_overlap: scripts/ 아래 전부에서 겹침 기록을 아는 파일은 감싸개(쓴다)와 리뷰 diff 의 상태 파일 거르기뿐이다 — 판정 · 합성 스크립트는 읽지 않는다"
+  assert_eq "$readers" "scripts/review-diff.sh scripts/run_start.sh scripts/with-suite-lock.sh " "verdict_unchanged_with_overlap: scripts/ 아래 전부에서 겹침 기록을 아는 파일은 감싸개(쓴다) · 리뷰 diff 의 상태 파일 거르기 · 준비(지운다)뿐이다 — 판정 · 합성 스크립트는 읽지 않는다"
+  assert_eq "$(grep 'suite-overlap' "$PLUGIN_ROOT/scripts/run_start.sh" | cut -c1-9)" "  stale=(" "verdict_unchanged_with_overlap: 준비에서 겹침 기록의 이름은 지우는 목록 한 줄에만 있다"
   rm -rf "$T"
 }
 # 앞 실행이 남긴 겹침 기록은 다음 실행의 P2 가 지운다 · 잠금 자리 파일은 setup 이 다시 쓴다.

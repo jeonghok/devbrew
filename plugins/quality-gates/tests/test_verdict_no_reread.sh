@@ -639,9 +639,10 @@ case_differential_line_producers() {
 case_scope_e2e_producers() {
   local out
   local tree
-  tree=$(awk '/^\*\*P2b — /{f=1} /^\*\*P3 — /{f=0} f' "$SKILL" | fence_with 'review_tree:')
-  assert_eq "$(printf '%s\n' "$tree" | tail -n 1)" "printf 'qg-verdict-args: --sha %s\\n' \"\$(git rev-parse --short \"\$(sed -n 's/^end: //p' \"\$RS\")\")\"" \
-    "범위 결과 줄: 리뷰 트리 펜스의 마지막 줄이 끝 커밋의 짧은 이름을 낸다"
+  tree=$(awk '/^\*\*P2b — /{f=1} /^\*\*P3 — /{f=0} f' "$SKILL" | fence_with 'run_start.sh" review-tree')
+  assert_eq "$(printf '%s\n' "$tree" | tail -n 1)" '"$QG/scripts/run_start.sh" review-tree --session "<session-id>"' "범위 결과 줄: 리뷰 트리 펜스가 run_start.sh 를 부르고 끝난다"
+  assert_eq "$(awk '/^make_review_tree\(\) \{$/{f=1;next} f&&/^}$/{exit} f' "$PLUGIN_ROOT/scripts/run_start.sh" | tail -n 1)" "  printf 'qg-verdict-args: --sha %s\\n' \"\$(git rev-parse --short \"\$(sed -n 's/^end: //p' \"\$rs\")\")\"" \
+    "범위 결과 줄: 그 부름의 마지막 줄이 끝 커밋의 짧은 이름을 낸다"
   local e6
   e6=$(section "$SKILL" '## e2e' | fence_with 'qg-verdict-args: --e2e')
   assert_eq "$e6" "printf 'qg-verdict-args: --e2e %s%s\\n' '<e2e 칸>' '<뒤집음>'" "e2e 결과 줄 펜스(E6)"

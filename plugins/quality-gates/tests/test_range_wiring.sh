@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh
 # test_range_wiring.sh — 범위 모드(range <시작>[..<끝>])가 파이프라인 전체에 이어져 있다(AC21 · AC22).
 #
 # 문면 락은 각 사실이 적힌 절 창 안에서 잰다(제목이 대신 만족시키지 못하게). 끝에서 끝 사슬은
@@ -11,7 +11,7 @@ set -u
   plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
   plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md \
   plugins/quality-gates/README.md \
-  plugins/quality-gates/scripts/run_verdict.sh; exit 0; }
+  plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -20,6 +20,7 @@ DT="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 SF="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md"
 RM="$PLUGIN_ROOT/README.md"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
+START="$PLUGIN_ROOT/scripts/run_start.sh"; CLEAN="$PLUGIN_ROOT/scripts/run_cleanup.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
@@ -134,14 +135,14 @@ case_text_locks() {
   [ -n "$P2B" ] && ok "P2b 창이 있다(양성 짝)" || no "P2b 창이 없다 — 아래 단언이 공허하다"
   assert_contains "$P2B" '범위를 풀지 못했다' "P2b: 못 풀면 판정 없이 멈추는 줄"
   assert_contains "$P2B" '리뷰 범위를 알린다 — 시작 커밋(`start:`)과 끝 커밋(`end:`)' "P2b: 풀리면 범위(시작 · 끝 커밋)를 알린다"
-  assert_contains "$(awk '/^\*\*P2 — /{f=1} /^\*\*P2b — /{f=0} f && /^rm -f /' "$SK")" '"$RD/range-scope.txt"' "P2 가 앞 실행의 range-scope.txt 를 지운다"
+  assert_contains "$(grep '^  stale=(' "$START")" '"$RD/range-scope.txt"' "P2 가 앞 실행의 range-scope.txt 를 지운다"
 
   # 리뷰어가 읽는 트리 — 범위 모드의 리뷰어 · codex · 재비판은 끝 커밋을 읽는다.
-  assert_contains "$(awk '/^\*\*P2 — /{f=1} /^\*\*P2b — /{f=0} f && /^rm -f /' "$SK")" '"$RD/review-tree.txt"' "P2 가 앞 실행의 review-tree.txt 를 지운다"
+  assert_contains "$(grep '^  stale=(' "$START")" '"$RD/review-tree.txt"' "P2 가 앞 실행의 review-tree.txt 를 지운다"
   assert_contains "$P2B" '리뷰어가 끝 커밋의 임시 트리를 읽는다는 것' "P2b: 범위 줄이 리뷰어가 읽는 트리(늘 끝 커밋의 임시 트리)를 밝힌다"
   # 보안 — head_is_end 로 갈라 체크아웃을 넘기던 지름길이 없다(펜스 본문 · SKILL 전체). 양성 짝은 case_review_tree 의 「리뷰 트리 펜스를 뽑았다」.
-  assert_not_contains "$(printf '%s\n' "$P2B" | fence_with 'review_tree:')" 'head_is_end' "P2b 리뷰 트리 펜스: head_is_end 로 갈라지지 않는다"
-  assert_eq "$(grep -c 'review_tree: checkout' "$SK")" "0" "SKILL: 지금 체크아웃을 리뷰 트리로 내는 갈래가 없다"
+  assert_not_contains "$(printf '%s\n' "$P2B" | fence_with 'run_start.sh" review-tree')$(cat "$START")" 'head_is_end' "P2b 리뷰 트리 펜스와 그 스크립트: head_is_end 로 갈라지지 않는다"
+  assert_eq "$(cat "$SK" "$START" | grep -c 'review_tree: checkout')" "0" "SKILL · run_start.sh: 지금 체크아웃을 리뷰 트리로 내는 갈래가 없다"
   assert_contains "$P2B" '범위 모드는 늘 끝 커밋의 임시 트리를 하나 만들어 그 경로를 `project_dir` 로 쓴다 — 지금 체크아웃이 범위 끝이어도(`head_is_end: yes`) 그렇다.' "P2b: 체크아웃이 끝이어도 임시 트리(규칙 줄)"
   assert_contains "$P2B" '- `review_tree: <경로>` 의 그 경로가 이 실행의 `project_dir` 이다' "P2b: 임시 트리 경로가 project_dir 가 된다(규칙 줄)"
   assert_contains "$P2B" '지금 체크아웃으로 대신하지 않는다' "P2b: 트리를 못 만들면 체크아웃으로 대신하지 않는다(규칙 줄)"
@@ -153,7 +154,8 @@ case_text_locks() {
     "Step 3: 모든 dispatch 의 PROJECT_DIR 는 범위 모드의 리뷰 트리 경로"
   assert_contains "$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### Step 4 /{exit} f' "$SK")" '`<project_dir>` = Step 3 의 `PROJECT_DIR`' "Step 3.5: 재비판의 project_dir 도 리뷰 트리"
   # 지우기 실패 안내 — 세션 정리(qg-gc.py)는 worktrees/ 를 건드리지 않는다. 거짓 약속이 없고, 강제로 지우는 명령을 권하지 않는다(실제로 돌린 짝은 case_review_tree 에).
-  local RMF; RMF="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SK" | fence_with 'review-tree.txt')"
+  local RMF; RMF="$(cat "$CLEAN")"
+  assert_contains "$RMF" '리뷰 트리를 지우지 못했다' "지우기 실패 안내가 있다(양성 짝)"
   assert_not_contains "$RMF" '세션 정리가 회수' "Final verdict: 지우기 실패 안내가 세션 정리가 회수한다고 약속하지 않는다"
   assert_not_contains "$(cat "$SK" "$RM" "$SF")" '오래된 세션 정리가 회수' "SKILL · README · state-file-format: 리뷰 트리를 세션 정리가 회수한다는 문장이 없다"
   assert_not_contains "$RMF" 'git worktree remove --force' "Final verdict: 실패 안내가 강제로 지우는 명령을 권하지 않는다"
@@ -245,8 +247,8 @@ case_review_tree() {
   }
   local P2B; P2B="$(awk '/^\*\*P2b — /{f=1} /^\*\*P3 — /{f=0} f' "$SK")"
   p2b="$(printf '%s\n' "$P2B" | fence_with 'resolve-range.sh')"
-  tree="$(printf '%s\n' "$P2B" | fence_with 'review_tree:' | LC_ALL=C sed "s/<session-id>/$sid/g")"
-  rmf="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SK" | fence_with 'review-tree.txt' | LC_ALL=C sed "s/<session-id>/$sid/g")"
+  tree="$(printf '%s\n' "$P2B" | fence_with 'run_start.sh" review-tree' | LC_ALL=C sed "s/<session-id>/$sid/g")"
+  rmf="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SK" | fence_with 'run_cleanup.sh" finish' | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e 's/<메모 경로 · 없음 · 모름>/없음/')"
   [ -n "$tree" ] && ok "P2b 의 리뷰 트리 펜스를 뽑았다" || no "P2b 에 리뷰 트리 펜스(review_tree:)가 없다"
   [ -n "$rmf" ] && ok "Final verdict 의 리뷰 트리 지우기 펜스를 뽑았다" || no "Final verdict 에 리뷰 트리 지우기 펜스가 없다"
 
@@ -313,6 +315,7 @@ case_review_tree() {
   mkdir -p "$ROOT/swap/scripts"
   printf '#!/bin/bash\nout=$("%s" "$@"); rc=$?\n[ "$1" != create-head ] || [ "$rc" != 0 ] || printf "gitdir: %%s\\n" "%s" > "$out/.git"\n[ -z "$out" ] || printf "%%s\\n" "$out"\nexit "$rc"\n' \
     "$PLUGIN_ROOT/scripts/qg-worktree.sh" "$A/.git" > "$ROOT/swap/scripts/qg-worktree.sh"; chmod +x "$ROOT/swap/scripts/qg-worktree.sh"
+  cp "$START" "$ROOT/swap/scripts/"
   printf '%s\n' "$tree" > "$ROOT/rt.sh"
   out=$(cd "$R" && CLAUDE_PLUGIN_ROOT="$ROOT/swap" bash "$ROOT/rt.sh" 2>"$ROOT/rt.err"); rc=$?
   assert_eq "$rc" "6" "지우기가 거절돼도 6 으로 멈춘다"
@@ -448,8 +451,9 @@ case_fences_agree() {
   assert_grep "$out" '^1$' "D2 펜스: 분모는 끝 커밋 트리의 테스트 수(1)"
   assert_contains "$out" 'total rc=0' "D2 펜스: total rc=0"
 
-  local line; line="$(awk '/^\*\*P2b — /{f=1} /^\*\*P3 — /{f=0} f' "$SK" | fence_with 'review_tree:' | tail -n 1)"
-  run_fence "RS=\"$F\"; $line"
+  run_fence "$(awk '/^\*\*P2b — /{f=1} /^\*\*P3 — /{f=0} f' "$SK" | fence_with 'run_start.sh" review-tree' | LC_ALL=C sed "s/<session-id>/$sid/g")"
+  (cd "$R" && bash "$PLUGIN_ROOT/scripts/qg-worktree.sh" remove "$(cat "$D/review-tree.txt")" >/dev/null 2>&1)
+  out="$(printf '%s\n' "$out" | tail -n 1)"
   assert_eq "$out" "qg-verdict-args: --sha $(git -C "$R" rev-parse --short "$E")" "판정 커밋: 범위 결과 줄은 끝 커밋이다(체크아웃은 시작 커밋)"
   assert_not_contains "$out" "$(git -C "$R" rev-parse --short HEAD)" "판정 커밋: 범위 결과 줄은 지금 체크아웃(시작 커밋)이 아니다(양성 짝)"
   # 그 줄을 판정 펜스 셋에 넣는다 — 판정 줄의 커밋은 끝 커밋이고, 줄을 잃으면 셋 다 판정 없이 멈춘다(체크아웃으로 대신하지 않는다)

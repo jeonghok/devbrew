@@ -341,17 +341,4 @@ python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis
 
 ## D8 실행 끝 — 메모 지우기
 
-파이프라인이 어느 경로로 끝나든(최종 판정 · 중단) 마지막에 메모를 지운다(R6). 최종 판정으로 끝나면 SKILL 의
-`## Final verdict` 기록 펜스 바로 뒤, 게시 앞이다 — 기록은 메모가 아니라 세션 폴더의 사본을 읽는다.
-어느 경로든 SKILL 의 「실행 임시 폴더 지우기」 펜스 앞에 돈다 — 메모가 그 폴더 안에 있고, 이 펜스가 그 폴더의 기록(`run-tmp.txt`)을 읽는다:
-
-```bash
-QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-RVP="$(head -n 1 "$RD/run-tmp.txt" 2>/dev/null)"
-if [ -d "$RVP" ]; then TMPDIR="$RVP" "$QG/scripts/qg-worktree.sh" memo-drop "<memo>"
-elif [ -e "<memo>" ]; then echo "[quality-gates] 메모를 지우지 않았다: <memo> — 실행 임시 폴더를 찾지 못했다(${RD}/run-tmp.txt 의 첫 줄: ${RVP:-읽은 값 없음})" >&2; exit 2; fi
-```
-
-exit 2 면 stderr 를 그대로 보이고 실행은 이어 간다.
+파이프라인이 어느 경로로 끝나든(최종 판정 · 중단) 메모는 SKILL 의 `## Final verdict` 「실행 임시 폴더 지우기」 펜스가 지운다(R6) — 그 펜스의 `--memo` 에 D0 이 낸 메모 경로를 넣는다.

@@ -592,12 +592,12 @@ case_grammar_covers_state_file_format() {
   assert_eq "$(field files "$OUT")" 0 "리뷰 대상으로 새 나간 산출물 없음"
 }
 
-# 락 — SKILL.md Preflight P2 가 매 실행 지우는 세션 파일 이름 전부를 문법이 받는다. 이름은 P2 의 `rm -f` 줄에서
-# 도출한다 — 새 세션 파일을 P2 에 더하고 state-file-format.md 목록 · 문법에 빠뜨리면 여기서 빨개진다.
+# 락 — SKILL.md Preflight P2 가 매 실행 지우는 세션 파일 이름 전부를 문법이 받는다. 이름은 P2 가 부르는 run_start.sh 의
+# 지우는 목록에서 도출한다 — 새 세션 파일을 P2 에 더하고 state-file-format.md 목록 · 문법에 빠뜨리면 여기서 빨개진다.
 case_grammar_covers_p2_names() {
   echo "[문법이 P2 의 지우기 목록을 전부 받는다]"
   local P2RM names n
-  P2RM="$(grep -m 1 '^rm -f "\$RD/differential.yaml"' "$PLUGIN_DIR/skills/quality-pipeline/SKILL.md")"
+  P2RM="$(grep -m 1 '^  stale=("\$RD/differential.yaml"' "$PLUGIN_DIR/scripts/run_start.sh")"
   names=$(printf '%s\n' "$P2RM" | grep -oE '"\$RD/[^"]+"' | sed 's/^"\$RD\///; s/"$//' | sort -u)
   n=$(printf '%s\n' "$names" | grep -c .)
   [ "$n" -ge 15 ] && ok "P2 의 지우기 목록을 읽었다($n 개)" || no "P2 의 지우기 목록이 비었거나 짧다($n 개) — 앵커가 죽었다"

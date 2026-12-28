@@ -14,7 +14,7 @@ REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$REPO/shared/tests/assert.sh"
 SKILLF="$REPO/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 QGP="$REPO/plugins/quality-gates"
-P2_MARK='"$QG/scripts/setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit'
+P2_MARK='"$QG/scripts/run_start.sh" open --session "<session-id>" -- $ARGUMENTS'
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/qg-reclaim-test.XXXXXX")" && T="$(cd "$T" && pwd -P)" && [ -n "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT

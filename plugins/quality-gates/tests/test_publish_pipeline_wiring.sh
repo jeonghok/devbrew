@@ -250,9 +250,9 @@ assert_contains "$LC2" '`## 게시` 는 하나뿐이다 — 다시 돌리면 펜
 assert_not_contains "$LC2" "이미 게시 단계를 돌았다" "생명주기 2: 옛 거절 줄이 없다"
 assert_contains "$LC2" "publish-at.txt" "생명주기 2: 게시 절 자리 파일을 밝힌다"
 
-# ── P2 산문 — 매 실행이 지우고 시작하는 파일의 산문 목록이 P2 의 `rm -f` 목록과 같은 이름을 모두 밝힌다 ──
+# ── P2 산문 — 매 실행이 지우고 시작하는 파일의 산문 목록이 run_start.sh 의 지우는 목록과 같은 이름을 모두 밝힌다 ──
 # (게시 절 자리 파일 publish-at.txt 가 `rm -f` 에만 있고 산문에 빠졌던 자리 — 목록에서 이름을 도출해 잰다.)
-P2RM="$(grep -m 1 '^rm -f "\$RD/differential.yaml"' "$SKILL")"
+P2RM="$(grep -m 1 '^  stale=("\$RD/differential.yaml"' "$PLUGIN_ROOT/scripts/run_start.sh")"
 P2PROSE="$(awk '/^Every run then starts without /{f=1} f&&/^`e2e-app.pgid` is kept\./{exit} f' "$SKILL" | tr '\n' ' ')"
 P2NAMES="$(printf '%s\n' "$P2RM" | grep -o '"\$RD/[^"]*"' | sed -e 's|^"\$RD/||' -e 's|"$||')"
 [ "$(printf '%s\n' "$P2NAMES" | grep -c .)" -ge 10 ] && ok "P2 산문: rm -f 목록에서 이름을 도출했다($(printf '%s\n' "$P2NAMES" | grep -c .)개)" \

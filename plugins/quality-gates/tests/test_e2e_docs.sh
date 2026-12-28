@@ -12,6 +12,7 @@ SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 REF="$PLUGIN_ROOT/references/e2e.md"
 STATE_FMT="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
+START="$PLUGIN_ROOT/scripts/run_start.sh"   # P2 펜스가 부르는 준비
 
 line_of() { grep -n -x -F -- "$1" "$2" | head -n 1 | cut -d: -f1; }
 
@@ -105,9 +106,9 @@ case_M3_M5_M8_e1_e4_wording() {
 
 case_M9_preflight_stops_a_leftover_app_before_clearing() {
   local p st rm
-  p=$(awk '/^\*\*P2 — setup\.\*\*/{w=1} /^\*\*P3 /{w=0} w' "$SKILL")
-  st=$(printf '%s\n' "$p" | grep -nxF -- 'bash "$QG/scripts/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"' | head -n 1 | cut -d: -f1)
-  rm=$(nline_in "$p" 'rm -f "$RD/differential.yaml"')
+  p=$(cat "$START")
+  st=$(printf '%s\n' "$p" | grep -nxF -- '  bash "$HERE/e2e-state.sh" stop --dir "$RD"; echo "preflight-stop rc=$?"' | head -n 1 | cut -d: -f1)
+  rm=$(nline_in "$p" 'rm -f "${stale[@]}"')
   if [ -n "$st" ] && [ -n "$rm" ] && [ "$st" -lt "$rm" ]; then ok "P2 가 지우기 전에 남은 앱을 내린다(rc 는 막지 않는다)"; else no "P2 의 stop 줄 위치 (stop=$st rm=$rm)"; fi
 }
 
@@ -214,7 +215,7 @@ case_K2_result_records_e2e_after_differential() {
 case_preflight_clears_walk_files_but_keeps_the_pgid() {
   # 실행 단위 e2e 파일은 P2 가 지운다. 앞 실행이 남긴 앱의 pgid 파일은 지우지 않는다 — E0 의 stop 이 그것으로 앱을 내린다(X4).
   local rm_line f
-  rm_line=$(awk '/^\*\*P2 — setup\.\*\*/{w=1} /^\*\*P3 /{w=0} w && /^rm -f /' "$SKILL")
+  rm_line=$(grep '^  stale=(' "$START")
   for f in e2e-record.md e2e-flip.md e2e-evidence.tsv e2e-cmd.txt e2e-gate.txt e2e-before.txt e2e-after.txt; do
     assert_contains "$rm_line" "\"\$RD/$f\"" "P2 가 실행 단위 파일 $f 를 지운다"
   done

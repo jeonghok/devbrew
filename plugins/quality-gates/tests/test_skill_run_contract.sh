@@ -20,25 +20,34 @@ P2="$(awk '/^\*\*P2 — setup\.\*\*/{f=1} /^\*\*P3 /{f=0} f' "$SKILL")"
 FENCE="$(printf '%s\n' "$P2" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
 [ -n "$FENCE" ] && ok "P2 펜스를 뽑았다" || { no "P2 펜스가 없다"; finish; exit; }
 
-assert_grep "$FENCE" '^"\$QG/scripts/setup-qg\.sh" --ensure --session-id "<session-id>" \$ARGUMENTS' "P2 는 setup 을 --ensure 로 부른다 (D-6)"
-assert_grep "$FENCE" "grep -q '\^## 판정\\$' \"\\\$RD/result\.md\".*then \"\\\$QG/scripts/setup-qg\.sh\" --session-id \"<session-id>\" \\\$ARGUMENTS" \
+assert_eq "$(printf '%s\n' "$FENCE" | tail -n +2)" '"$QG/scripts/run_start.sh" open --session "<session-id>" -- $ARGUMENTS' "P2 는 준비 스크립트에 세션 id 와 인자를 그대로 넘긴다"
+START="$(cat "$QGP/scripts/run_start.sh")"
+assert_grep "$START" '^  "\$HERE/setup-qg\.sh" --ensure --session-id "\$SID" "\$@" \|\| exit$' "준비는 setup 을 --ensure 로 부른다 (D-6)"
+assert_grep "$START" "grep -q '\^## 판정\\$' \"\\\$RD/result\.md\".*then \"\\\$HERE/setup-qg\.sh\" --session-id \"\\\$SID\" \"\\\$@\"" \
   "끝난 앞 실행(## 판정)이면 setup 을 --ensure 없이 다시 부른다"
+# 지우는 이름은 run_start.sh 의 stale 줄 하나에 있고, 그 줄을 지우는 줄과 남은 것을 알리는 줄이 함께 쓴다.
+stale_of() { grep '^  stale=("\$RD/' <<< "$1"; }
+STALE="$(stale_of "$START")"
+assert_eq "$(printf '%s\n' "$STALE" | grep -c .)" "1" "준비가 지우는 이름의 줄은 하나다"
+assert_contains "$START" 'rm -f "${stale[@]}"' "그 이름을 모두 지운다"
+assert_contains "$START" 'tell_leftovers "${stale[@]}" ' "지우지 못하고 남은 것도 같은 이름으로 찾는다"
 for f in differential.yaml differential-not-counted.md verdict.out intent.md topic-scope.txt findings-pre-merge.yaml; do
-  assert_grep "$FENCE" "^rm -f .*\"\\\$RD/$f\"" "P2 가 실행 단위 파일 $f 를 지운다"
+  assert_contains "$STALE" "\"\$RD/$f\"" "P2 가 실행 단위 파일 $f 를 지운다"
 done
-# 짝(§7 · 제안 17) — 합치기 전 목록을 rm -f 에서 뺀 사본에서는 같은 검사가 실패한다.
-FENCE_NOPM="$(printf '%s\n' "$FENCE" | sed 's| "\$RD/findings-pre-merge.yaml"||')"
-[ "$FENCE_NOPM" != "$FENCE" ] && ok "짝: 합치기 전 목록을 뺀 P2 사본을 만들었다" || no "짝: 사본이 원본과 같다 — 변이가 적용되지 않았다"
-printf '%s\n' "$FENCE_NOPM" | grep -qE '^rm -f .*"\$RD/findings-pre-merge\.yaml"' \
-  && no "짝: 뺀 사본에서도 rm -f 검사가 통과한다 — 검사에 이빨이 없다" || ok "짝: 뺀 사본에서는 rm -f 검사가 실패한다"
+# 짝(§7 · 제안 17) — 합치기 전 목록을 지우는 이름에서 뺀 사본에서는 같은 검사가 실패한다.
+STALE_NOPM="$(stale_of "$(printf '%s\n' "$START" | sed 's| "\$RD/findings-pre-merge.yaml"||')")"
+[ -n "$STALE_NOPM" ] && [ "$STALE_NOPM" != "$STALE" ] && ok "짝: 합치기 전 목록을 뺀 사본을 만들었다" || no "짝: 사본이 원본과 같다 — 변이가 적용되지 않았다"
+case "$STALE_NOPM" in *'"$RD/findings-pre-merge.yaml"'*) no "짝: 뺀 사본에서도 검사가 통과한다 — 검사에 이빨이 없다" ;; *) ok "짝: 뺀 사본에서는 검사가 실패한다" ;; esac
 
-# 실행 단위 파일은 SKILL 이 \$RD 아래에 쓰는 것에서 도출한다 — 새 파일이 생기면 P2 도 지워야 한다.
-written="$(grep -oE '"\$RD/[A-Za-z0-9_.-]+"' "$SKILL" | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]' | grep -vxF '"$RD/codex"')"   # review-i*(리뷰 diff · 칸 사본 review-i1-slot-*) 는 아래 (b2) 의 find 가, codex 폴더는 창을 닫은 뒤 P2 가 지운다 — (b3)
+# 실행 단위 파일은 본문 · 참고 파일 · 스크립트가 세션 폴더에서 쓰는 이름($RD/… · $D/…)에서 도출한다 — 새 파일이 생기면 P2 도 지워야 한다.
+# 지우는 이름의 줄은 빼고 뽑는다 — 그 줄이 저를 채우지 못하게. review-i*(리뷰 diff · 칸 사본)는 아래 (b2) 의 find 가, codex 폴더는 창을 닫은 뒤 P2 가 지운다 — (b3)
+written="$(cat "$SKILL" "$QGP/skills/quality-pipeline/references/"*.md "$QGP/references/e2e.md" "$QGP/scripts/"run_*.sh | grep -vxF -- "$STALE" \
+  | grep -oE '"\$(RD|D)/[A-Za-z0-9_.-]+"' | sed 's|^"\$D/|"$RD/|' | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]' | grep -vxF '"$RD/codex"')"
 for w in $written; do
-  printf '%s\n' "$FENCE" | grep -E '^rm -f ' | grep -qF "$w" \
-    && ok "SKILL 이 쓰는 $w 를 P2 가 지운다" || no "SKILL 이 쓰는 $w 를 P2 가 지우지 않는다"
+  case "$STALE" in *"$w"*) ok "실행이 쓰는 $w 를 P2 가 지운다" ;; *) no "실행이 쓰는 $w 를 P2 가 지우지 않는다" ;; esac
 done
-[ -n "$written" ] && ok "실행 단위 파일 도출이 비지 않았다" || no "실행 단위 파일 도출이 비었다"
+n="$(printf '%s\n' "$written" | grep -c .)"
+[ "$n" -ge 22 ] && ok "실행 단위 파일을 ${n}개 도출했다(펜스를 스크립트로 옮기기 전에는 22개)" || no "실행 단위 파일 도출이 옮기기 전(22개)보다 줄었다(${n}개) — 옮긴 자리를 뽑지 못한다"
 
 # ── P2 행동: 임시 리포에서 펜스를 실제로 돌린다
 SID="runcontract01"
@@ -203,7 +212,7 @@ nrd="$(grep -c '^RD="\${TOP}/\.claude/quality-gates/<session-id>"$' "$SKILL")"
 unguarded="$(awk '/^RD="\$\{TOP\}\//{ if (prev !~ /^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$/) print NR } {prev=$0}' "$SKILL")"
 assert_eq "$unguarded" "" "M4: 모든 RD 대입 바로 앞 줄이 rev-parse 실패에 exit 1 하는 TOP 가드다"
 # 펜스에서 옮긴 스크립트도 같다 — 작업 트리 루트를 푸는 줄마다 rev-parse 실패에 exit 1 하는 가드가 붙는다. 옮긴 스크립트는 여기에 더한다.
-for moved in run_verdict.sh; do
+for moved in run_verdict.sh run_start.sh run_cleanup.sh; do
   tops="$(grep -v '^[[:space:]]*#' "$QGP/scripts/$moved" | grep -F -- '--show-toplevel')"
   [ -n "$tops" ] && ok "M4: $moved 가 작업 트리 루트를 푸는 줄을 찾았다" || no "M4: $moved 에 작업 트리 루트를 푸는 줄이 없다"
   assert_eq "$(grep -vE '^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$' <<< "$tops")" "" "M4: $moved 의 그 줄마다 exit 1 하는 가드가 있다"
