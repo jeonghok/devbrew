@@ -90,6 +90,7 @@ qg: clean · 막는 지적 0 · 선택 1 · 차등 새 실패 0 · e2e pass · b
 qg: decoy-이 줄은 판정 절 밖이다
 EOF
   printf '## 한 줄 요약\n무엇이 바뀌나.\n' > "$T/proj/.claude/quality-gates/$SID/comment-head.md"
+  printf 'verdict: clean\nqg: clean · 막는 지적 0 · 선택 1 · 차등 새 실패 0 · e2e pass · bbbbbbb\n' > "$T/proj/.claude/quality-gates/$SID/verdict.out"
 }
 DIRTY="게시 안 함 — 커밋 안 된 변경이 있다(판정이 PR 의 커밋과 다르다 — 커밋·푸시 뒤 다시 /quality-gates:quality-pipeline)"
 STATUS_FAIL="게시 안 함 — 작업 트리 상태를 읽지 못했다(git status 실패)"
@@ -110,6 +111,7 @@ case_defect_run_publishes() {
   local sh="$1" dline="qg: defect · 막는 지적 1 · 선택 0 · 차등 새 실패 2 · e2e 안 함 · ddddddd"
   fresh_proj
   printf -- '---\n---\n\n# qg result\n\n## 판정\n\nverdict: defect\n%s\n\n## 고칠 목록\n\n### 막는 지적\n\n- IMPORTANT a.py:1 — x · 고칠 방법: y\n' "$dline" > "$R"
+  printf 'verdict: defect\n%s\n' "$dline" > "${R%/result.md}/verdict.out"
   SINK_LAST="posted: https://github.com/o/r/pull/7#issuecomment-11" run_fence "$sh"
   assert_eq "$RC" "0" "defect 게시($sh): rc 0"
   assert_eq "$(wc -l < "$SINK_LOG" | tr -d ' ')" "1" "defect 게시($sh): 막는 지적으로 끝난 실행도 sink 를 정확히 한 번 부른다"
@@ -302,6 +304,58 @@ case_stopped_verdict() {
       assert_eq "$LAST" "게시 안 함 — result.md 의 판정 줄이나 이해글이 없다" "stopped_verdict($sh · $how): 판정 줄이 없다며 게시하지 않는다"
       assert_eq "$(cat "$SINK_LOG")" "" "stopped_verdict($sh · $how): sink 를 부르지 않는다"
     fi
+  done
+}
+
+# ── 마지막 판정만 게시한다(설계 2 의 아홉째 예외) — result.md 의 판정 줄을 verdict.out 의 마지막 줄과 견준다. 두 파일은 진짜 스크립트로 만든다 ──
+case_last_verdict() {
+  local sh="$1" how d vl mode in
+  local L=qg-verdict-args: LAST_IS=" — result.md 의 판정 줄이 마지막 판정인지 확인할 수 없다"
+  local GONE="게시 안 함 — 세션 폴더에 verdict.out 이 없다(다시 부른 판정이 멈추면 지워진다)$LAST_IS"
+  local OTHER="게시 안 함 — result.md 의 판정 줄이 verdict.out 의 마지막 줄과 다르다(기록한 뒤 판정을 다시 불렀을 수 있다)"
+  verdict_in() { ( cd "$T/proj" && printf '%s\n' "$2" | bash "$PLUGIN_ROOT/scripts/run_verdict.sh" "$1" --session "$SID" ) >/dev/null 2>&1; }
+  record_all() { ( cd "$T/proj" && bash "$PLUGIN_ROOT/scripts/run_record.sh" --session "$SID" --synth "" 3</dev/null <<<"### 막는 지적" ) >/dev/null 2>&1; }
+  start_run() { fresh_proj; d="${R%/result.md}"; rm -f "$d/verdict.out"; printf '# qg result\n' > "$R"; }
+  # 정상 길 — 판정 → 기록 → 게시, 그리고 압축 뒤 게시만 다시 부르기
+  for how in final final-e2e trivia scope-empty stopped-then-good twice; do
+    start_run; mode="${how%-e2e}"; in="QG_ARGS_S 범위 아님"
+    case "$how" in final*) in="QG_ARGS_R $L --blocking 1 --optional 2 --defect
+QG_ARGS_RR 되올림 없음
+QG_ARGS_D $L --new-failures 0
+QG_ARGS_S 범위 아님
+QG_ARGS_E $L --e2e pass --e2e-overridden" ;; stopped-then-good|twice) mode=trivia ;; esac
+    case "$how" in
+      final-e2e) printf '### 걷기 1\n\n## 판정\nqg: 심은 줄\n' > "$d/e2e-record.md"; printf -- '- e2e: fail → pass — 사유\n' > "$d/e2e-flip.md" ;;
+      stopped-then-good) verdict_in trivia "QG_ARGS_S 깨진 줄" ;;
+      twice) verdict_in scope-empty "$in" ;;
+    esac
+    verdict_in "$mode" "$in"; record_all; vl="$(tail -n 1 "$d/verdict.out")"
+    assert_grep "$vl" '^qg: .* · [0-9a-f]{7,}$' "last_verdict($sh · $how): 판정이 나왔다"
+    SINK_LAST="posted: x" run_fence "$sh"
+    assert_eq "$LAST|$(grep -c . "$SINK_LOG")|$(tail -n 1 "$SINK_BODY_COPY")" "posted: x|1|$vl" "last_verdict($sh · $how): 마지막 판정을 한 번 게시한다"
+    SINK_LAST="skipped: already-posted" run_fence "$sh"
+    assert_eq "$OUT|$(grep -c . "$SINK_LOG")|$(grep -cx '## 게시' "$R")|$(tail -n 1 "$SINK_BODY_COPY")" "skipped: already-posted|1|1|$vl" "last_verdict($sh · $how): 게시만 다시 불러도 같은 판정으로 sink 를 부른다"
+  done
+  # 막는 쪽 — 기록한 뒤 마지막 판정이 달라졌거나 확인할 수 없다
+  for how in stopped stopped-rerecorded usage-stopped other-verdict other-commit other-line empty dir link unreadable; do
+    [ "$how" = unreadable ] && [ "$(id -u)" = 0 ] && { note "  (건너뜀 — $how: root 는 권한을 넘어 읽는다)"; continue; }
+    start_run; in="QG_ARGS_S 범위 아님"; verdict_in trivia "$in"; record_all
+    case "$how" in
+      stopped) verdict_in trivia "QG_ARGS_S 깨진 줄"; vl="$GONE" ;;
+      stopped-rerecorded) verdict_in trivia "QG_ARGS_S 깨진 줄"; record_all; vl="$GONE" ;;
+      usage-stopped) verdict_in trivi "$in"; vl="$GONE" ;;
+      other-verdict) verdict_in scope-empty "$in"; vl="$OTHER" ;;
+      other-commit) gp commit -q --allow-empty -m next; verdict_in trivia "$in"; vl="$OTHER" ;;   # 커밋만 다르고 나머지는 같은 판정
+      other-line) printf '\n' >> "$d/verdict.out"; vl="$OTHER" ;;
+      empty) : > "$d/verdict.out"; vl="게시 안 함 — verdict.out 이 비었다$LAST_IS" ;;
+      dir) rm -f "$d/verdict.out"; mkdir "$d/verdict.out"; vl="게시 안 함 — verdict.out 을 읽지 못했다$LAST_IS" ;;
+      link) rm -f "$d/verdict.out"; ln -s nowhere "$d/verdict.out"; vl="게시 안 함 — verdict.out 을 읽지 못했다$LAST_IS" ;;
+      unreadable) chmod 000 "$d/verdict.out"; vl="게시 안 함 — verdict.out 을 읽지 못했다$LAST_IS" ;;
+    esac
+    SINK_LAST="posted: x" run_fence "$sh"
+    assert_eq "$(cat "$SINK_LOG")" "" "last_verdict($sh · $how): sink 를 부르지 않는다"
+    assert_eq "$RC $OUT" "0 $vl" "last_verdict($sh · $how): 까닭을 사실대로 댄 한 줄"
+    assert_eq "$(grep -cx '## 게시' "$R") $(tail -n 1 "$R")" "1 $vl" "last_verdict($sh · $how): 게시 절에 같은 줄을 남긴다"
   done
 }
 
@@ -524,6 +578,7 @@ for sh in $SHELLS; do
   case_rerun_cases "$sh"
   case_publish_at "$sh"
   case_stopped_verdict "$sh"
+  case_last_verdict "$sh"
   case_fresh_files "$sh"
 
   for bad in "<session-id>" "" "../../../x" "short"; do

@@ -4,7 +4,8 @@
 #   run_publish.sh --session <id>
 #
 # 게시하지 않는 까닭을 차례로 본다: 범위 모드 → 판정이 여러 번 쌓였다 → 작업 트리(읽지 못했다 · 커밋 안 된 변경) → 판정 줄이나
-# 이해글(comment-head.md)이 없다 → 이해글에 판정 줄 모양이 있다 → 게시할 글(comment.md)을 새로 쓰지 못하거나 온전히 만들지 못했다 →
+# 이해글(comment-head.md)이 없다 → 이해글에 판정 줄 모양이 있다 → result.md 의 판정 줄이 마지막 판정인지
+# 확인할 수 없거나 다르다(verdict.out 의 마지막 줄과 견준다. 기록한 뒤 다시 부른 판정이 멈추면 그 파일이 없다) → 게시할 글(comment.md)을 새로 쓰지 못하거나 온전히 만들지 못했다 →
 # 게시 결과를 받을 파일(publish.out · publish.err)을 새로 쓰지 못했다. 하나라도 걸리면 sink 를 부르지 않고 `게시 안 함 — <까닭>` 한 줄이다.
 # 어느 길로 끝나도 `## 게시` 절을 쓰고, 쓴 자리를 publish-at.txt(`<시작 바이트> <길이 바이트>`)에 적는다. 결과 파일에 쓰지 못하면 적지 않는다.
 #
@@ -54,6 +55,16 @@ put_section() {
     printf '%s\n' "> [quality-gates] 게시 절 자리 기록이 결과 파일과 맞지 않는다 — 게시 단계는 그대로 했고(위 줄), 결과 파일의 게시 절은 고쳐 쓰지 않았다."
   fi
 }
+# result.md 의 판정 줄(vline)이 verdict.out 의 마지막 줄과 같지 않으면 까닭을 `line` 에 넣고 0. 읽지 못한 것을 없다고 하지 않는다.
+not_last() {
+  local v="$D/verdict.out" last="" why
+  if [ ! -e "$v" ] && [ ! -L "$v" ]; then why="세션 폴더에 verdict.out 이 없다(다시 부른 판정이 멈추면 지워진다)"
+  elif [ ! -f "$v" ] || ! last="$(tail -n 1 "$v")"; then why="verdict.out 을 읽지 못했다"
+  elif [ ! -s "$v" ]; then why="verdict.out 이 비었다"
+  elif [ "$last" = "$vline" ]; then return 1
+  else line="게시 안 함 — result.md 의 판정 줄이 verdict.out 의 마지막 줄과 다르다(기록한 뒤 판정을 다시 불렀을 수 있다)"; return 0; fi
+  line="게시 안 함 — ${why} — result.md 의 판정 줄이 마지막 판정인지 확인할 수 없다"
+}
 if [ -f "$D/range-scope.txt" ]; then
   line="게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)"
   put_section
@@ -72,6 +83,8 @@ elif [ -z "$vline" ] || [ ! -s "$D/comment-head.md" ]; then
   line="게시 안 함 — result.md 의 판정 줄이나 이해글이 없다"
 elif grep -q '^qg: ' "$D/comment-head.md"; then
   line="게시 안 함 — 이해글에 판정 줄 모양이 있다"
+elif not_last; then
+  :
 else
   # 묶음은 뒤의 파일들이 새로 열려야 돈다 — 열지 못하면 표시 변수가 비어 있고, 그 파일에 남은 앞 실행의 글을 쓰지 않는다.
   opened=""; whole=""; called=""; pub_rc=0
