@@ -2193,18 +2193,22 @@ class DocLocks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             got, listed = Path(d, "got.txt"), Path(d, "list.txt")
             Path(d, "there.sh").touch()
-            got.write_text("rc 1\nFAILED there.sh: 가: 나\nSKIPPED gone.sh: 다 — 까닭\n알림: FAILED 아님\nSUITE 커밋 x\n", encoding="utf-8")
+            suite = "SUITE 커밋 x · Darwin · 파일 9 · 실패 1 · 건너뜀 1"
+            got.write_text("rc 1\nFAILED there.sh: 가: 나\nSKIPPED gone.sh: 다 — 까닭\n알림: FAILED 아님\n%s\n" % suite, encoding="utf-8")
 
             def run(text, **kv):
                 return subprocess.run(["bash", "-c", text], cwd=d, env=dict({k: v for k, v in env().items() if k != "SUITE_ONLY_FAILED_FILE"}, **kv),
                                       capture_output=True, encoding="utf-8", check=True).stdout
-            out = run(blocks[0].replace("<결과 줄 파일>", str(got)).replace("<목록>", str(listed)))
+            make = blocks[0].replace("<결과 줄 파일>", str(got)).replace("<목록>", str(listed))
+            out = run(make)
             self.assertEqual(listed.read_text(encoding="utf-8"), "there.sh: 가: 나\ngone.sh: 다 — 까닭\n")
-            self.assertEqual(out, "없는 대상: gone.sh\n")
+            self.assertEqual([ln.strip() for ln in out.splitlines()], [suite, "2", "없는 대상: gone.sh"])
             arg = re.search(r"--test-command '([^']+)'", blocks[1]).group(1)
             cmd = arg.replace("<목록>", str(listed)).replace("<테스트 명령>", "sh -c 'echo \"$SUITE_ONLY_FAILED_FILE\"'")
             self.assertEqual(run(cmd), "%s\n" % listed)
             self.assertEqual(run(cmd, SUITE_ONLY_FAILED_FILE="/tool/list"), "/tool/list\n")
+            got.unlink()   # 결과 줄 파일이 없어도 빈 목록이 생긴다 — 「돌릴 것이 없다」 와 갈려 보여야 한다
+            self.assertEqual([ln.strip() for ln in run(make).splitlines()], ["SUITE 줄이 없다", "0"])
 
     def test_role_docs_have_merge_prep_line(self):
         line = "- 머지 준비는 담당자에게 맡기고 결과 파일을 산출물과 대조한 뒤 보인다."
