@@ -116,7 +116,7 @@ case_one_pass_flow() {
   flow=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | awk '/^```$/{if(on){exit}; on=1; next} on')
   assert_eq "$(printf '%s\n' "$flow" | grep -cE '있어도 묻지 않는다.*고칠 목록.*result\.md.*e2e')" "1" \
     "Flow 펜스: 막는 지적 · 차등 defect 가 있어도 묻지 않고 고칠 목록을 result.md 에 남기고 e2e 로 간다(한 줄)"
-  s45=$(awk '$0 == "### Step 4.5 — Surface the verdict" {f=1; next} f && /^#{2,3} /{exit} f' "$SKILL")
+  s45=$(awk '$0 == "### Step 4.5 — Surface the verdict" {f=1; next} f && /^###? /{exit} f' "$SKILL")
   # 머리 `**고칠 목록.**` 만으로는 못 맞춘다 — 본문 낱말(코드를 고치지 않는다 · 사용자가 다시 부른다 · 세 절)을 같은 줄에서 잰다.
   assert_eq "$(printf '%s\n' "$s45" | grep -cE '^\*\*고칠 목록\.\*\* .*코드를 고치지 않는다.*사용자는.*다시 부른다.*세 절')" "1" \
     "Step 4.5 의 고칠 목록 문단이 「코드를 고치지 않는다」 · 고친 뒤 다시 부름 · 세 절을 말한다(한 번)"

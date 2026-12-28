@@ -299,7 +299,7 @@ case_overlap_line_in_result() {
   assert_overlap_unconfirmed "$(run_record "$T/cut" bus)" "첫 줄이 쓰다 끊긴 겹침 기록"
   mkdir -p "$T/link/.claude/quality-gates/sidrec0001" && ln -s "$T/link/nowhere" "$T/link/.claude/quality-gates/sidrec0001/suite-overlap.txt"
   assert_overlap_unconfirmed "$(run_record "$T/link" -)" "가리키는 곳이 없는 링크인 겹침 기록"
-  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽는다)"
+  if [ "$(id -u)" = 0 ]; then echo "  SKIP: 읽을 수 없는 겹침 기록 — root 는 권한을 넘어 읽는다"
   else assert_overlap_unconfirmed "$(run_record "$T/noperm" "$(printf 'busy\tx\t2026-11-27 01:02:03\n')" '' 000)" "읽을 수 없는 겹침 기록"
   fi
   rm -rf "$T"

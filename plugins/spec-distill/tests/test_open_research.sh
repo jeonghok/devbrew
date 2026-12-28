@@ -79,7 +79,8 @@ done
 env -i PATH=/usr/bin:/bin DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 bash "$WF" >/dev/null 2>"$SCRATCH/w.err"
 assert_contains "$(cat "$SCRATCH/w.err")" 'repo-researcher' "AC3: 레포 질문은 repo-researcher 로"
 assert_contains "$(cat "$SCRATCH/w.err")" '확인하지 못함' "AC3: 웹 질문은 「확인하지 못함」"
-zsh_bin="$(command -v zsh || true)"; [ -z "$zsh_bin" ] || { out="$(env -i PATH=/usr/bin:/bin DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 "$zsh_bin" "$WF" 2>/dev/null)"; assert_eq "$(tail -1 <<<"$out")" "open_researcher=skip" "AC3: zsh 에서도"; }
+zsh_bin="$(command -v zsh || true)"; [ -n "$zsh_bin" ] || echo "  SKIP: AC3 zsh 에서도 — zsh 가 없다"
+[ -z "$zsh_bin" ] || { out="$(env -i PATH=/usr/bin:/bin DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 "$zsh_bin" "$WF" 2>/dev/null)"; assert_eq "$(tail -1 <<<"$out")" "open_researcher=skip" "AC3: zsh 에서도"; }
 # AC8 — 요약 펜스 실행: 실제 루트면 stdout = 표지 사이 그대로, 파일 없는 루트면 rc 1 · 빈 stdout
 FF="$SCRATCH/fe.sh"; cut_marked_by fresh-evidence "$SKILL" > "$FF"
 want="$(awk '/<!-- order-summary:end -->/{f=0} f; /<!-- order-summary:begin -->/{f=1}' "$SD/references/fresh-evidence.md")"

@@ -245,6 +245,8 @@ PKS="$PKO/.claude/spec-distill"
 git -C "$PKO" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m init; git -C "$PKO" worktree add -q --detach "$WORK/한글 곁가지"
 for loc in en_US.ISO8859-1 ko_KR.eucKR C; do
   inloc() { (cd "$PKO/docs" && env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 "$@"); }
+  # 맥의 파이썬은 로캘과 상관없이 경로를 UTF-8 로 다루고, 리눅스의 파이썬은 그 로캘의 글자표로 다룬다
+  [ "$(inloc -c 'import sys; print(sys.getfilesystemencoding())')" = utf-8 ] || { echo "  SKIP: 한글 경로(${loc}) — 이 파이썬은 이 로캘에서 경로를 UTF-8 로 다루지 않는다"; continue; }
   cs=$(inloc -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')
   case "$loc" in en_US.ISO8859-1) want=iso8859-1 ;; ko_KR.eucKR) want=euc_kr ;; C) want=ascii ;; esac
   assert_eq "$cs" "$want" "한글 경로(${loc}): 그 로캘의 글자표로 돈다(로캘이 없으면 여기서 실패한다)"

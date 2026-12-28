@@ -20,6 +20,7 @@ REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "plugins" / "spec-distill" / "scripts" / "roadmap_draft_entry.py"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import raw_source_fixture as F  # noqa: E402
+from path_charset import need_utf8_paths  # noqa: E402
 
 ROADMAP_REL = "docs/superpowers/roadmaps/2026-11-20-x/roadmap.md"
 SPLIT_LINE = "분해됨 — " + ROADMAP_REL
@@ -747,6 +748,7 @@ class TestRecord(Base):
             rc, lines = prepare()
             for loc in ("C", "en_US.ISO8859-1", "ko_KR.eucKR", "en_US.UTF-8"):
                 with self.subTest(prepare.__name__, loc=loc):
+                    need_utf8_paths(self, loc)
                     got = self.run_in_locale(loc)
                     self.assertEqual(got[:2], (rc, ("\n".join(lines) + "\n").encode("utf-8")), got[2])
 
@@ -782,6 +784,7 @@ class TestRecord(Base):
             self.assertIn(said, whole[1].decode("utf-8"))
             for loc in ("C", "en_US.ISO8859-1", "ko_KR.eucKR"):
                 with self.subTest(prepare.__name__, loc=loc):
+                    need_utf8_paths(self, loc)
                     self.assertEqual(self.run_in_locale(loc, args=["--brief", brief])[:2], whole[:2])
 
     def test_raw_source_verdicts_are_utf8_in_any_locale(self):
@@ -792,6 +795,7 @@ class TestRecord(Base):
             self.move_to_korean_folder()
             for loc in ("C", "en_US.ISO8859-1", "ko_KR.eucKR", "en_US.UTF-8"):
                 with self.subTest(mode, loc=loc):
+                    need_utf8_paths(self, loc)
                     got = self.run_in_locale(loc, raw, ["locate", "--interview", self.brief, "--absolute"])
                     self.assertEqual(got[0], rc, got[2])
                     self.assertTrue(got[1].decode("utf-8").startswith(want.format(**self.p)), got[1])

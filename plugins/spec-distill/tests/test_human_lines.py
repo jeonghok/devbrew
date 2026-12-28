@@ -21,6 +21,8 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "plugins" / "spec-distill" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from path_charset import need_utf8_paths  # noqa: E402
 import human_lines as H  # noqa: E402
 import team_files as F  # noqa: E402
 import conductor_toc as TOC  # noqa: E402
@@ -400,6 +402,7 @@ class HolderHistory(unittest.TestCase):   # 설계 §2.2 — 기계 상태의 �
         for loc, charset in (("en_US.UTF-8", b"utf-8"), ("en_US.ISO8859-1", b"iso8859-1"), ("ko_KR.eucKR", b"euc_kr"), ("C", b"ascii")):
             for cwd in (repo, wt):
                 with self.subTest(loc=loc, cwd=cwd.name):
+                    need_utf8_paths(self, loc)
                     cp = subprocess.run([sys.executable, "-c", code, str(SCRIPTS), str(cwd)], capture_output=True, timeout=60,
                                         env=dict(base, LC_ALL=loc, PYTHONUTF8="0", PYTHONCOERCECLOCALE="0"))
                     self.assertEqual(cp.stdout.split(b"\n"), [charset, want, want], cp.stderr.decode("utf-8", "replace"))

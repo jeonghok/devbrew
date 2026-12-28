@@ -20,7 +20,8 @@ V="$PLUGIN_ROOT/scripts/verdict.py"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
 NOT_RANGE="범위 아님"
 FENCE_PY="$PLUGIN_ROOT/tests/lib/verdict_fence.py"
-SHELLS="bash"; command -v zsh >/dev/null 2>&1 && SHELLS="bash zsh"
+SHELLS="bash"
+if command -v zsh >/dev/null 2>&1; then SHELLS="bash zsh"; else echo "  SKIP: 판정 펜스(zsh) — zsh 가 없다"; fi
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패" >&2; exit 1; }
 T="$(cd "$T" && pwd -P)" || exit 1
