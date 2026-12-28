@@ -81,6 +81,8 @@
 
 ### Task 1: 끄기 변수 질문 둘 (1 · 2)
 
+**맡은 AC:** AC1 · AC2(spec-distill README 는 PR 2)
+
 **Files:**
 - Modify: `plugins/spec-distill/skills/{context-build,epic-conductor,intent-sync,lookout-open,roadmap-draft,roadmap-status,spec-review}/SKILL.md`, `plugins/quality-gates/skills/{artifact-critique,quality-pipeline}/SKILL.md` — `## 진입 단계` 의 「이 절이 다른 모든 절보다 먼저 돈다.」 로 시작하는 줄
 - Modify: `plugins/quality-gates/README.md`, 두 플러그인의 `CHANGELOG.md`
@@ -114,6 +116,8 @@ if g2 == want: ...
 
 ### Task 2: 어디서 불러도 도는 테스트 다섯과 틀린 식 (14 · 16)
 
+**맡은 AC:** AC3 의 앞 두 문장
+
 **Files:**
 - Modify: `plugins/quality-gates/tests/` 의 `test_synthesize_artifact_findings.sh` · `test_codex_dispatch_invariant.sh` · `test_security_reviewer_persona.sh` · `test_git_derived_scope.sh` · `test_no_write_matcher_hooks.sh` · `test_codex_result_banner.sh`
 
@@ -133,6 +137,8 @@ cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에
 
 ### Task 3: 지우기 (18 · 19 · 48)
 
+**맡은 AC:** AC4 · AC5
+
 **Files:**
 - Modify: `plugins/quality-gates/tests/lib/codex_observation.sh` · `plugins/spec-distill/tests/test_team_docs.py` · `plugins/spec-distill/scripts/check_brief.py` · `docs/removed-tests.md` · `plugins/spec-distill/CHANGELOG.md`
 
@@ -151,6 +157,8 @@ cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에
 - [ ] **Step 5: 커밋 둘.** `refactor(spec-distill): 쓰는 곳 없는 RESOLVED_RE 를 지운다`(CHANGELOG `### Removed` 한 줄 포함) · `test: 겹친 의존 표 확인과 부르는 곳 없는 함수를 지운다`
 
 ### Task 4: 글과 주석 (4 · 6 · 7 · 8 · 9 · 10 · 12 · 13 · 16 · 17 · 52)
+
+**맡은 AC:** AC5
 
 글만 바뀐다. 새 테스트는 만들지 않는다. 아래에 적은 문장이 테스트의 확인 조건이면(`pin_line` 말고) 고치지 말고 보고한다.
 
@@ -200,7 +208,7 @@ cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에
 | `tools/adjudication/check_wiring.py` 의 `TERMINAL_CONSUMERS` 와 그 위 주석 | 「Task 11b Step 4b」 · 「T6b」 · 「Ruling 8」 · 「이번 확장이 처음으로 드러낸 자리」 를 뺀다. 값의 `C6(2)` 와 「quality-gates 쪽은 어떤 skill 도 이 엔진을 부르지 않는다」 는 남긴다(남기기 전에 지금도 그런지 `git grep` 으로 본다) |
 | `plugins/spec-distill/tests/test_qg_review_reference.sh` | `L_failed` 뒤 주석의 줄 번호 「(:131 은 …)」 → 그 확인의 이름 |
 | `plugins/spec-distill/tests/test_brief_agents.sh` | 절 IB 의 주석에서 「shared/ 는 읽지 않는다: 이 락은 배포 단위(plugins/spec-distill)만으로 돌아야 한다.」 를 뺀다. 지키는 확인이 없고, 이 파일은 이미 `shared/tests/assert.sh` 를 읽는다 |
-| `plugins/spec-distill/tests/test_ledger_wiring.sh` | AC8 주석의 「셋 다 그 skill 의 글(확인 문단은 뺀다)에도 이름이 없어야 한다」 를, 앞의 둘은 두 skill 모두에서, `log-decision` 은 brief 리뷰에서만 이름이 없어야 한다고 고친다. 설계문서 리뷰는 `log-decision` 을 부르고 문단에도 적는다 |
+| `plugins/spec-distill/tests/test_ledger_wiring.sh` | 원장 쓰기 명령 문단을 재는 자리의 주석 「셋 다 그 skill 의 글(확인 문단은 뺀다)에도 이름이 없어야 한다」 를, 앞의 둘은 두 skill 모두에서, `log-decision` 은 brief 리뷰에서만 이름이 없어야 한다고 고친다. 설계문서 리뷰는 `log-decision` 을 부르고 문단에도 적는다 |
 | `plugins/spec-distill/tests/test_stale_terms.sh` | README 를 빼는 까닭 둘(「현실적 릴리스 노트 문장을 README 에 붙이면」 · 「README 는 삭제 연혁을 정직하게 적는 자리라」)을 이미 고친 자리의 말(은퇴한 이름의 표)에 맞춘다 |
 | `plugins/spec-distill/tests/test_brief_bundle.sh` | 「task-10 fix, decision 3」 · 「F5 (task-10 fix round 1)」 · 「review round 1」 · 「round 1 mutation」 · 「태스크 인터페이스 계약」 을 빼고 문장을 잇는다. `T7` 같은 케이스 이름은 그대로 |
 | `plugins/quality-gates/tests/test_recritic_code_profile.sh` | 「뒤따르는 설명 산문을 통째로 다시 써도 … GREEN.」 → 「이 절의 단언은 마커만 본다. 본문은 아래 단언이 잰다.」 |
@@ -218,6 +226,8 @@ cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에
 - [ ] **Step 6: 커밋 둘.** `docs(plugins): 설치본의 설명과 주석을 지금 동작에 맞춘다`(`pin_line` 과 두 CHANGELOG 의 `### Changed` 한 줄 포함) · `docs(tests): 테스트와 도구의 낡은 주석을 고친다`
 
 ### Task 5: #592 와 겹치는 셋 (15 · 17) — 떼어 낼 수 있다
+
+**맡은 AC:** AC3 의 끝 문장
 
 **Files:**
 - Modify: `shared/tests/test_workspace.py` · `shared/tests/fixtures/docreview/cases.sh` · `shared/tests/fixtures/docreview/cases_advice.sh`
@@ -240,6 +250,8 @@ data = self.list_json(env_extra={"PATH": self.fake_ps_path(), "FAKE_PS_KEEP": st
 - [ ] **Step 5: 테스트와 커밋.** `test_docreview_state.sh` · `test_docreview_route.sh` 를 돌린다. 커밋: `fix(tests): 세션 테스트가 다른 claude 를 보지 않게 하고 낡은 주석을 고친다`
 
 ### Task 6: 마지막 확인
+
+**맡은 AC:** AC5 · AC10
 
 - [ ] **Step 1: 넣지 말 것이 없는지 본다.** `git diff origin/main...HEAD` 에 이 컴퓨터의 전체 경로, 메모리 파일의 글, `plugin.json` 의 변경, 이 계획에 없는 파일이 없다. 비신뢰 입력 문장을 바꾼 줄도 없다. `git diff --check` 가 깨끗하다.
 - [ ] **Step 2: 마지막 전체 리뷰를 받는다.** 리뷰어에게 설계의 `## Acceptance Criteria` 목록을 싣고 AC 마다 한 줄씩 `AC1: 구현됨 — 근거` 꼴로 보고하게 한다(판정은 구현됨 · 미룸 · 빠짐). 설계의 `## 있는 것 검토` 가 고른 넷을 실제로 썼는지, 같은 것을 다시 만들지 않았는지도 묻는다. 보고는 결과 폴더의 `pr1-ac-report.md` 에 적는다(git 이 추적하지 않는다).
