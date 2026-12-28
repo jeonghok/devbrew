@@ -4,7 +4,8 @@
 #   run_publish.sh --session <id>
 #
 # 게시하지 않는 까닭을 차례로 본다: 범위 모드 → 판정이 여러 번 쌓였다 → 작업 트리(읽지 못했다 · 커밋 안 된 변경) → 판정 줄이나
-# 이해글(comment-head.md)이 없다 → 이해글에 판정 줄 모양이 있다. 하나라도 걸리면 sink 를 부르지 않고 `게시 안 함 — <까닭>` 한 줄이다.
+# 이해글(comment-head.md)이 없다 → 이해글에 판정 줄 모양이 있다 → 게시할 글(comment.md)을 새로 쓰지 못하거나 온전히 만들지 못했다 →
+# 게시 결과를 받을 파일(publish.out · publish.err)을 새로 쓰지 못했다. 하나라도 걸리면 sink 를 부르지 않고 `게시 안 함 — <까닭>` 한 줄이다.
 # 어느 길로 끝나도 `## 게시` 절을 쓰고, 쓴 자리를 publish-at.txt(`<시작 바이트> <길이 바이트>`)에 적는다. 결과 파일에 쓰지 못하면 적지 않는다.
 #
 # 표준 출력: (있으면) sink 의 확인 못함 줄 → 결과 한 줄 → (있으면) 게시 절 자리가 맞지 않는다는 알림. sink 의 표준 오류 끝 다섯 줄은 표준 오류로 낸다.
@@ -72,16 +73,25 @@ elif [ -z "$vline" ] || [ ! -s "$D/comment-head.md" ]; then
 elif grep -q '^qg: ' "$D/comment-head.md"; then
   line="게시 안 함 — 이해글에 판정 줄 모양이 있다"
 else
-  { cat "$D/comment-head.md"; printf '\n---\n%s\n' "$vline"; } > "$D/comment.md"
-  pub_rc=0
-  bash "$HERE/publish-comment.sh" --body-file "$D/comment.md" > "$D/publish.out" 2> "$D/publish.err" || pub_rc=$?
-  if [ -s "$D/publish.err" ]; then tail -n 5 "$D/publish.err" >&2; fi
-  line="$(tail -n 1 "$D/publish.out")"
-  case "$line" in
-    "posted: "*|"skipped: "*|"failed: "*) ;;
-    *) line="게시 결과 불명 — sink 출력 계약 위반(rc ${pub_rc})" ;;
-  esac
-  # sink 가 이미 단 댓글을 확인하지 못하고 게시했으면 그 한 줄을 결과 줄 앞에 보인다.
-  grep '^> \[quality-gates\] 이미 단 댓글을 확인하지 못했다(' "$D/publish.out"
+  # 묶음은 뒤의 파일들이 새로 열려야 돈다 — 열지 못하면 표시 변수가 비어 있고, 그 파일에 남은 앞 실행의 글을 쓰지 않는다.
+  opened=""; whole=""; called=""; pub_rc=0
+  { opened=1; cat "$D/comment-head.md" && printf '\n---\n%s\n' "$vline" && whole=1; } > "$D/comment.md"
+  [ -z "$whole" ] || { called=1; bash "$HERE/publish-comment.sh" --body-file "$D/comment.md" || pub_rc=$?; } > "$D/publish.out" 2> "$D/publish.err"
+  if [ -z "$opened" ]; then
+    line="게시 안 함 — 게시할 글(comment.md)을 세션 폴더에 새로 쓰지 못했다"
+  elif [ -z "$whole" ]; then
+    line="게시 안 함 — 게시할 글을 온전히 만들지 못했다(이해글을 읽지 못했거나 글을 다 쓰지 못했다)"
+  elif [ -z "$called" ]; then
+    line="게시 안 함 — 게시 결과를 받을 파일(publish.out · publish.err)을 세션 폴더에 새로 쓰지 못했다"
+  else
+    if [ -s "$D/publish.err" ]; then tail -n 5 "$D/publish.err" >&2; fi
+    line="$(tail -n 1 "$D/publish.out")"
+    case "$line" in
+      "posted: "*|"skipped: "*|"failed: "*) ;;
+      *) line="게시 결과 불명 — sink 출력 계약 위반(rc ${pub_rc})" ;;
+    esac
+    # sink 가 이미 단 댓글을 확인하지 못하고 게시했으면 그 한 줄을 결과 줄 앞에 보인다.
+    grep '^> \[quality-gates\] 이미 단 댓글을 확인하지 못했다(' "$D/publish.out"
+  fi
 fi
 put_section

@@ -418,7 +418,7 @@ case_planted_folder() {
 # 앞서 나온 판정은 시작할 때 지운다(설계 2 의 아홉째 예외). 지우지 못하면 판정 없이 멈추고, 어느 때에도 앞 판정 줄을 이번 판정처럼
 # 보이지 않는다(다섯째 예외).
 case_stale_verdict_out() {
-  local OLD_LINE="qg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e pass · 01d01d0" rc=0 m
+  local OLD_LINE="qg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e pass · 01d01d0" m
   # 판정이 나온 뒤 다시 부른 판정이 멈추면 앞 판정이 남지 않는다 — 결과 줄이 틀림(4) · 갈래 이름이 틀림 · 갈래가 없음 · 인자가 남음(2)
   for m in "final|4|QG_ARGS_R x" "trivia|4|QG_ARGS_S x"; do
     rv final "$(final_in)"; assert_contains "$(cat "$RD/verdict.out")" "$HEADSHA" "다시 부름 전에 판정이 있다(양성 짝)"
@@ -451,8 +451,10 @@ case_stale_verdict_out() {
   assert_not_contains "$OUT" "$OLD_LINE" "쓰지 못함: 앞 판정 줄을 내지 않는다"
   assert_eq "$RC $OUT" "0 $(final_text "$HEADSHA" | sed 's/^verdict rc=0$/verdict rc=1/')" "쓰지 못함: 방금 만든 판정만 낸다"
   assert_eq "$([ -f "$RD/verdict.out" ] && wc -c < "$RD/verdict.out" | tr -d ' ')" "0" "쓰지 못함: 파일이 정말 쓰이지 않았고 앞 판정도 없다(양성 짝)"
+  printf 'verdict: clean\n%s\n' "$OLD_LINE" > "$RD/verdict.out"
   ERR="$(trap '' XFSZ; ulimit -f 0; cd "$R" && final_in | bash "$RVS" final --session "$SID" 2>&1 >/dev/null)"
   assert_contains "$ERR" "verdict.out 에 쓰지 못했다" "쓰지 못함: 쓰지 못했다고 말한다"
+  assert_not_contains "$ERR" "$OLD_LINE" "쓰지 못함: 앞 판정 줄을 오류로도 내지 않는다"
   if [ "$(id -u)" = 0 ]; then note "  - root 라 권한 케이스를 건너뛴다"
   else
     rm -rf "$RD"; mkdir -p "$RD"

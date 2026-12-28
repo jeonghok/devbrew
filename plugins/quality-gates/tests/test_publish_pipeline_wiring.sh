@@ -305,6 +305,44 @@ case_stopped_verdict() {
   done
 }
 
+# ── 앞 실행의 글이나 결과를 쓰지 않는다(설계 2 의 열째 예외) — 게시할 글이나 결과 파일을 새로 쓰지 못하면 게시하지 않는다 ──
+case_fresh_files() {
+  local sh="$1" what d want
+  local NOT_FRESH="게시 안 함 — 게시할 글(comment.md)을 세션 폴더에 새로 쓰지 못했다"
+  local NOT_WHOLE="게시 안 함 — 게시할 글을 온전히 만들지 못했다(이해글을 읽지 못했거나 글을 다 쓰지 못했다)"
+  local NO_ROOM="게시 안 함 — 게시 결과를 받을 파일(publish.out · publish.err)을 세션 폴더에 새로 쓰지 못했다"
+  # 양성 짝 — 앞 실행의 파일이 있어도 쓸 수 있으면 새로 써서 게시한다
+  fresh_proj; d="${R%/result.md}"
+  printf 'OLD\n' > "$d/comment.md"; printf 'posted: OLD\n' > "$d/publish.out"; printf 'OLD\n' > "$d/publish.err"
+  SINK_LAST="posted: x" run_fence "$sh"
+  assert_eq "$OUT $(grep -c OLD "$SINK_BODY_COPY" "$d/publish.out" "$d/publish.err" | sed 's/.*://' | tr -d '\n')" "posted: x 000" "fresh_files($sh): 앞 실행의 글을 새로 쓴다"
+  for what in comment-dir comment-444 head-000 out-dir out-444 err-dir err-444; do
+    case "$what" in *-444|*-000) if [ "$(id -u)" = 0 ]; then note "  (건너뜀 — $what: root 는 권한을 넘어 읽고 쓴다)"; continue; fi ;; esac
+    fresh_proj; d="${R%/result.md}"
+    case "$what" in
+      comment-dir) mkdir "$d/comment.md"; want="$NOT_FRESH" ;;
+      comment-444) printf 'OLD 글\n' > "$d/comment.md"; chmod 444 "$d/comment.md"; want="$NOT_FRESH" ;;
+      head-000) chmod 000 "$d/comment-head.md"; want="$NOT_WHOLE" ;;
+      out-dir) mkdir "$d/publish.out"; want="$NO_ROOM" ;;
+      out-444) printf 'posted: OLD\n' > "$d/publish.out"; chmod 444 "$d/publish.out"; want="$NO_ROOM" ;;
+      err-dir) mkdir "$d/publish.err"; want="$NO_ROOM" ;;
+      err-444) printf 'OLD 오류\n' > "$d/publish.err"; chmod 444 "$d/publish.err"; want="$NO_ROOM" ;;
+    esac
+    SINK_LAST="posted: x" run_fence "$sh"
+    assert_eq "$(cat "$SINK_LOG")" "" "fresh_files($sh · $what): sink 를 부르지 않는다"
+    assert_eq "$RC $OUT" "0 $want" "fresh_files($sh · $what): 까닭을 댄 한 줄이고 앞 실행의 결과가 아니다"
+    assert_not_contains "$(cat "$T/fence.err")" "OLD" "fresh_files($sh · $what): 앞 실행의 글을 오류로도 내지 않는다"
+    assert_not_contains "$(cat "$R")" "OLD" "fresh_files($sh · $what): 결과 파일에 앞 실행의 글이 없다"
+    assert_eq "$(grep -cx '## 게시' "$R") $(tail -n 1 "$R")" "1 $want" "fresh_files($sh · $what): 게시 절에 같은 줄을 남긴다"
+    assert_contains "$(cat "$T/fence.err")" "/$SID/" "fresh_files($sh · $what): 쓰거나 읽지 못한 파일이 표준 오류에 있다"
+  done
+  # 파일은 열리지만 다 쓰지 못한다(디스크가 찬 것처럼 — 파일 크기를 1024 바이트로 묶는다) — 잘린 글을 게시하지 않는다
+  fresh_proj; : > "$SINK_LOG"; head -c 5000 /dev/zero | tr '\0' 'x' >> "${R%/result.md}/comment-head.md"
+  OUT="$(trap '' XFSZ; ulimit -f 1; cd "$T/proj" && SINK_LAST="posted: x" bash "$FAKE/scripts/run_publish.sh" --session "$SID" 2>/dev/null)"
+  assert_eq "$OUT$(cat "$SINK_LOG")" "$NOT_WHOLE" "fresh_files($sh · 다 쓰지 못함): sink 를 부르지 않고 까닭을 댄다"
+  assert_eq "$([ -s "${R%/result.md}/comment.md" ] && tail -n 1 "$R")" "$NOT_WHOLE" "fresh_files($sh · 다 쓰지 못함): 글이 잘린 채 남았고(양성 짝) 게시 절에 같은 줄을 남긴다"
+}
+
 # ── refusal_sentence_absent · 생명주기 2 문장 ──────────────────────────────────────
 PUB_BODY="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SKILL")"
 assert_not_contains "$(cat "$SKILL")" "이 실행은 이미 게시 단계를 돌았다" "refusal_sentence_absent: SKILL 에 거절 줄이 없다"
@@ -486,6 +524,7 @@ for sh in $SHELLS; do
   case_rerun_cases "$sh"
   case_publish_at "$sh"
   case_stopped_verdict "$sh"
+  case_fresh_files "$sh"
 
   for bad in "<session-id>" "" "../../../x" "short"; do
     fresh_proj
