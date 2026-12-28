@@ -399,7 +399,7 @@ class Reader:
             raise FormatError("기본 브랜치를 몰라 결과 파일을 읽지 못했다")
         names = job_results.result_names(self.git, rev, self.team, job)
         if names is None:
-            raise FormatError(self.git.unread(rev, self.team.results(job)))
+            raise FormatError(self.git.unread(rev, self.team.results(job), folder=True))
         out = []
         for name in names:
             stage, plan, attempt = team_layout.parse_result_name(name)
@@ -610,7 +610,7 @@ def plan_merged(reader, block: dict, n: int) -> tuple:
     if reader.flow(block) == PLAIN_FLOW:
         names = job_results.result_names(git, reader.main, team, job)
         if names is None:
-            return None, "기본 브랜치의 결과 폴더를 읽지 못했다 — %s" % git.unread(reader.main, team.results(job))
+            return None, "기본 브랜치의 결과 폴더를 읽지 못했다 — %s" % git.unread(reader.main, team.results(job), folder=True)
         trace = [team.job(job, team_layout.RESULTS_DIR, x) for x in names
                  if team_layout.parse_result_name(x)[0] == IMPLEMENT]
         path = trace[0] if trace else None

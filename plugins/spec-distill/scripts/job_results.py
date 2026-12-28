@@ -293,7 +293,7 @@ def receipt(git, main: str, tip: str, team, job: str, intent_text: str, stage: s
     그 단계 · 그 계획의 받음 줄 가운데 마지막 줄을 쓴다. intent_text 를 읽지 못하면 team_files 의 FormatError 가 난다."""
     names = result_names(git, tip, team, job)
     if names is None:
-        why = git.why(tip, team.results(job))
+        why = git.why(tip, team.results(job), folder=True)
         return NOT_COUNTED, ["받음 줄을 세지 않았다: 결과 폴더를 읽지 못했다" + (" — " + why if why else "")], None
     latest = newest(names, stage, plan)
     if latest is None:
@@ -356,7 +356,7 @@ def failed_attempts(git, tip: str, team, job: str, intent_text: str, plan, befor
     결과 대조를 지난다. 막힘 파일은 결과 파일 이름이 아니라 시도가 아니다."""
     names = result_names(git, tip, team, job)
     if names is None:
-        raise Unchecked("결과 폴더를 읽지 못했다 — %s" % git.unread(tip, team.results(job)))
+        raise Unchecked("결과 폴더를 읽지 못했다 — %s" % git.unread(tip, team.results(job), folder=True))
     stage = team_layout.STAGES[2]
     mine = []
     for name in names:

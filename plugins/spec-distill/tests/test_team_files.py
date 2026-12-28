@@ -375,6 +375,9 @@ class _ShutGit:   # rev-parse 가 실패하는 git — 아무것도 읽지 못�
     def absent(self, rev, path):
         return False
 
+    def following(self):
+        return self
+
 
 class BranchesWithoutFixture(unittest.TestCase):   # 분기 × 픽스처 대조가 찾은, 단언이 닿지 않던 갈래
     def test_shallow_question_unanswered_is_not_deep(self):   # team_status.Reader.shallow — 얕은지 묻지 못함

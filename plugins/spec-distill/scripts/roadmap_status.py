@@ -180,9 +180,9 @@ class Git:
         missing(그 경로가 없다), 빈 글(git 이 답하지 못했다) 가운데 하나다."""
         words = self._ask(rev, path)
         if words[0] == "dangling":   # git 은 링크에 적힌 `.` 을 풀지 못해 `./a.md` 도 끊어졌다고 한다 — 직접 따라간 끝을 다시 묻는다
-            end = (self._walk(rev, [path]) or ({}, {}))[1].get(path, path)
-            if end in UNFOLLOWED:
-                return end, None
+            end, fault = (self._walk(rev, [path]) or ({}, {}))[1].get(path, (path, ""))
+            if fault:
+                return fault, None
             again = self._ask(rev, end) if end != path else words
             words = words if again[-1] == "missing" else again
         if words[0] in ("dangling", "notdir") and self._plain_missing(rev, path):
@@ -212,13 +212,17 @@ class Git:
             return self.run("cat-file", "-e", "%s:%s" % (oid, name))[0] != 0
         return kind == "missing" or kind == "blob" and self.behind(rev, [folder]) == {}
 
-    def why(self, rev: str, path: str) -> str:
-        """그 경로의 글을 읽지 못한 까닭 — 읽히거나, 없거나, 모르거나, 링크를 따라가지 않는 Git 이면 빈 글."""
-        return UNFOLLOWED.get(self.follow(rev, path)[0], "") if self.links else ""
+    def why(self, rev: str, path: str, folder: bool = False) -> str:
+        """그 경로의 글(folder 면 이름 목록)을 읽지 못한 까닭 — 읽히거나, 없거나, 모르거나, 링크를 따라가지 않는 Git 이면 빈 글.
+        폴더라는 것은 글을 읽는 자리에서 링크를 따라간 끝이 폴더일 때만 까닭이다."""
+        kind = self.follow(rev, path)[0] if self.links else ""
+        if kind == "tree" and (folder or not self.behind(rev, [path])):
+            return ""
+        return UNFOLLOWED.get(kind, "")
 
-    def unread(self, rev: str, path: str) -> str:
+    def unread(self, rev: str, path: str, folder: bool = False) -> str:
         """「<경로> 를 읽지 못했다」 — 까닭을 알면 끝에 붙인다."""
-        why = self.why(rev, path)
+        why = self.why(rev, path, folder)
         return "%s 를 읽지 못했다" % path + (" — " + why if why else "")
 
     def size(self, rev: str, path: str):
@@ -235,7 +239,7 @@ class Git:
         return got if got is None else got[0]
 
     def _walk(self, rev: str, paths: list):
-        """(behind 의 답, {처음 경로: 끝에 닿은 경로 | 끝에 닿지 못한 까닭 이름(loop · symlink)}). git 이 읽지 못하면 None."""
+        """(behind 의 답, {처음 경로: (끝에 닿은 경로, "") | ("", 끝에 닿지 못한 까닭 이름 loop · symlink)}). git 이 읽지 못하면 None."""
         out, ends, seen = {}, {}, set()
         left = [((), tuple(p.split("/")), p, 0) for p in paths] if self.links else []   # (링크가 아닌 것으로 본 앞, 남은 조각, 처음 경로, 지난 링크 수)
         while left:
@@ -265,11 +269,11 @@ class Git:
                         return None
                     then = (done + run[:n - 1], tuple(to.split("/")) + run[n:] + rest, first, hops + 1)
                     if to.startswith("/") or hops >= LINK_HOPS:
-                        ends[first] = "symlink" if to.startswith("/") else "loop"
+                        ends[first] = ("", "symlink" if to.startswith("/") else "loop")
                         continue
                 elif rest:   # `..` — 레포 밖으로 나가면 더 볼 것이 없다
                     if not done + run:
-                        ends[first] = "symlink"
+                        ends[first] = ("", "symlink")
                         continue
                     if run and entries.get("/".join(done + run), ("", ""))[1] != "tree":   # 없는 폴더나 파일의 위로는 가지 못한다
                         continue
@@ -277,10 +281,10 @@ class Git:
                 else:
                     if hops:
                         out.setdefault("/".join(done + run), first)
-                    ends[first] = "/".join(done + run)
+                    ends[first] = ("/".join(done + run), "")
                     continue
                 if then[:3] in seen:   # 같은 자리로 돌아왔다
-                    ends[first] = "loop"
+                    ends[first] = ("", "loop")
                     continue
                 seen.add(then[:3])
                 left.append(then)

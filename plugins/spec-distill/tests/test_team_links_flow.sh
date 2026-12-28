@@ -235,6 +235,17 @@ unlink "$W/$E1/design.md"; cp "$W/shared/design.md" "$W/$E1/real.md"; ln -s "$(p
 assert_contains "$(said "$T/s.json" E1)" "$(why_of dang)" "./ 링크: 대상 이름의 줄바꿈 앞만 읽어 다른 파일을 읽지 않는다"
 back "$FIRST"
 
+# ── 폴더를 가리키는 링크 — 글을 읽는 자리에서만 폴더라는 것이 까닭이다 ──
+unlink "$W/$E1/design.md"; ln -s results "$W/$E1/design.md"; mv "$W/$E1/results" "$W/$E1/real-results"; ln -s real-results "$W/$E1/results"; step "폴더를 가리키는 링크"; now > /dev/null
+assert_contains "$(said "$T/s.json" E1)" "design.md 를 읽지 못했다 — Is a directory" "폴더 링크: 글을 읽는 자리면 폴더라고 말한다"
+assert_eq "$(cd "$W" && python3 -c "
+import sys; sys.path.insert(0, sys.argv[1]); import roadmap_status as RS
+print(RS.Git('.').following().unread('HEAD', sys.argv[2], folder=True))" "$S" "$E1/results" 2>&1 | tail -1)" "$E1/results 를 읽지 못했다" "폴더 링크: 폴더를 읽는 자리면 폴더라는 것을 까닭으로 대지 않는다"
+back "$FIRST"
+unlink "$W/$E1/design.md"; mv "$W/shared/design.md" "$W/loop"; ln -s ./../../../../../../loop "$W/$E1/design.md"; step "이름이 loop 인 파일"
+assert_eq "$(now)" "0 · 구현 끝" "./ 링크: 뿌리의 파일 이름이 까닭 이름과 같아도 그 글을 읽는다"
+back "$FIRST"
+
 # ── 링크가 끊어진 것과 그 아래에 파일이 없는 것 ──
 lnk "$E1/results" ok; step "결과 폴더가 링크"
 assert_eq "$(now)" "0 · 구현 끝" "없는 파일: 멀쩡한 결과 폴더 링크"
