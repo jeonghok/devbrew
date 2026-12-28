@@ -6,6 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from path_charset import need_utf8_paths  # noqa: E402
+
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "interview_state.py"
 SID = "sess-aaaa1111"
 REJECT_SEED = ("context-state: REJECT {0} (옛 seed 로는 시작하지 않는다 — /spec-distill:intent-sync 로 새 기록을 만든다. "
@@ -343,6 +346,7 @@ class EntryTest(Base):
             self.assertNotIn("utf", enc)
             for name, arg, sid, rc, want in cases:
                 with self.subTest(loc=loc, name=name):
+                    need_utf8_paths(self, loc)
                     cp = subprocess.run([sys.executable, str(SCRIPT), "entry", "--arg", *map(str, arg), "--session", sid],
                                         cwd=repo, env=env, capture_output=True, timeout=20)
                     self.assertEqual((cp.returncode, cp.stdout), (rc, ("\n".join(want) + "\n").encode("utf-8")),

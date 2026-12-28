@@ -909,6 +909,26 @@ try:
 except b.TipError as e:
     print(e)' "$ROOT/plugins/spec-distill/scripts" "$W")"
 assert_contains "$ANC" "조상 관계를 잴 수 없다" "조상 관계 재기가 실패하면(rc 1 이 아닌 0 아닌 값) 「조상 아님」 으로 접지 않는다"
+# 옛 git(2.43)을 본뜬 git — 조상 검사가 실패하면 오류를 적고 종료 코드 1 로 끝난다. 오류의 머리는 LC_ALL=C 일 때만 영어다
+mkrepo og; put README.md r; push_base; g checkout -q -b feature/og
+OG=(); for n in 1 2 3 4; do put "og$n.txt" "$n"; g add -A; g commit -qm "og$n"; OG+=("$(g rev-parse HEAD)"); done
+g checkout -q trunk; g update-ref refs/heads/feature/og "${OG[0]}"; g update-ref refs/remotes/origin/feature/og "${OG[3]}"
+rm -f "$W/.git/objects/${OG[2]:0:2}/${OG[2]:2}"
+mkdir -p "$T/oldgit" && printf '#!/bin/bash\n"%s" "$@"; rc=$?\ncase " $* " in *" --is-ancestor "*) [ "$rc" = 128 ] && { [ "${LC_ALL:-}" = C ] && head=error || head=오류; echo "$head: Could not read %s" >&2; exit 1; } ;; esac\nexit "$rc"\n' "$(command -v git)" "${OG[2]}" > "$T/oldgit/git" && chmod +x "$T/oldgit/git"
+PATH="$T/oldgit:$PATH" git -C "$W" merge-base --is-ancestor "${OG[0]}" "${OG[3]}" 2> /dev/null; assert_eq "$?" "1" "픽스처: 옛 git 을 본뜬 git 은 깨진 이력에 1 로 끝난다"
+OLD="$(PATH="$T/oldgit:$PATH" LC_ALL= python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import branch_tip as b, merge_check as m
+print("answer", [b.ancestor_answer(*a) for a in ((0, ""), (1, ""), (1, "warning: x"), (1, "error: Could not read x"), (128, "fatal: x"))])
+try:
+    print("tip", b.tip(sys.argv[2], "feature/og"))
+except b.TipError as e:
+    print("tip", type(e).__name__, e)
+try:
+    print("tested", m.check_tested(sys.argv[2], sys.argv[4], (("브랜치 끝", sys.argv[3]),)))
+except m.Stop as e:
+    print("tested", e)' "$ROOT/plugins/spec-distill/scripts" "$W" "${OG[0]}" "${OG[3]}" 2>&1)"
+assert_contains "$OLD" "answer [True, False, False, None, None]" "조상 검사의 답: 오류 글이 있는 1 과 0 · 1 밖은 확인하지 못한 것이다"
+assert_contains "$OLD" "tip Unmeasured 조상 관계를 잴 수 없다" "옛 git: 이력을 읽지 못하면 갈라졌다고 하지 않는다"
+assert_contains "$OLD" "들어 있는지 확인하지 못했다: error: Could not read" "옛 git: --tested 커밋에 들어 있지 않다고 하지 않고 오류 글을 보인다"
 GA="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import branch_tip as b
 try:
     b._git(sys.argv[2], "fetch"); print("no error")

@@ -218,7 +218,7 @@ grep -qE '^1\. \*\*리뷰 게이트 결과\*\*' <<<"$WB2" \
 # `unreviewed_reason`(`unrouted` 포함)과 두 쪽 웹 공시가 기록에 닿지 않는다(PR 3 최종 리뷰 F9(b)). 웹 칸의 꼴은
 # 템플릿이 정하고 SKILL 은 정하지 않으므로 기대 글자를 여기 적는다.
 AUD_TPL="$REPO_ROOT/plugins/spec-distill/templates/interview-audit-template.md"
-TPL_BR="$(awk '/^### brief 리뷰 \(reviewing-brief/{f=1; next} f && /^#{2,3} /{f=0} f' "$AUD_TPL")"
+TPL_BR="$(awk '/^### brief 리뷰 \(reviewing-brief/{f=1; next} f && /^###? /{f=0} f' "$AUD_TPL")"
 [[ -n "$TPL_BR" ]] && ok "audit 템플릿: brief 리뷰 절 창을 잘랐다 (아래 칸 단언이 공허하지 않다)" \
   || no "audit 템플릿: \`### brief 리뷰 (reviewing-brief …)\` 절이 없다 — 아래 칸 단언이 공허하다"
 round_line="$(grep -E '^- 라운드:' <<< "$TPL_BR")" && grep -qF '리뷰 완료: <예 | 아니오 — <unreviewed_reason>>' <<< "$round_line" \

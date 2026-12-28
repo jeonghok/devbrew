@@ -191,6 +191,7 @@ REAL_MKTEMP="$(command -v mktemp)" || { echo "mktemp 없음"; exit 1; }
 printf '%s\n' '#!/bin/sh' '[ -z "${FAKE_MKTEMP_FAIL:-}" ] || { echo "mktemp: mkstemp failed: No space left on device" >&2; exit 1; }' \
   "f=\"\$(\"$REAL_MKTEMP\" \"\$@\")\" || exit 1" '[ -z "${FAKE_GH_DIR:-}" ] || printf "%s\n" "$f" >> "$FAKE_GH_DIR/mktemps"' 'printf "%s\n" "$f"' > "$T/bin/mktemp"
 chmod +x "$T/bin/gh" "$T/bin/sleep" "$T/bin/fakessh" "$T/bin/mktemp" || exit 1
+unset GIT_CONFIG_COUNT   # 부른 쪽이 환경 변수로 준 git 설정(url.insteadOf 따위)이 가짜 ssh 를 비껴가게 하지 않는다
 export GIT_SSH_COMMAND="$T/bin/fakessh" GIT_SSH_VARIANT=simple FAKE_REMOTES="$T/remotes"
 export FAKE_PR_LIST='[]'
 export FAKE_WAYS='{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":true}'
@@ -304,7 +305,7 @@ TPL_PRINT0="$(tpl_print)"
 
 for sh_name in bash zsh; do
   sh_bin="$(command -v "$sh_name" 2>/dev/null)" || sh_bin=""
-  if [ -z "$sh_bin" ]; then note "=== ${sh_name}: 이 머신에 없어 건너뛴다 ==="; continue; fi
+  if [ -z "$sh_bin" ]; then echo "  SKIP: PR · 머지 펜스(${sh_name}) — ${sh_name} 가 없다"; continue; fi
   if [ "$sh_name" = zsh ]; then SHELL_ARGV=("$sh_bin" -f -c); else SHELL_ARGV=("$sh_bin" -c); fi
   P="${sh_name}-"
   note "=== ${sh_name}: PR 펜스 ==="
@@ -602,8 +603,8 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_not_contains "$o" "roadmap-merge-requested" "검사가 끝나지 않음: 기다리는 동안에는 표시 줄이 없다"
   wp="$(cat "$T/gh-$n/watch.pid" 2>/dev/null)" || wp=""
   # 펜스가 낸 kill 이 닿아 프로세스가 사라지기까지 조금 걸린다 — 3초까지 기다린 뒤에 본다
-  for _ in $(seq 1 30); do [ -n "$wp" ] && kill -0 "$wp" 2>/dev/null || break; sleep 0.1; done
-  [ -n "$wp" ] && ! kill -0 "$wp" 2>/dev/null && ok "검사가 끝나지 않음: 기다리던 gh 를 끝냈다" || nob "검사가 끝나지 않음: 기다리던 gh 가 남았다" "pid ${wp:-없음}"
+  for _ in $(seq 1 30); do [ -n "$wp" ] && running "$wp" || break; sleep 0.1; done
+  [ -n "$wp" ] && ! running "$wp" && ok "검사가 끝나지 않음: 기다리던 gh 를 끝냈다" || nob "검사가 끝나지 않음: 기다리던 gh 가 남았다" "pid ${wp:-없음}"
   o="$(FAKE_WAYS='{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true}' FAKE_CHECKS=pass run "$n" "$mf" "$URL" "$H")"
   L="$(ghlog "$n")"
   assert_contains "$L" "pr checks 7 --watch --interval 15 -R github.com/$n/r" "검사 통과: 끝나길 기다린다(-R origin)"

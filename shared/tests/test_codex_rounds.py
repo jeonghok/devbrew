@@ -286,7 +286,9 @@ class Brief(Rounds):
         blank = "<<'DEVBREW_MODEL_SKIP_EOF' || true\n"
         reason = (blank + "\n", blank + "작은 일 $(id) '\"\n--now\n")
         self.assertEqual(self.start_round(reason), ["SKIPPED"], self.err)
-        if shutil.which("zsh"):   # Bash 도구의 셸은 사용자의 것이고, zsh 는 따옴표 없는 변수를 낱말로 쪼개지 않는다
+        with self.subTest(shell="zsh"):   # Bash 도구의 셸은 사용자의 것이고, zsh 는 따옴표 없는 변수를 낱말로 쪼개지 않는다
+            if not shutil.which("zsh"):
+                self.skipTest("zsh 가 없다")
             self.assertEqual(self.start_round(reason, shell=("zsh", "-fc", "")), ["SKIPPED"], self.err)
         self.assertEqual(self.hc_calls(), [])
         self.assertIs(doc_of(self.out)["meta"]["codex_failed"], True)

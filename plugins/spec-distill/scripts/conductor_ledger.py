@@ -79,7 +79,7 @@ import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
 from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, ignored_lines,  # noqa: E402
                      is_gone, is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left,
-                     reported_reasons, uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
+                     reported_reasons, resolved, uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
 import resume_notice  # noqa: E402
 import session_record  # noqa: E402
@@ -110,8 +110,8 @@ def session_or_fail(given: Optional[str]) -> str:
     return sid
 
 
-def git(cwd, *args):
-    p = subprocess.run([GIT, *args], cwd=str(cwd), capture_output=True, encoding="utf-8", errors="replace")
+def git(cwd, *args, env=None):
+    p = subprocess.run([GIT, *args], cwd=str(cwd), env=env, capture_output=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stdout.rstrip("\n"), p.stderr.strip()
 
 
@@ -220,7 +220,7 @@ def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
     """리더가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
     항목 — `resource-dir` 이 만든 것) — 그 밖은 None. follow=False 면 마지막 이름의 링크를 따라가지 않고 링크 자리로 판정한다."""
     mdir = mpath(root, roadmap).parent.resolve()
-    rp = path.resolve() if follow else path.parent.resolve() / path.name
+    rp = resolved(path) if follow else resolved(path.parent) / path.name
     if (rp.parent.parent == mdir / repo_defaults.MERGE_CHECK_DIR and rp.parent.name.startswith("run-")
             and rp.name in ("base", "merged")):
         return "merge"
@@ -1384,15 +1384,36 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
     return "지움", "" if was_there else "이미 없었다 — 자원 줄만 뺀다"
 
 
+def _split_loops(rows: list) -> Tuple[list, List[str]]:
+    """자원 줄들을 (경로를 풀 수 있는 줄들, 맴도는 링크라 건너뛴 줄마다 알릴 글)로 나눈다 — 그 줄 하나가 나머지를 막지 않는다."""
+    kept, told = [], []
+    for r in rows:
+        try:
+            resolved(r["경로"])
+        except (OSError, RuntimeError):
+            told.append("자원 줄의 경로를 풀지 못해 건너뛴다(맴도는 심볼릭 링크): %s" % r["경로"])
+        else:
+            kept.append(r)
+    return kept, told
+
+
+def _row_gone(row: dict, gone: set) -> bool:
+    """자원 줄의 경로가 gone 에 있나. 풀지 못하는 경로(맴도는 링크)는 지운 폴더가 아니다."""
+    try:
+        return Path(row["경로"]).resolve() in gone
+    except (OSError, RuntimeError):
+        return False
+
+
 def _drop_resource_rows(root, a, gone: set) -> None:
     """이제 없는 폴더들(gone — 링크를 푼 경로)의 자원 줄을 뺀다. 빼지 못했으면 폴더가 없다는 것과 남은 줄을 함께 알린다 —
     사용자 worktree 는 다시 부르면 「폴더가 없다」 로 거절되어, 남은 줄은 `drop` 으로만 뺄 수 있다."""
     try:
         update(root, a.roadmap, a.session,
-               lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+               lambda d: d.__setitem__("자원", [r for r in d["자원"] if not _row_gone(r, gone)]))
     except Exception as exc:   # 폴더는 이미 없다 — 까닭이 무엇이든 남은 줄을 알린다
         try:
-            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if Path(r["경로"]).resolve() in gone]
+            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if _row_gone(r, gone)]
         except Exception as unread:
             raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 남은 줄은 확인하지 못했다(%s). 없는 폴더: %s"
                        % (_why(exc), _why(unread), ", ".join(sorted(map(str, gone)))))
@@ -1442,8 +1463,13 @@ def c_cleanup_epic(root, a) -> int:
         if r["에픽"] != a.epic:
             continue
         path = Path(r["경로"])
-        kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
-        if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
+        try:
+            kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
+            if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
+                continue
+        except Exception as exc:   # 맴도는 링크 등 — 이 줄만 남기고 나머지를 이어 간다
+            count["못 지움"] += 1
+            print("못 지움 — 일회용인지 확인하지 못했다(%s): %s" % (_why(exc), path))
             continue
         owners, unread = [], ""
         if kind == "file":
@@ -1592,7 +1618,9 @@ def _cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool, l
             held += reported_reasons(scan, seat.worktree, abandon, seat.with_tmp)
         for n in seat.left:
             held += left_reasons(scan, n, seat.with_tmp)
-        rows = [r["경로"] for r in data[RESOURCES] if os.path.isabs(r["경로"]) and any(
+        solid, told = _split_loops(data[RESOURCES])
+        lines += told
+        rows = [r["경로"] for r in solid if os.path.isabs(r["경로"]) and any(
             _is_in(scan, r["경로"], s) for s in seat.spots)]
     except Exception as exc:
         held = ["확인하지 못했다(%s)" % _why(exc)]
@@ -1832,7 +1860,10 @@ def _unowned(scan, path: str) -> bool:
 
 
 def c_orphans(root, a) -> int:
-    known = {str(Path(r["경로"]).resolve()) for r in load(root, a.roadmap)["자원"]}
+    solid, told = _split_loops(load(root, a.roadmap)["자원"])
+    for line in told:
+        print(line)
+    known = {str(resolved(r["경로"])) for r in solid}
     items = worktrees(root)
     conductor = mpath(root, a.roadmap).parent.parent.resolve()   # 지휘 상태 폴더 — 바로 아래가 로드맵마다의 폴더
     stray = [w for w in items[1:] if w["path"] not in known and not _merge_copy(conductor, Path(w["path"]))]
@@ -2899,10 +2930,11 @@ def c_review_pack(root, a) -> int:
                 skipped.append("%s(%s): 브랜치를 찾지 못했다(아직 안 만들었거나 받지 않음) — 충돌 미리 보기에서 빠짐"
                                % (b["id"], br))
                 continue
-            rc = git(root, "merge-base", "--is-ancestor", other, DEFAULT_REF)[0]
-            if rc == 0:
+            rc, _o, err = git(root, "merge-base", "--is-ancestor", other, DEFAULT_REF, env=dict(os.environ, LC_ALL="C"))
+            entered = branch_tip.ancestor_answer(rc, err)
+            if entered:
                 continue  # 이미 기본 브랜치에 들어갔다
-            if rc != 1:
+            if entered is None:
                 warns.append("%s(%s) 가 기본 브랜치에 들어갔는지 읽지 못했다 — 열린 것으로 다룬다" % (b["id"], br))
             name = "open-%s-%s.diff" % (b["id"], br.replace("/", "_"))
             put(name, _pack_diff(root, other, warns, name))
@@ -2947,7 +2979,8 @@ def c_review_pack(root, a) -> int:
     import review_intents  # 상태 계산을 끌어오므로 늦게 불러온다
     try:
         intents, more = review_intents.build(_status(root, a.roadmap), a.epic, tip,
-                                             lambda *args: git(root, "-c", "core.quotePath=false", *args))
+                                             lambda *args: git(root, "-c", "core.quotePath=false", *args,
+                                                               env=dict(os.environ, LC_ALL="C")))
         warns.extend(more)
     except Fail as exc:
         intents, more = review_intents.uncountable(exc)
