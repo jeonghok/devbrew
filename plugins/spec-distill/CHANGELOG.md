@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Removed
+- 쓰는 곳이 없는 상수를 지웠다 — `check_brief.py` 의 `RESOLVED_RE`. 결과물 검사의 동작은 그대로다.
+
 ## [13.32.0] — 2026-12-29
 
 ### Changed
