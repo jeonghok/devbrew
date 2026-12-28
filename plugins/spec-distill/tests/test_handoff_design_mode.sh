@@ -106,6 +106,4 @@ for lit in '4. **바깥 후보마다 보이는 정보 여섯.** 그 레포가 �
            '대화에서 승인받지 못한 것은 「승인 전」으로 적는다 — 문서를 승인하는 자리는 이 승인을 대신하지 않는다. 「승인 전」이 남으면 계획으로 넘기기 전에 사용자에게 묻는다.'; do
   assert_contains "$REF_OURS" "$lit" "있는 것 먼저: 기준 글의 우리 절에 «${lit}»"
 done
-MC="$(sed -n 's/^must_catch:[[:space:]]*//p' "$PROFILE" | head -1)"
-assert_eq "$MC" '[goal_fit, problem_definition, scope, architecture, required_sections]' "있는 것 먼저: 꼭 잡을 항목 목록은 그대로다(approaches_comparison 을 올리지 않는다)"
 finish

@@ -66,7 +66,7 @@ case "$rv" in "raw-source: FOUND "*)
   sv="$(awk 'NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^seed:/{sub(/^seed:[ \t]*/,""); print; exit}' "${BRIEF%.md}.state.md" 2>/dev/null | tr -d "\"'")" || sv=""
   case "$sv" in ""|"없음") ;; *) RAW_S="${top}/${sv}" ;; esac ;;
 esac
-# 기록으로 시작한 일의 의도 맞추기 기록 — 상태 파일의 intent_record 값(레포 상대). 파일이 있을 때만 PR 본문에 댄다. 결과물과 같은 의도 폴더에 살아 파일 세기는 폴더째 빠진다.
+# 기록으로 시작한 일의 의도 맞추기 기록 — 상태 파일의 intent_record 값(레포 상대). 파일이 있을 때만 PR 본문에 댄다. 파일 세기는 이 기록을 따로 빼지 않는다 — 아래에서 결과물의 의도 폴더를 폴더째 뺄 때 그 폴더 바로 아래의 기록만 함께 빠지고, 그 밖이면 밖의 파일로 센다.
 rr="$(awk '{sub(/\r$/,"")} NR==1&&$0!="---"{exit} NR>1&&$0=="---"{exit} /^intent_record:/{sub(/^intent_record:[ \t]*/,""); sub(/[ \t]+$/,""); print; exit}' "${BRIEF%.md}.state.md" 2>/dev/null | tr -d "\"'")" || rr=""
 [ -n "$rr" ] && [ -f "${top}/${rr}" ] || rr=""
 if [ -z "$url" ]; then

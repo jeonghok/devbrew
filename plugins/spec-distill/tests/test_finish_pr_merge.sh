@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 분해된 인터뷰 끝맺음의 PR 펜스(roadmap-pr) · 머지 펜스(roadmap-merge) · 다시 확인 펜스(roadmap-merge-recheck)
-# — roadmap-draft SKILL.md 에서 뽑아 그대로 돌린다. 「값의 출처」 줄의 짝으로 로드맵 잡기의 커밋 펜스(roadmap-commit — 두 키를 판정하는 커밋 펜스)도 뽑아 돌린다.
+# 로드맵 잡기의 PR 펜스(roadmap-pr) · 머지 펜스(roadmap-merge) · 다시 확인 펜스(roadmap-merge-recheck)
+# — roadmap-draft 의 references/pr-merge.md 에서 뽑아 그대로 돌린다. 「값의 출처」 줄의 짝으로 커밋 펜스(roadmap-commit — 두 키를 판정하는 커밋 펜스)는 SKILL.md 에서 뽑아 돌린다.
 # 펜스는 Bash 도구의 셸에서 돌므로 bash 와 zsh 둘 다에서 잰다(zsh 가 없으면 그 사실을 알리고 bash 만).
 # 픽스처: 임시 레포(origin 은 git@github.com:<owner>/r.git — 가짜 ssh 가 로컬 bare 레포로 잇는다) + PATH 앞의
 # 가짜 gh · 가짜 sleep. 실제 gh · 네트워크로 나가지 않는다.
@@ -10,7 +10,7 @@ ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT_REPO/plugins/spec-distill"
 . "$ROOT_REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS GH_REPO GH_HOST
+unset GH_REPO GH_HOST
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -186,7 +186,8 @@ c=""
 for a in "$@"; do c="$a"; done
 cd "$FAKE_REMOTES" && eval "exec git ${c#git-}"
 FAKE
-REAL_MKTEMP="$(command -v mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "mktemp 없음"; exit 1; }
+# 이름만 찾고 임시 파일은 만들지 않는다. 따옴표는 tools/suite/test_mktemp_template.py 가 이 줄을 템플릿 없는 부름으로 읽지 않게 한다
+REAL_MKTEMP="$(command -v "mktemp")" || { echo "mktemp 없음"; exit 1; }
 # 가짜 mktemp — 실패 모드와, 만든 경로의 기록(펜스가 임시 파일을 지웠는지 본다. macOS 의 인자 없는 mktemp 는 TMPDIR 을 따르지 않는다)
 printf '%s\n' '#!/bin/sh' '[ -z "${FAKE_MKTEMP_FAIL:-}" ] || { echo "mktemp: mkstemp failed: No space left on device" >&2; exit 1; }' \
   "f=\"\$(\"$REAL_MKTEMP\" \"\$@\")\" || exit 1" '[ -z "${FAKE_GH_DIR:-}" ] || printf "%s\n" "$f" >> "$FAKE_GH_DIR/mktemps"' 'printf "%s\n" "$f"' > "$T/bin/mktemp"
@@ -201,7 +202,7 @@ STEM="$IDIR/2026-10-15-t-interview"
 RREL=docs/superpowers/roadmaps/2026-10-15-t
 mk_tpl() {   # mk_tpl <old|new> → 견본 클론 $T/tpl-<…> 과 그 원격 $T/remotes/tpl-<…>/r.git 을 짓는다(셸 루프 앞에서 한 번씩). mk · mknew 가 이것을 복사한다
   # old: 기능 브랜치에 옛 의도 폴더의 옛 꼴 결과물 묶음(세 파일) · 로드맵 폴더 커밋
-  # new: 옛 seed 로 새로 시작한 일 — 결과물 묶음은 새 의도 폴더의 새 꼴, seed · framing 기록은 옛 의도 폴더의 옛 꼴
+  # new: 옛 seed 로 시작해 이어 가는 일(이제 새로 시작하지는 못한다) — 결과물 묶음은 새 의도 폴더의 새 꼴, seed · framing 기록은 옛 의도 폴더의 옛 꼴
   case "$1" in old|new) ;; *) return 1 ;; esac
   local w="tpl-$1" nd=docs/superpowers/intent
   local o="$T/remotes/$w/r.git" c="$T/$w"
@@ -237,7 +238,7 @@ mk() {   # mk <owner> → 클론 경로. 견본 tpl-old 를 복사한다: origin
   git -C "$T/$1" update-index -q --refresh || return 1   # 복사본은 파일 시각이 달라 index 의 stat 을 새로 맞춘다
   printf '%s' "$T/$1"
 }
-mknew() {   # mknew <owner> → mk 와 같되 견본 tpl-new(옛 seed 로 새로 시작한 일)를 복사한다
+mknew() {   # mknew <owner> → mk 와 같되 견본 tpl-new(옛 seed 로 시작해 이어 가는 일)를 복사한다
   mkdir -p "$T/remotes/$1" "$T/gh-$1" || return 1
   cp -R "$T/remotes/tpl-new/r.git" "$T/remotes/$1/r.git" || return 1
   cp -R "$T/tpl-new" "$T/$1" || return 1
@@ -463,7 +464,7 @@ $pf")"; e="$(cat "$T/gh-$n/stderr")"
   assert_contains "$o" "  - $IDIR/2026-10-15-t-interview-seed.md" "옛 폴더 결과물: 옛 꼴이 아닌 이웃 파일을 목록에 보인다"
   assert_contains "$o" "  - $IDIR/2026-10-14-other-interview.md" "옛 폴더 결과물: 옛 꼴이어도 결과물 짝이 아닌 파일은 목록에 보인다"
   assert_not_contains "$o" "  - $STEM." "옛 폴더 결과물: 결과물 짝 세 파일은 목록에 없다"
-  # 3e. old_seed_pr_files_only — 옛 의도 폴더의 옛 seed 로 새로 시작한 일: 원자료 두 파일은 옛 폴더에 있어도 빼고 센다(AC25)
+  # 3e. old_seed_pr_files_only — 옛 의도 폴더의 옛 seed 로 시작해 이어 가는 일: 원자료 두 파일은 옛 폴더에 있어도 빼고 센다(AC25)
   n="${P}oldseed"; c="$(mknew "$n")" || { no "픽스처 $n"; continue; }
   NB=docs/superpowers/intent/2026-10-15-t-context.md
   o="$(BRIEF_REL="$NB" run "$n" "$pf")"

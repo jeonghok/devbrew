@@ -2282,8 +2282,8 @@ U8B='- 리더가 연 PR 은 열 때(쌓아 연 PR 은 바탕을 기본 브랜치
 assert_eq "$(printf '%s\n' "$LIM9" | grep -cxF -- "$U8A")" "1" "한계: U8 첫 줄이 글 그대로 한 번"
 assert_eq "$(printf '%s\n' "$LIM9" | grep -cxF -- "$U8B")" "1" "한계: U8 둘째 줄이 글 그대로 한 번"
 LN8="$(printf '%s\n' "$LIM9" | grep -nxF -- "$U8B" | cut -d: -f1)"
-LNP="$(printf '%s\n' "$LIM9" | grep -n 'P21' | head -1 | cut -d: -f1)"
-assert_eq "$([ "${LN8:-99}" -lt "${LNP:-0}" ] && echo before || echo after)" "before" "한계: U8 줄들은 P21 불릿 앞에 있다"
+LNP="$(printf '%s\n' "$LIM9" | grep -n '상태 폴더 쓰기의 링크' | head -1 | cut -d: -f1)"
+assert_eq "$([ "${LN8:-99}" -lt "${LNP:-0}" ] && echo before || echo after)" "before" "한계: U8 줄들은 상태 폴더 쓰기의 링크 불릿 앞에 있다"
 
 # ── merge_base: 얕은 클론 확인이 실패하면 git 의 사유를 싣는다(#268-9) ─────────
 # 뿌리가 다른 두 커밋이라 merge-base 가 rc 1 을 낸다. 가짜 git 은 --is-shallow-repository 만 실패시키고 나머지는 실제 git 으로.

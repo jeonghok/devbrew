@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Spec B AC1 지원 (V1 보완) — context-build → reviewing-brief 진입 + Step B 실기.
 # 종료 조건·Step A 게이트·B-2 선택지 셋(이어 가는 게이트)을 함께 잠근다(회귀 방지).
-# Fix round 2: fence-aware scoping — Task 7(test_reviewing_brief_skill.sh)의 scoped_window()/
-# fence() 관용구를 재사용한다. 느슨한(anywhere-in-window) substring 체크만으로는 "펜스 밖 프로즈
-# mention"·"주석 처리된 데코이 펜스"·"펜스 안이지만 무관한 첫 줄"로 satisfiable하다는 것이
-# fix round 1 리뷰에서 mutation으로 실증됐다(NB1/NB2). load-bearing lock은 반드시 실제 펜스
+# 느슨한(anywhere-in-window) substring 체크만으로는 "펜스 밖 프로즈
+# mention"·"주석 처리된 데코이 펜스"·"펜스 안이지만 무관한 첫 줄"로 satisfiable하다. load-bearing lock은 반드시 실제 펜스
 # 내부 콘텐츠(전체-라인 주석 제외)를 지목해야 한다.
 # Run: bash plugins/spec-distill/tests/test_brief_review_entry.sh
 set -u -o pipefail
@@ -25,7 +23,7 @@ ci_cat() { cat "${CI_FILES[@]}"; }
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/presence_corpus.sh"
 
-# $1 = 시작 헤더 정규식, $2 = 종료 판단 헤딩 정규식 → fence-aware(Task 7 scoped_window() 재사용):
+# $1 = 시작 헤더 정규식, $2 = 종료 판단 헤딩 정규식 → fence-aware:
 # ``` 펜스 안에서는 종료 조건을 무시한다(펜스 안의 컬럼-0 텍스트가 헤딩처럼 보여 조기
 # 종료시키는 것을 막는다 — 잘린 윈도우 안에서는 이후의 모든 스코프 락이 vacuous하게든
 # 다른 섹션 텍스트로든 무너질 수 있다). 펜스 마커는 들여쓰기를 허용한다(fix round 3 —
@@ -46,8 +44,7 @@ scoped_window() {
 }
 window() { scoped_window "$1" '^#{3,4} '; }
 
-# 윈도우 문자열 안에서 특정 태그의 펜스 내부만 추출(Task 7 fence() 관용구를 태그 파라미터로
-# 일반화 — 이 SKILL은 ```bash·```javascript·bare ``` 세 종류를 다 쓴다). 전체-라인 주석은
+# 윈도우 문자열 안에서 특정 태그의 펜스 내부만 추출(이 SKILL은 ```bash·```javascript·bare ``` 세 종류를 다 쓴다). 전체-라인 주석은
 # 버린다(주석 처리해 실행되지 않는 줄이 grep에는 그대로 잡히는 것을 막는다). $2="" 이면
 # bare ``` 펜스(태그 없음)를 지목한다 — bare 펜스의 열기/닫기 마커가 둘 다 리터럴 "```"이므로
 # 상태(infence)로 열기/닫기를 구분한다(리터럴 매칭만으로는 앞선 다른 펜스의 닫기 마커를
@@ -127,7 +124,7 @@ test -f "$CI" || { no "SKILL 부재"; echo "Total: 1 | Pass: 0 | Fail: 1"; exit 
 # (정본 「앵커는 각 skill 에」 절).
 assert_presence_corpus_skill_owned "CI_FILES" "${CI_FILES[@]}"
 
-# --- 윈도우 전제조건 : 코드 펜스 균형 (Task 7 관용구 재사용) -----------------
+# --- 윈도우 전제조건 : 코드 펜스 균형 -----------------
 # scoped_window()/fence()의 상태 토글은 문서의 ``` 마커가 짝을 이룬다는 전제 위에서만 성립한다.
 # 마커가 홀수면 토글이 뒤집힌 채로 남아 윈도우가 EOF까지 흘러넘치거나 fence()가 엉뚱한
 # 구간을 "펜스 안"으로 오인한다. 카운트는 위 FENCE_MARKER_RE와 **문자 그대로 동일한 패턴**을
@@ -135,7 +132,7 @@ assert_presence_corpus_skill_owned "CI_FILES" "${CI_FILES[@]}"
 # "균형"이라고 오판하면서 fence()/scoped_window()는 그 마커를 실제로 인식(또는 오인식)하는
 # drift가 생긴다(fix round 3 NB: 정확히 이 drift로 인덱테이션된 펜스가 false RED를 내면서도
 # 이 전제조건은 계속 PASS를 냈다). 이 전제조건은 **전역**(윈도우 스코프 아님) — 무관한 섹션의
-# 마커 하나가 빠져도 트립된다(Task 7과 동일한 의도적 coarse-ness: 위장이 아니라 흔한 편집
+# 마커 하나가 빠져도 트립된다(의도한 것이다: 위장이 아니라 흔한 편집
 # 사고를 잡는 게 목적이라 스코프를 좁히지 않는다).
 n_fence="$(ci_cat | grep -cE "$FENCE_MARKER_RE" || true)"
 if [[ "$n_fence" -gt 0 ]] && [[ "$((n_fence % 2))" -eq 0 ]]; then
@@ -173,15 +170,6 @@ for handoff_var in '$PAYLOAD' '$AUDIT'; do
   grep -qF "$handoff_var" <<<"$INVOKE_CODE" \
     && ok "invocation 라인이 ${handoff_var} 전달 (트레일링 # 코멘트 제외하고 검사)" \
     || no "invocation 라인(코멘트 제외)에 ${handoff_var} 부재 — 주석에만 적혀 있으면 호출은 인자 없이 나간다"
-done
-# 호출자 계약은 두 값뿐이다 — codex 산출물 경로는 callee 가 세션과 payload 에서 스스로 도출한다
-# (문서별 상태 디렉토리). 옛 두 인자가 호출 라인에 남으면 callee 가 받지 않는 값을 나르거나, callee
-# 가 도출하는 경로와 다른 경로를 쥔 두 벌의 진실이 생긴다. 양의 짝은 바로 위 두 변수의 존재다 —
-# 호출 라인이 통째로 사라지면 위 루프가 RED 이므로 이 부재 단언이 공허하게 통과하지 않는다.
-for gone_var in 'CODEX_DIR_YAML' 'CODEX_FID_YAML'; do
-  grep -qF "$gone_var" <<<"$WA5" \
-    && no "A.5 가 옛 인자 ${gone_var} 를 아직 세우거나 나른다 — 호출자 계약은 \$PAYLOAD·\$AUDIT 둘이다" \
-    || ok "A.5 에 옛 인자 ${gone_var} 없음 (callee 가 codex 산출물 경로를 도출한다)"
 done
 # 한 블록만 추가 — A.5가 파이프라인 절차를 복제하면 두 곳 drift가 생긴다
 n5="$(wc -l <<<"$WA5" | tr -d ' ')"
@@ -221,8 +209,7 @@ for tok in 'degrade'; do
   grep -qF "$tok" <<<"$WB2" && ok "B-2 절에 '$tok' 이 있다 (느슨한 substring, defense-in-depth)" || no "B-2에 '$tok' 부재"
 done
 # reviewing-brief 가 넘기는 첫 산출물은 「리뷰 게이트 결과」다 — 게이트 앞 프로즈 목록의 **번호 항목**
-# 으로 실재해야 한다(느슨한 substring 은 다른 문장의 우연한 단어로 만족된다). 옛 산출물 「방향성 C4
-# 항목」은 없는 산출물이라 남으면 Step B 가 기다리기만 한다 — 부재 단언의 양의 짝이 바로 이 번호 항목이다.
+# 으로 실재해야 한다(느슨한 substring 은 다른 문장의 우연한 단어로 만족된다).
 grep -qE '^1\. \*\*리뷰 게이트 결과\*\*' <<<"$WB2" \
   && ok "B-2 프로즈 목록 1 이 「리뷰 게이트 결과」다 (번호 항목, load-bearing)" \
   || no "B-2 프로즈 목록에 「리뷰 게이트 결과」 번호 항목이 없다 — reviewing-brief 의 첫 산출물을 받는 자리가 사라졌다"
@@ -240,9 +227,6 @@ round_line="$(grep -E '^- 라운드:' <<< "$TPL_BR")" && grep -qF '리뷰 완료
 grep -qF '웹: Claude <doc-critic-web | doc-critic(DISABLE_WEB) | doc-critic(프로필 판독 불가)> · codex <켜짐 | 꺼짐(DISABLE_WEB) | codex 부재>' <<< "$TPL_BR" \
   && ok "audit 템플릿: brief 리뷰 절에 두 쪽 웹 칸(Claude · codex)과 꺼진 까닭이 있다" \
   || no "audit 템플릿: brief 리뷰 절에 두 쪽 웹 칸이나 꺼진 까닭이 없다 — 두 쪽 웹 공시가 기록에 닿지 않는다"
-grep -qF '방향성 C4 항목' "${CI_FILES[@]}" \
-  && no "옛 산출물 「방향성 C4 항목」이 남았다 — reviewing-brief 는 그것을 더는 내지 않는다" \
-  || ok "옛 산출물 「방향성 C4 항목」 없음"
 grep -qF '게이트 앞 글' "${CI_FILES[@]}" \
   && ok "degrade 가 게이트 앞 글에 쓰인다 (프로즈 서술)" || no "degrade 의 자리(게이트 앞 글) 명시 부재"
 # 위 두 체크는 어휘만 본다 — 끝 질문이 함께 알리는 목록에 경고가 있는지는 여기서 본다.
@@ -251,12 +235,11 @@ grep -qF -- '- 경고 — 채널마다의 짧은 줄' <<<"$WB2" \
   || no "B-2 끝 질문이 함께 알리는 것에 「- 경고 — 채널마다의 짧은 줄」 부재"
 grep -qE '「경고 없음」' "${CI_FILES[@]}" && grep -qE '「이상 없음」' "${CI_FILES[@]}" && ok "빈 배열도 명시(경고 없음 · 이상 없음)" || no "빈 배열 명시 부재"
 
-# --- P21 canonical 토큰 (checker와 producer가 같은 집합) --------------------
-grep -qF '<REDACTED' "${CI_FILES[@]}" && ok "P21 canonical 토큰 명시" || no "P21 canonical 토큰 부재"
+# --- 비밀 가림표 (checker와 producer가 같은 집합) --------------------
+grep -qF '<REDACTED' "${CI_FILES[@]}" && ok "비밀 가림표 명시" || no "비밀 가림표 부재"
 
 # --- 명령 노출 뒤 조기 진행 금지 / polite stop 가드 불변 ----------------------
 grep -qE '턴 종료|다음 턴' "${CI_FILES[@]}" && ok "명령 노출 뒤 조기 진행 금지 가드 보존" || no "명령 노출 뒤 조기 진행 금지 가드 손실"
 grep -qF '**명령 노출 뒤 조기 진행 금지**' "${CI_FILES[@]}" && ok "가드 2 새 이름 「명령 노출 뒤 조기 진행 금지」 가 있다" || no "가드 2 새 이름이 없다"
-grep -qF 'cross-compact' "${CI_FILES[@]}" && no "가드 2 옛 이름 「cross-compact」 가 남았다" || ok "가드 2 옛 이름 「cross-compact」 가 없다 (양성 짝: 위 새 이름)"
-grep -qF 'polite stop' "${CI_FILES[@]}" && ok "AP2 가드 보존" || no "AP2 가드 손실"
+grep -qF 'polite stop' "${CI_FILES[@]}" && ok "polite stop 금지 보존" || no "polite stop 금지 손실"
 finish

@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/*
+# guards: plugins/spec-distill/skills/* plugins/spec-distill/references/* plugins/spec-distill/README.md plugins/spec-distill/CHANGELOG.md plugins/spec-distill/.claude-plugin/plugin.json plugins/spec-distill/scripts/repo_defaults.py shared/settings/repo_defaults.py plugins/spec-distill/scripts/state_path.py plugins/spec-distill/scripts/single_roadmap.py
 # roadmap-draft skill 글 · 커밋 펜스 락(AC6 · AC7 · AC8 · AC9 · AC11 · AC12 · AC13 · AC14).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다. 커밋 펜스(roadmap-commit)만 뽑아 임시 저장소에서 돌린다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_roadmap_draft_skill.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT/plugins/spec-distill"
-if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: roadmap-draft 글 + 부재 단언의 코퍼스(skill 글 · reference)
+if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일: roadmap-draft 글 + 부재 단언의 코퍼스(skill 글 · reference) + 판 · 변경 기록 · README + 커밋 펜스가 부르는 스크립트
   git -C "$ROOT" ls-files -- plugins/spec-distill/skills plugins/spec-distill/references
+  printf '%s\n' plugins/spec-distill/README.md plugins/spec-distill/CHANGELOG.md plugins/spec-distill/.claude-plugin/plugin.json \
+    plugins/spec-distill/scripts/repo_defaults.py shared/settings/repo_defaults.py \
+    plugins/spec-distill/scripts/state_path.py plugins/spec-distill/scripts/single_roadmap.py
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 SK="$SD/skills/roadmap-draft/SKILL.md"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
@@ -59,6 +61,10 @@ has "$SK" '다른 로드맵의 경로 예약과 겹치는지 본다 — 겹침�
 # ── 분해안 표 · 고치기(AC8) ────────────────────────────────────────────────────
 has "$SK" 'python3 "$SD/scripts/roadmap_write.py" check --brief'
 has "$SK" '고친 횟수: '
+# 새 에픽 번호 — 표 아래 「번호는」 줄에서만 잰다(「그대로 둔다」 는 다른 줄에도 있다)
+num_line="$(grep -E '^ +- 번호는 ' "$SK")"
+assert_contains "$num_line" 'E<숫자>' "번호: 새 에픽은 E 로 매긴다"
+assert_contains "$num_line" '그대로 둔다' "번호: 이미 도는 로드맵의 번호는 바꾸지 않는다"
 lacks_all 'decompose_edits'
 # ── 생성(AC14 · AC9) ───────────────────────────────────────────────────────────
 has "$SK" 'roadmap_write.py" create --brief'

@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 """roadmap_render.py — 분해안 표 · 로드맵 블록 · 에픽 묶음 · 로드맵의 글을 만든다. 파일을 쓰지 않는다.
 
-`roadmap_write.py` 가 부른다. 형식의 정본은 R0 설계 §3(`docs/superpowers/specs/2026-10-11-roadmap-walking-skeleton-design.md`)
-이고, 로드맵 해석 · 번호 문법 · 절 읽기는 `roadmap_model.py`, §6 경계는 `section6.py` 의 것을 쓴다.
+`roadmap_write.py` 가 부른다. 로드맵 블록과 묶음의 칸이 무엇이고 누가 쓰는지는 `references/roadmap-ontology.md`, team 형식의
+파일 꼴은 `references/team-files.md` 에 있다. 블록의 종류(묶음 · 브랜치 · 결정)마다의 필수 · 금지 칸과 로드맵 해석 · 번호 문법 · 절 읽기는 `roadmap_model.py`,
+§6 경계는 `section6.py` 의 것을 쓴다.
 """
 from __future__ import annotations
 

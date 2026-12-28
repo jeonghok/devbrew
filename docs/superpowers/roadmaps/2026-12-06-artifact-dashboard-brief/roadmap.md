@@ -52,12 +52,12 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### E5 — 모델 · 추론 강도 표시
 - 의도: 자리마다 설정한 모델 · 추론 강도와 실제로 돈 값을 함께 보이고 다르면 표시한다
 - 범위:
-  - 한다: 넘긴 값 기록하기, 설정값과 실제 값을 현황 화면에 함께 보이기
-  - 안 한다: 모델 설정 자체를 바꾸기(옆 일 — main 에 머지됨), 하니스가 바꾼 값을 막기
+  - 한다: 띄울 때 정한 값과 실제로 돈 값을 이미 있는 기록에서 읽기, 두 값을 현황 화면에 함께 보이기
+  - 안 한다: 넘긴 값을 따로 기록하기, 모델 설정 자체를 바꾸기(옆 일 — main 에 머지됨), 하니스가 바꾼 값을 막기
 - 의존: E4
 - 브랜치: feature/model-effort-display
 - 묶음: E5.md
-- 경로 예약: plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/session_record.py, shared/settings/model_tier.py
+- 경로 예약: plugins/spec-distill/scripts/lookout_launch.py, plugins/spec-distill/scripts/lookout_subwork.py, plugins/spec-distill/scripts/lookout_compare.py, plugins/spec-distill/scripts/lookout_sessions.py, plugins/spec-distill/scripts/lookout_collect.py, plugins/spec-distill/herdr/lookout/, plugins/spec-distill/dependencies.md, plugins/spec-distill/README.md, shared/settings/repo_defaults.py, shared/settings/model_tier.py
 
 ## 지휘 절차
 
@@ -117,6 +117,12 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 - 바뀜: 바뀐 에픽 E4 「그래」
 - 원문:
   - 「그래」
+
+### 2026-12-28 · E5 의 「넘긴 값 기록하기」 를 이미 있는 기록에서 읽기로 바꾸고 경로 예약을 승인된 계획의 파일로 바꿈
+- 바뀜: 바뀐 에픽 E5 「고친다 — 있는 기록을 씀 (Recommended)」 · 「계획과 테스트 변경 모두 승인」
+- 원문:
+  - 「고친다 — 있는 기록을 씀 (Recommended)」
+  - 「계획과 테스트 변경 모두 승인」
 
 ## 위험 번호표
 

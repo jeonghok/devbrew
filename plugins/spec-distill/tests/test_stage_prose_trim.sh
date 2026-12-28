@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/skills/context-build/* plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/templates/interview-seed-audit-template.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/README.md plugins/spec-distill/dependencies.md
 # 글 줄이기 — 앞단 글에 풀 수 없는 옛 설계 번호 · 옛 판 번호 · 날짜 실측 표기가 없고(AC30), 낡은 서술이 고쳐졌고(AC29),
-# 이유 문장 안에만 있던 지시가 지시 문장으로 남았다(AC31). 철학 번호(P · AP · Law)와 결과물의 살아 있는 번호
-# (S · K · OQ · RC · ST · 라운드 R)는 남는다 — 아래 자기 시험이 그것을 잰다(양의 짝).
+# 이유 문장 안에만 있던 지시가 지시 문장으로 남았다(AC31). 번호 스캐너는 전제 번호(P)와 결과물의 살아 있는 번호
+# (S · K · OQ · RC · ST · 라운드 R)를 옛 번호로 잡지 않는다 — 아래 자기 시험이 그것을 잰다(양의 짝).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_stage_prose_trim.sh
 set -u
@@ -49,7 +49,7 @@ OLD = re.compile(
     r"|(?<!\d)20\d\d-[01]\d-[0-3]\d(?!\d)"
 )
 SELF_BAD = "C43 절 · (C4) · C5, · C8 — · G1 · G2 · N1a · N1b · N2 · NG4·P17 · NG7 · AC1 · AC12 · D6 · OQ6 · R2a 의 · v0.24.0 · [0.57.0] · 2026-09-10"
-SELF_LIVE = "S1 S12 K1 RC3 OQ1 OQ4 R1 R5 P21 AP2 Law 1 C1 C2 D5 ST1 <YYYY-MM-DD> 3-path"
+SELF_LIVE = "S1 S12 K1 RC3 OQ1 OQ4 R1 R5 P1 C1 C2 D5 ST1 <YYYY-MM-DD> 3-path"
 
 args = sys.argv[1:]
 if args == ["--self"]:
@@ -68,7 +68,7 @@ PY
 
 scan_ids --self > "$TMPD/self.txt"
 assert_eq "$(sed -n 's/^self-bad //p' "$TMPD/self.txt")" "19" "AC30(양성 대조): 스캐너가 금지 글자 열아홉을 모두 잡는다"
-assert_eq "$(sed -n 's/^self-live //p' "$TMPD/self.txt")" "0 " "AC30(양성 대조): 살아 있는 번호(S · K · RC · OQ · 라운드 R · P · AP · C1 · C2 · D5 · ST)는 잡지 않는다"
+assert_eq "$(sed -n 's/^self-live //p' "$TMPD/self.txt")" "0 " "AC30(양성 대조): 살아 있는 번호(S · K · RC · OQ · 라운드 R · P · C1 · C2 · D5 · ST)는 잡지 않는다"
 
 for f in "${NUM_FILES[@]}"; do
   [ -s "$ROOT/$f" ] && ok "AC30(양의 짝): 번호 코퍼스에 ${f} 가 있다" || no "AC30: 번호 코퍼스의 ${f} 가 없거나 비었다 — 부재 단언이 공허하다"
@@ -81,9 +81,6 @@ scan_rc=0
 n_hits="$(grep -c . "$TMPD/ids.txt" || true)"
 if [ "$n_hits" -eq 0 ]; then ok "AC30: 앞단 글에 옛 설계 번호 · 옛 판 번호 · 날짜 실측 표기가 없다"
 else no "AC30: 옛 번호 ${n_hits}곳"; sed 's/^/      /' "$TMPD/ids.txt"; fi
-# shellcheck disable=SC2086
-( cd "$ROOT" && grep -l -E '(^|[^A-Za-z0-9])P(17|21|23)([^0-9]|$)' $CORPUS ) > "$TMPD/phil.txt" || true
-[ -s "$TMPD/phil.txt" ] && ok "AC30(양의 짝): 철학 번호(P17 · P21 · P23)가 남아 있다" || no "AC30: 철학 번호가 하나도 없다 — 지우기가 넘쳤다"
 for f in $CORPUS; do lacks "$f" 'decompose_edits' "AC29 ②: 스키마에 없는 상태 키가 ${f##*/} 에 없다(계획 1 이 닫음 — 지킨다)"; done
 
 # ── 컨텍스트 쌓기 본문과 그 reference (과제 2) ────────────────────────────────────────
@@ -101,8 +98,8 @@ has   "$CB" 'S1 은 원자료가 실렸을 때만 든다' "닫힘 규칙: 모델
 has   "$CB" '해결돼도 목록에서 지우지 않는다' "AC31 ⑨: 해결된 결정을 목록에서 지우지 않는다"
 has   "$CB" 'subagent 에 넘기는 플러그인 파일은 경로가 아니라 내용으로 싣는다' "AC31 ⑤: 플러그인 파일은 내용으로 싣는다"
 has   "$CB" '웹 kill switch 는 dispatch 자리마다 따로 확인한다' "AC31 ⑦: 끄는 변수를 dispatch 자리마다 확인한다"
-# AC31 ⑦ 은 보안 갈래(끄는 스위치를 지키는 문장)다 — 문장 전체를 글자로 물고, 그 문장이 웹 kill switch 펜스 바로 앞 문단에 한 번만 있는지 본다.
-KS_SENT='**웹 kill switch 는 dispatch 자리마다 따로 확인한다(dispatch 직전에) — R2 의 landscape 확인으로 갈음하지 않는다.**'
+# AC31 ⑦ 은 보안 갈래(끄는 스위치를 지키는 문장)다 — 문장이 든 줄 전체를 등호로 물고(같은 줄에 되풀이하거나 예외를 붙이면 실패한다), 그 문장이 웹 kill switch 펜스 바로 앞 문단에 한 번만 있는지 본다.
+KS_SENT='**웹 kill switch 는 dispatch 자리마다 따로 확인한다(dispatch 직전에) — landscape 확인으로 갈음하지 않는다.**'
 ks_rc=0
 python3 - "$ROOT/$CB" "$KS_SENT" <<'PY' || ks_rc=$?
 import sys
@@ -113,6 +110,8 @@ hits = [i for i, line in enumerate(lines) if sent in line]
 if len(hits) != 1:
     sys.exit(3)
 i = hits[0]
+if lines[i] != sent + " `coverage-mapper`는":
+    sys.exit(6)
 j = next((k for k in range(i + 1, len(lines)) if lines[k].lstrip().startswith("```")), None)
 if j is None or j - i > 8 or any(not lines[k].strip() for k in range(i, j - 1)):
     sys.exit(4)
