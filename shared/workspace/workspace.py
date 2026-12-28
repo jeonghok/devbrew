@@ -692,6 +692,10 @@ def process_cwds() -> Tuple[Optional[List[dict]], str]:
     for pid in pids:
         if pid in got:
             continue
+        rc, now, _err = _run([ps, "-o", "pid=,stat=", "-p", pid])
+        if rc == 0 and now.split()[1:2] and now.split()[1].startswith("Z"):
+            continue  # 그새 끝났고 부모가 아직 거두지 않았다
+        # 있는지는 ps 뒤에 본다 — ps 를 부르는 사이에 끝나고 거둬진 것도 여기서 걸린다
         try:
             os.kill(int(pid), 0)
         except ProcessLookupError:

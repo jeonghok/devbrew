@@ -257,7 +257,7 @@ if [ -d "$REPO/.claude/worktrees/qg-base-casev123" ]; then
   (cd "$REPO" && "$WT" create-baseline "$sha" "casev123" >/dev/null 2>&1); assert_eq "$?" "2" "대소문자만 다른 브랜치 worktree 는 만들기 rc 2"
   [ -f "$REPO/.claude/worktrees/QG-Base-casev123/f" ] && ok "그 worktree 가 그대로다" || no "대소문자만 다른 사용자 worktree 를 지웠다"
 else
-  echo "  SKIP: 대소문자를 구분하는 파일시스템이라 이 모양을 만들 수 없다 (case_variant_branch_holder 를 재지 못함)"
+  echo "  SKIP: case_variant_branch_holder — 대소문자를 구분하는 파일시스템이라 이 모양을 만들 수 없다"
 fi
 rm -rf "$REPO"
 
@@ -274,7 +274,7 @@ mkdir -p "$REPO/.claude/worktrees"
 if [ -d "$REPO/.claude/worktrees/qg-base-ownc1234" ]; then
   out=$(cd "$REPO" && "$WT" own-paths "ownc1234"); assert_eq "$out" "" "대소문자만 다른 detached 사용자 worktree 는 own-paths 에 없다"
 else
-  echo "  SKIP: 대소문자를 구분하는 파일시스템이라 이 모양을 만들 수 없다 (own_paths_case_variant 를 재지 못함)"
+  echo "  SKIP: own_paths_case_variant — 대소문자를 구분하는 파일시스템이라 이 모양을 만들 수 없다"
 fi
 rm -rf "$REPO"
 # 별칭 경로(링크 낀 경로)로 등록한 정확한 이름의 사본은 자기 것으로 센다
@@ -607,13 +607,13 @@ for mode in 000 300 455; do
   [ ! -d "$HEAD_SLOT" ] || chmod 700 "$HEAD_SLOT"
   kept "열 수 없는 남의 worktree · 그 자리가 이 저장소에 등록돼 있다 · $mode" "$HEAD_SLOT"
 done
-if [ "$(id -u)" = 0 ]; then echo "  SKIP: root 는 권한을 넘어 읽는다 (읽을 수 없는 .git 을 재지 못함)"
+if [ "$(id -u)" = 0 ]; then echo "  SKIP: 읽을 수 없는 .git — root 는 권한을 넘어 읽는다"
 else
   own_copy "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"; chmod 000 "$HEAD_SLOT/.git"
   run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "등록된 자리 · .git 을 읽을 수 없다" "$HEAD_SLOT"
 fi
 # 가리키는 곳에 들어갈 수 없는 것은 없는 것과 다르다 — 옛 등록이 남아 있어도, 이 저장소의 관리 폴더여도 지우지 않는다
-if [ "$(id -u)" = 0 ]; then echo "  SKIP: root 는 권한을 넘어 읽는다 (들어갈 수 없는 관리 폴더를 재지 못함)"
+if [ "$(id -u)" = 0 ]; then echo "  SKIP: 들어갈 수 없는 관리 폴더 — root 는 권한을 넘어 읽는다"
 else
   for what in "남의 저장소" "이 저장소의 관리 폴더"; do
     for how in remove create-head; do
@@ -670,7 +670,7 @@ if git init -q --ref-format=reftable "$REPO" 2>/dev/null; then
   [ "$rc" -eq 0 ] && [ -d "$slot" ] && ok "[reftable] 사본을 만든다" || no "[reftable] 사본을 만들지 못했다: $(cat "$ISO_HOME/err")"
   run_in "$REPO" "$WT" remove "$slot"; gone "자기 사본 · reftable" "$slot"
 else
-  echo "  SKIP: 이 git 이 --ref-format=reftable 을 받지 않는다 (reftable 저장소의 자기 사본을 재지 못함)"
+  echo "  SKIP: reftable 저장소의 자기 사본 — 이 git 이 --ref-format=reftable 을 받지 않는다"
 fi
 rm -rf "$REPO"
 

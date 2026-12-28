@@ -3,7 +3,7 @@
 # 사용: bash tools/suite/run_one.sh <상태 폴더> <번호>
 # 상태 폴더에서 읽는 것: units(줄마다 `<번호>\t<sh|py|node>\t<대상>\t<파일>`) · conf(run-all.sh 의 PID · 시간 기록 파일).
 # 남기는 것: <번호>.out(FAILED 줄과 그 출력) · <번호>.err(「이 남긴 것」 줄) · <번호>.more(임시 폴더 때문에만 실패했을 때 테스트의 출력) ·
-# <번호>.done(맨 끝에 만든다 — 없으면 결과를 남기지 못한 것이다).
+# <번호>.skip(건너뛴 테스트마다 `SKIPPED <파일>: <이름> — <까닭>` 줄) · <번호>.done(맨 끝에 만든다 — 없으면 결과를 남기지 못한 것이다).
 # 번호 끝에 .r 이 붙으면 실패한 파일을 혼자 다시 도는 것이다 — 결과는 <번호>.r.* 에 남고 시간 줄의 종류는 retry 다.
 # 늘 0 으로 끝난다 — 실패는 .out 에 있고, 255 로 끝나면 xargs 가 나머지를 띄우지 않는다.
 set -u
@@ -83,6 +83,13 @@ emit() {
   return 1
 }
 
+# skips — OUT 에서 건너뛴 테스트를 뽑아 SKIPPED 줄로 낸다. 셸과 파이썬은 `  SKIP: <이름> — <까닭>` 줄, node 는 TAP 의 `ok <n> - <이름> # SKIP <까닭>` 줄이다.
+skips() {
+  local expr='s/^ *SKIP: //p'
+  [ "$KIND" != node ] || expr='s/^ *ok [0-9]+ - (.*) # SKIP *$/\1 — 까닭 없음/p; s/^ *ok [0-9]+ - (.*) # SKIP +/\1 — /p'
+  printf '%s\n' "$OUT" | LC_ALL=C sed -nE "$expr" | LC_ALL=C awk -v f="$FULL" '{ print "SKIPPED " f ": " $0 }'
+}
+
 run_unit() {
   local out rc expr failed=""
   tmp_open
@@ -95,6 +102,7 @@ run_unit() {
         out="$(TMPDIR="$TT" node --test --test-reporter=tap "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
   esac
   emit "$rc" "$out" "$expr" || failed=1
+  skips | cat > "$STATE/$ID.skip" || return 1
   # 임시 폴더 때문에만 실패했다 — FAILED 에는 싣지 않던 출력이지만, 다시 나지 않으면 단서가 되므로 알림이 쓰게 둔다
   tmp_close || [ -n "$failed" ] || show "$OUT" > "$STATE/$ID.more"
   return 0

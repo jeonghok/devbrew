@@ -19,7 +19,7 @@ SD="$REPO_ROOT/plugins/spec-distill"
 # 도출 기준은 "스위치를 언급하는가"가 **아니다** — 그건 순환이다(스위치를 지우면
 # 목록에서도 사라져 GREEN이 난다). 기준은 **웹에 도달할 수 있는가**이다 — 웹 도구를
 # 가진 agent를 dispatch하는 skill 은 orchestrator가 확인해야 한다(agent는 `tools:`에
-# Bash가 없어 자기 스위치를 볼 수 없다 — Law 2).
+# Bash가 없어 자기 스위치를 볼 수 없다).
 CHECK='^[[:space:]]*if \[\[ "\$\{DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0\}" == "1" \]\]'
 
 web_agents="$(grep -lE '^tools:.*Web(Search|Fetch)' "$SD"/agents/*.md 2>/dev/null \
@@ -130,7 +130,7 @@ done
 # 스위치 확인 블록을 요구하고, 스위치가 켜지면 웹 없는 doc-critic 으로 내려가는 것은
 # test_reviewing_brief_critic_select.sh 가 차가운 셸 실행으로 잰다. ② codex — `codex_review.py start` 가 읽고, 그 집행은
 # shared/tests/test_codex_review.py 의 Switches 가 잰다. 프로필의 `web` 은 ① 에만 걸린다. skill 표면은 스위치를 공시해야 한다. 둘 중 하나라도 무너지면 사용자가
-# 끈 것과 실제로 꺼진 것이 갈린다(P21).
+# 끈 것과 실제로 꺼진 것이 갈린다.
 RB="$SD/skills/reviewing-brief/SKILL.md"
 BP="$SD/references/docreview-profiles/brief.md"
 if [[ -f "$RB" ]]; then

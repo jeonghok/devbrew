@@ -42,7 +42,7 @@ make_repo_with_worktree() {
 }
 
 inode_of() {
-  stat -f %i "$1" 2>/dev/null || stat -c %i "$1" 2>/dev/null
+  stat -c %i "$1" 2>/dev/null || stat -f %i "$1" 2>/dev/null
 }
 
 # --- Test 1: worktree setup writes state inside worktree, not origin repo ---

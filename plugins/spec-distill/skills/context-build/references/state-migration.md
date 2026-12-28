@@ -1,8 +1,8 @@
 ## In-flight state migration
 
 판정은 **키 단위**다 — 「구조가 통째로 없는가」가 아니라 「`## State location` 스키마의 **부재 키가 있는가**」.
-구조 부재로 좁히면 정작 **가장 흔한 업그레이드 경로가 빠진다**: 직전 릴리스 세션은
-`coverage`·`orchestration` 을 이미 갖고 있고 이 릴리스가 바꾼 키(`orchestration.research_dispatches` · `research_dispatches.open_researcher` ·
+구조 부재로 좁히면 정작 **가장 흔한 업그레이드 경로가 빠진다**: 거기 드는 세션은
+`coverage`·`orchestration` 을 이미 갖고 있고 나중에 더해진 키(`orchestration.research_dispatches` · `research_dispatches.open_researcher` ·
 `research_limit` · `saturation_limit` · `research_log` · `research_log[].batch` · `saturation_log`)만 없어서, 어느 조건에도 안 걸린 채
 그 키를 읽는 코드로 들어간다.
 
@@ -38,14 +38,14 @@
 구세션(`interview_round` 존재 / `coverage` 통째 부재)은 위 규칙의 한 경우일 뿐이다 — 그때는
 모든 키가 부재라 전부 seed 된다.
 
-기존 필드(`web_*`·`trivia_escape_armed` 등)는 유지.
+그 밖의 기존 필드는 유지.
 **단 `rereview_count`·`issue_history` 두 키는 승계하지 않고 지운다** — 옛 design doc 리뷰
 파이프라인이 쓰던 것이고, 그 자리가 공유 문서 리뷰 엔진으로 넘어가면서 산출자도 소비자도
 없어졌다(재리뷰 카운터의 정본은 이제 엔진의 `docreview-state.md` 다). 남겨두면 아무도
 갱신하지 않는 `0`·`[]` 가 스키마에 계속 실려 다음 사람이 실재하는 상태로 읽는다. **구세션에 한해**(위 정의 —
 `coverage` 통째 부재) 라운드별 잠금 레코드 리스트(v0.22.0까지의 잠금 필드)는 승계하지 않고
 `user_statements: []`로 fresh seed합니다 — 잠금 레코드를 발화 레코드로 승격하면 판정이 없던 척하는
-잠금이 그대로 넘어옵니다. **직전 릴리스 세션의 `user_statements` 는 절대 비우지 않습니다** —
+잠금이 그대로 넘어옵니다. **`coverage` 가 있는 세션의 `user_statements` 는 절대 비우지 않습니다** —
 그것은 이미 발화 레코드이고, 키 몇 개를 보충하려다 §6 원문을 통째로
 버리는 것은 마이그레이션이 아니라 손실입니다.
 
@@ -57,4 +57,4 @@
 
 상태 파일의 스키마를 옮겼다는 것을 사용자에게 알린다 — `coverage_mapper_dispatches` · `blind_spot_dispatches` 의 값을 `research_dispatches` 로 이월했다는 것, `research_limit` · `saturation_limit` · `research_log` · `saturation_log` 를 더했다는 것, `non_user_streak` · `touched` 를 지웠다는 것, `research_dispatches.open_researcher` 를 0 으로 더했다는 것.
 
-자동 promote 가 실패하면(파일 corruption 등) 구세션의 진행 중 상태를 잇지 못한다는 것과 세션을 새로 시작하기를 권한다는 것을 알리고, 상태 파일은 보존한다 (P14).
+자동 promote 가 실패하면(파일 corruption 등) 구세션의 진행 중 상태를 잇지 못한다는 것과 세션을 새로 시작하기를 권한다는 것을 알리고, 상태 파일은 보존한다.

@@ -272,6 +272,19 @@ class InternalErrors(unittest.TestCase):
         rd._git(self.tmp, "cat-file", "-e", "HEAD:x")
         self.assertEqual([env.get("GIT_NO_LAZY_FETCH") for env in captured], ["1"])
 
+    def test_every_git_call_checks_the_allowed_list(self):
+        called = []
+        real = rd.subprocess.run
+        rd.subprocess.run = lambda *a, **_k: called.append(a)
+        self.addCleanup(setattr, rd.subprocess, "run", real)
+        for args in (("fetch", "origin"), ("config", "user.name", "x"), ()):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    rd._git(self.tmp, *args)
+                with self.assertRaises(ValueError):
+                    rd._call_git(self.tmp, args, rd.GIT_ALLOWED)
+        self.assertEqual(called, [])
+
     def test_main_turns_unexpected_exception_into_rc3(self):
         import contextlib, io
 
@@ -771,6 +784,29 @@ def _main(*argv):
     with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
         rc = rd.main(list(argv))
     return rc, out.getvalue(), err.getvalue()
+
+
+class RefusedRepo(unittest.TestCase):
+    def test_refused_repo_is_not_called_non_repo(self):
+        """git 이 거부한 레포(주인이 다른 폴더 등)는 레포가 아니라고 하지 않고 git 의 말을 싣는다."""
+        import os, tempfile
+        from unittest import mock
+        work, _conf = _git_fixture(self)
+        env = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}   # 이 컴퓨터의 safe.directory 를 읽지 않는다
+        with mock.patch.dict("os.environ", env):
+            self.assertEqual(_main("default-branch", "--root", work)[:2], (0, "trunk\n"))   # 전제 — 거부가 없으면 읽는다
+            with mock.patch.dict("os.environ", {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}):
+                rc, out, err = _main("default-branch", "--root", work)
+        self.assertEqual((rc, out), (3, ""), err)
+        self.assertIn("작업 트리를 확인하지 못했다: %s — " % work, err)
+        self.assertIn("dubious ownership", err)
+        self.assertNotIn("git 레포가 아니다", err)
+        self.assertEqual(len(err.splitlines()), 1, err)
+        plain = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, plain, True)
+        rc, out, err = _main("default-branch", "--root", plain)   # 짝 — 저장소가 아니라는 답은 그대로다
+        self.assertEqual((rc, out), (3, ""), err)
+        self.assertIn("git 레포가 아니다: %s" % plain, err)
 
 
 class SettingsFileMode(unittest.TestCase):

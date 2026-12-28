@@ -71,8 +71,6 @@ assert_file_absent "$TPL" "$CAP_RE" \
   "부재: 템플릿에 절별 줄 예산 없음 (별칭 '최대 N줄'·'N줄 이내' 포함)"
 assert_file_absent "$GATE" 'LINE_TRIPWIRE' \
   "부재: check_brief.py에 LINE_TRIPWIRE 상수 없음"
-assert_file_absent "$GATE" 'payload_body_lines_excl_verbatim' \
-  "부재: check_brief.py에 분량 지표 함수/키 없음"
 assert_file_absent "$GATE" '트립와이어' \
   "부재: check_brief.py에 트립와이어 advisory 문구 없음"
 

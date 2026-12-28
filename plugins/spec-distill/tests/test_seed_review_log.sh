@@ -27,7 +27,7 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-seed-log.XXXXXX")" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 test -f "$L" || { no "부재: $L"; finish; exit; }
 
-# ── AUDIT_HEADINGS — 제목이 템플릿의 '## N.' 줄에서 도출된다, 순서까지 ──
+# ── AUDIT_HEADINGS — 손으로 적은 제목 목록이 템플릿의 '## N.' 줄과 같다, 순서까지 ──
 tpl_headings="$(grep '^## ' "$TPL")"
 py_headings="$(PYTHONPATH="$S" python3 -c '
 import seed_review_log as m
@@ -37,7 +37,7 @@ for h in m.AUDIT_HEADINGS:
 assert_eq "$py_headings" "$tpl_headings" "AUDIT_HEADINGS: seed_review_log 의 제목이 템플릿의 '## N.' 줄과 순서까지 같다"
 
 # ── 엔진 왕복 — 엔진이 쓴 줄을 읽는 쪽이 읽는가 ───────────────────────────────
-# 읽힌 결정 줄(글자 그대로, 한 줄에 하나). 구조를 거절하면 예외 이름을 낸다 — 빈 출력과 섞이지 않게.
+# 읽힌 결정 줄(글자 그대로, 한 줄에 하나). 구조를 거절하면 「거절: <사유>」 를 낸다 — 빈 출력과 섞이지 않게.
 decisions() {
   PYTHONPATH="$S" python3 -X utf8 -c '
 import sys

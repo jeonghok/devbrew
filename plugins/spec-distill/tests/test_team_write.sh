@@ -11,7 +11,7 @@ RW="$S/roadmap_write.py"
 RS="$S/roadmap_status.py"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
-T="$(cd "$T" && pwd)" || exit 1   # TMPDIR 가 / 로 끝나면(macOS 기본) 겹친 / 가 남아 스크립트가 내는 경로와 글자가 다르다
+T="$(cd "$T" && pwd -P)" || exit 1   # TMPDIR 가 / 로 끝나거나 링크를 거치면(macOS 기본은 둘 다 그렇다) 스크립트가 내는 경로와 글자가 다르다. 겹친 / 를 없애고 링크도 푼다
 trap 'rm -rf "$T"' EXIT
 W="$T/repo"
 g() { git -C "$W" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c init.defaultBranch=main "$@"; }
@@ -871,7 +871,7 @@ jobnew_on() {  # jobnew_on <브랜치> <job new 인자…> — 그 브랜치를 
   echo "$rc"
 }
 jobnew() {  # jobnew <job new 인자…> — --branch 의 브랜치에서 부른다(job new 는 지금 브랜치가 --branch 와 같아야 한다)
-  local b="" prev
+  local b="" prev=""
   for a in "$@"; do [ "$prev" = "--branch" ] && b="$a"; prev="$a"; done
   if [ -n "$b" ]; then jobnew_on "$b" "$@"; else jobnew_raw "$@"; fi
 }
@@ -1943,13 +1943,22 @@ gx "$SRC" checkout -q -b broken-base refs/remotes/origin/HEAD && gx "$SRC" commi
   && mkdir -p "$SRC/docs/x" && printf -- '---\ntype: note\n---\n\n## 1. 원문\n\n> 보통 문서의 말\n' > "$SRC/docs/x/plain-doc.md" && gx "$SRC" add -- docs/x/plain-doc.md && gx "$SRC" commit -qm broken-2 && gx "$SRC" checkout -q "$br" || no "픽스처: 깨뜨릴 기준을 만들지 못했다"
 broken_obj="$SRC/.git/objects/${broken_oid:0:2}/${broken_oid:2}"
 mv "$broken_obj" "$T/broken.obj" || no "픽스처: 지울 커밋 객체가 낱개 파일이 아니다"
-gx "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> /dev/null; assert_eq "$?" "128" "픽스처: 그 기준의 조상 검사는 실패한다(128)"
+LC_ALL=C gx "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> "$T/broken.err"; broken_rc=$?
+# 옛 git(2.43)은 이때 오류를 적고도 「조상이 아니다」 의 종료 코드 1 로 끝난다
+case "$broken_rc" in 128) broken_said=실패 ;; 1) grep -q '^error:' "$T/broken.err" && broken_said=실패 || broken_said="1 · 오류 글 없음" ;; *) broken_said="$broken_rc" ;; esac
+assert_eq "$broken_said" "실패" "픽스처: 그 기준의 조상 검사는 실패한다(128, 옛 git 은 오류 글과 1)"
 gx "$SRC" merge-base --is-ancestor "$over_commit" HEAD && ok "픽스처: 그 출처 커밋은 HEAD 의 조상이다" || no "픽스처: 그 출처 커밋이 HEAD 의 조상이 아니다"
 assert_eq "$(srccheck --base broken-base)" "0" "AC41 조상 검사 실패: 옮긴 줄이 지금 HEAD 에 있으면 조상인지와 상관없이 rc 0"
 plant "$SRC" "$SRCO" docs/x/over-seed.audit.md "$over_commit" 7 7
 assert_eq "$(srccheck --base broken-base)" "3" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: rc 3"
 assert_contains "$(cat "$T/chk.txt")" "조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 ${over_commit:0:12} 가 기준 broken-base 의 조상인지 보지 못했다" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 사유"
 assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패 · 옮긴 줄이 지금 HEAD 에 없음: 조상이 아니라고 말하지 않는다"
+# 옛 git 을 본뜬 git — 조상 검사가 실패하면 오류를 적고 종료 코드 1 로 끝난다
+mkdir -p "$T/oldgit" && printf '#!/bin/bash\n"%s" "$@"; rc=$?\ncase " $* " in *" --is-ancestor "*) [ "$rc" = 128 ] && { echo "error: Could not read %s" >&2; exit 1; } ;; esac\nexit "$rc"\n' "$(command -v git)" "$broken_oid" > "$T/oldgit/git" && chmod +x "$T/oldgit/git"
+PATH="$T/oldgit:$PATH" git -C "$SRC" merge-base --is-ancestor "$over_commit" broken-base 2> /dev/null; assert_eq "$?" "1" "픽스처: 옛 git 을 본뜬 git 은 깨진 이력에 1 로 끝난다"
+assert_eq "$(PATH="$T/oldgit:$PATH" srccheck --base broken-base)" "3" "AC41 조상 검사 실패(옛 git): 종료 코드 1 이어도 오류 글이 있으면 rc 3"
+assert_contains "$(cat "$T/chk.txt")" "조상 검사(merge-base --is-ancestor)가 실패해 출처 커밋 ${over_commit:0:12} 가 기준 broken-base 의 조상인지 보지 못했다" "AC41 조상 검사 실패(옛 git): 사유"
+assert_not_contains "$(cat "$T/chk.txt")" "의 조상이 아니" "AC41 조상 검사 실패(옛 git): 조상이 아니라고 말하지 않는다"
 cp "$T/src.o" "$SRCO"
 # HEAD 의 조상도 아닌 출처 커밋 — 기준의 같은 줄과 견주되, 조상이 아니라고 말하지 않는다
 gx "$SRC" checkout -q -b broken-side "$over_commit" && printf '> 옆 갈래의 줄\n' >> "$SRC/docs/x/over-seed.audit.md" && gx "$SRC" commit -qm broken-side -- docs/x/over-seed.audit.md \
@@ -2392,6 +2401,8 @@ git init -q "$KO" && git -C "$KO" add -A \
   && git -C "$KO" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm b || no "한글 경로 레포를 만들지 못했다"
 for loc in en_US.UTF-8 en_US.ISO8859-1 ko_KR.eucKR C; do
   inloc() { env -u LANG -u LC_CTYPE -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 "$@"; }
+  # 맥의 파이썬은 로캘과 상관없이 경로를 UTF-8 로 다루고, 리눅스의 파이썬은 그 로캘의 글자표로 다룬다
+  [ "$(inloc python3 -c 'import sys; print(sys.getfilesystemencoding())')" = utf-8 ] || { echo "  SKIP: 한글 경로(${loc}) — 이 파이썬은 이 로캘에서 경로를 UTF-8 로 다루지 않는다"; continue; }
   cs="$(inloc python3 -c 'import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)')"
   # 로캘이 이 컴퓨터에 없으면 다른 글자표로 돌아 아래가 아무것도 재지 않는다 — 여기서 실패로 알린다
   case "$loc" in en_US.UTF-8) want=utf-8 ;; en_US.ISO8859-1) want=iso8859-1 ;; ko_KR.eucKR) want=euc_kr ;; C) want=ascii ;; esac

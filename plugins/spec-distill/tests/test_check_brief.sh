@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check_brief.py gate (2파일 계약) — payload 8섹션 + audit 7섹션.
-# T1/T2  — 각 섹션 제거 시 red (payload 8 / audit 앞 다섯 — §6 은 U2-T2), 런타임 생성 픽스처.
+# T1/T2  — 각 섹션 제거 시 red (payload 8 / audit §6 밖의 여섯 — §6 은 U2-T2), 런타임 생성 픽스처.
 # T7     — audit_file 부재 / traversal / 파일 부재 → red ×3 (fail-closed, AC9).
 # T13    — Coverage Ledger가 audit에 없으면 red (AC10).
 # T15    — 정상 쌍은 green (happy-path 스모크).
@@ -73,8 +73,8 @@ PY
   fi
 done
 
-# T2: audit 5섹션을 각각 제거 → red ×5
-for hdr in "1. Coverage Ledger" "2. Budget" "3. Steelman 원문" "4. 게이트 실행 기록" "5. 프로세스 로그"; do
+# T2: audit 섹션을 각각 제거 → red (§6 은 U2-T2 가 본다)
+for hdr in "1. Coverage Ledger" "2. Budget" "3. Steelman 원문" "4. 게이트 실행 기록" "5. 프로세스 로그" "7. 확산 원자료"; do
   cp "$FX/interview-brief-valid.md" "$TMPD/p.md"
   cp "$FX/interview-brief-valid.audit.md" "$TMPD/p.audit.md"
   sed -i.bak 's|^audit_file:.*|audit_file: p.audit.md|' "$TMPD/p.md"; rm -f "$TMPD/p.md.bak"
@@ -366,7 +366,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-borrowed-audit.md" 2>/dev/nul
   && ok "R9: 남의 audit 채택 → red (이름 유도, 같은 세션이어도)" \
   || no "R9: 같은 세션의 남의 audit을 채택해 Coverage Ledger를 상속했다"
 
-# R10: web 킬 스위치가 verdict를 뒤집으면 **말해야** 한다 (CLAUDE.md loud-degradation).
+# R10: web 킬 스위치가 verdict를 뒤집으면 **말해야** 한다.
 # 같은 brief가 web ON에서 red, OFF에서 green이 되는데 stdout·stderr 어디에도 흔적이 없었다 —
 # 이전 세션의 export가 셸에 남아 있으면 이후 모든 brief가 이유 없이 통과한다. 두 방향을 다
 # 확인해야 이빨이 있다: 켜져 있을 때 나오고, **꺼져 있을 때는 안 나온다**(negative half —
@@ -1083,7 +1083,7 @@ n1c_rc=$?
   && ok "N1c(양성): 케이스 생성기가 정상 종료했다 (rc=0)" \
   || no "N1c(양성): 케이스 생성기가 rc=$n1c_rc 로 죽었다 — 아래 N1c 단언은 무의미하다: $(tr '\n' ' ' < "$N1C_ERR" | tail -c 200)"
 rm -f "$N1C_ERR"
-# 행 수는 **리터럴 8** 이다 (축 4값 × {armed, 중화}). 생성기에서 유도하면 CASES 가 빈
+# 행 수는 **리터럴 12** 다 ((시작 4값 + 종결 2값) × {armed, 중화}). 생성기에서 유도하면 CASES 가 빈
 # 목록이 되는 변형에서 `0 == 0` 으로 다시 공허해진다 — 피검자에서 기대값을 끌어오는 실패형.
 n1c_rows="$(grep -cE '^n1c-' <<<"$N1C_MANIFEST" || true)"
 [[ "$n1c_rows" -eq 12 ]] \
@@ -1625,7 +1625,7 @@ cp "$FXV" "$TMPD/z.md"; cp "${FXV%.md}.audit.md" "$TMPD/z.audit.md"
 sed -i.bak 's|^audit_file:.*|audit_file: z.audit.md|' "$TMPD/z.md"; rm -f "$TMPD/z.md.bak"
 # audit 의 payload: 역참조도 새 파일명으로 맞춘다 — audit_pairing_errors 가 이 필드를
 # payload 파일명과 대조하므로, 리네임만 하고 이 필드를 안 고치면 RC 제거와 무관한
-# 「다른 인터뷰의 audit」 red 가 먼저 뜬다(리포의 기존 관습 — :492·:1125·:1144·:1415 와 동형).
+# 「다른 인터뷰의 audit」 red 가 먼저 뜬다(이 파일에서 쌍의 이름을 바꾸는 다른 케이스와 같다).
 sed -i.bak 's|^payload:.*|payload: z.md|' "$TMPD/z.audit.md"; rm -f "$TMPD/z.audit.md.bak"
 python3 - "$TMPD/z.md" "$TMPD/z.audit.md" <<'PYX'
 import re, sys, pathlib
@@ -3179,7 +3179,7 @@ for key in "floor:landscape" "floor:root_problem" "derived:rendering-strategy"; 
   skip_fail "sk_fl${skn}" "${key} 근거(건너뜀) + 「맹점 조사」 줄" 1 "${key} evidence cites no S<N> anchor"
 done
 
-# (6) 나눈 일 — 판독은 끝내기 커밋 펜스의 awk 와 같다: `## 7.` 절 안에서 앞 공백 · `- ` · 백틱을 뗀 줄이 `분해됨 — ` 로 시작.
+# (6) 나눈 일 — 판독은 로드맵 잡기의 PR 펜스의 awk 와 같은 줄을 고른다: `## 7.` 절 안에서 앞의 빈칸 · 탭과 `- ` · 백틱을 뗀 줄이 `분해됨 — ` 로 시작.
 # 양의 짝: 나눈 일이어도 건너뜀 줄이 없으면 통과한다.
 ac3_pair sk_split; skip_edit sk_split "p7=${SKROAD}"
 skip_pass sk_split "나눈 일 + 건너뜀 줄 없음"

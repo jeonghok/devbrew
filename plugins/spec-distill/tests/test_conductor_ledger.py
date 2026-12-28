@@ -540,7 +540,7 @@ class SessionDefault(Repo):
             self.assertIn("세션 번호를 얻지 못했다", out, cmd)
         self.assertEqual((self.marker().read_bytes(), L.mpath(self.w, RM).read_bytes()), before)
 
-    def test_resolver_english_line_is_not_shown(self):
+    def test_resolver_line_is_not_shown(self):
         self.env()
         script = str(Path(L.__file__).resolve())
         clean = {k: v for k, v in os.environ.items() if k not in self.ENV_KEYS}
@@ -551,7 +551,7 @@ class SessionDefault(Repo):
             p = subprocess.run(args, capture_output=True, encoding="utf-8", env=clean)
             self.assertEqual(p.returncode, 3, p.stderr)
             self.assertIn("세션 번호를 얻지 못했다", p.stdout)
-            self.assertNotIn("session_id unresolved", p.stdout + p.stderr, repr(given))
+            self.assertNotIn("세션 id 를 환경 변수에서 찾지 못했다", p.stdout + p.stderr, repr(given))
 
     def test_explicit_session_wins(self):
         self.env(DEVBREW_SPEC_DISTILL_SESSION_ID="session-plan1-a")
@@ -1762,6 +1762,18 @@ class Resources(Repo):
         self.assertNotIn(str(self.w.resolve()) + "\t", out)
         self.assertIn("feature/stray", out)
 
+    def test_orphans_symlink_loop_skips_only_its_row(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        known, stray = self.add_wt("known"), self.add_wt("stray", "feature/stray")
+        spin = self.t / "spin"
+        spin.symlink_to(spin)
+        for p in (spin / "x", known):
+            self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · %s · A1 · 설계 · t" % p)
+        rc, out = self.cli("orphans", "--roadmap", RM)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([ln.split("\t")[0] for ln in out.splitlines() if "\t" in ln], [str(stray.resolve())])
+        self.assertEqual(len([ln for ln in out.splitlines() if str(spin / "x") in ln]), 1, out)
+
     @unittest.skipIf(os.geteuid() == 0, "root 는 권한 없는 폴더도 읽는다")
     def test_orphans_tells_ignored_files_from_changes_and_from_unread(self):   # AC8
         self._ignore("*.env")
@@ -2862,6 +2874,17 @@ class CleanupAgent(Seats):
         self.assertTrue(other.exists() and other_pair.exists())
         self.assertIn("worktree-agent-a1", sh(self.w, "branch", "--list", "worktree-agent-a1"))
 
+
+    def test_cleanup_agent_symlink_loop_row_of_another_does_not_hold_it(self):
+        wt, pair = self.worker()
+        spin = self.t / "spin"
+        spin.symlink_to(spin)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "tmp · %s · A2 · 일회용 · t" % (spin / "x"))
+        rc, out = self.put_away()
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(wt.exists() or pair.exists(), out)
+        self.assertEqual([r[1] for r in self.resources()], [str(spin / "x")])
+        self.assertIn(str(spin / "x"), out)
 
     def assertBuilderKept(self, num, wt, pair, got):
         """워크트리만 없다 — 임시 폴더와 그 자원 줄은 남고, 그 폴더를 가리키는 주인 기록도 남는다."""
@@ -5479,10 +5502,10 @@ class ReviewPack(Repo):
         out_dir = self.t / "pack3"
         real = L.git
 
-        def broken(cwd, *args):
+        def broken(cwd, *args, **kw):
             if "diff" in args:
                 return 128, "", "boom"
-            return real(cwd, *args)
+            return real(cwd, *args, **kw)
         L.git = broken
         try:
             rc, out = self.cli("review-pack", "--roadmap", RM, "--epic", "A1", "--branch", "feature/a1",
@@ -7140,6 +7163,22 @@ class EpicCleanup(EpicFolders):
         self.assertTrue(outside.is_dir())
         self.assertIn(str(self.paths["tmp"]), self._row_paths())
         self.assertFalse(self.paths["pack"].exists())
+
+    def test_epic_cleanup_symlink_loop_keeps_only_its_row(self):
+        # 맴도는 링크 아래의 대상은 일회용인지도 정하지 못한다 — 그 줄만 남고, 앞에서 지운 것의 줄 정리와 뒤의 대상은 끝까지 간다
+        review = self.paths["pack"].parent
+        shutil.rmtree(str(review))
+        review.symlink_to(review)
+        rc, out = self._epic()
+        self.assertEqual(rc, 3, out)
+        said, = [l for l in out.splitlines() if str(self.paths["pack"]) in l]
+        self.assertTrue(said.startswith("못 지움"), out)
+        self.assertIn("못 지움 1", out)
+        rows = self._row_paths()
+        self.assertIn(str(self.paths["pack"]), rows)
+        for k in ("tmp", "live", "copy"):
+            self.assertFalse(self.paths[k].exists(), k)
+            self.assertNotIn(str(self.paths[k]), rows, k)
 
     def test_epic_cleanup_needs_seat(self):
         self.cli("release", "--roadmap", RM, "--session", SID)

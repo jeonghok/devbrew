@@ -132,7 +132,7 @@ class WriteAndShow(NoteRepo):
         rc, out, err = self.cli("write", "--roadmap", RM, "--from", "-", stdin=BODY)
         self.assertEqual(rc, 3, out + err)
         self.assertIn("세션 번호를 얻지 못했다", err)
-        self.assertNotIn("session_id unresolved", out + err)
+        self.assertNotIn("세션 id 를 환경 변수에서 찾지 못했다", out + err)
         self.assertFalse(os.path.lexists(str(self.note)))
 
     def test_write_does_not_follow_a_link(self):

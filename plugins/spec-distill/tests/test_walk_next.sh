@@ -32,7 +32,7 @@ assert_eq "$(line '지금 걸음')" "방향 확인" "w1: 지금 걸음"
 assert_eq "$(line '다음 걸음')" "설계 대화 — 누가 사람 · leader · 작업 방식 superpowers:brainstorming · 상한 — · 도구 —" "w1: 다음 걸음과 그 칸"
 assert_eq "$(line '막는 것')" "없음" "w1: 막는 것 없음"
 case "$(sed -n 1p "$T/w.txt")" in "알림:"*) no "w1: 첫 줄이 알림이 아니다" ;; "") no "w1: 첫 줄이 있다" ;; *) ok "w1: 첫 줄이 알림이 아니다" ;; esac
-assert_eq "$(line '보낼 인자') · $(tail -n 1 "$T/w.txt" | cut -c1-7)" "--stage design · 보낼 인자: " "w1: 보낼 인자 — 설계 대화는 design · 마지막 줄이다(a8)"
+assert_eq "$(line '보낼 인자') · $(tail -n 1 "$T/w.txt" | grep -o '^보낼 인자: ')" "--stage design · 보낼 인자: " "w1: 보낼 인자 — 설계 대화는 design · 마지막 줄이다(a8)"
 
 g checkout -q -b feature/tm-e1 main && g commit -q --allow-empty -m "E1 시작" && push_br feature/tm-e1
 assert_eq "$(wn --job E1)" "0" "w2: 0"
