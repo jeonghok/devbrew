@@ -283,6 +283,28 @@ case_publish_at() {
   assert_eq "$(cksum < "$R")" "$before" "session_folder_unreadable($sh): 결과 파일이 그대로다"
 }
 
+# ── 판정이 멈춘 뒤의 기록과 게시 — 앞서 나온 판정이 기록되거나 게시되지 않는다(설계 2 의 아홉째 예외) ──────────────
+case_stopped_verdict() {
+  local sh="$1" how d
+  call_verdict() { ( cd "$T/proj" && printf 'QG_ARGS_S %s\n' "$2" | bash "$PLUGIN_ROOT/scripts/run_verdict.sh" "$1" --session "$SID" ) >/dev/null 2>&1; }
+  call_record() { ( cd "$T/proj" && bash "$PLUGIN_ROOT/scripts/run_record.sh" --session "$SID" --synth "" 3</dev/null </dev/null ) >/dev/null 2>&1; }
+  for how in "trivia|깨진 줄|4" "trivi|범위 아님|2" "trivia|범위 아님|0"; do
+    fresh_proj; d="${R%/result.md}"; printf '# qg result\n' > "$R"
+    call_verdict trivia "범위 아님"; [ -s "$d/verdict.out" ] || no "stopped_verdict($sh): 첫 판정이 나오지 않았다"
+    call_verdict "${how%%|*}" "$(printf '%s' "$how" | cut -d'|' -f2)"
+    assert_eq "$?" "${how##*|}" "stopped_verdict($sh · $how): 다시 부른 판정의 종료 코드"
+    call_record
+    SINK_LAST="posted: x" run_fence "$sh"
+    if [ "${how##*|}" = 0 ]; then   # 양성 짝 — 멈추지 않으면 기록되고 게시된다
+      assert_eq "$LAST $(grep -c '^qg: ' "$SINK_BODY_COPY")" "posted: x 1" "stopped_verdict($sh): 판정이 나왔으면 게시한다"
+    else
+      assert_eq "$(awk '$0=="## 판정"{f=1;next} f&&/^## /{exit} f' "$R" | tr -d '\n')" "" "stopped_verdict($sh · $how): 기록의 판정 절이 비었다"
+      assert_eq "$LAST" "게시 안 함 — result.md 의 판정 줄이나 이해글이 없다" "stopped_verdict($sh · $how): 판정 줄이 없다며 게시하지 않는다"
+      assert_eq "$(cat "$SINK_LOG")" "" "stopped_verdict($sh · $how): sink 를 부르지 않는다"
+    fi
+  done
+}
+
 # ── refusal_sentence_absent · 생명주기 2 문장 ──────────────────────────────────────
 PUB_BODY="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SKILL")"
 assert_not_contains "$(cat "$SKILL")" "이 실행은 이미 게시 단계를 돌았다" "refusal_sentence_absent: SKILL 에 거절 줄이 없다"
@@ -463,6 +485,7 @@ for sh in $SHELLS; do
 
   case_rerun_cases "$sh"
   case_publish_at "$sh"
+  case_stopped_verdict "$sh"
 
   for bad in "<session-id>" "" "../../../x" "short"; do
     fresh_proj

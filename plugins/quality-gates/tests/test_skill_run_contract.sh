@@ -285,6 +285,14 @@ else
     assert_contains "$err" "result.md: Permission denied" "record_unwritable($what): 쓰지 못한 파일과 까닭이 표준 오류에 있다"
   done
 fi
+# 판정이 없으면(없다 · 비었다 · 폴더다) 절이 비었다고 알린다. 있으면 말이 없다(위 record_is_literal 의 빈 표준 오류).
+for what in none empty dir; do
+  seed_record; rm -f "$RECD/verdict.out"
+  case "$what" in empty) : > "$RECD/verdict.out" ;; dir) mkdir "$RECD/verdict.out" ;; esac
+  fill_record x "(없음)"; run_record
+  assert_eq "$rc $(part '## 판정' '## 지적')" "0 " "record_no_verdict($what): 기록은 끝까지 돌고 판정 절이 비었다"
+  assert_contains "$err" "판정을 옮기지 못했다" "record_no_verdict($what): 판정이 없다고 알린다"
+done
 # git 밖
 mkdir -p "$RR/nogit"
 out="$(cd "$RR/nogit" && GIT_CEILING_DIRECTORIES="$RR" bash "$QGP/scripts/run_record.sh" --session "$SID" --synth "" 3</dev/null 2>&1 </dev/null)"; rc=$?

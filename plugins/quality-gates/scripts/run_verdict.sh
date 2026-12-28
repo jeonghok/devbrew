@@ -9,27 +9,40 @@
 # 줄은 앞 자리의 이어진 줄이다 — 한 자리에 줄이 둘 이상이면 어느 것이 이번 실행의 것인지 고르지 않고 멈춘다(공백뿐인 줄은 세지 않는다).
 #
 # 세션 폴더의 글은 읽지 않는다 — 검사받는 코드가 그 폴더를 고칠 수 있다. 여는 파일은 쓰는 verdict.out 하나다.
+# 앞서 나온 verdict.out 은 시작할 때 지운다 — 이번 판정이 멈추면 앞 판정이 기록되거나 게시되지 않는다. 부르는 법이 틀려
+# 2 로 끝날 때도 인자에 꼴이 맞는 세션 번호가 있으면 지운다. 번호를 알 수 없으면 지울 파일을 찾을 수 없어 앞 판정이 남는다.
 #
 # 표준 출력: `verdict rc=<verdict.py 의 종료 코드, 파일에 쓰지 못했으면 1>` 과 방금 만든 판정 글(verdict.out 에 쓴 글과 같다).
-# exit: 0 판정 명령을 돌렸다(판정이 나왔는지는 verdict rc 로 읽는다) · 1 git 리포 밖이거나 verdict.out 을 만들지 못했다 ·
-#       2 사용법 오류 · 4 결과 줄이나 자리가 틀렸다(판정 줄 없음)
+# exit: 0 판정 명령을 돌렸다(판정이 나왔는지는 verdict rc 로 읽는다) · 1 git 리포 밖이거나, 앞의 verdict.out 을 지우지 못했거나(판정 줄 없음), 새로 만들지 못했다 ·
+#       2 사용법 오류(판정 줄 없음) · 4 결과 줄이나 자리가 틀렸다(판정 줄 없음)
 set -u
 
 usage() { echo "run_verdict.sh: $1 — 사용: run_verdict.sh <final|trivia|scope-empty> --session <id>" >&2; exit 2; }
 stop() { echo "[quality-gates] $1" >&2; exit 4; }
 
-MODE="${1:-}"
+MODE="${1:-}"; BAD=""; SLOTS=""
 case "$MODE" in
   final) SLOTS="QG_ARGS_R QG_ARGS_RR QG_ARGS_D QG_ARGS_S QG_ARGS_E" ;;
   trivia|scope-empty) SLOTS="QG_ARGS_S" ;;
-  *) usage "첫 인자가 갈래 이름이 아니다" ;;
+  *) BAD="첫 인자가 갈래 이름이 아니다" ;;
 esac
-{ [ $# -eq 3 ] && [ "$2" = --session ]; } || usage "--session <id> 하나를 받는다"
-[[ "$3" =~ ^[A-Za-z0-9_-]{8,}$ ]] || usage "세션 id 가 패턴([A-Za-z0-9_-]{8,}) 밖이다"
+{ [ $# -eq 3 ] && [ "$2" = --session ]; } || BAD="${BAD:-"--session <id> 하나를 받는다"}"
+SID=""; PREV=""
+for ARG in "$@"; do
+  [ "$PREV" = --session ] && [[ "$ARG" =~ ^[A-Za-z0-9_-]{8,}$ ]] && { SID="$ARG"; break; }
+  PREV="$ARG"
+done
+[ -n "$SID" ] || usage "${BAD:-"세션 id 가 패턴([A-Za-z0-9_-]{8,}) 밖이다"}"
+[ -z "$BAD" ] || [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || usage "$BAD"
 
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-VERDICT_FILE="${TOP}/.claude/quality-gates/$3/verdict.out"
+VERDICT_FILE="${TOP}/.claude/quality-gates/${SID}/verdict.out"
+if ! rm -f -- "$VERDICT_FILE"; then
+  echo "[quality-gates] 세션 폴더의 verdict.out 을 지우지 못했다 — 앞서 나온 판정이 남아 있을 수 있고, 그 글은 이번 판정이 아니다. 위 오류를 보이고 판정 없이 멈춘다" >&2
+  [ -n "$BAD" ] || exit 1
+fi
+[ -z "$BAD" ] || usage "$BAD"
 
 # ── 자리 읽기 ──
 R_LINE=""; RR_LINE=""; RR_EXTRA=""; D_LINE=""; S_LINE=""; E_LINE=""
@@ -141,7 +154,7 @@ fi
 [ -z "$MANY" ] || stop "판정 입력의 ${MANY}자리에 줄이 둘 이상이다 — 자리마다 이번 실행의 맞는 결과 줄 하나만 넣어 판정 펜스를 다시 돌린다. 판정 줄을 만들지 않는다"
 
 # ── 판정 ──
-# 화면에 내는 글은 방금 받은 값이다 — verdict.out 을 다시 읽으면 쓰지 못한 때 앞 실행의 판정이 이번 판정처럼 나온다.
+# 화면에 내는 글은 방금 받은 값이다 — verdict.out 을 다시 읽으면 쓰지 못했거나 다른 것이 바꾼 글이 이번 판정처럼 나온다.
 TEXT="$(python3 "$HERE/verdict.py" "${ARGS[@]}")"; RC=$?
 [ -z "$TEXT" ] || TEXT="$TEXT"$'\n'
 if ! printf '%s' "$TEXT" > "$VERDICT_FILE"; then

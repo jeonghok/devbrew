@@ -415,28 +415,66 @@ case_planted_folder() {
   done
 }
 
-# 앞 실행의 verdict.out 이 남았는데 쓰지 못한다 — 앞 판정 줄을 이번 판정처럼 보이지 않는다(설계 2 의 다섯째 예외).
+# 앞서 나온 판정은 시작할 때 지운다(설계 2 의 아홉째 예외). 지우지 못하면 판정 없이 멈추고, 어느 때에도 앞 판정 줄을 이번 판정처럼
+# 보이지 않는다(다섯째 예외).
 case_stale_verdict_out() {
-  local OLD_LINE="qg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e pass · 01d01d0"
+  local OLD_LINE="qg: clean · 막는 지적 0 · 선택 0 · 차등 새 실패 0 · e2e pass · 01d01d0" rc=0 m
+  # 판정이 나온 뒤 다시 부른 판정이 멈추면 앞 판정이 남지 않는다 — 결과 줄이 틀림(4) · 갈래 이름이 틀림 · 갈래가 없음 · 인자가 남음(2)
+  for m in "final|4|QG_ARGS_R x" "trivia|4|QG_ARGS_S x"; do
+    rv final "$(final_in)"; assert_contains "$(cat "$RD/verdict.out")" "$HEADSHA" "다시 부름 전에 판정이 있다(양성 짝)"
+    rv "${m%%|*}" "${m##*|}"
+    assert_eq "$RC $OUT $([ -e "$RD/verdict.out" ] && echo 남음)" "4  " "다시 부른 ${m%%|*} 판정이 4 로 멈추면 앞 판정이 남지 않는다"
+  done
+  for m in "fina --session $SID" "--session $SID" "trivia --session $SID extra" "trivia x --session $SID" "trivia --session abc --session $SID"; do
+    rv final "$(final_in)"; usage_stop $m
+    [ ! -e "$RD/verdict.out" ] && ok "사용법 오류 「${m}」: 세션 번호가 맞으면 앞 판정을 지운다" || no "사용법 오류 「${m}」: 앞 판정이 남았다"
+  done
+  for m in "trivia --session" "trivia --session abc" "trivia $SID"; do   # 세션 번호를 알 수 없으면 지울 파일을 찾지 못한다
+    rv final "$(final_in)"; usage_stop $m
+    assert_eq "$([ -e "$RD/verdict.out" ] && echo 남음) $(grep -c . "$T/o2")" "남음 1" "사용법 오류 「${m}」: 세션 번호를 몰라 손대지 않고 사용법 줄만 낸다"
+  done
+  # 링크면 링크만 지운다 — 가리키는 파일에 쓰지 않는다
+  echo keep > "$T/target"; rm -f "$RD/verdict.out"; ln -s "$T/target" "$RD/verdict.out"; rv final "$(final_in)"
+  assert_eq "$RC $(cat "$T/target") $([ -L "$RD/verdict.out" ] && echo 링크)" "0 keep " "verdict.out 이 링크면 링크를 지우고 새 파일에 쓴다"
+  # 폴더라 지우지 못한다
+  rm -f "$RD/verdict.out"; mkdir "$RD/verdict.out"; echo keep > "$RD/verdict.out/f"
+  rv final "$(final_in)"
+  assert_eq "$RC $OUT $(cat "$RD/verdict.out/f")" "1  keep" "verdict.out 이 폴더: 판정 줄 없이 1 로 멈추고 폴더에 손대지 않는다"
+  assert_contains "$ERR" "verdict.out 을 지우지 못했다" "verdict.out 이 폴더: 지우지 못했다고 알린다"
+  usage_stop fina --session "$SID"
+  assert_contains "$(cat "$T/o2")" "verdict.out 을 지우지 못했다" "사용법 오류에서도 지우지 못했으면 알린다"
+  rm -rf "$RD/verdict.out"
+  # 디스크가 찬 것처럼 파일은 만들어지지만 쓰지 못한다 — 앞 판정도, 쓰다 만 글도 이번 판정으로 보이지 않는다
+  printf 'verdict: clean\n%s\n' "$OLD_LINE" > "$RD/verdict.out"
+  OUT="$(trap '' XFSZ; ulimit -f 0; cd "$R" && final_in | bash "$RVS" final --session "$SID" 2>/dev/null)"; RC=$?
+  assert_grep "$OUT" '^verdict rc=[1-9]' "쓰지 못함: verdict rc 가 0 이 아니다"
+  assert_not_contains "$OUT" "$OLD_LINE" "쓰지 못함: 앞 판정 줄을 내지 않는다"
+  assert_eq "$RC $OUT" "0 $(final_text "$HEADSHA" | sed 's/^verdict rc=0$/verdict rc=1/')" "쓰지 못함: 방금 만든 판정만 낸다"
+  assert_eq "$([ -f "$RD/verdict.out" ] && wc -c < "$RD/verdict.out" | tr -d ' ')" "0" "쓰지 못함: 파일이 정말 쓰이지 않았고 앞 판정도 없다(양성 짝)"
+  ERR="$(trap '' XFSZ; ulimit -f 0; cd "$R" && final_in | bash "$RVS" final --session "$SID" 2>&1 >/dev/null)"
+  assert_contains "$ERR" "verdict.out 에 쓰지 못했다" "쓰지 못함: 쓰지 못했다고 말한다"
   if [ "$(id -u)" = 0 ]; then note "  - root 라 권한 케이스를 건너뛴다"
   else
     rm -rf "$RD"; mkdir -p "$RD"
     printf 'verdict: clean\n%s\n' "$OLD_LINE" > "$RD/verdict.out"; chmod 444 "$RD/verdict.out"
     rv final "$(final_in)"
-    assert_grep "$OUT" '^verdict rc=[1-9]' "앞 판정이 남음: 쓰지 못하면 verdict rc 가 0 이 아니다"
-    assert_not_contains "$OUT$ERR" "$OLD_LINE" "앞 판정이 남음: 앞 판정 줄을 내지 않는다"
-    assert_eq "$OUT" "$(final_text "$HEADSHA" | sed 's/^verdict rc=0$/verdict rc=1/')" "앞 판정이 남음: 방금 만든 판정만 낸다"
-    assert_contains "$ERR" "verdict.out 에 쓰지 못했다" "앞 판정이 남음: 쓰지 못했다고 말한다"
-    assert_contains "$(cat "$RD/verdict.out")" "$OLD_LINE" "앞 판정이 남음: 파일이 정말 쓰이지 않았다(양성 짝)"
-    chmod 644 "$RD/verdict.out"
-    rv final "$(final_in)"
-    assert_eq "$RC $OUT" "0 $(final_text "$HEADSHA")" "쓸 수 있으면 앞 판정을 덮어쓴다"
-    assert_not_contains "$(cat "$RD/verdict.out")" "$OLD_LINE" "쓸 수 있으면 파일에도 앞 판정이 남지 않는다"
-    # 폴더를 읽지 못한다 — 판정이 나온 것처럼 끝나지 않는다
-    printf 'verdict: clean\n%s\n' "$OLD_LINE" > "$RD/verdict.out"; chmod 000 "$RD"
+    assert_eq "$RC $OUT" "0 $(final_text "$HEADSHA")" "앞 판정이 읽기 전용이어도 지우고 새로 쓴다"
+    assert_not_contains "$(cat "$RD/verdict.out")" "$OLD_LINE" "파일에도 앞 판정이 남지 않는다"
+    # 폴더에 쓰지 못하거나 닿지 못한다 — 앞 판정을 지우지 못하면 판정 줄 없이 멈춘다
+    for m in 555 000; do
+      printf 'verdict: clean\n%s\n' "$OLD_LINE" > "$RD/verdict.out"; chmod "$m" "$RD"
+      rv final "$(final_in)"; chmod 755 "$RD"
+      assert_eq "$RC $OUT" "1 " "폴더가 $m: 판정 줄 없이 1 로 멈춘다"
+      assert_contains "$ERR" "verdict.out 을 지우지 못했다" "폴더가 $m: 지우지 못했다고 알린다"
+      assert_contains "$ERR" "Permission denied" "폴더가 $m: 까닭을 댄다"
+      assert_not_contains "$ERR" "$OLD_LINE" "폴더가 $m: 앞 판정 줄을 내지 않는다"
+      assert_contains "$(cat "$RD/verdict.out")" "$OLD_LINE" "폴더가 $m: 파일이 정말 남았다(양성 짝)"
+    done
+    # 앞 판정이 없고 폴더에 쓰지 못한다
+    rm -f "$RD/verdict.out"; chmod 555 "$RD"
     rv final "$(final_in)"; chmod 755 "$RD"
-    assert_eq "$RC $OUT" "1 verdict rc=1" "폴더를 읽지 못함: 판정 글 없이 1 로 끝난다"
-    assert_contains "$ERR" "verdict.out 에 쓰지 못했다" "폴더를 읽지 못함: 쓰지 못했다고 말한다"
+    assert_eq "$RC $OUT" "1 verdict rc=1" "만들지 못함: 판정 글 없이 1 로 끝난다"
+    assert_contains "$ERR" "verdict.out 에 쓰지 못했다" "만들지 못함: 쓰지 못했다고 말한다"
   fi
   rm -rf "$RD"
   rv final "$(final_in)"

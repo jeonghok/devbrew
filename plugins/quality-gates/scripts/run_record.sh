@@ -7,7 +7,9 @@
 # (codex/prompt.md 가 있을 때)만 쓴다. 두 글은 데이터다 — 풀거나 고치지 않고 받은 그대로 옮긴다.
 # 절의 차례와 뜻은 skills/quality-pipeline/references/state-file-format.md 에 있다.
 #
-# 판정 절은 verdict.out 을 그대로 옮긴다 — 이번 판정이 쓴 것인지는 여기서 가리지 못한다. 앞 실행의 것은 준비 단계가 지운다.
+# 판정 절은 verdict.out 을 그대로 옮긴다. 앞 실행의 것은 준비 단계가, 앞서 나온 판정은 판정 스크립트가 시작할 때 지운다 —
+# 판정이 멈춘 뒤면 옮길 글이 없어 절이 비고, 그렇다고 알린다. 판정 스크립트를 부르지 않았거나 세션 번호 없이 불렀으면 앞 판정이
+# 남아 있을 수 있고, 여기서는 가리지 못한다.
 #
 # 표준 출력: 끝 표. 읽지 못한 파일은 표준 오류로 낸다.
 # exit: 0 덧붙였다 · 1 git 리포 밖이거나 result.md 에 쓰지 못했다 · 2 사용법 오류(파일 서술자 3 이 닫힌 것 포함) — 아무것도 쓰지 않았다.
@@ -27,6 +29,9 @@ RD="${TOP}/.claude/quality-gates/$2"
 
 printf '판정\t%s\n결과\tfinished\n' "$(tail -n 1 "$RD/verdict.out")" \
   | "$HERE/render-terminal.py" table --title "Quality Gates — 끝"
+if [ ! -f "$RD/verdict.out" ] || [ ! -r "$RD/verdict.out" ] || [ ! -s "$RD/verdict.out" ]; then
+  echo "[quality-gates] 판정을 옮기지 못했다 — 세션 폴더의 verdict.out 이 없거나 비었거나 읽지 못한다. 끝 표의 판정 칸과 result.md 의 「판정」 절이 빈다" >&2
+fi
 {
   printf '\n## 판정\n\n'; cat "$RD/verdict.out"
   if [ -f "$RD/range-scope.txt" ]; then printf '\n## 범위\n\n'; cat "$RD/range-scope.txt"; fi

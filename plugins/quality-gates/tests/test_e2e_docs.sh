@@ -164,13 +164,14 @@ case_final_verdict_goes_through_verdict_py_with_e2e() {
     assert_not_contains "$code" "$ax" "R24: 판정 스크립트가 '$ax' 를 쓰지 않는다(세션 폴더를 읽지 않는다)"
   done
   assert_not_grep "$code" '_ARGS=\( *[<q]' "R24: 결과 줄을 따옴표 없이 ( … ) 안에 붙이는 자리가 없다"
-  # 이름 목록 밖의 세션 파일도 못 읽게 — 세션 폴더를 가리키는 경로는 verdict.out 하나이고, 그 경로를 부르는 곳은 쓰는 자리와
-  # (쓰지 못했을 때) 있는지 보는 자리 둘뿐이다. 경로 모양이 아니라 변수를 부르는 횟수를 센다.
-  assert_eq "$(printf '%s\n' "$code" | grep -F '.claude')" 'VERDICT_FILE="${TOP}/.claude/quality-gates/$3/verdict.out"' "R24: 세션 폴더를 가리키는 줄은 verdict.out 의 경로 하나뿐이다"
+  # 이름 목록 밖의 세션 파일도 못 읽게 — 세션 폴더를 가리키는 경로는 verdict.out 하나이고, 그 경로를 부르는 곳은 지우는 자리 ·
+  # 쓰는 자리 · (쓰지 못했을 때) 있는지 보는 자리 셋뿐이다. 경로 모양이 아니라 변수를 부르는 횟수를 센다.
+  assert_eq "$(printf '%s\n' "$code" | grep -F '.claude')" 'VERDICT_FILE="${TOP}/.claude/quality-gates/${SID}/verdict.out"' "R24: 세션 폴더를 가리키는 줄은 verdict.out 의 경로 하나뿐이다"
   assert_eq "$(printf '%s\n' "$code" | grep -oE '\$\{?TOP([^A-Za-z0-9_]|$)' | wc -l | tr -d ' ')" "1" "R24: \$TOP 을 부르는 곳은 그 줄 하나뿐이다"
-  assert_eq "$(printf '%s\n' "$code" | grep -oE '\$\{?VERDICT_FILE([^A-Za-z0-9_]|$)' | wc -l | tr -d ' ')" "2" "R24: verdict.out 을 부르는 곳은 정확히 두 곳이다"
-  assert_eq "$(printf '%s\n' "$code" | grep -cF "printf '%s' \"\$TEXT\" > \"\$VERDICT_FILE\"")" "1" "R24: 그 하나는 방금 만든 판정을 쓰는 자리다"
-  assert_eq "$(printf '%s\n' "$code" | grep -cF '[ -f "$VERDICT_FILE" ] ||')" "1" "R24: 다른 하나는 쓰지 못했을 때 파일이 있는지만 보는 자리다"
+  assert_eq "$(printf '%s\n' "$code" | grep -oE '\$\{?VERDICT_FILE([^A-Za-z0-9_]|$)' | wc -l | tr -d ' ')" "3" "R24: verdict.out 을 부르는 곳은 정확히 세 곳이다"
+  assert_eq "$(printf '%s\n' "$code" | grep -cF 'rm -f -- "$VERDICT_FILE"')" "1" "R24: 그 하나는 앞서 나온 판정을 지우는 자리다"
+  assert_eq "$(printf '%s\n' "$code" | grep -cF "printf '%s' \"\$TEXT\" > \"\$VERDICT_FILE\"")" "1" "R24: 다른 하나는 방금 만든 판정을 쓰는 자리다"
+  assert_eq "$(printf '%s\n' "$code" | grep -cF '[ -f "$VERDICT_FILE" ] ||')" "1" "R24: 나머지 하나는 쓰지 못했을 때 파일이 있는지만 보는 자리다"
   assert_not_grep "$code" '\$\{?R[DV]([^A-Za-z0-9_]|$)' "R24: 판정 스크립트가 \$RD · \$RV 를 쓰지 않는다"
   assert_contains "$code" '[ -n "$R_LINE" ] && [ -n "$D_LINE" ] ||' "R24: 최종 판정은 리뷰 · 차등 결과 줄이 없으면 멈춘다"
   assert_contains "$code" '[ -n "$E_LINE" ] || stop' "R24: 최종 판정은 e2e 결과 줄이 없으면 멈춘다(기본값 안 함 없음)"
