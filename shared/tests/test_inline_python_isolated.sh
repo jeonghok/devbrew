@@ -206,12 +206,14 @@ EXEMPT_PATHS=(
   "plugins/spec-distill/scripts/run-test-selection.sh"
   "plugins/spec-distill/dependencies.md"
   "plugins/quality-gates/dependencies.md"
+  "plugins/north-star/dependencies.md"
   "plugins/spec-distill/references/team-files.md"
 )
 EXEMPT_NEEDLES=(
   "python3 -m venv .venv"
   "python3 -m venv .venv"
   "python3 -m venv .venv"
+  $'\t| python | '
   $'\t| python | '
   $'\t| python | '
   '맞추는 명령: python3 <roadmap_write.py'
@@ -221,6 +223,7 @@ EXEMPT_REASONS=(
   "같은 공유본을 qg 링크 경로로 읽은 줄이다(위 항목과 같은 사유)"
   "같은 공유본을 spec-distill 링크 경로로 읽은 줄이다(위 항목과 같은 사유)"
   "호출이 아니라 의존 표의 행 이름이다(「python」 행)"
+  "같은 사유(의존 표의 「python」 행)"
   "같은 사유(의존 표의 「python」 행)"
   "호출이 아니라 start_bundle.py 가 내는 줄의 꼴을 보이는 출력 꼴 블록이다 — <…> 는 자리표시이고 실제 줄은 채워진 절대 경로로 나간다(스캐너는 python3 뒤의 < 를 stdin 리다이렉트로 읽는다)"
 )

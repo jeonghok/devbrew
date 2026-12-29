@@ -28,7 +28,7 @@
 |---|---|
 | `adjudication/` | subagent 발견의 처분 회계 (수용·기각·보류 + 흡수·강제·입력실패·원리적 미상) |
 | `codex/` | codex 가용성 판정 · codex 리뷰를 띄우고 기다리고 닫는 `codex_review.py` 와 그 지시 파일 |
-| `entry/` | 진입 skill 사전 검사(`entry_preflight.py`, 진입 검사를 두는 플러그인 셋 — spec-distill · quality-gates · north-star — 에 심볼릭 링크) · 호출 표면 정합 락(`check_invocation_surface.py`) |
+| `entry/` | 진입 skill 사전 검사(`entry_preflight.py`, spec-distill · quality-gates · north-star 세 플러그인에 심볼릭 링크) · 호출 표면 정합 락(`check_invocation_surface.py`) |
 | `deps/` | 진입의 의존 확인 — 깔려 있는지만 본다(`check_deps.py`, 같은 플러그인 셋에 심볼릭 링크) |
 | `diagram/` | 그림(HTML · SVG)과 mermaid 목록을 견주는 모듈(`drawing_match.py`)과 지도를 확인하고 지문을 찍는 명령(`map_check.py`) — north-star 의 `scripts/` 에 심볼릭 링크. 뒤의 것이 앞의 것을 가져오므로 함께 링크한다 |
 | `test-selection/` | qg 차등 테스트 실행 공유본(spec-distill · quality-gates 에 심볼릭 링크 · 소비자 규칙은 그 폴더 README) |
