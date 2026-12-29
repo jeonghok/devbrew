@@ -334,7 +334,7 @@ E1 이 이 에픽에 넘긴 일이다. 지금 훅은 `result.md` 에 `## 판정`
 | 항목 | 이유 | 받는 곳 |
 |---|---|---|
 | `spec-review` 의 「컨텍스트 쌓기 다시 열기」 가 `context-build` 에 무엇을 넘길지 적지 않았다. 끝난 상태 파일을 넘기면 `interview_state.py` 가 거절한다 | `spec-distill` 의 skill 이다 | E4 |
-| 폴더 이름에 빈칸이 있으면 `roadmap-draft` 와 `epic-conductor` 가 넘겨받은 경로를 거절한다. `epic-conductor` 는 한글도 거절한다 | `spec-distill` 의 skill 이다 | `roadmap-draft` 는 E3. `epic-conductor` 는 맡은 에픽이 없어, E5 칸을 고치는 로드맵 변경 때 사용자와 정한다 |
+| 폴더 이름에 빈칸이 있으면 `roadmap-draft` 와 `epic-conductor` 가 넘겨받은 경로를 거절한다. `epic-conductor` 는 한글도 거절한다 | `spec-distill` 의 skill 이다 | E3(둘째 PR). 넘기는 쪽이 레포 꼭대기 기준 상대경로를 넘기게 고쳐 `roadmap-draft` 와 `epic-conductor` 둘 다 풀린다(E3 설계 8 · AC15). 레포 안의 이름 자체에 빈칸이나 한글이 있으면 여전히 거절될 수 있다 |
 
 ## Acceptance Criteria
 
