@@ -24,7 +24,7 @@
 
 **바꾸지 않는 것**
 
-- 질문 · 순서 · 판정 기준 · 리뷰어 구성은 그대로다. 옮긴 펜스는 같은 입력에 표준 출력, 있던 오류 줄, 종료 코드, 남기는 파일이 글자까지 같다. 다를 수 있는 것은 설계 2 의 예외 열하나뿐이다. 그 밖에 달라질 것 같으면 구현하기 전에 멈추고 묻는다.
+- 질문 · 순서 · 판정 기준 · 리뷰어 구성은 그대로다. 옮긴 펜스는 같은 입력에 표준 출력, 있던 오류 줄, 종료 코드, 남기는 파일이 글자까지 같다. 다를 수 있는 것은 설계 2 의 예외 열둘뿐이다. 그 밖에 달라질 것 같으면 구현하기 전에 멈추고 묻는다.
 - 새로 더하는 안내는 표준 오류의 따로 된 줄로만 내고, 줄마다 `<보고>/new-lines.md` 에 적는다. 절 · 펜스 이름만 고친 오류 줄은 `<보고>/renamed-lines.md` 에 전후를 적는다.
 - `--new-failures` 의 값 셋(`<수>` · `<수>-partial` · `unmeasured`)과 `verdict.py --emit-args` 가 정한다는 것, 메모 지우기가 실행 임시 폴더 지우기보다 앞이라는 순서(#567)를 지킨다. #581 이 뺀 번호와 낡은 말을 다시 넣지 않는다.
 - 이미 있는 스크립트(`verdict.py` · `synthesize_findings.py` · `render-terminal.py` · `publish-comment.sh` · `setup-qg.sh` · `qg-worktree.sh` · `codex_review.py` 등)의 인자와 출력, `allowed-tools`, `skills/artifact-critique/`, `qg-review.md`, 외부 플러그인의 글은 고치지 않는다.
