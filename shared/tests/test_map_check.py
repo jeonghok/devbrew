@@ -17,7 +17,9 @@ REPO = HERE.parent.parent
 SOURCE = REPO / "shared/diagram/map_check.py"
 FORMAT = REPO / "plugins/north-star/skills/map/references/map-format.md"
 
-sys.path.insert(0, str(SOURCE.parent))
+sys.path[:0] = [str(HERE), str(SOURCE.parent)]
+from diagram_tools import diagram_design, tools_with  # noqa: E402
+
 spec = importlib.util.spec_from_file_location("map_check", str(SOURCE))
 map_check = importlib.util.module_from_spec(spec)
 sys.modules["map_check"] = map_check
@@ -161,6 +163,43 @@ class Listing(unittest.TestCase):
         self.assertIn("목록: 바름", done.stdout.decode("utf-8"))
         self.assertEqual(run("check", self.md.with_name("없는 파일.md"))[0], 2)
         self.assertEqual(run("check")[0], 2)
+
+
+class ListingThroughTheExtractor(unittest.TestCase):
+    """`--diagram-design` 을 주면 추출기가 읽은 목록과도 견준다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tools = diagram_design()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.md = self.folder / "map.md"
+
+    def check(self, text, tools=None):
+        self.md.write_text(text, encoding="utf-8")
+        return run("check", self.md, "--diagram-design", tools or self.tools)
+
+    def test_names_the_extractor_rewrites_still_match(self):
+        text = GOOD.replace("웹 화면", "<T> A&amp;B _x_").replace('|"요청"|', '|"<T> & _x_"|')
+        code, out, _ = self.check(text)
+        self.assertEqual((code, out.splitlines()), (0, ["목록: 바름", "지문: 없음", "그림: 그림 없음"]))
+
+    def test_too_many_boxes_are_told_not_refused(self):
+        extra = "".join(f'  b{i}["상자 {i}"]\n' for i in range(6))
+        rows = "".join(f"- **상자 {i}** · b{i} · 있음 · — · — — 하나\n" for i in range(6))
+        text = swap(swap(GOOD, '  web -->|"요청"| api\n', extra + '  web -->|"요청"| api\n'),
+                    MODULE_API_LINE, MODULE_API_LINE + rows)
+        code, out, _ = self.check(text)
+        self.assertEqual(code, 0, out)
+        self.assertTrue([p for p in points(out) if "10" in p], out)
+
+    def test_broken_list_is_the_same_with_the_extractor(self):
+        code, out, _ = self.check(swap(GOOD, '  web["웹 화면"]', '  web["웹 화면"] x["엑스"]'))
+        self.assertEqual((code, out.splitlines()[0]), (1, "목록: 어긋남"))
+        self.assertNotIn("그림:", out)
 
 
 class Fingerprint(unittest.TestCase):

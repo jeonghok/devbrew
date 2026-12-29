@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
-from drawing_match import Box, Link, Listing, fingerprint
+from drawing_match import CAUSE_LISTING, Box, Link, Listing, Unreadable, fingerprint, read_listing
 
 STATES = {"있음": "built", "앞으로": "planned", "안 정함": "open"}
 STATE_NAMES = {value: name for name, value in STATES.items()}
@@ -192,6 +192,24 @@ def parse_map(text: str) -> MapDoc:
     return MapDoc(listing, source, fingerprint(source + "\n" + rows))
 
 
+def extracted(doc: MapDoc, tools: Path) -> Listing:
+    """추출기가 읽은 목록. 우리가 읽은 상자나 연결과 다르면 Unreadable.
+
+    이름과 글은 추출기가 다듬으므로(`<T>` · `_x_`) 여기서 견주지 않는다. 그림과는 우리가 읽은 글자로 견준다.
+    """
+    theirs = read_listing(doc.block, tools)
+    reasons = []
+    for what, ours, read in (
+            ("상자", [b.id for b in doc.listing.boxes], [b.id for b in theirs.boxes]),
+            ("연결", [f"{k.source} → {k.target}({k.state})" for k in doc.listing.links],
+             [f"{k.source} → {k.target}({k.state})" for k in theirs.links])):
+        reasons += [f"추출기가 읽지 않은 {what}: {one}" for one in (Counter(ours) - Counter(read)).elements()]
+        reasons += [f"추출기만 읽은 {what}: {one}" for one in (Counter(read) - Counter(ours)).elements()]
+    if reasons:
+        raise Unreadable(CAUSE_LISTING, reasons)
+    return theirs
+
+
 def drawing_paths(md: Path) -> Tuple[Path, Path]:
     """그 지도의 그림 두 파일(HTML, SVG)."""
     folder = md.absolute().parent
@@ -211,6 +229,8 @@ def _arguments(argv: Sequence[str]) -> argparse.Namespace:
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="목록 · 지문 · 그림의 결과를 낸다")
     check.add_argument("md", type=Path)
+    check.add_argument("--diagram-design", type=Path, metavar="<폴더>",
+                       help="diagram-design skill 의 폴더. 주지 않으면 그림은 견주지 않는다")
     return parser.parse_args(argv)
 
 
@@ -222,13 +242,20 @@ def main(argv: Sequence[str]) -> int:
         print(f"{args.md} 를 읽지 못했다: {error}", file=sys.stderr)
         return 2
     try:
-        parse_map(text)
+        doc = parse_map(text)
     except MapError as error:
         _say("목록", "어긋남", error.reasons)
         return 1
-    _say("목록", "바름")
+    over_budget: Sequence[str] = ()
+    trouble: List[str] = []
+    if args.diagram_design:
+        try:
+            over_budget = extracted(doc, args.diagram_design).over_budget
+        except Unreadable as error:
+            trouble = [error.cause] + error.reasons
+    _say("목록", "바름", over_budget)
     _say("지문", "없음")
-    _say("그림", "그림 없음")
+    _say("그림", "그림 없음", trouble)
     return 0
 
 
