@@ -445,7 +445,7 @@ case_pair_cannot_drop() {
     if [ "$why" = "짝짓기 실패" ]; then rm "$AXM/head-shell-i1.tsv"; else chmod 444 "$AXD/differential.yaml"; fi
     chmod 555 "$AXD"; d5_run; chmod 755 "$AXD"
     assert_eq "$RC:$OUT" "0:$(printf "$ERR_AXIS" 4)" "pair_cannot_drop: ${why} — 지우지 못한 앞 사본으로 만든 결과 줄을 내지 않는다"
-    assert_grep "$ERR" '^rm: .*/differential\.yaml: ' "pair_cannot_drop: ${why} — 지우지 못한 사본의 경로를 낸다"
+    assert_grep "$ERR" "^rm: .*/differential\.yaml'?: " "pair_cannot_drop: ${why} — 지우지 못한 사본의 경로를 낸다"
     assert_contains "$(cat "$AXD/differential.yaml")" 'new_failures: 99' "pair_cannot_drop: ${why} — 전제: 앞 사본이 남아 있다"
   done
   rm -f "$AXD/differential.yaml" "$AXD/differential-not-counted.md"
@@ -470,7 +470,7 @@ case_head_tree_leftovers() {
   axis_repo || return; not_as_root head_tree_leftovers || return
   axis_stale; chmod 555 "$AXD"; d1_run session "$AXB"; chmod 755 "$AXD"
   assert_eq "$RC:$(printf '%s\n' "$OUT" | sed -n '1,2p' | tr '\n' ' ')" "0:axis=ok scope=session " "head_tree_leftovers: 트리 만들기는 이어 간다"
-  assert_eq "$(printf '%s\n' "$ERR" | grep -cE '^rm: .*/differential(\.yaml|-not-counted\.md): ')" "2" "head_tree_leftovers: 지우지 못한 두 사본의 경로를 낸다"
+  assert_eq "$(printf '%s\n' "$ERR" | grep -cE "^rm: .*/differential(\.yaml|-not-counted\.md)'?: ")" "2" "head_tree_leftovers: 지우지 못한 두 사본의 경로를 낸다"
   rm -f "$AXD/differential.yaml" "$AXD/differential-not-counted.md"
 }
 # 스코프 파일을 읽지 못하면 그 스코프로 읽지 않는다 — D0 의 스코프와 어긋나 트리 없이 멈춘다.

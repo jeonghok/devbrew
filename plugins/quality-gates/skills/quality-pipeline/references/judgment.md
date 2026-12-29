@@ -24,7 +24,7 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
    - `file` — 레포 최상위 기준 경로. `line` — 담은 커밋에서의 줄 번호.
    - `summary` · `proposed_fix`.
 
-   판결이 `FAILED` 거나, 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키가 없거나 읽을 수 없거나, `findings` 가 목록이 아니면 실패다 — `findings: []` 만 보고 clean 으로 읽지 않는다(`indeterminate ≠ clean`). 다른 리뷰어의 지적은 그대로 간다.
+   이 `wait` 를 부른 실행에서는, 판결이 `FAILED` 거나, 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키가 없거나 읽을 수 없거나, `findings` 가 목록이 아니면 실패다 — `findings: []` 만 보고 clean 으로 읽지 않는다(`indeterminate ≠ clean`). 다른 리뷰어의 지적은 그대로 간다.
    실패면 `different-premise` 각도의 값을 Step 4 의 각도 표로 다시 정하고 이 배너를 한 번 보인다:
 
    > `[quality-gates] codex 리뷰 없음 (<사유>) — 이 리뷰에는 모델 다양성이 없었다 (degraded).`
