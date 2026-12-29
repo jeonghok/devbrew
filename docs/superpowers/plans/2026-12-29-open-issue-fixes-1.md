@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 설계의 A1 – G12 항목 75개를 PR 하나로 고쳐 #519 · #555 · #578 을 닫을 수 있게 한다.
+**Goal:** 설계의 A1 – G12 항목 75개 가운데 D5 를 뺀 74개를 PR 하나로 고쳐 #519 · #555 · #578 을 닫을 수 있게 한다.
 
 **Architecture:** 서로 기대지 않는 작은 수정 묶음이다. 파일이 겹치지 않게 과제 14개로 나누고, 과제마다 커밋한다. 새 모듈 · 새 설정 · 새 환경 변수는 만들지 않는다.
 
@@ -11,6 +11,8 @@
 **Spec:** `docs/superpowers/specs/2026-12-29-open-issue-fixes-1-design.md` — 과제의 항목 번호는 이 문서의 표를 가리킨다. 함께 읽는다.
 
 `SD` = `plugins/spec-distill`, `QG` = `plugins/quality-gates`. 줄 번호는 `origin/main` `02294756c` 의 것이다.
+
+**D5 는 PR 3 으로 미룬다.** D5 가 고치는 `test_agent_tools_lock_differential.sh` 는 agent 의 도구 제한을 확인하는 테스트다. 다른 세션이 그 제한을 풀 예정이라 이 테스트가 지워질 수 있다. 지워지면 #594 의 그 항목은 풀리고, 남으면 PR 3 에서 고친다.
 
 ## Global Constraints
 
@@ -162,10 +164,10 @@
 - [ ] **Step 4: 통과를 본다** — `tools/suite/test_suite_*.py` 모두.
 - [ ] **Step 5: 커밋** — `fix(suite): 건너뜀과 일부 실행을 바르게 센다`
 
-### Task 7: 셸 테스트의 건너뜀과 헬퍼 (D5 · D6 · D8 · D11)
+### Task 7: 셸 테스트의 건너뜀과 헬퍼 (D6 · D8 · D11)
 
 **Files:**
-- Modify: `shared/tests/assert.sh`, `QG/tests/test_agent_tools_lock_differential.sh:141,291-293`, `SD/tests/test_dispatch_profile_inline.sh:301`
+- Modify: `shared/tests/assert.sh`, `SD/tests/test_dispatch_profile_inline.sh:301`
 - Test: `shared/tests/test_assert_behavior.sh`
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다** (`test_assert_behavior.sh`, 하위 셸의 작은 스크립트로)
@@ -174,9 +176,8 @@
 - [ ] **Step 2: 실패를 본다** — `bash shared/tests/test_assert_behavior.sh`. D8 은 지금 코드로 통과한다. `running` 의 둘째 `kill -0` 을 `return 0` 으로, 다시 `return 1` 로 바꾼 사본에서 각각 실패를 본다.
 - [ ] **Step 3: 고친다**
   - `assert.sh`: `CLAUDE_CONFIG_DIR` 이 비었을 때만 `mktemp -d "${TMPDIR:-/tmp}/…"` 로 만들어 export 하고, 자기가 만든 경로를 export 하지 않는 `_ASSERT_CONFIG` 에 둔다. `trap` 을 쓰지 않고 `finish` 가 그 폴더만 지운다. 만들지 못하면 `no` 로 센다.
-  - D5: `dcase` 가 파서 없이 돌아갈 때마다 `  SKIP: L2 파서 합치(${msg}) — 파서가 없다`. 끝의 한 줄과 세던 변수를 지운다.
   - D6: zsh 가 없으면 건너뛰는 모양 11개마다 `  SKIP: W(zsh·<모양>) — zsh 가 없다`.
-- [ ] **Step 4: 통과를 본다.** D5 는 yaml 을 못 불러오게 한 `PYTHONPATH`, D6 은 zsh 가 없는 PATH 로 한 번씩 돌려 `SKIP` 줄 수가 빠진 확인 수와 같은 것을 본다. `assert.sh` 를 쓰면서 `CLAUDE_CONFIG_DIR` 을 다루는 테스트(`git grep -l CLAUDE_CONFIG_DIR -- '*/tests/test_*.sh'`)를 모두 돌린다.
+- [ ] **Step 4: 통과를 본다.** D6 은 zsh 가 없는 PATH 로 한 번 돌려 `SKIP` 줄이 11개인 것을 본다. `assert.sh` 를 쓰면서 `CLAUDE_CONFIG_DIR` 을 다루는 테스트(`git grep -l CLAUDE_CONFIG_DIR -- '*/tests/test_*.sh'`)를 모두 돌린다.
 - [ ] **Step 5: 커밋** — `fix(tests): 하나만 돌린 셸 테스트에 사용자 설정이 섞이지 않는다`
 
 ### Task 8: 테스트 고르기의 시간 한도와 겹친 경로 (D9 · D10)
@@ -303,7 +304,7 @@
 **Files:**
 - Modify: `SD/CHANGELOG.md`, `QG/CHANGELOG.md`(`## [Unreleased]` 만), `docs/removed-tests.md`(PR 번호)
 
-- [ ] **Step 1: 항목을 대조한다** — 설계의 A1 – G12 마다 고친 커밋이나 재현되지 않은 결과를 표로 적는다. 빠진 것이 있으면 그 과제로 돌아간다.
+- [ ] **Step 1: 항목을 대조한다** — 설계의 A1 – G12 마다 고친 커밋이나 재현되지 않은 결과(D5 는 미룬 까닭)를 표로 적는다. 빠진 것이 있으면 그 과제로 돌아간다.
 - [ ] **Step 2: CHANGELOG** — 쓰는 사람에게 달라지는 것만 적는다. `shared/` 의 변경은 그 파일을 링크로 싣는 두 플러그인에 모두 적는다.
 - [ ] **Step 3: 겹침을 다시 본다** — `git fetch origin` 뒤 열린 PR 과 원격 브랜치가 바꾼 파일을 이 브랜치의 것과 견준다. `CHANGELOG.md` 와 `docs/removed-tests.md` 말고 겹치면 그 항목만 되돌려 뒤 PR 로 옮긴다.
 - [ ] **Step 4: 올리기 전 확인** — `merge-order` 브랜치의 목록을 읽고 `python3 tools/release/merge_pr.py --sync`. 테스트에 붙은 `# guards:` 와 스크립트 공통 규칙을 보는 테스트(`QG/tests/test_guards_coverage_bidirectional.sh` 등)를 먼저 돌린다.
