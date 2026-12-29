@@ -189,6 +189,15 @@ class OnlyFailedTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, out), (0, ""))
         self.assertEqual(err, PARTIAL % 1)
 
+    def test_partial_run_says_so_in_the_summary(self):
+        repo = self.make_repo(BASE_WITHOUT_FAIL)
+        for text, ran in (("shared/tests/test_pass.sh: x\n", "파일 1 · 일부 · 실패 0 · 건너뜀 0"),
+                          (None, "파일 %d · 실패 0 · 건너뜀 0" % (ALL_TARGETS - 1)),
+                          ("목록의 줄이 아니다\n", "파일 %d · 실패 0 · 건너뜀 0" % (ALL_TARGETS - 1))):   # 목록을 버리고 전부 돈다
+            with self.subTest(text):
+                self.run_all(repo, {"SUITE_ONLY_FAILED_FILE": self.list_file(text)} if text else None)
+                self.assertTrue(self.tail[-1].endswith(" · " + ran), self.tail[-1])
+
     def test_ac28_nested_runner_gets_no_list(self):
         marks = os.path.join(self.tmp, "marks")
         os.makedirs(marks)

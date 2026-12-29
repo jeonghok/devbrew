@@ -6,7 +6,7 @@
 # 로드맵 frontmatter test_command 가 이것을 부른다(spec-distill merge_check). 스위트 둘을 같은 시각에 돌리지 않는다.
 # 건너뛴 테스트마다 `SKIPPED <파일>: <이름> — <까닭>` 줄을 FAILED 줄 뒤에 낸다(파일을 통째로 건너뛰어 이름이 없으면 `SKIPPED <파일>: <까닭>`).
 # 셸 테스트는 `  SKIP: <이름> — <까닭>` 을 찍는다. 건너뜀은 종료 코드를 바꾸지 않는다.
-# 맨 끝 줄은 `SUITE 커밋 <해시> · <운영체제> · 파일 <돌린 수> · 실패 <FAILED 줄 수> · 건너뜀 <SKIPPED 줄 수>` 다. 도중에 끊기면 나오지 않는다. 커밋은 시작할 때의 것이다.
+# 맨 끝 줄은 `SUITE 커밋 <해시> · <운영체제> · 파일 <돌린 수> · 실패 <FAILED 줄 수> · 건너뜀 <SKIPPED 줄 수>` 다. SUITE_ONLY_FAILED_FILE 로 일부만 돌았으면 파일 수 뒤에 ` · 일부` 가 붙는다. 도중에 끊기면 나오지 않는다. 커밋은 시작할 때의 것이다.
 # SUITE_JOBS=<1 이상의 정수> 만큼 파일을 동시에 돌린다(기본 4). 출력은 모두 끝난 뒤 늘 같은 차례로 낸다. 파일 하나를 돌리는 것은 run_one.sh 다.
 # 둘 이상을 동시에 돌았으면 실패한 파일을 끝에 하나씩 다시 돌린다 — 혼자 돌 때 난 이름이 FAILED 이고, 처음에만 난 이름은 stderr 에
 # `알림: ` 줄과 그때의 출력으로 낸다. 실패한 파일이 10개를 넘으면 다시 돌리지 않는다. 결과를 남기지 못한 파일은 다시 돌리지 않고
@@ -337,5 +337,5 @@ if [ -n "$TIMING" ]; then
   timing_line "end"$'\t'"$NOW"$'\t'"$PEER_N"
 fi
 cat "$LIST" "$LIST.skipped"
-echo "SUITE 커밋 ${COMMIT} · $(uname -s) · 파일 ${STARTED_N} · 실패 $(LC_ALL=C grep -c '^FAILED ' "$LIST") · 건너뜀 $(LC_ALL=C grep -c '^SKIPPED ' "$LIST.skipped")"
+echo "SUITE 커밋 ${COMMIT} · $(uname -s) · 파일 ${STARTED_N}${ONLY_ON:+ · 일부} · 실패 $(LC_ALL=C grep -c '^FAILED ' "$LIST") · 건너뜀 $(LC_ALL=C grep -c '^SKIPPED ' "$LIST.skipped")"
 [ -s "$LIST" ] && exit 1 || exit 0

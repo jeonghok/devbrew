@@ -14,8 +14,9 @@ from test_suite_timing import RepoMixin, NODE  # noqa: E402
 SKIP_SH = 'echo "  ✓ fine"\necho "  SKIP: case_a — no tool"\n'
 SKIP_PY = ("import unittest\n\nclass T(unittest.TestCase):\n    @unittest.skip('no x')\n    def test_1(self): pass\n"
            "    def test_2(self): pass\n")
-SKIP_NODE = ('import test from "node:test";\ntest("n1", {skip: "no n"}, () => {});\n'
-             'test("n2", {skip: true}, () => {});\n')
+SKIP_NODE = ('import test, { describe, it } from "node:test";\ntest("n1", {skip: "no n"}, () => {});\n'
+             'test("n2", {skip: true}, () => {});\n'
+             'describe("grp", () => { it("inner", {skip: "no z"}, () => {}); });\n')
 
 
 def summary(n_files, failed, skipped, sha="없음"):
@@ -29,16 +30,38 @@ class SkippedTests(RepoMixin, unittest.TestCase):
         self.count = 0
 
     def test_every_kind_is_listed_and_counted(self):
-        repo = self.make_repo({"shared/tests/test_s.sh": SKIP_SH, "plugins/p/tests/test_u.py": SKIP_PY,
-                               **({"plugins/p/tests/n.test.mjs": SKIP_NODE} if NODE else {})})
+        repo = self.make_repo({"shared/tests/test_s.sh": SKIP_SH, "plugins/p/tests/test_u.py": SKIP_PY})
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x"],
                        cwd=repo, check=True)
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, universal_newlines=True).strip()
         self.assertEqual(self.run_all(repo), (0, "", ""))
-        node = ["SKIPPED plugins/p/tests/n.test.mjs: n1 — no n", "SKIPPED plugins/p/tests/n.test.mjs: n2 — 까닭 없음"] * NODE
         self.assertEqual(self.tail, ["SKIPPED shared/tests/test_s.sh: case_a — no tool",
-                                     "SKIPPED plugins/p/tests/test_u.py: test_u.T.test_1 — no x"] + node
-                         + [summary(2 + NODE, 0, 2 + 2 * NODE, sha)])
+                                     "SKIPPED plugins/p/tests/test_u.py: test_u.T.test_1 — no x", summary(2, 0, 2, sha)])
+
+    @unittest.skipUnless(NODE, "node 가 없다")
+    def test_node_skips_are_listed(self):
+        name = "plugins/p/tests/n.test.mjs"
+        listed = ["SKIPPED %s: %s" % (name, s) for s in ("n1 — no n", "n2 — 까닭 없음", "inner — no z")]
+        self.assertEqual(self.run_all(self.make_repo({name: SKIP_NODE}))[:2], (0, ""))
+        self.assertEqual(self.tail, listed + [summary(1, 0, 3)])
+        # 건너뛴다고 한 뒤에 실패한 테스트는 node 가 `not ok … # SKIP` 으로 낸다. 이름에 든 `# SKIP` 은 건너뜀이 아니다
+        body = SKIP_NODE + ('test("n3", (t) => { t.skip("why"); throw new Error("x"); });\n'
+                            'test("a # SKIP b", () => { throw new Error("y"); });\n')
+        rc, out, err = self.run_all(self.make_repo({name: body}))
+        failed = [l for l in out.splitlines() if l.startswith("FAILED ")]
+        self.assertEqual((rc, len(failed)), (1, 1), out)
+        self.assertIn("SKIP b", failed[0])
+        self.assertEqual(self.tail, listed + ["SKIPPED %s: n3 — why" % name, summary(1, 1, 4)])
+
+    def test_skip_list_that_cannot_be_read_fails(self):
+        folder = os.path.join(self.tmp, "bin")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "awk"), "w", encoding="utf-8") as fh:
+            fh.write('#!/bin/sh\ncase "$*" in *"SKIPPED "*) exit 1 ;; esac\nexec "%s" "$@"\n' % shutil.which("awk"))
+        os.chmod(fh.name, 0o755)
+        repo = self.make_repo({"shared/tests/test_s.sh": SKIP_SH})
+        rc, out, err = self.run_all(repo, {"PATH": folder + os.pathsep + os.environ["PATH"]})
+        self.assertEqual((rc, out), (1, "FAILED shared/tests/test_s.sh: 결과를 남기지 못했다\n"), err)
 
     def test_failed_file_keeps_its_skips(self):
         repo = self.make_repo({"shared/tests/test_s.sh": SKIP_SH + 'echo "  ✗ broke"\nexit 1\n'})

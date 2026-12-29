@@ -84,9 +84,10 @@ emit() {
 }
 
 # skips — OUT 에서 건너뛴 테스트를 뽑아 SKIPPED 줄로 낸다. 셸과 파이썬은 `  SKIP: <이름> — <까닭>` 줄, node 는 TAP 의 `ok <n> - <이름> # SKIP <까닭>` 줄이다.
+# node 는 건너뛴다고 한 뒤에 오류를 낸 테스트를 `not ok … # SKIP` 으로 내고 skipped 로 센다.
 skips() {
   local expr='s/^ *SKIP: //p'
-  [ "$KIND" != node ] || expr='s/^ *ok [0-9]+ - (.*) # SKIP *$/\1 — 까닭 없음/p; s/^ *ok [0-9]+ - (.*) # SKIP +/\1 — /p'
+  [ "$KIND" != node ] || expr='s/^ *(not )?ok [0-9]+ - (.*) # SKIP *$/\2 — 까닭 없음/p; s/^ *(not )?ok [0-9]+ - (.*) # SKIP +/\2 — /p'
   printf '%s\n' "$OUT" | LC_ALL=C sed -nE "$expr" | LC_ALL=C awk -v f="$FULL" '{ print "SKIPPED " f ": " $0 }'
 }
 
@@ -98,11 +99,11 @@ run_unit() {
         out="$(TMPDIR="$TT" bash "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
     py) expr='/^(FAIL|ERROR): /p'
         out="$(TMPDIR="$TT" python3 tools/suite/run_unittest_dir.py "$TARGET" "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
-    node) expr='s/^[[:space:]]*not ok( [0-9]+)?( - )?//p'
+    node) expr='/ # SKIP( |$)/!s/^[[:space:]]*not ok( [0-9]+)?( - )?//p'
         out="$(TMPDIR="$TT" node --test --test-reporter=tap "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
   esac
   emit "$rc" "$out" "$expr" || failed=1
-  skips | cat > "$STATE/$ID.skip" || return 1
+  ( set -o pipefail; skips | cat > "$STATE/$ID.skip" ) || return 1
   # 임시 폴더 때문에만 실패했다 — FAILED 에는 싣지 않던 출력이지만, 다시 나지 않으면 단서가 되므로 알림이 쓰게 둔다
   tmp_close || [ -n "$failed" ] || show "$OUT" > "$STATE/$ID.more"
   return 0

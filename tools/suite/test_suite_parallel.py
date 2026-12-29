@@ -365,6 +365,12 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         rc, out, err = self.run_all(repo, {"SUITE_JOBS": "1"})
         self.assertEqual((rc, out), (1, "FAILED shared/tests/test_b.sh: %s\n" % NO_RESULT), err)
 
+    def test_skip_file_that_cannot_be_written_fails(self):
+        repo = self.make_repo({"shared/tests/test_a.sh": 'mkdir "${TMPDIR%.t.*}.s/0002.skip"\n',
+                               "shared/tests/test_b.sh": 'echo "  SKIP: b — no tool"\n'})
+        rc, out, err = self.run_all(repo, {"SUITE_JOBS": "1"})
+        self.assertEqual((rc, out), (1, "FAILED shared/tests/test_b.sh: %s\n" % NO_RESULT), err)
+
     def test_lost_unit_list_does_not_pass(self):
         """도는 중에 상태 폴더가 지워지면 모은 결과가 없다 — 통과로 끝내지 않는다."""
         repo = self.make_repo({"shared/tests/test_a.sh": 'rm -rf "${TMPDIR%.t.*}.s"\n',
