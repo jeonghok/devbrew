@@ -101,6 +101,9 @@ BROKEN = (  # (이름, 바꿀 글, 바뀐 글, 짚은 줄에 있어야 할 글)
     ("스택을 가운뎃점으로 이음", "· FastAPI, Redis ·", "· FastAPI · Redis ·", "FastAPI · Redis"),
     ("별표로 적은 모듈 줄", MODULE_API_LINE, MODULE_API_LINE + "* **유령** · ghost · 있음 · — · — — 없다\n", "ghost"),
     ("들여 쓴 모듈 줄", MODULE_API_LINE, MODULE_API_LINE + "  - **유령** · ghost · 있음 · — · — — 없다\n", "ghost"),
+    *((f"다른 꼴로 적은 모듈 줄 {head!r}", MODULE_API_LINE, f"{MODULE_API_LINE}{head}**유령** · ghost · 있음 · — · — — 없다\n", "ghost")
+      for head in ("1. ", "2) ", "-\t", "", "> - ")),
+    ("칸을 나누지 않은 목록 줄", MODULE_API_LINE, MODULE_API_LINE + "1. 유령\n", "유령"),
     ("모듈 줄이 없음", MODULE_API_LINE, "", "api"),
     ("모듈 줄이 둘", MODULE_API_LINE, MODULE_API_LINE * 2, "api"),
     ("상자 없는 모듈", MODULE_API_LINE, MODULE_API_LINE + "- **유령** · ghost · 있음 · — · — — 없다\n", "ghost"),

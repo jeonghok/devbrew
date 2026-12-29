@@ -163,11 +163,13 @@ def _edges(diagram: Dict[str, Any]) -> Counter:
 def _lost(statement: str, diagram: Dict[str, Any]) -> bool:
     """그 문장에 적힌 상자나 연결이 추출기의 출력에 없는가."""
     shown = _mask(statement)[0]
-    if _ARROW.search(shown):  # 화살표와 `&` 사이에는 상자가 하나다. 둘이면 추출기가 한 이름으로 뭉갠다
-        return not diagram["edges"] or any(part.count("]") > 1 for part in re.split(_ARROW.pattern + "|&", shown))
-    if _DIRECTIVE.match(statement):
+    arrow = _ARROW.search(shown)
+    if not arrow and _DIRECTIVE.match(statement):
         return False
-    return any(part.count("]") > 1 for part in shown.split("~~~")) or not (diagram["nodes"] or diagram["notes"])
+    # 잇는 표시 사이에는 상자가 하나다. 둘이면 추출기가 한 이름으로 뭉갠다. 화살표 없는 `&` 는 추출기가 잇지 않는다
+    joints = "~~~|&|" + _ARROW.pattern if arrow else "~~~"
+    return any(part.count("]") > 1 for part in re.split(joints, shown)) \
+        or not (diagram["edges"] if arrow else diagram["nodes"] or diagram["notes"])
 
 
 def read_listing(block: str, tools: Path) -> Listing:

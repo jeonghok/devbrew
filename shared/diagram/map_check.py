@@ -36,7 +36,7 @@ _TEXT = r'"([^"|`]+)"'
 HEADER_RE = re.compile(r"flowchart (?:TB|TD|BT|LR|RL)")
 BOX_RE = re.compile(rf"({_ID})\[{_TEXT}\](?::::(planned|open))?")
 LINK_RE = re.compile(rf"({_ID}) (-->|-\.->)(?:\|{_TEXT}\|)? ({_ID})")
-ITEM_RE = re.compile(r"\s*[-*+] ")
+ITEM_RE = re.compile(r"\s*([-*+]|\d+[.)])\s")
 
 Lines = List[Tuple[int, str]]  # (파일에서의 줄 번호, 글)
 
@@ -152,10 +152,13 @@ def _read_block(lines: Lines, reasons: List[str]) -> Tuple[Dict[str, Tuple[str, 
 
 
 def _read_modules(lines: Lines, boxes: Dict[str, Tuple[str, str]], reasons: List[str]) -> Dict[str, str]:
-    """`## 모듈` 줄마다 id → 스택. 블록의 상자와 id · 이름 · 상태가 같은지 함께 본다."""
+    """`## 모듈` 줄마다 id → 스택. 블록의 상자와 id · 이름 · 상태가 같은지 함께 본다.
+
+    목록의 줄이거나 칸을 나눈 줄이면 모듈 줄로 보고, 꼴이 다르면 어긋난 줄로 낸다.
+    """
     stacks: Dict[str, str] = {}
     for number, line in lines:
-        if not ITEM_RE.match(line):
+        if not ITEM_RE.match(line) and SEPARATOR not in line:
             continue
         cells = line.split(SEPARATOR, 4)
         folder, _, role = cells[-1].partition(" — ")
