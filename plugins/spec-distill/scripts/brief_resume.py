@@ -185,6 +185,9 @@ def verdict(st: dict, document: str) -> str:
         return "RERUN 마지막 라운드가 끝나지 않았다"
     if not g["approval_gate_open"]:
         return "RERUN 승인 질문 차례가 아니다 — 열린 지적 {0}개".format(g["open_total"])
+    # 기다리는 수정이 있는 질문은 승인을 막지 않아 승인 질문과 함께 열린다. 상한이면 승인 질문의 1단계가 그것을 함께 묻는다.
+    if g["round_gate_needed"] and not g["two_stage"]:
+        return "RERUN 라운드 질문의 답이 남았다 — 열린 지적 {0}개".format(g["open_total"])
     if document.split(" ", 1)[0] not in ("SAME", "ALLOWED"):
         return "RERUN 결과 문서가 마지막 리뷰 뒤로 그대로인지 확인하지 못했다" if document.startswith("UNKNOWN") \
             else "RERUN 결과 문서가 마지막 리뷰 뒤로 바뀌었다"

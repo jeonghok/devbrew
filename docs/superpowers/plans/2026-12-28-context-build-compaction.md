@@ -382,7 +382,7 @@
   | 차례 | 조건 | 판결 |
   |---|---|---|
   | 1 | 기록이 없거나 읽지 못함 | `RERUN` |
-  | 2 | 마지막 라운드의 라우팅 보고가 없음(`unreviewed_reason` 이 `unrouted`)이거나 승인 질문 차례가 아님(`approval_gate_open` 이 거짓) | `RERUN` |
+  | 2 | 마지막 라운드의 라우팅 보고가 없음(`unreviewed_reason` 이 `unrouted`)이거나, 승인 질문 차례가 아님(`approval_gate_open` 이 거짓)이거나, 두 단계(`two_stage`)가 아닌데 라운드 질문의 답이 남음(`round_gate_needed`) | `RERUN` |
   | 3 | `document` 가 `CHANGED` 나 `UNKNOWN` | `RERUN` |
   | 4 | 승인 질문이 두 단계(`two_stage`) | `ASK` |
   | 5 | 그 밖 | `READY` |
@@ -413,6 +413,7 @@
   |---|---|
   | 원장 없음 · 깨진 원장 · 읽지 못하는 원장 폴더 | `RERUN`, `document: UNKNOWN`, 파일을 만들거나 고치지 않는다 |
   | 라운드를 시작만 한 원장 | `RERUN` |
+  | 답하지 않은 전제 질문(`blocks` 가 있는 `ask`)이 남은 원장, 상한 전 | `RERUN`. 상한에 닿았으면 `ASK` |
   | 상한에 닿은 원장, 글은 그대로 | `ASK` |
   | 상한에 닿은 원장, 마지막 라운드의 고침이 들어감 | `RERUN` |
   | 다른 세션의 표지 | `marker: OTHER <번호>`. `status` 뒤에도 표지의 바이트가 그대로 |
@@ -432,7 +433,7 @@
   - `marker: OTHER` 면 「그만둠」 과 「이어 씀」 을 묻는다. 추천은 달지 않는다. `UNKNOWN` 이면 이어 쓰지 않고 그 사실을 알린다.
   - 그 뒤 차례는 끊기지 않은 실행과 같다: `brief_gate_lines.sh` → B-0 → B-A → B-1 · B-2.
   - 결과 문서에 이미 확정 표시가 있으면 끝 질문에서 함께 알린다. 확정하지 않고 끝내는 답이면 머리와 본문의 표시를 함께 되돌리고, 확정이 0건이면 `# confirmed 0건 — 사용자가 전부 잠정으로 판단` 줄을 되살린 뒤 구조 검사와 (해당하면) 위험 번호 검사를 다시 통과해야 끝낸다. 같은 말을 `refs/finishing-close.md` 의 「brief만 종료」 에도 적는다.
-- [ ] **Step 6: 글 — 그 밖의 둘.** B-A 는 `shown` 이 아니라 `advice-missing:` 의 항목을 옮긴다. 「조사 계속」 을 고른 답은 라운드로 돌아가기 전에 상태 파일의 `user_statements` 에 `source: chosen` 으로 적는다.
+- [ ] **Step 6: 글 — 그 밖의 둘.** B-A 는 이을 때만 `shown` 이 아니라 `advice-missing:` 의 항목을 옮긴다. 끊기지 않은 실행은 전처럼 `shown` 으로 정한다. 「조사 계속」 을 고른 답은 라운드로 돌아가기 전에 상태 파일의 `user_statements` 에 `source: chosen` 으로 적는다.
 - [ ] **Step 7:** `test_brief_resume.py` · `test_interview_state_flow.sh` · `test_ledger_wiring.sh` · `test_docreview_advice_procedure` 를 하나씩 통과시킨다. 되돌리는 규칙 둘을 각각 뺀 사본에서 `ALLOWED` 경우가 실패하고, id 를 원장과 견주지 않는 사본에서 「원장에 없는 id」 경우가 실패하는지 본다. 더한 루트 변수 펜스는 넷이다(계획대로면 162 와 58). 하한을 올린다.
 - [ ] **Step 8: Commit** — `feat(spec-distill): 끊긴 마무리를 새 세션에서 잇는다`
 

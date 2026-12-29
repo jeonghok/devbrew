@@ -37,6 +37,26 @@ CRITIC = """```docreview-layer1
 []
 ```
 """
+ASK_CRITIC = """```docreview-layer1
+[]
+```
+
+```docreview-layer2
+- ref: c1
+  layer: 2
+  category: ambiguity
+  anchor: "#2-제약"
+  disposition: ask
+  summary: "제약 C1 의 범위를 먼저 정해야 한다"
+%s- ref: c2
+  layer: 2
+  category: placeholder
+  anchor: "#2-제약"
+  disposition: %s
+  summary: "제약 C1 에 범위가 없다"
+  edit_scope: "#2-제약"
+```
+"""
 EMPTY_CRITIC = "```docreview-layer1\n[]\n```\n\n```docreview-layer2\n[]\n```\n"
 STATE = """---
 type: context-state
@@ -315,6 +335,37 @@ class StatusTest(Base):
         self.assertEqual(self.verdict(), ("SAME", "ASK"))
         self.assertEqual(self.verdict(self.reviewed_text.replace("진짜 목표다", "목표다")), ("CHANGED", "RERUN"))
 
+    def fresh_round(self, critic):
+        self.put(self.base / "bare")
+        self.ledger.mkdir(parents=True)
+        self.engine("docreview_state.py", "init", "--state-dir", str(self.ledger), "--doc", str(self.payload), "--profile", str(PROFILE))
+        self.round(critic)
+        return json.loads(self.engine("docreview_state.py", "gate", "--state-dir", str(self.ledger)))
+
+    def test_unanswered_question_is_not_ready(self):
+        g = self.fresh_round(ASK_CRITIC % ("  blocks: [c2]\n", "fix"))
+        self.assertEqual((g["approval_gate_open"], g["two_stage"], g["round_gate_needed"], len(g["blocking_ask_open"]), len(g["held_fix"])),
+                         (True, False, True, 1, 1), "전제: 엔진은 승인 질문을 열어 두고도 전제 질문을 기다린다")
+        self.assertEqual(self.verdict(), ("SAME", "RERUN"))
+        self.engine("docreview_state.py", "ask", "--state-dir", str(self.ledger), "--id", g["blocking_ask_open"][0], "--answered")
+        self.assertEqual(self.verdict(), ("SAME", "RERUN"), "답은 받았고 그 답을 기다리던 수정이 남았다")
+        for _ in range(2):
+            self.round(EMPTY_CRITIC)
+        self.assertEqual(self.verdict()[1], "ASK", "상한에 닿으면 승인 질문의 1단계가 열린 것을 함께 묻는다")
+
+    def test_unanswered_question_at_the_cap(self):
+        self.fresh_round(ASK_CRITIC % ("  blocks: [c2]\n", "fix"))
+        for _ in range(2):
+            self.round(EMPTY_CRITIC)
+        g = json.loads(self.engine("docreview_state.py", "gate", "--state-dir", str(self.ledger)))
+        self.assertEqual((g["cap_reached"], g["round_gate_needed"]), (True, True), "전제")
+        self.assertEqual(self.verdict(), ("SAME", "ASK"))
+
+    def test_question_nothing_waits_for_is_ready(self):
+        g = self.fresh_round(ASK_CRITIC % ("", "ask"))
+        self.assertEqual((g["round_gate_needed"], len(g["ask_open"])), (False, 2), "전제: 기다리는 수정이 없는 질문은 라운드에서 묻지 않는다")
+        self.assertEqual(self.verdict(), ("SAME", "READY"))
+
     def test_marker(self):
         for data, want in ((MINE + "\n", "MINE"), (OTHER + "\n", "OTHER " + OTHER)):
             with self.subTest(want):
@@ -579,6 +630,16 @@ class FenceTest(Base):
         rc, out, err = self.run_fence(self.fence("state-file.md", 'brief_resume.py" status'), "<상태 파일 절대경로>", self.state)
         self.assertEqual(rc, 0, err)
         self.assertRegex(out, r"(?ms)^gate-rc: [0-9]+$.*^verbatim-rc: [0-9]+$.*^brief-review: READY$")
+
+    def test_audit_lines_match_the_template(self):
+        """이어 들어온 세션은 이 파일만 읽고 audit 의 줄을 채운다 — 줄의 꼴은 템플릿에서 도출해 견준다."""
+        head = "### brief 리뷰 (reviewing-brief — 문서 리뷰 엔진)"
+        tail = (SD / "templates" / "interview-audit-template.md").read_text(encoding="utf-8").split("\n%s\n" % head, 1)[1]
+        want = [ln for ln in tail.split("\n## ", 1)[0].splitlines() if ln.startswith("- ")]
+        self.assertEqual(len(want), 4, want)
+        section = (self.REFS / "finishing-review.md").read_text(encoding="utf-8").split("### 이어서 들어왔을 때\n", 1)[1].split("\n### ", 1)[0]
+        self.assertIn(head, section)
+        self.assertEqual([ln.strip() for ln in section.splitlines() if ln.strip() in want], want)
 
     def test_state_fence_does_not_read_through_links(self):
         outside = self.base / "outside.md"
