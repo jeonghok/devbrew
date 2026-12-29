@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # brief_advice.sh list|all <PAYLOAD 절대경로> — brief 리뷰의 참고(advisory) 목록.
-# list: 리뷰 표지를 잡고(이미 이 세션 것이면 그대로) 목록을 한 번 보이고 audit 에 계수를 적은 뒤 표지를 푼다. 다른 세션의 표지면 건너뛰었다는 줄을 내고 0 으로 끝난다(쓰지도 풀지도 않는다).
+# list: 리뷰 표지를 잡고(이미 이 세션 것이면 그대로) 목록을 한 번 보이고, 결과 문서에 아직 없는 항목을 `advice-missing:` 줄의 JSON 배열로 내고, audit 에 계수를 적은 뒤 표지를 푼다. 다른 세션의 표지면 건너뛰었다는 줄을 내고 0 으로 끝난다(쓰지도 풀지도 않는다).
 #       세션 번호를 몰라 표지를 잡지 못했으면 쓰지 않고 3, 표지를 풀지 못했으면 2 로 끝난다.
 # all: 목록 전부를 읽어 낸다. 원장에 쓰지 않는다.
 # 인자가 틀리면 원장을 건드리지 않고 2 로 끝난다.
@@ -54,6 +54,8 @@ else
   adv_out="$adv_list"
   if [ "$adv_rc" -eq 0 ]; then
     echo "advice-list: $adv_list"
+    if adv_missing="$(python3 "$SD/scripts/brief_resume.py" missing --payload "$PAYLOAD")"; then echo "advice-missing: $adv_missing"
+    else echo "[spec-distill] 결과 문서에 아직 없는 참고 항목을 가리지 못했다(위 사유) — 게이트 앞 글에 싣는다."; fi
     adv_out="$(python3 "$SD/scripts/docreview_state.py" advice --state-dir "$STATE_DIR" --log-file "$AUDIT" --render --where "brief §3 · §5" 2>&1)" || adv_rc=$?
     [ "$adv_rc" -ne 0 ] || printf '%s\n' "$adv_out"
   fi

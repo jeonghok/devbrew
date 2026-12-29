@@ -61,7 +61,10 @@ python3 "$SD/scripts/state_path.py" context-state --topic "<kebab 주제>"
 
 ### 이어 갈 때
 
-- `context-state: RESUME <경로>` — 그 파일을 읽고 `state-migration.md` 의 스키마 이월을 적용한 뒤 마지막 라운드 다음부터 간다.
+- `context-state: RESUME <경로>` — 그 파일을 읽고 `state-migration.md` 의 스키마 이월을 적용한 뒤 마지막 라운드 다음부터 간다. 판결 앞에 아래 줄이 있으면 그것부터 한다.
+  - `session-changed: <옛 번호> -> <지금 번호>` — 다른 세션이 하던 일이다. 상태 파일 머리의 `session_id` 를 지금 번호로 바꾸고(칸이 없으면 더한다), 앞 세션이 아직 열려 있을 수 있다고 한 줄로 알린다. 결과 문서와 audit 의 `session_id` 는 바꾸지 않는다.
+  - `brief: <경로>` — 결과 문서가 이미 있다. 라운드로 가지 않고 아래 「마무리 도중에 끊긴 일」 을 따른다.
+  - 번호를 견주지 못했다는 `[spec-distill]` 줄 — 그 줄을 보이고 `session_id` 를 바꾸지 않는다.
 - `context-state: ASK` — 기록으로 부른 진입에서만 나온다. 앞 줄의 `candidate: <경로>` 가 같은 기록(`intent_record:` 칸)의 끝나지 않은 상태 파일이다. `AskUserQuestion` 하나로
   「이어 감」/「새로 시작」을 묻는다(후보가 둘 이상이면 이어 감 선택지를 후보마다 하나씩, 그 설명 앞에 후보 이름을 붙인다). 이어 감이면 고른 후보로 3.6 펜스를
   `ARG_PATH='<후보 경로>'` 로 다시 돌리고, 판결이 RESUME 일 때만 RESUME 과 같이 간다(아니면 그 줄을 보이고 멈춘다).
@@ -73,6 +76,35 @@ python3 "$SD/scripts/state_path.py" context-state --topic "<kebab 주제>"
   옮긴 파일) 옛 기록에 남은 최초 요청을 쓰고, 그것도 없으면 「풀린 입력」은 없음(`S1` 없음)이다 — 그 사실을 사용자에게 한 번 알린다.
 - 이어 갈 때는 고른 파일의 절대경로가 그 컨텍스트 쌓기의 정체다. brief · audit 경로는 그 이름에서 `.state.md` 를 떼어 도출하고,
   날짜 · 주제로 다시 계산하지 않는다.
+
+### 마무리 도중에 끊긴 일
+
+결과 문서를 쓴 뒤 끝내기 전에 끊긴 일이다. 몇 번째 걸음이었는지는 적혀 있지 않으므로 디스크에 남은 것으로 정한다. 아래 「원자료 — 판결 뒤」 를 먼저 하고 차례로 본다.
+
+1. **라운드로 돌아갈 일인가.** 상태 파일의 마지막 기록이 조사를 더 하기로 한 것이거나 닫히지 않은 차원이 있으면 마무리를 잇지 않는다 — 마지막 라운드 다음부터 가고, 다시 닫을 때 마무리를 처음(`finishing.md`)부터 돈다.
+2. **결과 문서를 그대로 쓸 수 있나.** 아래 펜스를 돌린다. 구조 검사와 원문 대조의 종료 코드를 `gate-rc:` · `verbatim-rc:` 줄로, 리뷰 기록이 있는지를 마지막 `brief-review:` 줄로 낸다.
+
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+IFS= read -r STATE_F <<'DEVBREW_PATH_EOF'
+<상태 파일 절대경로>
+DEVBREW_PATH_EOF
+STEM="${STATE_F%.state.md}"
+sid="$(python3 "$SD/scripts/state_path.py" session-id || true)"
+rc=0; python3 "$SD/scripts/check_brief.py" gate "$STEM.md" || rc=$?; echo "gate-rc: $rc"
+rc=0; python3 "$SD/scripts/check_verbatim_coverage.py" "$STEM.md" "$STATE_F" "$STEM.audit.md" || rc=$?; echo "verbatim-rc: $rc"
+python3 "$SD/scripts/brief_resume.py" status --payload "$STEM.md" --session "$sid"
+```
+
+   | 결과 | 할 일 |
+   |---|---|
+   | 둘 다 0 | 결과 문서를 그대로 쓴다 |
+   | 원문 대조가 결과 문서에 빠졌다고 낸 발화에 라운드의 답이 있다 | 리뷰 뒤에 라운드를 더 돈 것이다. 리뷰 기록이 있어도 마무리를 처음(`finishing.md`)부터 돌아 다시 쓴다. 이 절은 여기서 끝난다 |
+   | 그 밖에 리뷰 기록이 없다(`RERUN 리뷰 기록이 없다`) | `finishing.md` 의 Step A 로 상태 파일에서 다시 쓴다. 나눌지에 대한 답은 결과 문서의 §7 에만 남는다 — 거기서 확인할 수 없으면 같은 파일의 「분해 판단」 부터 다시 묻는다. 이 절은 여기서 끝난다 |
+   | 그 밖에 리뷰 기록이 있다(읽지 못한 것도 든다) | 다시 쓰지 않고 두 검사가 낸 자리만 고친 뒤 펜스를 다시 돈다. 리뷰에서 사용자가 받아들인 고침은 상태 파일에 다 남지 않아, 다시 쓰면 사라진다 |
+
+   리뷰 기록이 있을 때, 원문 대조가 검사하지 못했거나(3 이상) 답의 출처 · 첫 칸 · 표시(`not_chosen` · `first_cell` · `source_mismatch`)에서 걸렸으면 여기서 고치지 않고 통과로 보지도 않는다 — 그 까닭을 알리고 3 으로 간다. 리뷰의 진입 게이트가 같은 검사를 다시 하고 할 일을 정한다. 펜스가 `gate-rc:` · `verbatim-rc:` 두 줄을 내지 못하고 끝났으면 출력을 보이고 멈춘다.
+3. `finishing-review.md` 를 읽고 그 파일의 「이어서 들어왔을 때」 로 간다. 이 걸음에서 결과 문서를 고쳤는지, 걸린 검사가 남았는지를 갖고 간다.
 
 ### 원자료 — 판결 뒤
 

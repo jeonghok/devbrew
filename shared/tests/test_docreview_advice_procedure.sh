@@ -60,7 +60,8 @@ assert_contains "$ADV_FENCE" 'elif [ ! -f "$spec_path" ]; then' "spec-review: �
 BA="$(awk '/^#### B-A/{f=1;print;next} /^#### /{f=0} f' "$FINP")"
 assert_contains "$BA" 'bash "$SD/scripts/brief_advice.sh" list "$PAYLOAD"' "finishing B-A: 참고 목록 스크립트를 부른다"
 assert_contains "$(cat "$BASP")" 'echo "advice-list: $adv_list"' "brief_advice.sh: JSON 목록을 한 줄로 낸다(파일로 넘기지 않는다)"
-assert_contains "$BA" "advice-list:\` 줄의 JSON" "finishing B-A: 박제는 그 줄의 JSON 을 읽는다"
+assert_contains "$(cat "$BASP")" 'echo "advice-missing: $adv_missing"' "brief_advice.sh: 결과 문서에 아직 없는 항목을 한 줄로 낸다"
+assert_contains "$BA" "advice-missing:\` 줄의 JSON" "finishing B-A: 박제는 결과 문서에 아직 없는 항목의 줄을 읽는다"
 first_line() {   # first_line <파일> <고정 문자열> <이 줄 뒤에서> — 없으면 0
   awk -v n="$2" -v from="$3" 'NR>from && index($0,n){print NR; exit}' "$1" | grep . || echo 0
 }

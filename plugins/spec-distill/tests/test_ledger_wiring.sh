@@ -831,7 +831,7 @@ for p in sys.argv[1:]:
         if g not in ls[i + 1] or 'STATE_DIR=""' not in ls[i + 1]:
             bad.append("%s:%d" % (p, i + 1))
 print("\n".join(bad), file=sys.stderr)
-sys.exit(1 if bad or n < 19 else 0)
+sys.exit(1 if bad or n < 20 else 0)
 PY
 lk_env() { env -i PATH=/usr/bin:/bin HOME="$T" PYTHONDONTWRITEBYTECODE=1 CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID="$1" DEVBREW_SPEC_DISTILL_SESSION_ID="$1" DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1 bash -c "$2" 2>&1; }
 lk_setup() {   # lk_setup <repo> <밖 폴더> [link] → brief · 설계문서를 둔 저장소, link 면 .docreview 를 밖으로
@@ -908,6 +908,11 @@ fi
 
 # 하위 명령 · 인자 오류 — 원장을 건드리지 않는다
 rm -f "$BSD/reviewing-by"; ls0="$(ls -A "$BSD")"
+BGL="$SD/scripts/brief_gate_lines.sh"
+for bargs in "" "상대.md" "$bap $bap"; do
+  ( cd "$repo" && CLAUDE_CODE_SESSION_ID=sess-qqqq2222 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-qqqq2222 bash "$BGL" $bargs >/dev/null 2>&1 )
+  assert_eq "$?" "2" "결과 글: 인자가 「${bargs##*/}」 면 rc 2"
+done
 for bargs in "" "show" "list" "all"; do   # 뒤의 둘은 경로가 없다
   o="$(ba_sh sess-qqqq2222 $bargs)"; assert_eq "$?" "2" "참고 목록: 인자가 「${bargs}」 뿐이면 rc 2"
 done
@@ -958,7 +963,19 @@ printf 'sess-pppp1111
 ' > "$BSD/last-session"
 o="$(ba_fence sess-qqqq2222 "$lstf")"
 assert_contains "$o" "advice-list: {" "참고 목록: 표지가 없으면 새로 잡아 목록을 낸다"
+miss_ids() { printf '%s\n' "$1" | sed -n 's/^advice-missing: //p' | python3 -I -X utf8 -c 'import json, sys; print(" ".join(sorted(x["id"] for x in json.load(sys.stdin))))'; }
+all_ids="$(printf '%s\n' "$o" | sed -n 's/^advice-list: //p' | python3 -I -X utf8 -c 'import json, sys; print(" ".join(sorted(x["id"] for x in json.load(sys.stdin)["items"])))')"
+assert_eq "$(printf '%s\n' "$o" | grep -n -A1 '^advice-list: ' | tail -n 1 | cut -c 1-20 | sed 's/^[0-9]*-//' | cut -d: -f1)" "advice-missing" "참고 목록: advice-missing 줄이 advice-list 줄 바로 다음이다"
+assert_eq "$(miss_ids "$o")" "$all_ids" "참고 목록: 결과 문서에 없는 항목을 모두 advice-missing 으로 낸다"
 assert_contains "$o" "참고(advisory) 3건" "참고 목록: 항목 셋을 보인다"
+# 이미 보인 항목도 결과 문서에 없으면 남는다 — 보인 뒤 옮기기 전에 끊긴 일이 참고 항목을 잃지 않는다. 문서에 있으면 빠진다
+o2="$(ba_fence sess-qqqq2222 "$lstf")"
+assert_contains "$o2" '"shown": true' "전제(참고 목록): 둘째로 돌 때 항목은 이미 보인 것이다"
+assert_eq "$(miss_ids "$o2")" "$all_ids" "참고 목록: 이미 보인 항목도 결과 문서에 없으면 advice-missing 에 있다"
+bap_was="$(cat "$bap")"; for id in $all_ids; do printf -- '- OQ9: 참고 (리뷰 %s)\n' "$id" >> "$bap"; done
+o2="$(ba_fence sess-qqqq2222 "$lstf")"
+assert_contains "$o2" "advice-missing: []" "참고 목록: 결과 문서에 다 있으면 advice-missing 은 빈 배열이다"
+printf '%s\n' "$bap_was" > "$bap"
 [ -e "$BSD/reviewing-by" ] && no "참고 목록: 끝난 뒤 표지가 남았다" || ok "참고 목록: 끝난 뒤 표지가 없다"
 assert_eq "$(cat "$BSD/last-session" 2>/dev/null)" "sess-qqqq2222" "참고 목록: 표지를 잡았다 푼 세션이 이 세션이다"
 { [ "$(cksum < "$baa")" != "$(printf '%s

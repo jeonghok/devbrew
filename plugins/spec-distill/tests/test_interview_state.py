@@ -331,7 +331,8 @@ class EntryTest(Base):
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
         old, older = (self.put("2026-10-15-%s-%s.md" % (t, k), k + "-seed", where=d) for t, k in (("가", "intent"), ("나", "interview")))
         st = self.put("2026-10-15-가-brief-context.state.md", "context-state",
-                      "seed: docs/superpowers/intent/2026-10-15-가-intent.md\n", where=d)
+                      "seed: docs/superpowers/intent/2026-10-15-가-intent.md\nfinished: no\n", where=d)
+        brief = self.put("2026-10-15-가-brief-context.md", "context-brief", where=d)
         (repo / "기록").mkdir()
         new = self.put("2026-12-09-da-intent.md", "intent-record", where=repo / "기록")
         going = self.put("2026-12-09-라-intent.md", "intent-record", where=d)
@@ -342,7 +343,7 @@ class EntryTest(Base):
         leg.write_text("---\nx: 1\n---\n", encoding="utf-8")
         cases = (("옛 seed · 후보", [old], SID, 2, ["candidate: %s" % st, REJECT_SEED.format(old)]),
                  ("더 옛 seed", [older], SID, 2, [REJECT_SEED.format(older)]),
-                 ("상태 파일", [st], SID, 0, ["context-state: RESUME %s" % st]),
+                 ("상태 파일", [st], SID, 0, ["brief: %s" % brief, "session-changed: 없음 -> %s" % SID, "context-state: RESUME %s" % st]),
                  ("새 기록", [new], SID, 0, ["context-state: NEW-RECORD da-brief record=기록/2026-12-09-da-intent.md"]),
                  ("하던 기록", [going], SID, 0, ["candidate: %s" % on, "context-state: ASK"]),
                  ("옛 자리의 기록", [""], "sess-legacy1", 0, ["context-state: LEGACY %s" % leg]))

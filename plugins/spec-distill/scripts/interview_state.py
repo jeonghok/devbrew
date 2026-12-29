@@ -4,6 +4,7 @@
 CLI (판결은 stdout 마지막 줄):
   interview_state.py entry --arg <경로|""> --session <sid> [--cwd <dir>]
     rc: 0 · 2 `context-state: REJECT …`(옛 seed 로 부른 것 포함)
+    `RESUME` 앞 줄: 결과 문서가 있으면 `brief: <절대경로>`, 상태 파일의 세션 번호가 지금과 다르면 `session-changed: <옛 번호 | 없음 | 읽지 못함> -> <지금 번호>`
   interview_state.py migrate-legacy --session <sid> --topic <kebab> [--seed <경로>] [--date D] [--cwd <dir>]
     rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음/작업 트리를 확인하지 못함(옛 파일을 못 찾았거나 `--seed` 가 있을 때) · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
   interview_state.py finish --state <절대경로>
@@ -223,6 +224,20 @@ def resume_candidates(seed: str, want: str, key: str = "seed") -> list[Path]:
     return out
 
 
+def resume_notes(state: str, fm: dict, session: str) -> None:
+    """`RESUME` 앞 줄 — 있는 결과 문서(`brief:`)와 상태 파일의 세션 번호가 지금과 다르다는 것(`session-changed:`)."""
+    brief = state[:-len(".state.md")] + ".md"
+    if os.path.lexists(brief):
+        print("brief: {0}".format(shown(brief)))
+    if not SESSION_PATTERN.fullmatch(session or ""):
+        print("[spec-distill] 지금 세션 번호를 몰라 상태 파일의 번호와 견주지 못했다", file=sys.stderr)
+        return
+    was = fm.get("session_id") or "없음"
+    if was != session:
+        known = was == "없음" or SESSION_PATTERN.fullmatch(was)
+        print("session-changed: {0} -> {1}".format(was if known else "읽지 못함", session))
+
+
 def cmd_entry(a) -> int:
     arg = a.arg or ""
     if arg.endswith(".state.md"):
@@ -248,6 +263,7 @@ def cmd_entry(a) -> int:
         text = state_text(abs_arg)
         if context_finished(abs_arg, text):
             return reject(arg, FINISHED_BY_FIELD if finished_value(text) == "yes" else "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
+        resume_notes(abs_arg, fm, a.session)
         print("context-state: RESUME {0}".format(shown(abs_arg)))
         return 0
     leg, unchecked = legacy_state(a.session, a.cwd)

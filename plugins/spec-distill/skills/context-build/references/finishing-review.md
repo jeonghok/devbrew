@@ -8,6 +8,42 @@
 
 ### 이어서 들어왔을 때
 
+상태 파일로 다시 불러 끊긴 마무리를 잇는 세션만 여기서 시작한다. 끊기지 않은 실행은 Step A.5 로 간다. 여기서 부르는 `reviewing-brief` 는 아직 커밋하기 전의 끝맺음이다 — 끝난 결과물을 따로 부른 리뷰가 아니다. 이 파일의 `PAYLOAD` 자리표는 모두 brief 의 절대경로다.
+
+1. **어디까지 했나.** 읽기만 하는 펜스다.
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+IFS= read -r PAYLOAD <<'DEVBREW_PATH_EOF'
+<Step A.5 의 PAYLOAD 절대경로>
+DEVBREW_PATH_EOF
+python3 "$SD/scripts/brief_resume.py" status --payload "$PAYLOAD" --session "$(python3 "$SD/scripts/state_path.py" session-id || true)"
+```
+2. **`marker:` — 다른 세션이 리뷰를 잡고 있나.** `NONE` · `MINE` 이면 3 으로 간다.
+   - `OTHER <번호>` — 그 번호를 알리고 `AskUserQuestion` 으로 묻는다: 「그만둠」 · 「이어 씀」. 앞 세션이 닫혔는지는 사용자만 안다 — 추천은 달지 않는다. 「그만둠」 이면 아무것도 쓰지 않고 턴을 끝낸다. 「이어 씀」 을 고른 뒤에만 아래 펜스를 돌리고, 종료 코드가 0 이면 1 부터 다시 한다.
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+IFS= read -r PAYLOAD <<'DEVBREW_PATH_EOF'
+<Step A.5 의 PAYLOAD 절대경로>
+DEVBREW_PATH_EOF
+python3 "$SD/scripts/brief_resume.py" takeover --payload "$PAYLOAD" --session "$(python3 "$SD/scripts/state_path.py" session-id || true)"
+```
+   - `UNKNOWN` — 표지를 읽지 못했거나 이 세션의 번호를 모른다. 이어 쓰지 않고 펜스 출력과 함께 그 사실을 알리고 턴을 끝낸다.
+3. **`brief-review:` — 리뷰를 다시 받나.** 앞 걸음(`state-file.md`)에서 결과 문서를 다시 썼거나 고쳤거나 걸린 검사가 남았으면 판결과 상관없이 `RERUN` 이다.
+   - `RERUN <까닭>` — 까닭을 알리고 Step A.5 로 간다. 재리뷰 상한에 닿았으면 그 skill 이 추가 라운드를 열지 묻는다. 돌아오면 4 를 건너뛰고 Step B 로 간다.
+   - `ASK 라운드 <n> …` — 승인 질문이 두 단계다. 사용자가 진행을 골랐다는 것을 확인할 수 있을 때만 4 로 간다: audit §5 `### brief 리뷰` 의 「라운드」 줄이 같은 `<n>` 이고 「리뷰 완료: 예」 면 고른 것이다(`reviewing-brief` 가 그 답을 받고 돌아오기 직전에 적는다). 아니면 Step A.5 의 부름 줄로 `reviewing-brief` 를 부르되 새 라운드를 시작하지 않는다 — 상태 블록과 원장 열기를 돈 뒤 그 skill 의 `## 게이트` 의 승인 게이트 1단계 질문부터 다시 묻는다. 돌아오면 4 를 건너뛰고 Step B 로 간다.
+   - `READY` — 리뷰를 새로 돌리지 않고 4 로 간다.
+4. **질문에 실을 것을 다시 낸다.** 표지를 잡고 결과 글 · 「전문:」 줄 · brief 경고의 짧은 줄을 리뷰 기록에서 다시 내는 펜스다. B-2 가 `reviewing-brief` 의 마지막 출력에서 받는다고 한 것은 이 출력에서 받는다. 앞 세션의 대화에만 있던 것(1단계에서의 선택 · codex 원문 경로 등)은 audit §5 에서 읽고, 거기 없으면 알 수 없다고 알린다.
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+IFS= read -r PAYLOAD <<'DEVBREW_PATH_EOF'
+<Step A.5 의 PAYLOAD 절대경로>
+DEVBREW_PATH_EOF
+bash "$SD/scripts/brief_gate_lines.sh" "$PAYLOAD"
+```
+   종료 코드가 3 이고 표지가 다른 세션 것이라는 줄이면 2 로 돌아간다. 그 밖에 0 이 아니면 출력을 보이고 멈춘다 — 끝 질문을 띄우지 않는다. 0 이면 Step B 로 가서 끊기지 않은 실행처럼 B-0 · B-A · B-1 · B-2 를 돈다.
+
+**이미 있는 확정 표시.** 결과 문서에 `confirmed` 가 있으면 끝 질문에서 어느 항목인지 함께 알린다. 확정하지 않고 끝내는 답이면 머리와 §2 의 표시를 함께 되돌리고(확정이 0건이면 `# confirmed 0건 …` 줄도 되살린다) 구조 검사와 해당하는 위험 번호 검사를 다시 통과해야 끝낸다 — 절차는 답을 처리하는 `finishing-close.md` 의 「brief만 종료」 에 있다.
+
 ### Step A.5 — brief 리뷰 파이프라인 진입 (분리 리뷰)
 
 게이트(`finishing.md` Step A 7)를 통과한 payload는 **구조 자기검사**를 마친 것이고, 아직 **분리 리뷰**를 받지 않았습니다. 여기서 `reviewing-brief` skill로 넘깁니다 — 문서 리뷰 엔진이 층 1(방향성)·층 2(충실도)를 보며, 절차는 그 skill이 소유합니다(여기에 복제하지 않습니다).
@@ -35,7 +71,7 @@ Skill spec-distill:reviewing-brief $PAYLOAD $AUDIT
 
 **닫은 답의 출처로 멈추면 — 되묻기 갈래.** `reviewing-brief` 가 진입 게이트에서 `not_chosen`(컨텍스트 쌓기를 닫은 답 — 외부 선례 무관 · 사용자 판단 포화 — 이 state 에 고른 선택지 `source: chosen` 으로 기록돼 있지 않다)으로 멈추면, 이 세션에서 그 닫힌 질문을 `AskUserQuestion` 선택지로 다시 묻는다 — 닫는 선택지(처음 닫은 답과 같은 「외부 선례 무관」 · 「조사 불필요」) · 「조사 계속」.
 - **닫는 선택지**면 그 답을 새 `S<n>` 으로 state `user_statements` 에 `source: chosen` 으로 기록하고, 닫힌 답의 종류에 따라 한 곳만 바꾼다. 사용자 판단 포화였으면 그 S 를 가리키는 새 포화 판정 줄(`- 포화 판정 <k>: 사용자 판단 포화(@S<n>) — 조사 불필요` — `<k>` 는 대기 줄 블록의 마지막 포화 판정 번호 다음 수)을 state 본문의 대기 줄 블록 한 곳에만(`## audit §2 대기 줄`) 덧붙인다 — 옛 줄은 고치지 않고 기록으로 남긴다(게이트는 마지막 줄을 본다). 외부 선례 무관이었으면 포화 줄은 건드리지 않고 brief §4 그 줄의 `@S` 만 새 S 로 바꾼다(외부 선례 답을 조사 전체를 끝내는 승인으로 읽지 않게). 그다음 `finishing.md` Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 그 걸음의 대상만).
-- **「조사 계속」**이면 같은 세션의 라운드 루프로 돌아가고, 다시 닫을 때 마무리를 처음(`finishing.md`)부터 돈다. 사용자가 다시 답하지 않으면 리뷰는 멈춘 채로 남는다. 세션을 넘겨 따로 부른 `reviewing-brief` 가 이 사유로 멈추면, 이미 끝난 컨텍스트 쌓기는 진행 기록에서 다시 이을 수 없고 끝나지 않은 것은 그 상태 파일로 `/spec-distill:context-build` 를 다시 불러 잇는다 — 멈춤 문장이 그 사실을 함께 알린다.
+- **「조사 계속」**이면 라운드로 돌아가기 전에 그 답을 새 `S<n>` 으로 state `user_statements` 에 `source: chosen` 으로 적는다(기타 칸에 쓴 말이면 `verbatim`) — 적지 않으면 끊긴 뒤 새 세션이 라운드로 돌아갈 일인지 모른다. 그다음 같은 세션의 라운드 루프로 돌아가고, 다시 닫을 때 마무리를 처음(`finishing.md`)부터 돈다. 사용자가 다시 답하지 않으면 리뷰는 멈춘 채로 남는다. 세션을 넘겨 따로 부른 `reviewing-brief` 가 이 사유로 멈추면, 이미 끝난 컨텍스트 쌓기는 진행 기록에서 다시 이을 수 없고 끝나지 않은 것은 그 상태 파일로 `/spec-distill:context-build` 를 다시 불러 잇는다 — 멈춤 문장이 그 사실을 함께 알린다.
 
 ### Step B — proceed 게이트 (handoff 방식 제안)
 
@@ -58,7 +94,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/proceed-gate.md
 
 #### B-0 — 확정 후보 제시
 
-Step A가 끝난 시점에 `user_sourced_items`는 **전부 `provisional`**입니다. `confirmed`로의
+Step A가 끝난 시점에 `user_sourced_items`는 **전부 `provisional`**입니다(이어서 들어왔으면 앞 세션이 적은 `confirmed` 가 있을 수 있다). `confirmed`로의
 전이는 아래 B-2 게이트에서 사용자가 「확정하고 이어서 …」 나 기타 칸 「/new 후」 를 고를 때, 또는 superpowers 가 없을 때 B-1 끝 질문의 「확정하고 끝낸다」 를 고를 때만 일어납니다. 나눈 일이면 「확정하고 이어서 로드맵 잡기」(B-2 · B-1)를 고를 때도 일어난다.
 
 게이트를 띄우기 *전에* 확정 후보를 알립니다:
@@ -107,9 +143,9 @@ bash "$SD/scripts/brief_advice.sh" list "$PAYLOAD"
 ```
 <!-- advice-ba:end -->
 
-펜스가 낸 참고 목록은 머리 줄이 밝히는 줄 수 상한과 그 출처, 항목, 접힌 수(`외 K건`)를 알리고, `[spec-distill]` 줄은 그대로 보입니다. 이어 `advice-list:` 줄의 JSON
-(`advice-list` 하위 명령이 읽기 전용으로 낸 목록)의 `items` 중 `shown` 이 거짓이던 항목을 payload 에 박제합니다 — 표시가 돌았으면 방금 보인
-항목들이고, 「표시도 실패했다」 줄이 나왔으면 사용자가 보지 못한 항목이라 그 사실을 B-2 에 싣습니다.
+펜스가 낸 참고 목록은 머리 줄이 밝히는 줄 수 상한과 그 출처, 항목, 접힌 수(`외 K건`)를 알리고, `[spec-distill]` 줄은 그대로 보입니다. 이어 `advice-missing:` 줄의 JSON
+배열에 든 항목을 payload 에 박제합니다 — 이미 보였는지와 상관없이 결과 문서에 `(리뷰 <id>)` 가 아직 없는 항목입니다. 「표시도 실패했다」 줄이 나왔으면 사용자가 보지 못한 항목이라 그 사실을 B-2 에 싣습니다.
+`advice-list:` 줄은 있는데 `advice-missing:` 줄이 없으면 그 `items` 에서 결과 문서에 없는 것을 직접 가려 박제합니다.
 `advice-list:` 줄이 없으면(원장 없음 · 판독 실패) 박제할 것이 없고 그 `[spec-distill]` 줄을 B-2 에 싣습니다.
 
 펜스 출력에 접는 줄(`… 외 K건`)이 있으면 박제로 가기 전에 접힌 수를 알리고 전부 볼지 `AskUserQuestion` 으로 묻습니다 — 「참고 전부 보기」 ·

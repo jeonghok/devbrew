@@ -488,8 +488,8 @@ for ax in A1 A1B A2 A2B A3 C3 C4 C5 C6; do
   [ "$n" -eq 0 ] || show "$ax"
 done
 # 하한 — 코퍼스가 무너지면(태그 · 들여쓰기 인식 · 경로) 축 2 · 3 이 공허하게 통과한다.
-[ "${n_a2:-0}" -ge 55 ] && ok "축 2 대상 reference 펜스 ${n_a2}곳 (하한 55)" \
-  || no "축 2 대상 reference 펜스가 ${n_a2:-0}곳 — 하한 55 미달(들여쓴 펜스 인식이 무너졌나?)"
+[ "${n_a2:-0}" -ge 59 ] && ok "축 2 대상 reference 펜스 ${n_a2}곳 (하한 59)" \
+  || no "축 2 대상 reference 펜스가 ${n_a2:-0}곳 — 하한 59 미달(들여쓴 펜스 인식이 무너졌나?)"
 [ "${n_a3:-0}" -ge 2 ] && ok "축 3 대상 reference ${n_a3}개 (하한 2)" \
   || no "축 3 대상 reference 가 ${n_a3:-0}개 — 하한 2 미달"
 # 가드 회계 — 가드가 정규식 밖 형태로 다시 쓰이면 그 자리는 C3 · C4 · C5 · 축 2b 에서 조용히 빠진다.
@@ -500,7 +500,7 @@ done
 # 삭제의 공시다. 확인 없이 내리면 그만큼의 집행이 영구히 사라진다. 이 공시에는 독립된 증인이 없고
 # (핀은 이 파일 «안»의 숫자다) 핀은 저절로 오르지 않으므로, 못 잡는 다섯 경우는 머리말
 # 「회계의 이빨」에 적혀 있다.
-N_GUARD_FENCE_MIN=159
+N_GUARD_FENCE_MIN=163
 n_guard="$(awk -F'\t' '$1=="N_GUARD" {print $2}' "$TMP/report.tsv")"
 n_guard_fence="$(awk -F'\t' '$1=="N_GUARD" {print $3}' "$TMP/report.tsv")"
 [ "${n_guard_fence:-0}" -ge "$N_GUARD_FENCE_MIN" ] \

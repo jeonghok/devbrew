@@ -105,6 +105,33 @@ for have in 있음 없음; do
   assert_not_contains "$(ent_all "$iv/$REC")" "candidate: " "AC4: finished: yes 면 후보로 나오지 않는다(결과 문서 ${have}, 양성 짝: 위 ASK)"
 done
 rm -f "$iv/$REC" "$G.state.md"
+# 이어받기 — 판결 앞 줄: 결과 문서가 있으면 brief:, 상태 파일의 세션 번호가 지금과 다르면 session-changed:. 판결은 늘 마지막 줄이다
+# 깨지면: 마무리 도중에 끊긴 일을 라운드로 돌리거나, 상태 파일의 번호가 앞 세션의 것으로 남아 압축 알림이 새 세션에 나오지 않는다
+sput() { printf -- '---\ntype: context-state\n%sseed: 없음\nfinished: no\n---\n## R1\n' "$1" > "$G.state.md"; }
+RES="context-state: RESUME $G.state.md"
+sput $'session_id: sess-iv000001\n'; assert_eq "$(ent_all "$G.state.md")" "$RES" "이어받기: 번호가 같고 결과 문서가 없으면 판결 줄뿐이다"
+while IFS='|' read -r field want name; do
+  sput "$(printf '%b' "$field")"$'\n'
+  assert_eq "$(ent_all "$G.state.md")" "session-changed: $want -> sess-iv000001
+$RES" "이어받기: ${name}"
+done <<'CASES'
+session_id: sess-old00001|sess-old00001|번호가 다르면 옛 번호와 지금 번호를 낸다
+title: x|없음|번호 칸이 없으면 없음
+session_id:|없음|번호 칸이 비면 없음
+session_id: <uuid>|읽지 못함|번호가 꼴이 아니면 그 글자를 내지 않는다
+session_id: a b; rm -rf x|읽지 못함|번호 자리에 다른 글이 있으면 그 글자를 내지 않는다
+CASES
+printf -- '---\ntype: context-brief\n---\n' > "$G.md"; sput $'session_id: sess-old00001\n'
+assert_eq "$(ent_all "$G.state.md")" "brief: $G.md
+session-changed: sess-old00001 -> sess-iv000001
+$RES" "이어받기: 결과 문서가 있으면 그 절대경로를 낸다"
+for now in "" "짧다"; do
+  o="$(cd "$iv" && python3 "$SD/scripts/interview_state.py" entry --arg "$G.state.md" --session "$now" 2>"$T/ent.err")"
+  assert_eq "$o" "brief: $G.md
+$RES" "이어받기: 지금 번호를 모르면(「${now}」) 바뀌었다고 하지 않는다"
+  assert_contains "$(cat "$T/ent.err")" "견주지 못했다" "이어받기: 지금 번호를 모르면(「${now}」) 견주지 못했다고 알린다"
+done
+rm -f "$G.md" "$G.state.md"
 printf -- '---\ntype: interview-seed\n---\n' > "$D/2026-10-15-s-interview.md"
 printf -- '---\ntype: interview-seed-audit\n---\n' > "$D/2026-10-15-s-interview.audit.md"
 v="$(ent "$D/2026-10-15-s-interview.md")"
