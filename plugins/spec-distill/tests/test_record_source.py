@@ -161,6 +161,15 @@ class Shape(unittest.TestCase):
                     RS2.with_note(text)
                 self.assertEqual(str(cm.exception), RS.E_NO_S1)
 
+    def test_note_from_older_version_is_replaced(self):
+        """앞 판이 실은 결과물에 다시 부르면 옛 줄을 지금 글로 바꾼다 — 안내 줄이 둘이 되지 않는다."""
+        old = RS2.READ_NOTE.replace("요약 · ", "")
+        self.assertNotEqual(old, RS2.READ_NOTE)
+        once = RS2.with_note(BRIEF)
+        self.assertEqual(RS2.with_note(once.replace(RS2.READ_NOTE, old)), once)
+        spaced = once.replace(RS2.READ_NOTE + "\n", RS2.READ_NOTE + "\n\n")     # 사이에 빈 줄이 있어도 같다
+        self.assertEqual(RS2.with_note(spaced.replace(RS2.READ_NOTE, old)), spaced)
+
     def test_note_keeps_grammar(self):
         placed = RS2.with_note(RS.placed_text(BRIEF, RS2.first_cell_item(RS2._strip(REC))))
         self.assertEqual(section6.ambiguities(placed), [])
