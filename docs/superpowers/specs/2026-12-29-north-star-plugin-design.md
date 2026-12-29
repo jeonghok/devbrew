@@ -80,7 +80,7 @@ next_phase: superpowers:writing-plans
 | `mermaid_extract.py` | E3 설계의 두 블록에서 상자 5 · 연결 4, 상자 6 · 연결 7 을 맞게 읽었다 | 모르는 줄을 말없이 빼고, 한 줄의 상자 둘을 하나로 읽는다. 종료 코드는 0 이다(직접 재현) | 감싸서 쓰고 빈 곳을 우리가 잡는다(§4) |
 | Claude Code 의 `.claude/rules/` | `paths` 가 없으면 세션마다, 있으면 맞는 파일을 읽을 때 실린다. 뒤의 것은 2.1.358 에서 직접 봤다 | `sed -i` 같은 셸 명령만으로 고치면 실리지 않는다 | 그대로 쓴다 |
 | E3 의 지문과 표시(`data-devbrew-source` · `data-object-id` · `data-from` · `data-to`) | 같은 일이다 | 구현이 아직 없다 | 같은 이름으로 먼저 만들고 E3 이 쓸 수 있게 둔다 |
-| `shared/entry` · `shared/deps` | 진입 검사와 의존 확인 | 플러그인을 둘로 고정한 테스트가 있다 | 링크해 쓰고 테스트를 고친다(§6) |
+| `shared/entry` · `shared/deps` | 진입 검사와 의존 확인 | 진입 검사를 실은 플러그인을 둘로 고정한 테스트가 있다 | 링크해 쓰고 테스트를 고친다(§6) |
 | wayfinder | 결정 한 줄과 링크만 둔 목차로 세션을 잇는다 | 이슈 트래커에 쓴다 | 방법만 빌린다 |
 | The Architect · LikeC4 | 가까운 도구다 | 새로 설치해야 하고 그림을 diagram-design 으로 그리지 않는다 | 쓰지 않는다 |
 
@@ -227,8 +227,8 @@ skill 은 이룰 것과 재료만 준다. 순서와 묻는 방식은 모델이 �
 - `.claude-plugin/marketplace.json` · 루트 `README.md` 의 플러그인 표에 더한다.
 - `shared/entry/check_invocation_surface.py` 의 진입 skill 목록에 더한다.
 - 플러그인이나 진입 skill 의 수를 고정한 테스트 다섯 — `shared/tests/` 의 `test_switch_tables.sh` · `test_check_deps.sh` · `test_entry_preflight.sh` · `test_invocation_surface.sh` · `test_entry_dep_needs.sh`.
-  - 플러그인 이름을 늘어놓고 도는 자리는 진입 검사를 실은 플러그인을 레포에서 찾아 돌게 고친다. 지금 둘이 빠지면 실패하는 것은 남긴다.
-  - 진입 skill 의 수(아홉 · 열)를 글자로 적은 자리는 `check_invocation_surface.py` 의 진입 목록이나 기대값 표에서 세게 고친다.
+  - 플러그인 이름을 늘어놓고 도는 자리는 진입 검사를 실은 플러그인을 레포에서 찾아 돌게 고친다. 지금 진입 검사를 실은 것은 셋 가운데 spec-distill 과 quality-gates 둘이고, 이 둘이 빠지면 실패하는 것은 남긴다. `cloud-build` 는 스크립트도 끄기 변수도 없어 진입 검사를 두지 않기로 이름으로 적은 예외(`NO_PREFLIGHT`)다. north-star 는 스크립트를 실으므로 예외에 넣지 않고 진입 검사를 둔다.
+  - skill 의 수(아홉 · 열하나)를 글자로 적은 자리는 `check_invocation_surface.py` 의 진입 목록이나 기대값 표에서 세게 고친다.
   - 플러그인마다 다른 기대값(의존의 이름 · 진입의 `--need` · 시험용 진입 목록)은 손으로 적는 표로 남긴다. 구현과 따로 적어야 어긋남을 잡는다. 새 플러그인은 여기에 한 줄을 더하고, 빠뜨리면 실패한다.
 - 통째 끄기 변수의 문장과 표의 행을 진입 skill 전부에 요구하는 검사는, 그 변수가 있었던 두 플러그인에만 요구하게 좁힌다. north-star 에는 끄기 변수가 없어 표가 비는데, 빈 표를 실패로 보는 검사도 이것을 받아들이게 고친다.
 - `.gitignore` 의 `.claude/` 를 `**/.claude/*` 와 `!/.claude/rules/` 로 바꾼다. 임시 레포에서 루트의 규칙만 보이고, worktree · 로컬 설정 · 하위 폴더의 `.claude` 는 계속 무시되는 것을 봤다.
