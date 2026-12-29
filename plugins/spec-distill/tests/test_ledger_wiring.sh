@@ -96,12 +96,19 @@ assert_eq "$(cksum < "$SDIR/docreview-state.md")" "$before" "AC8: 표지 없음 
 # `$(…)` 로 받는다. 줄 이음(`\`)만 합치고 mktemp · 재대입 · `||` 갈래는 파싱하지 않는다.
 # 이 락의 범위 밖(AC17 · 엔진 밖 원장 쓰기): `| tee` · `exec >` · `{ … } >` · `$(…)` 로 받은 값을 `printf >` 로
 # 원장 폴더에 쓰는 줄. 같은 줄 `>` 만 본다.
-# 대상 도출 — 엔진 이름이 든 spec-distill 문서 전부(CHANGELOG 는 이력이라 뺀다). 링크(mode 120000)는 정본으로 바꾼다.
+# 대상 도출 — 엔진 이름이 들었거나, 엔진 이름이 든 `scripts/*.sh` 를 부르는 spec-distill 문서 전부(CHANGELOG 는 이력이라 뺀다). 링크(mode 120000)는 정본으로 바꾼다.
 derive_guarded() {   # derive_guarded → 대상 파일 절대경로(줄마다 하나, 중복 없음)
   git -C "$ROOT_REPO" ls-files -s -z -- 'plugins/spec-distill/*.md' | python3 -I -c '
 import os, re, sys
 root = os.path.abspath(sys.argv[1])
 NAME = re.compile(r"docreview_(?:state|route|anchor)")
+SCRIPT = re.compile(r"/scripts/([A-Za-z0-9_-]+\.sh)")
+def by_script(text):   # 문서가 부르는 셸 스크립트 가운데 엔진 이름이 든 것이 있는가
+    for name in sorted(set(SCRIPT.findall(text))):
+        p = os.path.join(root, "plugins/spec-distill/scripts", name)
+        if os.path.isfile(p) and NAME.search(open(p, encoding="utf-8").read()):
+            return True
+    return False
 out = set()
 bad = []
 for row in sys.stdin.buffer.read().decode("utf-8").split("\0"):
@@ -121,7 +128,7 @@ for row in sys.stdin.buffer.read().decode("utf-8").split("\0"):
     except (OSError, UnicodeDecodeError) as e:
         bad.append("읽지 못한 추적 파일: " + path + " (" + type(e).__name__ + ")")
         continue
-    if NAME.search(text):
+    if NAME.search(text) or by_script(text):
         out.add(full)
 print("\n".join(sorted(out)))
 for b in bad:
@@ -222,6 +229,8 @@ done
 probe_want "$pf" 0 "AC8: brief_advice.sh — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: brief_advice.sh — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
 { echo '```bash'; grep -vF 'ledger_marker.py" check --dir' "$BAS"; echo '```'; } > "$pf"
 probe_want "$pf" 1 "AC8: brief_advice.sh — 확인 줄을 빼면 잡힌다" "AC8: brief_advice.sh — 확인 줄을 뺐는데 잡히지 않는다"
+{ echo '```bash'; cat "$SD/scripts/codex_close.sh"; echo '```'; } > "$pf"
+probe_want "$pf" 0 "AC8: codex_close.sh — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: codex_close.sh — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
 probe_run ac8_scan_many
 # AC8 음성 프로브 — 하위 명령 이름 축 · 넘기기 축 · 읽을 수 없는 꼴 축이 각각 잡는다(엔진 밖 원장 쓰기 — cp · echo > — 는 AC17).
 probe_begin ac8
@@ -795,7 +804,7 @@ for v in SRIN SRCX RBBU RBCX; do
   eval "x=\"\$$v\""; [ -n "$x" ] && ok "전제(T8 관문): 펜스 $v 를 뽑았다" || no "전제(T8 관문): 펜스 $v 가 비었다 — 아래 칸이 공허하다"
 done
 G_LINE='|| python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" ||'
-python3 -I - "$SR" "$RB" "$FIN" "$BAS" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(네 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
+python3 -I - "$SR" "$RB" "$FIN" "$BAS" "$SD/scripts/codex_close.sh" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(다섯 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
 import re, sys
 der = re.compile(r'^\s*STATE_DIR="(?:\$\{STATE_DIR:-)?\$\(python3 "\$(SD|PR)/scripts/docreview_state\.py" state-dir-for ')
 bad = []; n = 0

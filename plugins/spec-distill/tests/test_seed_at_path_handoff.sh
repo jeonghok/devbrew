@@ -257,4 +257,20 @@ FIN="$SD/skills/context-build/references/finishing.md"
 assert_file_grep   "$FIN"    '「풀린 입력」이 `intent-seed`\(옛 `interview-seed`\) 전문이면 `S1` 의 본문을 손으로 옮겨 치지 않는다' "§4: finishing S1 문장이 seed 전문의 갈래를 적는다"
 assert_file_absent "$README" '다음 세션 첫 턴에 붙여넣는 메시지' "§4: README 흐름도에 옛 서술이 없다"
 
+# ── 끝맺음의 원자료 판결 — 옛 seed 로 시작한 일의 framing 기록을 절대경로로 받는다. 레포 이름의 빈칸 · 작은따옴표 · `$` 는 그대로다 ──
+RSC="$SD/scripts/raw_source_check.sh"
+RW="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$RW" ] && [ -d "$RW" ] || { echo "mktemp 실패"; exit 1; }
+RW="$(cd "$RW" && pwd -P)"; trap 'rm -rf "$RW"' EXIT
+RP="$RW/a b'c\$HOME"; mkdir -p "$RP/docs"; git init -q "$RP"
+printf -- '---\ntype: interview-seed\naudit_file: s.audit.md\n---\n\n한 줄.\n' > "$RP/docs/s.md"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n원문.\n' > "$RP/docs/s.audit.md"
+printf -- '---\ntype: context-state\nseed: docs/s.md\n---\n\nx\n' > "$RP/docs/b.state.md"
+rsc_run() { ( cd "$RP" && PYTHONDONTWRITEBYTECODE=1 bash "$RSC" "$RP/docs/$1.md" 2>"$RW/err" ); printf '|%s' "$?"; }
+assert_eq "$(rsc_run b)" "$(printf 'raw-source: FOUND %s\n|0' "$RP/docs/s.audit.md")" "원자료 판결: framing 기록의 절대경로를 낸다"
+assert_eq "$(cat "$RW/err")" "" "원자료 판결: 찾았으면 표준 오류가 비어 있다"
+rm "$RP/docs/s.md"; got="$(rsc_run b)"
+assert_contains "$got" "raw-source: LOST " "원자료 판결: seed 를 잃으면 LOST 줄을 낸다"
+assert_eq "${got##*|}|$(cat "$RW/err")" "0|[spec-distill] 원자료 판결 종료 코드 3 — 위 판결 줄대로 간다(멈추지 않는다)" "원자료 판결: LOST 는 알리고 0 으로 끝난다"
+assert_eq "$(rsc_run gone)|$(cat "$RW/err")" "|2|[spec-distill] 원자료를 싣지 않았다 — 상태 파일이 없다: $RP/docs/gone.state.md" "원자료 판결: 상태 파일이 없으면 판결 없이 2 로 끝난다"
+
 finish

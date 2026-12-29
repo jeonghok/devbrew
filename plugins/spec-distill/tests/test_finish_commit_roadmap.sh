@@ -373,12 +373,11 @@ assert_contains "$o" "[spec-distill] brief · audit · 상태 파일을 커밋�
 # old_stem_payload_and_commit — 옛 폴더의 옛 꼴 상태 파일로 이어 온 일: 리뷰 넘김 펜스가 그 줄기로 payload 를 짓고, 커밋 펜스가 받는다
 A5="$(awk '/^### Step A\.5/{f=1;next} f&&/^### /{exit} f&&/^```bash$/{c=1;b="";next}
   f&&c&&/^```$/{c=0; if (index(b, "STATE_F=\"<상태 파일 절대경로>\"")) {printf "%s", b; exit}; next} f&&c{b=b $0 "\n"}' "$FIN")"
-case "$A5" in *'PAYLOAD="${STATE_F%.state.md}.md"'*) ok "전제: 리뷰 넘김 펜스(Step A.5)를 뽑았다" ;; *) no "전제: 리뷰 넘김 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
+case "$A5" in *'bash "$SD/scripts/review_paths.sh" "$STATE_F"'*) ok "전제: 리뷰 넘김 펜스(Step A.5)를 뽑았다" ;; *) no "전제: 리뷰 넘김 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 c="$(mkb old-stem)"; S="$OLDD/2026-10-01-x-interview"; put3 "$c" "$S"
-got="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${A5//<상태 파일 절대경로>/$c/$S.state.md}
-printf '%s\n' \"\$PAYLOAD\" \"\$AUDIT\"" 2>&1 )"
-assert_eq "$got" "$(printf '%s\n%s' "$c/$S.md" "$c/$S.audit.md")" "old_stem_payload_and_commit: 넘김 펜스의 PAYLOAD · AUDIT 가 옛 폴더 · 옛 줄기다"
-o="$(runb "$c" "$(printf '%s\n' "$got" | head -n 1)")"
+got="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${A5//<상태 파일 절대경로>/$c/$S.state.md}" 2>&1 )"
+assert_eq "$got" "$(printf 'PAYLOAD=%s\nAUDIT=%s' "$c/$S.md" "$c/$S.audit.md")" "old_stem_payload_and_commit: 넘김 펜스의 PAYLOAD · AUDIT 가 옛 폴더 · 옛 줄기다"
+o="$(runb "$c" "$(printf '%s\n' "$got" | sed -n 's/^PAYLOAD=//p')")"
 assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md")" "old_stem_payload_and_commit: 커밋 펜스가 옛 폴더의 그 세 파일을 받는다"
 assert_eq "$(git -C "$c" show "HEAD:$S.md" | sed -n 2p)" "type: context-brief" "old_stem_payload_and_commit: 결과물의 종류 글자는 새 글자다"
 got="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${A5//<상태 파일 절대경로>/}" 2>&1 )" && rc=0 || rc=$?
@@ -399,8 +398,10 @@ assert_eq "$(nhead "$c")" "1" "old_folder_new_form_rejected: 커밋하지 않는
 assert_contains "$o" "커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다" "old_folder_new_form_rejected: 펜스의 거절 줄"
 assert_contains "$o" "옛 의도 폴더(docs/superpowers/interview/)는 옛 꼴 이름" "old_folder_new_form_rejected: 사유가 옛 의도 폴더 규칙을 댄다"
 # 글자 — 펜스는 새 키로 판정하고, 결과물 경로를 의도 폴더 + 파일 이름으로 짓지 않는다
-assert_file_grep "$FIN" 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "글자: 리뷰 넘김 펜스가 상태 파일 줄기에서 payload 를 짓는다"
+RPS="$SD/scripts/review_paths.sh"
+assert_file_grep "$RPS" 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "글자: 리뷰 넘김 펜스가 부르는 스크립트가 상태 파일 줄기에서 payload 를 짓는다"
 assert_file_absent "$FIN" '\$\{IDIR\}<file>' "글자: 의도 폴더 + 파일 이름으로 payload 를 짓지 않는다"
+assert_file_absent "$RPS" 'IDIR|intent_dir' "글자: 리뷰 넘김 스크립트는 의도 폴더를 보지 않는다"
 SKF="$(git -C "$ROOT_REPO" ls-files 'plugins/spec-distill/skills/*')"
 [ "$(printf '%s\n' "$SKF" | grep -c .)" -ge 10 ] && ok "글자(양성 짝): skill 파일 $(printf '%s\n' "$SKF" | grep -c .)개" || no "글자: skill 파일 목록이 비었다 — 아래 부재 단언이 공허하다"
 hit="$(cd "$ROOT_REPO" && printf '%s\n' "$SKF" | while IFS= read -r f; do grep -lE -- 'check-path interview_dir|get interview_dir' "$f"; done)"

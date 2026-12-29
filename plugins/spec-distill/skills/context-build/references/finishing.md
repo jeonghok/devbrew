@@ -73,17 +73,13 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    ```bash
    SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
    PAYLOAD_P="<Step A 2 의 payload 경로>"
-   STATE_P="${PAYLOAD_P%.md}.state.md"
-   [ -e "$STATE_P" ] || { printf '%s\n' "[spec-distill] 원자료를 싣지 않았다 — 상태 파일이 없다: ${STATE_P}" >&2; exit 2; }
-   rc=0; python3 "$SD/scripts/raw_source.py" locate --interview "$PAYLOAD_P" --absolute || rc=$?
-   if [ "${rc}" -eq 3 ] || [ "${rc}" -eq 4 ]; then printf '%s\n' "[spec-distill] 원자료 판결 종료 코드 ${rc} — 위 판결 줄대로 간다(멈추지 않는다)" >&2
-   elif [ "${rc}" -ne 0 ]; then printf '%s\n' "[spec-distill] 원자료 판결 종료 코드 ${rc} — 판결 줄이 없다. 아래 마지막 갈래대로 멈춘다" >&2; fi
+   bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P"
    ```
-   - `raw-source: FOUND <경로>` — 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 `python3 "$SD/scripts/raw_source.py" place --interview "<payload 경로>"` 를 같은 꼴의 펜스로 돌린다. 마지막 줄이 `raw-source: PLACED …` 면 스크립트가 `S1` 항목을 써 넣었다 — 앵커 라벨은 「최초 요청(원자료 — framing 기록의 원문 절과 질문 전체 절)」 이고 본문은 framing 기록의 두 절이 글자 그대로다. 그 항목에 손대지 않는다. seed 전문은 payload 에 싣지 않는다.
+   - `raw-source: FOUND <경로>` — 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 `python3 "$SD/scripts/raw_source.py" place --interview "<payload 경로>"` 를 위 펜스와 같은 머리(루트 변수 줄)로 돌린다 — 종료 코드 4 는 `UNLOADABLE` 판결이 있는 것이라 멈추지 않고 아래 줄대로 간다. 마지막 줄이 `raw-source: PLACED …` 면 스크립트가 `S1` 항목을 써 넣었다 — 앵커 라벨은 「최초 요청(원자료 — framing 기록의 원문 절과 질문 전체 절)」 이고 본문은 framing 기록의 두 절이 글자 그대로다. 그 항목에 손대지 않는다. seed 전문은 payload 에 싣지 않는다.
    - `place` 의 마지막 줄이 `raw-source: UNLOADABLE <n>줄 — 첫 줄 …` 이면 그 글은 결과물 문법이 받지 않아 그대로 싣지 못한다. 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 그대로 싣지 못함 — 모델이 줄인 글. 원자료는 framing 기록의 원문 절과 질문 전체 절):` 로 쓰고 본문에 seed 전문(「풀린 입력」)을 지금 규칙대로 싣는다(비밀값을 가림표로 바꾸는 치환 · 열 0 펜스). 사용자에게 결과물 문법이 받지 않는 줄이 있어 원자료를 그대로 싣지 못했다는 것, 그런 줄의 수와 첫 줄의 자리(판결 줄의 절 이름과 줄 번호), 첫 칸에는 seed 전문(모델이 줄인 글)을 실었다는 것을 알린다. 원문의 글자를 고쳐 싣지 않는다. 한 절만 싣지도 않는다.
    - `raw-source: LOST <사유>` — 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 찾지 못함 — 모델이 줄인 글):` 로 쓰고 본문에 seed 전문을 지금 규칙대로 싣는다.
    - `raw-source: NO-FRAMING` — 위의 「풀린 입력」 규칙 그대로다.
-     - 상태 파일 머리에 `intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) 첫 칸을 손으로 옮기지 않는다. 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 `python3 "$SD/scripts/record_source.py" place --interview "<payload 경로>"` 를 위 펜스와 같은 머리(루트 변수 줄 · `PAYLOAD_P`)로 돌린다 — 위 펜스의 종료 코드 두 줄은 옮기지 않는다. 이 갈래의 종료 코드는 셋으로 가른다: 0 이면 아래 판결 줄을 따르고, 4 면 기록을 고쳐 다시 돌리고(아래 `UNLOADABLE`), 그 밖이면 판결 줄 없이 끝난 것이라 멈춘다(아래 `[record_source]` 줄). 스크립트가 기록 전문을 `S1` 항목으로 싣고 그 앵커 줄 바로 위에 첫 칸 읽는 법 한 줄을 둔다. 마지막 줄마다:
+     - 상태 파일 머리에 `intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) 첫 칸을 손으로 옮기지 않는다. 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 `python3 "$SD/scripts/record_source.py" place --interview "<payload 경로>"` 를 위 펜스와 같은 머리(루트 변수 줄 · `PAYLOAD_P`)로 돌린다 — 그 명령의 종료 코드를 그대로 받는다. 이 갈래의 종료 코드는 셋으로 가른다: 0 이면 아래 판결 줄을 따르고, 4 면 기록을 고쳐 다시 돌리고(아래 `UNLOADABLE`), 그 밖이면 판결 줄 없이 끝난 것이라 멈춘다(아래 `[record_source]` 줄). 스크립트가 기록 전문을 `S1` 항목으로 싣고 그 앵커 줄 바로 위에 첫 칸 읽는 법 한 줄을 둔다. 마지막 줄마다:
        - `record-source: PLACED <brief 경로>` — 실었다. 그 항목과 읽는 법 줄에 손대지 않는다.
        - `record-source: NONE` — 상태 파일 머리에서 읽은 기록 칸을 스크립트는 읽지 못했다(칸이 frontmatter 밖에 있거나 값이 비었거나 `없음` 이다). 「풀린 입력」 규칙으로 내려가지 않는다 — 상태 파일의 머리를 보이고 끝맺음을 멈춘다(칸을 고친 뒤 다시 돌린다).
        - `record-source: UNLOADABLE <n>줄 — 첫 줄 기록 <k>째 줄(<사유>)`(종료 코드 4) — 기록에 결과물 문법이 받지 않는 줄이 있어 싣지 않았다. 그 앞 줄들이 걸린 줄마다 기록의 줄 번호 · 사유 · 글자를 낸다. `record-input.md` 의 「싣지 못할 줄 거르기」 절대로 그 줄을 고친 뒤(사용자의 글이면 바꿔 적을 말을 사용자에게 받아서) 아래 「비밀값 확인」 부터 다시 하고 `place` 를 다시 돌린다.
@@ -211,14 +207,12 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
 
 게이트(Step A 7)를 통과한 payload는 **구조 자기검사**를 마친 것이고, 아직 **분리 리뷰**를 받지 않았습니다. 여기서 `reviewing-brief` skill로 넘깁니다 — 문서 리뷰 엔진이 층 1(방향성)·층 2(충실도)를 보며, 절차는 그 skill이 소유합니다(여기에 복제하지 않습니다).
 
-핸드오프 변수 2개를 **절대경로**로 세팅합니다(엔진은 상대 문서 경로를 거부하고, codex 산출물 경로는 그 skill 이 도출합니다). 펜스의 `STATE_F` 자리표는 이 컨텍스트 쌓기의 상태 파일 절대경로로 바꾼다 — payload 는 그 줄기에서 짓고 의도 폴더와 파일 이름으로 다시 짓지 않는다:
+핸드오프 변수 2개를 **절대경로**로 받습니다(엔진은 상대 문서 경로를 거부하고, codex 산출물 경로는 그 skill 이 도출합니다). 펜스의 `STATE_F` 자리표는 이 컨텍스트 쌓기의 상태 파일 절대경로로 바꾼다 — payload 는 그 줄기에서 짓고 의도 폴더와 파일 이름으로 다시 짓지 않는다. 펜스가 낸 `PAYLOAD=` · `AUDIT=` 두 줄의 값을 아래 호출 줄의 두 자리에 넣는다:
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 STATE_F="<상태 파일 절대경로>"
-case "$STATE_F" in /*.state.md) ;; *) echo "[spec-distill] 상태 파일 경로가 비었거나 자리표 그대로거나 절대경로가 아니다 — 이 컨텍스트 쌓기의 상태 파일 절대경로로 바꿔 다시 돌린다" >&2; exit 1 ;; esac
-PAYLOAD="${STATE_F%.state.md}.md"   # Step A가 방금 쓰고 검증한 경로 — 상태 파일 줄기 그대로
-AUDIT="${PAYLOAD%.md}.audit.md"                      # payload 의 audit sidecar (§6 S2+ 원문)
+bash "$SD/scripts/review_paths.sh" "$STATE_F"
 ```
 
 ```
@@ -456,7 +450,7 @@ state 의 `brief_review_degradations` 원장·두 번째 채널 파일 — 과 �
 
 끝 질문의 답을 받으면 어느 답이든 그 답의 절차보다 먼저 한 번 돈다(brief 리뷰가 codex 를 띄우지 않았으면 닫을 것 없이 끝난다). Bash 제한 시간을
 600초(`timeout: 600000`)로 주고, 판결은 `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 대로 읽는다. 재비판 뒤에 나온 답에 지적이 있으면 재비판을
-거치지 않았다고 밝혀 따로 보인다. 끝 질문의 답 없이 멈추면 `close` 에 `--now` 를 붙여 돈다(brief 리뷰의 게이트에서 답을 받고 멈춘 것이면 붙이지 않는다).
+거치지 않았다고 밝혀 따로 보인다. 끝 질문의 답 없이 멈추면 부름 줄을 `bash "$SD/scripts/codex_close.sh" --now "$PAYLOAD"` 로 바꿔 돈다(brief 리뷰의 게이트에서 답을 받고 멈춘 것이면 바꾸지 않는다).
 
 <!-- codex-close:begin -->
 ```bash
@@ -464,16 +458,7 @@ SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 
 IFS= read -r PAYLOAD <<'DEVBREW_PATH_EOF'
 <Step A.5 의 PAYLOAD 절대경로>
 DEVBREW_PATH_EOF
-harness_sid="${harness_sid:-$(python3 "$SD/scripts/state_path.py" session-id || true)}"
-DOC_DIR="$(dirname "${PAYLOAD:-}")"
-while [ ! -d "$DOC_DIR" ]; do DOC_DIR="$(dirname "$DOC_DIR")"; done   # 문서의 폴더가 지워졌으면 남아 있는 위 폴더의 레포에서 찾는다
-ROOT="${ROOT:-$(PAYLOAD="$DOC_DIR/x"; python3 "$SD/scripts/state_path.py" state-root-for "$PAYLOAD" || true)}"
-STATE_DIR="${STATE_DIR:-$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$ROOT" --doc "${PAYLOAD:-}" || true)}"
-[ -z "${STATE_DIR:-}" ] || python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" || STATE_DIR=""
-[ -n "$STATE_DIR" ] || { echo "[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD='${PAYLOAD:-}'" >&2; exit 1; }
-[ -d "$(dirname "$PAYLOAD")" ] || [ -d "$STATE_DIR/codex" ] || { echo "[spec-distill] 문서의 폴더가 지워졌고 codex 의 실행 폴더도 찾지 못했다 — 이 리뷰의 창(codex-review-…)이 남아 있을 수 있다. 문서가 살던 레포에서 다시 돌린다" >&2; exit 1; }
-TOP="$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null)" || TOP="$DOC_DIR"
-( cd "$TOP" && python3 -I -X utf8 "$SD/scripts/codex_review.py" close --run-dir "$STATE_DIR/codex" --session "$harness_sid" ) || echo "codex rc=$?"
+bash "$SD/scripts/codex_close.sh" "$PAYLOAD"
 ```
 <!-- codex-close:end -->
 

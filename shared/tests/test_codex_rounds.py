@@ -4,7 +4,7 @@
 복사본은 문서가 사는 작업 폴더에서 뜨고 거기서 지워진다 · 다른 세션이 리뷰 중인 문서에서는 띄우지도 답을 받지도 않고, 다른 세션이 띄운 창은 닫지 않는다 ·
 원장을 치울 때도, 문서의 폴더가 지워졌을 때도 열린 창이 남지 않는다 · 첫 글이 가리키는 문서는 codex 가 읽을 수 있는 자리에 있고, 그런 자리가 없으면 띄우지 않는다.
 """
-# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/artifact_round.sh
+# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/codex_close.sh plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/artifact_round.sh
 import importlib.util
 import json
 import os
@@ -232,7 +232,7 @@ class Rounds(Fences):
 
     def close_now(self, **more):
         brief = self.skill == BRIEF
-        subs = [("--run-dir", "--now --run-dir")] + [("<Step A.5 의 PAYLOAD 절대경로>", str(self.doc))] * brief
+        subs = [(self.CLOSE, self.CLOSE + "--now "), ("<Step A.5 의 PAYLOAD 절대경로>", str(self.doc))] if brief else [("--run-dir", "--now --run-dir")]
         return self.fence("codex-close", *subs, path=FINISHING if brief else None, **more)
 
     def test_the_first_message_names_a_file_codex_can_read(self):
@@ -280,6 +280,62 @@ class Rounds(Fences):
 
 class Brief(Rounds):
     skill, var = BRIEF, "PAYLOAD"
+    CLOSE = 'bash "$SD/scripts/codex_close.sh" '
+
+    def close_script(self, *argv, **env):
+        """펜스를 거치지 않고 스크립트를 부른다. (종료 코드, 표준 출력, 표준 오류) 를 낸다."""
+        r = subprocess.run(["/bin/bash", str(PLUGIN / "scripts/codex_close.sh"), *map(str, argv)], cwd=str(self.top), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           env={**os.environ, "DEVBREW_SPEC_DISTILL_SESSION_ID": SESSION, **env})
+        return r.returncode, r.stdout.decode(), r.stderr.decode()
+
+    def windows(self):
+        return len(list(self.hc_dir.glob("*.window")))
+
+    def test_the_close_fence_works_in_a_repo_with_an_odd_name(self):
+        self.repo = self.top / "a b'c$HOME"
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        self.use(self.put(self.repo / "docs/a-brief.md", "# 글\n"))
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        self.close_now(DEVBREW_SPEC_DISTILL_SESSION_ID="other-session")
+        self.assertEqual(self.windows(), 1)   # 다른 세션이 연 창은 남긴다
+        self.finish_turn("답")
+        self.assertEqual(self.fence("codex-close", ("<Step A.5 의 PAYLOAD 절대경로>", str(self.doc)), path=FINISHING), ["CLOSED"], self.err)   # 글에 적힌 그대로
+        self.assertEqual((self.windows(), Path(self.states()[-1]["copy"]).exists(), self.states()[-1]["replaced"]), (0, False, False))   # 답을 버리지 않는다
+
+    def test_the_close_script_takes_one_document(self):
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        for argv in ((), ("--now",), (self.doc, self.doc), (self.doc, "--now"), ("--now", self.doc, self.doc)):
+            with self.subTest(argv):
+                code, out, err = self.close_script(*argv)
+                self.assertEqual((code, out, self.windows()), (2, "", 1), err)
+                self.assertIn("[spec-distill] codex 창 닫기 인자 오류", err)
+        self.assertEqual(self.close_script("--now", self.doc)[:2], (0, "codex-review: CLOSED\n"))
+        self.assertEqual((self.windows(), self.states()[-1]["replaced"]), (0, True))   # --now 가 닿았다 — 답을 더 받지 않는다고 적힌다
+
+    def test_the_close_script_stops_without_a_run_folder(self):
+        code, out, err = self.close_script("--now", "")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("[spec-distill] codex 의 실행 폴더를 찾지 못했다 — PAYLOAD=''", err)
+        code, out, err = self.close_script("--now", self.repo / "없는 폴더/a.md")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("[spec-distill] 문서의 폴더가 지워졌고 codex 의 실행 폴더도 찾지 못했다", err)
+
+    def test_a_close_that_fails_tells_its_code_and_ends_with_zero(self):
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        code, out, err = self.close_script("--now", self.doc, FAKE_STUCK=self.states()[-1]["run_id"])
+        self.assertEqual((code, self.windows()), (0, 1), err)
+        self.assertRegex(out, r"\ncodex-review: FAILED window_alive\ncodex rc=[1-9]\n\Z")
+
+    def test_exported_values_come_before_the_derived_ones(self):
+        self.assertEqual(self.start_round()[0], "STARTED", self.err)
+        neighbour = self.put(self.repo / "docs/b.md", "# 다른 글\n")
+        for doc, env in ((self.doc, {"harness_sid": "other-session"}), (self.doc, {"ROOT": str(self.other_repo() / ".claude/spec-distill")}), (neighbour, {})):
+            with self.subTest(env):
+                self.close_script("--now", doc, **env)
+                self.assertEqual(self.windows(), 1)
+        code, out, err = self.close_script("--now", neighbour, STATE_DIR=str(self.state_dir))
+        self.assertEqual((code, out, self.windows()), (0, "codex-review: CLOSED\n", 0), err)
 
     def test_a_skipped_round_starts_nothing(self):
         self.put(self.out, self.STALE)

@@ -87,7 +87,8 @@ has 'steelman.*생략|web 비활성.*steelman' "F8: R3 web-absent loud degradati
 
 has 'steelman-builder' "steelman-builder dispatch"
 
-has 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "brief written on the state file's stem — the state path resolver places it under the intent folder from repo settings (C8)"
+has 'review_paths\.sh" "\$STATE_F"' "review hand-off fence calls the path script"
+assert_file_grep "$REPO_ROOT/plugins/spec-distill/scripts/review_paths.sh" 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "brief written on the state file's stem — the state path resolver places it under the intent folder from repo settings (C8)"
 has 'interview-brief-template' "uses brief template"
 
 has 'optional|선택' "brainstorming invoke is optional"

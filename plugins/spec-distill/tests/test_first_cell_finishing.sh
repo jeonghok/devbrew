@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/context_commit.sh plugins/spec-distill/templates/interview-brief-template.md
+# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/context_commit.sh plugins/spec-distill/scripts/raw_source_check.sh plugins/spec-distill/templates/interview-brief-template.md
 #
 # 끝맺음의 첫 칸 규약과 비밀값 멈춤(원자료 정본 사슬 AC8 · AC23).
 #   finishing.md Step A 절(줄 이음한 글) — seed 로 시작한 인터뷰의 S1 은 seed 가 아니라 원자료이고,
@@ -13,6 +13,7 @@ set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
   echo "plugins/spec-distill/scripts/context_commit.sh"
+  echo "plugins/spec-distill/scripts/raw_source_check.sh"
   echo "plugins/spec-distill/templates/interview-brief-template.md"; exit 0
 fi
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -22,16 +23,17 @@ export PYTHONDONTWRITEBYTECODE=1
 FIN="$SD/skills/context-build/references/finishing.md"
 TPL="$SD/templates/interview-brief-template.md"
 CC="$SD/scripts/context_commit.sh"
+RSC="$SD/scripts/raw_source_check.sh"   # Step A 의 원자료 판결 펜스가 부르는 스크립트
 W="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$W" ] && [ -d "$W" ] || { echo "mktemp 실패"; exit 1; }
 trap 'rm -rf "$W"' EXIT
 
-# finishing_fails <finishing.md> <brief 템플릿> <context_commit.sh> → 실패한 단언 이름을 한 줄씩(통과면 빈 출력)
+# finishing_fails <finishing.md> <brief 템플릿> <context_commit.sh> <raw_source_check.sh> → 실패한 단언 이름을 한 줄씩(통과면 빈 출력)
 finishing_fails() {
-  python3 -I -B - "$1" "$2" "$3" "$SD/scripts" <<'FIRST_CELL_PY'
+  python3 -I -B - "$1" "$2" "$3" "$4" "$SD/scripts" <<'FIRST_CELL_PY'
 import re
 import sys
 
-fin_path, tpl_path, commit_path, scripts = sys.argv[1:5]
+fin_path, tpl_path, commit_path, check_path, scripts = sys.argv[1:6]
 sys.path.insert(0, scripts)
 import raw_source as rs  # noqa: E402
 
@@ -42,6 +44,7 @@ def joined(text):
 
 fin = open(fin_path, encoding="utf-8").read()
 tpl = open(tpl_path, encoding="utf-8").read()
+check = open(check_path, encoding="utf-8").read()
 a0 = fin.find("### Step A — brief 작성")
 a1 = fin.find("### Step A.5", a0 + 1)
 A = joined(fin[a0:a1]) if 0 <= a0 < a1 else ""
@@ -80,8 +83,8 @@ checks.append(("s1_not_seed", has("**seed 로 시작한 컨텍스트 쌓기의 `
                                   "본문을 손으로 옮겨 치지 않는다")))
 checks.append(("labels", has(rs.anchor_line(rs.LABEL_UNLOADABLE), rs.anchor_line(rs.LABEL_LOST),
                              "「" + rs.LABEL_RAW + "」")))
-checks.append(("place_cmd", has('raw_source.py" place --interview', 'raw_source.py" locate --interview',
-                                "--absolute")))
+checks.append(("place_cmd", has('raw_source.py" place --interview', 'bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P"')
+               and 'raw_source.py" locate --interview "$PAYLOAD_P" --absolute' in check))
 checks.append(("unloadable_notice", has("결과물 문법이 받지 않는 줄이 있어 원자료를 그대로 싣지 못했다는 것", "그런 줄의 수와 첫 줄의 자리",
                                         "원문의 글자를 고쳐 싣지 않는다", "한 절만 싣지도 않는다")))
 checks.append(("secret_stop", has("**싣지 않고 멈춘다**", "값 자체는 보이지 않고",
@@ -117,7 +120,7 @@ for name, passed in checks:
 FIRST_CELL_PY
 }
 
-got="$(finishing_fails "$FIN" "$TPL" "$CC")"
+got="$(finishing_fails "$FIN" "$TPL" "$CC" "$RSC")"
 for n in s1_not_seed labels place_cmd unloadable_notice secret_stop secret_options secret_order \
          secret_same_commit no_verdict_stop secret_history no_first_cell_only old_rule_gone review_stop_exception \
          template; do
@@ -126,11 +129,11 @@ done
 [ -z "$got" ] || printf '      실패 이름: %s\n' "$(tr '\n' ' ' <<<"$got")"
 
 # 변이 — 사본 하나의 첫 자리를 바꿔(new 가 비면 지운다) 단언 하나가 이름으로 실패하는지 본다.
-# breaks <깰 이름> <fin|tpl|cc> <old> <new>
+# breaks <깰 이름> <fin|tpl|cc|rsc> <old> <new>
 breaks() {
-  local want="$1" which="$2" mf="$W/fin.md" mt="$W/tpl.md" mc="$W/cc.sh" out
-  cp "$FIN" "$mf"; cp "$TPL" "$mt"; cp "$CC" "$mc"
-  local target="$mf"; [ "$which" = tpl ] && target="$mt"; [ "$which" = cc ] && target="$mc"
+  local want="$1" which="$2" mf="$W/fin.md" mt="$W/tpl.md" mc="$W/cc.sh" mr="$W/rsc.sh" out
+  cp "$FIN" "$mf"; cp "$TPL" "$mt"; cp "$CC" "$mc"; cp "$RSC" "$mr"
+  local target="$mf"; [ "$which" = tpl ] && target="$mt"; [ "$which" = cc ] && target="$mc"; [ "$which" = rsc ] && target="$mr"
   if ! python3 -I -B -c '
 import sys
 p, old, new = sys.argv[1:4]
@@ -140,7 +143,7 @@ if old not in s:
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))' "$target" "$3" "$4"; then
     no "변이 자리 없음 — ${want}: 「${3}」"; return
   fi
-  out="$(finishing_fails "$mf" "$mt" "$mc")"
+  out="$(finishing_fails "$mf" "$mt" "$mc" "$mr")"
   if grep -qx -- "$want" <<<"$out"; then ok "변이가 ${want} 를 깬다"; else no "변이가 ${want} 를 깨지 못했다 (실패: $(tr '\n' ' ' <<<"$out"))"; fi
 }
 breaks secret_stop fin '**싣지 않고 멈춘다**' '**싣고 알린다**'
@@ -152,6 +155,8 @@ breaks secret_order fin '그 값을 먼저' '그 값을'
 breaks secret_same_commit cc '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
 breaks secret_same_commit fin 'bash "$SD/scripts/context_commit.sh" "$BRIEF"' ':'
 breaks secret_same_commit cc 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
+breaks place_cmd fin 'bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P"' ':'
+breaks place_cmd rsc '"$PAYLOAD_P" --absolute' '"$PAYLOAD_P"'
 breaks labels fin '원자료를 찾지 못함 — 모델이 줄인 글' '원자료를 찾지 못함 — 사용자 원문'
 breaks old_rule_gone fin '그대로다(첫 입력이 곧 원자료다):' '그대로다. 그때도 같은 규칙이 그대로 적용됩니다:'
 breaks no_first_cell_only fin '첫 칸에서만 가리는 길은 없다' '첫 칸에서만 가린다'
@@ -162,7 +167,7 @@ breaks template tpl '앵커 라벨로 밝힌다' '라벨로 적는다'
 breaks review_stop_exception fin '`reviewing-brief` 가 진입 게이트에서 `first_cell` · `source_mismatch` 로 멈추면 그 skill 의 `vc_rc` 표 그 행대로 간다 — 이 끝맺음 안(커밋 전)에서만 첫 칸은 Step A 3 의 갈래를 다시 타고 표시는 상태 파일의 `source` 에 맞춘다. 세션을 넘겨 따로 부른 리뷰는 끝난 결과물이라 고치지 않는다.' ''
 breaks review_stop_exception fin '끝난 결과물이라 고치지 않는다' '끝난 결과물이라 고친다'
 
-# 행동 — Step A 의 locate 펜스를 떠서 종료 코드만 내는 가짜 raw_source.py 로 돌린다.
+# 행동 — Step A 의 locate 펜스를 떠서 종료 코드만 내는 가짜 raw_source.py 로 돌린다. 펜스가 부르는 raw_source_check.sh 는 진짜 것의 사본이다.
 # 종료 코드 2(판결 줄 없음)는 멈춘다고 말하고 「멈추지 않는다」 를 말하지 않는다 · 3(LOST)은 판결 줄대로 간다 · 0 은 말이 없다.
 STUB="$W/stub"; mkdir -p "$STUB/scripts"
 cat > "$STUB/scripts/raw_source.py" <<'STUB_PY'
@@ -178,6 +183,7 @@ else:   # 예외로 죽은 실행 — 판결 줄도 [raw_source] 줄도 없다
     sys.stderr.write("Traceback (most recent call last):\nPermissionError: [Errno 13] 가짜\n")
 sys.exit(code)
 STUB_PY
+cp "$RSC" "$STUB/scripts/raw_source_check.sh"
 locate_fence() {   # locate_fence <finishing.md> → Step A 「seed 로 시작한」 문단 다음 첫 bash 펜스 본문(세 칸 들여쓰기를 뗀다)
   python3 -I -B - "$1" <<'LOCATE_PY'
 import sys
@@ -196,18 +202,18 @@ for ln in lines:
 print("\n".join(body))
 LOCATE_PY
 }
-# verdict_says <finishing.md> <셸> <종료 코드> → 펜스의 stderr 중 [spec-distill] 줄
+# verdict_says <플러그인 루트> <셸> <종료 코드> → 펜스의 stderr 중 [spec-distill] 줄. 펜스의 종료 코드는 $W/verdict.rc 에 남긴다
 # 펜스의 payload 자리표는 $W/p.md 로 바꾼다 — 상태 파일 $W/p.state.md 가 있어야 판결로 간다(AC17).
 verdict_says() {
-  local body; body="$(locate_fence "$1")"; body="${body//'<Step A 2 의 payload 경로>'/$W/p.md}"
+  local body; body="$(locate_fence "$FIN")"; body="${body//'<Step A 2 의 payload 경로>'/$W/p.md}"
   : > "$W/p.state.md"
-  ( cd "$W" && CLAUDE_PLUGIN_ROOT="$STUB" RS_STUB_RC="$3" "$2" -c "$body" 2>&1 >/dev/null ) | grep -F '[spec-distill]'
+  ( cd "$W" && CLAUDE_PLUGIN_ROOT="$1" RS_STUB_RC="$3" "$2" -c "$body" 2>&1 >/dev/null; echo "$?" > "$W/verdict.rc" ) | grep -F '[spec-distill]'
 }
-# no_state_run <finishing.md> <셸> → 상태 파일이 없는 payload 로 돌린 펜스의 「stdout|stderr|rc」
+# no_state_run <플러그인 루트> <셸> → 상태 파일이 없는 payload 로 돌린 펜스의 「stdout|stderr|rc」
 no_state_run() {
-  local body out err rc; body="$(locate_fence "$1")"; body="${body//'<Step A 2 의 payload 경로>'/$W/nostate.md}"
+  local body out err rc; body="$(locate_fence "$FIN")"; body="${body//'<Step A 2 의 payload 경로>'/$W/nostate.md}"
   rm -f "$W/nostate.state.md"
-  out="$( cd "$W" && CLAUDE_PLUGIN_ROOT="$STUB" RS_STUB_RC=0 "$2" -c "$body" 2>"$W/ns.err" )"; rc=$?
+  out="$( cd "$W" && CLAUDE_PLUGIN_ROOT="$1" RS_STUB_RC=0 "$2" -c "$body" 2>"$W/ns.err" )"; rc=$?
   printf '%s|%s|%s' "$out" "$(grep -F '[spec-distill]' "$W/ns.err")" "$rc"
 }
 RC2_LINE='[spec-distill] 원자료 판결 종료 코드 2 — 판결 줄이 없다. 아래 마지막 갈래대로 멈춘다'
@@ -217,50 +223,55 @@ RC1_LINE='[spec-distill] 원자료 판결 종료 코드 1 — 판결 줄이 없�
 SHELLS="bash"
 if [ -x /bin/zsh ]; then SHELLS="bash /bin/zsh"; else echo "  SKIP: 원자료 판결 펜스(zsh) — /bin/zsh 가 없다"; fi
 for sh in $SHELLS; do
-  o2="$(verdict_says "$FIN" "$sh" 2)"; o3="$(verdict_says "$FIN" "$sh" 3)"; o0="$(verdict_says "$FIN" "$sh" 0)"
+  rcs=""
+  o0="$(verdict_says "$STUB" "$sh" 0)"; rcs="$rcs $(cat "$W/verdict.rc")"
+  o1="$(verdict_says "$STUB" "$sh" 1)"; rcs="$rcs $(cat "$W/verdict.rc")"
+  o2="$(verdict_says "$STUB" "$sh" 2)"; rcs="$rcs $(cat "$W/verdict.rc")"
+  o3="$(verdict_says "$STUB" "$sh" 3)"; rcs="$rcs $(cat "$W/verdict.rc")"
+  o4="$(verdict_says "$STUB" "$sh" 4)"; rcs="$rcs $(cat "$W/verdict.rc")"
+  assert_eq "$rcs" " 0 0 0 0 0" "locate 펜스(${sh}) — 판결 종료 코드가 무엇이든 까닭을 내고 0 으로 끝난다"
   assert_eq "$o2" "$RC2_LINE" "locate 펜스(${sh}) — 종료 코드 2 는 판결 줄이 없어 멈춘다고 말한다"
   assert_not_contains "$o2" "멈추지 않는다" "locate 펜스(${sh}) — 종료 코드 2 에 「멈추지 않는다」 가 없다"
   assert_eq "$o3" "$RC3_LINE" "locate 펜스(${sh}) — 종료 코드 3(LOST)은 판결 줄대로 간다"
   assert_eq "$o0" "" "locate 펜스(${sh}) — 종료 코드 0 은 말이 없다"
-  o4="$(verdict_says "$FIN" "$sh" 4)"
   assert_eq "$o4" "$RC4_LINE" "같은 꼴로 돌리는 place 펜스(${sh}) — 종료 코드 4(UNLOADABLE)는 판결 줄대로 간다"
-  o1="$(verdict_says "$FIN" "$sh" 1)"
   assert_eq "$o1" "$RC1_LINE" "locate 펜스(${sh}) — 스크립트가 예외로 죽어 판결 줄 없이 끝나면(종료 코드 1) 멈춘다고 말한다"
   assert_not_contains "$o1" "멈추지 않는다" "locate 펜스(${sh}) — 종료 코드 1 에 「멈추지 않는다」 가 없다"
 done
 # AC17 — 상태 파일이 없으면 싣기 전에 멈춘다: 판결 줄(stdout)이 없고, 사유 줄 하나, rc 2. 상태 파일이 있으면(위 칸들) 판결로 간다.
 NOSTATE_LINE="[spec-distill] 원자료를 싣지 않았다 — 상태 파일이 없다: $W/nostate.state.md"
 for sh in $SHELLS; do
-  assert_eq "$(no_state_run "$FIN" "$sh")" "|${NOSTATE_LINE}|2" "locate 펜스(${sh}) — 상태 파일이 없으면 판결 없이 사유 줄을 내고 rc 2 로 멈춘다(AC17)"
+  assert_eq "$(no_state_run "$STUB" "$sh")" "|${NOSTATE_LINE}|2" "locate 펜스(${sh}) — 상태 파일이 없으면 판결 없이 사유 줄을 내고 rc 2 로 멈춘다(AC17)"
 done
-# 변이 — 확인을 뒤집으면(있으면 멈춤) 상태 파일이 있는 칸이 깨지고, 확인을 지우면 없는 칸이 깨진다
-cp "$FIN" "$W/fin-inv.md"; cp "$FIN" "$W/fin-del.md"
-python3 -I -B - "$W/fin-inv.md" "$W/fin-del.md" <<'AC17_MUT_PY'
+# 인자가 하나가 아니면 판결 없이 2 로 끝난다
+args_run() { ( cd "$W" && RS_STUB_RC=0 bash "$STUB/scripts/raw_source_check.sh" "$@" 2>"$W/args.err" ); printf '|%s' "$?"; }
+assert_eq "$(args_run "$W/p.md")" "$(printf 'raw-source: NO-FRAMING\n|0')" "raw_source_check(양성 대조) — 인자가 하나면 판결을 낸다"
+for n in 0 2; do
+  if [ "$n" -eq 0 ]; then got="$(args_run)"; else got="$(args_run "$W/p.md" "$W/p.md")"; fi
+  assert_eq "$got" "|2" "raw_source_check — 인자가 ${n}개면 판결 없이 2 로 끝난다"
+  assert_contains "$(cat "$W/args.err")" "[spec-distill] 원자료 판결 인자 오류" "raw_source_check — 인자가 ${n}개면 까닭을 낸다"
+done
+# 변이 — 확인을 뒤집으면(있으면 멈춤) 상태 파일이 있는 칸이 깨지고, 확인을 지우면 없는 칸이 깨진다. 종료 코드 2 를 0 으로 바꿔도 없는 칸이 깨진다
+mut_root() {   # mut_root <이름> <old> <new> → MR = 스크립트 한 자리를 바꾼 가짜 플러그인 루트
+  MR="$W/$1"
+  mkdir -p "$W/$1/scripts"; cp "$STUB/scripts/"* "$W/$1/scripts/"
+  python3 -I -B - "$W/$1/scripts/raw_source_check.sh" "$2" "$3" <<'RSC_MUT_PY' || no "변이 자리 없음 — ${1}: 「${2}」"
 import sys
-chk = '[ -e "$STATE_P" ] || {'
-for path, new in ((sys.argv[1], '[ ! -e "$STATE_P" ] || {'), (sys.argv[2], 'true || {')):
-    s = open(path, encoding="utf-8").read()
-    if s.count(chk) != 1:
-        sys.exit("변이 자리 없음")
-    open(path, "w", encoding="utf-8").write(s.replace(chk, new))
-AC17_MUT_PY
-m_inv="$(verdict_says "$W/fin-inv.md" bash 3)"
+path, old, new = sys.argv[1:4]
+s = open(path, encoding="utf-8").read()
+if s.count(old) != 1:
+    sys.exit(1)
+open(path, "w", encoding="utf-8").write(s.replace(old, new))
+RSC_MUT_PY
+}
+mut_root inv '[ -e "$STATE_P" ] || {' '[ ! -e "$STATE_P" ] || {'; m_inv="$(verdict_says "$MR" bash 3)"
 [ "$m_inv" != "$RC3_LINE" ] && ok "변이(상태 파일 확인 뒤집기)가 상태 파일이 있는 칸을 깬다" || no "변이(상태 파일 확인 뒤집기)가 상태 파일이 있는 칸을 깨지 못했다"
-m_del="$(no_state_run "$W/fin-del.md" bash)"
+mut_root del '[ -e "$STATE_P" ] || {' 'true || {'; m_del="$(no_state_run "$MR" bash)"
 [ "$m_del" != "|${NOSTATE_LINE}|2" ] && ok "변이(상태 파일 확인 지우기)가 상태 파일이 없는 칸을 깬다" || no "변이(상태 파일 확인 지우기)가 상태 파일이 없는 칸을 깨지 못했다"
+mut_root rc0 '없다: ${STATE_P}" >&2; exit 2; }' '없다: ${STATE_P}" >&2; exit 0; }'; m_rc="$(no_state_run "$MR" bash)"
+assert_eq "$m_rc" "|${NOSTATE_LINE}|0" "변이(종료 코드 2 를 0 으로)가 상태 파일이 없는 칸을 깬다"
 # 변이 — 옛 꼴(종료 코드와 상관없이 「멈추지 않는다」)로 되돌리면 종료 코드 2 칸이 실패한다
-cp "$FIN" "$W/fin-old.md"
-python3 -I -B - "$W/fin-old.md" <<'OLD_ECHO_PY'
-import sys
-p = sys.argv[1]
-s = open(p, encoding="utf-8").read()
-start = s.index("   rc=0; python3 \"$SD/scripts/raw_source.py\" locate --interview")
-end = s.index("fi\n", start) + 3
-old = ('   python3 "$SD/scripts/raw_source.py" locate --interview "<Step A 2 의 payload 경로>" --absolute'
-       ' || echo "[spec-distill] 원자료 판결 종료 코드 $? — 위 판결 줄대로 간다(멈추지 않는다)" >&2\n')
-open(p, "w", encoding="utf-8").write(s[:start] + old + s[end:])
-OLD_ECHO_PY
-m2="$(verdict_says "$W/fin-old.md" bash 2)"
+mut_root old '"${rc}" -eq 4 ]; then' '"${rc}" -ne 0 ]; then'; m2="$(verdict_says "$MR" bash 2)"
 case "$m2" in
   *"멈추지 않는다"*) ok "변이(옛 echo)가 종료 코드 2 칸을 깬다" ;;
   *) no "변이(옛 echo)가 종료 코드 2 칸을 깨지 못했다 (출력: ${m2})" ;;

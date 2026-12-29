@@ -180,18 +180,27 @@ done
 
 # --- 핸드오프 변수 2종 (cross-task obligation) --------------------------------
 # reviewing-brief SKILL.md `## 입력` 은 $PAYLOAD·$AUDIT 를 "호출자가 인자로 넘기는 값"이라
-# 주장한다 — context-build 가 실제로 두 값을 세우지 않으면 그 주장은 overclaim 이다.
-# 실행 라인만 본다(펜스 안 bash, 주석 제외) — 산문에 적힌 대입은 값을 세우지 않는다.
+# 주장한다 — context-build 가 실제로 두 값을 내지 않으면 그 주장은 overclaim 이다.
+# 펜스를 뽑아 돌린다 — 펜스가 부르는 review_paths.sh 가 두 값을 낸다.
 WA5_BASH="$(fence "$WA5" "bash")"
-for var in 'PAYLOAD=' 'AUDIT='; do
-  grep -qE "^[[:space:]]*${var}" <<<"$WA5_BASH" && ok "A.5가 ${var%=} 값을 실행 라인으로 확립" || no "A.5에 ${var%=} 확립 실행 라인 부재"
-done
+SDP="$REPO_ROOT/plugins/spec-distill"; RPS="$SDP/scripts/review_paths.sh"
+grep -qxF 'bash "$SD/scripts/review_paths.sh" "$STATE_F"' <<<"$WA5_BASH" && ok "A.5 펜스가 review_paths.sh 에 상태 파일을 넘긴다" || no "A.5 펜스가 review_paths.sh 를 부르지 않는다"
+a5_run() { CLAUDE_PLUGIN_ROOT="$SDP" bash -c "${WA5_BASH//<상태 파일 절대경로>/$1}" 2>&1; printf '|%s' "$?"; }
+assert_eq "$(a5_run /x/y.state.md)" "$(printf 'PAYLOAD=/x/y.md\nAUDIT=/x/y.audit.md\n|0')" "A.5 펜스가 PAYLOAD · AUDIT 두 값을 상태 파일의 줄기로 낸다"
 # 엔진은 상대 --doc 을 doc_not_absolute 로 거부한다. callee 도 상대를 절대로 고치지만,
 # 호출자가 절대로 넘기면 두 셸의 cwd 가 달라도 같은 문서를 가리킨다.
-grep -qE '^[[:space:]]*PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' <<<"$WA5_BASH" \
-  && grep -qF 'case "$STATE_F" in /*.state.md) ;; *)' <<<"$WA5_BASH" \
-  && ok "A.5가 PAYLOAD 를 절대경로(절대경로만 받는 상태 파일의 줄기)로 세운다" \
-  || no "A.5의 PAYLOAD 가 상대경로다 — 엔진은 상대 문서 경로를 거부한다"
+PATH_NO='[spec-distill] 상태 파일 경로가 비었거나 자리표 그대로거나 절대경로가 아니다 — 이 컨텍스트 쌓기의 상태 파일 절대경로로 바꿔 다시 돌린다'
+for bad in '' '<상태 파일 절대경로>' 'x/y.state.md' '/x/y.md'; do
+  assert_eq "$(a5_run "$bad")" "$(printf '%s\n|1' "$PATH_NO")" "A.5 펜스가 「${bad}」 를 받지 않는다 — 까닭만 내고 1 로 끝난다"
+done
+rps() { bash "$RPS" "$@" 2>&1; printf '|%s' "$?"; }
+ODD="/x/a b'c\$HOME/y"
+assert_eq "$(rps "$ODD.state.md")" "$(printf 'PAYLOAD=%s\nAUDIT=%s\n|0' "$ODD.md" "$ODD.audit.md")" "review_paths: 빈칸 · 작은따옴표 · \$ 가 든 경로를 그대로 낸다"
+for got in "$(rps)" "$(rps /x/y.state.md /x/z.state.md)"; do
+  assert_contains "$got" "[spec-distill] 리뷰 경로 인자 오류" "review_paths: 인자가 하나가 아니면 까닭을 낸다"
+  assert_eq "${got##*|}" "2" "review_paths: 인자가 하나가 아니면 2 로 끝난다"
+  assert_not_contains "$got" "PAYLOAD=" "review_paths: 인자가 하나가 아니면 경로를 내지 않는다"
+done
 
 # --- Step A 게이트·종료 조건 불변 (회귀 락) ---------------------------------
 grep -qF 'check_brief.py' "${CI_FILES[@]}" && ok "Step A 게이트 보존" || no "check_brief.py 게이트가 사라졌다"
