@@ -601,7 +601,7 @@ class FenceTest(Base):
         self.assertEqual(len(hits), 1, "%s 의 %s 펜스" % (name, needle))
         return hits[0]
 
-    def run_fence(self, body, marker, path, spoil=None):
+    def run_fence(self, body, marker, path, spoil=None, after=None):
         self.assertIn("\n%s\n" % marker, body)
         body = body.replace("\n%s\n" % marker, "\n%s\n" % path)
         outs = {}
@@ -614,6 +614,8 @@ class FenceTest(Base):
                 spoil()
             cp = subprocess.run([shell, "-c", body], capture_output=True, timeout=120, cwd=str(self.repo),
                                 env=dict(env_for(MINE), CLAUDE_PLUGIN_ROOT=str(SD)))
+            if after:
+                after()
             outs[shell] = (cp.returncode, cp.stdout.decode("utf-8"), cp.stderr.decode("utf-8"))
         self.assertEqual(len({o[:2] for o in outs.values()}), 1, outs)
         return next(iter(outs.values()))
@@ -622,14 +624,44 @@ class FenceTest(Base):
         ph = "<Step A.5 의 PAYLOAD 절대경로>"
         rc, out, err = self.run_fence(self.fence("finishing-review.md", 'brief_resume.py" status'), ph, self.payload)
         self.assertEqual((rc, out), (0, "marker: NONE\ndocument: SAME\nbrief-review: READY\n"), err)
-        rc, out, err = self.run_fence(self.fence("finishing-review.md", 'brief_resume.py" takeover'), ph, self.payload)
-        self.assertEqual(rc, 0, err)
         rc, out, err = self.run_fence(self.fence("finishing-review.md", "brief_gate_lines.sh"), ph, self.payload)
         self.assertEqual(rc, 0, err)
         self.assertIn("리뷰 1라운드", out)
-        rc, out, err = self.run_fence(self.fence("state-file.md", 'brief_resume.py" status'), "<상태 파일 절대경로>", self.state)
+        rc, out, err = self.run_fence(self.fence("state-file.md", 'check_brief.py" gate'), "<상태 파일 절대경로>", self.state)
         self.assertEqual(rc, 0, err)
         self.assertRegex(out, r"(?ms)^gate-rc: [0-9]+$.*^verbatim-rc: [0-9]+$.*^brief-review: READY$")
+
+    MARKER = 'brief_resume.py" status --payload "${STATE_F'
+
+    def test_asking_about_another_session_changes_nothing(self):
+        """다른 세션의 리뷰 표지를 묻기 전에 도는 펜스는 아무것도 쓰지 않는다 — 「그만둠」 이면 앞 세션의 것이 모두 그대로다."""
+        seen = {}
+
+        def spoil():
+            self.mark(OTHER)
+            seen["before"] = self.tree()
+
+        def after():
+            self.assertEqual(self.tree(), seen["before"])
+        rc, out, err = self.run_fence(self.fence("state-file.md", self.MARKER), "<상태 파일 절대경로>", self.state, spoil, after)
+        self.assertEqual((rc, out.splitlines()[0]), (0, "marker: OTHER " + OTHER), err)
+        self.assertTrue({p.name for p in (self.payload, self.audit, self.state)} | {"reviewing-by"} <= {Path(p).name for p in seen["before"]}, "전제: 견준 것에 네 파일이 든다")
+
+    def test_taken_over_marker_is_not_asked_again(self):
+        ph = "<상태 파일 절대경로>"
+        both = self.fence("state-file.md", 'brief_resume.py" takeover').replace("\n%s\n" % ph, "\n%s\n" % self.state) + "\n" \
+            + self.fence("finishing-review.md", 'brief_resume.py" status')
+        rc, out, err = self.run_fence(both, "<Step A.5 의 PAYLOAD 절대경로>", self.payload, lambda: self.mark(OTHER))
+        self.assertEqual((rc, out.splitlines()[-3:]), (0, ["marker: MINE", "document: SAME", "brief-review: READY"]), err)
+
+    def test_another_session_is_asked_about_before_anything_is_written(self):
+        text = (self.REFS / "state-file.md").read_text(encoding="utf-8")
+        resume = text.split("\n- `context-state: RESUME <경로>`", 1)[1].split("\n- ", 1)[0]
+        steps = [resume.index(s) for s in ("`### 마무리 도중에 끊긴 일` 의 1", "`session-changed:", "`state-migration.md`")]
+        self.assertEqual(steps, sorted(steps))
+        cut = text.split("\n### 마무리 도중에 끊긴 일\n", 1)[1].split("\n### ", 1)[0]
+        steps = [cut.index(s) for s in (self.MARKER, 'brief_resume.py" takeover', "**라운드로 돌아갈 일인가.**", 'check_brief.py" gate')]
+        self.assertEqual(steps, sorted(steps))
 
     def test_audit_lines_match_the_template(self):
         """이어 들어온 세션은 이 파일만 읽고 audit 의 줄을 채운다 — 줄의 꼴은 템플릿에서 도출해 견준다."""
@@ -649,7 +681,7 @@ class FenceTest(Base):
                 path.unlink()
                 path.symlink_to(outside)
             with self.subTest(path.name):
-                rc, out, err = self.run_fence(self.fence("state-file.md", 'brief_resume.py" status'), "<상태 파일 절대경로>", self.state, spoil)
+                rc, out, err = self.run_fence(self.fence("state-file.md", 'check_brief.py" gate'), "<상태 파일 절대경로>", self.state, spoil)
                 self.assertNotEqual(rc, 0)
                 self.assertNotIn("-rc:", out)
                 self.assertIn("링크를 거친다", err)

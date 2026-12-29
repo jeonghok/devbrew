@@ -20,15 +20,8 @@ IFS= read -r PAYLOAD <<'DEVBREW_PATH_EOF'
 DEVBREW_PATH_EOF
 python3 "$SD/scripts/brief_resume.py" status --payload "$PAYLOAD" --session "$(python3 "$SD/scripts/state_path.py" session-id || true)"
 ```
-2. **`marker:` — 다른 세션이 리뷰를 잡고 있나.** `NONE` · `MINE` 이면 3 으로 간다.
-   - `OTHER <번호>` — 그 번호를 알리고 `AskUserQuestion` 으로 묻는다: 「그만둠」 · 「이어 씀」. 앞 세션이 닫혔는지는 사용자만 안다 — 추천은 달지 않는다. 「그만둠」 이면 아무것도 쓰지 않고 턴을 끝낸다. 「이어 씀」 을 고른 뒤에만 아래 펜스를 돌리고, 종료 코드가 0 이면 1 부터 다시 한다. 0 이 아니면 표지를 넘겨받지 못한 것이다 — 출력을 보이고 턴을 끝낸다.
-```bash
-SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-IFS= read -r PAYLOAD <<'DEVBREW_PATH_EOF'
-<Step A.5 의 PAYLOAD 절대경로>
-DEVBREW_PATH_EOF
-python3 "$SD/scripts/brief_resume.py" takeover --payload "$PAYLOAD" --session "$(python3 "$SD/scripts/state_path.py" session-id || true)"
-```
+2. **`marker:` — 다른 세션이 리뷰를 잡고 있나.** 묻는 일은 앞 걸음(`state-file.md` 의 `### 마무리 도중에 끊긴 일` 1)이 했다. `NONE` · `MINE` 이면 다시 묻지 않고 3 으로 간다.
+   - `OTHER <번호>` — 그 뒤에 표지가 다른 세션 것으로 바뀌었다. 더 고치지 않고 그 1 로 돌아가 다시 묻는다. 이어 쓰기로 했으면 그 세션이 문서를 고쳤을 수 있으므로 그 절의 2 부터 다시 본다(앞에서 이 세션이 고친 것은 고친 것으로 친다).
    - `UNKNOWN` — 표지를 읽지 못했거나 이 세션의 번호를 모른다. 이어 쓰지 않고 펜스 출력과 함께 그 사실을 알리고 턴을 끝낸다.
 3. **`brief-review:` — 리뷰를 다시 받나.** 앞 걸음(`state-file.md`)에서 결과 문서를 다시 썼거나 고쳤거나 걸린 검사가 남았으면 판결과 상관없이 `RERUN` 이다.
    - `RERUN <까닭>` — 까닭을 알리고 Step A.5 로 간다. 재리뷰 상한에 닿았으면 그 skill 이 추가 라운드를 열지 묻는다. 돌아오면 4 를 건너뛰고 Step B 로 간다.
