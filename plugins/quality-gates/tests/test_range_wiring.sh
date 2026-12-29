@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh plugins/quality-gates/scripts/differential_axis.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_range_wiring.sh — 범위 모드(range <시작>[..<끝>])가 파이프라인 전체에 이어져 있다(AC21 · AC22).
 #
 # 문면 락은 각 사실이 적힌 절 창 안에서 잰다(제목이 대신 만족시키지 못하게). 끝에서 끝 사슬은
@@ -9,8 +9,7 @@ set -u
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/reconstruct-skill.sh"
 [ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' \
   plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md \
-  plugins/quality-gates/README.md \
-  plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh plugins/quality-gates/scripts/differential_axis.sh; exit 0; }
+  plugins/quality-gates/README.md; moved_scripts; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -144,7 +143,13 @@ case_text_locks() {
   assert_contains "$P2B" '리뷰어가 끝 커밋의 임시 트리를 읽는다는 것' "P2b: 범위 줄이 리뷰어가 읽는 트리(늘 끝 커밋의 임시 트리)를 밝힌다"
   # 보안 — head_is_end 로 갈라 체크아웃을 넘기던 지름길이 없다(펜스 본문 · SKILL 전체). 양성 짝은 case_review_tree 의 「리뷰 트리 펜스를 뽑았다」.
   assert_not_contains "$(printf '%s\n' "$P2B" | fence_with 'run_start.sh" review-tree')$(cat "$START")" 'head_is_end' "P2b 리뷰 트리 펜스와 그 스크립트: head_is_end 로 갈라지지 않는다"
-  assert_eq "$(cat "$SK" "$START" | grep -c 'review_tree: checkout')" "0" "SKILL · run_start.sh: 지금 체크아웃을 리뷰 트리로 내는 갈래가 없다"
+  local f MOVED
+  MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 찾지 못했다"
+  for f in "$SK" "$DT" $MOVED; do
+    case "$f" in /*) ;; *) f="$PLUGIN_ROOT/scripts/${f##*/}" ;; esac
+    [ -s "$f" ] || no "읽을 글이 없다: ${f##*/}"
+    assert_eq "$(grep -c 'review_tree: checkout' "$f")" "0" "$([ "$f" = "$SK" ] && echo '본문과 단계 파일' || echo "${f##*/}"): 지금 체크아웃을 리뷰 트리로 내는 갈래가 없다"
+  done
   assert_contains "$P2B" '범위 모드는 늘 끝 커밋의 임시 트리를 하나 만들어 그 경로를 `project_dir` 로 쓴다 — 지금 체크아웃이 범위 끝이어도(`head_is_end: yes`) 그렇다.' "P2b: 체크아웃이 끝이어도 임시 트리(규칙 줄)"
   assert_contains "$P2B" '- `review_tree: <경로>` 의 그 경로가 이 실행의 `project_dir` 이다' "P2b: 임시 트리 경로가 project_dir 가 된다(규칙 줄)"
   assert_contains "$P2B" '지금 체크아웃으로 대신하지 않는다' "P2b: 트리를 못 만들면 체크아웃으로 대신하지 않는다(규칙 줄)"

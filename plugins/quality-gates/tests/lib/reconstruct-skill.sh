@@ -14,7 +14,7 @@
 # 목록은 아래 배열 하나이고 차례는 흐름 표에 처음 나오는 차례다. 배열 · 단계 파일의 폴더 · 본문의 Read 줄이 서로 다르면
 # 다른 것의 이름을 stderr 에 내고 실패한다(rc 1, stdout 없음). 실패했을 때 본문만 읽고 가면 안 된다.
 #
-# 끼울 때 `# ` 제목 줄은 버린다. e2e.md 의 절은 한 칸 내린다 — `## e2e` 창이 다음 `## ` 앞까지 걷기 절차를 품는다.
+# 끼울 때 첫 줄의 `# ` 제목은 버린다. e2e.md 의 절은 한 칸 내린다 — `## e2e` 창이 다음 `## ` 앞까지 걷기 절차를 품는다.
 RECONSTRUCT_PARTS=(
   skills/quality-pipeline/references/scope.md
   skills/quality-pipeline/references/reviewers.md
@@ -29,6 +29,10 @@ RECONSTRUCT_NOT_PARTS=(skills/quality-pipeline/references/state-file-format.md)
 
 # reconstruct_sources — 되붙인 글이 읽는 파일의 레포 기준 경로. `# guards:` 를 둔 테스트의 --emit-scanned 가 쓴다.
 reconstruct_sources() { printf 'plugins/quality-gates/%s\n' skills/quality-pipeline/SKILL.md "${RECONSTRUCT_PARTS[@]}"; }
+
+# moved_scripts — 펜스에서 옮긴 셸 스크립트의 레포 기준 경로. 펜스에 「없다」 를 보던 확인은 이 스크립트마다도 본다.
+# run_*.sh 는 폴더에서 읽는다 — 새로 생기면 저절로 든다. 하나라도 없으면 rc 가 0 이 아니다.
+moved_scripts() { (cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && ls plugins/quality-gates/scripts/{run_*,review_slots,reviewer_models,differential_axis}.sh); }
 
 # reconstruct_skill_md <SKILL.md 절대경로> [빼고 붙일 단계 파일의 이름] — 되붙인 글의 경로를 낸다.
 # 둘째 인자는 그 파일을 따로 읽는 테스트가 쓴다. 그 파일의 자리에는 Read 줄이 그대로 남는다(목록은 똑같이 견준다).
@@ -64,7 +68,7 @@ def part_text(rel):
         elif not fenced:
             if READ.fullmatch(line):
                 bad.append(f"단계 파일 {rel} 안에 Read 줄이 있다: {line.strip()}")
-            if line.startswith("# "):
+            if not body and line.startswith("# "):
                 continue
             if rel == "references/e2e.md" and line.startswith("## "):
                 line = "#" + line

@@ -567,6 +567,8 @@ QG_ARGS_R qg-verdict-args: --blocking 0 --optional 0" "같은 자리(QG_ARGS_R)�
 QG_ARGS_S $NOT_RANGE" "같은 자리(QG_ARGS_S)가 두 번"
   slot_stop "모르는 이름" final "$(final_in)
 QG_ARGS_X qg-verdict-args: --blocking 0" "6번째 줄이"
+  slot_stop "이름이 잘림" final "$(final_in)
+QG_ARGS_ qg-verdict-args: --blocking 0" "6번째 줄이"
   slot_stop "들여쓴 이름" final "$(final_in | sed 's/^QG_ARGS_D/  QG_ARGS_D/')" "3번째 줄이"
   slot_stop "이름 뒤가 공백이 아님" final "$(final_in | sed 's/^QG_ARGS_D /QG_ARGS_D:/')" "3번째 줄이"
   slot_stop "trivia 에 다른 자리" trivia "QG_ARGS_S $NOT_RANGE

@@ -187,8 +187,9 @@ PY
 
 case_differential_runs_once_before_verdict() {
   # ② 는 한 실행에 한 번, ① 리뷰 뒤 · Final verdict 앞에서 돈다(반복 고리가 없다).
-  local body r d fin
-  body=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | grep '^|')
+  local flow body r d fin
+  flow=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL")
+  body=$(printf '%s\n' "$flow" | grep '^|')
   r=$(printf '%s\n' "$body" | grep -n '^| ① 리뷰어 ' | head -1 | cut -d: -f1)
   d=$(printf '%s\n' "$body" | grep -n '^| ② 차등 테스트 ' | head -1 | cut -d: -f1)
   # 리뷰 결과 줄(①')은 저장소의 코드가 도는 ② 보다 먼저 나온다.
@@ -202,7 +203,7 @@ case_differential_runs_once_before_verdict() {
      && [ "$r" -lt "$axis" ] && [ "$axis" -lt "$d" ] && [ "$d" -lt "$syn" ] && [ "$syn" -lt "$fin" ]; then inside=1; fi
   assert_eq "$inside" "1" "흐름 표: ① 리뷰 → ①' 리뷰 결과 줄 → ② 차등 → ③ 합성 → 마무리(Final verdict)"
   assert_eq "$(printf '%s\n' "$body" | grep -c '② 차등 테스트')" "1" "Flow 에 ② 줄은 하나다"
-  assert_not_grep "$body" 'iteration' "Flow 에 반복 고리(iteration)가 없다(위 양성 짝)"
+  assert_not_grep "$flow" 'iteration' "Flow 에 반복 고리(iteration)가 없다(위 양성 짝)"
 }
 
 case_security_switch_is_not_certified_even_with_zero_findings() {

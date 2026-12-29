@@ -6,10 +6,10 @@
 # 막는 실패: 단계 파일이 되붙인 글에서 빠져 「이 글이 없다」 를 보는 테스트가 빈 곳을 본다 · 압축돼 앞 20,000자만 남은
 # 본문에 할 일 · 안전 규칙 · 끄기 변수 · Read 줄 · 정리가 없다 · 끄기 변수를 보기 전에 단계 파일을 읽는다 · 단계 파일 하나만
 # 다시 읽어서는 무엇을 들고 어디서 이을지 모른다 · 안전 규칙이나 압축된 뒤에 할 일이 하나 빠지거나 다른 것으로 바뀐다 ·
-# 링크가 다른 파일의 제목을 가리킨다.
+# 링크가 다른 파일의 제목을 가리킨다 · codex 답을 옮기는 칸 · 실패 조건 · 배너를 두 단계 파일 가운데 하나에서만 고친다.
 #
 # 케이스: all_parts_in · part_added · part_removed · read_line_removed · read_line_added · read_line_in_part ·
-#   front_part · switch_before_read · part_heads · rules · anchors
+#   front_part · switch_before_read · part_heads · rules · anchors · codex_text_twice
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -190,7 +190,21 @@ def anchors(*paths):
             say(path.rsplit("/", 1)[1] + " #" + l, "" if l in slugs else "같은 파일에 그 제목이 없다")
 
 
-{"parts": parts, "front": front, "switches": switches, "heads": part_heads, "rules": rules, "anchors": anchors}[what](*args)
+def codex_twice(root):
+    # reviewers.md 와 judgment.md 가 같은 글을 한 벌씩 싣는다 — 들여쓰기와 줄바꿈만 다를 수 있다
+    found = []
+    for name in ("reviewers", "judgment"):
+        text = "\n".join(l.strip() for l in lines_of(f"{root}/skills/quality-pipeline/references/{name}.md"))
+        found.append([[" ".join(hit.split()) for hit in re.findall(rx, text, re.S)] for rx in (
+            r"`findings:` 목록과 [^\n]*\n\n(?:- [^\n]*\n)+",
+            r"판결이 `FAILED` 거나.*?그대로 간다\.",
+            r"> `\[quality-gates\] codex 리뷰 없음[^\n]*")])
+    for what_it_is, a, b in zip(("옮기는 칸", "실패 조건", "배너"), *found):
+        say(f"codex {what_it_is}", "" if len(a) == 1 and a == b else f"reviewers.md {a} · judgment.md {b}")
+
+
+{"parts": parts, "front": front, "switches": switches, "heads": part_heads, "rules": rules, "anchors": anchors,
+ "codex_twice": codex_twice}[what](*args)
 PY
 look() { GOT="$(python3 -I -X utf8 "$T/look.py" "$@" 2>&1)"; }
 # all_ok <몇> <말> — 본 것이 그 수만큼이고 모두 ok 다.
@@ -294,6 +308,20 @@ case_anchors() {
   printf '# 제목\n\n[없음](#final-verdict)\n' > "$T/broken.md"; look anchors "$T/broken.md"
   assert_grep "$GOT" '^broken.md #final-verdict.NO ' "anchors: 다른 파일의 제목을 가리키는 링크를 잡는다(양성 대조)"
 }
+case_codex_text_twice() {
+  look codex_twice "$PLUGIN_ROOT"
+  all_ok 3 "codex_text_twice: codex 답을 옮기는 칸 · 실패 조건 · 배너가 reviewers.md 와 judgment.md 에서 같다"
+  fresh; edited 0 '/^ *- `severity`/{sub(/`SUGGESTION`/, "`MINOR`")} 1' "$CP/judgment.md"; look codex_twice "$C"
+  caught "codex 옮기는 칸" "codex_text_twice: judgment.md 의 칸 하나를 바꿨다"
+  fresh; edited 1 '!/^- `summary` · `proposed_fix`/' "$CP/reviewers.md"; look codex_twice "$C"
+  caught "codex 옮기는 칸" "codex_text_twice: reviewers.md 의 칸 하나를 지웠다"
+  fresh; edited 0 '/판결이 `FAILED` 거나/{sub(/파일이 없거나 /, "")} 1' "$CP/judgment.md"; look codex_twice "$C"
+  caught "codex 실패 조건" "codex_text_twice: judgment.md 의 실패 조건 하나를 뺐다"
+  fresh; edited 0 '/^> `.*codex 리뷰 없음/{sub(/없었다/, "있었다")} 1' "$CP/reviewers.md"; look codex_twice "$C"
+  caught "codex 배너" "codex_text_twice: reviewers.md 의 배너를 뒤집었다"
+  fresh; edited 1 '!/^ *> `.*codex 리뷰 없음/' "$CP/judgment.md"; edited 1 '!/^ *> `.*codex 리뷰 없음/' "$CP/reviewers.md"; look codex_twice "$C"
+  caught "codex 배너" "codex_text_twice: 두 파일에서 배너를 함께 지웠다"
+}
 
 case_all_parts_in
 case_part_added
@@ -306,4 +334,5 @@ case_switch_before_read
 case_part_heads
 case_rules
 case_anchors
+case_codex_text_twice
 finish

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/agents/artifact-adversarial.md plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/qg_nonce.py tools/adjudication/check_slots.py plugins/quality-gates/scripts/review-diff.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/review_slots.sh
+# guards: plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/agents/artifact-adversarial.md plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/qg_nonce.py tools/adjudication/check_slots.py plugins/quality-gates/scripts/review-diff.sh plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_slot_files.sh — 리뷰어 칸은 파일 경로를 싣고, 리뷰어 정의가 그 칸을 읽는 규칙을 적는다(설계 §1 · AC1 · AC3 · AC4).
 #
 # 케이스:
@@ -60,13 +60,13 @@ SLOTS="tools/adjudication/check_slots.py"
 REVIEW_DIFF="plugins/quality-gates/scripts/review-diff.sh"
 RUN_START="plugins/quality-gates/scripts/run_start.sh"
 REVIEW_SLOTS="plugins/quality-gates/scripts/review_slots.sh"
+MOVED="$(moved_scripts)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 찾지 못했다"; exit 1; }
 FILES="$DEFS
 $DOCS
 $NONCE
 $SLOTS
 $REVIEW_DIFF
-$RUN_START
-$REVIEW_SLOTS"
+$MOVED"
 # test_guards_coverage_bidirectional.sh 가 읽는다 — 이 락이 여는 파일(리포 상대)을 낸다.
 [ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$FILES"; exit 0; }
 . "$REPO/shared/tests/assert.sh"
@@ -396,7 +396,7 @@ note "── rv_before_detection"
 rv_ln="$(grep -nF '"$QG/scripts/run_start.sh" tmp --session "<session-id>" <<' "$SKILLF" | cut -d: -f1)"
 sec_ln="$(grep -n 'subagent_type: "quality-gates:security-reviewer"' "$SKILLF" | head -1 | cut -d: -f1)"
 assert_eq "$(grep -c 'mktemp' "$SKILLF"):$(grep -c 'run_start\.sh" tmp ' "$SKILLF")" "0:1" "SKILL 은 run_start.sh tmp 를 한 번 부르고 임시 폴더를 스스로 만들지 않는다"
-assert_eq "$(cat "$REPO/plugins/quality-gates/scripts/"{run_*,review_slots,reviewer_models}.sh | grep -v '^ *#' | grep 'mktemp' | sed 's/^ *//' | cut -d'|' -f1)" 'RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")" ' "그 스크립트들의 mktemp 줄이 하나 — RV 는 한 자리에서만 만든다"
+assert_eq "$(cd "$REPO" && cat $MOVED | grep -v '^ *#' | grep 'mktemp' | sed 's/^ *//' | cut -d'|' -f1)" 'RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")" ' "그 스크립트들의 mktemp 줄이 하나 — RV 는 한 자리에서만 만든다"
 if [ -n "$rv_ln" ] && [ -n "$sec_ln" ] && [ "$rv_ln" -lt "$sec_ln" ]; then ok "RV 를 만드는 줄($rv_ln)이 보안 dispatch($sec_ln)보다 앞"
 else no "RV 를 만드는 줄이 보안 dispatch 보다 앞이 아니다(RV ${rv_ln:-없음} · 보안 ${sec_ln:-없음})"; fi
 assert_not_grep "$(cat "$SKILLF")" '<Step 3\.5 의[^>]*>|<1 에서 만든 절대 경로>' "옛 RV 자리표(Step 3.5 에서 만든 RV — 「<Step 3.5 의 …>」 꼴 전부)가 없다"
@@ -738,7 +738,11 @@ note "── pre_anon_not_in_session"
 RD_PRE_ANON='\$(RD|\{RD\})/(findings\.yaml|recritic-map|resp-)'
 assert_grep '"$RD/recritic-map.json"' "$RD_PRE_ANON" "심은 \$RD 표기를 잡는다"
 assert_grep '"${RD}/findings.yaml"' "$RD_PRE_ANON" "심은 \${RD} 표기를 잡는다"
-assert_not_grep "$(cat "$SKILLF" "$REPO/$REVIEW_SLOTS")" "$RD_PRE_ANON" "본문과 칸 사본 스크립트에 세션 폴더의 익명화 전 목록 · 대응표 · 응답 사본이 없다"
+for f in "$SKILLF" $MOVED; do   # 모두 그런 글이 없어야 한다 — 펜스에서 옮긴 스크립트마다 따로 본다
+  case "$f" in /*) ;; *) f="$REPO/$f" ;; esac
+  [ -s "$f" ] || no "읽을 글이 없다: ${f##*/}"
+  assert_not_grep "$(cat "$f")" "$RD_PRE_ANON" "세션 폴더의 익명화 전 목록 · 대응표 · 응답 사본이 없다: $([ "$f" = "$SKILLF" ] && echo "본문과 단계 파일" || echo "${f##*/}")"
+done
 assert_count_ge "grep -c '\$RV/recritic-map.json' '$SKILLF'" 1 "대응표는 \$RV 에 있다(양성 짝)"
 
 note "── slot_copies_cleared_next_start"

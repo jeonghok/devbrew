@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/review_slots.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_detector_failure_e2e.sh — 탐지 리뷰어(보안 · 외부)의 끝 값 대조가 실패해도 그 응답의 지적이 재비판과
 # 합성을 거쳐 고칠 목록에 오르고, 리뷰어는 실패로 세어진다(설계 §1 · AC27 · AC35 · AC2).
 #
@@ -28,7 +28,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 QGP="$ROOT/plugins/quality-gates"
 BODY="$QGP/skills/quality-pipeline/SKILL.md"
 . "$QGP/tests/lib/reconstruct-skill.sh"
-[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' "plugins/quality-gates/scripts/review_slots.sh"; exit 0; }
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; moved_scripts; exit 0; }
 SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
@@ -202,7 +202,12 @@ pin_line '- 마지막 줄이 `<리뷰어 이름>: …` 이 아니고 펜스가 0
   "SKILL — 판정 줄 없이 0 이 아닌 대조는 그 리뷰어를 응답 없음으로 센다"
 
 note "── no_session_copies_of_responses"
-assert_not_grep "$(cat "$SKILL" "$QGP/scripts/review_slots.sh")" '\$RD/resp-' "본문과 칸 사본 스크립트에 세션 폴더의 응답 사본(\$RD/resp-)이 없다"
+assert_not_grep "$(cat "$SKILL")" '\$(RD|\{RD\})/resp-' "본문과 단계 파일에 세션 폴더의 응답 사본(\$RD/resp-)이 없다"
+MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 찾지 못했다"
+for f in $MOVED; do
+  [ -s "$ROOT/$f" ] || no "읽을 글이 없다: ${f##*/}"
+  assert_not_grep "$(cat "$ROOT/$f")" '\$(RD|\{RD\})/resp-' "${f##*/} 에 세션 폴더의 응답 사본(\$RD/resp-)이 없다"
+done
 bad_resp="$(grep -o '.\{0,4\}resp-' "$SKILL" | grep -v '\$RV/resp-' || true)"
 [ -z "$bad_resp" ] && ok "본문의 resp- 는 모두 \$RV/ 뒤에 있다" || { no "\$RV/ 밖의 resp- 가 있다"; printf '%s\n' "$bad_resp" | sed 's/^/      /'; }
 assert_count_ge "grep -c '\$RV/resp-' '$SKILL'" 1 "본문이 응답 사본을 \$RV 에 쓴다(양성 짝)"

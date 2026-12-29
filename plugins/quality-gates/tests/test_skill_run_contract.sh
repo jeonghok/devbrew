@@ -214,10 +214,12 @@ nrd="$(grep -c '^RD="\${TOP}/\.claude/quality-gates/<session-id>"$' "$SKILL")"
 [ "$nrd" -ge 5 ] && ok "M4: RD 는 TOP 에서 정한다 (${nrd}곳)" || no "M4: TOP 에서 RD 를 정하는 펜스가 모자라다 (${nrd}곳)"
 unguarded="$(awk '/^RD="\$\{TOP\}\//{ if (prev !~ /^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$/) print NR } {prev=$0}' "$SKILL")"
 assert_eq "$unguarded" "" "M4: 모든 RD 대입 바로 앞 줄이 rev-parse 실패에 exit 1 하는 TOP 가드다"
-# 펜스에서 옮긴 스크립트도 같다 — 작업 트리 루트를 푸는 줄마다 rev-parse 실패에 exit 1 하는 가드가 붙는다. 옮긴 스크립트는 여기에 더한다.
-for moved in run_verdict.sh run_start.sh run_cleanup.sh run_record.sh run_publish.sh review_slots.sh; do
+# 펜스에서 옮긴 스크립트도 같다 — 작업 트리 루트를 푸는 줄마다 rev-parse 실패에 exit 1 하는 가드가 붙는다. reviewer_models.sh 는 작업 트리를 쓰지 않아 그 줄이 없어도 된다.
+MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 찾지 못했다"
+for moved in $MOVED; do
+  moved="${moved##*/}"
   tops="$(grep -v '^[[:space:]]*#' "$QGP/scripts/$moved" | grep -F -- '--show-toplevel')"
-  [ -n "$tops" ] && ok "M4: $moved 가 작업 트리 루트를 푸는 줄을 찾았다" || no "M4: $moved 에 작업 트리 루트를 푸는 줄이 없다"
+  [ "$moved" = reviewer_models.sh ] || { [ -n "$tops" ] && ok "M4: $moved 가 작업 트리 루트를 푸는 줄을 찾았다" || no "M4: $moved 에 작업 트리 루트를 푸는 줄이 없다"; }
   assert_eq "$(grep -vE '^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$' <<< "$tops")" "" "M4: $moved 의 그 줄마다 exit 1 하는 가드가 있다"
 done
 
