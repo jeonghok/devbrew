@@ -79,7 +79,7 @@ Claude 의 설명이 아니라 마지막 명령들의 출력을 읽는다. 사�
 claude -p "<글>" --cloud <세션> < /dev/null
 ```
 
-읽은 줄(`rc` · `FAILED` · `SKIPPED` · `SUITE` · `알림:` · `LIST`)을 레포 밖 임시 파일에 글자 그대로 적는다. 손으로 옮기지 말고, 이 세션의 대화 기록(`~/.claude/projects/*/$CLAUDE_CODE_SESSION_ID.jsonl`)에 남은 `list_events` 결과에서 스크립트로 뽑는다. 잘린 줄과 같은 세션의 다른 실행이 낸 줄은 뺀다.
+읽은 줄(`rc` · `FAILED` · `SKIPPED` · `SUITE` · `알림:` · `LIST`)을 레포 밖 임시 파일에 글자 그대로 적는다. 손으로 옮기지 말고, 이 세션의 대화 기록(`~/.claude/projects/*/$CLAUDE_CODE_SESSION_ID.jsonl`)에 남은 `list_events` 결과에서 스크립트로 뽑는다. 잘린 줄과 같은 세션의 다른 실행이 낸 줄은 뺀다. 같은 줄이 두 번 나와도 지우지 않는다. 같은 까닭으로 두 번 건너뛰는 테스트가 있다. 다만 같은 출력을 두 번 읽었으면 한 번만 쓴다.
 
 ## 5. 맞춰 보기
 
