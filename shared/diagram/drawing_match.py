@@ -529,3 +529,32 @@ def differences(listing: Listing, drawing: Drawing) -> List[str]:
             found.append(f"연결 {link.source} → {link.target}: 그림에 없다 — `{link.text}` · {link.state}")
     found += [f"연결 {one.source} → {one.target}: 목록에 없다 — `{one.text.strip()}` · {one.state}" for one in left]
     return found
+
+
+# ── 지문 ────────────────────────────────────────────────────────────────────
+
+_STAMP = "data-devbrew-source"
+
+
+def _outer_svg(source: str) -> Optional[_Node]:
+    return next((node for node in _Tree(source).root.walk() if node.tag == "svg"), None)
+
+
+def read_stamp(source: str) -> Optional[str]:
+    """그림에 찍힌 지문. 찍은 적이 없으면 None."""
+    svg = _outer_svg(source)
+    return svg.attrs.get(_STAMP) if svg else None
+
+
+def with_stamp(source: str, value: str) -> str:
+    """맨 바깥 `<svg>` 에 지문을 넣거나 바꾼 글. 다른 글자는 그대로다."""
+    svg = _outer_svg(source)
+    if svg is None:
+        raise Unreadable(CAUSE_DRAWING, ["<svg> 가 없다"])
+    rest = source[svg.start:]
+    mark = f'{_STAMP}="{value}"'
+    if _STAMP in svg.attrs:
+        rest = re.sub(_STAMP + r"""\s*=\s*("[^"]*"|'[^']*')""", mark, rest, count=1)
+    else:
+        rest = f"{rest[:4]} {mark}{rest[4:]}"
+    return source[:svg.start] + rest

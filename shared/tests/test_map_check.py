@@ -405,6 +405,105 @@ print(json.dumps(data))
         self.broken_tool("mermaid_extract.py", body, needle="목록을 읽지 못함")
 
 
+class Stamp(unittest.TestCase):
+    """한글과 공백이 든 폴더에서 찍는다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tools = diagram_design()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        folder = Path(tmp.name) / "가 나/repo"
+        shutil.copytree(SAMPLE, folder)
+        self.md = folder / "map.md"
+        self.html, self.svg = folder / "diagrams/map.html", folder / "diagrams/map.svg"
+        once = mock.patch.object(map_check, "read_listing", CACHED_LISTING)
+        once.start()
+        self.addCleanup(once.stop)
+
+    def stamp(self):
+        return run("stamp", self.md, "--diagram-design", self.tools)
+
+    def values(self):
+        return run("check", self.md, "--diagram-design", self.tools)[1].splitlines()[:3]
+
+    def edit(self, path, old, new):
+        path.write_bytes(swap(path.read_bytes().decode("utf-8"), old, new).encode("utf-8"))
+
+    def test_stamps_a_matching_drawing_once(self):
+        before = self.html.read_bytes(), self.svg.read_bytes()
+        code, out, _ = self.stamp()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.values(), ["목록: 바름", "지문: 같음", "그림: 같음"])
+        first = self.html.read_bytes(), self.svg.read_bytes()
+        mark = ' data-devbrew-source="%s"' % map_check.parse_map(self.md.read_text(encoding="utf-8")).fingerprint
+        self.assertEqual(tuple(b.decode("utf-8").replace(mark, "", 1).encode("utf-8") for b in first), before)
+        self.assertEqual(self.stamp()[0], 0)
+        self.assertEqual((self.html.read_bytes(), self.svg.read_bytes()), first)
+
+    def test_one_bad_file_leaves_both_alone(self):
+        for path in (self.html, self.svg):
+            with self.subTest(path.name):
+                original = path.read_bytes()
+                self.edit(path, ">저장소<", ">저장고<")
+                before = self.html.read_bytes(), self.svg.read_bytes()
+                code, out, _ = self.stamp()
+                self.assertEqual((code, out.splitlines()[1:3]), (1, ["지문: 없음", "그림: 다름"]), out)
+                self.assertEqual((self.html.read_bytes(), self.svg.read_bytes()), before)
+                path.write_bytes(original)
+
+    def test_missing_drawing_is_not_stamped(self):
+        self.svg.unlink()
+        before = self.html.read_bytes()
+        self.assertEqual(self.stamp()[0], 1)
+        self.assertEqual(self.html.read_bytes(), before)
+
+    def test_changed_list_is_stale(self):
+        self.assertEqual(self.stamp()[0], 0)
+        original = self.md.read_bytes()
+        for name, old, new, value in (("이름", None, None, "낡음"), ("스택", "PostgreSQL", "MySQL", "낡음"),
+                                      ("목록 밖의 글", "하나씩 망가뜨려 본다", "하나씩 바꿔 본다", "같음")):
+            with self.subTest(name):
+                if old:
+                    self.edit(self.md, old, new)
+                else:
+                    self.md.write_bytes(original.decode("utf-8").replace("저장소", "저장고").encode("utf-8"))
+                self.assertEqual(self.values()[1], f"지문: {value}")
+                self.assertEqual(run("check", self.md)[1].splitlines()[1:3], [f"지문: {value}", "그림: 안 견줌"])
+            self.md.write_bytes(original)
+
+    def test_redrawn_after_a_change_can_be_stamped_again(self):
+        self.assertEqual(self.stamp()[0], 0)
+        for path in (self.md, self.html, self.svg):
+            self.edit(path, "PostgreSQL", "MySQL")
+        self.assertEqual(self.values()[1:], ["지문: 낡음", "그림: 같음"])
+        self.assertEqual(self.stamp()[0], 0)
+        self.assertEqual(self.values()[1:], ["지문: 같음", "그림: 같음"])
+        self.assertEqual(self.svg.read_text(encoding="utf-8").count("data-devbrew-source"), 1)
+
+    def test_one_file_without_a_stamp(self):
+        bare = self.svg.read_bytes()
+        self.assertEqual(self.stamp()[0], 0)
+        self.svg.write_bytes(bare)
+        self.assertEqual(self.values()[1:], ["지문: 없음", "그림: 같음"])
+
+    def test_crlf_stays_crlf(self):
+        for path in (self.html, self.svg):
+            path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(self.stamp()[0], 0)
+        for path in (self.html, self.svg):
+            data = path.read_bytes()
+            self.assertIn(b"data-devbrew-source", data)
+            self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+
+    def test_needs_the_folder(self):
+        code, _, err = run("stamp", self.md)
+        self.assertEqual(code, 2)
+        self.assertIn("--diagram-design", err.splitlines()[-1])
+
+
 class Fingerprint(unittest.TestCase):
     def test_changes_with_the_list(self):
         base = map_check.parse_map(GOOD).fingerprint
