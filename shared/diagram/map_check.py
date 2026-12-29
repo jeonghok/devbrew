@@ -235,7 +235,8 @@ def compare(doc: MapDoc, sources: Dict[Path, str], unread: List[str], tools: Pat
     unread, different = list(unread), []
     for path, source in sources.items():
         try:
-            different += [f"{path.name}: {one}" for one in differences(doc.listing, read_drawing(source, tools))]
+            drawing = read_drawing(source, tools, is_svg=path.suffix == ".svg")
+            different += [f"{path.name}: {one}" for one in differences(doc.listing, drawing)]
         except Unreadable as error:
             unread += [f"{path.name}: {error.cause}: {reason}" for reason in error.reasons]
     if unread:

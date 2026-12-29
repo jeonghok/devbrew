@@ -88,7 +88,7 @@ class CompareWithoutAMap(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.drawing = dm.read_drawing((HERE / "fixtures/diagram/diagrams/map.svg").read_text(encoding="utf-8"),
-                                      diagram_design())
+                                      diagram_design(), is_svg=True)
         cls.boxes = tuple(dm.Box(b.id, b.name, None, None) for b in cls.drawing.boxes)
         cls.links = tuple(dm.Link(k.source, k.target, k.text, None) for k in cls.drawing.links)
 

@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ElementTree
 from collections import Counter
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -215,14 +216,17 @@ def read_listing(block: str, tools: Path) -> Listing:
 
 # ── 그림 읽기 ────────────────────────────────────────────────────────────────
 # 아래에 적은 요소와 속성만 읽는다. 그 밖의 것이 하나라도 있으면 그림이 어떻게 보이는지 모르므로 견주지 못한 것으로 낸다.
-# 받는 꼴은 north-star 의 `references/map-format.md` 에도 있다. 색과 겹침은 보지 않는다.
+# 받는 꼴은 north-star 의 `references/map-format.md` 에도 있다. 바탕과 같은 색과 겹침은 보지 않는다.
+# 파일은 브라우저가 여는 대로 읽는다. SVG 는 XML 이고, HTML 은 XML 이 아니어도 된다.
 # 선이 닿는 상자와 화살촉은 diagram-design 의 verify_geometry.py 가 읽는다. 공개를 약속한 함수가 아니라서,
 # 부르지 못하면 견주지 못한 것으로 낸다.
 
 DASHES = {("box", "built"): (), ("box", "planned"): (8.0, 4.0), ("box", "open"): (2.0, 3.0),
           ("link", "built"): (), ("link", "planned"): (5.0, 4.0)}
 _VOID = frozenset("area base br col embed hr img input link meta source track wbr".split())
-_UNPAINTED = frozenset("defs symbol marker pattern clippath mask style".split())
+_UNPAINTED = frozenset("defs symbol marker pattern clipPath mask style".split())
+_CASED = {"viewbox": "viewBox", "clippath": "clipPath"}  # HTML 에서는 대소문자를 가리지 않는 이름
+_XMLNS = "http://www.w3.org/2000/svg"
 _STROKE = "fill fill-opacity opacity stroke stroke-width stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin "
 _WORDS = ("fill fill-opacity opacity x y dx dy text-anchor dominant-baseline font-family font-size font-weight font-style "
           "letter-spacing")
@@ -231,11 +235,16 @@ _INSIDE = {tag: frozenset(names.split()) for tag, names in {
     "rect": _STROKE + "x y width height rx ry",
     "path": _STROKE + "d marker-start marker-end",
     "line": _STROKE + "x1 y1 x2 y2 marker-start marker-end"}.items()}
-_AROUND = {"svg": frozenset("viewbox width height class style".split()),
+# 다른 요소 안에 두면 그려지지 않는다
+_PARENTS = {**dict.fromkeys(_INSIDE, ("svg", "g")), "tspan": ("text", "tspan"),
+            **dict.fromkeys(("title", "desc"), ("svg", *(tag for tag in _INSIDE if tag not in ("title", "desc"))))}
+_AROUND = {"svg": frozenset("viewBox width height class style".split()),
            **{tag: frozenset(("class", "style", "tabindex")) for tag in "html body main div figure section article".split()}}
 _ANYWHERE = re.compile(r"id|role|lang|xmlns(:\w+)?|(data|aria)-[\w-]+")
 _NUMERIC = frozenset("x y dx dy width height rx ry x1 y1 x2 y2 opacity fill-opacity stroke-opacity stroke-width font-size".split())
 _NUMBER = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)")
+_HEX = re.compile(r"#(?:[\da-f]{3}([\da-f])?|[\da-f]{6}([\da-f]{2})?)", re.I)  # 묶음은 투명도다
+_RGB = re.compile(r"rgba?\((?:\s*[\d.]+\s*,){2}\s*[\d.]+\s*(?:,\s*(\d+\.?\d*|\.\d+)\s*)?\)", re.I)
 # 그림을 바꾸지 않는 CSS. 앞의 것은 어디에 적혀도 되고, 뒤의 것은 `<svg>` 와 그것을 감싼 요소에만 된다
 _PLAIN_CSS = r"(--.*?|box-sizing|color|color-scheme|cursor|letter-spacing|(margin|padding)(-[a-z-]+)?|font-(family|weight|style)):.*"
 _PAGE_CSS = (r"((background|border|flex|grid|align|justify|place|overflow)(-[a-z-]+)?|(row-|column-)?gap"
@@ -268,7 +277,7 @@ class _Node:
 
 
 class _Tree(HTMLParser):
-    """요소의 자리를 아는 나무. HTML 과 SVG 를 함께 읽는다."""
+    """요소의 자리를 아는 나무. HTML 의 규칙으로 읽는다."""
 
     def __init__(self, source: str) -> None:
         super().__init__(convert_charrefs=True)
@@ -286,17 +295,44 @@ class _Tree(HTMLParser):
 
     def handle_startendtag(self, tag: str, attrs: Any) -> None:
         line, column = self.getpos()
-        values = {name: (value or "").strip() for name, value in reversed(attrs)}
-        self._now.parts.append(_Node(tag, values, self._lines[line - 1] + column, self._now))
+        values = {_CASED.get(name, name): (value or "").strip() for name, value in reversed(attrs)}
+        self._now.parts.append(_Node(_CASED.get(tag, tag), values, self._lines[line - 1] + column, self._now))
 
     def handle_endtag(self, tag: str) -> None:
         for node in self._now.up():
-            if node.tag == tag and node.parent:
+            if node.tag == _CASED.get(tag, tag) and node.parent:
                 self._now = node.parent
                 return
 
     def handle_data(self, data: str) -> None:
         self._now.parts.append(data)
+
+    def unknown_decl(self, data: str) -> None:
+        if data.startswith("CDATA["):  # `<svg>` 안에서는 글로 보인다
+            self.handle_data(data[len("CDATA["):])
+
+
+def _grown(element: ElementTree.Element, parent: _Node) -> _Node:
+    """XML 로 읽은 요소를 나무로 옮긴다. SVG 가 아닌 요소는 이름공간을 붙여 두어 모르는 요소가 되게 한다."""
+    space, _, name = element.tag.rpartition("}")
+    node = _Node(name if space == "{" + _XMLNS else f"{space}}}{name}",
+                 {key: value.strip() for key, value in element.attrib.items()}, 0, parent, [element.text or ""])
+    for child in element:
+        node.parts += [_grown(child, node), child.tail or ""]
+    return node
+
+
+def _svg_tree(source: str) -> _Node:
+    """SVG 파일의 나무. XML 로 열리지 않는 파일은 그림이 보이지 않으므로 Unreadable."""
+    try:
+        element = ElementTree.fromstring(source)
+    except ElementTree.ParseError as error:
+        raise Unreadable(CAUSE_DRAWING, [f"XML 로 열리지 않는다: {error}"])
+    if element.tag != f"{{{_XMLNS}}}svg" or not _outer_svg(source):  # 뒤의 것은 `<x:svg>` 다. 지문을 찍을 자리를 못 찾는다
+        raise Unreadable(CAUSE_DRAWING, [f'맨 바깥이 <svg xmlns="{_XMLNS}"> 가 아니다'])
+    root = _Node("", {}, 0, None)
+    root.parts.append(_grown(element, root))
+    return root
 
 
 @functools.lru_cache(maxsize=None)
@@ -382,6 +418,8 @@ def _unknown(node: _Node, known: Dict[str, FrozenSet[str]]) -> List[str]:
     if node.tag == "svg":
         styles += [f"{name}:{node.attrs[name]}" for name in ("width", "height") if name in node.attrs]
     elif node.tag in _INSIDE:
+        if node.parent and node.parent.tag not in _PARENTS[node.tag]:
+            found.append(f"<{node.parent.tag}> 안의 <{node.tag}> 는 그려지지 않는다")
         whole = ("width", "height") if node.tag == "rect" and "stroke" not in node.attrs else ()  # 바탕에 까는 것
         found += [f'<{node.tag}> 의 {name}="{value}" 를 수로 읽지 못했다' for name, value in node.attrs.items()
                   if name in _NUMERIC and not _NUMBER.fullmatch(value) and not (name in whole and value == "100%")]
@@ -390,12 +428,22 @@ def _unknown(node: _Node, known: Dict[str, FrozenSet[str]]) -> List[str]:
     return found + [f"<{node.tag}> 의 {one}" for one in styles if not re.fullmatch(f"{_PLAIN_CSS}|{_PAGE_CSS}", one)]
 
 
+def _visible(color: str) -> bool:
+    """읽을 줄 아는 색이고 투명하지 않은가."""
+    code, rgb = _HEX.fullmatch(color), _RGB.fullmatch(color)
+    if code:
+        return (code.group(1) or code.group(2) or "f").strip("0") != ""
+    return bool(rgb) and float(rgb.group(1) or 1) > 0  # type: ignore[union-attr]
+
+
 def _unseen(node: _Node, name: str) -> List[str]:
-    """글이나 선을 안 보이게 하는 속성."""
+    """글이나 선을 안 보이게 하거나, 보이는지 알 수 없게 하는 속성."""
     paint, size = ("fill", "font-size") if node.tag in ("text", "tspan") else ("stroke", "stroke-width")
-    found = [paint] if node.attrs.get(paint, "black").lower() in ("", "none", "transparent") else []
-    found += [key for key in (size, "opacity", paint + "-opacity") if key in node.attrs and float(node.attrs[key]) <= 0]
-    return [f'{name}: <{node.tag}> 의 {key}="{node.attrs[key]}" 라 보이지 않는다' for key in found]
+    found = [key for key in (size, "opacity", paint + "-opacity") if key in node.attrs and float(node.attrs[key]) <= 0]
+    reasons = [f'{name}: <{node.tag}> 의 {key}="{node.attrs[key]}" 라 보이지 않는다' for key in found]
+    if paint in node.attrs and not _visible(node.attrs[paint]):
+        reasons.append(f'{name}: <{node.tag}> 의 {paint}="{node.attrs[paint]}" 를 보이는 색으로 읽지 못했다')
+    return reasons
 
 
 def _runs(text: _Node) -> Iterator[Tuple[str, float, float]]:
@@ -440,16 +488,16 @@ def _state(kind: str, group: _Node, shape: _Node, name: str, faults: List[str]) 
 def _canvas(svg: _Node) -> Optional[Tuple[float, float, float, float]]:
     """그림에서 보이는 자리(왼쪽, 위, 오른쪽, 아래). `viewBox` 를 읽지 못하면 None."""
     try:
-        x, y, width, height = (float(n) for n in re.split(r"[\s,]+", svg.attrs.get("viewbox", "")))
+        x, y, width, height = (float(n) for n in re.split(r"[\s,]+", svg.attrs.get("viewBox", "")))
     except ValueError:
         return None
     return x, y, x + width, y + height
 
 
-def read_drawing(source: str, tools: Path) -> Drawing:
-    """그림(HTML 이나 SVG 의 글)에 그려진 상자와 연결. 읽지 못하면 Unreadable."""
+def read_drawing(source: str, tools: Path, *, is_svg: bool) -> Drawing:
+    """그림(HTML 의 글, `is_svg` 면 SVG 파일의 글)에 그려진 상자와 연결. 읽지 못하면 Unreadable."""
     call = _geometry(tools)
-    tree = _Tree(source).root
+    tree = _svg_tree(source) if is_svg else _Tree(source).root
     outer = [n for n in tree.walk() if n.tag == "svg" and not any(up.tag == "svg" for up in list(n.up())[1:])]
     if len(outer) != 1:
         raise Unreadable(CAUSE_DRAWING, [f"바깥 <svg> 가 하나여야 하는데 {len(outer)}개다"])

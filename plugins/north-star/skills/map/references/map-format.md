@@ -131,6 +131,9 @@ diagram-design 의 구조 그림(architecture)으로 HTML 을 만들고, 그 ski
 | `text` · `tspan` | `x` · `y` · `dx` · `dy` · `text-anchor` · `dominant-baseline` · `font-family` · `font-size` · `font-weight` · `font-style` · `letter-spacing` · `fill` · `fill-opacity` · `opacity` |
 
 - 칠과 선은 `fill` · `fill-opacity` · `opacity` · `stroke` · `stroke-width` · `stroke-opacity` · `stroke-dasharray` · `stroke-linecap` · `stroke-linejoin` 이다.
+- 상자의 테두리 · 이름 · 스택과 연결의 선 · 글의 색은 `#rgb` · `#rrggbb` · `rgb(…)` · `rgba(…)` 로 적는다. 투명도가 0 인 색, 색 이름, `var()` · `url()` 은 읽지 않는다.
+- 도형 · `text` · `g` 는 `<svg>` 나 `g` 바로 안에, `tspan` 은 `text` 나 `tspan` 안에 둔다. `rect` · `path` · `line` 안에는 `title` · `desc` 만 둘 수 있다. 다른 요소 안에 든 것은 그려지지 않는다.
+- SVG 파일은 XML 로 열려야 한다. 손으로 고칠 때 `&` 는 `&amp;` 로 적고, `&nbsp;` 같은 HTML 의 이름은 쓰지 않는다.
 - 자리 · 크기 · 굵기 · 투명도 · 점선은 단위 없는 수로 적는다. `stroke` 를 적지 않은 배경 `rect` 의 `width` · `height` 만 `100%` 도 된다.
 - `transform` · `class` · `style` 은 쓰지 않는다.
 - `defs` · `marker` · `pattern` 안은 보지 않는다. 화살촉과 배경 무늬는 거기에 둔다.
