@@ -177,7 +177,7 @@ if [ "$login_rc" -ne 0 ] || [ "$(wc -l <"$WORK/login.out" | tr -d ' ')" != "1" ]
   check_note="계정을 읽지 못했다"; check_err="$WORK/login.err"
 else
   list_rc=0
-  gh api --hostname "$host" --paginate "repos/${slug#*/}/issues/$pr_num/comments" \
+  gh api --hostname "$host" --paginate "repos/${slug#*/}/issues/$pr_num/comments?per_page=100" \
     --jq '.[] | [.user.login, (.body|@base64)] | @tsv' >"$WORK/comments.tsv" 2>"$WORK/comments.err" || list_rc=$?
   if [ "$list_rc" -ne 0 ]; then
     check_note="댓글 목록을 읽지 못했다"; check_err="$WORK/comments.err"
