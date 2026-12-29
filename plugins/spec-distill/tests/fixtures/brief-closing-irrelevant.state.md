@@ -1,5 +1,5 @@
 ---
-type: interview-state
+type: context-state
 seed: 없음
 session_id: testsessionv2
 user_statements:
