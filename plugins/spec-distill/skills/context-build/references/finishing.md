@@ -75,11 +75,7 @@ audit §1 `## Coverage Ledger`에 직렬화합니다.
    PAYLOAD_P="<Step A 2 의 payload 경로>"
    bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P"
    ```
-   - `raw-source: FOUND <경로>` — 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 위 펜스의 마지막 줄을 아래 두 줄로 바꿔 한 펜스로 돌린다.
-     - `[ -e "${PAYLOAD_P%.md}.state.md" ] || { printf '%s\n' "[spec-distill] 원자료를 싣지 않았다 — 상태 파일이 없다: ${PAYLOAD_P%.md}.state.md" >&2; exit 2; }`
-     - `python3 "$SD/scripts/raw_source.py" place --interview "$PAYLOAD_P"`
-
-     종료 코드 3(`LOST`) · 4(`UNLOADABLE`)는 판결 줄이 있는 것이라 멈추지 않고 아래 줄대로 간다. 마지막 줄이 `raw-source: PLACED …` 면 스크립트가 `S1` 항목을 써 넣었다 — 앵커 라벨은 「최초 요청(원자료 — framing 기록의 원문 절과 질문 전체 절)」 이고 본문은 framing 기록의 두 절이 글자 그대로다. 그 항목에 손대지 않는다. seed 전문은 payload 에 싣지 않는다.
+   - `raw-source: FOUND <경로>` — 아래 「비밀값 확인」 을 먼저 하고, 그 뒤 위 펜스를 부름 줄 끝에 `place` 만 붙여 다시 돌린다: `bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P" place`. 마지막 줄이 `raw-source: PLACED …` 면 스크립트가 `S1` 항목을 써 넣었다 — 앵커 라벨은 「최초 요청(원자료 — framing 기록의 원문 절과 질문 전체 절)」 이고 본문은 framing 기록의 두 절이 글자 그대로다. 그 항목에 손대지 않는다. seed 전문은 payload 에 싣지 않는다.
    - `place` 의 마지막 줄이 `raw-source: UNLOADABLE <n>줄 — 첫 줄 …` 이면 그 글은 결과물 문법이 받지 않아 그대로 싣지 못한다. 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 그대로 싣지 못함 — 모델이 줄인 글. 원자료는 framing 기록의 원문 절과 질문 전체 절):` 로 쓰고 본문에 seed 전문(「풀린 입력」)을 지금 규칙대로 싣는다(비밀값을 가림표로 바꾸는 치환 · 열 0 펜스). 사용자에게 결과물 문법이 받지 않는 줄이 있어 원자료를 그대로 싣지 못했다는 것, 그런 줄의 수와 첫 줄의 자리(판결 줄의 절 이름과 줄 번호), 첫 칸에는 seed 전문(모델이 줄인 글)을 실었다는 것을 알린다. 원문의 글자를 고쳐 싣지 않는다. 한 절만 싣지도 않는다.
    - `raw-source: LOST <사유>` — 앵커 줄을 `- **S1** 🗣 최초 요청(원자료를 찾지 못함 — 모델이 줄인 글):` 로 쓰고 본문에 seed 전문을 지금 규칙대로 싣는다.
    - `raw-source: NO-FRAMING` — 위의 「풀린 입력」 규칙 그대로다.

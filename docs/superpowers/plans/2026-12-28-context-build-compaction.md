@@ -184,7 +184,7 @@
 
 **Interfaces:**
 - Produces:
-  - `raw_source_check.sh <payload>` — `raw-source: …` 판결 줄, 상태 파일이 없으면 종료 코드 2. 지금과 같이 판결 종료 코드 3 · 4 는 알리고 0 으로 끝난다.
+  - `raw_source_check.sh <payload> [place]` — `raw-source: …` 판결 줄, 상태 파일이 없으면 종료 코드 2. 지금과 같이 판결 종료 코드 3 · 4 는 알리고 0 으로 끝난다. 둘째 인자가 없으면 판결만 내고(`locate`), `place` 면 원자료를 싣는다. 싣기도 이 스크립트를 지나 전처럼 알림과 0 으로 끝난다(물음 3 에 대한 리더의 답).
   - `review_paths.sh <상태 파일 절대경로>` — `PAYLOAD=<경로>` 와 `AUDIT=<경로>` 두 줄(지금 펜스는 변수만 정하고 아무것도 내지 않으므로 새로 더한 안내 줄이다). 자리표거나 상대경로면 지금 문장과 종료 코드 1.
   - `codex_close.sh [--now] <payload>` — 지금 펜스와 같은 출력. 펜스는 경로를 받는 heredoc 을 그대로 두고 `bash "$SD/scripts/codex_close.sh" "$PAYLOAD"` 로 부른다.
 

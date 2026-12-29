@@ -83,8 +83,8 @@ checks.append(("s1_not_seed", has("**seed 로 시작한 컨텍스트 쌓기의 `
                                   "본문을 손으로 옮겨 치지 않는다")))
 checks.append(("labels", has(rs.anchor_line(rs.LABEL_UNLOADABLE), rs.anchor_line(rs.LABEL_LOST),
                              "「" + rs.LABEL_RAW + "」")))
-checks.append(("place_cmd", has('raw_source.py" place --interview', 'bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P"')
-               and 'raw_source.py" locate --interview "$PAYLOAD_P" --absolute' in check))
+checks.append(("place_cmd", has('`bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P" place`', 'bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P" ```')
+               and 'set -- locate --interview "$PAYLOAD_P" --absolute' in check and 'set -- place --interview "$PAYLOAD_P"' in check))
 checks.append(("unloadable_notice", has("결과물 문법이 받지 않는 줄이 있어 원자료를 그대로 싣지 못했다는 것", "그런 줄의 수와 첫 줄의 자리",
                                         "원문의 글자를 고쳐 싣지 않는다", "한 절만 싣지도 않는다")))
 checks.append(("secret_stop", has("**싣지 않고 멈춘다**", "값 자체는 보이지 않고",
@@ -156,6 +156,7 @@ breaks secret_same_commit cc '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" $
 breaks secret_same_commit fin 'bash "$SD/scripts/context_commit.sh" "$BRIEF"' ':'
 breaks secret_same_commit cc 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
 breaks place_cmd fin 'bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P"' ':'
+breaks place_cmd fin '"$PAYLOAD_P" place`' '"$PAYLOAD_P"`'
 breaks place_cmd rsc '"$PAYLOAD_P" --absolute' '"$PAYLOAD_P"'
 breaks labels fin '원자료를 찾지 못함 — 모델이 줄인 글' '원자료를 찾지 못함 — 사용자 원문'
 breaks old_rule_gone fin '그대로다(첫 입력이 곧 원자료다):' '그대로다. 그때도 같은 규칙이 그대로 적용됩니다:'
@@ -243,7 +244,8 @@ NOSTATE_LINE="[spec-distill] 원자료를 싣지 않았다 — 상태 파일이 
 for sh in $SHELLS; do
   assert_eq "$(no_state_run "$STUB" "$sh")" "|${NOSTATE_LINE}|2" "locate 펜스(${sh}) — 상태 파일이 없으면 판결 없이 사유 줄을 내고 rc 2 로 멈춘다(AC17)"
 done
-# 행동 — FOUND 갈래의 글이 시킨 대로 진짜 raw_source.py place 를 돌린다. 판결과 싣기 사이에 상태 파일이 없어져도 싣지 않고 멈춘다.
+# 행동 — FOUND 갈래의 글이 시킨 대로 진짜 raw_source.py 로 싣는다. 판결과 싣기 사이에 상태 파일이 없어져도 싣지 않고 멈춘다.
+# 판결 줄이 있으면(LOST · UNLOADABLE) 알리고 0 이다 — 멈출 일이 아닌데 도구에 실패로 보이지 않는다.
 place_body() {   # place_body <finishing.md> → 판결 펜스의 앞 두 줄 + FOUND 갈래가 인라인 코드로 적은 셸 줄들
   locate_fence "$1" | head -n 2
   python3 -I -B - "$1" <<'PLACE_PY'
@@ -254,43 +256,53 @@ text = open(sys.argv[1], encoding="utf-8").read()
 at = text.index("\n   - `raw-source: FOUND <경로>`") + 1
 block = text[at:text.index("\n   - `", at)]
 for span in re.findall(r"`([^`]+)`", block):
-    if span.startswith(("[ -e ", "python3 ")):
+    if span.startswith(("[ -e ", "python3 ", "bash ")):
         print(span)
 PLACE_PY
 }
 PG="$W/pl a'b"; mkdir -p "$PG/docs"; git init -q "$PG"
 printf -- '---\ntype: interview-seed\naudit_file: s.audit.md\n---\n\n한 줄.\n' > "$PG/docs/s.md"
 printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n찾기를 고친다.\n\n## 2. 질문 전체\n\n없음.\n' > "$PG/docs/s.audit.md"
-# place_run <finishing.md> <셸> <seed 칸 — 비면 상태 파일이 없다> → 「stdout|[spec-distill] 줄|rc|payload 그대로 · 바뀜」
+printf -- '---\ntype: interview-seed\naudit_file: u.audit.md\n---\n\n한 줄.\n' > "$PG/docs/u.md"
+printf -- '---\ntype: interview-seed-audit\n---\n\n## 1. 원문\n\n찾기\342\200\250고친다.\n\n## 2. 질문 전체\n\n없음.\n' > "$PG/docs/u.audit.md"   # 줄 나눔 글자(U+2028) — 결과물 문법이 받지 않는다
+# place_run <플러그인 루트> <셸> <seed 칸 — 비면 상태 파일이 없다> [link] → 「stdout|[spec-distill] 줄|rc|payload 그대로 · 바뀜」. link 면 payload 가 링크다
 place_run() {
   local body out rc before now=바뀜
-  body="$(place_body "$1")"; body="${body//'<Step A 2 의 payload 경로>'/\$PLACE_P}"; body="${body//'<payload 경로>'/\$PLACE_P}"
-  printf -- '---\ntype: context-brief\n---\n\n## 6. 사용자 원문\n\n- **S1** 🗣 최초 요청:\n\n## 7. Next Action\n' > "$PG/docs/b.md"
-  rm -f "$PG/docs/b.state.md"; [ -z "$3" ] || printf -- '---\ntype: context-state\nseed: %s\n---\n\nx\n' "$3" > "$PG/docs/b.state.md"
+  body="$(place_body "$FIN")"; body="${body//'<Step A 2 의 payload 경로>'/\$PLACE_P}"
+  rm -f "$PG/docs/b.md" "$PG/docs/b.state.md"
+  printf -- '---\ntype: context-brief\n---\n\n## 6. 사용자 원문\n\n- **S1** 🗣 최초 요청:\n\n## 7. Next Action\n' > "$PG/docs/b0.md"
+  if [ "${4:-}" = link ]; then ln -s b0.md "$PG/docs/b.md"; else cp "$PG/docs/b0.md" "$PG/docs/b.md"; fi
+  [ -z "$3" ] || printf -- '---\ntype: context-state\nseed: %s\n---\n\nx\n' "$3" > "$PG/docs/b.state.md"
   before="$(cksum < "$PG/docs/b.md")"
-  out="$( cd "$PG" && PLACE_P="$PG/docs/b.md" CLAUDE_PLUGIN_ROOT="$SD" "$2" -c "$body" 2>"$W/pl.err" )"; rc=$?
+  out="$( cd "$PG" && PLACE_P="$PG/docs/b.md" CLAUDE_PLUGIN_ROOT="$1" "$2" -c "$body" 2>"$W/pl.err" )"; rc=$?
   [ "$(cksum < "$PG/docs/b.md")" = "$before" ] && now=그대로
   printf '%s|%s|%s|%s' "$out" "$(grep -F '[spec-distill]' "$W/pl.err")" "$rc" "$now"
 }
 PL_NOSTATE="|[spec-distill] 원자료를 싣지 않았다 — 상태 파일이 없다: $PG/docs/b.state.md|2|그대로"
 for sh in $SHELLS; do
-  assert_eq "$(place_run "$FIN" "$sh" "")" "$PL_NOSTATE" "place(${sh}) — 상태 파일이 없으면 사유 줄을 내고 rc 2 로 멈추며 payload 를 고치지 않는다"
-  assert_eq "$(place_run "$FIN" "$sh" docs/s.md)" "raw-source: PLACED $PG/docs/b.md||0|바뀜" "place(${sh}, 양성 대조) — 상태 파일이 있으면 원자료를 싣는다"
+  assert_eq "$(place_run "$SD" "$sh" "")" "$PL_NOSTATE" "싣기(${sh}) — 상태 파일이 없으면 사유 줄을 내고 rc 2 로 멈추며 payload 를 고치지 않는다"
+  assert_eq "$(place_run "$SD" "$sh" docs/s.md)" "raw-source: PLACED $PG/docs/b.md||0|바뀜" "싣기(${sh}) — 상태 파일이 있으면 원자료를 싣는다"
+  assert_eq "$(place_run "$SD" "$sh" docs/gone.md)" "raw-source: LOST seed 파일이 없다 — docs/gone.md|${RC3_LINE}|0|그대로" "싣기(${sh}) — LOST 는 알리고 0 으로 끝난다"
+  assert_eq "$(place_run "$SD" "$sh" docs/u.md)" "raw-source: UNLOADABLE 1줄 — 첫 줄 원문 절 3째 줄(line_separator)|${RC4_LINE}|0|그대로" "싣기(${sh}) — UNLOADABLE 은 알리고 0 으로 끝난다"
+  assert_eq "$(place_run "$SD" "$sh" docs/s.md link)" "|${RC2_LINE}|0|그대로" "싣기(${sh}) — 판결 줄 없이 끝나면 멈춘다고 말한다"
 done
-got="$(place_run "$FIN" bash docs/gone.md)"
-case "$got" in "raw-source: LOST "*"||3|그대로") ok "place — 원자료를 잃었으면 LOST 판결 줄과 rc 3 이다" ;; *) no "place — LOST 가 아니다: ${got}" ;; esac
-assert_file_grep "$FIN" '종료 코드 3\(`LOST`\) · 4\(`UNLOADABLE`\)는 판결 줄이 있는 것이라 멈추지 않고' "place — 종료 코드 3 · 4 는 멈출 까닭이 아니라고 글이 말한다"
-sed 's/`\[ -e [^`]*`//' "$FIN" > "$W/fin-nochk.md"
-cmp -s "$FIN" "$W/fin-nochk.md" && no "변이 자리 없음 — place 의 상태 파일 확인"
-m_pl="$(place_run "$W/fin-nochk.md" bash "")"
-assert_eq "$m_pl" "raw-source: NO-FRAMING||0|그대로" "변이(place 의 상태 파일 확인 지우기)가 상태 파일이 없는 칸을 깬다"
-# 인자가 하나가 아니면 판결 없이 2 로 끝난다
+RM="$W/real"; mkdir -p "$RM"; cp -RL "$SD/scripts" "$RM/scripts"   # 상태 파일 확인을 지운 사본
+sed 's/^\[ -e "\$STATE_P" \] || {.*$//' "$RSC" > "$RM/scripts/raw_source_check.sh"
+cmp -s "$RSC" "$RM/scripts/raw_source_check.sh" && no "변이 자리 없음 — 싣기의 상태 파일 확인"
+assert_eq "$(place_run "$RM" bash "")" "raw-source: NO-FRAMING||0|그대로" "변이(상태 파일 확인 지우기)가 싣기의 상태 파일이 없는 칸을 깬다"
+# 인자가 하나도 없거나 셋이거나, 둘째 인자가 place 가 아니면 판결 없이 2 로 끝난다
 args_run() { ( cd "$W" && RS_STUB_RC=0 bash "$STUB/scripts/raw_source_check.sh" "$@" 2>"$W/args.err" ); printf '|%s' "$?"; }
 assert_eq "$(args_run "$W/p.md")" "$(printf 'raw-source: NO-FRAMING\n|0')" "raw_source_check(양성 대조) — 인자가 하나면 판결을 낸다"
-for n in 0 2; do
-  if [ "$n" -eq 0 ]; then got="$(args_run)"; else got="$(args_run "$W/p.md" "$W/p.md")"; fi
-  assert_eq "$got" "|2" "raw_source_check — 인자가 ${n}개면 판결 없이 2 로 끝난다"
-  assert_contains "$(cat "$W/args.err")" "[spec-distill] 원자료 판결 인자 오류" "raw_source_check — 인자가 ${n}개면 까닭을 낸다"
+assert_eq "$(args_run "$W/p.md" place)" "$(printf 'raw-source: NO-FRAMING\n|0')" "raw_source_check(양성 대조) — 둘째 인자 place 를 받는다"
+for n in none other empty three; do
+  case "$n" in
+    none) got="$(args_run)" ;;
+    other) got="$(args_run "$W/p.md" locate)" ;;
+    empty) got="$(args_run "$W/p.md" "")" ;;
+    three) got="$(args_run "$W/p.md" place place)" ;;
+  esac
+  assert_eq "$got" "|2" "raw_source_check — 인자가 틀리면(${n}) 판결 없이 2 로 끝난다"
+  assert_eq "$(grep -c '^\[spec-distill\] 원자료 판결 인자 오류' "$W/args.err")" "1" "raw_source_check — 인자가 틀리면(${n}) 까닭을 한 줄 낸다"
 done
 # 변이 — 확인을 뒤집으면(있으면 멈춤) 상태 파일이 있는 칸이 깨지고, 확인을 지우면 없는 칸이 깨진다. 종료 코드 2 를 0 으로 바꿔도 없는 칸이 깨진다
 mut_root() {   # mut_root <이름> <old> <new> → MR = 스크립트 한 자리를 바꾼 가짜 플러그인 루트
