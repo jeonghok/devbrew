@@ -482,6 +482,25 @@ c="$(mkb rec-main)"; git -C "$c" switch -q main; S="$NEWD/2026-11-24-r-context";
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(hand_of "$o")" "$(want_of "$c" "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 기본 브랜치 위: 손 목록에 기록이 든다"
 
+# 6d. 의도 폴더가 docs 가 아닌 레포 — 커밋하지 못한 줄은 파일이 docs 에 있다고 하지 않고 세 파일의 실제 경로를 댄다
+NOTE="notes/intent/2026-11-24-x-context"
+mkn() {   # mkn <이름> → 의도 폴더가 notes/intent 인 클론과 그 폴더의 세 파일
+  local c; c="$(mk "$1" 'intent_dir: notes/intent/')"; mkdir -p "$c/notes/intent"; put3 "$c" "$NOTE"
+  printf '%s' "$c"
+}
+real_paths() {   # real_paths <클론> <출력> <앞부분> <라벨>
+  assert_contains "$2" "[spec-distill] $3" "$4: 갈래가 읽는 앞부분"
+  assert_contains "$(printf '%s\n' "$2" | grep -F "$3")" "$1/$NOTE.md · $1/$NOTE.audit.md · $1/$NOTE.state.md" "$4: 세 파일의 실제 경로를 댄다"
+  assert_not_contains "$2" "docs 에 있다" "$4: 파일이 docs 에 있다고 하지 않는다"
+}
+c="$(mkn notes-hook)"; printf '#!/bin/sh\nexit 1\n' > "$c/.git/hooks/pre-commit"; chmod +x "$c/.git/hooks/pre-commit"
+o="$(runb "$c" "$c/$NOTE.md")"
+assert_eq "$(nhead "$c")" "1" "의도 폴더 notes/intent · 커밋 실패: 커밋이 생기지 않는다"
+real_paths "$c" "$o" "커밋이 실패했다" "의도 폴더 notes/intent · 커밋 실패"
+c="$(mkn notes-nogit)"; rm -rf "$c/.git"
+o="$(runb "$c" "$c/$NOTE.md")"
+real_paths "$c" "$o" "커밋하지 않았다 — git 저장소가 아니다" "의도 폴더 notes/intent · git 밖"
+
 # 7. 재분해 표 — 세션 상태 폴더가 아니라 펜스의 임시 파일에 쓰이고, 생성기 rc 를 넘기며, 끝나면 지워진다
 rf="$(awk '/^## 5\. 적용/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$RED")"
 [ -n "$rf" ] && ok "재분해: 적용 펜스를 뽑았다" || no "재분해: 적용 펜스가 비었다 — 아래 칸이 공허하다"
