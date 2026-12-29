@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import html
 import importlib.util
 import json
 import os
@@ -17,7 +18,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, FrozenSet, Iterator, List, Optional, Sequence, Tuple, Union
 
 CAUSE_TOOL = "추출기나 검사기를 읽지 못함"
 CAUSE_LISTING = "목록을 읽지 못함"
@@ -211,17 +212,32 @@ def read_listing(block: str, tools: Path) -> Listing:
 
 
 # ── 그림 읽기 ────────────────────────────────────────────────────────────────
-# 모양이 요소의 속성으로 적힌 그림만 읽는다. CSS 는 해석하지 않고, 모양을 바꿀 만한 규칙이 있으면 읽지 않는다.
-# 선이 닿는 상자와 화살촉은 diagram-design 의 verify_geometry.py 가 읽는다. 묶음 하나의 글만 넘기면
-# 어느 묶음의 선인지 알 수 있다. 공개를 약속한 함수가 아니라서, 부르지 못하면 견주지 못한 것으로 낸다.
+# 아래에 적은 요소와 속성만 읽는다. 그 밖의 것이 하나라도 있으면 그림이 어떻게 보이는지 모르므로 견주지 못한 것으로 낸다.
+# 받는 꼴은 north-star 의 `references/map-format.md` 에도 있다. 색과 겹침은 보지 않는다.
+# 선이 닿는 상자와 화살촉은 diagram-design 의 verify_geometry.py 가 읽는다. 공개를 약속한 함수가 아니라서,
+# 부르지 못하면 견주지 못한 것으로 낸다.
 
 DASHES = {("box", "built"): (), ("box", "planned"): (8.0, 4.0), ("box", "open"): (2.0, 3.0),
           ("link", "built"): (), ("link", "planned"): (5.0, 4.0)}
 _VOID = frozenset("area base br col embed hr img input link meta source track wbr".split())
-_UNPAINTED = frozenset("defs symbol marker pattern clippath mask".split())
-_READABLE = frozenset("g rect path line text tspan title desc".split())
-_STYLED = re.compile(r"(?:^|[;{])\s*((?:stroke|fill|marker)(?:-[a-z]+)?|opacity|visibility|transform|translate|rotate|scale"
-                     r"|text-transform|clip-path|mask|filter|d|x|y)\s*:|(?:^|[;{])\s*(display)\s*:\s*none", re.I)
+_UNPAINTED = frozenset("defs symbol marker pattern clippath mask style".split())
+_STROKE = "fill fill-opacity opacity stroke stroke-width stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin "
+_WORDS = ("fill fill-opacity opacity x y dx dy text-anchor dominant-baseline font-family font-size font-weight font-style "
+          "letter-spacing")
+_INSIDE = {tag: frozenset(names.split()) for tag, names in {
+    "g": "", "title": "", "desc": "", "text": _WORDS, "tspan": _WORDS,
+    "rect": _STROKE + "x y width height rx ry",
+    "path": _STROKE + "d marker-start marker-end",
+    "line": _STROKE + "x1 y1 x2 y2 marker-start marker-end"}.items()}
+_AROUND = {"svg": frozenset("viewbox width height class style".split()),
+           **{tag: frozenset(("class", "style", "tabindex")) for tag in "html body main div figure section article".split()}}
+_ANYWHERE = re.compile(r"id|role|lang|xmlns(:\w+)?|(data|aria)-[\w-]+")
+_NUMERIC = frozenset("x y dx dy width height rx ry x1 y1 x2 y2 opacity fill-opacity stroke-opacity stroke-width font-size".split())
+_NUMBER = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)")
+# 그림을 바꾸지 않는 CSS. 앞의 것은 어디에 적혀도 되고, 뒤의 것은 `<svg>` 와 그것을 감싼 요소에만 된다
+_PLAIN_CSS = r"(--.*?|box-sizing|color|color-scheme|cursor|letter-spacing|(margin|padding)(-[a-z-]+)?|font-(family|weight|style)):.*"
+_PAGE_CSS = (r"((background|border|flex|grid|align|justify|place|overflow)(-[a-z-]+)?|(row-|column-)?gap"
+             r"|line-height|text-align|min-(width|height)):.*|display:(block|flex|grid)|(max-)?(width|height):(?![0.]+[a-z%]*$).+")
 
 
 @dataclass(eq=False)
@@ -230,14 +246,13 @@ class _Node:
     attrs: Dict[str, str]
     start: int
     parent: Optional["_Node"]
-    end: int = -1
-    kids: List["_Node"] = field(default_factory=list)
-    words: List[str] = field(default_factory=list)
+    parts: List[Union[str, "_Node"]] = field(default_factory=list)  # 글과 안쪽 요소를 적힌 차례대로
 
     def walk(self) -> Iterator["_Node"]:
         yield self
-        for kid in self.kids:
-            yield from kid.walk()
+        for part in self.parts:
+            if isinstance(part, _Node):
+                yield from part.walk()
 
     def up(self) -> Iterator["_Node"]:
         """자기부터 위로."""
@@ -246,12 +261,8 @@ class _Node:
             yield node
             node = node.parent
 
-    def given(self, name: str) -> str:
-        """물려받은 것까지 본 속성의 값."""
-        return next((node.attrs[name].strip() for node in self.up() if name in node.attrs), "")
-
-    def said(self) -> str:
-        return "".join("".join(node.words) for node in self.walk())
+    def own_words(self) -> str:
+        return "".join(part for part in self.parts if isinstance(part, str))
 
 
 class _Tree(HTMLParser):
@@ -262,34 +273,28 @@ class _Tree(HTMLParser):
         self._lines = [0]
         for line in source.split("\n"):
             self._lines.append(self._lines[-1] + len(line) + 1)
-        self._source = source
         self.root = self._now = _Node("", {}, 0, None)
         self.feed(source)
         self.close()
 
-    def _at(self) -> int:
-        line, column = self.getpos()
-        return self._lines[line - 1] + column
-
     def handle_starttag(self, tag: str, attrs: Any) -> None:
         self.handle_startendtag(tag, attrs)
         if tag not in _VOID:
-            self._now = self._now.kids[-1]
+            self._now = self._now.parts[-1]  # type: ignore[assignment]
 
     def handle_startendtag(self, tag: str, attrs: Any) -> None:
-        node = _Node(tag, {name: value or "" for name, value in reversed(attrs)}, self._at(), self._now)
-        node.end = node.start + len(self.get_starttag_text() or "")
-        self._now.kids.append(node)
+        line, column = self.getpos()
+        values = {name: (value or "").strip() for name, value in reversed(attrs)}
+        self._now.parts.append(_Node(tag, values, self._lines[line - 1] + column, self._now))
 
     def handle_endtag(self, tag: str) -> None:
         for node in self._now.up():
             if node.tag == tag and node.parent:
-                node.end = self._source.index(">", self._at()) + 1
                 self._now = node.parent
                 return
 
     def handle_data(self, data: str) -> None:
-        self._now.words.append(data)
+        self._now.parts.append(data)
 
 
 @functools.lru_cache(maxsize=None)
@@ -317,96 +322,126 @@ def _geometry(tools: Path) -> Callable[..., Any]:
     return call
 
 
-def _numbers(value: str) -> Tuple[float, ...]:
-    found = tuple(float(n) for n in re.findall(r"\d*\.?\d+", value))
+def _dashes(value: str) -> Optional[Tuple[float, ...]]:
+    """점선의 값. 실선이면 빈 것, 수로 읽지 못하면 None."""
+    parts = [] if value in ("", "none") else re.split(r"\s*,\s*|\s+", value)
+    if not all(_NUMBER.fullmatch(part) for part in parts):
+        return None
+    found = tuple(float(part) for part in parts)
     return found if any(found) else ()
 
 
-def _hides(node: _Node) -> List[str]:
-    """이 요소의 속성 가운데 자신이나 안쪽을 안 보이게 하는 것."""
-    found = [f'{name}="{node.attrs[name]}"' for name, value in (("display", "none"), ("visibility", "hidden"))
-             if node.attrs.get(name, "").strip().lower() == value]
-    for name in ("opacity", "fill-opacity", "stroke-opacity"):
-        if name in node.attrs and not _numbers(node.attrs[name]):
-            found.append(f'{name}="{node.attrs[name]}"')
-    return found
-
-
-def _css_reasons(tree: _Node, groups: Sequence[_Node]) -> List[str]:
-    """상자나 연결의 모양을 바꿀 만한 CSS 규칙. 값은 해석하지 않고 규칙이 있다는 것만 짚는다."""
-    above = {node for group in groups for node in group.up() if node.tag and node is not group}
-    tags = _READABLE | {node.tag for node in above} | {"*"}
-    classes = {name for node in above for name in node.attrs.get("class", "").split()}
-    css = re.sub(r"/\*.*?\*/", "", "\n".join(n.said() for n in tree.walk() if n.tag == "style"), flags=re.S)
-    reasons = []
-    for selectors, body in re.findall(r"([^{}]*)\{([^{}]*)\}", css):
-        styled = _STYLED.search(body)
-        if not styled:
+def _declarations(css: str) -> Iterator[Tuple[List[str], str]]:
+    """CSS 의 선언마다 (감싼 머리들, `이름:값`). 괄호와 따옴표 안은 지운다."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r""""(\\.|[^"\\])*"|'(\\.|[^'\\])*'""", '""', css, flags=re.S)
+    count = 1
+    while count:
+        css, count = re.subn(r"\([^()]+\)", "()", css)
+    heads: List[str] = []
+    for text, mark in re.findall(r"([^{};]*)([{};]|$)", css):
+        if mark == "{":
+            heads.append(text.strip())
             continue
-        written = selectors.rsplit(";", 1)[-1].strip()
-        for selector in re.sub(r"\[[^\]]*\]", "[]", written).split(","):
-            last = re.split(r"[\s>+~]+", selector.strip())[-1]
-            tag = re.match(r"[\w*-]*", last).group().lower()  # type: ignore[union-attr]
-            if last and "::" not in last and (not tag or tag in tags) and set(re.findall(r"\.([\w-]+)", last)) <= classes:
-                reasons.append(f"CSS 규칙 `{written}` 의 {styled.group(1) or styled.group(2)}")
-                break
-    return reasons
+        name, colon, value = text.partition(":")
+        if colon:
+            yield list(heads), f"{name.strip().lower()}:{re.sub(r'!.*', '', value).strip().lower()}"
+        if mark == "}" and heads:
+            heads.pop()
 
 
-def _shape_reasons(group: _Node, name: str) -> List[str]:
-    """이 묶음의 모양을 속성만으로 읽을 수 없게 하는 것."""
-    reasons = []
-    for node in list(group.up())[1:]:
-        moved = ["transform"] if "transform" in node.attrs else []
-        styled = [f'style="{node.attrs["style"]}"'] if _STYLED.search(node.attrs.get("style", "")) else []
-        reasons += [f"{name}: 감싼 <{node.tag}> 의 속성 {one}" for one in moved + styled + _hides(node)]
-        if node.tag == "svg" and any(outer.tag == "svg" for outer in list(node.up())[1:]):
-            reasons.append(f"{name}: 안쪽 <svg> 에 있다")
-    for node in group.walk():
-        if node.tag not in _READABLE:
-            reasons.append(f"{name}: 묶음 안의 <{node.tag}>")
-        plain = [key for key in ("transform", "class", "style") if key in node.attrs]
-        reasons += [f"{name}: <{node.tag}> 의 속성 {one}" for one in plain + _hides(node)]
-        if node.tag == "text" and node.given("fill").lower() in ("none", "transparent"):
-            reasons.append(f"{name}: <text> 의 fill 이 비어 글이 보이지 않는다")
-    return reasons
+def _reaches(selector: str, node: _Node) -> bool:
+    """선택자의 끝 조각이 이 요소를 가리킬 수 있는가. 조상과 의사 클래스는 맞는 것으로 친다."""
+    last = re.split(r"[\s>+~]+", re.sub(r"\[[^\]]*\]", "", selector).strip())[-1]
+    tag = re.match(r"[\w*-]*", last).group().lower()  # type: ignore[union-attr]
+    return bool(last) and "::" not in last and tag in ("", "*", node.tag) \
+        and set(re.findall(r"\.([\w-]+)", last)) <= set(node.attrs.get("class", "").split()) \
+        and set(re.findall(r"#([\w-]+)", last)) <= {node.attrs.get("id", "")}
+
+
+def _css_reasons(css: str, inside: Sequence[_Node], around: Sequence[_Node]) -> Iterator[str]:
+    """그림에 닿는 CSS 가운데 그림을 바꿀지 모르는 것. 값은 해석하지 않는다."""
+    for heads, declaration in _declarations(css):
+        rules = [head for head in heads if not head.startswith("@")]
+        if not rules or any("keyframes" in head for head in heads) or re.fullmatch(_PLAIN_CSS, declaration):
+            continue
+        reached = list(inside) + ([] if re.fullmatch(_PAGE_CSS, declaration) else list(around))
+        if any(_reaches(selector, node) for selector in rules[-1].split(",") for node in reached):
+            yield f"CSS 규칙 `{rules[-1]}` 의 {declaration}"
+
+
+def _unknown(node: _Node, known: Dict[str, FrozenSet[str]]) -> List[str]:
+    """이 요소에서 읽을 줄 모르는 것."""
+    if node.tag not in known:
+        return [f"읽지 않는 요소 <{node.tag}>"]
+    found = [f'<{node.tag}> 의 읽지 않는 속성 {name}="{value}"' for name, value in node.attrs.items()
+             if name not in known[node.tag] and not _ANYWHERE.fullmatch(name)]
+    styles = [declaration for _, declaration in _declarations(node.attrs.get("style", ""))]
+    if node.tag == "svg":
+        styles += [f"{name}:{node.attrs[name]}" for name in ("width", "height") if name in node.attrs]
+    elif node.tag in _INSIDE:
+        whole = ("width", "height") if node.tag == "rect" and "stroke" not in node.attrs else ()  # 바탕에 까는 것
+        found += [f'<{node.tag}> 의 {name}="{value}" 를 수로 읽지 못했다' for name, value in node.attrs.items()
+                  if name in _NUMERIC and not _NUMBER.fullmatch(value) and not (name in whole and value == "100%")]
+        if _dashes(node.attrs.get("stroke-dasharray", "")) is None:
+            found.append(f'<{node.tag}> 의 stroke-dasharray="{node.attrs["stroke-dasharray"]}" 를 수로 읽지 못했다')
+    return found + [f"<{node.tag}> 의 {one}" for one in styles if not re.fullmatch(f"{_PLAIN_CSS}|{_PAGE_CSS}", one)]
+
+
+def _unseen(node: _Node, name: str) -> List[str]:
+    """글이나 선을 안 보이게 하는 속성."""
+    paint, size = ("fill", "font-size") if node.tag in ("text", "tspan") else ("stroke", "stroke-width")
+    found = [paint] if node.attrs.get(paint, "").lower() in ("none", "transparent") else []
+    found += [key for key in (size, "opacity", paint + "-opacity") if key in node.attrs and float(node.attrs[key]) <= 0]
+    return [f'{name}: <{node.tag}> 의 {key}="{node.attrs[key]}" 라 보이지 않는다' for key in found]
+
+
+def _runs(text: _Node) -> Iterator[Tuple[str, float, float]]:
+    """`<text>` 의 글 조각마다 (글, 기준점의 x, y). 앞 조각의 너비는 세지 않는다."""
+    at = {"x": 0.0, "y": 0.0}
+
+    def read(node: _Node) -> Iterator[Tuple[str, float, float]]:
+        for key in at:
+            at[key] = float(node.attrs.get(key, at[key])) + float(node.attrs.get("d" + key, 0))
+        for part in node.parts:
+            if isinstance(part, str):
+                yield part, at["x"], at["y"]
+            elif part.tag == "tspan":
+                yield from read(part)
+    return read(text)
+
+
+def _said(group: _Node, part: Optional[str] = None) -> str:
+    """묶음 안에 보이는 글. `part` 를 주면 그 `data-part` 의 것만."""
+    return "".join(words for node in group.walk() if node.tag == "text" and part in (None, node.attrs.get("data-part"))
+                   for words, _, _ in _runs(node))
+
+
+def _words_outside(group: _Node, area: Tuple[float, float, float, float]) -> List[str]:
+    """이 묶음의 글 가운데 기준점이 `area` 밖에 있는 것."""
+    return [f"{words.strip()} (x={x:g}, y={y:g})" for node in group.walk() if node.tag == "text"
+            for words, x, y in _runs(node)
+            if words.strip() and not (area[0] <= x <= area[2] and area[1] <= y <= area[3])]
 
 
 def _state(kind: str, group: _Node, shape: _Node, name: str, faults: List[str]) -> str:
     """표시한 상태. 실제 선의 모양이 그것과 다르면 `faults` 에 적는다."""
     state = group.attrs.get("data-state", "")
+    dashes = shape.attrs.get("stroke-dasharray", "")
     if (kind, state) not in DASHES:
         faults.append(f"{name}: 모르는 data-state `{state}`")
-    elif _numbers(shape.given("stroke-dasharray")) != DASHES[kind, state]:
-        faults.append(f"{name}: data-state 는 {state} 인데 선의 stroke-dasharray 가 "
-                      f"`{shape.given('stroke-dasharray')}` 다")
+    elif _dashes(dashes) != DASHES[kind, state]:
+        faults.append(f"{name}: data-state 는 {state} 인데 선의 stroke-dasharray 가 `{dashes}` 다")
     return state
 
 
 def _canvas(svg: _Node) -> Optional[Tuple[float, float, float, float]]:
     """그림에서 보이는 자리(왼쪽, 위, 오른쪽, 아래). `viewBox` 를 읽지 못하면 None."""
     try:
-        x, y, width, height = (float(n) for n in re.split(r"[\s,]+", svg.attrs.get("viewbox", "").strip()))
+        x, y, width, height = (float(n) for n in re.split(r"[\s,]+", svg.attrs.get("viewbox", "")))
     except ValueError:
         return None
     return x, y, x + width, y + height
-
-
-def _words_outside(group: _Node, area: Tuple[float, float, float, float]) -> List[str]:
-    """이 묶음의 글 가운데 기준점이 `area` 밖에 있는 것. 자리를 숫자로 읽지 못한 것도 넣는다."""
-    found = []
-    for node in group.walk():
-        words = "".join(node.words).strip()
-        if node.tag not in ("text", "tspan") or not words:
-            continue
-        x, y = node.given("x") or "0", node.given("y") or "0"
-        try:
-            inside = area[0] <= float(x) <= area[2] and area[1] <= float(y) <= area[3]
-        except ValueError:
-            inside = False
-        if not inside:
-            found.append(f"{words} (x={x}, y={y})")
-    return found
 
 
 def read_drawing(source: str, tools: Path) -> Drawing:
@@ -417,10 +452,10 @@ def read_drawing(source: str, tools: Path) -> Drawing:
     if len(outer) != 1:
         raise Unreadable(CAUSE_DRAWING, [f"바깥 <svg> 가 하나여야 하는데 {len(outer)}개다"])
     svg = outer[0]
-    painted = [n for n in svg.walk() if not any(up.tag in _UNPAINTED for up in n.up())]
+    around = [n for n in svg.up() if n.tag]
+    painted = [n for n in svg.walk() if n is not svg and not any(up.tag in _UNPAINTED for up in n.up())]
 
     marked: List[Tuple[str, str, _Node]] = []  # (종류, 부르는 이름, 묶음)
-    faults: List[str] = []
     for node in painted:
         if node.tag != "g":
             continue
@@ -430,51 +465,54 @@ def read_drawing(source: str, tools: Path) -> Drawing:
             marked.append(("link", f"연결 {node.attrs.get('data-from')} → {node.attrs.get('data-to')}", node))
         elif node.attrs.get("data-part") in ("title", "legend"):
             marked.append(("note", "제목" if node.attrs["data-part"] == "title" else "범례", node))
-    held: Set[_Node] = {group for _, _, group in marked}
-    faults += [f"{name}: 다른 묶음 안에 있다" for _, name, group in marked if held & set(list(group.up())[1:])]
+    names = {group: name for _, name, group in marked}
+    faults = [f"{name}: 다른 묶음 안에 있다" for _, name, group in marked if any(up in names for up in list(group.up())[1:])]
 
-    shapes = [(name, group) for kind, name, group in marked if kind != "note"]
-    reasons = [reason for name, group in shapes for reason in _shape_reasons(group, name)]
-    reasons += _css_reasons(tree, [group for _, group in shapes])
-    loose = [n for n in painted if not held & set(n.up())]
-    reasons += [f"묶음 밖에 <{n.tag}> 가 있다" for n in loose if n.tag in ("use", "foreignobject")]
     canvas = _canvas(svg)
-    if canvas is None:
-        raise Unreadable(CAUSE_DRAWING, reasons + ["바깥 <svg> 의 viewBox 를 읽지 못했다"])
+    reasons = [] if canvas else ["바깥 <svg> 의 viewBox 를 읽지 못했다"]
+    reasons += [one for node in around for one in _unknown(node, _AROUND)]
+    reasons += [f"{next((names[up] for up in node.up() if up in names), '묶음 밖')}: {one}"
+                for node in painted for one in _unknown(node, _INSIDE)]
+    reasons += _css_reasons("\n".join(n.own_words() for n in tree.walk() if n.tag == "style"), painted, around)
+    if reasons or canvas is None:
+        raise Unreadable(CAUSE_DRAWING, list(dict.fromkeys(reasons)))
 
-    def part(node: _Node) -> str:
-        return source[node.start:node.end]
+    # 여기부터는 읽을 줄 아는 요소와 속성만 있다. 모양은 요소마다 제 속성으로 다 적혀 있어 하나씩 넘겨도 된다
+    borders: Dict[_Node, Any] = {}  # 60×40 이상의 테두리 → verify_geometry 의 Rect
+    arrows: Dict[_Node, Tuple[str, Any]] = {}  # 화살촉이 있는 선 → (부르는 이름, 선분들)
+    for node in painted:
+        markup = "<" + node.tag + "".join(f' {key}="{html.escape(value)}"' for key, value in node.attrs.items()) + "/>"
+        if node.tag == "rect":
+            borders.update((node, rect) for rect in call("stroked_nodes", markup))
+        elif node.tag in ("path", "line"):
+            arrows.update((node, (label, segments)) for _, label, segments, _ in call("connectors", markup))
 
     boxes: List[Box] = []
-    borders: List[Tuple[Any, str]] = []  # (verify_geometry 의 Rect, 상자 id)
+    owners: List[Tuple[Any, str]] = []  # (테두리, 상자 id)
     for kind, name, group in marked:
         if kind != "box":
             continue
         box_id = group.attrs["data-object-id"]
-        rects = [(node, call("stroked_nodes", part(node))) for node in group.walk() if node.tag == "rect"]
-        rects = [(node, found[0]) for node, found in rects if found]
-        texts = {key: "".join(n.said() for n in group.walk() if n.tag == "text" and n.attrs.get("data-part") == key)
-                 for key in ("name", "stack")}
-        rest = "".join(n.said() for n in group.walk()
-                       if n.tag == "text" and n.attrs.get("data-part") not in ("name", "stack")).strip()
-        if rest:
-            faults.append(f"{name}: 이름도 스택도 아닌 글이 있다: {rest}")
-        if call("connectors", part(group)):
-            faults.append(f"{name}: 묶음 안에 화살표가 있다")
+        inner = list(group.walk())
+        rects = [node for node in inner if node in borders]
+        reasons += [one for node in inner if node.tag in ("text", "tspan") or node in borders for one in _unseen(node, name)]
+        rest = [_said(node).strip() for node in inner if node.tag == "text" and node.attrs.get("data-part") not in ("name", "stack")]
+        faults += [f"{name}: 이름도 스택도 아닌 글이 있다: {words}" for words in rest if words]
+        faults += [f"{name}: 묶음 안에 화살표가 있다" for node in inner if node in arrows]
         if len(rects) != 1:
             faults.append(f"{name}: 60×40 이상의 테두리가 하나여야 하는데 {len(rects)}개다")
-        for _, border in rects:
+        for border in (borders[node] for node in rects):
             edges = border.x, border.y, border.right, border.bottom
             if edges[0] < canvas[0] or edges[1] < canvas[1] or edges[2] > canvas[2] or edges[3] > canvas[3]:
                 faults.append(f"{name}: 테두리 {border!r} 가 그림 밖으로 나간다")
             faults += [f"{name}: 글이 테두리 밖에 있다: {one}" for one in _words_outside(group, edges)]
-        borders += [(found, box_id) for _, found in rects]
-        state = _state("box", group, rects[0][0], name, faults) if rects else group.attrs.get("data-state", "")
-        boxes.append(Box(box_id, texts["name"], texts["stack"], state))
+            owners.append((border, box_id))
+        state = _state("box", group, rects[0], name, faults) if rects else group.attrs.get("data-state", "")
+        boxes.append(Box(box_id, _said(group, "name"), _said(group, "stack"), state))
 
     def touching(x: float, y: float) -> Optional[str]:
-        near = call("end_node", x, y, [rect for rect, _ in borders])
-        return next((box_id for rect, box_id in borders if rect is near), None)
+        near = call("end_node", x, y, [rect for rect, _ in owners])
+        return next((box_id for rect, box_id in owners if rect is near), None)
 
     ids = {n.attrs["id"] for n in svg.walk() if n.tag == "marker" and "id" in n.attrs}
     links: List[Link] = []
@@ -482,23 +520,23 @@ def read_drawing(source: str, tools: Path) -> Drawing:
         if kind != "link":
             continue
         ends = group.attrs.get("data-from", ""), group.attrs.get("data-to", "")
-        text = "".join(n.said() for n in group.walk() if n.tag == "text")
+        inner = list(group.walk())
+        reasons += [one for node in inner if node.tag in ("text", "tspan", "path", "line") for one in _unseen(node, name)]
         faults += [f"{name}: 글이 그림 밖에 있다: {one}" for one in _words_outside(group, canvas)]
-        lines = [n for n in group.walk() if n.tag in ("path", "line")]
-        arrows = call("connectors", part(group))
+        faults += [f"{name}: 묶음 안에 테두리 상자가 있다" for node in inner if node in borders]
+        lines = [node for node in inner if node.tag in ("path", "line")]
         state = group.attrs.get("data-state", "")
-        if call("stroked_nodes", part(group)):
-            faults.append(f"{name}: 묶음 안에 테두리 상자가 있다")
-        if len(lines) != 1 or len(arrows) != 1:
-            faults.append(f"{name}: 화살촉이 있는 선이 하나여야 하는데 선 {len(lines)}개, 화살촉이 있는 선 {len(arrows)}개다")
+        if len(lines) != 1 or lines[0] not in arrows:
+            faults.append(f"{name}: 화살촉이 있는 선이 하나여야 하는데 선 {len(lines)}개, "
+                          f"화살촉이 있는 선 {sum(node in arrows for node in lines)}개다")
         else:
-            line, segments = lines[0], arrows[0][2]
+            line, segments = lines[0], arrows[lines[0]][1]
             state = _state("link", group, line, name, faults)
-            if line.given("stroke").lower() in ("", "none", "transparent") or line.given("stroke-width") in ("0", "0px"):
+            if "stroke" not in line.attrs:
                 reasons.append(f"{name}: 선에 stroke 가 없어 보이지 않는다")
-            if line.given("marker-start") not in ("", "none"):
+            if line.attrs.get("marker-start", "none") not in ("", "none"):
                 faults.append(f"{name}: 시작 쪽에 화살촉이 있다")
-            head = re.fullmatch(r"url\([\"']?#(.+?)[\"']?\)", line.given("marker-end"))
+            head = re.fullmatch(r"url\([\"']?#(.+?)[\"']?\)", line.attrs.get("marker-end", ""))
             if not head or head.group(1) not in ids:
                 faults.append(f"{name}: marker-end 가 가리키는 화살촉이 없다")
             if segments is None:
@@ -507,21 +545,16 @@ def read_drawing(source: str, tools: Path) -> Drawing:
                 touched = touching(*segments[0][1:3]), touching(*segments[-1][3:5])
                 if touched != ends:
                     faults.append(f"{name}: 선이 실제로 닿는 상자는 {touched[0] or '없음'} → {touched[1] or '없음'} 이다")
-        links.append(Link(ends[0], ends[1], text, state))
+        links.append(Link(ends[0], ends[1], _said(group), state))
 
     for kind, name, group in marked:
-        if kind == "note":
-            for _, label, segments, _ in call("connectors", part(group)):
-                if segments and (touching(*segments[0][1:3]) or touching(*segments[-1][3:5])):
-                    faults.append(f"{name}: 선이 상자에 닿는다: {label}")
-    faults += [f"묶음 밖에 글이 있다: {n.said().strip()}" for n in loose if n.tag == "text" and n.said().strip()]
-    outside, at = "", svg.start
-    for group in (g for _, _, g in marked if not held & set(list(g.up())[1:])):
-        outside += source[at:group.start]
-        at = group.end
-    outside += source[at:svg.end]
-    faults += [f"묶음 밖에 테두리 상자가 있다: {rect!r}" for rect in call("stroked_nodes", outside)]
-    faults += [f"묶음 밖에 화살표가 있다: {label}" for _, label, _, _ in call("connectors", outside)]
+        for label, segments in (arrows[node] for node in group.walk() if kind == "note" and node in arrows):
+            if segments and (touching(*segments[0][1:3]) or touching(*segments[-1][3:5])):
+                faults.append(f"{name}: 선이 상자에 닿는다: {label}")
+    loose = [node for node in painted if not any(up in names for up in node.up())]
+    faults += [f"묶음 밖에 글이 있다: {_said(n).strip()}" for n in loose if n.tag == "text" and _said(n).strip()]
+    faults += [f"묶음 밖에 테두리 상자가 있다: {borders[n]!r}" for n in loose if n in borders]
+    faults += [f"묶음 밖에 화살표가 있다: {arrows[n][0]}" for n in loose if n in arrows]
     if reasons:
         raise Unreadable(CAUSE_DRAWING, list(dict.fromkeys(reasons)))
     return Drawing(tuple(boxes), tuple(links), tuple(faults))

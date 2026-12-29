@@ -233,6 +233,21 @@ def shape(attrs):
     return r'(<g data-from="web" data-to="login")', attrs + r"\1"
 
 
+def css(rule):
+    """페이지의 CSS 끝에 더할 규칙."""
+    return "(</style>)", rule + r"\1"
+
+
+def on_name(attrs):
+    """로그인 상자의 이름 글에 더할 속성."""
+    return r'(<text )(data-part="name"[^>]*>로그인)', rf"\1{attrs} \2"
+
+
+def name_as(markup):
+    """로그인 상자의 이름을 감싼 꼴."""
+    return ">로그인<", f">{markup}<"
+
+
 # (이름, 찾을 정규식, 바꿀 글, 짚은 줄에 있어야 할 글). 정규식은 HTML 과 SVG 에서 저마다 정확히 한 번 맞아야 한다
 DIFFERENT = (
     ("상자 빼기", r'(?s)<g data-object-id="login".*?</g>', "", "login"),
@@ -276,6 +291,13 @@ DIFFERENT = (
     ("이름이 다른 상자 안에 보임", 'data-part="name" x="96" y="340"', 'data-part="name" x="608" y="334"', "login"),
     ("상자가 그림 밖으로 잘림", 'viewBox="0 0 960 464"', 'viewBox="0 0 960 290"', "store"),
     ("연결 글이 그림 밖에 있음", r'x="\d+" y="\d+"([^>]*>조회한다<)', r'x="2000" y="10"\1', "api → store"),
+    ("글의 차례가 바뀌어 보임", ">조회한다<", ">조<tspan>한다</tspan>회<", "조한다회"),
+    ("이름을 dy 로 테두리 밖에 둠", *on_name('dy="60"'), "login"),
+    ("나눈 줄이 dy 로 테두리를 넘음", ">PostgreSQL<", '>Postgre<tspan dy="16">S</tspan><tspan dy="16">QL</tspan><', "QL"),
+    ("같은 id 의 상자 둘", r'(?s)(<g data-object-id="login".*?</g>)', r"\1\1", "2개"),
+    ("상자 묶음 안의 화살표", r'(>로그인</text>)', r'\1<path d="M 40,310 H 90" stroke="#000" marker-end="url(#a)"/>', "login"),
+    ("연결 묶음 안의 테두리", r'(<path d="M 608,176 V 304")',
+     r'<rect x="700" y="220" width="80" height="40" stroke="#000" fill="none"/>\1', "worker → store"),
     ("상자를 범례에 숨김", r'(<g data-part="legend">)', r'\1<g data-object-id="ghost" data-state="built"></g>', "ghost"),
 )
 UNREADABLE = (  # 그림의 꼴 때문에 읽지 않는 것
@@ -293,6 +315,33 @@ UNREADABLE = (  # 그림의 꼴 때문에 읽지 않는 것
     ("visibility", 'data-object-id="login"', 'visibility="hidden" data-object-id="login"', "visibility"),
     ("보이지 않는 선", r'(M 608,176 V 304"[^>]*?) stroke="[^"]*"', r'\1 stroke="none"', "stroke"),
     ("모르는 요소", r'(>로그인</text>)', r'\1<circle cx="1" cy="1" r="1"/>', "circle"),
+    ("visibility=collapse", *on_name('visibility="collapse"'), "visibility"),
+    ("크기 0 글자", r'(<text data-part="name"[^>]*?) font-size="12"([^>]*>로그인)', r'\1 font-size="0.0"\2', "font-size"),
+    ("칠이 없는 글", r'(<text data-part="name"[^>]*?) fill="[^"]*"([^>]*>로그인)', r'\1 fill="none"\2', "fill"),
+    ("칠이 없는 tspan", *name_as('<tspan fill="none">로그인</tspan>'), "fill"),
+    ("투명한 tspan", *name_as('<tspan fill="transparent">로그인</tspan>'), "fill"),
+    ("투명한 테두리", r'(<rect data-part="border" x="800"[^>]*?) stroke-width="1.2"', r'\1 stroke-opacity="0"', "stroke-opacity"),
+    ("굵기 0 인 선", r'(M 608,176 V 304"[^>]*?) stroke-width="1.2"', r'\1 stroke-width="0.0"', "stroke-width"),
+    ("상자 묶음의 clip-path", 'data-object-id="login"', 'clip-path="url(#none)" data-object-id="login"', "clip-path"),
+    ("조상의 mask", r'(?s)(<g data-object-id="login".*?</g>)', r'<g mask="url(#none)">\1</g>', "mask"),
+    ("수가 아닌 dy", *on_name('dy="1.2em"'), "dy"),
+    ("수가 아닌 점선", r'(<rect data-part="border" x="800"[^>]*?) stroke-dasharray="8 4"', r'\1 stroke-dasharray="8% 4"',
+     "stroke-dasharray"),
+    ("CSS 의 상자 크기", *css("svg g rect { width: 5px }"), "width"),
+    ("CSS 의 글자 크기", *css("text { font-size: 0 }"), "font-size"),
+    ("CSS 의 font", *css("svg text { font: 0/0 a }"), "font"),
+    ("CSS 의 :not", *css("svg rect:not(.mask) { stroke-dasharray: 5 4 }"), "stroke-dasharray"),
+    ("CSS 의 :nth-child", *css("svg path:nth-child(2n + 1) { stroke-dasharray: 5 4 }"), "stroke-dasharray"),
+    ("CSS 의 :is", *css("svg :is(.a, *) { display: none }"), "display"),
+    ("겹쳐 적은 CSS", *css("svg { rect { margin: 0 } opacity: 0; }"), "opacity"),
+    ("CSS 로 그림을 숨김", *css("@media screen { svg { display: none } }"), "display"),
+    ("바깥 svg 의 style", "<svg ", '<svg style="visibility: hidden" ', "visibility"),
+    ("묶음 밖의 polyline 화살표", *shape('<polyline points="416,300 500,300" stroke="#000" marker-end="url(#a)"/>'), "polyline"),
+    ("묶음 밖에서 물려받은 stroke", *shape('<g stroke="#000"><rect x="720" y="300" width="128" height="64"/></g>'), "stroke"),
+    ("묶음 밖의 style", *shape('<rect style="stroke:#000" x="720" y="300" width="128" height="64"/>'), "style"),
+    ("묶음 밖의 class", *shape('<path class="spoke" d="M 416,300 H 500" stroke="#000" marker-end="url(#a)"/>'), "class"),
+    ("묶음 밖의 transform", *shape('<path transform="rotate(0)" d="M 416,300 H 500" stroke="#000" marker-end="url(#a)"/>'),
+     "transform"),
     ("viewBox 가 없음", ' viewBox="0 0 960 464"', "", "viewBox"),
     ("바깥 svg 둘", r"(</svg>)", r'\1<svg viewBox="0 0 1 1"></svg>', "svg"),
 )
@@ -301,9 +350,12 @@ SAME = (  # 달라 보여도 같은 그림이다
     ("글의 줄바꿈 자리", ">조회한다<", "><tspan>조회</tspan>\n<tspan>한다</tspan><"),
     ("글의 자리를 tspan 에 적음", r'(<text data-part="name") x="608" y="334"([^>]*>)저장소<',
      r'\1\2<tspan x="608" y="334">저장소</tspan><'),
+    ("글 가운데의 tspan", ">PostgreSQL<", '>Postgre<tspan font-weight="600">S</tspan>QL<'),
+    ("dy 로 나눈 줄", ">PostgreSQL<", '>Postgre<tspan x="608" dy="10">SQL</tspan><'),
     ("쉼표로 적은 점선", r'(<rect data-part="border" x="800"[^>]*?) stroke-dasharray="8 4"', r'\1 stroke-dasharray="8,4"'),
     ("12px 안의 틈", "M 608,176 V 304", "M 608,176 V 294"),
     ("상관없는 CSS", r"(</style>)", r"svg { display: block } .note { opacity: 0 } h1 { fill: red } p::before { opacity: 0 }\1"),
+    ("다른 요소의 CSS", *css(".card:not(.x) { opacity: 0 } #none { display: none } @keyframes k { 50% { opacity: 0 } }")),
     ("감싼 요소의 상관없는 style", r"<svg ", '<svg style="max-width: 100%" '),
     ("화살촉 없는 장식 선", *shape('<line x1="0" y1="80" x2="960" y2="80" stroke="#ccc"/>')),
 )
@@ -380,6 +432,40 @@ class Drawing(unittest.TestCase):
         found = points(self.check()[1])
         self.assertTrue(found)
         self.assertEqual([p for p in found if "ghost" not in p], [])
+
+    def test_page_that_hides_the_drawing(self):
+        """HTML 에서 그림을 감싼 요소가 그림을 숨긴다."""
+        path = self.files[0]
+        original = path.read_text(encoding="utf-8")
+        for name, old, new, needle in (
+                ("hidden", '<div class="frame">', '<div class="frame" hidden>', "hidden"),
+                ("모르는 요소", '<div class="frame">', '<details class="frame">', "details"),
+                ("body 의 CSS", "</style>", "body { visibility: hidden }</style>", "visibility"),
+                ("감싼 칸의 높이", "</style>", ".frame { height: 0; overflow: hidden }</style>", "height")):
+            with self.subTest(name):
+                path.write_text(swap(original, old, new), encoding="utf-8")
+                code, out, _ = self.check()
+                self.assertEqual((code, out.splitlines()[2]), (1, "그림: 견주지 못함"), out)
+                self.assertTrue([p for p in points(out) if needle in p], out)
+
+    def test_planned_box_that_was_built(self):
+        """목록에서는 「있음」 이 됐는데 「앞으로」 로 그린 옛 그림이 남았다."""
+        text = self.md.read_text(encoding="utf-8")
+        text = swap(swap(text, ":::planned", ""), "· notify · 앞으로 ·", "· notify · 있음 ·")
+        self.md.write_text(text, encoding="utf-8")
+        code, out, _ = self.check()
+        self.assertEqual((code, out.splitlines()[2]), (0, "그림: 다름"), out)
+        self.assertTrue([p for p in points(out) if "notify" in p and "상태" in p], out)
+
+    def test_module_file_finds_its_drawing(self):
+        inner = self.folder / "modules/store.md"
+        inner.parent.mkdir()
+        shutil.copy(self.md, inner)
+        for path in self.files:
+            shutil.copy(path, path.with_name("store" + path.suffix))
+            path.unlink()
+        code, out, _ = run("check", inner, "--diagram-design", self.tools)
+        self.assertEqual((code, out.splitlines()[2]), (0, "그림: 같음"), out)
 
     def test_changed_list_makes_the_old_drawing_different(self):
         self.md.write_text(self.md.read_text(encoding="utf-8").replace("PostgreSQL", "MySQL"), encoding="utf-8")
