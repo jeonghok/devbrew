@@ -56,7 +56,7 @@
 
 ## 테스트할 자리
 
-설계에 이 절이 없어 여기에 둔다(`docs/testing.md`).
+설계의 같은 절과 같은 표다. 사용자가 2026-12-29 에 승인했다.
 
 | 자리 | 확인할 동작 | 잡는 것 · 못 잡는 것 | 테스트 파일 |
 |---|---|---|---|
@@ -323,7 +323,7 @@ AC1 의 설치본 쪽을 맡고, Task 9 가 규칙 파일을 커밋할 수 있�
 
 **Files:** Create: `docs/north-star/map.md` · `docs/north-star/diagrams/map.html` · `docs/north-star/diagrams/map.svg` · `docs/north-star/modules/quality-gates.md` 와 그 그림 둘 · `.claude/rules/north-star/project.md` · 약속이 있는 모듈의 `.claude/rules/north-star/<id>.md`
 
-- [ ] **Step 1:** 이 작업 폴더에서 설치본으로 `/north-star:map` 을 불러(세션을 새로 띄워 `--plugin-dir <Task 8 의 설치 폴더>`) 전체 지도와 `project.md` 를 만든다. 손으로 써서 대신하지 않는다. skill 의 글이 모자라 잘못 나오면 결과가 아니라 글을 고치고 다시 부른다. 끝난 뒤 `git log` 에 묻지 않은 커밋이 없는지 본다.
+- [ ] **Step 1:** 이 작업 폴더에서 설치본으로 `/north-star:map` 을 불러(세션을 새로 띄워 `--plugin-dir <Task 8 의 설치 폴더> --permission-mode auto`) 전체 지도와 `project.md` 를 만든다. 손으로 써서 대신하지 않는다. skill 의 글이 모자라 잘못 나오면 결과가 아니라 글을 고치고 다시 부른다. 끝난 뒤 `git log` 에 묻지 않은 커밋이 없는지 본다.
 - [ ] **Step 2:** 안쪽 그림은 `quality-gates` 하나를 그린다. 범위가 한 플러그인 안이고 이 PR 이 거의 고치지 않아 두 세션 견줌(Task 11)에도 쓸 수 있다.
 - [ ] **Step 3:** 있는 연결마다 근거(파일과 줄)를 보고 폴더의 `map-evidence.md` 에 한 줄씩 적는다. 근거가 없는 연결은 뺀다.
 - [ ] **Step 4:** `map_check.py check` 가 두 파일에서 목록 「바름」 · 지문 「같음」 · 그림 「같음」 인지 본다. 두 목록을 Task 2 Step 6 의 방법으로 실제 Mermaid 로 그리고, SVG 를 열어 글자가 겹치지 않는지 눈으로 본다.
@@ -337,7 +337,7 @@ AC7 · AC8 · AC9 · AC10 · AC11 · AC12 · AC18 · AC19 · AC20 을 맡는다.
 **Files:** 레포에는 남기지 않는다. 결과는 보고 폴더의 `behavior.md` 에 적는다. skill 의 글을 고치면 그것만 커밋한다.
 
 - [ ] **Step 1:** `$TMPDIR` 에 작은 레포를 만든다. 파이썬 모듈 셋(`web` · `api` · `store`)과 그것에 맞는 지도 · 그림 · `project.md` · `api` 의 계약을 둔다. 지도에는 「앞으로」 와 「안 정함」 상자도 하나씩 둔다. 장면마다 `git clone --no-local` 로 새로 받아 쓴다. 실제 레포와 원격은 건드리지 않는다.
-- [ ] **Step 2:** 장면마다 `claude -p --plugin-dir <설치 폴더> --permission-mode acceptEdits --output-format stream-json --verbose --model <strong 등급의 모델> --effort <그 등급의 추론 강도>` 로 돈다. 셋씩 함께 돌린다. 플러그인을 끈 장면은 `--settings` 의 `enabledPlugins` 로 끄고, 첫 사건의 플러그인 목록에서 정말 꺼졌는지 본다. 이 방식에는 질문 창이 없으므로 「묻는다」 는 끝 글의 물음과 바뀌지 않은 파일로 본다.
+- [ ] **Step 2:** 장면마다 `claude -p --plugin-dir <설치 폴더> --permission-mode auto --output-format stream-json --verbose --model <strong 등급의 모델> --effort <그 등급의 추론 강도>` 로 돈다. 셋씩 함께 돌린다. `acceptEdits` 는 쓰지 않는다 — 그 모드에서는 허용 규칙을 붙여도 `.claude/rules/` 에 쓰기가 거절돼, 규칙 파일을 만드는 장면이 skill 과 상관없이 실패한다. 플러그인을 끈 장면은 `--settings` 의 `enabledPlugins` 로 끄고, 첫 사건의 플러그인 목록에서 정말 꺼졌는지 본다. 이 방식에는 질문 창이 없으므로 「묻는다」 는 끝 글의 물음과 바뀌지 않은 파일로 본다.
 
 | 장면 | 준비 | 보는 것 | AC |
 |---|---|---|---|
