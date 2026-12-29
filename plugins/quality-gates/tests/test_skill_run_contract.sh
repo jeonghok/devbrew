@@ -297,6 +297,25 @@ for what in none empty dir; do
   assert_eq "$rc $(part '## 판정' '## 지적')" "0 " "record_no_verdict($what): 기록은 끝까지 돌고 판정 절이 비었다"
   assert_contains "$err" "판정을 옮기지 못했다" "record_no_verdict($what): 판정이 없다고 알린다"
 done
+# 끝 표의 「결과」 칸 — 「판정」 칸에 넣을 값(verdict.out 의 마지막 줄)이 있으면 finished, 비었거나 공백뿐이면 「판정 없음」.
+result_cell() { sed -n 's/^결과 *//p' <<< "$out"; }
+seed_record; fill_record x "(없음)"; run_record
+assert_eq "$rc $(result_cell)" "0 finished" "record_result(verdict): 판정이 있으면 결과 칸은 finished 다"
+assert_not_contains "$out" "판정 없음" "record_result(verdict): 판정 없음이라고 하지 않는다"
+for what in none empty blank unreadable dir; do
+  [ "$what" = unreadable ] && [ "$(id -u)" = 0 ] && { echo "  SKIP: record_result(unreadable) — root 는 권한을 넘어 읽고 쓴다"; continue; }
+  seed_record
+  case "$what" in
+    none) rm -f "$RECD/verdict.out" ;;
+    empty) : > "$RECD/verdict.out" ;;
+    blank) printf 'verdict: clean\nqg: clean\n \t \n' > "$RECD/verdict.out" ;;
+    unreadable) chmod 000 "$RECD/verdict.out" ;;
+    dir) rm -f "$RECD/verdict.out"; mkdir "$RECD/verdict.out" ;;
+  esac
+  fill_record x "(없음)"; run_record
+  assert_eq "$rc $(result_cell)" "0 판정 없음" "record_result($what): 판정이 없으면 결과 칸은 「판정 없음」 이다"
+  assert_not_contains "$out" "finished" "record_result($what): finished 라고 하지 않는다"
+done
 # git 밖
 mkdir -p "$RR/nogit"
 out="$(cd "$RR/nogit" && GIT_CEILING_DIRECTORIES="$RR" bash "$QGP/scripts/run_record.sh" --session "$SID" --synth "" 3</dev/null 2>&1 </dev/null)"; rc=$?

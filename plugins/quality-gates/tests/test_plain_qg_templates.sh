@@ -33,7 +33,8 @@ for f in "$S" "$REC"; do
   assert_file_absent "$f" 'Quality Gates — Complete' "AC6: 옛 완료 표 제목이 없다($(basename "$f"))"
   assert_file_absent "$f" "^printf 'Verdict" "AC6: 옛 영어 칸 이름이 없다($(basename "$f"))"
 done
-assert_file_grep "$REC" "^printf '판정\\\\t%s\\\\n결과\\\\tfinished\\\\n'" "AC6 · R15: 완료 표 칸 이름이 한국어이고 결과 칸은 finished 다"
+assert_file_grep "$REC" "^printf '판정\\\\t%s\\\\n결과\\\\t%s\\\\n' \"\\\$LAST\" \"\\\$OUTCOME\"" "AC6 · R15: 완료 표 칸 이름이 한국어다"
+assert_file_grep "$REC" '\*\[!\[:space:\]\]\*\) OUTCOME=finished ;;' "AC6 · R15: 판정이 있으면 결과 칸은 finished 다"
 # 완료 보고가 알릴 것 — 「The completion report tells the user」 로 여는 문장만 잘라 사실마다 짧게 잰다. 알리라는 말이 바뀌면 창이 비어 모두 실패한다.
 REP="$(grep -oE 'The completion report tells the user[^.]*\.' <<< "$SF" | head -1)"
 assert_contains "$REP" 'looked once and ended' "완료 보고가 한 번 보고 끝났다는 것을 알린다"

@@ -7,6 +7,8 @@
 # (codex/prompt.md 가 있을 때)만 쓴다. 두 글은 데이터다 — 풀거나 고치지 않고 받은 그대로 옮긴다.
 # 절의 차례와 뜻은 skills/quality-pipeline/references/state-file-format.md 에 있다.
 #
+# 끝 표의 「결과」 칸은 finished 다. 「판정」 칸에 넣는 값(verdict.out 의 마지막 줄)이 비었거나 공백뿐이면 「판정 없음」 이다.
+#
 # 판정 절은 verdict.out 을 그대로 옮긴다. 앞 실행의 것은 준비 단계가, 앞서 나온 판정은 판정 스크립트가 시작할 때 지운다 —
 # 판정이 멈춘 뒤면 옮길 글이 없어 절이 비고, 그렇다고 알린다. 판정 스크립트를 부르지 않았거나 세션 번호 없이 불렀으면 앞 판정이
 # 남아 있을 수 있고, 여기서는 가리지 못한다.
@@ -27,7 +29,9 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
 RD="${TOP}/.claude/quality-gates/$2"
 
-printf '판정\t%s\n결과\tfinished\n' "$(tail -n 1 "$RD/verdict.out")" \
+LAST="$(tail -n 1 "$RD/verdict.out")"
+case "$LAST" in *[![:space:]]*) OUTCOME=finished ;; *) OUTCOME='판정 없음' ;; esac
+printf '판정\t%s\n결과\t%s\n' "$LAST" "$OUTCOME" \
   | "$HERE/render-terminal.py" table --title "Quality Gates — 끝"
 if [ ! -f "$RD/verdict.out" ] || [ ! -r "$RD/verdict.out" ] || [ ! -s "$RD/verdict.out" ]; then
   echo "[quality-gates] 판정을 옮기지 못했다 — 세션 폴더의 verdict.out 이 없거나 비었거나 읽지 못한다. 끝 표의 판정 칸과 result.md 의 「판정」 절이 빈다" >&2
