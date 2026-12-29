@@ -213,7 +213,7 @@ for w in 1 2; do
   if [[ -z "$win" ]]; then no "AC4(next-session): B-3 옵션 ${w} 창이 비었다 — 아래 단언이 공허하다"; continue; fi
   case "$w" in
     1) wl='「확정하고 이어서 brainstorming」'
-       lits=('다음 단계 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '커밋하지 않았다는 것과 그 사유를 알린 채 부른다' '손으로 커밋할 파일 목록' '부르지 않고 사유' 'polite stop') ;;
+       lits=('다음 단계 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '커밋하지 않았다는 것과 그 사유를 알린 채 부른다' '위 「커밋하지 못했을 때」 대로 하고' '부르지 않고 사유' 'polite stop') ;;
     2) wl='기타 칸 「/new 후」'
        lits=('다음 단계 줄' '턴 종료(STOP)' '같은 턴에서 `brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거' '두 줄') ;;
   esac
@@ -229,6 +229,11 @@ grep -qF '턴 종료(STOP)' <<<"$b3_opt1" \
 grep -qF '맨 `/compact`' <<<"$b3_block" \
   && no "AC5: B-3 에 맨 /compact 줄이 남았다" \
   || ok "AC5: B-3 에 맨 /compact 줄이 없다 (양성 짝: 위 /new 창 단언)"
+
+# 「커밋하지 못했을 때」 문단 — 위 창이 가리키는 할 일이 여기 있다
+grep -F '**커밋하지 못했을 때.**' <<<"$b3_block" | grep -qF '손으로 커밋할 파일 목록' \
+  && ok "AC4(next-session): B-3 「커밋하지 못했을 때」 문단에 손으로 커밋할 파일 목록" \
+  || no "AC4(next-session): B-3 「커밋하지 못했을 때」 문단이 없거나 손으로 커밋할 파일 목록이 없다"
 
 # C5: 규약은 brief가 아니라 호출 프롬프트(= 다음 단계 줄)에 산다
 c5_par="$(awk '/^\*\*규약의 거처\.\*\*/{f=1} f&&/^$/{exit} f' <<<"$b3_block")"
@@ -1353,9 +1358,10 @@ grep -qF 'coverage-mapper 0' <<<"$b2_block" && ok "B-2: coverage-mapper unavaila
 stepa4="$(awk '/^4\. \*\*Coverage Ledger 직렬화/{f=1} f&&/^5\. /{exit} f' "$FIN")"
 grep -qE 'S<N>|S\d\+|S 앵커' <<<"$stepa4" && grep -qF '재개방' <<<"$stepa4" && ok "Step A 4: 직렬화가 S앵커·재개방 접미를 요구" || no "Step A 4: 직렬화 규칙에 S앵커/재개방 부재"
 grep -qF 'coverage-mapper <k>' <<<"$stepa4" && ok "Step A 4: §2 coverage-mapper <k> 직렬화" || no "Step A 4: coverage-mapper <k> 부재"
-grep -qF 'landscape = 외부 근거 처분 S' <<<"$(tr '\n' ' ' <<<"$stepa4" | tr -s ' ')" \
-  && ok "AC4: finishing.md Step A 4 항의 landscape 닫힘 발화 = 외부 근거 처분 S" \
-  || no "AC4: Step A 4 항의 landscape 닫힘 발화 문구 부재 (닫힘 절과 갈렸다)"
+# 차원마다의 닫힘 발화는 SKILL 의 닫힘 절 한 곳에 있고(문구는 위 「AC4: 닫힘 절의 …」 가 문다) 4 항은 그 절을 가리킨다.
+grep -qF '어느 S 인지는 SKILL 의 `## 닫힘 · 재개방` 을 따른다' <<<"$(tr '\n' ' ' <<<"$stepa4" | tr -s ' ')" \
+  && ok "AC4: finishing.md Step A 4 항이 차원마다의 닫힘 발화를 SKILL 의 닫힘 절로 가리킨다" \
+  || no "AC4: Step A 4 항이 SKILL 의 닫힘 절을 가리키지 않는다"
 # audit 템플릿
 TPL="$REPO_ROOT/plugins/spec-distill/templates/interview-audit-template.md"
 grep -qF '(재개방' "$TPL" && ok "AC10: 템플릿 §1 재개방 접미 예시" || no "AC10: 재개방 접미 예시 부재"
@@ -1404,17 +1410,13 @@ grep -qF '원장에 admit 한다' <<<"$c43_flat" \
 grep -qF '어느 자리든(경로 (a) · repo-researcher · open-researcher · coverage-mapper · blind-spot-prober · steelman) `repo_claims[]` 가 처음 산출되면 그 자리에서 derived 차원 internal_research 를 원장에 admit 한다' <<<"$c43_flat" \
   && ok "AC10(산출자·조건): 어느 산출자든 repo_claims 첫 산출이면 internal_research 를 admit 한다" \
   || no "AC10(산출자·조건): admit 조건이 산출자를 다 덮지 않는다(또는 극성 반전) — mapper·prober·steelman 경로가 ④ 에 막힌다"
-# 그 문장을 나머지 산출자 절이 가리킨다 — 각 절을 읽는 턴이 C43 절을 안 읽고 지나가도 admit 이 돈다.
-i2_prober="$(awk '/^## blind-spot-prober dispatch/{f=1;next} /^## /{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
-i2_r3="$(awk '/^### Steelman 의심 게이트/{f=1;next} /^##+ /{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
-i2_repo="$(awk '/^\*\*`repo-researcher` dispatch\*\*/{f=1} f&&/^$/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
+# 규칙은 이 절에 한 번만 있다 — 산출자 절마다 되풀이하지 않는다. 산출자마다 그 이름이 정의 문장의 자리 목록에 있는지 하나씩 본다.
+i2_admit="$(grep -oE '어느 자리든\([^)]*\([^)]*\)[^)]*\) `repo_claims\[\]` 가 처음 산출되면' <<<"$c43_flat" || true)"
 i2_d6="$(awk '/^\*\*첫 dispatch 의 검증 의무\*\*/{f=1} f&&/^$/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
-for pair in "D6:$i2_d6" "prober:$i2_prober" "steelman(R3):$i2_r3" "repo:$i2_repo"; do
-  lbl="${pair%%:*}"; body="${pair#*:}"
-  # Ruling: 옛 문장 그대로 — 「3-path routing 절의」 을 다른 테스트가 물지 않는다
-  { [[ -n "$body" ]] && grep -qF '3-path routing 절의 internal_research admit' <<<"$body"; } \
-    && ok "AC10(산출자·포인터): ${lbl} 절이 질문 경로 절의 admit 을 가리킨다" \
-    || no "AC10(산출자·포인터): ${lbl} 절이 비었거나 admit 포인터가 없다"
+for lbl in '경로 (a)' repo-researcher open-researcher coverage-mapper blind-spot-prober steelman; do
+  { [[ -n "$i2_admit" ]] && grep -qF -- "$lbl" <<<"$i2_admit"; } \
+    && ok "AC10(산출자·자리): 정의 문장의 자리 목록에 ${lbl}" \
+    || no "AC10(산출자·자리): 정의 문장이 없거나 자리 목록에 ${lbl} 이 없다"
 done
 # AC20 — D6 의무의 내용과 극성. 포인터만 물면 「repo_claims 를 산출하지 않는다」로 뒤집어도 통과한다.
 # Ruling: 앞 둘은 옛 문장 그대로 — 「레포로 확인 가능한 항목마다」 · 「사용자만 답할 수 있는 것」 을 다른 테스트가 물지 않는다

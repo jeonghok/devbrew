@@ -341,7 +341,7 @@ p_loc="${cs%%raw_source.py\" locate*}"; p_rej="${cs%%check-path intent_dir \"\$B
 README="$SD/README.md"; RDS="$SD/skills/roadmap-draft/SKILL.md"
 assert_contains "$(cat "$README")" "세 경로를 보입니다 — 원자료를 찾았으면 커밋되지 않은 framing 기록 · seed 도 함께 보입니다" "펜스 밖(AC16): README 가 framing 기록 · seed 를 댄다"
 assert_contains "$(cat "$RDS")" "아직 커밋되지 않은 framing 기록 · seed 도 그 목록에 댄다" "펜스 밖(AC16): roadmap-draft 의 손 목록 줄이 framing 기록 · seed 를 댄다"
-assert_contains "$(cat "$SD/skills/context-build/references/state-file.md")" "원자료를 찾은 컨텍스트 쌓기면 framing 기록 · seed 도 커밋되지 않은 변경이 있을 때 같은 커밋에 든다" "펜스 밖(AC16): 상태 파일 reference 의 끝낼 때가 framing 기록 · seed 를 댄다"
+assert_contains "$(cat "$FIN")" "원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 알린다." "펜스 밖(AC16): finishing.md 의 끝내기 커밋이 framing 기록 · seed 를 댄다"
 
 # 6b. 새 글자와 옛 폴더의 일(AC20 · AC25) — 기본 설정이라 새 의도 폴더(intent/)와 옛 의도 폴더(interview/)가 다르다
 NEWD=docs/superpowers/intent

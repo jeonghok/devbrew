@@ -127,9 +127,11 @@ ok = ok and "context-commit" in t[four:t.find("#### B-4")]
 sys.exit(0 if ok else 1)
 PY
 SF_END="$(awk '/^### 끝낼 때/{f=1;next} /^### /{f=0} f' "$SF")"
-assert_contains "$SF_END" 'B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤' "AC5: state-file.md 「끝낼 때」 가 B-1 「확정하고 끝낸다」 의 커밋 때를 말한다"
-assert_contains "$SF_END" 'B-1 의 「brief만 종료」 는 종료 안내 직전' "AC5: state-file.md 「끝낼 때」 가 B-1 「brief만 종료」 의 커밋 때를 말한다"
-case "$SF_END" in *'(①/② 의 확정 반영'*) no "AC5: state-file.md 「끝낼 때」 에 ①/② 만 적는 옛 구절이 남았다";; *) ok "AC5: state-file.md 「끝낼 때」 에 ①/② 만 적는 옛 구절이 없다";; esac
+assert_contains "$SF_END" '그 절의 「끝내기 커밋」 이 정한다' "AC5: state-file.md 「끝낼 때」 가 finishing.md 의 끝내기 커밋 문단을 가리킨다"
+FIN_END="$(grep -F -- '**끝내기 커밋 — ' "$FIN")"
+assert_contains "$FIN_END" 'B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤' "AC5: 끝내기 커밋 문단이 B-1 「확정하고 끝낸다」 의 커밋 때를 말한다"
+assert_contains "$FIN_END" 'B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전' "AC5: 끝내기 커밋 문단이 B-1 「brief만 종료」 의 커밋 때를 말한다"
+case "${SF_END}${FIN_END}" in *'(①/② 의 확정 반영'*) no "AC5: 「끝낼 때」 나 끝내기 커밋 문단에 ①/② 만 적는 옛 구절이 남았다";; *) ok "AC5: 「끝낼 때」 와 끝내기 커밋 문단에 ①/② 만 적는 옛 구절이 없다(양성 짝: 위 세 단언)";; esac
 
 cf="$(fence "$FIN" context-commit)"
 [ -n "$cf" ] && ok "AC5: 커밋 펜스(context-commit)가 있다" || no "AC5: 커밋 펜스가 없다"
