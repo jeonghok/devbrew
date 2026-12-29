@@ -315,6 +315,14 @@ if [ -d "$C" ]; then
   assert_contains "$(git -C "$C" show HEAD:.codex/config.toml)" "planted" "뺀 파일도 git show 로 읽힌다"
   [ -L "$C/node_modules" ] && [ -L "$C/pkg/node_modules" ] && [ -f "$C/pkg/node_modules/p.js" ] \
     && ok "의존성 폴더는 링크다" || no "의존성 링크가 없다"
+  # 앞 실행의 사본에 읽기 전용 폴더가 남아 있어도 같은 이름으로 다시 만든다. 사본 안의 링크가 가리키는 바깥 폴더는 그대로다
+  mkdir -p "$C/ro/in"; : > "$C/ro/in/f"; ln -s "$REPO/node_modules/m" "$C/ro/ext"; chmod 500 "$C/ro/in" "$C/ro"
+  chmod 500 "$REPO/node_modules/m"; perms=$(ls -ld "$REPO/node_modules/m")
+  again=$(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 0a1b2c3d 2>"$ISO_HOME/err"); rc=$?
+  assert_eq "$rc:$again" "0:$C" "읽기 전용 폴더가 든 사본이 남아 있어도 다시 만든다 ($(cat "$ISO_HOME/err"))"
+  [ ! -e "$C/ro" ] && [ -f "$C/pkg/a.js" ] && ok "새 사본에 앞 사본의 폴더가 없다" || no "앞 사본의 폴더가 남았다"
+  assert_eq "$(ls -ld "$REPO/node_modules/m"):$(cat "$REPO/node_modules/m/i.js")" "$perms:m" "사본의 링크가 가리키는 바깥 폴더는 권한과 내용이 그대로다"
+  chmod 700 "$REPO/node_modules/m"; [ ! -d "$C/ro" ] || chmod -R u+rwx "$C/ro"
   C2=$(cd "$REPO" && "$WT" create-codex "$SEALED" abcdefgh1234 ffffffff)
   assert_eq "$(cd "$REPO" && "$WT" own-paths abcdefgh1234)" ".claude/worktrees/qg-codex-abcdefgh-0a1b2c3d
 .claude/worktrees/qg-codex-abcdefgh-ffffffff" "own-paths 가 이 세션의 복사본을 한 줄씩 낸다"
@@ -587,7 +595,21 @@ for how in "아무것도 못 읽음|exit 1" "앞부분만 읽음|printf 'gitdir:
 done
 b_worktree "$WTS/qg-base-abcdefgh"; run_in "$A" "$WT" create-baseline "$start" abcdefgh1234; kept "create-baseline" "$WTS/qg-base-abcdefgh"
 b_worktree "$HEAD_SLOT"; run_in "$A" "$WT" create-head "$end" abcdefgh1234 --range "$ISO_HOME/range.txt"; kept "create-head" "$HEAD_SLOT"
-b_worktree "$WTS/qg-codex-abcdefgh-0a1b2c3d"; run_in "$A" "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d; kept "create-codex" "$WTS/qg-codex-abcdefgh-0a1b2c3d"
+CODEX_SLOT="$WTS/qg-codex-abcdefgh-0a1b2c3d"
+b_worktree "$CODEX_SLOT"; mkdir "$CODEX_SLOT/ro"; chmod 500 "$CODEX_SLOT/ro"
+run_in "$A" "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d; kept "create-codex" "$CODEX_SLOT"
+assert_eq "$(ls -ld "$CODEX_SLOT/ro" 2>/dev/null | cut -c1-10)" "dr-x------" "[create-codex] 남의 사본 안의 권한도 그대로다"
+[ ! -d "$CODEX_SLOT/ro" ] || chmod 700 "$CODEX_SLOT/ro"
+# 열 수 없는 폴더는 누구의 것인지 읽지 못한다. 옛 등록이 남은 자리면 권한을 풀지도 지우지도 않는다
+for mode in 000 300 455; do
+  b_worktree "$CODEX_SLOT"; rm -rf "$CODEX_SLOT"; git -C "$B" worktree prune
+  (cd "$A" && "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d >/dev/null 2>&1); rm -rf "$CODEX_SLOT"
+  git -C "$B" worktree add -q --detach "$CODEX_SLOT"; echo mine > "$CODEX_SLOT/precious"; chmod "$mode" "$CODEX_SLOT"; before=$(ls -ld "$CODEX_SLOT" | cut -c1-10)
+  run_in "$A" "$WT" create-codex "$end" abcdefgh1234 0a1b2c3d
+  assert_eq "$(ls -ld "$CODEX_SLOT" 2>/dev/null | cut -c1-10)" "$before" "[create-codex · 열 수 없는 남의 worktree · 옛 등록 · $mode] 권한도 그대로다"
+  [ ! -d "$CODEX_SLOT" ] || chmod 700 "$CODEX_SLOT"
+  kept "create-codex · 열 수 없는 남의 worktree · 옛 등록 · $mode" "$CODEX_SLOT"
+done
 empty_slot "$HEAD_SLOT"; git clone -q "$B" "$HEAD_SLOT"; echo mine > "$HEAD_SLOT/precious"
 run_in "$A" "$WT" remove "$HEAD_SLOT"; kept "온전한 클론" "$HEAD_SLOT"
 for link in "gitdir: /old/repo/.git/worktrees/x" "가리키는 글이 아니다" ""; do

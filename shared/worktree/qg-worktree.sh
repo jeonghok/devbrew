@@ -230,6 +230,9 @@ clear_stale_copy() {   # <path> <expected-parent>
     holds_branch "$wt" && die "자기 이름의 사본이 브랜치를 쥐고 있다 — 지우지 않는다: $wt"
     why=$(foreign_copy_reason "$wt") && die "${why} — 지우지 않는다: $wt"
     name=$(ws_admin_name "$wt") || name=""
+    # 테스트나 모듈 캐시가 남긴 읽기 전용 폴더의 권한을 푼다(링크는 따라가지 않는다). 맨 위를 열 수 없으면 .git 을 읽지 못해
+    # 옛 등록만 보고 넘어온 남의 폴더일 수 있다 — 그때는 풀지 않는다
+    [[ ! -r "$wt" || ! -x "$wt" ]] || find "$wt" -type d -user "$(id -u)" ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null
     git worktree remove --force --force "$wt" >/dev/null 2>&1 || rm -rf -- "$wt" \
       || die "일회용 트리를 지우지 못했다: $wt"
     ws_record disown "$wt" "$name"

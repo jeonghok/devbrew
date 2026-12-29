@@ -323,12 +323,13 @@ for before in 끝난 끊긴; do
     held="${case#*:}"
     run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
     [ "$before" = 끊긴 ] || run_fence "$R" "$TMP/finish.sh"
-    mkdir -p "$RD/$held"; echo "앞 비평" > "$RD/$held/prompt-t1-r2.md"; chmod "${case%%:*}" "$RD/$held"
+    mkdir -p "$RD/$held" "$RD/codex"; echo "앞 비평" > "$RD/$held/prompt-t1-r2.md"; chmod "${case%%:*}" "$RD/$held"
     for n in "" 2; do   # 본문은 첫 대상이 실패하면 끝낸다 — 그래도 뒤 대상을 부른 경우
       stop="$STOP_ALL"; [ -z "$n" ] || stop="$STOP_LINE"
       out="$(run_fence "$R" "$TMP/setup$n.sh" 2>"$TMP/open.err")"; rc=$?
       assert_eq "$rc $(grep -c artifact-critique-dir <<< "$out")" "1 0" "$before 비평의 파일을 지우지 못하면 열지 않는다: $case · 대상 ${n:-1}"
       assert_contains "$(cat "$TMP/open.err")" "$stop" "멈춤 줄: $before 비평 · $case · 대상 ${n:-1}"
+      [ -n "$n" ] || assert_contains "$out" "앞 실행의 codex 닫기 rc=" "파일을 지우지 못해도 앞 codex 창은 닫는다: $before 비평 · $case"
     done
     chmod u+rw "$RD/$held"
     run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1; rc=$?; run_fence "$R" "$TMP/setup2.sh" >/dev/null 2>&1
