@@ -23,7 +23,6 @@ gh 를 부르지 않는다 — PR 은 기계 상태의 PR 캐시(리더가 채�
 from __future__ import annotations
 
 import argparse
-import codecs
 import copy
 import datetime
 import errno
@@ -769,11 +768,11 @@ def candidates(repo: Repo, entries: dict, folder):
 
 def _state_head(path) -> str:
     """상태 파일의 앞 STATE_MAX_BYTES — 넘는 파일도 머리의 `finished` 칸은 앞쪽에 있어 그 안에서 찾는다. 읽지 못하면 빈 글.
-    상한을 따로 더 낮추면 세는 파일인데 칸이 그 뒤에 있을 때 끝난 일로 빠진다."""
+    상한을 따로 더 낮추면 세는 파일인데 칸이 그 뒤에 있을 때 끝난 일로 빠진다. UTF-8 이 아닌 바이트는 바꿔 읽는다 — 뒤에 하나가 있다고
+    끝나지 않은 일이 말없이 빠지지 않게 한다. 까닭은 `read_interviews` 가 다시 읽으며 낸다."""
     try:
-        data = _read_bytes(path, STATE_MAX_BYTES)
-        return codecs.getincrementaldecoder("utf-8")().decode(data[:STATE_MAX_BYTES], final=len(data) <= STATE_MAX_BYTES)
-    except (OSError, ValueError):   # UnicodeDecodeError 도 ValueError 다
+        return _read_bytes(path, STATE_MAX_BYTES)[:STATE_MAX_BYTES].decode("utf-8", errors="replace")
+    except (OSError, ValueError):
         return ""
 
 

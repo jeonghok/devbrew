@@ -563,9 +563,34 @@ class InterviewFolders(unittest.TestCase):
         self.assertEqual(cp.interview_segment(iv), "컨텍스트 쌓기 조사 3/20 외 2")
         self.assertEqual(cp.interview_lines(iv)[0], "컨텍스트 쌓기: 진행 중 3개")
 
-    def test_unreadable_pair_stays_finished(self):
+    def test_broken_bytes_do_not_hide_an_unfinished_pair(self):
+        """UTF-8 이 아닌 바이트가 있어도 머리의 `finished: no` 를 읽을 수 있으면 셀 수 없다고 까닭과 함께 나온다.
+        칸을 읽지 못하거나 `yes` 거나 칸이 없으면 짝 결과 문서가 있는 끝난 일이다."""
+        no = b"finished: no\n"
+        for name, finished, change, told in (
+                ("작은 파일의 끝", "no", lambda t: t + b"\xff", True),
+                ("64KB 를 넘는 파일의 끝", "no", lambda t: t + b"x" * (1 << 16) + b"\xff", True),
+                ("머리의 다른 줄", "no", lambda t: t.replace(no, no + b"note: \xff\n"), True),
+                ("칸의 값", "no", lambda t: t.replace(no, b"finished: no\xff\n"), False),
+                ("칸의 이름", "no", lambda t: t.replace(no, b"fini\xffshed: no\n"), False),
+                ("칸 두 줄 가운데 하나", "no", lambda t: t.replace(no, no + b"finished: \xff\n"), False),
+                ("머리의 첫 줄", "no", lambda t: b"\xff" + t, False),
+                ("yes", "yes", lambda t: t + b"\xff", False),
+                ("칸 없음", None, lambda t: t + b"\xff", False)):
+            with self.subTest(name):
+                rel = self.pair("2026-12-29-a-context", finished)
+                before = (self.top / rel).read_bytes()
+                (self.top / rel).write_bytes(change(before))
+                self.assertNotEqual((self.top / rel).read_bytes(), before, "전제: 바꿨다")
+                iv = self.view(self.NEW, self.NEW)
+                self.assertEqual(iv, {"items": [], "errors": [{"path": rel, "reason": "UTF-8 이 아니다"}] if told else []})
+                self.assertEqual(cp.interview_segment(iv), "컨텍스트 쌓기 셀 수 없음" if told else "")
+                self.assertEqual(any(rel in line and "셀 수 없음(UTF-8 이 아니다)" in line for line in cp.interview_lines(iv)), told)
+
+    def test_unopenable_pair_stays_finished(self):
         path = self.top / self.pair("2026-12-29-a-context", "no")
-        path.write_bytes(path.read_bytes() + b"\xff")
+        path.unlink()
+        os.symlink("loop", str(path))
         self.assertEqual(self.view(self.NEW, self.NEW), {"items": [], "errors": []})
 
     def test_file_limit_counts_only_unfinished(self):
