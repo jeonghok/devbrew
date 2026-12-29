@@ -244,7 +244,7 @@ _ANYWHERE = re.compile(r"id|role|lang|xmlns(:\w+)?|(data|aria)-[\w-]+")
 _NUMERIC = frozenset("x y dx dy width height rx ry x1 y1 x2 y2 opacity fill-opacity stroke-opacity stroke-width font-size".split())
 _NUMBER = re.compile(r"[-+]?(\d+\.?\d*|\.\d+)")
 _HEX = re.compile(r"#(?:[\da-f]{3}([\da-f])?|[\da-f]{6}([\da-f]{2})?)", re.I)  # 묶음은 투명도다
-_RGB = re.compile(r"rgba?\((?:\s*[\d.]+\s*,){2}\s*[\d.]+\s*(?:,\s*(\d+\.?\d*|\.\d+)\s*)?\)", re.I)
+_RGB = re.compile(r"rgba?\(\s*N\s*,\s*N\s*,\s*N\s*(?:,\s*(N)\s*)?\)".replace("N", r"(?:\d*\.)?\d+"), re.I)
 # 그림을 바꾸지 않는 CSS. 앞의 것은 어디에 적혀도 되고, 뒤의 것은 `<svg>` 와 그것을 감싼 요소에만 된다
 _PLAIN_CSS = r"(--.*?|box-sizing|color|color-scheme|cursor|letter-spacing|(margin|padding)(-[a-z-]+)?|font-(family|weight|style)):.*"
 _PAGE_CSS = (r"((background|border|flex|grid|align|justify|place|overflow)(-[a-z-]+)?|(row-|column-)?gap"

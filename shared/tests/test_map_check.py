@@ -333,7 +333,7 @@ UNREADABLE = (  # 그림의 꼴 때문에 읽지 않는 것
     ("display", r'(<text )(data-part="name"[^>]*>로그인)', r'\1display="none" \2', "display"),
     ("visibility", 'data-object-id="login"', 'visibility="hidden" data-object-id="login"', "visibility"),
     ("보이지 않는 선", *link_stroke("none"), "stroke"),
-    *((f"선의 색 {value}", *link_stroke(value), "stroke") for value in ("var(--nope)", "bogus", "url(#nope)")),
+    *((f"선의 색 {value}", *link_stroke(value), "stroke") for value in ("var(--nope)", "bogus", "url(#nope)", "rgb(1.1.1,.,.)", "rgba(1,2,3,1.)")),
     ("테두리의 색", r'(<rect data-part="border" x="800"[^>]*?) stroke="[^"]*"', r'\1 stroke="var(--nope)"', "stroke"),
     *((f"글의 색 {value}", *name_fill(value), "fill") for value in ("rgba(0,0,0,0)", "rgba(0, 0, 0, 0.0)", "#0000", "#2d314200")),
     ("테두리를 닫지 않음", r'(<rect data-part="border" x="800"[^>]*?)/>', r"\1>", ""),
