@@ -1281,7 +1281,6 @@ def section1_provenance_failures(text: str, anchors: set) -> list[str]:
     return fails
 
 
-RESOLVED_RE = re.compile(r"\[해결 ⟨(S[0-9]+)⟩\]")
 RESOLVED_MARK = "[해결"
 # 결정 줄의 선두 OQ 와 그 뒤 닫는 강조 — 나머지(`rest`)가 상태 자리다. 선두 판정은 `LEADING_OQ_RE` 와 같은 규칙.
 DECISION_HEAD_RE = re.compile(r"^[*_`]*\s*(OQ[0-9]+)(?!_*[0-9A-Za-z])[*_`]*")

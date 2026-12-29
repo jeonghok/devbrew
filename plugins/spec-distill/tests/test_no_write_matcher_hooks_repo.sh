@@ -15,7 +15,7 @@
 # (`assert EXEMPT <= paths` 가 shared 쪽을, `assert scanned >= 2` 이 plugins 쪽을),
 # 면제가 실제로 무언가를 면제하고 있다(양성 대조 3).
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+cd "$(dirname "$0")/../../.." || exit 1
 FAIL=0
 ok() { echo "  ✓ $1"; }
 no() { echo "  ✗ $1"; FAIL=1; }

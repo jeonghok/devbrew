@@ -223,7 +223,7 @@ case_review_scope_contract() {
 # 코드가 호스트 권한으로 `git update-ref` 를 할 수 있다. base 를 HEAD 로 옮기면
 # 기준선 트리가 리뷰 대상 코드 자체가 되어 모든 진짜 회귀가 (fail,fail)=PRE_EXISTING
 # 으로 접힌다. 이 스크립트는 **판정하지 않고 사실만** 낸다 — 정상(main 위 미커밋
-# 작업)과 변조를 구분할 방법이 없기 때문이다. 소비자가 자기 축에서 결정한다.
+# 작업)과 변조를 구분할 방법이 없기 때문이다.
 case_same_as_head() {
   mk_repo
   # (1) feature 브랜치 정상 — base 가 뒤에 있다.
@@ -242,10 +242,7 @@ case_same_as_head() {
   cleanup
 }
 
-# 위 키가 **Review 게이트의 changes-exist floor 를 끄지 않는다.** merge_base==HEAD
-# 는 `main` 위에서 커밋 없이 워킹트리만 고친 정상 상태로도 생긴다 — 거기서 degrade
-# 하면 floor 가 통째로 꺼져 false-clean 이 돌아온다(v2.6.0 이 닫은 그 결함).
-# 그래서 check-review-scope.sh 는 이 키를 읽지 않는다.
+# `main` 위에서 커밋 없이 워킹트리만 고치면 `same_as_head` 는 yes 이고 `changes_exist` 도 yes 다.
 case_same_as_head_does_not_kill_review_floor() {
   mk_repo
   git checkout -q main
@@ -275,28 +272,16 @@ case_degraded_emits_all_keys() {
   cleanup
 }
 
-# T60(b) — AC62 정정(c)의 **판별자가 실제로 판별하는가** (라운드 7 spec review).
-#
-# AC62 초안은 `same_as_head: yes` **단독**으로 R4 를 스킵했고, 그것이 `main` 위
-# 미커밋 작업에서 진짜 `NEW_REGRESSION`/FAIL 을 `BASELINE_UNRUNNABLE`/SKIP 으로
-# 떨어뜨리는 것이 실측됐다. 정정된 판별자는 `same_as_head` × `worktree_dirty` 다.
-#
-# 이 케이스가 재는 것은 **판별자의 두 입력이 같은 상태(`same_as_head: yes`)에서
-# 서로 다른 값을 실제로 낸다**는 것 — 즉 규칙이 결정 가능하다는 것. `worktree_dirty`
-# 를 상수로 만드는 회귀(항상 yes / 항상 no)는 두 절 중 하나에서 RED 가 된다.
-#
-# **한계를 정직하게 적는다:** 이 규칙을 읽는 스크립트는 아직 없다(§6.7 AC62 정정
-# (a)). 그래서 이것은 *규칙의 집행* 락이 아니라 *규칙이 필요로 하는 입력이 존재하고
-# 구별력을 갖는다*는 락이다. 집행자가 생기기 전까지 그 이상은 잴 수 없다.
+# `same_as_head` 가 같아도(yes) `worktree_dirty` 는 갈린다 — 워킹트리가 더러우면 yes, 깨끗하면 no 다.
 case_same_as_head_x_worktree_dirty() {
   mk_repo
   git checkout -q main
 
-  # (1) 더러운 워킹트리 — 차등이 **가능한** 상태 (진행해야 함)
+  # (1) 더러운 워킹트리
   echo dirty >> a.txt
   local rb_d sc_d; rb_d=$(bash "$RESOLVE"); sc_d=$(bash "$REVIEW_SCOPE")
 
-  # (2) 같은 커밋, 깨끗한 워킹트리 — 차등이 **불가능한** 상태 (PASS 불가)
+  # (2) 같은 커밋, 깨끗한 워킹트리
   git checkout -q -- a.txt
   local rb_c sc_c; rb_c=$(bash "$RESOLVE"); sc_c=$(bash "$REVIEW_SCOPE")
 
@@ -304,8 +289,8 @@ case_same_as_head_x_worktree_dirty() {
      && "$(field same_as_head "$rb_c")" == "yes" \
      && "$(field worktree_dirty "$sc_d")" == "yes" \
      && "$(field worktree_dirty "$sc_c")" == "no" ]]; then
-    ok "same_as_head:yes 고정, worktree_dirty 가 dirty/clean 을 구별 → 판별자 결정 가능"
-  else no "판별자 구별력 (dirty: rb=$rb_d sc=$sc_d | clean: rb=$rb_c sc=$sc_c)"; fi
+    ok "same_as_head:yes 고정, worktree_dirty 가 dirty/clean 을 구별"
+  else no "worktree_dirty 구별 (dirty: rb=$rb_d sc=$sc_d | clean: rb=$rb_c sc=$sc_c)"; fi
   cleanup
 }
 

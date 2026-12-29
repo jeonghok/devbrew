@@ -64,7 +64,7 @@ case_AC1_brief_overdesign_distortion() {
   rm -rf "$d"
 }
 
-# ── AC3 양의 짝 — 지목하면 참고 키 · 참고 줄이 선다(음은 골든 12파일이 잰다) ─────
+# ── AC3 양의 짝 — 지목하면 참고 키 · 참고 줄이 선다(음은 골든 파일이 잰다) ─────
 case_AC3_reference_line_positive() {
   local d e; d="$(route_r1 "$PROF_MC/design-doc.md" "$FX/design-sample.md")"; e="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
   assert_eq "$(jget "$d/fin.json" '"advice" in d and "advice_new" in d and "mc_preexisting_new" in d')" "True" \
