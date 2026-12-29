@@ -1273,7 +1273,7 @@ class ListTests(IsolatedGit):
         proc = subprocess.Popen([str(pbin / "claude"), "60"], cwd=str(self.w2))
         self.addCleanup(proc.wait)
         self.addCleanup(proc.kill)
-        data = self.list_json()
+        data = self.list_json(env_extra={"PATH": self.fake_ps_path(), "FAKE_PS_KEEP": str(proc.pid)})
         self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
         w2 = self.wt_of(data, self.w2)["sessions"]
         self.assertEqual(w2["state"], "seen")

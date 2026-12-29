@@ -50,7 +50,7 @@ EOF
 
 1. 브랜치에서는 `plugins/<X>/CHANGELOG.md` 의 `## [Unreleased]` 에만 적는다.
 2. PR 브랜치에서 `python3 tools/release/merge_pr.py --sync` 를 돌린다. main 을 합치고 CHANGELOG 와 판 줄을 맞춘다. 커밋이 생겼으면 올린다(push). 거절되면 덮어쓰지 않고 멈춘다.
-3. 올린 그 커밋으로 전체 테스트를 돌린다. 앞서 새 실패 없이 끝난 전체 테스트가 있으면 [`merge-order.md`](../../plugins/spec-distill/references/merge-order.md) 의 「건너뛰기 기준」 으로 다시 돌릴지 정한다.
+3. 올린 그 커밋으로 전체 테스트를 돌린다. 앞서 새 실패 없이 끝난 전체 테스트가 있으면 [`merge-order.md`](../../plugins/spec-distill/references/merge-order.md) 의 「건너뛰기 기준」 으로 다시 돌릴지 정한다. `cloud-build` 가 깔려 있으면 그 대신 [`merge-cloud.md`](../../plugins/spec-distill/references/merge-cloud.md) 의 「머지해도 되는지」 로 정한다.
 4. `python3 tools/release/merge_pr.py <PR> --bump <X>=<major|minor|patch>` 로 머지한다. 바뀐 플러그인마다 `--bump` 를 하나씩 준다.
 
 | 멈춘 이유 | 할 일 |

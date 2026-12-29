@@ -1298,8 +1298,8 @@ def decide_choices(st, fid) -> list:
     가 이 래퍼를 쓴다. 원장에 id 가 아직 없으면(예: 이 라운드에 막 채번됐지만 아직
     `record_findings` 전인 id) 상태를 모른다 — `open` 으로 승격하지 않고 빈 리스트를
     낸다(fail-closed). 원장에 있다는 사실 없이 상태를 안다고 «주장»할 수 있는 유일한
-    호출부는 `_decision_view` 하나뿐이고, 그 자리는 이 래퍼가 아니라 `_decide_choices_for`
-    를 직접 쓴다(위 헤더 참조)."""
+    호출부는 `_decision_view` 하나뿐이고, 그 자리는 이 래퍼가 아니라 `offered_choices_for`
+    를 쓴다(위 헤더 참조)."""
     d = st["decides"].get(fid)
     if d is None:
         return []
@@ -2312,7 +2312,7 @@ def _decision_fact_lines(f) -> list:
 def _rg_decide(st, g, fid):
     # 「대안:」 줄은 `dv.get("alternatives")` 가 아니라
     # `decide_choices` 로 낸다 — 그쪽은 라우팅 시점에 이 id 를 못 보므로 여기가
-    # «제안 = 수용» 이 실제로 성립하는 유일한 자리다. 항목별 서술 네 줄은
+    # «제안 = 수용» 이 실제로 성립하는 자리다. 항목별 서술 네 줄은
     # `_decision_fact_lines` 가 내고, 여기서 `dv` 는 「자동」 표시에만 쓴다.
     # 「변경」 줄은 없다 — 헤더가 이미 「무엇이 문제인가」를 내므로 동어반복이 된다. 대신
     # 「그대로 두면 / 고치면」 둘을 낸다. 「자리」는 영향이 아니라 위치다(anchor + 인용수).
@@ -2849,7 +2849,7 @@ def main(argv=None) -> int:
     utf8_streams()
     a = build_parser().parse_args(argv)
     bad = unencodable_text_arg(a)
-    if bad:   # 원장을 읽거나 바꾸기 전에 멈춘다 — 저장된 글자는 뒤 라운드의 출력에서 죽는다
+    if bad:   # 원장을 읽거나 바꾸기 전에 멈춘다 — 저장되면 뒤 라운드의 출력에 UTF-8 이 아닌 바이트가 그대로 나온다
         return fail("text_encoding_invalid", arg="--" + bad.replace("_", "-"))
     try:
         return a.fn(a)

@@ -403,7 +403,8 @@ assert_eq "$n_engine_marker" "0" "AC12: 엔진 스크립트는 표지 이름(rev
 grep -q 'reviewing-by' "$SD/scripts/ledger_marker.py" && ok "AC12(양성 짝): 표지 이름은 ledger_marker.py 에 있다" || no "AC12(양성 짝): ledger_marker.py 에 표지 이름이 없다"
 # AC8 — 진입 skill 둘의 「원장 쓰기 전 확인」 문단이 적는 `docreview_state.py` 쓰기 명령 = 엔진 하위 명령 − 읽기 전용 − 그 자리의 라운드가 부르지 않는 것(도출).
 # 부르지 않는 것은 까닭도 잰다 — 절차서가 이름을 대지 않는 `record-findings` · `observe-diff`, 결정 기록 자리가 문서 절이 아니라 엔진이 거부하는 brief 의 `log-decision`.
-# 셋 다 그 skill 의 글(확인 문단은 뺀다)에도 이름이 없어야 한다 — 부르기 시작하면 문단에도 적어야 하므로 RED.
+# 앞의 둘은 두 skill 모두에서, `log-decision` 은 brief 리뷰에서만 그 skill 의 글(확인 문단은 뺀다)에도 이름이 없어야 한다 — 부르기 시작하면
+# 문단에도 적어야 하므로 RED. 설계문서 리뷰는 `log-decision` 을 부르고 문단에도 적는다.
 # 새 쓰기 명령(log-decision 등)을 문단에 적지 않으면 RED — 표지 확인 줄 다음에만 부른다는 규칙이 그 명령에 닿지 않는다.
 for pair in "$SR|design-doc" "$RB|brief"; do
   f="${pair%|*}"
