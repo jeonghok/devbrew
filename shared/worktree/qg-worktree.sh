@@ -478,6 +478,7 @@ case "${1:-}" in
     elif [[ $# -ne 3 ]]; then
       die "usage: create-head <sealed-sha> <session-id> [--topic <topic-key> | --range <range-scope-file>]"
     fi
+    why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: ${why%%$'\n'*}"
     git rev-parse --verify --quiet "$2^{commit}" >/dev/null \
       || die "not a commit: $2"
     if [[ -n "$ch_range" ]]; then
@@ -616,7 +617,8 @@ case "${1:-}" in
     # 실행 안 메모 — 한 번의 /quality-gates:quality-pipeline 동안 기준선 행 · 배정 · 대조 산출을 담는다. 검사 대상 트리
     # 밖이어야 봉인(HEAD 축)에 섞이지 않는다(R6).
     [[ $# -eq 2 ]] || die "usage: memo-init <project-dir>"
-    root=$(git -C "$2" rev-parse --show-toplevel 2>/dev/null) || die "git 리포가 아니다: $2"
+    why="$(git -C "$2" rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: $2 — ${why%%$'\n'*}"
+    root=$(git -C "$2" rev-parse --show-toplevel) || die "작업 트리 맨 위를 다시 읽지 못했다"
     root=$(cd "$root" && pwd -P) || die "cd failed: $root"
     memo=$(mktemp -d "${TMPDIR:-/tmp}/qg-memo.XXXXXX") || die "메모 디렉토리를 만들지 못했다"
     memo_p=$(cd "$memo" && pwd -P) || { rmdir "$memo"; die "메모 디렉토리를 해소하지 못했다: $memo"; }

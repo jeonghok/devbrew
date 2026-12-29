@@ -45,7 +45,7 @@ emit_degraded() {   # <degraded_reason>
   exit 0
 }
 
-git rev-parse --is-inside-work-tree >/dev/null 2>&1 || emit_degraded not-a-repo
+git rev-parse --is-inside-work-tree >/dev/null || emit_degraded not-a-repo   # 까닭은 git 의 말로 stderr 에 나간다
 git rev-parse --verify --quiet HEAD  >/dev/null 2>&1 || emit_degraded no-head
 # detached HEAD → 비교할 브랜치 컨텍스트 없음 → degraded.
 git symbolic-ref --quiet HEAD        >/dev/null 2>&1 || emit_degraded detached

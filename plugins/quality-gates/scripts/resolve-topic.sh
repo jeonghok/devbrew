@@ -46,7 +46,6 @@ SEAL=""
 if [ "${3:-}" = "--seal" ]; then
   SEAL="${4:-}"
   [ -n "$SEAL" ] || die "--seal needs a commit"
-  git rev-parse --verify --quiet "$SEAL^{commit}" >/dev/null 2>&1 || die "not a commit: $SEAL"
 elif [ -n "${3:-}" ]; then
   die "unknown option: $3"
 fi
@@ -108,6 +107,7 @@ if [ "$SUB" = "detect" ]; then
 fi
 
 why="$(git rev-parse --is-inside-work-tree 2>&1 >/dev/null)" || emit base-unresolved "$REFUSED: ${why%%$'\n'*}"
+[ -z "$SEAL" ] || git rev-parse --verify --quiet "$SEAL^{commit}" >/dev/null 2>&1 || die "not a commit: $SEAL"
 
 # base_ref 는 기존 모듈이 푼다 — 후보 체인을 두 벌 두지 않는다.
 RB=$(bash "$SCRIPT_DIR/resolve-baseline.sh")

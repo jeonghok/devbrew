@@ -820,11 +820,16 @@ mk_repo; sha=$(git -C "$REPO" rev-parse HEAD)
 PLAIN=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$PLAIN" ] && [ -d "$PLAIN" ] || exit 1
 for how in "GIT_TEST_ASSUME_DIFFERENT_OWNER=1|$REPO|dubious ownership" "LC_ALL=C|$PLAIN|not a git repository"; do
   where="${how#*|}"; want="${where#*|}"; where="${where%%|*}"
-  for sub in own-paths create-baseline; do
-    if [ "$sub" = own-paths ]; then set -- "$sub" refused12345; else set -- "$sub" "$sha" refused12345; fi
+  for sub in own-paths create-baseline create-head memo-init; do
+    case "$sub" in
+      own-paths) set -- "$sub" refused12345 ;;
+      create-baseline) set -- "$sub" "$sha" refused12345 ;;
+      create-head) set -- "$sub" "$sha" refused12345 --topic k ;;
+      memo-init) set -- "$sub" "$where" ;;
+    esac
     err=$(cd "$where" && env LC_ALL=C "${how%%|*}" "$WT" "$@" 2>&1 >/dev/null); rc=$?
     assert_eq "$rc" "2" "$sub: git 이 거부하면 rc 2 (${want})"
-    assert_contains "$err" "$want" "$sub: git 이 댄 까닭을 싣는다 (${want})"
+    assert_contains "$(printf '%s\n' "$err" | grep '^qg-worktree: ')" "$want" "$sub: git 이 댄 까닭을 싣는다 (${want})"
   done
 done
 rm -rf "$REPO" "$PLAIN"

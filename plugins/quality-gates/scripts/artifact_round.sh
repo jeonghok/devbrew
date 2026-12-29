@@ -73,7 +73,7 @@ if [ "$CMD" = finish ]; then
 fi
 if ! TOP="$(git rev-parse --show-toplevel </dev/null)"; then
   [ "$CMD" = open ] && no_folder ""
-  echo "[quality-gates] git 리포 밖이다 — 이 대상의 비평을 멈춘다." >&2; exit 1
+  echo "[quality-gates] git 이 이 폴더의 레포를 열지 못했다 — 이 대상의 비평을 멈춘다." >&2; exit 1
 fi
 RD="$TOP/.claude/quality-gates/$SID"; AC="$RD/artifact-critique"
 

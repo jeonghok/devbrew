@@ -67,15 +67,16 @@ case_new_repo_copies_are_isolated() {
 
 case_git_refusal_is_told_in_gits_words() {
   new_repo
-  local plain how where want out rc sub
+  local plain how where want out rc sub sha
+  sha=$(git rev-parse HEAD)
   plain=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$plain" ] || exit 1
   for how in "GIT_TEST_ASSUME_DIFFERENT_OWNER=1|$REPO|dubious ownership" "LC_ALL=C|$plain|not a git repository"; do
     where="${how#*|}"; want="${where#*|}"; where="${where%%|*}"
-    for sub in "resolve $KEY" detect; do   # 인자에 공백이 없다 — 나눠 넘긴다
+    for sub in "resolve $KEY" "resolve $KEY --seal $sha" detect; do   # 인자에 공백이 없다 — 나눠 넘긴다
       out=$(cd "$where" && env LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "${how%%|*}" bash "$RT" $sub 2>/dev/null); rc=$?
-      assert_eq "$rc:$(field status "$out")" "0:base-unresolved" "${sub%% *}: git 이 거부하면 base-unresolved (${want})"
-      assert_contains "$(field reason "$out")" "$want" "${sub%% *}: git 이 댄 까닭이 reason 에 있다 (${want})"
-      assert_eq "$(printf '%s\n' "$out" | grep -vcE '^[a-z_]+: ')" "0" "${sub%% *}: 출력은 key: value 줄뿐이다 (${want})"
+      assert_eq "$rc:$(field status "$out")" "0:base-unresolved" "${sub}: git 이 거부하면 base-unresolved (${want})"
+      assert_contains "$(field reason "$out")" "$want" "${sub}: git 이 댄 까닭이 reason 에 있다 (${want})"
+      assert_eq "$(printf '%s\n' "$out" | grep -vcE '^[a-z_]+: ')" "0" "${sub}: 출력은 key: value 줄뿐이다 (${want})"
     done
   done
   rm -rf "$plain"; cleanup

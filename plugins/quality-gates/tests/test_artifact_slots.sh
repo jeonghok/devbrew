@@ -266,6 +266,8 @@ rc_zero_critics="$(rc_of merge "${at[@]}" --round 1 --critics 0)"
 assert_eq "$rc_unknown $rc_no_round $rc_zero_critics" "2 2 2" "사용법 오류는 2"
 assert_eq "$(rc_of response "${at[@]}" --round 1/../../x) $(rc_of response "${at[@]}" --round 1)" "2 0" "숫자가 아닌 라운드 번호는 2 — 파일 이름에 넣지 않는다"
 assert_eq "$(rc_of response --session "$SID" --target 1/../../x --round 1)" 2 "숫자가 아닌 대상 번호도 2"
+err="$(cd "$R" && env LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_TEST_ASSUME_DIFFERENT_OWNER=1 "$ROUND" synth "${at[@]}" --round 1 2>&1 >/dev/null </dev/null)"; rc=$?
+assert_eq "$rc $(printf '%s' "$err" | grep -c 'dubious ownership') $(printf '%s' "$err" | grep -c '리포 밖')" "1 1 0" "git 이 거부한 레포를 리포 밖이라고 하지 않는다"
 
 note "── finish_mark"
 R="$TMP/r7"; mkrepo "$R"; AC="$R/.claude/quality-gates/$SID/artifact-critique"
