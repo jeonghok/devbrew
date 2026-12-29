@@ -22,7 +22,9 @@ SOURCE = REPO / "shared/diagram/map_check.py"
 FORMAT = REPO / "plugins/north-star/skills/map/references/map-format.md"
 
 sys.path[:0] = [str(HERE), str(SOURCE.parent)]
-from diagram_tools import diagram_design, tools_with  # noqa: E402
+# import 문으로 부르면 test_copy_of_contract.sh 가 배포할 모듈로 센다. 이 도우미는 레포에서만 쓴다
+diagram_tools = importlib.import_module("diagram_tools")
+diagram_design, tools_with = diagram_tools.diagram_design, diagram_tools.tools_with
 
 spec = importlib.util.spec_from_file_location("map_check", str(SOURCE))
 map_check = importlib.util.module_from_spec(spec)

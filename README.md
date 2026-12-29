@@ -33,6 +33,7 @@ Brewing better dev tools for Claude Code.
 | [quality-gates](plugins/quality-gates/) | Checks a change before you ship it: one /quality-gates:quality-pipeline run reviews the diff from several independent angles, runs the tests your change affects, can walk the running app with your approval, and gives one verdict. When the branch has an open PR, it posts that verdict with a summary of the change as one new comment. | development |
 | [spec-distill](plugins/spec-distill/) | Turns a rough request into a ready-to-plan design: a short context-building round (with web research and a devil's-advocate check) writes a brief for brainstorming, and each design doc gets an independent reviewer that cannot edit it. | development |
 | [cloud-build](plugins/cloud-build/) | Runs a repository's full test suite in a Claude cloud session instead of on your machine, then brings back which tests failed or were skipped so that only those need to run locally. Each run starts one new cloud session, uploads all local branches, and uses your subscription. | development |
+| [north-star](plugins/north-star/) | Keeps a map of your project: one /north-star:map run draws the modules, how they connect and their tech stack from the code (or helps you decide them for a new project), records the decisions agents should ask about before changing, and checks that the drawing still matches the written list. | development |
 
 ## Python
 

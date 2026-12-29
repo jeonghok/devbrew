@@ -2,6 +2,7 @@
 
 E3(로드맵과 설계문서의 도표)이 쓸 길이다. E3 의 문서 꼴은 여기서 보지 않는다.
 """
+import importlib
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "diagram")]
 import drawing_match as dm  # noqa: E402
-from diagram_tools import diagram_design, tools_with  # noqa: E402
+# import 문으로 부르면 test_copy_of_contract.sh 가 배포할 모듈로 센다. 이 도우미는 레포에서만 쓴다
+diagram_tools = importlib.import_module("diagram_tools")
+diagram_design, tools_with = diagram_tools.diagram_design, diagram_tools.tools_with
 
 DROPPED = (  # (넣을 문장, 까닭에 있어야 할 글). 앞뒤에 바른 줄이 있다
     ("click --> a",) * 2, ("style --> a",) * 2, ("class --> a",) * 2, ("classdef --> a",) * 2,

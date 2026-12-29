@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# guards: shared/entry/entry_preflight.py plugins/**
-# 끄기 변수 표(switches.md) 둘과 README 「끄는 길」 의 대조.
-#   A 표를 읽는다 · B 두 표에 실린 이름은 상태가 같다 · B2 이름 → 상태 · 별칭 지도를 글자로 묶는다 · C README 표가 switches.md 와 바이트로 같다 · D 남음 이름에 읽는 곳이 있다
+# guards: shared/entry/entry_preflight.py shared/entry/check_invocation_surface.py plugins/**
+# 끄기 변수 표(switches.md)와 README 「끄는 길」 의 대조.
+#   A 표를 읽는다 · B 여러 표에 실린 이름은 상태가 같다 · B2 이름 → 상태 · 별칭 지도를 글자로 묶는다 · C README 표가 switches.md 와 바이트로 같다 · D 남음 이름에 읽는 곳이 있다
 #   E · E2 진입 skill 이 그 줄을 보인다 · F 은퇴 이름이 코드와 글에 없다 · G 지워진 훅의 이름 일곱을 사전 검사가 알리고, 대신할 길이 은퇴한 이름을 권하지 않는다
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
@@ -21,6 +21,12 @@ spec.loader.exec_module(m)
 scripts = sorted(glob.glob(os.path.join(root, "plugins", "*", "scripts", "entry_preflight.py")))
 plugins = [os.path.basename(os.path.dirname(os.path.dirname(s))) for s in scripts]
 out = []
+WHOLE = ("spec-distill", "quality-gates")   # 통째 끄기 변수가 있었던 플러그인 — 빈 표를 받지 않고, 진입 skill 에 G1 을 요구한다
+def entry_skills():   # 진입 skill 의 목록 — 호출 표면 락의 상수에서 읽는다
+    sp = importlib.util.spec_from_file_location("surface", os.path.join(root, "shared", "entry", "check_invocation_surface.py"))
+    mod = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(mod)
+    return [os.path.join("plugins", p, "skills", s, "SKILL.md") for p, s in mod.ENTRY_SKILLS]
 def ok(t): out.append("OK " + t)
 def no(t): out.append("NO " + t)
 def rd(p): return m.read_table(m.table_path(os.path.join(root, "plugins", p, "scripts", "entry_preflight.py")), p)
@@ -54,7 +60,7 @@ seen = set()
 for p in plugins:
     for n in ('switches.md', 'README.md'): seen.add('plugins/' + p + '/' + n)
     for f, _ in scan_files(p): seen.add(f)
-seen.add('shared/entry/entry_preflight.py')
+seen.update(('shared/entry/entry_preflight.py', 'shared/entry/check_invocation_surface.py'))
 for f in glob.glob(os.path.join(root, 'plugins', '*', 'skills', '*', 'SKILL.md')): seen.add(os.path.relpath(f, root))
 print(chr(10).join(sorted(seen)))" "$ROOT"
   exit 0
@@ -75,12 +81,13 @@ print(chr(10).join(out))" "$ROOT" > "$f" 2>"$TMP/$1.err" || { no "$1: 파이썬�
 
 note "A. tables_readable"
 run_section A '
-if len(plugins) == 2: ok("entry_preflight.py 가 있는 플러그인이 둘이다 " + " ".join(plugins))
-else: no("entry_preflight.py 가 있는 플러그인이 %d 개다: %s" % (len(plugins), " ".join(plugins)))
+gone = [p for p in WHOLE if p not in plugins]
+if not gone: ok("entry_preflight.py 가 있는 플러그인을 찾았다: " + " ".join(plugins))
+else: no("entry_preflight.py 가 없다: %s (찾은 것: %s)" % (" ".join(gone), " ".join(plugins)))
 for p in plugins:
     try:
         rows = rd(p)
-        if rows: ok(p + " 표를 읽었다(" + str(len(rows)) + " 행)")
+        if rows or p not in WHOLE: ok(p + " 표를 읽었다(" + str(len(rows)) + " 행)")
         else: no(p + " 표에 행이 없다")
     except m.TableError as e:
         no(p + " 표를 못 읽는다: " + e.reason)
@@ -96,9 +103,9 @@ for p in plugins:
     for r in rows:
         n = r["names"][0]
         if n in state and state[n] != r["state"]:
-            no("한 이름이 두 표에 다른 상태로 실렸다: " + n); bad = True
+            no("한 이름이 여러 표에 다른 상태로 실렸다: " + n); bad = True
         state[n] = r["state"]
-if not bad: ok("두 표에 실린 이름은 두 표의 상태가 같다")
+if not bad: ok("여러 표에 실린 이름은 표마다 상태가 같다")
 '
 
 note "B2. names_pinned"
@@ -149,7 +156,7 @@ for k in sorted(set(EXPECT) | set(got)):
     elif got[k] != EXPECT[k]: no("%s %s: 기대 %r, 실제 %r" % (k + (EXPECT[k], got[k]))); bad = True
 if not bad: ok("표 %d 행의 이름 · 상태 · 별칭이 기대값과 같다" % len(got))
 # 통째 끄기 두 행의 「끄는 것」 은 정확히 「<플러그인> 전체」 다 — 진입 skill 이 줄 머리로 알아보는 글자의 원천이다
-for p in ("spec-distill", "quality-gates"):
+for p in WHOLE:
     n = "DEVBREW_" + p.upper().replace("-", "_") + "_DISABLE"
     try: rows = rd(p)
     except m.TableError: no(p + " 표를 못 읽어 통째 끄기 행을 보지 못한다"); continue
@@ -163,7 +170,7 @@ note "C. readme_matches_table"
 run_section C '
 PHRASES = ["claude plugin disable", "enabledPlugins", "/reload-plugins", "새 세션", "--settings", "settings.local.json", "`env` 칸", "[devbrew-switch]"]
 for p in plugins:
-    try: rd(p)
+    try: rows = rd(p)
     except m.TableError: no(p + " 표를 못 읽어 대조하지 못한다"); continue
     with open(os.path.join(root, "plugins", p, "switches.md"), "rb") as fh:
         tl = fh.read().decode("utf-8").split("\n")
@@ -189,6 +196,7 @@ for p in plugins:
     got = "\n".join(mid)
     if got == want: ok(p + " README 표가 switches.md 와 바이트로 같다")
     else: no(p + " README 표가 switches.md 와 다르다")
+    if not rows: continue   # 끄기 변수가 없으면 변수를 주는 법을 적지 않는다
     # 구절은 표 밖의 글에서만 센다 — 표의 칸이 구절을 채워 주면 산문을 지워도 통과한다
     text = "\n".join(sec[:b[0]] + sec[en[0] + 1:])
     for ph in PHRASES:
@@ -233,8 +241,9 @@ entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
     if any(ln.startswith(PRE_LINE) for ln in txt.split("\n")): entries.append((f, txt))
-if len(entries) == 9: ok("사전 검사 줄이 있는 진입 skill 이 아홉이다")
-else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 9)" % len(entries))
+want = sorted(entry_skills())
+if want and [os.path.relpath(f, root) for f, _ in entries] == want: ok("사전 검사 줄이 있는 skill 이 진입 목록과 같다(%d 개)" % len(want))
+else: no("사전 검사 줄이 있는 skill 이 진입 목록과 다르다: %s" % sorted(set(want) ^ set(os.path.relpath(f, root) for f, _ in entries)))
 for f, txt in entries:
     name = os.path.relpath(f, root)
     lines = txt.split("\n")
@@ -264,9 +273,10 @@ entries = []
 for f in sorted(glob.glob(os.path.join(root, "plugins", "*", "skills", "*", "SKILL.md"))):
     with open(f, "rb") as fh: txt = fh.read().decode("utf-8")
     if any(ln.startswith(PRE_LINE) for ln in txt.split("\n")): entries.append((f, txt))
-if len(entries) == 9: ok("사전 검사 줄이 있는 진입 skill 이 아홉이다")
-else: no("사전 검사 줄이 있는 진입 skill 이 %d 개다(기대 9)" % len(entries))
-nine = 0
+want = sorted(entry_skills())
+if want and [os.path.relpath(f, root) for f, _ in entries] == want: ok("사전 검사 줄이 있는 skill 이 진입 목록과 같다(%d 개)" % len(want))
+else: no("사전 검사 줄이 있는 skill 이 진입 목록과 다르다: %s" % sorted(set(want) ^ set(os.path.relpath(f, root) for f, _ in entries)))
+checked = 0
 for f, txt in entries:
     name = os.path.relpath(f, root)
     plug = name.split(os.sep)[1]
@@ -282,7 +292,11 @@ for f, txt in entries:
     e = heads[0] + 1
     while e < len(lines) and not lines[e].startswith("## "): e += 1
     sec = lines[heads[0] + 1:e]
-    nine += 1
+    if plug not in WHOLE:
+        if "[devbrew-switch] 더 듣지 않는다" in txt: no(name + " 에 있었던 적 없는 통째 끄기 변수의 문장이 있다")
+        else: ok(name + " 에 통째 끄기 변수의 문장이 없다")
+        continue
+    checked += 1
     base = [ln for ln in sec if SENT.lstrip() in ln]
     if len(base) != 1: no(name + " 진입 단계 절에 첫 판 문장이 %d 번 있다(기대 1)" % len(base)); continue
     ln = base[0]
@@ -300,8 +314,9 @@ for f, txt in entries:
     hit = [r for r in rows if r["names"][0] == n]
     if len(hit) == 1 and hit[0]["what"] == plug + " 전체": ok(plug + " G1 의 이름이 표의 통째 끄기 행 「끄는 것」 과 같다")
     else: no(plug + " G1 의 이름과 표의 통째 끄기 행 「끄는 것」 이 다르다")
-if nine == 9: ok("G1 을 달아야 하는 진입 skill 이 아홉이다")
-else: no("G1 을 달아야 하는 진입 skill 이 %d 개다(기대 9)" % nine)
+need = len([f for f in want if f.split(os.sep)[1] in WHOLE])
+if checked == need and need: ok("G1 을 달아야 하는 진입 skill 을 모두 봤다(%d 개)" % need)
+else: no("G1 을 본 진입 skill 이 %d 개다(기대 %d)" % (checked, need))
 '
 
 note "F. retired_names_absent"
