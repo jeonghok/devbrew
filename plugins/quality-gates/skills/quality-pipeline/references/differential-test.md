@@ -92,65 +92,28 @@ D0 에서 기억해 둔 값이다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-rm -f "$RD/differential.yaml" "$RD/differential-not-counted.md"
-SCOPE0="<D0 의 스코프: topic | session | range>"; BASE0="<D0 의 기준선 커밋>"
-S="$RD/topic-scope.txt"; RS="$RD/range-scope.txt"; scope=session; base="$BASE0"; key=""; hc=""; tree=""
-if [ -f "$RS" ] && [ "$(sed -n 's/^status: //p' "$RS")" = ok ]; then
-  scope=range; base=$(sed -n 's/^start: //p' "$RS"); hc=$(sed -n 's/^end: //p' "$RS"); tree="$hc"
-elif [ -f "$S" ] && [ "$(sed -n 's/^status: //p' "$S")" = ok ]; then
-  scope=topic; base=$(sed -n 's/^boundary: //p' "$S"); key=$(sed -n 's/^topic_key: //p' "$S")
-  hc=$(sed -n 's/^head_commit: //p' "$S"); tree=$(sed -n 's/^tree: //p' "$S")
-fi
-if [ "$scope" != "$SCOPE0" ] || [ "$base" != "$BASE0" ]; then
-  echo "[quality-gates] 지금의 비교 기준(${scope} @ ${base:--})이 처음 정한 기준(${SCOPE0} @ ${BASE0})과 달라서, 테스트 비교는 판정에 쓰지 않는다(error-axis). 기준을 바꾸려면 /quality-gates:quality-pipeline 을 처음부터 다시 돌린다." >&2
-  echo "axis=mismatch"; exit 0
-fi
-head_tree=""; cand=""
-if [ "$scope" = range ]; then
-  cand="$hc"; head_tree=$("$QG/scripts/qg-worktree.sh" create-head "$hc" "<session-id>" --range "$RD/range-scope.txt") || head_tree=""
-elif [ "$scope" = topic ]; then
-  cand="$hc"; head_tree=$("$QG/scripts/qg-worktree.sh" create-head "$hc" "<session-id>" --topic "$key") || head_tree=""
-else
-  cand=$("$QG/scripts/seal-worktree.sh" seal "<session-id>") || cand=""
-  if [ -n "$cand" ]; then head_tree=$("$QG/scripts/qg-worktree.sh" create-head "$cand" "<session-id>") || head_tree=""; fi
-fi
-head_commit="-"; [ -n "$head_tree" ] && head_commit="$cand"
-printf 'axis=ok\nscope=%s\nboundary=%s\ntree=%s\nhead_commit=%s\nhead_tree=%s\n' "$scope" "$base" "${tree:--}" "$head_commit" "$head_tree"
+"$QG/scripts/differential_axis.sh" head-tree --session "<session-id>" --scope "<D0 의 스코프: topic | session | range>" --base "<D0 의 기준선 커밋>"
 ```
 
 - `axis=mismatch` 면 stderr 를 그대로 보이고 D2~D5 를 건너뛴다. D5 전에 끝났으므로 판정 입력은
   `--reason error-axis` 다(D7).
 - `head_commit=` 이 이 실행의 HEAD 커밋이다. 트리를 못 만들었으면 `-` 이고 `head_tree=` 는 비었다 — D3 이
   HEAD 축을 관측 없음으로 채우고 D5 에도 `-` 를 넘긴다.
+- 표준 오류에 `differential_axis.sh: … — 사용: …` 줄이 있으면 부르는 법이 틀려 아무것도 쓰거나 지우지 않은 것이다 — 고쳐 다시 부른다. 고치지 못하면 D2~D5 를 건너뛰고 판정 입력은 `--reason error-axis` 다(D7).
 
 ## D2 후보와 배정
 
 후보의 바닥을 받는다. 토픽 · 범위 스코프면 `--topic <boundary> <tree>` 를 붙인다 — 두 값은 D1 이 이 실행의 스코프
 파일에서 읽어 찍은 `boundary=` · `tree=` 다. 범위면 그것이 `--topic <start> <end>`(범위 파일의 시작 · 끝 커밋)다.
-펜스가 같은 스코프 파일에서 두 값을 직접 읽는다 — 옮겨 적지 않는다:
+스크립트가 같은 스코프 파일에서 두 값을 직접 읽어 붙인다 — 옮겨 적지 않는다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-S="$RD/topic-scope.txt"; RS="$RD/range-scope.txt"; b=""; t=""
-if [ -f "$RS" ] && [ "$(sed -n 's/^status: //p' "$RS")" = ok ]; then
-  b=$(sed -n 's/^start: //p' "$RS"); t=$(sed -n 's/^end: //p' "$RS")
-elif [ -f "$S" ] && [ "$(sed -n 's/^status: //p' "$S")" = ok ]; then
-  b=$(sed -n 's/^boundary: //p' "$S"); t=$(sed -n 's/^tree: //p' "$S")
-fi
-if [ -n "$t" ]; then
-  "$QG/scripts/compute-test-scope-candidates.sh" --topic "$b" "$t"; echo "candidates rc=$?"
-  "$QG/scripts/compute-test-scope-candidates.sh" --total --tree "$t"; echo "total rc=$?"
-else
-  "$QG/scripts/compute-test-scope-candidates.sh"; echo "candidates rc=$?"
-  "$QG/scripts/compute-test-scope-candidates.sh" --total; echo "total rc=$?"
-fi
+"$QG/scripts/differential_axis.sh" candidates --session "<session-id>"
 ```
 
 `candidates rc` · `total rc` 의 exit 4 는 「후보 없음」이 아니다(R17). stderr 를 그대로 보이고 판정 입력은 `--reason error-axis` 다.
+두 줄이 없고 표준 오류에 `differential_axis.sh: … — 사용: …` 줄이 있으면 부르는 법이 틀려 후보를 찾지 않은 것이다 — 고쳐 다시 부르고, 고치지 못하면 판정 입력은 `--reason error-axis` 다.
 
 후보는 바닥이다. 오케스트레이터는 diff 와 의도 출처를 보고 영향 테스트를 **더할** 수만 있고 뺄 수는 없다. 낡았거나
 (이번 변경과 무관한 옛 동작을 검사) 골라 담은(변경을 피해 가는) 테스트로 판단한 것은 그대로 돌리되 커버리지로 세지
@@ -253,34 +216,17 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 
 ## D5 짝짓기
 
-리포 루트에서 부른다(펜스가 그리로 옮긴다). `<기준선 커밋>` 은 D0 의 값, `<HEAD 커밋>` 은 D1 이 찍은 `head_commit=`
+리포 루트에서 돈다(스크립트가 그리로 옮긴다). `<기준선 커밋>` 은 D0 의 값, `<HEAD 커밋>` 은 D1 이 찍은 `head_commit=`
 값(`-` 포함)이다. 같은 펜스가 출력 파일과 D2 의 커버리지 제외 목록을 세션 폴더에 사본으로 덮어쓰고, 그 사본
 `$RD/differential.yaml` 이 판정 입력이다 — Step 4 의 합성기와 실행 끝의 `result.md` 가 메모가 아니라 이 사본을 읽는다. 펜스 끝에서 `verdict.py --emit-args` 가 같은 사본으로 차등 결과 줄을 낸다:
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
-RD="${TOP}/.claude/quality-gates/<session-id>"
-cd "$TOP" || exit 1
-"$QG/scripts/diff-test-results.py" --assign "<memo>/assign-i1.tsv" --rows "<memo>" --iter 1 \
-  --baseline-commit "<기준선 커밋>" --head-commit "<HEAD 커밋>" > "<memo>/diff-i1.yaml"
-diff_rc=$?
-if [ "$diff_rc" -eq 0 ] && [ -s "<memo>/diff-i1.yaml" ]; then
-  cp "<memo>/diff-i1.yaml" "$RD/differential.yaml" || { diff_rc=4; rm -f "$RD/differential.yaml"; }
-else
-  rm -f "$RD/differential.yaml"
-fi
-if [ -f "<memo>/not-counted-i1.md" ]; then cp "<memo>/not-counted-i1.md" "$RD/differential-not-counted.md"; else rm -f "$RD/differential-not-counted.md"; fi
-echo "diff_rc=$diff_rc"
-if [ "$diff_rc" -eq 0 ] && [ -f "$RD/differential.yaml" ]; then
-  python3 "$QG/scripts/verdict.py" --emit-args --differential "$RD/differential.yaml"
-else
-  python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis
-fi
+"$QG/scripts/differential_axis.sh" pair --session "<session-id>" --memo "<memo>" --baseline "<기준선 커밋>" --head "<HEAD 커밋>"
 ```
 
 펜스의 마지막 줄(`qg-verdict-args: --new-failures K …`)이 차등 결과 줄이다 — 글자 그대로 들고 있다가 SKILL 의
-`## Final verdict` 판정 펜스에 붙인다. 그 줄이 없으면(`verdict.py` 가 0 이 아닌 값으로 끝났다) stderr 를 그대로 보이고 멈춘다 — 판정 없음.
+`## Final verdict` 판정 펜스에 붙인다. 그 줄이 없으면(`verdict.py` 가 0 이 아닌 값으로 끝났다) stderr 를 그대로 보이고 멈춘다 — 판정 없음. 다만 표준 오류에 `differential_axis.sh: … — 사용: …` 줄이 있으면 부르는 법이 틀려 아무것도 쓰거나 지우지 않은 것이니, 멈추기 전에 고쳐 다시 부른다.
 
 `per_adapter` 의 `attributions` 에 `NEW_REGRESSION` 인 unit 이 있으면 그 unit 만 HEAD 축 트리에서 한 번 다시 돌리고
 (flaky 재실행) 이 펜스를 다시 부른다. 마지막 호출의 결과가 이 실행의 결과다(R15):

@@ -19,6 +19,7 @@ old_session_corpus() {
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
+AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"   # 그 절차의 D1 · D2 · D5 펜스가 부른다
 
 assert_file_absent_ci() {  # 대소문자 무관 변형 — 공용 shared/tests/assert.sh 를 고치지 않으려
   # 로컬로 둔다. assert_file_absent 와 같은 모양에 -i 만 더한다.
@@ -29,7 +30,7 @@ assert_file_absent_ci() {  # 대소문자 무관 변형 — 공용 shared/tests/
 }
 
 case_old_surface_absent() {
-  # 파일 단위 제외 없이 — 이 두 파일에 이 토큰이 설 자리는 없다(설계 §6.4.4 일곱 · §6.5.1).
+  # 파일 단위 제외 없이 — 이 파일들에 이 토큰이 설 자리는 없다(설계 §6.4.4 일곱 · §6.5.1).
   #
   # PASS/FAIL 경계 정규식은 대소문자 그대로 둔다 — `pass`/`fail`/`fail-open`/`fail-closed`
   # 는 차등 테스트의 현재 어휘(개별 unit 결과·정책 이름)로 레퍼런스 전체에 수십 회
@@ -38,7 +39,7 @@ case_old_surface_absent() {
   # 것이 바로 이 대소문자 구분이다 — 둘을 섞으면 락의 이빨이 아니라 락 자체가 무너진다.
   local tok f
   for tok in '(^|[^A-Za-z_])PASS([^A-Za-z_]|$)' '(^|[^A-Za-z_-])FAIL([^A-Za-z_:]|$)'; do
-    for f in "$SKILL" "$REF"; do
+    for f in "$SKILL" "$REF" "$AXIS"; do
       assert_file_absent "$f" "$tok" "$(basename "$f") 에 '$tok' 이 없다"
     done
   done
@@ -53,14 +54,14 @@ case_old_surface_absent() {
              '(^|[^-A-Za-z])runtime gate' '(^|[^-A-Za-z])review gate' \
              'runtime-gate\.md' 'Tier [ABC]' 'ac_coverage' \
              'Runtime 게이트' 'Review 게이트'; do
-    for f in "$SKILL" "$REF"; do
+    for f in "$SKILL" "$REF" "$AXIS"; do
       assert_file_absent_ci "$f" "$tok" "$(basename "$f") 에 '$tok' 이 없다(대소문자 무관)"
     done
   done
 
   # 옛 판정값 일곱은 낱말 경계로 다시 잰다 — 위 PASS/FAIL 정규식이 비켜 가는 `FAIL:` 꼴과
   # 한 번도 실재하지 않은 셋까지. 코퍼스에는 SKILL 이 읽게 하는 references/e2e.md 도 든다.
-  for f in "$SKILL" "$REF" "$PLUGIN_ROOT/references/e2e.md"; do
+  for f in "$SKILL" "$REF" "$AXIS" "$PLUGIN_ROOT/references/e2e.md"; do
     assert_file_absent "$f" '\b(PASS|FAIL|SKIP_WITH_EVIDENCE|NEEDS_RESOLUTION|PARTIAL|INCONCLUSIVE|DEGRADED_VERDICT)\b' \
       "$(basename "$f") 에 옛 판정값 일곱이 낱말로 없다"
   done
@@ -75,10 +76,12 @@ case_new_skeleton_present() {
     "## Flow|## Differential test|## e2e|## Final verdict|" "K-8 — Flow 가 Differential test · e2e · Final verdict 보다 앞이다(각 한 번)"
   assert_eq "$(printf '%s\n' "$heads" | grep -ciE 'fix|loop|iter|고치|반복')" "0" \
     "SKILL 에 고치기 반복 절(옛 ## Fix-loop)이 없다 — 한 번 지난다"
-  assert_file_grep "$REF"   'scripts/seal-worktree\.sh" seal'       "HEAD 축은 봉인에서 선다"
-  assert_file_grep "$REF"   'scripts/qg-worktree\.sh" create-head'  "HEAD 축 트리를 만든다"
+  assert_file_grep "$REF"   'scripts/differential_axis\.sh" head-tree' "D1 이 HEAD 축 트리의 스크립트를 부른다"
+  assert_file_grep "$AXIS"  '"\$HERE/seal-worktree\.sh" seal'       "HEAD 축은 봉인에서 선다"
+  assert_file_grep "$AXIS"  '"\$HERE/qg-worktree\.sh" create-head'  "HEAD 축 트리를 만든다"
   assert_file_grep "$REF"   'scripts/qg-worktree\.sh" create-baseline' "기준선 축 트리를 만든다"
-  assert_file_grep "$REF"   'scripts/diff-test-results\.py" --assign' "짝짓기는 배정 파일을 받아 diff-test-results.py 가 한다"
+  assert_file_grep "$REF"   'scripts/differential_axis\.sh" pair'     "D5 가 짝짓기 스크립트를 부른다"
+  assert_file_grep "$AXIS"  '"\$HERE/diff-test-results\.py" --assign' "짝짓기는 배정 파일을 받아 diff-test-results.py 가 한다"
   # SKILL 자체의 양의 짝 — 세 파일 중 하나가 지워져도 이 절대 안 걸리던 공백을 메운다.
   assert_file_grep "$SKILL" 'one pipeline'                          "SKILL 이 '한 파이프라인' 정체성을 말한다"
   assert_file_grep "$SKILL" '^## 진입 단계$'                         "SKILL 이 진입 단계를 가진다(명령 층이 없다)"

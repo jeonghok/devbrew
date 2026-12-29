@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/run_verdict.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_pipeline_verdict_wiring.sh — 판정 상시 배선.
 #
 # 합성기 쪽 총 함수는 test_verdict_vocabulary.sh · test_angle_coverage.sh 가 잰다. 이 락은
@@ -16,7 +16,7 @@ set -u
   plugins/quality-gates/scripts/angles.py \
   plugins/quality-gates/tests/lib/recritic_fixture.sh \
   plugins/quality-gates/scripts/diff-test-results.py \
-  plugins/quality-gates/scripts/run_verdict.sh; exit 0; }
+  plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/differential_axis.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -25,6 +25,7 @@ SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
+AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 case_every_synth_call_emits_verdict_and_angles() {
@@ -145,14 +146,14 @@ PY
 }
 
 case_reason_literals_are_closed_and_pinned() {
-  # SKILL · 레퍼런스 · 판정 스크립트가 싣는 `--reason <사유>` 리터럴 ∀ ⊆ verdict.REASONS, 그리고 그 집합은
+  # SKILL · 레퍼런스와 그 스크립트 · 판정 스크립트가 싣는 `--reason <사유>` 리터럴 ∀ ⊆ verdict.REASONS, 그리고 그 집합은
   # 파일 밖 핀과 같다 — 재도출만 하면 오타(`killswitch`)가 새 이름으로 샌다.
   local got
-  got=$(python3 - "$SKILL" "$REF" "$RVS" "$PLUGIN_ROOT/scripts" <<'PY'
+  got=$(python3 - "$SKILL" "$REF" "$RVS" "$AXIS" "$PLUGIN_ROOT/scripts" <<'PY'
 import re, sys
-sys.path.insert(0, sys.argv[4]); import verdict
+sys.path.insert(0, sys.argv[5]); import verdict
 found = set()
-for path in sys.argv[1:4]:
+for path in sys.argv[1:5]:
     found |= set(re.findall(r"--reason ([a-z][a-z-]*)", open(path, encoding="utf-8").read()))
 print("OUTSIDE:" + ",".join(sorted(found - set(verdict.REASONS))))
 print("SET:" + " ".join(sorted(found)))

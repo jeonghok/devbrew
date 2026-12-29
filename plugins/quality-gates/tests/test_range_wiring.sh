@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_range_wiring.sh — 범위 모드(range <시작>[..<끝>])가 파이프라인 전체에 이어져 있다(AC21 · AC22).
 #
 # 문면 락은 각 사실이 적힌 절 창 안에서 잰다(제목이 대신 만족시키지 못하게). 끝에서 끝 사슬은
@@ -11,7 +11,7 @@ set -u
   plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
   plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md \
   plugins/quality-gates/README.md \
-  plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh; exit 0; }
+  plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh plugins/quality-gates/scripts/differential_axis.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -22,6 +22,7 @@ RM="$PLUGIN_ROOT/README.md"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
 START="$PLUGIN_ROOT/scripts/run_start.sh"; CLEAN="$PLUGIN_ROOT/scripts/run_cleanup.sh"
 RECORD="$PLUGIN_ROOT/scripts/run_record.sh"; PUBLISH="$PLUGIN_ROOT/scripts/run_publish.sh"
+AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
@@ -228,9 +229,9 @@ case_text_locks() {
   else no "게시 펜스: 범위 거절 위치 (range=$l_rng sink=$l_sink)"; fi
   assert_eq "$(printf '%s\n' "$PB" | cat - "$PUBLISH" | grep -c '범위 모드라 PR 코멘트를 달지 않는다(범위에는')" "2" "게시: 범위 문구는 설명 한 줄 + 게시 스크립트 한 줄뿐이다(따로 떨어진 범위 펜스가 없다)"
 
-  echo "[문면 — differential-test.md · state-file-format.md]"
+  echo "[문면 — differential-test.md · 그 스크립트 · state-file-format.md]"
   assert_file_grep "$DT" 'scope0=range' "D0: 범위 모드의 기준선은 시작 커밋"
-  assert_file_grep "$DT" '\-\-range "\$RD/range-scope.txt"' "D1: HEAD 축은 create-head --range"
+  assert_file_grep "$AXIS" '\-\-range "\$RD/range-scope.txt"' "D1: HEAD 축은 create-head --range"
   assert_file_grep "$DT" '\-\-topic <start> <end>' "D2: 범위의 후보는 --topic <start> <end>"
   assert_file_grep "$DT" '\-\-total \-\-tree <end>' "D2: 범위의 분모는 --total --tree <end>"
   assert_file_grep "$SF" '^## 범위$' "state-file-format: ## 범위 절"
@@ -433,7 +434,7 @@ case_fences_agree() {
   assert_grep "$out" '^scope0=range$' "D0 펜스: scope0=range"
   assert_grep "$out" "^boundary=$S\$" "D0 펜스: 기준선 커밋 = S"
 
-  body="$(fence_with 'create-head' < "$DT" | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e 's/<D0 의 스코프: [^>]*>/range/' -e "s/<D0 의 기준선 커밋>/$S/")"
+  body="$(fence_with 'differential_axis.sh" head-tree ' < "$DT" | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e 's/<D0 의 스코프: [^>]*>/range/' -e "s/<D0 의 기준선 커밋>/$S/")"
   run_fence "$body"
   assert_grep "$out" '^axis=ok$' "D1 펜스: axis=ok"
   assert_grep "$out" '^scope=range$' "D1 펜스: scope=range"
@@ -446,7 +447,7 @@ case_fences_agree() {
     no "D1 펜스가 HEAD 축 트리를 만들지 못했다: $(cat "$ROOT/err")"
   fi
 
-  body="$(fence_with 'compute-test-scope-candidates.sh" --topic' < "$DT" | LC_ALL=C sed "s/<session-id>/$sid/g")"
+  body="$(fence_with 'differential_axis.sh" candidates ' < "$DT" | LC_ALL=C sed "s/<session-id>/$sid/g")"
   run_fence "$body"
   assert_grep "$out" '^tests/test_x\.sh$' "D2 펜스: 후보에 범위 안 테스트(tests/test_x.sh)"
   assert_contains "$out" 'candidates rc=0' "D2 펜스: candidates rc=0"

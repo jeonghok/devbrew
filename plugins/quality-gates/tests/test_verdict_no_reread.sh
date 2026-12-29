@@ -18,6 +18,7 @@ REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 README="$PLUGIN_ROOT/README.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
+AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"
 NOT_RANGE="범위 아님"
 FENCE_PY="$PLUGIN_ROOT/tests/lib/verdict_fence.py"
 SHELLS="bash"
@@ -653,11 +654,11 @@ case_review_axis_synthesis_precedes_the_differential_test() {
 
 case_differential_line_producers() {
   local d5 fake out
-  d5=$(section "$REF" '## D5 짝짓기' | fence_with 'diff-test-results.py')
-  assert_contains "$d5" 'python3 "$QG/scripts/verdict.py" --emit-args --differential "$RD/differential.yaml"' "D5: 사본이 있으면 그 사본으로 차등 결과 줄"
-  assert_contains "$d5" 'python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis' "D5: 사본이 없으면 error-axis 차등 결과 줄"
+  d5=$(section "$REF" '## D5 짝짓기' | fence_with 'differential_axis.sh" pair ')
+  assert_contains "$(cat "$AXIS")" 'python3 "$HERE/verdict.py" --emit-args --differential "$RD/differential.yaml"' "D5: 사본이 있으면 그 사본으로 차등 결과 줄"
+  assert_contains "$(cat "$AXIS")" 'python3 "$HERE/verdict.py" --emit-args --reason error-axis' "D5: 사본이 없으면 error-axis 차등 결과 줄"
   # D5 펜스를 실제로 돌린다 — 짝짓기 스크립트는 정해진 출력과 rc 를 내는 대역, verdict.py 는 진짜다.
-  fake="$T/fakeplug"; mkdir -p "$fake/scripts" "$T/memo"; cp "$V" "$fake/scripts/verdict.py"
+  fake="$T/fakeplug"; mkdir -p "$fake/scripts" "$T/memo"; cp "$V" "$fake/scripts/verdict.py"; cp -p "$AXIS" "$fake/scripts/"
   printf '#!/bin/sh\nif [ "${STUB_RC:-0}" != 0 ]; then exit "$STUB_RC"; fi\nprintf "adapters: [bash]\\nverdict_input:\\n  confirmed_product_defect: true\\ndegrade_causes: [silent-drop]\\nnew_failures: 2\\nper_adapter:\\n  - runner: bash\\n    counts: {still_green: 3, new_regression: 2, pre_existing: 0, fixed: 0, new_test_green: 0, new_test_red: 0, silent_drop: 1, baseline_unrunnable: 0}\\n"\n' > "$fake/scripts/diff-test-results.py"
   chmod +x "$fake/scripts/diff-test-results.py"
   printf '%s\n' "$d5" | sed -e "s|<memo>|$T/memo|g" -e 's/<N>/1/g' -e "s/<session-id>/$SID/g" \
