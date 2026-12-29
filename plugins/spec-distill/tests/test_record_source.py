@@ -822,6 +822,18 @@ class NonGitCheckCli(unittest.TestCase):
                 self.assertTrue(cp.stderr.startswith("[record_source] 기록 파일을 확인하지 못했다 — "), cp.stderr)
                 self.assertNotIn("없다", cp.stderr)
 
+    def test_intent_dir_that_links_to_itself_is_refused(self):
+        """자기를 가리키는 의도 폴더 — 파이썬 3.12 까지의 `Path.resolve()` 는 고리에서 RuntimeError 를 낸다."""
+        absolute = str(put(self.top, "x-intent.md", REC))
+        os.mkdir(os.path.join(self.top, "docs"))
+        os.mkdir(os.path.join(self.top, "docs/superpowers"))
+        os.symlink("intent", os.path.join(self.top, "docs/superpowers/intent"))
+        for value in ("x-intent.md", absolute):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout, cp.stderr.count("\n")), (2, "", 1), cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[record_source] "), cp.stderr)
+
     def test_record_outside_the_intent_dir_is_refused_as_the_end_would(self):
         """끝맺음은 상태 파일 폴더(의도 폴더) 아래에서만 기록을 찾는다 — 처음에 받으면 다 쓴 뒤에 멈춘다."""
         absolute = str(put(self.top, "x-intent.md", REC))

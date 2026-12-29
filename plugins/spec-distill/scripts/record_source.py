@@ -346,8 +346,8 @@ def _check_target(record_arg: str) -> Path:
         raise RecordRefused(R_UNSAFE_UNCHECKED % (said, record_arg))
     if in_intent is None or os.path.lexists(str(in_cwd)):              # ②
         found = record_at(root, record_arg)
-        below = None if intent is None else Path(intent).resolve()
-        real = found.resolve()
+        below = None if intent is None else Path(os.path.realpath(str(intent)))   # `resolve()` 는 링크의 고리에서 죽는다
+        real = Path(os.path.realpath(str(found)))
         if below is None or (in_intent is None and below in real.parents):
             return found
         if kind == "unknown":
