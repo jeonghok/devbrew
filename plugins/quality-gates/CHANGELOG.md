@@ -6,7 +6,7 @@
 ## [Unreleased]
 
 ### Changed
-- 설명 글과 주석을 지금 동작에 맞췄다 — `/quality-gates:quality-pipeline` 의 안내 두 곳(끊긴 실행의 임시 폴더를 지우는 때 · fail-closed 설명의 자리), `setup-qg.sh --ensure` 의 도움말, README 의 세션 폴더 문단, `secret-scan.py` 와 링크로 함께 싣는 `adjudication.py` · `docreview_state.py` 의 주석. 스크립트의 동작은 그대로다.
+- 설명 글과 주석을 지금 동작에 맞췄다 — `/quality-gates:quality-pipeline` 의 안내 두 곳(끊긴 실행의 임시 폴더를 지우는 때 · fail-closed 설명의 자리), `setup-qg.sh --ensure` 의 도움말, README 의 세션 폴더 문단, `secret-scan.py` 와 링크로 함께 싣는 `adjudication.py` · `docreview_anchor.py` · `docreview_state.py` 의 주석. 스크립트의 동작은 그대로다.
 
 ## [19.23.3] — 2026-12-29
 
