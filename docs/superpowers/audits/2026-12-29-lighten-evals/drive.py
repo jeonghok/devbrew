@@ -33,7 +33,7 @@ def sandbox(write_dir, deny_home=False, deny_write=(), outside=()):
 
 
 # 샌드박스는 .git/config 쓰기를 늘 막아, 이름은 바뀌는데 명령은 오류로 끝난다. 이 명령 하나만 밖에서 돌린다
-RENAME = re.compile(r"git branch -m (['\"]?)[\w./-]+\1( (['\"]?)[\w./-]+\3)?")
+RENAME = re.compile(r"git branch -m (['\"]?)\w[\w./-]*\1( (['\"]?)\w[\w./-]*\3)?")
 
 
 def allowed(tool, inp, write_dir, read_dirs):
@@ -41,7 +41,9 @@ def allowed(tool, inp, write_dir, read_dirs):
     under = lambda p, ds: any(os.path.realpath(p).startswith(os.path.realpath(d) + os.sep) for d in ds)
     if tool == "Bash":
         c = inp.get("command") or ""
-        if re.search(r"git\s+branch\s+-m", c) and not RENAME.fullmatch(c.strip()):
+        plain = re.sub(r"\\\n", " ", c)
+        plain = re.sub(r"['\"\\]", "", plain)  # 줄 잇기 · 따옴표로 쪼갠 꼴도 같은 명령으로 본다
+        if re.search(r"branch\s+(-\S+\s+)*-m", plain) and not RENAME.fullmatch(c.strip()):
             return False
         return not inp.get("dangerouslyDisableSandbox")
     if tool in ("Write", "Edit", "NotebookEdit"):
