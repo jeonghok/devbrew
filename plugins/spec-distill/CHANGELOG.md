@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- 설명 글과 주석을 지금 동작에 맞췄다 — 컨텍스트 쌓기의 끝내기 안내가 나눈 일에서도 「커밋 입력 부재」 줄이 나오면 결과물 경로를 다시 채워 커밋을 다시 돌리라고 한다. 문서 리뷰어 `doc-critic` 의 설명, `seed_review_log.py` · `hook_common.py` 와 링크로 함께 싣는 `adjudication.py` · `docreview_state.py` 의 주석도 고쳤다. 스크립트의 동작은 그대로다.
+
 ### Removed
 - 쓰는 곳이 없는 상수를 지웠다 — `check_brief.py` 의 `RESOLVED_RE`. 결과물 검사의 동작은 그대로다.
 

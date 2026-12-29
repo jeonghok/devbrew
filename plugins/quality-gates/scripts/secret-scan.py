@@ -102,7 +102,8 @@ KNOWN_RULES = [
     ("credential-url", rf"[a-zA-Z](?=(?P<s>[a-zA-Z0-9+.\-]*))(?P=s)(?:[{MARKS}]+[0-9+.\-][a-zA-Z0-9+.\-]*)*[`{MARKS}]*" + _word("://")
                        + rf"[^\s/:@]*:(?![*_~]*[{MARKS}]+[*_~][*_~{MARKS}]*@)[`{MARKS}]*[^\s/:@`{MARKS}][^\s/:@]*@", 0),
 ]
-# What stands in front of a rule: a word boundary, except for these two. A URL scheme can
+# What stands in front of a rule: a word boundary, except for these two. `pem-private-key`
+# starts with `-`, so there is no word boundary in front of it. A URL scheme can
 # start at every word of a run like `a.a.a`, and all those starts end at the same place, so
 # only the first one is tried.
 URL_START = r"(?<![a-zA-Z0-9+.\-])(?=(?P<b>[a-zA-Z0-9+.\-]*?(?a:\b)(?=[a-zA-Z])))(?P=b)"

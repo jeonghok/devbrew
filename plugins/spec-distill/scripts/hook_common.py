@@ -31,7 +31,7 @@ def _yaml_scalar(v) -> str:
     인용하는 것은 빈 문자열(따옴표가 없으면 YAML 이 null 로 읽는다) · 앞뒤에 공백이 있는 값 ·
     `_YAML_UNSAFE_ANYWHERE` 의 글자가 든 값(`[` 로 시작하면 flow sequence 로 읽힌다) ·
     `_YAML_UNSAFE_FIRST` 의 글자로 시작하는 값이다. bool 은 `true` · `false`, None 은 `null`, 숫자는 `str()` 의 글자로 낸다.
-    글자로 된 `true` · `null` · `12` 는 인용하지 않는다 — YAML 이 그 값을 글자로 읽지 않는다.
+    글자로 된 `true` · `null` · `12` 는 인용하지 않는다. 이것은 한계다 — YAML 은 그 값을 글자가 아니라 참거짓 · 빈 값 · 숫자로 읽는다.
 
     ensure_ascii=False: 이 리포는 Korean-primary 이고 advisory 는 한국어다 —
     \\uXXXX 로 escape 하면 사람이 읽는 게이트가 판독 불가가 된다. 산출 파일은 UTF-8.

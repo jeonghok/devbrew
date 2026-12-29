@@ -551,7 +551,7 @@ state는 Claude Code 세션마다 `.claude/quality-gates/<session-id>/`에 추�
 - `codex/` — 코드 리뷰와 문서 비평에서 codex 에게 준 첫 글 · 실행 기록 · 답의 원문 · 옮긴 지적 목록. 시작 때 남은 창을 닫고 지운다. 창을 닫지 못하면 실행 기록과 원문은 남기고 알린다.
 - `artifact-critique/` — 문서 비평(`/quality-gates:artifact-critique`) 몫 폴더. 병합된 지적과 그 끝 값 사본 · 반박자 응답을 대상 · 라운드마다 둔다. 첫 대상이 앞 비평의 파일을 다 지우면 빈 표시 `opened` 를 두고, 뒤 대상은 그 표시가 있을 때만 시작한다. 비평이 끝나면 끝 표시 `finished`(끝난 UTC 시각 한 줄)를 쓰고, 같은 세션에서 새 비평이 이 폴더를 열 때 지운다. 압축 직후 알림이 이 표시를 본다.
 
-`result.md` 와 `artifact-critique/` 는 세션 폴더와 수명이 같다. 나머지 파일은 `/quality-gates:quality-pipeline` 시작마다 지운다(`suite-lock-path.txt` 는 시작 스크립트가 다시 쓴다. 앞 실행이 끝나지 않았으면 e2e 앱의 기록 `e2e-app.pgid` · `e2e-app.log` 는 남을 수 있다).
+`result.md` 는 세션 폴더와 수명이 같다. `artifact-critique/` 는 같은 세션에서 새 비평이 이 폴더를 열 때도 지운다. 나머지 파일은 `/quality-gates:quality-pipeline` 시작마다 지운다(`suite-lock-path.txt` 는 시작 스크립트가 다시 쓴다. 앞 실행이 끝나지 않았으면 e2e 앱의 기록 `e2e-app.pgid` · `e2e-app.log` 는 남을 수 있다).
 
 Review scope 자체는 세션 state 로 추적되지 않는다 — `/quality-gates:quality-pipeline` 매 턴 git 에서 직접
 도출된다(branch diff against base, worktree 자체 변경분과 union).
