@@ -526,7 +526,7 @@ STATUSLINE_BUDGET = 3.0
 SHOW_BUDGET = 30.0
 STDIN_WAIT = 0.5
 STDIN_MAX_BYTES = 1 << 16
-STATE_MAX_BYTES = 1 << 16
+STATE_MAX_BYTES = 4 << 20
 STATE_FILES_MAX = 200
 FOLDER_ENTRIES_MAX = 10000
 CACHE_MAX_BYTES = 8 << 20
@@ -768,7 +768,8 @@ def candidates(repo: Repo, entries: dict, folder):
 
 
 def _state_head(path) -> str:
-    """상태 파일의 앞 STATE_MAX_BYTES — 넘는 파일도 머리의 `finished` 칸은 앞쪽에 있어 그 안에서 찾는다. 읽지 못하면 빈 글."""
+    """상태 파일의 앞 STATE_MAX_BYTES — 넘는 파일도 머리의 `finished` 칸은 앞쪽에 있어 그 안에서 찾는다. 읽지 못하면 빈 글.
+    상한을 따로 더 낮추면 세는 파일인데 칸이 그 뒤에 있을 때 끝난 일로 빠진다."""
     try:
         data = _read_bytes(path, STATE_MAX_BYTES)
         return codecs.getincrementaldecoder("utf-8")().decode(data[:STATE_MAX_BYTES], final=len(data) <= STATE_MAX_BYTES)

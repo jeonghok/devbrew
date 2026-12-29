@@ -470,7 +470,26 @@ within "$out" 3 && ok "닫히지 않는 표준 입력 — 기다리지 않는다
 out="$( (printf '{"cwd": "'; sleep 4) | (cd "$W" && python3 "$SLONG" "$S/control_plane.py") )"
 assert_eq "$out" "$LINE2" "읽다 만 입력은 버리고 프로세스 cwd 를 쓴다"
 
-mkdir -p "$STATE_DIR"
+# 64KB 를 넘는 상태 파일 — 라운드 도중(결과 문서 없음)과 마무리 도중(결과 문서 + finished: no)이 진행 중으로 나오고 조사 수를 센다
+write_state "$STATE_DIR" 2026-10-16-round-context.state.md 1
+write_state "$STATE_DIR" 2026-10-16-close-context.state.md 2
+python3 -I -c 'import sys
+round_f, close_f = sys.argv[1:]
+text = open(close_f, encoding="utf-8").read()
+open(close_f, "w", encoding="utf-8").write(text.replace("type: context-state\n", "type: context-state\nfinished: no\n", 1))
+for path in (round_f, close_f):
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write("\n## R1\n\n" + "가나다라 마바사\n" * 10000)' "$STATE_DIR/2026-10-16-round-context.state.md" "$STATE_DIR/2026-10-16-close-context.state.md"
+printf 'brief\n' > "$STATE_DIR/2026-10-16-close-context.md"
+age "$STATE_DIR/2026-10-16-round-context.state.md" 3000
+assert_eq "$(sl)" "$LINE2 · 컨텍스트 쌓기 조사 4/20 외 1" "64KB 를 넘는 진행 중 파일 둘 — 상태줄이 조사 수를 센다"
+out="$(show)"
+assert_contains "$out" "컨텍스트 쌓기: 진행 중 2개" "64KB 를 넘는 진행 중 파일 둘 — 상태 화면이 진행 중으로 센다"
+assert_contains "$out" "2026-10-16-round-context.state.md — 조사 3/20 · 마지막 사건: 포화 판정 1" "라운드 도중 파일의 조사 수와 마지막 사건"
+assert_contains "$out" "2026-10-16-close-context.state.md — 조사 4/20" "마무리 도중 파일의 조사 수"
+rm -f "$STATE_DIR"/*
+
+STATE_MAX="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import control_plane as c; print(c.STATE_MAX_BYTES)' "$S")"
 python3 -I -c 'import sys
 with open(sys.argv[1], "w", encoding="utf-8") as fh:
     fh.write("---\ntype: context-state\n  research_limit: " + "9" * 30000000 + "\n---\n")' "$STATE_DIR/2026-10-17-big-context.state.md"
@@ -481,7 +500,7 @@ out="$(cd "$W" && timed 15 python3 "$S/control_plane.py" statusline </dev/null)"
 within "$out" 2.5 && ok "큰 상태 파일 · 긴 숫자 — 시간 안에 끝난다(${out##*@}초)" || no "큰 상태 파일에 막혔다: $out"
 assert_eq "$(sl)" "$LINE2 · 컨텍스트 쌓기 셀 수 없음" "큰 상태 파일은 셀 수 없음 — 로드맵 부분은 그대로"
 out="$(show)"
-assert_contains "$out" "2026-10-17-big-context.state.md — 셀 수 없음(파일이 65536바이트를 넘는다)" "사유: 크기 상한"
+assert_contains "$out" "2026-10-17-big-context.state.md — 셀 수 없음(파일이 ${STATE_MAX}바이트를 넘는다)" "사유: 크기 상한"
 assert_contains "$out" "2026-10-18-digits-context.state.md — 셀 수 없음(research_limit 가 수가 아니다" "사유: 수의 자릿수 상한"
 long="$(printf '%s\n' "$out" | awk 'length($0) > 400' | wc -l | tr -d ' ')"
 assert_eq "$long" "0" "사유는 줄여 낸다 — 400바이트 넘는 줄이 없다"
@@ -531,7 +550,7 @@ out="$(cd "$W" && timed 30 python3 "$T/m-digits/control_plane.py" show </dev/nul
 assert_contains "$out" "2026-10-18-digits-context.state.md" "양성 짝: 자릿수 변이 실행이 그 상태 파일을 봤다"
 case "$out" in *"research_limit 가 수가 아니다"*) no "변이 생존: 자릿수 상한" ;; *) ok "변이 잡힘: 자릿수 상한이 없으면 사유 단언이 RED" ;; esac
 rm -rf "$STATE_DIR"
-mutant cap 'STATE_MAX_BYTES = 1 << 16' 'STATE_MAX_BYTES = 1 << 26'
+mutant cap 'STATE_MAX_BYTES = 4 << 20' 'STATE_MAX_BYTES = 1 << 26'
 mkdir -p "$STATE_DIR"
 python3 -I -c 'import sys
 with open(sys.argv[1], "w", encoding="utf-8") as fh:

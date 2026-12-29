@@ -509,7 +509,7 @@ class InterviewFolders(unittest.TestCase):
         if finished is not None:
             text = text.replace("type: context-state\n", "type: context-state\nfinished: %s\n" % finished, 1)
         if big is not None:   # big 은 세 바이트짜리 글자들 앞에 둘 글자 수 — 셋을 다 보면 상한 자리에서 글자가 잘리는 경우가 든다
-            text = text.replace("finished: no\n", "finished: no\nuser_statements:\n  - text: " + "a" * big + "가" * cp.STATE_MAX_BYTES + "\n", 1)
+            text = text.replace("finished: no\n", "finished: no\nuser_statements:\n  - text: " + "a" * big + "가" * (cp.STATE_MAX_BYTES // 3 + 1) + "\n", 1)
         path.write_text(text, encoding="utf-8")
         (self.top / self.NEW / (stem + ".md")).write_text("x", encoding="utf-8")
         return self.NEW + path.name
@@ -529,6 +529,39 @@ class InterviewFolders(unittest.TestCase):
         iv = self.view(self.NEW, self.NEW)
         self.assertEqual((iv["items"], [e["path"] for e in iv["errors"]]), ([], big))
         self.assertIn("바이트를 넘는다", iv["errors"][0]["reason"])
+
+    def test_state_file_limit_is_4mb(self):
+        """상한은 4MB 다. 꼭 그만큼인 파일은 세고, 한 바이트 넘으면 셀 수 없다고 나온다."""
+        self.assertEqual(cp.STATE_MAX_BYTES, 4 * 1024 * 1024)
+        name = "2026-12-29-a-context.state.md"
+        self.put(self.NEW, name)
+        path = self.top / self.NEW / name
+        text = path.read_bytes()
+        path.write_bytes(text + b"x" * (cp.STATE_MAX_BYTES - len(text)))
+        self.assertEqual(len(self.view(self.NEW, self.NEW)["items"]), 1)
+        path.write_bytes(text + b"x" * (cp.STATE_MAX_BYTES - len(text) + 1))
+        iv = self.view(self.NEW, self.NEW)
+        self.assertEqual((iv["items"], len(iv["errors"])), ([], 1))
+        self.assertIn("%d바이트를 넘는다" % cp.STATE_MAX_BYTES, iv["errors"][0]["reason"])
+
+    def test_big_files_in_progress_are_counted(self):
+        """64KB 를 넘는 상태 파일도 진행 중으로 세고 조사 수를 읽는다 — 라운드 도중(결과 문서 없음)과 마무리 도중(`finished: no`).
+        머리가 길어 `finished` 칸이 뒤쪽에 있어도 끝난 일로 빠지지 않는다."""
+        words = "user_statements:\n  - text: " + "가" * 70000 + "\n"
+        going = ["2026-12-29-a-context", "2026-12-29-b-context", "2026-12-29-c-context"]
+        self.put(self.NEW, going[0] + ".state.md")
+        self.pair(going[1], "no")
+        self.pair(going[2], "no")
+        for stem, old, new in ((going[0], "본문.", "가" * 70000), (going[1], "본문.", "가" * 70000),
+                               (going[2], "finished: no\n", words + "finished: no\n")):
+            path = self.top / self.NEW / (stem + ".state.md")
+            path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
+            self.assertGreater(path.stat().st_size, 3 << 16)
+        iv = self.view(self.NEW, self.NEW)
+        self.assertEqual(iv["errors"], [])
+        self.assertEqual([(i["path"], i["n"], i["limit"]) for i in iv["items"]], [(self.NEW + s + ".state.md", 3, 20) for s in going])
+        self.assertEqual(cp.interview_segment(iv), "컨텍스트 쌓기 조사 3/20 외 2")
+        self.assertEqual(cp.interview_lines(iv)[0], "컨텍스트 쌓기: 진행 중 3개")
 
     def test_unreadable_pair_stays_finished(self):
         path = self.top / self.pair("2026-12-29-a-context", "no")
