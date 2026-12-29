@@ -90,6 +90,7 @@ IFS= read -r STATE_F <<'DEVBREW_PATH_EOF'
 <상태 파일 절대경로>
 DEVBREW_PATH_EOF
 STEM="${STATE_F%.state.md}"
+top="$(python3 "$SD/scripts/state_path.py" payload-root "$STEM.md")" && python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$STEM.md" "$STEM.audit.md" "$STATE_F" || { echo "[spec-distill] brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나 작업 트리 밖인 경로가 있다(위 사유) — 읽지 않고 멈춘다." >&2; exit 1; }
 sid="$(python3 "$SD/scripts/state_path.py" session-id || true)"
 rc=0; python3 "$SD/scripts/check_brief.py" gate "$STEM.md" || rc=$?; echo "gate-rc: $rc"
 rc=0; python3 "$SD/scripts/check_verbatim_coverage.py" "$STEM.md" "$STATE_F" "$STEM.audit.md" || rc=$?; echo "verbatim-rc: $rc"

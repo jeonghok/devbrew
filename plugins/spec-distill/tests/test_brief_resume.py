@@ -5,6 +5,7 @@
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -345,6 +346,19 @@ class StatusTest(Base):
         self.assertEqual(self.tree(), before)
 
 
+class LinkedPayloadTest(Base):
+    def test_payload_through_a_link(self):
+        (self.repo / "docs" / "alias").symlink_to("contexts")
+        alias = str(self.repo / "docs" / "alias" / self.payload.name)
+        cp = self.run_resume("status", "--payload", alias, "--session", MINE)
+        self.assertEqual((self.kind(cp.stdout, "document"), self.kind(cp.stdout, "brief-review")), ("UNKNOWN", "RERUN"), cp.stdout)
+        self.assertIn("링크를 거친다", cp.stdout)
+        before = self.tree()
+        self.assertEqual(self.run_resume("takeover", "--payload", alias, "--session", MINE).returncode, 2)
+        self.assertEqual(self.run_resume("missing", "--payload", alias).returncode, 1)
+        self.assertEqual(self.tree(), before)
+
+
 class TakeoverTest(Base):
     def test_takeover(self):
         self.mark(OTHER)
@@ -411,6 +425,70 @@ class GateLinesTest(Base):
         self.assertEqual((self.ledger / "reviewing-by").read_text(encoding="utf-8"), MINE + "\n", "표지를 잡은 채 끝나야 한다")
         self.assertEqual((self.ledger / "docreview-state.md").read_bytes(), ledger)
 
+    def lines_or_kill(self, **env):
+        """읽다가 멈추면 이 시험이 띄운 프로세스 묶음째 끊고 실패한다 — 셸만 끊으면 그 자식이 파이프를 쥐고 남는다."""
+        p = subprocess.Popen(["/bin/bash", str(SCRIPTS / "brief_gate_lines.sh"), str(self.payload)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, cwd=str(self.repo), env=dict(env_for(MINE), **env), start_new_session=True)
+        try:
+            out, err = p.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.communicate()
+            self.fail("30초 안에 끝나지 않았다")
+        return p.returncode, out.decode("utf-8"), err.decode("utf-8")
+
+    def test_fallback_that_is_not_a_plain_file(self):
+        outside = self.base / "outside.txt"
+        outside.write_text("바깥의 비밀\n", encoding="utf-8")
+        tmp = self.base / "tmp"
+        tmp.mkdir(exist_ok=True)
+        moved = tmp / ("brief-degrade-fallback.%s.txt" % MINE)
+        spot = self.ledger / "brief-degrade-fallback.txt"
+        cases = (("레포 밖을 가리키는 링크", lambda: spot.symlink_to(outside)), ("끊긴 링크", lambda: spot.symlink_to(self.base / "없음")),
+                 ("FIFO", lambda: os.mkfifo(str(spot))), ("폴더", spot.mkdir))
+        for name, spoil in cases:
+            for elsewhere in ("없음", "보통 파일", "링크"):
+                with self.subTest(name, 임시_폴더의_파일=elsewhere):
+                    self.put(self.template)
+                    moved.unlink(missing_ok=True)
+                    if elsewhere == "보통 파일":
+                        moved.write_text("- (state 기록 실패) 임시 폴더의 줄\n", encoding="utf-8")
+                    elif elsewhere == "링크":
+                        moved.symlink_to(outside)
+                    spoil()
+                    rc, out, err = self.lines_or_kill(TMPDIR=str(tmp))
+                    self.assertEqual(rc, 0, err)
+                    written = (self.ledger / "gate-r1.md").read_text(encoding="utf-8")
+                    self.assertNotIn("바깥의 비밀", out + written)
+                    self.assertIn("brief-degrade-fallback.txt", out)
+                    self.assertIn("brief-degrade-fallback.txt", written)
+                    self.assertEqual("임시 폴더의 줄" in written, elsewhere == "보통 파일")
+                    self.assertEqual("기록 못 한 경고 1" in out, elsewhere == "보통 파일", out)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "바깥의 비밀\n")
+
+    def test_linked_or_odd_paths_are_not_read(self):
+        def link(path):
+            def do():
+                kept = self.base / "kept"
+                shutil.copyfile(str(path), str(kept))
+                path.unlink()
+                path.symlink_to(kept)
+            return do
+
+        def fifo():
+            self.state.unlink()
+            os.mkfifo(str(self.state))
+        for name, spoil in (("결과 문서", link(self.payload)), ("audit", link(self.audit)), ("상태 파일", link(self.state)),
+                            ("원장", link(self.ledger / "docreview-state.md")), ("상태 파일이 FIFO", fifo)):
+            with self.subTest(name):
+                self.put(self.template)
+                spoil()
+                names = sorted(p.name for p in self.ledger.iterdir())
+                rc, out, err = self.lines_or_kill()
+                self.assertEqual(rc, 3, out + err)
+                self.assertEqual(len(out.splitlines()), 1, out)
+                self.assertEqual(sorted(p.name for p in self.ledger.iterdir()), names, "표지나 전문 파일을 썼다")
+
     def test_no_warning(self):
         cp = self.lines()
         self.assertEqual(cp.returncode, 0, cp.stderr.decode("utf-8"))
@@ -472,7 +550,7 @@ class FenceTest(Base):
         self.assertEqual(len(hits), 1, "%s 의 %s 펜스" % (name, needle))
         return hits[0]
 
-    def run_fence(self, body, marker, path):
+    def run_fence(self, body, marker, path, spoil=None):
         self.assertIn("\n%s\n" % marker, body)
         body = body.replace("\n%s\n" % marker, "\n%s\n" % path)
         outs = {}
@@ -481,6 +559,8 @@ class FenceTest(Base):
                 print("SKIP: %s 가 없다" % shell)
                 continue
             self.put(self.template)
+            if spoil:
+                spoil()
             cp = subprocess.run([shell, "-c", body], capture_output=True, timeout=120, cwd=str(self.repo),
                                 env=dict(env_for(MINE), CLAUDE_PLUGIN_ROOT=str(SD)))
             outs[shell] = (cp.returncode, cp.stdout.decode("utf-8"), cp.stderr.decode("utf-8"))
@@ -499,6 +579,19 @@ class FenceTest(Base):
         rc, out, err = self.run_fence(self.fence("state-file.md", 'brief_resume.py" status'), "<상태 파일 절대경로>", self.state)
         self.assertEqual(rc, 0, err)
         self.assertRegex(out, r"(?ms)^gate-rc: [0-9]+$.*^verbatim-rc: [0-9]+$.*^brief-review: READY$")
+
+    def test_state_fence_does_not_read_through_links(self):
+        outside = self.base / "outside.md"
+        outside.write_text("바깥의 비밀\n", encoding="utf-8")
+        for path in (self.payload, self.audit, self.state):
+            def spoil():
+                path.unlink()
+                path.symlink_to(outside)
+            with self.subTest(path.name):
+                rc, out, err = self.run_fence(self.fence("state-file.md", 'brief_resume.py" status'), "<상태 파일 절대경로>", self.state, spoil)
+                self.assertNotEqual(rc, 0)
+                self.assertNotIn("-rc:", out)
+                self.assertIn("링크를 거친다", err)
 
 
 if __name__ == "__main__":

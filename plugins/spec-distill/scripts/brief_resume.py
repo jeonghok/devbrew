@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docreview_state as engine  # noqa: E402
 import ledger_marker  # noqa: E402
-from state_path import SESSION_PATTERN, _root_for_doc, inside_root, stdout_utf8  # noqa: E402
+from state_path import SESSION_PATTERN, _root_for_doc, inside_root, payload_root, physical_cwd_prefix, stdout_utf8  # noqa: E402
 
 CONFIRMED = tuple("- %s confirmed **" % mark for mark in ("🗣", "🗣\ufe0f", "☑", "☑\ufe0f"))
 SECTION_NO = re.compile(r"([0-9]+)\. ")
@@ -44,6 +44,10 @@ def ledger_dir(payload: str) -> Path:
     root = _root_for_doc(payload)[1]
     if root is None:
         raise Unreadable("문서가 사는 레포를 확인하지 못했다")
+    cwd = os.getcwd()
+    why = inside_root(physical_cwd_prefix(payload, cwd), physical_cwd_prefix(payload_root(payload)[0], cwd))
+    if why:
+        raise Unreadable("결과 문서의 자리를 믿을 수 없다 — {0}".format(why))
     folder = engine.state_dir_for(root, payload)
     top = Path(root).parent.parent   # <레포>/.claude/spec-distill
     for path in (folder, engine.state_path(folder)):
