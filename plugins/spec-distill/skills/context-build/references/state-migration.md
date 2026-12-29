@@ -9,7 +9,7 @@
 상태 파일 로드 시 아래 중 **하나라도** 부재면 *non-mutating read* 로 승격한다
 (부재 키만 기본값으로 채우고, 이미 있는 값은 손대지 않는다):
 
-- `finished` — 없으면 `no`. 이월은 진입 판결이 `RESUME` 일 때(`LEGACY` 를 옮긴 뒤 포함)만 하므로 끝난 일에는 적히지 않는다.
+- `finished` — 없으면 `no`. 스키마의 자리(머리의 맨 앞쪽)에 적는다 — 상태 화면은 큰 파일의 앞부분만 읽는다. 이월은 진입 판결이 `RESUME` 일 때(`LEGACY` 를 옮긴 뒤 포함)만 하므로 끝난 일에는 적히지 않는다.
 - `coverage.floor` 의 5개 차원(root_problem/landscape/skepticism/blind_spot/open_questions) —
   차원 자체가 없으면 `{status: open, evidence: "", reopened: 0, reopen_log: []}` 로 seed.
   **차원은 있는데 `reopened`/`reopen_log` 만 없으면 그 둘만 `0`/`[]` 로 추가**하고
