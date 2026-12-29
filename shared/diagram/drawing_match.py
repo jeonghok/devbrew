@@ -384,6 +384,32 @@ def _state(kind: str, group: _Node, shape: _Node, name: str, faults: List[str]) 
     return state
 
 
+def _canvas(svg: _Node) -> Optional[Tuple[float, float, float, float]]:
+    """그림에서 보이는 자리(왼쪽, 위, 오른쪽, 아래). `viewBox` 를 읽지 못하면 None."""
+    try:
+        x, y, width, height = (float(n) for n in re.split(r"[\s,]+", svg.attrs.get("viewbox", "").strip()))
+    except ValueError:
+        return None
+    return x, y, x + width, y + height
+
+
+def _words_outside(group: _Node, area: Tuple[float, float, float, float]) -> List[str]:
+    """이 묶음의 글 가운데 기준점이 `area` 밖에 있는 것. 자리를 숫자로 읽지 못한 것도 넣는다."""
+    found = []
+    for node in group.walk():
+        words = "".join(node.words).strip()
+        if node.tag not in ("text", "tspan") or not words:
+            continue
+        x, y = node.given("x") or "0", node.given("y") or "0"
+        try:
+            inside = area[0] <= float(x) <= area[2] and area[1] <= float(y) <= area[3]
+        except ValueError:
+            inside = False
+        if not inside:
+            found.append(f"{words} (x={x}, y={y})")
+    return found
+
+
 def read_drawing(source: str, tools: Path) -> Drawing:
     """그림(HTML 이나 SVG 의 글)에 그려진 상자와 연결. 읽지 못하면 Unreadable."""
     call = _geometry(tools)
@@ -413,6 +439,9 @@ def read_drawing(source: str, tools: Path) -> Drawing:
     reasons += _css_reasons(tree, [group for _, group in shapes])
     loose = [n for n in painted if not held & set(n.up())]
     reasons += [f"묶음 밖에 <{n.tag}> 가 있다" for n in loose if n.tag in ("use", "foreignobject")]
+    canvas = _canvas(svg)
+    if canvas is None:
+        raise Unreadable(CAUSE_DRAWING, reasons + ["바깥 <svg> 의 viewBox 를 읽지 못했다"])
 
     def part(node: _Node) -> str:
         return source[node.start:node.end]
@@ -435,6 +464,11 @@ def read_drawing(source: str, tools: Path) -> Drawing:
             faults.append(f"{name}: 묶음 안에 화살표가 있다")
         if len(rects) != 1:
             faults.append(f"{name}: 60×40 이상의 테두리가 하나여야 하는데 {len(rects)}개다")
+        for _, border in rects:
+            edges = border.x, border.y, border.right, border.bottom
+            if edges[0] < canvas[0] or edges[1] < canvas[1] or edges[2] > canvas[2] or edges[3] > canvas[3]:
+                faults.append(f"{name}: 테두리 {border!r} 가 그림 밖으로 나간다")
+            faults += [f"{name}: 글이 테두리 밖에 있다: {one}" for one in _words_outside(group, edges)]
         borders += [(found, box_id) for _, found in rects]
         state = _state("box", group, rects[0][0], name, faults) if rects else group.attrs.get("data-state", "")
         boxes.append(Box(box_id, texts["name"], texts["stack"], state))
@@ -450,6 +484,7 @@ def read_drawing(source: str, tools: Path) -> Drawing:
             continue
         ends = group.attrs.get("data-from", ""), group.attrs.get("data-to", "")
         text = "".join(n.said() for n in group.walk() if n.tag == "text")
+        faults += [f"{name}: 글이 그림 밖에 있다: {one}" for one in _words_outside(group, canvas)]
         lines = [n for n in group.walk() if n.tag in ("path", "line")]
         arrows = call("connectors", part(group))
         state = group.attrs.get("data-state", "")

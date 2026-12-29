@@ -260,6 +260,9 @@ DIFFERENT = (
      r'<rect x="548" y="308" width="120" height="56" stroke="#000" fill="none"/>\1', "store"),
     ("선 둘", r'(<path d="M 608,176 V 304")', r'<path d="M 620,176 V 304" stroke="#000"/>\1', "worker → store"),
     ("범례의 선이 상자에 닿음", "M 400,434 H 440", "M 96,434 V 368", "범례"),
+    ("이름이 다른 상자 안에 보임", 'data-part="name" x="96" y="340"', 'data-part="name" x="608" y="334"', "login"),
+    ("상자가 그림 밖으로 잘림", 'viewBox="0 0 960 464"', 'viewBox="0 0 960 290"', "store"),
+    ("연결 글이 그림 밖에 있음", r'x="\d+" y="\d+"([^>]*>조회한다<)', r'x="2000" y="10"\1', "api → store"),
     ("상자를 범례에 숨김", r'(<g data-part="legend">)', r'\1<g data-object-id="ghost" data-state="built"></g>', "ghost"),
 )
 UNREADABLE = (  # 그림의 꼴 때문에 읽지 않는 것
@@ -277,11 +280,14 @@ UNREADABLE = (  # 그림의 꼴 때문에 읽지 않는 것
     ("visibility", 'data-object-id="login"', 'visibility="hidden" data-object-id="login"', "visibility"),
     ("보이지 않는 선", r'(M 608,176 V 304"[^>]*?) stroke="[^"]*"', r'\1 stroke="none"', "stroke"),
     ("모르는 요소", r'(>로그인</text>)', r'\1<circle cx="1" cy="1" r="1"/>', "circle"),
+    ("viewBox 가 없음", ' viewBox="0 0 960 464"', "", "viewBox"),
     ("바깥 svg 둘", r"(</svg>)", r'\1<svg viewBox="0 0 1 1"></svg>', "svg"),
 )
 SAME = (  # 달라 보여도 같은 그림이다
     ("배경 rect", *shape('<rect x="0" y="90" width="960" height="300" fill="#eeeeee"/>')),
     ("글의 줄바꿈 자리", ">조회한다<", "><tspan>조회</tspan>\n<tspan>한다</tspan><"),
+    ("글의 자리를 tspan 에 적음", r'(<text data-part="name") x="608" y="334"([^>]*>)저장소<',
+     r'\1\2<tspan x="608" y="334">저장소</tspan><'),
     ("쉼표로 적은 점선", r'(<rect data-part="border" x="800"[^>]*?) stroke-dasharray="8 4"', r'\1 stroke-dasharray="8,4"'),
     ("12px 안의 틈", "M 608,176 V 304", "M 608,176 V 294"),
     ("상관없는 CSS", r"(</style>)", r"svg { display: block } .note { opacity: 0 } h1 { fill: red } p::before { opacity: 0 }\1"),
