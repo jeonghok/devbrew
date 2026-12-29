@@ -2081,6 +2081,9 @@ def team_doc_form_problems(text: str):
     return [] if len(lines) == 1 and "`--job <과제> --plan <n>`" in lines[0] else ["team 지시서"]
 
 
+CLOUD = "references/merge-cloud.md"
+
+
 class DocLocks(unittest.TestCase):
     """리더 지시서 · 역할 문서에서 지우면 리더가 하는 일이 달라지는 문장(설계 §4 · AC21 · AC23 · AC26 · AC29)."""
 
@@ -2174,6 +2177,55 @@ class DocLocks(unittest.TestCase):
         self.assertEqual(len(toc), 1, toc)
         for where, text in (("틀 머리", head), ("차례 줄", toc[0])):
             self.assertTrue("맡는 일 — 처음" in text, where)
+
+    def test_both_blocks_point_at_the_cloud_file(self):
+        """가리키는 줄이 한 갈래에만 있으면 그 담당자는 cloud-suite 가 깔려 있어도 맥에서 전부 돈다."""
+        sections = M.parse_template(doc("skills/epic-conductor/references/merge-prep.md")).sections
+        for block in (M.S_FIRST, M.S_RECHECK):
+            line = next((ln for ln in sections[block].split("\n") if "`cloud-suite:cloud-suite`" in ln), "")
+            self.assertIn("`<SD>/%s`" % CLOUD, line, block)
+            self.assertIn("없으면", line, block)
+
+    def test_cloud_file_commands(self):
+        """그 파일의 명령을 그대로 돌린다 — 결과 줄에서 목록을 뽑고, 없는 대상을 알리고, 대조가 준 목록이 우리 목록을 이긴다."""
+        blocks = re.findall(r"```bash\n(.*?)```", doc(CLOUD), re.S)
+        self.assertEqual(len(blocks), 2, blocks)
+        with tempfile.TemporaryDirectory() as d:
+            got, listed = Path(d, "got.txt"), Path(d, "list.txt")
+            Path(d, "there.sh").touch()
+            lines = "FAILED there.sh: 가: 나\nSKIPPED gone.sh: 다 — 까닭\n"
+            Path(d, "o").write_text("앞의 출력\n" + lines + "SUITE 커밋 x · Darwin · 파일 9 · 실패 1 · 건너뜀 1\n", encoding="utf-8")
+            Path(d, "e").write_text("알림: FAILED 아님\nrc 1\n", encoding="utf-8")
+
+            def run(text, **kv):
+                return subprocess.run(["bash", "-c", text], cwd=d, env=dict({k: v for k, v in env().items() if k != "SUITE_ONLY_FAILED_FILE"}, **kv),
+                                      capture_output=True, encoding="utf-8", check=True).stdout
+            sums = set()   # 클라우드에 시킬 말 둘이 내는 LIST 줄 — 이 파일의 명령이 견주는 값과 꼴이 같아야 한다
+            for rel, out, err in (("plugins/cloud-suite/skills/cloud-suite/SKILL.md", "/tmp/suite.out", "/tmp/suite.err"),
+                                  ("tools/cloud-env/README.md", "/home/suite/suite.out", "/home/suite/suite.err")):
+                text = (PLUGIN.parent.parent / rel).read_text(encoding="utf-8")
+                sums.add(run(re.search(r'^ +(echo "LIST .*)$', text, re.M).group(1).replace(out, "o").replace(err, "e")))
+            self.assertEqual(len(sums), 1, sums)
+            mark = sums.pop()
+            make = blocks[0].replace("<결과 줄 파일>", str(got)).replace("<목록>", str(listed))
+            got.write_text("rc 1\n" + lines + mark, encoding="utf-8")
+            self.assertEqual(run(make), mark + "없는 대상: gone.sh\n")
+            self.assertEqual(listed.read_text(encoding="utf-8"), "there.sh: 가: 나\ngone.sh: 다 — 까닭\n")
+            arg = re.search(r"--test-command '([^']+)'", blocks[1]).group(1)
+            cmd = arg.replace("<목록>", str(listed)).replace("<테스트 명령>", "sh -c 'echo \"$SUITE_ONLY_FAILED_FILE\"'")
+            self.assertEqual(run(cmd), "%s\n" % listed)
+            self.assertEqual(run(cmd, SUITE_ONLY_FAILED_FILE="/tool/list"), "/tool/list\n")
+            # 다른 목록으로 대조하면 클라우드에서 난 실패를 맥이 돌지 않는다
+            got.write_text("rc 1\n" + "FAILED there.sh: 가: 나\n" * 2 + mark, encoding="utf-8")
+            self.assertIn("목록이 다르다", run(make), "한 줄을 두 번 적고 다른 줄을 빠뜨렸다")
+            got.write_text("rc 0\nLIST 4294967295 0\n", encoding="utf-8")
+            self.assertEqual(run(make), "LIST 4294967295 0\n", "돌릴 것이 정말 없다")
+            listed.write_text("there.sh: 옛 목록\n", encoding="utf-8")
+            listed.chmod(0o444)
+            self.assertIn("목록이 다르다", run(make), "목록을 새로 쓰지 못했다")
+            listed.chmod(0o644)
+            got.unlink()
+            self.assertIn("목록이 다르다", run(make), "결과 줄 파일이 없다")
 
     def test_role_docs_have_merge_prep_line(self):
         line = "- 머지 준비는 담당자에게 맡기고 결과 파일을 산출물과 대조한 뒤 보인다."
