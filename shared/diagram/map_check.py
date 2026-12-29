@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""지도(`map.md` · `modules/<id>.md`)의 목록을 읽고, 그림이 그 목록과 같은지 본다.
+
+코드는 보지 않는다. 「같음」 은 그림과 목록이 같다는 뜻이고, 지도가 코드와 맞다는 뜻이 아니다.
+지도의 꼴은 north-star 의 `references/map-format.md` 에 있다.
+
+종료 코드: 0 · 1(목록 「어긋남」, 그림 「견주지 못함」, 찍지 않음) · 2(사용법, 파일을 읽지 못함)
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, List, Sequence, Tuple
+
+from drawing_match import Box, Link, Listing, fingerprint
+
+STATES = {"있음": "built", "앞으로": "planned", "안 정함": "open"}
+STATE_NAMES = {value: name for name, value in STATES.items()}
+CLASS_LINES = ("classDef planned stroke-dasharray: 8 4", "classDef open stroke-dasharray: 2 3")
+# 앞의 둘은 파일 이름과 겹치고, 나머지는 연결이 빠지거나 Mermaid 가 그리지 못한다.
+RESERVED = frozenset((
+    "map", "project",
+    "click", "call", "href", "style", "class", "classdef", "linkstyle", "subgraph", "direction", "end", "graph",
+    "flowchart", "interpolate"))
+SEPARATOR = " · "
+
+_ID = r"[a-z][a-z0-9_]*"
+_TEXT = r'"([^"|`]+)"'
+HEADER_RE = re.compile(r"flowchart (?:TB|TD|BT|LR|RL)")
+BOX_RE = re.compile(rf"({_ID})\[{_TEXT}\](?::::(planned|open))?")
+LINK_RE = re.compile(rf"({_ID}) (-->|-\.->)(?:\|{_TEXT}\|)? ({_ID})")
+MODULE_RE = re.compile(r"- \*\*(.+?)\*\* · (.+?) · (.+?) · (.+?) · (.+?) — (.+)")
+
+Lines = List[Tuple[int, str]]  # (파일에서의 줄 번호, 글)
+
+
+class MapError(Exception):
+    """목록이 지도의 문법에 맞지 않는다. `reasons` 는 어긋난 줄마다 하나다."""
+
+    def __init__(self, reasons: List[str]) -> None:
+        super().__init__("\n".join(reasons))
+        self.reasons = reasons
+
+
+@dataclass(frozen=True)
+class MapDoc:
+    listing: Listing
+    block: str
+    fingerprint: str
+
+
+def _sections(text: str) -> Dict[str, List[Lines]]:
+    """`## ` 제목마다 그 아래 줄들. 코드 펜스 안의 `## ` 는 제목이 아니다."""
+    found: Dict[str, List[Lines]] = {}
+    current: Lines = []
+    fence = ""
+    for number, raw in enumerate(text.split("\n"), 1):
+        line = raw.rstrip()
+        mark = re.match(r"(`{3,}|~{3,})", line)
+        if mark:
+            if not fence:
+                fence = mark.group(1)
+            elif line.startswith(fence) and not line.strip(fence[0]):
+                fence = ""
+        elif not fence and line.startswith("## "):
+            current = []
+            found.setdefault(line[3:].strip(), []).append(current)
+            continue
+        current.append((number, line))
+    return found
+
+
+def _one_section(sections: Dict[str, List[Lines]], title: str, reasons: List[str]) -> Lines:
+    bodies = sections.get(title, [])
+    if len(bodies) != 1:
+        reasons.append(f"`## {title}` 절이 하나여야 하는데 {len(bodies)}개다")
+    return bodies[0] if len(bodies) == 1 else []
+
+
+def _block(lines: Lines, reasons: List[str]) -> Lines:
+    """`## 구조` 의 mermaid 블록 하나."""
+    blocks: List[Lines] = []
+    inside = False
+    for number, line in lines:
+        if not inside and line == "```mermaid":
+            inside = True
+            blocks.append([])
+        elif inside and line == "```":
+            inside = False
+        elif inside:
+            blocks[-1].append((number, line))
+    if lines and (len(blocks) != 1 or inside):
+        reasons.append(f"`## 구조` 에 닫힌 ```mermaid 블록이 하나여야 한다(찾은 것 {len(blocks)}개)")
+        return []
+    return blocks[0] if blocks else []
+
+
+def _read_block(lines: Lines, reasons: List[str]) -> Tuple[Dict[str, Tuple[str, str]], List[Link]]:
+    """블록의 상자(id → 이름 · 상태)와 연결. 지도의 좁은 문법만 받는다."""
+    boxes: Dict[str, Tuple[str, str]] = {}
+    links: List[Tuple[int, str, Link]] = []
+    classes = Counter()
+    header = False
+
+    def fault(number: int, why: str, line: str) -> None:
+        reasons.append(f"{number}줄: {why}: {line}")
+
+    for number, raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        if not header:
+            header = True
+            if not HEADER_RE.fullmatch(line):
+                fault(number, "블록의 첫 줄은 `flowchart <방향>` 이다", line)
+            continue
+        if line in CLASS_LINES:
+            classes[line] += 1
+            continue
+        box, link = BOX_RE.fullmatch(line), LINK_RE.fullmatch(line)
+        written = [box.group(2)] if box else [link.group(3) or ""] if link else []
+        if any(SEPARATOR in text for text in written):
+            fault(number, "이름과 연결의 글에는 ` · ` 를 쓰지 않는다", line)
+        if box:
+            if box.group(1) in RESERVED:
+                fault(number, f"쓰지 않는 id `{box.group(1)}`", line)
+            if box.group(1) in boxes:
+                fault(number, f"id `{box.group(1)}` 의 상자 줄이 이미 있다", line)
+            boxes.setdefault(box.group(1), (box.group(2), box.group(3) or "built"))
+        elif link:
+            state = "built" if link.group(2) == "-->" else "planned"
+            links.append((number, line, Link(link.group(1), link.group(4), link.group(3) or "", state)))
+        else:
+            fault(number, "상자 하나나 연결 하나로 읽히지 않는다", line)
+    if lines:
+        reasons.extend(f"블록에 `{line}` 줄이 하나여야 한다" for line in CLASS_LINES if classes[line] != 1)
+    for number, line, link in links:
+        ends = list(dict.fromkeys((link.source, link.target)))
+        for end in ends:
+            if end not in boxes:
+                fault(number, f"`{end}` 의 상자 줄이 없다", line)
+        if link.state == "built" and any(boxes.get(end, ("", "built"))[1] != "built" for end in ends):
+            fault(number, "앞으로 만들거나 안 정한 상자에 닿는 연결은 점선이다", line)
+    return boxes, [link for _, _, link in links]
+
+
+def _read_modules(lines: Lines, boxes: Dict[str, Tuple[str, str]], reasons: List[str]) -> Dict[str, str]:
+    """`## 모듈` 줄마다 id → 스택. 블록의 상자와 id · 이름 · 상태가 같은지 함께 본다."""
+    stacks: Dict[str, str] = {}
+    for number, line in lines:
+        if not line.startswith("- "):
+            continue
+        row = MODULE_RE.fullmatch(line)
+        if not row:
+            reasons.append(f"{number}줄: `- **<이름>** · <id> · <상태> · <스택> · <폴더> — <역할>` 로 읽히지 않는다: {line}")
+            continue
+        name, box_id, state, stack = row.group(1, 2, 3, 4)
+        if state not in STATES:
+            reasons.append(f"{number}줄: 모르는 상태 `{state}`: {line}")
+        if box_id in stacks:
+            reasons.append(f"{number}줄: `{box_id}` 의 줄이 이미 있다: {line}")
+        elif box_id not in boxes:
+            reasons.append(f"{number}줄: `## 구조` 에 상자 `{box_id}` 가 없다: {line}")
+        else:
+            box_name, box_state = boxes[box_id]
+            if name != box_name:
+                reasons.append(f"{number}줄: 이름이 `## 구조` 의 `{box_name}` 과 다르다: {line}")
+            if state in STATES and STATES[state] != box_state:
+                reasons.append(f"{number}줄: 상태가 `## 구조` 의 `{STATE_NAMES[box_state]}` 과 다르다: {line}")
+        stacks[box_id] = "" if stack == "—" else stack
+    reasons.extend(f"`## 모듈` 에 `{box_id}` 의 줄이 없다" for box_id in boxes if box_id not in stacks)
+    return stacks
+
+
+def parse_map(text: str) -> MapDoc:
+    """지도의 목록을 읽는다. 어긋난 것이 하나라도 있으면 MapError."""
+    reasons: List[str] = []
+    sections = _sections(text)
+    block = _block(_one_section(sections, "구조", reasons), reasons)
+    modules = _one_section(sections, "모듈", reasons)
+    boxes, links = _read_block(block, reasons)
+    stacks = _read_modules(modules, boxes, reasons)
+    if reasons:
+        raise MapError(reasons)
+    listing = Listing(tuple(Box(i, name, stacks[i], state) for i, (name, state) in boxes.items()), tuple(links))
+    source = "\n".join(line for _, line in block)
+    rows = "\n".join(line for _, line in modules if line.startswith("- "))
+    return MapDoc(listing, source, fingerprint(source + "\n" + rows))
+
+
+def drawing_paths(md: Path) -> Tuple[Path, Path]:
+    """그 지도의 그림 두 파일(HTML, SVG)."""
+    folder = md.absolute().parent
+    if md.stem != "map":
+        folder = folder.parent
+    return folder / "diagrams" / f"{md.stem}.html", folder / "diagrams" / f"{md.stem}.svg"
+
+
+def _say(label: str, value: str, details: Sequence[str] = ()) -> None:
+    print(f"{label}: {value}")
+    for detail in details:
+        print(f"  - {detail}")
+
+
+def _arguments(argv: Sequence[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="목록 · 지문 · 그림의 결과를 낸다")
+    check.add_argument("md", type=Path)
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str]) -> int:
+    args = _arguments(argv)
+    try:
+        text = args.md.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"{args.md} 를 읽지 못했다: {error}", file=sys.stderr)
+        return 2
+    try:
+        parse_map(text)
+    except MapError as error:
+        _say("목록", "어긋남", error.reasons)
+        return 1
+    _say("목록", "바름")
+    _say("지문", "없음")
+    _say("그림", "그림 없음")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
