@@ -219,7 +219,7 @@ for w in 1 2; do
   if [[ -z "$win" ]]; then no "AC4(next-session): B-3 옵션 ${w} 창이 비었다 — 아래 단언이 공허하다"; continue; fi
   case "$w" in
     1) wl='「확정하고 이어서 brainstorming」'
-       lits=('다음 단계 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '커밋하지 않았다는 것과 그 사유를 알린 채 부른다' '위 「커밋하지 못했을 때」 대로 하고' '부르지 않고 사유' 'polite stop') ;;
+       lits=('다음 단계 줄' 'context-commit' '같은 턴에' '부른다' 'Skill 도구' '`superpowers:brainstorming`' '커밋하지 않았다는 것과 그 사유를 알린 채 부른다' '위 「커밋하지 못했을 때」 대로 한다(넘기는 줄은 다음 단계 줄)' '부르지 않고 사유' 'polite stop') ;;
     2) wl='기타 칸 「/new 후」'
        lits=('다음 단계 줄' '턴 종료(STOP)' '같은 턴에서 `brainstorming`을 호출하지 말 것' '다음 턴' '사용자 트리거' '두 줄') ;;
   esac
@@ -699,8 +699,8 @@ grep -qE '상한[^.]{0,10}없|무상한' <<<"$close_flat" \
 for dim in root_problem landscape skepticism blind_spot open_questions; do
   grep -q "$dim" <<<"$close_block" && ok "§2.1: $dim 의 닫힘 발화 규약" || no "§2.1: $dim 닫힘 발화 규약 부재"
 done
-# landscape 닫힘 발화는 문구까지 잰다(위 루프는 차원 이름만 본다). finishing.md Step A 4 항도 같은
-# 문구여야 한다 — 아래 Step A 4 락이 그쪽을 잰다. 한쪽만 고치면 종료 직렬화가 다른 S 를 인용한다.
+# landscape 닫힘 발화는 문구까지 잰다(위 루프는 차원 이름만 본다). finishing.md Step A 4 항은 문구를
+# 되풀이하지 않고 이 절을 가리킨다 — 아래 Step A 4 단언이 그 가리킴을 잰다.
 grep -qF 'landscape = 외부 근거 처분 S' <<<"$close_flat" \
   && ok "AC4: 닫힘 절의 landscape 닫힘 발화 = 외부 근거 처분 S" || no "AC4: 닫힘 절의 landscape 닫힘 발화 문구 부재"
 # 외부 근거의 표시 자리 — 빠지면 사용자는 본 적 없는 근거를 처분하게 된다.
@@ -1416,15 +1416,8 @@ grep -qF '원장에 admit 한다' <<<"$c43_flat" \
 grep -qF '어느 자리든(경로 (a) · repo-researcher · open-researcher · coverage-mapper · blind-spot-prober · steelman) `repo_claims[]` 가 처음 산출되면 그 자리에서 derived 차원 internal_research 를 원장에 admit 한다' <<<"$c43_flat" \
   && ok "AC10(산출자·조건): 어느 산출자든 repo_claims 첫 산출이면 internal_research 를 admit 한다" \
   || no "AC10(산출자·조건): admit 조건이 산출자를 다 덮지 않는다(또는 극성 반전) — mapper·prober·steelman 경로가 ④ 에 막힌다"
-# 규칙은 이 절에 한 번만 있다 — 산출자 절마다 되풀이하지 않는다. 산출자마다 그 이름이 정의 문장의 자리 목록에 있는지 하나씩 본다.
-i2_admit="$(grep -oE '어느 자리든\([^)]*\([^)]*\)[^)]*\) `repo_claims\[\]` 가 처음 산출되면' <<<"$c43_flat" || true)"
 i2_d6="$(awk '/^\*\*첫 dispatch 의 검증 의무\*\*/{f=1} f&&/^$/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
-for lbl in '경로 (a)' repo-researcher open-researcher coverage-mapper blind-spot-prober steelman; do
-  { [[ -n "$i2_admit" ]] && grep -qF -- "$lbl" <<<"$i2_admit"; } \
-    && ok "AC10(산출자·자리): 정의 문장의 자리 목록에 ${lbl}" \
-    || no "AC10(산출자·자리): 정의 문장이 없거나 자리 목록에 ${lbl} 이 없다"
-done
-# AC20 — D6 의무의 내용과 극성. 포인터만 물면 「repo_claims 를 산출하지 않는다」로 뒤집어도 통과한다.
+# AC20 — D6 의무의 내용과 극성(i2_d6 은 그 문단이다).
 # Ruling: 앞 둘은 옛 문장 그대로 — 「레포로 확인 가능한 항목마다」 · 「사용자만 답할 수 있는 것」 을 다른 테스트가 물지 않는다
 # Ruling: 셋째는 옛 문장 그대로 — 「그 문단이 비어 있으면 이 의무는」 을 다른 테스트가 물지 않는다
 for lit in '**레포로 확인 가능한 항목마다** `repo_claims` 를 산출해 V1 을 태운다' \
