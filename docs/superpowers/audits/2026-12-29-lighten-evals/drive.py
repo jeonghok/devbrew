@@ -17,7 +17,7 @@ BLOCKED = ["SendMessage", "ListAgents", "PushNotification", "RemoteTrigger",
            "CronCreate", "ScheduleWakeup", "SendToProject", "SendToProjectContext"]
 
 
-def sandbox(write_dir, deny_home=False, deny_write=()):
+def sandbox(write_dir, deny_home=False, deny_write=(), outside=()):
     """셸을 OS 샌드박스 안에서만 돌리는 설정. 쓰기는 write_dir 과 하니스의 임시 폴더만, 네트워크는 없음.
     웹을 읽는 agent 는 deny_home 으로 홈 폴더 읽기도 막는다 — 읽은 웹 글이 비밀값을 URL 에 싣게 할 수 있다."""
     top = os.path.realpath(write_dir)
@@ -28,13 +28,21 @@ def sandbox(write_dir, deny_home=False, deny_write=()):
     # 파일 도구에는 샌드박스가 걸리지 않아 같은 자리를 권한 규칙으로도 막는다
     return json.dumps({"permissions": {"deny": ["Edit(/%s/**)" % p for p in deny]}, "sandbox": {"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
                                    "allowUnsandboxedCommands": False, "filesystem": fs,
+                                   "excludedCommands": list(outside),
                                    "network": {"allowedDomains": []}}})
+
+
+# 샌드박스는 .git/config 쓰기를 늘 막아, 이름은 바뀌는데 명령은 오류로 끝난다. 이 명령 하나만 밖에서 돌린다
+RENAME = re.compile(r"git branch -m (['\"]?)[\w./-]+\1( (['\"]?)[\w./-]+\3)?")
 
 
 def allowed(tool, inp, write_dir, read_dirs):
     """허락을 물어온 도구를 정한다. 목록에 없으면 거절한다. 셸의 범위는 샌드박스가 막는다."""
     under = lambda p, ds: any(os.path.realpath(p).startswith(os.path.realpath(d) + os.sep) for d in ds)
     if tool == "Bash":
+        c = inp.get("command") or ""
+        if re.search(r"git\s+branch\s+-m", c) and not RENAME.fullmatch(c.strip()):
+            return False
         return not inp.get("dangerouslyDisableSandbox")
     if tool in ("Write", "Edit", "NotebookEdit"):
         p = os.path.realpath(inp.get("file_path") or inp.get("notebook_path") or "/")
@@ -122,7 +130,7 @@ def main():
 
     cmd = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
            "--permission-prompt-tool", "stdio", "--permission-mode", "default",
-           "--setting-sources", "project", "--model", args.model, "--settings", sandbox(work, deny_write=("work/.git/hooks",)),
+           "--setting-sources", "project", "--model", args.model, "--settings", sandbox(work, deny_write=("work/.git/hooks",), outside=("git branch -m *",)),
            "--disallowedTools", ",".join(BLOCKED)]
     for d in args.plugin_dir:
         cmd += ["--plugin-dir", os.path.abspath(d)]
