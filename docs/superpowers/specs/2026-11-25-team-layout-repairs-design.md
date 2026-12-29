@@ -943,6 +943,7 @@ R2 설계 §2 는 「이 답보다 뒤에 같은 물음으로 사람이 고른 �
 - 넘김 확인 · E4 · b7f4e3f0 · 고쳤다 — PR #526 · tests/test_conducting_reference.sh
 - 넘김 확인 · E4 · be2ce1bf · 알림만 낸다 — PR #526 · scripts/team_files.py · tests/test_team_results.py
 - 넘김 확인 · E4 · a6e486ae · PR #497 본문 「머지 전 확인」
+- 옮김 대조(2026-12-25) · 일치 8, 어긋남 10(relay 1, 2, 3, 4, 6, 9, 15, 16, 17, 20), 확인 못 함 5(10, 18, 21, 22, 23). 어긋남은 원문에 갈래가 있는데 리더가 선택지를 새로 쓴 것, 라벨을 바꾼 것, 의견을 설명 칸에 넣은 것, 답을 풀어 쓴 것이다. 답의 뜻이 바뀌어 전해진 것은 나오지 않았다 · files/report/E4/relay-check.md
 
 ## 판정
 
