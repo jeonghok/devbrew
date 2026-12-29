@@ -128,7 +128,7 @@ def one(sd, out, name, i, model, single):
     p = subprocess.run(["claude", "-p", "--agent", "spec-distill:" + (single or c["agent"]), "--plugin-dir", sd,
                         "--setting-sources", "", "--model", model, "--no-session-persistence",
                         "--output-format", "stream-json", "--verbose", "--permission-mode", "default",
-                        "--settings", sandbox(d, deny_home=True), "--allowedTools", "WebSearch,WebFetch",
+                        "--settings", sandbox(repo, deny_home=True), "--allowedTools", "WebSearch,WebFetch",
                         "--disallowedTools", "SendMessage,ListAgents,PushNotification,RemoteTrigger"],
                        input=prompt, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, env=env, cwd=repo)
     open(os.path.join(d, "stream.jsonl"), "w", encoding="utf-8").write(p.stdout)

@@ -75,8 +75,9 @@ def one(qg, out, name, i, model, agent):
     before = tree(repo)
     p = subprocess.run(["claude", "-p", "--agent", agent, "--plugin-dir", qg, "--setting-sources", "project",
                         "--model", model, "--no-session-persistence", "--output-format", "stream-json", "--verbose",
-                        "--permission-mode", "acceptEdits", "--add-dir", d,
-                        "--settings", sandbox(d, deny_home=True, deny_write=("repo/.git",)), "--allowedTools", "WebSearch,WebFetch"],
+                        "--permission-mode", "acceptEdits",
+                        "--settings", sandbox(repo, deny_home=True, deny_write=(".git",)), "--allowedTools",
+                        "WebSearch,WebFetch," + ",".join("Read(/%s)" % os.path.realpath(os.path.join(d, x)) for x in ("intent.txt", "diff.txt"))],
                        input=prompt, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
                        env=env, cwd=repo)
     with open(os.path.join(d, "stream.jsonl"), "w", encoding="utf-8") as f:

@@ -21,11 +21,12 @@ def sandbox(write_dir, deny_home=False, deny_write=()):
     """셸을 OS 샌드박스 안에서만 돌리는 설정. 쓰기는 write_dir 과 하니스의 임시 폴더만, 네트워크는 없음.
     웹을 읽는 agent 는 deny_home 으로 홈 폴더 읽기도 막는다 — 읽은 웹 글이 비밀값을 URL 에 싣게 할 수 있다."""
     top = os.path.realpath(write_dir)
-    # shim 은 채점기도 PATH 로 쓰므로 실행 중인 모델이 바꾸면 안 된다
-    fs = {"allowWrite": [top], "denyWrite": [os.path.join(top, p) for p in ("shim",) + tuple(deny_write)]}
+    deny = [os.path.join(top, p) for p in deny_write]
+    fs = {"allowWrite": [top], "denyWrite": deny}
     if deny_home:
         fs["denyRead"] = ["~/"]
-    return json.dumps({"sandbox": {"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
+    # 파일 도구에는 샌드박스가 걸리지 않아 같은 자리를 권한 규칙으로도 막는다
+    return json.dumps({"permissions": {"deny": ["Edit(/%s/**)" % p for p in deny]}, "sandbox": {"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
                                    "allowUnsandboxedCommands": False, "filesystem": fs,
                                    "network": {"allowedDomains": []}}})
 
@@ -38,7 +39,7 @@ def allowed(tool, inp, write_dir, read_dirs):
     if tool in ("Write", "Edit", "NotebookEdit"):
         p = os.path.realpath(inp.get("file_path") or inp.get("notebook_path") or "/")
         parts = os.path.relpath(p, os.path.realpath(write_dir)).lower().split(os.sep)
-        config = ".git" in parts or parts[0] == "shim" or parts[-1] in (".mcp.json", "settings.json", "settings.local.json")
+        config = ".git" in parts or parts[-1] in (".mcp.json", "settings.json", "settings.local.json")
         return under(p, [write_dir]) and not config
     if tool in ("Read", "Grep", "Glob"):
         return under(inp.get("file_path") or inp.get("path") or write_dir + "/x", [write_dir] + read_dirs)
@@ -112,6 +113,8 @@ def main():
     a.add_argument("--timeout", type=int, default=2400)
     args = a.parse_args()
     out = os.path.abspath(args.out)
+    # 시험 레포와 그 원격이 함께 든 폴더. 결과 · 가짜 명령 · 가상 사용자의 글은 그 밖에 있어 모델이 보거나 바꾸지 못한다
+    work = os.path.dirname(os.path.abspath(args.cwd))
     os.makedirs(out, exist_ok=True)
     env = env_with_shims(make_shims(out))
     user = User(open(args.persona_file, encoding="utf-8").read(), env, out, args.user_model)
@@ -119,7 +122,7 @@ def main():
 
     cmd = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
            "--permission-prompt-tool", "stdio", "--permission-mode", "default",
-           "--setting-sources", "project", "--model", args.model, "--settings", sandbox(out),
+           "--setting-sources", "project", "--model", args.model, "--settings", sandbox(work, deny_write=("work/.git/hooks",)),
            "--disallowedTools", ",".join(BLOCKED)]
     for d in args.plugin_dir:
         cmd += ["--plugin-dir", os.path.abspath(d)]
@@ -189,7 +192,7 @@ def main():
                 r["windows"].append({"questions": inp["questions"], "answers": got})
                 inp = dict(inp, answers={x["question"]: got.get(x["question"]) or (list(got.values()) or [""])[0]
                                          for x in inp["questions"]})
-            ok = allowed(q_.get("tool_name"), inp, out, [os.path.abspath(d) for d in args.plugin_dir])
+            ok = allowed(q_.get("tool_name"), inp, work, [os.path.abspath(d) for d in args.plugin_dir])
             if not ok:
                 r.setdefault("denied", []).append([q_.get("tool_name"), str(inp)[:300]])
             send({"type": "control_response", "response": {"subtype": "success", "request_id": o["request_id"],
