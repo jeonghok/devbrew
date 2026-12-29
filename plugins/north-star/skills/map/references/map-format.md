@@ -116,6 +116,23 @@ diagram-design 의 구조 그림(architecture)으로 HTML 을 만들고, 그 ski
 - 연결마다 `<g>` 하나에 `data-from` · `data-to` · `data-state` 를 단다. 선 하나와 그 글을 같은 묶음에 둔다.
 - 제목과 범례는 `<svg>` 안에 두고 저마다 `<g data-part="title">` · `<g data-part="legend">` 로 묶는다. 범례의 선은 상자에서 12px 넘게 떼어 둔다.
 - 이 묶음들 밖에는 글, 화살촉 있는 선, 60×40 이상의 테두리 상자를 두지 않는다. 배경은 괜찮다.
-- 상자와 연결의 묶음 안에는 `g` · `rect` · `path` · `line` · `text` · `tspan` · `title` · `desc` 만 쓴다.
-- 이 묶음들의 모양은 요소의 속성으로만 적는다. `transform` · `class` · `style` 을 쓰지 않는다. 페이지의 CSS 로도 선 · 칠 · 보임을 정하지 않는다.
-- HTML 파일에 바깥 `<svg>` 는 하나다.
+- HTML 파일에 바깥 `<svg>` 는 하나이고 `viewBox` 를 적는다. 상자의 테두리와 연결의 글은 `viewBox` 안에, 이름과 스택의 글은 테두리 안에 둔다. 글의 자리는 `x` · `y` · `dx` · `dy` 로 읽는다.
+
+**읽히는 요소와 속성**
+
+`<svg>` 안에는 아래 것만 쓴다. 묶음 밖의 배경과 장식도 같다. 다른 것이 있으면 「견주지 못함」 이다.
+
+| 요소 | 속성 |
+|---|---|
+| 모두 | `id` · `role` · `lang` · `data-*` · `aria-*` |
+| `g` · `title` · `desc` | 더 없다. 선이나 칠을 `g` 에 적어 물려주지 않는다 |
+| `rect` | `x` · `y` · `width` · `height` · `rx` · `ry` · 칠과 선 |
+| `path` · `line` | `d` 또는 `x1` · `y1` · `x2` · `y2` · `marker-start` · `marker-end` · 칠과 선 |
+| `text` · `tspan` | `x` · `y` · `dx` · `dy` · `text-anchor` · `dominant-baseline` · `font-family` · `font-size` · `font-weight` · `font-style` · `letter-spacing` · `fill` · `fill-opacity` · `opacity` |
+
+- 칠과 선은 `fill` · `fill-opacity` · `opacity` · `stroke` · `stroke-width` · `stroke-opacity` · `stroke-dasharray` · `stroke-linecap` · `stroke-linejoin` 이다.
+- 자리 · 크기 · 굵기 · 투명도 · 점선은 단위 없는 수로 적는다. 선이 없는 배경 `rect` 의 `width` · `height` 만 `100%` 도 된다.
+- `transform` · `class` · `style` 은 쓰지 않는다.
+- `defs` · `marker` · `pattern` 안은 보지 않는다. 화살촉과 배경 무늬는 거기에 둔다.
+- 페이지의 CSS 로 `<svg>` 안의 선 · 칠 · 크기 · 보임을 정하지 않는다. 글꼴과 여백은 괜찮다. `<svg>` 와 그것을 감싼 요소에는 크기 · 배치 · 배경을 정해도 된다.
+- `<svg>` 를 감싸는 요소는 `div` · `main` · `figure` · `section` · `article` 만 쓴다.

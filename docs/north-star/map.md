@@ -21,6 +21,7 @@ flowchart TB
   spec_distill -->|"전체 테스트를 맡긴다"| cloud_build
   cloud_build -->|"클라우드에 시킬 말을 읽는다"| tools
   tools -->|"gh 모듈을 가져다 쓴다"| spec_distill
+  tools -->|"처분 모듈을 가져다 쓴다"| shared
   north_star -->|"링크로 싣는다"| shared
   spec_distill -->|"링크로 싣는다"| shared
   quality_gates -->|"링크로 싣는다"| shared

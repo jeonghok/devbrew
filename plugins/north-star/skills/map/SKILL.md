@@ -33,7 +33,7 @@ allowed-tools:
 의존 확인 — 아래 펜스를 Bash 로 한 번 돌린다.
 
 ```bash
-NS="${CLAUDE_PLUGIN_ROOT}"; [ -n "$NS" ] || { echo "[north-star] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라." >&2; exit 1; }
+NS="${CLAUDE_PLUGIN_ROOT}"; [ -n "$NS" ] || { echo "[north-star] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 python3 "$NS/scripts/check_deps.py" entry --plugin-root "$NS" --need python,git
 ```
 
@@ -110,10 +110,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/map_check.py" check docs/north-star/map.m
 |---|---|
 | 목록 「어긋남」 | 나온 줄부터 고친 뒤 다시 본다 |
 | 그림 「같음」 | 그대로 연다. 지문이 「없음」 이나 「낡음」 이면 다시 그리지 않고 찍기만 한다 |
-| 그림 「다름」 · 「그림 없음」 | 다시 그려 견주고 찍는다. diagram-design 이 없으면 목록으로 연다 |
+| 그림 「그림 없음」 · 그 아래 까닭이 `추출기나 검사기를 읽지 못함` | 다시 그리지 않는다. 까닭을 알리고 목록으로 연다 |
+| 그림 「다름」 · 그 밖의 「그림 없음」 | 다시 그려 견주고 찍는다. diagram-design 이 없으면 목록으로 연다 |
 | 그림 「견주지 못함」 · 까닭이 `그림의 꼴을 읽지 못함` | 다시 그려 견주고 찍는다 |
 | 그림 「견주지 못함」 · 그 밖의 까닭 | 다시 그리지 않고 까닭을 알린다 |
 | 그림 「안 견줌」 | 지문만 본 것이다. 그림은 견주지 않았다고 알린다 |
+| 결과 줄이 없거나 종료 코드가 2 | 오류 글을 알린다. 그림을 확인한 것으로 치지 않는다 |
 
 - 찍기는 같은 명령의 `check` 를 `stamp` 로 바꾼 것이다. 그림이 목록과 같을 때만 쓴다. 찍은 뒤 그림 줄이 없으면 넣는다.
 - 고쳐 그려도 「같음」 이 되지 않으면 되풀이하지 않는다. 까닭을 알리고, 그림 줄을 빼고 목록으로 연다.
@@ -122,7 +124,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/map_check.py" check docs/north-star/map.m
 
 ## 그리기
 
-`diagram-design:diagram-design` 을 불러 HTML 을 만들고 SVG 로 내보낸 뒤, 위의 명령으로 견주고 찍는다. 그 skill 에 청할 것은 `map-format.md` 의 「그림」 절에 있고, 그 skill 의 기본과 다르면 그 절을 따른다. 코드에서 그릴 때는 그 skill 이 구조 그림을 설명한 글의 「Diagrams of a codebase」 절을 따라 있는 연결마다 코드의 근거를 찾는다. 앞으로의 연결은 코드에 근거가 없어도 그린다.
+`diagram-design:diagram-design` 을 불러 HTML 을 만들고 SVG 로 내보낸 뒤, 위의 명령으로 견주고 찍는다. 찍기 전에 내보낸 그림을 눈으로 본다. 볼 수 없으면 그렇게 알린다. 그 skill 에 청할 것은 `map-format.md` 의 「그림」 절에 있고, 그 skill 의 기본과 다르면 그 절을 따른다. 코드에서 그릴 때는 그 skill 이 구조 그림을 설명한 글의 「Diagrams of a codebase」 절을 따라 있는 연결마다 코드의 근거를 찾는다. 앞으로의 연결은 코드에 근거가 없어도 그린다.
 
 diagram-design 이 skill 목록에 없으면 mermaid 목록만 남기고 그림 줄은 두지 않는다. 그림이 없다는 것과 설치하는 법(`/plugin marketplace add cathrynlavery/diagram-design` · `/plugin install diagram-design@diagram-design`)을 알린다.
 
