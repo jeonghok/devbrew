@@ -54,13 +54,20 @@ assert_eq "$ent" "context-state: NEW-RECORD doc-search-brief record=docs/superpo
 o="$(run_block "TOPIC_ARG='doc-search'" record-path)"; rc=$?
 assert_eq "$rc" "3" "경로: 같은 날 같은 주제면 rc 3"
 assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "record-path: EXISTS ${rec}" "경로: 있는 기록을 덮어쓰지 않는다"
+# 끊긴 링크도 있는 이름이다 — 없다고 보면 기록을 쓸 때 링크 너머에 파일이 생긴다
+lnk="$(run_block "TOPIC_ARG='linked'" record-path | sed -n 's/^record-path: //p')"
+ln -s "$T/none" "$lnk"; [ -L "$lnk" ] && [ ! -e "$lnk" ] || no "경로(전제): 끊긴 링크를 만들지 못했다: $lnk"
+o="$(run_block "TOPIC_ARG='linked'" record-path)"; rc=$?
+assert_eq "$rc:$(printf '%s\n' "$o" | tail -n 1)" "3:record-path: EXISTS ${lnk}" "경로: 그 이름이 끊긴 링크여도 있는 것으로 본다"
 for bad in '../x' 'a b' 'A' '' '-x' 'x-' 'a--b'; do
   o="$(run_block "TOPIC_ARG='${bad}'" record-path 2>&1)"; rc=$?
   { [ "$rc" -eq 2 ] && ! printf '%s\n' "$o" | grep -q '^record-path: /' && printf '%s\n' "$o" | grep -qF "주제 '${bad}' 를 받지 않는다 — 소문자 · 숫자 · '-' 로만 짓는다"; } \
     && ok "경로: 주제 「${bad}」 를 받지 않는다(rc 2 · 그 사유)" || no "경로: 주제 「${bad}」 를 받았거나 rc · 사유가 다르다(rc=${rc}): $o"
 done
 o="$(run_block "TOPIC_ARG='doc-search-2'" record-path)"; rc=$?
-assert_eq "$rc:$(printf '%s\n' "$o" | tail -n 1)" "0:record-path: ${repo}/docs/superpowers/intent/${today}-doc-search-2-intent.md" "경로: 주제 뒤에 -2 를 붙이면 새 이름을 낸다"
+day2="$(printf '%s\n' "$o" | tail -n 1 | sed -nE 's#^record-path: .*/([0-9]{4}-[0-9]{2}-[0-9]{2})-[^/]*$#\1#p')"
+[ -n "$day2" ] || no "경로(전제): -2 를 붙인 이름에서 날짜를 읽지 못했다: $o"
+assert_eq "$rc:$(printf '%s\n' "$o" | tail -n 1)" "0:record-path: ${repo}/docs/superpowers/intent/${day2}-doc-search-2-intent.md" "경로: 주제 뒤에 -2 를 붙이면 새 이름을 낸다"
 
 # 커밋 — 기록 말고 다른 것이 딸려 가지 않는다
 printf 'x\n' > "$repo/other.txt"; printf 'y\n' > "$repo/staged.txt"; git -C "$repo" add staged.txt

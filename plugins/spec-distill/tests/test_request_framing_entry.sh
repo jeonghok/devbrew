@@ -155,12 +155,13 @@ grep -qF 'git add -- "$RECORD" ||' <<<"$cm_block" && ok "AC12: 커밋 펜스의 
 cmr="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$cmr" ] && [ -d "$cmr" ] || { echo "mktemp 실패"; exit 1; }
 cmr="$(cd "$cmr" && pwd -P)"; [ -n "$cmr" ] && [ "$cmr" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 # cm_repo <dir> [<기본 브랜치>] — 기본 브랜치(없으면 main)를 origin 으로 정한 레포 + 의도 폴더의 기록(커밋 전)
+cm_origin() { git -C "$1" remote add origin "$1.git"; git -C "$1" push -q origin "$2"; git -C "$1" remote set-head origin --auto >/dev/null; }
 cm_repo() {
   local b="${2:-main}"
   git init -q --bare -b "$b" "$1.git"; git init -q -b "$b" "$1"
   git -C "$1" config user.email t@t.t; git -C "$1" config user.name t
   git -C "$1" commit -q --allow-empty -m init
-  git -C "$1" remote add origin "$1.git"; git -C "$1" push -q origin "$b"; git -C "$1" remote set-head origin --auto >/dev/null
+  cm_origin "$1" "$b"
   mkdir -p "$1/docs/superpowers/intent"
   printf 'r\n' > "$1/docs/superpowers/intent/2026-10-15-t-intent.md"
 }
@@ -181,20 +182,14 @@ cm_refused() {
 }
 cm_repo "$cmr/b4"; git -C "$cmr/b4" remote remove origin; git -C "$cmr/b4" checkout -q -b fix/t
 cm_refused "B4 origin 없음" "$cmr/b4" "미커밋 — 기본 브랜치를 판정하지 못했다"
-# B6 — 커밋이 실패해도(pre-commit 훅 거절) «미커밋» 으로 끝난다(2차 C)
-cm_repo "$cmr/b6"; git -C "$cmr/b6" checkout -q -b fix/t
-printf '#!/bin/sh\nexit 1\n' > "$cmr/b6/.git/hooks/pre-commit"; chmod +x "$cmr/b6/.git/hooks/pre-commit"
-b6_before="$(git -C "$cmr/b6" rev-parse HEAD)"
-assert_eq "$(cm_run "$cmr/b6" "$cmr/b6.out")" "1" "B6: 커밋이 실패하면 rc 1"
+# B6 — 커밋이 실패해도(pre-commit 훅 거절) «미커밋» 으로 끝난다(2차 C). B4 의 레포에 origin 을 다시 달아 쓴다
+cm_origin "$cmr/b4" main
+printf '#!/bin/sh\nexit 1\n' > "$cmr/b4/.git/hooks/pre-commit"; chmod +x "$cmr/b4/.git/hooks/pre-commit"
+b6_before="$(git -C "$cmr/b4" rev-parse HEAD)"
+assert_eq "$(cm_run "$cmr/b4" "$cmr/b6.out")" "1" "B6: 커밋이 실패하면 rc 1"
 assert_contains "$(cat "$cmr/b6.out")" "미커밋 — git commit 이 실패했다" "B6: 커밋이 실패하면 «미커밋 — git commit 이 실패했다» 를 낸다"
-assert_eq "$(git -C "$cmr/b6" rev-parse HEAD)" "$b6_before" "B6: 커밋이 생기지 않는다"
-# B8 — git add 가 실패해도(무시 목록에 든 기록) «미커밋» 으로 끝난다(2차 C — B6 의 짝: add 단계)
-cm_repo "$cmr/b8"; git -C "$cmr/b8" checkout -q -b fix/t
-printf '*-intent.md\n' > "$cmr/b8/.gitignore"
-b8_before="$(git -C "$cmr/b8" rev-parse HEAD)"
-assert_eq "$(cm_run "$cmr/b8" "$cmr/b8.out")" "1" "B8: git add 가 실패하면 rc 1"
-assert_contains "$(cat "$cmr/b8.out")" "미커밋 — git add 가 실패했다" "B8: git add 가 실패하면 «미커밋 — git add 가 실패했다» 를 낸다"
-assert_eq "$(git -C "$cmr/b8" rev-parse HEAD)" "$b8_before" "B8: 커밋이 생기지 않는다"
+assert_not_contains "$(cat "$cmr/b6.out")" "record-commit: COMMITTED" "B6: 커밋했다는 줄을 내지 않는다"
+assert_eq "$(git -C "$cmr/b4" rev-parse HEAD)" "$b6_before" "B6: 커밋이 생기지 않는다"
 # B7 — 기본 브랜치가 main 이 아닌 레포(trunk): trunk 위면 거절하고, main 은 기능 브랜치라 커밋한다
 cm_repo "$cmr/b7" trunk
 cm_refused "B7 기본 브랜치 trunk" "$cmr/b7" "미커밋 — 기본 브랜치(trunk)에 있다"

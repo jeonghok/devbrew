@@ -24,12 +24,16 @@ newtext() { awk '/^## 워크트리 — 진입 직후/{w=1;next} w&&/^## /{w=0} !
 lacks() { newtext | grep -qF -- "$1" && no "$2" || ok "$2"; }
 # 규칙 절 — `## 질문 라운드와 끝` 에서 다음 `## ` 제목이나 표지 앞까지
 rules() { awk '/^## 질문 라운드와 끝/{f=1;print;next} f&&(/^## /||/<!-- rounds-rules:end -->/){exit} f' "$S"; }
+# 절 범위 — `## ` 제목에서 다음 `## ` 제목까지. 코드 펜스 안의 `## `(기록 꼴 예시)는 절 경계로 보지 않는다.
+sec() { awk -v h="$1" '/^```/{c=!c} !c&&/^## /{if(f)exit; if(index($0,h)==1)f=1} f' "$S"; }
+in_sec() { sec "$1" | grep -qF -- "$2" && ok "$3" || no "$3"; }
 # 글 머리부터 표지까지 — 요약 뒤 다시 붙는 앞 5,000 토큰 구간(설계 §2)
 upto_mark() { awk '{print} /<!-- rounds-rules:end -->/{exit}' "$S"; }
 
 [ "$(wc -l < "$S")" -le 500 ] && ok "본문이 500줄 이하다" || no "본문이 500줄을 넘는다: $(wc -l < "$S" | tr -d ' ')"
-has 'mattpocock-skills:grilling' "grilling 을 온전한 이름으로 부른다"
-has '/plugin install mattpocock-skills@claude-plugins-official' "없으면 설치 방법을 안내한다"
+in_sec '## 걸음 1' '`mattpocock-skills:grilling`' "grilling 을 온전한 이름으로 확인한다(걸음 1)"
+in_sec '## 걸음 4' '`mattpocock-skills:grilling`' "grilling 을 온전한 이름으로 부른다(걸음 4)"
+in_sec '## 걸음 1' '/plugin install mattpocock-skills@claude-plugins-official' "없으면 설치 방법을 안내한다(걸음 1)"
 awk '/^## 걸음 1/{a=NR} /^## 워크트리/{b=NR} END{exit !(a && b && a<b)}' "$S" && ok "grilling 확인이 워크트리 절보다 앞이다" || no "grilling 확인이 워크트리 절 뒤에 있다"
 # 규칙 절 끝 표지 — 표지가 없으면 upto_mark() 가 파일 끝까지 읽어 아래 「표지 앞」 단언이 다른 절의 글로 채워진다
 awk '/^## 질문 라운드와 끝/{a=NR} /<!-- rounds-rules:end -->/{b=NR} /^## 걸음 1/{c=NR} END{exit !(a && b && c && a<b && b<c)}' "$S" \
@@ -44,10 +48,7 @@ for w in '— 질문 라운드에는 질문 창을 쓰지 않는다.' '답을 �
   upto_mark | grep -qF -- "$w" && ok "표지 앞: ${w}" || no "표지 앞에 없다: ${w}"
 done
 # 기록 파일의 꼴 — 받는 쪽이 글자로 읽는 데이터다
-for w in 'type: intent-record' '받은 답:' '[추천 수락 · 직접 말함]' '[답 없음]' '글자 그대로' '<REDACTED'; do has "$w" "기록: ${w}"; done
-# 절 범위 — `## ` 제목에서 다음 `## ` 제목까지. 코드 펜스 안의 `## `(기록 꼴 예시)는 절 경계로 보지 않는다.
-sec() { awk -v h="$1" '/^```/{c=!c} !c&&/^## /{if(f)exit; if(index($0,h)==1)f=1} f' "$S"; }
-in_sec() { sec "$1" | grep -qF -- "$2" && ok "$3" || no "$3"; }
+for w in 'type: intent-record' '받은 답:' '[추천 수락 · 직접 말함]' '[답 없음]' '글자 그대로' '<REDACTED'; do in_sec '## 걸음 2' "$w" "기록: ${w}(걸음 2)"; done
 in_sec '## 걸음 2' '### 비밀값 가리기' "절 범위(양성 대조): 걸음 2 범위가 기록 꼴 예시 펜스 뒤까지 닿는다"
 in_sec '## 걸음 2' '고치거나 줄이지 않는다' "기록: 사용자의 글자를 고치거나 줄이지 않는다(걸음 2)"
 # 깨지면: 「경로 말고는 바꾸지 말라」 로 읽혀, 사용자의 말에 든 token · key 가 가려지지 않은 채 커밋된다.
