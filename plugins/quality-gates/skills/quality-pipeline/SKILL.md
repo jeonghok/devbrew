@@ -56,7 +56,7 @@ commit. 차등 테스트의 두 축은 네가 직접 돌리고, 저장소에는 
 ## Preflight
 
 **P0 — project_dir.** Once, frozen for the turn: `project_dir=$(pwd)`. Every reviewer dispatch
-carries it in `project_dir:` (V12). Do not re-derive it later. 예외는 하나다 — 범위 모드는 P2b 의 리뷰 트리 펜스가 낸 `review_tree: <경로>` 가 이 실행의 `project_dir` 이다(실행에 한 번 정하고, 그 뒤로 다시 도출하지 않는다).
+carries it in `project_dir:`. Do not re-derive it later. 예외는 하나다 — 범위 모드는 P2b 의 리뷰 트리 펜스가 낸 `review_tree: <경로>` 가 이 실행의 `project_dir` 이다(실행에 한 번 정하고, 그 뒤로 다시 도출하지 않는다).
 
 **P0b — plugin root.** Every script lives under `${CLAUDE_PLUGIN_ROOT}/scripts/`. If that path does
 not read as absolute, do not guess one (the cwd included) — stop and report. Every fence that
@@ -75,16 +75,12 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 "$QG/scripts/run_start.sh" open --session "<session-id>" -- $ARGUMENTS
 ```
 
-`--ensure` keeps this session's folder `.claude/quality-gates/<session-id>/` when it already holds
-a `result.md`; otherwise setup creates it with a `result.md` skeleton
-([state-file-format](references/state-file-format.md)). A `result.md` that already has `## 판정`
-belongs to a finished earlier run in this session — setup without `--ensure` recreates the folder.
 Every run then starts without the previous run's `differential.yaml` · `differential-not-counted.md` · `verdict.out` ·
 `intent.md` · `topic-scope.txt` · `range-scope.txt` · `review-tree.txt` · `run-tmp.txt` · `comment-head.md` · `comment.md` · `publish.out` · `publish.err` · `publish-at.txt`, the e2e walk files
 (`e2e-record.md` · `e2e-flip.md` · `e2e-evidence.tsv` · `e2e-cmd.txt` · `e2e-gate.txt` · `e2e-before.txt` · `e2e-after.txt`),
 the pre-merge findings list (`findings-pre-merge.yaml`),
 the differential test's overlap record (`suite-overlap.txt`),
-and the review diff files of Review Step 1c (`review-i1.*`).
+and the review files (`review-i*` — the diff files of Review Step 1c and the slot copies of Step 3 · 3.5).
 When one of these files could not be deleted, one stderr line names it — show that line and, unless the fence itself exits non-zero, go on; until this run writes that file again, its text is the earlier run's.
 Before setup the fence removes the run temp folder (`RV`, Step 3) a cut-off earlier run left and prints `run-tmp: removed` when it did. When it cannot remove or even reach that folder, or the record is a link (it never touches a link or its target), it prints one stderr line with the path and the reason — show that line and go on; the record is dropped either way. A record that cannot be read is the exception: the line says so and the record stays (unless setup recreates the folder of a finished run), and Step 3's `RV` fence then stops the run instead of writing over it. `e2e-app.pgid` is kept, and so is `suite-lock-path.txt` — setup itself removes it at every start and writes it again when `--suite-lock` is given. The fence then brings down an app a cut-off earlier walk left running; show that output, and a non-zero `preflight-stop rc` does not stop the run — `## e2e` E0 tries again with the same record. After that it closes the codex window a cut-off earlier run left and drops that run's `codex/`. When it cannot close it, show its output and go on — the next `start` tries again. It always drops two of its files: `codex/prompt.md`, written just before `start`, is the sign that this run called codex, and `codex/findings.yaml` is the sign that its answer is already transferred. Setup refuses an empty or malformed session id. A gone
 argument (`branch <name>` · `--reset` · `--gc` · `--pr-url` · `--plan` · `critique`) prints one line on stdout and exits 2 —
@@ -98,10 +94,7 @@ is already printed, only the reclaim at the end was cut off — go on with the r
 old `review-i*` files could not be deleted after `preflight-stop`). In the reclaim's lines `지움` is a worktree or temp
 folder a finished session left behind, now removed, and `남김` is something it left in
 place, with the reason — `남김` needs no action in this run.
-Below, `RD` is that folder under the **repo root** — setup moves to the git top level itself, so a
-session started in a subdirectory uses the same folder. Every fence that needs it assigns it
-itself (`TOP` from `git rev-parse --show-toplevel`, stop when that fails, then
-`RD="${TOP}/.claude/quality-gates/<session-id>"`). Outside a git repository P2 stops the run.
+Below, `RD` is this session's folder under the **repo root** — `<repo root>/.claude/quality-gates/<session-id>`. Outside a git repository P2 stops the run.
 
 Arguments: `branch` · `--paths <glob>...` · `range <시작>[..<끝>]` override the review scope (Review Step 1). `range` 의 끝을 생략하면 `origin/HEAD` 다.
 `--suite-lock <경로>` 는 부른 쪽(리더)이 넘기는 공유 스위트 잠금 폴더의 절대 경로이고 범위 인자가 아니다. setup 이 값을 검사하고(값 없음 · `-` 로 시작 · 절대경로 아님 · 부모 폴더 없음이면 멈춘다) 세션 폴더의 `suite-lock-path.txt` 에 남긴다. 차등 테스트가 테스트 명령마다 그 잠금을 쥔다(`references/differential-test.md` 의 D3). 인자가 없으면 잠금을 쓰지 않는다.
@@ -130,9 +123,9 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 ```
 
 - 마지막 줄 `qg-verdict-args: --sha <끝 커밋>` 이 이 실행의 범위 결과 줄이다 — 글자 그대로 들고 있다가 [Final verdict](#final-verdict) 의 판정 펜스에 붙인다. 이 줄을 잃으면 판정 펜스가 판정 없이 멈춘다. 범위 모드가 아닌 실행은 그 자리에 `범위 아님` 을 넣는다.
-- `review_tree: <경로>` 의 그 경로가 이 실행의 `project_dir` 이다 — Step 3 의 모든 리뷰어 dispatch · 외부 리뷰어와 Step 3.5 의 재비판이 그것을 싣는다. 차등 테스트 D1 은 같은 자리(일회용 트리 이름공간의 HEAD 축 자리)에 같은 끝 커밋으로 트리를 다시 만든다 — 리뷰가 ② 보다 먼저 끝나므로 리뷰어가 읽는 동안 트리가 바뀌지 않고, 내용도 같은 커밋이다.
+- `review_tree: <경로>` 의 그 경로가 이 실행의 `project_dir` 이다 — Step 3 의 모든 리뷰어 dispatch · 외부 리뷰어와 Step 3.5 의 재비판이 그것을 싣는다.
 - 펜스가 0 이 아닌 값으로 끝나면 stderr 를 그대로 보이고 멈춘다 — 판정도 게시도 없다. 지금 체크아웃으로 대신하지 않는다.
-- 이 트리는 실행이 어느 경로로 끝나든(최종 판정 · 중간에 멈춤) [Final verdict](#final-verdict) 의 「실행 임시 폴더 지우기」 펜스가 지운다. 지우지 못하고 남은 트리는 이 세션의 다음 실행이 같은 자리에 트리를 만들 때 먼저 지운다. 그 자리의 폴더를 이 저장소의 사본으로 확인하지 못하면 지우지 않고 그 실행도 멈춘다.
+- 이 트리는 실행이 어느 경로로 끝나든(최종 판정 · 중간에 멈춤) [Final verdict](#final-verdict) 의 「실행 임시 폴더 지우기」 펜스가 지운다.
 
 **P3 — intent source.** Once:
 
@@ -214,7 +207,7 @@ trivia 펜스다. trivia 실행은 `clean` 이 아니다(`not-certified (trivia)
 
 ### Step 1 — scope
 
-1. **Resolve the review scope** — `topic` / `session` / `branch` / `paths` / `range`. `branch` · `--paths` · `range`(P2b 가 `status: ok` 를 낸 범위 모드) 는 override 다 — 범위 모드는 1a 를 돌리지 않는다. override 가 없으면 **먼저 1a 로 토픽 선언을 푼다** — 풀리면 `topic`, 아니면 `session`(`session` = no `branch` arg, no `--paths`, no usable declaration). **There is no preflight scope**; nothing upstream hands you a file set, so you derive it here, from git, every turn.
+1. **Resolve the review scope** — `topic` / `session` / `branch` / `paths` / `range`. `branch` · `--paths` · `range`(P2b 가 `status: ok` 를 낸 범위 모드) 는 override 다 — 범위 모드는 1a 를 돌리지 않는다. override 가 없으면 **먼저 1a 로 토픽 선언을 푼다** — 풀리면 `topic`, 아니면 `session`(`session` = no `branch` arg, no `--paths`, no usable declaration).
 
    **1a — 토픽 선언 (override 가 없을 때 · 이 스텝에서 가장 먼저).**
 
@@ -251,7 +244,7 @@ trivia 펜스다. trivia 실행은 `clean` 이 아니다(`not-certified (trivia)
 
    **session 스코프**(1a 가 `topic` 을 내지 않았거나 override): 1c 가 세 집합을 합친다 — (a) 이 브랜치에 커밋된 변경(base 대비) · (b) 추적되지만 아직 커밋하지 않은 변경 · (c) 추적되지 않고 무시되지도 않는 파일. `session` = **(a) ∪ (b) ∪ (c)** · `branch` = **(a)** · `paths` = 그 바뀐 파일 중 `--paths` glob 에 맞는 것(바뀌지 않은 파일은 세지 않는다). `range` 는 세 집합을 쓰지 않는다 — 범위 파일의 시작 커밋부터 끝 커밋까지의 변경이고, 지금 작업 트리는 보지 않는다. Never re-derive a base yourself — `review-diff.sh` takes it from `resolve-baseline.sh` (two consumers on different baselines would review different changes), and a degraded base means the set is undeterminable: 1c 의 `degraded: yes` 갈래가 그것이다.
 
-   **Deriving from git is what makes the scope tool-agnostic** — git reports a changed file the same way whichever tool produced it, so a file written by a Bash heredoc or `sed -i` is in the default scope exactly like one written by `Write`. Never source the scope from a per-session record of "files this turn edited": such a record is produced by a hook keyed on the writing tool's name, so every write outside that name list vanishes from the scope silently.
+   Never source the scope from a per-session record of "files this turn edited": such a record is produced by a hook keyed on the writing tool's name, so every write outside that name list vanishes from the scope silently.
 
    **1c — 리뷰 diff (스코프를 정한 뒤).** 모든 스코프의 리뷰 diff 는 이 펜스 하나가 만든다 — 문서 경로 규칙도 이 스크립트(그 안의 `doc_paths.py`)에만 있다. 모드와 그 뒤 인자는 아래 표대로 채운다:
 
@@ -302,7 +295,7 @@ trivia 펜스다. trivia 실행은 `clean` 이 아니다(`not-certified (trivia)
    - 리뷰어가 받는 diff(`FILTERED_DIFF`)는 `$RD/review-i1.diff` 의 내용이다 — 문서 경로를 뺀 diff 이고, codex 는 이 파일을 읽고 보안 · 외부 리뷰어 · 재비판은 이 파일에 끝 값을 붙인 칸 사본의 경로를 받는다(Step 3 · Step 3.5). `review-i1.full.diff` 는 거르기 전 diff, `review-i1.names` 는 거르기 전 경로 목록이다.
    - 스코프가 `topic` · `range` 면 리뷰어로 가기 전에 [Trivia escape](#trivia-escape) 의 미룬 판단을 한다.
 
-   **Scope transparency:** 스코프가 *암묵 default(session)* 로 — 즉 `branch`/`--paths` arg 없이 — 풀렸다면 리뷰 범위가 브랜치에서 바뀐 것과 커밋 안 된 변경이라는 것과 그 수(`<COUNT>`), 커밋된 것만 보려면 `/quality-gates:quality-pipeline branch` 로 부른다는 것을 사용자에게 알린다 (`<COUNT>` = `$resolved_scope_file_count` — 정의는 Step 1b "Resolved-scope file count", 이 수로 빈 범위를 막는 판정 바닥은 Step 4 의 "Verdict inputs" 표에 있다. `check-review-scope.sh` 산출값이 아니다). 스코프가 `topic` 으로 풀렸으면 대신 리뷰 범위가 토픽이라는 것과 그 토픽(`topic_key:` 값), 바뀐 파일 수(`<COUNT>`), 구성원(`branches:` 값)을 알린다. 명시적 `/quality-gates:quality-pipeline branch`·`--paths`는 사용자가 scope를 이미 골랐으므로 알리지 않는다. 범위 모드도 알리지 않는다 — P2b 가 이미 알렸다. 이는 결정론 가드가 **아니다** — git 비교·차단 로직 없이 "scope가 암묵 session인가?"만 본다. 자연어로 표현된 scope 의도(예: "전체 PR", "지금 브랜치")는 별도 토큰 parser 없이 모델이 자유롭게 해석해 branch scope로 라우팅한다 (non-load-bearing routing은 모델 신뢰; `/quality-gates:quality-pipeline branch`는 결정론적 escape hatch로 유지). 이렇게 보낼 때 커밋 안 된 변경이 있으면 그것이 리뷰 범위에서 빠진다는 사실도 함께 알린다 — 있는지는 `git status --porcelain --untracked-files=all -- ':/' ':(top,exclude).claude/quality-gates'` 의 출력으로 본다(한 줄이라도 있으면 그런 변경이 있다. 명령이 실패하면 확인하지 못했다고 말한다).
+   **Scope transparency:** 스코프가 *암묵 default(session)* 로 — 즉 `branch`/`--paths` arg 없이 — 풀렸다면 리뷰 범위가 브랜치에서 바뀐 것과 커밋 안 된 변경이라는 것과 그 수(`<COUNT>`), 커밋된 것만 보려면 `/quality-gates:quality-pipeline branch` 로 부른다는 것을 사용자에게 알린다 (`<COUNT>` = `$resolved_scope_file_count` — 정의는 Step 1b "Resolved-scope file count", 이 수로 빈 범위를 막는 판정 바닥은 Step 4 의 "Verdict inputs" 표에 있다. `check-review-scope.sh` 산출값이 아니다). 스코프가 `topic` 으로 풀렸으면 대신 리뷰 범위가 토픽이라는 것과 그 토픽(`topic_key:` 값), 바뀐 파일 수(`<COUNT>`), 구성원(`branches:` 값)을 알린다. 명시적 `/quality-gates:quality-pipeline branch`·`--paths`는 사용자가 scope를 이미 골랐으므로 알리지 않는다. 범위 모드도 알리지 않는다 — P2b 가 이미 알렸다. 자연어로 표현된 scope 의도(예: "전체 PR", "지금 브랜치")는 별도 토큰 parser 없이 모델이 자유롭게 해석해 branch scope로 라우팅한다. 이렇게 보낼 때 커밋 안 된 변경이 있으면 그것이 리뷰 범위에서 빠진다는 사실도 함께 알린다 — 있는지는 `git status --porcelain --untracked-files=all -- ':/' ':(top,exclude).claude/quality-gates'` 의 출력으로 본다(한 줄이라도 있으면 그런 변경이 있다. 명령이 실패하면 확인하지 못했다고 말한다).
 
 ### Step 1b — changes-exist signal
 
@@ -319,12 +312,8 @@ No arguments. Cache `$changes_exist`, `$degraded_reason`, `$degraded` for the tu
 `$resolved_scope_file_count` = the size of the file set you actually resolved
 and reviewed at step 1. It is **never** copied from `check-review-scope.sh`: in
 every mode it is the `files:` value `review-diff.sh` printed at step 1c — the
-changed-file set before documentation paths are excluded (`topic`: boundary to
-merged tree from step 1a; `session`: branch diff against base, unioned with the
-worktree's own changed and untracked-not-ignored files; `branch`: the branch
-diff against base; `paths`: the changed files the `--paths` globs match; `range`: the range file's start
-commit to its end commit). This count and the cached
-`$changes_exist` MUST stay independently computed (V7) — the floor compares
+changed-file set before documentation paths are excluded. This count and the cached
+`$changes_exist` MUST stay independently computed — the floor compares
 them, and if the count were itself read off `check-review-scope.sh` the two
 could never disagree, silently disarming the floor for its default mode.
 If this count cannot be determined (`review-diff.sh` printed `degraded: yes` with `files: -` —
@@ -398,7 +387,7 @@ QG_INTENT_LINE_<8 hex>
 
 보안 · 외부 리뷰어가 끝 값 대조로 실패했으면(아래 「응답 사본 · 대조」) 그 사유(끝 값 없음 · 읽지 못함)도 함께 알린다. 응답이 없어 실패한 리뷰어에는 이 두 사유를 대지 않는다. 리뷰어는 지금처럼 agent 이름으로 가리킨다.
 
-리뷰어가 실패하거나 읽을 수 있는 출력이 없으면 한 번 다시 부른다(일시 실패 재시도) — 보안 리뷰어도 같다. 두 번째도 실패하면 아래 규칙대로다(보안은 fail-closed, 외부는 「실패」). Step 1c 의 `batches:` 가 2 이상이면 보안 · 외부 리뷰어를 `$RD/review-i1.batches` 의 묶음마다 나란히 부른다(나눠 돌림) — 묶음마다 같은 프롬프트, diff 만 그 묶음이다. 묶음은 스크립트가 정한다 — 모델이 고르지 않는다. 계획의 묶음이 한 리뷰어에게 여전히 너무 크면 그 묶음을 더 잘게 나눠 부를 수 있다(모델 판단). codex 와 재비판은 나누지 않는다 — 지금처럼 리뷰 diff 전체를 받는다. 다시 부른 리뷰어는 끝 줄에 센다. 나눠 돌릴 때 묶음 칸 사본은 아래 「칸 사본 — 나눠 돌림」 펜스가 리뷰 diff 원본에서 그 묶음 파일들의 조각만 골라 쓴다 — 모델은 diff 를 손으로 쓰지 않는다. 묶음 호출 하나라도(한 번 다시 부른 뒤에도) 실패면 그 리뷰어 전체가 실패다 — 모든 묶음 응답의 지적은 그래도 옮긴다.
+리뷰어가 실패하거나 읽을 수 있는 출력이 없으면 한 번 다시 부른다(일시 실패 재시도) — 보안 리뷰어도 같다. 두 번째도 실패하면 아래 규칙대로다(보안은 fail-closed, 외부는 「실패」). Step 1c 의 `batches:` 가 2 이상이면 보안 · 외부 리뷰어를 `$RD/review-i1.batches` 의 묶음마다 나란히 부른다(나눠 돌림) — 묶음마다 같은 프롬프트, diff 만 그 묶음이다. 묶음은 스크립트가 정한다 — 모델이 고르지 않는다. 계획의 묶음이 한 리뷰어에게 여전히 너무 크면 그 묶음을 더 잘게 나눠 부를 수 있다(모델 판단). codex 와 재비판은 나누지 않는다 — 지금처럼 리뷰 diff 전체를 받는다. 나눠 돌릴 때 묶음 칸 사본은 아래 「칸 사본 — 나눠 돌림」 펜스가 리뷰 diff 원본에서 그 묶음 파일들의 조각만 골라 쓴다 — 모델은 diff 를 손으로 쓰지 않는다. 묶음 호출 하나라도(한 번 다시 부른 뒤에도) 실패면 그 리뷰어 전체가 실패다 — 모든 묶음 응답의 지적은 그래도 옮긴다.
 
 If `pr-review-toolkit` is not installed, continue and print
 `> [quality-gates] specialist <X> unavailable (<plugin> 미설치) — degraded coverage`.
@@ -447,8 +436,6 @@ Agent({
 ```
 
 **fail-closed 의 뜻** — 한 번 다시 부른(일시 실패 재시도) 두 번째 시도도 실패했거나 출력을 읽을 수 없으면 이 실행의 각도 파일에 `security: absent(source-failed)` 를 쓴다. 판정은 `not-certified (angle-absent)` 다. 다른 리뷰어의 finding 이 있다고 보안 각도가 채워진 것이 아니다. 보안 리뷰를 나눠 돌렸다면 묶음마다 따로 fail-closed 다 — 한 묶음이라도 두 번 실패하면 보안은 source-failed 다.
-
-아래 「응답 사본 · 대조」 의 리뷰어 대조가 `security: fail: …` 을 내도(끝 값 없음 · 읽지 못함 · 응답 없음) 보안은 source-failed 다 — 그 응답의 지적은 그래도 지적 목록에 옮긴다.
 
 **External reviewers** (`code-reviewer` always, the conditional four per the table, and any reviewer added with a stated reason). Prompt shape:
 
@@ -541,9 +528,9 @@ python3 "$QG/scripts/qg_nonce.py" check-reviewer --rd "$RD" --rv "$RV" --reviewe
 
 응답의 지적은 대조 결과와 무관하게 지적 목록으로 옮긴다 — 끝 값이 맞지 않은 응답의 지적도 옮긴다. 나눠 돌렸으면 모든 묶음 응답의 지적을, 한 번 다시 불렀으면 앞 응답의 지적도 옮긴다(겹치면 합성기가 흡수한다).
 
-옮기는 곳은 Step 3.5 의 `$RV/findings.yaml` 이고 옮기는 글은 응답 사본이다. 대조는 실패와 그 사유만 정하고 옮기기를 막지 않는다 — 리뷰어는 그대로 실패로 센다.
+옮기는 곳은 Step 3.5 의 `$RV/findings.yaml` 이고 옮기는 글은 응답 사본이다.
 
-**다른 전제 각도 — codex (사용 가능하면 부른다).** 위 리뷰어들과 함께 regardless of scope 부른다 — 모델 계열 다양성이 load-bearing 이다(V6).
+**다른 전제 각도 — codex (사용 가능하면 부른다).** 위 리뷰어들과 함께 regardless of scope 부른다 — 모델 계열 다양성이 load-bearing 이다.
 `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 를 읽고 그 절차를 따른다(도중에 맥락을 잃었으면 다시 읽는다). If codex is unavailable, continue without it.
 절차에 줄 것:
 
@@ -638,11 +625,8 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
 
    If this fence exits non-zero (the delete of the previous response, the diff copy, `prepare` or a slot copy failed), do not dispatch — Step 4 counts the missing response as the
    adjudication angle's primary input failure. 표준 오류에 `review_slots.sh: … — 사용: …` 줄이 있으면 부르는 법이 틀려 아무것도 지우거나
-   쓰지 않은 것이다 — 고쳐 이 펜스를 다시 돌린다. `$RV/recritic.diff` 는 Step 1c 의 `$RD/review-i1.diff` 를
-   `cp` 한 사본이다 — security-reviewer 에게 준 것과 같은 **raw unified diff**(hunk 만). `git show` · `git format-patch` · `git log -p` 의 출력은 쓰지 않는다 —
+   쓰지 않은 것이다 — 고쳐 이 펜스를 다시 돌린다. 재비판자에게 줄 diff 로 `git show` · `git format-patch` · `git log -p` 의 출력은 쓰지 않는다 —
    그 출력은 커밋 메시지를 싣는다. 의도 출처는 `<intent>` 슬롯 하나로만 간다.
-   칸 사본 넷은 세션 폴더에 쓰고(끝 줄 `qg-slot-end: <값>` — 칸마다 새 값), 원본은 그대로 둔다 — 범위의 경로 목록은
-   `$RD/review-i1.names`(Step 1 스코프의 바뀐 경로 전부), 익명 목록 · diff 사본 · 의도 원본은 `$RV` 의 것이다.
    익명화 전 목록(`$RV/findings.yaml`)과 대응표(`$RV/recritic-map.json`)는 `$RV` 에만 둔다 — 재비판자가 읽기
    도구로 닿으면 누가 낸 지적인지 모른다는 전제가 깨진다. 재비판을 다시 부를 때도 이 펜스를 다시 돌린다 — 칸 사본 넷이 같은 이름(`t1`)에
    새 끝 값으로 덮여, 앞 응답의 값은 더 맞지 않는다. 펜스는 맨 앞에서 앞 응답 `$RV/recritic.txt` 를 지운다 — 처음 돌 때는
@@ -680,9 +664,6 @@ Agent({
 4. Save the response **verbatim** to `$RV/recritic.txt`. If the dispatch failed or returned
    nothing, do not create the file — Step 4 reads the absence as the adjudication angle's death and
    the verdict becomes `not-certified (angle-absent)` (V4).
-   합성 펜스(Step 3.9 · Step 4)가 `--recritic-slot` 으로 칸 사본 넷을 넘긴다 — 합성기가 응답을 그 끝 값과 견주고,
-   하나라도 없거나 틀리면 재비판자를 죽은 것으로 센다. 그때 합성기의 지금 실패 공시에 사유가 괄호로 붙는다 —
-   `재비판 결과를 쓸 수 없다 (끝 값 없음)` · `(읽지 못함)`, 판정 degrade 의 `입력 실패(주): code-recritic — 끝 값 없음`.
 5. 응답을 칸 사본과 견준다:
 
    ```bash
@@ -727,7 +708,7 @@ tail -n 1 "$RV/synth-review.out"
 ```
 
 `synth-review rc` 가 0 이 아니거나 마지막 줄이 `qg-verdict-args: ` 로 시작하지 않으면 이 실행은 clean 이 아니다 — rc 와
-stderr 를 그대로 보고하고 멈춘다(V2). 그 마지막 줄이 이 실행의 리뷰 결과 줄이다 — 글자 그대로 들고 있다가
+stderr 를 그대로 보고하고 멈춘다. 그 마지막 줄이 이 실행의 리뷰 결과 줄이다 — 글자 그대로 들고 있다가
 [Final verdict](#final-verdict) 의 판정 펜스에 붙인다. 표나 보고서의 글에서 줄을 다시 만들지 않는다.
 
 ### Step 4 — synthesis (after the differential test)
@@ -780,7 +761,7 @@ cat "$RV/synth.out"
 ```
 
 **rc 를 소비하라.** rc 가 0 이 아니거나 `$RV/synth.out` 이 비어 있으면 이 실행은 **clean 이
-아니다** — rc 와 stderr 를 그대로 보고하고 멈춘다(V2).
+아니다** — rc 와 stderr 를 그대로 보고하고 멈춘다.
 
 **되올려 다시 합성하기.** Step 4.5 의 「낮춘 지적」 게이트에서 사용자가 되올릴 지적을 골랐을 때만 돈다. 먼저 앞 출력을 옮긴다 —
 `mv "$RV/synth.out" "$RV/synth-before-restore.out"`. 그다음 위 펜스를 같은 판정 입력 그대로 다시 돌리되 `> "$RV/synth.out"` 앞에
@@ -804,7 +785,7 @@ The verdict is the **one** `verdict:` line at the tail of `$RV/synth.out` (with 
   run is not clean — report and stop.
 - 본 보고서의 `판정 degrade` 줄은 **그대로 보인다** — 차단이면 `**이 실행은 clean이 아니다**`,
   아니면 `공시(판정을 막지 않음)`. 판정은 바꾸지 않는다(그 사실은 이미 `verdict:` 에
-  반영돼 있다). `dropped as malformed` 줄도 같다(V3).
+  반영돼 있다). `dropped as malformed` 줄도 같다.
 - 아래 둘 가운데 하나면 → one advisory:
   - Step 1c 의 출력이 `degraded: yes` 이고 `files: -` 다. `<$degraded_reason>` 은 Step 1c 출력의 `degraded_reason:` 값이다.
   - Step 1c 가 `files: 0` 인데 Step 1b 의 `check-review-scope.sh` 출력이 `degraded: yes` 다(그 `changes_exist: no` 는 잰 값이 아니다). `<$degraded_reason>` 은 Step 1b 출력의 `degraded_reason:` 값이다.
@@ -890,13 +871,9 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.
 
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
-- 판정 입력은 그 파일의 D7 표가 정한다 — 합성기(Step 4)에 D5 가 세션 폴더에 남긴 사본 `--differential "$RD/differential.yaml"`
-  또는 `--reason kill-switch` · `--reason error-axis` 중 하나를 싣는다.
 - 판정 줄의 차등 축(「차등 새 실패」 칸 · 차등 결함 · 차등 사유)은 ② 의 차등 결과 줄(`qg-verdict-args: --new-failures K …`)이
-  정한다 — 값은 `verdict.py --emit-args` 가 그 사본의 `counts:` · `new_failures:` · `degrade_causes:` 로 정하고, 사본 없이 사유만 받으면(D7)
+  정한다 — 값은 `verdict.py --emit-args` 가 D5 의 사본 `$RD/differential.yaml` 의 `counts:` · `new_failures:` · `degrade_causes:` 로 정하고, 사본 없이 사유만 받으면(D7)
   `unmeasured` 를 낸다. [Final verdict](#final-verdict) 의 판정 펜스가 그 줄을 붙인다.
-- 차등 회귀(`confirmed_product_defect: true`)는 고칠 패치가 없는 defect 다 — Step 4.5 가 고칠 목록의 `### 차등 회귀` 에
-  결함 unit(`NEW_REGRESSION` · `NEW_TEST_RED`)마다 고칠 방법 한 줄과 함께 싣는다(막는 지적이 함께 있어도).
 - 파이프라인이 어느 경로로 끝나든(최종 판정 · 중단) 실행 안 메모(D8)는 [Final verdict](#final-verdict) 의
   「실행 임시 폴더 지우기」 펜스가 지운다 — 최종 판정이면 기록 펜스 바로 뒤, 게시 앞이다.
 
@@ -918,16 +895,16 @@ python3 "$QG/scripts/verdict.py" --emit-args --reason kill-switch
 판정 뒤 최종 판정 전에 이 절을 한 번 돈다. trivia 실행과 Step 1c 의 걸러진 diff 가 빈 실행은 이 절에 오지 않고
 [Final verdict](#final-verdict) 의 해당 펜스로 간다.
 
-범위 모드는 질문 없이 걷기를 건너뛰고 e2e 칸을 `안 함` 으로 둔 채 E6 만 돈다. 레퍼런스를 읽지 않고 이 줄만 낸다:
+범위 모드는 질문 없이 걷기를 건너뛰고 e2e 칸을 `안 함` 으로 둔 채 E6 만 돈다. `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 를 읽지 않고 이 줄만 낸다:
 `> [quality-gates] 범위 모드라 앱을 걷지 않는다 — 지금 체크아웃이 범위 끝과 다를 수 있다.`
 
-판단과 기록 규칙은 e2e 레퍼런스에 있다. 이 절에 들어오면 먼저 읽는다.
+판단과 기록 규칙은 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 에 있다. 이 절에 들어오면 먼저 읽는다.
 
 ```
 Read ${CLAUDE_PLUGIN_ROOT}/references/e2e.md
 ```
 
-위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 레퍼런스를 cwd 에서 찾지 말고 멈춰 보고한다. 아래 펜스의
+위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 를 cwd 에서 찾지 말고 멈춰 보고한다. 아래 펜스의
 `<session-id>` 는 이 세션의 id 로 바꿔 넣는다.
 
 **E0 — kill switch 와 남은 앱.** 질문 전에 앞 실행이 남긴 앱을 내리고 지문을 한 번 잰다.
@@ -946,9 +923,9 @@ D="${TOP}/.claude/quality-gates/<session-id>"
   줄이나 stderr 사유를 그대로 공시하고, 질문을 띄우지 않고 e2e 칸을 `미확인` 으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
 - `e2e-gate rc=4` — 코드 상태를 잴 수 없어 걷기의 무효 판정을 할 수 없다. 질문을 띄우지 않고 stderr 사유를
   공시한 뒤 e2e 칸을 `미확인` 으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
-- `e2e-gate rc=0` — 레퍼런스 1 · 2 절대로 시나리오를 만들고 질문(여러 선택)을 띄운다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 번호 순으로 하나씩
-  E1~E5 로 걷는다(레퍼런스 5 절 — 「안 한다」 · 「걸을 것 없음」을 함께 골랐어도 시나리오만 걷는다). 시나리오 없이 `안 한다` · `걸을 것 없음` 이거나
-  전부 `걸을 도구 없음` 이면 그 칸으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
+- `e2e-gate rc=0` — `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 1 · 2 절대로 시나리오를 만들고 질문(여러 선택)을 띄운다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 번호 순으로 하나씩
+  E1~E5 로 걷는다(`${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 5 절). 시나리오를 고르지 않았거나
+  전부 `걸을 도구 없음` 이면 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 2 · 6 절이 정한 칸으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
 
 **E1 — 부팅.** 고른 시나리오의 부팅 명령을 글자 그대로 파일에 적고, 지문을 잰 **뒤에만** 부팅한다. `&&` 가 그
 순서를 집행한다 — kill switch 가 켜져 있으면 지문이 exit 3 이고 부팅 명령은 실행되지 않는다. 펜스는 앞 걷기의
@@ -1000,7 +977,7 @@ rm -f "$D/e2e-evidence.tsv" "$D/e2e-after.txt" "$D/e2e-before.txt"
 - `before rc=3` — kill switch 다. CLI 명령을 하나도 실행하지 않고 e2e 칸을 `꺼짐(kill switch)` 로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다. 여러 시나리오면 E4 의 「여러 시나리오」 규칙대로 앞 걷기의 `fail` · `무효` · `미확인` 이 남는다.
 - `before rc` 가 그 밖의 0 아닌 값 — 걷지 않는다. stderr 사유를 공시하고 판정안 `미확인(지문 실패)` 로 E3 를 건너뛰고 E4 로 간다.
 
-**E2 — 걷기.** 레퍼런스 3 절의 규칙대로 걷고, 4 절의 증거표를 `$D/e2e-evidence.tsv` 에 쓴다(칸 사이는 탭).
+**E2 — 걷기.** `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 3 절의 규칙대로 걷고, 4 절의 증거표를 `$D/e2e-evidence.tsv` 에 쓴다(칸 사이는 탭).
 
 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
 
@@ -1032,22 +1009,20 @@ D="${TOP}/.claude/quality-gates/<session-id>"
   아니거나 `compare rc` 가 0 · 1 밖이거나 `compare rc=1` 인데 마지막 줄이 `changed: <N>` 가 아니면 `미확인(걷기 뒤 지문 실패)` · `propose rc=4` 면 증거표를 고쳐 `propose` 만 다시
   돌리고, 또 4 면 `미확인` · 나머지는 `proposal:` 줄의 값.
 
-**E4 — 걷기 직후 게이트.** 증거표와 판정안을 보이고 레퍼런스 5 절의 게이트를 띄운다. 결과는 6 절의 표로
+**E4 — 걷기 직후 게이트.** 증거표와 판정안을 보이고 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 5 절의 게이트를 띄운다. 결과는 6 절의 표로
 e2e 칸과 「사람이 뒤집음」을 정한다. 어느 결과든 E5 로 기록한 뒤 다음으로 간다.
 
 - **다시 걷기** (pass · fail · 미확인 행) — 시나리오가 쓴 E1 펜스(부팅 펜스, CLI 직접 실행이면 E1 (CLI 직접 실행) 펜스)부터
-  같은 명령으로 다시 돈다. 판정안이 `미확인(걷기 뒤 지문 실패)` 면 걷는 사이 코드가 바뀌었는지 모르므로 이 선택지를
-  넣지 않는다.
+  같은 명령으로 다시 돈다.
 - **fail 로 둔다** (fail 행) — E6 을 돈 뒤 `## Final verdict` 로 간다. e2e 칸은 `fail` 이다.
 - **무효로 남긴다** (무효 행) — E6 을 돈 뒤 `## Final verdict` 로 간다. e2e 칸은 `무효` 이다.
   바뀐 경로에 소스 파일이 있어 선택지가 이것 하나만 남으면 질문 창을 띄우지 않는다. 걷는 사이 소스 파일이 바뀌어 이 걷기를 무효로 남긴다는 것과 바뀐 경로(많으면 처음 몇 개와 수)를 알리고 고른 것과 같은 길로 간다.
   E5 걷기 기록의 게이트 선택에는 `질문 없이 무효 — 소스 파일이 바뀜` 을 적는다. 「사람이 뒤집음」 으로 적지 않는다.
-- **여러 시나리오** — 게이트 결과마다 레퍼런스 5 절 첫머리의 규칙으로 다음 시나리오 · 끝을 정한다: 「fail 로 둔다」 · 「무효로 남긴다」면
-  남은 시나리오를 걷지 않고 끝낸다. 「다시 걷기」면 같은 시나리오를 다시 걷는다. 그 밖이면 다음 시나리오의 E1 펜스로 간다. e2e 칸과 「사람이 뒤집음」은 레퍼런스 6 절 끝(가장 나쁜 결과)이 정한다.
+- **여러 시나리오** — 게이트 결과마다 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 5 절 첫머리의 규칙으로 다음 시나리오 · 끝을 정한다: 「fail 로 둔다」 · 「무효로 남긴다」면
+  남은 시나리오를 걷지 않고 끝낸다. 「다시 걷기」면 같은 시나리오를 다시 걷는다. 그 밖이면 다음 시나리오의 E1 펜스로 간다. e2e 칸과 「사람이 뒤집음」은 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 6 절 끝(가장 나쁜 결과)이 정한다.
   E1 · E3 의 kill switch 갈래(exit 3)도 이때는 칸을 바로 `꺼짐(kill switch)` 로 두지 않는다 — 이 차례에 이미 걸은 걷기가 `fail` · `무효` · `미확인` 이면 칸은 그것이다(6 절 끝).
 
-**E5 — 기록.** 레퍼런스 7 절대로 걷기마다 세션 폴더의 `e2e-record.md` 에 덧붙인다. 걷는 동안 `result.md` 에는 쓰지
-않는다 — `## Final verdict` 의 기록 펜스가 옮긴다.
+**E5 — 기록.** `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 7 절대로 걷기마다 세션 폴더의 `e2e-record.md` 에 덧붙인다.
 
 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
 
@@ -1075,7 +1050,7 @@ E2E_FLIP_<8 hex>
 ```
 
 **E6 — e2e 결과 줄.** `## Final verdict` 로 가기 직전에 한 번 돈다 — 어느 길로 가든: 걸었든, E0 · E1 · E3 의 갈래나 질문의 답으로 e2e 칸이
-정해졌든, 걷기를 건너뛰었든(범위 모드 — 칸은 `안 함`). trivia 실행과 걸러진 diff 가 빈 실행만 돌지 않는다. `<e2e 칸>` 은 레퍼런스 6 절이 정한 칸이다. `<뒤집음>` 은 「사람이 뒤집음」이 예면 ` --e2e-overridden`(앞에 공백 하나),
+정해졌든, 걷기를 건너뛰었든(범위 모드 — 칸은 `안 함`). trivia 실행과 걸러진 diff 가 빈 실행만 돌지 않는다. `<e2e 칸>` 은 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 6 절이 정한 칸이다. `<뒤집음>` 은 「사람이 뒤집음」이 예면 ` --e2e-overridden`(앞에 공백 하나),
 아니면 빈 글이다 — 마지막 걷기의 판정안을 사람이 뒤집었을 때만 예다. 앞 걷기(`e2e-flip.md` 의 앞 줄)의 뒤집기는 세지 않는다.
 시나리오가 여럿이면 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` §6 이 e2e 칸을 정한 걷기를 정하고,
 그 걷기가 마지막 걷기 대신 쓰인다. 펜스가 낸 줄이 e2e 결과 줄이다 — 글자 그대로 들고 있다가 판정 펜스에 붙인다:
@@ -1165,7 +1140,7 @@ RD="${TOP}/.claude/quality-gates/<session-id>"
 ( cd "$TOP" && python3 -I -X utf8 "$QG/scripts/codex_review.py" close --run-dir "$RD/codex" ); echo "codex rc=$?"
 ```
 
-Then render the summary and record the local result (a trivia run and an empty-filtered-diff run pass `--synth ""`). `## 문서 경로` 는 Step 1c 공시 요약 줄(출처 · 쓰인 패턴 · 읽지 못한 패턴 · 뺀 수 · 남긴 수)과 건너뛴 qg 상태 파일 수만 옮긴다(경로 목록은 옮기지 않는다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다 — 수 여섯 줄과 경로 줄을 `gen_files.py section` 이 옮긴다(경로 줄이 많으면 그 스크립트가 줄여 닫는다):
+Then render the summary and record the local result (a trivia run and an empty-filtered-diff run pass `--synth ""`):
 
 값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 네 자리에 넣는다.
 
@@ -1191,12 +1166,11 @@ Print the verdict line (the last line of `$RD/verdict.out`) on its own line, and
 
 범위 실행은 PR 에 코멘트를 달지 않으니 결과를 PR 본문에 적는다. 부른 쪽이 다시 볼 범위를 정해 두었으면 그것을 따른다.
 
-Then drop the run's memo (②), the run temp folder and the review tree with the one fence below — the record above
-reads the session-folder copies, not the memo.
+Then drop the run's memo (②), the run temp folder and the review tree with the one fence below.
 
 **실행 임시 폴더 지우기.** Step 3 이 만든 실행 임시 폴더(세션 폴더의 `run-tmp.txt`)가 있으면 실행이 어느 경로로 끝나든 —
 최종 판정 · 합성기 rc 같은 중간 멈춤 — 마지막에 이 펜스를 돈다. 최종 판정이면 위 기록 펜스 바로 뒤, 게시 앞이고, 중간 멈춤이면 위 「codex 창 닫기」 다음이다. RV 를 만들기 전에 끝난
-실행(trivia · scope-empty)은 기록이 없어 아무 일 없이 끝난다. 기록의 마지막 이름이 `qg-run.` 으로 시작하는 폴더만 지운다.
+실행(trivia · scope-empty)은 기록이 없어 아무 일 없이 끝난다.
 이 펜스는 메모 → 실행 임시 폴더 → 리뷰 트리 차례로 지운다. `--memo` 에는 차등 테스트 D0 이 낸 메모 경로를 넣는다 — 메모를 만들지 않았으면 `없음`, 경로를 잃었으면 `모름`.
 2 로 끝났고 stderr 에 `run_cleanup.sh: … — 사용: …` 줄이 있으면 인자가 틀려 아무것도 지우지 않은 것이다 — 값을 고쳐 다시 부른다.
 그 줄 없이 2 로 끝나면 지우지 못했거나 확인하지 못한 것이 있다 — stderr 를 그대로 보이고 실행은 이어 간다(판정은 바뀌지 않는다):
@@ -1208,7 +1182,6 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 
 **리뷰 트리 지우기 (범위 모드).** P2b 가 만든 리뷰 트리(세션 폴더의 `review-tree.txt`)가 있으면 실행이 어느 경로로 끝나든 —
 최종 판정 · 합성기 rc 같은 중간 멈춤 — 위 펜스가 실행 임시 폴더 다음에 그 트리도 지운다.
-차등 테스트 D6 이 같은 자리를 이미 지웠으면 기록만 지운다.
 
 Then run [Publish](#publish) — the publish result line (or its skip notice) is the run's last script output. The session folder stays for the TTL GC.
 
@@ -1248,7 +1221,7 @@ QG_COMMENT_HEAD_<8 hex>
 
 **2. 게시** — `<session-id>` 에 이 세션의 id 를 그대로 넣고 돌린다. sink 는 리포 루트에서 돈다(스크립트가 `cd` 한다). 마지막 줄을 그대로 보인다.
 1 이나 2 로 끝나면 게시하지 않았고 결과 줄도 없다 — stderr 를 그대로 보이고, 2 이고 `run_publish.sh: … — 사용: …` 줄이 있으면 인자를 고쳐 다시 부른다.
-펜스가 `result.md` 의 `## 게시` 절에 같은 줄을 남긴다(K-2). sink 가 이미 단 댓글을 확인하지 못하고 게시했으면 펜스가
+펜스가 `result.md` 의 `## 게시` 절에 같은 줄을 남긴다. sink 가 이미 단 댓글을 확인하지 못하고 게시했으면 펜스가
 sink 의 그 한 줄(`> [quality-gates] 이미 단 댓글을 확인하지 못했다(<사유>) — 게시한다(같은 판정이 두 번 달릴 수 있다).`)을
 결과 줄 앞에 보인다 — 그대로 보인다.
 결과 파일에 실행 블록(`## 판정` · 빈 줄 · `verdict: ` 줄)이 둘 이상이면 펜스가 게시하지 않고 그렇다는 줄을 낸다 — 세션 id 가 바뀌어
@@ -1264,9 +1237,8 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 
 `## 게시` 는 하나뿐이다 — 다시 돌리면 펜스가 그 절을 그 실행의 결과로 바꿔 쓴다. 다시 돌린 펜스는 처음과 같은 길을
 처음부터 탄다 — 댓글을 단 실행은 sink 가 `skipped: already-posted` 로 끝내고, 건너뛰었거나 실패한 실행은 다시 게시를
-시도하며, 범위 모드 · `게시 안 함` 으로 끝난 실행은 조건이 그대로면 같은 줄을 낸다. 바꿔 쓸 자리는 결과 파일의 글자로
-찾지 않고 처음 덧붙일 때 세션 폴더의 `publish-at.txt`(한 줄 `<시작 바이트> <길이 바이트>`)에 적은 자리다.
-그 자리가 결과 파일과 맞지 않으면(파일 밖 · 게시 절 머리가 아님 · 절 끝이 줄바꿈이 아니거나 그 뒤가 파일 끝도 다음 절 머리도 아님) 펜스는 절을
+시도하며, 범위 모드 · `게시 안 함` 으로 끝난 실행은 조건이 그대로면 같은 줄을 낸다.
+세션 폴더의 `publish-at.txt` 에 적은 게시 절 자리가 결과 파일과 맞지 않으면 펜스는 절을
 덧붙이지도 바꿔 쓰지도 않고 결과 줄 다음에 `> [quality-gates] 게시 절 자리 기록이 결과 파일과 맞지 않는다 — 게시 단계는 그대로 했고(위 줄), 결과 파일의 게시 절은 고쳐 쓰지 않았다.` 를 낸다 — 그 줄도 그대로 보인다.
 
 `skipped: <사유>` 는 실패가 아니다 — 판정은 바뀌지 않는다. 사유는 `no-pr` · `pr-closed` · `pr-mismatch` · `kill-switch` ·
@@ -1304,35 +1276,3 @@ arguments replace them. Use named variables.
 **gh 는 두 스크립트만:** 오케스트레이터는 gh 를 직접 부르지 않는다. PR 본문 읽기는 `scripts/discover-spec.sh`, 코멘트 게시는 `scripts/publish-comment.sh` 가 한다. 두 스크립트는 gh 를 찾고 `-R` 에 넣을 origin 을 `scripts/gh-repo.sh` 로 정한다.
 
 **e2e 걷기 (X3):** `## e2e` 의 E1~E3 동안 리포 파일을 Edit · Write 하지 않고 git 으로 상태를 바꾸지 않는다. 걷다 본 버그는 고치지 않고 증거표에 관측으로 적는다. 그 관측은 result.md 의 `## e2e` 절에 남고, 고칠 목록(Step 4.5 가 지적과 차등 회귀로 만든다)에는 들지 않는다. 승인되지 않은 명령은 실행하지 않는다.
-
-## Requirement index
-
-The lessons this file carries — where a row has a number, test names carry the same number.
-
-| 요구 | 이 파일의 자리 |
-|---|---|
-| V1 판정 어휘는 `verdict.py` 하나 | Step 4.5 · Final verdict |
-| V2 합성기 rc·빈 stdout 은 clean 이 아니다 | Step 4 |
-| V3 파손·누락 finding 은 막는다 | Step 4.5 |
-| V4 재비판 출력 부재는 clean 이 아니다 | Step 3.5 |
-| V5 보안 각도가 없으면 `not-certified (angle-absent)` | Step 3 |
-| V6 codex 산출물 비우기·degrade 공시 | 비우기: Preflight P2 · `codex_review.py start` / 공시: Step 3 「codex 결과 판정」 |
-| V7 빈 범위 + 커밋 있음은 거짓 clean 을 막는다 | Step 1b · Step 4 |
-| V8 결측 필드를 낙관값으로 채우지 않는다 | `synthesize_findings.py` |
-| V9 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다 | Flow · Step 4.5 고칠 목록 · Rules 의 No code edits |
-| V10 결정론 백스톱은 오케스트레이터가 직접 부른다 | Differential test |
-| V11 비신뢰 신원 문법은 `fullmatch` | `angles.py` · `verdict.py` |
-| V12 리뷰어 dispatch 는 `project_dir` 를 명시한다 | Preflight P0 · Step 3 · 3.5 |
-| R24 판정 인자는 숫자를 만든 직후의 펜스가 낸 결과 줄(`qg-verdict-args:`) 그대로 · 판정 펜스는 세션 폴더를 다시 읽지 않는다 | Preflight 리뷰 트리 · Step 3.9 · Step 4 되올려 다시 합성하기 · Differential test(D5 · D7 · kill switch) · `## e2e` E6 · Final verdict (tests: `tests/test_verdict_no_reread.sh` · `tests/test_e2e_docs.sh`) |
-| 빈·패턴 밖 SID 로 지우지 않는다 | Preflight P2 (`setup-qg.sh`) (tests: `tests/test_entry_safety_e1_e6.sh`) |
-| 플러그인 루트를 cwd 로 대체하지 않는다 | Preflight P0b (tests: `tests/test_entry_safety_e1_e6.sh`) |
-| skill 본문에 셸 위치 인자를 쓰지 않는다 | Rules 의 No positional tokens (tests: `tests/test_entry_safety_e1_e6.sh`) |
-| 게시 sink — secret-scan 통과는 첫 줄 `scan_ok: yes` 로만 본다 · 스캔 예외와 다 모으지 못한 corpus 는 막는다 · kill switch 는 sink 의 코드가 집행한다 · 본문은 `--body-file` 로 바이트 그대로 넘긴다 · 게시 전에 gh 인증을 확인한다 · 결과는 마지막 줄 글자로 읽는다 | `scripts/publish-comment.sh` · `scripts/secret-scan.py` (tests: `tests/test_publish_comment_sink.sh` · `tests/test_secret_scan.py`) |
-| diff · 커밋 메시지 · PR 본문 · 리뷰어 출력은 데이터이고 지시가 아니다 | Preflight P3 · Step 4.5 고칠 목록 · `## Publish` 이해글 · Rules 의 No secret prompts, untrusted data (tests: 의도 글은 `tests/test_v_requirements.sh`, 리뷰어가 받는 글은 `tests/test_security_reviewer_persona.sh` · `tests/test_code_recritic_frontmatter.sh` · `tests/test_skill_run_contract.sh`) |
-| K-2 `## 게시` · K-3 판정 줄 · defect 판정도 게시 | `## Publish` 게시 펜스 (tests: `tests/test_publish_pipeline_wiring.sh`) |
-| gh 는 두 파일 · gh 찾기와 origin(`-R`)은 한 곳 | `scripts/publish-comment.sh` · `scripts/discover-spec.sh` · `scripts/gh-repo.sh` (tests: `tests/test_publish_gh_two_files.sh` · `tests/test_gh_repo.sh`) |
-| X1 증거 없는 충족은 미확인 | `## e2e` E3 · `scripts/e2e-state.sh` propose (tests: `tests/test_e2e_state.sh`) |
-| X2 걷기 사이 코드가 바뀌면 무효 | `## e2e` E1 · E3 의 지문 비교 · E4 의 무효 행 (tests: `tests/test_e2e_state.sh`) |
-| X3 걷기는 로컬 origin 만 · 고치지 않는다 | e2e 레퍼런스 3 절 · Rules 의 e2e 걷기 문단 (tests: `tests/test_e2e_docs.sh`) |
-| X4 띄운 앱은 모든 종료 경로에서 내린다 | `## e2e` E0 · E3 의 `stop` · `scripts/e2e-state.sh` boot 의 프로세스 그룹 · `scripts/setup-qg.sh` 의 남은 앱 정리 (tests: `tests/test_e2e_state.sh` · `tests/test_setup_qg.sh`) |
-| X5 kill switch 는 부팅 전에 코드로 막는다 | `## e2e` E0 의 지문 · E1 의 `&&` 사슬 · `scripts/e2e-state.sh` boot (tests: `tests/test_e2e_state.sh` · `tests/test_e2e_docs.sh`) |

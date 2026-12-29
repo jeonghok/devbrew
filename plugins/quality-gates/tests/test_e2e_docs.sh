@@ -282,7 +282,7 @@ case_AC28_e2e_scenarios_are_multi_select() {
   assert_contains "$g" '뒤집은 걷기를 뒤집기 전 판정안으로 되돌려 다시 합쳤을 때 칸이 달라지면' "§6: 「사람이 뒤집음」은 뒤집기가 칸을 바꿨을 때다"
   assert_contains "$w" '뒤집기(`fail 로 뒤집기` · `pass 로 뒤집기` · 산출물 확인)는 사람에게 사유를 받는다.' "§5: 뒤집기는 사유를 받는다(양성 짝)"
   s=$(section "$SKILL" "## e2e")
-  assert_contains "$s" '- `e2e-gate rc=0` — 레퍼런스 1 · 2 절대로 시나리오를 만들고 질문(여러 선택)을 띄운다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 번호 순으로 하나씩' \
+  assert_contains "$s" '- `e2e-gate rc=0` — `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 1 · 2 절대로 시나리오를 만들고 질문(여러 선택)을 띄운다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 번호 순으로 하나씩' \
     "SKILL E0: rc=0 이 여러 선택 질문과 번호 순 걷기를 가리킨다"
   assert_contains "$s" '- **여러 시나리오** — ' "SKILL E4: 여러 시나리오 갈래가 있다"
   assert_contains "$s" '「다시 걷기」면 같은 시나리오를 다시 걷는다.' "SKILL E4: 다시 걷기는 같은 시나리오를 다시 걷는다"

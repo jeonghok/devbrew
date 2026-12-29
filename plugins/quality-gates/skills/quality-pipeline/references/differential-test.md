@@ -83,11 +83,7 @@ elif [ -f "$S" ] && [ "$(sed -n 's/^status: //p' "$S")" = ok ]; then printf 'sco
 
 ## D1 HEAD 축 트리
 
-이 실행의 스코프 파일(Step 1a 가 쓴 것)을 읽어 HEAD 축 트리를 만든다(R11 · R12). 먼저
-세션 폴더에 남은 차등 출력 사본을 지운다 — D5 에 닿지 못하면 사본이 없어야 한다.
-범위 스코프면 봉인하지 않고 범위 파일의 끝 커밋으로 `create-head --range` 를 부른다(얼린 범위 파일과 다시 대조한다 —
-시작 커밋이나 움직인 ref 로는 만들지 않는다). 토픽 스코프면 봉인하지 않고 그 파일의 `head_commit:` 으로 `create-head --topic` 을 부르고(합친 트리를 다시 도출해
-대조한다), 아니면 작업트리 전체를 봉인한 커밋으로 부른다. `<D0 의 스코프: topic | session | range>` 와 `<D0 의 기준선 커밋>` 은
+이 실행의 스코프 파일(Step 1a 가 쓴 것)을 읽어 HEAD 축 트리를 만든다(R11 · R12). `<D0 의 스코프: topic | session | range>` 와 `<D0 의 기준선 커밋>` 은
 D0 에서 기억해 둔 값이다:
 
 ```bash
@@ -143,7 +139,7 @@ printf '%s\n' <고른 파일들> | "$QG/scripts/run-test-selection.sh" assign "<
 `<unit>\t<runner|unclaimed|support>\t<granularity>` 이고 마지막 줄은 `#qg-assign` 꼬리다. `unclaimed` 는 어느 러너 어댑터
 10종도 못 돌리는 후보다 — 판정에서 silent-drop 이 된다(R16). `support` 는 지원 파일이다 — 테스트 폴더(`tests/` · `test/`) 아래
 이름이 테스트 꼴이 아닌 파일(데이터 · 문서 · 도우미)로, 그 파일이 든 폴더부터 가장 가까운 테스트 폴더까지의 길 위 폴더에 러너가
-맡은 테스트가 같은 배정에 있다(경로 성분 가운데 `spike` 나 `fixtures` 와 정확히 같은 것이 든 길 위 폴더는 넓히지도 보지도 않는다 — `spikes/` 처럼 이름 일부만 맞는 폴더는 넓힌다). 후보의 바닥이 그 길 위 폴더들의 테스트를 이미 더했다. 지원 파일 자신은 러너가 아니라 돌리지 않고,
+맡은 테스트가 같은 배정에 있다. 후보의 바닥이 그 길 위 폴더들의 테스트를 이미 더했다. 지원 파일 자신은 러너가 아니라 돌리지 않고,
 unit 전체와 silent-drop 에서 빠진다. 그 폴더들에 맡은 테스트가 없으면 `unclaimed` 다.
 
 계획을 알린다 — 고른 영향 테스트의 수와 전체 테스트의 수, 러너, 이번 변경의 영향분만 기준선 대비로 돌린다는 것.
@@ -259,7 +255,6 @@ Step 4 의 합성기에 싣는 판정 입력은 아래 표가 정한다. 실행 
 | `diff_rc=0` 이고 `$RD/differential.yaml` 이 있다 | `--differential "$RD/differential.yaml"` |
 | `diff_rc` 가 0 이 아니다 · 파일이 없다 · D5 전에 절차가 끝났다(D0 메모 실패 · D2 exit 4 포함) | `--reason error-axis` (R18) |
 
-D5 전에 끝난 경우에는 D1 의 `axis=mismatch` 와 D0 의 메모 만들기 실패가 함께 든다.
 D5 에 닿지 못한 실행은 이 펜스로 차등 결과 줄을 낸다(D5 의 두 행은 D5 펜스가, kill switch 행은 SKILL 의 kill switch 문단 펜스가 낸다):
 
 ```bash
@@ -277,10 +272,8 @@ python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis
 
 사본이 스스로 어긋나면(잰 테스트가 0 인데 새 실패가 있거나 `degrade_causes` 가 비었다) `verdict.py` 가 4 로 끝나고 줄을 내지 않는다.
 
-`result.md` 의 `## 차등 테스트` 에는 그 사본을 그대로 붙이고, D2 에서
-커버리지로 세지 않은 테스트 목록(`$RD/differential-not-counted.md`)을 덧붙인다. 그 사본의 `support:` 는 바뀐 지원 파일의
-경로, `support_tests:` 는 그 때문에 더한 테스트 수(지원 파일의 길 위 폴더 — `spike` · `fixtures` 성분 폴더 제외 — 에 바로 든, 러너가 맡은 unit 수)다 — 사본을 붙이면
-함께 실린다. 양측 빨강을 공시하는
+사본의 `support:` 는 바뀐 지원 파일의
+경로, `support_tests:` 는 그 때문에 더한 테스트 수(지원 파일의 길 위 폴더 — `spike` · `fixtures` 성분 폴더 제외 — 에 바로 든, 러너가 맡은 unit 수)다. 양측 빨강을 공시하는
 `resolution_disclosure:` 줄이 있으면 사용자에게도 그대로 보인다(R10). bulk 러너가 양측 red 면 이 문장을 그대로 쓴다:
 
 > `기준선도 빨간 상태입니다. 이 러너(<runner>)는 파일 단위 지목이 안 되므로 그 안에 새 회귀가 숨었는지 구분하지 못했습니다.`
