@@ -4,11 +4,12 @@
 코드는 보지 않는다. 「같음」 은 그림과 목록이 같다는 뜻이고, 지도가 코드와 맞다는 뜻이 아니다.
 지도의 꼴은 north-star 의 `references/map-format.md` 에 있다.
 
-종료 코드: 0 · 1(목록 「어긋남」, 그림 「견주지 못함」, 찍지 않음) · 2(사용법, 파일을 읽지 못함)
+종료 코드: 0 · 1(목록 「어긋남」, 그림 「견주지 못함」, 찍지 않음) · 2(사용법, 지도를 읽지 못함, 지문을 쓰지 못함)
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import re
 import sys
 from collections import Counter
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
 from drawing_match import (
-    CAUSE_LISTING, Box, Link, Listing, Unreadable, differences, fingerprint, read_drawing, read_listing, read_stamp,
+    CAUSE_DRAWING, CAUSE_LISTING, Box, Link, Listing, Unreadable, differences, fingerprint, read_drawing, read_listing, read_stamp,
     with_stamp)
 
 STATES = {"있음": "built", "앞으로": "planned", "안 정함": "open"}
@@ -222,13 +223,13 @@ def drawing_paths(md: Path) -> Tuple[Path, Path]:
     return folder / "diagrams" / f"{md.stem}.html", folder / "diagrams" / f"{md.stem}.svg"
 
 
-def compare(doc: MapDoc, sources: Dict[Path, str], tools: Path) -> Tuple[str, List[str], Sequence[str]]:
-    """(그림의 값, 짚은 것, 한도를 넘은 것). `sources` 는 파일마다 그림의 글이다."""
+def compare(doc: MapDoc, sources: Dict[Path, str], unread: List[str], tools: Path) -> Tuple[str, List[str], Sequence[str]]:
+    """(그림의 값, 짚은 것, 한도를 넘은 것). `sources` 는 파일마다 그림의 글, `unread` 는 읽지 못한 파일의 까닭이다."""
     try:
         over_budget = extracted(doc, tools).over_budget
     except Unreadable as error:
         return "견주지 못함", [f"{error.cause}: {reason}" for reason in error.reasons], ()
-    unread, different = [], []
+    unread, different = list(unread), []
     for path, source in sources.items():
         try:
             different += [f"{path.name}: {one}" for one in differences(doc.listing, read_drawing(source, tools))]
@@ -244,6 +245,20 @@ def stamp_state(doc: MapDoc, sources: Dict[Path, str]) -> str:
     if len(stamps) < 2 or None in stamps:
         return "없음"
     return "같음" if set(stamps) == {doc.fingerprint} else "낡음"
+
+
+def _write(files: Dict[Path, str], before: Dict[Path, str]) -> bool:
+    """두 그림을 쓴다. 하나라도 쓰지 못하면 둘 다 `before` 로 되돌린다."""
+    for path, source in files.items():
+        try:
+            path.write_bytes(source.encode("utf-8"))
+        except OSError as error:
+            print(f"{path} 에 지문을 쓰지 못했다: {error}", file=sys.stderr)
+            for one, old in before.items():
+                with contextlib.suppress(OSError):
+                    one.write_bytes(old.encode("utf-8"))
+            return False
+    return True
 
 
 def _say(label: str, value: str, details: Sequence[str] = ()) -> None:
@@ -278,26 +293,30 @@ def main(argv: Sequence[str]) -> int:
     except MapError as error:
         _say("목록", "어긋남", error.reasons)
         return 1
-    try:
-        # 바이트로 읽고 쓴다. 줄 끝(CRLF)이 바뀌지 않게 한다
-        sources = {path: path.read_bytes().decode("utf-8") for path in drawing_paths(args.md) if path.is_file()}
-    except (OSError, UnicodeDecodeError) as error:
-        print(f"그림을 읽지 못했다: {error}", file=sys.stderr)
-        return 2
-    drawing, details, over_budget = "안 견줌", [], ()
+    sources: Dict[Path, str] = {}
+    unread = []
+    files = [path for path in drawing_paths(args.md) if path.is_file()]
+    for path in files:
+        try:
+            # 바이트로 읽고 쓴다. 줄 끝(CRLF)이 바뀌지 않게 한다
+            sources[path] = path.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            unread.append(f"{path.name}: {CAUSE_DRAWING}: {error}")
+    drawing, details, over_budget = "안 견줌", unread, ()
     if args.diagram_design:
-        drawing, details, over_budget = compare(doc, sources if len(sources) == 2 else {}, args.diagram_design)
-    if len(sources) < 2:
+        drawing, details, over_budget = compare(doc, sources if len(files) == 2 else {}, unread, args.diagram_design)
+    if len(files) < 2:
         drawing = "그림 없음"
     if args.command == "stamp" and drawing == "같음":
-        sources = {path: with_stamp(source, doc.fingerprint) for path, source in sources.items()}
-        for path, source in sources.items():
-            path.write_bytes(source.encode("utf-8"))
+        stamped = {path: with_stamp(source, doc.fingerprint) for path, source in sources.items()}
+        if not _write(stamped, sources):
+            return 2
+        sources = stamped
     _say("목록", "바름", over_budget)
     _say("지문", stamp_state(doc, sources))
     _say("그림", drawing, details)
     if args.command == "stamp":
-        return 0 if drawing == "같음" else 1
+        return 0 if (drawing, stamp_state(doc, sources)) == ("같음", "같음") else 1
     return 1 if drawing == "견주지 못함" else 0
 
 

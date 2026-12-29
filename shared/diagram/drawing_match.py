@@ -588,7 +588,7 @@ def with_stamp(source: str, value: str) -> str:
     rest = source[svg.start:]
     mark = f'{_STAMP}="{value}"'
     if _STAMP in svg.attrs:
-        rest = re.sub(_STAMP + r"""\s*=\s*("[^"]*"|'[^']*')""", mark, rest, count=1)
+        rest = re.sub(_STAMP + r"""(\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?""", mark, rest, count=1)
     else:
         rest = f"{rest[:4]} {mark}{rest[4:]}"
     return source[:svg.start] + rest

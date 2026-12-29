@@ -386,6 +386,16 @@ class Drawing(unittest.TestCase):
         code, out, _ = self.check()
         self.assertEqual((code, out.splitlines()[2]), (0, "그림: 다름"), out)
 
+    def test_undecodable_file_keeps_the_other_values(self):
+        for path in self.files:
+            with self.subTest(path.name):
+                original = path.read_bytes()
+                path.write_bytes(original + b"\xff")
+                code, out, _ = self.check()
+                self.assertEqual((code, out.splitlines()[:3]), (1, ["목록: 바름", "지문: 없음", "그림: 견주지 못함"]), out)
+                self.assertTrue([p for p in points(out) if path.name in p], out)
+                path.write_bytes(original)
+
     def test_missing_file(self):
         self.files[1].unlink()
         self.assertIn("그림: 그림 없음", self.check()[1].splitlines())
@@ -474,6 +484,34 @@ class Stamp(unittest.TestCase):
                 self.assertEqual((code, out.splitlines()[1:3]), (1, ["지문: 없음", "그림: 다름"]), out)
                 self.assertEqual((self.html.read_bytes(), self.svg.read_bytes()), before)
                 path.write_bytes(original)
+
+    def test_one_stale_stamp_is_stale(self):
+        self.assertEqual(self.stamp()[0], 0)
+        mark = map_check.parse_map(self.md.read_text(encoding="utf-8")).fingerprint
+        for path in (self.html, self.svg):
+            with self.subTest(path.name):
+                original = path.read_bytes()
+                self.edit(path, mark, "0123456789abcdef")
+                self.assertEqual(self.values()[1:], ["지문: 낡음", "그림: 같음"])
+                path.write_bytes(original)
+
+    def test_old_stamp_without_quotes_is_replaced(self):
+        for old in ("data-devbrew-source=old", "data-devbrew-source"):
+            with self.subTest(old):
+                original = self.html.read_bytes()
+                self.edit(self.html, "<svg ", f"<svg {old} ")
+                self.assertEqual(self.stamp()[0], 0)
+                self.assertEqual(self.values()[1:], ["지문: 같음", "그림: 같음"])
+                self.html.write_bytes(original)
+
+    def test_failed_write_leaves_both_alone(self):
+        before = self.html.read_bytes(), self.svg.read_bytes()
+        self.svg.chmod(0o444)
+        self.addCleanup(self.svg.chmod, 0o644)
+        code, _, err = self.stamp()
+        self.assertEqual(code, 2)
+        self.assertIn("map.svg", err)
+        self.assertEqual((self.html.read_bytes(), self.svg.read_bytes()), before)
 
     def test_missing_drawing_is_not_stamped(self):
         self.svg.unlink()
