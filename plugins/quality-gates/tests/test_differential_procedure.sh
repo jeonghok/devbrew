@@ -459,7 +459,7 @@ case_memo_unreadable() {
   d5_run
   assert_eq "$RC:$OUT" $'0:diff_rc=0\nqg-verdict-args: --new-failures 0' "memo_unreadable: 읽을 수 있게 되면 같은 메모로 결과가 난다(양성 짝)"
 }
-# D1 이 앞 사본을 지우지 못하면 그 이름을 내고 트리 만들기는 이어 간다. 앞 사본이 결과 줄에 새지 않는 것은 pair_cannot_drop 이 잰다.
+# D1 이 앞 사본을 지우지 못하면 그 이름을 내고 트리 만들기는 이어 간다. 짝짓기나 복사가 실패한 때 앞 사본이 결과 줄에 새지 않는 것은 pair_cannot_drop 이 잰다.
 case_head_tree_leftovers() {
   axis_repo || return; not_as_root head_tree_leftovers || return
   axis_stale; chmod 555 "$AXD"; d1_run session "$AXB"; chmod 755 "$AXD"
