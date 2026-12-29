@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # guards: plugins/*/skills/*/SKILL.md
-# skill 진입에 의존 확인 펜스가 있고, 진입마다 `--need` 목록이 정해진 대로다. 스크립트가 없는 cloud-suite 만 뺀다.
+# skill 진입에 의존 확인 펜스가 있고, 진입마다 `--need` 목록이 정해진 대로다. 스크립트가 없는 cloud-build 만 뺀다.
 #  · gh 는 gh 를 쓰는 진입(epic-conductor · quality-pipeline)에만 있다 — 양 · 음 짝.
 #  · 펜스 자리 — 번호 걸음이 있는 진입은 `### 1.5 의존 확인`, 표만 있는 진입은 감시줄 표 바로 뒤,
 #    reviewing-brief 는 `## 진입 게이트` 의 첫 펜스. 감시줄 표의 ok 줄이 그 확인으로 간다.
@@ -74,8 +74,8 @@ for f in $SKILLS; do
   key="$(printf '%s' "$f" | sed -n 's#^plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1/\2#p')"
   seen="$seen $key"
   # 스크립트가 없는 플러그인의 skill 이다 — 돌릴 check_deps.py 가 없다. 스크립트가 생기면 이 줄을 지우고 위 표에 더한다.
-  if [ "$key" = cloud-suite/cloud-suite ]; then
-    assert_eq "$(git -C "$ROOT" ls-files -- plugins/cloud-suite/scripts)" "" "$key: 플러그인에 스크립트가 없어 의존 확인을 두지 않는다"
+  if [ "$key" = cloud-build/cloud-build ]; then
+    assert_eq "$(git -C "$ROOT" ls-files -- plugins/cloud-build/scripts)" "" "$key: 플러그인에 스크립트가 없어 의존 확인을 두지 않는다"
     continue
   fi
   want="$(expected_need "$key")"

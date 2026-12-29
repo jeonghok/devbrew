@@ -31,7 +31,7 @@ ENTRY_SKILLS = (
 
 # 축 C 를 보지 않는 진입 skill. 끄기 변수도 스크립트도 없는 플러그인이라 사전 검사가 볼 것이 없다.
 # 플러그인에 끄기 변수나 스크립트가 생기면 여기서 뺀다.
-NO_PREFLIGHT = frozenset({("cloud-suite", "cloud-suite")})
+NO_PREFLIGHT = frozenset({("cloud-build", "cloud-build")})
 
 # 축 E — 공식 skill frontmatter 키 20개. devbrew 의 cost_class 는 공식 키 `metadata` 아래에 둔다(CLAUDE.md 컴포넌트 격리).
 # 출처: https://code.claude.com/docs/en/skills frontmatter reference (확인 2026-10-09).
