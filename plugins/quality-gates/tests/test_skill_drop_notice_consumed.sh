@@ -2,8 +2,9 @@
 # 합성기가 내는 통지와 그것을 보이라는 SKILL 의 지시를 **한 락에서 함께** 잰다. 합성기만 재면 SKILL 이 그 줄을 감춰도
 # 통과한다 — 판정과 첫 줄의 버린 수는 그대로 나오지만, 사용자는 어떤 형식 문제인지와 버려진 주장이 심사되지 않았다는 것을 모른다.
 #
-# (a) 합성기가 `dropped as malformed` 공지를 stdout 에 낸다 (b) SKILL 의 Step 4.5 가 그 줄과 `clean이 아니다` 마커를 그대로
-# 보이라고 한다 (c) 공지 문구가 양쪽에서 같은 문자열이다 (d) 두 통지가 같은 마커를 달고, 그 마커도 양쪽에서 같다.
+# (a) 합성기가 `dropped as malformed` 공지를 stdout 에 낸다 (b) SKILL 의 Step 4.5 에 `clean이 아니다` 마커를 그대로
+# 보이라는 지시가 있다(b2) (c) 공지 문구가 양쪽에서 같은 문자열이다(c) (d) 두 통지가 같은 마커를 달고(d1 · d2), 통지가 없는 정상 출력에는
+# 그 마커가 없으며(d4), 그 마커도 양쪽에서 같다(d5).
 # 판정은 합성기의 `verdict:` 줄이 정한다 — SKILL 은 마커로 판정하지 않고 보이기만 한다.
 set -u -o pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -57,19 +58,16 @@ else
   no "b0 — step 4.5 섹션을 못 찾았다(${wlines}줄) — 앵커가 깨졌다, 아래 판정 무의미"
 fi
 
-# 지시부 — R-AA (Task8 (g)) 로 「Not-clean notice override」·「Why this clause
-# exists」 두 문단은 삭제됐다 — 그 자리를 이제 새 Step 4.5 body 의 세 번째
-# bullet 항목(「본 보고서의 `판정 degrade` 줄은 **그대로 보인다** … `dropped as
-# malformed` 줄도 같다.」)이 진다: 마커는 더 이상 판정 키가 아니라 그대로
-# 노출만 하라는 지시다(판정은 `verdict:` 줄이 정한다). d0/c/d5 가 아래에서
+# 지시부 — Step 4.5 의 bullet 항목 하나(「본 보고서의 `판정 degrade` 줄은
+# **그대로 보인다** … `dropped as malformed` 줄도 같다」)다: 마커를 그대로
+# 노출하라는 지시다(판정은 `verdict:` 줄이 정한다). d0/c/d5 가 아래에서
 # 쓴다. step 4.5 창 전체가 아니라 «지시부»로 좁힌다 — 같은 문구가 지시부 밖에
 # 있으면 지시부를 지워도 통과한다.
 directive="$(awk '/본 보고서의 `판정 degrade`/,/dropped as malformed`/' "$SKILL")"
 dlines="$(printf '%s' "$directive" | wc -l | tr -d ' ')"
 
-# d0 — 앵커 유효성(양의 짝). 새 지시부는 3줄짜리 bullet 하나다 — 옛 다문단
-# 지시부(>=10줄)와 길이가 다르므로 하한도 그에 맞춰 내린다. 앵커가 깨지면
-# (예: bullet 문구가 또 바뀌면) `$directive` 가 비거나 짧아져 여기서 먼저
+# d0 — 앵커 유효성(양의 짝). 지시부는 3줄짜리 bullet 하나다. 앵커가 깨지면
+# (예: bullet 문구가 바뀌면) `$directive` 가 비거나 짧아져 여기서 먼저
 # 드러난다 — c·d5 가 「문구 불일치」 같은 «틀린 원인»을 대신 찍기 전에.
 if [ "${dlines:-0}" -ge 2 ]; then
   ok "d0 — 새 지시부 ${dlines}줄 확보 (앵커 유효)"
@@ -77,10 +75,9 @@ else
   no "d0 — 지시부를 못 찾았다(${dlines}줄) — 앵커가 깨졌다, 아래 c·d5 판정 무의미"
 fi
 
-# R-AA — bare `clean`을 문면으로 금지하던 옛 override는 없다. 새 설계는
-# 판정 자체를 `verdict:` 줄에 맡기고, SKILL은 그 판정이 not-clean일 때
-# 뜨는 마커(`clean이 아니다`)를 그대로 보이라고만 지시한다 — 그래서
-# window에서 찾는 리터럴도 같이 바뀐다.
+# b2 — 판정은 `verdict:` 줄이 정하고, SKILL은 그 판정이 not-clean일 때
+# 뜨는 마커(`clean이 아니다`)를 그대로 보이라고만 지시한다. window에서 그
+# 마커를 찾는다.
 if grep -qF 'clean이 아니다' <<< "$window"; then
   ok "b2 — drop이 있으면 clean이 아니라는 마커를 그대로 보이라는 지시가 있다"
 else

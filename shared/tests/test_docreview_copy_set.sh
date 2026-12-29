@@ -75,11 +75,11 @@ for f in files:
 dispatch = set()
 if canon:
     names = sorted(canon, key=len, reverse=True)
-    # 표기 필터가 이름 매칭보다 먼저 걸린다(형제 test_dispatch_disposition.sh:93 와
-    # 같은 규율). `subagent_type`/`agentType` 뒤에 `:`·`=` 구분자(사이에 닫는
-    # 따옴표 하나는 허용)를 요구한다 — 구분자 없이 키워드만 요구하면(라운드 1의
-    # 실수) 산문 속 "subagent_type 필드에 ... doc-recritic ..." 같은 문장이
-    # 디스패치로 오판된다(리뷰 실측). 구분자를 다시 앵커로 걸되, `subagent_type="..."`
+    # 표기 필터가 이름 매칭보다 먼저 걸린다(형제 `test_dispatch_disposition.sh` 의
+    # `NOTATION` 과 같은 규율). `subagent_type`/`agentType` 뒤에 `:`·`=` 구분자(사이에 닫는
+    # 따옴표 하나는 허용)를 요구한다 — 구분자 없이 키워드만 요구하면
+    # 산문 속 "subagent_type 필드에 ... doc-recritic ..." 같은 문장이
+    # 디스패치로 오판된다. 구분자를 다시 앵커로 걸되, `subagent_type="..."`
     # (= 표기)와 `"agentType": "..."`(JSON 키, 이름과 콜론 사이에 닫는 따옴표가
     # 낀다) 는 여전히 잡는다 — 둘 다 구분자 앞에 선택적 닫는 따옴표 하나만 있다.
     NOTATION = re.compile(r'subagent_type["\']?\s*[:=]|agentType["\']?\s*[:=]|Agent\(|^\s*agent:\s')

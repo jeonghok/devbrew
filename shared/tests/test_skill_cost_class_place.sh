@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # guards: plugins/*/skills/*/SKILL.md shared/entry/check_invocation_surface.py
-# skill 의 cost_class 는 frontmatter `metadata` 아래에 둔다(CLAUDE.md 컴포넌트 격리).
+# skill 의 cost_class 는 frontmatter `metadata` 아래에 둔다(`docs/plugin-authoring.md`).
 #  (가) 모든 SKILL.md — metadata 아래 값이 있고 맨 위 cost_class 줄이 없다. 이름 붙인 skill 은 값이 옮기기 전과 같다.
 #  (나) 호출 표면 검사 — 맨 위 cost_class 는 모르는 키, metadata 는 받는다.
 #  (다) frontmatter 에 disallowed-tools 를 쓰는 skill 은 0 이다.

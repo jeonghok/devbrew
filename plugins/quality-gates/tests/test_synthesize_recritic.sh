@@ -640,11 +640,10 @@ case_dead_recritic_is_not_clean() {
 }
 
 case_malformed_top_level_container_kills_adjudicator_not_the_run() {
-  # Controller fix round 1, Important 1 — `to_adjudication_doc` 의 이 방어
+  # `to_adjudication_doc` 의 이 방어
   # (`if not isinstance(raw_verdicts, list) or not isinstance(raw_added, list):
   # return _dead(...)`)가 옛 --adversarial 문서의 컨테이너-스칼라·컨테이너-매핑
-  # malformed 시나리오를 이제
-  # 재비판 경로에서 재는 «살아 있는» 유일한 자리다. 단위 테스트
+  # malformed 시나리오를 이제 재비판 경로에서 재는 «살아 있는» 유일한 자리다. 단위 테스트
   # (test_synthesize_findings_adjudication.py::TestMalformedContainerAtDocLevel)
   # 는 `extract_verdicts`/`extract_new_findings` 의 `_as_list`만 직접 불러 이
   # 방어를 건너뛴다 — 실측(이 줄을 `if False:`로 바꾼 변이): `added: 5` 는
