@@ -2424,7 +2424,7 @@ case_route_adjudication_keys() {
 # 이번 라운드의 판정이 원장에 없는 세 모양 — critic 사망 두 번(5단계가 6~7단계를 건너뛴다) ·
 # critic 이 죽은 채 finalize · finalize 실패. 게이트 요약이 사유(`unverified`) · 승인 게이트 라벨
 # (`approval_label`) · 완료 기록 신호(`round_reviewed`)를 내고, 렌더 첫 줄이 공시로 시작한다. 진입
-# skill 은 이 셋을 읽는다(reviewing-spec 의 승인 게이트 라벨 · reviewing-brief 의 Step B 라벨).
+# skill 은 이 셋을 읽는다(spec-review 의 승인 게이트 라벨 · reviewing-brief 의 Step B 라벨).
 gsum()   { py docreview_state.py gate --state-dir "$1" | jgets "$2"; }            # gsum <dir> <expr over d>
 gfirst() { py docreview_state.py gate --state-dir "$1" --render | sed -n 1p; }    # 렌더 첫 줄(degrade 공시) — 끝까지 읽는다. head 는 먼저 닫아 앞 명령이 끊긴 파이프로 죽는다
 UNV='d["unverified"], d["approval_label"], d["round_reviewed"], d["approval_gate_open"]'
@@ -3291,7 +3291,7 @@ case_init_relative_doc_refused() {
 }
 
 # ── 칸 둘(replacement·if_unfixed)의 왕복 — 리뷰어 → normalize → 원장 ──────
-# 닫힌 열거가 셋이라(codex 변환의 DOCREVIEW_KEYS · normalize 반환 · PUBLIC_FIELDS) 앞의 둘만 고치면
+# 닫힌 열거가 둘이라(normalize 반환 · PUBLIC_FIELDS) 앞의 것만 고치면
 # 렌더까지는 도달하고 «원장에는 안 남는다». 그러면 다음 라운드가 그 값을 못 본다.
 case_fields_roundtrip_decide() {
   local d; d="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md" "$FX/critic-fields.txt" "$FX/codex-failed.yaml" --skip)" || { no "칸 왕복: route_r1 실패"; return; }
