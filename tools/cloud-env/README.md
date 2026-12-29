@@ -36,10 +36,10 @@ CCR_FORCE_BUNDLE=1 claude --cloud "<시킬 말>"
 
 ## 일부만 돌릴 때
 
-시킬 말의 첫 줄에서 「전체 테스트를」 을 「고른 테스트를」 로 바꾸고, 2번 명령 끝에 아래 줄을 더한다. 파일은 레포 뿌리 기준 경로다.
+시킬 말의 첫 줄에서 「전체 테스트를」 을 「고른 테스트를」 로 바꾸고, 2번 명령 끝에 아래 줄을 더한다. 파일은 레포 뿌리 기준 경로이고, 셸이 이름을 풀지 않게 하나씩 작은따옴표로 감싼다.
 
 ~~~text
-   printf '%s: x\n' <테스트 파일> <테스트 파일> > /home/suite/only.txt
+   printf '%s: x\n' '<테스트 파일>' '<테스트 파일>' > /home/suite/only.txt
 ~~~
 
 3번 명령의 `bash tools/suite/run-all.sh` 앞에 `SUITE_ONLY_FAILED_FILE=/home/suite/only.txt` 를 붙인다. `SUITE` 줄의 파일 수가 적은 파일 수와 같은지 본다.
