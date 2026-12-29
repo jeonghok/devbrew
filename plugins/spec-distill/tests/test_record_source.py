@@ -719,10 +719,39 @@ class NonGitCheckCli(unittest.TestCase):
         cp = run_check(self.top, "--record", value)
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
 
-    def test_cwd_relative_path_stays_loadable(self):
-        put(self.top, NG_REC, REC)
+    def place_rc(self, value):
+        """같은 값을 `intent_record:` 에 적었을 때 끝맺음의 종료 코드."""
+        put(self.top, "docs/superpowers/intent/b.md", BRIEF)
+        put(self.top, "docs/superpowers/intent/b.state.md", state_with(" " + value))
+        return run_place(self.top, "--interview", "docs/superpowers/intent/b.md").returncode
+
+    def test_cwd_relative_path_is_refused_with_the_value_to_write(self):
+        """작업 폴더 기준 값은 끝맺음이 찾지 못한다 — 처음에 적을 값을 알리고 거절한다. 그 값과 절대 경로는 둘 다 받는다."""
+        record = put(self.top, NG_REC, REC)
         cp = run_check(self.top, "--record", NG_REC)
-        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+        self.assertEqual((cp.returncode, cp.stdout, self.place_rc(NG_REC)), (2, "", 2), cp.stderr)
+        said = cp.stderr.rstrip("\n").rsplit(" ", 1)[1].rstrip(")")
+        self.assertEqual(said, os.path.basename(NG_REC), cp.stderr)
+        for value in (said, str(record)):
+            cp = run_check(self.top, "--record", value)
+            self.assertEqual((cp.returncode, last(cp), self.place_rc(value)), (0, "record-source: LOADABLE", 0), cp.stderr)
+
+    def test_refused_git_answers_as_the_end_would(self):
+        """git 이 거부한 레포 — 끝맺음이 찾지 못할 값은 작업 트리를 확인하지 못했다는 것과 git 의 말로 거절한다."""
+        subprocess.run(["git", "init", "-q", self.top], check=True)
+        record = put(self.top, NG_REC, REC)
+        out = put(self.top, "notes/n-intent.md", REC)
+        refuse_git(self.top)
+        for value in (NG_REC, "notes/n-intent.md", str(out)):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout, self.place_rc(value)), (2, "", 2), cp.stderr)
+                self.assertIn("작업 트리를 확인하지 못했다 — ", cp.stderr)
+                self.assertIn("Expected git repo version", cp.stderr)
+        for value in (os.path.basename(NG_REC), str(record)):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, last(cp), self.place_rc(value)), (0, "record-source: LOADABLE", 0), cp.stderr)
 
     def test_missing_everywhere_is_rc2_with_value(self):
         put(self.top, NG_REC, REC)
@@ -752,7 +781,7 @@ class NonGitCheckCli(unittest.TestCase):
                 self.assertNotIn("git 이 아닌 폴더", cp.stderr)
                 self.assertNotIn("기록 파일이 없다", cp.stderr)
                 self.assertNotIn("작업 트리 밖", cp.stderr)
-        cp = run_check(self.top, "--record", NG_REC)
+        cp = run_check(self.top, "--record", str(record))
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)   # 짝 — 찾는 자리는 그대로다
 
     def test_outside_path_is_called_outside_when_not_a_repo(self):

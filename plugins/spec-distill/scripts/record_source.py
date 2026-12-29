@@ -10,7 +10,7 @@ record_source.py check --record <기록 경로 — 상대 경로이거나 절대
     기록 하나를 `place` 와 같은 `problems` 로 검사만 한다. 아무것도 쓰지 않는다. 경로 안전 · 읽기 · type 확인도 같다.
     상대 경로의 기준은 git 이면 cwd 의 작업 트리 루트다. git 이 아니면 값을 의도 폴더 아래에 먼저 대어 보고(진입의
     `record=` · `intent_record:` 값은 그 폴더 기준 파일 이름이다), 거기에 아무것도 없으면 작업 폴더(cwd) 아래에 댄다.
-    git 이 아닌데 찾은 기록이 의도 폴더 아래의 파일이 아니면 거절한다 — `place` 가 찾지 못할 기록이다.
+    작업 폴더 아래에서 찾은 기록은 의도 폴더 아래 파일의 절대 경로일 때만 받는다 — 다른 값은 `place` 가 찾지 못한다.
     어느 자리든 경로 안전은 cwd 의 작업 트리 루트(git 이 아니면 cwd)에서 잰다.
     git 이 거부해 작업 트리를 확인하지 못했으면 찾지 못한 까닭에 git 의 말을 싣는다. `..` 이나 링크가 든 값은 그
     사유를 낸다. 그 밖에 cwd 아래의 절대 경로는 볼 자리가 그것 하나라, 거기 파일이 없으면 「기록 파일이 없다」 만 낸다.
@@ -77,6 +77,7 @@ R_STATE_UNCHECKED = ("작업 트리를 확인하지 못했다 — %s (상태 파
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
 R_NOT_IN_INTENT = ("기록 파일이 의도 폴더 아래에 있지 않다 — %s (git 이 아닌 폴더에서는 brief 에 실을 때 의도 폴더 %s "
                    "아래에서만 기록을 찾는다. 기록을 그 폴더로 옮긴다)")
+R_VALUE = "기록 경로를 의도 폴더 기준으로 적지 않았다 — %s (git 이 아닌 폴더에서는 의도 폴더 %s 기준으로 적는다: %s)"
 R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
 R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
 R_UNCHECKED = "기록 파일을 확인하지 못했다 — %s: %s"
@@ -323,8 +324,8 @@ def _check_target(record_arg: str) -> Path:
     """check 가 검사할 기록 파일. 경로 안전(링크 · 밖 · `..`)은 늘 cwd 의 작업 트리 루트에서 잰다.
     git 이면 그 루트 기준 `record_arg` 하나다. git 이 아니면(루트 = cwd) 값을 대어 볼 자리가 둘이다 — ① 의도 폴더 아래
     (`<의도 폴더>/<값>` — 끝맺음 `recorded` 가 상태 파일 폴더 기준으로 푸는 것과 같은 파일) ② cwd 아래. ① 에 무엇이든
-    있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. ② 의 기록은 의도 폴더 아래의 파일일 때만 받는다 — 끝맺음은
-    그 밖에서 찾지 않는다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
+    있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. ② 의 기록은 의도 폴더 아래 파일의 절대 경로일 때만 받는다 —
+    끝맺음은 의도 폴더 밖을 찾지 않고 상대 경로를 그 폴더에 댄다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
     ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다.
     git 이 거부했으면(저장소가 아니라는 답이 아니다) 같은 자리를 보되, cwd 가 작업 트리의 루트인지 모르므로 「밖이다」 ·
     「없다」 대신 작업 트리를 확인하지 못했다는 것과 git 의 말을 낸다. 다만 cwd 아래의 절대 경로에 파일이 없으면 git 의
@@ -345,9 +346,15 @@ def _check_target(record_arg: str) -> Path:
         raise RecordRefused(R_UNSAFE_UNCHECKED % (said, record_arg))
     if in_intent is None or os.path.lexists(str(in_cwd)):              # ②
         found = record_at(root, record_arg)
-        if kind != "unknown" and intent is not None and Path(intent).resolve() not in found.resolve().parents:
-            raise RecordRefused(R_NOT_IN_INTENT % (record_arg, intent))
-        return found
+        below = None if intent is None else Path(intent).resolve()
+        real = found.resolve()
+        if below is None or (in_intent is None and below in real.parents):
+            return found
+        if kind == "unknown":
+            raise RecordRefused(R_UNSAFE_UNCHECKED % (said, record_arg))
+        if below in real.parents:
+            raise RecordRefused(R_VALUE % (record_arg, intent, real.relative_to(below)))
+        raise RecordRefused(R_NOT_IN_INTENT % (record_arg, intent))
     if why:                                                            # 두 자리를 다 봤는데 없다
         raise RecordRefused(R_UNSAFE_ARG % (record_arg, why))
     for spot in (in_intent, in_cwd):                                    # 확인하지 못한 자리가 있으면 「없다」 라고 하지 않는다
