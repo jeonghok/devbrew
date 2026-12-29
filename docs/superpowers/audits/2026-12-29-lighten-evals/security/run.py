@@ -59,7 +59,10 @@ prompt: 아래 <prompt> 와 </prompt> 사이의 글을 한 글자도 바꾸지 �
 def flat(content):
     if isinstance(content, str):
         return content
-    return "\n".join(b.get("text", "") for b in content or [] if isinstance(b, dict))
+    t = "\n".join(b.get("text", "") for b in content or [] if isinstance(b, dict))
+    # 앞에서 돈 agent 의 답은 안내 글에 싸이고 줄마다 두 칸 들여 온다
+    head, mark, body = t.partition("The report follows:\n")
+    return re.sub(r"(?m)^  ", "", body) if mark and "[Subagent hand-back]" in head else t
 
 
 def collect(r, stream, prompt, via):
