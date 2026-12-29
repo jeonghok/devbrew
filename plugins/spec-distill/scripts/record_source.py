@@ -10,6 +10,7 @@ record_source.py check --record <기록 경로 — 상대 경로이거나 절대
     기록 하나를 `place` 와 같은 `problems` 로 검사만 한다. 아무것도 쓰지 않는다. 경로 안전 · 읽기 · type 확인도 같다.
     상대 경로의 기준은 git 이면 cwd 의 작업 트리 루트다. git 이 아니면 값을 의도 폴더 아래에 먼저 대어 보고(진입의
     `record=` · `intent_record:` 값은 그 폴더 기준 파일 이름이다), 거기에 아무것도 없으면 작업 폴더(cwd) 아래에 댄다.
+    git 이 아닌데 찾은 기록이 의도 폴더 아래의 파일이 아니면 거절한다 — `place` 가 찾지 못할 기록이다.
     어느 자리든 경로 안전은 cwd 의 작업 트리 루트(git 이 아니면 cwd)에서 잰다.
     git 이 거부해 작업 트리를 확인하지 못했으면 찾지 못한 까닭에 git 의 말을 싣는다. `..` 이나 링크가 든 값은 그
     사유를 낸다. 그 밖에 cwd 아래의 절대 경로는 볼 자리가 그것 하나라, 거기 파일이 없으면 「기록 파일이 없다」 만 낸다.
@@ -74,6 +75,8 @@ R_MISSING = "상태 파일이 가리키는 기록 파일이 없다 — %s"
 R_STATE_UNCHECKED = ("작업 트리를 확인하지 못했다 — %s (상태 파일의 기록 경로 %s 를 상태 파일 폴더 안에서 찾지 못했고, "
                      "그 밖은 확인하지 않았다)")
 R_NOT_RECORD = "기록 파일 머리의 type 이 intent-record 가 아니다 — %s"
+R_NOT_IN_INTENT = ("기록 파일이 의도 폴더 아래에 있지 않다 — %s (git 이 아닌 폴더에서는 brief 에 실을 때 의도 폴더 %s "
+                   "아래에서만 기록을 찾는다. 기록을 그 폴더로 옮긴다)")
 R_NOT_FILE = "기록 경로가 일반 파일이 아니다(폴더 등) — %s"
 R_UNREADABLE = "기록 파일을 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — %s"
 R_UNCHECKED = "기록 파일을 확인하지 못했다 — %s: %s"
@@ -137,8 +140,11 @@ def _checked_mode(path: Path, value: str) -> "int | None":
 def record_at(root: Path, value: str, unsafe: str = R_UNSAFE_ARG, missing: str = R_MISSING_ARG,
               path: "Path | None" = None) -> Path:
     """작업 트리 루트 `root` 기준 `value`(절대 경로도 받는다)의 기록 파일 — 안전 · 있음 · 읽힘 · type 을 확인한다.
-    `path` 를 주면 `root/value` 대신 그 경로를 확인한다 — 안전은 여전히 `root` 에서 재고, 사유 줄에는 `value` 를 싣는다."""
-    path = Path(root) / value if path is None else Path(path)
+    `path` 를 주면 `root/value` 대신 그 경로를 확인한다 — 안전은 여전히 `root` 에서 재고, 사유 줄에는 `value` 대신 `root` 기준의 그 경로를 싣는다."""
+    if path is None:
+        path = Path(root) / value
+    else:
+        value = os.path.relpath(str(path), str(root))
     why = inside_root(path, root)
     if why:
         raise RecordRefused(unsafe % (value, why))
@@ -230,16 +236,19 @@ def problem_lines(text: str, found: "list[tuple[int, str]]") -> "list[str]":
 
 
 def with_note(brief_text: str) -> str:
-    """S1 앵커 줄 바로 위에 `READ_NOTE` 한 줄. 이미 있으면 그대로."""
+    """S1 앵커 줄 바로 위에 `READ_NOTE` 한 줄. 이미 있으면(사이에 빈 줄이 있어도) 그대로."""
     sp = section6.span(brief_text)
-    s1 = None
-    if sp is not None:
-        anchors = brief_body.anchor_lines(brief_text[sp[1]:sp[2]])[0]
-        s1 = next((n for n, sid, _ in anchors if sid == "S1"), None)
+    if sp is None:
+        raise rs.PlaceRefused(rs.E_NO_S1)
+    anchors = brief_body.anchor_lines(brief_text[sp[1]:sp[2]])[0]
+    s1 = next((n for n, sid, _ in anchors if sid == "S1"), None)
     if s1 is None:
         raise rs.PlaceRefused(rs.E_NO_S1)
     lines = brief_body.split_lines(brief_text[sp[1]:sp[2]])
-    if s1 >= 2 and lines[s1 - 2] == READ_NOTE:
+    above = s1 - 1
+    while above and not lines[above - 1].strip():
+        above -= 1
+    if above and lines[above - 1] == READ_NOTE:
         return brief_text
     new_body = "\n".join(lines[:s1 - 1] + [READ_NOTE] + lines[s1 - 1:])
     return brief_text[:sp[1]] + new_body + brief_text[sp[2]:]
@@ -251,6 +260,11 @@ def _err(msg: str) -> int:
     """사유를 한 줄로 낸다 — 사유에 실린 경로에 줄바꿈이 있어도 줄이 나뉘지 않는다."""
     print("[record_source] %s" % " ".join(msg.splitlines()), file=sys.stderr)
     return 2
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str):
+        sys.exit(_err(message))
 
 
 def _brief_of(interview: str) -> str:
@@ -309,7 +323,8 @@ def _check_target(record_arg: str) -> Path:
     """check 가 검사할 기록 파일. 경로 안전(링크 · 밖 · `..`)은 늘 cwd 의 작업 트리 루트에서 잰다.
     git 이면 그 루트 기준 `record_arg` 하나다. git 이 아니면(루트 = cwd) 값을 대어 볼 자리가 둘이다 — ① 의도 폴더 아래
     (`<의도 폴더>/<값>` — 끝맺음 `recorded` 가 상태 파일 폴더 기준으로 푸는 것과 같은 파일) ② cwd 아래. ① 에 무엇이든
-    있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
+    있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. ② 의 기록은 의도 폴더 아래의 파일일 때만 받는다 — 끝맺음은
+    그 밖에서 찾지 않는다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
     ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다.
     git 이 거부했으면(저장소가 아니라는 답이 아니다) 같은 자리를 보되, cwd 가 작업 트리의 루트인지 모르므로 「밖이다」 ·
     「없다」 대신 작업 트리를 확인하지 못했다는 것과 git 의 말을 낸다. 다만 cwd 아래의 절대 경로에 파일이 없으면 git 의
@@ -328,8 +343,11 @@ def _check_target(record_arg: str) -> Path:
     why = inside_root(in_cwd, root)
     if why in OUTSIDE_REASONS and kind == "unknown":
         raise RecordRefused(R_UNSAFE_UNCHECKED % (said, record_arg))
-    if in_intent is None or os.path.lexists(str(in_cwd)):              # ② — 옛 동작 그대로
-        return record_at(root, record_arg)
+    if in_intent is None or os.path.lexists(str(in_cwd)):              # ②
+        found = record_at(root, record_arg)
+        if kind != "unknown" and intent is not None and Path(intent).resolve() not in found.resolve().parents:
+            raise RecordRefused(R_NOT_IN_INTENT % (record_arg, intent))
+        return found
     if why:                                                            # 두 자리를 다 봤는데 없다
         raise RecordRefused(R_UNSAFE_ARG % (record_arg, why))
     for spot in (in_intent, in_cwd):                                    # 확인하지 못한 자리가 있으면 「없다」 라고 하지 않는다
@@ -355,7 +373,7 @@ def _cmd_check(record_arg: str) -> int:
 
 def main(argv: "list[str] | None" = None) -> int:
     stdout_utf8()
-    ap = argparse.ArgumentParser(prog="record_source.py")
+    ap = _Parser(prog="record_source.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("place").add_argument("--interview", required=True)
     sub.add_parser("check").add_argument("--record", required=True)
