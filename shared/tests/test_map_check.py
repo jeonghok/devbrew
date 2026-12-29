@@ -67,6 +67,7 @@ flowchart LR
 """
 
 
+XHTML = "http://www.w3.org/1999/xhtml"
 CACHED_LISTING = functools.lru_cache(maxsize=None)(map_check.read_listing)
 
 
@@ -451,7 +452,7 @@ class Drawing(unittest.TestCase):
         self.each_file(SAME, verify)
 
     def test_svg_that_does_not_open(self):
-        """이미지로 실은 SVG 는 XML 로 열린다. 열리지 않으면 깨진 그림으로 보인다."""
+        """이미지로 실은 SVG 는 XML 로 열린다. 열리지 않으면 깨진 그림으로 보인다. 열려도 읽지 않는 것이 든 파일도 여기서 본다."""
         path = self.files[1]
         original = path.read_text(encoding="utf-8")
         for name, old, new in (
@@ -459,7 +460,12 @@ class Drawing(unittest.TestCase):
                 ("잘린 파일", "</svg>", ""), ("뒤에 남은 태그", "</svg>", "</svg></g>"),
                 ("같은 속성 둘", "<svg ", '<svg role="img" '), ("이름공간이 없음", ' xmlns="http://www.w3.org/2000/svg"', ""),
                 ("이름공간의 머리글", "<svg ", '<x:svg xmlns:x="http://www.w3.org/2000/svg" '),
-                ("다른 이름공간의 상자", 'data-object-id="login"', 'xmlns="urn:x" data-object-id="login"')):
+                ("다른 이름공간의 상자", 'data-object-id="login"', 'xmlns="urn:x" data-object-id="login"'),
+                ("defs 안의 XHTML style", "<defs>", f'<defs><style xmlns="{XHTML}">text{{display:none}}</style>'),
+                ("머리글을 붙인 XHTML style", "<defs>", f'<defs><h:style xmlns:h="{XHTML}">text{{display:none}}</h:style>'),
+                ("처리 명령으로 부른 CSS", "<svg ",
+                 '<?xml-stylesheet type="text/css" href="data:text/css,text%7Bdisplay:none%7D"?><svg '),
+                ("겹친 엔티티", "<svg ", '<!DOCTYPE svg [<!ENTITY a "xy"><!ENTITY b "&a;&a;">]><svg ')):
             with self.subTest(name):
                 changed = swap(original, old, new)
                 path.write_text(changed.replace("</svg>", "</x:svg>") if "<x:svg" in changed else changed, encoding="utf-8")
@@ -472,11 +478,26 @@ class Drawing(unittest.TestCase):
         path = self.files[0]
         original = path.read_text(encoding="utf-8")
         for name, old, new in (("엔티티", ">있는 연결<", ">있는&nbsp;연결<"), ("값이 없는 속성", "<svg ", "<svg data-plan "),
-                               ("주석 안의 --", '<g data-part="legend">', '<!-- web -- api --><g data-part="legend">')):
+                               ("주석 안의 --", '<g data-part="legend">', '<!-- web -- api --><g data-part="legend">'),
+                               ("그림 밖의 짝 없는 끝 태그", '<div class="frame">', '</p><div class="frame">')):
             with self.subTest(name):
                 path.write_text(swap(original, old, new), encoding="utf-8")
                 code, out, _ = self.check()
                 self.assertEqual((code, out.splitlines()[2]), (0, "그림: 같음"), out)
+
+    def test_html_that_loses_the_drawing(self):
+        """브라우저에서는 그 자리부터 그림이 사라지는 HTML."""
+        path = self.files[0]
+        original = path.read_text(encoding="utf-8")
+        box = '<g data-object-id="login"'
+        for name, broken, source in (
+                ("짝 없는 끝 태그", "</p>", original), ("닫지 않은 주석", "<!-- login ->", original),
+                ("빈칸을 두고 닫은 주석과 뒤의 바른 주석", "<!-- login -- >", swap(original, "</svg>", "<!-- 끝 --></svg>"))):
+            with self.subTest(name):
+                path.write_text(swap(source, box, broken + box), encoding="utf-8")
+                code, out, _ = self.check()
+                self.assertEqual((code, out.splitlines()[2]), (1, "그림: 견주지 못함"), out)
+                self.assertTrue([p for p in points(out) if path.name in p and "그림의 꼴을 읽지 못함" in p], out)
 
     def test_names_with_markup_characters(self):
         self.md.write_text(self.md.read_text(encoding="utf-8").replace("저장소", "<T> A&B _x_"), encoding="utf-8")

@@ -226,6 +226,7 @@ DASHES = {("box", "built"): (), ("box", "planned"): (8.0, 4.0), ("box", "open"):
 _VOID = frozenset("area base br col embed hr img input link meta source track wbr".split())
 _UNPAINTED = frozenset("defs symbol marker pattern clipPath mask style".split())
 _CASED = {"viewbox": "viewBox", "clippath": "clipPath"}  # HTML 에서는 대소문자를 가리지 않는 이름
+_COMMENT = re.compile(r"<!--(?:-?>|.*?(--\s*!?>|\Z))", re.S)  # 묶음은 닫은 글자다. `-->` 말고는 읽는 쪽마다 끝나는 자리가 다르다
 _XMLNS = "http://www.w3.org/2000/svg"
 _STROKE = "fill fill-opacity opacity stroke stroke-width stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin "
 _WORDS = ("fill fill-opacity opacity x y dx dy text-anchor dominant-baseline font-family font-size font-weight font-style "
@@ -277,7 +278,7 @@ class _Node:
 
 
 class _Tree(HTMLParser):
-    """요소의 자리를 아는 나무. HTML 의 규칙으로 읽는다."""
+    """요소의 자리를 아는 나무. HTML 의 규칙으로 읽는다. `stray` 는 `<svg>` 안에 있는 짝 없는 끝 태그다."""
 
     def __init__(self, source: str) -> None:
         super().__init__(convert_charrefs=True)
@@ -285,6 +286,7 @@ class _Tree(HTMLParser):
         for line in source.split("\n"):
             self._lines.append(self._lines[-1] + len(line) + 1)
         self.root = self._now = _Node("", {}, 0, None)
+        self.stray: List[str] = []
         self.feed(source)
         self.close()
 
@@ -303,6 +305,8 @@ class _Tree(HTMLParser):
             if node.tag == _CASED.get(tag, tag) and node.parent:
                 self._now = node.parent
                 return
+        if any(node.tag == "svg" for node in self._now.up()):
+            self.stray.append(tag)
 
     def handle_data(self, data: str) -> None:
         self._now.parts.append(data)
@@ -312,11 +316,23 @@ class _Tree(HTMLParser):
             self.handle_data(data[len("CDATA["):])
 
 
+def _html_tree(source: str) -> _Node:
+    """HTML 파일의 나무. 브라우저가 그림을 거기서 끝내거나 주석으로 삼킬 수 있는 꼴이 있으면 Unreadable."""
+    tree = _Tree(source)
+    reasons = [f"<svg> 안에 짝이 없는 </{tag}> 가 있다" for tag in tree.stray]
+    if any(end != "-->" for end in _COMMENT.findall(source)):
+        reasons.append("`-->` 로 닫지 않은 주석이 있다")
+    if reasons:
+        raise Unreadable(CAUSE_DRAWING, reasons)
+    return tree.root
+
+
 def _grown(element: ElementTree.Element, parent: _Node) -> _Node:
-    """XML 로 읽은 요소를 나무로 옮긴다. SVG 가 아닌 요소는 이름공간을 붙여 두어 모르는 요소가 되게 한다."""
+    """XML 로 읽은 요소를 나무로 옮긴다. SVG 가 아닌 요소는 `defs` 안에서도 그림을 바꿀 수 있어 Unreadable."""
     space, _, name = element.tag.rpartition("}")
-    node = _Node(name if space == "{" + _XMLNS else f"{space}}}{name}",
-                 {key: value.strip() for key, value in element.attrib.items()}, 0, parent, [element.text or ""])
+    if space != "{" + _XMLNS:
+        raise Unreadable(CAUSE_DRAWING, [f"SVG 의 이름공간이 아닌 요소 <{name}> 이 있다"])
+    node = _Node(name, {key: value.strip() for key, value in element.attrib.items()}, 0, parent, [element.text or ""])
     for child in element:
         node.parts += [_grown(child, node), child.tail or ""]
     return node
@@ -324,6 +340,9 @@ def _grown(element: ElementTree.Element, parent: _Node) -> _Node:
 
 def _svg_tree(source: str) -> _Node:
     """SVG 파일의 나무. XML 로 열리지 않는 파일은 그림이 보이지 않으므로 Unreadable."""
+    for mark in ("<!ENTITY", "<?xml-stylesheet"):  # 앞의 것은 읽는 동안 한도 없이 불어날 수 있고, 뒤의 CSS 는 나무에 남지 않는다
+        if mark in source:
+            raise Unreadable(CAUSE_DRAWING, [f"{mark} 는 읽지 않는다"])
     try:
         element = ElementTree.fromstring(source)
     except ElementTree.ParseError as error:
@@ -497,7 +516,7 @@ def _canvas(svg: _Node) -> Optional[Tuple[float, float, float, float]]:
 def read_drawing(source: str, tools: Path, *, is_svg: bool) -> Drawing:
     """그림(HTML 의 글, `is_svg` 면 SVG 파일의 글)에 그려진 상자와 연결. 읽지 못하면 Unreadable."""
     call = _geometry(tools)
-    tree = _svg_tree(source) if is_svg else _Tree(source).root
+    tree = _svg_tree(source) if is_svg else _html_tree(source)
     outer = [n for n in tree.walk() if n.tag == "svg" and not any(up.tag == "svg" for up in list(n.up())[1:])]
     if len(outer) != 1:
         raise Unreadable(CAUSE_DRAWING, [f"바깥 <svg> 가 하나여야 하는데 {len(outer)}개다"])

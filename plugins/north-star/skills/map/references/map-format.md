@@ -133,7 +133,8 @@ diagram-design 의 구조 그림(architecture)으로 HTML 을 만들고, 그 ski
 - 칠과 선은 `fill` · `fill-opacity` · `opacity` · `stroke` · `stroke-width` · `stroke-opacity` · `stroke-dasharray` · `stroke-linecap` · `stroke-linejoin` 이다.
 - 상자의 테두리 · 이름 · 스택과 연결의 선 · 글의 색은 `#rgb` · `#rrggbb` · `rgb(…)` · `rgba(…)` 로 적는다. 투명도가 0 인 색, 색 이름, `var()` · `url()` 은 읽지 않는다.
 - 도형 · `text` · `g` 는 `<svg>` 나 `g` 바로 안에, `tspan` 은 `text` 나 `tspan` 안에 둔다. `rect` · `path` · `line` 안에는 `title` · `desc` 만 둘 수 있다. 다른 요소 안에 든 것은 그려지지 않는다.
-- SVG 파일은 XML 로 열려야 한다. 손으로 고칠 때 `&` 는 `&amp;` 로 적고, `&nbsp;` 같은 HTML 의 이름은 쓰지 않는다.
+- SVG 파일은 XML 로 열려야 한다. 손으로 고칠 때 `&` 는 `&amp;` 로 적고, `&nbsp;` 같은 HTML 의 이름은 쓰지 않는다. `<!ENTITY …>` 와 `<?xml-stylesheet …?>` 는 쓰지 않는다. SVG 의 이름공간이 아닌 요소는 `defs` 안에도 두지 않는다.
+- HTML 파일의 `<svg>` 안에서는 끝 태그마다 짝이 있어야 한다. 짝 없는 `</p>` 하나로도 브라우저는 그림을 거기서 끝낸다. 주석은 파일 어디에서나 `-->` 로 닫는다.
 - 자리 · 크기 · 굵기 · 투명도 · 점선은 단위 없는 수로 적는다. `stroke` 를 적지 않은 배경 `rect` 의 `width` · `height` 만 `100%` 도 된다.
 - `transform` · `class` · `style` 은 쓰지 않는다.
 - `defs` · `marker` · `pattern` 안은 보지 않는다. 화살촉과 배경 무늬는 거기에 둔다.
