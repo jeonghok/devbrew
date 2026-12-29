@@ -291,8 +291,8 @@ PR 로 끝나지 않는 손일은 미처리로 세지 않고 PR 2 를 막지 않
 | #584 | `conducting-step-6.md`(11번) · spec-distill `README.md`(1번) | PR 2 로 옮겼다 |
 | #584 | `roadmap-draft/SKILL.md`(1번) | 기다리지 않고 PR 1 에서 고친다. S6 에 대한 사용자의 예외다(2026-12-28). 진입 skill 아홉을 한 묶음으로 고치려는 것이고, 고치는 줄은 다르다. 뒤에 머지하는 쪽이 이 파일을 맞춘다 |
 | #592 | `test_workspace.py`(15번) · `cases.sh` · `cases_advice.sh`(17번) | 고치는 줄은 다르지만 S6 대로 #592 를 기다린다. PR 1 을 열 때까지 머지되지 않으면 이 셋은 #592 뒤에 PR 2 에서 고친다 |
-| #598 | `shared/tests/test_switch_tables.sh`(1번) · `docs/plugin-authoring.md`(10번) | 기다리지 않고 PR 1 에서 고친다. S6 에 대한 사용자의 예외다(2026-12-29, 「#598을 오늘 머지하지 않으실 거라면, E9가 기다리지 않고 끄기 변수 질문과 `docs/plugin-authoring.md`의 한 문장을 지금 고치게 할까요?」 → 「그래」). 고치는 줄은 다르고, #598 이 고친 자리는 건드리지 않는다. 뒤에 머지하는 쪽이 두 파일을 맞춘다 |
-| #598 | `shared/entry/check_invocation_surface.py` 의 주석(6번) | 바로 앞줄을 #598 이 고쳐 충돌한다. PR 2 로 옮겼다 |
+| #598 | `shared/tests/test_switch_tables.sh`(1번) · `docs/plugin-authoring.md`(10번) | 기다리지 않고 PR 1 에서 고친다. S6 에 대한 사용자의 예외다(2026-12-29, 「#598을 오늘 머지하지 않으실 거라면, E9가 기다리지 않고 끄기 변수 질문과 `docs/plugin-authoring.md`의 한 문장을 지금 고치게 할까요?」 → 「그래」). 고치는 줄은 다르고, #598 이 고친 자리는 건드리지 않는다. 뒤에 머지하는 쪽이 두 파일을 맞춘다. 승인 몇 분 뒤 #598 이 머지되어(2026-12-29) PR 1 이 `main` 을 합치며 맞췄다 |
+| #598 · #599 | `shared/entry/check_invocation_surface.py` 의 주석(6번) | 두 PR 이 머지된 뒤 PR 1 에서 고쳤다 |
 | E7 뒤 묶음 | `epic-conductor/SKILL.md` 의 표 한 줄(3번) | 그쪽이 고쳤다. E9 는 확인만 한다 |
 | 화면 글 로드맵 | `quality-pipeline/SKILL.md` 의 `fail: 끝 값 없음` 줄과 그것을 읽는 `test_detector_failure_e2e.sh` 의 줄(8번) | E9 가 먼저 한다. 뒤에 합치는 쪽이 두 고침을 다 남긴다 |
 | skill 크기 로드맵 | `test_e2e_docs.sh` 의 주석(17번) | 그쪽이 고쳤다. `quality-pipeline` 의 글(4 · 8번)은 지금 같은 줄은 아니지만 다른 파일로 나뉘는 중이다. 서로 기다리지 않고 뒤에 머지하는 쪽이 맞춘다 |
