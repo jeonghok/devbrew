@@ -542,6 +542,41 @@ case_probe_ignores_module_stdout_and_exit() {
   assert_eq "$(arow tests/test_after.py)" "unittest	file" "probe_ignores_module_stdout_and_exit: 같은 폴더의 다음 파일은 그대로 판정된다(양성 대조)"
   rmrepo
 }
+case_unittest_probe_time_limit() {
+  mkrepo; local M="$REPO/main/tests" copy="$REPO/copy" hung="$REPO/HUNG_PID" pid n i=0 err
+  printf 'import unittest\nclass TestA(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$M/test_a_ok.py"
+  printf 'import os, time\nwith open("%s.new", "w") as fh:\n    fh.write(str(os.getpid()))\nos.rename("%s.new", "%s")\ntime.sleep(600)\n' "$hung" "$hung" "$hung" > "$M/test_b_hang.py"
+  mktree || { rmrepo; return; }
+  cp -RL "$(dirname "$RTS")" "$copy" || { no "unittest_probe_time_limit: 스크립트 사본을 만들지 못했다"; rmrepo; return; }
+  n=$(grep -c '^UT_PROBE_LIMIT=' "$copy/run-test-selection.sh")
+  assert_eq "$n" 1 "unittest_probe_time_limit: 한도를 정하는 줄이 하나다"
+  sed 's/^UT_PROBE_LIMIT=.*/UT_PROBE_LIMIT=2/' "$RTS" > "$copy/run-test-selection.sh"
+  printf 'tests/test_a_ok.py\ntests/test_b_hang.py\n' | bash "$copy/run-test-selection.sh" assign "$TREE" "$REPO/assign.tsv" > /dev/null 2> "$REPO/err" &
+  pid=$!
+  while running "$pid" && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
+  if running "$pid"; then
+    no "unittest_probe_time_limit: 20초가 지나도 끝나지 않는다"
+    [ ! -s "$hung" ] || kill "$(cat "$hung")" 2>/dev/null
+  else
+    ok "unittest_probe_time_limit: 멈춘 파일이 고르기를 붙잡지 않는다"
+  fi
+  wait "$pid"
+  [ -s "$hung" ] && ok "unittest_probe_time_limit: 멈추는 파일을 불러 봤다" || no "unittest_probe_time_limit: 멈추는 파일을 불러 보지 않았다"
+  err=$(grep -F 'tests/test_b_hang.py' "$REPO/err")
+  assert_eq "$(arow tests/test_a_ok.py)" "unittest	file" "unittest_probe_time_limit: 먼저 불러 본 파일은 맡는다"
+  assert_eq "$(arow tests/test_b_hang.py)" "unclaimed	file" "unittest_probe_time_limit: 멈춘 파일은 맡지 않는다"
+  assert_contains "$err" "시간 초과" "unittest_probe_time_limit: 그 파일의 까닭으로 시간 초과를 댄다"
+  rmrepo
+}
+case_same_path_twice_is_one() {
+  mkrepo
+  printf 'import unittest\nclass TestA(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$REPO/main/tests/test_real.py"
+  mktree || { rmrepo; return; }
+  assign tests/test_real.py tests/test_real.py
+  assert_eq "$(arow tests/test_real.py)" "unittest	file" "same_path_twice_is_one: 같은 경로를 두 번 받아도 맡고 한 줄이다"
+  assert_contains "$(trailer "$REPO/assign.tsv")" "rows=1" "same_path_twice_is_one: 행 수가 1 이다"
+  rmrepo
+}
 case_kill_switch_no_probe() {
   mkrepo; local mk="$REPO/MARK_KS"; mark_on_import tests/test_k.py "$mk"
   mktree || { rmrepo; return; }
@@ -900,6 +935,7 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_claims_indirect_testcase case_refuses_plain_test_class case_refuses_object_parent_nontest_name \
          case_refuses_mixin_with_test_method case_refuses_unimportable case_module_level_def_test_refused \
          case_imported_testclient_ignored case_probe_ignores_module_stdout_and_exit case_kill_switch_no_probe \
+         case_unittest_probe_time_limit case_same_path_twice_is_one \
          case_setup_failure_no_probe case_env_dir_not_ignored_no_probe case_attached_tree_no_probe \
          case_zero_tests_is_error_both_axes case_zero_tests_low_python case_support_after_probe \
          case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \
