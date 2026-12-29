@@ -2179,10 +2179,10 @@ class DocLocks(unittest.TestCase):
             self.assertTrue("맡는 일 — 처음" in text, where)
 
     def test_both_blocks_point_at_the_cloud_file(self):
-        """가리키는 줄이 한 갈래에만 있으면 그 담당자는 cloud-suite 가 깔려 있어도 맥에서 전부 돈다."""
+        """가리키는 줄이 한 갈래에만 있으면 그 담당자는 cloud-build 가 깔려 있어도 맥에서 전부 돈다."""
         sections = M.parse_template(doc("skills/epic-conductor/references/merge-prep.md")).sections
         for block in (M.S_FIRST, M.S_RECHECK):
-            line = next((ln for ln in sections[block].split("\n") if "`cloud-suite:cloud-suite`" in ln), "")
+            line = next((ln for ln in sections[block].split("\n") if "`cloud-build:cloud-build`" in ln), "")
             self.assertIn("`<SD>/%s`" % CLOUD, line, block)
             self.assertIn("없으면", line, block)
 
@@ -2201,7 +2201,7 @@ class DocLocks(unittest.TestCase):
                 return subprocess.run(["bash", "-c", text], cwd=d, env=dict({k: v for k, v in env().items() if k != "SUITE_ONLY_FAILED_FILE"}, **kv),
                                       capture_output=True, encoding="utf-8", check=True).stdout
             sums = set()   # 클라우드에 시킬 말 둘이 내는 LIST 줄 — 이 파일의 명령이 견주는 값과 꼴이 같아야 한다
-            for rel, out, err in (("plugins/cloud-suite/skills/cloud-suite/SKILL.md", "/tmp/suite.out", "/tmp/suite.err"),
+            for rel, out, err in (("plugins/cloud-build/skills/cloud-build/SKILL.md", "/tmp/suite.out", "/tmp/suite.err"),
                                   ("tools/cloud-env/README.md", "/home/suite/suite.out", "/home/suite/suite.err")):
                 text = (PLUGIN.parent.parent / rel).read_text(encoding="utf-8")
                 sums.add(run(re.search(r'^ +(echo "LIST .*)$', text, re.M).group(1).replace(out, "o").replace(err, "e")))

@@ -1,10 +1,10 @@
-# cloud-suite 플러그인과 머지 단계 연결 Implementation Plan
+# cloud-build 플러그인과 머지 단계 연결 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 전체 테스트를 클라우드 세션에 맡기는 skill 하나짜리 플러그인을 만들고, 머지 준비가 그것을 쓰게 한다. 깔지 않은 곳은 지금과 같다.
 
-**Architecture:** 띄우고 읽고 맞춰 보는 절차는 `cloud-suite` 의 SKILL.md 하나에 둔다. 언제 맡기고 결과를 스위트 대조에 어떻게 넘기는지는 `merge-prep.md` 의 새 절에 두고, 두 갈래(「처음」 · 「다시 대조」)와 `merge-order.md` 는 그 절을 한 줄로 가리킨다. 대조 도구는 고치지 않는다.
+**Architecture:** 띄우고 읽고 맞춰 보는 절차는 `cloud-build` 의 SKILL.md 하나에 둔다. 언제 맡기고 결과를 스위트 대조에 어떻게 넘기는지는 `merge-prep.md` 의 새 절에 두고, 두 갈래(「처음」 · 「다시 대조」)와 `merge-order.md` 는 그 절을 한 줄로 가리킨다. 대조 도구는 고치지 않는다.
 
 **Tech Stack:** Markdown · bash 3.2 · Python 3 표준 라이브러리
 
@@ -35,18 +35,18 @@
 
 ---
 
-### Task 1: 플러그인 `cloud-suite`
+### Task 1: 플러그인 `cloud-build`
 
 **Files:**
-- Create: `plugins/cloud-suite/.claude-plugin/plugin.json` · `plugins/cloud-suite/README.md` · `plugins/cloud-suite/skills/cloud-suite/SKILL.md`
+- Create: `plugins/cloud-build/.claude-plugin/plugin.json` · `plugins/cloud-build/README.md` · `plugins/cloud-build/skills/cloud-build/SKILL.md`
 - Modify: `.claude-plugin/marketplace.json` · `README.md`(플러그인 목록) · `shared/entry/check_invocation_surface.py` · `docs/plugin-authoring.md`(예외 한 줄)
 - Test: `shared/tests/test_invocation_surface.sh`
 
 **Interfaces:**
-- Produces: skill `cloud-suite:cloud-suite`. 받는 것은 맡길 커밋과 테스트 명령, 돌려주는 것은 「받았다 | 받지 못했다」 · 세션 링크 · 받은 줄(`FAILED` · `SKIPPED` · `알림:` · `SUITE` · `rc`)을 적은 파일의 절대경로다.
+- Produces: skill `cloud-build:cloud-build`. 받는 것은 맡길 커밋과 테스트 명령, 돌려주는 것은 「받았다 | 받지 못했다」 · 세션 링크 · 받은 줄(`FAILED` · `SKIPPED` · `알림:` · `SUITE` · `rc`)을 적은 파일의 절대경로다.
 
-- [ ] **Step 1:** `test_invocation_surface.sh` 에 짝을 더한다 — 사전 검사 없는 `cloud-suite/cloud-suite` 는 GREEN, 같은 글을 `cloud-suite/other-suite` 로 두면 축 C RED. 돌려서 앞의 것이 실패하는 것을 본다.
-- [ ] **Step 2:** `check_invocation_surface.py` 에 `NO_PREFLIGHT = frozenset({("cloud-suite", "cloud-suite")})` 를 두고 그 skill 만 `check_head` 를 건너뛴다. 다시 돌려 통과를 본다.
+- [ ] **Step 1:** `test_invocation_surface.sh` 에 짝을 더한다 — 사전 검사 없는 `cloud-build/cloud-build` 는 GREEN, 같은 글을 `cloud-build/other-suite` 로 두면 축 C RED. 돌려서 앞의 것이 실패하는 것을 본다.
+- [ ] **Step 2:** `check_invocation_surface.py` 에 `NO_PREFLIGHT = frozenset({("cloud-build", "cloud-build")})` 를 두고 그 skill 만 `check_head` 를 건너뛴다. 다시 돌려 통과를 본다.
 - [ ] **Step 3:** SKILL.md 를 쓴다. 걸음은 설계 §4 의 다섯이다. 시킬 말은 파일에 써서 `"$(cat <파일>)"` 로 넘긴다. 압축 뒤 띄운 세션의 링크를 찾지 못하면 새로 띄우지 않고 받지 못한 것으로 본다.
 - [ ] **Step 4:** `plugin.json` · 마켓플레이스 · README 둘에 올린다. 소개 문구는 세 곳이 글자까지 같다.
 - [ ] **Step 5:** `plugins/**` 를 훑는 테스트를 돌리고 커밋한다.

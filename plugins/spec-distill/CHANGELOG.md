@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **전체 테스트를 클라우드에 맡기는 플러그인의 이름이 `cloud-build` 로 바뀌었다** — 머지 준비와 머지 순서 문서가 이제 `cloud-build:cloud-build` skill 을 찾는다. 하는 일은 그대로다. 전 이름 `cloud-suite` 로 설치했으면 마켓플레이스를 갱신할 때 새 이름으로 옮겨진다.
+
 ## [13.33.0] — 2026-12-29
 
 ### Added
