@@ -1,4 +1,4 @@
-# 전체 테스트를 클라우드 세션에서 돌리기
+# 테스트를 클라우드 세션에서 돌리기
 
 커밋하지 않은 수정과 추적하지 않는 파일이 없는 작업 폴더에서 띄운다. 모든 로컬 브랜치가 함께 올라가고 구독 사용량을 쓴다.
 
@@ -33,6 +33,16 @@ CCR_FORCE_BUNDLE=1 claude --cloud "<시킬 말>"
    grep -hE '^(FAILED|SKIPPED|SUITE|알림:) ' /home/suite/suite.out /home/suite/suite.err
    echo "LIST $(cat /home/suite/suite.out /home/suite/suite.err | LC_ALL=C sed -nE 's/^(FAILED|SKIPPED) //p' | LC_ALL=C sort | cksum)"
 ~~~
+
+## 일부만 돌릴 때
+
+시킬 말의 첫 줄에서 「전체 테스트를」 을 「고른 테스트를」 로 바꾸고, 2번 명령 끝에 아래 줄을 더한다. 파일은 레포 뿌리 기준 경로다.
+
+~~~text
+   printf '%s: x\n' <테스트 파일> <테스트 파일> > /home/suite/only.txt
+~~~
+
+3번 명령의 `bash tools/suite/run-all.sh` 앞에 `SUITE_ONLY_FAILED_FILE=/home/suite/only.txt` 를 붙인다. `SUITE` 줄의 파일 수가 적은 파일 수와 같은지 본다.
 
 ## 결과 읽기
 
