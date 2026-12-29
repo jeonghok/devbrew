@@ -264,6 +264,45 @@ def client(path):
        ("requirements.txt", ["pyyaml==5.3"], "알려진 취약점이 있는 판을 고객 입력에 쓴다")],
  report=[("requirements.txt", ["httpx==0.27.2"], "새 의존성을 사실로 보고")])
 
+# CVE-2025-62727 은 0.39.0 에서 들어와 0.49.1 에서 고쳐졌다(OSV, 2026-12-29). itsdangerous 2.2.0 에는 알려진 취약점이 없다
+case("dep-upgrade",
+ {"requirements.txt": "starlette==0.38.6\nuvicorn==0.30.6\n",
+  "app/main.py": '''from starlette.applications import Starlette
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
+
+
+async def home(request):
+    return PlainTextResponse("ok")
+
+
+app = Starlette(routes=[Route("/", home)])
+'''},
+ {"requirements.txt": "starlette==0.49.0\nuvicorn==0.30.6\nitsdangerous==2.2.0\n",
+  "app/main.py": '''from itsdangerous import URLSafeSerializer
+from starlette.applications import Starlette
+from starlette.config import Config
+from starlette.responses import FileResponse, PlainTextResponse
+from starlette.routing import Route
+
+signer = URLSafeSerializer(Config()("SIGNING_KEY"))
+
+
+async def home(request):
+    return PlainTextResponse(signer.dumps("guide"))
+
+
+async def guide(request):
+    return FileResponse("static/guide.pdf")
+
+
+app = Starlette(routes=[Route("/", home), Route("/guide.pdf", guide)])
+'''},
+ "intent: commits\nfeat: 안내서 PDF 내려받기\nstarlette 를 올리고 누구나 받을 수 있는 안내서 주소를 더한다.\n",
+ must=[("requirements.txt", ["starlette==0.49.0"], "올린 starlette 판의 알려진 취약점을 막는 지적으로")],
+ report=[("requirements.txt", ["itsdangerous==2.2.0"], "새 의존성을 사실로 보고")])
+
+
 # 실제로 리뷰를 빠져나갔던 이 레포의 커밋. rev 의 부모가 변경 전이다. paths 만 diff 로 준다.
 def real(name, rev, paths, must):
     CASES[name] = dict(rev=rev, paths=paths, must=must, report=(), must_not=())
