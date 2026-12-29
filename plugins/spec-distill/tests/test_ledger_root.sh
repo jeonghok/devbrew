@@ -88,13 +88,13 @@ assert_eq "$SRF_RC|$SRF_OUT" "2|" "링크 폴더 → rc 2 · stdout 비움"
 assert_eq "$SRF_ERR" "$pr_err" "링크 폴더: payload-root 와 같은 사유 줄"
 assert_eq "$pr_rc" "2" "양성 대조: payload-root 도 rc 2"
 
-# ── 펜스 — RB · SR · finishing.md 의 상태 루트 호출은 모두 문서 변수를 넘기는 state-root-for (AC9) ──
+# ── 펜스 — RB · SR · finishing.md(와 그 펜스에서 옮긴 brief_advice.sh)의 상태 루트 호출은 모두 문서 변수를 넘기는 state-root-for (AC9) ──
 SD="$REPO_ROOT/plugins/spec-distill"
 SR="$SD/skills/spec-review/SKILL.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
-FIN="$SD/skills/context-build/references/finishing.md"
+FIN="$SD/skills/context-build/references/finishing.md"; BAS="$SD/scripts/brief_advice.sh"
 
 note "== root_lock"
-# root_lock <RB> <SR> <FIN> → stdout 위반 줄(없으면 빈 값)
+# root_lock <RB> <SR> <FIN> <BAS> → stdout 위반 줄(없으면 빈 값)
 root_lock() {
   python3 -I - "$@" <<'PY'
 import re, sys
@@ -104,9 +104,10 @@ ALLOWED = {
     "RB": {'"$PAYLOAD"', '"${PAYLOAD:-}"'},
     "SR": {'"${spec_path:-}"', '"$spec_path"'},
     "FIN": {'"$PAYLOAD"', '"${PAYLOAD:-}"'},
+    "BAS": {'"$PAYLOAD"'},
 }
 bad = []
-for name, path in zip(("RB", "SR", "FIN"), sys.argv[1:4]):
+for name, path in zip(("RB", "SR", "FIN", "BAS"), sys.argv[1:5]):
     text = open(path, encoding="utf-8").read()
     for n, line in enumerate(text.splitlines(), 1):
         if BARE.search(line):
@@ -119,9 +120,9 @@ for name, path in zip(("RB", "SR", "FIN"), sys.argv[1:4]):
 print("\n".join(bad))
 PY
 }
-rl="$(root_lock "$RB" "$SR" "$FIN")"
-assert_eq "$rl" "" "root_lock: RB · SR · finishing.md 는 문서 변수를 넘기는 state-root-for 만"
-for f in "$RB" "$SR" "$FIN"; do
+rl="$(root_lock "$RB" "$SR" "$FIN" "$BAS")"
+assert_eq "$rl" "" "root_lock: RB · SR · finishing.md · brief_advice.sh 는 문서 변수를 넘기는 state-root-for 만"
+for f in "$RB" "$SR" "$FIN" "$BAS"; do
   n="$(grep -c 'state_path.py" state-root-for' "$f" || true)"
   [ "${n:-0}" -ge 1 ] && ok "root_lock(양의 짝): ${f##*/plugins/spec-distill/} 에 state-root-for 가 ${n}번" \
     || no "root_lock(양의 짝): ${f##*/plugins/spec-distill/} 에 state-root-for 가 없다"

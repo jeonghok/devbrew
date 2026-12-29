@@ -7,7 +7,7 @@ SD="$ROOT_REPO/plugins/spec-distill"
 export PYTHONDONTWRITEBYTECODE=1
 unset DEVBREW_SPEC_DISTILL_TTL_HOURS
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
-T="$(cd "$T" && pwd -P)"; trap 'rm -rf "$T"' EXIT
+T="$(cd "$T" && pwd -P)"; trap 'chmod -R u+rwx "$T" 2>/dev/null; rm -rf "$T"' EXIT
 
 engine_ledger() {   # engine_ledger <파일> <문서> <라운드> — 엔진의 save_state 로 쓴다(손으로 만든 원장이 아니게)
   PYTHONPATH="$SD/scripts" python3 -c 'import sys, pathlib, docreview_state as ds
@@ -21,6 +21,7 @@ fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜�
 }
 SR="$SD/skills/spec-review/SKILL.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
 FIN="$SD/skills/context-build/references/finishing.md"
+BAS="$SD/scripts/brief_advice.sh"   # finishing.md 의 참고 목록 펜스 둘이 부르는 스크립트
 
 repo="$T/repo"; mkdir -p "$repo/docs" && git -C "$repo" init -q
 doc="$repo/docs/a-design.md"; printf '# A\n' > "$doc"
@@ -216,6 +217,11 @@ probe_begin ac8-guarded
 for f in $GUARDED; do
   probe_want "$f" 0 "AC8: $(basename "$(dirname "$f")")/$(basename "$f") — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: $f — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
 done
+# 펜스에서 옮긴 스크립트는 파일 전체를 펜스 하나로 본다. 표지 확인 줄을 뺀 사본은 잡혀야 한다.
+{ echo '```bash'; cat "$BAS"; echo '```'; } > "$pf"
+probe_want "$pf" 0 "AC8: brief_advice.sh — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: brief_advice.sh — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
+{ echo '```bash'; grep -vF 'ledger_marker.py" check --dir' "$BAS"; echo '```'; } > "$pf"
+probe_want "$pf" 1 "AC8: brief_advice.sh — 확인 줄을 빼면 잡힌다" "AC8: brief_advice.sh — 확인 줄을 뺐는데 잡히지 않는다"
 probe_run ac8_scan_many
 # AC8 음성 프로브 — 하위 명령 이름 축 · 넘기기 축 · 읽을 수 없는 꼴 축이 각각 잡는다(엔진 밖 원장 쓰기 — cp · echo > — 는 AC17).
 probe_begin ac8
@@ -548,8 +554,8 @@ t = open(sys.argv[1], encoding="utf-8").read()
 a = t.find("응답을 `decide`·`fix`·`ask` 서브커맨드로 반영한다"); r = t.find("<!-- advice-display:begin -->")
 sys.exit(0 if 0 <= a < r else 1)
 PY
-finb="$(fence "$FIN" advice-ba)"
-printf '%s\n' "$finb" | tail -n 3 | grep -qF 'ledger_marker.py" release' && ok "AC8: finishing B-A 가 release 로 끝난다" || no "AC8: finishing B-A 해제 없음"
+fence "$FIN" advice-ba | tail -n 1 | grep -qxF 'bash "$SD/scripts/brief_advice.sh" list "$PAYLOAD"' && tail -n 3 "$BAS" | grep -qF 'ledger_marker.py" release' \
+  && ok "AC8: finishing B-A 가 release 로 끝난다" || no "AC8: finishing B-A 해제 없음"
 grep -qF 'ledger_marker.py" release' "$RB" && no "AC8: reviewing-brief 가 스스로 표지를 푼다(B-A 가 푼다)" || ok "AC8: reviewing-brief 는 표지를 풀지 않는다"
 
 # AC10 양의 짝 — 리뷰 진입 둘이 ledger_sweep.py 를 부른다.
@@ -789,7 +795,7 @@ for v in SRIN SRCX RBBU RBCX; do
   eval "x=\"\$$v\""; [ -n "$x" ] && ok "전제(T8 관문): 펜스 $v 를 뽑았다" || no "전제(T8 관문): 펜스 $v 가 비었다 — 아래 칸이 공허하다"
 done
 G_LINE='|| python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" ||'
-python3 -I - "$SR" "$RB" "$FIN" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(세 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
+python3 -I - "$SR" "$RB" "$FIN" "$BAS" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(네 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
 import re, sys
 der = re.compile(r'^\s*STATE_DIR="(?:\$\{STATE_DIR:-)?\$\(python3 "\$(SD|PR)/scripts/docreview_state\.py" state-dir-for ')
 bad = []; n = 0
@@ -844,6 +850,85 @@ $RBBU")"
 LP_RB="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$lpr/.claude/spec-distill" --doc "$lpr/docs/b-interview.md")"
 [ -d "$LP_RB" ] && ok "T8 관문 양성 대조(c): 링크가 없으면 reviewing-brief 번들 펜스가 원장 자리를 만든다" || no "T8 관문 양성 대조(c): 원장 자리가 없다: $o"
 assert_not_contains "$o" "엔진 상태 디렉토리 없음" "T8 관문 양성 대조(c): 링크가 없으면 엔진 자리 없음이 나지 않는다"
+
+# ── 참고 목록 스크립트 — brief_advice.sh list · all ──────────────────────────────
+# 경로에 빈칸 · 작은따옴표 · `$` 를 넣는다. 원장은 참고 셋과 계수가 있는 1라운드이고, audit 은 리뷰 결정 절이 있다.
+bad="$repo/docs/x y'z\$HOME"; mkdir -p "$bad"; bap="$bad/m-brief.md"; baa="$bad/m-brief.audit.md"
+printf '# M\n' > "$bap"; printf '# audit\n\n## 8. 리뷰 결정\n\n- 처음\n' > "$baa"
+BSD="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$repo/.claude/spec-distill" --doc "$bap")"; mkdir -p "$BSD"
+PYTHONPATH="$SD/scripts" python3 -c 'import sys, docreview_state as ds
+st = ds._empty(sys.argv[2], sys.argv[3]); st["round"] = 1; st["_body"] = "# x\n"
+st["rounds"] = {"1": {"open_lineages": [], "progress": 0, "route_report": {"advice_new": 3, "advice_repeat": 0, "mc_preexisting_new": 0}}}
+st["advice"] = {str(i): {"id": "F%d" % i, "round": 1, "layer": 1, "category": "overdesign", "anchor": "#a%d" % i, "summary": "참고 %d" % i,
+                         "replacement": None, "shown": False, "sunk": False} for i in (1, 2, 3)}
+ds.save_state(sys.argv[1], st)' "$BSD" "$bap" "$SD/references/docreview-profiles/brief.md"
+ba_sh() {   # ba_sh <sid> <인자…> → 스크립트 출력(표준 오류 포함), rc 는 스크립트의 rc
+  local sid="$1"; shift
+  ( cd "$repo" && CLAUDE_CODE_SESSION_ID="$sid" DEVBREW_SPEC_DISTILL_SESSION_ID="$sid" bash "$BAS" "$@" 2>&1 )
+}
+ba_sums() { cksum < "$BSD/docreview-state.md"; cksum < "$baa"; }
+sums0="$(ba_sums)"
+
+# 다른 세션의 표지 — 읽지도 쓰지도 않고 그 표지를 남긴다
+printf 'sess-pppp1111\n' > "$BSD/reviewing-by"
+o="$(ba_sh sess-qqqq2222 list "$bap")"
+assert_contains "$o" "다른 세션 것이다(rc 3)" "참고 목록: 다른 세션의 표지면 건너뛴다고 말한다"
+assert_not_contains "$o" "advice-list:" "참고 목록: 다른 세션의 표지면 목록을 내지 않는다"
+assert_eq "$(ba_sums)" "$sums0" "참고 목록: 다른 세션의 표지면 원장과 audit 이 그대로다"
+assert_eq "$(cat "$BSD/reviewing-by" 2>/dev/null)" "sess-pppp1111" "참고 목록: 다른 세션의 표지가 남아 있다"
+
+# 원장 폴더를 읽지 못함
+if [ "$(id -u)" -eq 0 ]; then echo "  SKIP: 참고 목록: 원장 폴더를 읽지 못함 — root 는 권한 000 도 읽는다"
+else
+  chmod 000 "$BSD"; o="$(ba_sh sess-qqqq2222 list "$bap")"; chmod 755 "$BSD"
+  assert_grep "$o" '참고\(advisory\) 목록 (없음|건너뜀)' "참고 목록: 원장 폴더를 읽지 못하면 없음이나 건너뜀 줄을 낸다"
+  assert_eq "$(ba_sums)" "$sums0" "참고 목록: 원장 폴더를 읽지 못하면 audit 과 원장이 그대로다"
+fi
+
+# 하위 명령 · 인자 오류 — 원장을 건드리지 않는다
+rm -f "$BSD/reviewing-by"; ls0="$(ls -A "$BSD")"
+for bargs in "" "show" "list" "all"; do   # 뒤의 둘은 경로가 없다
+  o="$(ba_sh sess-qqqq2222 $bargs)"; assert_eq "$?" "2" "참고 목록: 인자가 「${bargs}」 뿐이면 rc 2"
+done
+o="$(ba_sh sess-qqqq2222 show "$bap")"; assert_eq "$?" "2" "참고 목록: 모르는 하위 명령이면 경로가 있어도 rc 2"
+assert_eq "$(ba_sums) $(ls -A "$BSD")" "$sums0 $ls0" "참고 목록: 인자가 틀리면 원장 폴더와 audit 이 그대로다"
+
+# all — 읽기만 한다. finishing.md 의 펜스로 부른다
+BA_PH='<Step A.5 의 PAYLOAD 절대경로>'; BA_VAR='$BAP'   # 자리표를 환경 변수로 바꿔 경로 글자가 그대로 넘어가게 한다
+allf="$(bash_with "$FIN" 'brief_advice.sh" all "$PAYLOAD"')"; lstf="$(fence "$FIN" advice-ba)"
+case "$allf|$lstf" in *"$BA_PH"*"|"*"$BA_PH"*) ok "전제(참고 목록): 펜스 둘에 PAYLOAD 자리표가 있다" ;; *) no "전제(참고 목록): 펜스를 뽑지 못했거나 자리표가 없다 — 아래 칸이 공허하다" ;; esac
+ba_fence() {   # ba_fence <sid> <펜스 본문> → 자리표를 채워 돌린 출력
+  ( cd "$repo" && BAP="$bap" CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID="$1" DEVBREW_SPEC_DISTILL_SESSION_ID="$1" bash -c "${2//"$BA_PH"/$BA_VAR}" 2>&1 )
+}
+all_want="$(printf '%s
+' '참고 전부 3건' '- [overdesign] #a1 — 참고 1' '- [overdesign] #a2 — 참고 2' '- [overdesign] #a3 — 참고 3')"
+assert_eq "$(ba_fence sess-qqqq2222 "$allf")" "$all_want" "참고 전부: 첫 줄이 건수이고 항목을 모두 낸다"
+if [ "$(LC_ALL=ko_KR.eucKR locale charmap 2>/dev/null)" = "eucKR" ]; then   # bash 3.2 는 이 로캘에서 한글이 든 파일을 읽지 못할 때가 있다
+  assert_eq "$(LC_ALL=ko_KR.eucKR ba_sh sess-qqqq2222 all "$bap")" "$all_want" "참고 전부: EUC-KR 로캘에서도 같은 글을 낸다"
+else echo "  SKIP: 참고 전부: EUC-KR 로캘 — ko_KR.eucKR 로캘이 없다"; fi
+assert_eq "$(ba_sums) $(ls -A "$BSD")" "$sums0 $ls0" "참고 전부: 원장 폴더와 audit 을 바꾸지 않는다"
+
+# 앞 실행이 푼 표지가 없는 원장 — 새로 잡고, 쓰고, 끝에서 푼다
+printf 'sess-pppp1111
+' > "$BSD/last-session"
+o="$(ba_fence sess-qqqq2222 "$lstf")"
+assert_contains "$o" "advice-list: {" "참고 목록: 표지가 없으면 새로 잡아 목록을 낸다"
+assert_contains "$o" "참고(advisory) 3건" "참고 목록: 항목 셋을 보인다"
+[ -e "$BSD/reviewing-by" ] && no "참고 목록: 끝난 뒤 표지가 남았다" || ok "참고 목록: 끝난 뒤 표지가 없다"
+assert_eq "$(cat "$BSD/last-session" 2>/dev/null)" "sess-qqqq2222" "참고 목록: 표지를 잡았다 푼 세션이 이 세션이다"
+{ [ "$(cksum < "$baa")" != "$(printf '%s
+' "$sums0" | sed -n 2p)" ] && [ "$(cksum < "$BSD/docreview-state.md")" != "$(printf '%s
+' "$sums0" | sed -n 1p)" ]; }   && ok "참고 목록 양성 대조: 표지 주인이면 원장과 audit 에 쓴다" || no "참고 목록 양성 대조: 쓰지 않았다 — 위 「그대로다」 단언이 공허하다"
+
+# 표지를 풀지 못함 — 남은 표지를 풀었다고 하지 않는다
+if [ "$(id -u)" -eq 0 ]; then echo "  SKIP: 참고 목록: 표지를 풀지 못함 — root 는 쓰기 금지 폴더에도 쓴다"
+else
+  printf 'sess-qqqq2222
+' > "$BSD/reviewing-by"
+  chmod 555 "$BSD"; o="$(ba_sh sess-qqqq2222 list "$bap")"; rc=$?; chmod 755 "$BSD"
+  assert_eq "$rc $(cat "$BSD/reviewing-by")" "2 sess-qqqq2222" "참고 목록: 표지를 풀지 못하면 rc 2 이고 표지가 남아 있다"
+  assert_contains "$o" "표지 release 실패" "참고 목록: 표지를 풀지 못한 까닭을 낸다"
+fi
 
 # ── AC14 — 경로 대입 줄: 따옴표 · 명령 치환 · 역따옴표가 든 경로도 셸로 새지 않고 글자 그대로 넘어간다 ──────
 pa_fill() {   # pa_fill <변수> <값> → spec-review 「경로 대입 줄」 펜스를 그 변수 · 값으로 채운 것

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md shared/docreview/scripts/docreview_state.py
+# guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/brief_advice.sh shared/docreview/scripts/docreview_state.py
 #
 # 설계 2026-09-27-review-stopping-criterion AC11 — 절차서와 진입 자리의 문면이 참고(advisory) 목록의 한 번 표시 ·
 # 박제 절차를 싣고, 그 문면이 부르는 `advice` 서브커맨드의 플래그가 실재한다(`advice --help` 로 도출 — 손 목록 없음).
-# 자리별 필수 플래그: 절차서(계약) · spec-review = render · sink · log-file / finishing(brief Step B) = render ·
+# 자리별 필수 플래그: 절차서(계약) · spec-review = render · sink · log-file / brief_advice.sh(finishing 의 brief Step B 가 부른다) = render ·
 # log-file. reviewing-brief 는 부르지 않는다(brief 의 한 번 표시는 Step B 한 곳).
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
@@ -11,6 +11,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
   echo "plugins/spec-distill/skills/reviewing-brief/SKILL.md"
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
+  echo "plugins/spec-distill/scripts/brief_advice.sh"
   echo "shared/docreview/scripts/docreview_state.py"
   exit 0
 fi
@@ -36,7 +37,7 @@ check_site() {   # check_site <파일> <필수 플래그…>
 }
 check_site shared/docreview/references/reviewing-document.md --render --sink --log-file
 check_site plugins/spec-distill/skills/spec-review/SKILL.md --render --sink --log-file
-check_site plugins/spec-distill/skills/context-build/references/finishing.md --render --log-file
+check_site plugins/spec-distill/scripts/brief_advice.sh --render --log-file
 RB="$(cat "$REPO_ROOT/plugins/spec-distill/skills/reviewing-brief/SKILL.md")"
 assert_not_grep "$RB" "$CALL_RE" "reviewing-brief: advice 를 부르지 않는다 — brief 의 한 번 표시는 호출자 Step B 한 곳"
 assert_contains "$RB" "참고(advisory) 목록은 이 skill 이 보이지 않는다" "reviewing-brief: 참고 목록은 Step B 가 보인다고 말한다"
@@ -50,10 +51,12 @@ assert_not_contains "$FIN" "층 1(방향성) 결정은 라운드 게이트에서
 assert_contains "$FIN" "B-A 가 낸 것을 싣습니다" "finishing: B-2 가 B-A 의 산출(목록 · 박제 결과 또는 부재 · 실패 공시)을 싣는다"
 RSP="$REPO_ROOT/plugins/spec-distill/skills/spec-review/SKILL.md"
 FINP="$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing.md"
+BASP="$REPO_ROOT/plugins/spec-distill/scripts/brief_advice.sh"
 ADV_FENCE="$(awk '/<!-- advice-display:begin -->/{f=1} f; /<!-- advice-display:end -->/{f=0}' "$RSP")"
 assert_contains "$ADV_FENCE" 'elif [ ! -f "$spec_path" ]; then' "spec-review: 설계문서가 없으면 advice 를 부르지 않는다(박제 · 계수가 빈 파일을 만들지 않게)"
 BA="$(awk '/^#### B-A/{f=1;print;next} /^#### /{f=0} f' "$FINP")"
-assert_contains "$BA" 'echo "advice-list: $adv_list"' "finishing B-A: JSON 목록을 한 줄로 낸다(파일로 넘기지 않는다)"
+assert_contains "$BA" 'bash "$SD/scripts/brief_advice.sh" list "$PAYLOAD"' "finishing B-A: 참고 목록 스크립트를 부른다"
+assert_contains "$(cat "$BASP")" 'echo "advice-list: $adv_list"' "brief_advice.sh: JSON 목록을 한 줄로 낸다(파일로 넘기지 않는다)"
 assert_contains "$BA" "advice-list:\` 줄의 JSON" "finishing B-A: 박제는 그 줄의 JSON 을 읽는다"
 first_line() {   # first_line <파일> <고정 문자열> <이 줄 뒤에서> — 없으면 0
   awk -v n="$2" -v from="$3" 'NR>from && index($0,n){print NR; exit}' "$1" | grep . || echo 0
@@ -70,9 +73,11 @@ in_order "spec-review: 「미검증」 문단 → advice 펜스 → 2단계 질�
   "$(first_line "$RSP" '**「미검증」 라운드**' 0)" "$(first_line "$RSP" '<!-- advice-display:begin -->' 0)" \
   "$(first_line "$RSP" '**로드맵 에픽이면 — 이어 가는 게이트(선택지 셋), 같은 턴에 리더.**' 0)"
 BA_AT="$(first_line "$FINP" '#### B-A' 0)"
-in_order "finishing: B-A 가 B-1 앞이고, B-A 안에서 JSON → 표시 → 재게이트 순서다" \
-  "$BA_AT" "$(first_line "$FINP" 'advice-list --state-dir "$STATE_DIR" 2>&1' "$BA_AT")" \
-  "$(first_line "$FINP" '--log-file "$AUDIT" --render --where' "$BA_AT")" "$(first_line "$FINP" 'check_brief.py" gate "$PAYLOAD"' "$BA_AT")" \
+in_order "brief_advice.sh: JSON → 표시 순서다" \
+  "$(first_line "$BASP" 'advice-list --state-dir "$STATE_DIR" 2>&1' 0)" "$(first_line "$BASP" '--log-file "$AUDIT" --render --where' 0)"
+in_order "finishing: B-A 가 B-1 앞이고, B-A 안에서 목록 → 재게이트 순서다" \
+  "$BA_AT" "$(first_line "$FINP" 'brief_advice.sh" list "$PAYLOAD"' "$BA_AT")" \
+  "$(first_line "$FINP" 'check_brief.py" gate "$PAYLOAD"' "$BA_AT")" \
   "$(first_line "$FINP" '#### B-1' 0)"
 RD="$(cat "$REPO_ROOT/shared/docreview/references/reviewing-document.md")"
 assert_contains "$RD" "끝에서 한 번" "절차서: 참고 목록은 끝에서 한 번이다"

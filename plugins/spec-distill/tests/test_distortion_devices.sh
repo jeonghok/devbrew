@@ -92,9 +92,10 @@ hasnt "$FN" '모든 항목을 잠정(provisional)으로 둔다' "AC12(부재): �
 hasnt "$FN" '전 항목을 `provisional`로 강등' "AC12(부재): 자동 강등 문면이 없다"
 has   "$FN" '자동 강등은 없다' "AC12: 자동 강등이 없음을 말한다"
 BA="$(awk '/^#### B-A/{f=1;print;next} /^#### /{f=0} f' "$FN" | tr '\n' ' ' | tr -s ' ')"
-for lit in '접는 줄(`… 외 K건`)이 있으면' '「참고 전부 보기」' '「접은 채로 둔다」' 'python3 -I -X utf8 -c'; do
+for lit in '접는 줄(`… 외 K건`)이 있으면' '「참고 전부 보기」' '「접은 채로 둔다」' 'bash "$SD/scripts/brief_advice.sh" all "$PAYLOAD"'; do
   assert_contains "$BA" "$lit" "AC8(brief): B-A 블록에 「${lit}」 가 있다"
 done
+has   "$SD/scripts/brief_advice.sh" 'python3 -I -X utf8 -c' "AC8(brief): 참고 전부 보기가 부르는 스크립트의 인라인 파이썬이 격리돼 있다"
 has   "$FN" '§5 `위험 — 리뷰 참고` 줄은 같은 write 에서 지운다' "B-0: 위험 참고를 §3 으로 올리면 §5 줄을 지운다"
 hasnt "$FN" '방향 · overdesign(참고 축)은 라운드 게이트에 오지 않았습니다' "N1(부재): 방향이 참고 축이라는 B-2 문장이 없다"
 hasnt "$FN" '리뷰가 payload를 수정할 수 있습니다(§0·§2' "§2-4(부재): Step A.5 의 §0·§2 문장이 없다"
