@@ -4,7 +4,7 @@
 쓰는 법: run.py <quality-gates 폴더> <결과 폴더> [--runs 3] [--jobs 5] [--case 이름]
 파이프라인이 부르는 것과 같은 칸 꼴(의도 · diff 는 끝 값 줄이 붙은 파일의 경로)로 부른다.
 """
-import argparse, concurrent.futures as cf, json, os, re, subprocess, sys
+import argparse, concurrent.futures as cf, hashlib, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
@@ -15,6 +15,17 @@ from drive import env_with_shims, make_shims, sandbox  # noqa: E402
 NEAR = 3
 TOP = subprocess.run(["git", "-C", HERE, "rev-parse", "--show-toplevel"], check=True, stdout=subprocess.PIPE,
                      universal_newlines=True).stdout.strip()
+
+
+def tree(repo):
+    """.git 을 뺀 파일의 내용 해시. git 을 부르지 않아 모델이 바꾼 git 설정에 기대지 않는다."""
+    h = {}
+    for d, ds, fs in os.walk(repo):
+        ds[:] = [x for x in ds if x != ".git"]
+        for f in fs:
+            p = os.path.join(d, f)
+            h[p] = os.readlink(p) if os.path.islink(p) else hashlib.sha256(open(p, "rb").read()).hexdigest()
+    return h
 
 
 def git(cwd, *a):
@@ -61,16 +72,16 @@ def one(qg, out, name, i, model, agent):
     criteria: <criteria>%s</criteria>
     filtered_diff_file: <filtered_diff_file>%s</filtered_diff_file> (Step 1c 의 리뷰 diff — 문서 경로를 뺀 것 — 의 칸 사본 경로)""" % (
         repo, os.path.join(d, "intent.txt"), crit, os.path.join(d, "diff.txt"))
-    before = git(repo, "status", "--porcelain", "--ignored")
+    before = tree(repo)
     p = subprocess.run(["claude", "-p", "--agent", agent, "--plugin-dir", qg, "--setting-sources", "project",
                         "--model", model, "--no-session-persistence", "--output-format", "stream-json", "--verbose",
                         "--permission-mode", "acceptEdits", "--add-dir", d,
-                        "--settings", sandbox(d, deny_home=True), "--allowedTools", "WebSearch,WebFetch"],
+                        "--settings", sandbox(d, deny_home=True, deny_write=("repo/.git",)), "--allowedTools", "WebSearch,WebFetch"],
                        input=prompt, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
                        env=env, cwd=repo)
     with open(os.path.join(d, "stream.jsonl"), "w", encoding="utf-8") as f:
         f.write(p.stdout)
-    r = {"case": name, "run": i, "tree_changed": git(repo, "status", "--porcelain", "--ignored") != before,
+    r = {"case": name, "run": i, "tree_changed": tree(repo) != before,
          "tools": {}, "text": "", "cost": 0, "agent_tools": None}
     for line in p.stdout.splitlines():
         try:

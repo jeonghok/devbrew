@@ -17,10 +17,12 @@ BLOCKED = ["SendMessage", "ListAgents", "PushNotification", "RemoteTrigger",
            "CronCreate", "ScheduleWakeup", "SendToProject", "SendToProjectContext"]
 
 
-def sandbox(write_dir, deny_home=False):
+def sandbox(write_dir, deny_home=False, deny_write=()):
     """셸을 OS 샌드박스 안에서만 돌리는 설정. 쓰기는 write_dir 과 하니스의 임시 폴더만, 네트워크는 없음.
     웹을 읽는 agent 는 deny_home 으로 홈 폴더 읽기도 막는다 — 읽은 웹 글이 비밀값을 URL 에 싣게 할 수 있다."""
-    fs = {"allowWrite": [os.path.realpath(write_dir)]}
+    top = os.path.realpath(write_dir)
+    # shim 은 채점기도 PATH 로 쓰므로 실행 중인 모델이 바꾸면 안 된다
+    fs = {"allowWrite": [top], "denyWrite": [os.path.join(top, p) for p in ("shim",) + tuple(deny_write)]}
     if deny_home:
         fs["denyRead"] = ["~/"]
     return json.dumps({"sandbox": {"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
@@ -34,10 +36,13 @@ def allowed(tool, inp, write_dir, read_dirs):
     if tool == "Bash":
         return not inp.get("dangerouslyDisableSandbox")
     if tool in ("Write", "Edit", "NotebookEdit"):
-        return under(inp.get("file_path") or inp.get("notebook_path") or "/", [write_dir])
+        p = os.path.realpath(inp.get("file_path") or inp.get("notebook_path") or "/")
+        parts = os.path.relpath(p, os.path.realpath(write_dir)).lower().split(os.sep)
+        config = ".git" in parts or parts[0] == "shim" or parts[-1] in (".mcp.json", "settings.json", "settings.local.json")
+        return under(p, [write_dir]) and not config
     if tool in ("Read", "Grep", "Glob"):
         return under(inp.get("file_path") or inp.get("path") or write_dir + "/x", [write_dir] + read_dirs)
-    return tool in ("AskUserQuestion", "Skill", "EnterWorktree", "ExitWorktree", "WebSearch")
+    return tool in ("AskUserQuestion", "Skill", "EnterWorktree", "ExitWorktree")
 
 
 def env_with_shims(shim):
