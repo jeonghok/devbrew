@@ -70,7 +70,7 @@ dlines="$(printf '%s' "$directive" | wc -l | tr -d ' ')"
 # (예: bullet 문구가 바뀌면) `$directive` 가 비거나 짧아져 여기서 먼저
 # 드러난다 — c·d5 가 「문구 불일치」 같은 «틀린 원인»을 대신 찍기 전에.
 if [ "${dlines:-0}" -ge 2 ]; then
-  ok "d0 — 새 지시부 ${dlines}줄 확보 (앵커 유효)"
+  ok "d0 — 지시부 ${dlines}줄 확보 (앵커 유효)"
 else
   no "d0 — 지시부를 못 찾았다(${dlines}줄) — 앵커가 깨졌다, 아래 c·d5 판정 무의미"
 fi
