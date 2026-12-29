@@ -2192,40 +2192,74 @@ class DocLocks(unittest.TestCase):
         self.assertEqual(len(blocks), 2, blocks)
         with tempfile.TemporaryDirectory() as d:
             got, listed = Path(d, "got.txt"), Path(d, "list.txt")
-            Path(d, "there.sh").touch()
-            lines = "FAILED there.sh: 가: 나\nSKIPPED gone.sh: 다 — 까닭\n"
-            Path(d, "o").write_text("앞의 출력\n" + lines + "SUITE 커밋 x · Darwin · 파일 9 · 실패 1 · 건너뜀 1\n", encoding="utf-8")
-            Path(d, "e").write_text("알림: FAILED 아님\nrc 1\n", encoding="utf-8")
+            for name in ("B.sh", "a.sh"):
+                Path(d, name).touch()
+            # 정렬이 로캘을 따르면 B 와 a 의 차례가 바뀌어 두 기계의 체크섬이 어긋난다
+            locales = subprocess.run(["locale", "-a"], capture_output=True, encoding="utf-8").stdout.replace("utf8", "UTF-8").split()
+            locale = next((n for n in ("en_US.UTF-8", "C.UTF-8") if n in locales), "C")
+            on_err = "SKIPPED a.sh: 라 — 까닭\n"
+            lines = "FAILED B.sh: 가: 나\nFAILED a.sh: 마\nSKIPPED gone.sh: 다 — 까닭\n" + on_err
 
-            def run(text, **kv):
-                return subprocess.run(["bash", "-c", text], cwd=d, env=dict({k: v for k, v in env().items() if k != "SUITE_ONLY_FAILED_FILE"}, **kv),
-                                      capture_output=True, encoding="utf-8", check=True).stdout
+            def suite(failed, skipped):
+                return "SUITE 커밋 x · Darwin · 파일 9 · 실패 %d · 건너뜀 %d\n" % (failed, skipped)
+            Path(d, "o").write_text("앞의 출력\n" + lines.replace(on_err, "") + suite(2, 1), encoding="utf-8")
+            Path(d, "e").write_text("알림: FAILED 아님\n" + on_err + "rc 1\n", encoding="utf-8")
+
+            def run(text, ok=0, **kv):
+                p = subprocess.run(["bash", "-c", text], cwd=d, env=dict({k: v for k, v in env(LC_ALL=locale).items() if k != "SUITE_ONLY_FAILED_FILE"}, **kv),
+                                   capture_output=True, encoding="utf-8")
+                self.assertEqual(p.returncode, ok, p.stderr)
+                return p.stdout
             sums = set()   # 클라우드에 시킬 말 둘이 내는 LIST 줄 — 이 파일의 명령이 견주는 값과 꼴이 같아야 한다
-            for rel, out, err in (("plugins/cloud-build/skills/cloud-build/SKILL.md", "/tmp/suite.out", "/tmp/suite.err"),
-                                  ("tools/cloud-env/README.md", "/home/suite/suite.out", "/home/suite/suite.err")):
-                text = (PLUGIN.parent.parent / rel).read_text(encoding="utf-8")
+            skill = (PLUGIN.parent / "cloud-build/skills/cloud-build/SKILL.md").read_text(encoding="utf-8")
+            for text, out, err in ((skill, "/tmp/suite.out", "/tmp/suite.err"),
+                                   ((PLUGIN.parent.parent / "tools/cloud-env/README.md").read_text(encoding="utf-8"),
+                                    "/home/suite/suite.out", "/home/suite/suite.err")):
                 sums.add(run(re.search(r'^ +(echo "LIST .*)$', text, re.M).group(1).replace(out, "o").replace(err, "e")))
             self.assertEqual(len(sums), 1, sums)
             mark = sums.pop()
             make = blocks[0].replace("<결과 줄 파일>", str(got)).replace("<목록>", str(listed))
-            got.write_text("rc 1\n" + lines + mark, encoding="utf-8")
+            good = "rc 1\n" + lines + suite(2, 2) + mark
+            got.write_text(good, encoding="utf-8")
             self.assertEqual(run(make), mark + "없는 대상: gone.sh\n")
-            self.assertEqual(listed.read_text(encoding="utf-8"), "there.sh: 가: 나\ngone.sh: 다 — 까닭\n")
+            self.assertEqual(listed.read_text(encoding="utf-8"), "B.sh: 가: 나\na.sh: 마\ngone.sh: 다 — 까닭\na.sh: 라 — 까닭\n")
+            seen = re.search(r'^grep -Fx "LIST .*$', skill, re.M).group(0).replace("<결과 줄 파일>", str(got))   # 그 skill 의 5
+            self.assertEqual(run(seen), mark)
+            got.write_text(good.replace("FAILED a.sh: 마\n", ""), encoding="utf-8")
+            self.assertEqual(run(seen, ok=1), "")
             arg = re.search(r"--test-command '([^']+)'", blocks[1]).group(1)
             cmd = arg.replace("<목록>", str(listed)).replace("<테스트 명령>", "sh -c 'echo \"$SUITE_ONLY_FAILED_FILE\"'")
             self.assertEqual(run(cmd), "%s\n" % listed)
             self.assertEqual(run(cmd, SUITE_ONLY_FAILED_FILE="/tool/list"), "/tool/list\n")
             # 다른 목록으로 대조하면 클라우드에서 난 실패를 맥이 돌지 않는다
-            got.write_text("rc 1\n" + "FAILED there.sh: 가: 나\n" * 2 + mark, encoding="utf-8")
-            self.assertIn("목록이 다르다", run(make), "한 줄을 두 번 적고 다른 줄을 빠뜨렸다")
-            got.write_text("rc 0\nLIST 4294967295 0\n", encoding="utf-8")
+            for why, text, said in (
+                    ("한 줄을 두 번 적고 다른 줄을 빠뜨렸다", good.replace("FAILED a.sh: 마", "FAILED B.sh: 가: 나"), "목록이 다르다"),
+                    ("LIST 줄이 둘이다", good + "LIST 4294967295 0\n", "목록이 다르다"),
+                    ("실패 수가 다르다", good.replace("실패 2", "실패 3"), "수가 다르다"),
+                    ("건너뜀 수가 다르다", good.replace("건너뜀 2", "건너뜀 21"), "수가 다르다"),
+                    ("SUITE 줄이 없다", good.replace(suite(2, 2), ""), "수가 다르다"),
+                    ("SUITE 줄이 둘이다", good + suite(2, 2), "수가 다르다")):
+                with self.subTest(why):
+                    got.write_text(text, encoding="utf-8")
+                    other = {"수가 다르다": "목록이 다르다", "목록이 다르다": "수가 다르다"}[said]
+                    out = run(make)
+                    self.assertIn(said, out)
+                    self.assertNotIn(other, out)
+            got.write_text("rc 0\n" + suite(0, 0) + "LIST 4294967295 0\n", encoding="utf-8")
             self.assertEqual(run(make), "LIST 4294967295 0\n", "돌릴 것이 정말 없다")
-            listed.write_text("there.sh: 옛 목록\n", encoding="utf-8")
-            listed.chmod(0o444)
+            listed.unlink()
+            listed.mkdir()
+            got.write_text(good, encoding="utf-8")
             self.assertIn("목록이 다르다", run(make), "목록을 새로 쓰지 못했다")
-            listed.chmod(0o644)
+            listed.rmdir()
             got.unlink()
-            self.assertIn("목록이 다르다", run(make), "결과 줄 파일이 없다")
+            out = run(make)
+            self.assertIn("목록이 다르다", out, "결과 줄 파일이 없다")
+            self.assertIn("수가 다르다", out, "결과 줄 파일이 없다")
+
+    def test_merge_order_points_at_the_cloud_file(self):
+        """로드맵이 없는 세션은 이 줄로만 그 파일을 찾는다."""
+        self.assertIn("`<SD>/%s`" % CLOUD, doc("references/merge-order.md"))
 
     def test_role_docs_have_merge_prep_line(self):
         line = "- 머지 준비는 담당자에게 맡기고 결과 파일을 산출물과 대조한 뒤 보인다."
