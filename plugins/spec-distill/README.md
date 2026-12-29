@@ -10,7 +10,7 @@
 
 사용자가 부르는 진입 skill 은 일곱입니다.
 
-- `/intent-sync` — 요청이 아직 흐릿해서 방향부터 맞추고 싶을 때. 질문 라운드로 방향을 맞추고, 원문과 문답을 글자 그대로 담은 기록 파일(`<날짜>-<주제>-intent.md`)을 남겨 컨텍스트 쌓기로 넘깁니다. 질문 라운드는 mattpocock-skills 플러그인의 `grilling` skill 이 돕니다 — 설치는 아래 「Prerequisites」 에 있습니다.
+- `/intent-sync` — 요청이 아직 흐릿해서 방향부터 맞추고 싶을 때. 질문 라운드로 방향을 맞추고, 원문과 문답을 글자 그대로 담은 기록 파일(`<날짜>-<주제>-intent.md`)을 남겨 다음 단계로 넘깁니다. 새 워크트리는 묻지 않고 만들고, 로컬에만 있는 커밋이 거기서 빠질 때만 묻습니다. 작은 일이면 컨텍스트 쌓기를 거치지 않자고 제안할 수 있습니다. 질문 라운드는 mattpocock-skills 플러그인의 `grilling` skill 이 돕니다 — 설치는 아래 「Prerequisites」 에 있습니다.
 - `/context-build` — 요청을 질문과 조사로 다듬고 싶을 때(컨텍스트 쌓기). 그 결과를 정리한 문서(context brief)가 나옵니다.
 - `/roadmap-draft` — 나누기로 정한 brief 를 에픽 표와 로드맵으로 만들고 싶을 때. 로드맵 폴더가 나옵니다. 완전명은 `/spec-distill:roadmap-draft @<결과물 경로>` 입니다.
 - `/spec-review` — brainstorming 이 설계문서를 쓴 뒤 검토하고 싶을 때. 문서 리뷰 결과와 다음 단계를 고르는 질문이 나옵니다.
@@ -38,9 +38,9 @@
 /intent-sync ─→ [Phase 0] intent-sync — 의도 맞추기
                                        · grilling 확인 — 없으면 설치 명령을 알리고 멈춘다
                                        · 원문을 기록 파일에 남긴다 → 레포를 먼저 읽는다
-                                       · 질문 라운드 — mattpocock-skills:grilling + 규칙 넷(조사가 드는 결정은 넘긴다 · 추천의 대가와 근거 · 지금 필요한 것만 · 읽어서 아는 사실은 묻지 않는다)
+                                       · 질문 라운드 — mattpocock-skills:grilling + 규칙(왜 · 끝나는 조건 · 하면 안 되는 것 · 부딪히는 말은 끝까지 묻고 만드는 방법은 맡긴다 · 조사가 드는 결정은 넘긴다 · 추천의 대가와 근거 · 지금 필요한 것만 · 읽어서 아는 사실은 묻지 않는다)
                                                 · 라운드마다 문답을 기록에 덧붙인다(사용자의 글자는 고치거나 줄이지 않는다)
-                                       ▼ [끝 질문 — proceed 게이트] 이어서 컨텍스트 쌓기 · 수정 필요 · 멈춤  (다른 다음 단계를 제안하면 같은 질문 호출에 그 단계를 고르는 둘째 질문이 붙고 「이어서 컨텍스트 쌓기」 의 이름은 「이어서 다음 단계로」 가 된다)
+                                       ▼ [끝 질문 — proceed 게이트] 이어서 <고른 다음 단계> · 수정 필요 · 멈춤  (할 일 · 하면 안 되는 것 · 끝나는 조건을 짧게 보이고 일에 맞는 다음 단계를 함께 제안한다)
                                    기록 파일(type: intent-record) → docs/superpowers/intent/   ← 문서가 아니라 다음 단계 첫 입력이 가리키는 파일
                                        ▼ 다음 단계 첫 입력 = `/context-build @<기록 경로>` (진입 단계가 머리 포함 전문으로 풀어 컨텍스트 쌓기에 넘김)
 /context-build ─→ [0] Trivia escape ─→ [1] Context build (문제공간 stage)
@@ -92,7 +92,7 @@
 - **Compounding(brief 자리)** — 리뷰가 놓친 결함은 다음 리뷰가 잡도록 검사 기준 자체를 고쳐 쌓는다. brief 프로필(`references/docreview-profiles/brief.md`)의 충실도 범주 여섯(`layer_rubric.layer2`)이
   compounding substrate다. 리뷰가 놓친 결함류가 나오면 그 프로필과 페르소나를 편집하는 것이
   compounding 이벤트다(persona = 보안-민감 코드). codex 는 프로필을 받지 않으므로 이 편집으로 바뀌지 않는다.
-- **의도 맞추기 — 사용자의 글자를 고치지 않는다** — 의도 맞추기(`intent-sync`)는 줄여 쓴 글을 만들거나 리뷰하지 않고, 원문과 라운드마다 받은 답을 기록 파일(`type: intent-record`)에 글자 그대로 남긴다. 질문 라운드는 `mattpocock-skills:grilling` 이 돌고, 이 skill 은 규칙 넷(조사가 드는 결정은 뒤 단계로 넘긴다 · 추천마다 내주는 것과 근거를 밝힌다 · 지금 답이 필요한 것만 묻는다 · 읽어서 아는 사실은 묻지 않는다)을 얹는다. 기록에서 사용자의 말과 모델의 글(질문 · 추천 · 넘김 · 메모)은 절 제목 · 펜스 · 답 표시로 갈리고, 컨텍스트 쌓기가 그 꼴대로 읽는다(`skills/context-build/references/record-input.md`). 기록에 brief 첫 칸에 싣지 못할 줄(목록 머리가 S 와 숫자로 시작하는 줄 등)이 있으면 컨텍스트 쌓기가 들어설 때 걸러 고친다 — 모델의 글이면 모델이 고치고, 사용자의 글이면 바꿔 적을 말을 사용자에게 받아 그 줄만 바꾼다(사용자의 글자가 바뀌는 예외는 이것과 비밀값 가리기뿐이다). 옛 seed(`type: intent-seed`)로는 새 일을 시작하지 않고, 이미 시작한 일은 상태 파일로 이어 간다.
+- **의도 맞추기 — 사용자의 글자를 고치지 않는다** — 의도 맞추기(`intent-sync`)는 줄여 쓴 글을 만들거나 리뷰하지 않고, 원문과 라운드마다 받은 답을 기록 파일(`type: intent-record`)에 글자 그대로 남긴다. 질문 라운드는 `mattpocock-skills:grilling` 이 돌고, 이 skill 은 규칙(왜 · 끝나는 조건 · 하면 안 되는 것 · 부딪히는 말은 끝까지 묻고 만드는 방법은 맡긴다 · 조사가 드는 결정은 뒤 단계로 넘긴다 · 추천마다 내주는 것과 근거를 밝힌다 · 지금 답이 필요한 것만 묻는다 · 읽어서 아는 사실은 묻지 않는다)을 얹는다. 기록에서 사용자의 말과 모델의 글(요약 · 질문 · 추천 · 넘김 · 메모)은 절 제목 · 펜스 · 답 표시로 갈리고, 컨텍스트 쌓기가 그 꼴대로 읽는다(`skills/context-build/references/record-input.md`). 기록에 brief 첫 칸에 싣지 못할 줄(목록 머리가 S 와 숫자로 시작하는 줄 등)이 있으면 컨텍스트 쌓기가 들어설 때 걸러 고친다 — 모델의 글이면 모델이 고치고, 사용자의 글이면 바꿔 적을 말을 사용자에게 받아 그 줄만 바꾼다(사용자의 글자가 바뀌는 예외는 이것과 비밀값 가리기뿐이다). 옛 seed(`type: intent-seed`)로는 새 일을 시작하지 않고, 이미 시작한 일은 상태 파일로 이어 간다.
 - **「공시와 차단은 다른 술어」 — 리뷰되지 않은 라운드** — 리뷰가 제대로 돌지 못한 라운드는 «통과» 처럼 보이지 않게 그 사실을 맨 앞에 알리되, 알린다고 해서 모두 진행을 막지는 않는다. 엔진이 critic 사망 두 번 · `finalize` 실패 · 라우팅 보고서가 없는 라운드를 결정론으로 알고 게이트 요약에 싣는다(`unverified` · `approval_label` · `round_reviewed` · `unreviewed_reason`). 「미검증」(critic 사망 · `finalize` 실패)은 승인 게이트를 그 라벨로 연다. 「미검증」이 아닌 `unrouted` 는 공시만 한다: 게이트 첫 줄이 「이상 없음」·「경고 없음」일 수 없고 「다음:」 줄에 꼬리가 붙는다. brief 자리는 같은 값을 Step B 로 싣고, 엔진 밖의 강등(진입 게이트 강등 · 번들 위생 미달 등)은 state 의 `brief_review_degradations` 원장으로 함께 싣는다 — 돌지 못한 검사가 통과한 검사로 집계되지 않는다.
 - **문서 리뷰 엔진** — 문서 리뷰 자리(design doc · brief)가 같은 공용 엔진 `shared/docreview/` 를 쓴다. 처분(decide·ask·fix·defer·drop)이 finding 의 수신자를 정하고, 회귀는 편집 범위·얼림·보호 부류로 막는다. 한 번 보호된 절은 다른 절 밑으로 밀려나도 보호가 이어지고 이후 변경마다 다시 묻는다. 보호된 절의 제목을 바꾸거나 절을 지우면 그 바꿈을 보호 절의 변경으로 묻는다. 엔진 값이 허용 범위를 넘으면 라운드를 시작하지 않고, 불변 절의 「추가만」 면제는 새 목록 항목(`- `)을 더할 때만 받으며, 닫힌 리뷰의 결정 기록 끝에 손으로 쓴 줄은 기록으로 읽고, 원장 쓰기 순서 락은 절차 산문까지 본다. 집행은 `shared/tests/test_docreview_*.sh` + 변이 매트릭스.
 - **「판정기가 항목을 버리면 센다」 + fail-closed** — 엔진은 항목을 조용히 버리지 않고 검사를 열린 채 통과시키지 않는다. 승인 차단은 역방향 스캔이 아니라 **전방 포인터**(`superseded_by`)로 판정하고, 소비되지 못한 재상승 예약·어휘 밖 재비판 verdict·`same_as` 허상 타겟은 버리지 않고 `reraise_unconsumed`/`coerced` 로 **센다**. 영구 차단에는 사용자 탈출구를 주되 「보류」는 거부한다 — 재상승 후속에도 같은 가드가 걸리고(제안하는 선택지와 받아주는 선택지가 한 함수에서 나온다), 후속은 원본의 `kind`·`prev_hash` 를 물려받아 원복 의무가 강등되지 않는다. `escalated` 예약도 재상승 예약과 같은 누적·dedup·계수 규칙을 따르고, 상태 축의 정본 표(`is_open`·`gate_summary`·`render_gate` 를 한 표에서 도출)가 «막는 집합 ⊆ 그리는 집합»을 구조로 보장한다. 집행: 실제 `fin.json`+state 골든 동치(`shared/tests/test_docreview_golden.sh`) · 단언 수까지 대조하는 전수 스위트 · 셀마다 diff 규모를 선언해 앵커 소실을 계측기 고장으로 잡는 변이 매트릭스.
@@ -149,7 +149,7 @@
 
 - **Self-approval** — writer/reviewer 물리적 분리 (frontmatter scoping).
 - **Polite stop** — **정본은 `references/proceed-gate.md`**. proceed 게이트(spec-review 의 `## 게이트` 절 · context-build 종료 Step B · intent-sync 의 끝 질문)가 그 파일의 골격·두 가드·예외 경로를 공유하며, 각 skill 은 자기 어휘(옵션 라벨 · 다음 단계 줄 · 고유 스텝)만 인라인으로 갖는다. 아래는 그 계약의 **요약**이지 별개 저술이 아니다 — 계약이 바뀌면 정본을 고치고 여기를 따라 고친다. 다음 단계 추천은 hook(텍스트 주입만 가능)이 아니라 `AskUserQuestion` proceed 게이트로 전한다 — 사용자가 redirect 가능한 approval gate다. approve tail = proceed 게이트(AskUserQuestion) → 미커밋 확인(`spec-review` `## 게이트` 의 리터럴 펜스 — 미커밋이거나 git 이 확인에 실패하면 advisory 만 내고 아무것도 기록하지 않는다). 게이트를 skip한 narrate-only 종료 금지. 넘김 게이트는 모두 이어 가는 게이트 하나다 — 「이어서 <다음 단계>」 · 「수정 필요」 · 「멈춤」 이고, 승인하면 고유 단계를 마친 뒤 같은 턴에 다음 skill 을 부른다. 부르지 못하면 사유 · 다음 단계 줄 · 위치를 보이고 끝낸다. 「이어서」 를 승인하고 다음 skill 을 부르지 않은 채 요약만 하고 끝내는 것이 polite stop 이다. context-build Step B 도 같은 셋이다(하나짜리 brief 에서 이어 가는 갈래의 이름은 「확정하고 이어서 리더 — 로드맵 PR 머지까지」, 리더를 쓸 수 없는 레포면 「확정하고 이어서 brainstorming」 — 둘째 질문이 붙으면 「확정하고 이어서 다음 단계로」). 기타 칸에 「/new 후」 를 적으면 고유 단계를 마친 뒤 `/new` 와 다음 단계 줄을 두 줄로 보이고 턴을 끝낸다 — 명령 노출 뒤 같은 턴에 다음 단계로 직진하는 것(가드 2 「명령 노출 뒤 조기 진행 금지」)도 게이트 우회의 대칭 실패로 금지. 다음 단계 줄은 `@<brief 절대경로>` 로 시작해 새 세션이 brief 를 붙여 읽는다(정본 `## 다음 단계 명령`) — 전용 handoff 스크립트를 호출하지 않음(brief는 막 검증됨). 리더로 넘기는 일이면 다음 단계 줄은 `/spec-distill:epic-conductor <로드맵 절대경로>` 다. 「여기서 계속」 은 「이어서」 로 읽는다 — 그 갈래의 이름이 로드맵 PR 의 머지까지 밝히는 게이트에서는 이어 가되 그 머지는 묻는다.
-- **Trivia ceremony** — `/context-build` first-step trivia escape (한 문장 기준 · 예시 다섯, 정본 `references/trivia-escape.md` — `/intent-sync` 도 가리킨다).
+- **Trivia ceremony** — `/context-build` first-step trivia escape (한 문장 기준 · 예시 다섯, 정본 `references/trivia-escape.md`).
 - **Subagent spray** — `plugins/spec-distill/agents/` 10종(doc-critic·doc-critic-web·doc-recritic·steelman-builder·coverage-mapper·blind-spot-prober·repo-researcher·open-researcher·saturation-judge·integration-reviewer). 리더(`epic-conductor`)는 fan-out 앞에 규모(남은 에픽 · agent 약 · 순서 · 리뷰 라운드 상한 · 상한 없는 부분)를 보이고 진행한다 — 지출 승인을 묻지 않는다. 상한이 선언된 것: 조사 subagent 는 조사 호출 상한 하나(기본 60, 사용자 연장) · 문서 리뷰 엔진의 탐지 dispatch 는 라운드당 한 번(critic 사망이면 재dispatch 1회)이고 라운드 수는 재리뷰 상한(기본 2)이 막는다(spec-review · reviewing-brief).
 - **`steelman-builder` 의심 게이트** — 의심 방향에 대해 builder 가 원안·대안 **양쪽**의 최강 케이스를 사용자 goal 기준으로 쓰고 근거가 핵심 전제에 닿는지 판정한다. 재검토를 여는 열쇠는 전제 충돌 하나 — 그 외 근거는 원안 강화·경계 다듬기에 쓴다. 판정 어휘 유지/보완/전환/보류(kept/refined/switched/deferred), 선택은 사용자.
 - **Unbounded autonomy** — 재리뷰 상한(기본 2) (정본은 `shared/docreview/references/reviewing-document.md` 한 줄이고, 상한 뒤의 라운드는 승인 게이트에서 사용자가 연다), 조사 호출 상한(기본 60) · 포화 판정 상한(기본 5) · 본체의 반복 감지(같은 빈 곳이면 사용자에게).
@@ -406,7 +406,7 @@ state_branch: 켬
 | `DEVBREW_SPEC_DISTILL_DISABLE` | spec-distill 전체 | 은퇴 | Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다 |
 | `DEVBREW_SPEC_DISTILL_DISABLE_RECRITIC` | 문서 리뷰의 재비판 | 은퇴 | 없음 — 작은 일에서 건너뛰는 것은 모델 판단이 이유를 적고 한다 |
 | `DEVBREW_SPEC_DISTILL_DISABLE_BRIEF_REVIEW` | brief 리뷰 | 은퇴 | 없음 — 첫 검토는 늘 돈다. 작은 일에서 재비판 · codex 를 건너뛰는 것은 모델 판단이 이유를 적고 한다 |
-| `DEVBREW_SPEC_DISTILL_DISABLE_WORKTREE` | intent-sync 의 워크트리 질문 | 은퇴 | 질문에 「아니오」 로 답한다 |
+| `DEVBREW_SPEC_DISTILL_DISABLE_WORKTREE` | intent-sync 의 워크트리 만들기 | 은퇴 | 부를 때 워크트리를 만들지 말라고 적는다 |
 | `DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:review-entry` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:statusline` | 상태줄과 로드맵 지도 | 은퇴 | 상태줄 설정을 지운다 |

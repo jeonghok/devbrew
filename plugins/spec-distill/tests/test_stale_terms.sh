@@ -424,8 +424,7 @@ done
 ac9_opts=(
   '1|references/proceed-gate.md|「이어서 <다음 단계>」 · 「수정 필요」'
   '1|references/proceed-gate.md|「이어서 다음 단계로」'
-  '1|skills/intent-sync/SKILL.md|「이어서 컨텍스트 쌓기」 · 「수정 필요」'
-  '1|skills/intent-sync/SKILL.md|「이어서」 갈래(「이어서 다음 단계로」)는 특정 단계를 가리키지 않는다'
+  '1|skills/intent-sync/SKILL.md|- 「이어서 컨텍스트 쌓기」 — '
   '1|skills/context-build/references/finishing.md|「확정하고 끝낸다」 대신 「확정하고 이어서 로드맵 잡기」 를 둔다'
   '1|skills/context-build/references/finishing.md|「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 계획 작성」 · 「수정 필요」'

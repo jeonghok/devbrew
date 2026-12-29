@@ -18,8 +18,7 @@ fi
 S="$SD/skills/intent-sync/SKILL.md"
 [ -f "$S" ] || { no "skill 파일이 없다: $S"; finish; exit $?; }
 has() { grep -qF -- "$1" "$S" && ok "$2" || no "$2"; }
-# 새로 쓴 글 — 워크트리 절만 뺀다. 그 절에 걷힘 낱말(「앞선다」)이 앞 판 그대로 남아 있다.
-# 진입 단계 등 앞 판 글자를 그대로 둔 다른 절은 걷힘 낱말이 없어 범위에 둔다.
+# 걷힘 낱말을 찾는 범위 — 워크트리 절만 뺀다.
 newtext() { awk '/^## 워크트리 — 진입 직후/{w=1;next} w&&/^## /{w=0} !w' "$S"; }
 lacks() { newtext | grep -qF -- "$1" && no "$2" || ok "$2"; }
 # 규칙 절 — `## 질문 라운드와 끝` 에서 다음 `## ` 제목이나 표지 앞까지
@@ -68,9 +67,9 @@ in_sec '## 걸음 3' '읽어서 알 수 있는 사실은 사용자에게 묻지 
 in_sec '## 걸음 4' 'Skill 도구로 `mattpocock-skills:grilling` 을 부르고' "걸음 4: Skill 도구로 grilling 을 부른다"
 in_sec '## 걸음 5' '기본 브랜치 · detached HEAD 가 아닌 브랜치 위면 커밋합니다' "끝: 기본 브랜치 · detached HEAD 가 아닌 브랜치 위면 기록을 커밋한다(걸음 5 — #467 의 기준)"
 has '추천 수락은 사용자가 고른 모델 문장이다' "끝: 다른 단계에 읽는 법을 내용으로 싣는다"
-assert_eq "$(grep -c '^```bash$' "$S")" "6" "셸 블록이 여섯이다"
+assert_eq "$(grep -c '^```bash$' "$S")" "5" "셸 블록이 다섯이다"
 # 걷어 낸 것 — 위의 「있다」 들이 짝이다. 범위가 새로 쓴 글을 실제로 덮는지 먼저 본다.
-{ newtext | grep -q '^## 걸음 5' && newtext | grep -q '^## 진입 단계' && ! newtext | grep -qF 'LOCAL_ONLY_NOTE'; } \
+{ newtext | grep -q '^## 걸음 5' && newtext | grep -q '^## 진입 단계' && ! newtext | grep -qF 'intent_worktree_check.sh' && grep -qF 'intent_worktree_check.sh' "$S"; } \
   && ok "걷힘 범위(양성 대조): 새로 쓴 글을 읽고 워크트리 절만 뺐다" || no "걷힘 범위가 어긋난다 — 아래 단언이 공허하다"
 for w in 'check_seed' 'seed_provenance' 'build_seed_inline_blob' 'seed_edit_' 'docreview' 'degrade' '풀이 확인' '덜어 낸 것' '앞선다'; do lacks "$w" "걷힘: ${w}"; done
 
