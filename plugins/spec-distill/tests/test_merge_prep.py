@@ -2258,8 +2258,8 @@ class DocLocks(unittest.TestCase):
             self.assertIn("수가 다르다", out, "결과 줄 파일이 없다")
 
     def test_merge_order_points_at_the_cloud_file(self):
-        """로드맵이 없는 세션은 이 줄로만 그 파일을 찾는다."""
-        self.assertIn("`<SD>/%s`" % CLOUD, doc("references/merge-order.md"))
+        """로드맵이 없는 세션은 머리말의 줄로만 그 파일을 찾는다. 뒤 절들도 그 파일을 대니 머리말만 본다."""
+        self.assertIn("`<SD>/%s`" % CLOUD, doc("references/merge-order.md").split("\n## ")[0])
 
     def test_role_docs_have_merge_prep_line(self):
         line = "- 머지 준비는 담당자에게 맡기고 결과 파일을 산출물과 대조한 뒤 보인다."
