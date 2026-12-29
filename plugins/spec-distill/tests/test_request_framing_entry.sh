@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/skills/intent-sync/SKILL.md
 #
-# `intent-sync` skill 의 `## 진입 단계` 가 자기 책임을 실제로 담고 있는가 — kill switch · `/intent-sync` 명령 파일의 부재.
+# `intent-sync` skill 의 `## 진입 단계` 가 자기 책임을 실제로 담고 있는가 — 빈 요청의 주제 질문. `/intent-sync` 명령 파일이 없는 것과
+# 메모 · 워크트리 · 끝 절의 규칙 몇도 본다.
 # 가벼운 일의 다섯 패턴을 이 파일에 복제하지 않았는지도 본다(정본은 `references/trivia-escape.md`).
 #
 # ── 이 락이 재지 «못하는» 것 ───────────────────────────────────────────────

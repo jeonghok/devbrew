@@ -134,7 +134,8 @@ from test_finishing_block_scope import bash_fences
 GET = 'repo_defaults.py" get '
 assign_rx = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)="\$\(.*repo_defaults\.py" get [^)]*\)" \|\| \1=""\s*$')
 add_rx = re.compile(r"git( -C \S+)? add --")
-# 판정은 줄의 첫 명령이다 — 앞에 올 수 있는 것은 「그 변수가 비면 건너뛴다」 와 nosrc 뿐이라 돌지 않는 갈래에 넣은 판정은 세지 않는다
+# 판정은 줄의 첫 명령이다 — 앞에 올 수 있는 것은 「그 변수가 비면 건너뛴다」 와 nosrc 뿐이라 한 줄로 적은 돌지 않는 갈래
+# (`if false; then …`)의 판정은 세지 않는다. 여러 줄로 나눈 갈래 안의 판정은 가려내지 못한다
 judge_rx = re.compile(r'^\s*(?:\[ -z "\$\w+" \] \|\| )?(?:nosrc )?python3 "[^"]*repo_defaults\.py" (?:check-path|roadmap-check) ')
 judged_rx = re.compile(r'repo_defaults\.py" (check-path (\w+)|roadmap-check) "\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"')
 EXIT = r'\|\|.*\bexit\b'
