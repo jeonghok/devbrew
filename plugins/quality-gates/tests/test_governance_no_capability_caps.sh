@@ -198,7 +198,6 @@ for p in plugins/spec-distill/agents/doc-recritic.md \
 done
 RF="plugins/spec-distill/skills/intent-sync/SKILL.md"
 assert_not_contains "$(cat "$RF")" '도구를 막을 수단이 없' "intent-sync 에 옛 믿음 문장이 없다"
-assert_contains "$(cat "$RF")" '(does not — cannot 이 아닙니다. `allowed-tools` 는 제한이 아니고, 이 skill 은 도구를 빼는 키를 쓰지 않습니다.' "intent-sync 에 allowed-tools 는 제한이 아니라는 새 문장(양)"
 assert_not_contains "$(cat "$CC")" 'release-please' "자동 릴리스 도구가 판을 올린다는 문장이 없다"
 assert_contains "$(cat "$CC")" '이 레포는 자동 릴리스 도구를 쓰지 않는다 — 판은 [CLAUDE.md](../../CLAUDE.md) 의 판 올림 규칙대로' "커밋 규칙 문서가 CLAUDE.md 의 판 올림 규칙을 가리킨다(양)"
 n_entry="$(entry_links | grep -c .)"

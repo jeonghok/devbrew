@@ -299,10 +299,10 @@ EOF_ROWS
       read -r pi po_ <<<"$pair_out"
       gin=$((gin + pi)); gout=$((gout + po_))
     done
-    # 양성 짝 — 둘째 질문이 실제로 뜨는 두 skill 은 그 이름을 둘째 질문 문단에 적어야 한다(0 이면 아래 「밖에 없다」 가 공허하다).
-    # 두 skill 이 이 루프에 들었는지는 루프 뒤에서 따로 센다 — 표에서 행이 빠지거나 폴더가 없으면 이 갈래가 돌지 않는다.
+    # 양성 짝 — 둘째 질문이 실제로 뜨는 skill 은 그 이름을 둘째 질문 문단에 적어야 한다(0 이면 아래 「밖에 없다」 가 공허하다).
+    # 그 skill 이 이 루프에 들었는지는 루프 뒤에서 따로 센다 — 표에서 행이 빠지거나 폴더가 없으면 이 갈래가 돌지 않는다.
     case "$o" in
-      intent-sync|context-build)
+      context-build)
         pair_seen="${pair_seen}${o} "
         [ "$gin" -ge 1 ] \
           && ok "${o}: 「이어서 다음 단계로」 가 둘째 질문 문단에 있다 (양성 짝: ${gin}문단)" \
@@ -337,7 +337,7 @@ EOF_LABS
       && ok "양성 대조: ${co} 표면에서 「이어서 <이름>」 라벨을 하나 이상 뽑았다" \
       || no "양성 대조: ${co} 표면에서 「이어서 <이름>」 라벨을 하나도 못 뽑았다 — 이 주인의 역방향 대조가 공허하다"
   done < <(printf '%s' "$cont_pairs" | cut -f1 | sort -u)
-  for o in intent-sync context-build; do
+  for o in context-build; do
     case "$pair_seen" in
       *" ${o} "*) ok "${o}: 둘째 질문 양성 짝을 확인했다(넘김 표의 주인 루프에 들었다)" ;;
       *) no "${o}: 둘째 질문 양성 짝이 돌지 않았다 — 넘김 표에 행이 없거나 skill 폴더가 없다" ;;

@@ -33,7 +33,7 @@ SKILL 진입 단계 3.6 펜스의 마지막 줄이 판결이다(`REJECT` 는 SKI
 ### 처음 만들 때
 
 판결이 `NEW` 면 상태 파일을 만들기 직전에 `worktree-entry.md` 를 읽고 따른다 — 기본 브랜치나 detached HEAD 위면 워크트리를 한 번 묻는다.
-의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 `worktree-entry.md` 를 따르지 않는다 — 워크트리를 물을지는 의도 맞추기가 이미 정했다. 기록으로 시작했는지는 판결 줄(또는 그 stderr 줄)의 `record=` 나 풀린 입력 머리의 `type: intent-record` 로 안다.
+의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 `worktree-entry.md` 를 따르지 않는다 — 워크트리를 만들지는 의도 맞추기가 이미 정했다. 기록으로 시작했는지는 판결 줄(또는 그 stderr 줄)의 `record=` 나 풀린 입력 머리의 `type: intent-record` 로 안다.
 워크트리로 들어갔으면 아래 경로 펜스(`state_path.py context-state`)는 워크트리 안에서 돌고, 만든 직후 그 파일의 「만들고 시작」 4 대로 이어 가는 줄을 보인다.
 
 frontmatter 첫 두 키:
