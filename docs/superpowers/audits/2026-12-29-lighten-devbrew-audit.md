@@ -103,10 +103,26 @@
 
 ## 차례
 
-- 파일을 고치는 일은 모든 묶음이 PR #601 뒤에 시작한다. #601 이 진입 skill 아홉(quality-gates 의 둘 포함), `context-build/references/finishing.md`, `doc-critic`, `docs/plugin-authoring.md`, `test_security_reviewer_persona.sh`, `test_agent_frontmatter_keys.sh` 를 고친다. 그 전에는 설계와 견줄 사례 만들기를 한다.
-- `reviewing-brief/SKILL.md` 는 skill 크기 로드맵의 `feature/front-stage-compaction` 과 맞춘다.
-- `references/conductor-dispatch.md` 는 정비 로드맵 E7 뒤에(#584 다음), 두 플러그인 README 는 E9 와 차례를 맞춰 고친다.
-- `integration-reviewer` 는 지휘 맥락 경제 세션의 다음 PR 과, `doc-critic` 두 파일은 이슈 정리 세션의 #559 와 겹친다. 고치기 전에 그 세션에 묻는다.
+각 세션이 2026-12-29 에 알려 준 것이다. 시작할 때 `gh pr list` 와 그 브랜치에서 다시 확인한다.
+
+| 묶음 | 기다릴 것 |
+|---|---|
+| 1 intent-sync | PR #601. 이슈 정리 세션의 첫 PR 이 `record_source.py` 와 테스트 넷(`test_intent_sync_wrap.sh` · `test_intent_sync_blocks.sh` · `test_request_framing_entry.sh` · `test_framing_raw_source.sh`)을 고치니 차례를 맞춘다 |
+| 2 · 4 · 5 의 quality-gates 쪽 | #601 과 skill 크기 로드맵 E5 첫 PR(`feature/quality-pipeline-compaction`) |
+| 3 조사 agent | #601 과 skill 크기 로드맵 E3 첫 PR(`feature/front-stage-compaction`) |
+| 5 의 문서 리뷰 셋 | #601, 이슈 정리 세션의 PR 2(#559 의 4번), skill 크기 로드맵 E4(문서 리뷰 나누기)와 맞춘다 |
+| 5 의 `integration-reviewer` | 지휘 맥락 경제 E6 둘째 PR 이 먼저다. 늦어지면 그 세션에 알리고 앞서도 된다. 그 PR 이 더하는 8번 이음매를 남긴다 |
+| `references/conductor-dispatch.md` 12번째 줄 | #584, 정비 로드맵 E7, skill 크기 로드맵 E6 |
+| 두 플러그인 README | 정비 로드맵 E9 |
+
+기다리는 동안에는 설계와 견줄 사례 만들기를 한다.
+
+- 옮겨지는 자리: E3 첫 PR 뒤 조사 agent 를 띄우는 곳은 `references/research.md` · `steelman.md` · `saturation.md` 와 새 `scripts/research_prep.sh` 다. `finishing.md` 는 셋으로 나뉜다. E5 첫 PR 뒤 리뷰어를 띄우는 곳은 `references/reviewers.md` · `judgment.md` 다.
+- 도구 제한을 풀면 틀린 말이 되는 글이 더 있다: quality-pipeline 의 `SKILL.md` 「read-only (tools: Read, Grep, Glob)」, `reviewers.md` 의 「읽기 전용 리뷰 agent」, quality-gates README 두 곳.
+- intent-sync 의 긴 셸을 스크립트로 옮기는 것은 묶음 1 이 맡는다. skill 크기 로드맵은 뺐다. 방법은 `feature/front-stage-compaction` 의 `docs/superpowers/specs/2026-12-25-front-stage-compaction-design.md` 를 참고한다.
+- `test_law2_prose.sh` 는 지휘 맥락 경제 PR 이 HANDBOOK 검사를 더한다. 지운다면 그 검사도 없어진다고 승인 표에 적는다.
+- `test_agent_tools_lock_differential.sh` 를 지우면 이슈 정리 세션에 알린다(#594 의 작은 것 6).
+- 고치는 세션이 정해지면 skill 크기 로드맵 세션에 어느 창인지 알린다.
 
 ## skill 을 agent 에 싣는 방법 — 확인한 것
 
