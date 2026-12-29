@@ -359,7 +359,8 @@ for ent in raw:
     except (OSError, UnicodeDecodeError): skipped_decode += 1; continue
     if rd_:
         txt, nsub = re.subn(r"<!-- switches:begin -->.*?<!-- switches:end -->", "", txt, flags=re.S)   # 끄기 변수 표 표지 안은 표가 맡는다(절 C) — 밖 본문만 코퍼스다
-        if nsub != 1: no(f + " 표지 쌍이 %d 개다 — 정확히 한 쌍이어야 표 밖 본문을 가른다" % nsub); continue
+        want_n = 1 if os.path.exists(os.path.join(root, os.path.dirname(f), "switches.md")) else 0   # 끄기 변수 표가 없는 플러그인은 표지도 없다 — README 전체가 코퍼스다
+        if nsub != want_n: no(f + " 표지 쌍이 %d 개다 — %d 쌍이어야 표 밖 본문을 가른다" % (nsub, want_n)); continue
     branches.add("plugins/" + plug.group(1) if plug else ("shared" if sh else ("tools" if tl else ("README 산문" if rd_ else "docs/git-workflow"))))
     corpus.append((f, txt))
 if len(corpus) > 50 and len(ret) >= 24: ok("코퍼스 %d 파일(디코드 못 해 뺀 파일 %d 개) · 은퇴 이름 %d 개(별칭 포함)를 도출했다" % (len(corpus), skipped_decode, len(ret)))

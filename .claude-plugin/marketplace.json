@@ -6,7 +6,8 @@
     "name": "jeonghokim"
   },
   "renames": {
-    "project-init": null
+    "project-init": null,
+    "cloud-suite": "cloud-build"
   },
   "plugins": [
     {
@@ -19,6 +20,12 @@
       "name": "spec-distill",
       "description": "Turns a rough request into a ready-to-plan design: a short context-building round (with web research and a devil's-advocate check) writes a brief for brainstorming, and each design doc gets an independent reviewer that cannot edit it.",
       "source": "./plugins/spec-distill",
+      "category": "development"
+    },
+    {
+      "name": "cloud-build",
+      "description": "Runs a repository's full test suite in a Claude cloud session instead of on your machine, then brings back which tests failed or were skipped so that only those need to run locally. Each run starts one new cloud session, uploads all local branches, and uses your subscription.",
+      "source": "./plugins/cloud-build",
       "category": "development"
     }
   ]
