@@ -1,11 +1,12 @@
 """`merge_pr.py <PR> --bump …` 가 도중에 실패하거나 다른 PR 이 끼어들었을 때. 임시 원격과 가짜 gh · ssh 로 돌린다."""
 import glob
 import os
+import shutil
 import subprocess
 import time
 import unittest
 
-from release_fixture import CL_P, CL_Q, PJ_P, P_LOG, ReleaseCase, headings, released, sections, with_unreleased
+from release_fixture import CL_P, CL_Q, PJ_P, P_LOG, ReleaseCase, headings, released, sections, with_unreleased, write
 
 MINE = "### Fixed\n- 내 수리"
 
@@ -39,6 +40,23 @@ class Failures(ReleaseCase):
         self.assertEqual(self.tips(), self.before)
         self.assertEqual(r.git("status", "--porcelain"), "")
         self.assertRegex(got.stderr, r"(?m)^\s*✗ .+")
+
+    def test_unreadable_commit_is_not_called_missing(self):
+        # 옛 git(2.43)은 이력을 읽지 못해도 1 로 끝난다. 머리말(`error:`)은 언어 설정을 따라 바뀐다
+        r, fake = self.repo, os.path.join(self.repo.root, "bin", "git")
+        write(r.root, "bin/git", '''#!/bin/sh
+if [ "$1 $2" = "merge-base --is-ancestor" ]; then
+  if [ "$LC_ALL" = C ]; then echo "error: Could not read $3" >&2; else echo "오류: Could not read $3" >&2; fi
+  exit 1
+fi
+exec "%s" "$@"
+''' % shutil.which("git"))
+        os.chmod(fake, 0o755)
+        got = self.merge(3)
+        os.remove(fake)
+        self.assertSays(got, "Could not read " + r.hub_rev("main"))
+        self.assertNotIn("들어 있지 않다", got.stderr)
+        self.assertEqual(self.tips(), self.before)
 
     def test_what_the_user_did_while_checking_is_kept(self):
         # 뒤의 둘은 판 커밋이 고치지 않는 파일이다. 판 테스트가 읽으므로, 고친 채 돌리면 올릴 커밋을 본 것이 아니다
