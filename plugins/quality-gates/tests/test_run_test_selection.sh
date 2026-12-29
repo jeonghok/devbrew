@@ -542,30 +542,65 @@ case_probe_ignores_module_stdout_and_exit() {
   assert_eq "$(arow tests/test_after.py)" "unittest	file" "probe_ignores_module_stdout_and_exit: 같은 폴더의 다음 파일은 그대로 판정된다(양성 대조)"
   rmrepo
 }
+hanging() {   # hanging <파일> <이름> <띄울 것> — 불러올 때 뜬 프로세스의 pid 를 $REPO/pids/<이름> 에 남긴다
+  mkdir -p "$(dirname "$1")" "$REPO/pids"
+  printf 'import os, signal, subprocess, sys, time\ndef put(pid):\n    with open("%s.new", "w") as fh:\n        fh.write(str(pid))\n    os.rename("%s.new", "%s")\n%s\n' \
+    "$REPO/pids/$2" "$REPO/pids/$2" "$REPO/pids/$2" "$3" > "$1"
+}
 case_unittest_probe_time_limit() {
-  mkrepo; local M="$REPO/main/tests" copy="$REPO/copy" hung="$REPO/HUNG_PID" pid n i=0 err
-  printf 'import unittest\nclass TestA(unittest.TestCase):\n    def test_x(self):\n        pass\n' > "$M/test_a_ok.py"
-  printf 'import os, time\nwith open("%s.new", "w") as fh:\n    fh.write(str(os.getpid()))\nos.rename("%s.new", "%s")\ntime.sleep(600)\n' "$hung" "$hung" "$hung" > "$M/test_b_hang.py"
+  mkrepo; local M="$REPO/main/tests" copy="$REPO/copy" pid n i=0 p ok_py
+  ok_py='import unittest
+class TestA(unittest.TestCase):
+    def test_x(self):
+        pass'
+  mkdir -p "$M/kids" "$M/left"
+  printf '%s\n' "$ok_py" > "$M/test_a_ok.py"; printf '%s\n' "$ok_py" > "$M/test_z_ok.py"
+  # 모듈이 신호를 바꾼다 · 자식을 띄우고 기다린다 · 자식을 남기고 정상으로 끝난다(이것은 맡는다)
+  hanging "$M/test_b_hang.py" signals 'put(os.getpid())
+signal.alarm(0)
+signal.signal(signal.SIGALRM, signal.SIG_IGN)
+time.sleep(600)'
+  hanging "$M/kids/test_c_child.py" child 'p = subprocess.Popen(["sleep", "600"])
+put(p.pid)
+p.wait()'
+  hanging "$M/left/test_d_left.py" left "put(subprocess.Popen([\"sleep\", \"600\"]).pid)
+$ok_py"
   mktree || { rmrepo; return; }
   cp -RL "$(dirname "$RTS")" "$copy" || { no "unittest_probe_time_limit: 스크립트 사본을 만들지 못했다"; rmrepo; return; }
   n=$(grep -c '^UT_PROBE_LIMIT=' "$copy/run-test-selection.sh")
   assert_eq "$n" 1 "unittest_probe_time_limit: 한도를 정하는 줄이 하나다"
   sed 's/^UT_PROBE_LIMIT=.*/UT_PROBE_LIMIT=2/' "$RTS" > "$copy/run-test-selection.sh"
-  printf 'tests/test_a_ok.py\ntests/test_b_hang.py\n' | bash "$copy/run-test-selection.sh" assign "$TREE" "$REPO/assign.tsv" > /dev/null 2> "$REPO/err" &
+  # 출력을 파이프로 받는다(merge_check 처럼) — 남은 프로세스가 하나라도 파이프를 쥐면 cat 이 끝나지 않는다
+  printf 'tests/%s\n' test_a_ok.py test_b_hang.py test_z_ok.py kids/test_c_child.py left/test_d_left.py \
+    | bash "$copy/run-test-selection.sh" assign "$TREE" "$REPO/assign.tsv" 2>&1 >/dev/null | cat > "$REPO/err" &
   pid=$!
-  while running "$pid" && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
-  if running "$pid"; then
-    no "unittest_probe_time_limit: 20초가 지나도 끝나지 않는다"
-    [ ! -s "$hung" ] || kill "$(cat "$hung")" 2>/dev/null
-  else
-    ok "unittest_probe_time_limit: 멈춘 파일이 고르기를 붙잡지 않는다"
-  fi
+  while running "$pid" && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
+  if running "$pid"; then no "unittest_probe_time_limit: 30초가 지나도 끝나지 않는다"; else ok "unittest_probe_time_limit: 멈춘 파일이 고르기를 붙잡지 않는다"; fi
+  for p in signals child left; do
+    [ -s "$REPO/pids/$p" ] || { no "unittest_probe_time_limit: 파일을 불러 보지 않았다 ($p)"; continue; }
+    if running "$(cat "$REPO/pids/$p")"; then
+      no "unittest_probe_time_limit: 불러오며 뜬 프로세스가 남았다 ($p)"
+    else
+      ok "unittest_probe_time_limit: 불러오며 뜬 프로세스가 끝났다 ($p)"
+    fi
+  done
+  while running "$pid"; do   # 실패했을 때만 돈다 — 하나를 끝내면 다음 파일이 새로 띄운다
+    for p in "$REPO"/pids/*; do kill "$(cat "$p")" 2>/dev/null; done; sleep 0.1
+  done
   wait "$pid"
-  [ -s "$hung" ] && ok "unittest_probe_time_limit: 멈추는 파일을 불러 봤다" || no "unittest_probe_time_limit: 멈추는 파일을 불러 보지 않았다"
-  err=$(grep -F 'tests/test_b_hang.py' "$REPO/err")
-  assert_eq "$(arow tests/test_a_ok.py)" "unittest	file" "unittest_probe_time_limit: 먼저 불러 본 파일은 맡는다"
-  assert_eq "$(arow tests/test_b_hang.py)" "unclaimed	file" "unittest_probe_time_limit: 멈춘 파일은 맡지 않는다"
-  assert_contains "$err" "시간 초과" "unittest_probe_time_limit: 그 파일의 까닭으로 시간 초과를 댄다"
+  assert_eq "$(arow tests/test_a_ok.py)$(arow tests/left/test_d_left.py)" "unittest	fileunittest	file" "unittest_probe_time_limit: 멈추지 않은 파일은 맡는다"
+  assert_eq "$(arow tests/test_b_hang.py)$(arow tests/kids/test_c_child.py)$(arow tests/test_z_ok.py)" "unclaimed	fileunclaimed	fileunclaimed	file" "unittest_probe_time_limit: 멈춘 파일과 그 뒤 파일은 맡지 않는다"
+  assert_eq "$(sed -n 's/.*맡지 않음: \([^ ]*\) — 시간 초과.*/\1/p' "$REPO/err" | sort | tr '\n' ' ')" "tests/kids/test_c_child.py tests/test_b_hang.py " "unittest_probe_time_limit: 시간 초과는 멈춘 파일의 까닭이다"
+  assert_contains "$(grep -F '않음: tests/test_z_ok.py' "$REPO/err")" "tests/test_b_hang.py" "unittest_probe_time_limit: 뒤 파일의 까닭은 앞에서 멈춘 파일이다"
+  rmrepo
+}
+case_long_input_without_temp_file() {
+  mkrepo; mkdir -p "$REPO/main/pkg"; printf 'module x\n' > "$REPO/main/go.mod"
+  local i long rc; long=$(printf 'a%.0s' $(seq 1 120))
+  for i in $(seq 1 65); do echo 'package pkg' > "$REPO/main/pkg/${long}_${i}_test.go"; echo "pkg/${long}_${i}_test.go"; done > "$REPO/list"
+  mktree || { rmrepo; return; }
+  ( ulimit -f 8; bash "$RTS" assign "$TREE" "$REPO/assign.tsv" < "$REPO/list" ) >/dev/null 2>&1; rc=$?   # 8 KiB — 목록보다 작다
+  assert_eq "$rc:$(arow pkg)" "0:go	package" "long_input_without_temp_file: 임시 파일에 담지 못할 목록도 후보를 잃지 않는다"
   rmrepo
 }
 case_same_path_twice_is_one() {
@@ -935,7 +970,7 @@ for c in case_R17_assign_writes_trailer case_R17_failed_assign_leaves_no_file \
          case_claims_indirect_testcase case_refuses_plain_test_class case_refuses_object_parent_nontest_name \
          case_refuses_mixin_with_test_method case_refuses_unimportable case_module_level_def_test_refused \
          case_imported_testclient_ignored case_probe_ignores_module_stdout_and_exit case_kill_switch_no_probe \
-         case_unittest_probe_time_limit case_same_path_twice_is_one \
+         case_unittest_probe_time_limit case_long_input_without_temp_file case_same_path_twice_is_one \
          case_setup_failure_no_probe case_env_dir_not_ignored_no_probe case_attached_tree_no_probe \
          case_zero_tests_is_error_both_axes case_zero_tests_low_python case_support_after_probe \
          case_six_repo_files_claimed case_run_chdir_lazy_import case_probe_refuses_forged_line case_probe_relative_assign_path \

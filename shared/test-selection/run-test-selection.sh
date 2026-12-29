@@ -176,23 +176,42 @@ unittest_has_bare_test() {
   grep -qE '^(async[[:space:]]+)?def[[:space:]]+test' "$1/$2" 2>/dev/null
 }
 
-# 불러 보기 한 번(폴더 하나)에 주는 초. 불러올 때 멈추는 파일이 있어도 고르기가 끝난다 — 넘으면 SIGALRM 으로 끝난다(142).
+# 불러 보기 한 번(폴더 하나)에 주는 초. 불러올 때 멈추는 파일이 있어도 고르기가 끝난다.
 UT_PROBE_LIMIT=120
 
-# 불러 보기(§5). argv: <한도(초)> <결과 파일> <파일>... — 한 폴더의 파일들. `-c` 가 sys.path[0] 에 두는 '' 는 `-m` 처럼 그때의
+# 불러 보기를 지켜본다. argv: <한도(초)> <명령>... — 시간은 밖에서 잰다. 불러온 모듈이 신호를 바꾸거나 자식을 띄워도 한도가
+# 듣도록 명령을 새 세션에서 돌리고, 어떻게 끝나든 그 프로세스 그룹을 끝낸다 — 남은 자식은 부른 쪽의 출력 파이프를 붙잡는다.
+# 새 세션에는 터미널의 신호가 가지 않아 여기서 받아 끝낸다. 한도를 넘었을 때만 124 다.
+UT_WATCH='import os, signal, subprocess, sys
+def stop(*_):
+    sys.exit(1)
+for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+    if signal.getsignal(s) != signal.SIG_IGN:
+        signal.signal(s, stop)
+p = subprocess.Popen(sys.argv[2:], start_new_session=True)
+try:
+    p.wait(int(sys.argv[1]))
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+finally:
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except OSError:
+        pass
+'
+
+# 불러 보기(§5). argv: <결과 파일> <파일>... — 한 폴더의 파일들. `-c` 가 sys.path[0] 에 두는 '' 는 `-m` 처럼 그때의
 # 작업 폴더 절대경로로 바꾼다. 쓰기 함수는 함수 안에 두어 `__main__` 의 이름이 아니다. 그 폴더에 `__init__.py` 가 있거나 폴더가 `.` 이면
 # 트리 최상위를 sys.path 앞에 두고 점 이름으로, 아니면 그 폴더를 앞에 두고 바탕 이름으로 부른다(실행 줄과 같은 꼴).
 # 그 모듈에서 정의된 모듈 수준 클래스 가운데 이름이 Test 로 시작하거나 test 로 시작하는 이름(물려받은 것 포함)을
 # 가진 것이 모두 unittest.TestCase 의 자손이면 claim. 불러 본 모듈은 `unittest discover` 처럼 캐시에 남기고(다시 불러오지
 # 않는다), 불러 보려고 probe 가 넣은 sys.path 항목만 뺀다 — 불러온 모듈(보조 파일)이 넣은 경로는 남는다. 판정은 결과 파일의 줄로만 낸다 — 표준 출력 · 종료 코드는 보지 않는다.
-UT_PROBE='import importlib, os, signal, sys, unittest
+UT_PROBE='import importlib, os, sys, unittest
 if sys.path and sys.path[0] == "":
     sys.path[0] = os.getcwd()
 def _probe():
-    limit, out_path, files = int(sys.argv[1]), sys.argv[2], sys.argv[3:]
+    out_path, files = sys.argv[1], sys.argv[2:]
     sys.argv = sys.argv[:1]
-    signal.signal(signal.SIGALRM, signal.SIG_DFL)
-    signal.alarm(limit)
     top = os.getcwd()
     out = open(out_path, "w", encoding="utf-8")
     def put(f, *cells):
@@ -549,7 +568,7 @@ tree_is_disposable() {
 # assign 의 unittest 불러 보기(§5 · AC20 · AC28). IN_R 이 `?` 인 입력을 모아 한 번 판정해 `unittest` 또는 빈 값으로 바꾼다.
 # 관문: 일회용 트리 → adapter_usable(kill switch → 감지 → 환경 폴더 무시 여부 → 준비 → 러너). 멈추면 불러 보지 않는다.
 unittest_probe() {
-  local i d n_q=0 res rc line pf pv nv dirs="" files
+  local i d n_q=0 res rc line pf pv nv dirs="" files hung
   for ((i = 0; i < n_in; i++)); do [[ "${IN_R[i]}" == "?" ]] && n_q=$((n_q + 1)); done
   [[ $n_q -eq 0 ]] && return 0
   if ! tree_is_disposable "$w"; then
@@ -569,8 +588,8 @@ unittest_probe() {
         [[ "${IN_R[i]}" == "?" && "$(dirname -- "${IN_F[i]}")" == "$d" ]] && files+=("${IN_F[i]}")
       done
       : > "$res"
-      ( cd "$w" && PYTHONDONTWRITEBYTECODE=1 "${PY_ARGV[@]}" -c "$UT_PROBE" "$UT_PROBE_LIMIT" "$res" "${files[@]}" ) >&2 2>&1 </dev/null
-      rc=$?
+      ( cd "$w" && PYTHONDONTWRITEBYTECODE=1 python3 -I -X utf8 -c "$UT_WATCH" "$UT_PROBE_LIMIT" "${PY_ARGV[@]}" -c "$UT_PROBE" "$res" "${files[@]}" ) >&2 2>&1 </dev/null
+      rc=$?; hung=""
       for ((i = 0; i < n_in; i++)); do
         [[ "${IN_R[i]}" == "?" && "$(dirname -- "${IN_F[i]}")" == "$d" ]] || continue
         # 판정 줄은 파일마다 정확히 하나여야 읽는다 — 불러 본 모듈이 줄을 더 썼으면 맡지 않는다.
@@ -579,7 +598,10 @@ unittest_probe() {
           [[ "$pf" == "${IN_F[i]}" ]] && { pv=$line; nv=$((nv + 1)); }
         done < "$res"
         [[ $nv -gt 1 ]] && pv="판정 줄이 ${nv}개"
-        [[ $nv -eq 0 && $rc -eq 142 ]] && pv="시간 초과(${UT_PROBE_LIMIT}초)"
+        # 파일 순서대로 불러 보므로 판정 줄이 없는 첫 파일이 멈춘 파일이다. 그 뒤는 불러 보지 못했다.
+        if [[ $nv -eq 0 && $rc -eq 124 ]]; then
+          if [[ -z "$hung" ]]; then hung=${IN_F[i]}; pv="시간 초과(${UT_PROBE_LIMIT}초)"; else pv="불러 보지 못했다 — 앞의 ${hung} 에서 시간 초과"; fi
+        fi
         if [[ "$pv" == "claim" ]]; then
           IN_R[i]=unittest
         else
@@ -741,7 +763,7 @@ $1"
         case "$f" in *.test.mjs) node_unit "$w" "$f" && claimed=node ;; esac
       fi
       IN_R[n_in - 1]=$claimed
-    done <<< "$units"
+    done < <(printf '%s\n' "$units")   # `<<<` 는 bash 3.2 에서 임시 파일을 쓴다 — 쓰지 못하면 한 줄도 돌지 않고 성공한다
     unittest_probe
     SPLIT=()
     [[ -z "$absorber" ]] && support_split
