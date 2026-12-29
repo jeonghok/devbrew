@@ -330,7 +330,7 @@ class SessionProgress(unittest.TestCase):
     def test_slow_git_is_said(self):
         """답이 없는 git 은 끊고 남기지 않는다. 답이 늦으면 훅의 제한 시간 전에 레포 설정 읽기를 그만두고, 찾은 것은 낸다."""
         for name, cwd, want in self.put_places():
-            with self.subTest(place=name, git="hang"), mock.patch.object(sp, "GIT_FIRST", 1), \
+            with self.subTest(place=name, git="hang"), mock.patch.object(sp, "GIT_FIRST", 2), \
                     self.fake_git("echo $$ > \"${0%/*}/pid\"; exec sleep 60") as calls:
                 found, unread = sp.find_unfinished(cwd, SID)
                 self.assertEqual((found, sorted(dict(unread))), ([], sorted(want)))

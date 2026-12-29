@@ -28,8 +28,8 @@ REVIEW_LEDGER = "docreview-state.md"
 CONDUCT_DIR = "conductor"
 CONDUCT_MARKER = "conducting-by"
 CONDUCT_MACHINE = "machine.md"
-# git 을 기다리는 초 — 레포 자리를 묻는 첫 부름과, 거기에 레포 설정 읽기까지 더한 전체. 훅의 제한 시간(hooks.json)보다 짧아야
-# 한다. 넘기면 훅이 끊겨 아무 말도 나오지 않는다.
+# git 을 기다리는 초 — 레포 자리를 묻는 첫 부름과, 거기에 레포 설정 읽기까지 더한 전체. 훅의 제한 시간(hooks.json)보다 짧게
+# 둔다.
 GIT_FIRST = 5
 GIT_ALL = 8
 

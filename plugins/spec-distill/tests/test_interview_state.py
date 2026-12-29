@@ -920,6 +920,8 @@ class FinishedTest(Base):
         state = self.state("no", brief=True)
         before = state.read_bytes()
         state.parent.chmod(0o500)
+        import shutil
+        self.addCleanup(shutil.rmtree, str(self.tmp), True)   # tearDown 은 닫힌 폴더를 지우지 못한다 — 다시 연 뒤 지운다
         self.addCleanup(state.parent.chmod, 0o700)
         self.refused(state, before)
 
