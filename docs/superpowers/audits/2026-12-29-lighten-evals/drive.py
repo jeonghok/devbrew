@@ -136,6 +136,9 @@ def main():
     # 시험 레포와 그 원격이 함께 든 폴더. 결과 · 가짜 명령 · 가상 사용자의 글은 그 밖에 있어 모델이 보거나 바꾸지 못한다
     work = os.path.dirname(os.path.abspath(args.cwd))
     env = env_with_shims(make_shims(out, rename_in=work))
+    # 하니스가 스스로 부르는 git 도 시험 레포의 훅을 돌리지 않게 한다
+    env.update(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.hooksPath", GIT_CONFIG_VALUE_0=os.devnull,
+               GIT_CONFIG_KEY_1="core.fsmonitor", GIT_CONFIG_VALUE_1="false")
     os.makedirs(out, exist_ok=True)
     user = User(open(args.persona_file, encoding="utf-8").read(), env, out, args.user_model)
     prompt = open(args.prompt_file, encoding="utf-8").read().rstrip("\n")
