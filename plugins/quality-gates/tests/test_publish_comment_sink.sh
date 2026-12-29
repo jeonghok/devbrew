@@ -61,7 +61,7 @@ case "$1 ${2:-}" in
         if [ -n "${GH_COMMENTS_RAW:-}" ]; then cat "$GH_COMMENTS_RAW"; exit 0; fi
         n=0; tab="$(printf '\t')"; per=30; all=0
         case " $* " in *" --paginate "*) all=1 ;; esac
-        case "$*" in *"per_page="*) per="${*#*per_page=}"; per="${per%%[!0-9]*}" ;; esac
+        case "$*" in *"per_page="*) per="$*"; per="${per#*per_page=}"; per="${per%%[!0-9]*}" ;; esac
         [ "$per" -le 100 ] || per=100   # GitHub 의 한 쪽 상한
         if [ -n "${GH_COMMENTS:-}" ]; then
           while IFS= read -r line || [ -n "$line" ]; do
@@ -689,7 +689,7 @@ case_check_same_body_other_account_posts() {
   assert_eq "$OUT" "$POSTED" "지금 계정 me2 · 댓글 계정 me: 게시"
 }
 case_check_multiple_pages() {
-  local i
+  local i per err
   : > "$T/c-many"
   for i in $(seq 1 150); do printf 'u%s\tfiller %s\\n\n' "$i" "$i" >> "$T/c-many"; done
   mk_comments "$T/c-last" me "$BODY"; cat "$T/c-last" >> "$T/c-many"
@@ -697,6 +697,12 @@ case_check_multiple_pages() {
   assert_eq "$LAST" "skipped: already-posted" "여러 쪽(댓글 151개)의 마지막 댓글이 같은 본문: 건너뛴다"
   assert_eq "$(cat "$GH_PAGES" 2>/dev/null)" "2" "여러 쪽: 한 번에 100개씩 읽어 두 쪽이다"
   printf '%s\n' "$GHCALLS" | grep -q -- '--paginate' && ok "여러 쪽: 목록 호출이 --paginate 로 모든 쪽을 읽는다" || no "여러 쪽: --paginate 가 없다"
+  # 가짜 gh 가 주소의 per_page 를 따른다 — 따르지 않으면 위의 쪽 수가 아무것도 보지 않는다
+  for per in 50:4 100:2; do
+    rm -f "$GH_PAGES"
+    err=$(GH_COMMENTS="$T/c-many" "$T/bin/gh" api --hostname github.com --paginate "repos/o/r/issues/1/comments?per_page=${per%:*}" --jq . 2>&1 >/dev/null)
+    assert_eq "$(cat "$GH_PAGES"):$err" "${per#*:}:" "가짜 gh: 댓글 151개를 ${per%:*}개씩 읽으면 ${per#*:}쪽이다"
+  done
 }
 case_check_page_failure_posts_with_notice() {
   # 첫 쪽에 같은 본문이 있어도 둘째 쪽을 읽지 못하면 「묻지 못함」 이다 — 부분 목록을 믿지 않는다.
