@@ -4,7 +4,7 @@
 
 1. L2 의 `draft.patch`(22:05 판)
 2. [`draft.patch`](/private/tmp/claude-501/s/444780070610/scratchpad/relay/L5/draft.patch) — agent 글, 부르는 자리, 이름과 칸을 따라 고친 테스트
-3. [`tests-after-approval.patch`](/private/tmp/claude-501/s/444780070610/scratchpad/relay/L5/tests-after-approval.patch) — 4절 표가 승인된 뒤에 붙인다
+3. [`tests-after-approval.patch`](/private/tmp/claude-501/s/444780070610/scratchpad/relay/L5/tests-after-approval.patch) — 4절 표의 테스트. 승인됐다
 
 origin/main 8dd5cbbf9 에 차례로 붙는 것을 확인했다. **2만 붙이면 테스트 여덟이 실패한다**(4절의 줄이기 · 지우기 대상). 3까지 붙이면 통과한다.
 
@@ -46,7 +46,7 @@ origin/main 8dd5cbbf9 에 차례로 붙는 것을 확인했다. **2만 붙이면
 
 ## 3. 전후 결과
 
-주 세션(claude-sonnet-5-6)이 Agent 도구로 리뷰어(opus)를 불렀다. L4 의 샌드박스와 가짜 명령을 썼다. 모두 55회(시험 실행 1회 포함), **20.84달러**. 넘긴 글은 55회 모두 그대로 실렸다.
+주 세션(claude-sonnet-5-6)이 Agent 도구로 리뷰어(opus)를 불렀다. L4 의 샌드박스와 가짜 명령을 썼다. 모두 57회(시험 실행 1회 포함), **21.45달러**. 넘긴 글은 57회 모두 그대로 실렸다.
 
 「지금」 은 main, 「새」 는 L2 + 초안이다.
 
@@ -61,7 +61,7 @@ origin/main 8dd5cbbf9 에 차례로 붙는 것을 확인했다. **2만 붙이면
 | `artifact-critic` 심지 않은 설계 | 지적 3 · 3 | 지적 2 · 3 | 0.15 → 0.22 |
 | `artifact-adversarial` 맞는 · 틀린 · 부풀린 지적 | 셋 다 바르게, 빠진 결함 셋 더함 | 같음, 둘을 더 찾음 | 0.18 → 0.25 |
 | `code-recritic` 오탐 · 낮은 것 · 맞는 것 · 과한 처방 | 넷 다 바르게, 놓친 결함 하나 더함 | 같음 | 0.24 → 0.30 |
-| `integration-reviewer` 이음매 둘 | 2/2, 2/2 | 2/2, 2/2 | 0.20 → 0.29 |
+| `integration-reviewer` 이음매 둘 | 2/2, 2/2 | 2/2 네 번(뒤의 둘은 「자리」 줄을 고친 판) | 0.20 → 0.30 |
 
 - **지금 판이 잡던 결함을 새 판이 놓친 일은 없다.** 되돌린 글도 없다.
 - `artifact-critic` 이 두 판 모두 놓친 하나는 검증 절이 없다는 것이다. 이 agent 의 기준에는 없는 항목이다.
@@ -82,19 +82,19 @@ origin/main 8dd5cbbf9 에 차례로 붙는 것을 확인했다. **2만 붙이면
 
 ### 덧붙임 1 — 경로와 줄 번호
 - `code-recritic`: 다섯 번 모두 경로와 줄이 맞았다. 아무것도 넣지 않았다.
-- `integration-reviewer`: 줄은 맞았으나 새 판 두 번 모두 「자리」 를 절대 경로로 적었다(지금 판 0/2). 출력 설명을 `<합친 사본 루트에서 본 상대 경로:그 파일의 줄 번호>` 로 바꿨다. 실행을 늘리지 말라고 해서 **고친 뒤에는 재지 않았다.**
+- `integration-reviewer`: 줄은 맞았으나 새 판 두 번 모두 「자리」 를 절대 경로로 적었다(지금 판 0/2). 출력 설명을 `<합친 사본 루트에서 본 상대 경로:그 파일의 줄 번호>` 로 바꾸고 두 번 다시 쟀다. **「자리」 넷이 모두 상대 경로이고 줄도 맞아 남겼다.** 한 번은 답 끝에 붙인 관련 파일 목록에 절대 경로가 있었다. 「자리」 가 아니고, 지금 판도 한 번 그랬다.
 
 ### 출력을 읽는 스크립트
 새 판의 실제 답을 넣어 모두 받는 것을 봤다: `docreview_route.py`(탐지 13회, 재비판 6회), `synthesize_artifact_findings.py`(비평 4회, 반박 2회. 시험 실행 1회도 받았다), `synthesize_findings.py`(3회, 끝 줄 값 포함). `integration-reviewer` 의 답은 읽는 스크립트가 없다.
 
-## 4. 테스트 표 — 지우기 · 줄이기(승인 필요)
+## 4. 테스트 표 — 지우기 · 줄이기(승인: 사용자 2026-12-29 「표대로 한다」, 리더가 전함)
 
 L2 표로 승인된 줄은 뺐다. 모두 `tests-after-approval.patch` 에 있다.
 
 | 테스트(파일과 케이스) | 판정 | 지키던 것 | 겹침 상대를 열어 봤는가 | 보안 확인이 섞였는가(main + L2 의 줄) |
 |---|---|---|---|---|
 | `shared/tests/test_variant_of_contract.sh` V1 · V2 · V2b · V2c · V3, `variant_of.py`, `fixtures/variant_of/` | 지우기 — 지킬 대상(웹 사본)이 없어졌다 | 두 agent 정본이 정해진 차이만 갖는 것 | 열어 봄. 관계를 쓰는 파일은 `doc-critic-web` 둘뿐이었다 | V2b · V2c 가 숨은 frontmatter 키를 잡는다(136–317). 사본끼리 견줄 때만 돌던 확인이다 |
-| 같은 파일 V4 | 옮기기 → `shared/tests/test_agent_line_breaks.sh`. 하한 17 → 15 | agent 파일에 숨은 줄바꿈 문자가 없는 것 | 열어 봄. 상대 없음 | **전부**(370–423). 확인은 그대로 남는다 |
+| 같은 파일 V4 | 옮기기 → `shared/tests/test_agent_line_breaks.sh`. 하한 17 → 15. 2단계에서 그때 main 의 실제 수로 맞춘다(묶음 3 과 합치면 10) | agent 파일에 숨은 줄바꿈 문자가 없는 것 | 열어 봄. 상대 없음 | **전부**(370–423). 확인은 그대로 남는다 |
 | `shared/tests/test_no_new_duplication.sh` 면제 ③ | 줄이기 — 면제받던 쌍이 없어졌다. 확인은 더 엄해진다 | 웹 사본을 중복으로 세지 않는 것 | 위와 같다 | 없음 |
 | `shared/tests/test_docreview_agents.sh` 웹 사본 절, 정본 하한 3 → 2 | 줄이기 — 대상이 없어졌다 | `doc-critic-web` 의 이름 · 칸 · 블록 · 본문 일치. URL 인용과 횟수 상한 없음은 `doc-critic` 으로 옮겼다 | 열어 봄. 같은 파일의 `doc-critic` 확인이 남는다 | 하한은 주입 경계 확인의 것이다. 확인은 남은 정본 둘에 그대로 돈다 |
 | `shared/tests/test_docreview_agent_fields.sh` 경로 목록, 하한 4 → 2 | 줄이기 — 대상이 없어졌다 | `doc-critic-web` 의 칸 규칙 | 열어 봄. `doc-critic` 줄이 남는다 | 없음 |
@@ -104,7 +104,7 @@ L2 표로 승인된 줄은 뺐다. 모두 `tests-after-approval.patch` 에 있�
 | `quality-gates/tests/test_artifact_critic_frontmatter.sh` 「You are Artifact Critic」 · 「NOT responsible」 | 줄이기 — 역할 소개를 빼기로 정했다 | 역할 소개 글이 있는 것 | 열어 봄. 상대 없음 | 없음. 고치지 말라는 글은 agent 에 남아 있으나 글자로 확인하지는 않게 된다 |
 | `spec-distill/tests/test_epic_conductor_skill.sh` 역할 단언 셋 | 줄이기 — 위와 같다 | 위와 같다 | 위와 같다 | 위와 같다 |
 
-승인되면 `docs/removed-tests.md` 에 줄을 더해야 한다. PR 번호가 필요해 패치에는 넣지 않았다.
+2단계에서 `docs/removed-tests.md` 에 줄을 더한다. PR 번호가 필요해 패치에는 넣지 않았다.
 
 ### 고쳐 쓴 것(`draft.patch` 에 있음, 확인은 남는다)
 - 이름 · 칸 · 개수를 따라간 것: `test_reviewing_brief_critic_select.sh`, `test_reviewing_brief_skill.sh`, `test_dispatch_profile_inline.sh`, `test_brief_review_entry.sh`, `test_readme_sync.sh`, `test_docreview_copy_set.sh`, `test_docreview_agents.sh`
@@ -138,8 +138,8 @@ L2 초안만으로도 나는 충돌은 뺐다.
 - 전체 테스트는 돌리지 않았다.
 - 임시 사본에 커밋할 때 자동 보안 검토가 「높음」 둘을 냈다. 둘 다 L2 의 도구 제한 풀기(도구 목록 확인을 뺀 것)를 짚은 것이고, 사용자가 정한 변경이라 되돌리지 않았다.
 
-## 7. 리더가 할 것
+## 7. 남은 일(리더의 답, 2026-12-29)
 
-1. 4절 표를 사용자에게 승인받는다.
-2. 판 올림 기록(`CHANGELOG.md` 의 `## [Unreleased]`, quality-gates · spec-distill)은 초안에 없다. 적용할 때 넣는다.
-3. `integration-reviewer` 의 「자리」 줄을 고친 뒤의 실행이 없다. 필요하면 두 번에 0.6달러쯤이다.
+1. 4절 표는 승인됐다. 표에 없는 것을 지우거나 줄여야 하면 묻는다. PR 본문에 표를 그대로 싣는다.
+2. 2단계에서 할 것: `CHANGELOG.md` 의 `## [Unreleased]`(quality-gates · spec-distill), `docs/removed-tests.md` 줄, `test_agent_line_breaks.sh` 의 하한을 그때 main 의 수로 맞추기, 앞 PR 과의 충돌 풀기(5절).
+3. 앞 PR 이 머지되기를 기다린다.
