@@ -125,6 +125,9 @@ def main():
     work = os.path.dirname(os.path.abspath(args.cwd))
     os.makedirs(out, exist_ok=True)
     env = env_with_shims(make_shims(out))
+    # 샌드박스 밖에서 도는 git branch -m 이 시험 레포에 심긴 훅을 부르지 못하게 한다(환경이 레포 설정을 이긴다)
+    env.update(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.hooksPath", GIT_CONFIG_VALUE_0=os.devnull,
+               GIT_CONFIG_KEY_1="core.fsmonitor", GIT_CONFIG_VALUE_1="false")
     user = User(open(args.persona_file, encoding="utf-8").read(), env, out, args.user_model)
     prompt = open(args.prompt_file, encoding="utf-8").read().rstrip("\n")
 
