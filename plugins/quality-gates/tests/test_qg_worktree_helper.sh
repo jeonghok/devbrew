@@ -815,6 +815,20 @@ assert_eq "$(git -C "$REPO" config --get devbrew.worktree.outerwt.purpose)" "out
 assert_eq "$(git -C "$REPO" config --get devbrew.worktree.qg-base-brokn123.purpose)" "qg-base" "다시 만든 사본의 기록이 새로 적힌다"
 rm -rf "$REPO"
 
+echo "[git_refusal_is_told_in_gits_words]"
+mk_repo; sha=$(git -C "$REPO" rev-parse HEAD)
+PLAIN=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); [ -n "$PLAIN" ] && [ -d "$PLAIN" ] || exit 1
+for how in "GIT_TEST_ASSUME_DIFFERENT_OWNER=1|$REPO|dubious ownership" "LC_ALL=C|$PLAIN|not a git repository"; do
+  where="${how#*|}"; want="${where#*|}"; where="${where%%|*}"
+  for sub in own-paths create-baseline; do
+    if [ "$sub" = own-paths ]; then set -- "$sub" refused12345; else set -- "$sub" "$sha" refused12345; fi
+    err=$(cd "$where" && env LC_ALL=C "${how%%|*}" "$WT" "$@" 2>&1 >/dev/null); rc=$?
+    assert_eq "$rc" "2" "$sub: git 이 거부하면 rc 2 (${want})"
+    assert_contains "$err" "$want" "$sub: git 이 댄 까닭을 싣는다 (${want})"
+  done
+done
+rm -rf "$REPO" "$PLAIN"
+
 echo "[owner_record_link_slot]"
 # 링크 자리(앞 실행이 남긴 링크 · remove 가 받은 링크)는 사용자 worktree 를 가리킬 수 있다 — 그 주인 기록을 건드리지 않는다
 mk_repo; sha=$(cd "$REPO" && git rev-parse HEAD)

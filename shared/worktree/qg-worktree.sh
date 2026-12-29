@@ -266,11 +266,12 @@ add_worktree() {   # <path> <sha> <prefix>
 # 사라진다.
 make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워크트리 절대경로 emit
   local sha="$1" sid="$2" prefix="$3" run="${4:-}"
-  local sid_short main_root parent wt p_anc err
+  local sid_short main_root parent wt p_anc err why
+  why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: ${why%%$'\n'*}"
   git rev-parse --verify --quiet "$sha^{commit}" >/dev/null 2>&1 \
     || die "not a commit: $sha"
   sid_short=$(sid_short_of "$sid") || exit 2
-  main_root=$(git rev-parse --show-toplevel 2>/dev/null) || die "not a git repo"
+  main_root=$(git rev-parse --show-toplevel) || die "작업 트리 맨 위를 다시 읽지 못했다"
   main_root=$(cd "$main_root" && pwd -P) || die "cd failed: $main_root"
   parent="$main_root/.claude/worktrees"
   # 리뷰 대상 리포가 커밋한 `.claude` 심볼릭 링크가 리포 밖을 가리키면 아래 강제 삭제가 리포 밖에서 일어난다.
@@ -595,7 +596,8 @@ case "${1:-}" in
     # 이 세션의 등록된 사본의 레포 기준 상대 경로를 한 줄씩 낸다(없으면 빈 출력). 봉인 · 리뷰 범위 · 지문이 쓴다.
     [[ $# -eq 2 ]] || die "usage: own-paths <session-id>"
     op_sid=$(sid_short_of "$2") || exit 2
-    op_top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not a git repo"
+    op_why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: ${op_why%%$'\n'*}"
+    op_top=$(git rev-parse --show-toplevel) || die "작업 트리 맨 위를 다시 읽지 못했다"
     op_top=$(cd "$op_top" && pwd -P) || die "cd failed: $op_top"
     op_names=("qg-base-$op_sid" "qg-head-$op_sid")
     for op_p in "$op_top/.claude/worktrees/qg-codex-$op_sid-"*; do   # codex 복사본은 실행마다 하나라 여럿일 수 있다

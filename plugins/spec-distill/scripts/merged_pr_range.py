@@ -36,6 +36,15 @@ def _git(repo, *args, input=None):
     return p.returncode, p.stdout
 
 
+def _top():
+    """(지금 폴더의 레포 맨 위, None) 또는 (None, git 이 댄 까닭의 첫 줄)."""
+    p = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, encoding="utf-8", errors="replace")
+    top = p.stdout.strip()
+    if p.returncode == 0 and top:
+        return top, None
+    return None, next(iter(p.stderr.strip().splitlines()), "종료 코드 %d" % p.returncode)
+
+
 def _commit(repo, x):
     if not HASH_RE.fullmatch(x) and not re.fullmatch(r"[0-9a-f]{40}(~[0-9]+)?", x):
         return None
@@ -128,10 +137,9 @@ def main(argv=None) -> int:
     if bool(a.roadmap) == direct or (direct and not (a.merge and a.head)):
         print("[spec-distill] --roadmap 하나, 또는 --merge 와 --head 를 함께 준다", file=sys.stderr)
         return 2
-    rc, out = _git(".", "rev-parse", "--show-toplevel")
-    repo = out.strip()
-    if rc != 0 or not repo:
-        return _fail("git 레포 안에서 부르지 않았다")
+    repo, why = _top()
+    if repo is None:
+        return _fail("git 이 이 폴더의 레포를 열지 못했다: " + why)
     merge, head = a.merge, a.head
     if a.roadmap:
         try:

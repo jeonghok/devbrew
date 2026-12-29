@@ -262,6 +262,18 @@ case_X4_AC21_stop_takes_down_whole_group() {
   assert_eq "$out" "stopped: none" "X4: 두 번째 stop 은 stopped: none(멱등)"
 }
 
+case_boot_tells_why_git_refused() {
+  local d plain how where want err rc; d=$(new_repo); local s="$d/.claude/quality-gates/sid12345"
+  plain=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); printf '%s\n' "$plain" >>"$TMPLIST"
+  for how in "GIT_TEST_ASSUME_DIFFERENT_OWNER=1|$d|dubious ownership" "LC_ALL=C|$plain|not a git repository"; do
+    where="${how#*|}"; want="${where#*|}"; where="${where%%|*}"
+    rc=0; err=$(cd "$where" && env LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "${how%%|*}" bash "$ES" boot --dir "$s" --cmd "touch '$d/booted'" --ready-port 1 --timeout 1 2>&1 >/dev/null) || rc=$?
+    assert_eq "$rc" "4" "boot: git 이 거부하면 exit 4 (${want})"
+    assert_contains "$err" "$want" "boot: git 이 댄 까닭을 싣는다 (${want})"
+  done
+  [ ! -e "$d/booted" ] && ok "boot: 거부됐으면 앱을 띄우지 않는다" || no "boot: 거부됐는데 앱을 띄웠다"
+}
+
 case_AC20a_boot_exit_nonzero_is_boot_failed() {
   local d; d=$(new_repo); local s="$d/.claude/quality-gates/sid12345"
   local out rc=0; out=$(cd "$d" && bash "$ES" boot --dir "$s" --cmd "echo dying-$MARK; exit 7" --ready-port 1 --timeout 10) || rc=$?

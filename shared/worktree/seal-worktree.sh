@@ -19,7 +19,8 @@ sid="${2:-}"
 sid_short="${sid:0:8}"
 [ -n "$sid_short" ] || die "empty session-id"
 
-main_root=$(git rev-parse --show-toplevel 2>/dev/null) || die "not a git repo"
+why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: ${why%%$'\n'*}"
+main_root=$(git rev-parse --show-toplevel) || die "작업 트리 맨 위를 다시 읽지 못했다"
 main_root=$(cd "$main_root" && pwd -P) || die "cd failed: $main_root"
 
 # 파일 이름에 PID($$)를 섞는다 — 같은 sid 로 겹쳐 도는 두 호출(예: create-head 가 검증용으로

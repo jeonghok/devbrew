@@ -65,6 +65,22 @@ case_new_repo_copies_are_isolated() {
   cleanup
 }
 
+case_git_refusal_is_told_in_gits_words() {
+  new_repo
+  local plain how where want out rc sub
+  plain=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$plain" ] || exit 1
+  for how in "GIT_TEST_ASSUME_DIFFERENT_OWNER=1|$REPO|dubious ownership" "LC_ALL=C|$plain|not a git repository"; do
+    where="${how#*|}"; want="${where#*|}"; where="${where%%|*}"
+    for sub in "resolve $KEY" detect; do   # 인자에 공백이 없다 — 나눠 넘긴다
+      out=$(cd "$where" && env LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "${how%%|*}" bash "$RT" $sub 2>/dev/null); rc=$?
+      assert_eq "$rc:$(field status "$out")" "0:base-unresolved" "${sub%% *}: git 이 거부하면 base-unresolved (${want})"
+      assert_contains "$(field reason "$out")" "$want" "${sub%% *}: git 이 댄 까닭이 reason 에 있다 (${want})"
+      assert_eq "$(printf '%s\n' "$out" | grep -vcE '^[a-z_]+: ')" "0" "${sub%% *}: 출력은 key: value 줄뿐이다 (${want})"
+    done
+  done
+  rm -rf "$plain"; cleanup
+}
+
 decl_commit() {   # <파일> <내용> <메시지> — 토픽 선언 트레일러를 단 커밋
   echo "$2" > "$1"; git add "$1"
   git commit -qm "$3
@@ -816,7 +832,7 @@ for c in case_f1_two_siblings case_f1_boundary case_f2_merged_ref_alive \
          case_unrelated_after_merge_not_member case_n1_main_history_not_absorbed \
          case_n2_nested_merge_not_expanded case_squash_front_still_member \
          case_no_merged_member_machinery case_base_unresolved_in_base_is_dash \
-         case_new_repo_copies_are_isolated; do
+         case_new_repo_copies_are_isolated case_git_refusal_is_told_in_gits_words; do
   echo "== $c"; $c
 done
 finish

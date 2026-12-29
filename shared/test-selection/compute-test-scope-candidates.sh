@@ -20,13 +20,14 @@
 #        ∪ 바뀐 지원 파일(tests · test 폴더 아래 이름이 테스트 꼴이 아닌 파일)의 길 위 폴더에 바로 든 테스트 꼴 파일.
 # 테스트 꼴 이름: 마지막 성분이 `test_` 로 시작하거나 `_test.<확장자>` · `.test.<확장자>` · `.spec.<확장자>` 로 끝난다.
 # 출력: 리포 상대 경로 한 줄에 하나, 바이트 순 정렬 · 중복 제거. 빈 출력은 「후보가 없다」이다.
-# Exit: 0 = 성공 · 1 = git 리포 아님 · 4 = 범위나 분모를 확정하지 못했다(빈 결과가 아니다 — R17).
+# Exit: 0 = 성공 · 1 = git 이 이 폴더의 레포를 열지 못했다 · 4 = 범위나 분모를 확정하지 못했다(빈 결과가 아니다 — R17).
 #
 # 계산은 옆 파일 compute-test-scope-candidates.py 가 한다 — 파일 이름을 bash 의 글줄로 다루면 NUL 을 담지 못해 다른
 # 글자로 바꿔 담아야 하고, 셸 검사로는 「없다」와 「들어가지 못한다」를 가를 수 없다(이슈 #460).
 set -u
 
-git rev-parse --git-dir >/dev/null 2>&1 || { echo "compute-test-scope-candidates: not a git repository" >&2; exit 1; }
+why="$(git rev-parse --git-dir 2>&1 >/dev/null)" \
+  || { echo "compute-test-scope-candidates: git 이 이 폴더의 레포를 열지 못했다: ${why%%$'\n'*}" >&2; exit 1; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # 하위 디렉토리에서 불려도 같은 답이 나오게 한다 — git diff 는 루트 상대, ls-files 는 cwd 상대다.
 top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$top" ] && cd -- "$top" \
@@ -38,7 +39,7 @@ command -v python3 >/dev/null 2>&1 || { echo "compute-test-scope-candidates: pyt
 python3 -I "$PY_PART" "$SCRIPT_DIR" "$@"
 rc=$?
 # 계산 부분이 낼 수 있는 값은 0 · 4 다. 그 밖(읽지 못하는 파일의 2 · 잡히지 않은 예외의 1 · 신호)은 약속한 4 로 바꾼다 —
-# 1 은 「git 리포 아님」이라 그대로 두면 다른 뜻이 된다.
+# 1 은 「git 이 이 폴더의 레포를 열지 못했다」라 그대로 두면 다른 뜻이 된다.
 case "$rc" in 0|4) exit "$rc" ;; esac
 echo "compute-test-scope-candidates: 계산 부분이 종료 코드 $rc 로 끝났다 — 범위를 확정하지 못했다" >&2
 exit 4
