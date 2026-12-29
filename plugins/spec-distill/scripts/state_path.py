@@ -250,6 +250,47 @@ def git_tree(cwd: str | os.PathLike | None = None, timeout: float | None = 5) ->
     return None, "unknown", _one_line(err) or "git rc {0}, 출력 없음".format(cp.returncode)
 
 
+def _split_places(said: str, cwd: str) -> tuple[str, str] | None:
+    """`git_places` 가 받은 두 줄 → (공용 폴더, 작업 트리 루트). 폴더 이름에도 개행이 들 수 있어, 가를 자리가 여럿이면
+    둘 다 실제로 있는 폴더가 되는 자리를 쓴다. 그런 자리가 하나가 아니면 None."""
+    cuts = [i for i, ch in enumerate(said) if ch == "\n"]
+    pairs = [(said[:i], said[i + 1:]) for i in cuts]
+    if len(pairs) > 1:
+        pairs = [(common, top) for common, top in pairs
+                 if os.path.isabs(top) and os.path.isdir(top) and os.path.isdir(os.path.join(cwd, common))]
+    return pairs[0] if len(pairs) == 1 and all(pairs[0]) else None
+
+
+def git_places(cwd: str | os.PathLike | None = None, timeout: float | None = 5) -> tuple[str | None, Path | None, str, str]:
+    """(작업 트리 루트, 공용 git 디렉토리, 종류, git 의 말) — git 을 한 번만 부른다. 종류와 말은 `git_tree` 와 같다.
+    작업 트리가 없는 저장소는 git 이 공용 디렉토리를 낸 뒤 루트에서 멈춘다. 종류는 "unknown" 이고 공용 디렉토리는 있다.
+    그 밖에 ok 가 아니면 공용 디렉토리는 None 이다."""
+    cwd = os.fspath(cwd or os.getcwd())
+    try:
+        cp = subprocess.run(
+            ["git", "-C", cwd, "rev-parse", "--git-common-dir", "--show-toplevel"],
+            capture_output=True, timeout=timeout, check=False,
+            env=dict(os.environ, LC_ALL="C"),
+        )
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return None, None, "unknown", _one_line(str(exc))
+    said, err = os.fsdecode(cp.stdout), cp.stderr.decode("utf-8", errors="replace")
+    said = said[:-1] if said.endswith("\n") else said   # git 이 붙인 줄바꿈 하나만 뗀다
+
+    def at(common):   # 상대로 나온 공용 디렉토리는 cwd 기준이다
+        return Path(common) if os.path.isabs(common) else (Path(cwd) / common).resolve()
+
+    if cp.returncode == 0:
+        places = _split_places(said, cwd)
+        if places:
+            return places[1], at(places[0]), "ok", ""
+        return None, None, "unknown", "git 의 답에서 작업 트리와 공용 폴더를 가르지 못했다"
+    if "not a git repository (or any " in err:
+        return None, None, "not_repo", ""
+    no_tree = said and "must be run in a work tree" in err
+    return None, at(said) if no_tree else None, "unknown", _one_line(err) or "git rc {0}, 출력 없음".format(cp.returncode)
+
+
 def said_at(folder: str, said: str) -> str:
     """`folder` 에서 `git_tree` 가 받은 git 의 말 — 폴더가 링크를 거치면 싣지 않는다. 링크 너머의 경로가 들어 있을 수 있다."""
     return said if os.path.realpath(folder) == folder else "그 파일의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
@@ -264,15 +305,16 @@ def worktree_root(cwd: str | None = None) -> tuple[Path, bool]:
     return Path(cwd).resolve(), False
 
 
-def intent_dirs(root: Path, is_git: bool) -> tuple[Path | None, Path | None, str | None]:
+def intent_dirs(root: Path, is_git: bool, run=None) -> tuple[Path | None, Path | None, str | None]:
     """(새 의도 폴더, 옛 의도 폴더, 사유). git 레포면 해결자가 기본 브랜치의 레포 설정으로 정한 `intent_dir` 와
     옛 키의 폴더(둘이 같을 수 있다), 아니면 두 기본값. 레포 설정이 깨졌으면 (None, None, 사유).
+    `run` 은 해결자가 git 을 부를 함수다(`repo_defaults.resolve` 의 것) — 주면 root 를 레포의 맨 위로 믿고 다시 묻지 않는다.
     해결자는 여기서만 불러온다 — 상태 루트만 쓰는 호출은 그 모듈을 읽지 않는다."""
     new_rel, old_rel = DEFAULT_DIR, OLD_DEFAULT_DIR
     if is_git:
         import repo_defaults as rd
         try:
-            result = rd.resolve(str(root))
+            result = rd.resolve(str(root), run=run)
         except rd.SettingsError as exc:
             return None, None, "[spec-distill] 레포 설정을 읽지 못해 의도 폴더를 정하지 못했다 — {0}".format(exc)
         if result["errors"]:

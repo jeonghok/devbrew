@@ -272,11 +272,38 @@ for loc in en_US.ISO8859-1 ko_KR.eucKR C; do
   assert_eq "$rc:$got" "0:$PKS" "state-root(${loc}): 한글 경로를 그대로 낸다"
   got=$(inloc "$HELPER" state-root "$WORK/한글 곁가지" 2>/dev/null); rc=$?
   assert_eq "$rc:$got" "0:$PKS" "state-root(${loc}): 연결된 워크트리에서도 본 레포의 한글 경로를 낸다"
+  got=$(inloc -c 'import os, sys; sys.path.insert(0, sys.argv[1]); import state_path
+top, common, kind, _said = state_path.git_places(sys.argv[2]); sys.stdout.buffer.write(os.fsencode("%s:%s:%s" % (kind, top, common)))' "$(dirname "$HELPER")" "$WORK/한글 곁가지" 2>/dev/null)
+  assert_eq "$got" "ok:$WORK/한글 곁가지:$PKO/.git" "git_places(${loc}): 한글 경로 둘을 그대로 낸다"
   got=$(inloc "$HELPER" state-root-for "$PKO/docs/x.md" --ensure 2>/dev/null); rc=$?
   assert_eq "$rc:$got" "0:$PKS" "state-root-for --ensure(${loc}): 한글 경로를 그대로 낸다"
   got=$(inloc "$HELPER" context-state --topic t --date 2026-10-15 2>/dev/null); rc=$?
   assert_eq "$rc:$got" "0:$PKO/docs/superpowers/intent/2026-10-15-t-context.state.md" "context-state(${loc}): 한글 경로를 그대로 낸다"
 done
+# ── git_places · 작업 트리 루트와 공용 폴더를 한 번에 ─────────────────────────
+# <폴더>마다 「종류|루트|공용 폴더|말이 있는가」 한 줄. 이름 속 개행은 repr 로 보인다
+places() { python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import state_path
+for d in sys.argv[2:]:
+    top, common, kind, said = state_path.git_places(d)
+    print("|".join([kind, repr(top), repr(None if common is None else str(common)), str(bool(said))]))
+' "$(dirname "$HELPER")" "$@"; }
+MR="$WORK/main-repo"; mkdir -p "$MR/s/t"
+git init -q --separate-git-dir "$WORK/gf.git" "$WORK/gf"; git init -q --bare "$WORK/bare.git"
+assert_eq "$(places "$MR")" "ok|'$MR'|'$MR/.git'|False" "git_places: 레포 맨 위 — 상대로 나온 공용 폴더를 푼다"
+assert_eq "$(places "$MR/s/t")" "ok|'$MR'|'$MR/.git'|False" "git_places: 하위 폴더"
+assert_eq "$(places "$WORK/wt-foo")" "ok|'$WORK/wt-foo'|'$MR/.git'|False" "git_places: 연결된 작업 트리는 제 루트와 본 레포의 공용 폴더다"
+assert_eq "$(places "$WORK/gf")" "ok|'$WORK/gf'|'$WORK/gf.git'|False" "git_places: .git 이 파일인 작업 트리"
+assert_eq "$(places "$WORK/bare.git" "$WORK/bare.git/refs")" "unknown|None|'$WORK/bare.git'|True
+unknown|None|'$WORK/bare.git'|True" "git_places: 작업 트리가 없는 저장소는 공용 폴더만 낸다"
+assert_eq "$(places "$WORK/non-git")" "not_repo|None|None|False" "git_places: 저장소가 아니다"
+assert_eq "$(places "$REJ")" "unknown|None|None|True" "git_places: git 이 거부한 레포는 git 의 말을 낸다"
+NL="$WORK/$(printf 'new\nline')"; git init -q "$NL"; mkdir "$NL/s"
+git -C "$NL" -c user.name=t -c user.email=t@e.invalid commit -q --allow-empty -m i; git -C "$NL" worktree add -q --detach "$WORK/wt-nl"
+assert_eq "$(places "$NL/s")" "ok|'$WORK/new\\nline'|'$WORK/new\\nline/.git'|False" "git_places: 루트 이름에 개행이 있어도 둘을 바로 가른다"
+assert_eq "$(places "$WORK/wt-nl")" "ok|'$WORK/wt-nl'|'$WORK/new\\nline/.git'|False" "git_places: 공용 폴더 이름에 개행이 있어도 둘을 바로 가른다"
 # 이미 있는 상태 파일을 읽지 못하면 「type 이 없다」 고 하지 않는다. 짝은 읽었는데 칸이 없는 파일이다
 UR="$WORK/iv-unread"; mkdir -p "$UR/docs/superpowers/intent" && git -C "$UR" init -q
 URF="$UR/docs/superpowers/intent/2026-10-15-t-context.state.md"

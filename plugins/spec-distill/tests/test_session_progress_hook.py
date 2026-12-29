@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -82,6 +83,25 @@ class HookCommand(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertIn("확인하지 못했다", self.context(out))
                 self.assertIn(why, self.context(out))
+
+    def test_hook_command_says_git_failed(self):
+        """레포의 하위 폴더에서 git 이 답하지 않으면 리뷰를 말없이 빠뜨리지 않는다."""
+        sub, fake = self.repo / "sub", self.tmp / "bin" / "git"
+        sub.mkdir()
+        fake.parent.mkdir()
+        fake.write_text("#!/bin/sh\nexit 128\n", encoding="utf-8")
+        fake.chmod(0o755)
+        rc, out = self.run_hook({"session_id": SID, "cwd": str(sub)}, path=str(fake.parent) + os.pathsep + self.env["PATH"])
+        self.assertEqual(rc, 0)
+        self.assertIn("- 문서 리뷰: 이 자리는 확인하지 못했다", self.context(out))
+
+    def test_git_wait_fits_in_the_hook_timeout(self):
+        """git 을 기다리는 시간이 등록된 제한 시간보다 길면 훅이 끊겨 아무 말도 나오지 않는다."""
+        sys.path.insert(0, str(PLUGIN / "scripts"))
+        import session_progress
+        registered = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        limit = registered["hooks"]["SessionStart"][0]["hooks"][0]["timeout"]
+        self.assertLess(max(session_progress.GIT_FIRST, session_progress.GIT_ALL), limit)
 
     def test_hook_command_writes_no_bytecode(self):
         """`.pyc` 자리를 빈 폴더로 돌려 본다 — Python 마다 다른 기본 자리를 안 봐도 된다.
