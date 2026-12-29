@@ -147,6 +147,24 @@ lnk "$E1/results" ok; step "막힘 파일 없는 결과 폴더가 링크"; statu
 assert_not_contains "$(said "$T/s.json" E1)" "막힘 파일" "결과 폴더가 링크: 있는지 모르는 막힘 파일을 말하지 않는다"
 back "$TIP"
 
+# ── 판정 줄을 읽는 결과 파일 · 결과 폴더 — 끊어진 링크는 종료 코드를 바꾸지 않고 까닭만 말한다. 판정은 0건이 아니라 셀 수 없음이다 ──
+judged() { js "$T/s.json" "[(b['rulings_archived'], [n.split('(')[0] for k in ('warnings', 'notes') for n in b[k] if n.startswith('판정 읽기 불가')]) for b in r['blocks'] if b['id']=='E1'][0]"; }
+for pair in "dang 0" "ok 3"; do
+  shape="${pair% *}"; rc="${pair#* }"
+  put "$E1/results/design-1.md" "글"; lnk "$E1/results/design-1.md" "$shape"; step "받음과 상관없는 결과 파일이 링크 $shape"
+  assert_eq "$(status "$T/s.json") $(js "$T/s.json" "[b['stage'] for b in r['blocks'] if b['id']=='E1'][0]")" "$rc 구현 끝" "다른 단계의 결과 파일 · $shape: 종료 코드 · 단계"
+  assert_eq "$(judged)" "(None, ['판정 읽기 불가'])" "다른 단계의 결과 파일 · $shape: 판정을 셀 수 없다고 한 번 말한다"
+  assert_contains "$(said "$T/s.json" E1)" "$E1/results/design-1.md 를 읽지 못했다 — $(why_of "$shape")" "다른 단계의 결과 파일 · $shape: 까닭을 말한다"
+  back "$TIP"
+done
+put "$E1/results/design-1.md" "글"; put "$E1/results/review-1.md" "글"; lnk "$E1/results/design-1.md" dang; lnk "$E1/results/review-1.md" ok; step "끊어진 링크 뒤에 멀쩡한 링크"
+assert_eq "$(status "$T/s.json")" "3" "끊어진 링크 뒤에 멀쩡한 링크: 뒤의 것을 읽지 않은 것도 센다"
+assert_contains "$(said "$T/s.json" E1)" "$E1/results/review-1.md 를 읽지 못했다 — $(why_of ok)" "끊어진 링크 뒤에 멀쩡한 링크: 뒤의 까닭을 말한다"
+back "$TIP"
+lnk "$E1/results" dang; step "결과 폴더가 끊어진 링크"; status "$T/s.json" > /dev/null
+assert_eq "$(judged)" "(None, ['판정 읽기 불가'])" "결과 폴더가 끊어진 링크: 판정을 셀 수 없다고 한 번 말한다"
+back "$TIP"
+
 # ── 설계문서 · 계획의 글을 옮겨 싣는 자리 ──
 pack() { led review-pack --roadmap "$RM" --epic E3 --branch main --out "$T/pack$1" > /dev/null; cat "$T/pack$1/intents.md"; }
 plan_seen() {  # Lookout 이 그 계획에서 센 Task 수와 읽지 못한 까닭

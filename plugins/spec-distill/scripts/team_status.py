@@ -46,6 +46,10 @@ READ_DEFAULT_RULES = " — 규칙은 기본 브랜치의 글을 읽는다"
 _OID_RE = re.compile(r"[0-9a-f]{40}")
 
 
+class ResultGone(FormatError):
+    """판정을 읽을 결과 파일이나 결과 폴더가 가리키는 파일이 없는 링크다."""
+
+
 def read_tip(git, branch: str) -> tuple:
     """(읽을 커밋 | None, 알림 줄 | None, 읽지 않은 사유 | None) — 사유는 「갈라짐 — 」 또는 조상 관계를 재지 못했으면
     「조상 판정 불가 — 」 로 시작한다.
@@ -388,27 +392,33 @@ class Reader:
 
     def rulings(self, tree, block: dict) -> list:
         """그 과제 결과 파일들(이름 순)의 `Ruling:` 줄에 `- ` 를 붙인 것. tree 가 None 이면 기본 브랜치에서 읽는다.
-        결과 파일이 없으면 []. 결과 폴더나 결과 파일을 읽지 못하면 FormatError — 셀 수 없는 것을 [] 로 내지 않는다.
+        결과 파일이 없으면 []. 결과 폴더나 결과 파일을 읽지 못하면 FormatError(가리키는 파일이 없는 링크면 ResultGone) — 셀 수 없는
+        것을 [] 로 내지 않는다.
         기계 줄을 빠뜨린 결과 파일(lost_lines)은 읽힌 판정 줄을 싣고 block 의 notes 에 알림 한 줄을 더한다 — 같은 파일 ·
         같은 사유를 이미 알렸으면 덧내지 않는다(종료 코드는 그대로)."""
         rev, job = tree or self.main, block["id"]
         if rev is None:
             raise FormatError("기본 브랜치를 몰라 결과 파일을 읽지 못했다")
-        names = job_results.result_names(self.git, rev, self.team, job)
+        names, gone = job_results.names_or_gone(self.git, rev, self.team, job)
         if names is None:
-            raise FormatError(self.git.unread(rev, self.team.results(job)))
-        out = []
+            raise (ResultGone if gone else FormatError)(self.git.unread(rev, self.team.results(job)))
+        out, missing = [], None
         for name in names:
             stage, plan, attempt = team_layout.parse_result_name(name)
             path = self.team.result(job, stage, attempt, plan)
             text = self.git.blob(rev, path)
             if text is None:
-                raise FormatError(self.git.unread(rev, path))
+                if not self.git.dangling(rev, path):
+                    raise FormatError(self.git.unread(rev, path))
+                missing = missing or path   # 뒤의 파일도 본다 — 읽지 못한 다른 것이 있으면 그것이 검사 불가다
+                continue
             result = team_files.parse_result(text)
             lost, notes = team_files.lost_lines(result), block.setdefault("notes", [])
             if lost and not any(job_results.same_fact(n, name, lost[0]) for n in notes if not n.startswith(STALE_UNMEASURED)):
                 notes.append(job_results.file_note(RULINGS_UNREAD, name, lost[0]))
             out += ["- " + line for line in result.rulings]
+        if missing:
+            raise ResultGone(self.git.unread(rev, missing))
         return out
 
     def stale(self, tip: str, block: dict) -> list:
@@ -421,7 +431,7 @@ class Reader:
         team, job = self.team, block["id"]
         if self.main is None:
             return []
-        names = job_results.result_names(self.git, tip, team, job)
+        names, _gone = job_results.names_or_gone(self.git, tip, team, job)
         if not names:
             return []
         parsed = [team_layout.parse_result_name(n) for n in names]
@@ -489,7 +499,7 @@ class Reader:
 
     def shape_notes(self, tip: str, block: dict, number, plain: bool) -> list:
         """implement · review 결과 파일 이름의 계획 번호가 흐름과 다르면 세지 않았다고 알린다 — 단계 · 근거는 그대로다."""
-        names = job_results.result_names(self.git, tip, self.team, block["id"]) or []
+        names = job_results.names_or_gone(self.git, tip, self.team, block["id"])[0] or []
         flow = PLAIN_FLOW if plain else DESIGN_FLOW
         out = []
         for name in names:

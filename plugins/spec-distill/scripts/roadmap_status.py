@@ -215,9 +215,13 @@ class Git:
         self.fail("cat-file", rc, err)
         return False
 
+    def dangling(self, rev: str, path: str) -> bool:
+        """가리키는 파일이 없다고 확인된 링크인가."""
+        return self.why(rev, path) == DANGLING
+
     def gone(self, rev: str, path: str) -> bool:
         """absent 이거나, 가리키는 파일이 없다고 확인된 링크다."""
-        return self.absent(rev, path) or self.why(rev, path) == DANGLING
+        return self.absent(rev, path) or self.dangling(rev, path)
 
     def is_ancestor(self, a: str, b: str) -> bool:
         return self.run("merge-base", "--is-ancestor", a, b)[0] == 0
@@ -1360,8 +1364,10 @@ def _team_sections(team, block: dict, label: str, report: dict, records: dict, b
     try:
         rulings[bid] = team.rulings(tree, block)
     except FormatError as exc:
+        gone = isinstance(exc, team_status.ResultGone)   # 종료 코드는 결과 파일이 없을 때와 같다 — 까닭만 알린다
         if told:
-            block["warnings"].append("판정 읽기 불가(%s): %s" % (exc, team.team.results(bid)))
+            block["notes" if gone else "warnings"].append("판정 읽기 불가(%s): %s" % (exc, team.team.results(bid)))
+        if told and not gone:
             report["unknown_reasons"].append("%s 판정 읽기 불가 — %s" % (bid, exc))
 
 

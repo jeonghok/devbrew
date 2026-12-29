@@ -68,6 +68,17 @@ def result_names(git, tip: str, team, job: str) -> Optional[list]:
     return [n for n in names if team_layout.parse_result_name(n) is not None]
 
 
+def names_or_gone(git, tip: str, team, job: str) -> tuple:
+    """(result_names, 결과 폴더가 가리키는 파일이 없는 링크인가) — 상태 계산이 쓴다. 그런 링크는 결과 파일이 없는 것과 같은 종료 코드라
+    result_names 가 failures 에 남긴 줄을 뺀다. 까닭은 부르는 쪽이 알린다."""
+    failed_before = len(git.failures)
+    names = result_names(git, tip, team, job)
+    gone = names is None and git.dangling(tip, team.results(job))
+    if gone:
+        del git.failures[failed_before:]
+    return names, gone
+
+
 def newest(names: list, stage: str, plan) -> Optional[str]:
     """그 단계 · 그 계획(None 은 계획 번호 없는 이름)의 가장 큰 시도의 이름. 없으면 None."""
     best = None
@@ -284,10 +295,10 @@ def receipt(git, main: str, tip: str, team, job: str, intent_text: str, stage: s
     """(상태, 알림 줄 목록, 가장 새 결과 파일 이름 | None). 결정 기록의 받음 줄을 그 결과 파일로 다시 잰다.
 
     그 단계 · 그 계획의 받음 줄 가운데 마지막 줄을 쓴다. intent_text 를 읽지 못하면 team_files 의 FormatError 가 난다."""
-    names = result_names(git, tip, team, job)
+    names, gone = names_or_gone(git, tip, team, job)
     if names is None:
         why = git.why(tip, team.results(job))
-        return NOT_COUNTED, ["받음 줄을 세지 않았다: 결과 폴더를 읽지 못했다" + (" — " + why if why else "")], None
+        return NOT_RECEIVED if gone else NOT_COUNTED, ["받음 줄을 세지 않았다: 결과 폴더를 읽지 못했다" + (" — " + why if why else "")], None
     latest = newest(names, stage, plan)
     if latest is None:
         return NOT_RECEIVED, [], None

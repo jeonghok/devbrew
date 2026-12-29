@@ -66,7 +66,8 @@ for shape in ok dang loop flat away; do
   assert_contains "$(cat "$T0/out/$shape/design.md.d/1.txt")" "미룸 셀 수 없음(" "design.md · $shape: 미룸을 세지 못했다고 알린다"
   seen=3; [ "$shape" != "dang" ] || seen=0
   cell plan-1.md "$shape" "구현 중 · $seen 3 1 1" 1 2 3 4
-  cell "results/$R1" "$shape" "구현 중 · 3 $far 3 0" 1 2 3
-  cell results "$shape" "알 수 없음 · 3 $far 3 3" 1 2 3 4
+  cell "results/$R1" "$shape" "구현 중 · $seen $far 3 0" 1 2 3
+  folder="알 수 없음"; [ "$shape" != "dang" ] || folder="계획"   # 결과 파일이 없는 것과 같다 — 까닭은 알림이 말한다
+  cell results "$shape" "$folder · $seen $far 3 3" 1 2 3 4
 done
 finish
