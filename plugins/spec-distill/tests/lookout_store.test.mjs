@@ -221,6 +221,12 @@ test("an epic that gained a branch since the last read is marked unread (더한 
   // 브랜치를 알아내지 못한 수집(결정 B51)이 사이에 끼어도 앞에서 읽은 것을 잇는다
   const lost = accept(read, collected([], QUIET), { github: false, at: 2 });
   assert.equal(unread(accept(lost, collected(["feature/a"], QUIET), { github: false, at: 3 })), undefined);
+  // 견줄 것은 바로 앞 수집이 아니라 마지막으로 읽은 때의 브랜치다 — 그 사이에 비었어도, 읽을 때 브랜치가 없었어도 새 이름은 새 이름이다
+  assert.equal(unread(accept(lost, collected(["feature/a", "feature/b"], QUIET), { github: false, at: 3 })), true);
+  const none = accept(null, collected([]), { github: true, at: 1 });
+  assert.equal(unread(accept(none, collected([], QUIET), { github: false, at: 2 })), undefined);
+  const first = accept(none, collected(["feature/a"], QUIET), { github: false, at: 2 }).doc.repos[0].roadmaps[0].epics[0];
+  assert.deepEqual([first.prs_unread, mergeCount({ ...first, prs: [], merged: 0, total: 1 }, false).merged], [true, null]);
 });
 
 // 결정 B49 의 표 — 행은 이번 수집, 열은 앞 값과 사실. 수집기가 행마다 prs_read 를 어떻게 내는지는 test_lookout_collect.py 의
