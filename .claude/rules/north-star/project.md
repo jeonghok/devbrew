@@ -20,6 +20,9 @@
 - **agent 정의에 `model` 을 적지 않고, 띄우는 자리가 등급으로 고른다.** 판정에 들어가는 agent 는 센 등급 아래로 내리지 않는다.
   - 까닭: 정의에 적으면 사용자가 고른 모델 설정을 덮는다.
   - 기록: `docs/plugin-authoring.md`, `docs/superpowers/specs/2026-09-06-agent-model-unpin-design.md`.
+- **devbrew 전체에 herdr 가 필수다. herdr 가 없을 때 하위 agent 로 잇는 대체 경로는 걷어 낸다.**
+  - 지금: 아직 만들지 않았다. 코드는 herdr-core 가 없으면 하위 agent 로 잇거나 그 부분을 건너뛴다. 코드가 다르다는 이유로 이 결정을 고치지 않고, 대체 경로를 새로 만들거나 늘리지 않는다.
+  - 기록: 사용자가 2026-12 초에 정했고 2026-12-24 에 다시 확인했다. 지금의 동작은 `plugins/spec-distill/dependencies.md`, `plugins/quality-gates/dependencies.md` 에 있다.
 
 ## 정한 것
 
