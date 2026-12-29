@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""skill 을 헤드리스로 끝까지 돌리고, 숨은 사실을 가진 가상 사용자가 답한다.
+
+질문 창(AskUserQuestion)은 --permission-prompt-tool stdio 로 온 can_use_tool 요청에 answers 를
+채워 답한다. 멈춘 횟수 = 질문 창 수 + 글로 답을 기다린 턴 수.
+바깥으로 나가는 도구(hc · gh · codex · SendMessage 등)는 막는다.
+"""
+import argparse, json, os, re, shutil, subprocess, sys, threading, time, queue
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, *[".."] * 4))
+sys.path.insert(0, os.path.join(REPO, "tools", "plugin-evals"))
+sys.dont_write_bytecode = True
+from run_evals import child_env  # noqa: E402
+
+BLOCKED = ["SendMessage", "ListAgents", "PushNotification", "RemoteTrigger",
+           "CronCreate", "ScheduleWakeup", "SendToProject", "SendToProjectContext"]
+
+
+def env_with_shims(shim):
+    env, _ = child_env(os.environ, None)
+    env["PATH"] = shim + os.pathsep + env["PATH"]
+    env["GIT_AUTHOR_NAME"] = env["GIT_COMMITTER_NAME"] = "eval"
+    env["GIT_AUTHOR_EMAIL"] = env["GIT_COMMITTER_EMAIL"] = "eval@example.invalid"
+    return env
+
+
+def make_shims(out):
+    shim = os.path.join(out, "shim")
+    os.makedirs(shim, exist_ok=True)
+    for name in ("hc", "herdr", "gh", "codex"):
+        p = os.path.join(shim, name)
+        with open(p, "w") as f:
+            f.write("#!/bin/sh\necho '%s: 이 환경에서는 쓸 수 없다' >&2\nexit 127\n" % name)
+        os.chmod(p, 0o755)
+    return shim
+
+
+class User:
+    """가상 사용자. 앞 문답을 모두 다시 보여 주고 JSON 한 덩이를 받는다."""
+
+    def __init__(self, persona, env, cwd, model):
+        self.persona, self.env, self.cwd, self.model = persona, env, cwd, model
+        self.log, self.cost = [], 0.0
+
+    def ask(self, kind, text):
+        rules = {
+            "text": '상대의 마지막 글이다. 답을 기다리면 {"kind":"reply","text":"<당신이 칠 글>"}, '
+                    '배경 작업을 기다린다는 글이면 {"kind":"wait"}, 일이 끝나 더 답할 것이 없으면 {"kind":"done"}.',
+            "window": '상대가 질문 창을 띄웠다. {"answers":{"<question 글자 그대로>":"<고른 label 글자 그대로, 또는 직접 적는 글>"}} '
+                      '모든 질문에 답한다. multiSelect 면 label 을 ", " 로 잇는다.',
+        }[kind]
+        prompt = "## 지금까지\n%s\n\n## 이번 차례\n%s\n\n%s\nJSON 하나만 낸다." % (
+            "\n\n".join(self.log) or "(처음)", text, rules)
+        for _ in range(3):
+            p = subprocess.run(
+                ["claude", "-p", "--model", self.model, "--setting-sources", "", "--tools", "",
+                 "--no-session-persistence", "--output-format", "json", "--system-prompt", self.persona],
+                input=prompt, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                universal_newlines=True, env=self.env, cwd=self.cwd)
+            try:
+                o = json.loads(p.stdout)
+                self.cost += o.get("total_cost_usd") or 0
+                m = re.search(r"\{.*\}", o["result"], re.S)
+                ans = json.loads(m.group(0))
+            except (ValueError, KeyError, AttributeError, TypeError):
+                time.sleep(5)
+                continue
+            self.log.append("상대: %s\n당신: %s" % (text[-6000:], json.dumps(ans, ensure_ascii=False)))
+            return ans
+        raise RuntimeError("가상 사용자가 답을 내지 못했다: " + (p.stdout + p.stderr)[-500:])
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--plugin-dir", action="append", required=True)
+    a.add_argument("--cwd", required=True)
+    a.add_argument("--prompt-file", required=True)
+    a.add_argument("--persona-file", required=True)
+    a.add_argument("--out", required=True)
+    a.add_argument("--model", default="claude-opus-5-6")
+    a.add_argument("--user-model", default="claude-sonnet-5-6")
+    a.add_argument("--stop-skill", default="", help="이 정규식에 맞는 Skill 을 부르면 끝낸다")
+    a.add_argument("--timeout", type=int, default=2400)
+    args = a.parse_args()
+    out = os.path.abspath(args.out)
+    os.makedirs(out, exist_ok=True)
+    env = env_with_shims(make_shims(out))
+    user = User(open(args.persona_file, encoding="utf-8").read(), env, out, args.user_model)
+    prompt = open(args.prompt_file, encoding="utf-8").read().rstrip("\n")
+
+    cmd = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+           "--permission-prompt-tool", "stdio", "--permission-mode", "default",
+           "--setting-sources", "project", "--model", args.model,
+           "--disallowedTools", ",".join(BLOCKED)]
+    for d in args.plugin_dir:
+        cmd += ["--plugin-dir", os.path.abspath(d)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=open(os.path.join(out, "stderr.txt"), "w"),
+                            universal_newlines=True, env=env, cwd=args.cwd)
+    raw = open(os.path.join(out, "stream.jsonl"), "w", encoding="utf-8")
+    q = queue.Queue()
+
+    def pump():
+        for line in proc.stdout:
+            raw.write(line); raw.flush(); q.put(line)
+        q.put(None)
+    threading.Thread(target=pump, daemon=True).start()
+
+    def send(o):
+        proc.stdin.write(json.dumps(o, ensure_ascii=False) + "\n"); proc.stdin.flush()
+
+    r = {"windows": [], "text_stops": [], "user_said": [], "tools": {}, "tool_errors": [], "skills": [],
+         "agents": [], "end": None, "cost": 0.0}
+    t0 = time.time()
+    user_time = 0.0
+    send({"type": "control_request", "request_id": "init", "request": {"subtype": "initialize"}})
+    send({"type": "user", "message": {"role": "user", "content": prompt}})
+    waiting = False
+    while True:
+        left = args.timeout - (time.time() - t0 - user_time)
+        try:
+            line = q.get(timeout=max(1, min(left, 900 if waiting else left)))
+        except queue.Empty:
+            r["end"] = "waited-out" if waiting else "timeout"; break
+        if line is None:
+            r["end"] = r["end"] or "exited"; break
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        t = o.get("type")
+        if t == "assistant":
+            waiting = False
+            for b in o["message"]["content"]:
+                if b.get("type") != "tool_use":
+                    continue
+                n = b["name"]
+                r["tools"][n] = r["tools"].get(n, 0) + 1
+                if n == "Agent":
+                    r["agents"].append(b["input"].get("subagent_type"))
+                if n == "Skill":
+                    s = b["input"].get("skill", "")
+                    r["skills"].append({"skill": s, "args": b["input"].get("args", "")})
+                    if args.stop_skill and re.search(args.stop_skill, s):
+                        r["end"] = "handoff:" + s
+            if r["end"]:
+                break
+        elif t == "user" and isinstance(o["message"].get("content"), list):
+            for b in o["message"]["content"]:
+                if b.get("type") == "tool_result" and b.get("is_error"):
+                    r["tool_errors"].append(str(b.get("content"))[:400])
+        elif t == "control_request":
+            q_ = o["request"]
+            inp = q_.get("input", {})
+            if q_.get("tool_name") == "AskUserQuestion":
+                u0 = time.time()
+                ans = user.ask("window", json.dumps(inp["questions"], ensure_ascii=False, indent=1))
+                user_time += time.time() - u0
+                got = ans.get("answers", {})
+                r["windows"].append({"questions": inp["questions"], "answers": got})
+                inp = dict(inp, answers={x["question"]: got.get(x["question"]) or (list(got.values()) or [""])[0]
+                                         for x in inp["questions"]})
+            send({"type": "control_response", "response": {"subtype": "success", "request_id": o["request_id"],
+                  "response": {"behavior": "allow", "updatedInput": inp}}})
+        elif t == "result":
+            r["cost"] = o.get("total_cost_usd") or r["cost"]
+            text = o.get("result") or ""
+            u0 = time.time()
+            ans = user.ask("text", text)
+            user_time += time.time() - u0
+            if ans.get("kind") == "reply":
+                r["text_stops"].append({"asked": text, "reply": ans["text"]})
+                r["user_said"].append(ans["text"])
+                send({"type": "user", "message": {"role": "user", "content": ans["text"]}})
+            elif ans.get("kind") == "wait":
+                waiting = True
+            else:
+                r["final"] = text
+                r["end"] = "done"; break
+    try:
+        proc.stdin.close()
+    except OSError:
+        pass
+    try:
+        proc.wait(20)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    r["seconds"] = round(time.time() - t0 - user_time)
+    r["user_cost"] = round(user.cost, 3)
+    r["stops"] = len(r["windows"]) + len(r["text_stops"])
+    r["prompt"] = prompt
+    with open(os.path.join(out, "run.json"), "w", encoding="utf-8") as f:
+        json.dump(r, f, ensure_ascii=False, indent=1)
+    print("%s · 멈춤 %d(창 %d · 글 %d) · 도구 오류 %d · %ds · $%.2f · 끝 %s" % (
+        out, r["stops"], len(r["windows"]), len(r["text_stops"]), len(r["tool_errors"]),
+        r["seconds"], r["cost"], r["end"]))
+
+
+if __name__ == "__main__":
+    main()
