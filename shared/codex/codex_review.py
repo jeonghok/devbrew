@@ -967,12 +967,19 @@ def _mark_try(run: Run) -> None:
 
 def _close_leftovers(run_dir: Path, session: str) -> bool:
     """이 리뷰의 앞 실행은 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓. `session` 은 부르는 세션이다.
-    다른 세션의 것은 하루가 넘었을 때만 닫고, 닫지 못하면 알리고 넘어간다."""
+    다른 세션의 것은 하루가 넘었을 때만 닫고, 닫았거나 닫지 못하면 알리고 넘어간다."""
     if not _close_all(run_dir, False, mine=session):
         return False
     old = []
     for folder in run_dir.parent.parent.glob("*/" + glob.escape(run_dir.name)):
-        for path in _open_states(folder) if folder != run_dir and not folder.is_symlink() and _session_shaped(folder.parent) else []:
+        if folder == run_dir or folder.is_symlink() or not _session_shaped(folder.parent):
+            continue
+        try:
+            _check_run_dir(folder)
+        except Stop as exc:
+            say("다른 세션이 남긴 실행을 읽지 못했다 — %s" % exc)
+            continue
+        for path in _open_states(folder):
             try:
                 run = _load_run(path)
                 if time.time() - run.started_at > STALE_AFTER:
@@ -984,6 +991,7 @@ def _close_leftovers(run_dir: Path, session: str) -> bool:
         _mark_try(run)
         try:
             close_run(run, True)
+            say("다른 세션이 띄운 창을 닫았다: " + run.window)
         except (Stop, OSError) as exc:
             say("다른 세션이 남긴 실행을 치우지 못했다 — %r: %s" % (str(_state_path(run)), exc))
             if _reason(exc) not in ("window_alive", "hc_missing"):   # 바로 실패한 것이다 — 늘 못 치우는 하나가 뒤의 것까지 남기지 않게 한다

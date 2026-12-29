@@ -1359,13 +1359,26 @@ class Leftovers(StartBase):
         return state, path
 
     def test_only_day_old_runs_of_others_are_closed(self):
-        old, path = self.other("old-session")
         young, _ = self.other("young-session", started_at=time.time() - 3600)
-        self.assertEqual(self.start().code, 0)
+        old, path = self.other("old-session")   # 나중에 만든다 — 만드는 `start` 도 치우기를 한다
+        r = self.start()
+        self.assertEqual(r.code, 0)
+        self.assertIn(old["window"], r.err)      # 남의 창을 닫았으면 알린다
+        self.assertNotIn(young["window"], r.err)
         self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])
         left = " ".join(self.left())
         self.assertNotIn(old["run_id"], left)
         self.assertEqual(left.count(young["run_id"]), 3)
+
+    def test_a_folder_that_cannot_be_read_is_told_and_passed_over(self):
+        _, hidden = self.other("session-a")
+        old, path = self.other("session-b")
+        hidden.parent.chmod(0)
+        self.addCleanup(hidden.parent.chmod, 0o755)
+        r = self.start()
+        self.assertEqual(r.code, 0, r.err)
+        self.assertIn(str(hidden.parent), r.err)
+        self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])     # 읽지 못한 폴더가 다른 것을 막지 않는다
 
     def test_leftovers_of_a_document_review_are_closed(self):
         # 문서 리뷰의 상태 폴더는 문서마다 하나다. 이름은 엔진이 정하고 점이 들 수 있다
@@ -1489,7 +1502,7 @@ class Leftovers(StartBase):
         self.assertEqual(r.code, 0, r.err)
         told = [line for line in r.err.splitlines() if "codex_profile" not in line]
         self.assertEqual([line for line in told if not line.startswith("[codex-review] ")], [])
-        self.assertEqual(len(told), len(cases), r.err)
+        self.assertEqual(len(told), len(cases) + 1, r.err)     # 하나는 멀쩡한 실행의 창을 닫았다는 줄이다
         self.assertNotIn(order.strip(), r.err)
         self.hide("hc")   # 이때는 복사본이 있는지 보기 전에 자리를 알린다
         self.run_dir = sessions / "long-text/codex"
