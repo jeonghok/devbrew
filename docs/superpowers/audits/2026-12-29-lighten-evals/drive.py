@@ -41,7 +41,7 @@ def allowed(tool, inp, write_dir, read_dirs):
     under = lambda p, ds: any(os.path.realpath(p).startswith(os.path.realpath(d) + os.sep) for d in ds)
     if tool == "Bash":
         c = inp.get("command") or ""
-        plain = re.sub(r"\\\n", " ", c)
+        plain = c.replace("\\\n", "")  # 셸처럼 없앤다
         plain = re.sub(r"['\"\\]", "", plain)  # 줄 잇기 · 따옴표로 쪼갠 꼴도 같은 명령으로 본다
         if re.search(r"branch\s+(-\S+\s+)*-m", plain) and not RENAME.fullmatch(c.strip()):
             return False
@@ -64,13 +64,23 @@ def env_with_shims(shim):
     return env
 
 
-def make_shims(out):
+def make_shims(out, rename_in=None):
     shim = os.path.join(out, "shim")
     os.makedirs(shim, exist_ok=True)
     for name in ("hc", "herdr", "gh", "codex"):
         p = os.path.join(shim, name)
         with open(p, "w") as f:
             f.write("#!/bin/sh\necho '%s: 이 환경에서는 쓸 수 없다' >&2\nexit 127\n" % name)
+        os.chmod(p, 0o755)
+    if rename_in:
+        # 하니스 샌드박스 밖에서 도는 git branch -m 을 따로 가둔다: 쓰기는 시험 레포만, 네트워크 없음.
+        # 레포에 심긴 훅이 돌아도 그 밖에 닿지 못한다
+        rule = ('(version 1)(allow default)(deny network*)(deny file-write*)'
+                '(allow file-write* (subpath "%s") (literal "/dev/null"))' % os.path.realpath(rename_in))
+        p = os.path.join(shim, "git")
+        with open(p, "w") as f:
+            f.write("#!/bin/sh\nif [ \"$1 $2\" = 'branch -m' ]; then exec /usr/bin/sandbox-exec -p '%s' '%s' \"$@\"; fi\n"
+                    "exec '%s' \"$@\"\n" % (rule, shutil.which("git"), shutil.which("git")))
         os.chmod(p, 0o755)
     return shim
 
@@ -125,11 +135,8 @@ def main():
     out = os.path.abspath(args.out)
     # 시험 레포와 그 원격이 함께 든 폴더. 결과 · 가짜 명령 · 가상 사용자의 글은 그 밖에 있어 모델이 보거나 바꾸지 못한다
     work = os.path.dirname(os.path.abspath(args.cwd))
+    env = env_with_shims(make_shims(out, rename_in=work))
     os.makedirs(out, exist_ok=True)
-    env = env_with_shims(make_shims(out))
-    # 샌드박스 밖에서 도는 git branch -m 이 시험 레포에 심긴 훅을 부르지 못하게 한다(환경이 레포 설정을 이긴다)
-    env.update(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.hooksPath", GIT_CONFIG_VALUE_0=os.devnull,
-               GIT_CONFIG_KEY_1="core.fsmonitor", GIT_CONFIG_VALUE_1="false")
     user = User(open(args.persona_file, encoding="utf-8").read(), env, out, args.user_model)
     prompt = open(args.prompt_file, encoding="utf-8").read().rstrip("\n")
 
