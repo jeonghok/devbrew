@@ -8,7 +8,7 @@ next_phase: superpowers:writing-plans
 
 # 열린 이슈 고치기 1 · Design
 
-> 다른 브랜치와 겹치지 않아 지금 고칠 수 있는 항목 75개를 PR 하나로 고친다. 머지되면 #519 · #555 · #578 을 닫는다.
+> 다른 브랜치와 겹치지 않아 지금 고칠 수 있는 항목 74개를 PR 하나로 고친다. 머지되면 #519 · #555 · #578 을 닫는다.
 
 ## 의도
 
@@ -17,7 +17,7 @@ next_phase: superpowers:writing-plans
 
 ## 목표
 
-- 아래 표의 항목이 모두 고쳐진다.
+- 아래 표의 항목이 D5 를 빼고 모두 고쳐진다. D5 는 PR 3 으로 옮겼다.
 - #519 · #555 · #578 은 남은 항목이 없어 닫는다. 나머지 이슈에는 이 PR 이 고친 항목을 댓글로 남긴다.
 
 ## 하지 않는 것
@@ -54,7 +54,7 @@ next_phase: superpowers:writing-plans
 
 | 번호 | 지금 | 고침 | 달라지는 것 |
 |---|---|---|---|
-| A1 (2번) | 에픽의 브랜치 이름이 바뀌거나 더해져도 앞에서 읽은 PR 답이 유효하다고 본다 | `SD/herdr/lookout/store.js` 의 `carryPrs` 가 이번 브랜치에 앞 값에 없던 이름이 있으면 `prs_unread` 를 켠다. PR 을 다시 읽으면 풀린다 | 다시 읽기 전까지 머지 수가 「모름」 이나 「이상」 으로 보인다 |
+| A1 (2번) | 에픽의 브랜치 이름이 바뀌거나 더해져도 앞에서 읽은 PR 답이 유효하다고 본다 | `SD/herdr/lookout/store.js` 의 `carryPrs` 가 이번 브랜치에 마지막으로 PR 답을 받은 때 없던 이름이 있으면 `prs_unread` 를 켠다. PR 을 다시 읽으면 풀린다 | 다시 읽기 전까지 머지 수가 「모름」 이나 「이상」 으로 보인다 |
 | A2 (3번) | 레포 밖 폴더에서 도는 리더 세션을 「없다」 고 한다 | `SD/scripts/lookout_collect.py` 의 `attach_sessions` 가 폴더로 레포를 찾지 못한 세션을, 그 세션을 `conductor_session` 으로 적은 로드맵이 있는 레포에 싣는다 | 그 리더가 보인다. 다른 레포의 폴더에서 도는 리더는 여전히 「없다」 로 나온다 |
 | A3 (4번) | 권한이 없어 보지 못한 폴더를 레포가 아니라고 확인한 폴더로 친다 | 같은 파일의 `common_dir` 이 `os.path.isdir` 대신 `os.stat` 을 쓴다. 없음과 폴더 아님만 `(None, None)` 이고, 다른 오류는 까닭을 돌려준다 | 확인하지 못한 까닭이 문제 목록에 나온다 |
 | A4 (5번) | 리뷰 요청이 11명 이상이면 11명째부터 말없이 빠진다 | `SD/scripts/lookout_github.py` 의 `reviewRequests(first:10)` 을 `first:100` 으로 | 빠지던 리뷰어가 보인다 |
@@ -80,10 +80,10 @@ next_phase: superpowers:writing-plans
 |---|---|
 | C1 | `SD/scripts/merged_pr_range.py` |
 | C2 | `shared/worktree/seal-worktree.sh` |
-| C3 | `shared/worktree/qg-worktree.sh` 의 `own-paths` 와 트리 만들기 |
+| C3 | `shared/worktree/qg-worktree.sh` 의 `own-paths` · `memo-init` 과 트리 만들기, `QG/scripts/artifact_round.sh`, `shared/test-selection/resolve-baseline.sh`. `degraded_reason: not-a-repo` 는 두고 git 의 말을 stderr 에 낸다 |
 | C4 | `shared/test-selection/compute-test-scope-candidates.sh`. 머리 설명의 종료 코드 1 도 같은 뜻으로 고친다 |
 | C5 | `QG/scripts/e2e-state.sh` 의 `boot` |
-| C6 | `QG/scripts/resolve-topic.sh`. `status: base-unresolved` 는 두고 `reason:` 에만 싣는다. 한 줄이어야 한다 |
+| C6 | `QG/scripts/resolve-topic.sh`. `status: base-unresolved` 는 두고 `reason:` 에만 싣는다. 한 줄이어야 한다. `--seal` 이 있어도 커밋보다 레포를 먼저 확인한다 — 거부된 레포의 종료 코드는 `--seal` 이 없을 때와 같은 0 이다 |
 | C7 (막는 지적 2) | `tools/release/merge_pr.py` 의 `check()`. git 이 커밋을 읽지 못한 것을 「들어 있지 않다」 로 읽지 않는다. `branch_tip.ancestor_answer` 로 가르고, 답이 없으면 읽지 못했다는 오류로 끝낸다. 그 판정에 맞게 git 을 `LC_ALL=C` 로 부른다 |
 
 ### D. 테스트 도구 (#594 · #377 · #513)
@@ -94,11 +94,11 @@ next_phase: superpowers:writing-plans
 | D2 (2) | `tools/suite/run_one.sh` 가 node 의 `not ok … # SKIP` 을 실패가 아니라 건너뜀으로 센다 | 집계 |
 | D3 (3) | 같은 파일에서 건너뜀을 뽑는 명령이 실패하면 빈 결과로 넘기지 않고 실패로 끝낸다 | 숨던 실패가 보인다 |
 | D4 (4 · 5) | 목록에 든 파일의 폴더를 읽지 못하는 경우와 건너뜀 파일을 쓰지 못하는 경우의 테스트를 더한다 | 없음 |
-| D5 (6) | `test_agent_tools_lock_differential.sh` 가 PyYAML 이 없을 때 빠진 확인마다 `SKIP` 줄을 낸다 | 건너뜀 수 |
+| D5 (6) | `test_agent_tools_lock_differential.sh` 가 PyYAML 이 없을 때 빠진 확인마다 `SKIP` 줄을 낸다. **PR 3 에서 한다** — 이 테스트가 확인하는 agent 의 도구 제한을 다른 세션이 풀 예정이라 테스트가 지워질 수 있다. 지워지면 이 항목은 풀리고, 남으면 고친다 | 이 PR 에서는 없음 |
 | D6 (7) | `test_dispatch_profile_inline.sh` 가 zsh 가 없을 때 빠진 모양마다 `SKIP` 줄을 낸다 | 건너뜀 수 |
 | D7 (8 · 9) | `test_suite_skipped.py` 의 node 확인을 따로 떼어 node 가 없으면 건너뛴다. `describe` 안의 건너뜀도 확인한다 | 건너뜀 수 |
 | D8 (10) | `assert.sh` 의 `running` 에서 `ps` 가 막힌 갈래의 테스트를 더한다 | 없음 |
-| D9 (#377) | `run-test-selection.sh` 의 unittest 확인이 폴더마다 120초를 넘으면 끊고, 시간 초과로 맡지 않았다고 알린다. 한도는 확인 프로세스의 `signal.alarm` 으로 둔다 | 멈추던 실행이 끝난다 |
+| D9 (#377) | `run-test-selection.sh` 의 unittest 확인이 폴더마다 120초를 넘으면 끊고, 시간 초과로 맡지 않았다고 알린다. 한도는 확인 프로세스 밖에서 재고, 넘으면 그 프로세스 그룹을 끝낸다 — 불러온 파일이 띄운 자식도 끊긴다 | 멈추던 실행이 끝난다 |
 | D10 (#377) | 같은 스크립트가 같은 경로를 두 번 받으면 하나로 줄인다 | 거절되던 파일이 돈다 |
 | D11 (#513) | 셸 테스트를 하나만 돌릴 때도 사용자의 설정 폴더가 섞이지 않게, `assert.sh` 가 `CLAUDE_CONFIG_DIR` 이 비어 있으면 빈 임시 폴더로 정한다. 테스트가 둔 종료 처리(`trap`)를 덮지 않는다 | 없음 |
 
@@ -199,9 +199,9 @@ E1 · E4 · E5 는 항목 둘씩이다.
 
 ## Acceptance Criteria
 
-- **AC1** — A1 – G12 가 저마다 고쳐졌거나, F4 처럼 재현되지 않은 결과가 PR 본문에 적혀 있다.
+- **AC1** — D5 를 뺀 A1 – G12 가 저마다 고쳐졌거나, F4 처럼 재현되지 않은 결과가 PR 본문에 적혀 있다. D5 는 PR 3 의 것이다.
 - **AC2** — 「달라지는 것」 이 「없음」 인 항목은 테스트와 글만 바꾼다.
-- **AC3** — C 의 여섯 스크립트는 git 이 거부한 까닭을 보이고, 종료 코드와 판결 낱말은 전과 같다.
+- **AC3** — C1 – C6 의 스크립트는 git 이 거부한 까닭을 보이고, 종료 코드와 판결 낱말은 C6 의 `--seal` 말고는 전과 같다.
 - **AC4** — 전체 테스트에 새 실패가 없다.
 - **AC5** — 머지 뒤 #519 · #555 · #578 을 닫고, 나머지 이슈에는 고친 항목의 번호와 PR 을 댓글로 남긴다.
 
