@@ -40,7 +40,8 @@ add_bash() {
   apt-get install -y -q build-essential bison
   dir="$(mktemp -d /tmp/suite-bash.XXXXXX)" || return 1
   ( cd "$dir" &&
-    curl -fsSL -o "$tar" "https://ftp.gnu.org/gnu/bash/$tar" &&
+    { curl -fsSL -o "$tar" "https://ftp.gnu.org/gnu/bash/$tar" ||
+      curl -fsSL -o "$tar" "https://ftpmirror.gnu.org/gnu/bash/$tar"; } &&
     echo "$MAC_BASH_SHA256  $tar" | sha256sum -c - &&
     tar xzf "$tar" && cd "bash-$MAC_BASH" &&
     CFLAGS="-O1 -std=gnu89 -fcommon -w" ./configure --without-bash-malloc && make &&
