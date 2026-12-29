@@ -20,7 +20,7 @@
 # — floor 가 무력화된다. 아래 양의 짝이 그 정의를, 음의 짝이 그 등식
 # ("정의가 $branch_ahead_count 로 정의된다")의 재발을 잰다.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 FAIL=0
 ok() { echo "  ✓ $1"; }
 no() { echo "  ✗ $1"; FAIL=1; }

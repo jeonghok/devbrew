@@ -91,7 +91,7 @@ else
 fi
 
 # indeterminate ≠ clean: findings 0건을 clean으로 읽지 않는다는 명시 (같은 서브섹션)
-if [ -n "$RESULT_WINDOW" ] && grep -qE 'findings: \[\][^\n]*clean|clean 으?로 읽지 않는다|발견 0건.*아니다' <<< "$RESULT_WINDOW"; then
+if [ -n "$RESULT_WINDOW" ] && grep -qE 'findings: \[\].*clean|clean 으?로 읽지 않는다|발견 0건.*아니다' <<< "$RESULT_WINDOW"; then
   ok "indeterminate ≠ clean 이 명시됨"
 else
   no "findings 0건을 clean으로 읽지 말라는 명시가 없다"

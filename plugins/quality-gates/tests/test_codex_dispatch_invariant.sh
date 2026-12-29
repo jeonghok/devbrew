@@ -2,7 +2,8 @@
 # AC2 — 다른 모델의 각도(codex)는 쓸 수 있으면 리뷰 범위와 상관없이 부르고, 없으면 알리기만 하고 계속 간다.
 # SKILL.md 의 글을 잰다 — 모델이 실제로 부르는지는 여기서 재지 않는다.
 set -u
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
+. shared/tests/assert.sh
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 SKILL_REAL="$REPO_ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"

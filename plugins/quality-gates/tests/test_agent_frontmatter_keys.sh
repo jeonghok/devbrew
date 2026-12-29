@@ -49,7 +49,7 @@
 # 사용: test_agent_frontmatter_keys.sh [scan_root]
 #   scan_root 생략 시 repo 최상위. mutation 테스트가 픽스처 root 를 넘긴다.
 set -u
-ROOT="${1:-$(git rev-parse --show-toplevel)}"
+ROOT="${1:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 cd "$ROOT" || { echo "FAIL: scan root 진입 불가: $ROOT" >&2; exit 1; }
 
 FORBIDDEN_NAMED="Write Edit MultiEdit NotebookEdit Agent Bash Monitor"

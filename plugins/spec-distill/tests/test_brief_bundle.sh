@@ -89,8 +89,8 @@ python3 "$B" "$T17D/interview-brief-valid.md" "$T17D/interview-brief-valid.audit
 rm -rf "$T17D"
 
 # T10/T11: 라벨은 헤딩이 아니다 — **모양**을 검사한다. -F 부분문자열 검사는
-# `## <<<PAYLOAD>>>`처럼 헤딩으로 승격돼도 토큰만 있으면 통과해버린다(review round 1
-# 이 실제로 이 mutation 으로 T2/T3를 속였다). 라인 전체를 정확히 매치(`grep -qx`)해
+# `## <<<PAYLOAD>>>`처럼 헤딩으로 승격돼도 토큰만 있으면 통과해버린다(실제로
+# 이 mutation 이 T2/T3를 속였다). 라인 전체를 정확히 매치(`grep -qx`)해
 # `#`이 앞에 붙으면 실패하게 한다 — 토큰이 아니라 그 토큰이 사는 라인의 모양을 본다.
 printf '%s' "$out" | grep -qx '<<<PAYLOAD>>>' \
   && ok "T10: PAYLOAD 라벨 라인이 헤딩이 아니다 (라인 전체 일치)" \
@@ -101,14 +101,14 @@ printf '%s' "$out" | grep -qx '<<<AUDIT-VERBATIM>>>' \
 
 # T12: 세 redact 키 전부가 실제로 치환됐는지 검사한다. `audit_file`은 우연히 그 값이
 # `.audit.md` 꼴이라 위생 스캔(T8/T9)이 곁다리로 잡아주지만 `name`·`created_at`은
-# 아무 것도 안 본다 — REDACT_KEYS에서 하나만 지워도(review round 1 mutation) 스위트가
+# 아무 것도 안 본다 — REDACT_KEYS에서 하나만 지워도 스위트가
 # 그대로 GREEN이었다. 키 목록은 스크립트에서 **동적으로** 가져온다 — 여기 이름을
 # 다시 나열하면 나중에 네 번째 키가 추가돼도 이 테스트가 그 키를 못 보고 계속
 # 통과한다(닫으려는 gap과 같은 모양).
 # 순수하게 `mod.REDACT_KEYS`에서 "검사할 키 목록"을 읽으면 자기참조가 된다 — `name`을
-# REDACT_KEYS에서 지우면 이 목록도 `name`을 잃어 그 키를 그냥 건너뛴다(실측: round 1
-# mutation에서 audit_file 드랍만 T8/T9 곁다리로 잡히고 name·created_at 드랍은 GREEN으로
-# 샜다). 그래서 "검사 대상 3키"는 태스크 인터페이스 계약(frontmatter 3키 redact:
+# REDACT_KEYS에서 지우면 이 목록도 `name`을 잃어 그 키를 그냥 건너뛴다(실측:
+# audit_file 드랍만 T8/T9 곁다리로 잡히고 name·created_at 드랍은 GREEN으로
+# 샜다). 그래서 "검사 대상 3키"는 번들이 frontmatter 에서 값을 가리는 칸 셋(
 # audit_file·name·created_at)에 고정하고, `mod.REDACT_KEYS`는 그 고정 집합과의
 # **집합 동치**만 확인한다 — 키가 빠지면 물론, 나중에 넷째 키가 늘어도(coverage가
 # 조용히 늘어나는 대신) 즉시 실패해 테스트 갱신을 강제한다. 값(원본 문자열)만 fixture에서
@@ -154,7 +154,7 @@ while IFS=$'\t' read -r tag key val; do
     || no "T12: ${key} 가 <redacted> 형태로 치환되지 않았다"
 done <<< "$redact_report"
 
-# T13/T14 (task-10 fix, decision 3): 라벨 **다음 줄**이 setext underline(`---`/`===`)이면
+# T13/T14: 라벨 **다음 줄**이 setext underline(`---`/`===`)이면
 # CommonMark가 라벨 라인 자체를 setext heading(`<h2>`/`<h1>`)으로 승격시킨다 — payload가
 # `---` frontmatter로 시작하므로, 라벨과 payload 사이에 빈 줄이 없으면 라벨이 `## 6. 사용자
 # 원문`과 같은 헤딩 네임스페이스에 들어간다(이 파일이 막으려는 헤딩-충돌이 라벨 도입 자체로
@@ -167,7 +167,7 @@ line_after() {  # $1 = 정확히 일치할 라벨 라인
 is_setext_underline() {
   [[ "$1" =~ ^-+[[:space:]]*$ ]] || [[ "$1" =~ ^=+[[:space:]]*$ ]]
 }
-# F5 (task-10 fix round 1): `line_after()`가 빈 문자열을 낼 때 — 라벨이 아예 없거나
+# `line_after()`가 빈 문자열을 낼 때 — 라벨이 아예 없거나
 # 라벨이 마지막 줄인 경우 둘 다 — `is_setext_underline ""`는 false(`-+`/`=+`는 1개
 # 이상을 요구)라서 그대로 두면 "ok"로 읽힌다. T2/T3/T10/T11이 라벨 부재를 따로 잡지만,
 # 이 락 자신은 그것에 기대지 않고 스스로 자기 앵커를 읽었다는 양성 대조를 가져야 한다

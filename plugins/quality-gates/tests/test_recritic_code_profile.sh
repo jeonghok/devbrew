@@ -49,8 +49,8 @@ disposition_section() {
   awk '/^## 처분 어휘/{f=1; next} /^## /{f=0} f && $0 !~ /^#/' "$PROFILE"
 }
 
-# ── 관문 마커 A–D 존재 + 순서. `\*\*X — ` 는 각 관문 문단의 유일한 시작점이다 —
-# 뒤따르는 설명 산문을 통째로 다시 써도 이 마커 자체만 살아있으면 GREEN.
+# ── 관문 마커 A–D 존재 + 순서. `\*\*X — ` 는 각 관문 문단의 유일한 시작점이다.
+# 이 절의 단언은 마커만 본다. 관문 B–E 의 본문은 아래 단언이 잰다.
 assert_file_grep "$PROFILE" '^\*\*A — ' "관문 A 마커 존재"
 assert_file_grep "$PROFILE" '^\*\*B — ' "관문 B 마커 존재"
 assert_file_grep "$PROFILE" '^\*\*C — ' "관문 C 마커 존재"

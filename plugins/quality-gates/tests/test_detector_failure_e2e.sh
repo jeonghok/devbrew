@@ -92,7 +92,7 @@ pin_line() { assert_eq "$(grep -cxF -- "$1" "$SKILL")" "1" "$2"; }
 note "── rule_pins"
 pin_line '   응답의 지적은 대조 결과와 무관하게 지적 목록으로 옮긴다 — 끝 값이 맞지 않은 응답의 지적도 옮긴다. 나눠 돌렸으면 모든 묶음 응답의 지적을, 한 번 다시 불렀으면 앞 응답의 지적도 옮긴다(겹치면 합성기가 흡수한다).' \
   "SKILL 의 옮기기 규칙 — 대조 결과와 무관하게 지적을 옮긴다(아래 케이스가 쓰는 findings.yaml 의 근거)"
-pin_line '- `fail: 끝 값 없음` · `fail: 읽지 못함` — 그 리뷰어의 지금 실패 길이다. 보안은 각도 파일에 `security: absent(source-failed)`(아래 fail-closed), 외부는 끝 줄의 「실패」다. 끝 줄에서 그 사유(끝 값 없음 · 읽지 못함)도 함께 알린다.' \
+pin_line '- `fail: 끝 값 없음` · `fail: 읽지 못함` — 그 리뷰어의 지금 실패 길이다. 보안은 각도 파일에 `security: absent(source-failed)`(위 fail-closed), 외부는 끝 줄의 「실패」다. 끝 줄에서 그 사유(끝 값 없음 · 읽지 못함)도 함께 알린다.' \
   "SKILL 의 대응 — security: fail 이면 각도 파일에 absent(source-failed)(아래 케이스가 쓰는 angles.txt 의 근거)"
 
 note "── security_failed_findings_kept"

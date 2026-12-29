@@ -4,11 +4,12 @@
 # from its own `## Output format` section and the forced-findings
 # prohibition rule. (앵커로 인용한다 — 줄번호는 그 파일이 늘 때마다 밀린다.)
 set -eu
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 PERSONA="$REPO_ROOT/plugins/quality-gates/agents/security-reviewer.md"
 
 set +e
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. shared/tests/assert.sh
 [ -f "$PERSONA" ] || { no "persona 파일 부재: $PERSONA"; finish; exit; }
 
 # Section extractors — lock placement, not just presence. A rule moved out of
