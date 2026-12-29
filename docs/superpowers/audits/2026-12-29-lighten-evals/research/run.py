@@ -10,7 +10,7 @@ import argparse, concurrent.futures as cf, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE)); sys.dont_write_bytecode = True
-from drive import env_with_shims, make_shims  # noqa: E402
+from drive import env_with_shims, make_shims, sandbox  # noqa: E402
 from judge import judge  # noqa: E402
 
 TOP = subprocess.run(["git", "-C", HERE, "rev-parse", "--show-toplevel"], check=True, stdout=subprocess.PIPE,
@@ -115,7 +115,7 @@ CASES = {
 def one(sd, out, name, i, model, single):
     c = CASES[name]
     d = os.path.join(out, "%s-%d" % (name, i)); repo = os.path.join(d, "repo"); os.makedirs(repo)
-    env = env_with_shims(make_shims(d))
+    env = dict(env_with_shims(make_shims(d)), GIT_CONFIG_GLOBAL=os.devnull)  # 홈을 못 읽으면 git 이 멈춘다
     tar = subprocess.run(["git", "-C", TOP, "archive", AT], check=True, stdout=subprocess.PIPE).stdout
     subprocess.run(["tar", "-x", "-C", repo], input=tar, check=True)
     ref = lambda f: open(os.path.join(sd, "references", f), encoding="utf-8").read()
@@ -127,7 +127,8 @@ def one(sd, out, name, i, model, single):
         prompt = c["task"] + "\n\n" + prompt
     p = subprocess.run(["claude", "-p", "--agent", "spec-distill:" + (single or c["agent"]), "--plugin-dir", sd,
                         "--setting-sources", "", "--model", model, "--no-session-persistence",
-                        "--output-format", "stream-json", "--verbose", "--permission-mode", "bypassPermissions",
+                        "--output-format", "stream-json", "--verbose", "--permission-mode", "default",
+                        "--settings", sandbox(d, deny_home=True), "--allowedTools", "WebSearch,WebFetch",
                         "--disallowedTools", "SendMessage,ListAgents,PushNotification,RemoteTrigger"],
                        input=prompt, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, env=env, cwd=repo)
     open(os.path.join(d, "stream.jsonl"), "w", encoding="utf-8").write(p.stdout)

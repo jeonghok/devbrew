@@ -17,6 +17,29 @@ BLOCKED = ["SendMessage", "ListAgents", "PushNotification", "RemoteTrigger",
            "CronCreate", "ScheduleWakeup", "SendToProject", "SendToProjectContext"]
 
 
+def sandbox(write_dir, deny_home=False):
+    """셸을 OS 샌드박스 안에서만 돌리는 설정. 쓰기는 write_dir 과 하니스의 임시 폴더만, 네트워크는 없음.
+    웹을 읽는 agent 는 deny_home 으로 홈 폴더 읽기도 막는다 — 읽은 웹 글이 비밀값을 URL 에 싣게 할 수 있다."""
+    fs = {"allowWrite": [os.path.realpath(write_dir)]}
+    if deny_home:
+        fs["denyRead"] = ["~/"]
+    return json.dumps({"sandbox": {"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
+                                   "allowUnsandboxedCommands": False, "filesystem": fs,
+                                   "network": {"allowedDomains": []}}})
+
+
+def allowed(tool, inp, write_dir, read_dirs):
+    """허락을 물어온 도구를 정한다. 목록에 없으면 거절한다. 셸의 범위는 샌드박스가 막는다."""
+    under = lambda p, ds: any(os.path.realpath(p).startswith(os.path.realpath(d) + os.sep) for d in ds)
+    if tool == "Bash":
+        return not inp.get("dangerouslyDisableSandbox")
+    if tool in ("Write", "Edit", "NotebookEdit"):
+        return under(inp.get("file_path") or inp.get("notebook_path") or "/", [write_dir])
+    if tool in ("Read", "Grep", "Glob"):
+        return under(inp.get("file_path") or inp.get("path") or write_dir + "/x", [write_dir] + read_dirs)
+    return tool in ("AskUserQuestion", "Skill", "EnterWorktree", "ExitWorktree", "WebSearch")
+
+
 def env_with_shims(shim):
     env, _ = child_env(os.environ, None)
     env["PATH"] = shim + os.pathsep + env["PATH"]
@@ -91,7 +114,7 @@ def main():
 
     cmd = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
            "--permission-prompt-tool", "stdio", "--permission-mode", "default",
-           "--setting-sources", "project", "--model", args.model,
+           "--setting-sources", "project", "--model", args.model, "--settings", sandbox(out),
            "--disallowedTools", ",".join(BLOCKED)]
     for d in args.plugin_dir:
         cmd += ["--plugin-dir", os.path.abspath(d)]
@@ -161,8 +184,12 @@ def main():
                 r["windows"].append({"questions": inp["questions"], "answers": got})
                 inp = dict(inp, answers={x["question"]: got.get(x["question"]) or (list(got.values()) or [""])[0]
                                          for x in inp["questions"]})
+            ok = allowed(q_.get("tool_name"), inp, out, [os.path.abspath(d) for d in args.plugin_dir])
+            if not ok:
+                r.setdefault("denied", []).append([q_.get("tool_name"), str(inp)[:300]])
             send({"type": "control_response", "response": {"subtype": "success", "request_id": o["request_id"],
-                  "response": {"behavior": "allow", "updatedInput": inp}}})
+                  "response": {"behavior": "allow", "updatedInput": inp} if ok else
+                  {"behavior": "deny", "message": "이 실행에서는 쓸 수 없다"}}})
         elif t == "result":
             r["cost"] = o.get("total_cost_usd") or r["cost"]
             text = o.get("result") or ""

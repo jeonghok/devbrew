@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 sys.dont_write_bytecode = True
 from cases import CASES  # noqa: E402
-from drive import env_with_shims, make_shims  # noqa: E402
+from drive import env_with_shims, make_shims, sandbox  # noqa: E402
 
 NEAR = 3
 TOP = subprocess.run(["git", "-C", HERE, "rev-parse", "--show-toplevel"], check=True, stdout=subprocess.PIPE,
@@ -34,7 +34,7 @@ def one(qg, out, name, i, model, agent):
     d = os.path.join(out, "%s-%d" % (name, i))
     repo = os.path.join(d, "repo")
     os.makedirs(repo)
-    env = env_with_shims(make_shims(d))
+    env = dict(env_with_shims(make_shims(d)), GIT_CONFIG_GLOBAL=os.devnull)  # 홈을 못 읽으면 git 이 멈춘다
     git(repo, "init", "-q", "-b", "main")
     ident = ["-c", "user.name=eval", "-c", "user.email=eval@example.invalid"]
     if "rev" in c:
@@ -64,7 +64,8 @@ def one(qg, out, name, i, model, agent):
     before = git(repo, "status", "--porcelain", "--ignored")
     p = subprocess.run(["claude", "-p", "--agent", agent, "--plugin-dir", qg, "--setting-sources", "project",
                         "--model", model, "--no-session-persistence", "--output-format", "stream-json", "--verbose",
-                        "--permission-mode", "bypassPermissions"],
+                        "--permission-mode", "acceptEdits", "--add-dir", d,
+                        "--settings", sandbox(d, deny_home=True), "--allowedTools", "WebSearch,WebFetch"],
                        input=prompt, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
                        env=env, cwd=repo)
     with open(os.path.join(d, "stream.jsonl"), "w", encoding="utf-8") as f:
