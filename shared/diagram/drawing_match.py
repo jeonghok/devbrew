@@ -78,18 +78,17 @@ def fingerprint(text: str) -> str:
 _HEADER = re.compile(r"(?:flowchart(?:-elk)?|graph)(?:\s+(?:TB|TD|BT|LR|RL|[<>^v]))?", re.I)
 _DIRECTIVE = re.compile(r"(?:click|style|class|classDef|linkStyle|direction|subgraph)\s|end$|accTitle\s*:|accDescr\s*:", re.I)
 _ARROW = re.compile(r"--|==|-\.")
-_MARK = re.compile(r"([\w.-]+)\s*:::(planned|open)(?![\w-])")
+_MARK = re.compile(r"([\w.-]+)[\s\]]*:::(planned|open)(?![\w-])")
 _CLOSING = {"]": "[", ")": "(", "}": "{"}
 
 
-def _mask(text: str) -> Tuple[str, int, bool]:
-    """(따옴표와 괄호 안을 빈칸으로 가린 글, 맨 바깥 괄호 묶음의 수, 다 닫혔는가)."""
+def _mask(text: str) -> Tuple[str, bool]:
+    """(따옴표와 괄호 안을 빈칸으로 가린 글, 다 닫혔는가). 맨 바깥 괄호 묶음은 끝에 `]` 하나만 남긴다."""
     shown = []
     stack: List[str] = []
     quote = ""
-    groups = 0
     for char in text:
-        hidden = True
+        seen = " "
         if quote:
             quote = "" if char == quote else quote
         elif char in "\"`":
@@ -99,11 +98,11 @@ def _mask(text: str) -> Tuple[str, int, bool]:
         elif char in _CLOSING:
             if stack and stack[-1] == _CLOSING[char]:
                 stack.pop()
-            groups += not stack
-        else:
-            hidden = bool(stack)
-        shown.append(" " if hidden else char)
-    return "".join(shown), groups, not quote and not stack
+            seen = " " if stack else "]"
+        elif not stack:
+            seen = char
+        shown.append(seen)
+    return "".join(shown), not quote and not stack
 
 
 def _statements(block: str) -> List[str]:
@@ -115,12 +114,12 @@ def _statements(block: str) -> List[str]:
         if not pending and line.strip().startswith("%%"):
             continue
         for part in re.split("(;)", line + "\n"):
-            if part == ";" and _mask(pending)[2]:
+            if part == ";" and _mask(pending)[1]:
                 found.append(pending)
                 pending = ""
             else:
                 pending += part
-        if _mask(pending)[2]:
+        if _mask(pending)[1]:
             found.append(pending)
             pending = ""
     found.append(pending)
@@ -162,12 +161,12 @@ def _edges(diagram: Dict[str, Any]) -> Counter:
 
 def _lost(statement: str, diagram: Dict[str, Any]) -> bool:
     """그 문장에 적힌 상자나 연결이 추출기의 출력에 없는가."""
-    shown, groups, _ = _mask(statement)
-    if _ARROW.search(shown):
-        return not diagram["edges"]
+    shown = _mask(statement)[0]
+    if _ARROW.search(shown):  # 화살표와 `&` 사이에는 상자가 하나다. 둘이면 추출기가 한 이름으로 뭉갠다
+        return not diagram["edges"] or any(part.count("]") > 1 for part in re.split(_ARROW.pattern + "|&", shown))
     if _DIRECTIVE.match(statement):
         return False
-    return groups > 1 or not (diagram["nodes"] or diagram["notes"])
+    return shown.count("]") > 1 or not (diagram["nodes"] or diagram["notes"])
 
 
 def read_listing(block: str, tools: Path) -> Listing:

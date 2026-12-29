@@ -94,8 +94,13 @@ BROKEN = (  # (이름, 바꿀 글, 바뀐 글, 짚은 줄에 있어야 할 글)
     ("한 줄에 상자 둘", '  web["웹 화면"]', '  web["웹 화면"] x["엑스"]', 'x["엑스"]'),
     ("같은 id", '  web["웹 화면"]', '  web["웹 화면"]\n  web["다른 이름"]', 'web["다른 이름"]'),
     ("상자 줄 없는 연결", '  web -->|"요청"| api', '  web -->|"요청"| ghost', "ghost"),
+    ("상자 줄 없는 출발점", '  web -->|"요청"| api', '  ghost -->|"요청"| api', "ghost"),
     ("모듈의 이름", "- **웹 화면** · web", "- **웹화면2** · web", "웹화면2"),
     ("모듈의 상태", "· web · 있음 ·", "· web · 앞으로 ·", "web"),
+    ("모듈의 상태 · 안 정함과 앞으로", "· login · 안 정함 ·", "· login · 앞으로 ·", "login"),
+    ("스택을 가운뎃점으로 이음", "· FastAPI, Redis ·", "· FastAPI · Redis ·", "FastAPI · Redis"),
+    ("별표로 적은 모듈 줄", MODULE_API_LINE, MODULE_API_LINE + "* **유령** · ghost · 있음 · — · — — 없다\n", "ghost"),
+    ("들여 쓴 모듈 줄", MODULE_API_LINE, MODULE_API_LINE + "  - **유령** · ghost · 있음 · — · — — 없다\n", "ghost"),
     ("모듈 줄이 없음", MODULE_API_LINE, "", "api"),
     ("모듈 줄이 둘", MODULE_API_LINE, MODULE_API_LINE * 2, "api"),
     ("상자 없는 모듈", MODULE_API_LINE, MODULE_API_LINE + "- **유령** · ghost · 있음 · — · — — 없다\n", "ghost"),
@@ -146,6 +151,14 @@ class Listing(unittest.TestCase):
                 self.assertTrue([p for p in points(out) if needle in p], out)
                 self.assertNotIn("지문:", out)
                 self.assertNotIn("그림:", out)
+
+    def test_long_broken_row_does_not_hang(self):
+        """칸만 길게 이어진 줄. 멈추지 않는지를 봐야 해서 이 확인만 따로 띄운다."""
+        self.md.write_text(swap(GOOD, MODULE_API_LINE, "- **a** · " + "x · " * 1000 + "\n"), encoding="utf-8")
+        done = subprocess.run([sys.executable, str(SOURCE), "check", str(self.md)], timeout=20,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("목록: 어긋남", done.stdout.decode("utf-8"))
 
     def test_reserved_ids(self):
         self.assertEqual(len(RESERVED), 15)

@@ -35,7 +35,7 @@ _TEXT = r'"([^"|`]+)"'
 HEADER_RE = re.compile(r"flowchart (?:TB|TD|BT|LR|RL)")
 BOX_RE = re.compile(rf"({_ID})\[{_TEXT}\](?::::(planned|open))?")
 LINK_RE = re.compile(rf"({_ID}) (-->|-\.->)(?:\|{_TEXT}\|)? ({_ID})")
-MODULE_RE = re.compile(r"- \*\*(.+?)\*\* · (.+?) · (.+?) · (.+?) · (.+?) — (.+)")
+ITEM_RE = re.compile(r"\s*[-*+] ")
 
 Lines = List[Tuple[int, str]]  # (파일에서의 줄 번호, 글)
 
@@ -154,13 +154,15 @@ def _read_modules(lines: Lines, boxes: Dict[str, Tuple[str, str]], reasons: List
     """`## 모듈` 줄마다 id → 스택. 블록의 상자와 id · 이름 · 상태가 같은지 함께 본다."""
     stacks: Dict[str, str] = {}
     for number, line in lines:
-        if not line.startswith("- "):
+        if not ITEM_RE.match(line):
             continue
-        row = MODULE_RE.fullmatch(line)
-        if not row:
+        cells = line.split(SEPARATOR, 4)
+        folder, _, role = cells[-1].partition(" — ")
+        if (len(cells) != 5 or not re.fullmatch(r"- \*\*.+\*\*", cells[0]) or not all(cells) or not folder or not role
+                or SEPARATOR in folder):
             reasons.append(f"{number}줄: `- **<이름>** · <id> · <상태> · <스택> · <폴더> — <역할>` 로 읽히지 않는다: {line}")
             continue
-        name, box_id, state, stack = row.group(1, 2, 3, 4)
+        name, box_id, state, stack = cells[0][4:-2], *cells[1:4]
         if state not in STATES:
             reasons.append(f"{number}줄: 모르는 상태 `{state}`: {line}")
         if box_id in stacks:
