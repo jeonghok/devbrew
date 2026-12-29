@@ -10,7 +10,6 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 SD="$ROOT/plugins/spec-distill/scripts"
 RS="${RS_SCRIPT:-$SD/roadmap_status.py}"
 CP="$SD/control_plane.py"

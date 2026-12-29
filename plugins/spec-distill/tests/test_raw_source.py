@@ -317,6 +317,48 @@ class InterviewMode(RepoCase):
                                  (3, "raw-source: LOST " + RS.R_SEED_MISSING.format(seed=seed)))
 
 
+class RefusedRepo(RepoCase):
+    def refuse(self, folder):
+        subprocess.run(["git", "init", "-q", folder], check=True)
+        subprocess.run(["git", "-C", folder, "config", "core.repositoryformatversion", "99"], check=True)
+
+    def test_locate_from_state_refused_repo_is_unreadable(self):
+        """git 이 거부하면 `seed:` 의 기준 폴더를 모른다 — seed 파일이 없다고 하지 않는다."""
+        self.seed_pair()
+        state = put(self.repo, "docs/b.state.md", state_text("docs/s.md"))
+        self.assertEqual(RS.locate_from_state(state).kind, "FOUND")            # 전제 — git 이 되면 찾는다
+        self.refuse(self.repo)
+        with self.assertRaises(RS.StateUnreadable) as ctx:
+            RS.locate_from_state(state)
+        self.assertIn("작업 트리를 확인하지 못했다 — ", str(ctx.exception))
+        self.assertIn("Expected git repo version", str(ctx.exception))
+        put(self.repo, "docs/n.state.md", state_text("없음"))                  # 짝 — 기준 폴더를 쓰지 않는 갈래는 그대로다
+        self.assertEqual(self.run_("--interview", "docs/n.state.md"), (0, "raw-source: NO-FRAMING"))
+        with tempfile.TemporaryDirectory() as td:                              # 짝 — 저장소가 아니면 상태 파일의 폴더가 기준이다
+            plain = os.path.realpath(td)
+            put(plain, "s.md", SEED)
+            put(plain, "s.audit.md", AUDIT)
+            self.assertEqual(RS.locate_from_state(put(plain, "b.state.md", state_text("s.md"))),
+                             RS.Verdict("FOUND", "s.audit.md", None))
+            self.assertEqual(RS.locate_from_state(put(plain, "c.state.md", state_text("docs/s.md"))),
+                             RS.Verdict("LOST", None, RS.R_SEED_MISSING.format(seed="docs/s.md")))
+
+    def test_refused_folder_behind_link_shows_no_outside_path(self):
+        """상태 파일의 폴더가 링크를 거치면 git 의 말에 든 링크 너머의 경로를 내지 않는다."""
+        with tempfile.TemporaryDirectory() as td:
+            far = os.path.realpath(td)
+            os.mkdir(os.path.join(far, "wt"))
+            put(far, "wt/.git", "깨진 연결\n")
+            put(far, "wt/b.state.md", state_text("docs/s.md"))
+            os.symlink(os.path.join(far, "wt"), os.path.join(self.repo, "lnk"))
+            for path in ("lnk/b.state.md", os.path.join(self.repo, "lnk", "b.state.md")):
+                with self.subTest(path=path):
+                    cp = run_in(self.repo, "--interview", path)
+                    self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                    self.assertIn("작업 트리를 확인하지 못했다 — ", cp.stderr)
+                    self.assertNotIn(far, cp.stderr)
+
+
 class _W:
     class Refused(Exception):
         pass

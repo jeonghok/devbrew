@@ -216,6 +216,23 @@ class Cli(unittest.TestCase):
                 self.assertEqual((rc, r["no_receiver"], len(r["receiver_unknown"])), (1, ["다"], unknown), r)
                 self.assertTrue(all("worktree" in why for why in r["receiver_unknown"]), r)
 
+    def test_impl_in_a_refused_worktree_shows_what_git_said(self):   # git 이 거부한 까닭과 고치는 법을 잘라 내지 않는다
+        (self.tmp / "one.md").write_text("AC1: 구현됨 — x\n", encoding="utf-8")
+        spec = self.tmp / "s.md"
+        spec.write_text("---\nroadmap: rm/roadmap.md\n---\n\n" + spec_with([("나", "버림")]), encoding="utf-8")
+
+        def unknown():
+            _rc, out, _err = self.run_cbc("--impl", str(spec), str(self.tmp / "one.md"), "--json")
+            return json.loads(out)["receiver_unknown"]
+        why, = unknown()                                      # 짝 — 저장소가 아니면 이 명령에 없는 --root 를 권하지 않는다
+        self.assertIn("git 레포가 아니다", why)
+        self.assertNotIn("--root", why)
+        self.git("init", "-q")
+        self.git("config", "core.repositoryformatversion", "99")
+        why, = unknown()
+        self.assertIn("작업 트리를 확인하지 못했다: ", why)
+        self.assertIn("Expected git repo version", why)
+
     def test_impl_with_acs_scopes_the_report(self):
         spec, rep = str(self.tmp / "spec.md"), str(self.tmp / "report3.md")
         r = json.loads(self.run_cbc("--impl", spec, rep, "--acs", "AC1~AC3", "--json")[1])

@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
 # spec-review 껍데기가 **자기 kill switch 와 degrade 채널을 공시하는가.**
 #
-# ── 왜 이 파일이 생겼는가 (T7) ───────────────────────────────────────────────
-# 옛 `test_reviewing_spec_codex_merge.sh` 는 삭제된 verdict 파이프라인의 배선을 쟀고
-# T7 이 그 파일을 지웠다. 그런데 그 파일의 12 단언 중 **넷은 껍데기 위에서 아직
-# 통과하고 있었다** — 대상이 사라진 것이 아니라 대상이 껍데기로 옮겨간 것들이다.
-# 그중 셋은 이 리포에서 다른 어떤 락도 재지 않았다. 삭제가 그 커버리지를 조용히
-# 없애지 않도록 여기로 옮긴다.
-#
 #   · `DEVBREW_SPEC_DISTILL_DISABLE_CODEX` 가 이 skill 표면에 **문서화**돼 있는가
-#   · 전역 `DEVBREW_SPEC_DISTILL_DISABLE` 도 함께 이름 대는가
 #   · degrade 채널을 이름으로 대는가
 #
 # **집행과 공시는 다른 축이다.** codex 스위치의 *집행*은
@@ -17,8 +9,8 @@
 # (마킹된 게이트 블록을 잘라 돌리고 `<sw>=1` 에서 codex 호출 0회를 확인한다) — 그
 # 락이 옛 판정 「`detect_codex.sh` 가 배선됐다」까지 훨씬 강하게 승계하므로 여기서
 # 다시 재지 않는다. 하지만 그 실행 관측은 **fence 안**만 본다: fence 밖 산문을 통째로
-# 지워도 GREEN 이다. 사용자가 스위치의 존재를 아는 경로가 그 산문이므로(P21 —
-# 끌 수 있다는 사실이 공시되지 않으면 없는 것과 같다) 공시 축을 여기서 잡는다.
+# 지워도 GREEN 이다. 사용자가 스위치의 존재를 아는 경로가 그 산문이므로
+# 공시 축을 여기서 잡는다.
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -40,7 +32,7 @@ else
   ok "kill switch 창 추출 ($(printf '%s\n' "$KS" | wc -l | tr -d ' ')줄, fence 밖)"
   grep -qF 'DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1' <<< "$KS" \
     && ok "codex-only kill switch 가 이 skill 표면에 공시된다" \
-    || no "codex-only kill switch 공시 소실 — 사용자가 끌 수 있다는 사실을 알 경로가 없다 (P21)"
+    || no "codex-only kill switch 공시 소실 — 사용자가 끌 수 있다는 사실을 알 경로가 없다"
   # 「언제 읽는가」까지 적혀야 공시가 행동을 바꾼다 — 캐시된 값으로 게이트하면
   # 세션 중 끈 사용자의 opt-out 이 그 세션 내내 무시된다.
   grep -qF '캐시하지 않' <<< "$KS" \

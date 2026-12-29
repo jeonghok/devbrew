@@ -112,7 +112,7 @@ err=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --time 0930 --
 assert_eq "$rc" "2" "AC27: 새 자리가 링크이면 exit 2"
 assert_contains "$err" "링크를 거친다" "AC27: 새 자리 링크의 사유를 낸다"
 rm -f "$D/2026-10-15-t-0930-context.state.md"
-rm -f "$D"/2026-10-15-t-*interview*
+rm -f "$D"/2026-10-15-t-*context*
 # git 이 아니면 --cwd 기준 + stderr 한 줄
 NG="$WORK/iv-nogit"; mkdir -p "$NG"
 out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$NG" 2>&1 >/dev/null)

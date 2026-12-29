@@ -46,14 +46,12 @@ order() {  # order <파일> <앞 줄 리터럴> <뒤 줄 리터럴> — 둘 다 
 }
 
 # AC3 — 표 짜기 · 승인 · 고친 횟수 · 생성 · PR 과 머지 펜스 · 리더 줄은 context-build 에 없고 roadmap-draft 에 있다.
-# 펜스 표지는 옛 이름(interview-*)과 새 이름(roadmap-*)을 둘 다 적는다 — 이름을 바꾸는 과제 전후 모두 이빨이 있게.
 for tok in '3. **분해안 표.**' '4. **고치기 · 승인.**' 'roadmap_write.py" create' \
-           'interview-''pr:begin' 'interview-''merge:begin' 'roadmap-pr:begin' 'roadmap-merge:begin' \
+           'roadmap-pr:begin' 'roadmap-merge:begin' \
            '/spec-distill:epic-conductor' '고친 횟수: '; do
   none_in "$CB" "$tok"
-  alt1="${tok/interview-/roadmap-}"; alt2="${tok/roadmap-/interview-}"
-  if some_in "$RD" "$tok" || some_in "$RD" "$alt1" || some_in "$RD" "$alt2"; then ok "roadmap-draft 에 「${tok}」(또는 표지의 옛 · 새 이름)가 있다"
-  else no "roadmap-draft 에 「${tok}」 가 없다(옛 · 새 표지 이름 모두) — 옮긴 곳이 비었다"; fi
+  if some_in "$RD" "$tok"; then ok "roadmap-draft 에 「${tok}」 가 있다"
+  else no "roadmap-draft 에 「${tok}」 가 없다 — 옮긴 곳이 비었다"; fi
 done
 # 「나눌 것인가」 질문은 조사를 닫은 직후, 결과물을 쓰기 전에 있다
 order "$FIN" '### 분해 판단 — Step A 직전' '### Step A — brief 작성'

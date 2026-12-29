@@ -11,7 +11,7 @@ fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
-# 이 테스트와 하위 프로세스(uv · 픽스처의 tempfile)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
+# 이 테스트와 하위 프로세스(uv)가 만드는 임시 파일을 한 폴더에 모으고 끝에 지운다(#392).
 _OWN_TMP="$(mktemp -d "${TMPDIR:-/tmp}/sd-grammar-test.XXXXXX")" || exit 1
 trap 'rm -rf -- "$_OWN_TMP"' EXIT
 export TMPDIR="$_OWN_TMP"

@@ -136,15 +136,11 @@ ALIAS_SCOPE_EXTRA = (
 ALIASES = (
     (r"Stop ?(훅|hook)", "Stop 훅이"),
     (r"\[Stop:", "[Stop: 발견"),
-    (r"(?<![\w-])mandate(?![\w-])", "the mandate says"),
     (r"arm 원장", "arm 원장을"),
     (r"arm-once", "arm-once 게이트"),
-    (r"(?<![\w-])born(?![\w-])", "c.born 검사"),
     (r"in-flight 표시", "in-flight 표시를"),
-    (r"구조 검증", "구조 검증을"),
     (r"REDISPATCH", "REDISPATCH_TTL"),
     (r"G6 상한", "G6 상한에"),
-    (r"자동 dispatch", "자동 dispatch 가"),
     (r"훅이 읽는", "훅이 읽는 파일"),
     (r"발견의 한계", "### 발견의 한계"),
 )

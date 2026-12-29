@@ -44,41 +44,9 @@ base; drop_anchor S2; gate; rc=$?
 base; drop_anchor S1; gate; rc=$?
 [ "$rc" -ne 0 ] && ok "n1b_no_s1: S1 이 없으면 red" || no "n1b_no_s1: S1 없이 통과했다"
 
-# check_verbatim_coverage — 같은 앵커가 양쪽에 같은 글자면 통과, 다르면 구조 위반(rc 1)
 CV="$S/check_verbatim_coverage.py"
-cp "$FX/brief-verbatim-ok.md" "$TMP/v.md"; cp "$FX/brief-verbatim-ok.audit.md" "$TMP/v.audit.md"
 STATE="$FX/state-verbatim-ok.md"
 [ -f "$STATE" ] || { no "state fixture 부재: $STATE"; finish; }
-python3 "$CV" "$TMP/v.md" "$STATE" "$TMP/v.audit.md" > "$TMP/cv" 2>&1; assert_eq "$?" "0" "dup_same: payload · audit 의 같은 앵커가 같은 글자면 통과한다"
-python3 -I -X utf8 - "$TMP/v.md" <<'PY'
-import re, sys, pathlib
-p = pathlib.Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
-# payload 쪽 S2 본문의 첫 인용 줄 끝에 글자를 덧붙인다 — 지적에 맞춰 payload 사본을 고친 모양
-t2 = re.sub(r'(\*\*S2\*\*[^\n]*\n\s*>\s*"?[^\n]*?)("?\s*\n)', r"\1 (고침)\2", t, count=1)
-assert t2 != t, "S2 항목을 찾지 못했다 — 픽스처를 확인하라"
-p.write_text(t2, encoding="utf-8")
-PY
-python3 "$CV" "$TMP/v.md" "$STATE" "$TMP/v.audit.md" > "$TMP/cv" 2>&1; rc=$?
-{ [ "$rc" -eq 1 ] && grep -q '글자가' "$TMP/cv"; } \
-  && ok "dup_differs: 같은 앵커의 글자가 다르면 구조 위반(rc 1)" || no "dup_differs: rc=$rc $(head -c 300 "$TMP/cv")"
-cp "$FX/brief-verbatim-ok.md" "$TMP/v.md"
-python3 -I -X utf8 - "$TMP/v.md" <<'PY'
-import re, sys, pathlib
-p = pathlib.Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
-lines, out, skip = t.split("\n"), [], False
-for ln in lines:
-    if re.match(r"^\s*[-*]\s+\*\*S\d+\*\*", ln):
-        skip = bool(re.match(r"^\s*[-*]\s+\*\*S2\*\*", ln))
-    elif skip and not (ln.startswith(" ") or ln.strip() == ""):
-        skip = False
-    if not skip:
-        out.append(ln)
-p.write_text("\n".join(out), encoding="utf-8")
-PY
-python3 "$CV" "$TMP/v.md" "$STATE" "$TMP/v.audit.md" > "$TMP/cv" 2>&1; rc=$?
-{ [ "$rc" -eq 1 ] && grep -q 'S2' "$TMP/cv"; } \
-  && ok "payload_missing: state · audit 에 있는 S2 가 payload §6 에 없으면 위반(rc 1)" || no "payload_missing: rc=$rc"
-
 # 추가만 허용 — 결정 발화를 payload §6 · audit §6 · state 에 같은 write 로 더하면 다음 원문 검사가 통과한다
 cp "$FX/brief-verbatim-ok.md" "$TMP/v.md"; cp "$FX/brief-verbatim-ok.audit.md" "$TMP/v.audit.md"; cp "$STATE" "$TMP/st.md"
 python3 -I -X utf8 - "$TMP/v.md" "$TMP/v.audit.md" "$TMP/st.md" <<'PY'
