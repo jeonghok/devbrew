@@ -7,7 +7,10 @@ import contextlib
 import functools
 import importlib.util
 import io
+import itertools
+import os
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -246,6 +249,16 @@ def on_name(attrs):
     return r'(<text )(data-part="name"[^>]*>로그인)', rf"\1{attrs} \2"
 
 
+def link_stroke(value):
+    """처리 작업자 → 저장소 연결의 선 색."""
+    return r'(M 608,176 V 304"[^>]*?) stroke="[^"]*"', rf'\1 stroke="{value}"'
+
+
+def name_fill(value):
+    """로그인 상자의 이름 글의 색."""
+    return r'(<text data-part="name"[^>]*?) fill="[^"]*"([^>]*>로그인)', rf'\1 fill="{value}"\2'
+
+
 def name_as(markup):
     """로그인 상자의 이름을 감싼 꼴."""
     return ">로그인<", f">{markup}<"
@@ -262,6 +275,7 @@ DIFFERENT = (
     ("겹친 연결 가운데 하나 빼기", r'(?s)<g data-from="web" data-to="api" data-state="built">(?:(?!</g>).)*상태를 묻는다.*?</g>',
      "", "상태를 묻는다"),
     ("상자 이름", ">저장소<", ">저장고<", "store"),
+    ("이름에 이어 적은 CDATA", *name_as("로그인<![CDATA[ 유령]]>"), "유령"),
     ("스택", ">PostgreSQL<", ">MySQL<", "store"),
     ("없는 스택을 적음", r'(>로그인</text>)', r'\1<text data-part="stack" x="1" y="1">Auth0</text>', "login"),
     ("상자의 다른 글", r'(>로그인</text>)', r'\1<text x="1" y="1">SERVICE</text>', "login"),
@@ -318,15 +332,22 @@ UNREADABLE = (  # 그림의 꼴 때문에 읽지 않는 것
     ("fill-opacity", r'(<text )(data-part="name"[^>]*>로그인)', r'\1fill-opacity="0" \2', "fill-opacity"),
     ("display", r'(<text )(data-part="name"[^>]*>로그인)', r'\1display="none" \2', "display"),
     ("visibility", 'data-object-id="login"', 'visibility="hidden" data-object-id="login"', "visibility"),
-    ("보이지 않는 선", r'(M 608,176 V 304"[^>]*?) stroke="[^"]*"', r'\1 stroke="none"', "stroke"),
+    ("보이지 않는 선", *link_stroke("none"), "stroke"),
+    *((f"선의 색 {value}", *link_stroke(value), "stroke") for value in ("var(--nope)", "bogus", "url(#nope)")),
+    ("테두리의 색", r'(<rect data-part="border" x="800"[^>]*?) stroke="[^"]*"', r'\1 stroke="var(--nope)"', "stroke"),
+    *((f"글의 색 {value}", *name_fill(value), "fill") for value in ("rgba(0,0,0,0)", "rgba(0, 0, 0, 0.0)", "#0000", "#2d314200")),
+    ("테두리를 닫지 않음", r'(<rect data-part="border" x="800"[^>]*?)/>', r"\1>", ""),
+    ("테두리 안에 든 글", r'(?s)(<rect data-part="border" x="800"[^>]*?)/>(.*?)</g>', r"\1>\2</rect></g>", "rect"),
+    ("연결 글 뒤의 rect 안에 든 글", r'(<rect x="424" y="312"[^>]*?)/>(\s*<text[^>]*>조회한다</text>)', r"\1>\2</rect>", "rect"),
+    ("desc 안의 상자", r'(?s)(<g data-object-id="login".*?</g>)', r"<desc>\1</desc>", "desc"),
     ("모르는 요소", r'(>로그인</text>)', r'\1<circle cx="1" cy="1" r="1"/>', "circle"),
     ("visibility=collapse", *on_name('visibility="collapse"'), "visibility"),
     ("크기 0 글자", r'(<text data-part="name"[^>]*?) font-size="12"([^>]*>로그인)', r'\1 font-size="0.0"\2', "font-size"),
-    ("칠이 없는 글", r'(<text data-part="name"[^>]*?) fill="[^"]*"([^>]*>로그인)', r'\1 fill="none"\2', "fill"),
+    ("칠이 없는 글", *name_fill("none"), "fill"),
     ("칠이 없는 tspan", *name_as('<tspan fill="none">로그인</tspan>'), "fill"),
     ("투명한 tspan", *name_as('<tspan fill="transparent">로그인</tspan>'), "fill"),
     ("투명한 테두리", r'(<rect data-part="border" x="800"[^>]*?) stroke-width="1.2"', r'\1 stroke-opacity="0"', "stroke-opacity"),
-    ("빈 stroke", r'(M 608,176 V 304"[^>]*?) stroke="[^"]*"', r'\1 stroke=""', "stroke"),
+    ("빈 stroke", *link_stroke(""), "stroke"),
     ("굵기 0 인 선", r'(M 608,176 V 304"[^>]*?) stroke-width="1.2"', r'\1 stroke-width="0.0"', "stroke-width"),
     ("상자 묶음의 clip-path", 'data-object-id="login"', 'clip-path="url(#none)" data-object-id="login"', "clip-path"),
     ("조상의 mask", r'(?s)(<g data-object-id="login".*?</g>)', r'<g mask="url(#none)">\1</g>', "mask"),
@@ -367,6 +388,8 @@ SAME = (  # 달라 보여도 같은 그림이다
     ("두 줄로 나눈 CSS 값", *css("body { font-family: a,\\n sans-serif; margin: 0\\n auto }")),
     ("바깥 svg 의 속성으로 적은 선택자", *css('svg[role="img"] { width: 100% }')),
     ("감싼 요소의 상관없는 style", r"<svg ", '<svg style="max-width: 100%" '),
+    *((f"글의 색 {value}", *name_fill(value)) for value in ("#234", "#2348", "#2D3142cc", "rgb(45,49,66)", "rgba(45, 49, 66, 0.5)")),
+    ("테두리에 단 title", r'(<rect data-part="border" x="800"[^>]*?)/>', r"\1><title>알림 상자</title></rect>"),
     ("화살촉 없는 장식 선", *shape('<line x1="0" y1="80" x2="960" y2="80" stroke="#ccc"/>')),
 )
 
@@ -426,6 +449,34 @@ class Drawing(unittest.TestCase):
         def verify(path, needle, code, out):
             self.assertEqual((code, out.splitlines()[2]), (0, "그림: 같음"), out)
         self.each_file(SAME, verify)
+
+    def test_svg_that_does_not_open(self):
+        """이미지로 실은 SVG 는 XML 로 열린다. 열리지 않으면 깨진 그림으로 보인다."""
+        path = self.files[1]
+        original = path.read_text(encoding="utf-8")
+        for name, old, new in (
+                ("그대로 적은 &", ">있는 연결<", ">있는 & 연결<"), ("HTML 에만 있는 엔티티", ">있는 연결<", ">있는&nbsp;연결<"),
+                ("잘린 파일", "</svg>", ""), ("뒤에 남은 태그", "</svg>", "</svg></g>"),
+                ("같은 속성 둘", "<svg ", '<svg role="img" '), ("이름공간이 없음", ' xmlns="http://www.w3.org/2000/svg"', ""),
+                ("이름공간의 머리글", "<svg ", '<x:svg xmlns:x="http://www.w3.org/2000/svg" '),
+                ("다른 이름공간의 상자", 'data-object-id="login"', 'xmlns="urn:x" data-object-id="login"')):
+            with self.subTest(name):
+                changed = swap(original, old, new)
+                path.write_text(changed.replace("</svg>", "</x:svg>") if "<x:svg" in changed else changed, encoding="utf-8")
+                code, out, err = run("stamp", self.md, "--diagram-design", self.tools)
+                self.assertEqual((code, out.splitlines()[2]), (1, "그림: 견주지 못함"), out + err)
+                self.assertTrue([p for p in points(out) if "map.svg" in p and "그림의 꼴을 읽지 못함" in p], out)
+
+    def test_html_is_read_as_html(self):
+        """XML 이 아니어도 HTML 에서는 그대로 그려지는 것."""
+        path = self.files[0]
+        original = path.read_text(encoding="utf-8")
+        for name, old, new in (("엔티티", ">있는 연결<", ">있는&nbsp;연결<"), ("값이 없는 속성", "<svg ", "<svg data-plan "),
+                               ("주석 안의 --", '<g data-part="legend">', '<!-- web -- api --><g data-part="legend">')):
+            with self.subTest(name):
+                path.write_text(swap(original, old, new), encoding="utf-8")
+                code, out, _ = self.check()
+                self.assertEqual((code, out.splitlines()[2]), (0, "그림: 같음"), out)
 
     def test_names_with_markup_characters(self):
         self.md.write_text(self.md.read_text(encoding="utf-8").replace("저장소", "<T> A&B _x_"), encoding="utf-8")
@@ -608,6 +659,48 @@ class Stamp(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("map.svg", err)
         self.assertEqual((self.html.read_bytes(), self.svg.read_bytes()), before)
+
+    def drawings(self):
+        """그림 폴더에 있는 파일마다 바이트와 권한. 남은 임시 파일도 보인다."""
+        return {path.name: (path.is_file() and path.read_bytes(), path.stat().st_mode) for path in self.html.parent.iterdir()}
+
+    def test_disk_that_fills_up_leaves_both_alone(self):
+        """쓰다가 멈춘다. 파일 하나가 커질 수 있는 크기를 두 그림보다 작게 둔다."""
+        before = self.drawings()
+        soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (6000, hard))
+        try:
+            code, _, err = self.stamp()
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+        self.assertEqual(code, 2)
+        self.assertTrue(err)
+        self.assertEqual(self.drawings(), before)
+
+    def test_second_file_that_cannot_be_replaced(self):
+        """첫 파일을 바꾼 뒤 둘째에서 막힌다. 되돌리기까지 막히면 어느 파일이 바뀐 채인지 알린다."""
+        before = self.drawings()
+        real = os.replace
+        for name, refused, changed in (("되돌린다", {2}, []), ("되돌리지 못한다", {2, 3}, ["map.html"])):
+            with self.subTest(name):
+                count = itertools.count(1)
+
+                def replace(old, new):
+                    if next(count) in refused:
+                        raise PermissionError(1, "막힘", str(new))
+                    real(old, new)
+                with mock.patch.object(os, "replace", replace):
+                    code, _, err = self.stamp()
+                self.assertEqual(code, 2)
+                after = self.drawings()
+                self.assertEqual([one for one in after if after[one] != before.get(one)], changed)
+                self.assertEqual([line for line in err.splitlines() if "map.html" in line] != [], bool(changed), err)
+
+    def test_file_mode_is_kept(self):
+        self.html.chmod(0o640)
+        self.svg.chmod(0o664)
+        self.assertEqual(self.stamp()[0], 0)
+        self.assertEqual([path.stat().st_mode & 0o777 for path in (self.html, self.svg)], [0o640, 0o664])
 
     def test_missing_drawing_is_not_stamped(self):
         self.svg.unlink()

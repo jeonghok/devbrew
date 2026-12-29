@@ -9,9 +9,11 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
+import os
 import re
+import shutil
 import sys
+import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -251,17 +253,28 @@ def stamp_state(doc: MapDoc, sources: Dict[Path, str]) -> str:
     return "같음" if set(stamps) == {doc.fingerprint} else "낡음"
 
 
-def _write(files: Dict[Path, str], before: Dict[Path, str]) -> bool:
-    """두 그림을 쓴다. 하나라도 쓰지 못하면 둘 다 `before` 로 되돌린다."""
-    for path, source in files.items():
-        try:
-            path.write_bytes(source.encode("utf-8"))
-        except OSError as error:
-            print(f"{path} 에 지문을 쓰지 못했다: {error}", file=sys.stderr)
-            for one, old in before.items():
-                with contextlib.suppress(OSError):
-                    one.write_bytes(old.encode("utf-8"))
-            return False
+def _write(files: Dict[Path, str], folder: Path) -> bool:
+    """`folder` 의 두 그림을 바꾼다. 옆에 새 글과 원본의 사본을 다 쓴 뒤에 바꿔 넣어, 쓰다가 멈춰도 원본은 그대로다."""
+    replaced: List[Path] = []
+    try:
+        with tempfile.TemporaryDirectory(prefix=".map_check-", dir=folder) as beside:
+            for path, source in files.items():
+                shutil.copy(path, Path(beside, "old-" + path.name))
+                shutil.copy(path, Path(beside, path.name)).write_bytes(source.encode("utf-8"))  # 권한을 이어받는다
+            try:
+                for path in files:
+                    os.replace(Path(beside, path.name), path)
+                    replaced.append(path)
+            except OSError:
+                for path in replaced:
+                    try:
+                        os.replace(Path(beside, "old-" + path.name), path)
+                    except OSError as error:
+                        print(f"{path} 를 되돌리지 못했다. 이 파일에는 새 지문이 찍혀 있다: {error}", file=sys.stderr)
+                raise
+    except OSError as error:
+        print(f"{folder} 의 그림에 지문을 쓰지 못했다: {error}", file=sys.stderr)
+        return False
     return True
 
 
@@ -313,7 +326,7 @@ def main(argv: Sequence[str]) -> int:
         drawing = "그림 없음"
     if args.command == "stamp" and drawing == "같음":
         stamped = {path: with_stamp(source, doc.fingerprint) for path, source in sources.items()}
-        if not _write(stamped, sources):
+        if not _write(stamped, files[0].parent):
             return 2
         sources = stamped
     _say("목록", "바름", over_budget)
