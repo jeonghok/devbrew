@@ -1,7 +1,7 @@
 # STATUS — 지휘 맥락 경제 — my-team 구조로 지휘 재설계 — 로드맵
 
 - 로드맵: docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md
-- 계산: 2026-12-29 14:52 +0900 · 기준 커밋 577ec8b9 · 리더 세션 e2ed6321
+- 계산: 2026-12-29 16:26 +0900 · 기준 커밋 577ec8b9 · 리더 세션 e2ed6321
 
 ## 에픽
 - E5 새 형식 켜기와 받는 길 · 구현 중 · Spec: 트레일러 커밋 있음: docs/superpowers/plans/2026-12-25-team-layout-default-plan1.md
