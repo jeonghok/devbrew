@@ -480,7 +480,8 @@ def run(payload_path: Path, state_path: Path, audit_path: Path) -> tuple[int, di
         label = " · ".join(f"{s}({' · '.join(CLOSING_KIND_TEXT[k] for k in kinds[s])})" for s in result["not_chosen"])
         result["advisories"].append(
             f"컨텍스트 쌓기를 닫은 답 {label}이 고른 선택지로 기록되지 않았다 — 마무리 단계(finishing-review Step A.5)가 "
-            "그 질문을 선택지로 다시 묻는다. 이 리뷰를 다른 세션에서 따로 불렀다면 끝난 컨텍스트 쌓기라 이어 갈 수 없다")
+            "그 질문을 선택지로 다시 묻는다. 이 리뷰를 다른 세션에서 따로 불렀다면, 이미 끝난 컨텍스트 쌓기는 이어 갈 수 없고 "
+            "끝나지 않은 것은 그 상태 파일로 `/spec-distill:context-build` 를 다시 불러 잇는다")
 
     # L4 · L5 — 첫 칸과 표시. L3 처럼 빈 원장 조기 반환보다 먼저 돈다.
     heads = section6_heads(payload_text)

@@ -606,10 +606,10 @@ out="$(vc)"; rc=$?
   && ok "vc_irrelevant_verbatim_rc1: S2 verbatim → rc 1 · not_chosen [S2]" || no "vc_irrelevant_verbatim_rc1: rc=$rc $out"
 adv="$(tool field advisories <<<"$out")"
 adv_ok=1
-for ph in 'S2(외부 선례 무관)' '고른 선택지로 기록되지 않았다' '마무리 단계' '그 질문을 선택지로 다시 묻는다' '다른 세션' '이어 갈 수 없다'; do
+for ph in 'S2(외부 선례 무관)' '고른 선택지로 기록되지 않았다' '마무리 단계' '그 질문을 선택지로 다시 묻는다' '다른 세션' '이미 끝난 컨텍스트 쌓기는 이어 갈 수 없고' '끝나지 않은 것은 그 상태 파일로'; do
   grep -qF -- "$ph" <<<"$adv" || { adv_ok=0; no "vc_irrelevant_verbatim_rc1: advisory 에 「${ph}」 가 없다: $adv"; }
 done
-[[ $adv_ok -eq 1 ]] && ok "vc_irrelevant_verbatim_rc1: advisory 가 S2 · 종류 · 고른 선택지 아님 · 마무리 단계가 다시 묻는다 · 다른 세션이면 이어 갈 수 없다를 말한다"
+[[ $adv_ok -eq 1 ]] && ok "vc_irrelevant_verbatim_rc1: advisory 가 S2 · 종류 · 고른 선택지 아님 · 마무리 단계가 다시 묻는다 · 다른 세션이면 끝난 일과 이을 수 있는 일을 가른다를 말한다"
 assert_eq "$(tool field missing_ids <<<"$out")|$(tool field not_contained <<<"$out")|$(tool field unknown_ids <<<"$out")" "[]|[]|[]" \
   "vc_irrelevant_verbatim_rc1: rc 1 의 이유가 원문 완전성 키가 아니다"
 
