@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-15-branch-safe-handoff-design.md`
 
+> 구현 뒤 검사에서 바뀐 자리는 설계가 정본이다. 아래 펜스와 절차는 쓸 때의 것이고, 그 뒤 seed 도 걷혔다.
+
 ## Global Constraints
 
 - 레포 문서 · 커밋 설명은 한국어. 커밋은 Conventional Commits, `type(scope)` 영어(scope `spec-distill`).
@@ -97,6 +99,8 @@ case "$SEED_ABS" in ""|*"<"*) ;; *)
 esac
 echo "worktree-ask: ASK"
 ```
+
+실제 펜스는 `plugins/spec-distill/skills/context-build/references/worktree-entry.md` 에 있다.
 
 「만들고 시작」 절차(설계 「동작 1」, 단계마다 단순 명령 하나): `EnterWorktree(name=<kebab-topic>)` → `git branch -m <접두><kebab-topic>` → `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose context-build`(실패해도 진행) → seed 로 시작했으면 seed 와 그 audit 을 새 워크트리의 같은 상대경로로 복사한다 — 그 자리에 없거나 내용이 다르면 복사한다(push 안 된 커밋 · 커밋 안 된 수정이 새 워크트리에 없다). 복사한 뒤 seed 절대경로는 워크트리 안의 경로로 바꿔 쓰고, 진입 단계 2 의 `seed 원문 대조` 줄을 새 경로로 다시 낸다. *(qg 5차 뒤 정정: 다른 파일은 덮지 않고 사용자에게 보인다 — 설계 2차 E)*
 
@@ -230,6 +234,8 @@ cur="$(git branch --show-current 2>/dev/null)" || cur=""
 git add -- "$AUDIT" "$SEED"
 git commit -q --only -m 'docs(intent): <topic> intent seed + audit' -- "$AUDIT" "$SEED"
 ```
+
+실제 펜스는 `plugins/spec-distill/skills/intent-sync/SKILL.md` 에 있다.
 
 문단(설계 「동작 3 · 4」):
 - `**handoff 직전 커밋**` 문단: 「워크트리 안이면」 을 지우고, 「이어서」 나 「/new 후」 를 고른 직후 넘기기 직전에 커밋을 한 번 한다 — 의도 맞추기 워크트리든 평범한 checkout 이든 기본 브랜치 · detached 가 아닌 브랜치 위면 커밋한다. 「단순 명령 넷」 · 「앞 두 판정」 을 펜스에 맞게 고친다(판정이 멈추면 사유를 보이고 git 두 줄을 돌리지 않는다).
