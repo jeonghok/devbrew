@@ -13,6 +13,7 @@ QGP="$ROOT/plugins/quality-gates"
 . "$ROOT/shared/tests/assert.sh"
 . "$QGP/tests/lib/reconstruct-skill.sh"
 SKILL="$(reconstruct_skill_md "$QGP/skills/quality-pipeline/SKILL.md")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; rm -f "$SKILL"; exit 1; }
 trap 'rm -f "$SKILL"' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -43,7 +44,7 @@ case "$STALE_NOPM" in *'"$RD/findings-pre-merge.yaml"'*) no "짝: 뺀 사본에�
 
 # 실행 단위 파일은 본문 · 참고 파일 · 스크립트가 세션 폴더에서 쓰는 이름($RD/… · $D/…)에서 도출한다 — 새 파일이 생기면 P2 도 지워야 한다.
 # 지우는 이름의 줄은 빼고 뽑는다 — 그 줄이 저를 채우지 못하게. review-i*(리뷰 diff · 칸 사본)는 아래 (b2) 의 find 가, codex 폴더는 창을 닫은 뒤 P2 가 지운다 — (b3)
-written="$(cat "$SKILL" "$QGP/skills/quality-pipeline/references/"*.md "$QGP/references/e2e.md" "$QGP/scripts/"{run_*,review_slots,reviewer_models}.sh | grep -vxF -- "$STALE" \
+written="$(cat "$SKILL" "$QGP/skills/quality-pipeline/references/"*.md "$QGP/references/e2e.md" - <<< "$MOVED_TEXT" | grep -vxF -- "$STALE" \
   | grep -oE '"\$(RD|D)/[A-Za-z0-9_.-]+"' | sed 's|^"\$D/|"$RD/|' | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]' | grep -vxF '"$RD/codex"')"
 for w in $written; do
   case "$STALE" in *"$w"*) ok "실행이 쓰는 $w 를 P2 가 지운다" ;; *) no "실행이 쓰는 $w 를 P2 가 지우지 않는다" ;; esac
@@ -334,8 +335,9 @@ FVF="$(awk '$0 == "<!-- final-verdict:begin -->" {on=1; next} $0 == "<!-- final-
 assert_contains "$FVF" '"$QG/scripts/run_verdict.sh" final --session "<session-id>" <<' "F: 판정 펜스가 판정 스크립트의 최종 갈래를 부른다"
 assert_contains "$(cat "$QGP/scripts/run_verdict.sh")" 'ARGS=(--line "${R_ARGS[@]}" "${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}")' \
   "F: verdict.py 에 네 결과 줄의 배열을 넘긴다(제외 · 반복 번호 자리 없음)"
-assert_not_grep "$FV$(cat "$QGP/scripts/run_verdict.sh")" '--(blocking|optional|new-failures|excluded)[ =]+"?<' "F: 판정 줄 숫자 자리에 자리표시(<N>)가 없다 — 숫자는 결과 줄에서 온다(R24)"
-assert_not_grep "$FV$(cat "$QGP/scripts/run_verdict.sh")" ':-0\}' "F: 결측을 0 으로 채우는 셸 기본값이 없다 (V8 · 최종 리뷰 I3)"
+FV_ALL="$FV"$'\n'"$(cat "$QGP/scripts/"{run_verdict,run_record,run_cleanup}.sh)" || no "Final verdict 의 펜스가 간 스크립트를 다 읽지 못했다"   # 그 절의 펜스가 간 곳은 이 셋이다
+assert_not_grep "$FV_ALL" '--(blocking|optional|new-failures|excluded)[ =]+"?<' "F: 판정 줄 숫자 자리에 자리표시(<N>)가 없다 — 숫자는 결과 줄에서 온다(R24)"
+assert_not_grep "$FV_ALL" ':-0\}' "F: 결측을 0 으로 채우는 셸 기본값이 없다 (V8 · 최종 리뷰 I3)"
 assert_not_contains "$FVF$(cat "$QGP/scripts/run_verdict.sh")" 'N_BLOCK=' "F: 합성 출력에서 숫자를 다시 뽑던 옛 줄이 없다"
 
 # ── F 행동: 결과 줄이 비었거나 모양 밖이면 판정 줄을 만들지 않는다. 세션 폴더의 사본은 판정에 쓰이지 않는다.
@@ -400,7 +402,7 @@ assert_contains "$MODELS" 'tier_line="$(python3 "$HERE/model_tier.py" tier stron
 assert_contains "$S3" '말한 리뷰어의 dispatch 는 앞의 등급 펜스를 돌리지 않고 `model` 칸에 그 모델을' "Step 3: 사용자가 모델을 말한 리뷰어는 등급을 다시 묻지 않고 그 모델로 띄운다"
 assert_contains "$S3" '사용자가 모델을 말한 리뷰어는 등급 펜스를 건너뛰고 둘째 펜스만 쓴다' "Step 3: 외부 리뷰어를 띄우는 문장도 같은 예외를 적는다"
 assert_not_contains "$S3_FENCE$MODELS" 'CLAUDE_CODE_SUBAGENT_MODEL' "Step 3: 공시 줄이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
-assert_eq "$(printf '%s\n' "$S3" | grep -cF '리뷰어 모델:'):$(printf '%s\n' "$MODELS" | grep -cF '리뷰어 모델:')" "0:1" "Step 3: 공시 줄은 스크립트에 정확히 한 번 (본문에 산문 사본이 없다)"
+assert_eq "$(printf '%s\n' "$S3" | grep -cF '리뷰어 모델:'):$(grep -v '^[[:space:]]*#' <<< "$MOVED_TEXT" | grep -cF '리뷰어 모델:')" "0:1" "Step 3: 공시 줄은 옮긴 스크립트를 통틀어 정확히 한 번 (본문에 산문 사본이 없다)"
 M_AT="$(printf '%s\n' "$S3" | grep -nF 'reviewer_models.sh" ' | head -1 | cut -d: -f1)"
 S_AT="$(printf '%s\n' "$S3" | grep -n '^\*\*시작 줄\*\*' | head -1 | cut -d: -f1)"
 if [ -n "$M_AT" ] && [ -n "$S_AT" ] && [ "$M_AT" -lt "$S_AT" ]; then ok "Step 3: 공시 줄이 시작 줄 앞에 있다"; else no "Step 3: 공시 줄이 시작 줄 앞에 없다 (공시 ${M_AT:-없음} · 시작 ${S_AT:-없음})"; fi

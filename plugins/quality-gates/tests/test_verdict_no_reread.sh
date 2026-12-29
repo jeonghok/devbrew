@@ -169,7 +169,9 @@ case_positive_control_slots_are_used() {
     assert_eq "$(printf '%s\n' "$fvs" | grep -cxF "\"\$QG/scripts/run_verdict.sh\" $m --session \"<session-id>\" <<'QG_VERDICT_<8 hex>'")" "1" \
       "판정 펜스가 판정 스크립트의 $m 갈래를 부른다(양성 짝)"
   done
-  assert_eq "$(printf '%s\n' "$fvs" | cat - "$RVS" | grep -cE 'QG_ARGS_X|X_ARGS|--excluded|--iter')" "0" "판정 펜스와 판정 스크립트에 제외 · 반복 번호 자리가 없다"
+  # 이 절의 펜스는 판정 · 기록 · 정리 스크립트로 나갔다. differential_axis.sh 의 `--iter 1` 은 판정기에 넘기는 정당한 인자라 보지 않는다.
+  assert_eq "$(printf '%s\n' "$fvs" | cat - "$RVS" "$PLUGIN_ROOT/scripts/run_record.sh" "$PLUGIN_ROOT/scripts/run_cleanup.sh" | grep -cE 'QG_ARGS_X|X_ARGS|--excluded|--iter')" "0" \
+    "Final verdict 절과 그 펜스가 간 스크립트(판정 · 기록 · 정리)에 제외 · 반복 번호 자리가 없다"
 }
 
 # 차등을 다 재지 못한 두 꼴(`<수>-partial` · `unmeasured`)의 결과 줄을 최종 판정 펜스가 받아 판정 줄에 싣는다.

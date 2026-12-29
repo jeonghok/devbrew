@@ -239,6 +239,7 @@ case_filtered_diff_is_review_diff_file() {
   all=$(grep -E 'FILTERED_DIFF([^_]|$)' "$SKILL")
   defs=$(printf '%s\n' "$all" | grep -vF '${FILTERED_DIFF}')
   assert_eq "$(printf '%s\n' "$defs" | grep -c .)" "2" "FILTERED_DIFF 를 정의하는 줄이 둘(1c · Step 3)"
+  assert_eq "$(grep -E 'FILTERED_DIFF([^_]|$)' <<< "$MOVED_TEXT" | grep -cvF '${FILTERED_DIFF}')" "0" "옮긴 스크립트는 FILTERED_DIFF 를 정의하지 않는다 — 정의는 위 둘뿐이다"
   bad=$(printf '%s\n' "$defs" | grep -vF 'review-i1.diff')
   assert_eq "$(printf '%s' "$bad" | grep -c .)" "0" "FILTERED_DIFF 를 정의하는 줄 ∀ 가 review-i1.diff 를 출처로 댄다"
   assert_eq "$(printf '%s\n' "$defs" | grep -cE '리뷰어가 받는 diff.*\$RD/review-i1\.diff')" "1" \

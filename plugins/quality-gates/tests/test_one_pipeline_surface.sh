@@ -135,7 +135,7 @@ case_one_pass_flow() {
     "끝의 안내(고칠 목록은 result.md 에 · 고친 뒤 다시 부른다)가 본문에 한 번 있다"
   # 부재 — 본문 전체(`## e2e` 절 포함)와 옮긴 스크립트에서 잰다.
   body=$(cat "$SKILL" "${MOVED_F[@]}")
-  assert_contains "$body" '## Final verdict' "전제: 부재 코퍼스가 e2e 뒤 절까지 담는다"
+  assert_grep "$(cat "$SKILL")" '^## Final verdict$' "전제: 부재 코퍼스가 e2e 뒤 절까지 담는다"
   for tok in 'Fix-loop' 'Max-iter' 'excluded.md' 'extra-iterations.md' 'classification.md' 'accepted with findings' \
              'aborted iter' '<iteration>' 'skipped: aborted' '멈추기' '고치고 다시 돌기' '한 번 더 돌기' '지금 판정으로 끝내기'; do
     n=$(printf '%s\n' "$body" | grep -cF -- "$tok")

@@ -22,11 +22,12 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED="$(moved_scripts)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 trap 'rm -f "$SKILL"' EXIT
+MOVED_F=(); for f in $MOVED; do MOVED_F+=("$PLUGIN_ROOT/scripts/${f##*/}"); done
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
-AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 case_every_synth_call_emits_verdict_and_angles() {
@@ -35,8 +36,9 @@ case_every_synth_call_emits_verdict_and_angles() {
   # 주석에만 있어도 통과한다). trivia 판정은 두 자리로 잰다 — 펜스는 판정 스크립트의
   # trivia 갈래를 부르는 논리 줄이 있고, 그 스크립트는 trivia 갈래에 --reason trivia 를 고르는 논리 줄이 있다. 어느 쪽이든
   # echo 로 바꾸거나 주석에만 남기면 RED.
+  # 펜스에서 옮긴 스크립트에 있는 호출도 BAD 에 센다. CALLS 는 문서의 호출만 센다 — 스크립트의 호출이 양성 짝을 채우지 못하게.
   local got
-  got=$(python3 - "$RVS" "$SKILL" "$REF" <<'PY'
+  got=$(python3 - "$RVS" "$SKILL" "$REF" -- "${MOVED_F[@]}" <<'PY'
 import re, sys
 
 def strip_hash_comment(line):
@@ -105,17 +107,25 @@ def logical_lines(body):
         out.append(buf)
     return out
 
+def synth_call(ll):
+    return "synthesize_findings.py" in ll and "synthesize_findings.py\" prepare" not in ll
+
+def bare(ll):
+    return "--emit-verdict" not in ll or "--angles" not in ll
+
+cut = sys.argv.index("--")
 calls = bad = trivia = 0
-for path in sys.argv[2:]:
+for path in sys.argv[2:cut]:
     text = open(path, encoding="utf-8").read()
     for body in re.findall(r"^[ \t]*```[a-zA-Z]*\n(.*?)^[ \t]*```[ \t]*$", text, re.M | re.S):
         for ll in logical_lines(body):
-            if "synthesize_findings.py" in ll and "synthesize_findings.py\" prepare" not in ll:
+            if synth_call(ll):
                 calls += 1
-                if "--emit-verdict" not in ll or "--angles" not in ll:
-                    bad += 1
+                bad += bare(ll)
             if ll.startswith('"$QG/scripts/run_verdict.sh" trivia --session '):
                 trivia += 1
+for path in sys.argv[cut + 1:]:
+    bad += sum(1 for ll in logical_lines(open(path, encoding="utf-8").read()) if synth_call(ll) and bare(ll))
 why = sum(1 for ll in logical_lines(open(sys.argv[1], encoding="utf-8").read())
           if re.match(r'\s*case "\$MODE" in trivia\) WHY=\(--reason trivia\) ;;', ll))
 print(f"CALLS:{calls}")
@@ -125,7 +135,7 @@ print(f"TRIVIA_WHY:{why}")
 PY
 )
   assert_grep "$got" '^CALLS:[1-9]' "합성기를 부르는 호출이 하나 이상 있다(0 이면 아래가 공허하다)"
-  assert_grep "$got" '^BAD:0$'      "합성기를 부르는 호출 ∀(펜스 언어 무관 · 호출 단위) 가 --emit-verdict 와 --angles 를 싣는다"
+  assert_grep "$got" '^BAD:0$'      "합성기를 부르는 호출 ∀(펜스 언어 무관 · 옮긴 스크립트 포함 · 호출 단위) 가 --emit-verdict 와 --angles 를 싣는다"
   assert_grep "$got" '^TRIVIA:1$' "trivia 펜스는 판정 스크립트의 trivia 갈래를 부른다(주석만으로는 안 된다)"
   assert_grep "$got" '^TRIVIA_WHY:1$' "판정 스크립트는 trivia 갈래에서 --reason trivia 를 고른다(주석만으로는 안 된다)"
 }
@@ -147,22 +157,22 @@ PY
 }
 
 case_reason_literals_are_closed_and_pinned() {
-  # SKILL · 레퍼런스와 그 스크립트 · 판정 스크립트가 싣는 `--reason <사유>` 리터럴 ∀ ⊆ verdict.REASONS, 그리고 그 집합은
+  # SKILL · 레퍼런스와 펜스에서 옮긴 스크립트 모두가 싣는 `--reason <사유>` 리터럴 ∀ ⊆ verdict.REASONS, 그리고 그 집합은
   # 파일 밖 핀과 같다 — 재도출만 하면 오타(`killswitch`)가 새 이름으로 샌다.
   local got
-  got=$(python3 - "$SKILL" "$REF" "$RVS" "$AXIS" "$PLUGIN_ROOT/scripts" <<'PY'
+  got=$(python3 - "$PLUGIN_ROOT/scripts" "$SKILL" "$REF" "${MOVED_F[@]}" <<'PY'
 import re, sys
-sys.path.insert(0, sys.argv[5]); import verdict
+sys.path.insert(0, sys.argv[1]); import verdict
 found = set()
-for path in sys.argv[1:5]:
+for path in sys.argv[2:]:
     found |= set(re.findall(r"--reason ([a-z][a-z-]*)", open(path, encoding="utf-8").read()))
 print("OUTSIDE:" + ",".join(sorted(found - set(verdict.REASONS))))
 print("SET:" + " ".join(sorted(found)))
 PY
 )
-  assert_grep "$got" '^OUTSIDE:$' "SKILL 과 판정 스크립트가 싣는 사유는 전부 닫힌 열거 안이다"
+  assert_grep "$got" '^OUTSIDE:$' "SKILL 과 옮긴 스크립트가 싣는 사유는 전부 닫힌 열거 안이다"
   assert_grep "$got" '^SET:error-axis kill-switch scope-empty trivia$' \
-    "SKILL 과 판정 스크립트가 싣는 사유 집합(핀) — declaration-invalid · merge-conflict 는 합성기가 --scope 파일에서, silent-drop 은 차등 파일의 degrade_causes 에서 낸다(SKILL 이 옮겨 적지 않는다)"
+    "SKILL 과 옮긴 스크립트가 싣는 사유 집합(핀) — declaration-invalid · merge-conflict 는 합성기가 --scope 파일에서, silent-drop 은 차등 파일의 degrade_causes 에서 낸다(SKILL 이 옮겨 적지 않는다)"
 }
 
 case_angle_template_is_total() {
@@ -365,7 +375,7 @@ case_one_pass_routing_has_no_cap() {
   # Step 4.5 의 「그다음」 은 판정이 무엇이든 e2e 로 가고 묻지 않는다. 상한(CAP) · 고정 상한 글자 ·
   # 결정 도구로 가는 라우팅이 없다.
   local got
-  got=$(python3 - "$SKILL" <<'PY'
+  got=$(python3 - "$SKILL" "${MOVED_F[@]}" <<'PY'
 import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 s45 = re.search(r'^### Step 4\.5 .*?(?=^##)', text, re.M | re.S)
@@ -373,7 +383,8 @@ lead_lines = [l for l in (s45.group(0) if s45 else "").splitlines() if "판정�
 lead = any(re.search(r'판정이 무엇이든 본문의 .## e2e. 로 간다\.', l) and "묻지 않는다" in l
            for l in lead_lines)
 print(f"LEAD_ONE_PASS:{1 if lead else 0}")
-# 옛 고정 상한 글자(N=5 · N = 5 · N < 5 · N <5 · N <= 5 · N ≤ 5)와 상한 라우팅 글자가 남지 않는다 — 위 LEAD 가 짝이다.
+# 옛 고정 상한 글자(N=5 · N = 5 · N < 5 · N <5 · N <= 5 · N ≤ 5)와 상한 라우팅 글자가 본문 · 단계 파일 · 옮긴 스크립트에 남지 않는다 — 위 LEAD(본문만 본다)가 짝이다.
+text = "\n".join(open(path, encoding="utf-8").read() for path in sys.argv[1:])
 old_n5 = re.findall(r'(?<![A-Za-z_])N\s*(?:=|<=|<|≤)\s*5(?![0-9])', text)
 print(f"OLD_N5_LITERAL:{len(old_n5)}")
 cap_route = re.findall(r'N\s*(?:<|=)\s*CAP', text)
@@ -381,8 +392,8 @@ print(f"CAP_ROUTE:{len(cap_route)}")
 PY
 )
   assert_grep "$got" '^LEAD_ONE_PASS:1$'  "Step 4.5 절 안 한 줄이 판정이 무엇이든 e2e 로 가고 묻지 않는다고 말한다"
-  assert_grep "$got" '^OLD_N5_LITERAL:0$' "고정 상한 글자(N=5 · N < 5)가 SKILL 에 남지 않는다"
-  assert_grep "$got" '^CAP_ROUTE:0$'      "상한 라우팅 글자(N < CAP · N = CAP)가 SKILL 에 남지 않는다"
+  assert_grep "$got" '^OLD_N5_LITERAL:0$' "고정 상한 글자(N=5 · N < 5)가 SKILL 과 옮긴 스크립트에 남지 않는다"
+  assert_grep "$got" '^CAP_ROUTE:0$'      "상한 라우팅 글자(N < CAP · N = CAP)가 SKILL 과 옮긴 스크립트에 남지 않는다"
 }
 
 

@@ -206,6 +206,7 @@ class TestPreMergeOut(unittest.TestCase):
         self.assertEqual(text[restore:para_end].count(FLAG), 1)
         # 양의 짝: 파일 전체에 정확히 둘 — Step 3.9 의 synth-review 펜스에는 없다
         self.assertEqual(text.count(FLAG), 2)
+        self.assertNotIn("--pre-merge-out", reconstructed.moved_text())   # 펜스에서 옮긴 스크립트가 셋째 자리가 되지 않는다
         review_end = text.index('echo "synth-review rc=')
         review_fence = text[text.rindex('synthesize_findings.py"', 0, review_end):review_end]
         self.assertNotIn("--pre-merge-out", review_fence)

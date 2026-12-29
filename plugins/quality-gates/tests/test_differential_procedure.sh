@@ -242,6 +242,8 @@ case_run_lines_wrapped() {
   [ "$n" -ge 5 ] && ok "run_lines_wrapped: run 줄 ${n}개를 도출했다(D3 · D4 · flaky)" || no "run_lines_wrapped: run 줄 도출이 ${n}개뿐이다"
   bad=$(printf '%s\n' "$lines" | grep -vF '"$QG/scripts/with-suite-lock.sh" "$RD" -- "$QG/scripts/run-test-selection.sh" run ')
   assert_eq "$bad" "" "run_lines_wrapped: 모든 run 줄이 with-suite-lock.sh \"\$RD\" -- 뒤에 있다"
+  bad=$(grep -F 'run-test-selection.sh" run ' <<< "$MOVED_TEXT" | grep -vF '"$HERE/with-suite-lock.sh" "$RD" -- "$HERE/run-test-selection.sh" run ')
+  assert_eq "$bad" "" "run_lines_wrapped: 펜스에서 옮긴 스크립트에도 감싸지 않은 run 줄이 없다"
   local sec
   for sec in '## D3 HEAD 축 실행' '## D4 기준선 축 — 아직 돌지 않은 unit 만' '## D5 짝짓기'; do
     assert_contains "$(section "$REF" "$sec")" '"$QG/scripts/with-suite-lock.sh" "$RD" -- "$QG/scripts/run-test-selection.sh" run ' "run_lines_wrapped: ${sec} 에 감싼 run 줄이 있다"
