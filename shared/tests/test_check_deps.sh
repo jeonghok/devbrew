@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: shared/deps/check_deps.py plugins/*/dependencies.md plugins/*/scripts/check_deps.py
+# guards: shared/deps/check_deps.py plugins/*/dependencies.md plugins/*/scripts/check_deps.py plugins/*/scripts/entry_preflight.py
 # shared/deps/check_deps.py entry · 플러그인 배포 링크 · 플러그인 의존 목록.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
@@ -11,7 +11,7 @@ PY="$(command -v python3)"
 PLUGINS="$(git -C "$ROOT" ls-files -- 'plugins/*/scripts/entry_preflight.py' | cut -d/ -f2 | tr '\n' ' ')"
 if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일
   echo "shared/deps/check_deps.py"
-  for p in $PLUGINS; do printf '%s\n' "plugins/$p/dependencies.md" "plugins/$p/scripts/check_deps.py"; done
+  for p in $PLUGINS; do printf '%s\n' "plugins/$p/dependencies.md" "plugins/$p/scripts/check_deps.py" "plugins/$p/scripts/entry_preflight.py"; done
   exit 0
 fi
 

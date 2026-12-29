@@ -496,7 +496,9 @@ elif [ "$CLONE_OK" != "1" ]; then
   MANIFEST_SKIP="manifest 실측 — 커밋 상태의 사본이 없다(clone 실패)."
 fi
 if [ -z "$MANIFEST_SKIP" ]; then
-  for p in spec-distill quality-gates; do
+  manifests="$(git -C "$CL" ls-files -- 'plugins/*/.claude-plugin/plugin.json' | cut -d/ -f2)"
+  assert_contains "$manifests" "spec-distill" "manifest: 볼 플러그인을 레포에서 찾았다"
+  for p in $manifests; do
     v="$(TMPDIR="$TMP" claude plugin validate --strict --json "$CL/plugins/$p" 2>"$TMP/validate-$p.err")"
     bad="$(printf '%s' "$v" | manifest_bad "$TMP/validate-$p.err")"
     assert_eq "$bad" "" "manifest: $p (커밋 상태) 가 validate --strict 를 통과한다"
