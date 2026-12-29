@@ -224,13 +224,25 @@ probe_begin ac8-guarded
 for f in $GUARDED; do
   probe_want "$f" 0 "AC8: $(basename "$(dirname "$f")")/$(basename "$f") — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: $f — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
 done
-# 펜스에서 옮긴 스크립트는 파일 전체를 펜스 하나로 본다. 표지 확인 줄을 뺀 사본은 잡혀야 한다.
-{ echo '```bash'; cat "$BAS"; echo '```'; } > "$pf"
-probe_want "$pf" 0 "AC8: brief_advice.sh — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: brief_advice.sh — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
-{ echo '```bash'; grep -vF 'ledger_marker.py" check --dir' "$BAS"; echo '```'; } > "$pf"
-probe_want "$pf" 1 "AC8: brief_advice.sh — 확인 줄을 빼면 잡힌다" "AC8: brief_advice.sh — 확인 줄을 뺐는데 잡히지 않는다"
-{ echo '```bash'; cat "$SD/scripts/codex_close.sh"; echo '```'; } > "$pf"
-probe_want "$pf" 0 "AC8: codex_close.sh — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: codex_close.sh — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
+# 펜스에서 옮긴 스크립트는 파일 전체를 펜스 하나로 본다. 대상은 엔진 이름이 든 `scripts/*.sh` 전부다(도출). 표지 확인 줄을 뺀 사본은 잡혀야 한다.
+ENGINE_SH=()
+for s in "$SD"/scripts/*.sh; do
+  g_rc=0; grep -qE 'docreview_(state|route|anchor)' "$s" || g_rc=$?
+  case "$g_rc" in 0) ENGINE_SH[${#ENGINE_SH[@]}]="$s" ;; 1) ;; *) no "AC8: 스크립트를 읽지 못했다 — ${s#$SD/}" ;; esac
+done
+for need in "$BAS" "$SD/scripts/codex_close.sh"; do
+  case " ${ENGINE_SH[*]:-} " in *" $need "*) ok "AC8: 스크립트 도출에 ${need##*/} 가 든다" ;; *) no "AC8: 스크립트 도출에 ${need##*/} 가 없다" ;; esac
+done
+n_unguarded=0
+for s in ${ENGINE_SH[@]+"${ENGINE_SH[@]}"}; do
+  { echo '```bash'; cat "$s"; echo '```'; } > "$pf"
+  probe_want "$pf" 0 "AC8: ${s##*/} — 엔진 쓰기 앞에 확인이 있고 넘기기가 없다" "AC8: ${s##*/} — 확인 없는 엔진 쓰기 · 넘기기 · 읽을 수 없는 엔진 호출"
+  grep -qF 'ledger_marker.py" check --dir' "$s" || continue   # 원장에 쓰지 않는 스크립트에는 확인 줄이 없다 — 위 단언이 그것을 본다
+  n_unguarded=$((n_unguarded + 1))
+  { echo '```bash'; grep -vF 'ledger_marker.py" check --dir' "$s"; echo '```'; } > "$pf"
+  probe_want "$pf" 1 "AC8: ${s##*/} — 확인 줄을 빼면 잡힌다" "AC8: ${s##*/} — 확인 줄을 뺐는데 잡히지 않는다"
+done
+[ "$n_unguarded" -ge 1 ] && ok "AC8: 확인 줄을 뺀 사본 ${n_unguarded}개를 시험한다" || no "AC8: 확인 줄을 뺀 사본이 없다 — 위 음성 짝이 공허하다"
 probe_run ac8_scan_many
 # AC8 음성 프로브 — 하위 명령 이름 축 · 넘기기 축 · 읽을 수 없는 꼴 축이 각각 잡는다(엔진 밖 원장 쓰기 — cp · echo > — 는 AC17).
 probe_begin ac8
@@ -804,7 +816,7 @@ for v in SRIN SRCX RBBU RBCX; do
   eval "x=\"\$$v\""; [ -n "$x" ] && ok "전제(T8 관문): 펜스 $v 를 뽑았다" || no "전제(T8 관문): 펜스 $v 가 비었다 — 아래 칸이 공허하다"
 done
 G_LINE='|| python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" ||'
-python3 -I - "$SR" "$RB" "$FIN_R" "$BAS" "$SD/scripts/codex_close.sh" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(다섯 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
+python3 -I - "$SR" "$RB" "$FIN_R" ${ENGINE_SH[@]+"${ENGINE_SH[@]}"} <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
 import re, sys
 der = re.compile(r'^\s*STATE_DIR="(?:\$\{STATE_DIR:-)?\$\(python3 "\$(SD|PR)/scripts/docreview_state\.py" state-dir-for ')
 bad = []; n = 0
@@ -914,8 +926,32 @@ all_want="$(printf '%s
 assert_eq "$(ba_fence sess-qqqq2222 "$allf")" "$all_want" "참고 전부: 첫 줄이 건수이고 항목을 모두 낸다"
 if [ "$(LC_ALL=ko_KR.eucKR locale charmap 2>/dev/null)" = "eucKR" ]; then   # bash 3.2 는 이 로캘에서 한글이 든 파일을 읽지 못할 때가 있다
   assert_eq "$(LC_ALL=ko_KR.eucKR ba_sh sess-qqqq2222 all "$bap")" "$all_want" "참고 전부: EUC-KR 로캘에서도 같은 글을 낸다"
+  # 이 로캘에서 실제로 깨지는 줄 — 지금 스크립트의 글자 배열이 우연히 깨지지 않아도 로캘 두 줄이 하는 일을 본다. 그 줄을 `SD=` 다음에 끼운 사본은
+  # 두 줄이 있으면 C 로캘과 같은 글을 내고, 두 줄을 빼면 다르다.
+  euc_copy() {   # euc_copy <폴더> <스크립트> [strip] → scripts/ 에 깨지는 줄을 끼운 사본, 나머지는 링크
+    local d="$T/$1" f; mkdir -p "$d/scripts"
+    for f in "$SD"/*; do [ "${f##*/}" = scripts ] || ln -sfn "$f" "$d/${f##*/}"; done
+    for f in "$SD"/scripts/*; do ln -sfn "$f" "$d/scripts/${f##*/}"; done
+    rm -f "$d/scripts/${2##*/}"
+    awk -v strip="${3:-}" 'strip != "" && (/^lc="\$\{LC_ALL/ || /^\[ -z "\$lc" \]/) {next} {print} /^SD=/ {print ": \"다\""}' "$2" > "$d/scripts/${2##*/}"
+  }
+  n_euc=0
+  for s in ${ENGINE_SH[@]+"${ENGINE_SH[@]}"}; do
+    n_euc=$((n_euc + 1)); b="${s##*/}"; euc_copy "euc-keep-$n_euc" "$s"; euc_copy "euc-strip-$n_euc" "$s" strip
+    euc_want="$(cd "$repo" && LC_ALL=C bash "$T/euc-keep-$n_euc/scripts/$b" 2>&1; echo "rc $?")"
+    assert_contains "$euc_want" "인자 오류" "전제(EUC-KR · ${b}): 인자 없이 부르면 인자 오류를 낸다"
+    assert_eq "$(cd "$repo" && LC_ALL=ko_KR.eucKR bash "$T/euc-keep-$n_euc/scripts/$b" 2>&1; echo "rc $?")" "$euc_want" "EUC-KR 로캘: ${b} — 깨지는 줄이 들어도 같은 글을 낸다"
+    [ "$(cd "$repo" && LC_ALL=ko_KR.eucKR bash "$T/euc-strip-$n_euc/scripts/$b" 2>&1; echo "rc $?")" != "$euc_want" ] \
+      && ok "EUC-KR 로캘(짝): ${b} — 로캘 두 줄을 빼면 그 줄에서 깨진다" || no "EUC-KR 로캘(짝): ${b} — 로캘 두 줄을 빼도 같은 글이다(깨지는 줄이 깨지지 않는다)"
+  done
 else echo "  SKIP: 참고 전부: EUC-KR 로캘 — ko_KR.eucKR 로캘이 없다"; fi
 assert_eq "$(ba_sums) $(ls -A "$BSD")" "$sums0 $ls0" "참고 전부: 원장 폴더와 audit 을 바꾸지 않는다"
+
+# 세션 번호를 모름 — 표지를 잡지 않고 3 으로 끝난다
+o="$(cd "$repo" && env -u CLAUDE_CODE_SESSION_ID -u DEVBREW_SPEC_DISTILL_SESSION_ID bash "$BAS" list "$bap" 2>&1)"
+assert_eq "$?" "3" "참고 목록: 세션 번호가 없으면 rc 3"
+assert_not_contains "$o" "advice-list:" "참고 목록: 세션 번호가 없으면 목록을 내지 않는다"
+assert_eq "$(ba_sums) $(ls -A "$BSD")" "$sums0 $ls0" "참고 목록: 세션 번호가 없으면 원장 폴더와 audit 이 그대로다"
 
 # 앞 실행이 푼 표지가 없는 원장 — 새로 잡고, 쓰고, 끝에서 푼다
 printf 'sess-pppp1111
