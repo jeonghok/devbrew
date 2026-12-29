@@ -953,3 +953,44 @@ brief 리뷰 2라운드의 게이트다. 지적 6건 가운데 사용자가 정�
 
 ### 답
 → S19 · S20
+
+## 분해안
+
+| 번호 | 이름 | 종류 | 의도 | 범위 | 의존 | 브랜치 | 경로 예약 | 배정 번호 | 받는 것 | 넘기는 것 | 크기 | 병렬 | 순서 이유 | 근거 | 흐름 | 산출물 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 직접 돌려서 확인할 것 | 묶음 | 돌려 봐야 끝낼 수 있는 이슈를 재고, 재현되지 않으면 잰 조건과 결과를 적어 닫는다 | 한다: #479 의 재 볼 것 둘(PR #605 가 머지되면 바뀐 절차를 기준으로 잰다) · #492 의 재 보는 일 둘 · #591 · #265 의 10 · 11번 · #511(이 로드맵의 첫 설계 대화에서 본다) · 무엇을 몇 번 돌릴지 먼저 정하고 재기 / 안 한다: #492 의 글 세 칸(정비 로드맵 E7 이 고친다) · 재현된 문제를 여기서 고치기 | 없음 | feature/issue-measurements | docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E1-measurements.md | C1, C2, C3, C4, D4, D8, D10, D11, D12, OQ1, OQ3, OQ6, RC2, RC5, RC26, RC38, RC39, RC42, K1, K3, K6, K7, K8, «repo», S1, S2, S4, S7, S8, S9, S11, D5, D7, D16, OQ2, OQ5, RC4, RC30, RC33, S3, S6, S12, S15 | 정비 로드맵 E7 의 #492 글 세 칸이 끝났다는 알림 | 재현된 문제와 재현 방법 — 지휘 도구 쪽은 E5, 문서 비평 쪽은 E3. 닫는 책임: #479 · #511 · #591. #265 와 #492 는 정비 로드맵과 나누므로 나중에 끝나는 쪽이 닫는다 | 작음 | 모두와 함께 갈 수 있다 | 기다리는 것이 없다 | RC30 · RC33 · #479 · #492 · #511 · #591 의 본문 | 조사 — 돌릴 것과 횟수를 정하고 재서 결과를 적는다 | docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E1-measurements.md |
+| E2 | 문서 리뷰의 허가 절차 걷기 | 묶음 | 문서 리뷰가 이미 정한 것을 되묻지 않게 하고 사용자 원문은 계속 지킨다 | 한다: #582 · #559 의 문서 리뷰 절차 다섯과 「없는 결정 id」 와 다른 세션의 답을 내는 wait · #542 가운데 같은 절의 지적이 하나만 보이는 것 · 채택한 결정이 승인을 막은 채 남지 않게 하기 · 고치기로 한 보호 절을 다시 묻지 않게 승격과 범위 검사 두 자리를 함께 고치기 / 안 한다: 막힘 — PR #601 머지가 나올 때까지 시작하지 않는다(설계는 먼저 할 수 있다. reviewing-brief 의 글은 feature/front-stage-compaction 머지도 기다린다) · 사용자 원문 보호와 보호 절을 처음 한 번 묻는 것 걷기 · 반영을 확인해 알리는 일을 다시 만들기 | 없음 | feature/docreview-permit-removal | shared/docreview/, shared/tests/fixtures/docreview/, plugins/spec-distill/skills/spec-review/, plugins/spec-distill/skills/reviewing-brief/, plugins/spec-distill/references/docreview-profiles/ | C1, C2, C3, C4, D4, D8, D10, D11, D12, OQ1, OQ3, OQ6, RC2, RC5, RC26, RC38, RC39, RC42, K1, K3, K6, K7, K8, «repo», S1, S2, S4, S7, S8, S9, S11, D1, D9, D14, D17, D18, OQ7, RC12, RC36, RC37, RC40, RC50, RC51, K2, K4, K5, S14, S16, S17 | PR #601 머지 알림. 첫 PR 머지 뒤 이 묶음에 남은 항목 대조 결과 | 걷은 뒤의 엔진 — skill 크기 로드맵 E4 와 대시보드 로드맵 E4 가 그 위에서 고친다. 설계문서 경로와 머지를 두 리더에게 알린다. 닫는 책임: #582. #559 는 남은 항목을 E3 · E4 로 넘긴다 | 큼 | E3 과 함께 갈 수 있다 | 다른 두 로드맵이 이 머지를 기다린다 | RC12 · RC40 · RC50 · RC51 · docreview_state.py 의 GATE_ROWS | 없음 | 없음 |
+| E3 | 리뷰 스크립트의 결함 | 묶음 | 문서 비평과 codex 리뷰, 테스트 도구가 일부를 읽지 못해도 나머지를 잃거나 틀리게 알리지 않는다 | 한다: #590 · #559 의 codex 실행과 복사본 항목과 호출 수집기 가운데 첫 PR 뒤에 남은 것 · #594 의 작은 것 11 · 16번과 둘째 댓글 5 · 7번 · #488 의 7 · 11 · 25 · 30번 · #513 의 test_workspace 항목 · resolve-baseline 의 repo-unreadable / 안 한다: 막힘 — PR #601 머지가 나올 때까지 시작하지 않는다 · 문서 리뷰 엔진(E2) · quality-pipeline 의 글(E4) · #604 | 없음 | feature/review-script-fixes | 없음 | C1, C2, C3, C4, D4, D8, D10, D11, D12, OQ1, OQ3, OQ6, RC2, RC5, RC26, RC38, RC39, RC42, K1, K3, K6, K7, K8, «repo», S1, S2, S4, S7, S8, S9, S11, OQ8, RC44, RC45, S20 | PR #601 머지 알림. 첫 PR 머지 뒤 이 묶음에 남은 항목 대조 결과. E1 이 재현한 문서 비평 문제 | #559 · #594 · #488 · #513 에서 고친 항목 목록 — E4 · E5 · E6 이 닫을 때 쓴다. 닫는 책임: #590 | 보통 | E2 와 함께 갈 수 있다 | PR #601 이 같은 테스트 파일을 고친다 | RC44 · RC45 · #590 본문 | 없음 | 없음 |
+| E4 | 품질 리뷰의 질문 · 게시 · 판정 | 묶음 | 품질 리뷰가 뜻을 알기 어려운 질문을 하지 않고, 다른 지적을 합치거나 리뷰받지 않은 커밋을 지나치지 않는다 | 한다: #361(되올림 질문과 처리 절차 없애고 제안 목록에 보이기 · 게시를 skill 로) · #377 의 남은 항목 · #544 · #277 · #559 의 quality-pipeline 과 artifact-critique 항목 · 옛 기록을 읽는 기능과 제안 고르기를 어디까지 남길지 설계에서 정하기 / 안 한다: 막힘 — feature/quality-pipeline-compaction 과 feature/qg-review-split 머지가 나올 때까지 시작하지 않는다 · 범위 모드(E8) · 판정 기준과 게시 통제를 느슨하게 하기 | 없음 | feature/qg-questions-and-publish | 없음 | C1, C2, C3, C4, D4, D8, D10, D11, D12, OQ1, OQ3, OQ6, RC2, RC5, RC26, RC38, RC39, RC42, K1, K3, K6, K7, K8, «repo», S1, S2, S4, S7, S8, S9, S11, D2, D6, D19, OQ4, OQ9, RC28, RC46, RC47, K9, S5, S18 | skill 크기 로드맵 E5 의 두 PR 머지 알림. E2 · E3 이 끝낸 #559 항목 | 바뀐 리뷰 흐름과 게시 skill — E8 이 그 위에서 고친다. 닫는 책임: #361 · #377 · #544 · #277 · #559 | 큼 | E5 · E6 · E7 과 함께 갈 수 있다. qg_review_state.py 와 qg-review.md 는 E5 와 시작 전에 맞춘다 | 같은 글을 skill 크기 로드맵이 줄이고 나누는 중이다 | RC28 · RC46 · RC47 · qg_review_state.py 의 PICK_KINDS | 없음 | 없음 |
+| E5 | 지휘 도구의 결함과 하신 말 잇기 줄이기 | 묶음 | 지휘 스크립트와 글이 확인하지 않은 것을 단정하지 않고, 하신 말 잇기는 필요한 부분만 남는다 | 한다: #558 · #594 의 나머지 · #510 의 1 · 2번 · #488 의 5 · 6 · 37 · 38번 · #266 의 12번 · #265 의 16번 · #542(두 부분 걷기와 남는 항목. 재현되지 않으면 잰 것을 적고 끝낸다) · E1 이 재현한 지휘 도구 문제 / 안 한다: 막힘 — PR #584 와 정비 로드맵 E7 묶음 머지가 나올 때까지 시작하지 않는다 · #510 의 3 · 4번(정비 로드맵 E9 가 고친다) · 새로 찾은 지휘 도구 결함 · 말을 잇는 기능 걷기 | 없음 | feature/conducting-tool-fixes, feature/user-words-trim | 없음 | C1, C2, C3, C4, D4, D8, D10, D11, D12, OQ1, OQ3, OQ6, RC2, RC5, RC26, RC38, RC39, RC42, K1, K3, K6, K7, K8, «repo», S1, S2, S4, S7, S8, S9, S11, D3, D5, D7, D20, OQ2, RC32, S3, S12, S19 | PR #584 와 정비 로드맵 E7 묶음의 머지 알림. 첫 PR 머지 뒤 이 묶음에 남은 항목 대조 결과. E1 이 재현한 지휘 도구 문제. E3 이 끝낸 #594 항목 | 정비 로드맵에 #510 의 1 · 2번이 끝났다는 알림. 닫는 책임: #558 · #594 · #542. #265 · #266 · #510 은 정비 로드맵과 나누므로 나중에 끝나는 쪽이 닫는다 | 큼 | E4 · E6 · E7 과 함께 갈 수 있다 | 두 머지가 같은 스크립트와 글을 고친다 | RC32 · #542 와 #558 본문 | 없음 | 없음 |
+| E6 | 사용자 원문 싣기와 앞단의 남은 결함 | 묶음 | 사용자가 한 말을 글자 그대로 실을 수 있고, 의도 맞추기와 컨텍스트 쌓기가 틀린 사유나 다른 작업 폴더로 이어지지 않는다 | 한다: #442(첫 PR. 위조를 막는 규칙은 지키면서 펜스 안의 제목과 앵커 꼴 줄을 받는다) · 둘째 PR 로 #480 · #487 · #488 의 나머지 · #513 의 나머지 · #265 의 20번 / 안 한다: 막힘 — 둘째 PR 은 feature/front-stage-compaction 과 feature/intent-roadmap-compaction 머지, 덜어내기 작업의 intent-sync · context-build 고치기가 나올 때까지 시작하지 않는다 · #487 의 옛 이름 읽기 걷기 | 없음 | feature/verbatim-in-brief, feature/front-stage-fixes | shared/settings/section6.py, shared/settings/brief_body.py | C1, C2, C3, C4, D4, D8, D10, D11, D12, OQ1, OQ3, OQ6, RC2, RC5, RC26, RC38, RC39, RC42, K1, K3, K6, K7, K8, «repo», S1, S2, S4, S7, S8, S9, S11, D5, D6, OQ2, OQ4, RC31, K9, S3, S5, S12 | skill 크기 로드맵 E3 의 두 PR 과 덜어내기 작업의 머지 알림. E3 · E5 가 끝낸 #488 · #513 항목 | 닫는 책임: #442 · #480 · #487 · #488 · #513(#488 은 E5 가 더 늦으면 E5 가 닫는다). #265 는 나중에 끝나는 쪽이 닫는다 | 큼 | 첫 PR 은 모두와 함께 갈 수 있다 | 첫 PR 은 기다리는 것이 없다 | RC31 · section6.py 의 ambiguities · brief_body.py 의 ANCHOR_LINE_RE | 없음 | 없음 |
+| E7 | Lookout 의 원격 레포와 태스크 진행 | 묶음 | Lookout 이 다른 머신의 같은 레포를 한 레포로 보이고 태스크마다 진행을 보인다 | 한다: #451 · #456(태스크 진행을 셀 기록이 있는지부터 확인하고 없으면 근거를 설계에서 정한다) · #541 · 맥북에어를 켜고 실제 원격에서 확인하기(차례가 되면 켜 달라고 말한다) / 안 한다: 구현은 대시보드 로드맵 E1 머지 뒤에 시작한다(설계는 먼저 할 수 있다) · #541 의 1번은 PR #584 머지 뒤에 고친다 · 모델과 추론 강도 표시(대시보드 E5) | 없음 | feature/lookout-remote-and-tasks | plugins/spec-distill/herdr/lookout/, plugins/spec-distill/scripts/lookout_collect.py, plugins/spec-distill/scripts/lookout_epics.py, plugins/spec-distill/scripts/lookout_sessions.py, plugins/spec-distill/scripts/lookout_github.py, plugins/spec-distill/scripts/roadmap_status.py | C1, C2, C3, C4, D4, D8, D10, D11, D12, OQ1, OQ3, OQ6, RC2, RC5, RC26, RC38, RC39, RC42, K1, K3, K6, K7, K8, «repo», S1, S2, S4, S7, S8, S9, S11, D6, D13, D15, OQ4, OQ10, RC36, RC48, RC49, K5, K9, S5, S10, S13 | 대시보드 로드맵 E1 머지 알림. 켜진 맥북에어 | 머지 알림 — 대시보드 로드맵 E5 가 그 뒤에 고친다. 닫는 책임: #451 · #456 · #541 | 보통 | 모두와 함께 갈 수 있다 | 대시보드 E5 앞에 끝내기로 했다 | RC48 · RC49 · lookout_epics.py 의 태스크 목록 | 없음 | 없음 |
+| E8 | 품질 리뷰의 범위 모드 | 묶음 | 로드맵 전체 같은 큰 범위도 손으로 옮기지 않고 리뷰할 수 있다 | 한다: #267 의 남은 항목(규모 알리기와 나누기 · 동시에 띄우는 수 · 원문 저장 · 재비판 나누기 · 판정 요약 · 고침으로 잇기). 고치기 직전에 남은 것을 다시 확인한다 / 안 한다: 막힘 — E4 머지가 나올 때까지 시작하지 않는다 · #267 의 12번(그대로 두기로 정했다) | E4 | feature/qg-range-mode | 없음 | C1, C2, C3, C4, D4, D8, D10, D11, D12, OQ1, OQ3, OQ6, RC2, RC5, RC26, RC38, RC39, RC42, K1, K3, K6, K7, K8, «repo», S1, S2, S4, S7, S8, S9, S11, D6, OQ4, K9, S5 | E4 가 바꾼 리뷰 흐름 | 닫는 책임: #267 | 큼 | E5 · E6 · E7 과 함께 갈 수 있다 | E4 와 같은 글을 고친다 | #267 본문 | 없음 | 없음 |
+
+고친 횟수: 0
+
+승인: 「승인 (Recommended)」
+
+경로 예약의 근거:
+
+- E1 — 결과 파일 하나. 새로 만든다
+- E2 — shared/docreview/ 는 RC12 · RC40 · RC50 · RC51, 테스트 재료는 RC41, 두 skill 은 #559 의 3 · 5번과 wait 항목이 가리키는 줄. 막힌 에픽이지만 S16 에 따라 예약한다
+- E3 · E4 · E5 · E8 — 막힌 에픽이라 비워 둔다
+- E6 — section6.py 의 ambiguities 와 brief_body.py 의 ANCHOR_LINE_RE 를 열어 봤다. 둘째 PR 의 파일은 막혀 있어 적지 않았다
+- E7 — RC48 의 sessions.js, lookout_epics.py 의 태스크 수집, #541 의 1번이 가리키는 roadmap_status.py
+
+대화에서 온 근거: E1 — PR #605 가 #479 와 같은 문제를 다룬다(2026-12-29 에 열린 PR 의 본문)
+대화에서 온 근거: E2 — feature/front-stage-compaction 이 reviewing-brief 의 SKILL.md 를 고치는 중이다(2026-12-29 원격 브랜치의 차이)
+대화에서 온 근거: E3 — #604 는 brief 뒤에 올린 이슈다. 사용자가 「대시보드 E4 에 넘기기 (Recommended)」 를 골라 이 로드맵에 넣지 않는다
+
+## 생성 기록
+
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E1.md
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E2.md
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E3.md
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E4.md
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E5.md
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E6.md
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E7.md
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E8.md
+- docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/roadmap.md
