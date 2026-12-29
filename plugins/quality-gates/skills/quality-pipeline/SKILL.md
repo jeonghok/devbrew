@@ -116,7 +116,7 @@ arguments replace them. Use named variables.
 |---|---|---|---|
 | 준비 | 이 파일의 `## Preflight` | `intent:` 한 줄을 찍었다 | `project_dir` · 범위 인자 · `intent:` 줄 · 범위 결과 줄(범위 모드가 아니면 `범위 아님`) |
 | ① 범위 | `scope.md` | 리뷰 diff 를 만들었고 Step 1b 를 마쳤다. trivia 실행과 걸러진 diff 가 빈 실행은 바로 마무리로 간다 | 스코프 이름 · Step 1c 의 출력 · Step 1b 의 값 셋 |
-| ① 리뷰어 | `reviewers.md` · `codex-review.md` | 응답을 모두 대조했고 끝 줄을 알렸다 | `RV` 경로 · 보안 대조 결과 · `different-premise` 값 · codex 원문 경로와 옮긴 지적 수 |
+| ① 리뷰어 | `reviewers.md` · `codex-review.md` | 응답을 모두 대조했고 끝 줄을 알렸다 | `RV` 경로 · 보안 대조 결과 · `different-premise` 값 · codex 원문 경로와 옮긴 지적 수(못 불렀거나 실패했으면 그 사유) |
 | ①' 판단 앞 | `judgment.md` 의 Step 3.5 · 3.9, codex 를 띄우려고 한 실행은 `codex-review.md` | 리뷰 결과 줄을 냈다 | 리뷰 결과 줄 |
 | ② 차등 테스트 | [Differential test](#differential-test) 를 보고 `differential-test.md` | 차등 결과 줄을 냈다 | 차등 결과 줄 · 합성기의 판정 입력 · 메모 경로 |
 | ③ 판단 뒤 | `judgment.md` 의 Step 4 · 4.5 | 판정을 알렸고 고칠 목록을 만들었다 | 되올린 뒤 리뷰 결과 줄(없으면 `되올림 없음`) · 고칠 목록 |

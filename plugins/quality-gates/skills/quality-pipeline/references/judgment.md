@@ -3,7 +3,7 @@
 `RD` 는 이 세션의 폴더 `<리포 루트>/.claude/quality-gates/<session-id>` 다. `RV` 는 리뷰어 단계의 펜스가 `RV: <경로>` 로 낸 실행 임시 폴더다.
 이 파일은 차등 테스트 앞(Step 3.5 · 3.9)과 뒤(Step 4 · 4.5)에 한 번씩, 두 번 쓴다.
 
-- **시작에 필요한 것 (3.5 · 3.9)** — `RV` 의 경로와 그 안의 응답 사본, Step 3 의 `PROJECT_DIR`, 보안 대조의 마지막 줄, `different-premise` 각도의 값, codex 의 원문 파일 경로와 옮긴 지적 수(못 불렀거나 실패했으면 그 사유), 스코프 이름(`topic` · `session` 이면 기본 모드, `range` 면 범위 모드다), Step 1c 의 `degraded:` · `degraded_reason:` · `files:`, Step 1b 의 `$changes_exist` · `$degraded` · `$degraded_reason`.
+- **시작에 필요한 것 (3.5 · 3.9)** — `RV` 의 경로와 그 안의 응답 사본, Step 3 의 `PROJECT_DIR`, 보안 대조의 마지막 줄, `different-premise` 각도의 값, codex 의 원문 파일 경로와 옮긴 지적 수(못 불렀거나 실패했으면 그 사유), 스코프 이름(`topic` · `session` 은 Step 1a 를 돈 기본 모드, `range` 는 범위 모드다. `branch` · `paths` 는 둘 다 아니다), Step 1c 의 `degraded:` · `degraded_reason:` · `files:`, Step 1b 의 `$changes_exist` · `$degraded` · `$degraded_reason`.
 - **끝나는 조건 (3.5 · 3.9)** — Step 3.9 의 펜스가 리뷰 결과 줄(`qg-verdict-args: …`)을 냈다.
 - **다음 단계 (3.9 뒤)** — 본문의 `## Differential test`. 끄기 변수를 거기서 먼저 본다. 들고 갈 값은 받은 값 모두와 리뷰 결과 줄이다.
 - **시작에 필요한 것 (4 · 4.5)** — 위의 값과 리뷰 결과 줄, 차등 결과 줄, 차등 테스트가 정한 합성기의 판정 입력(D7 의 표). D0 의 메모 경로는 여기서 쓰지 않고 넘긴다. `$RV/angles.txt` 는 Step 3.9 앞에서 이미 썼다.
@@ -18,7 +18,19 @@ Once per run, after detection. 탐지 결과가 0건이어도 디스패치한다
 
 1. codex 를 띄웠고 그 실행이 `FAILED` 로 끝나지 않았으면 `wait` 를 한 번 더 불러 늘어난 답이 있는지 본다(`codex-review.md` 의 「흐름」 4) —
    리포 루트에서 `python3 -I -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/codex_review.py" wait --run-dir "$RD/codex"`, Bash 제한 시간 600초.
-   늘어난 지적을 `$RD/codex/findings.yaml` 에 더 옮기거나 이 `wait` 가 실패했으면 `reviewers.md` 를 읽는다 — 옮기는 칸은 「다른 전제 각도 — codex」 에, 각도 값을 정하는 규칙과 배너는 「codex 결과 판정」 에 있다. 들고 온 옮긴 지적 수나 사유도 그에 맞게 고친다.
+   늘어난 지적은 `$RD/codex/findings.yaml` 에 더 옮긴다 — `findings:` 목록과 `meta:` 를 두고, 항목의 칸은 다른 리뷰어와 같다:
+
+   - `severity` — `CRITICAL` · `IMPORTANT` · `SUGGESTION` 가운데 하나. codex 가 말한 급한 정도를 따르고, 말이 없을 때만 `${CLAUDE_PLUGIN_ROOT}/references/review-criteria.md` 에 비추어 정한다. 다른 값은 `IMPORTANT` 로 바뀌고 판정을 떨어뜨린다.
+   - `file` — 레포 최상위 기준 경로. `line` — 담은 커밋에서의 줄 번호.
+   - `summary` · `proposed_fix`.
+
+   판결이 `FAILED` 거나, 파일이 없거나 0바이트거나, `codex_failed: true` 거나, 그 키가 없거나 읽을 수 없거나, `findings` 가 목록이 아니면 실패다 — `findings: []` 만 보고 clean 으로 읽지 않는다(`indeterminate ≠ clean`). 다른 리뷰어의 지적은 그대로 간다.
+   실패면 `different-premise` 각도의 값을 Step 4 의 각도 표로 다시 정하고 이 배너를 한 번 보인다:
+
+   > `[quality-gates] codex 리뷰 없음 (<사유>) — 이 리뷰에는 모델 다양성이 없었다 (degraded).`
+
+   들고 온 옮긴 지적 수나 사유도 그에 맞게 고친다.
+
    Use the `RV` that Step 3 made before detection — the path its fence printed as `RV: <경로>`, carried
    literally into later fences. Write the detected findings to `$RV/findings.yaml` as a YAML list —
    보안 · 외부 리뷰어의 지적은 Step 3 의 응답 사본(`$RV/resp-<리뷰어 이름>-b<B>-t<T>.txt`)에서 옮긴다. **Stamp each
