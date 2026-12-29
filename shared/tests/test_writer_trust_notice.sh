@@ -4,8 +4,8 @@
 #  · 게이트 렌더의 셋째 줄이 엔진 상수 WRITER_TRUST_NOTICE 이고, 둘째 줄은 그대로 재리뷰 줄이다(양의 짝).
 #    행 묶음은 공시 뒤에 온다 — 공시가 행으로 읽히지 않는다.
 #  · `gate` JSON 에 같은 글이 `writer_trust_notice` 로 있다.
-#  · spec-distill README `## 한계` 절의 첫 줄이 같은 문장이다(엔진 상수에서 읽어 비교). 상태 폴더 링크(P21) ·
-#    원장 정리 뿌리(P14) 한계 불릿은 그 절에 있고 `### Principles 흡수` 에는 없다.
+#  · spec-distill README `## 한계` 절의 첫 줄이 같은 문장이다(엔진 상수에서 읽어 비교). 상태 폴더 쓰기의 링크 ·
+#    원장 정리의 뿌리 한계 불릿은 그 절에 있고 `### 지키는 규칙` 에는 없다.
 #  · 인용마다 다는 「출처 미확인」 라벨은 엔진 출력 · 진입 skill 셋 어디에도 없다.
 #  · quality-gates README `## 한계` 에 「선택 N」 칸 한 줄이 있다.
 set -u
@@ -93,19 +93,20 @@ assert_contains "$lim" '샌드박스를 쓰는 사용자는 리뷰 기록 폴더
 assert_contains "$lim" '`--quote-file` · `log-decision --quote` · `decide --quote`' "README ## 한계: 인용 출처 줄"
 assert_contains "$lim" '`declare-related` · `log-decision` 이 표지 확인 없이 불리거나 리뷰 명령을 거치지 않고 리뷰 기록을 쓰는 길도 위 공시로 다룬다 — 리뷰 명령은 그런 쓰기를 거부하지 않는다' \
   "README ## 한계: 엔진 밖 원장 쓰기 줄"
-P21='- **한계 — 상태 폴더 쓰기의 링크 (P21)** — 펜스의 상태 폴더 쓰기는 writer(`scripts/nofollow_write.py`)를 거쳐 링크를 따라가지 않는다. 다만 Write 도구로 쓰는 상태 폴더 파일(`note-<id>.txt` · `critic*.txt` · `recritic.txt`)은 writer 로 감싸지 못하고, writer 는 마지막 경로 성분만 지키며, 실행 중 다시 심는 링크는 지키지 않는다.'
-P14='- **한계 — 원장 정리의 뿌리 (P14)** — 원장 정리는 리뷰하는 문서가 사는 레포에서만 돈다 — 다른 레포의 문서를 리뷰하는 동안에는 지금 작업 폴더 레포의 원장이 그때 정리되지 않는다. 리더는 지금 작업 폴더 레포의 뿌리를 쓴다.'
-absorb="$(subsection "$SD_README" '### Principles 흡수')"
-[ -n "$absorb" ] && ok "README: ### Principles 흡수 절이 있다" || no "README: ### Principles 흡수 절이 없다 — 아래 부재 단언이 공허하다"
-H21='**한계 — 상태 폴더 쓰기의 링크 (P21)**'
-H14='**한계 — 원장 정리의 뿌리 (P14)**'
-for pair in "P21|$H21|$P21" "P14|$H14|$P14"; do
+LINK='- **한계 — 상태 폴더 쓰기의 링크** — 펜스의 상태 폴더 쓰기는 writer(`scripts/nofollow_write.py`)를 거쳐 링크를 따라가지 않는다. 다만 Write 도구로 쓰는 상태 폴더 파일(`note-<id>.txt` · `critic*.txt` · `recritic.txt`)은 writer 로 감싸지 못하고, writer 는 마지막 경로 성분만 지키며, 실행 중 다시 심는 링크는 지키지 않는다.'
+ROOTS='- **한계 — 원장 정리의 뿌리** — 원장 정리는 리뷰하는 문서가 사는 레포에서만 돈다 — 다른 레포의 문서를 리뷰하는 동안에는 지금 작업 폴더 레포의 원장이 그때 정리되지 않는다. 리더는 지금 작업 폴더 레포의 뿌리를 쓴다.'
+absorb="$(subsection "$SD_README" '### 지키는 규칙')"
+[ -n "$absorb" ] && ok "README: ### 지키는 규칙 절이 있다" || no "README: ### 지키는 규칙 절이 없다 — 아래 부재 단언이 공허하다"
+# 굵게 표시와 뒤에 붙는 꼬리표를 빼고 잰다 — `(…)` 를 달고 돌아와도 잡힌다.
+HLINK='한계 — 상태 폴더 쓰기의 링크'
+HROOTS='한계 — 원장 정리의 뿌리'
+for pair in "상태 폴더 쓰기의 링크|$HLINK|$LINK" "원장 정리의 뿌리|$HROOTS|$ROOTS"; do
   tag="${pair%%|*}"; rest="${pair#*|}"; head="${rest%%|*}"; line="${rest#*|}"
   if printf '%s\n' "$lim" | grep -qxF -- "$line"; then ok "README ## 한계: $tag 한계 불릿이 글 그대로 있다"
   else no "README ## 한계: $tag 한계 불릿이 없거나 글이 바뀌었다"; fi
-  assert_not_contains "$absorb" "$head" "README ### Principles 흡수: $tag 한계 불릿이 남지 않았다"
+  assert_not_contains "$absorb" "$head" "README ### 지키는 규칙: $tag 한계 불릿이 남지 않았다"
 done
-assert_contains "$absorb" '한계는 `## 한계` 절' "README ### Principles 흡수: 한계 절을 가리키는 한 줄"
+assert_contains "$absorb" '한계는 `## 한계` 절' "README ### 지키는 규칙: 한계 절을 가리키는 한 줄"
 
 # ── quality-gates README `## 한계` ─────────────────────────────────────────────
 qlim="$(section "$QG_README" '## 한계')"

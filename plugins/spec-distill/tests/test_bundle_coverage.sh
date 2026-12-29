@@ -209,9 +209,11 @@ out="$(python3 "$C" --json "$T/repo3/docs/x/R9.md" "$R/rej.md")"
 assert_eq "$(jget "$out" "r['unserved']")" "['S7']" "N17: 깨진 표의 이웃이 배정받은 S8 · S9 는 받드는 에픽 없음으로 단정하지 않는다"
 assert_eq "$(jget "$out" "sorted(u.split(' — ')[0] for u in r['unknown'])")" "['S8', 'S9']" "N17: 깨진 표의 이웃이 배정받은 S8 · S9 는 셀 수 없음이다(받든다고 치지 않는다)"
 assert_contains "$(jget "$out" "r['unknown']")" "번호 대조" "N17: 셀 수 없음 사유가 깨진 표를 댄다"
-# root 로 돌면 chmod 000 이 읽기를 막지 못한다 — 권한에 기대는 네 칸(repo4 · repo5 · repo6 · repo7 의 못 읽는 갈래)은 건너뛰고 한 줄로 알린다.
+# root 로 돌면 chmod 000 이 읽기를 막지 못한다 — 권한에 기대는 네 칸(repo4 · repo5 · repo6 · repo7 의 못 읽는 갈래)은 건너뛰고 칸마다 한 줄로 알린다.
 IS_ROOT=0; [ "$(id -u)" = "0" ] && IS_ROOT=1
-[ "$IS_ROOT" = 0 ] || note "root 로 돌아 chmod 000 이 읽기를 막지 못한다 — 권한에 기대는 칸 넷(못 읽는 설계문서 · 무관한 못 읽는 문서 · 못 읽는 폴더 · 브랜치 블록의 상위 폴더)을 건너뛴다"
+[ "$IS_ROOT" = 0 ] || for cell in "못 읽는 설계문서" "무관한 못 읽는 문서" "못 읽는 폴더" "브랜치 블록의 상위 폴더"; do
+  echo "  SKIP: ${cell} — root 로 돌아 chmod 000 이 읽기를 막지 못한다"
+done
 if [ "$IS_ROOT" = 0 ]; then
   cp -R "$R" "$T/repo4"; chmod 000 "$T/repo4/docs/superpowers/specs/r8-design.md"
   out="$(python3 "$C" --json "$T/repo4/docs/x/R9.md" "$R/rej.md")"

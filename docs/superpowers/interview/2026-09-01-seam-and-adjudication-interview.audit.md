@@ -13,7 +13,7 @@ seed: 2026-09-01-seam-and-adjudication-interview.md
 ### 라운드 1 — 사용자 요청 (verbatim)
 
 ```
-/spec-distill:framing-requests /Users/jeonghokim/Downloads/devbrew/docs/audits/2026-08-27-cross-skill-seam-handoff.md <- 내 의도가 아닌 에이전트가 감사한 내용이다 바로 믿지 말고 같이 결정해나가자 그리고 대상 부분이 더 있는지 탐색이 필요, 워크트리에서 구현 진행할거야
+/spec-distill:framing-requests docs/audits/2026-08-27-cross-skill-seam-handoff.md <- 내 의도가 아닌 에이전트가 감사한 내용이다 바로 믿지 말고 같이 결정해나가자 그리고 대상 부분이 더 있는지 탐색이 필요, 워크트리에서 구현 진행할거야
 ```
 
 **사용자가 지목한 자료** (사용자 저작이 아님 — 에이전트 감사 산출물, 사용자가 명시적으로
@@ -323,7 +323,7 @@ continuation 실측은 802줄 + Bash 2회짜리 **축소 모형**이고 **subage
 
 ### 9.3 내가 지시한 작업 경로가 틀렸다 — 함정 둘 (내 오류)
 
-이 세션이 세 probe 에 모두 `/Users/jeonghokim/.claude/jobs/31c16418/tmp` 를 작업 디렉토리로
+이 세션이 세 probe 에 모두 `~/.claude/jobs/31c16418/tmp` 를 작업 디렉토리로
 지시했다. **둘 다 틀렸다.**
 
 1. **`~/.claude/**` 아래에서는 `--permission-mode acceptEdits` 가 무력하다.** Write 가

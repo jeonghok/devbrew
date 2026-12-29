@@ -170,11 +170,13 @@ def _hook_text(group: list[dict]) -> list[str]:
 
     그냥 출력한 글은 hook_success 에 글자로, additionalContext 로 낸 글은
     hook_additional_context 에 목록으로 남는다(그때 hook_success 의 content 는 비어 있다).
+    hook_system_message 는 화면에 보이는 글이라 세지 않는다.
     """
     out = []
     for record in group:
         attachment = _dict(record.get("attachment"))
-        if attachment.get("hookEvent") == "SessionStart":
+        if (attachment.get("hookEvent") == "SessionStart"
+                and attachment.get("type") != "hook_system_message"):
             content = attachment.get("content")
             out += [t for t in (content if isinstance(content, list) else [content]) if t]
     return out

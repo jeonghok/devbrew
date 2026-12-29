@@ -150,13 +150,22 @@ def uploaded_end(root, name: str, tip: str) -> Optional[str]:
     return tracked if _holds(root, tracked, tip) else None
 
 
+def _since(root, name: str, base: Optional[str], tip: str) -> Optional[set]:
+    """`base` 뒤의 커밋들 — `tip` 까지와 지금 로컬 끝까지를 함께 본다. `tip` 을 정한 뒤 이 기계의 다른 명령이 쓴 커밋도 로컬 끝에 있다.
+    `base` 가 None 이면 이력 전부. 세지 못하면 None. `확인한 끝` 절을 읽은 뒤에 부른다 — `씀` 줄은 로컬 끝이 옮겨진 뒤에 적힌다."""
+    ends = [c for c in (tip, CB.local_tip(root, name)) if c]
+    rc, out, _e = CB.git(root, "rev-list", *ends, *(["^" + base] if base else []))
+    return set(out.split()) if rc == 0 else None
+
+
 def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optional[list] = None) -> Recorded:
     """기계 상태 `확인한 끝` 절의 `확인` 줄을 `tip` 가운데 올라간 끝(`uploaded_end`)으로 둔다 — 올라가지 않은 커밋은 다시 얹으면
     버려져, 적어 두면 다음 판정이 막힌다. 이미 적힌 끝이 더 앞서 있고 `tip` 의 이력에 들어 있으면 그대로 둔다 — 들어 있지 않으면
-    (원격이 되돌려진 때) 두지 않는다. 적은 끝 뒤 `tip` 까지의 `씀` 줄은 남기고 나머지 줄은 지운다.
+    (원격이 되돌려진 때) 두지 않는다. 적은 끝 뒤의 `씀` 줄은 남기고(`_since`) 나머지 줄은 지운다.
     올라간 끝을 모르면 절을 건드리지 않는다. 알릴 줄에는 옛 `## 레포 설정` 절을 지웠다는 것도 든다.
     `measured`(재고 온 쪽이 읽은 절의 줄들)를 주면, 그 사이 다른 명령이 절을 바꿨을 때도 건드리지 않는다."""
-    end = uploaded_end(root, CB.team_of(root, roadmap_rel).name, tip)
+    name = CB.team_of(root, roadmap_rel).name
+    end = uploaded_end(root, name, tip)
     if end is None:
         return Recorded(None, (END_UNKNOWN,))
     path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
@@ -170,8 +179,7 @@ def confirm_at(root, roadmap_rel: str, session: str, tip: str, measured: Optiona
             if (row["까닭"] == cs.TRUST_WHY[0] and row["끝"] != end
                     and _holds(root, end, row["끝"]) and _holds(root, row["끝"], tip)):
                 mark = row
-        rc, out, _e = CB.git(root, "rev-list", "%s..%s" % (mark["끝"], tip))
-        after = set(out.split()) if rc == 0 else None   # 세지 못하면 `씀` 줄을 지우지 않는다
+        after = _since(root, name, mark["끝"], tip)   # 세지 못하면 `씀` 줄을 지우지 않는다
         data[cs.TRUST] = [mark] + [r for r in data[cs.TRUST]
                                    if r["까닭"] == cs.TRUST_WHY[1] and (after is None or r["끝"] in after)]
         cs.save(path, roadmap_rel, data, session)
@@ -444,7 +452,7 @@ def rules_branch(root, roadmap_rel: str, session: str, branch: str) -> str:
     """기본 브랜치 끝 위에 규칙 파일만 상태 브랜치의 사본 글로 바꾼 커밋 하나를 만들어 로컬 브랜치 `branch` 로 둔다.
     올리지 않는다. 만든 커밋(40자)을 돌려준다. 쓸 수 없으면 BranchError(0, 알림). 규칙 쪽에 확인되지 않은 남의 고침이 있거나
     재지 못하면 · 올릴 규칙 고침이 없으면 · 갈라졌으면(둘의 차이를 싣는다 — 기본 브랜치의 규칙을 읽지
-    못했으면 까닭만) BranchError(1). 이름이 맞지 않으면 2 · 이미 있으면 3."""
+    못했으면 까닭만) BranchError(1). 상태 브랜치의 사본을 읽지 못하면 3. 이름이 맞지 않으면 2 · 이미 있으면 3."""
     CB._need_marker(root, roadmap_rel, session)
     why = CB.availability(root, roadmap_rel)
     if why:
@@ -452,6 +460,7 @@ def rules_branch(root, roadmap_rel: str, session: str, branch: str) -> str:
     team = CB.team_of(root, roadmap_rel)
     _check_branch_name(root, branch)
     seen = _read_tip(root, team.name)
+    _rules_text(root, seen, team, COPY_AT)   # 읽지 못한 사본을 없는 사본으로 보고 「올릴 것이 없다」 고 하지 않는다
     found = foreign(root, roadmap_rel, seen, TS.rules_paths(team))
     if found is None:
         raise CB.BranchError(1, FOREIGN_UNMEASURED + REFUSE_TAIL)
@@ -491,11 +500,6 @@ def _pending_team(root, roadmap_rel: str):
         return CB.team_of(root, roadmap_rel)
     except CB.BranchError:
         return None
-
-
-def pending_team(root, roadmap_rel: str) -> bool:
-    """team 형식이고 상태 브랜치가 켜져 있는가 — 브랜치가 아직 없어도 참이다(그때 대기 줄은 기계 상태에 쌓고 알린다)."""
-    return _pending_team(root, roadmap_rel) is not None
 
 
 def pending_on_branch(root, roadmap_rel: str) -> bool:
@@ -669,17 +673,17 @@ def pending_tip(root, roadmap_rel: str) -> str:
 def pending_left(root, roadmap_rel: str, session: str, since: str, before: list, rows: list) -> Optional[int]:
     """`rows` 를 빼다가 실패한 뒤 상태 브랜치에 남은 수(다중집합) — `before` 는 빼기 전의 모든 줄, `since` 는 그것을 읽기 전의 끝이다.
     그때처럼 읽을 끝에서 읽는다 — 로컬 끝이 뒤처졌으면 처음부터 없던 줄을 지운 것으로 센다. 확실하지 않으면 까닭을 가리지 않고 None:
-    그 끝을 정하지 못하거나 읽지 못한 때, `since` 뒤에 이 세션이 만들지 않은 커밋이 있는 때(같은 글의 줄이 누구 것인지 모른다).
-    내 커밋은 커밋 글 전체의 꼴로 가른다 — 기계 상태의 `씀` 은 그것을 적다가 실패했을 수 있다."""
+    그 끝을 정하지 못하거나 읽지 못한 때, 그 끝의 이력에 `since` 가 없는 때(그 사이 되돌려졌다), `since` 뒤에 이 프로세스가 만들지 않은
+    커밋이 있는 때(같은 글의 줄이 누구 것인지 모른다). 내 커밋은 `CB.made_here` 로 가른다 — 기계 상태의 `씀` 은 그것을 적다가 실패했을 수 있다."""
     try:
         team = CB.team_of(root, roadmap_rel)
         now = _read_tip(root, team.name)
         got = rules_copy.at(root, now, team.path(CB.PENDING_FILE))
-        rc, others, _e = CB.git(root, "rev-list", "-1", "--basic-regexp", "--invert-grep",
-                                "--grep=^%s$" % (CB.MESSAGE % (".*", session[:8])), "%s..%s" % (since, now))
+        kept = _holds(root, since, now)
+        rc, after, _e = CB.git(root, "rev-list", "%s..%s" % (since, now))
     except Exception:  # noqa: BLE001 — 실패를 알리는 길에서 부른다. 여기서 난 오류가 처음 사유를 가리지 않게 한다
         return None
-    if got.state == rules_copy.STATES[2] or rc != 0 or others.strip():
+    if got.state == rules_copy.STATES[2] or not kept or rc != 0 or set(after.split()) - CB.made_here():
         return None
     was, left = (collections.Counter(_row_key(r) for r in some) for some in (before, _parse_pending(got.text)[0]))
     return sum(max(0, n - max(0, was[key] - left[key])) for key, n in collections.Counter(_row_key(r) for r in rows).items())
@@ -859,11 +863,9 @@ def _narrow(root, roadmap_rel: str, session: str, tip: str, rows: list, clean: b
         told.extend(done.notes)
         if done.end is not None:
             return []
-    base = TS.trust_of(rows)[0]
-    rc, out, _e = Git(str(root)).run_err("log", "--format=%H", "%s..%s" % (base, tip) if base else tip)
-    if rc != 0:
+    inside = _since(root, CB.team_of(root, roadmap_rel).name, TS.trust_of(rows)[0], tip)
+    if inside is None:
         return rows
-    inside = set(out.split())
     keep = [r for r in rows if r["까닭"] == cs.TRUST_WHY[0] or r["끝"] in inside]
     if keep != rows:
         path = cs.machine_path(state_path.state_root(str(root)), roadmap_rel)
@@ -881,7 +883,7 @@ def settle(root, roadmap_rel: str, session: str, tip: str, notes: Optional[list]
     """`tip`(쓴 뒤 읽을 끝)에서 두 쪽의 확인되지 않은 남의 고침 수(규칙 · 대기 줄 경로를 바꾼 서로 다른 커밋)를 세고 `확인한 끝` 절을 줄인다.
     0 이고 같은 범위에 그 경로를 바꾼 `씀` 커밋(이 기계가 쓴 것으로 적힌 고침)도 없으면 확인한 끝을 `tip` 가운데 올라간 데까지
     옮기고(`confirm_at` — 다 올라갔으면 절은 `확인 · <tip>` 한 줄이다),
-    아니거나 올라간 끝을 모르면 `씀` 줄 가운데 `<확인 끝>..<tip>` 에 없는 것(다시 만들기로 버려진 커밋)만 지운다 — 그 목록은 사용자에게 보인 뒤
+    아니거나 올라간 끝을 모르면 `씀` 줄 가운데 확인 끝 뒤에 없는 것(`_since` — 다시 만들기로 버려진 커밋)만 지운다 — 그 목록은 사용자에게 보인 뒤
     `confirm --confirmed <끝>` 으로만 접는다.
     재지 못하면 None — 절을 건드리지 않는다. `notes` 를 주면 알릴 줄을 더한다(옛 `## 레포 설정` 절을 지움 · 올라간 끝을 몰라 옮기지 않음 · 절을 쓰지 못함 ·
     「씀」 줄이 500 을 넘음) — 주지 않으면 절을 쓰지 못한 예외를 그대로 낸다.

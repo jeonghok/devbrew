@@ -2099,6 +2099,34 @@ PY
 }
 assert_eq "$(ro_probe "$RS")" "" "읽기 전용 행동: gh 없음 · git 은 허용 목록 · 픽스처 그대로 · rc 1"
 assert_eq "$(stage "$T/ro.json" S30)" "머지됨" "읽기 전용 행동: 읽기 전용이어도 PR 캐시 판정은 그대로(기계 상태를 읽었다)"
+# 위 실행은 쓰기를 막아 두므로 막힌 쓰기의 오류를 삼키면(try/except) 흔적이 없다 — 쓸 수 있는 채로 한 번 더 돌려 앞뒤를 견준다.
+# `.git` 까지 모두 견준다. 고치지 않은 스크립트를 돌려 보니 `.git/index` 를 비롯해 바뀌는 것이 없어 빼는 자리를 두지 않았다(2026-12-27).
+rw_tree() {  # rw_tree — 픽스처의 폴더 · 파일 · 링크마다 한 줄: 종류와 모드 · 내용 해시나 링크 대상 · 경로
+  python3 -I - "$W" <<'PY'
+import hashlib, os, stat, sys
+top = sys.argv[1]
+def stop(exc):   # os.walk 는 열지 못한 폴더를 말없이 건너뛴다
+    raise exc
+paths = [top] + [os.path.join(d, n) for d, dirs, files in os.walk(top, onerror=stop) for n in dirs + files]
+for p in sorted(paths):
+    mode = os.lstat(p).st_mode
+    body = os.readlink(p) if stat.S_ISLNK(mode) else "-"
+    if stat.S_ISREG(mode):
+        with open(p, "rb") as fh:
+            body = hashlib.sha256(fh.read()).hexdigest()
+    print(stat.filemode(mode), ascii(body), ascii(os.path.relpath(p, top)))
+PY
+}
+rw_probe() {  # rw_probe <roadmap_status.py> — 쓸 수 있는 픽스처에서 돌려 바뀐 줄(< 앞 · > 뒤)을 낸다(없으면 빈 출력)
+  local rc
+  rw_tree > "$T/rw.before" || echo "돌리기 앞의 픽스처를 다 읽지 못했다"
+  (cd "$W" && PATH="$RB:$PATH" python3 "$1" --json docs/rm30/roadmap.md > "$T/rw.json" 2> "$T/rw.err"); rc=$?
+  rw_tree > "$T/rw.after" || echo "돌린 뒤의 픽스처를 다 읽지 못했다"
+  [ "$rc" = "1" ] || echo "rc $rc: $(head -c 300 "$T/rw.json")"
+  grep -q "'docs/rm30/roadmap.md'" "$T/rw.before" || echo "픽스처를 읽지 못했다"
+  diff "$T/rw.before" "$T/rw.after" | grep '^[<>]'
+}
+assert_eq "$(rw_probe "$RS")" "" "읽기 전용 행동: 쓸 수 있는 픽스처에서도 아무것도 바꾸지 않는다 · rc 1"
 ROP="$T/ro-plug"
 ro_variant() {  # ro_variant <넣을 문장> — 플러그인 사본의 build() 첫머리에 문장을 넣고 그 roadmap_status.py 경로를 낸다
   rm -rf "$ROP"; mkdir -p "$ROP/scripts" "$ROP/.claude-plugin"
@@ -2114,6 +2142,19 @@ open(p, "w", encoding="utf-8").write(s.replace(anchor, "    " + add + "\n" + anc
 ro_out="$(ro_probe "$(ro_variant 'Path(git.cwd, ".claude", "spec-distill", "probe.md").write_text("x", encoding="utf-8")')")"
 assert_contains "$ro_out" "rc 3: " "양성 대조: 상태 폴더에 쓰기를 넣으면 읽기 전용 행동 검사가 RED(쓰기가 막혀 rc 3)"
 assert_contains "$(js "$T/ro.json" "r['unknown_reasons']")" "PermissionError" "양성 대조: RED 의 까닭이 막힌 쓰기다"
+# 오류를 삼키는 쓰기 — 새 파일 · 빈 폴더 · 링크 · 모드 · .git 안의 파일을 한 번에 넣고 하나씩 잡히는지 본다
+rw_out="$(rw_probe "$(ro_variant 'try:
+        Path(git.cwd, "probe.md").write_text("x", encoding="utf-8")
+        Path(git.cwd, "probe-dir").mkdir()
+        Path(git.cwd, "probe-link").symlink_to("probe-target")
+        Path(git.cwd, ".git", "probe").write_text("x", encoding="utf-8")
+        Path(git.cwd, "docs/rm30/roadmap.md").chmod(0o755)
+    except OSError:
+        pass')")"
+for p in probe.md probe-dir probe-link .git/probe docs/rm30/roadmap.md; do
+  assert_contains "$rw_out" "'$p'" "양성 대조: 오류를 삼키는 쓰기를 넣으면 쓸 수 있는 실행이 잡는다 — $p"
+done
+rm -f "$W/probe.md" "$W/probe-link" "$W/.git/probe"; rmdir "$W/probe-dir"; chmod 644 "$W/docs/rm30/roadmap.md"
 assert_contains "$(ro_probe "$(ro_variant 'subprocess.run(["gh", "pr", "list"])')")" "gh 를 불렀다: pr list" "양성 대조: gh 를 부르면 RED"
 assert_contains "$(ro_probe "$(ro_variant 'subprocess.run(["git", "-C", git.cwd, "fetch", "-q", "origin"], capture_output=True)')")" "허용 밖 git: -C" "양성 대조: 허용 밖 git(fetch)을 부르면 RED"
 
@@ -2253,8 +2294,8 @@ U8B='- 리더가 연 PR 은 열 때(쌓아 연 PR 은 바탕을 기본 브랜치
 assert_eq "$(printf '%s\n' "$LIM9" | grep -cxF -- "$U8A")" "1" "한계: U8 첫 줄이 글 그대로 한 번"
 assert_eq "$(printf '%s\n' "$LIM9" | grep -cxF -- "$U8B")" "1" "한계: U8 둘째 줄이 글 그대로 한 번"
 LN8="$(printf '%s\n' "$LIM9" | grep -nxF -- "$U8B" | cut -d: -f1)"
-LNP="$(printf '%s\n' "$LIM9" | grep -n 'P21' | head -1 | cut -d: -f1)"
-assert_eq "$([ "${LN8:-99}" -lt "${LNP:-0}" ] && echo before || echo after)" "before" "한계: U8 줄들은 P21 불릿 앞에 있다"
+LNP="$(printf '%s\n' "$LIM9" | grep -n '상태 폴더 쓰기의 링크' | head -1 | cut -d: -f1)"
+assert_eq "$([ "${LN8:-99}" -lt "${LNP:-0}" ] && echo before || echo after)" "before" "한계: U8 줄들은 상태 폴더 쓰기의 링크 불릿 앞에 있다"
 
 # ── merge_base: 얕은 클론 확인이 실패하면 git 의 사유를 싣는다(#268-9) ─────────
 # 뿌리가 다른 두 커밋이라 merge-base 가 rc 1 을 낸다. 가짜 git 은 --is-shallow-repository 만 실패시키고 나머지는 실제 git 으로.

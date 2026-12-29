@@ -18,7 +18,7 @@
 # brief-direction-reviewer.md)이 사라져 전부 제거했다 — doc-critic 은 도메인
 # 무관 범용 프롬프트라 그 자리에 같은 형태로 옮길 대상이 없다(검토 대상 문서의
 # 실제 원문 축은 이제 profile(`references/docreview-profiles/brief.md`)의
-# `ground_truth` 필드가 진다 — task-4-report.md 의 concerns 참조).
+# `ground_truth` 필드가 진다).
 # Run: bash plugins/spec-distill/tests/test_brief_agents.sh
 set -u -o pipefail
 
@@ -80,7 +80,7 @@ for a in "${ALL[@]}"; do
   for t in Write Edit MultiEdit NotebookEdit Bash Agent Monitor Task; do
     t_lc="$(tr '[:upper:]' '[:lower:]' <<<"$t")"
     if grep -qxF "$t_lc" <<<"$tools_norm"; then
-      no "$a: tools:에 $t 가 있다 (Law 2 위반, 대소문자 무시)"
+      no "$a: tools:에 $t 가 있다 (리뷰어는 읽기 전용이다, 대소문자 무시)"
     else
       ok "$a: tools:에 $t 없음"
     fi
@@ -191,7 +191,7 @@ for a in "${ENGINE_COPIES[@]}"; do
   fi
   for t in Write Edit MultiEdit NotebookEdit Bash Agent Monitor Task; do
     if grep -qixF "$t" <<<"$tools_set"; then
-      no "M: $a tools 집합에 $t 가 있다 (Law 2 위반)"
+      no "M: $a tools 집합에 $t 가 있다 (리뷰어는 읽기 전용이다)"
     else
       ok "M: $a tools 집합에 $t 없음"
     fi
@@ -221,8 +221,7 @@ fi
 
 # --- IB : 주입 경계 — 엔진 사본 전부의 **본문**에 규칙이 있다 ------------
 # 대상은 이 플러그인의 agents/ 에서 도출한다 — 머리에 `# copy-of: shared/docreview/agents/` 마커를 단
-# 엔진 사본 전부(새 엔진 사본도 자동으로 대상). shared/ 는 읽지 않는다: 이 락은 배포
-# 단위(plugins/spec-distill)만으로 돌아야 한다(test_brief_review_no_external_precondition.sh). 정본 쪽 ∀ 는
+# 엔진 사본 전부(새 엔진 사본도 자동으로 대상). 정본 쪽 ∀ 는
 # shared/tests/test_docreview_agents.sh 가, 사본이 정본과 같은지는 test_copy_of_contract.sh 가 잰다.
 # 문구는 frontmatter 를 뺀 본문에서만 찾는다: description 이 같은 문구를 담아도 본문 규칙을 지우면
 # RED 다. 본문 추출이 살아 있다는 양의 짝은 H1 헤딩의 존재다. 하한 3 = 엔진 사본 셋.

@@ -94,7 +94,7 @@
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill
+cd plugins/spec-distill
 for t in tests/*.sh; do
   bash "$t" >/dev/null 2>&1 && echo "PASS $t" || echo "FAIL $t"
 done | tee /tmp/spec-distill-baseline-sh.txt
@@ -105,7 +105,7 @@ Expected: 대부분 PASS. FAIL 항목을 기록(pre-existing red — 이번 작�
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill
+cd plugins/spec-distill
 python3 -m unittest discover -s tests -p 'test_*.py' -v 2>&1 | tail -20 | tee /tmp/spec-distill-baseline-py.txt
 ```
 Expected: OK 또는 known pre-existing 실패 개수 기록. (memory `reference_spec_distill_test_runner`: python은 `-m unittest`로만.)
@@ -405,7 +405,7 @@ Expected: PASS — 모든 assertion green (`Fail: 0`).
 - [ ] **Step 6: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/scripts/probe_budget.py plugins/spec-distill/tests/test_probe_budget.sh plugins/spec-distill/tests/fixtures/state-probe-at-cap.md plugins/spec-distill/tests/fixtures/state-probe-within.md
 git commit -m "feat(spec-distill): add probe_budget.py backstop (C10/AC12)"
 ```
@@ -569,7 +569,7 @@ Expected: PASS — `Fail: 0`.
 - [ ] **Step 6: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add -A plugins/spec-distill/agents/ plugins/spec-distill/tests/test_coverage_mapper_frontmatter.sh
 git commit -m "refactor(spec-distill): breadth-keeper → coverage-mapper advisory proposer (AC7/BD3)"
 ```
@@ -722,7 +722,7 @@ Expected: PASS — `Fail: 0`.
 - [ ] **Step 5: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/agents/blind-spot-prober.md plugins/spec-distill/tests/test_blind_spot_prober_frontmatter.sh
 git commit -m "feat(spec-distill): add blind-spot-prober adversarial premortem agent (AC6/BD1)"
 ```
@@ -840,7 +840,7 @@ Expected: 정확히 9줄, `## 5. Blind Spots & Premortem`·`## 6. Coverage Ledge
 - [ ] **Step 3: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/templates/interview-brief-template.md
 git commit -m "feat(spec-distill): interview brief 9-section template (Blind Spots + Coverage Ledger, AC10)"
 ```
@@ -1105,7 +1105,7 @@ Expected: PASS — 기존 assertion + 신규 coverage/Blind Spots assertion 전�
 - [ ] **Step 11: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/scripts/check_brief.py plugins/spec-distill/tests/test_check_brief.sh plugins/spec-distill/tests/fixtures/interview-brief-*.md
 git commit -m "feat(spec-distill): check_brief 9-section + Coverage Ledger + Blind Spots gate (AC2/AC3/C9)"
 ```
@@ -1246,7 +1246,7 @@ Expected: schema·migration·V7b assertion PASS. (다른 기존 assertion 중 �
 - [ ] **Step 7: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/skills/conducting-interview/SKILL.md plugins/spec-distill/tests/fixtures/state-legacy-interview-round.md plugins/spec-distill/tests/test_conducting_interview_stage.sh
 git commit -m "feat(spec-distill): SKILL coverage state schema + AC5 migration (AC1/AC5)"
 ```
@@ -1365,7 +1365,7 @@ Expected: Step 1 추가 assertion PASS. (teach-beat·blind-spot dispatch 관련 
 - [ ] **Step 6: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/skills/conducting-interview/SKILL.md plugins/spec-distill/tests/test_conducting_interview_stage.sh
 git commit -m "feat(spec-distill): coverage-driven termination + probe backstop + C1 escalation (G1/AC2/AC4/C1)"
 ```
@@ -1506,7 +1506,7 @@ Expected: PASS — 전체 stage 테스트 green (`Fail: 0`). 기존 R1-R5·web_b
 - [ ] **Step 8: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/skills/conducting-interview/SKILL.md plugins/spec-distill/tests/test_conducting_interview_stage.sh
 git commit -m "feat(spec-distill): teach-beat + blind-spot/coverage-mapper dispatch + rhythm reframe (AC6/AC7/AC8/AC9/C11)"
 ```
@@ -1639,7 +1639,7 @@ Expected: 둘 다 PASS (`Fail: 0`).
 - [ ] **Step 7: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/.claude-plugin/plugin.json plugins/spec-distill/CHANGELOG.md plugins/spec-distill/README.md plugins/spec-distill/tests/test_readme_sync.sh plugins/spec-distill/tests/test_stale_terms.sh
 git commit -m "chore(spec-distill): v0.22.0 metadata + README + stale-term regression lock (C7/AC11/V7)"
 ```
@@ -1657,7 +1657,7 @@ git commit -m "chore(spec-distill): v0.22.0 metadata + README + stale-term regre
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill
+cd plugins/spec-distill
 for t in tests/*.sh; do
   bash "$t" >/dev/null 2>&1 && echo "PASS $t" || echo "FAIL $t"
 done | tee /tmp/spec-distill-after-sh.txt
@@ -1669,7 +1669,7 @@ Expected: 신규 테스트(test_probe_budget/test_coverage_mapper_frontmatter/te
 
 Run:
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/plugins/spec-distill
+cd plugins/spec-distill
 python3 -m unittest discover -s tests -p 'test_*.py' -v 2>&1 | tail -15
 ```
 Expected: baseline(Task 1 Step 2) 대비 회귀 0.
@@ -1693,7 +1693,7 @@ baseline 대비 새로운 FAIL이 있으면 해당 task로 돌아가 수정. FAI
 
 - [ ] **Step 5: 최종 상태 확인**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && git log --oneline feature/interview-coverage-driven -12 && git status`
+Run: `cd <레포 루트> && git log --oneline feature/interview-coverage-driven -12 && git status`
 Expected: Task 2-10의 커밋 8개 + design/brief 커밋. working tree clean. 브랜치 `feature/interview-coverage-driven`, 미푸시.
 
 ---

@@ -276,7 +276,7 @@ source: spec-distill pm-interview
 >     touches: []
 >     decides: [OQ10]
 > # 확인 못 함: (1) 2.1.303 이후 판에서 해석 순서 재실측(읽기 전용 dispatch). (2) 공식 changelog 의 2.1.251 · 2.1.325 항목 원문 — env-vars 행의 「Before v2.1.251」 문장으로만 확인. (3) 옆 세션의 팀 파일 규약 설계문서(이 worktree 에 없음) — 새 코어가 역할별 티어를 요구하는지는 읽지 못했다.
-> # 읽은 자리(절대 경로): /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/plugin-authoring.md · /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/specs/2026-09-06-agent-model-unpin-design.md · /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/plugins/quality-gates/tests/test_agent_model_unpinned_sweep.sh · /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/plugins/quality-gates/tests/test_agent_model_mutation.sh · /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-brief-interview.state.md (조사 3 · 5 · 6)
+> # 읽은 자리(절대 경로): docs/plugin-authoring.md · docs/superpowers/specs/2026-09-06-agent-model-unpin-design.md · plugins/quality-gates/tests/test_agent_model_unpinned_sweep.sh · plugins/quality-gates/tests/test_agent_model_mutation.sh · docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-brief-interview.state.md (조사 3 · 5 · 6)
 
 **게이트-전 확인** — repo_claims: RC80–RC93 확인 14/14 · 부착 주장: sub-agents 순서 → P6 · P3 확인 · env-vars → P6 확인 · components → P3 확인 · pr-review-toolkit → P3 확인 · feature-dev → P3 확인 · issue 79866 → P6 확인 못 함(세지 않음) · 재검토 자격: 열림 3건(P6)
 
@@ -643,7 +643,7 @@ source: spec-distill pm-interview
 >       주는 것은 문법이고 devbrew 정책은 이 문서가 우선한다고 적는다. 문면을 고칠 자리는 CLAUDE.md 와 이 두 줄이다(P5).
 >     touches: [P5]
 >     decides: [OQ11]
-> # repo root: /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit
+> # repo root: .claude/worktrees/framing-interview-constraint-audit
 > ```
 
 **게이트-전 확인** — repo_claims: RC94–RC108 확인 15/15 · 부착 주장: loading → P6 확인 · host-marketplace → P3 확인 · manifest-reference → P3 확인 · dependencies → P6 확인 · agent-sdk-dev plugin.json → P1 확인 · plugin-structure skill → P3 확인 · 재검토 자격: 열림 6건(P6)
@@ -871,16 +871,16 @@ source: spec-distill pm-interview
 > ```
 >
 > 읽은 자리(절대경로):
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-brief-interview.state.md` — 1–448행, 조사 3 의 678–727 · 940–979행, 조사 5 · 6 과 R3 블록 1456–1561행
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.md` — 전문(S1)
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/shared/killswitch/kill_switch_active.py` — 전문
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/shared/entry/entry_preflight.py` — 전문
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/shared/tests/test_entry_preflight.sh` — 전문
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/plugins/spec-distill/scripts/state_path.py` — 전문
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/plugins/project-init/hooks/hooks.json` — 전문, `post-tool-use.py` 는 kill switch 줄만
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/plugins/quality-gates/scripts/setup-qg.sh` — 185–279행
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/plugins/plugin-audit/scripts/prepare-run-dir.py` — 1–60행
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/framing-interview-constraint-audit/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` · `R3.md` — Grep 으로 맞은 줄만
+> - `docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-brief-interview.state.md` — 1–448행, 조사 3 의 678–727 · 940–979행, 조사 5 · 6 과 R3 블록 1456–1561행
+> - `docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-interview.md` — 전문(S1)
+> - `shared/killswitch/kill_switch_active.py` — 전문
+> - `shared/entry/entry_preflight.py` — 전문
+> - `shared/tests/test_entry_preflight.sh` — 전문
+> - `plugins/spec-distill/scripts/state_path.py` — 전문
+> - `plugins/project-init/hooks/hooks.json` — 전문, `post-tool-use.py` 는 kill switch 줄만
+> - `plugins/quality-gates/scripts/setup-qg.sh` — 185–279행
+> - `plugins/plugin-audit/scripts/prepare-run-dir.py` — 1–60행
+> - `docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md` · `R3.md` — Grep 으로 맞은 줄만
 > - README 넷 · SKILL.md · `check-shape-completeness.py` · `brief.md` · 철학 문서 — Grep 으로 맞은 줄만
 >
 > 확인하지 못한 것:
@@ -977,10 +977,10 @@ source: spec-distill pm-interview
 - 확인 RC22 — 확인 — plugins/spec-distill/skills/request-framing/SKILL.md#「저자 편집 공시 — 라운드 게이트 앞 · 확정 게이트 앞」 — 주장과 일치
 - 확인 RC23 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md#「R2 — 지휘 절차 개편」 — 주장과 일치(32 · 44 · 79행)
 - 확인 RC24 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/R2.md#C2 — 주장과 일치(42 · 52 · 105행)
-- 확인 RC25 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「brief · audit 를 `intent/` 에 바로 쓰기 · `source_interview` 키 이름」 — 주장과 일치(649 · 737 · 204 · 176 · 401행)
+- 확인 RC25 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「brief · audit 를 `intent/` 에 바로 쓰기 · `source_interview` 키 이름」 — 주장과 일치(649 · 737 · 204 · 176 · 401행)
 - 확인 RC26 — 확인 — docs/philosophy/devbrew-harness-philosophy.md#「P8 — Determinism Economy」 — 주장과 일치(82 · 84행)
 - 확인 RC27 — 확인 — plugins/spec-distill/skills/request-framing/SKILL.md#「git commit -q --only -m 'docs(interview): <topic> interview seed + audit'」 — 주장과 일치(1157행 · finishing.md 640행 · 템플릿 11행)
-- 확인 RC28 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md#「2026-11-14 · 처음 로드맵」 — 주장과 일치(두 판 파일 일곱이 바이트 동일 · 결정 기록 절 비어 있음)
+- 확인 RC28 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md#「2026-11-14 · 처음 로드맵」 — 주장과 일치(두 판 파일 일곱이 바이트 동일 · 결정 기록 절 비어 있음)
 - 확인 RC29 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md#「경로 예약」 — 주장과 일치
 - 확인 RC30 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md#「에픽마다 원본 brief · 이 로드맵 · 에픽 묶음을 넘긴다」 — 주장과 일치
 - 확인 RC31 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md#「R2 — 지휘 절차 개편」 — 주장과 일치(40행 범위 · 119행 K14)
@@ -994,23 +994,23 @@ source: spec-distill pm-interview
 - 확인 RC39 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/R2.md#OQ23 — 주장과 일치(로드맵 폴더 일곱 파일에 「의도 싱크」 · `interview_dir` 0건)
 - 확인 RC40 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/R2.md#ids — 주장과 일치(C50 은 있고 S50 은 ids 에 없다)
 - 확인 RC41 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/R1.md#「7. 인터페이스」 — R1 은 일치, 다른 묶음은 다시 열지 않았다
-- 확인 RC42 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「Context / Why」 — 주장과 일치(28 · 34행)
-- 확인 RC43 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「§3 원자료 — `intent/`」 — 주장과 일치
-- 확인 RC44 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「§1 팀 폴더 — `intent/` 행」 — 주장과 일치(98 · 114 · 188 · 498행이 서로 다르게 적는다)
-- 확인 RC45 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「한 번만 짓는다.」 — 주장과 일치
-- 확인 RC46 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「§11 생성기」 — 주장과 일치(390–392 · 546행)
-- 확인 RC47 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「분해 승인 화면에 과제마다 지시 원문 범위의 글을 보이기」 — 주장과 일치(642행 · 로드맵 44행에 그 파일 없음)
-- 확인 RC48 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「`references/epic-handoff.md`」 — 주장과 일치(401 · 405행)
-- 확인 RC49 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「Non-goals」 — 주장과 일치(51 · 671 · 737행)
-- 확인 RC50 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「미룸 — brief · audit 를 `intent/` 에 바로 쓰기」 — 주장과 일치(문서 안에서 받는 곳이 갈린다)
-- 확인 RC51 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「과제는 에픽이거나 단순 작업」 — 주장과 일치(127 · 371 · 376 · 396 · 643 · 685행)
-- 확인 RC52 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「사용자에게 보이는 말은 「리더」다」 — 주장과 일치(71 · 409–411 · 597행)
-- 확인 RC53 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「Files to Modify」 — 주장과 일치(철학 문서 · 레포 CLAUDE.md 없음 · 308 · 468 · 535 · 711행)
-- 확인 RC54 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「재분해 신호」 — 주장과 일치(726행 ④ 가 R2.md 실물과 C50 에서 어긋난다)
-- 확인 RC55 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「Handoff Context — 원자료 대조표」 — 주장과 일치(736행 · 두 worktree 에 `framing-ledger.md` 없음)
-- 확인 RC56 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「미룸」 — 주장과 일치(628–655행)
-- 확인 RC57 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「D33 행」 — 주장과 일치(513 · 644행 · 로드맵 28행)
-- 확인 RC58 — 미확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「원문 대조 — 원자료:」 — 463행의 줄 범위 인용은 있으나 그 범위가 옛 audit 실물과 맞는지는 대조하지 않았다
+- 확인 RC42 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「Context / Why」 — 주장과 일치(28 · 34행)
+- 확인 RC43 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「§3 원자료 — `intent/`」 — 주장과 일치
+- 확인 RC44 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「§1 팀 폴더 — `intent/` 행」 — 주장과 일치(98 · 114 · 188 · 498행이 서로 다르게 적는다)
+- 확인 RC45 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「한 번만 짓는다.」 — 주장과 일치
+- 확인 RC46 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「§11 생성기」 — 주장과 일치(390–392 · 546행)
+- 확인 RC47 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「분해 승인 화면에 과제마다 지시 원문 범위의 글을 보이기」 — 주장과 일치(642행 · 로드맵 44행에 그 파일 없음)
+- 확인 RC48 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「`references/epic-handoff.md`」 — 주장과 일치(401 · 405행)
+- 확인 RC49 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「Non-goals」 — 주장과 일치(51 · 671 · 737행)
+- 확인 RC50 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「미룸 — brief · audit 를 `intent/` 에 바로 쓰기」 — 주장과 일치(문서 안에서 받는 곳이 갈린다)
+- 확인 RC51 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「과제는 에픽이거나 단순 작업」 — 주장과 일치(127 · 371 · 376 · 396 · 643 · 685행)
+- 확인 RC52 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「사용자에게 보이는 말은 「리더」다」 — 주장과 일치(71 · 409–411 · 597행)
+- 확인 RC53 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「Files to Modify」 — 주장과 일치(철학 문서 · 레포 CLAUDE.md 없음 · 308 · 468 · 535 · 711행)
+- 확인 RC54 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「재분해 신호」 — 주장과 일치(726행 ④ 가 R2.md 실물과 C50 에서 어긋난다)
+- 확인 RC55 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「Handoff Context — 원자료 대조표」 — 주장과 일치(736행 · 두 worktree 에 `framing-ledger.md` 없음)
+- 확인 RC56 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「미룸」 — 주장과 일치(628–655행)
+- 확인 RC57 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「D33 행」 — 주장과 일치(513 · 644행 · 로드맵 28행)
+- 확인 RC58 — 미확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「원문 대조 — 원자료:」 — 463행의 줄 범위 인용은 있으나 그 범위가 옛 audit 실물과 맞는지는 대조하지 않았다
 - 확인 RC59 — 확인 — plugins/spec-distill/scripts/repo_defaults.py#ROADMAP_META_KEYS — 주장과 일치, `interview_dir` 글자 수는 본체 계수 21개 파일 125번(보고 119번)
 - 확인 RC60 — 확인 — plugins/spec-distill/scripts/roadmap_status.py#find_specs — 주장과 일치, `source_interview` 글자 수는 본체 계수 24개 파일 72번(보고 65번)
 - 확인 RC61 — 확인 — plugins/spec-distill/references/epic-handoff.md#「에픽 넘김 줄」 — 주장과 일치
@@ -1077,9 +1077,9 @@ source: spec-distill pm-interview
 - 확인 RC123 — 확인 — plugins/spec-distill/skills/pm-interview/references/finishing.md#「위험 번호.」 — 148행 · 655행 제목은 일치, 210–232행은 R1 때 229행만 보았다
 - 확인 RC124 — 확인 — plugins/spec-distill/skills/request-framing/SKILL.md#「원문 보존」 — 주장과 일치(220행 · 이 파일의 P21 은 643행 하나 · pm-interview SKILL.md 172행)
 - 확인 RC125 — 확인 — plugins/spec-distill/skills/request-framing/SKILL.md#「`## 1` append-only 의 유일한 예외입니다」 — 주장과 일치(605–610행)
-- 확인 RC126 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#AC4 — 주장과 일치(563 · 564 · 177행 — 771줄 판)
-- 확인 RC127 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「이 로드맵 안에서는 R5 가 받고」 — 주장과 일치(771줄 · 「바로 쓰기를 정한다」 0건 · 189 · 660 · 709 · 768행)
-- 확인 RC128 — 확인 — /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/team-file-contract/docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「§3 원자료 — `intent/`」 — 주장과 일치(183–191행)
+- 확인 RC126 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#AC4 — 주장과 일치(563 · 564 · 177행 — 771줄 판)
+- 확인 RC127 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「이 로드맵 안에서는 R5 가 받고」 — 주장과 일치(771줄 · 「바로 쓰기를 정한다」 0건 · 189 · 660 · 709 · 768행)
+- 확인 RC128 — 확인 — docs/superpowers/specs/2026-11-14-team-file-contract-design.md#「§3 원자료 — `intent/`」 — 주장과 일치(183–191행)
 - 확인 RC129 — 확인 — docs/superpowers/interview/2026-11-14-framing-interview-constraint-audit-brief-interview.state.md#user_statements — 주장과 일치(S2–S10 가운데 선택지 문장이 일곱)
 - 확인 RC130 — 확인 — plugins/plugin-audit/scripts/check-shape-completeness.py#_has_cost_class — 주장과 일치(104–108행 · 테스트 144행 `FIXED_CLAUDE`), 실행은 하지 않았다
 - 확인 RC131 — 확인 — docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md#「R2 — 지휘 절차 개편」 — 주장과 일치(40 · 44행 · 옆 설계문서 598행)

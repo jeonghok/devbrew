@@ -10,7 +10,6 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 SD="$ROOT/plugins/spec-distill/scripts"
 RS="${RS_SCRIPT:-$SD/roadmap_status.py}"
 CP="$SD/control_plane.py"
@@ -71,7 +70,7 @@ run cp_show python3 "$CP" show
 check_clean cp_show "0"
 # 양의 짝 — 같은 폴더의 진행 중 컨텍스트 쌓기는 보인다(상태 보기가 결과물이 놓인 폴더를 실제로 읽는다)
 assert_file_grep "$T/cp_show.out" "wip-context" "양의 짝: show 가 같은 의도 폴더의 진행 중 상태 파일을 보인다"
-run cp_line python3 "$CP" statusline
+run cp_line python3 "$FX/statusline_long.py" "$CP"
 check_clean cp_line "0"
 run rs_real python3 "$RS" docs/superpowers/roadmaps/rm/roadmap.md
 check_clean rs_real "0 1"

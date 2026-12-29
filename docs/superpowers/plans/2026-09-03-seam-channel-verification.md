@@ -40,7 +40,7 @@
 
 | # | 제약 | 출처 |
 |---|---|---|
-| G1 | 작업 위치는 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+seam-channel-verification`, 브랜치 `feature/seam-channel-verification`, base `094ecbc`. **`cd` 로 메인 리포로 나가지 않는다.** | 설계 Handoff |
+| G1 | 작업 위치는 워크트리 `.claude/worktrees/feature+seam-channel-verification`, 브랜치 `feature/seam-channel-verification`, base `094ecbc`. **`cd` 로 메인 리포로 나가지 않는다.** | 설계 Handoff |
 | G2 | **N1 (채널)** — 모델에게 하는 말은 `hookSpecificOutput.additionalContext`, 사람에게 하는 말은 `systemMessage`. 한 훅이 둘 다 할 말이 있으면 **둘 다 낸다.** «옮기기» 는 교정이 아니다 | 설계 §1.4 |
 | G3 | **N2 (소비자)** — 아무도 읽지 않는 파일을 쓰지 않는다. 소비자가 사라지면 생산도 사라진다 | 설계 §1.4 |
 | G4 | **N3 (배포 경계)** — 플러그인 코드는 자기 배포 단위 밖의 파일을 **실행 시점 선결조건**으로 읽지 않는다. 근거 기록으로서의 참조는 허용 | 설계 §1.4 |
@@ -158,7 +158,7 @@
 - [ ] **Step 1: 워크트리·브랜치 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/feature+seam-channel-verification
+cd .claude/worktrees/feature+seam-channel-verification
 git rev-parse --abbrev-ref HEAD
 git status --porcelain
 mkdir -p .claude/seam-channel

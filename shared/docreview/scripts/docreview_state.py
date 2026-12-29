@@ -95,11 +95,32 @@ def _safe_load_unique(text):
         loader.dispose()
 
 
+def shown_path(path):
+    """UTF-8 로 정한 출력에 싣는 경로 — 로캘의 글자표로 푼 인자를 원래 바이트로 되돌린다. 글자가 아니거나 그 글자표로 되돌릴 수
+    없는 값은 그대로다."""
+    try:
+        return os.fsencode(path).decode("utf-8", "surrogateescape")
+    except (TypeError, UnicodeEncodeError):
+        return path
+
+
+PATH_KEYS = frozenset(("root", "doc", "path", "file", "state_dir", "state_doc", "requested_doc", "profile", "state_profile",
+                       "requested_profile", "log_file", "ledger_doc"))   # `fail` 의 칸 가운데 경로
+
+
 def fail(reason, **extra):
     out = {"ok": False, "reason": reason}
-    out.update(extra)
+    out.update((k, shown_path(v) if k in PATH_KEYS else v) for k, v in extra.items())
     print(json.dumps(out, ensure_ascii=False), file=sys.stderr)
     return 1
+
+
+def utf8_streams() -> None:
+    """stdout · stderr 를 로캘과 상관없이 UTF-8 로 정한다 — 부르는 펜스는 이 바이트를 그대로 폴더 경로 · 파일로 받는다. 이 파일과
+    `docreview_route.py` · `docreview_anchor.py` 의 `main` 첫머리가 부른다."""
+    for stream, errors in ((sys.stdout, "surrogateescape"), (sys.stderr, "backslashreplace")):
+        if hasattr(stream, "reconfigure"):   # 한 프로세스에서 부르는 쪽이 stream 을 바꿔 두었을 수 있다
+            stream.reconfigure(encoding="utf-8", errors=errors)   # `errors` 를 빼면 strict 가 된다
 
 
 # ── slug ────────────────────────────────────────────────────────────────
@@ -962,7 +983,7 @@ def cmd_state_dir_for(a) -> int:
         return fail("doc_empty")
     if not os.path.isabs(a.doc):
         return fail("doc_not_absolute", doc=a.doc)
-    print(state_dir_for(a.root, a.doc))
+    print(shown_path(state_dir_for(a.root, a.doc)))
     return 0
 
 
@@ -1010,6 +1031,7 @@ def cmd_profile_check(a) -> int:
         fail("profile_invalid", detail=str(e), profile=a.profile)
         return 2
     pub = {k: v for k, v in prof.items() if k != "body"}
+    pub["path"] = shown_path(pub["path"])
     print(json.dumps(pub, ensure_ascii=False, indent=1))
     return 0
 
@@ -1276,8 +1298,8 @@ def decide_choices(st, fid) -> list:
     가 이 래퍼를 쓴다. 원장에 id 가 아직 없으면(예: 이 라운드에 막 채번됐지만 아직
     `record_findings` 전인 id) 상태를 모른다 — `open` 으로 승격하지 않고 빈 리스트를
     낸다(fail-closed). 원장에 있다는 사실 없이 상태를 안다고 «주장»할 수 있는 유일한
-    호출부는 `_decision_view` 하나뿐이고, 그 자리는 이 래퍼가 아니라 `_decide_choices_for`
-    를 직접 쓴다(위 헤더 참조)."""
+    호출부는 `_decision_view` 하나뿐이고, 그 자리는 이 래퍼가 아니라 `offered_choices_for`
+    를 쓴다(위 헤더 참조)."""
     d = st["decides"].get(fid)
     if d is None:
         return []
@@ -2290,7 +2312,7 @@ def _decision_fact_lines(f) -> list:
 def _rg_decide(st, g, fid):
     # 「대안:」 줄은 `dv.get("alternatives")` 가 아니라
     # `decide_choices` 로 낸다 — 그쪽은 라우팅 시점에 이 id 를 못 보므로 여기가
-    # «제안 = 수용» 이 실제로 성립하는 유일한 자리다. 항목별 서술 네 줄은
+    # «제안 = 수용» 이 실제로 성립하는 자리다. 항목별 서술 네 줄은
     # `_decision_fact_lines` 가 내고, 여기서 `dv` 는 「자동」 표시에만 쓴다.
     # 「변경」 줄은 없다 — 헤더가 이미 「무엇이 문제인가」를 내므로 동어반복이 된다. 대신
     # 「그대로 두면 / 고치면」 둘을 낸다. 「자리」는 영향이 아니라 위치다(anchor + 인용수).
@@ -2548,7 +2570,7 @@ def cmd_gate(a) -> int:
     if a.render:
         text = render_gate(st, g)
         if with_full_text:
-            text += "\n" + _ask.full_text_line(a.gate_file_result)
+            text += "\n" + _ask.full_text_line(shown_path(a.gate_file_result))
         print(text)
     else:
         print(json.dumps(dict(g, writer_trust_notice=WRITER_TRUST_NOTICE), ensure_ascii=False))
@@ -2620,8 +2642,8 @@ def cmd_gate_file(a) -> int:
         _nfw.replace_bytes(path, text.encode("utf-8"))
     except (OSError, UnicodeError) as e:
         return fail("gate_file_write_failed", path=path, detail=str(e))
-    _emit({"ok": True, "path": path,
-           "shown": _ask.display_path(path, os.getcwd(), os.path.expanduser("~")), "round": n})
+    _emit({"ok": True, "path": shown_path(path),
+           "shown": shown_path(_ask.display_path(path, os.getcwd(), os.path.expanduser("~"))), "round": n})
     return 0
 
 
@@ -2824,9 +2846,10 @@ def unencodable_text_arg(a):
 
 
 def main(argv=None) -> int:
+    utf8_streams()
     a = build_parser().parse_args(argv)
     bad = unencodable_text_arg(a)
-    if bad:   # 원장을 읽거나 바꾸기 전에 멈춘다 — 저장된 글자는 뒤 라운드의 출력에서 죽는다
+    if bad:   # 원장을 읽거나 바꾸기 전에 멈춘다 — 저장되면 뒤 라운드의 출력에 UTF-8 이 아닌 바이트가 그대로 나온다
         return fail("text_encoding_invalid", arg="--" + bad.replace("_", "-"))
     try:
         return a.fn(a)

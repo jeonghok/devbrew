@@ -31,8 +31,6 @@ PARALLEL_DEFAULT = 3                   # 리더가 동시에 돌리는 큰 작�
 VERSION_FILE = "plugin.json"             # 플러그인 판 파일의 이름
 SHARED_FILES = (VERSION_FILE, "CHANGELOG.md", "README.md")   # 에픽이 함께 건드려 겹치기 쉬운 공유 파일 이름 — 기본값이지 상한이 아니다
 DIR_KEYS = ("specs_dir", "plans_dir")
-TEXT_KEYS = ("test_command",)
-COUNT_KEYS = ("parallel_default",)
 RULES_BUDGET = 8192                    # 팀 규칙 파일의 바이트 예산(UTF-8) — 기본값이지 상한이 아니다
 HANDBOOK_BUDGET = 16384                # 팀 간 공유 규칙 파일의 바이트 예산(UTF-8)
 BUDGET_KEYS = ("rules_budget", "handbook_budget")
@@ -411,30 +409,42 @@ _origin_prefix = _rm.DEFAULT_REF.rsplit("/", 1)[0] + "/"   # refs/remotes/origin
 git_bin_dir = None   # 부르는 쪽이 찾은 git 의 폴더 — 있으면 PATH 앞에 둔다(conductor_ledger 가 정한다)
 
 
-def _git(cwd: str, *args: str, where: str = "repo", timeout: float = 5, allowed=GIT_ALLOWED) -> tuple:
-    """(rc, stdout 바이트). 시간 상한 안에 답이 없거나 git 을 못 부르면 SettingsError — 「없음」으로 읽지 않는다."""
+def _call_git(cwd: str, args: tuple, allowed, where: str = "repo", timeout: float = 5, stderr=subprocess.DEVNULL, **extra_env):
+    """git 을 부른 결과(CompletedProcess). 이 모듈의 git 은 모두 여기서 하위 명령을 확인받는다. 시간 상한 안에 답이 없거나
+    git 을 못 부르면 SettingsError."""
     if not args or args[0] not in allowed:
         raise ValueError("허용 밖 git 하위 명령: %r" % (args[:1],))
     if args[0] == "config" and args[1:2] != ("--get",):
         raise ValueError("git config 는 --get 꼴만 부른다: %r" % (args,))
-    env = dict(os.environ, **_GIT_ENV)
+    env = dict(os.environ, **_GIT_ENV, **extra_env)
     if git_bin_dir:
         env["PATH"] = git_bin_dir + os.pathsep + env.get("PATH", "")
     try:
-        proc = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
+        return subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=stderr, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SettingsError("unreadable", where, "git 을 부르지 못했다(%s) — git 이 있는지, 레포 안에서 불렀는지 확인한다"
                             % type(exc).__name__)
+
+
+def _git(cwd: str, *args: str, where: str = "repo", timeout: float = 5, allowed=GIT_ALLOWED) -> tuple:
+    """(rc, stdout 바이트). 시간 상한 안에 답이 없거나 git 을 못 부르면 SettingsError — 「없음」으로 읽지 않는다."""
+    proc = _call_git(cwd, args, allowed, where, timeout)
     return proc.returncode, proc.stdout
 
 
 def _toplevel(cwd: str) -> str:
-    rc, out = _git(cwd, "rev-parse", "--show-toplevel")
-    top = out.decode("utf-8", "replace").strip()
-    if rc != 0 or not top:
+    """작업 트리 루트. 「git 레포가 아니다」 는 git 이 저장소를 찾지 못했다고 답했을 때만이고, 거부 같은 다른 실패는 git 의 말을 싣는다."""
+    proc = _call_git(cwd, ("rev-parse", "--show-toplevel"), GIT_ALLOWED, stderr=subprocess.PIPE, LC_ALL="C")
+    top = proc.stdout.decode("utf-8", "replace").strip()
+    if proc.returncode == 0 and top:
+        return top
+    said = " ".join(proc.stderr.decode("utf-8", "replace").split())
+    # 괄호까지 본다 — 연결이 깨진 워크트리에서도 git 은 `not a git repository: <경로>` 라고 한다.
+    if "not a git repository (or any " in said:
         raise SettingsError("unreadable", "repo", "git 레포가 아니다: %s — 레포 안에서 부르거나 --root 로 레포를 준다" % cwd)
-    return top
+    raise SettingsError("unreadable", "repo", "작업 트리를 확인하지 못했다: %s — %s"
+                        % (cwd, said or "git rc %d, 출력 없음" % proc.returncode))
 
 
 def _outside_repo(base: str) -> bool:
@@ -530,7 +540,7 @@ def _read_blob(top: str, commit: str, path: str, where: str, run=None):
     if not entry:
         return None
     mode, _type, sha = entry.split("\t", 1)[0].split(" ")
-    if mode != "100644":
+    if mode not in ("100644", "100755"):   # 링크(120000) · 서브모듈은 받지 않는다
         raise SettingsError("not_regular_file", where, "%s 가 기본 브랜치에서 일반 파일이 아니다(mode %s) — 링크가 아닌 일반 파일로 커밋한다"
                             % (path, mode))
     rc, blob = run("cat-file", "blob", sha)
@@ -544,14 +554,9 @@ def _read_blob(top: str, commit: str, path: str, where: str, run=None):
         raise SettingsError("unreadable", where, "%s 가 UTF-8 글이 아니다 — UTF-8 로 저장해 커밋한다" % path)
 
 
-def read_repo_file(cwd: str) -> tuple:
+def _repo_file(top: str, commit, run=None) -> tuple:
     """(레포 층, 출처 라벨, 알림). 레포 설정 파일은 기본 ref 판에서 읽는다 — 작업 트리의 판은 쓰지 않는다.
     기본 ref 가 없으면 (None, None, [알림]); 기본 ref 에 파일이 없으면 (None, 라벨, 알림)."""
-    top = _toplevel(cwd)
-    return _repo_file(top, _default_commit(top))
-
-
-def _repo_file(top: str, commit, run=None) -> tuple:
     in_worktree = os.path.lexists(os.path.join(top, SETTINGS_FILE))
     if commit is None:
         notice = "기본 브랜치를 알 수 없어(origin/HEAD 없음) 레포 설정 파일을 읽지 못하고 기본값을 쓴다"

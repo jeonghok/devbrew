@@ -14,6 +14,7 @@ mkrepo() {   # mkrepo [<함수>] — main 에 기준 커밋(origin/HEAD → orig
   R=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$R" ] || { echo "mktemp 실패" >&2; exit 1; }
   git init -q -b main "$R" || exit 1
   git -C "$R" config user.email t@t; git -C "$R" config user.name t; git -C "$R" config commit.gpgsign false
+  git -C "$R" config maintenance.auto false; git -C "$R" config gc.auto 0   # 커밋 뒤의 자동 묶기를 끈다 — 낱개 객체 파일을 치우는 케이스가 있다(#529)
   mkdir -p "$R/src" "$R/tests" "$R/web" "$R/lib/tests" "$R/cmd"
   echo 'x=1' > "$R/src/foo.py"; echo x > "$R/tests/test_foo.py"; echo x > "$R/web/bar.ts"; echo x > "$R/web/bar.test.ts"
   echo x > "$R/cmd/plain.go"
@@ -332,7 +333,7 @@ case_unreadable_test_dir_is_exit_4() {
   chmod 000 "$R/tests"
   if [ -x "$R/tests" ]; then   # root 처럼 권한이 막히지 않는 환경 — 이 케이스가 가정하는 상태를 만들 수 없다
     chmod 755 "$R/tests"; trap - EXIT
-    note "  (건너뜀: chmod 000 으로도 tests 폴더에 들어갈 수 있다 — 권한 검사가 막히지 않는 환경)"
+    echo "  SKIP: case_unreadable_test_dir_is_exit_4 — chmod 000 으로도 tests 폴더에 들어갈 수 있다 — 권한 검사가 막히지 않는 환경"
     rmrepo; return 0
   fi
   local out rc err; out=$(cands); rc=$?
@@ -445,7 +446,7 @@ case_unreachable_link_dir_is_exit_4() {
   chmod 000 "$W/outer"
   if [ -x "$W/outer" ]; then
     chmod 755 "$W/outer"; trap - EXIT
-    note "  (건너뜀: chmod 000 으로도 폴더에 들어갈 수 있다 — 권한 검사가 막히지 않는 환경)"
+    echo "  SKIP: case_unreachable_link_dir_is_exit_4 — chmod 000 으로도 폴더에 들어갈 수 있다 — 권한 검사가 막히지 않는 환경"
     rmrepo; rm -rf "$W"; return 0
   fi
   out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
@@ -461,7 +462,7 @@ case_unreadable_guards_lock_is_exit_4() {
   chmod 000 "$R/lib/tests/test_lock.sh"
   if [ -r "$R/lib/tests/test_lock.sh" ]; then
     chmod 644 "$R/lib/tests/test_lock.sh"; trap - EXIT
-    note "  (건너뜀: chmod 000 으로도 파일을 읽을 수 있다 — 권한 검사가 막히지 않는 환경)"
+    echo "  SKIP: case_unreadable_guards_lock_is_exit_4 — chmod 000 으로도 파일을 읽을 수 있다 — 권한 검사가 막히지 않는 환경"
     rmrepo; return 0
   fi
   local out rc err; out=$(cands); rc=$?; err=$( (cd "$R" && bash "$SUT") 2>&1 >/dev/null )
@@ -807,7 +808,7 @@ case_looped_guards_lock_is_exit_4() {
 }
 # 계산 부분이 0 · 4 밖의 종료 코드로 끝나면(읽지 못하는 .py 는 python3 이 2 를 낸다) 약속한 4 로 바꾼다.
 case_unreadable_python_part_is_exit_4() {
-  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 읽는다)"; return 0; fi
+  if [ "$(id -u)" = 0 ]; then echo "  SKIP: case_unreadable_python_part_is_exit_4 — root 는 권한을 넘어 읽는다"; return 0; fi
   mkrepo; ( cd "$R" && echo 'x=2' > src/foo.py )
   local W out rc err; W=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
   cp -L "$SUT" "$SCRIPTS/compute-test-scope-candidates.py" "$SCRIPTS/resolve-baseline.sh" "$W/"

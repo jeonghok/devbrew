@@ -41,7 +41,7 @@
 - **테스트를 고치는 일은 리뷰어 프로필을 고치는 일만큼 조심한다(CLAUDE.md).** 고친 테스트마다 고치기 전에 잡던 것을 고친 뒤에도 잡는지 사본에 변이를 넣어 한 번 보인다. 변이는 커밋한 뒤 `git clone --no-local <이 worktree> <임시 폴더>` 사본에서만 넣는다 — 이 worktree 의 파일에 변이를 넣지 않는다. 같은 길이 변이는 `PYTHONDONTWRITEBYTECODE=1` 로 돌린다.
 - **고치지 않는 파일.** `plugins/spec-distill/tests/test_finish_pr_merge.sh` · `test_control_plane.sh`(AC11)와 지휘 로드맵의 느린 넷(`test_human_gate.sh` · `test_human_gate_e2e.sh` · `test_team_status.sh` · `test_roadmap_status.sh`)은 한 글자도 바꾸지 않는다. 플러그인의 `scripts/` · `plugin.json` · `CHANGELOG.md` 도 바꾸지 않는다 — 판을 올리지 않는다(설계 Constraints).
 - **전체 스위트는 공유 잠금 아래에서만, 과제 5 · 과제 10 에서만.** 명령은
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <담당자 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <담당자 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh'`
   이고 기록 변수는 그 앞에 `env SUITE_TIMING_FILE=<절대 경로>` 로 준다(잠금 스크립트는 환경을 물려 돌린다). 백그라운드로 띄우지 않는다. 잠금을 못 잡으면 같은 스크립트의 `show --lock <같은 경로>` 출력(주인 · 잡은 시각)을 보고하고 멈춘다. 그 밖의 과제는 자기가 고친 파일을 덮는 테스트만 돌린다.
 - **경로 예약.** 과제 6 이 고치는 `plugins/quality-gates/tests/codex-blessed-red.txt` · `test_runtime_contract_invariance.sh` 는 로드맵 E1 블록의 경로 예약에 아직 없다 — 지휘자가 계획 검토 전에 예약을 맞춘다(설계 Files to Modify). 맞춰지지 않았으면 과제 6 을 시작하지 않고 보고한다.
 - **기록 · 임시 파일 자리.** 담당자의 임시 파일과 기록 파일은 지휘자가 준 TMPDIR(절대 경로, git 밖) 아래에 둔다. 그 폴더에 쓰지 못하면 이 worktree 의 `.claude/tmp/<담당자 이름>/` 을 쓰고 `git check-ignore -q` 로 무시되는지 먼저 확인한다.
@@ -461,7 +461,7 @@ Expected: 과제 2 · 3 · 4 의 커밋 셋, 바뀐 파일은 `tools/suite/` 의
 ```bash
 T=<TMPDIR 절대 경로>
 python3 tools/suite/suite_peers.py --pid $$ > "$T/before.peers-at-start"
-env SUITE_TIMING_FILE="$T/timing-before.tsv" python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <담당자 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh' > "$T/before.out" 2>&1; echo "rc=$?" >> "$T/before.out"
+env SUITE_TIMING_FILE="$T/timing-before.tsv" python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner <담당자 이름> --wait 7200 -- bash -c 'bash tools/suite/run-all.sh' > "$T/before.out" 2>&1; echo "rc=$?" >> "$T/before.out"
 ```
 
 Expected: `timing-before.tsv` 에 끝 줄이 있다. 잠금을 못 잡았으면 `show --lock` 출력과 함께 멈춘다.
@@ -774,6 +774,6 @@ AC22 다. PR 을 만들고 push 하는 것은 지휘자의 지시를 따른다 �
 
 리뷰 보고는 git 이 추적하지 않는 파일에 적는다 — 지휘자가 준 TMPDIR 의 `e1-plan1-ac-report.md`(쓸 수 없으면 이 worktree 의 `.claude/tmp/<담당자 이름>/e1-plan1-ac-report.md` — `git check-ignore -q` 로 확인). 미룸 · 빠짐과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다 — 올릴 행을 보고에 적고 지휘자가 올린다. PR 을 만들기 전에
 
-`python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/suite-time-cut/docs/superpowers/specs/2026-11-21-suite-time-cut-design.md <보고 파일 경로> --acs "AC1~AC13 · AC22 · AC27 · AC29"`
+`python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.25.0"/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-21-suite-time-cut-design.md <보고 파일 경로> --acs "AC1~AC13 · AC22 · AC27 · AC29"`
 
 을 돌려 경고를 사용자에게 보인다.

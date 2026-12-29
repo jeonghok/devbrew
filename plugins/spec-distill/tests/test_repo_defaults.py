@@ -272,6 +272,19 @@ class InternalErrors(unittest.TestCase):
         rd._git(self.tmp, "cat-file", "-e", "HEAD:x")
         self.assertEqual([env.get("GIT_NO_LAZY_FETCH") for env in captured], ["1"])
 
+    def test_every_git_call_checks_the_allowed_list(self):
+        called = []
+        real = rd.subprocess.run
+        rd.subprocess.run = lambda *a, **_k: called.append(a)
+        self.addCleanup(setattr, rd.subprocess, "run", real)
+        for args in (("fetch", "origin"), ("config", "user.name", "x"), ()):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    rd._git(self.tmp, *args)
+                with self.assertRaises(ValueError):
+                    rd._call_git(self.tmp, args, rd.GIT_ALLOWED)
+        self.assertEqual(called, [])
+
     def test_main_turns_unexpected_exception_into_rc3(self):
         import contextlib, io
 
@@ -771,6 +784,65 @@ def _main(*argv):
     with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
         rc = rd.main(list(argv))
     return rc, out.getvalue(), err.getvalue()
+
+
+class RefusedRepo(unittest.TestCase):
+    def test_refused_repo_is_not_called_non_repo(self):
+        """git 이 거부한 레포(주인이 다른 폴더 등)는 레포가 아니라고 하지 않고 git 의 말을 싣는다."""
+        import os, tempfile
+        from unittest import mock
+        work, _conf = _git_fixture(self)
+        env = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}   # 이 컴퓨터의 safe.directory 를 읽지 않는다
+        with mock.patch.dict("os.environ", env):
+            self.assertEqual(_main("default-branch", "--root", work)[:2], (0, "trunk\n"))   # 전제 — 거부가 없으면 읽는다
+            with mock.patch.dict("os.environ", {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}):
+                rc, out, err = _main("default-branch", "--root", work)
+        self.assertEqual((rc, out), (3, ""), err)
+        self.assertIn("작업 트리를 확인하지 못했다: %s — " % work, err)
+        self.assertIn("dubious ownership", err)
+        self.assertNotIn("git 레포가 아니다", err)
+        self.assertEqual(len(err.splitlines()), 1, err)
+        plain = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, plain, True)
+        rc, out, err = _main("default-branch", "--root", plain)   # 짝 — 저장소가 아니라는 답은 그대로다
+        self.assertEqual((rc, out), (3, ""), err)
+        self.assertIn("git 레포가 아니다: %s" % plain, err)
+
+
+class SettingsFileMode(unittest.TestCase):
+    def commit(self, link):
+        """기본 브랜치에 `.devbrew.md` 를 실행 비트가 붙은 파일로, link 면 링크로 올린다 — (work, git 이 적은 모드)."""
+        import os, subprocess
+        work, _conf = _git_fixture(self)
+        real = Path(work, "real.md" if link else ".devbrew.md")
+        real.write_text("---\nspecs_dir: x/\n---\n", encoding="utf-8")
+        real.chmod(0o755)
+        if link:
+            os.symlink("real.md", os.path.join(work, ".devbrew.md"))
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+        def g(*args):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                                   "-C", work, *args], check=True, env=env, capture_output=True, encoding="utf-8").stdout
+        g("add", "-A")
+        g("commit", "-qm", "s")
+        g("push", "-q", "origin", "trunk")
+        return work, g("ls-tree", "origin/trunk", "--", ".devbrew.md").split(" ")[0]
+
+    def test_executable_settings_file_is_read(self):
+        work, mode = self.commit(link=False)
+        self.assertEqual(mode, "100755")
+        rc, out, err = _main("get", "specs_dir", "--root", work)
+        self.assertEqual((rc, out), (0, "x/\n"), err)
+
+    def test_linked_settings_file_is_refused(self):   # 양의 짝 — 링크는 실행 파일을 가리켜도 거절한다
+        work, mode = self.commit(link=True)
+        self.assertEqual(mode, "120000")
+        with self.assertRaises(rd.SettingsError) as ctx:
+            rd.resolve(work)
+        self.assertEqual(ctx.exception.kind, "not_regular_file")
+        rc, out, _err = _main("get", "specs_dir", "--root", work)
+        self.assertEqual((rc, out), (3, ""))
 
 
 class UserLayerErrorScope(unittest.TestCase):   # D3.4 · Review Focus 1

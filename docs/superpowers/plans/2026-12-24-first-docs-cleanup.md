@@ -37,7 +37,7 @@
 - 커밋은 pathspec 으로 하고 설명은 한국어로 쓴다. 끝에 `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>` 한 줄만 둔다.
 - `git stash` · 다른 worktree 의 git · HEAD 를 뒤로 옮기기 · 공유 임시 폴더의 글롭 삭제를 하지 않는다.
 - 명령은 레포 맨 위에서 돈다. `$W` 는 레포 밖의 자기 임시 폴더 절대경로이고 `TMPDIR` 도 그 폴더로 둔다. 복합 명령은 `$W` 의 스크립트 파일로 돌린다.
-- 과제마다 적힌 테스트만 돌린다. 서로 기대지 않으므로 한 번에 나란히 돌린다. 전체 스위트는 머지 전에 리더가 한 번 돌린다. 꼭 돌려야 하면 이 줄로만 돌린다: `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <이름> --wait 1800 -- bash -c '<스위트 명령>'`
+- 과제마다 적힌 테스트만 돌린다. 서로 기대지 않으므로 한 번에 나란히 돌린다. 전체 스위트는 머지 전에 리더가 한 번 돌린다. 꼭 돌려야 하면 이 줄로만 돌린다: `python3 "~/.claude/plugins/cache/devbrew/spec-distill/13.5.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-12-23-stale-drift-cleanup-brief/files/suite-lock --owner <이름> --wait 1800 -- bash -c '<스위트 명령>'`
 
 ## Review Focus
 
@@ -1044,7 +1044,7 @@ Expected: 「그 경로가 리포에 없다」 한 줄로 실패한다. 클론�
   - 문서의 사실을 실제 파일과 견줘 달라는 말. 이 PR 의 대부분은 테스트가 뜻을 재지 않는 글이다.
   - AC10 은 Step 5 전이라 「미룸 — 이 과제의 Step 5」 로 나올 수 있다. Step 5 뒤에 그 줄을 고친다.
 
-- [ ] **Step 3: 미룬 것을 적고 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 그 뒤 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md $W/ac-report.md` 를 돌리고 경고를 사용자에게 보인다.
+- [ ] **Step 3: 미룬 것을 적고 대조한다** — 미룸 · 빠짐과 리뷰 후속으로 미룬 것을 설계 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다. 그 뒤 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-24-first-docs-cleanup-design.md $W/ac-report.md` 를 돌리고 경고를 사용자에게 보인다.
 
 - [ ] **Step 4: PR 을 만든다** — 제목 `docs: 첫 문서와 레포 규칙을 지금 사실에 맞춘다`. 본문은 한국어로 쓰고 설계의 「테스트할 자리」 표에서 이 PR 에 든 행을 싣는다. 머지와 이슈 처분은 하지 않는다.
 
@@ -1070,4 +1070,4 @@ Expected: 첫 제목 아래에만 둘째 PR 을 기다리는 13 행이 남고, �
 
 ## 하위 agent 를 띄울 때
 
-보내는 글에 `리더 모델: Opus 5.6` 줄과 Global Constraints 의 스위트 잠금 줄을 그대로 싣는다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽고 한 칸 위는 표준 → 센 → 최상이다. 띄울 때마다 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/model_tier.py tier <top|strong|standard> --leader "Opus 5.6"` 이 낸 모델과 추론 강도를 Agent 호출의 `model` · `effort` 에 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 등급을 옮겼으면 고른 등급과 이유를 한 줄 알린다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다. 가벼운 등급과 리더보다 높은 모델은 사용자가 말한 일에만 쓴다.
+보내는 글에 `리더 모델: Opus 5.6` 줄과 Global Constraints 의 스위트 잠금 줄을 그대로 싣는다. superpowers 의 cheapest · fast, cheap model 은 표준, standard · mid-tier 는 센, most capable 은 최상으로 읽고 한 칸 위는 표준 → 센 → 최상이다. 띄울 때마다 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/13.5.1/scripts/model_tier.py tier <top|strong|standard> --leader "Opus 5.6"` 이 낸 모델과 추론 강도를 Agent 호출의 `model` · `effort` 에 싣는다. 읽지 못하면 두 칸을 빼고 그 사유 줄을 보인다. 등급을 옮겼으면 고른 등급과 이유를 한 줄 알린다. 낮췄다는 줄이 나오면 낮춘 값을 쓰고 그 줄을 보인다. 가벼운 등급과 리더보다 높은 모델은 사용자가 말한 일에만 쓴다.

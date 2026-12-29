@@ -64,7 +64,7 @@ case_AC1_brief_overdesign_distortion() {
   rm -rf "$d"
 }
 
-# ── AC3 양의 짝 — 지목하면 참고 키 · 참고 줄이 선다(음은 골든 12파일이 잰다) ─────
+# ── AC3 양의 짝 — 지목하면 참고 키 · 참고 줄이 선다(음은 골든 파일이 잰다) ─────
 case_AC3_reference_line_positive() {
   local d e; d="$(route_r1 "$PROF_MC/design-doc.md" "$FX/design-sample.md")"; e="$(route_r1 "$PROF_SD/design-doc.md" "$FX/design-sample.md")"
   assert_eq "$(jget "$d/fin.json" '"advice" in d and "advice_new" in d and "mc_preexisting_new" in d')" "True" \
@@ -457,7 +457,7 @@ case_AC17_count_key_line_start() {
 case_advice_render_once() {
   local d; d="$(adv_state 3)"
   py docreview_state.py advice --state-dir "$d" --render >/dev/null
-  assert_eq "$(py docreview_state.py advice --state-dir "$d" --render | head -1 | grep -c '^참고(advisory) 0건')" "1" \
+  assert_eq "$(py docreview_state.py advice --state-dir "$d" --render | sed -n 1p | grep -c '^참고(advisory) 0건')" "1" \
     "Review Focus: 두 번째 --render 는 이미 보인 항목을 다시 내지 않는다(shown 표지 — 멱등)"
   assert_eq "$(py docreview_state.py advice-list --state-dir "$d" | jgets '[it["shown"] for it in d["items"]]')" "[True, True, True]" \
     "Review Focus: advice-list 는 읽기 전용 JSON 이고 shown 표지를 싣는다"
@@ -478,7 +478,7 @@ s.save_state(sys.argv[2], st)' "$SCRIPTS" "$d"
   out="$(py docreview_state.py gate --state-dir "$d" --render 2>&1)"; rc=$?
   assert_eq "$rc $(printf '%s\n' "$out" | grep -c '^재리뷰 0/2회 썼다(상한 2 — 기본)')" "0 1" "Review Focus: 업그레이드 전 원장 — 게이트 렌더가 rc 0 으로 재리뷰 줄까지 낸다(죽지 않는다)"
   assert_not_grep "$out" '^참고 ' "Review Focus: 업그레이드 전 원장 — 게이트 렌더에 참고 줄이 없다"
-  assert_eq "$(py docreview_state.py advice --state-dir "$d" --render | head -1 | grep -c '^참고(advisory) 0건')" "1" "Review Focus: 업그레이드 전 원장 — --render 는 0건"
+  assert_eq "$(py docreview_state.py advice --state-dir "$d" --render | sed -n 1p | grep -c '^참고(advisory) 0건')" "1" "Review Focus: 업그레이드 전 원장 — --render 는 0건"
   n="$(mktemp "${TMPDIR:-/tmp}/pre.XXXXXX")"; cp "$FX/design-sample.md" "$n"
   py docreview_state.py advice --state-dir "$d" --log-file "$n" >/dev/null; rc=$?
   assert_eq "$rc $(grep -c 'docreview 계수' "$n")" "0 0" "Review Focus: 업그레이드 전 원장 — --log-file 은 계수 줄 0 · rc 0"

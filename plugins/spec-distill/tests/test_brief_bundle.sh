@@ -4,12 +4,22 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SD="$REPO_ROOT/plugins/spec-distill"
 B="$SD/scripts/build_brief_bundle.py"
 FX="$SD/tests/fixtures"
-fail=0; ok(){ printf '  ok  %s\n' "$1"; }; no(){ printf '  NO  %s\n' "$1"; fail=1; }
+. "$REPO_ROOT/shared/tests/assert.sh"
 
 out="$(python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] && ok "T1: 정상 경로 rc 0" || no "T1: 정상 경로 rc $rc"
 printf '%s' "$out" | grep -qF '<<<PAYLOAD>>>' && ok "T2: PAYLOAD 라벨" || no "T2: PAYLOAD 라벨 부재"
 printf '%s' "$out" | grep -qF '<<<AUDIT-VERBATIM>>>' && ok "T3: AUDIT-VERBATIM 라벨" || no "T3: 라벨 부재"
+
+# 글자표가 UTF-8 이 아닌 로캘에서도 같은 바이트의 번들을 낸다 — 깨지면 brief 리뷰가 빈 번들로 멈춘다
+have="$(locale -a 2>/dev/null)"; LOCERR="$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
+want="$(env LC_ALL=en_US.UTF-8 python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>/dev/null | shasum)"
+for loc in en_US.ISO8859-1 ko_KR.eucKR; do
+  if ! grep -qx "$loc" <<< "$have"; then printf '  SKIP: %s — locale -a 에 없다\n' "$loc"; continue; fi
+  got="$(set -o pipefail; env -u PYTHONIOENCODING LC_ALL="$loc" PYTHONUTF8=0 python3 "$B" "$FX/interview-brief-valid.md" "$FX/interview-brief-valid.audit.md" 2>"$LOCERR" | shasum)"; rc=$?
+  [[ "$rc:$got" = "0:$want" ]] && ok "로캘 ${loc}: rc 0 이고 번들의 바이트가 UTF-8 로캘 때와 같다" || no "로캘 ${loc}: rc ${rc} — 번들이 UTF-8 로캘 때와 다르다: $(tail -n 3 "$LOCERR" | LC_ALL=C tr '\n' ' ')"
+done
+rm -f "$LOCERR"
 
 # (ㄴ) 실린 절의 내부 헤딩은 벗긴다 — 안 벗기면 `## 6. 사용자 원문` 이 번들에 둘이 되고
 # 「§6 을 보라」는 지시가 먼저 나오는 payload §6 에 걸린다. 이 절이 닫으려는 fail-open 이다.
@@ -79,8 +89,8 @@ python3 "$B" "$T17D/interview-brief-valid.md" "$T17D/interview-brief-valid.audit
 rm -rf "$T17D"
 
 # T10/T11: 라벨은 헤딩이 아니다 — **모양**을 검사한다. -F 부분문자열 검사는
-# `## <<<PAYLOAD>>>`처럼 헤딩으로 승격돼도 토큰만 있으면 통과해버린다(review round 1
-# 이 실제로 이 mutation 으로 T2/T3를 속였다). 라인 전체를 정확히 매치(`grep -qx`)해
+# `## <<<PAYLOAD>>>`처럼 헤딩으로 승격돼도 토큰만 있으면 통과해버린다(실제로
+# 이 mutation 이 T2/T3를 속였다). 라인 전체를 정확히 매치(`grep -qx`)해
 # `#`이 앞에 붙으면 실패하게 한다 — 토큰이 아니라 그 토큰이 사는 라인의 모양을 본다.
 printf '%s' "$out" | grep -qx '<<<PAYLOAD>>>' \
   && ok "T10: PAYLOAD 라벨 라인이 헤딩이 아니다 (라인 전체 일치)" \
@@ -91,14 +101,14 @@ printf '%s' "$out" | grep -qx '<<<AUDIT-VERBATIM>>>' \
 
 # T12: 세 redact 키 전부가 실제로 치환됐는지 검사한다. `audit_file`은 우연히 그 값이
 # `.audit.md` 꼴이라 위생 스캔(T8/T9)이 곁다리로 잡아주지만 `name`·`created_at`은
-# 아무 것도 안 본다 — REDACT_KEYS에서 하나만 지워도(review round 1 mutation) 스위트가
+# 아무 것도 안 본다 — REDACT_KEYS에서 하나만 지워도 스위트가
 # 그대로 GREEN이었다. 키 목록은 스크립트에서 **동적으로** 가져온다 — 여기 이름을
 # 다시 나열하면 나중에 네 번째 키가 추가돼도 이 테스트가 그 키를 못 보고 계속
 # 통과한다(닫으려는 gap과 같은 모양).
 # 순수하게 `mod.REDACT_KEYS`에서 "검사할 키 목록"을 읽으면 자기참조가 된다 — `name`을
-# REDACT_KEYS에서 지우면 이 목록도 `name`을 잃어 그 키를 그냥 건너뛴다(실측: round 1
-# mutation에서 audit_file 드랍만 T8/T9 곁다리로 잡히고 name·created_at 드랍은 GREEN으로
-# 샜다). 그래서 "검사 대상 3키"는 태스크 인터페이스 계약(frontmatter 3키 redact:
+# REDACT_KEYS에서 지우면 이 목록도 `name`을 잃어 그 키를 그냥 건너뛴다(실측:
+# audit_file 드랍만 T8/T9 곁다리로 잡히고 name·created_at 드랍은 GREEN으로
+# 샜다). 그래서 "검사 대상 3키"는 번들이 frontmatter 에서 값을 가리는 칸 셋(
 # audit_file·name·created_at)에 고정하고, `mod.REDACT_KEYS`는 그 고정 집합과의
 # **집합 동치**만 확인한다 — 키가 빠지면 물론, 나중에 넷째 키가 늘어도(coverage가
 # 조용히 늘어나는 대신) 즉시 실패해 테스트 갱신을 강제한다. 값(원본 문자열)만 fixture에서
@@ -110,7 +120,7 @@ spec = importlib.util.spec_from_file_location("brief_bundle_mod", script)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
-EXPECTED = ("audit_file", "name", "created_at")  # task-9 브리프 §interface 3키 계약
+EXPECTED = ("audit_file", "name", "created_at")  # 번들이 frontmatter 에서 떼는 칸 셋
 actual = tuple(mod.REDACT_KEYS)
 missing = [k for k in EXPECTED if k not in actual]
 extra = [k for k in actual if k not in EXPECTED]
@@ -144,7 +154,7 @@ while IFS=$'\t' read -r tag key val; do
     || no "T12: ${key} 가 <redacted> 형태로 치환되지 않았다"
 done <<< "$redact_report"
 
-# T13/T14 (task-10 fix, decision 3): 라벨 **다음 줄**이 setext underline(`---`/`===`)이면
+# T13/T14: 라벨 **다음 줄**이 setext underline(`---`/`===`)이면
 # CommonMark가 라벨 라인 자체를 setext heading(`<h2>`/`<h1>`)으로 승격시킨다 — payload가
 # `---` frontmatter로 시작하므로, 라벨과 payload 사이에 빈 줄이 없으면 라벨이 `## 6. 사용자
 # 원문`과 같은 헤딩 네임스페이스에 들어간다(이 파일이 막으려는 헤딩-충돌이 라벨 도입 자체로
@@ -157,7 +167,7 @@ line_after() {  # $1 = 정확히 일치할 라벨 라인
 is_setext_underline() {
   [[ "$1" =~ ^-+[[:space:]]*$ ]] || [[ "$1" =~ ^=+[[:space:]]*$ ]]
 }
-# F5 (task-10 fix round 1): `line_after()`가 빈 문자열을 낼 때 — 라벨이 아예 없거나
+# `line_after()`가 빈 문자열을 낼 때 — 라벨이 아예 없거나
 # 라벨이 마지막 줄인 경우 둘 다 — `is_setext_underline ""`는 false(`-+`/`=+`는 1개
 # 이상을 요구)라서 그대로 두면 "ok"로 읽힌다. T2/T3/T10/T11이 라벨 부재를 따로 잡지만,
 # 이 락 자신은 그것에 기대지 않고 스스로 자기 앵커를 읽었다는 양성 대조를 가져야 한다
@@ -535,6 +545,15 @@ PY
   done
 done
 [[ $n13 -eq 6 ]] || no "RS13(양성): 갈래를 ${n13}개 돌았다(6 기대)"
+
+# RS14 — 상태 파일에 적힌 seed 경로를 확인할 수 없다(너무 긴 이름) → 파이썬 오류 전체가 아니라 사유 한 줄 · rc 2
+m14="$(rs_make "$RSD/r14" no-framing)"; s14="$(kv state "$m14")"
+sed "s/^seed: .*/seed: $(printf 'a%.0s' {1..300}).md/" "$s14" > "$RSD/s14" && cp "$RSD/s14" "$s14"
+[[ "$(grep -c '^seed: aaaa' "$s14")" = 1 ]] || no "RS14(전제): 상태 파일의 seed 줄을 바꾸지 못했다"
+o14="$(python3 "$B" "$(kv brief "$m14")" "$(kv audit "$m14")" 2>"$RSD/e14")"; r14=$?
+{ [[ $r14 -eq 2 ]] && [[ -z "$o14" ]] && [[ "$(grep -c . "$RSD/e14")" = 1 ]] && grep -q '^원자료 판결을 받지 못했다 — ' "$RSD/e14"; } \
+  && ok "RS14: seed 경로를 확인할 수 없으면 rc 2 · 빈 출력 · 사유 한 줄" \
+  || no "RS14: rc $r14 · 출력 ${#o14}자 — $(tail -n 3 "$RSD/e14")"
 rm -rf "$RSD"
 
-exit $fail
+finish

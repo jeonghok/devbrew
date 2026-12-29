@@ -411,7 +411,13 @@ class RepoMixin(object):
         proc = subprocess.run([BASH, "tools/suite/run-all.sh"], cwd=repo, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               universal_newlines=True, timeout=180)
-        return proc.returncode, proc.stdout, proc.stderr
+        return proc.returncode, self.split_tail(proc.stdout), proc.stderr
+
+    def split_tail(self, out):
+        """표준 출력에서 건너뜀 · 요약 줄을 self.tail 로 옮기고 나머지를 돌려준다."""
+        lines = out.splitlines(True)
+        self.tail = [l.rstrip("\n") for l in lines if l.startswith(("SKIPPED ", "SUITE "))]
+        return "".join(l for l in lines if not l.startswith(("SKIPPED ", "SUITE ")))
 
     def ps_file(self, text):
         path = os.path.join(self.tmp, "ps-%d.txt" % len(os.listdir(self.tmp)))

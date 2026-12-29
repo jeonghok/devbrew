@@ -165,7 +165,7 @@ case_owner_name_only() {   # 겹침 줄의 <이름> 은 owner 파일(take 가 �
 
 case_overlap_record_unwritable() {   # 겹침 기록을 쓰지 못하면 명령마다 겹침 줄에 까닭이 붙는다 — 기억할 자리가 없어 첫 겹침이 아니어도 낸다
   local rd rd2 n
-  if [ "$(id -u)" = 0 ]; then note "  (건너뜀: root 는 권한을 넘어 쓴다)"; return 0; fi
+  if [ "$(id -u)" = 0 ]; then echo "  SKIP: case_overlap_record_unwritable — root 는 권한을 넘어 쓴다"; return 0; fi
   rd=$(newrd unwritable); : > "$rd/suite-lock-path.txt"
   chmod 500 "$rd"
   for n in 1 2; do

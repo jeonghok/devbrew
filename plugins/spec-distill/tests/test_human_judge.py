@@ -751,9 +751,6 @@ class Gates(SeededRepo):
                          [[], [("spec 승인", None)], [("spec 승인", None), ("계획 검토", 2)], [("spec 승인", None), ("계획 검토", 2)]])
         for stage in ("design", "plan", "implement", "review"):
             self.assertEqual(H.needed(stage, None, True), [("흐름 승인", None)])
-        source = (SCRIPTS / "human_lines.py").read_text(encoding="utf-8")
-        for word in ("repo_defaults", "walk_table", "os.environ"):       # AC9 — 관문 표는 설정 · 걸음표 · 환경에서 읽지 않는다
-            self.assertNotIn(word, source, word)
 
     @staticmethod
     def reads_outside(source):

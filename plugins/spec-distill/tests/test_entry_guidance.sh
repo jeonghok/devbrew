@@ -21,7 +21,8 @@ cond() { awk '$0=="## 지휘 절차"{f=1;next} f&&/^## /{exit} f' "$1"; }
 for f in "$TPL"; do
   C="$(cond "$f")"
   assert_contains "$C" '/spec-distill:epic-conductor' "AC37: ${f##*/} 지휘 절차가 리더 호출을 안내한다"
-  assert_contains "$C" "$SHARED" "AC37: ${f##*/} 지휘 절차 4 의 뜻이 공유 문장과 같다"
+  assert_contains "$C" '머지는 사용자가 승인한다. 실행 방식과 승인을 받는 법은 리더의 지휘 절차를 따른다' "AC37: ${f##*/} 머지는 사용자가 승인하고, 실행 방식과 승인을 받는 법은 지휘 절차를 가리킨다"
+  assert_not_contains "$C" "$SHARED" "AC37: ${f##*/} 공유 문장을 옮겨 적지 않는다(양성 짝: 아래 conducting.md 의 한 번)"
   assert_contains "$C" '손으로 따르는 절차' "AC37: ${f##*/} 리더를 끈 경우의 손 절차를 가리킨다"
   assert_eq "$(printf '%s\n' "$C" | grep -cE '^[0-9]+\. ' || true)" "0" "AC37: ${f##*/} 지휘 절차에 옛 번호 걸음이 없다"
   assert_contains "$C" '리더를 부르지 않은 채' "Ruling R35: ${f##*/} 손 절차는 리더를 부르지 않고 따른다"
@@ -63,10 +64,11 @@ for old in '①/② 를 골라도 정리만 한다' '계획 agent 는 이 턴에
 done
 assert_contains "$(awk '/^## 5\. 적용/{f=1;next} f&&/^## /{exit} f' "$RED")" '고른 라벨을 글자 그대로' "재분해 5: 라벨만 고른 답의 --approval"
 assert_contains "$(awk '/^## 5\. 적용/{f=1;next} f&&/^## /{exit} f' "$RED")" '「순서만」' "재분해 5: 순서만 바뀐 경우"
-# 로드맵 틀의 안내 줄이 가리키는 「`references/conducting.md` 끝 절 「손으로 따르는 절차」」 가 맞다
+# 손 절차로 가는 두 길 — 차례(conducting.md)의 끝 절과 로드맵 틀의 안내 줄이 모두 conducting-manual.md 를 가리킨다
 TOC_MD="$SD/references/conducting.md"
 LASTH="$(grep -E '^## ' "$TOC_MD" | tail -n 1)"
 assert_eq "$LASTH" '## 손으로 따르는 절차' "안내 줄 대상: 차례의 마지막 절이 「손으로 따르는 절차」"
 assert_contains "$(awk '$0=="## 손으로 따르는 절차"{f=1;next} f&&/^## /{exit} f' "$TOC_MD")" 'conducting-manual.md' "안내 줄 대상: 그 절이 conducting-manual.md 를 가리킨다"
-assert_contains "$(cat "$TPL")" '`references/conducting.md` 끝 절 「손으로 따르는 절차」' "안내 줄 대상: 로드맵 틀의 안내 줄이 그 절을 이름으로 부른다"
+assert_contains "$(cat "$TPL")" '`references/conducting-manual.md` 「손으로 따르는 절차」' "안내 줄 대상: 로드맵 틀의 안내 줄이 손 절차 파일과 그 절을 이름으로 부른다"
+assert_eq "$(grep -cxF '## 손으로 따르는 절차' "$SD/references/conducting-manual.md")" "1" "안내 줄 대상: 손 절차 파일에 그 절이 있다"
 finish

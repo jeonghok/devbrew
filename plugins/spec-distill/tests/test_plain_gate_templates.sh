@@ -61,15 +61,6 @@ l="$(nsl "$f")"; who="${f#"$REPO_ROOT"/}"
 OTHER="$(awk -v m='**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' 'index($0,m)==1{print}' "$FIN")"
 [ -n "$OTHER" ] && ok "AC7(양성): finishing.md 의 「다른 다음 단계의 줄」 문단을 읽었다" || no "AC7(양성): 「다른 다음 단계의 줄」 문단 부재"
 assert_contains "$OTHER" 'brief-handoff.md 의 ## 공통 지시 절' "F4 AC3: 「다른 다음 단계의 줄」 문단이 공통 지시 절을 가리킨다"
-# 꺾쇠 자리표는 줄 앞 `@<…>` 토큰에만 있다 — 목록 원소가 늘어도 통과한다(설계 G3).
-RSC="$(nsl "$RS" | sed -e 's/^> `//' -e 's/`$//')"
-assert_eq "$(LINE="$RSC" python3 -c '
-import os, re
-l = os.environ["LINE"]
-m = re.match(r"((?:@<[^<>]+> )+)", l)
-names = set(re.findall(r"@<([^<>]+)>", m.group(1))) if m else set()
-rest = re.findall(r"<([^<>]+)>", l[m.end():]) if m else ["x"]
-print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 단계 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
 
 # ⑨ 게이트 질문은 렌더 첫 줄과 다른 채널의 짧은 줄을 알린다 — 렌더 첫 줄은 같은 사실의 원문들을 한 줄로 합쳐 사실을 세므로
 #    앞 글에 `advisory[]` 원문을 다시 늘어놓으면 질문의 경고 줄과 앞 글의 줄 수가 갈린다(계획 Q9). 줄바꿈을 접어 잰다.

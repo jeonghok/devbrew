@@ -207,15 +207,15 @@ Phase 0 의 추론과 열린 것.
 > 통과로 본 것과 확인한 것:
 >
 > - seed 의 레포 사실 둘을 파일에서 직접 확인했다.
->   - 작성 안내의 변이 확인 규칙은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/plugin-authoring.md` 56행에 있다. 원문 주어는 「락」이고 seed 는 「테스트」로 옮겼다.
->   - 「35–75분」은 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/superpowers/specs/2026-11-14-team-file-contract-design.md` 1112행에 있다.
+>   - 작성 안내의 변이 확인 규칙은 `docs/plugin-authoring.md` 56행에 있다. 원문 주어는 「락」이고 seed 는 「테스트」로 옮겼다.
+>   - 「35–75분」은 `docs/superpowers/specs/2026-11-14-team-file-contract-design.md` 1112행에 있다.
 > - 파일 수, 줄 수, 242개, 로드맵에 에픽이 없다는 서술은 다시 세지 않았다. 이 프로필의 뺄셈 검사 대상이 아니다.
 > - 「숫자 목표는 적어 달라고 했지만」은 질문 문구(「숫자 목표가 있으면 기타에」)보다 조금 세게 옮겨졌다. 요구를 더하거나 닫지는 않아 지적으로 내지 않았다.
 > - 고르지 않은 선택지 열둘을 덜어 낸 것은 지적으로 내지 않았다. 거절의 뜻이 확인 문장들에 이미 담겨 있다.
 >
 > 읽은 파일:
-> - `/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/seed-bundle.md`
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/superpowers/interview/2026-11-20-test-method-rework-interview.audit.md`
+> - `/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/seed-bundle.md`
+> - `docs/superpowers/interview/2026-11-20-test-method-rework-interview.audit.md`
 
 ### 라운드 1 — codex
 
@@ -250,7 +250,7 @@ Phase 0 의 추론과 열린 것.
 
 ### 라운드 1 — 재비판 (doc-recritic)
 
-> 문서(`/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/seed-bundle-recritic.md`)와 지적 목록(`/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/findings.json`)을 끝까지 읽고 판정했다. 다섯 건 가운데 f2 하나만 확인이고 넷은 기각이며, 새로 더할 지적은 없다. `<diff>` 는 받지 않아 「이 변경이 도입했는가」 축은 쓰지 않았다.
+> 문서(`/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/seed-bundle-recritic.md`)와 지적 목록(`/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/findings.json`)을 끝까지 읽고 판정했다. 다섯 건 가운데 f2 하나만 확인이고 넷은 기각이며, 새로 더할 지적은 없다. `<diff>` 는 받지 않아 「이 변경이 도입했는가」 축은 쓰지 않았다.
 >
 > ```docreview-recritic
 > verdicts:
@@ -306,8 +306,8 @@ Phase 0 의 추론과 열린 것.
 > 레포 사실(파일 수, 줄 수, 242개, 로드맵에 에픽이 없다는 것)은 다시 세지 않았다. 이 프로필의 뺄셈 검사 대상이 아니고, 지적에서 레포 사실을 단정하지도 않았다.
 >
 > 읽은 파일:
-> - `/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/seed-bundle.md`
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/test-method-rework/docs/superpowers/interview/2026-11-20-test-method-rework-interview.audit.md` (이전 라운드 지적의 내용과 판정을 확인하려고 읽었다)
+> - `/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/seed-bundle.md`
+> - `docs/superpowers/interview/2026-11-20-test-method-rework-interview.audit.md` (이전 라운드 지적의 내용과 판정을 확인하려고 읽었다)
 
 ### 라운드 2 — codex
 
@@ -318,7 +318,7 @@ Phase 0 의 추론과 열린 것.
 
 ### 라운드 2 — 재비판 (doc-recritic)
 
-> 문서를 처음부터 끝까지 읽었다(/private/tmp/claude-501/-Users-jeonghokim-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/seed-bundle-recritic.md, 247줄). 받은 finding 목록이 비어 있어 판정할 항목이 없고, 층 1 기준으로 새로 낼 결함도 찾지 못했다. `<diff>` 는 받지 않아 「이 변경이 도입했는가」 축은 쓰지 않았다.
+> 문서를 처음부터 끝까지 읽었다(/private/tmp/claude-501/-Users-<이름>-Downloads-devbrew/9c43b762-d178-4764-a01a-f4ae19b15dfb/scratchpad/seed-bundle-recritic.md, 247줄). 받은 finding 목록이 비어 있어 판정할 항목이 없고, 층 1 기준으로 새로 낼 결함도 찾지 못했다. `<diff>` 는 받지 않아 「이 변경이 도입했는가」 축은 쓰지 않았다.
 >
 > ```docreview-recritic
 > verdicts: []

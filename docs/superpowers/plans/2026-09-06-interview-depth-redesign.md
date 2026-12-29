@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- 작업 디렉토리는 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-depth-redesign`, 브랜치 `feature/interview-depth-redesign`. 모든 명령은 이 절대경로에서 돈다 — 상대경로로 main repo 에 파일을 만드는 drift 를 막는다.
+- 작업 디렉토리는 워크트리 `.claude/worktrees/interview-depth-redesign`, 브랜치 `feature/interview-depth-redesign`. 모든 명령은 이 절대경로에서 돈다 — 상대경로로 main repo 에 파일을 만드는 drift 를 막는다.
 - Task 2 에서 main(`319ed43`, spec-distill 0.54.0)을 **merge** 한다(rebase 금지). 그 뒤 `plugin.json` 은 `0.54.0 → 0.55.0`, CHANGELOG 헤딩 `## [0.55.0] — 2026-09-06`. 새 agent 파일에 `model:` 줄을 넣지 않는다(0.54.0 규약, 락 `MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"`).
 - 커밋은 Conventional Commits. 본문 끝:
   ```

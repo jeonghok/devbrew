@@ -160,13 +160,14 @@ case_node_claims_and_runs() {
     assert_eq "$(row_of "$REPO/bulk.tsv" 'app/[id]/x.test.mjs')" "fail	1	bulk" "node: 묶어 돌려도 앞 파일의 실패가 남는다"
     assert_eq "$(row_of "$REPO/bulk.tsv" tests/other.test.mjs)" "unrun	-	bulk" "node: 묶어 돌릴 때도 맡지 않는 파일은 unrun"
   else
-    note "  - node 가 없어 실행 확인을 건너뛴다"
+    echo "  SKIP: node 실행 확인 — node 가 없다"
   fi
   # node 가 PATH 에 없으면 돌지 못한 것(unrun)이다 — 실패로 적지 않는다.
-  PATH=/usr/bin:/bin bash "$RTS" run "$TREE" node per-unit "$REPO/none.tsv" tests/ok.test.mjs 2>/dev/null; local rc=$?
-  if ! PATH=/usr/bin:/bin command -v node >/dev/null 2>&1; then
-    assert_eq "$rc:$(row_of "$REPO/none.tsv" tests/ok.test.mjs)" "3:unrun	-	per-unit" "node: 도구가 없으면 unrun"
-  fi
+  # 시스템 폴더에서 node 만 뺀 PATH 를 만든다(node 가 /usr/bin 에 있는 리눅스도 있다).
+  local nonode="$REPO/nonode"; mkdir "$nonode"; ln -s /usr/bin/* /bin/* "$nonode/" 2>/dev/null; rm -f "$nonode/node"
+  PATH="$nonode" command -v node >/dev/null 2>&1 && no "전제: node 없는 PATH 를 만들지 못했다"
+  PATH="$nonode" bash "$RTS" run "$TREE" node per-unit "$REPO/none.tsv" tests/ok.test.mjs 2>/dev/null; local rc=$?
+  assert_eq "$rc:$(row_of "$REPO/none.tsv" tests/ok.test.mjs)" "3:unrun	-	per-unit" "node: 도구가 없으면 unrun"
   rmrepo
 }
 
@@ -867,15 +868,17 @@ case_pycache_empty_is_unset() {
   rmrepo
 }
 # #392 — venv 를 만들 때 pip(ensurepip)가 TMPDIR 에 cacert.pem 을 풀어 두고 지우지 않는다. 준비 명령의 임시 자리를
-# 그 트리의 git-dir 아래로 보내 트리와 함께 사라지게 한다. 양성 짝: 그 자리에 실제로 무언가 생겼다(준비가 돌았다).
+# 그 트리의 git-dir 아래로 보내 트리와 함께 사라지게 한다. 양성 짝: 가상 환경을 만드는 명령이 받은 TMPDIR 이 그 자리다(pip 의 판에 따라 남기는 파일이 없을 수 있다).
 case_setup_tmp_in_tree_gitdir() {
   pyc_fixture || { rmrepo; return; }
   local gd; gd="$(git -C "$TREE" rev-parse --absolute-git-dir)"; mkdir -p "$REPO/usertmp"
-  TMPDIR="$REPO/usertmp" pyc_run
+  mkdir -p "$REPO/shim"
+  printf '#!/bin/sh\ncase "$*" in "-m venv "*) printf "%%s\\n" "$TMPDIR" > "%s" ;; esac\nexec "%s" "$@"\n' \
+    "$REPO/venv.tmpdir" "$(command -v python3)" > "$REPO/shim/python3"; chmod +x "$REPO/shim/python3"
+  PATH="$REPO/shim:$PATH" TMPDIR="$REPO/usertmp" pyc_run
   assert_eq "$(row_of "$REPO/rows.tsv" tests/test_pyc.py | cut -f1)" "pass" "setup_tmp_in_tree_gitdir 전제: 테스트가 돌았다"
   assert_eq "$(ls -A "$REPO/usertmp" | grep -c 'cacert\.pem$')" "0" "setup_tmp_in_tree_gitdir: 사용자 TMPDIR 에 cacert.pem 이 남지 않는다"
-  [ -n "$(ls -A "$gd/qg-tmp" 2>/dev/null)" ] && ok "setup_tmp_in_tree_gitdir 양성 짝: 준비가 트리의 git-dir 아래 임시 자리를 썼다" \
-    || no "setup_tmp_in_tree_gitdir 양성 짝: $gd/qg-tmp 가 비었거나 없다"
+  assert_eq "$(cat "$REPO/venv.tmpdir" 2>/dev/null)" "$gd/qg-tmp" "setup_tmp_in_tree_gitdir 양성 짝: 준비가 트리의 git-dir 아래 임시 자리를 썼다"
   assert_eq "$(cat "$REPO/probe.tmpdir" 2>/dev/null)" "$REPO/usertmp" "setup_tmp_in_tree_gitdir: 러너가 받은 TMPDIR 은 부른 쪽의 값이다(준비 단계의 자리가 아니다)"
   rmrepo
 }

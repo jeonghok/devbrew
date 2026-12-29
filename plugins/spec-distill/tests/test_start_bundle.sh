@@ -40,7 +40,7 @@ OLDB="$B"
 printf '%s\n' '---' 'rules_budget: 40' '---' > "$W/.devbrew.md"
 g add -- .devbrew.md && g commit -qm "예산 40" && publish
 assert_eq "$(lead)" "0" "예산: 넘어도 종료 코드 0"
-assert_eq "$(sed -n 2p "$T/lead.txt" | cut -c1-4)" "알림: " "예산: 둘째 줄이 알림이다"
+assert_grep "$(sed -n 2p "$T/lead.txt")" '^알림: ' "예산: 둘째 줄이 알림이다"
 assert_contains "$(sed -n 2p "$T/lead.txt")" "예산 초과" "예산: 알림에 예산 초과"
 assert_contains "$(sed -n 2p "$T/lead.txt")" "$TM/RULES.md" "예산: 알림에 팀 규칙 파일 경로"
 sed "s/$OLDB/$B/g" "$T/lead.first" > "$T/lead.rebased"
@@ -75,7 +75,7 @@ assert_eq "$(lead)" "0" "기본 브랜치 되돌림: 0"
 printf '%s' '- 끝 줄바꿈 없는 마지막 줄' > "$W/${RD}leader/CLAUDE.md"
 g add -- "${RD}leader/CLAUDE.md" && g commit -qm "끝 줄바꿈 없는 역할 문서" && publish
 assert_eq "$(lead)" "0" "끝 줄바꿈: 종료 코드 0"
-assert_eq "$(grep -A1 -F -- '- 끝 줄바꿈 없는 마지막 줄' "$T/lead.txt" | sed -n 2p | cut -c1-4)" "규칙 (" "끝 줄바꿈: 다음 줄이 규칙 머리다"
+assert_grep "$(grep -A1 -F -- '- 끝 줄바꿈 없는 마지막 줄' "$T/lead.txt" | sed -n 2p)" '^규칙 \(' "끝 줄바꿈: 다음 줄이 규칙 머리다"
 g revert --no-edit HEAD >/dev/null && publish
 
 # ⑥ 사용법

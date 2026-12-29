@@ -12,7 +12,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-11-roadmap-walking-skeleton-design.md`
 
-**작업 위치:** 모든 경로는 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/interview-explore-decompose` 기준이다(브랜치 `feature/interview-explore-decompose`). subagent 에게는 이 절대경로를 못 박아 넘긴다 — 같은 이름의 파일이 main 레포에도 생길 수 있다.
+**작업 위치:** 모든 경로는 워크트리 `.claude/worktrees/interview-explore-decompose` 기준이다(브랜치 `feature/interview-explore-decompose`). subagent 에게는 이 절대경로를 못 박아 넘긴다 — 같은 이름의 파일이 main 레포에도 생길 수 있다.
 
 **코드는 미리 돌려 봤다.** Task 2 · 3 · 4 의 스크립트 · 테스트 · 로드맵 · 조립기는 2026-10-11 에 이 레포 사본에서 실행해 확인한 그대로다: `test_bundle_coverage.sh` 22/22 · `test_roadmap_status.sh` 67/67 · 실데이터 절 11/11, 실제 레포 git 에서 P1 · P2 머지됨 판정 확인. 리뷰어에게는 「계획이 쓴 코드」라고 밝혀 덜 검사받지 않게 한다.
 

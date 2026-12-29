@@ -381,7 +381,7 @@ user_sourced_items:
     ## 원문
     ~~~
     지휘 로드맵에서 앞에서 쌓은 컨텍스트나 내 지시 의도가 각 E에 잘 링크가 안되는게 있는지 활용 안되거나 망각되는경우가 있음 아래가 내가 지적해서 고친 사례임, 특히 brainstorming 진입 시 더 못보는거 같음 아래 로드맵과 그 지휘 히스토리를 봐봐
-    /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/artifact-dashboard/docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md
+    docs/superpowers/roadmaps/2026-12-06-artifact-dashboard-brief/roadmap.md
     ~~~
     
     ## 문답

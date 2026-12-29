@@ -12,7 +12,7 @@ PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 
-S45="$(awk '$0 == "### Step 4.5 — Surface the verdict" {f=1; next} f && /^#{2,3} /{exit} f' "$SKILL")"
+S45="$(awk '$0 == "### Step 4.5 — Surface the verdict" {f=1; next} f && /^###? /{exit} f' "$SKILL")"
 [ -n "$S45" ] && ok "Step 4.5 창을 찾았다" || no "Step 4.5 창이 없다 — 아래가 공허하다"
 BLOCK="$(printf '%s\n' "$S45" | grep '^- `### 막는 지적` — ')"
 SUGG="$(printf '%s\n' "$S45" | grep '^- `### 제안` — ')"

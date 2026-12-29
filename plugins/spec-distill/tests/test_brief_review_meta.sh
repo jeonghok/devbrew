@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Spec B T15·T18·T31·E10 — README Law 2 항목 · 끄기 스위치 서술 · 훅 무증가 · 정규화 구현 · 이빨 없는 체크.
-# AC19(Law 2 항목) · AC22a(등록된 훅은 하나) · AC11(구현이 NFC) · AC22c(이빨 없는 체크 0)
+# Spec B T15·T18·T31·E10 — README 분리 리뷰 항목 · 끄기 스위치 서술 · 훅 무증가 · 정규화 구현 · 이빨 없는 체크.
+# AC19(분리 리뷰 항목) · AC22a(등록된 훅은 하나) · AC11(구현이 NFC) · AC22c(이빨 없는 체크 0)
 # Run: bash plugins/spec-distill/tests/test_brief_review_meta.sh
 set -u -o pipefail
 
@@ -12,10 +12,11 @@ HOOKS="$SD/hooks"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 section() { awk -v pat="$1" '$0 ~ pat {inw=1; next} inw && /^## / {exit} inw' "$2"; }
 
-# --- T15 / AC19 : Principles Instantiated 의 Law 2 항목 ---------------------
+# --- T15 / AC19 : Principles Instantiated 의 분리 리뷰 항목 ---------------------
 PRIN="$(section '^## Principles Instantiated' "$RM")"
 KS="$(section '^## 끄는 법' "$RM")"
-grep -qF 'Law 2' <<<"$PRIN" && ok "T15: Principles Instantiated에 Law 2" || no "T15: Law 2 항목 부재"
+# 줄머리로 묶는다 — 소제목 「### 분리 리뷰와 게이트」 만으로 만족되지 않게.
+grep -qE '^- \*\*분리 리뷰' <<<"$PRIN" && ok "T15: Principles Instantiated에 분리 리뷰 항목" || no "T15: 분리 리뷰 항목 부재"
 
 # codex kill switch가 두 엔진 자리까지 문서화됐는가 (design-doc 경로만 적혀 있었다).
 # 3.1.0 에서 brief 자리의 codex 호출이 옛 파이프라인의 세 지점에서 엔진 라운드마다 도는
@@ -70,16 +71,7 @@ grep -qF 'unicodedata.normalize("NFC"' "$SD/scripts/check_verbatim_coverage.py" 
   && ok "T31: 구현이 NFC를 쓴다" || no "T31: 구현이 NFC가 아니다 (문서-코드 drift)"
 
 # --- E10 : 신규 결정론 체크가 이빨 없는 의례를 도입하지 않았는가 -------------
-# skills/reviewing-brief/SKILL.md:359는 이 패턴을 이름으로 지목해 "넣지 않는다"고
-# 기각하는 서술이다 — 원래 assertion(단일 grep)은 그 문장 자체와 매치해 항상 FAIL하는
-# 오탐이었다(문서가 안티패턴을 *기술*하는 것과 실제로 *도입*하는 것을 구분 못 함).
-# 같은 줄에 부정 문맥이 있으면 서술로 보고 제외한다 — 단 "않습니다"는 제외 목록에
-# 넣지 않는다: 그건 일반 한국어 부정 종결어미일 뿐 안티패턴을 "기각한다"는 표지가
-# 아니다("리뷰 라운드 기록이 존재하지 않습니다"처럼 정확히 그 안티패턴을 실행하는
-# 에러 메시지에도 등장해, 그렇게 두면 진짜 도입을 놓친다). 관행 자체를
-# 부정하는 어구(넣지 않/도입하지 않)만 남긴다 — 검사 대상 자신이 그 어구까지 함께
-# 조작하지 않는 한 통과 조건을 못 바꾼다는 뜻은 아니다(§6.3의 T-lock 계열과 같은
-# 한계). 분류 정확성은 V8(사람) 몫 — 기계는 열거만 본다.
+# 「리뷰 라운드 기록이 있는가 · 존재」 는 기록의 있고 없음만 묻는 확인이라 아무것도 막지 못한다. 그 말이 한 줄도 없어야 한다.
 # `$SD/references` (플러그인 레벨 공유 계약) 도 스캔 루트다 — skills/ 밖이라
 # 앞 판본의 두 루트로는 안 닿았다. 부재 스캔의 코퍼스는 줄어도 RED 가 되지 않는다.
 #
@@ -95,9 +87,8 @@ for _r in "${E10_ROOTS[@]}"; do
     && ok "AC22c: 스캔 루트 실재 — ${_r#"$REPO_ROOT/"}" \
     || no "AC22c: 스캔 루트 '${_r#"$REPO_ROOT/"}' 부재 — grep -r 이 그 코퍼스를 조용히 건너뛴다(stderr 는 삼켜진다)"
 done
-E10_HITS="$(grep -rnE '리뷰 라운드 기록이 (있는가|존재)' "${E10_ROOTS[@]}" 2>/dev/null \
-  | grep -vE '넣지 않|도입하지 않')"
+E10_HITS="$(grep -rnE '리뷰 라운드 기록이 (있는가|존재)' "${E10_ROOTS[@]}" 2>/dev/null)"
 [[ -z "$E10_HITS" ]] \
-  && ok "AC22c: 이빨 없는 기록 검사 부재(서술 언급 제외)" \
+  && ok "AC22c: 이빨 없는 기록 검사 부재" \
   || no "AC22c: 이빨 없는 '리뷰 라운드 기록' 검사가 도입됐다: ${E10_HITS}"
 finish

@@ -229,7 +229,7 @@ trivia escape 는 Law 1 의 escape 라 사라지면 안 되는지 확인), 이�
 > ```
 >
 > 참고 (finding 아님 — 층 1 의 뺄셈 기준에 들지 않는 사실 정확성 관찰):
-> - 초안은 「v10 은 이미 brainstorming 직전」이라고 쓴다. 그런데 메모리 /Users/jeonghokim/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/project_qg_v10_rebuild.md 22행에는 「2026-10-08 설계 커밋 ce4562b6 … OQ19~30 전부 닫힘 … 다음=reviewing-spec → writing-plans」라고 적혀 있다. 이게 맞다면 v10 설계는 이미 섰고, 「넷째」(규칙이 v10 설계보다 먼저 서야 한다)의 순서 문제는 초안이 그린 것보다 이미 더 진행된 상태다. 「넷째」는 열린 질문으로 남아 있어 닫힘은 아니다. 다만 하류가 이 단정을 그대로 믿으면 잘못 판단한다. 설계 파일 docs/superpowers/specs/2026-10-08-qg-v10-rebuild-design.md 는 현재 checkout(/Users/jeonghokim/Downloads/devbrew 및 이 워크트리)에서 찾지 못해 직접 확인하지 못했다. 다른 브랜치에 있을 수 있다.
+> - 초안은 「v10 은 이미 brainstorming 직전」이라고 쓴다. 그런데 메모리 ~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/project_qg_v10_rebuild.md 22행에는 「2026-10-08 설계 커밋 ce4562b6 … OQ19~30 전부 닫힘 … 다음=reviewing-spec → writing-plans」라고 적혀 있다. 이게 맞다면 v10 설계는 이미 섰고, 「넷째」(규칙이 v10 설계보다 먼저 서야 한다)의 순서 문제는 초안이 그린 것보다 이미 더 진행된 상태다. 「넷째」는 열린 질문으로 남아 있어 닫힘은 아니다. 다만 하류가 이 단정을 그대로 믿으면 잘못 판단한다. 설계 파일 docs/superpowers/specs/2026-10-08-qg-v10-rebuild-design.md 는 현재 checkout(<레포 루트> 및 이 워크트리)에서 찾지 못해 직접 확인하지 못했다. 다른 브랜치에 있을 수 있다.
 > - 「게시를 `/qg` 로 합치기로 정했고, `/qg critique` 는 그 범위 밖에 두었다」는 ground truth(질문 문구 「/qg-publish 제거 확정」)보다 자세한 배경이다. 이 작업의 요구로 쓰이지는 않아 finding 으로 올리지 않았다. 출처는 확인하지 못했다.
 
 ### 라운드 1 — codex

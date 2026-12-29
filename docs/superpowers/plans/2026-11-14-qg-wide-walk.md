@@ -50,7 +50,7 @@
 - **새 셸 테스트는 만들지 않는다.** 있는 `tests/test_intent_critic_wiring.sh` 에 더한다.
 - **판 올림.** Task 10 에서 한 번. R1 머지 뒤 판이 `14.9.0` 이면 `14.10.0`. 다르면 그 다음 minor.
 - **전체 스위트.** 과제 구현자는 돌리지 않는다 — 고친 파일을 덮는 테스트만 돈다. 전체는 Task 10 에서 공유 잠금으로만(worktree 루트에서):
-  `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner r2-impl --wait 5400 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner r2-impl --wait 5400 -- bash -c 'bash tools/suite/run-all.sh'`
   잠금을 못 잡으면 주인과 잡은 시각을 보고한다. worktree 에서는 `TestCrossResolverAdvisory` 가 기존 실패로 뜬다 — 기준 커밋에서도 같은지 확인한다.
 - **하위 agent 에게 보내는 글.** 위 잠금 줄 · 금지 목록 · 지휘자가 준 TMPDIR 을 그대로 싣는다. 계획이 쓴 테스트 코드(plan-mandated)도 리뷰 대상이라고 적는다.
 
@@ -1038,7 +1038,7 @@ git commit -m "docs(qg): 넓게 보는 조언자 README · 판 14.10.0"   # 트�
 
 - [ ] **Step 2: 보고를 git 이 추적하지 않는 파일에 적는다**
 
-경로: `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r2-ac-report.md`(셸로 쓴다).
+경로: `.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r2-ac-report.md`(셸로 쓴다).
 
 - [ ] **Step 3: 미룸을 올린다**
 
@@ -1046,7 +1046,7 @@ git commit -m "docs(qg): 넓게 보는 조언자 README · 판 14.10.0"   # 트�
 
 - [ ] **Step 4: PR 을 만들기 전에 묶음 검사를 돌려 경고를 사용자에게 보인다**
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/check_bundle_coverage.py --impl <worktree 루트>/docs/superpowers/specs/2026-11-14-qg-wide-walk-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r2-ac-report.md`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/check_bundle_coverage.py --impl <worktree 루트>/docs/superpowers/specs/2026-11-14-qg-wide-walk-design.md .claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r2-ac-report.md`
 Expected: 출력 전부를 사용자에게 보인다(경고가 있으면 그대로).
 
 ## AC 대조

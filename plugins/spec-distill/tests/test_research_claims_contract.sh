@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/references/research-claims.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/agents/steelman-builder.md
 #
-# 조사 주장 계약이 **경로가 아니라 내용으로** 네 dispatch 에 배달되는가, 그리고 정본과 사본이
+# 조사 주장 계약이 **경로가 아니라 내용으로** 조사 dispatch 마다 배달되는가, 그리고 정본과 사본이
 # 갈라지지 않는가. 설치본에서 계약 파일은 플러그인 캐시(사용자 cwd 밖)에 있어 subagent 의 Read 가
 # 권한 거부되고, 그러면 agent 는 계약 없이 판정하면서 orchestrator 는 그것을 모른다.
 # 구조는 형제 `test_dispatch_profile_inline.sh` 를 상속한다(같은 문제를 이미 네 축으로 잰다).
 #
 #   A  SKILL.md `## 조사 주장 계약` 절 산문(펜스 밖)에 body-unique 문구
-#   B  양의 짝 — 슬롯 `<claims_contract>${CLAIMS_CONTRACT}</claims_contract>` 가 SKILL.md 2 · steelman.md 1
+#   B  양의 짝 — 슬롯 `<claims_contract>${CLAIMS_CONTRACT}</claims_contract>` 가 SKILL.md 와 steelman.md 의 조사 dispatch 마다 있다
 #   C  `claims-contract` 마커 사이 펜스가 그 절 안에 있고 `cat "$CLAIMS"` 를 부르며 실패 분기가
 #      「dispatch 하지 않는다」를 말하고 rc 1 로 끝난다
 #   X  그 펜스를 차가운 셸에서 실행 — 실제 루트면 stdout 이 계약 내용(rc 0), 계약 없는 루트면 rc 1 + 빈 stdout
@@ -86,7 +86,7 @@ fi
 assert_contains "$(prose_of "$SEC")" "$PHRASE" \
   "A: 절 산문이 \`\${CLAIMS_CONTRACT}\` 에 경로가 아니라 계약 파일의 내용을 싣는다고 말한다 (body-unique)"
 
-# A2 — `${OPEN_DECISIONS}` 렌더 형식(최종 리뷰 M-4). 세 dispatch 가 같은 슬롯을 싣는데 무엇을 어떤 모양으로
+# A2 — `${OPEN_DECISIONS}` 렌더 형식(최종 리뷰 M-4). 조사 dispatch 들이 같은 슬롯을 싣는데 무엇을 어떤 모양으로
 #      싣는지 정한 자리가 없으면 해결된 결정까지 실리거나(장치가 닫힌 결정에 `decides` 를 단다) id 없는
 #      문장이 실린다. 열린 것만 · id 형식을 한 리터럴로 문다(`resolved` 로 바꾸면 사라진다). 평탄화해 재줄바꿈에 관용.
 assert_contains "$(prose_of "$SEC" | tr '\n' ' ' | tr -s ' ')" '`${OPEN_DECISIONS}` 에는 `open_decisions[]` 중 `status: open` 인 것만 한 줄에 하나씩 `OQ<n>: <한 줄>` 로 싣는다' \

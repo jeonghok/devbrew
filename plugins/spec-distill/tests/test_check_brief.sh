@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check_brief.py gate (2파일 계약) — payload 8섹션 + audit 7섹션.
-# T1/T2  — 각 섹션 제거 시 red (payload 8 / audit 앞 다섯 — §6 은 U2-T2), 런타임 생성 픽스처.
+# T1/T2  — 각 섹션 제거 시 red (payload 8 / audit §6 밖의 여섯 — §6 은 U2-T2), 런타임 생성 픽스처.
 # T7     — audit_file 부재 / traversal / 파일 부재 → red ×3 (fail-closed, AC9).
 # T13    — Coverage Ledger가 audit에 없으면 red (AC10).
 # T15    — 정상 쌍은 green (happy-path 스모크).
@@ -73,8 +73,8 @@ PY
   fi
 done
 
-# T2: audit 5섹션을 각각 제거 → red ×5
-for hdr in "1. Coverage Ledger" "2. Budget" "3. Steelman 원문" "4. 게이트 실행 기록" "5. 프로세스 로그"; do
+# T2: audit 섹션을 각각 제거 → red (§6 은 U2-T2 가 본다)
+for hdr in "1. Coverage Ledger" "2. Budget" "3. Steelman 원문" "4. 게이트 실행 기록" "5. 프로세스 로그" "7. 확산 원자료"; do
   cp "$FX/interview-brief-valid.md" "$TMPD/p.md"
   cp "$FX/interview-brief-valid.audit.md" "$TMPD/p.audit.md"
   sed -i.bak 's|^audit_file:.*|audit_file: p.audit.md|' "$TMPD/p.md"; rm -f "$TMPD/p.md.bak"
@@ -366,7 +366,7 @@ out="$(python3 "$SCRIPT" gate "$FX/interview-brief-borrowed-audit.md" 2>/dev/nul
   && ok "R9: 남의 audit 채택 → red (이름 유도, 같은 세션이어도)" \
   || no "R9: 같은 세션의 남의 audit을 채택해 Coverage Ledger를 상속했다"
 
-# R10: web 킬 스위치가 verdict를 뒤집으면 **말해야** 한다 (CLAUDE.md loud-degradation).
+# R10: web 킬 스위치가 verdict를 뒤집으면 **말해야** 한다.
 # 같은 brief가 web ON에서 red, OFF에서 green이 되는데 stdout·stderr 어디에도 흔적이 없었다 —
 # 이전 세션의 export가 셸에 남아 있으면 이후 모든 brief가 이유 없이 통과한다. 두 방향을 다
 # 확인해야 이빨이 있다: 켜져 있을 때 나오고, **꺼져 있을 때는 안 나온다**(negative half —
@@ -1083,7 +1083,7 @@ n1c_rc=$?
   && ok "N1c(양성): 케이스 생성기가 정상 종료했다 (rc=0)" \
   || no "N1c(양성): 케이스 생성기가 rc=$n1c_rc 로 죽었다 — 아래 N1c 단언은 무의미하다: $(tr '\n' ' ' < "$N1C_ERR" | tail -c 200)"
 rm -f "$N1C_ERR"
-# 행 수는 **리터럴 8** 이다 (축 4값 × {armed, 중화}). 생성기에서 유도하면 CASES 가 빈
+# 행 수는 **리터럴 12** 다 ((시작 4값 + 종결 2값) × {armed, 중화}). 생성기에서 유도하면 CASES 가 빈
 # 목록이 되는 변형에서 `0 == 0` 으로 다시 공허해진다 — 피검자에서 기대값을 끌어오는 실패형.
 n1c_rows="$(grep -cE '^n1c-' <<<"$N1C_MANIFEST" || true)"
 [[ "$n1c_rows" -eq 12 ]] \
@@ -1625,7 +1625,7 @@ cp "$FXV" "$TMPD/z.md"; cp "${FXV%.md}.audit.md" "$TMPD/z.audit.md"
 sed -i.bak 's|^audit_file:.*|audit_file: z.audit.md|' "$TMPD/z.md"; rm -f "$TMPD/z.md.bak"
 # audit 의 payload: 역참조도 새 파일명으로 맞춘다 — audit_pairing_errors 가 이 필드를
 # payload 파일명과 대조하므로, 리네임만 하고 이 필드를 안 고치면 RC 제거와 무관한
-# 「다른 인터뷰의 audit」 red 가 먼저 뜬다(리포의 기존 관습 — :492·:1125·:1144·:1415 와 동형).
+# 「다른 인터뷰의 audit」 red 가 먼저 뜬다(이 파일에서 쌍의 이름을 바꾸는 다른 케이스와 같다).
 sed -i.bak 's|^payload:.*|payload: z.md|' "$TMPD/z.audit.md"; rm -f "$TMPD/z.audit.md.bak"
 python3 - "$TMPD/z.md" "$TMPD/z.audit.md" <<'PYX'
 import re, sys, pathlib
@@ -3179,7 +3179,7 @@ for key in "floor:landscape" "floor:root_problem" "derived:rendering-strategy"; 
   skip_fail "sk_fl${skn}" "${key} 근거(건너뜀) + 「맹점 조사」 줄" 1 "${key} evidence cites no S<N> anchor"
 done
 
-# (6) 나눈 일 — 판독은 끝내기 커밋 펜스의 awk 와 같다: `## 7.` 절 안에서 앞 공백 · `- ` · 백틱을 뗀 줄이 `분해됨 — ` 로 시작.
+# (6) 나눈 일 — 판독은 로드맵 잡기의 PR 펜스의 awk 와 같은 줄을 고른다: `## 7.` 절 안에서 앞의 빈칸 · 탭과 `- ` · 백틱을 뗀 줄이 `분해됨 — ` 로 시작.
 # 양의 짝: 나눈 일이어도 건너뜀 줄이 없으면 통과한다.
 ac3_pair sk_split; skip_edit sk_split "p7=${SKROAD}"
 skip_pass sk_split "나눈 일 + 건너뜀 줄 없음"
@@ -3270,4 +3270,59 @@ skip_run tpl
 { [[ $rc -eq 0 && "$nadv" == "0" ]]; } \
   && ok "F4/건너뜀: 채운 출하 템플릿 쌍은 건너뜀 advisory 없이 통과한다(설명 산문은 판정에 참여하지 않는다)" \
   || { no "F4/건너뜀: 출하 템플릿이 건너뜀으로 읽혔거나 red 다 (rc=${rc} · 건너뜀 advisory ${nadv}줄)"; printf '    %s\n' "$out"; }
+# --- AC3(글): SKILL.md · 틀이 적으라는 글자를 그대로 넣은 brief 가 게이트를 통과한다 ----------------
+# 글자는 여기 다시 적지 않고 뽑는다. 뽑힌 것이 없으면 실패다.
+ci_skill="$REPO_ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
+
+# 일찍 끝낸 근거 — 「나가는 문」 절의 근거 글에서 <n> 을 정상 쌍에 있는 발화 번호(2)로 바꿔 원장 근거 칸에 넣는다.
+exit_sec="$(awk '/^### 나가는 문은/{f=1;print;next} /^##/{f=0} f' "$ci_skill")"
+pin="$(grep -oE '`사용자-승인 박제\([^`]*`' <<<"$exit_sec" | head -n 1 | tr -d '`')"
+if [[ -z "$pin" ]]; then
+  no "AC3(글): SKILL.md 「나가는 문」 절에서 「사용자-승인 박제(…)」 글자를 뽑지 못했다"
+else
+  ph='<n>'
+  ac3_pair w_pin; skip_edit w_pin "row=floor:open_questions=${pin//$ph/2}"
+  out="$(ac3_gate w_pin)"; rc=$?
+  [[ $rc -eq 0 ]] && ok "AC3(글): SKILL.md 의 일찍 끝낸 근거 글자가 게이트를 통과" \
+    || { no "AC3(글): SKILL.md 의 일찍 끝낸 근거 글자(${pin})가 red"; printf '    %s\n' "$out"; }
+fi
+ac3_pair w_pin_neg; skip_edit w_pin_neg 'row=floor:open_questions=사용자-승인 박제(@사용자 종료 요청) — §Open Questions 참조'
+out="$(ac3_gate w_pin_neg)"; rc=$?
+{ [[ $rc -ne 0 ]] && grep -q 'floor:open_questions evidence cites no S' <<<"$out"; } \
+  && ok "AC3(글): 번호 없는 「@사용자 종료 요청」 근거 → red" || no "AC3(글): 번호 없는 근거가 통과했거나 사유가 다르다"
+
+# 조사 agent 부재 — SKILL.md 가 적으라는 줄을 그대로 audit §2 의 mapper 줄 자리에 넣는다(<이유> 만 채운다).
+for why in '<이유>' '계약 배달 실패'; do
+  ml="$(grep -oE "\`(- )?coverage-mapper 0 \\(unavailable: ${why}\\)\`" "$ci_skill" | head -n 1 | tr -d '`')"
+  if [[ -z "$ml" ]]; then
+    no "AC3(글): SKILL.md 에서 「coverage-mapper 0 (unavailable: ${why})」 글자를 뽑지 못했다"; continue
+  fi
+  ph='<이유>'; st=w_map; [[ "$why" == "$ph" ]] || st=w_map_claims
+  mapper_swap "$st" "${ml//$ph/Agent 도구 부재}"$'\n'"${SATOK}"
+  out="$(ac3_gate "$st")"; rc=$?
+  [[ $rc -eq 0 ]] && ok "AC3(글): SKILL.md 의 조사 agent 부재 줄(${why})이 게이트를 통과" \
+    || { no "AC3(글): SKILL.md 의 조사 agent 부재 줄(${ml})이 red"; printf '    %s\n' "$out"; }
+  mapper_swap "${st}_neg" "${ml%% (unavailable*}"$'\n'"${SATOK}"
+  out="$(ac3_gate "${st}_neg")"; rc=$?
+  { [[ $rc -ne 0 ]] && grep -qF 'coverage-mapper 0 without unavailable reason' <<<"$out"; } \
+    && ok "AC3(글): 같은 줄에서 이유를 뗀 coverage-mapper 0 → red (${why})" \
+    || { no "AC3(글): 이유를 뗀 줄이 통과했거나 사유가 다르다 (${why})"; printf '    %s\n' "$out"; }
+done
+
+# 틀의 이름 — brief 틀의 audit_file: 와 audit 틀의 payload: 에 <줄기> 를 채운 이름의 쌍이 옛 · 새 꼴 모두 통과한다.
+tpl_af="$(sed -n 's/^audit_file:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$REPO_ROOT/plugins/spec-distill/templates/interview-brief-template.md" | head -n 1)"
+tpl_pl="$(sed -n 's/^payload:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$REPO_ROOT/plugins/spec-distill/templates/interview-audit-template.md" | head -n 1)"
+ph='<줄기>'
+if [[ "$tpl_af" != *"$ph"* || "$tpl_pl" != *"$ph"* ]]; then
+  no "AC3(글): 틀의 audit_file: 「${tpl_af}」 · payload: 「${tpl_pl}」 에 <줄기> 자리표가 없다"
+fi
+for stem in 2026-01-01-x-interview 2026-01-01-x-context; do
+  af="${tpl_af//$ph/$stem}"; pl="${tpl_pl//$ph/$stem}"
+  rm -rf "$TMPD/w_tpl"; mkdir "$TMPD/w_tpl" || exit 1
+  sed "s|^audit_file:.*|audit_file: ${af}|" "$FX/interview-brief-valid.md" > "$TMPD/w_tpl/${stem}.md"
+  sed "s|^payload:.*|payload: ${pl}|" "$FX/interview-brief-valid.audit.md" > "$TMPD/w_tpl/${af}"
+  out="$(python3 "$SCRIPT" gate "$TMPD/w_tpl/${stem}.md" 2>/dev/null)"; rc=$?
+  [[ $rc -eq 0 ]] && ok "AC3(글): 틀의 이름 꼴에 줄기 ${stem} 를 채운 쌍이 통과" \
+    || { no "AC3(글): 틀의 이름 꼴에 줄기 ${stem} 를 채운 쌍이 red"; printf '    %s\n' "$out"; }
+done
 finish

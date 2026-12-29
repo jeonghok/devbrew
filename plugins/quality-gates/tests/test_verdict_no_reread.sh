@@ -17,7 +17,8 @@ REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 README="$PLUGIN_ROOT/README.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
 FENCE_PY="$PLUGIN_ROOT/tests/lib/verdict_fence.py"
-SHELLS="bash"; command -v zsh >/dev/null 2>&1 && SHELLS="bash zsh"
+SHELLS="bash"
+if command -v zsh >/dev/null 2>&1; then SHELLS="bash zsh"; else echo "  SKIP: 판정 펜스(zsh) — zsh 가 없다"; fi
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패" >&2; exit 1; }
 trap 'rm -rf "$T"' EXIT

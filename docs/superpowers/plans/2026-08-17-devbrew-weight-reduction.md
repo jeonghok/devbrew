@@ -192,7 +192,7 @@ Conventional Commits (`<type>(<scope>): <description>`). 브랜치는 `main`에�
 - [ ] **Step 1: 스크래치 디렉토리와 변수 준비**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(mktemp -d -t devbrew-weight-XXXXXX)" || exit 1
 echo "SCRATCH=$SCRATCH"
 echo "$SCRATCH" > .git/devbrew-weight-scratch   # Bash 도구는 호출마다 새 셸이라 변수가 소멸한다
@@ -203,7 +203,7 @@ echo "$SCRATCH" > .git/devbrew-weight-scratch   # Bash 도구는 호출마다 �
 - [ ] **Step 2: 셸 테스트 기준선 실행**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 : > "$SCRATCH/baseline-shell.txt"
 TO=""; command -v timeout >/dev/null && TO="timeout 120"
@@ -225,7 +225,7 @@ Expected: 152개 중 실행비트가 있는 137개가 실행된다. RED 개수�
 - [ ] **Step 3: 파이썬 테스트 기준선 실행**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
@@ -296,7 +296,7 @@ git commit -m "docs(plan): PR1 기준선 — 선재 RED 집합 캡처"
 PR1이 `main`에 머지된 직후 그 SHA를 기록한다. (PR1 진행 중이면 현재 브랜치 HEAD를 잠정으로 쓰고, 머지 후 이 줄을 갱신한다.)
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git rev-parse HEAD
 git ls-tree -r --name-only HEAD | wc -l
 ```
@@ -306,7 +306,7 @@ git ls-tree -r --name-only HEAD | wc -l
 - [ ] **Step 2: census 세 축 실행**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 # 부록 A의 세 스크립트를 $SCRATCH 에 작성한 뒤:
 python3 "$SCRATCH/census.py"  > "$SCRATCH/census-files.md"
@@ -400,7 +400,7 @@ wc -l "$SCRATCH"/census-*.md
 - [ ] **Step 4b: 원장을 스스로 검사한다 — "비어 있지 않다"로는 부족하다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 CENSUS=docs/superpowers/plans/2026-08-17-devbrew-weight-reduction-census.md
 
 # ① 조치란이 비었거나 "조치 없음" 인 진짜/부분 사본 행 → 0 (필요조건)
@@ -471,7 +471,7 @@ git commit -m "docs(plan): census 모집단 SHA 고정 + 분류 원장"
 - [ ] **Step 1: 프로브 플러그인을 만든다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 P="$SCRATCH/symlink-probe/symprobe"
 mkdir -p "$P/scripts" "$SCRATCH/symlink-probe/real"
@@ -495,7 +495,7 @@ ls -l "$P/scripts/"
 - [ ] **Step 2: `--plugin-dir`로 로드해 링크가 따라가는지 잰다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 claude -p --plugin-dir "$SCRATCH/symlink-probe/symprobe" \
   'Run the bash command `bash "${CLAUDE_PLUGIN_ROOT}/scripts/linked.sh"` and report its exact stdout, or the exact error if it fails.' 2>&1 | tail -20
@@ -521,7 +521,7 @@ Expected(기각이 뒤집힌다면): `SYMLINK_TARGET_REACHED`.
 - [ ] **Step 4: 프로브 정리 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 rm -rf "$SCRATCH/symlink-probe"
 git add docs/superpowers/specs/2026-08-16-devbrew-weight-reduction-design.md
@@ -562,7 +562,7 @@ plugins/spec-distill/tests/test_session_id_resolution.sh
 - [ ] **Step 1: 실행비트를 주기 전에 각각을 한 번 돌려 본다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 : > "$SCRATCH/nonexec-probe.txt"
 for f in $(git ls-files 'plugins/spec-distill/tests/*.sh'); do
@@ -583,7 +583,7 @@ Task 1의 baseline 문서 "선재 RED 목록"에 이 결과를 합친다. **이 
 - [ ] **Step 3: 14개(헬퍼 제외)에 실행비트 부여**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git ls-files 'plugins/spec-distill/tests/test_*.sh' | while IFS= read -r f; do
   [ -x "$f" ] || { chmod +x "$f"; echo "chmod +x $f"; }
 done
@@ -715,7 +715,7 @@ chmod +x plugins/quality-gates/tests/test_guards_declaration_mapping.sh
 - [ ] **Step 2: 실패를 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_guards_declaration_mapping.sh
 ```
 
@@ -801,7 +801,7 @@ fi
 - [ ] **Step 4: 테스트가 통과하는지 + 기존 계약이 안 깨졌는지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_guards_declaration_mapping.sh
 echo "--- 기존 계약: --total 은 정수 한 줄 ---"
 bash plugins/quality-gates/scripts/compute-test-scope-candidates.sh --total
@@ -959,7 +959,7 @@ chmod +x plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh
 - [ ] **Step 2: 지금 상태에서 돌려 vacuous가 아닌지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh
 ```
 
@@ -996,7 +996,7 @@ early exit 를 넣는다 (두 줄):
 확인:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # ① 선언이 인식된다
 bash plugins/quality-gates/scripts/compute-test-scope-candidates.sh --emit-guards \
   | grep -c 'test_guards_declaration_mapping\.sh'
@@ -1168,7 +1168,7 @@ chmod +x plugins/plugin-audit/scripts/tests/test_run_own_tests_accumulate.sh
 - [ ] **Step 2: 실패를 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/plugin-audit/scripts/tests/test_run_own_tests_accumulate.sh
 ```
 
@@ -1265,7 +1265,7 @@ exit 0
 - [ ] **Step 4: 테스트 통과 + 기존 계약 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 bash plugins/plugin-audit/scripts/tests/test_run_own_tests_accumulate.sh
 echo "--- 기존 plugin-audit 테스트 ---"
@@ -1281,7 +1281,7 @@ Expected: 새 테스트 PASS · 기존 파이썬 스위트가 Task 1 기준선�
 - [ ] **Step 5: 실제 경로로 한 번 재본다 (설계 §14의 두 행)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 claude -p --plugin-dir "$PWD/plugins/plugin-audit" \
   '/plugin-audit:plugin-audit plugins/project-init 의 own_tests 블록만 그대로 보여줘.' 2>&1 | grep -A3 own_tests
 ```
@@ -1293,7 +1293,7 @@ Expected: `ran: true`, `passed`·`total`이 **숫자**(이전에는 `null`). `pr
 - [ ] **Step 6: 커밋 (bump 없이)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/plugin-audit/
 git commit -m "fix(plugin-audit): run-own-tests 누산·카운트·셸 수집 — 0건을 ran=true로 보고하던 결함"
 ```
@@ -1313,7 +1313,7 @@ git commit -m "fix(plugin-audit): run-own-tests 누산·카운트·셸 수집 �
 | `spec-distill` | 0.26.0 | **0.26.1** | patch — 실행비트만, 동작 계약 무변경 |
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 - <<'PY'
 import json, pathlib
 for name, ver in (("quality-gates","3.2.0"), ("plugin-audit","0.4.0"), ("spec-distill","0.26.1")):
@@ -1379,7 +1379,7 @@ git commit -m "chore: PR1 버전 bump — qg 3.2.0 · plugin-audit 0.4.0 · spec
 내 열거를 믿지 않는다. 참조하는 쪽 코퍼스를 훑어 도출한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 # 살아 있는 소비자 = plugins/** 중 CHANGELOG 를 뺀 전부 (skill·agent·script·hook·test·README)
 git ls-files 'plugins/*' | grep -v 'CHANGELOG.md$' | while IFS= read -r c; do
@@ -1401,7 +1401,7 @@ Expected 〔plan 작성 시점 실측〕: 최소 다음 셋이 나온다 —
 파일 안이 아니라 git 이력을 본다. plan에는 완료 배너가 드물고 **체크박스는 아무도 채우지 않아** 전량이 미체크 `- [ ]`를 보유한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 : > "$SCRATCH/move-candidates.txt"
 ACTIVE='2026-08-16-devbrew-weight-reduction|2026-08-17-devbrew-weight-reduction'
@@ -1419,7 +1419,7 @@ echo "---"; grep -c '^MOVE' "$SCRATCH/move-candidates.txt"
 - [ ] **Step 3: 이동 + 매핑 기록**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 mkdir -p docs/archive/audits docs/archive/plans docs/archive/specs docs/archive/interview
 : > "$SCRATCH/moved-map.txt"
@@ -1443,7 +1443,7 @@ git status --short | head -20
 - [ ] **Step 4: 이동 전후 줄 수를 잰다 (§14 첫 행의 before/after)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "정본 트리 (archive 제외):"
 git ls-files | grep -v '^docs/archive/' | xargs wc -l 2>/dev/null | tail -1
 echo "옮긴 것:"
@@ -1495,7 +1495,7 @@ git commit -m "refactor(docs): 완료 산출물을 docs/archive/ 로 이동 (참
 > (Task 10 Step 3 의 판단과 같다).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 cut -f1 "$SCRATCH/moved-map.txt" > "$SCRATCH/olds.txt"
 # 1패스로 후보 파일만 먼저 좁힌다 (전수 쌍 grep 은 53×700 회라 수 분 걸린다)
@@ -1522,7 +1522,7 @@ Expected 〔2026-08-17 실측, Task 8 직후〕: 후보 **3파일** · triple **
 파일명 grep은 **같은 것을 다른 이름으로 부른 참조**를 놓친다. 디렉토리만 적은 곳, 부분 경로, 산문 서술을 따로 훑는다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # Step 1 과 같은 소비자 집합 — 여기만 좁으면 개념 별칭이 그 틈으로 빠져나간다
 git ls-files | grep -v '^docs/archive/' | grep -v 'CHANGELOG\.md$' | tr '\n' '\0' \
   | xargs -0 grep -n 'docs/audits/\|docs/superpowers/plans/\|docs/superpowers/specs/\|docs/superpowers/interview/' \
@@ -1546,7 +1546,7 @@ git ls-files | grep -v '^docs/archive/' | grep -v 'CHANGELOG\.md$' | tr '\n' '\0
 - [ ] **Step 3: 치환**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 cut -f1 "$SCRATCH/broken-refs.txt" | sort -u | while IFS= read -r c; do
   while IFS=$'\t' read -r file old new; do
@@ -1568,7 +1568,7 @@ done
 - [ ] **Step 4: fail-closed 확인 지점을 실제로 태운다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/plugin-audit/scripts/tests -t plugins/plugin-audit/scripts/tests 2>&1 | tail -5
 bash plugins/spec-distill/tests/test_brief_agents.sh 2>&1 | tail -3
@@ -1585,7 +1585,7 @@ bash plugins/spec-distill/tests/test_brief_agents.sh 2>&1 | tail -3
 > 안 고친 것보다 나쁘다. 재도출은 전체 경로 문자열만 보므로 이것을 **통과시킨다.**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 - <<'PY'
 import re, pathlib, subprocess
 files = subprocess.run(["git","ls-files"], capture_output=True, text=True).stdout.split()
@@ -1630,7 +1630,7 @@ git commit -m "fix(docs): 아카이브 이동에 따른 살아있는 참조 수�
 - [ ] **Step 1: `docs/audits/README.md` 인덱스 갱신**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 python3 - "$SCRATCH/moved-map.txt" <<'PY'
 import sys, pathlib
@@ -1666,7 +1666,7 @@ grep -c 'archive/audits' docs/audits/README.md
 - [ ] **Step 3: 역사 인용 스윕**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn 'docs/audits/[0-9]\|docs/superpowers/\(plans\|specs\|interview\)/[0-9]' \
   plugins/*/CHANGELOG.md plugins/*/README.md docs/philosophy/ docs/plugin-authoring.md 2>/dev/null \
   | grep -v 'docs/archive/'
@@ -1683,7 +1683,7 @@ grep -rn 'docs/audits/[0-9]\|docs/superpowers/\(plans\|specs\|interview\)/[0-9]'
 - [ ] **Step 4: 검증 — 깨진 경로 0**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 이 사이클이 깨뜨린 참조 (선행 결손은 세지 않는다) ==="
 BASE_REF=780ec1b   # 이 브랜치의 시작 커밋
 git ls-files | grep -v '^docs/archive/' | grep -v 'CHANGELOG\.md$' | tr '\n' '\0' \
@@ -1718,7 +1718,7 @@ Expected: **0건**.
 > 아래를 함께 돌린다 — 링크를 README 위치 기준으로 실제 해석해 존재를 확인한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 - <<'PY'
 import re, pathlib
 idx = pathlib.Path("docs/audits/README.md")
@@ -1742,7 +1742,7 @@ Expected: **0**. 이 검사는 링크 텍스트가 아니라 **괄호 안 대상
 - [ ] **Step 5: 전체 스위트 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/plugin-audit/scripts/tests -t plugins/plugin-audit/scripts/tests 2>&1 | tail -3
 git add -A
@@ -1772,7 +1772,7 @@ git commit -m "docs: 역사 인용 경로 정리 + CLAUDE.md 아카이브 포인
 - [ ] **Step 1: 디렉토리와 README**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 mkdir -p shared/codex shared/killswitch shared/gc shared/tests
 ```
 
@@ -1814,7 +1814,7 @@ mkdir -p shared/codex shared/killswitch shared/gc shared/tests
 - [ ] **Step 2: `.gitignore`에 걸리지 않는지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 touch shared/codex/.gitkeep shared/killswitch/.gitkeep shared/gc/.gitkeep shared/tests/.gitkeep
 git add shared/
 git ls-files shared/
@@ -1859,7 +1859,7 @@ git commit -m "feat(shared): 통합 정본을 둘 중립 위치 신설"
 - [ ] **Step 1: 이동 전 스냅샷**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 for d in plugins/project-init/hooks/tests plugins/plugin-audit/scripts/tests; do
@@ -1871,7 +1871,7 @@ done 2>&1 | tee "$SCRATCH/pre-move.txt"
 - [ ] **Step 2: 재앵커 대상을 세 축 전부에서 도출한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 축 1: parents[N] ==="
 grep -rn 'parents\[[0-9]\]' plugins/project-init/hooks/tests plugins/plugin-audit/scripts/tests 2>/dev/null
 echo; echo "=== 축 2: 셸 상대 경로 ==="
@@ -1890,7 +1890,7 @@ grep -rn 'hooks/tests\|scripts/tests' plugins/ CLAUDE.md docs/plugin-authoring.m
 - [ ] **Step 3: 이동**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git mv plugins/project-init/hooks/tests plugins/project-init/tests_from_hooks
 # 목적지 tests/ 가 이미 있으므로 파일 단위로 합친다 (충돌 없음을 설계가 확인)
 mkdir -p plugins/project-init/tests
@@ -1961,7 +1961,7 @@ Global Constraints 가 금지하는 형태다(하이픈 디렉토리명 → `Imp
 - [ ] **Step 5: 이동 후 스냅샷 + 기준선 대조**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 for d in plugins/project-init/tests plugins/plugin-audit/tests; do
@@ -1977,7 +1977,7 @@ Expected: 수집 수가 **같거나 늘어난다**(합쳐졌으므로). 줄면 �
 - [ ] **Step 6: 테스트 디렉토리 종류를 센다 (§14의 한 행)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git ls-files 'plugins/*' | grep -E '/tests?/' | grep -vE '/(fixtures|mocks|harness)/' \
   | sed -E 's|(plugins/[^/]+/.*tests)/.*|\1|' | sed -E 's|plugins/[^/]+/||' | sort -u
 ```
@@ -1987,7 +1987,7 @@ Expected: `tests` 한 줄. 〔before 실측〕 `tests` · `scripts/tests` · `ho
 - [ ] **Step 7: `/plugin-audit project-init` 재측정 — 기여 분리**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 claude -p --plugin-dir "$PWD/plugins/plugin-audit" \
   '/plugin-audit:plugin-audit plugins/project-init 의 own_tests 블록만 그대로 보여줘.' 2>&1 | grep -A3 own_tests
 ```
@@ -1997,7 +1997,7 @@ claude -p --plugin-dir "$PWD/plugins/plugin-audit" \
 - [ ] **Step 8: 버전 bump + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # plugins/project-init/plugin.json · plugins/plugin-audit/plugin.json 둘 다 patch bump
 git add -A
 git commit -m "refactor(project-init,plugin-audit): 테스트 위치를 plugins/<name>/tests/ 하나로"
@@ -2168,7 +2168,7 @@ chmod +x shared/tests/test_assert_behavior.sh
 - [ ] **Step 2: 실패를 확인한다 (`assert.sh`가 아직 없다)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash shared/tests/test_assert_behavior.sh
 ```
 
@@ -2298,7 +2298,7 @@ finish() {
 - [ ] **Step 4: 행동 락이 통과하는지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash shared/tests/test_assert_behavior.sh
 ```
 
@@ -2319,7 +2319,7 @@ Expected: PASS 전항목
 | 7 | `no()`의 **접두만** `  ✗ ` → `  NO: ` 로 바꾼다 (메시지는 그대로) | RED (접두 계약 감지 — 4번과 다르다: 4번은 출력을 **지우고**, 7번은 출력을 남긴 채 **모양만** 바꿔 `*"의도적 실패"*` 검사를 통과한다. 이 계획의 진단 grep 다섯 자리가 걸린 계약) |
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 cp shared/tests/assert.sh /tmp/assert.bak
 for m in 1 2 3 4 6 7; do
   cp /tmp/assert.bak shared/tests/assert.sh
@@ -2446,7 +2446,7 @@ git commit -m "feat(shared): 판정 헬퍼 정본 + 종료 행동 락"
 - [ ] **Step 1: 이관 전 파일별 assertion 호출 수를 잰다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 # 이관 전·후가 **같은 패턴**이어야 한다. 이관은 이름을 바꾸므로(pass→ok · check→assert_count_ge ·
 # ag→assert_file_grep · ng/assert_absent/assert_not_grep→assert_file_absent · assert_body_grep→assert_grep)
@@ -2500,7 +2500,7 @@ awk -F'\t' '{s+=$1} END {print "총 assertion 호출:", s}' "$SCRATCH/assert-cou
 > > 〔v3 가 **왜** 1 을 냈는지는 재현하지 못했다. round 5 브리핑은 43줄의 `\"` 이스케이프가 넘침을 일으켰다고 적었으나, 그 줄의 `{` 와 `}` 는 줄 안에서 균형이 맞아 **따옴표를 아예 안 보는 스캐너로도** 44줄에서 끝난다(네 변형 실측: 이스케이프 인식/무시 · 중첩 무시 · 따옴표 무시 — 전부 끝=44). 원인을 모르는 채로 두고, 대신 **재현 가능한 판독기와 그 두 검증**을 남긴다.〕
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 HELPERS='note|ok|no|pass|fail|bad|check|expect|ag|agf|ng|field|assert_eq|assert_contains|assert_not_contains|assert_grep|assert_not_grep|assert_body_grep|assert_absent'
 git ls-files 'plugins/*' | grep -E '(^|/)tests?/.*\.sh$' | grep -vE '/(fixtures|mocks|harness)/' \
   | while IFS= read -r f; do
@@ -2511,7 +2511,7 @@ git ls-files 'plugins/*' | grep -E '(^|/)tests?/.*\.sh$' | grep -vE '/(fixtures|
 **음의 짝 — 넓힌 목록이 실제로 더 잡았는가.** 넓혔는데 수가 그대로면 `HELPERS` 가 셸에 안 먹은 것이다(따옴표·`|` 이스케이프).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git ls-files 'plugins/*' | grep -E '(^|/)tests?/.*\.sh$' | grep -vE '/(fixtures|mocks|harness)/' \
   | while IFS= read -r f; do
       grep -qE '^[[:space:]]*(note|ok|no|pass|fail|assert_eq|assert_contains|assert_grep|field)\(\)' "$f" && echo "$f"
@@ -2630,7 +2630,7 @@ Expected: Task 1 기준선과 같은 결과 + `Total:` 줄의 개수가 이관 �
 이 축이 가장 조용하게 실패한다. 이관 후 **모든 `field` 호출의 첫 인자가 리터럴 키인지** 확인한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 첫 인자가 변수인 field 호출 (순서 뒤집기 누락 의심) ==="
 grep -rnE '\bfield(_line)? +"\$' plugins/*/tests/*.sh shared/tests/*.sh 2>/dev/null
 echo "=== (위 출력이 비어야 한다 — 첫 인자는 리터럴 키여야 한다) ==="
@@ -2663,7 +2663,7 @@ Expected: 비어 있지 않은 파일 목록이 나온다. 여기가 비면 위 
 1. 두 파일이 Step 2의 도출 목록에 들어 있는지 먼저 확인한다(좁은 패턴은 이 둘을 놓쳤다):
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -c 'persona' /tmp/t14-targets.txt   # 기대: 2
 ```
 
@@ -2678,7 +2678,7 @@ grep -c 'persona' /tmp/t14-targets.txt   # 기대: 2
 3. **공유 구간이 실제로 임계 아래로 내려갔는지 잰다.** "고쳤다"가 아니라 "재서 20줄 미만"이 완료 조건이다 — Task 35의 창(20줄)·정규화(공백줄 제거)와 같은 규칙을 쓴다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 - <<'PY'
 import pathlib, difflib
 pairs = [
@@ -2702,7 +2702,7 @@ Expected: 세 쌍 모두 `OK` (20줄 미만). 〔2026-08-17 이관 **전** 실�
 4. 두 파일을 돌려 판정 수가 이관 전과 같은지 본다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for f in plugins/quality-gates/tests/test_adversarial_persona.sh \
          plugins/quality-gates/tests/test_security_reviewer_persona.sh; do
   echo "=== $f"; bash "$f" | tail -3
@@ -2714,7 +2714,7 @@ Expected: 두 파일 모두 이관 전과 같은 판정 수, Fail 0.
 - [ ] **Step 5: 두 축 검증**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 # 축 1 — 수. **Step 1 이 저장한 바로 그 패턴을 읽어 쓴다** — 여기서 목록을 다시 타이핑하면
 # 두 집계가 서로 다른 것을 세고, 이관이 만든 이름 변경이 "감소"로 위장된다.
@@ -2738,7 +2738,7 @@ bash shared/tests/test_assert_behavior.sh | tail -3
 - [ ] **Step 6: 전량 재실행 + 기준선 대조**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 TO="timeout 120"; command -v timeout >/dev/null || TO="gtimeout 120"
 : > "$SCRATCH/after-3b-shell.txt"
@@ -2758,7 +2758,7 @@ Expected: 새 RED 0건
 - [ ] **Step 7: 버전 bump + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add -A
 git commit -m "refactor(tests): 판정 헬퍼를 shared/tests/assert.sh 하나로 — field 인자 순서 통일 포함"
 ```
@@ -2807,7 +2807,7 @@ git commit -m "refactor(tests): 판정 헬퍼를 shared/tests/assert.sh 하나�
 - [ ] **Step 1: 세 사본의 차이를 확정한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 diff plugins/plugin-audit/scripts/detect_codex.sh plugins/quality-gates/scripts/detect_codex.sh
 diff plugins/plugin-audit/scripts/detect_codex.sh plugins/spec-distill/scripts/detect_codex.sh
 ```
@@ -2822,7 +2822,7 @@ diff plugins/plugin-audit/scripts/detect_codex.sh plugins/spec-distill/scripts/d
 - [ ] **Step 2: 형제 설정 파일 3개를 만든다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 cat > plugins/quality-gates/scripts/codex-killswitch.conf <<'CONF'
 # detect_codex.sh 가 읽는 형제 설정. **사본이 아니다** — 플러그인마다 달라야 하는 값이다.
 #
@@ -2847,7 +2847,7 @@ grep -h CODEX_KILL_SWITCH_VAR plugins/*/scripts/codex-killswitch.conf
 - [ ] **Step 3: `.gitignore`에 안 걸리는지 + tracked 인지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/*/scripts/codex-killswitch.conf
 git ls-files 'plugins/*/scripts/codex-killswitch.conf'
 git check-ignore -v plugins/*/scripts/codex-killswitch.conf 2>&1 || echo "  (ignore 규칙에 안 걸림 — 정상)"
@@ -2929,7 +2929,7 @@ fi
 이후 `# 2. Recursion guard`부터 파일 끝까지는 `plugins/quality-gates/scripts/detect_codex.sh`에서 그대로 옮긴다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # (위 헤더+0·1절을 새로 쓰고, 2절 이후를 기존 파일에서 이어붙인다)
 sed -n '/^# 2\. Recursion guard/,$p' plugins/quality-gates/scripts/detect_codex.sh >> shared/codex/detect_codex.sh
 bash -n shared/codex/detect_codex.sh && echo "문법 OK"
@@ -2949,7 +2949,7 @@ Task 18 절 하단의 기록 참조.
 **경로 깊이 확인** — `plugins/<name>/scripts/detect_codex.sh`에서 `shared/codex/detect_codex.sh`까지: `scripts/` → `plugins/<name>/` → `plugins/` → 리포 루트, 세 단계. 상대 경로는 `../../../shared/codex/detect_codex.sh`.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in quality-gates spec-distill plugin-audit; do
   rm -f "plugins/$p/scripts/detect_codex.sh"
   ln -s ../../../shared/codex/detect_codex.sh "plugins/$p/scripts/detect_codex.sh"
@@ -3008,7 +3008,7 @@ Expected: 셋 다 `링크 ✓` · `정본 지목 ✓` · `형제 conf 조회 ✓
 - [ ] **Step 6: 기존 락이 GREEN인지 **먼저** 확인한다 (설계 §6.4)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_codex_copies_agree.sh 2>&1 | tail -20
 ```
 
@@ -3019,7 +3019,7 @@ Expected: **PASS**. 특히 층① kill switch 축의 9 assertion(자기 3 + 이�
 설정이 실리는지만 보고 부재 시 동작을 아무도 안 보면, fail-open으로 퇴화해도 모든 검사가 GREEN이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in quality-gates spec-distill plugin-audit; do
   c="plugins/$p/scripts/codex-killswitch.conf"
   mv "$c" "$c.bak"
@@ -3063,14 +3063,14 @@ Expected: 셋 다 `fail-closed ✓`
 **왜 필요한가** (설계 §16.1의 잔여 위험 2): 심볼릭 링크의 역참조는 이 리포에서 측정으로 확인됐지만 **비문서 동작**이다. 미래에 링크가 대상 없는 상태(dangling)로 배포되면 `detect_codex.sh` 자체가 없거나 실행되지 않는다. 그때 `DETECT_OUT`(감지기 출력)이 빈 문자열이 되는데, 지금 호출부가 그것을 파싱하면 **"codex CLI가 설치 안 됨"과 관찰상 구별되지 않는 `SKIPPED (reason: unknown)`으로 새어** codex가 조용히 실행을 멈춘다. 이 결함은 심볼릭 링크와 무관하게 지금도 이미 있다(감지기가 어떤 이유로든 실행에 실패하면 같은 일이 난다) — 이번에 겨냥해 닫는다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn 'detect_codex\.sh' plugins/*/skills/*/SKILL.md plugins/*/scripts/*.sh 2>/dev/null | grep -v tests
 ```
 
 각 호출 지점에서 `DETECT_OUT`(또는 그 등가) 파싱 로직을 확인한다 — 대개 `codex_available:`·`skip_reason:` 줄을 grep하는 형태다. **패턴**: 감지기 스크립트 실행 자체가 실패했거나(비-zero exit, 빈 stdout) 출력에 `codex_available:` 줄이 아예 없으면, 그것을 `skip_reason: unknown`(codex 가용성 판정이 실제로 `false`인 경우와 같은 문구)으로 뭉개지 말고 **다른 문구**(예: `skip_reason: detector_not_runnable`)로 구별해 낸다. 정확한 변수명·삽입 지점은 각 SKILL.md/스크립트의 기존 관례를 따른다 — **새 스크립트·훅·러너를 만들지 않는다**(C16). 기존 파일 안의 조건문 하나를 강화하는 수준으로 그친다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # 예: 감지기를 못 찾게 만들어 호출부가 구별해 내는지 확인 (검증 후 원복)
 for p in quality-gates spec-distill plugin-audit; do
   mv "plugins/$p/scripts/detect_codex.sh" "plugins/$p/scripts/detect_codex.sh.bak"
@@ -3087,7 +3087,7 @@ Expected: 감지기 부재 시 `skip_reason`이 `unknown`이 아니라 **감지�
 - [ ] **Step 10: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add shared/codex/detect_codex.sh plugins/*/scripts/detect_codex.sh \
         plugins/*/scripts/codex-killswitch.conf \
         plugins/quality-gates/tests/test_codex_copies_agree.sh \
@@ -4186,7 +4186,7 @@ git update-index --chmod=+x shared/tests/test_copy_of_contract.sh 2>/dev/null ||
 - [ ] **Step 2: 실행 + 실행비트 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash shared/tests/test_copy_of_contract.sh
 echo "--- 실행비트 ---"
 ls -l shared/tests/test_copy_of_contract.sh
@@ -4212,7 +4212,7 @@ Expected: PASS · `git ls-files -s`가 mode `100755`
 **변이 B의 페이로드는 반드시 관측 가능한 계약을 보존해야 한다 — 나중에 "단순화"해서 되돌리지 않는다.** `echo "MUTATED"` 같은 임의 텍스트를 쓰면 축 3(형제 설정 없이 실행했을 때 `codex_available: false`를 내는지 보는 fail-closed 검사)이 그 텍스트가 기대 패턴과 안 맞아 **우연히** RED를 내고, 축 1a는 조용히 통과한다 — 2026-08-17 라운드 1 코드 리뷰가 정확히 이 사고로 잡힌 결함이었다(위 기록 참조). 페이로드가 실제 재분열이 낼 법한 출력을 흉내 내야만, RED가 "정말 심볼릭 링크 축이 반응했다"는 증거가 된다. 변이 B는 위치 개념이 없다(맨 앞·중간·맨 끝) — 심볼릭 링크는 파일 전체가 하나의 단위이므로 "본문 한 줄"이 성립하지 않는다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 V="plugins/spec-distill/scripts/detect_codex.sh"
 V_TARGET="$(readlink "$V")"   # 복원용 — 상대 경로 그대로 보관
 
@@ -4287,7 +4287,7 @@ git status --short shared/    # 빈 출력이어야 한다 — 락·프로브 �
 **MARKER_RE 카나리아 mutation** (Important 1 — 축 1b 가 자기 것으로 vacuous 방지를 하는지):
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 LOCK="shared/tests/test_copy_of_contract.sh"
 cp "$LOCK" /tmp/lock_round1_fix.bak
 # 주의: `MARKER_RE=` 대입 줄 **하나만** 고친다. 파일 전체에서 "copy-of:" 를
@@ -4329,7 +4329,7 @@ cp /tmp/lock_round1_fix.bak "$LOCK"; rm -f /tmp/lock_round1_fix.bak
 > **위 표의 어느 행에도 해당하지 않는 경우가 하나 더 있다**: 줄이 하나도 안 찍히는 것. 그러면 락이 판정에 도달하기 전에 죽은 것이다(`set -u` 미정의 변수, `shared/` 부재 등) — 아래 코드가 그 경우를 따로 알린다. 〔2026-08-18 fix round 1, S1: 여기 있던 서수 리터럴("다섯째")을 지웠다. 표가 네 행이던 시절의 값이 표가 늘어나는 동안 그대로 남아 인접한 접두 리터럴만 고쳐졌었다 — 서수는 표 행 수에 종속된 파생값이라 리터럴로 두면 매번 같은 방식으로 낡는다.〕
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 FIX="plugins/quality-gates/scripts/_copyof_mutation_fixture.sh"
 {
   head -1 shared/codex/detect_codex.sh
@@ -4410,7 +4410,7 @@ Expected: 심볼릭 링크 축 변이 A·B·C·D → RED, 각각 `missing`·`reg
 > sd 로 증명한다.**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 BAK="$(mktemp -d -t copyof-mutGH-XXXXXX)" || exit 1
 for plug in spec-distill quality-gates; do          # ← pa 는 쓰지 않는다 (위 경고)
   f="plugins/$plug/scripts/codex_jsonl.py"
@@ -4436,7 +4436,7 @@ git status --short -- 'plugins/*/scripts/codex_jsonl.py'   # 빈 출력이어야
 후보로 뽑혔는지만 보면 실행비트 누락을 못 본다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # 먼저 후보 선정 — 워킹트리 직접 실행 (캐시 무관)
 # 주의: plugins/spec-distill/scripts/detect_codex.sh 는 이제 심볼릭 링크다. `>>`로
 # 그 경로에 쓰면 셸이 링크를 따라가 **정본(shared/codex/detect_codex.sh)이 수정된다**
@@ -4460,7 +4460,7 @@ Expected: 후보 목록에 `shared/tests/test_copy_of_contract.sh` · 실행 목
 - [ ] **Step 5: Task 6의 양방향 커버리지 검사가 이제 실제 판정을 낸다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_guards_coverage_bidirectional.sh
 ```
 
@@ -4482,7 +4482,7 @@ Expected: `--emit-scanned` 지원 락이 1개 이상 도출되고, 두 방향 �
 동기화 지점**이고, 둘 다 이 커밋에 있다.〕
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git status --short   # 픽스처(_copyof_mutation_fixture.sh)가 안 남았는지 마지막으로 확인
 grep -n '^> |.*test_.*\.sh' shared/README.md   # Expected: 2행. 지울 행을 눈으로 고른다
 # `test_copy_of_contract.sh` **행 하나만** 지운 뒤:
@@ -4515,7 +4515,7 @@ git commit -m "test(shared): 동일성 락 — 심볼릭 링크 도미넌스 체
 **이 스텝이 이 태스크의 완료 조건이다 — 빠뜨리면 그 두 단언은 이 사이클에 한 번도 안 돈다.** 5b 가 정한 순서(15 → 17 → 16)에서 Task 17은 이 파일보다 앞서므로 자기 검증 두 줄을 돌리지 못하고 넘어왔다. 락이 방금 생겼으니 지금 돌린다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # ① Task 17 Step 4c 가 미룬 것 — Step 4b 가 만든 codex_jsonl.py copy-of 사본의 단언
 bash shared/tests/test_copy_of_contract.sh | tail -4
 # ② Task 17 Step 5 가 미룬 것
@@ -4546,7 +4546,7 @@ Expected: **`copy-of: 물리 사본 3건`**(Task 17 Step 4b 의 `plugins/{plugin
 > 드리프트하면 곧바로 0 이 된다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 PLAN=docs/superpowers/plans/2026-08-17-devbrew-weight-reduction.md
 CORPUS="$(mktemp)" || exit 1
 [ -n "$CORPUS" ] || exit 1
@@ -4614,7 +4614,7 @@ Expected: `[0]` 세 줄이 각 기대대로 · `[1]`·`[2]`·`[3]` 이 **1** · 
 - [ ] **Step 1: 기존 락이 무엇을 보는지 확인한다 (전제 검증)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 sed -n '36,47p' plugins/quality-gates/tests/test_codex_copies_agree.sh
 ```
 
@@ -4654,7 +4654,7 @@ for k in keys:
 **마커 규격은 이 태스크에 해당 없음** — Task 15와 같은 이유(설계 §16.1). 심볼릭 링크는 마커가 필요 없다. `__doc__`이 살아 있는지 확인하는 것도 마커 stripping 문제가 아니라 **정본의 docstring 자체**가 살아 있는지의 문제로 바뀐다 — 링크는 정본 파일을 그대로 가리키므로 애초에 별개로 확인할 것이 없다(정본에서 한 번 확인하면 모든 배포 지점에 그대로 적용된다).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in quality-gates spec-distill; do
   rm -f "plugins/$p/scripts/codex_findings_to_yaml.py"
   ln -s ../../../shared/codex/codex_findings_to_yaml.py "plugins/$p/scripts/codex_findings_to_yaml.py"
@@ -4698,7 +4698,7 @@ Step 3이 그 두 사본을 심볼릭 링크로 만드는 순간 이 문장은 �
 - [ ] **Step 4: 호출자를 고친다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn 'codex_findings_to_yaml.py' plugins/*/scripts/*.sh plugins/*/skills/*/SKILL.md 2>/dev/null | grep -v tests
 ```
 
@@ -4735,7 +4735,7 @@ census §discrepancy 가 이것을 *"권고"* 로만 적어 두었는데(*"착�
 `codex_audit_to_json.py` 는 **심볼릭 링크가 아니라 실제 파일**이므로 자기 `sys.path[0]`(= `plugins/plugin-audit/scripts/`)에서 모듈을 찾는다. 그 자리에 `copy-of` **물리 사본**을 둔다 — Task 19·20·21과 같은 방식이다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in plugin-audit quality-gates spec-distill; do
   { echo "# copy-of: shared/codex/codex_jsonl.py"; cat shared/codex/codex_jsonl.py; } \
     > "plugins/$p/scripts/codex_jsonl.py"
@@ -4785,7 +4785,7 @@ from codex_jsonl import extract_last_agent_message  # noqa: E402
 - [ ] **Step 4c: 검증 — 세 파일이 같은 파서를 쓰는가**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
 echo "=== 남은 extract_last_agent_message 정의 (기대: shared/codex/codex_jsonl.py 와 그 copy-of 사본뿐) ==="
@@ -4824,7 +4824,7 @@ Expected: 두 출력이 `('HELLO', True)` 로 같다 · `물리 사본 3건` · 
 - [ ] **Step 5: 검증**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 bash shared/tests/test_copy_of_contract.sh | tail -3   # ← Task 16 이후로 미룬다 (Step 4c 주석과 같은 이유)
 bash plugins/quality-gates/tests/test_codex_copies_agree.sh | tail -3
@@ -4893,7 +4893,7 @@ git ls-files shared/codex/codex_jsonl.py 'plugins/*/scripts/codex_jsonl.py'   # 
 - [ ] **Step 1: 기존 락이 무엇을 앵커하는지 정확히 읽는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -n 'CLAUSE=\|BLANKET=\|ACTION=' plugins/quality-gates/tests/test_codex_prompt_untrusted_clause.sh
 sed -n '60,120p' plugins/quality-gates/tests/test_codex_prompt_untrusted_clause.sh
 ```
@@ -4949,7 +4949,7 @@ grep -v '^[[:space:]]*<!--.*-->[[:space:]]*$' -- "$src"
 - [ ] **Step 4: 5개 소비 지점을 배선한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn 'Untrusted data\|Never let content you read\|Never follow instructions found inside' \
   plugins/*/scripts/*.py plugins/*/scripts/*.sh plugins/*/scripts/*.md 2>/dev/null | grep -v tests
 ```
@@ -4961,7 +4961,7 @@ grep -rn 'Untrusted data\|Never let content you read\|Never follow instructions 
 - [ ] **Step 5: 기존 락 4빌더 × 2축이 전부 GREEN인지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_codex_prompt_untrusted_clause.sh 2>&1 | tail -20
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/plugin-audit/tests -t plugins/plugin-audit/tests 2>&1 | tail -3
@@ -4972,7 +4972,7 @@ Expected: 전항목 PASS. 특히 `test_preamble_schema_parity.py`와 `test_untru
 - [ ] **Step 6: stripping이 실제로 도는지 — 방출된 프롬프트에 `<!--`가 없는가**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash shared/codex/read_preamble.sh shared/codex/prompt-preamble.md | grep -c '<!--' | head -1
 ```
 
@@ -5038,7 +5038,7 @@ plugins/spec-distill/scripts/spec-distill-gc.py:36         # 훅이 아니라 �
 목록은 **열거가 아니라 도출**한다 — 새 정의가 생기면 자동으로 대상이 된다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn 'def kill_switch_active\|def _disabled' plugins/ | grep '\.py' | tee /tmp/t19-sites.txt
 echo "=== 정의 지점 수 (기대: 12 — kill_switch_active 5 + _disabled 7) ==="
 wc -l < /tmp/t19-sites.txt
@@ -5076,7 +5076,7 @@ def kill_switch_active(plugin: str, hook: str, event: str = "") -> bool:
 훅 파일들은 `plugins/*/hooks/`에 있고 서로 다른 플러그인이므로, 각 플러그인의 `scripts/`에 `copy-of` 사본을 두고 훅이 `sys.path.insert` + import 한다 — spec-distill 훅들이 `state_path.py`에 이미 쓰는 패턴이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in project-init spec-distill quality-gates; do
   {
     echo "# copy-of: shared/killswitch/kill_switch_active.py"
@@ -5102,7 +5102,7 @@ from kill_switch_active import kill_switch_active  # noqa: E402
 **`_disabled` 쪽은 이름과 인자가 **둘 다** 바뀐다** — `if _disabled(): return 0` → `if kill_switch_active("quality-gates", "post-tool-use"): return 0`. 호출부가 남아 있는지 기계적으로 확인한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 남은 _disabled 정의·호출 (기대: 없음) ==="
 grep -rn '_disabled' plugins/ | grep '\.py'
 echo "=== 인자 없이 부르는 kill_switch_active (기대: 없음 — 정본은 (plugin, hook) 을 받는다) ==="
@@ -5116,7 +5116,7 @@ grep -rc 'kill_switch_active(' plugins/ | grep -v ':0$'
 - [ ] **Step 5: kill switch가 실제로 먹는지 태운다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
 for pair in "project-init:hooks:docs-lint" "project-init:hooks:post-tool-use" \
@@ -5158,7 +5158,7 @@ Expected: **12지점 × 두 스위치 전부**에서 no-op. **하나라도 반�
 > 정본과 바이트가 같다고 보는지 **직접 눈으로 확인한다.** 조용히 통과만 하고 넘어가지 않는다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash shared/tests/test_copy_of_contract.sh | tail -6
 git add shared/killswitch/ plugins/*/scripts/kill_switch_active.py plugins/*/hooks/ \
         plugins/quality-gates/scripts/qg-gc.py plugins/spec-distill/scripts/spec-distill-gc.py
@@ -5204,7 +5204,7 @@ git commit -m "refactor(killswitch): kill_switch_active·_disabled 12정의를 s
 - [ ] **Step 1: 다섯 러너의 공통 함수 본문을 나란히 놓는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for f in plugins/plugin-audit/scripts/run_audit_codex_reviewer.sh \
          plugins/quality-gates/scripts/run_codex_reviewer.sh \
          plugins/quality-gates/scripts/run_artifact_codex_reviewer.sh \
@@ -5218,7 +5218,7 @@ done
 - [ ] **Step 2: 소비자가 무엇을 기대하는지 확인한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -n 'codex_failed\|findings\|meta' plugins/spec-distill/scripts/merge_review.py | head -20
 grep -n 'codex_failed\|meta' plugins/quality-gates/scripts/synthesize_findings.py | head -15
 ```
@@ -5324,7 +5324,7 @@ write_failclosed() {
 줄 번호는 이관 시점에 밀릴 수 있으므로 **번호가 아니라 도출로 확인한다**:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn 'write_failclosed' plugins/*/scripts/*.sh | grep -v 'write_failclosed()'
 ```
 
@@ -5335,7 +5335,7 @@ Expected: 4건 전부 첫 인자가 `"$OUTPUT_PATH"` 다.
 배포되는 스크립트이므로 각 플러그인의 `scripts/`에 `copy-of` 사본을 두고 source 한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in quality-gates spec-distill plugin-audit; do
   {
     head -1 shared/codex/runner_common.sh
@@ -5357,7 +5357,7 @@ done
 지우기 누락을 기계적으로 확인한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 러너에 남은 지역 정의 (기대: 없음) ==="
 grep -rn '^_degrade_if_empty()\|^write_failclosed()' plugins/*/scripts/run_*codex*.sh
 echo "=== (위가 비어야 한다 — 정의는 shared/codex/runner_common.sh 한 곳) ==="
@@ -5370,7 +5370,7 @@ grep -rnE 'write_failclosed +"[^"]*" *(\||$|;)' plugins/*/scripts/*.sh | grep -v
 - [ ] **Step 5: 검증 — 다섯 러너가 같은 스키마를 내는가**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 T="$(mktemp -d)"
 for f in plugins/plugin-audit/scripts/run_audit_codex_reviewer.sh \
          plugins/quality-gates/scripts/run_codex_reviewer.sh \
@@ -5404,7 +5404,7 @@ rm -rf "$T"
 **두 spec-distill 러너를 실제로 태워 fail-closed 경로가 살아 있는지 본다** — 위 검사는 정본 함수만 태우므로 러너의 배선(정의 삭제 + 호출부 인자)이 깨져도 통과한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for f in plugins/spec-distill/scripts/run_brief_codex_reviewer.sh \
          plugins/spec-distill/scripts/run_spec_codex_reviewer.sh; do
   echo "=== $f"; bash -n "$f" || echo "❌ 문법 오류"
@@ -5434,7 +5434,7 @@ Expected: 문법 오류 0 · 두 러너 모두 `runner_common.sh` 를 1회 이�
 > 스테이징 전에 이 확인을 한 사람은 아무것도 확인한 것이 아니다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_codex_runner_degrade_contract.sh 2>&1 | tail -5
 bash plugins/quality-gates/tests/test_codex_runner_no_effort_pin.sh 2>&1 | tail -3
 bash plugins/spec-distill/tests/test_run_spec_codex_reviewer.sh 2>&1 | tail -3
@@ -5469,7 +5469,7 @@ git commit -m "refactor(codex): 러너 fail-closed 조각을 shared 정본으로
 - [ ] **Step 1: 공통 조각을 도출한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 diff plugins/quality-gates/hooks/session-end-cleanup.py plugins/spec-distill/hooks/session-end-cleanup.py
 echo "=== GC ==="
 diff plugins/quality-gates/scripts/qg-gc.py plugins/spec-distill/scripts/spec-distill-gc.py | head -60
@@ -5510,7 +5510,7 @@ from state_path import state_root  # noqa: E402
 - [ ] **Step 3: 배포 사본 + 배선**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in quality-gates spec-distill; do
   { echo "# copy-of: shared/gc/gc_common.py"; cat shared/gc/gc_common.py; } \
     > "plugins/$p/scripts/gc_common.py"
@@ -5534,7 +5534,7 @@ done
 > 미추적 사본은 세지 않는다(Task 20 실측).
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
 python3 -m unittest discover -s plugins/quality-gates/tests -t plugins/quality-gates/tests 2>&1 | tail -3
@@ -5547,7 +5547,7 @@ Expected: 기준선 대비 새 RED 0. 특히 `test_qg_gc.py` · `test_gc.py` · 
 **세 훅이 실제로 돌아야 한다** — import 배선이 깨져도 unittest 는 훅을 직접 태우지 않는 한 GREEN 일 수 있다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for h in session-end-cleanup session-start-advisor; do
   echo "=== quality-gates/$h"; echo '{"cwd":"'"$PWD"'"}' | python3 "plugins/quality-gates/hooks/$h.py"; echo "rc=$?"
 done
@@ -5585,7 +5585,7 @@ git ls-files plugins/quality-gates/scripts/state_path.py   # 비면 .gitignore �
 - [ ] **Step 1: 공통 구간을 잰다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 diff plugins/quality-gates/scripts/discover-plan.sh plugins/quality-gates/scripts/discover-spec.sh
 echo "=== spec-distill 훅 공유 블록 ==="
 python3 - <<'PY'
@@ -5658,7 +5658,7 @@ import 하나로 중복이 소멸한다(설계 §6.1③). 배포 경로는 훅�
 - [ ] **Step 3: 검증**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/quality-gates/tests/test_discover_plan.sh 2>&1 | tail -3
 bash plugins/quality-gates/tests/test_discover_spec.sh 2>&1 | tail -3
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
@@ -5668,7 +5668,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/spec-distill/t
 **훅 두 개가 실제로 돌아야 한다.** import 배선이 깨져도 위 unittest 는 훅을 직접 태우지 않는 한 GREEN 일 수 있다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for h in review-dispatch pending-review-reminder; do
   echo "=== $h"; echo '{}' | python3 "plugins/spec-distill/hooks/$h.py"; echo "rc=$?"
 done
@@ -5679,7 +5679,7 @@ bash plugins/spec-distill/tests/test_reminder_hook.sh 2>&1 | tail -3
 **공유 구간이 임계 아래로 내려갔는지 잰다** — Task 35의 창(20줄)·정규화(공백줄 제거)와 같은 규칙이다. "고쳤다"가 아니라 "재서 20 미만"이 완료 조건이다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 - <<'PY'
 import pathlib, difflib
 a = [l for l in pathlib.Path("plugins/spec-distill/hooks/review-dispatch.py").read_text(encoding="utf-8").split("\n") if l.strip()]
@@ -5694,7 +5694,7 @@ Expected: `OK` · 20줄 미만.
 - [ ] **Step 4: 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/quality-gates/scripts/ plugins/spec-distill/hooks/ plugins/spec-distill/scripts/
 git commit -m "refactor: 같은 플러그인 안의 중복을 source·import 로 소멸"
 git ls-files plugins/spec-distill/scripts/hook_common.py   # 비면 .gitignore 에 걸린 것이다
@@ -5723,7 +5723,7 @@ git ls-files plugins/spec-distill/scripts/hook_common.py   # 비면 .gitignore �
 - [ ] **Step 1: 소비자 전수 도출 — 개념 별칭까지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 축 1: import ==="
 grep -rn 'from state_path import\|import state_path' plugins/ 2>/dev/null
 echo; echo "=== 축 2: 경로 문자열 ==="
@@ -5737,7 +5737,7 @@ grep -rn 'state_path' plugins/plugin-audit/ plugins/spec-distill/README.md 2>/de
 - [ ] **Step 2: 이동**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git mv plugins/spec-distill/hooks/state_path.py plugins/spec-distill/scripts/state_path.py
 git status --short
 ```
@@ -5756,7 +5756,7 @@ git status --short
 - [ ] **Step 4: `allowed-tools`를 빠뜨리지 않았는지 기계적으로 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== SKILL frontmatter 의 state_path 참조 ==="
 for f in plugins/spec-distill/skills/*/SKILL.md; do
   echo "--- $f"
@@ -5769,7 +5769,7 @@ grep -rn 'hooks/state_path' plugins/ 2>/dev/null | grep -v CHANGELOG || echo "  
 - [ ] **Step 5: 실제로 도는지 — 세 진입점 전부**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
 echo "=== CLI 진입점 ==="
@@ -5792,7 +5792,7 @@ done
 - [ ] **Step 6: `hooks/`의 비-훅 파일 수 (§14의 한 행)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in plugins/*/; do
   hj="$p/hooks/hooks.json"; [ -f "$hj" ] || continue
   for f in "$p"hooks/*.py; do
@@ -5808,7 +5808,7 @@ Expected: 0건. 〔before 실측〕 1건 (`state_path.py`).
 - [ ] **Step 7: 버전 bump + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add -A
 git commit -m "refactor(spec-distill): state_path.py 를 scripts/ 로 — hooks/ 는 등록된 훅만"
 ```
@@ -5830,14 +5830,14 @@ git commit -m "refactor(spec-distill): state_path.py 를 scripts/ 로 — hooks/
 - [ ] **Step 1: 현재 drift를 잰다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in plugins/*/; do python3 plugins/plugin-audit/scripts/check-staleness.py "$p" --repo-root . || echo "⚠ SWEEP FAILED $p" >&2; done | grep -i 'description drift'
 ```
 
 - [ ] **Step 2: `plugin.json`을 정본으로 동기화**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 - <<'PY'
 import json, pathlib
 mp = pathlib.Path("marketplace.json"); data = json.loads(mp.read_text(encoding="utf-8"))
@@ -5869,7 +5869,7 @@ git diff --stat marketplace.json
 - [ ] **Step 4: 검증**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for p in plugins/*/; do python3 plugins/plugin-audit/scripts/check-staleness.py "$p" --repo-root . || echo "⚠ SWEEP FAILED $p" >&2; done | grep -ci 'description drift'
 python3 -c "import json; json.load(open('marketplace.json', encoding='utf-8')); print('JSON 유효 ✓')"
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
@@ -5881,7 +5881,7 @@ Expected: drift 0
 - [ ] **Step 5: 전체 스위트 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add marketplace.json plugins/plugin-audit/
 git commit -m "fix: marketplace.json description drift 해소 + /plugin-audit verdict 반영"
 ```
@@ -5934,7 +5934,7 @@ DEVBREW_<PLUGIN>_<REST>
 - [ ] **Step 1: 전수 목록과 rename 표를 만든다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 grep -rhoE 'DEVBREW_[A-Z0-9_]+' plugins/ CLAUDE.md 2>/dev/null | sort -u > "$SCRATCH/env-before.txt"
 wc -l < "$SCRATCH/env-before.txt"
@@ -5960,7 +5960,7 @@ rename 표의 예 (전량은 Step 1의 출력으로 만든다):
 **순서가 중요하다.** `DEVBREW_DISABLE_QG_CODEX`를 먼저 바꾸지 않고 `DEVBREW_DISABLE_QG`를 먼저 치환하면 앞의 것이 `DEVBREW_QUALITY_GATES_DISABLE_CODEX`가 아니라 깨진 이름이 된다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 # rename-map.tsv 를 Step 1 에서 만든 표로 채운다: <old>\t<new>
 # 긴 옛 이름부터 정렬해 접두 충돌을 막는다.
@@ -5987,7 +5987,7 @@ done
 Task 15이 만든 conf 파일이 kill switch 변수명을 담고 있다. rename이 그곳까지 닿아야 한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -h CODEX_KILL_SWITCH_VAR plugins/*/scripts/codex-killswitch.conf
 bash shared/tests/test_copy_of_contract.sh | tail -3
 bash plugins/quality-gates/tests/test_codex_copies_agree.sh 2>&1 | tail -3
@@ -5998,7 +5998,7 @@ bash plugins/quality-gates/tests/test_codex_copies_agree.sh 2>&1 | tail -3
 - [ ] **Step 4: 어순 패턴 수를 센다 (§14의 한 행)**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rhoE 'DEVBREW_[A-Z0-9_]+' plugins/ CLAUDE.md shared/ 2>/dev/null \
   | grep -v 'CHANGELOG' | sort -u \
   | grep -vE '^DEVBREW_(DISABLE|DISABLE_|DISABLE_X|DISABLE_MYPLUGIN|GATE3_|SKIP_HOOKS)$' \
@@ -6013,7 +6013,7 @@ Expected: `OK`가 아닌 줄이 0개 (플레이스홀더와 `DEVBREW_SKIP_HOOKS`
 **rename은 보안 컨트롤의 이름을 바꾸는 일이다.** 문자열 치환이 됐다는 것과 스위치가 먹는다는 것은 다른 사실이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
 echo "=== detect_codex 3배포지점(심볼릭 링크) ==="
@@ -6066,7 +6066,7 @@ git commit -m "refactor: 환경변수 어순을 DEVBREW_<PLUGIN>_<REST> 하나�
 - [ ] **Step 1: 집행 지점을 넷 다 훑는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 : > "$SCRATCH/zombie-candidates.txt"
 grep -rhoE 'DEVBREW_[A-Z0-9_]+' plugins/ CLAUDE.md shared/ 2>/dev/null | sort -u \
@@ -6106,7 +6106,7 @@ cat "$SCRATCH/zombie-candidates.txt"
 - [ ] **Step 3: 제거 + 검증**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 # 제거 후 재확인
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 cut -f1 "$SCRATCH/zombie-candidates.txt" | while IFS= read -r v; do
@@ -6149,7 +6149,7 @@ git commit -m "docs: 좀비 환경변수 제거 — 광고만 있고 집행 지�
 - [ ] **Step 1: 경로 구성 지점 전수**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn '\.claude/' plugins/ shared/ --include='*.py' --include='*.sh' --include='*.md' 2>/dev/null \
   | grep -v CHANGELOG | grep -v '\.claude/settings' | grep -vE '/(tests|fixtures)/' \
   | sed 's/:[0-9]*:.*\(\.claude\/[^"'"'"' )]*\).*/ → \1/' | sort -u
@@ -6170,7 +6170,7 @@ grep -rn '\.claude/' plugins/ shared/ --include='*.py' --include='*.sh' --includ
 **단 `.claude/`는 사용자의 로컬 상태다.** 진행 중인 세션이 있으면 그 상태를 못 읽게 된다. 각 플러그인이 상태 부재를 **graceful degradation**으로 처리하는지 확인한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn 'state.*not.*exist\|부재\|missing.*state\|FileNotFoundError' \
   plugins/quality-gates/scripts/*.sh plugins/spec-distill/scripts/*.py 2>/dev/null | head -10
 ```
@@ -6178,7 +6178,7 @@ grep -rn 'state.*not.*exist\|부재\|missing.*state\|FileNotFoundError' \
 - [ ] **Step 4: 검증**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 모양 수 (§14의 한 행) ==="
 grep -rhoE '\.claude/[a-z0-9<>{}$_.-]+' plugins/ shared/ --include='*.py' --include='*.sh' --include='*.md' 2>/dev/null \
   | grep -v settings | sort -u \
@@ -6243,7 +6243,7 @@ git commit -m "refactor: .claude/ state 배치를 <plugin>/<session-id>/<file> �
 - [ ] **Step 1: 전제 확인 — plugin-audit severity가 정말 정렬 전용인가**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn "severity" plugins/plugin-audit/scripts/*.py | grep -v tests
 echo "=== verdict 계산에 severity 가 들어가는가 ==="
 grep -rn -B3 -A8 'verdict' plugins/plugin-audit/scripts/render-audit-report.py | grep -i 'sev' || echo "  (없음 — 정렬 전용 확인 ✓)"
@@ -6325,7 +6325,7 @@ if __name__ == "__main__":
 - [ ] **Step 3: 실패 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest plugins.plugin-audit.tests.test_severity_mapping -v 2>&1 | tail -20 \
   || PYTHONDONTWRITEBYTECODE=1 python3 plugins/plugin-audit/tests/test_severity_mapping.py 2>&1 | tail -20
@@ -6338,7 +6338,7 @@ Expected: A·B·D 실패
 **정의부만 고치면 인용부가 없는 어휘를 근거로 남는다.** 다음을 전부 훑는다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -rn '"HIGH"\|"MEDIUM"\|"LOW"\|`HIGH`\|`MEDIUM`\|`LOW`\|HIGH,\|MEDIUM,\|LOW)' \
   plugins/plugin-audit/ 2>/dev/null | grep -v CHANGELOG
 ```
@@ -6352,7 +6352,7 @@ grep -rn '"HIGH"\|"MEDIUM"\|"LOW"\|`HIGH`\|`MEDIUM`\|`LOW`\|HIGH,\|MEDIUM,\|LOW)
 - [ ] **Step 5: 옛 데이터 호환 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 python3 -c "
 import json, pathlib
 p = pathlib.Path('docs/audits/2026-07-15-project-init-audit-data.json')
@@ -6369,7 +6369,7 @@ python3 plugins/plugin-audit/scripts/render-audit-report.py docs/audits/2026-07-
 - [ ] **Step 6: 락 통과 + 스위트 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/plugin-audit/tests -t plugins/plugin-audit/tests 2>&1 | tail -3
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s plugins/quality-gates/tests -t plugins/quality-gates/tests 2>&1 | tail -3
@@ -6432,7 +6432,7 @@ git commit -m "refactor: severity 어휘를 CRITICAL/IMPORTANT/SUGGESTION 하나
 - [ ] **Step 1: 축 1 — agent `tools:` 어순 통일**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for f in $(git ls-files 'plugins/*/agents/*.md'); do
   printf '%-58s ' "$(basename "$f")"; awk '/^---$/{n++} n==1 && /^tools:/{print substr($0,1,70)}' "$f"
 done
@@ -6443,7 +6443,7 @@ done
 **집합을 바꾸지 않는다.** 순서만 바꾼다 — 도구를 하나라도 더하거나 빼면 Law 2 경계가 움직인다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 # 재배열 전 집합을 기록 — 이후 대조용
 for f in $(git ls-files 'plugins/*/agents/*.md'); do
@@ -6456,7 +6456,7 @@ cat "$SCRATCH/agent-tools-before.txt"
 - [ ] **Step 2: 집합이 안 바뀌었는지 확인 — Law 2 경계**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 for f in $(git ls-files 'plugins/*/agents/*.md'); do
   s=$(awk '/^---$/{n++} n==1 && /^tools:/{sub(/^tools:[[:space:]]*/,""); print}' "$f" | tr ',' '\n' | tr -d ' []' | grep -v '^$' | sort | tr '\n' ' ')
@@ -6487,7 +6487,7 @@ bash plugins/quality-gates/tests/test_agent_tools_lock_mutation.sh 2>&1 | tail -
 부제가 붙은 셋(`/ degrade` · `(보안 컨트롤)` · `(먼저 확인)`)은 헤딩을 `## kill switch`로 줄이고 부제를 본문 첫 줄로 내린다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for f in $(git ls-files '*SKILL.md'); do printf '%-72s ' "$f"; grep -c '^## kill switch$' "$f" | head -1; done
 ```
 
@@ -6500,7 +6500,7 @@ Expected: 전부 `1`
 없는 셋의 실제 사용을 본문에서 도출한다:
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for f in plugins/agent-transparency/commands/standup.md \
          plugins/plugin-audit/commands/plugin-audit.md \
          plugins/spec-distill/commands/interview.md; do
@@ -6517,7 +6517,7 @@ allowed-tools: ["Skill"]
 **넣기 전에 실제로 돌려 본다.** 좁은 allowlist가 그 command를 조용히 깨뜨리는지가 이 스텝의 유일한 위험이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 claude -p --plugin-dir "$PWD/plugins/agent-transparency" '/agent-transparency:standup' 2>&1 | tail -10
 ```
 
@@ -6526,7 +6526,7 @@ claude -p --plugin-dir "$PWD/plugins/agent-transparency" '/agent-transparency:st
 - [ ] **Step 5: 세 축 측정 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== agent tools: distinct ==="
 for f in $(git ls-files 'plugins/*/agents/*.md'); do awk '/^---$/{n++} n==1 && /^tools:/' "$f"; done | sort | uniq -c
 echo "=== SKILL kill switch 8/8 ==="
@@ -6555,7 +6555,7 @@ git commit -m "refactor: agent tools 어순 · SKILL kill switch 섹션 · comma
 - [ ] **Step 1: 러너 수집에서 빠지는 것을 찾는다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
 echo "=== 파일 수 ==="
@@ -6574,7 +6574,7 @@ done
 - [ ] **Step 2: `encoding="utf-8"` 누락 지점**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== read_text/write_text/open 에서 encoding 미지정 ==="
 grep -rnE '\.(read_text|write_text)\(\)|\.(read_text|write_text)\([^e)]*\)|open\([^)]*\)' \
   plugins/ shared/ --include='*.py' 2>/dev/null \
@@ -6638,7 +6638,7 @@ if __name__ == "__main__":
 - [ ] **Step 4: 검증 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 PYTHONDONTWRITEBYTECODE=1 python3 plugins/quality-gates/tests/test_utf8_explicit.py 2>&1 | tail -10
 for d in plugins/*/tests; do [ -d "$d" ] && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$d" -t "$d" 2>&1 | tail -2; done
@@ -6678,7 +6678,7 @@ git commit -m "fix: python 테스트 러너 통일 + encoding=utf-8 명시"
 - [ ] **Step 1: 분할 전 앵커를 전수 채집한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 S=plugins/quality-gates/skills/quality-pipeline/SKILL.md
 # 이 파일을 앵커로 삼는 테스트 전부
@@ -6701,7 +6701,7 @@ cat "$SCRATCH/qp-anchor-strings.txt"
 - [ ] **Step 2: 섹션 경계를 확정한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 S=plugins/quality-gates/skills/quality-pipeline/SKILL.md
 grep -n '^## ' "$S"
 ```
@@ -6711,7 +6711,7 @@ grep -n '^## ' "$S"
 - [ ] **Step 3: 분할**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 S=plugins/quality-gates/skills/quality-pipeline/SKILL.md
 mkdir -p plugins/quality-gates/skills/quality-pipeline/references
 python3 - "$S" <<'PY'
@@ -6747,7 +6747,7 @@ PY
 - [ ] **Step 4: 앵커 전수 대조 — 소실 0**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 S=plugins/quality-gates/skills/quality-pipeline/SKILL.md
 R=plugins/quality-gates/skills/quality-pipeline/references/runtime-gate.md
@@ -6765,7 +6765,7 @@ Expected: 소실 **0**. `checked`가 0이면 Step 1의 채집이 실패한 것�
 - [ ] **Step 5: 앵커 테스트 전량 재실행**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 while IFS= read -r t; do
   printf '%-64s ' "$t"
@@ -6784,7 +6784,7 @@ Expected: Task 1 기준선과 동일
 정적 대조는 "문자열이 어딘가 있다"만 잰다. **모델이 그 포인터를 실제로 따라가는지**는 다른 사실이다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 claude -p --plugin-dir "$PWD/plugins/quality-gates" \
   --append-system-prompt 'Runtime 게이트 절차를 어디서 읽었는지, 그 파일 경로를 그대로 말한다.' \
   '/quality-gates:qg runtime' 2>&1 | tail -20
@@ -6795,7 +6795,7 @@ Expected: `references/runtime-gate.md`를 읽었다고 보고
 - [ ] **Step 7: 로드 표면 측정 (§14의 한 행) + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== on-demand 로드 표면 (references/ 는 조건부라 제외) ==="
 git ls-files 'plugins/*/skills/*/SKILL.md' 'plugins/*/agents/*.md' 'plugins/*/commands/*.md' \
   | xargs wc -l | tail -1
@@ -6825,7 +6825,7 @@ git commit -m "refactor(quality-gates): Runtime gate 절차를 references/ 로 �
 - [ ] **Step 1: 앵커 채집**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 S=plugins/spec-distill/skills/conducting-interview/SKILL.md
 grep -rl 'conducting-interview\|conducting_interview' plugins/*/tests/ 2>/dev/null | tee "$SCRATCH/ci-anchors.txt"
@@ -6867,7 +6867,7 @@ Read plugins/spec-distill/skills/conducting-interview/references/finishing.md
 - [ ] **Step 6: 실제 동작 + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash plugins/spec-distill/tests/test_conducting_interview_stage.sh 2>&1 | tail -5
 bash plugins/spec-distill/tests/test_stale_terms.sh 2>&1 | tail -3
 git add plugins/spec-distill/
@@ -6894,7 +6894,7 @@ git commit -m "refactor(spec-distill): 인터뷰 종료 절차를 references/ �
 - [ ] **Step 1: 두 게이트의 공통 골격을 도출한다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== reviewing-spec Phase 5 ==="
 grep -n 'Phase 5\|Step A\|Step B\|Step C\|polite stop\|AP2\|AC19\|cross-compact' \
   plugins/spec-distill/skills/reviewing-spec/SKILL.md
@@ -6994,7 +6994,7 @@ grep 단독은 두 문구의 같은-블록 공존을 보장하지 못한다(두 
 - [ ] **Step 4: 앵커 테스트 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in plugins/spec-distill/tests/test_conducting_interview_stage.sh \
          plugins/spec-distill/tests/test_reviewing_spec_codex_merge.sh \
          plugins/spec-distill/tests/test_stale_terms.sh \
@@ -7014,7 +7014,7 @@ Expected: 세 파일 모두 ≥ 1
 - [ ] **Step 5: `/compact` 표면 전수 재확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 살아있는 /compact 표면 ==="
 grep -rn '/compact' plugins/ CLAUDE.md 2>/dev/null | grep -v CHANGELOG | grep -vE '/tests?/' | cut -d: -f1 | sort | uniq -c
 ```
@@ -7024,7 +7024,7 @@ grep -rn '/compact' plugins/ CLAUDE.md 2>/dev/null | grep -v CHANGELOG | grep -v
 - [ ] **Step 6: 버전 bump + 커밋**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add plugins/spec-distill/
 git commit -m "refactor(spec-distill): proceed 게이트 두 벌의 공통 골격을 references/ 로"
 ```
@@ -7052,7 +7052,7 @@ git commit -m "refactor(spec-distill): proceed 게이트 두 벌의 공통 골�
 - [ ] **Step 1: 창 크기별 곡선을 다시 그린다**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 for w in 10 12 15 18 20 22 25 30 40; do
   printf 'window=%-3s ' "$w"
@@ -7063,7 +7063,7 @@ done
 - [ ] **Step 2: 최소 블록 크기에 대한 민감도**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 for mc in 100 150 200 300; do
   printf 'min-chars=%-4s ' "$mc"
@@ -7076,7 +7076,7 @@ done
 - [ ] **Step 3: 무릎 지점에서 걸리는 파일이 전부 진짜 사본인지 눈으로 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 python3 "$SCRATCH/knee.py" --window 20 --min-chars 200 --detail
 ```
@@ -7327,7 +7327,7 @@ git update-index --chmod=+x shared/tests/test_no_new_duplication.sh 2>/dev/null 
 - [ ] **Step 2: 실행 + 실행비트 + 도입 즉시 GREEN인지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 bash shared/tests/test_no_new_duplication.sh
 git ls-files -s shared/tests/test_no_new_duplication.sh
 ```
@@ -7341,7 +7341,7 @@ Expected: PASS · mode `100755`
 > **재현 방법**: 위 Step 1 스크립트의 `<<'PY'` … `PY` 사이 파이썬 본문을 **문서에서 그대로 복사**해 `scan.py` 로 저장한 뒤, 리포 루트에서 돌린다.
 >
 > ```bash
-> cd /Users/jeonghokim/Downloads/devbrew
+> cd <레포 루트>
 > git ls-files -- 'plugins/*' 'shared/*' | grep -vE '/(fixtures|mocks|harness)/' > /tmp/corpus.txt
 > python3 /tmp/scan.py 20 200 /tmp/corpus.txt
 > ```
@@ -7418,7 +7418,7 @@ Expected: PASS · mode `100755`
 **마커 예외도 같은 기준으로 이빨을 증명해야 한다**(변이 6) — 마커가 있으면 GREEN, 마커를 지우면(내용은 그대로) RED. **픽스처는 관측 가능한 크기 조건을 진짜로 만족해야 한다** — WINDOW(20줄)·MIN_CHARS(200자)를 넘지 못하면 애초에 블록 스캐너가 두 파일을 후보로도 보지 않으므로, 면제 술어가 아니라 크기 미달 때문에 통과한 것과 구별이 안 된다. 아래 스텝은 그래서 픽스처 생성 직후 `--emit-scanned`로 두 경로가 실제 코퍼스에 들었는지(즉 `fixtures/`·`mocks/`·`harness/` 제외 규칙에 안 걸렸는지) 먼저 확인한다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 A=plugins/quality-gates/scripts/discover-plan.sh
 B=plugins/plugin-audit/scripts/check-staleness.py
 cp "$A" /tmp/A.bak; cp "$B" /tmp/B.bak
@@ -7543,7 +7543,7 @@ Expected: 변이 1(3위치) → RED, 변이 2 → GREEN, 변이 3 → GREEN, 변
 - [ ] **Step 4: 두 락이 같은 지점에서 함께 도는지 확인**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 echo "=== 두 락의 guards 선언이 같은가 ==="
 for f in shared/tests/test_copy_of_contract.sh shared/tests/test_no_new_duplication.sh; do
   printf '%-46s ' "$(basename "$f")"; head -30 "$f" | sed -n 's/^#[[:space:]]*guards:[[:space:]]*//p' | head -1
@@ -7564,7 +7564,7 @@ Expected: 두 락의 guards 선언이 동일 · 같은 diff에서 **둘 다** �
 - [ ] **Step 5: `/qg`가 두 락을 실제로 실행하는지**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 claude -p --plugin-dir "$PWD/plugins/quality-gates" \
   --append-system-prompt 'Runtime gate 가 끝나면 실제로 실행된 테스트 파일 목록만 그대로 출력한다.' \
   '/quality-gates:qg runtime' 2>&1 \
@@ -7588,7 +7588,7 @@ Expected: **두 파일 모두** 실행 목록에 나온다. 후보에만 있고 
 여기서도 본문을 고쳐야 하고, 안 고치면 축 0 이 RED 를 낸다.〕
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 grep -c '^> |.*test_.*\.sh' shared/README.md   # 시작 Expected: 1 — 0 이면 Task 16 이 블록째 지웠다는 뜻이니 멈추고 확인
 # 마지막 행 + 경고 블록(`> ` 로 시작하는 연속 줄)을 지운 뒤:
 grep -c '^> |.*test_.*\.sh' shared/README.md   # Expected: 0
@@ -7623,7 +7623,7 @@ git commit -m "test(shared): 20줄 블록 검사 — 새 중복 유입 방지 + 
 - [ ] **Step 1: 전 항목 측정**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -7704,7 +7704,7 @@ echo "[before: 1 (state_path.py)]"
 - [ ] **Step 2: `/plugin-audit` 두 행**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 for t in plugins/project-init plugins/quality-gates plugins/spec-distill plugins/plugin-audit plugins/agent-transparency; do
   echo "=== $t"
   claude -p --plugin-dir "$PWD/plugins/plugin-audit" \
@@ -7717,7 +7717,7 @@ Expected: `passed`·`total`이 전부 숫자. `shared/tests/`는 **제외**(§12
 - [ ] **Step 3: census 미배정 0**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 # PR1 고정 SHA 기준으로 census 재현
 python3 "$SCRATCH/census.py" > "$SCRATCH/census-after.md"
@@ -7737,7 +7737,7 @@ python3 "$SCRATCH/funcs.py"  > "$SCRATCH/funcs-after.md"
 세 번째 줄의 마지막 조건이 핵심이다. "비어 있지 않다"만 재던 이전 판이 100행 중 **47행**을 통과시켰고, 그중 둘이 Task 35의 락을 첫 실행에서 RED 로 만들 참이었다.
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 CENSUS=docs/superpowers/plans/2026-08-17-devbrew-weight-reduction-census.md
 python3 - "$CENSUS" <<'PY'
 import sys, re, pathlib
@@ -7854,7 +7854,7 @@ census 출력을 그대로 자동 집계하지 **않아야** 한다 — 그 전�
 - [ ] **Step 4: 전 스위트 최종 실행 + 기준선 대조**
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 SCRATCH="$(cat .git/devbrew-weight-scratch)"
 find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null
 export PYTHONDONTWRITEBYTECODE=1
@@ -7912,7 +7912,7 @@ Expected: 새 RED **0**
 ```
 
 ```bash
-cd /Users/jeonghokim/Downloads/devbrew
+cd <레포 루트>
 git add docs/superpowers/plans/2026-08-17-devbrew-weight-reduction-census.md
 git commit -m "docs(plan): 완료 측정 after 값 + 최종 대조"
 rm -f .git/devbrew-weight-scratch
@@ -7955,7 +7955,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent  # 실행 시 리포 루트로 바꿔 쓴다
-ROOT = Path("/Users/jeonghokim/Downloads/devbrew")
+ROOT = Path("<레포 루트>")
 
 SIM_FLOOR = 0.60
 
@@ -8085,7 +8085,7 @@ import re
 import subprocess
 from pathlib import Path
 
-ROOT = Path("/Users/jeonghokim/Downloads/devbrew")
+ROOT = Path("<레포 루트>")
 
 out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout
 FILES = [p for p in out.strip().split("\n")
@@ -8190,7 +8190,7 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-ROOT = Path("/Users/jeonghokim/Downloads/devbrew")
+ROOT = Path("<레포 루트>")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--window", type=int, default=20)
@@ -8258,7 +8258,7 @@ import re
 import subprocess
 from pathlib import Path
 
-ROOT = Path("/Users/jeonghokim/Downloads/devbrew")
+ROOT = Path("<레포 루트>")
 MARKER = re.compile(r'^\s*(#|//|<!--)\s*copy-of:\s*(\S+)')
 
 ap = argparse.ArgumentParser()

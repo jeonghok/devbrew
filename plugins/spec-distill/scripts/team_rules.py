@@ -4,7 +4,8 @@
 
 규칙 줄은 줄 머리가 `- [` 인 줄이다. 줄을 ` · ` 로 나누고, 표지(MARKERS)로 시작하는 조각이 칸을 연다.
 표지로 시작하지 않는 조각은 앞 칸(첫 표지 앞이면 규칙 글)에 ` · ` 로 다시 붙는다.
-이 파일은 파일을 쓰지 않고 subprocess 를 쓰지 않는다 — git 은 `roadmap_status.Git` 이 읽는다.
+이 파일은 파일을 쓰지 않고 subprocess 를 쓰지 않는다 — git 은 `roadmap_status.Git` 이, 파일의 바이트는
+`repo_defaults._git` 이 읽는다.
 
 명령줄: team_rules.py check --roadmap <로드맵 레포 상대경로> [--ref <ref>]
         team_rules.py candidates --roadmap <로드맵 레포 상대경로> [--ref <ref>]
@@ -58,11 +59,6 @@ class Rule(NamedTuple):
     confirm: Optional[str]
     counter: Optional[str]
     problems: tuple
-
-
-def head_of(rule) -> str:
-    """규칙 줄 머리 — `[<태그>] <규칙 글>`."""
-    return "[%s] %s" % (rule.tag, rule.text)
 
 
 def _fields(line: str) -> tuple:
@@ -171,10 +167,12 @@ class _Loaded(NamedTuple):
 
 
 def _from_bytes(data: bytes) -> _Loaded:
+    """글은 줄바꿈을 LF 로 바꾼다(CRLF 와 홀로 선 CR 모두). 크기는 받은 바이트 수다."""
     try:
-        return _Loaded(data.decode("utf-8"), len(data), False)
+        text, bad = data.decode("utf-8"), False
     except UnicodeDecodeError:
-        return _Loaded(data.decode("utf-8", "replace"), len(data), True)
+        text, bad = data.decode("utf-8", "replace"), True
+    return _Loaded(text.replace("\r\n", "\n").replace("\r", "\n"), len(data), bad)
 
 
 def _line(label: str, number: int, why: str, raw: str) -> str:
@@ -182,6 +180,8 @@ def _line(label: str, number: int, why: str, raw: str) -> str:
 
 
 def _check_loaded(rules_label: str, rules, handbook_label: str, handbook, rules_budget: int, handbook_budget: int) -> list:
+    """어긋남 줄들(`<경로>:<줄 번호>: <사유> — <그 줄>`). None 은 그 파일이 없다는 뜻이다 — 팀 규칙 파일이 없으면
+    어긋남 한 줄, 공통 규칙 파일이 없으면 줄을 내지 않는다."""
     out, seen = [], {}
     if rules is None:
         out.append("%s: %s" % (rules_label, NO_FILE))
@@ -205,15 +205,6 @@ def _check_loaded(rules_label: str, rules, handbook_label: str, handbook, rules_
             others = " · ".join("%s:%d" % (lb, r.line_no) for lb, r in places[1:])
             out.append(_line(first_label, first.line_no, SAME_TEXT % others, first.raw))
     return out
-
-
-def check_files(rules_label: str, rules_data: Optional[bytes], handbook_label: str, handbook_data: Optional[bytes],
-                rules_budget: int, handbook_budget: int) -> list:
-    """어긋남 줄들(`<경로>:<줄 번호>: <사유> — <그 줄>`). None 은 그 파일이 없다는 뜻이다 — 팀 규칙 파일이 없으면
-    어긋남 한 줄, 공통 규칙 파일이 없으면 줄을 내지 않는다."""
-    return _check_loaded(rules_label, None if rules_data is None else _from_bytes(rules_data),
-                         handbook_label, None if handbook_data is None else _from_bytes(handbook_data),
-                         rules_budget, handbook_budget)
 
 
 # ── 레포 · 설정 · 기본 브랜치 · 로드맵 · layout 을 여는 절차(start_bundle 도 부른다) ────────────
@@ -253,15 +244,15 @@ def read_loaded(opened: Opened, path: str) -> Optional[_Loaded]:
                 return _from_bytes(handle.read())
         except OSError as exc:
             raise Unchecked("읽지 못했다: %s — %s" % (path, exc))
-    text = git.blob(opened.rev, path)
-    if text is None:
-        if git.absent(opened.rev, path):
-            return None
-        raise Unchecked("읽지 못했다: %s — %s" % (path, git.why(opened.rev, path) or (git.failures or ["블롭이 아니다"])[-1]))
-    rc, out = git.run("cat-file", "-s", "%s:%s" % (opened.rev, path))
-    if rc != 0 or not out.strip().isdigit():
-        raise Unchecked("크기를 재지 못했다: %s" % path)
-    return _Loaded(text, int(out.strip()), "\ufffd" in text)
+    try:
+        rc, data = repo_defaults._git(git.cwd, "cat-file", "blob", "%s:%s" % (opened.rev, path))
+    except repo_defaults.SettingsError as exc:
+        raise Unchecked("읽지 못했다: %s — %s" % (path, exc))
+    if rc == 0 and git.link(opened.rev, path) == "":   # 링크의 블롭은 가리키는 경로 글이다
+        return _from_bytes(data)
+    if git.absent(opened.rev, path):
+        return None
+    raise Unchecked("읽지 못했다: %s — %s" % (path, git.why(opened.rev, path) or (git.failures or ["블롭이 아니다"])[-1]))
 
 
 def open_team(roadmap_arg: str, ref: Optional[str] = None, default_branch: bool = False) -> Opened:

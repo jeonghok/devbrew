@@ -149,6 +149,19 @@ class Computed(CrossRepo):
         (mine / "owner").write_text("%d alpha-suite\n" % os.getpid(), encoding="utf-8")
         self.assertEqual(self.view()["suites"], [])                        # 내 로드맵의 스위트는 「다른 로드맵」 이 아니다
 
+    def test_unreadable_suite_owner_is_not_called_a_running_suite(self):
+        """주인 기록을 읽지 못한 잠금은 도는 스위트라고 하지 않고 잠금을 읽지 못한 로드맵으로 보인다."""
+        lock = suite_lock.lock_path(cs.machine_dir(state_root(str(self.w)), rm(BETA)))
+        lock.mkdir(parents=True)
+        (lock / "owner").write_bytes(b"\xff\n")
+        v = self.view()
+        self.assertEqual(v["suites"], [])
+        self.assertEqual([name for name, why in v["unchecked_roadmaps"] if why == CS.SUITE_UNREAD], [BETA])
+        (lock / "owner").write_text("human suite\n", encoding="utf-8")   # 번호 없는 주인은 전처럼 도는 스위트에 든다
+        v = self.view()
+        self.assertEqual([s["roadmap"] for s in v["suites"]], [BETA])
+        self.assertEqual([name for name, why in v["unchecked_roadmaps"] if why == CS.SUITE_UNREAD], [])
+
     def test_uncountable_roadmap_is_named_not_dropped(self):
         self.put({"docs/superpowers/roadmaps/2026-01-05-broken/roadmap.md": "---\ntype: roadmap\nsource_brief: b.md\n---\n\n# 깨진 로드맵\n"})
         self.assertEqual([n for n, _why in self.view()["unchecked_roadmaps"]], ["2026-01-05-broken"])
@@ -190,7 +203,7 @@ class Show(CrossRepo):
         self.assertIn("다른 로드맵과 닿는 것 (계산 %s)\n" % at(20).astimezone().strftime("%H:%M"), out)   # 읽는 기계의 시각으로 낸다
         self.assertIn("- 예약 겹침: src/shared.py — %s B1(설계 중) · 이 로드맵 A1(설계 중) (PR 상태 미확인)\n" % BETA, out)
         self.assertIn("- 바꾼 파일 겹침: src/shared.py — %s feature/b1 · 이 로드맵 feature/a1 (PR 상태 미확인)\n" % BETA, out)
-        self.assertIn("- 판 번호: x — 기본 브랜치 1.0.0 · 1.1.0 을 둘이 잡았다(이 로드맵 feature/a1 · %s feature/b1) — 먼저 머지되는 쪽이 그 번호, 뒤쪽은 다시 잡는다\n" % BETA, out)
+        self.assertIn("- 판 번호: x — 기본 브랜치 1.0.0 · 1.1.0 을 둘이 잡았다(이 로드맵 feature/a1 · %s feature/b1)\n" % BETA, out)
         self.assertNotIn("닿는 것 없음", out)
         self.assertNotIn("기본 브랜치의 움직임", out)                       # 앞선 커밋이 없다
         self.put({"src/a.py": "moved\n"})

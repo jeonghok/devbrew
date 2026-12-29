@@ -438,8 +438,9 @@ class BranchesWithoutFixture(unittest.TestCase):   # 분기 × 픽스처 대조�
         import spec_review_bundle as srb
         blocks = [{"id": "P1", "stage": "끝남"},
                   {"id": "E2", "stage": "준비", "tip": None, "job": {"intent": "docs/r/t/jobs/E2/INTENT.md"}}]
+        why = "과제 파일을 읽지 못했다 — docs/r/t/jobs/E2/INTENT.md"
         self.assertEqual(srb._team_decisions(_ShutGit(), None, blocks, {"P1", "E2"}),
-                         ["  E2 — 셀 수 없음: 과제 파일을 읽지 못했다 — docs/r/t/jobs/E2/INTENT.md"])
+                         (["  E2 — 셀 수 없음: " + why], []))   # 읽을 트리가 없다 — 사유는 uncounted_neighbors 가 낸다
 
 
 if __name__ == "__main__":

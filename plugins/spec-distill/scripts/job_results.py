@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import branch_tip  # noqa: E402
 import human_lines  # noqa: E402
 import job_guard  # noqa: E402
 import team_files  # noqa: E402
@@ -124,10 +125,10 @@ def _unread(r) -> bool:
 
 def _ancestor(git, a: str, b: str) -> Optional[bool]:
     rc, _out, err = git.run_err("merge-base", "--is-ancestor", a, b)
-    if rc in (0, 1):
-        return rc == 0
-    git.fail("merge-base", rc, err)
-    return None
+    answer = branch_tip.ancestor_answer(rc, err)
+    if answer is None:
+        git.fail("merge-base", rc, err)
+    return answer
 
 
 def _commit_problems(git, r, tip: str) -> list:

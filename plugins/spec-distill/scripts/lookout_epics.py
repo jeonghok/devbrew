@@ -135,7 +135,8 @@ def doc_issue_numbers(text: str, repo) -> list:
     repo 가 None 일 때의 주소는 세지 않는다(이 레포에 그 번호로 물으면 다른 이슈가 나온다)."""
     found = {int(m.group(1)) for m in ISSUE_REF_RE.finditer(text or "")}
     for m in ISSUE_URL_RE.finditer(text or ""):
-        if repo is not None and tuple(g.lower() for g in m.groups()[:3]) == repo:
+        host, owner, name = (g.lower() for g in m.groups()[:3])
+        if repo is not None and (gh_repo._gh_host(host), owner, name) == repo:   # origin 쪽과 같은 호스트 규칙
             found.add(int(m.group(4)))
     return sorted(found)
 
@@ -164,13 +165,10 @@ def interface_items(text: str, key: str) -> list:
     """제목에 「인터페이스」 가 든 절의 `- <key>: <값>` 줄 — 「없음」 이면 빈 목록, 아래 들여 쓴 목록 줄은 줄마다 하나.
     줄이 없으면 빈 목록."""
     prefix = "- %s:" % key
-    in_section = in_fence = False
+    in_section = False
     out, taking = [], False
-    for line in (text or "").splitlines():
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+    for line, fenced in WS.fenced_lines((text or "").splitlines()):
+        if fenced:
             continue
         if line.startswith("#"):
             in_section, taking = INTERFACE_WORD in line, False

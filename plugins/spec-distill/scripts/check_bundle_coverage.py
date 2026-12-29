@@ -792,8 +792,11 @@ def _answer_path(spec_path: str) -> tuple:
     real = os.path.realpath(spec_path)
     try:
         top = _toplevel(os.path.dirname(real))
-    except SettingsError as exc:   # 「 — 」 뒤는 이 명령에 없는 --root 를 권하는 글이라 뗀다
-        return None, "설계문서의 worktree 를 찾지 못해 버림 의 답 줄을 맞추지 못했다: %s" % str(exc).partition(" — ")[0], None
+    except SettingsError as exc:
+        why = str(exc)
+        if why.startswith("git 레포가 아니다"):   # 「 — 」 뒤가 이 명령에 없는 --root 를 권하는 글이라 뗀다. 다른 까닭은 뒤가 git 의 말이다
+            why = why.partition(" — ")[0]
+        return None, "설계문서의 worktree 를 찾지 못해 버림 의 답 줄을 맞추지 못했다: %s" % why, None
     return Path(os.path.relpath(real, os.path.realpath(top))).as_posix(), None, top
 
 

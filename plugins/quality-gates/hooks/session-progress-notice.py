@@ -1,4 +1,4 @@
-"""SessionStart(compact) 훅 — 이 세션의 판정 없는 qg 결과 파일을 알린다. 어느 길로도 0 으로 끝난다."""
+"""SessionStart(compact) 훅 — 이 세션의 판정 없는 qg 결과와 끝 표시 없는 문서 비평을 알린다. 어느 길로도 0 으로 끝난다."""
 import json
 import os
 import sys
