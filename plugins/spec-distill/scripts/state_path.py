@@ -308,7 +308,7 @@ def worktree_root(cwd: str | None = None) -> tuple[Path, bool]:
 def intent_dirs(root: Path, is_git: bool, run=None) -> tuple[Path | None, Path | None, str | None]:
     """(새 의도 폴더, 옛 의도 폴더, 사유). git 레포면 해결자가 기본 브랜치의 레포 설정으로 정한 `intent_dir` 와
     옛 키의 폴더(둘이 같을 수 있다), 아니면 두 기본값. 레포 설정이 깨졌으면 (None, None, 사유).
-    `run` 은 해결자가 git 을 부를 함수다(`repo_defaults.resolve` 의 것) — 주면 root 를 레포의 맨 위로 믿고 다시 묻지 않는다.
+    `run` 은 해결자가 git 을 부를 함수다(`repo_defaults.resolve` 의 것) — 주면 root 를 레포의 맨 위로 믿고 또 묻지 않는다.
     해결자는 여기서만 불러온다 — 상태 루트만 쓰는 호출은 그 모듈을 읽지 않는다."""
     new_rel, old_rel = DEFAULT_DIR, OLD_DEFAULT_DIR
     if is_git:
