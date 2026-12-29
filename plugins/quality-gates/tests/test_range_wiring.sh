@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh plugins/quality-gates/scripts/differential_axis.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/README.md plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_range_wiring.sh — 범위 모드(range <시작>[..<끝>])가 파이프라인 전체에 이어져 있다(AC21 · AC22).
 #
 # 문면 락은 각 사실이 적힌 절 창 안에서 잰다(제목이 대신 만족시키지 못하게). 끝에서 끝 사슬은
 # 실제 스크립트와 SKILL · reference 의 펜스를 시작 커밋에 체크아웃한 픽스처에서 돌려 모든 소비자가
 # 같은 두 커밋(diff 기준 · 차등 기준선 = <시작>, HEAD 축 · 판정 커밋 = <끝>)을 쓰는지 본다.
 set -u
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' \
-  plugins/quality-gates/skills/quality-pipeline/SKILL.md \
-  plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' \
   plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md \
   plugins/quality-gates/README.md \
   plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/run_cleanup.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/scripts/run_publish.sh plugins/quality-gates/scripts/differential_axis.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
-SK="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+SK="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 DT="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 SF="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md"
 RM="$PLUGIN_ROOT/README.md"
@@ -28,7 +28,7 @@ export PYTHONDONTWRITEBYTECODE=1
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
 TPL=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")   # 픽스처 견본(아래 「끝에서 끝 사슬」) — 케이스 폴더 ROOT 밖에 둔다
 [ -n "$TPL" ] && [ -d "$TPL" ] || { echo "FAIL: mktemp"; rm -rf "$ROOT"; exit 1; }
-trap 'rm -rf "$ROOT" "$TPL"' EXIT
+trap 'rm -f "$SK"; rm -rf "$ROOT" "$TPL"' EXIT
 
 # 펜스 사전 — SKILL · DT 의 ```bash 펜스를 python 한 번으로 뽑아 $ROOT/fences/<번호> 에 둔다(들여쓰기를 걷어 낸 본문).
 # <번호>.raw 는 여는 줄부터 닫는 줄까지의 원문, <번호>.body 는 본문 원문이다.

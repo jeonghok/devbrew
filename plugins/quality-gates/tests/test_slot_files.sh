@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/agents/artifact-adversarial.md plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/qg_nonce.py tools/adjudication/check_slots.py plugins/quality-gates/scripts/review-diff.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/review_slots.sh
+# guards: plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/agents/artifact-adversarial.md plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/qg_nonce.py tools/adjudication/check_slots.py plugins/quality-gates/scripts/review-diff.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/scripts/review_slots.sh
 # test_slot_files.sh — 리뷰어 칸은 파일 경로를 싣고, 리뷰어 정의가 그 칸을 읽는 규칙을 적는다(설계 §1 · AC1 · AC3 · AC4).
 #
 # 케이스:
-#   unreadable_literal_same — `QG_INPUT_UNREADABLE:` 글자가 정의 셋 · 본문 SKILL.md · 문서 비평 SKILL.md ·
-#                             qg_nonce.py 에 모두 있고, 어디서나 바로 뒤가 `:` 다.
+#   unreadable_literal_same — `QG_INPUT_UNREADABLE:` 글자가 정의 셋 · 리뷰어 단계 파일(reviewers.md) · 문서 비평 SKILL.md ·
+#                             qg_nonce.py 에 모두 있고, 그 파일들과 본문 · 다른 단계 파일 어디서나 바로 뒤가 `:` 다.
 #   sentences_in_defs       — 정의마다 칸 절 첫머리에 더한 문장 넷이 줄 전체로 이어서 있고 그 뒤가 빈 줄이다.
 #                             첫 문장은 마지막 줄이 `qg-slot-end:` 가 아니면 offset 으로 이어 읽으라는 글을 싣는다.
 #                             경로를 싣는 칸(`*_file`)마다 본문이 그 칸 이름을 적는다.
@@ -13,7 +13,7 @@
 #   kind_unchanged          — 정의마다 `input_slots` 의 (태그, 변수, kind) 가 아래 기대 표와 같다.
 #   exempt_count_3          — check_slots.py 의 면제 등록이 셋이고 반박자의 열쇠가 `merged_findings_file` 이다.
 #   external_prompt_sentences — 외부 리뷰어 프롬프트에 정의와 같은 문장 넷이 줄 전체로 한 번씩 있다(AC3).
-#   transfer_sentence_teeth — 탐지 리뷰어 응답의 지적을 옮기는 문장이 Step 3 에 줄 전체로 한 번 있다(AC35).
+#   transfer_sentence_teeth — 탐지 리뷰어 응답의 지적을 옮기는 문장이 Step 3.5 의 step 1 에 줄 전체로 한 번 있다(AC35).
 #                             응답(산문)을 지적 목록(YAML)으로 옮기는 일은 모델 몫이라 이 글자 락이 지킨다.
 #   skill_dispatch_paths    — 보안 dispatch · 외부 리뷰어 프롬프트가 경로 칸을 싣고 글 칸을 싣지 않는다(AC1).
 #   rv_before_detection     — RV 를 만드는 부름(run_start.sh tmp)이 한 번이고 보안 dispatch 보다 앞이다 · 옛 RV 자리표가 없다.
@@ -52,7 +52,8 @@ REPO="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 DEFS="plugins/quality-gates/agents/security-reviewer.md
 plugins/quality-gates/agents/code-recritic.md
 plugins/quality-gates/agents/artifact-adversarial.md"
-DOCS="plugins/quality-gates/skills/quality-pipeline/SKILL.md
+. "$SCRIPT_DIR/lib/reconstruct-skill.sh"
+DOCS="$(reconstruct_sources)
 plugins/quality-gates/skills/artifact-critique/SKILL.md"
 NONCE="plugins/quality-gates/scripts/qg_nonce.py"
 SLOTS="tools/adjudication/check_slots.py"
@@ -73,6 +74,7 @@ export PYTHONDONTWRITEBYTECODE=1
 # macOS 기본 TMPDIR 는 / 로 끝난다 — `"${TMPDIR:-/tmp}/x"` 가 // 를 만들면 정규화된 경로와 글자로 견주는 단언이 어긋난다.
 case "${TMPDIR:-}" in ?*/) TMPDIR="${TMPDIR%/}" ;; esac
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+SKILLF="$(TMPDIR="$T" reconstruct_skill_md "$REPO/plugins/quality-gates/skills/quality-pipeline/SKILL.md")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 
 cat > "$T/check.py" <<'PY'
 """칸 계약 검사기. 사용: check.py <루트> <케이스>
@@ -90,8 +92,10 @@ DEFS = {
     AG + "code-recritic.md": "## 칸",
     AG + "artifact-adversarial.md": "## Inputs",
 }
+REVIEWERS = "plugins/quality-gates/skills/quality-pipeline/references/reviewers.md"
+JUDGMENT = "plugins/quality-gates/skills/quality-pipeline/references/judgment.md"
 DOCS = [
-    "plugins/quality-gates/skills/quality-pipeline/SKILL.md",
+    REVIEWERS,
     "plugins/quality-gates/skills/artifact-critique/SKILL.md",
 ]
 NONCE = "plugins/quality-gates/scripts/qg_nonce.py"
@@ -155,6 +159,12 @@ def unreadable():
         text = read(rel)
         if LIT not in text:
             bad(rel, "`%s` 글자가 없다" % LIT)
+    # 글자가 꼭 있어야 하는 것은 위 여섯이다 — 꼴은 셸이 넘긴 본문과 단계 파일 전부에서 본다.
+    rest = [p for p in sys.argv[3:] if p not in DOCS]
+    if CASE == "unreadable" and len(rest) < 2:
+        bad(DOCS[0], "본문과 다른 단계 파일의 목록을 받지 못했다 — 꼴 확인이 공허하다")
+    for rel in list(DEFS) + DOCS + [NONCE] + rest:
+        text = read(rel)
         for m in re.finditer(r"QG_INPUT_UNREADABLE(?!:)", text):
             line = text.count("\n", 0, m.start()) + 1
             bad(rel, "%d 줄: 바로 뒤가 `:` 가 아니다" % line)
@@ -222,7 +232,6 @@ def exempt():
         bad(SLOTS, "옛 면제 열쇠 %r 가 남았다" % (OLD_KEY,))
 
 
-SKILL = DOCS[0]
 # 탐지 리뷰어 응답의 지적을 옮기는 문장(설계 §1 「끝 값이 맞지 않은 탐지 리뷰어 응답의 지적」 · AC35).
 TRANSFER = ("응답의 지적은 대조 결과와 무관하게 지적 목록으로 옮긴다 — 끝 값이 맞지 않은 응답의 지적도 "
             "옮긴다. 나눠 돌렸으면 모든 묶음 응답의 지적을, 한 번 다시 불렀으면 앞 응답의 지적도 "
@@ -243,7 +252,7 @@ def window(lines, start, stop):
 
 
 def ext():
-    lines = read(SKILL).split("\n")
+    lines = read(REVIEWERS).split("\n")
     win, fence, on = [], [], False
     for ln in lines:
         if ln.startswith("**External reviewers**"):
@@ -253,7 +262,7 @@ def ext():
         if on:
             win.append(ln)
     if not win:
-        bad(SKILL, "외부 리뷰어 절을 찾지 못했다")
+        bad(REVIEWERS, "외부 리뷰어 절을 찾지 못했다")
         return
     inside = False
     for ln in win:
@@ -265,18 +274,18 @@ def ext():
         if inside:
             fence.append(ln)
     if not fence:
-        bad(SKILL, "외부 리뷰어 프롬프트 펜스가 없다")
+        bad(REVIEWERS, "외부 리뷰어 프롬프트 펜스가 없다")
     for k, want in enumerate(SENTENCES):
         n = fence.count(want)
         if n != 1:
-            bad(SKILL, "외부 리뷰어 프롬프트의 %d 째 문장이 줄 전체로 한 번이 아니다(%d)" % (k + 1, n))
+            bad(REVIEWERS, "외부 리뷰어 프롬프트의 %d 째 문장이 줄 전체로 한 번이 아니다(%d)" % (k + 1, n))
 
 
 def transfer():
-    win = window(read(SKILL).split("\n"), "### Step 3 — reviewers", "### ")
-    n = win.count(TRANSFER)
+    win = window(read(JUDGMENT).split("\n"), "### Step 3.5 — re-critique (판정 각도)", "### ")
+    n = [ln.strip() for ln in win].count(TRANSFER)   # step 1 안의 문단이라 들여쓰기가 있다
     if n != 1:
-        bad(SKILL, "지적 옮기기 문장이 Step 3 에 줄 전체로 한 번이 아니다(%d)" % n)
+        bad(JUDGMENT, "지적 옮기기 문장이 Step 3.5 에 줄 전체로 한 번이 아니다(%d)" % n)
 
 
 # 재비판 다시 부르기 규칙(Step 3.5) — 발동 조건 · 지우기 · 실패 뒤 상태 · 한 번뿐 · 칸 사본 다시 쓰기.
@@ -302,13 +311,13 @@ RETRY_HEAD = "마지막 줄이 `ok` 면 다시 부르지 않는다."
 
 
 def retry():
-    lines = window(read(SKILL).split("\n"), "### Step 3.5 — re-critique (판정 각도)", "### ")
+    lines = window(read(JUDGMENT).split("\n"), "### Step 3.5 — re-critique (판정 각도)", "### ")
     win = "\n".join(lines)
     if not win:
-        bad(SKILL, "Step 3.5 절이 없다")
+        bad(JUDGMENT, "Step 3.5 절이 없다")
     heads = [i for i, ln in enumerate(lines) if ln.strip().startswith(RETRY_HEAD)]
     if len(heads) != 1:
-        bad(SKILL, "Step 3.5 다시 부르기 규칙 문단의 첫머리가 한 번이 아니다(%d)" % len(heads))
+        bad(JUDGMENT, "Step 3.5 다시 부르기 규칙 문단의 첫머리가 한 번이 아니다(%d)" % len(heads))
     else:
         para = []
         for ln in lines[heads[0]:]:
@@ -317,11 +326,11 @@ def retry():
             para.append(ln.strip())
         got = " ".join(para)
         if got != RETRY_RULE:
-            bad(SKILL, "Step 3.5 다시 부르기 규칙 문단이 기대 글과 다르다: " + got)
+            bad(JUDGMENT, "Step 3.5 다시 부르기 규칙 문단이 기대 글과 다르다: " + got)
     for k, want in enumerate(RETRY):
         n = win.count(want)
         if n != 1:
-            bad(SKILL, "Step 3.5 다시 부르기 글의 %d 째가 한 번이 아니다(%d)" % (k + 1, n))
+            bad(JUDGMENT, "Step 3.5 다시 부르기 글의 %d 째가 한 번이 아니다(%d)" % (k + 1, n))
 
 
 {"unreadable": unreadable, "sentences": sentences, "kinds": kinds, "exempt": exempt,
@@ -329,7 +338,7 @@ def retry():
 PY
 
 # run <루트> <케이스> — 위반 줄을 낸다.
-run() { python3 "$T/check.py" "$1" "$2" 2>&1; }
+run() { python3 "$T/check.py" "$1" "$2" $(reconstruct_sources) 2>&1; }
 # lines_for <위반> <파일> — 그 파일의 위반 줄만.
 lines_for() { printf '%s\n' "$1" | grep -F "|$2|" || true; }
 
@@ -363,7 +372,6 @@ out="$(run "$REPO" transfer)"
 if [ -z "$out" ]; then ok "transfer_sentence_teeth — 지적 옮기기 문장이 줄 전체로 한 번"
 else no "transfer_sentence_teeth"; printf '%s\n' "$out" | sed 's/^/      /'; fi
 
-SKILLF="$REPO/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 QGP="$REPO/plugins/quality-gates"
 FENCE="$REPO/plugins/quality-gates/tests/lib/skill_fence.py"
 S3W="$(awk '/^### Step 3 — reviewers$/{f=1;next} f&&/^### /{exit} f' "$SKILLF")"
@@ -854,7 +862,7 @@ M="$(copy_root m-reshape)" && mutate "$M/$ADV" "QG_INPUT_UNREADABLE:" "QG_INPUT_
   && expect_red "형태 바꾸기 — artifact-adversarial 의 QG_INPUT_UNREADABLE 뒤 공백(문장)" "$M" sentences "$ADV" \
   && expect_red "형태 바꾸기 — artifact-adversarial 의 QG_INPUT_UNREADABLE 뒤 공백(글자 락)" "$M" unreadable "$ADV" \
   || no "변이 준비 실패 — 형태 바꾸기"
-SK="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+SK="plugins/quality-gates/skills/quality-pipeline/references/reviewers.md"   # 외부 프롬프트의 자리
 for c in ext transfer; do
   out="$(run "${C:-$T/none}" "$c")"
   if [ -z "$out" ]; then ok "양성 대조 — 손대지 않은 사본의 $c GREEN"
@@ -868,6 +876,7 @@ M="$(copy_root m-ext-add)" && mutate "$M/$SK" "$S1" "- 칸의 경로에 있는 �
   && expect_red "외부 프롬프트 더하기 — 다른 리뷰어 이름" "$M" ext "$SK" || no "변이 준비 실패 — 외부 더하기"
 M="$(copy_root m-ext-reshape)" && mutate "$M/$SK" "QG_INPUT_UNREADABLE: <읽지 못한 경로>" "QG_INPUT_UNREADABLE : <읽지 못한 경로>" \
   && expect_red "외부 프롬프트 형태 바꾸기 — QG_INPUT_UNREADABLE 뒤 공백" "$M" ext "$SK" || no "변이 준비 실패 — 외부 형태"
+SK="plugins/quality-gates/skills/quality-pipeline/references/judgment.md"   # 옮기기 문장 · 다시 부르기 규칙의 자리
 M="$(copy_root m-tr-delete)" && mutate "$M/$SK" "응답의 지적은 대조 결과와 무관하게" "응답의 지적은" \
   && expect_red "옮기기 문장 지우기 — 「대조 결과와 무관하게」" "$M" transfer "$SK" || no "변이 준비 실패 — 옮기기 지우기"
 M="$(copy_root m-tr-invert)" && mutate "$M/$SK" "끝 값이 맞지 않은 응답의 지적도 옮긴다" "끝 값이 맞지 않은 응답의 지적은 옮기지 않는다" \

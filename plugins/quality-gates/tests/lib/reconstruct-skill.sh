@@ -1,112 +1,124 @@
 #!/usr/bin/env bash
-# reconstruct-skill.sh — quality-pipeline SKILL.md 를 references/differential-test.md
-# 포인터 자리(`## Differential test`)와 플러그인 레벨 references/e2e.md 포인터 자리(`## e2e` 의
-# `Read` 펜스)에 그 파일 본문을 되접어, 분할 전과 논리적으로 동일한 단일 문서로
-# 재구성한다. `source`해서 `reconstruct_skill_md` 함수를 쓴다.
+# reconstruct-skill.sh — quality-pipeline 의 본문(SKILL.md)과 단계 파일을 한 글로 되붙인다.
+# `source` 해서 `reconstruct_skill_md` 를 쓴다.
 #
-# 왜 필요한가 (Task 31, 무게 감축): `## Differential test` 절차 전문이
-# skills/quality-pipeline/references/differential-test.md 로 옮겨지고 SKILL.md 에는
-# 포인터 산문만 남았다. 이 리포의 여러 테스트가 이 헬퍼를
-# source 한다 — 예: tests/harness/test_skill_orchestration_behavior.sh ·
-# tests/test_codex_dispatch_invariant.sh. **이 둘은 예시이지 목록이 아니다** —
-# 실제 소비자는 `grep -rl reconstruct_skill_md plugins/` 로 도출할 것. 열거한 목록은
-# 낡고, 낡은 목록은 "여기 없으니 무관하다"로 읽힌다. 그 테스트들은 SKILL.md 를 줄 번호·섹션 윈도우로
-# 분석해 차등 테스트 절차(D0~D8)의 순서·근접성·본문을 검증한다 —
-# 원래 단일 파일이라는 전제 위에서 설계됐다. 파일을 둘로 쪼개면서 그 검사 로직
-# 수십 곳을 전부 다시 쓰는 대신, 검사가 읽을 **논리적으로 재구성된 문서**를
-# 여기서 한 번 만든다: 포인터 블록 자리에 참조 파일을 그대로 삽입하면 분할
-# 전 문서와 (섹션 경계의 빈 줄 1개를 빼면) 줄 단위로 동일해진다 — 쓰는 테스트의
-# 줄 거리 상한에 비하면 무시할 수 있는 오차다.
-#
-# 사용:
 #   . ".../tests/lib/reconstruct-skill.sh"
-#   if ! SKILL_MD="$(reconstruct_skill_md "$SKILL_MD_REAL")"; then
-#     echo "FAIL: SKILL.md ↔ references/differential-test.md 재구성 실패"; exit 1
-#   fi
-#   trap 'rm -f "$SKILL_MD"' EXIT
+#   if ! SKILL="$(reconstruct_skill_md "$SKILL_REAL")"; then echo "FAIL: 되붙이기 실패"; exit 1; fi
+#   trap 'rm -f "$SKILL"' EXIT
 #
-# **실패는 침묵하지 않는다.** 포인터(`## Differential test` 헤딩)를 못 찾거나 참조
-# 파일이 없거나 비어 있으면 stderr 에 사유를 낸 뒤 실패(rc≠0, stdout 없음)로
-# 답한다 — 호출부가 이것을 원본 SKILL.md 로 조용히 폴백해 쓰면 안 된다. 폴백하면
-# 차등 테스트 · e2e 절을 보는 검사 전부가 포인터 산문 몇 줄만 보고 돌게 되어, 앵커 부재로 전량
-# FAIL 하거나(창이 비어 음의 락이 vacuous 통과) 판정이 사실과 무관해진다.
-reconstruct_skill_md() {   # $1 = SKILL.md 절대경로
-  local skill="$1"
-  local skill_dir out
-  skill_dir="$(dirname "$skill")"
+# 본문에서 홀로 선 `Read …/<파일>.md` 줄(맨 펜스 안이면 그 펜스째)을 그 파일의 글로 바꾼다. 「이 글이 있다 · 없다」 와
+# 한 파일 안의 순서를 보는 테스트가 본문만 보면, 글이 단계 파일로 간 뒤 「없다」 가 빈 곳을 보며 통과한다.
+# 자리가 뜻인 확인(끄기 변수가 Read 줄보다 앞인가)은 본문을 그대로 본다. 단계 사이의 실행 순서도 여기서 보지 않는다 —
+# judgment.md 는 차등 테스트 앞뒤로 두 번 쓰지만 한 번만 붙으므로, 그 순서는 본문의 흐름 표에 있다.
+#
+# 목록은 아래 배열 하나이고 차례는 흐름 표에 처음 나오는 차례다. 배열 · 단계 파일의 폴더 · 본문의 Read 줄이 서로 다르면
+# 다른 것의 이름을 stderr 에 내고 실패한다(rc 1, stdout 없음). 실패했을 때 본문만 읽고 가면 안 된다.
+#
+# 끼울 때 `# ` 제목 줄은 버린다. e2e.md 의 절은 한 칸 내린다 — `## e2e` 창이 다음 `## ` 앞까지 걷기 절차를 품는다.
+RECONSTRUCT_PARTS=(
+  skills/quality-pipeline/references/scope.md
+  skills/quality-pipeline/references/reviewers.md
+  references/codex-review.md
+  skills/quality-pipeline/references/judgment.md
+  skills/quality-pipeline/references/differential-test.md
+  references/e2e.md
+  skills/quality-pipeline/references/finish.md
+)
+# 되붙이지 않는 것: 실행 절차가 없는 자료 설명.
+RECONSTRUCT_NOT_PARTS=(skills/quality-pipeline/references/state-file-format.md)
+
+# reconstruct_sources — 되붙인 글이 읽는 파일의 레포 기준 경로. `# guards:` 를 둔 테스트의 --emit-scanned 가 쓴다.
+reconstruct_sources() { printf 'plugins/quality-gates/%s\n' skills/quality-pipeline/SKILL.md "${RECONSTRUCT_PARTS[@]}"; }
+
+# reconstruct_skill_md <SKILL.md 절대경로> [빼고 붙일 단계 파일의 이름] — 되붙인 글의 경로를 낸다.
+# 둘째 인자는 그 파일을 따로 읽는 테스트가 쓴다. 그 파일의 자리에는 Read 줄이 그대로 남는다(목록은 똑같이 견준다).
+reconstruct_skill_md() {
+  local out
   out="$(mktemp "${TMPDIR:-/tmp}/reconstructed-skill.XXXXXX")" || return 1
-  if awk -v skill_dir="$skill_dir" '
-    BEGIN { in_ptr = 0; spliced = 0; e2e_spliced = 0; fence = ""; skip_close = 0
-            e2e_read = "Read ${CLAUDE_PLUGIN_ROOT}/references/e2e.md" }
-    # `## e2e` 의 포인터는 맨 펜스(```) 안의 Read 한 줄이다 — 펜스 세 줄을 플러그인 레벨
-    # references/e2e.md 본문으로 바꾼다(펜스 안에 두면 펜스를 세는 소비자가 본문을 코드로 읽는다).
-    fence != "" {
-      if ($0 == e2e_read && !e2e_spliced) {
-        e2e_spliced = 1; fence = ""; skip_close = 1
-        ref2 = skill_dir "/../../references/e2e.md"
-        m = 0
-        # 레퍼런스의 `# ` 제목 줄은 버리고 `## ` 절은 `### ` 로 내린다 — 재구성본의 `## e2e` 창이
-        # 다음 `## ` 앞까지 E0~E5 를 그대로 품게 한다.
-        while ((getline line < ref2) > 0) {
-          m++
-          if (line ~ /^# /) continue
-          if (line ~ /^## /) line = "#" line
-          print line
-        }
-        close(ref2)
-        if (m == 0) {
-          print "reconstruct-skill.sh: references/e2e.md 부재 또는 빈 파일 (" ref2 ")" > "/dev/stderr"
-          exit 3
-        }
-        next
-      }
-      print fence; fence = ""
-    }
-    skip_close && /^```$/ { skip_close = 0; next }
-    !in_ptr && /^```$/ { fence = $0; next }
-    /^## Differential test$/ && !spliced {
-      spliced = 1
-      ref = skill_dir "/references/differential-test.md"
-      n = 0
-      while ((getline line < ref) > 0) { print line; n++ }
-      close(ref)
-      if (n == 0) {
-        print "reconstruct-skill.sh: references/differential-test.md 부재 또는 빈 파일 (" ref ")" > "/dev/stderr"
-        exit 3
-      }
-      print ""   # rstrip 이 지운 섹션 경계 빈 줄 1개 복원 (경계 근처 근접성 오차 최소화용, 판정에 load-bearing 아님)
-      in_ptr = 1
-      next
-    }
-    in_ptr && /^## / { in_ptr = 0 }
-    in_ptr { next }
-    { print }
-    END {
-      if (fence != "") print fence
-      if (!spliced) {
-        print "reconstruct-skill.sh: SKILL.md 에 \"## Differential test\" 포인터 헤딩이 없다 — 재구성 대상을 못 찾음" > "/dev/stderr"
-        exit 3
-      }
-    }
-  ' "$skill" > "$out"; then
-    # ── 스플라이스 후 잔존 포인터 검사 ──────────────────────────────────────
-    #
-    # 위 awk 는 정해 둔 자리(`## Differential test` · `## e2e` 의 Read 펜스)만 되접는다. SKILL.md 가 또 쪼개져도
-    # 재구성은 성공하므로, 소비자는 새 섹션이 빠진 문서를 성공으로 받는다. 그래서 되접히지 않은 포인터가 남았는지 본다.
-    #
-    # 「references 토큰이 남았는가」로는 재지 않는다 — 보조 문서로 가는 인라인 링크는 되접을 대상이 아니라 남아도 된다.
-    # 되접혀야 하는 것은 조건부 로드 포인터, 곧 자기 줄에 홀로 선 `Read <…references/x.md>` 지시다. 그 줄이 출력에
-    # 남았으면 아직 포인터인 채로 남은 섹션이 있다.
-    local leftover
-    leftover="$(grep -nE '^[[:space:]]*Read[[:space:]]+[^[:space:]]*references/[A-Za-z0-9_./-]+\.md' "$out" || true)"
-    if [ -n "$leftover" ]; then
-      printf 'reconstruct-skill.sh: 재구성 후에도 되접히지 않은 조건부-로드 포인터가 남아 있다 — SKILL.md 가 또 분할됐고 이 헬퍼는 두 섹션(differential-test · e2e)만 안다:\n%s\n' "$leftover" >&2
-      rm -f "$out"
-      return 1
-    fi
-    printf '%s\n' "$out"
-    return 0
-  fi
+  if python3 -I -X utf8 - "$1" "$out" "${2:-}" "${#RECONSTRUCT_PARTS[@]}" "${RECONSTRUCT_PARTS[@]}" "${RECONSTRUCT_NOT_PARTS[@]}" <<'PY'
+import os
+import re
+import sys
+
+skill, out, leave, n = *sys.argv[1:4], int(sys.argv[4])
+parts, not_parts = sys.argv[5:5 + n], sys.argv[5 + n:]
+root = os.path.normpath(os.path.join(os.path.dirname(skill), "..", ".."))
+READ = re.compile(r"[ \t]*Read[ \t]+(\S*references/\S+\.md)[ \t]*")
+FENCE = re.compile(r"[ \t]*```")
+bad = []
+
+
+def read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read().split("\n")
+
+
+def part_text(rel):
+    lines = read(os.path.join(root, rel))
+    if not "".join(lines).strip():
+        bad.append(f"빈 단계 파일이다: {rel}")
+    fenced, body = False, []
+    for line in lines:
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            if READ.fullmatch(line):
+                bad.append(f"단계 파일 {rel} 안에 Read 줄이 있다: {line.strip()}")
+            if line.startswith("# "):
+                continue
+            if rel == "references/e2e.md" and line.startswith("## "):
+                line = "#" + line
+        body.append(line)
+    return body
+
+
+here = "skills/quality-pipeline/references"
+folder = os.path.join(root, here)
+found = sorted(f"{here}/{name}" for name in os.listdir(folder)) if os.path.isdir(folder) else []
+for rel in found:
+    if rel not in parts + not_parts:
+        bad.append(f"목록에 없는 파일이 폴더에 있다: {rel}")
+for rel in parts + not_parts:
+    if not os.path.isfile(os.path.join(root, rel)):
+        bad.append(f"목록의 파일이 없다: {rel}")
+
+body, reads = read(skill), []
+for i, line in enumerate(body):
+    m = READ.fullmatch(line)
+    if m:
+        reads.append((i, m.group(1).replace("${CLAUDE_PLUGIN_ROOT}/", "", 1)))
+names = [rel for _, rel in reads]
+for rel in parts:
+    if names.count(rel) != 1:
+        bad.append(f"본문의 Read 줄이 {names.count(rel)}개다(하나여야 한다): {rel}")
+for rel in names:
+    if rel not in parts:
+        bad.append(f"목록에 없는 파일의 Read 줄이 본문에 있다: {rel}")
+if not bad and names != parts:
+    bad.append("본문의 Read 줄 차례가 목록과 다르다: " + " · ".join(names))
+if leave and leave not in [os.path.basename(rel) for rel in parts]:
+    bad.append(f"빼고 붙이라는 파일이 목록에 없다: {leave}")
+if not bad:
+    at = {i: rel for i, rel in reads if os.path.basename(rel) != leave}
+    text, i = [], 0
+    while i < len(body):
+        if body[i].strip() == "```" and i + 2 < len(body) and i + 1 in at and body[i + 2].strip() == "```":
+            text += part_text(at[i + 1])
+            i += 3
+        elif i in at:
+            text += part_text(at[i])
+            i += 1
+        else:
+            text.append(body[i])
+            i += 1
+if bad:
+    for line in bad:
+        print("reconstruct-skill.sh: " + line, file=sys.stderr)
+    sys.exit(1)
+with open(out, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(text))
+PY
+  then printf '%s\n' "$out"; return 0; fi
   rm -f "$out"
   return 1
 }

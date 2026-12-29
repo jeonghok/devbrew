@@ -4,6 +4,25 @@
 고르고, 실행 · 짝짓기 · 판정 입력은 스크립트가 만든다. 스크립트는 전부 오케스트레이터가 직접 부른다 — 테스트를
 돌려 결과를 보고하는 subagent 는 없고, 이 호출 결과가 authoritative 다.
 
+`RD` 는 이 세션의 폴더 `<리포 루트>/.claude/quality-gates/<session-id>` 다.
+
+- **시작에 필요한 것** — 본문의 `## Differential test` 에서 끄기 변수를 먼저 봤고, 리뷰 결과 줄을 이미 냈다(Step 3.9). 스코프는 `$RD/range-scope.txt` · `$RD/topic-scope.txt` 에서 읽는다(D0).
+- **끝나는 조건** — 차등 결과 줄을 냈고(D5 나 D7), 이 실행이 만든 트리를 지웠다(D6).
+- **다음 단계** — `judgment.md` 의 Step 4. 들고 갈 값은 차등 결과 줄, 합성기에 싣는 판정 입력(D7 의 표), D0 이 낸 메모 경로(D8)다.
+
+**차례**
+
+- 지킬 것
+- D0 실행 시작
+- D1 HEAD 축 트리
+- D2 후보와 배정
+- D3 HEAD 축 실행
+- D4 기준선 축 — 아직 돌지 않은 unit 만
+- D5 짝짓기
+- D6 트리 정리 — 모든 종료 경로
+- D7 판정 입력
+- D8 실행 끝 — 메모 지우기
+
 ## 지킬 것
 
 - R1 0 단위 · 0 어댑터는 `not-certified (scope-empty)` 다.
@@ -37,7 +56,7 @@ R2~R5 · R7 · R9~R11 · R14 · R15 · R17 · R19~R21 은 `run-test-selection.sh
 ## D0 실행 시작
 
 `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 이 절차 전체를 건너뛰고 판정 입력은
-`--reason kill-switch` 다(R22). 차등 결과 줄은 SKILL 의 kill switch 문단 펜스가 낸다. 러너도 같은 스위치를 보고 저장소 코드를 돌리지 않는다.
+`--reason kill-switch` 다(R22). 차등 결과 줄은 본문 `## Differential test` 의 kill switch 펜스가 낸다. 러너도 같은 스위치를 보고 저장소 코드를 돌리지 않는다.
 
 실행 안 메모를 실행 임시 폴더(세션 폴더의 `run-tmp.txt` 첫 줄) 안에 만든다. 경로를 기억해 두고
 이 실행이 끝날 때까지 이 메모만 쓴다(R6):
@@ -221,7 +240,7 @@ QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인
 "$QG/scripts/differential_axis.sh" pair --session "<session-id>" --memo "<memo>" --baseline "<기준선 커밋>" --head "<HEAD 커밋>"
 ```
 
-펜스의 마지막 줄(`qg-verdict-args: --new-failures K …`)이 차등 결과 줄이다 — 글자 그대로 들고 있다가 SKILL 의
+펜스의 마지막 줄(`qg-verdict-args: --new-failures K …`)이 차등 결과 줄이다 — 글자 그대로 들고 있다가 `finish.md` 의
 `## Final verdict` 판정 펜스에 붙인다. 그 줄이 없으면(`verdict.py` 가 0 이 아닌 값으로 끝났다) stderr 를 그대로 보이고 멈춘다 — 판정 없음. 다만 표준 오류에 `differential_axis.sh: … — 사용: …` 줄이 있으면 부르는 법이 틀려 아무것도 쓰거나 지우지 않은 것이니, 멈추기 전에 고쳐 다시 부른다.
 
 `per_adapter` 의 `attributions` 에 `NEW_REGRESSION` 인 unit 이 있으면 그 unit 만 HEAD 축 트리에서 한 번 다시 돌리고
@@ -249,13 +268,17 @@ done
 
 Step 4 의 합성기에 싣는 판정 입력은 아래 표가 정한다. 실행 끝의 판정 줄은 차등 결과 줄을 쓴다(R24) — 이 절차는 값을 옮겨 적지 않는다.
 
+판정 줄의 차등 축(「차등 새 실패」 칸 · 차등 결함 · 차등 사유)은 차등 결과 줄(`qg-verdict-args: --new-failures K …`)이
+정한다 — 값은 `verdict.py --emit-args` 가 D5 의 사본 `$RD/differential.yaml` 의 `counts:` · `new_failures:` · `degrade_causes:` 로 정하고, 사본 없이 사유만 받으면
+`unmeasured` 를 낸다. `finish.md` 의 `## Final verdict` 판정 펜스가 그 줄을 붙인다.
+
 | 이 절차의 결과 | 합성기에 |
 |---|---|
 | D0 의 kill switch | `--reason kill-switch` |
 | `diff_rc=0` 이고 `$RD/differential.yaml` 이 있다 | `--differential "$RD/differential.yaml"` |
 | `diff_rc` 가 0 이 아니다 · 파일이 없다 · D5 전에 절차가 끝났다(D0 메모 실패 · D2 exit 4 포함) | `--reason error-axis` (R18) |
 
-D5 에 닿지 못한 실행은 이 펜스로 차등 결과 줄을 낸다(D5 의 두 행은 D5 펜스가, kill switch 행은 SKILL 의 kill switch 문단 펜스가 낸다):
+D5 에 닿지 못한 실행은 이 펜스로 차등 결과 줄을 낸다(D5 의 두 행은 D5 펜스가, kill switch 행은 본문 `## Differential test` 의 kill switch 펜스가 낸다):
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -280,4 +303,4 @@ python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis
 
 ## D8 실행 끝 — 메모 지우기
 
-파이프라인이 어느 경로로 끝나든(최종 판정 · 중단) 메모는 SKILL 의 `## Final verdict` 「실행 임시 폴더 지우기」 펜스가 지운다(R6) — 그 펜스의 `--memo` 에 D0 이 낸 메모 경로를 넣는다.
+파이프라인이 어느 경로로 끝나든 실행 안 메모는 `run_cleanup.sh` 가 지운다(R6) — 최종 판정이면 `finish.md` 의 「실행 임시 폴더 지우기」 펜스가 기록 펜스 바로 뒤, 게시 앞에서, 도중에 멈추면 본문의 `## 멈출 때의 정리` 가 부른다. 그 부름의 `--memo` 에 D0 이 낸 메모 경로를 넣는다.

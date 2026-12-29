@@ -18,9 +18,12 @@ case_table_aligned() {
 }
 
 case_table_aligned
-# 소비자 배선 — quality-pipeline SKILL 의 `## Final verdict` 절(펜스 밖 헤딩만 절 경계로 센다)이 기록 스크립트를 부르고, 그
+# 소비자 배선 — finish.md 의 `## Final verdict` 절(펜스 밖 헤딩만 절 경계로 센다)이 기록 스크립트를 부르고, 그
 # 스크립트가 render-terminal 의 `table` 을 부른다. 헤딩부터 EOF 까지 읽으면 뒤따르는 `## Publish` 가 만족시킬 수 있어 절 창으로 잰다.
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+. "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 FV="$(awk '/^```/{inf=!inf} !inf && /^## /{f=($0=="## Final verdict")} f' "$SKILL")"
 grep -qF '"$QG/scripts/run_record.sh" ' <<<"$FV" \
   && ok "Final verdict calls run_record.sh" || no "Final verdict does not call run_record.sh"

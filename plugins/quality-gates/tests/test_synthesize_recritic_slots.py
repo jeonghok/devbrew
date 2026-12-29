@@ -2,7 +2,7 @@
 
 합성기는 `--recritic-slot` 을 하나라도 받으면 재비판 응답을 그 칸 사본들의 끝 값과 견주고, 하나라도
 없거나 틀리면 재비판자를 죽은 것으로 센다(판정 각도의 주 입력 실패 → not-certified (angle-absent)).
-마지막 케이스는 본문 SKILL.md 의 Step 3.5 펜스를 뽑아 돌려 원본이 사본을 만든 뒤에도 바이트 그대로인지 잰다.
+마지막 케이스는 Step 3.5 의 칸 사본 펜스를 뽑아 돌려 원본이 사본을 만든 뒤에도 바이트 그대로인지 잰다.
 """
 import json
 import os
@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 SYNTH = SCRIPTS / "synthesize_findings.py"
 NONCE = SCRIPTS / "qg_nonce.py"
-SKILL = ROOT / "skills" / "quality-pipeline" / "SKILL.md"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import reconstructed  # noqa: E402
 FENCE = ROOT / "tests" / "lib" / "skill_fence.py"
 P_RV = "<Step 3 의 RV 절대 경로>"
 
@@ -157,7 +158,7 @@ class RecriticSlots(unittest.TestCase):
         (rv / "findings.yaml").write_text(json.dumps(FINDINGS, ensure_ascii=False), encoding="utf-8")
         before = {p: p.read_bytes() for p in (rd / "review-i1.diff", rd / "review-i1.names",
                                               rv / "intent-src.txt", rv / "findings.yaml")}
-        r = _run([sys.executable, str(FENCE), str(SKILL), 'review_slots.sh" recritic',
+        r = _run([sys.executable, str(FENCE), str(reconstructed.skill_file(self.d)), 'review_slots.sh" recritic',
                   "--sub", "<session-id>", sid, "--sub", P_RV, str(rv)])
         self.assertEqual(r.returncode, 0, r.stderr)
         (self.d / "prep.sh").write_text(r.stdout, encoding="utf-8")

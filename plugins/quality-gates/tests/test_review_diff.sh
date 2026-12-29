@@ -8,6 +8,7 @@ RDIFF="$PLUGIN_DIR/scripts/review-diff.sh"
 RR="$PLUGIN_DIR/scripts/resolve-range.sh"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/reconstruct-skill.sh"
 
 unset DEVBREW_QUALITY_GATES_DOC_PATHS
 
@@ -671,7 +672,7 @@ case_grammar_covers_temp_names() {
   python3 -I -c 'import os, sys; sys.path.insert(0, sys.argv[1]); import nofollow_write
 for name in sys.argv[3:]: os.close(nofollow_write._new_temp(os.path.join(sys.argv[2], name))[0])' "$PLUGIN_DIR/scripts" "$S/.review-diff.abc123" $names
   n=$((n * 2))
-  local fp; fp=$(grep -rhoE 'fingerprint --out "\$[A-Z]+/[^"]+"' "$PLUGIN_DIR/skills" | sed 's/.*\///; s/"$//' | sort -u)   # e2e-state.sh 는 <지문>.tmp 에 쓴다
+  local fp; fp=$(grep -rhoE 'fingerprint --out "\$[A-Z]+/[^"]+"' "$PLUGIN_DIR/skills" "$PLUGIN_DIR/references" | sed 's/.*\///; s/"$//' | sort -u)   # e2e-state.sh 는 <지문>.tmp 에 쓴다
   [ -n "$fp" ] && ok "e2e 지문 이름을 뽑았다 ($(echo $fp))" || no "e2e 지문 이름이 비었다 — 뽑는 꼴을 확인한다"
   for name in $fp; do : > "$S/$name.tmp"; n=$((n + 1)); done
   rdd "$S" --mode session
@@ -1385,7 +1386,8 @@ case_degraded_blocks_certification() {
   rd --mode session
   assert_eq "$(field degraded "$OUT")" yes "degraded: yes"
   case "$(field files "$OUT")" in ''|-|*[!0-9]*) no "files: 가 수가 아니다" ;; *) ok "files: 가 수다" ;; esac
-  local SK="$PLUGIN_DIR/skills/quality-pipeline/SKILL.md" row args
+  local SK row args
+  SK="$(TMPDIR="$ROOT" reconstruct_skill_md "$PLUGIN_DIR/skills/quality-pipeline/SKILL.md")" || { no "본문과 단계 파일을 되붙이지 못했다"; return; }
   row=$(grep -F '| Step 1c 가 `degraded: yes` 와 수인 `files:` 를 냈다' "$SK")
   assert_eq "$(printf '%s\n' "$row" | grep -c .)" 1 "판정 입력 표에 그 행이 하나"
   args=$(printf '%s\n' "$row" | awk -F'|' '{print $3}' | sed -n 's/^ *`\(.*\)` *$/\1/p')

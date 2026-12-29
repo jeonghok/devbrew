@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/scripts/scope_tuple.py
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/scope_tuple.py
 # test_topic_scope_wiring.sh — 토픽 스코프 배선 (설계 §6.2 · §6.4.1, AC3–AC7 · AC15 · AC16).
 #
 # 오케스트레이터 산문이 스크립트 산출물을 «실제로» 흘리는가를 잰다. 각 사실은 그것이 적힌
 # 한 줄(또는 한 펜스)에서 잰다 — 다른 행이 대신 만족시키면 뒤집기를 못 잡는다. 열거가
 # 필요한 단언은 코드의 열거(scope_tuple.STATUSES)에서 도출한다.
 set -u
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' \
-  plugins/quality-gates/skills/quality-pipeline/SKILL.md \
-  plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' \
   plugins/quality-gates/scripts/scope_tuple.py; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 export PYTHONDONTWRITEBYTECODE=1
 

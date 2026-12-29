@@ -295,10 +295,10 @@ assert_not_contains "$ALL" '지금 보낼 끝 커밋' "재리뷰 지적 2 음성
 assert_not_contains "$ALL" '보관 폴더 이름(`qg-<대상>-<자리>-<날짜>`)을 써서' "재리뷰 지적 4 음성: 이름 칸을 보관 폴더 이름으로 쓰던 문장이 없다(양성 짝: L(livename))"
 
 # 가 다섯째 · 나 K — qg 글자를 qg 파일에서 읽어 견준다(R4 가 바꾸면 빨개진다)
-SKQ="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+SKQ="$ROOT/plugins/quality-gates/skills/quality-pipeline/references/judgment.md"
 LOWLBL="$(awk 'index($0, "그 묶음의 지적들과 「"){sub(/^.*그 묶음의 지적들과 「/, ""); sub(/」 를 고를 수 있다.*$/, ""); print; exit}' "$SKQ")"
-[ -n "$LOWLBL" ] && ok "qg 결합: 낮춘 지적 질문의 그대로 두기 라벨을 읽었다(${LOWLBL})" || no "qg 결합: 낮춘 지적 질문의 라벨을 qg SKILL.md 에서 읽지 못했다 — 아래 단언이 공허하다"
-assert_contains "$DISP" "모든 묶음에 「${LOWLBL}」" "qg 결합: 미리 받은 답 — 낮춘 지적 질문의 라벨이 qg SKILL.md 와 같다"
+[ -n "$LOWLBL" ] && ok "qg 결합: 낮춘 지적 질문의 그대로 두기 라벨을 읽었다(${LOWLBL})" || no "qg 결합: 낮춘 지적 질문의 라벨을 qg 의 judgment.md 에서 읽지 못했다 — 아래 단언이 공허하다"
+assert_contains "$DISP" "모든 묶음에 「${LOWLBL}」" "qg 결합: 미리 받은 답 — 낮춘 지적 질문의 라벨이 qg 의 judgment.md 와 같다"
 # R4 — qg 본문에 범위 모드 끝내기 질문이 없다 → 미리 받은 답에서도 뺀다
 once "$DISP" '모든 묶음에 「그대로 둔다」' "AC16(R4) 양성 짝: 미리 받은 답에 낮춘 지적의 「그대로 둔다」 한 번"
 # Ruling: qg 담당자의 등급을 옮기면 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다 — 알림 줄의 꼴을 걷으며 이 자리를 무는 확인이 없어졌다

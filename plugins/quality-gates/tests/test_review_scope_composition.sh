@@ -7,7 +7,10 @@
 # body-unique 문구를 요구한다(헤더-satisfiable 함정 회피). 선택 정확성은 게이트하지 않는다.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-SKILL="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+BODY="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+. "$ROOT/plugins/quality-gates/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 QG="$ROOT/plugins/quality-gates"
 . "$ROOT/shared/tests/assert.sh"
 
@@ -121,7 +124,7 @@ EMP="$(printf '%s\n' "$S1" | grep -F '`files:` 가 0 보다 크고 `filtered_fil
 assert_eq "$(printf '%s\n' "$EMP" | grep -c .)" "1" "1c: 걸러진 diff 가 빈 갈래의 조건 줄이 하나"
 assert_contains "$EMP" '`> [quality-gates] 리뷰할 diff 가 비었다 — 바뀐 파일 <files>개가 전부 문서 경로라 리뷰에서 뺐다. 이 실행은 clean 이 아니다.`' \
   "1c: 빈 diff 공시 줄(리터럴 그대로)"
-assert_contains "$EMP" '를 내고 리뷰어 · 차등 테스트 · e2e 를 건너뛰어 [Final verdict](#final-verdict) 의 「걸러진 diff 가 빈 실행」 펜스로 간다.' \
+assert_contains "$EMP" '를 내고 리뷰어 · 차등 테스트 · e2e 를 건너뛰어 `finish.md` 의 `## Final verdict` 에 있는 「걸러진 diff 가 빈 실행」 펜스로 간다.' \
   "1c: 빈 diff 면 리뷰어 · 차등 · e2e 를 건너뛰고 Final verdict 의 그 펜스로 간다(긍정형 목적지)"
 DEG="$(printf '%s\n' "$S1" | grep -F '`degraded: yes` 면 기준선을 풀지 못해')"
 assert_eq "$(printf '%s\n' "$DEG" | grep -c .)" "1" "1c: degraded 규칙 줄이 하나"

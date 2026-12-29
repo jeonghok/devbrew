@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/scripts/review_slots.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/review_slots.sh
 # test_detector_failure_e2e.sh — 탐지 리뷰어(보안 · 외부)의 끝 값 대조가 실패해도 그 응답의 지적이 재비판과
 # 합성을 거쳐 고칠 목록에 오르고, 리뷰어는 실패로 세어진다(설계 §1 · AC27 · AC35 · AC2).
 #
@@ -26,12 +26,14 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 QGP="$ROOT/plugins/quality-gates"
-SKILL="$QGP/skills/quality-pipeline/SKILL.md"
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "plugins/quality-gates/skills/quality-pipeline/SKILL.md" "plugins/quality-gates/scripts/review_slots.sh"; exit 0; }
+BODY="$QGP/skills/quality-pipeline/SKILL.md"
+. "$QGP/tests/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' "plugins/quality-gates/scripts/review_slots.sh"; exit 0; }
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 FENCE="$QGP/tests/lib/skill_fence.py"
-T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -f "$SKILL"; rm -rf "$T"' EXIT
 P_RV='<Step 3 의 RV 절대 경로>'
 SID="detfail01"
 
@@ -88,7 +90,7 @@ yaml_finding() {  # <agent> <file> <severity> <summary>
 pin_line() { assert_eq "$(grep -cxF -- "$1" "$SKILL")" "1" "$2"; }
 
 note "── rule_pins"
-pin_line '응답의 지적은 대조 결과와 무관하게 지적 목록으로 옮긴다 — 끝 값이 맞지 않은 응답의 지적도 옮긴다. 나눠 돌렸으면 모든 묶음 응답의 지적을, 한 번 다시 불렀으면 앞 응답의 지적도 옮긴다(겹치면 합성기가 흡수한다).' \
+pin_line '   응답의 지적은 대조 결과와 무관하게 지적 목록으로 옮긴다 — 끝 값이 맞지 않은 응답의 지적도 옮긴다. 나눠 돌렸으면 모든 묶음 응답의 지적을, 한 번 다시 불렀으면 앞 응답의 지적도 옮긴다(겹치면 합성기가 흡수한다).' \
   "SKILL 의 옮기기 규칙 — 대조 결과와 무관하게 지적을 옮긴다(아래 케이스가 쓰는 findings.yaml 의 근거)"
 pin_line '- `fail: 끝 값 없음` · `fail: 읽지 못함` — 그 리뷰어의 지금 실패 길이다. 보안은 각도 파일에 `security: absent(source-failed)`(아래 fail-closed), 외부는 끝 줄의 「실패」다. 끝 줄에서 그 사유(끝 값 없음 · 읽지 못함)도 함께 알린다.' \
   "SKILL 의 대응 — security: fail 이면 각도 파일에 absent(source-failed)(아래 케이스가 쓰는 angles.txt 의 근거)"

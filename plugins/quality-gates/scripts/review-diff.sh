@@ -242,7 +242,7 @@ if [ "${#GLOBS[@]}" -gt 0 ]; then PS=("${GLOBS[@]}"); else PS=(.); fi
 # --dir 가 리포 밖이면(DIR_REL 없음) 아무것도 건너뛰지 않는다 — self_state: 0, stderr 에 이유 한 줄.
 # 출처:
 #   이름      references/state-file-format.md 「같은 폴더의 다른 파일」 + result.md,
-#             SKILL.md 와 run_start.sh 의 $RD/ 쓰기(range-scope.txt · review-tree.txt · run-tmp.txt), 이 스크립트의 review-i<N>.*,
+#             본문 · 단계 파일과 run_start.sh 의 $RD/ 쓰기(range-scope.txt · review-tree.txt · run-tmp.txt), 이 스크립트의 review-i<N>.*,
 #             임시 이름(setup-qg.sh result.md.tmp.<pid> · e2e-state.sh <지문>.tmp · resolve-range.sh
 #             .resolve-range.XXXXXX · 이 스크립트가 끊겨 남긴 .review-diff.XXXXXX/ 안의 임시 이름 ·
 #             codex_review.py 가 끊겨 codex/ 에 남긴 .codex-review-* · .devbrew-probe-* · .devbrew-denied-* ·

@@ -130,7 +130,7 @@ if [ "$MODE" = final ]; then
   if [ "$S_LINE" = "범위 아님" ]; then S_ARGS=(--sha "$(git rev-parse --short HEAD)")
   else words "범위" " --sha " "$S_LINE"; S_ARGS=("${A[@]}"); fi
   if [ "${#RR_ARGS[@]}" -gt 0 ]; then not_looser; R_ARGS=("${RR_ARGS[@]}"); fi
-  [ -n "$E_LINE" ] || stop "판정에 넘길 e2e 결과 줄이 비었다 — ## e2e 의 E6 펜스가 낸 줄을 넣는다(걷지 않은 실행도 E6 을 돈다). 판정 줄을 만들지 않는다"
+  [ -n "$E_LINE" ] || stop "판정에 넘길 e2e 결과 줄이 비었다 — finish.md 의 E6 펜스가 낸 줄을 넣는다(걷지 않은 실행도 E6 을 돈다). 판정 줄을 만들지 않는다"
   case "$E_LINE" in "qg-verdict-args: --e2e "*) ;; *) stop "e2e 결과 줄이 정해진 모양(qg-verdict-args: --e2e <칸>)이 아니다 — 판정 줄을 만들지 않는다" ;; esac
   E_STATE="${E_LINE#qg-verdict-args: --e2e }"; E_OV=""
   case "$E_STATE" in *" --e2e-overridden") E_STATE="${E_STATE% --e2e-overridden}"; E_OV="--e2e-overridden" ;; esac

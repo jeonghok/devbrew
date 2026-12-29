@@ -25,17 +25,20 @@
 set -u
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$REPO/shared/tests/assert.sh"
-SKILLF="$REPO/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+BODY="$REPO/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+. "$REPO/plugins/quality-gates/tests/lib/reconstruct-skill.sh"
+SKILLF="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 QGP="$REPO/plugins/quality-gates"
 FENCE="$REPO/plugins/quality-gates/tests/lib/skill_fence.py"
 PROCF="$REPO/plugins/quality-gates/skills/quality-pipeline/references/differential-test.md"
 RV_MARK='"$QG/scripts/run_start.sh" tmp --session "<session-id>" <<'
 RM_MARK='"$QG/scripts/run_cleanup.sh" finish --session "<session-id>" --memo '
+STOP_MARK='"$QG/scripts/run_cleanup.sh" stop --session "<session-id>" --memo '
 P2_MARK='"$QG/scripts/run_start.sh" open --session "<session-id>" -- $ARGUMENTS'
 REFUSE='[quality-gates] 실행 임시 폴더 기록이 qg-run. 폴더를 가리키지 않아 지우지 않았다 — '
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/qg-runtmp-test.XXXXXX")" || exit 1
-trap 'chmod -R u+rwx "$T" 2>/dev/null; rm -rf "$T"' EXIT
+trap 'chmod -R u+rwx "$T" 2>/dev/null; rm -f "$SKILLF"; rm -rf "$T"' EXIT
 SHELLS="bash"
 if command -v zsh >/dev/null 2>&1; then SHELLS="bash zsh"; else echo "  SKIP: 임시 폴더 정리 펜스(zsh) — zsh 가 없다"; fi
 RUN_SH=bash   # 펜스를 돌리는 셸
@@ -284,6 +287,25 @@ rm_ln="$(grep -nF "$RM_MARK" "$SKILLF" | tail -1 | cut -d: -f1)"
 tree_ln="$(grep -n '^\*\*리뷰 트리 지우기' "$SKILLF" | cut -d: -f1)"
 if [ -n "$rm_ln" ] && [ -n "$tree_ln" ] && [ "$rm_ln" -lt "$tree_ln" ]; then ok "실행 임시 폴더 지우기가 리뷰 트리 지우기 바로 앞이다"
 else no "실행 임시 폴더 지우기 자리가 틀렸다(${rm_ln:-없음} · 리뷰 트리 ${tree_ln:-없음})"; fi
-assert_contains "$(printf '%s\n' "$FV" | tr '\n' ' ')" '**실행 임시 폴더 지우기.** Step 3 이 만든 실행 임시 폴더(세션 폴더의 `run-tmp.txt`)가 있으면 실행이 어느 경로로 끝나든' "지우는 펜스는 어느 경로로 끝나든 돈다고 적는다"
+# 끝까지 간 실행은 finish 가, 도중에 멈춘 실행은 본문의 `## 멈출 때의 정리` 가 지운다 — 두 길이 합쳐 어느 경로든 덮는다.
+assert_contains "$(printf '%s\n' "$FV" | tr '\n' ' ')" '**실행 임시 폴더 지우기.** 최종 판정을 낸 실행은 위 기록 펜스 바로 뒤, 게시 앞에서 이 펜스를 돈다. 도중에 멈춘 실행은 이 펜스 대신 본문의 `## 멈출 때의 정리` 를 돈다.' "지우는 펜스는 끝까지 간 실행의 것이고 멈춘 실행의 자리를 댄다"
+
+note "── stop_cleanup"
+ST="$(awk '/^## 멈출 때의 정리$/{f=1;next} f&&/^## /{exit} f' "$BODY")"
+assert_contains "$(printf '%s\n' "$ST" | tr '\n' ' ')" '이번 실행에서 P2 를 마친 뒤 `finish.md` 의 정리까지 가지 못하고 멈추면, 어느 단계였든 아래 셋을 차례대로 돈다. 하나가 실패해도 다음 것을 돈다.' "멈춘 실행은 어느 단계였든 정리 셋을 돈다"
+assert_contains "$ST" 'P2 를 마쳤는지 확인할 수 없어 멈출 때도 돈다' "P2 를 마쳤는지 모를 때도 정리한다(띄운 앱 · 창 · 폴더가 남지 않는다)"
+assert_eq "$(printf '%s\n' "$ST" | grep -oE 'e2e-state\.sh" stop|codex_review\.py" close .*--now|run_cleanup\.sh" stop' | sed -E 's/ .*//' | tr '\n' '|')" 'e2e-state.sh"|codex_review.py"|run_cleanup.sh"|' "차례: 앱 내리기 · codex 창 닫기 · 지우기"
+new_rv stoprv; RVD="$(sed -n 's/^RV: //p' "$T/stoprv.out" | tail -1)"
+[ -n "$RVD" ] && [ -d "$RVD" ] && ok "전제: 지울 실행 임시 폴더가 있다" || no "전제: 실행 임시 폴더를 만들지 못했다"
+# 이 정리는 준비를 마쳤는지 모를 때도 돈다 — 앞서 끝난 리뷰의 결과를 건드리면 안 된다.
+printf '# qg result\n\n## 판정\n\nverdict: clean\n' > "$RDIR/result.md"; printf 'qg: clean\n' > "$RDIR/verdict.out"
+KEPT="$(cat "$RDIR/result.md" "$RDIR/verdict.out" | cksum)"
+fence_run '"$QG/scripts/e2e-state.sh" stop --dir "${TOP}/' stop0
+assert_contains "$(cat "$T/stop0.out")" 'stop rc=0' "앱 내리기 펜스가 내릴 앱이 없어도 돈다"
+fence_run "$STOP_MARK" stop1 --sub '<메모 경로 · 없음 · 모름>' 없음
+assert_eq "$?" "0" "멈춤 정리 펜스가 rc 0 으로 끝난다"
+[ -n "$RVD" ] && [ ! -e "$RVD" ] && ok "멈춤 정리가 실행 임시 폴더를 지웠다" || no "멈춤 정리 뒤에도 실행 임시 폴더가 남았다"
+[ ! -e "$RDIR/run-tmp.txt" ] && ok "멈춤 정리가 그 기록도 지웠다" || no "멈춤 정리 뒤에도 기록이 남았다"
+assert_eq "$(cat "$RDIR/result.md" "$RDIR/verdict.out" 2>/dev/null | cksum)" "$KEPT" "앞 결과(result.md · verdict.out)는 그대로다"
 
 finish

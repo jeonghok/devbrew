@@ -17,7 +17,10 @@ old_session_corpus() {
 # test_guards_coverage_bidirectional.sh 가 읽는다 — 이 락이 여는 파일(리포 상대)을 낸다.
 [ "${1:-}" = "--emit-scanned" ] && { old_session_corpus; exit 0; }
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+. "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"   # 그 절차의 D1 · D2 · D5 펜스가 부른다
 
@@ -101,8 +104,9 @@ case_pipeline_order() {
   assert_eq "$good" "1" "흐름 절이 ① 리뷰 → ② 차등 테스트 → ③ 합성·판정 순서로 적혀 있다 (C1)"
   assert_grep "$(printf '%s\n' "$body" | grep '①')" '리뷰' "① 은 리뷰다 (C1 — 리뷰가 차등보다 먼저)"
   # ② 는 전체 스위트가 아니라 이 변경의 영향 테스트만 기준선 대비로 돈다(differential-test.md 의 영향 테스트 선택).
-  assert_grep "$(printf '%s\n' "$body" | grep '② 차등 테스트')" '영향받는 테스트만 \(bulk 러너는 그 러너 전체 — 커버리지 미보장\)' \
-    "흐름도의 ② 줄이 「영향받는 테스트만」 돈다고 말한다"
+  local d2; d2=$(awk '/^## D2 /{f=1;next} f&&/^## /{exit} f' "$REF")
+  assert_contains "$d2" '이번 변경의 영향분만 기준선 대비로 돌린다는 것' "D2 가 「이번 변경의 영향분만 기준선 대비로」 돈다고 알리게 한다"
+  assert_contains "$d2" '`granularity: bulk` 러너가 하나라도 있으면 `커버리지 미보장(러너가 선택을 무시함)`' "D2 가 bulk 러너는 선택을 무시한다(커버리지 미보장)고 알리게 한다"
   assert_file_grep "$REF" '영향 테스트' "양의 짝: 차등 절차 문서가 영향 테스트를 고른다"
 }
 
@@ -114,12 +118,14 @@ case_no_gate_scope_question() {
 
 case_one_pass_flow() {
   # AC1 · AC2 — 한 실행은 한 번 지난다. 막는 지적 · 차등 defect 가 있어도 묻지 않고 고칠 목록을 남긴다.
-  # 양의 짝: 흐름 펜스의 새 줄 · Step 4.5 의 고칠 목록 문단 · 끝의 안내. 부재: 고치기 반복 장치의 낱말.
+  # 양의 짝: 흐름 표의 판단 뒤 행과 그 다음 행 · Step 4.5 의 「그다음」 줄과 고칠 목록 문단 · 끝의 안내. 부재: 고치기 반복 장치의 낱말.
   local flow s45 body tok n
-  flow=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | awk '/^```$/{if(on){exit}; on=1; next} on')
-  assert_eq "$(printf '%s\n' "$flow" | grep -cE '있어도 묻지 않는다.*고칠 목록.*result\.md.*e2e')" "1" \
-    "Flow 펜스: 막는 지적 · 차등 defect 가 있어도 묻지 않고 고칠 목록을 result.md 에 남기고 e2e 로 간다(한 줄)"
+  flow=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | grep '^|')
+  assert_grep "$(printf '%s\n' "$flow" | grep -A1 '^| ③ 판단 뒤 ' | tail -n 1)" '^\| e2e \|' "흐름 표: 판단 뒤의 다음 행이 e2e 다"
+  assert_grep "$(printf '%s\n' "$flow" | grep '^| ③ 판단 뒤 ')" '고칠 목록을 만들었다' "흐름 표: 판단 뒤는 고칠 목록을 만들어야 끝난다"
   s45=$(awk '$0 == "### Step 4.5 — Surface the verdict" {f=1; next} f && /^###? /{exit} f' "$SKILL")
+  assert_eq "$(printf '%s\n' "$s45" | grep -cE '^그다음: 판정이 무엇이든 .*## e2e.* 로 간다.*고칠 목록.*늘 남긴다.*막는 지적 · 차등 defect 가 있어도 묻지 않는다')" "1" \
+    "Step 4.5: 막는 지적 · 차등 defect 가 있어도 묻지 않고 고칠 목록을 남기고 e2e 로 간다(한 줄)"
   # 머리 `**고칠 목록.**` 만으로는 못 맞춘다 — 본문 낱말(코드를 고치지 않는다 · 사용자가 다시 부른다 · 세 절)을 같은 줄에서 잰다.
   assert_eq "$(printf '%s\n' "$s45" | grep -cE '^\*\*고칠 목록\.\*\* .*코드를 고치지 않는다.*사용자는.*다시 부른다.*세 절')" "1" \
     "Step 4.5 의 고칠 목록 문단이 「코드를 고치지 않는다」 · 고친 뒤 다시 부름 · 세 절을 말한다(한 번)"
@@ -137,9 +143,9 @@ case_one_pass_flow() {
   assert_eq "$n" "0" "본문에 'CAP' 이 없다"
   # X3 — 걷다 본 버그는 증거표 · `## e2e` 절에 남고 고칠 목록에 들지 않는다(고칠 목록은 Step 4.5 가 지적 · 차등 회귀로 만든다).
   local x3
-  x3=$(awk '/^## Rules$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | grep '^\*\*e2e 걷기 (X3):\*\*')
+  x3=$(awk '/^### 걷기의 차례 — E0~E5$/{f=1;next} f&&/^###? /{exit} f' "$SKILL" | grep '^\*\*e2e 걷기 (X3):\*\*')
   assert_grep "$x3" '걷다 본 버그는 고치지 않고 증거표에.*## e2e` 절에 남.*고칠 목록.*들지 않는다' \
-    "X3 — Rules 의 e2e 걷기 줄이 걷다 본 버그의 자리(증거표 · ## e2e)와 고칠 목록에 들지 않음을 말한다"
+    "X3 — 걷기의 차례의 첫 문단이 걷다 본 버그의 자리(증거표 · ## e2e)와 고칠 목록에 들지 않음을 말한다"
   assert_not_contains "$x3" '고칠 목록에 남는다' "X3 음성 — 걷다 본 버그가 고칠 목록에 남는다는 옛 문장이 없다(양성 짝: 위 줄)"
 }
 

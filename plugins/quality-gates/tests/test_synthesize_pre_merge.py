@@ -14,7 +14,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "synthesize_findings.py"
-SKILL = ROOT / "skills" / "quality-pipeline" / "SKILL.md"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import reconstructed  # noqa: E402
 spec = importlib.util.spec_from_file_location("synthesize_findings_premerge", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
 sys.path.insert(0, str(SCRIPT.parent))
@@ -194,7 +195,7 @@ class TestPreMergeOut(unittest.TestCase):
         self.assertEqual(rc, 2)
 
     def test_skill_fences_pass_it(self):
-        text = SKILL.read_text(encoding="utf-8")
+        text = reconstructed.skill_text()
         step4 = text.index("**rc 를 소비하라.**")
         restore = text.index("**되올려 다시 합성하기.**")
         fence_start = text.rindex('synthesize_findings.py" --findings', 0, step4)

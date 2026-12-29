@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/references/e2e.md plugins/quality-gates/scripts/run_record.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/run_record.sh
 #
 # 쉬운 말 출력 설계 §4 · AC6 — /quality-gates:quality-pipeline 의 질문 · 완료 표 · trivia 줄 · 범위 경고가 한국어이고, 범위 알림은 알릴 내용이 적혀 있고,
 # 완료 보고와 비평 최종 보고가 사용자가 할 일(여럿이거나 함께 할 수 있으면 밝힘)을 알리라고 지시받는다.
@@ -7,7 +7,7 @@
 set -u
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$PLUGIN_ROOT/../.." && pwd)"
-# 본문이 여는 파일(리포 상대). 본문의 경로 변수와 --emit-scanned 가 이 배열 하나를 쓴다 — 새 파일은 여기에 더하고 위 guards 선언에도 적는다.
+# 본문이 여는 파일(리포 상대). 본문의 경로 변수와 --emit-scanned 가 이 배열을 쓴다 — 새 파일은 여기에 더하고 위 guards 선언에도 적는다. 단계 파일의 목록은 되붙이는 헬퍼가 낸다.
 Q="plugins/quality-gates"
 SCANNED=(
   "$Q/skills/quality-pipeline/SKILL.md"
@@ -15,9 +15,11 @@ SCANNED=(
   "$Q/references/e2e.md"
   "$Q/scripts/run_record.sh"
 )
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; exit 0; }
+. "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' "${SCANNED[@]:1}" | grep -v '/e2e\.md$'; exit 0; }
 . "$REPO_ROOT/shared/tests/assert.sh"
-S="$REPO_ROOT/${SCANNED[0]}"
+S="$(reconstruct_skill_md "$REPO_ROOT/${SCANNED[0]}")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$S"' EXIT
 CA="$REPO_ROOT/${SCANNED[1]}"
 E2R="$REPO_ROOT/${SCANNED[2]}"
 REC="$REPO_ROOT/${SCANNED[3]}"

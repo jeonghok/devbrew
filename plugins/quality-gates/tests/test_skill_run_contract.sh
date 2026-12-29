@@ -10,8 +10,10 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 QGP="$ROOT/plugins/quality-gates"
-SKILL="$QGP/skills/quality-pipeline/SKILL.md"
 . "$ROOT/shared/tests/assert.sh"
+. "$QGP/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$QGP/skills/quality-pipeline/SKILL.md")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 
 # ── P2 창: `**P2 — setup.**` 부터 `**P3` 앞까지
@@ -51,7 +53,7 @@ n="$(printf '%s\n' "$written" | grep -c .)"
 
 # ── P2 행동: 임시 리포에서 펜스를 실제로 돌린다
 SID="runcontract01"
-T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -f "$SKILL"; rm -rf "$T"' EXIT
 git -C "$T" init -q && git -C "$T" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
 RUN="$T/p2.sh"
 { printf '%s\n' "$FENCE" | sed "s/<session-id>/$SID/g; s/\$ARGUMENTS//g"; } > "$RUN"
@@ -177,7 +179,7 @@ grep -q '2000-01-01' "$RDIR/result.md" 2>/dev/null && no "(c) 최상위 result.m
   && ok "(c) 하위 디렉토리에 세션 폴더를 만들지 않는다" || no "(c) 하위 디렉토리에 .claude 가 생겼다"
 
 # (d) P3 펜스를 하위 디렉토리에서 — 의도 파일이 최상위 RD 에 써진다(I2 의 rc 3 재현 자리).
-P3W="$(awk '/^\*\*P3 — intent source\.\*\*/{f=1} /^## Flow$/{f=0} f' "$SKILL")"
+P3W="$(awk '/^\*\*P3 — intent source\.\*\*/{f=1} /^## /{f=0} f' "$SKILL")"
 P3F="$(printf '%s\n' "$P3W" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
 [ -n "$P3F" ] && ok "P3 펜스를 뽑았다" || no "P3 펜스가 없다"
 assert_grep "$P3F" '^"\$QG/scripts/discover-spec\.sh" --intent-out "\$RD/intent\.md"$' "P3 는 의도 파일을 RD 에 쓴다"

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/run_record.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/run_record.sh
 # test_lowered_gate_wiring.sh — 재비판이 낮춘 지적이 보이고 게이트에서 되올려진다(AC26).
 #
 # 문면 락은 각 사실이 적힌 절 창 안에서 잰다(제목이 대신 만족시키지 못하게). 이음매는 실제
 # 합성기 출력을 SKILL 의 기록 펜스가 부르는 스크립트에 넣어 돌려 본다 — 합성기가 내는 글자와 스크립트가 찾는 글자가 같은지.
 set -u
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' \
-  plugins/quality-gates/skills/quality-pipeline/SKILL.md \
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' \
   plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md \
   plugins/quality-gates/agents/code-recritic.md \
   plugins/quality-gates/scripts/synthesize_findings.py \
@@ -15,7 +15,6 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 . "$SCRIPT_DIR/lib/recritic_fixture.sh"
-SK="${SK:-$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md}"
 SF="${SF:-$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md}"
 RC="${RC:-$PLUGIN_ROOT/agents/code-recritic.md}"
 RECORD="$PLUGIN_ROOT/scripts/run_record.sh"
@@ -23,6 +22,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
 trap 'rm -rf "$ROOT"' EXIT
+SK="$(TMPDIR="$ROOT" reconstruct_skill_md "$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 
 # 창 — 시작 제목 줄부터 끝 제목 줄 앞까지(둘 다 줄 전체 일치).
 window() { awk -v s="$2" -v e="$3" '$0==s{on=1} on&&$0==e{exit} on{print}' "$1"; }
@@ -209,7 +209,7 @@ case_state_format() {
   done
   assert_eq "$(printf '%s\n' "$fmt" | grep -cxF '## 고칠 목록')" "1" "형식 블록에 '## 고칠 목록' 이 한 번 선다"
   assert_eq "$(printf '%s\n' "$fmt" | grep -cxF '<Step 4.5 의 고칠 목록 — `### 막는 지적` · `### 제안` · `### 차등 회귀` 세 절, 빈 절은 (없음)>')" "1" \
-    "형식 블록의 고칠 목록 자리가 SKILL Step 4.5 의 세 절 이름을 줄 전체로 한 번 싣는다"
+    "형식 블록의 고칠 목록 자리가 judgment.md Step 4.5 의 세 절 이름을 줄 전체로 한 번 싣는다"
   assert_contains "$fmt" '사용자가 되올린 행은 이유 칸 머리에 (사용자가 되올림)' "형식: 되올린 행 표시"
   assert_file_grep "$SF" '`## 낮춘 지적` 은 마지막 합성 출력에 「낮춘 지적」 표가 있을 때만 쓴다\.' "생명주기: 있을 때만 쓴다"
 }

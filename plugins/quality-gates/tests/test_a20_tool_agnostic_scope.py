@@ -6,7 +6,7 @@
 
 세 축 모두 **∃-존재검사가 아니라 ∀-지배관계**이고, 비교 집합은 열거하지 않고 도출한다.
 
-  축 1 — SKILL 이 부르는 리뷰 diff 스크립트를 **그대로 실행**한다. 스크립트는 SKILL.md 의
+  축 1 — SKILL 이 부르는 리뷰 diff 스크립트를 **그대로 실행**한다. 스크립트는 되붙인 글(본문과 단계 파일)의
          문구가 아니라 **구조**(```bash 펜스 안에서 `review-diff.sh` 를 부르는 줄 — Step 1c)
          에서 뽑고, 그 줄의 모드 자리에 session 이 있는지 본다. 실제 인자는 자리표시가 아니라
          Step 1 창 안 1c 표의 session 행에서 읽는다(그 행이 기본 scope 를 정한다). 그
@@ -35,16 +35,18 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-SKILL = PLUGIN_ROOT / "skills" / "quality-pipeline" / "SKILL.md"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import reconstructed  # noqa: E402
 GC = PLUGIN_ROOT / "scripts" / "qg-gc.py"
 CHECK = PLUGIN_ROOT / "scripts" / "check-review-scope.sh"
 
-# SKILL 의 Step 1c 줄에서 스크립트 이름과 모드 자리를 읽는다. 줄 자체는 자리표시가 있어
+# scope.md 의 Step 1c 줄에서 스크립트 이름과 모드 자리를 읽는다. 줄 자체는 자리표시가 있어
 # 실행하지 않는다 — 이름이 가리키는 배포 스크립트를 인자 배열로 부른다.
 _RD_SCRIPT = re.compile(r'"\$QG/scripts/(review-diff\.sh)"')
 _RD_MODES = re.compile(r"--mode <([^>]*)>")
@@ -72,12 +74,12 @@ def _bash_fence_lines(md: str) -> list:
 
 
 def _skill_review_diff_calls() -> list:
-    return [ln for ln in _bash_fence_lines(_read(SKILL)) if _RD_SCRIPT.search(ln)]
+    return [ln for ln in _bash_fence_lines(reconstructed.skill_text()) if _RD_SCRIPT.search(ln)]
 
 
 def _skill_session_rows() -> list:
     """Step 1 창 안 1c 표의 session 행이 적은 인자(백틱 안)."""
-    m = _STEP1.search(_read(SKILL))
+    m = _STEP1.search(reconstructed.skill_text())
     return _SESSION_ROW.findall(m.group(1)) if m else []
 
 
@@ -177,12 +179,12 @@ class SkillReviewDiffCoversShellWrites(unittest.TestCase):
         self.addCleanup(shutil.rmtree, str(self.home), True)
 
     def _session_run(self) -> dict:
-        """SKILL Step 1c 의 줄에서 스크립트를 찾아 session 모드로 돌린다."""
+        """scope.md Step 1c 의 줄에서 스크립트를 찾아 session 모드로 돌린다."""
         calls = _skill_review_diff_calls()
         # 계측기 확인 — 뽑은 게 없으면 아래 비교는 대상이 없다.
         self.assertEqual(
             len(calls), 1,
-            "SKILL.md 의 ```bash 펜스에서 review-diff.sh 를 부르는 줄이 정확히 하나가 "
+            "본문과 단계 파일의 ```bash 펜스에서 review-diff.sh 를 부르는 줄이 정확히 하나가 "
             "아니다 — Step 1c 가 사라졌거나 추출기가 깨졌다: %r" % (calls,))
         line = calls[0]
         modes = _RD_MODES.search(line)
@@ -235,7 +237,7 @@ class SkillReviewDiffCoversShellWrites(unittest.TestCase):
         self.assertTrue(oracle, "오라클이 비었다 — 픽스처가 아무 변경도 만들지 않았다")
         self.assertEqual(
             run["names"], oracle,
-            "SKILL Step 1c 의 session 경로 집합이 git 이 보고하는 변경 집합과 다르다.\n"
+            "scope.md Step 1c 의 session 경로 집합이 git 이 보고하는 변경 집합과 다르다.\n"
             "스크립트만 있는 것: %r\n오라클만 있는 것: %r"
             % (sorted(run["names"] - oracle), sorted(oracle - run["names"])))
         self.assertEqual(run["fields"].get("files"), str(len(oracle)), run["fields"])

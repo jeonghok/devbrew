@@ -13,7 +13,9 @@ ROOT="$(cd -- "$PLUGIN_ROOT/../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 . "$PLUGIN_ROOT/tests/lib/recritic_fixture.sh"
 export PYTHONDONTWRITEBYTECODE=1
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+. "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 README="$PLUGIN_ROOT/README.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
@@ -26,7 +28,7 @@ if command -v zsh >/dev/null 2>&1; then SHELLS="bash zsh"; else echo "  SKIP: �
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패" >&2; exit 1; }
 T="$(cd "$T" && pwd -P)" || exit 1
-trap 'rm -rf "$T"' EXIT
+trap 'rm -f "$SKILL"; rm -rf "$T"' EXIT
 SID="noreread01"
 R="$T/r"
 git init -q -b trunk "$R" && git -C "$R" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
@@ -645,11 +647,11 @@ case_review_axis_synthesis_precedes_the_differential_test() {
     "Final verdict: 자리마다 기계 줄 정확히 한 줄"
   local flow a b c
   flow=$(section "$SKILL" '## Flow')
-  a=$(printf '%s\n' "$flow" | grep -n '│   ① 리뷰 ' | head -1 | cut -d: -f1)
-  b=$(printf '%s\n' "$flow" | grep -n "│   ①' 리뷰 축 합성" | head -1 | cut -d: -f1)
-  c=$(printf '%s\n' "$flow" | grep -n '│   ② 차등 테스트' | head -1 | cut -d: -f1)
-  if [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]; then ok "Flow: ①' 리뷰 축 합성이 ① 과 ② 사이다"
-  else no "Flow: ①' 위치 (①=$a ①'=$b ②=$c)"; fi
+  a=$(printf '%s\n' "$flow" | grep -n '^| ① 리뷰어 ' | head -1 | cut -d: -f1)
+  b=$(printf '%s\n' "$flow" | grep -n "^| ①' 판단 앞 .*리뷰 결과 줄을 냈다" | head -1 | cut -d: -f1)
+  c=$(printf '%s\n' "$flow" | grep -n '^| ② 차등 테스트 ' | head -1 | cut -d: -f1)
+  if [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]; then ok "흐름 표: 리뷰 결과 줄을 내는 ①' 가 ① 과 ② 사이다"
+  else no "흐름 표: ①' 위치 (①=$a ①'=$b ②=$c)"; fi
 }
 
 case_differential_line_producers() {
@@ -692,18 +694,21 @@ case_scope_e2e_producers() {
   assert_eq "$(awk '/^make_review_tree\(\) \{$/{f=1;next} f&&/^}$/{exit} f' "$PLUGIN_ROOT/scripts/run_start.sh" | tail -n 1)" "  printf 'qg-verdict-args: --sha %s\\n' \"\$(git rev-parse --short \"\$(sed -n 's/^end: //p' \"\$rs\")\")\"" \
     "범위 결과 줄: 그 부름의 마지막 줄이 끝 커밋의 짧은 이름을 낸다"
   local e6
-  e6=$(section "$SKILL" '## e2e' | fence_with 'qg-verdict-args: --e2e')
+  e6=$(section "$SKILL" '## e2e 결과 줄' | fence_with 'qg-verdict-args: --e2e')
   assert_eq "$e6" "printf 'qg-verdict-args: --e2e %s%s\\n' '<e2e 칸>' '<뒤집음>'" "e2e 결과 줄 펜스(E6)"
-  assert_not_contains "$(section "$SKILL" '## e2e')" '%q' "e2e 결과 줄은 printf %q 를 쓰지 않는다"
+  assert_not_contains "$(section "$SKILL" '## e2e'; section "$SKILL" '## e2e 결과 줄')" '%q' "e2e 결과 줄은 printf %q 를 쓰지 않는다"
   out=$(printf '%s\n' "$e6" | sed -e "s/<e2e 칸>/꺼짐(kill switch)/" -e "s/<뒤집음>/ --e2e-overridden/" | bash 2>&1)
   assert_eq "$out" "qg-verdict-args: --e2e 꺼짐(kill switch) --e2e-overridden" "E6 실행: 칸과 뒤집음 표시"
   run_verdict bash final-verdict "QG_ARGS_R=$R_LINE" "QG_ARGS_D=$D_LINE" "QG_ARGS_S=$NOT_RANGE" "QG_ARGS_E=$out"
   assert_contains "$LINE" ' · e2e 꺼짐(kill switch) (사람이 뒤집음) · ' "E6 이 낸 줄을 최종 판정 펜스가 받는다"
-  local e2e
-  e2e=$(section "$SKILL" '## e2e')
-  assert_eq "$(printf '%s\n' "$e2e" | grep -c '건너뛰고 e2e 칸을 `안 함` 으로 둔 채 E6 만 돈다')" "1" "e2e: 범위 모드만 걷기 없이 E6 을 돈다"
-  assert_contains "$e2e" '걷기를 건너뛰었든(범위 모드 — 칸은 `안 함`)' "E6: 어느 길로 판정에 가든 돈다"
-  assert_contains "$e2e" '시나리오가 여럿이면 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` §6 이 e2e 칸을 정한 걷기를 정하고,' "E6: 여러 시나리오의 「사람이 뒤집음」은 e2e.md §6 이 정한다"
+  local e2e e6p
+  # 범위 모드의 갈래는 걷기 파일을 읽으라는 줄보다 앞, 본문에 있다 — 그 파일을 열지 않고 정한다.
+  e2e=$(awk '$0 == "## e2e" {on=1; next} on && (/^## / || /^Read /) {exit} on' "$BODY")
+  assert_eq "$(printf '%s\n' "$e2e" | grep -c '^범위 모드는 .*건너뛰고 e2e 칸을 `안 함` 으로 둔 채 `finish\.md` 의 E6 으로 간다')" "1" "e2e: 범위 모드만 걷기 없이 E6 을 돈다"
+  e6p=$(section "$SKILL" '## e2e 결과 줄')
+  assert_contains "$e6p" '걷기를 건너뛰었든(범위 모드 — 칸은 `안 함`)' "E6: 어느 길로 판정에 가든 돈다"
+  assert_contains "$e6p" '시나리오가 여럿이면 e2e 단계가 e2e 칸을 정한 걷기를 정하고,' "E6: 여러 시나리오의 「사람이 뒤집음」은 e2e 단계가 정한다"
+  assert_contains "$(section "$PLUGIN_ROOT/references/e2e.md" '## 6. 게이트 결과 → e2e 칸')" '뒤집은 걷기를 뒤집기 전 판정안으로 되돌려 다시 합쳤을 때 칸이 달라지면' "e2e.md 6 절이 그 걷기를 정한다"
 }
 
 case_readme_limits() {

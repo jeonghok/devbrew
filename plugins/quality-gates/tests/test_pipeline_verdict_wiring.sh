@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/differential_axis.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_pipeline_verdict_wiring.sh — 판정 상시 배선.
 #
 # 합성기 쪽 총 함수는 test_verdict_vocabulary.sh · test_angle_coverage.sh 가 잰다. 이 락은
@@ -9,9 +9,8 @@
 # 잴 수 없는 것: 모델이 각도 파일을 «참되게» 쓰는가. 이 락은 모양과 합성기의
 # 행동만 잰다.
 set -u
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' \
-  plugins/quality-gates/skills/quality-pipeline/SKILL.md \
-  plugins/quality-gates/skills/quality-pipeline/references/differential-test.md \
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' \
   plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py \
   plugins/quality-gates/scripts/angles.py \
   plugins/quality-gates/tests/lib/recritic_fixture.sh \
@@ -21,7 +20,9 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 . "$SCRIPT_DIR/lib/recritic_fixture.sh"
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
 RVS="$PLUGIN_ROOT/scripts/run_verdict.sh"
@@ -187,13 +188,19 @@ PY
 case_differential_runs_once_before_verdict() {
   # ② 는 한 실행에 한 번, ① 리뷰 뒤 · Final verdict 앞에서 돈다(반복 고리가 없다).
   local body r d fin
-  body=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL")
-  r=$(printf '%s\n' "$body" | grep -n '① 리뷰 ' | head -1 | cut -d: -f1)
-  d=$(printf '%s\n' "$body" | grep -n '② 차등 테스트' | head -1 | cut -d: -f1)
-  fin=$(printf '%s\n' "$body" | grep -n 'Final verdict' | head -1 | cut -d: -f1)
+  body=$(awk '/^## Flow$/{f=1;next} f&&/^## /{exit} f' "$SKILL" | grep '^|')
+  r=$(printf '%s\n' "$body" | grep -n '^| ① 리뷰어 ' | head -1 | cut -d: -f1)
+  d=$(printf '%s\n' "$body" | grep -n '^| ② 차등 테스트 ' | head -1 | cut -d: -f1)
+  # 리뷰 결과 줄(①')은 저장소의 코드가 도는 ② 보다 먼저 나온다.
+  local axis syn
+  axis=$(printf '%s\n' "$body" | grep -n "^| ①' 판단 앞 .*리뷰 결과 줄을 냈다" | head -1 | cut -d: -f1)
+  syn=$(printf '%s\n' "$body" | grep -n '^| ③ 판단 뒤 ' | head -1 | cut -d: -f1)
+  fin=$(printf '%s\n' "$body" | grep -n '^| 마무리 | `finish\.md`' | head -1 | cut -d: -f1)
+  assert_file_grep "$PLUGIN_ROOT/skills/quality-pipeline/references/finish.md" '^## Final verdict$' "마무리 파일에 Final verdict 가 있다"
   local inside=0
-  if [ -n "$r" ] && [ -n "$d" ] && [ -n "$fin" ] && [ "$r" -lt "$d" ] && [ "$d" -lt "$fin" ]; then inside=1; fi
-  assert_eq "$inside" "1" "② 가 ① 리뷰와 Final verdict 사이에 있다"
+  if [ -n "$r" ] && [ -n "$axis" ] && [ -n "$d" ] && [ -n "$syn" ] && [ -n "$fin" ] \
+     && [ "$r" -lt "$axis" ] && [ "$axis" -lt "$d" ] && [ "$d" -lt "$syn" ] && [ "$syn" -lt "$fin" ]; then inside=1; fi
+  assert_eq "$inside" "1" "흐름 표: ① 리뷰 → ①' 리뷰 결과 줄 → ② 차등 → ③ 합성 → 마무리(Final verdict)"
   assert_eq "$(printf '%s\n' "$body" | grep -c '② 차등 테스트')" "1" "Flow 에 ② 줄은 하나다"
   assert_not_grep "$body" 'iteration' "Flow 에 반복 고리(iteration)가 없다(위 양성 짝)"
 }
@@ -362,7 +369,7 @@ import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 s45 = re.search(r'^### Step 4\.5 .*?(?=^##)', text, re.M | re.S)
 lead_lines = [l for l in (s45.group(0) if s45 else "").splitlines() if "판정이 무엇이든" in l]
-lead = any(re.search(r'판정이 무엇이든 \[e2e\]\(#e2e\) 로 간다\.', l) and "묻지 않는다" in l
+lead = any(re.search(r'판정이 무엇이든 본문의 .## e2e. 로 간다\.', l) and "묻지 않는다" in l
            for l in lead_lines)
 print(f"LEAD_ONE_PASS:{1 if lead else 0}")
 # 옛 고정 상한 글자(N=5 · N = 5 · N < 5 · N <5 · N <= 5 · N ≤ 5)와 상한 라우팅 글자가 남지 않는다 — 위 LEAD 가 짝이다.

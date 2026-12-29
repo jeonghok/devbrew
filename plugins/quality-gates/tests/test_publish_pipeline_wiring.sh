@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test_publish_pipeline_wiring.sh — 파이프라인 SKILL.md 의 `## Publish` 절(K-8)과 그 게시 펜스의 행동(defect 판정도 게시 · K-2 `## 게시` · K-3 판정 줄 전사 금지).
+# test_publish_pipeline_wiring.sh — 마무리 단계 파일(finish.md)의 `## Publish` 절(K-8)과 그 게시 펜스의 행동(defect 판정도 게시 · K-2 `## 게시` · K-3 판정 줄 전사 금지).
 #
 # 게시 펜스는 `<!-- publish-fence:begin -->` · `<!-- publish-fence:end -->` 사이의 bash 펜스이고 scripts/run_publish.sh 를 부른다. 그 펜스를 그대로
 # 잘라, 플러그인 루트 토큰 · `<session-id>` 자리표시를 sed 로 채우고 bash 와 zsh(있으면) 양쪽에서 돌린다 —
@@ -11,11 +11,13 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+. "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 PUBLISH="$PLUGIN_ROOT/scripts/run_publish.sh"
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/qg-pubwire.XXXXXX")" || { echo "mktemp 실패"; exit 1; }
-trap 'rm -rf "$T"' EXIT
+trap 'rm -f "$SKILL"; rm -rf "$T"' EXIT
 
 # ── 구조(K-8) — `## Publish` 는 하나이고 바로 앞 `##` 절이 `## Final verdict` 다 ─────────────
 # 펜스 안의 줄은 제목으로 세지 않는다(heredoc 본문이 `## ` 로 시작할 수 있다).

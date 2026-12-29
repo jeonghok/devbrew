@@ -5,7 +5,10 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+. "$SCRIPT_DIR/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 VERDICT="$PLUGIN_ROOT/scripts/verdict.py"
 AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"   # D1 · D2 · D5 펜스가 부르는 스크립트
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -48,7 +51,8 @@ case_R24_differential_line_comes_from_the_machine() {
   assert_contains "$d5"$'\n<끝>' $'echo "diff_rc=$diff_rc"\nif [ "$diff_rc" -eq 0 ] && [ -f "$RD/differential.yaml" ]; then\n  python3 "$HERE/verdict.py" --emit-args --differential "$RD/differential.yaml"\nelse\n  python3 "$HERE/verdict.py" --emit-args --reason error-axis\nfi\n<끝>' \
     "R24: 짝짓기의 끝이 그 사본으로 차등 결과 줄을 내고, 사본이 없으면 error-axis 줄을 낸다"
   assert_contains "$(section "$REF" '## D7 판정 입력')" 'python3 "$QG/scripts/verdict.py" --emit-args --reason error-axis' "R24: D7 이 D5 에 닿지 못한 실행의 차등 결과 줄을 낸다"
-  assert_eq "$(grep -c '<memo>' "$SKILL")" "0" "R24 · K-3: SKILL 어디에도 메모 경로 자리표시가 없다(합성기도 사본을 읽는다)"
+  # $SKILL 은 본문과 다른 단계 파일을 되붙인 글이다 — 메모를 쓰는 differential-test.md 만 뺐다.
+  assert_eq "$(grep -c '<memo>' "$SKILL")" "0" "R24 · K-3: 본문과 다른 단계 파일 어디에도 메모 경로 자리표시가 없다(합성기도 사본을 읽는다)"
   local s4; s4=$(awk '/^### Step 4 /{f=1} /^### Step 4\.5/{f=0} f' "$SKILL")
   assert_contains "$s4" '| `--differential "$RD/differential.yaml"` |' "Step 4: 합성기의 차등 입력은 세션 폴더 사본이다"
   assert_contains "$s4" 'RD="${TOP}/.claude/quality-gates/<session-id>"' "Step 4: 합성 펜스가 RD 를 정한다"
@@ -94,16 +98,18 @@ case_R6_memo_drop_after_record_before_publish() {
   fi
   assert_contains "$(cat "$PLUGIN_ROOT/scripts/run_cleanup.sh")" '"$HERE/qg-worktree.sh" memo-drop "$MEMO"' "그 스크립트가 memo-drop 을 부른다"
   d8=$(section "$REF" '## D8 실행 끝 — 메모 지우기')
-  assert_contains "$d8" '`## Final verdict` 「실행 임시 폴더 지우기」 펜스' "D8 이 지우는 펜스를 가리킨다"
+  assert_contains "$d8" '`finish.md` 의 「실행 임시 폴더 지우기」 펜스' "D8 이 지우는 펜스를 가리킨다"
   assert_contains "$d8" '`--memo`' "D8 이 메모 경로를 넣을 자리를 말한다"
-  assert_eq "$(grep -c '^\*\*실행 임시 폴더 지우기\.\*\*' "$SKILL")" "1" "D8 이 가리키는 문단이 SKILL 에 하나 있다"
+  assert_eq "$(section "$PLUGIN_ROOT/skills/quality-pipeline/references/finish.md" '## Final verdict' | grep -c '^\*\*실행 임시 폴더 지우기\.\*\*')" "1" "D8 이 가리키는 문단이 finish.md 에 하나 있다"
+  assert_contains "$d8" '본문의 `## 멈출 때의 정리`' "D8 이 도중에 멈춘 실행의 자리도 가리킨다"
+  assert_eq "$(section "$BODY" '## 멈출 때의 정리' | grep -cF '"$QG/scripts/run_cleanup.sh" stop --session "<session-id>" --memo ')" "1" "그 절이 메모를 지우는 부름을 하나 싣는다"
 }
 # SKILL 의 차등 절은 reference 를 읽고, 실행이 끝날 때 메모를 지우라고 말한다.
 case_skill_section_wires_the_reference() {
   local sec; sec=$(section "$SKILL" '## Differential test')
   assert_contains "$sec" 'Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.md' "SKILL: reference 를 읽는다"
   assert_contains "$sec" 'D8' "SKILL: 실행 끝 메모 지우기(D8)를 가리킨다"
-  assert_contains "$sec" 'new_failures:' "SKILL: 판정 줄의 차등 새 실패를 정하는 값에 new_failures: 가 든다"
+  assert_contains "$(section "$REF" '## D7 판정 입력')" '`new_failures:`' "D7: 판정 줄의 차등 새 실패를 정하는 값에 new_failures: 가 든다"
   assert_contains "$sec" '`> [quality-gates] 차등 테스트가 DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1 로 꺼져 있다 — 이 실행은 not-certified (kill-switch) 다.`' \
     "SKILL: kill switch 공지 줄이 그대로 남았다(R22 오케스트레이터 쪽 공시)"
   assert_not_grep "$sec" 'probe|usable: no' "SKILL: 지운 probe 하위명령을 말하지 않는다"
@@ -383,7 +389,7 @@ AXR=""; AXS=sidaxis001; ERR_AXIS=$'diff_rc=%s\nqg-verdict-args: --new-failures u
 axis_repo() {
   [ -z "$AXR" ] || return 0
   AXR=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$AXR" ] && AXR=$(cd "$AXR" && pwd -P) || { no "mktemp 실패"; AXR=""; return 1; }
-  trap 'chmod -R u+rwx "$AXR"; rm -rf "$AXR"' EXIT
+  trap 'rm -f "$SKILL"; chmod -R u+rwx "$AXR"; rm -rf "$AXR"' EXIT
   AXG="$AXR/r"; AXD="$AXG/.claude/quality-gates/$AXS"; AXM="$AXR/memo"
   mkdir -p "$AXG/tests" "$AXG/sub/deep" "$AXD"
   printf '#!/bin/sh\nexit 0\n' > "$AXG/tests/test_a.sh"; chmod +x "$AXG/tests/test_a.sh"; echo .claude/ > "$AXG/.gitignore"

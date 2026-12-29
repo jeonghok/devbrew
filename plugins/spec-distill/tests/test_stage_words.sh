@@ -205,7 +205,7 @@ some_in "plugins/spec-distill/skills/context-build/SKILL.md" '<!-- context-state
 some_in "plugins/spec-distill/skills/context-build/references/state-file.md" 'context-state: RESUME'
 some_in "plugins/spec-distill/README.md" 'intent_dir'
 some_in "plugins/spec-distill/references/docreview-profiles/design-doc.md" 'source_intent'
-some_in "plugins/quality-gates/skills/quality-pipeline/SKILL.md" "the publish result line (or its skip notice) is the run's last script output."
+some_in "plugins/quality-gates/skills/quality-pipeline/references/finish.md" "the publish result line (or its skip notice) is the run's last script output."
 some_in "plugins/spec-distill/skills/epic-conductor/references/qg-review.md" "--suite-lock '<스위트 잠금 경로>'"
 # 「의도 폴더」 는 로드맵 폴더 아래 intent/ 를 가리키지 않는다
 none_line_with "$CORPUS" '의도 폴더' 'roadmaps/'

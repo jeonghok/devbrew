@@ -4,7 +4,10 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
-SKILL="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+BODY="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+. "plugins/quality-gates/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 fail=0
 
 # AC19 — visible 사유는 각각 최소 1회 등장한다.

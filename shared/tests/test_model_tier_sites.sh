@@ -343,7 +343,9 @@ assert_eq "$chk_rc" "4" "대조: merge-prep.md 펜스에서 [모델 등급] 머�
 assert_contains "$(cat "$TMPD/out.txt")" "「[모델 등급] 」 가 없다" "대조: 그 RED 의 사유가 [모델 등급] 머리다"
 
 # 9) qg 자리 — 보안 리뷰어 펜스의 effort 줄을 지운 사본
-qg_file="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+qg_file="plugins/quality-gates/skills/quality-pipeline/references/reviewers.md"
+# 없음 확인은 본문과 단계 파일 전부에서 본다.
+qg_all() { cat plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/*.md; }
 mutate "$qg_file" "quality-gates:security-reviewer" no-effort "$TMPD/qg-no-effort.md"
 run_check "$TSV" "$qg_file" "$TMPD/qg-no-effort.md"
 assert_eq "$chk_rc" "4" "대조(qg): 보안 리뷰어 펜스의 effort 줄을 지운 사본은 RED"
@@ -356,7 +358,7 @@ awk '/^### Step 3 — reviewers$/{s=1;next} s&&/^```bash$/{f=1;next} f&&/^```$/{
 models_sh="plugins/quality-gates/scripts/reviewer_models.sh"
 assert_grep "$(cat "$S3F")" '^"\$QG/scripts/reviewer_models\.sh" --leader "<리더 모델>" --named "" --for ""$' "Step 3 첫 펜스가 리뷰어 모델 스크립트에 리더 모델을 넘긴다"
 assert_grep "$(cat "$models_sh")" '^tier_line="\$\(python3 "\$HERE/model_tier\.py" tier strong --leader "\$LEADER" 2>/dev/null\)"' "그 스크립트가 등급 모듈로 센 등급을 묻는다"
-assert_not_grep "$(cat "$qg_file" "$models_sh")" 'CLAUDE_CODE_SUBAGENT_MODEL' "quality-pipeline 이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
+assert_not_grep "$(qg_all; cat "$models_sh")" 'CLAUDE_CODE_SUBAGENT_MODEL' "quality-pipeline 이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
 G="$TMPD/repo"; mkdir -p "$G" "$TMPD/cfg-ok" "$TMPD/cfg-bad"
 git init -q "$G"
 printf -- '---\nmodel_strong: zz-not-a-model\n---\n' > "$TMPD/cfg-bad/devbrew.md"
@@ -471,7 +473,7 @@ assert_contains "$(cat docs/plugin-authoring.md)" '리더의 모델보다 높으
 assert_contains "$(cat docs/plugin-authoring.md)" '`--leader`' "plugin-authoring 이 띄우는 자리에 --leader 를 넘기라고 한다"
 
 note "── qg: 외부 리뷰어 문장 · README"
-assert_not_contains "$(cat "$qg_file")" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
+assert_not_contains "$(qg_all)" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
 assert_contains "$(cat "$qg_file")" '외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다' "외부 리뷰어에도 등급 모듈의 값을 싣는다"
 QGR="$(cat plugins/quality-gates/README.md)"
 assert_not_contains "$QGR" 'CLAUDE_CODE_SUBAGENT_MODEL' "README 가 CLAUDE_CODE_SUBAGENT_MODEL 을 권하지 않는다"
