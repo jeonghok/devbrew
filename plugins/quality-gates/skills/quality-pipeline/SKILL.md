@@ -924,8 +924,8 @@ D="${TOP}/.claude/quality-gates/<session-id>"
 - `e2e-gate rc=4` — 코드 상태를 잴 수 없어 걷기의 무효 판정을 할 수 없다. 질문을 띄우지 않고 stderr 사유를
   공시한 뒤 e2e 칸을 `미확인` 으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
 - `e2e-gate rc=0` — `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 1 · 2 절대로 시나리오를 만들고 질문(여러 선택)을 띄운다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 번호 순으로 하나씩
-  E1~E5 로 걷는다(`${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 5 절). 시나리오를 고르지 않았거나
-  전부 `걸을 도구 없음` 이면 `${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 2 · 6 절이 정한 칸으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
+  E1~E5 로 걷는다(`${CLAUDE_PLUGIN_ROOT}/references/e2e.md` 5 절). 시나리오 없이 그 파일 2 절대로 닫힌 답이거나(첫 질문에 「기타」 칸에만 글을 적은 답은 닫힌 답이 아니다 — 2 절대로 한 번 더 묻는다)
+  전부 `걸을 도구 없음` 이면 6 절이 정한 칸으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
 
 **E1 — 부팅.** 고른 시나리오의 부팅 명령을 글자 그대로 파일에 적고, 지문을 잰 **뒤에만** 부팅한다. `&&` 가 그
 순서를 집행한다 — kill switch 가 켜져 있으면 지문이 exit 3 이고 부팅 명령은 실행되지 않는다. 펜스는 앞 걷기의
