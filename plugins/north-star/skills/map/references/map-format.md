@@ -131,8 +131,8 @@ diagram-design 의 구조 그림(architecture)으로 HTML 을 만들고, 그 ski
 | `text` · `tspan` | `x` · `y` · `dx` · `dy` · `text-anchor` · `dominant-baseline` · `font-family` · `font-size` · `font-weight` · `font-style` · `letter-spacing` · `fill` · `fill-opacity` · `opacity` |
 
 - 칠과 선은 `fill` · `fill-opacity` · `opacity` · `stroke` · `stroke-width` · `stroke-opacity` · `stroke-dasharray` · `stroke-linecap` · `stroke-linejoin` 이다.
-- 자리 · 크기 · 굵기 · 투명도 · 점선은 단위 없는 수로 적는다. 선이 없는 배경 `rect` 의 `width` · `height` 만 `100%` 도 된다.
+- 자리 · 크기 · 굵기 · 투명도 · 점선은 단위 없는 수로 적는다. `stroke` 를 적지 않은 배경 `rect` 의 `width` · `height` 만 `100%` 도 된다.
 - `transform` · `class` · `style` 은 쓰지 않는다.
 - `defs` · `marker` · `pattern` 안은 보지 않는다. 화살촉과 배경 무늬는 거기에 둔다.
-- 페이지의 CSS 로 `<svg>` 안의 선 · 칠 · 크기 · 보임을 정하지 않는다. 글꼴과 여백은 괜찮다. `<svg>` 와 그것을 감싼 요소에는 크기 · 배치 · 배경을 정해도 된다.
+- 페이지의 CSS 로 `<svg>` 안의 선 · 칠 · 크기 · 보임을 정하지 않는다. `font-family` · `font-weight` · `font-style` · `letter-spacing` · `color` · `margin` · `padding` 과 `--이름` 변수는 어디에 적어도 된다. `<svg>` 와 그것을 감싼 요소에는 `background` · `border` · `width` · `height` · `display`(`block` · `flex` · `grid`) · `overflow` · `gap` · `line-height` · `text-align` 과 flex · grid 의 배치도 정할 수 있다. 이때 선택자는 `body` · `.frame` 처럼 태그나 클래스로 적는다. `:root` 나 `*` 는 그림 안쪽에도 닿는 것으로 본다.
 - `<svg>` 를 감싸는 요소는 `div` · `main` · `figure` · `section` · `article` 만 쓴다.

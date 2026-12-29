@@ -167,7 +167,7 @@ def _lost(statement: str, diagram: Dict[str, Any]) -> bool:
         return not diagram["edges"] or any(part.count("]") > 1 for part in re.split(_ARROW.pattern + "|&", shown))
     if _DIRECTIVE.match(statement):
         return False
-    return shown.count("]") > 1 or not (diagram["nodes"] or diagram["notes"])
+    return any(part.count("]") > 1 for part in shown.split("~~~")) or not (diagram["nodes"] or diagram["notes"])
 
 
 def read_listing(block: str, tools: Path) -> Listing:
@@ -345,14 +345,14 @@ def _declarations(css: str) -> Iterator[Tuple[List[str], str]]:
             continue
         name, colon, value = text.partition(":")
         if colon:
-            yield list(heads), f"{name.strip().lower()}:{re.sub(r'!.*', '', value).strip().lower()}"
+            yield list(heads), f"{name.strip().lower()}:{' '.join(value.split('!')[0].lower().split())}"
         if mark == "}" and heads:
             heads.pop()
 
 
 def _reaches(selector: str, node: _Node) -> bool:
-    """선택자의 끝 조각이 이 요소를 가리킬 수 있는가. 조상과 의사 클래스는 맞는 것으로 친다."""
-    last = re.split(r"[\s>+~]+", re.sub(r"\[[^\]]*\]", "", selector).strip())[-1]
+    """선택자의 끝 조각이 이 요소를 가리킬 수 있는가. 조상과 속성, 의사 클래스는 맞는 것으로 친다."""
+    last = re.split(r"[\s>+~]+", re.sub(r"\[[^\]]*\]", ":x", selector).strip())[-1]
     tag = re.match(r"[\w*-]*", last).group().lower()  # type: ignore[union-attr]
     return bool(last) and "::" not in last and tag in ("", "*", node.tag) \
         and set(re.findall(r"\.([\w-]+)", last)) <= set(node.attrs.get("class", "").split()) \
@@ -391,7 +391,7 @@ def _unknown(node: _Node, known: Dict[str, FrozenSet[str]]) -> List[str]:
 def _unseen(node: _Node, name: str) -> List[str]:
     """글이나 선을 안 보이게 하는 속성."""
     paint, size = ("fill", "font-size") if node.tag in ("text", "tspan") else ("stroke", "stroke-width")
-    found = [paint] if node.attrs.get(paint, "").lower() in ("none", "transparent") else []
+    found = [paint] if node.attrs.get(paint, "black").lower() in ("", "none", "transparent") else []
     found += [key for key in (size, "opacity", paint + "-opacity") if key in node.attrs and float(node.attrs[key]) <= 0]
     return [f'{name}: <{node.tag}> 의 {key}="{node.attrs[key]}" 라 보이지 않는다' for key in found]
 
@@ -481,7 +481,9 @@ def read_drawing(source: str, tools: Path) -> Drawing:
     borders: Dict[_Node, Any] = {}  # 60×40 이상의 테두리 → verify_geometry 의 Rect
     arrows: Dict[_Node, Tuple[str, Any]] = {}  # 화살촉이 있는 선 → (부르는 이름, 선분들)
     for node in painted:
-        markup = "<" + node.tag + "".join(f' {key}="{html.escape(value)}"' for key, value in node.attrs.items()) + "/>"
+        blank = {"rect": ("x", "y"), "line": ("x1", "y1", "x2", "y2")}.get(node.tag, ())  # 적지 않으면 0 이다
+        markup = "<" + node.tag + "".join(f' {key}="{html.escape(value)}"' for key, value in
+                                          {**dict.fromkeys(blank, "0"), **node.attrs}.items()) + "/>"
         if node.tag == "rect":
             borders.update((node, rect) for rect in call("stroked_nodes", markup))
         elif node.tag in ("path", "line"):
