@@ -27,7 +27,7 @@ CCR_FORCE_BUNDLE=1 claude --cloud "<시킬 말>"
 
    runuser -u suite -- env HOME=/home/suite LANG=en_US.UTF-8 SSL_CERT_FILE=/home/suite/ca-bundle.crt PATH="/opt/suite-bash/bin:$PATH" bash -c 'cd /home/suite/repo && bash tools/suite/run-all.sh > ../suite.out 2> ../suite.err; echo "rc $?" >> ../suite.err'
 
-4. 끝나면 이 세 명령의 출력만 보여 줘. 15,000자를 넘으면 나눠서 출력해.
+4. 끝나면 이 세 명령의 출력만 보여 줘. 길어도 줄이거나 요약하거나 첨부 파일로 돌리지 말고 모든 줄을 보여 줘. 10,000자를 넘으면 줄 중간에서 끊지 말고 나눠서 출력해.
 
    tail -n 1 /home/suite/suite.err
    grep -hE '^(FAILED|SKIPPED|SUITE|알림:) ' /home/suite/suite.out /home/suite/suite.err
@@ -36,4 +36,4 @@ CCR_FORCE_BUNDLE=1 claude --cloud "<시킬 말>"
 
 ## 결과 읽기
 
-Claude 의 설명이 아니라 4번 명령의 출력을 읽는다. `SUITE` 줄의 커밋이 맡긴 커밋과 같고, `FAILED` · `SKIPPED` 줄 수가 `SUITE` 줄의 수와 같을 때만 결과로 쓴다. `LIST` 줄은 그 줄들의 체크섬이다. 옮겨 적은 줄로 같은 값을 내 견준다. 실패의 자세한 출력은 같은 세션에 `claude -p "<글>" --cloud <세션>` 으로 청한다.
+Claude 의 설명이 아니라 4번 명령의 출력을 읽는다. `SUITE` 줄의 커밋이 맡긴 커밋과 같고, `FAILED` · `SKIPPED` 줄 수가 `SUITE` 줄의 수와 같을 때만 결과로 쓴다. `LIST` 줄은 그 줄들의 체크섬이다. 옮긴 줄로 같은 값을 내 견준다. 실패의 자세한 출력은 같은 세션에 `claude -p "<글>" --cloud <세션>` 으로 청한다.
