@@ -859,17 +859,18 @@ grep -qF '확인을 통과한 부착' <<<"$r3_block" \
   || no "AC20: M 이 무엇을 세는지 규정하는 문장 부재 (정의)"
 # ── web kill switch 가 dispatch 를 **구조적으로** 막는가 (보안 컨트롤).
 # `steelman-builder` 는 WebSearch/WebFetch 를 갖고 자기 스위치를 읽지 않는다 — 차단 책임은
-# orchestrator 단독이다. 앞선 판본은 `if … echo … fi` 뒤에 `Agent({…})` 를 **조건 밖 별도
-# 펜스**로 두어, 문자 그대로 읽으면 「생략」을 출력하고도 그대로 dispatch 했다(egress 가 게이트
-# 밖). 산문 한 줄은 다음 편집자가 지우면 그만이라 **순서 관계**로 잠근다: if < else < Agent < fi.
-kw_if=$(grep -n 'DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0' "$STEELMAN" | head -1 | cut -d: -f1)
-kw_else=$(awk -v s="${kw_if:-0}" 'NR>s && /^[[:space:]]*else[[:space:]]*$/{print NR; exit}' "$STEELMAN")
-kw_ag=$(grep -n 'Agent({' "$STEELMAN" | head -1 | cut -d: -f1)
-kw_fi=$(awk -v s="${kw_if:-0}" 'NR>s && /^[[:space:]]*fi[[:space:]]*$/{print NR; exit}' "$STEELMAN")
-{ [[ -n "$kw_if" && -n "$kw_else" && -n "$kw_ag" && -n "$kw_fi" ]] \
-    && [[ "$kw_if" -lt "$kw_else" ]] && [[ "$kw_else" -lt "$kw_ag" ]] && [[ "$kw_ag" -lt "$kw_fi" ]]; } \
-  && ok "AC8: steelman dispatch 가 kill switch 의 else 가지 안 (if=$kw_if else=$kw_else Agent=$kw_ag fi=$kw_fi)" \
-  || no "AC8: steelman dispatch 가 kill switch 게이트 «밖» — 스위치가 켜져도 web egress dispatch 가 나간다 (if=$kw_if else=$kw_else Agent=$kw_ag fi=$kw_fi)"
+# orchestrator 단독이다. 조사 준비 펜스(`research_prep.sh steelman-builder`)의 판결이 GO 일 때만 부르게 적는다. 앞선
+# 판본은 확인 뒤에 `Agent({…})` 를 조건 없이 두어, 문자 그대로 읽으면 「생략」을 출력하고도 그대로 dispatch 했다.
+# 그래서 **순서 관계**로 잠근다: 펜스 < 「GO 일 때만 · SKIP 이면 dispatch 하지 않는다」 문단 < Agent, 그 사이에 다른 제목이 없다.
+# 스위치가 켜졌을 때 SKIP 이 나오는 것은 test_web_kill_switch.sh 가 스크립트를 돌려 본다.
+kw_prep=$(grep -nxF 'bash "$SD/scripts/research_prep.sh" steelman-builder' "$STEELMAN" | cut -d: -f1)
+kw_go=$(grep -nF 'stdout 첫 줄이 `research-prep: GO` 일 때만 아래 등급 펜스와 `Agent` 로 간다. `research-prep: SKIP` 이면 **dispatch 하지 않는다**' "$STEELMAN" | cut -d: -f1)
+kw_ag=$(grep -n 'Agent({' "$STEELMAN" | cut -d: -f1)
+{ [[ "$kw_prep" =~ ^[0-9]+$ && "$kw_go" =~ ^[0-9]+$ && "$kw_ag" =~ ^[0-9]+$ ]] \
+    && [[ "$kw_prep" -lt "$kw_go" ]] && [[ "$kw_go" -lt "$kw_ag" ]] \
+    && ! sed -n "${kw_prep},${kw_ag}p" "$STEELMAN" | grep -qE '^#{1,6} '; } \
+  && ok "AC8: steelman dispatch 가 조사 준비 판결이 GO 일 때만 나간다 (펜스=$kw_prep 조건=$kw_go Agent=$kw_ag)" \
+  || no "AC8: steelman dispatch 가 조사 준비 판결 «밖» — 스위치가 켜져도 web egress dispatch 가 나간다 (펜스=${kw_prep:-없음} 조건=${kw_go:-없음} Agent=${kw_ag:-없음}, 하나씩이어야 한다)"
 grep -qE '§[68] OQ' <<<"$r3_block" \
   && no "R3: 은퇴 OQ 좌표(§6/§8) 잔존 (should be §3 OQ)" \
   || ok "R3: 은퇴 OQ 좌표(§6/§8) 제거됨 (should be §3 OQ)"

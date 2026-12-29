@@ -248,25 +248,14 @@ OQ<n>: <무엇을 정하는지 한 줄> · 추천: <권한 선택지 이름 | �
 `${OPEN_DECISIONS}` 에는 `open_decisions[]` 중 `status: open` 인 것만 한 줄에 하나씩 `OQ<n>: <한 줄>` 로 싣는다(없으면 빈 값).
 
 subagent 에 넘기는 플러그인 파일은 경로가 아니라 내용으로 싣는다 — 플러그인 캐시는 사용자
-프로젝트 밖이라 subagent 의 Read 가 거부된다. `${CLAIMS_CONTRACT}` 에는 경로가 아니라 **계약 파일의 내용**을 싣는다. dispatch 직전(재dispatch 포함)에 아래 펜스를 돌려
-그 stdout 전문을 각 dispatch 의 `<claims_contract>` 슬롯에 싣는다. rc 가 0 이 아니면 **그 장치를
-dispatch 하지 않는다** — 컨텍스트 쌓기는 계속하되 그 차원을 자동으로 닫지 않고, 공시는 loud advisory +
-audit §2 unavailable 사유 다.
+프로젝트 밖이라 subagent 의 Read 가 거부된다. `${CLAIMS_CONTRACT}` 에는 경로가 아니라 **계약 파일의 내용**을 싣는다.
 
-<!-- claims-contract:begin -->
-```bash
-SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-# 경로는 `${CLAUDE_PLUGIN_ROOT}` 형태로 쓴다 — 포인터 락이 해석하는 형태는 셋뿐이고
-# `$SD/references/…` 는 그 셋에 없어 거부된다(조용히 재해석하지 않는다).
-CLAIMS="${CLAUDE_PLUGIN_ROOT}/references/research-claims.md"
-claims_rc=0; CLAIMS_CONTRACT="$(cat "$CLAIMS")" || claims_rc=$?
-if [ "$claims_rc" -ne 0 ] || [ -z "$CLAIMS_CONTRACT" ]; then
-  echo "[spec-distill] 조사 주장 계약을 읽지 못했다(cat rc $claims_rc): $CLAIMS — 이 장치를 dispatch 하지 않는다. 컨텍스트 쌓기는 계속하고, 그 차원을 자동으로 닫지 않는다. coverage-mapper 자리면 state 본문 ## audit §2 대기 줄 에 - coverage-mapper 0 (unavailable: 계약 배달 실패) 를 적고(상태 파일이 아직 없으면 파일을 만들 때), blind-spot-prober 자리면 inline premortem 으로 강등하고, repo-researcher · open-researcher 자리면 본체가 직접 조사한다." >&2
-  exit 1
-fi
-printf '%s\n' "$CLAIMS_CONTRACT"
-```
-<!-- claims-contract:end -->
+dispatch 직전(재dispatch 포함)마다 그 자리의 조사 준비 펜스(`research_prep.sh <조사>`)를 돌린다. 웹 끄기 · 계약 · 최신 근거 요약 가운데 그 조사가 쓰는 것을 확인하고, stdout 첫 줄에 판결을 낸다.
+
+- `research-prep: GO` — 띄운다. `<claims_contract>` 줄과 `</claims_contract>` 줄 사이의 전문을 그 dispatch 의 `<claims_contract>` 슬롯(`${CLAIMS_CONTRACT}`)에 싣는다.
+- `research-prep: SKIP` — **그 장치를 dispatch 하지 않는다**. stderr 가 말하는 까닭을 알리고 그 길로 간다. rc 0 은 웹이 꺼진 것이고, rc 1 은 계약이나 요약을 읽지 못한 것이다. rc 1 이면
+  컨텍스트 쌓기는 계속하되 그 차원을 자동으로 닫지 않고, 공시는 loud advisory + audit §2 unavailable 사유 다.
+- 판결 줄이 없으면(펜스가 돌지 못했거나 조사 이름이 틀렸다) 띄우지 않고 stderr 가 말하는 대로 한다.
 
 ## 3-path routing
 
@@ -282,7 +271,12 @@ printf '%s\n' "$CLAIMS_CONTRACT"
 
 **돌려 봐야 아는 사실.** 결정에 닿는 사실 가운데 코드를 읽어서는 알 수 없고 돌려 봐야만 아는 것(실행 시간 · 출력 크기 · 실제 동작 · 판 차이)은 추측하거나 사용자에게 묻지 않는다 — brief 를 쓰기 전에 실제로 돌려 재고, 잰 결과를 레포 주장(`RC<n>`)으로 싣는다. 그 주장의 경로는 돌린 파일(레포 밖 도구를 쟀으면 그 결과가 걸린 레포 파일을 경로로 적는다), 앵커는 돌린 자리(함수 · 명령 이름)이고, 주장에는 돌린 명령과 잰 값을 함께 적는다 — V1 의 ③ 은 구현을 읽는 대신 같은 명령을 다시 돌려 같은 값이 나오는지로 확인한다. 누가 재는지는 정하지 않는다 — 본체가 재도 되고 도구가 있는 조사 agent 가 재도 된다. 비용 · 권한 때문에 잴 수 없으면 그 사실을 열린 질문으로 남기고 이유를 적는다.
 
-**`repo-researcher` dispatch** — 레포 질문이 여러 파일을 훑어야 하거나 본체의 맥락을 아껴야 할 때 부른다. 질문 칸에는 찾을 것만 쓰고 기대 결론은 싣지 않는다. 출력은 «지금 이해»에 싣기 전에 V1 을 타고, 첫 산출이면 3-path routing 절의 internal_research admit 이 여기서도 돈다. 계약 배달 실패면 dispatch 하지 않고 본체가 직접 조사한다 — 공시는 loud advisory + 본체 직접 조사로 강등 이다.
+**`repo-researcher` dispatch** — 레포 질문이 여러 파일을 훑어야 하거나 본체의 맥락을 아껴야 할 때 부른다. 질문 칸에는 찾을 것만 쓰고 기대 결론은 싣지 않는다. 출력은 «지금 이해»에 싣기 전에 V1 을 타고, 첫 산출이면 3-path routing 절의 internal_research admit 이 여기서도 돈다. 아래 첫 펜스가 `research-prep: SKIP` 이면(계약 배달 실패) dispatch 하지 않고 본체가 직접 조사한다 — 공시는 loud advisory + 본체 직접 조사로 강등 이다.
+
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+bash "$SD/scripts/research_prep.sh" repo-researcher
+```
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -338,34 +332,15 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/existing-first.md
 
 그 파일의 플러그인 루트 변수(`CLAUDE_PLUGIN_ROOT`)는 치환되지 않은 채로 온다 — 읽거나 실행할 때 `${CLAUDE_PLUGIN_ROOT}` 로 바꿔 넣는다. 위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
 
-`open-researcher` 를 띄우는 메시지마다 그 직전에 아래 두 펜스를 차례로 돌린다. 웹 펜스의 stdout 마지막 줄이
-`open_researcher=skip` 이면 띄우지 않고 stderr 안내대로 한다. 요약 펜스의 stdout 전문을 `<fresh_evidence>` 에,
-계약 펜스(`## 조사 주장 계약`)의 stdout 전문을 `<claims_contract>` 에 싣는다. `${RESEARCH_ORDER}` 에는 본체가 쓴
+`open-researcher` 를 띄우는 메시지마다 그 직전에 아래 첫 펜스를 돌린다(판결을 읽는 법은 `## 조사 주장 계약`). stdout 첫 줄이
+`research-prep: SKIP` 이면 띄우지 않고 stderr 안내대로 한다. `GO` 면 `<fresh_evidence>` 블록의 전문을 `${FRESH_EVIDENCE}` 에,
+`<claims_contract>` 블록의 전문을 `${CLAIMS_CONTRACT}` 에 싣는다. `${RESEARCH_ORDER}` 에는 본체가 쓴
 주문을, `${OPEN_DECISIONS}` 에는 `## 조사 주장 계약` 절의 렌더 형식대로 싣는다.
 
-<!-- open-research-web:begin -->
-```bash
-if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
-  echo "[spec-distill] web 비활성 — open-researcher 를 띄우지 않는다. 레포 질문은 repo-researcher 로 보내고, 웹 질문은 「웹이 꺼져 확인하지 못함」으로 «지금 이해»에 불확실로 적는다." >&2
-  echo "open_researcher=skip"
-else
-  echo "open_researcher=go"
-fi
-```
-<!-- open-research-web:end -->
-
-<!-- fresh-evidence:begin -->
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-FE="${CLAUDE_PLUGIN_ROOT}/references/fresh-evidence.md"
-fe_rc=0; FRESH_EVIDENCE="$(awk '/<!-- order-summary:end -->/{f=0} f; /<!-- order-summary:begin -->/{f=1}' "$FE")" || fe_rc=$?
-if [ "$fe_rc" -ne 0 ] || [ -z "$FRESH_EVIDENCE" ]; then
-  echo "[spec-distill] 신선한 근거 요약을 읽지 못했다(rc $fe_rc): $FE — open-researcher 를 띄우지 않고 본체가 직접 조사한다." >&2
-  exit 1
-fi
-printf '%s\n' "$FRESH_EVIDENCE"
+bash "$SD/scripts/research_prep.sh" open-researcher
 ```
-<!-- fresh-evidence:end -->
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -385,7 +360,7 @@ Agent({ description: "Run an open research order", subagent_type: "spec-distill:
 
 출력은 다른 조사 출력과 같은 길을 탄다 — 산출 원문을 state 본문 조사 블록(`## 조사 상한 · 포화 판정`)에
 verbatim 으로 남기고(경로만 「경로 적기」 대로) → V1(웹 주장 포함) → «지금 이해» → `research_log`. `repo_claims[]` 의 첫 산출이면
-3-path routing 절의 internal_research admit 이 여기서도 돈다. 계약 펜스 · 요약 펜스 중 하나라도 rc 가 0 이 아니면
+3-path routing 절의 internal_research admit 이 여기서도 돈다. 조사 준비 펜스가 계약이나 요약을 읽지 못했으면(rc 1)
 dispatch 하지 않고 본체가 직접 조사한다 — 공시는 loud advisory + 본체 직접 조사로 강등 이다.
 
 ## 사용자 발화 기록
@@ -457,19 +432,15 @@ orchestrator). 첫 dispatch 는 필수이고(하한 — 작은 일의 건너뜀�
 게이트는 advisory 로 통과시키고 Step B 가 사람에게 보인다.
 
 **웹 kill switch 는 dispatch 자리마다 따로 확인한다(dispatch 직전에) — landscape 확인으로 갈음하지 않는다.** `coverage-mapper`는
-`WebSearch`/`WebFetch`를 보유한다. kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`이면
-dispatch 프롬프트에 `web_disabled: true`를 실어 **codebase 근거만으로 차원을 제안**하게 하고,
+`WebSearch`/`WebFetch`를 보유한다. kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`이면 아래 펜스가
+`web_disabled=true` 줄을 낸다 — 그 줄의 값을 dispatch 의 `${WEB_DISABLED}` 에 실어 **codebase 근거만으로 차원을 제안**하게 하고,
 loud advisory를 남긴다: `[spec-distill] web 비활성 — coverage-mapper가 codebase 근거만 사용`.
 `coverage-mapper`는 `tools:`에 `Bash`가 없어 스스로 확인할 수 없다 — orchestrator가
 유일한 집행 지점이다.
 
 ```bash
-if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
-  web_disabled=true
-  echo "[spec-distill] web 비활성 — coverage-mapper가 codebase 근거만 사용" >&2
-else
-  web_disabled=false
-fi
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+bash "$SD/scripts/research_prep.sh" coverage-mapper
 ```
 
 ```bash
@@ -493,7 +464,7 @@ orchestrator가 원장에 admit할지 판정한다. `neglect_flag: true`면 다�
 하나를 추천 답안으로 제시. 복수 dispatch 시 name 기준 union·dedup. 주장은 «지금 이해»에 싣기 전에
 라운드 규약의 V1 을 탄다.
 
-**계약 배달 실패 시** — `## 조사 주장 계약` 펜스의 rc 가 0 이 아니면 이 dispatch 를 하지 않는다.
+**계약 배달 실패 시** — 위 조사 준비 펜스가 `research-prep: SKIP`(rc 1)이면 이 dispatch 를 하지 않는다.
 컨텍스트 쌓기는 계속하고, 그 차원을 자동으로 닫지 않으며, 공시는 loud advisory + audit §2 unavailable 사유
 다: `- coverage-mapper 0 (unavailable: 계약 배달 실패)` 를 위 Agent 도구 부재 때와 같은 자리
 (`## audit §2 대기 줄`, 아직 상태 파일이 없으면 만들 때)에 적는다 — 게이트가 advisory 로 통과시키고 Step B 가
@@ -528,7 +499,12 @@ skepticism = steelman 판정 S · blind_spot = 숨은 가정·실패 양식 처�
 그 뒤는 새 framing · 재개방 · 포화 판정자의 빈 곳이 그 차원에 닿으면 다시 부른다 — 총량은 조사 호출 상한 하나가
 묶는다. dispatch 마다 `research_dispatches.blind_spot_prober` 를 +1 한다.
 kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 또는 web 도구 부재면 dispatch 대신 loud advisory 후 **inline premortem**으로 전환한다(§5 위험 항목을
-codebase 근거·사용자 판단으로 기록).
+codebase 근거·사용자 판단으로 기록). 스위치는 dispatch 직전마다 아래 첫 펜스로 확인한다 — `research-prep: SKIP` 이면 dispatch 하지 않는다.
+
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+bash "$SD/scripts/research_prep.sh" blind-spot-prober
+```
 
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -552,7 +528,7 @@ Agent({ description: "Adversarial premortem", subagent_type: "spec-distill:blind
 라운드 중에는 번호 없이 적고, brief 를 쓸 때 Step A 가 줄마다 `위험` 바로 뒤에 번호를 박는다(`- 위험 K<n> — …`, `references/finishing.md` 「위험 번호」). web 비활성 시 advisory:
 `[spec-distill] web 비활성 — blind-spot-prober 자동 생략, inline premortem으로 전환`.
 
-**계약 배달 실패 시** — `## 조사 주장 계약` 펜스의 rc 가 0 이 아니면 이 dispatch 를 하지 않는다.
+**계약 배달 실패 시** — 위 조사 준비 펜스가 rc 1 이면 이 dispatch 를 하지 않는다.
 공시는 loud advisory + inline premortem 강등 이고, web 비활성 경로와 같은 곳으로 간다. 컨텍스트 쌓기는
 계속하고 그 차원을 자동으로 닫지 않는다.
 
@@ -583,7 +559,12 @@ R&R 이다 — landscape · steelman · blind-spot premortem · coverage-mapper 
 같은 주제도 이 기준으로 갈린다.
 
 토픽이 잡히면, 그리고 결정에 닿을 때마다 landscape sweep을 수행합니다(「Landscape 수집」 의례의 «≥1회» 는 하한이고, 사용자가 고른 「외부 선례 무관」 닫힘이 그 하한을 대신한다). 각 web 검색 *직전에* kill switch를
-재평가합니다(세션 시작 시 캐시 금지).
+재평가합니다(세션 시작 시 캐시 금지) — 아래 펜스를 검색할 때마다 직전에 다시 돌리고, stdout 첫 줄이 `research-prep: GO` 일 때만 검색합니다.
+
+```bash
+SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+bash "$SD/scripts/research_prep.sh" web-landscape
+```
 
 외부 선례가 상관없는 일이면, 라운드 질문에서 「외부 선례 무관 — <이유>」를 선택지로 보인다. 사용자가 고르면 그 답
 `S<m>` 으로 landscape 를 닫고 brief §4 에 불릿 없는 한 줄 `외부 선례 무관(@S<m>) — <이유>` 를 쓴다. 게이트는 그 `S<m>` 이

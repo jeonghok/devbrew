@@ -115,7 +115,8 @@ if lines[i] != sent + " `coverage-mapper`는":
 j = next((k for k in range(i + 1, len(lines)) if lines[k].lstrip().startswith("```")), None)
 if j is None or j - i > 8 or any(not lines[k].strip() for k in range(i, j - 1)):
     sys.exit(4)
-if j + 1 >= len(lines) or "DEVBREW_SPEC_DISTILL_DISABLE_WEB" not in lines[j + 1]:
+end = next((k for k in range(j + 1, len(lines)) if lines[k].strip() == "```"), len(lines))
+if 'bash "$SD/scripts/research_prep.sh" coverage-mapper' not in lines[j + 1:end]:
     sys.exit(5)
 PY
 if [ "$ks_rc" -eq 0 ]; then ok "AC31 ⑦(보안 갈래): 웹 kill switch 문장 전체가 그 펜스 바로 앞 문단에 한 번 있다"
