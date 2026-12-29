@@ -179,7 +179,7 @@
 - `references/brief-handoff.md` — 컨텍스트 쌓기 끝의 다음 단계 줄이 가리키는 지시 파일. 절이 둘이다 — brainstorming 으로 가는 세션이 읽는 「brainstorming 지시」 와 다른 다음 단계로 가는 세션이 읽는 「공통 지시」.
 - `references/conducting.md` 차례와 그 아래 파일 — 차례(`conducting.md`), 걸음 지시서 일곱(`conducting-step-1.md` ~ `conducting-step-7.md`), 끊고 잇기(`conducting-resume.md`), team 형식(`conducting-team.md`), 손 절차(`conducting-manual.md` — 리더를 부르지 않고 진행할 때)입니다. 리더는 차례를 읽고 걸음마다 그 걸음의 지시서를 읽습니다. 레포마다 다른 값은 해결자(`scripts/repo_defaults.py` — 로드맵 frontmatter · 레포 설정 파일 · 기본값 순)와 `origin/HEAD` 에서 읽습니다.
 - `references/merge-order.md` — 여러 세션이 순서 목록 하나로 머지 차례를 맞추고, 겹치지 않는 PR 의 전체 테스트를 건너뛰거나, 여러 PR 을 합친 사본에서 한 번에 시험하는 절차입니다.
-- `references/merge-cloud.md` — `cloud-build` 플러그인이 깔려 있을 때 머지 단계의 전체 테스트를 클라우드 세션에 맡기는 절차입니다. 맥의 대조는 거기서 실패했거나 건너뛴 파일만 돌고, 판정은 그 대조가 냅니다.
+- `references/merge-cloud.md` — `cloud-build` 플러그인이 깔려 있을 때 머지 단계의 전체 테스트를 클라우드 세션에 맡기는 절차입니다. 맥의 대조는 거기서 실패했거나 건너뛴 파일만 돌고, 판정은 그 대조가 냅니다. 겹치지 않는 PR 을 먼저 머지하고, 합쳐진 기본 브랜치를 클라우드에서 확인하는 절차도 여기에 있습니다.
 - `references/deferrals.md` — 옛 형식 로드맵에서 리더가 미룬 것을 모으고 받는 곳을 정하는 규칙입니다. 설계문서의 `## 미룸` 표에 모으고, 머지 준비 전에 받는 곳을 사용자에게 묻고, 넘겨받은 일을 대조하고, 머지 뒤 새 에픽을 더하고, 로드맵을 끝낼 때 `finish-check` 를 지납니다.
 - `references/single-roadmap.md` · `scripts/single_roadmap.py` — 나누지 않은 일을 에픽 하나(E1)짜리 옛 형식 로드맵으로 만들어 리더로 넘기는 절차와 그 명령(`usable` · `make` · `path` · `short-brief` · `link-spec` · `release`)입니다. 컨텍스트 쌓기 끝 게이트 · spec-review 승인 게이트 · 로드맵 잡기의 「spec 하나로」 가 씁니다.
 - `references/user-words.md` · `scripts/user_words.py` — 사용자가 한 말을 에픽마다 쌓고 설계와 대조하는 절차와 그 명령(`add` · `list` · `check` · `post` · `collect` · `drop` · `move`)입니다. 하신 말 파일(`<에픽>.said.md`)과 쓴 자리 표(`<에픽>.said-table.md`)를 로드맵 폴더에 씁니다. 리더 세션과 에픽 설계를 하는 세션이 읽습니다. `scripts/user_words_model.py` 는 두 파일의 형식을 정하는 모듈입니다.
