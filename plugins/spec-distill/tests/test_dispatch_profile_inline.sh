@@ -298,8 +298,9 @@ exit 0
 STUB
 } > "$RM_STUB/rm"; chmod +x "$RM_STUB/rm"
 for zsh_name in bash zsh; do
-  w_sh=bash; [ "$zsh_name" = zsh ] && { [ -n "$ZSH_BIN" ] || continue; w_sh="$ZSH_BIN"; }
+  w_sh=bash; [ "$zsh_name" = zsh ] && w_sh="$ZSH_BIN"
   for shape in only both none planted unlistable linked notfile hardlinked replanted replanted-symlink replanted-nonfile; do
+    [ -n "$w_sh" ] || { echo "  SKIP: W(zsh·$shape) — zsh 가 없다"; continue; }
     wl="W(${zsh_name}·$shape)"; wdir="$SCRATCH/w-$zsh_name-$shape"; mkdir -p "$wdir"
     wout="$SCRATCH/w-outside-$zsh_name"   # linked · hardlinked · replanted*: 상태 폴더 밖의 파일 — 링크를 거쳐 비우면 안 된다
     w_path="$BASE"; w_rdir=""; w_kind=""; w_src=""

@@ -114,6 +114,19 @@ running() {
 }
 
 finish() {
+  [ -z "$_ASSERT_CONFIG" ] || rm -rf -- "$_ASSERT_CONFIG"
   printf '\nTotal: %d | Pass: %d | Fail: %d\n' "$((_ASSERT_PASS+_ASSERT_FAIL))" "$_ASSERT_PASS" "$_ASSERT_FAIL"
   [ "$_ASSERT_FAIL" -eq 0 ]
 }
+
+# 하나만 돌린 테스트에 돌린 사람의 ~/.claude 설정이 섞이지 않게 빈 설정 폴더를 준다. 전체 실행은 run_one.sh 가 준 것을 쓴다.
+# 여기서 만든 폴더만 finish 가 지운다. 테스트가 EXIT trap 을 따로 두므로 trap 은 쓰지 않는다.
+_ASSERT_CONFIG=""
+if [ -z "${CLAUDE_CONFIG_DIR:-}" ]; then
+  if _ASSERT_CONFIG="$(mktemp -d "${TMPDIR:-/tmp}/assert-config.XXXXXX")"; then
+    export CLAUDE_CONFIG_DIR="$_ASSERT_CONFIG"
+  else
+    _ASSERT_CONFIG=""
+    no "빈 CLAUDE_CONFIG_DIR 폴더를 만들지 못했다"
+  fi
+fi
