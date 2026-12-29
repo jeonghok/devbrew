@@ -17,6 +17,7 @@ cd / || exit 1   # suite 계정도 읽을 수 있는 자리에서 돈다
 has_account() { id suite; }
 has_locale() { [ "$(LC_ALL=en_US.UTF-8 locale charmap)" = UTF-8 ]; }
 has_latin() { locale -a | grep -qx en_US.iso885915; }
+has_zsh() { [ -x /bin/zsh ]; }   # 테스트가 이름과 이 경로를 모두 찾는다
 has_ssh() { command -v ssh-keygen; }
 has_pytest() { runuser -u suite -- env HOME=/home/suite PATH="$PATH" python3 -I -c 'import pytest, yaml'; }
 has_uv() { runuser -u suite -- env HOME=/home/suite PATH="$PATH" bash -c 'uv --version && [ -s "$1" ] && [ -r "$1" ]' _ "$CA_FILE"; }
@@ -25,6 +26,7 @@ has_bash() { [ "$("$BASH_BIN" -c 'echo "${BASH_VERSION%%(*}"')" = "$MAC_BASH" ];
 add_account() { useradd -m -s /bin/bash suite; }
 add_locale() { apt-get install -y -q locales && locale-gen en_US.UTF-8; }
 add_latin() { localedef -i en_US -f ISO-8859-15 en_US.ISO-8859-15; }
+add_zsh() { apt-get install -y -q zsh; }
 add_ssh() { apt-get install -y -q openssh-client; }
 add_pytest() { python3 -I -m pip install --break-system-packages pytest pyyaml; }
 add_uv() {
@@ -58,6 +60,7 @@ apt-get update -q >> "$LOG" 2>&1
 need "일반 계정 suite" account
 need "로캘 en_US.UTF-8" locale
 need "로캘 en_US.ISO-8859-15" latin
+need "zsh" zsh
 need "ssh-keygen" ssh
 need "pytest · pyyaml" pytest
 need "uv" uv
