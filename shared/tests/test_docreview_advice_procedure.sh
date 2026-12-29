@@ -61,10 +61,14 @@ BA="$(awk '/^#### B-A/{f=1;print;next} /^#### /{f=0} f' "$FINP")"
 assert_contains "$BA" 'bash "$SD/scripts/brief_advice.sh" list "$PAYLOAD"' "finishing B-A: 참고 목록 스크립트를 부른다"
 assert_contains "$(cat "$BASP")" 'echo "advice-list: $adv_list"' "brief_advice.sh: JSON 목록을 한 줄로 낸다(파일로 넘기지 않는다)"
 assert_contains "$(cat "$BASP")" 'echo "advice-missing: $adv_missing"' "brief_advice.sh: 결과 문서에 아직 없는 항목을 한 줄로 낸다"
-assert_contains "$(grep -F "advice-missing:\` 줄의 JSON" <<< "$BA")" "이어서 들어왔" "finishing B-A: 이을 때의 박제는 결과 문서에 아직 없는 항목의 줄을 읽는다"
+ba_missing="$(grep -F "advice-missing:\` 줄의 JSON" <<< "$BA")"
+assert_contains "$ba_missing" "이어받았" "finishing B-A: 이을 때의 박제는 결과 문서에 아직 없는 항목의 줄을 읽는다"
+assert_contains "$ba_missing" "통째로 다시 썼" "finishing B-A: 결과 문서를 다시 쓴 뒤의 박제도 그 줄을 읽는다(다시 쓰면 옮겨 둔 참고가 사라진다)"
+assert_contains "$ba_missing" "첫 B-A" "finishing B-A: 그 줄은 첫 B-A 에서만 읽는다(사용자가 뺀 참고가 다시 들어오지 않는다)"
+assert_contains "$ba_missing" "확인할 수 없으면" "finishing B-A: 어느 쪽인지 모르면 잃지 않는 쪽으로 간다"
 ba_shown="$(grep -F '`shown` 이 거짓' <<< "$BA")"
-assert_contains "$ba_shown" "끊기지 않은 실행" "finishing B-A: 끊기지 않은 실행은 아직 보이지 않은 항목만 박제한다"
-assert_contains "$ba_shown" "advice-list:\` 줄의 JSON" "finishing B-A: 끊기지 않은 실행의 박제는 목록 줄의 JSON 을 읽는다"
+assert_contains "$ba_shown" "그 밖" "finishing B-A: 그 밖에는 아직 보이지 않은 항목만 박제한다"
+assert_contains "$ba_shown" "advice-list:\` 줄의 JSON" "finishing B-A: 그 밖의 박제는 목록 줄의 JSON 을 읽는다"
 first_line() {   # first_line <파일> <고정 문자열> <이 줄 뒤에서> — 없으면 0
   awk -v n="$2" -v from="$3" 'NR>from && index($0,n){print NR; exit}' "$1" | grep . || echo 0
 }

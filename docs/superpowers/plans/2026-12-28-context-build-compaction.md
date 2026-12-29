@@ -433,7 +433,7 @@
   - `marker: OTHER` 면 「그만둠」 과 「이어 씀」 을 묻는다. 추천은 달지 않는다. `UNKNOWN` 이면 이어 쓰지 않고 그 사실을 알린다.
   - 그 뒤 차례는 끊기지 않은 실행과 같다: `brief_gate_lines.sh` → B-0 → B-A → B-1 · B-2.
   - 결과 문서에 이미 확정 표시가 있으면 끝 질문에서 함께 알린다. 확정하지 않고 끝내는 답이면 머리와 본문의 표시를 함께 되돌리고, 확정이 0건이면 `# confirmed 0건 — 사용자가 전부 잠정으로 판단` 줄을 되살린 뒤 구조 검사와 (해당하면) 위험 번호 검사를 다시 통과해야 끝낸다. 같은 말을 `refs/finishing-close.md` 의 「brief만 종료」 에도 적는다.
-- [ ] **Step 6: 글 — 그 밖의 둘.** B-A 는 이을 때만 `shown` 이 아니라 `advice-missing:` 의 항목을 옮긴다. 끊기지 않은 실행은 전처럼 `shown` 으로 정한다. 「조사 계속」 을 고른 답은 라운드로 돌아가기 전에 상태 파일의 `user_statements` 에 `source: chosen` 으로 적는다.
+- [ ] **Step 6: 글 — 그 밖의 둘.** 결과 문서를 이번 실행에서 이어받았거나 통째로 다시 썼으면 그 뒤의 첫 B-A 는 `shown` 이 아니라 `advice-missing:` 의 항목을 옮긴다. 그 밖에는 전처럼 `shown` 으로 정한다. 「조사 계속」 을 고른 답은 라운드로 돌아가기 전에 상태 파일의 `user_statements` 에 `source: chosen` 으로 적는다.
 - [ ] **Step 7:** `test_brief_resume.py` · `test_interview_state_flow.sh` · `test_ledger_wiring.sh` · `test_docreview_advice_procedure` 를 하나씩 통과시킨다. 되돌리는 규칙 둘을 각각 뺀 사본에서 `ALLOWED` 경우가 실패하고, id 를 원장과 견주지 않는 사본에서 「원장에 없는 id」 경우가 실패하는지 본다. 더한 루트 변수 펜스는 넷이다(계획대로면 162 와 58). 하한을 올린다.
 - [ ] **Step 8: Commit** — `feat(spec-distill): 끊긴 마무리를 새 세션에서 잇는다`
 
