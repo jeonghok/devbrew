@@ -215,7 +215,8 @@ case_text_locks() {
   assert_contains "$(printf '%s\n' "$FV" | fence_with 'run_record.sh"')" '"$QG/scripts/run_record.sh" --session "<session-id>" ' "기록 펜스를 뽑았다"
   assert_contains "$(cat "$RECORD")" "if [ -f \"\$RD/range-scope.txt\" ]; then printf '\n## 범위\n\n'; cat \"\$RD/range-scope.txt\"; fi" "기록 스크립트: 범위 모드면 ## 범위 절을 남긴다"
 
-  local PB; PB="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK")"
+  local PB; PB="$(awk '/^## Publish$/{f=1;next} f&&/^## /{exit} f' "$SK")"
+  [ -n "$PB" ] && ok "게시 절을 뽑았다" || no "게시 절이 비었다"
   assert_contains "$PB" '펜스가 sink 를 부르지 않고' "게시: 범위 모드는 달지 않고 공시한다"
   # 범위 거절은 게시 펜스가 부르는 스크립트 하나 안에 있다 — sink 를 부르는 줄 앞(범위 공시 · sink 에 닿지 않음). 결과 파일의 `## 게시` 줄로
   # 건너뛰는 첫 검사는 없다(R7 §2 — 심은 줄이 게시를 막지 못한다).
@@ -481,8 +482,9 @@ case_fences_agree() {
   mkdir -p "$ROOT/fakeplug/scripts"
   printf '#!/bin/sh\necho called >> "%s"\necho "posted: x"\n' "$ROOT/sink.log" > "$ROOT/fakeplug/scripts/publish-comment.sh"
   chmod +x "$ROOT/fakeplug/scripts/publish-comment.sh"; cp "$PUBLISH" "$ROOT/fakeplug/scripts/"; : > "$ROOT/sink.log"
-  body="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SK" | fence_with 'run_publish.sh"' \
+  body="$(awk '/^## Publish$/{f=1;next} f&&/^## /{exit} f' "$SK" | fence_with 'run_publish.sh"' \
     | LC_ALL=C sed -e "s/<session-id>/$sid/g" -e "s|\${CLAUDE_PLUGIN_ROOT}|$ROOT/fakeplug|")"
+  assert_contains "$body" "run_publish.sh" "게시 펜스를 뽑았다"
   run_fence "$body"
   assert_eq "$out" "게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)" "게시 펜스: 범위 모드면 범위 공시 줄"
   assert_eq "$(grep -cx '## 게시' "$D/result.md")" "1" "게시 펜스: ## 게시 절을 남긴다"

@@ -2,9 +2,9 @@
 
 `RD` 는 이 세션의 폴더 `<리포 루트>/.claude/quality-gates/<session-id>` 다.
 
-- **시작에 필요한 것** — `intent:` 줄과 `$RD/intent.md`, 리뷰 diff `$RD/review-i1.diff`, P0 의 `project_dir`(범위 모드면 `review_tree:` 의 경로), 스코프 이름, Step 1c 가 낸 `base:` · `head:` · `batches:` · `generated_excluded:` 값.
+- **시작에 필요한 것** — `intent:` 줄과 `$RD/intent.md`, 리뷰 diff `$RD/review-i1.diff`, 준비가 정한 `project_dir`(범위 모드면 `review_tree:` 의 경로), 스코프 이름, Step 1c 의 출력(여기서는 `base:` · `head:` · `batches:` · `generated_excluded:` 를 쓴다). Step 1b 의 세 값과 범위 결과 줄은 여기서 쓰지 않고 넘긴다.
 - **끝나는 조건** — 부른 리뷰어마다 응답 사본과 대조 결과가 있거나 실패로 셌고, codex 의 판결을 받았고, 끝 줄을 알렸다.
-- **다음 단계** — `judgment.md` 의 Step 3.5. 들고 갈 값은 `RV: <경로>`, 보안 대조의 마지막 줄, `different-premise` 각도의 값, codex 의 원문 파일 경로와 옮긴 지적 수(못 불렀거나 실패했으면 그 사유)다.
+- **다음 단계** — `judgment.md` 의 Step 3.5. 들고 갈 값은 받은 값 모두(`PROJECT_DIR` 은 받은 `project_dir` 이다)와 `RV: <경로>`, 보안 대조의 마지막 줄, `different-premise` 각도의 값, codex 의 원문 파일 경로와 옮긴 지적 수(못 불렀거나 실패했으면 그 사유)다.
 - **함께 읽는 파일** — codex 를 띄우기 전에 `${CLAUDE_PLUGIN_ROOT}/references/codex-review.md` 를 읽는다.
 
 ### Step 3 — reviewers

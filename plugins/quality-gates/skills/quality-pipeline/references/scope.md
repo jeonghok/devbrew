@@ -2,9 +2,9 @@
 
 `RD` 는 이 세션의 폴더 `<리포 루트>/.claude/quality-gates/<session-id>` 다.
 
-- **시작에 필요한 것** — Preflight 가 찍은 `intent:` 줄과 이번 실행의 범위 인자(`branch` · `--paths` · `range` · 없음). 범위 모드면 `$RD/range-scope.txt`.
+- **시작에 필요한 것** — 준비를 마쳤고, 이번 실행의 범위 인자(`branch` · `--paths` · `range` · 없음)를 안다. 범위 모드면 `$RD/range-scope.txt`.
 - **끝나는 조건** — Step 1c 가 리뷰 diff(`$RD/review-i1.diff`)를 썼고 Step 1b 까지 마쳤다. trivia 실행과 걸러진 diff 가 빈 실행은 여기서 끝나고 `finish.md` 로 바로 간다.
-- **다음 단계** — `reviewers.md`. 들고 갈 값은 스코프 이름, Step 1c 의 출력, Step 1b 의 `$changes_exist` · `$degraded` · `$degraded_reason` 이다.
+- **다음 단계** — `reviewers.md`. 들고 갈 값은 준비에서 받은 값(`project_dir` · `intent:` 줄 · 범위 결과 줄)과 스코프 이름, Step 1c 의 출력, Step 1b 의 `$changes_exist` · `$degraded` · `$degraded_reason` 이다.
 
 ### Trivia escape
 

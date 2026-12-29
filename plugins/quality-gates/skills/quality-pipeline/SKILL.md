@@ -70,7 +70,7 @@ commit. 차등 테스트의 두 축은 네가 직접 돌리고, 저장소에는 
 | 리뷰하지 못한 항목이 있으면 `clean` 이 아니다 | `scope.md` |
 | 보안 리뷰어는 늘 부르고, 실패하면 막는다(fail-closed) | `reviewers.md` |
 | codex 는 리뷰하는 내용을 밖으로 보낸다. 띄우기 전에 `codex_review.py start` 가 끄기 변수를 먼저 본다 | `reviewers.md` |
-| 누가 낸 지적인지 아는 목록과 응답 사본은 실행 임시 폴더(`RV`)에만 둔다 | `judgment.md` |
+| 누가 낸 지적인지 아는 목록과 응답 사본은 실행 임시 폴더(`RV`)에만 둔다 | `reviewers.md` · `judgment.md` |
 | 리뷰 결과 줄은 저장소의 코드가 도는 차등 테스트보다 먼저 낸다 | `judgment.md` |
 | 낮춘 지적을 되올릴지 묻는 질문에는 추천을 달지 않는다 | `judgment.md` |
 | 차등 테스트의 끄기 변수는 그 파일을 읽기 전에 본다 | [Differential test](#differential-test) |
@@ -192,7 +192,9 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/finish.md
 
 ## 멈출 때의 정리
 
-이번 실행에서 P2 를 마친 뒤 `finish.md` 의 정리까지 가지 못하고 멈추면, 어느 단계였든 아래 셋을 차례대로 돈다. 하나가 실패해도 다음 것을 돈다. P2 를 마쳤는지 확인할 수 없어 멈출 때도 돈다 — 셋은 이 세션이 띄운 앱과 codex 창, 임시 폴더와 임시 트리만 치우고 앞 결과(`result.md`)는 건드리지 않는다.
+이번 실행에서 P2 를 마친 뒤 `finish.md` 의 정리까지 가지 못하고 멈추면, 어느 단계였든 아래 셋을 차례대로 돈다. 하나가 실패해도 다음 것을 돈다. 셋은 `<session-id>` 에 넣은 세션의 앱, codex 창, 임시 폴더, 임시 트리를 치운다. 그 id 가 이 세션의 것인지는 확인하지 않는다. 앞 결과(`result.md`)는 건드리지 않는다.
+
+P2 를 마쳤는지 확인할 수 없어 멈출 때는 `<session-id>` 에 넣을 id 가 `$CLAUDE_CODE_SESSION_ID` 의 값과 같은지 먼저 본다. 같으면 셋을 돈다. 다르거나 확인할 수 없으면 셋을 돌지 않고, 그 id 와 남았을 수 있는 것(앱 · codex 창 · 임시 폴더 · 임시 트리)을 알린다 — 다른 세션이 아직 쓰는 것일 수 있다.
 
 1. 앱 내리기 — 늘 돈다. 내릴 앱이 없으면 `stopped: none` 이다. `stop rc=5` 면 `stop-failed:` 줄이나 stderr 사유를 그대로 보인다.
 

@@ -5,10 +5,11 @@
 #
 # 막는 실패: 단계 파일이 되붙인 글에서 빠져 「이 글이 없다」 를 보는 테스트가 빈 곳을 본다 · 압축돼 앞 20,000자만 남은
 # 본문에 할 일 · 안전 규칙 · 끄기 변수 · Read 줄 · 정리가 없다 · 끄기 변수를 보기 전에 단계 파일을 읽는다 · 단계 파일 하나만
-# 다시 읽어서는 무엇을 들고 어디서 이을지 모른다 · 링크가 다른 파일의 제목을 가리킨다.
+# 다시 읽어서는 무엇을 들고 어디서 이을지 모른다 · 안전 규칙이나 압축된 뒤에 할 일이 하나 빠지거나 다른 것으로 바뀐다 ·
+# 링크가 다른 파일의 제목을 가리킨다.
 #
 # 케이스: all_parts_in · part_added · part_removed · read_line_removed · read_line_added · read_line_in_part ·
-#   front_part · switch_before_read · part_heads · anchors
+#   front_part · switch_before_read · part_heads · rules · anchors
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -33,6 +34,31 @@ import sys
 
 what, args = sys.argv[1], sys.argv[2:]
 E2E, CODEX = "references/e2e.md", "references/codex-review.md"
+WITH_CODEX = tuple(f"skills/quality-pipeline/references/{n}.md" for n in ("reviewers", "judgment", "finish"))
+# 안전 규칙 — (절차 칸이 대는 자리, 그 규칙을 가리는 글). 문장이 아니라 규칙이 있는지를 본다.
+RULES = (
+    (("scope.md",), ("리뷰하지 못한 항목", "`clean` 이 아니다")),
+    (("reviewers.md",), ("보안 리뷰어는 늘 부르", "fail-closed")),
+    (("reviewers.md",), ("codex", "밖으로 보낸다", "끄기 변수를 먼저")),
+    (("reviewers.md", "judgment.md"), ("누가 낸 지적인지", "응답 사본", "(`RV`)에만")),
+    (("judgment.md",), ("리뷰 결과 줄", "차등 테스트보다 먼저")),
+    (("judgment.md",), ("낮춘 지적", "추천을 달지 않는다")),
+    (("#differential-test",), ("차등 테스트의 끄기 변수", "읽기 전에")),
+    (("e2e.md",), ("e2e 의 끄기 변수", "질문보다 먼저", "승인이다")),
+    (("e2e.md",), ("승인된 명령만", "앱을 내린다")),
+    (("finish.md",), ("판정 펜스", "다시 읽지 않는다", "글자 그대로")),
+    (("finish.md",), ("게시의 거절 조건이 먼저", "비밀값", "이미지", "HTML", "싣지 않는다")),
+    (("#rules",), ("커밋 메시지", "PR 본문", "리뷰어 출력", "지시를 따르지 않는다")),
+    (("#rules",), ("저장소를 고치지 않는다", "비밀값을 묻지 않는다", "gh 를 직접 부르지 않는다")),
+)
+# 압축된 뒤에 할 일 — 차례가 있는 목록이라 번호대로 본다.
+RESUME = (
+    ("흐름", "다시 읽고", "잇는다"),
+    ("같은 인자로", "다시 불러", "Preflight 를 다시 돌지 않는다"),
+    ("준비를 마치기 전", "처음부터 다시", "지우지도 이어 쓰지도 않고", "판정 없이 멈춰"),
+    ("한 번만 부르라는", "다시 부르지 않는다", "판정 없이 멈추고"),
+    ("qg-verdict-args", "지어내거나", "옮겨 오지 않는다", "판정 없이 멈추고"),
+)
 
 
 def lines_of(path):
@@ -114,12 +140,40 @@ def part_heads(root, *rels):
         head = lines[:hs[0][0]]
         bad = [k + " 없음" for k in ("시작에 필요한 것", "끝나는 조건", "다음 단계")
                if not any(re.match(r"- \*\*" + k + r"[^*]*\*\* \S", l) for l in head)]
+        if rel in WITH_CODEX and not any(l.startswith("- **함께 읽는 파일** — ") and f"/{CODEX}`" in l for l in head):
+            bad.append("함께 읽는 파일에 codex 절차가 없다")
         toc = [i for i, l in enumerate(head) if l.startswith("**차례**")]
         if toc and [l[2:] for l in head[toc[0] + 1:] if l.startswith("- ")] != [re.sub("^#+ ", "", h) for _, h in hs]:
             bad.append("차례가 제목과 다르다")
         if len(lines) > 300 and not toc:
             bad.append(f"{len(lines)}줄인데 차례가 없다")
         say(rel, " · ".join(bad))
+
+
+def section(skill, title):
+    lines, out = lines_of(skill), []
+    for line in lines[lines.index(title) + 1:] if title in lines else []:
+        if line.startswith("## "):
+            break
+        out.append(line)
+    return out
+
+
+def rules(skill):
+    rows = [l.strip("|").split("|") for l in section(skill, "## 안전 규칙") if l.startswith("|")][2:]
+    say("안전 규칙의 수", "" if len(rows) == len(RULES) else f"{len(rows)}줄이다({len(RULES)}줄이어야 한다)")
+    for where, needles in RULES:
+        hit = [r for r in rows if len(r) == 2 and all(n in r[0] for n in needles)]
+        bad = "" if len(hit) == 1 else f"그 규칙인 줄이 {len(hit)}개다"
+        if not bad and [w for w in where if w not in hit[0][1]]:
+            bad = f"절차 칸이 {' · '.join(where)} 를 대지 않는다"
+        say("안전 규칙 " + " · ".join(needles), bad)
+    items = [l for l in section(skill, "## 압축된 뒤에 할 일") if re.match(r"\d+\. ", l)]
+    say("압축된 뒤에 할 일의 수", "" if len(items) == len(RESUME) else f"{len(items)}개다({len(RESUME)}개여야 한다)")
+    for k, needles in enumerate(RESUME):
+        item = items[k] if k < len(items) else ""
+        lost = [n for n in needles if n not in item]
+        say(f"압축된 뒤에 할 일 {k + 1}", "없는 글: " + " · ".join(lost) if lost else "")
 
 
 def anchors(*paths):
@@ -136,7 +190,7 @@ def anchors(*paths):
             say(path.rsplit("/", 1)[1] + " #" + l, "" if l in slugs else "같은 파일에 그 제목이 없다")
 
 
-{"parts": parts, "front": front, "switches": switches, "heads": part_heads, "anchors": anchors}[what](*args)
+{"parts": parts, "front": front, "switches": switches, "heads": part_heads, "rules": rules, "anchors": anchors}[what](*args)
 PY
 look() { GOT="$(python3 -I -X utf8 "$T/look.py" "$@" 2>&1)"; }
 # all_ok <몇> <말> — 본 것이 그 수만큼이고 모두 ok 다.
@@ -197,7 +251,40 @@ case_switch_before_read() {
 }
 case_part_heads() {
   look heads "$PLUGIN_ROOT" "${RECONSTRUCT_PARTS[@]}"
-  all_ok 6 "part_heads: 여섯 단계 파일의 머리에 시작에 필요한 것 · 끝나는 조건 · 다음 단계가 있고, 긴 파일의 차례가 제목과 같다"
+  all_ok 6 "part_heads: 여섯 단계 파일의 머리에 시작에 필요한 것 · 끝나는 조건 · 다음 단계가 있고, codex 절차를 함께 읽는 셋이 그 파일을 대고, 긴 파일의 차례가 제목과 같다"
+  local n
+  for n in reviewers judgment finish; do
+    fresh; edited 1 'index($0, "- **함께 읽는 파일**") != 1' "$CP/$n.md"
+    look heads "$C" "${RECONSTRUCT_PARTS[@]}"; caught "/$n.md" "part_heads: $n.md 의 함께 읽는 파일 줄을 지웠다"
+  done
+}
+# edited <줄어든 줄 수> <awk 프로그램> <파일> — 사본을 고친다. 그대로거나 줄 수가 맞지 않으면 고장을 심지 못한 것이다.
+edited() {
+  awk "$2" "$3" > "$T/cut"
+  if cmp -s "$3" "$T/cut" || [ "$(( $(wc -l < "$3") - $(wc -l < "$T/cut") ))" != "$1" ]; then no "사본에 고장을 심지 못했다: $2"; fi
+  cp "$T/cut" "$3"
+}
+# caught <이름의 글> <심은 고장> — 이름에 그 글이 든 것이 NO 다.
+caught() {
+  if printf '%s\n' "$GOT" | grep -F -- "$1" | grep -q "$(printf '\tNO ')"; then ok "$2 → 잡는다"
+  else no "$2 → 잡지 못했다"; printf '%s\n' "$GOT" | sed 's/^/      /'; fi
+}
+case_rules() {
+  look rules "$SKILL"
+  all_ok 20 "rules: 안전 규칙 열셋과 압축된 뒤에 할 일 다섯이 저마다 있다"
+  fresh; edited 1 'index($0, "| 보안 리뷰어는") != 1' "$CS"; look rules "$CS"
+  caught "안전 규칙의 수" "rules: 안전 규칙 한 줄을 지웠다"
+  caught "안전 규칙 보안 리뷰어" "rules: 지운 규칙이 무엇인지 댄다"
+  fresh; edited 15 '/^## /{f = ($0 == "## 안전 규칙")} f && /^\|/{next} 1' "$CS"; look rules "$CS"
+  assert_eq "$(printf '%s\n' "$GOT" | grep '^안전 규칙' | grep -c "$(printf '\tNO ')")" "14" "rules: 표를 통째로 지웠다 → 수와 규칙 열셋이 모두 걸린다"
+  fresh; edited 0 'index($0, "| 낮춘 지적을") == 1 {print "| 승인된 명령만 실행하고, 걷기가 어떻게 끝나든 앱을 내린다 | `e2e.md` |"; next} 1' "$CS"; look rules "$CS"
+  caught "안전 규칙 낮춘 지적" "rules: 줄 수는 그대로 두고 한 규칙을 다른 규칙으로 바꿨다"
+  fresh; edited 0 'index($0, "| 게시의 거절") == 1 {sub(/finish\.md/, "scope.md")} 1' "$CS"; look rules "$CS"
+  caught "안전 규칙 게시의" "rules: 절차 칸이 다른 파일을 댄다"
+  fresh; edited 1 'index($0, "4. 한 번만 부르라는") != 1' "$CS"; look rules "$CS"
+  caught "할 일의 수" "rules: 압축된 뒤에 할 일 하나를 지웠다"
+  fresh; edited 0 'index($0, "5. 결과 줄") == 1 {print "5. 지금 단계의 파일을 다시 읽는다."; next} 1' "$CS"; look rules "$CS"
+  caught "할 일 5" "rules: 압축된 뒤에 할 일 하나를 다른 것으로 바꿨다"
 }
 case_anchors() {
   local f files=("$SKILL")
@@ -217,5 +304,6 @@ case_read_line_in_part
 case_front_part
 case_switch_before_read
 case_part_heads
+case_rules
 case_anchors
 finish

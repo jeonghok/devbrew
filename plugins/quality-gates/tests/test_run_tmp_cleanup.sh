@@ -293,7 +293,12 @@ assert_contains "$(printf '%s\n' "$FV" | tr '\n' ' ')" '**실행 임시 폴더 �
 note "── stop_cleanup"
 ST="$(awk '/^## 멈출 때의 정리$/{f=1;next} f&&/^## /{exit} f' "$BODY")"
 assert_contains "$(printf '%s\n' "$ST" | tr '\n' ' ')" '이번 실행에서 P2 를 마친 뒤 `finish.md` 의 정리까지 가지 못하고 멈추면, 어느 단계였든 아래 셋을 차례대로 돈다. 하나가 실패해도 다음 것을 돈다.' "멈춘 실행은 어느 단계였든 정리 셋을 돈다"
-assert_contains "$ST" 'P2 를 마쳤는지 확인할 수 없어 멈출 때도 돈다' "P2 를 마쳤는지 모를 때도 정리한다(띄운 앱 · 창 · 폴더가 남지 않는다)"
+# P2 를 마쳤는지 모르면 채운 id 가 다른 세션의 것일 수 있다 — 세 스크립트는 id 를 견주지 않으니 글이 먼저 견주게 한다.
+UNSURE="$(printf '%s\n' "$ST" | awk '/^```/{exit} /P2 를 마쳤는지 확인할 수 없어/')"
+assert_eq "$(printf '%s' "$UNSURE" | grep -c .)" "1" "P2 를 마쳤는지 모를 때의 규칙이 첫 펜스보다 앞에 한 문단으로 있다"
+assert_contains "$UNSURE" '`$CLAUDE_CODE_SESSION_ID` 의 값과 같은지 먼저 본다. 같으면 셋을 돈다.' "모를 때도 이 세션의 id 면 정리한다(띄운 앱 · 창 · 폴더가 남지 않는다)"
+assert_contains "$UNSURE" '다르거나 확인할 수 없으면 셋을 돌지 않고, 그 id 와 남았을 수 있는 것' "모르고 id 도 다르면 정리하지 않고 남았을 것을 알린다(다른 세션의 것을 지우지 않는다)"
+assert_eq "$(printf '%s\n' "$ST" | grep -c 'CLAUDE_CODE_SESSION_ID')" "1" "id 를 견주는 것은 그 갈래뿐이다(P2 뒤에 다시 연 세션은 옛 id 로 제 것을 치운다)"
 assert_eq "$(printf '%s\n' "$ST" | grep -oE 'e2e-state\.sh" stop|codex_review\.py" close .*--now|run_cleanup\.sh" stop' | sed -E 's/ .*//' | tr '\n' '|')" 'e2e-state.sh"|codex_review.py"|run_cleanup.sh"|' "차례: 앱 내리기 · codex 창 닫기 · 지우기"
 new_rv stoprv; RVD="$(sed -n 's/^RV: //p' "$T/stoprv.out" | tail -1)"
 [ -n "$RVD" ] && [ -d "$RVD" ] && ok "전제: 지울 실행 임시 폴더가 있다" || no "전제: 실행 임시 폴더를 만들지 못했다"

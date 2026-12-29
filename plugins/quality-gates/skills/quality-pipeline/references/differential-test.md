@@ -6,9 +6,9 @@
 
 `RD` 는 이 세션의 폴더 `<리포 루트>/.claude/quality-gates/<session-id>` 다.
 
-- **시작에 필요한 것** — 본문의 `## Differential test` 에서 끄기 변수를 먼저 봤고, 리뷰 결과 줄을 이미 냈다(Step 3.9). 스코프는 `$RD/range-scope.txt` · `$RD/topic-scope.txt` 에서 읽는다(D0).
+- **시작에 필요한 것** — 본문의 `## Differential test` 에서 끄기 변수를 먼저 봤고, 리뷰 결과 줄을 이미 냈다(Step 3.9). 준비가 정한 `project_dir` 을 안다. 스코프는 `$RD/range-scope.txt` · `$RD/topic-scope.txt` 에서 읽는다(D0).
 - **끝나는 조건** — 차등 결과 줄을 냈고(D5 나 D7), 이 실행이 만든 트리를 지웠다(D6).
-- **다음 단계** — `judgment.md` 의 Step 4. 들고 갈 값은 차등 결과 줄, 합성기에 싣는 판정 입력(D7 의 표), D0 이 낸 메모 경로(D8)다.
+- **다음 단계** — `judgment.md` 의 Step 4. 들고 갈 값은 받은 값 모두와 차등 결과 줄, 합성기에 싣는 판정 입력(D7 의 표), D0 이 낸 메모 경로(D8)다.
 
 **차례**
 

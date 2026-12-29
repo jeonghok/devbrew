@@ -404,7 +404,8 @@ case_fresh_files() {
 }
 
 # ── refusal_sentence_absent · 생명주기 2 문장 ──────────────────────────────────────
-PUB_BODY="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SKILL")"
+PUB_BODY="$(awk '/^## Publish$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
+[ -n "$PUB_BODY" ] && ok "게시 절을 뽑았다" || no "게시 절이 비었다"
 assert_not_contains "$(cat "$SKILL")" "이 실행은 이미 게시 단계를 돌았다" "refusal_sentence_absent: SKILL 에 거절 줄이 없다"
 assert_not_contains "$PUB_BODY" "한 번만 돈다" "refusal_sentence_absent: 게시 절에 「한 번만 돈다」 가 없다"
 assert_not_contains "$PUB_BODY" "다시 돌리면 펜스가 거절한다" "refusal_sentence_absent: 게시 절에 「다시 돌리면 펜스가 거절한다」 가 없다"
