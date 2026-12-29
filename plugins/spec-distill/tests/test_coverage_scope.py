@@ -384,7 +384,7 @@ class SpecsDir(unittest.TestCase):
         import roadmap_status as rs
 
         class FakeGit:
-            links = False
+            no_links = False
 
             def __init__(self, err):
                 self.err, self.failures = err, []
@@ -403,7 +403,7 @@ class SpecsDir(unittest.TestCase):
         for err, want, failed in (("fatal: path 'design/p1.md' does not exist in 'tree'\n", (True, None), []),
                                   ("", (None, "P1 의 설계문서를 못 읽었다: design/p1.md"), ["cat-file"])):
             git = FakeGit(err)
-            git.absent = rs.Git.absent.__get__(git)
+            git.absent, git.link = rs.Git.absent.__get__(git), rs.Git.link.__get__(git)
             repo = rs._GitTreeRepo(git, "tree", "design/")
             self.assertEqual(cbc._serves(block, "S8", view, repo, "R1"), want, err)
             self.assertEqual(git.failures, failed, err)

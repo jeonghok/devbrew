@@ -706,31 +706,7 @@ def _first_parent(root, commit: str) -> Optional[str]:
     return out if rc == 0 and CB.OID_RE.fullmatch(out) else None
 
 
-def _with_targets(git, tip: str, watched: list) -> list:
-    """지켜보는 경로들과, 그것이 tip 에서 링크면 가리키는 경로들. 읽지 못하면 BranchError(3)."""
-    behind = git.following().behind(tip, watched)
-    if behind is None:
-        raise CB.BranchError(3, FOREIGN_UNMEASURED + " — 링크를 읽지 못했다")
-    return [*watched, *behind]
-
-
-def _read_lines(root, team, parent: Optional[str], commit: str, paths) -> list:
-    """커밋이 바꾼 경로(paths)를 링크로 지나는 지켜보는 파일마다, 읽히는 글의 첫째 부모와의 차이 — 가리키는 파일이 이 커밋에서
-    바뀌지 않았어도 규칙으로 읽히는 글은 바뀐다. 읽지 못하면 그 까닭을 적는다."""
-    git, out = Git(str(root)).following(), []
-    for path in _watched(team):
-        now = _with_targets(git, commit, [path])
-        past = _with_targets(git, parent, [path]) if parent else [path]
-        if len(now) + len(past) == 2 or not {*now, *past} & set(paths):
-            continue
-        out += _diff(git.blob(parent, path) if parent else None, git.blob(commit, path),
-                     path + " 로 읽는 글(첫째 부모)", "%s 로 읽는 글(이 커밋) — %s" % (path, now[-1]))
-        if git.why(commit, path):
-            out.append("│ " + CB.visible(git.unread(commit, path)))
-    return out
-
-
-def _commit_lines(root, team, commit: str, paths, watched: list, parents: int = 1) -> list:
+def _commit_lines(root, commit: str, paths, watched: list, parents: int = 1) -> list:
     """커밋 하나의 보고 — `<8자> · <때> · [머지 커밋 · 부모 n · ]<경로들>` 과 지켜보는 경로마다 첫째 부모와의 차이(줄마다 `│ `)."""
     parent = _first_parent(root, commit)
     head = [commit[:8], CB._commit_stamp(root, commit)] + ([MERGE_MARK % parents] if parents > 1 else [])
@@ -739,7 +715,7 @@ def _commit_lines(root, team, commit: str, paths, watched: list, parents: int = 
         if path in watched:
             out += _diff(CB.read(root, parent, path) if parent else None, CB.read(root, commit, path),
                          path + " (첫째 부모)", path + " (이 커밋)")
-    return out + _read_lines(root, team, parent, commit, paths)
+    return out
 
 
 def _foreign_report(root, team, tip: str, rows: list) -> tuple:
@@ -747,8 +723,8 @@ def _foreign_report(root, team, tip: str, rows: list) -> tuple:
     그래도 None 이면 범위의 `씀` 밖 커밋 전부를 보인다 — 판정이 None 이었으면 보일 커밋이 없어도 확인이 필요하다
     (재지 못함을 빠져나가는 길이 confirm 이다). 셋째 값은 남의 고침을 센 그 범위의 것이고, 판정이 None 이었으면
     보고 끝에 재지 못한 까닭 한 줄이 붙는다(확인된 것만)."""
-    git = Git(str(root))
-    watched, trust = _with_targets(git, tip, _watched(team)), TS.trust_of(rows)
+    git, watched = Git(str(root)), _watched(team)
+    trust = TS.trust_of(rows)
     got = TS.split_edits(git, tip, trust, watched)
     found, listed = got if got is not None else (None, [])
     lead = ""
@@ -757,14 +733,14 @@ def _foreign_report(root, team, tip: str, rows: list) -> tuple:
         again = TS.split_edits(git, tip, (None, own), watched)
         lead = FOREIGN_UNMEASURED + RECOUNTED
         if again is None:
-            lines, listed, merges = _unwritten_report(root, team, git, watched, tip, trust, own)
+            lines, listed, merges = _unwritten_report(root, git, watched, tip, trust, own)
             return lines + [_why_unmeasured(root, git, tip, trust, merges)], True, listed
         found, listed = again
     if not found and not lead:
         return [], False, listed
     lines = [lead + FOREIGN % len(found) + CONFIRM_HOW]
     for commit, paths in found:
-        lines += _commit_lines(root, team, commit, paths, watched)
+        lines += _commit_lines(root, commit, paths, watched)
     return lines + ([_why_unmeasured(root, git, tip, trust, 0)] if lead else []), True, listed
 
 
@@ -782,7 +758,7 @@ def _why_unmeasured(root, git, tip: str, trust, merges: int) -> str:
     return WHY_UNMEASURED % (" · ".join(why) or WHY_UNKNOWN)
 
 
-def _unwritten_report(root, team, git, watched: list, tip: str, trust, own) -> tuple:
+def _unwritten_report(root, git, watched: list, tip: str, trust, own) -> tuple:
     """`<확인 끝>..<tip>`(확인 끝이 없거나 이 레포에 없으면 tip 의 이력 전부)에서 (`씀` 에 없는 커밋 전부의 보고 줄들,
     `씀` 에 든 커밋 가운데 지켜보는 경로를 바꾼 것 [(커밋, (바꾼 경로…)), …], `씀` 에 없는 머지 커밋 수) — 앞의 둘은 오래된 차례.
     읽지 못한 `씀` 커밋은 빼지 않고 경로 자리에 그렇다고 적는다. 남의 커밋을 읽지 못하면 보일 수 없으니 BranchError(3)."""
@@ -810,7 +786,7 @@ def _unwritten_report(root, team, git, watched: list, tip: str, trust, own) -> t
     lines = [FOREIGN_UNMEASURED + UNWRITTEN % len(picked) + CONFIRM_HOW]
     for commit, parents in reversed(picked):
         paths = [path for _s, path in CB._changed(root, _first_parent(root, commit), commit)]
-        lines += _commit_lines(root, team, commit, paths, watched, parents)
+        lines += _commit_lines(root, commit, paths, watched, parents)
     return lines, mine[::-1], len([1 for _c, parents in picked if parents > 1])
 
 

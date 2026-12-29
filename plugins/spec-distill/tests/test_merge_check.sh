@@ -101,8 +101,8 @@ if python3 -m pytest --version >/dev/null 2>&1; then
   out="$(mc --branch feature/sn --result jobs/J1/results/implement-4.md)"; rc=$?
   assert_eq "$rc $(printf '%s\n' "$out" | grep -F -x -e "$SEEN_LINE" -e "$NAMELESS")" "$plain_rc $(printf '%s\n' "$SEEN_LINE" "$NAMELESS")" "본 실패: 이름이 없는 줄과 나오지 않은 이름이 함께면 둘 다 알린다"
   out="$(mc --branch feature/sn --result jobs/J1/results/linked.md)"; rc=$?
-  assert_eq "$rc $(printf '%s\n' "$out" | grep -c -F -x -- "$SEEN_LINE")" "$plain_rc 1" "본 실패: 결과 파일이 커밋된 링크면 가리키는 파일의 이름을 견준다"
-  for pair in "dangling.md|가리키는 파일이 없는 링크" "away.md|커밋 밖을 가리키는 링크"; do
+  assert_eq "$rc $(printf '%s\n' "$out" | grep -c -F -x -- "$SEEN_LINE")" "$plain_rc 0" "본 실패: 결과 파일이 커밋된 링크면 가리키는 파일을 읽지 않는다"
+  for pair in "linked.md|심볼릭 링크라서 읽지 않았다" "dangling.md|가리키는 파일이 없는 링크" "away.md|심볼릭 링크라서 읽지 않았다"; do
     out="$(mc --branch feature/sn --result "jobs/J1/results/${pair%%|*}")"; rc=$?
     assert_eq "$rc $(printf '%s\n' "$out" | grep '견주지 못했다: ' | grep -c -F -- "${pair#*|}")" "$plain_rc 1" "본 실패: 읽지 못하는 링크의 까닭을 말한다(${pair%%|*})"
   done

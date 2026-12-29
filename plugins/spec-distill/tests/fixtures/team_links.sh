@@ -31,15 +31,7 @@ lnk() {  # lnk <레포 상대 경로> <모양> — 그 파일(폴더)을 그 모
     away) ln -s /nonexistent-devbrew/x "$f" ;;
   esac
 }
-why_of() {
-  case "$1" in
-    ok) echo "" ;;
-    dang) echo "가리키는 파일이 없는 링크" ;;
-    loop) echo "Too many levels of symbolic links" ;;
-    flat) echo "Not a directory" ;;
-    away) echo "커밋 밖을 가리키는 링크" ;;
-  esac
-}
+why_of() { [ "$1" = "dang" ] && echo "가리키는 파일이 없는 링크" || echo "심볼릭 링크라서 읽지 않았다"; }
 
 received_e1() {  # received_e1 — feature/tm-e1 에서 E1 을 설계 승인 · 계획 검토 · 결과 받음까지 보낸다(구현 끝)
   g checkout -q -b feature/tm-e1 main

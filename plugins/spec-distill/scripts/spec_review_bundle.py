@@ -156,7 +156,7 @@ def neighbors(bundle: str, root: str) -> list:
     except team_layout.UnknownLayout as exc:   # 모르는 형식은 옛 형식 규칙으로 읽지 않는다
         return out + ["이웃 에픽의 결정 — 셀 수 없음: %s" % cbc.unknown_layout(rel, exc.value)]
     if team:
-        dec = _team_decisions(git.following(), main, report["blocks"], near)
+        dec = _team_decisions(git.without_links(), main, report["blocks"], near)
         return out + ["이웃 에픽의 결정" + ("" if dec else " — 과제 폴더가 있는 이웃 에픽 없음")] + dec
     dec = []
     for b in report["blocks"]:

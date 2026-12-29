@@ -58,13 +58,13 @@ class _DeadlineGit(RS.Git):
         super().__init__(cwd)
         self.deadline = deadline
 
-    def run_err(self, *args, env=None, text=None):
+    def run_err(self, *args, env=None):
         if not args or args[0] not in RS.GIT_ALLOWED:
             raise RuntimeError("허용하지 않은 git 하위 명령: %r" % (args[:1],))
         try:
             rc, out, err = cp.run_bounded(["git", "-c", "core.quotePath=false", *args], self.cwd,
                                           self.env if env is None else env, self.deadline, "git " + args[0],
-                                          data=None if text is None else text.encode("utf-8"), err=True, launch_raises=True)
+                                          err=True, launch_raises=True)
         except OSError as exc:
             raise RuntimeError("git 을 실행하지 못했다: %s" % exc)
         return rc, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
@@ -272,10 +272,10 @@ def partly_read(atlas: dict, gh: dict) -> list:
 
 
 def _document(cwd, deadline, commit, path: str, team: bool) -> tuple:
-    """(문서 글 | None, 「 — <까닭>」) — 새 형식이면 링크를 따라간 파일의 글이다. 까닭은 새 형식의 링크일 때만 안다."""
+    """(문서 글 | None, 「 — <까닭>」) — 까닭은 새 형식의 링크라서 읽지 않았을 때만 안다."""
     if not team or not commit:
         return _show(cwd, deadline, commit, path), ""
-    git = _DeadlineGit(cwd, deadline).following()
+    git = _DeadlineGit(cwd, deadline).without_links()
     text = git.blob(commit, path)
     why = git.why(commit, path) if text is None else ""
     return text, " — " + why if why else ""

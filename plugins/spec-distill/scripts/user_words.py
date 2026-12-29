@@ -905,14 +905,11 @@ def _approvals(top, look: Callable, tip: str, design: Optional[str]) -> tuple:
     수로 견준다. `design` 은 새 형식의 설계문서 자리다. 승인을 적은 커밋을 찾지 못하면 Fail(3)."""
     git = roadmap_status.Git(str(top))
     if design:
-        git = git.following()
+        git = git.without_links()
     when, docs, _why = look(git, tip)
     if not when:
         return [], None
-    behind = git.behind(tip, docs)
-    if behind is None:
-        raise L.Fail(3, "설계문서의 이력을 읽지 못했다 — %s" % git.failures[-1])
-    rc, out, err = _git(top, "log", "--topo-order", "--reverse", "--format=%H %P", tip, "--", *docs, *[":(top,literal)" + p for p in behind])
+    rc, out, err = _git(top, "log", "--topo-order", "--reverse", "--format=%H %P", tip, "--", *docs)
     if rc:
         raise L.Fail(3, "설계문서의 이력을 읽지 못했다 — %s" % (err or "rc %d" % rc))
     found, merged, most = [], None, None   # most: 지금까지 본 승인 줄 수의 최댓값. None 이면 첫 승인 앞이다

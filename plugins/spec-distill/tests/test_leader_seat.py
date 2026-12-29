@@ -110,64 +110,6 @@ class RulesTip(TeamRepo):   # R3 AC15 · AC21 · AC14
         self.assertIsNone(tip)
         self.assertEqual(notes, ["확인되지 않은 남의 고침 1 — 규칙은 기본 브랜치의 글을 읽는다"])
 
-    def raw_commit(self, entries):
-        """상태 브랜치 끝에 (모드, 경로, 글)들을 얹은 커밋을 올린다 — 스크립트가 만들지 않는 링크도 넣을 수 있다."""
-        tip = self.tip()
-        self.g("read-tree", "--index-output=" + str(self.t / "raw.index"), tip)
-        env = dict(os.environ, GIT_INDEX_FILE=str(self.t / "raw.index"))
-        def git(*args, data=None):
-            return subprocess.run(["git", *args], cwd=str(self.w), env=env, input=data, capture_output=True, encoding="utf-8", check=True).stdout.strip()
-        for mode, path, text in entries:
-            git("update-index", "--add", "--cacheinfo", "%s,%s,%s" % (mode, git("hash-object", "-w", "--stdin", data=text), path))
-        commit = git("commit-tree", git("write-tree"), "-p", tip, "-m", "손 커밋")
-        git("update-ref", "refs/heads/conductor/" + ALPHA, commit)
-        git("push", "-q", "origin", SPEC.split(":")[0])
-        git("fetch", "-q", "origin", SPEC)
-        return commit
-
-    def test_a_foreign_edit_behind_a_linked_copy_is_counted(self):   # 규칙 사본이 링크면 가리키는 파일을 고친 것도 남의 고침이다
-        self.write({self.team.rules: TEAM_RULE + "\n"})
-        linked = self.raw_commit([("120000", self.team.rules, "real-rules.md"), ("100644", self.team.path("real-rules.md"), TEAM_RULE + "\n")])
-        LS.confirm(str(self.w), rm(ALPHA), SID, linked)
-        self.assertEqual(self.tip_of(), (linked, []))   # 양성 대조 — 확인한 링크는 읽는다
-        self.raw_commit([("100644", self.team.path("real-rules.md"), TEAM_RULE + "\n- [남] 새 규칙 · 조건: 역할=worker · 출처: a · 확인: b\n")])
-        self.assertEqual(self.tip_of(), (None, ["확인되지 않은 남의 고침 1 — 규칙은 기본 브랜치의 글을 읽는다"]))
-        self.assertEqual(len(LS.foreign(str(self.w), rm(ALPHA), self.tip(), TS.rules_paths(self.team))), 1)   # 현황 · 규칙 쓰기도 같은 수를 센다
-        with self.assertRaises(CB.BranchError) as got:
-            LS.confirm(str(self.w), rm(ALPHA), SID)
-        self.assertIn("[남] 새 규칙", str(got.exception))   # 확인하기 전에 바뀐 글을 보인다
-
-    def test_a_copy_turned_into_a_link_shows_the_text_it_points_at(self):   # 가리키는 파일은 전부터 있어 바뀐 경로에 들지 않는다
-        self.write({self.team.rules: TEAM_RULE + "\n"})
-        LS.confirm(str(self.w), rm(ALPHA), SID, self.raw_commit([("100644", self.team.path("real-rules.md"), "- [숨은] 규칙 · 조건: 역할=worker · 출처: a · 확인: b\n")]))
-        self.raw_commit([("120000", self.team.rules, "real-rules.md")])
-        with self.assertRaises(CB.BranchError) as got:
-            LS.confirm(str(self.w), rm(ALPHA), SID)
-        self.assertIn("[숨은] 규칙", str(got.exception))
-
-    def test_a_retargeted_folder_link_shows_the_text_the_copy_reads(self):   # 바뀐 것은 가는 길의 폴더 링크뿐이다
-        self.write({self.team.rules: TEAM_RULE + "\n"})
-        hidden = "- [숨은] 규칙 · 조건: 역할=worker · 출처: a · 확인: b\n"
-        LS.confirm(str(self.w), rm(ALPHA), SID, self.raw_commit([
-            ("100644", self.team.path("one/r.md"), TEAM_RULE + "\n"), ("100644", self.team.path("two/r.md"), hidden),
-            ("120000", self.team.path("way"), "one"), ("120000", self.team.rules, "way/r.md")]))
-        self.raw_commit([("120000", self.team.path("way"), "two")])
-        with self.assertRaises(CB.BranchError) as got:
-            LS.confirm(str(self.w), rm(ALPHA), SID)
-        self.assertIn("[숨은] 규칙", str(got.exception))
-        self.raw_commit([("120000", self.team.path("way"), "/nonexistent-devbrew")])
-        with self.assertRaises(CB.BranchError) as got:
-            LS.confirm(str(self.w), rm(ALPHA), SID)
-        self.assertIn("커밋 밖을 가리키는 링크", str(got.exception))   # 보이지 못하는 글은 그렇다고 말한다
-
-    def test_a_failed_link_read_is_unmeasured(self):   # 링크를 찾지 못한 것과 읽지 못한 것은 다르다
-        self.write({self.team.rules: TEAM_RULE + "\n"})
-        real = RS.Git.run_err
-        def broken(git, *args, **kw):
-            return (128, "", "fatal: 시험") if args[0] == "ls-tree" else real(git, *args, **kw)
-        with mock.patch.object(RS.Git, "run_err", broken):
-            self.assertEqual(self.tip_of(), (None, ["남의 고침을 재지 못했다 — 규칙은 기본 브랜치의 글을 읽는다"]))
-
     def test_foreign_copy_is_counted_from_a_subfolder(self):   # 경로 인자는 레포 뿌리 기준이다 — cwd 가 하위 폴더여도 같다
         self.foreign_edit()
         got = TS.rules_tip(RS.Git(str(self.w / ROADMAPS)), self.team, True, self.rows())

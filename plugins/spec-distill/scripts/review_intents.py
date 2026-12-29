@@ -151,7 +151,7 @@ def _rulings_tail(b: dict, team: bool) -> list:
     return ["#### " + RULINGS_HEAD, ""] + lines + [""]
 
 
-def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False, following=None) -> list:
+def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False, git=None) -> list:
     eid = b.get("id")
     merged = b.get("stage") == MERGED
     label = (MERGED + (" · " + UNVERIFIED if unverified else "")) if merged else "열림"
@@ -169,9 +169,9 @@ def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False,
         if unknown:
             lines += [unknown, ""]
         rc, text, err = git_fn("show", "%s:%s" % (tree, path))
-        if team and following is not None:   # git show 는 링크를 따라가지 않고 가리키는 경로 글을 낸다
-            text = following.blob(tree, path)
-            rc, err = (0, "") if text is not None else (1, following.why(tree, path) or err)
+        if team and git is not None:   # git show 는 링크면 가리키는 경로 글을 낸다
+            text = git.blob(tree, path)
+            rc, err = (0, "") if text is not None else (1, git.why(tree, path) or err)
         if rc:
             why = "읽지 못함 — %s" % (_one(err)[-160:] or "git show rc %d" % rc)
             warns.append("%s %s %s" % (eid, path, why))
@@ -187,9 +187,9 @@ def uncountable(why) -> tuple:
     return line + "\n", [line]
 
 
-def build(report: dict, epic: str, tip: str, git_fn, following=None) -> tuple:
-    """(intents.md 글, 경고 줄들). git_fn(*args) -> (rc, stdout, stderr) 는 레포에 묶인 git, following 은 새 형식의 문서를
-    읽는 `roadmap_status.Git.following` 이다."""
+def build(report: dict, epic: str, tip: str, git_fn, git=None) -> tuple:
+    """(intents.md 글, 경고 줄들). git_fn(*args) -> (rc, stdout, stderr) 는 레포에 묶인 git, git 은 새 형식의 문서를
+    읽는 `roadmap_status.Git.without_links` 다."""
     warns = []
     base, first, warn = _base(report, epic, tip, git_fn)
     if warn:
@@ -203,7 +203,7 @@ def build(report: dict, epic: str, tip: str, git_fn, following=None) -> tuple:
             continue
         unverified = verdict is None and b.get("stage") == MERGED
         n_unverified += unverified
-        body += _section(b, git_fn, warns, unverified, report.get("layout") == LAYOUT_TEAM, following)
+        body += _section(b, git_fn, warns, unverified, report.get("layout") == LAYOUT_TEAM, git)
     if not body:
         return "%s\n%s\n" % (first, NONE_LINE), warns
     head = [first]

@@ -356,35 +356,23 @@ def body_of(name: str, text: str) -> str:
     return _trim_blank_tail(text.split("\n"))
 
 
-def _changers(git, tip: str, path: str, *more) -> tuple:
-    """(rc, 커밋들 — 새것부터, 표준 오류) — tip 에서 닿는 커밋 가운데 path 나 path 가 링크로 지나는 파일을 고친 것."""
-    behind = git.behind(tip, [path])
-    if behind is None:
-        return 1, [], ""
-    rc, out, err = git.run_err("log", *more, "--format=%H", tip, "--", *[":(top,literal)" + p for p in [path, *behind]])
-    return rc, [c for c in out.split("\n") if c], err
-
-
 def version(git, tip: str, path: str) -> Optional[str]:
     name = path.rsplit("/", 1)[-1]
     now = git.blob(tip, path)
     if now is None:
         return None
-    rc, commits, err = _changers(git, tip, path)
+    rc, out, err = git.run_err("log", "--format=%H", tip, "--", ":(top,literal)" + path)
     if rc != 0:
-        if err:   # 빈 글이면 링크를 읽지 못한 것이고 까닭은 이미 남았다
-            git.fail("log", rc, err)
+        git.fail("log", rc, err)
         return None
+    commits = [c for c in out.split("\n") if c]
     if not commits:
         return None
-    linked = bool(git.behind(tip, [path]))
     want, found = body_of(name, now), commits[0]
     for commit in commits[1:]:
         text = git.blob(commit, path)
         if text is None or body_of(name, text) != want:
             break
-        if linked and _changers(git, commit, path, "-1")[1] != [commit]:   # 링크가 되기 전에 가리키는 파일만 고친 커밋은 이 문서의 판이 아니다
-            continue
         found = commit
     return found[:8]
 
@@ -441,10 +429,11 @@ def _touched(scope: Scope, line: Line, raw: str) -> Optional[Verdict]:
     """줄의 판 커밋이 그 파일을 고친 커밋인가(K10). 아니면 어긋남, git 이 읽지 못하면 확인 못 함, 맞으면 None."""
     path = _path_of(scope, line)
     commit = scope.git.commit(line.rev)
-    rc, got, _err = _changers(scope.git, commit, path, "-1") if commit else (1, [], "")
+    rc, out, _err = scope.git.run_err("log", "-1", "--format=%H", commit, "--", ":(top,literal)" + path) \
+        if commit else (1, "", "")
     if rc != 0:
         return _unchecked(line, raw, "줄의 판 %s 이 %s 을 고쳤는지 git 이 읽지 못했다" % (line.rev, line.file))
-    if got != [commit]:
+    if out.strip() != commit:
         return Verdict(MISMATCH, "줄의 판 %s %s" % (line.rev, NOT_TOUCHED), line, raw)
     return None
 

@@ -242,7 +242,7 @@ class _Cwd:
     def __init__(self, cwd):
         self.cwd = cwd
 
-    def following(self):
+    def without_links(self):
         return self
 
 

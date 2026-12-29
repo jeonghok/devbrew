@@ -577,9 +577,9 @@ def _doc(root, b: dict, path: str):
 
 
 def _team_doc(root, b: dict, path: str) -> tuple:
-    """새 형식의 (문서 글, 읽지 못한 까닭) — 링크면 가리키는 파일을 읽는다. 읽지 못하면 글이 None 이고, 까닭은 링크일 때만 안다."""
+    """새 형식의 (문서 글, 읽지 못한 까닭) — 읽지 못하면 글이 None 이고, 까닭은 링크라서 읽지 않았을 때만 안다."""
     import roadmap_status
-    rs = roadmap_status.Git(str(root)).following()
+    rs = roadmap_status.Git(str(root)).without_links()
     text = rs.blob(_ref(b), path)
     return text, rs.why(_ref(b), path) if text is None else ""
 
@@ -2038,7 +2038,7 @@ def _human_target(root, a, record: bool = False) -> Target:
     cur = cur if rc == 0 and cur else None
     if cur != write:
         raise Fail(1, "이 worktree 는 %s 다 — %s 를 체크아웃한 worktree 에서 부른다" % (cur or "브랜치 없는 HEAD", write))
-    rs = roadmap_status.Git(str(root)).following()
+    rs = roadmap_status.Git(str(root)).without_links()
     tip = rs.commit("HEAD")
     if tip is None:
         raise Fail(3, "HEAD 커밋을 읽지 못했다")
@@ -2047,8 +2047,9 @@ def _human_target(root, a, record: bool = False) -> Target:
     path = team.job(a.job, name)
     committed = rs.blob(tip, path)
     if committed is None:
-        why = rs.why(tip, path)
-        raise Fail(1, "커밋된 %s" % rs.unread(tip, path) if why else "%s 이 커밋돼 있지 않다" % path)
+        if rs.why(tip, path):
+            raise Fail(1 if rs.gone(tip, path) else 3, "커밋된 %s" % rs.unread(tip, path))
+        raise Fail(1, "%s 이 커밋돼 있지 않다" % path)
     try:
         working = (Path(root) / path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -2244,7 +2245,7 @@ def _check_job(root, a) -> tuple:
     if team_layout.job_name_problem(a.job):
         raise Fail(2, "과제 이름이 아니다: %r" % a.job)
     report = _status(root, roadmap)
-    rs = roadmap_status.Git(str(root)).following()
+    rs = roadmap_status.Git(str(root)).without_links()
     main = _default_sha(root)
     reader = team_status.Reader(rs, main, team, lambda path: rs.blob(main, path), lambda path: rs.absent(main, path))
     block = next((b for b in _roadmap_blocks(root, roadmap) if b.get("id") == a.job and b.get("kind") != "decision"), None)
@@ -2989,7 +2990,7 @@ def c_review_pack(root, a) -> int:
     try:
         intents, more = review_intents.build(_status(root, a.roadmap), a.epic, tip,
                                              lambda *args: git(root, "-c", "core.quotePath=false", *args),
-                                             roadmap_status.Git(str(root)).following())
+                                             roadmap_status.Git(str(root)).without_links())
         warns.extend(more)
     except Fail as exc:
         intents, more = review_intents.uncountable(exc)

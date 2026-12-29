@@ -295,7 +295,7 @@ def implement_result(root, roadmap: str, branch: str, target) -> tuple:
     고르고, 그 계획 번호의 이름이 없으면 계획 번호 없는 implement 이름(설계 없는 흐름)에서 고른다. 읽기만 한다."""
     if not isinstance(target, Team):
         return None, None
-    git = roadmap_status.Git(str(root)).following()
+    git = roadmap_status.Git(str(root)).without_links()
     try:
         resolved = repo_defaults.resolve(str(root))
         if resolved["errors"]:

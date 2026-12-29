@@ -375,7 +375,7 @@ class _ShutGit:   # rev-parse 가 실패하는 git — 아무것도 읽지 못�
     def absent(self, rev, path):
         return False
 
-    def following(self):
+    def without_links(self):
         return self
 
 

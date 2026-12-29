@@ -391,7 +391,7 @@ def next_lines(cwd: str, roadmap: str, job: str) -> list:
     here = os.getcwd()
     if os.path.realpath(cwd) != os.path.realpath(here):
         raise Usage("걸음 보기는 지금 폴더에서만 읽는다 — 받은 폴더 %s 가 지금 폴더 %s 와 다르다" % (cwd, here))
-    git = roadmap_status.Git(cwd).following()
+    git = roadmap_status.Git(cwd).without_links()
     base = start_bundle.open_base(git, roadmap)
     tables, source = load(cwd)
     blocks = start_bundle._blocks(git, base)

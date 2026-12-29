@@ -126,10 +126,6 @@ def edits_since(git, tip: str, trust, paths: list):
             if words[0] not in own:
                 return None
             merges[words[0]] = words[1:]
-    behind = git.following().behind(tip, paths)   # 링크면 읽는 글은 가리키는 파일의 것이다
-    if behind is None:
-        return None
-    paths = [*paths, *behind]
     rc, out = git.changed_by(rng, paths)   # 경로는 레포 뿌리 기준(cwd 가 하위 폴더여도 같다)
     if rc != 0:
         return None
@@ -184,14 +180,14 @@ def rules_tip(git, team, on: bool, rows) -> tuple:
     갈라졌거나 조상 관계를 잴 수 없거나 확인되지 않은 남의 고침이 있거나 재지 못하면 끝 없이 알림 한 줄 — 규칙은 기본 브랜치의 글을 읽는다."""
     if not on:
         return None, []
-    git = git.following()   # 이 끝을 읽는 시작 묶음과 같이 읽는다
+    git = git.without_links()   # 이 끝을 읽는 시작 묶음과 같이 읽는다
     try:
         tip, _note = branch_tip.tip(git.cwd, team_layout.STATE_BRANCH_PREFIX + team.name)
     except branch_tip.Unmeasured as exc:
         return None, ["상태 브랜치의 조상 관계를 잴 수 없어 규칙은 기본 브랜치의 글을 읽는다 — %s" % exc]
     except branch_tip.TipError as exc:
         return None, ["상태 브랜치가 갈라져 규칙은 기본 브랜치의 글을 읽는다 — %s" % exc]
-    if tip is None or (git.blob(tip, team.rules) is None and not git.why(tip, team.rules)):   # 읽지 못하는 링크면 그 끝에서 읽다가 까닭을 낸다
+    if tip is None or (git.blob(tip, team.rules) is None and not git.why(tip, team.rules)):   # 링크면 그 끝에서 읽다가 까닭을 낸다
         return None, []
     found = foreign_commits(git, tip, trust_of(rows), rules_paths(team))
     if found is None:
@@ -217,7 +213,7 @@ class Reader:
     확인하지 못한 것으로 본다. why_default(경로) 는 그 사본에서 그 경로를 읽지 못한 까닭(모르면 빈 글)이다."""
 
     def __init__(self, git, main, team, read_default, absent_default=None, lead_tip=None, why_default=None):
-        self.git, self.main, self.team, self.read_default = git.following(), main, team, read_default
+        self.git, self.main, self.team, self.read_default = git.without_links(), main, team, read_default
         self.absent_default = absent_default
         self.why_default = why_default
         self.lead_tip = lead_tip   # 규칙을 읽을 상태 브랜치 끝(rules_tip 이 준 것) — None 이면 기본 브랜치
@@ -297,7 +293,7 @@ class Reader:
         return self.read_default(path) if tree is None else self.git.blob(tree, path)
 
     def _has(self, tree, path: str) -> bool:
-        return self.read_default(path) is not None if tree is None else self.git.exists(tree, path)
+        return self.read_default(path) is not None if tree is None else self.git.exists(tree, path) or bool(self.git.link(tree, path))
 
     def _absent(self, tree, path: str) -> bool:
         """확인된 없음만 참이다(가리키는 파일이 없는 링크도 없음이다) — 있는데 못 읽음 · git 실패 · 사본을 물을 길 없음은 거짓."""
@@ -399,7 +395,7 @@ class Reader:
             raise FormatError("기본 브랜치를 몰라 결과 파일을 읽지 못했다")
         names = job_results.result_names(self.git, rev, self.team, job)
         if names is None:
-            raise FormatError(self.git.unread(rev, self.team.results(job), folder=True))
+            raise FormatError(self.git.unread(rev, self.team.results(job)))
         out = []
         for name in names:
             stage, plan, attempt = team_layout.parse_result_name(name)
@@ -610,7 +606,7 @@ def plan_merged(reader, block: dict, n: int) -> tuple:
     if reader.flow(block) == PLAIN_FLOW:
         names = job_results.result_names(git, reader.main, team, job)
         if names is None:
-            return None, "기본 브랜치의 결과 폴더를 읽지 못했다 — %s" % git.unread(reader.main, team.results(job), folder=True)
+            return None, "기본 브랜치의 결과 폴더를 읽지 못했다 — %s" % git.unread(reader.main, team.results(job))
         trace = [team.job(job, team_layout.RESULTS_DIR, x) for x in names
                  if team_layout.parse_result_name(x)[0] == IMPLEMENT]
         path = trace[0] if trace else None

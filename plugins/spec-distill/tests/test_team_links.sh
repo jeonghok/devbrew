@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 커밋에 든 링크인 과제 파일 — 멀쩡한 링크는 가리키는 파일의 글로 읽고, 읽지 못하는 링크는 그 까닭을 말한다(AC11).
+# 커밋에 든 링크인 과제 파일 — 링크면 멀쩡해도 읽지 않고 까닭을 말한다. 링크에 적힌 경로를 글로 읽지 않는다(AC11).
 # 문서 × 링크 모양마다 상태 계산 · 결과 대조 · 시작 묶음 · human-check · audit 를 부른다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_team_links.sh
 # guards: plugins/spec-distill/scripts/roadmap_status.py
@@ -58,17 +58,13 @@ BASE="구현 끝 · 0 0 0 0"
 assert_eq "$(cat "$T/plain/stage") · $(sed 's/ $//' "$T/plain/rc")" "$BASE" "바탕: 링크가 아닐 때"
 for shape in ok dang loop flat away; do (measure "$shape") > "$T0/$shape.log" 2>&1 & done; wait
 assert_eq "$(cat "$T0"/*.log)" "" "잰 걸음이 실패하지 않았다"
-for doc in $DOCS; do
-  extra=""; [ "$doc" != "design.md" ] || extra=" 0"
-  cell "$doc" ok "$BASE$extra"
-  assert_eq "$(cat "$T0/out/ok/$doc.d/hand")" "[('넘길 일', '열림')]" "$doc · ok: 미룸 행을 센다"
-done
-for shape in dang loop flat away; do
-  far=1; [ "$shape" != "away" ] || far=3   # 가리키는 파일이 없다고 확인됐으면 없는 파일과 같은 거절(1), 모르면 검사 불가(3)
+for shape in ok dang loop flat away; do
+  far=3; [ "$shape" != "dang" ] || far=1   # 가리키는 파일이 없다고 확인됐으면 없는 파일과 같은 거절(1), 그 밖의 링크는 확인하지 못한 것(3)
   cell INTENT.md "$shape" "알 수 없음 · 3 $far $far 3" 1 2 3 4
   cell design.md "$shape" "설계 중 · 3 3 1 1 0" 1 2 3 4 5
   assert_contains "$(cat "$T0/out/$shape/design.md.d/1.txt")" "미룸 셀 수 없음(" "design.md · $shape: 미룸을 세지 못했다고 알린다"
-  cell plan-1.md "$shape" "구현 중 · 0 3 1 1" 1 2 3 4
+  seen=3; [ "$shape" != "dang" ] || seen=0
+  cell plan-1.md "$shape" "구현 중 · $seen 3 1 1" 1 2 3 4
   cell "results/$R1" "$shape" "구현 중 · 3 $far 3 0" 1 2 3
   cell results "$shape" "알 수 없음 · 3 $far 3 3" 1 2 3 4
 done

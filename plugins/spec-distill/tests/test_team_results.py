@@ -364,7 +364,7 @@ class FakeGit:
     def blob(self, tip, path):
         return self.files.get(path)
 
-    def unread(self, tip, path, folder=False):
+    def unread(self, tip, path):
         return "%s 를 읽지 못했다" % path
 
 
