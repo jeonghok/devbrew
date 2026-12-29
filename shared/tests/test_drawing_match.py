@@ -75,6 +75,26 @@ class ReadListing(unittest.TestCase):
         self.assertEqual(caught.exception.cause, dm.CAUSE_LISTING)
 
 
+class CompareWithoutAMap(unittest.TestCase):
+    """상태나 스택을 적지 않는 문서도 같은 함수로 견준다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.drawing = dm.read_drawing((HERE / "fixtures/diagram/diagrams/map.svg").read_text(encoding="utf-8"),
+                                      diagram_design())
+        cls.boxes = tuple(dm.Box(b.id, b.name, None, None) for b in cls.drawing.boxes)
+        cls.links = tuple(dm.Link(k.source, k.target, k.text, None) for k in cls.drawing.links)
+
+    def test_none_is_not_compared(self):
+        self.assertEqual((len(self.boxes), len(self.links)), (6, 7))
+        self.assertEqual(dm.differences(dm.Listing(self.boxes, self.links), self.drawing), [])
+
+    def test_the_rest_still_is(self):
+        renamed = (dm.Box("web", "다른 이름", None, None),) + tuple(b for b in self.boxes if b.id != "web")
+        self.assertEqual(len(dm.differences(dm.Listing(renamed, self.links), self.drawing)), 1)
+        self.assertEqual(len(dm.differences(dm.Listing(self.boxes, self.links[1:]), self.drawing)), 1)
+
+
 class BrokenExtractor(unittest.TestCase):
     def test_every_failure_is_the_tools_fault(self):
         bodies = (("파일이 없음", None), ("오류로 끝남", "raise RuntimeError('깨짐')\n"), ("JSON 이 아님", "print('안녕')\n"),

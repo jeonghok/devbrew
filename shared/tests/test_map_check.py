@@ -4,13 +4,17 @@
 표를 도는 확인은 `main` 을 같은 프로세스에서 부른다. 명령줄로 도는지는 한 번만 띄워 본다.
 """
 import contextlib
+import functools
 import importlib.util
 import io
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -56,6 +60,9 @@ flowchart LR
 
 - 함께 쓰는 것: Docker
 """
+
+
+CACHED_LISTING = functools.lru_cache(maxsize=None)(map_check.read_listing)
 
 
 def run(*argv):
@@ -200,6 +207,202 @@ class ListingThroughTheExtractor(unittest.TestCase):
         code, out, _ = self.check(swap(GOOD, '  web["웹 화면"]', '  web["웹 화면"] x["엑스"]'))
         self.assertEqual((code, out.splitlines()[0]), (1, "목록: 어긋남"))
         self.assertNotIn("그림:", out)
+
+
+SAMPLE = HERE / "fixtures/diagram"
+WEB_LINK = r'(<g data-from="web" data-to="login" data-state="planned">)'
+
+
+def shape(attrs):
+    """묶음 밖에 더 그릴 것. 연결을 그리기 앞자리에 넣는다."""
+    return r'(<g data-from="web" data-to="login")', attrs + r"\1"
+
+
+# (이름, 찾을 정규식, 바꿀 글, 짚은 줄에 있어야 할 글). 정규식은 HTML 과 SVG 에서 저마다 정확히 한 번 맞아야 한다
+DIFFERENT = (
+    ("상자 빼기", r'(?s)<g data-object-id="login".*?</g>', "", "login"),
+    ("상자 더하기", r'(?s)(<g data-object-id=")login(".*?</g>)',
+     r'\1login\2<g data-object-id="extra" data-state="built"><rect data-part="border" x="800" y="304" width="128" '
+     r'height="64" stroke="#000"/><text data-part="name" x="1" y="1">더</text></g>', "extra"),
+    ("연결 빼기", r'(?s)<g data-from="api" data-to="store".*?</g>', "", "api → store"),
+    ("연결 더하기", r'(?s)(<g data-from="worker" data-to="store".*?</g>)', r"\1\1", "worker → store"),
+    ("겹친 연결 가운데 하나 빼기", r'(?s)<g data-from="web" data-to="api" data-state="built">(?:(?!</g>).)*상태를 묻는다.*?</g>',
+     "", "상태를 묻는다"),
+    ("상자 이름", ">저장소<", ">저장고<", "store"),
+    ("스택", ">PostgreSQL<", ">MySQL<", "store"),
+    ("없는 스택을 적음", r'(>로그인</text>)', r'\1<text data-part="stack" x="1" y="1">Auth0</text>', "login"),
+    ("상자의 다른 글", r'(>로그인</text>)', r'\1<text x="1" y="1">SERVICE</text>', "login"),
+    ("연결 글", ">조회한다<", ">조회했다<", "api → store"),
+    ("대문자로 바꾼 글", ">sendWebhook 요청<", ">SENDWEBHOOK 요청<", "web → api"),
+    ("from 과 to 를 바꿈", 'data-from="worker" data-to="store"', 'data-from="store" data-to="worker"', "store → worker"),
+    ("선만 거꾸로", "M 608,176 V 304", "M 608,304 V 176", "worker → store"),
+    ("다른 상자에 닿음", "M 608,176 V 304", "M 608,176 H 800", "worker → store"),
+    ("허공에서 끝남", "M 608,176 V 304", "M 608,176 V 240", "worker → store"),
+    ("화살촉을 뗌", r'(M 608,176 V 304"[^>]*?) marker-end="[^"]*"', r"\1", "worker → store"),
+    ("없는 화살촉을 가리킴", r'(M 608,176 V 304"[^>]*? marker-end=)"[^"]*"', r'\1"url(#none)"', "worker → store"),
+    ("양쪽에 화살촉", r'(M 608,176 V 304"[^>]*?) marker-end="([^"]*)"', r'\1 marker-end="\2" marker-start="\2"',
+     "worker → store"),
+    ("상자의 data-state 만", 'data-object-id="notify" data-state="planned"', 'data-object-id="notify" data-state="built"',
+     "notify"),
+    ("연결의 data-state 만", WEB_LINK, '<g data-from="web" data-to="login" data-state="built">', "web → login"),
+    ("모르는 data-state", 'data-object-id="notify" data-state="planned"', 'data-object-id="notify" data-state="soon"',
+     "notify"),
+    ("앞으로의 테두리를 실선으로", r'(<rect data-part="border" x="800"[^>]*?) stroke-dasharray="8 4"', r"\1", "notify"),
+    ("상자의 점선을 다른 값으로", r'(<rect data-part="border" x="800"[^>]*?) stroke-dasharray="8 4"',
+     r'\1 stroke-dasharray="4 3"', "notify"),
+    ("앞으로의 연결을 실선으로", r'(M 96,176 V 304"[^>]*?) stroke-dasharray="5 4"', r"\1", "web → login"),
+    ("묶음 밖의 글", *shape('<text x="700" y="300">남은 글</text>'), "남은 글"),
+    ("묶음 밖의 상자", *shape('<rect x="800" y="304" width="60" height="40" stroke="#000"/>'), "800,304"),
+    ("묶음 밖의 화살표", *shape('<path d="M 416,300 H 500" stroke="#000" marker-end="url(#a)"/>'), "M 416,300 H 500"),
+    ("테두리 둘", r'(<text data-part="name"[^>]*>저장소<)',
+     r'<rect x="548" y="308" width="120" height="56" stroke="#000" fill="none"/>\1', "store"),
+    ("선 둘", r'(<path d="M 608,176 V 304")', r'<path d="M 620,176 V 304" stroke="#000"/>\1', "worker → store"),
+    ("범례의 선이 상자에 닿음", "M 400,434 H 440", "M 96,434 V 368", "범례"),
+    ("상자를 범례에 숨김", r'(<g data-part="legend">)', r'\1<g data-object-id="ghost" data-state="built"></g>', "ghost"),
+)
+UNREADABLE = (  # 그림의 꼴 때문에 읽지 않는 것
+    ("상자 묶음의 transform", 'data-object-id="login"', 'transform="translate(4 0)" data-object-id="login"', "transform"),
+    ("조상의 transform", r'(?s)(<g data-object-id="login".*?</g>)', r'<g transform="scale(2)">\1</g>', "transform"),
+    ("묶음 안의 class", r'(<text )(data-part="name"[^>]*>로그인)', r'\1class="n" \2', "class"),
+    ("묶음 안의 style", r'(<text )(data-part="name"[^>]*>로그인)', r'\1style="fill:red" \2', "style"),
+    ("조상의 style", r'(?s)(<g data-object-id="login".*?</g>)', r'<g style="display:none">\1</g>', "style"),
+    ("CSS 로 정한 점선", r"(</style>)", r'[data-state="planned"] path { stroke-dasharray: 5 4 }\1', "stroke-dasharray"),
+    ("CSS 로 대문자", r"(</style>)", r"svg text { text-transform: uppercase }\1", "text-transform"),
+    ("CSS 로 숨김", r"(</style>)", r"@media screen { g > rect { display: none } }\1", "display"),
+    ("opacity", r'(<text )(data-part="name"[^>]*>로그인)', r'\1opacity="0" \2', "opacity"),
+    ("fill-opacity", r'(<text )(data-part="name"[^>]*>로그인)', r'\1fill-opacity="0" \2', "fill-opacity"),
+    ("display", r'(<text )(data-part="name"[^>]*>로그인)', r'\1display="none" \2', "display"),
+    ("visibility", 'data-object-id="login"', 'visibility="hidden" data-object-id="login"', "visibility"),
+    ("보이지 않는 선", r'(M 608,176 V 304"[^>]*?) stroke="[^"]*"', r'\1 stroke="none"', "stroke"),
+    ("모르는 요소", r'(>로그인</text>)', r'\1<circle cx="1" cy="1" r="1"/>', "circle"),
+    ("바깥 svg 둘", r"(</svg>)", r'\1<svg viewBox="0 0 1 1"></svg>', "svg"),
+)
+SAME = (  # 달라 보여도 같은 그림이다
+    ("배경 rect", *shape('<rect x="0" y="90" width="960" height="300" fill="#eeeeee"/>')),
+    ("글의 줄바꿈 자리", ">조회한다<", "><tspan>조회</tspan>\n<tspan>한다</tspan><"),
+    ("쉼표로 적은 점선", r'(<rect data-part="border" x="800"[^>]*?) stroke-dasharray="8 4"', r'\1 stroke-dasharray="8,4"'),
+    ("12px 안의 틈", "M 608,176 V 304", "M 608,176 V 294"),
+    ("상관없는 CSS", r"(</style>)", r"svg { display: block } .note { opacity: 0 } h1 { fill: red } p::before { opacity: 0 }\1"),
+    ("감싼 요소의 상관없는 style", r"<svg ", '<svg style="max-width: 100%" '),
+    ("화살촉 없는 장식 선", *shape('<line x1="0" y1="80" x2="960" y2="80" stroke="#ccc"/>')),
+)
+
+
+class Drawing(unittest.TestCase):
+    """표본의 그림을 하나씩 망가뜨린다. 추출기는 목록이 같은 동안 한 번만 띄운다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tools = diagram_design()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name) / "표본"
+        shutil.copytree(SAMPLE, self.folder)
+        self.md = self.folder / "map.md"
+        self.files = [self.folder / "diagrams/map.html", self.folder / "diagrams/map.svg"]
+        once = mock.patch.object(map_check, "read_listing", CACHED_LISTING)
+        once.start()
+        self.addCleanup(once.stop)
+
+    def check(self, tools=None):
+        return run("check", self.md, "--diagram-design", tools or self.tools)
+
+    def each_file(self, cases, verify):
+        """변이를 HTML 과 SVG 에 하나씩 넣고 `verify(파일, 짚을 글, 종료 코드, 출력)` 을 부른다."""
+        for name, old, new, *needle in cases:
+            for path in self.files:
+                original = path.read_bytes()
+                changed, count = re.subn(old, new, original.decode("utf-8"))
+                with self.subTest(name, file=path.name):
+                    self.assertEqual(count, 1, "변이가 한 번 들어가야 한다")
+                    self.assertNotEqual(changed.encode("utf-8"), original)
+                    path.write_bytes(changed.encode("utf-8"))
+                    verify(path, needle, *self.check()[:2])
+                path.write_bytes(original)
+
+    def test_sample_is_the_same(self):
+        code, out, _ = self.check()
+        self.assertEqual((code, out.splitlines()), (0, ["목록: 바름", "지문: 없음", "그림: 같음"]))
+
+    def test_every_difference_is_named(self):
+        def verify(path, needle, code, out):
+            self.assertEqual((code, out.splitlines()[2]), (0, "그림: 다름"), out)
+            self.assertTrue([p for p in points(out) if path.name in p and needle[0] in p], out)
+        self.each_file(DIFFERENT, verify)
+
+    def test_shapes_we_do_not_read(self):
+        def verify(path, needle, code, out):
+            self.assertEqual((code, out.splitlines()[2]), (1, "그림: 견주지 못함"), out)
+            self.assertTrue([p for p in points(out)
+                             if path.name in p and "그림의 꼴을 읽지 못함" in p and needle[0] in p], out)
+        self.each_file(UNREADABLE, verify)
+
+    def test_harmless_changes_stay_the_same(self):
+        def verify(path, needle, code, out):
+            self.assertEqual((code, out.splitlines()[2]), (0, "그림: 같음"), out)
+        self.each_file(SAME, verify)
+
+    def test_names_with_markup_characters(self):
+        self.md.write_text(self.md.read_text(encoding="utf-8").replace("저장소", "<T> A&B _x_"), encoding="utf-8")
+        for path in self.files:
+            path.write_text(swap(path.read_text(encoding="utf-8"), ">저장소<", ">&lt;T&gt; A&amp;B _x_<"), encoding="utf-8")
+        code, out, _ = self.check()
+        self.assertEqual((code, out.splitlines()[2]), (0, "그림: 같음"), out)
+
+    def test_only_what_is_wrong_is_named(self):
+        """한 군데가 틀렸을 때 멀쩡한 곳을 함께 짚지 않는다."""
+        path = self.files[1]
+        path.write_text(swap(path.read_text(encoding="utf-8"), '<g data-part="legend">',
+                             '<g data-part="legend"><g data-object-id="ghost" data-state="built"></g>'), encoding="utf-8")
+        found = points(self.check()[1])
+        self.assertTrue(found)
+        self.assertEqual([p for p in found if "ghost" not in p], [])
+
+    def test_changed_list_makes_the_old_drawing_different(self):
+        self.md.write_text(self.md.read_text(encoding="utf-8").replace("PostgreSQL", "MySQL"), encoding="utf-8")
+        code, out, _ = self.check()
+        self.assertEqual((code, out.splitlines()[2]), (0, "그림: 다름"), out)
+
+    def test_missing_file(self):
+        self.files[1].unlink()
+        self.assertIn("그림: 그림 없음", self.check()[1].splitlines())
+
+    def test_without_the_folder_nothing_is_compared(self):
+        code, out, _ = run("check", self.md)
+        self.assertEqual((code, out.splitlines()), (0, ["목록: 바름", "지문: 없음", "그림: 안 견줌"]))
+
+    def broken_tool(self, name, body, needle="추출기나 검사기를 읽지 못함"):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out, err = self.check(tools_with(tmp, name, body, real=self.tools))
+        self.assertEqual((code, out.splitlines()[2]), (1, "그림: 견주지 못함"), out)
+        self.assertTrue([p for p in points(out) if needle in p], out)
+        self.assertNotIn("Traceback", out + err)
+
+    def test_tools_that_changed(self):
+        for name, body in (("파일이 없음", None), ("함수 이름이 바뀜", "def stroked_nodes(s): return []\ndef end_node(x, y, n): pass\n"),
+                           ("읽다가 죽음", "raise RuntimeError('깨짐')\n"), ("인자가 바뀜",
+                           "def connectors(a, b): return []\ndef stroked_nodes(a, b): return []\ndef end_node(a): pass\n")):
+            with self.subTest(name):
+                self.broken_tool("verify_geometry.py", body)
+        with self.subTest("추출기의 출력이 깨짐"):
+            self.broken_tool("mermaid_extract.py", "print('{')\n")
+
+    def test_extractor_reads_something_else(self):
+        body = """import json, runpy, sys, io, contextlib
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    try:
+        runpy.run_path(%r, run_name="__main__")
+    except SystemExit:
+        pass
+data = json.loads(out.getvalue())
+for diagram in data["diagrams"]:
+    diagram["edges"] = [dict(e, style="solid") for e in diagram["edges"]]
+print(json.dumps(data))
+""" % str(self.tools / "scripts/mermaid_extract.py")
+        self.broken_tool("mermaid_extract.py", body, needle="목록을 읽지 못함")
 
 
 class Fingerprint(unittest.TestCase):

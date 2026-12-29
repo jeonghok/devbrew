@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
-from drawing_match import CAUSE_LISTING, Box, Link, Listing, Unreadable, fingerprint, read_listing
+from drawing_match import (
+    CAUSE_LISTING, Box, Link, Listing, Unreadable, differences, fingerprint, read_drawing, read_listing)
 
 STATES = {"있음": "built", "앞으로": "planned", "안 정함": "open"}
 STATE_NAMES = {value: name for name, value in STATES.items()}
@@ -218,6 +219,23 @@ def drawing_paths(md: Path) -> Tuple[Path, Path]:
     return folder / "diagrams" / f"{md.stem}.html", folder / "diagrams" / f"{md.stem}.svg"
 
 
+def compare(doc: MapDoc, sources: Dict[str, str], tools: Path) -> Tuple[str, List[str], Sequence[str]]:
+    """(그림의 값, 짚은 것, 한도를 넘은 것). `sources` 는 파일 이름마다 그림의 글이다."""
+    try:
+        over_budget = extracted(doc, tools).over_budget
+    except Unreadable as error:
+        return "견주지 못함", [f"{error.cause}: {reason}" for reason in error.reasons], ()
+    unread, different = [], []
+    for name, source in sources.items():
+        try:
+            different += [f"{name}: {one}" for one in differences(doc.listing, read_drawing(source, tools))]
+        except Unreadable as error:
+            unread += [f"{name}: {error.cause}: {reason}" for reason in error.reasons]
+    if unread:
+        return "견주지 못함", unread, over_budget
+    return ("다름" if different else "같음"), different, over_budget
+
+
 def _say(label: str, value: str, details: Sequence[str] = ()) -> None:
     print(f"{label}: {value}")
     for detail in details:
@@ -246,17 +264,20 @@ def main(argv: Sequence[str]) -> int:
     except MapError as error:
         _say("목록", "어긋남", error.reasons)
         return 1
-    over_budget: Sequence[str] = ()
-    trouble: List[str] = []
+    try:
+        sources = {path.name: path.read_text(encoding="utf-8") for path in drawing_paths(args.md) if path.is_file()}
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"그림을 읽지 못했다: {error}", file=sys.stderr)
+        return 2
+    drawing, details, over_budget = "안 견줌", [], ()
     if args.diagram_design:
-        try:
-            over_budget = extracted(doc, args.diagram_design).over_budget
-        except Unreadable as error:
-            trouble = [error.cause] + error.reasons
+        drawing, details, over_budget = compare(doc, sources if len(sources) == 2 else {}, args.diagram_design)
+    if len(sources) < 2:
+        drawing = "그림 없음"
     _say("목록", "바름", over_budget)
     _say("지문", "없음")
-    _say("그림", "그림 없음", trouble)
-    return 0
+    _say("그림", drawing, details)
+    return 1 if drawing == "견주지 못함" else 0
 
 
 if __name__ == "__main__":
