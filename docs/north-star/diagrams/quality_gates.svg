@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg data-devbrew-source="11a1692d17429b13" width="1104" height="576" viewBox="0 0 1104 576" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="quality_gates-title quality_gates-desc" id="quality_gates-root">
+<svg width="1104" height="576" data-devbrew-source="fd05ecb336ea7a02" viewBox="0 0 1104 576" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="quality_gates-title quality_gates-desc" id="quality_gates-root">
 <title id="quality_gates-title">quality-gates 의 안쪽</title>
 <desc id="quality_gates-desc">코드 파이프라인과 문서 비평이 각각 부르는 단계와, 둘이 함께 쓰는 네 단계를 보인다.</desc>
 <defs>
@@ -9,7 +9,7 @@
 }</style><marker id="quality_gates-quality_gates-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker></defs>
 <rect width="100%" height="100%" fill="#f5f5f5"/>
 <g data-part="title">
-  <text x="40" y="32" font-family="'Geist Mono', 'Noto Sans KR', 'Apple SD Gothic Neo', ui-monospace, monospace" font-size="10" font-weight="500" letter-spacing="1" fill="#4f5d75">ARCHITECTURE · 441c852</text>
+  <text x="40" y="32" font-family="'Geist Mono', 'Noto Sans KR', 'Apple SD Gothic Neo', ui-monospace, monospace" font-size="10" font-weight="500" letter-spacing="1" fill="#4f5d75">ARCHITECTURE · db4400f</text>
   <text x="40" y="64" font-family="'Instrument Serif', 'Noto Serif KR', 'AppleMyungjo', serif" font-size="28" fill="#2d3142">quality-gates 의 안쪽</text>
 </g>
 <g data-from="pipeline" data-to="difftest" data-state="built">
@@ -75,7 +75,7 @@
 <g data-object-id="e2e" data-state="built">
   <rect data-part="border" x="40" y="268" width="168" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
   <text data-part="name" x="124" y="302" text-anchor="middle" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="14" font-weight="600" fill="#2d3142">앱 걷기</text>
-  <text data-part="stack" x="124" y="322" text-anchor="middle" font-family="'Geist Mono', 'Noto Sans KR', 'Apple SD Gothic Neo', ui-monospace, monospace" font-size="10" fill="#4f5d75">Bash</text>
+  <text data-part="stack" x="124" y="322" text-anchor="middle" font-family="'Geist Mono', 'Noto Sans KR', 'Apple SD Gothic Neo', ui-monospace, monospace" font-size="10" fill="#4f5d75">Bash, Python</text>
 </g>
 <g data-object-id="publish" data-state="built">
   <rect data-part="border" x="40" y="372" width="168" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
@@ -85,7 +85,7 @@
 <g data-object-id="setup" data-state="built">
   <rect data-part="border" x="624" y="112" width="176" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
   <text data-part="name" x="712" y="146" text-anchor="middle" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="14" font-weight="600" fill="#2d3142">준비와 범위</text>
-  <text data-part="stack" x="712" y="166" text-anchor="middle" font-family="'Geist Mono', 'Noto Sans KR', 'Apple SD Gothic Neo', ui-monospace, monospace" font-size="10" fill="#4f5d75">Bash, Python</text>
+  <text data-part="stack" x="712" y="166" text-anchor="middle" font-family="'Geist Mono', 'Noto Sans KR', 'Apple SD Gothic Neo', ui-monospace, monospace" font-size="10" fill="#4f5d75">Bash, Python, gh</text>
 </g>
 <g data-object-id="reviewers" data-state="built">
   <rect data-part="border" x="624" y="216" width="176" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
@@ -110,7 +110,7 @@
 <g data-object-id="critique" data-state="built">
   <rect data-part="border" x="936" y="112" width="128" height="384" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
   <text data-part="name" x="1000" y="302" text-anchor="middle" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="14" font-weight="600" fill="#2d3142">문서 비평</text>
-  <text data-part="stack" x="1000" y="322" text-anchor="middle" font-family="'Geist Mono', 'Noto Sans KR', 'Apple SD Gothic Neo', ui-monospace, monospace" font-size="10" fill="#4f5d75">Claude Code skill</text>
+  <text data-part="stack" x="1000" y="322" text-anchor="middle" font-family="'Geist Mono', 'Noto Sans KR', 'Apple SD Gothic Neo', ui-monospace, monospace" font-size="10" fill="#4f5d75"><tspan x="1000">Claude Code skill,</tspan> <tspan x="1000" dy="16">Bash, Python</tspan></text>
 </g>
 <g data-part="legend">
   <path d="M 40,524 H 1064" fill="none" stroke="#2d3142" stroke-opacity="0.12"/>
