@@ -110,7 +110,7 @@ def find_unfinished(cwd: str, session: str) -> tuple[list[tuple[str, str, str]],
             # run_publish.sh 는 결과 파일에 게시 절을 쓰면 게시 · 건너뜀 · 실패를 가리지 않고 이 파일을 남긴다.
             # 결과 파일 안의 `## 게시` 글자는 리뷰어가 낸 글일 수 있어 보지 않는다
             if not _is_there(os.path.join(folder, "publish-at.txt"), stat.S_ISREG):
-                found.append((QG, result, "판정은 있는데 게시 기록(publish-at.txt)이 없다"))
+                found.append((QG, result, "`## 판정` 줄은 있는데 게시 기록(publish-at.txt)이 없다"))
         # 비평도 result.md 뼈대를 만든다. 비평 폴더가 있으면 뼈대만으로는 qg 가 돌았는지 모른다
         elif not has_critique or any(QG_ONLY.fullmatch(name) for name in os.listdir(folder)):
             found.append((QG, result, "판정이 없다"))
