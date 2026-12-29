@@ -329,6 +329,27 @@ class Statements(unittest.TestCase):
                 self.assertIn(line, texts)
                 self.assertEqual(len(problems), 1)
 
+    def test_intent_record_with_leading_summary(self):
+        """맨 앞의 요약 하나는 모델의 글이다 — 하신 말로 싣지 않고, 나머지는 요약이 없는 기록과 똑같이 읽는다."""
+        old = record([("질문1", "추천 수락"), ("질문2", "직접 말함")], "1은 yes\n2는 스킬만")
+        summary = "## 요약\n이 절은 모델이 쓴 것이고 사용자의 말이 아니다.\n- 할 일: 스킬 줄이기\n- 끝나는 조건: 절반\n\n"
+        new = old.replace("## 원문", summary + "## 원문")
+        self.assertEqual(self.rows(loaded("최초 요청", new)), self.rows(loaded("최초 요청", old)))
+
+    def test_intent_record_with_misplaced_summary(self):
+        """요약이 둘이거나 뒤에 있으면 어느 절이 모델의 글인지 믿을 수 없다 — 모두 표시한다."""
+        text = record([("질문1", "추천 수락")], "yes")
+        summary = "## 요약\n- 할 일: 스킬 줄이기\n\n"
+        cases = {"둘": text.replace("## 원문", summary * 2 + "## 원문"), "원문 뒤": text.replace("## 문답", summary + "## 문답"),
+                 "맨 뒤": text + "\n\n" + summary}
+        for name, broken in cases.items():
+            with self.subTest(name):
+                rows, problems = M.statement_rows(section(loaded("최초 요청", broken)), "E2.md")
+                self.assertEqual({r.mark for r in rows}, {M.WHO_UNKNOWN})
+                self.assertIn("스킬이 너무 크다", [r.text for r in rows])
+                self.assertEqual(len(problems), 1)
+                self.assertIn("## 요약", problems[0])
+
     def test_intent_record_without_answer_block(self):
         text = record([("질문1", "추천 수락")], "yes").replace("받은 답:\n~~~\nyes\n~~~\n", "")
         rows, problems = M.statement_rows(section(loaded("최초 요청", text)), "E2.md")
