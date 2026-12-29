@@ -346,7 +346,7 @@ def frontmatter_scalars(path) -> dict | None:
 
 
 FINISHED_KEY = "finished"
-_FINISHED = re.compile(re.escape(FINISHED_KEY) + r"[ \t]*:(?P<value>.*?)(?P<note>[ \t]+#.*)?")
+_FINISHED = re.compile(re.escape(FINISHED_KEY) + r"[ \t]*:")
 
 
 def head_lines(text: str) -> tuple[list[tuple[int, str]], int | None]:
@@ -368,13 +368,25 @@ def head_lines(text: str) -> tuple[list[tuple[int, str]], int | None]:
     return lines, None
 
 
+def _split_note(rest: str) -> tuple[str, str]:
+    """(값, 그 뒤의 빈칸부터 줄 끝까지의 설명) — 설명은 빈칸 · 탭 바로 뒤의 첫 `#` 이 연다. 남이 커밋한 긴 줄도 한 번만 훑는다."""
+    at = rest.find("#")
+    while at >= 0:
+        if rest[max(at - 1, 0)] in " \t":
+            value = rest[:at].rstrip(" \t")
+            return value, rest[len(value):]
+        at = rest.find("#", at + 1)
+    return rest, ""
+
+
 def finished_lines(text: str) -> list[tuple[int, str, str, str]]:
     """머리의 `finished` 줄마다 (시작 자리, 줄, 값, 값 뒤의 `#` 설명)."""
     out = []
     for at, line in head_lines(text)[0]:
-        m = _FINISHED.fullmatch(line)
+        m = _FINISHED.match(line)
         if m:
-            out.append((at, line, m.group("value").strip().strip('"').strip("'"), m.group("note") or ""))
+            value, note = _split_note(line[m.end():])
+            out.append((at, line, value.strip().strip('"').strip("'"), note))
     return out
 
 

@@ -1,6 +1,7 @@
 """R7 §1-4 · §1-7 · §2-5 — interview_state.py (AC3 · AC4 · AC11 · AC12 의 스크립트 쪽)."""
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -940,6 +941,21 @@ class FinishedTest(Base):
         self.assertEqual(finished_value(state.read_text(encoding="utf-8")), "yes")
         self.assertEqual([o.read_text(encoding="utf-8") for o in others], ["남의 것"] * 2)
         self.assertEqual(sorted(os.listdir(str(state.parent))), names)
+
+    def test_long_line_is_read_in_linear_time(self):
+        """남이 커밋한 긴 줄에서 멈추지 않는다. 정규식 안에서는 시한이 듣지 않아 따로 띄운 프로세스를 시간으로 끊는다."""
+        n = 1 << 16
+        cases = [(" " * n, None), (" " * n + "no", "no"), (" " * n + "x", None), ("a " * (n // 2), None),
+                 (" no" + " " * n + "x", None), (" no" + " #" * (n // 2), "no"), (" no" + "#" * n, None), (" yes" + " " * n + "# 설명", "yes")]
+        code = ("import json, sys; sys.path.insert(0, sys.argv[1]); from state_path import finished_value\n"
+                "print(json.dumps([finished_value(t) for t in json.load(sys.stdin)]))")
+        texts = ["---\nfinished:" + line + "\n---\n" for line, _want in cases] + ["---\nfinished" + " " * n + "x\n---\n"]
+        try:
+            done = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent)], input=json.dumps(texts), stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, universal_newlines=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            self.fail("64KB 한 줄을 30초 안에 읽지 못했다")
+        self.assertEqual(json.loads(done.stdout or "null"), [want for _line, want in cases] + [None], done.stderr)
 
     def test_unreadable_state_falls_back_to_the_brief(self):
         for brief in (True, False):
