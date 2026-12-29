@@ -18,6 +18,7 @@ if ! SKILL="$(reconstruct_skill_md "$SKILL_REAL")"; then
   exit 1
 fi
 trap 'rm -f "$SKILL"' EXIT
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 
 # 1. 다른 전제 각도(codex) prose present (body-unique anchor).
 if grep -qF '다른 전제 각도 — codex (사용 가능하면 부른다' "$SKILL"; then
@@ -64,7 +65,7 @@ done
 # 5. Negative: the removed pre-2.13.0 fallback structure must be GONE.
 c5_bad=0
 for stale in 'codex_manifest.codex_available == false' 'codex_manifest.codex_available == true'; do
-  if grep -qF "$stale" "$SKILL"; then
+  if grep -qF "$stale" "$SKILL" || grep -qF "$stale" <<< "$MOVED_TEXT"; then
     c5_bad=1
     no "5: stale pre-2.13.0 codex_manifest prose still present — '$stale'"
   fi

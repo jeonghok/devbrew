@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/*.md plugins/quality-gates/skills/*/references/*.md plugins/quality-gates/references/*.md
+# guards: plugins/quality-gates/skills/*.md plugins/quality-gates/skills/*/references/*.md plugins/quality-gates/references/*.md plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_heredoc_nonce.sh — qg 본문 · reference 의 here-doc 끝 표지는 스크립트가 낸 값을 쓴다(설계 §3 · AC9).
 #
 # 코퍼스는 열거하지 않고 git ls-files 로 도출한다. 케이스:
@@ -17,9 +17,9 @@ REPO="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 CORPUS="$(git -C "$REPO" ls-files 'plugins/quality-gates/skills/*.md' \
   'plugins/quality-gates/skills/*/references/*.md' 'plugins/quality-gates/references/*.md')"
 # test_guards_coverage_bidirectional.sh 가 읽는다 — 이 락이 여는 파일(리포 상대)을 낸다.
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$CORPUS"; exit 0; }
-. "$REPO/shared/tests/assert.sh"
 . "$SCRIPT_DIR/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$CORPUS"; moved_scripts; exit 0; }
+. "$REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 
@@ -156,6 +156,9 @@ case_model_picks_phrase_absent() {
   else no "model_picks_phrase_absent — 「고른 16진수」 가 $(grep -c . <<< "$bad")곳 남았다"
     sed 's/^/      /' <<< "$bad"
   fi
+  # 펜스에서 옮긴 스크립트의 here-doc 은 모델이 쓰지 않아 끝 표지 규칙에서 빼지만, 이 문장은 거기에도 없어야 한다
+  local sh_text; sh_text="$(moved_text)" || no "펜스에서 옮긴 스크립트를 읽지 못했다"
+  assert_not_contains "$sh_text" '고른 16진수' "model_picks_phrase_absent — 옮긴 스크립트에도 「고른 16진수」 문장이 없다"
 }
 
 # ── 변이: 임시 사본에서 검사기가 각 변이를 잡는지 본다(손대지 않은 사본이 양성 대조).

@@ -23,6 +23,8 @@ SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: �
 trap 'rm -f "$SKILL"' EXIT
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"   # 그 절차의 D1 · D2 · D5 펜스가 부른다
+MOVED="$(moved_scripts)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_F=(); for f in $MOVED; do MOVED_F+=("$REPO_ROOT/$f"); done   # 「없다」 를 보는 확인은 펜스에서 옮긴 스크립트마다도 본다
 
 assert_file_absent_ci() {  # 대소문자 무관 변형 — 공용 shared/tests/assert.sh 를 고치지 않으려
   # 로컬로 둔다. assert_file_absent 와 같은 모양에 -i 만 더한다.
@@ -42,7 +44,7 @@ case_old_surface_absent() {
   # 것이 바로 이 대소문자 구분이다 — 둘을 섞으면 락의 이빨이 아니라 락 자체가 무너진다.
   local tok f
   for tok in '(^|[^A-Za-z_])PASS([^A-Za-z_]|$)' '(^|[^A-Za-z_-])FAIL([^A-Za-z_:]|$)'; do
-    for f in "$SKILL" "$REF" "$AXIS"; do
+    for f in "$SKILL" "$REF" "${MOVED_F[@]}"; do
       assert_file_absent "$f" "$tok" "$(basename "$f") 에 '$tok' 이 없다"
     done
   done
@@ -57,14 +59,14 @@ case_old_surface_absent() {
              '(^|[^-A-Za-z])runtime gate' '(^|[^-A-Za-z])review gate' \
              'runtime-gate\.md' 'Tier [ABC]' 'ac_coverage' \
              'Runtime 게이트' 'Review 게이트'; do
-    for f in "$SKILL" "$REF" "$AXIS"; do
+    for f in "$SKILL" "$REF" "${MOVED_F[@]}"; do
       assert_file_absent_ci "$f" "$tok" "$(basename "$f") 에 '$tok' 이 없다(대소문자 무관)"
     done
   done
 
   # 옛 판정값 일곱은 낱말 경계로 다시 잰다 — 위 PASS/FAIL 정규식이 비켜 가는 `FAIL:` 꼴과
   # 한 번도 실재하지 않은 셋까지. 코퍼스에는 SKILL 이 읽게 하는 references/e2e.md 도 든다.
-  for f in "$SKILL" "$REF" "$AXIS" "$PLUGIN_ROOT/references/e2e.md"; do
+  for f in "$SKILL" "$REF" "${MOVED_F[@]}" "$PLUGIN_ROOT/references/e2e.md"; do
     assert_file_absent "$f" '\b(PASS|FAIL|SKIP_WITH_EVIDENCE|NEEDS_RESOLUTION|PARTIAL|INCONCLUSIVE|DEGRADED_VERDICT)\b' \
       "$(basename "$f") 에 옛 판정값 일곱이 낱말로 없다"
   done
@@ -112,7 +114,7 @@ case_pipeline_order() {
 
 case_no_gate_scope_question() {
   # AC1 — 게이트 범위를 묻는 질문이 없다. 두 파일의 본문 전체에서 본다.
-  assert_not_grep "$(cat "$SKILL" "$REF")" 'Gate scope|Runtime scope|Runtime resolve' "게이트 · 런타임 범위 질문이 없다"
+  assert_not_grep "$(cat "$SKILL" "$REF" "${MOVED_F[@]}")" 'Gate scope|Runtime scope|Runtime resolve' "게이트 · 런타임 범위 질문이 없다"
   assert_eq "$(grep -cF '낮춘 지적 가운데 되올릴 것을 고르게 한다' "$SKILL")" "1" "결정 도구는 낮춘 지적 게이트 하나가 남아 있다(양의 짝)"
 }
 
@@ -131,8 +133,8 @@ case_one_pass_flow() {
     "Step 4.5 의 고칠 목록 문단이 「코드를 고치지 않는다」 · 고친 뒤 다시 부름 · 세 절을 말한다(한 번)"
   assert_eq "$(grep -cE '고칠 목록이 `result\.md` 의 `## 고칠 목록` 에 있다는 것과, 고친 뒤 qg 를 다시 부른다' "$SKILL")" "1" \
     "끝의 안내(고칠 목록은 result.md 에 · 고친 뒤 다시 부른다)가 본문에 한 번 있다"
-  # 부재 — 본문 전체(`## e2e` 절 포함)에서 잰다.
-  body=$(cat "$SKILL")
+  # 부재 — 본문 전체(`## e2e` 절 포함)와 옮긴 스크립트에서 잰다.
+  body=$(cat "$SKILL" "${MOVED_F[@]}")
   assert_contains "$body" '## Final verdict' "전제: 부재 코퍼스가 e2e 뒤 절까지 담는다"
   for tok in 'Fix-loop' 'Max-iter' 'excluded.md' 'extra-iterations.md' 'classification.md' 'accepted with findings' \
              'aborted iter' '<iteration>' 'skipped: aborted' '멈추기' '고치고 다시 돌기' '한 번 더 돌기' '지금 판정으로 끝내기'; do

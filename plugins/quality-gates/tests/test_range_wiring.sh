@@ -144,10 +144,9 @@ case_text_locks() {
   # 보안 — head_is_end 로 갈라 체크아웃을 넘기던 지름길이 없다(펜스 본문 · SKILL 전체). 양성 짝은 case_review_tree 의 「리뷰 트리 펜스를 뽑았다」.
   assert_not_contains "$(printf '%s\n' "$P2B" | fence_with 'run_start.sh" review-tree')$(cat "$START")" 'head_is_end' "P2b 리뷰 트리 펜스와 그 스크립트: head_is_end 로 갈라지지 않는다"
   local f MOVED
-  MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 찾지 못했다"
+  MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 읽지 못했다"
   for f in "$SK" "$DT" $MOVED; do
     case "$f" in /*) ;; *) f="$PLUGIN_ROOT/scripts/${f##*/}" ;; esac
-    [ -s "$f" ] || no "읽을 글이 없다: ${f##*/}"
     assert_eq "$(grep -c 'review_tree: checkout' "$f")" "0" "$([ "$f" = "$SK" ] && echo '본문과 단계 파일' || echo "${f##*/}"): 지금 체크아웃을 리뷰 트리로 내는 갈래가 없다"
   done
   assert_contains "$P2B" '범위 모드는 늘 끝 커밋의 임시 트리를 하나 만들어 그 경로를 `project_dir` 로 쓴다 — 지금 체크아웃이 범위 끝이어도(`head_is_end: yes`) 그렇다.' "P2b: 체크아웃이 끝이어도 임시 트리(규칙 줄)"
@@ -164,7 +163,7 @@ case_text_locks() {
   local RMF; RMF="$(cat "$CLEAN")"
   assert_contains "$RMF" '리뷰 트리를 지우지 못했다' "지우기 실패 안내가 있다(양성 짝)"
   assert_not_contains "$RMF" '세션 정리가 회수' "Final verdict: 지우기 실패 안내가 세션 정리가 회수한다고 약속하지 않는다"
-  assert_not_contains "$(cat "$SK" "$RM" "$SF")" '오래된 세션 정리가 회수' "SKILL · README · state-file-format: 리뷰 트리를 세션 정리가 회수한다는 문장이 없다"
+  assert_not_contains "$(cat "$SK" "$RM" "$SF"; moved_text)" '오래된 세션 정리가 회수' "SKILL · README · state-file-format · 옮긴 스크립트: 리뷰 트리를 세션 정리가 회수한다는 문장이 없다"
   assert_not_contains "$RMF" 'git worktree remove --force' "Final verdict: 실패 안내가 강제로 지우는 명령을 권하지 않는다"
   assert_not_contains "$RMF" "--force \$(cat" "Final verdict: 실패 안내의 경로가 따옴표 없이 펼쳐지지 않는다"
 
@@ -202,8 +201,8 @@ case_text_locks() {
   local P2W; P2W="$(awk '/^\*\*P2b — /{f=1} /^\*\*리뷰 트리 /{f=0} f' "$SK")"
   assert_contains "$P2W" '앱을 걷지 않고' "P2b: 범위 모드는 앱을 걷지 않는다(양성 짝)"
   assert_contains "$P2W" 'PR 코멘트를 달지 않는다' "P2b: 범위 모드는 PR 코멘트를 달지 않는다(양성 짝)"
-  assert_not_contains "$(cat "$SK")" '범위 모드 갈래' "범위 모드의 끝내기 질문 갈래가 없다"
-  assert_not_contains "$P2W" '고치고 다시 돌지 않고' "P2b: 고치고 다시 돌지 않는다는 옛 갈래 안내가 없다"
+  assert_not_contains "$(cat "$SK"; moved_text)" '범위 모드 갈래' "범위 모드의 끝내기 질문 갈래가 없다"
+  assert_not_contains "$P2W$(cat "$START")" '고치고 다시 돌지 않고' "P2b: 고치고 다시 돌지 않는다는 옛 갈래 안내가 없다"
 
   local E2; E2="$(awk '/^## e2e$/{f=1;next} f&&/^\*\*E0/{exit} f' "$SK")"
   assert_contains "$E2" '범위 모드는 질문 없이 걷기를 건너뛰' "e2e: 범위 모드는 걷지 않는다"

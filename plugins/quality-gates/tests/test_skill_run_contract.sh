@@ -215,7 +215,7 @@ nrd="$(grep -c '^RD="\${TOP}/\.claude/quality-gates/<session-id>"$' "$SKILL")"
 unguarded="$(awk '/^RD="\$\{TOP\}\//{ if (prev !~ /^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$/) print NR } {prev=$0}' "$SKILL")"
 assert_eq "$unguarded" "" "M4: 모든 RD 대입 바로 앞 줄이 rev-parse 실패에 exit 1 하는 TOP 가드다"
 # 펜스에서 옮긴 스크립트도 같다 — 작업 트리 루트를 푸는 줄마다 rev-parse 실패에 exit 1 하는 가드가 붙는다. reviewer_models.sh 는 작업 트리를 쓰지 않아 그 줄이 없어도 된다.
-MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 찾지 못했다"
+MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 읽지 못했다"
 for moved in $MOVED; do
   moved="${moved##*/}"
   tops="$(grep -v '^[[:space:]]*#' "$QGP/scripts/$moved" | grep -F -- '--show-toplevel')"
@@ -334,7 +334,7 @@ FVF="$(awk '$0 == "<!-- final-verdict:begin -->" {on=1; next} $0 == "<!-- final-
 assert_contains "$FVF" '"$QG/scripts/run_verdict.sh" final --session "<session-id>" <<' "F: 판정 펜스가 판정 스크립트의 최종 갈래를 부른다"
 assert_contains "$(cat "$QGP/scripts/run_verdict.sh")" 'ARGS=(--line "${R_ARGS[@]}" "${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}")' \
   "F: verdict.py 에 네 결과 줄의 배열을 넘긴다(제외 · 반복 번호 자리 없음)"
-assert_not_grep "$FV" '--(blocking|optional|new-failures|excluded)[ =]+"?<' "F: 판정 줄 숫자 자리에 자리표시(<N>)가 없다 — 숫자는 결과 줄에서 온다(R24)"
+assert_not_grep "$FV$(cat "$QGP/scripts/run_verdict.sh")" '--(blocking|optional|new-failures|excluded)[ =]+"?<' "F: 판정 줄 숫자 자리에 자리표시(<N>)가 없다 — 숫자는 결과 줄에서 온다(R24)"
 assert_not_grep "$FV$(cat "$QGP/scripts/run_verdict.sh")" ':-0\}' "F: 결측을 0 으로 채우는 셸 기본값이 없다 (V8 · 최종 리뷰 I3)"
 assert_not_contains "$FVF$(cat "$QGP/scripts/run_verdict.sh")" 'N_BLOCK=' "F: 합성 출력에서 숫자를 다시 뽑던 옛 줄이 없다"
 

@@ -11,6 +11,7 @@ ROOT="$(cd -- "$PLUGIN_ROOT/../.." && pwd)"
 BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 . "$SCRIPT_DIR/lib/reconstruct-skill.sh"
 SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 trap 'rm -f "$SKILL"' EXIT
 REF="$PLUGIN_ROOT/references/e2e.md"
 STATE_FMT="$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md"
@@ -191,7 +192,7 @@ case_final_verdict_goes_through_verdict_py_with_e2e() {
     "두 갈래가 정해진 값과 범위 줄만 verdict.py 에 넘긴다 — 걷지 않은 실행의 e2e 칸은 안 함"
   assert_contains "$s" '판정값 · 사유 · 우선순위는 `verdict.py` 가 정하고, 판정 인자는 결과 줄의 글자 그대로다 (V1 · R24).' \
     "V1 · R24: 첫 문단이 새 뜻을 말한다"
-  assert_not_contains "$s" 'you do not retype the verdict, the counts' "옛 「(V1 · R24)」 문장이 없다"
+  assert_not_contains "$s"$'\n'"$MOVED_TEXT" 'you do not retype the verdict, the counts' "옛 「(V1 · R24)」 문장이 없다"
 }
 
 case_K2_result_records_e2e_after_differential() {
@@ -299,7 +300,7 @@ case_AC28_e2e_scenarios_are_multi_select() {
   assert_contains "$e6" '시나리오가 여럿이면 e2e 단계가 e2e 칸을 정한 걷기를 정하고,' "E6: 여러 시나리오의 「사람이 뒤집음」은 e2e.md §6 이 정한다"
   assert_contains "$e6" '그 걷기가 마지막 걷기 대신 쓰인다.' "E6: 칸을 정한 걷기가 마지막 걷기 대신 쓰인다"
   assert_contains "$e6" '앞 걷기(`e2e-flip.md` 의 앞 줄)의 뒤집기는 세지 않는다' "E6: 앞 걷기의 뒤집기는 세지 않는다"
-  assert_not_contains "$(section "$SKILL" "## Final verdict")" 'e2e-flip.md` 의 앞 줄' "Final verdict 에 뒤집기 규칙의 사본이 남지 않았다"
+  assert_not_contains "$(section "$SKILL" "## Final verdict"; printf '%s\n' "$MOVED_TEXT")" 'e2e-flip.md` 의 앞 줄' "Final verdict 에 뒤집기 규칙의 사본이 남지 않았다"
   # e2e 단계의 갈래 · 질문의 답이 `## Final verdict` 로 가는 문장은 모두 E6 을 거친다(E6 을 건너뛰면 판정 펜스가 e2e 줄 없이 멈춘다).
   local pre all via
   pre="$s"

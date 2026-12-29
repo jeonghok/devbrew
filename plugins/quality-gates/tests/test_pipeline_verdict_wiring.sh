@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/differential_axis.sh
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py plugins/quality-gates/scripts/angles.py plugins/quality-gates/tests/lib/recritic_fixture.sh plugins/quality-gates/scripts/diff-test-results.py plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_pipeline_verdict_wiring.sh — 판정 상시 배선.
 #
 # 합성기 쪽 총 함수는 test_verdict_vocabulary.sh · test_angle_coverage.sh 가 잰다. 이 락은
@@ -14,14 +14,14 @@ set -u
   plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/verdict.py \
   plugins/quality-gates/scripts/angles.py \
   plugins/quality-gates/tests/lib/recritic_fixture.sh \
-  plugins/quality-gates/scripts/diff-test-results.py \
-  plugins/quality-gates/scripts/run_verdict.sh plugins/quality-gates/scripts/differential_axis.sh; exit 0; }
+  plugins/quality-gates/scripts/diff-test-results.py; moved_scripts; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 . "$SCRIPT_DIR/lib/recritic_fixture.sh"
 BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 trap 'rm -f "$SKILL"' EXIT
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
@@ -394,7 +394,7 @@ case_recritic_findings_stamp_agent_and_drop_confidence() {
   body="$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### /{exit} f' "$SKILL")"
   assert_grep "$body" 'never trust an `agent:` a reviewer wrote' "Step 3.5 가 agent 를 직접 찍으라고 말한다"
   assert_grep "$body" 'Do not copy a `confidence:` field' "Step 3.5 가 confidence 를 옮기지 말라고 말한다"
-  assert_not_grep "$(cat "$SKILL")" '리뷰어가 낸 값을 그대로 옮긴다' "옛 confidence 보존 지시가 없다"
+  assert_not_grep "$(cat "$SKILL")"$'\n'"$MOVED_TEXT" '리뷰어가 낸 값을 그대로 옮긴다' "옛 confidence 보존 지시가 없다"
 }
 
 

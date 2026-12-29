@@ -14,6 +14,7 @@ ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 . "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
 SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 PUBLISH="$PLUGIN_ROOT/scripts/run_publish.sh"
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/qg-pubwire.XXXXXX")" || { echo "mktemp 실패"; exit 1; }
@@ -406,9 +407,9 @@ case_fresh_files() {
 # ── refusal_sentence_absent · 생명주기 2 문장 ──────────────────────────────────────
 PUB_BODY="$(awk '/^## Publish$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
 [ -n "$PUB_BODY" ] && ok "게시 절을 뽑았다" || no "게시 절이 비었다"
-assert_not_contains "$(cat "$SKILL")" "이 실행은 이미 게시 단계를 돌았다" "refusal_sentence_absent: SKILL 에 거절 줄이 없다"
-assert_not_contains "$PUB_BODY" "한 번만 돈다" "refusal_sentence_absent: 게시 절에 「한 번만 돈다」 가 없다"
-assert_not_contains "$PUB_BODY" "다시 돌리면 펜스가 거절한다" "refusal_sentence_absent: 게시 절에 「다시 돌리면 펜스가 거절한다」 가 없다"
+assert_not_contains "$(cat "$SKILL"; printf '%s\n' "$MOVED_TEXT")" "이 실행은 이미 게시 단계를 돌았다" "refusal_sentence_absent: SKILL 에 거절 줄이 없다"
+assert_not_contains "$PUB_BODY$(cat "$PUBLISH")" "한 번만 돈다" "refusal_sentence_absent: 게시 절에 「한 번만 돈다」 가 없다"
+assert_not_contains "$PUB_BODY$(cat "$PUBLISH")" "다시 돌리면 펜스가 거절한다" "refusal_sentence_absent: 게시 절에 「다시 돌리면 펜스가 거절한다」 가 없다"
 assert_contains "$PUB_BODY" "다시 돌리면 펜스가 그 절을" "refusal_sentence_absent 양의 짝: 게시 절이 다시 돌리면 절을 바꿔 쓴다고 말한다"
 assert_contains "$PUB_BODY" "already-posted" "게시 절: skipped: 사유 목록에 already-posted"
 assert_contains "$PUB_BODY" "> [quality-gates] 이미 단 댓글을 확인하지 못했다(" "게시 절: 확인 못함 줄을 보인다고 말한다"

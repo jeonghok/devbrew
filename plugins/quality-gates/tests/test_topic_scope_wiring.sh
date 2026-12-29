@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/scope_tuple.py
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/scope_tuple.py plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_topic_scope_wiring.sh — 토픽 스코프 배선 (설계 §6.2 · §6.4.1, AC3–AC7 · AC15 · AC16).
 #
 # 오케스트레이터 산문이 스크립트 산출물을 «실제로» 흘리는가를 잰다. 각 사실은 그것이 적힌
@@ -8,12 +8,13 @@
 set -u
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/reconstruct-skill.sh"
 [ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' \
-  plugins/quality-gates/scripts/scope_tuple.py; exit 0; }
+  plugins/quality-gates/scripts/scope_tuple.py; moved_scripts; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 trap 'rm -f "$SKILL"' EXIT
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 export PYTHONDONTWRITEBYTECODE=1
@@ -187,6 +188,7 @@ case_step1_writes_scope_file() {
   local stale
   stale=$(grep -hF '".claude/quality-gates/<session-id>/topic-scope.txt"' "$SKILL" "$REF")
   assert_eq "$(printf '%s' "$stale" | grep -c .)" "0" "SKILL · 레퍼런스에 cwd 상대 스코프 파일 경로(\".claude/…/topic-scope.txt\")가 남지 않는다"
+  assert_not_grep "$MOVED_TEXT" '"\.claude/quality-gates/' "옮긴 스크립트가 세션 폴더를 cwd 상대 경로로 부르지 않는다 — 리포 루트에서 정한다"
   assert_eq "$(grep -cF '"$(git rev-parse --show-toplevel)/.claude/quality-gates/<session-id>/topic-scope.txt"' "$SKILL")" "3" \
     "SKILL 의 세 자리(1a · override 정리 · Step 4 --scope)가 리포 루트 경로를 쓴다(부재 락의 양의 짝 — 1c 가 넘기는 자리는 case_topic_diff_comes_from_review_diff 가 잰다)"
 }
@@ -212,8 +214,8 @@ case_topic_diff_comes_from_review_diff() {
   [ -n "$fence" ] && ok "1c 펜스(review-diff.sh 를 부르는 bash 펜스)를 찾았다" || no "1c 펜스가 없다"
   assert_grep "$fence" '^[[:space:]]*TOP="\$\(git rev-parse --show-toplevel\)"' "1c 펜스가 TOP 을 리포 최상위에서 얻는다"
   assert_grep "$fence" '^[[:space:]]*RD="\$\{TOP\}/\.claude/quality-gates/<session-id>"$' "1c 펜스의 RD 가 리포 루트 세션 폴더다 — 1a 가 쓴 스코프 파일과 같은 자리"
-  assert_eq "$(grep -cF 'git diff --name-only "$b" "$t"' "$SKILL")" "0" "boundary · tree 로 파일 집합을 손으로 뽑던 줄이 없다"
-  assert_eq "$(grep -cF 'git diff "$b" "$t"' "$SKILL")" "0" "boundary · tree 로 diff 를 손으로 뽑던 문장이 없다"
+  assert_eq "$(cat "$SKILL" - <<< "$MOVED_TEXT" | grep -cF 'git diff --name-only "$b" "$t"')" "0" "boundary · tree 로 파일 집합을 손으로 뽑던 줄이 없다"
+  assert_eq "$(cat "$SKILL" - <<< "$MOVED_TEXT" | grep -cF 'git diff "$b" "$t"')" "0" "boundary · tree 로 diff 를 손으로 뽑던 문장이 없다"
 }
 
 case_step4_row_carries_scope() {
@@ -243,7 +245,7 @@ case_filtered_diff_is_review_diff_file() {
     "1c 의 정의 — 리뷰어가 받는 diff 는 \$RD/review-i1.diff 다(한 줄)"
   assert_eq "$(printf '%s\n' "$defs" | grep -cE 'quality-gates/<session-id>/review-i1\.diff.*Step 1c wrote in this run')" "1" \
     "Step 3 의 정의 — 이번 실행에 Step 1c 가 세션 폴더에 쓴 review-i1.diff 다(한 줄)"
-  assert_not_grep "$all" 'MERGE_BASE|git (diff|show|log|format-patch)' \
+  assert_not_grep "$all"$'\n'"$(grep -E 'FILTERED_DIFF([^_]|$)' <<< "$MOVED_TEXT")" 'MERGE_BASE|git (diff|show|log|format-patch)' \
     "FILTERED_DIFF 를 말하는 줄이 손으로 짠 git diff · git show · git log -p · session 베이스라인을 쓰지 않는다"
 }
 

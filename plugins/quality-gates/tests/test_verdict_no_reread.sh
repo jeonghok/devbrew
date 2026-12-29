@@ -16,6 +16,7 @@ export PYTHONDONTWRITEBYTECODE=1
 BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 . "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
 SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 REF="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
 README="$PLUGIN_ROOT/README.md"
 V="$PLUGIN_ROOT/scripts/verdict.py"
@@ -684,8 +685,8 @@ case_differential_line_producers() {
   assert_eq "$(grep -cxF -- '- R24 판정 인자는 숫자를 만든 직후의 펜스가 낸 줄(`qg-verdict-args:`)의 글자 그대로다 — 모델은 숫자를 고르거나 옮겨 적지 않고 그 줄을 판정 펜스에 붙인다.' "$REF")" "1" \
     "R24: 새 문장이 지킬 것 목록에 줄 전체로 한 번 있다"
   # 옛 두 문장은 따옴표를 끊어 둔다 — 금지 문장 grep 이 이 락 자신을 세지 않는다(런타임 값은 이어진 문장이다).
-  assert_eq "$(grep -c '판정은 기계 출력을 직접'' 읽고' "$REF" "$SKILL" | awk -F: '{s+=$NF} END{print s+0}')" "0" "R24: 옛 R24 문장(판정이 기계 출력을 읽는다는 뜻)이 절차 · SKILL 에 없다"
-  assert_eq "$(grep -c '사본을 직접'' 읽어 정한다' "$REF" "$SKILL" | awk -F: '{s+=$NF} END{print s+0}')" "0" "R24: 옛 D7 문장(verdict.py 가 사본을 읽어 판정한다는 뜻)이 절차 · SKILL 에 없다"
+  assert_eq "$(cat "$REF" "$SKILL" - <<< "$MOVED_TEXT" | grep -c '판정은 기계 출력을 직접'' 읽고')" "0" "R24: 옛 R24 문장(판정이 기계 출력을 읽는다는 뜻)이 절차 · SKILL 에 없다"
+  assert_eq "$(cat "$REF" "$SKILL" - <<< "$MOVED_TEXT" | grep -c '사본을 직접'' 읽어 정한다')" "0" "R24: 옛 D7 문장(verdict.py 가 사본을 읽어 판정한다는 뜻)이 절차 · SKILL 에 없다"
 }
 
 case_scope_e2e_producers() {

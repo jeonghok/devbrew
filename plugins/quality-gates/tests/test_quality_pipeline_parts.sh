@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/references/e2e.md
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/references/e2e.md plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 #
 # quality-pipeline 의 본문과 단계 파일이 하나로 이어지는가.
 #
 # 막는 실패: 단계 파일이 되붙인 글에서 빠져 「이 글이 없다」 를 보는 테스트가 빈 곳을 본다 · 압축돼 앞 20,000자만 남은
 # 본문에 할 일 · 안전 규칙 · 끄기 변수 · Read 줄 · 정리가 없다 · 끄기 변수를 보기 전에 단계 파일을 읽는다 · 단계 파일 하나만
 # 다시 읽어서는 무엇을 들고 어디서 이을지 모른다 · 안전 규칙이나 압축된 뒤에 할 일이 하나 빠지거나 다른 것으로 바뀐다 ·
-# 링크가 다른 파일의 제목을 가리킨다 · codex 답을 옮기는 칸 · 실패 조건 · 배너를 두 단계 파일 가운데 하나에서만 고친다.
+# 링크가 다른 파일의 제목을 가리킨다 · codex 답을 옮기는 칸 · 실패 조건 · 배너를 두 단계 파일 가운데 하나에서만 고친다 ·
+# 펜스에서 옮긴 스크립트가 없어지거나 이름이 바뀌거나 읽히지 않는데 「이 글이 없다」 가 통과한다.
 #
 # 케이스: all_parts_in · part_added · part_removed · read_line_removed · read_line_added · read_line_in_part ·
-#   front_part · switch_before_read · part_heads · rules · anchors · codex_text_twice
+#   front_part · switch_before_read · part_heads · rules · anchors · codex_text_twice · moved_scripts_named
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -20,6 +21,7 @@ SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf 'plugins/quality-gates/%s\n' skills/quality-pipeline/SKILL.md "${RECONSTRUCT_PARTS[@]}"
+  moved_scripts
   exit 0
 fi
 
@@ -191,14 +193,15 @@ def anchors(*paths):
 
 
 def codex_twice(root):
-    # reviewers.md 와 judgment.md 가 같은 글을 한 벌씩 싣는다 — 들여쓰기와 줄바꿈만 다를 수 있다
+    # reviewers.md 와 judgment.md 가 같은 글을 한 벌씩 싣는다 — 들여쓰기와 줄바꿈만 다를 수 있다.
+    # 배너는 글이 아니라 자리로 찾는다: 실패 조건 뒤 같은 절에서 처음 나오는 인용 줄이다.
     found = []
     for name in ("reviewers", "judgment"):
         text = "\n".join(l.strip() for l in lines_of(f"{root}/skills/quality-pipeline/references/{name}.md"))
         found.append([[" ".join(hit.split()) for hit in re.findall(rx, text, re.S)] for rx in (
             r"`findings:` 목록과 [^\n]*\n\n(?:- [^\n]*\n)+",
             r"판결이 `FAILED` 거나.*?그대로 간다\.",
-            r"> `\[quality-gates\] codex 리뷰 없음[^\n]*")])
+            r"판결이 `FAILED` 거나(?:(?!\n#).)*?\n(> [^\n]*)")])
     for what_it_is, a, b in zip(("옮기는 칸", "실패 조건", "배너"), *found):
         say(f"codex {what_it_is}", "" if len(a) == 1 and a == b else f"reviewers.md {a} · judgment.md {b}")
 
@@ -308,6 +311,27 @@ case_anchors() {
   printf '# 제목\n\n[없음](#final-verdict)\n' > "$T/broken.md"; look anchors "$T/broken.md"
   assert_grep "$GOT" '^broken.md #final-verdict.NO ' "anchors: 다른 파일의 제목을 가리키는 링크를 잡는다(양성 대조)"
 }
+# 옮긴 스크립트의 목록 — 하나씩 없애고 이름을 바꾸고 읽지 못하게 한 사본에서 도우미가 그 이름을 대고 실패하는가
+case_moved_scripts_named() {
+  local d="$T/moved" n out want; mkdir -p "$d/tests" && cp -R "$SCRIPT_DIR/lib" "$d/tests/lib" && mkdir "$d/scripts" || { no "사본을 만들지 못했다"; return; }
+  moved() { out="$(bash -c '. "$1" && moved_text > /dev/null' _ "$d/tests/lib/reconstruct-skill.sh" 2>&1)" && out="rc 0 $out"; }
+  want="$(moved_scripts)"; for n in $want; do cp "$REPO/$n" "$d/scripts/"; done
+  moved; assert_eq "$out" "rc 0 " "moved_scripts_named: 손대지 않은 사본은 통과한다"
+  for n in run_start run_verdict run_record run_cleanup run_publish review_slots reviewer_models differential_axis; do
+    mv "$d/scripts/$n.sh" "$d/scripts/other_$n.sh"; moved
+    assert_contains "$out" "읽지 못한다: scripts/$n.sh" "moved_scripts_named: ${n}.sh 의 이름을 바꿨다 → 잡는다"
+    : > "$d/scripts/$n.sh"; moved
+    assert_contains "$out" "읽지 못한다: scripts/$n.sh" "moved_scripts_named: ${n}.sh 가 비었다 → 잡는다"
+    mv "$d/scripts/other_$n.sh" "$d/scripts/$n.sh"
+  done
+  if [ "$(id -u)" = 0 ]; then echo "  SKIP: moved_scripts_named 읽지 못함 — root 는 권한과 상관없이 읽는다"
+  else
+    chmod 000 "$d/scripts/run_publish.sh"; moved; chmod 644 "$d/scripts/run_publish.sh"
+    assert_contains "$out" "읽지 못한다: scripts/run_publish.sh" "moved_scripts_named: 읽을 수 없는 스크립트를 잡는다"
+  fi
+  echo x > "$d/scripts/run_new.sh"
+  assert_contains "$(. "$d/tests/lib/reconstruct-skill.sh"; moved_scripts)" "scripts/run_new.sh" "moved_scripts_named: 새 run_*.sh 는 저절로 든다"
+}
 case_codex_text_twice() {
   look codex_twice "$PLUGIN_ROOT"
   all_ok 3 "codex_text_twice: codex 답을 옮기는 칸 · 실패 조건 · 배너가 reviewers.md 와 judgment.md 에서 같다"
@@ -317,9 +341,15 @@ case_codex_text_twice() {
   caught "codex 옮기는 칸" "codex_text_twice: reviewers.md 의 칸 하나를 지웠다"
   fresh; edited 0 '/판결이 `FAILED` 거나/{sub(/파일이 없거나 /, "")} 1' "$CP/judgment.md"; look codex_twice "$C"
   caught "codex 실패 조건" "codex_text_twice: judgment.md 의 실패 조건 하나를 뺐다"
-  fresh; edited 0 '/^> `.*codex 리뷰 없음/{sub(/없었다/, "있었다")} 1' "$CP/reviewers.md"; look codex_twice "$C"
-  caught "codex 배너" "codex_text_twice: reviewers.md 의 배너를 뒤집었다"
-  fresh; edited 1 '!/^ *> `.*codex 리뷰 없음/' "$CP/judgment.md"; edited 1 '!/^ *> `.*codex 리뷰 없음/' "$CP/reviewers.md"; look codex_twice "$C"
+  # 배너 — 실패 조건 뒤 처음 나오는 인용 줄. 글은 두 파일에서 함께 바꾸면 된다.
+  local at='/판결이 `FAILED` 거나/{f=1} f && /^ *> /{f=0; ' f
+  for f in reviewers judgment; do
+    fresh; edited 0 "$at"'sub(/> .*/, "> 새 배너")} 1' "$CP/$f.md"; look codex_twice "$C"
+    caught "codex 배너" "codex_text_twice: $f.md 의 배너만 바꿨다"
+  done
+  fresh; for f in reviewers judgment; do edited 0 "$at"'sub(/> .*/, "> 새 배너")} 1' "$CP/$f.md"; done; look codex_twice "$C"
+  all_ok 3 "codex_text_twice: 두 파일의 배너를 같은 새 글로 바꾸면 통과한다"
+  fresh; for f in reviewers judgment; do edited 1 "$at"'next} 1' "$CP/$f.md"; done; look codex_twice "$C"
   caught "codex 배너" "codex_text_twice: 두 파일에서 배너를 함께 지웠다"
 }
 
@@ -335,4 +365,5 @@ case_part_heads
 case_rules
 case_anchors
 case_codex_text_twice
+case_moved_scripts_named
 finish

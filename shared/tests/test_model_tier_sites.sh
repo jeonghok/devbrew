@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/** plugins/spec-distill/references/** plugins/quality-gates/skills/** plugins/quality-gates/references/** plugins/quality-gates/README.md plugins/quality-gates/scripts/reviewer_models.sh docs/plugin-authoring.md shared/tests/model-tier-sites.tsv shared/settings/*.py
+# guards: plugins/spec-distill/skills/** plugins/spec-distill/references/** plugins/quality-gates/skills/** plugins/quality-gates/references/** plugins/quality-gates/README.md plugins/quality-gates/scripts/*.sh docs/plugin-authoring.md shared/tests/model-tier-sites.tsv shared/settings/*.py
 # dispatch 자리마다 등급 모듈이 낸 모델 · 추론 강도를 싣는지 잰다(설계
 # docs/superpowers/specs/2026-12-06-model-routing-design.md §5 · §7).
 #
@@ -39,7 +39,7 @@ scan_files() {
 }
 if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일
   scan_files
-  printf '%s\n' plugins/quality-gates/README.md plugins/quality-gates/scripts/reviewer_models.sh docs/plugin-authoring.md shared/tests/model-tier-sites.tsv
+  printf '%s\n' plugins/quality-gates/README.md plugins/quality-gates/scripts/*.sh docs/plugin-authoring.md shared/tests/model-tier-sites.tsv
   for f in model_tier repo_defaults legacy_names roadmap_model section6 brief_body team_layout plugin_tag; do echo "shared/settings/$f.py"; done
   exit 0
 fi
@@ -344,8 +344,9 @@ assert_contains "$(cat "$TMPD/out.txt")" "「[모델 등급] 」 가 없다" "�
 
 # 9) qg 자리 — 보안 리뷰어 펜스의 effort 줄을 지운 사본
 qg_file="plugins/quality-gates/skills/quality-pipeline/references/reviewers.md"
-# 없음 확인은 본문과 단계 파일 전부에서 본다.
-qg_all() { cat plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/*.md; }
+# 없음 확인은 본문과 단계 파일, 그 펜스가 부르는 셸 스크립트 전부에서 본다.
+qg_all() { cat plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/*.md plugins/quality-gates/scripts/*.sh; }
+QG_ALL="$(qg_all)" || no "quality-pipeline 의 글이나 셸 스크립트를 다 읽지 못했다"
 mutate "$qg_file" "quality-gates:security-reviewer" no-effort "$TMPD/qg-no-effort.md"
 run_check "$TSV" "$qg_file" "$TMPD/qg-no-effort.md"
 assert_eq "$chk_rc" "4" "대조(qg): 보안 리뷰어 펜스의 effort 줄을 지운 사본은 RED"
@@ -358,7 +359,7 @@ awk '/^### Step 3 — reviewers$/{s=1;next} s&&/^```bash$/{f=1;next} f&&/^```$/{
 models_sh="plugins/quality-gates/scripts/reviewer_models.sh"
 assert_grep "$(cat "$S3F")" '^"\$QG/scripts/reviewer_models\.sh" --leader "<리더 모델>" --named "" --for ""$' "Step 3 첫 펜스가 리뷰어 모델 스크립트에 리더 모델을 넘긴다"
 assert_grep "$(cat "$models_sh")" '^tier_line="\$\(python3 "\$HERE/model_tier\.py" tier strong --leader "\$LEADER" 2>/dev/null\)"' "그 스크립트가 등급 모듈로 센 등급을 묻는다"
-assert_not_grep "$(qg_all; cat "$models_sh")" 'CLAUDE_CODE_SUBAGENT_MODEL' "quality-pipeline 이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
+assert_not_grep "$QG_ALL" 'CLAUDE_CODE_SUBAGENT_MODEL' "quality-pipeline 이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
 G="$TMPD/repo"; mkdir -p "$G" "$TMPD/cfg-ok" "$TMPD/cfg-bad"
 git init -q "$G"
 printf -- '---\nmodel_strong: zz-not-a-model\n---\n' > "$TMPD/cfg-bad/devbrew.md"
@@ -473,7 +474,7 @@ assert_contains "$(cat docs/plugin-authoring.md)" '리더의 모델보다 높으
 assert_contains "$(cat docs/plugin-authoring.md)" '`--leader`' "plugin-authoring 이 띄우는 자리에 --leader 를 넘기라고 한다"
 
 note "── qg: 외부 리뷰어 문장 · README"
-assert_not_contains "$(qg_all)" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
+assert_not_contains "$QG_ALL" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
 assert_contains "$(cat "$qg_file")" '외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다' "외부 리뷰어에도 등급 모듈의 값을 싣는다"
 QGR="$(cat plugins/quality-gates/README.md)"
 assert_not_contains "$QGR" 'CLAUDE_CODE_SUBAGENT_MODEL' "README 가 CLAUDE_CODE_SUBAGENT_MODEL 을 권하지 않는다"

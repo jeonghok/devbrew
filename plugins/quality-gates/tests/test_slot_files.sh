@@ -60,7 +60,7 @@ SLOTS="tools/adjudication/check_slots.py"
 REVIEW_DIFF="plugins/quality-gates/scripts/review-diff.sh"
 RUN_START="plugins/quality-gates/scripts/run_start.sh"
 REVIEW_SLOTS="plugins/quality-gates/scripts/review_slots.sh"
-MOVED="$(moved_scripts)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 찾지 못했다"; exit 1; }
+MOVED="$(moved_scripts)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 다 읽지 못했다"; exit 1; }
 FILES="$DEFS
 $DOCS
 $NONCE
@@ -399,7 +399,7 @@ assert_eq "$(grep -c 'mktemp' "$SKILLF"):$(grep -c 'run_start\.sh" tmp ' "$SKILL
 assert_eq "$(cd "$REPO" && cat $MOVED | grep -v '^ *#' | grep 'mktemp' | sed 's/^ *//' | cut -d'|' -f1)" 'RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")" ' "그 스크립트들의 mktemp 줄이 하나 — RV 는 한 자리에서만 만든다"
 if [ -n "$rv_ln" ] && [ -n "$sec_ln" ] && [ "$rv_ln" -lt "$sec_ln" ]; then ok "RV 를 만드는 줄($rv_ln)이 보안 dispatch($sec_ln)보다 앞"
 else no "RV 를 만드는 줄이 보안 dispatch 보다 앞이 아니다(RV ${rv_ln:-없음} · 보안 ${sec_ln:-없음})"; fi
-assert_not_grep "$(cat "$SKILLF")" '<Step 3\.5 의[^>]*>|<1 에서 만든 절대 경로>' "옛 RV 자리표(Step 3.5 에서 만든 RV — 「<Step 3.5 의 …>」 꼴 전부)가 없다"
+assert_not_grep "$(cat "$SKILLF"; moved_text)" '<Step 3\.5 의[^>]*>|<1 에서 만든 절대 경로>' "옛 RV 자리표(Step 3.5 에서 만든 RV — 「<Step 3.5 의 …>」 꼴 전부)가 없다"
 
 # 가짜 세션 — 임시 리포에 세션 폴더 · 리뷰 diff · 의도 출처를 두고 RV 펜스를 돌린다.
 SID="slotfiles01"
@@ -721,8 +721,8 @@ S35R="$(awk '/^### Step 3\.5 /{f=1;next} f&&/^### /{exit} f' "$SKILLF")"
 out="$(run "$REPO" retry)"
 if [ -z "$out" ]; then ok "retry_rule — 다시 부르기 규칙 문단이 기대 글 그대로 · 펜스 글 둘이 한 번씩"
 else no "retry_rule"; printf '%s\n' "$out" | sed 's/^/      /'; fi
-assert_not_contains "$S35R" "재비판은 한 번 부르므로" "Step 3.5 — 옛 「늘 한 번」 문장이 없다"
-assert_not_contains "$S35R" '먼저 `rm -f "$RV/recritic.txt"` 로' "Step 3.5 — 지우기는 펜스 밖 글로 시키지 않는다"
+assert_not_contains "$S35R$(cat "$REPO/$REVIEW_SLOTS")" "재비판은 한 번 부르므로" "Step 3.5 — 옛 「늘 한 번」 문장이 없다"
+assert_not_contains "$S35R$(cat "$REPO/$REVIEW_SLOTS")" '먼저 `rm -f "$RV/recritic.txt"` 로' "Step 3.5 — 지우기는 펜스 밖 글로 시키지 않는다"
 rm -f "$RVD/recritic.txt" "$RVD/findings.yaml"
 
 note "── synth_fences_pass_slots"
@@ -740,7 +740,6 @@ assert_grep '"$RD/recritic-map.json"' "$RD_PRE_ANON" "심은 \$RD 표기를 잡�
 assert_grep '"${RD}/findings.yaml"' "$RD_PRE_ANON" "심은 \${RD} 표기를 잡는다"
 for f in "$SKILLF" $MOVED; do   # 모두 그런 글이 없어야 한다 — 펜스에서 옮긴 스크립트마다 따로 본다
   case "$f" in /*) ;; *) f="$REPO/$f" ;; esac
-  [ -s "$f" ] || no "읽을 글이 없다: ${f##*/}"
   assert_not_grep "$(cat "$f")" "$RD_PRE_ANON" "세션 폴더의 익명화 전 목록 · 대응표 · 응답 사본이 없다: $([ "$f" = "$SKILLF" ] && echo "본문과 단계 파일" || echo "${f##*/}")"
 done
 assert_count_ge "grep -c '\$RV/recritic-map.json' '$SKILLF'" 1 "대응표는 \$RV 에 있다(양성 짝)"

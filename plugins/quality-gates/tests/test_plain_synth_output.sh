@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/setup-qg.sh plugins/quality-gates/scripts/run_record.sh plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/tests/lib/recritic_fixture.sh
+# guards: plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/setup-qg.sh plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/tests/lib/recritic_fixture.sh
 #
 # 쉬운 말 출력 설계 Goal 2 · AC5 · AC6 (계획 R1 · R2 · R8 · R10 · R12 · R16) — 합성기와 시작 배너의 첫 줄이
 # 상태 문장이고 0 인 정상 집계가 없다. 판단에 필요한 0(처분 줄)과 기계가 읽는 줄(**Findings:** ·
@@ -18,7 +18,7 @@ SCANNED=(
   "$Q/scripts/run_record.sh"
 )
 . "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; reconstruct_sources | grep -v '/SKILL\.md$'; exit 0; }
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; reconstruct_sources | grep -v '/SKILL\.md$'; moved_scripts | grep -v '/run_record\.sh$'; exit 0; }
 . "$REPO_ROOT/shared/tests/assert.sh"
 SYNTH="$REPO_ROOT/${SCANNED[0]}"
 SETUP="$REPO_ROOT/${SCANNED[1]}"
@@ -29,6 +29,7 @@ unset CLAUDE_CODE_SESSION_ID
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -rf "$T"' EXIT
 SKILL="$(TMPDIR="$T" reconstruct_skill_md "$REPO_ROOT/${SCANNED[2]}")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 first() { printf '%s\n' "$1" | head -1; }
 
 # ① 발견 0 (재비판 경로 — 실제 실행과 같은 모양)
@@ -141,7 +142,7 @@ sedpat="$(printf '%s\n' "$JL" | sed -n "s/.*then sed -n '\/\([^/]*\)\/,\/^\$\/p'
 assert_eq "${sedpat}" "${anchor}" "기록 스크립트의 sed 범위 시작이 grep 앵커와 같은 글자다(한쪽만 바뀌면 빈 절)"
 rng="$(printf '%s\n' "$out" | sed -n "/${anchor}/,/^\$/p")"
 assert_grep "$rng" '^\| CRITICAL \| app\.py:3 \| SQL 을 문자열로 만든다 \| security-reviewer \|$' "그 앵커로 자른 범위에 지적 행이 든다(result.md 의 「지적」 절이 비지 않는다)"
-assert_not_contains "$(cat "$SKILL" "$RECORD" | sed -n "/grep -q '^| /p")" "Sev |" "SKILL 과 기록 스크립트에 옛 영어 표 앵커가 없다"
+assert_not_contains "$(cat "$SKILL" - <<< "$MOVED_TEXT" | sed -n "/grep -q '^| /p")" "Sev |" "SKILL 과 옮긴 스크립트에 옛 영어 표 앵커가 없다"
 fixes="$(sed -n 's/.*<\(\*\*[^*]*\*\*\) 목록의 같은 #k 줄의 글>.*/\1/p' "$SKILL")"
 assert_eq "${fixes}" "**고칠 방법:**" "judgment.md Step 4.5 고칠 목록이 고칠 방법 목록을 합성기와 같은 글자로 부른다"
 assert_grep "$out" "^$(printf '%s' "$fixes" | sed 's/\*/\\*/g')\$" "합성기가 SKILL 이 부르는 그 글자를 낸다"

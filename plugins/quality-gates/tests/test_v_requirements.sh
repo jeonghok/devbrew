@@ -120,7 +120,7 @@ PY
 case_v10_backstop_called_directly() {
   assert_contains "$(awk '$0=="## Differential test"{f=1;next} f&&/^## /{exit} f' "$BODY")" 'Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.md' \
     "V10 — 차등 테스트는 오케스트레이터가 레퍼런스대로 직접 돈다"
-  assert_not_grep "$(sec '## Differential test'; cat "$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md")" 'subagent_type' "V10 — 차등 실행을 subagent 에 맡기지 않는다"
+  assert_not_grep "$(sec '## Differential test'; cat "$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md" "$PLUGIN_ROOT/scripts/differential_axis.sh" "$PLUGIN_ROOT/scripts/run_cleanup.sh")" 'subagent_type' "V10 — 차등 실행을 subagent 에 맡기지 않는다"
 }
 
 case_v11_identity_grammar_fullmatch() {

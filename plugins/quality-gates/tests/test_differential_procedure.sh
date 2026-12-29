@@ -9,6 +9,8 @@ BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
 . "$SCRIPT_DIR/lib/reconstruct-skill.sh"
 SKILL="$(reconstruct_skill_md "$BODY" differential-test.md)" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 trap 'rm -f "$SKILL"' EXIT
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
+REF_ALL="$(cat "$REF")"$'\n'"$MOVED_TEXT"   # 절차에 「없다」 를 보는 확인은 펜스에서 옮긴 스크립트까지 본다
 VERDICT="$PLUGIN_ROOT/scripts/verdict.py"
 AXIS="$PLUGIN_ROOT/scripts/differential_axis.sh"   # D1 · D2 · D5 펜스가 부르는 스크립트
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
@@ -43,8 +45,8 @@ case_R24_differential_line_comes_from_the_machine() {
     && ok "R24: 지킬 것 목록이 새 뜻을 줄 전체로 싣는다" || no "R24: 새 R24 줄이 없다"
   assert_eq "$(grep -c 'R24 판정 인자는 숫자를 만든 직후의 펜스가 낸 줄' "$REF")" "1" "R24: 새 문장은 절차에 한 번이다"
   # 옛 두 문장은 따옴표를 끊어 둔다 — 금지 문장 grep 이 이 락 자신을 세지 않는다(런타임 값은 이어진 문장이다).
-  assert_file_absent "$REF" '판정은 기계 출력을 직접'' 읽고' "R24: 옛 R24 문장(판정이 기계 출력을 읽는다는 뜻)이 없다"
-  assert_file_absent "$REF" '사본을 직접'' 읽어 정한다' "R24: 옛 D7 문장(verdict.py 가 사본을 읽어 판정한다는 뜻)이 없다"
+  assert_not_grep "$REF_ALL" '판정은 기계 출력을 직접'' 읽고' "R24: 옛 R24 문장(판정이 기계 출력을 읽는다는 뜻)이 없다"
+  assert_not_grep "$REF_ALL" '사본을 직접'' 읽어 정한다' "R24: 옛 D7 문장(verdict.py 가 사본을 읽어 판정한다는 뜻)이 없다"
   assert_eq "$(axis_fence '## D5 짝짓기' | tail -n 1)" '"$QG/scripts/differential_axis.sh" pair --session "<session-id>" --memo "<memo>" --baseline "<기준선 커밋>" --head "<HEAD 커밋>"' \
     "R24: D5 펜스가 짝짓기 스크립트를 부르고 끝난다 — 그 뒤에 결과 줄을 바꾸는 것이 없다"
   local d5; d5=$(axis_fn pair_axes)
@@ -57,11 +59,12 @@ case_R24_differential_line_comes_from_the_machine() {
   assert_contains "$s4" '| `--differential "$RD/differential.yaml"` |' "Step 4: 합성기의 차등 입력은 세션 폴더 사본이다"
   assert_contains "$s4" 'RD="${TOP}/.claude/quality-gates/<session-id>"' "Step 4: 합성 펜스가 RD 를 정한다"
   local f n=0
-  for f in "$REF" "$SKILL" "$AXIS"; do
+  for f in "$REF" "$SKILL"; do
     grep -qE 'runtime-evidence|check_qa_ledger|floor:verification' "$f" && { n=$((n + 1)); echo "    전사 원장 흔적: $f"; }
   done
-  assert_eq "$n" "0" "R24: 절차 · 절차의 스크립트 · SKILL 에 전사 원장이 없다"
-  assert_not_grep "$(cat "$SKILL")" 'aggregate[._]yaml|\(new_regression\|new_test_red\)' \
+  grep -qE 'runtime-evidence|check_qa_ledger|floor:verification' <<< "$MOVED_TEXT" && { n=$((n + 1)); echo "    전사 원장 흔적: 옮긴 스크립트"; }
+  assert_eq "$n" "0" "R24: 절차 · 옮긴 스크립트 · SKILL 에 전사 원장이 없다"
+  assert_not_grep "$(cat "$SKILL"; printf '%s\n' "$MOVED_TEXT")" 'aggregate[._]yaml|\(new_regression\|new_test_red\)' \
     "R24: SKILL 은 옛 집계 파일을 읽거나 범주 카운트를 다시 세지 않는다(K 는 new_failures: 에서)"
   assert_contains "$d5" '"$HERE/diff-test-results.py" --assign' "R24 양성 짝: 짝짓기가 diff-test-results.py 를 부른다"
 }
@@ -119,8 +122,8 @@ case_skill_section_wires_the_reference() {
 case_reference_steps_are_d0_to_d8() {
   local got; got=$(grep -oE '^## D[0-9]+ ' "$REF" | tr -d '# ' | tr '\n' ' ')
   assert_eq "$got" "D0 D1 D2 D3 D4 D5 D6 D7 D8 " "절차 단계 D0~D8 이 순서대로 하나씩"
-  assert_eq "$(grep -c '§' "$REF")" "0" "모델이 읽는 절차는 설계 문서의 절(§)을 가리키지 않는다 — 지킬 규칙은 절차 안에 있다"
-  assert_not_grep "$(cat "$REF")" '^\*\*Step R|갭 게이트|baseline-cache|test-scope-validator' "옛 단계 · 지운 장치가 절차에 없다"
+  assert_eq "$(grep -c '§' <<< "$REF_ALL")" "0" "모델이 읽는 절차는 설계 문서의 절(§)을 가리키지 않는다 — 지킬 규칙은 절차 안에 있다"
+  assert_not_grep "$REF_ALL" '^\*\*Step R|갭 게이트|baseline-cache|test-scope-validator' "옛 단계 · 지운 장치가 절차에 없다"
   assert_contains "$(cat "$REF")" '이 호출 결과가 authoritative 다' "호출 주체 불변식: 스크립트 호출 결과가 판정 입력의 유일한 출처다"
 }
 # 토픽 스코프 경로: 기준선은 경계, HEAD 축은 합친 커밋, 후보와 분모는 그 트리에서 센다.
@@ -183,7 +186,7 @@ case_topic_axis_is_read_from_scope_file() {
 # D3/D4 밖의 조사용 실행은 허용하되 표시하고 판정에 넣지 않는다. kill switch 는 그것도 막는다(R22).
 case_AC28_investigation_runs_are_marked_and_never_feed_the_verdict() {
   local d2; d2=$(awk '/^## D2 /{f=1;next} f&&/^## /{exit} f' "$REF")
-  assert_file_absent "$REF" 'D3/D4 밖에서 스위트를 돌리지 않는다' "조사용 실행 금지 문장이 없다"
+  assert_not_grep "$REF_ALL" 'D3/D4 밖에서 스위트를 돌리지 않는다' "조사용 실행 금지 문장이 없다"
   assert_file_grep "$REF" '돌리기 전에 조사용 실행이고 판정에 쓰지 않는다는 것과 돌릴 명령을 알리고' "돌리기 전에 조사용 실행임과 명령을 알린다"
   assert_file_grep "$REF" 'DISABLE_DIFFERENTIAL_TEST=1` 이면 조사용 실행도' "kill switch 는 조사용 실행도 막는다(보안 — 양성 짝)"
   assert_contains "$d2" 'D3/D4 밖에서 스위트나 테스트를 돌릴 수 있다 — 원인을 찾는 조사용이다.' "D2: 조사용 실행 허용 문장(금지 문장 부재의 양성 짝)"
@@ -222,7 +225,7 @@ case_disclosure_suffix() {
 case_one_pass_vocabulary() {
   local tok n
   for tok in 'iteration' 'Retry' 'excluded.md' 'extra-iterations.md' '제외 패치' '추가 반복'; do
-    n=$(grep -cF -- "$tok" "$REF"); assert_eq "$n" "0" "절차 reference 에 '$tok' 이 없다"
+    n=$(grep -cF -- "$tok" <<< "$REF_ALL"); assert_eq "$n" "0" "절차 reference 와 옮긴 스크립트에 '$tok' 이 없다"
   done
   for tok in '## D0 실행 시작' '## D1 HEAD 축 트리' '## D2 후보와 배정' '## D5 짝짓기'; do
     n=$(grep -cxF -- "$tok" "$REF"); assert_eq "$n" "1" "절 머리 '$tok' 가 한 번 선다(반복 표지 없이)"

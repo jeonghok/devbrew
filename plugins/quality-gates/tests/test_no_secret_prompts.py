@@ -28,11 +28,14 @@ _REFERENCE_DOCS = sorted(ROOT.glob("skills/*/references/*.md"))
 _PLUGIN_REFERENCE_DOCS = sorted(ROOT.glob("references/**/*.md"))
 _SKILL_DOCS = sorted(ROOT.glob("skills/*/SKILL.md"))
 _AGENT_DOCS = sorted(ROOT.glob("agents/*.md"))
+# 본문의 펜스에서 옮긴 셸이 화면에 글을 낸다 — 비밀값을 묻는 글이 그리로 가도 잡는다.
+_SCRIPTS = sorted(ROOT.glob("scripts/*.sh"))
 _CORPORA = (
     ("skills/*/SKILL.md", _SKILL_DOCS),
     ("agents/*.md", _AGENT_DOCS),
     ("skills/*/references/*.md", _REFERENCE_DOCS),
     ("references/**/*.md", _PLUGIN_REFERENCE_DOCS),
+    ("scripts/*.sh", _SCRIPTS),
 )
 
 # 진입 skill 본문은 이름으로도 넣는다 — 글롭만 쓰면 이 파일이 없어져도 다른 skill 이 글롭을 채워 통과한다.

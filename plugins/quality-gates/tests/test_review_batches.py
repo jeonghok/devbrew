@@ -273,7 +273,7 @@ class TestSingleHome(unittest.TestCase):
                     homes[p.name] = n
             with self.subTest(name=name):
                 self.assertEqual(homes, {SCRIPT.name: 1})
-        skill = reconstructed.skill_text()
+        skill = reconstructed.skill_text() + reconstructed.moved_text()
         self.assertIn("review-i1.batches", skill)   # 되붙인 글이 비지 않았다
         for words in ("256 KiB", "64 KiB", "1 MiB"):
             with self.subTest(words=words):

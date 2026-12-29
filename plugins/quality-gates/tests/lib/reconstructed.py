@@ -17,6 +17,15 @@ def skill_file(folder) -> Path:
     return Path(r.stdout.strip())
 
 
+def moved_text() -> str:
+    """펜스에서 옮긴 셸 스크립트의 글. 하나라도 읽지 못하면 까닭과 함께 AssertionError."""
+    r = subprocess.run(["bash", "-c", '. "$1" && moved_text', "_", str(LIB)], stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0 or not r.stdout.strip():
+        raise AssertionError("펜스에서 옮긴 스크립트를 읽지 못했다: " + r.stderr)
+    return r.stdout
+
+
 def skill_text() -> str:
     import tempfile
     with tempfile.TemporaryDirectory() as d:

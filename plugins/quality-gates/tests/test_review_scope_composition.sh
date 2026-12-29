@@ -10,6 +10,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 BODY="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 . "$ROOT/plugins/quality-gates/tests/lib/reconstruct-skill.sh"
 SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 trap 'rm -f "$SKILL"' EXIT
 QG="$ROOT/plugins/quality-gates"
 . "$ROOT/shared/tests/assert.sh"
@@ -29,11 +30,11 @@ for a in pr-test-analyzer silent-failure-hunter type-design-analyzer comment-ana
 done
 assert_contains "$S3" '선택: <리뷰어>(근거: <신호>)' "시작 줄의 선택 자리(옛 transparency 줄이 지키던 것 — 고른 리뷰어와 근거 공시)"
 # AC24 — 리뷰어 상한 8 · 같은 리뷰어 재호출 금지 제거, 규모는 첫 dispatch 앞과 dispatch 가 모두 돌아온 뒤에 알린다
-assert_not_grep "$S3" 'at most 8|최대 8' "Step 3: 리뷰어 상한 8 이 없다(AC24 — 비용 장치 제거)"
-assert_not_grep "$(cat "$SKILL")" 'Do not re-dispatch the same reviewer|같은 리뷰어를 다시 부르지' "같은 반복 재호출 금지가 없다(AC24)"
+assert_not_grep "$S3"$'\n'"$MOVED_TEXT" 'at most 8|최대 8' "Step 3: 리뷰어 상한 8 이 없다(AC24 — 비용 장치 제거)"
+assert_not_grep "$(cat "$SKILL")"$'\n'"$MOVED_TEXT" 'Do not re-dispatch the same reviewer|같은 리뷰어를 다시 부르지' "같은 반복 재호출 금지가 없다(AC24)"
 assert_contains "$S3" '시작 구성' "구성표는 시작 구성이다"
 assert_grep "$S3" '리뷰어 <계획한 수>명.*더함: <리뷰어>\(근거' "시작 줄이 계획한 리뷰어 수와 근거를 적어 더한 리뷰어를 알린다(한 줄)"
-assert_not_contains "$S3" 'iter N —' "시작 · 끝 줄에 반복 번호 앞머리가 없다(한 실행은 한 번 지난다)"
+assert_not_contains "$S3"$'\n'"$MOVED_TEXT" 'iter N —' "시작 · 끝 줄에 반복 번호 앞머리가 없다(한 실행은 한 번 지난다)"
 assert_contains "$S3" '다시 부른 리뷰어 수' "끝 줄이 다시 부른 리뷰어 수를 알린다"
 start_ln=$(printf '%s\n' "$S3" | grep -n '리뷰어 <계획한 수>명을 부른다' | head -1 | cut -d: -f1)
 end_ln=$(printf '%s\n' "$S3" | grep -n '다시 부른 리뷰어 수' | head -1 | cut -d: -f1)
@@ -105,7 +106,8 @@ for f in "$SKILL" "$QG/README.md" "$QG/scripts/review-diff.sh"; do
   assert_not_grep "$(cat "$f")" '리뷰에 실었다|펼치지 못한 중첩 레포|중첩 레포 안의 중첩 레포|nested_list' \
     "중첩 레포를 펼치는 꼴이 없다: ${f#"$ROOT"/}"
 done
-assert_eq "$(grep -c 'README\*' "$SKILL")" "0" "SKILL 에 문서 경로 패턴을 다시 적지 않는다 — 규칙은 doc_paths.py 하나"
+assert_not_grep "$MOVED_TEXT" '리뷰에 실었다|펼치지 못한 중첩 레포|중첩 레포 안의 중첩 레포|nested_list' "중첩 레포를 펼치는 꼴이 없다: 펜스에서 옮긴 스크립트"
+assert_eq "$(cat "$SKILL" - <<< "$MOVED_TEXT" | grep -c 'README\*')" "0" "SKILL 에 문서 경로 패턴을 다시 적지 않는다 — 규칙은 doc_paths.py 하나"
 
 # 1c 표 — 기본 scope 를 정하는 행은 펜스의 자리표시가 아니라 이 행들이다. 줄 전체로 잰다
 # (session 행을 --mode branch 로 바꾸면 커밋 안 한 · 추적 안 된 파일이 조용히 빠진다 — A20).
@@ -270,8 +272,8 @@ assert_file_grep "$SFF" '`## 문서 경로` 는 `review-i1\.doc-paths` 가 비�
 hits="$(grep -rlE 'scout\.py|feature-dev:code-architect' "$QG/skills" "$QG/agents" "$QG/scripts" "$QG/references" 2>/dev/null)"
 assert_eq "$hits" "" "scout.py · feature-dev:code-architect 를 부르는 표면이 없다 (AC11)"
 [ -e "$QG/scripts/scout.py" ] && no "scripts/scout.py 가 남아 있다" || ok "scripts/scout.py 부재"
-assert_not_grep "$(cat "$SKILL")" 'depth|quick-depth|scout' "줄 수 depth 안내가 없다"
+assert_not_grep "$(cat "$SKILL")"$'\n'"$MOVED_TEXT" 'depth|quick-depth|scout' "줄 수 depth 안내가 없다"
 for tok in '0-100' '0–100' '/100' 'code-simplifier' 'security-auditor' 'secret-masking'; do
-  assert_not_grep "$(cat "$SKILL")" "$tok" "non-goal 토큰 부재: $tok"
+  assert_not_grep "$(cat "$SKILL")"$'\n'"$MOVED_TEXT" "$tok" "non-goal 토큰 부재: $tok"
 done
 finish
