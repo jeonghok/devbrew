@@ -143,7 +143,7 @@ OPTIONS:
   --paths <glob>...    Scope override — review only the matched paths
   --suite-lock <path>  Shared suite lock folder (absolute path) — each differential test command holds it
   --session-id <id>    Session ID when CLAUDE_CODE_SESSION_ID is unset (if it is set, must equal it)
-  --ensure             Leave this session as is if its result.md already exists (skill preflight)
+  --ensure             Keep this session's files, except the suite lock path, if its result.md already exists (skill preflight)
   -h, --help           Show this help message
 
 REMOVED:       branch <name> · --reset · --gc · --pr-url · --plan — one notice line each, then exit 2.
