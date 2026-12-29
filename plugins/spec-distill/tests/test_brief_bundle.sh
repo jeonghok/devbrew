@@ -108,7 +108,7 @@ printf '%s' "$out" | grep -qx '<<<AUDIT-VERBATIM>>>' \
 # 순수하게 `mod.REDACT_KEYS`에서 "검사할 키 목록"을 읽으면 자기참조가 된다 — `name`을
 # REDACT_KEYS에서 지우면 이 목록도 `name`을 잃어 그 키를 그냥 건너뛴다(실측:
 # audit_file 드랍만 T8/T9 곁다리로 잡히고 name·created_at 드랍은 GREEN으로
-# 샜다). 그래서 "검사 대상 3키"는 번들이 frontmatter 에서 떼는 칸 셋(
+# 샜다). 그래서 "검사 대상 3키"는 번들이 frontmatter 에서 값을 가리는 칸 셋(
 # audit_file·name·created_at)에 고정하고, `mod.REDACT_KEYS`는 그 고정 집합과의
 # **집합 동치**만 확인한다 — 키가 빠지면 물론, 나중에 넷째 키가 늘어도(coverage가
 # 조용히 늘어나는 대신) 즉시 실패해 테스트 갱신을 강제한다. 값(원본 문자열)만 fixture에서
