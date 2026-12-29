@@ -162,10 +162,15 @@ count_fence() { awk '/^```bash$/{b="";f=1;next} /^```$/{if(f&&b~/rev-list --coun
 # run_count <dir> <펜스> — 펜스 stdout
 run_count() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$2" 2>/dev/null ); }
 git init -q -b main "$T/n0"; git -C "$T/n0" config user.email t@t.t; git -C "$T/n0" config user.name t; git -C "$T/n0" commit -q --allow-empty -m init
+mkdir "$T/plain"
 for who in context-build intent-sync; do
   case "$who" in context-build) cf="$(count_fence "$WE")" ;; *) cf="${CHECK} t | sed -n 's/^local-only: //p'" ;; esac
   [ -n "$cf" ] && ok "수(양성 대조) ${who}: 로컬 커밋 수 펜스를 떴다" || no "수 ${who}: 로컬 커밋 수 펜스를 뜨지 못했다"
   assert_contains "$(run_count "$T/n0" "$cf")" "확인 못함" "수 ${who}: origin 이 없으면 0 이 아니라 「확인 못함」"
+  g_rc=0; g_out="$(run_count "$T/plain" "set -o pipefail
+${cf}")" || g_rc=$?
+  assert_contains "$g_out" "확인 못함" "수 ${who}: git 이 아닌 폴더면 「확인 못함」"
+  assert_eq "$g_rc" "0" "수 ${who}: git 이 아닌 폴더여도 rc 0"
   # git 이 거부한 폴더 — stderr 까지 본다. 저장소가 아니라는 말이 새지 않는다
   rej_out="$(cd "$T/rej" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$cf" 2>&1)"
   # 의도 맞추기의 스크립트는 접두를 먼저 읽다가 git 의 말을 보이고 멈춘다 — 어느 쪽도 0 으로 읽지 않는다
@@ -191,10 +196,22 @@ ${cf}")" || e_rc=$?
   # 기본 브랜치가 main 이 아닌 레포 — 이름을 박지 않고 도출한다
   mkrepo "$T/nt-$who" trunk; git -C "$T/nt-$who" checkout -q -b main; git -C "$T/nt-$who" commit -q --allow-empty -m a
   assert_eq "$(run_count "$T/nt-$who" "$cf")" "origin/trunk 에 없는 커밋 1개 — 워크트리 기본 base 엔 안 들어온다" "수 ${who}: 기본 브랜치가 trunk 면 origin/trunk 와 견준다"
-  # origin/HEAD 가 없으면 origin/main 이 있어도 main/master 로 대신 재지 않고, 고치는 명령을 알린다
+  # origin/HEAD 가 없으면 origin/main 이 있어도 main/master 로 대신 재지 않고, 고치는 명령을 알린다.
+  # 의도 맞추기는 이 줄로 물을지를 정하므로 원격 참조 전부와 한 번 더 견준다. 컨텍스트 쌓기는 늘 묻는다.
   mkrepo "$T/nh-$who"; git -C "$T/nh-$who" commit -q --allow-empty -m a; git -C "$T/nh-$who" remote set-head origin -d >/dev/null 2>&1
   h_out="$(run_count "$T/nh-$who" "$cf")"
-  assert_contains "$h_out" "확인 못함" "수 ${who}: origin/HEAD 가 없으면 origin/main 이 있어도 「확인 못함」"
+  case "$who" in
+    context-build) assert_contains "$h_out" "확인 못함" "수 ${who}: origin/HEAD 가 없으면 origin/main 이 있어도 「확인 못함」" ;;
+    *) assert_contains "$h_out" "없는 커밋 1개 — " "수 ${who}: origin/HEAD 가 없어도 어느 원격 참조에도 없는 커밋이 있으면 그 수를 낸다"
+       assert_not_contains "$h_out" "확인 못함" "수 ${who}: 그때 묻지 않는 갈래(「확인 못함」)로 보내지 않는다"
+       # 같은 레포에서 그 커밋을 origin 의 다른 브랜치로 올리면 로컬에만 있는 커밋이 없다
+       git -C "$T/nh-$who" push -q origin HEAD:refs/heads/other; git -C "$T/nh-$who" fetch -q origin 2>/dev/null
+       git -C "$T/nh-$who" remote set-head origin -d >/dev/null 2>&1
+       p_out="$(run_count "$T/nh-$who" "$cf")"
+       assert_contains "$p_out" "확인 못함 — " "수 ${who}: origin/HEAD 가 없고 로컬에만 있는 커밋도 없으면 「확인 못함」"
+       assert_contains "$p_out" "origin 의 원격 참조 가운데 어딘가에 있다" "수 ${who}: 그때 무엇과 견줬는지 말한다"
+       assert_not_contains "$p_out" "없는 커밋" "수 ${who}: 그때 묻는 갈래의 줄을 내지 않는다" ;;
+  esac
   assert_contains "$h_out" "git remote set-head origin --auto" "수 ${who}: 「확인 못함」 줄이 기본 브랜치를 정하는 명령을 알린다"
   # 로컬 브랜치 origin/main 이 있어도 견주는 것은 원격 참조의 전체 이름이다
   git -C "$T/nh-$who" remote set-head origin main >/dev/null 2>&1; git -C "$T/nh-$who" branch origin/main HEAD

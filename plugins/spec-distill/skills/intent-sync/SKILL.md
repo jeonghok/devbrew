@@ -78,7 +78,7 @@ python3 "$SD/scripts/check_deps.py" entry --plugin-root "$SD" --need python,git
 
 ## 워크트리 — 진입 직후
 
-기록을 쓰기 전에 새 워크트리를 만들어 거기서 시작한다. `EnterWorktree` 도구가 없거나 사용자가 워크트리를 쓰지 말라고 했으면 만들지 않고 아래 「현재 디렉토리에서」 로 간다. 주제는 소문자 · 숫자 · `-` 로 짓는다.
+기록을 쓰기 전에 새 워크트리를 만들어 거기서 시작한다. 이미 워크트리 안이거나, `EnterWorktree` 도구가 없거나, 사용자가 워크트리를 쓰지 말라고 했으면 묻거나 만들지 않고 까닭을 한 줄로 알린 뒤 아래 「현재 디렉토리에서」 로 간다. 주제는 소문자 · 숫자 · `-` 로 짓는다.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/intent_worktree_check.sh" '<주제>'
@@ -90,7 +90,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/intent_worktree_check.sh" '<주제>'
 |---|---|
 | `… 없는 커밋 0개` | 묻지 않고 만들고, 만든 것을 한 줄로 알린다 |
 | `확인 못함 — …` | 묻지 않고 만들고, 그 줄을 함께 알린다. 0개로 말하지 않는다 |
-| `… 없는 커밋 <n>개 — …` | 만들면 그 커밋이 빠진다. `AskUserQuestion` 하나로 「만들고 시작」 · 「현재 디렉토리에서」 가운데 고르게 하고, 그 줄을 그대로 알린다 |
+| `… 없는 커밋 <n>개 — …` | 사용자가 Claude Code 설정에 `worktree.baseRef=head` 를 켜 두었으면 그 커밋이 빠지지 않는다 — 묻지 않고 만들고 알린다. 기본 설정이면 그 커밋이 빠지거나 빠질 수 있다 — `AskUserQuestion` 하나로 「만들고 시작」 · 「현재 디렉토리에서」 가운데 고르게 하고, 그 줄을 그대로 알린다 |
 
 `worktree.baseRef` 를 자동으로 `head` 로 바꾸지 않는다. 로컬 커밋이 든 워크트리를 바라면 사용자가 설정 `worktree.baseRef=head` 를 켠다.
 
@@ -100,7 +100,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/intent_worktree_check.sh" '<주제>'
 2. `git branch -m '<branch: 줄의 이름>'` — 이름을 따옴표로 묶어 한 인자로 넘긴다.
 3. `python3 "${CLAUDE_PLUGIN_ROOT}"/scripts/workspace.py own --worktree . --purpose intent-sync` — 새 워크트리의 맨 위 폴더에서 부른다. 실패해도 다음으로 간다.
 
-**현재 디렉토리에서** — 브랜치를 바꾸지 않고 그대로 이어 간다. 걸음 5 에서 `## 모델의 메모` 에 «워크트리 없음 — <거절|EnterWorktree 부재|만들지 못함>» 한 줄을 남긴다.
+**현재 디렉토리에서** — 브랜치를 바꾸지 않고 그대로 이어 간다. 걸음 5 에서 `## 모델의 메모` 에 «워크트리 없음 — <거절|EnterWorktree 부재|만들지 못함>» 한 줄을 남긴다(이미 워크트리 안이면 남기지 않는다).
 
 ## 걸음 2 — 원문 남기기
 
