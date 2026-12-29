@@ -47,7 +47,7 @@ TARGETS=(
 )
 
 # ── ∀ 전용 코퍼스 — 「이 자리가 숫자를 **되찾으면** 소리를 낸다」 ────────────
-# design doc 자리의 전환이 상한 인용을 재조준하며 손댄 파일들이다. 지금 이 둘은 상한
+# design doc 자리의 전환이 상한 인용을 재조준하며 손댄 파일들이다. 지금 이 파일들은 상한
 # 숫자를 하나도 적지 않는 것이 옳은 상태이므로 위 `TARGETS`(양의 하한 ≥1)에는 넣지
 # 않는다 — 넣으면 「없으니 RED」가 되어 옳은 상태를 벌한다. 넣어야 하는 것은 **음의
 # 짝뿐**이다: 어느 저자가 여기에 숫자를 다시 적으면 그것이 정본 밖의 두 번째 출처가
@@ -55,6 +55,8 @@ TARGETS=(
 NEG_ONLY=(
   "$REPO_ROOT/plugins/spec-distill/references/proceed-gate.md"
   "$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing.md"
+  "$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing-review.md"
+  "$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing-close.md"
   "$REPO_ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"
 )
 

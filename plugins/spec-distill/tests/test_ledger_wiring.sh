@@ -20,8 +20,8 @@ fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜�
     index($0,b){f=1;next} index($0,e){f=0} f&&/^```bash$/{c=1;next} f&&c&&/^```$/{c=0;next} f&&c' "$1"
 }
 SR="$SD/skills/spec-review/SKILL.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
-FIN="$SD/skills/context-build/references/finishing.md"
-BAS="$SD/scripts/brief_advice.sh"   # finishing.md 의 참고 목록 펜스 둘이 부르는 스크립트
+FIN_R="$SD/skills/context-build/references/finishing-review.md"   # 참고 목록 펜스 둘이 여기 있다
+BAS="$SD/scripts/brief_advice.sh"   # finishing-review.md 의 참고 목록 펜스 둘이 부르는 스크립트
 
 repo="$T/repo"; mkdir -p "$repo/docs" && git -C "$repo" init -q
 doc="$repo/docs/a-design.md"; printf '# A\n' > "$doc"
@@ -307,7 +307,7 @@ assert_eq "$DERIVE_RC" "0" "AC12: 대상 도출이 읽지 못한 파일 · 레�
 n_guarded="$(printf '%s\n' "$GUARDED" | grep -c .)"
 [ "$n_guarded" -gt 0 ] && ok "AC12: 대상이 도출된다 — ${n_guarded}개" || no "AC12: 도출된 대상이 0개다"
 case "$GUARDED" in *"$RD_CANON"*) ok "AC12: 도출에 reviewing-document.md 가 든다";; *) no "AC12: 도출에 reviewing-document.md 가 없다";; esac
-for need in "$SR" "$RB" "$FIN"; do
+for need in "$SR" "$RB" "$FIN_R"; do
   printf '%s\n' "$GUARDED" | grep -qxF "$need" && ok "AC12: 도출에 옛 목록 ${need#$SD/} 가 든다" || no "AC12: 도출에 옛 목록 ${need#$SD/} 가 없다"
 done
 # AC12 — 펜스 밖 산문 문단. 원장 쓰기 명령(declare-related · log-decision)을 `docreview_state.py` 꼴로 적은 문단은
@@ -563,7 +563,7 @@ t = open(sys.argv[1], encoding="utf-8").read()
 a = t.find("응답을 `decide`·`fix`·`ask` 서브커맨드로 반영한다"); r = t.find("<!-- advice-display:begin -->")
 sys.exit(0 if 0 <= a < r else 1)
 PY
-fence "$FIN" advice-ba | tail -n 1 | grep -qxF 'bash "$SD/scripts/brief_advice.sh" list "$PAYLOAD"' && tail -n 3 "$BAS" | grep -qF 'ledger_marker.py" release' \
+fence "$FIN_R" advice-ba | tail -n 1 | grep -qxF 'bash "$SD/scripts/brief_advice.sh" list "$PAYLOAD"' && tail -n 3 "$BAS" | grep -qF 'ledger_marker.py" release' \
   && ok "AC8: finishing B-A 가 release 로 끝난다" || no "AC8: finishing B-A 해제 없음"
 grep -qF 'ledger_marker.py" release' "$RB" && no "AC8: reviewing-brief 가 스스로 표지를 푼다(B-A 가 푼다)" || ok "AC8: reviewing-brief 는 표지를 풀지 않는다"
 
@@ -713,7 +713,7 @@ o="$(open_at "$repo" "$d7" sess-iiii9999 "$RB")"
 S7="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$repo/.claude/spec-distill" --doc "$d7")"
 ledger "$S7/docreview-state.md" "$d7" 1
 assert_eq "$(cat "$S7/reviewing-by" 2>/dev/null)" "sess-iiii9999" "fix1(3): B-A 전에는 reviewing-brief 가 잡은 표지가 남아 있다"
-ba="$(fence "$FIN" advice-ba | python3 -I -c 'import sys; t = sys.stdin.buffer.read().decode("utf-8"); k = "<Step A.5 의 PAYLOAD 절대경로>"; sys.stdout.buffer.write(t.replace(k, sys.argv[1]).encode("utf-8")); sys.exit(0 if k in t else 1)' "$d7")" \
+ba="$(fence "$FIN_R" advice-ba | python3 -I -c 'import sys; t = sys.stdin.buffer.read().decode("utf-8"); k = "<Step A.5 의 PAYLOAD 절대경로>"; sys.stdout.buffer.write(t.replace(k, sys.argv[1]).encode("utf-8")); sys.exit(0 if k in t else 1)' "$d7")" \
   && ok "fix1(3): B-A 펜스의 PAYLOAD 자리표를 픽스처 경로로 바꿨다" || no "fix1(3): B-A 펜스에 PAYLOAD 자리표가 없다 — 아래 칸이 공허하다"
 ( cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-iiii9999 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-iiii9999 \
     bash -c "$ba" >/dev/null 2>&1 )
@@ -727,7 +727,7 @@ S9="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$repo/.clau
 ledger "$S9/docreview-state.md" "$d9" 1
 printf 'victim\n' > "$T/ba-victim"; ln -s "$T/ba-victim" "$repo/docs/g-brief.audit.md"
 before9="$(cksum < "$S9/docreview-state.md")"
-ba9="$(fence "$FIN" advice-ba | python3 -I -c 'import sys; t = sys.stdin.buffer.read().decode("utf-8"); k = "<Step A.5 의 PAYLOAD 절대경로>"; sys.stdout.buffer.write(t.replace(k, sys.argv[1]).encode("utf-8"))' "$d9")"
+ba9="$(fence "$FIN_R" advice-ba | python3 -I -c 'import sys; t = sys.stdin.buffer.read().decode("utf-8"); k = "<Step A.5 의 PAYLOAD 절대경로>"; sys.stdout.buffer.write(t.replace(k, sys.argv[1]).encode("utf-8"))' "$d9")"
 o="$(cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-iiii9999 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-iiii9999 bash -c "$ba9" 2>&1)"
 assert_contains "$o" "참고(advisory) 목록 건너뜀 — brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나" "보안: B-A — 짝 audit 가 링크면 참고 목록을 건너뛰고 사유를 보인다"
 assert_eq "$(cat "$T/ba-victim")" "victim" "보안: B-A — 링크 너머 파일은 그대로다"
@@ -737,7 +737,7 @@ rm -f "$repo/docs/g-brief.audit.md"
 mkdir -p "$T/ba-out"; printf '# GL\n' > "$T/ba-out/gl-brief.md"; printf 'audit-victim\n' > "$T/ba-out/gl-brief.audit.md"
 ln -s "$T/ba-out" "$repo/docs/balink"
 dl="$repo/docs/balink/gl-brief.md"
-bal="$(fence "$FIN" advice-ba | python3 -I -c 'import sys; t = sys.stdin.buffer.read().decode("utf-8"); k = "<Step A.5 의 PAYLOAD 절대경로>"; sys.stdout.buffer.write(t.replace(k, sys.argv[1]).encode("utf-8"))' "$dl")"
+bal="$(fence "$FIN_R" advice-ba | python3 -I -c 'import sys; t = sys.stdin.buffer.read().decode("utf-8"); k = "<Step A.5 의 PAYLOAD 절대경로>"; sys.stdout.buffer.write(t.replace(k, sys.argv[1]).encode("utf-8"))' "$dl")"
 o="$(cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-iiii9999 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-iiii9999 bash -c "$bal" 2>&1)"
 assert_contains "$o" "참고(advisory) 목록 건너뜀 — brief · audit · 상태 파일의 자리를 확인하지 못했거나, 링크를 거치거나" "보안: B-A — payload 폴더가 git 아닌 밖으로 가는 링크면 건너뛴다"
 assert_contains "$o" "링크를 거친다" "보안: B-A — payload-root 의 사유를 보인다"
@@ -761,7 +761,7 @@ o="$(open_at "$repo" "$d12" sess-mmmm3333 "$RB")"
 S12="$(python3 "$SD/scripts/docreview_state.py" state-dir-for --root "$repo/.claude/spec-distill" --doc "$d12")"
 ledger "$S12/docreview-state.md" "$d12" 1
 rm -f "$S12/reviewing-by"; ln -s "$T/mk-victim" "$S12/reviewing-by"
-ba12="$(fence "$FIN" advice-ba | python3 -I -c 'import sys; t = sys.stdin.buffer.read().decode("utf-8"); k = "<Step A.5 의 PAYLOAD 절대경로>"; sys.stdout.buffer.write(t.replace(k, sys.argv[1]).encode("utf-8"))' "$d12")"
+ba12="$(fence "$FIN_R" advice-ba | python3 -I -c 'import sys; t = sys.stdin.buffer.read().decode("utf-8"); k = "<Step A.5 의 PAYLOAD 절대경로>"; sys.stdout.buffer.write(t.replace(k, sys.argv[1]).encode("utf-8"))' "$d12")"
 o="$(cd "$repo" && CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID=sess-mmmm3333 DEVBREW_SPEC_DISTILL_SESSION_ID=sess-mmmm3333 bash -c "$ba12" 2>&1)"
 assert_contains "$o" "표지를 확인하지 못했다(rc 2) — 원장 쓰기를 하지 않는다" "M3: finishing B-A — rc 2 는 「표지를 확인하지 못했다」"
 assert_not_contains "$o" "표지가 다른 세션 것이다" "M3: finishing B-A — rc 2 를 남의 표지로 말하지 않는다"
@@ -804,7 +804,7 @@ for v in SRIN SRCX RBBU RBCX; do
   eval "x=\"\$$v\""; [ -n "$x" ] && ok "전제(T8 관문): 펜스 $v 를 뽑았다" || no "전제(T8 관문): 펜스 $v 가 비었다 — 아래 칸이 공허하다"
 done
 G_LINE='|| python3 "$SD/scripts/state_path.py" path-inside --root "${ROOT%/.claude/spec-distill}" "$STATE_DIR" ||'
-python3 -I - "$SR" "$RB" "$FIN" "$BAS" "$SD/scripts/codex_close.sh" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(다섯 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
+python3 -I - "$SR" "$RB" "$FIN_R" "$BAS" "$SD/scripts/codex_close.sh" <<'PY' && ok "T8 관문: STATE_DIR 을 도출하는 줄마다 바로 다음 줄이 path-inside 관문이다(다섯 파일)" || no "T8 관문: 관문 없는 STATE_DIR 도출이 있다"
 import re, sys
 der = re.compile(r'^\s*STATE_DIR="(?:\$\{STATE_DIR:-)?\$\(python3 "\$(SD|PR)/scripts/docreview_state\.py" state-dir-for ')
 bad = []; n = 0
@@ -902,9 +902,9 @@ done
 o="$(ba_sh sess-qqqq2222 show "$bap")"; assert_eq "$?" "2" "참고 목록: 모르는 하위 명령이면 경로가 있어도 rc 2"
 assert_eq "$(ba_sums) $(ls -A "$BSD")" "$sums0 $ls0" "참고 목록: 인자가 틀리면 원장 폴더와 audit 이 그대로다"
 
-# all — 읽기만 한다. finishing.md 의 펜스로 부른다
+# all — 읽기만 한다. finishing-review.md 의 펜스로 부른다
 BA_PH='<Step A.5 의 PAYLOAD 절대경로>'; BA_VAR='$BAP'   # 자리표를 환경 변수로 바꿔 경로 글자가 그대로 넘어가게 한다
-allf="$(bash_with "$FIN" 'brief_advice.sh" all "$PAYLOAD"')"; lstf="$(fence "$FIN" advice-ba)"
+allf="$(bash_with "$FIN_R" 'brief_advice.sh" all "$PAYLOAD"')"; lstf="$(fence "$FIN_R" advice-ba)"
 case "$allf|$lstf" in *"$BA_PH"*"|"*"$BA_PH"*) ok "전제(참고 목록): 펜스 둘에 PAYLOAD 자리표가 있다" ;; *) no "전제(참고 목록): 펜스를 뽑지 못했거나 자리표가 없다 — 아래 칸이 공허하다" ;; esac
 ba_fence() {   # ba_fence <sid> <펜스 본문> → 자리표를 채워 돌린 출력
   ( cd "$repo" && BAP="$bap" CLAUDE_PLUGIN_ROOT="$SD" CLAUDE_CODE_SESSION_ID="$1" DEVBREW_SPEC_DISTILL_SESSION_ID="$1" bash -c "${2//"$BA_PH"/$BA_VAR}" 2>&1 )

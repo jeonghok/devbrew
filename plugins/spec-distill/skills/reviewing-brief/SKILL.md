@@ -184,7 +184,7 @@ STATE_DIR="$(python3 "$PR/scripts/docreview_state.py" state-dir-for --root "$ROO
 
 - **기록.** 건너뛰는 그 라운드에 상태 파일(`$STATE`) 본문 `## audit §2 대기 줄` 에 `- 모델 판단으로 건너뜀 — <재비판 | codex>: <이유>` 한 줄을 더한다.
   줄은 자리마다 하나이고 마지막 라운드의 사실을 말한다 — 그 자리의 줄이 이미 있으면 이유만 바꿔 쓰고, 앞 라운드에서 건너뛴 부품을 이번 라운드에 돌렸으면 그 줄을 지운다.
-  이 줄은 호출자(`finishing.md` B-A 끝)가 audit §2 를 다시 지어 구조 게이트에 닿게 하고 끝 질문 앞에서 사용자에게 보인다.
+  이 줄은 호출자(`finishing-review.md` B-A 끝)가 audit §2 를 다시 지어 구조 게이트에 닿게 하고 끝 질문 앞에서 사용자에게 보인다.
 - **재비판** — 6단계 dispatch 를 하지 않고 7단계 라우팅을 `--recritic` 대신 `--recritic-skipped` 로 돌린다(엔진에 있는 길). 엔진이 재비판이 돌지 않았다는 경고를 낸다.
 - **codex** — codex 펜스를 통째로 건너뛰지 않고 그대로 돌린다. 펜스 머리의 `DEVBREW_MODEL_SKIP_EOF` 두 줄 사이 빈 줄을 이유 한 줄로 바꿔 돌린다 — 따옴표로 감싸지 않고 글자 그대로, 그 밖의 줄은 고치지 않는다(이유에 그 구분 줄과 똑같은 줄을 쓰지 않는다).
   펜스가 이유를 `--skip` 으로 넘긴다. 판결이 `SKIPPED` 일 때만 건너뜀 줄을 더한다 — 다른 판결이 나왔으면 모델이 건너뛴 라운드가 아니다.
@@ -446,8 +446,8 @@ fi
 
 다음 라운드의 띄우기가 앞 라운드의 답을 원문 파일에 더 쌓았다고 알리면 그 파일을 읽고, 지적이 있으면 재비판을 거치지 않았다고 밝혀 따로 보인다.
 
-마지막 창은 Step B 의 답을 받은 뒤 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/finishing.md` 의 「codex 창 닫기」 펜스가 닫는다. Step B 로
-돌아가지 않고 멈추면 여기서 그 펜스를 돈다 — 게이트의 답을 받고 멈춘 것이면 그대로, 답 없이 멈춘 것이면 `close` 에 `--now` 를 붙인다.
+마지막 창은 Step B 의 답을 받은 뒤 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/finishing-close.md` 의 「codex 창 닫기」 펜스가 닫는다. Step B 로
+돌아가지 않고 멈추면 여기서 그 펜스를 돈다 — 게이트의 답을 받고 멈춘 것이면 그대로, 답 없이 멈춘 것이면 부름 줄을 `bash "$SD/scripts/codex_close.sh" --now "$PAYLOAD"` 로 바꿔 돈다.
 
 **웹 — 프로필의 `web` 은 Claude 쪽에만 걸린다.** Claude 쪽은 탐지 리뷰어다. 프로필이 웹을
 허용하면 `## dispatch 블록 둘` 의 선택 펜스가 웹 도구(`WebSearch`·`WebFetch`)를 가진 `spec-distill:doc-critic-web`
@@ -737,7 +737,7 @@ python3 "$PR/scripts/docreview_state.py" gate --state-dir "$STATE_DIR" --render 
 줄 모양대로 한 줄씩 채운다 — 기록이지 게이트가 아니다. 결정 자체는 엔진이 `## 8. 리뷰 결정` 에 이미 썼다.
 
 참고(advisory) 목록은 이 skill 이 보이지 않는다 — 엔진 `advice` 원장에 쌓인 참고 항목(overdesign — 방향은 라운드 게이트로 간다)은 호출자
-Step B(`context-build` `finishing.md` 의 `#### B-A`)가 끝에서 한 번 보이고(접혔으면 「참고 전부 보기」로 펼친다) brief §3 · §5 에 박제한다.
+Step B(`context-build` `finishing-review.md` 의 `#### B-A`)가 끝에서 한 번 보이고(접혔으면 「참고 전부 보기」로 펼친다) brief §3 · §5 에 박제한다.
 
 ## degrade 채널
 

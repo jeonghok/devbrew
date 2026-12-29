@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/scripts/workflow_superpowers.py plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/scripts/check_brief.py plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.md plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.audit.md
+# guards: plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/scripts/workflow_superpowers.py plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/research.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/scripts/check_brief.py plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.md plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.audit.md
 # 넘겨받은 수리의 글 — 에픽 넘김 줄 라벨과 낡은 문장 · 로드맵 잡기의 멈춤 갈래와 이미 커밋된 로드맵 · 구조 멈춤의 고칠 자리 ·
 # 종료 2 목록 · 정보 여섯 칸의 자리 · 결과물 리뷰 기준 다섯 문장 · 범위 조사 agent 의 옛 번호 부재(데이터 문장 · tools: 줄은 test_coverage_mapper_frontmatter.sh 가 줄 전체로 문다).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다. 여섯 칸 절만 구조 게이트를 실제로 돌린다.
@@ -13,7 +13,7 @@ FILES=(
   plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
   plugins/spec-distill/skills/context-build/references/finishing.md
   plugins/spec-distill/skills/reviewing-brief/SKILL.md
-  plugins/spec-distill/skills/context-build/SKILL.md
+  plugins/spec-distill/skills/context-build/references/research.md
   plugins/spec-distill/references/docreview-profiles/brief.md
   plugins/spec-distill/agents/coverage-mapper.md
   plugins/spec-distill/scripts/check_brief.py
@@ -149,12 +149,12 @@ has "$RB" 'framing 기록의 절 구조가 어긋남' "종료 2 목록: 결과�
 has "$RB" '상태 파일을 읽지 못함 · 찾지 못했는데 `--raw-audit` 를 받음 · 원자료를 찾았는데 `--raw-audit` 없음 · `--raw-audit` 가 이 컨텍스트 쌓기' "종료 2 목록: 결과물 리뷰 skill 의 종료 2 사유가 이 차례다 — 상태 파일을 읽지 못함 · 찾지 못했는데 --raw-audit 를 받음 · 원자료를 찾았는데 --raw-audit 없음 · --raw-audit 가 …"  # Ruling: 옛 문장 그대로 — 「이 컨텍스트 쌓기」 을 다른 테스트가 물지 않는다
 
 # ── 「있는 것 먼저」 여섯 칸의 자리 ─────────────────────────────────────────
-CB=plugins/spec-distill/skills/context-build/SKILL.md
-# Ruling: 옛 문장 그대로 — test_conducting_interview_stage.sh 의 「있는 것 먼저」 문단 단언도 같은 문장을 문다 — 둘 다 둔 까닭: 계획 K12(같은 SKILL 줄을 무는 두 테스트는 같은 글자로 둔다 — 한쪽만 바뀌면 같은 문장을 두 길이로 읽는다). 이 쪽은 여섯 칸 문장과 바로 뒤 자리 문장 「칸은 그 후보 항목」 의 이음을 문다
-has "$CB" '후보마다 정보 여섯 칸(공식인가 · 널리 쓰임과 재는 단위 · 유지 · 안정 단계 · 실행하고 닿는 것과 알려진 보안 문제 · 라이선스와 의무)을 함께 싣는다. 칸은 그 후보 항목' \
+RES=plugins/spec-distill/skills/context-build/references/research.md
+# Ruling: 옛 문장 그대로 — test_conducting_interview_stage.sh 의 「있는 것 먼저」 문단 단언도 같은 문장을 문다 — 둘 다 둔 까닭: 계획 K12(같은 줄을 무는 두 테스트는 같은 글자로 둔다 — 한쪽만 바뀌면 같은 문장을 두 길이로 읽는다). 이 쪽은 여섯 칸 문장과 바로 뒤 자리 문장 「칸은 그 후보 항목」 의 이음을 문다
+has "$RES" '후보마다 정보 여섯 칸(공식인가 · 널리 쓰임과 재는 단위 · 유지 · 안정 단계 · 실행하고 닿는 것과 알려진 보안 문제 · 라이선스와 의무)을 함께 싣는다. 칸은 그 후보 항목' \
   "여섯 칸의 자리: 여섯 칸 문장 바로 뒤 같은 줄에 자리 문장이 있다"
 # Ruling: 옛 문장 그대로 — 「들여쓴 본문 줄에」 와 「audit §7 에 선언한다」 를 다른 테스트가 물지 않는다
-has "$CB" '들여쓴 본문 줄에 한 칸 한 줄로 싣는다 — 결정 연결과 `RC<n>` 은 첫 줄에만 두고, 본문 줄의 출처는 «키» 로 적어 audit §7 에 선언한다.' \
+has "$RES" '들여쓴 본문 줄에 한 칸 한 줄로 싣는다 — 결정 연결과 `RC<n>` 은 첫 줄에만 두고, 본문 줄의 출처는 «키» 로 적어 audit §7 에 선언한다.' \
   "여섯 칸의 자리: 본문 줄 · 첫 줄 · 출처 키 규칙"
 six_cells() {   # six_cells <본문 줄에 결정 연결을 하나 넣는가 0|1> → 게이트의 pass
   python3 - "$ROOT/plugins/spec-distill" "$1" <<'PY'

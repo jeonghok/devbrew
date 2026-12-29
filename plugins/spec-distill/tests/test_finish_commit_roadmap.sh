@@ -17,11 +17,11 @@ fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜�
     index($0,b){f=1;next} index($0,e){f=0} f&&/^```bash$/{c=1;next} f&&c&&/^```$/{c=0;next} f&&c' "$1"
 }
 nob() { no "$1"; printf '      출력: %s\n' "$2"; }
-FIN="$SD/skills/context-build/references/finishing.md"
+FIN="$SD/skills/context-build/references/finishing.md"; FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"
 RED="$SD/references/redecompose.md"
 PH='<Step A.5 의 PAYLOAD 절대경로>'
 CC="$SD/scripts/context_commit.sh"; cs="$(cat "$CC")"   # 커밋 펜스가 부르는 스크립트 — 글자 확인은 이 글을 본다
-cf="$(fence "$FIN" context-commit)"
+cf="$(fence "$FIN_C" context-commit)"
 case "$cf" in *"BRIEF=\"$PH\""*) ok "전제: 커밋 펜스에 BRIEF 자리표" ;; *) no "전제: BRIEF 자리표가 없다 — 아래 칸이 공허하다" ;; esac
 
 STEM=docs/superpowers/interview/2026-10-15-t-interview
@@ -341,7 +341,7 @@ p_loc="${cs%%raw_source.py\" locate*}"; p_rej="${cs%%check-path intent_dir \"\$B
 README="$SD/README.md"; RDS="$SD/skills/roadmap-draft/SKILL.md"
 assert_contains "$(cat "$README")" "세 경로를 보입니다 — 원자료를 찾았으면 커밋되지 않은 framing 기록 · seed 도 함께 보입니다" "펜스 밖(AC16): README 가 framing 기록 · seed 를 댄다"
 assert_contains "$(cat "$RDS")" "아직 커밋되지 않은 framing 기록 · seed 도 그 목록에 댄다" "펜스 밖(AC16): roadmap-draft 의 손 목록 줄이 framing 기록 · seed 를 댄다"
-assert_contains "$(cat "$FIN")" "원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 알린다." "펜스 밖(AC16): finishing.md 의 끝내기 커밋이 framing 기록 · seed 를 댄다"
+assert_contains "$(cat "$FIN_C")" "원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 알린다." "펜스 밖(AC16): finishing-close.md 의 끝내기 커밋이 framing 기록 · seed 를 댄다"
 
 # 6b. 새 글자와 옛 폴더의 일(AC20 · AC25) — 기본 설정이라 새 의도 폴더(intent/)와 옛 의도 폴더(interview/)가 다르다
 NEWD=docs/superpowers/intent
@@ -372,7 +372,7 @@ assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md")" "new_i
 assert_contains "$o" "[spec-distill] brief · audit · 상태 파일을 커밋했다 — " "new_interview_commit: 성공 줄"
 # old_stem_payload_and_commit — 옛 폴더의 옛 꼴 상태 파일로 이어 온 일: 리뷰 넘김 펜스가 그 줄기로 payload 를 짓고, 커밋 펜스가 받는다
 A5="$(awk '/^### Step A\.5/{f=1;next} f&&/^### /{exit} f&&/^```bash$/{c=1;b="";next}
-  f&&c&&/^```$/{c=0; if (index(b, "STATE_F=\"<상태 파일 절대경로>\"")) {printf "%s", b; exit}; next} f&&c{b=b $0 "\n"}' "$FIN")"
+  f&&c&&/^```$/{c=0; if (index(b, "STATE_F=\"<상태 파일 절대경로>\"")) {printf "%s", b; exit}; next} f&&c{b=b $0 "\n"}' "$FIN_R")"
 case "$A5" in *'bash "$SD/scripts/review_paths.sh" "$STATE_F"'*) ok "전제: 리뷰 넘김 펜스(Step A.5)를 뽑았다" ;; *) no "전제: 리뷰 넘김 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 c="$(mkb old-stem)"; S="$OLDD/2026-10-01-x-interview"; put3 "$c" "$S"
 got="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${A5//<상태 파일 절대경로>/$c/$S.state.md}" 2>&1 )"
@@ -400,7 +400,7 @@ assert_contains "$o" "옛 의도 폴더(docs/superpowers/interview/)는 옛 꼴 
 # 글자 — 펜스는 새 키로 판정하고, 결과물 경로를 의도 폴더 + 파일 이름으로 짓지 않는다
 RPS="$SD/scripts/review_paths.sh"
 assert_file_grep "$RPS" 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "글자: 리뷰 넘김 펜스가 부르는 스크립트가 상태 파일 줄기에서 payload 를 짓는다"
-assert_file_absent "$FIN" '\$\{IDIR\}<file>' "글자: 의도 폴더 + 파일 이름으로 payload 를 짓지 않는다"
+for f in "$FIN" "$FIN_R" "$FIN_C"; do assert_file_absent "$f" '\$\{IDIR\}<file>' "글자: 의도 폴더 + 파일 이름으로 payload 를 짓지 않는다(${f##*/})"; done
 assert_file_absent "$RPS" 'IDIR|intent_dir' "글자: 리뷰 넘김 스크립트는 의도 폴더를 보지 않는다"
 SKF="$(git -C "$ROOT_REPO" ls-files 'plugins/spec-distill/skills/*')"
 [ "$(printf '%s\n' "$SKF" | grep -c .)" -ge 10 ] && ok "글자(양성 짝): skill 파일 $(printf '%s\n' "$SKF" | grep -c .)개" || no "글자: skill 파일 목록이 비었다 — 아래 부재 단언이 공허하다"

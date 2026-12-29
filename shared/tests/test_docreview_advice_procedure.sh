@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/brief_advice.sh shared/docreview/scripts/docreview_state.py
+# guards: shared/docreview/references/reviewing-document.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/finishing-review.md plugins/spec-distill/skills/context-build/references/finishing-close.md plugins/spec-distill/scripts/brief_advice.sh shared/docreview/scripts/docreview_state.py
 #
 # 설계 2026-09-27-review-stopping-criterion AC11 — 절차서와 진입 자리의 문면이 참고(advisory) 목록의 한 번 표시 ·
 # 박제 절차를 싣고, 그 문면이 부르는 `advice` 서브커맨드의 플래그가 실재한다(`advice --help` 로 도출 — 손 목록 없음).
@@ -11,6 +11,8 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
   echo "plugins/spec-distill/skills/reviewing-brief/SKILL.md"
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-review.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-close.md"
   echo "plugins/spec-distill/scripts/brief_advice.sh"
   echo "shared/docreview/scripts/docreview_state.py"
   exit 0
@@ -44,13 +46,14 @@ assert_contains "$RB" "참고(advisory) 목록은 이 skill 이 보이지 않는
 RS="$(cat "$REPO_ROOT/plugins/spec-distill/skills/spec-review/SKILL.md")"
 assert_contains "$RS" "1단계가 있었으면 그것이 진행 쪽으로 닫힌 뒤" "spec-review: 표시 시점이 1단계가 진행 쪽으로 닫힌 뒤 · 2단계 앞이다"
 assert_contains "$RS" "「추가 라운드 1회 열기」를 고른 흐름에서는 돌리지 않는다" "spec-review: 추가 라운드를 열면 표시가 미뤄진다"
-FIN="$(cat "$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing.md")"
-assert_contains "$FIN" "사용자가 고를 것이 있는가" "finishing: §3 / §5 를 가르는 판단 문면이 있다"
-assert_contains "$FIN" 'check_brief.py" gate "$PAYLOAD"' "finishing: 박제 뒤 구조 게이트를 다시 돈다"
-assert_not_contains "$FIN" "층 1(방향성) 결정은 라운드 게이트에서 이미 사용자가 판정했습니다" "finishing: B-2 의 낡은 문장(방향이 라운드 게이트에 온다)이 없다"
-assert_contains "$FIN" "B-A 가 낸 것을 싣습니다" "finishing: B-2 가 B-A 의 산출(목록 · 박제 결과 또는 부재 · 실패 공시)을 싣는다"
+FIN_R="$(cat "$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing-review.md")"
+FIN_ALL="$(cat "$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing.md" "$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing-close.md") $FIN_R"   # 마무리 세 파일
+assert_contains "$FIN_R" "사용자가 고를 것이 있는가" "finishing: §3 / §5 를 가르는 판단 문면이 있다"
+assert_contains "$FIN_R" 'check_brief.py" gate "$PAYLOAD"' "finishing: 박제 뒤 구조 게이트를 다시 돈다"
+assert_not_contains "$FIN_ALL" "층 1(방향성) 결정은 라운드 게이트에서 이미 사용자가 판정했습니다" "finishing: B-2 의 낡은 문장(방향이 라운드 게이트에 온다)이 없다"
+assert_contains "$FIN_R" "B-A 가 낸 것을 싣습니다" "finishing: B-2 가 B-A 의 산출(목록 · 박제 결과 또는 부재 · 실패 공시)을 싣는다"
 RSP="$REPO_ROOT/plugins/spec-distill/skills/spec-review/SKILL.md"
-FINP="$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing.md"
+FINP="$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing-review.md"
 BASP="$REPO_ROOT/plugins/spec-distill/scripts/brief_advice.sh"
 ADV_FENCE="$(awk '/<!-- advice-display:begin -->/{f=1} f; /<!-- advice-display:end -->/{f=0}' "$RSP")"
 assert_contains "$ADV_FENCE" 'elif [ ! -f "$spec_path" ]; then' "spec-review: 설계문서가 없으면 advice 를 부르지 않는다(박제 · 계수가 빈 파일을 만들지 않게)"

@@ -188,13 +188,13 @@ none_line_with() {   # none_line_with <파일 목록> <리터럴 1> <리터럴 2
   for f in $1; do grep -F -- "$2" "$ROOT/$f" | grep -qF -- "$3" && hit="${hit} ${f}"; done
   assert_eq "$hit" "" "「$2」 와 「$3」 를 함께 품은 줄이 없다"
 }
-FIN="plugins/spec-distill/skills/context-build/references/finishing.md"
+FIN_C="plugins/spec-distill/skills/context-build/references/finishing-close.md"
 RD="$(git -C "$ROOT" ls-files 'plugins/spec-distill/skills/roadmap-draft/*')"
-some_in "$FIN" '<!-- context-commit:begin -->'
+some_in "$FIN_C" '<!-- context-commit:begin -->'
 some_in "$RD" '<!-- roadmap-pr:begin -->'
 some_in "$RD" 'roadmap-merge: MERGED'
 some_in 'plugins/spec-distill/scripts/context_commit.sh' 'docs(context): '
-some_in "$FIN" 'context brief'
+some_in "$FIN_C" 'context brief'
 some_in "plugins/spec-distill/README.md" '컨텍스트 쌓기'
 some_in "plugins/spec-distill/README.md" '로드맵 잡기'
 some_in "plugins/spec-distill/README.md" '의도 폴더'

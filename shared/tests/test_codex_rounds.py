@@ -4,7 +4,7 @@
 복사본은 문서가 사는 작업 폴더에서 뜨고 거기서 지워진다 · 다른 세션이 리뷰 중인 문서에서는 띄우지도 답을 받지도 않고, 다른 세션이 띄운 창은 닫지 않는다 ·
 원장을 치울 때도, 문서의 폴더가 지워졌을 때도 열린 창이 남지 않는다 · 첫 글이 가리키는 문서는 codex 가 읽을 수 있는 자리에 있고, 그런 자리가 없으면 띄우지 않는다.
 """
-# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/codex_close.sh plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/artifact_round.sh
+# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/references/finishing-close.md plugins/spec-distill/scripts/codex_close.sh plugins/quality-gates/skills/artifact-critique/SKILL.md plugins/quality-gates/scripts/artifact_round.sh
 import importlib.util
 import json
 import os
@@ -25,7 +25,7 @@ spec.loader.exec_module(base)
 doc_of = base.doc_of
 PLUGIN = base.REPO / "plugins/spec-distill"
 SPEC, BRIEF = (PLUGIN / "skills" / name / "SKILL.md" for name in ("spec-review", "reviewing-brief"))
-FINISHING = PLUGIN / "skills/context-build/references/finishing.md"
+FINISHING = PLUGIN / "skills/context-build/references/finishing-close.md"
 QG = base.REPO / "plugins/quality-gates"
 SESSION = "sess-doc-1"
 

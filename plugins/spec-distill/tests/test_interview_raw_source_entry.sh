@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/agents/blind-spot-prober.md plugins/spec-distill/skills/intent-sync/SKILL.md
+# guards: plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/research.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/context-build/references/seed-input.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/agents/blind-spot-prober.md plugins/spec-distill/skills/intent-sync/SKILL.md
 #
 # 인터뷰 진입이 원자료를 찾아 읽고, seed 를 사용자의 말이 아니라 모델이 줄인 글로 부른다(원자료 정본 사슬 AC7 · AC12 · AC22).
 #   - 인터뷰 본문: 한 답의 라벨과 적은 말은 S 둘 · coverage-mapper 첫 입력에
@@ -9,7 +9,7 @@
 #   - seed-input.md 의 S1 항목 · intent-sync 의 문장.
 #   변이 — 한 자리씩 깬 사본 묶음을 같은 판정에 먹여 그 이름이 실패로 나오는지 본다.
 set -u
-REL_FILES="skills/context-build/SKILL.md skills/context-build/references/state-file.md skills/context-build/references/seed-input.md skills/context-build/references/steelman.md agents/coverage-mapper.md agents/blind-spot-prober.md skills/intent-sync/SKILL.md"
+REL_FILES="skills/context-build/SKILL.md skills/context-build/references/research.md skills/context-build/references/state-file.md skills/context-build/references/seed-input.md skills/context-build/references/steelman.md agents/coverage-mapper.md agents/blind-spot-prober.md skills/intent-sync/SKILL.md"
 if [ "${1:-}" = "--emit-scanned" ]; then
   for r in $REL_FILES; do printf 'plugins/spec-distill/%s\n' "$r"; done
   exit 0
@@ -113,16 +113,17 @@ def want(name, cond):
 
 
 skill = flat("skills/context-build/SKILL.md")
+research = flat("skills/context-build/references/research.md")
 want("skill_two_s", "한 답에 고른 것과 적은 말이 섞였으면 S 둘로 적는다" in skill)  # Ruling: 옛 문장 그대로 — 주어 「한 답에 고른 것과 적은 말이」 · 동작 「적는다」 을 다른 테스트가 물지 않는다
-want("skill_first_input", "원자료의 경로(진입 단계의 원자료 판결이 찾음일 때" in skill  # Ruling: 옛 문장 그대로 — 조건 「진입 단계의 원자료 판결이 찾음일 때」 을 다른 테스트가 물지 않는다
-     and "그 파일의 `## 1. 원문` 절과 `## 2. 질문 전체` 절을 Read 로 읽는다" in skill)  # Ruling: 옛 문장 그대로 — 지시 「그 파일의 … 두 절을 Read 로 읽는다」 을 다른 테스트가 물지 않는다
+want("skill_first_input", "원자료의 경로(진입 단계의 원자료 판결이 찾음일 때" in research  # Ruling: 옛 문장 그대로 — 조건 「진입 단계의 원자료 판결이 찾음일 때」 을 다른 테스트가 물지 않는다
+     and "그 파일의 `## 1. 원문` 절과 `## 2. 질문 전체` 절을 Read 로 읽는다" in research)  # Ruling: 옛 문장 그대로 — 지시 「그 파일의 … 두 절을 Read 로 읽는다」 을 다른 테스트가 물지 않는다
 
 old_words = ("seed 전문(S1)", "S1 이 될 값", "seed S1", "사용자 원문(S1 과 문제를 서술한 발화)",
              "사용자 원문 — S1 과 문제를 서술한 발화")
-for rel in ("skills/context-build/SKILL.md", "agents/coverage-mapper.md", "agents/blind-spot-prober.md",
+for rel in ("skills/context-build/SKILL.md", "skills/context-build/references/research.md", "agents/coverage-mapper.md", "agents/blind-spot-prober.md",
             "skills/context-build/references/steelman.md"):
     t = flat(rel)
-    # 양의 짝은 그 파일의 낱말로 — 「모델이 줄인 글」 이 있는 세 파일은 그 낱말을 요구하고, 그 낱말이 없는 steelman.md 는 「원자료」 로 본다.
+    # 양의 짝은 그 파일의 낱말로 — 「모델이 줄인 글」 이 있는 네 파일은 그 낱말을 요구하고, 그 낱말이 없는 steelman.md 는 「원자료」 로 본다.
     need = "원자료" if rel.endswith("steelman.md") else "모델이 줄인 글"
     want("no_seed_as_s1:" + rel, bool(t) and not any(w in t for w in old_words) and need in t)
 

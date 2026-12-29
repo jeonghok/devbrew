@@ -15,7 +15,7 @@ fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜�
 }
 nob() { no "$1"; printf '      출력: %s\n' "$2"; }   # 실패 이름은 고정 — 출력은 따로 보인다
 SK="$SD/skills/context-build/SKILL.md"; SF="$SD/skills/context-build/references/state-file.md"
-FIN="$SD/skills/context-build/references/finishing.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
+FIN="$SD/skills/context-build/references/finishing.md"; FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
 
 # AC2 — production 표면의 state.local.md 는 §1-7 이월 문면과 정리 코드에만
 hits="$(cd "$ROOT_REPO" && git grep --untracked -lF 'state.local.md' -- plugins/spec-distill/skills plugins/spec-distill/references plugins/spec-distill/scripts plugins/spec-distill/templates | sort)"
@@ -41,7 +41,7 @@ for w in 'user_statements' '풀린 입력'; do
   case "$(grep -F '전체 경로만 이렇게 바꾸고' <<<"$paths" | grep -F '나머지 글자는 바꾸지 않는다')" in *"$w"*) ok "경로 적기: ${w} 는 전체 경로만 바꾼다" ;; *) no "경로 적기: ${w} 는 전체 경로만 바꾼다는 말이 없다" ;; esac
 done
 # 깨지면: 조사 원문을 옮기는 걸음이 경로까지 글자 그대로 옮기라고 해, 위 규칙과 부딪친다
-copies="$(grep -E 'verbatim 으로 남기|아래 verbatim' "$SK")"; n="$(grep -c . <<<"$copies")"; m="$(grep -c '경로 적기' <<<"$copies")"
+copies="$(cat "$SK" "$SD"/skills/context-build/references/*.md | grep -E 'verbatim 으로 남기|아래 verbatim')"; n="$(grep -c . <<<"$copies")"; m="$(grep -c '경로 적기' <<<"$copies")"
 { [ "$n" -gt 0 ] && [ "$n" = "$m" ]; } && ok "경로 적기: 조사 원문을 옮기는 자리마다 가리킨다(${m}/${n})" || no "경로 적기: 가리키지 않는 자리가 있다(${m}/${n})"
 
 # AC3 — 진입 펜스 판결 · 상태 파일 첫 키
@@ -65,7 +65,7 @@ for v in 'context-state: ASK`' 'context-state: LEGACY <경로>`' 'context-state:
   printf '%s\n' "$SF_VERDICT" | grep -qF -- "$v" && ok "AC3: state-file.md 판결 표에 「${v}」" || no "AC3: state-file.md 판결 표에 「${v}」 이 없다"
 done
 grep -qF 'context-state: REJECT …' "$SK" && ok "AC3: SKILL 이 REJECT 에서 멈춘다" || no "AC3: SKILL 에 REJECT 판결이 없다"
-grep -qF '마지막 줄의 판결마다 동작은 아래 `Read` 줄의 state-file.md 에 있다' "$SK" && ok "AC3: SKILL 이 판결 표를 state-file.md 로 가리킨다" || no "AC3: SKILL 에 판결 표 가리킴이 없다"
+grep -qF '그 밖의 판결이면 `references/state-file.md` 를 읽는다(`Read` 줄은 `## 흐름과 읽을 파일`) — 판결마다 할 일과' "$SK" && ok "AC3: SKILL 이 판결 표를 state-file.md 로 가리킨다" || no "AC3: SKILL 에 판결 표 가리킴이 없다"
 # 진입 스크립트가 죽으면(마지막 줄이 판결이 아니다) 판결 표의 어느 행에도 들지 않는다 — 3.6 본문이 멈춤을 정한다.
 S36="$(python3 -I -c '
 import sys
@@ -102,9 +102,9 @@ grep -qF '「이어 감」' "$SF" && grep -qF '「새로 시작」' "$SF" && gre
   && ok "AC4: 질문 문면과 보존 문장" || no "AC4: 질문 문면"
 
 # AC5 — 커밋은 B-3 확정 뒤 한 번(문면 순서) · Step A/A.5 · 「확정 목록 수정」 에 커밋 없음
-python3 -I - "$FIN" <<'PY' && ok "AC5: 커밋 펜스 자리(문면 순서)" || no "AC5: 커밋 펜스 자리"
+python3 -I - "$FIN" "$FIN_R" "$FIN_C" <<'PY' && ok "AC5: 커밋 펜스 자리(문면 순서)" || no "AC5: 커밋 펜스 자리"
 import sys
-t = open(sys.argv[1], encoding="utf-8").read()
+t = "\n".join(open(p, encoding="utf-8").read() for p in sys.argv[1:])   # 마무리 세 파일을 도는 차례대로 잇는다
 a, a5, b3 = t.find("### Step A —"), t.find("### Step A.5"), t.find("#### B-3")
 c = t.find("<!-- context-commit:begin -->")
 gate = t.find("`check_brief.py gate` 재실행(통과 확인)", b3)
@@ -114,26 +114,28 @@ b1, b2 = t.find("#### B-1"), t.find("#### B-2")
 # Step A 의 비밀값 문단은 B-3 의 펜스를 가리키기만 한다(그 자리에서 커밋하지 않는다) — 가리키는 문장만 뺀다.
 # 옛 포인터는 한 번 있어야 한다. 「그대로 싣는다」 갈래의 문장은 있으면 빼고 볼 뿐 있기를 요구하지 않는다
 # (skill 글의 새 문장을 무는 확인은 두지 않는다 — 설계 §7).
-ptr = "가린 파일은 B-3 의 커밋 펜스가 결과물과 같은 커밋에 넣는다."
-asis = "결과물과 그 사본에 실려 B-3 의 커밋 펜스로 git 이력에 남는다."
+ptr = "가린 파일은 `finishing-close.md` B-3 의 커밋 펜스가 결과물과 같은 커밋에 넣는다."
+asis = "결과물과 그 사본에 실려 `finishing-close.md` B-3 의 커밋 펜스로 git 이력에 남는다."
 sa = t[a:b1]
 ok = (0 <= a < a5 < b1 < b2 < b3 < gate < c) and sa.count(ptr) == 1
 ok = ok and nocommit(sa.replace(ptr, "").replace(asis, ""))
 ok = ok and nocommit(t[b2:b3]) and nocommit(t[three:four])
-# B-1 의 끝 질문은 커밋 펜스를 한 번 부른다(「확정하고 끝낸다」) — 펜스 자체는 B-3 에만 있다
-ok = ok and t[b1:b2].count("context-commit") == 1 and "git commit" not in t[b1:b2]
+# B-1 은 묻기만 하고, 그 답을 처리하는 B-3 의 불릿이 커밋 펜스를 한 번 부른다(「확정하고 끝낸다」) — 펜스 자체는 B-3 에만 있다
+one = t.find("- **superpowers 가 없을 때의 끝 질문**", b3); split1 = t.find("- **나눈 일 ① 확정하고 이어서 로드맵 잡기**", one)
+ok = ok and nocommit(t[b1:b2]) and 0 <= one < split1
+ok = ok and t[one:split1].count("context-commit") == 1 and "git commit" not in t[one:split1]
 ok = ok and t.count('bash "$SD/scripts/context_commit.sh"') == 1 and t.find('bash "$SD/scripts/context_commit.sh"') > c
-ok = ok and "context-commit" in t[four:t.find("#### B-4")]
+ok = ok and "context-commit" in t[four:one]
 sys.exit(0 if ok else 1)
 PY
 SF_END="$(awk '/^### 끝낼 때/{f=1;next} /^### /{f=0} f' "$SF")"
-assert_contains "$SF_END" '그 절의 「끝내기 커밋」 이 정한다' "AC5: state-file.md 「끝낼 때」 가 finishing.md 의 끝내기 커밋 문단을 가리킨다"
-FIN_END="$(grep -F -- '**끝내기 커밋 — ' "$FIN")"
+assert_contains "$SF_END" '그 절의 「끝내기 커밋」 이 정한다' "AC5: state-file.md 「끝낼 때」 가 finishing-close.md 의 끝내기 커밋 문단을 가리킨다"
+FIN_END="$(grep -F -- '**끝내기 커밋 — ' "$FIN_C")"
 assert_contains "$FIN_END" 'B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤' "AC5: 끝내기 커밋 문단이 B-1 「확정하고 끝낸다」 의 커밋 때를 말한다"
 assert_contains "$FIN_END" 'B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전' "AC5: 끝내기 커밋 문단이 B-1 「brief만 종료」 의 커밋 때를 말한다"
 case "${SF_END}${FIN_END}" in *'(①/② 의 확정 반영'*) no "AC5: 「끝낼 때」 나 끝내기 커밋 문단에 ①/② 만 적는 옛 구절이 남았다";; *) ok "AC5: 「끝낼 때」 와 끝내기 커밋 문단에 ①/② 만 적는 옛 구절이 없다(양성 짝: 위 세 단언)";; esac
 
-cf="$(fence "$FIN" context-commit)"
+cf="$(fence "$FIN_C" context-commit)"
 [ -n "$cf" ] && ok "AC5: 커밋 펜스(context-commit)가 있다" || no "AC5: 커밋 펜스가 없다"
 mk() {   # mk <이름> → origin 을 가진 클론, docs 에 세 파일
   local o="$T/$1-origin.git" c="$T/$1"
@@ -290,8 +292,8 @@ printf -- '---\ntype: interview-seed-audit\n---\n## 1. 원문\n\n원문 한 줄 
 o="$(runc "$r7")"
 grep -qxF "[spec-distill] 커밋하지 않았다 — 지금 기본 브랜치(main)에 있다. 브랜치에서 커밋하라: $r7/$IVR/2026-10-15-t-interview.md · $r7/$IVR/2026-10-15-t-interview.audit.md · $r7/$IVR/2026-10-15-t-interview.state.md · $r7/$IVR/2026-10-15-s-interview.audit.md" <<<"$o" \
   && ok "B9 ⑦: 바뀐 기록 파일만 거절 줄 목록 끝에 든다" || nob "B9 ⑦: 거절 줄" "$o"
-grep -qF '갈래는 「확정하고 끝낸다」' "$FIN" && grep -qF '「확정하고 끝낸다」 는 PR 을 열지 않는다.' "$FIN" && ok "B-1: superpowers 가 없는 끝 질문의 「확정하고 끝낸다」 가 커밋한다고 말한다" || no "B-1: 끝 질문의 커밋 설명이 없다"
-grep -qF '브랜치에서 직접 커밋하라' "$FIN" && no "B-1: 옛 미커밋 안내가 남았다" || ok "B-1: 옛 미커밋 안내가 없다(양성 짝: 위 단언)"
+grep -qF '갈래는 「확정하고 끝낸다」' "$FIN_R" && grep -qF '「확정하고 끝낸다」 는 PR 을 열지 않는다.' "$FIN_C" && ok "B-1: superpowers 가 없는 끝 질문의 「확정하고 끝낸다」 가 커밋한다고 말한다" || no "B-1: 끝 질문의 커밋 설명이 없다"
+cat "$FIN" "$FIN_R" "$FIN_C" | grep -qF '브랜치에서 직접 커밋하라' && no "B-1: 옛 미커밋 안내가 남았다" || ok "B-1: 옛 미커밋 안내가 없다(양성 짝: 위 단언)"
 # 이어 갈 때의 「풀린 입력」 — 상태 파일 전문이 아니라 그 안의 블록
 python3 -I - "$SK" <<'PY' && ok "fix1: SKILL 3 · 3.5 가 context-state 도 건너뛴다" || no "fix1: SKILL 3 · 3.5 가 context-state 를 모른다"
 import sys

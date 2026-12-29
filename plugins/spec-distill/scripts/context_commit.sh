@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # context_commit.sh <brief 절대경로> — 컨텍스트 쌓기의 끝내기 커밋 하나.
 # brief · audit · 상태 파일(과 커밋되지 않은 framing 기록 · seed · 의도 맞추기 기록)을 brief 가 사는 레포에 커밋한다.
-# 결과는 `[spec-distill]` 줄이 말하고, 커밋하지 않았을 때도 종료 코드는 0 이다. 그 줄의 앞부분은 finishing.md 의 갈래가 글자로 읽는다.
+# 결과는 `[spec-distill]` 줄이 말하고, 커밋하지 않았을 때도 종료 코드는 0 이다. 그 줄의 앞부분은 finishing-close.md 의 갈래가 글자로 읽는다.
 set -u
 # bash 3.2 는 EUC-KR 로캘에서 한글이 든 줄을 읽지 못한다. 이 셸만 C 로 읽고, 부르는 명령에는 받은 로캘을 그대로 넘긴다.
 lc="${LC_ALL:-}"; export -n LC_ALL; LC_ALL=C

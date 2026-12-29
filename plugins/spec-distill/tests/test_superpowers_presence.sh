@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # superpowers 가 없을 때 · quality-gates 가 없을 때의 문면(AC22 · AC23).
 #  · 리더 진입(`### 1.5 의존 확인`) — superpowers 가 없으면 알리고 멈춘다
-#  · 인터뷰 끝(finishing.md B-1) — superpowers 없음 갈래(brief 까지 만들고 알린 뒤 멈춤)가 그대로 · 있으면 B-2 로 간다
+#  · 인터뷰 끝(finishing-review.md B-1, 답은 finishing-close.md B-3) — superpowers 없음 갈래(brief 까지 만들고 알린 뒤 멈춤)가 그대로 · 있으면 B-2 로 간다
 #  · 손 절차 머리 — superpowers 없으면 멈춤 · 걸음 5 — quality-gates 없음 문장
 #  · spec-distill plugin.json 에 `dependencies` 키가 없다(음) — 양의 짝: dependencies.md 의 superpowers 행
 #  · skill · reference · README · 의존 목록이 check_deps.py 의 하위 명령으로 entry 하나만 부른다(음) — 양의 짝: entry 호출
@@ -14,6 +14,7 @@ export PYTHONDONTWRITEBYTECODE=1
 SD="$ROOT/plugins/spec-distill"
 EC="$SD/skills/epic-conductor/SKILL.md"
 FIN="$SD/skills/context-build/references/finishing.md"
+FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"
 CD="$SD/references/conducting.md"
 . "$ROOT/plugins/spec-distill/tests/conducting_corpus.sh"
 README="$SD/README.md"
@@ -33,7 +34,7 @@ section() {
   awk -v s="$2" -v e="$3" 'f && $0 ~ e {exit} $0 ~ s {f=1} f' "$1"
 }
 
-for f in "$EC" "$FIN" "$CD" "$README"; do
+for f in "$EC" "$FIN" "$FIN_R" "$FIN_C" "$CD" "$README"; do
   [ -f "$f" ] && ok "읽는다: ${f#$ROOT/}" || no "없다: ${f#$ROOT/}"
 done
 
@@ -51,12 +52,17 @@ okrow="$(printf '%s\n' "$E15" | grep -E '^\| rc 0 ' | head -1)"
 assert_contains "$okrow" "superpowers" "epic-conductor 1.5: 의존 확인 rc 0 다음이 superpowers 확인이다(바로 2 로 가지 않는다)"
 
 # ── 2. 인터뷰 끝 — superpowers 없음 갈래(B-1)는 그대로 · 있으면 B-2 로 간다 ──────
-B1="$(section "$FIN" '^#### B-1 — superpowers 가용성 분기$' '^#### B-2 ')"
-[ -n "$B1" ] && ok "finishing.md: B-1 절을 읽었다" || no "finishing.md: B-1 절이 없다"
+B1="$(section "$FIN_R" '^#### B-1 — superpowers 가용성 분기$' '^#### B-2 ')"
+[ -n "$B1" ] && ok "finishing-review.md: B-1 절을 읽었다" || no "finishing-review.md: B-1 절이 없다"
+# 그 질문의 답을 처리하는 글은 finishing-close.md 의 한 불릿이다 — 묻는 글과 이어 읽는다
+B1A="$(section "$FIN_C" '^- [*][*]superpowers 가 없을 때의 끝 질문[*][*]' '^- [*][*]나눈 일 ①')"
+[ -n "$B1A" ] && ok "finishing-close.md: B-1 의 답을 처리하는 불릿을 읽었다" || no "finishing-close.md: B-1 의 답을 처리하는 불릿이 없다"
+B1="$B1
+$B1A"
 absent="$(printf '%s\n' "$B1" | grep -F -- '- **superpowers 부재 시**' | head -1)"
 assert_contains "$absent" "**선택지 셋의 따로 된 끝 질문**을 띄운다" "F4 AC10: superpowers 가 없으면 끝 질문을 띄운다"
 assert_contains "$absent" "공통 계약(\`proceed-gate.md\` Step B)의 질문이 아니다" "F4 AC10: 그 질문은 공통 계약의 질문이 아니다"
-assert_contains "$absent" "crash·spec-mode fallback **금지**" "finishing.md B-1: crash · spec-mode fallback 금지는 그대로다"
+assert_contains "$absent" "crash·spec-mode fallback **금지**" "finishing-review.md B-1: crash · spec-mode fallback 금지는 그대로다"
 # Ruling: 「B-S」 는 옛 문장 그대로 — 조건 「건너뛴 것을 하라는 말이면」 을 다른 테스트가 물지 않는다
 # Ruling: 옛 문장 그대로 — 「「확정 목록 수정」 은 (두 번 고친 뒤의 주어)」 · 「하나짜리 일은 끝에」 · 「고친 뒤에는」 · 「기타 칸에 「여기서 계속」 이 적히면 하나짜리 일은」 · 「나눈 일의 기타 칸은」 을 다른 테스트가 물지 않는다
 # Ruling: 「나눈 일은 이 선택지 대신」 뒤의 「「확정하고 이어서 로드맵 잡기」 를 띄운다」 는 test_decompose_surface.sh 의 「B-1(AC5)」 단언이 문다
@@ -70,8 +76,8 @@ for lit in '갈래는 「확정하고 끝낸다」 · 「확정 목록 수정」
            '나눈 일은 이 선택지 대신' \
            '고친 뒤에는 B-2 가 아니라 이 끝 질문을 다시 띄운다' \
            '기타 칸에 「여기서 계속」 이 적히면 하나짜리 일은 superpowers 가 없어 이어 갈 다음 단계가 없다는 것을 알리고 같은 질문을 다시 띄운다.' \
-           '나눈 일의 기타 칸은 B-3 「나눈 일 — 기타 칸」 을 따른다' \
-           '건너뛴 것을 하라는 말이면 B-S 로 간다.'; do
+           '나눈 일의 기타 칸은 아래 「나눈 일 — 기타 칸」 을 따른다' \
+           '건너뛴 것을 하라는 말이면 `finishing-review.md` 의 B-S 로 간다.'; do
   assert_contains "$B1" "$lit" "F4 AC10: B-1 «${lit}»"
 done
 # 나눈 일의 superpowers 없는 끝 질문 — 함께 알리는 것과 갈래 이름이 맞고, 정본 넘김 표의 이어 가는 게이트로 센다
@@ -80,9 +86,9 @@ assert_contains "$absent" '나눈 일이면 「확정하고 끝낸다」 대신 
 DEPS_SP="$(grep -E '^\| superpowers \|' "$SD/dependencies.md")"
 assert_contains "$DEPS_SP" '나눈 일이면 커밋한 뒤 같은 턴에 로드맵 잡기를 부른다' "dependencies.md 없을 때 칸: 나눈 일은 같은 턴에 로드맵 잡기"
 assert_not_contains "$DEPS_SP" '나눈 일이면 로드맵 잡기 줄을 낸다' "dependencies.md 없을 때 칸: 옛 「로드맵 잡기 줄을 낸다」 가 없다(양성 짝: 위 단언)"
-assert_not_contains "$(cat "$FIN")" 'superpowers 가 없어 여기서 멈춘다' "F4 AC10: 옛 멈춤 안내가 없다(양성 짝: 위 단언)"
+assert_not_contains "$(cat "$FIN" "$FIN_R" "$FIN_C")" 'superpowers 가 없어 여기서 멈춘다' "F4 AC10: 옛 멈춤 안내가 없다(양성 짝: 위 단언)"
 avail_line="$(printf '%s\n' "$B1" | grep -F -- '- **superpowers 가용 시**' | head -1)"
-assert_eq "$avail_line" "- **superpowers 가용 시**: B-2 proceed 게이트 제시." "finishing.md B-1: superpowers 가 있으면 B-2 게이트로 간다"
+assert_eq "$avail_line" "- **superpowers 가용 시**: B-2 proceed 게이트 제시." "finishing-review.md B-1: superpowers 가 있으면 B-2 게이트로 간다"
 
 # ── 3. 손 절차 머리 · 걸음 5 ─────────────────────────────────────────────────
 MAN_HEAD="$(section "$(cd_manual_file)" '^## 손으로 따르는 절차$' '^1\. \*\*')"

@@ -790,8 +790,8 @@ grep -qF '원문 완전성 검사(닫은 답의 출처 대조 포함)를 건너�
   && ok "RB 펜스: 건너뛰기 알림이 닫은 답의 출처 대조도 건너뛴다고 말한다" || no "RB 펜스: 건너뛰기 알림에 닫은 답의 출처 대조가 없다"
 grep -qF '1) echo "[spec-distill] §6 원문 완전성 위반이나 닫은 답의 출처 위반' <<<"$W_GATE_CL" \
   && ok "RB 펜스: rc 1 문장이 원문 완전성 위반과 닫은 답의 출처 위반을 함께 말한다" || no "RB 펜스: rc 1 문장에 닫은 답의 출처 위반이 없다"
-FIN="$SD_DIR/skills/context-build/references/finishing.md"
-A5="$(awk '/^### Step A\.5/{f=1;next} f && /^### /{exit} f' "$FIN")"
+FIN="$SD_DIR/skills/context-build/references/finishing.md"; FIN_R="$SD_DIR/skills/context-build/references/finishing-review.md"
+A5="$(awk '/^### Step A\.5/{f=1;next} f && /^### /{exit} f' "$FIN_R")"
 for ph in '닫는 선택지' '「조사 계속」' '대기 줄 블록 한 곳에만' 'brief §4 그 줄의 `@S` 만' '3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로' '세션을 넘겨' '마지막 포화 판정 번호 다음 수'; do
   grep -qF -- "$ph" <<<"$A5" && ok "finishing Step A.5 되묻기 갈래: 「${ph}」" || no "finishing Step A.5 되묻기 갈래에 「${ph}」 가 없다"
 done

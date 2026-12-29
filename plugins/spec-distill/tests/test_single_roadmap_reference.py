@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# guards: plugins/spec-distill/references/single-roadmap.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md
+# guards: plugins/spec-distill/references/single-roadmap.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/finishing-review.md plugins/spec-distill/skills/context-build/references/finishing-close.md
 """하나짜리 일을 리더로 넘기는 절차 글 — 이름 댄 명령과 펜스가 있는가, 행동을 정하는 문장이 남아 있는가."""
 import contextlib
 import io
@@ -25,7 +25,9 @@ def text(rel):
 DOC = text("references/single-roadmap.md")
 STEP3 = text("references/conducting-step-3.md")
 PR_MERGE = text("skills/roadmap-draft/references/pr-merge.md")
-FINISHING = text("skills/context-build/references/finishing.md")
+FINISHING = text("skills/context-build/references/finishing.md")               # Step A(위험 번호 검사)
+FINISHING_REVIEW = text("skills/context-build/references/finishing-review.md")  # B-2 의 이름 표
+FINISHING_CLOSE = text("skills/context-build/references/finishing-close.md")    # B-3 의 답 불릿 · 리더로 넘기기
 SPEC_REVIEW = text("skills/spec-review/SKILL.md")
 DRAFT_SKILL = text("skills/roadmap-draft/SKILL.md")
 FENCES = DRAFT_SKILL + PR_MERGE + SPEC_REVIEW
@@ -309,14 +311,15 @@ class PrRefusal(unittest.TestCase):
 class Adopters(unittest.TestCase):
     def test_both_gates_run_the_verdict_and_read_the_reference(self):
         # 깨지면: 리더를 쓸 수 없는 레포에서 리더 이름이 뜨거나, 고른 뒤 따를 절차가 없다
-        for doc in (FINISHING, SPEC_REVIEW, section(DRAFT_SKILL, "## 되돌아가는 길")):
+        for doc in (FINISHING_CLOSE, SPEC_REVIEW, section(DRAFT_SKILL, "## 되돌아가는 길")):
             self.assertIn("single_roadmap.py\" usable", doc)
             self.assertIn("Read ${CLAUDE_PLUGIN_ROOT}/references/single-roadmap.md", doc)
+        self.assertIn("single_roadmap.py\" usable", FINISHING_REVIEW)   # 끝 질문의 이름은 이 판결로 고른다
 
     def test_the_verdict_decides_which_name_is_shown(self):
         # 깨지면: 리더로 갈 레포의 사용자가 머지에 동의한 줄 모르고 고르거나, 못 가는 레포에서 리더 이름을 고른다
-        yes_row = paragraph_with(FINISHING, "| 하나짜리 brief · 둘째 질문 없음 · `leader-usable: YES` |")
-        no_row = paragraph_with(FINISHING, "| 하나짜리 brief · 둘째 질문 없음 · `YES` 가 아님 |")
+        yes_row = paragraph_with(FINISHING_REVIEW, "| 하나짜리 brief · 둘째 질문 없음 · `leader-usable: YES` |")
+        no_row = paragraph_with(FINISHING_REVIEW, "| 하나짜리 brief · 둘째 질문 없음 · `YES` 가 아님 |")
         yes_item = item_with(SPEC_REVIEW, "- `leader-usable: YES`")
         no_para = paragraph_with(SPEC_REVIEW, "**로드맵 에픽이 아니면 — 이어 가는 게이트")
         self.assertIn("`YES` 가 아니면", no_para)
@@ -329,7 +332,7 @@ class Adopters(unittest.TestCase):
 
     def test_the_leader_bullet_is_for_the_yes_verdict(self):
         # 깨지면: 리더를 쓸 수 없는 레포의 일이 리더 불릿으로 가고, 쓸 수 있는 레포의 일이 brainstorming 으로 간다
-        para = paragraph_with(FINISHING, "**하나짜리 일의 두 길.**")
+        para = paragraph_with(FINISHING_CLOSE, "**하나짜리 일의 두 길.**")
         self.assertIn("`leader-usable: YES`", para)
         self.assertIn("`YES` 가 아닐 때", para)
         self.assertNotIn("leader-usable: NO", para)
@@ -342,13 +345,13 @@ class Adopters(unittest.TestCase):
 
     def test_free_text_answers_follow_the_reference(self):
         # 깨지면: 리더로 갈 일에서 「/new 후」 를 적은 사용자가 brainstorming 이나 writing-plans 줄을 받는다
-        for doc, start in ((FINISHING, "- **%s**" % NAMES[0]), (SPEC_REVIEW, "- `leader-usable: YES`")):
+        for doc, start in ((FINISHING_CLOSE, "- **%s**" % NAMES[0]), (SPEC_REVIEW, "- `leader-usable: YES`")):
             with self.subTest(start=start):
                 self.assertIn("그 파일의 「기타 칸」", item_with(doc, start))
 
     def test_second_question_answers_in_a_leader_repo_have_a_destination(self):
         # 깨지면: 둘째 질문에서 기본 설계 흐름을 고른 일이 갈 곳을 모르거나, 머지를 밝히지 않은 이름으로 온 일이 묻지 않고 머지된다
-        item = item_with(FINISHING, "- **%s**" % NAMES[0])
+        item = item_with(FINISHING_CLOSE, "- **%s**" % NAMES[0])
         plain = sentence_with(item, "「리더 — 기본 설계 흐름으로」")
         self.assertIn("`--flow` 없이", plain)
         self.assertIn("「만들기」", plain)
@@ -357,8 +360,10 @@ class Adopters(unittest.TestCase):
     def test_risk_numbers_are_checked_before_a_single_brief_is_committed(self):
         # 깨지면: 위험 줄 번호가 빠지거나 겹친 하나짜리 brief 가 확정 · 커밋된 뒤에야 make 에서 거절된다
         step = paragraph_with(FINISHING, "8. **위험 번호 검사")
-        self.assertIn("`leader-usable: YES` 일 때만 이 걸음을 한다", sentence_with(step, "`usable` 펜스"))
-        item = item_with(FINISHING, "- **%s**" % NAMES[0])
+        self.assertIn("`leader-usable: YES` 일 때만 이 걸음을 한다", sentence_with(step, "아래 첫 펜스를 돌려"))
+        fence = FINISHING[FINISHING.index(step):].split("```bash\n", 1)[1].split("```", 1)[0]
+        self.assertIn("single_roadmap.py\" usable", fence)
+        item = item_with(FINISHING_CLOSE, "- **%s**" % NAMES[0])
         self.assertLess(item.index("check_brief.py gate"), item.index("Step A 8"))
         self.assertLess(item.index("Step A 8"), item.index("`context-commit`"))
 

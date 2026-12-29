@@ -3273,6 +3273,7 @@ skip_run tpl
 # --- AC3(글): SKILL.md · 틀이 적으라는 글자를 그대로 넣은 brief 가 게이트를 통과한다 ----------------
 # 글자는 여기 다시 적지 않고 뽑는다. 뽑힌 것이 없으면 실패다.
 ci_skill="$REPO_ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
+ci_research="$REPO_ROOT/plugins/spec-distill/skills/context-build/references/research.md"
 
 # 일찍 끝낸 근거 — 「나가는 문」 절의 근거 글에서 <n> 을 정상 쌍에 있는 발화 번호(2)로 바꿔 원장 근거 칸에 넣는다.
 exit_sec="$(awk '/^### 나가는 문은/{f=1;print;next} /^##/{f=0} f' "$ci_skill")"
@@ -3291,11 +3292,11 @@ out="$(ac3_gate w_pin_neg)"; rc=$?
 { [[ $rc -ne 0 ]] && grep -q 'floor:open_questions evidence cites no S' <<<"$out"; } \
   && ok "AC3(글): 번호 없는 「@사용자 종료 요청」 근거 → red" || no "AC3(글): 번호 없는 근거가 통과했거나 사유가 다르다"
 
-# 조사 agent 부재 — SKILL.md 가 적으라는 줄을 그대로 audit §2 의 mapper 줄 자리에 넣는다(<이유> 만 채운다).
+# 조사 agent 부재 — research.md 가 적으라는 줄을 그대로 audit §2 의 mapper 줄 자리에 넣는다(<이유> 만 채운다).
 for why in '<이유>' '계약 배달 실패'; do
-  ml="$(grep -oE "\`(- )?coverage-mapper 0 \\(unavailable: ${why}\\)\`" "$ci_skill" | head -n 1 | tr -d '`')"
+  ml="$(grep -oE "\`(- )?coverage-mapper 0 \\(unavailable: ${why}\\)\`" "$ci_research" | head -n 1 | tr -d '`')"
   if [[ -z "$ml" ]]; then
-    no "AC3(글): SKILL.md 에서 「coverage-mapper 0 (unavailable: ${why})」 글자를 뽑지 못했다"; continue
+    no "AC3(글): research.md 에서 「coverage-mapper 0 (unavailable: ${why})」 글자를 뽑지 못했다"; continue
   fi
   ph='<이유>'; st=w_map; [[ "$why" == "$ph" ]] || st=w_map_claims
   mapper_swap "$st" "${ml//$ph/Agent 도구 부재}"$'\n'"${SATOK}"

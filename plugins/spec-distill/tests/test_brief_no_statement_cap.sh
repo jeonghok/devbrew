@@ -13,6 +13,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SD="$REPO_ROOT/plugins/spec-distill"
 SCRIPT="$SD/scripts/check_brief.py"
 FIN="$SD/skills/context-build/references/finishing.md"
+FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"
 TPL="$SD/templates/interview-brief-template.md"
 . "$REPO_ROOT/shared/tests/assert.sh"
 
@@ -36,8 +37,11 @@ grep -q 'STATEMENT_MAX' "$SCRIPT" \
   && no "L2: STATEMENT_MAX 잔존" || ok "L2: STATEMENT_MAX 제거됨"
 grep -qE '160자|hard cap' "$SCRIPT" \
   && no "L2: 상한 메시지 잔존" || ok "L2: 상한 메시지 제거됨"
-grep -qE '160자|≤ *160|160 ?자 이내' "$FIN" \
-  && no "L2: finishing.md 에 상한 지시 잔존" || ok "L2: finishing.md 상한 지시 제거됨"
+for f in "$FIN" "$FIN_R" "$FIN_C"; do
+  [ -s "$f" ] || { no "L2: ${f##*/} 를 못 읽었다 — 부재 단언이 공허하다"; continue; }
+  grep -qE '160자|≤ *160|160 ?자 이내' "$f" \
+    && no "L2: ${f##*/} 에 상한 지시 잔존" || ok "L2: ${f##*/} 상한 지시 제거됨"
+done
 # 출하 템플릿(interview-brief-template.md)이 매 인터뷰가 실제로 읽는 살아있는 소스다
 # (finishing.md Step A가 이 파일을 지정) — 이 코퍼스를 안 보면 락은 자신이 지운 지시를
 # 이 파일이 도로 가르치고 있어도 GREEN을 낸다.

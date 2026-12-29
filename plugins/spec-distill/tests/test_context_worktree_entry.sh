@@ -194,21 +194,25 @@ grep -qF "2. \`git branch -m '<접두><kebab-topic>'\`" "$SD/skills/intent-sync/
 # 들어가는 줄 · 절차 글
 S36="$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
 [ -n "$S36" ] && ok "진입 3.6(양성 대조): 절을 떴다" || no "진입 3.6 절을 뜨지 못했다"
-assert_contains "$S36" 'references/worktree-entry.md' "AC1: 진입 3.6 이 worktree-entry.md 를 가리킨다"
-assert_contains "$S36" '판결이 `NEW` 면 상태 파일을 만들기 직전에' "AC1 · AC2: 워크트리 절차를 따르는 판결은 NEW 뿐이다"
-assert_not_contains "$(awk '/^### 2\. /{f=1;next} /^### 3\. /{f=0} f' "$CB/SKILL.md")" 'worktree-entry.md' "AC1: 진입 2 에는 가리키는 줄이 없다(위 단언의 짝 — 자리가 3.6 이다)"
+assert_contains "$S36" 'references/state-file.md' "AC1: 진입 3.6 이 판결 뒤에 읽을 파일(state-file.md)을 가리킨다"
+assert_not_contains "$(awk '/^### 2\. /{f=1;next} /^### 3\. /{f=0} f' "$CB/SKILL.md")" 'worktree-entry.md' "AC1: 진입 2 에는 가리키는 줄이 없다(위 단언의 짝 — 자리가 3.6 뒤다)"
 SF="$CB/references/state-file.md"
-FIRST="$(awk '/^### 처음 만들 때/{f=1;next} f&&NF{print;exit}' "$SF")"
+MADE="$(awk '/^### 처음 만들 때/{f=1;next} /^### /{f=0} f' "$SF")"
+FIRST="$(printf '%s\n' "$MADE" | awk 'NF{print;exit}')"
+START_ROW="$(grep -F '| 시작 |' "$CB/SKILL.md")"
+assert_contains "$FIRST" '판결이 `NEW` 면 상태 파일을 만들기 직전에' "AC1 · AC2: 워크트리 절차를 따르는 판결은 NEW 뿐이다"
 assert_contains "$FIRST" 'worktree-entry.md' "AC1: 상태 파일 「처음 만들 때」 첫 줄이 워크트리 절차를 먼저 따르게 한다"
 assert_contains "$(awk '/^### 상태 파일 본문의 절/{f=1;next} /^### /{f=0} f' "$SF")" '`## 워크트리 대기 줄`' "AC4: 상태 파일 본문 절 목록에 워크트리 대기 줄이 있다"
-# 의도 맞추기 기록으로 시작한 진입은 워크트리를 다시 묻지 않는다(사용자 결정 2026-12-19) — 진입 3.6 · 「언제」 표 · 「처음 만들 때」
-# 첫 줄 세 자리가 같은 줄에서 기록 진입 셋을 「따르지 않는다」 로 말한다. 한 자리라도 빠지면 그 자리를 읽은 모델이 다시 묻는다.
+# 의도 맞추기 기록으로 시작한 진입은 워크트리를 다시 묻지 않는다(사용자 결정 2026-12-19) — 「언제」 표 · 「처음 만들 때」
+# 두 자리가 같은 줄에서 기록 진입 셋을 「따르지 않는다」 로 말하고, 본문 흐름 표의 시작 행은 기록으로 시작하지 않았을 때만 읽게 한다.
+# 한 자리라도 빠지면 그 자리를 읽은 모델이 다시 묻는다.
 REC_SKIP='`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`'
 rs_n=0
-for rs_sc in "$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md")" "$(awk '/^## 언제/{f=1;next} f&&/^## /{exit} f' "$WE")" "$FIRST"; do
+printf '%s\n' "$START_ROW" | grep -qF '판결이 `NEW` 고 기록으로 시작하지 않았으면 상태 파일을 만들기 직전에 `worktree-entry.md`' && rs_n=$((rs_n + 1))
+for rs_sc in "$(awk '/^## 언제/{f=1;next} f&&/^## /{exit} f' "$WE")" "$MADE"; do
   printf '%s\n' "$rs_sc" | grep -F -- "$REC_SKIP" | grep -qF '따르지 않는다' && rs_n=$((rs_n + 1))
 done
-assert_eq "$rs_n" "3" "기록 진입: 진입 3.6 · 「언제」 표 · 「처음 만들 때」 첫 줄이 모두 기록으로 시작한 진입은 워크트리 절차를 따르지 않는다고 말한다"
+assert_eq "$rs_n" "3" "기록 진입: 흐름 표 시작 행 · 「언제」 표 · 「처음 만들 때」 가 모두 기록으로 시작한 진입은 워크트리 절차를 따르지 않는다고 말한다"
 WEF="$(tr '\n' ' ' < "$WE" | tr -s ' ')"
 assert_contains "$WEF" '| `RESUME` · `LEGACY` | 따르지 않는다' "AC2: RESUME · LEGACY 는 워크트리를 묻지 않는다"
 assert_contains "$WEF" '`EnterWorktree` 도구가 없어도 아래 판정 펜스는 돈다 — 판결이 `ASK` 인데 도구가 없으면 질문을 띄우지 않고 맨 아래 「현재 디렉토리에서 · 도구 없음」 으로 간다.' "AC2 · 2차 F: 도구가 없어도 판정을 먼저 돌고, ASK 일 때만 도구 없음 갈래로 간다"

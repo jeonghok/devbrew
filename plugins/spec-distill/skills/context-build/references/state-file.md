@@ -16,9 +16,19 @@ SKILL 진입 단계 3.6 펜스의 마지막 줄이 판결이다(`REJECT` 는 SKI
 | `context-state: NEW` | 첫째로 「풀린 입력」의 머리를 본다 — `type: intent-seed`(옛 기록은 `interview-seed`)면 붙여 넣은 옛 seed 다. 첫 라운드도 워크트리 질문도 상태 파일도 없이 「옛 seed 로는 시작하지 않는다 — /spec-distill:intent-sync 로 새 기록을 만든다. 이미 시작한 일이면 그 상태 파일의 경로로 부른다」 를 보이고 멈춘다. 아니면 첫 라운드에서 주제를 정한 직후 상태 파일을 만든다 |
 | `context-state: NEW-RECORD <주제> record=<경로>` | 의도 맞추기 기록으로 시작한다 — 상태 파일을 첫 라운드 전에 만든다. 주제는 판결의 것이다 |
 
+### 더 읽을 파일
+
+셋 다 `Read` 줄은 SKILL 의 `## 흐름과 읽을 파일` 에 있다.
+
+- **의도 맞추기 기록을 받았을 때** — 「풀린 입력」(이어 가면 상태 파일의 `## 풀린 입력` 블록)의 머리에 `type: intent-record` 가 있거나 상태 파일 머리에 `intent_record:` 칸이 있으면, 본 절차에 들어가기 전에 `record-input.md` 를 읽고, 첫 라운드 질문 전에 그 파일의 「싣지 못할 줄 거르기」 절대로 기록을 검사한다 — 기록의 어느 줄이 사용자의 말이고 어느 줄이 모델의 글인지, 첫 라운드와 첫 조사에 무엇을 싣는지가 거기 있다.
+- **seed 를 입력으로 받았을 때** — 「풀린 입력」이 `type: intent-seed`(옛 기록은 `interview-seed`) frontmatter 를 가진 문서일 때만 `seed-input.md` 를 읽는다.
+- **옛 상태 파일을 이월할 때** — 상태 파일을 읽을 때 SKILL `## State location` 스키마의 **어떤 키든 부재**면 `state-migration.md` 를 읽는다.
+
 ### 처음 만들 때
 
-만들기 전에 `worktree-entry.md`(진입 단계 3.6 의 `Read` 줄)를 따른다 — 의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 따르지 않는다. 워크트리로 들어갔으면 아래 경로 펜스(`state_path.py context-state`)는 워크트리 안에서 돌고, 만든 직후 그 파일의 「만들고 시작」 4 대로 이어 가는 줄을 보인다.
+판결이 `NEW` 면 상태 파일을 만들기 직전에 `worktree-entry.md` 를 읽고 따른다 — 기본 브랜치나 detached HEAD 위면 워크트리를 한 번 묻는다.
+의도 맞추기 기록으로 시작한 진입(`NEW-RECORD` · 기록으로 부른 `ASK` 의 「새로 시작」 · 기록을 경로로 받은 `NEW`)은 `worktree-entry.md` 를 따르지 않는다 — 워크트리를 물을지는 의도 맞추기가 이미 정했다. 기록으로 시작했는지는 판결 줄(또는 그 stderr 줄)의 `record=` 나 풀린 입력 머리의 `type: intent-record` 로 안다.
+워크트리로 들어갔으면 아래 경로 펜스(`state_path.py context-state`)는 워크트리 안에서 돌고, 만든 직후 그 파일의 「만들고 시작」 4 대로 이어 가는 줄을 보인다.
 
 frontmatter 첫 두 키:
 
@@ -114,14 +124,14 @@ rc 0 이면 옮긴 경로로 RESUME 과 같다. 0 이 아니면 그 사유를 �
 - `## 풀린 입력` — 진입 단계 2 의 결과(위 「처음 만들 때」). framing 없이 시작한 컨텍스트 쌓기면 Step A 가 결과물 §6 의 `S1` 로 쓴다. seed 로 시작한 컨텍스트 쌓기의 `S1` 은 이 블록이 아니라 원자료다(`finishing.md` Step A 3).
   기록으로 시작한 컨텍스트 쌓기의 `S1` 도 이 블록이 아니다 — 끝맺음이 `intent_record:` 칸의 기록 파일에서 스크립트로 싣는다(`finishing.md` Step A 3).
 - `## R<n>` — 라운드 기록(SKILL 의 라운드 규약 절). 대체됨 · 확인 줄은 Step A 4 가 audit §5 로 옮긴다.
-- `### 조사 <n> — <장치> · R<round> · 묶음 <b>` — 조사마다의 산출 원문(SKILL 의 `## 조사 상한 · 포화 판정` 절). 포화 판정자가 입력으로 읽는다. 블록은 끝난 뒤에도 상태 파일에 남는다.
+- `### 조사 <n> — <장치> · R<round> · 묶음 <b>` — 조사마다의 산출 원문(`research.md` 의 `## 조사를 세고 남기기` 절). 포화 판정자가 입력으로 읽는다. 블록은 끝난 뒤에도 상태 파일에 남는다.
 - `## audit §2 대기 줄` — 상한 도달 · 판정 상한 도달 · 포화 판정 · 사용자 종료 · 건너뜀 줄과, 범위 조사 agent 를 띄우지 못한 `coverage-mapper 0 (unavailable: <이유>)` 줄. Step A 4 가 audit §2 로 옮긴다 — mapper 줄은 부른 수가 0 일 때만 옮긴다(`finishing.md` Step A 4).
 - `## 반대 논거 기록 대기` — 반대 논거를 세운 기록의 재료(넘긴 입력 · 확인한 것 · 사용자 선택)를 `#### ST<N> — <요지>` 블록으로(`steelman.md` Step 4). Step A 4 가 audit §3 으로 옮긴다.
-- `## 위험 줄 대기` — 맹점 조사가 낸 위험 줄(번호 없이 — SKILL 의 blind-spot-prober dispatch 절). Step A 4 가 결과물 §5 로 옮기며 번호를 박는다.
+- `## 위험 줄 대기` — 맹점 조사가 낸 위험 줄(번호 없이 — `research.md` 의 blind-spot-prober dispatch 절). Step A 4 가 결과물 §5 로 옮기며 번호를 박는다.
 - `## 워크트리 대기 줄` — 진입의 워크트리 질문을 거절했거나 도구가 없을 때의 한 줄(`worktree-entry.md`). Step A 4 가 audit §5 로 옮긴다.
 - `## 분해안` — 로드맵 잡기만 쓴다(승인된 표 · 고친 횟수 · 승인 줄).
 - `## 생성 기록` — 생성기(`roadmap_write.py`)가 쓴다.
 
 ### 끝낼 때
 
-brief · audit · 상태 파일 셋은 `finishing.md` B-3 의 커밋 펜스가 한 번에 커밋한다 — 언제 커밋하고 무엇이 함께 드는지는 그 절의 「끝내기 커밋」 이 정한다. 상태 파일은 지우지 않는다.
+brief · audit · 상태 파일 셋은 `finishing-close.md` B-3 의 커밋 펜스가 한 번에 커밋한다 — 언제 커밋하고 무엇이 함께 드는지는 그 절의 「끝내기 커밋」 이 정한다. 상태 파일은 지우지 않는다.

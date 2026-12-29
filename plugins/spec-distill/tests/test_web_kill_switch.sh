@@ -125,10 +125,11 @@ done
   || no "도출: web agent dispatch 를 ${n_disp_all}곳만 찾았다 — 부름 틀의 꼴이 바뀌었나"
 
 # 본체가 직접 하는 웹 Landscape 는 agent 가 없다 — 그 절에 확인 펜스가 있는지로 본다.
-LAND="$(awk '/^```/{c=!c} !c && /^### 웹 Landscape/{f=1;next} !c && /^##/{f=0} f' "$SD/skills/context-build/SKILL.md")"
+LAND="$(awk '/^```/{c=!c} !c && /^## 웹 Landscape/{f=1;next} !c && /^##/{f=0} f' "$SD/skills/context-build/references/research.md")"
 grep -qxF 'bash "$SD/scripts/research_prep.sh" web-landscape' <<<"$LAND" \
   && ok "웹 Landscape: 절에 스위치 확인 펜스가 있다" || no "웹 Landscape: 절에 스위치 확인 펜스가 없다"
 assert_contains "$(tr '\n' ' ' <<<"$LAND")" '검색할 때마다 직전에 다시' "웹 Landscape: 검색할 때마다 직전에 다시 돌린다"
+assert_contains "$(tr '\n' ' ' <<<"$LAND")" 'stdout 첫 줄이 `research-prep: GO` 일 때만 검색합니다.' "웹 Landscape: 판결이 GO 일 때만 검색한다"
 
 # ── research_prep.sh — 스위치의 값마다 판결을 본다. 끈 것은 정확히 "1" 뿐이다 ─────────────
 prep() { bash "$PREP" "$@" 2>/dev/null; }   # 환경은 부르는 쪽이 붙인다

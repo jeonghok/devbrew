@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/research-claims.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/scripts/research_prep.sh
+# guards: plugins/spec-distill/references/research-claims.md plugins/spec-distill/skills/context-build/references/research.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/scripts/research_prep.sh
 #
 # 조사 주장 계약이 **경로가 아니라 내용으로** 조사 dispatch 마다 배달되는가, 그리고 정본과 사본이
 # 갈라지지 않는가. 설치본에서 계약 파일은 플러그인 캐시(사용자 cwd 밖)에 있어 subagent 의 Read 가
 # 권한 거부되고, 그러면 agent 는 계약 없이 판정하면서 orchestrator 는 그것을 모른다.
 # 구조는 형제 `test_dispatch_profile_inline.sh` 를 상속한다(같은 문제를 이미 네 축으로 잰다).
 #
-#   A  SKILL.md `## 조사 주장 계약` 절 산문(펜스 밖)에 body-unique 문구
-#   B  양의 짝 — 슬롯 `<claims_contract>${CLAIMS_CONTRACT}</claims_contract>` 가 SKILL.md 와 steelman.md 의 조사 dispatch 마다 있다
+#   A  research.md `## 조사 주장 계약` 절 산문(펜스 밖)에 body-unique 문구
+#   B  양의 짝 — 슬롯 `<claims_contract>${CLAIMS_CONTRACT}</claims_contract>` 가 research.md 와 steelman.md 의 조사 dispatch 마다 있다
 #   C  조사마다 부름 틀 앞에 `research_prep.sh <그 조사>` 를 부르는 펜스가 있고, 절이 SKIP 이면 띄우지 않는다고 말한다
 #   X  그 펜스들을 차가운 셸에서 실행 — 실제 루트면 GO 와 계약 전문 블록(rc 0), 계약을 읽지 못하는 루트면
 #      rc 1 이고 블록이 없으며 조사마다 자기 물러나는 길을 말한다
@@ -25,14 +25,14 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT/plugins/spec-distill"
-SKILL="$SD/skills/context-build/SKILL.md"
+RES="$SD/skills/context-build/references/research.md"
 STEEL="$SD/skills/context-build/references/steelman.md"
 CANON="$SD/references/research-claims.md"
 COPY="$SD/agents/steelman-builder.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/references/research-claims.md"
-  echo "plugins/spec-distill/skills/context-build/SKILL.md"
+  echo "plugins/spec-distill/skills/context-build/references/research.md"
   echo "plugins/spec-distill/skills/context-build/references/steelman.md"
   echo "plugins/spec-distill/agents/steelman-builder.md"
   echo "plugins/spec-distill/scripts/research_prep.sh"
@@ -71,7 +71,7 @@ keys_of() {   # keys_of <파일> <블록 시작 정규식> <블록 끝 정규식
     | sed -nE 's/^[[:space:]]*-?[[:space:]]*([a-z_]+):.*/\1/p' | sort -u
 }
 
-SEC="$(section "$SKILL" '조사 주장 계약')"
+SEC="$(section "$RES" '조사 주장 계약')"
 lines_sec="$(printf '%s\n' "$SEC" | grep -c . || true)"
 if [ "${lines_sec:-0}" -ge 8 ]; then
   ok "절을 잘랐다 (${lines_sec}줄 — 아래 절 단언이 공허하지 않다)"
@@ -89,14 +89,14 @@ assert_contains "$(prose_of "$SEC")" "$PHRASE" \
 assert_contains "$(prose_of "$SEC" | tr '\n' ' ' | tr -s ' ')" '`${OPEN_DECISIONS}` 에는 `open_decisions[]` 중 `status: open` 인 것만 한 줄에 하나씩 `OQ<n>: <한 줄>` 로 싣는다' \
   "A2: 절 산문이 \`\${OPEN_DECISIONS}\` 의 렌더 형식(열린 것만 · OQ<n>: <한 줄>)을 정의한다"
 
-# B — 양의 짝: 슬롯 개수. SKILL.md 4(coverage-mapper · blind-spot-prober · repo-researcher · open-researcher) + steelman.md 1.
-n_sk="$(grep -oF "$SLOT" "$SKILL" | wc -l | tr -d ' ')"
+# B — 양의 짝: 슬롯 개수. research.md 4(coverage-mapper · blind-spot-prober · repo-researcher · open-researcher) + steelman.md 1.
+n_sk="$(grep -oF "$SLOT" "$RES" | wc -l | tr -d ' ')"
 n_st="$(grep -oF "$SLOT" "$STEEL" | wc -l | tr -d ' ')"
-assert_eq "$n_sk" "4" "B: SKILL.md 의 \`claims_contract\` 슬롯이 4개 (coverage-mapper · blind-spot-prober · repo-researcher · open-researcher)"
+assert_eq "$n_sk" "4" "B: research.md 의 \`claims_contract\` 슬롯이 4개 (coverage-mapper · blind-spot-prober · repo-researcher · open-researcher)"
 assert_eq "$n_st" "1" "B: steelman.md 의 \`claims_contract\` 슬롯이 1개"
-m_sk="$(grep -oF "$SLOT2" "$SKILL" | wc -l | tr -d ' ')"
+m_sk="$(grep -oF "$SLOT2" "$RES" | wc -l | tr -d ' ')"
 m_st="$(grep -oF "$SLOT2" "$STEEL" | wc -l | tr -d ' ')"
-assert_eq "$m_sk" "4" "B: SKILL.md 의 \`open_decisions\` 슬롯이 4개 (coverage-mapper · blind-spot-prober · repo-researcher · open-researcher; 계약만 있고 결정 목록이 없으면 decides 를 채울 수 없다)"
+assert_eq "$m_sk" "4" "B: research.md 의 \`open_decisions\` 슬롯이 4개 (coverage-mapper · blind-spot-prober · repo-researcher · open-researcher; 계약만 있고 결정 목록이 없으면 decides 를 채울 수 없다)"
 assert_eq "$m_st" "1" "B: steelman.md 의 \`open_decisions\` 슬롯이 1개"
 
 # F — 결정 연결 형식 넷과 레포 주장의 RC 상시 탑재(최종 리뷰 I-4). 정본이 말하지 않으면 계약을
@@ -117,7 +117,7 @@ assert_contains "$CANON_FLAT" '**레포 주장은 연결 안에 항상 `RC<n>` �
 
 # C — 조사마다 부름 틀 앞에 그 조사 이름으로 부르는 펜스가 하나씩 있다. 펜스 본문은 $SCRATCH/<조사>.sh 로 뜬다.
 AGENTS="repo-researcher open-researcher coverage-mapper blind-spot-prober steelman-builder"
-doc_of() { [ "$1" = steelman-builder ] && printf '%s' "$STEEL" || printf '%s' "$SKILL"; }
+doc_of() { [ "$1" = steelman-builder ] && printf '%s' "$STEEL" || printf '%s' "$RES"; }
 for a in $AGENTS; do
   doc="$(doc_of "$a")"; call="bash \"\$SD/scripts/research_prep.sh\" $a"
   fence_calling "$a" "$doc" > "$SCRATCH/$a.sh"
@@ -173,7 +173,7 @@ done
 #     리터럴로 열거하지 않는다.
 SEP='**처분** — '
 disp_total=0; disp_field_eq=0; disp_single_token=0
-for f in "$SKILL" "$STEEL"; do
+for f in "$RES" "$STEEL"; do
   while IFS= read -r ln; do
     disp_total=$((disp_total + 1))
     after="${ln#*"$SEP"}"

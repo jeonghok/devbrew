@@ -6,7 +6,7 @@
 보류 넷이고 선택은 사용자가 한다.
 
 **trigger** — 기본은 셋이다: landscape 모순 / 알려진 anti-pattern / 기존 사용자 제약과의 충돌. 다른 이유로 방향이 의심되면 모델이 판단해 띄우고 그 이유를 trigger 로 적는다. 커버리지 공백은 이 게이트의
-대상이 아니다 — probe 질문으로 간다(coverage-mapper 블록).
+대상이 아니다 — probe 질문으로 간다(`research.md` 의 coverage-mapper 절).
 
 #### Step 1 — dispatch 재료 도출 (orchestrator)
 
@@ -46,6 +46,8 @@ Agent({ description: "Steelman both cases", subagent_type: "spec-distill:steelma
         prompt: "의심 방향: <direction>${SUSPECT_DIRECTION}</direction>. trigger: <trigger>${TRIGGER}</trigger>. 사용자 goal(원문): <goal>${GOAL}</goal>. 핵심 전제: <premises>${PREMISES}</premises>. 사용자가 지금까지 말한 제약(원문 전량): <constraints>${CONSTRAINTS}</constraints>. 조사 주장 계약(내용 전문): <claims_contract>${CLAIMS_CONTRACT}</claims_contract>. 지금 열린 결정: <open_decisions>${OPEN_DECISIONS}</open_decisions>. 양쪽 최강 케이스를 같은 기준으로, 전제 반증 판정과 추천을." })
 // **처분** — consumer=orchestrator · fail-closed · disclosure=loud advisory + 수동 의심 게이트 전환
 ```
+
+부를 때마다 상태 파일의 `research_dispatches.steelman_builder` 를 +1 하고, 산출 원문(실패 · 거부면 그 오류 원문)을 본문 `### 조사 <n> — steelman-builder · R<round> · 묶음 <b>` 아래에 글자 그대로 남기고(경로만 SKILL 「경로 적기」 대로), 확인한 뒤 `research_log` 에 같은 번호로 한 항목을 더한다. 조사 호출 상한에 든다.
 
 새 근거 또는 바뀐 전제가 있으면 같은 방향도 다시 부르고, 입력이 같으면 부르지 않는다 — 사용자가 받아들인 `premise_list_challenge` 도 바뀐 전제다. 횟수가 아니라 입력의 반복으로 멈춘다.
 

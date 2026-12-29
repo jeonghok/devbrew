@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/scripts/roadmap_model.py shared/settings/roadmap_model.py
+# guards: plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/finishing-review.md plugins/spec-distill/skills/context-build/references/finishing-close.md plugins/spec-distill/skills/context-build/references/research.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/roadmap-draft/SKILL.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/references/trivia-escape.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/skills/intent-sync/SKILL.md plugins/spec-distill/scripts/roadmap_render.py plugins/spec-distill/scripts/roadmap_model.py shared/settings/roadmap_model.py
 #
 # 끝 게이트: 정본의 둘째 질문(선택) · 인터뷰 끝 이름 표 · 다른 다음 단계의 줄.
 # 정적 락이다 — 모델이 이 문면을 실제로 따르는지는 재지 못한다.
@@ -9,6 +9,9 @@ SD="$ROOT/plugins/spec-distill"
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/references/proceed-gate.md"
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-review.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-close.md"
+  echo "plugins/spec-distill/skills/context-build/references/research.md"
   echo "plugins/spec-distill/skills/context-build/references/state-file.md"
   echo "plugins/spec-distill/skills/roadmap-draft/SKILL.md"
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
@@ -29,6 +32,7 @@ fi
 flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 win() { awk -v a="$2" -v b="$3" '$0 ~ a {f=1; print; next} f && $0 ~ b {f=0} f' "$1" | tr '\n' ' ' | tr -s ' '; }
 PG="$SD/references/proceed-gate.md"; FIN="$SD/skills/context-build/references/finishing.md"; RDS="$SD/skills/roadmap-draft/SKILL.md"
+FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"   # Step A.5~B-2 · codex 창 닫기~B-4
 # AC17(정본) — Step B 안에 있다(다음 단계 명령 절 앞)
 STEPB="$(win "$PG" '^## Step B' '^## ')"
 [ -n "$STEPB" ] && ok "AC17(양성 대조): 정본 Step B 를 떴다" || no "AC17: 정본 Step B 부재"
@@ -37,7 +41,7 @@ for lit in '**둘째 질문(선택) — 다음 단계 갈래.**' \
            '제안이 없으면 둘째 질문도 없다' '`## 다음 단계 명령` 규칙 3 대로' '「이어서 다음 단계로」'; do
   assert_contains "$STEPB" "$lit" "AC17(정본): «${lit}»"
 done
-B2="$(win "$FIN" '^#### B-2' '^#### ')"; B3="$(win "$FIN" '^#### B-3' '^#### ')"
+B2="$(win "$FIN_R" '^#### B-2' '^#### ')"; B3="$(win "$FIN_C" '^#### B-3' '^#### ')"
 [ -n "$B2" ] && [ -n "$B3" ] && ok "양성 대조: B-2 · B-3 를 떴다" || no "B-2 · B-3 부재"
 # AC5 — 분해된 일의 이름 · 하나짜리 이름: 첫 이름이 「확정하고 이어서 …」 하나다
 assert_contains "$B2" '| 하나짜리 brief · 둘째 질문 없음 · `leader-usable: YES` | 확정하고 이어서 리더 — 로드맵 PR 머지까지 |' "AC5: 하나짜리 brief · 둘째 질문 없음 행의 이름 — 리더로 넘길 수 있는 레포"
@@ -59,8 +63,8 @@ for lit in '갈래가 어느 경우든 셋이고' \
   assert_contains "$B2" "$lit" "AC23: B-2 «${lit}»"
 done
 para() { awk -v m="$2" 'index($0,m)==1{print}' "$1"; }
-NEWP="$(para "$FIN" '**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**')"
-SAMEP="$(para "$FIN" '**이름이 바뀌어도 절차는 같다.**')"
+NEWP="$(para "$FIN_C" '**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**')"
+SAMEP="$(para "$FIN_C" '**이름이 바뀌어도 절차는 같다.**')"
 [ -n "$NEWP" ] && [ -n "$SAMEP" ] && ok "양성 대조: B-3 의 「다른 다음 단계의 줄」 · 「이름이 바뀌어도 절차는 같다」 문단을 떴다" || no "B-3 새 문단 부재"
 assert_contains "$B3" '**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' "AC23: B-3 안에 있다"
 assert_contains "$B3" '**이름이 바뀌어도 절차는 같다.**' "AC23: B-3 안에 있다(절차 문단)"
@@ -82,15 +86,15 @@ done
 assert_contains "$SAMEP" '「같은 턴에서 호출하지 말 것」은 기타 칸 「/new 후」 에만 선다' "AC8: 같은 턴 금지는 기타 칸 「/new 후」 에만 선다"
 # AC5 — 「이어서」 는 커밋 펜스 뒤 같은 턴에 부르고, 미커밋이면 부르지 않는다 — git 저장소가 아닐 때만 부른다(2026-12-15 설계 AC5, #401)
 assert_contains "$B3" '→ 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에' "AC5: 「이어서」 는 커밋 펜스 뒤 같은 턴에 간다"
-assert_contains "$(cat "$FIN")" '커밋하지 않은 갈래에서 다음 단계를 부를지는 B-3 의 각 불릿이 정한다.' "qg 8차: 다음 단계를 부를지는 B-3 의 불릿이 정한다고 가리킨다"
+assert_contains "$(cat "$FIN_C")" '커밋하지 않은 갈래에서 다음 단계를 부를지는 B-3 의 각 불릿이 정한다.' "qg 8차: 다음 단계를 부를지는 B-3 의 불릿이 정한다고 가리킨다"
 assert_contains "$B3" '부르는 것은 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄을 냈을 때뿐이다' "AC5 · 2차 A: 부르는 경우만 적는다 — 커밋한 줄과 git 저장소 아님 줄뿐"
 assert_contains "$B3" '그 밖의 결과는 모두 부르지 않는다 — 위 「커밋하지 못했을 때」 대로 한다' "AC5 · 2차 A: 그 밖의 결과는 모두 부르지 않는다(위 단언의 짝)"
 # 커밋하지 못했을 때 할 일은 갈래들이 함께 가리키는 문단 하나다 — 문단 전체를 등호로 물고, 갈래마다 그 문단을 가리키는지 따로 본다.
-NOCOMMIT="$(grep -F '**커밋하지 못했을 때.**' "$FIN")"
+NOCOMMIT="$(grep -F '**커밋하지 못했을 때.**' "$FIN_C")"
 assert_eq "$NOCOMMIT" '**커밋하지 못했을 때.** 커밋 펜스가 「커밋 입력 부재」 줄을 냈으면 `BRIEF` 를 Step A.5 의 PAYLOAD 절대경로로 다시 채워 펜스를 다시 돈 뒤 그 결과로 정한다. 그 밖이면 사유 · 손으로 커밋할 파일 목록 · 넘기는 줄 · 위치를 보이고, 브랜치에서 커밋한 뒤 그 줄을 입력하라고 알린다. 언제 이 문단대로 하는지, 다음 skill 을 부르는지, 넘기는 줄이 무엇인지는 아래 갈래가 정한다.' "AC5 · 2차 B: 커밋하지 못했을 때의 문단이 하나이고 기대 글자와 같다(입력 부재는 다시 돈다)"
 # 진단용 — 잠금은 아래 불릿 전문 핀(B3_OPT1_WANT)이다. 위 부분 문자열과 아래 낱말 개수는 핀이 어긋날 때 어느 자리가
 # 바뀌었는지 짚는다: brainstorming 선택지 불릿 안에 「턴을 끝낸다」 는 미커밋 갈래 · 찾지 못함 · 거부 갈래 두 번이다.
-B3_OPT1="$(awk 'index($0,"- **확정하고 이어서 brainstorming**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+B3_OPT1="$(awk 'index($0,"- **확정하고 이어서 brainstorming**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN_C" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$B3_OPT1" '부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' "AC5(양성 대조): brainstorming 선택지 불릿을 끝까지 떴다"
 assert_eq "$(printf '%s' "$B3_OPT1" | grep -oF '턴을 끝낸다' | wc -l | tr -d ' ')" "2" "AC5: brainstorming 선택지 불릿의 「턴을 끝낸다」 는 미커밋 갈래 · 찾지 못함 · 거부 갈래 두 번이다"
 assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.' "AC5: 찾지 못함 · 거부 갈래(위 횟수의 짝)"
@@ -98,15 +102,15 @@ assert_contains "$B3_OPT1" 'Skill 도구가 그 skill 을 찾지 못하거나 �
 # 덧붙임)을 못 잡는다 — 이 불릿을 고치면 여기 기대 글자도 함께 고친다.
 B3_OPT1_WANT="$(printf '%s\n' '- **확정하고 이어서 brainstorming**: 확정 후보를 `status: confirmed`로 반영 → brief 재저장 →' '  `check_brief.py gate` 재실행(통과 확인) → 아래 커밋 펜스(`context-commit` — 세 파일) → 같은 턴에 위 다음 단계 줄(둘째 질문에서 제안을 골랐으면 「다른 다음 단계의 줄」)을' '  따른다 — 이 세션에서 brief 를 읽고 Skill 도구로 `superpowers:brainstorming`(또는 고른 skill)을 부른 뒤 운반 문장의 지시(`brief-handoff.md` 의 절을 읽고 따른다)를 따른다.' '  부르는 것은 펜스가 「brief · audit · 상태 파일을 커밋했다」 줄이나 「커밋하지 않았다 — git 저장소가 아니다」 줄을 냈을 때뿐이다 — 뒤 줄이면 커밋하지 않았다는 것과 그 사유를 알린 채 부른다(다음 단계도 커밋할 곳이 없다).' '  그 밖의 결과는 모두 부르지 않는다 — 위 「커밋하지 못했을 때」 대로 한다(넘기는 줄은 다음 단계 줄). 「커밋 입력 부재」 로 펜스를 다시 돌았으면 그 결과로 다시 정하고, 그 밖이면 턴을 끝낸다.' '  Skill 도구가 그 skill 을 찾지 못하거나 거부하면 부르지 않고 사유 · 다음 단계 줄 · 위치를 보이고 턴을 끝낸다.' '  부르지 않은 채 설명만 하고 끝내면 polite stop 이다.' | tr '\n' ' ' | tr -s ' ')"
 assert_eq "$B3_OPT1" "$B3_OPT1_WANT" "AC5: brainstorming 선택지 불릿이 기대 글자와 같다(미커밋이면 부르지 않는다 — 뒤집는 문장이 끼면 실패)"
-POLITE="$(awk 'index($0,"- **polite stop 금지**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+POLITE="$(awk 'index($0,"- **polite stop 금지**")==1{f=1;print;next} f&&/^- \*\*/{exit} f' "$FIN_C" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$POLITE" '부르지 않고 설명만 하고 끝내도 polite stop 이다' "AC5(양성 대조): 「polite stop 금지」 불릿을 떴다"
 assert_contains "$POLITE" '커밋하지 못해 부르지 않고 턴을 끝내는 B-3 의 갈래는 polite stop 이 아니다' "AC5: 미커밋으로 멈추는 갈래는 polite stop 이 아니라고 그 불릿이 밝힌다"
-B3_SPLIT_OTHER="$(awk 'index($0,"- **나눈 일 — 기타 칸**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+B3_SPLIT_OTHER="$(awk 'index($0,"- **나눈 일 — 기타 칸**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN_C" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$B3_SPLIT_OTHER" '「여기서 계속」 은 「나눈 일 ①」 로 읽는다.' "Review Focus 1(양성 대조): 「나눈 일 — 기타 칸」 불릿을 떴다"
 assert_contains "$B3_SPLIT_OTHER" '맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 「나눈 일 — 기타 칸」 도 맥락 압축을 뜻하는 말은 다시 묻는다(하나짜리 일의 기타 칸과 같다)"
 assert_contains "$B3_SPLIT_OTHER" '펜스가 「brief · audit · 상태 파일을 커밋했다」 줄 밖의 결과를 냈으면 위 「커밋하지 못했을 때」 대로 한다(넘기는 줄은 두 줄).' "2차 B: 나눈 일 「/new 후」 도 미커밋이면 두 줄과 함께 커밋 안내를 낸다"
 assert_contains "$B3" '**하나짜리 일 — 기타 칸 「/new 후」**' "AC8: 기타 칸 「/new 후」 가 B-3 에 남는다"
-B3_SINGLE_OTHER="$(awk 'index($0,"- **하나짜리 일 — 기타 칸 「/new 후」**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
+B3_SINGLE_OTHER="$(awk 'index($0,"- **하나짜리 일 — 기타 칸 「/new 후」**")==1{f=1;print;next} f&&/^- \*\*|^\*\*|^$/{exit} f' "$FIN_C" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$B3_SINGLE_OTHER" '「여기서 계속」 은 「확정하고 이어서 …」 로 읽고,' "Review Focus 1(양성 대조): 「하나짜리 일 — 기타 칸」 불릿을 끝까지 떴다"
 assert_contains "$B3_SINGLE_OTHER" '맥락 압축을 뜻하는 말은 불분명한 말로 보고 다시 묻는다.' "Review Focus 1: 「하나짜리 일 — 기타 칸」 은 맥락 압축을 뜻하는 말을 다시 묻는다"
 assert_contains "$B3_SINGLE_OTHER" '위 「커밋하지 못했을 때」 대로 한다(넘기는 줄은 두 줄).' "2차 B: 「/new 후」 가 미커밋이면 두 줄과 함께 커밋 안내를 낸다"
@@ -114,7 +118,7 @@ assert_contains "$B3_SINGLE_OTHER" '「brief · audit · 상태 파일을 커밋
 assert_contains "$B3" '같은 턴에서 `brainstorming`을 호출하지 말 것' "AC8: 「/new 후」 는 같은 턴에 부르지 않고 턴을 끝낸다"
 EH="$SD/references/epic-handoff.md"; TPL="$SD/templates/interview-brief-template.md"; SKI="$SD/skills/context-build/SKILL.md"
 nsl() { awk -v m="$2" '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
-BL="$(nsl "$FIN" '**다음 단계 줄**')"; EL="$(nsl "$EH" '**에픽 넘김 줄**')"
+BL="$(nsl "$FIN_C" '**다음 단계 줄**')"; EL="$(nsl "$EH" '**에픽 넘김 줄**')"
 SHARED='설계문서에 ## 있는 것 검토 절(맞는 있는 것이 있으면 그 위에서 만드는 것이 기본이다 — 찾아본 후보를 이름으로 먼저 적고, 직접 만들려면 그 후보에 대한 구체 이유를 적어 사용자 승인을 받는다. 레포 밖 것은 후보와 차이를 보여 사용자가 승인한 뒤에만 쓴다. 적는 법은 ${CLAUDE_PLUGIN_ROOT}/references/existing-first.md 를 읽어 따른다)과 ## 상류 · 하류 연계 절(이 일이 받는 곳 · 넘기는 곳 · 되돌아오는 길 · 같은 상태를 읽는 다른 표면)을 두고, 경로 · 테스트 명령 · 기본 브랜치 · 브랜치 이름 · 모델 같은 레포 전용 값은 박지 말고 도출하거나 레포 설정에서 읽게 설계한다.'
 assert_contains "$EL" "$SHARED" "AC22(양성 대조): 에픽 넘김 줄에 원칙 문장"
 assert_contains "$BSS" "$SHARED" "AC22: brief 지시 파일의 원칙 문장이 에픽 넘김 줄과 글자가 같다"
@@ -155,9 +159,9 @@ assert_eq "$n_mt" "5" "모델 등급(양성 대조): 문장 다섯을 대조했�
 # 설계 3 — 끝내기 커밋 문단(finishing.md) · 템플릿은 확정이 일어나는 자리를 선택지 이름으로 적는다(번호 ①/② 없음)
 SF="$SD/skills/context-build/references/state-file.md"
 assert_contains "$(flat "$SF")" '언제 커밋하고 무엇이 함께 드는지는 그 절의 「끝내기 커밋」 이 정한다' "설계 3: 상태 파일 reference 의 끝낼 때가 끝내기 커밋 문단을 가리킨다"
-assert_contains "$(flat "$FIN")" '**끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과' "설계 3: 끝내기 커밋 문단이 이어 가는 갈래의 커밋 때를 선택지 이름으로 적는다"
-assert_contains "$(flat "$FIN")" 'B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전' "설계 3: 끝내기 커밋 문단이 끝내는 갈래의 커밋 때를 선택지 이름으로 적는다"
-assert_contains "$(flat "$FIN")" '나눈 일 ①(B-1 의 같은 이름 포함)은 확정 반영 · 게이트 재실행 통과 · 위험 번호 검사 통과 뒤' "설계 3: 끝내기 커밋 문단이 나눈 일 ① 의 커밋 때를 적는다"
+assert_contains "$(flat "$FIN_C")" '**끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과' "설계 3: 끝내기 커밋 문단이 이어 가는 갈래의 커밋 때를 선택지 이름으로 적는다"
+assert_contains "$(flat "$FIN_C")" 'B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전' "설계 3: 끝내기 커밋 문단이 끝내는 갈래의 커밋 때를 선택지 이름으로 적는다"
+assert_contains "$(flat "$FIN_C")" '나눈 일 ①(B-1 의 같은 이름 포함)은 확정 반영 · 게이트 재실행 통과 · 위험 번호 검사 통과 뒤' "설계 3: 끝내기 커밋 문단이 나눈 일 ① 의 커밋 때를 적는다"
 assert_not_contains "$(flat "$SF")" '(①/②' "설계 3: 상태 파일 reference 에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
 assert_contains "$(flat "$TPL")" '확정 반영(「확정하고 이어서 …」 · 기타 칸 「/new 후」 선택) 시 그 줄을 같은 write에서 지운다.' "설계 3: 템플릿의 확정 반영 자리가 선택지 이름으로 적힌다"
 assert_not_contains "$(flat "$TPL")" 'proceed 게이트 ①/②' "설계 3: 템플릿에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
@@ -166,7 +170,7 @@ grep -qxF 'next_phase: superpowers:brainstorming   # 기본 다음 단계 — �
   && ok "AC18: 템플릿 next_phase 가 기본 다음 단계라고 말한다" || no "AC18: 템플릿 next_phase 주석 부재"
 assert_contains "$(flat "$TPL")" '§7 대로 기본 다음 단계(brainstorming 해답공간)로' "AC18: 템플릿 정의 문장"  # Ruling: 옛 문장 그대로 — 「(brainstorming 해답공간)」 을 다른 테스트가 물지 않는다
 assert_contains "$(win "$TPL" '^## 7[.]' '^## ')" '(기본 다음 단계 — superpowers 있으면:' "AC18: §7 이 기본 다음 단계를 말한다"  # Ruling: 옛 문장 그대로 — 「superpowers 있으면」 을 다른 테스트가 물지 않는다
-assert_contains "$(flat "$FIN")" '`next_phase: superpowers:brainstorming`(기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다' "AC18: Step A 의 next_phase"  # Ruling: 문장 그대로 — 「다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다」 을 다른 테스트가 물지 않는다
+assert_contains "$(flat "$FIN")" '`next_phase: superpowers:brainstorming`(기본 다음 단계 — 끝 게이트의 둘째 질문에서 다른 단계를 고르면 `finishing-close.md` B-3 이 그 skill 의 완전명으로 바꾼다' "AC18: Step A 의 next_phase"  # Ruling: 문장 그대로 — 「다른 단계를 고르면 B-3 이 그 skill 의 완전명으로 바꾼다」 을 다른 테스트가 물지 않는다
 assert_contains "$(flat "$SKI")" 'context brief**(다음 단계에 넘기는 meta-prompt)' "AC18: SKILL 정의 문장"  # Ruling: 문장 그대로 — 「context brief · meta-prompt」 을 다른 테스트가 물지 않는다
 grep -qF 'brainstorming용 meta-prompt' "$SKI" && no "AC18: 옛 「brainstorming용」 정의 잔존" || ok "AC18: 옛 정의 없음(양성 짝: 위 단언)"
 # AC19 · AC20
@@ -202,7 +206,7 @@ assert_contains "$PG2" '리더 아래 승인 질문에는 다음 단계 갈래 �
 assert_not_contains "$PG2" '리더 아래 승인 질문에는 둘째 질문이 없다(' "AC17: 옛 둘째 질문 문장은 사라졌다"
 # AC25 — 위험 번호를 brief §5 줄에 박는다
 DJ="$(win "$FIN" '^### 분해 판단' '^### ')"; SA="$(win "$FIN" '^### Step A ' '^### ')"
-BA="$(win "$FIN" '^#### B-A' '^#### ')"; BR="$(win "$RDS" '^## 5[.] 생성' '^## ')"; RDJ="$(win "$RDS" '^## 3[.] 분해안 표' '^## 5[.]')"
+BA="$(win "$FIN_R" '^#### B-A' '^#### ')"; BR="$(win "$RDS" '^## 5[.] 생성' '^## ')"; RDJ="$(win "$RDS" '^## 3[.] 분해안 표' '^## 5[.]')"
 [ -n "$DJ" ] && [ -n "$SA" ] && [ -n "$BA" ] && [ -n "$BR" ] && [ -n "$RDJ" ] && ok "AC25(양성 대조): 분해 판단 · Step A · B-A · 생성 · 분해안 표 를 떴다" || no "AC25: 분해 판단 · Step A · B-A · 생성 · 분해안 표 부재"
 parab() { awk -v m="$2" 'index($0,m)==1{f=1} f&&!NF{exit} f{print}' "$1" | tr '\n' ' ' | tr -s ' '; }
 RISKP="$(parab "$FIN" '   **위험 번호.**')"
@@ -217,7 +221,7 @@ done
 assert_not_contains "$RISKP" '이 brief 의 가장 큰 K 다음 수' "AC25: Step A 「위험 번호」 에 옛 「이 brief 의 가장 큰 K」 없음(양성 짝: 위 단언)"
 assert_contains "$RDJ" '위험 K 는 결과물 §5 위험 줄에 박힌 번호다.' "AC25: 분해 표 배정 번호 불릿(번호는 앞 단계가 결과물에 박았다)"
 RMT="$SD/templates/roadmap-template.md"
-for f in "$FIN" "$RMT"; do
+for f in "$FIN" "$FIN_R" "$FIN_C" "$RMT"; do
   grep -qF '번호 없는 위험 줄' "$f" && no "AC25: 옛 「번호 없는 위험 줄」 잔존(${f##*/})" || ok "AC25: 옛 「번호 없는 위험 줄」 없음(${f##*/}, 양성 짝: 위 · 아래 단언)"
 done
 RMTR="$(win "$RMT" '^## 위험 번호표' '^## ')"
@@ -227,7 +231,7 @@ for lit in '번호는 brief §5 위험 줄마다 박힌 번호(`- 위험 K<n> �
            '번호가 박히지 않은 옛 brief 만 숨은 가정 · 실패 양식 · 리뷰 참고 순으로 줄 순서대로 번호를 달고, 그렇게 매겼다고 알린다.'; do
   assert_contains "$RMTR" "$lit" "AC25: 로드맵 템플릿 「위험 번호표」 «${lit}»"
 done
-assert_contains "$BA" '`- 위험 K<n> — 리뷰 참고 | [<category>] <anchor> — <summary> (리뷰 <id>)`(`<n>` 은 Step A 「위험 번호」 의 다음 수 — 지운 위험의 번호는 다시 쓰지 않는다)' "AC25: B-A 의 §5 줄 꼴이 Step A 의 번호 규칙을 가리킨다"  # Ruling: 옛 문장 그대로 — 「지운 위험의 번호는 다시 쓰지 않는다」 을 다른 테스트가 물지 않는다
+assert_contains "$BA" '`- 위험 K<n> — 리뷰 참고 | [<category>] <anchor> — <summary> (리뷰 <id>)`(`<n>` 은 지금까지 나온 가장 큰 K(이 brief 의 §5, 로드맵이 있으면 그 `## 위험 번호표` 까지)의 다음 수 — 지운 위험의 번호는 다시 쓰지 않는다)' "AC25: B-A 의 §5 줄 꼴이 Step A 와 같은 번호 규칙을 그 자리에 적는다"  # Ruling: 옛 문장 그대로 — 「지운 위험의 번호는 다시 쓰지 않는다」 을 다른 테스트가 물지 않는다
 assert_not_contains "$BA" '이 brief 의 가장 큰 K 다음 수' "AC25: B-A 에 옛 「이 brief 의 가장 큰 K」 없음(양성 짝: 위 단언)"
 # 분해 판단 5 — 로드맵 폴더 이름은 brief 파일 이름에서 도출한다(<주제>-<HHMM> 줄기도)
 DJ5="$(parab "$RDS" '5. **기록.**')"
@@ -263,7 +267,7 @@ for lit in '- 위험 K1 — <숨은 가정 | 실패 양식>: <내용> — <근�
   assert_contains "$TPL5" "$lit" "AC25: 템플릿 §5 «${lit}»"
 done
 # 인터뷰 중 §5 위험 줄은 번호 없이 적고 번호는 Step A 가 박는다(섞인 줄은 생성기가 FormatError 로 막는다)
-assert_contains "$(flat "$SKI")" '라운드 중에는 번호 없이 적고, brief 를 쓸 때 Step A 가 줄마다 `위험` 바로 뒤에 번호를 박는다(`- 위험 K<n> — …`, `references/finishing.md` 「위험 번호」).' "AC25: 인터뷰 중 위험 줄의 번호는 Step A 가 박는다"  # Ruling: 옛 문장 그대로 — 「줄마다 `위험` 바로 뒤에 번호를 박는다」 을 다른 테스트가 물지 않는다
+assert_contains "$(flat "$SD/skills/context-build/references/research.md")" '라운드 중에는 번호 없이 적고, brief 를 쓸 때 Step A 가 줄마다 `위험` 바로 뒤에 번호를 박는다(`- 위험 K<n> — …`, `finishing.md` 「위험 번호」).' "AC25: 인터뷰 중 위험 줄의 번호는 Step A 가 박는다"  # Ruling: 옛 문장 그대로 — 「줄마다 `위험` 바로 뒤에 번호를 박는다」 을 다른 테스트가 물지 않는다
 # AC24 — 분해 표의 선택 칸 여섯 · 조사 에픽
 DT="$(win "$RDS" '^3[.] [*][*]분해안 표' '^4[.] [*][*]')"
 [ -n "$DT" ] && ok "AC24(양성 대조): 분해 판단 3 창을 떴다" || no "AC24: 분해 판단 3 창 부재"
@@ -281,7 +285,7 @@ done
 assert_not_contains "$DT" '칸은 열하나다:' "AC24: 옛 «칸은 열하나다:» 없음(양성 짝: 위 단언)"
 [ -f "$SD/references/roadmap-ontology.md" ] && ok "AC24: 인용한 roadmap-ontology.md 가 있다" || no "AC24: roadmap-ontology.md 부재"
 # F4 AC8 · AC14 — 건너뛴 것 보이기(B-2) · 리뷰 뒤 다시 짓기(B-A) · 건너뛴 것을 나중에 돌리는 길(B-S)
-BSW="$(win "$FIN" '^#### B-S' '^#### ')"
+BSW="$(win "$FIN_R" '^#### B-S' '^#### ')"
 [ -n "$BSW" ] && ok "F4(양성 대조): B-S 를 떴다" || no "F4: B-S 부재 — 아래가 공허하다"
 # Ruling: 옛 문장 그대로 — 「건너뛴 것이 있으면 「이상 없음」 · 「경고 없음」 을 쓰지 않는다」 을 다른 테스트가 물지 않는다
 # Ruling: 옛 문장 그대로 — 「두 번 세지 않는다」 을 다른 테스트가 물지 않는다
@@ -333,12 +337,12 @@ done
 # 재리뷰 상한이 찬 길의 「추가 라운드 1회 열기」 질문은 B-A 가 표지를 푼 뒤라 결과 글 펜스를 다시 돌리지 않는다
 BS_NOFENCE='이 질문은 B-A 가 표지를 푼 뒤라 결과 글 펜스를 돌리지 않고, 앞서 받은 결과 글의 첫 줄과 전문 파일의 경로(쓰지 못했으면 그 사유), 게이트 글(`gate --render`)로 짠다.'
 assert_contains "$BSW" "$BS_NOFENCE" "B-S: 재리뷰 상한이 찬 길의 추가 라운드 질문은 결과 글 펜스를 다시 돌리지 않고 앞서 받은 첫 줄 · 경로와 게이트 글로 짠다"
-assert_eq "$(grep -oF -- "$BS_NOFENCE" "$FIN" | wc -l | tr -d ' ')" "1" "B-S: 그 문장은 끝맺음 절차 파일에 한 번만 있다"
-assert_contains "$SA" '사유가 「나눈 일은 건너뛸 수 없다」 면 건너뜀 줄만 지워 통과시키지 않는다 — B-S 대로 건너뛴 조사 · 리뷰를 돌린 뒤에 지운다.' "F4 AC14: Step A 의 게이트 걸음이 나눈 일 사유를 줄 지우기로 넘기지 않는다"  # Ruling: 옛 문장 그대로 — 「B-S 대로 건너뛴 조사 · 리뷰를 돌린 뒤에 지운다」 을 다른 테스트가 물지 않는다
+assert_eq "$(cat "$FIN" "$FIN_R" "$FIN_C" | grep -oF -- "$BS_NOFENCE" | wc -l | tr -d ' ')" "1" "B-S: 그 문장은 끝맺음 절차 파일에 한 번만 있다"
+assert_contains "$SA" '사유가 「나눈 일은 건너뛸 수 없다」 면 건너뜀 줄만 지워 통과시키지 않는다 — `finishing-review.md` 의 B-S 로 가서 건너뛴 조사 · 리뷰를 돌린 뒤에 지운다.' "F4 AC14: Step A 의 게이트 걸음이 나눈 일 사유를 줄 지우기로 넘기지 않는다"  # Ruling: 문장 그대로 — 「건너뛴 조사 · 리뷰를 돌린 뒤에 지운다」 을 다른 테스트가 물지 않는다
 # F4 AC10 — superpowers 가 없을 때의 끝 질문: B-0 · B-3 · B-R · B-4 가 새 동작에 맞는다
-B0="$(win "$FIN" '^#### B-0' '^#### ')"; B4="$(win "$FIN" '^#### B-4' '^#### ')"
+B0="$(win "$FIN_R" '^#### B-0' '^#### ')"; B4="$(win "$FIN_C" '^#### B-4' '^#### ')"
 [ -n "$B0" ] && [ -n "$B4" ] && ok "F4(양성 대조): B-0 · B-4 를 떴다" || no "F4: B-0 · B-4 부재 — 아래가 공허하다"
-assert_contains "$B3" 'B-1 의 끝 질문에서 왔으면 그 끝 질문' "F4: 「지금 목록으로 확정」 이 돌아갈 자리"
+assert_contains "$B0" 'B-1 의 끝 질문에서 왔으면 그 끝 질문' "F4: 「지금 목록으로 확정」 이 돌아갈 자리"
 assert_not_contains "$B0$B3" 'B-2 게이트를 다시 띄운다 — 다음 단계는 그 게이트에서 고른다' "F4: 옛 「B-2 게이트를 다시 띄운다」 가 없다(양성 짝: 위 두 단언)"
 # AC9 — 생성은 표 승인 뒤 한 번 돈다: roadmap-draft 의 생성 절은 앞 단계의 끝 질문 갈래를 말하지 않는다(양성 짝: 위 사유 갈래 단언)
 assert_not_contains "$BR" 'B-1 끝 질문' "AC9: 생성 절에 앞 단계 끝 질문의 갈래가 없다"
@@ -346,22 +350,22 @@ assert_contains "$B4" '(b) superpowers 가 없을 때의 B-1 끝 질문 (선택�
 assert_not_contains "$B4" '게이트를 거치지 않는 예외' "F4 AC10: 옛 「게이트를 거치지 않는 예외」 가 없다(양성 짝: 위 단언)"
 assert_contains "$B2" '갈래가 어느 경우든 셋이고' "F4 AC10: B-2 게이트의 선택지 셋 문장이 있다"
 assert_not_contains "$B2" '선택지 넷' "F4 AC10: B-2 에 옛 「선택지 넷」 이 없다(양성 짝: 위 단언)"
-assert_not_contains "$(cat "$FIN")" '압축 게이트' "AC2: 끝내기 절차 파일에 「압축 게이트」 가 없다(양성 짝: 위 선택지 셋 단언)"
+assert_not_contains "$(cat "$FIN" "$FIN_R" "$FIN_C")" '압축 게이트' "AC2: 끝내기 절차 파일에 「압축 게이트」 가 없다(양성 짝: 위 선택지 셋 단언)"
 # F4 AC10 — 옛 B-1(멈춤 · 미커밋)을 말하던 B-0 · B-3 의 문장이 새 끝 질문에 맞는다
 [ -n "$B0" ] && [ -n "$B3" ] && ok "F4(양성 대조): B-0 · B-3 창이 비어 있지 않다" || no "F4: B-0 · B-3 창이 비었다 — 아래가 공허하다"
 assert_contains "$B0" '또는 superpowers 가 없을 때 B-1 끝 질문의 「확정하고 끝낸다」 를 고를 때만 일어납니다.' "F4 AC10: B-0 의 확정 전이는 B-2 의 「확정하고 이어서 …」 · 기타 칸 「/new 후」 와 B-1 끝 질문의 「확정하고 끝낸다」 로만 일어난다"
 assert_contains "$B0" '「확정하고 이어서 …」 나 기타 칸 「/new 후」 를 고를 때' "F4 AC10: B-0 의 확정 전이가 새 선택지 이름으로 적힌다"
 assert_not_contains "$B0" '확정-후-진행 옵션(①/②)을 고를 때만 일어납니다' "F4 AC10: B-0 에 B-1 구절 없는 옛 확정 전이 문장이 없다(양성 짝: 위 단언)"
 assert_not_contains "$B0" '(①/②)' "F4 AC10: B-0 에 옛 ①/② 번호가 없다(양성 짝: 위 새 이름 단언)"
-assert_not_contains "$(cat "$FIN")" 'B-1 부재 advisory와 같은 톤' "F4 AC10: 「brief만 종료」 에 끊긴 「B-1 부재 advisory」 가리킴이 없다"
+assert_not_contains "$(cat "$FIN" "$FIN_R" "$FIN_C")" 'B-1 부재 advisory와 같은 톤' "F4 AC10: 「brief만 종료」 에 끊긴 「B-1 부재 advisory」 가리킴이 없다"
 assert_contains "$B3" '설계(brainstorming)로 넘기지 않는다' "F4 AC10: 「brief만 종료」 의 남은 글은 그대로다(양성 짝: 위 부재 단언)"
 assert_contains "$B3" '「확정하고 이어서 …」 나 기타 칸 「/new 후」 나 B-1 끝 질문의 「확정하고 끝낸다」 를 통해서만 바뀐다' "F4 AC10: 「확정 목록 수정」 의 status 변경 경로에 B-1 끝 질문이 든다"
 assert_not_contains "$B3" '게이트(①/②)' "F4 AC10: status 변경 경로에 옛 ①/② 번호가 없다(양성 짝: 위 단언)"
 assert_contains "$B3" '**끝내기 커밋 — 「확정하고 이어서 …」 · 기타 칸 「/new 후」 는 확정 반영 · 게이트 재실행 통과 · Step A 8 의 대상이면 위험 번호 검사 통과 뒤 다음 skill 을 부르거나 두 줄을 노출하기 전, B-1 끝 질문의 「확정하고 끝낸다」 는 확정 반영 · 게이트 재실행 통과 뒤 끝 안내 전, 「brief만 종료」 와 B-1 의 「brief만 종료」 는 (나눈 일이면 위험 번호 검사 통과 뒤) 종료 안내 직전, 한 번.**' "F4 AC10 · AC39: 끝내기 커밋 문장이 B-1 의 때와 커밋 전 위험 번호 검사를 말한다"
-assert_contains "$(grep -F -- '- **brief만 종료**:' "$FIN")" '(나눈 일이면 Step A 8 의 위험 번호 검사 뒤)' "「brief만 종료」 의 위험 번호 검사는 나눈 일만 — 하나짜리 일은 여기서 로드맵 생성기로 가지 않는다"
+assert_contains "$(grep -F -- '- **brief만 종료**:' "$FIN_C")" '(나눈 일이면 Step A 8 의 위험 번호 검사 뒤)' "「brief만 종료」 의 위험 번호 검사는 나눈 일만 — 하나짜리 일은 여기서 로드맵 생성기로 가지 않는다"
 # 컨텍스트 쌓기는 확정 · 커밋까지(AC5 · AC15 · AC39). 나눈 일의 끝 줄은 로드맵 잡기 줄이다.
 CB_SKILL="$SKI"
-FINT="$(cat "$FIN")"
+FINT="$(cat "$FIN" "$FIN_R" "$FIN_C")"   # 마무리 세 파일
 # Ruling: 「K1 부터 매긴다」 는 옛 글자 그대로(위 「위험 번호」 단언과 같은 글자)
 # Ruling: 옛 문장 그대로 — 「손으로 커밋할 파일 목록과 함께」 을 다른 테스트가 물지 않는다
 for lit in '/spec-distill:roadmap-draft @<결과물 절대경로>' \
@@ -373,19 +377,23 @@ for lit in '/spec-distill:roadmap-draft @<결과물 절대경로>' \
 done
 assert_not_contains "$FINT" '분해 판단 표가 이 순서로 미리 배정했다' "AC25: 위험 번호 문단에 「분해 판단 표가 미리 배정했다」 가 없다(양성 짝: 위 「K1 부터 매긴다」)"
 assert_contains "$(cat "$CB_SKILL")" '모델 판단으로 건너뜀' "AC15: SKILL 에 모델 판단 건너뜀"
-# AC39 — 위험 번호 검사는 Step A 안(구조 게이트 뒤)이고, 커밋 펜스보다 앞이다
-AC39_N="$(grep -nF 'python3 "$SD/scripts/roadmap_write.py" check --brief' "$FIN" | head -n 1 | cut -d: -f1)"
-GATE_N="$(grep -nF 'python3 "$SD/scripts/check_brief.py" gate "<Step A 2 의 payload 경로>"' "$FIN" | head -n 1 | cut -d: -f1)"
-CF_N="$(grep -nF '<!-- context-commit:begin -->' "$FIN" | head -n 1 | cut -d: -f1)"
-[ -z "$CF_N" ] && CF_N="$(grep -nF '<!-- context-commit:begin -->' "$FIN" | head -n 1 | cut -d: -f1)"
+# AC39 — 위험 번호 검사는 Step A 안(구조 게이트 뒤)에 있고, 커밋하는 파일(finishing-close.md)에도 구조 게이트 · 커밋 펜스 사이에 있다
+line_of() { grep -nF -- "$2" "$1" | head -n 1 | cut -d: -f1; }   # line_of <파일> <글자> → 첫 줄 번호(없으면 빈 값)
+AC39_N="$(line_of "$FIN" 'python3 "$SD/scripts/roadmap_write.py" check --brief')"
+GATE_N="$(line_of "$FIN" 'python3 "$SD/scripts/check_brief.py" gate "<Step A 2 의 payload 경로>"')"
+if [ -n "$AC39_N" ] && [ -n "$GATE_N" ] && [ "$GATE_N" -lt "$AC39_N" ]; then ok "AC39: Step A 의 위험 번호 검사(${AC39_N})가 구조 게이트(${GATE_N}) 뒤"
+else no "AC39: Step A 의 위험 번호 검사 자리가 틀렸다(게이트 ${GATE_N:-없음} · 검사 ${AC39_N:-없음})"; fi
+AC39_N="$(line_of "$FIN_C" 'python3 "$SD/scripts/roadmap_write.py" check --brief')"
+GATE_N="$(line_of "$FIN_C" 'python3 "$SD/scripts/check_brief.py" gate "<Step A.5 의 PAYLOAD 절대경로>"')"
+CF_N="$(line_of "$FIN_C" '<!-- context-commit:begin -->')"
 if [ -n "$AC39_N" ] && [ -n "$GATE_N" ] && [ -n "$CF_N" ] && [ "$GATE_N" -lt "$AC39_N" ] && [ "$AC39_N" -lt "$CF_N" ]; then
-  ok "AC39: 위험 번호 검사(${AC39_N})가 구조 게이트(${GATE_N}) 뒤 · 커밋 펜스(${CF_N}) 앞"
-else no "AC39: 위험 번호 검사의 자리가 틀렸다(게이트 ${GATE_N:-없음} · 검사 ${AC39_N:-없음} · 커밋 펜스 ${CF_N:-없음})"; fi
+  ok "AC39: 커밋하는 파일의 위험 번호 검사(${AC39_N})가 구조 게이트(${GATE_N}) 뒤 · 커밋 펜스(${CF_N}) 앞"
+else no "AC39: 커밋하는 파일의 위험 번호 검사 자리가 틀렸다(게이트 ${GATE_N:-없음} · 검사 ${AC39_N:-없음} · 커밋 펜스 ${CF_N:-없음})"; fi
 assert_contains "$SA" '8. **위험 번호 검사 — 「나눈다」 를 고른 결과물과 리더로 넘길 수 있는 하나짜리 일, 커밋 전에.**' "AC39: 위험 번호 검사는 Step A 의 걸음 8"  # Ruling: 문장 그대로 — 검사의 대상 둘을 다른 테스트가 함께 물지 않는다
-assert_contains "$(flat "$FIN")" '그다음 Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 그 걸음의 대상만)' "AC39: 되묻기 갈래가 위험 번호 검사도 다시 돈다"  # Ruling: 문장 그대로 — 「그다음 Step A 의」 을 다른 테스트가 물지 않는다
+assert_contains "$(flat "$FIN_R")" '그다음 `finishing.md` Step A 의 3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로 돌아간다(8 은 그 걸음의 대상만)' "AC39: 되묻기 갈래가 위험 번호 검사도 다시 돈다"  # Ruling: 문장 그대로 — 「그다음 Step A 의」 을 다른 테스트가 물지 않는다
 assert_not_contains "$FINT" '8 은 로드맵이 있을 때만' "AC39: 옛 「8 은 로드맵이 있을 때만」 이 없다(양성 짝: 위 단언)"
 # 넘김 지시 파일 읽기 조건 — 같은 턴에 이어 가는 권장 갈래(「확정하고 이어서 …」)도 이 세션이 읽는다
-BHREAD="$(grep -F '둘째 줄(`brief-handoff.md`)은' "$SKI")"
+BHREAD="$(grep -F '`brief-handoff.md` 는 이 세션이' "$SKI")"
 [ -n "$BHREAD" ] && ok "넘김 읽기(양성 대조): SKILL 의 읽기 조건 줄을 떴다" || no "넘김 읽기: SKILL 의 읽기 조건 줄이 없다"
 assert_contains "$BHREAD" '끝 질문에서 「확정하고 이어서 …」 를 골랐거나' "넘김 읽기: 권장 갈래에서도 이 세션이 brief-handoff.md 를 읽는다"
 assert_contains "$BHREAD" '기타 칸 「/new 후」 면 다음 세션이 읽는다.' "넘김 읽기: 다음 세션이 읽는 갈래를 이름으로 든다"

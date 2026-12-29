@@ -6,30 +6,35 @@ REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SKILL="$REPO_ROOT/plugins/spec-distill/skills/context-build/SKILL.md"
 SAT="$REPO_ROOT/plugins/spec-distill/skills/context-build/references/saturation.md"
 FIN="$REPO_ROOT/plugins/spec-distill/skills/context-build/references/finishing.md"
+RES="$REPO_ROOT/plugins/spec-distill/skills/context-build/references/research.md"
 
 [[ -f "$SAT" ]] && ok "saturation.md 실재" || { no "saturation.md 부재"; finish; exit; }
 SAT_FLAT="$(tr '\n' ' ' < "$SAT" | tr -s ' ')"
 cap_sec="$(awk '/^## 조사 상한 · 포화 판정/{f=1;print;next} /^## /{f=0} f' "$SKILL")"
 CAP_FLAT="$(tr '\n' ' ' <<<"$cap_sec" | tr -s ' ')"
 [[ -n "$cap_sec" ]] && ok "SKILL: 조사 상한 · 포화 판정 절을 떴다" || no "SKILL: 조사 상한 · 포화 판정 절 부재 — 아래가 공허하다"
+RES_FLAT="$(tr '\n' ' ' < "$RES" | tr -s ' ')"
+LOG_FLAT="$(awk '/^## 조사를 세고 남기기/{f=1;print;next} /^## /{f=0} f' "$RES" | tr '\n' ' ' | tr -s ' ')"
+[[ -n "$LOG_FLAT" ]] && ok "research.md: 조사를 세고 남기기 절을 떴다" || no "research.md: 조사를 세고 남기기 절 부재 — 아래가 공허하다"
 
 # G9 — 첫 조사 전 규모 공시, 승인 미요청
 { grep -qF '조사 agent 를 최대 `research_limit` 번까지 부른다는 것' <<<"$CAP_FLAT" && grep -qF 'agent 안의 검색 · 출처 수는 세지 않는다는 것' <<<"$CAP_FLAT" && grep -qF '멈춤은 포화 판정이 정하고 이 수는 비상 끝이라는 것' <<<"$CAP_FLAT"; } \
   && ok "G9/AC6: 첫 조사 전 규모 알림(조사 agent 최대 수 · 검색 · 출처 수는 세지 않는다 · 멈춤은 포화 판정 · 비상 끝)" || no "G9/AC6: 첫 조사 전 규모 알림 부재"
 # 음의 짝 — 위 리터럴이 양의 짝이다. 「웹 포함」은 agent 안 검색을 세는 것처럼 읽힌다.
 grep -qF '웹 포함' <<<"$CAP_FLAT" && no "AC6: 「웹 포함」 잔존" || ok "AC6: 조사 상한 절에 「웹 포함」 없음"
+grep -qF '웹 포함' <<<"$RES_FLAT" && no "AC6: research.md 에 「웹 포함」 잔존" || ok "AC6: research.md 에 「웹 포함」 없음"
 grep -qF '첫 조사 agent dispatch 직전에' <<<"$CAP_FLAT" && ok "G9: 그 줄의 시점 = 첫 조사 dispatch 직전" || no "G9: 시점 문구 부재"
 # AC4 — 세는 것 · 세지 않는 것
-grep -qF '한 메시지에서 여럿을 띄우면 띄운 수만큼' <<<"$CAP_FLAT" && ok "AC4: 함께 띄우면 띄운 수만큼 센다" || no "AC4: 함께 띄운 조사의 계수 문구 부재"  # Ruling: 옛 문장 그대로 — 「한 메시지에서」(함께 띄운 범위) 을 다른 테스트가 물지 않는다
-grep -qF '`SendMessage` 로 이어 부르면 새 조사라 1 이다' <<<"$CAP_FLAT" && ok "AC4: 이어 부르기도 1" || no "AC4: 이어 부르기 계수 문구 부재"  # Ruling: 옛 문장 그대로 — 「`SendMessage` 로」(이어 부르는 길) 을 다른 테스트가 물지 않는다
-grep -qF 'agent 안의 검색 횟수 · 출처 수는 세지 않는다' <<<"$CAP_FLAT" && ok "AC4: agent 안 검색 · 출처 수는 세지 않는다" || no "AC4: agent 안 검색 · 출처 수 비계수 문구 부재"  # Ruling: 옛 문장 그대로 — 「agent 안의」(세지 않는 범위) 을 다른 테스트가 물지 않는다
-# 묶음 표지 머리는 SKILL 에 두 자리(State body 정의 · 조사 상한 절)다 — 파일 전체 grep 은 한쪽을 지워도 통과하므로 자리마다 잰다.
+grep -qF '한 메시지에서 여럿을 띄우면 띄운 수만큼' <<<"$LOG_FLAT" && ok "AC4: 함께 띄우면 띄운 수만큼 센다" || no "AC4: 함께 띄운 조사의 계수 문구 부재"  # Ruling: 옛 문장 그대로 — 「한 메시지에서」(함께 띄운 범위) 을 다른 테스트가 물지 않는다
+grep -qF '`SendMessage` 로 이어 부르면 새 조사라 1 이다' <<<"$LOG_FLAT" && ok "AC4: 이어 부르기도 1" || no "AC4: 이어 부르기 계수 문구 부재"  # Ruling: 옛 문장 그대로 — 「`SendMessage` 로」(이어 부르는 길) 을 다른 테스트가 물지 않는다
+grep -qF 'agent 안의 검색 횟수 · 출처 수는 세지 않는다' <<<"$LOG_FLAT" && ok "AC4: agent 안 검색 · 출처 수는 세지 않는다" || no "AC4: agent 안 검색 · 출처 수 비계수 문구 부재"  # Ruling: 옛 문장 그대로 — 「agent 안의」(세지 않는 범위) 을 다른 테스트가 물지 않는다
+# 묶음 표지 머리는 두 자리(SKILL 의 State body 정의 · research.md 의 조사를 세고 남기는 절)다 — 파일 전체 grep 은 한쪽을 지워도 통과하므로 자리마다 잰다.
 HDR='### 조사 <n> — <장치> · R<round> · 묶음 <b>'
 grep -qF "$HDR" <<<"$(awk '/^State body:/' "$SKILL")" && ok "§1: State body 정의의 블록 머리에 묶음 표지" || no "§1: State body 정의의 블록 머리에 묶음 표지 부재"
-grep -qF "$HDR" <<<"$CAP_FLAT" && ok "§1: 조사 상한 절의 블록 머리에 묶음 표지" || no "§1: 조사 상한 절의 블록 머리에 묶음 표지 부재"
+grep -qF "$HDR" <<<"$LOG_FLAT" && ok "§1: 조사를 세고 남기는 절의 블록 머리에 묶음 표지" || no "§1: 조사를 세고 남기는 절의 블록 머리에 묶음 표지 부재"
 # 판정자가 묶음 번호 순서 어긋남을 잡는 근거 — 본체가 다는 번호는 1부터 순증한다.
-grep -qF '`<b>` 는 컨텍스트 쌓기 안 1부터 순증하는 묶음 번호다' <<<"$CAP_FLAT" && ok "§1: 묶음 번호는 인터뷰 안 1부터 순증" || no "§1: 묶음 번호 순증 문구 부재"  # Ruling: 옛 문장 그대로 — 주어 「`<b>` 는」 을 다른 테스트가 물지 않는다
-grep -qF '한 메시지에서 함께 띄운 조사는 같은 `<b>`' <<<"$CAP_FLAT" && ok "§1: 함께 띄운 조사는 같은 묶음 번호" || no "§1: 함께 띄운 조사의 같은 묶음 번호 문구 부재"
+grep -qF '`<b>` 는 컨텍스트 쌓기 안 1부터 순증하는 묶음 번호다' <<<"$LOG_FLAT" && ok "§1: 묶음 번호는 인터뷰 안 1부터 순증" || no "§1: 묶음 번호 순증 문구 부재"  # Ruling: 옛 문장 그대로 — 주어 「`<b>` 는」 을 다른 테스트가 물지 않는다
+grep -qF '한 메시지에서 함께 띄운 조사는 같은 `<b>`' <<<"$LOG_FLAT" && ok "§1: 함께 띄운 조사는 같은 묶음 번호" || no "§1: 함께 띄운 조사의 같은 묶음 번호 문구 부재"
 grep -qF "\`${HDR}\` 블록(묶음 표지 없는 옛 블록도 그대로)을 번호 순으로" <<<"$SAT_FLAT" \
   && ok "§1: 판정자 입력 레시피가 새 머리와 옛 블록을 함께 싣는다" || no "§1: 판정자 입력 레시피의 블록 머리 · 옛 블록 문구 부재"
 # 묶음 멈춤 규칙(saturation.md ### 상한 도달)이 실제로 읽히는 때 — 합이 닿기 전에도 묶음이 남은 수보다 크면 읽는다.
@@ -40,7 +45,7 @@ grep -qF "$BATCH_TRIG" <<<"$(awk 'NR>2&&/^$/{exit} NR>2' "$SAT" | tr '\n' ' ' | 
 grep -qF '승인은 묻지 않는다' <<<"$CAP_FLAT" && ok "G9: 승인을 묻지 않는다" || no "G9: 승인 미요청 문구 부재"
 # 부르기 기준 · 계수 · 원문 보존
 grep -qF '열린 결정을 바꾸거나 새 결정을 열 수 있다고 볼 때마다' <<<"$CAP_FLAT" && ok "§1: 부르기 기준" || no "§1: 부르기 기준 부재"
-grep -qF '상한에는 세지 않는다' <<<"$CAP_FLAT" && ok "B4: 본체 직접 조사 · 판정자는 상한에 세지 않는다" || no "B4: 계수 대상 문구 부재"
+grep -qF '상한에는 세지 않는다' <<<"$LOG_FLAT" && ok "B4: 본체 직접 조사 · 판정자는 상한에 세지 않는다" || no "B4: 계수 대상 문구 부재"
 grep -qF 'Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/saturation.md' "$SKILL" \
   && ok "SKILL → saturation.md 포인터" || no "SKILL → saturation.md 포인터 부재"
 # 상한 도달 — 세 선택지 · 도달 알림 · 하한도 멈춘다
@@ -119,6 +124,7 @@ grep -qF '## audit §2 대기 줄' <<<"$(awk '/^State body:/' "$SKILL")" && ok "
 # 부재(위 셋이 양의 짝) — 인터뷰 중 «audit §2 에 `- …` 를 남긴다» 지시가 사라졌다.
 grep -qF 'audit §2 에 `-' <<<"$SAT_FLAT" && no "I1: saturation.md 가 아직 인터뷰 중 audit §2 에 직접 쓰라고 한다" || ok "I1: saturation.md 에 인터뷰 중 audit §2 직접 쓰기 없음"
 grep -qF 'audit §2 에 `-' <<<"$SKILL_FLAT" && no "I1: SKILL 이 아직 인터뷰 중 audit §2 에 직접 쓰라고 한다" || ok "I1: SKILL 에 인터뷰 중 audit §2 직접 쓰기 없음"
+grep -qF 'audit §2 에 `-' <<<"$RES_FLAT" && no "I1: research.md 가 아직 인터뷰 중 audit §2 에 직접 쓰라고 한다" || ok "I1: research.md 에 인터뷰 중 audit §2 직접 쓰기 없음"
 FIN4="$(awk '/^4\. \*\*Coverage Ledger 직렬화/{f=1;print;next} /^5\. /{f=0} f' "$FIN" | tr '\n' ' ' | tr -s ' ')"
 [[ -n "$FIN4" ]] && ok "I1: finishing Step A ④ 를 떴다" || no "I1: finishing Step A ④ 부재 — 아래 락이 공허하다"
 grep -qF '`## audit §2 대기 줄` 블록을 글자 그대로 순서대로 옮겨 씁니다' <<<"$FIN4" \
@@ -134,7 +140,7 @@ grep -qF '[spec-distill] 포화 판정 <k>/<saturation_limit>: <포화 | 아직 
 grep -qF '같은 줄을 그 라운드의 «지금 이해»에도 싣는다' <<<"$NOTYET_FLAT" && ok "I2: 라운드가 이어지면 «지금 이해»에도" || no "I2: «지금 이해» 싣기 부재"  # Ruling: 옛 문장 그대로 — 대상 「같은 줄을 그 라운드의」 을 다른 테스트가 물지 않는다
 # I3 — 본체 직접 조사의 원문 블록 = V1 확인 줄 · 웹 항목 줄 그대로(산문 요약 아님).
 ORCH='`device: orchestrator` 의 원문 블록은 V1 확인 줄(`- 확인 RC<n> — …`)과 웹 항목 줄 그대로다'
-grep -qF "$ORCH" <<<"$CAP_FLAT" && ok "I3: SKILL 이 본체 직접 조사 블록 내용을 정한다" || no "I3: SKILL 에 본체 직접 조사 블록 내용 부재"
+grep -qF "$ORCH" <<<"$LOG_FLAT" && ok "I3: research.md 가 본체 직접 조사 블록 내용을 정한다" || no "I3: research.md 에 본체 직접 조사 블록 내용 부재"
 grep -qF "$ORCH" <<<"$SAT_FLAT" && ok "I3: saturation.md 입력 레시피가 같은 규칙" || no "I3: saturation.md 에 본체 직접 조사 블록 내용 부재"
 # M2 — 상한 값 펜스를 실제로 돌린다: 0 · 00 · 음수 · 문자는 기본값, 앞자리 0 은 10진 정규화.
 LIM_FENCE="$(awk '/^### 상한 값/{f=1;next} /^### /{f=0} f&&/^```bash$/{b=1;next} f&&b&&/^```$/{exit} f&&b' "$SAT")"
@@ -156,7 +162,7 @@ grep -qF '`### 상한 값` 펜스가 정한다' <<<"$MIG_FLAT" && ok "M3: <시�
 # M4 — description · 도입부가 이중 종료(floor 5 closed + 포화 또는 사용자 종료)를 말한다.
 DUAL='포화 판정자가 «포화»를 내거나 사용자가 종료를 고를 때'
 grep -qF "$DUAL" <<<"$(awk 'NR>1&&/^---$/{exit} NR>1' "$SKILL" | tr '\n' ' ' | tr -s ' ')" && ok "M4: description 이 이중 종료" || no "M4: description 이 floor 단독 종료"
-grep -qF "$DUAL" <<<"$(awk '/^당신은 spec-distill의/{f=1} /^## State location/{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')" && ok "M4: 도입부가 이중 종료" || no "M4: 도입부가 floor 단독 종료"
+grep -qF "$DUAL" <<<"$(awk '/^당신은 spec-distill의/{f=1} /^### 나가는 문/{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')" && ok "M4: 도입부가 이중 종료" || no "M4: 도입부가 floor 단독 종료"
 # 부재 — 금지 토큰이 새 표면에 없다
 for tok in 'probe_count' 'web_budget'; do
   grep -qF -- "$tok" "$SAT" && no "부재: saturation.md 에 «${tok}»" || ok "부재: saturation.md 에 «${tok}» 없음"
@@ -190,10 +196,10 @@ for lit in '나누지 않을 작은 일로 보이면 필수 자리 둘과 포화
            '건너뛴 것은 끝 질문 앞에서 사용자에게 보이고, 사용자가 하라고 하면 그때 돌린다.'; do
   grep -qF -- "$lit" <<<"$CAP_FLAT" && ok "F4 AC9 · AC14: SKILL 조사 상한 절 «${lit}»" || no "F4 AC9 · AC14: SKILL 조사 상한 절 «${lit}» 부재"
 done
-[[ "$(grep -oF '**건너뜀.**' "$SKILL" | grep -c .)" == "1" ]] && ok "F4 AC9: 건너뜀 규칙은 SKILL 에 한 번만 정한다" || no "F4 AC9: SKILL 의 「**건너뜀.**」 이 한 번이 아니다"
-[[ "$(grep -oF '작은 일의 건너뜀은 `## 조사 상한 · 포화 판정` 의 「건너뜀」' "$SKILL" | grep -c .)" == "4" ]] \
+[[ "$(cat "$SKILL" "$RES" | grep -oF '**건너뜀.**' | grep -c .)" == "1" && "$(grep -oF '**건너뜀.**' "$SKILL" | grep -c .)" == "1" ]] && ok "F4 AC9: 건너뜀 규칙은 SKILL 에 한 번만 정한다" || no "F4 AC9: SKILL 의 「**건너뜀.**」 이 한 번이 아니다"
+[[ "$(cat "$SKILL" "$RES" | grep -oE '작은 일의 건너뜀은 (SKILL )?`## 조사 상한 · 포화 판정` 의 「건너뜀」' | grep -c .)" == "4" ]] \
   && ok "F4 AC9: 필수 자리를 말하는 네 곳이 그 규칙을 가리킨다" || no "F4 AC9: 건너뜀 규칙을 가리키는 줄이 넷이 아니다"
-for lit in '마지막 포화 판정이 «포화» 이거나, 사용자가 종료를 골랐거나, 나누지 않을 작은 일이라 `- 모델 판단으로 건너뜀 — 포화 판정: <이유>` 줄을 `## audit §2 대기 줄` 에 덧붙였다.' \
+for lit in '마지막 포화 판정이 «포화» 이거나, 사용자가 종료를 골랐거나, 나누지 않을 작은 일이라 `- 모델 판단으로 건너뜀 — 포화 판정: <이유>` 줄을 `## audit §2 대기 줄` 에 덧붙였을 때. 그 전에는 읽지 않는다' \
            '맹점 조사를 건너뛴 floor 는 예외이고 `references/saturation.md` 의 `### 건너뜀` 을 따른다'; do
   grep -qF -- "$lit" <<<"$SKILL_FLAT" && ok "F4 AC9: SKILL «${lit}»" || no "F4 AC9: SKILL «${lit}» 부재"
 done

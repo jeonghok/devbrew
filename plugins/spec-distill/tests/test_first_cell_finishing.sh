@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/scripts/context_commit.sh plugins/spec-distill/scripts/raw_source_check.sh plugins/spec-distill/templates/interview-brief-template.md
+# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/finishing-review.md plugins/spec-distill/skills/context-build/references/finishing-close.md plugins/spec-distill/scripts/context_commit.sh plugins/spec-distill/scripts/raw_source_check.sh plugins/spec-distill/templates/interview-brief-template.md
 #
 # 끝맺음의 첫 칸 규약과 비밀값 멈춤(원자료 정본 사슬 AC8 · AC23).
 #   finishing.md Step A 절(줄 이음한 글) — seed 로 시작한 인터뷰의 S1 은 seed 가 아니라 원자료이고,
@@ -12,6 +12,8 @@
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-review.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-close.md"
   echo "plugins/spec-distill/scripts/context_commit.sh"
   echo "plugins/spec-distill/scripts/raw_source_check.sh"
   echo "plugins/spec-distill/templates/interview-brief-template.md"; exit 0
@@ -21,19 +23,21 @@ SD="$REPO_ROOT/plugins/spec-distill"
 . "$REPO_ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 FIN="$SD/skills/context-build/references/finishing.md"
+FIN_R="$SD/skills/context-build/references/finishing-review.md"   # Step A.5 — 리뷰가 멈췄을 때의 갈래
+FIN_C="$SD/skills/context-build/references/finishing-close.md"    # B-3 — 커밋 펜스
 TPL="$SD/templates/interview-brief-template.md"
 CC="$SD/scripts/context_commit.sh"
 RSC="$SD/scripts/raw_source_check.sh"   # Step A 의 원자료 판결 펜스가 부르는 스크립트
 W="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$W" ] && [ -d "$W" ] || { echo "mktemp 실패"; exit 1; }
 trap 'rm -rf "$W"' EXIT
 
-# finishing_fails <finishing.md> <brief 템플릿> <context_commit.sh> <raw_source_check.sh> → 실패한 단언 이름을 한 줄씩(통과면 빈 출력)
+# finishing_fails <finishing.md> <brief 템플릿> <context_commit.sh> <raw_source_check.sh> <finishing-review.md> <finishing-close.md> → 실패한 단언 이름을 한 줄씩(통과면 빈 출력)
 finishing_fails() {
-  python3 -I -B - "$1" "$2" "$3" "$4" "$SD/scripts" <<'FIRST_CELL_PY'
+  python3 -I -B - "$1" "$2" "$3" "$4" "$SD/scripts" "$5" "$6" <<'FIRST_CELL_PY'
 import re
 import sys
 
-fin_path, tpl_path, commit_path, check_path, scripts = sys.argv[1:6]
+fin_path, tpl_path, commit_path, check_path, scripts, review_path, close_path = sys.argv[1:8]
 sys.path.insert(0, scripts)
 import raw_source as rs  # noqa: E402
 
@@ -43,20 +47,22 @@ def joined(text):
 
 
 fin = open(fin_path, encoding="utf-8").read()
+review = open(review_path, encoding="utf-8").read()
+close = open(close_path, encoding="utf-8").read()
 tpl = open(tpl_path, encoding="utf-8").read()
 check = open(check_path, encoding="utf-8").read()
 a0 = fin.find("### Step A — brief 작성")
-a1 = fin.find("### Step A.5", a0 + 1)
-A = joined(fin[a0:a1]) if 0 <= a0 < a1 else ""
-c0 = fin.find("<!-- context-commit:begin -->")
-c1 = fin.find("<!-- context-commit:end -->", c0 + 1)
-fence = fin[c0:c1] if 0 <= c0 < c1 else ""
+A = joined(fin[a0:]) if a0 >= 0 else ""   # Step A 는 finishing.md 의 마지막 절이다
+c0 = close.find("<!-- context-commit:begin -->")
+c1 = close.find("<!-- context-commit:end -->", c0 + 1)
+fence = close[c0:c1] if 0 <= c0 < c1 else ""
 commit_lines = open(commit_path, encoding="utf-8").read().split("\n")
 t0 = tpl.find("\n## 6.")
 t1 = tpl.find("\n## ", t0 + 1)
 T6 = joined(tpl[t0:t1]) if 0 <= t0 < t1 else ""
-b1 = fin.find("### Step B", a1 + 1) if a1 >= 0 else -1
-A5 = joined(fin[a1:b1]) if 0 <= a1 < b1 else ""
+a1 = review.find("### Step A.5")
+b1 = review.find("### Step B", a1 + 1) if a1 >= 0 else -1
+A5 = joined(review[a1:b1]) if 0 <= a1 < b1 else ""
 
 
 def has(*needles):
@@ -105,11 +111,11 @@ checks.append(("no_verdict_stop", has("판결 줄 없이 끝나면(종료 코드
 checks.append(("secret_history", has("이 값은 git 이력의 옛 커밋에 남아 있다 — 값을 폐기하고 바꾸는 것이 먼저다")))
 checks.append(("no_first_cell_only", has("첫 칸에서만 가리는 길은 없다") and "첫 칸에서만 가린다" not in A))
 checks.append(("old_rule_gone", has("**최초 요청 원문은 `S1`이다.**")
-               and "그때도 같은 규칙이 그대로 적용됩니다" not in joined(fin)))
+               and "그때도 같은 규칙이 그대로 적용됩니다" not in joined(fin + review + close)))
 checks.append(("review_stop_exception", bool(A5) and in_order(
     A5, 0, "`reviewing-brief` 가 진입 게이트에서 `first_cell` · `source_mismatch` 로 멈추면",
     "그 skill 의 `vc_rc` 표 그 행대로 간다",
-    "이 끝맺음 안(커밋 전)에서만 첫 칸은 Step A 3 의 갈래를 다시 타고",
+    "이 끝맺음 안(커밋 전)에서만 첫 칸은 `finishing.md` Step A 3 의 갈래를 다시 타고",
     "표시는 상태 파일의 `source` 에 맞춘다",
     "세션을 넘겨 따로 부른 리뷰는 끝난 결과물이라 고치지 않는다",
     "**닫은 답의 출처로 멈추면 — 되묻기 갈래.**")))
@@ -120,7 +126,7 @@ for name, passed in checks:
 FIRST_CELL_PY
 }
 
-got="$(finishing_fails "$FIN" "$TPL" "$CC" "$RSC")"
+got="$(finishing_fails "$FIN" "$TPL" "$CC" "$RSC" "$FIN_R" "$FIN_C")"
 for n in s1_not_seed labels place_cmd unloadable_notice secret_stop secret_options secret_order \
          secret_same_commit no_verdict_stop secret_history no_first_cell_only old_rule_gone review_stop_exception \
          template; do
@@ -129,11 +135,12 @@ done
 [ -z "$got" ] || printf '      실패 이름: %s\n' "$(tr '\n' ' ' <<<"$got")"
 
 # 변이 — 사본 하나의 첫 자리를 바꿔(new 가 비면 지운다) 단언 하나가 이름으로 실패하는지 본다.
-# breaks <깰 이름> <fin|tpl|cc|rsc> <old> <new>
+# breaks <깰 이름> <fin|finr|finc|tpl|cc|rsc> <old> <new>
 breaks() {
-  local want="$1" which="$2" mf="$W/fin.md" mt="$W/tpl.md" mc="$W/cc.sh" mr="$W/rsc.sh" out
-  cp "$FIN" "$mf"; cp "$TPL" "$mt"; cp "$CC" "$mc"; cp "$RSC" "$mr"
+  local want="$1" which="$2" mf="$W/fin.md" mt="$W/tpl.md" mc="$W/cc.sh" mr="$W/rsc.sh" mfr="$W/finr.md" mfc="$W/finc.md" out
+  cp "$FIN" "$mf"; cp "$TPL" "$mt"; cp "$CC" "$mc"; cp "$RSC" "$mr"; cp "$FIN_R" "$mfr"; cp "$FIN_C" "$mfc"
   local target="$mf"; [ "$which" = tpl ] && target="$mt"; [ "$which" = cc ] && target="$mc"; [ "$which" = rsc ] && target="$mr"
+  [ "$which" = finr ] && target="$mfr"; [ "$which" = finc ] && target="$mfc"
   if ! python3 -I -B -c '
 import sys
 p, old, new = sys.argv[1:4]
@@ -143,7 +150,7 @@ if old not in s:
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))' "$target" "$3" "$4"; then
     no "변이 자리 없음 — ${want}: 「${3}」"; return
   fi
-  out="$(finishing_fails "$mf" "$mt" "$mc" "$mr")"
+  out="$(finishing_fails "$mf" "$mt" "$mc" "$mr" "$mfr" "$mfc")"
   if grep -qx -- "$want" <<<"$out"; then ok "변이가 ${want} 를 깬다"; else no "변이가 ${want} 를 깨지 못했다 (실패: $(tr '\n' ' ' <<<"$out"))"; fi
 }
 breaks secret_stop fin '**싣지 않고 멈춘다**' '**싣고 알린다**'
@@ -153,20 +160,21 @@ breaks secret_options fin '「기록부터 가린다」를 권한다.' '「비�
 breaks secret_options fin ' · 「비밀값이 아니다 — 그대로 싣는다」 · 「멈춘다」. ' ' · 「멈춘다」 · 「비밀값이 아니다 — 그대로 싣는다」. '
 breaks secret_order fin '그 값을 먼저' '그 값을'
 breaks secret_same_commit cc '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
-breaks secret_same_commit fin 'bash "$SD/scripts/context_commit.sh" "$BRIEF"' ':'
+breaks secret_same_commit finc 'bash "$SD/scripts/context_commit.sh" "$BRIEF"' ':'
 breaks secret_same_commit cc 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"}' 'add -- "$BRIEF" "$AUDIT_F" "$STATE_F"'
 breaks place_cmd fin 'bash "$SD/scripts/raw_source_check.sh" "$PAYLOAD_P"' ':'
 breaks place_cmd fin '"$PAYLOAD_P" place`' '"$PAYLOAD_P"`'
 breaks place_cmd rsc '"$PAYLOAD_P" --absolute' '"$PAYLOAD_P"'
 breaks labels fin '원자료를 찾지 못함 — 모델이 줄인 글' '원자료를 찾지 못함 — 사용자 원문'
 breaks old_rule_gone fin '그대로다(첫 입력이 곧 원자료다):' '그대로다. 그때도 같은 규칙이 그대로 적용됩니다:'
+breaks old_rule_gone finc '**확정 반영 절차' '그때도 같은 규칙이 그대로 적용됩니다. **확정 반영 절차'
 breaks no_first_cell_only fin '첫 칸에서만 가리는 길은 없다' '첫 칸에서만 가린다'
 breaks no_verdict_stop fin '   - 판결 줄 없이 끝나면(종료 코드 2 의 `[raw_source] …` 줄, 또는 스크립트가 예외로 죽어 0 · 3 · 4 가 아닌 종료 코드) 끝맺음을 멈추고 펜스 출력을 그대로 보인다 — 빈 앵커 줄로 나아가지 않는다.' ''
 breaks no_verdict_stop fin '또는 스크립트가 예외로 죽어 0 · 3 · 4 가 아닌 종료 코드' '또는 그 밖의 종료 코드면 판결 줄대로 간다'
 breaks no_verdict_stop fin '빈 앵커 줄로 나아가지 않는다' '빈 앵커 줄로 나아간다'
 breaks template tpl '앵커 라벨로 밝힌다' '라벨로 적는다'
-breaks review_stop_exception fin '`reviewing-brief` 가 진입 게이트에서 `first_cell` · `source_mismatch` 로 멈추면 그 skill 의 `vc_rc` 표 그 행대로 간다 — 이 끝맺음 안(커밋 전)에서만 첫 칸은 Step A 3 의 갈래를 다시 타고 표시는 상태 파일의 `source` 에 맞춘다. 세션을 넘겨 따로 부른 리뷰는 끝난 결과물이라 고치지 않는다.' ''
-breaks review_stop_exception fin '끝난 결과물이라 고치지 않는다' '끝난 결과물이라 고친다'
+breaks review_stop_exception finr '`reviewing-brief` 가 진입 게이트에서 `first_cell` · `source_mismatch` 로 멈추면 그 skill 의 `vc_rc` 표 그 행대로 간다 — 이 끝맺음 안(커밋 전)에서만 첫 칸은 `finishing.md` Step A 3 의 갈래를 다시 타고 표시는 상태 파일의 `source` 에 맞춘다. 세션을 넘겨 따로 부른 리뷰는 끝난 결과물이라 고치지 않는다.' ''
+breaks review_stop_exception finr '끝난 결과물이라 고치지 않는다' '끝난 결과물이라 고친다'
 
 # 행동 — Step A 의 locate 펜스를 떠서 종료 코드만 내는 가짜 raw_source.py 로 돌린다. 펜스가 부르는 raw_source_check.sh 는 진짜 것의 사본이다.
 # 종료 코드 2(판결 줄 없음)는 멈춘다고 말하고 「멈추지 않는다」 를 말하지 않는다 · 3(LOST)은 판결 줄대로 간다 · 0 은 말이 없다.

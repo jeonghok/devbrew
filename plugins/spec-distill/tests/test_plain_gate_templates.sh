@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
+# guards: plugins/spec-distill/skills/*/SKILL.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/finishing-review.md plugins/spec-distill/skills/context-build/references/finishing-close.md plugins/spec-distill/references/proceed-gate.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md plugins/spec-distill/skills/epic-conductor/references/merge-prep.md
 #
 # 쉬운 말 출력 설계 §4 · AC7 — 모든 게이트 질문은 결정 하나와 상태 한 줄만 담고, 경고 목록은 앞 글에 쓴다.
 # 「채널을 읽은 뒤에만 없음을 쓴다」 계약은 그대로 남는다.
@@ -7,7 +7,7 @@ set -u
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 if [ "${1:-}" = "--emit-scanned" ]; then
   git -C "$REPO_ROOT" ls-files -- 'plugins/spec-distill/skills/*/SKILL.md' \
-    plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/references/proceed-gate.md \
+    plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/finishing-review.md plugins/spec-distill/skills/context-build/references/finishing-close.md plugins/spec-distill/references/proceed-gate.md \
     shared/docreview/references/reviewing-document.md plugins/spec-distill/references/conducting.md \
     plugins/spec-distill/references/conducting-step-1.md plugins/spec-distill/references/conducting-step-2.md plugins/spec-distill/references/conducting-step-3.md plugins/spec-distill/references/conducting-step-4.md plugins/spec-distill/references/conducting-step-5.md \
     plugins/spec-distill/references/conducting-step-6.md plugins/spec-distill/references/conducting-step-7.md plugins/spec-distill/references/conducting-resume.md plugins/spec-distill/references/conducting-team.md plugins/spec-distill/references/conducting-manual.md \
@@ -18,14 +18,14 @@ fi
 ROOT="$REPO_ROOT"
 . "$REPO_ROOT/plugins/spec-distill/tests/conducting_corpus.sh"
 SD="$REPO_ROOT/plugins/spec-distill"
-FIN="$SD/skills/context-build/references/finishing.md"
+FIN="$SD/skills/context-build/references/finishing.md"; FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"
 RS="$SD/skills/spec-review/SKILL.md"
 RB="$SD/skills/reviewing-brief/SKILL.md"
 FR="$SD/skills/intent-sync/SKILL.md"
 PG="$SD/references/proceed-gate.md"
 
 # ② B-2 끝 질문이 함께 알리는 목록에 경고와 전문 파일의 경로가 있고 경고 목록 자리는 없다.
-ASKB2="$(awk '/^#### B-2/{s=1;next} s&&/^#### /{exit} s&&/함께 알립니다:/{f=1} f{print} f&&/^갈래는/{exit}' "$FIN")"
+ASKB2="$(awk '/^#### B-2/{s=1;next} s&&/^#### /{exit} s&&/함께 알립니다:/{f=1} f{print} f&&/^갈래는/{exit}' "$FIN_R")"
 [ -n "$ASKB2" ] && ok "B-2 끝 질문이 함께 알리는 목록을 찾았다" || no "B-2 끝 질문이 함께 알리는 목록이 없다 — 아래 단언이 공허하다"
 assert_contains "$ASKB2" '- 경고 — 채널마다의 짧은 줄' "AC7: B-2 끝 질문이 경고를 채널마다의 짧은 줄로 알린다"
 assert_contains "$ASKB2" '- 전문 파일의 경로(쓰지 못했으면 그 사유)' "AC7: B-2 끝 질문이 전문 파일의 경로를 알린다"
@@ -34,14 +34,14 @@ assert_not_contains "$ASKB2" '게이트 advisory:' "AC7: B-2 끝 질문이 advis
 
 # ③ 경고는 앞 글로 — 채택 skill 의 degrade 자리가 「게이트 앞 글」을 이름으로 댄다.
 #    spec-review 는 본문의 지시에 그 자리가 없다 — 펜스가 내는 안내의 글자와, 경고를 빠뜨리지 말라는 지시를 본다.
-for f in "$FIN" "$RB" "$FR" "$PG"; do
+for f in "$FIN_R" "$RB" "$FR" "$PG"; do
   assert_file_grep "$f" '게이트 앞 글' "AC7: $(basename "$(dirname "$f")")/$(basename "$f") 가 경고를 게이트 앞 글에 쓰라고 지시한다"
 done
 assert_file_grep "$RS" '게이트 앞 글' "AC7: spec-review 의 펜스 안내에 「게이트 앞 글」 이 있다"
 assert_file_grep "$RS" '하나도 빠뜨리지 않고 알리고' "AC7: spec-review 가 경고를 빠뜨리지 않고 알리라고 지시한다"
 
 # ④ 「채널을 읽은 뒤에만 없음」 문장이 넷 모두에 남는다.
-for f in "$FIN" "$RS" "$RB" "$FR"; do
+for f in "$FIN_R" "$RS" "$RB" "$FR"; do
   assert_file_grep "$f" '실제로 읽었다는 주장' "AC7: $(basename "$(dirname "$f")") 에 「채널을 실제로 읽었다는 주장」 문장이 있다"
 done
 
@@ -51,21 +51,21 @@ assert_file_grep "$PG" '「경고 없음」' "Q1: 정본이 「경고 없음」�
 
 # ⑥ 다음 단계 줄 — 표지 블록의 한 줄에서 잰다.
 nsl() { awk -v m='**다음 단계 줄**' '$0==m{f=1;next} f&&NF{print;exit}' "$1"; }
-# brainstorming 으로 넘기는 줄(finishing.md)은 지시 파일을 가리킨다(F4 AC1).
-l="$(nsl "$FIN")"
-[ -n "$l" ] && ok "AC7(양성): finishing.md 의 다음 단계 줄을 읽었다" || no "AC7(양성): finishing.md 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
-assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing.md 의 다음 단계 줄이 지시 파일의 절을 가리킨다"
+# brainstorming 으로 넘기는 줄(finishing-close.md)은 지시 파일을 가리킨다(F4 AC1).
+l="$(nsl "$FIN_C")"
+[ -n "$l" ] && ok "AC7(양성): finishing-close.md 의 다음 단계 줄을 읽었다" || no "AC7(양성): finishing-close.md 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
+assert_contains "$l" 'brief-handoff.md 의 ## brainstorming 지시 절' "F4 AC1: finishing-close.md 의 다음 단계 줄이 지시 파일의 절을 가리킨다"
 f="$RS"
 l="$(nsl "$f")"; who="${f#"$REPO_ROOT"/}"
 [ -n "$l" ] && ok "AC7(양성): ${who} 의 다음 단계 줄을 읽었다" || no "AC7(양성): ${who} 에 다음 단계 줄 표지 블록이 없다 — 아래 단언이 공허하다"
-OTHER="$(awk -v m='**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' 'index($0,m)==1{print}' "$FIN")"
-[ -n "$OTHER" ] && ok "AC7(양성): finishing.md 의 「다른 다음 단계의 줄」 문단을 읽었다" || no "AC7(양성): 「다른 다음 단계의 줄」 문단 부재"
+OTHER="$(awk -v m='**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' 'index($0,m)==1{print}' "$FIN_C")"
+[ -n "$OTHER" ] && ok "AC7(양성): finishing-close.md 의 「다른 다음 단계의 줄」 문단을 읽었다" || no "AC7(양성): 「다른 다음 단계의 줄」 문단 부재"
 assert_contains "$OTHER" 'brief-handoff.md 의 ## 공통 지시 절' "F4 AC3: 「다른 다음 단계의 줄」 문단이 공통 지시 절을 가리킨다"
 
 # ⑨ 게이트 질문은 렌더 첫 줄과 다른 채널의 짧은 줄을 알린다 — 렌더 첫 줄은 같은 사실의 원문들을 한 줄로 합쳐 사실을 세므로
 #    앞 글에 `advisory[]` 원문을 다시 늘어놓으면 질문의 경고 줄과 앞 글의 줄 수가 갈린다(계획 Q9). 줄바꿈을 접어 잰다.
 #    Ruling: 「늘어놓지 않」 단언은 옛 글자 그대로 — 무엇을(`advisory[]` 원문) 늘어놓지 않는지를 다른 테스트가 물지 않는다.
-for f in "$RS" "$RB" "$FIN"; do
+for f in "$RS" "$RB" "$FIN_R"; do
   flat="$(tr '\n' ' ' < "$f" | tr -s ' ')"
   want='질문에서는 렌더 첫 줄과 다른 채널의 짧은 줄을 알린다'
   assert_eq "$(printf '%s' "$flat" | grep -oF -- "$want" | wc -l | tr -d ' ')" "1" \
@@ -78,7 +78,7 @@ done
 RD="$REPO_ROOT/shared/docreview/references/reviewing-document.md"
 flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 cnt() { printf '%s' "$1" | grep -oF -- "$2" | wc -l | tr -d ' '; }
-F_RS="$(flat "$RS")"; F_RB="$(flat "$RB")"; F_FR="$(flat "$FR")"; F_FIN="$(flat "$FIN")"; F_PG="$(flat "$PG")"; F_RD="$(flat "$RD")"
+F_RS="$(flat "$RS")"; F_RB="$(flat "$RB")"; F_FR="$(flat "$FR")"; F_FIN="$(flat "$FIN") $(flat "$FIN_R") $(flat "$FIN_C")"; F_PG="$(flat "$PG")"; F_RD="$(flat "$RD")"
 
 # ⑩ 게이트 질문의 본문 규칙 — 라운드 게이트(8단계)와 승인(다음 단계) 게이트는 규칙이 다르다.
 # 라운드 게이트의 질문은 결과 글 펜스가 낸 글을 읽고 쓴다 — 진입 skill 둘은 S1, 절차서는 STEP8.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing.md shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_ask.py shared/docreview/scripts/nofollow_write.py plugins/spec-distill/scripts/ledger_marker.py
+# guards: plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/skills/reviewing-brief/SKILL.md shared/docreview/references/reviewing-document.md plugins/spec-distill/references/proceed-gate.md plugins/spec-distill/skills/context-build/references/finishing-review.md shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_ask.py shared/docreview/scripts/nofollow_write.py plugins/spec-distill/scripts/ledger_marker.py
 #
 # 리뷰 결정 질문은 질문 직전의 펜스가 낸 결과 글을 읽고 쓴다(present-tradeoffs AC7 · AC3 · AC8).
 #   정적 — 진입 skill 둘에 결과 글 펜스가 있고, 표지 확인이 전문 파일 쓰기보다 앞이다. 절차서 8단계가
@@ -14,7 +14,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/reviewing-brief/SKILL.md"
   echo "shared/docreview/references/reviewing-document.md"
   echo "plugins/spec-distill/references/proceed-gate.md"
-  echo "plugins/spec-distill/skills/context-build/references/finishing.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-review.md"
   echo "shared/docreview/scripts/docreview_state.py"
   echo "shared/docreview/scripts/docreview_ask.py"
   echo "shared/docreview/scripts/nofollow_write.py"
@@ -60,14 +60,14 @@ done
 [ -L "$REPO_ROOT/plugins/spec-distill/references/reviewing-document.md" ] && ok "절차서의 플러그인 쪽은 정본을 가리키는 링크다" || no "절차서의 플러그인 쪽이 링크가 아니다"
 
 # 다음 단계 질문이 받는 첫 줄과 전문 파일의 경로 — 표지를 푸는 펜스보다 먼저 돈 결과 글 펜스의 마지막 출력에서(AC8 · §4-3)
-PG="$SD/references/proceed-gate.md"; FIN="$SD/skills/context-build/references/finishing.md"
+PG="$SD/references/proceed-gate.md"; FIN_R="$SD/skills/context-build/references/finishing-review.md"
 assert_eq "$(grep -cF '결과 글의 첫 줄과 「전문:」 줄은 표지를 푸는 펜스(참고 목록 · 계수 기록)보다 먼저 돈 결과 글 펜스의 마지막 출력에서 받는다' "$PG")" "1" "정본: 첫 줄과 전문 줄의 출처와 순서"
 assert_eq "$(grep -cF '결과 글의 첫 줄과 전문 파일의 경로(쓰지 못했으면 그 사유)는 표지를 푸는 펜스(아래 참고 목록 펜스)보다 먼저 돈 결과 글 펜스의 마지막 출력에서 받는다' "$SR")" "1" "spec-review: 2단계 · 승인 질문 하나가 받는 첫 줄과 경로의 출처"
 assert_eq "$(grep -cF '참고 목록 펜스 뒤에는 결과 글 펜스를 돌리지 않는다' "$SR")" "1" "spec-review: 표지를 푼 뒤에는 그 펜스를 돌리지 않는다"
 assert_eq "$(grep -cF 'Step B 로 돌아가기 직전에 `## 게이트` 의 결과 글 펜스를 한 번 더 돈다' "$RB")" "1" "reviewing-brief: 돌아가기 직전의 마지막 결과 글 펜스"
 assert_eq "$(grep -cF '마지막 결과 글 펜스에 `channel_lines` 로 넣는다' "$RB")" "1" "reviewing-brief: 원장 줄 전체가 그 한 번에 실린다"
-assert_eq "$(grep -cF '돈 결과 글 펜스(B-A 가 표지를 풀기 전의 마지막 출력)가 낸 결과 글의 첫 줄' "$FIN")" "1" "인터뷰 끝 B-2: 엔진 경고의 출처"
-assert_eq "$(grep -cF '그 경로는 그 마지막 결과 글 펜스가 낸 「전문:」 줄 그대로입니다' "$FIN")" "1" "인터뷰 끝 B-2: 전문 파일 경로의 출처"
+assert_eq "$(grep -cF '돈 결과 글 펜스(B-A 가 표지를 풀기 전의 마지막 출력)가 낸 결과 글의 첫 줄' "$FIN_R")" "1" "인터뷰 끝 B-2: 엔진 경고의 출처"
+assert_eq "$(grep -cF '그 경로는 그 마지막 결과 글 펜스가 낸 「전문:」 줄 그대로입니다' "$FIN_R")" "1" "인터뷰 끝 B-2: 전문 파일 경로의 출처"
 assert_eq "$(grep -cF '2단계 질문에 실을 결과 글의 첫 줄과 전문 파일의 경로(쓰지 못했으면 그 사유)는 표지를 푸는 펜스보다 먼저 돈 결과 글 펜스의 마지막 출력에서 받는다' "$PROC")" "1" "절차서 8단계: 첫 줄과 경로의 출처"
 assert_eq "$(grep -cF '결과 글을 내지 못했으면(rc 가 0 도 3 도 아니다' "$PROC")" "1" "절차서 8단계: 결과 글을 내지 못했을 때의 길"
 assert_eq "$(grep -cF '질문에서는 그 두 문구를 쓰지 않고 그 채널의 경고나 읽지 못했다는 것을 알린다' "$PROC")" "1" "절차서 8단계: 경고 없는 문구와 다른 채널의 경고가 부딪힐 때"
