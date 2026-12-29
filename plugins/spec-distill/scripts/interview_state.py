@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""spec-distill — 컨텍스트 쌓기 상태 파일(`<줄기>-context.state.md` 와 옛 꼴 이름)의 진입 판정 · 옛 자리 이월.
+"""spec-distill — 컨텍스트 쌓기 상태 파일(`<줄기>-context.state.md` 와 옛 꼴 이름)의 진입 판정 · 옛 자리 이월 · 끝났다는 표시.
 
 CLI (판결은 stdout 마지막 줄):
   interview_state.py entry --arg <경로|""> --session <sid> [--cwd <dir>]
     rc: 0 · 2 `context-state: REJECT …`(옛 seed 로 부른 것 포함)
   interview_state.py migrate-legacy --session <sid> --topic <kebab> [--seed <경로>] [--date D] [--cwd <dir>]
     rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음/작업 트리를 확인하지 못함(옛 파일을 못 찾았거나 `--seed` 가 있을 때) · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
+  interview_state.py finish --state <절대경로>
+    상태 파일 머리의 `finished` 칸을 `yes` 로 바꾼다(칸이 없으면 더한다). rc: 0 적었거나 이미 `yes` · 2 적지 못함(파일은 그대로, 까닭은 stderr 한 줄)
 """
 from __future__ import annotations
 
 import argparse
 import os
 import re
+import stat
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -20,13 +24,15 @@ import legacy_names  # noqa: E402
 import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
-    OUTSIDE_REASONS, SESSION_PATTERN, find_state_root, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
-    physical_cwd_prefix, said_at, shown, state_root, stdout_utf8, worktree_root,
+    FINISHED_KEY, OUTSIDE_REASONS, SESSION_PATTERN, context_finished, find_state_root, finished_lines, finished_value,
+    frontmatter_scalars, git_tree, head_lines, inside_root, intent_dirs, interview_state_path, physical_cwd_prefix, said_at, shown, state_root, state_text, stdout_utf8, worktree_root,
 )
 from gc_common import root_escapes  # noqa: E402
 
 LEGACY_NAME = "state.local.md"
 SEED_REFUSED = "옛 seed 로는 시작하지 않는다 — /spec-distill:intent-sync 로 새 기록을 만든다. 이미 시작한 일이면 {0}"
+FINISHED_BY_FIELD = ("이미 끝난 컨텍스트 쌓기다 — 상태 파일 머리에 finished: yes 가 있다. "
+                     "brief · audit · 상태 파일 가운데 커밋되지 않은 것이 있으면 직접 커밋한다")
 # 상태 파일 경로는 펜스의 셸 리터럴(`ARG_PATH='<경로>'`)에 붙는다 — 작업 트리 안 상대 경로는 이 글자만 받는다.
 _SAFE_REL = re.compile(r"[\w./ -]+")
 _UNSAFE_ROOT_CHARS = frozenset("'\x7f").union(chr(c) for c in range(0x20))   # 작업 트리 루트 경로에서 받지 않는 글자
@@ -211,7 +217,7 @@ def resume_candidates(seed: str, want: str, key: str = "seed") -> list[Path]:
         if why:   # 짝 brief · audit 가 링크면 끝낼 때의 쓰기가 그 링크를 따라간다
             print("[spec-distill] 이어 갈 후보에서 뺐다 — {0} ({1})".format(p, why), file=sys.stderr)
             continue
-        if p.with_name(p.name[:-len(".state.md")] + ".md").exists():
+        if context_finished(p):
             continue
         out.append(p)
     return out
@@ -239,8 +245,9 @@ def cmd_entry(a) -> int:
         have = None if fm is None else fm.get("type")
         if not kind_matches(have, CONTEXT_STATE):
             return reject(arg, "type: {0}".format("읽지 못함" if fm is None else have or "없음"))
-        if os.path.exists(abs_arg[:-len(".state.md")] + ".md"):
-            return reject(arg, "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
+        text = state_text(abs_arg)
+        if context_finished(abs_arg, text):
+            return reject(arg, FINISHED_BY_FIELD if finished_value(text) == "yes" else "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
         print("context-state: RESUME {0}".format(shown(abs_arg)))
         return 0
     leg, unchecked = legacy_state(a.session, a.cwd)
@@ -351,6 +358,61 @@ def cmd_migrate(a) -> int:
     return 0
 
 
+def with_finished(text: str) -> tuple[str | None, str | None]:
+    """(머리의 `finished` 가 `yes` 인 글, None). 어디를 고칠지 하나로 정하지 못하면 (None, 까닭) — 이미 `yes` 면 받은 글 그대로다."""
+    if finished_value(text) == "yes":
+        return text, None
+    end = head_lines(text)[1]
+    if end is None:
+        return None, "맨 앞의 --- 블록이 없거나 닫히지 않았다"
+    found = finished_lines(text)
+    if len(found) > 1:
+        return None, "머리에 {0} 칸이 {1}줄 있다".format(FINISHED_KEY, len(found))
+    if found:
+        at, line, _value, note = found[0]
+        return "{0}{1}: yes{2}{3}".format(text[:at], FINISHED_KEY, note, text[at + len(line):]), None
+    eol = "\r\n" if text[:text.index("\n")].endswith("\r") else "\n"
+    return "{0}{1}: yes{2}{3}".format(text[:end], FINISHED_KEY, eol, text[end:]), None
+
+
+def finish_problem(path: Path) -> str | None:
+    """상태 파일에 `finished: yes` 를 적는다. 적었거나 이미 그러면 None, 못 적었으면 까닭 — 그때 파일은 원래 바이트 그대로다."""
+    tmp = None
+    try:
+        mode = os.lstat(str(path)).st_mode
+        if not stat.S_ISREG(mode):
+            return "보통 파일이 아니다"
+        text = path.read_bytes().decode("utf-8")
+        new, why = with_finished(text)
+        if new is None or new == text:
+            return why
+        fd, tmp = tempfile.mkstemp(prefix=".finished-", suffix=".tmp", dir=str(path.parent))
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(new.encode("utf-8"))
+            os.fchmod(fh.fileno(), stat.S_IMODE(mode))
+        os.replace(tmp, str(path))
+        tmp = None
+        return None
+    except UnicodeDecodeError:
+        return "UTF-8 로 읽지 못했다"
+    except OSError as exc:
+        return exc.strerror or type(exc).__name__
+    finally:
+        if tmp is not None:   # 이번에 만든 것만 지운다
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def cmd_finish(a) -> int:
+    why = finish_problem(Path(a.state))
+    if why is None:
+        return 0
+    print(" ".join("[spec-distill] 상태 파일에 finished: yes 를 적지 못했다 — {0}: {1}".format(why, a.state).splitlines()), file=sys.stderr)
+    return 2
+
+
 def main(argv=None) -> int:
     stdout_utf8()
     p = argparse.ArgumentParser(prog="interview_state.py")
@@ -367,6 +429,9 @@ def main(argv=None) -> int:
     x.add_argument("--date", default=None)
     x.add_argument("--cwd", default=None)
     x.set_defaults(fn=cmd_migrate)
+    x = sp.add_parser("finish")
+    x.add_argument("--state", required=True)
+    x.set_defaults(fn=cmd_finish)
     a = p.parse_args(argv)
     return a.fn(a)
 

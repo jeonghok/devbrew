@@ -151,6 +151,7 @@ State frontmatter schema: (첫 두 키 `type` · `seed` 는 `state-file.md` 가 
 
 ```yaml
 ---
+finished: no                         # 끝내기 커밋이 yes 로 바꾼다. 이 칸이 없으면 brief 가 있을 때 끝난 일이다
 session_id: <uuid>
 phase: 1
 coverage:                            # 커버리지 원장 (floor 5 + derived[]). 종료 driver.

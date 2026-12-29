@@ -430,7 +430,7 @@ class InterviewFolders(unittest.TestCase):
         (d / name).write_text(STATE.replace("type: context-state", "type: " + kind), encoding="utf-8")
 
     def view(self, new, old):
-        files, errors = cp.interview_files(str(self.top), new, old)
+        files, errors = cp.interview_files(str(self.top), new, old, None, cp.Deadline(5))
         return cp.read_interviews(files, errors, cp.Deadline(5))
 
     def test_statusline_counts_both_folders_once(self):
@@ -500,6 +500,54 @@ class InterviewFolders(unittest.TestCase):
         self.put(self.NEW, "2026-10-15-c-context.state.md")
         (self.top / self.NEW / "2026-10-15-c-context.md").write_text("x", encoding="utf-8")   # 짝 결과물이 있다 — 끝난 일
         self.assertEqual(len(self.view(self.NEW, self.NEW)["items"]), 2)
+
+    def pair(self, stem, finished=None, big=None):
+        """새 폴더에 상태 파일(머리에 `finished` 칸, None 이면 칸이 없다)과 짝 결과 문서를 둔다."""
+        self.put(self.NEW, stem + ".state.md")
+        path = self.top / self.NEW / (stem + ".state.md")
+        text = path.read_text(encoding="utf-8")
+        if finished is not None:
+            text = text.replace("type: context-state\n", "type: context-state\nfinished: %s\n" % finished, 1)
+        if big is not None:   # big 은 세 바이트짜리 글자들 앞에 둘 글자 수 — 셋을 다 보면 상한 자리에서 글자가 잘리는 경우가 든다
+            text = text.replace("finished: no\n", "finished: no\nuser_statements:\n  - text: " + "a" * big + "가" * cp.STATE_MAX_BYTES + "\n", 1)
+        path.write_text(text, encoding="utf-8")
+        (self.top / self.NEW / (stem + ".md")).write_text("x", encoding="utf-8")
+        return self.NEW + path.name
+
+    def test_finished_field_wins_over_the_pair(self):
+        going = self.pair("2026-12-29-a-context", "no")
+        self.pair("2026-12-29-b-context", "yes")
+        self.pair("2026-12-29-c-context")
+        self.pair("2026-12-29-d-context", "yes")
+        (self.top / self.NEW / "2026-12-29-d-context.md").unlink()   # yes 는 짝이 없어도 끝난 일이다
+        iv = self.view(self.NEW, self.NEW)
+        self.assertEqual(([i["path"] for i in iv["items"]], iv["errors"]), ([going], []))
+
+    def test_unfinished_pair_too_big_to_parse_is_told(self):
+        """크기 상한을 넘는 상태 파일도 끝나지 않았으면 빠뜨리지 않는다 — 짝이 없는 파일과 같이 읽지 못한 까닭이 나온다."""
+        big = [self.pair("2026-12-29-%d-context" % n, "no", big=n) for n in range(3)]
+        iv = self.view(self.NEW, self.NEW)
+        self.assertEqual((iv["items"], [e["path"] for e in iv["errors"]]), ([], big))
+        self.assertIn("바이트를 넘는다", iv["errors"][0]["reason"])
+
+    def test_unreadable_pair_stays_finished(self):
+        path = self.top / self.pair("2026-12-29-a-context", "no")
+        path.write_bytes(path.read_bytes() + b"\xff")
+        self.assertEqual(self.view(self.NEW, self.NEW), {"items": [], "errors": []})
+
+    def test_file_limit_counts_only_unfinished(self):
+        with mock.patch.object(cp, "STATE_FILES_MAX", 2):
+            for n in range(4):
+                self.pair("2026-12-29-f%d-context" % n)
+            self.assertEqual(self.view(self.NEW, self.NEW), {"items": [], "errors": []})
+            for n in range(3):
+                self.pair("2026-12-29-g%d-context" % n, "no")
+            self.assertIn("2개를 넘는다(3개)", self.view(self.NEW, self.NEW)["errors"][0]["reason"])
+
+    def test_reading_pairs_is_inside_the_time_budget(self):
+        self.pair("2026-12-29-a-context", "no")
+        with self.assertRaises(cp.TimedOut):
+            cp.interview_files(str(self.top), self.NEW, self.NEW, None, cp.Deadline(-1))
 
     def test_parse_accepts_both_state_kinds(self):
         for kind in ("context-state", "interview-state"):

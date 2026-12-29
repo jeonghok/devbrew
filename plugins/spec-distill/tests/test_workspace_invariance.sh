@@ -252,7 +252,8 @@ case "$CF" in *"BRIEF=\"$PH\""*) ok "전제: 끝내기 커밋 펜스에 BRIEF �
 icommit() {  # icommit <클론> <brief 레포 상대 경로(.md)> → 끝내기 커밋 펜스 출력
   local c="$1" b="$2" s
   mkdir -p "$c/$(dirname "$b")"
-  for s in .md .audit.md .state.md; do printf 'x\n' > "$c/${b%.md}$s"; done
+  for s in .md .audit.md; do printf 'x\n' > "$c/${b%.md}$s"; done
+  printf -- '---\ntype: context-state\n---\nx\n' > "$c/${b%.md}.state.md"
   ( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${CF//"$PH"/$c/$b}" 2>&1 )
 }
 n0="$(g "$TW" rev-list --count HEAD)"

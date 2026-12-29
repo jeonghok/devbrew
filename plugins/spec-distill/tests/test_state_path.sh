@@ -113,6 +113,20 @@ assert_eq "$rc" "2" "AC27: 새 자리가 링크이면 exit 2"
 assert_contains "$err" "링크를 거친다" "AC27: 새 자리 링크의 사유를 낸다"
 rm -f "$D/2026-10-15-t-0930-context.state.md"
 rm -f "$D"/2026-10-15-t-*context*
+# AC4 — 그 자리가 끝났는지는 상태 파일 머리의 finished 칸이 먼저 정한다. 칸이 없으면(위 AC27) 결과 문서로 본다
+put_fin() { printf -- '---\ntype: context-state\nseed: 없음\nfinished: %s\n---\nbody\n' "$2" > "$1"; }
+slot() { rc=0; out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --time 0930 --cwd "$IV" 2>"$WORK/err") || rc=$?; }
+put_fin "$D/2026-10-15-t-context.state.md" no; put_type "$D/2026-10-15-t-context.md" context-brief; slot
+assert_eq "$rc:$out" "0:$D/2026-10-15-t-context.state.md" "AC4: finished: no 면 결과 문서가 있어도 그 자리를 낸다"
+assert_eq "$(cat "$WORK/err")" "" "AC4: finished: no 면 이미 끝났다고 알리지 않는다"
+put_fin "$D/2026-10-15-t-context.state.md" yes; slot
+assert_eq "$rc:$out" "0:$D/2026-10-15-t-0930-context.state.md" "AC4: finished: yes 면 <주제>-<HHMM> 자리를 낸다"
+rm -f "$D/2026-10-15-t-context.md"; slot
+assert_eq "$rc:$out" "0:$D/2026-10-15-t-0930-context.state.md" "AC4: finished: yes 면 결과 문서가 없어도 <주제>-<HHMM> 자리다"
+assert_contains "$(cat "$WORK/err")" "이미 끝났다($D/2026-10-15-t-context.state.md)" "AC4: 결과 문서가 없으면 없는 파일이 아니라 상태 파일을 댄다"
+put_fin "$D/2026-10-15-t-0930-context.state.md" yes; slot
+assert_eq "$rc:$out" "2:" "AC4: 새 자리도 finished: yes 면 멈춘다"
+rm -f "$D"/2026-10-15-t-*context*
 # git 이 아니면 --cwd 기준 + stderr 한 줄
 NG="$WORK/iv-nogit"; mkdir -p "$NG"
 out=$(python3 "$HELPER" context-state --topic t --date 2026-10-15 --cwd "$NG" 2>&1 >/dev/null)

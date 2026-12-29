@@ -37,7 +37,7 @@ type: context-state
 seed: <작업 트리 루트 기준 seed 상대경로 | 없음>
 ```
 
-`seed:` 는 새로 만들 때 늘 `없음` 이다 — 경로는 옛 seed 로 시작해 이어 온 일의 상태 파일에만 있다. 그 뒤에 SKILL `## State location` 의 스키마 키가 온다.
+`seed:` 는 새로 만들 때 늘 `없음` 이다 — 경로는 옛 seed 로 시작해 이어 온 일의 상태 파일에만 있다. 그 뒤에(머리 셋째 줄에 `intent_record:` 를 쓰는 일이면 그 다음에) SKILL `## State location` 의 스키마 키가 온다.
 
 본문 맨 앞에는 `## 풀린 입력` 블록을 두고 「풀린 입력」(진입 단계 2 의 결과 — 기록으로 시작했으면 Read 한 기록 전문, NEW 면 받은 요청
 그대로)에 비밀값을 가림표로 바꾸는 치환을 적용한 뒤 그대로 적는다 — token · key · credential 꼴은 SKILL 의 치환 토큰(`<REDACTED>` ·
@@ -57,7 +57,7 @@ SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 
 python3 "$SD/scripts/state_path.py" context-state --topic "<kebab 주제>"
 ```
 
-  같은 자리에 끝난 컨텍스트 쌓기(brief 가 있는 자리)가 있으면 스크립트가 `<주제>-<HHMM>` 자리를 내고 한 줄 알린다 — 나온 경로를 그대로 쓴다. 끝나지 않은 `type: context-state`(옛 `interview-state`) 파일이 있으면 새로 쓰지 않는다 — topic 을 `<주제>-<HHMM>` 으로 바꿔 다시 낸다.
+  같은 자리에 끝난 컨텍스트 쌓기(머리의 `finished` 가 `yes`, 그 칸이 없으면 brief 가 있는 자리)가 있으면 스크립트가 `<주제>-<HHMM>` 자리를 내고 한 줄 알린다 — 나온 경로를 그대로 쓴다. 끝나지 않은 `type: context-state`(옛 `interview-state`) 파일이 있으면 새로 쓰지 않는다 — topic 을 `<주제>-<HHMM>` 으로 바꿔 다시 낸다.
 
 ### 이어 갈 때
 
@@ -134,4 +134,4 @@ rc 0 이면 옮긴 경로로 RESUME 과 같다. 0 이 아니면 그 사유를 �
 
 ### 끝낼 때
 
-brief · audit · 상태 파일 셋은 `finishing-close.md` B-3 의 커밋 펜스가 한 번에 커밋한다 — 언제 커밋하고 무엇이 함께 드는지는 그 절의 「끝내기 커밋」 이 정한다. 상태 파일은 지우지 않는다.
+brief · audit · 상태 파일 셋은 `finishing-close.md` B-3 의 커밋 펜스가 한 번에 커밋한다 — 언제 커밋하고 무엇이 함께 드는지는 그 절의 「끝내기 커밋」 이 정한다. 그 펜스의 스크립트가 커밋하기 전에 머리의 `finished` 를 `yes` 로 바꾼다 — 그 전에 손으로 바꾸지 않는다. 상태 파일은 지우지 않는다.

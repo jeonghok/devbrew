@@ -35,9 +35,14 @@ mk() {   # mk <이름> [레포 설정 머리말 줄] → origin 을 가진 클�
   git -C "$c" remote set-head origin main >/dev/null 2>&1
   git -C "$c" switch -q -c feature/x
   mkdir -p "$c/docs/superpowers/interview"
-  for s in .md .audit.md .state.md; do printf 'x\n' > "$c/$STEM$s"; done
+  three "$c"
   printf '%s' "$c"
 }
+three() {   # three <폴더> → 옛 줄기의 결과물 · audit · 상태 파일(머리의 finished 는 no)
+  printf 'x\n' > "$1/$STEM.md"; printf 'x\n' > "$1/$STEM.audit.md"
+  printf -- '---\ntype: interview-state\nseed: 없음\nfinished: no\n---\nx\n' > "$1/$STEM.state.md"
+}
+fin_of() { awk 'NR>1&&$0=="---"{exit} /^finished:/{printf "%s%s", s, $2; s=" "}'; }   # fin_of < 상태 파일 → 머리의 finished 값들
 brief7() {   # brief7 <클론> <§7 첫 줄> → §7 에 그 줄을 둔 brief(템플릿의 괄호 안내 줄도 둔다)
   printf -- '---\ntype: interview-brief\n---\n## 2. 제약\n\n- C1 x\n\n## 7. Next Action\n\n%s\n\n(분해된 일이면 첫 줄은 `분해됨 — <로드맵 경로>` 이다.)\n' "$2" > "$1/$STEM.md"
 }
@@ -119,7 +124,7 @@ o="$(runc "$c")"; only_three "$c" "$o" "보안: 로드맵 폴더가 링크"
 assert_eq "$(cat "$T/outside-rm/roadmap.md")" "밖" "보안: 링크 너머 파일은 그대로"
 
 # 3b. git 저장소 밖 — B-3 이 부르는 근거로 읽는 줄(「커밋하지 않았다 — git 저장소가 아니다」)을 펜스가 실제로 낸다(생산자 쪽 잠금)
-ng="$T/nogit"; mkdir -p "$ng/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$ng/$STEM$s"; done
+ng="$T/nogit"; mkdir -p "$ng/docs/superpowers/interview"; three "$ng"
 if git -C "$ng" rev-parse --show-toplevel >/dev/null 2>&1; then no "전제: $ng 가 git 저장소 안이다 — 아래 칸이 공허하다"; else ok "전제: $ng 는 git 저장소 밖이다"; fi
 assert_contains "$(runc "$ng")" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다" "git 밖: 펜스가 「커밋하지 않았다 — git 저장소가 아니다」 줄을 낸다(B-3 이 부르는 두 줄 중 하나)"
 # 3b-2. git 이 작업 트리를 거부한 자리(형식 판이 새것인 저장소 · 등록이 사라진 worktree)는 저장소가 아니라고 단정하지 않는다. 종료 코드는 3b 와 같다
@@ -129,7 +134,7 @@ rejected() {   # rejected <이름> → 결과물 셋이 있고 git 이 거부하
   git init -q -b main "$b"; git -C "$b" -c user.name=t -c user.email=t@t.t commit -q --allow-empty -m init
   git -C "$b" worktree add -q --detach "$w" 2>/dev/null; rm -rf "$b/.git/worktrees/$1-cut"
   for d in "$v" "$w"; do
-    mkdir -p "$d/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$d/$STEM$s"; done
+    mkdir -p "$d/docs/superpowers/interview"; three "$d"
     printf '%s\n' "$d"
   done
 }
@@ -428,6 +433,7 @@ assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$INTREL
 # 결과물 · audit · 상태 파일은 이미 커밋돼 있고 기록만 바뀌었으면 「이미 커밋돼 있다」 로 끝내지 않고 기록을 커밋한다
 # (main 의 done_note 와 합칠 때 diff --cached 에서 기록이 빠지면 「커밋했다」 줄을 내면서 기록을 커밋하지 않는다)
 c="$(mkb rec-only)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+printf -- '---\ntype: context-state\nseed: 없음\nintent_record: %s\nfinished: yes\n---\nx\n' "$INTREL" > "$c/$S.state.md"   # 끝내기 커밋이 이미 지나간 상태 파일
 git -C "$c" add -- "$S.md" "$S.audit.md" "$S.state.md" "$INTREL"; git -C "$c" commit -q -m all; printf 'z\n' >> "$c/$INTREL"
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(nhead "$c")" "3" "기록만 바뀜: 커밋이 하나 더 생겼다"
@@ -501,6 +507,60 @@ real_paths "$c" "$o" "커밋이 실패했다" "의도 폴더 notes/intent · 커
 c="$(mkn notes-nogit)"; rm -rf "$c/.git"
 o="$(runb "$c" "$c/$NOTE.md")"
 real_paths "$c" "$o" "커밋하지 않았다 — git 저장소가 아니다" "의도 폴더 notes/intent · git 밖"
+
+# 6e. 끝났다는 표시(AC5) — 커밋하기 전에 상태 파일 머리의 finished 를 yes 로 바꿔 결과물과 같은 커밋에 넣는다.
+# 커밋을 거절하거나 실패해도 yes 는 남고, 적지 못했으면 커밋하지 않는다. 어느 쪽이든 손 목록에 상태 파일이 있다.
+fin_file() { fin_of < "$1/$STEM.state.md"; }
+c="$(mk fin-ok)"; brief7 "$c" "$NODEC"; o="$(runc "$c")"
+only_three "$c" "$o" "끝 표시 · 기능 브랜치"
+assert_eq "$(git -C "$c" show "HEAD:$STEM.state.md" | fin_of)" "yes" "끝 표시: 커밋된 상태 파일이 finished: yes 다"
+assert_eq "$(git -C "$c" status --porcelain -- "$STEM.state.md")" "" "끝 표시: 커밋 뒤에 상태 파일을 고치지 않는다"
+o="$(runc "$c")"; assert_eq "$(nhead "$c")" "2" "끝 표시: 다시 돌려도 새 커밋이 생기지 않는다"
+still_yes() {   # still_yes <폴더> <출력> <라벨> — 거절 · 실패 뒤에도 yes 가 남고 손 목록에 상태 파일이 있다
+  assert_eq "$(fin_file "$1")" "yes" "끝 표시 · $3: 커밋하지 않아도 yes 가 남는다"
+  assert_contains "$(printf '%s\n' "$2" | grep -E '커밋하지 않았다|커밋이 실패했다')" "$1/$STEM.state.md" "끝 표시 · $3: 손 목록에 상태 파일이 있다"
+}
+c="$(mk fin-main)"; git -C "$c" switch -q main; still_yes "$c" "$(runc "$c")" "기본 브랜치"
+c="$(mk fin-detached)"; git -C "$c" switch -q --detach; still_yes "$c" "$(runc "$c")" "detached HEAD"
+c="$(mk fin-hook)"; printf '#!/bin/sh\nexit 1\n' > "$c/.git/hooks/pre-commit"; chmod +x "$c/.git/hooks/pre-commit"; still_yes "$c" "$(runc "$c")" "훅의 거절"
+three "$ng"; still_yes "$ng" "$(runc "$ng")" "git 아님"
+# 적지 못함 — 같은 칸이 두 줄(어느 것을 바꿀지 정하지 않는다) · 머리 없음 · 쓰기 실패(읽기 전용 폴더). 파일은 그대로이고 커밋하지 않는다
+not_written() {   # not_written <클론> <라벨>
+  local before o rc=0; before="$(cksum < "$1/$STEM.state.md")"
+  o="$(runc "$1")" || rc=$?
+  refused "$1" "$o" "끝 표시를 적지 못함 · $2" "finished: yes"
+  assert_eq "$rc $(cksum < "$1/$STEM.state.md")" "0 $before" "끝 표시를 적지 못함 · $2: 종료 코드 0 이고 상태 파일은 그대로다"
+  assert_eq "$(hand_of "$o")" "$(want_of "$1" $THREE_REL)" "끝 표시를 적지 못함 · $2: 손 목록은 세 파일"
+}
+c="$(mk fin-two)"; printf -- '---\ntype: interview-state\nseed: 없음\nfinished: no\nfinished: yes\n---\nx\n' > "$c/$STEM.state.md"; not_written "$c" "두 줄"
+c="$(mk fin-nohead)"; printf 'x\n' > "$c/$STEM.state.md"; not_written "$c" "머리 없음"
+if [ "$(id -u)" = 0 ]; then echo "  SKIP: 끝 표시를 적지 못함 · 읽기 전용 폴더 — root 는 권한에 막히지 않는다"; else
+  c="$(mk fin-ro)"; chmod 500 "$c/docs/superpowers/interview"; not_written "$c" "읽기 전용 폴더"; chmod 700 "$c/docs/superpowers/interview"
+fi
+# 경로가 안전하지 않음 — 적지 않고 그 사실을 알린다. 링크가 가리키는 파일의 바이트는 그대로다
+unsafe_note="상태 파일에 finished: yes 를 적지 않았다"
+c="$(mk fin-link)"; mv "$c/$STEM.state.md" "$T/fin-link-out.md"; ln -s "$T/fin-link-out.md" "$c/$STEM.state.md"; before="$(cksum < "$T/fin-link-out.md")"
+o="$(runc "$c")"; refused "$c" "$o" "끝 표시 · 상태 파일이 링크" "링크를 거치는 경로가 있다"
+assert_eq "$(cksum < "$T/fin-link-out.md")" "$before" "끝 표시 · 상태 파일이 링크: 가리키는 파일의 바이트가 그대로다"
+assert_contains "$o" "$unsafe_note" "끝 표시 · 상태 파일이 링크: 적지 않았다고 알린다"
+# 안전한지 확인하지 못했는데(git 이 그때만 답하지 못함) 뒤의 확인이 모두 지나가도, 표시 없이 커밋하지 않는다
+c="$(mk fin-flaky)"; mkdir -p "$T/flaky"; real_git="$(command -v git)"
+printf '#!/bin/sh\ncase " $* " in *" rev-parse "*) [ -e "%s/flaky/used" ] || { : > "%s/flaky/used"; echo "fatal: 잠깐 실패" >&2; exit 128; } ;; esac\nexec "%s" "$@"\n' "$T" "$T" "$real_git" > "$T/flaky/git"; chmod +x "$T/flaky/git"
+o="$(cd "$c" && PATH="$T/flaky:$PATH" bash "$CC" "$c/$STEM.md" 2>&1)"
+[ -e "$T/flaky/used" ] && ok "전제: 안전한지 묻는 git 이 한 번 실패했다" || no "전제: 가짜 git 이 쓰이지 않았다 — 아래 칸이 공허하다"
+refused "$c" "$o" "끝 표시 · 확인하지 못함" "finished: yes"
+assert_contains "$o" "$unsafe_note" "끝 표시 · 확인하지 못함: 적지 않았다고 알린다"
+assert_eq "$(fin_file "$c")" "no" "끝 표시 · 확인하지 못함: 상태 파일은 그대로다"
+# 그 커밋 뒤 로드맵 잡기의 진입 검사가 통과한다 — 커밋 뒤에 머리를 고쳤으면 멈춘다(짝)
+c="$(mkb fin-entry)"; S="$NEWD/2026-12-29-e-context"; put3 "$c" "$S"
+printf -- '---\ntype: context-brief\n---\n## 5. 기각 · Blind Spots\n\n없음\n\n## 7. Next Action\n\n분해됨 — docs/superpowers/roadmaps/2026-12-29-e/roadmap.md\n' > "$c/$S.md"
+printf -- '---\ntype: context-state\nseed: 없음\nfinished: no\n---\nx\n' > "$c/$S.state.md"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(nhead "$c") $(git -C "$c" show "HEAD:$S.state.md" | fin_of)" "2 yes" "진입 검사(전제): yes 로 커밋됐다"
+o="$(cd "$c" && python3 "$SD/scripts/roadmap_draft_entry.py" --brief "$c/$S.md" 2>&1)"
+assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "roadmap-entry: OK" "진입 검사: 끝내기 커밋 뒤 통과한다"
+sed -i.bak 's/^finished: yes$/finished: no/' "$c/$S.state.md"; rm -f "$c/$S.state.md.bak"
+assert_contains "$(cd "$c" && python3 "$SD/scripts/roadmap_draft_entry.py" --brief "$c/$S.md" 2>&1)" "두 절 밖에 있다: 머리" "진입 검사 짝: 커밋 뒤에 머리를 고치면 멈춘다"
 
 # 7. 재분해 표 — 세션 상태 폴더가 아니라 펜스의 임시 파일에 쓰이고, 생성기 rc 를 넘기며, 끝나면 지워진다
 rf="$(awk '/^## 5\. 적용/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$RED")"

@@ -108,6 +108,14 @@ class SessionProgress(unittest.TestCase):
         write(self.root / ".docreview" / "closed-design" / "docreview-state.md", "---\nround: 1\n---\n")
         self.assertIsNone(self.notice())
 
+    def test_finished_field_wins_over_the_brief(self):
+        """머리의 `finished` 가 `no` 면 결과 문서가 있어도 알리고, `yes` 면 결과 문서가 없어도 알리지 않는다."""
+        folder = self.repo / NEW_DIR
+        going = write(folder / "2026-12-29-going-context.state.md", head(SID).replace("\n---\n", "\nfinished: no\n---\n", 1))
+        write(folder / "2026-12-29-going-context.md", "---\ntype: context-brief\n---\n")
+        write(folder / "2026-12-29-done-context.state.md", head(SID).replace("\n---\n", "\nfinished: yes\n---\n", 1))
+        self.assertEqual(self.lines_for(self.notice() or "", "컨텍스트 쌓기"), ["- 컨텍스트 쌓기: {0}".format(going)])
+
     def test_silent_for_subagent(self):
         self.put_three_kinds()
         self.assertIsNone(self.notice(agent_id="ad4aa916d694a8f4c"))

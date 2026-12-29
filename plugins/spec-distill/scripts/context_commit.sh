@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # context_commit.sh <brief 절대경로> — 컨텍스트 쌓기의 끝내기 커밋 하나.
 # brief · audit · 상태 파일(과 커밋되지 않은 framing 기록 · seed · 의도 맞추기 기록)을 brief 가 사는 레포에 커밋한다.
+# 그 앞에서 상태 파일 머리에 `finished: yes` 를 적는다 — 커밋하지 못해도 남고, 적지 못했으면 커밋하지 않는다.
 # 결과는 `[spec-distill]` 줄이 말하고, 커밋하지 않았을 때도 종료 코드는 0 이다. 그 줄의 앞부분은 finishing-close.md 의 갈래가 글자로 읽는다.
 set -u
 # bash 3.2 는 EUC-KR 로캘에서 한글이 든 줄을 읽지 못한다. 이 셸만 C 로 읽고, 부르는 명령에는 받은 로캘을 그대로 넘긴다.
@@ -19,6 +20,13 @@ stem="${BRIEF%.md}"
 AUDIT_F="${stem}.audit.md"
 STATE_F="${stem}.state.md"
 FILES="${BRIEF} · ${AUDIT_F} · ${STATE_F}"
+# 끝났다는 표시는 git 의 거절보다 먼저 적는다 — 커밋하지 못해도 사용자는 이미 끝내기로 했다. 적지 못했을 때의 거절은 손 목록을 다 만든 뒤에 낸다.
+fin=0
+if root="$(python3 "$SD/scripts/state_path.py" payload-root "$STATE_F")" && python3 "$SD/scripts/state_path.py" path-inside --root "$root" "$STATE_F"; then
+  python3 "$SD/scripts/interview_state.py" finish --state "$STATE_F" && fin=1
+else
+  echo "[spec-distill] 상태 파일에 finished: yes 를 적지 않았다 — 작업 트리 밖이거나 링크를 거치거나, 그런지 확인하지 못했다(위 사유): ${STATE_F}"
+fi
 top="$(git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>/dev/null)" || top=""
 if [ -z "$top" ]; then
   why="$(LC_ALL=C git -C "$(dirname -- "$BRIEF")" rev-parse --show-toplevel 2>&1 >/dev/null | LC_ALL=C tr '\n' ' ')" || :
@@ -53,6 +61,7 @@ FILES="${FILES}${RAW_A:+ · ${RAW_A}}${RAW_S:+ · ${RAW_S}}${RAW_R:+ · ${RAW_R}
 echo "[spec-distill] 읽은 트리: 이 작업공간"
 python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F" || { echo "[spec-distill] 커밋하지 않았다 — 세 파일 중 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
+[ "$fin" = 1 ] || { echo "[spec-distill] 커밋하지 않았다 — 상태 파일 머리에 finished: yes 를 적지 못했다(위 사유). 다시 돌리거나, 머리의 finished 를 yes 한 줄로 고친 뒤 직접 커밋하라: ${FILES}"; exit 0; }
 if [ -n "${RAW_A}${RAW_S}" ]; then
   [ -z "$RAW_A" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_A" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — framing 기록 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }
   [ -z "$RAW_S" ] || python3 "$SD/scripts/repo_defaults.py" check-path intent_dir "$RAW_S" --root "$top" || { echo "[spec-distill] 커밋하지 않았다 — seed 파일이 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다(위 사유). 확인한 뒤 직접 커밋하라: ${FILES}"; exit 0; }

@@ -87,6 +87,24 @@ case "$(ent "$D2/2026-10-15-l-interview.state.md")" in
 esac
 assert_eq "$(cat "$OUTSIDE/keys")" "원본" "AC3: 링크 너머 파일은 그대로"
 rm -f "$D2/2026-10-15-l-interview.audit.md" "$D2/2026-10-15-l-interview.state.md" "$D2/2026-10-15-f-interview.state.md" "$D2/2026-10-15-f-interview.md"
+# AC4 — 끝났는지는 머리의 finished 칸이 먼저 정한다(칸이 없는 파일은 바로 위 REJECT 단언이다). 상태 파일로 부를 때와 기록으로 부를 때 둘 다
+REC="docs/superpowers/interview/2026-10-15-g-intent.md"; G="$D/2026-10-15-g-interview"
+printf -- '---\ntype: intent-record\n---\n\n## 요청\n\nx\n' > "$iv/$REC"
+gput() { printf -- '---\ntype: interview-state\nseed: 없음\nintent_record: %s\nfinished: %s\n---\n## R1\n' "$REC" "$1" > "$G.state.md"; }
+ent_all() { ( cd "$iv" && python3 "$SD/scripts/interview_state.py" entry --arg "$1" --session sess-iv000001 2>&1 ); }
+gput no; printf -- '---\ntype: interview-brief\n---\n' > "$G.md"
+assert_eq "$(ent "$G.state.md")" "context-state: RESUME $G.state.md" "AC4: finished: no 면 결과 문서가 있어도 상태 파일로 이어 간다"
+assert_eq "$(ent_all "$iv/$REC")" "candidate: $G.state.md
+context-state: ASK" "AC4: finished: no 면 결과 문서가 있어도 기록으로 부를 때 후보로 나온다"
+gput yes
+for have in 있음 없음; do
+  [ "$have" = 있음 ] || rm -f "$G.md"
+  v="$(ent "$G.state.md")"
+  case "$v" in "context-state: REJECT $G.state.md ("*"finished: yes"*) ok "AC4: finished: yes 면 REJECT 이고 그 칸을 댄다(결과 문서 ${have})" ;; *) nob "AC4: finished: yes 가 REJECT 가 아니거나 까닭이 칸이 아니다(결과 문서 ${have})" "$v" ;; esac
+  assert_contains "$v" "커밋" "AC4: finished: yes 의 REJECT 가 커밋이 남았을 수 있다는 것을 말한다(결과 문서 ${have})"
+  assert_not_contains "$(ent_all "$iv/$REC")" "candidate: " "AC4: finished: yes 면 후보로 나오지 않는다(결과 문서 ${have}, 양성 짝: 위 ASK)"
+done
+rm -f "$iv/$REC" "$G.state.md"
 printf -- '---\ntype: interview-seed\n---\n' > "$D/2026-10-15-s-interview.md"
 printf -- '---\ntype: interview-seed-audit\n---\n' > "$D/2026-10-15-s-interview.audit.md"
 v="$(ent "$D/2026-10-15-s-interview.md")"
@@ -144,7 +162,8 @@ mk() {   # mk <이름> → origin 을 가진 클론, docs 에 세 파일
   git -C "$c" commit -q --allow-empty -m init; git -C "$c" push -q origin main 2>/dev/null
   git -C "$c" remote set-head origin main >/dev/null 2>&1
   mkdir -p "$c/docs/superpowers/interview"
-  for s in .md .audit.md .state.md; do printf 'x\n' > "$c/docs/superpowers/interview/2026-10-15-t-interview$s"; done
+  for s in .md .audit.md; do printf 'x\n' > "$c/docs/superpowers/interview/2026-10-15-t-interview$s"; done
+  printf -- '---\ntype: interview-state\n---\nx\n' > "$c/docs/superpowers/interview/2026-10-15-t-interview.state.md"
   printf '%s' "$c"
 }
 PH='<Step A.5 의 PAYLOAD 절대경로>'
@@ -174,7 +193,7 @@ o="$(runc "$c2")"
 assert_contains "$o" "커밋이 실패했다" "qg 8차 짝: 변경이 있는데 훅이 거절하면 「커밋이 실패했다」 다"
 assert_not_contains "$o" "상태 파일을 커밋했다" "qg 8차 짝: 그때 「커밋했다」 줄이 없다"
 # 짝 ② — 깨끗해도 기본 브랜치 위면 거절한다(다음 단계가 설계문서를 main 에 커밋하는 길)
-c2m="$(mk clean-main)"; git -C "$c2m" add docs; git -C "$c2m" commit -q -m manual
+c2m="$(mk clean-main)"; python3 "$SD/scripts/interview_state.py" finish --state "$c2m/docs/superpowers/interview/2026-10-15-t-interview.state.md"; git -C "$c2m" add docs; git -C "$c2m" commit -q -m manual
 o="$(runc "$c2m")"
 assert_contains "$o" "커밋하지 않았다 — 지금 기본 브랜치(main)에 있다" "qg 8차 짝: 이미 커밋돼 있어도 기본 브랜치 위면 거절한다"
 assert_not_contains "$o" "상태 파일을 커밋했다" "qg 8차 짝: 그때 「커밋했다」 줄이 없다"

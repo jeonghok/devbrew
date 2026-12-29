@@ -1,13 +1,20 @@
 """R7 §1-4 · §1-7 · §2-5 — interview_state.py (AC3 · AC4 · AC11 · AC12 의 스크립트 쪽)."""
+import contextlib
+import io
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from path_charset import need_utf8_paths  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import interview_state  # noqa: E402
+from state_path import context_finished, finished_value  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "interview_state.py"
 SID = "sess-aaaa1111"
@@ -819,6 +826,128 @@ class EntryTest(Base):
         rc, out, err = run("entry", "--arg", str(p), "--session", SID, cwd=self.tmp)
         self.assertEqual(rc, 0, out)
         self.assertNotIn("이어 갈 후보에서 뺐다", err)
+
+class FinishedTest(Base):
+    """머리의 `finished` 칸 — 읽는 함수의 표와, 그 칸을 `yes` 로 바꾸는 `finish`."""
+
+    def state(self, value, brief):
+        """새 폴더에 `finished: <value>`(None 이면 칸이 없다)인 상태 파일을 두고, brief 면 짝 결과 문서도 둔다."""
+        folder = Path(tempfile.mkdtemp(dir=str(self.new)))
+        if brief:
+            self.put("2026-12-29-t-context.md", "context-brief", where=folder)
+        return self.put("2026-12-29-t-context.state.md", "context-state",
+                        "seed: 없음\n" + ("" if value is None else "finished: %s\n" % value), where=folder)
+
+    def finish(self, state):
+        return run("finish", "--state", str(state), cwd=self.tmp)
+
+    def refused(self, state, before):
+        """`finish` 가 2 와 오류 한 줄로 끝나고 파일의 바이트와 폴더의 이름들이 그대로다 — 그 오류 줄."""
+        names = sorted(os.listdir(str(state.parent)))
+        rc, out, err = self.finish(state)
+        self.assertEqual((rc, out, len(err.splitlines())), (2, "", 1), err)
+        self.assertEqual(state.read_bytes(), before)
+        self.assertEqual(sorted(os.listdir(str(state.parent))), names)
+        return err
+
+    def test_finished_table(self):
+        for head, brief, want in [("yes", False, True), ("yes", True, True), ("no", True, False), ("no", False, False),
+                                  (None, True, True), (None, False, False), ("maybe", True, True), ("maybe", False, False),
+                                  ("no\nfinished: yes", True, True), ("no\nfinished: yes", False, False),
+                                  ("no   # 끝내기 커밋이 바꾼다", True, False), ('"yes"', False, True), ("no\nfinished: no", True, False)]:
+            with self.subTest(head=head, brief=brief):
+                self.assertIs(context_finished(self.state(head, brief=brief)), want)
+
+    def test_value_is_read_only_from_the_head(self):
+        """머리 밖(본문)과 다른 칸 아래(들여 쓴 줄 — 머리에 적은 사용자의 말)의 같은 글자는 칸이 아니다."""
+        for name, text in {"본문": "---\ntype: context-state\n---\nfinished: no\n",
+                           "들여 쓴 줄": "---\nuser_statements:\n  - text: |\n      ---\n      finished: no\n---\n",
+                           "머리 없음": "finished: no\n"}.items():
+            with self.subTest(name):
+                self.assertIsNone(finished_value(text))
+        for text in ("---\r\ntype: context-state\r\nfinished: no\r\n---\r\n", "--- \nfinished: no\n--- \n",
+                     "---\nuser_statements:\n  - text: |\n      ---\nfinished: no\n---\n"):   # 들여 쓴 --- 는 머리를 닫지 않는다
+            self.assertEqual(finished_value(text), "no")
+
+    def test_finish_writes_yes_and_keeps_the_rest(self):
+        """그 칸만 바뀐다 — 본문 속 사용자의 말, 한글, 줄 끝 글자(CRLF), 값 뒤의 설명, 권한은 그대로다."""
+        words = "## 풀린 입력\n\n~~~~\n---\nfinished: no\n---\n한글 \u2028 끝\n~~~~\n끝 줄에 줄바꿈 없음"
+        for name, before, after in [
+                ("no", "---\ntype: context-state\nfinished: no   # 설명\nphase: 1\n---\n", "---\ntype: context-state\nfinished: yes   # 설명\nphase: 1\n---\n"),
+                ("다른 값", "---\nfinished:\nphase: 1\n---\n", "---\nfinished: yes\nphase: 1\n---\n"),
+                ("칸 없음", "---\ntype: context-state\nphase: 1\n---\n", "---\ntype: context-state\nphase: 1\nfinished: yes\n---\n"),
+                ("이미 yes", "---\nfinished: yes\n---\n", "---\nfinished: yes\n---\n")]:
+            for eol in ("\n", "\r\n"):
+                with self.subTest(name, eol=eol):
+                    state = self.state("no", brief=False)
+                    state.write_bytes((before + words).replace("\n", eol).encode("utf-8"))
+                    state.chmod(0o640)
+                    self.assertEqual(self.finish(state), (0, "", ""))
+                    self.assertEqual(state.read_bytes(), (after + words).replace("\n", eol).encode("utf-8"))
+                    self.assertEqual(state.stat().st_mode & 0o777, 0o640)
+                    self.assertEqual(os.listdir(str(state.parent)), [state.name])
+
+    def test_finish_twice_does_not_write(self):
+        state = self.state("yes", brief=True)
+        before = state.stat()
+        self.assertEqual(self.finish(state)[0], 0)
+        self.assertEqual((state.stat().st_ino, state.stat().st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+
+    def test_finish_refuses_what_it_cannot_write_safely(self):
+        """두 줄이면 어느 것을 바꿀지 정하지 않는다. 머리를 알 수 없는 파일도 고치지 않는다."""
+        for name, data in {"no 와 yes": b"---\nfinished: no\nfinished: yes\n---\n", "no 두 줄": b"---\nfinished: no\nfinished: no\n---\n",
+                           "머리 없음": b"x\n", "닫히지 않은 머리": b"---\nfinished: no\n", "빈 파일": b"",
+                           "UTF-8 아님": b"---\nfinished: no\n---\n\xff"}.items():
+            with self.subTest(name):
+                state = self.state("no", brief=True)
+                state.write_bytes(data)
+                self.assertIn(state.name, self.refused(state, data))
+
+    def test_finish_refuses_link_and_missing_file(self):
+        real = self.state("no", brief=False)
+        before = real.read_bytes()
+        link = real.with_name("2026-12-29-l-context.state.md")
+        os.symlink(str(real), str(link))
+        self.refused(link, before)
+        self.assertTrue(link.is_symlink())
+        rc, _out, err = self.finish(real.with_name("2026-12-29-m-context.state.md"))
+        self.assertEqual((rc, len(err.splitlines())), (2, 1), err)
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
+    def test_failed_write_keeps_the_file(self):
+        state = self.state("no", brief=True)
+        before = state.read_bytes()
+        state.parent.chmod(0o500)
+        self.addCleanup(state.parent.chmod, 0o700)
+        self.refused(state, before)
+
+    def test_failed_replace_removes_only_its_own_temp_file(self):
+        """바꿔치기가 실패하면 자기가 만든 임시 파일만 지운다. 앞 실행이나 남이 남긴 임시 파일은 막지도 지워지지도 않는다."""
+        state = self.state("no", brief=True)
+        before = state.read_bytes()
+        others = [state.with_name(n) for n in (".finished-old.tmp", "." + state.name + ".tmp")]
+        for other in others:
+            other.write_text("남의 것", encoding="utf-8")
+        names = sorted(os.listdir(str(state.parent)))
+        said = io.StringIO()
+        with mock.patch.object(interview_state.os, "replace", side_effect=OSError(28, "No space left on device")), \
+                contextlib.redirect_stderr(said):
+            self.assertEqual(interview_state.main(["finish", "--state", str(state)]), 2)
+        self.assertIn("No space left on device", said.getvalue())
+        self.assertEqual(state.read_bytes(), before)
+        self.assertEqual(sorted(os.listdir(str(state.parent))), names)
+        self.assertEqual(self.finish(state)[0], 0)      # 짝 — 남은 임시 파일이 있어도 다음 실행은 된다
+        self.assertEqual(finished_value(state.read_text(encoding="utf-8")), "yes")
+        self.assertEqual([o.read_text(encoding="utf-8") for o in others], ["남의 것"] * 2)
+        self.assertEqual(sorted(os.listdir(str(state.parent))), names)
+
+    def test_unreadable_state_falls_back_to_the_brief(self):
+        for brief in (True, False):
+            state = self.state("no", brief=brief)
+            state.write_bytes(b"---\nfinished: no\n---\n\xff\xfe")
+            with self.subTest(brief=brief):
+                self.assertIs(context_finished(state), brief)
+
 
 class LegacyUncheckedTest(Base):
     """git 이 거부하면 상태 루트가 부른 폴더 기준이라, 거기서 못 찾은 옛 기록을 「없다」 고 하지 않는다."""

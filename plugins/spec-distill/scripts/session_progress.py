@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from interview_state import unsafe_name  # noqa: E402
 from legacy_names import CONTEXT_STATE, kind_matches, state_suffixes  # noqa: E402
 from state_path import (  # noqa: E402
-    SESSION_PATTERN, frontmatter_scalars, inside_root, intent_dirs, state_root, worktree_root,
+    SESSION_PATTERN, context_finished, frontmatter_scalars, inside_root, intent_dirs, state_root, worktree_root,
 )
 
 CONTEXT = "컨텍스트 쌓기"
@@ -57,17 +57,17 @@ def _marker_session(marker: Path) -> str | None:
 
 
 def _context_builds(folder: Path, top: Path, session: str) -> list[Path]:
-    """의도 폴더 하나에서 짝 brief(`<줄기>.md`)가 없는 이 세션의 상태 파일."""
-    names = set(_names(folder))
+    """의도 폴더 하나에서 이 세션의 끝나지 않은 상태 파일."""
     found = []
-    for name in names:
-        if not name.endswith(state_suffixes()) or name[:-len(".state.md")] + ".md" in names:
+    for name in _names(folder):
+        if not name.endswith(state_suffixes()):
             continue
         path = folder / name
         if not _reportable(path, top):
             continue
         head = frontmatter_scalars(path) or {}
-        if head.get("session_id") == session and kind_matches(head.get("type"), CONTEXT_STATE):
+        if head.get("session_id") == session and kind_matches(head.get("type"), CONTEXT_STATE) \
+                and not context_finished(path):
             found.append(path)
     return found
 
