@@ -53,6 +53,19 @@ class SkippedTests(RepoMixin, unittest.TestCase):
         self.assertIn("SKIP b", failed[0])
         self.assertEqual(self.tail, listed + ["SKIPPED %s: n3 — why" % name, summary(1, 1, 4)])
 
+    @unittest.skipUnless(NODE, "node 가 없다")
+    def test_what_node_does_not_count_as_failed_is_not_failed(self):
+        name = "plugins/p/tests/n.test.mjs"
+        body = ('import test, { describe, it } from "node:test";\n'
+                'describe("grp", () => { it("in", (t) => { t.skip("why"); throw new Error("x"); }); });\n'
+                'test("later", {todo: true}, () => { throw new Error("y"); });\n')
+        self.assertEqual(self.run_all(self.make_repo({name: body}))[:2], (0, ""))      # 묶음 줄에는 표시가 없다
+        self.assertEqual(self.tail, ["SKIPPED %s: in — why" % name, summary(1, 0, 1)])
+        rc, out, _ = self.run_all(self.make_repo({name: body +
+            'test("real", () => { throw new Error("z"); });\ndescribe("grp2", () => { it("bad", () => { throw new Error("q"); }); });\n'}))
+        self.assertEqual((rc, [l for l in out.splitlines() if l.startswith("FAILED ")]),
+                         (1, ["FAILED %s: %s" % (name, t) for t in ("bad", "real")]), out)
+
     def test_skip_list_that_cannot_be_read_fails(self):
         folder = os.path.join(self.tmp, "bin")
         os.makedirs(folder)

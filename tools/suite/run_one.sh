@@ -99,7 +99,10 @@ run_unit() {
         out="$(TMPDIR="$TT" bash "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
     py) expr='/^(FAIL|ERROR): /p'
         out="$(TMPDIR="$TT" python3 tools/suite/run_unittest_dir.py "$TARGET" "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
-    node) expr='/ # SKIP( |$)/!s/^[[:space:]]*not ok( [0-9]+)?( - )?//p'
+    # node 가 실패로 세지 않는 것(SKIP · TODO 표시)은 뺀다. 그런 테스트를 담은 묶음도 표시 없는 `not ok` 라, 이름은 까닭
+    # (failureType)을 보고 낸다 — 까닭이 하위 테스트뿐인 묶음은 빼고, 실패한 하위 테스트는 저마다 자기 줄로 나온다.
+    node) expr="/^ *not ok /{ / # (SKIP|TODO)( |\$)/s/.*//; h; }
+/^ *failureType: '/{ /'subtestsFailed'/!{ g; s/^ *not ok( [0-9]+)?( - )?//p; }; s/.*//; h; }"
         out="$(TMPDIR="$TT" node --test --test-reporter=tap "$FILE" 2>&1 < /dev/null)"; rc=$? ;;
   esac
   emit "$rc" "$out" "$expr" || failed=1
