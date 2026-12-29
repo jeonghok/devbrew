@@ -201,6 +201,28 @@ test("an epic whose PRs were never read is marked until a GitHub read covers it 
   assert.deepEqual(unread(accept(null, lost, { github: true, at: 1 })), [["alpha", true], ["beta", false]]);
 });
 
+// 브랜치 칸은 수집기가 내는 꼴({ branch, tip })이다.
+test("an epic that gained a branch since the last read is marked unread (더한 시험)", () => {
+  const collected = (names, over = {}) => {
+    const out = doc(over);
+    out.repos[0].roadmaps[0].epics[0].branches = names.map((branch) => ({ branch, tip: "c0ffee" }));
+    return out;
+  };
+  const QUIET = { github: null, github_state: "skipped" };
+  const unread = (state) => state.doc.repos[0].roadmaps[0].epics[0].prs_unread;
+  const read = accept(null, collected(["feature/a"]), { github: true, at: 1 });
+  assert.equal(unread(read), undefined);
+  for (const [names, want] of [[["feature/b"], true], [["feature/a", "feature/b"], true], [["feature/a"], undefined], [[], undefined]]) {
+    const got = accept(read, collected(names, QUIET), { github: false, at: 2 });
+    assert.equal(unread(got), want, names.join(" "));
+    assert.equal(unread(accept(got, collected(names, QUIET), { github: false, at: 3 })), want, `${names.join(" ")} · 거듭 묻지 않음`);
+  }
+  assert.equal(unread(accept(read, collected(["feature/a", "feature/b"]), { github: true, at: 2 })), undefined);   // 다시 읽으면 풀린다
+  // 브랜치를 알아내지 못한 수집(결정 B51)이 사이에 끼어도 앞에서 읽은 것을 잇는다
+  const lost = accept(read, collected([], QUIET), { github: false, at: 2 });
+  assert.equal(unread(accept(lost, collected(["feature/a"], QUIET), { github: false, at: 3 })), undefined);
+});
+
 // 결정 B49 의 표 — 행은 이번 수집, 열은 앞 값과 사실. 수집기가 행마다 prs_read 를 어떻게 내는지는 test_lookout_collect.py 의
 // test_prs_read_table 이 같은 이름의 행으로 본다. 칸은 카드의 머지 수 [머지된 수 | null(모름), 전체, 「이상」].
 test("what this collection read of an epic's PRs decides its merge count — the whole table (더한 시험)", () => {   // 결정 B34 · B48 · B49
