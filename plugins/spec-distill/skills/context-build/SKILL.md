@@ -97,7 +97,7 @@ python3 "$SD/scripts/interview_state.py" entry --arg "${ARG_PATH:-}" --session "
 |---|---|---|
 | 시작 | 3.6 의 판결이 `REJECT` 가 아니면 `state-file.md`. 판결이 `NEW` 고 기록으로 시작하지 않았으면 상태 파일을 만들기 직전에 `worktree-entry.md`. 의도 맞추기 기록(`type: intent-record` · 상태 파일의 `intent_record:` 칸)이면 첫 라운드 질문 전에 `record-input.md`. 「풀린 입력」이 `type: intent-seed`(옛 기록은 `interview-seed`)면 `seed-input.md`. 상태 파일을 읽을 때 `## State location` 스키마의 어떤 키든 없으면 `state-migration.md` | 첫 라운드(이어 가면 마지막 라운드 다음)를 물을 수 있다 |
 | 라운드 | 없음 — 아래 `## 라운드 규약` 부터 | 물은 것과 답을 상태 파일에 적었고, 그 답이 닫는 차원을 닫았다 |
-| 조사 | 조사 agent 를 띄우거나 웹을 찾기 전에 `research.md`(필수 자리 둘은 `## 조사 상한 · 포화 판정`). 조사 주문을 쓸 때와 웹 근거를 받을 때 `fresh-evidence.md`. 무엇을 만들자는 결정이 열리면 `existing-first.md` | 산출 원문과 기록을 상태 파일에 적고, 확인한 것을 «지금 이해» 에 실었다 |
+| 조사 | 조사 agent 를 띄우거나 레포 · 웹을 직접 찾기 전에 `research.md`(필수 자리 둘도 거기 있다). 조사 주문을 쓸 때와 웹 근거를 받을 때 `fresh-evidence.md`. 무엇을 만들자는 결정이 열리면 `existing-first.md` | 산출 원문과 기록을 상태 파일에 적고, 확인한 것을 «지금 이해» 에 실었다 |
 | 반대 논거 | 방향이 의심되면(landscape 모순 · 알려진 anti-pattern · 사용자 제약과의 충돌 등) `steelman.md` | 사용자가 고른 판정을 적었다 |
 | 포화 판정 · 상한 | `saturation.md` — 상태 파일을 처음 만들 때(`### 상한 값` 만), 조사나 판정을 건너뛸 때(`### 건너뜀`), 조사 호출 합이 `research_limit` 에 닿을 때, 띄우려는 묶음이 남은 호출 수보다 클 때, floor 다섯이 모두 `closed` 가 될 때 | 판정이나 사용자 선택의 줄을 `## audit §2 대기 줄` 에 적었다 |
 | 마무리 — 나눌지 묻고 결과 문서를 쓴다 | `finishing.md` — `coverage.floor` 의 다섯 차원이 모두 `status: closed` 이고, 마지막 포화 판정이 «포화» 이거나, 사용자가 종료를 골랐거나, 나누지 않을 작은 일이라 `- 모델 판단으로 건너뜀 — 포화 판정: <이유>` 줄을 `## audit §2 대기 줄` 에 덧붙였을 때. 그 전에는 읽지 않는다 | brief · audit 가 구조 검사를 통과했다 |

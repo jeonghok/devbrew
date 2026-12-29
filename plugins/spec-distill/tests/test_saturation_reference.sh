@@ -16,6 +16,16 @@ CAP_FLAT="$(tr '\n' ' ' <<<"$cap_sec" | tr -s ' ')"
 RES_FLAT="$(tr '\n' ' ' < "$RES" | tr -s ' ')"
 LOG_FLAT="$(awk '/^## 조사를 세고 남기기/{f=1;print;next} /^## /{f=0} f' "$RES" | tr '\n' ' ' | tr -s ' ')"
 [[ -n "$LOG_FLAT" ]] && ok "research.md: 조사를 세고 남기기 절을 떴다" || no "research.md: 조사를 세고 남기기 절 부재 — 아래가 공허하다"
+# 조사 단계 파일만 읽고 조사를 끝낼 수 있는가 — 본문의 조사 규칙이 압축으로 잘려도 이 파일(반대 논거는 steelman.md)에 있다.
+HEAD_FLAT="$(sed '/^## 조사 주장 계약/,$d' "$RES" | tr '\n' ' ' | tr -s ' ')"
+STEEL_FLAT="$(tr '\n' ' ' < "${RES%/*}/steelman.md" | tr -s ' ')"
+ADMIT='`repo_claims[]` 가 처음 산출되면 그 자리에서 derived 차원 `internal_research` 를 원장에 admit 한다'
+grep -qF '남은 수(`research_limit` − `research_dispatches` 의 합)를 센다' <<<"$HEAD_FLAT" && ok "AC3: research.md 머리 — 부르기 전에 남은 수를 센다" || no "AC3: research.md 머리에 남은 수를 세는 규칙이 없다"
+grep -qF '묶음이 남은 수보다 크면 띄우기 전에 `saturation.md` 를 읽어 그대로 따른다' <<<"$HEAD_FLAT" && ok "AC3: research.md 머리 — 상한에 닿거나 묶음이 더 크면 띄우기 전에 saturation.md" || no "AC3: research.md 머리에 상한 갈래가 없다"
+grep -qF '조사 agent 를 최대 `research_limit` 번까지 부른다는 것' <<<"$HEAD_FLAT" && ok "AC3: research.md 머리 — 첫 조사 전에 규모를 알린다" || no "AC3: research.md 머리에 첫 조사 전 알림이 없다"
+grep -qF '첫 질문 전 `coverage-mapper`, `blind_spot` 차원의 첫 `blind-spot-prober`' <<<"$HEAD_FLAT" && ok "AC3: research.md 머리 — 필수 자리 둘의 이름" || no "AC3: research.md 머리에 필수 자리 둘의 이름이 없다"
+grep -qF "$ADMIT" <<<"$LOG_FLAT" && ok "AC3: research.md — 레포 주장의 차원을 원장에 넣는다" || no "AC3: research.md 에 레포 주장의 차원을 원장에 넣는 규칙이 없다"
+grep -qF "$ADMIT" <<<"$STEEL_FLAT" && ok "AC3: steelman.md — 레포 주장의 차원을 원장에 넣는다" || no "AC3: steelman.md 에 레포 주장의 차원을 원장에 넣는 규칙이 없다"
 
 # G9 — 첫 조사 전 규모 공시, 승인 미요청
 { grep -qF '조사 agent 를 최대 `research_limit` 번까지 부른다는 것' <<<"$CAP_FLAT" && grep -qF 'agent 안의 검색 · 출처 수는 세지 않는다는 것' <<<"$CAP_FLAT" && grep -qF '멈춤은 포화 판정이 정하고 이 수는 비상 끝이라는 것' <<<"$CAP_FLAT"; } \

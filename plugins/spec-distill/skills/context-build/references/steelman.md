@@ -47,7 +47,7 @@ Agent({ description: "Steelman both cases", subagent_type: "spec-distill:steelma
 // **처분** — consumer=orchestrator · fail-closed · disclosure=loud advisory + 수동 의심 게이트 전환
 ```
 
-부를 때마다 상태 파일의 `research_dispatches.steelman_builder` 를 +1 하고, 산출 원문(실패 · 거부면 그 오류 원문)을 본문 `### 조사 <n> — steelman-builder · R<round> · 묶음 <b>` 아래에 글자 그대로 남기고(경로만 SKILL 「경로 적기」 대로), 확인한 뒤 `research_log` 에 같은 번호로 한 항목을 더한다. 조사 호출 상한에 든다.
+부를 때마다 상태 파일의 `research_dispatches.steelman_builder` 를 +1 하고, 산출 원문(실패 · 거부면 그 오류 원문)을 본문 `### 조사 <n> — steelman-builder · R<round> · 묶음 <b>` 아래에 글자 그대로 남기고(경로만 SKILL 「경로 적기」 대로), 확인한 뒤 `research_log` 에 같은 번호로 한 항목을 더한다. 조사 호출 상한에 든다. `repo_claims[]` 가 처음 산출되면 그 자리에서 derived 차원 `internal_research` 를 원장에 admit 한다 — 레포 주장의 처분 S 로 끝맺음 전에 라운드 안에서 닫는다.
 
 새 근거 또는 바뀐 전제가 있으면 같은 방향도 다시 부르고, 입력이 같으면 부르지 않는다 — 사용자가 받아들인 `premise_list_challenge` 도 바뀐 전제다. 횟수가 아니라 입력의 반복으로 멈춘다.
 

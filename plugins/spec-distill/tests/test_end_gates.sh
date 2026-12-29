@@ -298,10 +298,17 @@ for lit in '`check_brief.py gate` 의 `advisories` 가운데 `건너뜀 — ` �
            '그 `건너뜀 — ` 줄은 건너뛴 수(목록 4)' \
            '하게 하려면 기타 칸에 적으면 된다는 것을 알린다' \
            '0개면 이 항목을 알리지 않는다.' \
-           '**기타 칸 — 건너뛴 것을 하라는 말.** 사용자가 기타 칸에 건너뛴 것을 하라고 적으면 B-S 로 간다.' \
+           '**기타 칸 — 건너뛴 것을 하라는 말.** 사용자가 기타 칸에 건너뛴 것을 하라고 적으면 아래 「codex 창 닫기」 를 한 번 돈 뒤 B-S 로 간다.' \
            '그 말이 「여기서 계속」 인지 건너뛴 것을 하라는 것인지 불분명하면 다시 묻는다.'; do
   assert_contains "$B2" "$lit" "F4 AC8: B-2 «${lit}»"
 done
+# finishing-close.md 를 거치지 않는 갈래도 codex 창을 닫는다 — 부름은 그 파일의 것과 한 글자도 다르지 않다.
+closef() { awk '/^<!-- codex-close:begin -->$/{f=1} f; /^<!-- codex-close:end -->$/{exit}' "$1"; }
+CW="$(win "$FIN_R" '^#### codex 창 닫기' '^#### ')"
+assert_contains "$(closef "$FIN_C")" 'bash "$SD/scripts/codex_close.sh" "$PAYLOAD"' "AC3: 답을 처리하는 파일에서 codex 창을 닫는 펜스를 떴다"
+assert_eq "$(closef "$FIN_R")" "$(closef "$FIN_C")" "AC3: 리뷰 단계 파일에도 같은 닫는 펜스가 있다"
+assert_contains "$CW" '`bash "$SD/scripts/codex_close.sh" --now "$PAYLOAD"` 로 바꿔 돈다' "AC3: 답 없이 멈출 때 기다리지 않고 닫는 부름이 리뷰 단계 파일에 있다"
+assert_contains "$(sed -n '/^### /q;p' "$FIN_R")" '답 없이 멈추게 되면 이 파일 끝의 「codex 창 닫기」 를 `--now` 로 한 번 돌고 멈춘다' "AC3: 리뷰 단계 파일의 머리가 그 부름을 가리킨다"
 assert_not_contains "$B2" '「경고 N개」 에는 센다' "F4 AC8: 건너뛴 것을 경고 개수에 더하라는 옛 문장이 없다(양성 짝: 위 「질문에서도 몇 개를 건너뛰었는지」 단언)"
 assert_not_contains "$B2" '끄기 스위치가 아니라 모델 판단' "AC23: 재비판 건너뜀 줄에 덧붙이던 옛 문장이 없다(양성 짝: 위 「그 항목이 경고에도 있다는 것」 단언)"
 # Ruling: 첫째는 옛 문장 그대로 — 조건 「적을 참고 항목이 없어도」 와 동작이 문장 두 끝에 있고 다른 테스트가 조건을 물지 않는다

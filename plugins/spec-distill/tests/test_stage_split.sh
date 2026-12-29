@@ -74,4 +74,6 @@ assert_eq "$(grep -c . <<< "$ROW")" "1" "AC15: 마무리로 가는 조건을 적
 assert_contains "$ROW" '마지막 포화 판정이 «포화» 이거나' "AC15: 마무리로 가는 조건 — 포화 판정"
 assert_contains "$ROW" '사용자가 종료를 골랐거나' "AC15: 마무리로 가는 조건 — 사용자가 종료를 고름"
 assert_contains "$ROW" '`- 모델 판단으로 건너뜀 — 포화 판정: <이유>` 줄을 `## audit §2 대기 줄` 에 덧붙였을 때' "AC15: 마무리로 가는 조건 — 모델 판단 건너뜀 줄"
+RROW="$(awk '/^## 흐름과 읽을 파일$/{f=1;next} f&&/^## /{exit} f' "$CB_SKILL" | grep -F -- '| 조사 | ')"
+assert_contains "$RROW" '조사 agent 를 띄우거나 레포 · 웹을 직접 찾기 전에 `research.md`' "AC3: 본체가 직접 찾는 조사도 조사 파일을 먼저 읽는다"
 finish
