@@ -842,8 +842,9 @@ def _approval(git, tree: str, block: dict, bundle, specs_dir: str) -> tuple:
 def _team_approval(git, tree: str, block: dict, team) -> tuple:
     """새 형식 — 과제 `INTENT.md` 의 결정 기록에 있는 승인. 그 커밋에 파일이 없다고 확인되면 승인도 없는 것이다."""
     path = team.intent(block["id"])
-    when, why = team_status.Reader(git, None, team, None).approved(tree, block)
-    return when, [path], [why] if why and not git.absent(tree, path) else []
+    reader = team_status.Reader(git, None, team, None)
+    when, why = reader.approved(tree, block)
+    return when, [path], [why] if why and not reader.git.absent(tree, path) else []
 
 
 def _approval_reader(root, roadmap: str, epic: str, report: dict) -> Callable:

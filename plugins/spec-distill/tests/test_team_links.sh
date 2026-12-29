@@ -7,6 +7,7 @@
 # guards: plugins/spec-distill/scripts/job_results.py
 # guards: plugins/spec-distill/scripts/human_lines.py
 # guards: plugins/spec-distill/scripts/start_bundle.py
+# guards: plugins/spec-distill/scripts/conductor_ledger.py
 set -u
 [ "${1:-}" = "--emit-scanned" ] && exit 0   # 스크립트를 돌려 보는 테스트라 훑는 파일이 없다 — 위 선언은 테스트 고르기에 쓴다
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"

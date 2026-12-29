@@ -355,7 +355,8 @@ class Reader:
         text = self.read(tree, path)
         if text is None:
             why = self._why(tree, path)
-            return ["막힘 파일을 읽지 못했다: %s — %s" % (path, why or "글을 읽지 못했다")] if self._has(tree, path) else []
+            there = self._has(tree, path) if tree is None else self.git.exists(tree, path)   # 폴더가 링크면 있는지 모른다 — 폴더의 까닭은 따로 나온다
+            return ["막힘 파일을 읽지 못했다: %s — %s" % (path, why or "글을 읽지 못했다")] if there else []
         b = team_files.parse_blocked(text)
         if b.problems:
             return ["막힘 파일을 읽지 못했다: %s — %s" % (path, b.problems[0])]
@@ -614,7 +615,7 @@ def plan_merged(reader, block: dict, n: int) -> tuple:
         path = team.plan(job, n)
         if not git.exists(reader.main, path):
             if not git.absent(reader.main, path):
-                return None, "기본 브랜치의 %s 를 읽지 못했다" % path
+                return None, "기본 브랜치의 %s" % git.unread(reader.main, path)
             path = None
     if path is None:
         return None, None

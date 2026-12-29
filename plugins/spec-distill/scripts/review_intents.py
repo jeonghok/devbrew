@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from control_plane import clean
+from job_results import NOT_A_FILE
 from roadmap_model import DEFAULT_REF
 from roadmap_status import first_added, parse_fp_events
 from team_layout import LAYOUT_TEAM
@@ -169,9 +170,8 @@ def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False,
         if unknown:
             lines += [unknown, ""]
         rc, text, err = git_fn("show", "%s:%s" % (tree, path))
-        if team and git is not None:   # git show 는 링크면 가리키는 경로 글을 낸다
-            text = git.blob(tree, path)
-            rc, err = (0, "") if text is not None else (1, git.why(tree, path) or err)
+        if team and git is not None and git.blob(tree, path) is None:   # git show 는 링크면 경로 글을, 폴더면 목록을 낸다
+            rc, err = 1, git.why(tree, path) or err or NOT_A_FILE % path
         if rc:
             why = "읽지 못함 — %s" % (_one(err)[-160:] or "git show rc %d" % rc)
             warns.append("%s %s %s" % (eid, path, why))

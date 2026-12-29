@@ -99,6 +99,7 @@ PATH_FAULT_HEADS = (NOT_A_FILE_HEAD, job_results.LINK_UNREAD.split("%s")[0])   #
 DANGLING, LINKED = "가리키는 파일이 없는 링크", "심볼릭 링크라서 읽지 않았다"
 MISSING_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})   # 그 경로에 파일이 없다는 오류 — 그 밖은 있는지 모른다
 LINK_MODE, TREE_MODE = "120000", "040000"
+LINK_MAX = 4096   # 링크에 적히는 경로의 길이 한도(Linux 의 PATH_MAX, macOS 는 더 짧다)
 PATH_NOT_IN_TREE_RE = re.compile(r"^fatal: path '.*' (?:does not exist in|exists on disk, but not in) '", re.M)   # LC_ALL=C
 
 
@@ -161,7 +162,7 @@ class Git:
 
     def blob(self, rev: str, path: str):
         rc, out = self.run("cat-file", "blob", "%s:%s" % (rev, path))
-        if self.no_links and rc == 0 and not out.endswith("\n") and self.link(rev, path) != "":   # 줄바꿈으로 끝나는 글은 링크가 아니다 — git 을 더 부르지 않는다
+        if self.no_links and rc == 0 and len(out) < LINK_MAX and self.link(rev, path) != "":   # 더 긴 글은 링크가 아니다 — git 을 더 부르지 않는다
             return None
         return re.sub(r"\r\n?", "\n", out) if rc == 0 else None   # 게이트(작업 트리 읽기)와 같은 줄을 본다
 
@@ -810,6 +811,8 @@ def extra_branches(git: Git, main: str, rel: str, blocks: list):
     열린 브랜치에 기본 브랜치를 merge 하면(지휘 순환 걸음 6) 풀린다."""
     listed = {b["id"]: list(b["branches"]) for b in blocks if b["kind"] != "decision"}
     out, broken = {}, 0
+    git = copy.copy(git)
+    git.no_links = False   # 로드맵 사본은 과제 파일이 아니다 — 링크면 전처럼 깨진 사본으로 센다
     for tip in git.unmerged_tips(main):
         text = git.blob(tip, rel)
         if not text:

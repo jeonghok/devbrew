@@ -10,6 +10,7 @@
 # guards: plugins/spec-distill/scripts/team_rules.py
 # guards: plugins/spec-distill/scripts/review_intents.py
 # guards: plugins/spec-distill/scripts/lookout_epics.py
+# guards: plugins/spec-distill/scripts/user_words.py
 set -u
 [ "${1:-}" = "--emit-scanned" ] && exit 0   # 스크립트를 돌려 보는 테스트라 훑는 파일이 없다 — 위 선언은 테스트 고르기에 쓴다
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -65,6 +66,7 @@ ln -s folder "$W/$E1/way"; ln -s ./gone "$W/$E1/hop"; ln -s "$(printf './real.md
 for pair in "plain:nowhere.md" "up:../nowhere.md" "dot:./real.md" "back:way/../real.md" "chain:hop" "through:way/none.md" "tofolder:folder" "root:../../../../../../.." "out:../../../../../../../../x"; do
   ln -s "${pair#*:}" "$W/$E1/${pair%%:*}.md"
 done
+python3 -c 'import os, sys; os.symlink("real.md\n", sys.argv[1])' "$W/$E1/tail.md"   # $( ) 는 끝의 줄바꿈을 뗀다
 step "여러 모양의 링크"
 assert_eq "$(cd "$W" && python3 - "$S" "$E1" <<'PY'
 import sys
@@ -72,7 +74,7 @@ sys.path.insert(0, sys.argv[1])
 import roadmap_status as RS
 git, job = RS.Git("."), sys.argv[2] + "/"
 view = git.without_links()
-for name in "plain up dot back chain through tofolder root out line".split() + ["way/in", "way/none"]:
+for name in "plain up dot back chain through tofolder root out line tail".split() + ["way/in", "way/none"]:
     path = job + name + ".md"
     word = {RS.DANGLING: "없음", RS.LINKED: "링크", "": "까닭 없음"}[view.why("HEAD", path)]
     print(name, word, view.blob("HEAD", path), view.absent("HEAD", path))
@@ -90,6 +92,7 @@ tofolder 링크 None False
 root 링크 None False
 out 링크 None False
 line 링크 None False
+tail 없음 None False
 way/in 링크 None False
 way/none 링크 None False
 real - 글
@@ -102,6 +105,27 @@ mv "$W/$E3" "$W/$TM/jobs/real-E3"; ln -s real-E3 "$W/$E3"; step "과제 폴더�
 assert_eq "$(status "$T/s.json")" "3" "과제 폴더가 링크: 확인하지 못한 것이다"
 assert_contains "$(said "$T/s.json" E3)" "$E3/sources.md — $(why_of ok)" "과제 폴더가 링크: 까닭을 말한다"
 back "$MAIN"
+
+# ── 기본 브랜치 쪽만 링크 ──
+mv "$W/$E1" "$W/$TM/jobs/real-E1"; ln -s real-E1 "$W/$E1"; step "기본 브랜치의 과제 폴더가 링크"
+assert_eq "$(cd "$W" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
+import conductor_branch, roadmap_status, user_words
+print(user_words._team_approval(roadmap_status.Git("."), "main", {"id": "E1"}, conductor_branch.team_of(".", sys.argv[2]))[2])' "$S" "$RM" 2>&1)" \
+  "['$E1/INTENT.md 를 읽지 못했다 — $(why_of ok)']" "설계 상태: 과제 폴더가 링크면 승인이 없다고 하지 않고 까닭을 말한다"
+back "$MAIN"
+g checkout -q main; lnk "$E1/INTENT.md" ok; step "기본 브랜치의 INTENT.md 가 링크"
+g checkout -q -b feature/tm-e1; unlink "$W/$E1/INTENT.md"; mv "$W/$E1/real-INTENT.md" "$W/$E1/INTENT.md"; step "브랜치에서 파일로 바꿈"
+rcheck --job E1 --result "$R1" > /dev/null
+assert_contains "$(cat "$T/c.txt" "$T/c.err" 2>/dev/null)" "$E1/INTENT.md — $(why_of ok)" "지킬 파일: 견줄 판이 링크면 까닭을 말한다"
+g push -q origin --delete feature/tm-e1; g checkout -q main; back "$MAIN"; g branch -q -D feature/tm-e1
+
+# ── 다른 브랜치의 로드맵 사본이 링크 — 과제 파일이 아니라 전처럼 깨진 사본으로 센다 ──
+g checkout -q -b feature/other main; lnk "$RM" ok; step "로드맵 사본이 링크"; g checkout -q main
+assert_eq "$(cd "$W" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
+import roadmap_status as RS
+git = RS.Git(".")
+print([RS.extra_branches(g, "main", sys.argv[2], []) for g in (git, git.without_links())])' "$S" "$RM")" "[({}, 1), ({}, 1)]" "로드맵 사본이 링크: 깨진 사본으로 센다"
+g push -q origin --delete feature/other; g branch -q -D feature/other
 
 received_e1
 TIP="$(g rev-parse HEAD)"
@@ -119,6 +143,9 @@ for shape in ok dang loop flat away; do
   back "$HELD"
 done
 back "$TIP"
+lnk "$E1/results" ok; step "막힘 파일 없는 결과 폴더가 링크"; status "$T/s.json" > /dev/null
+assert_not_contains "$(said "$T/s.json" E1)" "막힘 파일" "결과 폴더가 링크: 있는지 모르는 막힘 파일을 말하지 않는다"
+back "$TIP"
 
 # ── 설계문서 · 계획의 글을 옮겨 싣는 자리 ──
 pack() { led review-pack --roadmap "$RM" --epic E3 --branch main --out "$T/pack$1" > /dev/null; cat "$T/pack$1/intents.md"; }
@@ -135,4 +162,7 @@ for shape in ok dang; do
   assert_contains "$(plan_seen)" "0 [('epic', 'E1', '계획을 읽지 못했다: $E1/plan-1.md — $(why_of "$shape")')]" "Lookout · $shape: 까닭을 말한다"
   back "$TIP"
 done
+rm "$W/$E1/design.md"; mkdir "$W/$E1/design.md"; echo x > "$W/$E1/design.md/x"; step "설계 자리가 폴더"
+assert_contains "$(pack folder)" "읽지 못함 — 파일이 아닌 경로다" "통합 리뷰 묶음 · 폴더: 까닭을 말한다"
+back "$TIP"
 finish

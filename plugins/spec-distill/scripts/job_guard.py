@@ -398,6 +398,12 @@ def _sides(versions, bases: list) -> list:
     return read if any(rec != read[0][1] for _b, rec in read) else read[:1]
 
 
+def _unread_at(git, what: str, rev: str, path: str) -> str:
+    """검사 불가 한 줄 — 그 판의 글을 링크라서 읽지 않았으면 까닭을 붙인다."""
+    why = git.why(rev, path)
+    return UNREAD % (what + (" — " + why if why else ""))
+
+
 def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, creator: Optional[str], start: list, out: Guard):
     """자기 과제 파일의 결정 기록을 §8.1 로 본다 — 갈라진 자리들 · 기본 브랜치 쪽 판 · 끝 판을 견준다. creator(과제
     파일을 처음 더한 커밋)는 기본 브랜치 쪽 판 모두에 그 파일이 없을 때만 갈라진 자리를 대신한다(그 기록이 start). 어겼으면
@@ -409,7 +415,7 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
         return   # 사유는 git.failures 에 있다 — guard 가 검사 불가로 옮긴다
     unread = next((b for b in bases if versions.at(b) is None and not git.absent(b, path)), None)
     if unread is not None:
-        out.unknown.append(UNREAD % ("기본 브랜치 쪽 판 %s 의 %s" % (_short(unread), path)))
+        out.unknown.append(_unread_at(git, "기본 브랜치 쪽 판 %s 의 %s" % (_short(unread), path), unread, path))
         return
     if any(versions.at(b) is not None for b in bases):
         creator = None   # 기본 브랜치 쪽 판 가운데 과제 파일이 있는 것이 있다 — 처음 더한 커밋을 기준으로 삼지 않는다
@@ -425,7 +431,7 @@ def _own_record(git, main: str, tip: str, versions, rows: list, parents: dict, c
             if got is not None:
                 forks[f] = got[1]
             elif not git.absent(f, path):
-                out.unknown.append(UNREAD % ("갈라진 자리 %s 의 %s" % (_short(f), path)))
+                out.unknown.append(_unread_at(git, "갈라진 자리 %s 의 %s" % (_short(f), path), f, path))
                 return
 
     def broke(commit: str, record: list, mains: list) -> Optional[tuple]:
@@ -492,8 +498,7 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
     start, creator = base, None
     if git.blob(base, path) is None:
         if not git.absent(base, path):
-            why = git.why(base, path)
-            out.unknown.append(UNREAD % ("기준 판 %s 의 %s" % (_short(base), path) + (" — " + why if why else "")))
+            out.unknown.append(_unread_at(git, "기준 판 %s 의 %s" % (_short(base), path), base, path))
             return
         roots = [c for c, names, ps in reversed(rows) if path in names and len(ps) < 2
                  and (not ps or git.absent(ps[0], path))]   # 오래된 것부터(조상이 늘 앞)
@@ -512,7 +517,7 @@ def _own_intent(git, main: str, tip: str, team, job: str, base: str, rows: list,
         if git.gone(tip, path):
             out.problems.append(INTENT_BROKEN % (path, "끝 판 — " + why if why else "끝 판에 없다", "그 변경을 되돌리는 커밋을 더한다"))
         else:
-            out.unknown.append(UNREAD % ("끝 판의 %s" % path + (" — " + why if why else "")))
+            out.unknown.append(_unread_at(git, "끝 판의 %s" % path, tip, path))
         return
     try:
         now = _split(text)
