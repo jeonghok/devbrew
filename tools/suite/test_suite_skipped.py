@@ -66,6 +66,17 @@ class SkippedTests(RepoMixin, unittest.TestCase):
         self.assertEqual((rc, [l for l in out.splitlines() if l.startswith("FAILED ")]),
                          (1, ["FAILED %s: %s" % (name, t) for t in ("bad", "real")]), out)
 
+    @unittest.skipUnless(NODE, "node 가 없다")
+    def test_aborted_node_test_is_listed_next_to_another_failure(self):
+        """node 는 AbortSignal 로 중단된 테스트를 failureType 줄 없이 낸다."""
+        name = "plugins/p/tests/n.test.mjs"
+        body = ('import test from "node:test";\n'
+                'test("abort", {signal: AbortSignal.timeout(20)}, async () => { await new Promise(r => setTimeout(r, 200)); });\n'
+                'test("real", () => { throw new Error("z"); });\n')
+        rc, out, _ = self.run_all(self.make_repo({name: body}))
+        self.assertEqual((rc, [l for l in out.splitlines() if l.startswith("FAILED ")]),
+                         (1, ["FAILED %s: %s" % (name, t) for t in ("abort", "real")]), out)
+
     def test_skip_list_that_cannot_be_read_fails(self):
         folder = os.path.join(self.tmp, "bin")
         os.makedirs(folder)
