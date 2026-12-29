@@ -327,6 +327,8 @@ PR 로 끝나지 않는 손일은 미처리로 세지 않고 PR 2 를 막지 않
 
 위에 적은 대로 고쳤을 때 나온 글은 네 자리 모두 지금 레포 루트에서 돌린 것과 같았다.
 
+구현 뒤 qg 리뷰가 같은 까닭으로 레포 밖에서 실패하는 테스트 둘을 더 찾아 PR 1 에서 함께 고쳤다(2026-12-29): `plugins/quality-gates/tests/test_agent_frontmatter_keys.sh`(인자가 없을 때의 기본 루트만 바꿨다) · `plugins/spec-distill/tests/test_no_write_matcher_hooks_repo.sh`.
+
 ## 있는 것 검토
 
 찾은 곳: 레포의 `shared/` · `tools/` · `plugins/`(2026-12-28). 바깥은 찾지 않았다. 있는 글과 테스트를 고치는 일이라 새로 들일 것이 없다.
