@@ -70,7 +70,7 @@ in_sec "$FIN" '### Step A — brief 작성' 'record_source.py" place' "끝맺음
 in_sec "$FIN" '### Step A — brief 작성' 'record-source: UNLOADABLE' "끝맺음: 싣지 못한 기록의 갈래가 있다"
 # 비밀값 확인 — 기록 갈래도 싣기 전에 첫 칸에 실릴 글(기록 전체)을 읽고, 가릴 때는 기록부터 가린다(보안 갈래 · 결정 기록 B11)
 sec "$FIN" '### Step A — brief 작성' | grep -F '**비밀값 확인 — 싣기 전에, 갈래를 가르기 전에.**' \
-  | grep -qF '`intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) `record_source.py place` 를 돌리기 전에 그 의도 맞추기 기록 전체를 읽는다 — `place` 가 기록 전문(질문 · 추천 · 넘김 · 메모 줄도)을 첫 칸에 싣기 때문이다. token · key · credential 로 보이는 값이 있으면 **싣지 않고 멈춘다**' \
+  | grep -qF '`intent_record:` 칸이 있으면(기록으로 시작한 컨텍스트 쌓기) `record_source.py place` 를 돌리기 전에 그 의도 맞추기 기록 전체를 읽는다 — `place` 가 기록 전문(요약 · 질문 · 추천 · 넘김 · 메모 줄도)을 첫 칸에 싣기 때문이다. token · key · credential 로 보이는 값이 있으면 **싣지 않고 멈춘다**' \
   && ok "끝맺음: 비밀값 확인 문단이 기록 갈래에서도 place 앞에 기록 전체(첫 칸에 실릴 글)를 읽는다" || no "끝맺음: 비밀값 확인 문단에 기록 갈래가 없다"
 sec "$FIN" '### Step A — brief 작성' | grep -F '「기록부터 가린다」 면' \
   | grep -qF '기록으로 시작한 일이면 의도 맞추기 기록 파일과 상태 파일의 `## 풀린 입력` 블록을 같은 표시로 가린 뒤 같은 것을 알린다. 그 뒤에 `place` 를 돌린다' \

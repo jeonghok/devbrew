@@ -87,7 +87,7 @@ framing_fails() {
   has "$sj" '`:` 뒤의 라벨은 공백 없이 글자 · 숫자 · `.` · `_` · `-` 로 64자까지다' || echo secret_label_form
   has "$sj" '가린 곳이 있으면 다음 글에서 몇 곳을 어떤 라벨로 가렸는지 알린다' || echo secret_report_line
   [ "$tok_rc" -eq 0 ] || echo secret_tokens
-  has "$sj" '모델이 쓰는 줄(질문 · 추천 · 넘김 · 메모)에 사용자의 말을 옮길 때도 가린 글로 옮긴다' || echo secret_author_lines
+  has "$sj" '모델이 쓰는 줄(요약 · 질문 · 추천 · 넘김 · 메모)에 사용자의 말을 옮길 때도 가린 글로 옮긴다' || echo secret_author_lines
   # 받은 답 블록 — 그 라운드에 사용자가 적은 글 전체를 질문별로 자르지 않고 싣는다(걸음 2 범위)
   { has "$s2j" '`받은 답:` 블록에는 그 라운드에 사용자가 적은 글 전체를 싣는다' && has "$s2j" '질문별로 잘라 옮기지 않는다'; } || echo typed_append
 }
@@ -141,7 +141,7 @@ mutate "$SK" "$T/sk11.md" '가린 값 자체는 보이지 않는다' '가린 값
 mutate "$SK" "$T/sk3.md" '기록에 들어가는 길은 둘이다' '기록에 들어가는 길은 하나다' && expect_fail_sk 'secret_path:사용자의 말이 기록에 들어가는 길은 둘이다' "$T/sk3.md" || no "변이 준비 실패: secret_path(문장)"
 mutate "$SK" "$T/sk8.md" '`받은 답:` 블록. 어느 길이든' '어느 길이든' && expect_fail_sk 'secret_path:`받은 답:` 블록' "$T/sk8.md" || no "변이 준비 실패: secret_path(받은 답)"
 mutate "$SK" "$T/sk9.md" '몇 곳을 어떤 라벨로 가렸는지 알린다' '가렸다고 알린다' && expect_fail_sk secret_report_line "$T/sk9.md" || no "변이 준비 실패: secret_report_line"
-mutate "$SK" "$T/sk15.md" '모델이 쓰는 줄(질문 · 추천 · 넘김 · 메모)에' '모델이 쓰는 줄에' && expect_fail_sk secret_author_lines "$T/sk15.md" || no "변이 준비 실패: secret_author_lines"
+mutate "$SK" "$T/sk15.md" '모델이 쓰는 줄(요약 · 질문 · 추천 · 넘김 · 메모)에' '모델이 쓰는 줄에' && expect_fail_sk secret_author_lines "$T/sk15.md" || no "변이 준비 실패: secret_author_lines"
 mutate "$SK" "$T/sk4.md" ' 질문별로 잘라 옮기지 않는다.' '' && expect_fail_sk typed_append "$T/sk4.md" || no "변이 준비 실패: typed_append"
 # 범위 대조 — 받은 답 문장을 걸음 2 밖(걸음 4 머리)으로 옮기면 파일에는 있어도 typed_append 로 실패한다
 # (옮길 제목을 못 찾거나 사본을 못 만들면 삭제만 한 변이(sk4)와 같아지므로 「변이 준비 실패」 로 낸다)

@@ -347,6 +347,7 @@ class Statements(unittest.TestCase):
                 self.assertEqual({r.mark for r in rows}, {M.WHO_UNKNOWN})
                 self.assertIn("스킬이 너무 크다", [r.text for r in rows])
                 self.assertEqual(len(problems), 1)
+                self.assertIn("## 요약", problems[0])
 
     def test_intent_record_without_answer_block(self):
         text = record([("질문1", "추천 수락")], "yes").replace("받은 답:\n~~~\nyes\n~~~\n", "")

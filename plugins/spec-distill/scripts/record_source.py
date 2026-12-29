@@ -59,8 +59,9 @@ RECORD_NONE = "없음"
 FIRST_LABEL = "최초 요청"
 READ_NOTE = ("> **첫 칸 읽는 법** — 첫 칸은 의도 맞추기 기록 전문이다. "
              "그 안의 「원문」 절과 라운드마다의 「받은 답」 블록만 사용자의 말이고, "
-             "그 밖의 줄(질문 · 추천 · 넘김 · 메모)은 모델의 글이다. "
+             "그 밖의 줄(요약 · 질문 · 추천 · 넘김 · 메모)은 모델의 글이다. "
              "추천 수락은 사용자가 고른 모델 문장이다.")
+NOTE_HEAD = READ_NOTE.partition(" — ")[0]   # 앞 판이 남긴 줄도 이 머리로 알아본다
 
 R_STATE_UNREADABLE = "상태 파일을 읽지 못했다 — %s"
 R_UNSAFE = "상태 파일의 기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
@@ -230,7 +231,7 @@ def problem_lines(text: str, found: "list[tuple[int, str]]") -> "list[str]":
 
 
 def with_note(brief_text: str) -> str:
-    """S1 앵커 줄 바로 위에 `READ_NOTE` 한 줄. 이미 있으면 그대로."""
+    """S1 앵커 줄 바로 위에 `READ_NOTE` 한 줄. 이미 있으면 그대로, 앞 판의 글이면 지금 글로 바꾼다."""
     sp = section6.span(brief_text)
     s1 = None
     if sp is not None:
@@ -241,7 +242,8 @@ def with_note(brief_text: str) -> str:
     lines = brief_body.split_lines(brief_text[sp[1]:sp[2]])
     if s1 >= 2 and lines[s1 - 2] == READ_NOTE:
         return brief_text
-    new_body = "\n".join(lines[:s1 - 1] + [READ_NOTE] + lines[s1 - 1:])
+    noted = s1 >= 2 and lines[s1 - 2].startswith(NOTE_HEAD)
+    new_body = "\n".join(lines[:s1 - 1 - noted] + [READ_NOTE] + lines[s1 - 1:])
     return brief_text[:sp[1]] + new_body + brief_text[sp[2]:]
 
 
