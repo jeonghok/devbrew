@@ -1,5 +1,16 @@
 # Changelog
 
+## [13.33.3] — 2026-12-29
+
+### Changed
+- 설명 글과 주석을 지금 동작에 맞췄다 — 컨텍스트 쌓기의 끝내기 안내가 나눈 일에서도 「커밋 입력 부재」 줄이 나오면 결과물 경로를 다시 채워 커밋을 다시 돌리라고 한다. 문서 리뷰어 `doc-critic` 의 설명, `seed_review_log.py` · `hook_common.py` 와 링크로 함께 싣는 `adjudication.py` · `docreview_anchor.py` · `docreview_state.py` 의 주석도 고쳤다. 스크립트의 동작은 그대로다.
+
+### Removed
+- 쓰는 곳이 없는 상수를 지웠다 — `check_brief.py` 의 `RESOLVED_RE`. 결과물 검사의 동작은 그대로다.
+
+### Fixed
+- 끄기 변수 표를 읽지 못했을 때 진입 skill 이 「끄던 변수가 켜져 있다」 고 단정해 묻던 질문을, 켜 둔 끄기 변수가 있는지 「확인하지 못했다」 는 질문으로 바꿨다. `/spec-distill:spec-review` 는 이 질문에서 멈출 때도 리뷰 없이 끝났을 때 할 일을 알리는 복귀 문장을 낸다.
+
 ## [13.33.2] — 2026-12-29
 
 ### Changed

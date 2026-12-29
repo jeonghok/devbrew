@@ -21,6 +21,7 @@
 # 스캔 목록 밖만 가리키는 글롭을 추가하면 방향 B 가 FAIL 한다. `--emit-scanned`
 # 는 그와 별개로 실제로 여는 다섯 경로만 낸다.
 set -u
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   cat <<'SCANNED'
@@ -33,7 +34,7 @@ SCANNED
   exit 0
 fi
 S="plugins/quality-gates/scripts/synthesize_artifact_findings.py"
-. "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. shared/tests/assert.sh
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
 
 # --- key phase: within-round dedup (critic + codex same anchor/category/summary -> 1) ---

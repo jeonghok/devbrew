@@ -2,7 +2,7 @@
 # quality-gates 훅 표면 락 — 훅은 압축 직후 알림(SessionStart · compact) 하나뿐이다. 그것 하나와 plugin.json
 # "hooks" 키의 부재가 옛 A1·A2(쓰기 도구에 발화하는 PostToolUse 항목 없음)를 함의한다.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에서 돈다
 FAIL=0
 ok()  { echo "  ✓ $1"; }
 no()  { echo "  ✗ $1"; FAIL=1; }
