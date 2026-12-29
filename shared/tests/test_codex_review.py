@@ -15,6 +15,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -740,6 +741,14 @@ class Start(StartBase):
         self.assertTrue(Path(r.state["record"]).is_file())
         self.assertFalse(self.out.exists())
 
+    def test_a_warning_from_a_copy_that_was_made_is_told(self):
+        self.assertNotIn("주인 기록", self.start().err)
+        lock = self.put(self.repo / ".git/config.lock", "")   # 주인 기록은 레포 설정에 적는다
+        r = self.start()
+        lock.unlink()
+        self.assertEqual((r.code, r.last.split()[1]), (0, "STARTED"), r.err)
+        self.assertIn("주인 기록을", r.err)
+
     def test_inherited_git_dir_does_not_hide_the_top_folder(self):
         # GIT_DIR 만 켜져 있으면 git 은 지금 폴더를 맨 위라고 한다. 진짜 맨 위의 비밀도 막아야 한다
         linked = self.top / "linked"
@@ -1109,7 +1118,7 @@ class Start(StartBase):
                 self.put(self.out, self.STALE)
                 self.assert_failed(self.start(**changes), reason, code)
         with mock.patch.object(self, "out", self.put(self.top / "findings.yaml", self.STALE)):
-            self.assert_failed(self.start(**{"run-dir": self.prompt}), "unexpected_error")
+            self.assert_failed(self.start(**{"run-dir": self.prompt}), "run_dir_unreadable")
         spec = load(REPO / "plugins/spec-distill/scripts/codex_review.py", "codex_review_sd")
         with mock.patch.object(self, "cr", spec), mock.patch.dict(os.environ, {"DEVBREW_SPEC_DISTILL_DISABLE_CODEX": "1"}):
             self.put(self.out, self.STALE)
@@ -1295,6 +1304,16 @@ class Leftovers(StartBase):
         self.assertTrue(old["closed"])
         new = r.state["run_id"]
         self.assertEqual(self.left(), sorted(["codex-review-%s.window" % new, "devbrew-codex-" + new, "qg-codex-sess-123-" + new]))
+
+    def test_closing_another_sessions_window_is_told(self):
+        mine = self.start().state
+        r = self.start()
+        self.assertNotIn(mine["window"], r.err)   # 같은 세션의 앞 라운드다
+        theirs = r.state
+        r = self.start(session="other-5678")
+        self.assertEqual(r.code, 0, r.err)
+        self.assertIn(theirs["window"], r.err)
+        self.assertNotIn(theirs["window"] + ".window", self.left())
 
     def test_a_window_that_does_not_end_keeps_the_copy(self):
         first = self.start().state
@@ -1597,6 +1616,44 @@ class Turns(StartBase):
 
 
 class Wait(Turns):
+    def test_a_folder_that_cannot_be_looked_into_is_not_an_empty_one(self):
+        self.out = self.run_dir.parent / "findings.yaml"
+        real = self.run_dir
+        self.addCleanup(real.chmod, 0o755)
+        real.chmod(0)
+        for call in (self.wait, self.start):
+            r = call()
+            self.assertEqual((r.code, r.last), (1, "codex-review: FAILED run_dir_unreadable"), r.err)
+        self.assertEqual(len(self.hc_calls("run")), 1)
+        real.chmod(0o400)   # 이름은 보이는데 파일을 볼 수 없다
+        self.assertEqual(self.wait().last, "codex-review: FAILED state_unreadable")
+        real.chmod(0o755)
+        self.run_dir = self.top / "repo/.claude/quality-gates/new/codex"   # 아직 없는 폴더
+        self.out = self.run_dir / "findings.yaml"
+        self.fake_codex()
+        self.assertEqual(self.wait().last, "codex-review: FAILED no_run")
+        with mock.patch.dict(os.environ, {"FAKE_RUN_DIR": str(self.run_dir)}):
+            r = self.start()
+        self.assertEqual((r.code, r.last.split()[1]), (0, "STARTED"), r.err)
+
+    def test_a_pipe_in_the_place_of_a_state_file_does_not_hang(self):
+        class Hung(BaseException):   # `wait` 가 삼키는 오류와 겹치지 않는다
+            pass
+
+        def hung(*_):
+            raise Hung("10초 안에 끝나지 않았다")
+        old = signal.signal(signal.SIGALRM, hung)
+        self.addCleanup(signal.signal, signal.SIGALRM, old)
+        self.addCleanup(signal.alarm, 0)
+        os.mkfifo(str(self.run_dir / "run-0a1b2c3d.json"))
+        (self.run_dir / "run-1a1b2c3d.json").symlink_to(self.put(self.top / "elsewhere.json", "{}"))   # 보통 파일을 가리키는 링크도 우리 것이 아니다
+        self.add(self.begin("a"), self.answer("a", "답"))
+        signal.alarm(10)
+        self.assert_done("답")   # 옆의 보통 상태 파일은 읽는다
+        (self.run_dir / ("run-%s.json" % self.first["run_id"])).unlink()
+        signal.alarm(10)
+        self.assertEqual(self.wait().last, "codex-review: FAILED no_run")
+
     def assert_done(self, *answers):
         """판결이 한 줄로 나오고, 원문 파일에 답이 차례대로 그대로 있다."""
         r = self.wait()
