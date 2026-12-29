@@ -519,6 +519,10 @@ PR 은 둘이고 로드맵의 E1 에 브랜치 둘을 적는다. 로드맵 도�
 - 계획 검토 · 2026-12-29 · 안쪽까지 그려 볼 모듈과 두 세션 견줌의 모듈 — 「quality-gates (Recommended)」
 - 계획 검토 · 2026-12-29 · 설계에서 빠뜨린 `## 테스트할 자리` 를 계획의 표대로 — 「이대로 (Recommended)」
 - 리더가 정한 것 · 2026-12-29 · 점선의 값, 모듈을 파일 둘로 나누는 것, 로드맵 경로 예약에 `docs/plugin-authoring.md` 를 더하는 것은 계획대로 둔다. 실제 세션 시험은 `acceptEdits` 가 아니라 `auto` 권한 모드로 돌린다 — `acceptEdits` 에서는 허용 규칙을 붙여도 `.claude/rules/` 에 쓰기가 거절됐고, `auto` 에서는 두 모델 모두 썼다. 실행 방식은 계획이 권한 Native 다.
+- 구현 중 물음 · 2026-12-29 · devbrew 지도의 상자 묶음 — 「그대로 (Recommended)」
+- 구현 중 물음 · 2026-12-29 · Lookout 의 자리 — 「spec-distill 안에 둔다 (Recommended)」
+- 구현 중 물음 · 2026-12-29 · 바꾸기 전에 묻는 결정 셋 — 「이 셋으로 (Recommended)」
+- 구현 중 물음 · 2026-12-29 · 「devbrew 전체에 herdr 가 필수」 를 규칙에 — 「적는다 (Recommended)」
 
 ## 결정 기록
 
@@ -588,3 +592,29 @@ PR 은 둘이고 로드맵의 E1 에 브랜치 둘을 적는다. 로드맵 도�
 | 공용 목록 읽기가 화살표 문장 뒤에 붙은 상자를 말없이 놓친다(`a["x"] --> b["y"] c["z"]`) | 지도에서는 좁은 문법이 먼저 막는다. 「같음」 으로 새지 않고 까닭이 엉뚱한 「다름」 이 나온다. 이 함수로 다른 문서를 읽을 artifact-dashboard 로드맵의 E3 에 닿는다 | 없음 |
 | 맞게 도는 확인 가운데 테스트가 없는 곳이 있다(같은 id 의 상자 둘, `modules/<id>.md` 의 그림 자리 등) | 지금 동작은 직접 돌려 확인했다. 앞으로 고장 나도 테스트가 잡지 못한다 | 없음 |
 | 굵기를 `0.0` 으로 적은 선을 보이는 선으로 읽는다 | 그리는 쪽이 쓰지 않는 꼴이다 | 없음 |
+
+## 판정
+
+### docs/superpowers/plans/2026-12-29-north-star-plugin.md
+
+- Task 2: Ruling: 계획은 변이마다 subprocess 로 부르라 하나 docs/testing.md 는 확인마다 프로세스를 띄우지 말라 한다 — main(argv) 를 같은 프로세스에서 부르고 명령줄은 한 번만 띄운다 — 틀리면 명령줄에서만 나는 고장을 표가 못 잡는다(한 번은 잡는다)
+- Task 2: Ruling: 계획 Task 9 의 `modules/quality-gates.md` 는 설계 §2 의 id 문법(영문 소문자·숫자·밑줄)과 맞지 않는다 — 설계를 따라 id 와 파일 이름을 `quality_gates` 로 한다 — 틀리면 파일 이름만 바꾸면 된다
+- Task 3: Ruling: 양쪽 화살표·화살촉 없는 선도 read_listing 에서 CAUSE_LISTING 으로 낸다(계획에 없음) — Link 가 방향 하나만 담아, 받으면 방향이 틀린 그림이 「같음」 이 될 수 있다 — 틀리면 E3 이 그런 선을 못 쓴다
+- Task 3: Ruling: 추출기가 rc 2 와 `mermaid_extract: ` 로 거절한 것은 CAUSE_LISTING, 그 밖의 실패는 CAUSE_TOOL — 앞의 것은 글이 틀린 것이다 — 틀리면 까닭이 잘못 적힌다
+- Task 3: Ruling: 추출기와 우리 문법이 다르게 읽은 경우의 「견주지 못함」 시험은 그림 표본이 생기는 Task 4 에 둔다(그림이 없으면 값이 「그림 없음」 이다)
+- Task 4: Ruling: marker-end 가 없는 id 를 가리키면 「다름」(계획에 없음) — 화살촉이 실제로 보이지 않는다 — 틀리면 바깥에 둔 marker 를 쓰는 그림이 거절된다
+- Task 4: Ruling: 묶음을 감싼 요소의 style 은 모양·보임을 정할 때만 「견주지 못함」 — max-width 같은 것까지 막으면 멀쩡한 그림이 거절된다 — 틀리면 목록에 없는 CSS 속성이 새어 간다
+- Task 6: Ruling: 테스트 도우미 shared/tests/diagram_tools.py 는 import 문 대신 importlib 로 부른다 — test_copy_of_contract.sh 가 import 되는 shared/*.py 를 배포할 모듈로 센다. 락에서 shared/tests 를 빼면 플러그인이 테스트 도우미를 가져다 쓰는 실수를 못 잡는다 — 틀리면 도우미의 소비자가 락에 안 보인다(지금은 테스트뿐이라 배포에 영향 없음)
+- Task 6: Ruling: test_switch_tables.sh 는 plugins 를 이미 폴더 글롭으로 레포에서 찾고 있어 git ls-files 로 바꾸지 않았다 — 결과가 같다 — 틀리면 추적하지 않은 링크도 센다
+- Task 10: Ruling: 장면 16 은 처음 장면이 미리 알린 뒤라 다시 알리지 않았다 — 미리 알릴 틈이 없는 장면으로 바꿔 다시 봤다 — 틀리면 옮긴 폴더에서 빠진 결정을 다시 알리지 않는 경우가 남는다
+- Task 10: Ruling: 장면 7 은 north-star 와 diagram-design 을 함께 끈 조건으로 판정했다 — diagram-design 만 있어도 그림을 고칠 수 있어 「없으면」 의 조건이 아니다 — 틀려도 비용이 작다
+- Task 11: Ruling: 셋째 세션이 다시 그린 안쪽 지도를 devbrew 의 지도로 들였다(c086a4fc4, 계획에 없음) — 이전 판의 스택 셋과 판정 순서가 코드와 달랐다 — 틀리면 그 커밋만 되돌린다
+- Final: Ruling: 연결 글이 그림 밖으로 나간 것도 「다름」, viewBox 를 읽지 못하면 「견주지 못함」 으로 낸다(리뷰는 상자만 짚었다) — 같은 까닭으로 안 보이는 글이다 — 틀리면 viewBox 없는 그림이 거절된다(diagram-design 은 늘 적는다)
+- Final: Ruling: 흰 글자 · 크기 0 글자 · 덮는 사각형 · 뒤집힌 화살촉 · 끊긴 path · pathLength 는 「같음」 으로 둔다 — 그리다가 저절로 생길 일이 적고 막으면 검사가 그림 그리기를 다시 만든다 — 틀리면 일부러 만든 틀린 그림이 지나간다
+- Final: Ruling: marker 없이 그린 화살표 · path 로 그린 상자 · 범례에 넣은 상자와 뜻이 바뀐 범례는 보지 않는다 — 설계가 화살촉 있는 선과 테두리 rect 만 세고 map-format.md 대로 그리면 나오지 않는다 — 틀리면 그런 꼴로 더 그린 것이 지나간다
+- Final: Ruling: plugin validate 의 README 설치 줄 알림은 두고 간다 — 다른 플러그인 셋도 같고 통과한다 — 틀려도 비용이 작다
+
+## 구현 대조 — docs/superpowers/plans/2026-12-29-north-star-plugin.md
+
+- 구현 대조: 구현 대조: 경고 4개 — 보고에 없는 AC 0개 · 미룸 표에 없는 미룸/빠짐 0개 · 받는 곳 없는 미룸 4개 · 받는 곳 검사 불가 0개 · 빠짐 0개 (--acs 로 고른 것 · 뺀 AC 1개)
+- 보고: AC 19개 중 구현됨 19 · 미룸 0 · 빠짐 0
