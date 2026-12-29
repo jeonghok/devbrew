@@ -108,7 +108,7 @@ class Ledger:
         """그 축의 주(主) 판정자가 죽었다 — `blocks()` 의 셋째 조건.
 
         보조(모델 다양성) 손실은 여기 안 든다 — 그것은 `report()["degraded"]` 가
-        공시하고 차단하지 않는다(헌장).
+        공시하고 차단하지 않는다.
         """
         return any(primary for (_n, _w, primary) in self._sources_failed)
 

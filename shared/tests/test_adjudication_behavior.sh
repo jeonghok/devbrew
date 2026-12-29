@@ -174,7 +174,7 @@ out="$(run 'from adjudication import Ledger
 L = Ledger(items="open"); L.source_failed("codex", "미설치", primary=False)
 print(L.items_unaccounted(), L.primary_source_failed(), L.blocks(), L.report()["degraded"])')"
 assert_eq "$out" "False False False True" \
-  "보조 실패는 두 accessor 다 거짓이고 blocks 도 아니다 — degraded 만 참 (헌장)"
+  "보조 실패는 두 accessor 다 거짓이고 blocks 도 아니다 — degraded 만 참"
 
 # 동치 — 여덟(h,u,p) 조합 전수를, 코드 밖에서 손으로 적은 **독립** 진리표와 대조한다.
 # 이전 판은 `blocks() != (items_unaccounted() or primary_source_failed())` 로 뒤쪽을

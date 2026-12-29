@@ -221,8 +221,7 @@ fi
 
 # --- IB : 주입 경계 — 엔진 사본 전부의 **본문**에 규칙이 있다 ------------
 # 대상은 이 플러그인의 agents/ 에서 도출한다 — 머리에 `# copy-of: shared/docreview/agents/` 마커를 단
-# 엔진 사본 전부(새 엔진 사본도 자동으로 대상). shared/ 는 읽지 않는다: 이 락은 배포
-# 단위(plugins/spec-distill)만으로 돌아야 한다. 정본 쪽 ∀ 는
+# 엔진 사본 전부(새 엔진 사본도 자동으로 대상). 정본 쪽 ∀ 는
 # shared/tests/test_docreview_agents.sh 가, 사본이 정본과 같은지는 test_copy_of_contract.sh 가 잰다.
 # 문구는 frontmatter 를 뺀 본문에서만 찾는다: description 이 같은 문구를 담아도 본문 규칙을 지우면
 # RED 다. 본문 추출이 살아 있다는 양의 짝은 H1 헤딩의 존재다. 하한 3 = 엔진 사본 셋.

@@ -3,8 +3,8 @@
 
 snapshot(헤딩 파싱 → 섹션 앵커·해시) · diff(두 스냅샷의 헤딩 단위 변경, 얼림 예외 제외) ·
 protected(앵커의 보호·불변·fix 허용 여부) · refs(그 앵커를 인용하는 섹션) · check-intent(패치 의도).
-`diff` · `protected` · `refs` 하위 명령은 테스트만 부른다 — 엔진은 그 뒤의 함수(`diff_snapshots` ·
-`classify_anchor` · `refs_of`)를 직접 부른다.
+`snapshot` · `diff` · `protected` · `refs` 하위 명령은 테스트만 부른다 — 엔진은 그 뒤의 함수(`parse_sections` ·
+`diff_snapshots` · `classify_anchor` · `refs_of`)를 직접 부른다.
 
 파싱 규칙: ATX 헤딩만(setext 없음) · 코드 펜스 안 무시 · frontmatter 건너뜀 · 앵커는 GitHub slug ·
 섹션은 그 헤딩부터 다음 헤딩(레벨 무관) 직전까지(평면) · 해시는 우측 공백 제거 본문의 sha1 앞 12자.
