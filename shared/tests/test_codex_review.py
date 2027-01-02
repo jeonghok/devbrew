@@ -1378,14 +1378,25 @@ class Leftovers(StartBase):
         self.assertEqual(left.count(young["run_id"]), 3)
 
     def test_a_folder_that_cannot_be_read_is_told_and_passed_over(self):
-        _, hidden = self.other("session-a")
-        old, path = self.other("session-b")
-        hidden.parent.chmod(0)
-        self.addCleanup(hidden.parent.chmod, 0o755)
+        for level, name in ((0, "session-a"), (1, "session-c")):     # 실행 폴더를 못 읽는 것 · 그 위의 세션 폴더를 못 보는 것
+            with self.subTest(level=level):
+                _, hidden = self.other(name)
+                old, path = self.other("session-b%d" % level)
+                hidden.parents[level].chmod(0)
+                try:
+                    r = self.start()
+                finally:
+                    hidden.parents[level].chmod(0o755)
+                self.assertEqual(r.code, 0, r.err)
+                self.assertIn(str(hidden.parent), r.err)
+                self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])     # 읽지 못한 폴더가 다른 것을 막지 않는다
+
+    def test_an_old_run_of_the_same_session_is_not_called_anothers(self):
+        old, path = self.other("doc-aaaaaaa", session_id="sess-1234")
         r = self.start()
         self.assertEqual(r.code, 0, r.err)
-        self.assertIn(str(hidden.parent), r.err)
-        self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])     # 읽지 못한 폴더가 다른 것을 막지 않는다
+        self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["closed"])
+        self.assertNotIn(old["window"], r.err)
 
     def test_leftovers_of_a_document_review_are_closed(self):
         # 문서 리뷰의 상태 폴더는 문서마다 하나다. 이름은 엔진이 정하고 점이 들 수 있다

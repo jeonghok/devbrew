@@ -19,7 +19,6 @@ import datetime
 import errno
 import fcntl
 import functools
-import glob
 import json
 import os
 import re
@@ -970,13 +969,20 @@ def _close_leftovers(run_dir: Path, session: str) -> bool:
     다른 세션의 것은 하루가 넘었을 때만 닫고, 닫았거나 닫지 못하면 알리고 넘어간다."""
     if not _close_all(run_dir, False, mine=session):
         return False
-    old = []
-    for folder in run_dir.parent.parent.glob("*/" + glob.escape(run_dir.name)):
-        if folder == run_dir or folder.is_symlink() or not _session_shaped(folder.parent):
-            continue
+    old, sessions = [], run_dir.parent.parent
+    try:
+        parents = sorted(sessions.iterdir())   # glob 은 볼 수 없는 폴더를 말없이 뺀다
+    except FileNotFoundError:
+        parents = []
+    except OSError as exc:
+        say("다른 세션의 실행 폴더를 찾지 못했다 — %r: %s" % (str(sessions), exc.strerror))
+        parents = []
+    for parent in parents:
+        folder = parent / run_dir.name
         try:
-            _check_run_dir(folder)
-        except Stop as exc:
+            if folder == run_dir or not _session_shaped(parent) or not parent.is_dir() or folder.is_symlink() or not _check_run_dir(folder):
+                continue
+        except (Stop, OSError) as exc:
             say("다른 세션이 남긴 실행을 읽지 못했다 — %s" % exc)
             continue
         for path in _open_states(folder):
@@ -991,9 +997,10 @@ def _close_leftovers(run_dir: Path, session: str) -> bool:
         _mark_try(run)
         try:
             close_run(run, True)
-            say("다른 세션이 띄운 창을 닫았다: " + run.window)
+            if run.session_id != session:   # 문서 리뷰의 실행 폴더는 문서마다 하나라 이 세션의 것도 여기 있다
+                say("다른 세션이 띄운 창을 닫았다: " + run.window)
         except (Stop, OSError) as exc:
-            say("다른 세션이 남긴 실행을 치우지 못했다 — %r: %s" % (str(_state_path(run)), exc))
+            say("앞서 남은 실행을 치우지 못했다 — %r: %s" % (str(_state_path(run)), exc))
             if _reason(exc) not in ("window_alive", "hc_missing"):   # 바로 실패한 것이다 — 늘 못 치우는 하나가 뒤의 것까지 남기지 않게 한다
                 continue
             if old[i + 1:]:   # 끝나지 않는 창은 하나에 10초쯤 든다. 부른 쪽의 시간을 다 쓰지 않게 멈춘다

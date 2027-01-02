@@ -610,7 +610,7 @@ unittest_probe() {
           IN_R[i]=""
         fi
       done
-    done <<< "$dirs"
+    done < <(printf '%s' "$dirs")   # `<<<` 는 임시 파일을 쓴다 — 아래 units 를 읽는 자리와 같다
     rm -f "$res"
   fi
   for ((i = 0; i < n_in; i++)); do [[ "${IN_R[i]}" == "?" ]] && IN_R[i]=""; done
