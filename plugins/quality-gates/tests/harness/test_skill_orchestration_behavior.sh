@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/*/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/.claude-plugin/plugin.json plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/references/recritic-code-profile.md plugins/quality-gates/tests/lib/reconstruct-skill.sh
+# guards: plugins/quality-gates/skills/*/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/.claude-plugin/plugin.json plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/references/recritic-code-profile.md plugins/quality-gates/tests/lib/reconstruct-skill.sh
 # test_skill_orchestration_behavior.sh — protocol-shape test for SKILL.md.
 #
 # 위 `# guards:` 는 이 파일이 실제로 여는 것에서 도출했다 — quality-pipeline/SKILL.md 는
@@ -7,7 +7,7 @@
 # skill 의 SKILL.md 도 함께 잡힌다 — 아래 major-버전 대조가 그 전량을 읽는다),
 # references/differential-test.md 는 reconstruct-skill.sh 가 SKILL.md 포인터 자리에 되접어
 # 넣는 그 파일, plugin.json 은 major 판독 대상, security-reviewer.md 는 verifier-writable
-# 페르소나 검사 대상, code-recritic.md 는 읽기 셋 tools 포스처 검사 대상,
+# 페르소나 검사 대상,
 # references/recritic-code-profile.md 는 재비판 프로필의 verifier-writable 검사 대상이다.
 # tests/lib/reconstruct-skill.sh 도 코퍼스다 — 이 락의 모든 단언이 읽는 문서(`$SKILL_MD`)를
 # 만드는 라이브러리라, 그 파일만 고쳐도(예: 스플라이스 헤딩 매칭이 깨져도) 이 락이 후보에
@@ -34,7 +34,6 @@ if [ "${1:-}" = "--emit-scanned" ]; then
     "$_SOB_REL/skills/quality-pipeline/references/differential-test.md" \
     "$_SOB_REL/.claude-plugin/plugin.json" \
     "$_SOB_REL/agents/security-reviewer.md" \
-    "$_SOB_REL/agents/code-recritic.md" \
     "$_SOB_REL/references/recritic-code-profile.md" \
     "$_SOB_REL/tests/lib/reconstruct-skill.sh"
   find "$_SOB_QG_ROOT/skills" -maxdepth 2 -name 'SKILL.md' | sort | while IFS= read -r _sob_f; do
@@ -206,15 +205,6 @@ else
   echo "FAIL: re-critic code profile missing the verifier-writable-artifact check"
   fail=$((fail + 1))
 fi
-# code-recritic is qg's own re-critic persona — this re-checks the read-only tools
-# posture this SKILL's prose claims for it.
-if grep -qE '^tools:[[:space:]]*Read,[[:space:]]*Grep,[[:space:]]*Glob$' "$AGENTS_DIR/code-recritic.md"; then
-  echo "PASS: code-recritic persona keeps read-only tools posture (Read, Grep, Glob)"
-else
-  echo "FAIL: code-recritic persona tools posture changed from Read, Grep, Glob"
-  fail=$((fail + 1))
-fi
-
 # --- Step 3.5 재비판 dispatch protocol-shape ---
 # recritic-code-profile.md must appear within 30 lines BEFORE the code-recritic
 # dispatch line (the Step 3.5 `cat .../recritic-code-profile.md` fence sits

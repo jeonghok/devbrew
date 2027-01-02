@@ -71,9 +71,8 @@ advisory(`[spec-distill] brief 리뷰 degrade 원장 기록 불가 (<reason>) �
 전부 dispatch 직전에 확인하고 캐시하지 않는다. 발화한 스위치는 `## degrade 채널` 로 공시한다.
 
 - `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` → codex 만 끈다(`codex_review.py start` 가 읽는다). 탐지·재비판은 그대로.
-- `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` → 이 자리의 웹 둘에 걸린다 — `## dispatch 블록 둘` 의 선택 펜스가 탐지
-  dispatch 대상으로 웹 도구가 없는 `spec-distill:doc-critic` 을 지명하고(dispatch 는 지명된 블록을 따른다 — 그
-  선택을 강제하는 훅은 없다), `codex_review.py start` 가 codex 의 웹 검색을 끈다(`## 절차` 의 「웹」).
+- `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` → 이 자리의 웹 셋에 걸린다 — `## dispatch 블록 둘` 의 선택 펜스가 탐지
+  리뷰어 `doc-critic` 의 `web` 칸에 실을 값을 `off` 로 내고(그 값을 싣게 강제하는 훅은 없다 — 리뷰어도 이 변수를 스스로 본다), 재비판자 `doc-recritic` 이 스스로 보고 웹을 쓰지 않고, `codex_review.py start` 가 codex 의 웹 검색을 끈다(`## 절차` 의 「웹」).
 
 record 의 필드는 `component` · `affected_axis` · `verification_status` · `reason` 넷이고(이 문서의
 `a` / `b` / `c` 표기가 앞의 셋이다), 종료 코드를 그 자리에서 잡아 실패하면 두 번째 채널 — Bash 도구는
@@ -449,14 +448,13 @@ fi
 마지막 창은 Step B 의 답을 받은 뒤 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/finishing.md` 의 「codex 창 닫기」 펜스가 닫는다. Step B 로
 돌아가지 않고 멈추면 여기서 그 펜스를 돈다 — 게이트의 답을 받고 멈춘 것이면 그대로, 답 없이 멈춘 것이면 `close` 에 `--now` 를 붙인다.
 
-**웹 — 프로필의 `web` 은 Claude 쪽에만 걸린다.** Claude 쪽은 탐지 리뷰어다. 프로필이 웹을
-허용하면 `## dispatch 블록 둘` 의 선택 펜스가 웹 도구(`WebSearch`·`WebFetch`)를 가진 `spec-distill:doc-critic-web`
-을 고르고, 그 리뷰어가 층 1(방향)의 외부 근거를 URL 로 인용한다. 재비판자 `doc-recritic` 은 웹이 없다
-(`tools: Read, Grep, Glob`). codex 는 웹 검색을 켜고 돌고, 호스트 스위치 `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이
+**웹 — 프로필의 `web` 은 Claude 쪽에만 걸린다.** Claude 쪽은 탐지 리뷰어와 재비판자다. 프로필이 웹을
+허용하면 `## dispatch 블록 둘` 의 선택 펜스가 탐지 리뷰어 `spec-distill:doc-critic` 의
+`web` 칸 값을 `on` 으로 내고, 그 리뷰어가 층 1(방향)의 외부 근거를 URL 로 인용한다. 재비판자 `doc-recritic` 은
+프로필의 `web` 과 스위치를 스스로 본다. codex 는 웹 검색을 켜고 돌고, 호스트 스위치 `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이
 켜져 있으면 끄고 돈다. `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 은 그에 더해
-선택 펜스가 탐지 dispatch 대상으로 웹 도구 없는 `spec-distill:doc-critic` 을 **지명**하게 한다 — 스위치가 켜져
-있거나 프로필이 웹을 허용하지 않으면 펜스는 웹 사본을 지명하지 않고, dispatch 는 지명된 블록을 따른다. 그 선택을
-강제하는 훅은 없다 — 물리적인 것은 웹 없는 사본의 `tools:` 에 웹 도구가 없다는 것뿐이다(진입 게이트의
+선택 펜스가 그 값을 `off` 로 내게 한다 — 스위치가 켜져 있거나 프로필이 웹을 허용하지 않으면 `on` 을 내지 않는다. 그 값을 싣게
+강제하는 훅은 없다 — 리뷰어도 스위치를 스스로 본다(진입 게이트의
 `check_brief.py` 도 같은 스위치로 §4 sentinel 하나를 완화하며 자기 advisory 로 공시한다). 둘 다 꺼진 라운드에는 외부 근거가 0 이다. 그 사실은 `## degrade 채널` 의 웹 알림으로 매번
 공시한다.
 
@@ -501,12 +499,11 @@ printf '%s\n' "$PROFILE_TEXT" | sed -e '2,/^---$/{' -e '/^must_catch:/d' -e '}'
 ```
 <!-- profile-content:end -->
 
-3단계 탐지 — dispatch 대상은 아래 선택 펜스가 지명한다: 프로필이 웹을 허용하고 `DEVBREW_SPEC_DISTILL_DISABLE_WEB`
-이 켜져 있지 않을 때만 웹 도구를 가진 `spec-distill:doc-critic-web`, 그 밖에는 웹 도구가 없는
-`spec-distill:doc-critic` 이다. 프로필의 `web` 은 엔진의 `profile-check` 가 낸 값으로만 읽는다. 매 라운드 탐지
-dispatch **직전에** 이 펜스를 돌리고(캐시하지 않는다), 펜스가 낸 `CRITIC_AGENT=` 값과 `subagent_type` 이 같은
-블록 **하나만** dispatch 한다 — 조건을 산문으로 다시 판단하지 않는다. 이 선택을 강제하는 훅은 없다 — 펜스와 다른
-블록을 dispatch 하면 그 라운드의 웹 공시가 거짓이 된다. 스위치가 웹 없는 사본으로 내리거나
+3단계 탐지 — `web` 칸의 값은 아래 선택 펜스가 정한다: 프로필이 웹을 허용하고 `DEVBREW_SPEC_DISTILL_DISABLE_WEB`
+이 켜져 있지 않을 때만 `on`, 그 밖에는 `off` 다. 프로필의 `web` 은 엔진의 `profile-check` 가 낸 값으로만 읽는다. 매 라운드 탐지
+dispatch **직전에** 이 펜스를 돌리고(캐시하지 않는다), 펜스가 낸 `CRITIC_WEB=` 값을 dispatch 의 `<web>`
+칸에 그대로 싣는다 — 조건을 산문으로 다시 판단하지 않는다. 이것을 강제하는 훅은 없다 — 펜스와 다른
+값을 실으면 그 라운드의 웹 공시가 거짓이 된다. 스위치가 웹을 끄거나
 프로필의 `web` 을 읽지 못하면 펜스가 loud advisory 를 내고 degrade 원장에 record(`critic` / `direction` /
 `degraded`)를 남긴다.
 
@@ -529,57 +526,31 @@ PROFILE_WEB=""
 if [ "$pc_rc" -eq 0 ]; then
   PROFILE_WEB="$(python3 -I -X utf8 -c 'import json, sys; w = json.loads(sys.argv[1]).get("web"); print({True: "on", False: "off"}.get(w, ""))' "$PJ" 2>/dev/null || true)"
 fi
-record_web() {   # 웹 없는 사본으로 내려간 라운드(사유 `$WEB_REASON`) — degrade 원장, 못 쓰면 두 번째 채널
+record_web() {   # 웹 없이 도는 라운드(사유 `$WEB_REASON`) — degrade 원장, 못 쓰면 두 번째 채널
   python3 "$PR/scripts/brief_review_state.py" degrade-append "$STATE" --component critic --axis direction --status degraded --reason "$WEB_REASON" \
     || printf '%s\n' "- (state 기록 실패) component=critic axis=direction status=degraded reason=$WEB_REASON" | python3 "$PR/scripts/nofollow_write.py" append --out "$DEGRADE_FALLBACK_FILE"
 }
-CRITIC_AGENT="spec-distill:doc-critic"
+CRITIC_WEB=off
 if [ -z "$PROFILE_WEB" ]; then
-  echo "[spec-distill] 프로필의 web 값을 읽지 못했다(profile-check rc $pc_rc) — 탐지는 웹 없는 doc-critic 으로 간다. 이 라운드의 층 1(방향)에는 Claude 쪽 외부 근거가 없다 (degraded)." >&2
-  WEB_REASON="프로필 web 판독 불가(profile-check rc $pc_rc) — 웹 없는 doc-critic 으로 dispatch"; record_web
+  echo "[spec-distill] 프로필의 web 값을 읽지 못했다(profile-check rc $pc_rc) — 탐지는 웹 없이 돈다. 이 라운드의 층 1(방향)에는 Claude 쪽 외부 근거가 없다 (degraded)." >&2
+  WEB_REASON="프로필 web 판독 불가(profile-check rc $pc_rc) — 탐지를 웹 없이 dispatch"; record_web
 elif [ "$PROFILE_WEB" = "on" ]; then
   if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
-    echo "[spec-distill] 웹 비활성(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1) — 탐지는 웹 없는 doc-critic 으로 간다. 이 라운드의 층 1(방향)에는 Claude 쪽 외부 근거가 없다 (degraded)." >&2
-    WEB_REASON="DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 — 웹 없는 doc-critic 으로 dispatch"; record_web
+    echo "[spec-distill] 웹 비활성(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1) — 탐지는 웹 없이 돈다. 이 라운드의 층 1(방향)에는 Claude 쪽 외부 근거가 없다 (degraded)." >&2
+    WEB_REASON="DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 — 탐지를 웹 없이 dispatch"; record_web
   else
-    CRITIC_AGENT="spec-distill:doc-critic-web"
+    CRITIC_WEB=on
   fi
 fi
-echo "CRITIC_AGENT=$CRITIC_AGENT"
+echo "CRITIC_WEB=$CRITIC_WEB"
 ```
 <!-- critic-select:end -->
 
 `${DOCUMENT}` 에는 이번 라운드 `$BUNDLE` 의 **내용**을 싣는다(경로가 아니다 — 정답이 원문이라 외부 정보가
 오염원이다). 1단계 출력의 `config.detectors.value`(N) 만큼 dispatch 한다(한 메시지에 Agent 호출 여럿 — 병렬). 리뷰어 i 의
 출력을 요약·전사 없이 verbatim 파일 `$STATE_DIR/critic-<i>.txt`(i = 1…N)로 저장한다. N 명이라는 규모는 게이트 둘째
-줄이 알린다 — 선언된 fan-out 이다. 파싱은 `docreview_route.py` 가 그 파일들에서 한다. 두 블록은 `description`·`subagent_type` 만 다르다.
+줄이 알린다 — 선언된 fan-out 이다. 파싱은 `docreview_route.py` 가 그 파일들에서 한다. `${WEB}` 에는 위 펜스의 `CRITIC_WEB=` 값을 싣는다.
 `RELATED_CHANGES` 는 `python3 "$PR/scripts/docreview_state.py" related-changes --state-dir "$STATE_DIR"` 출력이다 — 이번 라운드에 사용자가 고친다로 정한 결정 때문에 함께 바뀐 절의 제목과 앵커뿐이고, 없으면 빈 값이다(명령이 실패하면 빈 값으로 두되 그 사실을 알린다).
-
-`CRITIC_AGENT=spec-distill:doc-critic-web` 이면:
-
-```bash
-PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
-tier_line="$(python3 "$PR/scripts/model_tier.py" tier strong --leader "<리더 모델>")" || tier_line=""  # <리더 모델>: 보낸 글의 리더 모델 줄 값, 없으면 이 세션의 모델 이름
-[ -n "$tier_line" ] && echo "등급 strong: $tier_line" || echo "[모델 등급] 설정을 읽지 못해 모델 · 추론 강도 칸을 빼고 띄운다(위 사유)."
-```
-
-```
-Agent({
-  description: "Document review detection with web evidence (layer 1 then layer 2)",
-  subagent_type: "spec-distill:doc-critic-web",
-  // **처분** — consumer=plugins/spec-distill/scripts/docreview_route.py · fail-closed
-  // 등급: 센(strong). 크기 · 위험이 크면 최상(top)으로 옮긴다. 일의 모양이 다르면 모델이 판단해 옮기고(위 bash 줄을 그 등급으로 다시 돈다) `doc-critic-web` 을 어느 등급에서 어느 등급으로 왜 옮겼는지 알린다.
-  // 센 아래로 고르지 않는다. 등급 모듈이 값을 내지 못했으면 두 칸을 뺀다.
-  model: "<tier_line 의 첫 낱말>",
-  effort: "<tier_line 의 둘째 낱말>",
-  prompt: "<document>${DOCUMENT}</document>
-    <profile>${PROFILE}</profile>
-    <prior_finding_ids>${PRIOR_FINDING_IDS}</prior_finding_ids>
-    <related_changes>${RELATED_CHANGES}</related_changes>"
-})
-```
-
-`CRITIC_AGENT=spec-distill:doc-critic` 이면:
 
 ```bash
 PR="${CLAUDE_PLUGIN_ROOT}"; [ -n "$PR" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
@@ -599,7 +570,8 @@ Agent({
   prompt: "<document>${DOCUMENT}</document>
     <profile>${PROFILE}</profile>
     <prior_finding_ids>${PRIOR_FINDING_IDS}</prior_finding_ids>
-    <related_changes>${RELATED_CHANGES}</related_changes>"
+    <related_changes>${RELATED_CHANGES}</related_changes>
+    <web>${WEB}</web>"
 })
 ```
 
@@ -753,9 +725,9 @@ Step B(`context-build` `finishing.md` 의 `#### B-A`)가 끝에서 한 번 보�
   번들 위생 미달 · 원장 기록 불가처럼 엔진 밖의 사건) · 그 기록이
   실패했을 때의 `$DEGRADE_FALLBACK_FILE` 줄들(머리가 매 호출 같은 파일로 다시 도출한다).
 
-그리고 매번 알리는 웹 사실(경고가 아니라 질문에는 싣지 않는다) — Claude 쪽은 웹을 쓸 수 있는 리뷰어(`doc-critic-web`)가 골라졌는지와
+그리고 매번 알리는 웹 사실(경고가 아니라 질문에는 싣지 않는다) — Claude 쪽은 탐지 리뷰어(`doc-critic`)의 웹이 켜졌는지와
 아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · 프로필을 읽지 못했다), codex 쪽은 웹 검색이 켜졌는지와
-아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · codex 가 없다). Claude 쪽 값은 그 라운드 선택 펜스가 낸 `CRITIC_AGENT=` 와
+아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · codex 가 없다). Claude 쪽 값은 그 라운드 선택 펜스가 낸 `CRITIC_WEB=` 와
 advisory 에서 온다.
 
 Step B 게이트를 띄우기 **직전에** 이 채널들을 읽어 하나도 빠뜨리지 않고 게이트 앞 글에 쓴다. 질문 본문은 정본(`proceed-gate.md`)의 본문 규칙대로 싣는다. `brief_review_state.py short "$STATE" --fallback-file "$DEGRADE_FALLBACK_FILE"` 이 낸 줄을 질문에 싣고, 그 원장의 줄 전체는 `## Step B 로 돌아간다` 의 마지막 결과 글 펜스에 `channel_lines` 로 넣는다 — Step B 에는 그 값을 받을 펜스가 없다. 전부 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는

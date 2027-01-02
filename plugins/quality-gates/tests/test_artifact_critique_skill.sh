@@ -65,7 +65,7 @@ assert_not_contains "$E3" '지출-전 명시 승인' "E3 에 지출-전 명시 �
 assert_not_contains "$E3" '동의 범위 = 실행 범위' "E3 에 동의 범위 = 실행 범위 없다"
 assert_not_contains "$(cat "$S")" 'Upfront 동의 게이트' "SKILL 에 Upfront 동의 게이트 없다"
 
-# read-only reviewer dispatch (Law 2)
+# reviewer dispatch
 assert_contains "$BODY" 'artifact-critic' "dispatches artifact-critic"
 assert_contains "$BODY" 'artifact-adversarial' "dispatches artifact-adversarial"
 # 리뷰어 dispatch 의 프롬프트 칸 `project_dir: <project_dir>` 를 잰다 — E2 머리 · E2c 의 스크립트 인자에는 없는 꼴이다.

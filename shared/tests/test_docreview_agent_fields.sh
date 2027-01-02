@@ -61,10 +61,10 @@ need = (r"(?m)^  disposition: decide\b", r"(?m)^  replacement: ", r"(?m)^  if_un
 print(len(items) >= 1 and any(all(re.search(n, it) for n in need) for it in items))')" "True" \
     "AC19: $f 층 1 예시 — decide 항목 하나가 replacement·if_unfixed 줄을 함께 갖는다"
 done < <(git ls-files -- 'shared/docreview/agents/doc-critic*.md' 'plugins/*/agents/doc-critic*.md')
-if [ "$n" -ge 4 ]; then
-  ok "AC19 양의 짝: 탐지 리뷰어 사본 ${n}개를 쟀다(정본 둘 + 플러그인 사본 둘 이상)"
+if [ "$n" -ge 2 ]; then
+  ok "AC19 양의 짝: 탐지 리뷰어 사본 ${n}개를 쟀다(정본 + 플러그인 사본)"
 else
-  no "AC19 양의 짝: 탐지 리뷰어 사본이 ${n}개뿐이다 — 4개 이상이어야 위 단언이 공허하지 않다"
+  no "AC19 양의 짝: 탐지 리뷰어 사본이 ${n}개뿐이다 — 2개 이상이어야 위 단언이 공허하지 않다"
 fi
 
 # ── AC19″ — 재비판자 사본 전부의 `added` 규약 ──────────────────────────────────────
@@ -85,16 +85,16 @@ else
 fi
 
 # evidence 는 문서 인용이라 원문 그대로 — 역할 파일이 그렇게 적는다(codex 의 지적도 doc-critic 의 출력 꼴로 옮긴다).
-for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-critic-web.md shared/docreview/agents/doc-recritic.md \
-         plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-critic-web.md plugins/spec-distill/agents/doc-recritic.md; do
+for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-recritic.md \
+         plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-recritic.md; do
   assert_file_grep "$f" 'evidence`? ?는 문서 인용이라 원문 그대로' "근거 인용: $f 가 근거는 원문 그대로라고 적는다"
 done
 
 # ── AC39 · AC41(persona 부분) — 결정 반대 키 · 함께 바뀐 절 슬롯 ─────────────
 # 각 단언은 사는 자리 안에서 잰다: 키는 출력 형식 문단(재비판자는 `added` 문단),
 # 슬롯은 frontmatter 의 항목 하나(`tag` 와 `optional: true` 가 같은 항목에 있어야 한다).
-for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-critic-web.md shared/docreview/agents/doc-recritic.md \
-         plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-critic-web.md plugins/spec-distill/agents/doc-recritic.md; do
+for f in shared/docreview/agents/doc-critic.md shared/docreview/agents/doc-recritic.md \
+         plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-recritic.md; do
   case "$f" in
     *doc-recritic.md) cs="$(section "$f" '^놓친 결함이 있으면' '^$')" ;;
     *)                cs="$(section "$f" '^## 출력 형식' '^## ')" ;;

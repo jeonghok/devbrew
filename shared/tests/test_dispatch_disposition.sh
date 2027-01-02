@@ -97,7 +97,7 @@ NOTATION = re.compile(r'subagent_type:|agentType:|Agent\(|^\s*agent:\s')
 
 # 경계 규칙: 이름 앞은 줄머리·공백·따옴표·`:` 중 하나, 뒤는 따옴표·공백·
 # 쉼표·닫는괄호·줄끝 중 하나. `-` 는 경계가 아니다 — 그래야
-# `doc-critic` 이 `doc-critic-web` 을 먹지 않는다.
+# `doc-critic` 이 `doc-critic-<접미사>` 를 먹지 않는다.
 # 접두사는 **선택적**이다: 저자가 접두사를 빼서 자기를 감사 대상에서
 # 제외하는 경로를 봉쇄한다 (spec-distill CHANGELOG 의
 # 「`test_web_kill_switch.sh`의 앵커를 피검자 손에서 회수」 항목의 실패).
@@ -170,7 +170,7 @@ print("ZERO_AGENTS %s" % ",".join(zero))
 
 # ── 축 A③ : 각 dispatch 줄은 «정확히 한 에이전트»에 귀속.
 #    이것이 경계 규칙(§5.1③)의 진짜 계측기다 — 규칙이 없으면
-#    reviewing-brief 의 `doc-critic-web` dispatch 줄이 `doc-critic` 에도
+#    `doc-critic-<접미사>` 꼴 이름의 dispatch 줄이 `doc-critic` 에도
 #    귀속되어 여기서 RED 가 난다.
 attrib = {}
 for (rel, dl, ag) in dispatch:

@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **agent 열이 메인 세션과 같은 도구를 쓴다** — 조사 · 판정 agent 여섯, 문서 리뷰어 셋, 통합 리뷰어에서 `tools:` 줄을 지웠다. 전에는 읽기 도구만 있거나 거기에 웹 도구가 더해져 있었다. 고치지 않는 것과 레포 내용 · 비밀값을 밖으로 보내지 않는 것은 이제 도구가 아니라 agent 의 글이 지킨다.
+- **`DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 은 전처럼 agent 의 웹을 끈다** — 새로 웹을 갖게 된 `repo-researcher` · `saturation-judge` · `doc-recritic` · `integration-reviewer` 는 변수를 스스로 보고(읽지 못하면 웹을 쓰지 않는다), `doc-critic` 은 늘 웹을 쓰지 않는다.
+- **문서 리뷰어 `doc-critic-web` 을 `doc-critic` 에 합쳤다** — 두 agent 는 웹을 쓰는지만 달랐다. 이제 부르는 쪽이 `web` 칸에 `on` 이나 `off` 를 싣고, 칸이 없으면 웹을 쓰지 않는다. brief 리뷰는 전처럼 프로필이 웹을 허용하고 `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이 아닐 때만 웹을 쓰고, `doc-critic` 도 그 변수를 스스로 본다. 설계문서 리뷰는 전처럼 웹을 쓰지 않는다. audit 기록의 웹 줄은 agent 이름 대신 `켜짐` · `꺼짐(<까닭>)` 으로 적는다.
+- **문서 리뷰어 둘과 통합 리뷰어의 글을 줄였다** — 역할 소개와 되풀이를 뺐다. 보는 것 · 판정 기준 · 출력 형식은 그대로다. `integration-reviewer` 는 「자리」 를 합친 사본 루트에서 본 상대 경로로 적는다.
+
 ## [13.36.0] — 2027-01-02
 
 호출 이름(slash 명령 · skill 이름)은 그대로다. 아래에서 「새 형식」 은 머리말에 `layout: team` 이 있는 로드맵이다. 새 로드맵은 사용자가 새 형식으로 해 달라고 말했을 때만 새 형식으로 만든다. 말하지 않으면 묻지 않고 전과 같이 옛 형식으로 만든다.

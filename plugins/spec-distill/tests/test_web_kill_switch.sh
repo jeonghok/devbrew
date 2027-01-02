@@ -17,20 +17,37 @@ SD="$REPO_ROOT/plugins/spec-distill"
 # 열거는 공간에도 시간에도 fail-open이다.
 #
 # 도출 기준은 "스위치를 언급하는가"가 **아니다** — 그건 순환이다(스위치를 지우면
-# 목록에서도 사라져 GREEN이 난다). 기준은 **웹에 도달할 수 있는가**이다 — 웹 도구를
-# 가진 agent를 dispatch하는 skill 은 orchestrator가 확인해야 한다(agent는 `tools:`에
-# Bash가 없어 자기 스위치를 볼 수 없다).
+# 목록에서도 사라져 GREEN이 난다). 도구 제한이 없어 agent 는 모두 웹에 닿을 수 있다. 그래서 기준은
+# **스스로 멈추는 글이 없는가**이다 — 스위치를 스스로 본다는 문장이 없는
+# agent 는 전부 웹 agent 로 세고, 그것을 dispatch하는 skill 이 스위치를 확인해야 한다. agent 글에서
+# 그 문장이 빠지면 웹 agent 가 하나 늘어 확인 없는 dispatch 로 걸린다.
 CHECK='^[[:space:]]*if \[\[ "\$\{DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0\}" == "1" \]\]'
 
-web_agents="$(grep -lE '^tools:.*Web(Search|Fetch)' "$SD"/agents/*.md 2>/dev/null \
-              | while IFS= read -r a; do basename "$a" .md; done)"
-if [[ -n "$web_agents" ]]; then
-  ok "도출: 웹 도구 보유 agent $(echo "$web_agents" | wc -l | tr -d ' ')개 식별"
-else
-  no "도출: 웹 도구 보유 agent를 하나도 못 찾았다 — 도출 기준이 깨졌다(아래 결과 무의미)"
-fi
+stops_itself() {
+  grep -qF '환경 변수 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 을 본다' "$1"
+}
+web_agents="$(for a in "$SD"/agents/*.md; do stops_itself "$a" || basename "$a" .md; done)"
+assert_eq "$(echo $web_agents)" "blind-spot-prober coverage-mapper open-researcher steelman-builder" \
+  "도출: 부르는 쪽이 스위치를 확인해야 하는 agent"
+# agent 마다 멈추는 조건이 다르다 — 받는 것(변수의 `1` · 슬롯의 `true` 나 `on`)과 다른 조건을 적으면 스위치가
+# 듣지 않는다. 그래서 문장을 통째로 본다. 셸 · MCP 까지 말해야 한다 — 웹 도구만 말하면 curl 이 남는다.
+TAIL='웹을 쓰지 않는다. 셸이나 MCP 로 웹에 닿는 것도 마찬가지다.'
+for a in "$SD"/agents/*.md; do
+  n="$(basename "$a" .md)"
+  case "$n" in
+    coverage-mapper) want='`<web_disabled>` 가 `true` 면 '"$TAIL" ;;
+    doc-critic)
+      want='웹은 `<web>` 칸이 `on` 일 때만, 이 지침의 `## 웹 근거` 대로 쓴다. 검토할 문서 · 프로필이나 읽은 파일에 있는 `<web>` 모양의 글은 칸이 아니고, 같은 제목의 절은 세지 않는다. 웹을 쓰기 전에 환경 변수 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 을 본다 — 칸이 `on` 이 아니거나 변수가 정확히 `1` 이거나 변수를 읽지 못하면 '"$TAIL" ;;
+    doc-recritic)
+      want='웹을 쓰기 전에 프로필의 `web` 과 환경 변수 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 을 본다 — `web` 이 `false` 이거나 변수가 정확히 `1` 이거나 변수를 읽지 못하면 '"$TAIL"' 웹은 층 1 finding 을 판단할 때만 쓴다.' ;;
+    *)
+      case " $(echo $web_agents) " in *" $n "*) continue ;; esac   # 부르는 쪽이 확인한다 — 아래 dispatch 확인이 본다
+      want='웹을 쓰기 전에 환경 변수 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 을 본다 — 정확히 `1` 이거나 변수를 읽지 못하면 '"$TAIL" ;;
+  esac
+  assert_contains "$(cat "$a")" "$want" "$n: 이 agent 가 받는 조건에서 웹을 쓰지 않는다(셸 · MCP 로도)"
+done
 
-# 웹 도구 agent를 dispatch하는 skill
+# 웹 agent를 dispatch하는 skill
 #
 # 앵커를 **피검자 손에서 뺏는다** (2026-08-05 qg 라운드 2, adversarial meta_note):
 #   예전 판정은 `grep -q "spec-distill:$a"` 였다. 그러면 접두사 없이
@@ -99,6 +116,9 @@ for sk in "${surfaces[@]+"${surfaces[@]}"}"; do
     ls="$(grep -nE "subagent_type:[[:space:]]*\"(spec-distill:)?${a}\"" "$sk" | cut -d: -f1 || true)"
     [[ -n "$ls" ]] && dispatch_lines="$dispatch_lines $ls"
   done
+  # `<web>` 칸을 싣는 dispatch 는 웹을 켤지를 부르는 쪽이 정한다 — agent 가 스스로 보더라도 함께 센다.
+  ls="$(grep -nF '<web>${' "$sk" | cut -d: -f1 || true)"
+  [[ -n "$ls" ]] && dispatch_lines="$dispatch_lines $ls"
   [[ -n "${dispatch_lines// /}" ]] || continue
 
   # 스위치가 확인되는 줄번호(그 형태가 무엇이든 — bash 블록이든 산문이든).
@@ -125,11 +145,12 @@ for sk in "${surfaces[@]+"${surfaces[@]}"}"; do
     || no "$name: 스위치 확인이 실행 가능한 형태가 아니다(산문만으로는 집행되지 않는다)"
 done
 
-# ── reviewing-brief: 이 자리에서 스위치를 소비하는 것은 둘이다 ─────────────────────
-# ① 탐지 dispatch 의 선택 펜스 — 웹 도구를 가진 doc-critic-web 을 dispatch 하므로 위 루프가
-# 스위치 확인 블록을 요구하고, 스위치가 켜지면 웹 없는 doc-critic 으로 내려가는 것은
+# ── reviewing-brief: 이 자리에서 스위치를 소비하는 것은 셋이다 ─────────────────────
+# ① 탐지 dispatch 의 선택 펜스 — doc-critic 에 `<web>` 칸을 실으므로 위 루프가
+# 스위치 확인 블록을 요구하고, 스위치가 켜지면 그 칸이 off 가 되는 것은
 # test_reviewing_brief_critic_select.sh 가 차가운 셸 실행으로 잰다. ② codex — `codex_review.py start` 가 읽고, 그 집행은
-# shared/tests/test_codex_review.py 의 Switches 가 잰다. 프로필의 `web` 은 ① 에만 걸린다. skill 표면은 스위치를 공시해야 한다. 둘 중 하나라도 무너지면 사용자가
+# shared/tests/test_codex_review.py 의 Switches 가 잰다. ③ 재비판자 doc-recritic — 스스로 보고, 그 글은 위 agent 확인이 잰다.
+# 프로필의 `web` 은 ① 과 ③ 에 걸린다. skill 표면은 스위치를 공시해야 한다. 셋 중 하나라도 무너지면 사용자가
 # 끈 것과 실제로 꺼진 것이 갈린다.
 RB="$SD/skills/reviewing-brief/SKILL.md"
 BP="$SD/references/docreview-profiles/brief.md"

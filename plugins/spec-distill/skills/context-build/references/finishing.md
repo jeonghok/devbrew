@@ -12,7 +12,7 @@
 - floor `open_questions` closed — 미해결 명시(박제, "유추 금지").
 
 각 차원의 status 전이(open→in-progress→closed)와 evidence 기록은 **orchestrator만** 수행하며
-(coverage-mapper·blind-spot-prober는 read-only 제안자), 상태 파일에 쓰는 동시에
+(coverage-mapper·blind-spot-prober는 제안자), 상태 파일에 쓰는 동시에
 audit §1 `## Coverage Ledger`에 직렬화합니다.
 
 **사용자-승인 박제로 닫힌 floor** — `evidence` 가 `사용자-승인 박제` 로 시작하는 차원은

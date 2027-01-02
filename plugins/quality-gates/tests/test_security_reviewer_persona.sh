@@ -52,15 +52,6 @@ assert_count_ge "grep -c '^cost_class: medium$' '$PERSONA'" 1 "frontmatter cost_
 MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"
 fm="$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$PERSONA")"
 assert_eq "$(printf '%s\n' "$fm" | grep -cE "$MODEL_KEY")" "0" "AC27: frontmatter 에 model 키가 없다 (모델은 띄울 때 등급 모듈의 값을 싣는다 — 옛 R3 의 고정 해제)"
-assert_count_ge "grep -c '^tools: Read, Grep, Glob$' '$PERSONA'" 1 "frontmatter tools: allowlist (fail-closed)"
-assert_file_absent "$PERSONA" '^allowedTools:' "죽은 allowedTools 없음"
-assert_file_absent "$PERSONA" '^disallowedTools:' "disallowedTools 없음 (allowlist 가 컨트롤)"
-assert_file_absent "$PERSONA" '^tools:.*(Write|Edit|MultiEdit|NotebookEdit|Bash|Agent|Monitor|mcp__)' "쓰기·실행·위임 도구가 tools: 에 없음"
-
-# AC4 — 억제 유지 락 (suppression-preserving): 이 sweep의 다른 모든 락과 반대 방향.
-# 이 리뷰어는 diff의 전 소스를 읽으므로 네트워크 egress는 exfiltration 채널(P21) —
-# 다음 sweep이 "일관성"을 이유로 웹 도구를 추가하지 못하게 못 박는다.
-assert_file_absent "$PERSONA" '^tools:.*(WebSearch|WebFetch)' "웹 도구 없음 (전 소스를 읽는 리뷰어의 egress는 exfiltration 채널)"
 
 # Canonical schema keys present in persona body
 assert_count_ge "grep -c 'agent: security-reviewer' '$PERSONA'" 1 "schema key agent: security-reviewer"
@@ -104,7 +95,7 @@ assert_count_ge "grep -cE 'CRITICAL.*IMPORTANT.*SUGGESTION' '$PERSONA'" 1 "sever
 # 위 락은 첫 frontmatter 와 `confidence:` 키만 봐서 그 손상에 GREEN 이다. 낡은 confidence 눈금
 # 절과 그 컷오프 문구는 `## Severity` 절로 대체됐다(spec §6 「cutoff < 7」 정리).
 assert_eq "$(grep -c '^## Output format$' "$PERSONA")" "1" "C-1: ## Output format 제목은 정확히 한 번"
-assert_eq "$(grep -c '^tools:' "$PERSONA")" "1" "C-1: tools: 줄은 파일 전체에서 정확히 한 번 (frontmatter 가 본문에 복제되지 않았다)"
+assert_eq "$(grep -c '^name: security-reviewer$' "$PERSONA")" "1" "C-1: name: 줄은 파일 전체에서 정확히 한 번 (frontmatter 가 본문에 복제되지 않았다)"
 assert_file_absent "$PERSONA" '^## Confidence calibration' "C-1: 옛 Confidence calibration 절이 없다"
 assert_file_absent "$PERSONA" '[Cc]utoff' "C-1: confidence 컷오프 문구(cutoff < 7)가 없다"
 
@@ -145,9 +136,6 @@ assert_file_grep "$PERSONA" 'when its cause is this change' "Severity: 원인이
 assert_file_grep "$PERSONA" 'a location outside the diff is fine when the cause is this change' "Forbidden: 같은 범위"
 assert_file_absent "$PERSONA" "No findings outside the diff's actual code changes" "옛 「바뀐 코드만」 문장이 없다"
 assert_file_grep "$PERSONA" 'Do not report hardening for code whose behavior this change did not affect' "hardening 금지는 남는다(약화 아님 — 양성 짝)"
-assert_file_grep "$PERSONA" '^tools: Read, Grep, Glob$' "도구 allowlist 그대로"
-assert_file_grep "$PERSONA" 'you have no web tools' "AC27: 웹 금지 문장 그대로"
-assert_file_grep "$PERSONA" 'would create an exfiltration channel, so the capability is withheld by design' "AC27: 웹 금지 근거(코드를 빼돌리는 길이 된다) 그대로"
 assert_file_grep "$PERSONA" 'Do not run audit commands yourself' "AC27: 실행 금지 문장 그대로"
 assert_file_grep "$PERSONA" 'A finding this change caused that is not one of the blocking conditions is `SUGGESTION`' "Severity 꼬리: 이 변경이 낳은 지적 (넓힌 범위와 일치)"
 assert_file_absent "$PERSONA" 'tied to a changed line' "Severity 꼬리: 옛 「바뀐 줄에 묶인」 문구가 없다"
@@ -161,6 +149,12 @@ assert_line "$(external_prompt)" 'When this change claims to fix a problem, also
   "SKILL 외부 리뷰어 프롬프트가 남은 실패를 보고하게 한다"
 assert_line "$(external_prompt)" 'Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
   "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
+assert_line "$(external_prompt)" 'Report findings only. Do not edit any file — not the review target, not the files you were given, not with edit tools, not through the shell.' \
+  "SKILL 외부 리뷰어 프롬프트가 지적만 내고 파일을 고치지 말라고 한다"
+assert_line "$(external_prompt)" 'Before running the reviewed repository'"'"'s tests, builds, or scripts, or any repro code, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`: if it is exactly `1`, or you cannot read it, do not run them.' \
+  "SKILL 외부 리뷰어 프롬프트가 실행 끄기 스위치를 보게 한다"
+assert_contains "$(cat "$SK")" '이 세션에서 쓸 수 있는, 파일을 고치지 않고 지적만 내는 다른 리뷰 agent 를' "더하는 리뷰어는 파일을 고치지 않고 지적만 낸다"
 assert_contains "$(cat "$PERSONA")" 'do not re-apply your own exclusion' "filtered_diff: 제외 정의를 다시 갖지 않는다"
 
+assert_file_grep "$PERSONA" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, or you cannot read it, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish

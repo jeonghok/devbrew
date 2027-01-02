@@ -6,7 +6,7 @@
 # 권한 거부되고, 리뷰어는 기준 없이 판정한다 — 엔진은 그 사실을 모른다.
 #
 #   A  `## dispatch 블록 둘` 절 산문(펜스 밖)에 body-unique 문구 「경로가 아니라 **프로필 파일의 내용**을 싣는다」
-#   B  양의 짝 — 같은 절에 `<profile>${PROFILE}</profile>` 슬롯이 brief 3 · spec 2 개 실재
+#   B  양의 짝 — 같은 절에 `<profile>${PROFILE}</profile>` 슬롯이 brief 2 · spec 2 개 실재
 #   C  `profile-content` 마커 사이 펜스가 그 절 안에 있고, `cat "$PROFILE"` 를 부르며, 실패 분기가
 #      「dispatch 하지 않는다」를 말하고 rc 1 로 끝난다
 #   X  그 펜스를 차가운 셸에서 실행한다 — 실제 플러그인 루트면 stdout 이 프로필 파일 내용 그대로(rc 0),
@@ -124,7 +124,7 @@ seed_critic() {
 }
 
 seed_ok_plain_b=""; seed_no_plain_b=""   # brief 셀의 원장 자리(critic.txt 경로) — 아래 degrade 기록 판정이 쓴다
-for spec in "reviewing-brief:brief.md:3" "spec-review:design-doc.md:2"; do
+for spec in "reviewing-brief:brief.md:2" "spec-review:design-doc.md:2"; do
   sk="${spec%%:*}"; rest="${spec#*:}"; prof="${rest%%:*}"; want_slots="${rest#*:}"
   SKILL="$SD/skills/$sk/SKILL.md"
   PROF="$SD/references/docreview-profiles/$prof"

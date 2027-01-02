@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-critic-web.md plugins/spec-distill/agents/doc-recritic.md shared/docreview/scripts/docreview_state.py plugins/spec-distill/scripts/codex-killswitch.conf plugins/spec-distill/templates/interview-audit-template.md plugins/spec-distill/README.md
+# guards: plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/agents/doc-critic.md plugins/spec-distill/agents/doc-recritic.md shared/docreview/scripts/docreview_state.py plugins/spec-distill/scripts/codex-killswitch.conf plugins/spec-distill/templates/interview-audit-template.md plugins/spec-distill/README.md
 #
 # `reviewing-brief` 껍데기의 **계약** 락 — 문서 리뷰 엔진의 brief 자리.
 #
@@ -22,7 +22,6 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/reviewing-brief/SKILL.md"
   echo "plugins/spec-distill/references/docreview-profiles/brief.md"
   echo "plugins/spec-distill/agents/doc-critic.md"
-  echo "plugins/spec-distill/agents/doc-critic-web.md"
   echo "plugins/spec-distill/agents/doc-recritic.md"
   echo "shared/docreview/scripts/docreview_state.py"
   echo "plugins/spec-distill/scripts/codex-killswitch.conf"
@@ -241,7 +240,7 @@ for gone in 'brief-critic' 'brief-direction-reviewer' 'merge_brief_review' 'run_
   grep -qF -- "$gone" "$SKILL" && no "옛 파이프라인: '$gone' 이 남았다 — 치환이지 추가가 아니다(없는 산출물을 기다린다)" \
                               || ok "옛 파이프라인: '$gone' 없음"
 done
-for d in doc-critic doc-critic-web doc-recritic; do
+for d in doc-critic doc-recritic; do
   n="$(grep -cE "^[[:space:]]*subagent_type: \"spec-distill:${d}\"" "$SKILL" || true)"
   [ "$n" = "1" ] && ok "배선: $d dispatch 가 정확히 하나" || no "배선: $d dispatch 가 ${n}개 (기대 1)"
 done
@@ -292,9 +291,9 @@ W_ED="$(section '수정 권한')"
   || no "수정 권한: 임의 기각 금지 또는 미반영 이월이 빠졌다"
 
 # ── 11. 웹 공시 — 문면이 사실과 맞는가 ─────────────────────────────────────────
-{ has "$W_PROC" '`spec-distill:doc-critic-web`' && has "$W_PROC" '**지명**' && has "$W_PROC" '강제하는 훅은 없다' \
+{ has "$W_PROC" '`web` 칸 값을' && has "$W_PROC" '강제하는 훅은 없다' \
   && has "$W_PROC" 'codex 는 웹 검색을 켜고 돌고'; } \
-  && ok "웹: Claude 쪽 웹(doc-critic-web) · DISABLE_WEB 의 두 효과(펜스가 웹 없는 사본을 지명 · codex 웹 끔) · 지명을 강제하는 훅이 없음을 공시한다" \
+  && ok "웹: Claude 쪽 웹(doc-critic 의 `<web>` 칸) · DISABLE_WEB 의 두 효과(펜스가 칸을 off 로 · codex 웹 끔) · 칸을 강제하는 훅이 없음을 공시한다" \
   || no "웹: 웹 공시가 빠졌다 — Claude 쪽 웹 근거를 누가 지고, 스위치가 무엇을 하고, 무엇이 강제되지 않는지 안 보인다"
 # 막지 않는 것을 막는다고 믿게 만드는 선언은 없는 것보다 나쁘다 — 블록 선택은 모델이 펜스 출력을
 # 읽고 하고 그것을 집행하는 훅은 없다. 양의 짝은 바로 위 「강제하는 훅은 없다」.
@@ -302,18 +301,17 @@ has "$ALL" '**물리적으로** 끈다' \
   && no "웹: 옛 과장(「Claude 쪽 웹을 **물리적으로** 끈다」)이 남았다 — 지명을 강제하는 훅이 없어 거짓이다" \
   || ok "웹: 「물리적으로 끈다」 과장 없음 (양의 짝은 위 지명·무훅 공시)"
 has "$ALL" 'Claude 쪽 근거가 없다' \
-  && no "웹: 옛 공시(「Claude 쪽 근거가 없다」)가 남았다 — 웹 사본이 dispatch 되는 뒤로는 거짓이다" \
+  && no "웹: 옛 공시(「Claude 쪽 근거가 없다」)가 남았다 — doc-critic 이 웹을 쓰는 뒤로는 거짓이다" \
   || ok "웹: 옛 「Claude 쪽 근거가 없다」 공시 없음 (양의 짝은 바로 위 새 공시)"
-fm_tools() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$1" | grep -E '^tools:' | head -1; }
-for a in doc-critic doc-recritic; do
-  grep -qxE 'tools: Read, Grep, Glob' <<< "$(fm_tools "$SD/agents/$a.md")" \
-    && ok "웹(사실): $a 의 tools 가 정확히 Read, Grep, Glob 이다 — 웹 없는 사본이라는 공시가 참이다" \
-    || no "웹(사실): $a 의 tools 가 바뀌었다 — 「웹 없는 사본의 tools: 에 웹 도구가 없다」 공시가 거짓이 됐다"
-done
-web_tools="$(fm_tools "$SD/agents/doc-critic-web.md")"
-{ grep -qE '(^|[ ,])WebSearch(,|$)' <<< "$web_tools" && grep -qE '(^|[ ,])WebFetch(,|$)' <<< "$web_tools"; } \
-  && ok "웹(사실): doc-critic-web 의 tools 에 WebSearch·WebFetch 가 있다 — Claude 쪽 웹 공시가 참이다" \
-  || no "웹(사실): doc-critic-web 의 tools 에 웹 도구가 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
+has "$(cat "$SD/agents/doc-critic.md")" '칸이 `on` 이 아니거나 변수가 정확히 `1` 이거나 변수를 읽지 못하면 웹을 쓰지 않는다' \
+  && ok '웹(사실): doc-critic 이 `<web>` 칸과 스위치를 스스로 본다' \
+  || no '웹(사실): doc-critic 이 `<web>` 칸 · 스위치를 본다는 글이 없다'
+grep -qx '## 웹 근거' "$SD/agents/doc-critic.md" \
+  && ok "웹(사실): doc-critic 에 웹 근거 절이 있다 — Claude 쪽 웹 공시가 참이다" \
+  || no "웹(사실): doc-critic 에 웹 근거 절이 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
+has "$(cat "$SD/agents/doc-recritic.md")" '`web` 이 `false` 이거나 변수가 정확히 `1` 이거나 변수를 읽지 못하면 웹을 쓰지 않는다' \
+  && ok "웹(사실): doc-recritic 이 프로필의 web 과 스위치를 스스로 본다" \
+  || no "웹(사실): doc-recritic 이 프로필의 web · 스위치를 본다는 글이 없다"
 grep -qxE 'web: true' <<< "$prof_fm" \
   && ok "웹(사실): 프로필 brief.md 가 web: true — 이 자리의 탐지 리뷰어가 웹을 쓴다" \
   || no "웹(사실): 프로필이 web: true 가 아니다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
@@ -322,7 +320,7 @@ grep -qxE 'web: true' <<< "$prof_fm" \
 W_DG="$(section 'degrade 채널')"
 W_DG_F="$(printf '%s' "$W_DG" | tr '\n' ' ' | tr -s ' ')"   # 웹 두 문장은 줄을 걸친다
 for ch in 'advisory[]' 'blocks' 'gate --render' 'brief_review_degradations' '$DEGRADE_FALLBACK_FILE' \
-  '웹을 쓸 수 있는 리뷰어(`doc-critic-web`)가 골라졌는지와 아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · 프로필을 읽지 못했다)' \
+  '탐지 리뷰어(`doc-critic`)의 웹이 켜졌는지와 아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · 프로필을 읽지 못했다)' \
   'codex 쪽은 웹 검색이 켜졌는지와 아니면 그 까닭(`DEVBREW_SPEC_DISTILL_DISABLE_WEB` 로 껐다 · codex 가 없다)'; do
   has "$W_DG_F" "$ch" && ok "degrade 채널: '$ch' 를 이름으로 댄다" || no "degrade 채널: '$ch' 가 절에서 사라졌다"
 done
