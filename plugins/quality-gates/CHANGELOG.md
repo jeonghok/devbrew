@@ -3,6 +3,12 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [Unreleased]
+
+### Changed
+- **리뷰어 agent 넷이 메인 세션과 같은 도구를 쓴다** — `security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial` 에서 `tools:` 줄을 지웠다. 전에는 읽기 도구 셋만 있어 웹을 찾거나 명령을 돌리지 못했다. 고치지 않는 것과 레포 내용 · 비밀값을 밖으로 보내지 않는 것은 이제 도구가 아니라 agent 의 글이 지킨다.
+- **`DEVBREW_QUALITY_GATES_DISABLE_WEB=1` 이 이 플러그인 agent 넷의 웹도 끈다** — 전에는 agent 에 웹이 없어 codex 의 웹 검색만 껐다. agent 가 스스로 변수를 본다.
+
 ## [19.23.4] — 2026-12-29
 
 ### Changed
