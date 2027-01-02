@@ -357,7 +357,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/roadmap-draft/references/pr-merge.md
        ```
        Read ${CLAUDE_PLUGIN_ROOT}/references/single-roadmap.md
        ```
-     - `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 로드맵을 만들지 않는다. 그 이유(줄이 없으면 받은 출력)를 보인다. 새 형식이면 2 에서 남는다고 한 파일 가운데 기본 브랜치에 없는 것의 경로도 보여 지울지 사용자가 정하게 한다. 그 뒤 7 로 간다.
+     - `leader-usable: NO <이유>` 거나 그 줄이 없으면 — 로드맵을 만들지 않는다. 그 이유(줄이 없으면 받은 출력)를 보인다. 새 형식이면 2 에서 남는다고 한 파일 가운데 기본 브랜치에 없는 것의 경로도 보여 지울지 사용자가 정하게 한다. `HANDBOOK.md` 를 지우면 지시 파일에 넣은 가져오는 줄(`@<HANDBOOK 경로>`)도 지운다. 그 뒤 7 로 간다.
 
   7. 나누지 않은 일의 다음 단계 줄을 낸다 — 컨텍스트 쌓기가 리더로 넘기지 않는 일에 내는 줄과 같은 글이다:
 
