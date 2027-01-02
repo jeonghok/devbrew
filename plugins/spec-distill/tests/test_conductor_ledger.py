@@ -805,6 +805,16 @@ class Roadmaps(Repo):
         self.assertEqual(rc, 3, out)
         self.assertIn("typo_key", out)
 
+    def test_top_says_why_git_refused(self):
+        """git 이 거부한 레포를 레포 밖이라고 하지 않는다 — git 이 낸 첫 줄을 댄다."""
+        with tempfile.TemporaryDirectory() as outside, self.assertRaises(L.Fail) as plain:
+            L.top(outside)
+        with mock.patch.dict(os.environ, {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}), self.assertRaises(L.Fail) as refused:
+            L.top(self.w)
+        self.assertEqual((plain.exception.rc, refused.exception.rc), (3, 3))
+        self.assertEqual(str(plain.exception), "git 레포 안이 아니다")
+        self.assertRegex(str(refused.exception), r"fatal: detected dubious ownership[^\n]*$")
+
     def test_no_default_branch(self):
         sh(self.w, "remote", "set-head", "origin", "-d")
         rc, out = self.cli("roadmaps")

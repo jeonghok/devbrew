@@ -455,6 +455,17 @@ assert_eq "$rc" "3" "origin/HEAD 없음 → rc 3"
 assert_eq "$(js "$T/no.json" "sorted({b['stage'] for b in r['blocks']})")" "['알 수 없음']" "모든 블록 알 수 없음"
 (cd "$T/noorigin" && python3 "$RS" --json docs/rm/roadmap.md > "$T/no2.json"); rc=$?
 assert_eq "$rc" "3" "기본 브랜치 사본 모드에서 origin/HEAD 없음 → rc 3"
+# 작업 트리를 정하지 못한 까닭 — git 이 거부한 레포를 레포 밖이라거나 origin/HEAD 가 없다고 하지 않는다
+mkdir -p "$T/outside"
+for how in "docs/rm/roadmap.md" "--roadmap-file docs/rm/roadmap.md"; do
+  # shellcheck disable=SC2086
+  (cd "$W" && GIT_TEST_ASSUME_DIFFERENT_OWNER=1 python3 "$RS" --json $how > "$T/owner.json"); rc=$?
+  assert_eq "${rc} · $(js "$T/owner.json" "len(r['unknown_reasons'])")" "3 · 1" "소유자가 다른 레포($how) — rc 3"
+  assert_contains "$(js "$T/owner.json" "r['unknown_reasons'][0]")" "fatal: detected dubious ownership" "소유자가 다른 레포($how) — git 의 첫 줄을 댄다"
+  # shellcheck disable=SC2086
+  (cd "$T/outside" && python3 "$RS" --json $how > "$T/outside.json"); rc=$?
+  assert_eq "${rc} · $(js "$T/outside.json" "r['unknown_reasons']")" "3 · ['git 레포 안이 아니다']" "레포 밖($how) — rc 3 · 레포 밖이라고 한다"
+done
 
 # ── 4b. git 읽기 실패 · 내부 오류 → 검사 불가(3) — 빈 결과로 이상 없음을 내지 않는다(N3) ──
 REAL_GIT="$(command -v git)"
@@ -1858,6 +1869,12 @@ assert_eq "$(stage "$T/rm30.json" G30)" "준비" "캐시 없음: 남의 owner �
 assert_contains "$(notes "$T/rm30.json" G30)" "PR 상태 미확인 — 리더를 돌려라(feature/g30)" "캐시 없음: 「PR 상태 미확인」"
 assert_eq "$(stage "$T/rm30.json" H30)" "머지됨" "캐시 없음 양의 짝: 이 레포 owner 머지 메시지(o/feature/h30)는 센다"
 assert_eq "$rc" "1" "PR 캐시 로드맵: 경고(받기 전 · 되돌림 · 머지 줄)만 있으면 rc 1"
+# 조상 검사가 실패한 것은 「조상이 아니다」 가 아니다 — 커밋이 다 있는데 실패하면 검사 불가다(받지 않은 커밋은 위의 N30 이 본다)
+mkdir -p "$T/fakebin-anc"
+printf '#!/bin/bash\ncase "$*" in *"merge-base --is-ancestor"*) echo "error: Could not read deadbeef" >&2; exit 128 ;; esac\nexec %s "$@"\n' "$REAL_GIT" > "$T/fakebin-anc/git"
+chmod +x "$T/fakebin-anc/git"
+(cd "$W" && PATH="$T/fakebin-anc:$PATH" python3 "$RS" --roadmap-file docs/rm30/roadmap.md > "$T/rm30-anc.txt"); rc=$?
+assert_eq "${rc} · $(grep -c '^검사 불가: git 읽기 실패 — git merge-base 실패(rc 128): error: Could not read deadbeef$' "$T/rm30-anc.txt")" "3 · 1" "조상 검사 실패 → rc 3 · 「git 읽기 실패」 한 줄"
 # 「PR 0개」 줄(리더가 PR 이 없다고 확인함) — 미확인을 달지 않고, 로컬 머지 판정은 그대로
 { cat "$T/rows30"; printf 'feature/g30|-|PR 0개|-|-|-|-\nfeature/h30|-|PR 0개|-|-|-|-\n'; } > "$T/rows30m"
 write_machine "$MD30/machine.md" docs/rm30/roadmap.md "$T/rows30m"

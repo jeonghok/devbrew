@@ -512,9 +512,12 @@ def _toplevel(path: Path) -> tuple:
             return None, why
         d = d.parent
         is_folder, why = _folder(d)
-    rc, out = git_bytes(d, "rev-parse", "--show-toplevel")
+    rc, out, err = _git(d, ("rev-parse", "--show-toplevel"), dict(os.environ, LC_ALL="C"))
     top = out.decode("utf-8", "replace").strip()
-    return Path(os.path.realpath(top)) if rc == 0 and top else None, None
+    if rc == 0 and top:
+        return Path(os.path.realpath(top)), None
+    why = branch_tip.top_refusal(d, rc, err.decode("utf-8", "replace"))
+    return None, "작업 트리를 확인하지 못했다 — %s" % why if why else None
 
 
 def run(argv=None) -> int:

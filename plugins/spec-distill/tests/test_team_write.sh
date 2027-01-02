@@ -2528,6 +2528,23 @@ for row in "top-v99|0|found 99" "top-owner|1|safe.directory" "top-cut|0|not a gi
   assert_not_contains "$(cat "$T/out.txt")" "작업 트리 밖이다" "git 이 거부한 폴더(${d}): 작업 트리 밖이라고 하지 않는다"
   [ ! -e "$T/$d/새 폴더" ] && ok "git 이 거부한 폴더(${d}): 아무것도 만들지 않는다" || no "git 이 거부한 폴더(${d}): 폴더를 만들었다"
 done
+# 나무 검사도 같다 — 레포 밖은 사용법(2)이고, git 이 거부했으면 그 까닭을 대고 검사 불가(3)다
+topcheck() {  # topcheck <폴더> [<남의 소유로 볼까 0|1>] — 그 폴더의 로드맵으로 나무 검사를 부른다, rc 를 echo 한다
+  (cd "$T" && GIT_TEST_ASSUME_DIFFERENT_OWNER="${2:-0}" python3 "$S/team_layout.py" check --roadmap "$1/roadmap.md") > "$T/chk.txt" 2>&1; echo $?
+}
+assert_eq "$(topcheck "$T/top-plain") · $(cat "$T/chk.txt")" "2 · [spec-distill] 사용법 오류 — git 작업 트리 밖이다: $T/top-plain/roadmap.md" "나무 검사: 레포 밖이면 2"
+git init -q "$T/top-shut"
+for row in "top-v99|0|found 99" "top-owner|1|fatal: detected dubious ownership" "top-cut|0|fatal: not a git repository: " "top-shut|0|$T/top-shut/.git 이 있는데"; do
+  d="${row%%|*}"; said="${row##*|}"; owner="${row#*|}"; owner="${owner%%|*}"
+  if [ "$d" = top-shut ]; then
+    [ "$(id -u)" != 0 ] || { echo "  SKIP: 읽을 수 없는 .git — root 로 돌아 권한이 듣지 않는다"; continue; }
+    chmod 000 "$T/top-shut/.git"
+  fi
+  got="$(topcheck "$T/$d" "$owner")"
+  [ "$d" != top-shut ] || chmod 755 "$T/top-shut/.git"
+  assert_eq "$got · $(wc -l < "$T/chk.txt" | tr -d ' ')" "3 · 1" "나무 검사: git 이 거부한 폴더(${d}) — 3 · 한 줄"
+  assert_contains "$(cat "$T/chk.txt")" "$said" "나무 검사: git 이 거부한 폴더(${d}) — 그 까닭을 댄다"
+done
 # 한글 경로의 레포를 글자표가 UTF-8 이 아닌 로캘에서 — 깨지면: 멀쩡한 레포를 읽지 못했다거나 작업 트리 밖이라고 하며 쓰지 않는다
 KO="$T/한글 레포"
 mkdir -p "$KO/docs"

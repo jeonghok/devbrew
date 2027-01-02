@@ -150,6 +150,9 @@ def _ac_check(git, tip: str, team, job: str, r, design: str, problems: list, unk
     if acs is None:
         unknown.append("설계문서에 수용 기준 절이 없다: %s" % team.design(job))
         return None
+    if not acs:   # 계획의 task 절을 탓하지 않는다
+        problems.append("설계문서의 수용 기준 절에 AC 항목이 없다: %s" % team.design(job))
+        return None
     plan_text = None
     if r.plan is not None:
         plan_text, missing = _read(git, tip, team.plan(job, r.plan), unknown)
@@ -489,7 +492,7 @@ def _check(a) -> int:
     git = roadmap_status.Git(os.getcwd())
     top = git.toplevel()
     if top is None:
-        raise Unchecked("git 레포 안이 아니다")
+        raise Unchecked(git.top_reason)
     resolved = repo_defaults.resolve(top)
     if resolved["errors"]:
         raise Unchecked("레포 설정을 읽지 못했다 — %s" % resolved["errors"][0])

@@ -10,6 +10,7 @@
     Unmeasured(부르는 쪽은 검사 불가 3 — TipError 를 잡으면 둘 다 잡는다)
 
 `ancestor_answer(rc, err)` — git 의 조상 검사가 낸 답을 읽는다. 다른 스크립트의 조상 검사도 이것으로 읽는다.
+`top_refusal(folder, rc, err)` — 작업 트리의 맨 위를 묻는 git 이 실패한 까닭. 레포 밖이면 None 이다.
 """
 from __future__ import annotations
 
@@ -58,6 +59,22 @@ def ancestor_answer(rc: int, err: str) -> Optional[bool]:
     if rc == 1 and any(line.startswith("error:") for line in err.splitlines()):
         return None
     return {0: True, 1: False}.get(rc)
+
+
+def top_refusal(folder, rc: int, err: str) -> Optional[str]:
+    """`folder` 에서 부른 `git rev-parse --show-toplevel` 이 실패한 까닭 — 레포 밖이면 None, 아니면 git 이 낸 첫 줄.
+    `.git` 을 읽을 권한이 없어도 git 은 레포를 찾지 못했다고 한다 — 위쪽에 `.git` 이 보이면 레포 밖으로 치지 않는다.
+    err 는 LC_ALL=C 로 부른 표준 오류여야 한다."""
+    said = next((line.strip() for line in err.splitlines() if line.strip()), "git rc %d, 출력 없음" % rc)
+    if "not a git repository (or any " not in err:   # 괄호까지 본다 — 연결이 깨진 워크트리에서는 `not a git repository: <경로>` 다
+        return said
+    at = os.path.realpath(str(folder))
+    while not os.path.lexists(os.path.join(at, ".git")):
+        up = os.path.dirname(at)
+        if up == at:
+            return None
+        at = up
+    return "%s 이 있는데 git 이 레포로 읽지 못했다 — %s" % (os.path.join(at, ".git"), said)
 
 
 def _git(root, *args):

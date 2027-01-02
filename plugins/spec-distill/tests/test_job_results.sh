@@ -166,6 +166,15 @@ variant "$GOOD" plan-noac plan_noac || no "변이 브랜치 plan-noac 을 만들
 assert_eq "$(jr v/plan-noac implement-plan-1-1.md)" "3" "대조: 계획 파일이 있는데 범위가 비면 검사 불가(plan-noac) — rc 3"
 assert_contains "$(cat "$T/out.txt")" "검사 불가 사유: 범위를 정할 수 없다 — $TM/jobs/E1/plan-1.md" "대조: 빈 범위의 사유가 계획 파일을 댄다(plan-noac)"
 assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "대조: 빈 범위면 받음 줄을 내지 않는다(plan-noac)"
+# 설계문서의 수용 기준 절에 AC 가 하나도 없다 — 계획이 있든 없든 · 읽히든 아니든 같은 거절이고, 계획을 탓하지 않는다
+variant "$GOOD" design-zero put "$TM/jobs/E1/design.md" "$(printf '# 설계\n\n## Acceptance Criteria\n\n아직 없다')" || no "변이 브랜치 design-zero 를 만들지 못했다"
+variant v/design-zero zero-no-plan g rm -q -- "$TM/jobs/E1/plan-1.md" || no "변이 브랜치 zero-no-plan 을 만들지 못했다"
+zero_plan_dir() { g rm -q -- "$TM/jobs/E1/plan-1.md" && put "$TM/jobs/E1/plan-1.md/inner.md" "파일 자리에 둔 폴더"; }
+variant v/design-zero zero-plan-dir zero_plan_dir || no "변이 브랜치 zero-plan-dir 을 만들지 못했다"
+for v in design-zero zero-no-plan zero-plan-dir; do
+  reject "$v" "수용 기준 절에 AC 항목이 없다: $TM/jobs/E1/design.md" "설계문서에 AC 0개($v)"
+  assert_not_contains "$(cat "$T/out.txt")" "범위를 정할 수 없다" "대조: 설계문서에 AC 0개($v) — 계획의 범위를 탓하지 않는다"
+done
 as_dir() { g rm -q -- "$1" && put "$1/inner.md" "파일 자리에 둔 폴더"; }
 variant "$GOOD" design-dir as_dir "$TM/jobs/E1/design.md" || no "변이 브랜치 design-dir 을 만들지 못했다"
 variant "$GOOD" plan-dir as_dir "$TM/jobs/E1/plan-1.md" || no "변이 브랜치 plan-dir 을 만들지 못했다"

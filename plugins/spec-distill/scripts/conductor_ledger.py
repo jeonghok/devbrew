@@ -126,9 +126,11 @@ def git(cwd, *args, env=None):
 
 
 def top(cwd=None) -> Path:
-    rc, out, _e = git(cwd or os.getcwd(), "rev-parse", "--show-toplevel")
+    at = cwd or os.getcwd()
+    rc, out, err = git(at, "rev-parse", "--show-toplevel", env=dict(os.environ, LC_ALL="C"))
     if rc or not out:
-        raise Fail(3, "git 레포 안이 아니다")
+        why = branch_tip.top_refusal(at, rc, err)
+        raise Fail(3, "작업 트리를 확인하지 못했다 — %s" % why if why else "git 레포 안이 아니다")
     return Path(out)
 
 

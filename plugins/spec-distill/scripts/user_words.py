@@ -34,7 +34,8 @@
                                                        바꾸고, 옛 파일의 항목을 모두 옮겼으면 그 머리에 `moved_to:` 를 적는다. 옛 항목은
                                                        지우지 않고, 커밋하지 않는다. 새 에픽은 작업 트리의 로드맵에만 있어도 된다.
                                                        다른 에픽도 가진 말은 `--rest-to` 로 보내지 않고 이름을 낸다 — `--to` 로 정한다.
-                                                       도중에 멈추면 같은 명령을 다시 불러 나머지를 한다.
+                                                       도중에 멈추면 같은 명령을 다시 불러 나머지를 한다. 쌓인 기록에 무엇이 남았는지
+                                                       확인하지 못했으면 다시 부르라고 하지 않는다 — `conductor_ledger.py pending` 으로 본다.
                                                        0 · 2 틀린 인자(아무것도 쓰지 않는다) · 3 읽지 못한 자리가 있거나 끝내지 못한 말이 있음
 
 종료 코드: 0 · 1 남음(`check` · `drop`) · 2 틀린 인자 · 3 읽거나 쓰지 못함. 꼴을 다루는 함수는 `user_words_model.py` 에 있다. 하신 말 파일은 파일에서도
@@ -83,6 +84,7 @@ LIVING, NEW = "있음", "새 에픽"   # 에픽의 상태 — `_known`
 OLD_COPY_LEFT = ("원격에서 지워진 상태 브랜치의 옛 추적 기록에 %s 의 하신 말 %d개가 남아 있다 — 이 명령은 다루지 않았다. 추적 기록이 정리되면"
                  "(git fetch --prune 등) 그 사본은 없어진다. 보는 명령: conductor_ledger.py pending --roadmap %s --epic %s")
 OLD_COPY_UNREAD = "원격에서 지워진 상태 브랜치의 옛 추적 기록을 다 읽지 못해, 거기에만 남은 %s 의 하신 말이 있는지 모른다 — %s"
+UNSEEN = "쌓인 기록을 다시 읽지 못해 뺐는지 모른다"
 NOT_REGULAR = "일반 파일이 아니다(링크 · 폴더 등)"
 
 
@@ -1086,10 +1088,16 @@ def _to_branch(place: Place, row: dict, session: str) -> tuple:
                 raise CB.BranchError(3, " · ".join(notes) or "상태 브랜치에 바뀐 것이 없다")
         except Exception as exc:
             if not _on_branch(place, row, LOCAL):
-                raise L.Fail(3, "상태 브랜치에 쓰지 못했다 — %s" % exc)
+                raise L.Fail(3, _reason(exc, "상태 브랜치에 쓰지 못했다 — "))
             notes.append(str(exc))
     reach = "원격에도 있다" if pushed or _on_branch(place, row, REMOTE) else CB.NOT_PUSHED + " — 이 컴퓨터에만 있다"
     return added, ["남은 자리: %s — %s" % (ON_BRANCH, CB.branch_of(place.name)), reach] + notes
+
+
+def _reason(exc: Exception, head: str = "") -> branch_tip.Reason:
+    """실패의 글 앞에 `head` 를 붙인다 — `branch_tip.cause` 로 다시 부르라는 말을 뗄 수 있다."""
+    why = exc.why if isinstance(exc, L.LedgerBusy) else branch_tip.cause(exc.args[0]) if exc.args else ""
+    return branch_tip.Reason(head + str(exc), head + str(why))
 
 
 def _seat(place: Place, a, session: str) -> Optional[CB.Adopted]:
@@ -1278,6 +1286,11 @@ def c_collect(a) -> int:
     session = L.session_or_fail(a.session)
     place, report, notices = _start(a)
     _need_holder(place, session, "거두지 않았다")
+    seat = None
+    if place.team and CB.local_tip(place.top, place.name) is None and CB.tracked_tip(place.top, place.name):
+        seat = _seat(place, a, session)   # 받아 둔 기록만 있다 — 원격에서 지워졌으면 쌓인 기록으로 읽지 않는다
+        place = place._replace(deleted=seat is not None and seat.state == "없음")
+    unseen = seat is not None and seat.state != "받음"   # 받아 둔 기록이 원격의 지금과 같은지 모른다
     heard = _Heard(place)
     trusted, _read = _hear(place, _default_branch(place.top), report, heard, notices)
     epics, here = [b["id"] for b in report["blocks"]], _here(place, report)
@@ -1287,12 +1300,12 @@ def c_collect(a) -> int:
             senders = {place.epic_of("%s/%s" % (place.folder, name)) for name in homes} - {"", epic}
             if senders:
                 sent.append((heard.items[digest], digest, epic, homes, senders))
-    added, failed, unverified, waiting, owned, gone, seat = [], [], [], 0, [], [], None
+    added, failed, unverified, waiting, owned, gone = [], [], [], 0, [], []
     for item, digest, epic, homes, senders in sorted(sent, key=lambda s: (s[0].when, s[0].nth)):
         name = "%s → %s" % (M.item_key(item), epic)
         # 보낸 에픽이 자기 말로도 가진 것은 받을 에픽이 받았다는 뜻이 아니고, 받을 에픽의 커밋하지 않은 파일은 아직 사라질 수 있다
         owners = (heard.owned.get(digest, set()) | heard.drafts.get(digest, set()) - {epic}) - senders
-        if PENDING in homes or ON_BRANCH in homes:
+        if PENDING in homes or ON_BRANCH in homes and not unseen:
             waiting += 1
         elif owners:
             owned.append("%s — %s" % (name, " · ".join(sorted(owners))))
@@ -1300,6 +1313,8 @@ def c_collect(a) -> int:
             gone.append("%s — %s" % (name, " · ".join(homes.values())))
         elif digest not in trusted:
             unverified.append("%s — %s" % (name, " · ".join(homes.values())))
+        elif ON_BRANCH in homes:
+            failed.append("%s — 상태 브랜치를 전에 받아 둔 기록에만 있다. 원격에 지금도 쌓여 있는지 확인하지 못했다" % name)
         else:
             try:
                 seat = seat or _seat(place, a, session)   # 거둘 말이 있을 때만, 한 번 본다
@@ -1336,7 +1351,8 @@ def _need_open(heard: _Heard, what: str) -> None:
 
 
 def _unpend(place: Place, session: str, digests: set) -> tuple:
-    """그 에픽의 이 말들을 이 컴퓨터와 상태 브랜치의 쌓인 기록에서 뺀다 → ({남은 해시: 남은 자리}, 알릴 것). 뺐는지는 다시 읽어 본다.
+    """그 에픽의 이 말들을 이 컴퓨터와 상태 브랜치의 쌓인 기록에서 뺀다 → ({남은 해시: 남은 자리}, 알릴 것, 무엇이 남았는지 아는가).
+    뺐는지는 다시 읽어 본다. 읽지 못하면 말마다 뺐는지 모르고, 알릴 것에서 다시 부르라는 말을 뗀다 — 먼저 무엇이 남았는지 봐야 한다.
     `place` 는 부르는 쪽이 무엇이든 쓰기 전에 `_seat_to_drop` 에서 받은 자리다."""
     top, roadmap, rows, pushed, notes = place.top, place.roadmap, [], False, []
 
@@ -1360,13 +1376,15 @@ def _unpend(place: Place, session: str, digests: set) -> tuple:
             res = LS.pending_drop(top, roadmap, session, rows, "하신 말 뺌")
             pushed, notes = res.pushed, list(res.notes)
     except Exception as exc:   # 커밋을 만든 뒤에도 실패할 수 있다 — 남은 것은 아래에서 다시 읽는다
-        notes.append(str(exc))
+        notes.append(_reason(exc))
     if (rows and not pushed and CB.local_tip(top, place.name) != before   # 로컬 끝이 그대로면 뺀 커밋이 없다
             and any(_on_branch(place, row, REMOTE) and not _on_branch(place, row, LOCAL) for row in rows)):
         notes.append("상태 브랜치에서 뺀 커밋은 %s — 원격에는 뺀 말이 남아 있다" % CB.NOT_PUSHED)
     now = _pended(place)
     left = now.homes.get(place.epic, {})
-    return {d: " · ".join(left.get(d, {}).values()) or "쌓인 기록을 다시 읽지 못했다" for d in digests if now.closed or d in left}, notes
+    if now.closed:
+        return dict.fromkeys(digests, UNSEEN), [branch_tip.cause(n) for n in notes], False
+    return {d: " · ".join(left[d].values()) for d in digests if d in left}, notes, True
 
 
 def _droppable(place: Place, report: dict, words: dict, answered: set) -> tuple:
@@ -1437,8 +1455,8 @@ def c_drop(a) -> int:
         else:
             waiting.append("%s — 기본 브랜치의 %s 에 아직 없다%s" % (
                 M.item_key(item), own, "" if known is None or digest in known else " · 누가 더했는지 확인되지 않았다"))
-    left, notes = _unpend(place, session, ready) if ready else ({}, [])
-    unsure += ["%s — 빼지 못했다: %s" % (M.item_key(words[d]), where) for d, where in left.items()]
+    left, notes, sure = _unpend(place, session, ready) if ready else ({}, [], True)
+    unsure += ["%s — %s%s" % (M.item_key(words[d]), "빼지 못했다: " if sure else "", where) for d, where in left.items()]
     gone = [M.item_key(words[d]) for d in words if d in ready and d not in left]
     _show("[spec-distill] %s — 뺀 말 %d개 · 아직 빼지 않은 말 %d개 · 확인하거나 빼지 못한 말 %d개 · 읽지 못한 출처 %d개"
           % (epic, len(gone), len(waiting), len(unsure), len(unread)),
@@ -1545,7 +1563,7 @@ def c_move(a) -> int:
         try:
             _old, new = _edit_said(dest(epic), lambda text: M.post_items(text, epic, [items[d] for d in sent]))
         except Exception as exc:
-            failed.update((d, str(exc)) for d in sent)
+            failed.update((d, _reason(exc)) for d in sent)
             continue
         problems += ["%s — %s" % (dest(epic).said(), p) for p in _said_problems(dest(epic), new)]
         for d in sent:
@@ -1555,7 +1573,7 @@ def c_move(a) -> int:
             try:
                 _new, reach = _to_ledger(dest(plan[d]), session, items[d], seat)
             except Exception as exc:
-                failed[d] = "새 줄을 쌓지 못했다: %s" % exc
+                failed[d] = _reason(exc, "새 줄을 쌓지 못했다: ")
             else:
                 did[d].append("새 줄이 쌓여 있다(%s)" % " · ".join(reach))
     now, ready = _pended(place), {d for d in plan if d in rows and d not in failed}
@@ -1564,8 +1582,12 @@ def c_move(a) -> int:
             ready.discard(d)
             did[d].pop()
             failed[d] = "새 줄이 쌓인 것을 다시 읽어 확인하지 못했다"
-    left, notes = _unpend(place, session, ready) if ready else ({}, [])
-    failed.update((d, "옛 줄을 빼지 못했다: " + where_left) for d, where_left in left.items())
+    left, notes, sure = _unpend(place, session, ready) if ready else ({}, [], True)
+    failed.update((d, ("옛 줄을 빼지 못했다: " if sure else "옛 줄: ") + where_left) for d, where_left in left.items())
+    if now.closed or not sure:   # 무엇이 남았는지 모른다 — 다시 부르라고 하지 않는다
+        failed, again = {d: branch_tip.cause(why) for d, why in failed.items()}, ""
+    else:
+        again = " — 까닭을 없앤 뒤 같은 명령을 다시 부른다"
     for d in ready - set(left):
         did[d].append("옛 줄을 뺐다")
 
@@ -1582,7 +1604,7 @@ def c_move(a) -> int:
     _show("[spec-distill] %s — 옮긴 말 %d개 · 끝내지 못한 말 %d개 · 받을 에픽을 정하지 않은 말 %d개 · 누가 더했는지 확인되지 않아 옮기지 않은 말 %d개 · "
           "읽지 못한 자리 %d개" % (a.source, len(moved), len(failed), len(stay), len(unverified), len(heard.unread)),
           ("옮긴 말", [line(d) for d in moved]),
-          ("끝내지 못한 말 — 까닭을 없앤 뒤 같은 명령을 다시 부른다", [line(d, why) for d, why in failed.items()]),
+          ("끝내지 못한 말" + again, [line(d, why) for d, why in failed.items()]),
           ("받을 에픽을 정하지 않은 말", stay), ("확인되지 않은 말", unverified),
           ("받을 에픽의 파일", ["%s · %s" % (_at(place.top, dest(e).said()), _to_commit(dest(e))) for e in dict.fromkeys(plan.values())]),
           ("파일에 남은 문제", problems), ("읽지 못한 자리", ["%s — %s" % u for u in _shown(heard.unread)]), ("알림", notices + notes))

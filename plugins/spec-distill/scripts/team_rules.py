@@ -261,7 +261,7 @@ def open_team(roadmap_arg: str, ref: Optional[str] = None, default_branch: bool 
     git = roadmap_status.Git(os.getcwd())
     top = git.toplevel()
     if top is None:
-        raise Unchecked("git 레포 안이 아니다")
+        raise Unchecked(git.top_reason)
     resolved = repo_defaults.resolve(top)
     if resolved["errors"]:
         raise Unchecked("레포 설정을 읽지 못했다 — %s" % resolved["errors"][0])

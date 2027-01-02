@@ -7,10 +7,13 @@ Run (리포 루트에서): python3 -m unittest plugins/spec-distill/tests/test_r
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import roadmap_status as rs  # noqa: E402
@@ -54,6 +57,57 @@ class MergeBase(unittest.TestCase):
         self.assertIsNone(g.merge_base("main", "tip"))
         self.assertEqual(len(g.failures), 1)
         self.assertIn("얕은 클론", g.failures[0])
+
+
+class IsAncestor(unittest.TestCase):
+    """커밋 셋이 이어진 레포 — 가운데 커밋의 객체를 지우거나 깨뜨린다."""
+
+    def setUp(self):
+        self.repo = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.repo)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+        def git(*args):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args],
+                                  cwd=self.repo, env=env, check=True, stdout=subprocess.PIPE).stdout.decode("utf-8").strip()
+        git("init", "-q")
+        self.commits = []
+        for n in range(3):
+            git("commit", "-q", "--allow-empty", "-m", "c%d" % n)
+            self.commits.append(git("rev-parse", "HEAD"))
+        self.middle = Path(self.repo, ".git", "objects", self.commits[1][:2], self.commits[1][2:])
+        self.git = rs.Git(self.repo)
+
+    def ask(self, a, b, failed: int):
+        self.assertIs(self.git.is_ancestor(a, b), False)
+        self.assertEqual(len(self.git.failures), failed, self.git.failures)
+        self.git.failures.clear()
+
+    def test_answers(self):
+        old, _mid, new = self.commits
+        self.assertIs(self.git.is_ancestor(old, new), True)
+        self.ask(new, old, 0)
+
+    def test_commit_not_here_is_not_a_failure(self):
+        """다른 곳에서 머지된 커밋을 아직 받지 않았다."""
+        self.ask("e" * 40, self.commits[2], 0)
+        self.ask(self.commits[2], "e" * 40, 0)
+
+    def test_history_that_cannot_be_read_is_a_failure(self):
+        old, mid, new = self.commits
+        self.middle.unlink()
+        self.ask(old, new, 1)
+        self.ask(mid, new, 0)   # 물은 커밋이 없는 것은 받지 않은 것과 같다
+        self.middle.write_bytes(b"broken")
+        self.ask(old, new, 1)
+        self.ask(mid, new, 1)   # 물은 커밋이 깨졌다 — 없는 것이 아니다
+
+    def test_old_git_says_no_with_an_error(self):
+        """git 2.43 은 이력을 읽지 못해도 1 로 끝난다."""
+        real = self.git.run_err
+        with mock.patch.object(self.git, "run_err", lambda *args, **kw: (
+                (1, "", "error: Could not read deadbeef\n") if args[0] == "merge-base" else real(*args, **kw))):
+            self.ask(self.commits[0], self.commits[2], 1)
 
 
 class Progress(unittest.TestCase):

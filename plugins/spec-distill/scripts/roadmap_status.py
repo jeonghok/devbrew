@@ -50,6 +50,7 @@ from conductor_state import EPIC_PR, RECORDED_MISSING, recorded_cache_row, recor
 from conductor_state import TRUST  # noqa: E402 — 확인한 끝 읽기만(규칙을 읽을 끝)
 from gh_repo import GhStop, origin_slug  # noqa: E402 — origin 소유자 읽기만
 from state_path import state_root_for_common  # noqa: E402
+import branch_tip  # noqa: E402
 import job_results  # noqa: E402
 import legacy_names  # noqa: E402
 import team_layout  # noqa: E402
@@ -123,7 +124,7 @@ class Git:
         self.env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_OPTIONAL_LOCKS="0",
                         GIT_TERMINAL_PROMPT="0", LC_ALL="C")
         self.failures = []
-        self.default_reason = None
+        self.default_reason = self.top_reason = None
 
     def without_links(self) -> "Git":
         """새 형식의 과제 파일을 커밋에서 읽는 Git — 경로나 가는 길의 폴더가 링크면 읽지 않고 why 가 까닭을 말한다. failures 는
@@ -157,8 +158,13 @@ class Git:
         return out.strip() if rc == 0 and out.strip() else None
 
     def toplevel(self):
-        rc, out = self.run("rev-parse", "--show-toplevel")
-        return out.strip() if rc == 0 else None
+        """작업 트리의 맨 위 — 정하지 못하면 None 이고 까닭은 top_reason 에 남는다."""
+        rc, out, err = self.run_err("rev-parse", "--show-toplevel")
+        if rc == 0:
+            return out.strip()
+        why = branch_tip.top_refusal(self.cwd, rc, err)
+        self.top_reason = "작업 트리를 확인하지 못했다 — %s" % why if why else "git 레포 안이 아니다"
+        return None
 
     def blob(self, rev: str, path: str):
         rc, out = self.run("cat-file", "blob", "%s:%s" % (rev, path))
@@ -224,7 +230,16 @@ class Git:
         return self.absent(rev, path) or self.dangling(rev, path)
 
     def is_ancestor(self, a: str, b: str) -> bool:
-        return self.run("merge-base", "--is-ancestor", a, b)[0] == 0
+        """커밋 a 가 b 의 조상(같은 커밋도)인가. git 이 답하지 못하면 거짓이다 — 두 커밋이 다 이 레포에 있는데도 그러면 failures 에
+        남긴다. 아직 받지 않은 커밋(다른 곳에서 머지된 PR 등)은 실패로 세지 않는다."""
+        rc, _out, err = self.run_err("merge-base", "--is-ancestor", a, b)
+        answer = branch_tip.ancestor_answer(rc, err)
+        # 커밋 번호만 준다 — `^{commit}` 을 붙이면 깨진 커밋도 없는 커밋처럼 답한다
+        if answer is None and all(self.run("cat-file", "-e", commit)[0] != 1 for commit in (a, b)):
+            self.fail("merge-base", rc, err)
+            if self.failures[-1] in self.failures[:-1]:   # 한 계산이 같은 커밋을 거듭 묻는다
+                self.failures.pop()
+        return answer is True
 
     def common_dir(self):
         rc, out = self.run("rev-parse", "--git-common-dir")
@@ -241,8 +256,9 @@ class Git:
 
     def default_branch(self):
         """(커밋, `origin/<짧은 이름>`) — origin/HEAD 가 가리키는 기본 브랜치. 못 풀면 (None, None) 이고 고치는 법은
-        default_reason 에 남는다. 레포 밖이면 (None, None) — 레포 밖 사유는 부르는 쪽이 낸다."""
+        default_reason 에 남는다. 작업 트리를 정하지 못했을 때의 까닭도 거기에 있다."""
         if self.toplevel() is None:
+            self.default_reason = self.top_reason
             return None, None
         try:
             sha, short, self.default_reason = _default_branch(self.cwd)
@@ -1396,7 +1412,7 @@ def build(git: Git, args) -> dict:
     if args.roadmap_file:
         top = git.toplevel()
         if top is None:
-            report["unknown_reasons"].append("git 레포 안이 아니다")
+            report["unknown_reasons"].append(git.top_reason)
             return report
         rel = os.path.relpath(os.path.realpath(args.roadmap_file), os.path.realpath(top))
         src = Source(git, root=top)

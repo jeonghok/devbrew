@@ -24,6 +24,7 @@ from unittest import mock
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import branch_tip  # noqa: E402
 import conductor_branch as CB  # noqa: E402
 import conductor_ledger as L  # noqa: E402
 import conductor_state as cs  # noqa: E402
@@ -33,12 +34,14 @@ import roadmap_model  # noqa: E402
 import team_check  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
+import test_conductor_ledger  # noqa: E402
 import test_leader_seat  # noqa: E402
 import user_words as U  # noqa: E402
 import user_words_model as M  # noqa: E402
 from conductor_branch_fixture import ALPHA, GIT_ENV, ROADMAPS, block, copy_repo, init_bare, rm, roadmap_text  # noqa: E402
 from state_path import state_root  # noqa: E402
 
+RERUN = test_conductor_ledger.PendingSeat.RERUN   # 이 명령을 다시 돌리라는 말
 BASE = M.Item("2026-12-08 14:32", "고름", "E1 설계 대화", "리뷰어도 세션으로 옮긴다", question="리뷰어의 자리는 어디로 할까")
 HARD = "첫 줄\n\n~~~~\n### U-00000000 · 가짜 · 직접 · x\n~~~~~\n| 칸 · 칸 |\u2028끝 줄 "
 # 손으로 적은 칸. 열쇠는 `{…}` 글자를 shasum -a 256 에 넣어 얻은 앞 8글자다.
@@ -3503,6 +3506,73 @@ class Team(test_leader_seat.TeamRepo):
             with self.subTest(cmd):
                 out = self.call(cmd, epic, 0, "--session", self.HOLDER, *args)
                 self.assertEqual([out.count(m) for m in marks], [0, 0], out)
+
+    def test_collect_with_an_old_tracking_ref(self):
+        """원격에서 지워진 상태 브랜치의 옛 기록에만 있는 말은 쌓여 있는 것이 아니다. 원격을 보지 못하면 쌓여 있다고 하지 않는다."""
+        item = said("말")
+        self.add("A2", 0, item.text)
+        self.write_said("A1", replace(item, to="A2"))
+        self.g("update-ref", "-d", "refs/heads/conductor/" + ALPHA)
+        with self.silent_remote() as asked:
+            out = self.call("collect", "", 3, "--session", self.HOLDER)
+        self.assertEqual((len(asked), self.here()), (1, []))
+        self.assertIn("이미 쌓여 있던 말 0개", out)
+        self.assertRegex(out, r"(?m)^- %s → A2 — .*확인하지 못했다$" % M.item_key(item))
+        tracked = self.deleted_on_the_remote()
+        out = self.call("collect", "", 0, "--session", self.HOLDER)
+        self.assertEqual(self.here(), [item.text], out)
+        self.assert_still_deleted(tracked)
+        self.assertIn("이미 쌓여 있던 말 1개", self.call("collect", "", 0, "--session", self.HOLDER))   # 이제 이 컴퓨터에 쌓여 있다
+
+    def test_collect_in_a_fresh_clone(self):
+        """짝 — 상태 브랜치가 원격에 있으면 받아 둔 기록의 말은 이미 쌓여 있는 것이다."""
+        item = said("말")
+        self.add("A2", 0, item.text)
+        self.write_said("A1", replace(item, to="A2"))
+        self.fresh_clone(True)
+        self.assertIn("이미 쌓여 있던 말 1개", self.call("collect", "", 0, "--session", self.HOLDER))
+        self.assertEqual((self.here(), self.on_branch(repo=self.o)), ([], [self.line(item, "A2")]))
+
+    def both_removals(self, item) -> tuple:
+        """쌓인 기록에서 `item` 을 빼는 두 명령."""
+        return (("drop", "A1", ()), ("move", "", ("--from", "A1", "--to", M.item_key(item) + "=A2")))
+
+    def moving(self, *_args, **_kw):
+        why = "끝이 계속 바뀐다"
+        raise CB.BranchError(3, branch_tip.Reason(why + " — 잠시 뒤 다시 돈다", why))
+
+    def test_failed_removal_that_cannot_be_read_again(self):
+        """상태 브랜치에서 빼다가 실패했고 쌓인 기록도 다시 읽지 못했다 — 까닭은 내고, 다시 부르라고는 하지 않는다."""
+        item = said("말")
+        self.both_places(item)
+        self.put(self.said_file("A1", item))
+        self.assertRegex("같은 명령을 다시 부른다", RERUN)   # 양성 대조
+        unread = mock.patch.object(CB, "seen_tip", return_value=(None, "잴 수 없다"))
+
+        def fail(*_args, **_kw):
+            unread.start()
+            self.addCleanup(mock.patch.stopall)
+            self.moving()
+        for cmd, epic, args in self.both_removals(item):
+            with self.subTest(cmd):
+                with mock.patch.object(LS, "pending_drop", side_effect=fail):
+                    out = self.call(cmd, epic, 3, "--session", self.HOLDER, *args)
+                unread.stop()
+                self.assertIn("끝이 계속 바뀐다", out)
+                self.assertRegex(out, r"(?m)^- %s " % M.item_key(item))   # 빠졌는지 모르는 말의 이름을 낸다
+                self.assertNotRegex(out, RERUN)
+                self.assertIn(self.line(item), self.on_branch())
+
+    def test_failed_removal_that_changed_nothing(self):
+        """짝 — 남은 것을 읽었으면 까닭에 붙어 온 안내를 그대로 낸다."""
+        item = said("말")
+        self.add("A1", 0, item.text)
+        self.put(self.said_file("A1", item))
+        for cmd, epic, args in self.both_removals(item):
+            with self.subTest(cmd), mock.patch.object(LS, "pending_drop", side_effect=self.moving):
+                out = self.call(cmd, epic, 3, "--session", self.HOLDER, *args)
+                self.assertRegex(out, RERUN)
+                self.assertIn("빼지 못했다: " + U.ON_BRANCH, out)
 
     def test_drop_that_could_not_write_the_branch(self):
         """상태 브랜치에 쓰지 못했다 — 뺀 커밋이 없으므로 그 커밋이 안 올라왔다고 하지 않는다."""
