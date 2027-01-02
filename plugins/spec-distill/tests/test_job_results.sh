@@ -300,8 +300,13 @@ assert_eq "$(jr no/such-branch implement-plan-1-1.md)" "3" "검사 불가: 브�
 assert_contains "$(cat "$T/out.txt")" "no/such-branch" "검사 불가: 그 브랜치 이름을 댄다"
 g remote set-head origin -d
 assert_eq "$(jr feature/tm-e1 implement-plan-1-1.md)" "3" "검사 불가: 기본 브랜치(origin/HEAD)를 모르면 3"
-assert_contains "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — 기본 브랜치를 알 수 없다 — origin/HEAD 가 없다" "검사 불가: 기본 브랜치를 모를 때의 첫 줄과 사유"
+assert_eq "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — implement-plan-1-1.md" "검사 불가: 기본 브랜치를 모를 때의 첫 줄"
+assert_contains "$(sed -n 2p "$T/out.txt")" "검사 불가 사유: 기본 브랜치를 알 수 없다 — origin/HEAD 가 없다" "검사 불가: 기본 브랜치를 모를 때의 사유"
 g remote set-head origin main
+mkdir "$T/gone"   # 부른 자리의 폴더가 지워져 스크립트 안에서 예외가 난다
+assert_eq "$(cd "$T/gone" && rmdir "$T/gone" && python3 "$JRC" check --roadmap "$RM" --job E1 --result implement-plan-1-1.md > "$T/out.txt" 2>&1; echo $?)" "3" "검사 불가: 내부 오류도 3"
+assert_eq "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — implement-plan-1-1.md" "검사 불가: 내부 오류의 첫 줄"
+assert_contains "$(sed -n 2p "$T/out.txt")" "검사 불가 사유: 내부 오류 FileNotFoundError" "검사 불가: 내부 오류의 사유"
 
 # ── Git.names · Git.touched · result_names · newest ──────────────────────────
 pyq() {  # pyq <파이썬 식> — git · team · JR · rs 를 두고 식을 출력한다. 식은 이 테스트가 쓴 고정 문자열뿐이다
@@ -401,6 +406,26 @@ same() { pyq "JR._same_since(git, '$1', '$2', '$3', '$TM/jobs/E1/', '$TM/jobs/E1
 assert_eq "$(same v/bin-a v/bin-b src/e1/bin.dat) $(same v/bin-a v/bin-a src/e1/bin.dat)" "False True" "_same_since: 바이너리는 객체 번호로 견준다(바뀜 · 같음)"
 assert_eq "$(same v/link-a v/link-b src/e1/sub) $(same v/link-a v/link-a src/e1/sub)" "False True" "_same_since: 깃링크는 객체 번호로 견준다(바뀜 · 같음)"
 assert_eq "$(same "$GOOD" v/bin-a src/e1/bin.dat) $(same v/bin-a "$GOOD" src/e1/bin.dat)" "False False" "_same_since: 한쪽에만 있으면 다르다(양쪽 방향)"
+# 블록의 산출물 — 마크다운이면 기록 절을 뺀 본문으로, 그 밖의 파일은 객체 번호로 견준다
+osame() { pyq "JR._same_since(git, '$1', '$2', '$3', '$TM/jobs/E2/', '$TM/jobs/E2/design.md', ['docs/out.md', 'docs/out.txt', 'docs/bin.md', 'docs/set/'])"; }   # osame <받은 쪽> <지금 쪽> <경로>
+OUT_DOC="$(printf '# 조사\n\n본문 한 줄\n\n## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|')"
+OUT_ROW="$(printf '%s\n| 넘길 일 | 이유 | E3 |' "$OUT_DOC")"
+OUT_FILES="docs/out.md docs/out.txt docs/other.md docs/set/a.md docs/set/a.txt"
+outs() { local f; for f in $OUT_FILES; do put "$f" "$1" || return 1; done; }
+variant "$GOOD" out-a outs "$OUT_DOC" || no "변이 브랜치 out-a 를 만들지 못했다"
+variant v/out-a out-defer outs "$OUT_ROW" || no "변이 브랜치 out-defer 를 만들지 못했다"
+variant v/out-a out-body outs "${OUT_DOC/본문 한 줄/본문 다른 줄}" || no "변이 브랜치 out-body 를 만들지 못했다"
+variant v/out-a out-both outs "${OUT_ROW/본문 한 줄/본문 다른 줄}" || no "변이 브랜치 out-both 를 만들지 못했다"
+oall() { local f; for f in $OUT_FILES; do printf '%s ' "$(osame v/out-a "v/$1" "$f")"; done; }   # oall <지금 쪽> — OUT_FILES 차례의 답
+assert_eq "$(oall out-a)" "True True True True True " "_same_since 산출물: 바뀌지 않았으면 모두 같다(양성 대조)"
+assert_eq "$(oall out-defer)" "True False False True False " "_same_since 산출물: 미룸 절만 고치면 산출물인 마크다운(산출물 폴더 아래도)만 같다 — 마크다운이 아닌 산출물과 블록에 없는 마크다운은 다르다"
+assert_eq "$(oall out-body)" "False False False False False " "_same_since 산출물: 본문을 고치면 다르다"
+assert_eq "$(oall out-both)" "False False False False False " "_same_since 산출물: 미룸과 본문을 함께 고치면 다르다"
+bytes_md() { mkdir -p "$W/docs" && printf "$1" > "$W/docs/bin.md"; }
+variant "$GOOD" outbin-a bytes_md '본문 \377\n' || no "변이 브랜치 outbin-a 를 만들지 못했다"
+variant v/outbin-a outbin-b bytes_md '본문 \376\n' || no "변이 브랜치 outbin-b 를 만들지 못했다"
+assert_eq "$(osame v/outbin-a v/outbin-b docs/bin.md) $(osame v/outbin-a v/outbin-a docs/bin.md)" "False True" "_same_since 산출물: UTF-8 로 읽히지 않는 바이트가 다르면 다르다"
+assert_eq "$(osame "$GOOD" v/out-a docs/out.md) $(osame v/out-a "$GOOD" docs/out.md)" "False False" "_same_since 산출물: 한쪽에만 있으면 다르다"
 plan_tail() { printf '\n\n' >> "$W/$TM/jobs/E1/plan-1.md"; }
 design_tail() { printf '\n' >> "$W/$TM/jobs/E1/design.md"; }
 variant "$GOOD" plan-tail plan_tail || no "변이 브랜치 plan-tail 을 만들지 못했다"
@@ -497,9 +522,10 @@ assert_contains "$(cat "$T/out.txt")" "알림: 과제 파일 $I1 의 목표 칸�
 variant "$GOOD" g-append decide E1 "- 결정 · 2026-11-29 · 「덧붙인 결정」" || no "변이 브랜치 g-append 를 만들지 못했다"
 calm v/g-append "결정 기록 끝에 덧붙이기만"
 assert_not_contains "$(cat "$T/out.txt")" "알림: 과제 파일" "AC7 지킬: 결정 기록 끝에 덧붙이기만 — 과제 파일 알림도 없다"
-variant "$GOOD" g-said put "$TM/jobs/E1/said.md" "# E1 의 사용자 말" || no "변이 브랜치 g-said 를 만들지 못했다"
-calm v/g-said "자기 과제 폴더의 하신 말 파일을 더함"
-assert_eq "$(rcpt v/g-said "$LINE_GOOD")" "받음||implement-plan-1-1.md" "AC7 받음: 받은 뒤 자기 과제 폴더의 하신 말 파일을 더함 — 받음 그대로"
+said_files() { put "$TM/jobs/E1/said.md" "# E1 의 사용자 말" && put "$TM/jobs/E1/said-table.md" "# E1 의 쓴 자리 표"; }
+variant "$GOOD" g-said said_files || no "변이 브랜치 g-said 를 만들지 못했다"
+calm v/g-said "자기 과제 폴더의 하신 말 파일과 쓴 자리 표를 더함"
+assert_eq "$(rcpt v/g-said "$LINE_GOOD")" "받음||implement-plan-1-1.md" "AC7 받음: 받은 뒤 자기 과제 폴더의 하신 말 파일과 쓴 자리 표를 더함 — 받음 그대로"
 
 # 되돌림 — 남은 변경이 없으면 받고 알린다
 g checkout -q -b v/g-back "$GOOD" && addline "$TM/RULES.md" "- 잠깐 바꾼 규칙" && g commit -qm "규칙 고침" && BX="$(g rev-parse HEAD)" \
@@ -548,7 +574,7 @@ st_fork st-root2 && { g merge -q --no-ff --no-commit fix/st-ok > /dev/null 2>&1;
   && g commit -qm "merge — 따로 더한 쪽으로 풂(첫 부모 = F)" && g checkout -q main || no "변이 브랜치 st-root2 를 만들지 못했다"
 for v in st-root1 st-root2; do
   assert_eq "$(jr "v/$v" implement-1.md)" "3" "AC7 지킬: 단순 작업 — 처음 더한 커밋이 둘($v) — 기준을 고르지 않고 검사 불가 3"
-  assert_contains "$(sed -n 1p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 처음 더한 커밋이 둘($v) — 사유가 처음 더한 커밋을 댄다"
+  assert_contains "$(sed -n 2p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 처음 더한 커밋이 둘($v) — 사유가 처음 더한 커밋을 댄다"
   assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 처음 더한 커밋이 둘($v) — 받음 줄을 내지 않는다"
 done
 # 과제 파일을 지웠다가 다시 더함 — 다시 더한 커밋은 처음 더한 커밋의 후손이라 처음 더한 커밋이 기준이다(서로 조상이 아닌 생성 커밋은 위처럼 검사 불가)
@@ -564,7 +590,7 @@ reject st-readd "과제 파일 $SI 의 목표 칸을 커밋 " "AC7 지킬: 단�
 g checkout -q -b v/st-restore-f v/st-restore && { g merge -q --no-ff --no-commit v/st-root-f > /dev/null 2>&1; g show "v/st-root-f:$SI" > "$W/$SI"; g add -- "$SI"; } \
   && g commit -qm "merge — 되살린 브랜치에 따로 더한 쪽을 합쳐 그쪽으로 풂" && g checkout -q main || no "변이 브랜치 st-restore-f 를 만들지 못했다"
 assert_eq "$(jr v/st-restore-f implement-1.md)" "3" "AC7 지킬: 단순 작업 — 되살린 브랜치에 갈라진 자리에서 따로 더한 커밋을 합침 — 서로 조상이 아닌 생성 커밋이라 검사 불가 3"
-assert_contains "$(sed -n 1p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 되살림 + 따로 더한 커밋 — 사유가 처음 더한 커밋을 댄다"
+assert_contains "$(sed -n 2p "$T/out.txt")" "$SI 를 처음 더한 커밋" "AC7 지킬: 되살림 + 따로 더한 커밋 — 사유가 처음 더한 커밋을 댄다"
 JOB=st-rules
 st_job st-rules addline "$TM/RULES.md" "- 과제 폴더와 함께 고친 규칙" || no "단순 작업 st-rules 를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"
 assert_eq "$(jr fix/st-rules implement-1.md)" "1" "AC7 지킬: 단순 작업 — 처음 더한 커밋에 규칙 파일 변경을 함께 넣음 — rc 1"
@@ -1054,11 +1080,12 @@ assert_eq "$(pyq "$(fake_commits '"a" * 40 + " " + "b" * 39 + "\n"')")" "None" "
 # 세지 못하면 검사 불가(3) — 받지도 거절하지도 않는다
 g checkout -q --orphan v/g-orphan && g commit -qm "기본 브랜치와 이어지지 않은 이력" && g checkout -q -f main || no "변이 브랜치 g-orphan 을 만들지 못했다"
 assert_eq "$(jr v/g-orphan implement-plan-1-1.md)" "3" "AC7 지킬: 기본 브랜치와 합친 자리가 없는 이력 — rc 3"
-assert_eq "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — 기본 브랜치와 합친 자리(merge-base)를 읽지 못해 지킬 파일 셋을 세지 못했다" "AC7 지킬: 합친 자리가 없으면 그 사유가 첫 줄이다"
+assert_eq "$(cat "$T/out.txt")" "$(printf '결과 대조: 검사 불가 — implement-plan-1-1.md\n검사 불가 사유: 기본 브랜치와 합친 자리(merge-base)를 읽지 못해 지킬 파일 셋을 세지 못했다')" "AC7 지킬: 합친 자리가 없으면 첫 줄 아래에 그 사유를 낸다"
 calm v/g-merge "읽지 못함 대조의 양성 짝 — 쓸 수 있는 객체 폴더"
 ro_objects
 assert_eq "$(jr v/g-merge implement-plan-1-1.md)" "3" "AC7 지킬: merge 안 손 고침을 읽지 못하면(remerge 가 rc 0 · 표준 오류) 받지 않고 rc 3"
-assert_contains "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — 지킬 파일 셋을 세지 못했다" "AC7 지킬: 읽지 못함의 첫 줄"
+assert_eq "$(sed -n 1p "$T/out.txt")" "결과 대조: 검사 불가 — implement-plan-1-1.md" "AC7 지킬: 읽지 못함의 첫 줄"
+assert_contains "$(sed -n 2p "$T/out.txt")" "검사 불가 사유: 지킬 파일 셋을 세지 못했다" "AC7 지킬: 읽지 못함의 사유"
 assert_not_contains "$(cat "$T/out.txt")" "- 결과 받음 · " "AC7 지킬: 읽지 못하면 받음 줄을 내지 않는다"
 rw_objects
 

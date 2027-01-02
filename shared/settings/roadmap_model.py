@@ -665,13 +665,13 @@ def brief_universe(brief: str, audit: str):
     return non_s, s_ids, k_expected
 
 
-def collect_assigned(blocks: list, meta: dict, roadmap_rel: str, read, exists):
+def collect_assigned(blocks: list, meta: dict, roadmap_rel: str, read, exists, why=None):
     """묶음 블록의 `assigned` 를 그 묶음 `ids:` 로 채운다. 반환 (bundles, union, errors).
     team 형식이면 묶음 값이 가리키는 번호 파일(머리 `type: job-sources` · `job: <블록 번호>`)의 `ids:` 다.
 
     bundles 는 블록 번호 → 묶음 글(못 읽으면 None), union 은 모든 블록의 배정 번호 합집합,
     errors 는 형식 깨짐 사유들. read(path) 는 글 또는 None, exists(path) 는 참/거짓 — 경로는 로드맵과
-    같은 기준(레포 상대)이다.
+    같은 기준(레포 상대)이다. why(path) 는 읽지 못한 까닭(모르면 빈 글) — 주면 「읽지 못했다」 사유 끝에 붙인다.
     """
     roadmap_dir = roadmap_rel.rsplit("/", 1)[0] if "/" in roadmap_rel else "."
     team = is_team(meta)
@@ -686,7 +686,8 @@ def collect_assigned(blocks: list, meta: dict, roadmap_rel: str, read, exists):
         bundles[b["id"]] = btext
         if btext is None:
             if exists(bpath):
-                errors.append("%s %s을 읽지 못했다: %s" % (b["id"], label, bpath))
+                reason = why(bpath) if why is not None else ""
+                errors.append("%s %s을 읽지 못했다: %s" % (b["id"], label, bpath) + (" — %s" % reason if reason else ""))
             elif team:   # 번호 파일은 로드맵과 함께 만든다 — 없으면 「아직」 이 아니라 형식 깨짐이다
                 errors.append("%s 번호 파일이 없다: %s" % (b["id"], bpath))
             continue
@@ -885,9 +886,7 @@ def handoff_rows(givers, stages: dict, records: dict, record_label=None, before=
                 row.update(state="이슈", basis="GitHub 이슈 %s — 처리 여부는 GitHub 이 안다" % recv)
             elif recv in (RECEIVER_DROP, RECEIVER_NEW):   # 사용자의 답 줄이 있어야 받는 곳이다
                 got = answered((giver,), spec, item, items, records.get(giver, ""), recv)
-                if got is None and record_label:   # team 문서에는 답 줄을 적는 길이 없다
-                    row.update(state="받는 곳 없음", basis=NOT_RECEIVER % recv)
-                elif got is None:
+                if got is None:
                     row.update(state="받는 곳 없음", basis="%s에 이 항목의 %s 답 줄로 읽히는 줄이 없다"
                                % (record_of(giver), recv) if _sole(items, item) else SAME_TEXT)
                 elif recv == RECEIVER_DROP:

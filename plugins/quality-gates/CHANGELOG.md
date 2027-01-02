@@ -12,6 +12,14 @@
 - **`security-reviewer` 가 지적의 `file` 을 레포 기준 경로로, `line` 을 diff 가 아니라 그 파일의 줄 번호로 적는다** — 같은 자리의 지적을 합칠 때 어긋나던 것을 줄인다.
 - `security-reviewer` 의 글을 줄였다 — 일반 취약점의 설명을 이름만 남기고, 되풀이하던 `Forbidden` 절과 역할 소개를 뺐다. 실제로 놓친 뒤에 더한 규칙과 심각도 기준은 그대로다.
 
+## [19.23.5] — 2027-01-02
+
+### Changed
+- 함께 싣는 공유 스크립트 `roadmap_model.py` · `team_layout.py` 가 바뀌었다(spec-distill 이 쓰는 미룸 답 읽기 · 읽지 못한 까닭 · 하신 말 파일과 공통 문서의 이름). 이 플러그인의 skill 은 바뀐 함수를 부르지 않으므로 `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 그대로다.
+
+### Fixed
+- qg 가 만든 워크트리를 거둘 때 `.superpowers/sdd` 에 superpowers 가 만든 `.gitignore`(`*` 한 줄)만 남았으면 빈 폴더로 보고 거둔다. 다른 파일이 하나라도 있으면 전처럼 남긴다.
+
 ## [19.23.4] — 2026-12-29
 
 ### Changed

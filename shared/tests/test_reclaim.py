@@ -497,6 +497,19 @@ class KeptTests(SweepCase):
         (wt / ".superpowers" / "sdd" / "progress.md").write_text("x", encoding="utf-8")
         self.kept(wt, "실행 방식 작업 폴더")
 
+    def test_removed_when_the_sdd_workspace_has_only_its_ignore_file(self):
+        """superpowers 의 sdd-workspace 가 만들고 치우지 않는 `*` 한 줄짜리 `.gitignore` 는 실행 기록이 아니다."""
+        wt = self.rig.agent("a1")
+        (wt / ".superpowers" / "sdd").mkdir(parents=True)
+        (wt / ".superpowers" / "sdd" / ".gitignore").write_text("*\n", encoding="utf-8")
+        self.removed(wt)
+
+    def test_kept_when_the_sdd_ignore_file_is_not_the_generated_one(self):
+        wt = self.rig.agent("a1")
+        (wt / ".superpowers" / "sdd").mkdir(parents=True)
+        (wt / ".superpowers" / "sdd" / ".gitignore").write_text("*\n# 남긴 글\n", encoding="utf-8")
+        self.kept(wt, "실행 방식 작업 폴더")
+
     def test_kept_verdict(self):
         wt = self.rig.agent("a1")
         self.rig.result(wt, result_md="# 결과\n\n## 판정\n\nverdict: x\n")

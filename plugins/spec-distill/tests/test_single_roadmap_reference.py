@@ -69,8 +69,8 @@ def item_with(doc, start):
 
 
 def commands(doc):
-    """글이 보이는 single_roadmap.py 호출의 인자 목록들."""
-    return [shlex.split(line)[2:] for line in map(str.strip, doc.split("\n")) if line.startswith(COMMAND)]
+    """글이 보이는 single_roadmap.py 호출의 인자 목록들. 다음 줄로 잇는 `&&` 는 인자가 아니다."""
+    return [shlex.split(re.sub(r" &&$", "", line))[2:] for line in map(str.strip, doc.split("\n")) if line.startswith(COMMAND)]
 
 
 def run_help(sub):
@@ -297,6 +297,15 @@ class Reference(unittest.TestCase):
     def test_roadmap_worktree_falls_back_inside_when_git_is_blocked(self):
         # 깨지면: 격리된 worktree 안의 세션이 만들기는 됐는데 git 이 막힌 자리에서 그대로 멈춘다
         self.assertIn("안쪽", paragraph_with(section(DOC, "## 만들기"), "git 이 막히면"))
+
+
+class TeamLayout(unittest.TestCase):
+    def test_make_takes_the_team_layout_after_the_documented_arguments(self):
+        # 깨지면: 새 형식으로 해 달라고 한 사용자의 로드맵을 만들 때, 문서대로 붙인 인자를 명령이 거절한다
+        makes = [args for args in commands(DOC) if "make" in args]
+        self.assertEqual(len(makes), 2)
+        for args in makes:
+            self.assertEqual(single_roadmap.build_parser().parse_args(args + ["--layout", "team"]).layout, "team")
 
 
 class PrRefusal(unittest.TestCase):

@@ -400,9 +400,50 @@ for v in "근거 없음" "어긋남" "낡음" "확인 못 함"; do
   assert_eq "$(grep -c "^${v} — " "$T/led.txt")" "1" "54: ${v} 줄이 하나"
 done
 assert_eq "$(grep -c '^지남 — ' "$T/led.txt")" "2" "54: 진짜 줄 둘은 지남"
+assert_contains "$(grep -A1 '^낡음 — ' "$T/led.txt")" "다시 승인받는다" "54: 지난 줄이 낡은 줄보다 앞이면 다시 승인받은 것으로 보지 않는다"
 assert_eq "$(grep -c '^    사유: ' "$T/led.txt")" "4" "54: 지나지 못한 줄마다 사유가 아래에 붙는다"
 assert_eq "$(awk 'prev !~ /^지남 — / && prev != "" && $0 ~ /^    사유: / {n++} {prev=$0} END{print n+0}' "$T/led.txt")" "4" "54: 사유 줄은 지나지 못한 줄 바로 아래다"
 assert_eq "$(grep -c '^줄 없음' "$T/led.txt")" "0" "54: 줄이 있는 종류는 줄 없음에 다시 내지 않는다"
+
+# 묶음 V — 설계를 고쳐 다시 승인받았다. 앞 승인 줄은 낡음으로 보이지만 뒤 줄이 지나므로 실패로 치지 않는다. 60
+repo_copy "$T0/again" "$T0/t3" && ok "V: 팀 레포를 세웠다" || { no "V: 팀 레포를 세우지 못했다"; finish; exit 1; }
+put "$E1/design.md" "$(printf '# 설계\n\n본문 둘\n\n## Acceptance Criteria\n\n- AC1: 자리표시\n')" && g commit -qm "E1 설계 고침" && push_br feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "60: 다시 승인받기 전에는 1"
+assert_contains "$(cat "$T/led.txt")" "다시 승인받는다" "60: 다시 승인받으라고 한다"
+approved "spec 승인" E1 - - 2026-11-22 && push_br feature/tm-e1 && ok "60: 준비 — 다시 승인받았다" || no "60: 준비 — 다시 승인받지 못했다: $(cat "$T/led.txt")"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60: 뒤 승인 줄이 지나면 0"
+assert_eq "$(grep -c '^지남 — - spec 승인 · 2026-11-22' "$T/led.txt")" "1" "60: 뒤 승인 줄은 지남"
+assert_eq "$(grep -c '^낡음 — - spec 승인 · 2026-11-20' "$T/led.txt")" "1" "60: 앞 승인 줄은 낡음 그대로 보인다"
+assert_not_contains "$(cat "$T/led.txt")" "다시 승인받는다" "60: 할 일이 없는데 다시 승인받으라고 하지 않는다"
+assert_contains "$(grep -A1 '^낡음 — ' "$T/led.txt")" "지금 본문으로 지난다" "60: 다시 승인받은 줄은 지금 본문과 견준 것이다"
+
+# 묶음 W — 본문을 고친 뒤 다시 승인받는 대신 그 관문을 건너뛰었다. 다른 관문의 건너뜀은 낡은 줄을 덮지 않는다. 60b
+repo_copy "$T0/skip" "$T0/t3" && ok "W: 팀 레포를 세웠다" || { no "W: 팀 레포를 세우지 못했다"; finish; exit 1; }
+put "$E1/plan-1.md" "고친 계획" && g commit -qm "E1 계획 고침" && approved "걸음 건너뜀" E1 - "계획 검토 plan 1" 2026-11-22 && push_br feature/tm-e1 \
+  && ok "60b: 준비 — 계획을 고치고 계획 검토를 건너뛰었다" || no "60b: 준비 — 건너뛰지 못했다: $(cat "$T/led.txt")"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60b: 계획 검토를 건너뛴 줄이 지나면 0"
+assert_eq "$(grep -c '^낡음 — - 계획 검토 · ' "$T/led.txt")" "1" "60b: 앞 계획 검토 줄은 낡음 그대로 보인다"
+assert_contains "$(grep -A1 '^낡음 — ' "$T/led.txt")" "건너뛰었다" "60b: 뒤 줄이 건너뜀이라고 말한다"
+assert_not_contains "$(cat "$T/led.txt")" "지금 본문으로 지난다" "60b: 건너뜀 줄은 본문과 견주지 않으므로 지금 본문으로 지난다고 하지 않는다"
+put "$E1/design.md" "$(printf '# 설계\n\n본문 둘\n\n## Acceptance Criteria\n\n- AC1: 자리표시\n')" && g commit -qm "E1 설계 고침" && push_br feature/tm-e1
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "60b: 계획 검토의 건너뜀은 낡은 spec 승인을 덮지 않는다"
+approved "걸음 건너뜀" E1 - "spec 승인" 2026-11-23 && push_br feature/tm-e1 && ok "60b: 준비 — spec 승인을 건너뛰었다" || no "60b: 준비 — 건너뛰지 못했다: $(cat "$T/led.txt")"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60b: spec 승인을 건너뛴 줄이 지나면 0"
+assert_eq "$(grep -c '^낡음 — - spec 승인 · ' "$T/led.txt")" "1" "60b: 앞 승인 줄은 낡음 그대로 보인다"
+approved "계획 검토" E1 1 - 2026-11-24 && push_br feature/tm-e1 && ok "60b: 준비 — 건너뛴 계획 검토를 뒤에 받았다" || no "60b: 준비 — 검토받지 못했다: $(cat "$T/led.txt")"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60b: 건너뛴 뒤에 다시 검토받아도 0"
+assert_contains "$(grep -A1 '^낡음 — - 계획 검토 · ' "$T/led.txt")" "지금 본문으로 지난다" "60b: 뒤에 다시 검토받았으면 그 줄을 말한다"
+assert_not_contains "$(grep -A1 '^낡음 — - spec 승인 · ' "$T/led.txt")" "지금 본문으로 지난다" "60b: 건너뛴 관문만 그렇게 말하지 않는다"
+
+# 묶음 X — 계획 검토는 계획마다 따로다. 계획 2 의 줄이 지나도 계획 1 의 낡은 줄을 덮지 않는다. 60c
+repo_copy "$T0/plans" "$T0/t3" && ok "X: 팀 레포를 세웠다" || { no "X: 팀 레포를 세우지 못했다"; finish; exit 1; }
+put "$E1/plan-1.md" "고친 계획" && g commit -qm "E1 계획 고침" && push_br feature/tm-e1 && g checkout -q -b feature/tm-e1b \
+  && put "$E1/plan-2.md" "둘째 계획" && g commit -qm "E1 계획 2" && approved "계획 검토" E1 2 - 2026-11-22 && push_br feature/tm-e1b \
+  && ok "60c: 준비 — 계획 1 을 고치고 계획 2 를 검토했다" || no "60c: 준비 — 계획 2 를 검토하지 못했다: $(cat "$T/led.txt")"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "60c: 계획 2 의 줄은 계획 1 의 낡은 줄을 덮지 않는다"
+assert_eq "$(grep '^[^ ]* — - 계획 검토 · ' "$T/led.txt" | sed 's/ — .*//' | sort | tr '\n' ' ')" "낡음 지남 " "60c: 계획 1 의 줄은 낡음, 계획 2 의 줄은 지남이다"
+g checkout -q feature/tm-e1 && approved "계획 검토" E1 1 - 2026-11-23 && push_br feature/tm-e1 && ok "60c: 준비 — 계획 1 을 다시 검토했다" || no "60c: 준비 — 다시 검토하지 못했다: $(cat "$T/led.txt")"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60c: 계획 1 을 다시 검토하면 0"
 
 # 묶음 L — 승인 줄 없이 받음 줄만 손으로 적었다. 55
 repo_copy "$T0/l" "$T0/t2" && ok "L: 팀 레포를 세웠다" || { no "L: 팀 레포를 세우지 못했다"; finish; exit 1; }
@@ -481,6 +522,19 @@ assert_eq "$(g ls-tree -r --name-only feature/tm-e1 | grep -c 'results/implement
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "P: 받음 줄만 있어도 계획 검토 줄이 없으면 1"
 assert_contains "$(cat "$T/led.txt")" '줄 없음 — `계획 검토` 줄(계획 1)' "P: 줄 없음"
 assert_contains "$(cat "$T/led.txt")" "    사유: implement-plan-1-1.md 의 받음 줄이 있다" "P: 자취는 받음 줄이다"
+
+# 묶음 Q — 승인 뒤 고침 모으기(AC8): 결정 줄만 쌓은 동안은 승인이 낡지 않고, 설계 본문에 반영하면 낡고, 다시 승인받으면 풀린다
+repo_copy "$T0/q" new && ok "Q: 팀 레포를 세웠다(${TM})" || { no "Q: 팀 레포를 세우지 못했다"; finish; exit 1; }
+E1="$TM/jobs/E1"
+g checkout -q -b feature/tm-e1 main
+put "$E1/design.md" "$(printf '# 설계\n\n본문 하나\n')" && g commit -qm "E1 설계" && approved "spec 승인" E1 && push_br feature/tm-e1
+decide E1 '- 결정 · 2026-11-22 · 「승인 전 고침 — 다시 승인받을 때까지 지금 설계대로 한다」' && g add -- "$E1" && g commit -qm "E1 고침 쌓음" && push_br feature/tm-e1
+assert_eq "$(g show "origin/feature/tm-e1:$E1/INTENT.md" | grep -c '^- 결정 · 2026-11-22 · 「승인 전 고침')" "1" "Q: 준비 — 결정 줄이 브랜치 끝에 있다"
+check 0 "Q: 결정 줄만 쌓으면 승인이 낡지 않는다" --job E1 --stage plan --plan 1
+put "$E1/design.md" "$(printf '# 설계\n\n쌓인 고침을 반영한 본문\n')" && g commit -qm "E1 고침 반영" && push_br feature/tm-e1
+check 1 "Q: 본문에 반영하면 낡는다" --job E1 --stage plan --plan 1
+approved "spec 승인" E1 - - 2026-11-23 && push_br feature/tm-e1
+check 0 "Q: 다시 승인받으면 나간다" --job E1 --stage plan --plan 1
 
 use_repo "$T0/a"
 finish
