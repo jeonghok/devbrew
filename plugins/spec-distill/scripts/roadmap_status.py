@@ -26,9 +26,12 @@ control_plane 이 기계 상태의 PR 캐시로 덧씌운다.
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime
+import errno
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -47,6 +50,7 @@ from conductor_state import EPIC_PR, RECORDED_MISSING, recorded_cache_row, recor
 from conductor_state import TRUST  # noqa: E402 — 확인한 끝 읽기만(규칙을 읽을 끝)
 from gh_repo import GhStop, origin_slug  # noqa: E402 — origin 소유자 읽기만
 from state_path import state_root_for_common  # noqa: E402
+import job_results  # noqa: E402
 import legacy_names  # noqa: E402
 import team_layout  # noqa: E402
 import team_status  # noqa: E402
@@ -90,7 +94,18 @@ FETCH_HINT = "git fetch 뒤 다시 계산한다"
 PR_UNCHECKED = "PR 상태 미확인 — 리더를 돌려라"
 HOLD = "머지 판정 보류 — 기계 상태를 읽지 못해 PR 번호 기록이 있는지 모른다"
 BACKTICK_RE = re.compile(r"`([^`]+)`")
+NOT_A_FILE_HEAD = job_results.NOT_A_FILE.split("%s")[0]   # git 이 실패한 것이 아니라 경로가 파일이 아니라는 failures 줄의 앞머리
+PATH_FAULT_HEADS = (NOT_A_FILE_HEAD, job_results.LINK_UNREAD.split("%s")[0])   # 링크라서 읽지 않은 것도 git 이 실패한 것이 아니다
+DANGLING, LINKED = "가리키는 파일이 없는 링크", "심볼릭 링크라서 읽지 않았다"
+MISSING_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})   # 그 경로에 파일이 없다는 오류 — 그 밖은 있는지 모른다
+LINK_MODE, TREE_MODE = "120000", "040000"
+LINK_MAX = 4096   # 링크에 적히는 경로의 길이 한도(Linux 의 PATH_MAX, macOS 는 더 짧다)
 PATH_NOT_IN_TREE_RE = re.compile(r"^fatal: path '.*' (?:does not exist in|exists on disk, but not in) '", re.M)   # LC_ALL=C
+
+
+def unread_line(failure: str) -> str:
+    """Git.failures 한 줄의 검사 불가 사유 — 파일이 아닌 경로와 링크는 git 이 실패한 것이 아니라서 그 글 그대로다."""
+    return failure if failure.startswith(PATH_FAULT_HEADS) else "git 읽기 실패 — %s" % failure
 
 
 # ── git (읽기 전용) ──────────────────────────────────────────────────────────
@@ -101,12 +116,21 @@ def _top_literal(paths: list) -> list:
 
 
 class Git:
+    no_links = False   # 링크를 읽지 않나 — without_links() 가 켠다
+
     def __init__(self, cwd: str):
         self.cwd = cwd
         self.env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_OPTIONAL_LOCKS="0",
                         GIT_TERMINAL_PROMPT="0", LC_ALL="C")
         self.failures = []
         self.default_reason = None
+
+    def without_links(self) -> "Git":
+        """새 형식의 과제 파일을 커밋에서 읽는 Git — 경로나 가는 길의 폴더가 링크면 읽지 않고 why 가 까닭을 말한다. failures 는
+        함께 쓴다. 옛 형식은 이것을 쓰지 않는다 — 링크의 블롭(가리키는 경로 글)을 그대로 읽는다."""
+        view = copy.copy(self)
+        view.no_links = True
+        return view
 
     def run(self, *args):
         rc, out, _err = self.run_err(*args)
@@ -138,21 +162,66 @@ class Git:
 
     def blob(self, rev: str, path: str):
         rc, out = self.run("cat-file", "blob", "%s:%s" % (rev, path))
+        if self.no_links and rc == 0 and len(out) < LINK_MAX and self.link(rev, path) != "":   # 더 긴 글은 링크가 아니다 — git 을 더 부르지 않는다
+            return None
         return re.sub(r"\r\n?", "\n", out) if rc == 0 else None   # 게이트(작업 트리 읽기)와 같은 줄을 본다
 
     def exists(self, rev: str, path: str) -> bool:
         return self.run("cat-file", "-e", "%s:%s" % (rev, path))[0] == 0
 
+    def _way(self, rev: str, path: str):
+        """{그 경로와 가는 길의 폴더: git 의 mode} — 그 트리에 있는 것만. 못 읽으면 failures 에 남기고 None."""
+        parts = path.split("/")
+        rc, out, err = self.run_err("ls-tree", "--full-tree", "-t", "-z", rev, "--",
+                                    *_top_literal(["/".join(parts[:n]) for n in range(1, len(parts) + 1)]), env=self.pathspec_env())
+        if rc != 0:
+            self.fail("ls-tree", rc, err)
+            return None
+        found = {name: meta.split(" ")[0] for meta, name in (e.split("\t", 1) for e in out.split("\0") if e)}
+        return {p: mode for p, mode in found.items() if path == p or path.startswith(p + "/")}
+
+    def link(self, rev: str, path: str):
+        """그 경로와 가는 길의 폴더 가운데 처음 나오는 링크 — 없거나 no_links 가 꺼졌으면 빈 글, 못 읽으면 None."""
+        way = self._way(rev, path) if self.no_links else {}
+        return None if way is None else min((p for p, mode in way.items() if mode == LINK_MODE), key=len, default="")
+
+    def why(self, rev: str, path: str) -> str:
+        """그 경로를 읽지 않은 까닭 — 링크를 지나지 않으면 빈 글. 가리키는 파일이 없다는 것은 다른 링크를 거치지 않고 확인될 때만 말한다."""
+        at = self.link(rev, path)
+        if not at:
+            return ""
+        to = self.run("cat-file", "blob", "%s:%s" % (rev, at))[1]
+        end = posixpath.normpath(posixpath.join(posixpath.dirname(at), to))
+        if posixpath.normpath(to) != to or "\ufffd" in to or end.split("/")[0] in ("", ".", ".."):
+            return LINKED
+        way = self._way(rev, end)
+        return DANGLING if way is not None and end not in way and set(way.values()) <= {TREE_MODE} else LINKED
+
+    def unread(self, rev: str, path: str) -> str:
+        """「<경로> 를 읽지 못했다」 — 링크라서면 까닭을 끝에 붙인다."""
+        why = self.why(rev, path)
+        return "%s 를 읽지 못했다" % path + (" — " + why if why else "")
+
     def absent(self, rev: str, path: str) -> bool:
         """확인된 부재만 참이다 — 그 트리에 경로가 없다고 git 이 말할 때. 객체 손상 · 잘못된 rev 같은 다른 실패는
-        거짓이고 failures 에 남는다(못 읽음으로 센다)."""
+        거짓이고 failures 에 남는다(못 읽음으로 센다). 링크를 지나는 경로도 거짓이다 — 까닭은 why 가 안다."""
         rc, _out, err = self.run_err("cat-file", "-e", "%s:%s" % (rev, path))
         if rc == 0:
+            return False
+        if self.link(rev, path) != "":
             return False
         if PATH_NOT_IN_TREE_RE.search(err):
             return True
         self.fail("cat-file", rc, err)
         return False
+
+    def dangling(self, rev: str, path: str) -> bool:
+        """가리키는 파일이 없다고 확인된 링크인가."""
+        return self.why(rev, path) == DANGLING
+
+    def gone(self, rev: str, path: str) -> bool:
+        """absent 이거나, 가리키는 파일이 없다고 확인된 링크다."""
+        return self.absent(rev, path) or self.dangling(rev, path)
 
     def is_ancestor(self, a: str, b: str) -> bool:
         return self.run("merge-base", "--is-ancestor", a, b)[0] == 0
@@ -258,11 +327,17 @@ class Git:
         return any(line.strip() in lines for body in out.split("\x1e") for line in body.splitlines())
 
     def names(self, rev: str, folder: str):
-        """rev 의 트리에서 folder 바로 아래 이름들(정렬). 폴더가 없으면 [], git 이 실패하면 failures 에 남기고 None."""
+        """rev 의 트리에서 folder 바로 아래 이름들(정렬). 폴더가 없으면 [], git 이 실패하거나 폴더가 링크면
+        failures 에 남기고 None."""
         prefix = folder.rstrip("/") + "/"
         rc, out, err = self.run_err("ls-tree", "--full-tree", "--name-only", "-z", rev, "--", prefix)
         if rc != 0:
             self.fail("ls-tree", rc, err)
+            return None
+        if not out and self.link(rev, prefix[:-1]) != "":
+            why = self.why(rev, prefix[:-1])
+            if why:   # 빈 글이면 git 이 실패한 것이고 이미 남았다
+                self.failures.append(job_results.LINK_UNREAD % (prefix[:-1], why))
             return None
         return sorted(p[len(prefix):] for p in out.split("\0") if p.startswith(prefix))
 
@@ -347,16 +422,38 @@ class Source:
             return None
 
     def exists(self, path: str) -> bool:
-        """사본에 그 경로가 있는가 — 읽을 수 있는지와는 따로 묻는다."""
+        """사본에 그 경로가 있는가 — 읽을 수 있는지와는 따로 묻는다. 작업 트리에서는 가리키는 파일이 없는 링크도, 권한 같은
+        오류로 있는지 알 수 없는 경로도 참이다(「없다」 가 아니라 「읽지 못했다」 다)."""
         if self.rev:
-            return self.git.exists(self.rev, path)
-        return Path(self.root, path).exists()
+            return not self.git.absent(self.rev, path) if self.git.no_links else self.git.exists(self.rev, path)
+        return not self.absent(path) or Path(self.root, path).is_symlink()
 
     def absent(self, path: str) -> bool:
-        """사본에 그 경로가 없다고 확인됐는가 — 기본 브랜치 사본은 git.absent(다른 git 실패는 거짓 · failures 에 남는다)."""
+        """사본에 그 경로의 파일이 없다고 확인됐는가 — 기본 브랜치 사본은 git.gone(다른 git 실패는 거짓 · failures 에 남는다).
+        가리키는 파일이 없는 링크도 참이고(기본 브랜치 사본은 새 형식일 때만), 작업 트리에서 권한 같은 오류로 알 수 없으면 거짓이다."""
         if self.rev:
-            return self.git.absent(self.rev, path)
-        return not Path(self.root, path).exists()
+            return self.git.gone(self.rev, path)
+        try:
+            Path(self.root, path).stat()   # Path.exists 는 파이썬 판에 따라 권한 오류를 「없음」 으로 낸다
+        except OSError as exc:
+            return exc.errno in MISSING_ERRNOS
+        return False
+
+    def why(self, path: str) -> str:
+        """그 경로를 읽지 못한 까닭 — 모르면 빈 글. 기본 브랜치 사본은 새 형식의 링크만 안다
+        (git 이 실패한 것은 failures 에 남는다)."""
+        if self.rev:
+            return self.git.why(self.rev, path)
+        target = Path(self.root, path)
+        try:
+            target.read_text(encoding="utf-8")
+        except FileNotFoundError as exc:
+            return DANGLING if target.is_symlink() else exc.strerror
+        except OSError as exc:
+            return exc.strerror or ""
+        except UnicodeDecodeError:
+            return ""
+        return ""
 
 
 # ── 단계 · 경고 ──────────────────────────────────────────────────────────────
@@ -718,6 +815,8 @@ def extra_branches(git: Git, main: str, rel: str, blocks: list):
     열린 브랜치에 기본 브랜치를 merge 하면(지휘 순환 걸음 6) 풀린다."""
     listed = {b["id"]: list(b["branches"]) for b in blocks if b["kind"] != "decision"}
     out, broken = {}, 0
+    git = copy.copy(git)
+    git.no_links = False   # 로드맵 사본은 과제 파일이 아니다 — 링크면 전처럼 깨진 사본으로 센다
     for tip in git.unmerged_tips(main):
         text = git.blob(tip, rel)
         if not text:
@@ -1097,7 +1196,11 @@ def compute(git: Git, main, blocks: list, records: list, bundles: dict, roadmap_
         for spec in b["specs"]:
             spec_text = git.blob(tree, spec)
             if spec_text is None:
-                b["warnings"].append("번호 대조 검사 불가(spec 을 읽지 못했다): %s" % spec)
+                why = git.why(tree, spec)
+                why = "spec 을 읽지 못했다" + (" — " + why if why else "")
+                b["warnings"].append("번호 대조 검사 불가(%s): %s" % (why, spec))
+                if team:   # 미룸 행이 없는 것과 읽지 못한 것은 다르다
+                    b["warnings"].append("미룸 셀 수 없음(%s): %s" % (why, spec))
                 cov_unknown.append("%s spec 을 읽지 못했다" % bid)
                 continue
             b["docs"].append((spec, spec_text))
@@ -1243,7 +1346,7 @@ def _read_sections(block: dict, heading: str, label: str):
 
 
 def _team_sections(team, block: dict, label: str, report: dict, records: dict, bad_records: dict, rulings: dict):
-    """team 블록의 넘김 확인 글(INTENT.md 결정 기록)과 판정(결과 파일의 `Ruling:` 줄). 결정 블록은 옛 형식처럼 빈 글 · 판정 없음.
+    """team 블록의 미룸 답 · 넘김 확인 글(INTENT.md 결정 기록)과 판정(결과 파일의 `Ruling:` 줄). 결정 블록은 옛 형식처럼 빈 글 · 판정 없음.
     읽지 못하면 옛 형식처럼 그 블록의 경고와 검사 불가 사유로 낸다 — 다만 단계가 이미 「알 수 없음」 인 블록은 그 사유가
     같은 사실을 말하고 종료 코드도 이미 3 이라 겹쳐 내지 않는다(넘김은 그래도 셀 수 없음이 된다)."""
     bid, tree = block["id"], block.get("tip")
@@ -1261,8 +1364,10 @@ def _team_sections(team, block: dict, label: str, report: dict, records: dict, b
     try:
         rulings[bid] = team.rulings(tree, block)
     except FormatError as exc:
+        gone = isinstance(exc, team_status.ResultGone)   # 종료 코드는 결과 파일이 없을 때와 같다 — 까닭만 알린다
         if told:
-            block["warnings"].append("판정 읽기 불가(%s): %s" % (exc, team.team.results(bid)))
+            block["notes" if gone else "warnings"].append("판정 읽기 불가(%s): %s" % (exc, team.team.results(bid)))
+        if told and not gone:
             report["unknown_reasons"].append("%s 판정 읽기 불가 — %s" % (bid, exc))
 
 
@@ -1336,9 +1441,18 @@ def build(git: Git, args) -> dict:
         return report
 
     roadmap_dir = rel.rsplit("/", 1)[0] if "/" in rel else "."
-    bundles, union, errs = collect_assigned(blocks, meta, rel, src.read, src.exists)
+    if layout == team_layout.LAYOUT_TEAM:   # 여기부터 과제 파일이 링크면 읽지 않고 까닭을 말한다
+        git = src.git = git.without_links()
+    exists, why = src.exists, src.why
+    if layout != team_layout.LAYOUT_TEAM:   # 옛 형식의 출력은 그대로다 — 가리키는 파일이 없는 링크인 묶음은 「묶음 없음」 경고다
+        why = None
+        if not src.rev:
+            exists = lambda path: not src.absent(path)  # noqa: E731
+    bundles, union, errs = collect_assigned(blocks, meta, rel, src.read, exists, why=why)
     report["format_errors"].extend(errs)
     if report["format_errors"]:
+        if layout == team_layout.LAYOUT_TEAM:
+            report["unknown_reasons"] += [unread_line(f) for f in git.failures]
         return report
 
     brief_path = unquote(meta["source_brief"])
@@ -1370,7 +1484,7 @@ def build(git: Git, args) -> dict:
         # 규칙을 읽을 끝 — 알림은 상태 계산에 싣지 않는다(sync · show · 시작 묶음이 낸다)
         lead_tip = team_status.rules_tip(git, where, state_branch_on(settings) and not resolved["errors"],
                                          machine[TRUST] if machine is not None else None)[0]
-        team = team_status.Reader(git, main, where, src.read, src.absent, lead_tip=lead_tip)
+        team = team_status.Reader(git, main, where, src.read, src.absent, lead_tip=lead_tip, why_default=src.why)
         report["layout"] = layout
 
     pr_rows, epic_pr_rows, pr_reason = pr_cache_of((machine, machine_reason))
@@ -1380,14 +1494,14 @@ def build(git: Git, args) -> dict:
     report["unknown_reasons"] += ["번호 대조 검사 불가 — %s" % c for c in cov_unknown]
     if team:
         report["unknown_reasons"] += [b["uncounted"] for b in blocks if b.get("uncounted")]
-    report["unknown_reasons"] += ["git 읽기 실패 — %s" % f for f in git.failures]
+    report["unknown_reasons"] += [unread_line(f) for f in git.failures]
     report["overlaps"] = overlaps(blocks, settings.get("shared_files") or SHARED_BASENAMES)
     stages = dict((b["id"], b["stage"]) for b in blocks)
     records, bad_records, rulings = {}, {}, {}
     record_label = team_layout.INTENT_FILE + " 의 결정 기록" if team else None
     told_failures = len(git.failures)
     for b in blocks:
-        if team:   # 넘김 확인 줄은 INTENT.md 결정 기록에서, 판정은 결과 파일에서 읽는다
+        if team:   # 미룸 답 줄 · 넘김 확인 줄은 INTENT.md 결정 기록에서, 판정은 결과 파일에서 읽는다
             _team_sections(team, b, record_label, report, records, bad_records, rulings)
             continue
         got, errs = _read_sections(b, RECORD_HEADING, "지휘 기록")
@@ -1401,13 +1515,13 @@ def build(git: Git, args) -> dict:
         elif any(lines is not None for _spec, lines in got):
             rulings[b["id"]] = [l for _spec, lines in got for l in (lines or []) if l.startswith("- ")]
     if team:   # team 의 결정 기록 · 판정 읽기가 git 을 부른다 — 그 실패도 검사 불가 사유로(옛 형식은 여기서 git 을 부르지 않는다)
-        report["unknown_reasons"] += ["git 읽기 실패 — %s" % f for f in git.failures[told_failures:]]
+        report["unknown_reasons"] += [unread_line(f) for f in git.failures[told_failures:]]
     givers = [(b["id"], spec, rows) for b in blocks for spec, rows in b.get("deferred", [])]
     report["handoffs"] = handoff_rows(givers, stages, records, record_label=record_label,
                                       before=frozenset() if team else unconfirmed_before(meta))
     for h in report["handoffs"]:
-        # 확인 줄은 받는 에픽의, 버림 · 새 에픽의 답 줄은 준 에픽의 기록에 있다(team 형식에는 답 줄이 없다)
-        keeper = h["giver"] if not team and h["receiver"] in (RECEIVER_DROP, RECEIVER_NEW) else h["receiver"]
+        # 확인 줄은 받는 에픽의, 버림 · 새 에픽의 답 줄은 준 에픽의 기록에 있다
+        keeper = h["giver"] if h["receiver"] in (RECEIVER_DROP, RECEIVER_NEW) else h["receiver"]
         if keeper in bad_records:
             h.update(state="셀 수 없음", basis="%s %s 읽기 불가" % (keeper, record_label or "지휘 기록"), old=False, bundle=None)
     for b in blocks:
@@ -1446,7 +1560,7 @@ def build(git: Git, args) -> dict:
         for j in report["jobs"]:
             j["task_status"] = task_status(j["stage"])
         for f in git.failures[told_failures:]:   # 과제 폴더 읽기 · 과제 훑기의 git 읽기 실패 — 블록의 것과 같은 길 · 같은 줄은 한 번
-            line = "git 읽기 실패 — %s" % f
+            line = unread_line(f)
             if line not in report["unknown_reasons"]:
                 report["unknown_reasons"].append(line)
     return report

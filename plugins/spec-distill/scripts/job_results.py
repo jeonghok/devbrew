@@ -35,6 +35,7 @@ RECEIVED, NOT_RECEIVED, NOT_COUNTED, STALE = "받음", "없음", "세지 않음"
 FIRST_HEAD = "결과 대조: "
 SHOWN_FILES = 5
 NOT_A_FILE = "파일이 아닌 경로다(블롭이 아니다): %s"
+LINK_UNREAD = "읽지 못했다: %s — %s"   # 링크라서 읽지 않은 과제 파일 · 결과 폴더의 failures 줄
 UNFINISHED = "대조를 끝내지 못했다 — 첫 줄에 실을 수를 얻지 못했다"
 PREFIX = "[spec-distill] "
 NOT_COUNTED_HEAD, STALE_HEAD = "받음 줄을 세지 않았다", "받은 뒤 바뀜"
@@ -68,6 +69,17 @@ def result_names(git, tip: str, team, job: str) -> Optional[list]:
     return [n for n in names if team_layout.parse_result_name(n) is not None]
 
 
+def names_or_gone(git, tip: str, team, job: str) -> tuple:
+    """(result_names, 결과 폴더가 가리키는 파일이 없는 링크인가) — 상태 계산이 쓴다. 그런 링크는 결과 파일이 없는 것과 같은 종료 코드라
+    result_names 가 failures 에 남긴 줄을 뺀다. 까닭은 부르는 쪽이 알린다."""
+    failed_before = len(git.failures)
+    names = result_names(git, tip, team, job)
+    gone = names is None and git.dangling(tip, team.results(job))
+    if gone:
+        del git.failures[failed_before:]
+    return names, gone
+
+
 def newest(names: list, stage: str, plan) -> Optional[str]:
     """그 단계 · 그 계획(None 은 계획 번호 없는 이름)의 가장 큰 시도의 이름. 없으면 None."""
     best = None
@@ -90,17 +102,19 @@ def _short(commit) -> str:
     return (commit or "")[:8]
 
 
-def _read(git, rev: str, path: str) -> tuple:
+def _read(git, rev: str, path: str, dangling: list) -> tuple:
     """(글 | None, 없음이 확인됐나). 글도 없고 없음도 확인되지 않으면 늘 failures 에 한 줄이 남는다 — git 이 실패했거나
-    그 경로가 파일이 아니다(폴더 · 서브모듈). 부르는 쪽은 그 줄을 unknown 으로 옮긴다."""
+    그 경로가 파일이 아니거나(폴더 · 서브모듈) 링크다. 부르는 쪽은 그 줄을 unknown 으로 옮긴다. 가리키는 파일이 없는 링크의 줄은
+    dangling 에 둔다 — git 을 함께 쓰는 상태 계산의 검사 불가가 되지 않는다."""
     text = git.blob(rev, path)
     if text is not None:
         return text, False
     failed_before = len(git.failures)
     if git.absent(rev, path):
         return None, True
-    if len(git.failures) == failed_before:   # cat-file -e 가 rc 0 — 경로는 있는데 블롭이 아니다
-        git.failures.append(NOT_A_FILE % path)
+    if len(git.failures) == failed_before:   # 경로는 있는데 블롭이 아니거나 링크다
+        why = git.why(rev, path)
+        (dangling if git.gone(rev, path) else git.failures).append(LINK_UNREAD % (path, why) if why else NOT_A_FILE % path)
     return None, False
 
 
@@ -138,7 +152,7 @@ def _ac_check(git, tip: str, team, job: str, r, design: str, problems: list, unk
         return None
     plan_text = None
     if r.plan is not None:
-        plan_text, missing = _read(git, tip, team.plan(job, r.plan))
+        plan_text, missing = _read(git, tip, team.plan(job, r.plan), unknown)
         if plan_text is None and not missing:
             return None   # 계획 파일을 읽지 못했다 — git 실패가 unknown 으로 옮겨진다
     scope = plan_scope(plan_text, acs)
@@ -162,7 +176,7 @@ def _output_check(git, r, problems: list) -> str:
         problems.append("산출물 줄이 없다 — 설계문서가 없는 과제는 `산출물: <경로>` 를 하나 이상 적는다")
     elif r.head:
         for path in r.outputs:
-            if git.absent(r.head, path):
+            if git.absent(r.head, path) or (git.link(r.head, path) and not git.exists(r.head, path)):   # 산출물은 과제 파일이 아니라 링크여도 된다
                 problems.append("산출물 경로가 head 커밋에 없다: %s" % path)
     return "산출물 %d개" % len(r.outputs)
 
@@ -179,7 +193,7 @@ def check_result(git, tip: str, team, job: str, name: str, newer_ok: bool = Fals
         problems.append("결과 파일 이름 꼴이 아니다(<단계>-<시도>.md · <단계>-plan-<n>-<시도>.md): %s" % name)
     else:
         path = team.result(job, parsed[0], parsed[2], parsed[1])
-        text, missing = _read(git, tip, path)
+        text, missing = _read(git, tip, path, problems)   # 가리키는 파일이 없는 링크는 없는 파일과 같은 거절이다
         if text is None:
             if missing:
                 problems.append("그 끝(%s)에 결과 파일이 없다: %s" % (_short(tip), path))
@@ -216,7 +230,7 @@ def _check_body(git, tip: str, team, job: str, name: str, parsed: tuple, r, prob
         latest = newest(names, parsed[0], parsed[1])
         if latest and team_layout.parse_result_name(latest)[2] > parsed[2]:
             problems.append("같은 단계 · 같은 계획의 더 새 시도 %s 가 있다" % latest)
-    design, missing = _read(git, tip, team.design(job))
+    design, missing = _read(git, tip, team.design(job), unknown)
     if design is not None:
         return _ac_check(git, tip, team, job, r, design, problems, unknown)
     if missing:
@@ -229,13 +243,18 @@ def _same_place(name: str, stage: str, plan) -> bool:
     return parsed is not None and parsed[0] == stage and parsed[1] == plan
 
 
+def _is_output(path: str, outputs) -> bool:
+    """블록의 산출물인가 — 산출물 칸에 적힌 경로이거나 적힌 폴더 아래의 파일."""
+    return any(path == o or path.startswith(o.rstrip("/") + "/") for o in outputs)
+
+
 def _kept(path: str, job_dir: str, design: str, outputs: list) -> bool:
     """받은 뒤 바뀐 파일로 셀 것인가. 과제 폴더 안에서는 설계문서 · 계획 파일 · 산출물만 센다."""
     if not path.startswith(job_dir):
         return True
     if path == design or team_layout.plan_number(path[len(job_dir):]) is not None:
         return True
-    return any(path == o or path.startswith(o.rstrip("/") + "/") for o in outputs)
+    return _is_output(path, outputs)
 
 
 def _oid(git, rev: str, path: str):
@@ -244,11 +263,20 @@ def _oid(git, rev: str, path: str):
     return out.strip() if rc == 0 and out.strip() else None
 
 
-def _same_since(git, head: str, tip: str, path: str, job_dir: str, design: str) -> bool:
+def _same_output_body(git, head: str, tip: str, path: str) -> bool:
+    """두 판의 마크다운 산출물이 설계문서처럼 기록 절을 뺀 본문으로 같은가. 읽지 못했거나 UTF-8 로 읽히지 않는 바이트가
+    있으면(Git 이 U+FFFD 로 바꿔 서로 다른 바이트가 같아 보인다) 같다고 하지 않는다."""
+    before, now = git.blob(head, path), git.blob(tip, path)
+    if before is None or now is None or "\ufffd" in before + now:
+        return False
+    return human_lines.body_of(team_layout.DESIGN_FILE, before) == human_lines.body_of(team_layout.DESIGN_FILE, now)
+
+
+def _same_since(git, head: str, tip: str, path: str, job_dir: str, design: str, outputs=()) -> bool:
     """그 경로의 글이 받은 head 와 지금 끝에서 같은가(K13). 그 과제의 설계 파일(design)과 과제 폴더(job_dir) 바로 아래
-    계획 파일만 body_of 의 본문으로 견주고, 그 밖은 — 이름이 같은 예약 경로의 파일도 — 객체 번호로 견준다(바이너리 · 링크 ·
-    줄바꿈까지 그대로). 읽지 못한 쪽이 있으면 부재를 git 에 확인해 양쪽 다 확인된 부재일 때만 같다 — git 이 읽지 못한
-    것은 다르다(낡음 쪽 — 닫는 쪽)."""
+    계획 파일은 body_of 의 본문으로, 블록의 산출물(outputs)인 마크다운은 설계문서처럼 기록 절을 뺀 본문으로 견준다. 그 밖은 —
+    이름이 같은 예약 경로의 파일도 — 객체 번호로 견준다(바이너리 · 링크 · 줄바꿈까지 그대로). 읽지 못한 쪽이 있으면 부재를
+    git 에 확인해 양쪽 다 확인된 부재일 때만 같다 — git 이 읽지 못한 것은 다르다(낡음 쪽 — 닫는 쪽)."""
     own_plan = path.startswith(job_dir) and team_layout.plan_number(path[len(job_dir):]) is not None
     if path == design or own_plan:
         name = path.rsplit("/", 1)[-1]
@@ -258,7 +286,8 @@ def _same_since(git, head: str, tip: str, path: str, job_dir: str, design: str) 
     else:
         before, now = _oid(git, head, path), _oid(git, tip, path)
         if before is not None and now is not None:
-            return before == now
+            return before == now or (path.endswith(".md") and _is_output(path, outputs)
+                                     and _same_output_body(git, head, tip, path))
     return git.absent(head, path) and git.absent(tip, path)
 
 
@@ -267,9 +296,10 @@ def receipt(git, main: str, tip: str, team, job: str, intent_text: str, stage: s
     """(상태, 알림 줄 목록, 가장 새 결과 파일 이름 | None). 결정 기록의 받음 줄을 그 결과 파일로 다시 잰다.
 
     그 단계 · 그 계획의 받음 줄 가운데 마지막 줄을 쓴다. intent_text 를 읽지 못하면 team_files 의 FormatError 가 난다."""
-    names = result_names(git, tip, team, job)
+    names, gone = names_or_gone(git, tip, team, job)
     if names is None:
-        return NOT_COUNTED, ["받음 줄을 세지 않았다: 결과 폴더를 읽지 못했다"], None
+        why = git.why(tip, team.results(job))
+        return NOT_RECEIVED if gone else NOT_COUNTED, ["받음 줄을 세지 않았다: 결과 폴더를 읽지 못했다" + (" — " + why if why else "")], None
     latest = newest(names, stage, plan)
     if latest is None:
         return NOT_RECEIVED, [], None
@@ -298,7 +328,8 @@ def receipt(git, main: str, tip: str, team, job: str, intent_text: str, stage: s
     g = job_guard.guard(git, main, tip, team, job)   # 결과 대조(§5)의 지킬 파일 셋 — 받은 뒤 고친 지킬 파일도 여기서 막는다
     if g.unknown or g.problems:   # 대조(`check`)처럼 검사 불가 사유가 앞이다
         return NOT_COUNTED, notes + [file_note(NOT_COUNTED_HEAD, last.name, (g.unknown + g.problems)[0])], latest
-    left = [p for p in changed if _kept(p, job_dir, design, outputs) and not _same_since(git, head, tip, p, job_dir, design)]
+    left = [p for p in changed if _kept(p, job_dir, design, outputs)
+            and not _same_since(git, head, tip, p, job_dir, design, outputs)]
     if left:
         shown = " · ".join(left[:SHOWN_FILES])
         if len(left) > SHOWN_FILES:
@@ -321,7 +352,7 @@ def failed_attempts(git, tip: str, team, job: str, intent_text: str, plan, befor
     결과 대조를 지난다. 막힘 파일은 결과 파일 이름이 아니라 시도가 아니다."""
     names = result_names(git, tip, team, job)
     if names is None:
-        raise Unchecked("결과 폴더를 읽지 못했다: %s" % team.results(job))
+        raise Unchecked("결과 폴더를 읽지 못했다 — %s" % git.unread(tip, team.results(job)))
     stage = team_layout.STAGES[2]
     mine = []
     for name in names:
@@ -334,7 +365,7 @@ def failed_attempts(git, tip: str, team, job: str, intent_text: str, plan, befor
         path = team.job(job, team_layout.RESULTS_DIR, name)
         text = git.blob(tip, path)
         if text is None:   # 있는데 읽지 못했다 — 이어짐을 끊지 않고 검사 불가로 낸다
-            raise Unchecked("결과 파일을 읽지 못했다: %s" % path)
+            raise Unchecked("결과 파일을 읽지 못했다 — %s" % git.unread(tip, path))
         r = team_files.parse_result(text)
         if _unread(r) or (r.end is None and not any(x.startswith(team_files.END_EMPTY) for x in r.problems)):   # 머리를 읽지 못한 시도 · 「끝」 줄이 없는 시도(꼴 문제와 상관없이)만 끊는다
             break
@@ -469,7 +500,7 @@ def _check(a) -> int:
     main, main_name = git.default_branch()
     if main is None:
         raise Unchecked(git.default_reason or "기본 브랜치(origin/HEAD)를 모른다")
-    text, missing = _read(git, main, team.roadmap)
+    text, missing = _read(git, main, team.roadmap, [])
     if text is None:
         raise Unchecked("기본 브랜치에 로드맵이 없다: %s (%s)" % (team.roadmap, main_name) if missing
                         else "로드맵을 읽지 못했다: %s — %s" % (team.roadmap, (git.failures or ["?"])[-1]))
@@ -480,6 +511,7 @@ def _check(a) -> int:
     if layout != team_layout.LAYOUT_TEAM:
         raise Usage("team 형식 로드맵이 아니다 — %s 머리말에 `%s: %s` 가 없다"
                     % (team.roadmap, team_layout.LAYOUT_KEY, team_layout.LAYOUT_TEAM))
+    git = git.without_links()
     blocks = _blocks_of(text)
     block = next((b for b in blocks if b.get("id") == a.job and b.get("kind") != "decision"), None)
     branch = a.branch or _branch_of(block, a.job, a.result)
@@ -530,11 +562,12 @@ def main(argv=None) -> int:
         print(PREFIX + "사용법 오류 — %s" % exc, file=sys.stderr)
         return 2
     except Unchecked as exc:
-        print(FIRST_HEAD + "검사 불가 — %s" % exc)
-        return 3
+        why = str(exc)
     except Exception as exc:  # 대조가 죽어도 통과(0) · 거절(1)로 내지 않는다
-        print(FIRST_HEAD + "검사 불가 — 내부 오류 %s: %s" % (type(exc).__name__, exc))
-        return 3
+        why = "내부 오류 %s: %s" % (type(exc).__name__, exc)
+    print(FIRST_HEAD + "검사 불가 — %s" % a.result)
+    print("검사 불가 사유: %s" % why)
+    return 3
 
 
 if __name__ == "__main__":
