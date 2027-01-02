@@ -189,7 +189,9 @@ def role_folder_notes(paths, read, roadmaps_dir: str) -> list:
     return out
 
 
-MISSING = object()   # cat 이 바이트 대신 낸다 — git 이 그 개체가 없다고 답했다(`<blob> missing`)
+# cat 이 바이트 대신 낼 수 있는 값 — git 이 그 개체가 없다고 답했다(`<blob> missing`)는 뜻이다. 지금 이 값을 내는 cat 은 없다 —
+# `control_plane.cat_batch` 는 없는 개체와 짧은 읽기를 가르지 않고, 둘 다 None 으로 온다.
+MISSING = object()
 
 
 def blob_reader(entries: dict, cat, failed: set):
@@ -742,11 +744,13 @@ NO_ORIGIN = "기본 브랜치를 알 수 없다 — origin 원격이 없다. git
 APPROVAL_PREFIX = "- spec 승인 · "
 APPROVAL_DENY = ("승인 대기", "승인 전", "승인 거절", "승인하지 않", "승인 안", "미승인", "않", "철회", "취소", "보류",
                  "요청", "필요", "기다", "아니", "못", "아님", "아닌", "무효", "예정")
-# 끝난 꼴 뒤에 (닫는 따옴표 · 괄호를 건너) 한글이나 물음표가 오면 질문 · 조건 · 인용이라 승인으로 세지 않는다.
-_CLOSE = r"」』\"'”’)\]"
+# 끝난 꼴 뒤에 (닫는 글자를 건너) 한글이나 물음표가 오면 질문 · 조건 · 인용이라 승인으로 세지 않는다. 물음표 앞에서는 여는 괄호와
+# 말줄임표도 건너뛴다. 앞에 「불」 · 「비」 가 붙은 말도, `고` 로 이어진 뒤에 조건이나 물음이 오는 글도 세지 않는다.
+_CLOSE = r"」』\"'”’)\]`*_~"
 APPROVAL_DONE_RE = re.compile(
-    r"(?:(?:승인했|승인됐|승인받았|승인 받았)(?:다|고|습니다|음)|승인함|승인됨|승인받음|승인 받음)"
-    r"(?![%s]*[가-힣])(?![\s%s]*[?？])" % (_CLOSE, _CLOSE))
+    r"(?<![불비])"
+    r"(?:(?:승인했|승인됐|승인받았|승인 받았)(?:다|고(?!.*(?:면(?![가-힣])|는지|[?？]))|습니다|음)|승인함|승인됨|승인받음|승인 받음)"
+    r"(?![%s]*[가-힣])(?![\s%s(（….]*[?？])" % (_CLOSE, _CLOSE))
 CONFIRM_RE = re.compile(r"- 넘김 확인 · ([A-Z][0-9]+[a-z]?) · ([0-9a-f]{8}) · (\S.*)")
 RECEIVER_EPIC_RE = re.compile(r"[A-Z]\d+[a-z]?")
 RECEIVER_PR_RE = re.compile(r"#\d+")

@@ -56,6 +56,26 @@ class ApprovalDate(unittest.TestCase):
                      "spec 승인했음을 확인하면", "spec 승인됨？", "spec 「승인됐다」는 답"):
             self.assertIsNone(M.approval_date(DOC % ("- 2026-10-18 " + tail)), tail)
 
+    def test_marks_around_the_word_do_not_hide_a_question(self):
+        for tail in ("spec **승인됐다**면 진행", "spec `승인됐다`는 답이면 진행", "spec _승인됐다_면 진행", "spec ~승인됐다~는 답",
+                     "spec **승인됨**인지 확인", "spec `승인됨`?", "spec 승인됐다(?)", "spec 승인됨(?)", "spec 승인됨（？）",
+                     "spec 승인됐다…?", "spec 승인됐다...?"):
+            self.assertIsNone(M.approval_date(DOC % ("- 2026-10-18 " + tail)), tail)
+        for tail in ("spec **승인됨**", "spec `승인됐다` 는 답", "spec 승인됨(사용자 답 ①)", "spec 승인했다. 계획으로 간다",
+                     "spec 승인됐다… 계획으로 간다"):
+            self.assertEqual(M.approval_date(DOC % ("- 2026-10-18 " + tail)), "2026-10-18", tail)
+
+    def test_refused_forms_are_not_approval(self):
+        for tail in ("spec 불승인됐다", "spec 비승인됐다", "spec 불승인됨", "spec 비승인함"):
+            self.assertIsNone(M.approval_date(DOC % ("- 2026-10-18 " + tail)), tail)
+
+    def test_condition_or_question_after_and_is_not_approval(self):
+        for tail in ("spec 승인됐고 리뷰도 끝났으면 진행", "spec 승인했고 리뷰도 끝났으면, 진행", "spec 승인받았고 리뷰도 끝났다면 진행",
+                     "spec 승인됐고 리뷰도 끝났는지 확인 중", "spec 승인됐고 계획으로 가나?", "spec 승인됐고 계획으로 가나？"):
+            self.assertIsNone(M.approval_date(DOC % ("- 2026-10-18 " + tail)), tail)
+        for tail in ("spec 승인됐고 계획으로 간다", "spec 승인받았고 화면은 다음에 본다"):
+            self.assertEqual(M.approval_date(DOC % ("- 2026-10-18 " + tail)), "2026-10-18", tail)
+
     def test_fullwidth_digits_are_not_a_date(self):
         wide = "２０２６-12-25"
         self.assertIsNone(M.approval_date(DOC % ("- %s spec 승인했다" % wide)))
