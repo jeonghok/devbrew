@@ -139,6 +139,29 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
                 now = "\n".join(lines)
             self.assertEqual(now, want, heading)
 
+    def own_fence(self, heading):   # 그 절의 펜스 — 펜스가 없어진 절이 다음 절의 것을 대신 읽지 않는다
+        section = self.TEXT.split("\n" + heading + "\n", 1)[1].split("\n### ", 1)[0]
+        return fence_under("\n" + heading + "\n" + section, heading)
+
+    def test_plan_and_build_templates_keep_the_bans(self):   # 보안 — 하위 agent 가 남의 파일과 git 을 건드리지 않는다
+        bans = {"공유 임시 폴더 glob 삭제", "git stash", "다른 worktree 의 git", "HEAD 뒤로 옮기기", "기계 상태의 확인한 끝 절과 상태 브랜치 쓰기"}
+        for heading in ("### 계획 agent", "### 구현 agent"):
+            block = self.own_fence(heading)
+            lines = [l for l in block.split("\n") if l.startswith("금지: ")]
+            self.assertEqual(len(lines), 1, heading)
+            banned, *rest = lines[0][len("금지: "):].split(". ")
+            self.assertEqual(bans - set(banned.split(" · ")), set(), heading)
+            self.assertIn("커밋은 pathspec", rest, heading)
+            self.assertIn("네 worktree 밖의 git 은 조작하지 않는다.", block, heading)
+            self.assertIn("그 설계문서를 고칠 수 있으니 그 파일을 되돌리지 않는다.", block, heading)
+        self.assertIn("위 금지와 마지막 보고는 그대로다.", self.own_fence("### 이어 부르기"))
+
+    def test_plan_and_build_templates_stop_where_a_person_decides(self):   # 승인 — 사람 몫의 물음과 PR 을 하위 agent 가 정하지 않는다
+        self.assertRegex(self.own_fence("### 계획 agent"), r"끝에 묻는 질문\(계획 검토 · 실행 방식\)에서 멈추고 [^.\n]*돌려보낸다\.")
+        build = self.own_fence("### 구현 agent")
+        self.assertRegex(build, r"사람에게 묻는 자리를 만나면 멈추고 [^.\n]*돌려보낸다\.")
+        self.assertIn("PR 은 열지 않는다 — PR 은 리더가 연다", build)
+
 
 POINTER = "team 형식 로드맵이면 `<SD>/references/conducting-team.md` 를 따른다"
 
