@@ -25,7 +25,7 @@
 #      리뷰의 실측 재현(실제 doc-critic-web 두 사본의 description 끝에 NEL + 권한 모드 키)을 둔다.
 #   V2c 줄 문법 — 규칙 하나만 어기는 입력을 ok.md · ml_ok.md 에서 규칙마다 짓는다(규칙 하나를 풀면 그 셀의
 #      사유가 바뀌어 RED). 경계 셀(`---a:` 키 뒤의 NEL — 위험 문자 검사도 비교와 같은 `\n---\n` 경계를
-#      쓴다)과 N1 실측 재현(실제 doc-critic-web 두 사본의 description 을 안 닫힌 큰따옴표로 열어 tools 줄을
+#      쓴다)과 N1 실측 재현(실제 doc-critic-web 두 사본의 description 을 안 닫힌 큰따옴표로 열어 color 줄을
 #      삼킨다)을 둔다.
 #   V4 파일 전체 문자 금지 — agent 정의 파일(정본 · 배포 사본 · copy-of 사본 전부, 코퍼스에서 도출)은
 #      어디에도 CR · NEL · U+2028 · U+2029 를 담지 않는다. 판정기가 보는 쌍 밖의 agent 파일, frontmatter 밖의
