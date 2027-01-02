@@ -7,7 +7,11 @@
 # body-unique 문구를 요구한다(헤더-satisfiable 함정 회피). 선택 정확성은 게이트하지 않는다.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-SKILL="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+BODY="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+. "$ROOT/plugins/quality-gates/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 QG="$ROOT/plugins/quality-gates"
 . "$ROOT/shared/tests/assert.sh"
 
@@ -26,11 +30,11 @@ for a in pr-test-analyzer silent-failure-hunter type-design-analyzer comment-ana
 done
 assert_contains "$S3" '선택: <리뷰어>(근거: <신호>)' "시작 줄의 선택 자리(옛 transparency 줄이 지키던 것 — 고른 리뷰어와 근거 공시)"
 # AC24 — 리뷰어 상한 8 · 같은 리뷰어 재호출 금지 제거, 규모는 첫 dispatch 앞과 dispatch 가 모두 돌아온 뒤에 알린다
-assert_not_grep "$S3" 'at most 8|최대 8' "Step 3: 리뷰어 상한 8 이 없다(AC24 — 비용 장치 제거)"
-assert_not_grep "$(cat "$SKILL")" 'Do not re-dispatch the same reviewer|같은 리뷰어를 다시 부르지' "같은 반복 재호출 금지가 없다(AC24)"
+assert_not_grep "$S3"$'\n'"$MOVED_TEXT" 'at most 8|최대 8' "Step 3: 리뷰어 상한 8 이 없다(AC24 — 비용 장치 제거)"
+assert_not_grep "$(cat "$SKILL")"$'\n'"$MOVED_TEXT" 'Do not re-dispatch the same reviewer|같은 리뷰어를 다시 부르지' "같은 반복 재호출 금지가 없다(AC24)"
 assert_contains "$S3" '시작 구성' "구성표는 시작 구성이다"
 assert_grep "$S3" '리뷰어 <계획한 수>명.*더함: <리뷰어>\(근거' "시작 줄이 계획한 리뷰어 수와 근거를 적어 더한 리뷰어를 알린다(한 줄)"
-assert_not_contains "$S3" 'iter N —' "시작 · 끝 줄에 반복 번호 앞머리가 없다(한 실행은 한 번 지난다)"
+assert_not_contains "$S3"$'\n'"$MOVED_TEXT" 'iter N —' "시작 · 끝 줄에 반복 번호 앞머리가 없다(한 실행은 한 번 지난다)"
 assert_contains "$S3" '다시 부른 리뷰어 수' "끝 줄이 다시 부른 리뷰어 수를 알린다"
 start_ln=$(printf '%s\n' "$S3" | grep -n '리뷰어 <계획한 수>명을 부른다' | head -1 | cut -d: -f1)
 end_ln=$(printf '%s\n' "$S3" | grep -n '다시 부른 리뷰어 수' | head -1 | cut -d: -f1)
@@ -102,7 +106,8 @@ for f in "$SKILL" "$QG/README.md" "$QG/scripts/review-diff.sh"; do
   assert_not_grep "$(cat "$f")" '리뷰에 실었다|펼치지 못한 중첩 레포|중첩 레포 안의 중첩 레포|nested_list' \
     "중첩 레포를 펼치는 꼴이 없다: ${f#"$ROOT"/}"
 done
-assert_eq "$(grep -c 'README\*' "$SKILL")" "0" "SKILL 에 문서 경로 패턴을 다시 적지 않는다 — 규칙은 doc_paths.py 하나"
+assert_not_grep "$MOVED_TEXT" '리뷰에 실었다|펼치지 못한 중첩 레포|중첩 레포 안의 중첩 레포|nested_list' "중첩 레포를 펼치는 꼴이 없다: 펜스에서 옮긴 스크립트"
+assert_eq "$(cat "$SKILL" - <<< "$MOVED_TEXT" | grep -c 'README\*')" "0" "SKILL 에 문서 경로 패턴을 다시 적지 않는다 — 규칙은 doc_paths.py 하나"
 
 # 1c 표 — 기본 scope 를 정하는 행은 펜스의 자리표시가 아니라 이 행들이다. 줄 전체로 잰다
 # (session 행을 --mode branch 로 바꾸면 커밋 안 한 · 추적 안 된 파일이 조용히 빠진다 — A20).
@@ -121,7 +126,7 @@ EMP="$(printf '%s\n' "$S1" | grep -F '`files:` 가 0 보다 크고 `filtered_fil
 assert_eq "$(printf '%s\n' "$EMP" | grep -c .)" "1" "1c: 걸러진 diff 가 빈 갈래의 조건 줄이 하나"
 assert_contains "$EMP" '`> [quality-gates] 리뷰할 diff 가 비었다 — 바뀐 파일 <files>개가 전부 문서 경로라 리뷰에서 뺐다. 이 실행은 clean 이 아니다.`' \
   "1c: 빈 diff 공시 줄(리터럴 그대로)"
-assert_contains "$EMP" '를 내고 리뷰어 · 차등 테스트 · e2e 를 건너뛰어 [Final verdict](#final-verdict) 의 「걸러진 diff 가 빈 실행」 펜스로 간다.' \
+assert_contains "$EMP" '를 내고 리뷰어 · 차등 테스트 · e2e 를 건너뛰어 `finish.md` 의 `## Final verdict` 에 있는 「걸러진 diff 가 빈 실행」 펜스로 간다.' \
   "1c: 빈 diff 면 리뷰어 · 차등 · e2e 를 건너뛰고 Final verdict 의 그 펜스로 간다(긍정형 목적지)"
 DEG="$(printf '%s\n' "$S1" | grep -F '`degraded: yes` 면 기준선을 풀지 못해')"
 assert_eq "$(printf '%s\n' "$DEG" | grep -c .)" "1" "1c: degraded 규칙 줄이 하나"
@@ -142,27 +147,29 @@ assert_grep "$ADV" 'Step 1c.*`files: 0` 인데 Step 1b.*`degraded: yes`.*Step 1b
 
 # Step 3.5 — 재비판 diff 사본을 못 만들면 펜스가 멈춘다(빈 사본으로 재비판하지 않는다).
 S35="$(awk '/^### Step 3\.5/{f=1;next} f&&/^### Step 4/{exit} f' "$SKILL")"
-assert_grep "$S35" '^[[:space:]]*cp "\$RD/review-i1\.diff" "\$RV/recritic\.diff" \|\| \{ echo "\[quality-gates\] [^"]+" >&2; exit 1; \}$' \
+assert_grep "$S35" '^[[:space:]]*"\$QG/scripts/review_slots\.sh" recritic --session "<session-id>" --rv "[^"]+" \|\| exit$' \
+  "Step 3.5: 준비 펜스가 스크립트를 부르고 실패하면 그 종료 코드로 멈춘다"
+assert_grep "$(cat "$QG/scripts/review_slots.sh")" '^[[:space:]]*cp "\$RD/review-i1\.diff" "\$RV/recritic\.diff" \|\| \{ echo "\[quality-gates\] [^"]+" >&2; exit 1; \}$' \
   "Step 3.5: 재비판 diff 사본 cp 가 실패하면 이유를 stderr 에 내고 exit 1"
 S3X="$(awk '/^### Step 3 — reviewers$/{f=1;next} f&&/^### Step 3\.5/{exit} f' "$SKILL")"
 [ -n "$S3X" ] && ok "Step 3 창(Step 3.5 앞까지)을 찾았다" || no "Step 3 창(Step 3.5 앞까지)이 없다"
 assert_contains "$S3X" 'review-i1.diff' "Step 3: FILTERED_DIFF 와 codex diff 는 review-i1.diff"
 FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## Publish$/{exit} f' "$SKILL")"
 [ -n "$FV" ] && ok "Final verdict 창을 찾았다" || no "Final verdict 창이 없다"
-assert_contains "$FV" '--reason scope-empty' "걸러진 diff 가 빈 실행은 scope-empty 판정 펜스로 끝난다"
+assert_contains "$FV" 'run_verdict.sh" scope-empty ' "걸러진 diff 가 빈 실행은 scope-empty 판정 펜스로 끝난다"
 assert_contains "$FV" '걸러진 diff 가 빈 실행(Step 1c 에서 `files:` 가 0 보다 크고 `filtered_files: 0`)' \
   "Final verdict 의 받는 자리가 1c 와 같은 이름 · 같은 조건이다"
 assert_contains "$FV" '`--new-failures unmeasured` 는 차등 테스트를 돌지 않았기 때문이다' "scope-empty 펜스의 차등 새 실패 「안 잼」 은 차등을 돌지 않아서임을 밝힌다"
 # 그 펜스를 실제로 돌린다 — 판정 줄이 not-certified (scope-empty) 이고 e2e 는 안 함이다(제외 · 반복 번호 칸이 없다).
 SEF="$(awk '$0 == "<!-- scope-empty-verdict:begin -->" {on=1; next} $0 == "<!-- scope-empty-verdict:end -->" {exit} on' "$SKILL")"
-if [ -z "$SEF" ] || ! printf '%s\n' "$SEF" | grep -q -- '--reason scope-empty'; then
-  no "Final verdict 에 --reason scope-empty 를 부르는 표지 펜스가 없다"
+if [ -z "$SEF" ] || ! printf '%s\n' "$SEF" | grep -q -- 'run_verdict.sh" scope-empty '; then
+  no "Final verdict 에 판정 스크립트의 scope-empty 갈래를 부르는 표지 펜스가 없다"
 else
   SET="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"
   git -C "$SET" init -q -b trunk \
     && git -C "$SET" -c commit.gpgsign=false -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
   mkdir -p "$SET/.claude/quality-gates/scopeempty01"
-  python3 -I "$QG/tests/lib/verdict_fence.py" "$SKILL" scope-empty-verdict "$SET/run.sh" "<session-id>=scopeempty01" "QG_ARGS_S="
+  python3 -I "$QG/tests/lib/verdict_fence.py" "$SKILL" scope-empty-verdict "$SET/run.sh" "<session-id>=scopeempty01" "QG_ARGS_S=범위 아님"
   seo="$(cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/run.sh" 2>&1)"
   assert_contains "$seo" 'verdict rc=0' "scope-empty 펜스가 verdict.py 를 rc 0 으로 끝낸다"
   assert_grep "$(tail -n 1 "$SET/.claude/quality-gates/scopeempty01/verdict.out" 2>/dev/null)" \
@@ -171,15 +178,16 @@ else
 
   # 기록 펜스까지 실제로 돌린다. 앞 실행의 차등 사본은 준비 단계(P2)가 지운다 — test_skill_run_contract.sh 가 잰다.
   SED="$SET/.claude/quality-gates/scopeempty01"
-  REC="$(printf '%s\n' "$FV" | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{if(b ~ /printf .\\n## 판정/) printf "%s", b; f=0; next} f{b=b $0 "\n"}')"
+  REC="$(printf '%s\n' "$FV" | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{if(b ~ /run_record\.sh/) printf "%s", b; f=0; next} f{b=b $0 "\n"}')"
   if [ -z "$REC" ]; then
-    no "Final verdict 에 기록 펜스(## 판정)가 없다"
+    no "Final verdict 에 기록 펜스(run_record.sh)가 없다"
   else
     printf -- '---\nsession_id: "scopeempty01"\n---\n\n# qg result\n' > "$SED/result.md"
     # 이 실행의 문서 경로 요약 줄을 result.md 에 남긴다(파일 목록은 싣지 않는다)
     printf 'doc_paths_source: env\ndoc_paths: README*,docs/human/**\nbad_patterns: [x\nexcluded: 2\nkept_model: 1\nexclude\tREADME.md\nexclude\tdocs/human/a.md\nkept\tdocs/human/SKILL.md\n' > "$SED/review-i1.doc-paths"
     printf '.claude/quality-gates/scopeempty01/a\n.claude/quality-gates/scopeempty01/b\n' > "$SED/review-i1.self-state"
-    printf '%s\n' "$REC" | sed -e 's/<session-id>/scopeempty01/g' -e 's|^SYN=.*$|SYN=""|' > "$SET/rec.sh"
+    printf '%s\n' "$REC" | sed -e 's/<session-id>/scopeempty01/g' -e 's|--synth "[^"]*"|--synth ""|' > "$SET/rec.sh"
+    assert_file_grep "$SET/rec.sh" 'run_record\.sh" --session "scopeempty01" --synth "" 3<<' "빈 diff 실행의 기록 부름에는 합성 출력 경로가 비어 있다"
     rco="$(cd "$SET" && CLAUDE_PLUGIN_ROOT="$QG" bash "$SET/rec.sh" 2>&1)"; rcr=$?
     assert_eq "$rcr" "0" "기록 펜스 rc 0 (빈 diff 실행)"
     res="$(cat "$SED/result.md")"
@@ -264,8 +272,8 @@ assert_file_grep "$SFF" '`## 문서 경로` 는 `review-i1\.doc-paths` 가 비�
 hits="$(grep -rlE 'scout\.py|feature-dev:code-architect' "$QG/skills" "$QG/agents" "$QG/scripts" "$QG/references" 2>/dev/null)"
 assert_eq "$hits" "" "scout.py · feature-dev:code-architect 를 부르는 표면이 없다 (AC11)"
 [ -e "$QG/scripts/scout.py" ] && no "scripts/scout.py 가 남아 있다" || ok "scripts/scout.py 부재"
-assert_not_grep "$(cat "$SKILL")" 'depth|quick-depth|scout' "줄 수 depth 안내가 없다"
+assert_not_grep "$(cat "$SKILL")"$'\n'"$MOVED_TEXT" 'depth|quick-depth|scout' "줄 수 depth 안내가 없다"
 for tok in '0-100' '0–100' '/100' 'code-simplifier' 'security-auditor' 'secret-masking'; do
-  assert_not_grep "$(cat "$SKILL")" "$tok" "non-goal 토큰 부재: $tok"
+  assert_not_grep "$(cat "$SKILL")"$'\n'"$MOVED_TEXT" "$tok" "non-goal 토큰 부재: $tok"
 done
 finish

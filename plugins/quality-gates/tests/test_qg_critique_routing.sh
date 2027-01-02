@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/scripts/setup-qg.sh plugins/quality-gates/skills/quality-pipeline/SKILL.md
+# guards: plugins/quality-gates/scripts/setup-qg.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/skills/quality-pipeline/SKILL.md
 # AC6 — 명령 층이 없고, 파이프라인에 문서 비평 인자가 오면 새 이름을 안내하고 실행하지 않는다.
 set -u
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' plugins/quality-gates/scripts/setup-qg.sh plugins/quality-gates/skills/quality-pipeline/SKILL.md; exit 0; }
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' plugins/quality-gates/scripts/setup-qg.sh plugins/quality-gates/scripts/run_start.sh plugins/quality-gates/skills/quality-pipeline/SKILL.md; exit 0; }
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 assert_eq "$(ls "$ROOT/plugins/quality-gates/commands" 2>/dev/null | wc -l | tr -d ' ')" "0" "commands/ 층이 없다"
@@ -21,8 +21,10 @@ assert_contains "$out2" "/quality-gates:artifact-critique" "--ensure critique: �
 assert_eq "$(find "$T2/.claude" -type f 2>/dev/null | wc -l | tr -d ' ')" "0" "--ensure critique: 아무것도 쓰지 않는다"
 SK="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 assert_contains "$(cat "$SK")" '## 진입 단계' "quality-pipeline 은 진입 단계 절을 가진다"
-assert_contains "$(cat "$SK")" 'setup-qg.sh" --ensure --session-id "<session-id>" $ARGUMENTS || exit' "P2 첫 setup 이 세션 id 를 넘긴다(인자 확인은 본문 P2 가 한다)"
-assert_contains "$(cat "$SK")" 'then "$QG/scripts/setup-qg.sh" --session-id "<session-id>" $ARGUMENTS || exit; fi' "P2 의 다시 만드는 setup 도 세션 id 를 넘긴다"
+STARTSH="$(cat "$ROOT/plugins/quality-gates/scripts/run_start.sh")"
+assert_contains "$(cat "$SK")" '"$QG/scripts/run_start.sh" open --session "<session-id>" -- $ARGUMENTS' "P2 가 준비 스크립트에 세션 id 와 인자를 넘긴다"
+assert_contains "$STARTSH" '"$HERE/setup-qg.sh" --ensure --session-id "$SID" "$@" || exit' "첫 setup 이 세션 id 를 넘긴다(인자 확인은 setup 이 한다)"
+assert_contains "$STARTSH" 'then "$HERE/setup-qg.sh" --session-id "$SID" "$@" || exit; fi' "다시 만드는 setup 도 세션 id 를 넘긴다"
 P2S="$(awk '/^\*\*P2 — /{f=1} /^\*\*P2b — /{f=0} f' "$SK")"
 assert_contains "$P2S" '이 세션의 id: <id>' "P2: setup 거부 글의 id 를 이 실행의 세션 id 로 삼는 규칙이 있다"
 # 위 문구는 규칙 앞의 설명 문장에도 있다 — 규칙 문장만의 글을 따로 핀한다(줄바꿈은 공백으로 이어 본다).

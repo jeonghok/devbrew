@@ -13,6 +13,8 @@ import unittest
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import reconstructed  # noqa: E402
 SCRIPT = PLUGIN / "scripts" / "review_batches.py"
 
 
@@ -271,7 +273,9 @@ class TestSingleHome(unittest.TestCase):
                     homes[p.name] = n
             with self.subTest(name=name):
                 self.assertEqual(homes, {SCRIPT.name: 1})
-        skill = (PLUGIN / "skills" / "quality-pipeline" / "SKILL.md").read_text(encoding="utf-8")
+        skill = reconstructed.skill_text()
+        self.assertIn("review-i1.batches", skill)   # 되붙인 글이 비지 않았다 — 옮긴 스크립트의 글로 채우지 않는다
+        skill += reconstructed.moved_text()
         for words in ("256 KiB", "64 KiB", "1 MiB"):
             with self.subTest(words=words):
                 self.assertNotIn(words, skill)

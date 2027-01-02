@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/*/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/differential-test.md plugins/quality-gates/.claude-plugin/plugin.json plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/references/recritic-code-profile.md plugins/quality-gates/tests/lib/reconstruct-skill.sh
+# guards: plugins/quality-gates/skills/*/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/.claude-plugin/plugin.json plugins/quality-gates/agents/security-reviewer.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/references/recritic-code-profile.md plugins/quality-gates/tests/lib/reconstruct-skill.sh
 # test_skill_orchestration_behavior.sh — protocol-shape test for SKILL.md.
 #
 # 위 `# guards:` 는 이 파일이 실제로 여는 것에서 도출했다 — quality-pipeline/SKILL.md 는
 # `plugins/quality-gates/skills/*/SKILL.md` 로 잡히고(case 에서 `*` 는 `/` 를 넘으므로 다른
 # skill 의 SKILL.md 도 함께 잡힌다 — 아래 major-버전 대조가 그 전량을 읽는다),
-# references/differential-test.md 는 reconstruct-skill.sh 가 SKILL.md 포인터 자리에 되접어
-# 넣는 그 파일, plugin.json 은 major 판독 대상, security-reviewer.md 는 verifier-writable
+# 단계 파일(references/ 와 플러그인의 references/ 둘)은 reconstruct-skill.sh 가 본문의 Read 줄
+# 자리에 끼워 넣는 파일, plugin.json 은 major 판독 대상, security-reviewer.md 는 verifier-writable
 # 페르소나 검사 대상, code-recritic.md 는 읽기 셋 tools 포스처 검사 대상,
 # references/recritic-code-profile.md 는 재비판 프로필의 verifier-writable 검사 대상이다.
 # tests/lib/reconstruct-skill.sh 도 코퍼스다 — 이 락의 모든 단언이 읽는 문서(`$SKILL_MD`)를
@@ -24,14 +24,15 @@
 # FAIL 을 내고, 빈 응답을 내면 그 락이 이 파일을 영원히 「미지원」 으로만 본다(빈 응답은 아무
 # 경로도 스캔하지 않는 그 검사기 자신에게만 사실이다). 본 실행이 읽는 것과 같은 명령
 # (`find "$SKILLS_ROOT" -maxdepth 2 -name 'SKILL.md'`)을 재사용해 드리프트 여지를 없앤다.
-# `differential-test.md` 는 awk `getline` 내부 읽기라 인자로는 안 나타나지만 실제로 읽힌다.
+# 단계 파일은 되붙이는 헬퍼가 읽는다 — 그 목록을 헬퍼에게서 받는다.
 if [ "${1:-}" = "--emit-scanned" ]; then
   _SOB_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
   _SOB_QG_ROOT="$(cd -- "$_SOB_SCRIPT_DIR/../.." && pwd)"
   _SOB_REPO_ROOT="$(cd -- "$_SOB_QG_ROOT/../.." && pwd)"
   _SOB_REL="${_SOB_QG_ROOT#"$_SOB_REPO_ROOT"/}"
+  . "$_SOB_QG_ROOT/tests/lib/reconstruct-skill.sh"
+  reconstruct_sources | grep -v '/SKILL\.md$'
   printf '%s\n' \
-    "$_SOB_REL/skills/quality-pipeline/references/differential-test.md" \
     "$_SOB_REL/.claude-plugin/plugin.json" \
     "$_SOB_REL/agents/security-reviewer.md" \
     "$_SOB_REL/agents/code-recritic.md" \
@@ -67,13 +68,12 @@ SKILL_MD_REAL="$(cd -- "$SCRIPT_DIR/../.." && pwd)/skills/quality-pipeline/SKILL
 
 test -f "$SKILL_MD_REAL" || { echo "FAIL: SKILL.md not found at $SKILL_MD_REAL"; exit 1; }
 
-# 차등 테스트 절차 전문은 references/differential-test.md 에 있다. 이 파일의 검사는 한
-# SKILL.md 를 줄 번호로 분석하므로, 그 파일을 포인터 자리에 되접은 논리적 문서를 재구성해
-# 그 위에서 돈다 — 그래야 차등 절차(D0~D8)의 앵커가 잡힌다. 재구성 실패(포인터 소실 등)는
+# 단계마다의 절차는 단계 파일에 있다. 이 파일의 검사는 한 글을 줄 번호로 분석하므로,
+# 단계 파일을 본문의 Read 줄 자리에 끼운 글을 되붙여 그 위에서 돈다. 재구성 실패(포인터 소실 등)는
 # 조용히 원본으로 폴백하지 않고 FAIL 한다.
 . "$SCRIPT_DIR/../lib/reconstruct-skill.sh"
 if ! SKILL_MD="$(reconstruct_skill_md "$SKILL_MD_REAL")"; then
-  echo "FAIL: SKILL.md ↔ references/differential-test.md 재구성 실패 (아래 모든 검사가 공허해질 것을 막기 위해 중단)"
+  echo "FAIL: SKILL.md 와 단계 파일 되붙이기 실패 (아래 모든 검사가 공허해질 것을 막기 위해 중단)"
   exit 1
 fi
 trap 'rm -f "$SKILL_MD"' EXIT
@@ -284,7 +284,7 @@ fi
 # NOT the `## Review` section heading — a heading always precedes its
 # body, so a heading anchor is a tautological PASS. Existence grep alone cannot
 # catch mis-placement.
-surface_line=$(first_line 'Surface findings|Step 4\.5')
+surface_line=$(first_line '^- Show the output: ')   # 흐름 표도 Step 4.5 를 적으므로 절 본문의 글로 잡는다
 question_line=$(first_line '낮춘 지적 가운데 되올릴 것을 고르게 한다')
 assert_line "Surface-findings step present" "$surface_line"
 assert_line "lowered-findings decision question present" "$question_line"

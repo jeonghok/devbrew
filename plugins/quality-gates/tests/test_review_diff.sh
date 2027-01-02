@@ -8,6 +8,7 @@ RDIFF="$PLUGIN_DIR/scripts/review-diff.sh"
 RR="$PLUGIN_DIR/scripts/resolve-range.sh"
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/reconstruct-skill.sh"
 
 unset DEVBREW_QUALITY_GATES_DOC_PATHS
 
@@ -592,12 +593,12 @@ case_grammar_covers_state_file_format() {
   assert_eq "$(field files "$OUT")" 0 "리뷰 대상으로 새 나간 산출물 없음"
 }
 
-# 락 — SKILL.md Preflight P2 가 매 실행 지우는 세션 파일 이름 전부를 문법이 받는다. 이름은 P2 의 `rm -f` 줄에서
-# 도출한다 — 새 세션 파일을 P2 에 더하고 state-file-format.md 목록 · 문법에 빠뜨리면 여기서 빨개진다.
+# 락 — SKILL.md Preflight P2 가 매 실행 지우는 세션 파일 이름 전부를 문법이 받는다. 이름은 P2 가 부르는 run_start.sh 의
+# 지우는 목록에서 도출한다 — 새 세션 파일을 P2 에 더하고 state-file-format.md 목록 · 문법에 빠뜨리면 여기서 빨개진다.
 case_grammar_covers_p2_names() {
   echo "[문법이 P2 의 지우기 목록을 전부 받는다]"
   local P2RM names n
-  P2RM="$(grep -m 1 '^rm -f "\$RD/differential.yaml"' "$PLUGIN_DIR/skills/quality-pipeline/SKILL.md")"
+  P2RM="$(grep -m 1 '^  stale=("\$RD/differential.yaml"' "$PLUGIN_DIR/scripts/run_start.sh")"
   names=$(printf '%s\n' "$P2RM" | grep -oE '"\$RD/[^"]+"' | sed 's/^"\$RD\///; s/"$//' | sort -u)
   n=$(printf '%s\n' "$names" | grep -c .)
   [ "$n" -ge 15 ] && ok "P2 의 지우기 목록을 읽었다($n 개)" || no "P2 의 지우기 목록이 비었거나 짧다($n 개) — 앵커가 죽었다"
@@ -671,7 +672,7 @@ case_grammar_covers_temp_names() {
   python3 -I -c 'import os, sys; sys.path.insert(0, sys.argv[1]); import nofollow_write
 for name in sys.argv[3:]: os.close(nofollow_write._new_temp(os.path.join(sys.argv[2], name))[0])' "$PLUGIN_DIR/scripts" "$S/.review-diff.abc123" $names
   n=$((n * 2))
-  local fp; fp=$(grep -rhoE 'fingerprint --out "\$[A-Z]+/[^"]+"' "$PLUGIN_DIR/skills" | sed 's/.*\///; s/"$//' | sort -u)   # e2e-state.sh 는 <지문>.tmp 에 쓴다
+  local fp; fp=$(grep -rhoE 'fingerprint --out "\$[A-Z]+/[^"]+"' "$PLUGIN_DIR/skills" "$PLUGIN_DIR/references" | sed 's/.*\///; s/"$//' | sort -u)   # e2e-state.sh 는 <지문>.tmp 에 쓴다
   [ -n "$fp" ] && ok "e2e 지문 이름을 뽑았다 ($(echo $fp))" || no "e2e 지문 이름이 비었다 — 뽑는 꼴을 확인한다"
   for name in $fp; do : > "$S/$name.tmp"; n=$((n + 1)); done
   rdd "$S" --mode session
@@ -1385,7 +1386,8 @@ case_degraded_blocks_certification() {
   rd --mode session
   assert_eq "$(field degraded "$OUT")" yes "degraded: yes"
   case "$(field files "$OUT")" in ''|-|*[!0-9]*) no "files: 가 수가 아니다" ;; *) ok "files: 가 수다" ;; esac
-  local SK="$PLUGIN_DIR/skills/quality-pipeline/SKILL.md" row args
+  local SK row args
+  SK="$(TMPDIR="$ROOT" reconstruct_skill_md "$PLUGIN_DIR/skills/quality-pipeline/SKILL.md")" || { no "본문과 단계 파일을 되붙이지 못했다"; return; }
   row=$(grep -F '| Step 1c 가 `degraded: yes` 와 수인 `files:` 를 냈다' "$SK")
   assert_eq "$(printf '%s\n' "$row" | grep -c .)" 1 "판정 입력 표에 그 행이 하나"
   args=$(printf '%s\n' "$row" | awk -F'|' '{print $3}' | sed -n 's/^ *`\(.*\)` *$/\1/p')

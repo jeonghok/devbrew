@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/** plugins/spec-distill/references/** plugins/quality-gates/skills/** plugins/quality-gates/references/** plugins/quality-gates/README.md docs/plugin-authoring.md shared/tests/model-tier-sites.tsv shared/settings/*.py
+# guards: plugins/spec-distill/skills/** plugins/spec-distill/references/** plugins/quality-gates/skills/** plugins/quality-gates/references/** plugins/quality-gates/README.md plugins/quality-gates/scripts/*.sh docs/plugin-authoring.md shared/tests/model-tier-sites.tsv shared/settings/*.py
 # dispatch 자리마다 등급 모듈이 낸 모델 · 추론 강도를 싣는지 잰다(설계
 # docs/superpowers/specs/2026-12-06-model-routing-design.md §5 · §7).
 #
@@ -39,7 +39,7 @@ scan_files() {
 }
 if [ "${1:-}" = "--emit-scanned" ]; then   # 읽는 파일
   scan_files
-  printf '%s\n' plugins/quality-gates/README.md docs/plugin-authoring.md shared/tests/model-tier-sites.tsv
+  printf '%s\n' plugins/quality-gates/README.md plugins/quality-gates/scripts/*.sh docs/plugin-authoring.md shared/tests/model-tier-sites.tsv
   for f in model_tier repo_defaults legacy_names roadmap_model section6 brief_body team_layout plugin_tag; do echo "shared/settings/$f.py"; done
   exit 0
 fi
@@ -343,7 +343,10 @@ assert_eq "$chk_rc" "4" "대조: merge-prep.md 펜스에서 [모델 등급] 머�
 assert_contains "$(cat "$TMPD/out.txt")" "「[모델 등급] 」 가 없다" "대조: 그 RED 의 사유가 [모델 등급] 머리다"
 
 # 9) qg 자리 — 보안 리뷰어 펜스의 effort 줄을 지운 사본
-qg_file="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+qg_file="plugins/quality-gates/skills/quality-pipeline/references/reviewers.md"
+# 없음 확인은 본문과 단계 파일, 그 펜스가 부르는 셸 스크립트 전부에서 본다.
+qg_all() { cat plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/*.md plugins/quality-gates/scripts/*.sh; }
+QG_ALL="$(qg_all)" || no "quality-pipeline 의 글이나 셸 스크립트를 다 읽지 못했다"
 mutate "$qg_file" "quality-gates:security-reviewer" no-effort "$TMPD/qg-no-effort.md"
 run_check "$TSV" "$qg_file" "$TMPD/qg-no-effort.md"
 assert_eq "$chk_rc" "4" "대조(qg): 보안 리뷰어 펜스의 effort 줄을 지운 사본은 RED"
@@ -353,8 +356,10 @@ assert_grep "$(cat "$TMPD/out.txt")" 'security-reviewer — Agent\( 뒤 `effort`
 note "── qg: 리뷰어 모델 알림 줄 (Step 3 첫 펜스를 실제로 돌린다)"
 S3F="$TMPD/s3-fence.sh"
 awk '/^### Step 3 — reviewers$/{s=1;next} s&&/^```bash$/{f=1;next} f&&/^```$/{exit} f' "$qg_file" > "$S3F"
-assert_grep "$(cat "$S3F")" 'tier_line="\$\(python3 "\$QG/scripts/model_tier\.py" tier strong --leader "<리더 모델>" 2>/dev/null\)"' "Step 3 첫 펜스가 등급 모듈로 센 등급을 묻는다"
-assert_not_grep "$(cat "$qg_file")" 'CLAUDE_CODE_SUBAGENT_MODEL' "quality-pipeline 이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
+models_sh="plugins/quality-gates/scripts/reviewer_models.sh"
+assert_grep "$(cat "$S3F")" '^"\$QG/scripts/reviewer_models\.sh" --leader "<리더 모델>" --named "" --for ""$' "Step 3 첫 펜스가 리뷰어 모델 스크립트에 리더 모델을 넘긴다"
+assert_grep "$(cat "$models_sh")" '^tier_line="\$\(python3 "\$HERE/model_tier\.py" tier strong --leader "\$LEADER" 2>/dev/null\)"' "그 스크립트가 등급 모듈로 센 등급을 묻는다"
+assert_not_grep "$QG_ALL" 'CLAUDE_CODE_SUBAGENT_MODEL' "quality-pipeline 이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
 G="$TMPD/repo"; mkdir -p "$G" "$TMPD/cfg-ok" "$TMPD/cfg-bad"
 git init -q "$G"
 printf -- '---\nmodel_strong: zz-not-a-model\n---\n' > "$TMPD/cfg-bad/devbrew.md"
@@ -382,22 +387,22 @@ bad_opus="$(s3_opus "$TMPD/cfg-bad")"
 assert_contains "$bad_opus" "> [quality-gates] 리뷰어 모델: opus · 추론 강도 high(등급 센(strong) · 값의 출처: " "설정을 읽지 못해도 리더가 Opus 면 알림 줄이 Opus 를 보인다"
 assert_contains "$(printf '%s\n' "$bad_opus" | grep -F '> [quality-gates] 리더 모델로 띄운다: ')" "zz-not-a-model" "그 줄이 설정의 무엇이 틀렸는지 함께 보인다"
 # 사용자가 말한 모델 — 실제로 띄우는 모델을 알리고, 낮췄다고 하지 않는다
-sed 's/^named=""/named="fable"/' "$TMPD/s3-opus.sh" > "$TMPD/s3-named.sh"
-cmp -s "$TMPD/s3-opus.sh" "$TMPD/s3-named.sh" && no "펜스에 named 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named 칸을 채웠다"
+sed '/reviewer_models\.sh/s/--named ""/--named "fable"/' "$TMPD/s3-opus.sh" > "$TMPD/s3-named.sh"
+cmp -s "$TMPD/s3-opus.sh" "$TMPD/s3-named.sh" && no "펜스에 --named 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 --named 칸을 채웠다"
 s3_run() { (cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/$2" CLAUDE_PLUGIN_ROOT="$ROOT/plugins/quality-gates" PYTHONDONTWRITEBYTECODE=1 bash "$TMPD/$1" 2>/dev/null | grep '^> '); }
 named_out="$(s3_run s3-named.sh cfg-high)"
 assert_contains "$named_out" "> [quality-gates] 리뷰어 모델: fable · 추론 강도 high(사용자가 말함" "사용자가 말한 모델을 알린다"
 assert_not_contains "$named_out" "낮췄다" "사용자가 말한 모델로 띄우면 낮췄다고 하지 않는다"
 assert_not_contains "$named_out" "그 밖의 리뷰어" "모든 리뷰어에 말했으면 나머지 줄이 없다"
 # 일부 리뷰어에만 말했다 — 나머지는 등급 표대로 돌고, 그 모델과 낮춘 줄이 그대로 보인다
-sed 's/^named_for=""/named_for="security-reviewer"/' "$TMPD/s3-named.sh" > "$TMPD/s3-some.sh"
-cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-some.sh" && no "펜스에 named_for 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 named_for 칸을 채웠다"
+sed '/reviewer_models\.sh/s/--for ""/--for "security-reviewer"/' "$TMPD/s3-named.sh" > "$TMPD/s3-some.sh"
+cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-some.sh" && no "펜스에 --for 칸이 없다 — 아래 판정이 공허하다" || ok "펜스의 --for 칸을 채웠다"
 some_out="$(s3_run s3-some.sh cfg-high)"
 assert_contains "$some_out" "리뷰어 모델: fable · 추론 강도 high(사용자가 말함 — security-reviewer)" "말한 모델을 그 리뷰어 이름과 함께 알린다"
 assert_contains "$some_out" "> [quality-gates] 그 밖의 리뷰어 모델: opus · " "나머지 리뷰어가 도는 모델을 따로 알린다"
 assert_contains "$some_out" "> [quality-gates] 리더 모델보다 높아 낮췄다: fable → opus" "나머지 리뷰어를 낮췄다는 줄이 남는다"
 # 설정을 읽지 못한 까닭은 말한 모델이 있어도 사라지지 않는다 — 리더가 Opus(모듈이 값을 냄) · Fable(내지 못함)
-sed 's/tier strong --leader "opus"/tier strong --leader "fable"/g' "$TMPD/s3-named.sh" > "$TMPD/s3-named-fable.sh"
+sed 's/--leader "opus"/--leader "fable"/g' "$TMPD/s3-named.sh" > "$TMPD/s3-named-fable.sh"
 cmp -s "$TMPD/s3-named.sh" "$TMPD/s3-named-fable.sh" && no "리더를 fable 로 바꾸지 못했다 — 아래 판정이 공허하다" || ok "리더를 fable 로 바꿨다"
 for s in s3-named.sh s3-named-fable.sh s3-some.sh; do
   assert_contains "$(s3_run "$s" cfg-bad)" "zz-not-a-model" "$s: 설정의 무엇이 틀렸는지 보인다"
@@ -406,8 +411,8 @@ assert_not_contains "$(s3_run s3-named.sh cfg-bad)" "opus 를 낸다" "모든 �
 
 # #416-12 — 해결자가 없는 설치본(등급 모듈만 있는 폴더)은 알림 줄에 「다시 설치」 를 싣고, 형제가 갖춰진 폴더는 싣지 않는다.
 mkdir -p "$TMPD/qg-broken/scripts" "$TMPD/qg-full/scripts"
-cp -L "$ROOT/plugins/quality-gates/scripts/model_tier.py" "$TMPD/qg-broken/scripts/"
-for f in model_tier.py repo_defaults.py legacy_names.py roadmap_model.py section6.py brief_body.py team_layout.py plugin_tag.py; do
+cp -L "$ROOT/plugins/quality-gates/scripts/model_tier.py" "$ROOT/$models_sh" "$TMPD/qg-broken/scripts/"
+for f in reviewer_models.sh model_tier.py repo_defaults.py legacy_names.py roadmap_model.py section6.py brief_body.py team_layout.py plugin_tag.py; do
   cp -L "$ROOT/plugins/quality-gates/scripts/$f" "$TMPD/qg-full/scripts/"
 done
 broken_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" CLAUDE_PLUGIN_ROOT="$TMPD/qg-broken" PYTHONDONTWRITEBYTECODE=1 bash "$S3F" 2>/dev/null | grep '리뷰어 모델:')"
@@ -415,6 +420,23 @@ assert_contains "$broken_line" "플러그인을 다시 설치하면 고쳐진다
 full_line="$(cd "$G" && CLAUDE_CONFIG_DIR="$TMPD/cfg-ok" CLAUDE_PLUGIN_ROOT="$TMPD/qg-full" PYTHONDONTWRITEBYTECODE=1 bash "$S3F" 2>/dev/null | grep '리뷰어 모델:')"
 assert_contains "$full_line" "리뷰어 모델: ${want%% *}" "대조: 형제가 갖춰진 설치본의 알림 줄은 등급 모듈의 모델을 보인다"
 assert_not_contains "$full_line" "다시 설치" "대조: 그 줄에 다시 설치가 없다"
+
+note "── qg: 리뷰어 모델 스크립트를 직접 부른다"
+models() { (cd "$G${3:+/$3}" && CLAUDE_CONFIG_DIR="$TMPD/$1" PYTHONDONTWRITEBYTECODE=1 bash "$ROOT/$models_sh" ${2:+--leader "$2"} "${@:4}" 2>&1); }
+plain_out="$(s3_run s3-opus.sh cfg-high)"
+assert_eq "$(printf '%s\n' "$plain_out" | grep -c .)" "2" "대조: 펜스의 알림 줄은 모델 줄과 낮췄다는 줄 둘이다"
+assert_eq "$(models cfg-high opus "")" "$plain_out" "--named 를 주지 않으면 빈 값을 준 것과 같다"
+assert_eq "$(models cfg-high opus "" --named "" --for security-reviewer)" "$plain_out" "말한 모델이 없으면 --for 는 아무 일도 하지 않는다"
+assert_eq "$(models cfg-high opus "" --named fable)" "$named_out" "--for 를 주지 않으면 모든 리뷰어에 말한 것이다"
+mkdir -p "$G/sub/deep"; before="$(cd "$G" && find . -path ./.git -prune -o -print | sort)"
+assert_eq "$(models cfg-high opus sub/deep)" "$plain_out" "하위 폴더에서 불러도 같은 줄이다"
+assert_eq "$(cd "$G" && find . -path ./.git -prune -o -print | sort)" "$before" "레포에 아무것도 만들지 않는다"
+for bad in "|" "opus|--named" "opus|--for x" "opus|--named fable --for" "opus|--named fable --who x" "opus|--model x"; do
+  # shellcheck disable=SC2086
+  bad_out="$(models cfg-high "${bad%%|*}" "" ${bad#*|})"; bad_rc=$?
+  assert_eq "$bad_rc:$(printf '%s\n' "$bad_out" | grep -c .)" "2:1" "사용법(${bad}): 2 로 끝나고 한 줄만 낸다"
+  assert_contains "$bad_out" "사용: reviewer_models.sh --leader <모델>" "사용법(${bad}): 쓰는 법을 보인다"
+done
 
 note "── 등급 모듈을 부르는 모든 자리가 리더 모델을 넘긴다(leader-model-cap AC5)"
 # 펜스만이 아니라 글 속의 명령(넘김 글 · 지휘 지침)도 센다. 부르는 말 뒤 같은 줄 90자 안에 --leader 가 있어야 한다.
@@ -434,7 +456,9 @@ for b in bad:
     print("  ✗ 리더 모델을 넘기지 않는다 — " + b)
 sys.exit(4 if bad else 0)
 PY
-ld_rc=0; ld_out="$(PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan.txt")" || ld_rc=$?
+{ cat "$TMPD/scan.txt"; echo "$models_sh"; } > "$TMPD/scan-leader.txt"   # 펜스에서 스크립트로 옮긴 부름도 센다
+assert_eq "$(grep -v '^ *#' "$models_sh" | grep -c 'model_tier\.py" tier')" "2" "옮긴 부름 둘이 그 스크립트에 있다"
+ld_rc=0; ld_out="$(PYTHONDONTWRITEBYTECODE=1 python3 "$TMPD/leader.py" "$TMPD/scan-leader.txt")" || ld_rc=$?
 note "$ld_out"
 assert_eq "$ld_rc" "0" "등급 모듈을 부르는 자리가 모두 --leader 를 넘긴다"
 [ "$(printf '%s\n' "$ld_out" | sed -n 's/^calls=//p')" -gt "$n_rows" ] && ok "센 자리가 dispatch 펜스보다 많다(글 속의 명령도 셌다)" || no "글 속의 명령을 세지 못했다 — 위 판정이 공허하다"
@@ -450,7 +474,7 @@ assert_contains "$(cat docs/plugin-authoring.md)" '리더의 모델보다 높으
 assert_contains "$(cat docs/plugin-authoring.md)" '`--leader`' "plugin-authoring 이 띄우는 자리에 --leader 를 넘기라고 한다"
 
 note "── qg: 외부 리뷰어 문장 · README"
-assert_not_contains "$(cat "$qg_file")" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
+assert_not_contains "$QG_ALL" 'Do not thread a' "외부 dispatch 에 모델을 싣지 말라는 옛 문장이 없다"
 assert_contains "$(cat "$qg_file")" '외부 리뷰어에도 등급 모듈의 모델 · 추론 강도를 싣는다 — 그 플러그인 정의의 `model:` 을 호출 인자가 덮는다' "외부 리뷰어에도 등급 모듈의 값을 싣는다"
 QGR="$(cat plugins/quality-gates/README.md)"
 assert_not_contains "$QGR" 'CLAUDE_CODE_SUBAGENT_MODEL' "README 가 CLAUDE_CODE_SUBAGENT_MODEL 을 권하지 않는다"

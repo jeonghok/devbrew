@@ -13,6 +13,7 @@ D="$PLUGIN_ROOT/scripts/diff-test-results.py"
 SYNTH="$PLUGIN_ROOT/scripts/synthesize_findings.py"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 . "$SCRIPT_DIR/lib/recritic_fixture.sh"
+. "$SCRIPT_DIR/lib/reconstruct-skill.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 # 열거를 **스크립트 자신에게 물어** 가져온다. 여기에 리터럴 목록을 복사하면
@@ -48,21 +49,21 @@ case_reason_enum_is_closed_and_accounted() {
   # 산출자보다 먼저 여기 적는다.
   #
   # 산출자는 소스에서 도출한다: 차등 축(CAUSE_TO_REASON) · 스코프 축(scope_tuple.STATUS_TO_REASON) · e2e 축(E2E_TO_REASON) ·
-  # `decide()` 본문의 리터럴 `add("…")` · 오케스트레이터(SKILL 과 차등 테스트 레퍼런스의 `--reason` 리터럴).
+  # `decide()` 본문의 리터럴 `add("…")` · 오케스트레이터(본문과 단계 파일 · 펜스에서 옮긴 스크립트의 `--reason` 리터럴).
   #
   # 못 잡는 것: 리터럴이 아닌 값이나 `decide()` 가 부르는 다른 함수의 본문으로 넣은 사유는 산출자로 보이지 않는다. 그래서
   # AXES 로 `decide()` 의 인자 집합도 고정한다 — 새 조건을 켜려면 거의 늘 새 인자가 필요하다.
   local debt=""
-  local SKILL_MD="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
-  local REF_MD="$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md"
+  local SKILL_MD; SKILL_MD="$(reconstruct_skill_md "$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md")" || { no "본문과 단계 파일을 되붙이지 못했다"; return; }
+  local MOVED_TEXT; MOVED_TEXT="$(moved_text)" || { no "펜스에서 옮긴 스크립트를 읽지 못했다"; rm -f "$SKILL_MD"; return; }
+  printf '%s\n' "$MOVED_TEXT" >> "$SKILL_MD"
   local got; got=$(python3 -c "
 import re, inspect, sys
 sys.path.insert(0,'$PLUGIN_ROOT/scripts'); import verdict
 debt = set('''$debt'''.split())
 flag_produced = set(re.findall(r'add\(\"([a-z-]+)\"\)', inspect.getsource(verdict.decide)))
 caller_produced = set()
-for p in ('$SKILL_MD', '$REF_MD'):
-    caller_produced |= set(re.findall(r'--reason ([a-z][a-z-]*)', open(p, encoding='utf-8').read()))
+caller_produced |= set(re.findall(r'--reason ([a-z][a-z-]*)', open('$SKILL_MD', encoding='utf-8').read()))
 import scope_tuple
 produced = set(verdict.CAUSE_TO_REASON.values()) | set(scope_tuple.STATUS_TO_REASON.values()) | set(verdict.E2E_TO_REASON.values()) | flag_produced | caller_produced
 print('MISSING:' + ','.join(sorted(set(verdict.REASONS) - (produced | debt))))
@@ -70,6 +71,7 @@ print('STALE:'   + ','.join(sorted((produced | debt) - set(verdict.REASONS))))
 print('OVERLAP:' + ','.join(sorted(debt & produced)))
 print('N:%d' % len(verdict.REASONS))
 print('AXES:' + ','.join(sorted(inspect.signature(verdict.decide).parameters)))")
+  rm -f "$SKILL_MD"
   assert_grep "$got" '^MISSING:$' "열거의 모든 사유가 산출자 또는 부채 목록에 귀속된다"
   assert_grep "$got" '^STALE:$'   "부채 목록·매핑에 열거 밖 이름이 없다"
   assert_grep "$got" '^OVERLAP:$' "부채 목록에 이미 산출자가 생긴 이름이 남아 있지 않다"

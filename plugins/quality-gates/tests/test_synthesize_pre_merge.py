@@ -14,7 +14,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "synthesize_findings.py"
-SKILL = ROOT / "skills" / "quality-pipeline" / "SKILL.md"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import reconstructed  # noqa: E402
 spec = importlib.util.spec_from_file_location("synthesize_findings_premerge", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
 sys.path.insert(0, str(SCRIPT.parent))
@@ -194,7 +195,7 @@ class TestPreMergeOut(unittest.TestCase):
         self.assertEqual(rc, 2)
 
     def test_skill_fences_pass_it(self):
-        text = SKILL.read_text(encoding="utf-8")
+        text = reconstructed.skill_text()
         step4 = text.index("**rc 를 소비하라.**")
         restore = text.index("**되올려 다시 합성하기.**")
         fence_start = text.rindex('synthesize_findings.py" --findings', 0, step4)
@@ -205,6 +206,7 @@ class TestPreMergeOut(unittest.TestCase):
         self.assertEqual(text[restore:para_end].count(FLAG), 1)
         # 양의 짝: 파일 전체에 정확히 둘 — Step 3.9 의 synth-review 펜스에는 없다
         self.assertEqual(text.count(FLAG), 2)
+        self.assertNotIn("--pre-merge-out", reconstructed.moved_text())   # 펜스에서 옮긴 스크립트가 셋째 자리가 되지 않는다
         review_end = text.index('echo "synth-review rc=')
         review_fence = text[text.rindex('synthesize_findings.py"', 0, review_end):review_end]
         self.assertNotIn("--pre-merge-out", review_fence)

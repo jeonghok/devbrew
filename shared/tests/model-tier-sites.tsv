@@ -14,6 +14,6 @@ plugins/spec-distill/skills/spec-review/SKILL.md	spec-distill:doc-critic	strong	
 plugins/spec-distill/skills/spec-review/SKILL.md	spec-distill:doc-recritic	strong	판정
 plugins/quality-gates/skills/artifact-critique/SKILL.md	quality-gates:artifact-critic	strong	판정
 plugins/quality-gates/skills/artifact-critique/SKILL.md	quality-gates:artifact-adversarial	strong	판정
-plugins/quality-gates/skills/quality-pipeline/SKILL.md	quality-gates:security-reviewer	strong	판정
-plugins/quality-gates/skills/quality-pipeline/SKILL.md	pr-review-toolkit:<리뷰어>	strong	판정
-plugins/quality-gates/skills/quality-pipeline/SKILL.md	quality-gates:code-recritic	strong	판정
+plugins/quality-gates/skills/quality-pipeline/references/reviewers.md	quality-gates:security-reviewer	strong	판정
+plugins/quality-gates/skills/quality-pipeline/references/reviewers.md	pr-review-toolkit:<리뷰어>	strong	판정
+plugins/quality-gates/skills/quality-pipeline/references/judgment.md	quality-gates:code-recritic	strong	판정

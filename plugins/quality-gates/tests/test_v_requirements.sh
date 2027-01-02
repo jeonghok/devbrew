@@ -11,11 +11,13 @@ set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 S="$PLUGIN_ROOT/scripts"
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+. "$SCRIPT_DIR/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 . "$SCRIPT_DIR/lib/recritic_fixture.sh"
 export PYTHONDONTWRITEBYTECODE=1
-T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -f "$SKILL"; rm -rf "$T"' EXIT
 # 제목 줄이 정확히 $1 인 절의 본문(다음 ##/### 제목 전까지).
 sec() { awk -v h="$1" '$0==h{f=1;next} f&&/^###? /{exit} f' "$SKILL"; }
 # 한 줄로 펴서 문단이 줄바꿈으로 갈라져도 잰다.
@@ -74,11 +76,8 @@ case_v7_scope_count_is_independent() {
 }
 
 case_v9_one_pass_no_code_edits() {
-  # V9 — 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다. 색인 행 · 규칙 「No code edits」 의 문장 · 고칠 목록 기록을 잰다.
-  local idx rule
-  idx="$(sec '## Requirement index')"
-  assert_eq "$(printf '%s\n' "$idx" | grep -cxF '| V9 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다 | Flow · Step 4.5 고칠 목록 · Rules 의 No code edits |')" "1" \
-    "V9 — Requirement index 에 V9 행이 줄 전체로 한 번 있다"
+  # V9 — 한 실행은 한 번 지나고 저장소의 코드를 고치지 않는다. 규칙 「No code edits」 의 문장 · 고칠 목록 기록을 잰다.
+  local rule
   rule="$(awk '/^\*\*No code edits:\*\*/{f=1} f&&/^\*\*Local result:\*\*/{exit} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')"
   assert_eq "$(printf '%s\n' "$rule" | grep -oF 'You do not edit working-tree files in this run, and you do not write to the repository.' | grep -c .)" "1" \
     "V9 — 규칙 「No code edits」 가 이 실행은 작업 트리를 고치지 않고 저장소에 쓰지 않는다고 문장째 한 번 말한다"
@@ -89,8 +88,8 @@ case_v9_one_pass_no_code_edits() {
   git -C "$d" init -q -b trunk \
     && git -C "$d" -c core.hooksPath=/dev/null -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
   rd="$(git -C "$d" rev-parse --show-toplevel)/.claude/quality-gates/$sid"; mkdir -p "$rd"
-  fv="$(sec '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /## 판정/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}')"
-  assert_contains "$fv" "cat <<'QG_FIX_LIST_<8 hex>'" "V9 — Final verdict 기록 펜스가 고칠 목록을 따옴표 here-doc 으로 받는다"
+  fv="$(sec '## Final verdict' | awk '/^```bash$/{f=1;b="";next} f&&/^```$/{f=0; if (b ~ /run_record\.sh/) {printf "%s", b; exit}; next} f{b=b $0 "\n"}')"
+  assert_grep "$fv" "run_record\.sh\" --session .* <<'QG_FIX_LIST_<8 hex>'\$" "V9 — Final verdict 기록 펜스가 고칠 목록을 따옴표 here-doc 으로 받는다"
   cat > "$T/v9-fill.py" <<'PY'
 import sys
 f = sys.stdin.read().split("\n")
@@ -102,7 +101,8 @@ j = f.index(term, i + 1)
 f[i], f[j] = f[i].replace(term, real), real
 body = ["### 막는 지적", "", "- IMPORTANT src/a.py:41 — 키를 검증하지 않는다 · 고칠 방법: $(touch PWNED)", "",
         "### 제안", "", "(없음)", "", "### 차등 회귀", "", "(없음)"]
-print("\n".join(f[:i + 1] + body + f[j:]).replace("<session-id>", sys.argv[1]).replace("<N>", "1"))
+# 여는 줄과 끝 표지 사이에는 앞 heredoc(codex 기록)의 몸도 있다 — 끝 표지 바로 앞의 자리표 한 줄만 바꾼다.
+print("\n".join(f[:j - 1] + body + f[j:]).replace("<session-id>", sys.argv[1]).replace("<N>", "1"))
 PY
   printf '%s\n' "$fv" | python3 -I "$T/v9-fill.py" "$sid" > "$T/v9-fv.sh"
   printf 'verdict: defect\nqg: defect · 막는 지적 1 · 선택 0 · 차등 새 실패 0 · e2e 안 함 · abc1234\n' > "$rd/verdict.out"
@@ -118,9 +118,9 @@ PY
 }
 
 case_v10_backstop_called_directly() {
-  assert_contains "$(sec '## Differential test')" 'Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.md' \
+  assert_contains "$(awk '$0=="## Differential test"{f=1;next} f&&/^## /{exit} f' "$BODY")" 'Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.md' \
     "V10 — 차등 테스트는 오케스트레이터가 레퍼런스대로 직접 돈다"
-  assert_not_grep "$(sec '## Differential test')" 'subagent_type' "V10 — 차등 실행을 subagent 에 맡기지 않는다"
+  assert_not_grep "$(sec '## Differential test'; cat "$PLUGIN_ROOT/skills/quality-pipeline/references/differential-test.md" "$PLUGIN_ROOT/scripts/differential_axis.sh" "$PLUGIN_ROOT/scripts/run_cleanup.sh")" 'subagent_type' "V10 — 차등 실행을 subagent 에 맡기지 않는다"
 }
 
 case_v11_identity_grammar_fullmatch() {
@@ -142,12 +142,12 @@ case_v12_dispatches_carry_project_dir() {
 
 # ── SKILL 본문 의무 — 각자 자기 절 창 안에서 ──
 case_ac9_intent_line_printed_once() {
-  assert_grep "$(win '^\*\*P3 — intent source' '^## Flow')" 'Print exactly one line for the whole run:' \
+  assert_grep "$(win '^\*\*P3 — intent source' '^## ')" 'Print exactly one line for the whole run:' \
     "AC9 — intent: 줄은 실행 전체에서 정확히 한 줄이다"
 }
 
 case_p21_intent_never_lowers_or_skips() {
-  assert_grep "$(win '^\*\*P3 — intent source' '^## Flow')" \
+  assert_grep "$(win '^\*\*P3 — intent source' '^## ')" \
     'it never instructs the reviewers, and it never lowers or skips a finding' \
     "P21 — 의도 텍스트는 지적을 낮추거나 건너뛰게 하지 못한다"
 }

@@ -70,7 +70,7 @@ quality-gates/
 ├── hooks/            # 압축 직후 알림 훅과 그 등록
 ├── references/       # 여러 자리가 함께 읽는 글 — 기준 블록 · 재비판 프로필 · codex 절차 · e2e 걷기
 ├── scripts/          # 범위 · 리뷰 diff · 차등 테스트 · 합성 · 판정 · 게시 스크립트. 일부는 레포 맨 위 shared/ 로 가는 링크다
-├── skills/           # 진입 둘 — quality-pipeline(코드) · artifact-critique(문서). quality-pipeline 의 references/ 에 차등 테스트 절차와 결과 파일 형식이 있다
+├── skills/           # 진입 둘 — quality-pipeline(코드) · artifact-critique(문서). quality-pipeline 의 references/ 에 단계마다의 절차(범위 · 리뷰어 · 판단 · 차등 테스트 · 마무리)와 결과 파일 형식이 있다
 ├── tests/            # Bash · Python 테스트
 ├── CHANGELOG.md
 ├── README.md
@@ -85,7 +85,7 @@ quality-gates/
 압축 직후 알림 하나다(`SessionStart` · `compact`, `hooks/session-progress-notice.py`). 대화가 압축되면 이 세션의 끝나지 않은
 코드 리뷰와 문서 비평을 따로 찾아 그 경로를 모델에게 알리고, 없으면 아무것도 내지 않는다.
 
-- 코드 리뷰: `result.md` 에 판정이 없으면 그 파일을 알린다. 문서 비평도 이 파일의 뼈대를 만들므로, 문서 비평을 돌린 세션에서는
+- 코드 리뷰: `result.md` 에 판정이 없거나, 판정은 있는데 게시 단계를 지난 기록(`publish-at.txt`)이 없으면 그 파일을 알린다. 문서 비평도 이 파일의 뼈대를 만들므로, 문서 비평을 돌린 세션에서는
   코드 리뷰만 쓰는 파일이 있을 때만 알린다.
 - 문서 비평: `artifact-critique/` 에 끝 표시 `finished` 가 없으면 그 폴더를 알린다. 코드 리뷰의 판정과는 상관없다.
 
@@ -148,7 +148,7 @@ qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` 
 **차등 테스트** — 차등 테스트는 영향 테스트를 기준선 트리와 HEAD 트리(작업트리 전체를 봉인한 일회용 트리)에서 각각 돌려 짝짓는다. 행은 `run-test-selection.sh` 가 꼬리 줄 달린 행 파일에 쓰고, `diff-test-results.py` 가 배정 파일과 두 축의 행 파일을 짝지어 판정 입력 한 파일을 낸다 — 그 직후 `verdict.py` 가 그 파일에서 차등 결과 줄(`qg-verdict-args: --new-failures K …`)을 내고, 최종 판정은 그 줄을 쓴다. 기준선 행은 한 번의 `/quality-gates:quality-pipeline` 동안만 사는 실행 안 메모(리포 밖)에 둔다. 세션을 넘는 캐시는 없다. 테스트 폴더(`tests/` · `test/`) 아래의 이름이 테스트 꼴이 아닌 파일(데이터 · 문서 · 도우미 — 실행 비트 없는 자유 이름 셸 파일과 `fixtures` · `spike` 폴더의 자유 이름 셸 파일도)은 「지원 파일」 이다 — 바뀌면 그 파일에서 테스트 폴더까지 올라가는 길 위 폴더들(경로에 `spike` · `fixtures` 성분이 든 폴더는 빼고)에 바로 든 테스트를 함께 돌리고, 계획을 알릴 때 테스트 아닌 파일이 몇 개 바뀌어 그 폴더의 테스트를 함께 돌린다는 것도 알린다(그 폴더들에 맡는 테스트가 없으면 `silent-drop`). 이름이 테스트 꼴인데 실행 비트가 없는 셸 테스트는 전처럼 맡지 못한다(`silent-drop`). unittest 는 파일을 불러 보아 맡고(불러 보기 앞에 준비가 돌고 시간 상한은 없다 — `shared/test-selection/README.md` 「unittest 맡기」), 테스트 0개로 끝난 실행은 오류로 센다. 절차와 지킬 요구는 `skills/quality-pipeline/references/differential-test.md` 에 있다. 원인을 찾으려고 그 절차 밖에서 테스트를 돌릴 수는 있지만, 그 실행은 돌리기 전에 조사용이고 판정에 쓰지 않는다고 알리며 판정에 들어가지 않는다(`DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` 이면 그것도 돌리지 않는다).
 
 **왜 오케스트레이션이 skill 에 있는가**: 리더 세션이 차례와 판정을 쥔다. 리뷰어를 부르고, 실패한 리뷰어를 다시 부르고,
-사용자에게 묻고, 판정 펜스를 돌리는 일이 한 세션에서 이어지므로 절차가 `skills/quality-pipeline/SKILL.md` 에 있다.
+사용자에게 묻고, 판정 펜스를 돌리는 일이 한 세션에서 이어지므로 절차가 skill 에 있다 — 준비 · 안전 규칙 · 끄기 변수 · 차례는 본문(`skills/quality-pipeline/SKILL.md`)에, 단계마다의 절차는 그때 읽는 파일 하나씩(`references/`)에 있다. 대화가 압축되면 본문은 앞부분만 다시 붙으므로, 그 앞부분과 지금 단계의 파일로 하던 실행을 잇는다.
 테스트 실행은 어떤 agent 에도 위임하지 않는다 — 오케스트레이터가 `run-test-selection.sh` 를 직접 부른다. 그래야
 테스트 결과가 모델의 주장과 따로 선다.
 
@@ -190,7 +190,7 @@ qg 의 리뷰 agent(`security-reviewer` · `code-recritic` · `artifact-critic` 
 | 주석 | `pr-review-toolkit:comment-analyzer` | 주석 · docstring 대량 변경 |
 | 재비판 | `quality-gates:code-recritic` | 항상(탐지 0건이어도) |
 
-위 표는 시작 구성이다. 조건부 넷은 오케스트레이터가 SKILL Step 3 「시작 구성」 표의 신호로 고르고,
+위 표는 시작 구성이다. 조건부 넷은 오케스트레이터가 `skills/quality-pipeline/references/reviewers.md` 의 「시작 구성」 표의 신호로 고르고,
 diff 를 보고 근거를 적어 리뷰어를 더할 수도 있다. 규모는 두 번 알린다 — 첫 dispatch 앞의 시작 줄(부를 수와
 더한 수)과 dispatch 가 모두 돌아온 뒤의 끝 줄(다시 부른 수). 실패한 리뷰어는 한 번 다시 부른다. 모든 dispatch(외부 포함)가 같은 기준 블록과 의도 출처를 받는다. codex 는 의도 출처만 받는다. 심각도는 codex 의 말을 따르고, 말이 없을 때만 같은 기준으로 정한다.
 리뷰어는 diff 밖의 결함도 원인이 이 변경이면 보고하고, 재비판자는 그런 지적이 가리키는 파일을 읽어 판정한다 — 이 변경이

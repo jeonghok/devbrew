@@ -13,7 +13,10 @@
 # 이 절차의 것으로 오인해 통과시키는 함정이 있다.
 set -u -o pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-SKILL="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+BODY="$ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+. "$ROOT/plugins/quality-gates/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 
 [ -f "$SKILL" ] || { echo "FAIL: SKILL 부재"; exit 1; }

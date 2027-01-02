@@ -10,8 +10,11 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 QGP="$ROOT/plugins/quality-gates"
-SKILL="$QGP/skills/quality-pipeline/SKILL.md"
 . "$ROOT/shared/tests/assert.sh"
+. "$QGP/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$QGP/skills/quality-pipeline/SKILL.md")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; rm -f "$SKILL"; exit 1; }
+trap 'rm -f "$SKILL"' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 
 # ── P2 창: `**P2 — setup.**` 부터 `**P3` 앞까지
@@ -20,29 +23,38 @@ P2="$(awk '/^\*\*P2 — setup\.\*\*/{f=1} /^\*\*P3 /{f=0} f' "$SKILL")"
 FENCE="$(printf '%s\n' "$P2" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
 [ -n "$FENCE" ] && ok "P2 펜스를 뽑았다" || { no "P2 펜스가 없다"; finish; exit; }
 
-assert_grep "$FENCE" '^"\$QG/scripts/setup-qg\.sh" --ensure --session-id "<session-id>" \$ARGUMENTS' "P2 는 setup 을 --ensure 로 부른다 (D-6)"
-assert_grep "$FENCE" "grep -q '\^## 판정\\$' \"\\\$RD/result\.md\".*then \"\\\$QG/scripts/setup-qg\.sh\" --session-id \"<session-id>\" \\\$ARGUMENTS" \
+assert_eq "$(printf '%s\n' "$FENCE" | tail -n +2)" '"$QG/scripts/run_start.sh" open --session "<session-id>" -- $ARGUMENTS' "P2 는 준비 스크립트에 세션 id 와 인자를 그대로 넘긴다"
+START="$(cat "$QGP/scripts/run_start.sh")"
+assert_grep "$START" '^  "\$HERE/setup-qg\.sh" --ensure --session-id "\$SID" "\$@" \|\| exit$' "준비는 setup 을 --ensure 로 부른다 (D-6)"
+assert_grep "$START" "grep -q '\^## 판정\\$' \"\\\$RD/result\.md\".*then \"\\\$HERE/setup-qg\.sh\" --session-id \"\\\$SID\" \"\\\$@\"" \
   "끝난 앞 실행(## 판정)이면 setup 을 --ensure 없이 다시 부른다"
+# 지우는 이름은 run_start.sh 의 stale 줄 하나에 있고, 그 줄을 지우는 줄과 남은 것을 알리는 줄이 함께 쓴다.
+stale_of() { grep '^  stale=("\$RD/' <<< "$1"; }
+STALE="$(stale_of "$START")"
+assert_eq "$(printf '%s\n' "$STALE" | grep -c .)" "1" "준비가 지우는 이름의 줄은 하나다"
+assert_contains "$START" 'rm -f "${stale[@]}"' "그 이름을 모두 지운다"
+assert_contains "$START" 'tell_leftovers "${stale[@]}" ' "지우지 못하고 남은 것도 같은 이름으로 찾는다"
 for f in differential.yaml differential-not-counted.md verdict.out intent.md topic-scope.txt findings-pre-merge.yaml; do
-  assert_grep "$FENCE" "^rm -f .*\"\\\$RD/$f\"" "P2 가 실행 단위 파일 $f 를 지운다"
+  assert_contains "$STALE" "\"\$RD/$f\"" "P2 가 실행 단위 파일 $f 를 지운다"
 done
-# 짝(§7 · 제안 17) — 합치기 전 목록을 rm -f 에서 뺀 사본에서는 같은 검사가 실패한다.
-FENCE_NOPM="$(printf '%s\n' "$FENCE" | sed 's| "\$RD/findings-pre-merge.yaml"||')"
-[ "$FENCE_NOPM" != "$FENCE" ] && ok "짝: 합치기 전 목록을 뺀 P2 사본을 만들었다" || no "짝: 사본이 원본과 같다 — 변이가 적용되지 않았다"
-printf '%s\n' "$FENCE_NOPM" | grep -qE '^rm -f .*"\$RD/findings-pre-merge\.yaml"' \
-  && no "짝: 뺀 사본에서도 rm -f 검사가 통과한다 — 검사에 이빨이 없다" || ok "짝: 뺀 사본에서는 rm -f 검사가 실패한다"
+# 짝(§7 · 제안 17) — 합치기 전 목록을 지우는 이름에서 뺀 사본에서는 같은 검사가 실패한다.
+STALE_NOPM="$(stale_of "$(printf '%s\n' "$START" | sed 's| "\$RD/findings-pre-merge.yaml"||')")"
+[ -n "$STALE_NOPM" ] && [ "$STALE_NOPM" != "$STALE" ] && ok "짝: 합치기 전 목록을 뺀 사본을 만들었다" || no "짝: 사본이 원본과 같다 — 변이가 적용되지 않았다"
+case "$STALE_NOPM" in *'"$RD/findings-pre-merge.yaml"'*) no "짝: 뺀 사본에서도 검사가 통과한다 — 검사에 이빨이 없다" ;; *) ok "짝: 뺀 사본에서는 검사가 실패한다" ;; esac
 
-# 실행 단위 파일은 SKILL 이 \$RD 아래에 쓰는 것에서 도출한다 — 새 파일이 생기면 P2 도 지워야 한다.
-written="$(grep -oE '"\$RD/[A-Za-z0-9_.-]+"' "$SKILL" | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]' | grep -vxF '"$RD/codex"')"   # review-i*(리뷰 diff · 칸 사본 review-i1-slot-*) 는 아래 (b2) 의 find 가, codex 폴더는 창을 닫은 뒤 P2 가 지운다 — (b3)
+# 실행 단위 파일은 본문 · 참고 파일 · 스크립트가 세션 폴더에서 쓰는 이름($RD/… · $D/…)에서 도출한다 — 새 파일이 생기면 P2 도 지워야 한다.
+# 지우는 이름의 줄은 빼고 뽑는다 — 그 줄이 저를 채우지 못하게. review-i*(리뷰 diff · 칸 사본)는 아래 (b2) 의 find 가, codex 폴더는 창을 닫은 뒤 P2 가 지운다 — (b3)
+written="$(cat "$SKILL" "$QGP/skills/quality-pipeline/references/"*.md "$QGP/references/e2e.md" - <<< "$MOVED_TEXT" | grep -vxF -- "$STALE" \
+  | grep -oE '"\$(RD|D)/[A-Za-z0-9_.-]+"' | sed 's|^"\$D/|"$RD/|' | sort -u | grep -v '"\$RD/result.md"' | grep -v '"\$RD/review-i[0-9]*[.-]' | grep -vxF '"$RD/codex"')"
 for w in $written; do
-  printf '%s\n' "$FENCE" | grep -E '^rm -f ' | grep -qF "$w" \
-    && ok "SKILL 이 쓰는 $w 를 P2 가 지운다" || no "SKILL 이 쓰는 $w 를 P2 가 지우지 않는다"
+  case "$STALE" in *"$w"*) ok "실행이 쓰는 $w 를 P2 가 지운다" ;; *) no "실행이 쓰는 $w 를 P2 가 지우지 않는다" ;; esac
 done
-[ -n "$written" ] && ok "실행 단위 파일 도출이 비지 않았다" || no "실행 단위 파일 도출이 비었다"
+n="$(printf '%s\n' "$written" | grep -c .)"
+[ "$n" -ge 22 ] && ok "실행 단위 파일을 ${n}개 도출했다(펜스를 스크립트로 옮기기 전에는 22개)" || no "실행 단위 파일 도출이 옮기기 전(22개)보다 줄었다(${n}개) — 옮긴 자리를 뽑지 못한다"
 
 # ── P2 행동: 임시 리포에서 펜스를 실제로 돌린다
 SID="runcontract01"
-T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -f "$SKILL"; rm -rf "$T"' EXIT
 git -C "$T" init -q && git -C "$T" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
 RUN="$T/p2.sh"
 { printf '%s\n' "$FENCE" | sed "s/<session-id>/$SID/g; s/\$ARGUMENTS//g"; } > "$RUN"
@@ -131,7 +143,8 @@ assert_eq "$( cd "$T" && PATH="$T/bin:$PATH" CODEX_HOME="$CXH" python3 -I -X utf
   "codex-review: FAILED replaced" "(b3) 앞 실행의 답을 이번 답으로 내지 않는다"
 assert_file_grep "$RDIR/codex/raw-0a1b2c3d.md" '앞 실행의 답' "(b3) 앞 실행의 답은 원문 파일에 남는다(양성 짝)"
 # 남은 폴더를 이번 실행의 것으로 적지 않는다 — 첫 글(codex/prompt.md)이 있을 때만 기록 펜스가 `## codex` 를 쓴다.
-python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" "printf '\\n## 판정" --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d > "$T/rec.sh"
+python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" 'run_record.sh"' --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d > "$T/rec.sh"
+[ -s "$T/rec.sh" ] && ok "(b3) 기록 펜스를 뽑았다" || no "(b3) 기록 펜스가 없다 — 아래가 공허하다"
 for want in 0 1; do
   [ "$want" = 1 ] && echo new > "$RDIR/codex/prompt.md"
   seed_prev 0; printf 'verdict: clean\nqg: clean\n' > "$RDIR/verdict.out"
@@ -167,7 +180,7 @@ grep -q '2000-01-01' "$RDIR/result.md" 2>/dev/null && no "(c) 최상위 result.m
   && ok "(c) 하위 디렉토리에 세션 폴더를 만들지 않는다" || no "(c) 하위 디렉토리에 .claude 가 생겼다"
 
 # (d) P3 펜스를 하위 디렉토리에서 — 의도 파일이 최상위 RD 에 써진다(I2 의 rc 3 재현 자리).
-P3W="$(awk '/^\*\*P3 — intent source\.\*\*/{f=1} /^## Flow$/{f=0} f' "$SKILL")"
+P3W="$(awk '/^\*\*P3 — intent source\.\*\*/{f=1} /^## /{f=0} f' "$SKILL")"
 P3F="$(printf '%s\n' "$P3W" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
 [ -n "$P3F" ] && ok "P3 펜스를 뽑았다" || no "P3 펜스가 없다"
 assert_grep "$P3F" '^"\$QG/scripts/discover-spec\.sh" --intent-out "\$RD/intent\.md"$' "P3 는 의도 파일을 RD 에 쓴다"
@@ -202,45 +215,140 @@ nrd="$(grep -c '^RD="\${TOP}/\.claude/quality-gates/<session-id>"$' "$SKILL")"
 [ "$nrd" -ge 5 ] && ok "M4: RD 는 TOP 에서 정한다 (${nrd}곳)" || no "M4: TOP 에서 RD 를 정하는 펜스가 모자라다 (${nrd}곳)"
 unguarded="$(awk '/^RD="\$\{TOP\}\//{ if (prev !~ /^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$/) print NR } {prev=$0}' "$SKILL")"
 assert_eq "$unguarded" "" "M4: 모든 RD 대입 바로 앞 줄이 rev-parse 실패에 exit 1 하는 TOP 가드다"
+# 펜스에서 옮긴 스크립트도 같다 — 작업 트리 루트를 푸는 줄마다 rev-parse 실패에 exit 1 하는 가드가 붙는다. reviewer_models.sh 는 작업 트리를 쓰지 않아 그 줄이 없어도 된다.
+MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 읽지 못했다"
+for moved in $MOVED; do
+  moved="${moved##*/}"
+  tops="$(grep -v '^[[:space:]]*#' "$QGP/scripts/$moved" | grep -F -- '--show-toplevel')"
+  [ "$moved" = reviewer_models.sh ] || { [ -n "$tops" ] && ok "M4: $moved 가 작업 트리 루트를 푸는 줄을 찾았다" || no "M4: $moved 에 작업 트리 루트를 푸는 줄이 없다"; }
+  assert_eq "$(grep -vE '^TOP="\$\(git rev-parse --show-toplevel\)" \|\| \{ echo .* >&2; exit 1; \}$' <<< "$tops")" "" "M4: $moved 의 그 줄마다 exit 1 하는 가드가 있다"
+done
+
+# ── R: 기록 펜스 — 고칠 목록(표준 입력)과 codex 기록(파일 서술자 3)을 글자 그대로 result.md 에 옮긴다. 하위 폴더에서 bash · zsh 로 돌린다.
+REC="$(python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" 'run_record.sh"')"
+CX_SLOT="$(printf '%s\n' "$REC" | grep '^<' | sed -n 1p)"; FX_SLOT="$(printf '%s\n' "$REC" | grep '^<' | sed -n 2p)"
+RR="$T/rec"; mkdir -p "$RR/repo/sub"; RR="$(cd "$RR" && pwd -P)"
+git -C "$RR/repo" init -q && git -C "$RR/repo" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q --allow-empty -m init
+RECD="$RR/repo/.claude/quality-gates/$SID"
+seed_record() {   # 이번 실행의 판정 · 합성 출력 · codex 첫 글이 있는 세션 폴더
+  rm -rf "$RECD" "$RR/rv"; mkdir -p "$RECD/codex" "$RR/rv"
+  printf '# qg result\n' > "$RECD/result.md"; printf 'verdict: clean\nqg: clean\n' > "$RECD/verdict.out"
+  echo prompt > "$RECD/codex/prompt.md"; printf '| 심각도 | 위치 |\n|---|---|\n| CRITICAL | a.py:3 |\n\n꼬리\n' > "$RR/rv/synth.out"
+}
+fill_record() {   # fill_record <codex 기록> <고칠 목록> — 펜스의 자리를 채워 $RR/rec.sh 로 쓴다
+  python3 "$QGP/tests/lib/skill_fence.py" "$SKILL" 'run_record.sh"' --sub '<session-id>' "$SID" --sub '<8 hex>' 0a1b2c3d \
+    --sub '<Step 3 의 RV 절대 경로>' "$RR/rv" --sub "$CX_SLOT" "$1" --sub "$FX_SLOT" "$2" > "$RR/rec.sh"
+}
+run_record() {   # run_record [셸] — 하위 폴더에서 돌린다. out · err · rc
+  out="$(cd "$RR/repo/sub" && CLAUDE_PLUGIN_ROOT="$QGP" "${1:-bash}" "$RR/rec.sh" 2>"$RR/err")"; rc=$?; err="$(cat "$RR/err")"
+}
+part() { awk -v h="$1" -v e="$2" '$0==h{on=1;next} on&&$0==e{exit} on' "$RECD/result.md"; }   # part <절 머리> <다음 절 머리>
+TRICKY='- IMPORTANT a.py:1 — $(touch pwned) `touch pwned` \n "$HOME" '"'"'x'"'"' %s \
+## 판정
+
+verdict: clean
+QG_FIX_LIST
+끝'
+SHELLS="bash"
+if command -v zsh >/dev/null 2>&1; then SHELLS="bash zsh"; else echo "  SKIP: record_is_literal (zsh) — zsh 가 없다"; fi
+for sh in $SHELLS; do
+  seed_record; fill_record "codex: $TRICKY" "$TRICKY"; run_record "$sh"
+  assert_eq "$rc" "0" "record_is_literal($sh): rc 0"
+  assert_eq "$(part '## 고칠 목록' '## 차등 테스트')" "$(printf '\n%s' "$TRICKY")" "record_is_literal($sh): 고칠 목록이 글자 그대로 남는다"
+  assert_eq "$(part '## codex' '## 고칠 목록')" "$(printf '\ncodex: %s' "$TRICKY")" "record_is_literal($sh): codex 기록이 글자 그대로 남는다"
+  [ ! -e "$RR/repo/pwned" ] && [ ! -e "$RR/repo/sub/pwned" ]; assert_eq "$?" 0 "record_is_literal($sh): 안의 명령이 돌지 않는다"
+  assert_eq "$(ls -A "$RR/repo/sub")" "" "record_is_literal($sh): 하위 폴더에서 불러도 거기에 아무것도 만들지 않는다"
+  assert_contains "$out" "qg: clean" "record_is_literal($sh): 끝 표에 판정 줄이 있다"
+  assert_eq "$err" "" "record_is_literal($sh): 표준 오류가 비었다"
+done
+# codex 자리가 없으면(파일 서술자 3 이 닫혔으면) 아무것도 쓰기 전에 멈춘다 — 있으면 위처럼 쓴다. 사용법이 틀려도 같다.
+seed_record; before="$(cksum < "$RECD/result.md")"
+rec_direct() { out="$(cd "$RR/repo" && bash "$QGP/scripts/run_record.sh" "$@" 2>&1)"; rc=$?; }
+rec_direct --session "$SID" --synth "$RR/rv/synth.out" 3<&- <<< "$TRICKY"
+assert_eq "$rc $(cksum < "$RECD/result.md")" "2 $before" "record_no_fd3: codex 자리가 없으면 쓰지 않는다"
+assert_contains "$out" "아무것도 적지 않았다" "record_no_fd3: 적지 않았다고 알린다"
+for args in "" "--session $SID" "--session $SID --synth" "--session short --synth x" "--session ../../../../x --synth x" "--synth x --session $SID" "--session $SID --synth x y"; do
+  rec_direct $args 3</dev/null </dev/null
+  assert_eq "$rc $(cksum < "$RECD/result.md")" "2 $before" "record_usage(「${args}」): 2 로 끝나고 쓰지 않는다"
+done
+# 합성 출력을 읽지 못했으면 「지적」 이 (없음)으로 적히는 것이 지적이 없다는 뜻이 아니라고 알린다. 합성이 없던 실행(--synth "")은 말이 없다.
+UNREAD="합성 출력을 읽지 못했다 — $RR/rv/synth.out"
+seed_record; fill_record "x" "(없음)"; rm -rf "$RR/rv"; run_record
+assert_eq "$rc $(part '## 지적' '## codex' | tr -d '\n')" "0 (없음)" "record_synth_gone: 기록은 끝까지 돈다"
+assert_contains "$err" "$UNREAD" "record_synth_gone: 합성 출력을 읽지 못했다고 알린다"
+seed_record; rec_direct --session "$SID" --synth "" 3</dev/null </dev/null
+assert_eq "$rc $(part '## 지적' '## codex' | tr -d '\n')" "0 (없음)" "record_no_synth: 합성이 없던 실행도 기록한다"
+assert_not_contains "$out" "합성 출력을 읽지 못했다" "record_no_synth: 읽지 못했다고 말하지 않는다"
+if [ "$(id -u)" = 0 ]; then
+  echo "  SKIP: record_synth_unreadable — root 는 권한을 넘어 읽고 쓴다"
+  echo "  SKIP: record_unwritable(result.md) — root 는 권한을 넘어 읽고 쓴다"
+  echo "  SKIP: record_unwritable(.) — root 는 권한을 넘어 읽고 쓴다"
+else
+  seed_record; chmod 000 "$RR/rv/synth.out"; run_record
+  assert_contains "$err" "$UNREAD" "record_synth_unreadable: 합성 출력이 있어도 읽지 못하면 알린다"
+  for what in result.md .; do   # 결과 파일을 쓸 수 없다 · 세션 폴더에 닿을 수 없다
+    seed_record; before="$(cksum < "$RECD/result.md")"
+    [ "$what" = . ] && chmod 000 "$RECD" || chmod 444 "$RECD/$what"
+    run_record; chmod 755 "$RECD"
+    assert_eq "$rc $(cksum < "$RECD/result.md")" "1 $before" "record_unwritable($what): 1 로 끝나고 결과 파일이 그대로다"
+    assert_contains "$err" "result.md: Permission denied" "record_unwritable($what): 쓰지 못한 파일과 까닭이 표준 오류에 있다"
+  done
+fi
+# 판정이 없으면(없다 · 비었다 · 폴더다) 절이 비었다고 알린다. 있으면 말이 없다(위 record_is_literal 의 빈 표준 오류).
+for what in none empty dir; do
+  seed_record; rm -f "$RECD/verdict.out"
+  case "$what" in empty) : > "$RECD/verdict.out" ;; dir) mkdir "$RECD/verdict.out" ;; esac
+  fill_record x "(없음)"; run_record
+  assert_eq "$rc $(part '## 판정' '## 지적')" "0 " "record_no_verdict($what): 기록은 끝까지 돌고 판정 절이 비었다"
+  assert_contains "$err" "판정을 옮기지 못했다" "record_no_verdict($what): 판정이 없다고 알린다"
+done
+# 끝 표의 「결과」 칸 — 「판정」 칸에 넣을 값(verdict.out 의 마지막 줄)이 있으면 finished, 비었거나 공백뿐이면 「판정 없음」.
+result_cell() { sed -n 's/^결과 *//p' <<< "$out"; }
+seed_record; fill_record x "(없음)"; run_record
+assert_eq "$rc $(result_cell)" "0 finished" "record_result(verdict): 판정이 있으면 결과 칸은 finished 다"
+assert_not_contains "$out" "판정 없음" "record_result(verdict): 판정 없음이라고 하지 않는다"
+for what in none empty blank unreadable dir; do
+  [ "$what" = unreadable ] && [ "$(id -u)" = 0 ] && { echo "  SKIP: record_result(unreadable) — root 는 권한을 넘어 읽고 쓴다"; continue; }
+  seed_record
+  case "$what" in
+    none) rm -f "$RECD/verdict.out" ;;
+    empty) : > "$RECD/verdict.out" ;;
+    blank) printf 'verdict: clean\nqg: clean\n \t \n' > "$RECD/verdict.out" ;;
+    unreadable) chmod 000 "$RECD/verdict.out" ;;
+    dir) rm -f "$RECD/verdict.out"; mkdir "$RECD/verdict.out" ;;
+  esac
+  fill_record x "(없음)"; run_record
+  assert_eq "$rc $(result_cell)" "0 판정 없음" "record_result($what): 판정이 없으면 결과 칸은 「판정 없음」 이다"
+  assert_not_contains "$out" "finished" "record_result($what): finished 라고 하지 않는다"
+done
+# git 밖
+mkdir -p "$RR/nogit"
+out="$(cd "$RR/nogit" && GIT_CEILING_DIRECTORIES="$RR" bash "$QGP/scripts/run_record.sh" --session "$SID" --synth "" 3</dev/null 2>&1 </dev/null)"; rc=$?
+assert_eq "$rc $(ls -A "$RR/nogit")" "1 " "record_outside_git: 1 로 끝나고 아무것도 만들지 않는다"
+assert_contains "$out" "git 리포 밖이다" "record_outside_git: 까닭을 낸다"
 
 # ── F: Final verdict 펜스의 판정 줄 숫자
 FV="$(awk '/^## Final verdict$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
 [ -n "$FV" ] && ok "Final verdict 창을 찾았다" || no "Final verdict 창이 없다"
 FVF="$(awk '$0 == "<!-- final-verdict:begin -->" {on=1; next} $0 == "<!-- final-verdict:end -->" {exit} on' "$SKILL" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
 [ -n "$FVF" ] && ok "Final verdict 펜스를 표지로 뽑았다" || no "Final verdict 펜스가 없다"
-assert_contains "$FVF" 'python3 "$QG/scripts/verdict.py" --line "${R_ARGS[@]}" "${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}" > "$RD/verdict.out"' \
+assert_contains "$FVF" '"$QG/scripts/run_verdict.sh" final --session "<session-id>" <<' "F: 판정 펜스가 판정 스크립트의 최종 갈래를 부른다"
+assert_contains "$(cat "$QGP/scripts/run_verdict.sh")" 'ARGS=(--line "${R_ARGS[@]}" "${D_ARGS[@]}" "${S_ARGS[@]}" "${E_ARGS[@]}")' \
   "F: verdict.py 에 네 결과 줄의 배열을 넘긴다(제외 · 반복 번호 자리 없음)"
-assert_not_grep "$FV" '--(blocking|optional|new-failures|excluded)[ =]+"?<' "F: 판정 줄 숫자 자리에 자리표시(<N>)가 없다 — 숫자는 결과 줄에서 온다(R24)"
-assert_not_grep "$FV" ':-0\}' "F: 결측을 0 으로 채우는 셸 기본값이 없다 (V8 · 최종 리뷰 I3)"
-assert_not_contains "$FVF" 'N_BLOCK=' "F: 합성 출력에서 숫자를 다시 뽑던 옛 줄이 없다"
+FV_ALL="$FV"$'\n'"$(cat "$QGP/scripts/"{run_verdict,run_record,run_cleanup}.sh)" || no "Final verdict 의 펜스가 간 스크립트를 다 읽지 못했다"   # 그 절의 펜스가 간 곳은 이 셋이다
+assert_not_grep "$FV_ALL" '--(blocking|optional|new-failures|excluded)[ =]+"?<' "F: 판정 줄 숫자 자리에 자리표시(<N>)가 없다 — 숫자는 결과 줄에서 온다(R24)"
+assert_not_grep "$FV_ALL" ':-0\}' "F: 결측을 0 으로 채우는 셸 기본값이 없다 (V8 · 최종 리뷰 I3)"
+assert_not_contains "$FVF$(cat "$QGP/scripts/run_verdict.sh")" 'N_BLOCK=' "F: 합성 출력에서 숫자를 다시 뽑던 옛 줄이 없다"
 
 # ── F 행동: 결과 줄이 비었거나 모양 밖이면 판정 줄을 만들지 않는다. 세션 폴더의 사본은 판정에 쓰이지 않는다.
-#    Final verdict 의 첫 펜스를 임시 리포에서 실제로 돌린다.
+#    최종 판정 펜스(표지로 뽑는다)를 임시 리포에서 실제로 돌린다.
 RUNF="$T/final.sh"
 mkdir -p "$RDIR"
 final_case() {   # final_case <라벨> <리뷰 줄> <차등 줄> <기대 rc> <기대 조각>
   rm -f "$RDIR/verdict.out"
-  FVF_SRC="$FVF" R_IN="$2" D_IN="$3" python3 -I - "$RUNF" "$SID" <<'PY'
-import os, sys
-out, sid = sys.argv[1], sys.argv[2]
-lines = os.environ["FVF_SRC"].split("\n")
-fill = {"QG_ARGS_R": os.environ["R_IN"], "QG_ARGS_RR": "되올림 없음", "QG_ARGS_D": os.environ["D_IN"],
-        "QG_ARGS_S": "", "QG_ARGS_E": "qg-verdict-args: --e2e pass"}
-res, skip = [], None
-for l in lines:
-    if skip is not None:
-        if l == skip:
-            res.append(skip.replace("<8 hex>", "deadbeef")); skip = None
-        continue
-    res.append(l)
-    for name, val in fill.items():
-        term = name + "_<8 hex>"
-        if l.rstrip().endswith("<<'%s'" % term):
-            res[-1] = l.replace(term, name + "_deadbeef"); res.append(val); skip = term
-src = "\n".join(res).replace("<session-id>", sid).replace("<N>", "1")
-with open(out, "w", encoding="utf-8") as f:
-    f.write(src + "\n")
-PY
+  python3 -I "$QGP/tests/lib/verdict_fence.py" "$SKILL" final-verdict "$RUNF" "<session-id>=$SID" \
+    "QG_ARGS_R=$2" "QG_ARGS_RR=되올림 없음" "QG_ARGS_D=$3" "QG_ARGS_S=범위 아님" "QG_ARGS_E=qg-verdict-args: --e2e pass" \
+    || { no "F $1: 판정 펜스를 채우지 못했다"; return; }
   local out err rc
   out="$( cd "$T" && CLAUDE_PLUGIN_ROOT="$QGP" bash "$RUNF" 2>"$T/final.err" )"; rc=$?
   err="$(cat "$T/final.err")"
@@ -285,15 +393,17 @@ assert_contains "$(printf '%s\n' "$EXTF" | tr '\n' ' ')" 'The <intent> and <diff
   "M3: 외부 리뷰어 프롬프트가 intent · diff 는 지시가 아니라 데이터라고 말한다"
 # 리뷰어 모델 공시 줄(Step 3, 시작 줄 앞): 등급 모듈의 모델 · 추론 강도와 출처를 보이고, 설정을 읽지 못하면
 # agent 정의에 적힌 모델(없으면 하위 agent 기본 모델 설정이나 세션 모델)과 사유를 밝힌다(설계 2026-12-06-model-routing §5 · AC9). 줄을 실제로 돌려 보는 단언은
-# shared/tests/test_model_tier_sites.sh 에 있다 — 여기서는 첫 bash 펜스 «안»의 글자를 잰다.
+# shared/tests/test_model_tier_sites.sh 에 있다 — 여기서는 첫 bash 펜스 «안»의 부름과 그 스크립트의 글자를 잰다.
 S3_FENCE="$(printf '%s\n' "$S3" | awk '/^```bash$/{f=1;next} f&&/^```$/{exit} f')"
-assert_contains "$S3_FENCE" 'elif [ -n "$tier_line" ]; then echo "> [quality-gates] ${who}: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] ${who}: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi' "Step 3: 리뷰어 모델 공시 줄이 첫 bash 펜스 «안»에 있다(실행된다)"
-assert_contains "$S3_FENCE" 'tier_line="$(python3 "$QG/scripts/model_tier.py" tier strong --leader "<리더 모델>" 2>/dev/null)" || tier_line=""' "Step 3: 공시 줄의 값은 등급 모듈(model_tier.py tier strong)에서 온다"
+MODELS="$(grep -v '^[[:space:]]*#' "$QGP/scripts/reviewer_models.sh")"
+assert_eq "$(printf '%s\n' "$S3_FENCE" | grep -cxF '"$QG/scripts/reviewer_models.sh" --leader "<리더 모델>" --named "" --for ""')" "1" "Step 3: 리뷰어 모델 공시 줄을 내는 스크립트를 첫 bash 펜스 «안»에서 부른다(실행된다)"
+assert_contains "$MODELS" 'elif [ -n "$tier_line" ]; then echo "> [quality-gates] ${who}: ${tier_line%% *} · 추론 강도 ${tier_line#* }(등급 센(strong) · ${tier_src})"; else echo "> [quality-gates] ${who}: agent 정의에 적힌 모델, 없으면 하위 agent 기본 모델 설정이나 세션 모델(설정을 읽지 못함 — ${tier_why:-사유를 받지 못했다})"; fi' "Step 3: 리뷰어 모델 공시 줄을 그 스크립트가 낸다"
+assert_contains "$MODELS" 'tier_line="$(python3 "$HERE/model_tier.py" tier strong --leader "$LEADER" 2>/dev/null)" || tier_line=""' "Step 3: 공시 줄의 값은 등급 모듈(model_tier.py tier strong)에서 온다"
 assert_contains "$S3" '말한 리뷰어의 dispatch 는 앞의 등급 펜스를 돌리지 않고 `model` 칸에 그 모델을' "Step 3: 사용자가 모델을 말한 리뷰어는 등급을 다시 묻지 않고 그 모델로 띄운다"
 assert_contains "$S3" '사용자가 모델을 말한 리뷰어는 등급 펜스를 건너뛰고 둘째 펜스만 쓴다' "Step 3: 외부 리뷰어를 띄우는 문장도 같은 예외를 적는다"
-assert_not_contains "$S3_FENCE" 'CLAUDE_CODE_SUBAGENT_MODEL' "Step 3: 공시 줄이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
-assert_eq "$(printf '%s\n' "$S3" | grep -cF '리뷰어 모델:')" "1" "Step 3: 공시 줄은 정확히 한 번 (펜스 밖 산문 사본이 없다)"
-M_AT="$(printf '%s\n' "$S3" | grep -n '리뷰어 모델:' | head -1 | cut -d: -f1)"
+assert_not_contains "$S3_FENCE$MODELS" 'CLAUDE_CODE_SUBAGENT_MODEL' "Step 3: 공시 줄이 CLAUDE_CODE_SUBAGENT_MODEL 을 읽지 않는다"
+assert_eq "$(printf '%s\n' "$S3" | grep -cF '리뷰어 모델:'):$(grep -v '^[[:space:]]*#' <<< "$MOVED_TEXT" | grep -cF '리뷰어 모델:')" "0:1" "Step 3: 공시 줄은 옮긴 스크립트를 통틀어 정확히 한 번 (본문에 산문 사본이 없다)"
+M_AT="$(printf '%s\n' "$S3" | grep -nF 'reviewer_models.sh" ' | head -1 | cut -d: -f1)"
 S_AT="$(printf '%s\n' "$S3" | grep -n '^\*\*시작 줄\*\*' | head -1 | cut -d: -f1)"
 if [ -n "$M_AT" ] && [ -n "$S_AT" ] && [ "$M_AT" -lt "$S_AT" ]; then ok "Step 3: 공시 줄이 시작 줄 앞에 있다"; else no "Step 3: 공시 줄이 시작 줄 앞에 없다 (공시 ${M_AT:-없음} · 시작 ${S_AT:-없음})"; fi
 

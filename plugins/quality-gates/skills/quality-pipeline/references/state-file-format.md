@@ -89,16 +89,17 @@ started_at: "<ISO-8601 UTC>"
 
 1. **만든다** — qg 를 시작할 때 `result.md` 가 없거나 앞 실행이 끝났으면(`## 판정` 이 있으면) `scripts/setup-qg.sh` 가 세션 폴더를 새로 만들고
    frontmatter 와 `# qg result` 제목만 쓴다. 앞 실행이 끝나지 않았으면 폴더와 `result.md` 를 그대로 두고, Preflight P2 가 지우기 목록에 든 앞 실행의 파일과, 닫지 못한 codex 창이 없으면 `codex/` 폴더를 지운다.
-2. **덧붙인다** — 파이프라인이 Final verdict 에서 위 순서로 절을 `>>` 로 덧붙인다. frontmatter 는
-   고치지 않는다. `## 범위` 는 세션 폴더에 `range-scope.txt` 가 있을 때(범위 모드)만 쓴다. `## 문서 경로` 는 `review-i1.doc-paths` 가 비어 있지 않을 때만 쓴다(trivia 로 Step 1c 전에 끝난 실행 · 기준선을 풀지 못한 실행에는 없다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다(같은 두 실행에는 없다) — `gen_files.py section` 이 실패하면 수 여섯 줄만 옮긴다. `## 낮춘 지적` 은 마지막 합성 출력에 「낮춘 지적」 표가 있을 때만 쓴다. `## codex` 는 이 실행이 codex 를 불렀을 때(`codex/prompt.md` 가 있을 때)만 쓴다. `## e2e` · `## 뒤집기` 는 `## e2e` 절이 세션 폴더의 `e2e-record.md` · `e2e-flip.md` 에
-   쌓아 둔 것을 옮기고, 비었으면 절을 쓰지 않는다. 그 뒤 `## Publish` 의 게시 펜스가 끝에 `## 게시` 를 덧붙인다. `## 게시` 는 하나뿐이다 — 다시 돌리면 펜스가 그 절을 그 실행의 결과로 바꿔 쓴다.
+2. **덧붙인다** — 파이프라인이 마무리(`finish.md`)에서 위 순서로 절을 `>>` 로 덧붙인다. frontmatter 는
+   고치지 않는다. `## 범위` 는 세션 폴더에 `range-scope.txt` 가 있을 때(범위 모드)만 쓴다. `## 문서 경로` 는 `review-i1.doc-paths` 가 비어 있지 않을 때만 쓴다(trivia 로 Step 1c 전에 끝난 실행 · 기준선을 풀지 못한 실행에는 없다). `## 생성 파일` 은 `review-i1.gen-files` 가 비어 있지 않을 때만 쓴다(같은 두 실행에는 없다) — `gen_files.py section` 이 실패하면 수 여섯 줄만 옮긴다. `## 낮춘 지적` 은 마지막 합성 출력에 「낮춘 지적」 표가 있을 때만 쓴다. `## codex` 는 이 실행이 codex 를 불렀을 때(`codex/prompt.md` 가 있을 때)만 쓴다. `## e2e` · `## 뒤집기` 는 e2e 단계가 세션 폴더의 `e2e-record.md` · `e2e-flip.md` 에
+   쌓아 둔 것을 옮기고, 비었으면 절을 쓰지 않는다. 그 뒤 `finish.md` 의 게시 펜스가 끝에 `## 게시` 를 덧붙인다. `## 게시` 는 하나뿐이다 — 다시 돌리면 펜스가 그 절을 그 실행의 결과로 바꿔 쓴다.
    바꿔 쓸 자리는 처음 덧붙일 때 `publish-at.txt` 에 적은 자리이고(결과 파일 안의 `## 게시` 글자로 찾지 않는다), 그 자리가 결과 파일과 맞지 않으면 덧붙이지도 바꿔 쓰지도 않고 알림 한 줄을 낸다.
+   `publish-at.txt` 는 게시 기록이기도 하다 — `## 판정` 이 있는데 이 이름의 일반 파일이 없으면 압축 알림 훅이 게시 기록이 없다고 알린다(훅은 내용을 읽지 않는다).
    「이미 게시함」 은 GitHub 에서 정한다 — 게시 sink 가 이 PR 에 지금 gh 계정이 단 같은 본문의 댓글을 찾으면 `skipped: already-posted` 다. 결과 파일의 `## 게시` 절은 사람이 읽게 남기는 것이고 게시 여부를 정하지 않는다.
 3. **지운다** — 같은 세션의 다음 qg 시작은 앞 실행이 끝났으면 세션 폴더를 지우고 새로 만들고(`scripts/setup-qg.sh`), 끝나지 않았으면 폴더를 두고 지우기 목록에 든 파일과, 닫지 못한 codex 창이 없으면 `codex/` 폴더를 지운다(Preflight P2). 그 세션이 qg 를 다시 부르지 않으면, 폴더가 정리 기한(기본 24시간)보다 오래된 뒤 어느 세션이든 qg 가 세션 폴더를 새로 만들 때 지워진다(`scripts/qg-gc.py`). `result.md` 가 세션 폴더의 표지다.
 
 같은 폴더의 다른 파일 — `intent.md`(의도 출처 본문) ·
 `differential.yaml`(차등 출력 사본) · `differential-not-counted.md`(커버리지로 세지 않은 테스트) ·
-`verdict.out` · `topic-scope.txt` · `range-scope.txt`(P2b 가 얼린 범위 — 범위 모드일 때만) · `review-tree.txt`(범위 모드에서 리뷰어가 읽는 끝 커밋 임시 트리의 경로 — 범위 모드일 때만, 실행 끝에 트리와 함께 지운다) · `run-tmp.txt`(Step 3 이 만든 실행 임시 폴더의 경로 — 실행 끝의 「실행 임시 폴더 지우기」 와 다음 실행의 P2 가 폴더와 함께 지운다) · `comment-head.md` · `comment.md` · `publish.out` · `publish.err` · `publish-at.txt`(게시 — 마지막 것은 게시 절 자리: 시작 바이트와 길이 바이트를 적은 한 줄) · `e2e-record.md` · `e2e-flip.md` ·
+`verdict.out`(판정 스크립트가 앞의 것을 지우고 시작한다 — 판정이 멈추면 새로 쓰지 않는다. 게시는 마지막 줄이 `result.md` 의 판정 줄과 같을 때만 한다) · `topic-scope.txt` · `range-scope.txt`(P2b 가 얼린 범위 — 범위 모드일 때만) · `review-tree.txt`(범위 모드에서 리뷰어가 읽는 끝 커밋 임시 트리의 경로 — 범위 모드일 때만, 실행 끝에 트리와 함께 지운다) · `run-tmp.txt`(Step 3 이 만든 실행 임시 폴더의 경로 — 실행 끝의 「실행 임시 폴더 지우기」, 도중에 멈추면 본문의 「멈출 때의 정리」, 그리고 다음 실행의 P2 가 폴더와 함께 지운다) · `comment-head.md` · `comment.md` · `publish.out` · `publish.err` · `publish-at.txt`(게시 — 마지막 것은 게시 절 자리: 시작 바이트와 길이 바이트를 적은 한 줄) · `e2e-record.md` · `e2e-flip.md` ·
 `e2e-evidence.tsv` · `e2e-cmd.txt` · `e2e-gate.txt` · `e2e-before.txt` · `e2e-after.txt` · `e2e-app.pgid` · `e2e-app.log`(e2e) ·
 `review-i1.names` · `review-i1.full.diff` · `review-i1.diff` · `review-i1.doc-paths` · `review-i1.self-state` · `review-i1.gen-files` · `review-i1.gen.diff` · `review-i1.batches`(Review Step 1c 의 리뷰 diff) ·
 `findings-pre-merge.yaml`(합성기가 재비판 처분을 반영한 뒤 · 같은 지적을 합치기 전에 쓰는 지적 목록. 판정은 이 파일을 읽지 않는다) ·
@@ -115,7 +116,7 @@ started_at: "<ISO-8601 UTC>"
 
 생성 파일 · 묶음의 세 파일은 Review Step 1c 의 `review-diff.sh` 가 리뷰 diff 와 함께 쓴다 — 기준선을 풀지 못한 실행에는 셋 다 0바이트다.
 
-- `review-i1.gen-files` — 생성 파일 판정과 크기 표시. 위 `## 생성 파일` 과 같은 꼴이되 경로 줄을 줄이지 않는다. Step 1c 의 알림, Step 3 의 칸 사본 펜스(`gen_files.py slot` 의 뺀 파일 머리), Final verdict 의 기록 펜스(`gen_files.py section`)가 읽는다.
+- `review-i1.gen-files` — 생성 파일 판정과 크기 표시. 위 `## 생성 파일` 과 같은 꼴이되 경로 줄을 줄이지 않는다. Step 1c 의 알림, Step 3 의 칸 사본 펜스(`gen_files.py slot` 의 뺀 파일 머리), `finish.md` 의 기록 펜스(`gen_files.py section`)가 읽는다.
 - `review-i1.gen.diff` — 생성 파일로 뺀 경로의 diff 조각만(뺀 것이 없으면 빈 파일). Claude 가 codex 에게 주는 첫 글이 그 절대 경로를 싣는다.
 - `review-i1.batches` — 묶음 계획(`review_batches.py plan` 의 출력 — 경로마다 묶음 번호 · 바이트 · 경로). `batches:` 가 2 이상이면 Step 3 의 나눠 돌림과 「칸 사본 — 나눠 돌림」 펜스(`review_batches.py paths`)가 읽는다.
 

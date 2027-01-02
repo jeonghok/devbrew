@@ -1,4 +1,4 @@
-"""scripts/session_progress.py — 압축 직후, 이 세션의 판정 없는 qg 결과와 끝 표시 없는 문서 비평을 알리는 글.
+"""scripts/session_progress.py — 압축 직후, 이 세션의 판정이나 게시 기록이 없는 qg 결과와 끝 표시 없는 문서 비평을 알리는 글.
 
 레포는 한 번만 세우고 테스트마다 그 안의 `.claude` 를 새로 놓는다.
 """
@@ -79,8 +79,17 @@ class ProgressNotice(unittest.TestCase):
             (share / name).write_text("2026-12-27T00:00:00Z\n", encoding="utf-8")
         return share
 
+    def put_unpublished(self, more=""):
+        """판정은 적혔고 게시 기록은 없는 결과. more 는 판정 절 뒤에 붙는 글이다."""
+        put_result(self.repo, text=SKELETON.format(SID) + "\n## 판정\n\nverdict: pass\n" + more)
+
+    def put_publish_record(self):
+        (self.result.parent / "publish-at.txt").write_text("0 10\n", encoding="utf-8")
+
     def put_verdict(self):
-        put_result(self.repo, text=SKELETON.format(SID) + "\n## 판정\n\nverdict: pass\n")
+        """끝까지 간 리뷰 — 판정과 게시 기록이 다 있다."""
+        self.put_unpublished()
+        self.put_publish_record()
 
     def test_reports_result_without_verdict(self):
         text = sp.notice({"session_id": SID, "cwd": str(self.repo)})
@@ -105,6 +114,7 @@ class ProgressNotice(unittest.TestCase):
             self.assertIsNone(self.ask())
 
     def test_verdict_line_is_exact(self):
+        self.put_publish_record()   # 게시 기록이 없어서 알리는 길로는 통과하지 않는다
         for line in ("### 판정", "## 판정 메모", " ## 판정", "## 판정\r"):
             with self.subTest(line=line):
                 self.result.write_bytes((SKELETON.format(SID) + "\n" + line + "\n").encode("utf-8"))
@@ -152,6 +162,87 @@ class ProgressNotice(unittest.TestCase):
                 self.assertEqual(kinds(text), ["qg"])
                 self.assertIn(str(self.result), text)
                 (folder / name).unlink()
+
+    def test_verdict_without_publish_record(self):
+        self.put_unpublished()
+        text = self.ask()
+        self.assertEqual(kinds(text), ["qg"])
+        self.assertIn("- qg: {0} — ".format(self.result), text)
+        [line] = [x for x in text.splitlines() if x.startswith("- ")]
+        self.assertIn("게시 기록", line)
+        self.assertIn("없다", line)
+        self.assertNotIn("판정이 없다", text)
+
+    def test_verdict_and_publish_record(self):
+        self.put_verdict()
+        self.assertIsNone(self.ask())
+
+    def test_publish_heading_is_not_a_record(self):
+        """결과 파일 안의 글자는 리뷰어가 낸 글일 수 있다."""
+        self.put_unpublished("\n## 게시\n\nposted: x\n")
+        self.assertEqual(kinds(self.ask()), ["qg"])
+
+    def test_publish_record_is_a_link(self):
+        self.put_unpublished()
+        aside = self.repo / ".claude" / "aside"
+        aside.write_text("0 10\n", encoding="utf-8")
+        record = self.result.parent / "publish-at.txt"
+        record.symlink_to(aside)
+        self.assertTrue(record.is_file())
+        self.assertEqual(kinds(self.ask()), ["qg"])
+
+    def test_publish_record_cannot_be_checked(self):
+        """기록이 있는지 보지 못한 것은 「없다」 가 아니다."""
+        self.put_unpublished()
+        real = os.lstat
+
+        def denied(path, *args, **kwargs):
+            if os.fspath(path).endswith("publish-at.txt"):
+                raise PermissionError(errno.EACCES, "denied")
+            return real(path, *args, **kwargs)
+
+        with mock.patch.object(sp.os, "lstat", denied):
+            text = self.ask()
+        self.assertEqual(kinds(text), ["qg"])
+        self.assertIn("- qg: 이 자리는 확인하지 못했다 — EACCES", text)
+        self.assertNotIn("게시 기록", text)
+
+    def test_unpublished_qg_and_critique(self):
+        self.put_unpublished()
+        self.put_critique()
+        self.assertEqual(kinds(self.ask()), ["qg", "문서 비평"])
+
+    def test_unpublished_in_subagent(self):
+        self.put_unpublished()
+        self.assertIsNone(self.ask(agent_id="ad4aa916d694a8f4c"))
+
+    def test_every_publish_route_leaves_a_record(self):
+        """게시 단계의 네 길을 진짜 run_publish.sh 로 지난 폴더는 알리지 않는다. sink 만 대역이라 gh 를 부르지 않는다."""
+        plug = Path(tempfile.mkdtemp(prefix="plug-", dir=str(self.tmp)))
+        script = plug / "run_publish.sh"
+        shutil.copy(str(PLUGIN / "scripts" / "run_publish.sh"), str(script))
+        (plug / "publish-comment.sh").write_text('#!/bin/sh\nprintf \'%s\\n\' "$SINK_LAST"\n', encoding="utf-8")
+        judged = "verdict: clean\nqg: clean · 막는 지적 0\n"
+        folder = self.result.parent
+        for route, extra, sink, last in (
+                ("범위 모드", "range-scope.txt", "posted: x",
+                 "게시 안 함 — 범위 모드라 PR 코멘트를 달지 않는다(범위에는 열린 PR 이 없다)"),
+                ("게시 안 함", None, "posted: x", "게시 안 함 — result.md 의 판정 줄이나 이해글이 없다"),
+                ("건너뜀", "comment-head.md", "skipped: no-pr", "skipped: no-pr"),
+                ("실패", "comment-head.md", "failed: no-origin", "failed: no-origin")):
+            with self.subTest(route):
+                shutil.rmtree(str(folder))
+                put_result(self.repo, text=SKELETON.format(SID) + "\n## 판정\n\n" + judged)
+                (folder / "verdict.out").write_text(judged, encoding="utf-8")
+                if extra:
+                    (folder / extra).write_text("한 줄 요약\n", encoding="utf-8")
+                self.assertEqual(kinds(self.ask()), ["qg"])
+                ran = subprocess.run(["bash", str(script), "--session", SID], cwd=str(self.repo),
+                                     env=dict(os.environ, SINK_LAST=sink), stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                said = ran.stdout.decode("utf-8").splitlines()
+                self.assertEqual((ran.returncode, said[-1:]), (0, [last]), ran.stderr.decode("utf-8", "replace"))
+                self.assertIsNone(self.ask())
 
     def test_both_unfinished(self):
         self.put_critique()

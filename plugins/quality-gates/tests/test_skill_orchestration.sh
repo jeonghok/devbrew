@@ -12,7 +12,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-S="$ROOT/quality-gates/skills/quality-pipeline/SKILL.md"
+BODY="$ROOT/quality-gates/skills/quality-pipeline/SKILL.md"
+. "$ROOT/quality-gates/tests/lib/reconstruct-skill.sh"
+S="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$S"' EXIT
 
 if [[ ! -f "$S" ]]; then
   echo "FAIL: SKILL.md not found at $S"

@@ -9,16 +9,17 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 SKILL_REAL="$REPO_ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
 
 # case 5(c5_bad) 는 pre-2.13.0 codex_manifest 폴백 산문이 "스킬 어디에도" 없다는 전량
-# 불변식이다 — 차등 테스트 절차가 사는 references/differential-test.md 에서 그 산문이
-# 되살아나도 잡도록, 그 파일을 SKILL.md 포인터 자리에 되접은 논리적 문서 위에서 돈다.
+# 불변식이다 — 단계 파일에서 그 산문이 되살아나도 잡도록, 단계 파일을 본문의 Read 줄
+# 자리에 끼워 되붙인 글 위에서 돈다.
 # case 1-4의 윈도우 검사는 전부 다른 전제 각도(codex) 섹션만 앵커하므로 영향받지 않는다.
 # 재구성 실패는 조용히 원본으로 폴백하지 않고 FAIL 한다.
 . "$REPO_ROOT/plugins/quality-gates/tests/lib/reconstruct-skill.sh"
 if ! SKILL="$(reconstruct_skill_md "$SKILL_REAL")"; then
-  echo "FAIL: SKILL.md ↔ references/differential-test.md 재구성 실패 ($SKILL_REAL)"
+  echo "FAIL: SKILL.md 와 단계 파일 되붙이기 실패 ($SKILL_REAL)"
   exit 1
 fi
 trap 'rm -f "$SKILL"' EXIT
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 
 # 1. 다른 전제 각도(codex) prose present (body-unique anchor).
 if grep -qF '다른 전제 각도 — codex (사용 가능하면 부른다' "$SKILL"; then
@@ -39,9 +40,9 @@ else
   no "2: codex-angle window lacks a scope-independence claim (s=$tb_start e=$tb_end)"
 fi
 
-# 3. codex 는 스크립트로 띄우고, 띄운 창을 닫는 자리도 있다. 닫기는 P2 의 `close --now`(앞 실행의 창)로 채워지지 않는다.
+# 3. codex 는 스크립트로 띄우고, 띄운 창을 닫는 자리도 있다. 닫기는 끝까지 간 실행의 부름(`--now` 없음)으로 잰다 — 멈출 때의 정리의 `close --now` 로 채워지지 않는다.
 for verb in "start --commit" "wait --run-dir" "close --run-dir"; do
-  if grep -qF "codex_review.py\" $verb " "$SKILL"; then
+  if grep -F "codex_review.py\" $verb " "$SKILL" | grep -qvF -- '--now'; then
     ok "3: codex_review.py $verb 를 부른다"
   else
     no "3: SKILL 에 codex_review.py $verb 호출이 없다"
@@ -65,7 +66,7 @@ done
 # 5. Negative: the removed pre-2.13.0 fallback structure must be GONE.
 c5_bad=0
 for stale in 'codex_manifest.codex_available == false' 'codex_manifest.codex_available == true'; do
-  if grep -qF "$stale" "$SKILL"; then
+  if grep -qF "$stale" "$SKILL" || grep -qF "$stale" <<< "$MOVED_TEXT"; then
     c5_bad=1
     no "5: stale pre-2.13.0 codex_manifest prose still present — '$stale'"
   fi

@@ -315,11 +315,11 @@ class Critique(Fences):
         self.fake_codex()
         self.doc = self.put(self.repo / "docs/설계 it's \"a.md", "# 제목\n")
 
-    def fence(self, marker, turn, number, doc=None, skill="artifact-critique", tail=""):
+    def fence(self, marker, turn, number, doc=None, skill="artifact-critique/SKILL.md", tail=""):
         """펜스 하나를 대상 번호와 라운드 번호로 채워 돌려, 판결 줄의 낱말들을 낸다."""
         fills = {"<session-id>": SESSION, "<8 hex>": "0a1b2c3d", "<대상 번호>": str(turn), "<라운드 번호>": str(number),
                  "<canonical>": str(self.doc if doc is None else doc), "<위 표의 값>": "HEAD"}
-        tool = [sys.executable, str(QG / "tests/lib/skill_fence.py"), str(QG / "skills" / skill / "SKILL.md"), marker]
+        tool = [sys.executable, str(QG / "tests/lib/skill_fence.py"), str(QG / "skills" / skill), marker]
         body = subprocess.run(tool, check=True, stdout=subprocess.PIPE).stdout.decode()
         for old, new in fills.items():
             body = body.replace(old, new)
@@ -360,7 +360,7 @@ class Critique(Fences):
     def test_inherited_git_variables_do_not_open_the_secrets_of_the_sessions_folder(self):
         other, secret = self.other_repo(), self.put(self.repo / ".env")
         self.run_dir = other / ".claude/quality-gates" / SESSION / "codex"
-        for skill, start in (("quality-pipeline", 'codex_review.py" start'), ("artifact-critique", self.START)):
+        for skill, start in (("quality-pipeline/references/reviewers.md", 'codex_review.py" start'), ("artifact-critique/SKILL.md", self.START)):
             with self.subTest(skill), mock.patch.dict(os.environ, GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other), FAKE_RUN_DIR=str(self.run_dir)):
                 self.fake_codex()
                 self.assertEqual(self.fence(start, 1, 1, skill=skill)[0], "STARTED", self.err)

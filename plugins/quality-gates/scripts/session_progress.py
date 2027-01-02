@@ -1,4 +1,4 @@
-"""이 세션의 qg 결과에 판정이 없거나 문서 비평에 끝 표시가 없으면 압축 직후 모델에게 그 경로를 알린다.
+"""이 세션의 qg 결과에 판정이나 게시 기록이 없거나 문서 비평에 끝 표시가 없으면 압축 직후 모델에게 그 경로를 알린다.
 
 파일은 읽기만 하고, 알림에는 경로와 확인한 사실만 싣는다(파일의 내용은 싣지 않는다)."""
 from __future__ import annotations
@@ -104,11 +104,16 @@ def find_unfinished(cwd: str, session: str) -> tuple[list[tuple[str, str, str]],
     except OSError as exc:
         return [], [(QG, _why(exc) + CRITIQUE_UNKNOWN)]
     found, unread = [], []
+    result = os.path.join(folder, "result.md")
     try:
+        if VERDICT_LINE in text.split("\n"):
+            # run_publish.sh 는 결과 파일에 게시 절을 쓰면 게시 · 건너뜀 · 실패를 가리지 않고 이 파일을 남긴다.
+            # 결과 파일 안의 `## 게시` 글자는 리뷰어가 낸 글일 수 있어 보지 않는다
+            if not _is_there(os.path.join(folder, "publish-at.txt"), stat.S_ISREG):
+                found.append((QG, result, "`## 판정` 줄은 있는데 게시 기록(publish-at.txt)이 없다"))
         # 비평도 result.md 뼈대를 만든다. 비평 폴더가 있으면 뼈대만으로는 qg 가 돌았는지 모른다
-        if VERDICT_LINE not in text.split("\n") and (
-                not has_critique or any(QG_ONLY.fullmatch(name) for name in os.listdir(folder))):
-            found.append((QG, os.path.join(folder, "result.md"), "판정이 없다"))
+        elif not has_critique or any(QG_ONLY.fullmatch(name) for name in os.listdir(folder)):
+            found.append((QG, result, "판정이 없다"))
     except OSError as exc:
         unread.append((QG, _why(exc)))
     try:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/*/skills/*.md plugins/*/references/*.md
+# guards: plugins/*/skills/*.md plugins/*/references/*.md plugins/*/scripts/*.sh
 #
 # skill · reference 마크다운이 모델에게 건네는 플러그인 루트는 cwd 로 풀리지 않는다.
 #
@@ -129,8 +129,10 @@ cd "$ROOT" || exit 1
 # 추적 전인 새 파일도 대상이다(`--others --exclude-standard`) — 스캔도 계수도 같은 모집단이다.
 CORPUS="$(git ls-files --cached --others --exclude-standard -- \
   'plugins/*/skills/*.md' 'plugins/*/references/*.md' | LC_ALL=C sort -u)"
+# 본문의 펜스가 부르는 셸 스크립트 — 축 1 · 1b 의 글자 둘만 본다.
+SH_CORPUS="$(git ls-files --cached --others --exclude-standard -- 'plugins/*/scripts/*.sh' | LC_ALL=C sort -u)"
 if [ "${1:-}" = "--emit-scanned" ]; then
-  printf '%s\n' "$CORPUS"
+  printf '%s\n' "$CORPUS" "$SH_CORPUS"
   exit 0
 fi
 
@@ -168,7 +170,7 @@ HEADING = re.compile(r"^#{1,6} ")
 READ = re.compile(r"^\s*Read\s+(\S+\.md)\s*$")
 SET_U = re.compile(r"^\s*set\s+(-[A-Za-z]*u|-o\s+nounset)")
 INTERP = {"python3", "python", "bash", "sh", "node", "exec", "env"}
-REP = {"skill": ("plugins/quality-gates/skills/quality-pipeline/SKILL.md", "/scripts/check-review-scope.sh"),
+REP = {"skill": ("plugins/quality-gates/skills/quality-pipeline/SKILL.md", "/scripts/run_cleanup.sh"),
        "ref": ("plugins/quality-gates/skills/quality-pipeline/references/differential-test.md", "/scripts/resolve-baseline.sh")}
 
 
@@ -487,9 +489,12 @@ for ax in A1 A1B A2 A2B A3 C3 C4 C5 C6; do
   assert_eq "$n" "0" "$what — ${n}곳"
   [ "$n" -eq 0 ] || show "$ax"
 done
+sh_text="$(while IFS= read -r f; do cat "$f" || exit 1; done <<< "$SH_CORPUS")" || no "플러그인의 셸 스크립트를 다 읽지 못했다"
+assert_grep "$sh_text" '^#!/usr/bin/env bash$' "플러그인의 셸 스크립트를 읽었다(양성 짝)"
+assert_not_grep "$sh_text" '\$\{CLAUDE_PLUGIN_ROOT[^}]|\./plugins/' "축 1 · 1b: 셸 스크립트에도 bare 가 아닌 CLAUDE_PLUGIN_ROOT 전개나 cwd 상대 플러그인 루트가 없다"
 # 하한 — 코퍼스가 무너지면(태그 · 들여쓰기 인식 · 경로) 축 2 · 3 이 공허하게 통과한다.
-[ "${n_a2:-0}" -ge 40 ] && ok "축 2 대상 reference 펜스 ${n_a2}곳 (하한 40)" \
-  || no "축 2 대상 reference 펜스가 ${n_a2:-0}곳 — 하한 40 미달(들여쓴 펜스 인식이 무너졌나?)"
+[ "${n_a2:-0}" -ge 69 ] && ok "축 2 대상 reference 펜스 ${n_a2}곳 (하한 69)" \
+  || no "축 2 대상 reference 펜스가 ${n_a2:-0}곳 — 하한 69 미달(들여쓴 펜스 인식이 무너졌나?)"
 [ "${n_a3:-0}" -ge 2 ] && ok "축 3 대상 reference ${n_a3}개 (하한 2)" \
   || no "축 3 대상 reference 가 ${n_a3:-0}개 — 하한 2 미달"
 # 가드 회계 — 가드가 정규식 밖 형태로 다시 쓰이면 그 자리는 C3 · C4 · C5 · 축 2b 에서 조용히 빠진다.
@@ -500,7 +505,7 @@ done
 # 삭제의 공시다. 확인 없이 내리면 그만큼의 집행이 영구히 사라진다. 이 공시에는 독립된 증인이 없고
 # (핀은 이 파일 «안»의 숫자다) 핀은 저절로 오르지 않으므로, 못 잡는 다섯 경우는 머리말
 # 「회계의 이빨」에 적혀 있다.
-N_GUARD_FENCE_MIN=147
+N_GUARD_FENCE_MIN=150
 n_guard="$(awk -F'\t' '$1=="N_GUARD" {print $2}' "$TMP/report.tsv")"
 n_guard_fence="$(awk -F'\t' '$1=="N_GUARD" {print $3}' "$TMP/report.tsv")"
 [ "${n_guard_fence:-0}" -ge "$N_GUARD_FENCE_MIN" ] \
@@ -514,13 +519,13 @@ n_guard_fence="$(awk -F'\t' '$1=="N_GUARD" {print $3}' "$TMP/report.tsv")"
 # ── 행동 — 대표 펜스 둘 ──────────────────────────────────────────────────────
 USER_REPO="$TMP/user"; FX="$TMP/fx/quality-gates"
 mkdir -p "$USER_REPO/plugins/quality-gates/scripts" "$FX/scripts"
-for n in check-review-scope.sh resolve-baseline.sh; do
+for n in run_cleanup.sh resolve-baseline.sh; do
   printf '#!/bin/sh\ntouch "%s/BAIT.%s"\n' "$TMP" "$n" > "$USER_REPO/plugins/quality-gates/scripts/$n"
   printf '#!/bin/sh\ntouch "%s/FIX.%s"\n' "$TMP" "$n" > "$FX/scripts/$n"
   chmod +x "$USER_REPO/plugins/quality-gates/scripts/$n" "$FX/scripts/$n"
 done
 for role in skill ref; do
-  case "$role" in skill) n=check-review-scope.sh ;; ref) n=resolve-baseline.sh ;; esac
+  case "$role" in skill) n=run_cleanup.sh ;; ref) n=resolve-baseline.sh ;; esac
   fence="$TMP/${role}_fence.sh"
   if ! grep -q "^REP	$role	" "$TMP/report.tsv" || [ ! -s "$fence" ]; then
     no "행동($role): 대표 펜스($n)를 정확히 하나 찾지 못했다 — 아래 판정은 무의미하다"

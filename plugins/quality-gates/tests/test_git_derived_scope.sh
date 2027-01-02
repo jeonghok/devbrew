@@ -24,7 +24,10 @@ cd "$(dirname "$0")/../../.." || exit 1   # 어디서 불러도 레포 루트에
 FAIL=0
 ok() { echo "  ✓ $1"; }
 no() { echo "  ✗ $1"; FAIL=1; }
-SK=plugins/quality-gates/skills/quality-pipeline/SKILL.md
+BODY="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+. "plugins/quality-gates/tests/lib/reconstruct-skill.sh"
+SK="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SK"' EXIT
 
 # 앵커는 내용으로 찾는다 — awk 시작 패턴은 정의 단락의 시작 문구다.
 # 대상을 못 찾으면 즉시, 크게 실패한다(무음 통과 금지).

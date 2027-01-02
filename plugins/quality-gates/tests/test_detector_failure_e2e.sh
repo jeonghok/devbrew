@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_detector_failure_e2e.sh — 탐지 리뷰어(보안 · 외부)의 끝 값 대조가 실패해도 그 응답의 지적이 재비판과
 # 합성을 거쳐 고칠 목록에 오르고, 리뷰어는 실패로 세어진다(설계 §1 · AC27 · AC35 · AC2).
 #
@@ -26,12 +26,14 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 QGP="$ROOT/plugins/quality-gates"
-SKILL="$QGP/skills/quality-pipeline/SKILL.md"
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "plugins/quality-gates/skills/quality-pipeline/SKILL.md"; exit 0; }
+BODY="$QGP/skills/quality-pipeline/SKILL.md"
+. "$QGP/tests/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; moved_scripts; exit 0; }
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 . "$ROOT/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 FENCE="$QGP/tests/lib/skill_fence.py"
-T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -f "$SKILL"; rm -rf "$T"' EXIT
 P_RV='<Step 3 의 RV 절대 경로>'
 SID="detfail01"
 
@@ -45,7 +47,7 @@ fresh() {
   printf 'src/a.py\nsrc/b.py\n' > "$RDIR/review-i1.names"
   printf '1\t90\tsrc/a.py\n2\t90\tsrc/b.py\n' > "$RDIR/review-i1.batches"
   local out
-  out="$(run_fence 'RV="$(mktemp -d "${TMPDIR:-/tmp}/qg-run.XXXXXX")"' rv --sub '<8 hex>' 0a1b2c3d \
+  out="$(run_fence '"$QG/scripts/run_start.sh" tmp --session "<session-id>" <<' rv --sub '<8 hex>' 0a1b2c3d \
     --sub '<P3 에서 찍은 intent: 줄 — 한 줄, 글자 그대로>' 'intent: spec docs/x.md — 설계')"
   RVD="$(printf '%s\n' "$out" | sed -n 's/^RV: //p' | tail -1)"
   [ -n "$RVD" ] && [ -d "$RVD" ] || { no "$1: RV 펜스가 RV 를 만들지 못했다"; printf '%s\n' "$out" | sed 's/^/      /'; RVD="$T/$1-no-rv"; mkdir -p "$RVD"; }
@@ -57,11 +59,11 @@ run_fence() {
   ( cd "$G" && TMPDIR="$T" CLAUDE_PLUGIN_ROOT="$QGP" bash "$T/$n.sh" ) 2>&1
 }
 slot() {        # <리뷰어> <시도>
-  run_fence 'gen_files.py" slot --gen-files "$RD/review-i1.gen-files" --diff "$RD/review-i1.diff" --out' slot \
+  run_fence '--batch 1 --try "<시도 번호>"' slot \
     --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" --sub '<시도 번호>' "$2"
 }
 split_slot() {  # <리뷰어> <묶음> <시도> — 묶음의 경로는 $RDIR/review-i1.batches 에서
-  run_fence 'review_batches.py" paths "$RD/review-i1.batches" "$B" > "$L"' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
+  run_fence '--try "<시도 번호>" --split' split --sub "$P_RV" "$RVD" --sub '<리뷰어 이름>' "$1" \
     --sub '<묶음 번호>' "$2" --sub '<시도 번호>' "$3"
 }
 resp() {        # <리뷰어> <묶음> <시도> <응답 글>
@@ -75,7 +77,7 @@ checkrev() {    # <리뷰어>
 values() { tail -q -n 1 "$RDIR/review-i1-slot-$1-b$2-t$3-"*.txt; }
 # prepare_and_synth <recritic 블록> — Step 3.5 익명화 펜스 → 재비판 응답 → Step 4 합성 펜스.
 prepare_and_synth() {
-  PREP_OUT="$(run_fence 'synthesize_findings.py" prepare' prep --sub "$P_RV" "$RVD")"; PREP_RC=$?
+  PREP_OUT="$(run_fence 'review_slots.sh" recritic' prep --sub "$P_RV" "$RVD")"; PREP_RC=$?
   # 재비판자는 칸 사본 넷의 끝 값을 응답 맨 앞에 적는다(Step 3.5 — 합성기가 견준다).
   { tail -q -n 1 "$RDIR"/review-i1-slot-recritic-b1-t1-*.txt
     printf '재비판을 마쳤다.\n\n```qg-recritic\n%s\n```\n' "$1"; } > "$RVD/recritic.txt"
@@ -88,7 +90,7 @@ yaml_finding() {  # <agent> <file> <severity> <summary>
 pin_line() { assert_eq "$(grep -cxF -- "$1" "$SKILL")" "1" "$2"; }
 
 note "── rule_pins"
-pin_line '응답의 지적은 대조 결과와 무관하게 지적 목록으로 옮긴다 — 끝 값이 맞지 않은 응답의 지적도 옮긴다. 나눠 돌렸으면 모든 묶음 응답의 지적을, 한 번 다시 불렀으면 앞 응답의 지적도 옮긴다(겹치면 합성기가 흡수한다).' \
+pin_line '   응답의 지적은 대조 결과와 무관하게 지적 목록으로 옮긴다 — 끝 값이 맞지 않은 응답의 지적도 옮긴다. 나눠 돌렸으면 모든 묶음 응답의 지적을, 한 번 다시 불렀으면 앞 응답의 지적도 옮긴다(겹치면 합성기가 흡수한다).' \
   "SKILL 의 옮기기 규칙 — 대조 결과와 무관하게 지적을 옮긴다(아래 케이스가 쓰는 findings.yaml 의 근거)"
 pin_line '- `fail: 끝 값 없음` · `fail: 읽지 못함` — 그 리뷰어의 지금 실패 길이다. 보안은 각도 파일에 `security: absent(source-failed)`(위 fail-closed), 외부는 끝 줄의 「실패」다. 끝 줄에서 그 사유(끝 값 없음 · 읽지 못함)도 함께 알린다.' \
   "SKILL 의 대응 — security: fail 이면 각도 파일에 absent(source-failed)(아래 케이스가 쓰는 angles.txt 의 근거)"
@@ -200,9 +202,13 @@ pin_line '- 마지막 줄이 `<리뷰어 이름>: …` 이 아니고 펜스가 0
   "SKILL — 판정 줄 없이 0 이 아닌 대조는 그 리뷰어를 응답 없음으로 센다"
 
 note "── no_session_copies_of_responses"
-assert_not_grep "$(cat "$SKILL")" '\$RD/resp-' "본문에 세션 폴더의 응답 사본(\$RD/resp-)이 없다"
-bad_resp="$(grep -o '.\{0,4\}resp-' "$SKILL" | grep -v '\$RV/resp-' || true)"
-[ -z "$bad_resp" ] && ok "본문의 resp- 는 모두 \$RV/ 뒤에 있다" || { no "\$RV/ 밖의 resp- 가 있다"; printf '%s\n' "$bad_resp" | sed 's/^/      /'; }
+assert_not_grep "$(cat "$SKILL")" '\$(RD|\{RD\})/resp-' "본문과 단계 파일에 세션 폴더의 응답 사본(\$RD/resp-)이 없다"
+MOVED="$(moved_scripts)" || no "펜스에서 옮긴 스크립트를 다 읽지 못했다"
+for f in $MOVED; do
+  assert_not_grep "$(cat "$ROOT/$f")" '\$(RD|\{RD\})/resp-' "${f##*/} 에 세션 폴더의 응답 사본(\$RD/resp-)이 없다"
+done
+bad_resp="$( (cat "$SKILL"; cd "$ROOT" && cat $MOVED) | grep -o '.\{0,4\}resp-' | grep -v '\$RV/resp-' || true)"
+[ -z "$bad_resp" ] && ok "본문과 옮긴 스크립트의 resp- 는 모두 \$RV/ 뒤에 있다" || { no "\$RV/ 밖의 resp- 가 있다"; printf '%s\n' "$bad_resp" | sed 's/^/      /'; }
 assert_count_ge "grep -c '\$RV/resp-' '$SKILL'" 1 "본문이 응답 사본을 \$RV 에 쓴다(양성 짝)"
 left="$(find "$T" -path '*/.claude/quality-gates/*' -name 'resp-*' 2>/dev/null)"
 [ -z "$left" ] && ok "돌린 세션 폴더 어디에도 응답 사본이 없다" || { no "세션 폴더에 응답 사본이 생겼다"; printf '%s\n' "$left" | sed 's/^/      /'; }

@@ -2,7 +2,7 @@
 # test_e2e_verdict.sh — e2e 결과가 최종 판정과 판정 줄에 닿는 이음매(설계 v10 §1 표 · AC1 · AC2 · AC3).
 #
 # 최종 판정은 `verdict.py --line <리뷰 · 차등 결과 줄의 인자> --e2e <상태> …` 한 번이다(R24 — 결과 줄은 숫자를 만든
-# 직후의 펜스가 낸다). 우선순위를 오케스트레이터가 머리로 합치지 않는다(색인 K-3) — 그래서 이음매를 이 CLI 에서 잰다.
+# 직후의 펜스가 낸다). 우선순위를 오케스트레이터가 머리로 합치지 않고 판정 줄은 `verdict.py` 만 만든다 — 그래서 이음매를 이 CLI 에서 잰다.
 # 앞 판정 파일(clean · defect · nc)은 그 판정을 내는 리뷰 · 차등 축 인자로 옮겨 넘긴다.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -84,7 +84,7 @@ case_override_suffix() {
 case_line_order_and_shape() {
   local out; out=$(final "$T/clean" pass | tail -n 1)
   assert_eq "$out" "qg: clean · 막는 지적 0 · 선택 2 · 차등 새 실패 0 · e2e pass · abc1234" \
-    "e2e 칸은 차등 새 실패 뒤, sha 앞이다(색인 K-3)"
+    "e2e 칸은 차등 새 실패 뒤, sha 앞이다"
 }
 
 case_bad_calls_are_usage_errors() {

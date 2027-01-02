@@ -2,21 +2,23 @@
 # 합성기가 내는 통지와 그것을 보이라는 SKILL 의 지시를 **한 락에서 함께** 잰다. 합성기만 재면 SKILL 이 그 줄을 감춰도
 # 통과한다 — 판정과 첫 줄의 버린 수는 그대로 나오지만, 사용자는 어떤 형식 문제인지와 버려진 주장이 심사되지 않았다는 것을 모른다.
 #
-# (a) 합성기가 `dropped as malformed` 공지를 stdout 에 낸다 (b) SKILL 의 Step 4.5 에 `clean이 아니다` 마커를 그대로
+# (a) 합성기가 `dropped as malformed` 공지를 stdout 에 낸다 (b) judgment.md 의 Step 4.5 에 `clean이 아니다` 마커를 그대로
 # 보이라는 지시가 있다(b2) (c) 공지 문구가 양쪽에서 같은 문자열이다(c) (d) 두 통지가 같은 마커를 달고(d1 · d2), 통지가 없는 정상 출력에는
 # 그 마커가 없으며(d4), 그 마커도 양쪽에서 같다(d5).
 # 판정은 합성기의 `verdict:` 줄이 정한다 — SKILL 은 마커로 판정하지 않고 보이기만 한다.
 set -u -o pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 QG="$ROOT/plugins/quality-gates"
-SKILL="$QG/skills/quality-pipeline/SKILL.md"
+BODY="$QG/skills/quality-pipeline/SKILL.md"
+. "$QG/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 SCRIPT="$QG/scripts/synthesize_findings.py"
 PLUGIN_ROOT="$QG"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 . "$(dirname "$0")/lib/recritic_fixture.sh"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/qg-dropnotice.XXXXXX")" || exit 1
-trap 'rc=$?; rm -rf "$tmp"; exit $rc' EXIT
+trap 'rc=$?; rm -f "$SKILL"; rm -rf "$tmp"; exit $rc' EXIT
 
 # ── (a) 생산자 — 두 출처 모두에서 공지가 stdout에 나온다 ──────────────────────
 # R-AD — 재비판 경로(synthesize_findings.to_adjudication_doc)는 added 항목의 file 이

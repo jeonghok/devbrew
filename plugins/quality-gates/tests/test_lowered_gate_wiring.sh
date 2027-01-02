@@ -1,26 +1,28 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/scripts/synthesize_findings.py
+# guards: plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/agents/code-recritic.md plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/run_record.sh
 # test_lowered_gate_wiring.sh — 재비판이 낮춘 지적이 보이고 게이트에서 되올려진다(AC26).
 #
 # 문면 락은 각 사실이 적힌 절 창 안에서 잰다(제목이 대신 만족시키지 못하게). 이음매는 실제
-# 합성기 출력을 SKILL 의 기록 블록에 넣어 돌려 본다 — 합성기가 내는 글자와 SKILL 이 찾는 글자가 같은지.
+# 합성기 출력을 SKILL 의 기록 펜스가 부르는 스크립트에 넣어 돌려 본다 — 합성기가 내는 글자와 스크립트가 찾는 글자가 같은지.
 set -u
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' \
-  plugins/quality-gates/skills/quality-pipeline/SKILL.md \
+. "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { reconstruct_sources; printf '%s\n' \
   plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md \
   plugins/quality-gates/agents/code-recritic.md \
-  plugins/quality-gates/scripts/synthesize_findings.py; exit 0; }
+  plugins/quality-gates/scripts/synthesize_findings.py \
+  plugins/quality-gates/scripts/run_record.sh; exit 0; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 . "$(cd "$SCRIPT_DIR/../../.." && pwd)/shared/tests/assert.sh"
 . "$SCRIPT_DIR/lib/recritic_fixture.sh"
-SK="${SK:-$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md}"
 SF="${SF:-$PLUGIN_ROOT/skills/quality-pipeline/references/state-file-format.md}"
 RC="${RC:-$PLUGIN_ROOT/agents/code-recritic.md}"
+RECORD="$PLUGIN_ROOT/scripts/run_record.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")
 trap 'rm -rf "$ROOT"' EXIT
+SK="$(TMPDIR="$ROOT" reconstruct_skill_md "$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
 
 # 창 — 시작 제목 줄부터 끝 제목 줄 앞까지(둘 다 줄 전체 일치).
 window() { awk -v s="$2" -v e="$3" '$0==s{on=1} on&&$0==e{exit} on{print}' "$1"; }
@@ -105,15 +107,12 @@ make_synth() {
   echo "$d/synth.out"
 }
 
-# SKILL 의 기록 블록(`{ … } >> "$RD/result.md"`)을 뽑아 RD · SYN 을 주고 돌린다.
-record_block() {
-  awk '/^\{$/{on=1} on{print} on&&/^\} >> "\$RD\/result\.md"$/{exit}' "$SK"
-}
-run_record() {   # run_record <SYN> <RD>
-  local blk; blk="$(record_block)"
-  mkdir -p "$2"; printf 'verdict: clean\n판정 줄\n' > "$2/verdict.out"
-  RD="$2" SYN="$1" bash -c "$blk" 2>/dev/null
-  cat "$2/result.md"
+# SKILL 의 기록 펜스가 부르는 스크립트를 임시 리포에서 돌린다.
+run_record() {   # run_record <합성 출력> <리포 자리> → 기록한 result.md
+  local rd="$2/.claude/quality-gates/sidlowered01"
+  mkdir -p "$rd"; git -C "$2" init -q; printf 'verdict: clean\n판정 줄\n' > "$rd/verdict.out"
+  ( cd "$2" && bash "$RECORD" --session sidlowered01 --synth "$1" 3</dev/null </dev/null ) >/dev/null 2>&1
+  cat "$rd/result.md"
 }
 
 case_record_fence() {
@@ -127,8 +126,9 @@ case_record_fence() {
   - {f: f1, verdict: lower, evidence: "의도 출처는 캐시 무효화만 요구한다"}' --restore-lowered L1)
   assert_grep "$(cat "$syn_low")" '^lowered: 1$' "이음매: 합성기가 게이트가 읽는 lowered: 줄을 낸다"
   assert_grep "$(cat "$syn_none")" '^lowered: 0$' "이음매: 낮춘 것이 없으면 lowered: 0"
-  blk="$(record_block)"
-  assert_contains "$blk" "printf '\\n## 지적\\n\\n'" "전제: 기록 블록을 뽑았다"
+  assert_contains "$(window "$SK" '## Final verdict' '## Publish')" 'run_record.sh" --session "<session-id>" --synth "<Step 3 의 RV 절대 경로>/synth.out"' "전제: 기록 펜스가 이 스크립트에 합성 출력을 넘긴다"
+  blk="$(cat "$RECORD")"
+  assert_contains "$blk" "printf '\\n## 지적\\n\\n'" "전제: 스크립트가 「지적」 절을 쓴다"
   assert_contains "$blk" "grep -q '^| 번호 | 위치 | 원래 심각도 |' \"\$SYN\"; then printf '\\n## 낮춘 지적\\n\\n'" "기록: 낮춘 지적 표가 있을 때만 절을 쓴다"
 
   out=$(run_record "$syn_low" "$ROOT/rd-low")
@@ -209,7 +209,7 @@ case_state_format() {
   done
   assert_eq "$(printf '%s\n' "$fmt" | grep -cxF '## 고칠 목록')" "1" "형식 블록에 '## 고칠 목록' 이 한 번 선다"
   assert_eq "$(printf '%s\n' "$fmt" | grep -cxF '<Step 4.5 의 고칠 목록 — `### 막는 지적` · `### 제안` · `### 차등 회귀` 세 절, 빈 절은 (없음)>')" "1" \
-    "형식 블록의 고칠 목록 자리가 SKILL Step 4.5 의 세 절 이름을 줄 전체로 한 번 싣는다"
+    "형식 블록의 고칠 목록 자리가 judgment.md Step 4.5 의 세 절 이름을 줄 전체로 한 번 싣는다"
   assert_contains "$fmt" '사용자가 되올린 행은 이유 칸 머리에 (사용자가 되올림)' "형식: 되올린 행 표시"
   assert_file_grep "$SF" '`## 낮춘 지적` 은 마지막 합성 출력에 「낮춘 지적」 표가 있을 때만 쓴다\.' "생명주기: 있을 때만 쓴다"
 }

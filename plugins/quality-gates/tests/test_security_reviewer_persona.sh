@@ -151,7 +151,10 @@ assert_file_grep "$PERSONA" 'would create an exfiltration channel, so the capabi
 assert_file_grep "$PERSONA" 'Do not run audit commands yourself' "AC27: 실행 금지 문장 그대로"
 assert_file_grep "$PERSONA" 'A finding this change caused that is not one of the blocking conditions is `SUGGESTION`' "Severity 꼬리: 이 변경이 낳은 지적 (넓힌 범위와 일치)"
 assert_file_absent "$PERSONA" 'tied to a changed line' "Severity 꼬리: 옛 「바뀐 줄에 묶인」 문구가 없다"
-SK="$REPO_ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+BODY="$REPO_ROOT/plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+. "$REPO_ROOT/plugins/quality-gates/tests/lib/reconstruct-skill.sh"
+SK="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+trap 'rm -f "$SK"' EXIT
 assert_contains "$(cat "$SK")" 'Report findings this change caused — the location may be outside the diff when the cause is this change.' "SKILL 외부 리뷰어 프롬프트도 같은 범위"
 # 두 문단은 외부 리뷰어 프롬프트 펜스 «안»에 줄 전체로 있어야 리뷰어에게 닿는다.
 external_prompt() {

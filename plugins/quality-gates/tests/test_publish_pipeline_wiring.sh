@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
-# test_publish_pipeline_wiring.sh — 파이프라인 SKILL.md 의 `## Publish` 절(K-8)과 그 게시 펜스의 행동(defect 판정도 게시 · K-2 `## 게시` · K-3 판정 줄 전사 금지).
+# test_publish_pipeline_wiring.sh — 마무리 단계 파일(finish.md)의 `## Publish` 절(K-8)과 그 게시 펜스의 행동(defect 판정도 게시 · K-2 `## 게시` · K-3 판정 줄 전사 금지).
 #
-# 게시 펜스는 `<!-- publish-fence:begin -->` · `<!-- publish-fence:end -->` 사이의 bash 펜스다. 그 펜스를 그대로
+# 게시 펜스는 `<!-- publish-fence:begin -->` · `<!-- publish-fence:end -->` 사이의 bash 펜스이고 scripts/run_publish.sh 를 부른다. 그 펜스를 그대로
 # 잘라, 플러그인 루트 토큰 · `<session-id>` 자리표시를 sed 로 채우고 bash 와 zsh(있으면) 양쪽에서 돌린다 —
-# Bash 도구의 셸은 zsh 다. 펜스는 리포 루트에 묶인다(K-1) — 그래서 가짜 프로젝트는 git 리포이고 펜스는 그 하위 디렉토리에서 돈다.
-# 가짜 루트의 sink 는 호출 인자를 기록하고 정해진 마지막 줄을 내는 스텁이다.
+# Bash 도구의 셸은 zsh 다. 스크립트는 리포 루트에 묶인다(K-1) — 그래서 가짜 프로젝트는 git 리포이고 펜스는 그 하위 디렉토리에서 돈다.
+# 가짜 루트에는 진짜 run_publish.sh 를 복사하고, sink 는 호출 인자를 기록하고 정해진 마지막 줄을 내는 스텁이다.
 # (qg v10 ③ plan 이 쓴 테스트 코드다 — 리뷰는 이 파일도 검사 대상으로 본다.)
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ROOT="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
-SKILL="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+BODY="$PLUGIN_ROOT/skills/quality-pipeline/SKILL.md"
+. "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
+SKILL="$(reconstruct_skill_md "$BODY")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
+PUBLISH="$PLUGIN_ROOT/scripts/run_publish.sh"
 
 T="$(mktemp -d "${TMPDIR:-/tmp}/qg-pubwire.XXXXXX")" || { echo "mktemp 실패"; exit 1; }
-trap 'rm -rf "$T"' EXIT
+trap 'rm -f "$SKILL"; rm -rf "$T"' EXIT
 
 # ── 구조(K-8) — `## Publish` 는 하나이고 바로 앞 `##` 절이 `## Final verdict` 다 ─────────────
 # 펜스 안의 줄은 제목으로 세지 않는다(heredoc 본문이 `## ` 로 시작할 수 있다).
@@ -29,10 +33,11 @@ assert_eq "$(printf '%s\n' "$SEC" | grep -cxF '판정이 무엇이든(막는 지
   "Review Focus 4: ## Publish 본문이 defect 판정도 그대로 게시한다고 줄 전체로 한 번 말한다"
 FENCE="$(awk '/^<!-- publish-fence:begin -->$/{f=1;next} /^<!-- publish-fence:end -->$/{f=0} f' "$SKILL" | sed -e '1{/^```bash$/d;}' -e '${/^```$/d;}')"
 [ -n "$FENCE" ] && ok "게시 펜스 본문을 잘라냈다($(printf '%s\n' "$FENCE" | wc -l | tr -d ' ')줄)" || no "게시 펜스 본문이 비었다 — 표지가 죽었다"
-printf '%s\n' "$FENCE" | grep -q 'scripts/publish-comment.sh' \
-  && ok "게시 펜스가 sink 를 부른다(양성 증인)" || no "게시 펜스에 sink 호출이 없다"
-printf '%s\n' "$FENCE" | grep -qE '(^|[^A-Za-z0-9_-])gh[[:space:]]' \
-  && no "게시 펜스가 gh 를 직접 부른다(AC15)" || ok "게시 펜스는 gh 를 직접 부르지 않는다(AC15)"
+assert_eq "$(printf '%s\n' "$FENCE" | tail -n +2)" '"$QG/scripts/run_publish.sh" --session "<session-id>"' "게시 펜스는 루트 가드 뒤에 게시 스크립트만 부른다"
+grep -v '^[[:space:]]*#' "$PUBLISH" | grep -q 'bash "\$HERE/publish-comment.sh" --body-file' \
+  && ok "게시 스크립트가 sink 를 부른다(양성 증인)" || no "게시 스크립트에 sink 호출이 없다"
+{ printf '%s\n' "$FENCE"; grep -v '^[[:space:]]*#' "$PUBLISH"; } | grep -qE '(^|[^A-Za-z0-9_-])gh[[:space:]]' \
+  && no "게시 펜스나 스크립트가 gh 를 직접 부른다(AC15)" || ok "게시 펜스와 스크립트는 gh 를 직접 부르지 않는다(AC15)"
 
 # ── 행동 ────────────────────────────────────────────────────────────────────
 FAKE="$T/plug"; mkdir -p "$FAKE/scripts"
@@ -45,10 +50,10 @@ printf 'progress\n'
 [ -n "${SINK_PRE:-}" ] && printf '%s\n' "$SINK_PRE"
 printf '%s\n' "$SINK_LAST"
 EOF
-chmod +x "$FAKE/scripts/publish-comment.sh"
+chmod +x "$FAKE/scripts/publish-comment.sh"; cp "$PUBLISH" "$FAKE/scripts/"
 SID="testsession-0001"
 export SINK_LOG="$T/sink.log" SINK_BODY_COPY="$T/sent.md" T_SINK_CWD="$T/sink.cwd"
-unset CLAUDE_CODE_SESSION_ID   # 펜스는 환경 변수를 읽지 않는다 — 있으면 그 사실을 가린다
+unset CLAUDE_CODE_SESSION_ID   # 펜스도 스크립트도 환경 변수를 읽지 않는다 — 있으면 그 사실을 가린다
 
 # run_fence <shell> [<session-id 채울 값>] — cwd 는 가짜 프로젝트의 하위 디렉토리. 결과는 RC · OUT · LAST.
 run_fence() {
@@ -88,6 +93,7 @@ qg: clean · 막는 지적 0 · 선택 1 · 차등 새 실패 0 · e2e pass · b
 qg: decoy-이 줄은 판정 절 밖이다
 EOF
   printf '## 한 줄 요약\n무엇이 바뀌나.\n' > "$T/proj/.claude/quality-gates/$SID/comment-head.md"
+  printf 'verdict: clean\nqg: clean · 막는 지적 0 · 선택 1 · 차등 새 실패 0 · e2e pass · bbbbbbb\n' > "$T/proj/.claude/quality-gates/$SID/verdict.out"
 }
 DIRTY="게시 안 함 — 커밋 안 된 변경이 있다(판정이 PR 의 커밋과 다르다 — 커밋·푸시 뒤 다시 /quality-gates:quality-pipeline)"
 STATUS_FAIL="게시 안 함 — 작업 트리 상태를 읽지 못했다(git status 실패)"
@@ -108,6 +114,7 @@ case_defect_run_publishes() {
   local sh="$1" dline="qg: defect · 막는 지적 1 · 선택 0 · 차등 새 실패 2 · e2e 안 함 · ddddddd"
   fresh_proj
   printf -- '---\n---\n\n# qg result\n\n## 판정\n\nverdict: defect\n%s\n\n## 고칠 목록\n\n### 막는 지적\n\n- IMPORTANT a.py:1 — x · 고칠 방법: y\n' "$dline" > "$R"
+  printf 'verdict: defect\n%s\n' "$dline" > "${R%/result.md}/verdict.out"
   SINK_LAST="posted: https://github.com/o/r/pull/7#issuecomment-11" run_fence "$sh"
   assert_eq "$RC" "0" "defect 게시($sh): rc 0"
   assert_eq "$(wc -l < "$SINK_LOG" | tr -d ' ')" "1" "defect 게시($sh): 막는 지적으로 끝난 실행도 sink 를 정확히 한 번 부른다"
@@ -236,11 +243,173 @@ posted: x" "notice_line_shown($sh): 확인 못함 줄 · 결과 줄(그 밖의 s
   assert_eq "$OUT" "posted: x" "notice_mid_line_not_shown($sh): 줄 가운데의 같은 글은 보이지 않는다(결과 줄 하나)"
 }
 
+# ── 게시 자리 기록(publish-at.txt) — 결과 파일에 쓴 게시만 남긴다. 어느 길로 끝나도 같다 ──────────────
+case_publish_at() {
+  local sh="$1" route line before size
+  AT_STATE() { [ -e "$(AT_FILE)" ] && echo 있음 || echo 없음; }
+  # publish_at_every_route — 범위 모드 · 게시 안 함 · 게시함 · 건너뜀 · 실패가 모두 자리를 적는다.
+  for route in range dirty posted skipped failed; do
+    fresh_proj; size="$(wc -c < "$R" | tr -d ' ')"
+    case "$route" in
+      range) : > "$T/proj/.claude/quality-gates/$SID/range-scope.txt"; line="$RANGE_LINE" ;;
+      dirty) echo dirty >> "$T/proj/app.txt"; line="$DIRTY" ;;
+      posted) line="posted: x" ;; skipped) line="skipped: no-pr" ;; failed) line="failed: no-origin" ;;
+    esac
+    SINK_LAST="$line" run_fence "$sh"
+    assert_eq "$LAST" "$line" "publish_at_every_route($sh · $route): 결과 줄"
+    assert_eq "$(cat "$(AT_FILE)" 2>/dev/null)" "$size $(printf '\n## 게시\n\n%s\n' "$line" | wc -c | tr -d ' ')" "publish_at_every_route($sh · $route): 자리 기록이 남는다"
+  done
+  [ ! -e "$T/proj/sub/.claude" ] && ok "subdir($sh): 하위 폴더에서 불러도 거기에 아무것도 만들지 않는다" || no "subdir($sh): 하위 폴더에 .claude 가 생겼다"
+
+  # publish_stale_at — 앞 실행의 publish-at.txt 가 남아 있고(준비 단계가 지우지 못했다) 자리가 맞지 않는다.
+  fresh_proj; printf '4321 87\n' > "$(AT_FILE)"; before="$(cksum < "$R")"
+  SINK_LAST="posted: x" run_fence "$sh"
+  assert_eq "$(cksum < "$R")" "$before" "publish_stale_at($sh): 남의 자리에 바꿔 쓰지 않는다"
+  assert_contains "$OUT" "게시 절 자리 기록이 결과 파일과 맞지 않는다" "publish_stale_at($sh): 있던 알림이 그대로 난다"
+  assert_eq "$(grep -c . "$SINK_LOG") $(printf '%s\n' "$OUT" | head -n 1)" "1 posted: x" "publish_stale_at($sh): 게시는 한 번 했고 그 결과 줄을 알림 앞에 보인다"
+  assert_eq "$(cat "$(AT_FILE)")" "4321 87" "publish_stale_at($sh): 맞지 않는 자리 기록을 고쳐 적지 않는다"
+
+  if [ "$(id -u)" = 0 ]; then
+    echo "  SKIP: result_unwritable (${sh}) — root 는 권한을 넘어 읽고 쓴다"
+    echo "  SKIP: session_folder_unreadable (${sh}) — root 는 권한을 넘어 읽고 쓴다"
+    return
+  fi
+  # result_unwritable — result.md 를 쓸 수 없다. 쓸 수 있게 된 뒤 다시 돌리면 남긴다.
+  fresh_proj; before="$(cksum < "$R")"; chmod 444 "$R"
+  SINK_LAST="posted: x" run_fence "$sh"
+  assert_eq "$(AT_STATE)" "없음" "result_unwritable($sh): 쓰지 못한 게시를 끝난 것으로 적지 않는다"
+  assert_eq "$LAST $(cksum < "$R")" "posted: x $before" "result_unwritable($sh): 결과 줄은 내고 결과 파일은 그대로다"
+  assert_contains "$(cat "$T/fence.err")" "result.md: Permission denied" "result_unwritable($sh): 쓰지 못한 파일과 까닭이 표준 오류에 있다"
+  chmod 644 "$R"
+  SINK_LAST="skipped: already-posted" run_fence "$sh"
+  assert_eq "$(AT_STATE) $(tail -n 1 "$R")" "있음 skipped: already-posted" "result_unwritable($sh): 쓸 수 있게 된 뒤 다시 돌리면 남긴다"
+
+  # session_folder_unreadable — 세션 폴더를 읽지 못하면 게시하지 않고 아무것도 적지 않는다.
+  fresh_proj; before="$(cksum < "$R")"; chmod 000 "${R%/result.md}"
+  SINK_LAST="posted: x" run_fence "$sh"
+  chmod 755 "${R%/result.md}"
+  assert_eq "$(cat "$SINK_LOG")$(AT_STATE)" "없음" "session_folder_unreadable($sh): sink 를 부르지 않고 자리도 적지 않는다"
+  assert_eq "$(cksum < "$R")" "$before" "session_folder_unreadable($sh): 결과 파일이 그대로다"
+}
+
+# ── 판정이 멈춘 뒤의 기록과 게시 — 앞서 나온 판정이 기록되거나 게시되지 않는다(설계 2 의 아홉째 예외) ──────────────
+case_stopped_verdict() {
+  local sh="$1" how d
+  call_verdict() { ( cd "$T/proj" && printf 'QG_ARGS_S %s\n' "$2" | bash "$PLUGIN_ROOT/scripts/run_verdict.sh" "$1" --session "$SID" ) >/dev/null 2>&1; }
+  call_record() { ( cd "$T/proj" && bash "$PLUGIN_ROOT/scripts/run_record.sh" --session "$SID" --synth "" 3</dev/null </dev/null ) >/dev/null 2>&1; }
+  for how in "trivia|깨진 줄|4" "trivi|범위 아님|2" "trivia|범위 아님|0"; do
+    fresh_proj; d="${R%/result.md}"; printf '# qg result\n' > "$R"
+    call_verdict trivia "범위 아님"; [ -s "$d/verdict.out" ] || no "stopped_verdict($sh): 첫 판정이 나오지 않았다"
+    call_verdict "${how%%|*}" "$(printf '%s' "$how" | cut -d'|' -f2)"
+    assert_eq "$?" "${how##*|}" "stopped_verdict($sh · $how): 다시 부른 판정의 종료 코드"
+    call_record
+    SINK_LAST="posted: x" run_fence "$sh"
+    if [ "${how##*|}" = 0 ]; then   # 양성 짝 — 멈추지 않으면 기록되고 게시된다
+      assert_eq "$LAST $(grep -c '^qg: ' "$SINK_BODY_COPY")" "posted: x 1" "stopped_verdict($sh): 판정이 나왔으면 게시한다"
+    else
+      assert_eq "$(awk '$0=="## 판정"{f=1;next} f&&/^## /{exit} f' "$R" | tr -d '\n')" "" "stopped_verdict($sh · $how): 기록의 판정 절이 비었다"
+      assert_eq "$LAST" "게시 안 함 — result.md 의 판정 줄이나 이해글이 없다" "stopped_verdict($sh · $how): 판정 줄이 없다며 게시하지 않는다"
+      assert_eq "$(cat "$SINK_LOG")" "" "stopped_verdict($sh · $how): sink 를 부르지 않는다"
+    fi
+  done
+}
+
+# ── 마지막 판정만 게시한다(설계 2 의 아홉째 예외) — result.md 의 판정 줄을 verdict.out 의 마지막 줄과 견준다. 두 파일은 진짜 스크립트로 만든다 ──
+case_last_verdict() {
+  local sh="$1" how d vl mode in
+  local L=qg-verdict-args: LAST_IS=" — result.md 의 판정 줄이 마지막 판정인지 확인할 수 없다"
+  local GONE="게시 안 함 — 세션 폴더에 verdict.out 이 없다(다시 부른 판정이 멈추면 지워진다)$LAST_IS"
+  local OTHER="게시 안 함 — result.md 의 판정 줄이 verdict.out 의 마지막 줄과 다르다(기록한 뒤 판정을 다시 불렀을 수 있다)"
+  verdict_in() { ( cd "$T/proj" && printf '%s\n' "$2" | bash "$PLUGIN_ROOT/scripts/run_verdict.sh" "$1" --session "$SID" ) >/dev/null 2>&1; }
+  record_all() { ( cd "$T/proj" && bash "$PLUGIN_ROOT/scripts/run_record.sh" --session "$SID" --synth "" 3</dev/null <<<"### 막는 지적" ) >/dev/null 2>&1; }
+  start_run() { fresh_proj; d="${R%/result.md}"; rm -f "$d/verdict.out"; printf '# qg result\n' > "$R"; }
+  # 정상 길 — 판정 → 기록 → 게시, 그리고 압축 뒤 게시만 다시 부르기
+  for how in final final-e2e trivia scope-empty stopped-then-good twice; do
+    start_run; mode="${how%-e2e}"; in="QG_ARGS_S 범위 아님"
+    case "$how" in final*) in="QG_ARGS_R $L --blocking 1 --optional 2 --defect
+QG_ARGS_RR 되올림 없음
+QG_ARGS_D $L --new-failures 0
+QG_ARGS_S 범위 아님
+QG_ARGS_E $L --e2e pass --e2e-overridden" ;; stopped-then-good|twice) mode=trivia ;; esac
+    case "$how" in
+      final-e2e) printf '### 걷기 1\n\n## 판정\nqg: 심은 줄\n' > "$d/e2e-record.md"; printf -- '- e2e: fail → pass — 사유\n' > "$d/e2e-flip.md" ;;
+      stopped-then-good) verdict_in trivia "QG_ARGS_S 깨진 줄" ;;
+      twice) verdict_in scope-empty "$in" ;;
+    esac
+    verdict_in "$mode" "$in"; record_all; vl="$(tail -n 1 "$d/verdict.out")"
+    assert_grep "$vl" '^qg: .* · [0-9a-f]{7,}$' "last_verdict($sh · $how): 판정이 나왔다"
+    SINK_LAST="posted: x" run_fence "$sh"
+    assert_eq "$LAST|$(grep -c . "$SINK_LOG")|$(tail -n 1 "$SINK_BODY_COPY")" "posted: x|1|$vl" "last_verdict($sh · $how): 마지막 판정을 한 번 게시한다"
+    SINK_LAST="skipped: already-posted" run_fence "$sh"
+    assert_eq "$OUT|$(grep -c . "$SINK_LOG")|$(grep -cx '## 게시' "$R")|$(tail -n 1 "$SINK_BODY_COPY")" "skipped: already-posted|1|1|$vl" "last_verdict($sh · $how): 게시만 다시 불러도 같은 판정으로 sink 를 부른다"
+  done
+  # 막는 쪽 — 기록한 뒤 마지막 판정이 달라졌거나 확인할 수 없다
+  for how in stopped stopped-rerecorded usage-stopped other-verdict other-commit other-line empty dir link unreadable; do
+    [ "$how" = unreadable ] && [ "$(id -u)" = 0 ] && { echo "  SKIP: last_verdict · ${how} (${sh}) — root 는 권한을 넘어 읽는다"; continue; }
+    start_run; in="QG_ARGS_S 범위 아님"; verdict_in trivia "$in"; record_all
+    case "$how" in
+      stopped) verdict_in trivia "QG_ARGS_S 깨진 줄"; vl="$GONE" ;;
+      stopped-rerecorded) verdict_in trivia "QG_ARGS_S 깨진 줄"; record_all; vl="$GONE" ;;
+      usage-stopped) verdict_in trivi "$in"; vl="$GONE" ;;
+      other-verdict) verdict_in scope-empty "$in"; vl="$OTHER" ;;
+      other-commit) gp commit -q --allow-empty -m next; verdict_in trivia "$in"; vl="$OTHER" ;;   # 커밋만 다르고 나머지는 같은 판정
+      other-line) printf '\n' >> "$d/verdict.out"; vl="$OTHER" ;;
+      empty) : > "$d/verdict.out"; vl="게시 안 함 — verdict.out 이 비었다$LAST_IS" ;;
+      dir) rm -f "$d/verdict.out"; mkdir "$d/verdict.out"; vl="게시 안 함 — verdict.out 을 읽지 못했다$LAST_IS" ;;
+      link) rm -f "$d/verdict.out"; ln -s nowhere "$d/verdict.out"; vl="게시 안 함 — verdict.out 을 읽지 못했다$LAST_IS" ;;
+      unreadable) chmod 000 "$d/verdict.out"; vl="게시 안 함 — verdict.out 을 읽지 못했다$LAST_IS" ;;
+    esac
+    SINK_LAST="posted: x" run_fence "$sh"
+    assert_eq "$(cat "$SINK_LOG")" "" "last_verdict($sh · $how): sink 를 부르지 않는다"
+    assert_eq "$RC $OUT" "0 $vl" "last_verdict($sh · $how): 까닭을 사실대로 댄 한 줄"
+    assert_eq "$(grep -cx '## 게시' "$R") $(tail -n 1 "$R")" "1 $vl" "last_verdict($sh · $how): 게시 절에 같은 줄을 남긴다"
+  done
+}
+
+# ── 앞 실행의 글이나 결과를 쓰지 않는다(설계 2 의 열째 예외) — 게시할 글이나 결과 파일을 새로 쓰지 못하면 게시하지 않는다 ──
+case_fresh_files() {
+  local sh="$1" what d want
+  local NOT_FRESH="게시 안 함 — 게시할 글(comment.md)을 세션 폴더에 새로 쓰지 못했다"
+  local NOT_WHOLE="게시 안 함 — 게시할 글을 온전히 만들지 못했다(이해글을 읽지 못했거나 글을 다 쓰지 못했다)"
+  local NO_ROOM="게시 안 함 — 게시 결과를 받을 파일(publish.out · publish.err)을 세션 폴더에 새로 쓰지 못했다"
+  # 양성 짝 — 앞 실행의 파일이 있어도 쓸 수 있으면 새로 써서 게시한다
+  fresh_proj; d="${R%/result.md}"
+  printf 'OLD\n' > "$d/comment.md"; printf 'posted: OLD\n' > "$d/publish.out"; printf 'OLD\n' > "$d/publish.err"
+  SINK_LAST="posted: x" run_fence "$sh"
+  assert_eq "$OUT $(grep -c OLD "$SINK_BODY_COPY" "$d/publish.out" "$d/publish.err" | sed 's/.*://' | tr -d '\n')" "posted: x 000" "fresh_files($sh): 앞 실행의 글을 새로 쓴다"
+  for what in comment-dir comment-444 head-000 out-dir out-444 err-dir err-444; do
+    case "$what" in *-444|*-000) if [ "$(id -u)" = 0 ]; then echo "  SKIP: fresh_files · ${what} (${sh}) — root 는 권한을 넘어 읽고 쓴다"; continue; fi ;; esac
+    fresh_proj; d="${R%/result.md}"
+    case "$what" in
+      comment-dir) mkdir "$d/comment.md"; want="$NOT_FRESH" ;;
+      comment-444) printf 'OLD 글\n' > "$d/comment.md"; chmod 444 "$d/comment.md"; want="$NOT_FRESH" ;;
+      head-000) chmod 000 "$d/comment-head.md"; want="$NOT_WHOLE" ;;
+      out-dir) mkdir "$d/publish.out"; want="$NO_ROOM" ;;
+      out-444) printf 'posted: OLD\n' > "$d/publish.out"; chmod 444 "$d/publish.out"; want="$NO_ROOM" ;;
+      err-dir) mkdir "$d/publish.err"; want="$NO_ROOM" ;;
+      err-444) printf 'OLD 오류\n' > "$d/publish.err"; chmod 444 "$d/publish.err"; want="$NO_ROOM" ;;
+    esac
+    SINK_LAST="posted: x" run_fence "$sh"
+    assert_eq "$(cat "$SINK_LOG")" "" "fresh_files($sh · $what): sink 를 부르지 않는다"
+    assert_eq "$RC $OUT" "0 $want" "fresh_files($sh · $what): 까닭을 댄 한 줄이고 앞 실행의 결과가 아니다"
+    assert_not_contains "$(cat "$T/fence.err")" "OLD" "fresh_files($sh · $what): 앞 실행의 글을 오류로도 내지 않는다"
+    assert_not_contains "$(cat "$R")" "OLD" "fresh_files($sh · $what): 결과 파일에 앞 실행의 글이 없다"
+    assert_eq "$(grep -cx '## 게시' "$R") $(tail -n 1 "$R")" "1 $want" "fresh_files($sh · $what): 게시 절에 같은 줄을 남긴다"
+    assert_contains "$(cat "$T/fence.err")" "/$SID/" "fresh_files($sh · $what): 쓰거나 읽지 못한 파일이 표준 오류에 있다"
+  done
+  # 파일은 열리지만 다 쓰지 못한다(디스크가 찬 것처럼 — 파일 크기를 1024 바이트로 묶는다) — 잘린 글을 게시하지 않는다
+  fresh_proj; : > "$SINK_LOG"; head -c 5000 /dev/zero | tr '\0' 'x' >> "${R%/result.md}/comment-head.md"
+  OUT="$(trap '' XFSZ; ulimit -f 1; cd "$T/proj" && SINK_LAST="posted: x" bash "$FAKE/scripts/run_publish.sh" --session "$SID" 2>/dev/null)"
+  assert_eq "$OUT$(cat "$SINK_LOG")" "$NOT_WHOLE" "fresh_files($sh · 다 쓰지 못함): sink 를 부르지 않고 까닭을 댄다"
+  assert_eq "$([ -s "${R%/result.md}/comment.md" ] && tail -n 1 "$R")" "$NOT_WHOLE" "fresh_files($sh · 다 쓰지 못함): 글이 잘린 채 남았고(양성 짝) 게시 절에 같은 줄을 남긴다"
+}
+
 # ── refusal_sentence_absent · 생명주기 2 문장 ──────────────────────────────────────
-PUB_BODY="$(awk '/^## Publish$/{f=1;next} f&&/^## kill switch$/{exit} f' "$SKILL")"
-assert_not_contains "$(cat "$SKILL")" "이 실행은 이미 게시 단계를 돌았다" "refusal_sentence_absent: SKILL 에 거절 줄이 없다"
-assert_not_contains "$PUB_BODY" "한 번만 돈다" "refusal_sentence_absent: 게시 절에 「한 번만 돈다」 가 없다"
-assert_not_contains "$PUB_BODY" "다시 돌리면 펜스가 거절한다" "refusal_sentence_absent: 게시 절에 「다시 돌리면 펜스가 거절한다」 가 없다"
+PUB_BODY="$(awk '/^## Publish$/{f=1;next} f&&/^## /{exit} f' "$SKILL")"
+[ -n "$PUB_BODY" ] && ok "게시 절을 뽑았다" || no "게시 절이 비었다"
+assert_not_contains "$(cat "$SKILL"; printf '%s\n' "$MOVED_TEXT")" "이 실행은 이미 게시 단계를 돌았다" "refusal_sentence_absent: SKILL 에 거절 줄이 없다"
+assert_not_contains "$PUB_BODY$(cat "$PUBLISH")" "한 번만 돈다" "refusal_sentence_absent: 게시 절에 「한 번만 돈다」 가 없다"
+assert_not_contains "$PUB_BODY$(cat "$PUBLISH")" "다시 돌리면 펜스가 거절한다" "refusal_sentence_absent: 게시 절에 「다시 돌리면 펜스가 거절한다」 가 없다"
 assert_contains "$PUB_BODY" "다시 돌리면 펜스가 그 절을" "refusal_sentence_absent 양의 짝: 게시 절이 다시 돌리면 절을 바꿔 쓴다고 말한다"
 assert_contains "$PUB_BODY" "already-posted" "게시 절: skipped: 사유 목록에 already-posted"
 assert_contains "$PUB_BODY" "> [quality-gates] 이미 단 댓글을 확인하지 못했다(" "게시 절: 확인 못함 줄을 보인다고 말한다"
@@ -250,9 +419,9 @@ assert_contains "$LC2" '`## 게시` 는 하나뿐이다 — 다시 돌리면 펜
 assert_not_contains "$LC2" "이미 게시 단계를 돌았다" "생명주기 2: 옛 거절 줄이 없다"
 assert_contains "$LC2" "publish-at.txt" "생명주기 2: 게시 절 자리 파일을 밝힌다"
 
-# ── P2 산문 — 매 실행이 지우고 시작하는 파일의 산문 목록이 P2 의 `rm -f` 목록과 같은 이름을 모두 밝힌다 ──
+# ── P2 산문 — 매 실행이 지우고 시작하는 파일의 산문 목록이 run_start.sh 의 지우는 목록과 같은 이름을 모두 밝힌다 ──
 # (게시 절 자리 파일 publish-at.txt 가 `rm -f` 에만 있고 산문에 빠졌던 자리 — 목록에서 이름을 도출해 잰다.)
-P2RM="$(grep -m 1 '^rm -f "\$RD/differential.yaml"' "$SKILL")"
+P2RM="$(grep -m 1 '^  stale=("\$RD/differential.yaml"' "$PLUGIN_ROOT/scripts/run_start.sh")"
 P2PROSE="$(awk '/^Every run then starts without /{f=1} f&&/^`e2e-app.pgid` is kept\./{exit} f' "$SKILL" | tr '\n' ' ')"
 P2NAMES="$(printf '%s\n' "$P2RM" | grep -o '"\$RD/[^"]*"' | sed -e 's|^"\$RD/||' -e 's|"$||')"
 [ "$(printf '%s\n' "$P2NAMES" | grep -c .)" -ge 10 ] && ok "P2 산문: rm -f 목록에서 이름을 도출했다($(printf '%s\n' "$P2NAMES" | grep -c .)개)" \
@@ -415,12 +584,29 @@ for sh in $SHELLS; do
   assert_eq "$(grep -cx 'posted: x' "$R")" "0" "M2($sh): 첫 실행의 posted: x 는 결과 파일에 남지 않는다"
 
   case_rerun_cases "$sh"
+  case_publish_at "$sh"
+  case_stopped_verdict "$sh"
+  case_last_verdict "$sh"
+  case_fresh_files "$sh"
 
   for bad in "<session-id>" "" "../../../x" "short"; do
     fresh_proj
     SINK_LAST="posted: x" run_fence "$sh" "$bad"
-    [ "$RC" -ne 0 ] && ok "E1($sh): 세션 id '${bad}' 면 비0" || no "E1($sh): 세션 id '${bad}' 로 진행했다"
+    assert_eq "$RC $(cat "$T/fence.err")" "1 [quality-gates] 세션 id 가 패턴 밖이다 — 게시하지 않는다" "E1($sh): 세션 id '${bad}' 면 까닭을 대고 1"
     assert_eq "$(cat "$SINK_LOG")" "" "E1($sh): 세션 id '${bad}' 면 sink 를 부르지 않는다"
   done
 done
+
+# ── 게시 스크립트를 잘못 부르면 2 · git 밖이면 1 — 둘 다 sink 를 부르지 않는다 ──
+: > "$SINK_LOG"
+fresh_proj; before="$(cksum < "$R")"
+for args in "" "--session" "$SID" "--session $SID x" "--body-file $SID"; do
+  err="$(cd "$T/proj" && SINK_LAST="posted: x" bash "$FAKE/scripts/run_publish.sh" $args 2>&1)"; rc=$?
+  assert_eq "$rc $(cksum < "$R")$(cat "$SINK_LOG")" "2 $before" "사용법(「${args}」): 2 로 끝나고 아무것도 하지 않는다"
+  assert_contains "$err" "사용: run_publish.sh --session <id>" "사용법(「${args}」): 쓰는 법을 보인다"
+done
+mkdir -p "$T/nogit"
+err="$(cd "$T/nogit" && GIT_CEILING_DIRECTORIES="$T" bash "$FAKE/scripts/run_publish.sh" --session "$SID" 2>&1)"; rc=$?
+assert_eq "$rc $(ls -A "$T/nogit")" "1 " "git 밖: 1 로 끝나고 아무것도 만들지 않는다"
+assert_contains "$err" "[quality-gates] 리포 루트를 못 찾았다 — 게시하지 않는다" "git 밖: 까닭을 낸다"
 finish

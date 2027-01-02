@@ -1,6 +1,168 @@
 # e2e — 걷기 절차
 
-판단과 기록 규칙이다. 스크립트는 SKILL.md `## e2e` 절의 펜스로만 부른다.
+걷기의 차례(E0–E5)와 판단 · 기록 규칙이다. 스크립트는 「걷기의 차례」 의 펜스로만 부른다. 아래 펜스의
+`<session-id>` 는 이 세션의 id 로 바꿔 넣는다.
+
+- **시작에 필요한 것** — 판정과 고칠 목록을 알린 뒤다(`judgment.md` 의 Step 4.5). 이 변경의 diff 와 `intent:` 줄의 의도 출처를 읽을 수 있다. 범위 모드 · trivia 실행 · 걸러진 diff 가 빈 실행은 이 파일을 읽지 않는다.
+- **끝나는 조건** — e2e 칸과 「사람이 뒤집음」 을 정했고(6 절), 띄운 앱을 내렸고, 걸었으면 걷기를 기록했다(E5).
+- **다음 단계** — `finish.md`. 거기서 E6 을 돈 뒤 `## Final verdict` 로 간다. 들고 갈 값은 받은 값 모두와 e2e 칸, 「사람이 뒤집음」 이다. 쓰지 않고 넘기기만 하는 값은 본문의 `## Flow` 표 「들고 갈 값」 칸에 있다.
+
+**차례**
+
+- 걷기의 차례 — E0~E5
+- 1. 시나리오 만들기
+- 2. 질문
+- 3. 걷기 규칙
+- 4. 증거표
+- 5. 걷기 직후 게이트
+- 6. 게이트 결과 → e2e 칸
+- 7. 기록
+
+## 걷기의 차례 — E0~E5
+
+**e2e 걷기 (X3):** E1~E3 동안 리포 파일을 Edit · Write 하지 않고 git 으로 상태를 바꾸지 않는다. 걷다 본 버그는 고치지 않고 증거표에 관측으로 적는다. 그 관측은 result.md 의 `## e2e` 절에 남고, 고칠 목록(Step 4.5 가 지적과 차등 회귀로 만든다)에는 들지 않는다. 승인되지 않은 명령은 실행하지 않는다.
+
+**E0 — kill switch 와 남은 앱.** 질문 전에 앞 실행이 남긴 앱을 내리고 지문을 한 번 잰다.
+
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+D="${TOP}/.claude/quality-gates/<session-id>"
+"$QG/scripts/e2e-state.sh" stop --dir "$D"; echo "leftover-stop rc=$?"
+"$QG/scripts/e2e-state.sh" fingerprint --out "$D/e2e-gate.txt"; echo "e2e-gate rc=$?"
+```
+
+- `e2e-gate rc=3` — kill switch 다. `leftover-stop rc` 와 무관하게 질문을 띄우지 않고 e2e 칸을 `꺼짐(kill switch)` 로
+  두고 E6 을 돈 뒤 `## Final verdict` 로 간다. `leftover-stop rc=5` 였으면 그 `stop-failed:` 줄이나 stderr 사유도 그대로 공시한다.
+- `leftover-stop rc=5` (`e2e-gate rc=3` 이 아닐 때) — 앞 실행의 앱이 남았거나 그 기록을 읽지 못했다. `stop-failed:`
+  줄이나 stderr 사유를 그대로 공시하고, 질문을 띄우지 않고 e2e 칸을 `미확인` 으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
+- `e2e-gate rc=4` — 코드 상태를 잴 수 없어 걷기의 무효 판정을 할 수 없다. 질문을 띄우지 않고 stderr 사유를
+  공시한 뒤 e2e 칸을 `미확인` 으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
+- `e2e-gate rc=0` — 아래 1 · 2 절대로 시나리오를 만들고 질문(여러 선택)을 띄운다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 번호 순으로 하나씩
+  E1~E5 로 걷는다(5 절). 시나리오 없이 2 절대로 닫힌 답이거나(첫 질문에 「기타」 칸에만 글을 적은 답은 닫힌 답이 아니다 — 2 절대로 한 번 더 묻는다)
+  전부 `걸을 도구 없음` 이면 6 절이 정한 칸으로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다.
+
+**E1 — 부팅.** 고른 시나리오의 부팅 명령을 글자 그대로 파일에 적고, 지문을 잰 **뒤에만** 부팅한다. `&&` 가 그
+순서를 집행한다 — kill switch 가 켜져 있으면 지문이 exit 3 이고 부팅 명령은 실행되지 않는다. 펜스는 앞 걷기의
+증거표와 지문 파일을 먼저 지운다 — 이번 걷기가 쓰지 않은 증거가 판정안이 되지 않게 한다. 이 펜스를 부르는 Bash
+호출의 timeout 은 부팅 상한보다 길게 준다: 기본이면 150000 ms, `DEVBREW_QUALITY_GATES_E2E_BOOT_TIMEOUT` 이 있으면
+그 초 + 60 초.
+
+값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
+
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+D="${TOP}/.claude/quality-gates/<session-id>"
+rm -f "$D/e2e-evidence.tsv" "$D/e2e-after.txt" "$D/e2e-before.txt"
+cat > "$D/e2e-cmd.txt" <<'E2E_CMD_<8 hex>'
+<승인된 부팅 명령 — 한 줄, 글자 그대로>
+E2E_CMD_<8 hex>
+"$QG/scripts/e2e-state.sh" fingerprint --out "$D/e2e-before.txt" && "$QG/scripts/e2e-state.sh" boot --dir "$D" --cmd "$(cat "$D/e2e-cmd.txt")" <--ready-port <포트> 또는 --ready-log '<정규식>'>; echo "boot rc=$?"
+```
+
+분기는 rc 만이 아니라 출력 줄로 정한다. 지문이 낸 `sha256: <값>` 줄의 값은 이 대화 안에 들고 있다가 E3 의 `compare` 에
+그대로 넘긴다 — before 지문 파일은 리포 안에 있어 띄운 앱이 고쳐 쓸 수 있고, 리포 밖에 남는 것은 이 값뿐이다.
+
+- `ready: …` 줄 (`boot rc=0`) — E2 로 간다.
+- `boot-failed: …` 줄 (`boot rc=4`) — 걷지 않는다. 판정안은 `미확인(부팅 실패)` 이고 증거는 펜스가 보인 부팅 출력
+  끝부분이다. E3 의 `stop` 과 지문 비교는 건너뛰고 E4 로 간다.
+- 두 줄이 없고 `boot rc=3` — kill switch 가 켜졌다. e2e 칸을 `꺼짐(kill switch)` 로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다. 여러 시나리오면 E4 의 「여러 시나리오」 규칙대로 앞 걷기의 `fail` · `무효` · `미확인` 이 남는다.
+- 두 줄이 없고 `boot rc=5` — 부팅이 실패한 뒤 boot 자신의 정리(stop)도 실패했다. 띄운 앱이 남았을 수 있다. 펜스 출력과
+  `stop-failed:` 줄(있으면)을 그대로 공시하고, 남은 앱은 사람이 직접 내려야 한다고 알린다(기록 `e2e-app.pgid` 는 남는다).
+  판정안은 `미확인(부팅 실패)` 이고 E3 를 건너뛰고 E4 로 간다.
+- 두 줄이 없고 `boot rc` 가 그 밖의 0 아닌 값(2 · 4) — 지문이나 부팅 호출이 앱을 띄우기 전에 실패했다. stderr 사유를
+  공시한다. 고칠 수 있는 호출 오류(인자 · 남은 앱)면 고쳐 이 펜스를 한 번 더 돈다. 그 밖이거나 또 실패하면 판정안
+  `미확인(지문 · 부팅 호출 실패)` 로 E3 를 건너뛰고 E4 로 간다.
+
+**E1 (CLI 직접 실행).** CLI 표면이고 부팅 명령이 `없음(CLI 직접 실행)` 이면 위 펜스 대신 이 펜스로 지문만 잰다.
+CLI 걷기는 리뷰 대상 코드를 직접 실행한다 — 이 `before rc` 가 그 실행 앞의 유일한 코드 게이트다. 걷기에서는 질문에서
+승인된 CLI 명령 줄만 글자 그대로 실행한다. 그 밖에 리뷰 대상 코드를 실행하는 명령은 돌리지 않는다. 펜스는 위 펜스처럼
+앞 걷기의 증거표와 지문 파일을 먼저 지우고, 지문이 낸 `sha256: <값>` 도 위 펜스처럼 들고 있다가 E3 의 `compare` 에 넘긴다.
+
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+D="${TOP}/.claude/quality-gates/<session-id>"
+rm -f "$D/e2e-evidence.tsv" "$D/e2e-after.txt" "$D/e2e-before.txt"
+"$QG/scripts/e2e-state.sh" fingerprint --out "$D/e2e-before.txt"; echo "before rc=$?"
+```
+
+- `before rc=0` — E2 로 간다.
+- `before rc=3` — kill switch 다. CLI 명령을 하나도 실행하지 않고 e2e 칸을 `꺼짐(kill switch)` 로 두고 E6 을 돈 뒤 `## Final verdict` 로 간다. 여러 시나리오면 E4 의 「여러 시나리오」 규칙대로 앞 걷기의 `fail` · `무효` · `미확인` 이 남는다.
+- `before rc` 가 그 밖의 0 아닌 값 — 걷지 않는다. stderr 사유를 공시하고 판정안 `미확인(지문 실패)` 로 E3 를 건너뛰고 E4 로 간다.
+
+**E2 — 걷기.** 3 절의 규칙대로 걷고, 4 절의 증거표를 `$D/e2e-evidence.tsv` 에 쓴다(칸 사이는 탭).
+
+값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
+
+```bash
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+D="${TOP}/.claude/quality-gates/<session-id>"
+cat > "$D/e2e-evidence.tsv" <<'E2E_EVIDENCE_<8 hex>'
+기대 상태	판정	증거
+<기대 상태>	<충족|불충족|미확인>	<증거 원문 인용 또는 ->
+E2E_EVIDENCE_<8 hex>
+```
+
+**E3 — 내리고 다시 재기.** 걷기가 어떻게 끝났든(도중 오류 포함) 이 펜스를 돈다.
+
+```bash
+QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+D="${TOP}/.claude/quality-gates/<session-id>"
+"$QG/scripts/e2e-state.sh" stop --dir "$D"; echo "stop rc=$?"
+"$QG/scripts/e2e-state.sh" fingerprint --out "$D/e2e-after.txt"; echo "after rc=$?"
+"$QG/scripts/e2e-state.sh" compare --before-sha256 '<가장 최근 E1 의 sha256 값>' "$D/e2e-before.txt" "$D/e2e-after.txt"; echo "compare rc=$?"
+"$QG/scripts/e2e-state.sh" propose "$D/e2e-evidence.tsv"; echo "propose rc=$?"
+```
+
+- `stop rc=5` — 띄운 프로세스가 남았거나 그 기록을 읽지 못했다. `stop-failed:` 줄이나 stderr 사유를 그대로 공시하고 E5 의 걷기 기록에 적는다.
+- `after rc=3` — 걷는 사이 kill switch 가 켜졌다. e2e 칸을 `꺼짐(kill switch)` 로 두고 E5 로 기록하고 E6 을 돈 뒤 `## Final verdict` 로 간다. 여러 시나리오면 E4 의 「여러 시나리오」 규칙대로 앞 걷기의 `fail` · `무효` · `미확인` 이 남는다.
+- E1 의 `sha256:` 값이 없으면 `compare` 줄을 빼고 돌리고 판정안은 `미확인(걷기 뒤 지문 실패)` 이다.
+- 그 밖의 판정안은 이 순서로 정한다: `compare` 의 마지막 줄이 `changed: <N>` 이면 `무효(코드 변경)` · `after rc` 가 0 이
+  아니거나 `compare rc` 가 0 · 1 밖이거나 `compare rc=1` 인데 마지막 줄이 `changed: <N>` 가 아니면 `미확인(걷기 뒤 지문 실패)` · `propose rc=4` 면 증거표를 고쳐 `propose` 만 다시
+  돌리고, 또 4 면 `미확인` · 나머지는 `proposal:` 줄의 값.
+
+**E4 — 걷기 직후 게이트.** 증거표와 판정안을 보이고 5 절의 게이트를 띄운다. 결과는 6 절의 표로
+e2e 칸과 「사람이 뒤집음」을 정한다. 어느 결과든 E5 로 기록한 뒤 다음으로 간다.
+
+- **다시 걷기** (pass · fail · 미확인 행) — 시나리오가 쓴 E1 펜스(부팅 펜스, CLI 직접 실행이면 E1 (CLI 직접 실행) 펜스)부터
+  같은 명령으로 다시 돈다.
+- **fail 로 둔다** (fail 행) — E6 을 돈 뒤 `## Final verdict` 로 간다. e2e 칸은 `fail` 이다.
+- **무효로 남긴다** (무효 행) — E6 을 돈 뒤 `## Final verdict` 로 간다. e2e 칸은 `무효` 이다.
+  바뀐 경로에 소스 파일이 있어 선택지가 이것 하나만 남으면 질문 창을 띄우지 않는다. 걷는 사이 소스 파일이 바뀌어 이 걷기를 무효로 남긴다는 것과 바뀐 경로(많으면 처음 몇 개와 수)를 알리고 고른 것과 같은 길로 간다.
+  E5 걷기 기록의 게이트 선택에는 `질문 없이 무효 — 소스 파일이 바뀜` 을 적는다. 「사람이 뒤집음」 으로 적지 않는다.
+- **여러 시나리오** — 게이트 결과마다 5 절 첫머리의 규칙으로 다음 시나리오 · 끝을 정한다: 「fail 로 둔다」 · 「무효로 남긴다」면
+  남은 시나리오를 걷지 않고 끝낸다. 「다시 걷기」면 같은 시나리오를 다시 걷는다. 그 밖이면 다음 시나리오의 E1 펜스로 간다. e2e 칸과 「사람이 뒤집음」은 6 절 끝(가장 나쁜 결과)이 정한다.
+  E1 · E3 의 kill switch 갈래(exit 3)도 이때는 칸을 바로 `꺼짐(kill switch)` 로 두지 않는다 — 이 차례에 이미 걸은 걷기가 `fail` · `무효` · `미확인` 이면 칸은 그것이다(6 절 끝).
+
+**E5 — 기록.** 7 절대로 걷기마다 세션 폴더의 `e2e-record.md` 에 덧붙인다.
+
+값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
+
+```bash
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+D="${TOP}/.claude/quality-gates/<session-id>"
+cat >> "$D/e2e-record.md" <<'E2E_RECORD_<8 hex>'
+### 걷기 <n>
+
+<시나리오(번호 · 표면 · 부팅 명령 · 명령 출처 · 준비 신호) · 증거표 원문 · 판정안 · 게이트 선택 · stop-failed 줄(있으면)>
+
+E2E_RECORD_<8 hex>
+```
+
+뒤집었으면 `e2e-flip.md` 에 한 줄을 덧붙인다.
+
+값 받기 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qg_nonce.py" hex` 를 먼저 돌려 나온 8자를 아래 `<8 hex>` 두 자리에 넣는다.
+
+```bash
+TOP="$(git rev-parse --show-toplevel)" || { echo "[quality-gates] git 리포 밖이다 — /quality-gates:quality-pipeline 은 git 리포 안에서만 돈다. 멈춘다." >&2; exit 1; }
+D="${TOP}/.claude/quality-gates/<session-id>"
+cat >> "$D/e2e-flip.md" <<'E2E_FLIP_<8 hex>'
+- e2e: <판정안> → <결과> — <사람의 한 줄 사유>
+E2E_FLIP_<8 hex>
+```
 
 ## 1. 시나리오 만들기
 
@@ -41,7 +203,6 @@ diff 와 의도 출처(`intent:` 줄의 출처)를 읽고, 이 변경이 바꾼 
 - 시나리오 선택지의 `label` 은 `시나리오 <n> — <표면> <한 줄 요약>`, `description` 은 부팅 명령 글자 그대로 ·
   명령 출처 · 기대 상태 수 · 「고르면 이 명령을 이 컴퓨터에서 실행하는 것을 승인한다」 를 담는다.
 - CLI 직접 실행 시나리오의 `description` 은 부팅 명령 자리에 실행할 CLI 명령 줄을 전부 글자 그대로 담는다. 고르면 그 줄들만 실행을 승인한다.
-- 부팅 명령은 글자 그대로 둔다.
 - 시나리오를 하나 이상 고르면 고른 시나리오만 걷는다 — 「안 한다」 · 「걸을 것 없음」을 함께 골랐어도 그렇다.
   시나리오를 고르지 않았으면 고른 다른 선택지로 닫는다. 「안 한다」와 「걸을 것 없음」을 둘 다 골랐으면 `안 한다` 로 닫는다.
 - 「기타」 칸 글은 고른 시나리오를 바꾸지 않는다. 시나리오를 하나 이상 골랐으면 고른 시나리오를 보인 명령 그대로 걷고, 「기타」 칸 글은 7 절의 기록에 메모로 적는다 — 이 실행에서 명령을 바꾸거나 더하지 않는다.
@@ -91,7 +252,7 @@ diff 와 의도 출처(`intent:` 줄의 출처)를 읽고, 이 변경이 바꾼 
 
 ## 5. 걷기 직후 게이트
 
-고른 시나리오를 번호 순으로 하나씩 걷는다 — 시나리오마다 SKILL 의 E1~E5 를 돌고 걷기마다 게이트를 띄운다(선택지가 하나면 알림만). 게이트
+고른 시나리오를 번호 순으로 하나씩 걷는다 — 시나리오마다 위 E1~E5 를 돌고 걷기마다 게이트를 띄운다(선택지가 하나면 알림만). 게이트
 결과가 다음 걸음을 정한다.
 - fail 로 둔다 · 무효로 남긴다 · kill switch(exit 3) — 남은 시나리오를 걷지 않고 끝낸다. 걷지 않은 시나리오는 7 절의
   기록에 `걷지 않음` 으로 적는다.
@@ -108,13 +269,13 @@ diff 와 의도 출처(`intent:` 줄의 출처)를 읽고, 이 변경이 바꾼 
 | 무효(코드 변경) | 무효로 남긴다 / 바뀐 경로가 앱 실행 산출물임을 확인하고 판정안 유지 |
 
 - `다시 걷기` 는 코드 상태가 그대로인 판정안(pass · fail · 미확인)에만 있다. 같은 시나리오 · 같은
-  명령으로 SKILL.md 의 걷기 펜스부터 다시 돈다. `미확인(걷기 뒤 지문 실패)` 에는 넣지 않는다 — 걷는 사이 코드가
+  명령으로 위 E1 의 펜스부터 다시 돈다. `미확인(걷기 뒤 지문 실패)` 에는 넣지 않는다 — 걷는 사이 코드가
   바뀌었는지 모른다.
 - `바뀐 경로가 앱 실행 산출물임을 확인하고 판정안 유지` 는 앱이 부팅 · 실행 중에 스스로 쓰는 파일(lockfile 갱신 ·
   로컬 DB · 로그 · 생성물)만 바뀐 경우를 위한 것이다. 바뀐 경로 중 소스 파일이 하나라도 있으면 이 선택지를 넣지
   않는다. 고르면 `propose` 의 판정안이 무효를 대신하고, 그 판정안의 행으로 이 게이트를 한 번 더 띄운다. 이 선택은
   「사람이 뒤집음」으로 기록한다.
-  이 선택 뒤에는 추적 파일(예: lockfile)이 바뀐 채 남을 수 있다. 그러면 `## Publish` 는 「커밋 안 된 변경이 있다」로
+  이 선택 뒤에는 추적 파일(예: lockfile)이 바뀐 채 남을 수 있다. 그러면 `finish.md` 의 `## Publish` 는 「커밋 안 된 변경이 있다」로
   게시하지 않는다 — 판정이 본 코드가 PR 의 커밋과 달라서이고, 맞는 동작이다.
 - 바뀐 경로에 소스 파일이 있어 무효 행의 선택지가 `무효로 남긴다` 하나만 남으면 질문 창을 띄우지 않는다. 증거표와
   판정안을 보이고, 걷는 사이 소스 파일이 바뀌었다는 것과 그 경로(많으면 처음 몇 개와 수), 이 걷기는 무효로 남긴다는 것을
@@ -122,7 +283,6 @@ diff 와 의도 출처(`intent:` 줄의 출처)를 읽고, 이 변경이 바꾼 
   7 절 걷기 기록의 게이트 선택에는 `질문 없이 무효 — 소스 파일이 바뀜` 을 적는다. 「사람이 뒤집음」 으로 적지 않는다.
 - 뒤집기(`fail 로 뒤집기` · `pass 로 뒤집기` · 산출물 확인)는 사람에게 사유를 받는다. 「기타」 칸의 글을 그
   사유로 쓰고, 비어 있으면 사유를 한 번 더 묻는다.
-- 게이트는 걷기마다 띄운다. 다시 걸을 때도 띄운다. 선택지가 하나만 남은 무효 걷기는 질문 창 없이 알림만 보인다(위 불릿).
 
 ## 6. 게이트 결과 → e2e 칸
 
@@ -151,5 +311,5 @@ kill switch(exit 3)로 끝났으면 그때까지 이 차례에 걸은 걷기와 
 걷기마다 세션 폴더의 `e2e-record.md` 에 `### 걷기 <n>` 소제목을 두고 시나리오(번호 · 표면 · 부팅 명령 · 명령 출처 ·
 준비 신호) · 증거표 원문 · 판정안 · 게이트 선택을 덧붙인다. 뒤집었으면 `e2e-flip.md` 에
 `- e2e: <판정안> → <결과> — <사람의 한 줄 사유>` 한 줄을 덧붙인다. 걷는 동안 `result.md` 에는 쓰지 않는다 —
-`## Final verdict` 의 기록 펜스가 두 파일을 로컬 결과(`result.md`)의 `## 차등 테스트` 뒤 `## e2e` · `## 뒤집기` 절로
+`finish.md` 의 기록 펜스가 두 파일을 로컬 결과(`result.md`)의 `## 차등 테스트` 뒤 `## e2e` · `## 뒤집기` 절로
 옮긴다.

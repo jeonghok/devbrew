@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/skills/*.md plugins/quality-gates/skills/*/references/*.md plugins/quality-gates/references/*.md
+# guards: plugins/quality-gates/skills/*.md plugins/quality-gates/skills/*/references/*.md plugins/quality-gates/references/*.md plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh
 # test_heredoc_nonce.sh — qg 본문 · reference 의 here-doc 끝 표지는 스크립트가 낸 값을 쓴다(설계 §3 · AC9).
 #
 # 코퍼스는 열거하지 않고 git ls-files 로 도출한다. 케이스:
@@ -17,7 +17,8 @@ REPO="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
 CORPUS="$(git -C "$REPO" ls-files 'plugins/quality-gates/skills/*.md' \
   'plugins/quality-gates/skills/*/references/*.md' 'plugins/quality-gates/references/*.md')"
 # test_guards_coverage_bidirectional.sh 가 읽는다 — 이 락이 여는 파일(리포 상대)을 낸다.
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$CORPUS"; exit 0; }
+. "$SCRIPT_DIR/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "$CORPUS"; moved_scripts; exit 0; }
 . "$REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; trap 'rm -rf "$T"' EXIT
@@ -115,9 +116,10 @@ case_corpus_derived() {
   local n
   n="$(printf '%s\n' "$CORPUS" | grep -c .)"
   [ "$n" -gt 0 ] && ok "코퍼스를 git ls-files 로 도출했다(${n}개 파일)" || no "코퍼스가 비었다 — 공허하게 통과하지 않는다"
-  assert_contains "$CORPUS" "plugins/quality-gates/skills/quality-pipeline/SKILL.md" "코퍼스에 quality-pipeline 본문이 있다"
-  assert_contains "$CORPUS" "plugins/quality-gates/skills/quality-pipeline/references/differential-test.md" \
-    "코퍼스에 차등 테스트 reference 가 있다"
+  local p
+  for p in $(reconstruct_sources); do
+    grep -qxF -- "$p" <<< "$CORPUS" && ok "코퍼스에 $p 가 있다" || no "코퍼스에 $p 가 없다"
+  done
 }
 
 OUT_REAL="$(check "$REPO")"
@@ -154,6 +156,9 @@ case_model_picks_phrase_absent() {
   else no "model_picks_phrase_absent — 「고른 16진수」 가 $(grep -c . <<< "$bad")곳 남았다"
     sed 's/^/      /' <<< "$bad"
   fi
+  # 펜스에서 옮긴 스크립트의 here-doc 은 모델이 쓰지 않아 끝 표지 규칙에서 빼지만, 이 문장은 거기에도 없어야 한다
+  local sh_text; sh_text="$(moved_text)" || no "펜스에서 옮긴 스크립트를 읽지 못했다"
+  assert_not_contains "$sh_text" '고른 16진수' "model_picks_phrase_absent — 옮긴 스크립트에도 「고른 16진수」 문장이 없다"
 }
 
 # ── 변이: 임시 사본에서 검사기가 각 변이를 잡는지 본다(손대지 않은 사본이 양성 대조).
@@ -161,7 +166,7 @@ copy_corpus() {   # copy_corpus <대상 루트>
   local f
   for f in $CORPUS; do mkdir -p "$1/$(dirname "$f")"; cp "$REPO/$f" "$1/$f"; done
 }
-SK="plugins/quality-gates/skills/quality-pipeline/SKILL.md"
+SK="plugins/quality-gates/skills/quality-pipeline/references/finish.md"   # QG_FIX_LIST 의 자리
 DT="plugins/quality-gates/skills/quality-pipeline/references/differential-test.md"
 
 cat > "$T/mutate.py" <<'PY'
@@ -232,7 +237,7 @@ case_mutations() {
   expect_red "$(mutate invert "$SK")" fixed "변이(반전) — QG_FIX_LIST 끝 표지를 고정 이름으로"
   # 삭제 — 값 받는 줄 지우기(차등 테스트 reference 의 것)
   expect_red "$(mutate delete "$DT")" noval "변이(삭제) — 값 받는 줄을 지운다"
-  expect_red "$(mutate delete_one "$SK")" noval "변이(삭제) — 본문의 마지막 값 받는 줄 하나만 지운다"
+  expect_red "$(mutate delete_one "$SK")" noval "변이(삭제) — 마무리 파일의 마지막 값 받는 줄 하나만 지운다"
   # 추가 — 모델이 고른다는 문장 더하기
   expect_red "$(mutate add "$DT")" phrase "변이(추가) — 「새로 고른 16진수」 문장을 더한다"
   # 형태 — 큰따옴표 꼴(고정 이름) · 큰따옴표 꼴(값 자리는 그대로) · 따옴표 없음

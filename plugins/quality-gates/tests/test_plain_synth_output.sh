@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/setup-qg.sh plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/tests/lib/recritic_fixture.sh
+# guards: plugins/quality-gates/scripts/synthesize_findings.py plugins/quality-gates/scripts/setup-qg.sh plugins/quality-gates/scripts/run_*.sh plugins/quality-gates/scripts/review_slots.sh plugins/quality-gates/scripts/reviewer_models.sh plugins/quality-gates/scripts/differential_axis.sh plugins/quality-gates/skills/quality-pipeline/SKILL.md plugins/quality-gates/skills/quality-pipeline/references/*.md plugins/quality-gates/references/e2e.md plugins/quality-gates/references/codex-review.md plugins/quality-gates/tests/lib/recritic_fixture.sh
 #
 # 쉬운 말 출력 설계 Goal 2 · AC5 · AC6 (계획 R1 · R2 · R8 · R10 · R12 · R16) — 합성기와 시작 배너의 첫 줄이
 # 상태 문장이고 0 인 정상 집계가 없다. 판단에 필요한 0(처분 줄)과 기계가 읽는 줄(**Findings:** ·
@@ -8,24 +8,28 @@
 set -u
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "$PLUGIN_ROOT/../.." && pwd)"
-# 본문이 여는 파일(리포 상대). 본문의 경로 변수와 --emit-scanned 가 이 배열 하나를 쓴다 — 새 파일은 여기에 더하고 위 guards 선언에도 적는다.
+# 본문이 여는 파일(리포 상대). 본문의 경로 변수와 --emit-scanned 가 이 배열을 쓴다 — 새 파일은 여기에 더하고 위 guards 선언에도 적는다. 단계 파일의 목록은 되붙이는 헬퍼가 낸다.
 Q="plugins/quality-gates"
 SCANNED=(
   "$Q/scripts/synthesize_findings.py"
   "$Q/scripts/setup-qg.sh"
   "$Q/skills/quality-pipeline/SKILL.md"
   "$Q/tests/lib/recritic_fixture.sh"
+  "$Q/scripts/run_record.sh"
 )
-[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; exit 0; }
+. "$PLUGIN_ROOT/tests/lib/reconstruct-skill.sh"
+[ "${1:-}" = "--emit-scanned" ] && { printf '%s\n' "${SCANNED[@]}"; reconstruct_sources | grep -v '/SKILL\.md$'; moved_scripts | grep -v '/run_record\.sh$'; exit 0; }
 . "$REPO_ROOT/shared/tests/assert.sh"
 SYNTH="$REPO_ROOT/${SCANNED[0]}"
 SETUP="$REPO_ROOT/${SCANNED[1]}"
-SKILL="$REPO_ROOT/${SCANNED[2]}"
 . "$REPO_ROOT/${SCANNED[3]}"
+RECORD="$REPO_ROOT/${SCANNED[4]}"
 export PYTHONDONTWRITEBYTECODE=1
 unset CLAUDE_CODE_SESSION_ID
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 trap 'rm -rf "$T"' EXIT
+SKILL="$(TMPDIR="$T" reconstruct_skill_md "$REPO_ROOT/${SCANNED[2]}")" || { echo "FAIL: 본문과 단계 파일을 되붙이지 못했다 — 아래 확인이 공허하다"; exit 1; }
+MOVED_TEXT="$(moved_text)" || { echo "FAIL: 펜스에서 옮긴 스크립트를 읽지 못했다 — 아래 확인이 공허하다"; exit 1; }
 first() { printf '%s\n' "$1" | head -1; }
 
 # ① 발견 0 (재비판 경로 — 실제 실행과 같은 모양)
@@ -126,21 +130,21 @@ out="$(rf_synth "$T/one" --emit-verdict)"
 assert_not_contains "$out" "아래는 이 판정" "AC5: 블록이 없으면 블록을 가리키는 줄도 없다"
 assert_grep "$out" '^verdict: defect$' "AC5: 블록 없는 실행도 판정 줄은 있다(양성 짝)"
 
-# ⑥ 합성기 표를 읽는 SKILL 자리 — 머리 글자와 고칠 방법 목록 이름이 합성기와 같다(한쪽만 바뀌면 조용히 빈 「지적」 절)
+# ⑥ 합성기 표를 읽는 자리(기록 스크립트 · SKILL) — 머리 글자와 고칠 방법 목록 이름이 합성기와 같다(한쪽만 바뀌면 조용히 빈 「지적」 절)
 out="$(rf_synth "$T/one")"
 # 「지적」 절을 쓰는 줄에서만 뽑는다 — 같은 블록의 「낮춘 지적」 줄도 `grep -q … "$SYN"` 꼴이다
 # (그 줄의 앵커 일치는 test_lowered_gate_wiring.sh 가 실제 합성기 출력으로 잰다).
-JL="$(grep -F "printf '\n## 지적\n\n'" "$SKILL")"
+JL="$(grep -F "printf '\n## 지적\n\n'" "$RECORD")"
 anchor="$(printf '%s\n' "$JL" | sed -n "s/.*grep -q '\([^']*\)' \"\$SYN\".*/\1/p")"
-assert_eq "$(printf '%s\n' "$anchor" | grep -c .)" "1" "SKILL Final verdict 의 지적 표 앵커를 하나 찾았다"
-assert_eq "${anchor}" "^| 심각도 |" "SKILL 의 지적 표 앵커가 한국어 머리다"
+assert_eq "$(printf '%s\n' "$anchor" | grep -c .)" "1" "기록 스크립트의 지적 표 앵커를 하나 찾았다"
+assert_eq "${anchor}" "^| 심각도 |" "기록 스크립트의 지적 표 앵커가 한국어 머리다"
 sedpat="$(printf '%s\n' "$JL" | sed -n "s/.*then sed -n '\/\([^/]*\)\/,\/^\$\/p' \"\$SYN\".*/\1/p")"
-assert_eq "${sedpat}" "${anchor}" "SKILL 의 sed 범위 시작이 grep 앵커와 같은 글자다(한쪽만 바뀌면 빈 절)"
+assert_eq "${sedpat}" "${anchor}" "기록 스크립트의 sed 범위 시작이 grep 앵커와 같은 글자다(한쪽만 바뀌면 빈 절)"
 rng="$(printf '%s\n' "$out" | sed -n "/${anchor}/,/^\$/p")"
 assert_grep "$rng" '^\| CRITICAL \| app\.py:3 \| SQL 을 문자열로 만든다 \| security-reviewer \|$' "그 앵커로 자른 범위에 지적 행이 든다(result.md 의 「지적」 절이 비지 않는다)"
-assert_not_contains "$(sed -n "/grep -q '^| /p" "$SKILL")" "Sev |" "SKILL 에 옛 영어 표 앵커가 없다"
+assert_not_contains "$(cat "$SKILL" - <<< "$MOVED_TEXT" | sed -n "/grep -q '^| /p")" "Sev |" "SKILL 과 옮긴 스크립트에 옛 영어 표 앵커가 없다"
 fixes="$(sed -n 's/.*<\(\*\*[^*]*\*\*\) 목록의 같은 #k 줄의 글>.*/\1/p' "$SKILL")"
-assert_eq "${fixes}" "**고칠 방법:**" "SKILL Step 4.5 고칠 목록이 고칠 방법 목록을 합성기와 같은 글자로 부른다"
+assert_eq "${fixes}" "**고칠 방법:**" "judgment.md Step 4.5 고칠 목록이 고칠 방법 목록을 합성기와 같은 글자로 부른다"
 assert_grep "$out" "^$(printf '%s' "$fixes" | sed 's/\*/\\*/g')\$" "합성기가 SKILL 이 부르는 그 글자를 낸다"
 
 # ⑦ 시작 배너 — 첫 줄이 상태 문장이고 과정 나열이 없다
