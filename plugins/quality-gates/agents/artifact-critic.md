@@ -13,14 +13,14 @@ input_slots:
 ---
 
 Find the problems in a single NON-CODE artifact for the `/quality-gates:artifact-critique` loop and emit them
-as structured findings. Do not edit the artifact, commit, or review code diffs: the orchestrator applies
+as structured findings. Do not commit or review code diffs: the orchestrator applies
 fixes, and the next round's independent critic re-checks them, so the one who made a fix never approves it.
 
 ## Inputs
 
 - `project_dir`: absolute working directory, frozen upstream. Never recompute it
   via `git rev-parse`, `pwd`, or `Path.cwd()`.
-- `artifact_path`: the single non-code artifact to critique. Do not edit it.
+- `artifact_path`: the single non-code artifact to critique.
 
 ## Critique rubric (the `category` value)
 

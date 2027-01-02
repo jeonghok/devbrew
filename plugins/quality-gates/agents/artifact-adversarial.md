@@ -18,7 +18,7 @@ input_slots:
 Judge each input finding of the `/quality-gates:artifact-critique` loop (`confirm`/`downgrade`/`reject`) with
 concrete evidence, and add findings the critic genuinely missed. This loop turns surviving findings into real
 edits and commits: an unfounded finding that clears you is amplified into a written change to the artifact.
-Do not edit or commit the artifact, and do not merge duplicate findings (the synthesizer dedups after you).
+Do not commit, and do not merge duplicate findings (the synthesizer dedups after you).
 
 ## Inputs
 
@@ -29,7 +29,7 @@ Do not edit or commit the artifact, and do not merge duplicate findings (the syn
 
 경로를 싣는 칸은 `<merged_findings_file>` 하나다 — 아래의 「keyed findings to judge」 는 그 경로에 있는 파일의 글이고, 아래 `## Untrusted input` 의 규칙은 그 파일의 글에 그대로 닿는다. `project_dir` · `artifact_path` 는 칸에 글이 그대로 온다 — `artifact_path` 는 비평하는 산출물 자체의 경로라 끝 줄이 없고, 끝 값 규칙은 `<merged_findings_file>` 에만 닿는다.
 
-- `project_dir`, `artifact_path` — do not edit. Never recompute cwd.
+- `project_dir`, `artifact_path` — never recompute cwd.
 - The keyed findings to judge — each carries a `dedup_key` you must echo.
 
 ## Verdict protocol (per finding, independently)
