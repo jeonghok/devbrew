@@ -315,7 +315,11 @@ E4 의 「리뷰 잔여」 가운데 사유가 실제와 다르게 나오는 자
   - `plugins/spec-distill/references/`: `single-roadmap.md` · `redecompose.md` · `conducting.md` · `conducting-manual.md` · `conducting-team.md` · `conducting-step-1.md` · `conducting-step-4.md` · `conducting-step-5.md` · `conducting-step-6.md` · `conducting-step-7.md` · `conductor-dispatch.md` · `deferrals.md` · `team-files.md`(나뉘었으면 새 이름) · `user-words.md` · `roadmap-ontology.md`
   - `plugins/spec-distill/README.md`
   - 역할 문서 worker 의 틀과 `docs/superpowers/roadmaps/worker/CLAUDE.md`
-- 계획 2: 계획을 쓸 때 §9 의 항목에서 정해 여기에 적는다
+- 계획 2
+  - `plugins/spec-distill/scripts/`: `roadmap_status.py` · `job_results.py` · `start_bundle.py` · `walk_table.py` · `rules_copy.py` · `conductor_ledger.py` · `deferral.py` · `roadmap_write.py` · `single_roadmap.py` · `team_check.py` · `team_write.py`
+  - `plugins/spec-distill/references/`: `conducting-team.md` · `team-files.md`
+  - `plugins/spec-distill/agents/integration-reviewer.md`
+  - 이 문서(§9 의 처분 표 · `## 지휘 기록`)
 - 계획 3
   - `plugins/spec-distill/scripts/`: `roadmap_write.py` · `single_roadmap.py` · `control_plane.py` · `conductor_status.py` · `conductor_branch.py`
   - `plugins/spec-distill/skills/roadmap-draft/SKILL.md` · `skills/roadmap-status/SKILL.md` · `references/single-roadmap.md` · `references/conducting-team.md` · `README.md`
