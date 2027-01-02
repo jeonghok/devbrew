@@ -95,8 +95,8 @@ Emit exactly one YAML list, no surrounding prose, no Markdown headings:
 
 ```yaml
 - agent: security-reviewer
-  file: <path>
-  line: <number>
+  file: <path relative to the repository root>
+  line: <line number in that file, not in the diff>
   severity: CRITICAL | IMPORTANT | SUGGESTION
   summary: <one-sentence describing the vulnerability and its path>
   proposed_fix: <description or minimal code snippet showing the secure pattern>
