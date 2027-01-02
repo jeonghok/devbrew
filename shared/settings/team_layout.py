@@ -40,6 +40,8 @@ JOBS_DIR = "jobs"
 INTENT_FILE = "INTENT.md"
 SOURCES_FILE = "sources.md"
 DESIGN_FILE = "design.md"
+SAID_FILE = "said.md"               # 하신 말 파일 — 옛 형식은 `<에픽>.` 을 앞에 붙인다(user_words.py)
+SAID_TABLE_FILE = "said-table.md"   # 쓴 자리 표 — 위와 같다
 RESULTS_DIR = "results"
 KEEP_FILE = ".gitkeep"
 BLOCKED_FILE = "BLOCKED.md"
@@ -193,6 +195,11 @@ def role_doc(roadmaps_dir: str, role: str) -> str:
     if role not in ROLES:
         raise ValueError("역할 이름이 아니다: %r" % role)
     return roadmaps_dir + role + "/" + ROLE_DOC
+
+
+def common_docs(roadmaps_dir: str) -> tuple:
+    """로드맵 폴더 바로 아래의 공통 문서 셋 — 역할 문서 둘과 공통 규칙 파일의 레포 상대 경로."""
+    return tuple(role_doc(roadmaps_dir, r) for r in ROLES) + (handbook(roadmaps_dir),)
 
 
 def default_role(stage: str) -> Optional[str]:

@@ -6,7 +6,7 @@
 `team_layout.leader_ref` 가 말하는 커밋에서 읽는다(리더가 쓰는 파일) — 상태 브랜치가 켜져 있고 남의 고침 없는
 규칙 사본이 있으면 그 끝, 아니면 기본 브랜치(`team_status.rules_tip`).
 
-과제 폴더(INTENT.md · 설계 · 계획 · 결과 파일)는 과제 브랜치의 끝에서 읽는다 — 끝은 `team_status.read_tip` 이 고르고,
+과제 폴더(INTENT.md · 설계 · 하신 말 · 계획 · 결과 파일)는 과제 브랜치의 끝에서 읽는다 — 끝은 `team_status.read_tip` 이 고르고,
 브랜치가 아직 없으면 기준 커밋에서 읽고 알린다.
 
 명령줄: start_bundle.py --roadmap <로드맵 레포 상대경로> --role <리더 역할>
@@ -137,7 +137,7 @@ def emit(first: str, notices: list, body: list) -> str:
 
 
 def _leader_bundle(roadmap: str) -> str:
-    git = roadmap_status.Git(os.getcwd())
+    git = roadmap_status.Git(os.getcwd()).without_links()
     base = open_base(git, roadmap)
     role = role_block(git, base, team_layout.LEADER_ROLE)
     rules, notices = rules_block(git, base)
@@ -264,7 +264,8 @@ def _intent(git, commit: str, path: str, job: str, roadmap: str) -> str:
     if text is None:
         if git.absent(commit, path):
             raise Refused("%s 가 %s 에 없다" % (path, commit))
-        raise Unchecked("읽지 못했다: %s" % path)
+        why = git.why(commit, path)
+        raise (Refused if git.gone(commit, path) else Unchecked)("읽지 못했다: %s" % path + (" — " + why if why else ""))
     try:
         meta = team_files.intent_meta(text)
     except FormatError as exc:
@@ -301,17 +302,21 @@ def _review_block(git, base: Base) -> list:
 
 
 def _read_list(git, base: Base, job: str, stage: str, names: list) -> list:
-    """`읽을 것` 의 앞부분 — design 의 번호 파일(기준 커밋에 있을 때만, I5) · INTENT.md · 설계 파일 · 계획 파일들(번호 차례)."""
+    """`읽을 것` 의 앞부분 — design 의 번호 파일(기준 커밋에 있을 때만, I5) · INTENT.md · 설계 파일 ·
+    하신 말 파일(plan · implement · review 에서 과제 브랜치 끝에 있을 때만) · 계획 파일들(번호 차례)."""
     team, read = base.team, []
     if stage == DESIGN:
         sources = team.sources(job)
+        why = git.why(base.commit, sources)
+        if why or not git.exists(base.commit, sources) and not git.absent(base.commit, sources):
+            raise Unchecked("읽지 못했다: %s" % sources + (" — " + why if why else ""))
         if git.exists(base.commit, sources):
             read.append("%s:%s" % (base.commit, sources))
-        elif not git.absent(base.commit, sources):
-            raise Unchecked("읽지 못했다: %s" % sources)
     read.append(team.intent(job))
     if team_layout.DESIGN_FILE in names:
         read.append(team.design(job))
+    if stage in team_layout.PLANNED_STAGES and team_layout.SAID_FILE in names:
+        read.append(team.job(job, team_layout.SAID_FILE))
     return read + [team.plan(job, n) for n in sorted(n for n in map(team_layout.plan_number, names) if n is not None)]
 
 
@@ -324,7 +329,8 @@ def _merged_stop(git, base: Base, blocks: list, job: str, plan: Optional[int], p
     report = roadmap_status.build(git, argparse.Namespace(roadmap=base.team.roadmap, roadmap_file=None, json=False))
     mine = next((b for b in report.get("blocks", []) if b.get("id") == job), None)
     if mine is None:
-        raise Unchecked(UNMERGED_UNKNOWN % "상태 보고에 그 블록이 없다")
+        whys = report.get("format_errors", []) + report.get("unknown_reasons", [])
+        raise Unchecked(UNMERGED_UNKNOWN % " — ".join(["상태 보고에 그 블록이 없다"] + whys[:1]))
     n = plan or 1
     basis, why = team_status.plan_merged(_reader(git, base), dict(mine, fields=block["fields"]), n)
     if why:
@@ -351,7 +357,7 @@ def _noted(stop: str, reader) -> str:
 
 
 def _job_bundle(a) -> str:
-    git = roadmap_status.Git(os.getcwd())
+    git = roadmap_status.Git(os.getcwd()).without_links()
     base = open_base(git, a.roadmap)
     team, job, stage = base.team, a.job, a.stage
     blocks = _blocks(git, base)

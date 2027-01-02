@@ -107,12 +107,19 @@ class Other(unittest.TestCase):
         self.assertNotIn("답 줄이 없다", row["basis"])   # 줄은 있다 — 읽히는 것이 없을 뿐이다
         self.assertIn("읽히는", row["basis"])
 
-    def test_team_basis_does_not_point_at_an_answer_line(self):   # team 문서에는 답 줄을 적는 길이 없다
+    def test_team_reads_answers_like_the_old_layout(self):
+        label = "INTENT.md 의 결정 기록"
+
+        def one(table, record=""):
+            return [(r["state"], r["basis"]) for r in
+                    M.handoff_rows([("E1", SPEC, table)], STAGES, {"E1": record}, record_label=label)]
+        self.assertEqual(one([(ITEM, "이유", "버림")], DROP), [("버림", "E1 " + label)])
         for recv in ("버림", "새 에픽"):
-            for table in ([(ITEM, "이유", recv)], [(ITEM, "가", recv), (ITEM, "나", recv)]):
-                for row in M.handoff_rows([("E1", SPEC, table)], STAGES, {}, record_label="결정 기록"):
-                    self.assertEqual((row["state"], row["basis"]),
-                                     ("받는 곳 없음", "받는 곳 '%s' 이 로드맵의 에픽도 `#<n>` 도 아니다" % recv))
+            state, why = one([(ITEM, "이유", recv)])[0]
+            self.assertEqual(state, "받는 곳 없음")
+            self.assertIn("답 줄로 읽히는 줄이 없다", why)
+        for _state, why in one([(ITEM, "가", "버림"), (ITEM, "나", "버림")], DROP):
+            self.assertIn("항목 글", why)
 
     def test_confirm_line_does_not_attach_to_a_duplicated_item(self):
         table = [(ITEM, "가", "E2"), (ITEM, "나", "E2")]

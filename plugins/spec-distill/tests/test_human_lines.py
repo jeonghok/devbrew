@@ -244,6 +244,9 @@ class _Cwd:
     def __init__(self, cwd):
         self.cwd = cwd
 
+    def without_links(self):
+        return self
+
 
 class GateReadersAgree(unittest.TestCase):
     def test_gate_ok_table(self):          # _gate_ok(종류, 라벨, 관문)의 답 — 고치기 전과 같다

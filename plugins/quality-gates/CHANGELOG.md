@@ -9,6 +9,14 @@
 - **리뷰어 agent 넷이 메인 세션과 같은 도구를 쓴다** — `security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial` 에서 `tools:` 줄을 지웠다. 전에는 읽기 도구 셋만 있어 웹을 찾거나 명령을 돌리지 못했다. 고치지 않는 것과 레포 내용 · 비밀값을 밖으로 보내지 않는 것은 이제 도구가 아니라 agent 의 글이 지킨다.
 - **`DEVBREW_QUALITY_GATES_DISABLE_WEB=1` 이 이 플러그인 agent 넷의 웹도 끈다** — 전에는 agent 에 웹이 없어 codex 의 웹 검색만 껐다. agent 가 스스로 변수를 본다.
 
+## [19.23.5] — 2027-01-02
+
+### Changed
+- 함께 싣는 공유 스크립트 `roadmap_model.py` · `team_layout.py` 가 바뀌었다(spec-distill 이 쓰는 미룸 답 읽기 · 읽지 못한 까닭 · 하신 말 파일과 공통 문서의 이름). 이 플러그인의 skill 은 바뀐 함수를 부르지 않으므로 `/quality-gates:quality-pipeline` 과 `/quality-gates:artifact-critique` 의 동작은 그대로다.
+
+### Fixed
+- qg 가 만든 워크트리를 거둘 때 `.superpowers/sdd` 에 superpowers 가 만든 `.gitignore`(`*` 한 줄)만 남았으면 빈 폴더로 보고 거둔다. 다른 파일이 하나라도 있으면 전처럼 남긴다.
+
 ## [19.23.4] — 2026-12-29
 
 ### Changed
