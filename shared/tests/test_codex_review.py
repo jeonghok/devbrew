@@ -1339,6 +1339,13 @@ class Leftovers(StartBase):
             path = self.put(self.run_dir / ("run-%s.json" % state["run_id"]), json.dumps(state))
         return state, path
 
+    def rewrite(self, path, state):
+        """상태 파일을 다시 쓰고, 뒤에 바뀌는 파일의 ctime 이 더 늦게 찍힐 때까지 기다린다 — 치우는 차례가 ctime 이다.
+        리눅스는 몇 ms 안에 잇달아 바뀐 파일에 같은 시각을 찍기도 한다."""
+        path.write_text(json.dumps(state), encoding="utf-8")
+        while self.put(self.top / "clock").stat().st_ctime_ns <= path.stat().st_ctime_ns:
+            time.sleep(0.001)
+
     def test_only_day_old_runs_of_others_are_closed(self):
         old, path = self.other("old-session")
         young, _ = self.other("young-session", started_at=time.time() - 3600)
@@ -1365,7 +1372,7 @@ class Leftovers(StartBase):
     def test_one_stuck_leftover_stops_the_sweep_not_the_review(self):
         made = [self.other(n, started_at=time.time()) for n in ("session-a", "session-b", "session-c")]
         for days, (state, path) in zip((4, 3, 2), made):   # 다 만든 뒤에 나이를 먹인다 — 만드는 `start` 도 치우기를 한다
-            path.write_text(json.dumps({**state, "started_at": time.time() - days * 86400}), encoding="utf-8")
+            self.rewrite(path, {**state, "started_at": time.time() - days * 86400})
         stuck, *others = (state for state, _ in made)
         with mock.patch.dict(os.environ, {"FAKE_STUCK": stuck["run_id"]}):
             r = self.start()
@@ -1377,7 +1384,7 @@ class Leftovers(StartBase):
     def test_a_stuck_leftover_does_not_keep_the_others_for_ever(self):
         made = [self.other(n, started_at=time.time()) for n in ("session-a", "session-b", "session-c")]
         for days, (state, path) in zip((4, 3, 2), made):
-            path.write_text(json.dumps({**state, "started_at": time.time() - days * 86400}), encoding="utf-8")
+            self.rewrite(path, {**state, "started_at": time.time() - days * 86400})
         written = made[0][1].stat().st_mtime_ns
         with mock.patch.dict(os.environ, {"FAKE_STUCK": made[0][0]["run_id"]}):
             for closed in ([False] * 3, [False, True, True]):
@@ -1389,7 +1396,7 @@ class Leftovers(StartBase):
     def test_a_sweep_cut_short_does_not_start_with_the_same_leftover(self):
         made = [self.other(n, started_at=time.time()) for n in ("session-a", "session-b")]
         for state, path in made:
-            path.write_text(json.dumps({**state, "started_at": time.time() - 2 * 86400}), encoding="utf-8")
+            self.rewrite(path, {**state, "started_at": time.time() - 2 * 86400})
         tried = []
 
         def cut(run, *more):
@@ -1404,7 +1411,7 @@ class Leftovers(StartBase):
         made = [self.other(n, started_at=time.time()) for n in ("session-a", "session-b")]
         foreign = self.put(self.top / ("other/.claude/worktrees/qg-codex-a-" + made[0][0]["run_id"]) / "keep").parent
         for days, copy, (state, path) in zip((3, 2), (str(foreign), made[1][0]["copy"]), made):
-            path.write_text(json.dumps({**state, "copy": copy, "started_at": time.time() - days * 86400}), encoding="utf-8")
+            self.rewrite(path, {**state, "copy": copy, "started_at": time.time() - days * 86400})
         r = self.start()
         self.assertEqual(r.code, 0, r.err)
         self.assertIn(str(made[0][1]), r.err)
