@@ -182,9 +182,13 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/epic-handoff.md
 ```bash
 SD="${CLAUDE_PLUGIN_ROOT}"; [ -n "$SD" ] || { echo "[spec-distill] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }
 BRIEF="<결과물 절대경로>"
+GUIDE=""
+HB=""
 case "$BRIEF" in ""|*"<"*) echo "[spec-distill] 커밋 입력 부재 — BRIEF 가 비었거나 자리표 그대로다(결과물 절대경로로 바꿔 다시 돌려라)."; exit 0 ;; esac
 cwd_l="$(pwd -L)"
 case "$BRIEF" in "$cwd_l"/*) BRIEF="$(pwd -P)/${BRIEF#"$cwd_l"/}" ;; esac
+case "$GUIDE" in "$cwd_l"/*) GUIDE="$(pwd -P)/${GUIDE#"$cwd_l"/}" ;; esac
+case "$HB" in "$cwd_l"/*) HB="$(pwd -P)/${HB#"$cwd_l"/}" ;; esac
 stem="${BRIEF%.md}"
 STATE_F="${stem}.state.md"
 FILES="${STATE_F}"
@@ -260,22 +264,27 @@ done <<DEVBREW_COMMON_EOF
 ${common}
 DEVBREW_COMMON_EOF
 [ -z "$other" ] || { echo "${NO} 공통 문서 목록에 이 펜스가 모르는 경로가 있다(${other}). ${H} ${FILES}"; exit 0; }
-FILES="${FILES}${DL:+ · ${DL}}${DW:+ · ${DW}}${DH:+ · ${DH}}"
-python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$RDIR" ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} || { echo "${NO} 공통 문서 가운데 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). ${H} ${FILES}"; exit 0; }
+if [ -n "$HB" ]; then
+  [ "$HB" = "${RMS}/HANDBOOK.md" ] || { echo "${NO} HB 가 이 로드맵 폴더들의 HANDBOOK.md 가 아니다(${HB}). ${H} ${FILES}"; exit 0; }
+  DH="${RMS}/HANDBOOK.md"
+fi
+FILES="${FILES}${DL:+ · ${DL}}${DW:+ · ${DW}}${DH:+ · ${DH}}${GUIDE:+ · ${GUIDE}}"
+[ -z "$GUIDE" ] || [ -f "$GUIDE" ] || { echo "${NO} 지시 파일이 없거나 파일이 아니다(${GUIDE}). ${H} ${FILES}"; exit 0; }
+python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$RDIR" ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} ${GUIDE:+"$GUIDE"} || { echo "${NO} 공통 문서 · 지시 파일 가운데 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). ${H} ${FILES}"; exit 0; }
 b_rc=0
 cur="$(git -C "$top" branch --show-current)" || b_rc=$?
 [ "$b_rc" -eq 0 ] || { echo "${NO} 현재 브랜치를 읽지 못했다(git rc ${b_rc} · 위 사유). ${H} ${FILES}"; exit 0; }
 [ -n "$cur" ] || { echo "${NO} 지금 브랜치 위가 아니다(detached HEAD). ${H} ${FILES}"; exit 0; }
 [ "$cur" != "$def" ] || { echo "${NO} 지금 기본 브랜치(${def})에 있다. ${H} ${FILES}"; exit 0; }
-st="$(git -C "$top" status --porcelain --untracked-files=all -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} 2>/dev/null)" || st="?"
-if [ -z "$st" ] && git -C "$top" ls-files --error-unmatch -- "$STATE_F" "$RDIR" ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} >/dev/null 2>&1; then
+st="$(git -C "$top" status --porcelain --untracked-files=all -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} ${GUIDE:+"$GUIDE"} 2>/dev/null)" || st="?"
+if [ -z "$st" ] && git -C "$top" ls-files --error-unmatch -- "$STATE_F" "$RDIR" ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} ${GUIDE:+"$GUIDE"} >/dev/null 2>&1; then
   echo "[spec-distill] 로드맵 폴더 · 상태 파일은 이미 커밋돼 있다 — $(git -C "$top" rev-parse --short HEAD) (${cur})${common:+ · 공통 문서도}"
   exit 0
 fi
 [ -z "${NEW_B}${NEW_A}" ] || echo "[spec-distill] 아직 커밋된 적 없는 결과물 · audit 을 같은 커밋에 넣는다: ${NEW_B}${NEW_B:+${NEW_A:+ · }}${NEW_A}"
 c_rc=0
-git -C "$top" add -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} || c_rc=$?
-[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(roadmap): $(basename -- "$RDIR") 로드맵 · 분해안" -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} || c_rc=$?
+git -C "$top" add -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} ${GUIDE:+"$GUIDE"} || c_rc=$?
+[ "$c_rc" -ne 0 ] || git -C "$top" commit -q --only -m "docs(roadmap): $(basename -- "$RDIR") 로드맵 · 분해안" -- "$RDIR" "$STATE_F" ${NEW_B:+"$NEW_B"} ${NEW_A:+"$NEW_A"} ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} ${GUIDE:+"$GUIDE"} || c_rc=$?
 if [ "$c_rc" -ne 0 ]; then
   echo "${NO} 커밋이 실패했다(rc ${c_rc}). ${H} ${FILES}"
 else

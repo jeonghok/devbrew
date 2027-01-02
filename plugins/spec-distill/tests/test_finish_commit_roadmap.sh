@@ -282,6 +282,44 @@ c="$(mk team-more)"; team_mk "$c" || no "픽스처 team-more"; printf '# 새 공
 n="$(nhead "$c")"; o="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$T/more" bash -c "${rcf//"$RPH"/$c/$STEM.md}" 2>&1 )"
 assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "모르는 공통 문서: 커밋도 stage 도 하지 않는다"
 assert_contains "$(printf '%s\n' "$o" | grep '커밋하지 않았다')" "$RMS/NEW.md" "모르는 공통 문서: 그 경로를 보인다"
+# 3f. 처음 깔 때 승인받아 넣은 줄 — GUIDE(지시 파일) · HB(머리말을 더한 기존 HANDBOOK.md)를 주면 같은 커밋에 든다. 비우면 들지 않는다.
+case "$rcf" in *$'\nGUIDE=""\nHB=""\n'*) ok "전제: 커밋 펜스에 빈 입력 둘" ;; *) no "전제: 커밋 펜스에 GUIDE · HB 가 없다 — 아래 칸이 공허하다" ;; esac
+runx() {   # runx <클론> <GUIDE> <HB>
+  local f="${rcf//"$RPH"/$1/$STEM.md}"
+  f="${f/GUIDE=\"\"/GUIDE=\"$2\"}"; f="${f/HB=\"\"/HB=\"$3\"}"
+  ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$f" 2>&1 )
+}
+has_docs() {   # has_docs <이름> → $c: 지시 파일과 HANDBOOK.md 가 기본 브랜치에 있는 레포에 팀 폴더를 만들고 두 파일을 고쳤다(커밋 전)
+  c="$(mk "$1")"; git -C "$c" switch -q main; mkdir -p "$c/$RMS"
+  printf '# HANDBOOK\n' > "$c/$RMS/HANDBOOK.md"; printf '# 지시\n' > "$c/CLAUDE.md"
+  git -C "$c" add -- "$RMS" CLAUDE.md; git -C "$c" commit -q -m base; git -C "$c" push -q origin main 2>/dev/null
+  git -C "$c" switch -q feature/x; git -C "$c" merge -q --ff-only main; team_mk "$c" || no "픽스처 $1"
+  printf '@%s/HANDBOOK.md\n' "$RMS" >> "$c/CLAUDE.md"; printf '> 머리말\n' >> "$c/$RMS/HANDBOOK.md"
+}
+refused_x() {   # refused_x <라벨> <사유 조각> <GUIDE> <HB> — $c 에서 커밋도 stage 도 하지 않고 사유를 보인다
+  n="$(nhead "$c")"; o="$(runx "$c" "$3" "$4")"
+  assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "$1: 커밋도 stage 도 하지 않는다"
+  assert_contains "$(printf '%s\n' "$o" | grep '커밋하지 않았다')" "$2" "$1: 사유를 보인다"
+}
+has_docs x-both; o="$(runx "$c" "$c/CLAUDE.md" "$c/$RMS/HANDBOOK.md")"
+assert_eq "$(in_head "$c" "CLAUDE.md $RMS/HANDBOOK.md $RREL/roadmap.md")" "CLAUDE.md $RMS/HANDBOOK.md $RREL/roadmap.md " "둘 다: 로드맵과 한 커밋에 든다"
+assert_eq "$(git -C "$c" status --porcelain)" "" "둘 다: 남는 고침이 없다"
+n="$(nhead "$c")"; o="$(runx "$c" "$c/CLAUDE.md" "$c/$RMS/HANDBOOK.md")"
+assert_eq "$(nhead "$c")" "$n" "둘 다 · 다시 돌림: 새 커밋이 생기지 않는다"
+has_docs x-none; o="$(runx "$c" "" "")"
+assert_eq "$(in_head "$c" "CLAUDE.md $RMS/HANDBOOK.md $RREL/roadmap.md")" "$RREL/roadmap.md " "입력 없음: 고친 지시 파일 · HANDBOOK.md 는 커밋에 들지 않는다"
+assert_eq "$(git -C "$c" status --porcelain)" " M CLAUDE.md
+ M $RMS/HANDBOOK.md" "입력 없음: 두 고침은 stage 되지 않은 채 남는다"
+o="$(runx "$c" "$c/CLAUDE.md" "")"
+assert_eq "$(files_of_head "$c")" "CLAUDE.md " "나중에 넣음: 로드맵이 이미 커밋돼 있어도 지시 파일이 새 커밋에 든다"
+c="$(mk x-new)"; team_mk "$c" || no "픽스처 x-new"; printf '@%s/HANDBOOK.md\n' "$RMS" > "$c/CLAUDE.md"; o="$(runx "$c" "$c/CLAUDE.md" "")"
+assert_eq "$(in_head "$c" "CLAUDE.md $COMMON")" "CLAUDE.md $COMMON " "새로 만든 지시 파일: 공통 문서 셋과 한 커밋에 든다"
+has_docs x-hb; mkdir "$c/other"; printf '# 다른 파일\n' > "$c/other/HANDBOOK.md"   # 있는 파일이어야 한다 — 없으면 판정이 없어도 git add 가 실패해 통과한다
+refused_x "HB 가 다른 파일" "$c/other/HANDBOOK.md" "" "$c/other/HANDBOOK.md"
+has_docs x-gone; refused_x "지시 파일이 없음" "$c/AGENTS.md" "$c/AGENTS.md" ""
+mkdir "$c/gd"; printf 'x\n' > "$c/gd/a.md"; refused_x "지시 파일 자리가 폴더" "$c/gd" "$c/gd" ""
+has_docs x-link; mv "$c/CLAUDE.md" "$c/AGENTS.md"; ln -s AGENTS.md "$c/CLAUDE.md"
+refused_x "보안: 지시 파일이 링크" "링크를 거치는" "$c/CLAUDE.md" ""
 # 옛 형식의 짝 — 로드맵 폴더 옆에 손으로 둔 HANDBOOK.md 는 커밋되지 않는다
 c="$(mk old-hb)"; roadmap "$c"; brief7 "$c" "$DEC"; kept "$c"; printf '# 손으로 둔 문서\n' > "$c/$RMS/HANDBOOK.md"
 o="$(runr "$c")"

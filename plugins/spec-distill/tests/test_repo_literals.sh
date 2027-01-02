@@ -10,6 +10,8 @@
 # `git add --` 로 경로를 정하는 펜스는 add 앞에서 add 의 경로 변수마다 해결자 판정(check-path · roadmap-check, `|| … exit`)을
 # 거친다 — 판정 줄이 그 변수를 직접 받거나, 그 변수가 판정받은 변수에서 명령 치환 없는 대입으로만 나온다. 로드맵 판정
 # (check-path roadmaps_dir · roadmap-check)을 하나라도 부르는 펜스는 둘 다 부른다(자리와 표지는 다른 검사다).
+# 예외는 변수 `GUIDE`(사용자가 승인한 지시 파일) 하나다 — 레포마다 이름과 자리가 달라 해결자가 판정할 폴더가 없어서, 작업 트리 안이고
+# 링크를 거치지 않는지 보는 `state_path.py path-inside --root "$top" …` 줄(`|| … exit`)이 그 변수를 받으면 판정으로 센다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_repo_literals.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -138,6 +140,8 @@ add_rx = re.compile(r"git( -C \S+)? add --")
 # (`if false; then …`)의 판정은 세지 않는다. 여러 줄로 나눈 갈래 안의 판정은 가려내지 못한다
 judge_rx = re.compile(r'^\s*(?:\[ -z "\$\w+" \] \|\| )?(?:nosrc )?python3 "[^"]*repo_defaults\.py" (?:check-path|roadmap-check) ')
 judged_rx = re.compile(r'repo_defaults\.py" (check-path (\w+)|roadmap-check) "\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"')
+# 지시 파일(GUIDE)은 레포마다 이름과 자리가 달라 정해진 폴더가 없다 — 이 변수만 path-inside(작업 트리 안 · 링크 아님)를 판정으로 센다
+guide_rx = re.compile(r'^\s*python3 "[^"]*state_path\.py" path-inside --root "\$top" [^|]*"\$GUIDE"')
 EXIT = r'\|\|.*\bexit\b'
 # 스크립트는 멈추는 한 줄 함수를 둔다 — 이름이 아니라 본문이 `exit <0 이 아닌 수>` 로 끝나는지를 본다
 stop_fn_rx = re.compile(r'^([a-z_]+)\(\) \{ (?:.*; )?exit [1-9][0-9]*; \}$')
@@ -209,6 +213,9 @@ for path in sys.argv[1:]:
                 for m in judged_rx.finditer(l):
                     kinds.add(m.group(2) or "roadmap-check")
                     judged.setdefault(m.group(3), i)
+        for i, l in enumerate(body[:first_add]):
+            if guide_rx.match(l) and stop_rx.search(l):
+                judged.setdefault("GUIDE", i)
         reassigned = {v for v, i in judged.items() if any(refills(l, v) for l in body[i + 1:first_add])}
         if kinds & {"roadmaps_dir", "roadmap-check"} and not {"roadmaps_dir", "roadmap-check"} <= kinds:
             print("%s:%d: 로드맵 폴더를 더하는 펜스가 check-path roadmaps_dir 와 roadmap-check 를 함께 부르지 않는다" % (path, start))
@@ -279,6 +286,11 @@ shape_mut "$RD_T" '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/RDIR=""$r7/;G;}' "gi
 shape_mut "$RD_T" "/^git -C \"\\\$top\" add -- \"\\\$RDIR\"/{h;s/.*/RDIR=''\"\$r7\"/;G;}" "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 빈 홑따옴표에 값을 덧붙임"
 shape_mut "$RD_T" '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/: "${RDIR:=$r7}"/;G;}' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 기본값 대입(:=)"
 shape_mut "$RD_T" '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/RDIR+="$r7"/;G;}' "git add 경로 \$RDIR 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 덧붙임 대입(+=)"
+GI='state_path\.py" path-inside --root "\$top" "\$RDIR"'
+shape_mut "$RD_T" "/${GI}/s/ \\\${GUIDE:+\"\\\$GUIDE\"}//" "경로 \$GUIDE 를 add 앞에서 판정하지 않는다" "로드맵 잡기 커밋 펜스의 path-inside 에서 지시 파일 지움"
+shape_mut "$RD_T" "/${GI}/s/ || {.*\$/ || true/" "경로 \$GUIDE 를 add 앞에서 판정하지 않는다" "로드맵 잡기 커밋 펜스의 지시 파일 판정을 || true 로"
+shape_mut "$RD_T" "/${GI}/s/ || {/ \\&\\& {/" "경로 \$GUIDE 를 add 앞에서 판정하지 않는다" "로드맵 잡기 커밋 펜스의 지시 파일 판정의 || 를 && 로"
+shape_mut "$RD_T" '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/GUIDE="$r7"/;G;}' "git add 경로 \$GUIDE 를 판정 뒤 다시 대입한다" "로드맵 잡기 커밋 펜스의 판정 뒤 지시 파일 다시 대입"
 # 음성 대조 — 판정 뒤 `RDIR=""`(범위를 좁힘)는 다시 대입이 아니다
 rd_empty="$T/shape-empty-$(basename "$RD_T")"
 sed '/^git -C "\$top" add -- "\$RDIR"/{h;s/.*/RDIR=""/;G;}' "$SD/$RD_T" > "$rd_empty"
