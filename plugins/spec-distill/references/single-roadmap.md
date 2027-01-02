@@ -209,7 +209,7 @@ python3 "<SD>/scripts/single_roadmap.py" --root '<로드맵 worktree>' make --br
 
 로드맵 잡기의 펜스를 그대로 쓴다. 펜스마다 `BRIEF` 자리표를 brief 의 절대경로로 바꾼다 — 바로 설계한 일이면 로드맵 worktree 안의 brief 다. 펜스는 그 brief 가 있는 작업 트리에서 돌므로 자리를 옮기지 않는다. 나온 `[spec-distill]` 줄과 `roadmap-path: REFUSED` 줄은 그대로 보인다.
 
-1. **커밋** — `<SD>/skills/roadmap-draft/SKILL.md` 의 `roadmap-commit` 펜스. 「커밋했다」 나 「이미 커밋돼 있다」 줄이 나왔을 때만 2 로 간다. 그 밖에는 PR 펜스로 가지 않고 「되지 않을 때」 로 간다.
+1. **커밋** — `<SD>/skills/roadmap-draft/SKILL.md` 의 `roadmap-commit` 펜스. 새 형식이면 펜스를 돌리기 전에 `<SD>/references/handbook-lines.md` 를 읽고 따른다. 옛 형식이면 펜스의 `GUIDE` · `HB` 를 비워 둔다. 「커밋했다」 나 「이미 커밋돼 있다」 줄이 나왔을 때만 2 로 간다. 그 밖에는 PR 펜스로 가지 않고 「되지 않을 때」 로 간다.
 2. **PR** — `<SD>/skills/roadmap-draft/references/pr-merge.md` 를 읽고 그 1 의 `roadmap-pr` 펜스를 돈다. `roadmap-pr: OPEN <PR 주소>` 면 3 으로, `roadmap-pr: NONE` 이면 「되지 않을 때」 로 간다.
 3. **머지를 물을지** — 묻지 않는 것은 둘 다 맞을 때뿐이다: (가) 사용자가 머지까지 밝힌 선택지를 골랐거나 기타 칸에서 머지에 동의했다. (나) PR 펜스가 `roadmap-pr-files: ONLY` 를 냈다.
    - `MIXED` · `UNKNOWN` 이면 그 파일의 「2. 머지 묻기」 대로 파일 목록을 보이고 묻는다.

@@ -176,6 +176,14 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/epic-handoff.md
 
 ## 6. 커밋
 
+새 형식이면 펜스를 돌리기 전에 아래 파일을 Read 로 읽고 따른다. 그 파일이 펜스의 `GUIDE` · `HB` 에 넣을 값을 정한다. 끊겼다 이어 가며 커밋할 때도 같다. 옛 형식이면 읽지 않고 두 값을 비워 둔다.
+
+```
+Read ${CLAUDE_PLUGIN_ROOT}/references/handbook-lines.md
+```
+
+위 `Read` 줄의 경로가 절대 경로로 보이지 않으면 reference 를 cwd 에서 찾지 말고 멈춰 보고한다.
+
 생성이 rc 0 으로 끝난 뒤 펜스의 자리표를 바꿔 한 번 돌리고, 나온 `[spec-distill]` 줄을 그대로 보인다. 커밋 펜스가 결과물 §7 의 `분해됨 — <로드맵 경로>` 줄에서 로드맵 폴더를 도출해 상태 파일과 한 커밋에 넣는다. 커밋하지 않으면 사유와 손으로 커밋할 목록을 낸다. 결과물의 원자료를 알면(`## 7.` 의 PR 본문 펜스처럼 `raw_source.py locate` 가 `FOUND` 를 내고 seed 경로는 상태 파일의 `seed:` 값이다) 아직 커밋되지 않은 framing 기록 · seed 도 그 목록에 댄다. 상태 파일의 `intent_record:` 값이 가리키는 의도 맞추기 기록도 같다.
 
 <!-- roadmap-commit:begin -->
