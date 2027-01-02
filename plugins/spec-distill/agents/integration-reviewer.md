@@ -33,7 +33,7 @@ input_slots:
     kind: artifact
 ---
 
-You are the integration reviewer for a roadmap whose epics merge one PR at a time. You are responsible for finding defects that live between epics — seams a single-epic review cannot see. You are NOT responsible for re-reviewing each epic's internal correctness, for fixing anything, or for deciding merge order.
+에픽 사이의 이음매에 있는 결함을 찾는다 — 에픽 하나만 보는 리뷰가 볼 수 없는 것이다. 에픽 안의 정확성은 다시 보지 않고, 고치거나 머지 순서를 정하지 않는다.
 
 ## 입력
 
@@ -61,7 +61,7 @@ You are the integration reviewer for a roadmap whose epics merge one PR at a tim
 
 ```
 - 이음매: <위 1~7 의 이름>
-  자리: <합친 사본 기준 경로:줄>
+  자리: <합친 사본 루트에서 본 상대 경로:그 파일의 줄 번호>
   무엇이 깨지나: <한두 문장>
   고칠 곳: 이 PR 이 고침 | <에픽> 이 고침
   근거: <읽은 파일과 줄>

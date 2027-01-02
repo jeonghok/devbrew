@@ -99,10 +99,7 @@ done
 assert_contains "$(mpsec '## 통합 리뷰어')" 'tier_line="$(python3 "<SD>"/scripts/model_tier.py tier strong --leader "<리더 모델>")"' "merge-prep.md ## 통합 리뷰어: 펜스가 등급 모듈의 센 등급을 묻는다"
 assert_contains "$(mpsec '## 통합 리뷰어')" '그 줄을 결과 파일의 `## 리더가 할 것` 에 글자 그대로 옮겨 적는다' "merge-prep.md ## 통합 리뷰어: [모델 등급] 줄은 담당자가 결과 파일로 옮긴다(리더는 보내는 글을 읽지 않는다)"
 assert_contains "$(mpsec '## 통합 리뷰어')" '사유 줄을 같은 줄 끝에' "merge-prep.md ## 통합 리뷰어: 읽지 못한 사유를 [모델 등급] 줄에 붙여 옮긴다"
-# agent — 역할 문장 · 입력 칸
-for lit in 'You are the integration reviewer' 'You are responsible for' 'You are NOT responsible for'; do
-  assert_file_grep "$AG" "$lit" "agent 역할: $lit"
-done
+# agent — 입력 칸
 for t in review_request merged_copy pr_diff open_diffs handoffs; do
   assert_eq "$(fm "$AG" | grep -c "tag: $t$")" "1" "agent 입력 칸 $t"
 done
