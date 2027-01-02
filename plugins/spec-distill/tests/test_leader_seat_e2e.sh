@@ -462,6 +462,13 @@ assert_eq "$(rl rules-reset)$(late)" "0000" "24c 되돌린 뒤 나중 고침만 
 assert_eq "$(g show "$(stip):$RULES")" "$(g show "origin/main:$RULES" | grep -vxF -- "$PR1"; printf '%s\n%s' "$PR2" "$LATE")" "24c 사본은 기본 브랜치의 글에 나중 고침만 얹은 것이다"
 assert_eq "$(rl rules-reset) $(csync)" "0 0" "24c 다음 걸음을 위해 사본을 비웠다"
 assert_eq "$(on_tip "$RULES")" "없다" "24c 사본이 없다"
+BACK="- [사본] PR 에 실은 뒤 사본에서 도로 뺀 줄 · 조건: 역할=worker · 출처: a · 확인: b"
+assert_eq "$(rl rules-add --line "$BACK")$(rl rules-branch --branch chore/tm-rules4)$(rl rules-drop --line "$BACK")$(csync) $(on_tip "$RULES")" "0000 없다" "24c 실은 고침을 모두 되돌린 사본은 머지 전에 sync 가 지운다 — $(cat "$T/cb.txt")"
+g merge -q --no-edit chore/tm-rules4 && push_main && ok "24c 그 규칙 PR 을 머지했다(흉내)" || no "24c 둘째 머지 흉내 실패"
+assert_eq "$(csync) $(grep -c '갈라졌다' "$T/cs.txt") $(g show "origin/main:$RULES" | grep -cxF -- "$BACK")" "0 0 1" "24c 갈라졌다는 알림 없이 그 줄이 기본 브랜치에 들어왔다"
+assert_contains "$(g log -p --format= "$STATE" -- "$RULES")" "-${BACK}" "24c 되돌린 것이 상태 브랜치의 커밋 이력에 보인다"
+assert_eq "$(rl rules-drop --line "$BACK") $(g show "$(stip):$RULES")" "0 $(g show "origin/main:$RULES" | grep -vxF -- "$BACK")" "24c 다시 빼면 사본은 그 줄만 없는 기본 브랜치의 글이다 — $(cat "$T/cb.txt")"
+assert_eq "$(rl rules-reset) $(csync) $(on_tip "$RULES")" "0 0 없다" "24c 다음 걸음을 위해 사본을 다시 비웠다"
 
 note "# 25 — 끝에서 끝 ④: state_branch 끔 — 묶음의 규칙 머리가 기본 브랜치 · 맞추는 명령이 R1 글 · add · pending · flush 가 기계 상태(AC14 · AC20)"
 L3="- [사본] 끄기 전 셋째 줄 · 조건: 역할=worker · 출처: a · 확인: b"
