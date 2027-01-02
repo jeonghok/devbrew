@@ -8,7 +8,7 @@
 
 **고치는 쪽과 보는 쪽을 가른다**
 
-- **리뷰어는 고치지 않고 지적만 낸다.** qg 의 agent 넷(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)의 정의에 고치지 말라는 지침이 있다. 외부 리뷰어(`pr-review-toolkit`)는 그 플러그인의 정의를 따른다 — qg 는 지적만 받는다.
+- **리뷰어는 고치지 않고 지적만 낸다.** qg 의 agent 넷(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)의 정의에 고치지 말라는 지침이 있다. 이 넷은 세션의 도구를 모두 쓸 수 있고, 파일을 고치지 않는 것과 레포 내용 · 비밀값을 밖으로 보내지 않는 것은 agent 의 글로만 지켜진다. 외부 리뷰어(`pr-review-toolkit`)는 그 플러그인의 정의를 따른다 — qg 는 지적만 받는다.
 - **qg 는 코드를 고치지 않는다.** 고칠 것은 `result.md` 의 `## 고칠 목록` 에 남기고 사용자가 고친다. quality-pipeline SKILL 의 규칙 「No code edits」 이고 `tests/test_v_requirements.sh` 가 그 문장을 본다.
 - **codex 는 버릴 복사본과 전용 임시 폴더에만 쓴다.** `scripts/codex_review.py` 가 OS 샌드박스를 건 별도 프로세스로 띄운다(막는 것과 한계는 「codex 리뷰」 절). `shared/tests/test_codex_review.py` 가 띄우는 인자와 띄우기 전 시험을 본다 — 실제 codex 가 그 제한을 지키는지는 이 테스트가 재지 않는다.
 - **테스트는 오케스트레이터가 직접 돌린다.** agent 가 테스트 결과를 스스로 보고하면 받는 것이 출력이 아니라 모델의 요약이다. 그래서 기준선과 HEAD 양쪽 모두 `scripts/run-test-selection.sh` 를 직접 부른다. `tests/test_v_requirements.sh` 가 차등 테스트 절이 agent 를 부르지 않는지 본다.
