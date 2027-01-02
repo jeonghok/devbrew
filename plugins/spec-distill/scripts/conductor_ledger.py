@@ -1829,7 +1829,7 @@ def c_cleanup(root, a) -> int:
             try:
                 _report_done(root, a, done, path)
             except Fail as also:   # 지우지 못한 까닭을 남은 줄의 안내로 덮지 않는다
-                if not isinstance(exc, (Fail, cs.MachineError)):   # 아래에서 Fail 로 바뀌어 `main` 은 이 자취를 내지 못한다
+                if not isinstance(exc, (Fail, cs.MachineError)):   # 아래에서 Fail 로 바뀌어 그때는 이 자취가 나오지 않는다
                     _to_stderr("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
                 raise Fail(exc.rc if isinstance(exc, Fail) else 3, "%s · 지운 안쪽 것: %s" % (_why(exc), also))
             raise
