@@ -3,6 +3,14 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [Unreleased]
+
+### Fixed
+- **origin 주소의 `#` · `?` 뒤를 호스트로 읽지 않는다** — `https://evil.org#@github.com/o/r` 처럼 첫 `/` 앞에 `#` 이나 `?` 가 있는 주소를 github.com 의 레포로 읽었다. 이제 주소를 읽지 못했다고 하고 멈춘다.
+
+### Changed
+- 함께 쓰는 `section6.py` 에 코드 블록을 줄 단위로 읽는 함수가 더해졌다. 동작은 바뀌지 않는다.
+
 ## [19.23.5] — 2027-01-02
 
 ### Changed
