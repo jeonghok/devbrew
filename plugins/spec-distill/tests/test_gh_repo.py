@@ -109,7 +109,7 @@ class GithubHosts(unittest.TestCase):
                 self.assertEqual(str(cm.exception), STOP)          # 주소(그 안의 비밀값)를 싣지 않는다
 
     def test_ssh_front_outside_the_allowed_shape_stops(self):
-        for url in ("ssh://evil.org%2f@github.com/o/r", "ssh://evil.org%2F@github.com/o/r", "SSH://evil.org%3a22%2f@github.com/o/r",
+        for url in ("ssh://evil.org%2f@github.com/o/r", "ssh://evil.org%2F@github.com/o/r", "ssh://evil.org%3a22%2f@github.com/o/r",
                     "ssh://[evil.org]@github.com/o/r", "ssh://git@[evil.org]@github.com/o/r", "[evil.org]@github.com:o/r",
                     "git@[evil.org]@github.com:o/r",                                     # 여기까지는 git 이 evil.org 로 간다
                     "ssh://git:pw@github.com/o/r", "ssh://git@github.com:22x/o/r", "ssh://-x@github.com/o/r",

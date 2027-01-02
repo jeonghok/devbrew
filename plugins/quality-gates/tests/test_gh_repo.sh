@@ -193,7 +193,7 @@ for url in "https://evil.org#@github.com/o/r" "https://evil.org?@github.com/o/r"
   assert_eq "$ERR" "$STOP" "첫 / 앞에 # 나 ? 가 있는 ${url} → 사유 한 줄뿐"
 done
 # SSH 꼴은 경로 앞부분 전체가 허용하는 꼴일 때만 읽는다. 앞의 일곱은 git 이 evil.org 로 간다
-for url in "ssh://evil.org%2f@github.com/o/r" "ssh://evil.org%2F@github.com/o/r" "SSH://evil.org%3a22%2f@github.com/o/r" \
+for url in "ssh://evil.org%2f@github.com/o/r" "ssh://evil.org%2F@github.com/o/r" "ssh://evil.org%3a22%2f@github.com/o/r" \
            "ssh://[evil.org]@github.com/o/r" "ssh://git@[evil.org]@github.com/o/r" "[evil.org]@github.com:o/r" "git@[evil.org]@github.com:o/r" \
            "ssh://git:pw@github.com/o/r" "ssh://git@github.com:22x/o/r" "ssh://-x@github.com/o/r" "ssh://@github.com/o/r" "-x@github.com:o/r"; do
   mkrepo front - || { no "픽스처 front"; finish; exit 1; }

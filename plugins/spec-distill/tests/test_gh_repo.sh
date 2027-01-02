@@ -295,13 +295,14 @@ https://evil.org#.github.com/o/r 3:
 https://evil.org#@github.com 3:
 ssh://evil.org%2f@github.com/o/r 3:
 ssh://evil.org%2F@github.com/o/r 3:
-SSH://evil.org%3a22%2f@github.com/o/r 3:
+ssh://evil.org%3a22%2f@github.com/o/r 3:
 ssh://[evil.org]@github.com/o/r 3:
 ssh://git@[evil.org]@github.com/o/r 3:
 [evil.org]@github.com:o/r 3:
 git@[evil.org]@github.com:o/r 3:
 
 ## 거절 — 우리가 읽지 않을 뿐이다
+SSH://evil.org%3a22%2f@github.com/o/r 3:
 ssh://evil.org#@github.com/o/r 3:
 ssh://evil.org?@github.com/o/r 3:
 https://github.com#/o/r 3:
