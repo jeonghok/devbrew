@@ -28,6 +28,7 @@ from state_path import SESSION_PATTERN, find_state_root, git_tree, inside_root, 
 CONFIRMED = tuple("- %s confirmed **" % mark for mark in ("🗣", "🗣\ufe0f", "☑", "☑\ufe0f"))
 SECTION_NO = re.compile(r"([0-9]+)\. ")
 ADVICE_PAIR = re.compile(r"- (OQ[0-9]+) \[열림\] — \[참고 · ([^\]]*)\] ")
+QUESTION = re.compile(r"- OQ[0-9]+(?: \[[^\]]*\])?: ")
 REVIEW_TAG = "(리뷰 "
 MAX_LINES_READ = 120_000   # 한 절에서 일부만 되돌린 글을 견주며 읽는 줄 수의 합 — 2초쯤이다
 PROFILE = "brief"
@@ -128,6 +129,18 @@ def advice_line(line: str, no: str | None, items: dict) -> re.Match | None:
     it = items.get(line[at + len(REVIEW_TAG):-1]) if at >= 0 and line.endswith(")") else None
     shape = {"3": r"- (OQ[0-9]+): \[참고 · (%s)\] ", "5": r"- 위험 (?:K[0-9]+ )?— 리뷰 참고 \| \[%s\] "}.get(no)
     return re.match(shape % re.escape(str(it.get("category"))), line) if it and shape else None
+
+
+def carried(text: str, items: dict) -> set:
+    """결과 문서에 이미 옮긴 참고 항목의 id. §3 은 질문 줄(`- OQ<n>:` · 닫힌 `- OQ<n> [해결 …]:`)에 `(리뷰 <id>)` 가 있으면 센다 —
+    위험에서 올리거나 답을 받아 닫으면 분류가 빠지거나 그 뒤에 글이 붙는다. §5 는 정해진 위험 줄만 센다."""
+    lines, out = text.split("\n"), set()
+    for i, no in section_numbers(text).items():
+        if no == "3" and QUESTION.match(lines[i]):
+            out.update(q for q in items if "{0}{1})".format(REVIEW_TAG, q) in lines[i])
+        elif no == "5" and advice_line(lines[i], no, items):
+            out.add(lines[i].rstrip().rpartition(REVIEW_TAG)[2][:-1])
+    return out
 
 
 def undone(lines: list, edits: dict) -> list:
@@ -271,8 +284,9 @@ def cmd_missing(a) -> int:
         st = load(ledger_dir(a.payload), a.payload)
         if st is None:
             raise Unreadable("리뷰 기록이 없다")
-        text = read_document(a.payload)
-        items = [it for it in advice_items(st) if "{0}{1})".format(REVIEW_TAG, it["id"]) not in text]
+        items = advice_items(st)
+        done = carried(read_document(a.payload), {it["id"]: it for it in items})
+        items = [it for it in items if it["id"] not in done]
         line = json.dumps(engine._adv.scrub(items), ensure_ascii=False)
     except Exception as exc:
         print("[spec-distill] {0}".format(plain(exc) or type(exc).__name__), file=sys.stderr)

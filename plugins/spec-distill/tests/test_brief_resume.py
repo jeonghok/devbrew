@@ -515,6 +515,19 @@ class MissingTest(Base):
         self.assertEqual(self.missing(one), self.advice_ids[1:])
         self.assertEqual(self.missing(self.add_risk(self.advice_ids[1])(one)), [])
 
+    def test_only_question_and_risk_lines_carry_an_item(self):
+        tag = "(리뷰 %s)" % self.advice_id
+        for name, line, before, missing in (
+                ("위험에서 올린 질문", "- OQ5: 캐시를 나눌까 " + tag, "## 4. External", False),
+                ("답을 받아 닫은 질문", "- OQ5 [해결 ⟨S1⟩]: [참고 · overdesign] 과하다 %s — 해결: 줄인다" % tag, "## 4. External", False),
+                ("§3 의 질문이 아닌 줄", "- 검토 — 새 사실 " + tag, "## 4. External", True),
+                ("§5 의 다른 줄", "- 검토 — 새 사실 " + tag, "## 6. 사용자 원문", True),
+                ("다른 절의 질문 꼴", "- OQ5: 캐시를 나눌까 " + tag, "## 6. 사용자 원문", True)):
+            with self.subTest(name):
+                self.assertIn("\n" + before, self.reviewed_text)
+                got = self.missing(self.reviewed_text.replace("\n" + before, line + "\n\n" + before, 1))
+                self.assertEqual(self.advice_id in got, missing)
+
     def test_unreadable_is_not_an_empty_list(self):
         self.payload.write_bytes(b"\xff")
         cp = self.run_resume("missing", "--payload", str(self.payload))
