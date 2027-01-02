@@ -145,7 +145,6 @@ python3 tools/plugin-evals/run_evals.py <플러그인 폴더> [--case <글롭>] 
 아래를 지키는 확인이다.
 
 - 끄는 스위치가 읽히는가
-- agent 의 `tools:` allowlist
 - 경로와 링크의 울타리
 - 비밀이 기록되지 않는가
 - 리뷰어 정의의 규칙과 문턱

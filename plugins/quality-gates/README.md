@@ -8,7 +8,7 @@
 
 **고치는 쪽과 보는 쪽을 가른다**
 
-- **리뷰어는 쓰기 도구가 없다.** qg 의 agent 넷(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)은 frontmatter 에 `tools: Read, Grep, Glob` 만 적는다. 허용 목록이라 적지 않은 도구 — 쓰기 · 실행 · 다른 agent 부르기 · 웹, 나중에 새로 생길 도구 — 는 받지 못한다. 웹을 주지 않는 것은 소스를 읽는 리뷰어에게 웹이 있으면 그 내용이 밖으로 샐 수 있어서다. `tests/test_agent_frontmatter_keys.sh` 가 레포의 모든 플러그인 agent 에서 이 키의 꼴과 금지 도구를 보고, `tests/test_security_reviewer_persona.sh` · `tests/test_code_recritic_frontmatter.sh` · `tests/test_artifact_critic_frontmatter.sh` · `tests/test_artifact_adversarial_frontmatter.sh` 가 넷의 목록을 글자 그대로 본다. 외부 리뷰어(`pr-review-toolkit`)는 그 플러그인의 정의를 따라 쓰기 도구를 가질 수 있다 — qg 는 지적만 받는다.
+- **리뷰어는 고치지 않고 지적만 낸다.** qg 의 agent 넷(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)의 정의에 고치지 말라는 지침이 있다. 외부 리뷰어(`pr-review-toolkit`)는 그 플러그인의 정의를 따른다 — qg 는 지적만 받는다.
 - **qg 는 코드를 고치지 않는다.** 고칠 것은 `result.md` 의 `## 고칠 목록` 에 남기고 사용자가 고친다. quality-pipeline SKILL 의 규칙 「No code edits」 이고 `tests/test_v_requirements.sh` 가 그 문장을 본다.
 - **codex 는 버릴 복사본과 전용 임시 폴더에만 쓴다.** `scripts/codex_review.py` 가 OS 샌드박스를 건 별도 프로세스로 띄운다(막는 것과 한계는 「codex 리뷰」 절). `shared/tests/test_codex_review.py` 가 띄우는 인자와 띄우기 전 시험을 본다 — 실제 codex 가 그 제한을 지키는지는 이 테스트가 재지 않는다.
 - **테스트는 오케스트레이터가 직접 돌린다.** agent 가 테스트 결과를 스스로 보고하면 받는 것이 출력이 아니라 모델의 요약이다. 그래서 기준선과 HEAD 양쪽 모두 `scripts/run-test-selection.sh` 를 직접 부른다. `tests/test_v_requirements.sh` 가 차등 테스트 절이 agent 를 부르지 않는지 본다.
@@ -66,7 +66,7 @@
 ```
 quality-gates/
 ├── .claude-plugin/   # 플러그인 메타데이터(plugin.json)
-├── agents/           # 읽기 전용 리뷰 agent — 보안 리뷰 · 재비판 · 문서 비평 · 문서 비평의 반박
+├── agents/           # 리뷰 agent — 보안 리뷰 · 재비판 · 문서 비평 · 문서 비평의 반박
 ├── hooks/            # 압축 직후 알림 훅과 그 등록
 ├── references/       # 여러 자리가 함께 읽는 글 — 기준 블록 · 재비판 프로필 · codex 절차 · e2e 걷기
 ├── scripts/          # 범위 · 리뷰 diff · 차등 테스트 · 합성 · 판정 · 게시 스크립트. 일부는 레포 맨 위 shared/ 로 가는 링크다
@@ -436,7 +436,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 | 이름 | 끄는 것 | 상태 | 대신할 길 |
 |---|---|---|---|
 | `DEVBREW_QUALITY_GATES_DISABLE_CODEX` | codex 리뷰 | 남음 | — |
-| `DEVBREW_QUALITY_GATES_DISABLE_WEB` | 코드 리뷰와 문서 비평의 codex 웹 검색 | 남음 | — |
+| `DEVBREW_QUALITY_GATES_DISABLE_WEB` | 코드 리뷰와 문서 비평에서 codex 와 이 플러그인 agent 의 웹 | 남음 | — |
 | `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST` | 리뷰 대상 저장소의 테스트 실행(차등 테스트 · e2e 부팅). codex 에게는 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행 자체는 막지 못한다 | 남음 | — |
 | `DEVBREW_QUALITY_GATES_DISABLE_PUBLISH` | 열린 PR 에 코멘트 달기 | 남음 | — |
 | `DEVBREW_QUALITY_GATES_DISABLE` | quality-gates 전체 | 은퇴 | Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다 |
@@ -515,7 +515,7 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 | Env var | 효과 |
 |---|---|
 | `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` | 코드 리뷰와 문서 비평의 codex 를 완전 skip (model-family diversity layer off). `scripts/detect_codex.sh`가 우선 검사. |
-| `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` | 코드 리뷰와 문서 비평에서 codex 의 웹 검색을 끈다. 변수 이름은 `scripts/codex-killswitch.conf` 의 `WEB_KILL_SWITCH_VAR` 에 있다. |
+| `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` | 코드 리뷰와 문서 비평에서 codex 의 웹 검색과 이 플러그인 agent 넷의 웹 사용을 끈다. agent 는 웹을 쓰기 전에 이 변수를 스스로 본다. 외부 리뷰어(`pr-review-toolkit`)의 웹은 끄지 않는다. codex 쪽 변수 이름은 `scripts/codex-killswitch.conf` 의 `WEB_KILL_SWITCH_VAR` 에 있다. |
 
 **차등 테스트 · 스코프 단위 disable:**
 
