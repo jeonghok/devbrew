@@ -76,4 +76,20 @@ assert_contains "$ROW" '사용자가 종료를 골랐거나' "AC15: 마무리로
 assert_contains "$ROW" '`- 모델 판단으로 건너뜀 — 포화 판정: <이유>` 줄을 `## audit §2 대기 줄` 에 덧붙였을 때' "AC15: 마무리로 가는 조건 — 모델 판단 건너뜀 줄"
 RROW="$(awk '/^## 흐름과 읽을 파일$/{f=1;next} f&&/^## /{exit} f' "$CB_SKILL" | grep -F -- '| 조사 | ')"
 assert_contains "$RROW" '조사 agent 를 띄우거나 레포 · 웹을 직접 찾기 전에 `research.md`' "AC3: 본체가 직접 찾는 조사도 조사 파일을 먼저 읽는다"
+# 압축되면 본문은 앞부분만 다시 붙는다 — 라운드 하나를 묻고 적고 닫는 절까지가 상태 파일의 스키마보다 앞에 있고 비어 있지 않다
+order="$(awk '/^```/{c=!c} !c && /^## /{if (h != "") print n "|" h; h=$0; n=0; next} {n+=NF>0} END{print n "|" h}' "$CB_SKILL")"
+want='## 진입 단계
+## 압축된 뒤에 할 일
+## 흐름과 읽을 파일
+## 안전 규칙
+## 라운드 규약 — 지금 이해 · 다음 결정 · 질문
+## 3-path routing
+## 사용자 발화 기록
+## 닫힘 · 재개방
+## State location'
+assert_eq "$(sed 's/^[0-9]*|//' <<< "$order" | head -n 9)" "$want" "AC2: 압축 뒤에도 남아야 하는 절이 스키마보다 앞에 있다"
+assert_eq "$(head -n 9 <<< "$order" | grep -c '^0|')" "0" "AC2: 그 절들이 비어 있지 않다"
+# 새 상태 파일은 본문의 스키마로 만든다 — 그 글대로 만들면 결과 문서가 있어도 끝나지 않은 일이다
+SCH="$(awk '/^## State location$/{f=1} f&&/^```yaml$/{c=1;next} c&&/^```$/{exit} c' "$CB_SKILL")"
+assert_eq "$(cd "$ROOT/plugins/spec-distill/scripts" && printf '%s\n' "$SCH" | python3 -c 'import sys; from state_path import finished_value; print(finished_value(sys.stdin.read()))')" "no" "AC4: 본문의 스키마로 만든 상태 파일은 finished: no 다"
 finish

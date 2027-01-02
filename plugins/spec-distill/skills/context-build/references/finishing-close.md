@@ -172,7 +172,7 @@ bash "$SD/scripts/context_commit.sh" "$BRIEF"
 여기 남는 것은 이 skill 의 어휘로만 성립하는 두 문장입니다:
 
 - **polite stop 금지**: 「확정하고 이어서 …」 를 고르고 "brief 완결!"만 narrate 하며 같은 턴에 다음 skill 을 부르지 않은 채 끝내는 것은 **polite stop** — 금지(「이어서」 의 완료는 B-3 대로 커밋 펜스 뒤 같은 턴에 brainstorming(또는 고른 skill)을 부르는 것이다 — 리더로 넘기는 일은 같은 턴에 `single-roadmap.md` 를 따르고, 나눈 일은 「나눈 일 ①」 이 같은 턴에 로드맵 잡기를 부른다. 부르지 않고 설명만 하고 끝내도 polite stop 이다. 커밋하지 못해 부르지 않고 턴을 끝내는 B-3 의 갈래는 polite stop 이 아니다). 기타 칸 「/new 후」 의 완료는 두 줄 명령과 위치를 노출하고 턴을 끝내는 것이고, 명령을 노출하지 않고 설명만 하고 끝내면 polite stop 이다. Step B 를 *종료*하는
-  모든 경로는 (a) 위 proceed 게이트(선택지 셋)를 거치거나, (b) superpowers 가 없을 때의 B-1 끝 질문
+  모든 경로는 (a) `finishing-review.md` 의 B-2 proceed 게이트(선택지 셋)를 거치거나, (b) superpowers 가 없을 때의 B-1 끝 질문
   (선택지 셋)을 거친다 — 질문 없는 **silent 종료 금지**.
 - **명령 노출 뒤 조기 진행 금지**: 기타 칸 「/new 후」 의 정지 요건과 다음 턴 진입 조건은 B-3 의 「하나짜리 일 — 기타 칸」 불릿에 인라인으로
   있습니다. 이 가드는 기타 칸 「/new 후」 두 자리(하나짜리 일 · 나눈 일)에 선다 — 「이어서」 는 명령을 노출하지 않는다. 예외는 없습니다.

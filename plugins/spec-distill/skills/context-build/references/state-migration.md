@@ -56,6 +56,6 @@
 추가하는 forward promotion이지 backward-rewrite가 아닙니다(`interview_round`는 자연 소멸, 다른
 기존 필드는 불변) — "다음 명시적 write"를 기다리는 연기가 아니라 resume 직후 1회입니다.
 
-상태 파일의 스키마를 옮겼다는 것을 사용자에게 알린다 — `coverage_mapper_dispatches` · `blind_spot_dispatches` 의 값을 `research_dispatches` 로 이월했다는 것, `research_limit` · `saturation_limit` · `research_log` · `saturation_log` 를 더했다는 것, `non_user_streak` · `touched` 를 지웠다는 것, `research_dispatches.open_researcher` 를 0 으로 더했다는 것, `finished: no` 를 더했다는 것.
+상태 파일의 스키마를 옮겼다는 것과, 아래 가운데 이번에 실제로 한 것만 사용자에게 알린다 — `coverage_mapper_dispatches` · `blind_spot_dispatches` 의 값을 `research_dispatches` 로 이월했다는 것, `research_limit` · `saturation_limit` · `research_log` · `saturation_log` 를 더했다는 것, `non_user_streak` · `touched` 를 지웠다는 것, `research_dispatches.open_researcher` 를 0 으로 더했다는 것, `finished: no` 를 더했다는 것.
 
 자동 promote 가 실패하면(파일 corruption 등) 구세션의 진행 중 상태를 잇지 못한다는 것과 세션을 새로 시작하기를 권한다는 것을 알리고, 상태 파일은 보존한다.

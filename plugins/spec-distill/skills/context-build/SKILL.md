@@ -21,6 +21,10 @@ allowed-tools:
 
 ## 진입 단계
 
+**첫 도구를 부르기 전에:** 이 제목 바로 위에 `[devbrew-switch]` 로 시작하는 줄이 있으면 그 줄을 글로 먼저 보인다.
+
+**그 가운데** `더 듣지 않는다 — spec-distill 전체(` 나 `끄기 변수 표를 읽지 못했다` 가 든 줄이 있으면 아래 문단의 질문부터 한다 — 「계속한다」 를 받기 전에는 의존 확인을 포함해 다른 도구를 부르지 않는다.
+
 이 절이 다른 모든 절보다 먼저 돈다. 이 제목 바로 위, 사전 검사 줄이 남긴 자리를 읽고 아래 순서대로 간다. 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으면 감시줄이 무엇이든 그 줄들을 고치지 않고 사용자에게 보인다. 감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — spec-distill 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다. 「더 듣지 않는다」 줄이면 질문 `끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?` · 「끄기 변수 표를 읽지 못했다」 줄이면 질문 `켜 둔 끄기 변수가 있는지 확인하지 못했다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?` · 두 질문 모두 선택지 `계속한다` · `멈춘다`. (추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)
 
 ### 1. 감시줄 판독
@@ -69,7 +73,7 @@ Read 가 끝내 실패하면(파일 부재 · 경로가 디렉토리 · 권한 �
 
 ### 3.6 상태 파일
 
-펜스 앞에 `ARG_PATH='<2 에서 Read 한 절대경로 — @ 가 발동하지 않았으면 빈 값>'` 한 줄을 붙여 같은 Bash 호출로 돌린다. 그 경로에 작은따옴표 · 줄바꿈 · 제어 글자가 있으면 셸에 붙이지 말고 그 사유를 보이고 멈춘다 — 작은따옴표 리터럴을 깨는 글자는 이것뿐이다(값은 펜스 안에서 큰따옴표로만 쓰인다). 그 글자를 뺀 이름으로 바꾸라고 알린다. 「이어 감」 의 후보 경로도 같은 확인을 거친다. 마지막 줄이 판결이다 — `context-state: REJECT …` 면 그 줄을, 앞에 `candidate:` 줄이나 표준 오류의 `[spec-distill]` 줄이 있으면 그 줄들도 함께 보이고 멈춘다. 마지막 줄이 `context-state:` 판결이 아니면 그 출력을 보이고 멈춘다. 그 밖의 판결이면 `references/state-file.md` 를 읽는다(`Read` 줄은 `## 흐름과 읽을 파일`) — 판결마다 할 일과, 의도 맞추기 기록 · 옛 seed 를 받았을 때와 옛 상태 파일을 이월할 때 더 읽을 파일이 거기 있다. 그대로 따른 뒤 4 로 간다.
+펜스 앞에 `ARG_PATH='<2 에서 Read 한 절대경로 — @ 가 발동하지 않았으면 빈 값>'` 한 줄을 붙여 같은 Bash 호출로 돌린다. 그 경로에 작은따옴표 · 줄바꿈 · 제어 글자가 있으면 셸에 붙이지 말고 그 사유를 보이고 멈춘다 — 작은따옴표 리터럴을 깨는 글자는 이것뿐이다(값은 펜스 안에서 큰따옴표로만 쓰인다). 그 글자를 뺀 이름으로 바꾸라고 알린다. 「이어 감」 의 후보 경로도 같은 확인을 거친다. 마지막 줄이 판결이다 — `context-state: REJECT …` 면 그 줄을, 앞에 `candidate:` 줄이나 표준 오류의 `[spec-distill]` 줄이 있으면 그 줄들도 함께 보이고 멈춘다. 마지막 줄이 `context-state:` 판결이 아니면 그 출력을 보이고 멈춘다. 그 밖의 판결이면 `references/state-file.md` 를 읽는다(`Read` 줄은 `## 흐름과 읽을 파일`) — 판결마다 할 일과, 의도 맞추기 기록 · 옛 seed 를 받았을 때와 옛 상태 파일을 이월할 때 더 읽을 파일이 거기 있다. 그 파일이 마무리 파일로 보내거나 턴을 끝내라고 하지 않으면 4 로 간다.
 
 <!-- context-state-entry:begin -->
 ```bash
@@ -86,7 +90,8 @@ python3 "$SD/scripts/interview_state.py" entry --arg "${ARG_PATH:-}" --session "
 
 - 지금 하던 일의 파일을 다시 읽고 하던 자리에서 잇는다(어느 파일인지는 아래 표). 상태 파일도 다시 읽는다.
 - 이 본문이 모자라거나 상태 파일의 경로를 모르면, 압축 알림이 말한 상태 파일로 이 skill 을 다시 부른다 — `/spec-distill:context-build @<레포 꼭대기 기준 상태 파일 경로>`. 알림은 전체 경로를 내고 진입 단계는 빈칸이 든 경로를 받지 않으므로 레포 꼭대기 기준 상대경로로 바꿔 넘긴다. 이어 가는 진입이라 새로 시작하지 않는다.
-- 상태 파일을 만들기 전에 압축됐으면 처음부터 다시 부른다. 사용자가 이미 한 답은 대화에 남은 만큼 쓰고, 확인할 수 없으면 다시 묻는다.
+- 알림이 상태 파일을 말하지 않아도 상태 파일이 없다는 뜻은 아니다 — 알림은 머리의 `session_id` 가 이 세션인 것만 찾는다. 의도 폴더에서 머리에 `finished: no` 가 있는 `*.state.md` 를 찾고, 있으면 경로를 보이고 이어 갈지 묻는다.
+- 그렇게 찾아도 없으면 상태 파일을 만들기 전에 압축된 것이다. 처음부터 다시 부른다. 사용자가 이미 한 답은 대화에 남은 만큼 쓰고, 확인할 수 없으면 다시 묻는다.
 - 대화에만 있던 조사 결과가 사라졌으면 지어내지 않는다. 다시 조사하거나 확인하지 못했다고 적는다.
 
 ## 흐름과 읽을 파일
@@ -95,15 +100,15 @@ python3 "$SD/scripts/interview_state.py" entry --arg "${ARG_PATH:-}" --session "
 
 | 때 | 읽을 파일 | 끝나는 조건 |
 |---|---|---|
-| 시작 | 3.6 의 판결이 `REJECT` 가 아니면 `state-file.md`. 판결이 `NEW` 고 기록으로 시작하지 않았으면 상태 파일을 만들기 직전에 `worktree-entry.md`. 의도 맞추기 기록(`type: intent-record` · 상태 파일의 `intent_record:` 칸)이면 첫 라운드 질문 전에 `record-input.md`. 「풀린 입력」이 `type: intent-seed`(옛 기록은 `interview-seed`)면 `seed-input.md`. 상태 파일을 읽을 때 `## State location` 스키마의 어떤 키든 없으면 `state-migration.md` | 첫 라운드(이어 가면 마지막 라운드 다음)를 물을 수 있다 |
+| 시작 | 3.6 의 판결이 `REJECT` 가 아니면 `state-file.md`. 판결이 `NEW` 고 기록으로 시작하지 않았으면 상태 파일을 만들기 직전에 `worktree-entry.md`. 의도 맞추기 기록(`type: intent-record` · 상태 파일의 `intent_record:` 칸)이면 첫 라운드 질문 전에 `record-input.md`. 「풀린 입력」이 `type: intent-seed`(옛 기록은 `interview-seed`)면 `seed-input.md`. 상태 파일을 읽을 때 `## State location` 스키마의 어떤 키든 없으면 `state-migration.md` | 첫 라운드(이어 가면 마지막 라운드 다음)를 물을 수 있다. 마무리 도중에 끊긴 일이면 `state-file.md` 가 정한 마무리 파일로 갔다 |
 | 라운드 | 없음 — 아래 `## 라운드 규약` 부터 | 물은 것과 답을 상태 파일에 적었고, 그 답이 닫는 차원을 닫았다 |
 | 조사 | 조사 agent 를 띄우거나 레포 · 웹을 직접 찾기 전에 `research.md`(필수 자리 둘도 거기 있다). 조사 주문을 쓸 때와 웹 근거를 받을 때 `fresh-evidence.md`. 무엇을 만들자는 결정이 열리면 `existing-first.md` | 산출 원문과 기록을 상태 파일에 적고, 확인한 것을 «지금 이해» 에 실었다 |
 | 반대 논거 | 방향이 의심되면(landscape 모순 · 알려진 anti-pattern · 사용자 제약과의 충돌 등) `steelman.md` | 사용자가 고른 판정을 적었다 |
 | 포화 판정 · 상한 | `saturation.md` — 상태 파일을 처음 만들 때(`### 상한 값` 만), 조사나 판정을 건너뛸 때(`### 건너뜀`), 조사 호출 합이 `research_limit` 에 닿을 때, 띄우려는 묶음이 남은 호출 수보다 클 때, floor 다섯이 모두 `closed` 가 될 때 | 판정이나 사용자 선택의 줄을 `## audit §2 대기 줄` 에 적었다 |
-| 마무리 — 나눌지 묻고 결과 문서를 쓴다 | `finishing.md` — `coverage.floor` 의 다섯 차원이 모두 `status: closed` 이고, 마지막 포화 판정이 «포화» 이거나, 사용자가 종료를 골랐거나, 나누지 않을 작은 일이라 `- 모델 판단으로 건너뜀 — 포화 판정: <이유>` 줄을 `## audit §2 대기 줄` 에 덧붙였을 때. 그 전에는 읽지 않는다 | brief · audit 가 구조 검사를 통과했다 |
+| 마무리 — 나눌지 묻고 결과 문서를 쓴다 | `finishing.md` — `coverage.floor` 의 다섯 차원이 모두 `status: closed` 이고, 마지막 포화 판정이 «포화» 이거나, 사용자가 종료를 골랐거나, 나누지 않을 작은 일이라 `- 모델 판단으로 건너뜀 — 포화 판정: <이유>` 줄을 `## audit §2 대기 줄` 에 덧붙였을 때. 그 전에는 읽지 않는다 | brief · audit 가 구조 검사를(Step A 8 의 대상이면 위험 번호 검사도) 통과했다 |
 | 마무리 — 리뷰를 받고 끝 질문을 한다 | `finishing-review.md` | 사용자가 끝 질문에 답했다 |
 | 마무리 — 답을 처리하고 커밋하고 다음으로 넘긴다 | `finishing-close.md` | 고른 갈래대로 다음 skill 을 불렀거나, 알릴 것을 알리고 턴을 끝냈다 |
-| 리더로 넘긴다 | `single-roadmap.md` — `leader-usable: YES` 인 하나짜리 일의 끝내기 커밋이 된 뒤 | 그 파일이 정한다 |
+| 리더로 넘긴다 | `single-roadmap.md` — `leader-usable: YES` 인 하나짜리 일의 끝내기 커밋 펜스를 돈 뒤(커밋되지 않았으면 그 파일의 「되지 않을 때」) | 그 파일이 정한다 |
 | brainstorming 이나 고른 다음 단계로 넘긴다 | `brief-handoff.md` | 그 파일이 정한다 |
 
 ```
@@ -143,60 +148,6 @@ Read ${CLAUDE_PLUGIN_ROOT}/references/brief-handoff.md
 - 구조 검사(`check_brief.py gate`)를 통과하지 않으면 커밋하지 않고 다음 단계로 가지 않는다.
 - 기본 브랜치 위거나 브랜치 위가 아니면(detached HEAD) 커밋하지 않는다.
 - 질문 없이 조용히 끝내지 않는다. 사용자가 새 세션에서 잇겠다고 하면(기타 칸 「/new 후」) 같은 턴에 다음 skill 을 부르지 않는다.
-
-## State location
-
-의도 폴더(`intent_dir`)의 `<날짜>-<주제>-context.state.md` — 옛 꼴 상태 파일로 이어 온 일은 그 파일의 폴더 · 줄기 그대로. 작업 트리의 추적 파일(`### 3.6`). 끝날 때 brief · audit 와 함께 커밋한다.
-State frontmatter schema: (첫 두 키 `type` · `seed` 는 `state-file.md` 가 정한다)
-
-```yaml
----
-finished: no                         # 끝내기 커밋이 yes 로 바꾼다. 이 칸이 없으면 brief 가 있을 때 끝난 일이다
-session_id: <uuid>
-phase: 1
-coverage:                            # 커버리지 원장 (floor 5 + derived[]). 종료 driver.
-  floor:
-    root_problem:   {status: open, evidence: "", reopened: 0, reopen_log: []}
-    landscape:      {status: open, evidence: "", reopened: 0, reopen_log: []}
-    skepticism:     {status: open, evidence: "", reopened: 0, reopen_log: []}
-    blind_spot:     {status: open, evidence: "", reopened: 0, reopen_log: []}
-    open_questions: {status: open, evidence: "", reopened: 0, reopen_log: []}
-  derived: []                        # 주제-도출 차원 ({name, rationale, status, evidence, reopened, reopen_log})
-orchestration:                       # orchestrator 소유, agent read-only
-  focused_dimension: null            # 현재 probe 대상 차원 이름 또는 null
-  research_dispatches: {coverage_mapper: 0, blind_spot_prober: 0, steelman_builder: 0, repo_researcher: 0, open_researcher: 0}  # 조사 agent 호출 수
-  research_limit: <int>              # 조사 호출 상한 — 시작값 DEVBREW_SPEC_DISTILL_RESEARCH_LIMIT(기본 60), 연장마다 더한다
-  saturation_limit: <int>            # 포화 판정 상한 — 시작값 DEVBREW_SPEC_DISTILL_SATURATION_LIMIT(기본 5), 연장마다 더한다
-  research_log: []                   # 조사마다 {n, device, round, batch, changed: [OQ…], opened: [OQ…], summary}
-  saturation_log: []                 # 판정마다 {k, round, verdict, basis, gaps: […], user_choice: S<n> | null} · 판정 불가 {k, round, verdict: unavailable, reason, user_choice}
-  open_decisions: []                 # 결정의 유일한 거처 — OQ<n> 의 산출자. 시작은 빈 목록이고 항목 형식은:
-  #   - id: OQ<n>                    # 발급 시 순증 (라운드 규약 «다음 결정»)
-  #     text: "<한 줄>"
-  #     dimension: <차원 이름>        # 어느 커버리지 차원에 속하는가
-  #     status: open                 # open | resolved
-  #     resolved_by: null            # resolved 면 그 사용자 발화 S<N>
-user_statements: []                  # 매 round 끝 append. 판정 없음 — 확정은 종료 게이트가 결정.
-confirm_repost_count: 0              # 종료 확정 확인 재제시 횟수 (상한 2, Unbounded-autonomy 가드)
----
-```
-
-State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조사 산출 원문(`### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim, 경로만 아래 「경로 적기」 대로 — 포화 판정자의 입력이라 요약으로 바꾸지 않는다) + `## audit §2 대기 줄`(게이트가 읽는 사건 줄 — `references/saturation.md` 가 정한다 — 과 범위 조사 agent 를 띄우지 못한 줄).
-
-**`open_decisions[]` 의 생명주기.** 발급은 orchestrator 가 «다음 결정» 블록을 쓸 때 그 문장에
-`OQ<n>` 을 붙이는 것이다(새 결정이면 새 번호 — 순증, 컨텍스트 쌓기 안에서만 유일 — 이어가는 결정이면 기존 번호).
-`status: open → resolved` 는 사용자 발화로만 바뀌고 **해결돼도 목록에서 지우지 않는다.** 종료 시
-`status: open` 인 것이 payload §3 Open Questions 로, **전량**이 §0 결정 목록으로 직렬화된다 — §0 이
-상위집합이고 §3 이 그 중 열린 것이다. `RC<n>` 은 별 state 키를 두지 않는다: V1 이 붙이고 audit §5 의
-확인 줄이 곧 레지스터이며, 확인 줄 없는 `RC<n>` 은 게이트가 red 로 잡는다.
-
-**Secret 기록 금지**: 사용자 답변에 token/key/credential 패턴 감지 시 가림표(placeholder)로 치환 후
-기록합니다. **치환 토큰은 `<REDACTED>` 또는 `<REDACTED:라벨>` 형태**로 씁니다(다른 허용 형태:
-`<SECRET:...>` · `<TOKEN:...>` · `<KEY:...>` · `<CREDENTIAL:...>` · `<PLACEHOLDER:...>`).
-`check_verbatim_coverage.py`가 payload §6 ∪ audit §6 원문 대조에서 **이 토큰 집합**을 보고 L2를 advisory로 강등하므로,
-다른 형태로 치환하면 정당한 치환이 red로 잡혀 brief 리뷰에 들어갈 때 막힙니다(fail-closed 방향).
-
-**경로 적기**: 상태 파일과 audit 은 커밋된다. 파일 경로는 지금 작업 트리 안이면 레포 루트 기준 상대경로로, 그 밖의 홈 폴더 아래면 `~/` 로 시작하게 적는다. 조사 agent 가 돌려준 글도 경로만 이렇게 바꾸고 나머지는 글자 그대로 옮긴다.
-사용자의 말(`user_statements` · `## 풀린 입력`)도 전체 경로만 이렇게 바꾸고, 비밀값은 위 「Secret 기록 금지」 대로 가리고, 나머지 글자는 바꾸지 않는다.
 
 ## 라운드 규약 — 지금 이해 · 다음 결정 · 질문
 
@@ -270,6 +221,25 @@ OQ<n>: <무엇을 정하는지 한 줄> · 추천: <권한 선택지 이름 | �
   싣는다(`없음` = 닿는 결정 없음). §4 항목은 여러 줄로 쓸 수 있되 연결과 `RC<n>` 은 첫 줄 끝에 —
   본문 줄에 두면 게이트가 red 다. **§3 은 연결의 대상이고 출처가 아니다** — §3 항목은 결정이라 연결을 걸지 않는다(자기지시가 된다).
 
+## 3-path routing
+
+질문을 만들 때 다음 3 경로 중 하나로 분류해서 routing 하십시오:
+
+| Path | When | Action |
+|---|---|---|
+| (a) **factual / landscape** | 답이 codebase/git history *또는 외부 prior-art*에 있는 경우 | codebase 는 **orchestrator 가 자기 `Read`/`Grep` 으로 직접 확인하거나 `repo-researcher` 를 dispatch 한다**(`references/research.md`) — 산출은 둘 다 계약(`references/research.md` 의 `## 조사 주장 계약`)의 `repo_claims[]` 이고 라운드 규약의 V1 을 탄다. 웹 스위치와 무관해서 **내부 축의 주 생산자**다. 외부는 web sweep(`references/research.md` 의 `## 웹 Landscape`), 표기 `[from-web]`. |
+| (b) **judgment** | 사용자 선호/우선순위/제약 | 사용자에게 묻기 (default path). |
+| (d) **ontological** | "이게 무엇인가" 종류 (essence/root cause 등) | essence/root cause 류 — 라벨 강제 없음. 사용자에게 묻기. |
+
+경로 (a) 로 찾을 수 있는 것은 묻기 전에 먼저 찾아 «지금 이해»에 싣습니다.
+
+**돌려 봐야 아는 사실.** 결정에 닿는 사실 가운데 코드를 읽어서는 알 수 없고 돌려 봐야만 아는 것(실행 시간 · 출력 크기 · 실제 동작 · 판 차이)은 추측하거나 사용자에게 묻지 않는다 — brief 를 쓰기 전에 실제로 돌려 재고, 잰 결과를 레포 주장(`RC<n>`)으로 싣는다. 그 주장의 경로는 돌린 파일(레포 밖 도구를 쟀으면 그 결과가 걸린 레포 파일을 경로로 적는다), 앵커는 돌린 자리(함수 · 명령 이름)이고, 주장에는 돌린 명령과 잰 값을 함께 적는다 — V1 의 ③ 은 구현을 읽는 대신 같은 명령을 다시 돌려 같은 값이 나오는지로 확인한다. 누가 재는지는 정하지 않는다 — 본체가 재도 되고 도구가 있는 조사 agent 가 재도 된다. 비용 · 권한 때문에 잴 수 없으면 그 사실을 열린 질문으로 남기고 이유를 적는다.
+
+**어느 자리든(경로 (a) · repo-researcher · open-researcher · coverage-mapper · blind-spot-prober · steelman) `repo_claims[]` 가 처음 산출되면
+그 자리에서 derived 차원 internal_research 를 원장에 admit 한다**(coverage-mapper 제안과 무관 — 조사 행위가 그 차원을 함의한다). 이름은 그 글자대로 쓴다:
+게이트가 **정확 일치**로 재고 `internal_research_apparatus` 같은 유사 이름으로는 만족되지 않는다.
+그 차원은 **레포 주장의 처분 S** 로 닫고 evidence 에 그 S 를 인용한다 — 끝맺음 전에 라운드 안에서 닫는다(끝맺음의 구조 게이트가 `closed` 를 요구한다).
+
 ## 사용자 발화 기록
 
 매 round 끝에 사용자가 실제로 답한 것을 `user_statements`에 append합니다. **여기서 무엇도
@@ -312,24 +282,60 @@ skepticism = steelman 판정 S · blind_spot = 숨은 가정·실패 양식 처�
 상한 없음 — 재개방은 새 답 · 근거 · 사실이 닫힘 근거 S 와 충돌해야 일어나고, 조사 총량은 조사 호출 상한이 묶는다. 재개방된 차원이 다시 닫힐 때는 **새 S** 를
 인용한다.
 
-## 3-path routing
+## State location
 
-질문을 만들 때 다음 3 경로 중 하나로 분류해서 routing 하십시오:
+의도 폴더(`intent_dir`)의 `<날짜>-<주제>-context.state.md` — 옛 꼴 상태 파일로 이어 온 일은 그 파일의 폴더 · 줄기 그대로. 작업 트리의 추적 파일(`### 3.6`). 끝날 때 brief · audit 와 함께 커밋한다.
 
-| Path | When | Action |
-|---|---|---|
-| (a) **factual / landscape** | 답이 codebase/git history *또는 외부 prior-art*에 있는 경우 | codebase 는 **orchestrator 가 자기 `Read`/`Grep` 으로 직접 확인하거나 `repo-researcher` 를 dispatch 한다**(`references/research.md`) — 산출은 둘 다 계약(`references/research.md` 의 `## 조사 주장 계약`)의 `repo_claims[]` 이고 라운드 규약의 V1 을 탄다. 웹 스위치와 무관해서 **내부 축의 주 생산자**다. 외부는 web sweep(`references/research.md` 의 `## 웹 Landscape`), 표기 `[from-web]`. |
-| (b) **judgment** | 사용자 선호/우선순위/제약 | 사용자에게 묻기 (default path). |
-| (d) **ontological** | "이게 무엇인가" 종류 (essence/root cause 등) | essence/root cause 류 — 라벨 강제 없음. 사용자에게 묻기. |
+**Secret 기록 금지**: 사용자 답변에 token/key/credential 패턴 감지 시 가림표(placeholder)로 치환 후
+기록합니다. **치환 토큰은 `<REDACTED>` 또는 `<REDACTED:라벨>` 형태**로 씁니다(다른 허용 형태:
+`<SECRET:...>` · `<TOKEN:...>` · `<KEY:...>` · `<CREDENTIAL:...>` · `<PLACEHOLDER:...>`).
+`check_verbatim_coverage.py`가 payload §6 ∪ audit §6 원문 대조에서 **이 토큰 집합**을 보고 L2를 advisory로 강등하므로,
+다른 형태로 치환하면 정당한 치환이 red로 잡혀 brief 리뷰에 들어갈 때 막힙니다(fail-closed 방향).
 
-경로 (a) 로 찾을 수 있는 것은 묻기 전에 먼저 찾아 «지금 이해»에 싣습니다.
+**경로 적기**: 상태 파일과 audit 은 커밋된다. 파일 경로는 지금 작업 트리 안이면 레포 루트 기준 상대경로로, 그 밖의 홈 폴더 아래면 `~/` 로 시작하게 적는다. 조사 agent 가 돌려준 글도 경로만 이렇게 바꾸고 나머지는 글자 그대로 옮긴다.
+사용자의 말(`user_statements` · `## 풀린 입력`)도 전체 경로만 이렇게 바꾸고, 비밀값은 위 「Secret 기록 금지」 대로 가리고, 나머지 글자는 바꾸지 않는다.
 
-**돌려 봐야 아는 사실.** 결정에 닿는 사실 가운데 코드를 읽어서는 알 수 없고 돌려 봐야만 아는 것(실행 시간 · 출력 크기 · 실제 동작 · 판 차이)은 추측하거나 사용자에게 묻지 않는다 — brief 를 쓰기 전에 실제로 돌려 재고, 잰 결과를 레포 주장(`RC<n>`)으로 싣는다. 그 주장의 경로는 돌린 파일(레포 밖 도구를 쟀으면 그 결과가 걸린 레포 파일을 경로로 적는다), 앵커는 돌린 자리(함수 · 명령 이름)이고, 주장에는 돌린 명령과 잰 값을 함께 적는다 — V1 의 ③ 은 구현을 읽는 대신 같은 명령을 다시 돌려 같은 값이 나오는지로 확인한다. 누가 재는지는 정하지 않는다 — 본체가 재도 되고 도구가 있는 조사 agent 가 재도 된다. 비용 · 권한 때문에 잴 수 없으면 그 사실을 열린 질문으로 남기고 이유를 적는다.
+State frontmatter schema: (첫 두 키 `type` · `seed` 는 `state-file.md` 가 정한다)
 
-**어느 자리든(경로 (a) · repo-researcher · open-researcher · coverage-mapper · blind-spot-prober · steelman) `repo_claims[]` 가 처음 산출되면
-그 자리에서 derived 차원 internal_research 를 원장에 admit 한다**(coverage-mapper 제안과 무관 — 조사 행위가 그 차원을 함의한다). 이름은 그 글자대로 쓴다:
-게이트가 **정확 일치**로 재고 `internal_research_apparatus` 같은 유사 이름으로는 만족되지 않는다.
-그 차원은 **레포 주장의 처분 S** 로 닫고 evidence 에 그 S 를 인용한다 — 끝맺음 전에 라운드 안에서 닫는다(끝맺음의 구조 게이트가 `closed` 를 요구한다).
+```yaml
+---
+finished: no                         # 끝내기 커밋이 yes 로 바꾼다. 이 칸이 없으면 brief 가 있을 때 끝난 일이다
+session_id: <uuid>                   # `state_path.py session-id` 의 출력 그대로 — 줄이면 압축 알림이 이 파일을 찾지 못한다
+phase: 1
+coverage:                            # 커버리지 원장 (floor 5 + derived[]). 종료 driver.
+  floor:
+    root_problem:   {status: open, evidence: "", reopened: 0, reopen_log: []}
+    landscape:      {status: open, evidence: "", reopened: 0, reopen_log: []}
+    skepticism:     {status: open, evidence: "", reopened: 0, reopen_log: []}
+    blind_spot:     {status: open, evidence: "", reopened: 0, reopen_log: []}
+    open_questions: {status: open, evidence: "", reopened: 0, reopen_log: []}
+  derived: []                        # 주제-도출 차원 ({name, rationale, status, evidence, reopened, reopen_log})
+orchestration:                       # orchestrator 소유, agent read-only
+  focused_dimension: null            # 현재 probe 대상 차원 이름 또는 null
+  research_dispatches: {coverage_mapper: 0, blind_spot_prober: 0, steelman_builder: 0, repo_researcher: 0, open_researcher: 0}  # 조사 agent 호출 수
+  research_limit: <int>              # 조사 호출 상한 — 시작값 DEVBREW_SPEC_DISTILL_RESEARCH_LIMIT(기본 60), 연장마다 더한다
+  saturation_limit: <int>            # 포화 판정 상한 — 시작값 DEVBREW_SPEC_DISTILL_SATURATION_LIMIT(기본 5), 연장마다 더한다
+  research_log: []                   # 조사마다 {n, device, round, batch, changed: [OQ…], opened: [OQ…], summary}
+  saturation_log: []                 # 판정마다 {k, round, verdict, basis, gaps: […], user_choice: S<n> | null} · 판정 불가 {k, round, verdict: unavailable, reason, user_choice}
+  open_decisions: []                 # 결정의 유일한 거처 — OQ<n> 의 산출자. 시작은 빈 목록이고 항목 형식은:
+  #   - id: OQ<n>                    # 발급 시 순증 (라운드 규약 «다음 결정»)
+  #     text: "<한 줄>"
+  #     dimension: <차원 이름>        # 어느 커버리지 차원에 속하는가
+  #     status: open                 # open | resolved
+  #     resolved_by: null            # resolved 면 그 사용자 발화 S<N>
+user_statements: []                  # 매 round 끝 append. 판정 없음 — 확정은 종료 게이트가 결정.
+confirm_repost_count: 0              # 종료 확정 확인 재제시 횟수 (상한 2, Unbounded-autonomy 가드)
+---
+```
+
+State body: 각 라운드의 `## R<n>` 기록(«라운드 규약» 형식) + 조사 산출 원문(`### 조사 <n> — <장치> · R<round> · 묶음 <b>` 아래 verbatim, 경로만 위 「경로 적기」 대로 — 포화 판정자의 입력이라 요약으로 바꾸지 않는다) + `## audit §2 대기 줄`(게이트가 읽는 사건 줄 — `references/saturation.md` 가 정한다 — 과 범위 조사 agent 를 띄우지 못한 줄).
+
+**`open_decisions[]` 의 생명주기.** 발급은 orchestrator 가 «다음 결정» 블록을 쓸 때 그 문장에
+`OQ<n>` 을 붙이는 것이다(새 결정이면 새 번호 — 순증, 컨텍스트 쌓기 안에서만 유일 — 이어가는 결정이면 기존 번호).
+`status: open → resolved` 는 사용자 발화로만 바뀌고 **해결돼도 목록에서 지우지 않는다.** 종료 시
+`status: open` 인 것이 payload §3 Open Questions 로, **전량**이 §0 결정 목록으로 직렬화된다 — §0 이
+상위집합이고 §3 이 그 중 열린 것이다. `RC<n>` 은 별 state 키를 두지 않는다: V1 이 붙이고 audit §5 의
+확인 줄이 곧 레지스터이며, 확인 줄 없는 `RC<n>` 은 게이트가 red 로 잡는다.
 
 ## 조사 상한 · 포화 판정
 
