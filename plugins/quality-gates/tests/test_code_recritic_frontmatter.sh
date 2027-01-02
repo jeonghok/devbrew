@@ -87,5 +87,5 @@ assert_eq "$lower_block" \
   lower 는 confirm 으로 처리되고 그 사실이 계수된다. lower 의 `evidence` 는 사용자에게 보고서 「낮춘 지적」 절로 그대로 보이고 사용자가 되올릴지 고른다 — 무엇을 왜 낮췄는지 인용과 함께 쓴다. 문제를 고친다는 변경에서, 같은 원인으로 아직 실패하는 입력이나 경로를 댄 finding 은 낮추지 않는다.' \
   "본문: lower 불릿 전체가 그대로다"
 
-assert_file_grep "$A" 'DEVBREW_QUALITY_GATES_DISABLE_WEB.*(MCP tools|웹을 쓰지 않는다.*MCP)' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
+assert_file_grep "$A" '환경 변수 `DEVBREW_QUALITY_GATES_DISABLE_WEB` 을 본다 — 정확히 `1` 이면 웹을 쓰지 않는다\. 셸이나 MCP 로 웹에 닿는 것도 마찬가지다\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish

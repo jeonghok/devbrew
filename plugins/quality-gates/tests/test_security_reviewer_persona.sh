@@ -151,5 +151,5 @@ assert_line "$(external_prompt)" 'Also report code this change adds that rebuild
   "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
 assert_contains "$(cat "$PERSONA")" 'do not re-apply your own exclusion' "filtered_diff: 제외 정의를 다시 갖지 않는다"
 
-assert_file_grep "$PERSONA" 'DEVBREW_QUALITY_GATES_DISABLE_WEB.*(MCP tools|웹을 쓰지 않는다.*MCP)' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
+assert_file_grep "$PERSONA" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish

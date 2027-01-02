@@ -12,5 +12,5 @@ assert_file_grep "$A" 'You are \*\*Artifact Critic\*\*' "persona body frames the
 assert_file_grep "$A" 'NOT responsible' "persona has explicit non-responsibility"
 assert_file_grep "$A" 'findings:' "output schema documented"
 
-assert_file_grep "$A" 'DEVBREW_QUALITY_GATES_DISABLE_WEB.*(MCP tools|웹을 쓰지 않는다.*MCP)' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
+assert_file_grep "$A" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish

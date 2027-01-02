@@ -33,7 +33,7 @@ assert_eq "$(echo $web_agents)" "blind-spot-prober coverage-mapper doc-critic-we
 # 스위치 문장은 셸 · MCP 로 웹에 닿는 것까지 말한다 — 웹 도구만 말하면 curl 이 남는다.
 for a in "$SD"/agents/*.md; do
   case " $(echo $web_agents) " in *" $(basename "$a" .md) "*) [ "$(basename "$a")" = coverage-mapper.md ] || continue ;; esac
-  assert_file_grep "$a" '웹을 쓰지 않는다\. 셸이나 MCP 로 웹에 닿는 것도 마찬가지다\.' "$(basename "$a" .md): 웹을 끄면 셸 · MCP 로도 닿지 않는다"
+  assert_file_grep "$a" '(정확히 `1` 이면|`<web_disabled>` 가 `true` 면|그 절이 없으면) 웹을 쓰지 않는다\. 셸이나 MCP 로 웹에 닿는 것도 마찬가지다\.' "$(basename "$a" .md): 웹을 끄면 셸 · MCP 로도 닿지 않는다"
 done
 
 # 웹 agent를 dispatch하는 skill
