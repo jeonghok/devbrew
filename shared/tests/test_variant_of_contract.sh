@@ -25,7 +25,7 @@
 #      리뷰의 실측 재현(실제 doc-critic-web 두 사본의 description 끝에 NEL + 권한 모드 키)을 둔다.
 #   V2c 줄 문법 — 규칙 하나만 어기는 입력을 ok.md · ml_ok.md 에서 규칙마다 짓는다(규칙 하나를 풀면 그 셀의
 #      사유가 바뀌어 RED). 경계 셀(`---a:` 키 뒤의 NEL — 위험 문자 검사도 비교와 같은 `\n---\n` 경계를
-#      쓴다)과 N1 실측 재현(실제 doc-critic-web 두 사본의 description 을 안 닫힌 큰따옴표로 열어 tools 줄을
+#      쓴다)과 N1 실측 재현(실제 doc-critic-web 두 사본의 description 을 안 닫힌 큰따옴표로 열어 color 줄을
 #      삼킨다)을 둔다.
 #   V4 파일 전체 문자 금지 — agent 정의 파일(정본 · 배포 사본 · copy-of 사본 전부, 코퍼스에서 도출)은
 #      어디에도 CR · NEL · U+2028 · U+2029 를 담지 않는다. 판정기가 보는 쌍 밖의 agent 파일, frontmatter 밖의
@@ -260,8 +260,8 @@ PY
 assert_eq "$(yaml_top "$TMPD/dash.md" hooks)" "x" "V2c 경계 전제: PyYAML 은 \`---a\` 뒤의 NEL 다음을 최상위 키 hooks 로 읽는다"
 assert_eq "$(python3 "$VO" check "$TMPD/dash.md" "$FX/base.md")" "FAIL${TAB}frontmatter_nonlf_break:U+0085" \
   "V2c 경계: \`---a:\` 키 줄 뒤의 NEL 도 위험 문자 검사가 본다"
-# N1 실측 재현 — 실제 doc-critic-web 두 사본의 description 블록을 안 닫힌 큰따옴표 한 줄로 바꾸고 tools 줄 뒤에
-# 들여쓴 닫는 따옴표를 둔다. YAML 은 tools 줄을 description 안으로 삼킨다. 옛 판정기는 `OK 4` 였다.
+# N1 실측 재현 — 실제 doc-critic-web 두 사본의 description 블록을 안 닫힌 큰따옴표 한 줄로 바꾸고 color 줄 뒤에
+# 들여쓴 닫는 따옴표를 둔다. YAML 은 color 줄을 description 안으로 삼킨다. 옛 판정기는 `OK 4` 였다.
 N1="$TMPD/n1"
 python3 - "$ROOT" "$N1" <<'PY'
 import os, sys
@@ -275,7 +275,7 @@ for rel in ("shared/docreview/agents/doc-critic-web.md", "plugins/spec-distill/a
     while j < end and (lines[j] == "" or lines[j].startswith(" ")):
         j += 1
     lines[i:j] = ['description: "hidden web variant']
-    k = next(x for x in range(1, len(lines)) if lines[x].startswith("tools:"))
+    k = next(x for x in range(1, len(lines)) if lines[x].startswith("color:"))
     lines.insert(k + 1, '  "')
     open(os.path.join(d, rel.replace("/", "__")), "wb").write("\n".join(lines).encode("utf-8"))
 PY
@@ -283,7 +283,7 @@ n_n1=0
 for f in "$N1"/*.md; do
   [ -f "$f" ] || continue
   n_n1=$((n_n1+1))
-  assert_eq "$(yaml_top "$f" tools)" "None" "V2c N1 재현 전제: $(basename "$f") — PyYAML 최상위에 tools 가 없다"
+  assert_eq "$(yaml_top "$f" color)" "None" "V2c N1 재현 전제: $(basename "$f") — PyYAML 최상위에 color 가 없다"
   assert_eq "$(python3 "$VO" check "$f" "$ROOT/shared/docreview/agents/doc-critic.md")" \
     "FAIL${TAB}frontmatter_unparsable:value_double_quote" "V2c N1 재현: $(basename "$f") ↔ doc-critic 정본 → 판정 불가"
 done

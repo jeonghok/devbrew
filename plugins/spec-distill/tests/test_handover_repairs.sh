@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: plugins/spec-distill/references/epic-handoff.md plugins/spec-distill/scripts/workflow_superpowers.py plugins/spec-distill/skills/roadmap-draft/* plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/reviewing-brief/SKILL.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/scripts/check_brief.py plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.md plugins/spec-distill/tests/fixtures/interview-brief-v2-valid.audit.md
 # 넘겨받은 수리의 글 — 에픽 넘김 줄 라벨과 낡은 문장 · 로드맵 잡기의 멈춤 갈래와 이미 커밋된 로드맵 · 구조 멈춤의 고칠 자리 ·
-# 종료 2 목록 · 정보 여섯 칸의 자리 · 결과물 리뷰 기준 다섯 문장 · 범위 조사 agent 의 옛 번호 부재(데이터 문장 · tools: 줄은 test_coverage_mapper_frontmatter.sh 가 줄 전체로 문다).
+# 종료 2 목록 · 정보 여섯 칸의 자리 · 결과물 리뷰 기준 다섯 문장 · 범위 조사 agent 의 옛 번호 부재(데이터 문장은 test_coverage_mapper_frontmatter.sh 가 줄 전체로 문다).
 # 정적 락이다 — 모델이 이 글을 실제로 따르는지는 재지 못한다. 여섯 칸 절만 구조 게이트를 실제로 돌린다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_handover_repairs.sh
 set -u
@@ -203,7 +203,7 @@ assert_eq "$(count "$BP" '리뷰어는 그 칸에 견준 finding 의 `summary` �
   "리뷰 기준 ②: 찾지 못함 갈래의 공시 자리가 두 곳(정답 출처 · 읽는 법)에서 같은 글이다"
 has "$BP" '대개 번들이 원문의 줄 나눔 글자 하나를 보이게 옮겨 적은 것이다. 사용자가 그 여섯 글자를 친 것과는 구별되지 않는다' "리뷰 기준 ③: \\uXXXX 는 대개 줄 나눔 글자이고 사용자가 친 것과 구별되지 않는다는 설명"
 has "$BP" '리뷰 결정 문구는 정한 사실과 뜻까지만 원문으로 대조한다' "리뷰 기준 ④: 자르지 않는 것 불릿에 읽는 법 단서"
-# 범위 조사 agent 의 tools: 줄 · 데이터 문장은 test_coverage_mapper_frontmatter.sh 가 줄 전체로 문다(docs/removed-tests.md).
+# 범위 조사 agent 의 데이터 문장은 test_coverage_mapper_frontmatter.sh 가 줄 전체로 문다(docs/removed-tests.md).
 # 아래 부재 확인 둘의 양의 짝은 그 파일의 확인이다 — lacks 는 파일이 없거나 비면 스스로 실패한다.
 lacks "$CM" 'G2' "범위 조사 agent: 옛 설계 번호 G2 가 없다"
 lacks "$CM" 'AC11' "범위 조사 agent: frontmatter 주석의 옛 번호가 없다"

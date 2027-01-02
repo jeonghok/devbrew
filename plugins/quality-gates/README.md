@@ -8,12 +8,12 @@
 
 **고치는 쪽과 보는 쪽을 가른다**
 
-- **리뷰어는 쓰기 도구가 없다.** qg 의 agent 넷(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)은 frontmatter 에 `tools: Read, Grep, Glob` 만 적는다. 허용 목록이라 적지 않은 도구 — 쓰기 · 실행 · 다른 agent 부르기 · 웹, 나중에 새로 생길 도구 — 는 받지 못한다. 웹을 주지 않는 것은 소스를 읽는 리뷰어에게 웹이 있으면 그 내용이 밖으로 샐 수 있어서다. `tests/test_agent_frontmatter_keys.sh` 가 레포의 모든 플러그인 agent 에서 이 키의 꼴과 금지 도구를 보고, `tests/test_security_reviewer_persona.sh` · `tests/test_code_recritic_frontmatter.sh` · `tests/test_artifact_critic_frontmatter.sh` · `tests/test_artifact_adversarial_frontmatter.sh` 가 넷의 목록을 글자 그대로 본다. 외부 리뷰어(`pr-review-toolkit`)는 그 플러그인의 정의를 따라 쓰기 도구를 가질 수 있다 — qg 는 지적만 받는다.
+- **리뷰어는 고치지 않고 지적만 낸다.** qg 의 agent 넷(`security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial`)의 정의에 고치지 말라는 지침이 있다. 이 넷은 세션의 도구를 모두 쓸 수 있고, 파일을 고치지 않는 것과 레포 내용 · 비밀값을 밖으로 보내지 않는 것은 agent 의 글로만 지켜진다. 외부 리뷰어(`pr-review-toolkit`)는 그 플러그인의 정의를 따른다 — qg 는 지적만 받는다.
 - **qg 는 코드를 고치지 않는다.** 고칠 것은 `result.md` 의 `## 고칠 목록` 에 남기고 사용자가 고친다. quality-pipeline SKILL 의 규칙 「No code edits」 이고 `tests/test_v_requirements.sh` 가 그 문장을 본다.
 - **codex 는 버릴 복사본과 전용 임시 폴더에만 쓴다.** `scripts/codex_review.py` 가 OS 샌드박스를 건 별도 프로세스로 띄운다(막는 것과 한계는 「codex 리뷰」 절). `shared/tests/test_codex_review.py` 가 띄우는 인자와 띄우기 전 시험을 본다 — 실제 codex 가 그 제한을 지키는지는 이 테스트가 재지 않는다.
 - **테스트는 오케스트레이터가 직접 돌린다.** agent 가 테스트 결과를 스스로 보고하면 받는 것이 출력이 아니라 모델의 요약이다. 그래서 기준선과 HEAD 양쪽 모두 `scripts/run-test-selection.sh` 를 직접 부른다. `tests/test_v_requirements.sh` 가 차등 테스트 절이 agent 를 부르지 않는지 본다.
 - **앞 리뷰어의 판정을 다음 리뷰어에게 넘기지 않는다.** agent 넷은 frontmatter 의 `input_slots` 에 받는 입력과 종류를 적는다. 앞선 판정 · 점수 · 오케스트레이터의 의견(`prior_verdict` · `score` · `orchestrator_framing`)은 근거와 함께 면제에 올리지 않으면 실패한다. `shared/tests/test_agent_input_slots.sh` 가 적힌 종류로 판정하므로, 종류를 거짓으로 적으면 지나간다.
-- **리뷰어가 보는 폴더는 파이프라인이 정한 `project_dir` 하나다.** agent 넷은 폴더를 다시 셈하지 않는다 — agent 본문이 금지하고(`security-reviewer` 는 Forbidden 절), `tests/test_v_requirements.sh` 가 `security-reviewer` 와 `code-recritic` 을 부르는 글에 `project_dir` 가 실리는지 본다. codex 는 리뷰하는 커밋을 담은 자기 복사본에서 본다.
+- **리뷰어가 보는 폴더는 파이프라인이 정한 `project_dir` 하나다.** agent 넷은 폴더를 다시 셈하지 않는다 — agent 본문이 금지하고(`security-reviewer` 는 Inputs 절), `tests/test_v_requirements.sh` 가 `security-reviewer` 와 `code-recritic` 을 부르는 글에 `project_dir` 가 실리는지 본다. codex 는 리뷰하는 커밋을 담은 자기 복사본에서 본다.
 
 **리뷰받는 글은 데이터다**
 
@@ -66,7 +66,7 @@
 ```
 quality-gates/
 ├── .claude-plugin/   # 플러그인 메타데이터(plugin.json)
-├── agents/           # 읽기 전용 리뷰 agent — 보안 리뷰 · 재비판 · 문서 비평 · 문서 비평의 반박
+├── agents/           # 리뷰 agent — 보안 리뷰 · 재비판 · 문서 비평 · 문서 비평의 반박
 ├── hooks/            # 압축 직후 알림 훅과 그 등록
 ├── references/       # 여러 자리가 함께 읽는 글 — 기준 블록 · 재비판 프로필 · codex 절차 · e2e 걷기
 ├── scripts/          # 범위 · 리뷰 diff · 차등 테스트 · 합성 · 판정 · 게시 스크립트. 일부는 레포 맨 위 shared/ 로 가는 링크다
@@ -436,8 +436,8 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 | 이름 | 끄는 것 | 상태 | 대신할 길 |
 |---|---|---|---|
 | `DEVBREW_QUALITY_GATES_DISABLE_CODEX` | codex 리뷰 | 남음 | — |
-| `DEVBREW_QUALITY_GATES_DISABLE_WEB` | 코드 리뷰와 문서 비평의 codex 웹 검색 | 남음 | — |
-| `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST` | 리뷰 대상 저장소의 테스트 실행(차등 테스트 · e2e 부팅). codex 에게는 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행 자체는 막지 못한다 | 남음 | — |
+| `DEVBREW_QUALITY_GATES_DISABLE_WEB` | 코드 리뷰와 문서 비평에서 codex 와 이 플러그인 agent 의 웹 | 남음 | — |
+| `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST` | 리뷰 대상 저장소의 테스트 실행(차등 테스트 · e2e 부팅). codex 에게는 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행 자체는 막지 못한다. 이 플러그인 agent 와 외부 리뷰어도 글로만 지킨다 | 남음 | — |
 | `DEVBREW_QUALITY_GATES_DISABLE_PUBLISH` | 열린 PR 에 코멘트 달기 | 남음 | — |
 | `DEVBREW_QUALITY_GATES_DISABLE` | quality-gates 전체 | 은퇴 | Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다 |
 | `DEVBREW_QUALITY_GATES_DISABLE_SECURITY_REVIEWER` | 보안 리뷰어 | 은퇴 | 없음 — 보안 리뷰는 늘 돈다 |
@@ -515,13 +515,13 @@ JSON 한 줄(`intent_source` · `intent_note` · `intent_file` · `specs`)을 �
 | Env var | 효과 |
 |---|---|
 | `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` | 코드 리뷰와 문서 비평의 codex 를 완전 skip (model-family diversity layer off). `scripts/detect_codex.sh`가 우선 검사. |
-| `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` | 코드 리뷰와 문서 비평에서 codex 의 웹 검색을 끈다. 변수 이름은 `scripts/codex-killswitch.conf` 의 `WEB_KILL_SWITCH_VAR` 에 있다. |
+| `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` | 코드 리뷰와 문서 비평에서 codex 의 웹 검색과 이 플러그인 agent 넷의 웹 사용을 끈다. agent 는 웹을 쓰기 전에 이 변수를 스스로 본다. 외부 리뷰어(`pr-review-toolkit`)의 웹은 끄지 않는다. codex 쪽 변수 이름은 `scripts/codex-killswitch.conf` 의 `WEB_KILL_SWITCH_VAR` 에 있다. |
 
 **차등 테스트 · 스코프 단위 disable:**
 
 | Env var | 효과 |
 |---|---|
-| `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` | ② 차등 테스트를 통째로 건너뛴다(리뷰 대상 저장소의 코드를 호스트 권한으로 돌리지 않는다). 판정은 `not-certified (kill-switch)` 다 — `clean` 도 실패도 아니다. `run-test-selection.sh` 도 집행한다(`run` 이 저장소 코드를 돌리지 않는다). 같은 약속으로 e2e 부팅도 막는다 — `e2e-state.sh` 가 지문 · 부팅을 거부하고 판정 줄의 e2e 칸이 `꺼짐(kill switch)` 이다. 코드 리뷰와 문서 비평, spec-distill 문서 리뷰의 codex 에게는 첫 글에 테스트와 재현 코드를 돌리지 말라고 적고 쓰기 자리를 주지 않지만, 명령 실행 자체는 막지 못한다. |
+| `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` | ② 차등 테스트를 통째로 건너뛴다(리뷰 대상 저장소의 코드를 호스트 권한으로 돌리지 않는다). 판정은 `not-certified (kill-switch)` 다 — `clean` 도 실패도 아니다. `run-test-selection.sh` 도 집행한다(`run` 이 저장소 코드를 돌리지 않는다). 같은 약속으로 e2e 부팅도 막는다 — `e2e-state.sh` 가 지문 · 부팅을 거부하고 판정 줄의 e2e 칸이 `꺼짐(kill switch)` 이다. 코드 리뷰와 문서 비평, spec-distill 문서 리뷰의 codex 에게는 첫 글에 테스트와 재현 코드를 돌리지 말라고 적고 쓰기 자리를 주지 않지만, 명령 실행 자체는 막지 못한다. 이 플러그인 agent 넷과 외부 리뷰어는 저장소 코드를 돌리기 전에 이 변수를 스스로 본다 — 글로만 지켜지고 실행 자체는 막지 못한다. |
 
 **게시 disable (판정에는 영향 없음):**
 

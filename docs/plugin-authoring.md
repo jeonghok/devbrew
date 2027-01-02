@@ -14,7 +14,7 @@ plugins/<your-plugin>/
 ├── CHANGELOG.md              # version ≥ v1.0.0이면 필수. 그보다 낮은 판도 판을 올려 머지할 때는 새 절이 있어야 한다(새 절이 없으면 머지 명령이 멈춘다)
 ├── skills/<name>/            # 진입 skill 은 짧은 kebab(spec-review), 내부 skill(user-invocable: false)은 동명사(reviewing-brief)
 │   └── SKILL.md              # frontmatter metadata 아래 cost_class 선언 · trigger. 진입 skill 의 꼴(allowed-tools 한 줄 · ! 사전 검사 줄 · ## 진입 단계)은 있는 진입 skill(plugins/spec-distill/skills/spec-review/SKILL.md)을 본보기로
-├── agents/                   # optional — 각각 tools: allowlist 선언 (fail-closed)
+├── agents/                   # optional
 ├── references/               # optional — skill · agent 가 필요할 때 읽는 긴 절차 · 계약
 ├── hooks/                    # optional — 끄는 길은 Claude Code 의 플러그인 끄기다(통째 끄기용 환경변수를 두지 않는다)
 ├── scripts/                  # optional — 진입 skill 이 있으면 진입 사전 검사 스크립트(entry_preflight.py, shared/entry/ 정본의 심볼릭 링크)가 여기 있다. 그 밖에 hook · skill 이 부르는 shell/python 헬퍼
@@ -30,7 +30,7 @@ frontmatter 의 키 부재는 `shared/tests/test_docreview_agents.sh` 가, spec-
 
 **Reference 구현** — 본인 플러그인의 형태와 맞는 것을 읽으세요:
 
-- [`plugins/quality-gates/`](../plugins/quality-gates/) — **writer + reviewer 파이프라인**. 보안·판정 두 각도는 `tools:` allowlist 격리(qg 자체 agent 는 모두 쓰기 권한 없음), 다른 전제 각도(codex)는 버릴 복사본에만 쓰는 OS-level 샌드박스 + 별도 프로세스로 나눈다. 그래서 결과를 쓴 쪽이 자기 결과를 판정하지 못한다. `agents/`, `hooks/`, `references/`, `scripts/`, `skills/`를 shipping.
+- [`plugins/quality-gates/`](../plugins/quality-gates/) — **writer + reviewer 파이프라인**. 보안·판정 두 각도는 따로 띄운 agent 로, 다른 전제 각도(codex)는 버릴 복사본에만 쓰는 OS-level 샌드박스 + 별도 프로세스로 나눈다. 그래서 결과를 쓴 쪽이 자기 결과를 판정하지 못한다. `agents/`, `hooks/`, `references/`, `scripts/`, `skills/`를 shipping.
 
 > **새 agent 를 dispatch 하는 자리를 만들면 처분 앵커 한 줄이 함께 온다** —
 > `**처분** — consumer=<같은 플러그인의 .py 경로|orchestrator|human> · fail-<open|closed> · disclosure=<리터럴>`.

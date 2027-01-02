@@ -460,8 +460,6 @@ orchestrator). 첫 dispatch 는 필수이고(하한 — 작은 일의 건너뜀�
 `WebSearch`/`WebFetch`를 보유한다. kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`이면
 dispatch 프롬프트에 `web_disabled: true`를 실어 **codebase 근거만으로 차원을 제안**하게 하고,
 loud advisory를 남긴다: `[spec-distill] web 비활성 — coverage-mapper가 codebase 근거만 사용`.
-`coverage-mapper`는 `tools:`에 `Bash`가 없어 스스로 확인할 수 없다 — orchestrator가
-유일한 집행 지점이다.
 
 ```bash
 if [[ "${DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0}" == "1" ]]; then
@@ -659,4 +657,4 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/state-migration.md
 ## kill switch
 
 - `DEVBREW_SPEC_DISTILL_RESEARCH_LIMIT=<n>` · `DEVBREW_SPEC_DISTILL_SATURATION_LIMIT=<n>`: 조사 호출 · 포화 판정 상한의 시작값(기본 60 · 5). 상한은 끄는 스위치가 아니라 닿으면 사용자에게 묻는 자리다.
-- `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`: 이 skill 의 웹 조사 전부 비활성(landscape 와 `coverage-mapper` · `blind-spot-prober` · `steelman-builder` · `open-researcher` 의 웹) — loud advisory 후 자리마다 정한 대로 codebase 근거만 쓰거나 그 조사를 띄우지 않는다.
+- `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1`: 이 skill 의 웹 조사 전부 비활성(landscape 와 `coverage-mapper` · `blind-spot-prober` · `steelman-builder` · `open-researcher` · `repo-researcher` · `saturation-judge` 의 웹) — loud advisory 후 자리마다 정한 대로 codebase 근거만 쓰거나 그 조사를 띄우지 않는다.
