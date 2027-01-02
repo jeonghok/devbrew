@@ -21,7 +21,7 @@
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 를 뒤로 옮기기 · 기계 상태의 「확인한 끝」 절과 상태 브랜치 쓰기.
 - 커밋은 경로를 지정한다(`git commit -m … -- <경로…>`). 제목은 Conventional Commits, 설명은 한국어. 본문에 `Spec: docs/superpowers/specs/2026-12-24-front-stage-cleanup-design.md` 줄, 그 아래에 세션 지침이 정한 끝줄.
 - push · PR · 머지 · 이슈 · 로드맵은 리더와 사용자의 몫이다. 설계문서와 처분표는 고치지 않는다. 틀린 것은 결과 파일에 적는다. 예외는 과제 15 의 `## 미룸` 표이고, 그것도 리더에게 알린 뒤에 고친다.
-- 복합 셸 명령은 스크립트 파일로 돌린다. `TMPDIR=/private/tmp/claude-501/s/129754361031/scratchpad/e6-plan`(레포 밖이어야 한다).
+- 복합 셸 명령은 스크립트 파일로 돌린다. `TMPDIR` 은 리더가 보낸 글의 것(레포 밖이어야 한다).
 
 **테스트**
 - 테스트를 고치거나 지우기 전에 `docs/testing.md`, 플러그인 파일을 고치기 전에 `docs/plugin-authoring.md` 를 읽는다. **새 테스트 파일은 만들지 않는다.**

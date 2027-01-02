@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # 컨텍스트 쌓기 진입의 워크트리 질문(이슈 #401, 2026-12-15 설계 AC1–AC4).
 # 판정 펜스(context-worktree-check)를 임시 레포에서 돌려 판결 줄을 보고, 들어가는 줄 · 절차 글을 잠근다.
-# 의도 맞추기 글도 함께 본다 — 두 skill 의 브랜치 접두 펜스(P) · 로컬 커밋 수 펜스를 돌리고, 워크트리 만들기가 실패하면
-# 멈추는 문장과 `git branch -m` 의 따옴표를 문다.
+# 의도 맞추기 글도 함께 본다 — 브랜치 접두(P)와 로컬 커밋 수를 컨텍스트 쌓기는 펜스로, 의도 맞추기는 intent_worktree_check.sh 로 돌리고, 워크트리 만들기가 실패하면
+# 2 로 가지 않는 문장과 `git branch -m` 의 따옴표를 문다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_context_worktree_entry.sh
 set -u
 ROOT_REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT_REPO/plugins/spec-distill"
 . "$ROOT_REPO/shared/tests/assert.sh"
 export PYTHONDONTWRITEBYTECODE=1
-unset DEVBREW_SPEC_DISTILL_DISABLE DEVBREW_SKIP_HOOKS
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")"; [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp 실패"; exit 1; }
 T="$(cd "$T" && pwd -P)"; [ -n "$T" ] && [ "$T" != "/" ] || { echo "mktemp 경로 해석 실패"; exit 1; }
 trap 'rm -rf "$T"' EXIT
@@ -71,7 +70,9 @@ for md in sorted(root.rglob("*.md")):
             'RECORD="$DOC"; spec_path="$DOC"\n' + body, encoding="utf-8")
 PY
 mkdir -p "$T/fences"; python3 "$T/fences.py" "$SD/skills" "$T/fences"
-assert_eq "$(ls "$T/fences" | wc -l | tr -d ' ')" "8" "C1c(양성 대조): 작업 트리를 묻는 펜스 여덟을 떴다"
+assert_eq "$(ls "$T/fences" | wc -l | tr -d ' ')" "7" "C1c(양성 대조): 작업 트리를 묻는 펜스 일곱을 떴다"
+# 의도 맞추기의 커밋은 스크립트가 한다 — 같은 갈래를 같은 칸으로 잰다
+printf 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/intent_record_commit.sh" "$DOC"\n' > "$T/fences/intent_record_commit.sh"
 for d in "$T/plain" "$T/rej"; do mkdir -p "$d/docs"; printf 'x\n' > "$d/docs/a.md"; done
 shells="bash"; if command -v zsh >/dev/null 2>&1; then shells="bash zsh"; else note "zsh 가 없다 — C1c 는 bash 만 잰다"; fi
 for f in "$T/fences/"*.sh; do for sh in $shells; do for opts in "-o pipefail" "-e -o pipefail" "-eu -o pipefail"; do
@@ -118,12 +119,17 @@ assert_eq "$(run_fence "$T/r10")" "worktree-ask: ASK" "C10: 기본 브랜치가 
 git -C "$T/r10" checkout -q -b main
 assert_eq "$(run_fence "$T/r10")" "worktree-ask: SKIP 이미 브랜치 main 위다" "C10: 기본 브랜치가 trunk 인 레포의 main 은 기능 브랜치다(이름 main 을 박지 않는다)"
 
-# P — 브랜치 접두 펜스(두 skill): 이름을 작은따옴표로 묶어 넘기므로, 따옴표를 깨거나 git 이 받지 않는 접두는 질문 전에 멈춘다(qg 7차)
+# P — 브랜치 접두(두 skill — 의도 맞추기는 펜스가 아니라 스크립트다): 이름을 작은따옴표로 묶어 넘기므로, 따옴표를 깨거나 git 이 받지 않는 접두는 질문 전에 멈춘다(qg 7차)
 # prefix_fence <파일> — branch_prefix 를 읽는 bash 펜스 본문
 prefix_fence() { awk '/^```bash$/{b="";f=1;next} /^```$/{if(f&&b~/get branch_prefix/){printf "%s",b;exit} f=0} f{b=b $0 "\n"}' "$1"; }
+CHECK='bash "$CLAUDE_PLUGIN_ROOT/scripts/intent_worktree_check.sh"'
+grep -qxF 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/intent_worktree_check.sh" '"'<주제>'" "$SD/skills/intent-sync/SKILL.md" \
+  && ok "의도 맞추기(양성 대조): 글이 intent_worktree_check.sh 를 부른다" || no "의도 맞추기: 글이 intent_worktree_check.sh 를 부르지 않는다 — 아래 단언이 공허하다"
 mkrepo "$T/rp"
 for who in context-build intent-sync; do
-  case "$who" in context-build) pf="$(prefix_fence "$WE")" ;; *) pf="$(prefix_fence "$SD/skills/intent-sync/SKILL.md")" ;; esac
+  # 스크립트는 접두가 아니라 합친 이름을 `branch: ` 줄로 낸다
+  case "$who" in context-build) pf="$(prefix_fence "$WE")" ;; *) pf="${CHECK} '<kebab-topic>' | sed -n 's/^branch: //p'; exit \${PIPESTATUS[0]}" ;; esac
+  want() { [ "$who" = context-build ] && printf '%s' "$1" || printf '%s%s' "$1" "$2"; }   # want <접두> <주제>
   [ -n "$pf" ] && ok "P(양성 대조) ${who}: 접두 펜스를 떴다" || no "P ${who}: 접두 펜스를 뜨지 못했다"
   # 실제 이름(접두 + 주제)을 검사한다 — 접두만 보면 `demo.` + `lock` 처럼 합쳐야 틀리는 이름을 놓친다(qg 8차)
   for pre in "topic/" "other' 'feature/" "o'x/" "main feature/" "demo."; do
@@ -132,7 +138,7 @@ for who in context-build intent-sync; do
     git -C "$T/rp" add .devbrew.md; git -C "$T/rp" commit -q -m cfg; git -C "$T/rp" push -q origin main
     p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${pf//<kebab-topic>/$pt}" 2>"$T/p.err")" || p_rc=$?
     if [ "$pre" = "topic/" ]; then
-      assert_eq "${p_rc}:${p_out}" "0:topic/" "P ${who}: 쓸 수 있는 접두는 그대로 낸다"
+      assert_eq "${p_rc}:${p_out}" "0:$(want topic/ t)" "P ${who}: 쓸 수 있는 접두는 그대로 낸다"
     else
       assert_eq "${p_rc}:${p_out}" "1:" "P ${who}: 접두 «${pre}» 는 내지 않고 멈춘다"
       assert_contains "$(cat "$T/p.err")" "브랜치 이름 「${pre}${pt}」 은 쓸 수 없다" "P ${who}: 접두 «${pre}» 로 멈춘 사유를 보인다"
@@ -143,26 +149,33 @@ for who in context-build intent-sync; do
   printf -- '---\nbranch_prefix: "demo."\n---\n' > "$T/rp/.devbrew.md"
   git -C "$T/rp" add .devbrew.md; git -C "$T/rp" commit -q --allow-empty -m cfg; git -C "$T/rp" push -q origin main
   p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${pf//<kebab-topic>/t}" 2>/dev/null)" || p_rc=$?
-  assert_eq "${p_rc}:${p_out}" "0:demo." "P ${who}: 접두 «demo.» 도 주제와 합친 이름이 맞으면 낸다"
+  assert_eq "${p_rc}:${p_out}" "0:$(want demo. t)" "P ${who}: 접두 «demo.» 도 주제와 합친 이름이 맞으면 낸다"
   p_rc=0; p_out="$(cd "$T/rp" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$pf" 2>"$T/p.err")" || p_rc=$?
-  assert_eq "${p_rc}:${p_out}" "1:" "P ${who}: 주제 자리표를 채우지 않으면 멈춘다"
-  assert_contains "$(cat "$T/p.err")" "BR_TOPIC 이 비었거나 자리표 그대로다" "P ${who}: 자리표로 멈춘 사유를 보인다"
+  case "$who" in context-build) p_want="1:" ;; *) p_want="2:" ;; esac   # 스크립트의 2 는 인자 오류다
+  assert_eq "${p_rc}:${p_out}" "$p_want" "P ${who}: 주제 자리표를 채우지 않으면 멈춘다"
+  assert_contains "$(cat "$T/p.err")" "비었거나 자리표 그대로다" "P ${who}: 자리표로 멈춘 사유를 보인다"
 done
 
-# 로컬 커밋 수 블록(두 skill) — 기본 브랜치 이름은 repo_defaults.py 가 정하고, 견주는 것은 원격 참조다
+# 로컬 커밋 수(두 skill — 의도 맞추기는 스크립트의 `local-only: ` 줄) — 기본 브랜치 이름은 repo_defaults.py 가 정하고, 견주는 것은 원격 참조다
 # count_fence <파일> — rev-list 로 커밋을 세는 bash 펜스 본문
 count_fence() { awk '/^```bash$/{b="";f=1;next} /^```$/{if(f&&b~/rev-list --count/){printf "%s",b;exit} f=0} f{b=b $0 "\n"}' "$1"; }
 # run_count <dir> <펜스> — 펜스 stdout
 run_count() { ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$2" 2>/dev/null ); }
 git init -q -b main "$T/n0"; git -C "$T/n0" config user.email t@t.t; git -C "$T/n0" config user.name t; git -C "$T/n0" commit -q --allow-empty -m init
-for f in "$WE" "$SD/skills/intent-sync/SKILL.md"; do
-  case "$f" in "$WE") who=context-build ;; *) who=intent-sync ;; esac
-  cf="$(count_fence "$f")"
+mkdir "$T/plain"
+for who in context-build intent-sync; do
+  case "$who" in context-build) cf="$(count_fence "$WE")" ;; *) cf="${CHECK} t | sed -n 's/^local-only: //p'" ;; esac
   [ -n "$cf" ] && ok "수(양성 대조) ${who}: 로컬 커밋 수 펜스를 떴다" || no "수 ${who}: 로컬 커밋 수 펜스를 뜨지 못했다"
   assert_contains "$(run_count "$T/n0" "$cf")" "확인 못함" "수 ${who}: origin 이 없으면 0 이 아니라 「확인 못함」"
+  g_rc=0; g_out="$(run_count "$T/plain" "set -o pipefail
+${cf}")" || g_rc=$?
+  assert_contains "$g_out" "확인 못함" "수 ${who}: git 이 아닌 폴더면 「확인 못함」"
+  assert_eq "$g_rc" "0" "수 ${who}: git 이 아닌 폴더여도 rc 0"
   # git 이 거부한 폴더 — stderr 까지 본다. 저장소가 아니라는 말이 새지 않는다
   rej_out="$(cd "$T/rej" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$cf" 2>&1)"
-  assert_contains "$rej_out" "확인 못함" "수 ${who}: git 이 거부하면 「확인 못함」"
+  # 의도 맞추기의 스크립트는 접두를 먼저 읽다가 git 의 말을 보이고 멈춘다 — 어느 쪽도 0 으로 읽지 않는다
+  case "$who" in context-build) rej_want="확인 못함" ;; *) rej_want="작업 트리를 확인하지 못했다" ;; esac
+  assert_contains "$rej_out" "$rej_want" "수 ${who}: git 이 거부하면 「${rej_want}」"
   assert_not_contains "$rej_out" "git 레포가 아니다" "수 ${who}: git 이 거부한 폴더를 레포가 아니라고 하지 않는다"
   # 커밋이 없는 브랜치에서는 rev-list 가 실패한다 — errexit 를 켠 셸에서도 블록이 끝까지 돌아 「확인 못함」 을 낸다
   mkrepo "$T/ne-$who"; git -C "$T/ne-$who" checkout -q --orphan empty
@@ -183,13 +196,33 @@ ${cf}")" || e_rc=$?
   # 기본 브랜치가 main 이 아닌 레포 — 이름을 박지 않고 도출한다
   mkrepo "$T/nt-$who" trunk; git -C "$T/nt-$who" checkout -q -b main; git -C "$T/nt-$who" commit -q --allow-empty -m a
   assert_eq "$(run_count "$T/nt-$who" "$cf")" "origin/trunk 에 없는 커밋 1개 — 워크트리 기본 base 엔 안 들어온다" "수 ${who}: 기본 브랜치가 trunk 면 origin/trunk 와 견준다"
+  # origin/HEAD 가 없으면 origin/main 이 있어도 main/master 로 대신 재지 않고, 고치는 명령을 알린다.
+  # 의도 맞추기는 이 줄로 물을지를 정하므로 원격 참조 전부와 한 번 더 견준다. 컨텍스트 쌓기는 늘 묻는다.
+  mkrepo "$T/nh-$who"; git -C "$T/nh-$who" commit -q --allow-empty -m a; git -C "$T/nh-$who" remote set-head origin -d >/dev/null 2>&1
+  h_out="$(run_count "$T/nh-$who" "$cf")"
+  case "$who" in
+    context-build) assert_contains "$h_out" "확인 못함" "수 ${who}: origin/HEAD 가 없으면 origin/main 이 있어도 「확인 못함」" ;;
+    *) assert_contains "$h_out" "없는 커밋 1개 — " "수 ${who}: origin/HEAD 가 없어도 어느 원격 참조에도 없는 커밋이 있으면 그 수를 낸다"
+       assert_not_contains "$h_out" "확인 못함" "수 ${who}: 그때 묻지 않는 갈래(「확인 못함」)로 보내지 않는다"
+       # 같은 레포에서 그 커밋을 origin 의 다른 브랜치로 올리면 로컬에만 있는 커밋이 없다
+       git -C "$T/nh-$who" push -q origin HEAD:refs/heads/other; git -C "$T/nh-$who" fetch -q origin 2>/dev/null
+       git -C "$T/nh-$who" remote set-head origin -d >/dev/null 2>&1
+       p_out="$(run_count "$T/nh-$who" "$cf")"
+       assert_contains "$p_out" "확인 못함 — " "수 ${who}: origin/HEAD 가 없고 로컬에만 있는 커밋도 없으면 「확인 못함」"
+       assert_contains "$p_out" "origin 의 원격 참조 가운데 어딘가에 있다" "수 ${who}: 그때 무엇과 견줬는지 말한다"
+       assert_not_contains "$p_out" "없는 커밋" "수 ${who}: 그때 묻는 갈래의 줄을 내지 않는다" ;;
+  esac
+  assert_contains "$h_out" "git remote set-head origin --auto" "수 ${who}: 「확인 못함」 줄이 기본 브랜치를 정하는 명령을 알린다"
+  # 로컬 브랜치 origin/main 이 있어도 견주는 것은 원격 참조의 전체 이름이다
+  git -C "$T/nh-$who" remote set-head origin main >/dev/null 2>&1; git -C "$T/nh-$who" branch origin/main HEAD
+  assert_eq "$(run_count "$T/nh-$who" "$cf")" "origin/main 에 없는 커밋 1개 — 워크트리 기본 base 엔 안 들어온다" "수 ${who}: 로컬 브랜치 origin/main 이 있어도 원격 참조와 견준다"
 done
 
 LO="$(awk '/^## 질문/{f=1;next} /^## /{f=0} f' "$WE")"
 assert_contains "$LO" '워크트리 기본 base 엔 안 들어온다' "질문: 로컬 커밋 안내는 기본 base(fresh) 기준이라고 말한다(의도 맞추기와 같은 글, qg 6차)"
 assert_not_contains "$LO" '새 워크트리엔 안 들어온다' "질문: baseRef=head 사용자에게 틀린 「새 워크트리엔 안 들어온다」 가 없다(양성 짝: 위 단언)"
 assert_contains "$LO" 'git remote set-head origin --auto' "질문: 로컬 커밋 수를 못 재면 고치는 법을 싣는다(의도 맞추기와 같은 글)"
-grep -qF "2. \`git branch -m '<접두><kebab-topic>'\`" "$SD/skills/intent-sync/SKILL.md" && ok "의도 맞추기도 브랜치 이름을 따옴표로 한 인자로 넘긴다(짝)" || no "의도 맞추기의 git branch -m 이 따옴표 없이 남았다"
+grep -qF "2. \`git branch -m '<branch: 줄의 이름>'\`" "$SD/skills/intent-sync/SKILL.md" && ok "의도 맞추기도 브랜치 이름을 따옴표로 한 인자로 넘긴다(짝)" || no "의도 맞추기의 git branch -m 이 따옴표 없이 남았다"
 
 # 들어가는 줄 · 절차 글
 S36="$(awk '/^### 3.6 /{f=1;next} /^### 4\. /{f=0} f' "$CB/SKILL.md" | tr '\n' ' ' | tr -s ' ')"
@@ -225,7 +258,9 @@ MAKE="$(awk '/^## 「만들고 시작」/{f=1;next} /^## /{f=0} f' "$WE" | tr '\
 assert_contains "$MAKE" '워크트리 절대경로와 이어 가는 줄 `/spec-distill:context-build @<상태 파일의 레포 상대경로>` 를 보이고' "2차 D: 이어 가는 줄은 상태 파일 경로로 부른다(seed 경로로 부르면 RESUME 이 아니다)"
 STOP12='1 이나 2 가 실패하면 다음으로 가지 않고 사유를 보이고 멈춘다 — 1 이 실패한 채 2 를 돌리면 지금 checkout 의 브랜치 이름이 바뀐다.'
 assert_contains "$MAKE" "$STOP12" "「만들고 시작」: 워크트리 만들기가 실패하면 지금 브랜치의 이름을 바꾸지 않는다(qg 8차)"
-assert_contains "$(tr '\n' ' ' < "$SD/skills/intent-sync/SKILL.md" | tr -s ' ')" "$STOP12" "의도 맞추기도 워크트리 만들기가 실패하면 멈춘다(짝)"
+for lit in '1 이 실패하면 2 로 가지 않고' '1 이 실패한 채 2 를 돌리면 지금 checkout 의 브랜치 이름이 바뀐다' '2 가 실패하면 사유를 보이고 멈춘다'; do
+  assert_contains "$(tr '\n' ' ' < "$SD/skills/intent-sync/SKILL.md" | tr -s ' ')" "$lit" "의도 맞추기도 만들기가 실패하면 지금 브랜치의 이름을 바꾸지 않는다(짝): ${lit}"
+done
 assert_not_contains "$MAKE" '같은 줄을 다시 부른다' "2차 D: 같은 줄(seed 경로)을 다시 부르라던 옛 안내가 없다(양성 짝: 위 단언)"
 assert_contains "$(awk '/^### 처음 만들 때/{f=1;next} /^### /{f=0} f' "$SF" | tr '\n' ' ' | tr -s ' ')" '「만들고 시작」 4' "2차 D: 상태 파일을 만든 뒤 이어 가는 줄을 낸다고 「처음 만들 때」 가 가리킨다"
 FIN="$CB/references/finishing.md"

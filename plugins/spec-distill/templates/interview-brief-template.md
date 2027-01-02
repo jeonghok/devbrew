@@ -19,7 +19,7 @@ user_sourced_items:
   - id: C1
     source: verbatim          # verbatim(발화 그대로) | chosen(선택지 선택)
     status: provisional       # confirmed | provisional | open
-    statement: "<C1 제약 한 줄>"   # 모델이 쓴 요약. P21 secret placeholder 치환
+    statement: "<C1 제약 한 줄>"   # 모델이 쓴 요약. 비밀값은 가림표로 바꾼다
     evidence: S1              # 원문 §6(payload 또는 audit)의 어느 발화에서 나왔는가 — 필수
   - id: D2
     source: chosen
@@ -113,7 +113,7 @@ user_sourced_items:
 (사용자 원문 **S1~Sn 전부**가 여기 있다 — S1 최초 요청, S2 이상 컨텍스트 쌓기 발화. audit `## 6. 사용자 원문` 도
  S2 이상을 같은 글자로 가진다. **추가만 허용** — 이미 있는 원문 글자는 어떤 처분으로도 고치지 않고, brief
  리뷰 중 사용자 결정 발화는 새 `S<N>` 으로 이 절 끝 · audit §6 · state `user_statements` 에 같은 write 로
- 더한다. 허용 변환은 P21 placeholder 치환·앞뒤 공백 정리·인용 블록 래핑·열 0 펜스 래핑(백틱 · 코드 펜스 · 문자
+ 더한다. 허용 변환은 비밀값을 가림표로 바꾸는 치환·앞뒤 공백 정리·인용 블록 래핑·열 0 펜스 래핑(백틱 · 코드 펜스 · 문자
  참조 · HTML 이 든 발화 — context-build `references/finishing.md`)뿐이며 요약·재서술·발췌는 금지. seed 로 시작한 컨텍스트 쌓기의 `S1` 은 손으로 옮겨 치지 않는다 — `raw_source.py place` 가 framing 기록의 원문 절과 질문 전체 절을 글자 그대로 싣고, 그 칸의 질문 문구 · 선택지 · 풀이 줄 · `### ` 구분 줄은 모델이나 저자가 쓴 줄이다. 원자료를 찾지 못했거나 그대로 싣지 못할 때만 seed 전문을 싣고 앵커 라벨로 밝힌다(context-build `references/finishing.md`).)
 
 > **출처 표기** — 🗣 사용자 발화 · ☑ 사용자 선택 · ✎ 모델 추론

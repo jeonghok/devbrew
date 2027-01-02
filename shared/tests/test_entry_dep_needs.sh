@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # guards: plugins/*/skills/*/SKILL.md
-# 모든 skill 진입에 의존 확인 펜스가 있고, 진입마다 `--need` 목록이 정해진 대로다.
+# skill 진입에 의존 확인 펜스가 있고, 진입마다 `--need` 목록이 정해진 대로다. 스크립트가 없는 cloud-build 만 뺀다.
 #  · gh 는 gh 를 쓰는 진입(epic-conductor · quality-pipeline)에만 있다 — 양 · 음 짝.
 #  · 펜스 자리 — 번호 걸음이 있는 진입은 `### 1.5 의존 확인`, 표만 있는 진입은 감시줄 표 바로 뒤,
 #    reviewing-brief 는 `## 진입 게이트` 의 첫 펜스. 감시줄 표의 ok 줄이 그 확인으로 간다.
@@ -42,7 +42,7 @@ shape() {   # shape <플러그인/skill> → numbered | table | gate
 }
 
 n_skill="$(printf '%s\n' "$SKILLS" | grep -c .)"
-assert_eq "$n_skill" "10" "대상: 추적된 SKILL.md 가 열 개다(도출)"
+assert_eq "$n_skill" "11" "대상: 추적된 SKILL.md 가 열한 개다(도출)"
 
 # fence_info <SKILL.md> → 의존 확인 펜스마다 한 줄: `<여는 줄> <루트 변수> <루트 변수 대입 줄 수> <--plugin-root 값> <--need 값>`
 fence_info() {
@@ -73,6 +73,11 @@ seen=""
 for f in $SKILLS; do
   key="$(printf '%s' "$f" | sed -n 's#^plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1/\2#p')"
   seen="$seen $key"
+  # 스크립트가 없는 플러그인의 skill 이다 — 돌릴 check_deps.py 가 없다. 스크립트가 생기면 이 줄을 지우고 위 표에 더한다.
+  if [ "$key" = cloud-build/cloud-build ]; then
+    assert_eq "$(git -C "$ROOT" ls-files -- plugins/cloud-build/scripts)" "" "$key: 플러그인에 스크립트가 없어 의존 확인을 두지 않는다"
+    continue
+  fi
   want="$(expected_need "$key")"
   if [ -z "$want" ]; then no "$key: --need 표에 없는 skill 이다 — 표에 더하고 진입에 의존 확인을 둔다"; continue; fi
   info="$(fence_info "$ROOT/$f")"
@@ -106,7 +111,7 @@ for f in $SKILLS; do
       ;;
     table)
       lok="$(grep -nF '| 감시줄 없음 · 그 밖 |' "$sk" | head -1 | cut -d: -f1)"
-      lnext="$(awk -v s="${lok:-0}" 'NR>s && /^#{1,2} / {print NR; exit}' "$sk")"
+      lnext="$(awk -v s="${lok:-0}" 'NR>s && /^##? / {print NR; exit}' "$sk")"
       if [ -n "$lok" ] && [ -n "$lnext" ] && [ "$lok" -lt "$fline" ] && [ "$fline" -lt "$lnext" ]; then
         ok "$key: 펜스가 감시줄 표 바로 뒤(다음 제목 앞)에 있다"
       else no "$key: 펜스가 감시줄 표 바로 뒤가 아니다 (표 끝=${lok:-없음} 펜스=$fline 다음 제목=${lnext:-없음})"; fi

@@ -126,8 +126,8 @@ class Stop(Exception):
         self.rc = rc
 
 
-def git(cwd, *args):
-    p = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, encoding="utf-8", errors="replace")
+def git(cwd, *args, env=None):
+    p = subprocess.run(["git", *args], cwd=str(cwd), env=env, capture_output=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
@@ -318,9 +318,10 @@ TESTED_MARK = "- 시험한 커밋: %s — 여러 브랜치를 이미 합쳐 둔 
 def check_tested(root: Path, tested: str, inside) -> None:
     """이미 합쳐 둔 커밋 tested 에 inside((이름, 커밋) 들)가 모두 들어 있는지 본다 — 아니거나 확인하지 못하면 Stop(3)."""
     for name, commit in inside:
-        rc, _o, err = git(root, "merge-base", "--is-ancestor", commit, tested)
-        if rc:
-            whole = rc == 1 and git(root, "rev-parse", "--is-shallow-repository")[1].strip() == "false"
+        rc, _o, err = git(root, "merge-base", "--is-ancestor", commit, tested, env=dict(os.environ, LC_ALL="C"))
+        answer = branch_tip_mod.ancestor_answer(rc, err)
+        if not answer:
+            whole = answer is False and git(root, "rev-parse", "--is-shallow-repository")[1].strip() == "false"
             raise Stop(3, "--tested 커밋 %s 에 %s(%s)이 %s" % (
                 tested[:8], name, commit[:8], "들어 있지 않다" if whole
                 else "들어 있는지 확인하지 못했다: %s" % (err[-200:] or "이력이 잘린 얕은 클론이거나 그런지 알 수 없다")))

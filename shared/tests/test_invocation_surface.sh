@@ -105,6 +105,12 @@ variant c4; edit "$TMP/v-c4/$SR" "allowed-tools:
 " "allowed-tools:
   - Read
 "; expect_red "$TMP/v-c4" C "C 추가: allowed-tools 에 다른 도구" "allowed-tools"
+# 사전 검사 없이 두는 skill 은 이름 붙인 하나뿐이다 — 같은 글을 다른 이름으로 두면 RED
+bare_skill() {   # bare_skill <dir> <skill> — cloud-build 플러그인에 사전 검사 없는 진입 skill 을 둔다
+  put "$1/plugins/cloud-build/skills/$2/SKILL.md" "$(printf -- '---\nname: %s\ndescription: x\nmetadata:\n  cost_class: high\n---\n\n본문' "$2")"
+}
+variant c_np; bare_skill "$TMP/v-c_np" cloud-build; expect_green "$TMP/v-c_np" "C 예외: 이름 붙인 skill 은 사전 검사 없이 GREEN"
+variant c_npx; bare_skill "$TMP/v-c_npx" other-suite; expect_red "$TMP/v-c_npx" C "C 예외 대조: 같은 플러그인의 다른 skill 은 RED" "정확히 하나"
 variant c5; edit "$TMP/v-c5/$SR" "[shell command execution disabled by policy]" "정책"; expect_red "$TMP/v-c5" C "C 삭제: 정책 판독 행" "감시줄 판독 행"
 variant c12; edit "$TMP/v-c12/$SR" "| 감시줄 없음 · 그 밖 | 멈춘다 |
 " ""; expect_red "$TMP/v-c12" C "C 삭제: 감시줄 없음 판독 행(fail-closed)" "감시줄 판독 행"
@@ -476,20 +482,20 @@ assert_contains "$(printf 'not json' | manifest_bad "$TMP/fake.err")" "stderr: b
 
 MANIFEST_SKIP=""
 if ! command -v claude >/dev/null 2>&1; then
-  MANIFEST_SKIP="⚠ SKIPPED manifest 실측 — claude CLI 가 PATH 에 없다. 이 단계는 재지 않았다."
+  MANIFEST_SKIP="manifest 실측 — claude CLI 가 PATH 에 없다. 이 단계는 재지 않았다."
 elif [ "$CLONE_OK" != "1" ]; then
-  MANIFEST_SKIP="⚠ SKIPPED manifest 실측 — 커밋 상태의 사본이 없다(clone 실패)."
+  MANIFEST_SKIP="manifest 실측 — 커밋 상태의 사본이 없다(clone 실패)."
 fi
 if [ -z "$MANIFEST_SKIP" ]; then
   for p in spec-distill quality-gates; do
-    v="$(claude plugin validate --strict --json "$CL/plugins/$p" 2>"$TMP/validate-$p.err")"
+    v="$(TMPDIR="$TMP" claude plugin validate --strict --json "$CL/plugins/$p" 2>"$TMP/validate-$p.err")"
     bad="$(printf '%s' "$v" | manifest_bad "$TMP/validate-$p.err")"
     assert_eq "$bad" "" "manifest: $p (커밋 상태) 가 validate --strict 를 통과한다"
   done
 else
-  note "  ${MANIFEST_SKIP}"
+  note "  재지 않았다: ${MANIFEST_SKIP}"
 fi
 
 finish; rc=$?
-[ -z "$MANIFEST_SKIP" ] || printf '%s\n' "${MANIFEST_SKIP}"
+[ -z "$MANIFEST_SKIP" ] || echo "  SKIP: ${MANIFEST_SKIP}"
 exit "$rc"

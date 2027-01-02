@@ -9,7 +9,7 @@
 
 ## 링크 꼴
 
-- 두 플러그인은 자기 `scripts/` 에 같은 이름의 상대 심볼릭 링크를 둔다 — `ln -s ../../../shared/suite-lock/suite_lock.py plugins/<플러그인>/scripts/suite_lock.py`. 설치할 때 링크가 실제 내용으로 풀린다.
+- 두 플러그인은 자기 `scripts/` 에 같은 이름의 상대 심볼릭 링크를 둔다 — `ln -s ../../../shared/suite-lock/suite_lock.py plugins/<플러그인>/scripts/suite_lock.py`. 설치할 때 링크가 어떻게 되는지는 `shared/README.md` 에 있다.
 - 링크가 정본을 가리키는지는 `shared/tests/test_copy_of_contract.sh` 가 잰다.
 
 ## 바꿀 때

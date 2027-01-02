@@ -3,7 +3,7 @@
 #
 # 리뷰어가 «대체안 칸 둘»(`replacement`·`if_unfixed`)을 내라는 일반 요구 — 삭제 제안 문구와
 # 「빈 칸은 삭제 제안이 아니다」까지 — 는 agent 본문에 산다(AC19 · AC19″). 프로필은 그 일부만
-# 되풀이하고(design-doc 의 decide 규칙 · overdesign 필드 사상) seed · generic 에는 없다. 엔진 쪽
+# 되풀이하고(design-doc 의 decide 규칙 · overdesign 필드 사상) generic 에는 없다. 엔진 쪽
 # case 는 손으로 쓴 fixture 로 배관만 증명하므로, 본문에서 그 요구가 빠져도 엔진 스위트는 전부
 # GREEN 이고 게이트 블록은 「(대체안 미작성)」으로 떨어질 수 있다.
 #

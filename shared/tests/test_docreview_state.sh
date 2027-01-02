@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# guards: shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_config.py shared/tests/fixtures/docreview/**
+# guards: shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_config.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py shared/tests/fixtures/docreview/**
 #
-# docreview 원장의 **행동**을 고정한다 — D13 전이표의 상태·라운드·게이트 셀.
-# 케이스 본문은 fixtures/docreview/cases.sh 에 있다(mutation 락과 공유).
+# docreview 원장의 **행동**을 고정한다 — 상태·라운드·게이트. 상태의 정본은 `docreview_state.py` 의 `GATE_ROWS` 다.
+# 케이스 본문은 fixtures/docreview/cases.sh 에 있다(mutation 락과 공유). 로캘 케이스 셋의 본문만 이 파일 끝에 있다.
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then
-  echo "shared/docreview/scripts/docreview_state.py"; echo "shared/docreview/scripts/docreview_config.py"; bash "$(dirname "$0")/docreview_fixture_corpus.sh"; exit 0
+  for s in state config route anchor; do echo "shared/docreview/scripts/docreview_$s.py"; done; bash "$(dirname "$0")/docreview_fixture_corpus.sh"; exit 0
 fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/assert.sh"
@@ -171,4 +171,94 @@ case_r1_template_key_engine_env
 case_r1_template_round_start_after_call
 case_r1_template_round_start_late_second_save
 case_r1_template_unusable_falls_back
+# 로캘이 UTF-8 이 아니어도 `state-dir-for` 가 내는 경로와 거부 줄의 바이트가 UTF-8 로캘 때와 같다 —
+# 부르는 펜스는 이 바이트를 그대로 폴더 경로로 쓴다.
+case_state_dir_for_non_utf8_locale() {
+  local w L rc have; w="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "로캘: 임시 폴더를 만들지 못했다"; return; }
+  mkdir "$w/시험레포" && printf '# 제목\n' > "$w/시험레포/한글.md"
+  LC_ALL=en_US.UTF-8 py docreview_state.py state-dir-for --root "$w/시험레포" --doc "$w/시험레포/한글.md" >"$w/want" 2>"$w/err"; rc=$?
+  assert_eq "$rc" "0" "로캘: UTF-8 로캘의 state-dir-for 는 rc 0"
+  assert_contains "$(cat "$w/want")" "$w/시험레포/.docreview/" "로캘: UTF-8 로캘의 경로가 한글 폴더 아래다"
+  LC_ALL=en_US.UTF-8 py docreview_state.py state-dir-for --root "$w/시험레포" --doc "문서/한글.md" >"$w/out" 2>"$w/want_err"
+  assert_file_grep "$w/want_err" '문서/한글\.md' "로캘: UTF-8 로캘의 거부 줄이 한글 경로를 싣는다"
+  for L in en_US.ISO8859-1 ko_KR.eucKR; do
+    have="$(locale -a 2>/dev/null)"
+    if ! grep -qx "$L" <<< "$have"; then printf '  SKIP: %s — locale -a 에 없다\n' "$L"; continue; fi
+    LC_ALL="$L" py docreview_state.py state-dir-for --root "$w/시험레포" --doc "$w/시험레포/한글.md" >"$w/out" 2>"$w/err"; rc=$?
+    assert_eq "$rc:$(od -An -tx1 <"$w/out")" "0:$(od -An -tx1 <"$w/want")" "로캘 ${L}: rc 0 이고 경로의 바이트가 UTF-8 로캘 때와 같다"
+    LC_ALL="$L" py docreview_state.py state-dir-for --root "$w/시험레포" --doc "문서/한글.md" >"$w/out" 2>"$w/err"; rc=$?
+    assert_eq "$rc:$(od -An -tx1 <"$w/err")" "1:$(od -An -tx1 <"$w/want_err")" "로캘 ${L}: 거부 줄(stderr)의 바이트가 UTF-8 로캘 때와 같다"
+  done
+  rm -rf "$w"
+}
+# 리뷰를 마무리하는 명령(`prepare-recritic` · `finalize`)과 `snapshot` 도 같다. `finalize` 는 원장을 저장한 뒤에 글을
+# 내므로, 내보내다 멈추면 다음 `gate` 가 그 라운드를 정상으로 읽는다. 로캘마다 같은 원장을 같은 자리에 되돌려 놓고 부른다.
+case_route_and_anchor_non_utf8_locale() {
+  local w d L have critic codex p f s; w="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "로캘: 임시 폴더를 만들지 못했다"; return; }
+  cp "$FX/design-sample.md" "$w/한글.md"
+  d="$(mk_state "$w/한글.md" "$PROF_SD/design-doc.md")" && py docreview_state.py begin-round --state-dir "$d" >/dev/null || { no "로캘: 라운드를 열지 못했다"; rm -rf "$w"; return; }
+  critic="$(critic_now "$d" "$FX/critic-r1.txt")"; codex="$(codex_now "$d" "$FX/codex-r1.yaml")"
+  cp -Rp "$d" "$w/base"
+  have="$(locale -a 2>/dev/null)"
+  for L in en_US.UTF-8 en_US.ISO8859-1 ko_KR.eucKR; do
+    if [ "$L" != en_US.UTF-8 ] && ! grep -qx "$L" <<< "$have"; then printf '  SKIP: %s — locale -a 에 없다\n' "$L"; continue; fi
+    rm -rf "$d"; cp -Rp "$w/base" "$d"
+    LC_ALL="$L" py docreview_route.py prepare-recritic --state-dir "$d" --critic "$critic" --codex "$codex" >"$w/$L.prep" 2>"$w/err"; p=$?
+    LC_ALL="$L" py docreview_route.py finalize --state-dir "$d" --recritic-skipped --doc "$d/src/한글.md" >"$w/$L.fin" 2>>"$w/err"; f=$?
+    LC_ALL="$L" py docreview_anchor.py snapshot "$d/src/한글.md" >"$w/$L.snap" 2>>"$w/err"; s=$?
+    if [ "$p $f $s" = "0 0 0" ]; then ok "로캘 ${L}: prepare-recritic · finalize · snapshot 이 rc 0 이다"
+    else no "로캘 ${L}: prepare-recritic · finalize · snapshot 의 rc 가 ${p} · ${f} · ${s} 다 — $(tr '\n' ' ' <"$w/err")"; fi
+    if [ "$L" = en_US.UTF-8 ]; then
+      for p in prep fin snap; do assert_file_grep "$w/$L.$p" '[가-힣]' "로캘: UTF-8 로캘의 ${p} 출력에 한글이 있다"; done
+      continue
+    fi
+    for p in prep fin snap; do
+      if cmp -s "$w/$L.$p" "$w/en_US.UTF-8.$p"; then ok "로캘 ${L}: ${p} 출력의 바이트가 UTF-8 로캘 때와 같다"
+      else no "로캘 ${L}: ${p} 출력의 바이트가 UTF-8 로캘 때와 다르다 — $(tr '\n' ' ' <"$w/err")"; fi
+    done
+  done
+  rm -rf "$w" "$d"
+}
+# 인자를 latin-1 로 푸는 로캘(리눅스)에서 받은 경로도 원래 바이트로 낸다 — 아니면 부르는 펜스가 깨진 이름의 폴더를 새로 만든다.
+# macOS 의 파이썬은 로캘과 상관없이 인자를 UTF-8 로 풀어 이 꼴이 나오지 않는다. 그래서 푼 글자와 `os.fsencode` 를 직접 그렇게 둔다.
+# 파일은 이 컴퓨터의 글자표로 열리므로, 여는 명령에는 깨진 이름의 사본을 함께 둔다.
+latin1() { python3 -c '
+import os, runpy, sys
+script = sys.argv[1]
+sys.argv = [script] + [os.fsencode(a).decode("latin-1") for a in sys.argv[2:]]
+os.fsencode = lambda p: p if isinstance(p, bytes) else os.fspath(p).encode("latin-1", "surrogateescape")
+sys.path.insert(0, os.path.dirname(script))
+runpy.run_path(script, run_name="__main__")' "$SCRIPTS/$1" "${@:2}"; }
+case_paths_from_latin1_argv() {
+  local w d k run gf; w="$(mktemp -d "${TMPDIR:-/tmp}/docreview.XXXXXX")" || { no "latin-1 인자: 임시 폴더를 만들지 못했다"; return; }
+  d="$(mk_state "$FX/design-sample.md" "$PROF_SD/design-doc.md")" && cp -Rp "$d" "$w/상태" && cp "$PROF_SD/design-doc.md" "$w/상태/profile.md" && cp "$FX/design-sample.md" "$w/한글.md" && mkdir "$w/원장" \
+    && python3 -c 'import os, shutil, sys
+for name in ("상태", "원장", "한글.md"):
+    src, dst = (os.path.join(sys.argv[1], n) for n in (name, name.encode("utf-8").decode("latin-1")))
+    (shutil.copytree if os.path.isdir(src) else shutil.copyfile)(src, dst)' "$w" || { no "latin-1 인자: 준비물을 만들지 못했다"; rm -rf "$w" "$d"; return; }
+  for run in py latin1; do
+    "$run" docreview_state.py state-dir-for --root "$w/상태" --doc "$w/한글.md" >"$w/$run.dir" 2>&1; echo "rc $?" >>"$w/$run.dir"
+    "$run" docreview_state.py state-dir-for --root "$w/상태" --doc "문서/한글.md" >"$w/$run.refuse" 2>&1; echo "rc $?" >>"$w/$run.refuse"
+    "$run" docreview_state.py profile-check "$w/상태/profile.md" >"$w/$run.profile" 2>&1; echo "rc $?" >>"$w/$run.profile"
+    "$run" docreview_anchor.py snapshot "$w/한글.md" >"$w/$run.snapshot" 2>&1; echo "rc $?" >>"$w/$run.snapshot"
+    "$run" docreview_route.py this-round --state-dir "$w/상태" --file "$w/없는 답.txt" >"$w/$run.this-round" 2>&1; echo "rc $?" >>"$w/$run.this-round"
+    "$run" docreview_state.py gate-file --state-dir "$w/상태" >"$w/$run.gate-file" 2>&1; echo "rc $?" >>"$w/$run.gate-file"
+    "$run" docreview_state.py init --state-dir "$w/원장" --doc "$w/한글.md" --profile "$w/상태/profile.md" >/dev/null 2>&1
+    "$run" docreview_state.py init --state-dir "$w/원장" --doc "$w/상태/profile.md" --profile "$w/상태/profile.md" >"$w/$run.other-doc" 2>&1; echo "rc $?" >>"$w/$run.other-doc"
+    gf="$(head -n 1 "$w/py.gate-file")"
+    "$run" docreview_state.py gate --state-dir "$w/상태" --render --gate-file-result "$gf" >"$w/$run.render" 2>&1; echo "rc $?" >>"$w/$run.render"
+  done
+  for k in "dir:0:상태/" "refuse:1:문서/한글" "profile:0:상태/" "snapshot:0:/한글" "this-round:1:/없는 답" "gate-file:0:상태/" "render:0:상태/" \
+           "other-doc:1:/원장\", \"state_doc\": \"$w/한글.md\", \"requested_doc\": \"$w/상태/profile.md\""; do
+    run="${k%%:*}"; k="${k#*:}"
+    if [ "$(tail -n 1 "$w/py.$run")" = "rc ${k%%:*}" ] && grep -qF -- "${k#*:}" "$w/py.$run"; then ok "latin-1 인자(${run}): 견줄 출력에 한글 경로가 있다"
+    else no "latin-1 인자(${run}): 견줄 출력에 한글 경로가 없다 — $(tail -n 2 "$w/py.$run" | tr '\n' ' ' | cut -c1-300)"; fi
+    if cmp -s "$w/py.$run" "$w/latin1.$run"; then ok "latin-1 인자(${run}): 경로를 원래 바이트로 낸다"
+    else no "latin-1 인자(${run}): 출력이 다르다 — $(diff "$w/py.$run" "$w/latin1.$run" | tail -n 1 | cut -c1-300)"; fi
+  done
+  rm -rf "$w" "$d"
+}
+case_state_dir_for_non_utf8_locale
+case_route_and_anchor_non_utf8_locale
+case_paths_from_latin1_argv
 finish

@@ -11,6 +11,8 @@ record_source.py check --record <기록 경로 — 상대 경로이거나 절대
     상대 경로의 기준은 git 이면 cwd 의 작업 트리 루트다. git 이 아니면 값을 의도 폴더 아래에 먼저 대어 보고(진입의
     `record=` · `intent_record:` 값은 그 폴더 기준 파일 이름이다), 거기에 아무것도 없으면 작업 폴더(cwd) 아래에 댄다.
     어느 자리든 경로 안전은 cwd 의 작업 트리 루트(git 이 아니면 cwd)에서 잰다.
+    git 이 거부해 작업 트리를 확인하지 못했으면 찾지 못한 까닭에 git 의 말을 싣는다. `..` 이나 링크가 든 값은 그
+    사유를 낸다. 그 밖에 cwd 아래의 절대 경로는 볼 자리가 그것 하나라, 거기 파일이 없으면 「기록 파일이 없다」 만 낸다.
 
 마지막 줄과 종료 코드(판결 줄은 stdout):
     record-source: PLACED <brief 경로 — 받은 글자에서 도출한 것>      0   (place)
@@ -45,7 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from state_path import (OUTSIDE_REASONS, frontmatter_scalars, git_tree, inside_root, intent_dirs,  # noqa: E402
-                        physical_cwd_prefix, said_at)
+                        physical_cwd_prefix, said_at, stdout_utf8)
 import brief_body  # noqa: E402
 import raw_source as rs  # noqa: E402
 import section6  # noqa: E402
@@ -57,8 +59,9 @@ RECORD_NONE = "없음"
 FIRST_LABEL = "최초 요청"
 READ_NOTE = ("> **첫 칸 읽는 법** — 첫 칸은 의도 맞추기 기록 전문이다. "
              "그 안의 「원문」 절과 라운드마다의 「받은 답」 블록만 사용자의 말이고, "
-             "그 밖의 줄(질문 · 추천 · 넘김 · 메모)은 모델의 글이다. "
+             "그 밖의 줄(요약 · 질문 · 추천 · 넘김 · 메모)은 모델의 글이다. "
              "추천 수락은 사용자가 고른 모델 문장이다.")
+NOTE_HEAD = READ_NOTE.partition(" — ")[0]   # 앞 판이 남긴 줄도 이 머리로 알아본다
 
 R_STATE_UNREADABLE = "상태 파일을 읽지 못했다 — %s"
 R_UNSAFE = "상태 파일의 기록 경로가 작업 트리 밖이거나 링크를 거친다 — %s: %s"
@@ -228,7 +231,7 @@ def problem_lines(text: str, found: "list[tuple[int, str]]") -> "list[str]":
 
 
 def with_note(brief_text: str) -> str:
-    """S1 앵커 줄 바로 위에 `READ_NOTE` 한 줄. 이미 있으면 그대로."""
+    """S1 앵커 줄 바로 위에 `READ_NOTE` 한 줄. 이미 있으면 그대로, 앞 판의 글이면 지금 글로 바꾼다."""
     sp = section6.span(brief_text)
     s1 = None
     if sp is not None:
@@ -239,7 +242,8 @@ def with_note(brief_text: str) -> str:
     lines = brief_body.split_lines(brief_text[sp[1]:sp[2]])
     if s1 >= 2 and lines[s1 - 2] == READ_NOTE:
         return brief_text
-    new_body = "\n".join(lines[:s1 - 1] + [READ_NOTE] + lines[s1 - 1:])
+    noted = s1 >= 2 and lines[s1 - 2].startswith(NOTE_HEAD)
+    new_body = "\n".join(lines[:s1 - 1 - noted] + [READ_NOTE] + lines[s1 - 1:])
     return brief_text[:sp[1]] + new_body + brief_text[sp[2]:]
 
 
@@ -310,7 +314,8 @@ def _check_target(record_arg: str) -> Path:
     있으면(링크 포함) 그것을 확인하고, 없으면 ② 로 간다. 의도 폴더를 정하지 못했거나 두 자리가 같은 경로(절대 경로 값)면
     ② 만 본다. 어느 자리에도 없으면 값이 루트 기준으로 안전하지 않을 때 그 거절 사유를, 안전하면 「없다」 를 낸다.
     git 이 거부했으면(저장소가 아니라는 답이 아니다) 같은 자리를 보되, cwd 가 작업 트리의 루트인지 모르므로 「밖이다」 ·
-    「없다」 대신 작업 트리를 확인하지 못했다는 것과 git 의 말을 낸다. `..` 과 링크는 루트와 상관없는 사실이라 그 사유 그대로다."""
+    「없다」 대신 작업 트리를 확인하지 못했다는 것과 git 의 말을 낸다. 다만 cwd 아래의 절대 경로에 파일이 없으면 git 의
+    말 없이 「없다」 다. `..` 과 링크는 루트와 상관없는 사실이라 그 사유 그대로다."""
     top, kind, said = git_tree(os.getcwd())
     if kind == "ok":
         return record_at(Path(top), record_arg)
@@ -351,6 +356,7 @@ def _cmd_check(record_arg: str) -> int:
 
 
 def main(argv: "list[str] | None" = None) -> int:
+    stdout_utf8()
     ap = argparse.ArgumentParser(prog="record_source.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("place").add_argument("--interview", required=True)

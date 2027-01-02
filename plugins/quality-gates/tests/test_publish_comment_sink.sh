@@ -82,11 +82,9 @@ EOF
 chmod +x "$T/bin/ssh"
 export GH_LOG="$T/gh.log" GH_BODY_COPY="$T/body.sent"
 
-# gh 가 없는 PATH — git · python3 만 링크로 둔다.
-mkdir -p "$T/nogh"
-ln -s "$(command -v git)" "$T/nogh/git"
-ln -s "$(command -v python3)" "$T/nogh/python3"
-NOGH_PATH="$T/nogh:/usr/bin:/bin"
+# gh 가 없는 PATH — sink 가 gh 를 찾을 때까지 쓰는 도구만 링크로 둔다(리눅스는 gh 가 /usr/bin 에 있다).
+NOGH_PATH="$T/nogh"; mkdir -p "$NOGH_PATH"
+for c in bash git python3 cat dirname mktemp rm; do ln -s "$(command -v "$c")" "$NOGH_PATH/$c"; done
 
 OPEN_PR='7\tOPEN\thttps://github.com/o/r/pull/7\tmain\t@HEAD@\tfalse'
 # 확인 갈래의 gh 호출 두 줄(가짜 gh 기록 꼴 — 인자를 빈칸 하나로 잇는다).
@@ -493,7 +491,7 @@ case_T1_textconv_plaintext_in_corpus() {
 # ── 읽을 수 없는 변경 파일은 fail-closed ─────────────────────────────────────────
 case_unreadable_changed_file_fails_closed() {
   local tok="Vk2nB6vC8xZ4qL0wR9mY3uH7jG1dS5pT" leak="$T/leak7.md"
-  if [ "$(id -u)" = "0" ]; then note "root 로 돌아 chmod 000 이 막지 못한다 — 건너뜀"; return 0; fi
+  if [ "$(id -u)" = "0" ]; then echo "  SKIP: case_unreadable_changed_file_fails_closed — root 로 돌아 chmod 000 이 막지 못한다"; return 0; fi
   printf 'value %s\n' "$tok" > "$leak"
   printf 'secret=%s\n' "$tok" > "$REPO/locked.env"; chmod 000 "$REPO/locked.env"
   GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$leak"

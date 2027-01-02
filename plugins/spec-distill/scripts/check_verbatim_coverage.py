@@ -20,7 +20,7 @@ frontmatter에서 유도하지 않는다. `check_brief.py`의 `resolve_audit()`�
       원장에 없어도 된다 — 최초 요청 원문 `S1` 은 원장이 `S2` 부터일 때 payload 에만 산다
       (`finishing.md` Step A.3).
   L2: 정규화 후 payload §6 항목 본문이 state `text`를 **포함**하는가.   위반 → red
-      P21 placeholder 토큰이 **어느 한쪽**(state `text` 또는 payload §6 항목 본문)에
+      비밀 가림표(`<REDACTED>` 등)가 **어느 한쪽**(state `text` 또는 payload §6 항목 본문)에
       관여하면 그 statement는 **판정하지 않는다 → exit 3(검사 불가)**. clean도 violation도
       아니다. redaction 뒤에 무엇이 있었는지는 원리적으로 알 수 없고, 부분 매칭으로
       통과/차단을 가르려는 시도는 어느 앵커를 걸어도 한쪽에서 샌다 — 토큰이 문장 끝에
@@ -99,7 +99,7 @@ EXIT_USAGE = 64
 
 # §6 앵커 줄의 판독은 `brief_body` 하나다 — 게이트(`check_brief`) · 로드맵과 같은 객체.
 ANCHOR_LINE_RE = brief_body.ANCHOR_LINE_RE
-# P21 canonical placeholder 토큰 (context-build SKILL.md의 P21 줄과 같은 집합).
+# 비밀 가림표의 토큰 (context-build SKILL.md의 「Secret 기록 금지」 문단과 같은 집합).
 # 라벨 문자류는 `[\w.-]` — 파이썬 3에서 `\w`는 유니코드 인식이라 `[A-Za-z0-9_]`에
 # **다른 문자 체계의 글자/숫자**가 더해진다. producer 문서(Korean-primary)가 예시로
 # 드는 `<REDACTED:라벨>`이 checker에 안 잡히던 drift를 producer가 아니라 **checker**
@@ -521,7 +521,7 @@ def run(payload_path: Path, state_path: Path, audit_path: Path) -> tuple[int, di
         state_tok = P21_PLACEHOLDER_RE.search(raw_state)
         item_tok = P21_PLACEHOLDER_RE.search(items[sid])
         if state_tok or item_tok:
-            # **P21이 관여하면 판정하지 않는다.** redaction 뒤에 무엇이 있었는지는 원리적으로
+            # **비밀 가림표가 관여하면 판정하지 않는다.** redaction 뒤에 무엇이 있었는지는 원리적으로
             # 알 수 없으므로, 부분 매칭으로 통과/차단을 가르려는 시도는 어느 앵커를 걸어도
             # 한쪽에서 샌다: 토큰이 문장 끝에 붙으면 그 뒤 임의 누락이 허용되고(누락 세탁),
             # 앵커를 조이면 원문에 맥락을 덧붙인 정당한 payload를 오차단한다. 그래서 이
@@ -532,7 +532,7 @@ def run(payload_path: Path, state_path: Path, audit_path: Path) -> tuple[int, di
             # degradation record가 **의무**인 행이라 Step B 사용자에게 반드시 도달한다.
             side = "양쪽" if (state_tok and item_tok) else ("state" if state_tok else "payload")
             result["advisories"].append(
-                f"검사 불가 — {sid}: P21 placeholder 관여({side}) — redaction 뒤의 원문을 "
+                f"검사 불가 — {sid}: 비밀 가림표가 있어 검사하지 못했다(가림표가 있는 쪽: {side}) — redaction 뒤의 원문을 "
                 "확인할 수 없어 L2를 판정하지 않는다(통과로 집계하지 않는다)")
             saw_indeterminate = True
             continue

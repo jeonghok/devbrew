@@ -1,6 +1,6 @@
 # `shared/test-selection/` — 차등 테스트 실행 공유본
 
-qg 차등 테스트가 쓰는 스크립트 다섯의 정본이다. 플러그인은 이 파일들을 자기 `scripts/` 에 같은 이름의 상대 심볼릭 링크로 둔다(`shared/docreview/` 와 같은 방식). 설치할 때 링크가 실제 내용으로 풀린다.
+qg 차등 테스트와 spec-distill 의 `merge_check.py` 가 쓰는 스크립트 다섯의 정본이다. 플러그인은 이 파일들을 자기 `scripts/` 에 같은 이름의 상대 심볼릭 링크로 둔다(`shared/docreview/` 와 같은 방식). 설치할 때 링크가 어떻게 되는지는 `shared/README.md` 에 있다.
 
 ## 소비자 규칙
 

@@ -9,7 +9,9 @@
 « — » 와 요약이 온다. 엔진 줄 모양이 바뀌면 tests/test_seed_review_log.sh 의 엔진 왕복이 실패한다.
 
 절 구조는 `heading_structure` 하나가 판정한다 — 일곱 제목은 각각 많아야 한 번, 틀의 순서대로 나와야 한다(없는 제목은
-«절 없음»). 비신뢰 `## 1` 원문 안에 심긴 제목은 펜스 안이든 밖이든 겹치거나 순서가 어긋난다. 펜스는 보지 않는다 —
+«절 없음»). 비신뢰 본문 안에 심긴 제목은 펜스 안이든 밖이든, 진짜 제목과 겹치거나 있는 제목들의 차례가
+틀과 어긋날 때만 걸린다. 진짜 제목이 없는데 심긴 자리가 차례에 맞으면 걸리지 않는다 — 그 가운데 `## 6` 이 닫힌 코드 블록
+안일 수 있는 것은 `raw_source` 가 결정 줄을 읽기 전에 따로 확인해 거절한다(`_refuse_fenced_decision_heading`). 펜스는 여기서 보지 않는다 —
 원문의 닫히지 않은 펜스(잘린 붙여 넣기)가 뒤 절의 펜스와 짝지어져 진짜 제목을 삼키면 정직한 기록이 막힌다. 어긋난 기록을
 거절하는 것은 부르는 쪽이다(`raw_source`).
 
@@ -64,7 +66,7 @@ def _count_line_re() -> re.Pattern:
 
 COUNT_LINE_RE = _count_line_re()
 
-# `\n` 밖에서 `str.splitlines` 가 줄을 끊는 글자 전부(`\r` 은 파일을 읽을 때 `\n` 으로 바뀐다).
+# `\n` 밖에서 `str.splitlines` 가 줄을 끊는 글자 전부(파일을 읽을 때 `\r\n` 만 `\n` 으로 바뀌고 홀로 선 `\r` 은 남는다).
 LINE_BREAK_CHARS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"
 _TO_NEWLINE = {ord(c): "\n" for c in LINE_BREAK_CHARS}
 
@@ -77,7 +79,7 @@ def read_audit_text(path, errors: str = "strict") -> str:
 
 
 def to_newlines(s: str) -> str:
-    """다른 줄 나눔 글자를 `\n` 으로 — 쓰는 쪽(`one_line`)만 쓴다."""
+    """다른 줄 나눔 글자를 `\n` 으로 — 한 줄로 쓰는 `one_line` 과, 코드 블록을 닫는 줄을 찾는 `raw_source` 가 쓴다."""
     return s.translate(_TO_NEWLINE)
 
 
@@ -89,7 +91,7 @@ def separator_lines(text: str) -> list[int]:
 def heading_lines(text: str, heading: str) -> list[tuple[int, bool]]:
     """줄 전체(앞뒤 공백 제외)가 `heading` 인 줄마다 `(줄 번호 0-based, 절 시작으로 인정되는가)`. 줄은 `\n`
     으로만 나눈다. 인정 조건은 제목 모양(`section6.HEADING_SHAPED_RE` — 들여쓰기 0–3칸. 4칸이면 코드
-    블록이다) 하나다. 펜스는 보지 않는다(모듈 docstring — 심긴 제목은 `heading_structure` 가 잡는다)."""
+    블록이다) 하나다. 펜스는 보지 않는다(까닭과 심긴 제목을 잡는 자리는 모듈 docstring)."""
     return [(i, section6.HEADING_SHAPED_RE.match(line) is not None)
             for i, line in enumerate(text.split("\n")) if line.strip() == heading]
 

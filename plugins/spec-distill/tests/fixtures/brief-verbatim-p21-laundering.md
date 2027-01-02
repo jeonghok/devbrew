@@ -14,9 +14,9 @@ user_sourced_items:
     evidence: S1
 ---
 
-# Verbatim P21 Laundering — Interview Brief
+# Verbatim Laundering — Interview Brief
 
-S1 본문이 원문과 **의미가 반대**로 바뀌었고 P21 토큰 하나가 덧붙었다.
+S1 본문이 원문과 **의미가 반대**로 바뀌었고 비밀 가림표 하나가 덧붙었다.
 토큰이 걸치지 않은 나머지 문면이 state 원장과 대응하지 않으므로 위반이어야 한다
 (placeholder는 자기가 덮는 span만 면제한다 — 문장 전체를 면제하지 않는다).
 

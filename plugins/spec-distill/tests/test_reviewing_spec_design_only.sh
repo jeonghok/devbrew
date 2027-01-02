@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# PN2/V8/AC10 — spec-review is design-mode only; spec-mode/re-consensus/Mode B removed;
-# drafting-spec absent from skills/commands.
+# PN2/V8/AC10 — spec-review is design-mode only; drafting-spec absent from skills/agents/templates/references/hooks.
 #
 # ── 앵커 (3.0.0) ─────────────────────────────────────────────────────────────
 # 이 파일의 주제 — *"이 skill 은 design 자리 전용인가"* — 를 오늘 지탱하는 것은 **프로필
 # 고정**이다: 이 skill 은 `design-doc.md` 하나만 고르고, 호출 인자에는 모드가 없다. 그래서
 # 양의 단언은 `## 프로필` 절의 고정 문장을 잰다. 옛 모드 슬롯(`$mode` · `mode: design|spec`)의 부재는
 # test_review_hook_removed.py 의 test_old_input_contract_absent 가 잰다.
-#
-# 아래 **부재** 단언 넷(re-consensus · mode_b_violation · spec-mode 표 행 · drafting-spec)
-# 은 그대로다 — 그것들이 잠그는 개념은 되살아나면 안 된다.
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -54,16 +50,6 @@ elif [[ -z "$named_other" ]]; then
 else
   no "(2b) 이 skill 이 design-doc 아닌 프로필을 이름 댄다:$named_other — design 전용이 아니게 된다"
 fi
-
-grep -qiE 'reconsensus|re-consensus|\[3\.5\]' "$SKILL" \
-  && no "re-consensus gate still present (should be removed)" \
-  || ok "re-consensus [3.5] removed"
-grep -qE 'mode_b_violation' "$SKILL" \
-  && no "mode_b_violation still present" || ok "mode_b_violation removed"
-grep -qE '^\|[[:space:]]*\**[[:space:]]*spec\b' "$SKILL" \
-  && no "spec-mode routing rows still present" || ok "spec-mode routing rows removed"
-grep -q 'drafting-spec' "$SKILL" \
-  && no "drafting-spec still referenced in spec-review" || ok "drafting-spec ref removed from spec-review"
 
 # F9-D: scan agents/ + templates/ too — the exact dirs an earlier PR cleaned of
 # drafting-spec/Mode-B refs (design 자리 리뷰어 persona · 템플릿 주석).

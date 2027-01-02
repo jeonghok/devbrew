@@ -70,6 +70,8 @@ if [ -n "$zsh_bin" ]; then
     out="$(env -i PATH=/usr/bin:/bin DEVBREW_SPEC_DISTILL_DISABLE_WEB="$v" "$zsh_bin" "$WF" 2>/dev/null)"
     assert_eq "$(tail -1 <<<"$out")" "name_lookup=${want}" "AC16: zsh 에서도 '${v}' → ${want}"
   done
+else
+  echo "  SKIP: AC16 zsh 에서도 — zsh 가 없다"
 fi
 
 # ── AC17 — 정본 문단과 intent-sync 의 읽는 쪽
@@ -88,12 +90,8 @@ case "$STEPB" in *'**둘째 질문(선택) — 다음 단계 갈래.**'*'**이�
 assert_not_contains "$STEPB" '**기타 칸 — 「여기서 계속」.**' "AC17(정본): 옛 순서 확인이 가리키던 「기타 칸 — 여기서 계속」 문단이 없다 (양성 짝: 위 순서 확인)"
 assert_contains "$STEPB" '모델의 제안과 그 skill 의 기본 다음 단계' "AC17(정본): 둘째 질문의 두 갈래 — 모델의 제안과 기본 다음 단계"
 assert_not_contains "$STEPB" '기본 다음 단계 `(권장)` 과 모델의 제안 둘이다' "AC17(정본): 옛 둘째 질문 순서가 남지 않았다"
-CALL="$(awk '/^### 호출 모양/{f=1;print;next} /^### /{f=0} /^## /{f=0} f' "$RF" | tr '\n' ' ' | tr -s ' ')"
-for lit in '「<모델의 제안>」 · 「컨텍스트 쌓기」' '`proceed-gate.md` 의 「둘째 질문(선택)」' \
-           '규칙 3 대로' \
-           '둘째 질문이 떠도 선택지는 셋이고, 「이어서」 갈래(「이어서 다음 단계로」)는 특정 단계를 가리키지 않는다' '「이어서」 를 고르면 handoff 직전 커밋 뒤 같은 턴에 고른 단계를 부른다' '넘기는 글에 기록의 절대경로와 읽는 법을 내용으로 싣는다'; do
-  assert_contains "$CALL" "$lit" "AC17: «${lit}»"
-done
+CALL="$(awk '/^### 넘기기/{f=1;print;next} /^### /{f=0} /^## /{f=0} f' "$RF" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$CALL" '넘기는 글에 기록의 절대경로와 읽는 법을 내용으로 싣는다' "AC17: 다른 단계로 넘기는 글에 기록의 절대경로와 읽는 법을 싣는다"
 for lit in '둘째 질문이 뜨면 ①/② 이름은' '「/compact 후 다음 단계로 (권장)」' '압축 게이트'; do
   assert_not_contains "$CALL" "$lit" "AC17: 지운 압축 꼴의 둘째 질문 문장이 없다 — «${lit}» (양성 짝: 위 단언)"
 done

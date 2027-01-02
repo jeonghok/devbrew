@@ -115,7 +115,7 @@ assert_eq "$(snap)" "$S0" "AC6: 가를 수 없는 답 — 그대로"
 REC="$CLAUDE_CONFIG_DIR/projects/fixture/${SID}.jsonl"
 chmod 000 "$REC"
 if [ -r "$REC" ]; then
-  ok "AC6: 읽지 못하는 기록 — 이 사용자는 권한 없이도 읽어 건너뛴다(root)"
+  echo "  SKIP: AC6 읽지 못하는 기록 — 이 사용자는 권한 없이도 읽는다(root)"
 else
   assert_eq "$(rec)" "3" "AC6: 기록 파일을 읽지 못하면 3"
   assert_contains "$(out)" "확인 못 함" "AC6: 읽지 못함 — 확인 못 함"

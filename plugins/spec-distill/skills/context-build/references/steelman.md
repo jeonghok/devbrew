@@ -1,11 +1,11 @@
-### R3 — Steelman 의심 게이트 (P17)
+### Steelman 의심 게이트
 
 의심된 방향에 대해 steelman-builder 가 **원안과 대안 양쪽**의 최강 케이스를 사용자 goal 기준으로 쓰고,
 근거가 핵심 전제에 닿는지 판정한 뒤 추천을 낸다. 재검토를 여는 열쇠는 하나 — 새 근거가 핵심 전제와
 직접 충돌할 때. 그 외의 근거는 원안을 강화하거나 경계를 다듬는 데 쓴다. 판정은 유지 / 보완 / 전환 /
 보류 넷이고 선택은 사용자가 한다.
 
-**trigger** — 기본은 셋이다: landscape 모순 / 알려진 anti-pattern / 기존 사용자 제약과의 충돌. 다른 이유로 방향이 의심되면 모델이 판단해 띄우고 그 이유를 trigger 로 적는다. 커버리지 공백은 R3
+**trigger** — 기본은 셋이다: landscape 모순 / 알려진 anti-pattern / 기존 사용자 제약과의 충돌. 다른 이유로 방향이 의심되면 모델이 판단해 띄우고 그 이유를 trigger 로 적는다. 커버리지 공백은 이 게이트의
 대상이 아니다 — probe 질문으로 간다(coverage-mapper 블록).
 
 #### Step 1 — dispatch 재료 도출 (orchestrator)
@@ -45,7 +45,7 @@ else
 fi
 ```
 
-새 근거 또는 바뀐 전제가 있으면 같은 방향도 다시 부르고, 입력이 같으면 부르지 않는다 — 사용자가 받아들인 `premise_list_challenge` 도 바뀐 전제다. 횟수가 아니라 입력의 반복으로 멈춘다(AP16).
+새 근거 또는 바뀐 전제가 있으면 같은 방향도 다시 부르고, 입력이 같으면 부르지 않는다 — 사용자가 받아들인 `premise_list_challenge` 도 바뀐 전제다. 횟수가 아니라 입력의 반복으로 멈춘다.
 
 두 슬롯은 `context-build/SKILL.md` 의 `## 조사 주장 계약` 펜스와 `orchestration.open_decisions[]`
 에서 온다. 계약 펜스의 rc 가 0 이 아니면 **dispatch 하지 않는다** — `fail-closed` 가 막는 것은 «그
@@ -112,7 +112,7 @@ payload §5 항목은 **사용자가 고른 verdict 별로** 형식이 정해지
   였으면 `refined_drops` 에서 오고, 아니면(builder 는 kept/switched 를 냈는데 사용자가 보완을 고름) 게이트 **직후**
   `AskUserQuestion` 1회(자유 텍스트)로 취함/버림을 받아 그 원문을 S<N> 으로 기록하고 그 「버림」을 쓴다.
 - 보류(deferred): `- 보류 — <대안 statement> → §3 OQ<k> — verdict: deferred — ST<N> — 부착 M/N`. 접두가 `보류` 인 이유:
-  아무것도 버리지 않았으므로 R4 기각 계수에 들면 안 된다. `verdict:` 를 가지므로 skepticism verdict 항목으로 계수되고
+  아무것도 버리지 않았으므로 「시행착오 기록」 의 기각 계수에 들면 안 된다. `verdict:` 를 가지므로 skepticism verdict 항목으로 계수되고
   bijection A 에 든다. 같은 내용을 §3 OQ 에도 박제한다.
 
 audit §3 `#### ST<N> — <요지>` 블록 순서: dispatch 입력(goal S-id · 전제 목록 · 제약 S-id 범위) → builder 출력 verbatim(경로만 SKILL 「경로 적기」 대로)
@@ -126,19 +126,19 @@ audit §3 `#### ST<N> — <요지>` 블록 순서: dispatch 입력(goal S-id · 
 
 `- 검토 — steelman 0건: 검토한 방향 <N>개 · 전제 <P1..Pn> · trigger 후보 <무엇을 봤는가> → 기각 이유 <왜 trigger 가 아닌가>`
 
-접두가 `기각` 이 아닌 이유: R4 기각 계수에 섞이면 안 된다. coverage 원장 `floor:skepticism` evidence 는 이 항목을
+접두가 `기각` 이 아닌 이유: 「시행착오 기록」 의 기각 계수에 섞이면 안 된다. coverage 원장 `floor:skepticism` evidence 는 이 항목을
 가리킨다. `check_brief.py` 는 verdict 항목이 0건이면 이 항목을 **요구**하고, 네 토큰(검토한 방향 · 전제 · trigger 후보 ·
 기각 이유)이 다 있어야 통과시킨다.
 
-#### Web 부재 시 graceful degradation (R2 대칭)
+#### Web 부재 시 graceful degradation (landscape 와 대칭)
 
 `steelman-builder` 는 WebSearch/WebFetch 를 요구한다. kill switch `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 또는 web 도구
-부재로 steelman 을 돌릴 수 없으면 — R2 landscape 와 대칭으로 — opaque 한 게이트 실패로 떨어뜨리지 말고
+부재로 steelman 을 돌릴 수 없으면 — landscape 와 대칭으로 — opaque 한 게이트 실패로 떨어뜨리지 말고
 **loud advisory**(`[spec-distill] web 비활성 — steelman 자동 생략, 사용자에게 의심 방향 수동 확인 요청`)를 내고
 **수동 의심 게이트**로 전환한다. 이 경우 §5 항목은 사용자 판단(유지/보완/전환/보류)을 근거로 기록하되 URL 부재 사유를
 명시한다. 보류는 §3 OQ 에도 박제한다.
 
-#### Law 2 경계
+#### 분리 리뷰와의 경계
 
-steelman 게이트는 Law 2 분리 메커니즘이 *아니다* — Law 2 분리 reviewer 는 오직 design doc(brainstorming `-design.md`)에만
-적용된다. steelman 은 문제공간 품질을 끌어올리는 Law 1급 skepticism 의례다.
+steelman 게이트는 쓰는 쪽과 리뷰하는 쪽을 나누는 장치가 *아니다* — 그 분리 리뷰는 brief 와 설계문서(brainstorming `-design.md`)에
+적용된다. steelman 은 구현 전에 방향을 분명히 하려고 문제공간 품질을 끌어올리는 skepticism 의례다.

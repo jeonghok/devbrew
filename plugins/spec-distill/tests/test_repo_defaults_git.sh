@@ -209,7 +209,7 @@ if [ -e "$T/caseprobe" ]; then
   assert_eq "$RC" "3" "check-path: 디스크의 실제 폴더가 Roadmaps 면 roadmaps 인자는 rc 3"
   assert_contains "$ERR" "대소문자만 다른 경로" "check-path: 디스크 대소문자 사유"
 else
-  note "  - 건너뜀: 대소문자를 가리는 파일시스템이라 디스크 대소문자 사례를 돌지 않는다"
+  echo "  SKIP: check-path 디스크 대소문자 — 이 파일 시스템은 대소문자를 가린다"
 fi
 
 # ── 옛 키 interview_dir — 설정 파일에서는 레포 층에서 읽고 알리며 그 폴더는 옛 의도 폴더로도 받는다. 명령줄의 옛 키 인자는 받지 않는다(rc 2) ──

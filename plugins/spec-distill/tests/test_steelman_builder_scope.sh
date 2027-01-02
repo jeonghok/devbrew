@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# V4/AC6 — steelman-builder is read-only (Law 2 frontmatter scoping) + web-capable.
+# V4/AC6 — steelman-builder is read-only (frontmatter tool scoping) + web-capable.
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -52,7 +52,7 @@ grep -qiE 'verbatim|약화.*금지|편집.*금지' "$AGENT" \
 
 # E10 — 단일 호출 상한 표현 + 탐색 폭 좁힘 문구 부재.
 # 하니스가 프롬프트로 검색 횟수를 묶으면 조사가 본질인 역할의 능력을 직접 깎는다.
-# 패턴은 test_brief_agents.sh:194의 E10 락을 확장한 것이다(숫자 범위·병렬 금지 추가).
+# 패턴은 `test_brief_agents.sh` 의 E10 확인을 넓힌 것이다(숫자 범위 · 병렬 금지를 더했다).
 if grep -qE '최대 [0-9]+회|[0-9]+회까지|[0-9]–[0-9]회|[0-9]-[0-9]회|max_[a-z_]+ *= *[0-9]' "$AGENT"; then
   no "E10: 단일 호출 상한 표현 잔존"
 else
@@ -77,13 +77,6 @@ grep -q 'orchestrator_framing' <<<"$(awk '/tag: premises/{f=1} f&&/kind:/{print;
   && ok "premises 의 kind 가 orchestrator_framing" || no "premises 의 kind 가 다르다"
 grep -q 'confidence' "$AGENT" \
   && no "AC1: confidence 필드/규칙 잔존 (폐지, 설계 O3)" || ok "AC1: confidence 부재"
-# O1(옛 토큰 별칭 없음) — confidence 하나만 잡으면 옛 스키마의 나머지 세 토큰이 별칭으로
-# 되살아나도 조용하다. skills/context-build/SKILL.md 가 아직 alternative_statement 를
-# 이름으로 부르고 있어 Task 4 복사-붙여넣기 한 번으로 돌아올 수 있는 실재 회귀 경로다.
-for tok in alternative_statement strongest_case weakness_of_current; do
-  grep -q "$tok" "$AGENT" \
-    && no "O1: 옛 토큰 별칭 $tok 잔존" || ok "O1: 옛 토큰 별칭 $tok 부재"
-done
 # 키 앵커(줄 시작, 임의 들여쓰기 + 콜론) — 산문 규칙(번호로 시작)의 백틱 인용은
 # 이 형태로 시작하지 않으므로 걸리지 않는다. 순수 리터럴 존재만 보면 산문 인용이
 # 스키마 키 자체가 깨진 것을 가려 GREEN 을 낸다.

@@ -1,7 +1,6 @@
 """frontmatter_errors() 의 축별 판정. Run: python3 -m unittest.
 
-파일 픽스처를 쓰지 않는다 — 이 함수는 순수 함수이고, interview-brief-*.md
-74건과 함께 드리프트하는 부채를 새로 만들 이유가 없다.
+파일 픽스처를 쓰지 않는다 — 이 함수는 순수 함수라 문자열로 충분하다.
 """
 from __future__ import annotations
 import importlib.util
@@ -9,7 +8,7 @@ import sys
 import unittest
 from pathlib import Path
 
-# check_brief.py 는 :66 에서 `import section6` 를 한다(같은 scripts/ 디렉토리).
+# check_brief.py 는 `import section6` 를 한다(같은 scripts/ 디렉토리).
 # spec_from_file_location 은 그 디렉토리를 sys.path 에 넣어주지 않으므로 직접 넣는다 —
 # 안 넣으면 ModuleNotFoundError 로 이 파일이 통째로 collection 에서 죽는다.
 _SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"

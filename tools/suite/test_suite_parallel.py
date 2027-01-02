@@ -212,7 +212,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
             "shared/tests/test_c.sh": "exit 0\n"})
         proc = self.start(repo, SUITE_JOBS="2")
         out, err = proc.communicate(timeout=30)
-        self.assertEqual((proc.returncode, out),
+        self.assertEqual((proc.returncode, self.split_tail(out)),
                          (1, "FAILED shared/tests/test_a.sh: %s\nFAILED shared/tests/test_b.sh: b\n    |   ✗ b\n"
                              "FAILED shared/tests/test_c.sh: %s\n" % (NO_RESULT, NO_RESULT)), err)
 
@@ -224,7 +224,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
             "shared/tests/test_long.sh": 'echo $$ > "%s"; sleep 40\n' % pid})
         proc = self.start(repo)
         out, err = proc.communicate(timeout=30)
-        self.assertEqual((proc.returncode, out),
+        self.assertEqual((proc.returncode, self.split_tail(out)),
                          (1, "FAILED shared/tests/test_kill.sh: %s\nFAILED shared/tests/test_long.sh: %s\n"
                              % (NO_RESULT, NO_RESULT)), err)
         self.assertEqual(self.alive([read_pid(pid)]), [])
@@ -237,7 +237,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         proc = self.start(repo)
         out, err = proc.communicate(timeout=60)
         self.assertEqual(proc.returncode, 1, err)
-        self.assertEqual(out, "FAILED shared/tests/test_a.sh: %s\nFAILED shared/tests/test_b.sh: %s\n"
+        self.assertEqual(self.split_tail(out), "FAILED shared/tests/test_a.sh: %s\nFAILED shared/tests/test_b.sh: %s\n"
                               "FAILED plugins/p/tests: test_u.py %s\n" % ((NO_RESULT,) * 3))
 
     def alive(self, pids, limit=5.0):
@@ -262,8 +262,9 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         pids = [read_pid(f) for f in files]
         proc.send_signal(sig)
         try:
-            proc.communicate(timeout=30)
+            out, _err = proc.communicate(timeout=30)
             self.assertEqual((proc.returncode, self.alive(pids)), (code, []))
+            self.assertEqual([l for l in out.split("\n") if l.startswith("SUITE ")], [])   # 끊긴 실행은 끝난 것으로 읽히지 않는다
         finally:
             for pid in pids:
                 try:
@@ -354,7 +355,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         repo = self.make_repo({"shared/tests/test_kill.sh": self.once("k", KILL_RUN_ONE.rstrip("\n")),
                                "shared/tests/test_aa.sh": "exit 0\n"})
         out, err = self.start(repo).communicate(timeout=60)
-        self.assertEqual(out, "FAILED shared/tests/test_kill.sh: %s\n" % NO_RESULT)
+        self.assertEqual(self.split_tail(out), "FAILED shared/tests/test_kill.sh: %s\n" % NO_RESULT)
         self.assertEqual(self.runs(), 1)
 
     def test_result_that_cannot_be_written_fails(self):
@@ -378,7 +379,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
             resource.setrlimit(resource.RLIMIT_FSIZE, (size, size))
         p = subprocess.run([BASH, "tools/suite/run-all.sh"], cwd=repo, env=clean_env(TMPDIR=self.tmp, **extra),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, preexec_fn=limit)
-        return p.returncode, p.stdout, p.stderr
+        return p.returncode, self.split_tail(p.stdout), p.stderr
 
     def test_half_written_result_fails(self):
         repo = self.make_repo({"shared/tests/test_a.sh": "printf '  ✗ %01000d\\n' 1; exit 1\n"})
@@ -423,7 +424,7 @@ class ParallelTests(RepoMixin, unittest.TestCase):
         repo = self.make_repo({"shared/tests/test_a.sh": self.once("a") + KILL_RUN_ONE,
                                "shared/tests/test_b.sh": self.once("b")})
         out, err = self.start(repo).communicate(timeout=60)
-        self.assertEqual(out, "".join("FAILED shared/tests/test_%s.sh: once\n    |   ✗ once\n" % n for n in "ab"), err)
+        self.assertEqual(self.split_tail(out), "".join("FAILED shared/tests/test_%s.sh: once\n    |   ✗ once\n" % n for n in "ab"), err)
         self.assertEqual([l for l in err.split("\n") if l.startswith("알림: ")],
                          ["알림: 다시 돌 때 결과를 남기지 못한 파일이 2개다 — 동시에 돌아서 난 실패인지는 가리지 못했다"])
 

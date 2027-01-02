@@ -73,10 +73,21 @@ L2 = [
     ("body_original_def", ["원문은 §6 의 사용자 줄과 `<<<RAW-SOURCE>>>` 블록의 사용자 줄이다"]),
 ]
 KEEP = ("### 자르지 않는 것", ["사용자 원문(§6 의 사용자 줄과 `<<<RAW-SOURCE>>>` 블록의 사용자 줄)에 있는지"])
-PROTECT = "Law 1·2·3 과 kill switch 는 어떤 모드에서도 안 자른다."
+PROTECT = ("모호한 채로 구현에 들어가지 못하게 멈추는 게이트 · 쓰는 쪽과 리뷰하는 쪽의 분리(리뷰어의 읽기 전용 도구 제한 포함) · "
+           "결과를 실제로 확인하는 검증 · 배운 것을 그 동작을 내는 자리에 남기는 규칙 · 끄기 스위치는 어떤 모드에서도 안 자른다.")
 DESIGN_LINE = ("**사용자 원문 절의 첫 칸을 읽는 법** — 정답 출처 파일(brief · 에픽 묶음)의 사용자 원문 절 첫 칸(`S1`)에 실린 "
                "질문 문구 · 선택지 · 풀이 줄 · 구분 줄(`### ` 로 시작하는 줄)은 모델이나 저자가 쓴 줄이라 읽되 사용자의 말이 아니고, "
                "첫 칸의 라벨이 「모델이 줄인 글」 을 말하면 그 칸은 사용자의 글자가 아니라 줄인 글이다.")
+
+
+def protect_ok(text):
+    """「자르지 않는 것」 절에 보호 문장만 든 항목이 하나 있다(보안 갈래).
+
+    그 절에는 한 줄짜리 `- ` 항목만 있어야 한다 — 항목 앞뒤나 사이에 끼운 문단, 이어지는 줄, 들여 쓴 항목은 모두 걸린다.
+    보호 문장과 같은 줄에 붙인 예외는 등호가 깨진다. 따로 세운 `- ` 항목이나 다른 절에 적은 예외는 잡지 못한다."""
+    sec = re.search(r"^### 자르지 않는 것\n(.*?)(?=^#{2,3} |\Z)", body_of(text), re.S | re.M)
+    lines = [ln for ln in sec.group(1).split("\n") if ln.strip()] if sec else []
+    return all(ln.startswith("- ") for ln in lines) and lines.count("- " + PROTECT) == 1
 
 
 def profile_fails(b, d):
@@ -99,8 +110,10 @@ def profile_fails(b, d):
     rel = [ln for ln in bt.split("\n") if ln.startswith("**층 1 판정 관계** —")]
     if not (len(rel) == 1 and "첫 칸에 실린 모델 줄은 정답이 아니다" in rel[0]):
         bad.append("layer1_one_line")
-    if PROTECT not in body_of(bt):
+    if not protect_ok(bt):
         bad.append("protect_line")
+    if not protect_ok(dt):
+        bad.append("protect_line_design")
     if DESIGN_LINE not in dt:
         bad.append("design_sentence")
     return bad
@@ -135,7 +148,14 @@ try:
                  "사용자의 글자로 인용하지 않는다", "사용자의 글자로 인용한다", "## 층 2"))
     muts.append(("layer1 문구 삭제", "layer1_one_line", "b",
                  " — 첫 칸에 실린 모델 줄은 정답이 아니다", "", None))
-    muts.append(("protect_line 삭제", "protect_line", "b", PROTECT, "", None))
+    for want, tgt in (("protect_line", "b"), ("protect_line_design", "d")):
+        for how, new in (("삭제", ""), ("같은 줄에 예외", PROTECT + " 다만 간결 모드에서는 자를 수 있다."),
+                         ("다음 줄에 예외", PROTECT + "\n다만 간결 모드에서는 자를 수 있다.")):
+            muts.append((want + " " + how, want, tgt, PROTECT, new, None))
+        muts.append((want + " 첫 항목 앞에 예외", want, tgt, KEEP[0] + "\n", KEEP[0] + "\n\n간결 모드에서는 아래를 자를 수 있다.\n", None))
+        muts.append((want + " 바로 앞에 예외 문단", want, tgt, "- " + PROTECT, "\n간결 모드에서는 아래를 자를 수 있다.\n\n- " + PROTECT, None))
+        muts.append((want + " 바로 앞에 들여 쓴 예외", want, tgt, "- " + PROTECT, "  - 간결 모드에서는 아래를 자를 수 있다.\n- " + PROTECT, None))
+        muts.append((want + " 앞쪽 항목 사이에 예외 문단", want, tgt, "- 사용자가 완전판을", "\n간결 모드에서는 아래를 자를 수 있다.\n\n- 사용자가 완전판을", KEEP[0]))
     muts.append(("design 줄 삭제", "design_sentence", "d", DESIGN_LINE, "", None))
     muts.append(("design 줄인 글이다 반전", "design_sentence", "d", "줄인 글이다.", "사용자의 글자다.", None))
     for label, want, tgt, old, new, after in muts:

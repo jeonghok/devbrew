@@ -21,7 +21,7 @@ description: >
   fit the four fixed-role agents — the context-build stage writes the order on the spot (what
   to find, which open decisions it touches, what to verify) and this agent returns
   evidence[] and repo_claims[] in the research-claims contract shape. Read-only by
-  design (Law 2 frontmatter scoping): no write, no shell. The context-build stage verifies
+  design (frontmatter scoping): no write, no shell. The context-build stage verifies
   every claim itself (V1) before using it.
 
   <example>Context: An open decision depends on a package's current API, and the repo pins an older version.

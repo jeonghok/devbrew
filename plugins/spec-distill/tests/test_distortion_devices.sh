@@ -28,12 +28,10 @@ has   "$TE" '**전체 과정으로**' "AC16a: 「전체 과정으로」 갈래�
 has   "$TE" '**그대로**' "AC16a: 「그대로」 갈래가 있다"
 has   "$TE" '「풀린 입력」의 첫 토큰이 정확히 `force` 면 그 토큰을 떼고 이 판정을 건너뛴다 — 나머지가 「풀린 입력」이 된다' "AC16a: 첫 토큰 force 경로가 그대로다"
 hasnt "$TE" '해당하면 다음 메시지를 출력하고 진행하지 않는다' "N11(부재): 묻지 않고 안내만 내고 끝내는 옛 문면이 없다"
-for f in "$RF" "$SI"; do
-  has "$f" '「전체 과정으로」' "N11: $(basename "$(dirname "$f")") 의 trivia 단계가 「전체 과정으로」 분기를 말한다"
-done
+has   "$SI" '「전체 과정으로」' "N11: context-build 의 trivia 단계가 「전체 과정으로」 분기를 말한다"
 has   "$SI" '「전체 과정으로」면 3.5 로 갑니다' "ledger3: context-build 의 「전체 과정으로」는 3.5(seed 아닌 입력 조언)를 거친다"
 hasnt "$SI" '「전체 과정으로」면 4 로 갑니다' "ledger3(부재): 3.5 를 건너뛰고 4 로 가는 문면이 없다"
-has   "$TE" '진입 skill 이 정한 다음 단계(intent-sync `### 4.` · context-build `### 3.5`)로 간다' "ledger3: trivia-escape 의 「전체 과정으로」는 진입 skill 별 다음 단계를 댄다"  # Ruling: 옛 문장 그대로 — 「)로 간다」 을 다른 테스트가 물지 않는다
+has   "$TE" '진입 skill 이 정한 다음 단계(context-build `### 3.5`)로 간다' "ledger3: trivia-escape 의 「전체 과정으로」는 진입 skill 별 다음 단계를 댄다"  # Ruling: 옛 문장 그대로 — 「)로 간다」 을 다른 테스트가 물지 않는다
 hasnt "$TE" '(`### 4.`)로 간다' "ledger3(부재): trivia-escape 가 context-build 의 3.5 를 건너뛰는 단일 `### 4.` 를 말하지 않는다"
 
 # ── 리뷰 프로필 (AC5 · AC6 · AC7 · AC16b) ──
@@ -53,7 +51,7 @@ for P in "$BP" "$DP"; do
   has   "$P" '네 개씩 여러 번 나눠 묻는다' "§2-3($N): 게이트 질문은 넷씩 여러 번"
   has   "$P" '대체안은 같은 항목 안에 필수다' "보안($N): 대체안 필수 규약이 남는다"
   has   "$P" '└ 천장' "보안($N): 천장 규약이 남는다"
-  has   "$P" 'Law 1·2·3 과 kill switch 는 어떤 모드에서도 안 자른다' "보안($N): 자르지 않는 것 — Law 와 kill switch 줄이 남는다"
+  has   "$P" '모호한 채로 구현에 들어가지 못하게 멈추는 게이트 · 쓰는 쪽과 리뷰하는 쪽의 분리(리뷰어의 읽기 전용 도구 제한 포함) · 결과를 실제로 확인하는 검증 · 배운 것을 그 동작을 내는 자리에 남기는 규칙 · 끄기 스위치는 어떤 모드에서도 안 자른다.' "보안($N): 자르지 않는 것 — 멈추는 게이트 · 쓰기와 리뷰의 분리 · 검증 · 배운 것을 남기는 규칙 · 끄기 스위치가 한 문장에 남는다"
 done
 assert_eq "$(fm_line "$BP" 'fix_anchors:')" 'fix_anchors: ["^0\\.", "^2\\.", "^3\\.", "^4\\.", "^5\\."]' "AC6: brief fix_anchors 가 §0 · §2~§5 다"
 assert_eq "$(fm_line "$BP" 'immutable:')" 'immutable: ["^6\\."]' "AC6: brief §6 immutable 은 그대로다"

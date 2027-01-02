@@ -256,7 +256,8 @@ SENT = " 감시줄 아래에 `[devbrew-switch]` 로 시작하는 줄이 있으�
 def g1(p):
     return ("감시줄 아래에 `[devbrew-switch] 더 듣지 않는다 — " + p + " 전체(` 로 시작하는 줄이나 `[devbrew-switch] 끄기 변수 표를 읽지 못했다` 로 시작하는 줄이 있으면 "
             "그 줄을 보인 뒤 `AskUserQuestion` 으로 계속할지 한 번 묻고, 「계속한다」 를 고를 때만 간다 — 물을 수 없거나 답이 없으면 멈춘다.")
-Q = "끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?"
+Q1 = "끄던 변수가 켜져 있지만 더 듣지 않는다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?"
+Q2 = "켜 둔 끄기 변수가 있는지 확인하지 못했다 — 계속하면 이 skill 이 그대로 돈다(codex · 웹 조사로 내용을 보내거나, 남의 코드를 돌리거나, PR 에 글을 올릴 수 있다). 계속할까?"
 OPT1 = "`계속한다`"
 OPT2 = "`멈춘다`"
 G8 = "(추천을 달지 않는다 — 꺼 두었다고 믿던 일을 다시 돌릴지는 사용자가 고른다)"
@@ -290,8 +291,10 @@ for f, txt in entries:
     if sum(1 for x in sec if g1(plug) in x) == 1 and ln.count(g1(plug)) == 1 and after.startswith(" " + g1(plug)): ok(name + " G1 이 첫 판 문장 뒤 같은 줄에 한 번 있다")
     else: no(name + " G1 이 첫 판 문장 뒤 같은 줄에 정확히 한 번 있지 않다")
     g2 = after.split(g1(plug), 1)[1] if g1(plug) in after else ""
-    if g2 == " 질문 `" + Q + "` · 선택지 " + OPT1 + " · " + OPT2 + ". " + G8: ok(name + " G1 뒤 같은 줄에 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절만 이어진다")
-    else: no(name + " G1 뒤 같은 줄이 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절 그대로가 아니다")
+    want = (" 「더 듣지 않는다」 줄이면 질문 `" + Q1 + "` · 「끄기 변수 표를 읽지 못했다」 줄이면 질문 `" + Q2
+            + "` · 두 질문 모두 선택지 " + OPT1 + " · " + OPT2 + ". " + G8)
+    if g2 == want: ok(name + " G1 뒤 같은 줄에 줄마다 제 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절만 이어진다")
+    else: no(name + " G1 뒤 같은 줄이 줄마다 제 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절 그대로가 아니다")
     if ln.count(G8) == 1 and ln.endswith(G8) and "(권장)" not in ln: ok(name + " 같은 줄 끝에 추천 없음 구절이 한 번 있다")
     else: no(name + " 같은 줄 끝에 추천 없음 구절이 정확히 한 번 있지 않다")
     try: rows = rd(plug)
@@ -356,7 +359,8 @@ for ent in raw:
     except (OSError, UnicodeDecodeError): skipped_decode += 1; continue
     if rd_:
         txt, nsub = re.subn(r"<!-- switches:begin -->.*?<!-- switches:end -->", "", txt, flags=re.S)   # 끄기 변수 표 표지 안은 표가 맡는다(절 C) — 밖 본문만 코퍼스다
-        if nsub != 1: no(f + " 표지 쌍이 %d 개다 — 정확히 한 쌍이어야 표 밖 본문을 가른다" % nsub); continue
+        want_n = 1 if os.path.exists(os.path.join(root, os.path.dirname(f), "switches.md")) else 0   # 끄기 변수 표가 없는 플러그인은 표지도 없다 — README 전체가 코퍼스다
+        if nsub != want_n: no(f + " 표지 쌍이 %d 개다 — %d 쌍이어야 표 밖 본문을 가른다" % (nsub, want_n)); continue
     branches.add("plugins/" + plug.group(1) if plug else ("shared" if sh else ("tools" if tl else ("README 산문" if rd_ else "docs/git-workflow"))))
     corpus.append((f, txt))
 if len(corpus) > 50 and len(ret) >= 24: ok("코퍼스 %d 파일(디코드 못 해 뺀 파일 %d 개) · 은퇴 이름 %d 개(별칭 포함)를 도출했다" % (len(corpus), skipped_decode, len(ret)))

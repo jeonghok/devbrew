@@ -5,7 +5,7 @@ CLI (판결은 stdout 마지막 줄):
   interview_state.py entry --arg <경로|""> --session <sid> [--cwd <dir>]
     rc: 0 · 2 `context-state: REJECT …`(옛 seed 로 부른 것 포함)
   interview_state.py migrate-legacy --session <sid> --topic <kebab> [--seed <경로>] [--date D] [--cwd <dir>]
-    rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음 · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
+    rc: 0 옮김 · 1 옮길 옛 파일 없음 · 2 자리 거부(링크 포함)/대상 이미 있음/작업 트리를 확인하지 못함(옛 파일을 못 찾았거나 `--seed` 가 있을 때) · 3 읽기/쓰기 실패(옛 파일 그대로) 또는 옛 파일 삭제 실패
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import legacy_names  # noqa: E402
 import record_source  # noqa: E402
 from legacy_names import CONTEXT_STATE, INTENT_SEED, kind_matches  # noqa: E402
 from state_path import (  # noqa: E402
-    OUTSIDE_REASONS, SESSION_PATTERN, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
+    OUTSIDE_REASONS, SESSION_PATTERN, find_state_root, frontmatter_scalars, git_tree, inside_root, intent_dirs, interview_state_path,
     physical_cwd_prefix, said_at, shown, state_root, stdout_utf8, worktree_root,
 )
 from gc_common import root_escapes  # noqa: E402
@@ -47,11 +47,21 @@ def seed_rel(seed: str) -> str:
     return os.path.relpath(real, os.path.realpath(str(root)))
 
 
-def legacy_state(sid: str, cwd: str | None) -> Path | None:
+def legacy_state(sid: str, cwd: str | None) -> tuple[Path | None, str | None]:
+    """(옛 진행 기록, 알림 줄). 알림 줄은 못 찾았는데 없다고 할 수 없을 때만 있다 — git 이 답하지 않으면 레포의 맨 위를 몰라
+    부른 폴더에서만 찾는다."""
     if not sid or not SESSION_PATTERN.fullmatch(sid):
-        return None
-    p = state_root(cwd) / sid / LEGACY_NAME
-    return p if p.is_file() else None
+        return None, None
+    root, answered = find_state_root(cwd)
+    p = root / sid / LEGACY_NAME
+    leg = p if p.is_file() else None
+    if leg or answered:
+        return leg, None
+    _top, kind, said = git_tree(cwd)
+    if kind == "not_repo":
+        return None, None
+    return None, "[spec-distill] 작업 트리를 확인하지 못해 옛 진행 기록이 있는지 확인하지 못했다 — {0}".format(
+        said or "git 이 처음 물었을 때 답하지 못했다(다시 물었을 때는 답했다)")
 
 
 def sibling_reason(state, root) -> str | None:
@@ -135,14 +145,17 @@ def reject(arg: str, why: str) -> int:
     return 2
 
 
-def refuse_seed(arg: str, cwd: str | None) -> int:
+def refuse_seed(arg: str, cwd: str | None, unchecked: str | None = None) -> int:
     """옛 seed 로 부른 진입 — 시작하지 않고, 그 seed 로 시작한 끝나지 않은 상태 파일을 `candidate:` 로 알린다. 쓰는 것은 없다.
     작업 트리를 확인하지 못했거나 seed 가 링크 · 지금 작업 트리 밖이면 후보를 찾지 않는다. 다른 작업 트리의 seed 면 그 트리에서
-    부르라고 하고, 어느 작업 트리에도 없는 seed 면 가리킬 트리가 없으므로 정해진 글자 그대로다."""
+    부르라고 하고, 어느 작업 트리에도 없는 seed 면 가리킬 트리가 없으므로 정해진 글자 그대로다.
+    unchecked 는 `legacy_state` 의 알림 줄이다 — 작업 트리를 확인하지 못했으면 아래 줄이 같은 말을 하므로 내지 않는다."""
     cwd = cwd or os.getcwd()
     folder = os.path.dirname(physical_cwd_prefix(os.path.abspath(os.path.join(cwd, arg)), cwd))
     how = "그 상태 파일의 경로로 부른다"
     said = unchecked_tree_reason(arg, cwd)
+    if unchecked and not said:
+        print(unchecked, file=sys.stderr)
     if said:
         print("[spec-distill] 작업 트리를 확인하지 못해 후보를 찾지 않았다 — {0}".format(said), file=sys.stderr)
     elif foreign_tree_reason(arg, cwd):
@@ -230,7 +243,7 @@ def cmd_entry(a) -> int:
             return reject(arg, "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
         print("context-state: RESUME {0}".format(shown(abs_arg)))
         return 0
-    leg = legacy_state(a.session, a.cwd)
+    leg, unchecked = legacy_state(a.session, a.cwd)
     if leg is not None:
         print("context-state: LEGACY {0}".format(shown(leg)))
         return 0
@@ -238,6 +251,8 @@ def cmd_entry(a) -> int:
         said = unchecked_tree_reason(arg, a.cwd)
         if said:
             return reject(arg, "작업 트리를 확인하지 못했다 — {0}".format(said))
+        if unchecked:   # 옛 기록을 찾을 때의 git 부름만 실패했다
+            print(unchecked, file=sys.stderr)
         rel, why = tree_rel(arg, a.cwd)
         if rel is None:
             return reject(arg, "기록 파일이 링크이거나 작업 트리 밖이다 — {0}".format(why))
@@ -262,25 +277,43 @@ def cmd_entry(a) -> int:
         print("context-state: NEW")
         return 0
     if arg and kind_matches((frontmatter_scalars(arg) or {}).get("type"), INTENT_SEED):
-        return refuse_seed(arg, a.cwd)
+        return refuse_seed(arg, a.cwd, unchecked)
     if arg and os.path.isfile(arg) and frontmatter_scalars(arg) is None:
         # 머리를 읽지 못했다(권한 · UTF-8 아님) — 기록 · seed 가 아니라고 확인한 것이 아니다. 판결은 그대로 두고 사실을 알린다.
         print("[spec-distill] 진입 인자의 머리를 읽지 못했다(권한이 없거나 UTF-8 이 아니다) — 기록 · seed 인지 확인하지 못했다: {0}".format(arg),
               file=sys.stderr)
+    if unchecked:
+        print(unchecked, file=sys.stderr)
     print("context-state: NEW")
     return 0
 
 
+def migrate_refusal(seed: str, cwd: str | None) -> str | None:
+    """`unchecked_tree_reason` 과 같다. 다만 seed 의 폴더가 없으면 지금(cwd) 폴더만 본다 — 없는 폴더에 git 이 들어가지 못한 것은 거부가 아니다."""
+    cwd = cwd or os.getcwd()
+    try:
+        os.stat(os.path.dirname(os.path.abspath(os.path.join(cwd, seed))))
+    except (FileNotFoundError, NotADirectoryError):
+        return git_tree(cwd)[2] or None
+    except OSError:
+        pass   # 폴더가 있는지 모른다(권한 · 자기를 가리키는 링크) — 아래에서 git 이 들어가지 못한 까닭을 낸다
+    return unchecked_tree_reason(seed, cwd)
+
+
 def cmd_migrate(a) -> int:
-    leg = legacy_state(a.session, a.cwd)
+    leg, unchecked = legacy_state(a.session, a.cwd)
     if leg is None:
-        print("[spec-distill] 옮길 옛 진행 기록이 없다", file=sys.stderr)
-        return 1
+        print(unchecked or "[spec-distill] 옮길 옛 진행 기록이 없다", file=sys.stderr)
+        return 2 if unchecked else 1
     root = state_root(a.cwd)
     if (leg.is_symlink() or root_escapes(root, "spec-distill")
             or inside_root(leg, root.parent.parent)):
         print("[spec-distill] 옛 진행 기록이 링크이거나 상태 루트가 링크를 거친다 — 옮기지 않는다: {0}".format(leg),
               file=sys.stderr)
+        return 2
+    said = migrate_refusal(a.seed, a.cwd) if a.seed else None
+    if said:   # `seed:` 에 적을 상대 경로를 정하지 못한다 — 틀린 경로를 적고 옛 기록을 지우면 되돌릴 수 없다
+        print("[spec-distill] 작업 트리를 확인하지 못해 옮기지 않았다 — {0}".format(said), file=sys.stderr)
         return 2
     path, msgs = interview_state_path(a.topic, a.date, a.cwd)
     for m in msgs:
