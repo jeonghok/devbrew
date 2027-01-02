@@ -1,9 +1,9 @@
 # E7 발견 처분표 — 지휘 문서와 스크립트
 
-기준은 2026-12-25 의 `main`(`e42e27c1c`)이다. 2026-12-24 에 `3376aaa88` 에서 모든 행을 다시 대조했고, 그 뒤 머지된 #524 · #525 · #527 · #531 · #532 와 겹치는 행을 다시 열어 자리와 처분을 맞췄다. 설계는 `docs/superpowers/specs/2026-12-24-conducting-cleanup-design.md` 다. 조사 발견 214건에 재확인 때 더한 여섯(새-1 · 새-2 · E7-RUL · E7-E1A · E7-E1B · E7-P23)과 설계 리뷰 때 더한 하나(E7-PI), E6 이 #583 에서 넘긴 하나(26-RC27)를 보탠 222건이고, 뿌리가 같은 발견은 한 행에 묶었다. 경로 앞의 `SD/` 는 `plugins/spec-distill/` 다.
+기준은 2026-12-25 의 `main`(`e42e27c1c`)이다. 2026-12-24 에 `3376aaa88` 에서 모든 행을 다시 대조했고, 그 뒤 머지된 #524 · #525 · #527 · #531 · #532 와 겹치는 행을 다시 열어 자리와 처분을 맞췄다. 설계는 `docs/superpowers/specs/2026-12-24-conducting-cleanup-design.md` 다. 조사 발견 214건에 재확인 때 더한 여섯(새-1 · 새-2 · E7-RUL · E7-E1A · E7-E1B · E7-P23)과 설계 리뷰 때 더한 하나(E7-PI), E6 이 #583 에서 넘긴 하나(26-RC27), 뒤 묶음에서 더한 서른다섯(「아」 절)을 보탠 257건이고, 뿌리가 같은 발견은 한 행에 묶었다. 경로 앞의 `SD/` 는 `plugins/spec-distill/` 다.
 
-- 처분: 고침 127 · 지움 33 · 닫음 58 · 넘김 4. 넘김은 끝난 것이 아니다. 받는 로드맵에서 고침 · 지움 · 이유를 적고 닫음 가운데 하나로 끝날 때까지 E9 의 집계에서 「미완료」 로 따로 센다(사용자 2026-12-25).
-- PR 마다: PR 1 에서 13 · PR 2 에서 147. PR 2 는 앞부분(버그) 30 와 뒷부분(글과 정리) 117(고침 84 · 지움 33)이다. 54-RC4 의 아홉 행은 수로는 PR 1 에 한 번 셌다. E7-PI 는 두 PR 에서 했고 수로는 PR 1 에 한 번 셌다.
+- 처분: 고침 158 · 지움 33 · 닫음 62 · 넘김 4. 넘김은 끝난 것이 아니다. 받는 로드맵에서 고침 · 지움 · 이유를 적고 닫음 가운데 하나로 끝날 때까지 E9 의 집계에서 「미완료」 로 따로 센다(사용자 2026-12-25).
+- PR 마다: PR 1 에서 13 · PR 2 에서 178. PR 2 는 앞부분(버그) 30 과 뒷부분(글과 정리) 117(고침 84 · 지움 33), 뒤 묶음에서 더한 31 이다. 54-RC4 의 아홉 행은 수로는 PR 1 에 한 번 셌다. E7-PI 는 두 PR 에서 했고 수로는 PR 1 에 한 번 셌다.
 - 2026-12-24 에 다시 대조했을 때 220건 가운데 209건이 전부나 일부 남아 있었고, 9건은 이미 고쳐졌고, 2건은 확인하지 못했다. 남은 것 가운데 42건은 돌려 보고 167건은 그 자리에서 읽었다.
 - PR 2 는 앞 묶음(계획 Task 1 – 13 · 25)과 뒤 묶음(Task 14 – 24)으로 나눠 낸다. 「끝난 자리」 가 있는 행이 앞 묶음에서 한 것이고, 「(일부)」 가 붙은 행은 남은 자리를 뒤 묶음에서 한다. 「PR 2 앞부분」 · 「PR 2 뒷부분」 만 적힌 행은 뒤 묶음에서 한다. 이 두 낱말은 버그인지 글과 정리인지를 가른 것이고 묶음의 이름이 아니다.
 - 고치기 직전에 자리를 다시 본다. PR 2 의 줄 번호는 그 파일을 고치는 열린 PR 들이 머지된 뒤 한꺼번에 다시 맞춘다. 처분이 달라지면 이 표를 같은 PR 에서 고친다.
@@ -219,6 +219,37 @@
 | 54-RC3 | R5 가 받기로 한 행의 받는 곳이 바뀌었다 | docs/superpowers/specs/2026-11-19-conductor-state-branch-design.md:548 | 닫음 | 지휘 맥락 경제 로드맵의 R5 범위와 재분해 기록(323행)이 「작은 수리는 정비 E7 이 받는다」 고 적는다. 끝난 결정 줄은 고치지 않는다. PR 1 이 고친 행은 그 표에서 PR 번호를 적는다 | 닫음 |
 | 54-RC7 | 받는 곳이 R5 인 여덟 행은 할 일이 없다 | docs/superpowers/specs/2026-11-14-team-file-contract-design.md:663 · 714 · 717 · 2026-11-19-conductor-state-branch-design.md:423 · 424 · 431 · 432 · token-baseline.md:350 | 닫음 | 여섯 행은 이유 칸에 「만들지 않기로 한 것으로 적는다」 가 이미 있다. R5 가 그 번호를 「하지 않기로 한 것」 으로 적는다고 로드맵에 있다. 431행은 `CLAUDE.md` 에 그 절이 없어져 대상이 없다 | 닫음 |
 | 54-RC8 | 옛 인터뷰 기록을 옮기는 일이 어느 표에도 없다 | docs/superpowers/specs/2026-11-20-front-stage-restructure-design.md:445 | 넘김 | 옛 기록을 옮기는 일은 지휘 맥락 경제 R5 의 몫이다. 받은 자리는 그 로드맵(`docs/superpowers/roadmaps/2026-11-14-conductor-context-economy-brief/roadmap.md`)의 R5 「범위」 줄이다(PR #549) | 넘김 — 지휘 맥락 경제 R5 — PR #549 |
+
+## 아. 뒤 묶음에서 더한 행
+
+E9 의 확인(번호 `E9-`) · 그 확인이 찾은 미룬 일(`M`) · E6 이 둘째 PR(#593)에서 넘긴 것(`E6-`) · 열린 이슈 #492 의 실측 · 리눅스에서만 나는 테스트 실패다. E6 이 넘긴 것은 #584 를 합친 코드를 읽어 원인이 남은 것을 봤고, 고치기 전에 다시 재현한다. 재현되지 않으면 까닭을 적고 닫음으로 바꾼다.
+
+| 번호 | 발견 | 자리 | 처분 | 고치는 법이나 이유 | 어느 PR |
+|---|---|---|---|---|---|
+| 26-RC32(E9-3) | `epic-conductor` 의 진입 글에만 「정책 설정과는 무관하다」 가 없다 | SD/skills/epic-conductor/SKILL.md:31 | 고침 | 다른 진입 skill 과 같은 구절을 넣는다. **끝난 자리** — `aa9aedb93` | PR 2 뒤 묶음 |
+| E9-36 | 기준 사본이 실패 목록만 돌았다고 단정한다 | SD/scripts/merge_check.py | 고침 | 「실패 목록을 건네 돌렸다」 로 바꾼다. **끝난 자리** — `aa9aedb93` | PR 2 뒤 묶음 |
+| E9-37 | 기본 브랜치를 묻는 두 자리에 `--check-remote` 가 없다 | SD/references/single-roadmap.md:92 · SD/references/redecompose.md:28 | 고침 | Task 21 에서 붙인다 | PR 2 뒤 묶음 |
+| M-66 | 읽지 못한 `pending.md` 를 남은 대기 줄 0 으로 센다 | SD/scripts/conductor_status.py `leftovers` | 고침 | 읽지 못하면 세지 못했다고 한다(Task 27). **끝난 자리** — `b56c0e732` | PR 2 뒤 묶음 |
+| M-67 | 읽지 못한 규칙 사본을 「없음」 으로 본다 | SD/scripts/leader_seat.py `_rules_state` | 닫음 | 레포의 git 개체가 깨졌을 때만 난다. 보통 쓰임에서 난 적이 없다 | 닫음 |
+| M-68 | `https://evil.org#@github.com/o/r` 를 github.com 의 레포로 읽는다 | SD/scripts/gh_repo.py · plugins/quality-gates/scripts/gh-repo.sh | 고침 | 첫 `/` 앞에 `#` 이나 `?` 가 있으면 읽지 않는다(Task 26). **끝난 자리** — `3ba95a705`. 리뷰가 댄 `ssh://` 주소의 `%2f` 는 확인한 뒤에 정한다 | PR 2 뒤 묶음 |
+| M-69 | 설명 글의 경로 때문에 두 스크립트가 글자 검사의 대상에서 빠졌다 | SD/tests/test_repo_literals.sh | 고침 | `roadmap_render.py` 의 설명 글은 이미 고쳐져 있다(`b5fb36b32`). `check_bundle_coverage.py` 의 설명 글을 고치고 둘을 대상에 넣는 일은 Task 18 이 한다 | PR 2 뒤 묶음 |
+| M2 · M4 | `drop` 에서 실패가 둘 겹쳤을 때의 말이 모자라다 | SD/scripts/conductor_ledger.py `drop` | 닫음 | 실패 둘이 한꺼번에 나야 보인다. 올리지 못한 것은 다음 `sync` 가 다시 올린다 | 닫음 |
+| E6-1 · E9-38 | git 이 거부한 까닭을 「레포 안이 아니다」 라고 한다 | SD/scripts/conductor_ledger.py `top` · roadmap_status.py `toplevel` · `main` · job_results.py · team_rules.py · merge_check.py · control_plane.py · merged_pr_range.py | 고침 | git 이 낸 사유를 붙인다(Task 16) | PR 2 뒤 묶음 |
+| E6-2 · E6-3 · E6-5 | git 이 읽지 못한 설계문서를 말없이 빼거나 「없다」 고 한다. 새 형식에도 같은 꼴이 있다 | SD/scripts/roadmap_status.py `find_specs` · `absent` · team_status.py · user_words.py | 고침 | 없다고 확인되지 않으면 「검사 불가」 의 사유로 낸다(Task 29) | PR 2 뒤 묶음 |
+| E6-6 · E6-12 | `git grep` 이 일부 문서를 읽지 못해도 성공으로 친다. 색을 늘 켠 설정에서는 문서를 찾지 못한다 | SD/scripts/roadmap_status.py `grep_files` · spec_review_bundle.py | 고침 | 표준 오류의 실패를 사유로 내고 색을 끄고 부른다(Task 29) | PR 2 뒤 묶음 |
+| E6-8 · E6-13 | 뒤 계획을 찾을 때 읽지 못한 로드맵 사본과 커밋을 없는 것으로 친다 | SD/scripts/roadmap_status.py `extra_branches` · `judge` | 고침 | 에픽의 단계는 두고 「검사 불가」 의 사유로 낸다(Task 29) | PR 2 뒤 묶음 |
+| E6-16 · E6-18 · E6-20 | 사용자의 git 설정(서명 보기 · 브랜치 숨김)과 `GIT_TRACE` 가 결과에 섞인다 | SD/scripts/roadmap_status.py 와 `git log` 를 부르는 스크립트 | 고침 | 그 설정을 끄고 부른다(Task 29) | PR 2 뒤 묶음 |
+| E6-17 | 통합 리뷰 자료가 읽기 실패를 「설계문서 없음」 이라고 한다 | SD/scripts/review_intents.py `build` | 고침 | 상태 계산이 낸 사유를 자료와 경고에 적는다(Task 29) | PR 2 뒤 묶음 |
+| E6-21 | 조상인지 확인하지 못했을 때도 브랜치가 「남아 있다」 고 한다 | SD/scripts/spec_review_bundle.py | 고침 | 확인하지 못한 까닭을 댄다(Task 29) | PR 2 뒤 묶음 |
+| E6-4 · E6-14 · E6-19 | 브랜치가 여럿인 이웃 에픽은 한 브랜치의 결정만 읽는다 | SD/scripts/spec_review_bundle.py · roadmap_status.py | 고침 | 어디까지 읽을지 사용자에게 물었다(2027-01-02). 답에 따라 고치거나 한계로 적는다 | PR 2 뒤 묶음 |
+| E6-7 | 이웃 브랜치가 머지된 뒤 더한 결정이 말없이 빠진다 | SD/scripts/roadmap_status.py `merged_by_tips` | 고침 | 같은 물음 | PR 2 뒤 묶음 |
+| E6-15 | 작업 폴더의 로드맵이 기본 브랜치보다 뒤처지면 이웃의 뒤 설계문서가 빠진다 | SD/scripts/spec_review_bundle.py `neighbors` | 고침 | 같은 물음 | PR 2 뒤 묶음 |
+| E6-11 | 머리말이 닫히지 않은 설계문서를 말없이 세지 않는다 | SD/scripts/roadmap_status.py `find_specs` | 고침 | 같은 물음 | PR 2 뒤 묶음 |
+| E6-9 · E6-10 | 깨진 로드맵 사본과 권한이 막힌 참조를 가르지 못한다 | SD/scripts/roadmap_status.py | 고침 | 같은 물음 | PR 2 뒤 묶음 |
+| #492-통지 | 받는 세션의 권한 방식이 다를 때 보낸 글이 어떻게 되는지가 실측과 다르다 | SD/references/conducting.md 의 「받음」 · 「hc 로 다시 넣기」 칸 | 고침 | 실측(`docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E1-measurements.md`)에 맞춘다(Task 30) | PR 2 뒤 묶음 |
+| 리눅스-1 | 한글이 있는지를 grep 의 글자 범위로 재어 리눅스에서 실패한다 | shared/tests/test_docreview_state.sh | 고침 | 파이썬으로 잰다. 재는 것은 그대로다(Task 28). **끝난 자리** — `91551b741` | PR 2 뒤 묶음 |
+| 리눅스-2 | 부분 클론 테스트가 git 판에 따라 다른 종료 코드를 글자로 기대한다 | SD/tests/test_spec_review_bundle.sh:520 | 고침 | 기대값을 넓혀야 해서 사용자에게 물었다(2027-01-02) | PR 2 뒤 묶음 |
+| 리눅스-3 | codex 창 정리 테스트가 시각의 간격에 기대어 실패한다 | shared/tests/test_codex_review.py | 닫음 | PR #610 이 고쳤다 | 닫음 |
 
 ## 사. PR 1 의 시험 고침
 
