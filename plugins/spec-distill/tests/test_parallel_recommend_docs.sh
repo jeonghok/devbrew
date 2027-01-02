@@ -159,7 +159,7 @@ assert_contains "$(cat "$ON")" '· `human_gate` · `state_branch` · `model_top`
 assert_contains "$(cat "$ON")" '· `handbook_budget` · `walk_table` · `human_gate` ·' "온톨로지: 키"
 assert_not_contains "$(cat "$ON")" '닫힌 집합 아홉' "온톨로지: 아홉 없음"
 assert_not_contains "$(cat "$ON")" '닫힌 집합 열다섯' "온톨로지: 열다섯 없음"
-AGDESC="$(awk 'NR>1&&/^tools:/{exit} NR>1' "$AG" | tr '\n' ' ' | tr -s ' ')"
+AGDESC="$(awk 'NR>1&&/^color:/{exit} NR>1' "$AG" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$AGDESC" 'the full design docs of epics that progressed together (intents)' "프로필 description: 입력"
 assert_contains "$AGDESC" 'checks this PR against their design intent' "프로필 description: 일"
 assert_eq "$(awk '$0=="    var: INTENTS"{getline; print; exit}' "$AG")" "    kind: artifact" "intents 칸 kind: artifact"

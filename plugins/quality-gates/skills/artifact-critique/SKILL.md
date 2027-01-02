@@ -119,8 +119,8 @@ python3 "$QG/scripts/check_deps.py" entry --plugin-root "$QG" --need python,git
 **보안 컨트롤** — 아래 스위치는 취향 설정이 아니다; 약화하는 PR은 보안 리뷰 대상이다.
 
 - `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` — codex 만 부르지 않는다(`codex_review.py start` 가 읽는다). 등급 모듈로 모델을 고르는(센 바닥) 비평자만으로 비평한다.
-- `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` — codex 의 웹 검색만 끈다. `codex_review.py` 가 읽는다.
-- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` — codex 의 첫 글이 바뀐다. 테스트와 재현 코드를 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행은 막지 못한다.
+- `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` — codex 의 웹 검색과 이 플러그인 agent 의 웹 사용을 끈다. codex 쪽은 `codex_review.py` 가 읽고, agent 는 스스로 본다.
+- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` — codex 의 첫 글이 바뀐다. 테스트와 재현 코드를 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행은 막지 못한다. 이 플러그인 agent 는 돌리기 전에 이 변수를 스스로 본다 — 이것도 글로만 지켜진다.
 
 ## 진입 게이트 (파일 손대기 전)
 
@@ -258,7 +258,7 @@ qg 세션 폴더 아래 이 skill 몫 폴더(`artifact-critique/`)에 쓴다 —
 몇 번째 라운드인지(`<N>`), 대상, 비평자 <k>명(기본 1명), codex 를 부르는지와 안 부르면 그 사유, 반박자 1명.
 `STARTED` 면 부른 것이고, 아니면 사유는 2 의 판결 줄에 있다.
 
-**1. critic** — `artifact-critic` 을 비평자 `<k>` 명(E3 에서 정한 수, 기본 1)만큼 나란히 디스패치(read-only). 각
+**1. critic** — `artifact-critic` 을 비평자 `<k>` 명(E3 에서 정한 수, 기본 1)만큼 나란히 디스패치. 각
    프롬프트에 frozen `project_dir` + 그 대상의 E2c 인가 `canonical` 경로(raw `<path>` 아님)
    스레딩. i 번째 비평자의 `findings:` YAML만 펜스 줄과 블록 밖 글 없이 `$AC/critic-<i>-t<T>-r<R>.yaml` 에 저장(i = 1..`<k>`, `$AC` 는 0 이 낸 폴더,
    `R` 은 라운드 번호).
@@ -337,12 +337,12 @@ codex 의 지적을 쓰지 못하는 경우는 셋이다. 앞의 둘은 서로 �
 부르지 않고 4 의 합성도 돌리지 않는다 — 출력을 보이고 4 의 판정 실패 질문으로 간다. 그때 질문에서 알리는 사유는
 `findings_load` 이고 `adversarial_slot` 의 값은 알리지 않는다(병합 단계가 실패했다).
 
-**3. adversarial** — `artifact-adversarial`(반박자) 디스패치(read-only). 2.5 의 끝 값 사본 경로
+**3. adversarial** — `artifact-adversarial`(반박자) 디스패치. 2.5 의 끝 값 사본 경로
    (`MERGED_FINDINGS_FILE` = `$AC/merged-t<T>-r<R>-slot.txt`)를 칸에 꼭 싣는다 — 내용을 싣지 않는다. 반박자는 그 파일을
    끝까지 읽고 끝 값을 응답 맨 앞에 적은 뒤 `## Output` 의 verdict를 낸다(`finding_key`=각 finding의 `dedup_key`). 파일을 읽지
    못한 반박자는 `QG_INPUT_UNREADABLE: <읽지 못한 경로>` 한 줄만 답한다.
-   `project_dir` + E2c 가 인가한 `canonical`(raw `<path>` 아님)을 스레딩한다. adversarial 은 egress 도구가 없다(`tools: Read, Grep, Glob`)
-   — 그래도 산출물을 read 하므로 E2c 가 인가한 그 경로로 읽게 critic · codex 와 같은 canonical 을 넘긴다.
+   `project_dir` + E2c 가 인가한 `canonical`(raw `<path>` 아님)을 스레딩한다. adversarial 도
+   산출물을 read 하므로 E2c 가 인가한 그 경로로 읽게 critic · codex 와 같은 canonical 을 넘긴다.
 
 ```bash
 QG="${CLAUDE_PLUGIN_ROOT}"; [ -n "$QG" ] || { echo "[quality-gates] 플러그인 루트 미해석 — SKILL.md 가 플러그인 절대 경로를 보여 줬다면 이 펜스의 루트 변수를 그 값으로 바꿔 다시 실행하고, 보여 준 적이 없으면 경로를 추측하지 말고(cwd 포함) 멈춰 보고하라" >&2; exit 1; }

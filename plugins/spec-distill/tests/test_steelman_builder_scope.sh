@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# V4/AC6 — steelman-builder is read-only (frontmatter tool scoping) + web-capable.
+# V4 — steelman-builder: model 키 없음 + verbatim 출력 계약.
 set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -18,30 +18,6 @@ MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"
 grep -qE "$MODEL_KEY" <<<"$fm" \
   && no "frontmatter 에 model 키가 있다 — 하니스가 티어를 정한다" \
   || ok "frontmatter 에 model 키 없음 (tier-unpinned)"
-
-# v0.21.0: allowedTools(죽은 필드) + disallowedTools → tools: allowlist.
-# census 가 가설을 확증했다: 업무에 WebSearch×2 · WebFetch×2 실사용.
-grep -qE '^tools: Read, Grep, Glob, WebSearch, WebFetch$' <<<"$fm" \
-  && ok "tools: 가 census 도출 목록과 일치" \
-  || no "tools: 가 census 도출 목록과 다름"
-
-grep -qE '^(allowedTools|disallowedTools):' <<<"$fm" \
-  && no "죽은 allowedTools / denylist 잔존" \
-  || ok "allowedTools · disallowedTools 없음"
-
-# AC6(구): 쓰기 도구가 물리적으로 부재 — 이제 denylist 열거가 아니라 allowlist 부재로.
-for tool in Write Edit MultiEdit NotebookEdit Bash Agent Monitor; do
-  grep -qE "^tools:.*(^|,)[[:space:]]*${tool}[[:space:]]*(,|$)" <<<"$fm" \
-    && no "AC6: tools: 에 $tool 이 있다" \
-    || ok "AC6: tools: 에 $tool 없음"
-done
-
-# web 연구 표면은 census 근거로 유지 — 조용한 열화 방지.
-for tool in WebSearch WebFetch; do
-  grep -qE "^tools:.*${tool}" <<<"$fm" \
-    && ok "tools: 에 $tool 유지" \
-    || no "tools: 에서 $tool 이 사라졌다 — steelman 근거 수집 불가"
-done
 
 # name + verbatim-output contract present
 grep -q '^name: steelman-builder$' <<<"$fm" \

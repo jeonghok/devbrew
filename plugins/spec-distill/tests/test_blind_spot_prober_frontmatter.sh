@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AC6 — blind-spot-prober 도구 표면(읽기 전용) + Output 스키마 존재.
+# AC6 — blind-spot-prober frontmatter + Output 스키마 존재.
 set -u -o pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 AGENT="$REPO_ROOT/plugins/spec-distill/agents/blind-spot-prober.md"
@@ -17,14 +17,6 @@ grep -qE "$MODEL_KEY" <<<"$FM" \
 
 grep -qE '^name: blind-spot-prober$' <<<"$FM" \
   && ok "name: blind-spot-prober" || no "name이 blind-spot-prober 아님"
-
-# web 근거가 필요하므로 WebSearch/WebFetch 보유 (steelman-builder와 동형), 쓰기는 부재.
-grep -qE '^tools: Read, Grep, Glob, WebSearch, WebFetch$' <<<"$FM" \
-  && ok "tools: Read, Grep, Glob, WebSearch, WebFetch" \
-  || no "tools: 가 read-only+web 목록과 다름"
-
-grep -qE '^(allowedTools|disallowedTools):' <<<"$FM" \
-  && no "죽은 allowedTools / denylist 잔존" || ok "denylist 없음"
 
 # AC6: Output 스키마 키
 grep -q 'hidden_assumptions' "$AGENT" \
