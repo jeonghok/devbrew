@@ -209,7 +209,12 @@ case_route_and_anchor_non_utf8_locale() {
     if [ "$p $f $s" = "0 0 0" ]; then ok "로캘 ${L}: prepare-recritic · finalize · snapshot 이 rc 0 이다"
     else no "로캘 ${L}: prepare-recritic · finalize · snapshot 의 rc 가 ${p} · ${f} · ${s} 다 — $(tr '\n' ' ' <"$w/err")"; fi
     if [ "$L" = en_US.UTF-8 ]; then
-      for p in prep fin snap; do assert_file_grep "$w/$L.$p" '[가-힣]' "로캘: UTF-8 로캘의 ${p} 출력에 한글이 있다"; done
+      # 리눅스의 grep 은 [가-힣] 범위를 「Invalid collation character」 로 거부하기도 해서 파이썬으로 본다.
+      for p in prep fin snap; do
+        if python3 -I -c 'import re, sys
+sys.exit(not re.search("[\uac00-\ud7a3]", open(sys.argv[1], encoding="utf-8").read()))' "$w/$L.$p"; then ok "로캘: UTF-8 로캘의 ${p} 출력에 한글이 있다"
+        else no "로캘: UTF-8 로캘의 ${p} 출력에 한글이 없거나 읽지 못했다"; fi
+      done
       continue
     fi
     for p in prep fin snap; do

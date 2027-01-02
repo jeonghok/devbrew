@@ -506,7 +506,7 @@ g branch -q r8-open "$(g commit-tree "feature/r8b^{tree}" -p origin/main -m "mai
 cell "뒤 계획이 머지 커밋으로 들어가고 브랜치가 남음 · 작업 트리가 뒤처짐" "$clean" 2
 g update-ref refs/remotes/origin/main "$main8"; g branch -q -D r8-open feature/r8b
 # 객체를 치우지 않은 부분 클론 — 다른 브랜치의 문서는 아직 받지 않았고 스크립트는 받아 오지 않는다. 묶음을 언급하는 문서는
-# 체크아웃한 브랜치에도 같은 내용으로 있어 받아진다 — 그래야 git grep 이 종료 코드 0 으로 끝난다
+# 체크아웃한 브랜치에도 같은 내용으로 있어 받아진다 — 그래야 git grep 이 종료 코드 0 으로 끝난다(git 2.54. 2.43 은 128 이라 숫자는 견주지 않는다)
 nb_block R42 없음 없음 | cell_map 42
 g show "feature/r42:$SD/r42-note.md" > "$W/$SD/r42-note.md" && g add -- "$SD/r42-note.md" && g commit -qm "r42 를 언급하는 문서"
 g config uploadpack.allowFilter true
@@ -517,7 +517,7 @@ assert_contains "$missing" "?$(g rev-parse "feature/r42:$SD/r42-1.md")" "양성 
 assert_not_contains "$missing" "?$(g rev-parse "feature/r42:$SD/r42-note.md")" "양성 대조: 부분 클론에 묶음을 언급하는 문서의 객체는 있다"
 partial() { nbr="$(cd "$T" && python3 "$SRB" neighbors --bundle docs/rmcell/R3.md --root "$T/partial")"; }
 partial
-assert_contains "$(nbr_head)" "${uncounted}R42 git 읽기 실패 — git grep 실패(rc 0)" "부분 클론: 받지 않은 이웃의 설계문서를 없다고 하지 않는다"
+assert_contains "$(nbr_head)" "${uncounted}R42 git 읽기 실패 — git grep 실패(rc " "부분 클론: 받지 않은 이웃의 설계문서를 없다고 하지 않는다"
 nb_block R1 없음 없음 | cell_map 1; cp "$W/docs/rmcell/"* "$T/partial/docs/rmcell/"
 partial
 assert_grep "$nbr" '^  의존: R1 이웃 R1 — 머지됨 · ' "양성 대조: 부분 클론에서는 뒤 계획의 브랜치를 찾지 못한다"
