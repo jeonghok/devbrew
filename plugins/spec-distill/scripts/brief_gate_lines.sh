@@ -2,7 +2,8 @@
 # brief_gate_lines.sh <PAYLOAD 절대경로> — 끊긴 마무리를 이을 때, 끝 질문에 실을 리뷰의 줄을 리뷰 기록에서 다시 낸다.
 # 리뷰 표지를 잡고(이미 이 세션 것이면 그대로) 게이트 전문 파일을 다시 쓴 뒤 결과 글 · 「전문:」 줄 · brief 리뷰 경고의 짧은 줄을 차례로 낸다.
 # 표지는 풀지 않는다 — 뒤이어 도는 brief_advice.sh list 가 푼다.
-# 다른 세션의 표지이거나 원장이 없거나 세션 번호를 모르거나 읽을 경로가 링크를 거치면 아무것도 쓰지 않고 그 사실을 한 줄로 내고 3 으로 끝난다. 결과 글을 내지 못하면 엔진의 종료 코드로, 인자가 틀리면 2 로 끝난다.
+# 다른 세션의 표지이거나 원장이 없거나 세션 번호를 모르거나 원장 · brief · audit · 상태 파일의 경로가 링크를 거치면 아무것도 쓰지 않고 그 사실을 한 줄로 내고 3 으로 끝난다.
+# 경고를 모은 파일이 링크이거나 보통 파일이 아니면 읽지 않고, 그 사실을 한 줄 싣고 계속한다. 결과 글을 내지 못하면 엔진의 종료 코드로, 인자가 틀리면 2 로 끝난다.
 set -u
 # bash 3.2 는 EUC-KR 로캘에서 한글이 든 줄을 읽지 못할 때가 있다(글자 배열에 달렸다). 이 셸만 C 로 읽고, 부르는 명령에는 받은 로캘을 그대로 넘긴다.
 lc="${LC_ALL:-}"; export -n LC_ALL; LC_ALL=C
@@ -28,13 +29,14 @@ m_rc=0; m_out="$(python3 "$SD/scripts/ledger_marker.py" acquire --dir "$STATE_DI
 [ "$m_rc" -ne 3 ] || stop "이 원장의 표지가 다른 세션 것이다(${m_out})."
 [ "$m_rc" -eq 0 ] || stop "리뷰 표지를 잡지 못했다(rc ${m_rc}, 위 사유)."
 g_out="$(python3 "$SD/scripts/ledger_marker.py" check --dir "$STATE_DIR" --session "$harness_sid" 2>&1)" || { printf '%s\n' "$g_out"; case "$g_out" in *"표지 없음"*) echo "[spec-distill] 원장 쓰기를 멈췄다 — 이 문서의 리뷰 표지가 없다(끝맺음 펜스가 풀었다). 원장 열기 펜스(ledger-open)를 먼저 다시 돌려라.";; *"다른 세션"*) echo "[spec-distill] 원장 쓰기를 멈췄다 — 이 문서의 리뷰 표지가 이 세션 것이 아니다(위 사유). 이어 가려면 원장 열기의 표지 질문에서 「이어 씀」을 고른다.";; *) echo "[spec-distill] 원장 쓰기를 멈췄다 — 리뷰 표지를 확인하지 못했다(위 사유). 원장 열기 펜스(ledger-open)를 먼저 다시 돌려라.";; esac; exit 3; }
-# 기록하지 못한 경고를 모은 파일은 링크를 따라가지 않고 보통 파일일 때만 읽는다. 이 자리에 쓸 수 없던 리뷰는 임시 폴더의 파일에 모았으므로 그때는 그것을 읽는다.
+# 기록하지 못한 경고를 모은 파일은 링크를 따라가지 않고 보통 파일일 때만 읽는다. 원장 쪽을 읽지 못하면 이 세션이 임시 폴더에 모은 파일을 대신 읽는다. 임시 폴더의 파일은 이름이 쓴 세션의 번호라, 다른 세션이 모은 것은 찾지 못한다.
 FALLBACK="$STATE_DIR/brief-degrade-fallback.txt"
 odd=""; not_plain() { [ -L "$1" ] || { [ -e "$1" ] && [ ! -f "$1" ]; }; }
 if not_plain "$FALLBACK"; then
   odd="기록하지 못한 경고를 모은 파일이 링크이거나 보통 파일이 아니라 읽지 않았다 — ${FALLBACK}"
   FALLBACK="${TMPDIR:-/tmp}/brief-degrade-fallback.${harness_sid}.txt"
   ! not_plain "$FALLBACK" || { odd="${odd} · ${FALLBACK}"; FALLBACK=""; }
+  odd="${odd} · 다른 세션이 임시 폴더에 모은 경고가 있었는지는 확인하지 못했다"
 fi
 recs="$(python3 "$SD/scripts/brief_review_state.py" get "$STATE")" || true
 channel_lines="$(printf '%s' "$recs" | python3 -I -X utf8 -c '
@@ -58,7 +60,7 @@ except FileNotFoundError:
 except OSError as exc:
     rows.append("두 번째 채널 파일 판독 불가 — %s" % exc.strerror)
 print("\n".join(rows))
-' "$FALLBACK" "$odd")"
+' "$FALLBACK" "$odd")" || channel_lines="다른 채널의 경고를 모으지 못했다(위 사유)"
 gf="$(python3 "$SD/scripts/docreview_state.py" gate-file --state-dir "$STATE_DIR" 2>&1)" || true
 gf_path="$(printf '%s' "$gf" | python3 -I -X utf8 -c 'import json, sys
 try:

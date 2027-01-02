@@ -15,6 +15,7 @@ from path_charset import need_utf8_paths  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import interview_state  # noqa: E402
+from interview_state import FINISHED_BY_BRIEF  # noqa: E402
 from state_path import context_finished, finished_value  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "interview_state.py"
@@ -251,7 +252,8 @@ class EntryTest(Base):
         st = self.put("2026-10-15-t-brief-interview.state.md", "interview-state", "seed: 없음\n")
         self.put("2026-10-15-t-brief-interview.md", "interview-brief")
         rc, out, _ = run("entry", "--arg", str(st), "--session", SID, cwd=self.tmp)
-        self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (이미 끝난 컨텍스트 쌓기다 — brief 가 있다)" % st))
+        self.assertEqual((rc, last(out)), (2, "context-state: REJECT %s (%s)" % (st, FINISHED_BY_BRIEF)))
+        self.assertIn("finished 를 no 한 줄로 두고", FINISHED_BY_BRIEF)
 
     def _candidate_with_sibling_link(self, name, target):
         rec = self.put("2026-10-15-t-interview.md", "intent-record")
@@ -898,6 +900,7 @@ class FinishedTest(Base):
     def test_finish_refuses_what_it_cannot_write_safely(self):
         """두 줄이면 어느 것을 바꿀지 정하지 않는다. 머리를 알 수 없는 파일도 고치지 않는다."""
         for name, data in {"no 와 yes": b"---\nfinished: no\nfinished: yes\n---\n", "no 두 줄": b"---\nfinished: no\nfinished: no\n---\n",
+                           "yes 두 줄": b"---\nfinished: yes\nfinished: yes\n---\n", "yes 이고 닫히지 않은 머리": b"---\nfinished: yes\n",
                            "머리 없음": b"x\n", "닫히지 않은 머리": b"---\nfinished: no\n", "빈 파일": b"",
                            "UTF-8 아님": b"---\nfinished: no\n---\n\xff"}.items():
             with self.subTest(name):

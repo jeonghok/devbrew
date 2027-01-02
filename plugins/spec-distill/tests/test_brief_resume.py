@@ -212,6 +212,13 @@ class StatusTest(Base):
             ("원장에 있는 위험 줄", self.add_risk(self.advice_id), "ALLOWED", "READY"),
             ("참고 줄과 확정 표시", lambda t: self.add_risk(self.advice_ids[1])(self.add_advice(self.advice_id)(
                 t.replace("provisional **C1**", "confirmed **C1**"))), "ALLOWED", "READY"),
+            ("풀어 쓴 참고 줄", lambda t: self.add_advice(self.advice_id)(t).replace("과하다 (리뷰", "과하다. 줄이는 길도 있다 (리뷰"), "ALLOWED", "READY"),
+            ("번호 없는 위험 줄", lambda t: self.add_risk(self.advice_id)(t).replace("위험 K3 —", "위험 —"), "ALLOWED", "READY"),
+            ("원장의 id 를 단 다른 줄", lambda t: t.replace("\n## 6. 사용자 원문", "- 검토 — 새로 적은 사실 (리뷰 %s)\n\n## 6. 사용자 원문" % self.advice_id, 1),
+             "CHANGED", "RERUN"),
+            ("분류가 다른 참고 줄", lambda t: self.add_advice(self.advice_id)(t).replace("[참고 · overdesign]", "[참고 · direction]"), "CHANGED", "RERUN"),
+            ("참고 꼴로 있는 번호를 가로챔", lambda t: t.replace("\n## 4. External", "- OQ1: [참고 · overdesign] 새 글 (리뷰 %s)\n\n## 4. External" % self.advice_id, 1),
+             "CHANGED", "RERUN"),
             ("원장에 없는 id 의 참고 줄", self.add_advice("ffffffff#r9.9"), "CHANGED", "RERUN"),
             ("원장에 없는 id 의 위험 줄", self.add_risk("ffffffff#r9.9"), "CHANGED", "RERUN"),
             ("id 뒤에 글이 더 있음", self.add_advice(self.advice_id, " 그리고 새 결정"), "CHANGED", "RERUN"),
@@ -245,6 +252,27 @@ class StatusTest(Base):
                 self.assertEqual(self.value(self.status(), "document"), "SAME")
                 self.assertEqual(self.value(self.status(second(text)), "document"), "ALLOWED")
 
+    def test_later_advice_after_a_reviewed_one(self):
+        """앞 참고 줄이 든 글을 리뷰받은 뒤 참고 줄만 더한 것 — 이미 리뷰받은 줄은 빼지 않고 견준다."""
+        one = self.add_advice(self.advice_ids[0])(self.reviewed_text)
+        self.payload.write_text(one, encoding="utf-8")
+        self.round(EMPTY_CRITIC)
+        for name, text, want in (("새 참고 줄", self.add_risk(self.advice_ids[1])(one), "ALLOWED"),
+                                 ("리뷰받은 참고 줄을 뺌", self.reviewed_text, "CHANGED"),
+                                 ("원장에 없는 id", self.add_risk("ffffffff#r9.9")(one), "CHANGED")):
+            with self.subTest(name):
+                self.assertEqual(self.kind(self.status(text), "document"), want)
+
+    def test_later_confirmation_after_a_reviewed_one(self):
+        two = self.reviewed_text.replace("- 🗣 provisional **C1**", "- ☑ provisional **C8** — 새 제약\n- 🗣 provisional **C1**", 1)
+        for mark in ("☑", "☑\ufe0f"):
+            with self.subTest(mark):
+                self.put(self.template)
+                text = two.replace("provisional **C1**", "confirmed **C1**").replace("☑", mark)
+                self.payload.write_text(text, encoding="utf-8")
+                self.round(EMPTY_CRITIC)
+                self.assertEqual(self.kind(self.status(text.replace("provisional **C8**", "confirmed **C8**")), "document"), "ALLOWED")
+
     def test_fence_lines_are_not_reverted(self):
         fence = "\n```\n- 🗣 confirmed **C1** — 보기\n```\n"
         text = self.reviewed_text.replace("\n## 3. Open", fence + "\n## 3. Open", 1)
@@ -271,6 +299,32 @@ class StatusTest(Base):
         out = self.status()
         self.assertEqual((self.value(out, "marker"), self.kind(out, "document"), self.kind(out, "brief-review")), ("NONE", "UNKNOWN", "RERUN"))
         self.assertEqual(self.tree(), before)
+
+    def test_ledger_of_another_review(self):
+        """같은 문서라도 다른 프로필로 돈 리뷰, 이 문서의 자리에 놓인 다른 문서의 원장은 brief 리뷰를 마친 것이 아니다."""
+        other = self.payload.with_name("2026-01-01-u-context.md")
+        shutil.copyfile(str(self.payload), str(other))
+        for name, doc, profile in (("다른 프로필", self.payload, PROFILE.parent / "design-doc.md"), ("다른 문서", other, PROFILE)):
+            with self.subTest(name):
+                shutil.rmtree(str(self.ledger))
+                self.ledger.mkdir(parents=True)
+                self.engine("docreview_state.py", "init", "--state-dir", str(self.ledger), "--doc", str(doc), "--profile", str(profile))
+                self.engine("docreview_state.py", "begin-round", "--state-dir", str(self.ledger))
+                self.assertEqual(self.verdict(), ("UNKNOWN", "RERUN"))
+                self.assertEqual(self.run_resume("missing", "--payload", str(self.payload)).returncode, 1)
+
+    def test_git_answers_only_half(self):
+        """작업 트리는 답하고 공용 폴더는 답하지 않는 git — 원장이 없는 자리를 보고 「표지가 없다」 고 하지 않는다."""
+        fake = self.base / "fake-git"
+        fake.mkdir(exist_ok=True)
+        (fake / "git").write_text('#!/bin/sh\ncase "$*" in *--git-common-dir*) exit 1 ;; esac\nexec "%s" "$@"\n' % shutil.which("git"), encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        self.mark(OTHER)
+        self.assertEqual(self.kind(self.status(), "marker"), "OTHER", "전제")
+        cp = subprocess.run([sys.executable, str(SCRIPTS / "brief_resume.py"), "status", "--payload", str(self.payload), "--session", MINE],
+                            capture_output=True, text=True, encoding="utf-8", timeout=60, cwd=str(self.repo),
+                            env=dict(env_for(MINE), PATH=str(fake) + os.pathsep + os.environ["PATH"]))
+        self.assertEqual((cp.returncode, self.kind(cp.stdout, "marker"), self.kind(cp.stdout, "brief-review")), (0, "UNKNOWN", "RERUN"), cp.stderr)
 
     def test_broken_ledger(self):
         f = self.ledger / "docreview-state.md"
@@ -341,6 +395,15 @@ class StatusTest(Base):
         self.engine("docreview_state.py", "init", "--state-dir", str(self.ledger), "--doc", str(self.payload), "--profile", str(PROFILE))
         self.round(critic)
         return json.loads(self.engine("docreview_state.py", "gate", "--state-dir", str(self.ledger)))
+
+    def test_two_stage_before_the_cap(self):
+        critic = ASK_CRITIC % ("", "ask")
+        critic = critic.replace("disposition: ask", "disposition: decide", 1).replace("category: ambiguity", "category: direction", 1)
+        self.fresh_round(critic)
+        self.round(critic)
+        g = json.loads(self.engine("docreview_state.py", "gate", "--state-dir", str(self.ledger)))
+        self.assertEqual((g["two_stage"], g["cap_reached"]), (True, False), "전제: 상한 전에 승인 질문이 두 단계다")
+        self.assertEqual(self.verdict(), ("SAME", "ASK"))
 
     def test_unanswered_question_is_not_ready(self):
         g = self.fresh_round(ASK_CRITIC % ("  blocks: [c2]\n", "fix"))
@@ -476,6 +539,11 @@ class GateLinesTest(Base):
         self.assertEqual((self.ledger / "reviewing-by").read_text(encoding="utf-8"), MINE + "\n", "표지를 잡은 채 끝나야 한다")
         self.assertEqual((self.ledger / "docreview-state.md").read_bytes(), ledger)
 
+    def test_broken_ledger_is_not_a_success(self):
+        f = self.ledger / "docreview-state.md"
+        f.write_bytes(f.read_bytes()[:200])
+        self.assertNotEqual(self.lines().returncode, 0)
+
     def lines_or_kill(self, **env):
         """읽다가 멈추면 이 시험이 띄운 프로세스 묶음째 끊고 실패한다 — 셸만 끊으면 그 자식이 파이프를 쥐고 남는다."""
         p = subprocess.Popen(["/bin/bash", str(SCRIPTS / "brief_gate_lines.sh"), str(self.payload)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -515,6 +583,7 @@ class GateLinesTest(Base):
                     self.assertIn("brief-degrade-fallback.txt", written)
                     self.assertEqual("임시 폴더의 줄" in written, elsewhere == "보통 파일")
                     self.assertEqual("기록 못 한 경고 1" in out, elsewhere == "보통 파일", out)
+                    self.assertIn("다른 세션이 임시 폴더에 모은 경고가 있었는지는 확인하지 못했다", out)
         self.assertEqual(outside.read_text(encoding="utf-8"), "바깥의 비밀\n")
 
     def test_linked_or_odd_paths_are_not_read(self):

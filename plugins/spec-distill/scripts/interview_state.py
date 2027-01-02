@@ -34,6 +34,8 @@ LEGACY_NAME = "state.local.md"
 SEED_REFUSED = "옛 seed 로는 시작하지 않는다 — /spec-distill:intent-sync 로 새 기록을 만든다. 이미 시작한 일이면 {0}"
 FINISHED_BY_FIELD = ("이미 끝난 컨텍스트 쌓기다 — 상태 파일 머리에 finished: yes 가 있다. "
                      "brief · audit · 상태 파일 가운데 커밋되지 않은 것이 있으면 직접 커밋한다")
+FINISHED_BY_BRIEF = ("끝난 컨텍스트 쌓기로 본다 — 상태 파일 머리에서 finished 를 yes 나 no 하나로 읽지 못했고 brief 가 있다. "
+                     "끝나지 않은 일이면 머리의 finished 를 no 한 줄로 두고 다시 부른다")
 # 상태 파일 경로는 펜스의 셸 리터럴(`ARG_PATH='<경로>'`)에 붙는다 — 작업 트리 안 상대 경로는 이 글자만 받는다.
 _SAFE_REL = re.compile(r"[\w./ -]+")
 _UNSAFE_ROOT_CHARS = frozenset("'\x7f").union(chr(c) for c in range(0x20))   # 작업 트리 루트 경로에서 받지 않는 글자
@@ -262,7 +264,7 @@ def cmd_entry(a) -> int:
             return reject(arg, "type: {0}".format("읽지 못함" if fm is None else have or "없음"))
         text = state_text(abs_arg)
         if context_finished(abs_arg, text):
-            return reject(arg, FINISHED_BY_FIELD if finished_value(text) == "yes" else "이미 끝난 컨텍스트 쌓기다 — brief 가 있다")
+            return reject(arg, FINISHED_BY_FIELD if finished_value(text) == "yes" else FINISHED_BY_BRIEF)
         resume_notes(abs_arg, fm, a.session)
         print("context-state: RESUME {0}".format(shown(abs_arg)))
         return 0
@@ -376,8 +378,6 @@ def cmd_migrate(a) -> int:
 
 def with_finished(text: str) -> tuple[str | None, str | None]:
     """(머리의 `finished` 가 `yes` 인 글, None). 어디를 고칠지 하나로 정하지 못하면 (None, 까닭) — 이미 `yes` 면 받은 글 그대로다."""
-    if finished_value(text) == "yes":
-        return text, None
     end = head_lines(text)[1]
     if end is None:
         return None, "맨 앞의 --- 블록이 없거나 닫히지 않았다"
@@ -385,7 +385,9 @@ def with_finished(text: str) -> tuple[str | None, str | None]:
     if len(found) > 1:
         return None, "머리에 {0} 칸이 {1}줄 있다".format(FINISHED_KEY, len(found))
     if found:
-        at, line, _value, note = found[0]
+        at, line, value, note = found[0]
+        if value == "yes":
+            return text, None
         return "{0}{1}: yes{2}{3}".format(text[:at], FINISHED_KEY, note, text[at + len(line):]), None
     eol = "\r\n" if text[:text.index("\n")].endswith("\r") else "\n"
     return "{0}{1}: yes{2}{3}".format(text[:end], FINISHED_KEY, eol, text[end:]), None

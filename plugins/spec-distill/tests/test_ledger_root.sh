@@ -91,7 +91,7 @@ assert_eq "$pr_rc" "2" "양성 대조: payload-root 도 rc 2"
 # ── 펜스 — RB · SR · finishing.md 의 펜스에서 옮긴 brief_advice.sh · codex_close.sh 의 상태 루트 호출은 모두 문서 변수를 넘기는 state-root-for (AC9) ──
 SD="$REPO_ROOT/plugins/spec-distill"
 SR="$SD/skills/spec-review/SKILL.md"; RB="$SD/skills/reviewing-brief/SKILL.md"
-FIN="$SD/skills/context-build/references/finishing.md"; FIN_R="${FIN%.md}-review.md"; FIN_C="${FIN%.md}-close.md"; BAS="$SD/scripts/brief_advice.sh"; CCL="$SD/scripts/codex_close.sh"
+FIN="$SD/skills/context-build/references/finishing.md"; FIN_R="${FIN%.md}-review.md"; FIN_C="${FIN%.md}-close.md"; BAS="$SD/scripts/brief_advice.sh"; CCL="$SD/scripts/codex_close.sh"; BGL="$SD/scripts/brief_gate_lines.sh"
 
 note "== root_lock"
 # root_lock <RB> <SR> <BAS> <CCL> <FIN> → stdout 위반 줄(없으면 빈 값). FIN 은 호출이 스크립트 둘로 옮겨 가 하나도 없어도 된다
@@ -126,7 +126,8 @@ assert_eq "$rl" "" "root_lock: RB · SR · brief_advice.sh · codex_close.sh · 
 for f in "$FIN_R" "$FIN_C"; do
   assert_eq "$(root_lock "$RB" "$SR" "$BAS" "$CCL" "$f")" "" "root_lock: ${f##*/} 도 문서 변수를 넘기는 state-root-for 만"
 done
-for f in "$RB" "$SR" "$BAS" "$CCL"; do
+assert_eq "$(root_lock "$RB" "$SR" "$BGL" "$CCL" "$FIN")" "" "root_lock: brief_gate_lines.sh 도 문서 변수를 넘기는 state-root-for 만"
+for f in "$RB" "$SR" "$BAS" "$CCL" "$BGL"; do
   n="$(grep -c 'state_path.py" state-root-for' "$f" || true)"
   [ "${n:-0}" -ge 1 ] && ok "root_lock(양의 짝): ${f##*/plugins/spec-distill/} 에 state-root-for 가 ${n}번" \
     || no "root_lock(양의 짝): ${f##*/plugins/spec-distill/} 에 state-root-for 가 없다"
@@ -163,7 +164,7 @@ for f in "$RB" "$SR"; do
   assert_eq "$n" "1" "ensure_lock: ${f##*/plugins/spec-distill/} 원장 열기 펜스가 --ensure 로 상태 루트를 보장한다"
 done
 ENSURE_SWALLOW='--ensure.*\|\|[[:space:]]*(true|:)([^[:alnum:]_]|$)'
-bad="$(grep -nE -e "$ENSURE_SWALLOW" "$RB" "$SR" "$FIN" "$FIN_R" "$FIN_C" || true)"
+bad="$(grep -nE -e "$ENSURE_SWALLOW" "$RB" "$SR" "$FIN" "$FIN_R" "$FIN_C" "$BAS" "$CCL" "$BGL" || true)"
 assert_eq "$bad" "" "ensure_lock: --ensure 의 rc 를 || true · || : 로 삼키는 줄이 없다"
 for line in 'ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || :' \
             'ROOT="$(python3 "$SD/scripts/state_path.py" state-root --ensure)" || :; echo x' \

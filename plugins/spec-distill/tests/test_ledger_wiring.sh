@@ -578,7 +578,7 @@ sys.exit(0 if 0 <= a < r else 1)
 PY
 fence "$FIN_R" advice-ba | tail -n 1 | grep -qxF 'bash "$SD/scripts/brief_advice.sh" list "$PAYLOAD"' && tail -n 3 "$BAS" | grep -qF 'ledger_marker.py" release' \
   && ok "AC8: finishing B-A 가 release 로 끝난다" || no "AC8: finishing B-A 해제 없음"
-grep -qF 'ledger_marker.py" release' "$RB" && no "AC8: reviewing-brief 가 스스로 표지를 푼다(B-A 가 푼다)" || ok "AC8: reviewing-brief 는 표지를 풀지 않는다"
+grep -qE 'ledger_marker\.py" release|brief_advice\.sh"? list' "$RB" && no "AC8: reviewing-brief 가 스스로 표지를 푼다(B-A 가 푼다)" || ok "AC8: reviewing-brief 는 표지를 풀지 않는다"
 
 # AC10 양의 짝 — 리뷰 진입 둘이 ledger_sweep.py 를 부른다.
 SWEEPERS="$SR $RB"
@@ -893,7 +893,8 @@ sums0="$(ba_sums)"
 
 # 다른 세션의 표지 — 읽지도 쓰지도 않고 그 표지를 남긴다
 printf 'sess-pppp1111\n' > "$BSD/reviewing-by"
-o="$(ba_sh sess-qqqq2222 list "$bap")"
+rc=0; o="$(ba_sh sess-qqqq2222 list "$bap")" || rc=$?
+assert_eq "$rc" "0" "참고 목록: 다른 세션의 표지면 0 으로 끝난다"
 assert_contains "$o" "다른 세션 것이다(rc 3)" "참고 목록: 다른 세션의 표지면 건너뛴다고 말한다"
 assert_not_contains "$o" "advice-list:" "참고 목록: 다른 세션의 표지면 목록을 내지 않는다"
 assert_eq "$(ba_sums)" "$sums0" "참고 목록: 다른 세션의 표지면 원장과 audit 이 그대로다"
@@ -976,7 +977,16 @@ assert_eq "$(miss_ids "$o2")" "$all_ids" "참고 목록: 이미 보인 항목도
 bap_was="$(cat "$bap")"; for id in $all_ids; do printf -- '- OQ9: 참고 (리뷰 %s)\n' "$id" >> "$bap"; done
 o2="$(ba_fence sess-qqqq2222 "$lstf")"
 assert_contains "$o2" "advice-missing: []" "참고 목록: 결과 문서에 다 있으면 advice-missing 은 빈 배열이다"
+# 결과 문서를 읽지 못하면 빠진 항목이 없다고 하지 않는다. 프로필 파일이 사라져 목록을 그리지 못해도 빠진 항목은 낸다
+printf '\xff' > "$bap"; o2="$(ba_fence sess-qqqq2222 "$lstf")"
+assert_not_contains "$o2" "advice-missing:" "참고 목록: 결과 문서를 읽지 못하면 advice-missing 줄을 내지 않는다"
+assert_contains "$o2" "아직 없는 참고 항목을 가리지 못했다" "참고 목록: 결과 문서를 읽지 못하면 가리지 못했다고 한다"
 printf '%s\n' "$bap_was" > "$bap"
+ba_profile() { PYTHONPATH="$SD/scripts" python3 -c 'import sys, docreview_state as ds
+st = ds.load_state(sys.argv[1]); st["profile"] = sys.argv[2]; ds.save_state(sys.argv[1], st)' "$BSD" "$1"; }
+ba_profile "$T/gone/brief.md"; o2="$(ba_fence sess-qqqq2222 "$lstf")"; ba_profile "$SD/references/docreview-profiles/brief.md"
+assert_contains "$o2" "판독 · 표시 실패" "전제(참고 목록): 프로필 파일이 없으면 목록을 읽지 못한다"
+assert_eq "$(miss_ids "$o2")" "$all_ids" "참고 목록: 프로필 파일이 없어도 빠진 항목을 낸다"
 [ -e "$BSD/reviewing-by" ] && no "참고 목록: 끝난 뒤 표지가 남았다" || ok "참고 목록: 끝난 뒤 표지가 없다"
 assert_eq "$(cat "$BSD/last-session" 2>/dev/null)" "sess-qqqq2222" "참고 목록: 표지를 잡았다 푼 세션이 이 세션이다"
 { [ "$(cksum < "$baa")" != "$(printf '%s

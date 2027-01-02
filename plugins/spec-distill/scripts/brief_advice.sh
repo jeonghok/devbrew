@@ -52,10 +52,11 @@ else
   adv_rc=0
   adv_list="$(python3 "$SD/scripts/docreview_state.py" advice-list --state-dir "$STATE_DIR" 2>&1)" || adv_rc=$?
   adv_out="$adv_list"
+  [ "$adv_rc" -ne 0 ] || echo "advice-list: $adv_list"
+  # 빠진 항목은 원장과 결과 문서만으로 가린다 — 프로필 파일이 없어 목록을 읽지 못해도 낸다.
+  if adv_missing="$(python3 "$SD/scripts/brief_resume.py" missing --payload "$PAYLOAD")"; then echo "advice-missing: $adv_missing"
+  else echo "[spec-distill] 결과 문서에 아직 없는 참고 항목을 가리지 못했다(위 사유) — 게이트 앞 글에 싣는다."; fi
   if [ "$adv_rc" -eq 0 ]; then
-    echo "advice-list: $adv_list"
-    if adv_missing="$(python3 "$SD/scripts/brief_resume.py" missing --payload "$PAYLOAD")"; then echo "advice-missing: $adv_missing"
-    else echo "[spec-distill] 결과 문서에 아직 없는 참고 항목을 가리지 못했다(위 사유) — 게이트 앞 글에 싣는다."; fi
     adv_out="$(python3 "$SD/scripts/docreview_state.py" advice --state-dir "$STATE_DIR" --log-file "$AUDIT" --render --where "brief §3 · §5" 2>&1)" || adv_rc=$?
     [ "$adv_rc" -ne 0 ] || printf '%s\n' "$adv_out"
   fi

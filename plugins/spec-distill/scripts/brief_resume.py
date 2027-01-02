@@ -13,6 +13,7 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -22,12 +23,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docreview_state as engine  # noqa: E402
 import ledger_marker  # noqa: E402
-from state_path import SESSION_PATTERN, _root_for_doc, inside_root, payload_root, physical_cwd_prefix, stdout_utf8  # noqa: E402
+from state_path import SESSION_PATTERN, find_state_root, git_tree, inside_root, payload_root, physical_cwd_prefix, stdout_utf8  # noqa: E402
 
 CONFIRMED = tuple("- %s confirmed **" % mark for mark in ("🗣", "🗣\ufe0f", "☑", "☑\ufe0f"))
 SECTION_NO = re.compile(r"([0-9]+)\. ")
-OPEN_QUESTION = re.compile(r"- (OQ[0-9]+): ")
+ADVICE_PAIR = re.compile(r"- (OQ[0-9]+) \[열림\] — \[참고 · ")
 REVIEW_TAG = "(리뷰 "
+MAX_SPOTS = 12   # 한 절에서 일부만 되돌려 보는 줄 수 — 넘으면 전부 되돌린 글과만 견준다
+PROFILE = "brief"
 
 
 class Unreadable(Exception):
@@ -41,11 +44,16 @@ def plain(text) -> str:
 
 def ledger_dir(payload: str) -> Path:
     """payload 의 원장 폴더. 있는지는 보지 않는다."""
-    root = _root_for_doc(payload)[1]
-    if root is None:
-        raise Unreadable("문서가 사는 레포를 확인하지 못했다")
     cwd = os.getcwd()
-    why = inside_root(physical_cwd_prefix(payload, cwd), physical_cwd_prefix(payload_root(payload)[0], cwd))
+    top, is_git, why, unchecked = payload_root(payload)
+    if why or unchecked:
+        raise Unreadable("문서가 사는 레포를 확인하지 못했다 — {0}".format(plain(why or unchecked)))
+    where = os.path.dirname(os.path.abspath(payload)) if is_git else cwd
+    root, answered = find_state_root(where)
+    # git 이 답하지 않은 자리는 폴더 기준의 어림이다. 거기에 원장이 없다고 리뷰 기록이나 표지가 없다고 하지 않는다.
+    if not answered and (is_git or git_tree(where)[1] != "not_repo"):
+        raise Unreadable("원장이 사는 레포를 확인하지 못했다")
+    why = inside_root(physical_cwd_prefix(payload, cwd), physical_cwd_prefix(top, cwd))
     if why:
         raise Unreadable("결과 문서의 자리를 믿을 수 없다 — {0}".format(why))
     folder = engine.state_dir_for(root, payload)
@@ -75,11 +83,14 @@ def load(folder: Path, payload: str) -> dict | None:
     try:
         st = engine.load_state(folder)
         same = engine.doc_identity(st["doc"]) == engine.doc_identity(payload)
+        kind = engine.profile_identity(st["profile"])
         int(st["round"])
     except Exception as exc:   # 깨진 원장 · 권한 · pyyaml 없음 — 어느 것이든 읽지 못한 것이다
         raise Unreadable("리뷰 기록을 읽지 못했다 — {0}".format(plain(exc) or type(exc).__name__)) from exc
     if not same:
         raise Unreadable("리뷰 기록이 다른 문서의 것이다")
+    if kind != PROFILE:
+        raise Unreadable("리뷰 기록이 brief 리뷰의 것이 아니다 — 프로필 {0}".format(plain(kind)))
     return st
 
 
@@ -109,41 +120,66 @@ def section_numbers(text: str) -> dict:
     return out
 
 
-def unconfirmed(text: str) -> str:
-    """§2 의 확정 표시를 잠정으로 되돌린 글."""
-    lines = text.split("\n")
-    for i, no in section_numbers(text).items():
-        if no == "2" and lines[i].startswith(CONFIRMED):
-            lines[i] = lines[i].replace(" confirmed **", " provisional **", 1)
-    return "\n".join(lines)
+def advice_line(line: str, no: str | None, items: dict) -> re.Match | None:
+    """B-A 가 원장의 참고 항목을 옮겨 적은 줄인가 — §3 · §5 의 정해진 꼴이고, 꼬리의 id 와 `[…]` 의 분류가 원장의 같은 항목이다.
+    요약 글은 견주지 않는다. 옮기면서 풀어 쓰거나 줄이는 일이 흔해, 글자까지 견주면 끝난 리뷰를 다시 받게 된다."""
+    line = line.rstrip()
+    at = line.rfind(REVIEW_TAG)
+    it = items.get(line[at + len(REVIEW_TAG):-1]) if at >= 0 and line.endswith(")") else None
+    shape = {"3": r"- (OQ[0-9]+): \[참고 · %s\] ", "5": r"- 위험 (?:K[0-9]+ )?— 리뷰 참고 \| \[%s\] "}.get(no)
+    return re.match(shape % re.escape(str(it.get("category"))), line) if it and shape else None
 
 
-def without_advice(text: str, ids: set) -> str:
-    """원장에 있는 참고 줄(§3 · §5)과, 뺀 §3 줄과 번호가 같은 §0 줄을 뺀 글."""
-    lines = text.split("\n")
-    number = section_numbers(text)
-    drop, questions = set(), set()
+def undone(lines: list, edits: dict) -> list:
+    """`edits` 의 자리를 바꾼 줄 목록 — 값이 None 인 줄은 뺀다."""
+    return [edits.get(i, ln) for i, ln in enumerate(lines) if edits.get(i, ln) is not None]
+
+
+def matching_edits(lines: list, edits: dict, want) -> dict:
+    """한 절의 줄에서 일부만 되돌려 해시가 `want` 가 되는 것. 없으면 전부다 — 그때 절은 바뀐 것으로 남는다.
+    원장에는 절의 해시만 있어 어느 줄이 마지막 리뷰의 글에 이미 있었는지 읽을 수 없다."""
+    spots = sorted(edits)
+    sizes = range(len(spots), -1, -1) if len(spots) <= MAX_SPOTS else ()
+    for some in (c for n in sizes for c in itertools.combinations(spots, n)):
+        picked = {i: edits[i] for i in some}
+        if engine.parse_sections("\n".join(undone(lines, picked)))["sections"][0]["hash"] == want:
+            return picked
+    return edits
+
+
+def before_closing(text: str, items: dict, then: list) -> str:
+    """마무리가 리뷰 뒤에 더한 것을 되돌린 글 — §2 의 확정 표시를 잠정으로, 옮겨 적은 참고 줄(§5, 짝인 §0 줄이 있는 §3)은 뺀다.
+    마지막 리뷰의 글에 이미 있던 것은 그대로 둔다."""
+    lines, number = text.split("\n"), section_numbers(text)
+    sections, old = engine.parse_sections(text)["sections"], {s["anchor"]: s["hash"] for s in then}
+    pairs, edits = {}, {}
     for i, no in number.items():
-        line = lines[i].rstrip()
-        at = line.rfind(REVIEW_TAG)
-        if no in ("3", "5") and at >= 0 and line.startswith("- ") and line.endswith(")") and line[at + len(REVIEW_TAG):-1] in ids:
-            drop.add(i)
-            found = OPEN_QUESTION.match(line) if no == "3" else None
-            if found:
-                questions.add(found.group(1))
-    drop.update(i for i, no in number.items() if no == "0" and any(lines[i].startswith("- %s " % q) for q in questions))
-    return "\n".join(ln for i, ln in enumerate(lines) if i not in drop)
+        found = ADVICE_PAIR.match(lines[i]) if no == "0" else None
+        if found:
+            pairs[found.group(1)] = i
+    for sec, end in zip(sections, [s["line"] - 1 for s in sections[1:]] + [len(lines)]):
+        start, here = sec["line"] - 1, {}
+        for i in range(start, end):
+            found = advice_line(lines[i], number.get(i), items)
+            if number.get(i) == "2" and lines[i].startswith(CONFIRMED):
+                here[i - start] = lines[i].replace(" confirmed **", " provisional **", 1)
+            elif found and (number[i] == "5" or found.group(1) in pairs):
+                here[i - start] = None
+        if here and old.get(sec["anchor"]) != sec["hash"]:
+            edits.update((start + i, new) for i, new in matching_edits(lines[start:end], here, old.get(sec["anchor"])).items())
+    gone = {advice_line(lines[i], "3", items).group(1) for i in edits if number[i] == "3"}
+    edits.update((i, None) for q, i in pairs.items() if q in gone)
+    return "\n".join(undone(lines, edits))
 
 
 def document_state(st: dict, payload: str) -> str:
     """지금 글과 마지막 라운드의 글. 마무리가 리뷰 뒤에 더하는 둘(확정 표시 · 참고 줄)만 다르면 `ALLOWED`.
-    마지막 라운드의 글에 둘 가운데 하나가 이미 있었을 수 있어, 하나만 되돌린 글과도 견준다."""
+    여기서 가르지 못하는 것은 둘이다 — 문서 머리만 바뀐 것(머리는 구조 검사가 §2 와 견준다)과 옮겨 적은 참고 줄의 요약 글."""
     try:
         text = read_document(payload)
         then = engine.snapshot_at(st, int(st["round"]))["sections"]
-        ids = {it["id"] for it in advice_items(st)}
-        cur, *backs = [engine.parse_sections(t)["sections"] for t in
-                       (text, unconfirmed(text), without_advice(text, ids), without_advice(unconfirmed(text), ids))]
+        items = {it["id"]: it for it in advice_items(st)}
+        cur, back = [engine.parse_sections(t)["sections"] for t in (text, before_closing(text, items, then))]
     except Unreadable as exc:
         return "UNKNOWN {0}".format(exc)
     except Exception as exc:   # 스냅숏이 없거나 모양이 틀리다
@@ -153,9 +189,9 @@ def document_state(st: dict, payload: str) -> str:
         return [(s["anchor"], s["hash"]) for s in sections] == [(s["anchor"], s["hash"]) for s in then]
     if same(cur):
         return "SAME"
-    if any(same(b) for b in backs):
+    if same(back):
         return "ALLOWED"
-    old, new = {s["anchor"]: s for s in then}, {s["anchor"]: s for s in backs[-1]}
+    old, new = {s["anchor"]: s for s in then}, {s["anchor"]: s for s in back}
     odd = [s["title"] for a, s in old.items() if a not in new or new[a]["hash"] != s["hash"]] + [s["title"] for a, s in new.items() if a not in old]
     return "CHANGED {0}".format(" · ".join(plain(t) for t in odd) or "절의 차례")
 
@@ -163,12 +199,12 @@ def document_state(st: dict, payload: str) -> str:
 def marker_state(folder: Path, session: str) -> str:
     try:
         owner = ledger_marker._read_line(folder, ledger_marker.MARKER)
-    except OSError:
-        return "UNKNOWN"
+    except OSError as exc:
+        return "UNKNOWN 표지를 읽지 못했다 — {0}".format(plain(exc.strerror or type(exc).__name__))
     if owner is None:
         return "NONE"
     if not SESSION_PATTERN.fullmatch(session):
-        return "UNKNOWN"
+        return "UNKNOWN 이 세션의 번호를 모른다"
     if owner == session:
         return "MINE"
     return "OTHER {0}".format(owner if SESSION_PATTERN.fullmatch(owner) else "(알 수 없는 표지)")
