@@ -34,6 +34,7 @@ INTENT.md 머리의 `roadmap` 이다. 다른 과제가 받드는지는 그 과�
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -608,13 +609,15 @@ def _says_none(line: str) -> bool:
 
 
 def deferred_rows(spec_text: str) -> list:
-    """`## 미룸` 표의 (항목, 이유, 받는 곳) 행들. 절이 없거나 「없음」뿐이면 []. 표가 깨졌으면 FormatError."""
+    """`## 미룸` 표의 (항목, 이유, 받는 곳) 행들. 절이 없거나 「없음」뿐이면 []. 표가 깨졌으면 FormatError.
+    첫 `### ` 줄 앞까지만 읽는다 — 그 뒤의 표(리뷰 엔진의 참고 표 등)는 미룸 행이 아니다."""
     body = section_body(spec_text, DEFER_HEADING)
     if body is None:
         return []
-    rows = [l.strip() for l in body.splitlines() if l.strip().startswith("|")]
+    lines = list(itertools.takewhile(lambda l: not l.startswith("### "), body.splitlines()))
+    rows = [l.strip() for l in lines if l.strip().startswith("|")]
     if not rows:
-        rest = [l.strip().lstrip("-*").strip().rstrip(".。!").strip() for l in body.splitlines() if l.strip()]
+        rest = [l.strip().lstrip("-*").strip().rstrip(".。!").strip() for l in lines if l.strip()]
         if all(_says_none(r) for r in rest):
             return []
         raise FormatError("`## 미룸` 절에 표가 없다")

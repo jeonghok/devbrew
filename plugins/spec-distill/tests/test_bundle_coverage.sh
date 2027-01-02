@@ -436,6 +436,37 @@ mkdefer '| 항목 | 받는 곳 | 이유 |
 |---|---|---|
 | AC2 | R5 | 나중 |'
 assert_contains "$(defer_out)" "항목 · 이유 · 받는 곳 순서가 아니다" "deferred_rows: 머리 행 순서가 다르면 FormatError"
+# 첫 `### ` 뒤의 표는 미룸 행이 아니다 — 칸이 셋이든 넷이든(E7 AC13)
+mkdefer '| 항목 | 이유 | 받는 곳 |
+|---|---|---|
+| AC2 | 나중 | R5 |
+
+### 참고
+
+| 항목 | 이유 | 받는 곳 |
+|---|---|---|
+| AC9 | 참고 줄 | 없음 |'
+assert_eq "$(defer_out)" "[('AC2', '나중', 'R5')]" "deferred_rows: ### 아래 세 칸 표는 미룸 행이 아니다"
+mkdefer '| 항목 | 이유 | 받는 곳 |
+|---|---|---|
+| AC2 | 나중 | R5 |
+
+### 참고
+
+| 라운드 | 번호 | 처분 | 글 |
+|---|---|---|---|
+| 1 | r1.1 | 참고 | 글 |'
+assert_eq "$(defer_out)" "[('AC2', '나중', 'R5')]" "deferred_rows: ### 아래 네 칸 표가 있어도 읽는다"
+mkdefer '### 참고
+
+| 라운드 | 번호 | 처분 | 글 |
+|---|---|---|---|
+| 1 | r1.1 | 참고 | 글 |'
+assert_eq "$(defer_out)" "[]" "deferred_rows: 표 없이 ### 만 있는 절은 0행"
+mkdefer '미룬 것: AC2
+
+### 참고'
+assert_contains "$(defer_out)" "FormatError" "deferred_rows 양성 대조: ### 앞의 표 없는 다른 글은 FormatError"
 
 # ── specs_dir 는 필수 인자다 — 기본값 갈래가 없다(R14) ─────────────────────────
 req="$(cd "$S" && python3 -c '

@@ -45,6 +45,23 @@ class ApprovalDate(unittest.TestCase):
                      "spec 승인했던 것 무효", "spec 리뷰 통과, 승인 받으러 감", "specs 승인됨 아닌 다른 문서"):
             self.assertIsNone(M.approval_date(DOC % ("- 2026-10-18 " + tail)), tail)
 
+    def test_finished_forms_are_approval(self):
+        for tail in ("spec 승인했다", "spec 승인됐다", "spec 승인했고 계획으로 간다", "spec 승인됐습니다", "spec 승인받았음",
+                     "spec 승인 받았다", "spec 승인함", "spec 승인됨", "spec 승인 받음", "spec 「승인됐다」 는 답"):
+            self.assertEqual(M.approval_date(DOC % ("- 2026-10-18 " + tail)), "2026-10-18", tail)
+
+    def test_questions_and_conditions_are_not_approval(self):
+        for tail in ("spec 승인됐는지 확인 중", "spec 승인됐으면 진행", "spec 승인됐다면", "spec 승인했다고 가정하면",
+                     "spec 승인됐습니까?", "spec 승인됨?", "spec 승인했는지", "spec 승인됐다 ?", "spec 「승인됐다」?",
+                     "spec 승인했음을 확인하면", "spec 승인됨？", "spec 「승인됐다」는 답"):
+            self.assertIsNone(M.approval_date(DOC % ("- 2026-10-18 " + tail)), tail)
+
+    def test_fullwidth_digits_are_not_a_date(self):
+        wide = "２０２６-12-25"
+        self.assertIsNone(M.approval_date(DOC % ("- %s spec 승인했다" % wide)))
+        with self.assertRaises(M.FormatError):   # 정해진 꼴의 줄은 날짜를 못 읽으면 세지 않고 넘기지 않는다
+            M.approval_date(DOC % ("- spec 승인 · %s · 「①」" % wide))
+
     def test_canonical_without_date_is_format_error(self):
         for rest in ("어제 · 「①」", "어제 · 「2026-10-18 계획」", "2026-10-180 · 「①」"):
             with self.assertRaises(M.FormatError, msg=rest):

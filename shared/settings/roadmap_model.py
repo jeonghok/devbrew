@@ -189,9 +189,12 @@ def role_folder_notes(paths, read, roadmaps_dir: str) -> list:
     return out
 
 
+MISSING = object()   # cat 이 바이트 대신 낸다 — git 이 그 개체가 없다고 답했다(`<blob> missing`)
+
+
 def blob_reader(entries: dict, cat, failed: set):
-    """read(경로) — tree_entries 의 항목을 cat(blob) → (rc, 바이트 | None) 으로 읽는다. 일반 파일(100644 · 100755)만
-    읽고, rc 가 0 이 아니거나 바이트가 None(rc 0 인데 한 번에 읽기 출력에 없음)이면 경로를 failed 에 넣고 ReadFailed."""
+    """read(경로) — tree_entries 의 항목을 cat(blob) → (rc, 바이트 | MISSING | None) 으로 읽는다. 일반 파일(100644 · 100755)만
+    읽고, rc 가 0 이 아니거나 MISSING 이거나 None(rc 0 인데 한 번에 읽기 출력에 없음)이면 경로를 failed 에 넣고 ReadFailed."""
     def read(path):
         mode, kind, sha = entries[path]
         regular = kind == "blob" and mode in ("100644", "100755")
@@ -201,9 +204,12 @@ def blob_reader(entries: dict, cat, failed: set):
         if rc != 0:
             failed.add(path)
             raise ReadFailed("파일을 읽지 못했다(git cat-file rc %d)" % rc)
+        if data is MISSING:
+            failed.add(path)
+            raise ReadFailed("파일을 읽지 못했다(git 에 이 개체가 없다)")
         if data is None:
             failed.add(path)
-            raise ReadFailed("파일을 읽지 못했다(git cat-file --batch 출력에 이 blob 이 없다 — 짧게 읽음)")
+            raise ReadFailed("파일을 읽지 못했다(git cat-file --batch 출력에 이 blob 의 내용이 없다 — 개체가 없거나 짧게 읽음)")
         return regular_text(True, data)
     return read
 
@@ -295,7 +301,7 @@ BLOCK_HEAD_RE = re.compile(r"### ([A-Z][0-9]+[a-z]?) — (\S.*)")
 BLOCK_ID_RE = re.compile(r"[A-Z][0-9]+[a-z]?")
 BUNDLE_NAME_RE = re.compile(r"[A-Za-z0-9_-]+\.md")
 RISK_ROW_RE = re.compile(r"- (K\d+) — (\S.*)")
-DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 ID_ITEM_RE = re.compile(r"\s+- id: ([CD]\d+)\s*")
 RC_RE = re.compile(r"\bRC\d+\b")
 ST_RE = re.compile(r"\bST\d+\b")
@@ -736,7 +742,11 @@ NO_ORIGIN = "기본 브랜치를 알 수 없다 — origin 원격이 없다. git
 APPROVAL_PREFIX = "- spec 승인 · "
 APPROVAL_DENY = ("승인 대기", "승인 전", "승인 거절", "승인하지 않", "승인 안", "미승인", "않", "철회", "취소", "보류",
                  "요청", "필요", "기다", "아니", "못", "아님", "아닌", "무효", "예정")
-APPROVAL_YES = ("승인했", "승인함", "승인됨", "승인받았", "승인 받았", "승인받음", "승인 받음")
+# 끝난 꼴 뒤에 (닫는 따옴표 · 괄호를 건너) 한글이나 물음표가 오면 질문 · 조건 · 인용이라 승인으로 세지 않는다.
+_CLOSE = r"」』\"'”’)\]"
+APPROVAL_DONE_RE = re.compile(
+    r"(?:(?:승인했|승인됐|승인받았|승인 받았)(?:다|고|습니다|음)|승인함|승인됨|승인받음|승인 받음)"
+    r"(?![%s]*[가-힣])(?![\s%s]*[?？])" % (_CLOSE, _CLOSE))
 CONFIRM_RE = re.compile(r"- 넘김 확인 · ([A-Z][0-9]+[a-z]?) · ([0-9a-f]{8}) · (\S.*)")
 RECEIVER_EPIC_RE = re.compile(r"[A-Z]\d+[a-z]?")
 RECEIVER_PR_RE = re.compile(r"#\d+")
@@ -782,7 +792,7 @@ def section_lines(doc_text: str, heading: str):
 def approval_date(doc_text: str):
     """`## 지휘 기록` 의 spec 승인 날짜 가운데 가장 늦은 것. 절이 없거나 승인 줄이 없으면 None.
     읽는 줄은 둘이다 — 정해진 꼴(`- spec 승인 · <날짜> · …`, 날짜가 없거나 꼴이 어긋나면 FormatError),
-    또는 손으로 쓴 `- ` 줄(날짜 + "spec" + 끝난 긍정 꼴(APPROVAL_YES) + 부정 구절(APPROVAL_DENY) 없음).
+    또는 손으로 쓴 `- ` 줄(날짜 + "spec" + 끝난 긍정 꼴(APPROVAL_DONE_RE) + 부정 구절(APPROVAL_DENY) 없음).
     머리가 둘이면 FormatError(section_lines) — 깨진 문서를 「승인 없음」 으로 떨어뜨리지 않는다."""
     return approval_in(section_lines(doc_text, RECORD_HEADING) or [])
 
@@ -795,7 +805,7 @@ def approval_in(lines: list):
         if not line.startswith("- "):
             continue
         canonical = line.startswith(APPROVAL_PREFIX)
-        if not canonical and not ("spec" in line.lower() and any(w in line for w in APPROVAL_YES)
+        if not canonical and not ("spec" in line.lower() and APPROVAL_DONE_RE.search(line)
                                   and not any(w in line for w in APPROVAL_DENY)):
             continue
         if canonical:

@@ -354,6 +354,16 @@ class RoadmapVerdict(unittest.TestCase):
         self.assertNotIn("l1", cats)
         self.assertNotIn("s1", cats)
 
+    def test_missing_object_is_not_a_short_read(self):
+        path = self.DIR + "a/roadmap.md"
+        failed = set()
+        read = M.blob_reader({path: ("100644", "blob", "a1")}, lambda sha: (0, M.MISSING), failed)
+        _found, unchecked = M.find_roadmaps([path], read, self.DIR)
+        why = dict(unchecked)[path]
+        self.assertIn("개체가 없다", why)
+        self.assertNotIn("짧게 읽음", why)
+        self.assertEqual(failed, {path})
+
     def test_find_roadmaps_reads_only_shaped_paths(self):
         read_paths = []
 
