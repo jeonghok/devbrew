@@ -237,6 +237,7 @@ def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: 
     found = [b for b in report["blocks"] if b["id"] in near and b["kind"] != "decision"]
     if not found or main is None:
         return {}, ["%s %s" % (" · ".join(b["id"] for b in found), git.default_reason or rs.NO_DEFAULT)] if found else []
+    git = git.without_links() if team else git
     parsed, late, why = {p["id"]: p for p in rs.parse_roadmap(_read(roadmap) or "")[1]}, {}, {}
     for b in found:
         told, got, fields = len(git.failures), [], parsed[b["id"]]["fields"]
@@ -252,6 +253,8 @@ def uncounted_neighbors(git, report: dict, main, near: set, roadmap: str, team: 
             there = _in_tree(git, tree, path)
             if there is None:
                 got.append("%s 있는지 확인하지 못했다(%s) — %s" % (_doc(fields)[1], git.failures.pop(), path))
+            elif git.why(tree, path):   # 새 형식의 링크 — _in_tree 는 링크인 폴더 아래의 경로를 없다고 한다
+                got.append("%s 읽지 못했다(%s) — %s" % (_doc(fields)[0], git.why(tree, path), path))
             elif there and there != "tree" and git.blob(tree, path) is None:
                 got.append("%s 읽지 못했다 — %s" % (_doc(fields)[0], path))
             elif there:
@@ -320,7 +323,7 @@ def neighbors(bundle: str, root: str) -> list:
         return "이웃 에픽의 결정" + (" — 셀 수 없음: " + " · ".join(why) if why else "" if dec else
                                " — 결정 줄이 있는 이웃 에픽 없음" if late else " — " + none)   # 문서는 있었다
     if team:
-        dec, unread = _team_decisions(git, main, report["blocks"], near, late)
+        dec, unread = _team_decisions(git.without_links(), main, report["blocks"], near, late)
         return out + [head(dec, unread, "과제 폴더가 있는 이웃 에픽 없음")] + dec
     dec, unread = [], []   # 보일 줄 · 읽지 못한 이웃의 사유
     for b in report["blocks"]:
@@ -367,7 +370,9 @@ def _team_decisions(git, main, blocks: list, near: set, late=()) -> tuple:
         if main and not tree:
             why = "단계를 알 수 없어 어느 사본의 결정이 지금 것인지 모른다"
         elif text is None:
-            why = (_where(tree, main) + "에 과제 파일이 없다" if tree and _in_tree(git, tree, path) is False
+            link = git.why(tree, path) if tree else ""   # _in_tree 는 링크를 따라가지 않아 링크인 폴더 아래의 경로를 없다고 한다
+            why = ("과제 파일을 읽지 못했다(%s)" % link if link else
+                   _where(tree, main) + "에 과제 파일이 없다" if tree and _in_tree(git, tree, path) is False
                    else "과제 파일을 읽지 못했다")
         else:
             try:

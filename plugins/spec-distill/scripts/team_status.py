@@ -46,6 +46,10 @@ READ_DEFAULT_RULES = " — 규칙은 기본 브랜치의 글을 읽는다"
 _OID_RE = re.compile(r"[0-9a-f]{40}")
 
 
+class ResultGone(FormatError):
+    """판정을 읽을 결과 파일이나 결과 폴더가 가리키는 파일이 없는 링크다."""
+
+
 def read_tip(git, branch: str) -> tuple:
     """(읽을 커밋 | None, 알림 줄 | None, 읽지 않은 사유 | None) — 사유는 「갈라짐 — 」 또는 조상 관계를 재지 못했으면
     「조상 판정 불가 — 」 로 시작한다.
@@ -180,13 +184,14 @@ def rules_tip(git, team, on: bool, rows) -> tuple:
     갈라졌거나 조상 관계를 잴 수 없거나 확인되지 않은 남의 고침이 있거나 재지 못하면 끝 없이 알림 한 줄 — 규칙은 기본 브랜치의 글을 읽는다."""
     if not on:
         return None, []
+    git = git.without_links()   # 이 끝을 읽는 시작 묶음과 같이 읽는다
     try:
         tip, _note = branch_tip.tip(git.cwd, team_layout.STATE_BRANCH_PREFIX + team.name)
     except branch_tip.Unmeasured as exc:
         return None, ["상태 브랜치의 조상 관계를 잴 수 없어 규칙은 기본 브랜치의 글을 읽는다 — %s" % exc]
     except branch_tip.TipError as exc:
         return None, ["상태 브랜치가 갈라져 규칙은 기본 브랜치의 글을 읽는다 — %s" % exc]
-    if tip is None or git.blob(tip, team.rules) is None:
+    if tip is None or (git.blob(tip, team.rules) is None and not git.why(tip, team.rules)):   # 링크면 그 끝에서 읽다가 까닭을 낸다
         return None, []
     found = foreign_commits(git, tip, trust_of(rows), rules_paths(team))
     if found is None:
@@ -209,11 +214,12 @@ def outside(team, block: dict, blocks: list, changed: list, shared, reserves) ->
 class Reader:
     """team 로드맵 블록의 과제 폴더를 읽어 단계를 센다. tree 는 커밋이고, None 이면 로드맵을 읽은 사본(read_default)이다.
     absent_default(경로) 는 그 사본에 그 경로가 없다고 확인됐는가(git 실패는 거짓) — 주지 않으면 사본에서의 없음을
-    확인하지 못한 것으로 본다."""
+    확인하지 못한 것으로 본다. why_default(경로) 는 그 사본에서 그 경로를 읽지 못한 까닭(모르면 빈 글)이다."""
 
-    def __init__(self, git, main, team, read_default, absent_default=None, lead_tip=None):
-        self.git, self.main, self.team, self.read_default = git, main, team, read_default
+    def __init__(self, git, main, team, read_default, absent_default=None, lead_tip=None, why_default=None):
+        self.git, self.main, self.team, self.read_default = git.without_links(), main, team, read_default
         self.absent_default = absent_default
+        self.why_default = why_default
         self.lead_tip = lead_tip   # 규칙을 읽을 상태 브랜치 끝(rules_tip 이 준 것) — None 이면 기본 브랜치
         self._shallow = []
         self._gate = []
@@ -291,13 +297,24 @@ class Reader:
         return self.read_default(path) if tree is None else self.git.blob(tree, path)
 
     def _has(self, tree, path: str) -> bool:
-        return self.read_default(path) is not None if tree is None else self.git.exists(tree, path)
+        return self.read_default(path) is not None if tree is None else self.git.exists(tree, path) or bool(self.git.link(tree, path))
 
     def _absent(self, tree, path: str) -> bool:
-        """확인된 없음만 참이다 — 있는데 못 읽음 · git 실패 · 사본을 물을 길 없음은 거짓."""
+        """확인된 없음만 참이다(가리키는 파일이 없는 링크도 없음이다) — 있는데 못 읽음 · git 실패 · 사본을 물을 길 없음은 거짓."""
         if tree is None:
             return self.absent_default is not None and self.absent_default(path)
-        return self.git.absent(tree, path)
+        return self.git.gone(tree, path)
+
+    def _why(self, tree, path: str) -> str:
+        """그 경로를 읽지 못한 까닭 — 모르면 빈 글."""
+        if tree is not None:
+            return self.git.why(tree, path)
+        return self.why_default(path) if self.why_default is not None else ""
+
+    def _unread(self, tree, path: str) -> str:
+        """「<경로> 를 읽지 못했다」 — 까닭을 알면 끝에 붙인다."""
+        why = self._why(tree, path)
+        return "%s 를 읽지 못했다" % path + (" — %s" % why if why else "")
 
     def flow(self, block: dict) -> str:
         """산출물 칸이 있는 블록과 로드맵 밖 과제(kind: task)는 설계 없는 흐름이다(Q5)."""
@@ -326,7 +343,7 @@ class Reader:
         path = self.team.intent(block["id"])
         text = self.read(tree, path)
         if text is None:
-            return None, "%s 를 읽지 못했다" % path
+            return None, self._unread(tree, path)
         return self._approval(text)
 
     def planned(self, tree, block: dict) -> bool:
@@ -341,7 +358,9 @@ class Reader:
         path = self.team.blocked(block["id"])
         text = self.read(tree, path)
         if text is None:
-            return ["막힘 파일을 읽지 못했다: %s — 글을 읽지 못했다" % path] if self._has(tree, path) else []
+            why = self._why(tree, path)
+            there = self._has(tree, path) if tree is None else self.git.exists(tree, path)   # 폴더가 링크면 있는지 모른다 — 폴더의 까닭은 따로 나온다
+            return ["막힘 파일을 읽지 못했다: %s — %s" % (path, why or "글을 읽지 못했다")] if there else []
         b = team_files.parse_blocked(text)
         if b.problems:
             return ["막힘 파일을 읽지 못했다: %s — %s" % (path, b.problems[0])]
@@ -352,7 +371,7 @@ class Reader:
         path = self.team.intent(block["id"])
         text = self.read(tree, path)
         if text is None:
-            return ["%s 를 읽지 못했다" % path]
+            return [self._unread(tree, path)]
         fields = block["fields"]
         try:
             lines = team_files.intent_drift(text, field_text(fields.get("의도", "")), team_files.scope_line(fields.get("범위", "")))
@@ -361,39 +380,45 @@ class Reader:
         return ["%s 가 로드맵 블록과 다르다: %s — %s" % (team_layout.INTENT_FILE, block["id"], line) for line in lines]
 
     def record_text(self, tree, block: dict) -> str:
-        """그 트리의 INTENT.md 결정 기록 칸의 줄들 — 넘김 확인 줄을 읽는 글. INTENT.md 가 없으면(확인된 없음) 빈 글 —
+        """그 트리의 INTENT.md 결정 기록 칸의 줄들 — 미룸 답 줄 · 넘김 확인 줄을 읽는 글. INTENT.md 가 없으면(확인된 없음) 빈 글 —
         옛 형식에서 설계문서가 없는 블록과 같다(없음은 drift 의 알림이 알린다). 있는데 읽지 못하면 FormatError."""
         path = self.team.intent(block["id"])
         text = self.read(tree, path)
         if text is None:
             if self._absent(tree, path):
                 return ""
-            raise FormatError("%s 를 읽지 못했다" % path)
+            raise FormatError(self._unread(tree, path))
         return "\n".join(team_files.decision_lines(text))
 
     def rulings(self, tree, block: dict) -> list:
         """그 과제 결과 파일들(이름 순)의 `Ruling:` 줄에 `- ` 를 붙인 것. tree 가 None 이면 기본 브랜치에서 읽는다.
-        결과 파일이 없으면 []. 결과 폴더나 결과 파일을 읽지 못하면 FormatError — 셀 수 없는 것을 [] 로 내지 않는다.
+        결과 파일이 없으면 []. 결과 폴더나 결과 파일을 읽지 못하면 FormatError(가리키는 파일이 없는 링크면 ResultGone) — 셀 수 없는
+        것을 [] 로 내지 않는다.
         기계 줄을 빠뜨린 결과 파일(lost_lines)은 읽힌 판정 줄을 싣고 block 의 notes 에 알림 한 줄을 더한다 — 같은 파일 ·
         같은 사유를 이미 알렸으면 덧내지 않는다(종료 코드는 그대로)."""
         rev, job = tree or self.main, block["id"]
         if rev is None:
             raise FormatError("기본 브랜치를 몰라 결과 파일을 읽지 못했다")
-        names = job_results.result_names(self.git, rev, self.team, job)
+        names, gone = job_results.names_or_gone(self.git, rev, self.team, job)
         if names is None:
-            raise FormatError("%s 를 읽지 못했다" % self.team.results(job))
-        out = []
+            raise (ResultGone if gone else FormatError)(self.git.unread(rev, self.team.results(job)))
+        out, missing = [], None
         for name in names:
             stage, plan, attempt = team_layout.parse_result_name(name)
             path = self.team.result(job, stage, attempt, plan)
             text = self.git.blob(rev, path)
             if text is None:
-                raise FormatError("%s 를 읽지 못했다" % path)
+                if not self.git.dangling(rev, path):
+                    raise FormatError(self.git.unread(rev, path))
+                missing = missing or path   # 뒤의 파일도 본다 — 읽지 못한 다른 것이 있으면 그것이 검사 불가다
+                continue
             result = team_files.parse_result(text)
             lost, notes = team_files.lost_lines(result), block.setdefault("notes", [])
             if lost and not any(job_results.same_fact(n, name, lost[0]) for n in notes if not n.startswith(STALE_UNMEASURED)):
                 notes.append(job_results.file_note(RULINGS_UNREAD, name, lost[0]))
             out += ["- " + line for line in result.rulings]
+        if missing:
+            raise ResultGone(self.git.unread(rev, missing))
         return out
 
     def stale(self, tip: str, block: dict) -> list:
@@ -406,7 +431,7 @@ class Reader:
         team, job = self.team, block["id"]
         if self.main is None:
             return []
-        names = job_results.result_names(self.git, tip, team, job)
+        names, _gone = job_results.names_or_gone(self.git, tip, team, job)
         if not names:
             return []
         parsed = [team_layout.parse_result_name(n) for n in names]
@@ -420,7 +445,8 @@ class Reader:
             result = team_files.parse_result(text) if text is not None else None
             if result is None:
                 if stage != "implement":   # implement 는 받음 · 읽지 못함 알림이 따로 있다(Q13)
-                    out.append("%s: %s — 글을 읽지 못했다" % (STALE_UNMEASURED, name))
+                    why = self.git.why(tip, team.result(job, stage, attempt, plan))
+                    out.append("%s: %s — %s" % (STALE_UNMEASURED, name, why or "글을 읽지 못했다"))
                 continue
             if result.bundle_at is None:   # 머리 값이 없거나 꼴이 아니다 — 잴 묶음이 없다
                 if not result.end:
@@ -454,9 +480,9 @@ class Reader:
                 out.append("%s: %s — 묶은 커밋 %s 뒤에 바뀜: %s" % (STALE, name, at[:8], " · ".join(changed)))
         return out
 
-    def _fill_progress(self, block: dict, name: str, path: str, result) -> None:
+    def _fill_progress(self, tip: str, block: dict, name: str, path: str, result) -> None:
         if result is None:
-            block["progress"] = {"done": None, "total": None, "why": "%s 를 읽지 못했다" % path}
+            block["progress"] = {"done": None, "total": None, "why": self._unread(tip, path)}
             return
         lost = team_files.lost_lines(result)
         if lost:   # 빠뜨린 기계 줄이 있으면 남은 줄로 센 수는 수가 아니다
@@ -473,7 +499,7 @@ class Reader:
 
     def shape_notes(self, tip: str, block: dict, number, plain: bool) -> list:
         """implement · review 결과 파일 이름의 계획 번호가 흐름과 다르면 세지 않았다고 알린다 — 단계 · 근거는 그대로다."""
-        names = job_results.result_names(self.git, tip, self.team, block["id"]) or []
+        names = job_results.names_or_gone(self.git, tip, self.team, block["id"])[0] or []
         flow = PLAIN_FLOW if plain else DESIGN_FLOW
         out = []
         for name in names:
@@ -503,7 +529,7 @@ class Reader:
             return UNKNOWN, shallow, specs, plans
         intent = self.read(tip, intent_path)
         if intent is None:
-            return UNKNOWN, "%s 를 읽지 못했다" % intent_path, specs, plans
+            return UNKNOWN, self._unread(tip, intent_path), specs, plans
         block["notes"].extend(self.stale(tip, block))
         block["notes"].extend(self.shape_notes(tip, block, number, plain))
         try:
@@ -547,18 +573,21 @@ class Reader:
         block["approved"] = when
         if got is None:
             design = team_layout.DESIGN_FILE
+            has = "%s 있음" % design
+            if specs and self._why(tip, specs[0]):
+                has = "%s 를 읽지 못했다 — %s" % (design, self._why(tip, specs[0]))
             if no != human_lines.NO_LINE:
-                return "설계 중", "%s 있음 · spec 승인 줄이 지나지 못했다 — %s" % (design, no), specs, plans
-            return "설계 중", ("%s 있음 · spec 승인 줄 없음" % design if specs else "브랜치 있음 · %s 없음" % design), specs, plans
+                return "설계 중", "%s · spec 승인 줄이 지나지 못했다 — %s" % (has, no), specs, plans
+            return "설계 중", ("%s · spec 승인 줄 없음" % has if specs else "브랜치 있음 · %s 없음" % design), specs, plans
         word = "승인 건너뜀" if got.skipped else "승인됨"   # 건너뜀 줄로 지났으면 근거의 앞머리가 다르다
         if latest is None:
             if state == job_results.NOT_COUNTED:   # 결과 폴더를 읽지 못했다 — 「결과 파일 없음」 이라고 하지 않는다
-                return UNKNOWN, "%s 를 읽지 못했다" % team.results(job), specs, plans
+                return UNKNOWN, self._unread(tip, team.results(job)), specs, plans
             return "계획", "spec %s(%s) · %s %s · %s 결과 파일 없음" % (
                 word, when, team_layout.plan_name(plan), "있음" if plans else "없음", IMPLEMENT), specs, plans
         if state == job_results.RECEIVED:
             return "구현 끝", "결과 받음 줄 있음: %s" % latest, specs, plans
-        self._fill_progress(block, latest, path, result)
+        self._fill_progress(tip, block, latest, path, result)
         return "구현 중", "%s 결과 파일 있음: %s" % (IMPLEMENT, latest), specs, plans
 
 
@@ -588,7 +617,7 @@ def plan_merged(reader, block: dict, n: int) -> tuple:
     if reader.flow(block) == PLAIN_FLOW:
         names = job_results.result_names(git, reader.main, team, job)
         if names is None:
-            return None, "기본 브랜치의 결과 폴더를 읽지 못했다: %s" % team.results(job)
+            return None, "기본 브랜치의 결과 폴더를 읽지 못했다 — %s" % git.unread(reader.main, team.results(job))
         trace = [team.job(job, team_layout.RESULTS_DIR, x) for x in names
                  if team_layout.parse_result_name(x)[0] == IMPLEMENT]
         path = trace[0] if trace else None
@@ -596,7 +625,7 @@ def plan_merged(reader, block: dict, n: int) -> tuple:
         path = team.plan(job, n)
         if not git.exists(reader.main, path):
             if not git.absent(reader.main, path):
-                return None, "기본 브랜치의 %s 를 읽지 못했다" % path
+                return None, "기본 브랜치의 %s" % git.unread(reader.main, path)
             path = None
     if path is None:
         return None, None
@@ -616,7 +645,7 @@ def _intent_head(git, rev: str, path: str) -> tuple:
     있는데 못 읽음 · git 실패 · 머리 깨짐은 사유를 낸다."""
     text = git.blob(rev, path)
     if text is None:
-        return None, None, None if git.absent(rev, path) else "%s 를 읽지 못했다" % path
+        return None, None, None if git.absent(rev, path) else git.unread(rev, path)
     try:
         return text, team_files.intent_meta(text), None
     except FormatError as exc:

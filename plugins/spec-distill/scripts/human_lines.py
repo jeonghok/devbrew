@@ -391,7 +391,8 @@ def shape(scope: Scope, raw: str) -> Verdict:
     path = _path_of(scope, line)
     now = scope.git.blob(scope.tip, path)
     if now is None:
-        return Verdict(UNCHECKED, "%s 을 %s 에서 읽지 못했다" % (line.file, scope.tip[:8]), line, raw)
+        why = scope.git.why(scope.tip, path)
+        return Verdict(UNCHECKED, "%s 을 %s 에서 읽지 못했다%s" % (line.file, scope.tip[:8], " — " + why if why else ""), line, raw)
     commit = scope.git.commit(line.rev)
     then = scope.git.blob(commit, path) if commit else None
     if then is None:
@@ -713,7 +714,9 @@ def collect(git, team, job: str, tips, names: Optional[dict] = None) -> tuple:
         text = git.blob(tip, path)
         if text is None:
             if not git.absent(tip, path):
-                notes.append("%s 의 결정 기록을 읽지 못했다 — git 이 %s 를 읽지 못했다" % (where, team_layout.INTENT_FILE))
+                why = git.why(tip, path)
+                notes.append("%s 의 결정 기록을 읽지 못했다 — %s" % (where, "%s: %s" % (team_layout.INTENT_FILE, why) if why else
+                                                          "git 이 %s 를 읽지 못했다" % team_layout.INTENT_FILE))
             continue
         try:
             found = team_files.decision_lines(text)

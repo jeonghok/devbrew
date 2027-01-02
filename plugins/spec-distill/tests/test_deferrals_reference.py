@@ -55,8 +55,8 @@ def between(text: str, start: str, end: str) -> str:
 
 
 def confirm_sentence(step: str) -> str:
-    """걸음 6 「기록」 의 옛 형식 넘김 확인 줄 하나."""
-    return only_line(step, "걸음 6 의 옛 형식 넘김 확인 줄", lambda line: line.startswith("  - 넘김 확인(옛 형식)"))
+    """걸음 6 「기록」 의 넘김 확인 줄 하나."""
+    return only_line(step, "걸음 6 의 넘김 확인 줄", lambda line: line.startswith("  - 넘김 확인:"))
 
 
 def examples(text: str) -> list:
@@ -145,8 +145,8 @@ class Reference(unittest.TestCase):
 
     def test_step_six_adds_the_new_epic(self):
         # 깨지면: 사용자가 「새 에픽」 을 골랐는데 머지 뒤 아무도 에픽을 더하지 않는다
-        line = only_line(doc("references/conducting-step-6.md"), "걸음 6 의 옛 형식 넘김 줄",
-                         lambda line: line.startswith("  - 넘김(옛 형식)"))
+        line = only_line(doc("references/conducting-step-6.md"), "걸음 6 의 넘김 줄",
+                         lambda line: line.startswith("  - 넘김:"))
         self.assertIn("deferrals.md", line)
         steps = between(section(deferrals(), "## 머지 뒤 — 새 에픽 더하기"), "**에픽을 더하는 차례.**", "**같은 PR 에 싣는 것.**")
         self.assertIn("redecompose.md", steps)

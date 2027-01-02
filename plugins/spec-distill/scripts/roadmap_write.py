@@ -18,6 +18,10 @@
   roadmap_write.py original --brief <brief> --out <로드맵 폴더> [--framing-audit <경로>]
                           team 형식의 원자료 사본(original.md)을 만들거나 끝에 덧붙인다(분해안을 쓰기 전에 부른다).
                           audit 은 brief 경로의 `.md` 를 `.audit.md` 로 바꾼 파일이다
+  roadmap_write.py common-docs --roadmap <로드맵> --base <ref> [--for-commit]
+                          team 형식이면 로드맵 폴더 바로 아래의 공통 문서 셋 가운데 작업 트리에 있고 <ref> 에 없는 것을
+                          레포 상대 경로로 한 줄씩 낸다(옛 형식이면 아무 줄도 없다). --for-commit 이면 생성기가 만든 파일이
+                          모두 있고 git 이 무시하지 않는지도 본다. 읽기만 한다
   roadmap_write.py job new --roadmap <team 로드맵> --name <이름> --branch <브랜치> --paths <쉼표 목록> --goal <한 줄>
                           [--not <한 줄>]…   단순 작업(kind: task)의 과제 폴더를 만든다 — 지시 원문은 표준 입력의
                           바이트 그대로다. 브랜치를 만들거나 커밋하지 않는다
@@ -33,6 +37,7 @@
                           없으면 기본 브랜치다. team 형식이 아니면 값의 꼴만 본다
 
 종료 코드: 0 성공 · 1 쓰지 않음(표 오류 · 덮어쓰기 거부 · 검증 실패 — 쓴 것은 모두 되돌렸다) · 2 사용법 오류 ·
+          3 읽지 못했거나 커밋할 파일이 모자라다(common-docs — 까닭은 표준 오류에) ·
           4 사람이 손으로 고칠 것이 남았다(update · team 형식 — 손으로 고칠 INTENT.md 를 화면에 냈다. 다른 바뀜은 썼고,
           지시 원문 범위만 다르면 아무것도 쓰지 않았다).
 
@@ -44,14 +49,15 @@ create 는 표 파일의 `## 생성 기록` 절에 자기가 만든 파일을 �
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import errno
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -118,8 +124,14 @@ def read(path, keep_newlines: bool = False) -> str:
 
 # ── 쓰기 트랜잭션 ────────────────────────────────────────────────────────────
 
-def _atomic(path: Path, data: bytes):
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".roadmap_write.")
+UNMADE = "unmade"   # 기록의 줄 종류 — 적어 두었으나 만들지 못한 자리
+
+
+def _atomic(path: Path, data: bytes, making=lambda path: contextlib.nullcontext(), new: bool = False):
+    """making(경로) 은 새 파일을 만드는 일을 감싼다(Txn.making) — 임시 파일, 그리고 new 면 path 자신."""
+    tmp = str(path.parent / (".roadmap_write." + secrets.token_hex(8)))
+    with making(tmp):
+        fd = os.open(tmp, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         view, done = memoryview(data), 0
         while done < len(data):   # 짧은 쓰기를 다 쓴 것으로 바꿔 놓지 않는다 — 받는 만큼 이어 쓰고, 더 못 받으면 실패다
@@ -136,7 +148,8 @@ def _atomic(path: Path, data: bytes):
             os.umask(mask)
             mode = 0o666 & ~mask
         os.chmod(tmp, mode)
-        os.replace(tmp, str(path))
+        with making(path) if new else contextlib.nullcontext():
+            os.replace(tmp, str(path))
     except BaseException:
         try:
             os.close(fd)
@@ -148,10 +161,27 @@ def _atomic(path: Path, data: bytes):
 
 
 class Txn:
-    """쓴 것을 기억했다가 되돌린다 — 덮어쓴 파일은 원래 바이트로, 새 파일 · 새 폴더는 지운다."""
+    """쓴 것을 기억했다가 되돌린다 — 덮어쓴 파일은 원래 바이트로, 새 파일 · 새 폴더는 지운다. journal 을 주면 새로 만드는 자리(임시 파일도)를
+    만들기 전에 그 파일에도 적는다 — 이 프로세스가 되돌리지 못하고 어디서 죽어도 부른 쪽이 무엇을 만들었는지 안다."""
 
-    def __init__(self):
-        self.saved, self.created, self.dirs = {}, [], []
+    def __init__(self, journal=None):
+        self.saved, self.created, self.dirs, self.journal = {}, [], [], journal
+
+    def _note(self, kind: str, path):
+        if self.journal:
+            with open(self.journal, "a", encoding="utf-8") as f:   # 줄바꿈이 앞에 온다 — 쓰다 만 앞 줄에 붙지 않는다
+                f.write("\n" + json.dumps([kind, str(path)]))
+
+    @contextlib.contextmanager
+    def making(self, path, kind: str = "file"):
+        """먼저 적고 만든다. 만들지 못했으면 그 이름의 것은 남의 것일 수 있어 적은 것을 물린다."""
+        self._note(kind, path)
+        try:
+            yield
+        except BaseException:
+            with contextlib.suppress(OSError):   # 물리지 못해도 만들지 못한 까닭을 낸다
+                self._note(UNMADE, path)
+            raise
 
     def ensure_dir(self, d: Path):
         missing = []
@@ -159,20 +189,23 @@ class Txn:
             missing.append(d)
             d = d.parent
         for m in reversed(missing):
-            m.mkdir()
+            with self.making(m, "dir"):
+                m.mkdir()
             self.dirs.append(m)
 
-    def _remember(self, path: Path):
+    def _remember(self, path: Path) -> bool:
+        """처음 보는 새 파일이면 참."""
         if path in self.saved or path in self.created:
-            return
+            return False
         if path.exists():
             self.saved[path] = path.read_bytes()
-        else:
-            self.created.append(path)
+            return False
+        self.created.append(path)
+        return True
 
     def write(self, path: Path, text: str):
-        self._remember(path)
-        _atomic(path, text.encode("utf-8"))
+        new = self._remember(path)
+        _atomic(path, text.encode("utf-8"), self.making, new)
 
     def remove(self, path: Path):
         self._remember(path)
@@ -329,7 +362,7 @@ def cmd_create(a) -> int:
     if team:
         team_write.check_rerun(top, team, record, files, W)
     stale = [] if team else [top / p for p in sorted(record - targets) if (top / p).parent == out_dir]
-    txn = Txn()
+    txn = Txn(a.journal)
     screen, checked = [], []   # 화면 줄은 거래 안에서 계산한다 — 커밋 뒤에는 예외가 날 일을 하지 않는다
 
     def body():
@@ -535,11 +568,11 @@ def cmd_update(a) -> int:
     return EXIT_TODO if todo else 0
 
 
-def check_counts(brief: str, audit: str, table_text: str) -> dict:
+def check_counts(brief: str, audit: str, table_text: str, layout=None) -> dict:
     """분해안 표의 미배정 · 고아 · 모르는 번호(정렬된 목록). 셈은 roadmap_status 와 같다. 셀 수 없으면 FormatError ·
     TableError."""
     non_s, s_ids, _k = brief_universe(brief, audit)
-    union = {i for row in R.parse_table(table_text) for i in row.ids}
+    union = {i for row in R.parse_table(table_text, layout) for i in row.ids}
     return {"unassigned": sorted(non_s - union, key=id_sort_key),
             "orphans": sorted(s_ids - union, key=id_sort_key),
             "unknown_ids": sorted(union - non_s - s_ids, key=id_sort_key)}
@@ -548,7 +581,12 @@ def check_counts(brief: str, audit: str, table_text: str) -> dict:
 def cmd_check(a) -> int:
     """파일을 쓰지 않는다 — brief 위험 줄 번호와(`--plan-table` 이 있으면) 표의 번호 셈만 줄로 낸다.
     결과물 · audit · 상태 파일 쪽 결함(못 읽음 · 번호를 셀 수 없음)은 표를 고쳐도 낫지 않으므로 첫 줄
-    `brief-risk: FAIL 못 읽었다: <사유>` 로 내고, `roadmap-table: UNKNOWN` 은 표 자체의 결함에만 남긴다."""
+    `brief-risk: FAIL 못 읽었다: <사유>` 로 내고, `roadmap-table: UNKNOWN` 은 표 자체의 결함과(`--out` 이 있으면) 표의 범위를
+    원자료 사본에서 찾지 못할 때만 남긴다. `--out` 은 셈 줄 뒤에 과제마다 그 범위의 원문과 맡지 않은 줄을 낸다."""
+    if a.out is not None and a.layout != team_layout.LAYOUT_TEAM:
+        raise Usage("--out 은 --layout %s 과 함께만 쓴다" % team_layout.LAYOUT_TEAM)
+    out_dir = Path(os.path.realpath(a.out)) if a.out is not None else None
+    top = git_top(out_dir) if out_dir else None
     try:
         brief, audit = read(a.brief), read(a.audit)
     except Refused as exc:
@@ -577,8 +615,10 @@ def cmd_check(a) -> int:
     ok = True
     if table_text is not None:
         try:
-            counts = check_counts(brief, audit, table_text)
-        except R.TableError as exc:
+            counts = check_counts(brief, audit, table_text, a.layout)
+            screen = team_write.original_screen(top, out_dir, R.parse_table(table_text, a.layout),
+                                                sys.modules[__name__]) if out_dir else []
+        except (R.TableError, Refused) as exc:
             ok = False
             print("roadmap-table: UNKNOWN %s" % exc)
         else:
@@ -592,6 +632,8 @@ def cmd_check(a) -> int:
                         print("  %s: %s" % (label, " · ".join(counts[key])))
             else:
                 print("roadmap-table: OK %s" % tally)
+            for line in screen:
+                print(line)
     return 0 if ok else 1
 
 
@@ -606,10 +648,13 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--approval", action="append", required=True)
     c.add_argument("--layout", choices=team_layout.LAYOUTS)
     c.add_argument("--base")
+    c.add_argument("--journal", help="새로 만드는 파일 · 폴더의 자리를 줄마다 덧붙일 파일(single_roadmap.py 가 준다)")
     k = sub.add_parser("check")
     for flag in ("--brief", "--audit"):
         k.add_argument(flag, required=True)
     k.add_argument("--plan-table")
+    k.add_argument("--layout", choices=team_layout.LAYOUTS)
+    k.add_argument("--out")
     e = sub.add_parser("extract")
     e.add_argument("--roadmap", required=True)
     u = sub.add_parser("update")
@@ -622,6 +667,11 @@ def build_parser() -> argparse.ArgumentParser:
         o.add_argument(flag, required=True)
     o.add_argument("--framing-audit")
     o.add_argument("--base")
+    o.add_argument("--journal", help="create 의 것과 같다")
+    d = sub.add_parser("common-docs")
+    for flag in ("--roadmap", "--base"):
+        d.add_argument(flag, required=True)
+    d.add_argument("--for-commit", action="store_true", help="커밋하기 전 — 커밋할 파일이 모자라면 3, 커밋하지 않고 남는 문서는 표준 오류로")
     j = sub.add_parser("job").add_subparsers(dest="job_cmd")
     j.required = True
     n = j.add_parser("new")
@@ -640,12 +690,16 @@ def cmd_original(a) -> int:
     return team_write.cmd_original(a, sys.modules[__name__])
 
 
+def cmd_common_docs(a) -> int:
+    return team_write.cmd_common_docs(a, sys.modules[__name__])
+
+
 def cmd_job(a) -> int:
     return {"new": team_write.cmd_job_new, "sync": team_write.cmd_job_sync}[a.job_cmd](a, sys.modules[__name__])
 
 
 COMMANDS = {"check": cmd_check, "create": cmd_create, "update": cmd_update, "extract": cmd_extract,
-            "original": cmd_original, "job": cmd_job}
+            "original": cmd_original, "common-docs": cmd_common_docs, "job": cmd_job}
 
 
 def main(argv=None) -> int:
