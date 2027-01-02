@@ -1,0 +1,8 @@
+{
+  "name": "north-star",
+  "description": "Keeps a map of your project: one /north-star:map run draws the modules, how they connect and their tech stack from the code (or helps you decide them for a new project), records the decisions agents should ask about before changing, and checks that the drawing still matches the written list.",
+  "version": "0.1.0",
+  "author": {
+    "name": "jeonghokim"
+  }
+}

@@ -15,9 +15,9 @@ source_brief: docs/superpowers/intent/2026-12-28-project-foundation-brief-contex
   - 한다: 코드가 있으면 탐색해 전체 지도와 모듈 안쪽 그림을 그린다 · 새 프로젝트면 조사하고 후보를 비교해 정한다 · 늘 읽는 글과 모듈의 계약을 둔다 · 불러서 지도를 펴고 코드와 견주고 계약을 연다 · 의도 맞추기나 로드맵으로 넘어간다(spec-distill 이 있으면 부르고 없으면 알린다) · devbrew 와 빈 프로젝트에서 시험한다
   - 안 한다: spec-distill 과 Lookout 을 고치기
 - 의존: 없음
-- 브랜치: feature/project-start-plugin
+- 브랜치: feature/project-start-plugin, feature/north-star-new-project
 - 묶음: E1.md
-- 경로 예약: .claude-plugin/marketplace.json, README.md, shared/tests/test_switch_tables.sh, shared/tests/test_check_deps.sh, shared/entry/check_invocation_surface.py
+- 경로 예약: .claude-plugin/marketplace.json, README.md, shared/tests/test_switch_tables.sh, shared/tests/test_check_deps.sh, shared/entry/check_invocation_surface.py, plugins/north-star/, shared/diagram/, docs/north-star/, .claude/rules/, .gitignore, shared/tests/test_entry_preflight.sh, shared/tests/test_invocation_surface.sh, shared/tests/test_entry_dep_needs.sh, shared/README.md, docs/plugin-authoring.md
 
 ### E2 — spec-distill 과 잇기
 - 의도: 로드맵과 설계가 전체 지도에서 시작하고 같은 모듈 이름을 쓰게 한다

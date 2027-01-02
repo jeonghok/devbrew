@@ -34,7 +34,8 @@ def head(plugin, skill):
 ENTRY = [("spec-distill", "intent-sync"), ("spec-distill", "context-build"), ("spec-distill", "roadmap-draft"),
          ("spec-distill", "spec-review"), ("spec-distill", "roadmap-status"), ("spec-distill", "epic-conductor"),
          ("spec-distill", "lookout-open"),
-         ("quality-gates", "quality-pipeline"), ("quality-gates", "artifact-critique")]
+         ("quality-gates", "quality-pipeline"), ("quality-gates", "artifact-critique"),
+         ("north-star", "map")]
 for p, s in ENTRY:
     fm = "---\nname: %s\ndescription: x\nmetadata:\n  cost_class: low\n" % s
     rows = ("\n| `[devbrew-entry] ok …` | 간다 |\n"
@@ -216,6 +217,14 @@ variant a3; mkdir -p "$TMP/v-a3/plugins/spec-distill/skills/review"
 cp "$TMP/v-a3/$SR" "$TMP/v-a3/plugins/spec-distill/skills/review/SKILL.md"
 edit "$TMP/v-a3/plugins/spec-distill/skills/review/SKILL.md" "name: spec-review" "name: review"
 expect_red "$TMP/v-a3" A "A 추가: 한 단어 진입 skill 이름" "두 단어"
+# 한 단어 이름은 이름으로 적은 짝 하나만 받는다(그 짝의 GREEN 은 위 양성 대조다) — 플러그인이나 skill 이 다르면 RED
+one_word() {   # one_word <dir> <플러그인> <skill> — north-star/map 의 글을 그 자리에 옮겨 둔다
+  mkdir -p "$1/plugins/$2/skills/$3"
+  sed "s#north-star map#$2 $3#g; s#north-star:map#$2:$3#g; s#^name: map#name: $3#" \
+    "$1/plugins/north-star/skills/map/SKILL.md" > "$1/plugins/$2/skills/$3/SKILL.md"
+}
+variant a4; one_word "$TMP/v-a4" spec-distill map; expect_red "$TMP/v-a4" A "A 예외 대조: 다른 플러그인의 map" "진입 skill 이름 'map'"
+variant a5; one_word "$TMP/v-a5" north-star chart; expect_red "$TMP/v-a5" A "A 예외 대조: 같은 플러그인의 다른 한 단어" "진입 skill 이름 'chart'"
 variant c8; edit "$TMP/v-c8/$SR" "$BANG_SR" ""
 edit "$TMP/v-c8/$SR" "## 진입 단계" "## 진입 단계
 
@@ -487,7 +496,9 @@ elif [ "$CLONE_OK" != "1" ]; then
   MANIFEST_SKIP="manifest 실측 — 커밋 상태의 사본이 없다(clone 실패)."
 fi
 if [ -z "$MANIFEST_SKIP" ]; then
-  for p in spec-distill quality-gates; do
+  manifests="$(git -C "$CL" ls-files -- 'plugins/*/.claude-plugin/plugin.json' | cut -d/ -f2)"
+  assert_contains "$manifests" "spec-distill" "manifest: 볼 플러그인을 레포에서 찾았다"
+  for p in $manifests; do
     v="$(TMPDIR="$TMP" claude plugin validate --strict --json "$CL/plugins/$p" 2>"$TMP/validate-$p.err")"
     bad="$(printf '%s' "$v" | manifest_bad "$TMP/validate-$p.err")"
     assert_eq "$bad" "" "manifest: $p (커밋 상태) 가 validate --strict 를 통과한다"

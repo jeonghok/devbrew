@@ -12,7 +12,7 @@ plugins/<your-plugin>/
 ├── dependencies.md           # 기대는 도구 · 다른 플러그인의 표(이름 · 없을 때)
 ├── switches.md             # 진입 skill 이 있으면 필수 — 끄기 변수 표(이름 · 끄는 것 · 상태 · 대신할 길). 진입 사전 검사가 읽고 README 「끄는 길」 이 같다. 끄기 변수가 없으면 머리줄 둘만. 끄기 변수는 보안 컨트롤이다 — 이름마다 읽는 코드가 있어야 한다. 끄기 변수도 스크립트도 없는 플러그인은 이 파일과 진입 사전 검사를 두지 않고, 그 진입 skill 을 shared/entry/check_invocation_surface.py 의 NO_PREFLIGHT 에 이름으로 적는다
 ├── CHANGELOG.md              # version ≥ v1.0.0이면 필수. 그보다 낮은 판도 판을 올려 머지할 때는 새 절이 있어야 한다(새 절이 없으면 머지 명령이 멈춘다)
-├── skills/<name>/            # 진입 skill 은 짧은 kebab(spec-review), 내부 skill(user-invocable: false)은 동명사(reviewing-brief)
+├── skills/<name>/            # 진입 skill 은 두 단어 이상의 짧은 kebab(spec-review. 한 단어 이름은 shared/entry/check_invocation_surface.py 의 ONE_WORD 에 이름으로 적은 것만), 내부 skill(user-invocable: false)은 동명사(reviewing-brief)
 │   └── SKILL.md              # frontmatter metadata 아래 cost_class 선언 · trigger. 진입 skill 의 꼴(allowed-tools 한 줄 · ! 사전 검사 줄 · ## 진입 단계)은 있는 진입 skill(plugins/spec-distill/skills/spec-review/SKILL.md)을 본보기로
 ├── agents/                   # optional — 각각 tools: allowlist 선언 (fail-closed)
 ├── references/               # optional — skill · agent 가 필요할 때 읽는 긴 절차 · 계약

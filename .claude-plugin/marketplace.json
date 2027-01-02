@@ -27,6 +27,12 @@
       "description": "Runs a repository's tests, all of them or a chosen part, in a Claude cloud session instead of on your machine, then brings back which tests failed or were skipped so that only those need to run locally. Each run starts one new cloud session, uploads all local branches, and uses your subscription.",
       "source": "./plugins/cloud-build",
       "category": "development"
+    },
+    {
+      "name": "north-star",
+      "description": "Keeps a map of your project: one /north-star:map run draws the modules, how they connect and their tech stack from the code (or helps you decide them for a new project), records the decisions agents should ask about before changing, and checks that the drawing still matches the written list.",
+      "source": "./plugins/north-star",
+      "category": "development"
     }
   ]
 }

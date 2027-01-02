@@ -208,7 +208,8 @@ __marimo__/
 
 .DS_Store
 *.local.md
-.claude/
+**/.claude/*
+!/.claude/rules/
 /reference/
 .omx
 

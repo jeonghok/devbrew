@@ -4,7 +4,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
 S="$ROOT/shared/entry/entry_preflight.py"
 # 사전 검사 링크와 끄기 변수 표를 싣는 플러그인 — 아래 「깨끗한 환경」 과 절 1 이 이 목록으로 읽고, --emit-scanned 도 이 목록으로 낸다
-PLUGINS="spec-distill quality-gates"
+PLUGINS="$(git -C "$ROOT" ls-files -- 'plugins/*/scripts/entry_preflight.py' | cut -d/ -f2 | tr '\n' ' ')"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' shared/entry/entry_preflight.py
   for p in $PLUGINS; do
@@ -33,7 +33,11 @@ sentinel_first() {
   esac
 }
 
-# 깨끗한 환경 — 두 표의 환경변수 이름 전부와 DEVBREW_SKIP_HOOKS 를 걷는다(개발자 셸에 남은 끄기 변수가 거짓 RED 를 내지 않게)
+for p in spec-distill quality-gates; do
+  case " $PLUGINS" in *" $p "*) ok "$p 에 진입 검사가 있다" ;; *) no "$p 에 진입 검사가 없다 (찾은 것: $PLUGINS)" ;; esac
+done
+
+# 깨끗한 환경 — 모든 표의 환경변수 이름 전부와 DEVBREW_SKIP_HOOKS 를 걷는다(개발자 셸에 남은 끄기 변수가 거짓 RED 를 내지 않게)
 NAMES="$("$PY" -c 'import sys,importlib.util
 s=importlib.util.spec_from_file_location("e",sys.argv[1])
 m=importlib.util.module_from_spec(s)
@@ -48,10 +52,10 @@ set -- $NAMES
 NNAMES=$#
 CLEAN="env -u DEVBREW_SKIP_HOOKS"
 for n in $NAMES; do CLEAN="$CLEAN -u $n"; done
-if [ "$NNAMES" -gt 0 ]; then ok "깨끗한 환경: 두 표에서 끄기 변수 $NNAMES 개를 도출했다"
+if [ "$NNAMES" -gt 0 ]; then ok "깨끗한 환경: 표에서 끄기 변수 $NNAMES 개를 도출했다"
 else no "깨끗한 환경: 도출 수가 0 이다 — CLEAN 이 비었다"; fi
 
-# 1. 리포 안 — 두 배포 지점이 정본 링크이고 ok 줄의 root 가 리포 루트다
+# 1. 리포 안 — 배포 지점마다 정본 링크이고 ok 줄의 root 가 리포 루트다
 for p in $PLUGINS; do
   link="$ROOT/plugins/$p/scripts/entry_preflight.py"
   tgt=""

@@ -18,20 +18,21 @@ TMP="$(cd "$TMP" && pwd -P)" || exit 1
 case "$TMP" in /*/entryneeds.*) ;; *) echo "임시 폴더 경로가 이상하다: $TMP" >&2; exit 1 ;; esac
 trap 'rm -rf "$TMP"' EXIT
 
+# 진입마다의 --need — 손으로 적는 기대값 표. skill 의 수와 「모두 있었다」 도 이 표에서 센다.
+NEEDS="spec-distill/epic-conductor python,git,gh
+spec-distill/intent-sync python,git
+spec-distill/reviewing-brief python,git
+spec-distill/roadmap-status python,git
+spec-distill/lookout-open python,herdr-app
+spec-distill/context-build python,git
+spec-distill/roadmap-draft python,git
+spec-distill/spec-review python,git
+quality-gates/quality-pipeline python,git,gh
+quality-gates/artifact-critique python,git
+north-star/map python,git"
+NO_SCRIPTS="cloud-build/cloud-build"   # 스크립트가 없는 플러그인의 skill — 돌릴 check_deps.py 가 없다
 expected_need() {   # expected_need <플러그인/skill> → --need 값 (빈 값 = 표에 없는 skill)
-  case "$1" in
-    spec-distill/epic-conductor)    echo "python,git,gh" ;;
-    spec-distill/intent-sync)   echo "python,git" ;;
-    spec-distill/reviewing-brief)   echo "python,git" ;;
-    spec-distill/roadmap-status)    echo "python,git" ;;
-    spec-distill/lookout-open)      echo "python,herdr-app" ;;
-    spec-distill/context-build)      echo "python,git" ;;
-    spec-distill/roadmap-draft)      echo "python,git" ;;
-    spec-distill/spec-review)       echo "python,git" ;;
-    quality-gates/quality-pipeline) echo "python,git,gh" ;;
-    quality-gates/artifact-critique) echo "python,git" ;;
-    *)                              echo "" ;;
-  esac
+  printf '%s\n' "$NEEDS" | awk -v k="$1" '$1 == k {print $2}'
 }
 shape() {   # shape <플러그인/skill> → numbered | table | gate
   case "$1" in
@@ -42,7 +43,7 @@ shape() {   # shape <플러그인/skill> → numbered | table | gate
 }
 
 n_skill="$(printf '%s\n' "$SKILLS" | grep -c .)"
-assert_eq "$n_skill" "11" "대상: 추적된 SKILL.md 가 열한 개다(도출)"
+assert_eq "$n_skill" "$(printf '%s\n' "$NEEDS" $NO_SCRIPTS | grep -c .)" "대상: 추적된 SKILL.md 의 수가 기대값 표와 같다"
 
 # fence_info <SKILL.md> → 의존 확인 펜스마다 한 줄: `<여는 줄> <루트 변수> <루트 변수 대입 줄 수> <--plugin-root 값> <--need 값>`
 fence_info() {
@@ -73,9 +74,9 @@ seen=""
 for f in $SKILLS; do
   key="$(printf '%s' "$f" | sed -n 's#^plugins/\([^/]*\)/skills/\([^/]*\)/SKILL\.md$#\1/\2#p')"
   seen="$seen $key"
-  # 스크립트가 없는 플러그인의 skill 이다 — 돌릴 check_deps.py 가 없다. 스크립트가 생기면 이 줄을 지우고 위 표에 더한다.
-  if [ "$key" = cloud-build/cloud-build ]; then
-    assert_eq "$(git -C "$ROOT" ls-files -- plugins/cloud-build/scripts)" "" "$key: 플러그인에 스크립트가 없어 의존 확인을 두지 않는다"
+  # 스크립트가 생기면 NO_SCRIPTS 에서 빼고 위 표에 더한다.
+  if [ "$key" = "$NO_SCRIPTS" ]; then
+    assert_eq "$(git -C "$ROOT" ls-files -- "plugins/${key%%/*}/scripts")" "" "$key: 플러그인에 스크립트가 없어 의존 확인을 두지 않는다"
     continue
   fi
   want="$(expected_need "$key")"
@@ -151,8 +152,7 @@ for f in $SKILLS; do
 done
 
 # 표의 모든 skill 이 실제로 있었다(표가 사라진 skill 을 가리키지 않는다)
-for key in spec-distill/epic-conductor spec-distill/intent-sync spec-distill/reviewing-brief spec-distill/roadmap-status spec-distill/lookout-open \
-           spec-distill/context-build spec-distill/roadmap-draft spec-distill/spec-review quality-gates/quality-pipeline quality-gates/artifact-critique; do
+for key in $(printf '%s\n' "$NEEDS" | cut -d' ' -f1); do
   case " $seen " in *" $key "*) ok "표의 $key 가 추적된 skill 이다" ;; *) no "표의 $key 가 추적된 skill 이 아니다" ;; esac
 done
 

@@ -32,6 +32,7 @@ pyproject.toml
 uv.lock
 plugins/quality-gates/dependencies.md
 plugins/spec-distill/dependencies.md
+plugins/north-star/dependencies.md
 $(git ls-files -- 'shared/settings/*.py')"
 if [ "${1:-}" = "--emit-scanned" ]; then
   printf '%s\n' "$SCANNED"
