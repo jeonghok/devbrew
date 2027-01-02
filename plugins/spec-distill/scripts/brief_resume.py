@@ -27,9 +27,9 @@ from state_path import SESSION_PATTERN, find_state_root, git_tree, inside_root, 
 
 CONFIRMED = tuple("- %s confirmed **" % mark for mark in ("🗣", "🗣\ufe0f", "☑", "☑\ufe0f"))
 SECTION_NO = re.compile(r"([0-9]+)\. ")
-ADVICE_PAIR = re.compile(r"- (OQ[0-9]+) \[열림\] — \[참고 · ")
+ADVICE_PAIR = re.compile(r"- (OQ[0-9]+) \[열림\] — \[참고 · ([^\]]*)\] ")
 REVIEW_TAG = "(리뷰 "
-MAX_SPOTS = 12   # 한 절에서 일부만 되돌려 보는 줄 수 — 넘으면 전부 되돌린 글과만 견준다
+MAX_LINES_READ = 120_000   # 한 절에서 일부만 되돌린 글을 견주며 읽는 줄 수의 합 — 2초쯤이다
 PROFILE = "brief"
 
 
@@ -126,7 +126,7 @@ def advice_line(line: str, no: str | None, items: dict) -> re.Match | None:
     line = line.rstrip()
     at = line.rfind(REVIEW_TAG)
     it = items.get(line[at + len(REVIEW_TAG):-1]) if at >= 0 and line.endswith(")") else None
-    shape = {"3": r"- (OQ[0-9]+): \[참고 · %s\] ", "5": r"- 위험 (?:K[0-9]+ )?— 리뷰 참고 \| \[%s\] "}.get(no)
+    shape = {"3": r"- (OQ[0-9]+): \[참고 · (%s)\] ", "5": r"- 위험 (?:K[0-9]+ )?— 리뷰 참고 \| \[%s\] "}.get(no)
     return re.match(shape % re.escape(str(it.get("category"))), line) if it and shape else None
 
 
@@ -137,10 +137,12 @@ def undone(lines: list, edits: dict) -> list:
 
 def matching_edits(lines: list, edits: dict, want) -> dict:
     """한 절의 줄에서 일부만 되돌려 해시가 `want` 가 되는 것. 없으면 전부다 — 그때 절은 바뀐 것으로 남는다.
-    원장에는 절의 해시만 있어 어느 줄이 마지막 리뷰의 글에 이미 있었는지 읽을 수 없다."""
+    원장에는 절의 해시만 있어 어느 줄이 마지막 리뷰의 글에 이미 있었는지 읽을 수 없다. 조합이 많으면 새 줄이 적거나 옛 줄이 적은 것부터
+    `MAX_LINES_READ` 까지만 견준다. 그 안에서 찾지 못하면 바뀐 것으로 남아 리뷰를 다시 받는다."""
     spots = sorted(edits)
-    sizes = range(len(spots), -1, -1) if len(spots) <= MAX_SPOTS else ()
-    for some in (c for n in sizes for c in itertools.combinations(spots, n)):
+    sizes = sorted(range(1, len(spots) + 1), key=lambda n: min(n, len(spots) - n))
+    tries = max(2 * len(spots) + 1, MAX_LINES_READ // len(lines))
+    for some in itertools.islice((c for n in sizes for c in itertools.combinations(spots, n)), tries):
         picked = {i: edits[i] for i in some}
         if engine.parse_sections("\n".join(undone(lines, picked)))["sections"][0]["hash"] == want:
             return picked
@@ -153,21 +155,24 @@ def before_closing(text: str, items: dict, then: list) -> str:
     lines, number = text.split("\n"), section_numbers(text)
     sections, old = engine.parse_sections(text)["sections"], {s["anchor"]: s["hash"] for s in then}
     pairs, edits = {}, {}
+    notes = {i: m for i, m in ((i, advice_line(lines[i], no, items)) for i, no in number.items()) if m}
+    ids = [lines[i].rstrip().rpartition(REVIEW_TAG)[2] for i in notes]
+    notes = {i: m for (i, m), tag in zip(notes.items(), ids) if ids.count(tag) == 1}   # 같은 번호가 두 줄이면 어느 쪽이 옮겨 적은 것인지 모른다
     for i, no in number.items():
         found = ADVICE_PAIR.match(lines[i]) if no == "0" else None
         if found:
-            pairs[found.group(1)] = i
+            pairs[found.groups()] = i
     for sec, end in zip(sections, [s["line"] - 1 for s in sections[1:]] + [len(lines)]):
         start, here = sec["line"] - 1, {}
         for i in range(start, end):
-            found = advice_line(lines[i], number.get(i), items)
+            found = notes.get(i)
             if number.get(i) == "2" and lines[i].startswith(CONFIRMED):
                 here[i - start] = lines[i].replace(" confirmed **", " provisional **", 1)
-            elif found and (number[i] == "5" or found.group(1) in pairs):
+            elif found and (number[i] == "5" or (found.group(1), found.group(2)) in pairs):
                 here[i - start] = None
         if here and old.get(sec["anchor"]) != sec["hash"]:
             edits.update((start + i, new) for i, new in matching_edits(lines[start:end], here, old.get(sec["anchor"])).items())
-    gone = {advice_line(lines[i], "3", items).group(1) for i in edits if number[i] == "3"}
+    gone = {notes[i].groups() for i in edits if number[i] == "3"}
     edits.update((i, None) for q, i in pairs.items() if q in gone)
     return "\n".join(undone(lines, edits))
 

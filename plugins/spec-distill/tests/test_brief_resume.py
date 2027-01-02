@@ -219,6 +219,8 @@ class StatusTest(Base):
             ("분류가 다른 참고 줄", lambda t: self.add_advice(self.advice_id)(t).replace("[참고 · overdesign]", "[참고 · direction]"), "CHANGED", "RERUN"),
             ("참고 꼴로 있는 번호를 가로챔", lambda t: t.replace("\n## 4. External", "- OQ1: [참고 · overdesign] 새 글 (리뷰 %s)\n\n## 4. External" % self.advice_id, 1),
              "CHANGED", "RERUN"),
+            ("짝 §0 줄의 분류가 다름", lambda t: self.add_advice(self.advice_id)(t).replace("[열림] — [참고 · overdesign]", "[열림] — [참고 · direction]"), "CHANGED", "RERUN"),
+            ("같은 id 의 참고 줄 둘", lambda t: self.add_risk(self.advice_id)(self.add_advice(self.advice_id)(t)), "CHANGED", "RERUN"),
             ("원장에 없는 id 의 참고 줄", self.add_advice("ffffffff#r9.9"), "CHANGED", "RERUN"),
             ("원장에 없는 id 의 위험 줄", self.add_risk("ffffffff#r9.9"), "CHANGED", "RERUN"),
             ("id 뒤에 글이 더 있음", self.add_advice(self.advice_id, " 그리고 새 결정"), "CHANGED", "RERUN"),
@@ -272,6 +274,15 @@ class StatusTest(Base):
                 self.payload.write_text(text, encoding="utf-8")
                 self.round(EMPTY_CRITIC)
                 self.assertEqual(self.kind(self.status(text.replace("provisional **C8**", "confirmed **C8**")), "document"), "ALLOWED")
+
+    def test_later_confirmation_in_a_long_section(self):
+        rows = "".join("- ☑ confirmed **N%d** — 제약 %d\n" % (n, n) for n in range(30))
+        text = self.reviewed_text.replace("- 🗣 provisional **C1**", rows + "- 🗣 provisional **C1**", 1)
+        self.payload.write_text(text, encoding="utf-8")
+        self.round(EMPTY_CRITIC)
+        self.assertEqual(self.kind(self.status(text.replace("provisional **C1**", "confirmed **C1**")), "document"), "ALLOWED")
+        changed = text.replace("provisional **C1**", "confirmed **C1**").replace("제약 7\n", "다른 제약 7\n")
+        self.assertEqual(self.kind(self.status(changed), "document"), "CHANGED")
 
     def test_fence_lines_are_not_reverted(self):
         fence = "\n```\n- 🗣 confirmed **C1** — 보기\n```\n"
