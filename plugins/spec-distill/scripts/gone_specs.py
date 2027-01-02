@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import legacy_names  # noqa: E402
 from check_bundle_coverage import deferred_rows  # noqa: E402
-from roadmap_model import FormatError, frontmatter, unquote  # noqa: E402
+from roadmap_model import RECEIVED, FormatError, frontmatter, unquote  # noqa: E402
 from roadmap_status import find_specs  # noqa: E402
 from team_layout import LAYOUT_TEAM  # noqa: E402
 
@@ -170,7 +170,7 @@ def _now(git, docs, tree: str, paths: list) -> str:
 def _target(b: dict) -> bool:
     """이력을 볼 에픽 — 설계문서가 모두 없는 에픽과 산출물을 적은 에픽은 `deferral` 이 상태 계산의 보고만으로 가른다."""
     return (b["kind"] == "bundle" and "산출물" not in b["extras"] and bool(b["specs"])
-            and (b["stage"] in ("머지됨", "끝남") or b["stage"].startswith("일부 머지")))
+            and (b["stage"] in RECEIVED or b["stage"].startswith("일부 머지")))
 
 
 def _uncounted(text: str, counted: set):

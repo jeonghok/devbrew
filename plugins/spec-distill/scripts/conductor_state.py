@@ -4,7 +4,7 @@
 
 기계 상태는 이 기계에서만 뜻이 있는 것(PR 번호 캐시 · 실행 원장 위치 · 자원 · 살아 있는 agent · 작업(로드맵 밖 일 포함) · 에픽 PR 번호 기록 · 기다리는 질문 ·
 아직 커밋하지 못한 기록)만 담는다. 이어 가기에 필요한 기록은 에픽 설계문서의 절이 주인이다.
-넘김 상태 계산은 읽기 전용 `roadmap_model.py` 가 하고 여기서 다시 내보낸다. 상태 계산(`roadmap_status.py`) · 화면(`control_plane.py`) · 리더 스크립트가 이 모듈 하나를 쓴다.
+넘김 상태 계산은 읽기 전용 `roadmap_model.py` 가 한다. 상태 계산(`roadmap_status.py`) · 화면(`control_plane.py`) · 리더 스크립트가 이 모듈 하나를 쓴다.
 
 명령줄(읽기만):
   conductor_state.py path --roadmap <로드맵 레포 상대경로>   이 기계의 기계 상태 파일 경로
@@ -28,9 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import repo_defaults  # noqa: E402
 import workflow_superpowers  # noqa: E402
 from ledger_marker import _atomic_write, _read_line  # noqa: E402 — 리뷰 원장 표지와 같은 방식
-from roadmap_model import (  # noqa: E402,F401 — 옮긴 이름의 옛 자리
-    CONFIRM_RE, EPIC_RE, FormatError, IMPL_PREFIX, ISSUE_RE, RECEIVED, RECORD_HEADING, RULINGS_HEADING, _headings,
-    confirmed_keys, handoff_key, handoff_rows, impl_done, rulings_archived, section_lines)
+from roadmap_model import EPIC_RE, handoff_key  # noqa: E402
 from state_path import SESSION_PATTERN, state_root  # noqa: E402
 
 MACHINE_FILE = "machine.md"

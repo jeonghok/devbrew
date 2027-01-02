@@ -1629,7 +1629,7 @@ class PathShape(unittest.TestCase):   # M26 · S4 — 경계 바로 뒤의 `/` �
         self.assertEqual(CB.redact("fatal: key=/p/q 리더/담당자/일꾼 (/나의/폴더)"), "fatal: key=<경로> 리더/담당자/일꾼 (<경로>")
 
 
-class DoneStages(unittest.TestCase):   # M27 — 글자로 복제한 목록이 상태 계산의 것과 같다
+class DoneStages(unittest.TestCase):   # M27 — 상태 브랜치가 쓰는 목록이 상태 계산의 것과 같다
     def test_done_stages_are_the_status_computations_done(self):
         import roadmap_status as RS
         self.assertEqual(CB.DONE_STAGES, RS.DONE)

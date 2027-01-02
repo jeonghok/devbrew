@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import conductor_state as cs  # noqa: E402
+import roadmap_model  # noqa: E402
 import state_path  # noqa: E402
 
 RM = "docs/superpowers/roadmaps/rm/roadmap.md"
@@ -375,14 +376,14 @@ class Handoffs(unittest.TestCase):
                 ("항목 넷", "이유", "#7"), ("항목 다섯", "이유", "없음")]
         records = {"R3": cs.confirm_line("R1", "s.md", "항목 둘", "AC 보고 AC4")}
         stages = {"R1": "구현 끝", "R2": "설계 중", "R3": "머지됨", "R4": "머지됨"}
-        got = {r["item"]: r["state"] for r in cs.handoff_rows([("R1", "s.md", rows)], stages, records)}
+        got = {r["item"]: r["state"] for r in roadmap_model.handoff_rows([("R1", "s.md", rows)], stages, records)}
         self.assertEqual(got, {"항목 가 · 나": "열림", "항목 둘": "확인됨", "항목 셋": "처리됨",
                                "항목 넷": "이슈", "항목 다섯": "받는 곳 없음"})
 
     def test_confirm_key_ignores_other_giver(self):
         line = cs.confirm_line("R9", "s.md", "항목", "근거")
-        self.assertIn(("R9", cs.handoff_key("R9", "s.md", "항목")), cs.confirmed_keys(line))
-        self.assertNotIn(("R1", cs.handoff_key("R1", "s.md", "항목")), cs.confirmed_keys(line))
+        self.assertIn(("R9", roadmap_model.handoff_key("R9", "s.md", "항목")), roadmap_model.confirmed_keys(line))
+        self.assertNotIn(("R1", roadmap_model.handoff_key("R1", "s.md", "항목")), roadmap_model.confirmed_keys(line))
 
 
 class DocSections(unittest.TestCase):
@@ -390,18 +391,18 @@ class DocSections(unittest.TestCase):
            "## 구현 대조 — docs/p1.md\n\n- 요약\n")
 
     def test_impl_done_is_per_plan(self):
-        self.assertTrue(cs.impl_done(self.DOC, "docs/p1.md"))
-        self.assertFalse(cs.impl_done(self.DOC, "docs/p2.md"))
-        self.assertFalse(cs.impl_done(self.DOC, "p2.md"))   # 펜스 안 머리는 절이 아니다
+        self.assertTrue(roadmap_model.impl_done(self.DOC, "docs/p1.md"))
+        self.assertFalse(roadmap_model.impl_done(self.DOC, "docs/p2.md"))
+        self.assertFalse(roadmap_model.impl_done(self.DOC, "p2.md"))   # 펜스 안 머리는 절이 아니다
 
     def test_rulings_archived(self):
-        self.assertEqual(cs.rulings_archived(self.DOC), ["- Task 1: Ruling: 가 — 왜 — 비용"])
-        self.assertIsNone(cs.rulings_archived("# 판정 절 없음\n"))
+        self.assertEqual(roadmap_model.rulings_archived(self.DOC), ["- Task 1: Ruling: 가 — 왜 — 비용"])
+        self.assertIsNone(roadmap_model.rulings_archived("# 판정 절 없음\n"))
 
     def test_duplicate_heading_raises_and_prefix_is_not_a_match(self):
-        with self.assertRaises(cs.FormatError):
-            cs.rulings_archived("## 판정\n\n- a\n\n## 판정\n\n- b\n")
-        self.assertIsNone(cs.rulings_archived("## 판정 근거\n\n- a\n"))
+        with self.assertRaises(roadmap_model.FormatError):
+            roadmap_model.rulings_archived("## 판정\n\n- a\n\n## 판정\n\n- b\n")
+        self.assertIsNone(roadmap_model.rulings_archived("## 판정 근거\n\n- a\n"))
 
     def test_ledger_rulings(self):
         text = "# SDD ledger — plan: p\nTask 1: complete\nTask 2: Ruling: x — y — z\nFinal: Ruling: w\n"

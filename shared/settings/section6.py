@@ -94,6 +94,45 @@ def fence_spans_in(text: str) -> list:
     return _fence_spans(text)
 
 
+def _long_blocks(lines) -> dict:
+    """백틱 넷 이상이나 물결표로 연 닫힌 코드 블록 — {여는 줄 번호: 닫는 줄 번호}, 0부터. 여는 줄보다 덜 들여 쓴 줄이 든 블록은
+    뺀다 — 목록 안의 블록이면 그 줄에서 목록과 함께 끝난다."""
+    text = "\n".join(lines) + "\n"
+    out = {}
+    for start, end in fence_spans_in(text):
+        block = text[start:end].split("\n")
+        opener = block[0].lstrip(" ")
+        indent = block[0][:len(block[0]) - len(opener)]
+        closed = end < len(text)   # 닫히지 않은 구간은 글 끝까지다
+        if closed and opener.startswith(("````", "~~~")) and all(ln.startswith(indent) for ln in block if ln.strip()):
+            first = text.count("\n", 0, start)
+            out[first] = first + len(block) - 1
+    return out
+
+
+def _fence_mark(line: str) -> bool:
+    return line.lstrip().startswith("```")
+
+
+def fenced_lines(lines, opens=_fence_mark, closes=_fence_mark):
+    """(줄, 펜스 안 · 펜스 줄 자신이면 True) 짝들. 펜스는 `opens` 인 줄에서 열고 `closes` 인 줄에서 닫는다. 그 밖에서 여는
+    `_long_blocks` 의 블록은 통째로 펜스다 — 안의 ``` 줄은 열지도 닫지도 않는다. 계획 · 지휘 기록을 줄 단위로 읽는 판독기가 쓴다.
+    기본 표시는 들여쓰기를 가리지 않고 닫는 길이도 보지 않아 위의 펜스 구간과 다를 수 있다 — §6 경계는 이것으로 재지 않는다."""
+    long_blocks = _long_blocks(lines)
+    inside, until = False, -1
+    for i, line in enumerate(lines):
+        if not inside:
+            until = long_blocks.get(i, until)
+        if i <= until:
+            yield line, True
+        elif inside:
+            inside = not closes(line)
+            yield line, True
+        else:
+            inside = opens(line)
+            yield line, inside
+
+
 def col0_fence_spans_in(text: str) -> list:
     """주어진 글 안에서 **열 0 에서 연** 펜스 구간 — 줄의 «코드라서 읽지 않는다» 면제는 이것만 받는다. 들여 쓴 여는 줄이 연
     펜스는 컨테이너마다 다르게 읽혀 면제하지 않는다."""

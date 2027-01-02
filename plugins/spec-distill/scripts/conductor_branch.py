@@ -47,7 +47,7 @@ RULE_UNREADABLE = "브랜치 규칙을 읽지 못했다"
 SETTINGS_UNREADABLE = "레포 설정을 읽지 못해 상태 브랜치를 쓰지 않는다"
 NO_BRANCH = "상태 브랜치 없음"
 RULE_VERDICTS = ("없음", "규칙", "읽지 못함")
-DONE_STAGES = ("머지됨", "끝남")
+DONE_STAGES = roadmap_model.RECEIVED
 GIT_ALLOWED = frozenset({"rev-parse", "cat-file", "ls-tree", "for-each-ref", "config", "rev-list", "diff-tree",
                          "hash-object", "read-tree", "update-index", "write-tree", "commit-tree", "update-ref", "push",
                          "fetch", "ls-remote", "check-ref-format"})
