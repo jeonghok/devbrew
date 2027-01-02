@@ -117,3 +117,4 @@ L1 은 나머지와 파일이 겹치지 않아 먼저 간다. L3 · L4 · L5 는
   - 지휘 맥락 경제 E6 둘째 PR 보다 먼저 가도 된다(t4c).
   - #611 과 `feature/quality-pipeline-compaction` 은 먼저 준비된 쪽이 먼저 간다(t112). 다만 순서 목록에서 그 PR 의 테스트 칸이 「도는 중」 이나 「끝남」 이면 그 머지를 기다린다. 이쪽이 머지하면 t112 에 알린다.
   - 묶음 3 · 4 · 5 도 기다리지 않고 `feature/lighten-agent-tools` 위에서 만든다(묶음 3 은 #611 의 브랜치도 합친다). PR 은 묶음 2 가 머지된 뒤에 연다.
+- #602(t1m9) 가 먼저 머지되면, #615 는 main 을 합친 뒤 틀리게 되는 글 셋을 함께 고친다: `.claude/rules/north-star/project.md` 「바꾸기 전에 묻는 것」 의 `tools:` 문장과 그 까닭 · 뺀 후보 줄(「결과를 만든 쪽이 자기 결과를 판정하지 않는다」 는 그대로) · `.claude/rules/north-star/quality_gates.md` 의 「security-reviewer 에 웹 도구를 주지 않는다」 · `docs/north-star/modules/quality_gates.md` 의 「읽기 도구만 가진다」. #615 가 먼저면 그쪽이 고친다. 사용자가 그쪽 창에서 「#615에서 함께 바꾼다」 고 답했다고 t1m9 가 전했다(2027-01-02).
