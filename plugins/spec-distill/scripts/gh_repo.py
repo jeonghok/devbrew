@@ -7,7 +7,7 @@
 `repo view` 만 같은 값을 인자로 준다. `gh_graphql`(`gh api graphql`)은 `-R` 대신 `--hostname <host>` 와 owner · name
 변수로 같은 레포를 가리킨다. 멈춤은 `GhStop` 하나로 내고, 그 메시지가 사람에게 보일 한 줄이다:
   - gh 없음 → 설치 주소
-  - origin 이 없거나 URL 을 못 읽음(`://` 꼴의 첫 `/` 앞에 `#` · `?` 나, ssh 주소면 `%` 가 있는 것 포함) → `git remote get-url origin` 확인
+  - origin 이 없거나 URL 을 못 읽음(https 주소의 첫 `/` 앞에 `#` · `?` 가 있는 것, SSH 꼴의 앞부분이 허용하는 꼴이 아닌 것 포함) → `git remote get-url origin` 확인
   - SSH 꼴 origin 의 호스트를 `ssh -G` 로 풀지 못함(ssh 없음 포함) → 확인할 명령
   - 인증 실패 → `gh auth login --hostname <host>`
   - 레포를 못 찾음(could not resolve to a repository) · GitHub 이 아닌 GraphQL(no such type pullrequest)
@@ -64,11 +64,20 @@ def _split_git(path: str):
     return parts[0], parts[1]
 
 
+def _ssh_front(front: str) -> bool:
+    """SSH 꼴 주소의 경로 앞부분 전체가 `[사용자@]호스트[:숫자]` 인가. 사용자와 호스트는 영숫자 · `.` · `_` · `-` 뿐이고 `-` 로
+    시작하지 않는다. 그 밖의 글자는 git 이 다르게 가른다 — `ssh://evil.org%2f@github.com/o/r` 과 `[evil.org]@github.com:o/r` 은
+    evil.org 에 닿는다."""
+    user, at, hostport = front.rpartition("@")
+    host, _colon, port = hostport.partition(":")
+    names = [user, host] if at else [host]
+    return all(_USER_RE.fullmatch(n) and not n.startswith("-") for n in names) and bool(_PORT_RE.fullmatch(port))
+
+
 def _parse_origin(url: str):
     """(host 소문자, owner, repo, SSH 꼴인가, 사용자 이름 | "") 또는 None. https · ssh:// · scp 꼴(`[user@]host:owner/repo`)만
-    읽는다. `://` 꼴의 첫 `/` 앞에 `#` 이나 `?` 가 있으면 읽지 않는다 — `https://evil.org#@github.com/o/r` 이 실제로 닿는
-    호스트는 evil.org 다. ssh 주소도 같은 꼴은 읽지 않는다. ssh 주소는 거기에 `%` 가 있어도 읽지
-    않는다 — git 이 `%2f` 를 먼저 풀어 `ssh://evil.org%2f@github.com/o/r` 은 evil.org 에 닿는다. ssh 를 부르지 않는다."""
+    읽는다. https 주소의 첫 `/` 앞에 `#` 이나 `?` 가 있으면 읽지 않는다 — `https://evil.org#@github.com/o/r` 이 실제로 닿는
+    호스트는 evil.org 다. SSH 꼴은 경로 앞부분이 `_ssh_front` 의 꼴일 때만 읽는다. ssh 를 부르지 않는다."""
     u = (url or "").strip()
     if "://" in u:
         scheme, rest = u.split("://", 1)
@@ -76,17 +85,17 @@ def _parse_origin(url: str):
             return None
         hostport, sep, path = rest.partition("/")
         is_ssh = scheme.lower() == "ssh"
-        if not sep or "#" in hostport or "?" in hostport or (is_ssh and "%" in hostport):
+        if not sep or "#" in hostport or "?" in hostport:
             return None
-        user, _at, hostport = hostport.rpartition("@")
-        host = hostport.partition(":")[0]
     else:
         hostport, sep, path = u.partition(":")
         if not sep or "/" in hostport or "\\" in hostport:
             return None
-        user, _at, host = hostport.rpartition("@")
         is_ssh = True
-    host = host.lower()
+    if is_ssh and not _ssh_front(hostport):
+        return None
+    user, _at, hostport = hostport.rpartition("@")
+    host = hostport.partition(":")[0].lower()
     names = _split_git(path)
     if not host or names is None:
         return None
@@ -102,6 +111,7 @@ def parse_origin_url(url: str):
 
 _HOST_RE = re.compile(r"[a-z0-9._-]+")
 _USER_RE = re.compile(r"[A-Za-z0-9._-]+")
+_PORT_RE = re.compile(r"[0-9]*")
 _RESOLVED_RE = re.compile(r"[a-z0-9.-]+")
 _told = set()
 

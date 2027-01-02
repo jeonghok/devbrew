@@ -6,7 +6,7 @@
 ## [Unreleased]
 
 ### Fixed
-- **origin 주소의 `#` · `?` 뒤를 호스트로 읽지 않는다** — `https://evil.org#@github.com/o/r` 처럼 첫 `/` 앞에 `#` 이나 `?` 가 있는 주소를 github.com 의 레포로 읽었다. 이제 주소를 읽지 못했다고 하고 멈춘다.
+- **다른 호스트로 가는 origin 주소를 github.com 의 레포로 읽지 않는다** — `https://evil.org#@github.com/o/r` · `ssh://evil.org%2f@github.com/o/r` · `[evil.org]@github.com:o/r` 은 git 이 evil.org 로 가는데 github.com 으로 읽었다. 이제 https 주소는 첫 `/` 앞에 `#` 이나 `?` 가 있으면, SSH 주소는 경로 앞부분이 `[사용자@]호스트[:포트 숫자]`(사용자와 호스트는 영숫자 · `.` · `_` · `-`)가 아니면 주소를 읽지 못했다고 하고 멈춘다. 사용자 칸에 비밀번호를 적은 ssh 주소(`ssh://git:<비밀번호>@github.com/o/r`)도 이제 읽지 않는다.
 
 ### Changed
 - 함께 쓰는 `section6.py` 에 코드 블록을 줄 단위로 읽는 함수가 더해졌다. 동작은 바뀌지 않는다.

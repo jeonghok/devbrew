@@ -108,8 +108,12 @@ class GithubHosts(unittest.TestCase):
                     self.slug(url)
                 self.assertEqual(str(cm.exception), STOP)          # 주소(그 안의 비밀값)를 싣지 않는다
 
-    def test_percent_before_the_first_slash_of_an_ssh_url_stops(self):   # git 은 ssh 주소의 `%2f` 를 먼저 풀어 evil.org 에 닿는다
-        for url in ("ssh://evil.org%2f@github.com/o/r", "ssh://evil.org%2F@github.com/o/r", "SSH://evil.org%3a22%2f@github.com/o/r"):
+    def test_ssh_front_outside_the_allowed_shape_stops(self):
+        for url in ("ssh://evil.org%2f@github.com/o/r", "ssh://evil.org%2F@github.com/o/r", "SSH://evil.org%3a22%2f@github.com/o/r",
+                    "ssh://[evil.org]@github.com/o/r", "ssh://git@[evil.org]@github.com/o/r", "[evil.org]@github.com:o/r",
+                    "git@[evil.org]@github.com:o/r",                                     # 여기까지는 git 이 evil.org 로 간다
+                    "ssh://git:pw@github.com/o/r", "ssh://git@github.com:22x/o/r", "ssh://-x@github.com/o/r",
+                    "ssh://@github.com/o/r", "-x@github.com:o/r"):
             with self.subTest(url=url):
                 self.assertIsNone(gh_repo.parse_origin_url(url))
                 with self.assertRaises(gh_repo.GhStop) as cm:
@@ -118,6 +122,12 @@ class GithubHosts(unittest.TestCase):
 
     def test_credentials_without_hash_or_question_mark_are_read(self):   # 양의 짝
         for url in ("https://user:p%23@github.com/o/r", "https://x-access-token:abc@github.com/o/r", "git@github.com:o/r"):
+            with self.subTest(url=url):
+                self.assertEqual(self.slug(url), ("github.com", "o", "r"))
+
+    def test_ssh_front_of_the_allowed_shape_is_read(self):   # 양의 짝
+        for url in ("git@github.com:o/r", "github.com:o/r", "org-123@github.com:o/r", "ssh://git@github.com:22/o/r",
+                    "ssh://github.com/o/r", "ssh://a.b_c-1@GitHub.com/o/r.git"):
             with self.subTest(url=url):
                 self.assertEqual(self.slug(url), ("github.com", "o", "r"))
 

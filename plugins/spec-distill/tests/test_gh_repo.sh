@@ -281,35 +281,60 @@ done
 
 # 두 구현(gh_repo.py slug · quality-gates 의 gh-repo.sh)이 같은 주소에 같은 답을 낸다 — 종료 코드와 stdout
 while read -r url want; do
+  case "$url" in ''|'##') continue ;; esac   # 빈 줄 · 표의 주석
   sslug two "$url" "$FAKEPATH"
   assert_eq "$RC:$OUT" "$want" "gh_repo.py: ${url}"
+  case "$url" in *s3cret*) assert_not_contains "$ERR" "s3cret" "gh_repo.py: 거절한 글에 비밀번호가 없다(${url})" ;; esac
   OUT="$(cd "$T/two" && PATH="$FAKEPATH" bash "$ROOT/plugins/quality-gates/scripts/gh-repo.sh" 2>/dev/null)"; RC=$?
   assert_eq "$RC:$OUT" "$want" "gh-repo.sh: ${url}"
 done <<'URLS'
+## 거절 — git 이 실제로 다른 호스트(evil.org)로 간다
 https://evil.org#@github.com/o/r 3:
 https://evil.org?@github.com/o/r 3:
-ssh://evil.org#@github.com/o/r 3:
-ssh://evil.org?@github.com/o/r 3:
-https://github.com#/o/r 3:
-https://github.com?/o/r 3:
-https://github.com#@evil.org/o/r 3:
-https://user:pa#ss@github.com/o/r 3:
 https://evil.org#.github.com/o/r 3:
 https://evil.org#@github.com 3:
 ssh://evil.org%2f@github.com/o/r 3:
 ssh://evil.org%2F@github.com/o/r 3:
 SSH://evil.org%3a22%2f@github.com/o/r 3:
-ssh://git@github.com/o/r%20x 0:github.com/o/r%20x
-git%2f@github.com:o/r 0:github.com/o/r
+ssh://[evil.org]@github.com/o/r 3:
+ssh://git@[evil.org]@github.com/o/r 3:
+[evil.org]@github.com:o/r 3:
+git@[evil.org]@github.com:o/r 3:
+
+## 거절 — 우리가 읽지 않을 뿐이다
+ssh://evil.org#@github.com/o/r 3:
+ssh://evil.org?@github.com/o/r 3:
+https://github.com#/o/r 3:
+https://github.com?/o/r 3:
+https://github.com#@evil.org/o/r 3:
+https://user:s3cret#x@github.com/o/r 3:
+ssh://git:s3cret@github.com/o/r 3:
+git%2f@github.com:o/r 3:
+git#x@github.com:o/r 3:
+git@github.com#x:o/r 3:
+ssh://git@github.com:22x/o/r 3:
+ssh://git@evil.org:22@github.com/o/r 3:
+ssh://-x@github.com/o/r 3:
+-x@github.com:o/r 3:
+ssh://@github.com/o/r 3:
+@github.com:o/r 3:
+gité@github.com:o/r 3:
+
+## 읽는다
 https://user:p%23@github.com/o/r 0:github.com/o/r
 https://x-access-token:abc@github.com/o/r 0:github.com/o/r
 https://github.com@evil.org/o/r 0:evil.org/o/r
 https://github.com/o/r#x 0:github.com/o/r#x
 https://github.com/o/r?x 0:github.com/o/r?x
+ssh://git@github.com/o/r%20x 0:github.com/o/r%20x
 ssh://git@github.com:22/o/r.git 0:github.com/o/r
+ssh://git@github.com:/o/r 0:github.com/o/r
+ssh://github.com/o/r 0:github.com/o/r
+ssh://git@github-work:22/o/r 0:github.com/o/r
 git@github.com:o/r 0:github.com/o/r
-git#x@github.com:o/r 0:github.com/o/r
-git@github.com#x:o/r 3:
+github.com:o/r 0:github.com/o/r
+org-123@github.com:o/r 0:github.com/o/r
+git@github_work:o/r 0:github.com/o/r
 URLS
 
 # pr-number — PR 주소의 레포가 origin 일 때만 번호. gh 를 부르지 않는다
