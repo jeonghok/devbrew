@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# guards: plugins/*/skills/*/SKILL.md plugins/*/references/*.md plugins/*/skills/*/references/*.md CLAUDE.md
+# guards: plugins/*/skills/*/SKILL.md plugins/*/references/*.md plugins/*/skills/*/references/*.md CLAUDE.md docs/superpowers/roadmaps/HANDBOOK.md
 # 지출 승인 대신 규모 공시.
-#  (가) 모든 SKILL.md 와 reference, CLAUDE.md 에 지출 승인 문구가 없다 — 대상은 도출한다.
+#  (가) 모든 SKILL.md 와 reference, CLAUDE.md, HANDBOOK.md 에 지출 승인 문구가 없다 — 대상은 도출한다.
 #  (나) 게이트가 있던 두 skill 의 공시 절에 「지출 승인을 묻지 않는다」 가 있다.
 #  RC14 — 두 skill 의 루프 상한은 남는다.
 # Run (리포 루트에서): bash shared/tests/test_cost_disclosure.sh
@@ -14,7 +14,7 @@ derive_git() { git -C "$1" ls-files -- 'plugins/*/skills/*/SKILL.md' \
   'plugins/*/references/*.md' 'plugins/*/skills/*/references/*.md' | sort; }
 derive_find() { ( cd "$1" && find plugins -path 'plugins/*/skills/*/SKILL.md' \
   -o -path 'plugins/*/references/*.md' -o -path 'plugins/*/skills/*/references/*.md' | sort ); }
-derive_rules() { ( cd "$1" && ls CLAUDE.md 2>/dev/null ); }
+derive_rules() { ( cd "$1" && ls CLAUDE.md docs/superpowers/roadmaps/HANDBOOK.md 2>/dev/null ); }
 
 # scan <root> <목록 파일> — 걸린 파일마다 <파일>\t<문구>. 읽지 못한 파일도 낸다(조용한 통과 금지).
 scan() {
@@ -53,11 +53,12 @@ else
   diff "$TMP/git.lst" "$TMP/find.lst" | sed 's/^/      /'
 fi
 assert_eq "$(grep -cxF 'CLAUDE.md' "$TMP/rules.lst")" "1" "도출: 규칙 문서에 CLAUDE.md 가 든다"
+assert_eq "$(grep -cxF 'docs/superpowers/roadmaps/HANDBOOK.md' "$TMP/rules.lst")" "1" "도출: 규칙 문서에 HANDBOOK.md 가 든다"
 
 # ── (가) 실제 레포 — 지출 승인 문구 0 ───────────────────────────────────────
 cat "$TMP/find.lst" "$TMP/rules.lst" > "$TMP/all.lst"
 hits="$(scan "$ROOT" "$TMP/all.lst")"
-assert_eq "$hits" "" "(가) SKILL.md · reference · CLAUDE.md 에 지출 승인 문구가 없다"
+assert_eq "$hits" "" "(가) SKILL.md · reference · CLAUDE.md · HANDBOOK.md 에 지출 승인 문구가 없다"
 
 # 양성 — 상한을 여는 질문은 걸리지 않는다(훑은 목록에 들었고 문구가 있고 scan 이 내지 않는다).
 for pair in 'plugins/spec-distill/skills/context-build/SKILL.md|닿으면 연장을 묻는다' \

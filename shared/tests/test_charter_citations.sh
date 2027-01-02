@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# guards: CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json docs/testing.md
+# guards: CLAUDE.md docs/superpowers/roadmaps/HANDBOOK.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json docs/testing.md
 # test_charter_citations.sh — 헌장 인용 락 (설계 §6.5.4 · AC19 · AC20).
 #
-# 헌장(CLAUDE.md)이 이름으로 박는 것은 실재해야 한다. 조항이 가리키던 대상이
+# 헌장(CLAUDE.md 와 그것이 가져오는 HANDBOOK.md)이 이름으로 박는 것은 실재해야 한다. 조항이 가리키던 대상이
 # 사라져도 조항 자체에 락이 없으면 제거가 GREEN 으로 통과하고 조항이 대상 없이 남는다(§6.5.4).
 # 이름은 두 갈래로 도출한다 — 모양 하나로는 진짜 인용과 예시 이름(명명 규칙 · 금지 예시)을 못 가른다.
 #  1. 모양으로 인식되는 인용은 실재한다 — 백틱 토큰 · 마크다운 링크 대상 중 `/` 를 품은 경로,
@@ -13,13 +13,13 @@
 #  2. 이력에서 사라진 이름은 헌장에 없다 — HEAD 이력에서 agent · 스크립트 · 플러그인으로 존재했으나
 #     지금 어떤 추적 파일 이름으로도 없는 식별자 모양(`-` `_` `.` 를 품은) 이름. 백틱 밖 산문도 잰다.
 #     한 단어 이름(예: adversarial)은 산문 낱말과 부딪쳐 건너뛴다 — 이 락이 못 보는 자리다.
-# AC20 — marketplace.json · qg plugin.json · CLAUDE.md 에 runtime-verifier · 2-gate 가 없다.
+# AC20 — marketplace.json · qg plugin.json · CLAUDE.md · HANDBOOK.md 에 runtime-verifier · 2-gate 가 없다.
 # git 트리 · 이력을 못 읽으면 조용히 통과하지 않는다(git archive 사본 · 얕은 클론은 RED).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ "${1:-}" = "--emit-scanned" ]; then
   cd "$ROOT" || exit 1
-  printf '%s\n' CLAUDE.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json docs/testing.md
+  printf '%s\n' CLAUDE.md docs/superpowers/roadmaps/HANDBOOK.md .claude-plugin/marketplace.json plugins/quality-gates/.claude-plugin/plugin.json docs/testing.md
   exit 0
 fi
 . "$ROOT/shared/tests/assert.sh"
@@ -69,16 +69,15 @@ for p in tracked:
     for i in range(1, len(parts)):
         tracked_dirs.add("/".join(parts[:i]))
 
-charter = ["CLAUDE.md"]
+charter = ["CLAUDE.md", "docs/superpowers/roadmaps/HANDBOOK.md"]
 texts = {}
 for p in charter:
     t = read(p)
     if t is not None:
         texts[p] = t
-if "CLAUDE.md" in texts:
-    out("OK", "헌장 CLAUDE.md 를 읽었다")
-else:
-    out("NO", "헌장 CLAUDE.md 를 읽지 못했다")
+        out("OK", f"헌장 {p} 를 읽었다")
+    else:
+        out("NO", f"헌장 {p} 를 읽지 못했다")
 
 # ── 갈래 1: 모양으로 인식되는 인용은 실재한다 ────────────────────────────────
 plugins = {p.split("/")[1] for p in tracked
@@ -220,7 +219,7 @@ else:
 # 「게이트웨이」를 거른다. 공백 붙은 「2 게이트」는 뺀다 — 「Law 2 게이트」·
 # 「라운드 2 게이트」와 구별이 안 된다.
 FORBID = re.compile(r"runtime-verifier|(?i:\b(?:2|two)[- ]gates?\b)|(?<![\w-])두[ -]?게이트(?!웨이)|(?<![\w-])2-?게이트(?!웨이)")
-for p in (".claude-plugin/marketplace.json", "plugins/quality-gates/.claude-plugin/plugin.json", "CLAUDE.md"):
+for p in (".claude-plugin/marketplace.json", "plugins/quality-gates/.claude-plugin/plugin.json", *charter):
     t = read(p)
     if t is None:
         continue

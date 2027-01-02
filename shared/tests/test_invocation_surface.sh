@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/** shared/** CLAUDE.md README.md docs/plugin-authoring.md docs/git-workflow/** .claude-plugin/marketplace.json
+# guards: plugins/** shared/** CLAUDE.md docs/superpowers/roadmaps/HANDBOOK.md README.md docs/plugin-authoring.md docs/git-workflow/** .claude-plugin/marketplace.json
 #
 # 호출 표면 정합 락의 집행과 이빨.
 #  1부 합성 리포 — 양성 대조 GREEN · 축 A~I 변이마다 RED + 그 축의 태그 · 음성 대조 GREEN
@@ -296,6 +296,7 @@ edit "$CL/$RSR" "spec-distill spec-review\`" "spec-distill spec-review \$ARGUMEN
 put "$CL/plugins/spec-distill/skills/intent-sync/SKILL.md" "다음은 /context-build 다"; expect_red "$CL" G "실제 G 추가: bare 진입 이름" "bare /context-build"; reset_cl || return 1
 put "$CL/plugins/spec-distill/commands/x.md" "---";             expect_red "$CL" H "실제 H 추가: 명령 층 부활" "commands/ 층"; reset_cl || return 1
 put "$CL/CLAUDE.md" "reviewing-spec";                           expect_red "$CL" I "실제 I 추가: 옛 이름 재삽입" "옛 이름 'reviewing-spec'"; reset_cl || return 1
+put "$CL/docs/superpowers/roadmaps/HANDBOOK.md" "reviewing-spec"; expect_red "$CL" I "실제 I 추가: HANDBOOK 에 옛 이름 재삽입" "옛 이름 'reviewing-spec'"; reset_cl || return 1
 put "$CL/plugins/spec-distill/README.md" "/spec-distill:spec-interview"; expect_red "$CL" I "실제 I 추가: 옛 진입 이름 재삽입" "옛 이름 'spec-interview'"; reset_cl || return 1
 rm -rf "$CL/plugins/spec-distill/skills/context-build"; expect_red "$CL" I "실제 I 삭제: 새 이름 skill 디렉토리(양성 짝)" "'context-build'"; reset_cl || return 1
 put "$CL/plugins/spec-distill/scripts/n.py" "# docs/superpowers/interview/x.md · plugins/spec-distill/README.md"

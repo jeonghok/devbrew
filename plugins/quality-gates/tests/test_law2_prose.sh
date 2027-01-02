@@ -5,7 +5,7 @@
 #   disallowedTools 배열  지원하는 필드다. 다만 이 레포의 agent 는 allowlist 로 막으므로, 배열이 글에 남으면 다음 저자가
 #                         denylist 를 되살리라는 뜻으로 읽을 수 있다.
 #
-# 보지 않는 것(기록): CHANGELOG · docs/archive/** · docs/superpowers/**
+# 보지 않는 것(기록): CHANGELOG · docs/archive/** · docs/superpowers/**(CLAUDE.md 가 가져오는 HANDBOOK 은 뺀다)
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT" || exit 1
@@ -19,7 +19,10 @@ cd "$ROOT" || exit 1
 # 는 그 분리분을 못 본다. 실측: finishing.md 로 233줄이 빠져나간 뒤에도 이 락은 GREEN 이었다.
 # agent 도구 표면을 서술하는 산문은 절차 전문 쪽으로 따라 이동하므로 정확히 그 자리가
 # 위험하다. references/*.md 를 **도출**해 코퍼스에 넣는다(열거 아님 — 새 파일 자동 포함).
-FILES=(CLAUDE.md docs/plugin-authoring.md)
+HANDBOOK="docs/superpowers/roadmaps/HANDBOOK.md"
+FILES=(CLAUDE.md "$HANDBOOK" docs/plugin-authoring.md)
+# 아래 반복문은 없는 파일을 말없이 건너뛴다 — HANDBOOK 이 없으면 여기서 실패한다.
+[ -f "$HANDBOOK" ] && ok "AC16: $HANDBOOK 이 있다" || no "AC16: $HANDBOOK 이 없다 — 원칙 줄을 읽지 못한다"
 while IFS= read -r f; do FILES+=("$f"); done < <(ls plugins/*/README.md 2>/dev/null)
 while IFS= read -r f; do FILES+=("$f"); done < <(find plugins/*/skills -name 'SKILL.md' 2>/dev/null)
 # Task 33: 두 skill 이 **공유**하는 참조 파일은 어느 skill 밑도 아닌 플러그인 레벨
