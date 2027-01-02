@@ -267,7 +267,7 @@ $P2NAMES
 P2N
 
 SHELLS="bash"
-command -v zsh >/dev/null 2>&1 && SHELLS="bash zsh"
+if command -v zsh >/dev/null 2>&1; then SHELLS="bash zsh"; else echo "  SKIP: 게시 펜스(zsh) — zsh 가 없다"; fi
 for sh in $SHELLS; do
   note "-- shell: $sh"
   case_defect_run_publishes "$sh"

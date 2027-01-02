@@ -26,7 +26,6 @@ KINDS = (KIND_SPEC, KIND_PLAN, KIND_FLOW, KIND_SKIP)
 SKIP_LABEL, RETRY_LABEL = "건너뛴다", "다시 시도한다"
 PASS_LABELS = {KIND_SPEC: ("승인 — 계획 담당자에게",), KIND_PLAN: ("계획대로 구현한다",),
                KIND_FLOW: ("설계 없이 진행",), KIND_SKIP: (SKIP_LABEL, RETRY_LABEL)}
-RECOMMENDED = "(권장)"
 RECOMMENDED_TAILS = ("(권장)", "(Recommended)")
 
 PASS, NO_EVIDENCE, MISMATCH, UNCHECKED, STALE = "지남", "근거 없음", "어긋남", "확인 못 함", "낡음"
@@ -392,7 +391,8 @@ def shape(scope: Scope, raw: str) -> Verdict:
     path = _path_of(scope, line)
     now = scope.git.blob(scope.tip, path)
     if now is None:
-        return Verdict(UNCHECKED, "%s 을 %s 에서 읽지 못했다" % (line.file, scope.tip[:8]), line, raw)
+        why = scope.git.why(scope.tip, path)
+        return Verdict(UNCHECKED, "%s 을 %s 에서 읽지 못했다%s" % (line.file, scope.tip[:8], " — " + why if why else ""), line, raw)
     commit = scope.git.commit(line.rev)
     then = scope.git.blob(commit, path) if commit else None
     if then is None:
@@ -714,7 +714,9 @@ def collect(git, team, job: str, tips, names: Optional[dict] = None) -> tuple:
         text = git.blob(tip, path)
         if text is None:
             if not git.absent(tip, path):
-                notes.append("%s 의 결정 기록을 읽지 못했다 — git 이 %s 를 읽지 못했다" % (where, team_layout.INTENT_FILE))
+                why = git.why(tip, path)
+                notes.append("%s 의 결정 기록을 읽지 못했다 — %s" % (where, "%s: %s" % (team_layout.INTENT_FILE, why) if why else
+                                                          "git 이 %s 를 읽지 못했다" % team_layout.INTENT_FILE))
             continue
         try:
             found = team_files.decision_lines(text)

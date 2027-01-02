@@ -12,10 +12,10 @@
 
 ## Global Constraints
 
-- 모든 경로는 worktree 절대경로 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-afc2943be6d4e4fe6` 아래다. main 레포(`/Users/jeonghokim/Downloads/devbrew/plugins/...`)의 같은 이름 파일을 고치지 않는다. 브랜치는 `r6-impl`(origin `feature/roadmap-control-plane` 을 추적).
+- 모든 경로는 worktree 절대경로 `.claude/worktrees/agent-afc2943be6d4e4fe6` 아래다. main 레포(`plugins/...`)의 같은 이름 파일을 고치지 않는다. 브랜치는 `r6-impl`(origin `feature/roadmap-control-plane` 을 추적).
 - 커밋 설명은 한국어, `type(scope)` 는 영어 — 예 `feat(spec-distill): …`. 메시지 끝 트레일러 셋: `Spec: docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md` · `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` · `Claude-Session: https://claude.ai/code/session_01XKSh1VvN6kYTmLJS675MgX`.
 - 커밋은 pathspec 으로 한다(`git add <파일들>` 뒤 커밋) — `git add -A` · `git add .` 금지. 커밋 뒤 `git show --stat HEAD` 의 파일 수가 그 Task 의 파일 수와 같은지 본다.
-- 이 worktree 세션의 Bash 가드는 git 이 섞인 복합 명령(`cd … && git …`, 변수로 만든 경로를 쓰는 git)을 거부한다. git 은 `git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-afc2943be6d4e4fe6 <하위 명령>` 한 줄씩, 여러 단계는 `~/.claude/sdd-mirror/r6-impl/` 아래 스크립트 파일로 써서 `bash <파일>` 로 돈다. Bash 도구 셸은 zsh 라 `PIPESTATUS` 가 없다.
+- 이 worktree 세션의 Bash 가드는 git 이 섞인 복합 명령(`cd … && git …`, 변수로 만든 경로를 쓰는 git)을 거부한다. git 은 `git -C .claude/worktrees/agent-afc2943be6d4e4fe6 <하위 명령>` 한 줄씩, 여러 단계는 `~/.claude/sdd-mirror/r6-impl/` 아래 스크립트 파일로 써서 `bash <파일>` 로 돈다. Bash 도구 셸은 zsh 라 `PIPESTATUS` 가 없다.
 - 셸 테스트는 리포 루트에서 `bash plugins/spec-distill/tests/<이름>.sh` 로 돈다. 실패 줄은 `  ✗ ` 로 시작한다. 새 셸 테스트는 `chmod +x` 하고 커밋 뒤 `git ls-files -s <파일>` 이 `100755` 인지 본다.
 - Python 은 레포의 `python3`(3.9.6) 로 돈다 — 3.9 문법만(`match` · 런타임 `X | Y` 타입 · `list[str]` 런타임 사용 금지). 새 `.py` 에 `"python3"` 문자열 리터럴을 두지 않는다(하위 프로세스는 `sys.executable`). 파일을 여는 모든 `open(` · `.read_text(` · `os.fdopen(` 에 `encoding="utf-8"` 를 단다(`plugins/quality-gates/tests/test_utf8_explicit.py`).
 - 셸 안 인라인 python 은 `python3 -I`, 스크립트 호출에는 `-I` 를 쓰지 않는다. 테스트 · 변이 실행에는 `PYTHONDONTWRITEBYTECODE=1`.
@@ -627,8 +627,8 @@ Expected: `OK`.
 - [ ] **Step 5: 커밋**
 
 ```bash
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-afc2943be6d4e4fe6 add plugins/spec-distill/scripts/control_plane.py plugins/spec-distill/tests/test_control_plane.py
-git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-afc2943be6d4e4fe6 commit -F <메시지 파일>
+git -C .claude/worktrees/agent-afc2943be6d4e4fe6 add plugins/spec-distill/scripts/control_plane.py plugins/spec-distill/tests/test_control_plane.py
+git -C .claude/worktrees/agent-afc2943be6d4e4fe6 commit -F <메시지 파일>
 ```
 메시지: `feat(spec-distill): 컨트롤 플레인 표시 함수 — 상태줄 · 지도 · 작업 목록 줄` + 트레일러 셋.
 

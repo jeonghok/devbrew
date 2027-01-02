@@ -92,7 +92,7 @@ cat > "$CLAUDE_JOB_DIR/tmp/check-slim-crossrefs.sh" <<'SCRIPT'
 #!/usr/bin/env bash
 # AC5: CLAUDE.md + 3 plugin README + philosophy 내 모든 P#/AP# 인용이 slimmed philosophy 앵커로 resolve.
 set -euo pipefail
-REPO="${1:-/Users/jeonghokim/Downloads/devbrew}"
+REPO="${1:-<레포 루트>}"
 PHIL="$REPO/docs/philosophy/devbrew-harness-philosophy.md"
 CITERS=("$REPO/CLAUDE.md" "$REPO/plugins/spec-distill/README.md" "$REPO/plugins/quality-gates/README.md" "$REPO/plugins/project-init/README.md")
 
@@ -412,7 +412,7 @@ Expected: 접촉 plugin 전부 patch bump.
 
 - [ ] **Step 6: 접촉 plugin 테스트 green + 커밋 + 분리 리뷰 + PR**
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && python3 -m unittest discover plugins/spec-distill 2>&1 | tail -5` (spec-distill) + project-init hook tests + qg guard.
+Run: `cd <레포 루트> && python3 -m unittest discover plugins/spec-distill 2>&1 | tail -5` (spec-distill) + project-init hook tests + qg guard.
 ```bash
 git commit -m "docs(slimming): CLAUDE.md 포인터화 + description 압축 + patch bump (WS4)"
 ```
@@ -436,7 +436,7 @@ git commit -m "docs(slimming): CLAUDE.md 포인터화 + description 압축 + pat
 - [ ] **Step 2: sandbox 사본 생성** — slimmed baseline(PR1·2·3 병합된 main)을 throwaway 디렉토리로 복사:
 ```bash
 SANDBOX="$CLAUDE_JOB_DIR/tmp/slim-sandbox"
-rm -rf "$SANDBOX" && cp -R /Users/jeonghokim/Downloads/devbrew "$SANDBOX"
+rm -rf "$SANDBOX" && cp -R <레포 루트> "$SANDBOX"
 ```
 
 - [ ] **Step 3: sandbox에서 project-init 재실행** — Step 1에서 식별한 진입점을 **sandbox 내에서만** 구동, 재생성물 캡처. migration 거절 경로면 스캐폴딩 0 재생성(재유입 trivially 없음); S2a 경로면 AGENTS.md 생성물을 캡처.
@@ -446,7 +446,7 @@ rm -rf "$SANDBOX" && cp -R /Users/jeonghokim/Downloads/devbrew "$SANDBOX"
 Run (실제 repo 대상):
 ```bash
 # 실제 repo: AGENTS.md 미생성 + CLAUDE.md-primary 불변
-test ! -f /Users/jeonghokim/Downloads/devbrew/AGENTS.md && echo "real repo: no AGENTS.md (unchanged)"
+test ! -f AGENTS.md && echo "real repo: no AGENTS.md (unchanged)"
 # sandbox 재생성물에 stripped 내용(카탈로그 재진술·인용 apparatus) 재유입 grep
 grep -rniE 'Appendix A|Attribution Map|24개 원칙·14개 anti-pattern|../reference/' "$CLAUDE_JOB_DIR/tmp/slim-sandbox" --include='*.md' | grep -v 'plan\|design\|interview' || echo "no re-introduction"
 ```
@@ -454,7 +454,7 @@ Expected: `real repo: no AGENTS.md (unchanged)` + `no re-introduction`.
 
 - [ ] **Step 5: AC16 검증 — 손-큐레이션 무변경** — sandbox 재실행이 실제 repo의 Three Laws/Forbidden Patterns 본문을 덮어쓰지 않았는지(실제 repo CLAUDE.md 무변경) 확인:
 
-Run: `cd /Users/jeonghokim/Downloads/devbrew && git status --porcelain CLAUDE.md docs/philosophy/`
+Run: `cd <레포 루트> && git status --porcelain CLAUDE.md docs/philosophy/`
 Expected: empty(실제 repo 손-큐레이션 파일 무변경).
 
 - [ ] **Step 6: 리포트 산출 + PR** — 재유입-방지 diff 리포트 요약(임시). repo change 없으므로 PR는 리포트 검증 게이트(또는 리포트를 PR 설명에 첨부). 분리 리뷰로 AC15/AC16 확인.

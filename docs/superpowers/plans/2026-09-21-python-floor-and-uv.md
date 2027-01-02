@@ -12,7 +12,7 @@
 
 **Baseline:** [`docs/audits/2026-09-21-python-floor-baseline.md`](../../audits/2026-09-21-python-floor-baseline.md) — base `d24d3045`, bash 205 자리 / python 4 디렉토리 648 tests, **선재 RED 4건**이 각각의 이유와 함께 적혀 있다. 회귀 판정은 rc 가 아니라 **자리별 실패 줄 수 + `Ran N` + 실패한 테스트 이름**으로 한다.
 
-**작업 위치:** 브랜치 `feature/python-floor-uv`, 워크트리 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/python-floor-uv`. 모든 명령은 이 워크트리 루트에서 돈다.
+**작업 위치:** 브랜치 `feature/python-floor-uv`, 워크트리 `.claude/worktrees/python-floor-uv`. 모든 명령은 이 워크트리 루트에서 돈다.
 
 ## 목차
 
@@ -1605,7 +1605,7 @@ baseline 문서는 **원시 출력 파일이 아니라 요약과 러너**를 남
 cat > "$HOME/pyfloor-runner.sh" <<'RUNNER'
 #!/bin/bash
 set -u
-W="/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/python-floor-uv"
+W=".claude/worktrees/python-floor-uv"
 OUT="$1"; TMO=$(command -v timeout || command -v gtimeout); LIMIT="${2:-90}"
 export PYTHONDONTWRITEBYTECODE=1
 cd "$W" || exit 1

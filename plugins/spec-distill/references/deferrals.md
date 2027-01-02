@@ -138,12 +138,13 @@ python3 "<SD>"/scripts/roadmap_status.py --json <로드맵>
 5. 머지 준비 담당자를 보낸다.
 
 ```bash
-python3 "<SD>"/scripts/conductor_ledger.py defer-answer --spec '<설계문서>' --giver '<준 에픽>' --item '<항목 글>' --to '새 에픽' --bundle '<묶음 이름>' --date '<YYYY-MM-DD>' --choice '<사용자가 고른 글>'
-python3 "<SD>"/scripts/conductor_ledger.py defer-answer --spec '<설계문서>' --giver '<준 에픽>' --item '<항목 글>' --to '버림' --date '<YYYY-MM-DD>' --choice '<사용자가 고른 글>'
+python3 "<SD>"/scripts/conductor_ledger.py defer-answer --spec '<설계문서>' --giver '<준 에픽>' --item '<항목 글>' --to '새 에픽' --bundle '<묶음 이름>' --date '<YYYY-MM-DD>' --choice '<사용자가 고른 글>' --roadmap '<로드맵>'
+python3 "<SD>"/scripts/conductor_ledger.py defer-answer --spec '<설계문서>' --giver '<준 에픽>' --item '<항목 글>' --to '버림' --date '<YYYY-MM-DD>' --choice '<사용자가 고른 글>' --roadmap '<로드맵>'
 ```
 
 - `--giver` 와 `--spec` 은 고친 표를 가진 에픽과 그 표가 든 파일이다. 답 줄은 맨 위 표의 자리에 적힌다.
-- 새 형식에서 표가 과제 폴더 밖 산출물에 있으면 `--roadmap '<로드맵>'` 도 준다. 빼면 그 문서 머리말의 `roadmap:` 으로 형식을 가르고, 그것도 없으면 상태 계산이 읽지 않는 그 문서의 `## 지휘 기록` 에 적힌다.
+- `--roadmap` 은 `--spec` 문서가 새 형식의 과제 폴더 밖일 때 로드맵의 형식을 가르는 데 쓴다. 과제 폴더 안이면 자리로 형식을 알아 쓰지 않는다. 문서 머리말의 `roadmap:` 보다 앞선다. 빼면 그 `roadmap:` 으로 가르고, 그것도 없으면 적지 않고 3 으로 끝난다.
+- 이 worktree 에 로드맵 파일이 없으면 `--roadmap` 을 뺀다. 문서의 `roadmap:` 이 가리키는 로드맵은 바깥 checkout 에서도 찾는다.
 - `--item` 은 표의 항목 글 그대로다. 백틱이 든 글을 셸이 실행하지 않게 작은따옴표로 감싼다.
 - 값 안의 작은따옴표는 하나하나 `'\''` 로 적는다. 그대로 두면 인용이 거기서 끊겨 뒤의 글이 셸 명령으로 돈다. `--item` · `--bundle` · `--choice` 와 「넘겨받은 일 대조」 의 `--basis` 가 모두 그렇다.
 - `--choice` 에는 사용자가 고른 글을 그대로 넣는다. 다만 이 글은 레포에 커밋되므로, 넣기 전에 token · key · credential 로 보이는 값은 `<REDACTED>` 나 `<REDACTED:라벨>` 로 가린다. 전체 경로는 레포 루트 기준이나 `~/` 로 시작하게 바꾼다. 긴급 배포를 요청한 말이 섞였으면 그 말만 빼고 받는 곳을 고른 글을 넣는다.
@@ -155,7 +156,7 @@ python3 "<SD>"/scripts/conductor_ledger.py defer-answer --spec '<설계문서>' 
 | 0 | 적었거나 같은 줄이 이미 있다 |
 | 1 | 적지 않았다. 표에 글자가 같은 항목이 둘이면 항목 글을 서로 다르게 고친다. 같은 글의 항목이 없으면 `--item` 을 표의 글에 맞춘다. 받는 곳 칸이 `--to` 와 다르면 칸을 먼저 고친다. 그 뒤 다시 부른다 |
 | 2 | 적지 않았다. 부른 꼴이 틀렸거나, 새 형식에서 적을 INTENT.md 를 정할 수 없거나 `--giver` 가 그 문서의 에픽이 아니다. 사유대로 고쳐 다시 부른다 |
-| 3 | 문서 · 로드맵 · INTENT.md 를 읽지 못했거나 쓰지 못했다. 사유를 사용자에게 보인다 |
+| 3 | 적지 않았다. 문서의 머리말에 `roadmap:` 값이 없어 형식을 알 수 없다는 사유면 `--roadmap '<로드맵>'` 을 주어 다시 부른다. 그 밖이면 문서 · 로드맵 · INTENT.md 를 읽지 못했거나 쓰지 못한 것이니 사유를 사용자에게 보인다 |
 
 **머지 준비 결과를 받은 뒤.** 통합 리뷰가 남길 지적을 새로 냈으면 표에 올려 그것만 묻는다. 답을 위 1 – 4 대로 적은 뒤 머지 준비 담당자를 「다시 대조」 로 보낸다(`<SD>/references/conducting-step-5.md`). 다시 대조에서 또 나오면 같은 방식으로 한다. 표에 없는 지적이 남은 채로 머지하지 않는다.
 
@@ -179,11 +180,12 @@ python3 "<SD>"/scripts/conductor_ledger.py defer-answer --spec '<설계문서>' 
 | 하지 않았거나 가르지 못했다 | 확인 줄을 적지 않고 「묻기」 에 함께 싣는다. 답은 이 에픽의 `## 미룸` 표에 새 행으로 적고, 넘겨받은 항목에는 `--basis '다시 넘김'` 으로 `handoff-confirm` 을 부른다 |
 
 ```bash
-python3 "<SD>"/scripts/conductor_ledger.py handoff-confirm --spec '<받는 에픽의 설계문서 | 새 형식은 받는 과제의 INTENT.md>' --giver '<준 에픽>' --giver-spec '<준 에픽의 설계문서>' --item '<항목 글>' --basis '<근거>'
+python3 "<SD>"/scripts/conductor_ledger.py handoff-confirm --spec '<받는 에픽의 설계문서 | 새 형식은 받는 과제의 INTENT.md>' --giver '<준 에픽>' --giver-spec '<준 에픽의 설계문서>' --item '<항목 글>' --basis '<근거>' --roadmap '<로드맵>'
 ```
 
 - 여기서 `--spec` 은 받는 에픽의 설계문서(새 형식은 받는 과제의 INTENT.md)이고 `--giver-spec` 은 준 에픽의 미룸 표가 든 파일이다. `defer-answer` 의 `--spec` 과 가리키는 쪽이 다르다. 확인 줄은 맨 위 표의 자리에 적힌다.
-- 두 경로 모두 이 에픽 worktree 안의 파일로 준다. `--giver-spec` 은 `<에픽 worktree>/<행의 spec>` 이다. 준 에픽의 파일을 다른 worktree 의 경로로 주면 명령이 2 로 거절한다. 옛 형식에서는 `--spec` 이 어느 worktree 의 어느 에픽 문서인지 보지 않는다. 새 형식에서는 `--spec` 이 이 worktree 의 과제 폴더 밖이면 2 로 거절한다 — 준 에픽의 파일이 머리말에 `roadmap:` 이 없는 과제 폴더 밖 산출물이면 형식을 알 수 없어 거절하지 못한다.
+- 두 경로 모두 이 에픽 worktree 안의 파일로 준다. `--giver-spec` 은 `<에픽 worktree>/<행의 spec>` 이다. 준 에픽의 파일을 다른 worktree 의 경로로 주면 명령이 2 로 거절한다. 옛 형식에서는 `--spec` 이 어느 worktree 의 어느 에픽 문서인지 보지 않는다. 새 형식에서는 `--spec` 이 이 worktree 의 과제 폴더 밖이면 2 로 거절한다.
+- `--roadmap` 은 두 파일이 모두 새 형식의 과제 폴더 밖일 때 쓴다. 뜻은 「묻기」 의 명령과 같고, 빼면 준 에픽의 파일 머리말에 있는 `roadmap:` 으로 형식을 가른다. 그것도 없으면 적지 않고 3 으로 끝난다.
 - `--item` 은 행의 `item` 그대로다. 작은따옴표는 「묻기」 의 명령처럼 적는다. 종료 코드의 뜻은 「묻기」 의 표와 같다(받는 곳 칸은 막지 않고 보이기만 한다).
 - 적었으면 커밋하고 push 한다. 확인 줄은 이 PR 에 함께 실린다.
 - 그 뒤 상태 계산을 다시 돌려 그 행이 `확인됨` 인지 본다. 0 은 줄을 적었다는 뜻일 뿐이다. 옛 형식에서는 `--giver` 나 `--spec` 이 틀려도 0 이고, 새 형식에서도 `--spec` 이 받는 에픽의 과제인지는 보지 않는다. `확인됨` 이 아니면 `basis` 를 읽고, 부른 값을 행의 `giver` · `spec` · `item` 과 받는 에픽의 `specs`(`blocks`)에 맞춰 본다. 틀렸으면 잘못 적은 줄을 빼고 다시 부른다.

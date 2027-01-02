@@ -842,8 +842,9 @@ def _approval(git, tree: str, block: dict, bundle, specs_dir: str) -> tuple:
 def _team_approval(git, tree: str, block: dict, team) -> tuple:
     """새 형식 — 과제 `INTENT.md` 의 결정 기록에 있는 승인. 그 커밋에 파일이 없다고 확인되면 승인도 없는 것이다."""
     path = team.intent(block["id"])
-    when, why = team_status.Reader(git, None, team, None).approved(tree, block)
-    return when, [path], [why] if why and not git.absent(tree, path) else []
+    reader = team_status.Reader(git, None, team, None)
+    when, why = reader.approved(tree, block)
+    return when, [path], [why] if why and not reader.git.absent(tree, path) else []
 
 
 def _approval_reader(root, roadmap: str, epic: str, report: dict) -> Callable:
@@ -904,6 +905,8 @@ def _approvals(top, look: Callable, tip: str, design: Optional[str]) -> tuple:
     옮겼거나, 이력이 잘린 것일 수 있다. 다시 승인은 정해진 꼴의 줄이 늘어난 커밋이다 — 같은 날 다시 승인하면 줄의 글자가 앞 줄과 같을 수 있어
     수로 견준다. `design` 은 새 형식의 설계문서 자리다. 승인을 적은 커밋을 찾지 못하면 Fail(3)."""
     git = roadmap_status.Git(str(top))
+    if design:
+        git = git.without_links()
     when, docs, _why = look(git, tip)
     if not when:
         return [], None

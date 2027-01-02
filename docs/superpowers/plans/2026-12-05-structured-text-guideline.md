@@ -17,8 +17,8 @@
 - 공통 지침 파일에서 고치는 줄은 제목 · 목록 줄 하나뿐이다(AC1). 적용 범위 줄과 뒤의 두 문장(표의 칸 · 굵은 글씨)은 글자 그대로 둔다.
 - 판 번호를 이 계획에 숫자로 박지 않는다. 얼마나 올릴지(마이너)만 정하고, 숫자는 PR 을 열 때 그때의 기본 브랜치 판 위에서 리더가 정한다. 싣는 플러그인은 「머지 시점에 공통 지침을 링크로 싣는 것 전부」 다(AC7).
 - 전체 스위트는 머지 전에 리더의 대조가 한 번 돈다. 과제 안에서는 아래 과제마다 적은 테스트만 돌린다. 전체 스위트를 돌려야 할 때는 이 명령으로만 돌린다 — 하위 agent(과제 구현 · 리뷰)에게 보내는 글에도 이 줄과 경로를 그대로 싣는다:
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner e5-plan --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
-- 셸 테스트는 `PYTHONDONTWRITEBYTECODE=1` 로 돌리고 `LC_ALL=en_US.UTF-8` 을 붙이지 않는다. 임시 파일은 `TMPDIR=/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/tmp/e5-plan` 아래에 둔다.
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/12.1.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/suite-lock --owner e5-plan --wait 3600 -- bash -c 'bash tools/suite/run-all.sh'`
+- 셸 테스트는 `PYTHONDONTWRITEBYTECODE=1` 로 돌리고 `LC_ALL=en_US.UTF-8` 을 붙이지 않는다. 임시 파일은 `TMPDIR=.claude/spec-distill/conductor/2026-11-29-obvious-tradeoff-text-brief/files/tmp/e5-plan` 아래에 둔다.
 - 커밋은 pathspec 으로만(`git commit -- <경로>`). `git stash` 를 쓰지 않는다. 커밋 설명은 한국어, `type(scope)` 는 영어.
 - 설계문서를 되돌리지 않는다 — 리더가 같은 worktree 에서 고칠 수 있다.
 - 로드맵 수정(설계 §4 — E5 블록 · 공통 목표 · 결정 기록)은 이 계획 밖이다. 리더가 따로 로드맵 수정 PR 로 한다. README 는 고치지 않는다(설계 §4).
@@ -341,7 +341,7 @@ Expected: 빈 출력.
 - [ ] **미룸 정리** — 미룸 · 빠짐 판정과 리뷰 후속으로 미룬 것은 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 올린다.
 - [ ] **PR 을 만들기 전에** 아래를 돌려 경고를 사용자에게 보인다.
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-05-structured-text-guideline-design.md "$TMPDIR/e5-final-review.md"`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.1.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-05-structured-text-guideline-design.md "$TMPDIR/e5-final-review.md"`
 
 - [ ] 사람에게 쓰는 글(보고 · PR 본문)은 공통 지침을 따른다 — 번호 · 해시는 내용을 문장으로 먼저 쓰고 괄호 안에, 첫 줄에 상태, 끝에 할 일(기본 하나 — 여럿이거나 병렬이면 밝힌다).
 

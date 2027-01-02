@@ -26,13 +26,13 @@
 
 ## Global Constraints
 
-- 모든 경로는 worktree 절대경로 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-afc055cc240cbc3a5` 아래다. main 레포(`/Users/jeonghokim/Downloads/devbrew/plugins/...`)나 다른 worktree 의 같은 이름 파일을 고치지 않는다.
+- 모든 경로는 worktree 절대경로 `.claude/worktrees/agent-afc055cc240cbc3a5` 아래다. main 레포(`plugins/...`)나 다른 worktree 의 같은 이름 파일을 고치지 않는다.
 - 구현 커밋 메시지: 설명은 한국어, `type(scope)` 는 영어(예 `feat(spec-distill): …`). 끝에 트레일러 세 줄 —
   `Spec: docs/superpowers/specs/2026-10-15-numbered-handoff-coverage-design.md` ·
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` ·
   `Claude-Session: https://claude.ai/code/session_01XKSh1VvN6kYTmLJS675MgX`.
 - 커밋은 pathspec 으로 한다(`git -C <worktree> add <파일들>` 뒤 커밋) — `git add -A` · `git add .` 금지.
-- 이 worktree 세션의 Bash 가드는 git 이 섞인 복합 명령(`cd … && git …`, `$(git …)`)을 거부한다. git 은 `git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-afc055cc240cbc3a5 …` 한 줄씩. 여러 단계 스크립트는 `~/.claude/sdd-mirror/r3-impl/<task 이름>/` 아래 자기 하위 폴더에 써서 `bash <파일>` 로 돌린다. 공유 tmp 를 glob 으로 지우지 않는다.
+- 이 worktree 세션의 Bash 가드는 git 이 섞인 복합 명령(`cd … && git …`, `$(git …)`)을 거부한다. git 은 `git -C .claude/worktrees/agent-afc055cc240cbc3a5 …` 한 줄씩. 여러 단계 스크립트는 `~/.claude/sdd-mirror/r3-impl/<task 이름>/` 아래 자기 하위 폴더에 써서 `bash <파일>` 로 돌린다. 공유 tmp 를 glob 으로 지우지 않는다.
 - Bash 도구 셸은 zsh 다(`PIPESTATUS` 없음). `.sh` 테스트는 macOS bash 3.2 로 돈다 — `$var` 바로 뒤에 한글 · 전각 글자를 붙이지 말고 `${var}` 로 쓴다. 손으로 `\uXXXX` 이스케이프를 쓰지 않는다.
 - 파이썬은 3.9 문법만. 스크립트(`plugins/*/scripts/*.py`)에서 파일을 열 때 `encoding="utf-8"` 를 명시하고, `"python3"` 리터럴을 쓰지 않는다. 셸 안 인라인 python 은 `python3 -I`(테스트의 `cd "$S" && python3 -c 'import …'` 처럼 스크립트 폴더 import 가 필요한 곳은 예외 — 기존 테스트 관행), 스크립트 호출에는 `-I` 를 쓰지 않는다.
 - `plugins/spec-distill/scripts/*.py` 의 모듈 수준 `re.compile` 리터럴이 `## 6. 사용자 원문` 맨 앞을 3글자 이상 맞으면 `test_check_brief.sh` 가 RED 다 — 제목은 문자열 메서드로 찾고, §6 은 `section6.body` 로만 읽는다.

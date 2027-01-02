@@ -21,7 +21,7 @@
 
 ## Global Constraints
 
-- 모든 경로는 worktree 절대경로 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a661e3ee5bc3ea413` 아래다. main 레포(`/Users/jeonghokim/Downloads/devbrew/plugins/...`)나 다른 worktree 의 같은 이름 파일을 고치지 않는다.
+- 모든 경로는 worktree 절대경로 `.claude/worktrees/agent-a661e3ee5bc3ea413` 아래다. main 레포(`plugins/...`)나 다른 worktree 의 같은 이름 파일을 고치지 않는다.
 - 브랜치는 `r2-impl`(원격 `feature/distill-distortion-devices` 를 추적). 커밋 설명은 한국어, `type(scope)` 는 영어 — 예 `feat(spec-distill): …`. 구현 커밋 끝 트레일러 세 줄:
   ```
   Spec: docs/superpowers/specs/2026-10-15-distill-distortion-devices-design.md
@@ -29,7 +29,7 @@
   Claude-Session: https://claude.ai/code/session_01XKSh1VvN6kYTmLJS675MgX
   ```
 - 커밋은 pathspec 으로만 한다(`git -C <worktree> add <파일들>` 뒤 `git -C <worktree> commit -F <메시지 파일>`) — `git add -A` · `git add .` 금지. 메시지 파일은 `~/.claude/sdd-mirror/r2-impl/` 아래에 둔다.
-- 이 세션의 Bash 가드는 git 이 섞인 복합 명령(`cd … && git …`)을 거부한다. git 은 `git -C /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a661e3ee5bc3ea413 …` 한 줄씩. 여러 단계 스크립트는 `~/.claude/sdd-mirror/r2-impl/<task>/` 아래 파일로 써서 `bash <파일>` 로 돌린다. 공유 tmp 를 glob 으로 지우지 않는다(자기 하위 폴더만).
+- 이 세션의 Bash 가드는 git 이 섞인 복합 명령(`cd … && git …`)을 거부한다. git 은 `git -C .claude/worktrees/agent-a661e3ee5bc3ea413 …` 한 줄씩. 여러 단계 스크립트는 `~/.claude/sdd-mirror/r2-impl/<task>/` 아래 파일로 써서 `bash <파일>` 로 돌린다. 공유 tmp 를 glob 으로 지우지 않는다(자기 하위 폴더만).
 - Bash 도구 셸은 zsh 다 — `PIPESTATUS` 가 없다. rc 는 파이프 없이 받거나 `bash -c` 안에서 잡는다.
 - 셸 테스트는 리포 루트에서 `bash plugins/spec-distill/tests/<이름>.sh` / `bash shared/tests/<이름>.sh` 로 돌린다. 실패 줄은 `  ✗ ` 로 시작한다. python 테스트는 `python3 -m unittest plugins/spec-distill/tests/<이름>.py`.
 - 테스트 실행과 변이 검증에는 `PYTHONDONTWRITEBYTECODE=1` 을 건다.
@@ -1421,7 +1421,7 @@ AC17 · Verification Plan 「끝에서 끝」. 결과는 보고서이고, 락에
 - Create(리포 밖): `~/.claude/sdd-mirror/r2-impl/t11/mutate.sh` · `~/.claude/sdd-mirror/r2-impl/t11/mutation.md` · `~/.claude/sdd-mirror/r2-impl/t11/e2e.sh` · `~/.claude/sdd-mirror/r2-impl/t11/e2e.md`
 - Modify(필요할 때만): 이빨 없는 락 파일
 
-- [ ] **Step 1: 변이 사본을 만든다** — 리포를 건드리지 않는다: `git clone --no-local /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/agent-a661e3ee5bc3ea413 ~/.claude/sdd-mirror/r2-impl/t11/clone` 후 그 사본에서 `git -C <clone> checkout r2-impl`. 사본에서 `bash plugins/spec-distill/tests/test_distortion_devices.sh` 가 GREEN 인지 먼저 본다(양성 대조 — RED 면 변이 결과는 증거가 아니다).
+- [ ] **Step 1: 변이 사본을 만든다** — 리포를 건드리지 않는다: `git clone --no-local .claude/worktrees/agent-a661e3ee5bc3ea413 ~/.claude/sdd-mirror/r2-impl/t11/clone` 후 그 사본에서 `git -C <clone> checkout r2-impl`. 사본에서 `bash plugins/spec-distill/tests/test_distortion_devices.sh` 가 GREEN 인지 먼저 본다(양성 대조 — RED 면 변이 결과는 증거가 아니다).
 
 - [ ] **Step 2: 변이 표를 돈다** — 각 줄: 사본의 대상 파일을 바꾸고 → 지정한 락을 돌려 RED(`✗` 줄 ≥ 1 또는 rc ≠ 0)를 확인하고 → `git -C <clone> checkout HEAD -- <파일>` 로 되돌린 뒤 `git -C <clone> diff HEAD --stat` 이 비었는지 본다. 한 변이에 한 축만.
 

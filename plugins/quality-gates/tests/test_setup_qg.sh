@@ -43,10 +43,10 @@ SID="test-ensure-$$"
 unset CLAUDE_CODE_SESSION_ID
 CLAUDE_CODE_SESSION_ID="$SID" "$SCRIPT" --ensure >/dev/null 2>&1
 STATE_FILE=".claude/quality-gates/$SID/result.md"
-mtime1=$(stat -f %m "$STATE_FILE" 2>/dev/null || stat -c %Y "$STATE_FILE")
+mtime1=$(stat -c %Y "$STATE_FILE" 2>/dev/null || stat -f %m "$STATE_FILE")
 sleep 1
 CLAUDE_CODE_SESSION_ID="$SID" "$SCRIPT" --ensure >/dev/null 2>&1
-mtime2=$(stat -f %m "$STATE_FILE" 2>/dev/null || stat -c %Y "$STATE_FILE")
+mtime2=$(stat -c %Y "$STATE_FILE" 2>/dev/null || stat -f %m "$STATE_FILE")
 assert "--ensure idempotent (no rewrite)" "test '$mtime1' = '$mtime2'"
 cd / && rm -rf "$TMPDIR"
 
@@ -293,7 +293,7 @@ cd / && rm -rf "$TMPDIR"
 TMPDIR=$(mktemp -d "$QG_OUTER_TMP/tmp.XXXXXX") || exit 1; cd "$TMPDIR" || exit 1
 unset CLAUDE_CODE_SESSION_ID
 lpf() { printf '.claude/quality-gates/%s/suite-lock-path.txt' "$1"; }
-folder_sig() { ( cd ".claude/quality-gates/$1" && ls -A && cksum result.md && stat -f %m result.md 2>/dev/null || stat -c %Y result.md ) 2>&1; }
+folder_sig() { ( cd ".claude/quality-gates/$1" && ls -A && cksum result.md && { stat -c %Y result.md 2>/dev/null || stat -f %m result.md; } ) 2>&1; }
 # suite_lock_value_checks — 각각 rc 1 · 이유 한 줄 · 세션 폴더 그대로(잠금 자리 파일도 생기지 않는다)
 SID="test-slcheck-$$"
 "$SCRIPT" --session-id "$SID" >/dev/null 2>&1
@@ -322,13 +322,13 @@ assert "suite_lock_written: 잠금 폴더 자체는 만들지 않는다" "! test
 SID="test-slensure-$$"; A="$TMPDIR/locks/a"; B="$TMPDIR/locks/b"
 "$SCRIPT" --ensure --session-id "$SID" --suite-lock "$A" >/dev/null 2>&1
 assert "ensure_rewrites: 처음 --ensure --suite-lock A → A" "[ \"\$(cat '$(lpf "$SID")')\" = '$A' ]"
-m1=$(stat -f %m ".claude/quality-gates/$SID/result.md" 2>/dev/null || stat -c %Y ".claude/quality-gates/$SID/result.md")
+m1=$(stat -c %Y ".claude/quality-gates/$SID/result.md" 2>/dev/null || stat -f %m ".claude/quality-gates/$SID/result.md")
 sleep 1
 "$SCRIPT" --ensure --session-id "$SID" >/dev/null 2>&1
 assert "ensure_rewrites: 같은 세션 --ensure 인자 없이 → 잠금 자리 파일 없음" "! test -e '$(lpf "$SID")'"
 "$SCRIPT" --ensure --session-id "$SID" --suite-lock "$B" >/dev/null 2>&1
 assert "ensure_rewrites: --ensure --suite-lock B → B 만" "[ \"\$(cat '$(lpf "$SID")')\" = '$B' ]"
-m2=$(stat -f %m ".claude/quality-gates/$SID/result.md" 2>/dev/null || stat -c %Y ".claude/quality-gates/$SID/result.md")
+m2=$(stat -c %Y ".claude/quality-gates/$SID/result.md" 2>/dev/null || stat -f %m ".claude/quality-gates/$SID/result.md")
 assert "ensure_rewrites: --ensure 는 그동안 결과 파일을 다시 쓰지 않았다" "[ '$m1' = '$m2' ]"
 "$SCRIPT" --session-id "$SID" --suite-lock "$A" >/dev/null 2>&1
 assert "ensure_rewrites: --ensure 없이 다시 만든 폴더에도 새 경로가 남는다" "[ \"\$(cat '$(lpf "$SID")')\" = '$A' ]"

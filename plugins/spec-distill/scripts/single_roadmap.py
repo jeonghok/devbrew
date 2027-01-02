@@ -232,9 +232,19 @@ def _generate(top: Path, out: Path, state: Path, new_state: str, args: list) -> 
 
 
 def _journaled(txn, journal: Path) -> None:
-    """생성기가 적어 둔 「새로 만든 자리」 를 거래에 더한다. 다른 세션이 그사이에 만든 것은 거기 없으므로 지우지 않는다."""
+    """생성기가 적어 둔 「새로 만드는 자리」 가운데 지금 있는 것을 거래에 더한다. 다른 세션이 그사이에 만든 것은 거기 없거나
+    생성기가 물렸으므로 지우지 않는다."""
+    noted = {}
     for line in journal.read_text(encoding="utf-8").splitlines():
-        kind, path = json.loads(line)
+        try:
+            kind, path = json.loads(line)
+        except ValueError:   # 빈 줄이거나 쓰다 만 줄이다 — 적고 나서 만들므로 그 자리는 아직 만들지 않았다
+            continue
+        if kind == W.UNMADE:
+            noted.pop(path, None)
+        else:
+            noted[path] = kind
+    for path, kind in noted.items():
         made = txn.dirs if kind == "dir" else txn.created
         if Path(path) not in made and os.path.lexists(path):
             made.append(Path(path))
@@ -689,12 +699,12 @@ def _check_spec_tree(root: Path, spec: Path) -> None:
         raise Stop(3, "설계문서를 찾지 못했다: %s" % spec)
     try:
         top = W.git_top(spec.parent)
-    except W.Usage:
-        raise Stop(3, "설계문서가 있는 git 작업 트리를 찾지 못했다: %s" % spec)
+    except W.Usage as exc:
+        raise Stop(3, "설계문서가 있는 git 작업 트리를 찾지 못했다: %s — %s" % (spec, exc))
     try:
         here = W.git_top(root)
-    except W.Usage:
-        raise Stop(3, "이 세션의 git 작업 트리를 찾지 못했다: %s" % root)
+    except W.Usage as exc:
+        raise Stop(3, "이 세션의 git 작업 트리를 찾지 못했다: %s — %s" % (root, exc))
     if top != here:
         raise Stop(1, "설계문서가 이 세션과 다른 작업 트리에 있다: %s (이 세션 %s)" % (top, here))
     why = state_path.inside_root(state_path.physical_cwd_prefix(str(spec), os.getcwd()), str(top))   # 승인 줄 · 커밋 펜스와 같은 판정

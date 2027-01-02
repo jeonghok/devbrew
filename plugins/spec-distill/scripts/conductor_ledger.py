@@ -34,10 +34,13 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
   human-check --roadmap R --job J                      그 과제의 사람 줄마다 대조 판정 · 있어야 하는데 없는 줄(team 형식). 아무것도 쓰지 않는다.
                                                        0 모두 지남(같은 관문의 뒤 줄이 지난 낡음 포함) · 1 그 밖 · 2 사용법 · 3 읽지 못함
   defer-answer --spec <설계문서 | 산출물> --giver E --item 항목 --to 버림|새 에픽 [--bundle 묶음] --date D --choice 고른글 [--roadmap R]
-                                                       미룸 답 줄. 과제 폴더 밖 산출물의 형식은 --roadmap 으로, 안 주면 문서
-                                                       머리말의 roadmap: 으로 가른다
-  handoff-confirm --spec <받는 쪽 설계문서 | INTENT.md> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거   넘김 확인 줄
-                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함.
+                                                       미룸 답 줄. 과제 폴더 밖 문서의 형식은 --roadmap 으로, 안 주면 문서
+                                                       머리말의 roadmap: 으로 가른다. 둘 다 없으면 쓰지 않고 3
+  handoff-confirm --spec <받는 쪽 설계문서 | INTENT.md> --giver E --giver-spec <준 쪽 설계문서> --item 항목 --basis 근거 [--roadmap R]
+                                                       넘김 확인 줄. 두 문서가 모두 과제 폴더 밖이면 준 문서의 형식을 위와
+                                                       같이 가른다
+                                                       둘 다 0 적었다(또는 같은 줄이 있다) · 1 쓰지 않았다 · 2 사용법 · 3 읽지 못함 ·
+                                                       형식을 모름.
                                                        새 형식이면 그 과제 INTENT.md 의 결정 기록에 적는다
   finish-check --roadmap R                             0 남은 넘김 없음 · 1 남은 넘김이 있다 · 3 읽지 못함
   resource-dir --roadmap R [--session S] --kind tmp|relay|report --name 이름 [--epic E] [--purpose 용도]
@@ -81,9 +84,9 @@ import gh_repo  # noqa: E402
 import human_lines as HL  # noqa: E402
 import ledger_lock  # noqa: E402
 import owner_record  # noqa: E402
-from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, is_gone,  # noqa: E402
-                     is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left, reported_reasons,
-                     uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
+from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, dirty_lines, ignored_lines,  # noqa: E402
+                     is_gone, is_nested_folder_line, left_reasons, may_unlock, pid_alive, remove, remove_left,
+                     reported_reasons, resolved, uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
 import resume_notice  # noqa: E402
 import session_record  # noqa: E402
@@ -107,15 +110,15 @@ def session_or_fail(given: Optional[str]) -> str:
     """--session 을 비지 않은 글로 받았으면 그대로, 없거나 비면 이 세션의 번호. 얻지 못하면 기계 상태를 쓰기 전에 Fail(3)."""
     if given:
         return given
-    with contextlib.redirect_stderr(io.StringIO()):   # 해결자의 영어 줄은 사람에게 내지 않는다
-        sid = resolve_session_id(None)
+    with contextlib.redirect_stderr(io.StringIO()):   # 해결자의 줄은 내지 않는다 — 아래 Fail 이 할 일까지 알린다
+        sid = resolve_session_id()
     if not sid:
         raise Fail(3, "세션 번호를 얻지 못했다 — --session 을 주거나 Claude Code 세션 안에서 부른다. 기계 상태를 쓰지 않았다")
     return sid
 
 
-def git(cwd, *args):
-    p = subprocess.run([GIT, *args], cwd=str(cwd), capture_output=True, encoding="utf-8", errors="replace")
+def git(cwd, *args, env=None):
+    p = subprocess.run([GIT, *args], cwd=str(cwd), env=env, capture_output=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stdout.rstrip("\n"), p.stderr.strip()
 
 
@@ -224,7 +227,7 @@ def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
     """리더가 직접 만든 일회용만 「merge」(스위트 대조 사본) · 「pack」(리뷰 묶음) · 「file」(자원 폴더의 바로 아래
     항목 — `resource-dir` 이 만든 것) — 그 밖은 None. follow=False 면 마지막 이름의 링크를 따라가지 않고 링크 자리로 판정한다."""
     mdir = mpath(root, roadmap).parent.resolve()
-    rp = path.resolve() if follow else path.parent.resolve() / path.name
+    rp = resolved(path) if follow else resolved(path.parent) / path.name
     if (rp.parent.parent == mdir / repo_defaults.MERGE_CHECK_DIR and rp.parent.name.startswith("run-")
             and rp.name in ("base", "merged")):
         return "merge"
@@ -235,12 +238,15 @@ def disposable_kind(root, roadmap: str, path: Path, follow: bool = True):
     return None
 
 
-def _live_lock(root, roadmap: str) -> str:
-    """공유 스위트 잠금이 바쁘면 그 주인(비면 「기록 전」), 아니면 빈 글 — 판정은 `suite_lock.state` 하나."""
-    s = suite_lock.state(suite_lock.lock_path(mpath(root, roadmap).parent))
+def _suite_lock_hold(root, roadmap: str) -> str:
+    """공유 스위트 잠금이 바쁘면 대조 사본을 지우지 않는 까닭, 아니면 빈 글 — 판정은 `suite_lock.state` 하나."""
+    lock = suite_lock.lock_path(mpath(root, roadmap).parent)
+    s = suite_lock.state(lock)
     if not s["busy"]:
         return ""
-    return s["owner"] or "기록 전"
+    if s["unsure"]:
+        return "공유 스위트 잠금이 잡혀 있는데 도는 스위트가 있는지 모른다(주인 %s · %s) — 잠금 %s" % (s["owner"], s["why"], lock)
+    return "공유 스위트 잠금을 누가 쥐고 있다(주인 %s) — 스위트가 끝난 뒤 지운다" % (s["owner"] or "기록 전")
 
 
 def require_user_worktree(root, path: Path) -> None:
@@ -571,6 +577,14 @@ def _doc(root, b: dict, path: str):
     """문서 글. 읽지 못하면 None — 빈 글과 다른 사실이다."""
     rc, text, _e = git(root, "show", "%s:%s" % (_ref(b), path))
     return text if rc == 0 else None
+
+
+def _team_doc(root, b: dict, path: str) -> tuple:
+    """새 형식의 (문서 글, 읽지 못한 까닭) — 읽지 못하면 글이 None 이고, 까닭은 링크라서 읽지 않았을 때만 안다."""
+    import roadmap_status
+    rs = roadmap_status.Git(str(root)).without_links()
+    text = rs.blob(_ref(b), path)
+    return text, rs.why(_ref(b), path) if text is None else ""
 
 
 HANDOFF_STOP = "PR 인계를 읽지 못했다 — %s"
@@ -1280,6 +1294,16 @@ def _note_outer_live_lock(root, path: Path) -> None:
                 print("이 worktree 의 잠금 주인(pid %d)인 프로세스가 있다 — cleanup 은 --unlock 이 있어야 지운다" % pid)
 
 
+def _show_ignored(plan: list, outer: Path) -> bool:
+    """지울 worktree 마다 git 이 무시하는 파일과 확인하지 못한 것을 보인다 — 지우기를 막지는 않는다. 보인 줄이 있으면 True."""
+    shown = False
+    for w in plan:
+        for l in ignored_lines(Path(w["path"])):
+            print(l if w["path"] == str(outer.resolve()) else "%s: %s" % (w["path"], l))
+            shown = True
+    return shown
+
+
 def c_cleanup_check(root, a) -> int:
     path = Path(a.path)
     if not path.is_dir():
@@ -1293,11 +1317,12 @@ def c_cleanup_check(root, a) -> int:
     except Fail as exc:
         print(exc)
         return exc.rc
-    _plan, held = _plan_and_held(root, path, True)
+    plan, held = _plan_and_held(root, path, True)
     for l in held:
         print(l)
+    ignored = _show_ignored(plan, path)
     if not held:
-        print("깨끗하다 — 지워도 된다: %s" % path)
+        print(("지우기를 막는 것은 찾지 못했다. 위에 적은 것을 보고 지울지 정한다: %s" if ignored else "깨끗하다 — 지워도 된다: %s") % path)
         _note_outer_live_lock(root, path)
     return 1 if held else 0
 
@@ -1328,6 +1353,7 @@ def _remove_user_worktree(root, path: Path, unlock: bool, done: list) -> bool:
         raise Fail(2, "폴더가 없다: %s" % path)
     require_user_worktree(root, path)
     plan, held = _plan_and_held(root, path, unlock)
+    _show_ignored(plan, path)
     if held:
         for l in held:
             print(l)
@@ -1351,16 +1377,16 @@ def _report_done(root, a, done: list, outer: Path) -> None:
 
 
 def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
-    """일회용 하나(대조 사본 · 리뷰 묶음 · 자원 폴더 항목)를 지운다 — (「지움」 · 「건너뜀」(스위트 잠금 중) · 「못 지움」, 까닭).
+    """일회용 하나(대조 사본 · 리뷰 묶음 · 자원 폴더 항목)를 지운다 — (「지움」 · 「건너뜀」(스위트 잠금이 잡혀 있다) · 「못 지움」, 까닭).
     자원 줄은 건드리지 않는다 — 부르는 쪽이 「지움」 인 것만 뺀다. 이미 없는 경로는 지운 것으로 센다."""
     if path.is_symlink():
         return "못 지움", "심볼릭 링크는 지우지 않는다"
     was_there = path.exists()
     kind = disposable_kind(root, a.roadmap, path)
     if kind == "merge":
-        pid = _live_lock(root, a.roadmap)
-        if pid:
-            return "건너뜀", "공유 스위트 잠금을 누가 쥐고 있다(주인 %s) — 스위트가 끝난 뒤 지운다" % pid
+        hold = _suite_lock_hold(root, a.roadmap)
+        if hold:
+            return "건너뜀", hold
         if path.exists():
             try:
                 _remove_worktree(root, {"path": str(path), "locked": None}, [], force=True)
@@ -1395,15 +1421,36 @@ def _cleanup_one(root, a, path: Path) -> Tuple[str, str]:
     return "지움", "" if was_there else "이미 없었다 — 자원 줄만 뺀다"
 
 
+def _split_loops(rows: list) -> Tuple[list, List[str]]:
+    """자원 줄들을 (경로를 풀 수 있는 줄들, 맴도는 링크라 건너뛴 줄마다 알릴 글)로 나눈다 — 그 줄 하나가 나머지를 막지 않는다."""
+    kept, told = [], []
+    for r in rows:
+        try:
+            resolved(r["경로"])
+        except (OSError, RuntimeError):
+            told.append("자원 줄의 경로를 풀지 못해 건너뛴다(맴도는 심볼릭 링크): %s" % r["경로"])
+        else:
+            kept.append(r)
+    return kept, told
+
+
+def _row_gone(row: dict, gone: set) -> bool:
+    """자원 줄의 경로가 gone 에 있나. 풀지 못하는 경로(맴도는 링크)는 지운 폴더가 아니다."""
+    try:
+        return Path(row["경로"]).resolve() in gone
+    except (OSError, RuntimeError):
+        return False
+
+
 def _drop_resource_rows(root, a, gone: set) -> None:
     """이제 없는 폴더들(gone — 링크를 푼 경로)의 자원 줄을 뺀다. 빼지 못했으면 폴더가 없다는 것과 남은 줄을 함께 알린다 —
     사용자 worktree 는 다시 부르면 「폴더가 없다」 로 거절되어, 남은 줄은 `drop` 으로만 뺄 수 있다."""
     try:
         update(root, a.roadmap, a.session,
-               lambda d: d.__setitem__("자원", [r for r in d["자원"] if Path(r["경로"]).resolve() not in gone]))
+               lambda d: d.__setitem__("자원", [r for r in d["자원"] if not _row_gone(r, gone)]))
     except Exception as exc:   # 폴더는 이미 없다 — 까닭이 무엇이든 남은 줄을 알린다
         try:
-            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if Path(r["경로"]).resolve() in gone]
+            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if _row_gone(r, gone)]
         except Exception as unread:
             raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 남은 줄은 확인하지 못했다(%s). 없는 폴더: %s"
                        % (_why(exc), _why(unread), ", ".join(sorted(map(str, gone)))))
@@ -1453,8 +1500,13 @@ def c_cleanup_epic(root, a) -> int:
         if r["에픽"] != a.epic:
             continue
         path = Path(r["경로"])
-        kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
-        if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
+        try:
+            kind = disposable_kind(root, a.roadmap, path, follow=False)   # 링크는 가리키는 곳이 아니라 그 자리로 판정한다
+            if not (kind in ("merge", "pack") or (kind == "file" and path.parent.resolve().name == "tmp")):
+                continue
+        except Exception as exc:   # 맴도는 링크 등 — 이 줄만 남기고 나머지를 이어 간다
+            count["못 지움"] += 1
+            print("못 지움 — 일회용인지 확인하지 못했다(%s): %s" % (_why(exc), path))
             continue
         owners, unread = [], ""
         if kind == "file":
@@ -1603,7 +1655,9 @@ def _cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool, l
             held += reported_reasons(scan, seat.worktree, abandon, seat.with_tmp)
         for n in seat.left:
             held += left_reasons(scan, n, seat.with_tmp)
-        rows = [r["경로"] for r in data[RESOURCES] if os.path.isabs(r["경로"]) and any(
+        solid, told = _split_loops(data[RESOURCES])
+        lines += told
+        rows = [r["경로"] for r in solid if os.path.isabs(r["경로"]) and any(
             _is_in(scan, r["경로"], s) for s in seat.spots)]
     except Exception as exc:
         held = ["확인하지 못했다(%s)" % _why(exc)]
@@ -1843,7 +1897,10 @@ def _unowned(scan, path: str) -> bool:
 
 
 def c_orphans(root, a) -> int:
-    known = {str(Path(r["경로"]).resolve()) for r in load(root, a.roadmap)["자원"]}
+    solid, told = _split_loops(load(root, a.roadmap)["자원"])
+    for line in told:
+        print(line)
+    known = {str(resolved(r["경로"])) for r in solid}
     items = worktrees(root)
     conductor = mpath(root, a.roadmap).parent.parent.resolve()   # 지휘 상태 폴더 — 바로 아래가 로드맵마다의 폴더
     stray = [w for w in items[1:] if w["path"] not in known and not _merge_copy(conductor, Path(w["path"]))]
@@ -1853,7 +1910,13 @@ def c_orphans(root, a) -> int:
                 state = "폴더 없음(prunable)"
             else:
                 n = len(dirty_lines(Path(w["path"])))
-                state = "깨끗" if not n else "남은 것 %d개" % n
+                hidden = ignored_lines(Path(w["path"]))
+                seen = [l.startswith("무시된 파일: ") for l in hidden]   # 이 꼴이 아닌 줄은 확인하지 못했다는 줄이다
+                said = [] if not n else ["남은 것 %d개" % n]
+                if hidden:
+                    said.append("무시된 파일이 있음" + ("" if all(seen) else "(모두 확인하지는 못함)") if any(seen)
+                                else "무시된 파일을 확인하지 못함")
+                state = " · ".join(said) or "깨끗"
         except (Fail, OSError):
             state = "상태를 읽지 못함"
         print("%s\t%s\t%s" % (w["path"], w["branch"], state))
@@ -2027,7 +2090,7 @@ def _human_target(root, a, record: bool = False) -> Target:
     cur = cur if rc == 0 and cur else None
     if cur != write:
         raise Fail(1, "이 worktree 는 %s 다 — %s 를 체크아웃한 worktree 에서 부른다" % (cur or "브랜치 없는 HEAD", write))
-    rs = roadmap_status.Git(str(root))
+    rs = roadmap_status.Git(str(root)).without_links()
     tip = rs.commit("HEAD")
     if tip is None:
         raise Fail(3, "HEAD 커밋을 읽지 못했다")
@@ -2036,6 +2099,8 @@ def _human_target(root, a, record: bool = False) -> Target:
     path = team.job(a.job, name)
     committed = rs.blob(tip, path)
     if committed is None:
+        if rs.why(tip, path):
+            raise Fail(1 if rs.gone(tip, path) else 3, "커밋된 %s" % rs.unread(tip, path))
         raise Fail(1, "%s 이 커밋돼 있지 않다" % path)
     try:
         working = (Path(root) / path).read_text(encoding="utf-8")
@@ -2232,7 +2297,7 @@ def _check_job(root, a) -> tuple:
     if team_layout.job_name_problem(a.job):
         raise Fail(2, "과제 이름이 아니다: %r" % a.job)
     report = _status(root, roadmap)
-    rs = roadmap_status.Git(str(root))
+    rs = roadmap_status.Git(str(root)).without_links()
     main = _default_sha(root)
     reader = team_status.Reader(rs, main, team, lambda path: rs.blob(main, path), lambda path: rs.absent(main, path))
     block = next((b for b in _roadmap_blocks(root, roadmap) if b.get("id") == a.job and b.get("kind") != "decision"), None)
@@ -2268,6 +2333,9 @@ def _check_traces(rs, team, job: str, tips: list) -> tuple:
         plans.update(n for n in names if team_layout.plan_number(n) is not None)
         results.update(found)
         text = rs.blob(tip, team.intent(job))
+        why = rs.why(tip, team.intent(job)) if text is None else ""
+        if why:
+            raise Fail(3, "결정 기록 칸을 읽지 못했다(%s): %s — %s" % (tip[:8], team.intent(job), why))
         if text is not None:
             try:
                 got += [x.name for x in team_files.received(text)[0] if x.name not in got]
@@ -2278,6 +2346,7 @@ def _check_traces(rs, team, job: str, tips: list) -> tuple:
 
 NOT_COUNTED = "줄로 세지 않는다"
 RENEWED = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문의 뒤 줄이 지금 본문으로 지난다 — 할 일이 없다"
+RENEWED_SKIP = "승인한 판 뒤에 본문이 바뀌었지만, 같은 관문을 뒤에 건너뛰었다 — 할 일이 없다"
 
 
 def _counts_off(scope, raw: str) -> bool:
@@ -2300,14 +2369,18 @@ def _retry_of(gate: str) -> tuple:
     return g.plan, g.attempt
 
 
-def _renewed(got, later: list) -> bool:
-    """낡은 줄 뒤에 같은 관문의 줄이 지났는가 — 본문을 고친 뒤 다시 승인받았거나 그 관문을 건너뛴 것이다."""
+def _renewed(got, later: list) -> str:
+    """낡은 줄 뒤에 같은 관문의 줄이 지났으면 할 일이 없는 까닭, 아니면 빈 글 — 본문을 고친 뒤 다시 승인받았거나 그 관문을
+    건너뛴 것이다. 건너뜀 줄은 지금 본문과 견주지 않으므로 견줬다고 하지 않는다."""
     def gate(verdict):
         line = verdict.line
         if line.kind in (HL.KIND_SPEC, HL.KIND_PLAN):
             return HL.gate_name(line.kind, line.plan)   # 그 관문의 건너뜀 줄이 관문 칸에 적는 이름
         return line.gate or line.kind
-    return got.verdict == HL.STALE and any(x.verdict == HL.PASS and gate(x) == gate(got) for x in later)
+    kinds = [x.line.kind for x in later if x.verdict == HL.PASS and gate(x) == gate(got)] if got.verdict == HL.STALE else []
+    if not kinds:
+        return ""
+    return RENEWED if any(kind != HL.KIND_SKIP for kind in kinds) else RENEWED_SKIP
 
 
 def _has_kind(scope, kind: str, plan: Optional[int]) -> bool:
@@ -2366,8 +2439,8 @@ def c_human_check(root, a) -> int:
         if got.verdict == HL.PASS:
             continue
         renewed = _renewed(got, [x for _raw, x in judged[at + 1:]])
-        out.append("    사유: %s" % (RENEWED if renewed else got.why))
-        ok = ok and renewed
+        out.append("    사유: %s" % (renewed or got.why))
+        ok = ok and bool(renewed)
     plans, results, received = _check_traces(rs, team, a.job, every)
     for kind, plan, trace in HL.expected(plain, plans, results, received):
         scope = scope_at(pick(plan))
@@ -2782,8 +2855,8 @@ def c_pr_record(root, a) -> int:
     return 0
 
 
-def _unread(spec: str, b: dict) -> str:
-    return "셀 수 없음 — %s 을 %s 에서 읽지 못했다" % (spec, _ref(b))
+def _unread(spec: str, b: dict, why: str = "") -> str:
+    return "셀 수 없음 — %s 을 %s 에서 읽지 못했다" % (spec, _ref(b)) + (" — " + why if why else "")
 
 
 def c_audit(root, a) -> int:
@@ -2805,11 +2878,11 @@ def c_audit(root, a) -> int:
         add("설계문서", ["셀 수 없음 — %s" % (b.get("reason") or "단계를 알 수 없다")], 0, True)
         specs = []
     for spec in specs:
-        text = _doc(root, b, spec)
+        text, why = _team_doc(root, b, spec) if team else (_doc(root, b, spec), "")
         texts[spec] = text
         if text is None:
             for label in ("기각한 번호", "미룸") + (() if team else ("판정",)):
-                add("%s(%s)" % (label, spec), [_unread(spec, b)], 0, True)
+                add("%s(%s)" % (label, spec), [_unread(spec, b, why)], 0, True)
             continue
         label = "기각한 번호(%s)" % spec
         try:
@@ -2919,10 +2992,11 @@ def c_review_pack(root, a) -> int:
                 skipped.append("%s(%s): 브랜치를 찾지 못했다(아직 안 만들었거나 받지 않음) — 충돌 미리 보기에서 빠짐"
                                % (b["id"], br))
                 continue
-            rc = git(root, "merge-base", "--is-ancestor", other, DEFAULT_REF)[0]
-            if rc == 0:
+            rc, _o, err = git(root, "merge-base", "--is-ancestor", other, DEFAULT_REF, env=dict(os.environ, LC_ALL="C"))
+            entered = branch_tip.ancestor_answer(rc, err)
+            if entered:
                 continue  # 이미 기본 브랜치에 들어갔다
-            if rc != 1:
+            if entered is None:
                 warns.append("%s(%s) 가 기본 브랜치에 들어갔는지 읽지 못했다 — 열린 것으로 다룬다" % (b["id"], br))
             name = "open-%s-%s.diff" % (b["id"], br.replace("/", "_"))
             put(name, _pack_diff(root, other, warns, name))
@@ -2965,9 +3039,12 @@ def c_review_pack(root, a) -> int:
         warns.append(str(exc))
     put("handoffs.md", handoffs + "\n")
     import review_intents  # 상태 계산을 끌어오므로 늦게 불러온다
+    import roadmap_status
     try:
         intents, more = review_intents.build(_status(root, a.roadmap), a.epic, tip,
-                                             lambda *args: git(root, "-c", "core.quotePath=false", *args))
+                                             lambda *args: git(root, "-c", "core.quotePath=false", *args,
+                                                               env=dict(os.environ, LC_ALL="C")),
+                                             roadmap_status.Git(str(root)).without_links())
         warns.extend(more)
     except Fail as exc:
         intents, more = review_intents.uncountable(exc)
@@ -2979,7 +3056,7 @@ def c_review_pack(root, a) -> int:
               "open-<에픽>-<브랜치>.diff — 아직 기본 브랜치에 안 들어간 다른 에픽 브랜치의 diff",
               "conflicts.txt — 이 브랜치와 열린 다른 브랜치를 합칠 때 충돌할 파일(git merge-tree)",
               "handoffs.md — 앞선 PR 들의 `## 통합 리뷰 인계` 절",
-              "intents.md — 이 PR 과 함께 진행된 다른 에픽들의 설계문서 전문(머지됨 · 열림 · %s 표시)"
+              "intents.md — 이 PR 과 함께 진행된 다른 에픽들의 설계문서 전문(머지됨 · 끝남 · 열림 · %s 표시)"
               % review_intents.UNVERIFIED] + skipped
     put("README.txt", "\n".join(readme) + "\n")
     print(out)
@@ -3224,7 +3301,7 @@ COMMANDS = {
                                                 p.add_argument("--bundle"), p.add_argument("--date", required=True),
                                                 p.add_argument("--choice", required=True), p.add_argument("--roadmap"))),
     "handoff-confirm": (c_handoff_confirm, lambda p: (_deferred(p), p.add_argument("--giver-spec", required=True),
-                                                      p.add_argument("--basis", required=True))),
+                                                      p.add_argument("--basis", required=True), p.add_argument("--roadmap"))),
     "finish-check": (c_finish_check, lambda p: p.add_argument("--roadmap", required=True)),
     "human-check": (c_human_check, lambda p: (p.add_argument("--roadmap", required=True), p.add_argument("--job", required=True))),
     "rulings": (c_rulings, lambda p: (p.add_argument("--report", required=True),

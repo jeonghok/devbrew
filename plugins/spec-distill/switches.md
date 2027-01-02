@@ -15,9 +15,13 @@ plugin: spec-distill
 | `DEVBREW_SPEC_DISTILL_DISABLE` | spec-distill 전체 | 은퇴 | Claude Code 의 플러그인 끄기(`/plugin` · `claude plugin disable` · 설정의 `enabledPlugins`) — 새 세션부터 먹는다 |
 | `DEVBREW_SPEC_DISTILL_DISABLE_RECRITIC` | 문서 리뷰의 재비판 | 은퇴 | 없음 — 작은 일에서 건너뛰는 것은 모델 판단이 이유를 적고 한다 |
 | `DEVBREW_SPEC_DISTILL_DISABLE_BRIEF_REVIEW` | brief 리뷰 | 은퇴 | 없음 — 첫 검토는 늘 돈다. 작은 일에서 재비판 · codex 를 건너뛰는 것은 모델 판단이 이유를 적고 한다 |
-| `DEVBREW_SPEC_DISTILL_DISABLE_WORKTREE` | intent-sync 의 워크트리 질문 | 은퇴 | 질문에 「아니오」 로 답한다 |
+| `DEVBREW_SPEC_DISTILL_DISABLE_WORKTREE` | intent-sync 의 워크트리 만들기 | 은퇴 | 부를 때 워크트리를 만들지 말라고 적는다 |
 | `DEVBREW_SPEC_DISTILL_DESIGN_MODE_DISABLE` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:review-entry` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:statusline` | 상태줄과 로드맵 지도 | 은퇴 | 상태줄 설정을 지운다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:SessionEnd` · `DEVBREW_SKIP_HOOKS=spec-distill:session-end-cleanup` | 리뷰 원장 정리 | 은퇴 | 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다 |
 | `DEVBREW_SKIP_HOOKS=spec-distill:spec-distill-gc` | 리뷰 원장 정리 | 은퇴 | 유예 시간 `DEVBREW_SPEC_DISTILL_TTL_HOURS` 를 크게 준다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:Stop` · `DEVBREW_SKIP_HOOKS=spec-distill:review-dispatch` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
+| `DEVBREW_SPEC_DISTILL_SKIP_AUTOREVIEW` | 설계문서 리뷰 | 은퇴 | `/spec-distill:spec-review` 를 부르지 않는다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:validator` · `DEVBREW_SKIP_HOOKS=spec-distill:PostToolUse` | 지워진 훅 | 은퇴 | 없음 — 끌 대상이 지워졌다 |
+| `DEVBREW_SKIP_HOOKS=spec-distill:reminder` · `DEVBREW_SKIP_HOOKS=spec-distill:UserPromptSubmit` | 지워진 훅 | 은퇴 | 없음 — 끌 대상이 지워졌다 |

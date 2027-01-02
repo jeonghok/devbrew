@@ -1273,14 +1273,18 @@ class ListTests(IsolatedGit):
         proc = subprocess.Popen([str(pbin / "claude"), "60"], cwd=str(self.w2))
         self.addCleanup(proc.wait)
         self.addCleanup(proc.kill)
-        data = self.list_json()
+        data = self.list_json(env_extra={"PATH": self.fake_ps_path(), "FAKE_PS_KEEP": str(proc.pid)})
         self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
         w2 = self.wt_of(data, self.w2)["sessions"]
         self.assertEqual(w2["state"], "seen")
         self.assertIn({"source": "process", "id": str(proc.pid)}, w2["seen"])
 
     def test_sessions_unknown_without_hc_and_lsof(self):
-        data = self.list_json(env_extra={"PATH": "/usr/bin:/bin"})
+        tools = self.t / "tools"   # 리눅스는 lsof 가 /usr/bin 에 있다 — 쓰는 도구만 둔 폴더를 PATH 로 준다
+        tools.mkdir()
+        for name in ("git", "ps"):
+            (tools / name).symlink_to(shutil.which(name, path=SAFE_PATH))
+        data = self.list_json(env_extra={"PATH": str(tools)})
         for name in ("hc", "processes"):
             self.assertEqual(data["sources"][name]["state"], "unknown")
             self.assertTrue(data["sources"][name]["reason"])
@@ -1476,7 +1480,8 @@ class ListTests(IsolatedGit):
         self.g("-C", str(self.alpha), "config", "worktree.useRelativePaths", "true")
         w7 = self.add_wt(self.alpha, self.t / "wts" / "w7", "--detach")
         gitdir = (self.alpha / ".git" / "worktrees" / "w7" / "gitdir").read_text(encoding="utf-8").strip()
-        self.assertFalse(os.path.isabs(gitdir), gitdir)
+        if os.path.isabs(gitdir):
+            self.skipTest("이 git 이 worktree.useRelativePaths 를 모른다")
         self.assertEqual(self.cli("own", "--worktree", str(w7), "--purpose", "rel")[0], 0)
         owner = self.wt_of(self.list_json(cwd=self.home), w7)["owner"]
         self.assertEqual((owner["state"], owner["purpose"]), ("known", "rel"))
@@ -1502,7 +1507,7 @@ class ListTests(IsolatedGit):
         self.assertEqual(self.list_json()["sources"]["hc"], {"state": "ok", "reason": None})
 
     def spawn_orphan_claude(self, cwd):
-        """부모가 곧 끝나는 claude(→ sleep) 프로세스 — 죽으면 바로 거둬져 os.kill(pid, 0) 이 «없음» 을 낸다."""
+        """부모가 곧 끝나는 claude(→ sleep) 프로세스 — 죽으면 pid 1 이 거둔다."""
         pbin = self.t / "pbin"
         pbin.mkdir(exist_ok=True)
         link = pbin / "claude"
@@ -1524,6 +1529,7 @@ class ListTests(IsolatedGit):
 
     def fake_ps_path(self, rest=None):
         """진짜 ps 를 돌리되 $FAKE_PS_KEEP(공백으로 나눈 pid)에 든 줄만 내는 ps 를 앞세운 PATH.
+        $FAKE_PS_KILL pid 는 `-p` 로 그 pid 하나를 물을 때 먼저 죽인다.
 
         processes 원천을 이 시험이 띄운 프로세스로만 좁힌다 — 기계에 떠 있는 다른 claude 와 상관없게.
         """
@@ -1533,6 +1539,7 @@ class ListTests(IsolatedGit):
         script = d / "ps"
         script.write_text(
             "#!/bin/bash\n"
+            'case " $* " in *" -p "*) [ -z "${{FAKE_PS_KILL:-}}" ] || {{ kill -9 "$FAKE_PS_KILL"; sleep 0.5; }} ;; esac\n'
             '"{}" "$@" | awk -v keep=" ${{FAKE_PS_KEEP:-}} " \'index(keep, " " $1 " ")\'\n'.format(real),
             encoding="utf-8",
         )
@@ -1566,6 +1573,27 @@ class ListTests(IsolatedGit):
         self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "unknown")
         # ps 뒤 lsof 전에 끝난 claude 는 세지 않는다 — 원천은 읽힌 것이다
         data = self.list_json(env_extra=dict(keep, PATH=path, FAKE_LSOF_KILL=str(pid)))
+        self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
+        self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "none_visible")
+
+    def test_process_ended_but_not_reaped_is_not_counted(self):
+        # ps 뒤 lsof 전에 끝났고 부모(이 테스트)가 아직 거두지 않아 pid 가 남아 있다
+        link = self.t / "claude"
+        link.symlink_to("/bin/sleep")
+        p = subprocess.Popen([str(link), "60"], cwd=str(self.w2))
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        path = self.fake_ps_path(self.fake_lsof_path())
+        data = self.list_json(env_extra={"FAKE_PS_KEEP": str(p.pid), "PATH": path, "FAKE_LSOF_KILL": str(p.pid)})
+        self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
+        self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "none_visible")
+
+    def test_process_gone_while_asking_ps_is_not_counted(self):
+        # lsof 뒤에도 살아 있다가, 그 pid 를 ps 로 묻는 사이에 끝나고 거둬졌다
+        pid = self.spawn_orphan_claude(self.w2)
+        path = self.fake_ps_path(self.fake_lsof_path())
+        data = self.list_json(env_extra={"FAKE_PS_KEEP": str(pid), "PATH": path, "FAKE_LSOF_DROP": str(pid),
+                                         "FAKE_PS_KILL": str(pid)})
         self.assertEqual(data["sources"]["processes"], {"state": "ok", "reason": None})
         self.assertEqual(self.wt_of(data, self.w2)["sessions"]["state"], "none_visible")
 

@@ -236,12 +236,7 @@ class Check(Base):
         rc, out = self.run_check(brief(), AUDIT, "# state\n\n표가 없다\n")
         self.assertEqual(rc, 1)
         self.assertEqual(out.splitlines()[0], "brief-risk: OK")
-        self.assertTrue(out.splitlines()[1].startswith("roadmap-table: UNKNOWN "), out)
-
-    def test_unreadable_table_unknown(self):
-        rc, out = self.run_check(brief(), AUDIT, "# state\n\n표가 없다\n")
-        self.assertEqual(rc, 1)
-        self.assertIn("roadmap-table: UNKNOWN `## 분해안` 절이 없다", out)
+        self.assertTrue(out.splitlines()[1].startswith("roadmap-table: UNKNOWN `## 분해안` 절이 없다"), out)
 
     def test_usage_error_rc2(self):
         p = subprocess.run([sys.executable, str(RW), "check", "--brief", "x"], capture_output=True, text=True)

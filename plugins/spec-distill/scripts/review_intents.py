@@ -2,18 +2,19 @@
 """review_intents.py — 통합 리뷰 묶음의 intents.md: 이 PR 과 함께 진행된 다른 에픽들의 설계문서 전문(설계 §5 · 결정 D2.2)."""
 from __future__ import annotations
 
+from branch_tip import ancestor_answer
 from control_plane import clean
-from roadmap_model import DEFAULT_REF
+from job_results import NOT_A_FILE
+from roadmap_model import DEFAULT_REF, RECEIVED
 from roadmap_status import first_added, parse_fp_events
 from team_layout import LAYOUT_TEAM
 
 NOT_STARTED = ("대기", "준비")
-MERGED = "머지됨"
 UNKNOWN = "알 수 없음"
 NONE_LINE = "함께 진행된 에픽 없음"
 FALLBACK = "기준을 세울 수 없어 갈라진 점(merge-base)으로 쟀다 — %s"
 UNVERIFIED = "설계 전 바탕인지 확인하지 못함"
-COUNT_LINE = ("머지됨 에픽 %d개는 이 에픽 설계 전에 끝난 바탕인지 확인하지 못해 실었다 — "
+COUNT_LINE = (" · ".join(RECEIVED) + " 에픽 %d개는 이 에픽 설계 전에 끝난 바탕인지 확인하지 못해 실었다 — "
               "머릿줄에 「" + UNVERIFIED + "」")
 OUT, IN = "뺀다", "싣는다"
 
@@ -22,8 +23,15 @@ def _one(value) -> str:
     return clean(value).strip()
 
 
+def _added_events(git_fn, *where):
+    """(rc, first_added 가 읽는 이력, 표준 오류 글) — where 는 읽을 이력(`--first-parent` · 끝)."""
+    rc, out, err = git_fn("log", *where, "-M", "--diff-filter=AR", "--name-status", "--format=%x00%H")
+    return rc, parse_fp_events(out) if rc == 0 else None, err
+
+
 def _base(report: dict, epic: str, tip: str, git_fn):
-    """(기준 커밋, 첫 줄, 경고 또는 None). 기준 커밋을 세우지 못하면 커밋은 None."""
+    """(기준 커밋, 첫 줄, 경고 또는 None). 기준 커밋을 세우지 못하면 커밋은 None. 이력은 리뷰하는 브랜치의 끝(tip)에서
+    읽고, 이름을 바꾼 설계문서는 옛 이름의 추가까지 따라간다(first_added)."""
     me = next((b for b in report.get("blocks") or [] if b.get("id") == epic), None)
     specs = list((me or {}).get("specs") or [])
     if me is None:
@@ -31,8 +39,9 @@ def _base(report: dict, epic: str, tip: str, git_fn):
     elif not specs:
         why = "%s 의 설계문서 · 산출물이 없다" % epic
     else:
-        rc, out, err = git_fn("log", "--diff-filter=A", "--format=%H", "--reverse", tip, "--", *specs)
-        first = out.split()[0] if rc == 0 and out.split() else None
+        rc, events, err = _added_events(git_fn, tip)
+        added = {first_added(events or [], p) for p in specs}
+        first = next((sha for sha, _c in reversed(events or []) if sha in added), None)   # 설계문서가 여럿이면 가장 오래된 것
         if first:
             return first, "기준 커밋 %s — %s 의 설계문서를 처음 더한 커밋" % (first[:8], epic), None
         why = ("설계문서를 처음 더한 커밋을 읽지 못했다(%s)" % _one(err)[-160:] if rc
@@ -53,8 +62,8 @@ def _first_parent_line(git_fn):
 
 def _before(commit: str, base: str, git_fn):
     """commit 이 base 이거나 그 조상이면 True, 아니면 False, 읽지 못하면 None."""
-    rc = git_fn("merge-base", "--is-ancestor", commit, base)[0]
-    return True if rc == 0 else False if rc == 1 else None
+    rc, _out, err = git_fn("merge-base", "--is-ancestor", commit, base)
+    return ancestor_answer(rc, err)
 
 
 def _memo(memo: dict, key: str, make):
@@ -102,11 +111,7 @@ def _by_docs(specs: list, base: str, git_fn, memo: dict):
     """브랜치가 하나인 머지된 묶음 에픽 — 설계문서를 기본 브랜치 첫째 부모 줄에 처음 더한 커밋이 그 머지다
     (스쿼시 · 리베이스 · 지운 브랜치에도 남는다). 모두 기준 전이면 OUT, 하나라도 기준 뒤면 IN, 못 찾으면 None.
     처음 더한 커밋은 상태 계산의 doc_added 와 같은 규칙(first_added — 이름 바꿈을 따라간다)으로 찾는다."""
-    def events():
-        rc, out, _e = git_fn("log", "--first-parent", "-M", "--diff-filter=AR", "--name-status",
-                             "--format=%x00%H", DEFAULT_REF)
-        return parse_fp_events(out) if rc == 0 else None
-    evs = _memo(memo, "events", events)
+    evs = _memo(memo, "events", lambda: _added_events(git_fn, "--first-parent", DEFAULT_REF)[1])
     added = [first_added(evs, p) for p in specs] if evs else []
     if not added or not all(added):
         return None
@@ -126,7 +131,7 @@ def _verdict(b: dict, base, git_fn, memo: dict):
     states = list(b.get("branch_states") or [])
     verdict = _by_tips(states, base, git_fn, memo)
     single = len(states) == 1 if states else len(b.get("branches") or []) == 1
-    if verdict is None and single and b.get("stage") == MERGED and _docs_come_with_merge(b):
+    if verdict is None and single and b.get("stage") in RECEIVED and _docs_come_with_merge(b):
         verdict = _by_docs(specs, base, git_fn, memo)
     return verdict
 
@@ -151,11 +156,11 @@ def _rulings_tail(b: dict, team: bool) -> list:
     return ["#### " + RULINGS_HEAD, ""] + lines + [""]
 
 
-def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False) -> list:
+def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False, git=None) -> list:
     eid = b.get("id")
-    merged = b.get("stage") == MERGED
-    label = (MERGED + (" · " + UNVERIFIED if unverified else "")) if merged else "열림"
-    tree = DEFAULT_REF if merged else (b.get("tip") or DEFAULT_REF)
+    done = b.get("stage") in RECEIVED
+    label = (b["stage"] + (" · " + UNVERIFIED if unverified else "")) if done else "열림"
+    tree = DEFAULT_REF if done else (b.get("tip") or DEFAULT_REF)
     unknown = None
     if b.get("stage") == UNKNOWN:
         unknown = "단계를 알 수 없다 — %s" % _one(b.get("reason") or "이유 없음")
@@ -169,6 +174,8 @@ def _section(b: dict, git_fn, warns: list, unverified: bool, team: bool = False)
         if unknown:
             lines += [unknown, ""]
         rc, text, err = git_fn("show", "%s:%s" % (tree, path))
+        if team and git is not None and git.blob(tree, path) is None:   # git show 는 링크면 경로 글을, 폴더면 목록을 낸다
+            rc, err = 1, git.why(tree, path) or err or NOT_A_FILE % path
         if rc:
             why = "읽지 못함 — %s" % (_one(err)[-160:] or "git show rc %d" % rc)
             warns.append("%s %s %s" % (eid, path, why))
@@ -184,8 +191,9 @@ def uncountable(why) -> tuple:
     return line + "\n", [line]
 
 
-def build(report: dict, epic: str, tip: str, git_fn) -> tuple:
-    """(intents.md 글, 경고 줄들). git_fn(*args) -> (rc, stdout, stderr) 는 레포에 묶인 git."""
+def build(report: dict, epic: str, tip: str, git_fn, git=None) -> tuple:
+    """(intents.md 글, 경고 줄들). git_fn(*args) -> (rc, stdout, stderr) 는 레포에 묶이고 LC_ALL=C 로 도는 git, git 은
+    새 형식의 문서를 읽는 `roadmap_status.Git.without_links` 다."""
     warns = []
     base, first, warn = _base(report, epic, tip, git_fn)
     if warn:
@@ -197,9 +205,9 @@ def build(report: dict, epic: str, tip: str, git_fn) -> tuple:
         verdict = _verdict(b, base, git_fn, memo)
         if verdict == OUT:
             continue
-        unverified = verdict is None and b.get("stage") == MERGED
+        unverified = verdict is None and b.get("stage") in RECEIVED
         n_unverified += unverified
-        body += _section(b, git_fn, warns, unverified, report.get("layout") == LAYOUT_TEAM)
+        body += _section(b, git_fn, warns, unverified, report.get("layout") == LAYOUT_TEAM, git)
     if not body:
         return "%s\n%s\n" % (first, NONE_LINE), warns
     head = [first]

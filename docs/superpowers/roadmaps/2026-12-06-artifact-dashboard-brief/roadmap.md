@@ -42,22 +42,22 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 ### E4 — 리뷰 배경과 리뷰어가 herdr 에서 보이게 하기
 - 의도: 리뷰 넷에서 사용자가 상황을 이해하고 고를 수 있게 배경의 핵심을 보이고, 리뷰어가 도는 것이 herdr 에서 보이게 한다
 - 범위:
-  - 한다: 리뷰 넷(문서 리뷰 · 옮긴 질문 · 코드 리뷰 · 승인과 머지)의 배경을 핵심으로 보이는 꼴과 자리를 사용자와 정해 만들기, 리뷰어를 세션으로 옮길지 확인 뒤 사용자와 정하기(품질 게이트 담당자도 함께), 질문 카드 하나를 A2UI 로 그려 Lookout 과 공식 웹 화면에 나란히 견주는 시험(둘째 PR)
-  - 안 한다: 전문을 그대로 보이기, 패널에서 답 받기를 조사 없이 정하기
+  - 한다: 리뷰 넷(문서 리뷰 · 옮긴 질문 · 코드 리뷰 · 승인과 머지)의 배경을 핵심으로 보이는 꼴과 자리를 사용자와 정해 만들기, 리뷰어를 세션으로 옮길지 확인 뒤 사용자와 정하기(품질 게이트 담당자도 함께), 질문 카드 하나를 A2UI 로 그려 Lookout 과 공식 웹 화면에 나란히 견주는 시험(둘째 PR), codex 리뷰 창이 herdr 화면에 보이지 않는 문제(이슈 #604)를 실제로 띄워 확인하고 고치기
+  - 안 한다: 열린 이슈 정리 로드맵의 E2(문서 리뷰의 허가 절차 걷기)가 머지되기 전에 구현을 시작하기, codex 창을 부모 없이 띄우기로 한 결정을 사용자에게 묻지 않고 바꾸기, 전문을 그대로 보이기, 패널에서 답 받기를 조사 없이 정하기
 - 의존: E3
 - 브랜치: feature/review-background-view, feature/a2ui-question-card
 - 묶음: E4.md
-- 경로 예약: shared/docreview/scripts/docreview_ask.py, shared/docreview/scripts/docreview_state.py, shared/docreview/references/reviewing-document.md, plugins/spec-distill/references/conducting-step-5.md, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md
+- 경로 예약: shared/docreview/scripts/docreview_ask.py, shared/docreview/scripts/docreview_state.py, shared/docreview/references/reviewing-document.md, plugins/spec-distill/references/conducting-step-5.md, plugins/quality-gates/skills/quality-pipeline/references/state-file-format.md, shared/codex/codex_review.py
 
 ### E5 — 모델 · 추론 강도 표시
 - 의도: 자리마다 설정한 모델 · 추론 강도와 실제로 돈 값을 함께 보이고 다르면 표시한다
 - 범위:
-  - 한다: 넘긴 값 기록하기, 설정값과 실제 값을 현황 화면에 함께 보이기
-  - 안 한다: 모델 설정 자체를 바꾸기(옆 일 — main 에 머지됨), 하니스가 바꾼 값을 막기
+  - 한다: 띄울 때 정한 값과 실제로 돈 값을 이미 있는 기록에서 읽기, 두 값을 현황 화면에 함께 보이기
+  - 안 한다: 열린 이슈 정리 로드맵의 E7(Lookout 의 원격 레포와 태스크 진행)이 머지되기 전에 구현을 시작하기, 넘긴 값을 따로 기록하기, 모델 설정 자체를 바꾸기(옆 일 — main 에 머지됨), 하니스가 바꾼 값을 막기
 - 의존: E4
 - 브랜치: feature/model-effort-display
 - 묶음: E5.md
-- 경로 예약: plugins/spec-distill/references/conductor-dispatch.md, plugins/spec-distill/scripts/conductor_ledger.py, plugins/spec-distill/scripts/session_record.py, shared/settings/model_tier.py
+- 경로 예약: plugins/spec-distill/scripts/lookout_launch.py, plugins/spec-distill/scripts/lookout_subwork.py, plugins/spec-distill/scripts/lookout_compare.py, plugins/spec-distill/scripts/lookout_sessions.py, plugins/spec-distill/scripts/lookout_collect.py, plugins/spec-distill/herdr/lookout/, plugins/spec-distill/dependencies.md, plugins/spec-distill/README.md, shared/settings/repo_defaults.py, shared/settings/model_tier.py
 
 ## 지휘 절차
 
@@ -115,6 +115,17 @@ source_brief: docs/superpowers/intent/2026-12-06-artifact-dashboard-brief-contex
 
 ### 2026-12-26 · E4 에 질문 카드를 A2UI 로 그려 보는 시험을 둘째 PR 로 더함 — 첫 PR 이 머지된 뒤에 하고, E5 는 이것을 기다리지 않음
 - 바뀜: 바뀐 에픽 E4 「그래」
+- 원문:
+  - 「그래」
+
+### 2026-12-28 · E5 의 「넘긴 값 기록하기」 를 이미 있는 기록에서 읽기로 바꾸고 경로 예약을 승인된 계획의 파일로 바꿈
+- 바뀜: 바뀐 에픽 E5 「고친다 — 있는 기록을 씀 (Recommended)」 · 「계획과 테스트 변경 모두 승인」
+- 원문:
+  - 「고친다 — 있는 기록을 씀 (Recommended)」
+  - 「계획과 테스트 변경 모두 승인」
+
+### 2026-12-29 · 열린 이슈 정리 로드맵과 순서를 맞춤 — 그쪽 E2 뒤에 E4, 그쪽 E7 뒤에 E5 를 하고, codex 리뷰 창이 보이지 않는 문제(이슈 #604)를 E4 가 맡음
+- 바뀜: 바뀐 에픽 E4 · E5 「그래」
 - 원문:
   - 「그래」
 

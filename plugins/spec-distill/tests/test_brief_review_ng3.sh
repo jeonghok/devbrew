@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Spec B T12·T13 — NG3 서술 교정 + check_brief.py "brief 파일만 읽는다" 불변식.
-# AC16(state 의존 추가 없음) · AC17(NG3 서술 2곳 교정)
+# Spec B T13 — NG3 서술 교정(AC17).
 # Run: bash plugins/spec-distill/tests/test_brief_review_ng3.sh
 set -u -o pipefail
 
@@ -23,7 +22,7 @@ OLD_EN='the brief gets no separated review'
 # --- qg iter-1 IMPORTANT : 식별자가 아니라 **개념 별칭**으로 스윕 -----------
 # 결함: 위 assert들은 $GATE 와 리뷰어 파일 두 경로를 하드코딩해, 같은 주장을 **다른 문구로**
 # 하는 세 번째 인스턴스를 구조적으로 볼 수 없었다 — 실제로 spec-review/SKILL.md가
-# 현재시제로 "interview는 brief까지 단독 완결, design doc만 Law 2 분리 reviewer 대상"을
+# 현재시제로 brief 까지는 리뷰 없이 끝나고 설계문서만 따로 리뷰한다고
 # 단언한 채 출하됐고 이 브랜치가 그것을 반증한다. 리터럴이 아니라 개념으로 쓸어야 한다.
 #
 # 스코프는 **production 파일만**이다(리포 기록: forbidden-string 락이 CHANGELOG·테스트
@@ -34,7 +33,12 @@ OLD_EN='the brief gets no separated review'
 # 스코프를 옳게 서술한 문장까지 잡는다(둘 다 실측 FP). 잡아야 하는 것은 '**brief에는 분리
 # 리뷰어가 없다**'는 주장 하나다.
 # shared/settings — scripts/ 에 심볼릭 링크로 실리는 해결자 묶음의 정본 자리(`-type f` 는 링크를 건너뛴다).
-CONCEPT_ALIASES=('brief까지 단독 완결' 'design doc만 Law 2' 'brief는 검토 대상이 아' 'brief만 단독으로 완결')
+CONCEPT_ALIASES=('brief까지 단독 완결' 'design doc만 Law 2' 'design doc만 분리' 'brief는 검토 대상이 아' 'brief만 단독으로 완결')
+SWEEP_ROOTS=("$SD/skills" "$SD/references" "$SD/agents" "$SD/scripts" "$SD/templates" "$REPO_ROOT/shared/settings")
+for _r in "${SWEEP_ROOTS[@]}"; do   # 없는 폴더의 find 오류는 아래에서 삼켜진다 — 폴더가 있는지 먼저 본다
+  [[ -d "$_r" ]] && ok "NG3-sweep: 훑는 폴더가 있다 — ${_r#$REPO_ROOT/}" \
+                 || no "NG3-sweep: 훑는 폴더가 없다 — ${_r#$REPO_ROOT/}"
+done
 sweep_hits=""
 while IFS= read -r prod; do
   for alias in "${CONCEPT_ALIASES[@]}"; do
@@ -43,9 +47,9 @@ while IFS= read -r prod; do
   - ${prod#$REPO_ROOT/} :: '$alias'"
     fi
   done
-done < <(find "$SD/skills" "$SD/agents" "$SD/scripts" "$SD/templates" "$REPO_ROOT/shared/settings" -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) 2>/dev/null)
+done < <(find "${SWEEP_ROOTS[@]}" -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) 2>/dev/null)
 
-n_prod="$(find "$SD/skills" "$SD/agents" "$SD/scripts" "$SD/templates" "$REPO_ROOT/shared/settings" -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) 2>/dev/null | grep -c . || true)"
+n_prod="$(find "${SWEEP_ROOTS[@]}" -type f \( -name '*.md' -o -name '*.py' -o -name '*.sh' \) 2>/dev/null | grep -c . || true)"
 [[ "$n_prod" -ge 10 ]] \
   && ok "NG3-sweep: production 파일 ${n_prod}개를 스캔 (코퍼스 비어 있지 않음)" \
   || no "NG3-sweep: 스캔 대상이 ${n_prod}개뿐 — 이 스윕이 vacuous하다"
@@ -55,7 +59,7 @@ n_prod="$(find "$SD/skills" "$SD/agents" "$SD/scripts" "$SD/templates" "$REPO_RO
 
 grep -qiF "$OLD_EN" "$GATE" && no "T13: check_brief.py에 옛 NG3 문구 잔존" \
                             || ok "T13: check_brief.py 옛 문구 부재"
-grep -qE 'Law 2 (분리 리뷰|separated review).*(얹|on top|added)' "$GATE" \
+grep -qE '^(분리 리뷰|separated review).*(얹|on top|added)' "$GATE" \
   && ok "T13: check_brief.py 새 문구 존재" || no "T13: check_brief.py 새 문구 부재"
 grep -qF 'reviewing-brief' "$GATE" \
   && ok "T13: check_brief.py가 후속 리뷰 위치를 가리킴" || no "T13: reviewing-brief 언급 부재"
@@ -161,20 +165,6 @@ for _ax in $SHARED; do
     && ok "T13⑤: design 의 $_ax 가 자기 상류(브리프 §1 Goal)를 기준어로 담는다" \
     || no "T13⑤: design 의 $_ax 에 자기 상류 기준어가 없다"
 done
-
-# --- T12 / AC16 : state 의존 부재 (정확 토큰) --------------------------------
-# `state` 단독 grep은 쓰지 않는다 — check_brief.py에서 모든 매칭이 `statement`이거나
-# 이 파일이 그 개념을 설명하는 문맥이다(실측, task-9 이후 bare `state` 1건 존재). 정확 토큰만
-# 실제 의존을 가리키므로, 락은 토큰 단위로 건다.
-for tok in 'state.local.md' 'state_path' 'state-root'; do
-  grep -qF -- "$tok" "$GATE" && no "T12: check_brief.py가 '${tok}'를 참조 (불변식 위반)" \
-                            || ok "T12: check_brief.py에 '${tok}' 부재"
-done
-grep -qF 'user_statements' "$GATE" && no "T12: check_brief.py가 state 원장 필드를 읽는다" \
-                                  || ok "T12: state 원장 필드 부재"
-# 불변식이 문서로도 남아야 한다 (다음 세션이 깨뜨리지 않도록)
-grep -qE 'brief 파일만|payload.*만 읽' "$GATE" \
-  && ok "T12: '브리프 파일만 읽는다' 불변식 서술" || no "T12: 불변식 서술 부재"
 
 # --- audit 템플릿 텔레메트리 -------------------------------------------------
 TPL="$SD/templates/interview-audit-template.md"

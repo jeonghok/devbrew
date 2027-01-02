@@ -364,6 +364,9 @@ class FakeGit:
     def blob(self, tip, path):
         return self.files.get(path)
 
+    def unread(self, tip, path):
+        return "%s 를 읽지 못했다" % path
+
 
 class FailedStreak(unittest.TestCase):
     """job_results.failed_streak — 「끝」 줄이 있고 산 받음 줄이 없는 implement 시도가 이어지는 수(J12)."""

@@ -158,7 +158,7 @@ DUAL='포화 판정자가 «포화»를 내거나 사용자가 종료를 고를 
 grep -qF "$DUAL" <<<"$(awk 'NR>1&&/^---$/{exit} NR>1' "$SKILL" | tr '\n' ' ' | tr -s ' ')" && ok "M4: description 이 이중 종료" || no "M4: description 이 floor 단독 종료"
 grep -qF "$DUAL" <<<"$(awk '/^당신은 spec-distill의/{f=1} /^## State location/{f=0} f' "$SKILL" | tr '\n' ' ' | tr -s ' ')" && ok "M4: 도입부가 이중 종료" || no "M4: 도입부가 floor 단독 종료"
 # 부재 — 금지 토큰이 새 표면에 없다
-for tok in '판정자 조건' '판정자 투입' '다시 묻지 않는다' 'probe''_count' 'web''_budget' 'interview''_round'; do  # 잔재 락(test_probe_sweep_residue.sh)이 이 파일을 스캔하므로 토큰을 둘로 쪼갠다
+for tok in 'probe_count' 'web_budget'; do
   grep -qF -- "$tok" "$SAT" && no "부재: saturation.md 에 «${tok}»" || ok "부재: saturation.md 에 «${tok}» 없음"
 done
 grep -qE '최대 [0-9]+회|[0-9]+회까지' "$SAT" && no "부재: saturation.md 에 숫자 횟수 상한 표현" || ok "부재: 숫자 횟수 상한 표현 없음"

@@ -391,14 +391,14 @@ def next_lines(cwd: str, roadmap: str, job: str) -> list:
     here = os.getcwd()
     if os.path.realpath(cwd) != os.path.realpath(here):
         raise Usage("걸음 보기는 지금 폴더에서만 읽는다 — 받은 폴더 %s 가 지금 폴더 %s 와 다르다" % (cwd, here))
-    git = roadmap_status.Git(cwd)
+    git = roadmap_status.Git(cwd).without_links()
     base = start_bundle.open_base(git, roadmap)
     tables, source = load(cwd)
     blocks = start_bundle._blocks(git, base)
     block = start_bundle._block(blocks, job)
     rel = base.team.roadmap
     report = roadmap_status.build(git, argparse.Namespace(roadmap=rel, roadmap_file=None, json=False))
-    failed = [r for r in report.get("unknown_reasons") or [] if r.startswith((GIT_FAILED, roadmap_status.NOT_A_FILE_HEAD))]
+    failed = [r for r in report.get("unknown_reasons") or [] if r.startswith((GIT_FAILED,) + roadmap_status.PATH_FAULT_HEADS)]
     if failed:
         raise Unchecked(failed[0])
     reader = start_bundle._reader(git, base)

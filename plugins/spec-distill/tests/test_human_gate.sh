@@ -415,6 +415,7 @@ assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60: 뒤 승인 줄�
 assert_eq "$(grep -c '^지남 — - spec 승인 · 2026-11-22' "$T/led.txt")" "1" "60: 뒤 승인 줄은 지남"
 assert_eq "$(grep -c '^낡음 — - spec 승인 · 2026-11-20' "$T/led.txt")" "1" "60: 앞 승인 줄은 낡음 그대로 보인다"
 assert_not_contains "$(cat "$T/led.txt")" "다시 승인받는다" "60: 할 일이 없는데 다시 승인받으라고 하지 않는다"
+assert_contains "$(grep -A1 '^낡음 — ' "$T/led.txt")" "지금 본문으로 지난다" "60: 다시 승인받은 줄은 지금 본문과 견준 것이다"
 
 # 묶음 W — 본문을 고친 뒤 다시 승인받는 대신 그 관문을 건너뛰었다. 다른 관문의 건너뜀은 낡은 줄을 덮지 않는다. 60b
 repo_copy "$T0/skip" "$T0/t3" && ok "W: 팀 레포를 세웠다" || { no "W: 팀 레포를 세우지 못했다"; finish; exit 1; }
@@ -422,11 +423,17 @@ put "$E1/plan-1.md" "고친 계획" && g commit -qm "E1 계획 고침" && approv
   && ok "60b: 준비 — 계획을 고치고 계획 검토를 건너뛰었다" || no "60b: 준비 — 건너뛰지 못했다: $(cat "$T/led.txt")"
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60b: 계획 검토를 건너뛴 줄이 지나면 0"
 assert_eq "$(grep -c '^낡음 — - 계획 검토 · ' "$T/led.txt")" "1" "60b: 앞 계획 검토 줄은 낡음 그대로 보인다"
+assert_contains "$(grep -A1 '^낡음 — ' "$T/led.txt")" "건너뛰었다" "60b: 뒤 줄이 건너뜀이라고 말한다"
+assert_not_contains "$(cat "$T/led.txt")" "지금 본문으로 지난다" "60b: 건너뜀 줄은 본문과 견주지 않으므로 지금 본문으로 지난다고 하지 않는다"
 put "$E1/design.md" "$(printf '# 설계\n\n본문 둘\n\n## Acceptance Criteria\n\n- AC1: 자리표시\n')" && g commit -qm "E1 설계 고침" && push_br feature/tm-e1
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "1" "60b: 계획 검토의 건너뜀은 낡은 spec 승인을 덮지 않는다"
 approved "걸음 건너뜀" E1 - "spec 승인" 2026-11-23 && push_br feature/tm-e1 && ok "60b: 준비 — spec 승인을 건너뛰었다" || no "60b: 준비 — 건너뛰지 못했다: $(cat "$T/led.txt")"
 assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60b: spec 승인을 건너뛴 줄이 지나면 0"
 assert_eq "$(grep -c '^낡음 — - spec 승인 · ' "$T/led.txt")" "1" "60b: 앞 승인 줄은 낡음 그대로 보인다"
+approved "계획 검토" E1 1 - 2026-11-24 && push_br feature/tm-e1 && ok "60b: 준비 — 건너뛴 계획 검토를 뒤에 받았다" || no "60b: 준비 — 검토받지 못했다: $(cat "$T/led.txt")"
+assert_eq "$(led human-check --roadmap "$RM" --job E1)" "0" "60b: 건너뛴 뒤에 다시 검토받아도 0"
+assert_contains "$(grep -A1 '^낡음 — - 계획 검토 · ' "$T/led.txt")" "지금 본문으로 지난다" "60b: 뒤에 다시 검토받았으면 그 줄을 말한다"
+assert_not_contains "$(grep -A1 '^낡음 — - spec 승인 · ' "$T/led.txt")" "지금 본문으로 지난다" "60b: 건너뛴 관문만 그렇게 말하지 않는다"
 
 # 묶음 X — 계획 검토는 계획마다 따로다. 계획 2 의 줄이 지나도 계획 1 의 낡은 줄을 덮지 않는다. 60c
 repo_copy "$T0/plans" "$T0/t3" && ok "X: 팀 레포를 세웠다" || { no "X: 팀 레포를 세우지 못했다"; finish; exit 1; }

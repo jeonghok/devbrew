@@ -232,7 +232,7 @@ assert_eq "$(acs_in_plan "$SYN_OK")" "yes" "양성 짝: --plan 문장에 --acs �
 
 # PR 캐시는 `ledger pr-refresh` 로만 채운다(R8 계획 2 Task 2) — 걸음 1 맞추기 · PR 을 연 뒤 · 머지 전 확인 · 다음 에픽 착수 직전.
 cyc() {  # cyc <n> [파일] — 지휘 순환 걸음 n(`### n.` 절)의 글
-  awk -v h="### $1. " 'index($0, h)==1{f=1; next} f && /^#{2,3} /{exit} f' "${2:-$LOOPF}"
+  awk -v h="### $1. " 'index($0, h)==1{f=1; next} f && /^###? /{exit} f' "${2:-$LOOPF}"
 }
 for n in 1 3 4 5; do
   [ -n "$(cyc "$n")" ] && ok "지휘 순환 걸음 $n 을 읽었다" || no "지휘 순환 걸음 $n 이 비었다 — 아래 단언이 공허하다"
@@ -263,7 +263,7 @@ assert_eq "$(chain "${REFRESH} --epic <에픽>\` 으로 PR 캐시를 새로 채�
 # 걸음 5 의 스위트 대조 글은 머지 준비 담당자 틀의 「맡는 일 — 처음」 에 산다(설계 §4)
 MP="$SD/skills/epic-conductor/references/merge-prep.md"
 MP_FIRST="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 처음"{f=1;next} f&&/^## /{exit} f' "$MP")"
-assert_contains "$MP_FIRST" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged{{구현 결과 인자}} --test-command "<명령>"`' "머지 준비 틀(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
+assert_contains "$MP_FIRST" '그 답을 인자로 붙여 이 대조를 다시 돌리고(`… --keep-merged{{구현 결과 인자}}{{시험한 커밋 인자}} --test-command "<명령>"`' "머지 준비 틀(rc 6): 사용자 답은 merge_check 의 --test-command 인자로 그 호출에만 넘긴다"
 MP_AGAIN="$([ -f "$MP" ] && awk '$0=="## 맡는 일 — 다시 대조"{f=1;next} f&&/^## /{exit} f' "$MP")"
 for m in "$MP_FIRST" "$MP_AGAIN"; do assert_contains "$m" "실패 항목과 글자가 같지 않은 것" "머지 준비 틀(AC46): 두 모드 모두 대조와 글자가 같지 않은 본 실패를 적게 한다"; done
 assert_contains "$MP_FIRST" "답은 기계 상태에 적지 않는다" "머지 준비 틀(rc 6): 답을 기계 상태에 적지 않는다"
@@ -344,7 +344,7 @@ for lit in '다시 만들 수 있는 것(PR 번호 · 자원 · 기다리는 질
 done
 assert_eq "$(rebuild_names_epic '다시 만들 수 있는 것(PR 캐시(`## PR`) · 자원 · 기다리는 질문)은 주인에서 다시 모은다.')" "" "양성 짝(걸음 1 목록): PR 캐시 · 자원 · 기다리는 질문은 잡지 않는다"
 cyc_head() {  # cyc_head [파일] — `## 지휘 순환` 머리(걸음 1 앞까지)
-  awk '$0=="## 지휘 순환"{f=1; next} f && /^#{2,3} /{exit} f' "${1:-$LOOPF}"
+  awk '$0=="## 지휘 순환"{f=1; next} f && /^###? /{exit} f' "${1:-$LOOPF}"
 }
 HEAD_BULLET="$(cyc_head | grep -F -- 'pr-record' || true)"
 [ -n "$HEAD_BULLET" ] && ok "지휘 순환 머리에 번호 적기 불릿이 있다" || no "지휘 순환 머리에 번호 적기 불릿이 없다"

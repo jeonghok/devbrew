@@ -154,7 +154,10 @@ case_R14_tree_without_adapter_is_unrun() {
 case_R3_missing_toolchain_is_unrun() {
   mkrepo; mkdir -p "$REPO/main/pkg"; printf 'module x\n' > "$REPO/main/go.mod"; printf 'package pkg\n' > "$REPO/main/pkg/a_test.go"
   mktree || { rmrepo; return; }
-  PATH=/usr/bin:/bin bash "$RTS" run "$TREE" go per-unit "$REPO/rows.tsv" pkg 2>/dev/null; local rc=$?
+  # 시스템 폴더에서 go 만 뺀 PATH 를 만든다(go 가 /usr/bin 에 있는 리눅스도 있다).
+  local nogo="$REPO/nogo"; mkdir "$nogo"; ln -s /usr/bin/* /bin/* "$nogo/" 2>/dev/null; rm -f "$nogo/go"
+  PATH="$nogo" command -v go >/dev/null 2>&1 && no "전제: go 없는 PATH 를 만들지 못했다"
+  PATH="$nogo" bash "$RTS" run "$TREE" go per-unit "$REPO/rows.tsv" pkg 2>/dev/null; local rc=$?
   assert_eq "$rc" "3" "R3: go 가 PATH 에 없으면 exit 3"
   assert_eq "$(row_of "$REPO/rows.tsv" pkg)" "unrun	-" "R3: unrun 행"
   rmrepo

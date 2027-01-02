@@ -72,7 +72,7 @@ REPORT_UNREAD = "결과: 로드맵 형식을 읽지 못했다 — 작업 목록�
 LAYOUT_OLD = "old"   # 작업 목록 보고에 layout 이 없는 로드맵(옛 형식) — 결과 자리는 에픽 보고 폴더
 LEFT_ROWS = ("작업", "자원", AGENTS)   # 머지 뒤 일이 남았는지 보는 기계 상태 절(에픽 칸이 그 에픽인 줄) — 걸음 6 이 치우는 줄만 센다
 LEFT_KIND = "worktree"   # 자원 가운데 걸음 6 이 치우는 종류 — 보관 · 임시 · 옮김 폴더 같은 자원 줄은 세지 않는다(설계 §2)
-AGENTS_PER_EPIC = 8   # 계획 1 · 구현 1 · 통합 리뷰 1 · qg 담당자 3(머지 앞 1 · 좁은 재리뷰 기본 2) · spec 리뷰 한 라운드의 리뷰어 2
+AGENTS_PER_EPIC = 9   # 계획 1 · 구현 1 · 머지 준비 1 · 통합 리뷰 1 · qg 담당자 3(머지 앞 1 · 좁은 재리뷰 기본 2) · spec 리뷰 한 라운드의 리뷰어 2
 SCALE_TAIL = ("spec 리뷰는 라운드마다 리뷰어 agent 둘 이상, 엔진의 재리뷰 상한까지(사용자가 더 열 수 있다) · "
               "구현 안 agent 수는 task 수에 따라 — 상한 없음")
 NO_STEP = "걸음 없음 — 차례 표에 이 단계가 없다"
@@ -211,10 +211,13 @@ def tasks_of(roadmap):
 def seg_tasks(roadmap):
     report, lines, items, err, rc = tasks_of(roadmap)
     if rc == 0 and report is not None and items is not None:
-        segment("작업 목록", "에픽 %d · 끝나지 않은 일 %d" % (len(report.get("blocks") or []),
-                                                     sum(1 for it in items if not it[2])))
+        counts = "에픽 %d · 끝나지 않은 일 %d" % (len(report.get("blocks") or []), sum(1 for it in items if not it[2]))
+        if err:   # 레포 설정 경고 — PR 캐시를 고친 뒤 다시 셀 때는 같은 줄이라 내지 않는다
+            anomaly("작업 목록", counts + " · 알림이 있다", err.splitlines())
+        else:
+            segment("작업 목록", counts)
     elif rc == 0:
-        anomaly("작업 목록", "작업 목록 줄을 일과 맞추지 못했다", lines)
+        anomaly("작업 목록", "작업 목록 줄을 일과 맞추지 못했다", lines + err.splitlines())
     else:
         anomaly("작업 목록", TASKS_RC4 if rc == 4 else "검사 불가(종료 코드 %d)" % rc, lines + err.splitlines())
     return report, lines, items

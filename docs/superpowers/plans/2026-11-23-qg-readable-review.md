@@ -25,8 +25,8 @@
 - 고친 문서는 `plugins/spec-distill/tests/test_repo_literals.sh` 규칙(기본 브랜치 이름 · 접두 · 구조 경로 · 모델 이름을 박지 않음)을 지킨다. 사람에게 보이는 글은 `shared/style/plain-language.md` 를 따른다.
 - 커밋: Conventional Commits(`type`·`scope` 영어 · 설명 한국어), pathspec 커밋, 구현 커밋마다 트레일러 `Spec: docs/superpowers/specs/2026-11-22-qg-readable-review-design.md` 와 지휘자가 보내는 글에 준 끝 두 줄.
 - 금지: 공유 임시 폴더 glob 삭제 · `git stash` · 다른 worktree 의 git · HEAD 뒤로 옮기기(reset · rebase · force) · push(지휘자가 한다).
-- 임시 파일은 지휘자가 준 `TMPDIR`(`/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/tmp/<담당자 이름>`)에 셸로 쓴다.
-- **전체 스위트는 공유 잠금 아래서만:** `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.29.0"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner <agent 이름> --wait 600 -- bash -c 'bash tools/suite/run-all.sh'`. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다. 못 잡으면 주인 · 잡은 시각을 보고한다. 과제 안에서는 그 과제의 좁은 테스트만 잠금 없이 돌린다.
+- 임시 파일은 지휘자가 준 `TMPDIR`(`.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/tmp/<담당자 이름>`)에 셸로 쓴다.
+- **전체 스위트는 공유 잠금 아래서만:** `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.29.0"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner <agent 이름> --wait 600 -- bash -c 'bash tools/suite/run-all.sh'`. 하위 agent 에게 보내는 글에도 이 줄과 경로를 그대로 싣는다. 못 잡으면 주인 · 잡은 시각을 보고한다. 과제 안에서는 그 과제의 좁은 테스트만 잠금 없이 돌린다.
 
 ## Review Focus
 
@@ -489,7 +489,7 @@ entries:
 - [ ] **Step 2: 전체 리뷰.** 실행 방식의 마지막 전체 리뷰(쓰기 도구가 없는 리뷰어)에 설계문서 `## Acceptance Criteria` 의 AC1–AC22 를 글자 그대로 싣고, AC 마다 한 줄 `AC<n>: <구현됨 | 미룸 | 빠짐> — <근거(파일:줄 · 테스트 이름)>` 로 보고하게 한다. 같은 리뷰에 묻는다 — 설계문서 `## 있는 것 검토` 가 고른 것(qg 의 「이미 답한 질문」 장치 · `--origin` 의 길 · 기록 파일 · `plain` 칸 · `shared/style/plain-language.md`)을 실제로 썼는지, 같은 것을 다시 만들지 않았는지(새 거르기 · 새 답 저장소 · 새 렌더러가 없는지). 그리고 이음매를 명시해 묻는다 — `qg_answered.py` 의 출력 → `--answered` → `prepare` → `intent-handed.yaml` → `filter` → `render` → `intent-return.md` 3판 → 지휘자의 `## 돌아왔을 때` · 맥락 머리 · 기록 틀 → 다음 `qg_answered.py` 가 끝에서 끝으로 같은 칸 이름 · 같은 판 · 같은 열쇠 꼴을 말하는지, 각 단계의 rc 를 다음 단계가 읽는지. 이 계획이 시킨 테스트 코드(Task 5 의 여덟 갈래 픽스처 · Task 11 의 이음매 테스트)는 「계획이 쓴 테스트」 라고 라벨을 붙여 따로 보게 한다.
 - [ ] **Step 3: 보고 파일.** 리뷰의 AC 줄들을 `TMPDIR/ac-report.md` 에 셸로 쓴다.
 - [ ] **Step 4: 미룸 표.** 리뷰가 미룸 · 빠짐으로 낸 AC 와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표에 `| 항목 | 이유 | 받는 곳 |` 행으로 더한다(받는 곳은 로드맵의 에픽 번호 또는 `#<PR 번호>`). 커밋: `git commit -m "docs(spec): R6 구현 뒤 미룸을 적는다" -- docs/superpowers/specs/2026-11-22-qg-readable-review-design.md`
-- [ ] **Step 5: 덮음 확인.** PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.29.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-22-qg-readable-review-design.md "$TMPDIR/ac-report.md"` 를 돌려 출력 전부를 마지막 보고에 싣는다(경고는 지휘자가 사용자에게 보인다).
+- [ ] **Step 5: 덮음 확인.** PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.29.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-22-qg-readable-review-design.md "$TMPDIR/ac-report.md"` 를 돌려 출력 전부를 마지막 보고에 싣는다(경고는 지휘자가 사용자에게 보인다).
 
 ---
 

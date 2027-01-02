@@ -135,7 +135,8 @@ def doc_issue_numbers(text: str, repo) -> list:
     repo 가 None 일 때의 주소는 세지 않는다(이 레포에 그 번호로 물으면 다른 이슈가 나온다)."""
     found = {int(m.group(1)) for m in ISSUE_REF_RE.finditer(text or "")}
     for m in ISSUE_URL_RE.finditer(text or ""):
-        if repo is not None and tuple(g.lower() for g in m.groups()[:3]) == repo:
+        host, owner, name = (g.lower() for g in m.groups()[:3])
+        if repo is not None and (gh_repo._gh_host(host), owner, name) == repo:   # origin 쪽과 같은 호스트 규칙
             found.add(int(m.group(4)))
     return sorted(found)
 
@@ -164,13 +165,10 @@ def interface_items(text: str, key: str) -> list:
     """제목에 「인터페이스」 가 든 절의 `- <key>: <값>` 줄 — 「없음」 이면 빈 목록, 아래 들여 쓴 목록 줄은 줄마다 하나.
     줄이 없으면 빈 목록."""
     prefix = "- %s:" % key
-    in_section = in_fence = False
+    in_section = False
     out, taking = [], False
-    for line in (text or "").splitlines():
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+    for line, fenced in WS.fenced_lines((text or "").splitlines()):
+        if fenced:
             continue
         if line.startswith("#"):
             in_section, taking = INTERFACE_WORD in line, False
@@ -271,14 +269,24 @@ def partly_read(atlas: dict, gh: dict) -> list:
     return [br for br in gh.get("branch_more") or [] if br in leaning]
 
 
-def _spec(cwd, deadline, tree, path, ref, problems):
+def _document(cwd, deadline, commit, path: str, team: bool) -> tuple:
+    """(문서 글 | None, 「 — <까닭>」) — 까닭은 새 형식의 링크라서 읽지 않았을 때만 안다."""
+    if not team or not commit:
+        return _show(cwd, deadline, commit, path), ""
+    git = _DeadlineGit(cwd, deadline).without_links()
+    text = git.blob(commit, path)
+    why = git.why(commit, path) if text is None else ""
+    return text, " — " + why if why else ""
+
+
+def _spec(cwd, deadline, tree, path, ref, problems, team=False):
     first, why = first_commit_at(cwd, deadline, tree, path)
     if why:
         problems.append(("epic", ref, "%s 처음 커밋된 때 — %s" % (path, why)))
     approved = None
-    text = _show(cwd, deadline, tree, path)
+    text, why = _document(cwd, deadline, tree, path, team)
     if text is None:
-        problems.append(("epic", ref, "스펙을 읽지 못했다: %s" % path))
+        problems.append(("epic", ref, "스펙을 읽지 못했다: %s%s" % (path, why)))
     try:
         line = approval_line(text or "")
     except R.FormatError as exc:
@@ -291,13 +299,13 @@ def _spec(cwd, deadline, tree, path, ref, problems):
     return {"path": path, "first_commit_at": first, "approved_at": approved}
 
 
-def _plan(cwd, deadline, tree, path, ref, problems):
+def _plan(cwd, deadline, tree, path, ref, problems, team=False):
     first, why = first_commit_at(cwd, deadline, tree, path)
     if why:
         problems.append(("epic", ref, "%s 처음 커밋된 때 — %s" % (path, why)))
-    text = _show(cwd, deadline, tree, path)
+    text, why = _document(cwd, deadline, tree, path, team)
     if text is None:
-        problems.append(("epic", ref, "계획을 읽지 못했다: %s" % path))
+        problems.append(("epic", ref, "계획을 읽지 못했다: %s%s" % (path, why)))
     return {"path": path, "first_commit_at": first,
             "tasks": [{"n": n, "title": t} for n, t in WS.task_heads(text or "")]}
 
@@ -321,6 +329,7 @@ def _epic(cwd, deadline, b, fields, atlas, report, gh, rel, problems) -> dict:
     ref = "%s %s" % (rel, b.get("id"))
     tree = b.get("tip") or atlas.get("default_commit")
     specs = b.get("specs") or []
+    team = report.get("layout") == RS.team_layout.LAYOUT_TEAM
     does, does_not = scope_parts(fields.get("범위"))
     bundle_text = None
     if b.get("bundle"):   # 로드맵이 적은 경로라 파일이 아직 없을 수 있다 — 없는 것은 사유가 아니다
@@ -344,8 +353,8 @@ def _epic(cwd, deadline, b, fields, atlas, report, gh, rel, problems) -> dict:
         "id": b.get("id"), "title": b.get("title"), "stage": b.get("stage"), "reason": b.get("reason"),
         "deps": b.get("deps") or [],
         "branches": [{"branch": s.get("branch"), "tip": s.get("tip")} for s in b.get("branch_states") or []],
-        "spec": _spec(cwd, deadline, tree, specs[0], ref, problems) if specs else None,
-        "plans": [_plan(cwd, deadline, tree, p, ref, problems) for p in plans],
+        "spec": _spec(cwd, deadline, tree, specs[0], ref, problems, team) if specs else None,
+        "plans": [_plan(cwd, deadline, tree, p, ref, problems, team) for p in plans],
         "bundle": b.get("bundle"),
         "intent": R.field_text(fields["의도"]) if "의도" in fields else None,
         "does": does, "does_not": does_not,

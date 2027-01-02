@@ -295,7 +295,7 @@ S12 — 보완 · S13 (덧붙인 말)
 - 확인 RC14 — 확인 — plugins/spec-distill/dependencies.md#| claude-code | 2.1.332 | 2026-11-30 | 기록 | — 주장과 일치(20행)(조사 2 의 RC2)
 - 확인 RC15 — 반증 — docs/superpowers/specs/2026-08-07-codex-usage-unification-design.md#codex 실측 환경 — 그 자리는 없는 경로이고 문서는 docs/archive/specs/2026-08-07-codex-usage-unification-design.md 에 있으며 주장은 docs/superpowers/specs/ 경로였다(조사 2 의 RC3)
 - 확인 RC16 — 확인 — plugins/quality-gates/scripts/run_codex_reviewer.sh#추론 강도 핀하지 않음 — 주장과 일치(락 plugins/quality-gates/tests/test_codex_runner_no_effort_pin.sh 실재, KEY='model_reasoning_effort')(조사 2 의 RC4)
-- 확인 RC17 — 미확인 — ~/.claude/projects/-Users-jeonghokim-Downloads-devbrew/memory/reference_workflow_law2_agenttype.md#agent() 옵션 — 메모리 10행에 model · effort 가 적혀 있지만 레포 밖 2차 기록이고 지금 판의 공식 문서에서 effort 옵션을 찾지 못했다(조사 2 의 RC5)
+- 확인 RC17 — 미확인 — ~/.claude/projects/-Users-<이름>-Downloads-devbrew/memory/reference_workflow_law2_agenttype.md#agent() 옵션 — 메모리 10행에 model · effort 가 적혀 있지만 레포 밖 2차 기록이고 지금 판의 공식 문서에서 effort 옵션을 찾지 못했다(조사 2 의 RC5)
 - 확인 RC18 — 확인 — plugins/spec-distill/references/conductor-dispatch.md#모델 이름은 문서에 박지 않는다 — 주장과 일치
 - 확인 RC19 — 확인 — plugins/spec-distill/references/conductor-dispatch.md#담당자를 띄울 때마다 역할에 맞는 모델을 이름으로 싣고 — 주장과 일치(Fable 제외 문장 없음)
 - 확인 RC20 — 확인 — plugins/spec-distill/references/conductor-dispatch.md#생각 깊이는 다루지 않고 — 주장과 일치(26행)

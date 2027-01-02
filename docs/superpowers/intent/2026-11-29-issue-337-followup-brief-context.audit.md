@@ -214,12 +214,12 @@ repo_claims:
     decides: [OQ6]
 ```
 
-모든 경로는 레포 루트 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/` 기준입니다. 핵심 파일:
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/skills/roadmap-draft/SKILL.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/references/proceed-gate.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/references/conducting-resume.md`
-- `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/issue-337-followup/plugins/spec-distill/tests/test_finish_pr_merge.sh`
+모든 경로는 레포 루트 `.claude/worktrees/issue-337-followup/` 기준입니다. 핵심 파일:
+- `plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md`
+- `plugins/spec-distill/skills/roadmap-draft/SKILL.md`
+- `plugins/spec-distill/references/proceed-gate.md`
+- `plugins/spec-distill/references/conducting-resume.md`
+- `plugins/spec-distill/tests/test_finish_pr_merge.sh`
 
 Sources:
 - [Anthropic — Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)

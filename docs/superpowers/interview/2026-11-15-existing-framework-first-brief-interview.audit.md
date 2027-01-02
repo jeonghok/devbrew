@@ -297,20 +297,20 @@ source: spec-distill pm-interview
 > ```
 >
 > 읽은 파일(절대 경로):
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/CLAUDE.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/philosophy/devbrew-harness-philosophy.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/skills/pm-interview/SKILL.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/epic-handoff.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/references/docreview-profiles/design-doc.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/plugins/spec-distill/dependencies.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/interview/2026-11-15-existing-framework-first-interview.audit.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-dependency-portability-design.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-19-interview-open-research-design.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/existing-framework-first/docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md
+> - CLAUDE.md
+> - docs/philosophy/devbrew-harness-philosophy.md
+> - plugins/spec-distill/skills/pm-interview/SKILL.md
+> - plugins/spec-distill/references/epic-handoff.md
+> - plugins/spec-distill/references/docreview-profiles/design-doc.md
+> - plugins/spec-distill/dependencies.md
+> - docs/superpowers/interview/2026-11-14-conductor-context-economy-brief-interview.md
+> - docs/superpowers/interview/2026-11-15-existing-framework-first-interview.audit.md
+> - docs/superpowers/specs/2026-10-17-shared-review-engine-devices-design.md
+> - docs/superpowers/specs/2026-10-15-roadmap-control-plane-design.md
+> - docs/superpowers/specs/2026-10-20-dependency-portability-design.md
+> - docs/superpowers/specs/2026-10-19-interview-open-research-design.md
+> - docs/superpowers/specs/2026-10-20-review-engine-leftovers-design.md
+> - docs/superpowers/specs/2026-10-23-r8-device-leftovers-design.md
 >
 > 확인 수준 공시:
 > - RC9 의 되풀이 다섯 가운데 r8 · review-engine-leftovers 는 절 전체를 읽었고, rules-docs-cleanup · interview-gate-leftovers · epic-parallel-recommend 는 해당 줄만 grep 으로 확인했다.

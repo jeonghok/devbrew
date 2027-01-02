@@ -619,16 +619,16 @@ case_grammar_covers_p2_names() {
   done
 }
 
-# 락 — 문서 비평과 codex_review.py 가 세션 폴더에 쓰는 이름 전부를 문법이 받는다. 비평이 쓰는 이름은 그 SKILL.md 의
+# 락 — 문서 비평과 codex_review.py 가 세션 폴더에 쓰는 이름 전부를 문법이 받는다. 비평이 쓰는 이름은 그 SKILL.md 와 artifact_round.sh 의
 # `$AC/` · `$RD/codex/` 경로에서 뽑는다 — 새 파일을 더하고 문법이나 state-file-format.md 에 빠뜨리면 여기서 빨개진다.
 # codex_review.py 가 도중에 죽으면 남는 임시 이름 셋은 손으로 적었다(`_write` · `preflight` · `_always_denied`).
 case_grammar_covers_critique_names() {
   echo "[문법이 문서 비평과 codex_review.py 의 파일 이름을 전부 받는다]"
   local names name file n doc
-  names=$(grep -oE '\$(AC|RD/codex)/[a-z][A-Za-z0-9<>${}-]*\.(yaml|txt|md|json)' "$PLUGIN_DIR/skills/artifact-critique/SKILL.md" \
-    | sed -E 's/^\$AC/artifact-critique/; s/^\$RD\///; s/\$\{([TR])\}/<\1>/g; s/critic-(1|k)-/critic-<i>-/' | sort -u)
+  names=$(grep -ohE '\$(AC|RD/codex)/[a-z][A-Za-z0-9<>${}-]*(\.(yaml|txt|md|json))?' "$PLUGIN_DIR/skills/artifact-critique/SKILL.md" "$PLUGIN_DIR/scripts/artifact_round.sh" \
+    | sed -E 's/^\$AC/artifact-critique/; s/^\$RD\///; s/\$\{([TRi])\}/<\1>/g' | sort -u)
   n=$(printf '%s\n' "$names" | grep -c .)
-  assert_eq "$n" 7 "SKILL.md 에서 파일 이름 일곱을 읽었다"
+  assert_eq "$n" 9 "SKILL.md 와 artifact_round.sh 에서 파일 이름 아홉을 읽었다"
   doc=$(grep '^`artifact-critique/`' "$PLUGIN_DIR/skills/quality-pipeline/references/state-file-format.md")
   mkfix
   local S="$R/.claude/quality-gates/sess12345"
@@ -651,9 +651,9 @@ case_grammar_covers_critique_names() {
   rm -rf -- "$S"/review-i1.* "$S"/.review-i1-* "$S"/.findings-pre-merge.* "$S/artifact-critique" "$S/codex"; mkdir -p "$S/artifact-critique" "$S/codex"
   for file in artifact-critique/critic-3-t2-r14.py artifact-critique/verdicts-t2.yaml artifact-critique/findings-t2-r14.yaml \
               codex/findings-t2-r14.yaml.sh codex/prompt-t2-rx.md codex/.codex-review-ab_9xy01.py codex/.devbrew-denied-x \
-              artifact-critique/.merged-t2-r14-slot.txt.ab12cd34.tmp.sh .evil.py.ab12cd34.tmp; do echo x > "$S/$file"; done
+              artifact-critique/.merged-t2-r14-slot.txt.ab12cd34.tmp.sh .evil.py.ab12cd34.tmp artifact-critique/finished.sh; do echo x > "$S/$file"; done
   rdd "$S" --mode session
-  assert_eq "$(field self_state "$OUT"):$(field files "$OUT")" "0:9" "비슷하지만 다른 이름 아홉은 리뷰한다"
+  assert_eq "$(field self_state "$OUT"):$(field files "$OUT")" "0:10" "비슷하지만 다른 이름 열은 리뷰한다"
 }
 
 # 락 — 이 스크립트가 임시 폴더($T)에 쓰는 이름 전부를 문법이 받는다(끊긴 실행이 남긴 것도 자기 산출물이다).

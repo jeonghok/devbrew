@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash(`shared/tests/assert.sh` — `/usr/bin/env bash` 가 3.2 일 수 있다) · python3(스위트의 `python3` 는 3.9 — 3.9 문법만) · unittest · git · `perl -e 'alarm …'`(macOS 에 `timeout` 이 없을 때 시간 상한).
 
-**Spec:** `docs/superpowers/specs/2026-11-26-test-prune-design.md` — §1 의 PR 5 몫 · §4 대상 1–6 · §5 · §6 · §7. 범위는 승인된 판정 표가 정한다: `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/relay/E4/table-pr5-final.md`(원문 `table-pr5-a.md` · `table-pr5-b.md` — 같은 폴더). 승인 줄은 설계문서 끝 「판정 표 승인 · 2026-11-28 · PR 5」. 사용자 답 셋: 갈림 19개 「권하는 쪽 그대로 (권장)」 · 「한 PR 로 (권장)」 · #347 이 고치는 16행 「#347 머지 뒤 다시 읽고 이 PR 에 (권장)」. 표의 행은 아래에서 `표 1절 <파일> <케이스>` 처럼 절과 첫 칸으로 부른다.
+**Spec:** `docs/superpowers/specs/2026-11-26-test-prune-design.md` — §1 의 PR 5 몫 · §4 대상 1–6 · §5 · §6 · §7. 범위는 승인된 판정 표가 정한다: `.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/relay/E4/table-pr5-final.md`(원문 `table-pr5-a.md` · `table-pr5-b.md` — 같은 폴더). 승인 줄은 설계문서 끝 「판정 표 승인 · 2026-11-28 · PR 5」. 사용자 답 셋: 갈림 19개 「권하는 쪽 그대로 (권장)」 · 「한 PR 로 (권장)」 · #347 이 고치는 16행 「#347 머지 뒤 다시 읽고 이 PR 에 (권장)」. 표의 행은 아래에서 `표 1절 <파일> <케이스>` 처럼 절과 첫 칸으로 부른다.
 
 ## AC 가르기
 
@@ -40,7 +40,7 @@
 - 판을 올리지 않는다. `plugin.json` · `CHANGELOG.md` · `plugins/spec-distill/tests/test_stage_prose_trim.sh` · `docs/testing.md` 를 바꾸지 않는다(AC12 · AC14).
 - bash 3.2: 연관 배열 · `${v,,}` · `coproc` 없음. `$v` 바로 뒤에 한글 · 「」 가 오면 `${v}`. `$( )` 안에 here-doc 을 두지 않는다. Bash 도구의 셸은 zsh 다 — 파이프 종료 코드는 `bash -c` 안에서 잡는다. 셸 안 python 은 파일 읽기 · 쓰기에 `encoding="utf-8"`.
 - **전체 스위트(`tools/suite/run-all.sh`)는 이 계획에서 돌지 않는다.** 과제는 고친 파일 · 받는 쪽 · 그 파일을 읽는 레포 락만 돈다. 전체 스위트는 지휘자의 머지 전 대조가 한 번 돈다(AC13 은 「미룸 — 지휘자 대조」).
-- **시간 재기는 공유 잠금 아래에서만**: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner e4-impl-qg --wait 7200 -- bash "$TMPDIR/e4-pr5/time.sh" <목록 파일> <결과 tsv>`. `time.sh` 는 목록의 파일마다 셸이면 `/usr/bin/time -p bash <파일>`, python 이면 `/usr/bin/time -p python3 <파일>` 을 한 번 돌려 `real` 초와 시작 · 끝 `uptime` 을 적는다. 못 잡으면 잠금 없이 돌리지 않고 주인 · 잡은 시각을 보고한다.
+- **시간 재기는 공유 잠금 아래에서만**: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.25.0/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-20-test-method-rework-brief/files/suite-lock --owner e4-impl-qg --wait 7200 -- bash "$TMPDIR/e4-pr5/time.sh" <목록 파일> <결과 tsv>`. `time.sh` 는 목록의 파일마다 셸이면 `/usr/bin/time -p bash <파일>`, python 이면 `/usr/bin/time -p python3 <파일>` 을 한 번 돌려 `real` 초와 시작 · 끝 `uptime` 을 적는다. 못 잡으면 잠금 없이 돌리지 않고 주인 · 잡은 시각을 보고한다.
 - git: 커밋은 pathspec 으로만(`git add -- <경로>` · `git commit -m … -- <경로>`). Conventional Commits(`test(qg): …` — 설명은 한국어). 본문 끝: `Spec: docs/superpowers/specs/2026-11-26-test-prune-design.md` 와 `Co-Authored-By: <그 agent 의 모델 이름> <noreply@anthropic.com>`. 금지: `git stash` · `git checkout --` · HEAD 뒤로 옮기기 · 공유 임시 폴더 glob 삭제 · 다른 worktree 의 git. 경로 꼴은 `'plugins/*/tests/*'`(`'plugins/*/tests'` 는 0건이다).
 - `TMPDIR` 은 지휘자가 준 폴더이고 기준값 · 보고 · 사본은 그 아래 `e4-pr5/` 에 둔다. 격리 자리의 셸이 복합 명령을 막으면 스크립트 파일로 써서 `bash <파일>` 로 돈다.
 - 하위 agent 를 띄울 때마다 superpowers subagent-driven-development 의 「Model Selection」 으로 모델을 골라 이름으로 지정하고 이유를 한 줄 적는다. 과제 리뷰어에게 「계획이 쓴 테스트 코드」 를 그렇다고 밝힌다.
@@ -560,7 +560,7 @@ $body
 - [ ] **Step 1: 구현 보고** — `$TMPDIR/e4-pr5/impl-report.md`: 과제 1 의 다시 확인 · 기준값 · 앞뒤 시간 표(A · B) · 변이 표(과제 4 · 14 · 16 · 17 · 18 · 19 · 24) · 옮긴 확인의 실패 보기(과제 5 · 6 · 7 · 12 · 26) · 줄인 확인의 실패 보기 · 사본 확인(K8) · §5 점검 · 테스트 다섯 · 과제 23 의 다시 읽기 표 · K9 판정 · 계획의 판단 ✎ 줄이 실제로 어떻게 들어갔는지 · 구현 중 찾은 새 후보(고치지 않았다).
 - [ ] **Step 2: 마지막 전체 리뷰** — 아래 「마지막 전체 리뷰에 싣는 것」 대로 띄우고 AC 보고를 `$TMPDIR/e4-pr5/ac-report.md` 에 쓴다(git 이 추적하지 않는다 — `git check-ignore -q` 로 확인하거나 worktree 밖).
 - [ ] **Step 3: 미룸** — 리뷰가 「미룸」 · 「빠짐」 으로 낸 AC(AC13 · AC3 · AC4 · AC5 · AC17 은 다른 자리 몫이라 올리지 않는다)와 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 한 줄씩 더하고 커밋(`docs(spec): …`). 없으면 건너뛴다.
-- [ ] **Step 4: 묶음 대조** — `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/9.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-26-test-prune-design.md "$TMPDIR/e4-pr5/ac-report.md" --acs "AC1,AC2,AC6,AC7,AC8,AC9,AC10,AC11,AC12,AC13,AC14,AC15,AC16"` 의 출력(경고 포함)을 그대로 지휘자에게 보인다.
+- [ ] **Step 4: 묶음 대조** — `python3 ~/.claude/plugins/cache/devbrew/spec-distill/9.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-26-test-prune-design.md "$TMPDIR/e4-pr5/ac-report.md" --acs "AC1,AC2,AC6,AC7,AC8,AC9,AC10,AC11,AC12,AC13,AC14,AC15,AC16"` 의 출력(경고 포함)을 그대로 지휘자에게 보인다.
 - [ ] **Step 5: PR 본문 재료(AC1 · AC2 · AC15)** — 지휘자에게 넘긴다: 승인 표(`table-pr5-final.md` 그대로) · 승인 줄(설계문서 끝 「판정 표 승인 · 2026-11-28 · PR 5」) · 읽은 담당자 A · 다시 읽은 담당자 B(서로 다른 Opus 하위 agent)와 갈린 행(표 「기대는 곳」 칸의 「A·B 갈림」 여덟 행 원문) · 앞뒤 시간 표 · 변이 보고 · §5 점검 · 기록 줄 목록 · 평가 「쓰는 조건」 넷에 드는 줄인 글자 확인 「없음」 · K9 판정과 그 처리. PR 을 여는 일은 지휘자의 흐름이다.
 - [ ] **Step 6: PR 번호(AC8)** — PR 이 열리면 이 PR 의 기록 줄마다 `PR #<번호>` 를 채워 같은 PR 의 다음 커밋으로 올린다(`docs(test): 지운 테스트 기록에 PR 번호를 채운다`).
 

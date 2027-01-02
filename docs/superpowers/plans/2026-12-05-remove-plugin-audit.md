@@ -396,7 +396,7 @@ Expected: 빈 출력(새 실패 없음). worktree 전용 `TestCrossResolverAdvis
 
 - [ ] **Step 4: 묶음 대조를 돈다**
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/12.2.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-05-remove-plugin-audit-design.md ~/.claude/sdd-mirror/remove-plugin-audit/ac-report.md`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/12.2.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-12-05-remove-plugin-audit-design.md ~/.claude/sdd-mirror/remove-plugin-audit/ac-report.md`
 Expected: 경고가 있으면 사용자에게 그대로 보인다.
 
 - [ ] **Step 5: PR 을 연다**

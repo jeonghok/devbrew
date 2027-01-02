@@ -222,6 +222,16 @@ class Epics(StateRepoCopy):
         _b, _n, issues = le.wanted(str(self.w), self.atlas(), cp.Deadline(cp.SHOW_BUDGET))
         self.assertEqual(issues, [337])
 
+    def test_issue_links_compare_the_host_as_github_does(self):   # origin 이 www 여도 origin_repo 는 github.com 이다
+        links = ("https://www.github.com/o/r/issues/6 https://github.com/o/r/issues/7 https://WWW.GitHub.com/O/R/issues/8 "
+                 "https://github.com.example.org/o/r/issues/9 https://evilgithub.com/o/r/issues/10 https://ghe.example.org/o/r/issues/11")
+        with mock.patch.object(le.gh_repo, "_origin_url", return_value="https://www.github.com/o/r\n"):
+            le.origin_slug.cache_clear()
+            self.addCleanup(le.origin_slug.cache_clear)
+            repo = le.origin_repo("/www-origin")
+        self.assertEqual(le.doc_issue_numbers(links, repo), [6, 7, 8])
+        self.assertEqual(le.doc_issue_numbers(links, ("ghe.example.org", "o", "r")), [11])
+
     def test_roadmap_issues_come_from_its_document(self):   # R1
         found = {n: {"number": n, "title": "t%d" % n, "state": "OPEN", "url": "https://github.com/o/r/issues/%d" % n}
                  for n in (5, 41, 337)}
@@ -499,6 +509,23 @@ class Epics(StateRepoCopy):
         atlas["default_commit"] = self.g("rev-parse", "HEAD")
         e, problems = self.epic_problems(atlas)
         self.assertEqual((e["receives"], e["gives"], problems), ([], [], []))
+
+    def test_interface_lines_inside_a_four_backtick_block_are_examples(self):
+        block = "````md\n```bash\n- 받는 것: 예시\n```\n- 넘기는 것: 예시\n## 다른 절\n```text\n- 받는 것: 예시\n````\n"
+        self.commit_at(T_PLAN, {BUNDLE: "# B1\n\n## 7. 인터페이스\n\n%s- 받는 것: 설정\n- 넘기는 것:\n  - 현황 자료\n    ```text\n    예\n"
+                                        "    ```\n  - 로그\n" % block})
+        atlas = self.atlas()
+        atlas["default_commit"] = self.g("rev-parse", "HEAD")
+        e, problems = self.epic_problems(atlas)
+        self.assertEqual((e["receives"], e["gives"], problems), (["설정"], ["현황 자료", "로그"], []))
+
+    def test_interface_lines_after_a_list_block_closed_at_another_depth(self):
+        self.commit_at(T_PLAN, {BUNDLE: "# B1\n\n## 7. 인터페이스\n\n1. 단계\n\n    ```text\n    x\n   ```\n- 받는 것: 설정\n\n```\ny\n```\n"
+                                        "- 넘기는 것: 현황 자료\n"})
+        atlas = self.atlas()
+        atlas["default_commit"] = self.g("rev-parse", "HEAD")
+        e, problems = self.epic_problems(atlas)
+        self.assertEqual((e["receives"], e["gives"], problems), (["설정"], ["현황 자료"], []))
 
     # ── 사용자 답 3 — 로드맵 형식 ──
 

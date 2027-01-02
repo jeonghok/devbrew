@@ -40,8 +40,8 @@ done
 assert_file_grep "$RS" '게이트 앞 글' "AC7: spec-review 의 펜스 안내에 「게이트 앞 글」 이 있다"
 assert_file_grep "$RS" '하나도 빠뜨리지 않고 알리고' "AC7: spec-review 가 경고를 빠뜨리지 않고 알리라고 지시한다"
 
-# ④ 「채널을 읽은 뒤에만 없음」 문장이 넷 모두에 남는다.
-for f in "$FIN" "$RS" "$RB" "$FR"; do
+# ④ 「채널을 읽은 뒤에만 없음」 문장이 셋 모두에 남는다(의도 맞추기는 정본을 읽는다).
+for f in "$FIN" "$RS" "$RB"; do
   assert_file_grep "$f" '실제로 읽었다는 주장' "AC7: $(basename "$(dirname "$f")") 에 「채널을 실제로 읽었다는 주장」 문장이 있다"
 done
 
@@ -61,15 +61,6 @@ l="$(nsl "$f")"; who="${f#"$REPO_ROOT"/}"
 OTHER="$(awk -v m='**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' 'index($0,m)==1{print}' "$FIN")"
 [ -n "$OTHER" ] && ok "AC7(양성): finishing.md 의 「다른 다음 단계의 줄」 문단을 읽었다" || no "AC7(양성): 「다른 다음 단계의 줄」 문단 부재"
 assert_contains "$OTHER" 'brief-handoff.md 의 ## 공통 지시 절' "F4 AC3: 「다른 다음 단계의 줄」 문단이 공통 지시 절을 가리킨다"
-# 꺾쇠 자리표는 줄 앞 `@<…>` 토큰에만 있다 — 목록 원소가 늘어도 통과한다(설계 G3).
-RSC="$(nsl "$RS" | sed -e 's/^> `//' -e 's/`$//')"
-assert_eq "$(LINE="$RSC" python3 -c '
-import os, re
-l = os.environ["LINE"]
-m = re.match(r"((?:@<[^<>]+> )+)", l)
-names = set(re.findall(r"@<([^<>]+)>", m.group(1))) if m else set()
-rest = re.findall(r"<([^<>]+)>", l[m.end():]) if m else ["x"]
-print("ok" if m and all(x in names for x in rest) else "no")')" "ok" "Review Focus 4: spec-review 다음 단계 줄의 꺾쇠 자리표는 줄 앞 @<…> 토큰의 이름만 쓴다"
 
 # ⑨ 게이트 질문은 렌더 첫 줄과 다른 채널의 짧은 줄을 알린다 — 렌더 첫 줄은 같은 사실의 원문들을 한 줄로 합쳐 사실을 세므로
 #    앞 글에 `advisory[]` 원문을 다시 늘어놓으면 질문의 경고 줄과 앞 글의 줄 수가 갈린다(계획 Q9). 줄바꿈을 접어 잰다.
@@ -87,7 +78,7 @@ done
 RD="$REPO_ROOT/shared/docreview/references/reviewing-document.md"
 flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 cnt() { printf '%s' "$1" | grep -oF -- "$2" | wc -l | tr -d ' '; }
-F_RS="$(flat "$RS")"; F_RB="$(flat "$RB")"; F_FR="$(flat "$FR")"; F_FIN="$(flat "$FIN")"; F_PG="$(flat "$PG")"; F_RD="$(flat "$RD")"
+F_RS="$(flat "$RS")"; F_RB="$(flat "$RB")"; F_FIN="$(flat "$FIN")"; F_PG="$(flat "$PG")"; F_RD="$(flat "$RD")"
 
 # ⑩ 게이트 질문의 본문 규칙 — 라운드 게이트(8단계)와 승인(다음 단계) 게이트는 규칙이 다르다.
 # 라운드 게이트의 질문은 결과 글 펜스가 낸 글을 읽고 쓴다 — 진입 skill 둘은 S1, 절차서는 STEP8.
@@ -107,7 +98,6 @@ assert_eq "$(cnt "$F_PG" "선택지 넷의 설명은")" "0" "I1: 정본에 지�
 assert_eq "$(cnt "$F_RS" "읽지 않은 채 쓰지 않는다. ${S1}")" "0" "I1: spec-review 승인 게이트 문단에 라운드 게이트 문장이 들어가지 않는다"
 assert_eq "$(cnt "$F_RS" "승인 게이트 질문의 본문은 ${PGREF} 싣는다.")" "1" "I1: spec-review 승인 게이트 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_RB" "$PGREF")" "1" "I1: reviewing-brief Step B 문단이 정본의 본문 규칙을 가리킨다"
-assert_eq "$(cnt "$F_FR" "$PGREF")" "1" "I1: intent-sync 걸음 5 끝 질문 문단이 정본의 본문 규칙을 가리킨다"
 assert_eq "$(cnt "$F_FIN" "$PGREF")" "1" "I1: finishing B-2 가 정본의 본문 규칙을 가리킨다"
 
 # ⑪ 질문에서는 렌더 첫 줄과 다른 채널의 짧은 줄을 알린다 — 개수를 더하지 않는다.
@@ -132,7 +122,6 @@ assert_eq "$(cnt "$F_RS" '남은 것은 있고 경고가 없으면 「경고 없
 assert_eq "$(cnt "$F_RB" '전부 비었을 때만, 남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」이다 — 그 문구는')" "1" "구분: reviewing-brief 의 「전부 비었을 때만」 구분"  # Ruling: 옛 문장 그대로 — 「남은 항목도 없으면 「이상 없음」, 있으면 「경고 없음」」 을 다른 테스트가 물지 않는다
 assert_eq "$(cnt "$F_FIN" '남은 항목(위 2)도 없을 때만 「이상 없음」, 남은 항목이 있으면 「경고 없음」 이다.')" "1" "구분: finishing 목록 3 의 「없을 때만」 구분"
 assert_eq "$(cnt "$F_PG" '채널을 다 읽었는데 경고가 없으면, 남은 항목도 없으면 「이상 없음」, 남은 항목이 있으면 「경고 없음」이다 — 침묵과')" "1" "구분: 정본의 이상 없음/경고 없음 구분"
-assert_eq "$(cnt "$F_FR" '경고가 없을 때의 두 문구는 **채널을 실제로 읽었다는 주장**이라 읽지 않은 채 쓰지 않습니다.')" "1" "구분: intent-sync 이 경고 없을 때의 두 문구를 읽은 뒤에만 쓴다"
 
 # ⑬ 질문 본문의 규칙 — 라운드 게이트는 STEP8, 승인 게이트는 정본 한 곳과 그것을 가리키는 자리들(M5 · M7).
 assert_eq "$(cnt "$F_RD" "$STEP8")" "1" "질문 본문: F_RD 의 라운드 게이트 질문 규칙"

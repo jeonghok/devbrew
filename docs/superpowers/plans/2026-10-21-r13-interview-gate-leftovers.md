@@ -21,7 +21,7 @@
 - 파이썬: 3.9 문법 · `open(`/`read_text(`/`write_text(` 에는 `encoding="utf-8"`(`plugins/quality-gates/tests/test_utf8_explicit.py`) · `plugins/**/*.py` 에 `"python3"` 리터럴 금지(`shared/tests/test_python_floor.sh`) · 20줄 이상 같은 블록 금지(`shared/tests/test_no_new_duplication.sh`) · `scripts/*.py` 에 `"## 6. 사용자 원문"` 앞머리와 맞는 `re.compile` 리터럴 금지.
 - 테스트 실행은 `PYTHONDONTWRITEBYTECODE=1`. 링크 픽스처(레포 밖을 가리키는 심볼릭 링크 · 하드 링크)는 `mktemp -d` 폴더에서만 만들고, 매 실행 뒤 `git status --porcelain` 이 비었는지 본다.
 - **변이:** 락마다 변이(삭제 · 추가 · 반전 · 형태 변경)로 RED 를 보고 양성 대조로 과잉을 본다. 변이 전에 커밋하고, 복원은 `git checkout HEAD -- <파일>` 뒤 `git diff HEAD --quiet` 로 확인한다. 음의 락에는 양의 짝을 둔다.
-- **전체 스위트:** `bash tools/suite/run-all.sh` 는 공유 잠금 아래서만 — `until mkdir /Users/jeonghokim/.claude/sdd-mirror/suite-lock.d; do sleep 30; done`, 그 안 `owner` 파일에 이름과 시각, 끝나면 폴더를 지운다. 과제 안에서는 그 과제가 건드린 테스트와 아래 「이웃 테스트」만 돌린다.
+- **전체 스위트:** `bash tools/suite/run-all.sh` 는 공유 잠금 아래서만 — `until mkdir ~/.claude/sdd-mirror/suite-lock.d; do sleep 30; done`, 그 안 `owner` 파일에 이름과 시각, 끝나면 폴더를 지운다. 과제 안에서는 그 과제가 건드린 테스트와 아래 「이웃 테스트」만 돌린다.
 - **사람에게 쓰는 글:** 펜스 · 스크립트가 실행 중 내는 문장은 `shared/style/plain-language.md` 를 따른다. 모델이 읽는 새 문면에 출처 · 존재 정당화를 쓰지 않는다(CLAUDE.md 「Self-narrating artifact」).
 - **pm-interview `SKILL.md` 줄 수 래칫:** 자기 줄 수가 지금 571, 상한 `< 572`(`test_conducting_interview_stage.sh` `SKILL_LINE_CAP`). 이 계획은 그 파일의 줄 수를 늘리지 않는다.
 - 레포 전용 값을 펜스 · 스크립트에 박지 않는다. persona · 리뷰어 프로필 파일은 건드리지 않는다.
@@ -367,7 +367,7 @@
 - [ ] **Step 1:** 공유 잠금 아래 `bash tools/suite/run-all.sh > $HOME/.claude/sdd-mirror/r13/after.txt`. `baseline.txt` 에 없던 `FAILED` 줄은 이 계획의 몫이다 — 고치고 다시 돈다.
 - [ ] **Step 2: 마지막 전체 리뷰** — 고른 실행 방식의 마지막 리뷰(가장 강한 모델 · 쓰기 권한 없는 리뷰어)에 설계문서 `## Acceptance Criteria` 절 전문(AC1~AC14)을 그대로 싣고, AC 마다 한 줄씩 `AC<n>: <구현됨 | 미룸 | 빠짐> — <근거>` 꼴로 보고하게 한다. 함께 묻는다: 과제 사이 이음매(writer rc 73 을 받는 펜스의 실패 갈래 · `state-root-for` 공시가 원장 열기에서 한 번만 나는지 · Task 5 와 Task 6 이 같은 펜스의 다른 줄을 고친 뒤 펜스가 끝에서 끝으로 도는지), 계획이 쓴 테스트 코드(plan-mandated)의 이빨. 보고를 git 이 추적하지 않는 `$HOME/.claude/sdd-mirror/r13/ac-report.md` 에 적는다.
 - [ ] **Step 3:** `미룸` · `빠짐` 판정과 리뷰 후속으로 미룬 것을 설계문서 `## 미룸` 표(항목 · 이유 · 받는 곳)에 한 행씩 올린다. R8 로 가는 두 행이 로드맵 R8 범위에 실렸는지 확인하고, 아니면 지휘자에게 알린다.
-- [ ] **Step 4:** PR 을 만들기 전에 `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/7.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-10-21-interview-gate-leftovers-design.md $HOME/.claude/sdd-mirror/r13/ac-report.md` 를 돌려 경고를 사용자에게 쉬운 말로 보인다.
+- [ ] **Step 4:** PR 을 만들기 전에 `python3 ~/.claude/plugins/cache/devbrew/spec-distill/7.3.0/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-10-21-interview-gate-leftovers-design.md $HOME/.claude/sdd-mirror/r13/ac-report.md` 를 돌려 경고를 사용자에게 쉬운 말로 보인다.
 
 ---
 

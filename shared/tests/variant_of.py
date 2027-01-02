@@ -58,7 +58,7 @@ _CANONICAL_AGENT = re.compile(r'^shared/[^/]+/agents/[^/]+\.md$')
 # (frontmatter)와 V4(agent 파일 전체)가 이 한 정의를 쓴다(`nonlf_breaks`).
 _NON_LF_BREAKS = ((chr(0x0D), "U+000D"), (chr(0x85), "U+0085"), (chr(0x2028), "U+2028"), (chr(0x2029), "U+2029"))
 
-# 줄 문법(허용 목록) — 실제 agent 파일 24개(정본 3 · 배포 21)의 frontmatter 가 쓰는 모양에서 도출했다.
+# 줄 문법(허용 목록) — 실제 agent 파일(정본과 배포본)의 frontmatter 가 쓰는 모양에서 도출했다.
 _KEY_LINE = re.compile(r'([A-Za-z_][A-Za-z0-9_-]*):(?: (.*))?$')
 _SEQ_ITEM = re.compile(r'  - [A-Za-z_][A-Za-z0-9_]*: (.+)$')
 _SEQ_SCALAR = re.compile(r'  - (.+)$')   # 평문 스칼라 항목(`allowed-tools` 목록) — 값은 `_plain_ok` 가 잰다

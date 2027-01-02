@@ -3,8 +3,8 @@
 
 snapshot(헤딩 파싱 → 섹션 앵커·해시) · diff(두 스냅샷의 헤딩 단위 변경, 얼림 예외 제외) ·
 protected(앵커의 보호·불변·fix 허용 여부) · refs(그 앵커를 인용하는 섹션) · check-intent(패치 의도).
-`diff` · `protected` · `refs` 하위 명령은 테스트만 부른다 — 엔진은 그 뒤의 함수(`diff_snapshots` ·
-`classify_anchor` · `refs_of`)를 직접 부른다.
+`snapshot` · `diff` · `protected` · `refs` 하위 명령은 테스트만 부른다 — 엔진은 그 뒤의 함수(`parse_sections` ·
+`diff_snapshots` · `classify_anchor` · `refs_of`)를 직접 부른다.
 
 파싱 규칙: ATX 헤딩만(setext 없음) · 코드 펜스 안 무시 · frontmatter 건너뜀 · 앵커는 GitHub slug ·
 섹션은 그 헤딩부터 다음 헤딩(레벨 무관) 직전까지(평면) · 해시는 우측 공백 제거 본문의 sha1 앞 12자.
@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))  # bare .parent — 배포 지점
 from docreview_state import (  # noqa: E402
     DOC_ANCHOR, FENCE_RE, HEADING_RE, PREAMBLE, LedgerCorrupt, ProfileError, _after_frontmatter, anchors_matching,
     diff_snapshots, fail, lineage_anchors, load_profile, load_state, parse_sections, save_state, scope_label_problem,
-    scope_problem, slugify,
+    scope_problem, shown_path, slugify, utf8_streams,
 )
 
 # ── 파싱 ────────────────────────────────────────────────────────────────
@@ -82,7 +82,8 @@ def cmd_snapshot(a) -> int:
     p = Path(a.doc)
     if not p.is_file():
         return fail("doc_missing", doc=str(p))
-    _emit(snapshot_of(p))
+    snap = snapshot_of(p)
+    _emit(dict(snap, doc=shown_path(snap["doc"])))
     return 0
 
 
@@ -241,6 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    utf8_streams()
     a = build_parser().parse_args(argv)
     try:
         return a.fn(a)

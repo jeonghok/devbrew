@@ -52,6 +52,29 @@ def last(cp):
     return lines[-1] if lines else ""
 
 
+def lock_folder(case, root, rel):
+    """rel 폴더를 권한 없이 만든다 — 끝나면 되돌린다."""
+    folder = os.path.join(root, rel)
+    os.chmod(folder, 0)
+    case.addCleanup(os.chmod, folder, 0o755)
+
+
+def refuse_git(root):
+    """git 이 이 레포를 거부하게 한다 — 저장소 판이 git 이 아는 것보다 높다."""
+    subprocess.run(["git", "-C", root, "config", "core.repositoryformatversion", "99"], check=True)
+
+
+def unchecked_values(case, root):
+    """확인하지 못하는 기록 값 — 너무 긴 이름, 권한 없는 폴더 안(root 로 도는 자리에서는 권한이 막지 않아 뺀다)."""
+    os.makedirs(os.path.join(root, "docs/i"), exist_ok=True)     # 부모가 없으면 긴 이름도 그냥 「없다」 다
+    values = ["docs/i/%s.md" % ("a" * 300)]
+    if os.geteuid() != 0:
+        put(root, "docs/locked/r.md", REC)
+        lock_folder(case, root, "docs/locked")
+        values.append("docs/locked/r.md")
+    return values
+
+
 class RepoCase(unittest.TestCase):
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
@@ -123,6 +146,13 @@ class Shape(unittest.TestCase):
         self.assertIn(RS2.READ_NOTE + "\n- **S1** ", once)
         self.assertEqual(RS2.with_note(once), once)
 
+    def test_note_from_older_version_is_replaced(self):
+        """앞 판이 실은 결과물에 다시 부르면 옛 줄을 지금 글로 바꾼다 — 안내 줄이 둘이 되지 않는다."""
+        old = RS2.READ_NOTE.replace("요약 · ", "")
+        self.assertNotEqual(old, RS2.READ_NOTE)
+        once = RS2.with_note(BRIEF)
+        self.assertEqual(RS2.with_note(once.replace(RS2.READ_NOTE, old)), once)
+
     def test_note_keeps_grammar(self):
         placed = RS2.with_note(RS.placed_text(BRIEF, RS2.first_cell_item(RS2._strip(REC))))
         self.assertEqual(section6.ambiguities(placed), [])
@@ -174,6 +204,95 @@ class Recorded(RepoCase):
         self.assertIn("읽지 못했다", str(cm.exception))
         self.assertNotIn("type", str(cm.exception))
 
+    def test_path_that_cannot_be_checked_is_not_called_missing(self):
+        st = put(self.root, "docs/i/b.state.md", STATE)
+        for value in unchecked_values(self, self.root):
+            with self.subTest(value=value[-20:]):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                with self.assertRaises(RS2.RecordRefused) as cm:
+                    RS2.recorded(st)
+                self.assertIn("기록 파일을 확인하지 못했다 — %s: " % value, str(cm.exception))
+                self.assertNotIn("없다", str(cm.exception))
+        # 양의 짝 — 파일 아래의 이름(ENOTDIR)은 그대로 「없다」 다
+        put(self.root, "docs/i/seed.md", "x\n")
+        st.write_text(state_with(" docs/i/seed.md/x.md"), encoding="utf-8")
+        with self.assertRaises(RS2.RecordRefused) as cm:
+            RS2.recorded(st)
+        self.assertIn("가리키는 기록 파일이 없다", str(cm.exception))
+
+    def _why(self, st):
+        with self.assertRaises(RS2.RecordRefused) as cm:
+            RS2.recorded(st)
+        return str(cm.exception)
+
+    def test_missing_when_git_refuses_is_not_called_missing(self):
+        """git 이 거부하면 상태 파일의 폴더가 기준이 된다 — 레포 루트 기준 값을 거기서 못 찾아도 「없다」 · 「밖이다」 가 아니다."""
+        record = put(self.root, REC_REL, REC)
+        st = put(self.root, "docs/j/b.state.md", STATE)                 # 다른 폴더 — 절대 경로 값도 그 폴더의 밖이다
+        for value in (REC_REL, str(record)):
+            st.write_text(state_with(" " + value), encoding="utf-8")
+            self.assertEqual(RS2.recorded(st), record)                  # 전제 — git 이 되면 찾는다
+        refuse_git(self.root)
+        for value in (REC_REL, str(record)):
+            with self.subTest(value=value):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                why = self._why(st)
+                self.assertTrue(why.startswith("작업 트리를 확인하지 못했다 — "), why)
+                self.assertIn("Expected git repo version", why)
+                self.assertIn(value, why)
+                self.assertNotIn("\n", why)
+                self.assertNotIn("없다", why)
+                self.assertNotIn("밖이", why)
+                self.assertNotIn("기준으로만 찾았다", why)              # 폴더 밖의 절대 경로는 찾아보지 않는다
+
+    def test_what_is_found_when_git_refuses_is_judged_as_before(self):
+        """찾은 것은 git 이 거부해도 그대로 판정한다 — 기록이면 그 경로, 아니면 그것을 거절하는 사유다."""
+        refuse_git(self.root)
+        record = put(self.root, "r.md", REC)
+        put(self.root, "seed.md", "---\ntype: intent-seed\n---\n")
+        os.symlink(str(record), os.path.join(self.root, "link.md"))
+        st = Path(self.root) / "b.state.md"
+        for value in ("r.md", str(record)):
+            with self.subTest(value=value):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                self.assertEqual(RS2.recorded(st), record)
+        for value, want in (("seed.md", "type 이 intent-record 가 아니다"), ("link.md", "링크를 거친다 (link.md)"),
+                            ("../r.md", "'..' 성분이 있다")):
+            with self.subTest(value=value):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                why = self._why(st)
+                self.assertIn(want, why)
+                self.assertNotIn("확인하지 못했다", why)
+
+    def test_unchecked_path_when_git_refuses_keeps_its_own_reason(self):
+        refuse_git(self.root)
+        st = put(self.root, "b.state.md", STATE)
+        for value in unchecked_values(self, self.root):
+            with self.subTest(value=value[-20:]):
+                st.write_text(state_with(" " + value), encoding="utf-8")
+                self.assertIn("기록 파일을 확인하지 못했다 — %s: " % value, self._why(st))
+
+    def test_outside_git_missing_is_missing(self):
+        """짝 — git 이 저장소가 아니라고 답한 폴더에서는 상태 파일 폴더가 기준이라 「없다」 가 맞다."""
+        top = self.outside_dir()
+        st = put(top, "b.state.md", state_with(" r.md"))
+        self.assertEqual(self._why(st), "상태 파일이 가리키는 기록 파일이 없다 — r.md")
+        record = put(top, "r.md", REC)
+        self.assertEqual(RS2.recorded(st), record)
+
+    def test_linked_state_folder_shows_no_outside_path(self):
+        bad = self.outside_dir()
+        put(bad, "wt/.git", "깨진 연결\n")
+        put(bad, "wt/b.state.md", STATE)
+        said = subprocess.run(["git", "rev-parse"], cwd=os.path.join(bad, "wt"), capture_output=True, text=True,
+                              env=dict(os.environ, LC_ALL="C")).stderr
+        self.assertIn(bad, said, "전제: git 의 말에 링크 너머의 경로가 들어 있다")
+        os.symlink(os.path.join(bad, "wt"), os.path.join(self.root, "lnk"))
+        why = self._why(Path(self.root) / "lnk/b.state.md")
+        self.assertIn("작업 트리를 확인하지 못했다 — 그 파일의 폴더가 링크를 거친다", why)
+        self.assertNotIn(bad, why)
+        self.assertIn(bad, self._why(Path(bad) / "wt/b.state.md"))      # 짝 — 링크가 아니면 git 의 말을 그대로 싣는다
+
 
 class PlaceCli(RepoCase):
     def lay(self, state=STATE, record=REC):
@@ -193,6 +312,21 @@ class PlaceCli(RepoCase):
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
         self.assertEqual(brief.read_bytes(), after_first)     # 두 번째 호출은 바이트를 바꾸지 않는다
         self.assertEqual(brief.read_text(encoding="utf-8").count(RS2.READ_NOTE), 1)
+
+    def test_placed_line_survives_non_utf8_locale(self):
+        """한글이 든 절대경로 — 쓴 뒤에 판결 줄을 내다가 실패하면 부른 쪽은 싣지 못한 것으로 읽는다."""
+        self.root = os.path.join(self.root, "한글 레포")
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+        brief = self.lay()
+        env = {k: v for k, v in os.environ.items() if k not in ("LANG", "LC_CTYPE", "PYTHONIOENCODING")}
+        env.update(LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0", PYTHONDONTWRITEBYTECODE="1")
+        enc = subprocess.run([sys.executable, "-c", "import sys; print(sys.stdout.encoding)"], env=env,
+                             capture_output=True, text=True, encoding="ascii").stdout.strip().lower()
+        self.assertNotIn("utf", enc)
+        cp = subprocess.run([sys.executable, RECORD, "place", "--interview", str(brief)], cwd=self.root,
+                            capture_output=True, env=env)
+        self.assertEqual((cp.returncode, cp.stdout.decode("utf-8")), (0, "record-source: PLACED %s\n" % brief), cp.stderr)
+        self.assertIn(RS2.READ_NOTE, brief.read_text(encoding="utf-8"))
 
     def test_accepts_state_path(self):
         brief = self.lay()
@@ -236,6 +370,16 @@ class PlaceCli(RepoCase):
         self.assertIn("[record_source] ", cp.stderr)
         self.assertEqual(brief.read_bytes(), before)
 
+    def test_git_refusal_is_rc2_and_says_so(self):
+        brief = self.lay()
+        refuse_git(self.root)
+        before = brief.read_bytes()
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+        self.assertTrue(cp.stderr.startswith("[record_source] 작업 트리를 확인하지 못했다 — "), cp.stderr)
+        self.assertEqual(len(cp.stderr.splitlines()), 1, cp.stderr)
+        self.assertEqual(brief.read_bytes(), before)
+
     def test_linked_brief_is_rc2(self):
         real = put(self.root, "docs/real-brief.md", BRIEF)
         put(self.root, "docs/i/b.state.md", STATE)
@@ -271,6 +415,26 @@ class PlaceCli(RepoCase):
         self.assertEqual(cp.returncode, 2)
         self.assertIn("[record_source] ", cp.stderr)
         self.assertNotIn("Traceback", cp.stderr)
+
+    def test_interview_or_state_path_that_cannot_be_checked_is_one_line(self):
+        # 248자 이름은 brief 는 있고 `.state.md` 로 바꾼 상태 파일 자리만 너무 길다
+        fits = "docs/i/%s.md" % ("a" * 248)
+        put(self.root, fits, BRIEF)
+        args = ["docs/i/%s.md" % ("a" * 300), fits]
+        if os.geteuid() != 0:
+            put(self.root, "docs/locked/b.md", BRIEF)
+            lock_folder(self, self.root, "docs/locked")
+            args.append("docs/locked/b.md")
+        for arg in args:
+            with self.subTest(arg=arg[-20:]):
+                cp = run_place(self.root, "--interview", arg)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                self.assertEqual(len(cp.stderr.splitlines()), 1, cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[record_source] "), cp.stderr)
+                self.assertNotIn("없다", cp.stderr)
+        put(self.root, "docs/i/b.md", BRIEF)      # 양의 짝 — 없는 상태 파일은 그대로 「없다」 다
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertIn("[record_source] 상태 파일이 없다 — ", cp.stderr)
 
     def test_non_utf8_record_is_rc2_without_traceback(self):
         brief = self.lay(record=None)
@@ -313,6 +477,11 @@ class CheckCli(RepoCase):
         self.assertEqual((cp.returncode, cp.stdout), (0, "record-source: LOADABLE\n"))
         self.assertEqual(cp.stderr, "")
 
+    def test_newline_in_path_stays_on_the_reason_line(self):   # 거절한 경로의 둘째 줄이 판결처럼 보이지 않는다
+        for cp in (run_check(self.root, "--record", "a\nrecord-source: LOADABLE"),
+                   run_place(self.root, "--interview", "missing\nfile.md")):
+            self.assertEqual((cp.returncode, len(cp.stderr.splitlines()), cp.stdout), (2, 1, ""), cp.stderr)
+
     def test_absolute_path_is_accepted(self):
         put(self.root, REC_REL, REC)
         cp = run_check(self.root, "--record", os.path.join(self.root, REC_REL))
@@ -332,6 +501,23 @@ class CheckCli(RepoCase):
                 self.assertIn(why[1], brief_body.ANCHOR_REASON_TEXT)
                 self.assertEqual(why[0], brief_body.ANCHOR_REASON_TEXT[why[1]])     # 코드 이름만이 아니라 풀이 글
                 self.assertEqual(body[1], "record-source: UNLOADABLE 1줄 — 첫 줄 기록 7째 줄(%s)" % why[1])
+
+    def test_caught_lines_are_the_same_in_a_non_utf8_locale(self):
+        """로캘의 글자표에 없는 글자 때문에 판정 줄을 내다 죽으면 부른 쪽은 걸린 줄을 듣지 못한다."""
+        put(self.root, REC_REL, rec_with("- S2 는 빼자"))
+        want = run_check(self.root, "--record", REC_REL)
+        self.assertEqual((want.returncode, last(want)),
+                         (4, "record-source: UNLOADABLE 1줄 — 첫 줄 기록 6째 줄(anchor_in_body)"), want.stderr)
+        have = subprocess.run(["locale", "-a"], capture_output=True).stdout.decode("utf-8", "replace").split()
+        for loc in ("en_US.ISO8859-1", "ko_KR.eucKR"):
+            with self.subTest(loc):
+                if loc not in have:
+                    self.skipTest("%s — locale -a 에 없다" % loc)
+                env = {k: v for k, v in os.environ.items() if k not in ("LANG", "LC_CTYPE", "PYTHONIOENCODING")}
+                env.update(LC_ALL=loc, PYTHONUTF8="0", PYTHONDONTWRITEBYTECODE="1")
+                cp = subprocess.run([sys.executable, RECORD, "check", "--record", REC_REL], cwd=self.root,
+                                    capture_output=True, env=env)
+                self.assertEqual((cp.returncode, cp.stdout), (4, want.stdout.encode("utf-8")), cp.stderr)
 
     def test_handoff_list_line_is_caught(self):
         cp = self.check(rec_with("찾기", "", "## 뒤 단계로 넘김", "- S3 · R2 가운데 저장소 고르기"))
@@ -353,8 +539,10 @@ class CheckCli(RepoCase):
         self.assertEqual(lines[-1], "record-source: UNLOADABLE 3줄 — 첫 줄 기록 6째 줄(anchor_in_body)")
 
     def test_line_break_characters_are_caught_as_line_separator(self):
-        # 축은 글자 종류 — seed_review_log.separator_lines 가 잡는 것 가운데 여럿. 보이는 줄에는 그 글자를 드러낸다.
-        for ch, shown in (("\r", "\\u000d"), ("\u2028", "\\u2028"), ("\x85", "\\u0085"), ("\x0b", "\\u000b")):
+        # 축은 글자 종류 — seed_review_log.separator_lines 가 잡는 것 전부. 보이는 줄에는 그 글자를 드러낸다.
+        for ch, shown in (("\r", "\\u000d"), ("\u2028", "\\u2028"), ("\u2029", "\\u2029"), ("\x85", "\\u0085"),
+                          ("\x0b", "\\u000b"), ("\x0c", "\\u000c"), ("\x1c", "\\u001c"), ("\x1d", "\\u001d"),
+                          ("\x1e", "\\u001e")):
             with self.subTest(ch=repr(ch)):
                 cp = self.check(rec_with("앞 줄", "가 나" + ch + "다"))
                 self.assertEqual(cp.returncode, 4, cp.stdout)
@@ -413,6 +601,14 @@ class CheckCli(RepoCase):
             rc = RS2.main(["check", "--record", REC_REL])
         self.assertEqual((rc, out.getvalue()), (2, ""))
         self.assertIn("읽지 못했다", err.getvalue())
+
+    def test_path_that_cannot_be_checked_is_not_called_missing(self):
+        for value in unchecked_values(self, self.root):
+            with self.subTest(value=value[-20:]):
+                cp = run_check(self.root, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[record_source] 기록 파일을 확인하지 못했다 — "), cp.stderr)
+                self.assertNotIn("없다", cp.stderr)
 
     def test_directory_at_record_path_is_not_called_missing(self):
         (Path(self.root) / "docs/i/dir-intent.md").mkdir(parents=True)
@@ -493,6 +689,67 @@ class NonGitCheckCli(unittest.TestCase):
         self.assertIn("[record_source] 기록 파일이 없다", cp.stderr)
         self.assertIn("2026-12-19-none-intent.md", cp.stderr)
         self.assertIn("의도 폴더", cp.stderr)          # 어디서 찾았는지를 싣는다
+        self.assertIn("git 이 아닌 폴더", cp.stderr)   # 저장소가 아니라는 답일 때의 글
+
+    def test_missing_when_git_refuses_is_not_called_non_git(self):
+        """git 이 거부한 레포의 하위 폴더 — 레포 루트 기준 값을 찾지 못해도 git 이 아니라거나 밖이라고 단정하지 않는다."""
+        subprocess.run(["git", "init", "-q", self.top], check=True)
+        record = put(self.top, NG_REC, REC)
+        sub = os.path.join(self.top, "sub")
+        os.mkdir(sub)
+        for value in (NG_REC, str(record)):
+            self.assertEqual(run_check(sub, "--record", value).returncode, 0)       # 전제 — git 이 되면 찾는다
+        refuse_git(self.top)
+        for value in (NG_REC, str(record)):
+            with self.subTest(value=value):
+                cp = run_check(sub, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                self.assertIn("작업 트리를 확인하지 못했다 — ", cp.stderr)
+                self.assertIn("Expected git repo version", cp.stderr)
+                self.assertIn(value, cp.stderr)
+                self.assertNotIn("git 이 아닌 폴더", cp.stderr)
+                self.assertNotIn("기록 파일이 없다", cp.stderr)
+                self.assertNotIn("작업 트리 밖", cp.stderr)
+        cp = run_check(self.top, "--record", NG_REC)
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)   # 짝 — 찾는 자리는 그대로다
+
+    def test_outside_path_is_called_outside_when_not_a_repo(self):
+        """짝 — 저장소가 아니라는 답이면 작업 폴더가 루트라 「작업 트리 밖이다」 가 맞다."""
+        record = str(put(self.outside(), "r-intent.md", REC))
+        cp = run_check(self.top, "--record", record)
+        self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+        self.assertTrue(cp.stderr.rstrip("\n").endswith("%s: 작업 트리 밖이다" % record), cp.stderr)
+
+    def test_dotdot_and_link_keep_their_own_reason(self):
+        """`..` 과 링크는 git 과 상관없이 확인한 사실이다 — git 이 거부해도 저장소가 아닌 폴더에서와 같은 까닭을 낸다."""
+        far = self.outside()
+        os.symlink(str(put(far, "r-intent.md", REC)), os.path.join(self.top, "l-intent.md"))
+        os.symlink(far, os.path.join(self.top, "lnk"))
+        os.makedirs(os.path.join(self.top, "sub"))
+        put(self.top, "x-intent.md", REC)
+        for refused in (False, True):
+            if refused:
+                subprocess.run(["git", "init", "-q", self.top], check=True)
+                refuse_git(self.top)
+            for cwd, value, why in ((self.top, "l-intent.md", "링크를 거친다 (l-intent.md)"),
+                                    (self.top, os.path.join(self.top, "l-intent.md"), "링크를 거친다 (l-intent.md)"),
+                                    (self.top, "lnk/none-intent.md", "링크를 거친다 (lnk)"),
+                                    (os.path.join(self.top, "sub"), "../x-intent.md", "'..' 성분이 있다"),
+                                    (self.top, "../none-intent.md", "'..' 성분이 있다")):
+                with self.subTest(refused=refused, value=value):
+                    cp = run_check(cwd, "--record", value)
+                    self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                    self.assertTrue(cp.stderr.rstrip("\n").endswith("%s: %s" % (value, why)), cp.stderr)
+                    self.assertNotIn("확인하지 못했다", cp.stderr)
+                    self.assertNotIn(far, cp.stderr)
+
+    def test_path_that_cannot_be_checked_is_not_called_missing(self):
+        for value in unchecked_values(self, self.top):
+            with self.subTest(value=value[-20:]):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[record_source] 기록 파일을 확인하지 못했다 — "), cp.stderr)
+                self.assertNotIn("없다", cp.stderr)
 
     # 의도 폴더가 없는 git 아님 폴더 — 옛 코드가 받던 cwd 기준 값은 그대로 받고, 없는 이름에 「밖」 사유를 내지 않는다
     def test_no_intent_dir_cwd_values_stay_loadable(self):

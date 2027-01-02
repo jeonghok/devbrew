@@ -18,7 +18,13 @@ SD="$ROOT/plugins/spec-distill"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
-TARGETS="skills/epic-conductor/SKILL.md references/conducting.md references/conducting-step-1.md references/conducting-step-2.md references/conducting-step-3.md references/conducting-step-4.md references/conducting-step-5.md references/conducting-step-6.md references/conducting-step-7.md references/conducting-resume.md references/conducting-team.md references/conducting-manual.md references/conductor-dispatch.md references/conductor-remote.md scripts/merge_check.py scripts/conductor_ledger.py agents/integration-reviewer.md skills/intent-sync/SKILL.md skills/context-build/SKILL.md skills/context-build/references/finishing.md skills/roadmap-draft/SKILL.md skills/roadmap-draft/references/pr-merge.md skills/context-build/references/state-file.md skills/spec-review/SKILL.md references/redecompose.md scripts/control_plane.py scripts/state_path.py scripts/roadmap_status.py scripts/walk_table.py scripts/conductor_branch.py scripts/conductor_status.py scripts/leader_seat.py references/conductor-state-branch.md skills/epic-conductor/references/qg-review.md skills/epic-conductor/references/merge-prep.md scripts/merged_pr_range.py scripts/conductor_sync.py scripts/conductor_toc.py scripts/conductor_note.py scripts/merge_prep.py scripts/reclaim.py"
+# 스크립트는 리더 쪽 것을 싣는다 — 지휘 문서가 부르는 것, 그것들이 불러오는 이 폴더의 모듈, qg_review_* · lookout_*.
+# 정본이 shared/ 에 있는 링크(reclaim.py 는 전부터 있어 둔다)와 single_roadmap.py · team_write.py 가 불러오는 결과물 쪽 모듈(check_brief.py · record_source.py 들)은 싣지 않는다. 리더 쪽인데 뺀 것 다섯은 걸리는 글자가 레포에 박은 값이 아니다:
+#   conductor_state.py · job_guard.py — 이 플러그인 자신의 판을 읽는 `plugin.json` 경로(job_guard.py 는 설명의 `main..tip` 도)
+#   check_bundle_coverage.py — 설명 글의 「git show 로 읽은 글과 main 트리」
+#   roadmap_render.py — 머리 설명이 가리키는 설계문서 경로
+#   user_words.py — 설명 글이 백틱으로 적은 함수 이름 `main`
+TARGETS="skills/epic-conductor/SKILL.md references/conducting.md references/conducting-step-1.md references/conducting-step-2.md references/conducting-step-3.md references/conducting-step-4.md references/conducting-step-5.md references/conducting-step-6.md references/conducting-step-7.md references/conducting-resume.md references/conducting-team.md references/conducting-manual.md references/conductor-dispatch.md references/conductor-remote.md scripts/merge_check.py scripts/conductor_ledger.py agents/integration-reviewer.md skills/intent-sync/SKILL.md skills/context-build/SKILL.md skills/context-build/references/finishing.md skills/roadmap-draft/SKILL.md skills/roadmap-draft/references/pr-merge.md skills/context-build/references/state-file.md skills/spec-review/SKILL.md references/redecompose.md scripts/control_plane.py scripts/state_path.py scripts/roadmap_status.py scripts/walk_table.py scripts/conductor_branch.py scripts/conductor_status.py scripts/leader_seat.py references/conductor-state-branch.md skills/epic-conductor/references/qg-review.md skills/epic-conductor/references/merge-prep.md scripts/merged_pr_range.py scripts/conductor_sync.py scripts/conductor_toc.py scripts/conductor_note.py scripts/merge_prep.py scripts/reclaim.py scripts/single_roadmap.py scripts/roadmap_write.py scripts/team_write.py scripts/branch_tip.py scripts/deferral.py scripts/gc_common.py scripts/gh_repo.py scripts/gone_specs.py scripts/holder_history.py scripts/human_lines.py scripts/job_results.py scripts/ledger_lock.py scripts/ledger_marker.py scripts/owner_record.py scripts/resume_notice.py scripts/review_intents.py scripts/rules_copy.py scripts/session_record.py scripts/start_bundle.py scripts/team_check.py scripts/team_files.py scripts/team_rules.py scripts/team_status.py scripts/workflow_superpowers.py scripts/qg_review_state.py scripts/qg_review_file.py scripts/qg_review_archive.py scripts/lookout_collect.py scripts/lookout_doc.py scripts/lookout_epics.py scripts/lookout_github.py scripts/lookout_install.py scripts/lookout_sessions.py scripts/user_words_model.py"
 if [ "${1:-}" = "--emit-scanned" ]; then  # test_conducting_lock_targets.sh 가 읽는다 — 대상 목록(레포 상대경로)
   for t in $TARGETS; do printf 'plugins/spec-distill/%s\n' "$t"; done
   exit 0
@@ -128,9 +134,13 @@ from test_finishing_block_scope import bash_fences
 GET = 'repo_defaults.py" get '
 assign_rx = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)="\$\(.*repo_defaults\.py" get [^)]*\)" \|\| \1=""\s*$')
 add_rx = re.compile(r"git( -C \S+)? add --")
-judge_rx = re.compile(r'^\s*[^#\s].*repo_defaults\.py" (?:check-path|roadmap-check) ')
+# 판정은 줄의 첫 명령이다 — 앞에 올 수 있는 것은 「그 변수가 비면 건너뛴다」 와 nosrc 뿐이라 한 줄로 적은 돌지 않는 갈래
+# (`if false; then …`)의 판정은 세지 않는다. 여러 줄로 나눈 갈래 안의 판정은 가려내지 못한다
+judge_rx = re.compile(r'^\s*(?:\[ -z "\$\w+" \] \|\| )?(?:nosrc )?python3 "[^"]*repo_defaults\.py" (?:check-path|roadmap-check) ')
 judged_rx = re.compile(r'repo_defaults\.py" (check-path (\w+)|roadmap-check) "\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"')
-stop_rx = re.compile(r'\|\|.*\bexit\b')
+EXIT = r'\|\|.*\bexit\b'
+# 스크립트는 멈추는 한 줄 함수를 둔다 — 이름이 아니라 본문이 `exit <0 이 아닌 수>` 로 끝나는지를 본다
+stop_fn_rx = re.compile(r'^([a-z_]+)\(\) \{ (?:.*; )?exit [1-9][0-9]*; \}$')
 use_rx = re.compile(r'\$\{?([A-Za-z_][A-Za-z0-9_]*)')
 
 
@@ -164,6 +174,10 @@ n_get = n_add = 0
 for path in sys.argv[1:]:
     with open(path, encoding="utf-8") as fh:
         lines = fh.read().splitlines()
+    fns = {m.group(1) for m in map(stop_fn_rx.match, lines) if m}
+    stop_rx = re.compile("|".join([EXIT] + [r'\|\| %s(?: |$)' % re.escape(n) for n in sorted(fns)]))
+    # 스크립트(.sh)는 파일 전체가 펜스 하나다
+    fences = [(1, len(lines), lines)] if path.endswith(".sh") else bash_fences("\n".join(lines))
     for i, line in enumerate(lines):
         if GET not in line:
             continue
@@ -178,7 +192,7 @@ for path in sys.argv[1:]:
             print("%s:%d: 해결자 값 뒤 첫 줄이 빈 값을 확인하지 않는다" % (path, i + 1))
         elif not stop_rx.search(nxt):
             print("%s:%d: 해결자 값이 비면 셸을 멈추지 않는다(|| … exit 없음)" % (path, i + 1))
-    for start, _end, body in bash_fences("\n".join(lines)):
+    for start, _end, body in fences:
         if not any(add_rx.search(l) for l in body):
             continue
         n_add += 1
@@ -224,16 +238,25 @@ RF_T=skills/intent-sync/SKILL.md
 shape_mut "$RF_T" 's/ || IDIR=""$//' "rc 확인 꼴이 아니다" "rc 확인 지움"
 shape_mut "$RF_T" '/^\[ -n "\$IDIR" \]/d' "빈 값을 확인하지 않는다" "빈 값 확인 지움"
 shape_mut "$RF_T" 's/^\[ -n "\$IDIR" \] || .*$/[ -n "$IDIR" ] || true/' "비면 셸을 멈추지 않는다" "빈 값 확인을 || true 로"
-# 걸음 5 의 기록 커밋 블록(`record-commit`) — 판정은 `check-path intent_dir "$RECORD"` 한 줄, add 는 `$RECORD` 한 경로
-shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path intent_dir "\$RECORD"\) || .*$/\1/' "거부되어도 셸을 멈추지 않는다" "기록 커밋 check-path 의 rc 처리 지움"
-shape_mut "$RF_T" 's/^\(python3 .*repo_defaults\.py" check-path intent_dir "\$RECORD"\) || .*$/\1 || true/' "거부되어도 셸을 멈추지 않는다" "기록 커밋 check-path 를 || true 로"
-shape_mut "$RF_T" '/repo_defaults\.py" check-path intent_dir "\$RECORD"/d' "check-path · roadmap-check 를 부르지 않는다" "기록 커밋 펜스의 RECORD 판정 지움"
-shape_mut "$RF_T" 's/^python3 \(.*repo_defaults\.py" check-path intent_dir "\$RECORD"\)/# \1/' "check-path · roadmap-check 를 부르지 않는다" "기록 커밋 펜스의 RECORD 판정을 주석으로"
-shape_mut "$RF_T" '/^git add -- "\$RECORD"/{h;s/.*/RECORD="$name"/;G;}' "git add 경로 \$RECORD 를 판정 뒤 다시 대입한다" "기록 커밋 펜스의 판정과 add 사이 RECORD 재대입"
-shape_mut "$RF_T" '/^git add -- "\$RECORD"/{h;s/.*/RECORD="$(printf %s x)"/;G;}' "git add 경로 \$RECORD 를 판정 뒤 다시 대입한다" "기록 커밋 펜스의 판정과 add 사이 RECORD 명령 치환 재대입"
-rf_pre="$T/shape-pre-$(basename "$RF_T")"
-sed '/check-path intent_dir "\$RECORD"/{h;s/.*/RECORD="$name"/;G;}' "$SD/$RF_T" > "$rf_pre"
-if cmp -s "$SD/$RF_T" "$rf_pre"; then no "음성 대조(판정 앞 대입): 사본이 그대로다 — 판정이 공허하다"
+# 걸음 5 의 기록 커밋 스크립트 — 판정은 `check-path intent_dir "$record"` 한 줄, add 는 `$record` 한 경로
+RC_T=scripts/intent_record_commit.sh
+# 고치지 않은 글과 스크립트는 걸리지 않고, 값 줄과 add 를 실제로 읽는다(아래 변이의 짝)
+assert_eq "$(shape "$SD/$RF_T" "$SD/scripts/intent_worktree_check.sh" "$SD/$RC_T")" "세었다: get 2 · add 1" "펜스 꼴(의도 맞추기): 글과 스크립트 둘에 어긋난 자리가 없다"
+CP='python3 "\$here\/repo_defaults\.py" check-path intent_dir "\$record"'
+shape_mut "$RC_T" "s/^\\(${CP}\\) || .*\$/\\1/" "거부되어도 셸을 멈추지 않는다" "기록 커밋 check-path 의 rc 처리 지움"
+shape_mut "$RC_T" "s/^\\(${CP}\\) || .*\$/\\1 || true/" "거부되어도 셸을 멈추지 않는다" "기록 커밋 check-path 를 || true 로"
+shape_mut "$RC_T" "s/^\\(${CP}\\) || /\\1 \\&\\& /" "거부되어도 셸을 멈추지 않는다" "기록 커밋 check-path 의 || 를 && 로"
+shape_mut "$RC_T" '/^stop() /s/; exit 1; }/; }/' "거부되어도 셸을 멈추지 않는다" "기록 커밋의 stop 함수에서 exit 지움"
+shape_mut "$RC_T" '/^stop() /s/exit 1/exit 0/' "거부되어도 셸을 멈추지 않는다" "기록 커밋의 stop 함수를 exit 0 으로"
+shape_mut "$RC_T" "/^${CP}/d" "check-path · roadmap-check 를 부르지 않는다" "기록 커밋의 record 판정 지움"
+shape_mut "$RC_T" "s/^${CP}/# &/" "check-path · roadmap-check 를 부르지 않는다" "기록 커밋의 record 판정을 주석으로"
+shape_mut "$RC_T" "s/^\\(${CP}\\)/if false; then \\1/" "check-path · roadmap-check 를 부르지 않는다" "기록 커밋의 record 판정을 돌지 않는 갈래로"
+shape_mut "$RC_T" '/^git add -- "\$record"/{h;s/.*/record="$name"/;G;}' "git add 경로 \$record 를 판정 뒤 다시 대입한다" "기록 커밋의 판정과 add 사이 record 재대입"
+shape_mut "$RC_T" '/^git add -- "\$record"/{h;s/.*/record="$(printf %s x)"/;G;}' "git add 경로 \$record 를 판정 뒤 다시 대입한다" "기록 커밋의 판정과 add 사이 record 명령 치환 재대입"
+shape_mut "$RC_T" 's/^git add -- "\$record"/git add -- "$top"/' "git add 경로 \$top 를 add 앞에서 판정하지 않는다" "기록 커밋의 add 를 판정하지 않은 경로로"
+rf_pre="$T/shape-pre-$(basename "$RC_T")"
+sed "/^${CP}/{h;s/.*/record=\"\$name\"/;G;}" "$SD/$RC_T" > "$rf_pre"
+if cmp -s "$SD/$RC_T" "$rf_pre"; then no "음성 대조(판정 앞 대입): 사본이 그대로다 — 판정이 공허하다"
 else
   case "$(shape "$rf_pre")" in *"다시 대입한다"*|*"판정하지 않는다"*) no "음성 대조(판정 앞 대입): 판정 앞의 대입을 잘못 잡는다" ;;
     *) ok "음성 대조(판정 앞 대입): 판정 앞의 대입은 잡지 않는다" ;; esac

@@ -25,7 +25,8 @@ from adjudication import Ledger  # noqa: E402
 from docreview_anchor import classify_anchor, refs_of  # noqa: E402
 from docreview_state import (  # noqa: E402
     RANK, LedgerCorrupt, _SLUG_STRIP, _log_section_anchors, offered_choices_for, choice_label, fail, lineage_anchors,
-    load_profile, load_state, observe_ledger, open_lineages, pending_mismatch, record_findings, round_diff, save_state, yaml,
+    load_profile, load_state, observe_ledger, open_lineages, pending_mismatch, record_findings, round_diff, save_state,
+    utf8_streams, yaml,
 )
 from docreview_advice import (  # noqa: E402
     ROUTE_ADVICE, advice_ids, advisory_axes, has_must_catch, mc_preexisting_new, member_categories, route_step1,
@@ -1230,6 +1231,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    utf8_streams()
     a = build_parser().parse_args(argv)
     try:
         return a.fn(a)

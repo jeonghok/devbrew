@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# R1(2026-10-12) — 조사 · 판정 agent 의 도구 표면(Law 2) · 입력 칸 · 역할 · 출력 의무.
-# 두 agent 를 한 루프로 잰다: 같은 규칙을 두 파일에 복제하면 한쪽만 고쳐지는 drift 가 생긴다.
+# R1(2026-10-12) — 조사 · 판정 agent 의 도구 표면(읽기 전용) · 입력 칸 · 역할 · 출력 의무.
+# agent 들을 한 루프로 잰다: 같은 규칙을 파일마다 복제하면 한쪽만 고쳐지는 drift 가 생긴다.
 set -u -o pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$REPO_ROOT/shared/tests/assert.sh"
@@ -77,7 +77,7 @@ check_agent() {
   fi
   for t in Write Edit MultiEdit NotebookEdit Bash Agent Monitor WebSearch WebFetch; do
     case ", ${tools_line#tools: }," in *", $t,"*) continue ;; esac
-    grep -qE "^tools:.*(^|,)[[:space:]]*${t}[[:space:]]*(,|$)" <<<"$fm" && no "$name: tools 에 $t (Law 2)" || ok "$name: tools 에 $t 없음"
+    grep -qE "^tools:.*(^|,)[[:space:]]*${t}[[:space:]]*(,|$)" <<<"$fm" && no "$name: tools 에 $t — 조사 agent 는 읽기 전용이다" || ok "$name: tools 에 $t 없음"
   done
   grep -qE '^(allowedTools|disallowedTools):' <<<"$fm" && no "$name: allowedTools/denylist" || ok "$name: denylist 없음"
   grep -qE "^[\"']?model[\"']?[[:space:]]*:" <<<"$fm" && no "$name: model 키가 있다" || ok "$name: model 키 없음"

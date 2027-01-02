@@ -34,9 +34,9 @@
 - **변이.** 락의 이빨은 변이로 잰다 — 변이 전에 커밋하고, 복원은 `git checkout HEAD -- <파일>` 뒤 `git diff HEAD` 가 비었는지 본다. 변이는 지우기만이 아니라 값 바꾸기 · 칸 더하기로도.
 - **판 올림.** quality-gates **major bump · 번호는 머지 직전에 지휘자가 정한다.** 구현은 이 브랜치의 판(`14.10.0`)의 다음 major(`15.0.0`)를 적어 락을 맞추고, 머지 직전에 지휘자가 기본 브랜치에 맞춰 번호를 고친다.
 - **전체 스위트.** 과제 구현자는 돌리지 않는다 — 고친 파일을 덮는 테스트만 돈다. 전체는 Task 8 에서 공유 잠금으로만(worktree 루트에서):
-  `python3 "/Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.13.1"/scripts/suite_lock.py run --lock /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner r5-impl --wait 5400 -- bash -c 'bash tools/suite/run-all.sh'`
+  `python3 "~/.claude/plugins/cache/devbrew/spec-distill/8.13.1"/scripts/suite_lock.py run --lock .claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/suite-lock --owner r5-impl --wait 5400 -- bash -c 'bash tools/suite/run-all.sh'`
   잠금을 못 잡으면 주인과 잡은 시각을 보고한다. worktree 에서는 `TestCrossResolverAdvisory` 가 기존 실패로 뜬다 — 기준 커밋에서도 같은지 견준다.
-- **하위 agent.** 과제마다 띄울 하위 agent 의 모델은 역할에 맞는 등급을 superpowers:subagent-driven-development 의 Model Selection 절대로 고른다. 보내는 글에 위 잠금 줄 · 금지 목록 · TMPDIR(`/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/tmp/r5-impl`)을 그대로 싣고, 계획이 쓴 테스트 코드(plan-mandated)도 리뷰 대상이라고 적는다.
+- **하위 agent.** 과제마다 띄울 하위 agent 의 모델은 역할에 맞는 등급을 superpowers:subagent-driven-development 의 Model Selection 절대로 고른다. 보내는 글에 위 잠금 줄 · 금지 목록 · TMPDIR(`.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/tmp/r5-impl`)을 그대로 싣고, 계획이 쓴 테스트 코드(plan-mandated)도 리뷰 대상이라고 적는다.
 
 ## Review Focus
 
@@ -612,7 +612,7 @@ git commit -m "chore(qg): 돌려주는 꼴 2판 — major 판 · CHANGELOG"   # 
 
 - [ ] **Step 2: 보고를 git 이 추적하지 않는 파일에 적는다**
 
-경로: `/Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r5-ac-report.md`(셸로 쓴다).
+경로: `.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r5-ac-report.md`(셸로 쓴다).
 
 - [ ] **Step 3: 미룸을 올린다**
 
@@ -620,7 +620,7 @@ git commit -m "chore(qg): 돌려주는 꼴 2판 — major 판 · CHANGELOG"   # 
 
 - [ ] **Step 4: PR 을 만들기 전에 묶음 검사를 돌려 경고를 사용자에게 보인다**
 
-Run: `python3 /Users/jeonghokim/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/check_bundle_coverage.py --impl /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/qg-return-contract/docs/superpowers/specs/2026-11-15-qg-return-contract-design.md /Users/jeonghokim/Downloads/devbrew/.claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r5-ac-report.md`
+Run: `python3 ~/.claude/plugins/cache/devbrew/spec-distill/8.13.1/scripts/check_bundle_coverage.py --impl docs/superpowers/specs/2026-11-15-qg-return-contract-design.md .claude/spec-distill/conductor/2026-11-14-qg-epic-roadmap-intent-review-brief/files/r5-ac-report.md`
 Expected: 출력 전부를 사용자에게 보인다(경고가 있으면 그대로).
 
 ---

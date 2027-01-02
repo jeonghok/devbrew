@@ -239,7 +239,7 @@ plugin.json 소개), 그리고 devbrew 스킬이 돌 때 모델이 자유롭게 
 > 가장 중요한 것은 c1입니다. 초안은 「번호는 괄호에」 결정이 CLAUDE.md의 「번호에 풀이를 덧붙이지 말라」는 규칙을 바꾼다고 적었습니다. 그런데 그런 규칙은 CLAUDE.md에 없습니다. 가장 가까운 문구는 원문 인용에 풀이를 달지 말라는 조항입니다. 사용자는 질문 문구가 깔아 둔 이 전제 위에서 답했습니다.
 >
 > 리포 사실은 두 가지를 직접 읽어 확인했습니다.
-> - `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/CLAUDE.md`에서 "gloss|풀이|번호"로 검색하면 94행 하나만 나옵니다. 그 문구는 「**원문 인용**(verbatim, 어느 방향으로도 gloss 추가 안 함)」이고, 번호(§X.Y 같은 식별자)는 영어로 써도 된다는 목록에만 있을 뿐 풀이를 금지하지 않습니다. 같은 검색으로 `docs/philosophy`는 0건이었고, `~/.claude` 아래의 CLAUDE.md 사본은 모두 같은 94행 문장이었습니다.
+> - `CLAUDE.md`에서 "gloss|풀이|번호"로 검색하면 94행 하나만 나옵니다. 그 문구는 「**원문 인용**(verbatim, 어느 방향으로도 gloss 추가 안 함)」이고, 번호(§X.Y 같은 식별자)는 영어로 써도 된다는 목록에만 있을 뿐 풀이를 금지하지 않습니다. 같은 검색으로 `docs/philosophy`는 0건이었고, `~/.claude` 아래의 CLAUDE.md 사본은 모두 같은 94행 문장이었습니다.
 > - `plugins/*/.claude-plugin/plugin.json`은 4개(project-init, quality-gates, spec-distill, plugin-audit)라서 「네 플러그인」은 사실과 맞습니다. finding은 아닙니다.
 >
 > ```docreview-layer1
@@ -310,7 +310,7 @@ plugin.json 소개), 그리고 devbrew 스킬이 돌 때 모델이 자유롭게 
 >
 > 판정 근거:
 >
-> - **f1 (confirm)**: 레포 루트의 `/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/CLAUDE.md` 94행을 직접 확인했다. 파일 안에서 「gloss」나 「풀이」가 나오는 줄은 이 한 줄뿐이다. 이 줄은 `§X.Y` 같은 번호를 영어로 써도 되는 식별자 목록에 넣고 있을 뿐이고, 풀이를 금지하는 조항(`어느 방향으로도 gloss 추가 안 함`)은 원문 인용에만 걸려 있다.
+> - **f1 (confirm)**: 레포 루트의 `CLAUDE.md` 94행을 직접 확인했다. 파일 안에서 「gloss」나 「풀이」가 나오는 줄은 이 한 줄뿐이다. 이 줄은 `§X.Y` 같은 번호를 영어로 써도 되는 식별자 목록에 넣고 있을 뿐이고, 풀이를 금지하는 조항(`어느 방향으로도 gloss 추가 안 함`)은 원문 인용에만 걸려 있다.
 >   - 사용자는 이 문장(풀이 9)을 골랐다. 그래서 프로필의 기계적 기준인 「고름 풀이에 없음」에는 걸리지 않는다.
 >   - 하지만 고른 문장 안에 CLAUDE.md 에 대한 사실 주장이 들어 있고, 그 주장은 사용자가 아니라 질문 문구가 만든 것이다. 그 주장이 틀렸으니 모델의 추론이 사용자 결정으로 봉인된 셈이다.
 >   - 사용자만 답할 수 있는 문제이므로 처분은 `decide` 가 맞다.
@@ -347,9 +347,9 @@ plugin.json 소개), 그리고 devbrew 스킬이 돌 때 모델이 자유롭게 
 > - **README·CHANGELOG, «구조적으로», 메모리 문체 손보기의 범위, CLAUDE.md 규칙과의 충돌**: 넷 다 이미 「다시 검증할 것」에 열린 항목으로 올라 있다. 앞 라운드 finding 2adc8dfb#r1.1 은 반영이 끝나서 다시 낼 것이 없다.
 >
 > **확인에 쓴 파일**
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/.claude-plugin/marketplace.json
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/plugins/*/.claude-plugin/plugin.json
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/docs/superpowers/interview/2026-10-03-plain-language-voice-interview.audit.md
+> - .claude-plugin/marketplace.json
+> - plugins/*/.claude-plugin/plugin.json
+> - docs/superpowers/interview/2026-10-03-plain-language-voice-interview.audit.md
 
 ### 라운드 2 — codex
 
@@ -362,7 +362,7 @@ plugin.json 소개), 그리고 devbrew 스킬이 돌 때 모델이 자유롭게 
 
 > f1 을 확정합니다. 놓친 결함은 찾지 못했습니다.
 >
-> **f1 을 확정한 근거.** audit 를 직접 읽어 확인했습니다 (`/Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/docs/superpowers/interview/2026-10-03-plain-language-voice-interview.audit.md`).
+> **f1 을 확정한 근거.** audit 를 직접 읽어 확인했습니다 (`docs/superpowers/interview/2026-10-03-plain-language-voice-interview.audit.md`).
 >
 > - **67행 (풀이 6):** 사용자는 「지금 영어인 마켓플레이스·plugin.json 소개 문구와 qg의 영어 질문도 한국어로 바뀐다.」를 골랐습니다.
 > - **106~108행 (라운드 5):** 질문 본문에는 plugin.json 이 나옵니다. 그러나 선택지와 사용자 답은 「마켓플레이스 소개」뿐입니다.
@@ -414,7 +414,7 @@ plugin.json 소개), 그리고 devbrew 스킬이 돌 때 모델이 자유롭게 
 > - **앞 라운드의 지적들**(CLAUDE.md 문장, 기준 독자 1·3·4번, «구조적으로», 「억지스러운」의 범위): 모두 seed에 반영되어 있어서 다시 낼 것이 없습니다.
 >
 > **읽은 파일**
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/docs/superpowers/interview/2026-10-03-plain-language-voice-interview.audit.md
+> - docs/superpowers/interview/2026-10-03-plain-language-voice-interview.audit.md
 
 ### 라운드 3 — codex
 
@@ -449,8 +449,8 @@ plugin.json 소개), 그리고 devbrew 스킬이 돌 때 모델이 자유롭게 
 > ```
 >
 > 읽은 파일:
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/docs/superpowers/interview/2026-10-03-plain-language-voice-interview.md
-> - /Users/jeonghokim/Downloads/devbrew/.claude/worktrees/plain-language-voice/docs/superpowers/interview/2026-10-03-plain-language-voice-interview.audit.md
+> - docs/superpowers/interview/2026-10-03-plain-language-voice-interview.md
+> - docs/superpowers/interview/2026-10-03-plain-language-voice-interview.audit.md
 
 ### 냉독 (seed-readback)
 
