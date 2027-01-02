@@ -511,6 +511,108 @@ Expected: 경고가 나오면 PR 을 만들기 전에 사용자에게 그대로 
 
 t4c 와 같은 파일을 고친다. 사용자가 기다리기로 하면 t4c 가 머지된 뒤 Task 14 부터 한다. 바로 하기로 하면 앞 묶음에 이어 하고, 「같은 줄」 행만 t4c 의 글을 받아 푼다.
 
+## 2027-01-02 갱신 — 두 단계와 더한 항목
+
+`feature/team-layout-default`(#584)의 머지를 기다리는 동안, 열린 PR 이 고치지 않는 파일만 먼저 고친다(사용자 2027-01-02 「진행 최대한 하자」). 브랜치는 `feature/stale-conducting-team-fixes` 다. 아래가 Task 14 – 24 의 글과 다르면 아래를 따른다.
+
+- **첫째 단계**: 열린 PR(#584 · #602 · #611 · #612)이 고치는 파일은 두 `CHANGELOG.md` 와 `docs/removed-tests.md` 까지 건드리지 않는다. CHANGELOG 에 넣을 줄은 결과 파일에 모은다. 지우기는 하지 않는다. 하는 과제는 26 · 27 · 28 이다.
+- **둘째 단계**: #584 가 머지된 뒤 나머지를 한다. 자리를 다시 본 것은 #584 의 끝 `94a3cb2d0` 이다. 머지된 끝이 다르면 달라진 파일만 다시 본다.
+
+### 방법을 바꾼 과제
+
+| 과제 | 바꾼 방법과 까닭 |
+|---|---|
+| 15 | `drop` 명령에 `에픽=` 을 더하는 자리에 #584 의 `_drop_command` 와 `redecompose.md` 를 넣는다 |
+| 16 | `team_check._toplevel` 은 #584 가 (경로, 까닭)을 돌려주게 바꿨다. 소유자가 다를 때의 까닭만 더한다. 조상인지 묻는 자리는 main 에 생긴 `branch_tip.ancestor_answer` 를 쓴다 |
+| 17 | 고칠 파일에 `control_plane.py` 의 `cat_batch` 를 더한다. 전각 숫자 날짜가 든 정해진 꼴의 줄은 `FormatError` 가 된다 |
+| 18 | `section6.fence_spans_in` 을 바로 쓰면 `9749dfcda` 가 고친 결함이 돌아온다. `workflow_superpowers.fenced_lines` 의 규칙을 `section6.py` 로 옮겨 쓴다(옮기는 일은 Task 28). 절 안 코드 블록의 승인 줄도 거른다. 실패하는 본보기는 안쪽 펜스가 하나뿐인 네 백틱 블록 · 안쪽 펜스 짝 사이의 `## 지휘 기록` · 물결표 블록이다. `test_spec_review_commit_fence.sh` 의 자리는 370행이다 |
+| 19 | `OldPrRows` 를 없앨 때 `action_in_message` 를 새 예외에 세운다 |
+| 20 | `conducting-manual.md` 12행은 경로를 적지 않고 걸음 3 을 가리킨다. 「기다리는 질문」 은 절 이름을 가리키는 자리도 틀렸으니 `conducting-step-2.md` · `qg-review.md` 88행 · `conducting-step-4.md` 10행을 고친다. `conducting-step-1.md` 4행과 `roadmap-ontology.md` 39행은 맞아서 둔다. PR 여는 차례 한 줄은 `conducting-team.md` 의 「PR 전 확인」 에만 적는다 |
+| 21 | 세 틀의 끝 문장은 기대 글을 「담당자에게 보내는 글」 과 「사용자가 여는 세션의 글」 로 가른다. `ask-<순번>.md` 로 바꾸는 것은 `conducting-step-2.md` 만이다. `conductor_ledger.py` 머리말은 자리표 줄만 지우고 「여기 없는 명령의 인자는 `--help`」 를 더한다. 사유 목록은 `team_status.py` 에서 뽑는다. `redecompose.md` 3행은 #593 이 고쳤다 |
+| 22 | 끝난 단계 낱말은 `deferral.py` · `gone_specs.py` 에도 있다. `test_roadmap_migrate.py` 는 main 에서 없어져 견본을 읽게 할 대상이 아니다 |
+| 23 | 고칠 글이 없다. #584 의 `handoff-confirm` 이 두 형식을 받는다. 견준 결과만 처분표에 적는다 |
+
+까닭과 자리는 리더에게 낸 준비 결과(2026-12-28)와 결과 파일에 있다.
+
+### 더한 항목을 받는 과제
+
+| 항목 | 받는 과제 |
+|---|---|
+| git 이 낸 사유를 붙인다 — `conductor_ledger.py` 의 `top` · `roadmap_status.py` 의 `toplevel` 과 `main` · `team_check` (E9 의 38 · E6 이 넘긴 것) | 16 |
+| `default-branch` 에 `--check-remote` — `single-roadmap.md` 92행 · `redecompose.md` 28행 (E9 의 37) | 21 |
+| 처분표 네 행과 11-RC1 · 11-RC2, 새로 더하는 행 (E9 의 26 · 40) | 28(지금 알 수 있는 것) · 24 |
+| 읽지 못한 `pending.md` 를 0 으로 셈 (M-66) | 27 |
+| 주소의 `#` · `?` 뒤를 호스트로 읽음 (M-68) | 26 |
+| 설명 글 한 줄 때문에 검사에서 빠진 두 스크립트 (M-69) | 28(`roadmap_render.py`) · 18(`check_bundle_coverage.py` 와 `test_repo_literals.sh`) |
+| 읽지 못한 규칙 사본을 「없음」 으로 봄 (M-67) · 실패가 둘 겹친 `drop` 의 말 (M2 · M4) | 고치지 않는다. 까닭은 처분표에 적는다(28) |
+| 상태 계산이 읽지 못한 것을 말없이 빼는 것 전부 (E6 이 넘긴 것 · `review_intents.py`) | 29 |
+| `conducting.md` 의 「받음」 · 「hc 로 다시 넣기」 칸 (#492 의 실측) | 30 |
+| 리눅스에서만 나는 테스트 실패 | 28(한글 범위 셋). 부분 클론 하나는 사용자에게 물은 뒤 29. codex 창 정리는 #610 이 고쳤다 |
+
+### 하지 않는 것
+
+- 11-RC1 · 11-RC2 는 지휘 맥락 경제 E5 의 계획 2 가 받는다. `conducting-team.md` 의 그 두 줄을 고치지 않는다.
+- #265 의 10 · 11 · 16 · 20번, #266 의 12번, #492 의 실측, #594 의 작은 것 6 은 다른 세션이 맡았다. 이슈는 닫지 않는다.
+- `test_agent_tools_lock_differential.sh` · `test_agent_tools_lock_mutation.sh` · `test_law2_prose.sh` 는 다른 PR 이 지운다. 고치지 않는다.
+- `conductor-dispatch.md` 의 리뷰어 도구 제한 한 줄은 다른 PR 이 먼저 고친다. 합칠 때 main 의 글을 남긴다.
+
+### 지우기
+
+「지우기 표」 의 B1 – B14 와 새로 만든 줄 단위 표(D1 – D102)의 「지워도 됨」 81행을 사용자가 2026-12-28 에 승인했다. D54 · D78 과 「남김」 19행은 둔다. B4 · B7 · B9 는 새 확인을 먼저 넣고, 깨뜨렸을 때 실패하는 것을 본 뒤에 지운다. B10 의 보안 확인은 남기거나 옮긴 뒤에 지운다. 줄이나 상대 확인이 달라진 행은 지우지 않고 알린다. `docs/removed-tests.md` 에는 「사용자 승인 2026-12-28」 로 적는다.
+
+### Task 26: 주소의 `#` · `?` 뒤를 호스트로 읽지 않는다 — 첫째 단계
+
+**Files:**
+- Modify: `SD/scripts/gh_repo.py`(`_parse_origin`) · `plugins/quality-gates/scripts/gh-repo.sh`
+- Test: `T/test_gh_repo.py` · `plugins/quality-gates/tests/test_gh_repo.sh`(두 구현을 함께 보는 `T/test_gh_repo.sh` 도)
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** `https://evil.org#@github.com/o/r` · `https://evil.org?@github.com/o/r` · `ssh://evil.org#@github.com/o/r` → 두 구현 모두 「뽑지 못했다」 로 멈춘다(`gh_repo.py` 는 `GhStop`, `gh-repo.sh` 는 종료 코드 3 과 빈 표준 출력). `https://user:p%23@github.com/o/r` · `https://x-access-token:abc@github.com/o/r` · `git@github.com:o/r` 는 지금처럼 읽는다.
+- [ ] **Step 2: 실패를 본 뒤 고친다.** `://` 꼴에서 첫 `/` 앞의 글(사용자와 호스트)에 `#` 이나 `?` 가 있으면 거절한다. 사유 글은 지금 것을 쓴다. 주소 안의 비밀값을 출력에 싣지 않는다.
+- [ ] **Step 3: 통과를 본다** — 위 셋과 `T/test_gh_single_door.sh` · `plugins/quality-gates/tests/test_publish_gh_two_files.sh`, PASS
+- [ ] **Step 4: 커밋** — `fix(gh): 주소의 # 와 ? 뒤를 호스트로 읽지 않는다`
+
+### Task 27: 지우기 전에 보이는 대기 줄 수를 읽지 못하면 그렇게 말한다 — 첫째 단계
+
+**Files:**
+- Modify: `SD/scripts/conductor_status.py`(`leftovers` 와 글을 만드는 자리) · `SD/scripts/conductor_branch.py`(`_counts_line`)
+- Test: `T/test_conductor_branch.py`
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** 끝 커밋의 `pending.md` 개체를 읽을 수 없게 한 시험 레포에서 `conductor_branch.py delete` 를 확인 없이 부른다 → 대기 줄을 0 이라고 하지 않고 세지 못했다고 한다. 종료 코드와 「수를 센 끝」 은 그대로다. 파일이 없으면 지금처럼 0 이다.
+- [ ] **Step 2: 실패를 본 뒤 고친다.** 있음 · 없음 · 읽지 못함은 `rules_copy.at` 으로 가른다. `leftovers` 의 `pending` 은 세지 못하면 `None` 이다(`rules` 와 같다).
+- [ ] **Step 3: 통과를 본다** — `test_conductor_branch.py` · `test_conductor_status.py` · `test_conductor_state_branch_e2e.sh`, PASS
+- [ ] **Step 4: 커밋** — `fix(spec-distill): 읽지 못한 대기 줄을 0 으로 세지 않는다`
+
+### Task 28: 열린 PR 과 겹치지 않는 나머지 — 첫째 단계
+
+**Files:**
+- 코드: `shared/settings/section6.py` · `SD/scripts/workflow_superpowers.py` · `SD/scripts/conductor_state.py` · `SD/scripts/conductor_branch.py` · `SD/scripts/gone_specs.py` · `SD/scripts/roadmap_render.py`
+- 글: `SD/references/conducting-step-2.md` · `conducting-step-3.md` · 처분표
+- 테스트: `T/test_conductor_state.py` · `T/test_walk_docs.py` · `T/test_conductor_dispatch_reference.sh` · `T/test_conducting_loop.sh` · `T/test_conducting_reference.sh` · `shared/tests/test_docreview_state.sh`
+
+- [ ] **Step 1: 펜스 규칙을 옮긴다(Task 18 의 준비).** `_long_blocks` · `_fence_mark` · `fenced_lines` 를 `section6.py` 로 옮기고 `workflow_superpowers.py` 는 그것을 쓴다. 동작은 그대로다. `conductor_ledger.py` 처럼 `workflow_superpowers.fenced_lines` 를 부르는 곳이 있으면 그 이름도 그대로 불린다. `section6` 을 링크로 싣는 quality-gates 의 테스트도 돈다.
+- [ ] **Step 2: 다시 내보내기와 낱말(Task 22 의 일부).** `conductor_state.py` 가 `roadmap_model` 에서 받아 다시 내보내기만 하는 이름을 걷고, 그 이름을 `cs.` 로 부르는 테스트와 코드를 `roadmap_model` 로 옮긴다. 잠긴 파일이 부르는 이름은 남기고 적는다. `conductor_branch.DONE_STAGES` 와 `gone_specs.py` 의 글자는 `roadmap_model.RECEIVED` 를 쓴다.
+- [ ] **Step 3: `roadmap_render.py` 의 설명 글 한 줄**을 레포 구조 경로 없이 적는다(M-69 의 반). `test_repo_literals.sh` 의 대상에 넣는 것은 둘째 단계다.
+- [ ] **Step 4: `conducting-step-2.md`** 2 · 3 · 9행의 「기다리는 질문」 을 「지금 묻는 질문」 으로, 9행의 칸은 `conductor_state.SECTIONS` 의 것으로. 3 · 5행의 `relay-<순번>.md` 를 `ask-<순번>.md` 로. **`conducting-step-3.md`** 에 감사는 걸음 2 의 판단 칸대로 한다는 한 구절.
+- [ ] **Step 5: 지우기 전에 먼저 넣을 확인(B6 · B7 · B9 의 준비).** 지우지 않고 더하기만 한다. 더한 확인은 `conductor-dispatch.md` 의 지금 글과 `94a3cb2d0` 의 글에서 모두 통과하고, 사본에서 그 문장을 하나씩 빼면 실패해야 한다.
+  - B9: 계획 · 구현 틀의 금지 줄 다섯과, 이 견줌만 지키던 일곱 문장(worktree 밖의 git · pathspec · 이어 부르기의 「위 금지와 마지막 보고는 그대로다」 · 사람에게 묻는 자리에서 멈춤 · 끝에 묻는 질문에서 멈춤 · PR 은 리더가 연다 · 설계문서를 되돌리지 않는다).
+  - B7: 세션 꼬리의 행동 문장 아홉과 「보내기가 거절되면 … 억지로 보내지도 않는다」.
+  - B6: 첫 명령 조각을 `test_conducting_loop.sh` 의 `PREMERGE` 맨 앞에 더하고 75행의 「한 번」 확인에서는 뺀다.
+- [ ] **Step 6: 테스트의 고침.** `test_docreview_state.sh` 의 한글 범위 셋을 로캘과 grep 판에 기대지 않고 재게 한다 — 재는 것(UTF-8 로캘의 출력에 한글이 있다)은 그대로다. 한글을 뺀 출력에서 실패하는지 본다. `test_conducting_loop.sh` · `test_conducting_reference.sh` 머리 주석의 파일 이름을 지금 것으로.
+- [ ] **Step 7: 처분표.** 82 · 157 · 180 · 183 · 221행을 사실에 맞추고, E6 이 넘긴 것과 M-66 – M-69 · M2 · M4 · 리눅스 실패의 행을 더한다. 머리의 수도 맞춘다.
+- [ ] **Step 8: 커밋** — 코드 · 글 · 테스트 · 처분표를 나눈다.
+
+### Task 29: 상태 계산이 읽지 못한 것을 말없이 빼지 않는다 — 둘째 단계
+
+**Files:** `SD/scripts/roadmap_status.py` · `review_intents.py` 와 부르는 곳(`lookout_epics.py` · `gone_specs.py` · `user_words.py` · `spec_review_bundle.py`), 그 테스트
+
+- [ ] **Step 1:** 결과 파일의 재현 표를 머지된 글로 다시 돌린다. 재현되지 않는 것은 까닭을 적고 닫는다.
+- [ ] **Step 2:** 뿌리가 같은 것을 묶어 실패하는 테스트를 먼저 쓰고 고친다. 설계를 바꿔야 풀리는 것은 고치지 않고 물음으로 보낸다.
+- [ ] **Step 3:** 부분 클론의 기대값(`test_spec_review_bundle.sh`)은 사용자가 고른 꼴로 고친다.
+
+### Task 30: `conducting.md` 의 두 칸을 실측에 맞춘다 — 둘째 단계
+
+- [ ] 「받음」 칸에 권한 방식이 다른 세션끼리는 답장도 승인 창에 붙잡히고, 승인하지 않으면 버려지며 보낸 쪽에 만료 통지가 온다는 것을 적는다. 「hc 로 다시 넣기」 칸에서 「통지가 오지 않는다」 는 글이 대화형 담당자에게는 해당하지 않는다는 것을 맞춘다. 근거는 `docs/superpowers/roadmaps/2026-12-29-open-issue-cleanup-brief/E1-measurements.md` 다. Task 20 의 `conducting.md` 행과 한 번에 고치고 길이를 늘리지 않는다.
+
 ### Task 14: 뒤 묶음의 다시 확인
 
 - [ ] **Step 1:** `origin/main` 을 합친다. t4c 가 머지됐으면 위 겹침 표의 행마다 그 자리를 다시 열어 줄을 맞춘다. 머지되지 않았으면 `git diff e1d6b9a6e...origin/feature/team-layout-default` 로 표가 아직 맞는지 본다.
