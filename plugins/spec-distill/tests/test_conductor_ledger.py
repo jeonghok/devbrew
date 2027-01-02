@@ -162,6 +162,34 @@ class Marker(Repo):
         self.assertEqual(self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "자원",
                                   "--where", "경로=/x")[0], 1)
 
+    def rows(self, section):
+        return [" · ".join(r.values()) for r in cs.load(L.mpath(self.w, RM), RM)[section]]
+
+    def test_drop_narrows_to_one_epic_with_a_second_condition(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        drop = ("drop", "--roadmap", RM, "--session", SID, "--section")
+        for epic in ("A1", "A2"):
+            self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · /x · %s · 설계 · 때" % epic)
+        before = L.mpath(self.w, RM).read_bytes()
+        rc, out = self.cli(*drop, "자원", "--where", "경로=/x")
+        self.assertEqual((rc, L.mpath(self.w, RM).read_bytes()), (2, before), out)
+        for row in self.rows("자원"):
+            self.assertIn(row, out)
+        for bad in (("경로=/x", "에픽=A1", "종류=worktree"), ("경로=/x", "에픽"), ("경로=/x", "없는 칸=A1")):
+            rc, out = self.cli(*drop, "자원", *(w for cell in bad for w in ("--where", cell)))
+            self.assertEqual((rc, L.mpath(self.w, RM).read_bytes()), (2, before), out)
+        for where in (("경로=/x", "에픽=A3"), ("에픽=A1", "에픽=A2")):   # 모두 맞는 줄만 고른다
+            self.assertEqual(self.cli(*drop, "자원", "--where", where[0], "--where", where[1])[0], 1)
+        self.assertEqual(self.cli(*drop, "자원", "--where", "경로=/x", "--where", "에픽=A1")[0], 0)
+        self.assertEqual(self.rows("자원"), ["worktree · /x · A2 · 설계 · 때"])
+
+    def test_drop_in_a_section_without_an_epic_column_does_not_stop(self):
+        self.cli("claim", "--roadmap", RM, "--session", SID)
+        L.update(self.w, RM, SID, lambda d: d["PR"].extend(
+            dict.fromkeys(cs.COLUMNS["PR"], "-") | {"브랜치": b, "상태": "PR 0개"} for b in ("feature/a1", "feature/a2")))
+        rc, out = self.cli("drop", "--roadmap", RM, "--session", SID, "--section", "PR", "--where", "상태=PR 0개")
+        self.assertEqual((rc, self.rows("PR")), (0, []), out)
+
     def test_wrong_cell_count(self):
         self.cli("claim", "--roadmap", RM, "--session", SID)
         rc, out = self.cli("add", "--roadmap", RM, "--session", SID, "--section", "PR", "--cells", "feature/a1 · #3")
@@ -1006,6 +1034,28 @@ class Resources(Repo):
         self.assertTrue(outer.exists())
         self.assertEqual([r["경로"] for r in self._rows()], [str(outer)])
 
+    def test_cleanup_says_the_lock_it_took_off_stays_off_when_the_removal_fails(self):
+        p = self._owned_wt("wt-h9", "feature/h9")
+        self._lock(p, self._dead_pid())
+        real = L.git
+
+        def fake(root, *args):
+            return (1, "", "forced failure") if args[:2] == ("worktree", "remove") else real(root, *args)
+        with mock.patch.object(L, "git", fake):
+            rc, out = self._cleanup(p)
+        self.assertEqual((rc, p.exists(), "\nlocked" in self._listed()), (3, True, False), out)
+        self.assertEqual([str(p.resolve()) in l for l in out.splitlines() if "다시 잠그지 않" in l], [True], out)
+        self._lock(p, self._dead_pid())
+        rc, out = self._cleanup(p)
+        self.assertEqual((rc, "다시 잠그지 않" in out), (0, False), out)   # 지웠으면 그 말이 없다
+
+    def test_cleanup_check_says_it_could_not_look_at_the_lock_owner(self):
+        p = self._owned_wt("wt-h10", "feature/h10")
+        self._lock(p, 4242)
+        with mock.patch.object(L, "pid_alive", side_effect=OSError("시험")):
+            rc, out = self.cli("cleanup-check", "--path", str(p))
+        self.assertEqual((rc, "4242" in out, "확인하지 못" in out), (1, True, True), out)
+
     def test_cleanup_says_both_the_failed_removal_and_the_rows_left(self):
         """안쪽만 지우고 바깥을 못 지운 뒤 장부까지 바쁘다 — 바깥의 까닭이 남은 줄의 안내에 가려지지 않는다."""
         outer = self._owned_wt("wt-h6", "feature/h6")
@@ -1025,7 +1075,10 @@ class Resources(Repo):
         self.assertEqual((rc, inner.exists(), outer.exists(), self._rows()), (3, False, True, before), out)
         self.assertIn("forced failure", out)
         self.assertIn("경로=%s" % inner, out)
-        self.assertEqual(out.rpartition("로 뺀다: ")[2].strip(), "경로=%s" % inner, out)
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · %s · A2 · 구현 · t" % inner)   # 그사이 다른 에픽이 같은 자리를 적었다 — 낸 명령은 그 줄을 지우지 않는다
+        rc, said = run_told_drop(out)
+        self.assertEqual((rc, [(r["경로"], r["에픽"]) for r in self._rows()]), (0, [(str(outer), "A1"), (str(inner), "A2")]), said)
 
     def test_rows_that_could_not_be_read_are_not_called_left(self):   # 읽지 못한 장부의 줄을 있다고 하지 않는다
         gone = self._owned_wt("wt-h8", "feature/h8").resolve()
@@ -2898,6 +2951,23 @@ class CleanupAgent(Seats):
 
     def start_over(self):
         L.update(self.w, RM, SID, lambda d: d.update({"자원": [], "살아 있는 agent": []}))
+
+    def test_cleanup_agent_shows_ignored_files_before_removing(self):
+        self.ignore("*.env")
+        wt, _pair = self.worker()
+        inner = self.inside(wt, "qg-base-x1")
+        for folder, name in ((wt, "바깥.env"), (inner, "안쪽.env")):
+            (folder / name).write_text("x", encoding="utf-8")
+        seen, real = [], L.remove
+
+        def removing(*args, **kw):
+            seen.append(sys.stderr.getvalue())
+            return real(*args, **kw)
+        with mock.patch.object(L, "remove", removing), redirect_stderr(io.StringIO()):
+            rc, out = self.put_away()
+        self.assertEqual((rc, wt.exists(), len(seen)), (0, False, 1), out)
+        for name in ("바깥.env", "안쪽.env"):
+            self.assertIn(name, seen[0])
 
     def test_cleanup_agent_keeps_tmp_of_builders(self):
         works = ("계획", "구현", "머지 준비", "구현 — 계획 2", unicodedata.normalize("NFD", "구현"), "-", "에픽")
@@ -6411,6 +6481,24 @@ class PendingSeat(TLS.TeamRepo):   # R3 AC16 · AC21 — 대기 줄의 자리(M1
         self.assertTrue(out.startswith("지웠다 1줄 — 쌓인 기록: 글=spec 승인 · 2026-11-20 · 남이 넣음\n"), out)
         self.assertEqual(self.pending_text(), "- A1 · 지휘 기록 · 결정 · 2026-11-20 · 남길 줄\n")
 
+    def test_drop_stops_when_the_rows_belong_to_several_epics(self):   # AC9
+        def on_machine(epic, text):
+            L.update(self.w, TLS.rm(TLS.ALPHA), TLS.SID, lambda d: d["쌓인 기록"].append({"에픽": epic, "절": "지휘 기록", "글": text}))
+        drop = ("drop", "--roadmap", TLS.rm(TLS.ALPHA), "--session", TLS.SID, "--section", "쌓인 기록")
+        for n, seats in enumerate(("상태 상태", "기계 기계", "기계 상태", "상태 기계")):
+            with self.subTest(seats):
+                text = "같은 글 %d" % n
+                for epic, seat in zip(("A1", "A2"), seats.split()):
+                    on_machine(epic, text) if seat == "기계" else self.add("%s · 지휘 기록 · %s" % (epic, text))
+                before = self.machine(), self.tip()
+                rc, out = self.cli(*drop, "--where", "글=" + text)
+                self.assertEqual((rc, self.machine(), self.tip()), (2, *before), out)
+                for epic in ("A1", "A2"):
+                    self.assertIn("%s · 지휘 기록 · %s" % (epic, text), out)
+                rc, out = self.cli(*drop, "--where", "글=" + text, "--where", "에픽=A1")
+                left = ["- %s · %s · %s" % tuple(r.values()) for r in self.machine()] + (self.pending_text() or "").splitlines()
+                self.assertEqual((rc, [l for l in left if text in l]), (0, ["- A2 · 지휘 기록 · " + text]), out)
+
     def test_flush_moves_own_duplicates_once_each_and_leaves_the_foreign_line(self):   # AC21
         intent, design = self.intent()
         for _ in range(2):
@@ -7224,6 +7312,31 @@ class EpicCleanup(EpicFolders):
             self.assertEqual(rc, 2, extra)
         for p in self.paths.values():
             self.assertTrue(p.exists())
+
+    def test_unlock_on_a_disposable_is_refused_and_nothing_is_removed(self):
+        before = self._row_paths()
+        for key in self.targets:
+            with self.subTest(key):
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(self.paths[key]), "--unlock")
+                self.assertEqual((rc, self.paths[key].exists(), self._row_paths()), (2, True, before), out)
+                rc, out = self.cli("cleanup", "--roadmap", RM, "--session", SID, "--path", str(self.paths[key]))
+                self.assertEqual((rc, self.paths[key].exists()), (0, False), out)   # 짝 — 빼고 부르면 지운다
+                before = self._row_paths()
+
+    def test_unexpected_errors_leave_a_traceback_on_stderr_only(self):
+        for target, args, rc_want in (("load", ("resources", "--roadmap", RM), 3),
+                                      ("_cleanup_one", ("cleanup", "--roadmap", RM, "--session", SID, "--epic", "A1"), 3),
+                                      ("_cleanup_agent", ("cleanup", "--roadmap", RM, "--session", SID, "--agent", "a1"), 3)):
+            with self.subTest(target):
+                err = io.StringIO()
+                with mock.patch.object(L, target, side_effect=KeyError("시험")), redirect_stderr(err):
+                    rc, out = self.cli(*args)
+                self.assertEqual((rc, "KeyError" in out, "Traceback" in out), (rc_want, True, False), out)
+                self.assertIn("Traceback", err.getvalue())
+        err = io.StringIO()
+        with redirect_stderr(err):   # 예상한 거절에는 자취를 내지 않는다
+            self.assertEqual(self.cli("cleanup", "--roadmap", RM, "--session", OTHER, "--epic", "A1")[0], 5)
+        self.assertNotIn("Traceback", err.getvalue())
 
     def test_epic_cleanup_no_targets_is_zero(self):
         self.assertEqual(self._epic("A9")[0], 0)

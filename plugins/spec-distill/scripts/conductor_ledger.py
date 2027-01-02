@@ -17,8 +17,10 @@ team 형식이고 상태 브랜치를 쓸 수 있으면 대기 줄(`add --sectio
                                                        「살아 있는 agent」 절이면 담당자의 워크트리를 찾아 worktree 칸 · `## 자원` ·
                                                        주인 기록에도 적는다. --tmp 는 그 담당자의 임시 폴더다(이 절에만). 줄을 적은 뒤의
                                                        실패는 표준 오류 한 줄이고 0 이다
-  drop --roadmap R [--session S] --section 절 --where 칸=값
-  cleanup --roadmap R [--session S] --path 경로 [--unlock]   워크트리나 일회용 하나를 지우고 자원 줄을 뺀다
+  drop --roadmap R [--session S] --section 절 --where 칸=값 [--where 칸=값]
+                                                       조건에 모두 맞는 줄을 지운다. 그 줄들이 여러 에픽의 것이면 아무것도 지우지 않고
+                                                       보인 뒤 2 다 — `--where 에픽=<에픽>` 으로 좁힌다
+  cleanup --roadmap R [--session S] --path 경로 [--unlock]   워크트리나 일회용 하나를 지우고 자원 줄을 뺀다. --unlock 은 워크트리에만 준다(일회용이면 2)
   cleanup --roadmap R [--session S] --epic E           그 에픽 몫 일회용을 지운다. 살아 있는 agent 의 임시 폴더는 남긴다
   cleanup --roadmap R [--session S] --agent 이름 [--abandon]
                                                        최종 보고를 받은 담당자의 워크트리 · 짝 임시 폴더 · 주인 기록 · 자원 줄 · agent
@@ -73,6 +75,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from pathlib import Path
 from typing import Callable, Iterable, List, NamedTuple, Optional, Tuple
 
@@ -300,13 +303,16 @@ def _refuse_answer(line: str, queued=None) -> None:
     글에 그 줄을 빼는 명령을 더한다."""
     if _bullet(line).startswith(ANSWER_PREFIX):
         raise Fail(2, "미룸 답 줄은 defer-answer 로만 적는다 — 쓰지 않았다" + (
-            "" if queued is None else ". 쌓인 기록에서 그 줄을 이 명령으로 빼고 defer-answer 로 적는다: " + _drop_command(queued, line)))
+            "" if queued is None else ". 쌓인 기록에서 그 줄을 이 명령으로 빼고 defer-answer 로 적는다: "
+            + _drop_command(queued, PENDING, "글=" + line, "에픽=" + queued.epic)))
 
 
-def _drop_command(a, text: str) -> str:
-    """쌓인 기록에서 글 칸이 text 인 줄을 빼는 명령 — a(flush 의 인자)의 로드맵 · 세션 그대로."""
+def _drop_command(a, section: str, *where: str) -> str:
+    """section 절에서 where(`칸=값` — 둘까지)에 모두 맞는 줄을 빼는 명령 — a(부른 명령의 인자)의 로드맵 · 세션 그대로."""
     words = ["--root", a.root] if a.root else []
-    words += ["drop", "--roadmap", a.roadmap, "--session", a.session, "--section", PENDING, "--where", "글=" + text]
+    words += ["drop", "--roadmap", a.roadmap, "--session", a.session, "--section", section]
+    for cell in where:
+        words += ["--where", cell]
     return " ".join(["conductor_ledger.py"] + [_shell_word(w) for w in words])
 
 
@@ -1193,6 +1199,16 @@ def c_add(root, a) -> int:
     return 0
 
 
+def _to_stderr(text: str) -> None:
+    """표준 오류로 낸다. 쓸 수 없으면 내지 않는다 — 안내나 자취를 내다 종료 코드를 바꾸지 않는다."""
+    if sys.stderr is None:   # None 에 쓰면 `print` 가 표준 출력으로 낸다
+        return
+    try:
+        print(text, file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")   # 남은 글을 끝날 때 다시 쓰다 종료 코드가 120 이 되지 않게
+
+
 def _notice(build: Callable[[], Optional[str]]) -> None:
     """끊기 좋은 자리의 안내 한 줄을 표준 오류로 낸다. 할 일은 이미 끝났다 — 안내를 짓지 못하면 까닭만 알리고, 표준 오류에 쓸 수
     없으면 내지 않는다."""
@@ -1200,21 +1216,35 @@ def _notice(build: Callable[[], Optional[str]]) -> None:
         line = build()
     except Exception as exc:  # noqa: BLE001
         line = "[spec-distill] 이을 지시서 안내를 짓지 못했다 — %s" % _why(exc)
-    if not line or sys.stderr is None:   # None 에 쓰면 `print` 가 표준 출력으로 낸다
-        return
-    try:
-        print(line, file=sys.stderr, flush=True)
-    except (OSError, ValueError):
-        sys.stderr = open(os.devnull, "w", encoding="utf-8")   # 남은 글을 끝날 때 다시 쓰다 종료 코드가 120 이 되지 않게
+    if line:
+        _to_stderr(line)
+
+
+def _need_one_epic(rows: list) -> None:
+    """지우려는 줄들이 여러 에픽의 것이면 그 줄들을 실은 Fail(2). 에픽 칸이 없는 절은 지나간다."""
+    epics = sorted({r["에픽"] for r in rows if "에픽" in r})
+    if len(epics) > 1:
+        shown = _seat()[0].visible   # 상태 브랜치의 줄은 남이 쓴 글일 수 있다
+        raise Fail(2, "\n".join(
+            ["고른 줄이 여러 에픽의 것이라 아무것도 지우지 않았다(%s) — `--where \"에픽=<에픽>\"` 을 함께 줘 한 에픽씩 지운다"
+             "(--where 는 둘까지)" % shown(", ".join(epics))] + ["- " + shown(" · ".join(r.values())) for r in rows]))
 
 
 def c_drop(root, a) -> int:
     a.session = session_or_fail(a.session)
-    key, eq, value = a.where.partition("=")
-    if not eq:
-        raise Fail(2, "--where 는 <칸>=<값> 모양이다: %r" % a.where)
-    if key not in cs.COLUMNS.get(a.section, ()):
-        raise Fail(2, "%s 절에 %r 칸이 없다" % (a.section, key))
+    if len(a.where) > 2:
+        raise Fail(2, "--where 는 둘까지 준다 — 받은 것 %d개" % len(a.where))
+    wanted = []
+    for cell in a.where:
+        key, eq, value = cell.partition("=")
+        if not eq:
+            raise Fail(2, "--where 는 <칸>=<값> 모양이다: %r" % cell)
+        if key not in cs.COLUMNS.get(a.section, ()):
+            raise Fail(2, "%s 절에 %r 칸이 없다" % (a.section, key))
+        wanted.append((key, value))
+
+    def picked(r):
+        return all(r[key] == value for key, value in wanted)
     gone, hit, odd, seen, rows, since = [], [], (), (), [], None
     if a.section == PENDING:
         LS = _seat()[1]
@@ -1222,13 +1252,14 @@ def c_drop(root, a) -> int:
         if on_branch:   # M14 — 두 자리를 함께(S8 — 남은 사람 줄을 지우는 길). 읽지 못하면 아무것도 지우지 않는다
             since = _ls(LS.pending_tip, root, a.roadmap)
             rows, _unconfirmed, _bad = _ls(LS.pending_rows, root, a.roadmap)
-            hit = [r for r in rows if r[key] == value]
+            hit = [r for r in rows if picked(r)]
             odd = _odd_told(root, a.roadmap)
 
     def change(d):
-        keep = [r for r in d[a.section] if r[key] != value]
-        gone.extend(r for r in d[a.section] if r[key] == value)
-        d[a.section] = keep
+        mine = [r for r in d[a.section] if picked(r)]
+        _need_one_epic(mine + hit)
+        gone.extend(mine)
+        d[a.section] = [r for r in d[a.section] if not picked(r)]
     update(root, a.roadmap, a.session, change)
     dropped, told = len(gone), ()
     if hit:
@@ -1237,7 +1268,7 @@ def c_drop(root, a) -> int:
             res = _ls(LS.pending_drop, root, a.roadmap, a.session, hit)
         dropped += len(hit) if res.commit is not None else 0
         told = res.notes
-    print("지웠다 %d줄 — %s: %s=%s" % (dropped, a.section, key, value))
+    print("지웠다 %d줄 — %s: %s" % (dropped, a.section, " · ".join(a.where)))
     _tell(seen + told + odd)
     return 0 if dropped else 1
 
@@ -1368,7 +1399,7 @@ def _report_done(root, a, done: list, outer: Path) -> None:
     """지우거나 푼 것을 알리고, 이미 지운 worktree 의 자원 줄을 뺀다."""
     for p, unlocked, removed in done:
         if unlocked:
-            print("잠금을 풀었다: %s" % p)
+            print(("잠금을 풀었다: %s" if removed else "잠금을 풀었지만 지우지 못했다 — 다시 잠그지 않았다: %s") % p)
         if removed and Path(p).resolve() != outer.resolve():
             print("중첩 worktree 를 지웠다: %s" % p)
     gone = {Path(p).resolve() for p, _u, removed in done if removed}
@@ -1450,13 +1481,13 @@ def _drop_resource_rows(root, a, gone: set) -> None:
                lambda d: d.__setitem__("자원", [r for r in d["자원"] if not _row_gone(r, gone)]))
     except Exception as exc:   # 폴더는 이미 없다 — 까닭이 무엇이든 남은 줄을 알린다
         try:
-            left = [r["경로"] for r in load(root, a.roadmap)["자원"] if _row_gone(r, gone)]
+            left = [(r["경로"], r["에픽"]) for r in load(root, a.roadmap)["자원"] if _row_gone(r, gone)]
         except Exception as unread:
             raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 남은 줄은 확인하지 못했다(%s). 없는 폴더: %s"
                        % (_why(exc), _why(unread), ", ".join(sorted(map(str, gone)))))
         if left:
-            raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 줄마다 `conductor_ledger.py drop --section \"자원\" "
-                               "--where \"경로=<경로>\"` 로 뺀다: %s" % (_why(exc), ", ".join("경로=%s" % p for p in left)))
+            raise Fail(exc.rc if isinstance(exc, Fail) else 3, "폴더는 이제 없지만 자원 줄을 빼지 못했다(%s) — 남은 줄은 아래 명령으로 하나씩 뺀다\n%s" % (
+                _why(exc), "\n".join(_drop_command(a, RESOURCES, "경로=" + p, "에픽=" + e) for p, e in dict.fromkeys(left))))
 
 
 def _named_by_live(root, rows: list) -> Callable[[Path], set]:
@@ -1522,6 +1553,7 @@ def c_cleanup_epic(root, a) -> int:
             try:
                 status, why = _cleanup_one(root, a, path)
             except Exception as exc:   # 한 대상의 뜻밖의 오류가 다른 대상과 줄 정리를 막지 않는다
+                _to_stderr(traceback.format_exc())
                 status, why = "못 지움", "뜻밖의 오류(%s: %s)" % (type(exc).__name__, exc)
         count[status] += 1
         if status == "지움":
@@ -1641,6 +1673,8 @@ def cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool = F
         with contextlib.redirect_stdout(sys.stderr):
             return _cleanup_agent(root, roadmap, session, name, abandon, lines), [" ".join(l.splitlines()) for l in lines]
     except Exception as exc:
+        if not isinstance(exc, (Fail, cs.MachineError)):
+            _to_stderr(traceback.format_exc())
         rc = exc.rc if isinstance(exc, Fail) else 3
         return rc, [" ".join(l.splitlines()) for l in lines] + [_why(exc)]
 
@@ -1675,6 +1709,9 @@ def _cleanup_agent(root, roadmap: str, session: str, name: str, abandon: bool, l
         return 1
     done, logs = True, [Log()]
     if seat.worktree is not None:
+        outer = Path(seat.worktree["path"])
+        _show_ignored([w for w in scan.items[1:] if outer in (Path(w["path"]), *Path(w["path"]).parents)
+                       and Path(w["path"]).is_dir()], outer)   # 알릴 줄들은 지운 뒤에 나온다 — 이것은 지금 표준 오류로 낸다
         done, said = remove(scan, seat.worktree, reported=True, abandon=abandon, with_tmp=seat.with_tmp, log=logs[0])
         lines += said
     for n in seat.left if done else ():
@@ -1796,6 +1833,8 @@ def c_cleanup(root, a) -> int:
         if path.exists():
             raise Fail(3, "지웠는데 아직 남아 있다 — 자원 줄을 그대로 둔다: %s" % path)
     else:
+        if a.unlock:
+            raise Fail(2, "일회용이라 --unlock 을 받지 않는다 — 지우지 않았다. 빼고 다시 부른다: %s" % path)
         status, why = _cleanup_one(root, a, path)
         if status != "지움":
             raise Fail(3, "%s: %s" % (why, path))
@@ -3284,7 +3323,7 @@ COMMANDS = {
     "takeover": (c_takeover, _rs),
     "release": (c_release, _rs),
     "add": (c_add, lambda p: (_rows(p), p.add_argument("--cells", required=True), p.add_argument("--tmp"))),
-    "drop": (c_drop, lambda p: (_rows(p), p.add_argument("--where", required=True))),
+    "drop": (c_drop, lambda p: (_rows(p), p.add_argument("--where", required=True, action="append"))),
     "resources": (c_resources, lambda p: p.add_argument("--roadmap", required=True)),
     "cleanup-check": (c_cleanup_check, lambda p: (p.add_argument("--path", required=True),
                                                   p.add_argument("--roadmap", default=None))),
@@ -3356,6 +3395,7 @@ def main(argv=None) -> int:
         print("[spec-distill] %s" % exc)
         return 3
     except Exception as exc:   # 파이썬 기본 rc 1 은 「없음/아님」 으로 읽힌다(live-agent 면 같은 agent 를 또 보낸다) — 검사 불가다
+        _to_stderr(traceback.format_exc())
         print("[spec-distill] 내부 오류로 판정하지 못했다(%s: %s) — 이 줄을 그대로 알린다" % (type(exc).__name__, exc))
         return 3
 

@@ -67,5 +67,5 @@
   1. 지우기 전에 `hc exec --on <서버> --cwd <그 서버의 worktree> git status --porcelain --untracked-files=all --ignored` 로 남은 것(바뀐 파일 · 추적 안 된 파일 전부 · git 이 무시하는 파일 — 실행 방식 작업 폴더가 여기 든다)을 본다.
   2. 강제로 지우지 않는다 — 남은 것이 있으면 보이고 묻는다.
   3. 지우는 것은 리더가 쓴 그 경로들뿐이다 — 그 서버의 worktree(`hc exec --on <서버> --cwd <레포 자리> git worktree remove <그 서버의 worktree>`)와 리더가 `hc file write` 로 그 서버에 쓴 파일(`hc exec --on <서버> rm <그 경로>`).
-  4. 지운 뒤 그 줄은 `ledger drop --roadmap <로드맵> --section "자원" --where "경로=<서버>:<경로>"` 로 뺀다 — `ledger cleanup` · `cleanup-check` 는 그 꼴 경로를 없는 폴더로 판정해 줄을 둔 채 끝나고 이 기계의 파일을 지우지 않는다.
+  4. 지운 뒤 그 줄은 `ledger drop --roadmap <로드맵> --section "자원" --where "경로=<서버>:<경로>" --where "에픽=<에픽>"` 로 뺀다 — `ledger cleanup` · `cleanup-check` 는 그 꼴 경로를 없는 폴더로 판정해 줄을 둔 채 끝나고 이 기계의 파일을 지우지 않는다.
   5. 거둔 뒤에도 그 서버에 남는 것 — 담당자가 worktree 밖에 쓴 파일(결과 · 물음 · 멈춤 · 사용자 말 파일)과 임시 폴더 · 상태 루트 · 받아 온 브랜치 · 받아 온 레포 · `set-root` 로 적은 뿌리. 지시서를 보고 적은 목록이고, 다른 서버에서 거둬 보고 확인한 것은 아니다.

@@ -259,7 +259,7 @@ unconfirmed_before: E1, E2
 
 ```bash
 python3 "<SD>"/scripts/conductor_ledger.py add --roadmap '<로드맵>' --session '<세션>' --section '쌓인 기록' --cells '로드맵 · unconfirmed_before · 규칙을 처음 따를 때 머지돼 있던 에픽: <에픽 번호들 | 없음>'
-python3 "<SD>"/scripts/conductor_ledger.py drop --roadmap '<로드맵>' --session '<세션>' --section '쌓인 기록' --where '절=unconfirmed_before'
+python3 "<SD>"/scripts/conductor_ledger.py drop --roadmap '<로드맵>' --session '<세션>' --section '쌓인 기록' --where '절=unconfirmed_before' --where '에픽=로드맵'
 ```
 
 - 로드맵 머리에 `unconfirmed_before` 가 있거나, 1 의 줄이 `conductor_ledger.py pending --roadmap '<로드맵>'` 에 나오거나, 이 로드맵 설계문서의 `## 지휘 기록` 에 `미룸 답` · `넘김 확인` 줄이 있으면 처음이 아니다. 가를 수 없으면 1 을 하지 않는다. 그러면 모두 확인 대상이 된다.

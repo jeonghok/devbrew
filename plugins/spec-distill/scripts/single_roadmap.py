@@ -55,6 +55,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import posixpath
@@ -653,6 +654,8 @@ def _drop_worktree(top: Path, path: Path) -> Optional[str]:
         if inner:   # 받은 경로 하나만 지운다 — 안의 것은 남의 자리일 수 있다
             held.insert(0, "안에 다른 worktree 가 있다: %s" % " · ".join(inner))
         if not held:
+            with contextlib.redirect_stdout(sys.stderr):   # 표준 출력의 첫 줄은 판정이다
+                L._show_ignored(plan, path)
             L._remove_worktree(top, plan[0], done)
     except Exception as exc:   # 브랜치는 이미 놓았거나 쥐고 있지 않았다 — 여기서 무엇이 실패해도 「놓지 않았다」 가 되지 않는다
         held = [str(exc) if isinstance(exc, L.Fail) else "%s: %s" % (type(exc).__name__, exc)]

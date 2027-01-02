@@ -1052,6 +1052,18 @@ class Release(unittest.TestCase):
         self.assertNotIn("worktree %s\n" % self.rm, git(self.main, "worktree", "list", "--porcelain"))
         self.assertIn("feature/roadmap-x", git(self.main, "branch"))
 
+    def test_ignored_files_of_the_roadmap_worktree_are_named_before_it_goes(self):
+        exclude = self.main / ".git/info/exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        self.addCleanup(exclude.write_text, exclude.read_text(encoding="utf-8") if exclude.exists() else "", encoding="utf-8")
+        exclude.write_text("*.env\n", encoding="utf-8")
+        (self.rm / ".env").write_text("x\n", encoding="utf-8")
+        p = run(self.work, "release", "--branch", "feature/work", "--roadmap-worktree", str(self.rm),
+                env=self.failing_git("worktree remove", "remove broken"))
+        self.assertEqual((p.returncode, self.rm.exists(), ".env" in p.stderr), (0, True, True), p.stdout + p.stderr)   # 지우기 앞에 보인다
+        self.assertEqual(self.release("--roadmap-worktree", str(self.rm)), (0, "release: DONE"), self.err)
+        self.assertEqual((self.rm.exists(), ".env" in self.err), (False, True), self.err)
+
     def test_nothing_at_the_roadmap_worktree_path_is_said_in_the_verdict(self):
         # 깨지면: 경로를 잘못 적어 진짜 로드맵 worktree 가 남았는데 다 치운 것으로 읽힌다
         gone = self.t / "typo"

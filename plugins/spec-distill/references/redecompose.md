@@ -112,7 +112,7 @@ exit "$u_rc"
   - 과제 브랜치가 이미 있는 과제는 아래 차례로 한다. 생성기는 이 worktree 의 INTENT.md 를 읽으므로, 그 브랜치가 합쳐지기 전에는 지시 원문 범위가 바뀐 과제 때문에 계속 4 다. 남은 4 가 이 과제들 때문이면 이어 간다.
     1. 바로 적는다. 그 과제의 `재분해 고침` 줄이 이미 있으면 파일을 새 것으로 바꾸고 줄은 더하지 않는다. 과제마다 승인된 새 표와 나온 고칠 글을 그 과제의 옮김 폴더(`conductor_ledger.py resource-dir --roadmap <로드맵> --kind relay --name <과제>` 가 낸다)의 `intent-fix.md` 에 쓰고, 기계 상태에 한 줄을 남긴다 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/conductor_ledger.py" add --roadmap <로드맵> --session <세션> --section "작업" --cells "재분해 고침 · INTENT.md · <과제> · 머지 전에 고칠 것 · 없음 · <intent-fix.md 경로>"`. 지휘하는 세션이 아니면 적지 못하니, 과제와 고칠 글을 보이고 리더에게 전하라고 알린다.
     2. 일꾼이 돌아온 뒤, 그 과제의 PR 을 머지하기 **전에** 그 브랜치의 INTENT.md 를 위와 같은 방법으로 고쳐 커밋하고 push 한다. 설계문서 없는 과제면 `흐름 승인` 이 낡으므로 다시 승인받는다. 고치지 않고 합치면 지시 원문 범위가 바뀐 과제는 같은 표가 1 로 거절되고, 생성기로는 더 바로잡지 못한다.
-    3. 합쳐진 뒤, 기본 브랜치를 받은 worktree 에서 같은 표(그 뒤 또 재분해했으면 마지막으로 승인된 표)로 다시 돌린다. 그 과제가 더 나오지 않으면 1 에서 적은 줄을 뺀다 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/conductor_ledger.py" drop --roadmap <로드맵> --session <세션> --section "작업" --where "근거=<intent-fix.md 경로>"`. 다른 칸으로 고르면 다른 과제나 다른 작업의 줄까지 빠진다. 남은 과제가 없으면 0 이다.
+    3. 합쳐진 뒤, 기본 브랜치를 받은 worktree 에서 같은 표(그 뒤 또 재분해했으면 마지막으로 승인된 표)로 다시 돌린다. 그 과제가 더 나오지 않으면 1 에서 적은 줄을 뺀다 — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/conductor_ledger.py" drop --roadmap <로드맵> --session <세션> --section "작업" --where "근거=<intent-fix.md 경로>" --where "에픽=<과제>"`. 근거 칸을 빼고 고르면 같은 과제의 다른 작업의 줄까지 빠진다. 남은 과제가 없으면 0 이다.
   - 목표나 하지 않을 것만 바뀐 과제는 INTENT.md 를 고치지 않아도 다시 돌리면 0 이다. 고칠 과제는 처음 나온 글로 챙긴다.
 - 머지되거나 끝난 에픽을 바꾸거나 지우는 표, 쓴 적 있는 번호를 다시 쓰는 표, 번호가 빈틈없이 이어지지 않는 표, 머지 여부를 알 수 없는 레포는 쓰기 전에 rc 1 이다. 새 묶음 파일 자리에 이미 `<id>.md` 가 있거나(남의 파일) 묶음이 아니던 에픽의 `<id>.md` 가 있을 때도 쓰기 전에 rc 1 이다.
 
