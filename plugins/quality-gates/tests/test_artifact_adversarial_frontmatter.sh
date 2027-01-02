@@ -14,5 +14,5 @@ assert_file_grep "$A" 'new_findings' "adversarial can add missed findings"
 # frontmatter `description:` 에도 "amplified into real edits" 가 있다 — 본문에만 있는 글로 본다.
 assert_file_grep "$A" 'This loop turns surviving findings into real' "통과한 지적이 실제 수정이 된다는 이유가 본문에 있다"
 
-assert_file_grep "$A" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
+assert_file_grep "$A" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, or you cannot read it, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish

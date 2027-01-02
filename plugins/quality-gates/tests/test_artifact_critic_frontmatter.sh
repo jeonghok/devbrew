@@ -10,5 +10,5 @@ MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"
 assert_file_absent "$A" "$MODEL_KEY" "frontmatter 에 model 키 없음 (모델은 띄울 때 등급 모듈의 값을 싣는다)"
 assert_file_grep "$A" 'findings:' "output schema documented"
 
-assert_file_grep "$A" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
+assert_file_grep "$A" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, or you cannot read it, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish

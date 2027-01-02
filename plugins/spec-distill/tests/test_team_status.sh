@@ -10,6 +10,30 @@ trap 'rm -rf "$T"' EXIT
 . "$ROOT/plugins/spec-distill/tests/fixtures/team_repo.sh"
 repo_copy "$T" team && ok "팀 레포를 세웠다(${TM})" || { no "팀 레포를 세우지 못했다 — $(cat "$T/out.txt")"; finish; }
 
+# 작업 트리에서 읽지 못한 까닭 — 과제 브랜치가 아직 없어 로드맵을 읽은 작업 트리 사본을 읽는다. 바꾼 파일 · 권한은 되돌린다
+J="$TM/jobs/E1"; I="$W/$J/INTENT.md"; N="$W/$J/sources.md"; cp "$I" "$T/keep"; cp "$N" "$T/keep-n"
+wt() { local rc=0; (cd "$W" && python3 "$RS" --roadmap-file "$RM" --json) > "$T/wt.json" 2> /dev/null || rc=$?; echo "$rc"; }
+said() { js "$T/wt.json" "r['format_errors'] + r['unknown_reasons'] + [n for b in r['blocks'] if b['id'] == 'E1' for n in b['notes']]"; }
+rm "$I" && ln -s nowhere.md "$I"; assert_eq "$(wt)" "0" "까닭: 끊어진 링크인 INTENT.md — 종료 코드는 그대로"
+assert_contains "$(said)" "$J/INTENT.md 를 읽지 못했다 — 가리키는 파일이 없는 링크" "까닭: 끊어진 링크라고 말한다"
+rm "$I"; assert_eq "$(wt)" "0" "까닭: 없는 INTENT.md — 종료 코드는 그대로"
+assert_not_contains "$(said)" "가리키는 파일이 없는 링크" "까닭: 없는 파일을 링크라고 하지 않는다"
+cp "$T/keep" "$I"; rm "$N" && ln -s nowhere.md "$N"; assert_eq "$(wt)" "3" "까닭: 끊어진 링크인 번호 파일 — 종료 코드는 그대로"
+assert_contains "$(said)" "E1 번호 파일을 읽지 못했다: $J/sources.md — 가리키는 파일이 없는 링크" "까닭: 번호 파일도 링크라고 말한다"
+rm "$N"; assert_eq "$(wt)" "3" "까닭: 없는 번호 파일 — 종료 코드는 그대로"
+assert_contains "$(said)" "E1 번호 파일이 없다: $J/sources.md" "까닭: 없는 번호 파일은 없다고 한다"; cp "$T/keep-n" "$N"
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$I"; assert_eq "$(wt)" "3" "까닭: 읽을 수 없는 INTENT.md — 3"; chmod 644 "$I"
+  assert_contains "$(said)" "$J/INTENT.md 를 읽지 못했다 — Permission denied" "까닭: 읽지 못한 까닭을 말한다"
+  chmod 000 "$W/$J"; assert_eq "$(wt)" "3" "까닭: 읽을 수 없는 과제 폴더 — 3"; chmod 755 "$W/$J"
+  assert_contains "$(said)" "$J/sources.md — Permission denied" "까닭: 폴더를 읽지 못한 까닭을 말한다"
+  assert_not_contains "$(said)" "내부 오류" "까닭: 폴더를 읽지 못해도 내부 오류가 아니다"
+  mkdir "$T/shut" && rm "$I" && ln -s "$T/shut/INTENT.md" "$I" && chmod 000 "$T/shut"; assert_eq "$(wt)" "3" "까닭: 읽을 수 없는 폴더를 가리키는 INTENT.md — 3"; chmod 755 "$T/shut"
+  assert_contains "$(said)" "E1 INTENT.md 의 결정 기록 읽기 불가 — $J/INTENT.md 를 읽지 못했다 — Permission denied" "까닭: 있는지 모르는 INTENT.md 를 없음으로 세지 않는다"
+  rm "$I" && cp "$T/keep" "$I"
+else ok "까닭: root 로 돌아 권한 사례를 건너뛰었다"; fi
+assert_eq "$(wt)" "0" "까닭: 되돌리면 통과"
+
 tipof() {  # tipof <브랜치> — read_tip 의 세 값을 <커밋 8자 또는 None>|<알림 yes/no>|<갈라짐 yes/no> 로 낸다
   python3 - "$S" "$W" "$1" <<'PY'
 import sys
@@ -324,6 +348,13 @@ assert_eq "$(st E1)" "구현 중" "받음: 받음 줄이 가리키는 결과 파
 assert_contains "$(notes E1)" "받음 줄을 세지 않았다: implement-plan-1-1.md — 보고에 없는 AC — AC2" "받음: 대조 불통을 알린다"
 back "$RECEIVED_AT"
 
+# 받음 줄이 가리키는 결과 파일 자리가 폴더다 — git 이 실패한 것이 아니라 파일이 아닌 경로다(머리말이 붙는 짝은 아래 「git cat-file 실패」)
+g rm -q -- "$R1" && put "$R1/x.txt" "폴더인 결과 파일" && step "결과 파일 자리가 폴더" || fail_step "결과 파일 자리가 폴더"
+assert_eq "$(js "$T/s.json" "[u for u in r['unknown_reasons'] if '파일이 아닌 경로다' in u]")" "['파일이 아닌 경로다(블롭이 아니다): $R1']" \
+  "까닭: 결과 파일 자리가 폴더면 사유가 그 글 그대로다(git 읽기 실패라고 하지 않는다)"
+assert_eq "$(rc)" "3" "까닭: 결과 파일 자리가 폴더 — 3"
+back "$RECEIVED_AT"
+
 # 못 읽는 것 — INTENT.md 가 없는 끝 · 결정 기록의 승인 줄 꼴이 깨진 끝
 g rm -q -- "$J1/INTENT.md" && step "INTENT.md 지움" || fail_step "INTENT.md 지움"
 assert_eq "$(st E1) · $(why E1) · $(rc)" "알 수 없음 · $J1/INTENT.md 를 읽지 못했다 · 3" "단계: INTENT.md 를 그 끝에서 읽지 못하면 알 수 없음(3)"
@@ -577,6 +608,10 @@ before_rc="$(status "$T/n0.json")"
 assert_not_contains "$(notes E1)" "예약 밖 변경" "알림: 고칠 자리와 과제 폴더만 바꾼 브랜치에는 예약 밖 변경이 없다"
 assert_not_contains "$(notes E1)" "INTENT.md 가 로드맵 블록과 다르다" "알림: 고치지 않은 INTENT.md 에는 어긋남 알림이 없다(아래 단언들의 양의 짝)"
 assert_not_contains "$(notes P1)" "INTENT.md" "알림: 결정 블록은 INTENT.md 를 견주지 않는다"
+put "$TM/jobs/E1/said.md" "# E1 의 사용자 말" && put "$TM/jobs/E1/said-table.md" "# E1 의 쓴 자리 표" && step "하신 말 파일들" || fail_step "하신 말 파일들"
+assert_eq "$(st E1)" "구현 끝" "알림: 받은 뒤 하신 말 파일과 쓴 자리 표를 올려도 구현 끝"
+assert_not_contains "$(notes E1)" "예약 밖 변경" "알림: 하신 말 파일과 쓴 자리 표는 예약 밖 변경이 아니다"
+back "$RECEIVED_AT"
 put docs/free.md x && put README.md y && put src/e3/steal.txt z && put "$TM/RULES.md" "# RULES 알림 픽스처" && step "예약 밖 파일들" || fail_step "예약 밖 파일들"
 OUTLINE="$(js "$T/s.json" "[n for b in r['blocks'] if b['id']=='E1' for n in b['notes'] if n.startswith('예약 밖 변경: ')][0]")"
 assert_contains "$OUTLINE" "docs/free.md" "AC11: 아무도 예약하지 않은 파일이 이름과 함께 나온다"
@@ -671,6 +706,23 @@ assert_contains "$(js "$T/gitfail.json" "[b['warnings'] for b in r['blocks'] if 
   "넘김: git 실패를 INTENT.md 없음으로 세지 않는다(경고)"
 assert_contains "$(js "$T/gitfail.json" "r['unknown_reasons']")" "git 읽기 실패 — git cat-file 실패(rc 128): fatal: 객체를 읽지 못했다(흉내)" \
   "넘김: 그 git 실패가 검사 불가 사유에 남는다"
+# 커밋에 든 끊어진 링크 · 없는 객체 — 기본 브랜치에서 읽어도 까닭을 말한다. INTENT.md 의 끊어진 링크는 작업 트리에서처럼 없음과 같다
+E3J="$TM/jobs/E3"; E3SRC_SAID="[e for e in r['format_errors'] if e.startswith('E3 번호 파일')]"
+g rm -q -- "$E3J/INTENT.md" && ln -s nowhere.md "$W/$E3J/INTENT.md" && g add "$E3J/INTENT.md" && step "E3 INTENT.md 가 끊어진 링크(기본 브랜치)" || fail_step "E3 INTENT.md 가 끊어진 링크"
+assert_contains "$(notes E3)" "$E3J/INTENT.md 를 읽지 못했다 — 가리키는 파일이 없는 링크" "까닭: 커밋에 든 끊어진 INTENT.md 링크라고 말한다"
+assert_eq "$(rc) · $(blk E3 warnings)" "${before_rc} · []" "까닭: 끊어진 INTENT.md 링크 — 종료 코드는 없는 파일일 때와 같다"
+back "$MAIN_AT"
+g rm -q -- "$E3J/sources.md" && ln -s nowhere.md "$W/$E3J/sources.md" && g add "$E3J/sources.md" && step "E3 번호 파일이 끊어진 링크(기본 브랜치)" || fail_step "E3 번호 파일이 끊어진 링크"
+assert_eq "$(js "$T/s.json" "$E3SRC_SAID") · $(rc)" "['E3 번호 파일을 읽지 못했다: $E3J/sources.md — 가리키는 파일이 없는 링크'] · 3" "까닭: 커밋에 든 끊어진 번호 파일 링크라고 말한다(3)"
+back "$MAIN_AT"
+printf '#!/bin/bash\nfor a in "$@"; do case "$a" in *:%s) echo "fatal: 객체를 읽지 못했다(흉내)" >&2; exit 128 ;; esac; done\nexec %s "$@"\n' \
+  "$E3J/sources.md" "$(command -v git)" > "$T/gitfail/git"
+GF_RC=0; (cd "$W" && PATH="$T/gitfail:$PATH" python3 "$RS" "$RM" --json) > "$T/gitfail.json" 2>/dev/null || GF_RC=$?
+assert_eq "${GF_RC} · $(js "$T/gitfail.json" "$E3SRC_SAID")" "3 · ['E3 번호 파일을 읽지 못했다: $E3J/sources.md']" "까닭: git 이 번호 파일을 읽지 못한 것을 없다고 하지 않는다"
+assert_contains "$(js "$T/gitfail.json" "r['unknown_reasons']")" "git 읽기 실패 — git cat-file 실패(rc 128): fatal: 객체를 읽지 못했다(흉내)" "까닭: 번호 파일에서 멈춰도 git 실패를 말한다"
+g checkout -q feature/tm-e1 && g rm -q -- "$J1/INTENT.md" && ln -s nowhere.md "$W/$J1/INTENT.md" && g add "$J1/INTENT.md" && step "INTENT.md 가 끊어진 링크(브랜치 끝)" || fail_step "INTENT.md 가 끊어진 링크(브랜치 끝)"
+assert_eq "$(st E1) · $(why E1) · $(rc)" "알 수 없음 · $J1/INTENT.md 를 읽지 못했다 — 가리키는 파일이 없는 링크 · 3" "까닭: 브랜치 끝의 끊어진 INTENT.md 링크 — 없는 파일과 같은 단계 · 종료 코드"
+back "$RECEIVED_AT"; g checkout -q main
 # 넘김 —과제 폴더 design.md 의 미룸 행 · 받는 과제 INTENT.md 의 넘김 확인 줄
 HO="[(h['giver'], h['receiver'], h['state'], h['basis']) for h in r['handoffs'] if h['item']=='넘길 일']"
 g checkout -q feature/tm-e1 && printf '| 넘길 일 | 이유 | E3 |\n' >> "$W/$J1/design.md" && step "E1 미룸 한 행" || fail_step "E1 미룸 한 행"
@@ -681,6 +733,16 @@ assert_eq "$(js "$T/s.json" "$HO")" "[('E1', 'E3', '확인됨', 'E3 INTENT.md �
 sub "$TM/jobs/E3/INTENT.md" "## 결정 기록" "## 결정 기록 아님" && step "E3 결정 기록 칸 깨짐" || fail_step "E3 결정 기록 칸 깨짐"
 assert_eq "$(js "$T/s.json" "$HO")" "[('E1', 'E3', '셀 수 없음', 'E3 INTENT.md 의 결정 기록 읽기 불가')]" "넘김: 받는 과제의 결정 기록을 못 읽으면 셀 수 없음"
 back "$MAIN_AT"
+# 미룸 답 줄 — 준 과제(E1)의 INTENT.md 에서 읽는다
+DO="[(h['state'], h['basis']) for h in r['handoffs'] if h['item']=='버릴 일']"
+g checkout -q feature/tm-e1 && printf '| 버릴 일 | 이유 | 버림 |\n' >> "$W/$J1/design.md" && step "E1 버림 한 행" || fail_step "E1 버림 한 행"
+assert_eq "$(js "$T/s.json" "$DO")" "[('받는 곳 없음', 'E1 INTENT.md 의 결정 기록에 이 항목의 버림 답 줄로 읽히는 줄이 없다')]" "미룸 답: 답 줄이 없는 버림은 받는 곳 없음"
+DROPPED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import roadmap_model as M; print(M.answer_line("2026-12-23", M.handoff_key("E1", sys.argv[2], "버릴 일"), "버림", "버린다"))' "$S" "$J1/design.md")"
+printf '%s\n' "$DROPPED" >> "$W/$J1/INTENT.md" && step "E1 버림 답 줄" || fail_step "E1 버림 답 줄"
+assert_eq "$(js "$T/s.json" "$DO")" "[('버림', 'E1 INTENT.md 의 결정 기록')]" "미룸 답: 준 과제 INTENT.md 의 답 줄을 읽는다"
+sub "$J1/INTENT.md" "## 결정 기록" "## 결정 기록 아님" && step "E1 결정 기록 칸 깨짐" || fail_step "E1 결정 기록 칸 깨짐"
+assert_eq "$(js "$T/s.json" "$DO")" "[('셀 수 없음', 'E1 INTENT.md 의 결정 기록 읽기 불가')]" "미룸 답: 준 과제의 결정 기록을 못 읽으면 셀 수 없음"
+back "$RECEIVED_AT"
 # 판정 — 결과 파일의 Ruling 줄 · 결과 파일이 없는 과제 · 결정 블록 · 읽지 못한 결과 파일
 g checkout -q feature/tm-e1 && back "$RECEIVED_AT" && sub "$R1" "끝 — $CODE" $'Ruling: 알림 픽스처의 판정 — 읽는 자리는 결과 파일이다\n끝 — '"$CODE" \
   && step "결과 파일의 판정 줄" || fail_step "결과 파일의 판정 줄"
@@ -950,6 +1012,30 @@ sub src/e1/INTENT.md "- 첫 줄" "- 첫 줄
 assert_eq "$(st E1)" "구현 중" "r10: 예약 경로의 INTENT.md 는 결정 기록 절만 고쳐도 받은 뒤 바뀜이다(객체 번호로 견준다)"
 assert_contains "$(notes E1)" "받은 뒤 바뀜: implement-plan-1-1.md — src/e1/INTENT.md" "r10: 알림에 그 경로"
 back "$RAT"
+# 설계 없는 흐름(E2) — 산출물은 기록 절을 뺀 본문으로, 블록에 없는 파일은 글 전체로 견준다
+SV="$TM/jobs/E2/survey.md"
+SURVEY="$(printf '# 조사\n\n본문 한 줄\n\n## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|')"
+ROW11="|---|---|---|
+| 넘길 조사 | 이유 | E3 |"
+g checkout -q -b feature/tm-e2 main && approved "흐름 승인" E2 - - 2026-11-20 && put "$SV" "$SURVEY" && put src/e2/note.md "$SURVEY" && step "r11 조사" || fail_step "r11 조사"
+hand_result E2 implement - 1 "산출물: $SV"
+RLINE2="$(cd "$W" && python3 "$JRC" check --roadmap "$RM" --job E2 --result implement-1.md --date 2026-11-22 | grep '^- 결과 받음 · ')"
+decide E2 "$RLINE2" && step "r11 받음 줄" || fail_step "r11 받음 줄"
+RAT2="$(g rev-parse HEAD)"
+assert_eq "$(st E2)" "결과 받음" "r11: 받은 뒤 고침이 없으면 결과 받음(양성 대조)"
+sub "$SV" "|---|---|---|" "$ROW11" && step "r11 미룸 표" || fail_step "r11 미룸 표"
+assert_eq "$(st E2)" "결과 받음" "r11: 산출물의 미룸 표만 고치면 결과 받음 그대로"
+assert_not_contains "$(notes E2)" "받은 뒤 바뀜" "r11: 미룸 표만 고친 산출물은 받은 뒤 바뀜이 아니다"
+sub "$SV" "본문 한 줄" "본문 다른 줄" && step "r12 미룸과 본문" || fail_step "r12 미룸과 본문"
+assert_eq "$(st E2)" "진행 중" "r12: 미룸과 본문을 함께 고친 산출물은 낡는다"
+assert_contains "$(notes E2)" "받은 뒤 바뀜: implement-1.md — $SV" "r12: 알림에 그 경로"
+back "$RAT2"
+sub "$SV" "본문 한 줄" "본문 다른 줄" && step "r13 본문" || fail_step "r13 본문"
+assert_eq "$(st E2)" "진행 중" "r13: 산출물의 본문을 고치면 낡는다"
+back "$RAT2"
+sub src/e2/note.md "|---|---|---|" "$ROW11" && step "r14 블록에 없는 마크다운" || fail_step "r14 블록에 없는 마크다운"
+assert_eq "$(st E2)" "진행 중" "r14: 블록에 적히지 않은 마크다운은 미룸 표만 고쳐도 낡는다"
+assert_contains "$(notes E2)" "받은 뒤 바뀜: implement-1.md — src/e2/note.md" "r14: 알림에 그 경로"
 use_repo "$T0"
 
 # ── 상태 보기는 세션 기록을 읽지 않는다(AC14 아래 문장) · 갈라진 둘째 브랜치 알림(AC16) — 새 레포 ──
@@ -970,5 +1056,46 @@ restat
 assert_contains "$(notes E1)" "feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 상태 보기: 그 블록 notes"
 assert_contains "$( (cd "$W" && python3 "$RS" "$RM") 2>/dev/null)" "정보: feature/tm-e1b 의 줄을 읽지 않았다 — 갈라짐" "AC16 · 상태 보기: 화면의 그 블록 알림 줄"
 T="$T0"   # repo_copy 가 옮긴 T 를 되돌린다 — EXIT trap 이 맨 바깥 임시 폴더를 지우게
+
+# ── 미룬 일을 끝까지 — 원장이 적은 줄을 상태 계산 · 구현 대조 · 끝내기 관문이 읽는다(AC10) — 새 레포 ──
+repo_copy "$T0/s8" new && ok "s8: 팀 레포를 세웠다(${TM})" || { no "s8: 팀 레포를 세우지 못했다 — $(cat "$T/out.txt" "$T/led.txt" 2>/dev/null)"; T="$T0"; finish; exit 1; }
+FC() { local rc; rc="$(led finish-check --roadmap "$RM")"; echo "${rc} · $(sed -n 's/^finish-check: \([A-Z]*\).*/\1/p' "$T/led.txt")"; }   # FC — <rc> · <첫 줄의 낱말>
+HS() { status "$T/s.json" > /dev/null; js "$T/s.json" "sorted((h['item'], h['state'], h['basis']) for h in r['handoffs'])"; }   # HS — 넘김마다 (항목, 상태, 근거)
+MISS="$(printf '## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|')"
+SURVEY8="docs/tv/survey8.md"
+sed "s|^- 산출물: .*|- 산출물: ${SURVEY8}|" "$W/$RM" > "$T/roadmap8" && cp "$T/roadmap8" "$W/$RM" && g add -- "$RM" && g commit -qm "E2 산출물을 과제 폴더 밖에" && push_main || fail_step "s8: 산출물 칸"
+g checkout -q -b feature/tm-e1 main && put "$TM/jobs/E1/design.md" "$(printf '%s\n| 버릴 일 | 이유 | 버림 |\n| 넘길 일 | 이유 | E3 |' "$DESIGN")" && g commit -qm "E1 설계" && push_br feature/tm-e1 || fail_step "s8: E1 설계"
+assert_eq "$(FC)" "1 · OPEN" "s8: 답 없는 버림과 열린 넘김 — finish-check 1"
+assert_eq "$(HS)" "[('넘길 일', '열림', 'E3 대기'), ('버릴 일', '받는 곳 없음', 'E1 INTENT.md 의 결정 기록에 이 항목의 버림 답 줄로 읽히는 줄이 없다')]" "s8: 답하기 전 상태"
+assert_eq "$(led defer-answer --spec "$W/$TM/jobs/E1/design.md" --giver E1 --item "버릴 일" --to 버림 --date 2026-12-23 --choice "버린다")" "0" "s8: defer-answer 가 적는다"
+g add -- "$TM/jobs/E1" && g commit -qm "E1 미룸 답" && push_br feature/tm-e1 || fail_step "s8: E1 미룸 답"
+assert_eq "$(HS)" "[('넘길 일', '열림', 'E3 대기'), ('버릴 일', '버림', 'E1 INTENT.md 의 결정 기록')]" "s8: 적은 답 줄을 상태 계산이 읽는다"
+# 과제 폴더 밖 산출물 — --roadmap 으로 적은 줄을 상태 계산과 구현 대조가 읽는다
+g checkout -q -b feature/tm-e2 main && put "$SURVEY8" "$(printf -- '---\nroadmap: %s\n---\n\n# 조사\n\n## Acceptance Criteria\n\n- AC1: 하나\n\n%s\n| 버릴 조사 | 이유 | 버림 |' "$RM" "$MISS")" && g commit -qm "E2 조사" && push_br feature/tm-e2 || fail_step "s8: E2 조사"
+printf 'AC1: 구현됨 — 하나\n' > "$T/one8.md"
+IMPL8() { (cd "$W" && python3 "$S/check_bundle_coverage.py" --impl "$SURVEY8" "$T/one8.md" --json) > "$T/i.json" 2>/dev/null; js "$T/i.json" "(r['status'], r['no_receiver'], r['receiver_unknown'])"; }
+assert_eq "$(IMPL8)" "(1, ['버릴 조사'], [])" "s8: 답하기 전 산출물의 버림은 받는 곳 없는 미룸"
+DA8() { led defer-answer --spec "$W/$SURVEY8" --item "버릴 조사" --to 버림 --date 2026-12-23 --choice "버린다" "$@"; }   # DA8 <인자…>
+assert_eq "$(DA8 --giver E1 --roadmap "$RM") · $(DA8 --giver E1) · $(g status --porcelain)" "2 · 2 · " "s8: E2 의 산출물에 --giver E1 이면 쓰지 않는다"
+assert_eq "$(led handoff-confirm --spec "$W/$TM/jobs/E3/INTENT.md" --giver E1 --giver-spec "$W/$SURVEY8" --item "버릴 조사" --basis "a.txt") · $(g status --porcelain)" "2 · " "s8: 넘김 확인도 그 산출물이 E1 의 것이 아니면 쓰지 않는다"
+assert_eq "$(DA8 --giver E2) · $(g status --porcelain)" "0 ·  M $TM/jobs/E2/INTENT.md" "s8: --roadmap 이 없으면 문서의 roadmap: 으로 E2 의 INTENT.md 에 적는다"
+g add -- "$TM/jobs/E2" && g commit -qm "E2 미룸 답" && push_br feature/tm-e2 || fail_step "s8: E2 미룸 답"
+assert_contains "$(HS)" "('버릴 조사', '버림', 'E2 INTENT.md 의 결정 기록')" "s8: --roadmap 없이 적은 답 줄을 상태 계산이 읽는다"
+g revert --no-edit HEAD > /dev/null && push_br feature/tm-e2 || fail_step "s8: E2 미룸 답 되돌리기"
+assert_eq "$(led defer-answer --roadmap "$RM" --spec "$W/$SURVEY8" --giver E2 --item "버릴 조사" --to 버림 --date 2026-12-23 --choice "버린다")" "0" "s8: 과제 폴더 밖 산출물의 defer-answer"
+assert_eq "$(g status --porcelain)" " M $TM/jobs/E2/INTENT.md" "s8: 산출물이 아니라 E2 의 INTENT.md 만 바뀐다"
+g add -- "$TM/jobs/E2" && g commit -qm "E2 미룸 답" && push_br feature/tm-e2 || fail_step "s8: E2 미룸 답"
+assert_eq "$(IMPL8)" "(0, [], [])" "s8: 적은 답 줄을 구현 대조가 읽는다"
+assert_contains "$(HS)" "('버릴 조사', '버림', 'E2 INTENT.md 의 결정 기록')" "s8: 과제 폴더 밖 산출물의 답 줄을 상태 계산이 읽는다"
+assert_eq "$(FC)" "1 · OPEN" "s8: 열린 넘김이 남아 finish-check 1"
+# 받는 과제의 확인 줄
+g checkout -q -b feature/tm-e3 main && g merge -q --no-edit feature/tm-e1 || fail_step "s8: E3 브랜치"
+assert_eq "$(led handoff-confirm --spec "$W/$TM/jobs/E3/INTENT.md" --giver E1 --giver-spec "$W/$TM/jobs/E1/design.md" --item "넘길 일" --basis "src/e3/a.txt")" "0" "s8: handoff-confirm 이 적는다"
+g add -- "$TM/jobs/E3" && g commit -qm "E3 넘김 확인" && push_br feature/tm-e3 || fail_step "s8: E3 넘김 확인"
+assert_contains "$(HS)" "('넘길 일', '확인됨', 'E3 INTENT.md 의 결정 기록')" "s8: 적은 확인 줄을 상태 계산이 읽는다"
+assert_eq "$(FC)" "0 · DONE" "s8: 남은 넘김이 없으면 finish-check 0"
+sub "$TM/jobs/E3/INTENT.md" "## 결정 기록" "## 결정 기록 아님" && g add -- "$TM/jobs/E3" && g commit -qm "E3 결정 기록 칸 깨짐" && push_br feature/tm-e3 || fail_step "s8: E3 결정 기록 칸 깨짐"
+assert_eq "$(FC)" "3 · UNKNOWN" "s8: 결정 기록을 읽지 못하면 finish-check 3"
+T="$T0"
 
 finish

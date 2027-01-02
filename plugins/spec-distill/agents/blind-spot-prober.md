@@ -89,7 +89,7 @@ repo_claims:                   # 내부(레포) 주장 — <claims_contract> 계
 
 ## 동작 규칙
 
-1. **read-only**: 어떤 파일도 Write/Edit/MultiEdit/NotebookEdit 하지 않습니다.
+1. **read-only**: 파일을 고치지 않는다 — 레포 파일도, 입력으로 받은 파일도, 편집 도구로도 셸로도.
 2. **인용 필수**: 외부 주장은 `evidence[]` 의 `url` 을 가져야 한다. 항목마다 계약의
    `touches`·`decides` 를 싣는다 — 웹 premortem 도 결정 연결을 댄다. `supports` 는 그 출처가 현재
    방향의 위험을 보이면 `current`, 대안 쪽 사례면 `alternative` 다. web 부재 시 SKILL이

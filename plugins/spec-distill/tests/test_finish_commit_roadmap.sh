@@ -198,6 +198,96 @@ printf '## 2. Budget Consumption\n\n%s\n' "$SKIPL" > "$c/$STEM.audit.md"; kept "
 o="$(runr "$c")"
 assert_eq "$(nhead "$c") $(files_of_head "$c")" "3 $RMFILES" "하나짜리 · 건너뜀 줄: 로드맵 폴더와 상태 파일이 한 커밋에 든다"
 
+# 3e. 새 형식(layout: team) — 생성기가 로드맵 폴더 밖에 까는 공통 문서 셋 가운데 기본 브랜치에 없는 것이 같은 커밋에 든다.
+# 팀 폴더는 생성기(create --layout team)로 만든다. 펜스는 늘 새 셸에서 돌고 생성기의 출력을 받지 않는다 — 만들기와 커밋 사이가 끊긴 것과 같다.
+RMS="${RREL%/*}"
+COMMON="$RMS/HANDBOOK.md $RMS/leader/CLAUDE.md $RMS/worker/CLAUDE.md"
+team_mk() {   # team_mk <클론> → 앞 단계가 커밋한 결과물 셋(분해됨 줄 · 표)과 생성기가 만든 팀 폴더(커밋 전)
+  python3 -B -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import test_roadmap_write_check as F
+stem, dec = sys.argv[2:]
+def put(ext, text):
+    open(stem + ext, "w", encoding="utf-8").write(text)
+put(".md", F.brief().replace("## 7. Next Action\n\n", "## 7. Next Action\n\n" + dec + "\n\n"))
+put(".audit.md", F.AUDIT)
+rows = [F.HEAD + " 지시 원문 범위 |", F.SEP + "---|", F.P1 + " 없음 |", F.E1 + " 2–4 |", F.E2 + " 5–5 |"]
+put(".state.md", "---\ntype: context-state\nseed: 없음\n---\n\n## 분해안\n\n" + "\n".join(rows) + "\n")' "$SD/tests" "$1/$STEM" "$DEC" || return 1
+  git -C "$1" add -- "$STEM.md" "$STEM.audit.md" "$STEM.state.md" && git -C "$1" commit -q -m context || return 1
+  ( cd "$1" && python3 "$SD/scripts/roadmap_write.py" create --layout team --brief "$STEM.md" --audit "$STEM.audit.md" --plan-table "$STEM.state.md" \
+      --out "$RREL" --title "팀" --date 2026-10-15 --approval "승인" ) > "$T/team.out" 2>&1 || { cat "$T/team.out" >&2; return 1; }
+}
+in_head() { local r; for r in $2; do git -C "$1" show --name-only --pretty=format: HEAD | grep -qxF -- "$r" && printf '%s ' "$r"; done; }   # in_head <클론> <경로들> → 그 가운데 끝 커밋에 든 것
+c="$(mk team)"; team_mk "$c" || no "픽스처 team"
+o="$(runr "$c")"
+assert_contains "$o" "[spec-distill] 로드맵 폴더 · 상태 파일을 커밋했다 — " "새 형식: 커밋 펜스를 지난다"
+assert_eq "$(in_head "$c" "$COMMON $RREL/roadmap.md $STEM.state.md")" "$COMMON $RREL/roadmap.md $STEM.state.md " "새 형식: 공통 문서 셋 · 로드맵 · 상태 파일이 한 커밋에 든다"
+assert_eq "$(git -C "$c" status --porcelain --untracked-files=all)" "" "새 형식: 생성기가 만든 파일이 커밋 밖에 남지 않는다"
+n="$(nhead "$c")"; o="$(runr "$c")"
+assert_eq "$(nhead "$c")" "$n" "새 형식 · 다시 돌림: 새 커밋이 생기지 않는다"
+assert_contains "$o" "로드맵 폴더 · 상태 파일은 이미 커밋돼 있다" "새 형식 · 다시 돌림: 이미 커밋돼 있다는 줄을 낸다"
+# 이 브랜치가 커밋했고 기본 브랜치에는 아직 없는 공통 문서를 고쳤으면 그 파일만 새로 커밋한다
+printf '고침\n' >> "$c/$RMS/leader/CLAUDE.md"; o="$(runr "$c")"
+assert_eq "$(files_of_head "$c")" "$RMS/leader/CLAUDE.md " "새 형식 · 커밋한 공통 문서를 고침: 이미 커밋돼 있다로 끝내지 않고 그 파일을 커밋한다"
+# 로드맵 폴더 · 상태 파일만 앞서 커밋됐으면 남은 셋을 커밋한다(「이미 커밋돼 있다」 로 끝내지 않는다)
+c="$(mk team-rest)"; team_mk "$c" || no "픽스처 team-rest"
+git -C "$c" add -- "$RREL" "$STEM.state.md"; git -C "$c" commit -q -m roadmap
+o="$(runr "$c")"
+assert_eq "$(files_of_head "$c")" "$COMMON " "새 형식 · 로드맵 폴더만 커밋돼 있음: 남은 공통 문서 셋을 커밋한다"
+# git 이 무시하는 공통 문서는 커밋된 것이 아니다 — 「이미 커밋돼 있다」 를 내지 않는다
+c="$(mk team-ign)"; team_mk "$c" || no "픽스처 team-ign"; printf 'HANDBOOK.md\n' >> "$c/.git/info/exclude"
+git -C "$c" add -- "$RMS" "$STEM.state.md"; git -C "$c" commit -q -m roadmap
+o="$(runr "$c")"
+assert_not_contains "$o" "이미 커밋돼 있다" "새 형식 · 무시된 HANDBOOK.md: 이미 커밋됐다고 하지 않는다"
+assert_contains "$o" "[spec-distill] 커밋하지 않았다 — 커밋이 실패했다" "새 형식 · 무시된 HANDBOOK.md: 커밋하지 못한 것을 말한다"
+# 셋 가운데 하나가 기본 브랜치에 있고 사용자가 고쳐 뒀다 — 없는 둘만 든다
+c="$(mk team-some)"; git -C "$c" switch -q main; mkdir -p "$c/$RMS/worker"; printf '# 우리 일꾼 문서\n' > "$c/$RMS/worker/CLAUDE.md"
+git -C "$c" add -- "$RMS"; git -C "$c" commit -q -m worker; git -C "$c" push -q origin main 2>/dev/null; git -C "$c" switch -q feature/x; git -C "$c" merge -q --ff-only main
+team_mk "$c" || no "픽스처 team-some"; printf '고치는 중\n' >> "$c/$RMS/worker/CLAUDE.md"
+o="$(runr "$c")"
+assert_eq "$(in_head "$c" "$COMMON")" "$RMS/HANDBOOK.md $RMS/leader/CLAUDE.md " "새 형식 · worker 문서는 기본 브랜치에 있음: 없는 둘만 커밋한다"
+assert_eq "$(git -C "$c" status --porcelain)" " M $RMS/worker/CLAUDE.md" "새 형식 · worker 문서는 기본 브랜치에 있음: 사용자가 고친 것은 커밋도 stage 도 하지 않는다"
+# 이 브랜치가 기본 브랜치보다 뒤처졌다 — 기본 브랜치에만 있는 HANDBOOK.md 를 생성기가 이 브랜치에 새로 깐다. 커밋하지 않고 그 파일을 알린다
+c="$(mk team-behind)"; git -C "$c" switch -q main; mkdir -p "$c/$RMS"; printf '# 규칙\n' > "$c/$RMS/HANDBOOK.md"
+git -C "$c" add -- "$RMS"; git -C "$c" commit -q -m handbook; git -C "$c" push -q origin main 2>/dev/null; git -C "$c" switch -q feature/x
+team_mk "$c" || no "픽스처 team-behind"
+o="$(runr "$c")"
+assert_eq "$(in_head "$c" "$COMMON")" "$RMS/leader/CLAUDE.md $RMS/worker/CLAUDE.md " "새 형식 · 뒤처진 브랜치: 기본 브랜치에 있는 HANDBOOK.md 는 커밋하지 않는다"
+assert_contains "$o" "$RMS/HANDBOOK.md 는 refs/remotes/origin/main 에 이미 있어" "새 형식 · 뒤처진 브랜치: 커밋하지 않은 채 남는 파일을 알린다"
+# 생성기가 만든 파일이 모자라거나 git 이 무시한다 — 빠진 채 커밋하고 성공이라 하지 않는다
+c="$(mk team-gone)"; team_mk "$c" || no "픽스처 team-gone"; rm -- "$c/$RMS/HANDBOOK.md"
+n="$(nhead "$c")"; o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "새 형식 · HANDBOOK.md 가 사라짐: 커밋도 stage 도 하지 않는다"
+assert_contains "$o" "공통 문서가 작업 트리에도 refs/remotes/origin/main 에도 없다 — $RMS/HANDBOOK.md" "새 형식 · HANDBOOK.md 가 사라짐: 그 파일을 말한다"
+c="$(mk team-res)"; team_mk "$c" || no "픽스처 team-res"; printf 'results/\n' >> "$c/.git/info/exclude"
+n="$(nhead "$c")"; o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "새 형식 · 무시된 results/: 커밋도 stage 도 하지 않는다"
+assert_contains "$o" "커밋에 들지 않는 파일이 있다 — $RREL/jobs/E1/results/.gitkeep" "새 형식 · 무시된 results/: 빠질 파일을 말한다"
+# 거절 — 기본 브랜치 위 · 공통 문서가 링크 · 모르는 형식
+c="$(mk team-main)"; git -C "$c" switch -q main; team_mk "$c" || no "픽스처 team-main"
+n="$(nhead "$c")"; o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "새 형식 · 기본 브랜치 위: 커밋도 stage 도 하지 않는다"
+for r in $COMMON; do assert_contains "$(printf '%s\n' "$o" | grep '커밋하지 않았다')" "$r" "새 형식 · 기본 브랜치 위: 손 목록에 ${r##*roadmaps/} 가 있다"; done
+c="$(mk team-link)"; team_mk "$c" || no "픽스처 team-link"; mv "$c/$RMS/HANDBOOK.md" "$T/outside-hb.md"; ln -s "$T/outside-hb.md" "$c/$RMS/HANDBOOK.md"
+n="$(nhead "$c")"; o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "보안: 새 형식의 공통 문서가 링크면 커밋도 stage 도 하지 않는다"
+assert_contains "$o" "링크를 거치는" "보안: 새 형식의 공통 문서가 링크면 그 사유를 보인다"
+c="$(mk team-odd)"; roadmap "$c"; brief7 "$c" "$DEC"; printf -- '---\ntype: roadmap\nlayout: nope\n---\n' > "$c/$RREL/roadmap.md"
+o="$(runr "$c")"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "1 " "모르는 형식: 커밋도 stage 도 하지 않는다"
+assert_contains "$o" "layout: nope" "모르는 형식: common-docs 의 까닭을 보인다"
+assert_contains "$o" "[spec-distill] 커밋하지 않았다 — " "모르는 형식: 커밋하지 않았다는 줄을 낸다"
+# common_docs 에 펜스가 모르는 경로가 늘면 빠뜨린 채 커밋하지 않고 멈춘다
+mkdir -p "$T/more"; cp -RL "$SD/." "$T/more/"
+printf '\n\n_docs = common_docs\ndef common_docs(roadmaps_dir):\n    return _docs(roadmaps_dir) + (roadmaps_dir.rstrip("/") + "/NEW.md",)\n' >> "$T/more/scripts/team_layout.py"
+c="$(mk team-more)"; team_mk "$c" || no "픽스처 team-more"; printf '# 새 공통 문서\n' > "$c/$RMS/NEW.md"
+n="$(nhead "$c")"; o="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$T/more" bash -c "${rcf//"$RPH"/$c/$STEM.md}" 2>&1 )"
+assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "모르는 공통 문서: 커밋도 stage 도 하지 않는다"
+assert_contains "$(printf '%s\n' "$o" | grep '커밋하지 않았다')" "$RMS/NEW.md" "모르는 공통 문서: 그 경로를 보인다"
+# 옛 형식의 짝 — 로드맵 폴더 옆에 손으로 둔 HANDBOOK.md 는 커밋되지 않는다
+c="$(mk old-hb)"; roadmap "$c"; brief7 "$c" "$DEC"; kept "$c"; printf '# 손으로 둔 문서\n' > "$c/$RMS/HANDBOOK.md"
+o="$(runr "$c")"
+assert_eq "$(files_of_head "$c")" "$RMFILES" "옛 형식 · 옆의 HANDBOOK.md: 로드맵 폴더와 상태 파일만 커밋한다"
+assert_eq "$(git -C "$c" status --porcelain)" "?? $RMS/HANDBOOK.md" "옛 형식 · 옆의 HANDBOOK.md: 추적되지 않은 채 남는다"
+
 # 4. 거부 — 커밋 · stage 0, 사유 한 줄에 경로들
 refused() {   # refused <클론> <출력> <라벨> <사유 조각>
   assert_eq "$(nhead "$1")" "1" "$3: 커밋하지 않는다"
@@ -487,7 +577,7 @@ PY
 TBL='## 분해안
 
 | 번호 | 이름 |'
-s="${rf//'<승인된 새 표 — `## 분해안` 머리와 열한 칸 표>'/$TBL}"
+s="${rf//'<승인된 새 표 — `## 분해안` 머리와, 2 의 지금 표와 칸이 같은 표>'/$TBL}"
 mkdir -p "$T/rtmp"
 rc=0; o="$(cd "$T" && TMPDIR="$T/rtmp" STUB_OUT="$T/stub.out" CLAUDE_PLUGIN_ROOT="$STUB" bash -c "$s" 2>&1)" || rc=$?
 assert_eq "$rc" "3" "재분해: 생성기의 rc 를 그대로 넘긴다"
@@ -516,7 +606,7 @@ PY
 red_fill() {   # red_fill <사용자 말> <사유> <경로 머리> → 표 · 사용자 말 · 사유 · 세 경로 자리를 채운 적용 펜스
   printf '%s' "$rf" | python3 -I -c 'import sys
 t = sys.stdin.read()
-for k, v in (("<승인된 새 표 — `## 분해안` 머리와 열한 칸 표>", sys.argv[1]), ("<사용자 말 그대로>", sys.argv[2]), ("<사유 한 줄>", sys.argv[3]),
+for k, v in (("<승인된 새 표 — `## 분해안` 머리와, 2 의 지금 표와 칸이 같은 표>", sys.argv[1]), ("<사용자 말 그대로>", sys.argv[2]), ("<사유 한 줄>", sys.argv[3]),
              ("<로드맵 경로>", sys.argv[4] + "/roadmap.md"), ("<원본 brief>", sys.argv[4] + "/b.md"), ("<원본 audit>", sys.argv[4] + "/b.audit.md")):
     if k not in t:
         sys.exit("자리표 없음: " + k)

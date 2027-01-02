@@ -107,6 +107,10 @@ starts "$(line '다음 걸음')" "머지 — 누가 사람" "w7: 다음 걸음�
 assert_eq "$(line '보낼 인자')" "없음 — 머지" "w7: 다음 걸음이 머지면 없음과 그 걸음 이름"
 
 TIP1="$(g rev-parse feature/tm-e1)"
+g rm -q -- "$E1/results/implement-plan-1-1.md" && put "$E1/results/implement-plan-1-1.md/x.txt" "폴더인 결과 파일" && g commit -qm "결과 파일 자리가 폴더" && push_br feature/tm-e1
+assert_eq "$(wn --job E3)" "3" "w7b: 받음 줄이 가리키는 결과 파일 자리가 폴더면 다른 블록의 걸음 보기도 3"
+assert_contains "$(cat "$T/w.err")" "파일이 아닌 경로다(블롭이 아니다): $E1/results/implement-plan-1-1.md" "w7b: 그 사유"
+g reset -q --hard "$TIP1" && g push -q -f origin feature/tm-e1 && g fetch -q origin
 assert_eq "$(led add --roadmap "$RM" --session "$SID" --section PR --cells "feature/tm-e1 · #1 · 열림 · 2026-11-20T00:00:00Z · ${TIP1} · 아니오 · main · - · ${SID}")" "0" \
   "w8: 준비 — PR 캐시에 열림 줄 $(cat "$T/led.txt")"
 assert_eq "$(wn --job E1)" "0" "w8: 0"
@@ -173,6 +177,8 @@ assert_eq "$(rcheck --job E2 --result implement-1.md)" "0" "w12d: 준비 — 결
 assert_eq "$(led record --spec "$TM/jobs/E2/INTENT.md" --line "$(grep '^- 결과 받음 · ' "$T/c.txt")")" "0" "w12d: 준비 — 받음 줄을 적었다"
 g add -- "$TM/jobs/E2/INTENT.md" && g commit -qm "받음 줄 — E2" && push_br feature/tm-e2
 assert_eq "$(wn --job E2) · $(line '지금 걸음') · $(line '다음 걸음')" "0 · 결과 확인 · 없음" "w12d: 결과 받음 — 결과 확인 → 없음"
+put "$TM/jobs/E2/survey.md" "$(printf '조사 표\n\n## 미룸\n\n| 항목 | 이유 | 받는 곳 |\n|---|---|---|\n| 넘길 조사 | 이유 | E3 |')" && g commit -qm "E2 산출물의 미룸 표" && push_br feature/tm-e2 || no "w12e: 준비 — 미룸 표"
+assert_eq "$(wn --job E2) · $(line '지금 걸음') · $(line '다음 걸음')" "0 · 결과 확인 · 없음" "w12e: 받은 뒤 산출물의 미룸 표만 고쳐도 결과 확인 → 없음"
 
 g checkout -q main
 python3 -c 'import sys; p=sys.argv[1]; s=open(p, encoding="utf-8", newline="").read(); old="- 브랜치: feature/tm-e2\n"; assert s.count(old) == 1; open(p, "w", encoding="utf-8", newline="").write(s.replace(old, "- 브랜치: feature/tm-e2, feature/tm-e2b\n"))' "$W/$RM" \

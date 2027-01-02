@@ -114,7 +114,7 @@ repo_claims:
 
 ## 동작 규칙
 
-1. **read-only**: 어떤 파일도 Write/Edit/MultiEdit/NotebookEdit 하지 않습니다.
+1. **read-only**: 파일을 고치지 않는다 — 레포 파일도, 입력으로 받은 파일도, 편집 도구로도 셸로도.
 2. **인용 필수**: 모든 외부 주장은 `evidence[].url` 을 가져야 합니다. URL 없는 주장은 출력하지
    마십시오.
 3. **verbatim 계약**: 출력 전체를 context-build 가 **그대로**(약화·편집 없이) audit 에

@@ -149,7 +149,12 @@ assert_line "$(external_prompt)" 'When this change claims to fix a problem, also
   "SKILL 외부 리뷰어 프롬프트가 남은 실패를 보고하게 한다"
 assert_line "$(external_prompt)" 'Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.' \
   "SKILL 외부 리뷰어 프롬프트가 다시 만든 것을 보고하게 한다"
+assert_line "$(external_prompt)" 'Report findings only. Do not edit any file — not the review target, not the files you were given, not with edit tools, not through the shell.' \
+  "SKILL 외부 리뷰어 프롬프트가 지적만 내고 파일을 고치지 말라고 한다"
+assert_line "$(external_prompt)" 'Before running the reviewed repository'"'"'s tests, builds, or scripts, or any repro code, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`: if it is exactly `1`, or you cannot read it, do not run them.' \
+  "SKILL 외부 리뷰어 프롬프트가 실행 끄기 스위치를 보게 한다"
+assert_contains "$(cat "$SK")" '이 세션에서 쓸 수 있는, 파일을 고치지 않고 지적만 내는 다른 리뷰 agent 를' "더하는 리뷰어는 파일을 고치지 않고 지적만 낸다"
 assert_contains "$(cat "$PERSONA")" 'do not re-apply your own exclusion' "filtered_diff: 제외 정의를 다시 갖지 않는다"
 
-assert_file_grep "$PERSONA" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
+assert_file_grep "$PERSONA" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, or you cannot read it, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish
