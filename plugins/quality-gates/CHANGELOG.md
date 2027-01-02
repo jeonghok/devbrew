@@ -8,6 +8,7 @@
 ### Changed
 - **리뷰어 agent 넷이 메인 세션과 같은 도구를 쓴다** — `security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial` 에서 `tools:` 줄을 지웠다. 전에는 읽기 도구 셋만 있어 웹을 찾거나 명령을 돌리지 못했다. 고치지 않는 것과 레포 내용 · 비밀값을 밖으로 보내지 않는 것은 이제 도구가 아니라 agent 의 글이 지킨다.
 - **`DEVBREW_QUALITY_GATES_DISABLE_WEB=1` 이 이 플러그인 agent 넷의 웹도 끈다** — 전에는 agent 에 웹이 없어 codex 의 웹 검색만 껐다. agent 가 스스로 변수를 본다.
+- **`security-reviewer` 가 바뀐 의존성의 알려진 취약점을 웹에서 확인한다** — 확인한 취약점은 URL 과 함께 적고, 닿는 코드가 있으면 막는 지적이 될 수 있다. 전에는 새로 더하거나 올린 의존성을 사실로만 보고했다. 취약한 판인지 짐작하지 않는 것은 그대로다. 검색어에는 공개된 패키지 이름과 판만 싣는다.
 - `security-reviewer` 의 글을 줄였다 — 일반 취약점의 설명을 이름만 남기고, 되풀이하던 `Forbidden` 절과 역할 소개를 뺐다. 실제로 놓친 뒤에 더한 규칙과 심각도 기준은 그대로다.
 
 ## [19.23.4] — 2026-12-29
