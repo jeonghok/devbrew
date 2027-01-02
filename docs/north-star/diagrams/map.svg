@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg width="960" height="616" data-devbrew-source="a889b03d1eab43d7" viewBox="0 0 960 616" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="map-title map-desc" id="map-root">
+<svg width="960" height="616" data-devbrew-source="3043d6c7139e3154" viewBox="0 0 960 616" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="map-title map-desc" id="map-root">
 <title id="map-title">devbrew 의 구조</title>
 <desc id="map-desc">플러그인 넷과 공유 정본, 개발 도구가 서로 무엇을 맡기고 가져다 쓰는지 보인다.</desc>
 <defs>

@@ -31,7 +31,7 @@ flowchart TB
 
 - **spec-distill** · spec_distill · 있음 · Python, Bash, JavaScript · plugins/spec-distill/ — 흐릿한 요청을 brief 와 설계로 다듬고, 로드맵의 에픽을 머지까지 지휘한다. 현황 화면 Lookout(herdr/lookout/)도 여기에 있다
 - **quality-gates** · quality_gates · 있음 · Python, Bash · plugins/quality-gates/ — 바뀐 코드를 리뷰하고 영향받는 테스트를 돌려 판정 하나를 낸다. 문서 비평도 한다
-- **cloud-build** · cloud_build · 있음 · — · plugins/cloud-build/ — 전체 테스트를 클라우드 Claude 세션에 맡기고 실패와 건너뜀을 받아 온다. 스크립트 없이 skill 글 하나로 돈다
+- **cloud-build** · cloud_build · 있음 · — · plugins/cloud-build/ — 테스트를 전체든 일부든 클라우드 Claude 세션에 맡기고 실패와 건너뜀을 받아 온다. 스크립트 없이 skill 글 하나로 돈다
 - **north-star** · north_star · 있음 · Python · plugins/north-star/ — 프로젝트의 지도를 그리고, 바꾸기 전에 물을 결정을 규칙 파일로 남긴다
 - **공유 정본** · shared · 있음 · Python, Bash · shared/ — 여러 플러그인이 싣는 파일의 정본(문서 리뷰 엔진, codex 리뷰, 레포 설정, 차등 테스트 등)과 플러그인에 걸친 테스트
 - **개발 도구** · tools · 있음 · Python, Bash · tools/ — 이 레포를 개발할 때만 쓴다. 전체 테스트, 판 올림과 머지, 플러그인 평가, 압축 확인, 처분 검사기, 클라우드 환경
