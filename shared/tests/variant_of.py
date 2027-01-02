@@ -5,8 +5,7 @@
 함께 설 때만 성립한다:
   ① frontmatter — 최상위 키 집합이 같고, `name`·`description`·`tools` 밖의 키는 값 블록(키 줄 +
      이어지는 들여쓴·빈 줄 **전부**)이 줄 단위로 같다. 컬럼-0 주석 줄(`# copy-of:`·`# variant-of:`)은
-     비교에서 뺀다. `tools` 는 자유 키다 — 관계는 도구 표면을 판정하지 않는다(웹 사본의 도구 집합은
-     test_docreview_agents.sh 와 test_brief_agents.sh 가 doc-critic 에서 도출한 집합 등식으로 잰다).
+     비교에서 뺀다. `tools` 는 자유 키다 — 관계는 도구 표면을 판정하지 않는다.
   ② 본문(frontmatter 닫힘 뒤) — V 는 B 에 연속한 한 덩어리를 끼워 넣은 것뿐이다. B 의 어느 줄도
      바뀌거나 빠지지 않고, 끼운 덩어리에는 빈 줄이 아닌 줄이 있다.
 

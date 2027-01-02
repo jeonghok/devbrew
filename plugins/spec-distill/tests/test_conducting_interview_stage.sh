@@ -606,7 +606,7 @@ done
 assert_not_contains "$EF_PARA" '바깥의 성숙한 것' "있는 것 먼저: 옛 「성숙한 것」 없음(양성 짝: 위 대상 단언)"
 
 # 제거 (G7·AC1·AC14) — 존재 검사가 아니라 부재 검사이므로 CI_ALL 전체
-# `general-purpose` 는 도구 제한이 없는 agent 다 — 이 skill 의 글이 그것을 부르게 하지 않는다.
+# 이 skill 의 글이 `general-purpose` 를 부르게 하지 않는다 — 역할 글과 입력 칸이 없는 agent 다.
 grep -qF -- 'general-purpose' "${CI_ALL[@]}" && no "G7: «general-purpose» 잔존" || ok "G7: «general-purpose» 제거됨"
 # `4-block`·`막힌 결정` 은 **라운드 규약**의 어휘로서 제거됐다(지금 라운드 규약은 «지금 이해 · 다음 결정 · 질문 하나»).
 # 부재는 «전 코퍼스»가 아니라 «steelman.md 를 뺀 전 코퍼스»에서 요구한다. **R3 steelman 게이트**

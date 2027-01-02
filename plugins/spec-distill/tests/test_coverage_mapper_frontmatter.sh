@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# AC7 — coverage-mapper 도구 표면 회귀 락 + Output 스키마 존재 (predecessor 에이전트 승계).
-#
-# ⚠️ tools 목록은 census 가 아니라 **문서화된 계약 + 보수적 최소**다(이전 tunneling-detector 에이전트 승계).
+# AC7 — coverage-mapper frontmatter + Output 스키마 존재 (predecessor 에이전트 승계).
 set -u -o pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 AGENT="$REPO_ROOT/plugins/spec-distill/agents/coverage-mapper.md"
@@ -19,14 +17,6 @@ grep -qE "$MODEL_KEY" <<<"$FM" \
 
 grep -qE '^name: coverage-mapper$' <<<"$FM" \
   && ok "name: coverage-mapper (재명명)" || no "name이 coverage-mapper 아님"
-
-grep -qE '^tools: Read, Grep, Glob, WebSearch, WebFetch$' <<<"$FM" \
-  && ok "tools: Read, Grep, Glob, WebSearch, WebFetch (조사 도구 결핍 해소)" \
-  || no "tools: 가 조사 도구 결핍 해소 목록과 다름"
-
-grep -qE '^(allowedTools|disallowedTools):' <<<"$FM" \
-  && no "죽은 allowedTools / denylist 잔존" \
-  || ok "allowedTools · disallowedTools 없음"
 
 # AC7: 재목적화 Output 스키마 키 (advisory 제안자)
 grep -q 'derived_dimensions' "$AGENT" \

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # test_code_recritic_frontmatter.sh — AC10 · V4: code-recritic 의 frontmatter 와 출력 계약.
 #
-# 재비판자는 판정 각도의 주 판정자다. 쓰기 도구를 가지면 Law 2 위반이고, model 키를 다시 달면 R2a 결정
+# 재비판자는 판정 각도의 주 판정자다. model 키를 다시 달면 R2a 결정
 # (세션 모델을 따른다) 위반이며, 출력 블록 이름이 합성기의 BLOCK 과 다르면 모든 응답이 「판정자 사망」으로 읽힌다.
-# frontmatter 가 YAML 로 파싱되지 않으면 런타임은 전 도구로 싣는다 — 그래서 tools · model 을
-# 줄 grep 과 YAML 파서 양쪽에서 잰다.
+# model 은 줄 grep 과 YAML 파서 양쪽에서 잰다.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -17,20 +16,16 @@ fm="$(awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$A")"
 MODEL_KEY="^[\"']?model[\"']?[[:space:]]*:"
 assert_grep "$fm" '^name: code-recritic$' "name"
 assert_eq "$(printf '%s\n' "$fm" | grep -cE "$MODEL_KEY")" "0" "model 키가 없다 (모델은 띄울 때 등급 모듈의 값을 싣는다 — 정의에 박지 않는다)"
-assert_grep "$fm" '^tools: Read, Grep, Glob$' "tools: Read, Grep, Glob (Law 2 — 쓰기·실행·웹 없음)"
-assert_not_grep "$fm" '^(allowedTools|disallowedTools):' "allowlist 하나로만 막는다"
 
-# YAML 파서가 보는 값 — 줄 grep 이 맞아도 파싱이 깨지면 런타임은 전 도구로 싣는다.
+# YAML 파서가 보는 값.
 parsed="$(python3 -c '
 import sys, yaml
 t = open(sys.argv[1], encoding="utf-8").read()
 assert t.startswith("---\n")
 fm = yaml.safe_load(t[4:t.find("\n---\n", 4)])
 assert isinstance(fm, dict)
-print("tools=%s" % fm.get("tools"))
 print("model=%s" % fm.get("model"))
 print("slots=%s" % " ".join(s["tag"] for s in fm["input_slots"]))' "$A" 2>&1)"
-assert_grep "$parsed" '^tools=Read, Grep, Glob$' "YAML 파싱 — tools 값이 정확히 Read, Grep, Glob"
 assert_grep "$parsed" '^model=None$' "YAML 파싱 — model 키가 없다"
 assert_grep "$parsed" '^slots=project_dir scope_file findings_file diff_file intent_file profile$' "입력 슬롯 여섯 — 출처·이력 슬롯이 없다"
 
@@ -92,4 +87,5 @@ assert_eq "$lower_block" \
   lower 는 confirm 으로 처리되고 그 사실이 계수된다. lower 의 `evidence` 는 사용자에게 보고서 「낮춘 지적」 절로 그대로 보이고 사용자가 되올릴지 고른다 — 무엇을 왜 낮췄는지 인용과 함께 쓴다. 문제를 고친다는 변경에서, 같은 원인으로 아직 실패하는 입력이나 경로를 댄 finding 은 낮추지 않는다.' \
   "본문: lower 불릿 전체가 그대로다"
 
+assert_file_grep "$A" 'DEVBREW_QUALITY_GATES_DISABLE_WEB.*(MCP tools|웹을 쓰지 않는다.*MCP)' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish
