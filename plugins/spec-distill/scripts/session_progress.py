@@ -7,26 +7,31 @@ from __future__ import annotations
 import errno
 import os
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from interview_state import unsafe_name  # noqa: E402
 from legacy_names import CONTEXT_STATE, kind_matches, state_suffixes  # noqa: E402
 from state_path import (  # noqa: E402
-    SESSION_PATTERN, frontmatter_scalars, inside_root, intent_dirs, state_root, worktree_root,
+    SESSION_PATTERN, context_finished, frontmatter_scalars, git_places, inside_root, intent_dirs, state_root_for_common,
 )
 
 CONTEXT = "컨텍스트 쌓기"
 REVIEW = "문서 리뷰"
 CONDUCT = "로드맵 지휘"
-# 아래 이름의 정본은 `ledger_marker` · `docreview_state` · `conductor_state` · `repo_defaults` 다. PyYAML 과 큰 모듈을
-# 압축 때마다 읽지 않으려고 글자로 적는다 — 정본과 같은지는 `test_names_match_sources` 가 본다.
+# 아래 이름의 정본은 `ledger_marker` · `docreview_state` · `conductor_state` · `repo_defaults` 다. 그 가운데 `docreview_state` 와
+# `conductor_state` 는 크고 무거워 압축 때마다 읽지 않는다. 그래서 글자로 적고, 정본과 같은지는 `test_names_match_sources` 가 본다.
 REVIEW_DIR = ".docreview"
 REVIEW_MARKER = "reviewing-by"
 REVIEW_LEDGER = "docreview-state.md"
 CONDUCT_DIR = "conductor"
 CONDUCT_MARKER = "conducting-by"
 CONDUCT_MACHINE = "machine.md"
+# git 을 기다리는 초 — 레포 자리를 묻는 첫 부름과, 거기에 레포 설정 읽기까지 더한 전체. 훅의 제한 시간(hooks.json)보다 짧게
+# 둔다.
+GIT_FIRST = 5
+GIT_ALL = 8
 
 
 def _names(folder: Path) -> list[str]:
@@ -57,17 +62,17 @@ def _marker_session(marker: Path) -> str | None:
 
 
 def _context_builds(folder: Path, top: Path, session: str) -> list[Path]:
-    """의도 폴더 하나에서 짝 brief(`<줄기>.md`)가 없는 이 세션의 상태 파일."""
-    names = set(_names(folder))
+    """의도 폴더 하나에서 이 세션의 끝나지 않은 상태 파일."""
     found = []
-    for name in names:
-        if not name.endswith(state_suffixes()) or name[:-len(".state.md")] + ".md" in names:
+    for name in _names(folder):
+        if not name.endswith(state_suffixes()):
             continue
         path = folder / name
         if not _reportable(path, top):
             continue
         head = frontmatter_scalars(path) or {}
-        if head.get("session_id") == session and kind_matches(head.get("type"), CONTEXT_STATE):
+        if head.get("session_id") == session and kind_matches(head.get("type"), CONTEXT_STATE) \
+                and not context_finished(path):
             found.append(path)
     return found
 
@@ -91,6 +96,24 @@ def _has_dot_git(cwd: str) -> bool:
     return any(os.path.lexists(str(d / ".git")) for d in (here, *here.parents))
 
 
+def _in_git_dir(cwd: str) -> bool:
+    """cwd 가 git 디렉토리의 꼴(`HEAD` · `objects` · `refs`)인 폴더 안이거나 `GIT_DIR` 이 있는가 — `.git` 이 보이지 않는 저장소다."""
+    here = Path(os.path.realpath(cwd))
+    return bool(os.environ.get("GIT_DIR")) or any(
+        (d / "HEAD").is_file() and (d / "objects").is_dir() and (d / "refs").is_dir() for d in (here, *here.parents))
+
+
+def _settings_git(top: Path, until: float):
+    """레포 설정을 읽을 때 git 을 부르는 함수. `until`(monotonic)을 넘기지 않고, git 이 실패한 것을 기본 브랜치가 없는 것과 가른다."""
+    def run(*args):
+        import repo_defaults as rd
+        rc, out = rd._git(str(top), *args, timeout=max(until - time.monotonic(), 0.01))
+        if args[0] == "rev-parse" and rc not in (0, 1):   # 기본 브랜치가 없으면 1 이다
+            raise rd.SettingsError("unreadable", "repo", "기본 브랜치를 확인하지 못했다(git rev-parse 종료 코드 {0})".format(rc))
+        return rc, out
+    return run
+
+
 def find_unfinished(cwd: str, session: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """(알릴 것 [(종류 이름, 절대경로)], 확인하지 못한 자리 [(종류 이름, 이유)]) — 저마다 정렬한다."""
     found, unread = [], []
@@ -101,10 +124,13 @@ def find_unfinished(cwd: str, session: str) -> tuple[list[tuple[str, str]], list
         except OSError as exc:
             unread.append((label, errno.errorcode.get(exc.errno, type(exc).__name__)))
 
-    top, is_git = worktree_root(cwd)
-    if not is_git and _has_dot_git(cwd):   # top 이 레포 자리가 아니다. 멈춘 git 일 수 있어 더 부르지 않는다
+    until = time.monotonic() + GIT_ALL
+    said, common, kind, _why = git_places(cwd, timeout=GIT_FIRST)
+    is_git, silent = kind == "ok", kind == "unknown" and common is None
+    if not is_git and (_has_dot_git(cwd) or silent and _in_git_dir(cwd)):   # 레포 자리를 모른다. 멈춘 git 일 수 있어 더 부르지 않는다
         return [], [(label, "git 으로 레포 자리를 찾지 못했다") for label in sorted((CONTEXT, REVIEW, CONDUCT))]
-    new, old, why = intent_dirs(top, is_git)
+    top = Path(said) if is_git else Path(cwd).resolve()
+    new, old, why = intent_dirs(top, is_git, _settings_git(top, until))
     if why:   # 사유 글에는 레포 안 이름이 들 수 있어 옮기지 않는다
         unread.append((CONTEXT, "레포 설정을 읽지 못했다"))
     folders = [d for d in (new, old) if d is not None and inside_root(d, top) is None]
@@ -112,7 +138,7 @@ def find_unfinished(cwd: str, session: str) -> tuple[list[tuple[str, str]], list
         folders.pop()
     for folder in folders:
         search(CONTEXT, _context_builds, folder, top)
-    root = state_root(cwd)
+    root = state_root_for_common(common) if common else Path(cwd) / ".claude" / "spec-distill"
     if inside_root(root, root.parent.parent) is None:
         search(REVIEW, _marked, root, REVIEW_DIR, REVIEW_MARKER, REVIEW_LEDGER)
         search(CONDUCT, _marked, root, CONDUCT_DIR, CONDUCT_MARKER, CONDUCT_MACHINE)

@@ -250,6 +250,47 @@ def git_tree(cwd: str | os.PathLike | None = None, timeout: float | None = 5) ->
     return None, "unknown", _one_line(err) or "git rc {0}, 출력 없음".format(cp.returncode)
 
 
+def _split_places(said: str, cwd: str) -> tuple[str, str] | None:
+    """`git_places` 가 받은 두 줄 → (공용 폴더, 작업 트리 루트). 폴더 이름에도 개행이 들 수 있어, 가를 자리가 여럿이면
+    둘 다 실제로 있는 폴더가 되는 자리를 쓴다. 그런 자리가 하나가 아니면 None."""
+    cuts = [i for i, ch in enumerate(said) if ch == "\n"]
+    pairs = [(said[:i], said[i + 1:]) for i in cuts]
+    if len(pairs) > 1:
+        pairs = [(common, top) for common, top in pairs
+                 if os.path.isabs(top) and os.path.isdir(top) and os.path.isdir(os.path.join(cwd, common))]
+    return pairs[0] if len(pairs) == 1 and all(pairs[0]) else None
+
+
+def git_places(cwd: str | os.PathLike | None = None, timeout: float | None = 5) -> tuple[str | None, Path | None, str, str]:
+    """(작업 트리 루트, 공용 git 디렉토리, 종류, git 의 말) — git 을 한 번만 부른다. 종류와 말은 `git_tree` 와 같다.
+    작업 트리가 없는 저장소는 git 이 공용 디렉토리를 낸 뒤 루트에서 멈춘다. 종류는 "unknown" 이고 공용 디렉토리는 있다.
+    그 밖에 ok 가 아니면 공용 디렉토리는 None 이다."""
+    cwd = os.fspath(cwd or os.getcwd())
+    try:
+        cp = subprocess.run(
+            ["git", "-C", cwd, "rev-parse", "--git-common-dir", "--show-toplevel"],
+            capture_output=True, timeout=timeout, check=False,
+            env=dict(os.environ, LC_ALL="C"),
+        )
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return None, None, "unknown", _one_line(str(exc))
+    said, err = os.fsdecode(cp.stdout), cp.stderr.decode("utf-8", errors="replace")
+    said = said[:-1] if said.endswith("\n") else said   # git 이 붙인 줄바꿈 하나만 뗀다
+
+    def at(common):   # 상대로 나온 공용 디렉토리는 cwd 기준이다
+        return Path(common) if os.path.isabs(common) else (Path(cwd) / common).resolve()
+
+    if cp.returncode == 0:
+        places = _split_places(said, cwd)
+        if places:
+            return places[1], at(places[0]), "ok", ""
+        return None, None, "unknown", "git 의 답에서 작업 트리와 공용 폴더를 가르지 못했다"
+    if "not a git repository (or any " in err:
+        return None, None, "not_repo", ""
+    no_tree = said and "must be run in a work tree" in err
+    return None, at(said) if no_tree else None, "unknown", _one_line(err) or "git rc {0}, 출력 없음".format(cp.returncode)
+
+
 def said_at(folder: str, said: str) -> str:
     """`folder` 에서 `git_tree` 가 받은 git 의 말 — 폴더가 링크를 거치면 싣지 않는다. 링크 너머의 경로가 들어 있을 수 있다."""
     return said if os.path.realpath(folder) == folder else "그 파일의 폴더가 링크를 거친다(git 의 말은 싣지 않는다)"
@@ -264,15 +305,16 @@ def worktree_root(cwd: str | None = None) -> tuple[Path, bool]:
     return Path(cwd).resolve(), False
 
 
-def intent_dirs(root: Path, is_git: bool) -> tuple[Path | None, Path | None, str | None]:
+def intent_dirs(root: Path, is_git: bool, run=None) -> tuple[Path | None, Path | None, str | None]:
     """(새 의도 폴더, 옛 의도 폴더, 사유). git 레포면 해결자가 기본 브랜치의 레포 설정으로 정한 `intent_dir` 와
     옛 키의 폴더(둘이 같을 수 있다), 아니면 두 기본값. 레포 설정이 깨졌으면 (None, None, 사유).
+    `run` 은 해결자가 git 을 부를 함수다(`repo_defaults.resolve` 의 것) — 주면 root 를 레포의 맨 위로 믿고 또 묻지 않는다.
     해결자는 여기서만 불러온다 — 상태 루트만 쓰는 호출은 그 모듈을 읽지 않는다."""
     new_rel, old_rel = DEFAULT_DIR, OLD_DEFAULT_DIR
     if is_git:
         import repo_defaults as rd
         try:
-            result = rd.resolve(str(root))
+            result = rd.resolve(str(root), run=run)
         except rd.SettingsError as exc:
             return None, None, "[spec-distill] 레포 설정을 읽지 못해 의도 폴더를 정하지 못했다 — {0}".format(exc)
         if result["errors"]:
@@ -345,6 +387,74 @@ def frontmatter_scalars(path) -> dict | None:
     return out
 
 
+FINISHED_KEY = "finished"
+_FINISHED = re.compile(re.escape(FINISHED_KEY) + r"[ \t]*:")
+
+
+def head_lines(text: str) -> tuple[list[tuple[int, str]], int | None]:
+    """맨 앞 `---` 블록의 줄 [(시작 자리, 줄 끝 글자를 뺀 줄)] 과 닫는 `---` 줄의 시작 자리(닫히지 않았으면 None).
+    닫는 줄은 들여 쓰지 않은 것만이다 — 머리에 적은 사용자의 말 속 `---` 에서 끝나지 않는다. 블록이 없으면 ([], None)."""
+    lines, at = [], 0
+    while at < len(text):
+        end = text.find("\n", at)
+        end = len(text) if end < 0 else end
+        line = text[at:end].rstrip("\r")
+        if at == 0:
+            if line.rstrip() != "---":
+                break
+        elif line.rstrip() == "---":
+            return lines, at
+        else:
+            lines.append((at, line))
+        at = end + 1
+    return lines, None
+
+
+def _split_note(rest: str) -> tuple[str, str]:
+    """(값, 그 뒤의 빈칸부터 줄 끝까지의 설명) — 설명은 빈칸 · 탭 바로 뒤의 첫 `#` 이 연다. 남이 커밋한 긴 줄도 한 번만 훑는다."""
+    at = rest.find("#")
+    while at >= 0:
+        if rest[max(at - 1, 0)] in " \t":
+            value = rest[:at].rstrip(" \t")
+            return value, rest[len(value):]
+        at = rest.find("#", at + 1)
+    return rest, ""
+
+
+def finished_lines(text: str) -> list[tuple[int, str, str, str]]:
+    """머리의 `finished` 줄마다 (시작 자리, 줄, 값, 값 뒤의 `#` 설명)."""
+    out = []
+    for at, line in head_lines(text)[0]:
+        m = _FINISHED.match(line)
+        if m:
+            value, note = _split_note(line[m.end():])
+            out.append((at, line, value.strip().strip('"').strip("'"), note))
+    return out
+
+
+def finished_value(text: str) -> str | None:
+    """상태 파일 글의 머리에서 `finished` 칸의 값 "yes" · "no". 칸이 없거나, 다른 값이거나, 두 줄의 값이 다르면 None."""
+    values = {value for _at, _line, value, _note in finished_lines(text)}
+    return values.pop() if values in ({"yes"}, {"no"}) else None
+
+
+def state_text(state: str | os.PathLike) -> str:
+    """상태 파일의 글. 읽지 못하면 빈 글이다 — `finished` 칸이 없는 것과 같이 본다."""
+    try:
+        return Path(state).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def context_finished(state: str | os.PathLike, text: str | None = None) -> bool:
+    """끝난 컨텍스트 쌓기인가 — 머리의 `finished` 가 `yes` 면 참, `no` 면 거짓, 그 밖이면 짝 결과 문서(`<줄기>.md`)가 있는지.
+    `text` 는 이미 읽은 상태 파일의 글이다. 끝났는지는 이 함수로만 가른다."""
+    value = finished_value(state_text(state) if text is None else text)
+    if value is not None:
+        return value == "yes"
+    return os.path.exists(os.fspath(state)[:-len(".state.md")] + ".md")
+
+
 def _slot_problem(d: Path, stem: str) -> str | None:
     """세 자리 중 이미 있는 파일의 `type:` 이 그 자리의 종류(옛 글자 포함)와 다르면 짧은 사유, 아니면 None."""
     for suffix, kind in _SLOTS:
@@ -374,7 +484,7 @@ def interview_state_path(topic: str, date: str | None = None, cwd: str | None = 
 
     계산한 세 자리(상태 · brief · audit) 중 이미 있는 파일의 `type:` 이 그 자리의 종류(옛 글자 포함)와 다르면
     경로를 내지 않는다 — seed(`intent-seed`) · seed audit(`intent-seed-audit`) 위에 컨텍스트 쌓기를 시작하지 않는다.
-    brief 자리에 `context-brief`(옛 꼴 종류 글자도 같다)가 있으면(끝난 일) `<topic>-<HHMM>` 자리를 대신 낸다.
+    그 자리의 일이 끝났으면(`context_finished`) `<topic>-<HHMM>` 자리를 대신 낸다.
     """
     msgs: list[str] = []
     if not topic or not KEBAB.fullmatch(topic):
@@ -401,9 +511,10 @@ def interview_state_path(topic: str, date: str | None = None, cwd: str | None = 
     if why:
         msgs.append(why)
         return None, msgs
-    if (d / (stem + ".md")).exists():
-        # 위 검사를 지났으니 brief 자리의 type 은 context-brief(옛 꼴 종류 글자 포함)다 — 끝난 일.
-        done = d / (stem + ".md")
+    state = d / (stem + ".state.md")
+    if context_finished(state):
+        brief = d / (stem + ".md")
+        done = brief if brief.exists() else state
         hhmm = hhmm or datetime.datetime.now().strftime("%H%M")
         stem2 = "{0}-{1}-{2}{3}".format(date, topic, hhmm, tail)
         new_state = d / (stem2 + ".state.md")
@@ -411,14 +522,14 @@ def interview_state_path(topic: str, date: str | None = None, cwd: str | None = 
         if why:
             msgs.append(why)
             return None, msgs
-        if (d / (stem2 + ".md")).exists():
+        if context_finished(new_state):
             msgs.append("[spec-distill] 새 자리 {0} 에도 끝난 컨텍스트 쌓기가 있다 — "
                         "잠시 뒤 다시 부르거나 다른 주제 이름을 쓴다".format(new_state))
             return None, msgs
         msgs.append("[spec-distill] 같은 날 같은 주제의 컨텍스트 쌓기가 이미 끝났다({0}) — "
                     "새 컨텍스트 쌓기는 {1} 에서 시작한다. 끝난 컨텍스트 쌓기의 파일은 건드리지 않는다.".format(done, new_state))
         return new_state, msgs
-    return d / (stem + ".state.md"), msgs
+    return state, msgs
 
 
 def payload_root(payload: str) -> tuple[str | None, bool, str | None, str | None]:

@@ -50,7 +50,7 @@ import suite_lock  # noqa: E402
 import team_layout  # noqa: E402
 from roadmap_model import (BLOCK_ID_RE, DEFAULT_REF, NO_DEFAULT, FormatError, blob_reader,  # noqa: E402
                            find_roadmaps, role_folder_entries, role_folder_notes, tree_entries)
-from state_path import state_root_for_common  # noqa: E402
+from state_path import context_finished, state_root_for_common  # noqa: E402
 
 DONE = ("머지됨", "끝남")
 # 상태줄 묶음 — 상태 계산의 단계 이름 + R5 가 더할 이름. 대기 · 끝난 단계 · 알 수 없음은 세지 않는다.
@@ -525,7 +525,7 @@ STATUSLINE_BUDGET = 3.0
 SHOW_BUDGET = 30.0
 STDIN_WAIT = 0.5
 STDIN_MAX_BYTES = 1 << 16
-STATE_MAX_BYTES = 1 << 16
+STATE_MAX_BYTES = 4 << 20
 STATE_FILES_MAX = 200
 FOLDER_ENTRIES_MAX = 10000
 CACHE_MAX_BYTES = 8 << 20
@@ -592,19 +592,24 @@ def run_bounded(argv, cwd, env, deadline: Deadline, what: str, data=None, err=Fa
     return (proc.returncode, out, errout or b"") if err else (proc.returncode, out)
 
 
-def read_capped(path, limit: int) -> str:
-    """일반 파일만 limit 바이트까지 UTF-8 로 읽는다 — 링크를 따라가지 않고 장치 · 파이프에서 기다리지 않는다.
-    일반 파일이 아니거나 넘으면 ValueError, 링크면 OSError."""
+def _read_bytes(path, limit: int) -> bytes:
+    """일반 파일의 앞 limit + 1 바이트까지 — 링크를 따라가지 않고 장치 · 파이프에서 기다리지 않는다.
+    일반 파일이 아니면 ValueError, 링크면 OSError."""
     fd = os.open(str(path), os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0))
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise ValueError("일반 파일이 아니다")
         with os.fdopen(fd, "rb") as fh:
             fd = None
-            data = fh.read(limit + 1)
+            return fh.read(limit + 1)
     finally:
         if fd is not None:
             os.close(fd)
+
+
+def read_capped(path, limit: int) -> str:
+    """일반 파일만 limit 바이트까지 UTF-8 로 읽는다. 일반 파일이 아니거나 넘으면 ValueError, 링크면 OSError."""
+    data = _read_bytes(path, limit)
     if len(data) > limit:
         raise ValueError("파일이 %d바이트를 넘는다" % limit)
     return data.decode("utf-8")
@@ -761,8 +766,18 @@ def candidates(repo: Repo, entries: dict, folder):
     return sorted(found + list(unchecked)), unchecked, failed
 
 
-def _folder_state_files(root: str, rel: str):
-    """([(레포 상대 경로, Path, mtime_ns)] 짝 결과물 없는 상태 파일, (자리, 사유) | None) — 폴더 하나. 두 꼴 이름을 센다."""
+def _state_head(path) -> str:
+    """상태 파일의 앞 STATE_MAX_BYTES — 넘는 파일도 머리의 `finished` 칸은 앞쪽에 있어 그 안에서 찾는다. 읽지 못하면 빈 글.
+    상한을 따로 더 낮추면 세는 파일인데 칸이 그 뒤에 있을 때 끝난 일로 빠진다. UTF-8 이 아닌 바이트는 바꿔 읽는다 — 뒤에 하나가 있다고
+    끝나지 않은 일이 말없이 빠지지 않게 한다. 까닭은 `read_interviews` 가 다시 읽으며 낸다."""
+    try:
+        return _read_bytes(path, STATE_MAX_BYTES)[:STATE_MAX_BYTES].decode("utf-8", errors="replace")
+    except (OSError, ValueError):
+        return ""
+
+
+def _folder_state_files(root: str, rel: str, deadline: Deadline):
+    """([(레포 상대 경로, Path, mtime_ns)] 끝나지 않은 상태 파일, (자리, 사유) | None) — 폴더 하나. 두 꼴 이름을 센다."""
     parts = rel.strip("/").split("/")
     shown = "/".join(parts)
     folder = Path(root, *parts)
@@ -789,8 +804,11 @@ def _folder_state_files(root: str, rel: str):
     except OSError as exc:
         return [], (shown, "의도 폴더를 읽지 못했다(%s)" % type(exc).__name__)
     suffixes = legacy_names.state_suffixes()
-    progress = sorted(n for n in names
-                      if n.endswith(suffixes) and n[: -len(".state.md")] + ".md" not in names)
+    progress = []
+    for name in sorted(n for n in names if n.endswith(suffixes)):
+        deadline.left("컨텍스트 쌓기 상태 파일")
+        if not context_finished(folder / name, _state_head(folder / name)):
+            progress.append(name)
     if len(progress) > STATE_FILES_MAX:
         return [], (shown, "진행 중 컨텍스트 쌓기 상태 파일이 %d개를 넘는다(%d개)" % (STATE_FILES_MAX, len(progress)))
     files = []
@@ -811,8 +829,8 @@ def _same_folder(root: str, a: str, b: str) -> bool:
         return False
 
 
-def interview_files(root: str, new_rel: str | None, old_rel: str | None = None, why: str | None = None):
-    """([(레포 상대 경로, Path, mtime_ns)] 짝 결과물 없는 것, [(자리, 사유)]). new_rel · old_rel 은 새 · 옛 의도
+def interview_files(root: str, new_rel: str | None, old_rel: str | None, why: str | None, deadline: Deadline):
+    """([(레포 상대 경로, Path, mtime_ns)] 끝나지 않은 것, [(자리, 사유)]). new_rel · old_rel 은 새 · 옛 의도
     폴더(레포 상대) — 두 폴더를 읽고 같은 폴더면(링크 · 다른 표기 포함) 한 번만 센다.
     정하지 못했으면 new_rel 이 None 이고 why 가 그 사유."""
     if new_rel is None:
@@ -820,7 +838,7 @@ def interview_files(root: str, new_rel: str | None, old_rel: str | None = None, 
     rels = [new_rel]
     if old_rel is not None and old_rel.strip("/") != new_rel.strip("/"):
         rels.append(old_rel)
-    read = [_folder_state_files(root, rel) for rel in rels]
+    read = [_folder_state_files(root, rel, deadline) for rel in rels]
     if len(read) == 2 and _same_folder(root, *rels):
         read = [next((r for r in read if not r[1]), read[0])]   # 링크로 적힌 쪽은 읽지 않으므로 읽은 쪽을 쓴다
     files, errors = [], []
@@ -1279,7 +1297,7 @@ def gather(cwd: str, arg, deadline: Deadline, ctx: dict, detail: bool = True, fo
     """화면에 필요한 것 전부. 받은 시각은 캐시 밖에서 매번 읽는다. ctx 에 레포 최상위 · 캐시 상태를 남긴다."""
     view = {"items": [], "interview": None, "notes": [], "role_notes": [], "minutes": None, "select_error": None}
     repo = open_repo(cwd, deadline)
-    files, folder_error = interview_files(repo.cwd if repo else cwd, *intent_dirs(repo))
+    files, folder_error = interview_files(repo.cwd if repo else cwd, *intent_dirs(repo), deadline)
     if repo is None:
         view["interview"] = read_interviews(files, folder_error, deadline)
         if arg:

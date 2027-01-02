@@ -39,10 +39,10 @@
 - `[record_source] <사유>`(표준 오류, 종료 코드 2) — 판결 줄 없이 끝났다. 그 사유를 보이고 멈춘다 — 검사하지 못한 기록을 걸리는 줄이 없는 것으로 읽지 않는다.
 - 그 밖의 종료 코드(예외로 죽음 등 — 판결 줄도 `[record_source]` 줄도 없다) — 출력을 그대로 보이고 멈춘다. 같은 까닭으로 걸리는 줄이 없는 것으로 읽지 않는다.
 
-고친 기록은 커밋되지 않은 변경이 된다 — 끝내기 커밋이 결과물과 함께 넣는다(`finishing.md` 의 커밋 펜스). 끝맺음의 `place` 가 같은 판결을 내면 이 절대로 고친 뒤 다시 돌린다.
+고친 기록은 커밋되지 않은 변경이 된다 — 끝내기 커밋이 결과물과 함께 넣는다(`finishing-close.md` 의 커밋 펜스). 끝맺음의 `place` 가 같은 판결을 내면 이 절대로 고친 뒤 다시 돌린다.
 
 ### 첫 조사의 입력
 
-`## 뒤 단계로 넘김` 과 `## 모델의 메모` 는 첫 라운드의 «지금 이해» · 질문의 재료이고 coverage-mapper 첫 dispatch 의 입력이다. 그 dispatch 의 두 칸(`seed` · `reverify`)에 무엇을 싣는지와 첫 dispatch 의 검증 의무가 어디에 걸리는지는 SKILL 의 `## coverage-mapper dispatch` 절에 있다.
+`## 뒤 단계로 넘김` 과 `## 모델의 메모` 는 첫 라운드의 «지금 이해» · 질문의 재료이고 coverage-mapper 첫 dispatch 의 입력이다. 그 dispatch 의 두 칸(`seed` · `reverify`)에 무엇을 싣는지와 첫 dispatch 의 검증 의무가 어디에 걸리는지는 `research.md` 의 `## coverage-mapper dispatch` 절에 있다.
 
 brief 의 사용자 원문 절 첫 칸에 기록 전문을 싣는 일은 끝맺음이 스크립트로 한다 — 손으로 옮기지 않는다(`finishing.md` Step A 3).

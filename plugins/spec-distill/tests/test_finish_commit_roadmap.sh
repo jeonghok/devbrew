@@ -17,10 +17,11 @@ fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜�
     index($0,b){f=1;next} index($0,e){f=0} f&&/^```bash$/{c=1;next} f&&c&&/^```$/{c=0;next} f&&c' "$1"
 }
 nob() { no "$1"; printf '      출력: %s\n' "$2"; }
-FIN="$SD/skills/context-build/references/finishing.md"
+FIN="$SD/skills/context-build/references/finishing.md"; FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"
 RED="$SD/references/redecompose.md"
 PH='<Step A.5 의 PAYLOAD 절대경로>'
-cf="$(fence "$FIN" context-commit)"
+CC="$SD/scripts/context_commit.sh"; cs="$(cat "$CC")"   # 커밋 펜스가 부르는 스크립트 — 글자 확인은 이 글을 본다
+cf="$(fence "$FIN_C" context-commit)"
 case "$cf" in *"BRIEF=\"$PH\""*) ok "전제: 커밋 펜스에 BRIEF 자리표" ;; *) no "전제: BRIEF 자리표가 없다 — 아래 칸이 공허하다" ;; esac
 
 STEM=docs/superpowers/interview/2026-10-15-t-interview
@@ -34,9 +35,14 @@ mk() {   # mk <이름> [레포 설정 머리말 줄] → origin 을 가진 클�
   git -C "$c" remote set-head origin main >/dev/null 2>&1
   git -C "$c" switch -q -c feature/x
   mkdir -p "$c/docs/superpowers/interview"
-  for s in .md .audit.md .state.md; do printf 'x\n' > "$c/$STEM$s"; done
+  three "$c"
   printf '%s' "$c"
 }
+three() {   # three <폴더> → 옛 줄기의 결과물 · audit · 상태 파일(머리의 finished 는 no)
+  printf 'x\n' > "$1/$STEM.md"; printf 'x\n' > "$1/$STEM.audit.md"
+  printf -- '---\ntype: interview-state\nseed: 없음\nfinished: no\n---\nx\n' > "$1/$STEM.state.md"
+}
+fin_of() { awk 'NR>1&&$0=="---"{exit} /^finished:/{printf "%s%s", s, $2; s=" "}'; }   # fin_of < 상태 파일 → 머리의 finished 값들
 brief7() {   # brief7 <클론> <§7 첫 줄> → §7 에 그 줄을 둔 brief(템플릿의 괄호 안내 줄도 둔다)
   printf -- '---\ntype: interview-brief\n---\n## 2. 제약\n\n- C1 x\n\n## 7. Next Action\n\n%s\n\n(분해된 일이면 첫 줄은 `분해됨 — <로드맵 경로>` 이다.)\n' "$2" > "$1/$STEM.md"
 }
@@ -58,11 +64,11 @@ only_three() {   # only_three <클론> <출력> <라벨> — 세 파일만 한 �
   assert_not_contains "$2" "로드맵 폴더" "$3: 로드맵 폴더를 말하지 않는다(커밋하지도 빼지도 않는다)"
 }
 
-# 0. 펜스 글 — 로드맵 폴더 갈래가 없다(AC5)
+# 0. 스크립트 글 — 로드맵 폴더 갈래가 없다(AC5)
 for tok in 'roadmap-check' 'roadmaps_dir' '로드맵 폴더를 커밋했다' 'RDIR' 'r7='; do
-  assert_not_contains "$cf" "$tok" "펜스 글(AC5): 「${tok}」 가 없다"
+  assert_not_contains "$cs" "$tok" "스크립트 글(AC5): 「${tok}」 가 없다"
 done
-assert_eq "$(printf '%s\n' "$cf" | grep -c '을 커밋했다 — ')" "1" "펜스 글(AC5): 성공 줄은 하나뿐이다"
+assert_eq "$(printf '%s\n' "$cs" | grep -c '을 커밋했다 — ')" "1" "스크립트 글(AC5): 성공 줄은 하나뿐이다"
 
 # 1. 나눈 일 — §7 에 분해됨 줄과 로드맵 폴더가 있어도 세 파일만 커밋한다. 로드맵 폴더는 커밋되지 않은 채 남는다.
 c="$(mk dec)"; roadmap "$c"; brief7 "$c" "$DEC"
@@ -83,6 +89,18 @@ x="$(mk cwdrepo 'interview_dir: notes/')"; git -C "$x" remote set-head origin -d
 o="$( cd "$x" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${cf//"$PH"/$c/$STEM.md}" 2>&1 )"
 only_three "$c" "$o" "다른 레포에서 돌림"
 assert_eq "$(nhead "$x")" "1" "다른 레포에서 돌림: cwd 레포에는 커밋하지 않는다"
+# 1c. 스크립트에 넘긴 경로는 그대로 한 인자다 — 빈칸 · 작은따옴표 · $ 가 든 레포
+odd="$(mk "a b'c\$HOME")"
+o="$(cd "$odd" && bash "$CC" "$odd/$STEM.md" 2>&1)"
+only_three "$odd" "$o" "빈칸 · 작은따옴표 · \$ 가 든 레포"
+# 1d. 인자가 하나가 아니면 어느 것이 brief 인지 고르지 않고 입력 부재를 낸다
+c="$(mk badargs)"
+for n in 0 2; do
+  rc=0
+  if [ "$n" = 0 ]; then o="$(cd "$c" && bash "$CC" 2>&1)" || rc=$?; else o="$(cd "$c" && bash "$CC" "$c/$STEM.md" "$c/$STEM.audit.md" 2>&1)" || rc=$?; fi
+  assert_contains "$o" "[spec-distill] 커밋 입력 부재 — " "인자 ${n}개: 입력 부재를 낸다"
+  assert_eq "$rc $(nhead "$c")" "0 1" "인자 ${n}개: 종료 코드 0 이고 커밋하지 않는다"
+done
 # 2. 나누지 않은 일 — 세 파일만
 c="$(mk nodec)"; roadmap "$c"; brief7 "$c" "superpowers:brainstorming 으로 간다."
 o="$(runc "$c")"; only_three "$c" "$o" "나누지 않음"
@@ -106,7 +124,7 @@ o="$(runc "$c")"; only_three "$c" "$o" "보안: 로드맵 폴더가 링크"
 assert_eq "$(cat "$T/outside-rm/roadmap.md")" "밖" "보안: 링크 너머 파일은 그대로"
 
 # 3b. git 저장소 밖 — B-3 이 부르는 근거로 읽는 줄(「커밋하지 않았다 — git 저장소가 아니다」)을 펜스가 실제로 낸다(생산자 쪽 잠금)
-ng="$T/nogit"; mkdir -p "$ng/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$ng/$STEM$s"; done
+ng="$T/nogit"; mkdir -p "$ng/docs/superpowers/interview"; three "$ng"
 if git -C "$ng" rev-parse --show-toplevel >/dev/null 2>&1; then no "전제: $ng 가 git 저장소 안이다 — 아래 칸이 공허하다"; else ok "전제: $ng 는 git 저장소 밖이다"; fi
 assert_contains "$(runc "$ng")" "[spec-distill] 커밋하지 않았다 — git 저장소가 아니다" "git 밖: 펜스가 「커밋하지 않았다 — git 저장소가 아니다」 줄을 낸다(B-3 이 부르는 두 줄 중 하나)"
 # 3b-2. git 이 작업 트리를 거부한 자리(형식 판이 새것인 저장소 · 등록이 사라진 worktree)는 저장소가 아니라고 단정하지 않는다. 종료 코드는 3b 와 같다
@@ -116,7 +134,7 @@ rejected() {   # rejected <이름> → 결과물 셋이 있고 git 이 거부하
   git init -q -b main "$b"; git -C "$b" -c user.name=t -c user.email=t@t.t commit -q --allow-empty -m init
   git -C "$b" worktree add -q --detach "$w" 2>/dev/null; rm -rf "$b/.git/worktrees/$1-cut"
   for d in "$v" "$w"; do
-    mkdir -p "$d/docs/superpowers/interview"; for s in .md .audit.md .state.md; do printf 'x\n' > "$d/$STEM$s"; done
+    mkdir -p "$d/docs/superpowers/interview"; three "$d"
     printf '%s\n' "$d"
   done
 }
@@ -318,17 +336,17 @@ assert_not_contains "$o" "raw-source: " "RC74: 원자료를 찾으면 locate 줄
 # seed 경로의 출처 — 기록 경로에서 거꾸로 짓지 않고 상태 파일의 seed: 값에서 읽는다.
 # raw_source.py locate 가 FOUND 를 낼 때 기록 경로는 seed 이름에서 짓기 때문에(_chain) 두 줄기가 다른 상태는 locate 를 거쳐서는 만들 수 없다 —
 # 행동으로는 위 손 목록의 seed 가 상태 파일의 seed: 값(레포 상대 → git 뿌리에 붙임)과 같은 것만 잰다. 출처는 글자 락으로 문다.
-case "$cf" in *'RAW_S="${RAW_A%.audit.md}.md"'*) no "AC16(부재): 커밋 펜스가 seed 경로를 기록 경로에서 짓는다" ;; *) ok "AC16(부재): 커밋 펜스가 seed 경로를 기록 경로에서 짓지 않는다" ;; esac
-case "$cf" in *'/^seed:/'*'"$STATE_F"'*'RAW_S="${top}/${sv}"'*) ok "AC16(양성 짝): 커밋 펜스가 상태 파일의 seed: 값에서 seed 경로를 얻어 git 뿌리에 붙인다" ;; *) no "AC16(양성 짝): 커밋 펜스가 상태 파일의 seed: 를 읽지 않는다" ;; esac
+case "$cs" in *'RAW_S="${RAW_A%.audit.md}.md"'*) no "AC16(부재): 커밋 스크립트가 seed 경로를 기록 경로에서 짓는다" ;; *) ok "AC16(부재): 커밋 스크립트가 seed 경로를 기록 경로에서 짓지 않는다" ;; esac
+case "$cs" in *'/^seed:/'*'"$STATE_F"'*'RAW_S="${top}/${sv}"'*) ok "AC16(양성 짝): 커밋 스크립트가 상태 파일의 seed: 값에서 seed 경로를 얻어 git 뿌리에 붙인다" ;; *) no "AC16(양성 짝): 커밋 스크립트가 상태 파일의 seed: 를 읽지 않는다" ;; esac
 # 순서 — 첫 거절보다 앞에서 알아 둔다
-p_loc="${cf%%raw_source.py\" locate*}"; p_rej="${cf%%check-path intent_dir \"\$BRIEF\"*}"
+p_loc="${cs%%raw_source.py\" locate*}"; p_rej="${cs%%check-path intent_dir \"\$BRIEF\"*}"
 [ "${#p_loc}" -lt "${#p_rej}" ] && ok "AC16: raw_source.py locate 가 첫 거절(brief 폴더 검사)보다 앞에 있다" || no "AC16: raw_source.py locate 가 첫 거절보다 뒤에 있다"
 
 # 펜스 밖 안내 — README 의 「세 경로를 보입니다」 와 roadmap-draft 의 손 목록 줄이 원자료가 있을 때 framing 기록 · seed 를 댄다
 README="$SD/README.md"; RDS="$SD/skills/roadmap-draft/SKILL.md"
 assert_contains "$(cat "$README")" "세 경로를 보입니다 — 원자료를 찾았으면 커밋되지 않은 framing 기록 · seed 도 함께 보입니다" "펜스 밖(AC16): README 가 framing 기록 · seed 를 댄다"
 assert_contains "$(cat "$RDS")" "아직 커밋되지 않은 framing 기록 · seed 도 그 목록에 댄다" "펜스 밖(AC16): roadmap-draft 의 손 목록 줄이 framing 기록 · seed 를 댄다"
-assert_contains "$(cat "$SD/skills/context-build/references/state-file.md")" "원자료를 찾은 컨텍스트 쌓기면 framing 기록 · seed 도 커밋되지 않은 변경이 있을 때 같은 커밋에 든다" "펜스 밖(AC16): 상태 파일 reference 의 끝낼 때가 framing 기록 · seed 를 댄다"
+assert_contains "$(cat "$FIN_C")" "원자료를 찾은 컨텍스트 쌓기에서 framing 기록 파일이나 seed 파일에 가렸는지와 상관없이 커밋되지 않은 변경(커밋된 적 없는 파일 포함)이 있으면 같은 커밋에 넣고 그 사실을 알린다." "펜스 밖(AC16): finishing-close.md 의 끝내기 커밋이 framing 기록 · seed 를 댄다"
 
 # 6b. 새 글자와 옛 폴더의 일(AC20 · AC25) — 기본 설정이라 새 의도 폴더(intent/)와 옛 의도 폴더(interview/)가 다르다
 NEWD=docs/superpowers/intent
@@ -359,13 +377,12 @@ assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md")" "new_i
 assert_contains "$o" "[spec-distill] brief · audit · 상태 파일을 커밋했다 — " "new_interview_commit: 성공 줄"
 # old_stem_payload_and_commit — 옛 폴더의 옛 꼴 상태 파일로 이어 온 일: 리뷰 넘김 펜스가 그 줄기로 payload 를 짓고, 커밋 펜스가 받는다
 A5="$(awk '/^### Step A\.5/{f=1;next} f&&/^### /{exit} f&&/^```bash$/{c=1;b="";next}
-  f&&c&&/^```$/{c=0; if (index(b, "STATE_F=\"<상태 파일 절대경로>\"")) {printf "%s", b; exit}; next} f&&c{b=b $0 "\n"}' "$FIN")"
-case "$A5" in *'PAYLOAD="${STATE_F%.state.md}.md"'*) ok "전제: 리뷰 넘김 펜스(Step A.5)를 뽑았다" ;; *) no "전제: 리뷰 넘김 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
+  f&&c&&/^```$/{c=0; if (index(b, "STATE_F=\"<상태 파일 절대경로>\"")) {printf "%s", b; exit}; next} f&&c{b=b $0 "\n"}' "$FIN_R")"
+case "$A5" in *'bash "$SD/scripts/review_paths.sh" "$STATE_F"'*) ok "전제: 리뷰 넘김 펜스(Step A.5)를 뽑았다" ;; *) no "전제: 리뷰 넘김 펜스를 못 뽑았다 — 아래 칸이 공허하다" ;; esac
 c="$(mkb old-stem)"; S="$OLDD/2026-10-01-x-interview"; put3 "$c" "$S"
-got="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${A5//<상태 파일 절대경로>/$c/$S.state.md}
-printf '%s\n' \"\$PAYLOAD\" \"\$AUDIT\"" 2>&1 )"
-assert_eq "$got" "$(printf '%s\n%s' "$c/$S.md" "$c/$S.audit.md")" "old_stem_payload_and_commit: 넘김 펜스의 PAYLOAD · AUDIT 가 옛 폴더 · 옛 줄기다"
-o="$(runb "$c" "$(printf '%s\n' "$got" | head -n 1)")"
+got="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${A5//<상태 파일 절대경로>/$c/$S.state.md}" 2>&1 )"
+assert_eq "$got" "$(printf 'PAYLOAD=%s\nAUDIT=%s' "$c/$S.md" "$c/$S.audit.md")" "old_stem_payload_and_commit: 넘김 펜스의 PAYLOAD · AUDIT 가 옛 폴더 · 옛 줄기다"
+o="$(runb "$c" "$(printf '%s\n' "$got" | sed -n 's/^PAYLOAD=//p')")"
 assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md")" "old_stem_payload_and_commit: 커밋 펜스가 옛 폴더의 그 세 파일을 받는다"
 assert_eq "$(git -C "$c" show "HEAD:$S.md" | sed -n 2p)" "type: context-brief" "old_stem_payload_and_commit: 결과물의 종류 글자는 새 글자다"
 got="$( cd "$c" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "${A5//<상태 파일 절대경로>/}" 2>&1 )" && rc=0 || rc=$?
@@ -386,8 +403,10 @@ assert_eq "$(nhead "$c")" "1" "old_folder_new_form_rejected: 커밋하지 않는
 assert_contains "$o" "커밋하지 않았다 — brief 가 정해진 의도 폴더(옛 꼴 파일은 옛 의도 폴더) 바로 아래인지 확인하지 못했거나 아니다" "old_folder_new_form_rejected: 펜스의 거절 줄"
 assert_contains "$o" "옛 의도 폴더(docs/superpowers/interview/)는 옛 꼴 이름" "old_folder_new_form_rejected: 사유가 옛 의도 폴더 규칙을 댄다"
 # 글자 — 펜스는 새 키로 판정하고, 결과물 경로를 의도 폴더 + 파일 이름으로 짓지 않는다
-assert_file_grep "$FIN" 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "글자: 리뷰 넘김 펜스가 상태 파일 줄기에서 payload 를 짓는다"
-assert_file_absent "$FIN" '\$\{IDIR\}<file>' "글자: 의도 폴더 + 파일 이름으로 payload 를 짓지 않는다"
+RPS="$SD/scripts/review_paths.sh"
+assert_file_grep "$RPS" 'PAYLOAD="\$\{STATE_F%\.state\.md\}\.md"' "글자: 리뷰 넘김 펜스가 부르는 스크립트가 상태 파일 줄기에서 payload 를 짓는다"
+for f in "$FIN" "$FIN_R" "$FIN_C"; do assert_file_absent "$f" '\$\{IDIR\}<file>' "글자: 의도 폴더 + 파일 이름으로 payload 를 짓지 않는다(${f##*/})"; done
+assert_file_absent "$RPS" 'IDIR|intent_dir' "글자: 리뷰 넘김 스크립트는 의도 폴더를 보지 않는다"
 SKF="$(git -C "$ROOT_REPO" ls-files 'plugins/spec-distill/skills/*')"
 [ "$(printf '%s\n' "$SKF" | grep -c .)" -ge 10 ] && ok "글자(양성 짝): skill 파일 $(printf '%s\n' "$SKF" | grep -c .)개" || no "글자: skill 파일 목록이 비었다 — 아래 부재 단언이 공허하다"
 hit="$(cd "$ROOT_REPO" && printf '%s\n' "$SKF" | while IFS= read -r f; do grep -lE -- 'check-path interview_dir|get interview_dir' "$f"; done)"
@@ -414,6 +433,7 @@ assert_eq "$(heads "$c")" "$(sorted "$S.md" "$S.audit.md" "$S.state.md" "$INTREL
 # 결과물 · audit · 상태 파일은 이미 커밋돼 있고 기록만 바뀌었으면 「이미 커밋돼 있다」 로 끝내지 않고 기록을 커밋한다
 # (main 의 done_note 와 합칠 때 diff --cached 에서 기록이 빠지면 「커밋했다」 줄을 내면서 기록을 커밋하지 않는다)
 c="$(mkb rec-only)"; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
+printf -- '---\ntype: context-state\nseed: 없음\nintent_record: %s\nfinished: yes\n---\nx\n' "$INTREL" > "$c/$S.state.md"   # 끝내기 커밋이 이미 지나간 상태 파일
 git -C "$c" add -- "$S.md" "$S.audit.md" "$S.state.md" "$INTREL"; git -C "$c" commit -q -m all; printf 'z\n' >> "$c/$INTREL"
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(nhead "$c")" "3" "기록만 바뀜: 커밋이 하나 더 생겼다"
@@ -468,6 +488,79 @@ done
 c="$(mkb rec-main)"; git -C "$c" switch -q main; S="$NEWD/2026-11-24-r-context"; recfx "$c" "$S"
 o="$(runb "$c" "$c/$S.md")"
 assert_eq "$(hand_of "$o")" "$(want_of "$c" "$S.md" "$S.audit.md" "$S.state.md" "$INTREL")" "기록 · 기본 브랜치 위: 손 목록에 기록이 든다"
+
+# 6d. 의도 폴더가 docs 가 아닌 레포 — 커밋하지 못한 줄은 파일이 docs 에 있다고 하지 않고 세 파일의 실제 경로를 댄다
+NOTE="notes/intent/2026-11-24-x-context"
+mkn() {   # mkn <이름> → 의도 폴더가 notes/intent 인 클론과 그 폴더의 세 파일
+  local c; c="$(mk "$1" 'intent_dir: notes/intent/')"; mkdir -p "$c/notes/intent"; put3 "$c" "$NOTE"
+  printf '%s' "$c"
+}
+real_paths() {   # real_paths <클론> <출력> <앞부분> <라벨>
+  assert_contains "$2" "[spec-distill] $3" "$4: 갈래가 읽는 앞부분"
+  assert_contains "$(printf '%s\n' "$2" | grep -F "$3")" "$1/$NOTE.md · $1/$NOTE.audit.md · $1/$NOTE.state.md" "$4: 세 파일의 실제 경로를 댄다"
+  assert_not_contains "$2" "docs 에 있다" "$4: 파일이 docs 에 있다고 하지 않는다"
+}
+c="$(mkn notes-hook)"; printf '#!/bin/sh\nexit 1\n' > "$c/.git/hooks/pre-commit"; chmod +x "$c/.git/hooks/pre-commit"
+o="$(runb "$c" "$c/$NOTE.md")"
+assert_eq "$(nhead "$c")" "1" "의도 폴더 notes/intent · 커밋 실패: 커밋이 생기지 않는다"
+real_paths "$c" "$o" "커밋이 실패했다" "의도 폴더 notes/intent · 커밋 실패"
+c="$(mkn notes-nogit)"; rm -rf "$c/.git"
+o="$(runb "$c" "$c/$NOTE.md")"
+real_paths "$c" "$o" "커밋하지 않았다 — git 저장소가 아니다" "의도 폴더 notes/intent · git 밖"
+
+# 6e. 끝났다는 표시(AC5) — 커밋하기 전에 상태 파일 머리의 finished 를 yes 로 바꿔 결과물과 같은 커밋에 넣는다.
+# 커밋을 거절하거나 실패해도 yes 는 남고, 적지 못했으면 커밋하지 않는다. 어느 쪽이든 손 목록에 상태 파일이 있다.
+fin_file() { fin_of < "$1/$STEM.state.md"; }
+c="$(mk fin-ok)"; brief7 "$c" "$NODEC"; o="$(runc "$c")"
+only_three "$c" "$o" "끝 표시 · 기능 브랜치"
+assert_eq "$(git -C "$c" show "HEAD:$STEM.state.md" | fin_of)" "yes" "끝 표시: 커밋된 상태 파일이 finished: yes 다"
+assert_eq "$(git -C "$c" status --porcelain -- "$STEM.state.md")" "" "끝 표시: 커밋 뒤에 상태 파일을 고치지 않는다"
+o="$(runc "$c")"; assert_eq "$(nhead "$c")" "2" "끝 표시: 다시 돌려도 새 커밋이 생기지 않는다"
+still_yes() {   # still_yes <폴더> <출력> <라벨> — 거절 · 실패 뒤에도 yes 가 남고 손 목록에 상태 파일이 있다
+  assert_eq "$(fin_file "$1")" "yes" "끝 표시 · $3: 커밋하지 않아도 yes 가 남는다"
+  assert_contains "$(printf '%s\n' "$2" | grep -E '커밋하지 않았다|커밋이 실패했다')" "$1/$STEM.state.md" "끝 표시 · $3: 손 목록에 상태 파일이 있다"
+}
+c="$(mk fin-main)"; git -C "$c" switch -q main; still_yes "$c" "$(runc "$c")" "기본 브랜치"
+c="$(mk fin-detached)"; git -C "$c" switch -q --detach; still_yes "$c" "$(runc "$c")" "detached HEAD"
+c="$(mk fin-hook)"; printf '#!/bin/sh\nexit 1\n' > "$c/.git/hooks/pre-commit"; chmod +x "$c/.git/hooks/pre-commit"; still_yes "$c" "$(runc "$c")" "훅의 거절"
+three "$ng"; still_yes "$ng" "$(runc "$ng")" "git 아님"
+# 적지 못함 — 같은 칸이 두 줄(어느 것을 바꿀지 정하지 않는다) · 머리 없음 · 쓰기 실패(읽기 전용 폴더). 파일은 그대로이고 커밋하지 않는다
+not_written() {   # not_written <클론> <라벨>
+  local before o rc=0; before="$(cksum < "$1/$STEM.state.md")"
+  o="$(runc "$1")" || rc=$?
+  refused "$1" "$o" "끝 표시를 적지 못함 · $2" "finished: yes"
+  assert_eq "$rc $(cksum < "$1/$STEM.state.md")" "0 $before" "끝 표시를 적지 못함 · $2: 종료 코드 0 이고 상태 파일은 그대로다"
+  assert_eq "$(hand_of "$o")" "$(want_of "$1" $THREE_REL)" "끝 표시를 적지 못함 · $2: 손 목록은 세 파일"
+}
+c="$(mk fin-two)"; printf -- '---\ntype: interview-state\nseed: 없음\nfinished: no\nfinished: yes\n---\nx\n' > "$c/$STEM.state.md"; not_written "$c" "두 줄"
+c="$(mk fin-nohead)"; printf 'x\n' > "$c/$STEM.state.md"; not_written "$c" "머리 없음"
+if [ "$(id -u)" = 0 ]; then echo "  SKIP: 끝 표시를 적지 못함 · 읽기 전용 폴더 — root 는 권한에 막히지 않는다"; else
+  c="$(mk fin-ro)"; chmod 500 "$c/docs/superpowers/interview"; not_written "$c" "읽기 전용 폴더"; chmod 700 "$c/docs/superpowers/interview"
+fi
+# 경로가 안전하지 않음 — 적지 않고 그 사실을 알린다. 링크가 가리키는 파일의 바이트는 그대로다
+unsafe_note="상태 파일에 finished: yes 를 적지 않았다"
+c="$(mk fin-link)"; mv "$c/$STEM.state.md" "$T/fin-link-out.md"; ln -s "$T/fin-link-out.md" "$c/$STEM.state.md"; before="$(cksum < "$T/fin-link-out.md")"
+o="$(runc "$c")"; refused "$c" "$o" "끝 표시 · 상태 파일이 링크" "링크를 거치는 경로가 있다"
+assert_eq "$(cksum < "$T/fin-link-out.md")" "$before" "끝 표시 · 상태 파일이 링크: 가리키는 파일의 바이트가 그대로다"
+assert_contains "$o" "$unsafe_note" "끝 표시 · 상태 파일이 링크: 적지 않았다고 알린다"
+# 안전한지 확인하지 못했는데(git 이 그때만 답하지 못함) 뒤의 확인이 모두 지나가도, 표시 없이 커밋하지 않는다
+c="$(mk fin-flaky)"; mkdir -p "$T/flaky"; real_git="$(command -v git)"
+printf '#!/bin/sh\ncase " $* " in *" rev-parse "*) [ -e "%s/flaky/used" ] || { : > "%s/flaky/used"; echo "fatal: 잠깐 실패" >&2; exit 128; } ;; esac\nexec "%s" "$@"\n' "$T" "$T" "$real_git" > "$T/flaky/git"; chmod +x "$T/flaky/git"
+o="$(cd "$c" && PATH="$T/flaky:$PATH" bash "$CC" "$c/$STEM.md" 2>&1)"
+[ -e "$T/flaky/used" ] && ok "전제: 안전한지 묻는 git 이 한 번 실패했다" || no "전제: 가짜 git 이 쓰이지 않았다 — 아래 칸이 공허하다"
+refused "$c" "$o" "끝 표시 · 확인하지 못함" "finished: yes"
+assert_contains "$o" "$unsafe_note" "끝 표시 · 확인하지 못함: 적지 않았다고 알린다"
+assert_eq "$(fin_file "$c")" "no" "끝 표시 · 확인하지 못함: 상태 파일은 그대로다"
+# 그 커밋 뒤 로드맵 잡기의 진입 검사가 통과한다 — 커밋 뒤에 머리를 고쳤으면 멈춘다(짝)
+c="$(mkb fin-entry)"; S="$NEWD/2026-12-29-e-context"; put3 "$c" "$S"
+printf -- '---\ntype: context-brief\n---\n## 5. 기각 · Blind Spots\n\n없음\n\n## 7. Next Action\n\n분해됨 — docs/superpowers/roadmaps/2026-12-29-e/roadmap.md\n' > "$c/$S.md"
+printf -- '---\ntype: context-state\nseed: 없음\nfinished: no\n---\nx\n' > "$c/$S.state.md"
+o="$(runb "$c" "$c/$S.md")"
+assert_eq "$(nhead "$c") $(git -C "$c" show "HEAD:$S.state.md" | fin_of)" "2 yes" "진입 검사(전제): yes 로 커밋됐다"
+o="$(cd "$c" && python3 "$SD/scripts/roadmap_draft_entry.py" --brief "$c/$S.md" 2>&1)"
+assert_eq "$(printf '%s\n' "$o" | tail -n 1)" "roadmap-entry: OK" "진입 검사: 끝내기 커밋 뒤 통과한다"
+sed -i.bak 's/^finished: yes$/finished: no/' "$c/$S.state.md"; rm -f "$c/$S.state.md.bak"
+assert_contains "$(cd "$c" && python3 "$SD/scripts/roadmap_draft_entry.py" --brief "$c/$S.md" 2>&1)" "두 절 밖에 있다: 머리" "진입 검사 짝: 커밋 뒤에 머리를 고치면 멈춘다"
 
 # 7. 재분해 표 — 세션 상태 폴더가 아니라 펜스의 임시 파일에 쓰이고, 생성기 rc 를 넘기며, 끝나면 지워진다
 rf="$(awk '/^## 5\. 적용/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$RED")"

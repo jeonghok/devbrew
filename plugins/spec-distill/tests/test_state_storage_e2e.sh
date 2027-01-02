@@ -17,11 +17,11 @@ fence() {   # fence <파일> <마커 이름> → 그 마커 사이 첫 bash 펜�
 bash_with() {   # bash_with <파일> <고정 문자열> → 그 문자열을 담은 첫 bash 펜스
   awk -v pat="$2" '/^```bash$/ {b=1; buf=""; next} b && /^```$/ {b=0; if (!done && index(buf, pat)) {printf "%s", buf; done=1}; next} b {buf = buf $0 "\n"}' "$1"
 }
-SK="$SD/skills/context-build/SKILL.md"; FIN="$SD/skills/context-build/references/finishing.md"
+SK="$SD/skills/context-build/SKILL.md"; FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"
 RB="$SD/skills/reviewing-brief/SKILL.md"
 PH='<Step A.5 의 PAYLOAD 절대경로>'
 
-ENTRY="$(fence "$SK" context-state-entry)"; COMMIT="$(fence "$FIN" context-commit)"; BA="$(fence "$FIN" advice-ba)"
+ENTRY="$(fence "$SK" context-state-entry)"; COMMIT="$(fence "$FIN_C" context-commit)"; BA="$(fence "$FIN_R" advice-ba)"
 RB_OPEN="$(fence "$RB" ledger-open)"; RB_TAKE="$(fence "$RB" ledger-takeover)"; RB_GUARD="$(fence "$RB" ledger-guard)"
 RB_HEAD="$(bash_with "$RB" 'init_rc=0; python3 "$PR/scripts/brief_review_state.py" init "$STATE"')"
 RB_PROF="$(awk '/^## 프로필/{f=1} f&&/^```bash$/{c=1;next} c&&/^```$/{exit} c' "$RB")"

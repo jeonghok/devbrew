@@ -23,8 +23,8 @@ import re
 import unittest
 from pathlib import Path
 
-FIN = (Path(__file__).resolve().parent.parent / "skills" / "context-build"
-       / "references" / "finishing.md")
+REFS = Path(__file__).resolve().parent.parent / "skills" / "context-build" / "references"
+FINISHING = [REFS / name for name in ("finishing.md", "finishing-review.md", "finishing-close.md")]   # 마무리 — 도는 차례
 RD = Path(__file__).resolve().parent.parent / "skills" / "roadmap-draft" / "SKILL.md"
 RD_PR_MERGE = Path(__file__).resolve().parent.parent / "skills" / "roadmap-draft" / "references" / "pr-merge.md"
 
@@ -87,34 +87,33 @@ def bash_fences(text):
 
 
 class FinishingBlockScope(unittest.TestCase):
-    def setUp(self):
-        self.text = FIN.read_text(encoding="utf-8")
-        self.fences = bash_fences(self.text)
-
     def test_corpus_is_actually_read(self):
         """양성 대조 — 펜스를 못 찾으면 아래 단언이 통째로 공허해진다.
 
-        부재 검사만으로 된 락은 대상 파일을 지워도 통과한다. 여기서는 '펜스가 셋 이상 있고
+        부재 검사만으로 된 락은 대상 파일을 지워도 통과한다. 여기서는 '파일마다 펜스가 하나 이상, 합쳐 셋 이상 있고
         그중 게이트 호출(check_brief.py)을 담은 것이 있다' 를 먼저 못 박는다.
         """
-        self.assertGreaterEqual(len(self.fences), 3,
-                                "finishing.md 에서 bash 펜스를 셋 이상 못 찾았다 — 추출기가 깨졌다")
-        joined = "\n".join("\n".join(b) for _, _, b in self.fences)
-        self.assertIn("check_brief.py", joined,
+        bodies = []
+        for path in FINISHING:
+            fences = bash_fences(path.read_text(encoding="utf-8"))
+            self.assertGreaterEqual(len(fences), 1, "%s 에서 bash 펜스를 못 찾았다 — 추출기가 깨졌다" % path.name)
+            bodies += ["\n".join(b) for _, _, b in fences]
+        self.assertGreaterEqual(len(bodies), 3, "마무리 글에서 bash 펜스를 셋 이상 못 찾았다 — 추출기가 깨졌다")
+        self.assertIn("check_brief.py", "\n".join(bodies),
                       "게이트 호출이 어떤 bash 펜스에도 없다 — 락이 겨눌 대상이 사라졌다")
 
     def test_no_variable_carried_across_fences(self):
         """펜스마다: 쓰인 변수 ⊆ 그 펜스가 정의한 변수 ∪ 환경 제공."""
-        offenders = unbound_per_fence(self.text)
+        offenders = [(path.name,) + o for path in FINISHING for o in unbound_per_fence(path.read_text(encoding="utf-8"))]
         self.assertEqual(
             offenders, [],
-            "블록 간에 변수를 나르는 bash 펜스가 있다 (줄범위, 미정의 변수): %r\n"
+            "블록 간에 변수를 나르는 bash 펜스가 있다 (파일, 줄범위, 미정의 변수): %r\n"
             "각 펜스는 머리에서 경로를 다시 도출해야 한다 — Bash 도구는 호출마다 새 셸이다."
             % (offenders,))
 
     def test_redecompose_fences_same_rule(self):
         """같은 꼴(`IFS= read -r` + heredoc · `${TMPDIR:-/tmp}`)의 재분해 적용 펜스도 같은 규칙으로 잰다."""
-        red = FIN.parents[3] / "references" / "redecompose.md"
+        red = REFS.parents[2] / "references" / "redecompose.md"
         text = red.read_text(encoding="utf-8")
         self.assertTrue(any("roadmap_write.py\" update" in "\n".join(b) for _, _, b in bash_fences(text)),
                         "redecompose.md 에서 적용 펜스를 못 찾았다 — 아래 단언이 공허해진다")

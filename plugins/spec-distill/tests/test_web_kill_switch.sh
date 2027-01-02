@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AC7b·AC7c — web kill switch가 소비자 각각에 인라인으로 살아 있는가.
+# AC7b·AC7c — web kill switch가 소비자 각각에 살아 있는가. 컨텍스트 쌓기의 소비자는 `scripts/research_prep.sh <조사>` 로 묻고, 그 밖의 소비자는 인라인 확인 블록을 갖는다.
 #
 # 왜 소비자별로 나누는가: v0.24.12가 web_budget.py를 지우면서 kill switch 구현을
 # 두 소비자로 이전했다. 한 파일에 대한 assert가 다른 파일을 덮으면, 한쪽에서
@@ -12,6 +12,7 @@ set -u -o pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$REPO_ROOT/plugins/spec-distill"
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
+PREP="$SD/scripts/research_prep.sh"   # 조사 하나를 띄우기 전 확인 — 스위치는 여기서 읽는다
 
 # ── 소비자 목록은 **열거하지 않고 도출한다** ────────────────────────────────
 # 열거는 공간에도 시간에도 fail-open이다.
@@ -44,7 +45,8 @@ fi
 #   예전엔 "이 파일 어딘가에 CHECK가 있다"였다. 그 명제는 dispatch가 열 개여도
 #   가드가 하나면 참이다 — context-build가 정확히 그 상태였다(R2 블록 하나가
 #   coverage-mapper dispatch까지 '덮는' 것처럼 보였다). 이제 각 dispatch 지점마다
-#   그 **위쪽 WINDOW줄 안에** 스위치 확인이 있어야 한다.
+#   그 **위쪽 WINDOW줄 안에** 그 agent 이름으로 `research_prep.sh` 를 부르는 줄이 있어야 한다.
+#   그 스크립트가 모르는 agent(종료 코드 2 — brief 리뷰의 doc-critic-web)는 인라인 확인 블록이 있어야 한다.
 GUARD_WINDOW=40
 # Task 32(무게 감축): 스킬 절차 전문이 `skills/<skill>/references/*.md` 로 분리되기
 # 시작했다(context-build/references/finishing.md). 표면을 SKILL.md 로만 잡으면
@@ -75,6 +77,12 @@ if [[ -d "$SD/references" && "$n_plugin_ref" -lt 1 ]]; then
   no "코퍼스: $SD/references 는 있는데 도출이 0건 — 플러그인 레벨 글롭이 깨졌다"
 fi
 
+inline_agents=""   # 스크립트가 모르는 agent
+for a in $web_agents; do
+  prep_rc=0; bash "$PREP" "$a" >/dev/null 2>&1 || prep_rc=$?
+  [[ "$prep_rc" -ne 2 ]] || inline_agents="$inline_agents $a"
+done
+n_disp_all=0
 for sk in "${surfaces[@]+"${surfaces[@]}"}"; do
   [[ -f "$sk" ]] || continue
   case "$sk" in
@@ -93,37 +101,71 @@ for sk in "${surfaces[@]+"${surfaces[@]}"}"; do
     && no "$name: 상한 게이트 재도입" \
     || ok "$name: 상한 게이트 없음"
 
-  # 이 skill이 dispatch하는 web agent의 줄번호를 전부 모은다(접두사 선택적).
-  dispatch_lines=""
+  # 이 skill이 dispatch하는 web agent 의 자리마다(접두사 선택적) 그 위 GUARD_WINDOW 줄 안의 확인을 찾는다.
+  n_disp=0; unguarded=""
   for a in $web_agents; do
-    ls="$(grep -nE "subagent_type:[[:space:]]*\"(spec-distill:)?${a}\"" "$sk" | cut -d: -f1 || true)"
-    [[ -n "$ls" ]] && dispatch_lines="$dispatch_lines $ls"
-  done
-  [[ -n "${dispatch_lines// /}" ]] || continue
-
-  # 스위치가 확인되는 줄번호(그 형태가 무엇이든 — bash 블록이든 산문이든).
-  guard_lines="$(grep -n 'DEVBREW_SPEC_DISTILL_DISABLE_WEB' "$sk" | cut -d: -f1 || true)"
-
-  unguarded=""
-  for d in $dispatch_lines; do
-    nearest=-1
-    for g in $guard_lines; do
-      [[ "$g" -le "$d" && "$g" -gt "$nearest" ]] && nearest="$g"
+    guard="^bash \"\\\$SD/scripts/research_prep\\.sh\" ${a}\$"
+    [[ " $inline_agents " != *" $a "* ]] || guard="$CHECK"
+    for d in $(grep -nE "subagent_type:[[:space:]]*\"(spec-distill:)?${a}\"" "$sk" | cut -d: -f1); do
+      n_disp=$((n_disp + 1)); n_disp_all=$((n_disp_all + 1))
+      from=$((d - GUARD_WINDOW)); [[ "$from" -ge 1 ]] || from=1
+      above="$(sed -n "${from},${d}p" "$sk")"
+      grep -qE "$guard" <<<"$above" || unguarded="$unguarded ${a}:${d}"
     done
-    if [[ "$nearest" -lt 0 || $((d - nearest)) -gt "$GUARD_WINDOW" ]]; then
-      unguarded="$unguarded $d"
-    fi
   done
-  if [[ -z "${unguarded// /}" ]]; then
-    ok "$name: web agent dispatch $(echo $dispatch_lines | wc -w | tr -d ' ')곳 전부가 스위치 확인 아래에 있다"
+  [[ "$n_disp" -gt 0 ]] || continue
+  if [[ -z "$unguarded" ]]; then
+    ok "$name: web agent dispatch ${n_disp}곳 전부가 그 agent 의 스위치 확인 아래에 있다"
   else
-    no "$name: 스위치 확인 없는 web agent dispatch — 줄$unguarded (위 ${GUARD_WINDOW}줄 내 확인 부재)"
+    no "$name: 스위치 확인 없는 web agent dispatch —$unguarded (위 ${GUARD_WINDOW}줄 내 확인 부재)"
   fi
-
-  grep -qE "$CHECK" "$sk" \
-    && ok "$name: 실행 가능한 스위치 확인 블록 실재" \
-    || no "$name: 스위치 확인이 실행 가능한 형태가 아니다(산문만으로는 집행되지 않는다)"
 done
+[[ "$n_disp_all" -ge 5 ]] \
+  && ok "도출: web agent dispatch ${n_disp_all}곳을 찾았다(위 근접 확인이 공허하지 않다)" \
+  || no "도출: web agent dispatch 를 ${n_disp_all}곳만 찾았다 — 부름 틀의 꼴이 바뀌었나"
+
+# 본체가 직접 하는 웹 Landscape 는 agent 가 없다 — 그 절에 확인 펜스가 있는지로 본다.
+LAND="$(awk '/^```/{c=!c} !c && /^## 웹 Landscape/{f=1;next} !c && /^##/{f=0} f' "$SD/skills/context-build/references/research.md")"
+grep -qxF 'bash "$SD/scripts/research_prep.sh" web-landscape' <<<"$LAND" \
+  && ok "웹 Landscape: 절에 스위치 확인 펜스가 있다" || no "웹 Landscape: 절에 스위치 확인 펜스가 없다"
+assert_contains "$(tr '\n' ' ' <<<"$LAND")" '검색할 때마다 직전에 다시' "웹 Landscape: 검색할 때마다 직전에 다시 돌린다"
+assert_contains "$(tr '\n' ' ' <<<"$LAND")" 'stdout 첫 줄이 `research-prep: GO` 일 때만 검색합니다.' "웹 Landscape: 판결이 GO 일 때만 검색한다"
+
+# ── research_prep.sh — 스위치의 값마다 판결을 본다. 끈 것은 정확히 "1" 뿐이다 ─────────────
+prep() { bash "$PREP" "$@" 2>/dev/null; }   # 환경은 부르는 쪽이 붙인다
+for a in open-researcher blind-spot-prober steelman-builder web-landscape; do
+  rc=0; out="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 prep "$a")" || rc=$?
+  assert_eq "$rc:$out" "0:research-prep: SKIP" "웹이 꺼지면 $a 를 띄우지 않는다(종료 코드 0, 실을 글 없음)"
+  for v in 0 true "" 01 10 " 1"; do
+    rc=0; out="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB="$v" prep "$a")" || rc=$?
+    assert_eq "$rc:$(head -1 <<<"$out")" "0:research-prep: GO" "값 '$v' 는 끈 것이 아니다 — $a"
+  done
+  rc=0; out="$(unset DEVBREW_SPEC_DISTILL_DISABLE_WEB; prep "$a")" || rc=$?
+  assert_eq "$rc:$(head -1 <<<"$out")" "0:research-prep: GO" "스위치가 없으면 켜진 것이다 — $a"
+done
+for v in 1:true 0:false true:false :false; do
+  rc=0; out="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB="${v%:*}" prep coverage-mapper)" || rc=$?
+  assert_eq "$rc:$(head -2 <<<"$out")" "$(printf '0:research-prep: GO\nweb_disabled=%s' "${v#*:}")" "coverage-mapper 는 스위치 '${v%:*}' 에서도 띄우고 web_disabled=${v#*:} 를 낸다"
+done
+assert_eq "$(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 prep repo-researcher | head -1)" "research-prep: GO" "repo-researcher 는 웹 스위치를 보지 않는다"
+# 꺼졌을 때 물러나는 길 — 조사마다 다르다.
+while IFS='|' read -r a want; do
+  err="$(DEVBREW_SPEC_DISTILL_DISABLE_WEB=1 bash "$PREP" "$a" 2>&1 >/dev/null)"
+  assert_eq "$err" "[spec-distill] web 비활성 — $want" "웹이 꺼졌을 때의 길 — $a"
+done <<'WAYS'
+open-researcher|open-researcher 를 띄우지 않는다. 레포 질문은 repo-researcher 로 보내고, 웹 질문은 「웹이 꺼져 확인하지 못함」으로 «지금 이해»에 불확실로 적는다.
+coverage-mapper|coverage-mapper가 codebase 근거만 사용
+blind-spot-prober|blind-spot-prober 자동 생략, inline premortem으로 전환
+steelman-builder|steelman 자동 생략, 사용자에게 의심 방향 수동 확인 요청
+web-landscape|landscape 생략, codebase 근거만 사용
+WAYS
+# 모르는 이름 — 띄워도 된다고도, 띄우지 말라고도 하지 않는다.
+for a in "" 'no-such' 'coverage-mapper;x' 'coverage-mapper ' 'coverage*' 'doc-critic-web'; do
+  rc=0; out="$(prep "$a")" || rc=$?
+  assert_eq "$rc:$out" "2:" "모르는 이름 '$a' 에는 판결을 내지 않는다"
+done
+rc=0; out="$(prep)" || rc=$?; assert_eq "$rc:$out" "2:" "이름이 없으면 판결을 내지 않는다"
+rc=0; out="$(prep coverage-mapper open-researcher)" || rc=$?; assert_eq "$rc:$out" "2:" "이름이 둘이면 판결을 내지 않는다"
 
 # ── reviewing-brief: 이 자리에서 스위치를 소비하는 것은 둘이다 ─────────────────────
 # ① 탐지 dispatch 의 선택 펜스 — 웹 도구를 가진 doc-critic-web 을 dispatch 하므로 위 루프가

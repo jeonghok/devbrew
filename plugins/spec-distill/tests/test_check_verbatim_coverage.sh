@@ -606,10 +606,10 @@ out="$(vc)"; rc=$?
   && ok "vc_irrelevant_verbatim_rc1: S2 verbatim → rc 1 · not_chosen [S2]" || no "vc_irrelevant_verbatim_rc1: rc=$rc $out"
 adv="$(tool field advisories <<<"$out")"
 adv_ok=1
-for ph in 'S2(외부 선례 무관)' '고른 선택지로 기록되지 않았다' '마무리 단계' '그 질문을 선택지로 다시 묻는다' '다른 세션' '이어 갈 수 없다'; do
+for ph in 'S2(외부 선례 무관)' '고른 선택지로 기록되지 않았다' '마무리 단계' '그 질문을 선택지로 다시 묻는다' '다른 세션' '이미 끝난 컨텍스트 쌓기는 이어 갈 수 없고' '끝나지 않은 것은 그 상태 파일로'; do
   grep -qF -- "$ph" <<<"$adv" || { adv_ok=0; no "vc_irrelevant_verbatim_rc1: advisory 에 「${ph}」 가 없다: $adv"; }
 done
-[[ $adv_ok -eq 1 ]] && ok "vc_irrelevant_verbatim_rc1: advisory 가 S2 · 종류 · 고른 선택지 아님 · 마무리 단계가 다시 묻는다 · 다른 세션이면 이어 갈 수 없다를 말한다"
+[[ $adv_ok -eq 1 ]] && ok "vc_irrelevant_verbatim_rc1: advisory 가 S2 · 종류 · 고른 선택지 아님 · 마무리 단계가 다시 묻는다 · 다른 세션이면 끝난 일과 이을 수 있는 일을 가른다를 말한다"
 assert_eq "$(tool field missing_ids <<<"$out")|$(tool field not_contained <<<"$out")|$(tool field unknown_ids <<<"$out")" "[]|[]|[]" \
   "vc_irrelevant_verbatim_rc1: rc 1 의 이유가 원문 완전성 키가 아니다"
 
@@ -790,8 +790,8 @@ grep -qF '원문 완전성 검사(닫은 답의 출처 대조 포함)를 건너�
   && ok "RB 펜스: 건너뛰기 알림이 닫은 답의 출처 대조도 건너뛴다고 말한다" || no "RB 펜스: 건너뛰기 알림에 닫은 답의 출처 대조가 없다"
 grep -qF '1) echo "[spec-distill] §6 원문 완전성 위반이나 닫은 답의 출처 위반' <<<"$W_GATE_CL" \
   && ok "RB 펜스: rc 1 문장이 원문 완전성 위반과 닫은 답의 출처 위반을 함께 말한다" || no "RB 펜스: rc 1 문장에 닫은 답의 출처 위반이 없다"
-FIN="$SD_DIR/skills/context-build/references/finishing.md"
-A5="$(awk '/^### Step A\.5/{f=1;next} f && /^### /{exit} f' "$FIN")"
+FIN="$SD_DIR/skills/context-build/references/finishing.md"; FIN_R="$SD_DIR/skills/context-build/references/finishing-review.md"
+A5="$(awk '/^### Step A\.5/{f=1;next} f && /^### /{exit} f' "$FIN_R")"
 for ph in '닫는 선택지' '「조사 계속」' '대기 줄 블록 한 곳에만' 'brief §4 그 줄의 `@S` 만' '3 · 4 · 7 · 8 을 다시 돈 뒤 Step A.5 로' '세션을 넘겨' '마지막 포화 판정 번호 다음 수'; do
   grep -qF -- "$ph" <<<"$A5" && ok "finishing Step A.5 되묻기 갈래: 「${ph}」" || no "finishing Step A.5 되묻기 갈래에 「${ph}」 가 없다"
 done

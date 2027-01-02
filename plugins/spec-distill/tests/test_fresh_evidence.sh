@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/fresh-evidence.md plugins/spec-distill/references/research-claims.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-audit-template.md
+# guards: plugins/spec-distill/references/fresh-evidence.md plugins/spec-distill/references/research-claims.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-audit-template.md plugins/spec-distill/scripts/research_prep.sh
 #
 # 신선한 근거 원칙 여덟이 원문 그대로 · 행동 한 줄과 함께 실려 있는가, 낡은 지식 바로잡기와
 # 사용자 판단 · 외부 사실 구분 문장이 있는가, 주문 요약 표지가 한 쌍인가, 웹 근거 선택 칸이
 # 별도 절에 있고 어느 게이트도 읽지 않는가, 「대체됨」 줄이 state 라운드 기록에서 audit 프로세스 로그로
-# 옮겨 가는 길(finishing Step A · audit 템플릿)이 있는가. 실제 agent 는 부르지 않는다.
+# 옮겨 가는 길(finishing Step A · audit 템플릿)이 있는가. 요약을 읽지 못하면 `research_prep.sh` 가
+# open-researcher 만 막는가. 실제 agent 는 부르지 않는다.
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT/plugins/spec-distill"
@@ -14,6 +15,7 @@ if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/references/research-claims.md"
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
   echo "plugins/spec-distill/templates/interview-audit-template.md"
+  echo "plugins/spec-distill/scripts/research_prep.sh"
   exit 0
 fi
 
@@ -82,5 +84,30 @@ for k in source_kind checked_at version certainty; do
   if grep -qE "^[[:space:]]*-?[[:space:]]*${k}:" <<<"$SEC"; then ok "AC9: 선택 칸 ${k}"; else no "AC9: 선택 칸 ${k} 부재"; fi
 done
 assert_contains "$(tr '\n' ' ' <<<"$SEC")" '없어도 실패하지 않는다' "AC9: 선택 칸은 선택"
+# 요약을 읽지 못하면 — 요약을 싣는 open-researcher 만 띄우지 않는다. 플러그인 사본의 요약 파일을 망가뜨려 본다.
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/sd-fresh.XXXXXX")" || { echo "scratch 생성 실패" >&2; exit 1; }
+[ -n "$SCRATCH" ] && [ -d "$SCRATCH" ] || { echo "scratch 가 유효한 디렉토리가 아니다" >&2; exit 1; }
+trap 'rm -rf "$SCRATCH"' EXIT
+BAD="$SCRATCH/pr"; mkdir -p "$BAD/scripts" "$BAD/references"
+cp "$SD/scripts/research_prep.sh" "$BAD/scripts/"; cp "$RC" "$BAD/references/"
+prep() { env -u DEVBREW_SPEC_DISTILL_DISABLE_WEB bash "$BAD/scripts/research_prep.sh" "$1" 2>"$SCRATCH/err"; }
+cp "$FE" "$BAD/references/"; out="$(prep open-researcher)"; rc=$?
+assert_eq "$rc:$(head -1 <<<"$out")" "0:research-prep: GO" "요약(양성대조): 멀쩡한 사본이면 띄운다"
+for how in 없음 '빈 파일' '권한 없음' '표식 없음' '표식 사이가 빔'; do
+  f="$BAD/references/fresh-evidence.md"; rm -f "$f"
+  case "$how" in
+    '빈 파일') : > "$f" ;;
+    '권한 없음') [ "$(id -u)" -ne 0 ] || { echo "  SKIP: 요약 권한 없음 — root 는 권한 000 도 읽는다"; continue; }; cp "$FE" "$f"; chmod 000 "$f" ;;
+    '표식 없음') grep -v 'order-summary:' "$FE" > "$f" ;;
+    '표식 사이가 빔') printf '%s\n' '<!-- order-summary:begin -->' '<!-- order-summary:end -->' > "$f" ;;
+  esac
+  out="$(prep open-researcher)"; rc=$?
+  assert_eq "$rc:$out" "1:research-prep: SKIP" "요약 ${how}: open-researcher 는 종료 코드 1 이고 실을 글이 없다"
+  assert_contains "$(cat "$SCRATCH/err")" 'open-researcher 를 띄우지 않고 본체가 직접 조사한다' "요약 ${how}: 본체가 직접 조사하라고 말한다"
+  for a in repo-researcher coverage-mapper blind-spot-prober steelman-builder web-landscape; do
+    out="$(prep "$a")"; rc=$?
+    assert_eq "$rc:$(head -1 <<<"$out")" "0:research-prep: GO" "요약 ${how}: 요약을 싣지 않는 ${a} 는 그대로 띄운다"
+  done
+done
 
 finish

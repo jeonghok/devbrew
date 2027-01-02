@@ -10,6 +10,9 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 NUM_FILES=(
   plugins/spec-distill/skills/context-build/SKILL.md
   plugins/spec-distill/skills/context-build/references/finishing.md
+  plugins/spec-distill/skills/context-build/references/finishing-review.md
+  plugins/spec-distill/skills/context-build/references/finishing-close.md
+  plugins/spec-distill/skills/context-build/references/research.md
   plugins/spec-distill/skills/roadmap-draft/SKILL.md
   plugins/spec-distill/skills/roadmap-draft/references/pr-merge.md
   plugins/spec-distill/skills/intent-sync/SKILL.md
@@ -85,23 +88,26 @@ for f in $CORPUS; do lacks "$f" 'decompose_edits' "AC29 ②: 스키마에 없는
 
 # ── 컨텍스트 쌓기 본문과 그 reference (과제 2) ────────────────────────────────────────
 CB=plugins/spec-distill/skills/context-build/SKILL.md
+RES=plugins/spec-distill/skills/context-build/references/research.md   # 조사
 lacks "$CB" '§2.4' "AC29 ③: 없는 절 번호 「§2.4」 가 본문에 없다"
+lacks "$RES" '§2.4' "AC29 ③: 없는 절 번호 「§2.4」 가 조사 글에 없다"
 has   plugins/spec-distill/skills/context-build/references/state-migration.md '## State location' "AC29 ③(양의 짝): 이전 reference 가 있고 State location 절을 가리킨다"
 lacks plugins/spec-distill/skills/context-build/references/state-migration.md '§2.4' "AC29 ③: 없는 절 번호 「§2.4」 가 이전 reference 에 없다"
 has   "$CB" 'State location` 스키마' "AC29 ③(양의 짝): 스키마를 절 이름으로 가리킨다"
 lacks "$CB" '다음 결정 · 질문 하나' "AC29 ⑧: 라운드 꼴이 「질문 하나」 로 적히지 않는다"
+lacks "$RES" '다음 결정 · 질문 하나' "AC29 ⑧: 조사 글에도 라운드 꼴이 「질문 하나」 로 적히지 않는다"
 has   "$CB" '질문을 여럿 묶을 수 있다' "AC29 ⑧(양의 짝): 여럿 묶기 허용 문장이 남아 있다"
 has   "$CB" '모델 판단으로 건너뜀' "AC29 ⑦: 종료 조건이 건너뜀을 말한다(계획 1 이 닫음 — 지킨다)"
 has   plugins/spec-distill/skills/context-build/references/state-file.md '## 위험 줄 대기' "AC29 ⑨: 상태 파일 본문 목록에 두 절이 있다(계획 1 이 닫음 — 지킨다)"
 has   "$CB" '## 3-path routing' "AC30(양의 짝): 질문 경로 절 머리가 번호 없이 남아 있다"
 has   "$CB" 'S1 은 원자료가 실렸을 때만 든다' "닫힘 규칙: 모델이 줄인 S1 은 사용자 원문 인용으로 세지 않는다"
 has   "$CB" '해결돼도 목록에서 지우지 않는다' "AC31 ⑨: 해결된 결정을 목록에서 지우지 않는다"
-has   "$CB" 'subagent 에 넘기는 플러그인 파일은 경로가 아니라 내용으로 싣는다' "AC31 ⑤: 플러그인 파일은 내용으로 싣는다"
-has   "$CB" '웹 kill switch 는 dispatch 자리마다 따로 확인한다' "AC31 ⑦: 끄는 변수를 dispatch 자리마다 확인한다"
+has   "$RES" 'subagent 에 넘기는 플러그인 파일은 경로가 아니라 내용으로 싣는다' "AC31 ⑤: 플러그인 파일은 내용으로 싣는다"
+has   "$RES" '웹 kill switch 는 dispatch 자리마다 따로 확인한다' "AC31 ⑦: 끄는 변수를 dispatch 자리마다 확인한다"
 # AC31 ⑦ 은 보안 갈래(끄는 스위치를 지키는 문장)다 — 문장이 든 줄 전체를 등호로 물고(같은 줄에 되풀이하거나 예외를 붙이면 실패한다), 그 문장이 웹 kill switch 펜스 바로 앞 문단에 한 번만 있는지 본다.
 KS_SENT='**웹 kill switch 는 dispatch 자리마다 따로 확인한다(dispatch 직전에) — landscape 확인으로 갈음하지 않는다.**'
 ks_rc=0
-python3 - "$ROOT/$CB" "$KS_SENT" <<'PY' || ks_rc=$?
+python3 - "$ROOT/$RES" "$KS_SENT" <<'PY' || ks_rc=$?
 import sys
 
 path, sent = sys.argv[1], sys.argv[2]
@@ -115,7 +121,8 @@ if lines[i] != sent + " `coverage-mapper`는":
 j = next((k for k in range(i + 1, len(lines)) if lines[k].lstrip().startswith("```")), None)
 if j is None or j - i > 8 or any(not lines[k].strip() for k in range(i, j - 1)):
     sys.exit(4)
-if j + 1 >= len(lines) or "DEVBREW_SPEC_DISTILL_DISABLE_WEB" not in lines[j + 1]:
+end = next((k for k in range(j + 1, len(lines)) if lines[k].strip() == "```"), len(lines))
+if 'bash "$SD/scripts/research_prep.sh" coverage-mapper' not in lines[j + 1:end]:
     sys.exit(5)
 PY
 if [ "$ks_rc" -eq 0 ]; then ok "AC31 ⑦(보안 갈래): 웹 kill switch 문장 전체가 그 펜스 바로 앞 문단에 한 번 있다"
@@ -124,16 +131,17 @@ has   "$CB" '끝맺음 전에 라운드 안에서 닫는다' "AC31: internal_res
 has   plugins/spec-distill/skills/context-build/references/state-file.md '리뷰 결정 문구는 그렇게 정했다는 사실과 뜻까지만 읽는다' "글 일곱 ⑦: 컨텍스트 쌓기의 원자료 읽기도 리뷰 결정 문구를 뜻까지만 읽는다"
 
 # ── 끝맺음 절차 (과제 3) ──────────────────────────────────────────────────────────────
-FIN=plugins/spec-distill/skills/context-build/references/finishing.md
-lacks "$FIN" '5-section' "AC29 ①: audit 를 「5-section」 이라 부르지 않는다"
+FIN=plugins/spec-distill/skills/context-build/references/finishing.md; FIN_R=plugins/spec-distill/skills/context-build/references/finishing-review.md; FIN_C=plugins/spec-distill/skills/context-build/references/finishing-close.md
+fin_lacks() { local f; for f in "$FIN" "$FIN_R" "$FIN_C"; do lacks "$f" "$1" "$2 (${f##*/})"; done; }   # 마무리 세 파일 모두에 없다
+fin_lacks '5-section' "AC29 ①: audit 를 「5-section」 이라 부르지 않는다"
 has   "$FIN" 'audit 템플릿의 절 구조를 확보' "AC29 ①(양의 짝): audit 구조를 템플릿으로 가리킨다"
-has   "$FIN" '`advice-list` 는 읽기 전용이다' "AC29 ⑩(양의 짝): 끝난 일 문장을 걷고도 읽기 전용 문장은 남는다"
-lacks "$FIN" '두 경우에 온다' "「두 경우」 머리: B-S 로 오는 자리를 수로 적지 않는다"
-has   "$FIN" 'B-S 로 오는 자리' "「두 경우」 머리(양의 짝): B-S 로 오는 자리를 이름으로 든다"
-has   "$FIN" '리뷰 라운드를 돈 뒤 Step B 를 B-0 부터 다시 돈다' "「두 경우」: 나눈 일 갈래 뒤에 돌아갈 자리가 있다"
-lacks "$FIN" 'brief terminal' "④: 정의 없는 「terminal advisory」 가 없다"
-has   "$FIN" '설계(brainstorming)로 넘기지 않는다' "글 일곱 ②: ④ 가 넘기지 않는다는 것을 로드맵 잡기 줄과 가른다"
-has   "$FIN" '치환하지 못하면 줄을 노출하지 않는다 — 줄을 만들지 못한 사유와 결과물 경로' "글 일곱 ⑤: 로드맵 잡기 줄을 못 만들면 사유와 결과물 경로를 알린다"
+has   "$FIN_R" '`advice-list` 는 읽기 전용이다' "AC29 ⑩(양의 짝): 끝난 일 문장을 걷고도 읽기 전용 문장은 남는다"
+fin_lacks '두 경우에 온다' "「두 경우」 머리: B-S 로 오는 자리를 수로 적지 않는다"
+has   "$FIN_R" 'B-S 로 오는 자리' "「두 경우」 머리(양의 짝): B-S 로 오는 자리를 이름으로 든다"
+has   "$FIN_R" '리뷰 라운드를 돈 뒤 Step B 를 B-0 부터 다시 돈다' "「두 경우」: 나눈 일 갈래 뒤에 돌아갈 자리가 있다"
+fin_lacks 'brief terminal' "④: 정의 없는 「terminal advisory」 가 없다"
+has   "$FIN_C" '설계(brainstorming)로 넘기지 않는다' "글 일곱 ②: ④ 가 넘기지 않는다는 것을 로드맵 잡기 줄과 가른다"
+has   "$FIN_C" '치환하지 못하면 줄을 노출하지 않는다 — 줄을 만들지 못한 사유와 결과물 경로' "글 일곱 ⑤: 로드맵 잡기 줄을 못 만들면 사유와 결과물 경로를 알린다"
 has   "$FIN" '🗣 사용자 발화 · ☑ 사용자 선택 · ✎ 모델 추론' "§6 범례: 끝맺음 글에 표시 규칙 범례가 있다"
 
 # ── 의도 싱크 본문 · seed 기록 템플릿 (과제 4) ─────────────────────────────────────────

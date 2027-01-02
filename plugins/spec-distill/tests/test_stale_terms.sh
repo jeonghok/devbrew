@@ -405,6 +405,8 @@ ac9_files=(
   "$SD/references/proceed-gate.md"
   "$SD/skills/intent-sync/SKILL.md"
   "$SD/skills/context-build/references/finishing.md"
+  "$SD/skills/context-build/references/finishing-review.md"
+  "$SD/skills/context-build/references/finishing-close.md"
   "$SD/skills/spec-review/SKILL.md"
 )
 for f in "${ac9_files[@]}"; do
@@ -425,8 +427,8 @@ ac9_opts=(
   '1|references/proceed-gate.md|「이어서 <다음 단계>」 · 「수정 필요」'
   '1|references/proceed-gate.md|「이어서 다음 단계로」'
   '1|skills/intent-sync/SKILL.md|- 「이어서 컨텍스트 쌓기」 — '
-  '1|skills/context-build/references/finishing.md|「확정하고 끝낸다」 대신 「확정하고 이어서 로드맵 잡기」 를 둔다'
-  '1|skills/context-build/references/finishing.md|「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」'
+  '1|skills/context-build/references/finishing-review.md|「확정하고 끝낸다」 대신 「확정하고 이어서 로드맵 잡기」 를 둔다'
+  '1|skills/context-build/references/finishing-review.md|「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 계획 작성」 · 「수정 필요」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 리더」 · 「수정 필요」'
 )
@@ -474,6 +476,6 @@ else
   no "V15/AC9 양성 대조: 임시 폴더를 만들지 못해 대조를 돌리지 못했다"
 fi
 # 하나짜리 brief 의 리더 갈래 — 위 목록 핀이 로드맵 게이트만 재므로 B-2 의 갈래 이름 줄을 따로 뜬다.
-one_opt="$(grep -F '「확정하고 이어서 리더 — 로드맵 PR 머지까지」 · 「확정 목록 수정」' "$SD/skills/context-build/references/finishing.md")"
+one_opt="$(grep -F '「확정하고 이어서 리더 — 로드맵 PR 머지까지」 · 「확정 목록 수정」' "$SD/skills/context-build/references/finishing-review.md")"
 [[ -n "$one_opt" ]] && ok "V15/AC9(양성 대조): 하나짜리 brief 의 리더 갈래 줄을 떴다" || no "V15/AC9: 하나짜리 brief 의 리더 갈래 줄이 없다"
 finish

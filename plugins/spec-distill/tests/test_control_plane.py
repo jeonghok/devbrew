@@ -430,7 +430,7 @@ class InterviewFolders(unittest.TestCase):
         (d / name).write_text(STATE.replace("type: context-state", "type: " + kind), encoding="utf-8")
 
     def view(self, new, old):
-        files, errors = cp.interview_files(str(self.top), new, old)
+        files, errors = cp.interview_files(str(self.top), new, old, None, cp.Deadline(5))
         return cp.read_interviews(files, errors, cp.Deadline(5))
 
     def test_statusline_counts_both_folders_once(self):
@@ -500,6 +500,112 @@ class InterviewFolders(unittest.TestCase):
         self.put(self.NEW, "2026-10-15-c-context.state.md")
         (self.top / self.NEW / "2026-10-15-c-context.md").write_text("x", encoding="utf-8")   # 짝 결과물이 있다 — 끝난 일
         self.assertEqual(len(self.view(self.NEW, self.NEW)["items"]), 2)
+
+    def pair(self, stem, finished=None, big=None):
+        """새 폴더에 상태 파일(머리에 `finished` 칸, None 이면 칸이 없다)과 짝 결과 문서를 둔다."""
+        self.put(self.NEW, stem + ".state.md")
+        path = self.top / self.NEW / (stem + ".state.md")
+        text = path.read_text(encoding="utf-8")
+        if finished is not None:
+            text = text.replace("type: context-state\n", "type: context-state\nfinished: %s\n" % finished, 1)
+        if big is not None:   # big 은 세 바이트짜리 글자들 앞에 둘 글자 수 — 셋을 다 보면 상한 자리에서 글자가 잘리는 경우가 든다
+            text = text.replace("finished: no\n", "finished: no\nuser_statements:\n  - text: " + "a" * big + "가" * (cp.STATE_MAX_BYTES // 3 + 1) + "\n", 1)
+        path.write_text(text, encoding="utf-8")
+        (self.top / self.NEW / (stem + ".md")).write_text("x", encoding="utf-8")
+        return self.NEW + path.name
+
+    def test_finished_field_wins_over_the_pair(self):
+        going = self.pair("2026-12-29-a-context", "no")
+        self.pair("2026-12-29-b-context", "yes")
+        self.pair("2026-12-29-c-context")
+        self.pair("2026-12-29-d-context", "yes")
+        (self.top / self.NEW / "2026-12-29-d-context.md").unlink()   # yes 는 짝이 없어도 끝난 일이다
+        iv = self.view(self.NEW, self.NEW)
+        self.assertEqual(([i["path"] for i in iv["items"]], iv["errors"]), ([going], []))
+
+    def test_unfinished_pair_too_big_to_parse_is_told(self):
+        """크기 상한을 넘는 상태 파일도 끝나지 않았으면 빠뜨리지 않는다 — 짝이 없는 파일과 같이 읽지 못한 까닭이 나온다."""
+        big = [self.pair("2026-12-29-%d-context" % n, "no", big=n) for n in range(3)]
+        iv = self.view(self.NEW, self.NEW)
+        self.assertEqual((iv["items"], [e["path"] for e in iv["errors"]]), ([], big))
+        self.assertIn("바이트를 넘는다", iv["errors"][0]["reason"])
+
+    def test_state_file_limit_is_4mb(self):
+        """상한은 4MB 다. 꼭 그만큼인 파일은 세고, 한 바이트 넘으면 셀 수 없다고 나온다."""
+        self.assertEqual(cp.STATE_MAX_BYTES, 4 * 1024 * 1024)
+        name = "2026-12-29-a-context.state.md"
+        self.put(self.NEW, name)
+        path = self.top / self.NEW / name
+        text = path.read_bytes()
+        path.write_bytes(text + b"x" * (cp.STATE_MAX_BYTES - len(text)))
+        self.assertEqual(len(self.view(self.NEW, self.NEW)["items"]), 1)
+        path.write_bytes(text + b"x" * (cp.STATE_MAX_BYTES - len(text) + 1))
+        iv = self.view(self.NEW, self.NEW)
+        self.assertEqual((iv["items"], len(iv["errors"])), ([], 1))
+        self.assertIn("%d바이트를 넘는다" % cp.STATE_MAX_BYTES, iv["errors"][0]["reason"])
+
+    def test_big_files_in_progress_are_counted(self):
+        """64KB 를 넘는 상태 파일도 진행 중으로 세고 조사 수를 읽는다 — 라운드 도중(결과 문서 없음)과 마무리 도중(`finished: no`).
+        머리가 길어 `finished` 칸이 뒤쪽에 있어도 끝난 일로 빠지지 않는다."""
+        words = "user_statements:\n  - text: " + "가" * 70000 + "\n"
+        going = ["2026-12-29-a-context", "2026-12-29-b-context", "2026-12-29-c-context"]
+        self.put(self.NEW, going[0] + ".state.md")
+        self.pair(going[1], "no")
+        self.pair(going[2], "no")
+        for stem, old, new in ((going[0], "본문.", "가" * 70000), (going[1], "본문.", "가" * 70000),
+                               (going[2], "finished: no\n", words + "finished: no\n")):
+            path = self.top / self.NEW / (stem + ".state.md")
+            path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
+            self.assertGreater(path.stat().st_size, 3 << 16)
+        iv = self.view(self.NEW, self.NEW)
+        self.assertEqual(iv["errors"], [])
+        self.assertEqual([(i["path"], i["n"], i["limit"]) for i in iv["items"]], [(self.NEW + s + ".state.md", 3, 20) for s in going])
+        self.assertEqual(cp.interview_segment(iv), "컨텍스트 쌓기 조사 3/20 외 2")
+        self.assertEqual(cp.interview_lines(iv)[0], "컨텍스트 쌓기: 진행 중 3개")
+
+    def test_broken_bytes_do_not_hide_an_unfinished_pair(self):
+        """UTF-8 이 아닌 바이트가 있어도 머리의 `finished: no` 를 읽을 수 있으면 셀 수 없다고 까닭과 함께 나온다.
+        칸을 읽지 못하거나 `yes` 거나 칸이 없으면 짝 결과 문서가 있는 끝난 일이다."""
+        no = b"finished: no\n"
+        for name, finished, change, told in (
+                ("작은 파일의 끝", "no", lambda t: t + b"\xff", True),
+                ("64KB 를 넘는 파일의 끝", "no", lambda t: t + b"x" * (1 << 16) + b"\xff", True),
+                ("머리의 다른 줄", "no", lambda t: t.replace(no, no + b"note: \xff\n"), True),
+                ("칸의 값", "no", lambda t: t.replace(no, b"finished: no\xff\n"), False),
+                ("칸의 이름", "no", lambda t: t.replace(no, b"fini\xffshed: no\n"), False),
+                ("칸 두 줄 가운데 하나", "no", lambda t: t.replace(no, no + b"finished: \xff\n"), False),
+                ("머리의 첫 줄", "no", lambda t: b"\xff" + t, False),
+                ("yes", "yes", lambda t: t + b"\xff", False),
+                ("칸 없음", None, lambda t: t + b"\xff", False)):
+            with self.subTest(name):
+                rel = self.pair("2026-12-29-a-context", finished)
+                before = (self.top / rel).read_bytes()
+                (self.top / rel).write_bytes(change(before))
+                self.assertNotEqual((self.top / rel).read_bytes(), before, "전제: 바꿨다")
+                iv = self.view(self.NEW, self.NEW)
+                self.assertEqual(iv, {"items": [], "errors": [{"path": rel, "reason": "UTF-8 이 아니다"}] if told else []})
+                self.assertEqual(cp.interview_segment(iv), "컨텍스트 쌓기 셀 수 없음" if told else "")
+                self.assertEqual(any(rel in line and "셀 수 없음(UTF-8 이 아니다)" in line for line in cp.interview_lines(iv)), told)
+
+    def test_unopenable_pair_stays_finished(self):
+        path = self.top / self.pair("2026-12-29-a-context", "no")
+        path.unlink()
+        os.symlink("loop", str(path))
+        self.assertEqual(self.view(self.NEW, self.NEW), {"items": [], "errors": []})
+
+    def test_file_limit_counts_only_unfinished(self):
+        with mock.patch.object(cp, "STATE_FILES_MAX", 2):
+            for n in range(4):
+                self.pair("2026-12-29-f%d-context" % n)
+            self.assertEqual(self.view(self.NEW, self.NEW), {"items": [], "errors": []})
+            for n in range(3):
+                self.pair("2026-12-29-g%d-context" % n, "no")
+            self.assertIn("2개를 넘는다(3개)", self.view(self.NEW, self.NEW)["errors"][0]["reason"])
+
+    def test_reading_pairs_is_inside_the_time_budget(self):
+        self.pair("2026-12-29-a-context", "no")
+        with self.assertRaises(cp.TimedOut):
+            cp.interview_files(str(self.top), self.NEW, self.NEW, None, cp.Deadline(-1))
 
     def test_parse_accepts_both_state_kinds(self):
         for kind in ("context-state", "interview-state"):

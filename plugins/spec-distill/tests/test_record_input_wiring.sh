@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/record-input.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/references/docreview-profiles/design-doc.md plugins/spec-distill/references/team-files.md plugins/spec-distill/scripts/record_source.py plugins/spec-distill/scripts/interview_state.py
+# guards: plugins/spec-distill/skills/context-build/references/record-input.md plugins/spec-distill/skills/context-build/references/research.md plugins/spec-distill/skills/context-build/references/finishing-close.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/state-file.md plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/agents/coverage-mapper.md plugins/spec-distill/references/docreview-profiles/brief.md plugins/spec-distill/references/docreview-profiles/design-doc.md plugins/spec-distill/references/team-files.md plugins/spec-distill/scripts/record_source.py plugins/spec-distill/scripts/interview_state.py
 # 의도 맞추기 다시 짜기 AC9 · AC10 · AC11 — 컨텍스트 쌓기가 의도 맞추기 기록(`type: intent-record`)을 읽는 규칙과 그 배선.
 # 읽는 규칙의 정본(record-input.md)이 있고, 진입 · 상태 파일 · 끝맺음 · 첫 조사 · 리뷰 프로필 둘 · 팀 파일 글이 기록 갈래를 싣는다.
 # 글이 인용하는 판결 줄 · 칸 이름 · 읽는 법 줄의 라벨은 스크립트를 돌리거나 모듈에서 읽어 견준다(글자를 다시 치지 않는다).
@@ -12,6 +12,8 @@ if [ "${1:-}" = "--emit-scanned" ]; then
     plugins/spec-distill/skills/context-build/SKILL.md \
     plugins/spec-distill/skills/context-build/references/state-file.md \
     plugins/spec-distill/skills/context-build/references/finishing.md \
+    plugins/spec-distill/skills/context-build/references/finishing-close.md \
+    plugins/spec-distill/skills/context-build/references/research.md \
     plugins/spec-distill/agents/coverage-mapper.md \
     plugins/spec-distill/references/docreview-profiles/brief.md \
     plugins/spec-distill/references/docreview-profiles/design-doc.md \
@@ -35,6 +37,7 @@ in_sec() {   # in_sec <파일> <제목 줄 머리> <낱말> <이름> — 낱말�
 
 RI="$SD/skills/context-build/references/record-input.md"; CB="$SD/skills/context-build/SKILL.md"
 SF="$SD/skills/context-build/references/state-file.md"; FIN="$SD/skills/context-build/references/finishing.md"
+FIN_C="$SD/skills/context-build/references/finishing-close.md"; RES="$SD/skills/context-build/references/research.md"
 CM="$SD/agents/coverage-mapper.md"; PB="$SD/references/docreview-profiles/brief.md"
 PD="$SD/references/docreview-profiles/design-doc.md"; TF="$SD/references/team-files.md"
 
@@ -49,10 +52,12 @@ assert_eq "$(grep -c '^| ' "$RI" 2>/dev/null)" "12" "읽는 규칙: 표가 머�
 # ── 진입 — context-build/SKILL.md ──────────────────────────────────────────────
 in_sec "$CB" '### 3. trivia 판정' 'intent-record' "진입 3: 기록이면 가벼운 일 판정을 건너뛴다"
 in_sec "$CB" '### 3.5 ' 'intent-record' "진입 3.5: 기록이면 안내를 건너뛴다"
-awk '/^### 4\. 본 절차로/{exit} 1' "$CB" | grep -qF 'Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md' \
-  && ok "진입 4 앞: 기록이면 references/record-input.md 를 읽으라고 한다" || no "진입 4 앞에 references/record-input.md 를 읽는 줄이 없다"
-in_sec "$CB" '## coverage-mapper dispatch' '기록 전문' "첫 조사: seed 칸에 기록 전문을 싣는다"
-in_sec "$CB" '## coverage-mapper dispatch' '모델이 조사로 넘긴 결정과 추론 · 미확인으로 적은 항목' "첫 조사: reverify 칸에 넘김과 메모 두 절을 싣는다"
+sec "$CB" '## 흐름과 읽을 파일' | grep -qxF 'Read ${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/record-input.md' \
+  && sec "$CB" '## 흐름과 읽을 파일' | grep -F '| 시작 |' | grep -qF '의도 맞추기 기록(`type: intent-record` · 상태 파일의 `intent_record:` 칸)이면 첫 라운드 질문 전에 `record-input.md`' \
+  && ok "시작: 기록이면 첫 라운드 질문 전에 references/record-input.md 를 읽으라고 한다" || no "흐름 표의 시작 행이나 Read 줄에 references/record-input.md 가 없다"
+in_sec "$SF" '### 더 읽을 파일' '본 절차에 들어가기 전에 `record-input.md` 를 읽고' "시작: 상태 파일 글도 기록이면 그 파일을 먼저 읽으라고 한다"
+in_sec "$RES" '## coverage-mapper dispatch' '기록 전문' "첫 조사: seed 칸에 기록 전문을 싣는다"
+in_sec "$RES" '## coverage-mapper dispatch' '모델이 조사로 넘긴 결정과 추론 · 미확인으로 적은 항목' "첫 조사: reverify 칸에 넘김과 메모 두 절을 싣는다"
 
 # ── 상태 파일 — state-file.md ──────────────────────────────────────────────────
 in_sec "$SF" '### 진입 판결' 'context-state: NEW-RECORD' "상태 파일: 진입 판결 표에 NEW-RECORD 행이 있다"
@@ -152,8 +157,10 @@ sec "$RI" "$CKH" | grep -qF '옛 글자' && no "거르기: 옛 글자를 어딘�
 # 판결 줄 없이 죽은 검사 · place(traceback 등)도 걸리는 줄 없음 · 실음으로 읽지 않는다
 in_sec "$RI" "$CKH" '그 밖의 종료 코드(예외로 죽음 등 — 판결 줄도 `[record_source]` 줄도 없다) — 출력을 그대로 보이고 멈춘다.' "거르기: 그 밖의 종료 코드면 출력을 보이고 멈춘다"
 in_sec "$FIN" '### Step A — brief 작성' '그 밖의 종료 코드(예외로 죽음 — traceback · 종료 코드 1 등)도 판결 줄 없이 끝난 것이다. 펜스 출력을 그대로 보이고 끝맺음을 멈춘다.' "끝맺음: 기록 갈래의 그 밖의 종료 코드도 멈춘다"
-grep -F '기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록(상태 파일의 `intent_record:` 값)도 같다' "$FIN" | grep -qF '그 값이 파일을 가리키지 않으면(없음 · 지움 · 폴더) 조용히 빼지 않고, 그 사실과 손으로 커밋할 목록을 보이고 커밋하지 않는다.' \
-  && ok "끝맺음: 커밋 펜스 앞 글이 기록 경로가 파일을 가리키지 않는 거절을 말한다" || no "끝맺음: 커밋 펜스 앞 글에 그 거절이 없다"
+close_pre="$(awk '/<!-- context-commit:begin -->/{exit} 1' "$FIN_C")"
+grep -qxF '기록으로 시작한 컨텍스트 쌓기의 의도 맞추기 기록(상태 파일의 `intent_record:` 값)도 같다.' <<<"$close_pre" \
+  && grep -qxF -- '- 상태 파일의 `intent_record:` 값이 파일을 가리키지 않는다(없음 · 지움 · 폴더) — 조용히 빼지 않는다.' <<<"$close_pre" \
+  && ok "끝맺음: 커밋 펜스 앞 글이 기록을 함께 커밋한다고 말하고, 기록 경로가 파일을 가리키지 않으면 커밋하지 않는 때로 든다" || no "끝맺음: 커밋 펜스 앞 글에 그 거절이 없다"
 in_sec "$SF" '### 진입 판결' '「진입 인자의 머리를 읽지 못했다」 줄이 나오면 그 줄을 보이고, 인자가 기록 · seed 인지 확인하지 못했다는 것을 알린 뒤 판결대로 간다.' "상태 파일: 진입 인자 머리를 읽지 못한 줄을 받는 글이 있다"
 # 상태 파일의 「풀린 입력」 블록을 고치지 않는다는 규칙이 거르기의 맞춤을 예외로 둔다(두 글이 어긋나지 않는다)
 grep -F '치환 뒤에는 이 블록을 고치지 않는다' "$SF" | grep -qF '기록으로 시작한 일에서 「싣지 못할 줄 거르기」 로 고친 기록에 이 블록을 맞추는 것' \
@@ -167,7 +174,7 @@ sec "$RI" "$CKH" | grep -qF '목록 머리가 S 와 숫자로 시작하지 않�
   || ok "거르기: 고치는 안내가 목록 머리만 말하지 않는다(양의 짝: 위 「줄 어디에도」)"
 in_sec "$RI" "$CKH" '고친 뒤 검사를 다시 돌린다. 걸리는 줄이 없을 때 첫 라운드로 간다.' "거르기: 고친 뒤 다시 검사하고 걸리는 줄이 없을 때 간다"
 in_sec "$RI" "$CKH" '검사하지 못한 기록을 걸리는 줄이 없는 것으로 읽지 않는다' "거르기: 판결 줄 없이 끝나면 걸리는 줄 없음으로 읽지 않는다"
-in_sec "$CB" '### 3.7 ' "「${ckname}」 절대로 기록을 검사한다" "진입 3.7: 첫 라운드 전에 「${ckname}」 절대로 기록을 검사하라고 가리킨다"
+in_sec "$SF" '### 더 읽을 파일' "「${ckname}」 절대로 기록을 검사한다" "시작: 첫 라운드 전에 「${ckname}」 절대로 기록을 검사하라고 가리킨다"
 unl_line="$(sec "$FIN" '### Step A — brief 작성' | grep -F '`record-source: UNLOADABLE')"
 printf '%s\n' "$unl_line" | grep -qF "\`record-input.md\` 의 「${ckname}」 절대로 그 줄을 고친 뒤" \
   && ok "끝맺음 UNLOADABLE: 「${ckname}」 절대로 고친다" || no "끝맺음 UNLOADABLE 갈래가 「${ckname}」 절을 가리키지 않는다"

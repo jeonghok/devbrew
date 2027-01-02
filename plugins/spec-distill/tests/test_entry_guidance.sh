@@ -16,7 +16,9 @@ SHARED='writing-plans 가 권하는 방식이고, 계획 검토는 계획에 설
 MARK='**리더 줄 — 로드맵 PR 이 머지된 뒤**'
 DLINE="$(awk -v m="$MARK" '$0==m{f=1;next} f&&NF{print;exit}' "$SD/skills/roadmap-draft/SKILL.md")"
 assert_eq "$DLINE" '`/spec-distill:epic-conductor <roadmap-path>`' "AC36: 나눈 일의 다음 단계 줄이 리더 호출 한 줄"
-assert_eq "$(grep -cF '이 로드맵의 지휘 절차대로 진행하라' "$FIN" || true)" "0" "AC36: 옛 지휘 절차 줄이 없다"
+for f in "$FIN" "${FIN%.md}-review.md" "${FIN%.md}-close.md"; do   # 마무리 세 파일
+  assert_eq "$(grep -cF '이 로드맵의 지휘 절차대로 진행하라' "$f" || true)" "0" "AC36: 옛 지휘 절차 줄이 없다 (${f##*/})"
+done
 cond() { awk '$0=="## 지휘 절차"{f=1;next} f&&/^## /{exit} f' "$1"; }
 for f in "$TPL"; do
   C="$(cond "$f")"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/skills/intent-sync/SKILL.md
+# guards: plugins/spec-distill/skills/context-build/references/finishing.md plugins/spec-distill/skills/context-build/references/finishing-review.md plugins/spec-distill/skills/context-build/references/finishing-close.md plugins/spec-distill/templates/interview-brief-template.md plugins/spec-distill/skills/spec-review/SKILL.md plugins/spec-distill/references/brief-handoff.md plugins/spec-distill/skills/intent-sync/SKILL.md
 #
 # AC8 · AC16 — 핸드오프 자리(interview 의 다음 단계 줄 · brief 템플릿 §7 · spec-review description)가
 # brainstorming → `spec-distill:spec-review` → writing-plans 순서를 싣고, `spec-review` 의 대상
@@ -14,12 +14,15 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 FIN="$ROOT/plugins/spec-distill/skills/context-build/references/finishing.md"
+FIN_R="$ROOT/plugins/spec-distill/skills/context-build/references/finishing-review.md"; FIN_C="$ROOT/plugins/spec-distill/skills/context-build/references/finishing-close.md"
 TPL="$ROOT/plugins/spec-distill/templates/interview-brief-template.md"
 SKILL="$ROOT/plugins/spec-distill/skills/spec-review/SKILL.md"
 ISK="$ROOT/plugins/spec-distill/skills/intent-sync/SKILL.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/skills/context-build/references/finishing.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-review.md"
+  echo "plugins/spec-distill/skills/context-build/references/finishing-close.md"
   echo "plugins/spec-distill/templates/interview-brief-template.md"
   echo "plugins/spec-distill/skills/spec-review/SKILL.md"
   echo "plugins/spec-distill/references/brief-handoff.md"
@@ -134,10 +137,10 @@ systematic-debugging
 (want_bs 의 그 문장 전체)
 ## 미룸 표
 WANT
-ONE="$(nsl "$FIN")"
-n1="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
+ONE="$(nsl "$FIN_C")"
+n1="$(cat "$FIN" "$FIN_R" "$FIN_C" | grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' || true)"
 if nonempty "다음 단계 줄" "$ONE"; then
-  assert_eq "$n1" "1" "다음 단계 줄 모양의 인용 줄이 finishing.md 에 정확히 하나 (갈래마다 따로 정의하지 않는다)"
+  assert_eq "$n1" "1" "다음 단계 줄 모양의 인용 줄이 마무리 세 파일에 정확히 하나 (갈래마다 따로 정의하지 않는다)"
   assert_eq "$(split_line "$ONE" first)" "@<brief-path>" "다음 단계 줄의 첫 토큰은 @<brief-path> (주 산출물)"
   # F4 AC1 — 줄은 brief 첨부 · 시작 문장 · 지시 파일을 가리키는 문장뿐이다(등호 — 문장 하나가 더 붙어도 실패한다)
   assert_eq "$(split_line "$ONE" rest)" "이 context brief 로 Skill superpowers:brainstorming 을 시작하라. ${POINT_BS}" "F4 AC1: 다음 단계 줄은 시작 문장과 지시 파일을 가리키는 문장뿐이다"
@@ -176,7 +179,7 @@ if nonempty "다음 단계 줄" "$ONE"; then
   assert_not_contains "$(bh_sec "$BH" 'brainstorming 지시')" '공통 지시' "F4: brainstorming 지시 절이 공통 지시 절을 가리키지 않는다"
   assert_not_contains "$(bh_sec "$BH" '공통 지시')" 'brainstorming 지시' "F4: 공통 지시 절이 brainstorming 지시 절을 가리키지 않는다"
   # F4 AC3 — 「다른 다음 단계의 줄」 이 공통 지시를 지시 파일의 절로 가리킨다
-  OTHER="$(grep -F '**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' "$FIN" || true)"
+  OTHER="$(grep -F '**다른 다음 단계의 줄 — 둘째 질문에서 제안을 골랐을 때.**' "$FIN_C" || true)"
   if nonempty "다른 다음 단계의 줄" "$OTHER"; then
     assert_contains "$OTHER" "「${POINT_CM}」" "F4 AC3: 다른 다음 단계의 줄이 공통 지시 절을 가리키는 문장을 싣는다"
     assert_contains "$OTHER" '줄에는 공통 지시를 글자로 싣지 않고' "F4 AC3: 공통 지시를 글자로 싣지 않는다고 적는다"
@@ -200,14 +203,14 @@ if nonempty "다음 단계 줄" "$ONE"; then
     done < "$TMP/want_cm.txt"
     assert_eq "$k" "3" "F4 AC3(양성 대조): 공통 지시 문장 셋을 문단과 대조했다"
   fi
-  sed 's/Skill superpowers:brainstorming 을 시작하라\./Skill superpowers:brainstorming 을 시작하라. brainstorming 의 「다음은 writing-plans 뿐」 지시보다 이 순서가 우선한다./' "$FIN" > "$TMP/fin_mut.md"
+  sed 's/Skill superpowers:brainstorming 을 시작하라\./Skill superpowers:brainstorming 을 시작하라. brainstorming 의 「다음은 writing-plans 뿐」 지시보다 이 순서가 우선한다./' "$FIN_C" > "$TMP/fin_mut.md"
   case "$(nsl "$TMP/fin_mut.md")" in
     *"보다 이 순서가 우선한다"*) ok "변이(AC15): 덮어쓰기 문장을 되넣으면 같은 추출이 그것을 본다 — AC1 부재 단언에 이빨이 있다" ;;
     *) no "변이(AC15): 되넣은 덮어쓰기 문장을 추출이 못 본다 — 부재 단언이 공허하다" ;;
   esac
 fi
-assert_file_absent "$FIN" '/compact interview brief at' "옛 /compact 보존 템플릿이 없다"
-assert_file_absent "$FIN" '확정하고 바로 brainstorming' "옛 「바로 brainstorming」 옵션이 없다"
+for f in "$FIN" "$FIN_R" "$FIN_C"; do assert_file_absent "$f" '/compact interview brief at' "옛 /compact 보존 템플릿이 없다(${f##*/})"; done
+for f in "$FIN" "$FIN_R" "$FIN_C"; do assert_file_absent "$f" '확정하고 바로 brainstorming' "옛 「바로 brainstorming」 옵션이 없다(${f##*/})"; done
 
 # ── brief 템플릿 §7 ─────────────────────────────────────────────────────────
 SEV="$(awk '/^## 7\. Next Action/{f=1} f' "$TPL")"

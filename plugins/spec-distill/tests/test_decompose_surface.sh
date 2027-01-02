@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 . "$ROOT/shared/tests/assert.sh"
 SD="$ROOT/plugins/spec-distill"
 FIN="$SD/skills/context-build/references/finishing.md"
+FIN_R="$SD/skills/context-build/references/finishing-review.md"; FIN_C="$SD/skills/context-build/references/finishing-close.md"
 SKILL="$SD/skills/context-build/SKILL.md"
 RD="$SD/skills/roadmap-draft/SKILL.md"
 TPL="$SD/templates/interview-brief-template.md"
@@ -18,6 +19,10 @@ has() {  # has <창> <리터럴> <라벨>
 }
 assert_file_has() {  # assert_file_has <파일> <고정 문자열> <라벨>
   if grep -qF -- "$2" "$1" 2>/dev/null; then ok "$3"; else no "$3 — 없음: $2"; fi
+}
+
+fin_absent() {  # fin_absent <정규식> <라벨> — 마무리 세 파일 모두에 없다
+  local f; for f in "$FIN" "$FIN_R" "$FIN_C"; do assert_file_absent "$f" "$1" "$2 (${f##*/})"; done
 }
 
 # ── AC1 · AC2 — 분해 판단 단계 ──────────────────────────────────────────────
@@ -41,7 +46,7 @@ done
 # 부재 · 존재 짝 — 숫자 컷오프 문면이 없다(존재 짝은 위 「컷오프는 두지 않는다」).
 cut="$(printf '%s\n' "$DEC$RDT" | grep -nE '[0-9]+ ?(개|곳|갈래|영역|덩어리)( 이상| 넘| 초과|보다 많)' || true)"
 assert_eq "$cut" "" "분해 판단: 숫자 컷오프 문면이 없다"
-assert_file_absent "$FIN" '이상이면 나눈다' "finishing: 「이상이면 나눈다」 문면이 없다"
+fin_absent '이상이면 나눈다' "finishing: 「이상이면 나눈다」 문면이 없다"
 
 # ── AC3 · AC4 — 생성 · 재생성 ───────────────────────────────────────────────
 STEPA="$(win "$RD" '## 5. 생성' '## ')"
@@ -71,22 +76,22 @@ done
 for lit in '--title "<주제 한 줄>"' '--approval "<승인 원문>"'; do
   case "$STEPA" in *"$lit"*) no "Step A 8(AC11): 옛 인자 꼴이 남아 있다: $lit" ;; *) ok "Step A 8(AC11): 옛 인자 꼴 없음: $lit" ;; esac
 done
-assert_file_absent "$FIN" 'session-id>/state\.local\.md' "finishing: 세션 폴더의 옛 상태 파일 경로가 없다"
-# AC5 — 끝내기 커밋 펜스(context-commit)는 결과물 · audit · 상태 파일(과 B9 의 두 파일)만 넣는다. 로드맵 폴더는 넣지 않는다.
-CF="$(awk 'index($0,"<!-- context-commit:begin -->"){f=1;next} index($0,"<!-- context-commit:end -->"){f=0} f' "$FIN")"
-[ -n "$CF" ] || CF="$(awk 'index($0,"<!-- context-commit:begin -->"){f=1;next} index($0,"<!-- context-commit:end -->"){f=0} f' "$FIN")"
-[ -n "$CF" ] && ok "커밋 펜스를 떴다(양성 짝)" || no "커밋 펜스 창이 비었다 — 아래 부재 단언이 공허하다"
+fin_absent 'session-id>/state\.local\.md' "finishing: 세션 폴더의 옛 상태 파일 경로가 없다"
+# AC5 — 끝내기 커밋(context-commit 펜스가 부르는 스크립트)은 결과물 · audit · 상태 파일(과 B9 의 두 파일)만 넣는다. 로드맵 폴더는 넣지 않는다.
+CF="$(awk 'index($0,"<!-- context-commit:begin -->"){f=1;next} index($0,"<!-- context-commit:end -->"){f=0} f' "$FIN_C")"
+has "$CF" 'bash "$SD/scripts/context_commit.sh" "$BRIEF"' "커밋 펜스가 커밋 스크립트를 부른다"
+CS="$(cat "$SD/scripts/context_commit.sh")"   # 아래는 그 스크립트의 글을 본다
 for tok in 'r7=' 'RDIR' 'roadmaps_dir' 'roadmap-check' '로드맵 폴더가 없어 빼고 진행한다' '로드맵 폴더에 커밋할 파일이 없어' '로드맵 폴더를 커밋했다'; do
-  assert_not_contains "$CF" "$tok" "커밋 펜스(AC5): 로드맵 폴더 갈래 「${tok}」 가 없다"
+  assert_not_contains "$CS" "$tok" "커밋 스크립트(AC5): 로드맵 폴더 갈래 「${tok}」 가 없다"
 done
-has "$CF" 'repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || {' "커밋 펜스: brief 는 해결자의 intent_dir 바로 아래(check-path)"
-has "$CF" 'repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?' "커밋 펜스: 기본 브랜치는 해결자가 원격과 대조해 준다"
-assert_not_contains "$CF" 'symbolic-ref' "커밋 펜스: 기본 브랜치를 symbolic-ref 로 직접 벗기지 않는다(양의 짝: 위 default-branch)"
-has "$CF" 'git -C "$top" add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?' "커밋 펜스(AC5): add 경로는 세 파일과 B9 의 두 파일 · 의도 맞추기 기록(있을 때만)"
-has "$CF" '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?' "커밋 펜스(AC5): commit 경로도 같다"
-has "$CF" 'path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F" || {' "커밋 펜스: 세 파일을 path-inside 로 잰다"
-assert_eq "$(printf '%s\n' "$CF" | grep -c '을 커밋했다 — ')" "1" "커밋 펜스(AC5): 성공 줄은 하나뿐이다"
-has "$CF" '[spec-distill] brief · audit · 상태 파일을 커밋했다 — ' "커밋 펜스(AC5): 성공 줄은 「brief · audit · 상태 파일을 커밋했다」"
+has "$CS" 'repo_defaults.py" check-path intent_dir "$BRIEF" --root "$top" || {' "커밋 스크립트: brief 는 해결자의 intent_dir 바로 아래(check-path)"
+has "$CS" 'repo_defaults.py" default-branch --check-remote --root "$top")" || d_rc=$?' "커밋 스크립트: 기본 브랜치는 해결자가 원격과 대조해 준다"
+assert_not_contains "$CS" 'symbolic-ref' "커밋 스크립트: 기본 브랜치를 symbolic-ref 로 직접 벗기지 않는다(양의 짝: 위 default-branch)"
+has "$CS" 'git -C "$top" add -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?' "커밋 스크립트(AC5): add 경로는 세 파일과 B9 의 두 파일 · 의도 맞추기 기록(있을 때만)"
+has "$CS" '상태 기록" -- "$BRIEF" "$AUDIT_F" "$STATE_F" ${RAW_A:+"$RAW_A"} ${RAW_S:+"$RAW_S"} ${RAW_R:+"$RAW_R"} || c_rc=$?' "커밋 스크립트(AC5): commit 경로도 같다"
+has "$CS" 'path-inside --root "$top" "$BRIEF" "$AUDIT_F" "$STATE_F" || {' "커밋 스크립트: 세 파일을 path-inside 로 잰다"
+assert_eq "$(printf '%s\n' "$CS" | grep -c '을 커밋했다 — ')" "1" "커밋 스크립트(AC5): 성공 줄은 하나뿐이다"
+has "$CS" '[spec-distill] brief · audit · 상태 파일을 커밋했다 — ' "커밋 스크립트(AC5): 성공 줄은 「brief · audit · 상태 파일을 커밋했다」"
 # 로드맵 폴더의 판정(도출 · roadmaps_dir · roadmap-check · 폴더 · 링크)은 로드맵 잡기의 커밋 펜스(roadmap-commit)에 있다.
 RDCF="$(awk 'index($0,"<!-- roadmap-commit:begin -->"){f=1;next} index($0,"<!-- roadmap-commit:end -->"){f=0} f' "$RD")"
 case "$RDCF" in *'RDIR="<'*) no "로드맵 잡기 커밋 펜스: 로드맵 폴더가 모델이 채우는 자리표다" ;; *) ok "로드맵 잡기 커밋 펜스: 로드맵 폴더 자리표가 없다(도출)" ;; esac
@@ -96,17 +101,21 @@ has "$RDCF" 'repo_defaults.py" roadmap-check "$r7" --root "$top" || {' "로드�
 has "$RDCF" '[ -d "$RDIR" ] || {' "로드맵 잡기 커밋 펜스: 로드맵 폴더 자리는 폴더다"
 has "$RDCF" 'path-inside --root "$top" "$BRIEF" "$STATE_F" "$RDIR" || {' "로드맵 잡기 커밋 펜스: 로드맵 폴더도 path-inside 로 잰다"
 assert_not_contains "$RDCF" 'roadmap.md)' "로드맵 잡기 커밋 펜스: §7 파일 이름 roadmap.md 를 요구하지 않는다(양의 짝: 위 roadmap-check)"
-assert_file_absent "$FIN" '함께 커밋하라 —' "finishing: 손 커밋 안내 줄(「…함께 커밋하라 — <경로들>」)이 없다"
-assert_file_absent "$FIN" 'git 이 무시하는 자리' "finishing: 상태 파일이 git 무시 자리일 수 있다는 줄이 없다"
+fin_absent '함께 커밋하라 —' "finishing: 손 커밋 안내 줄(「…함께 커밋하라 — <경로들>」)이 없다"
+fin_absent 'git 이 무시하는 자리' "finishing: 상태 파일이 git 무시 자리일 수 있다는 줄이 없다"
 has "$RDALL" '커밋 펜스가 결과물 §7 의 `분해됨 — <로드맵 경로>` 줄에서 로드맵 폴더를 도출해' "roadmap-draft 커밋: 펜스가 §7 에서 로드맵 폴더를 도출한다고 가리킨다"  # Ruling: 옛 문장 그대로 — 「커밋 펜스가 결과물 §7 의 `분해됨` 줄에서」 을 다른 테스트가 물지 않는다
 has "$REGEN" '승인된 표는 상태 파일 `## 분해안` 절에 남아, 사유를 고친 뒤 다시 부르면 그 표에서 이어 갈 수 있다(커밋 펜스는 돌리지 않는다)' "생성: 고칠 수 없는 사유의 멈춤은 커밋하지 않고 다시 부를 길을 남긴다"  # Ruling: 옛 문장 그대로 — 「승인된 표는 상태 파일 `## 분해안` 절에 남아, 사유를 고친 뒤 다시 부르면」 을 다른 테스트가 물지 않는다
 has "$REGEN" 'rc 2 는 사용법 오류다' "생성: rc 2 의 처리"
-assert_file_absent "$FIN" '빼고 커밋한다' "finishing: 무엇을 빼고 커밋한다는 옛 문장이 없다"
-B1="$(win "$FIN" '#### B-1 — superpowers 가용성 분기' '#### ')"
+fin_absent '빼고 커밋한다' "finishing: 무엇을 빼고 커밋한다는 옛 문장이 없다"
+# B-1 은 질문이고(finishing-review.md), 답을 처리하는 글은 finishing-close.md 의 한 불릿이다 — 둘을 함께 읽는다.
+B1A="$(awk 'index($0,"- **superpowers 가 없을 때의 끝 질문**")==1{f=1; print; next} f&&index($0,"- **")==1{exit} f' "$FIN_C")"
+[ -n "$B1A" ] && ok "B-1(양성): 답을 처리하는 불릿을 읽었다" || no "B-1(양성): finishing-close.md 에 답을 처리하는 불릿이 없다"
+B1="$(win "$FIN_R" '#### B-1 — superpowers 가용성 분기' '#### ')
+$B1A"
 has "$B1" '`context-commit`) → 여기서 멈춘다' "B-1: 끝 질문의 확정은 커밋하고 멈춘다(PR 을 열지 않는다)"
 has "$B1" '나눈 일은 이 선택지 대신 「확정하고 이어서 로드맵 잡기」 를 띄운다' "B-1(AC5): 나눈 일은 확정하고 이어서 로드맵 잡기를 띄운다"  # Ruling: 옛 문장 그대로 — 라벨 「확정하고 이어서 로드맵 잡기」 와 동작 「띄운다」 를 다른 테스트가 물지 않는다
 # 나눈 일 ① — 같은 턴 호출 · 커밋하지 못하면 부르지 않음 · 손 커밋 목록(시작 불릿부터 다음 불릿 앞까지)
-SPLIT1="$(awk 'index($0,"- **나눈 일 ① ")==1{f=1; print; next} f&&index($0,"- **")==1{exit} f' "$FIN")"
+SPLIT1="$(awk 'index($0,"- **나눈 일 ① ")==1{f=1; print; next} f&&index($0,"- **")==1{exit} f' "$FIN_C")"
 [ -n "$SPLIT1" ] && ok "B-3(양성): 「나눈 일 ①」 불릿을 읽었다" || no "B-3(양성): 「나눈 일 ①」 불릿이 없다 — 아래 단언이 공허하다"
 for lit in '같은 턴에 Skill 도구로 `spec-distill:roadmap-draft` 를' '커밋하지 않았으면(「커밋하지 않았다」 · 「커밋이 실패했다」 줄) 부르지 않고' '손으로 커밋할 파일 목록'; do
   has "$SPLIT1" "$lit" "B-3 나눈 일 ①: $lit"
@@ -118,10 +127,10 @@ assert_not_contains "$B1" 'PR 과 머지' "B-1: 「PR 과 머지」 를 가리�
 for lit in '`## 생성 기록` 에 적힌 파일을 지운다' '결과물 §7 의 `분해됨 — <로드맵 경로>` 줄을 지운다' '표로 고칠 수 없는 사유'; do
   has "$RDALL" "$lit" "roadmap-draft 되돌아가기: $lit"
 done
-assert_file_absent "$FIN" '항목이 바뀌면 확정 직후' "옛 「항목이 바뀌면」 재생성 조건이 없다"
+fin_absent '항목이 바뀌면 확정 직후' "옛 「항목이 바뀌면」 재생성 조건이 없다"
 
 # ── AC7 — 나누지 않은 일의 다음 단계 줄 ──────────────────────────────────────────
-n_brief="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN" || true)"
+n_brief="$(grep -cE '^[[:space:]]*> `(@<[^<>]+> )+이 context brief 로' "$FIN_C" || true)"
 assert_eq "$n_brief" "1" "나누지 않은 일의 brief 줄은 그대로 하나"
 
 # ── SKILL · 템플릿 ──────────────────────────────────────────────────────────

@@ -69,38 +69,43 @@ hasnt "$DP" '`source_interview` 가 가리키는 brief 의 §6' "AC5 통합(부�
 
 # ── payload §6 전량 · 추가만 (AC11) ──
 RB="$SD/skills/reviewing-brief/SKILL.md"; BT="$SD/templates/interview-brief-template.md"; FN="$SD/skills/context-build/references/finishing.md"
+FNR="$SD/skills/context-build/references/finishing-review.md"; FNC="$SD/skills/context-build/references/finishing-close.md"
+fin_hasnt() { local f; for f in "$FN" "$FNR" "$FNC"; do hasnt "$f" "$1" "$2 (${f##*/})"; done; }   # 마무리 세 파일 모두에 없다
 hasnt "$RB" '**불변** — 어떤 처분도 닿지 못한다' "AC11(부재): 수정 권한 표에 payload §6 「불변」이 없다"
 has   "$RB" '**추가만** — 이미 있는 원문 글자는 어떤 처분도 고치지 못한다' "AC11: 수정 권한 표에 payload §6 「추가만」이 있다"
 has   "$RB" '결정 발화를 새 `S<N>` 으로 payload §6 끝 · audit §6 · state `user_statements` 에 **같은 write** 로 **추가**한다' "AC11: 결정 발화를 payload §6 · audit §6 · state 에 같은 write 로 더한다"
 has   "$BT" '결정 발화는 새 `S<N>` 으로 이 절 끝 · audit §6 · state `user_statements` 에 같은 write 로 더한다' "AC11: brief 템플릿 §6 이 결정 발화를 세 자리에 같은 write 로 더한다고 말한다"  # Ruling: 옛 문장 그대로 — 「결정 발화는 · 더한다」 을 다른 테스트가 물지 않는다
 has   "$BT" '추가만 허용' "AC11: brief 템플릿 §6 이 추가만 허용을 말한다"
 hasnt "$BT" '최초 요청 원문 하나만' "N7(부재): brief 템플릿 §6 의 「S1 하나만」이 없다"
-hasnt "$FN" '§6 은 `S1` 만(N1b)' "N7(부재): finishing 머리 문단의 「§6 은 S1 만」이 없다"
+fin_hasnt '§6 은 `S1` 만(N1b)' "N7(부재): finishing 머리 문단의 「§6 은 S1 만」이 없다"
 hasnt "$C"  '§6 은 `S1` 만' "N7(부재): 압축 규약의 「§6 은 S1 만」이 없다"
 has   "$C"  'S1~Sn 전부' "N7: 압축 규약이 §6 은 S1~Sn 전부라고 말한다"
 
 # ── 인터뷰 끝내기 (AC8 · AC10 · AC12 · AC16d) ──
-has   "$FN" '확정으로 올리지 않은 발화의 수와, 발화마다의 번호(`S<n>`)와 이유' "AC10: B-0 이 안 올린 발화의 수 · 번호 · 이유를 알린다"
-has   "$FN" '위험으로 보낸 참고의 수와, 항목마다의 id 와 이유' "AC10: B-0 이 위험으로 보낸 참고의 수 · id · 이유를 알린다"
-has   "$FN" '§1 의 줄마다 출처' "AC16d(N21): B-0 이 §1 을 출처와 함께 보인다"
-has   "$FN" '「계속 고친다(2번 더)」' "AC12: 재제시 상한에 「계속 고친다」 선택이 있다"
-has   "$FN" '「지금 목록으로 확정」' "AC12: 재제시 상한에 「지금 목록으로 확정」 선택이 있다"
-has   "$FN" '「brief 만 종료」' "AC12: 재제시 상한에 「brief 만 종료」 선택이 있다"
-hasnt "$FN" '모든 항목을 잠정(provisional)으로 둔다' "AC12(부재): 자동 강등 고정 문자열이 없다"
-hasnt "$FN" '전 항목을 `provisional`로 강등' "AC12(부재): 자동 강등 문면이 없다"
-has   "$FN" '자동 강등은 없다' "AC12: 자동 강등이 없음을 말한다"
-BA="$(awk '/^#### B-A/{f=1;print;next} /^#### /{f=0} f' "$FN" | tr '\n' ' ' | tr -s ' ')"
-for lit in '접는 줄(`… 외 K건`)이 있으면' '「참고 전부 보기」' '「접은 채로 둔다」' 'python3 -I -X utf8 -c'; do
+has   "$FNR" '확정으로 올리지 않은 발화의 수와, 발화마다의 번호(`S<n>`)와 이유' "AC10: B-0 이 안 올린 발화의 수 · 번호 · 이유를 알린다"
+has   "$FNR" '위험으로 보낸 참고의 수와, 항목마다의 id 와 이유' "AC10: B-0 이 위험으로 보낸 참고의 수 · id · 이유를 알린다"
+has   "$FNR" '§1 의 줄마다 출처' "AC16d(N21): B-0 이 §1 을 출처와 함께 보인다"
+has   "$FNR" '「계속 고친다(2번 더)」' "AC12: 재제시 상한에 「계속 고친다」 선택이 있다"
+has   "$FNR" '「지금 목록으로 확정」' "AC12: 재제시 상한에 「지금 목록으로 확정」 선택이 있다"
+has   "$FNR" '「brief 만 종료」' "AC12: 재제시 상한에 「brief 만 종료」 선택이 있다"
+fin_hasnt '모든 항목을 잠정(provisional)으로 둔다' "AC12(부재): 자동 강등 고정 문자열이 없다"
+fin_hasnt '전 항목을 `provisional`로 강등' "AC12(부재): 자동 강등 문면이 없다"
+has   "$FNR" '자동 강등은 없다' "AC12: 자동 강등이 없음을 말한다"
+BA="$(awk '/^#### B-A/{f=1;print;next} /^#### /{f=0} f' "$FNR" | tr '\n' ' ' | tr -s ' ')"
+for lit in '접는 줄(`… 외 K건`)이 있으면' '「참고 전부 보기」' '「접은 채로 둔다」' 'bash "$SD/scripts/brief_advice.sh" all "$PAYLOAD"'; do
   assert_contains "$BA" "$lit" "AC8(brief): B-A 블록에 「${lit}」 가 있다"
 done
-has   "$FN" '§5 `위험 — 리뷰 참고` 줄은 같은 write 에서 지운다' "B-0: 위험 참고를 §3 으로 올리면 §5 줄을 지운다"
-hasnt "$FN" '방향 · overdesign(참고 축)은 라운드 게이트에 오지 않았습니다' "N1(부재): 방향이 참고 축이라는 B-2 문장이 없다"
-hasnt "$FN" '리뷰가 payload를 수정할 수 있습니다(§0·§2' "§2-4(부재): Step A.5 의 §0·§2 문장이 없다"
+has   "$SD/scripts/brief_advice.sh" 'python3 -I -X utf8 -c' "AC8(brief): 참고 전부 보기가 부르는 스크립트의 인라인 파이썬이 격리돼 있다"
+has   "$FNR" '§5 `위험 — 리뷰 참고` 줄은 같은 write 에서 지운다' "B-0: 위험 참고를 §3 으로 올리면 §5 줄을 지운다"
+fin_hasnt '방향 · overdesign(참고 축)은 라운드 게이트에 오지 않았습니다' "N1(부재): 방향이 참고 축이라는 B-2 문장이 없다"
+fin_hasnt '리뷰가 payload를 수정할 수 있습니다(§0·§2' "§2-4(부재): Step A.5 의 §0·§2 문장이 없다"
 
 # ── 비용 문장 · 참고 전부 보기 (AC8 · AC13) ──
 SR="$SD/skills/spec-review/SKILL.md"
-for f in "$FN" "$RB"; do
+for f in "$FN" "$FNR" "$FNC" "$RB"; do
   hasnt "$f" '지출 통제는 엔진의 재리뷰 상한' "AC13(부재): $(basename "$f") 에 「지출 통제는 엔진의 재리뷰 상한」이 없다"
+done
+for f in "$FNR" "$RB"; do
   has   "$f" '재리뷰 상한은 안전 정지이고 승인 게이트에서 사용자가 연다' "AC13: $(basename "$f") 에 안전 정지 문장이 있다"
 done
 hasnt "$RB" '이 자리의 지출 통제가 그것이다' "AC13(부재): reviewing-brief 의 「이 자리의 지출 통제」가 없다"

@@ -18,13 +18,13 @@ SD="$ROOT/plugins/spec-distill"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || exit 1
 [ -n "$T" ] && [ -d "$T" ] || exit 1
 trap 'rm -rf "$T"' EXIT
-# 스크립트는 리더 쪽 것을 싣는다 — 지휘 문서가 부르는 것, 그것들이 불러오는 이 폴더의 모듈, qg_review_* · lookout_*.
+# 스크립트는 리더 쪽 것을 싣는다 — 지휘 문서가 부르는 것, 그것들이 불러오는 이 폴더의 모듈, qg_review_* · lookout_*. finishing.md 의 펜스에서 옮긴 context_commit.sh · brief_advice.sh · raw_source_check.sh · review_paths.sh · codex_close.sh 와 컨텍스트 쌓기 본문의 펜스에서 옮긴 research_prep.sh 도 싣는다.
 # 정본이 shared/ 에 있는 링크(reclaim.py 는 전부터 있어 둔다)와 single_roadmap.py · team_write.py 가 불러오는 결과물 쪽 모듈(check_brief.py · record_source.py 들)은 싣지 않는다. 리더 쪽인데 뺀 것 다섯은 걸리는 글자가 레포에 박은 값이 아니다:
 #   conductor_state.py · job_guard.py — 이 플러그인 자신의 판을 읽는 `plugin.json` 경로(job_guard.py 는 설명의 `main..tip` 도)
 #   check_bundle_coverage.py — 설명 글의 「git show 로 읽은 글과 main 트리」
 #   roadmap_render.py — 머리 설명이 가리키는 설계문서 경로
 #   user_words.py — 설명 글이 백틱으로 적은 함수 이름 `main`
-TARGETS="skills/epic-conductor/SKILL.md references/conducting.md references/conducting-step-1.md references/conducting-step-2.md references/conducting-step-3.md references/conducting-step-4.md references/conducting-step-5.md references/conducting-step-6.md references/conducting-step-7.md references/conducting-resume.md references/conducting-team.md references/conducting-manual.md references/conductor-dispatch.md references/conductor-remote.md scripts/merge_check.py scripts/conductor_ledger.py agents/integration-reviewer.md skills/intent-sync/SKILL.md skills/context-build/SKILL.md skills/context-build/references/finishing.md skills/roadmap-draft/SKILL.md skills/roadmap-draft/references/pr-merge.md skills/context-build/references/state-file.md skills/spec-review/SKILL.md references/redecompose.md scripts/control_plane.py scripts/state_path.py scripts/roadmap_status.py scripts/walk_table.py scripts/conductor_branch.py scripts/conductor_status.py scripts/leader_seat.py references/conductor-state-branch.md skills/epic-conductor/references/qg-review.md skills/epic-conductor/references/merge-prep.md scripts/merged_pr_range.py scripts/conductor_sync.py scripts/conductor_toc.py scripts/conductor_note.py scripts/merge_prep.py scripts/reclaim.py scripts/single_roadmap.py scripts/roadmap_write.py scripts/team_write.py scripts/branch_tip.py scripts/deferral.py scripts/gc_common.py scripts/gh_repo.py scripts/gone_specs.py scripts/holder_history.py scripts/human_lines.py scripts/job_results.py scripts/ledger_lock.py scripts/ledger_marker.py scripts/owner_record.py scripts/resume_notice.py scripts/review_intents.py scripts/rules_copy.py scripts/session_record.py scripts/start_bundle.py scripts/team_check.py scripts/team_files.py scripts/team_rules.py scripts/team_status.py scripts/workflow_superpowers.py scripts/qg_review_state.py scripts/qg_review_file.py scripts/qg_review_archive.py scripts/lookout_collect.py scripts/lookout_doc.py scripts/lookout_epics.py scripts/lookout_github.py scripts/lookout_install.py scripts/lookout_sessions.py scripts/user_words_model.py"
+TARGETS="skills/epic-conductor/SKILL.md references/conducting.md references/conducting-step-1.md references/conducting-step-2.md references/conducting-step-3.md references/conducting-step-4.md references/conducting-step-5.md references/conducting-step-6.md references/conducting-step-7.md references/conducting-resume.md references/conducting-team.md references/conducting-manual.md references/conductor-dispatch.md references/conductor-remote.md scripts/merge_check.py scripts/conductor_ledger.py agents/integration-reviewer.md skills/intent-sync/SKILL.md skills/context-build/SKILL.md skills/context-build/references/finishing.md skills/context-build/references/finishing-review.md skills/context-build/references/finishing-close.md skills/context-build/references/research.md skills/roadmap-draft/SKILL.md skills/roadmap-draft/references/pr-merge.md skills/context-build/references/state-file.md skills/spec-review/SKILL.md references/redecompose.md scripts/control_plane.py scripts/state_path.py scripts/roadmap_status.py scripts/walk_table.py scripts/conductor_branch.py scripts/conductor_status.py scripts/leader_seat.py references/conductor-state-branch.md skills/epic-conductor/references/qg-review.md skills/epic-conductor/references/merge-prep.md scripts/merged_pr_range.py scripts/conductor_sync.py scripts/conductor_toc.py scripts/conductor_note.py scripts/merge_prep.py scripts/reclaim.py scripts/single_roadmap.py scripts/roadmap_write.py scripts/team_write.py scripts/branch_tip.py scripts/deferral.py scripts/gc_common.py scripts/gh_repo.py scripts/gone_specs.py scripts/holder_history.py scripts/human_lines.py scripts/job_results.py scripts/ledger_lock.py scripts/ledger_marker.py scripts/owner_record.py scripts/resume_notice.py scripts/review_intents.py scripts/rules_copy.py scripts/session_record.py scripts/start_bundle.py scripts/team_check.py scripts/team_files.py scripts/team_rules.py scripts/team_status.py scripts/workflow_superpowers.py scripts/qg_review_state.py scripts/qg_review_file.py scripts/qg_review_archive.py scripts/lookout_collect.py scripts/lookout_doc.py scripts/lookout_epics.py scripts/lookout_github.py scripts/lookout_install.py scripts/lookout_sessions.py scripts/user_words_model.py scripts/context_commit.sh scripts/brief_advice.sh scripts/raw_source_check.sh scripts/review_paths.sh scripts/codex_close.sh scripts/research_prep.sh"
 if [ "${1:-}" = "--emit-scanned" ]; then  # test_conducting_lock_targets.sh 가 읽는다 — 대상 목록(레포 상대경로)
   for t in $TARGETS; do printf 'plugins/spec-distill/%s\n' "$t"; done
   exit 0
@@ -227,7 +227,7 @@ assert_eq "$(printf '%s\n' "$shape_out" | grep -v '^세었다: ')" "" "펜스 �
 get_n="$(printf '%s\n' "$shape_out" | sed -n 's/^세었다: get \([0-9]*\) · add [0-9]*$/\1/p')"
 add_n="$(printf '%s\n' "$shape_out" | sed -n 's/^세었다: get [0-9]* · add \([0-9]*\)$/\1/p')"
 [ "${get_n:-0}" -ge 1 ] && ok "펜스 꼴(양의 짝): 해결자 값 줄 ${get_n}개를 읽었다" || no "펜스 꼴(양의 짝): 해결자 값 줄이 없다 — 위 단언이 공허하다"
-[ "${add_n:-0}" -ge 2 ] && ok "펜스 꼴(양의 짝): git add 범위 펜스 ${add_n}개를 읽었다" || no "펜스 꼴(양의 짝): git add 범위 펜스가 ${add_n:-0}개 — 위 단언이 공허하다"
+[ "${add_n:-0}" -ge 2 ] && ok "펜스 꼴(양의 짝): git add 범위 펜스 · 스크립트 ${add_n}개를 읽었다" || no "펜스 꼴(양의 짝): git add 범위 펜스가 ${add_n:-0}개 — 위 단언이 공허하다"
 shape_mut() {  # shape_mut <대상> <sed 식> <기대 사유> <라벨> [nocheck] — 사본을 바꿔 그 사유가 나오는지
   local c="$T/shape-$(basename "$1")"
   sed "$2" "$SD/$1" > "$c"
@@ -261,11 +261,11 @@ else
   case "$(shape "$rf_pre")" in *"다시 대입한다"*|*"판정하지 않는다"*) no "음성 대조(판정 앞 대입): 판정 앞의 대입을 잘못 잡는다" ;;
     *) ok "음성 대조(판정 앞 대입): 판정 앞의 대입은 잡지 않는다" ;; esac
 fi
-FIN_T=skills/context-build/references/finishing.md
-shape_mut "$FIN_T" '/repo_defaults\.py" check-path /d' "check-path · roadmap-check 를 부르지 않는다" "끝내기 커밋 펜스의 판정 줄 지움"
-shape_mut "$FIN_T" '/repo_defaults\.py" check-path intent_dir "\$BRIEF"/d' "경로 \$BRIEF 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 인터뷰 폴더 판정 지움"
-shape_mut "$FIN_T" 's/^AUDIT_F="\${stem}\.audit\.md"$/AUDIT_F="$(printf %s "${stem}").audit.md"/' "경로 \$AUDIT_F 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 audit 경로를 명령 치환으로"
-shape_mut "$FIN_T" '/check-path intent_dir "\$BRIEF"/{h;d;};/ add -- "\$BRIEF"/G' "경로 \$BRIEF 를 add 앞에서 판정하지 않는다" "끝내기 커밋 펜스의 인터뷰 폴더 판정을 add 뒤로"
+CC_T=scripts/context_commit.sh   # 끝내기 커밋 — finishing.md 의 커밋 펜스가 부른다
+shape_mut "$CC_T" '/repo_defaults\.py" check-path /d' "check-path · roadmap-check 를 부르지 않는다" "끝내기 커밋의 판정 줄 지움"
+shape_mut "$CC_T" '/repo_defaults\.py" check-path intent_dir "\$BRIEF"/d' "경로 \$BRIEF 를 add 앞에서 판정하지 않는다" "끝내기 커밋의 인터뷰 폴더 판정 지움"
+shape_mut "$CC_T" 's/^AUDIT_F="\${stem}\.audit\.md"$/AUDIT_F="$(printf %s "${stem}").audit.md"/' "경로 \$AUDIT_F 를 add 앞에서 판정하지 않는다" "끝내기 커밋의 audit 경로를 명령 치환으로"
+shape_mut "$CC_T" '/check-path intent_dir "\$BRIEF"/{h;d;};/ add -- "\$BRIEF"/G' "경로 \$BRIEF 를 add 앞에서 판정하지 않는다" "끝내기 커밋의 인터뷰 폴더 판정을 add 뒤로"
 RD_T=skills/roadmap-draft/SKILL.md
 shape_mut "$RD_T" '/repo_defaults\.py" roadmap-check "\$r7"/d' "함께 부르지 않는다" "로드맵 잡기 커밋 펜스의 roadmap-check 지움"
 shape_mut "$RD_T" '/repo_defaults\.py" check-path intent_dir "\$BRIEF"/d' "경로 \$STATE_F 를 add 앞에서 판정하지 않는다" "로드맵 잡기 커밋 펜스의 결과물 폴더 판정 지움"

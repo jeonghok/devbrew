@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# guards: plugins/spec-distill/references/research-claims.md plugins/spec-distill/skills/context-build/SKILL.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/agents/steelman-builder.md
+# guards: plugins/spec-distill/references/research-claims.md plugins/spec-distill/skills/context-build/references/research.md plugins/spec-distill/skills/context-build/references/steelman.md plugins/spec-distill/agents/steelman-builder.md plugins/spec-distill/scripts/research_prep.sh
 #
 # 조사 주장 계약이 **경로가 아니라 내용으로** 조사 dispatch 마다 배달되는가, 그리고 정본과 사본이
 # 갈라지지 않는가. 설치본에서 계약 파일은 플러그인 캐시(사용자 cwd 밖)에 있어 subagent 의 Read 가
 # 권한 거부되고, 그러면 agent 는 계약 없이 판정하면서 orchestrator 는 그것을 모른다.
 # 구조는 형제 `test_dispatch_profile_inline.sh` 를 상속한다(같은 문제를 이미 네 축으로 잰다).
 #
-#   A  SKILL.md `## 조사 주장 계약` 절 산문(펜스 밖)에 body-unique 문구
-#   B  양의 짝 — 슬롯 `<claims_contract>${CLAIMS_CONTRACT}</claims_contract>` 가 SKILL.md 와 steelman.md 의 조사 dispatch 마다 있다
-#   C  `claims-contract` 마커 사이 펜스가 그 절 안에 있고 `cat "$CLAIMS"` 를 부르며 실패 분기가
-#      「dispatch 하지 않는다」를 말하고 rc 1 로 끝난다
-#   X  그 펜스를 차가운 셸에서 실행 — 실제 루트면 stdout 이 계약 내용(rc 0), 계약 없는 루트면 rc 1 + 빈 stdout
+#   A  research.md `## 조사 주장 계약` 절 산문(펜스 밖)에 body-unique 문구
+#   B  양의 짝 — 슬롯 `<claims_contract>${CLAIMS_CONTRACT}</claims_contract>` 가 research.md 와 steelman.md 의 조사 dispatch 마다 있다
+#   C  조사마다 부름 틀 앞에 `research_prep.sh <그 조사>` 를 부르는 펜스가 있고, 절이 SKIP 이면 띄우지 않는다고 말한다
+#   X  그 펜스들을 차가운 셸에서 실행 — 실제 루트면 GO 와 계약 전문 블록(rc 0), 계약을 읽지 못하는 루트면
+#      rc 1 이고 블록이 없으며 조사마다 자기 물러나는 길을 말한다
 #   D  정합 — 정본의 필드 이름 집합 == steelman-builder 사본의 것 (집합 등호)
 #   E  `fail-closed` 값의 회귀 감지 — 처분 락은 어휘만 보고 값을 단언하지 않는다. 필드 등호
 #      (부분 문자열이 아니다) + 그 줄의 `fail-(open|closed)` 토큰이 정확히 하나임을 함께 잰다
@@ -25,16 +25,17 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$ROOT/plugins/spec-distill"
-SKILL="$SD/skills/context-build/SKILL.md"
+RES="$SD/skills/context-build/references/research.md"
 STEEL="$SD/skills/context-build/references/steelman.md"
 CANON="$SD/references/research-claims.md"
 COPY="$SD/agents/steelman-builder.md"
 
 if [ "${1:-}" = "--emit-scanned" ]; then
   echo "plugins/spec-distill/references/research-claims.md"
-  echo "plugins/spec-distill/skills/context-build/SKILL.md"
+  echo "plugins/spec-distill/skills/context-build/references/research.md"
   echo "plugins/spec-distill/skills/context-build/references/steelman.md"
   echo "plugins/spec-distill/agents/steelman-builder.md"
+  echo "plugins/spec-distill/scripts/research_prep.sh"
   exit 0
 fi
 
@@ -58,15 +59,11 @@ section() {   # section <파일> <제목 정규식> → 그 `## ` 절 본문(다
   ' "$1"
 }
 prose_of() { awk '/^```/ {f=!f; next} !f' <<<"$1"; }
-cut_marked() {
-  awk '/<!-- claims-contract:begin -->/ {g=1; next}
-       /<!-- claims-contract:end -->/ {g=0}
-       g && /^```bash$/ {b=1; next}
-       g && b && /^```$/ {b=0; next}
-       g && b' "$1"
-}
-fail_branch() {
-  awk '!inb && /^if \[ "\$claims_rc" -ne 0 \]/ {inb=1} inb {print} inb && /^fi$/ {exit}' "$1"
+fence_calling() {   # fence_calling <조사> <파일> → research_prep.sh <조사> 를 부르는 ```bash 펜스 본문
+  CALL="bash \"\$SD/scripts/research_prep.sh\" $1" awk '
+    !b && /^```bash$/ {b=1; buf=""; hit=0; next}
+    b && /^```$/ {if (hit) printf "%s", buf; b=0; next}
+    b {buf = buf $0 "\n"; if ($0 == ENVIRON["CALL"]) hit=1}' "$2"
 }
 # YAML 키 이름 집합 — 펜스 안 `키:` 줄에서. 리스트 접두 `- ` 를 허용한다.
 keys_of() {   # keys_of <파일> <블록 시작 정규식> <블록 끝 정규식>
@@ -74,7 +71,7 @@ keys_of() {   # keys_of <파일> <블록 시작 정규식> <블록 끝 정규식
     | sed -nE 's/^[[:space:]]*-?[[:space:]]*([a-z_]+):.*/\1/p' | sort -u
 }
 
-SEC="$(section "$SKILL" '조사 주장 계약')"
+SEC="$(section "$RES" '조사 주장 계약')"
 lines_sec="$(printf '%s\n' "$SEC" | grep -c . || true)"
 if [ "${lines_sec:-0}" -ge 8 ]; then
   ok "절을 잘랐다 (${lines_sec}줄 — 아래 절 단언이 공허하지 않다)"
@@ -92,14 +89,14 @@ assert_contains "$(prose_of "$SEC")" "$PHRASE" \
 assert_contains "$(prose_of "$SEC" | tr '\n' ' ' | tr -s ' ')" '`${OPEN_DECISIONS}` 에는 `open_decisions[]` 중 `status: open` 인 것만 한 줄에 하나씩 `OQ<n>: <한 줄>` 로 싣는다' \
   "A2: 절 산문이 \`\${OPEN_DECISIONS}\` 의 렌더 형식(열린 것만 · OQ<n>: <한 줄>)을 정의한다"
 
-# B — 양의 짝: 슬롯 개수. SKILL.md 4(coverage-mapper · blind-spot-prober · repo-researcher · open-researcher) + steelman.md 1.
-n_sk="$(grep -oF "$SLOT" "$SKILL" | wc -l | tr -d ' ')"
+# B — 양의 짝: 슬롯 개수. research.md 4(coverage-mapper · blind-spot-prober · repo-researcher · open-researcher) + steelman.md 1.
+n_sk="$(grep -oF "$SLOT" "$RES" | wc -l | tr -d ' ')"
 n_st="$(grep -oF "$SLOT" "$STEEL" | wc -l | tr -d ' ')"
-assert_eq "$n_sk" "4" "B: SKILL.md 의 \`claims_contract\` 슬롯이 4개 (coverage-mapper · blind-spot-prober · repo-researcher · open-researcher)"
+assert_eq "$n_sk" "4" "B: research.md 의 \`claims_contract\` 슬롯이 4개 (coverage-mapper · blind-spot-prober · repo-researcher · open-researcher)"
 assert_eq "$n_st" "1" "B: steelman.md 의 \`claims_contract\` 슬롯이 1개"
-m_sk="$(grep -oF "$SLOT2" "$SKILL" | wc -l | tr -d ' ')"
+m_sk="$(grep -oF "$SLOT2" "$RES" | wc -l | tr -d ' ')"
 m_st="$(grep -oF "$SLOT2" "$STEEL" | wc -l | tr -d ' ')"
-assert_eq "$m_sk" "4" "B: SKILL.md 의 \`open_decisions\` 슬롯이 4개 (coverage-mapper · blind-spot-prober · repo-researcher · open-researcher; 계약만 있고 결정 목록이 없으면 decides 를 채울 수 없다)"
+assert_eq "$m_sk" "4" "B: research.md 의 \`open_decisions\` 슬롯이 4개 (coverage-mapper · blind-spot-prober · repo-researcher · open-researcher; 계약만 있고 결정 목록이 없으면 decides 를 채울 수 없다)"
 assert_eq "$m_st" "1" "B: steelman.md 의 \`open_decisions\` 슬롯이 1개"
 
 # F — 결정 연결 형식 넷과 레포 주장의 RC 상시 탑재(최종 리뷰 I-4). 정본이 말하지 않으면 계약을
@@ -118,24 +115,20 @@ assert_contains "$CANON_FLAT" '레포 `[RC<n> → OQ<n>]` · `[RC<n> → 없음]
 assert_contains "$CANON_FLAT" '**레포 주장은 연결 안에 항상 `RC<n>` 을 싣는다** — 닿는 결정이 없어도 `[RC<n> → 없음]` 이고, `[→ …]` 는 웹 주장만 쓴다' \
   "F: 정본이 레포 주장의 RC 상시 탑재와 웹 전용 형식을 못 박는다"
 
-# C — 내용을 얻는 펜스.
-FENCE="$SCRATCH/fence.sh"; cut_marked "$SKILL" > "$FENCE"
-n_fence="$(grep -c . "$FENCE" || true)"
-if [ "${n_fence:-0}" -ge 5 ] && bash -n "$FENCE" 2>/dev/null; then
-  ok "C: claims-contract 펜스 ${n_fence}줄 · bash -n 통과"
-else
-  no "C: 펜스가 ${n_fence:-0}줄이거나 문법이 깨졌다 — 마커가 없거나 추출이 깨졌다"
-fi
-grep -qF '<!-- claims-contract:begin -->' <<<"$SEC" \
-  && ok "C: 그 펜스가 \`## 조사 주장 계약\` 절 안에 있다" \
-  || no "C: 펜스가 그 절 밖이거나 없다"
-grep -v '^[[:space:]]*#' "$FENCE" | grep -qF 'cat "$CLAIMS"' \
-  && ok "C: 펜스가 실행 줄에서 \`cat \"\$CLAIMS\"\` 로 내용을 얻는다 (Read 가 아니다)" \
-  || no "C: 펜스에 \`cat \"\$CLAIMS\"\` 실행 줄이 없다"
-FB="$(fail_branch "$FENCE")"
-{ grep -qF 'dispatch 하지 않는다' <<<"$FB" && grep -qE '^[[:space:]]*exit 1$' <<<"$FB"; } \
-  && ok "C: 실패 분기가 dispatch 하지 않는다고 말하고 rc 1 로 끝난다" \
-  || no "C: 실패 분기(\`if [ \"\$claims_rc\" -ne 0 ]\`)가 없거나 dispatch 금지 · rc 1 이 빠졌다"
+# C — 조사마다 부름 틀 앞에 그 조사 이름으로 부르는 펜스가 하나씩 있다. 펜스 본문은 $SCRATCH/<조사>.sh 로 뜬다.
+AGENTS="repo-researcher open-researcher coverage-mapper blind-spot-prober steelman-builder"
+doc_of() { [ "$1" = steelman-builder ] && printf '%s' "$STEEL" || printf '%s' "$RES"; }
+for a in $AGENTS; do
+  doc="$(doc_of "$a")"; call="bash \"\$SD/scripts/research_prep.sh\" $a"
+  fence_calling "$a" "$doc" > "$SCRATCH/$a.sh"
+  assert_eq "$(grep -cxF "$call" "$SCRATCH/$a.sh")" "1" "C: ${a} 의 조사 준비 펜스가 하나다"
+  bash -n "$SCRATCH/$a.sh" || no "C: ${a} 의 펜스 문법이 깨졌다"
+  at="$(grep -nxF "$call" "$doc" | head -1 | cut -d: -f1)"; ag="$(grep -nF "subagent_type: \"spec-distill:$a\"" "$doc" | head -1 | cut -d: -f1)"
+  [ -n "$at" ] && [ -n "$ag" ] && [ "$at" -lt "$ag" ] && ok "C: ${a} 의 펜스가 부름 틀보다 앞에 있다" || no "C: ${a} 의 펜스가 없거나 부름 틀 뒤에 있다(펜스 ${at:-없음} · 틀 ${ag:-없음})"
+done
+SEC_FLAT="$(prose_of "$SEC" | tr '\n' ' ' | tr -s ' ')"
+assert_contains "$SEC_FLAT" '`research-prep: SKIP` — **그 장치를 dispatch 하지 않는다**' "C: 절이 SKIP 이면 dispatch 하지 않는다고 말한다"
+assert_contains "$SEC_FLAT" '컨텍스트 쌓기는 계속하되 그 차원을 자동으로 닫지 않' "C: 계약을 읽지 못해도 컨텍스트 쌓기는 계속하고 그 차원을 닫지 않는다"
 
 # D — 정합: 정본과 사본의 필드 이름 집합이 **집합 등호**.
 #     ⊇ 하나만 요구하면 사본이 `decides`·`id` 를 빠뜨려도 green 이고, 그 방향이 바로 이 축의
@@ -180,7 +173,7 @@ done
 #     리터럴로 열거하지 않는다.
 SEP='**처분** — '
 disp_total=0; disp_field_eq=0; disp_single_token=0
-for f in "$SKILL" "$STEEL"; do
+for f in "$RES" "$STEEL"; do
   while IFS= read -r ln; do
     disp_total=$((disp_total + 1))
     after="${ln#*"$SEP"}"
@@ -201,33 +194,62 @@ assert_eq "$disp_single_token" "$disp_total" \
   "E: 각 처분 줄에 \`fail-(open|closed)\` 토큰이 정확히 하나 (둘 이상이면 뒤에 반대 값을 이어붙인 것 — 필드 등호만으로는 못 잡는다)"
 
 # X — 실행. 문구가 있다는 것과 그 문구가 **돌아간다**는 것은 다른 사실이다.
-BASE="/usr/bin:/bin"
-PR_NOCLAIM="$SCRATCH/pr-noclaim"; mkdir -p "$PR_NOCLAIM/references"
-run_fence() {   # run_fence <셀> <펜스> <플러그인 루트>
-  local cell="$1" fence="$2" pr="$3"
-  ( cd "$SCRATCH" && env -i PATH="$BASE" HOME="$SCRATCH" PYTHONDONTWRITEBYTECODE=1 \
-      CLAUDE_PLUGIN_ROOT="$pr" bash "$fence" ) \
-      >"$SCRATCH/$cell.out" 2>"$SCRATCH/$cell.err"
-  echo $? > "$SCRATCH/$cell.rc"
+BAD="$SCRATCH/pr bad"; mkdir -p "$BAD/scripts" "$BAD/references"
+cp "$SD/scripts/research_prep.sh" "$BAD/scripts/"; cp "$SD/references/fresh-evidence.md" "$BAD/references/"
+run_fence() {   # run_fence <셸> <조사> <플러그인 루트> [스위치 값] → $SCRATCH/x.{out,err}, 종료 코드는 $rc
+  rc=0
+  ( cd "$SCRATCH" && env -i PATH=/usr/bin:/bin HOME="$SCRATCH" CLAUDE_PLUGIN_ROOT="$3" ${4:+DEVBREW_SPEC_DISTILL_DISABLE_WEB="$4"} \
+      "$1" "$SCRATCH/$2.sh" ) >"$SCRATCH/x.out" 2>"$SCRATCH/x.err" || rc=$?
 }
-if [ "${n_fence:-0}" -ge 5 ]; then
-  FENCE_E="$SCRATCH/fence-errexit.sh"; { echo 'set -euo pipefail'; cat "$FENCE"; } > "$FENCE_E"
-  for mode in plain errexit; do
-    f="$FENCE"; [ "$mode" = errexit ] && f="$FENCE_E"
-    run_fence "ok-$mode" "$f" "$SD"
-    assert_eq "$(cat "$SCRATCH/ok-$mode.rc")" "0" "X($mode): 실제 루트면 rc 0"
-    assert_eq "$(cat "$SCRATCH/ok-$mode.out")" "$(cat "$CANON")" "X($mode): stdout 이 계약 파일 내용 그대로다"
-    run_fence "no-$mode" "$f" "$PR_NOCLAIM"
-    assert_eq "$(cat "$SCRATCH/no-$mode.rc")" "1" "X($mode): 계약이 없는 루트면 rc 1"
-    assert_eq "$(grep -c . "$SCRATCH/no-$mode.out" || true)" "0" "X($mode): 그때 stdout 은 비었다 (빈 슬롯으로 dispatch 할 거리가 없다)"
-    assert_contains "$(cat "$SCRATCH/no-$mode.err")" "dispatch 하지 않는다" "X($mode): 그때 loud advisory 가 dispatch 금지를 말한다"
-    # 강등 경로 둘을 이름으로 댄다 — 어느 자리가 무엇으로 강등되는지가 사유에 실려야 한다.
-    assert_contains "$(cat "$SCRATCH/no-$mode.err")" "coverage-mapper 0 (unavailable: 계약 배달 실패)" "X($mode): 사유가 audit §2 문면을 댄다"
-    assert_contains "$(cat "$SCRATCH/no-$mode.err")" "inline premortem" "X($mode): 사유가 prober 강등 경로를 댄다"
-    assert_contains "$(cat "$SCRATCH/no-$mode.err")" "repo-researcher · open-researcher 자리면 본체가 직접 조사한다" "X(${mode}): 사유가 repo-researcher · open-researcher 강등 경로를 한 문장으로 댄다"
+way_of() {   # 조사마다 계약을 읽지 못했을 때의 길 — 설계 2 와 과제 표에서 옮긴 글자
+  case "$1" in
+    repo-researcher|open-researcher) echo '본체가 직접 조사한다' ;;
+    coverage-mapper) echo '- coverage-mapper 0 (unavailable: 계약 배달 실패)' ;;
+    blind-spot-prober) echo 'inline premortem' ;;
+    steelman-builder) echo '수동 의심 게이트' ;;
+  esac
+}
+zsh_bin="$(command -v zsh || true)"; [ -n "$zsh_bin" ] || echo "  SKIP: X zsh 에서도 — zsh 가 없다"
+for sh_bin in bash ${zsh_bin:+"$zsh_bin"}; do
+  for a in $AGENTS; do
+    run_fence "$sh_bin" "$a" "$SD"
+    assert_eq "$rc:$(head -1 "$SCRATCH/x.out")" "0:research-prep: GO" "X(${sh_bin##*/}): 실제 루트면 ${a} 를 띄운다"
+    assert_eq "$(awk '$0=="</claims_contract>"{f=0} f; $0=="<claims_contract>"{f=1}' "$SCRATCH/x.out")" "$(cat "$CANON")" "X(${sh_bin##*/}): ${a} 의 계약 블록이 계약 파일 글자 그대로다"
   done
-else
-  no "X: 펜스를 못 잘라 실행 축을 재지 못했다"
-fi
+done
+# 펜스가 `set -euo pipefail` 인 셸에서 돌아도 같다(계약이 아직 없는 $BAD 로 실패 쪽도 본다).
+for a in $AGENTS; do
+  { echo 'set -euo pipefail'; cat "$SCRATCH/$a.sh"; } > "$SCRATCH/$a-e.sh"
+  run_fence bash "$a-e" "$SD"; assert_eq "$rc:$(head -1 "$SCRATCH/x.out")" "0:research-prep: GO" "X(errexit): 실제 루트면 ${a} 를 띄운다"
+  run_fence bash "$a-e" "$BAD"; assert_eq "$rc:$(cat "$SCRATCH/x.out")" "1:research-prep: SKIP" "X(errexit): 계약이 없으면 ${a} 는 종료 코드 1 이고 실을 글이 없다"
+done
+for how in 없음 '빈 파일' '권한 없음'; do
+  f="$BAD/references/research-claims.md"; rm -f "$f"
+  case "$how" in
+    '빈 파일') : > "$f" ;;
+    '권한 없음') [ "$(id -u)" -ne 0 ] || { echo "  SKIP: 계약 권한 없음 — root 는 권한 000 도 읽는다"; continue; }; cp "$CANON" "$f"; chmod 000 "$f" ;;
+  esac
+  for a in $AGENTS; do
+    run_fence bash "$a" "$BAD"
+    assert_eq "$rc:$(cat "$SCRATCH/x.out")" "1:research-prep: SKIP" "X: 계약 ${how} — ${a} 는 종료 코드 1 이고 실을 글이 없다"
+    err="$(cat "$SCRATCH/x.err")"
+    assert_contains "$err" '이 장치를 dispatch 하지 않는다. 컨텍스트 쌓기는 계속하고, 그 차원을 자동으로 닫지 않는다.' "X: 계약 ${how} — ${a} 의 까닭이 모든 자리에 걸리는 규칙을 말한다"
+    for b in $AGENTS; do   # 자기 길만 말한다
+      [ "$(way_of "$b")" != "$(way_of "$a")" ] || continue
+      assert_not_contains "$err" "$(way_of "$b")" "X: 계약 ${how} — ${a} 가 ${b} 의 길을 말하지 않는다"
+    done
+    assert_contains "$err" "$(way_of "$a")" "X: 계약 ${how} — ${a} 의 물러나는 길"
+  done
+  rc=0; out="$(env -u DEVBREW_SPEC_DISTILL_DISABLE_WEB bash "$BAD/scripts/research_prep.sh" web-landscape)" || rc=$?
+  assert_eq "$rc:$out" "0:research-prep: GO" "X: 계약 ${how} — 계약을 싣지 않는 web-landscape 는 그대로 간다"
+  # 웹이 꺼진 것과 겹치면 웹을 먼저 본다. 웹 없이 띄우는 coverage-mapper 만 계약에서 막힌다.
+  for a in open-researcher blind-spot-prober steelman-builder; do
+    run_fence bash "$a" "$BAD" 1
+    assert_eq "$rc:$(cat "$SCRATCH/x.out")" "0:research-prep: SKIP" "X: 계약 ${how} · 웹 꺼짐 — ${a} 는 웹 때문에 멈춘다(종료 코드 0)"
+    assert_not_contains "$(cat "$SCRATCH/x.err")" '계약을 읽지 못했다' "X: 계약 ${how} · 웹 꺼짐 — ${a} 는 계약까지 가지 않는다"
+  done
+  run_fence bash coverage-mapper "$BAD" 1
+  assert_eq "$rc:$(cat "$SCRATCH/x.out")" "1:research-prep: SKIP" "X: 계약 ${how} · 웹 꺼짐 — coverage-mapper 는 계약 때문에 멈춘다"
+done
 
 finish

@@ -56,7 +56,7 @@ done
 # 「나눌 것인가」 질문은 조사를 닫은 직후, 결과물을 쓰기 전에 있다
 order "$FIN" '### 분해 판단 — Step A 직전' '### Step A — brief 작성'
 has "$FIN" '나눈다 — 확정 뒤 로드맵 잡기로'
-lacks "$FIN" '나눈다 — 분해안 보기'
+for f in "$FIN" "${FIN%.md}-review.md" "${FIN%.md}-close.md"; do lacks "$f" '나눈다 — 분해안 보기'; done   # 마무리 세 파일
 # AC9 — 다시 생성 걸음이 어느 단계의 글에도 없다
 n=0
 for f in $(git -C "$ROOT" ls-files 'plugins/spec-distill/skills/*'); do n=$((n + 1)); lacks "$ROOT/$f" '다시 생성'; done
@@ -68,4 +68,12 @@ DESC="$(awk 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f' "$CB_SKILL" | tr '\n' 
 assert_contains "$DESC" '또는 모델 판단으로 건너뛸 때(건너뜀 줄을 남긴다)' "AC15: 소개 문구(description)가 모델 판단 건너뜀을 말한다"
 END="$(awk '/^## 종료 — /{f=1;next} f&&/^### /{exit} f' "$CB_SKILL" | tr '\n' ' ' | tr -s ' ')"
 assert_contains "$END" '또는 모델 판단으로 건너뛸 때(건너뜀 줄을 남긴다)' "AC15: \`## 종료\` 의 종료 조건 문장이 모델 판단 건너뜀을 말한다"
+# 마무리 첫 파일을 읽는 조건은 `## 흐름과 읽을 파일` 표의 그 행이 정한다 — 조건 셋이 모두 있어야 한다
+ROW="$(awk '/^## 흐름과 읽을 파일$/{f=1;next} f&&/^## /{exit} f' "$CB_SKILL" | grep -F -- '| 마무리 — 나눌지 묻고 결과 문서를 쓴다 | `finishing.md` — ')"
+assert_eq "$(grep -c . <<< "$ROW")" "1" "AC15: 마무리로 가는 조건을 적은 표의 행이 하나다"
+assert_contains "$ROW" '마지막 포화 판정이 «포화» 이거나' "AC15: 마무리로 가는 조건 — 포화 판정"
+assert_contains "$ROW" '사용자가 종료를 골랐거나' "AC15: 마무리로 가는 조건 — 사용자가 종료를 고름"
+assert_contains "$ROW" '`- 모델 판단으로 건너뜀 — 포화 판정: <이유>` 줄을 `## audit §2 대기 줄` 에 덧붙였을 때' "AC15: 마무리로 가는 조건 — 모델 판단 건너뜀 줄"
+RROW="$(awk '/^## 흐름과 읽을 파일$/{f=1;next} f&&/^## /{exit} f' "$CB_SKILL" | grep -F -- '| 조사 | ')"
+assert_contains "$RROW" '조사 agent 를 띄우거나 레포 · 웹을 직접 찾기 전에 `research.md`' "AC3: 본체가 직접 찾는 조사도 조사 파일을 먼저 읽는다"
 finish

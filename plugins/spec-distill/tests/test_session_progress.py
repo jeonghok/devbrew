@@ -108,6 +108,14 @@ class SessionProgress(unittest.TestCase):
         write(self.root / ".docreview" / "closed-design" / "docreview-state.md", "---\nround: 1\n---\n")
         self.assertIsNone(self.notice())
 
+    def test_finished_field_wins_over_the_brief(self):
+        """머리의 `finished` 가 `no` 면 결과 문서가 있어도 알리고, `yes` 면 결과 문서가 없어도 알리지 않는다."""
+        folder = self.repo / NEW_DIR
+        going = write(folder / "2026-12-29-going-context.state.md", head(SID).replace("\n---\n", "\nfinished: no\n---\n", 1))
+        write(folder / "2026-12-29-going-context.md", "---\ntype: context-brief\n---\n")
+        write(folder / "2026-12-29-done-context.state.md", head(SID).replace("\n---\n", "\nfinished: yes\n---\n", 1))
+        self.assertEqual(self.lines_for(self.notice() or "", "컨텍스트 쌓기"), ["- 컨텍스트 쌓기: {0}".format(going)])
+
     def test_silent_for_subagent(self):
         self.put_three_kinds()
         self.assertIsNone(self.notice(agent_id="ad4aa916d694a8f4c"))
@@ -266,6 +274,114 @@ class SessionProgress(unittest.TestCase):
         self.assertNotIn("SECRETNAME", text)
         self.assertNotIn(str(self.repo), text)
         self.assertEqual(calls.read_text(encoding="utf-8").count("x"), 1)   # 멈춘 git 을 거듭 기다리지 않는다
+
+    @contextlib.contextmanager
+    def fake_git(self, body):
+        """PATH 앞에 가짜 git 을 둔다. 부른 인자를 한 줄씩 적고, body 에서 `$n` 은 몇 번째 부름인지다. body 를 지나면 진짜 git 이 답한다."""
+        folder = Path(tempfile.mkdtemp(dir=str(self.tmp)))
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        calls = write(folder / "calls", "")
+        write(folder / "git", "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{0}'\nn=$(($(wc -l < '{0}')))\n{1}\nexec '{2}' \"$@\"\n".format(
+            calls, body, shutil.which("git"))).chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": str(folder) + os.pathsep + os.environ["PATH"]}):
+            yield calls
+
+    def put_places(self):
+        """레포 설정이 의도 폴더를 옮긴 레포의 세 자리 — [(이름, 작업 폴더, 알릴 것 셋)]. 상태 루트는 앞의 둘이 본 체크아웃,
+        `.git` 이 파일인 레포는 그 git 폴더 안이다."""
+        self.put_repo_settings("---\nintent_dir: my/intent/\n---\n")
+        linked, gitfile, store = self.tmp / "곁가지 트리", self.tmp / "gitfile", self.tmp / "store.git"
+        self.git("worktree", "add", "-q", "--detach", str(linked))
+        self.addCleanup(self.git, "worktree", "remove", "--force", str(linked))
+        self.git("init", "-q", "--separate-git-dir", str(store), str(gitfile))
+        self.addCleanup(shutil.rmtree, str(store), True)
+        self.addCleanup(shutil.rmtree, str(gitfile), True)
+        self.git("-C", str(gitfile), "fetch", "-q", str(self.repo), "refs/remotes/origin/trunk:refs/remotes/origin/trunk")
+        self.git("-C", str(gitfile), "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+        self.assertTrue((gitfile / ".git").is_file(), "전제: `.git` 이 파일이다")
+        out = []
+        for name, top, root in (("sub", self.repo, self.root), ("linked", linked, self.root),
+                                ("gitfile", gitfile, store / ".claude" / "spec-distill")):
+            self.root = root
+            state = write(top / "my" / "intent" / "2026-12-23-t-context.state.md", head(SID))
+            (top / "sub").mkdir()
+            out.append((name, str(top / "sub"), {
+                "컨텍스트 쌓기": str(state), "문서 리뷰": str(self.review("t-design", SID)),
+                "로드맵 지휘": str(self.conducting("t-roadmap", SID))}))
+        return out
+
+    def test_git_is_asked_once_and_failure_is_said(self):
+        """레포 자리는 한 번만 묻는다. git 부름 가운데 하나만 실패하든 모두 실패하든, 종류마다 알리거나 확인하지 못했다고 한다."""
+        for name, cwd, want in self.put_places():
+            with self.subTest(place=name), self.fake_git("") as calls:
+                self.assertEqual(sp.find_unfinished(cwd, SID), (sorted(want.items()), []))
+                asked = calls.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len([a for a in asked if "--show-toplevel" in a or "--git-common-dir" in a]), 1, asked)
+            self.assertGreater(len(asked), 2, "전제: 레포 설정도 git 으로 읽는다")
+            # 두 번째 부름의 종료 코드 1 은 뺀다 — git 이 「기본 브랜치가 없다」 고 답하는 값이다
+            broken = ["[ $n -ne {0} ] || exit {1}".format(i + 1, rc)
+                      for i in range(len(asked)) for rc in (128, 1) if (i, rc) != (1, 1)]
+            for body in [*broken, "exit 128"]:
+                with self.subTest(place=name, git=body), self.fake_git(body):
+                    found, unread = sp.find_unfinished(cwd, SID)
+                    for label, path in want.items():
+                        self.assertTrue((label, path) in found or label in dict(unread), "말없이 빠뜨렸다: " + label)
+
+    def test_slow_git_is_said(self):
+        """답이 없는 git 은 끊고 남기지 않는다. 답이 늦으면 훅의 제한 시간 전에 레포 설정 읽기를 그만두고, 찾은 것은 낸다."""
+        for name, cwd, want in self.put_places():
+            with self.subTest(place=name, git="hang"), mock.patch.object(sp, "GIT_FIRST", 2), \
+                    self.fake_git("echo $$ > \"${0%/*}/pid\"; exec sleep 60") as calls:
+                found, unread = sp.find_unfinished(cwd, SID)
+                self.assertEqual((found, sorted(dict(unread))), ([], sorted(want)))
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(int(calls.with_name("pid").read_text()), 0)
+        with self.subTest(git="slow"), mock.patch.object(sp, "GIT_ALL", 1), self.fake_git("sleep 0.6"):
+            found, unread = sp.find_unfinished(cwd, SID)
+            self.assertEqual(found, sorted(item for item in want.items() if item[0] != "컨텍스트 쌓기"))
+            self.assertEqual([label for label, _why in unread], ["컨텍스트 쌓기"])
+
+    def test_repository_without_work_tree(self):
+        """작업 트리가 없는 저장소 — 표지는 공용 폴더 아래에서 찾는다. `.git` 이름의 폴더 안이면 확인하지 못했다고 한다."""
+        self.git("init", "-q", "--bare", str(self.tmp / "bare.git"))
+        self.addCleanup(shutil.rmtree, str(self.tmp / "bare.git"), True)
+        self.root = self.tmp / "bare.git" / ".claude" / "spec-distill"
+        ledger, machine = self.review("t-design", SID), self.conducting("t-roadmap", SID)
+        for cwd in (self.tmp / "bare.git", self.tmp / "bare.git" / "refs"):
+            with self.subTest(cwd=cwd.name):
+                self.assertEqual(self.notice(cwd=str(cwd)).splitlines()[1:],
+                                 ["- 로드맵 지휘: {0}".format(machine), "- 문서 리뷰: {0}".format(ledger)])
+                with self.fake_git("exit 128"):
+                    found, unread = sp.find_unfinished(str(cwd), SID)
+                    self.assertTrue("문서 리뷰" in dict(unread) or ("문서 리뷰", str(ledger)) in found, "말없이 빠뜨렸다")
+        self.assertEqual(self.notice(cwd=str(self.repo / ".git")).count("git 으로 레포 자리를 찾지 못했다"), 3)
+
+    def test_plain_folder_is_quiet_when_git_fails(self):
+        plain = Path(os.path.realpath(tempfile.mkdtemp(dir="/tmp")))
+        self.addCleanup(shutil.rmtree, str(plain), True)
+        with self.fake_git("exit 128"), contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNone(self.notice(cwd=str(plain)))
+            with mock.patch.dict(os.environ, {"GIT_DIR": str(self.repo / ".git")}):   # 그 레포에서 도는 것이라 보통 폴더가 아니다
+                self.assertEqual(self.notice(cwd=str(plain)).count("git 으로 레포 자리를 찾지 못했다"), 3)
+
+    def test_newline_in_folder_name(self):
+        """공용 폴더와 작업 트리를 함께 받은 출력을 이름 속 개행에서 가르지 않는다."""
+        ledger = self.review("t-design", SID)
+        tree = self.tmp / "new\nline"
+        self.git("worktree", "add", "-q", "--detach", str(tree))
+        self.addCleanup(self.git, "worktree", "remove", "--force", str(tree))
+        self.assertEqual(sp.find_unfinished(str(tree), SID), ([("문서 리뷰", str(ledger))], []))
+
+    def test_taken_over_state_reports_to_the_new_session(self):
+        """이어받은 세션이 상태 파일의 번호를 바꾸면 알림이 새 세션으로 옮겨 간다 — 결과 문서가 이미 있는 마무리 도중에도."""
+        state = write(self.repo / NEW_DIR / "2026-12-29-t-context.state.md", head(SID).replace("\n---\n", "\nfinished: no\n---\n", 1))
+        write(self.repo / NEW_DIR / "2026-12-29-t-context.md", "---\ntype: context-brief\nsession_id: {0}\n---\n".format(SID))
+        line = "- 컨텍스트 쌓기: {0}".format(state)
+        self.assertIn(line, self.notice() or "")
+        self.assertIsNone(self.notice(session_id=OTHER))
+        state.write_text(state.read_text(encoding="utf-8").replace(SID, OTHER), encoding="utf-8")
+        self.assertIn(line, self.notice(session_id=OTHER) or "")
+        self.assertIsNone(self.notice())
 
     def test_plain_folder_outside_git(self):
         # TMPDIR 이 레포 안일 수 있어 `/tmp` 아래에 이름이 겹치지 않는 폴더를 만든다.
