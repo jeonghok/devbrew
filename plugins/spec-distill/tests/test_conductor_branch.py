@@ -1136,6 +1136,22 @@ class Delete(StateRepoCopy):
         self.assertIn("수를 센 끝: " + tip, out)
         self.assertEqual(len([ln for ln in out.splitlines() if ln.startswith("[spec-distill] ") or ln.startswith("수를 센 끝")]), 2)
 
+    def test_pending_lines_that_cannot_be_read_are_not_counted_as_zero(self):
+        import conductor_status as cstat
+        team, tip = CB.team_of(self.w, rm(ALPHA)), CB.local_tip(self.w, ALPHA)
+        oid = self.g("rev-parse", "%s:%s" % (tip, team.path(CB.PENDING_FILE)))
+        (self.w / ".git" / "objects" / oid[:2] / oid[2:]).unlink()   # 파일은 트리에 있고 git 이 읽지 못한다
+        self.assertEqual(cstat.leftovers(self.w, rm(ALPHA)), {"pending": None, "rules": 0})
+        rc, out = cli(self.w, "delete", "--roadmap", rm(ALPHA), "--session", SID)
+        self.assertEqual((rc, CB.local_tip(self.w, ALPHA)), (1, tip), out)
+        self.assertIn("남은 대기 줄 ", out)                  # 칸은 빠지지 않는다
+        self.assertNotRegex(out, r"남은 대기 줄 \d")          # 수를 말하지 않는다
+        self.assertIn("안 올린 규칙 고침 0줄 — ", out)
+        self.assertIn("수를 센 끝: " + tip, out)
+        rc, out = cli(self.w, "delete", "--roadmap", rm(BETA), "--session", SID)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("남은 대기 줄 0 · ", out)              # 양의 짝 — 파일이 없으면 0
+
     def test_old_letters_left_on_the_branch_are_not_counted(self):   # AC5 — 옛 편지 파일이 남은 브랜치
         team = CB.team_of(self.w, rm(ALPHA))
         CB.write(self.w, rm(ALPHA), SID, lambda base: {team.inbox + "/" + BETA + "/2026-11-19-01.md": "옛 글\n",

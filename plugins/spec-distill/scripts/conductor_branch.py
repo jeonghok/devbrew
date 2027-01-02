@@ -1078,7 +1078,7 @@ def ensure(root, roadmap_rel: str, session: str) -> Result:
 # ── 지우기 ───────────────────────────────────────────────────────────────────
 
 def _counts_line(cstat, left: dict) -> str:
-    return "남은 대기 줄 %d · 안 올린 규칙 고침 %s" % (left["pending"], cstat.gap_text(left["rules"]))
+    return "남은 대기 줄 %s · 안 올린 규칙 고침 %s" % (cstat.pending_text(left["pending"]), cstat.gap_text(left["rules"]))
 
 
 def _count_report(cstat, root, roadmap_rel: str, tip: str, lead: str = "") -> str:

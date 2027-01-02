@@ -178,15 +178,23 @@ def gap_text(gap: Optional[int]) -> str:
     return "세지 못함(규칙 파일이나 기본 브랜치를 읽지 못함)" if gap is None else "%d줄" % gap
 
 
+def pending_text(count: Optional[int]) -> str:
+    """`leftovers` 의 남은 대기 줄 수 → `delete` 앞의 줄에 싣는 글."""
+    return "세지 못함(%s 를 읽지 못함)" % CB.PENDING_FILE if count is None else "%d" % count
+
+
 def leftovers(root, roadmap_rel: str, tip: Optional[str] = None) -> dict:
-    """지우기 전에 보이는 남은 것 둘 — 남은 대기 줄 · 안 올린 규칙 고침.
+    """지우기 전에 보이는 남은 것 둘 — 남은 대기 줄 · 안 올린 규칙 고침. 세지 못한 것은 None 이다.
     `tip` 이 없으면 로컬 끝에서 센다. 남은 대기 줄은 그 끝의 `pending.md` 에서 `- ` 로 시작하는 줄 수다(파일이 없으면 0)."""
     team = CB.team_of(root, roadmap_rel)
     if tip is None:
         tip = CB.local_tip(root, team.name)
-    pending = (CB.read(root, tip, team.path(CB.PENDING_FILE)) or "") if tip is not None else ""
-    return {"pending": sum(1 for line in pending.splitlines() if line.startswith("- ")),
-            "rules": rules_gap(root, roadmap_rel, tip)}
+    pending = 0
+    if tip is not None:
+        got = rules_copy.at(root, tip, team.path(CB.PENDING_FILE))
+        pending = (None if got.state == rules_copy.STATES[2]
+                   else sum(1 for line in (got.text or "").splitlines() if line.startswith("- ")))
+    return {"pending": pending, "rules": rules_gap(root, roadmap_rel, tip)}
 
 
 def _title(root, roadmap_rel: str, folder: str, base: Optional[str]) -> str:
