@@ -98,6 +98,21 @@ class GithubHosts(unittest.TestCase):
                     self.slug(url)
                 self.assertEqual(str(cm.exception), STOP)
 
+    def test_hash_or_question_mark_before_the_first_slash_stops(self):   # 실제로 닿는 호스트는 `#` · `?` 앞에서 끝난다
+        for url in ("https://evil.org#@github.com/o/r", "https://evil.org?@github.com/o/r", "ssh://evil.org#@github.com/o/r",
+                    "ssh://evil.org?@github.com/o/r", "https://github.com#/o/r", "https://github.com?/o/r",
+                    "https://user:pa#ss@github.com/o/r"):
+            with self.subTest(url=url):
+                self.assertIsNone(gh_repo.parse_origin_url(url))   # gh 를 부르지 않는 origin_slug 도 이 답을 쓴다
+                with self.assertRaises(gh_repo.GhStop) as cm:
+                    self.slug(url)
+                self.assertEqual(str(cm.exception), STOP)          # 주소(그 안의 비밀값)를 싣지 않는다
+
+    def test_credentials_without_hash_or_question_mark_are_read(self):   # 양의 짝
+        for url in ("https://user:p%23@github.com/o/r", "https://x-access-token:abc@github.com/o/r", "git@github.com:o/r"):
+            with self.subTest(url=url):
+                self.assertEqual(self.slug(url), ("github.com", "o", "r"))
+
     def test_pr_url_with_the_same_subdomain_is_this_repo(self):
         self.slug("https://www.github.com/o/r.git")
         with mock.patch.dict(os.environ, self.env, clear=True):

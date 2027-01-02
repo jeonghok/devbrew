@@ -279,6 +279,34 @@ for url in "-oProxyCommand=touch:o/r" "git@-oProxyCommand=x:o/r" "ssh://git@-oPr
   assert_eq "$RC:$OUT:$SSHA" "3::" "호스트 · 사용자 글자가 아닌 ${url} → rc 3 · ssh 를 부르지 않는다"
 done
 
+# 두 구현(gh_repo.py slug · quality-gates 의 gh-repo.sh)이 같은 주소에 같은 답을 낸다 — 종료 코드와 stdout
+while read -r url want; do
+  sslug two "$url" "$FAKEPATH"
+  assert_eq "$RC:$OUT" "$want" "gh_repo.py: ${url}"
+  OUT="$(cd "$T/two" && PATH="$FAKEPATH" bash "$ROOT/plugins/quality-gates/scripts/gh-repo.sh" 2>/dev/null)"; RC=$?
+  assert_eq "$RC:$OUT" "$want" "gh-repo.sh: ${url}"
+done <<'URLS'
+https://evil.org#@github.com/o/r 3:
+https://evil.org?@github.com/o/r 3:
+ssh://evil.org#@github.com/o/r 3:
+ssh://evil.org?@github.com/o/r 3:
+https://github.com#/o/r 3:
+https://github.com?/o/r 3:
+https://github.com#@evil.org/o/r 3:
+https://user:pa#ss@github.com/o/r 3:
+https://evil.org#.github.com/o/r 3:
+https://evil.org#@github.com 3:
+https://user:p%23@github.com/o/r 0:github.com/o/r
+https://x-access-token:abc@github.com/o/r 0:github.com/o/r
+https://github.com@evil.org/o/r 0:evil.org/o/r
+https://github.com/o/r#x 0:github.com/o/r#x
+https://github.com/o/r?x 0:github.com/o/r?x
+ssh://git@github.com:22/o/r.git 0:github.com/o/r
+git@github.com:o/r 0:github.com/o/r
+git#x@github.com:o/r 0:github.com/o/r
+git@github.com#x:o/r 3:
+URLS
+
 # pr-number — PR 주소의 레포가 origin 일 때만 번호. gh 를 부르지 않는다
 cli "$T/fork" "$FAKEPATH" pr-number https://github.com/me/r/pull/12
 assert_eq "$RC:$OUT" "0:12" "pr-number: origin 의 PR 주소면 번호"

@@ -183,6 +183,20 @@ for url in "file:///x" "/srv/git/r.git" "https://github.com/r" "../r.git" "https
   assert_eq "$RC:$OUT" "3:" "못 뽑는 URL ${url} → rc 3 · stdout 비움"
   assert_eq "$(printf '%s\n' "$ERR" | tail -n 1)" "$STOP" "못 뽑는 URL ${url} → 사유"
 done
+# 실제로 닿는 호스트는 첫 `/` 앞의 `#` · `?` 에서 끝난다 — 그 뒤를 호스트로 읽지 않고, 사유에 주소(그 안의 비밀값)를 싣지 않는다
+for url in "https://evil.org#@github.com/o/r" "https://evil.org?@github.com/o/r" "ssh://evil.org#@github.com/o/r" \
+           "ssh://evil.org?@github.com/o/r" "https://github.com#/o/r" "https://github.com?/o/r" "https://user:pa#ss@github.com/o/r"; do
+  mkrepo frag "$url" || { no "픽스처 $url"; finish; exit 1; }
+  : > "$FAKE_SSH_ARGS"
+  slug frag "$FAKEPATH"
+  assert_eq "$RC:$OUT:$(cat "$FAKE_SSH_ARGS")" "3::" "첫 / 앞에 # 나 ? 가 있는 ${url} → rc 3 · stdout 비움 · ssh 를 부르지 않는다"
+  assert_eq "$ERR" "$STOP" "첫 / 앞에 # 나 ? 가 있는 ${url} → 사유 한 줄뿐"
+done
+for url in "https://user:p%23@github.com/o/r" "https://x-access-token:abc@github.com/o/r" "git@github.com:o/r"; do
+  mkrepo cred "$url" || { no "픽스처 $url"; finish; exit 1; }
+  slug cred "$FAKEPATH"
+  assert_eq "$RC:$OUT" "0:github.com/o/r" "양성 짝: ${url} 은 그대로 읽는다"
+done
 mkrepo bare - || { no "픽스처 bare"; finish; exit 1; }
 slug bare "$FAKEPATH"
 assert_eq "$RC:$OUT" "3:" "origin 이 없으면 rc 3 · stdout 비움"
