@@ -210,26 +210,21 @@ EXEMPT = {
 # `EXEMPT` 와 같은 규율: 사유 없는 항목(빈 문자열)은 그 자체로 RED —
 # `test_adjudication_wiring.sh` 의 `terminal_uncited` 축이 잡는다.
 #
-# Task 11b Step 4b — `terminal_uncited` 는 `EXEMPT` 와 같은 판정(`cite.cited()` —
+# `terminal_uncited` 는 `EXEMPT` 와 같은 판정(`cite.cited()` —
 # C6 조건 번호와 최소 분량)을 쓴다. 「면제는 인용이 없으면 RED」라는 같은 요구가
 # 두 등록부에서 다른 엄격도로 걸리지 않게.
 TERMINAL_CONSUMERS = {
-    # T6b — check_wiring.py 의 IMPORT 도출에서 심볼릭 링크 skip 을 뺐다(Ruling 8).
-    # 그 전에는 이 파일이 by_import·by_anchor 어느 쪽에도 없어(둘 다 링크를 걸러
-    # 냈거나 애초에 앵커가 없어) union 자체에 없었다 — 이번 확장이 처음으로
-    # 드러낸 자리다. `plugins/spec-distill/scripts/docreview_route.py` 는
+    # `plugins/spec-distill/scripts/docreview_route.py` 는
     # spec-review/SKILL.md 가 `consumer=` 로 지목하지만, 같은 엔진의
     # quality-gates 배포 지점(`plugins/quality-gates/scripts/docreview_route.py`,
-    # 같은 대상을 가리키는 별도 심볼릭 링크)은 아직 어떤 quality-gates skill 도
-    # dispatch 하지 않는다 — T6b 가 wiring 한 host 는 spec-distill 하나뿐이다.
+    # 같은 대상을 가리키는 별도 심볼릭 링크)은 어떤 quality-gates skill 도
+    # 부르지 않는다.
     "plugins/quality-gates/scripts/docreview_route.py":
-        "C6(2) — T6b, check_wiring.py 심볼릭 링크 skip 제거(Ruling 8)가 처음 "
-        "드러낸 자리. 같은 엔진 파일이 spec-distill 쪽엔 앵커가 있다"
+        "C6(2) — 같은 엔진 파일이 spec-distill 쪽엔 앵커가 있다"
         "(`spec-review/SKILL.md` 의 `consumer=plugins/spec-distill/scripts/"
-        "docreview_route.py`) — quality-gates 쪽은 아직 어떤 skill 도 이 엔진을 "
-        "dispatch 하지 않는다(호스트가 아직 안 wiring됐다). 심볼릭 링크 배포는 "
-        "두 호스트 모두에 미리 나가 있다 — 그 host 가 wiring 되면 이 등재는 "
-        "지우고 실제 앵커로 바꿀 것.",
+        "docreview_route.py`) — quality-gates 쪽은 어떤 skill 도 이 엔진을 "
+        "부르지 않는다. 심볼릭 링크 배포는 두 플러그인 모두에 나가 있다 — "
+        "quality-gates skill 이 부르게 되면 이 등재는 지우고 실제 앵커로 바꿀 것.",
 }
 
 

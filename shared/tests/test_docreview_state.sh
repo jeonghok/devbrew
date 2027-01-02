@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: shared/docreview/scripts/docreview_state.py shared/docreview/scripts/docreview_config.py shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_anchor.py shared/tests/fixtures/docreview/**
 #
-# docreview 원장의 **행동**을 고정한다 — D13 전이표의 상태·라운드·게이트 셀.
+# docreview 원장의 **행동**을 고정한다 — 상태·라운드·게이트. 상태의 정본은 `docreview_state.py` 의 `GATE_ROWS` 다.
 # 케이스 본문은 fixtures/docreview/cases.sh 에 있다(mutation 락과 공유). 로캘 케이스 셋의 본문만 이 파일 끝에 있다.
 set -u
 if [ "${1:-}" = "--emit-scanned" ]; then

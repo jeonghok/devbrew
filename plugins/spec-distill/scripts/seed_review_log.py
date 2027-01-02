@@ -66,7 +66,7 @@ def _count_line_re() -> re.Pattern:
 
 COUNT_LINE_RE = _count_line_re()
 
-# `\n` 밖에서 `str.splitlines` 가 줄을 끊는 글자 전부(`\r` 은 파일을 읽을 때 `\n` 으로 바뀐다).
+# `\n` 밖에서 `str.splitlines` 가 줄을 끊는 글자 전부(파일을 읽을 때 `\r\n` 만 `\n` 으로 바뀌고 홀로 선 `\r` 은 남는다).
 LINE_BREAK_CHARS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"
 _TO_NEWLINE = {ord(c): "\n" for c in LINE_BREAK_CHARS}
 

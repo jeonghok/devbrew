@@ -3,6 +3,14 @@
 `quality-gates` 플러그인의 주요 변경 사항을 기록합니다.
 포맷은 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), 버전 규칙은 [SemVer](https://semver.org/spec/v2.0.0.html)를 따릅니다.
 
+## [19.23.4] — 2026-12-29
+
+### Changed
+- 설명 글과 주석을 지금 동작에 맞췄다 — `/quality-gates:quality-pipeline` 의 안내 두 곳(끊긴 실행의 임시 폴더를 지우는 때 · fail-closed 설명의 자리), `setup-qg.sh --ensure` 의 도움말, README 의 세션 폴더 문단, `secret-scan.py` 와 링크로 함께 싣는 `adjudication.py` · `docreview_anchor.py` · `docreview_state.py` 의 주석. 스크립트의 동작은 그대로다.
+
+### Fixed
+- 끄기 변수 표를 읽지 못했을 때 진입 skill 이 「끄던 변수가 켜져 있다」 고 단정해 묻던 질문을, 켜 둔 끄기 변수가 있는지 「확인하지 못했다」 는 질문으로 바꿨다.
+
 ## [19.23.3] — 2026-12-29
 
 ### Changed

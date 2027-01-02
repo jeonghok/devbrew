@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # guards: shared/docreview/scripts/docreview_route.py shared/docreview/scripts/docreview_state.py shared/tests/fixtures/docreview/**
 #
-# 라우팅 규칙(설계 §6.3 표)과 finding 정체성(§6.2)의 행동 — D13 T01~T17 · T22 · T28 · T35 · T40~T43.
+# 라우팅 규칙과 finding 정체성의 행동. 상태의 정본은 `docreview_state.py` 의 `GATE_ROWS` 다.
 # T46 — 「미검증」 라운드(critic 사망 · finalize 실패)를 엔진이 안다: 라우터가 남기는 준비의 라운드
 # 번호 · finalize 거부 표지와, 그것을 읽는 `docreview_state.py` 게이트 요약·렌더를 함께 잰다
 # (`docreview_route.py` 는 `docreview_state` 를 import 하고, 이 케이스들은 `gate` 도 부른다).

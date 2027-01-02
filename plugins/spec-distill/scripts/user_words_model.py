@@ -308,7 +308,7 @@ WHO_UNKNOWN = "누구의 글인지 가르지 못함"
 
 _QUOTE_RE = re.compile(r"^\s*> ?")
 # 첫 번호 항목 앞에 틀이 두는 안내 줄
-_NOTICES = ("> **출처 표기**", record_source.READ_NOTE.partition(" — ")[0])
+_NOTICES = ("> **출처 표기**", record_source.NOTE_HEAD)
 # framing 기록(`templates/interview-seed-audit-template.md`)
 _RECEIVED = "### 받은 글 — "
 _TYPED = "직접 친 글"
@@ -316,9 +316,11 @@ _ANSWER_RE = re.compile(r"- 당신이 답한 것(?: \((라벨|적음|라벨 · �
 _NO_ANSWER = (None, "(답 없음)")
 # 의도 맞추기 기록(`skills/intent-sync/SKILL.md` 걸음 2)
 _RECORD_TYPE = "type: intent-record"
+_SUMMARY = "## 요약"   # 맨 앞에만 온다. 옛 기록에는 없다
 _ORIGINAL, _ROUNDS = "## 원문", "## 문답"
-_BY_MODEL = ("## 뒤 단계로 넘김", "## 모델의 메모")
-_SECTIONS = (_ORIGINAL, _ROUNDS) + _BY_MODEL
+_AFTER = ("## 뒤 단계로 넘김", "## 모델의 메모")
+_BY_MODEL = (_SUMMARY,) + _AFTER
+_SECTIONS = (_ORIGINAL, _ROUNDS) + _AFTER
 _ASKED_RE = re.compile(r"- Q[0-9]+ 물은 것: (.+)")
 _ADVICE = "- 추천: "
 _ADVICE_END_RE = re.compile(r" · (?:근거|내줌):")
@@ -435,9 +437,11 @@ def _record_rows(lines: list) -> tuple:
     parts = _parts(lines)
     if parts is None:   # 어느 펜스가 어긋났는지 알 수 없어, 모델의 글이 원문 펜스 안에 들었을 수 있다
         return _marked(lines, WHO_UNKNOWN), ["기록 안에 닫히지 않은 펜스가 있다"]
-    heads = [part.rstrip() for part in parts if isinstance(part, str) and part.rstrip() in _SECTIONS]
+    heads = [part.rstrip() for part in parts if isinstance(part, str) and part.rstrip() in (_SUMMARY,) + _SECTIONS]
+    if heads[:1] == [_SUMMARY]:
+        heads = heads[1:]
     if heads != list(_SECTIONS):   # 받은 글이나 메모 속의 제목이 절을 바꿨거나, 어긋난 펜스가 제목을 삼켰을 수 있다
-        return _marked(lines, WHO_UNKNOWN), ["기록의 절 제목 넷이 빠졌거나 겹치거나 차례가 다르다"]
+        return _marked(lines, WHO_UNKNOWN), ["기록의 절 제목 넷이 빠졌거나 겹치거나 차례가 다르다. 또는 `## 요약` 이 둘 이상이거나 맨 앞에 있지 않다"]
     out, problems, section, asked, waiting = [], [], "", [], False
 
     def close_round():

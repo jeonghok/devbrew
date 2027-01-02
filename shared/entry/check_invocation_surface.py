@@ -37,7 +37,7 @@ NO_PREFLIGHT = frozenset({("cloud-build", "cloud-build")})
 # 한 단어 이름을 받는 진입 skill. 다른 진입 이름은 kebab 두 단어 이상이다.
 ONE_WORD = frozenset({("north-star", "map")})
 
-# 축 E — 공식 skill frontmatter 키 20개. devbrew 의 cost_class 는 공식 키 `metadata` 아래에 둔다(CLAUDE.md 컴포넌트 격리).
+# 축 E — 공식 skill frontmatter 키 20개. devbrew 의 cost_class 는 공식 키 `metadata` 아래에 둔다(`docs/plugin-authoring.md`).
 # 출처: https://code.claude.com/docs/en/skills frontmatter reference (확인 2026-10-09).
 # `claude plugin validate --strict` 는 미지 키를 잡지 않는다(E0 실측 2026-10-09, CLI 2.1.294).
 # 플랫폼이 키를 더하면 이 목록이 거짓 RED 를 낸다 — 출처를 다시 확인하고 갱신한다.

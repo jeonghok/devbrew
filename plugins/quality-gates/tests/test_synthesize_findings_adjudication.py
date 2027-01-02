@@ -58,7 +58,7 @@ class TestUnadjudicated(unittest.TestCase):
     def test_malformed_finding_still_counted_by_dropped(self):
         """양성 대조 — 기존 `dropped` 채널이 살아 있다.
         `apply_verdicts` 는 이미 non-mapping finding 을 세고 stderr 를 낸다.
-        이 전환이 그 채널을 없애면 안 된다."""
+        이 채널이 없어지면 안 된다."""
         L = mod.Ledger(items="open")
         kept, dropped = mod.apply_verdicts(["문자열 finding"], [], ledger=L)
         self.assertEqual(kept, [])

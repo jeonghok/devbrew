@@ -143,7 +143,7 @@ OPTIONS:
   --paths <glob>...    Scope override — review only the matched paths
   --suite-lock <path>  Shared suite lock folder (absolute path) — each differential test command holds it
   --session-id <id>    Session ID when CLAUDE_CODE_SESSION_ID is unset (if it is set, must equal it)
-  --ensure             Keep this session's folder if it already exists (skill preflight)
+  --ensure             Keep this session's files, except the suite lock path, if its result.md already exists (skill preflight)
   -h, --help           Show this help message
 
 REMOVED:       branch <name> · --reset · --gc · --pr-url · --plan — one notice line each, then exit 2.
@@ -271,7 +271,7 @@ removed_args_notice() {
   done
 }
 
-# --ensure: 이 세션 폴더가 이미 있으면 링크 가드 뒤 잠금 자리 파일 말고는 아무것도 쓰지 않는다.
+# --ensure: 이 세션의 `result.md` 가 이미 있으면 링크 가드 뒤 잠금 자리 파일 말고는 아무것도 쓰지 않는다.
 # 앞 실행이 끝났으면(`## 판정`) SKILL P2 가 --ensure 없이 다시 부르고 없어진 인자는 그 호출이 알린다 — 여기서는 끝나지 않았을 때만 알린다.
 if [[ "$ENSURE_MODE" == "true" ]] && [[ -f "$STATE_FILE" ]]; then
   guard_links

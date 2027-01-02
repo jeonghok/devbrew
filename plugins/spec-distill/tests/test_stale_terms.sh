@@ -194,7 +194,7 @@ removed_terms=(
 # 'review lock'·'suppressed path' 는 삭제를 정직하게 서술하는 문장에도 그대로 들어간다
 # ("the review lock added in v0.18.0 was removed in v0.25.0"). 그리고 이 플러그인이
 # 무엇이 없어졌는지 적는 곳에 README.md 도 든다(은퇴한 이름의 표).
-# 측정으로 확인됐다 — 현실적 릴리스 노트 문장을 README 에 붙이면 이 항목들이 발화한다.
+# README 까지 재면 그 표에 이 이름들을 적었을 때 이 항목들이 발화한다.
 # 락이 정직한 문서 작성에 RED 를 내면 사람들은 락을 무시하게 된다.
 #
 # 커버리지는 줄지 않는다: 이 별칭들이 잡아낸 **실제 생존자 두 건**은 README 가 아니라
@@ -303,8 +303,8 @@ for term in "${depth_terms[@]}"; do
   fi
 done
 # 개념 별칭 축 — 식별자만 재면 활용 · 어순이 다른 서술(«되비춘다» · «판정자 투입 조건»)이
-# 살아남는다. V9 별칭과 같은 이유로 README 는 뺀다(alias_files): README 는 삭제 연혁을 정직하게
-# 적는 자리라 별칭까지 재면 정직한 서술이 RED 가 되고, 그러면 락이 무시된다.
+# 살아남는다. V9 별칭과 같은 이유로 README 는 뺀다(alias_files): README 는 은퇴한 이름의 표를
+# 싣는 자리라 별칭까지 재면 정직한 서술이 RED 가 되고, 그러면 락이 무시된다.
 # `Q1` 은 넣지 않는다 — `OQ1` 과 겹친다.
 depth_alias_terms=(
   '되비추'
@@ -424,8 +424,7 @@ done
 ac9_opts=(
   '1|references/proceed-gate.md|「이어서 <다음 단계>」 · 「수정 필요」'
   '1|references/proceed-gate.md|「이어서 다음 단계로」'
-  '1|skills/intent-sync/SKILL.md|「이어서 컨텍스트 쌓기」 · 「수정 필요」'
-  '1|skills/intent-sync/SKILL.md|「이어서」 갈래(「이어서 다음 단계로」)는 특정 단계를 가리키지 않는다'
+  '1|skills/intent-sync/SKILL.md|- 「이어서 컨텍스트 쌓기」 — '
   '1|skills/context-build/references/finishing.md|「확정하고 끝낸다」 대신 「확정하고 이어서 로드맵 잡기」 를 둔다'
   '1|skills/context-build/references/finishing.md|「확정하고 이어서 로드맵 잡기」 · 「확정 목록 수정」'
   '1|skills/spec-review/SKILL.md|「승인 — 이어서 계획 작성」 · 「수정 필요」'
