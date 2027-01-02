@@ -155,12 +155,16 @@ class DispatchTemplate(unittest.TestCase):   # R2 AC16 · AC21
             self.assertIn("네 worktree 밖의 git 은 조작하지 않는다.", block, heading)
             self.assertIn("그 설계문서를 고칠 수 있으니 그 파일을 되돌리지 않는다.", block, heading)
         self.assertIn("위 금지와 마지막 보고는 그대로다.", self.own_fence("### 이어 부르기"))
+        # 계획은 커밋된다 — 사용자 이름이 든 경로가 레포에 남지 않게 한다
+        self.assertIn("계획에 홈 폴더부터 적은 전체 경로를 적지 않는다.", self.own_fence("### 계획 agent"))
 
     def test_plan_and_build_templates_stop_where_a_person_decides(self):   # 승인 — 사람 몫의 물음과 PR 을 하위 agent 가 정하지 않는다
         self.assertRegex(self.own_fence("### 계획 agent"), r"끝에 묻는 질문\(계획 검토 · 실행 방식\)에서 멈추고 [^.\n]*돌려보낸다\.")
         build = self.own_fence("### 구현 agent")
         self.assertRegex(build, r"사람에게 묻는 자리를 만나면 멈추고 [^.\n]*돌려보낸다\.")
         self.assertIn("PR 은 열지 않는다 — PR 은 리더가 연다", build)
+        self.assertIn("머지 메뉴는 「브랜치 그대로 두기」(3번)", build)
+        self.assertIn("계획만 고치고 커밋한 뒤 다시 멈춘다", self.own_fence("### 이어 부르기"))
 
 
 POINTER = "team 형식 로드맵이면 `<SD>/references/conducting-team.md` 를 따른다"
