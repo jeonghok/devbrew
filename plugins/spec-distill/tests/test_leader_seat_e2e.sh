@@ -3,7 +3,7 @@
 # 상태 계산의 「묶음 낡음」(R3 AC15) · 남의 고침은 묶음 알림으로 닫는다(AC21) · sync 가 같아진 사본을 지우고 갈라짐을 알린다(AC17).
 # 대기 줄 — 상태 브랜치의 pending.md 에 쌓고 flush 가 확인된 줄만 옮긴다 · 사람 줄은 건너뛰어 센다(AC16 · AC21 · M15 · M16).
 # 끝에서 끝 ①–④(걸음 22–25) — 두 rules-add 사이의 묶음 낡음 · 둘째 클론의 남의 고침과 confirm · rules-branch 머지 뒤 sync · 꺼진 설정의 R1 출력(AC14 · AC20).
-# 승격 머지 뒤 사본 맞추기(걸음 24a · 24b) — 갈라진 쪽은 rules-reset 뒤 남길 줄만 다시, 갈라지지 않은 쪽은 rules-drop.
+# 규칙 PR 머지 뒤 사본 맞추기(걸음 24a · 24b · 24c) — 갈라진 쪽은 rules-reset 뒤 남길 고침만 다시(승격 24a · 보통 24c), 갈라지지 않은 승격 쪽은 rules-drop(24b).
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_leader_seat_e2e.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -444,6 +444,24 @@ assert_eq "$(grep -c '갈라졌다' "$T/cs.txt") $(on_tip "$RULES")" "0 있다" 
 assert_eq "$(cb rules-drop --roadmap "$RM" --session "$SID" --line "$KEEP")" "0" "24b rules-drop rc 0 — $(cat "$T/cb.txt")"
 assert_eq "$(csync)" "0" "24b 뺀 뒤 sync rc 0 — $(cat "$T/cs.txt")"
 assert_eq "$(on_tip "$RULES") $(on_tip "$TM/rules-base.md")" "없다 없다" "24b 기본 브랜치와 같아진 사본을 지웠다"
+
+note "# 24c — 보통 규칙 PR 머지 뒤: PR 이 열린 동안 고친 것이 있으면 갈라지고, rules-reset 뒤 그 고침만 다시 하면 기본 브랜치의 글에 얹힌다"
+PR1="- [사본] 보통 규칙 PR 에 실은 줄 · 조건: 역할=worker · 출처: a · 확인: b"
+PR2="- [사본] 보통 규칙 PR 에 실은 줄 · 조건: 역할=worker · 출처: a | c · 확인: b"
+LATE="- [사본] 그 PR 이 열린 동안 더한 줄 · 조건: 역할=worker · 출처: a · 확인: b"
+rl() { local s="$1"; shift; cb "$s" --roadmap "$RM" --session "$SID" "$@"; }   # rl <명령> [인자…]
+late() { printf '%s' "$(rl rules-drop --line "$PR1")" "$(rl rules-add --line "$PR2")" "$(rl rules-add --line "$LATE")"; }   # PR 에 실은 줄을 고치고 새 줄을 더한다
+assert_eq "$(rl rules-add --line "$PR1")$(rl rules-branch --branch chore/tm-rules2)" "00" "24c 규칙 PR 의 브랜치를 만들었다 — $(cat "$T/cb.txt")"
+assert_eq "$(late)" "000" "24c PR 이 열린 동안 고쳤다"
+g merge -q --no-edit chore/tm-rules2 && push_main && ok "24c 규칙 PR 을 머지했다(흉내)" || no "24c 머지 흉내 실패"
+assert_eq "$(csync) $(grep -c '갈라졌다' "$T/cs.txt")" "0 1" "24c sync 가 갈라졌다고 알린다 — $(cat "$T/cs.txt")"
+assert_eq "$(rl rules-branch --branch chore/tm-rules3)" "1" "24c rules-branch 는 만들지 않는다(1)"
+assert_contains "$(cat "$T/cb.txt")" "│ -${PR1}" "24c 그 차이에 고치기 전 줄이 보인다"
+assert_contains "$(cat "$T/cb.txt")" "│ +${LATE}" "24c 그 차이에 나중에 더한 줄이 보인다"
+assert_eq "$(rl rules-reset)$(late)" "0000" "24c 되돌린 뒤 나중 고침만 다시 했다 — $(cat "$T/cb.txt")"
+assert_eq "$(g show "$(stip):$RULES")" "$(g show "origin/main:$RULES" | grep -vxF -- "$PR1"; printf '%s\n%s' "$PR2" "$LATE")" "24c 사본은 기본 브랜치의 글에 나중 고침만 얹은 것이다"
+assert_eq "$(rl rules-reset) $(csync)" "0 0" "24c 다음 걸음을 위해 사본을 비웠다"
+assert_eq "$(on_tip "$RULES")" "없다" "24c 사본이 없다"
 
 note "# 25 — 끝에서 끝 ④: state_branch 끔 — 묶음의 규칙 머리가 기본 브랜치 · 맞추는 명령이 R1 글 · add · pending · flush 가 기계 상태(AC14 · AC20)"
 L3="- [사본] 끄기 전 셋째 줄 · 조건: 역할=worker · 출처: a · 확인: b"
