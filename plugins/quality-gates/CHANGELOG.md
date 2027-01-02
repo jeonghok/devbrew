@@ -8,6 +8,7 @@
 ### Changed
 - **리뷰어 agent 넷이 메인 세션과 같은 도구를 쓴다** — `security-reviewer` · `code-recritic` · `artifact-critic` · `artifact-adversarial` 에서 `tools:` 줄을 지웠다. 전에는 읽기 도구 셋만 있어 웹을 찾거나 명령을 돌리지 못했다. 고치지 않는 것과 레포 내용 · 비밀값을 밖으로 보내지 않는 것은 이제 도구가 아니라 agent 의 글이 지킨다.
 - **`DEVBREW_QUALITY_GATES_DISABLE_WEB=1` 이 이 플러그인 agent 넷의 웹도 끈다** — 전에는 agent 에 웹이 없어 codex 의 웹 검색만 껐다. agent 가 스스로 변수를 본다.
+- **`artifact-critic` · `artifact-adversarial` · `code-recritic` 의 글을 줄였다** — 역할 소개, 되풀이, 다짐을 뺐다. 판정 기준과 출력 형식은 그대로다.
 
 ## [19.23.4] — 2026-12-29
 
