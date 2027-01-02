@@ -2223,10 +2223,12 @@ class DocLocks(unittest.TestCase):
             got.write_text(good, encoding="utf-8")
             self.assertEqual(run(make), mark + "없는 대상: gone.sh\n")
             self.assertEqual(listed.read_text(encoding="utf-8"), "B.sh: 가: 나\na.sh: 마\ngone.sh: 다 — 까닭\na.sh: 라 — 까닭\n")
-            seen = re.search(r'^grep -Fx "LIST .*$', skill, re.M).group(0).replace("<결과 줄 파일>", str(got))   # 그 skill 의 5
+            seen = re.search(r'^\[ .*grep -Fx "LIST .*$', skill, re.M).group(0).replace("<결과 줄 파일>", str(got))   # 그 skill 의 5
             self.assertEqual(run(seen), mark)
             got.write_text(good.replace("FAILED a.sh: 마\n", ""), encoding="utf-8")
             self.assertEqual(run(seen, ok=1), "")
+            got.write_text(good + "LIST 4294967295 0\n", encoding="utf-8")
+            self.assertEqual(run(seen, ok=1), "", "두 실행의 결과가 섞였다")
             arg = re.search(r"--test-command '([^']+)'", blocks[1]).group(1)
             cmd = arg.replace("<목록>", str(listed)).replace("<테스트 명령>", "sh -c 'echo \"$SUITE_ONLY_FAILED_FILE\"'")
             self.assertEqual(run(cmd), "%s\n" % listed)
