@@ -4,7 +4,7 @@
 
 ### Changed
 - **agent 열이 메인 세션과 같은 도구를 쓴다** — 조사 · 판정 agent 여섯, 문서 리뷰어 셋, 통합 리뷰어에서 `tools:` 줄을 지웠다. 전에는 읽기 도구만 있거나 거기에 웹 도구가 더해져 있었다. 고치지 않는 것과 레포 내용 · 비밀값을 밖으로 보내지 않는 것은 이제 도구가 아니라 agent 의 글이 지킨다.
-- **`DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 은 전처럼 agent 의 웹을 끈다** — 새로 웹을 갖게 된 `repo-researcher` · `saturation-judge` · `doc-recritic` · `integration-reviewer` 는 변수를 스스로 보고, `doc-critic` 은 늘 웹을 쓰지 않는다.
+- **`DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 은 전처럼 agent 의 웹을 끈다** — 새로 웹을 갖게 된 `repo-researcher` · `saturation-judge` · `doc-recritic` · `integration-reviewer` 는 변수를 스스로 보고(읽지 못하면 웹을 쓰지 않는다), `doc-critic` 은 늘 웹을 쓰지 않는다.
 
 ## [13.36.0] — 2027-01-02
 
