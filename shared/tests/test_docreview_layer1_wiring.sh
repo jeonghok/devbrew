@@ -38,13 +38,13 @@ else
   no "A2 양의 짝: 리터럴 축 이름 목록이 ${n_axis_names}개다 — 8개여야 한다. 아래 카운트 판정이 공허하다"
 fi
 
-# ── 축 A : agent 사본 넷이 층 1 을 프로필에 위임한다 ─────────────────────────
+# ── 축 A : agent 사본이 층 1 을 프로필에 위임한다 ─────────────────────────
 AGENTS="$(git ls-files -- 'shared/docreview/agents/doc-critic*.md' 'plugins/*/agents/doc-critic*.md')"
 n_agents="$(printf '%s\n' "$AGENTS" | grep -c . || true)"
-if [ "$n_agents" -ge 4 ]; then
+if [ "$n_agents" -ge 2 ]; then
   ok "A0 양의 짝: doc-critic 사본 ${n_agents}개를 코퍼스에서 읽었다 (아래 부재 판정이 공허하지 않다)"
 else
-  no "A0: doc-critic 사본이 ${n_agents}개다 — 넷 이상이어야 한다. 아래 전부가 공허하다"
+  no "A0: doc-critic 사본이 ${n_agents}개다 — 둘 이상이어야 한다. 아래 전부가 공허하다"
 fi
 
 for f in $AGENTS; do

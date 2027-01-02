@@ -18,22 +18,21 @@ SD="$REPO_ROOT/plugins/spec-distill"
 #
 # 도출 기준은 "스위치를 언급하는가"가 **아니다** — 그건 순환이다(스위치를 지우면
 # 목록에서도 사라져 GREEN이 난다). 도구 제한이 없어 agent 는 모두 웹에 닿을 수 있다. 그래서 기준은
-# **스스로 멈추는 글이 없는가**이다 — 스위치를 스스로 본다는 문장도, 웹을 쓰지 않는다는 문장도 없는
+# **스스로 멈추는 글이 없는가**이다 — 스위치를 스스로 본다는 문장이 없는
 # agent 는 전부 웹 agent 로 세고, 그것을 dispatch하는 skill 이 스위치를 확인해야 한다. agent 글에서
 # 그 문장이 빠지면 웹 agent 가 하나 늘어 확인 없는 dispatch 로 걸린다.
 CHECK='^[[:space:]]*if \[\[ "\$\{DEVBREW_SPEC_DISTILL_DISABLE_WEB:-0\}" == "1" \]\]'
 
 stops_itself() {
-  grep -qF '환경 변수 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 을 본다' "$1" && return 0
-  grep -qF '그 절이 없으면 웹을 쓰지 않는다' "$1" && ! grep -qx '## 웹 근거' "$1"
+  grep -qF '환경 변수 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 을 본다' "$1"
 }
 web_agents="$(for a in "$SD"/agents/*.md; do stops_itself "$a" || basename "$a" .md; done)"
-assert_eq "$(echo $web_agents)" "blind-spot-prober coverage-mapper doc-critic-web open-researcher steelman-builder" \
+assert_eq "$(echo $web_agents)" "blind-spot-prober coverage-mapper open-researcher steelman-builder" \
   "도출: 부르는 쪽이 스위치를 확인해야 하는 agent"
 # 스위치 문장은 셸 · MCP 로 웹에 닿는 것까지 말한다 — 웹 도구만 말하면 curl 이 남는다.
 for a in "$SD"/agents/*.md; do
   case " $(echo $web_agents) " in *" $(basename "$a" .md) "*) [ "$(basename "$a")" = coverage-mapper.md ] || continue ;; esac
-  assert_file_grep "$a" '(정확히 `1` 이면|`<web_disabled>` 가 `true` 면|그 절이 없으면) 웹을 쓰지 않는다\. 셸이나 MCP 로 웹에 닿는 것도 마찬가지다\.' "$(basename "$a" .md): 웹을 끄면 셸 · MCP 로도 닿지 않는다"
+  assert_file_grep "$a" '(정확히 `1` 이면|`<web_disabled>` 가 `true` 면) 웹을 쓰지 않는다\. 셸이나 MCP 로 웹에 닿는 것도 마찬가지다\.' "$(basename "$a" .md): 웹을 끄면 셸 · MCP 로도 닿지 않는다"
 done
 
 # 웹 agent를 dispatch하는 skill
@@ -105,6 +104,9 @@ for sk in "${surfaces[@]+"${surfaces[@]}"}"; do
     ls="$(grep -nE "subagent_type:[[:space:]]*\"(spec-distill:)?${a}\"" "$sk" | cut -d: -f1 || true)"
     [[ -n "$ls" ]] && dispatch_lines="$dispatch_lines $ls"
   done
+  # `<web>` 칸을 싣는 dispatch 는 웹을 켤지를 부르는 쪽이 정한다 — agent 가 스스로 보더라도 함께 센다.
+  ls="$(grep -nF '<web>${' "$sk" | cut -d: -f1 || true)"
+  [[ -n "$ls" ]] && dispatch_lines="$dispatch_lines $ls"
   [[ -n "${dispatch_lines// /}" ]] || continue
 
   # 스위치가 확인되는 줄번호(그 형태가 무엇이든 — bash 블록이든 산문이든).
@@ -132,8 +134,8 @@ for sk in "${surfaces[@]+"${surfaces[@]}"}"; do
 done
 
 # ── reviewing-brief: 이 자리에서 스위치를 소비하는 것은 둘이다 ─────────────────────
-# ① 탐지 dispatch 의 선택 펜스 — 웹을 쓰는 doc-critic-web 을 dispatch 하므로 위 루프가
-# 스위치 확인 블록을 요구하고, 스위치가 켜지면 웹 없는 doc-critic 으로 내려가는 것은
+# ① 탐지 dispatch 의 선택 펜스 — doc-critic 에 `<web>` 칸을 실으므로 위 루프가
+# 스위치 확인 블록을 요구하고, 스위치가 켜지면 그 칸이 off 가 되는 것은
 # test_reviewing_brief_critic_select.sh 가 차가운 셸 실행으로 잰다. ② codex — `codex_review.py start` 가 읽고, 그 집행은
 # shared/tests/test_codex_review.py 의 Switches 가 잰다. 프로필의 `web` 은 ① 에만 걸린다. skill 표면은 스위치를 공시해야 한다. 둘 중 하나라도 무너지면 사용자가
 # 끈 것과 실제로 꺼진 것이 갈린다.

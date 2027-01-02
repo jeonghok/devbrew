@@ -7,7 +7,6 @@ plugins/spec-distill/skills/context-build/references/saturation.md	spec-distill:
 plugins/spec-distill/skills/context-build/references/steelman.md	spec-distill:steelman-builder	strong	-
 plugins/spec-distill/skills/epic-conductor/references/merge-prep.md	spec-distill:integration-reviewer	strong	판정
 plugins/spec-distill/skills/epic-conductor/references/qg-review.md	general-purpose	strong	-
-plugins/spec-distill/skills/reviewing-brief/SKILL.md	spec-distill:doc-critic-web	strong	판정
 plugins/spec-distill/skills/reviewing-brief/SKILL.md	spec-distill:doc-critic	strong	판정
 plugins/spec-distill/skills/reviewing-brief/SKILL.md	spec-distill:doc-recritic	strong	판정
 plugins/spec-distill/skills/spec-review/SKILL.md	spec-distill:doc-critic	strong	판정

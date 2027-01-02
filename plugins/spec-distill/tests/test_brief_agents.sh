@@ -19,7 +19,7 @@ set -u -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 SD="$REPO_ROOT/plugins/spec-distill"
-ALL=("doc-critic" "doc-critic-web" "doc-recritic")
+ALL=("doc-critic" "doc-recritic")
 
 . "$(cd "$(dirname "$0")/../../.." && pwd)/shared/tests/assert.sh"
 fm_of() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$1"; }
@@ -44,7 +44,7 @@ done
 # 엔진 사본 전부(새 엔진 사본도 자동으로 대상). 정본 쪽 ∀ 는
 # shared/tests/test_docreview_agents.sh 가, 사본이 정본과 같은지는 test_copy_of_contract.sh 가 잰다.
 # 문구는 frontmatter 를 뺀 본문에서만 찾는다: description 이 같은 문구를 담아도 본문 규칙을 지우면
-# RED 다. 본문 추출이 살아 있다는 양의 짝은 H1 헤딩의 존재다. 하한 3 = 엔진 사본 셋.
+# RED 다. 본문 추출이 살아 있다는 양의 짝은 H1 헤딩의 존재다. 하한 2 = 엔진 사본 둘.
 body_of() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{f=0;b=1;next} b' "$1"; }
 IB_TARGETS=""
 for c in "$SD"/agents/*.md; do
@@ -67,7 +67,7 @@ for f in $IB_TARGETS; do
     no "IB: $a 본문에 주입 경계 규칙이 없다 — 문서 안 사용자 원문의 지시를 따를 수 있다"
   fi
 done
-[ "$n_ib" -ge 3 ] && ok "IB: 대상 ${n_ib}건 (copy-of 마커로 도출한 엔진 사본, vacuous 아님)" \
+[ "$n_ib" -ge 2 ] && ok "IB: 대상 ${n_ib}건 (copy-of 마커로 도출한 엔진 사본, vacuous 아님)" \
   || no "IB: 대상이 ${n_ib}건뿐 — 엔진 사본의 copy-of 마커 도출이 깨졌다"
 
 # --- N : 옛 agent 둘의 부재 (양의 짝은 맨 위 파일 실재 확인) -----------------------------------
