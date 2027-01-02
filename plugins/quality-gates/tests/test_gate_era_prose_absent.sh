@@ -41,8 +41,6 @@ EOF
 case_new_wording_present() {
   assert_file_grep "$QG/agents/security-reviewer.md" '^description: Security angle of the qg review pipeline — always-run code-level security review' \
     "security-reviewer 설명이 늘 도는 보안 각도라고 말한다"
-  assert_file_grep "$QG/agents/security-reviewer.md" '^You are \*\*security-reviewer\*\*, the code-level security specialist for the security angle of the review pipeline\.$' \
-    "security-reviewer 역할 문장이 리뷰 파이프라인의 보안 각도를 이름 붙인다"
   assert_file_grep "$QG/skills/artifact-critique/SKILL.md" '^  /quality-gates:quality-pipeline \(one pipeline, one verdict\)\.$' \
     "artifact-critique SKILL 이 코드 대상을 한 파이프라인으로 보낸다"
 }

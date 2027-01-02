@@ -13,7 +13,7 @@
 - **codex 는 버릴 복사본과 전용 임시 폴더에만 쓴다.** `scripts/codex_review.py` 가 OS 샌드박스를 건 별도 프로세스로 띄운다(막는 것과 한계는 「codex 리뷰」 절). `shared/tests/test_codex_review.py` 가 띄우는 인자와 띄우기 전 시험을 본다 — 실제 codex 가 그 제한을 지키는지는 이 테스트가 재지 않는다.
 - **테스트는 오케스트레이터가 직접 돌린다.** agent 가 테스트 결과를 스스로 보고하면 받는 것이 출력이 아니라 모델의 요약이다. 그래서 기준선과 HEAD 양쪽 모두 `scripts/run-test-selection.sh` 를 직접 부른다. `tests/test_v_requirements.sh` 가 차등 테스트 절이 agent 를 부르지 않는지 본다.
 - **앞 리뷰어의 판정을 다음 리뷰어에게 넘기지 않는다.** agent 넷은 frontmatter 의 `input_slots` 에 받는 입력과 종류를 적는다. 앞선 판정 · 점수 · 오케스트레이터의 의견(`prior_verdict` · `score` · `orchestrator_framing`)은 근거와 함께 면제에 올리지 않으면 실패한다. `shared/tests/test_agent_input_slots.sh` 가 적힌 종류로 판정하므로, 종류를 거짓으로 적으면 지나간다.
-- **리뷰어가 보는 폴더는 파이프라인이 정한 `project_dir` 하나다.** agent 넷은 폴더를 다시 셈하지 않는다 — agent 본문이 금지하고(`security-reviewer` 는 Forbidden 절), `tests/test_v_requirements.sh` 가 `security-reviewer` 와 `code-recritic` 을 부르는 글에 `project_dir` 가 실리는지 본다. codex 는 리뷰하는 커밋을 담은 자기 복사본에서 본다.
+- **리뷰어가 보는 폴더는 파이프라인이 정한 `project_dir` 하나다.** agent 넷은 폴더를 다시 셈하지 않는다 — agent 본문이 금지하고(`security-reviewer` 는 Inputs 절), `tests/test_v_requirements.sh` 가 `security-reviewer` 와 `code-recritic` 을 부르는 글에 `project_dir` 가 실리는지 본다. codex 는 리뷰하는 커밋을 담은 자기 복사본에서 본다.
 
 **리뷰받는 글은 데이터다**
 
