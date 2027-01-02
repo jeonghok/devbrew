@@ -304,16 +304,15 @@ has "$ALL" '**물리적으로** 끈다' \
 has "$ALL" 'Claude 쪽 근거가 없다' \
   && no "웹: 옛 공시(「Claude 쪽 근거가 없다」)가 남았다 — 웹 사본이 dispatch 되는 뒤로는 거짓이다" \
   || ok "웹: 옛 「Claude 쪽 근거가 없다」 공시 없음 (양의 짝은 바로 위 새 공시)"
-fm_tools() { awk 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f' "$1" | grep -E '^tools:' | head -1; }
-for a in doc-critic doc-recritic; do
-  grep -qxE 'tools: Read, Grep, Glob' <<< "$(fm_tools "$SD/agents/$a.md")" \
-    && ok "웹(사실): $a 의 tools 가 정확히 Read, Grep, Glob 이다 — 웹 없는 사본이라는 공시가 참이다" \
-    || no "웹(사실): $a 의 tools 가 바뀌었다 — 「웹 없는 사본의 tools: 에 웹 도구가 없다」 공시가 거짓이 됐다"
-done
-web_tools="$(fm_tools "$SD/agents/doc-critic-web.md")"
-{ grep -qE '(^|[ ,])WebSearch(,|$)' <<< "$web_tools" && grep -qE '(^|[ ,])WebFetch(,|$)' <<< "$web_tools"; } \
-  && ok "웹(사실): doc-critic-web 의 tools 에 WebSearch·WebFetch 가 있다 — Claude 쪽 웹 공시가 참이다" \
-  || no "웹(사실): doc-critic-web 의 tools 에 웹 도구가 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
+{ has "$(cat "$SD/agents/doc-critic.md")" '그 절이 없으면 웹을 쓰지 않는다' && ! grep -qx '## 웹 근거' "$SD/agents/doc-critic.md"; } \
+  && ok "웹(사실): doc-critic 은 웹을 쓰지 않는다 — 웹 없는 사본이라는 공시가 참이다" \
+  || no "웹(사실): doc-critic 이 웹을 쓰지 않는다는 글이 없다 — 「웹을 쓰지 않는 doc-critic」 공시가 거짓이 됐다"
+grep -qx '## 웹 근거' "$SD/agents/doc-critic-web.md" \
+  && ok "웹(사실): doc-critic-web 에 웹 근거 절이 있다 — Claude 쪽 웹 공시가 참이다" \
+  || no "웹(사실): doc-critic-web 에 웹 근거 절이 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
+has "$(cat "$SD/agents/doc-recritic.md")" '`web` 이 `false` 이거나 변수가 정확히 `1` 이면 웹을 쓰지 않는다' \
+  && ok "웹(사실): doc-recritic 이 프로필의 web 과 스위치를 스스로 본다" \
+  || no "웹(사실): doc-recritic 이 프로필의 web · 스위치를 본다는 글이 없다"
 grep -qxE 'web: true' <<< "$prof_fm" \
   && ok "웹(사실): 프로필 brief.md 가 web: true — 이 자리의 탐지 리뷰어가 웹을 쓴다" \
   || no "웹(사실): 프로필이 web: true 가 아니다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"

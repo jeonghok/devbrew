@@ -71,9 +71,9 @@ advisory(`[spec-distill] brief 리뷰 degrade 원장 기록 불가 (<reason>) �
 전부 dispatch 직전에 확인하고 캐시하지 않는다. 발화한 스위치는 `## degrade 채널` 로 공시한다.
 
 - `DEVBREW_SPEC_DISTILL_DISABLE_CODEX=1` → codex 만 끈다(`codex_review.py start` 가 읽는다). 탐지·재비판은 그대로.
-- `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` → 이 자리의 웹 둘에 걸린다 — `## dispatch 블록 둘` 의 선택 펜스가 탐지
-  dispatch 대상으로 웹 도구가 없는 `spec-distill:doc-critic` 을 지명하고(dispatch 는 지명된 블록을 따른다 — 그
-  선택을 강제하는 훅은 없다), `codex_review.py start` 가 codex 의 웹 검색을 끈다(`## 절차` 의 「웹」).
+- `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` → 이 자리의 웹 셋에 걸린다 — `## dispatch 블록 둘` 의 선택 펜스가 탐지
+  dispatch 대상으로 웹을 쓰지 않는 `spec-distill:doc-critic` 을 지명하고(dispatch 는 지명된 블록을 따른다 — 그
+  선택을 강제하는 훅은 없다), 재비판자 `doc-recritic` 이 스스로 보고 웹을 쓰지 않고, `codex_review.py start` 가 codex 의 웹 검색을 끈다(`## 절차` 의 「웹」).
 
 record 의 필드는 `component` · `affected_axis` · `verification_status` · `reason` 넷이고(이 문서의
 `a` / `b` / `c` 표기가 앞의 셋이다), 종료 코드를 그 자리에서 잡아 실패하면 두 번째 채널 — Bash 도구는
@@ -449,14 +449,14 @@ fi
 마지막 창은 Step B 의 답을 받은 뒤 `${CLAUDE_PLUGIN_ROOT}/skills/context-build/references/finishing.md` 의 「codex 창 닫기」 펜스가 닫는다. Step B 로
 돌아가지 않고 멈추면 여기서 그 펜스를 돈다 — 게이트의 답을 받고 멈춘 것이면 그대로, 답 없이 멈춘 것이면 `close` 에 `--now` 를 붙인다.
 
-**웹 — 프로필의 `web` 은 Claude 쪽에만 걸린다.** Claude 쪽은 탐지 리뷰어다. 프로필이 웹을
-허용하면 `## dispatch 블록 둘` 의 선택 펜스가 웹 도구(`WebSearch`·`WebFetch`)를 가진 `spec-distill:doc-critic-web`
-을 고르고, 그 리뷰어가 층 1(방향)의 외부 근거를 URL 로 인용한다. 재비판자 `doc-recritic` 은 웹이 없다
-(`tools: Read, Grep, Glob`). codex 는 웹 검색을 켜고 돌고, 호스트 스위치 `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이
+**웹 — 프로필의 `web` 은 Claude 쪽에만 걸린다.** Claude 쪽은 탐지 리뷰어와 재비판자다. 프로필이 웹을
+허용하면 `## dispatch 블록 둘` 의 선택 펜스가 웹을 쓰는 `spec-distill:doc-critic-web`
+을 고르고, 그 리뷰어가 층 1(방향)의 외부 근거를 URL 로 인용한다. 재비판자 `doc-recritic` 은
+프로필의 `web` 과 스위치를 스스로 본다. codex 는 웹 검색을 켜고 돌고, 호스트 스위치 `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 이
 켜져 있으면 끄고 돈다. `DEVBREW_SPEC_DISTILL_DISABLE_WEB=1` 은 그에 더해
-선택 펜스가 탐지 dispatch 대상으로 웹 도구 없는 `spec-distill:doc-critic` 을 **지명**하게 한다 — 스위치가 켜져
+선택 펜스가 탐지 dispatch 대상으로 웹을 쓰지 않는 `spec-distill:doc-critic` 을 **지명**하게 한다 — 스위치가 켜져
 있거나 프로필이 웹을 허용하지 않으면 펜스는 웹 사본을 지명하지 않고, dispatch 는 지명된 블록을 따른다. 그 선택을
-강제하는 훅은 없다 — 물리적인 것은 웹 없는 사본의 `tools:` 에 웹 도구가 없다는 것뿐이다(진입 게이트의
+강제하는 훅은 없다(진입 게이트의
 `check_brief.py` 도 같은 스위치로 §4 sentinel 하나를 완화하며 자기 advisory 로 공시한다). 둘 다 꺼진 라운드에는 외부 근거가 0 이다. 그 사실은 `## degrade 채널` 의 웹 알림으로 매번
 공시한다.
 
@@ -502,7 +502,7 @@ printf '%s\n' "$PROFILE_TEXT" | sed -e '2,/^---$/{' -e '/^must_catch:/d' -e '}'
 <!-- profile-content:end -->
 
 3단계 탐지 — dispatch 대상은 아래 선택 펜스가 지명한다: 프로필이 웹을 허용하고 `DEVBREW_SPEC_DISTILL_DISABLE_WEB`
-이 켜져 있지 않을 때만 웹 도구를 가진 `spec-distill:doc-critic-web`, 그 밖에는 웹 도구가 없는
+이 켜져 있지 않을 때만 웹을 쓰는 `spec-distill:doc-critic-web`, 그 밖에는 웹을 쓰지 않는
 `spec-distill:doc-critic` 이다. 프로필의 `web` 은 엔진의 `profile-check` 가 낸 값으로만 읽는다. 매 라운드 탐지
 dispatch **직전에** 이 펜스를 돌리고(캐시하지 않는다), 펜스가 낸 `CRITIC_AGENT=` 값과 `subagent_type` 이 같은
 블록 **하나만** dispatch 한다 — 조건을 산문으로 다시 판단하지 않는다. 이 선택을 강제하는 훅은 없다 — 펜스와 다른
