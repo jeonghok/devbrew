@@ -183,7 +183,7 @@ for url in "file:///x" "/srv/git/r.git" "https://github.com/r" "../r.git" "https
   assert_eq "$RC:$OUT" "3:" "못 뽑는 URL ${url} → rc 3 · stdout 비움"
   assert_eq "$(printf '%s\n' "$ERR" | tail -n 1)" "$STOP" "못 뽑는 URL ${url} → 사유"
 done
-# 실제로 닿는 호스트는 첫 `/` 앞의 `#` · `?` 에서 끝난다 — 그 뒤를 호스트로 읽지 않고, 사유에 주소(그 안의 비밀값)를 싣지 않는다
+# https 주소는 첫 `/` 앞의 `#` · `?` 에서 호스트가 끝난다. ssh 주소도 같은 꼴은 읽지 않는다. 사유에 주소(그 안의 비밀값)를 싣지 않는다
 for url in "https://evil.org#@github.com/o/r" "https://evil.org?@github.com/o/r" "ssh://evil.org#@github.com/o/r" \
            "ssh://evil.org?@github.com/o/r" "https://github.com#/o/r" "https://github.com?/o/r" "https://user:pa#ss@github.com/o/r"; do
   mkrepo frag "$url" || { no "픽스처 $url"; finish; exit 1; }

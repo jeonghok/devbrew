@@ -67,7 +67,7 @@ def _split_git(path: str):
 def _parse_origin(url: str):
     """(host 소문자, owner, repo, SSH 꼴인가, 사용자 이름 | "") 또는 None. https · ssh:// · scp 꼴(`[user@]host:owner/repo`)만
     읽는다. `://` 꼴의 첫 `/` 앞에 `#` 이나 `?` 가 있으면 읽지 않는다 — `https://evil.org#@github.com/o/r` 이 실제로 닿는
-    호스트는 evil.org 다. ssh 를 부르지 않는다."""
+    호스트는 evil.org 다. ssh 주소도 같은 꼴은 읽지 않는다. ssh 를 부르지 않는다."""
     u = (url or "").strip()
     if "://" in u:
         scheme, rest = u.split("://", 1)

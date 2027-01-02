@@ -98,7 +98,7 @@ class GithubHosts(unittest.TestCase):
                     self.slug(url)
                 self.assertEqual(str(cm.exception), STOP)
 
-    def test_hash_or_question_mark_before_the_first_slash_stops(self):   # 실제로 닿는 호스트는 `#` · `?` 앞에서 끝난다
+    def test_hash_or_question_mark_before_the_first_slash_stops(self):   # https 주소는 거기서 호스트가 끝난다. ssh 주소도 같은 꼴은 읽지 않는다
         for url in ("https://evil.org#@github.com/o/r", "https://evil.org?@github.com/o/r", "ssh://evil.org#@github.com/o/r",
                     "ssh://evil.org?@github.com/o/r", "https://github.com#/o/r", "https://github.com?/o/r",
                     "https://user:pa#ss@github.com/o/r"):
