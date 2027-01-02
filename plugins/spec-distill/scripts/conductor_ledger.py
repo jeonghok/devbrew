@@ -1359,22 +1359,24 @@ def c_cleanup_check(root, a) -> int:
 
 
 def _remove_worktree(root, w: dict, done: list, force: bool = False) -> None:
-    """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`. 한 일은 done 에 (경로, 푼 잠금) 으로 남긴다.
+    """worktree 하나를 지운다 — 잠겼으면 풀고 `git worktree remove`. 한 일은 done 에 (경로, 풀었나, 지웠나) 로 남긴다 — 예외로 끝나도 남긴다.
     force 는 리더가 직접 만든 스위트 대조 사본만 준다 — 사용자 · agent worktree 는 주지 않는다."""
-    unlocked = False
+    unlocked = removed = False
     if w["locked"] is not None:
         rc, _o, err = git(root, "worktree", "unlock", w["path"])
         if rc:
             raise Fail(3, "worktree 잠금을 풀지 못했다: %s" % err)
         unlocked = True
-    name = owner_record.admin_name(w["path"])   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
-    rc, _o, err = git(root, "worktree", "remove", *(["--force"] if force else []), w["path"])
-    if rc:
-        if unlocked:
-            done.append((w["path"], True, False))
-        raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
-    owner_record.record("disown", w["path"], repo=root, name=name)
-    done.append((w["path"], unlocked, True))
+    try:
+        name = owner_record.admin_name(w["path"])   # 지우기 전에 관리 이름을 잡아 둔다 — 지운 뒤 짐작하지 않게
+        rc, _o, err = git(root, "worktree", "remove", *(["--force"] if force else []), w["path"])
+        if rc:
+            raise Fail(3, "worktree 를 지우지 못했다: %s" % err)
+        removed = True
+        owner_record.record("disown", w["path"], repo=root, name=name)
+    finally:
+        if unlocked or removed:
+            done.append((w["path"], unlocked, removed))
 
 
 def _remove_user_worktree(root, path: Path, unlock: bool, done: list) -> bool:
@@ -1825,6 +1827,8 @@ def c_cleanup(root, a) -> int:
             try:
                 _report_done(root, a, done, path)
             except Fail as also:   # 지우지 못한 까닭을 남은 줄의 안내로 덮지 않는다
+                if not isinstance(exc, (Fail, cs.MachineError)):   # 아래에서 Fail 로 바뀌어 `main` 은 이 자취를 내지 못한다
+                    _to_stderr("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
                 raise Fail(exc.rc if isinstance(exc, Fail) else 3, "%s · 지운 안쪽 것: %s" % (_why(exc), also))
             raise
         _report_done(root, a, done, path)

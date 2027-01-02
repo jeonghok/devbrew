@@ -1036,15 +1036,21 @@ class Resources(Repo):
 
     def test_cleanup_says_the_lock_it_took_off_stays_off_when_the_removal_fails(self):
         p = self._owned_wt("wt-h9", "feature/h9")
-        self._lock(p, self._dead_pid())
         real = L.git
+        for how in ((1, "", "forced failure"), OSError("시험")):   # git 이 실패를 냈다 · git 을 돌리지도 못했다
+            with self.subTest(how=how):
+                self._lock(p, self._dead_pid())
 
-        def fake(root, *args):
-            return (1, "", "forced failure") if args[:2] == ("worktree", "remove") else real(root, *args)
-        with mock.patch.object(L, "git", fake):
-            rc, out = self._cleanup(p)
-        self.assertEqual((rc, p.exists(), "\nlocked" in self._listed()), (3, True, False), out)
-        self.assertEqual([str(p.resolve()) in l for l in out.splitlines() if "다시 잠그지 않" in l], [True], out)
+                def fake(root, *args):
+                    if args[:2] != ("worktree", "remove"):
+                        return real(root, *args)
+                    if isinstance(how, OSError):
+                        raise how
+                    return how
+                with mock.patch.object(L, "git", fake), redirect_stderr(io.StringIO()):
+                    rc, out = self._cleanup(p)
+                self.assertEqual((rc, p.exists(), "\nlocked" in self._listed()), (3, True, False), out)
+                self.assertEqual([str(p.resolve()) in l for l in out.splitlines() if "다시 잠그지 않" in l], [True], out)
         self._lock(p, self._dead_pid())
         rc, out = self._cleanup(p)
         self.assertEqual((rc, "다시 잠그지 않" in out), (0, False), out)   # 지웠으면 그 말이 없다
@@ -1079,6 +1085,27 @@ class Resources(Repo):
         self.cli("add", "--roadmap", RM, "--session", SID, "--section", "자원", "--cells", "worktree · %s · A2 · 구현 · t" % inner)   # 그사이 다른 에픽이 같은 자리를 적었다 — 낸 명령은 그 줄을 지우지 않는다
         rc, said = run_told_drop(out)
         self.assertEqual((rc, [(r["경로"], r["에픽"]) for r in self._rows()]), (0, [(str(outer), "A1"), (str(inner), "A2")]), said)
+
+    def test_an_unexpected_error_keeps_its_traceback_when_the_rows_stay_too(self):
+        """뜻밖의 오류 뒤에 자원 줄까지 빼지 못해도, 표준 오류에 처음 오류의 자취가 남는다. 예상한 실패면 남지 않는다."""
+        for n, first in enumerate((KeyError("시험"), L.Fail(3, "예상한 실패"))):
+            with self.subTest(first=first):
+                outer = self._owned_wt("wt-k%d" % n, "feature/k%d" % n)
+                inner = self._nested(outer)
+                self._row(inner)
+                real, err = L.git, io.StringIO()
+
+                def fake(root, *args):
+                    if args[:2] == ("worktree", "remove") and args[2] == str(outer.resolve()):
+                        raise first
+                    return real(root, *args)
+                with mock.patch.object(L, "git", fake), redirect_stderr(err), \
+                        mock.patch.object(L, "update", side_effect=L.Fail(3, "쓰지 못했다")):
+                    rc, out = self._cleanup(outer)
+                self.assertEqual((rc, inner.exists(), outer.exists(), "Traceback" in out), (3, False, True, False), out)
+                self.assertIn("경로=%s" % inner, out)
+                said = err.getvalue()
+                self.assertEqual(("Traceback" in said, "KeyError: " in said), (n == 0, n == 0), said)
 
     def test_rows_that_could_not_be_read_are_not_called_left(self):   # 읽지 못한 장부의 줄을 있다고 하지 않는다
         gone = self._owned_wt("wt-h8", "feature/h8").resolve()
