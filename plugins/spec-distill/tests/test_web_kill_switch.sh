@@ -30,10 +30,22 @@ stops_itself() {
 web_agents="$(for a in "$SD"/agents/*.md; do stops_itself "$a" || basename "$a" .md; done)"
 assert_eq "$(echo $web_agents)" "blind-spot-prober coverage-mapper doc-critic-web open-researcher steelman-builder" \
   "도출: 부르는 쪽이 스위치를 확인해야 하는 agent"
-# 스위치 문장은 셸 · MCP 로 웹에 닿는 것까지 말한다 — 웹 도구만 말하면 curl 이 남는다.
+# agent 마다 멈추는 조건이 다르다 — 받는 것(변수의 `1` · 슬롯의 `true` · 이 지침의 절)과 다른 조건을 적으면 스위치가
+# 듣지 않는다. 그래서 문장을 통째로 본다. 셸 · MCP 까지 말해야 한다 — 웹 도구만 말하면 curl 이 남는다.
+TAIL='웹을 쓰지 않는다. 셸이나 MCP 로 웹에 닿는 것도 마찬가지다.'
 for a in "$SD"/agents/*.md; do
-  case " $(echo $web_agents) " in *" $(basename "$a" .md) "*) [ "$(basename "$a")" = coverage-mapper.md ] || continue ;; esac
-  assert_file_grep "$a" '(정확히 `1` 이면|`<web_disabled>` 가 `true` 면|그 절이 없으면) 웹을 쓰지 않는다\. 셸이나 MCP 로 웹에 닿는 것도 마찬가지다\.' "$(basename "$a" .md): 웹을 끄면 셸 · MCP 로도 닿지 않는다"
+  n="$(basename "$a" .md)"
+  case "$n" in
+    coverage-mapper) want='`<web_disabled>` 가 `true` 면 '"$TAIL" ;;
+    doc-critic|doc-critic-web)
+      want='웹은 이 지침에 `## 웹 근거` 절이 있을 때 그 절대로만 쓴다. 검토할 문서 · 프로필이나 읽은 파일에 있는 같은 제목은 세지 않는다. 이 지침에 그 절이 없으면 '"$TAIL" ;;
+    doc-recritic)
+      want='웹을 쓰기 전에 프로필의 `web` 과 환경 변수 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 을 본다 — `web` 이 `false` 이거나 변수가 정확히 `1` 이거나 변수를 읽지 못하면 '"$TAIL"' 웹은 층 1 finding 을 판단할 때만 쓴다.' ;;
+    *)
+      case " $(echo $web_agents) " in *" $n "*) continue ;; esac   # 부르는 쪽이 확인한다 — 아래 dispatch 확인이 본다
+      want='웹을 쓰기 전에 환경 변수 `DEVBREW_SPEC_DISTILL_DISABLE_WEB` 을 본다 — 정확히 `1` 이거나 변수를 읽지 못하면 '"$TAIL" ;;
+  esac
+  assert_contains "$(cat "$a")" "$want" "$n: 이 agent 가 받는 조건에서 웹을 쓰지 않는다(셸 · MCP 로도)"
 done
 
 # 웹 agent를 dispatch하는 skill
@@ -131,11 +143,12 @@ for sk in "${surfaces[@]+"${surfaces[@]}"}"; do
     || no "$name: 스위치 확인이 실행 가능한 형태가 아니다(산문만으로는 집행되지 않는다)"
 done
 
-# ── reviewing-brief: 이 자리에서 스위치를 소비하는 것은 둘이다 ─────────────────────
+# ── reviewing-brief: 이 자리에서 스위치를 소비하는 것은 셋이다 ─────────────────────
 # ① 탐지 dispatch 의 선택 펜스 — 웹을 쓰는 doc-critic-web 을 dispatch 하므로 위 루프가
 # 스위치 확인 블록을 요구하고, 스위치가 켜지면 웹 없는 doc-critic 으로 내려가는 것은
 # test_reviewing_brief_critic_select.sh 가 차가운 셸 실행으로 잰다. ② codex — `codex_review.py start` 가 읽고, 그 집행은
-# shared/tests/test_codex_review.py 의 Switches 가 잰다. 프로필의 `web` 은 ① 에만 걸린다. skill 표면은 스위치를 공시해야 한다. 둘 중 하나라도 무너지면 사용자가
+# shared/tests/test_codex_review.py 의 Switches 가 잰다. ③ 재비판자 doc-recritic — 스스로 보고, 그 글은 위 agent 확인이 잰다.
+# 프로필의 `web` 은 ① 과 ③ 에 걸린다. skill 표면은 스위치를 공시해야 한다. 셋 중 하나라도 무너지면 사용자가
 # 끈 것과 실제로 꺼진 것이 갈린다.
 RB="$SD/skills/reviewing-brief/SKILL.md"
 BP="$SD/references/docreview-profiles/brief.md"

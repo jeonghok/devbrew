@@ -310,7 +310,7 @@ has "$ALL" 'Claude 쪽 근거가 없다' \
 grep -qx '## 웹 근거' "$SD/agents/doc-critic-web.md" \
   && ok "웹(사실): doc-critic-web 에 웹 근거 절이 있다 — Claude 쪽 웹 공시가 참이다" \
   || no "웹(사실): doc-critic-web 에 웹 근거 절이 없다 — 「Claude 쪽 웹」 공시가 거짓이 됐다"
-has "$(cat "$SD/agents/doc-recritic.md")" '`web` 이 `false` 이거나 변수가 정확히 `1` 이면 웹을 쓰지 않는다' \
+has "$(cat "$SD/agents/doc-recritic.md")" '`web` 이 `false` 이거나 변수가 정확히 `1` 이거나 변수를 읽지 못하면 웹을 쓰지 않는다' \
   && ok "웹(사실): doc-recritic 이 프로필의 web 과 스위치를 스스로 본다" \
   || no "웹(사실): doc-recritic 이 프로필의 web · 스위치를 본다는 글이 없다"
 grep -qxE 'web: true' <<< "$prof_fm" \
