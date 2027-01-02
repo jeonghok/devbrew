@@ -579,6 +579,11 @@ PR 1 과 같은 파일을 고치는 열린 일이다. 사용자가 S6 의 예외
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-conducting-cleanup-design-e9f75c81be20fd82 r1: advice_new=2 · advice_repeat=1 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-conducting-cleanup-design-e9f75c81be20fd82 r2: advice_new=8 · advice_repeat=5 · mc_preexisting_new=0
 - docreview 계수 — spec-distill-59ec298a/2026-12-24-conducting-cleanup-design-e9f75c81be20fd82 r3: advice_new=2 · advice_repeat=5 · mc_preexisting_new=0
+- 2027-01-02 · 사용자 「그래」(리더가 담당자의 의견대로 하자고 물었다) · 이웃 에픽의 브랜치가 여럿이면 남은 브랜치를 모두 읽고, 하나라도 머지됐으면 기본 브랜치도 읽는다. 같은 결정은 한 번만 보인다. 어느 브랜치의 결정인지 보이는 꼴은 고칠 때 글로 먼저 보인다.
+- 2027-01-02 · 사용자 「그래」(리더가 담당자의 의견대로 하자고 물었다) · 작업 폴더의 로드맵과 함께 기본 브랜치의 로드맵에 적힌 이웃의 설계문서도 읽는다.
+- 2027-01-02 · 사용자 「그래」(리더가 담당자의 의견대로 하자고 물었다) · 머리말이 닫히지 않은 설계문서는 이름과 함께 상태 계산의 경고로 낸다(종료 코드 1).
+- 2027-01-02 · 사용자 「그래」(리더가 담당자의 의견대로 하자고 물었다) · 머지된 이웃 브랜치에 뒤에 더한 결정 · 형식이 깨진 브랜치의 로드맵 사본 · 권한이 막혀 열지 못하는 참조는 고치지 않고 알려진 한계로 둔다.
+- 2027-01-02 · 사용자 「그래」(리더가 담당자의 의견대로 하자고 물었다) · 부분 클론 테스트는 `git grep` 의 종료 코드 0 과 128 을 둘 다 받는다. 그 밖의 값은 실패한다.
 
 ### Deferred to plan
 
