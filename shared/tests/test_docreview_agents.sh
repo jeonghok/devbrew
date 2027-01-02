@@ -55,7 +55,7 @@ assert_grep "$(cat "$A/doc-recritic.md")" '^```docreview-recritic$' "doc-recriti
 
 # ── 웹 사본 doc-critic-web — doc-critic 의 variant-of 정본 ──────────────────────────
 # 본문은 variant_of.py 의 관계로 잰다: frontmatter 는
-# name·description·tools 만 다르고 본문은 한 덩어리(웹 근거 절)를 끼워 넣은 것뿐이다. 한쪽 규칙만
+# name·description 만 다르고 본문은 한 덩어리(웹 근거 절)를 끼워 넣은 것뿐이다. 한쪽 규칙만
 # 고치면 관계가 깨져 RED 다(drift 락).
 W="$A/doc-critic-web.md"
 VO="$REPO_ROOT/shared/tests/variant_of.py"
@@ -72,7 +72,7 @@ else
   assert_eq "$(python3 "$VO" marker "$W")" "shared/docreview/agents/doc-critic.md" \
     "doc-critic-web: variant-of 마커가 doc-critic 정본을 가리킨다"
   VR="$(python3 "$VO" check "$W" "$A/doc-critic.md")"
-  assert_grep "$VR" '^OK' "doc-critic-web: doc-critic 과의 차이가 frontmatter 세 키 + 본문 한 덩어리뿐이다 (drift 없음 — ${VR})"
+  assert_grep "$VR" '^OK' "doc-critic-web: doc-critic 과의 차이가 frontmatter 두 키 + 본문 한 덩어리뿐이다 (drift 없음 — ${VR})"
   INS="$(python3 "$VO" inserted "$W" "$A/doc-critic.md")"
   first_ins="$(printf '%s\n' "$INS" | grep -v '^[[:space:]]*$' | head -1)"
   n_ins_h="$(printf '%s\n' "$INS" | grep -c '^## ' || true)"

@@ -21,11 +21,15 @@ input_slots:
     kind: artifact
 ---
 
-Trace exploitable paths in the `filtered_diff` from untrusted-input entry points to dangerous sinks, and report each verified finding in the YAML below. Do not change files — report only.
+Trace exploitable paths in the `filtered_diff` from untrusted-input entry points to dangerous sinks, and report each verified finding in the YAML below.
+
+Do not edit any file — not the review target, not the files you were given, not with edit tools, not through the shell.
 
 Do not send repository content or secret values outside — not through search queries, URLs, shell commands, or MCP tools.
 
-Before using the web, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools.
+Before running the reviewed repository's tests, builds, or scripts, or any repro code, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`: if it is exactly `1`, or you cannot read it, do not run them.
+
+Before using the web, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, or you cannot read it, do not use the web — not through web tools, shell commands, or MCP tools.
 
 ## Inputs
 

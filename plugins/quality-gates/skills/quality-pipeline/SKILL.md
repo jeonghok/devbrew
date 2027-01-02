@@ -401,7 +401,7 @@ echo "RV: $RV"
 
 이 펜스가 0 이 아니면 리뷰어를 부르지 않고 stderr 를 그대로 보이고 멈춘다 — 판정도 게시도 없다.
 
-**시작 구성** — 아래 표는 시작점이다. diff 와 의도 출처를 보고 리뷰어를 더할 수 있다 — 신호가 없는 조건부 리뷰어나 이 세션에서 쓸 수 있는 다른 리뷰 agent 를, 한 줄 근거와 함께. 재비판은 늘 하나다.
+**시작 구성** — 아래 표는 시작점이다. diff 와 의도 출처를 보고 리뷰어를 더할 수 있다 — 신호가 없는 조건부 리뷰어나 이 세션에서 쓸 수 있는, 파일을 고치지 않고 지적만 내는 다른 리뷰 agent 를, 한 줄 근거와 함께. 재비판은 늘 하나다.
 
 
 | 자리 | agent | 조건 |
@@ -518,6 +518,8 @@ When this change claims to fix a problem, also report an input or path that stil
 Also report code this change adds that rebuilds something that already exists — in this repo, in the platform, in a maintained plugin or skill, or in a widely used package or tool, even one this repo does not depend on yet. Name what already exists.
 For each: file, line, severity (CRITICAL | IMPORTANT |
 SUGGESTION — by the criteria block), summary, proposed_fix.
+Report findings only. Do not edit any file — not the review target, not the files you were given, not with edit tools, not through the shell.
+Before running the reviewed repository's tests, builds, or scripts, or any repro code, check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST`: if it is exactly `1`, or you cannot read it, do not run them.
 <diff_file>${FILTERED_DIFF_FILE}</diff_file>
 ```
 
@@ -965,7 +967,7 @@ Read ${CLAUDE_PLUGIN_ROOT}/skills/quality-pipeline/references/differential-test.
 읽지 않고 ② 를 통째로 건너뛴다. 이 줄을 그대로 보인다:
 `> [quality-gates] 차등 테스트가 DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1 로 꺼져 있다 — 이 실행은 not-certified (kill-switch) 다.`
 그리고 Step 4 에 `--reason kill-switch` 를 싣는다. 차등 테스트는 리뷰 대상 저장소의 코드를
-호스트 권한으로 돌린다 — 이 스위치는 그것을 끄는 보안 컨트롤이다. 테스트를 돌리는 스크립트(`run-test-selection.sh run`)도 이 스위치가 켜져 있으면 저장소 코드를 돌리지 않는다. 조사용 실행(레퍼런스 D2)도 하지 않는다 — 이 실행 어디에서도 저장소의 스위트나 테스트를 돌리지 않는다. 1a 는 스위치와 무관하게 돌지만 저장소 git 훅을 끈 채(`topic-head.sh` 가 자기와 자식 git 의 `core.hooksPath` 를 `/dev/null` 로 둔다) git 만 쓴다.
+호스트 권한으로 돌린다 — 이 스위치는 그것을 끄는 보안 컨트롤이다. 테스트를 돌리는 스크립트(`run-test-selection.sh run`)도 이 스위치가 켜져 있으면 저장소 코드를 돌리지 않는다. 조사용 실행(레퍼런스 D2)도 하지 않는다 — 이 실행 어디에서도 저장소의 스위트나 테스트를 돌리지 않는다. 1a 는 스위치와 무관하게 돌지만 저장소 git 훅을 끈 채(`topic-head.sh` 가 자기와 자식 git 의 `core.hooksPath` 를 `/dev/null` 로 둔다) git 만 쓴다. 리뷰어에게는 이 약속이 글로만 지켜진다 — agent 는 저장소 코드를 돌리기 전에 이 변수를 스스로 보고, codex 에게는 돌리지 말라고 알린다. 실행 자체는 막지 못한다.
 
 스위치가 켜진 실행은 ② 자리에서 이 펜스로 차등 결과 줄을 낸다 — 글자 그대로 들고 있다가 [Final verdict](#final-verdict) 의 판정 펜스에 붙인다:
 
@@ -1550,7 +1552,7 @@ stderr 의 설치 · 확인 안내 줄을 그대로 보인다. 판정은 이미 
 
 - `DEVBREW_QUALITY_GATES_DISABLE_CODEX=1` — codex 만 끈다(다른 전제 각도 `absent`). Review Step 3 「Codex skip 안내」.
 - `DEVBREW_QUALITY_GATES_DISABLE_WEB=1` — codex 의 웹 검색과 이 플러그인 agent 의 웹 사용을 끈다. codex 쪽은 `codex_review.py` 가 읽고, agent 는 스스로 본다.
-- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` — ② 를 건너뛴다 → `not-certified (kill-switch)`. Differential test. e2e 부팅도 막는다 — 「리뷰 대상 저장소의 코드를 호스트에서 돌리지 않는다」를 e2e 까지 넓힌다. 같은 `e2e-state.sh` 가 집행한다(`## e2e` 의 e2e 칸은 `꺼짐(kill switch)`). codex 의 첫 글도 바뀐다 — 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행은 막지 못한다.
+- `DEVBREW_QUALITY_GATES_DISABLE_DIFFERENTIAL_TEST=1` — ② 를 건너뛴다 → `not-certified (kill-switch)`. Differential test. e2e 부팅도 막는다 — 「리뷰 대상 저장소의 코드를 호스트에서 돌리지 않는다」를 e2e 까지 넓힌다. 같은 `e2e-state.sh` 가 집행한다(`## e2e` 의 e2e 칸은 `꺼짐(kill switch)`). codex 의 첫 글도 바뀐다 — 돌리지 말라고 알리고 쓸 자리를 주지 않을 뿐, 실행은 막지 못한다. 이 플러그인 agent 와 외부 리뷰어는 돌리기 전에 이 변수를 스스로 본다 — 이것도 글로만 지켜진다.
 - `DEVBREW_QUALITY_GATES_DISABLE_PUBLISH=1` — 게시만 끈다. 집행은 sink `scripts/publish-comment.sh` 의 첫 검사다(gh 호출 0, `skipped: kill-switch`). 판정 · 로컬 결과는 그대로다. `## Publish`.
 
 ## Rules

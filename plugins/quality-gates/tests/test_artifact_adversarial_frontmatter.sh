@@ -18,5 +18,5 @@ assert_file_grep "$A" 'new_findings' "adversarial can add missed findings"
 # not appear in frontmatter — body-unique, has teeth.
 assert_file_grep "$A" 'load-bearing' "persona states FP gate is load-bearing (edits amplify)"
 
-assert_file_grep "$A" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
+assert_file_grep "$A" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, or you cannot read it, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish
