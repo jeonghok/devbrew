@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R5 계획 2 — 손으로 따르는 지휘 절차(`references/conducting.md`)의 걸음 · 레포 전용 값 없음 · 가리킴.
+# R5 계획 2 — 손으로 따르는 지휘 절차(`references/conducting-manual.md`)의 걸음 · 레포 전용 값 없음 · 가리킴.
 # 정적 락이다 — 리더 세션이 이 절차를 실제로 따르는지는 재지 못한다.
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_conducting_reference.sh
 set -u
@@ -25,7 +25,7 @@ man_of() {  # man_of <파일> — 그 파일의 손 절차 절
 MAN="$(man_of "$CD")"
 [ -n "$MAN" ] && ok "손 절차 절을 읽었다" || no "손 절차 절이 비었다 — 아래 단언이 공허하다"
 assert_eq "$(printf '%s\n' "$MAN" | grep -oE '^[1-9]\. ' | tr -d '. ' | tr '\n' ' ')" "1 2 3 4 5 6 7 8 9 " "걸음 1~9 가 차례로 있다"
-step() {  # step <n> [파일] — 손 절차 걸음 n 의 글(다음 번호 걸음 앞까지). 파일이 없으면 conducting.md
+step() {  # step <n> [파일] — 손 절차 걸음 n 의 글(다음 번호 걸음 앞까지). 파일이 없으면 conducting-manual.md
   local m="$MAN"
   [ $# -ge 2 ] && m="$(man_of "$2")"
   printf '%s\n' "$m" | awk -v n="$1" 'index($0, n ". ")==1{f=1; print; next} f && /^[1-9]\. /{exit} f'

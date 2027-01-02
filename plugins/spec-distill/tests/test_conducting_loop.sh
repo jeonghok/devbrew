@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R5 계획 3 — 지휘 순환(`references/conducting.md` 의 `## 지휘 순환`): 걸음 1~7 · 다섯 칸 · 걸음별 장치 · 끝 절은 손 절차(AC16).
+# R5 계획 3 — 지휘 순환(`references/conducting.md` 의 `## 지휘 순환` · 걸음마다의 `references/conducting-step-<n>.md` · `references/conducting-resume.md`): 걸음 1~7 · 다섯 칸 · 걸음별 장치 · 끝 절은 손 절차(AC16).
 # 정적 락이다 — 리더 세션이 실제로 따르는지는 재지 못한다(그것은 계획 끝의 관측표).
 # Run (리포 루트에서): bash plugins/spec-distill/tests/test_conducting_loop.sh
 set -u

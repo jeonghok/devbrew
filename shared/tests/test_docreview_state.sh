@@ -191,6 +191,9 @@ case_state_dir_for_non_utf8_locale() {
   done
   rm -rf "$w"
 }
+# 한글이 있는지는 파이썬이 본다 — grep 의 글자 범위는 로캘과 grep 판에 따라 오류로 끝난다.
+has_hangul() { python3 -I -c 'import re, sys
+sys.exit(0 if re.search("[\uac00-\ud7a3]", open(sys.argv[1], encoding="utf-8").read()) else 1)' "$1"; }
 # 리뷰를 마무리하는 명령(`prepare-recritic` · `finalize`)과 `snapshot` 도 같다. `finalize` 는 원장을 저장한 뒤에 글을
 # 내므로, 내보내다 멈추면 다음 `gate` 가 그 라운드를 정상으로 읽는다. 로캘마다 같은 원장을 같은 자리에 되돌려 놓고 부른다.
 case_route_and_anchor_non_utf8_locale() {
@@ -209,7 +212,10 @@ case_route_and_anchor_non_utf8_locale() {
     if [ "$p $f $s" = "0 0 0" ]; then ok "로캘 ${L}: prepare-recritic · finalize · snapshot 이 rc 0 이다"
     else no "로캘 ${L}: prepare-recritic · finalize · snapshot 의 rc 가 ${p} · ${f} · ${s} 다 — $(tr '\n' ' ' <"$w/err")"; fi
     if [ "$L" = en_US.UTF-8 ]; then
-      for p in prep fin snap; do assert_file_grep "$w/$L.$p" '[가-힣]' "로캘: UTF-8 로캘의 ${p} 출력에 한글이 있다"; done
+      for p in prep fin snap; do
+        if has_hangul "$w/$L.$p"; then ok "로캘: UTF-8 로캘의 ${p} 출력에 한글이 있다"
+        else no "로캘: UTF-8 로캘의 ${p} 출력에 한글이 있다"; printf '      file:     %s\n' "$w/$L.$p"; fi
+      done
       continue
     fi
     for p in prep fin snap; do
