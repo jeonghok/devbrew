@@ -40,7 +40,7 @@ MODEL_LINE = ("superpowers 의 cheapest · fast, cheap model 은 표준, standar
               "올리지 않고 막힌 것을 보이며 더 높은 모델을 쓸지 사용자에게 묻는다.")
 # 리더 모델(설계 2026-12-23-leader-model-cap AC6) — 옛 두 틀의 첫 줄 뒤에 끼운 줄과, 구현 틀의 보고 목록에 더한 구절
 LEADER_LINE = "리더 모델: <리더 모델> — 네가 다시 보내는 글에도 이 줄을 그대로 싣는다."
-CLOUD_LINE = ("skill 목록에 cloud-build:cloud-build 가 있으면, 전체 스위트가 아닌 테스트를 맥에서 돌릴지 클라우드에 맡길지는 그 skill 첫머리의 기준으로 정한다."
+CLOUD_LINE = ("skill 목록에 cloud-build:cloud-build 가 있으면, 전체든 일부든 테스트를 맥에서 돌릴지 클라우드에 맡길지는 그 skill 첫머리의 기준으로 정하고, 클라우드 결과는 그 skill 의 「개발 중이면」 대로 맥에서 이어 본다. 전체 스위트의 잠금은 맥에서 돌릴 때만 쓴다."
               " 네가 띄우는 과제 구현 agent 에게 보내는 글에도 이 줄을 싣는다.")
 SCOPE_LINE = "<사용자가 따로 정한 말이 있을 때만> 사용자가 정한 말(계획보다 앞선다): 「<글자 그대로>」"
 FIX_LINE = ("버그나 테스트 실패를 고칠 때는 superpowers:systematic-debugging 으로 원인을 먼저 찾는다. "
