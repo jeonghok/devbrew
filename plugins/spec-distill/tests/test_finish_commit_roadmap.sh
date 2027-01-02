@@ -284,10 +284,10 @@ assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "모르
 assert_contains "$(printf '%s\n' "$o" | grep '커밋하지 않았다')" "$RMS/NEW.md" "모르는 공통 문서: 그 경로를 보인다"
 # 3f. 처음 깔 때 승인받아 넣은 줄 — GUIDE(지시 파일) · HB(머리말을 더한 기존 HANDBOOK.md)를 주면 같은 커밋에 든다. 비우면 들지 않는다.
 case "$rcf" in *$'\nGUIDE=""\nHB=""\n'*) ok "전제: 커밋 펜스에 빈 입력 둘" ;; *) no "전제: 커밋 펜스에 GUIDE · HB 가 없다 — 아래 칸이 공허하다" ;; esac
-runx() {   # runx <클론> <GUIDE> <HB>
+runx() {   # runx <클론> <GUIDE> <HB> [<cwd>]
   local f="${rcf//"$RPH"/$1/$STEM.md}"
   f="${f/GUIDE=\"\"/GUIDE=\"$2\"}"; f="${f/HB=\"\"/HB=\"$3\"}"
-  ( cd "$1" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$f" 2>&1 )
+  ( cd "${4:-$1}" && CLAUDE_PLUGIN_ROOT="$SD" bash -c "$f" 2>&1 )
 }
 has_docs() {   # has_docs <이름> → $c: 지시 파일과 HANDBOOK.md 가 기본 브랜치에 있는 레포에 팀 폴더를 만들고 두 파일을 고쳤다(커밋 전)
   c="$(mk "$1")"; git -C "$c" switch -q main; mkdir -p "$c/$RMS"
@@ -296,8 +296,8 @@ has_docs() {   # has_docs <이름> → $c: 지시 파일과 HANDBOOK.md 가 기�
   git -C "$c" switch -q feature/x; git -C "$c" merge -q --ff-only main; team_mk "$c" || no "픽스처 $1"
   printf '@%s/HANDBOOK.md\n' "$RMS" >> "$c/CLAUDE.md"; printf '> 머리말\n' >> "$c/$RMS/HANDBOOK.md"
 }
-refused_x() {   # refused_x <라벨> <사유 조각> <GUIDE> <HB> — $c 에서 커밋도 stage 도 하지 않고 사유를 보인다
-  n="$(nhead "$c")"; o="$(runx "$c" "$3" "$4")"
+refused_x() {   # refused_x <라벨> <사유 조각> <GUIDE> <HB> [<cwd>] — $c 에서 커밋도 stage 도 하지 않고 사유를 보인다
+  n="$(nhead "$c")"; o="$(runx "$c" "$3" "$4" "${5:-}")"
   assert_eq "$(nhead "$c") $(git -C "$c" diff --cached --name-only)" "$n " "$1: 커밋도 stage 도 하지 않는다"
   assert_contains "$(printf '%s\n' "$o" | grep '커밋하지 않았다')" "$2" "$1: 사유를 보인다"
 }
@@ -318,6 +318,8 @@ has_docs x-hb; mkdir "$c/other"; printf '# 다른 파일\n' > "$c/other/HANDBOOK
 refused_x "HB 가 다른 파일" "$c/other/HANDBOOK.md" "" "$c/other/HANDBOOK.md"
 has_docs x-gone; refused_x "지시 파일이 없음" "$c/AGENTS.md" "$c/AGENTS.md" ""
 mkdir "$c/gd"; printf 'x\n' > "$c/gd/a.md"; refused_x "지시 파일 자리가 폴더" "$c/gd" "$c/gd" ""
+# 상대경로는 cwd 에서 판정되고 레포 맨 위에서 add 된다 — 하위 폴더에서 돌리면 판정하지 않은 맨 위 파일이 커밋된다
+mkdir "$c/sub"; printf '# 하위 지시\n' > "$c/sub/CLAUDE.md"; refused_x "지시 파일이 상대경로 · 하위 폴더에서 돌림" "절대경로가 아니다" "CLAUDE.md" "" "$c/sub"
 has_docs x-link; mv "$c/CLAUDE.md" "$c/AGENTS.md"; ln -s AGENTS.md "$c/CLAUDE.md"
 refused_x "보안: 지시 파일이 링크" "링크를 거치는" "$c/CLAUDE.md" ""
 # 옛 형식의 짝 — 로드맵 폴더 옆에 손으로 둔 HANDBOOK.md 는 커밋되지 않는다

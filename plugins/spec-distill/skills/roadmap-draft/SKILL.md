@@ -269,6 +269,7 @@ if [ -n "$HB" ]; then
   DH="${RMS}/HANDBOOK.md"
 fi
 FILES="${FILES}${DL:+ · ${DL}}${DW:+ · ${DW}}${DH:+ · ${DH}}${GUIDE:+ · ${GUIDE}}"
+case "$GUIDE" in ""|/*) ;; *) echo "${NO} 지시 파일 경로가 절대경로가 아니다(${GUIDE}). ${H} ${FILES}"; exit 0 ;; esac
 [ -z "$GUIDE" ] || [ -f "$GUIDE" ] || { echo "${NO} 지시 파일이 없거나 파일이 아니다(${GUIDE}). ${H} ${FILES}"; exit 0; }
 python3 "$SD/scripts/state_path.py" path-inside --root "$top" "$RDIR" ${DL:+"$DL"} ${DW:+"$DW"} ${DH:+"$DH"} ${GUIDE:+"$GUIDE"} || { echo "${NO} 공통 문서 · 지시 파일 가운데 작업 트리 밖이거나 링크를 거치는 경로가 있다(위 사유). ${H} ${FILES}"; exit 0; }
 b_rc=0
