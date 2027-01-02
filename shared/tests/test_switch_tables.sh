@@ -305,9 +305,9 @@ for f, txt in entries:
     if sum(1 for x in sec if g1(plug) in x) == 1 and ln.count(g1(plug)) == 1 and after.startswith(" " + g1(plug)): ok(name + " G1 이 첫 판 문장 뒤 같은 줄에 한 번 있다")
     else: no(name + " G1 이 첫 판 문장 뒤 같은 줄에 정확히 한 번 있지 않다")
     g2 = after.split(g1(plug), 1)[1] if g1(plug) in after else ""
-    want = (" 「더 듣지 않는다」 줄이면 질문 `" + Q1 + "` · 「끄기 변수 표를 읽지 못했다」 줄이면 질문 `" + Q2
-            + "` · 두 질문 모두 선택지 " + OPT1 + " · " + OPT2 + ". " + G8)
-    if g2 == want: ok(name + " G1 뒤 같은 줄에 줄마다 제 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절만 이어진다")
+    g2_want = (" 「더 듣지 않는다」 줄이면 질문 `" + Q1 + "` · 「끄기 변수 표를 읽지 못했다」 줄이면 질문 `" + Q2
+               + "` · 두 질문 모두 선택지 " + OPT1 + " · " + OPT2 + ". " + G8)
+    if g2 == g2_want: ok(name + " G1 뒤 같은 줄에 줄마다 제 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절만 이어진다")
     else: no(name + " G1 뒤 같은 줄이 줄마다 제 질문 · 선택지 두 개(계속한다 → 멈춘다) · 추천 없음 구절 그대로가 아니다")
     if ln.count(G8) == 1 and ln.endswith(G8) and "(권장)" not in ln: ok(name + " 같은 줄 끝에 추천 없음 구절이 한 번 있다")
     else: no(name + " 같은 줄 끝에 추천 없음 구절이 정확히 한 번 있지 않다")
