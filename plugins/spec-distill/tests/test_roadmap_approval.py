@@ -101,6 +101,21 @@ class ApprovalDate(unittest.TestCase):
         doc = "# 설계\n\n```\n## 지휘 기록\n- spec 승인 · 2026-10-18 · 「①」\n```\n"
         self.assertIsNone(M.approval_date(doc))
 
+    def test_line_in_a_code_block_of_the_record_is_not_approval(self):   # E7 AC12 — 기록 안에 붙인 예시
+        for block in ("```\n%s\n```", "````md\n```\n%s\n```\n````", "````md\n```bash\n%s\n````", "~~~\n%s\n~~~", "  ```\n%s\n  ```"):
+            for line in ("- spec 승인 · 2026-10-20 · 「①」", "- 2026-10-20 spec 승인했다", "- spec 승인 · <날짜> · 「<고른 글>」"):
+                self.assertIsNone(M.approval_date(DOC % (block % line)), block % line)
+                doc = DOC % ("- spec 승인 · 2026-10-18 · 「①」\n" + block % line + "\n- 기록")
+                self.assertEqual(M.approval_date(doc), "2026-10-18", block % line)
+                doc = DOC % (block % line + "\n- spec 승인 · 2026-10-18 · 「①」")
+                self.assertEqual(M.approval_date(doc), "2026-10-18", block % line)
+
+    def test_line_after_an_unclosed_block_is_still_read(self):   # 닫는 줄이 없으면 어디까지 예시인지 모른다 — 적은 승인을 잃지 않는다
+        line = "- spec 승인 · 2026-10-18 · 「①」"
+        for before in ("```\n- 글", "```한 줄 코드``` 를 썼다", "````md\n- 글", "```\n- 예\n```\n```\n- 글"):
+            self.assertEqual(M.approval_date(DOC % (before + "\n" + line)), "2026-10-18", before)
+        self.assertIsNone(M.approval_date(DOC % ("```\n" + line + "\n```\n```\n- 글")))   # 바로 앞의 닫힌 블록은 그대로 예시다
+
 
 class FakeGit:
     """progress 가 부르는 git 읽기만 흉내 낸다 — 커밋 하나(tip)의 파일들.

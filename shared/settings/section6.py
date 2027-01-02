@@ -133,6 +133,15 @@ def fenced_lines(lines, opens=_fence_mark, closes=_fence_mark):
             yield line, inside
 
 
+def closed_block_lines(lines):
+    """(줄, 닫힌 코드 블록의 줄이면 True) 짝들. 블록은 `fenced_lines` 로 읽는다. 끝까지 닫히지 않은 블록의 줄은 False 다 — 줄 머리의
+    ``` 하나(닫는 줄을 빠뜨림 · 한 줄 코드) 때문에 뒤의 기록이나 표를 모두 예시로 읽지 않는다."""
+    flags = [fenced for _line, fenced in fenced_lines([x for line in lines for x in (line, "")])]
+    # 줄마다 뒤에 끼운 빈 줄이 블록 밖이면 그 줄까지의 블록은 모두 닫혔다
+    closed = next((i for i in range(len(lines), 0, -1) if not flags[2 * i - 1]), 0)
+    return [(line, flags[2 * i] and i < closed) for i, line in enumerate(lines)]
+
+
 def col0_fence_spans_in(text: str) -> list:
     """주어진 글 안에서 **열 0 에서 연** 펜스 구간 — 줄의 «코드라서 읽지 않는다» 면제는 이것만 받는다. 들여 쓴 여는 줄이 연
     펜스는 컨테이너마다 다르게 읽혀 면제하지 않는다."""

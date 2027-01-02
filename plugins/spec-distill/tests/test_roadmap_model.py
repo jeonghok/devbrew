@@ -450,5 +450,27 @@ class TeamRoadmap(unittest.TestCase):   # R1 AC3 · P7
         self.assertEqual(M.approval_in(["- spec 승인 · 2026-10-20 · 「승인」", line]), "2026-11-18")
 
 
+class CodeBlocks(unittest.TestCase):   # E7 AC12 · #468 — 긴 백틱 블록과 물결표 블록 안의 머리는 절이 아니고, 블록 뒤의 머리는 절이다
+    SHAPES = ("````md\n```bash\n%s\n````\n",          # 안쪽 펜스가 하나뿐이다
+              "````md\n```\n%s\n- 예\n```\n````\n",   # 안쪽 펜스 짝 사이
+              "~~~\n%s\n- 예\n~~~\n")
+
+    def test_section_body_skips_the_example_and_reads_the_real_section(self):
+        for shape in self.SHAPES:
+            doc = "# 로드맵\n\n" + shape % "## 결정 기록" + "\n## 결정 기록\n\n- 진짜\n\n## 다음\n"
+            self.assertEqual(M.section_body(doc, "## 결정 기록"), "\n- 진짜\n\n", shape)
+
+    def test_section_does_not_end_inside_a_block(self):
+        for shape in self.SHAPES:
+            doc = "## 결정 기록\n\n" + shape % "## 예" + "- 진짜\n\n## 다음\n"
+            self.assertTrue(M.section_body(doc, "## 결정 기록").endswith("- 진짜\n\n"), shape)
+
+    def test_impl_done_reads_only_real_headings(self):
+        head = M.IMPL_PREFIX + "plans/p1.md"
+        for shape in self.SHAPES:
+            self.assertFalse(M.impl_done("# 설계\n\n" + shape % head, "plans/p1.md"), shape)
+            self.assertTrue(M.impl_done("# 설계\n\n" + shape % "## 예" + "\n" + head + "\n", "plans/p1.md"), shape)
+
+
 if __name__ == "__main__":
     unittest.main()

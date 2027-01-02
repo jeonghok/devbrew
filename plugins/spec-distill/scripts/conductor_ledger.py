@@ -92,6 +92,7 @@ from reclaim import (AGENT_FOLDER, QG_WORK, Fail, Log, Scan, agent_lock_owner, d
                      reported_reasons, resolved, uncollected_lines, unreachable_head_lines, worktrees)   # noqa: F401
 import repo_defaults  # noqa: E402
 import resume_notice  # noqa: E402
+import section6  # noqa: E402
 import session_record  # noqa: E402
 import suite_lock  # noqa: E402
 import team_files  # noqa: E402
@@ -269,13 +270,8 @@ def require_user_worktree(root, path: Path) -> None:
 
 def _heads(lines: list) -> list:
     """(줄 번호, 머리) — 펜스 밖 `## ` 머리."""
-    out, fence = [], False
-    for i, line in enumerate(lines):
-        if line.lstrip().startswith("```"):
-            fence = not fence
-        elif not fence and line.startswith("## "):
-            out.append((i, line.rstrip()))
-    return out
+    return [(i, line.rstrip()) for i, (line, fenced) in enumerate(section6.fenced_lines(lines))
+            if not fenced and line.startswith("## ")]
 
 
 def _section_end(lines: list, start: int) -> int:

@@ -1982,6 +1982,17 @@ class Records(unittest.TestCase):
             L.insert_sections(t2, "plans/p2.md", [], "x", "y")
         self.assertEqual(cm.exception.rc, 2)
 
+    def test_insert_record_finds_the_section_after_a_nested_block(self):   # E7 AC12 — 블록 뒤의 절을 못 찾아 절을 또 만들지 않는다
+        doc = SPEC_DOC + "\n````md\n```bash\necho hi\n````\n\n## 지휘 기록\n\n- 흐름: 가\n"
+        t = L.insert_record(doc, L.approval_line("2026-10-18", "①"))
+        self.assertEqual(t, doc + "- spec 승인 · 2026-10-18 · 「①」\n")
+
+    def test_insert_sections_ignores_headings_in_code_blocks(self):   # E7 AC12
+        for block in ("````md\n```\n## 판정\n\n## 구현 대조 — plans/p1.md\n```\n````\n", "~~~\n## 판정\n\n## 구현 대조 — plans/p1.md\n~~~\n"):
+            t = L.insert_sections(SPEC_DOC + "\n" + block, "plans/p1.md", ["- Ruling: a"], "x", "y")
+            self.assertTrue(t.startswith(SPEC_DOC + "\n" + block), t)
+            self.assertIn("\n## 판정\n\n### plans/p1.md\n\n- Ruling: a\n", t[len(SPEC_DOC + "\n" + block):])
+
     def test_insert_sections_refuses_headless_rulings(self):
         doc = SPEC_DOC + "\n## 판정\n\n- Ruling: 옛 줄\n"
         with self.assertRaises(L.Fail) as cm:

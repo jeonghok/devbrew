@@ -191,6 +191,21 @@ cmp -s "$C" "$M2/check_bundle_coverage.py" && no "변이 적용 안 됨(자리 �
 out="$(python3 "$M2/check_bundle_coverage.py" --json "$R/docs/x/R9.md" "$R/loc2.md")"
 assert_eq "$(jget "$out" "len(r['shallow'])")" "0" "변이: 「자리 표기 없음」을 끄면 C1 이 얕음에서 빠진다 — AC3 단언에 이빨이 있다"
 
+# 11-1. 네 백틱 블록과 물결표 블록(E7 AC12) — 안의 제목은 자리가 아니고, 블록 뒤의 절은 읽는다
+ROWS='| C1 | 반영 | §1 |\n| D2 | 반영 | AC2 |\n| S7 | 반영 | Goals |\n| S8 | 반영 | Goals |\n| S9 | 반영 | §2 — 펜스 안에만 있다 |\n'
+fence_case() {  # fence_case <이름> <여는 줄들> <닫는 줄들> — 설계문서의 세 백틱 블록을 바꿔 돌린다
+  r9_design "$ROWS" | O="$2" E="$3" awk '/^```$/ { print (n++ ? ENVIRON["E"] : ENVIRON["O"]); next } 1' > "$R/loc-fence.md"
+  out="$(python3 "$C" --json "$R/docs/x/R9.md" "$R/loc-fence.md")"; rc=$?
+  assert_eq "$rc" "0" "코드 블록($1): 블록 뒤의 번호 대조 표를 읽는다"
+  assert_eq "$(jget "$out" "[s['id'] for s in r['shallow']]")" "['S9']" "코드 블록($1): 블록 안의 §2 만 없는 자리다"
+}
+fence_case "안쪽 펜스 하나" '````md
+```bash' '````'
+fence_case "안쪽 펜스 짝" '````md
+```' '```
+````'
+fence_case "물결표" '~~~' '~~~'
+
 # 12. 기각 행(AC4 · AC5) — 로드맵에 없는 에픽 · 받드는 에픽 없음 · 배정됐지만 그 설계문서가 기각(N17)
 r9_design '| C1 | 반영 | §1 |\n| D2 | 기각 | R99 로 넘긴다 |\n| S7 | 기각 | 범위 밖 |\n| S8 | 기각 | R8 이 받는다 |\n| S9 | 기각 | R8 이 받는다 |\n' > "$R/rej.md"
 out="$(python3 "$C" --json "$R/docs/x/R9.md" "$R/rej.md")"; rc=$?
@@ -467,6 +482,29 @@ mkdefer '미룬 것: AC2
 
 ### 참고'
 assert_contains "$(defer_out)" "FormatError" "deferred_rows 양성 대조: ### 앞의 표 없는 다른 글은 FormatError"
+# 코드 블록 안의 `### ` 와 표는 예시다(E7 AC12)
+DROWS='| 항목 | 이유 | 받는 곳 |
+|---|---|---|
+| AC2 | 나중 | R5 |'
+for f in '```' '````' '~~~'; do
+  mkdefer "$f
+### 예
+| 항목 | 이유 | 받는 곳 |
+|---|---|---|
+| AC9 | 예시 | 없음 |
+$f
+
+$DROWS"
+  assert_eq "$(defer_out)" "[('AC2', '나중', 'R5')]" "deferred_rows: ${f} 블록 안의 ### 에서 끊지 않고 그 안의 표도 읽지 않는다"
+done
+mkdefer "\`\`\`
+$DROWS
+\`\`\`"
+assert_contains "$(defer_out)" "FormatError" "deferred_rows: 표가 코드 블록 안에만 있으면 0행이라고 하지 않는다"
+mkdefer "\`\`\`한 줄 코드\`\`\` 를 썼다
+
+$DROWS"
+assert_eq "$(defer_out)" "[('AC2', '나중', 'R5')]" "deferred_rows: 닫히지 않은 블록 뒤의 표는 읽는다"
 
 # ── specs_dir 는 필수 인자다 — 기본값 갈래가 없다(R14) ─────────────────────────
 req="$(cd "$S" && python3 -c '

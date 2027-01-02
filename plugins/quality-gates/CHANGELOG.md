@@ -9,8 +9,8 @@
 - **다른 호스트로 가는 origin 주소를 github.com 의 레포로 읽지 않는다** — `https://evil.org#@github.com/o/r` · `ssh://evil.org%2f@github.com/o/r` · `[evil.org]@github.com:o/r` 은 git 이 evil.org 로 가는데 github.com 으로 읽었다. 이제 https 주소는 첫 `/` 앞에 `#` 이나 `?` 가 있으면, SSH 주소는 경로 앞부분이 `[사용자@]호스트[:포트 숫자]`(사용자와 호스트는 영숫자 · `.` · `_` · `-`)가 아니면 주소를 읽지 못했다고 하고 멈춘다. 사용자 칸에 비밀번호를 적은 ssh 주소(`ssh://git:<비밀번호>@github.com/o/r`)도 이제 읽지 않는다.
 
 ### Changed
-- 함께 쓰는 `section6.py` 에 코드 블록을 줄 단위로 읽는 함수가 더해졌다. 동작은 바뀌지 않는다.
-- 함께 싣는 공유 스크립트 `roadmap_model.py` 가 바뀌었다(spec-distill 이 쓰는 승인 줄 · 날짜 · 로드맵 글 읽기). 이 플러그인의 skill 은 바뀐 부분을 부르지 않으므로 동작은 그대로다.
+- 함께 쓰는 `section6.py` 에 코드 블록을 줄 단위로 읽는 함수들이 더해졌다. 동작은 바뀌지 않는다.
+- 함께 싣는 공유 스크립트 `roadmap_model.py` 가 바뀌었다(spec-distill 이 쓰는 승인 줄 · 날짜 · 로드맵 글 · 코드 블록 읽기). 이 플러그인의 skill 은 바뀐 부분을 부르지 않으므로 동작은 그대로다.
 
 ## [19.23.5] — 2027-01-02
 

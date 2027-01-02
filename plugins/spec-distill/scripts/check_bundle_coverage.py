@@ -27,7 +27,7 @@ INTENT.md 머리의 `roadmap` 이다. 다른 과제가 받드는지는 그 과�
 `## 원문 대조` 표를 읽어 알림(`notices`)과 얕은 답을 더한다 — 둘 다 종료 코드를 바꾸지 않는다.
 로드맵 머리말의 `layout` 이 모르는 값이면 옛 형식 규칙으로 읽지 않고 검사 불가(3)다.
 
-`roadmap_status.py` 는 `check(bundle_text, spec_text, repo=…)` 를 import 해 `git show` 로 읽은 글과 main 트리를 읽는 repo 를
+`roadmap_status.py` 는 `check(bundle_text, spec_text, repo=…)` 를 import 해 `git show` 로 읽은 글과, 기본 브랜치의 트리를 읽는 repo 를
 넘기고, status 와 함께 shallow · unserved · unknown 을 블록의 경고 줄로 싣는다(경고가 있으면 그 종료 코드는 1 이다).
 읽기만 한다 — 파일을 쓰지 않고 네트워크를 부르지 않는다. git 은 레포 설정과 `--impl` 의 설계문서 worktree 를 읽을 때만 부른다.
 """
@@ -49,6 +49,7 @@ from roadmap_model import (  # noqa: E402,F401 — 이 이름들은 이 모듈�
     field_list, section_body, section_lines, unquote)
 from workflow_superpowers import task_text  # noqa: E402
 import legacy_names  # noqa: E402
+import section6  # noqa: E402
 import team_files  # noqa: E402
 import team_layout  # noqa: E402
 
@@ -222,12 +223,8 @@ def table_ids(spec_text: str) -> set:
 
 
 def _outside_fences(text: str):
-    in_fence = False
-    for line in text.splitlines():
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-            continue
-        if not in_fence:
+    for line, fenced in section6.fenced_lines(text.splitlines()):
+        if not fenced:
             yield line
 
 
@@ -610,15 +607,17 @@ def _says_none(line: str) -> bool:
 
 def deferred_rows(spec_text: str) -> list:
     """`## 미룸` 표의 (항목, 이유, 받는 곳) 행들. 절이 없거나 「없음」뿐이면 []. 표가 깨졌으면 FormatError.
-    첫 `### ` 줄 앞까지만 읽는다 — 그 뒤의 표(리뷰 엔진의 참고 표 등)는 미룸 행이 아니다."""
+    첫 `### ` 줄 앞까지만 읽는다 — 그 뒤의 표(리뷰 엔진의 참고 표 등)는 미룸 행이 아니다. 닫힌 코드 블록 안의 `### ` 와 표는 예시다."""
     body = section_body(spec_text, DEFER_HEADING)
     if body is None:
         return []
-    lines = list(itertools.takewhile(lambda l: not l.startswith("### "), body.splitlines()))
+    upto = list(itertools.takewhile(lambda pair: pair[1] or not pair[0].startswith("### "),
+                                    section6.closed_block_lines(body.splitlines())))
+    lines = [line for line, example in upto if not example]
     rows = [l.strip() for l in lines if l.strip().startswith("|")]
     if not rows:
         rest = [l.strip().lstrip("-*").strip().rstrip(".。!").strip() for l in lines if l.strip()]
-        if all(_says_none(r) for r in rest):
+        if all(_says_none(r) for r in rest) and (rest or len(lines) == len(upto)):
             return []
         raise FormatError("`## 미룸` 절에 표가 없다")
     if len(rows) < 2 or len(_cells(rows[0])) != 3:

@@ -242,12 +242,8 @@ def find_roadmaps(paths, read, roadmaps_dir: str) -> tuple:
 
 def _heading_indexes(lines):
     """펜스 밖의 `## ` 줄 번호들. `### ` 는 `## ` 로 시작하지 않으므로 들지 않는다."""
-    in_fence = False
-    for i, line in enumerate(lines):
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-            continue
-        if not in_fence and line.startswith("## "):
+    for i, (line, fenced) in enumerate(section6.fenced_lines(lines)):
+        if not fenced and line.startswith("## "):
             yield i
 
 
@@ -259,7 +255,7 @@ def section_body(text: str, heading: str):
     if heading.startswith("## 6."):
         raise ValueError("§6 은 section6.body 로만 읽는다")
     lines = text.splitlines(keepends=True)
-    heads = list(_heading_indexes(lines))
+    heads = list(_heading_indexes(text.splitlines()))
     hits = [i for i in heads
             if lines[i].rstrip("\r\n") == heading or lines[i].startswith(heading + " ")]
     if not hits:
@@ -718,11 +714,8 @@ def collect_assigned(blocks: list, meta: dict, roadmap_rel: str, read, exists, w
 
 
 def _headings(doc_text: str):
-    in_fence = False
-    for line in doc_text.splitlines():
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-        elif not in_fence and line.startswith("## "):
+    for line, fenced in section6.fenced_lines(doc_text.splitlines()):
+        if not fenced and line.startswith("## "):
             yield line.rstrip()
 
 
@@ -774,10 +767,10 @@ def receiver_ok(receiver: str, epic_ids: set) -> bool:
 
 
 def section_lines(doc_text: str, heading: str):
-    """머리가 정확히 `heading` 인 절의 비지 않은 줄들(펜스 안 머리는 절이 아니다). 없으면 None,
-    같은 머리가 둘 이상이면 FormatError."""
+    """머리가 정확히 `heading` 인 절의 비지 않은 줄들(펜스 안 머리는 절이 아니다). 닫힌 코드 블록 안의 줄은 예시라 뺀다.
+    없으면 None, 같은 머리가 둘 이상이면 FormatError."""
     in_fence, found, body, cur = False, 0, [], False
-    for line in doc_text.splitlines():
+    for line, example in section6.closed_block_lines(doc_text.splitlines()):
         if line.lstrip().startswith("```"):
             in_fence = not in_fence
         elif not in_fence and line.startswith("## "):
@@ -786,7 +779,7 @@ def section_lines(doc_text: str, heading: str):
             if found > 1:
                 raise FormatError("머리 %r 가 둘 이상이다" % heading)
             continue
-        if found == 1 and cur:
+        if cur and not example:
             body.append(line.rstrip())
     if not found:
         return None
