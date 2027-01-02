@@ -11,12 +11,8 @@ assert_file_absent "$A" "$MODEL_KEY" "frontmatter 에 model 키 없음 (모델�
 assert_file_grep "$A" 'finding_key' "verdict schema uses finding_key (echoed dedup_key)"
 assert_file_grep "$A" 'new_severity' "downgrade carries new_severity"
 assert_file_grep "$A" 'new_findings' "adversarial can add missed findings"
-# NOTE: pattern is 'load-bearing' only (not 'load-bearing|amplif') — the
-# frontmatter `description:` line also contains "amplified into real edits",
-# so an 'amplif' alternative is header-satisfiable (passes even if the
-# persona body's load-bearing framing is gutted). 'load-bearing' alone does
-# not appear in frontmatter — body-unique, has teeth.
-assert_file_grep "$A" 'load-bearing' "persona states FP gate is load-bearing (edits amplify)"
+# frontmatter `description:` 에도 "amplified into real edits" 가 있다 — 본문에만 있는 글로 본다.
+assert_file_grep "$A" 'This loop turns surviving findings into real' "통과한 지적이 실제 수정이 된다는 이유가 본문에 있다"
 
 assert_file_grep "$A" 'check the environment variable `DEVBREW_QUALITY_GATES_DISABLE_WEB`: if it is exactly `1`, do not use the web — not through web tools, shell commands, or MCP tools\.' "웹 끄기 스위치를 스스로 보고, 셸 · MCP 로도 웹에 닿지 않는다"
 finish
