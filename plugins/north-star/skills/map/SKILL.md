@@ -176,11 +176,13 @@ diagram-design 이 skill 목록에 없으면 mermaid 목록만 남기고 그림 
 |---|---|
 | 로드맵 · 원격의 기본 브랜치에 있다 | `spec-distill:epic-conductor <로드맵 경로>` |
 | 로드맵 · PR 이 열려 있다 | 새로 부르지 않는다. 그 PR 을 먼저 머지해야 한다고 알린다 |
-| 로드맵 · 그 밖 | 만들다 멈춘 것이다. `spec-distill:roadmap-draft @<결과물 경로>` |
+| 로드맵 · 그 밖 · 나누기로 했다 | 만들다 멈춘 것이다. `spec-distill:roadmap-draft @<결과물 경로>` |
+| 로드맵 · 그 밖 · 나누지 않기로 했다 | 새로 부르지 않는다. 앞 단계가 멈추면서 낸, 이 일을 이으라는 줄로 잇는다고 알린다 |
 | 컨텍스트 쌓기의 결과물(`type: context-brief`) · 나누기로 했다 | 커밋됐는지 보고 `spec-distill:roadmap-draft @<결과물 경로>` |
 | 컨텍스트 쌓기의 결과물 · 나누지 않기로 했다 | 새로 부르지 않는다. 컨텍스트 쌓기가 끝에서 낸 다음 단계로 잇는다고 알린다 |
 | 도중에 멈춘 컨텍스트 쌓기의 상태 파일(`type: context-state`) | `spec-distill:context-build @<상태 파일 경로>` |
-| 의도 맞추기 기록(`type: intent-record`) | `spec-distill:context-build @<기록 경로>` |
+| 의도 맞추기 기록(`type: intent-record`) · 컨텍스트 쌓기를 거치지 않기로 했다 | 새로 부르지 않는다. 그때 고른 단계로 잇는다고 알린다 |
+| 의도 맞추기 기록 · 그 밖 | `spec-distill:context-build @<기록 경로>` |
 | 없다 | `spec-distill:intent-sync <사용자가 한 말 그대로>` |
 
 - 인자에는 표에 적은 것만 넣는다. `intent-sync` 는 받은 글을 사용자의 원문으로 기록한다. 지도와 계약의 자리는 부르기 앞의 글에 적는다.
