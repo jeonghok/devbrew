@@ -430,6 +430,18 @@ printf '\377\376\n' > "$W/docs/rm4/A1.md"
 (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm4/roadmap.md > "$T/unread.json"); rc=$?
 assert_eq "$rc" "3" "읽을 수 없는 묶음(비UTF-8) → rc 3"
 assert_contains "$(js "$T/unread.json" "r['format_errors']")" "A1 묶음을 읽지 못했다: docs/rm4/A1.md" "읽기 실패는 「묶음 없음」이 아니라 읽지 못했다고 보고한다"
+# 옛 형식의 종료 코드 · 글은 그대로 — 가리키는 파일이 없는 링크인 묶음은 「묶음 없음」 경고다. 읽을 수 없는 폴더의 묶음은 내부 오류가 아니라 그 묶음의 사유다
+rm "$W/docs/rm4/A1.md"; (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm4/roadmap.md > "$T/gone-bundle.json"); rc=$?
+ln -s nowhere.md "$W/docs/rm4/A1.md"; (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm4/roadmap.md > "$T/dangling.json"); rc2=$?
+assert_eq "${rc2} · $(js "$T/dangling.json" "r['format_errors']")" "${rc} · []" "옛 형식: 가리키는 파일이 없는 링크인 묶음의 종료 코드는 묶음이 없을 때와 같다"
+assert_contains "$(warns "$T/dangling.json" A1)" "묶음 없음: docs/rm4/A1.md" "옛 형식: 그 묶음은 「묶음 없음」 경고다"
+if [ "$(id -u)" != 0 ]; then
+  mkdir "$W/docs/rm4/shut" && rm "$W/docs/rm4/A1.md" && ln -s shut/A1.md "$W/docs/rm4/A1.md" && chmod 000 "$W/docs/rm4/shut"
+  (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm4/roadmap.md > "$T/shut.json"); rc=$?
+  chmod 755 "$W/docs/rm4/shut"
+  assert_eq "${rc} · $(js "$T/shut.json" "(r['format_errors'], r['unknown_reasons'])")" "3 · (['A1 묶음을 읽지 못했다: docs/rm4/A1.md'], [])" "옛 형식: 읽을 수 없는 폴더의 묶음 — 3 · 내부 오류가 아니다"
+else ok "옛 형식: root 로 돌아 권한 사례를 건너뛰었다"; fi
+rm -rf "$W/docs/rm4/shut" "$W/docs/rm4/A1.md"; printf '\377\376\n' > "$W/docs/rm4/A1.md"
 (cd "$W" && python3 "$RS" --json --roadmap-file docs/rm2/없음.md > "$T/none.json"); rc=$?
 assert_eq "$rc" "3" "로드맵 없음 → rc 3"
 (cd "$W" && python3 "$RS" >/dev/null 2>&1); rc=$?
@@ -494,7 +506,7 @@ import ast, os, sys
 WRITE_ATTRS = {"write_text", "write_bytes", "unlink", "rmdir", "mkdir", "rename", "replace",
                "touch", "chmod", "remove", "makedirs", "rmtree", "symlink_to", "system", "popen"}
 NET_MODS = {"socket", "urllib", "http", "requests", "ftplib", "smtplib", "shutil"}
-READ_GIT = {"show", "rev-parse", "log", "diff", "merge-base", "cat-file", "grep", "ls-tree", "config"}  # config 는 --get 꼴만(아래)
+READ_GIT = {"show", "rev-parse", "log", "diff", "merge-base", "cat-file", "grep", "ls-files", "ls-tree", "config"}  # config 는 --get 꼴만(아래)
 LOCAL, ARGS = set(), set()   # 묶음마다 fresh() 가 새로 둔다
 # 상태 계산이 잠긴 파일 밖에서 이름으로만 가져오는 읽기 함수 — PR 캐시 읽기 · 적은 번호 읽기 · origin 소유자 읽기
 READERS = {"conductor_state": {"MachineError", "machine_path", "parse_machine",
@@ -1595,8 +1607,8 @@ g checkout -q main; rm3_status "$T/rm3g.json"
 assert_eq "$(js "$T/rm3g.json" "[(h['item'], h['state']) for h in r['handoffs'][-2:]]")" "[('버릴 일', '받는 곳 없음'), ('새로 할 일', '받는 곳 없음')]" "답 줄이 없으면 버림 · 새 에픽은 받는 곳이 아니다"
 assert_contains "$(warns "$T/rm3g.json" K2)" "받는 곳 없는 미룸 2개: $K2SPEC — 버릴 일 · 새로 할 일" "답 줄 없는 버림 · 새 에픽은 받는 곳 없는 미룸으로 센다"
 g checkout -q feature/k2
-ledger defer-answer --spec "$W/$K2SPEC" --giver K2 --item "버릴 일" --to 버림 --date 2026-12-23 --choice "버린다" >/dev/null 2>&1; rc=$?
-ledger defer-answer --spec "$W/$K2SPEC" --giver K2 --item "새로 할 일" --to "새 에픽" --bundle "정리 묶음" --date 2026-12-23 --choice "새 에픽으로" >/dev/null 2>&1
+ledger defer-answer --roadmap docs/rm3/roadmap.md --spec "$W/$K2SPEC" --giver K2 --item "버릴 일" --to 버림 --date 2026-12-23 --choice "버린다" >/dev/null 2>&1; rc=$?
+ledger defer-answer --roadmap docs/rm3/roadmap.md --spec "$W/$K2SPEC" --giver K2 --item "새로 할 일" --to "새 에픽" --bundle "정리 묶음" --date 2026-12-23 --choice "새 에픽으로" >/dev/null 2>&1
 assert_eq "$rc:$?" "0:0" "defer-answer 로 답 줄 둘을 적는다"
 g add -- docs && g commit -qm "k2 답 줄"
 g checkout -q main; rm3_status "$T/rm3h.json"
@@ -1618,7 +1630,7 @@ assert_eq "$rc:$(printf '%s\n' "$out" | head -n 1)" "1:finish-check: OPEN 1" "�
 assert_contains "$out" "새 에픽 기다림 · K2" "OPEN 의 줄이 남은 행을 보인다"
 pr_merge 31 feature/k2
 sub_file "$K2SPEC" '| 새로 할 일 | 이유 | 새 에픽 |' '| 새로 할 일 | 이유 | M2 |'
-ledger handoff-confirm --spec "$W/$M2SPEC" --giver K2 --giver-spec "$W/$K2SPEC" --item "새로 할 일" --basis "src/m2a.txt" >/dev/null 2>&1; rc=$?
+ledger handoff-confirm --roadmap docs/rm3/roadmap.md --spec "$W/$M2SPEC" --giver K2 --giver-spec "$W/$K2SPEC" --item "새로 할 일" --basis "src/m2a.txt" >/dev/null 2>&1; rc=$?
 assert_eq "$rc" "0" "handoff-confirm 으로 받은 에픽의 설계문서에 확인 줄을 적는다"
 g add -- docs && g commit -qm "m2 넘김 확인"; rm3_status "$T/rm3k.json"
 assert_eq "$(hstate "$T/rm3k.json" "새로 할 일" "h['state']")" "확인됨" "확인 줄을 적은 행은 확인됨이다"

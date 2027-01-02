@@ -248,11 +248,11 @@ def read_loaded(opened: Opened, path: str) -> Optional[_Loaded]:
         rc, data = repo_defaults._git(git.cwd, "cat-file", "blob", "%s:%s" % (opened.rev, path))
     except repo_defaults.SettingsError as exc:
         raise Unchecked("읽지 못했다: %s — %s" % (path, exc))
-    if rc == 0:
+    if rc == 0 and git.link(opened.rev, path) == "":   # 링크의 블롭은 가리키는 경로 글이다
         return _from_bytes(data)
     if git.absent(opened.rev, path):
         return None
-    raise Unchecked("읽지 못했다: %s — %s" % (path, (git.failures or ["블롭이 아니다"])[-1]))
+    raise Unchecked("읽지 못했다: %s — %s" % (path, git.why(opened.rev, path) or (git.failures or ["블롭이 아니다"])[-1]))
 
 
 def open_team(roadmap_arg: str, ref: Optional[str] = None, default_branch: bool = False) -> Opened:
@@ -290,7 +290,7 @@ def open_team(roadmap_arg: str, ref: Optional[str] = None, default_branch: bool 
     if layout != team_layout.LAYOUT_TEAM:
         raise Usage("team 형식 로드맵이 아니다 — %s 머리말에 `%s: %s` 가 없다"
                     % (team.roadmap, team_layout.LAYOUT_KEY, team_layout.LAYOUT_TEAM))
-    return opened
+    return opened._replace(git=git.without_links())
 
 
 # ── 명령줄 ───────────────────────────────────────────────────────────────────

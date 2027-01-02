@@ -206,6 +206,15 @@ assert_eq "$(sed -n '/^이웃 에픽의 결정/,$p' "$T/out.txt")" "$(printf '�
 g checkout -q --detach main && g rm -q -- "$J3I" && g commit -qm "E3 과제 파일이 기본 브랜치에 없다" && g update-ref refs/remotes/origin/main HEAD
 got="$(nbr_block)"; g fetch -q origin; g checkout -q main
 assert_eq "$got" "$(printf '이웃 에픽의 결정 — 셀 수 없음: E3 기본 브랜치에 과제 파일이 없다 — %s\n  E3 — 셀 수 없음: 기본 브랜치에 과제 파일이 없다 — %s' "$J3I" "$J3I")" "시작하지 않은 이웃의 과제 파일이 없음: 기본 브랜치에 없다고 한다"
+# 커밋에 든 링크는 읽지 않고 까닭을 말한다 — 파일이 링크든 과제 폴더가 링크든 「없다」 가 아니다
+linked_nbr() {  # linked_nbr <레포 상대 경로> <링크 글> — 기본 브랜치에서 그 경로가 링크인 레포의 이웃 결정. 레포는 되돌린다
+  g checkout -q --detach main && mv "$W/$1" "$W/$1-real" && ln -s "$2" "$W/$1" && g add -- "$1" "$1-real" && g commit -qm "링크: $1" && g update-ref refs/remotes/origin/main HEAD
+  nbr_block; g fetch -q origin; g checkout -q main
+}
+got="$(linked_nbr "$J3I" nowhere.md)"
+assert_eq "$got" "$(printf '이웃 에픽의 결정 — 셀 수 없음: E3 과제 파일을 읽지 못했다(가리키는 파일이 없는 링크) — %s\n  E3 — 셀 수 없음: 과제 파일을 읽지 못했다(가리키는 파일이 없는 링크) — %s' "$J3I" "$J3I")" "이웃의 과제 파일이 링크: 읽지 못한 까닭을 댄다"
+got="$(linked_nbr "$TM/jobs/E3" E3-real)"
+assert_eq "$got" "$(printf '이웃 에픽의 결정 — 셀 수 없음: E3 과제 파일을 읽지 못했다(심볼릭 링크라서 읽지 않았다) — %s\n  E3 — 셀 수 없음: 과제 파일을 읽지 못했다(심볼릭 링크라서 읽지 않았다) — %s' "$J3I" "$J3I")" "이웃의 과제 폴더가 링크: 과제 파일이 없다고 하지 않는다"
 # 함께 갈 수 있기만 한 E2 가 squash 로 머지되고 브랜치가 지워짐 — 산출물은 기본 브랜치에 있는데 단계는 준비다. 결정은 과제 파일에서 읽는다
 g checkout -q --detach main && put "$TM/jobs/E2/survey.md" "조사 표" && g commit -qm "E2 합쳐서 머지" && g update-ref refs/remotes/origin/main HEAD
 assert_eq "$(nbr_block)" "$(printf '이웃 에픽의 결정\n  E3 — 결정 줄 없음 — %s' "$J3I")" "함께 갈 수 있기만 한 team 에픽에 결정 줄이 없음: 머리 줄에도 이웃별 줄에도 나오지 않는다"
@@ -214,6 +223,9 @@ g add -- "$J2I" && g commit -qm "E2 결정" && g update-ref refs/remotes/origin/
 got="$(nbr_block)"; g fetch -q origin; g checkout -q main
 assert_eq "$(printf '%s\n' "$got" | head -n 1)" "이웃 에픽의 결정" "squash 로 머지된 team 에픽: 머리 줄에 아무것도 붙지 않는다"
 assert_contains "$got" "$(printf '  E2 — %s — 단계는 준비인데 기본 브랜치에 산출물이 있다(끝난 에픽인지 확인하지 못했다)\n    - 결정 · 2026-11-16 · 「표는 하나로 둔다」' "$J2I")" "squash 로 머지된 team 에픽: 결정을 보이고 끝난 에픽인지 모른다는 말은 그 줄에 적는다"
+g checkout -q --detach main && ln -s nowhere.md "$W/$TM/jobs/E2/survey.md" && g add -- "$TM/jobs/E2/survey.md" && g commit -qm "E2 산출물이 링크" && g update-ref refs/remotes/origin/main HEAD
+got="$(nbr_block)"; g fetch -q origin; g checkout -q main
+assert_eq "$(printf '%s\n' "$got" | head -n 1)" "이웃 에픽의 결정 — 셀 수 없음: E2 산출물을 읽지 못했다(가리키는 파일이 없는 링크) — $TM/jobs/E2/survey.md" "함께 갈 수 있기만 한 team 에픽의 산출물이 링크: 있는 산출물로 세지 않고 까닭을 댄다"
 # 의존도 겹침도 없는 E2 의 첫 계획만 머지됨 — 뒤 계획의 로드맵 사본을 읽지 못하면 「머지됨」 이 되어 이웃에서 빠진다
 g checkout -q -b feature/tm-e2 main && put "$TM/jobs/E2/survey.md" "조사 표" && g commit -qm "E2 첫 계획"
 g checkout -q --detach main && g merge -q --no-ff feature/tm-e2 -m "Merge pull request #2 from o/feature/tm-e2" && g update-ref refs/remotes/origin/main HEAD
