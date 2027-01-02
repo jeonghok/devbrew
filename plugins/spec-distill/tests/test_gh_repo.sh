@@ -296,6 +296,11 @@ https://github.com#@evil.org/o/r 3:
 https://user:pa#ss@github.com/o/r 3:
 https://evil.org#.github.com/o/r 3:
 https://evil.org#@github.com 3:
+ssh://evil.org%2f@github.com/o/r 3:
+ssh://evil.org%2F@github.com/o/r 3:
+SSH://evil.org%3a22%2f@github.com/o/r 3:
+ssh://git@github.com/o/r%20x 0:github.com/o/r%20x
+git%2f@github.com:o/r 0:github.com/o/r
 https://user:p%23@github.com/o/r 0:github.com/o/r
 https://x-access-token:abc@github.com/o/r 0:github.com/o/r
 https://github.com@evil.org/o/r 0:evil.org/o/r

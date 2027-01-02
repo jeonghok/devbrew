@@ -192,6 +192,14 @@ for url in "https://evil.org#@github.com/o/r" "https://evil.org?@github.com/o/r"
   assert_eq "$RC:$OUT:$(cat "$FAKE_SSH_ARGS")" "3::" "첫 / 앞에 # 나 ? 가 있는 ${url} → rc 3 · stdout 비움 · ssh 를 부르지 않는다"
   assert_eq "$ERR" "$STOP" "첫 / 앞에 # 나 ? 가 있는 ${url} → 사유 한 줄뿐"
 done
+# git 은 ssh 주소의 `%2f` 를 먼저 풀어 evil.org 에 닿는다
+for url in "ssh://evil.org%2f@github.com/o/r" "ssh://evil.org%2F@github.com/o/r" "SSH://evil.org%3a22%2f@github.com/o/r"; do
+  mkrepo pct "$url" || { no "픽스처 $url"; finish; exit 1; }
+  : > "$FAKE_SSH_ARGS"
+  slug pct "$FAKEPATH"
+  assert_eq "$RC:$OUT:$(cat "$FAKE_SSH_ARGS")" "3::" "ssh 주소의 첫 / 앞에 % 가 있는 ${url} → rc 3 · stdout 비움 · ssh 를 부르지 않는다"
+  assert_eq "$ERR" "$STOP" "ssh 주소의 첫 / 앞에 % 가 있는 ${url} → 사유 한 줄뿐"
+done
 for url in "https://user:p%23@github.com/o/r" "https://x-access-token:abc@github.com/o/r" "git@github.com:o/r"; do
   mkrepo cred "$url" || { no "픽스처 $url"; finish; exit 1; }
   slug cred "$FAKEPATH"

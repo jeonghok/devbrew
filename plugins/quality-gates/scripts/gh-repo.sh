@@ -4,6 +4,7 @@
 # stdout `<host>/<owner>/<repo>` 한 줄 · exit 0. origin URL(`git remote get-url origin`)을 읽는다:
 #   https://[user@]host[:port]/owner/repo[.git][/] · ssh://[user@]host[:port]/owner/repo[.git] · [user@]host:owner/repo[.git]
 # `://` 꼴의 첫 `/` 앞에 `#` · `?` 가 있으면 읽지 않는다 — https 주소는 거기서 호스트가 끝난다. ssh 주소도 같은 꼴은 읽지 않는다.
+# ssh 주소는 거기에 `%` 가 있어도 읽지 않는다 — git 이 `%2f` 를 먼저 풀어 `ssh://evil.org%2f@github.com/o/r` 은 evil.org 에 닿는다.
 # 호스트는 포트를 떼고 소문자로. *.github.com 은 어느 꼴이든 github.com 으로. upstream 같은 다른 원격은 보지 않는다.
 #
 # 멈춤(stdout 비움, 사유는 stderr 마지막 줄):
@@ -47,6 +48,7 @@ case "$url" in
     case "$rest" in */*) ;; *) stop_slug ;; esac
     hostport="${rest%%/*}"
     case "$hostport" in *[#?]*) stop_slug ;; esac
+    case "$is_ssh:$hostport" in 1:*%*) stop_slug ;; esac
     path="${rest#*/}"
     host="${hostport##*@}"
     host="${host%%:*}"

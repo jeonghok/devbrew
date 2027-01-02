@@ -7,7 +7,7 @@
 `repo view` 만 같은 값을 인자로 준다. `gh_graphql`(`gh api graphql`)은 `-R` 대신 `--hostname <host>` 와 owner · name
 변수로 같은 레포를 가리킨다. 멈춤은 `GhStop` 하나로 내고, 그 메시지가 사람에게 보일 한 줄이다:
   - gh 없음 → 설치 주소
-  - origin 이 없거나 URL 을 못 읽음(`://` 꼴의 첫 `/` 앞에 `#` · `?` 가 있는 것 포함) → `git remote get-url origin` 확인
+  - origin 이 없거나 URL 을 못 읽음(`://` 꼴의 첫 `/` 앞에 `#` · `?` 나, ssh 주소면 `%` 가 있는 것 포함) → `git remote get-url origin` 확인
   - SSH 꼴 origin 의 호스트를 `ssh -G` 로 풀지 못함(ssh 없음 포함) → 확인할 명령
   - 인증 실패 → `gh auth login --hostname <host>`
   - 레포를 못 찾음(could not resolve to a repository) · GitHub 이 아닌 GraphQL(no such type pullrequest)
@@ -67,18 +67,19 @@ def _split_git(path: str):
 def _parse_origin(url: str):
     """(host 소문자, owner, repo, SSH 꼴인가, 사용자 이름 | "") 또는 None. https · ssh:// · scp 꼴(`[user@]host:owner/repo`)만
     읽는다. `://` 꼴의 첫 `/` 앞에 `#` 이나 `?` 가 있으면 읽지 않는다 — `https://evil.org#@github.com/o/r` 이 실제로 닿는
-    호스트는 evil.org 다. ssh 주소도 같은 꼴은 읽지 않는다. ssh 를 부르지 않는다."""
+    호스트는 evil.org 다. ssh 주소도 같은 꼴은 읽지 않는다. ssh 주소는 거기에 `%` 가 있어도 읽지
+    않는다 — git 이 `%2f` 를 먼저 풀어 `ssh://evil.org%2f@github.com/o/r` 은 evil.org 에 닿는다. ssh 를 부르지 않는다."""
     u = (url or "").strip()
     if "://" in u:
         scheme, rest = u.split("://", 1)
         if scheme.lower() not in ("https", "http", "ssh"):
             return None
         hostport, sep, path = rest.partition("/")
-        if not sep or "#" in hostport or "?" in hostport:
+        is_ssh = scheme.lower() == "ssh"
+        if not sep or "#" in hostport or "?" in hostport or (is_ssh and "%" in hostport):
             return None
         user, _at, hostport = hostport.rpartition("@")
         host = hostport.partition(":")[0]
-        is_ssh = scheme.lower() == "ssh"
     else:
         hostport, sep, path = u.partition(":")
         if not sep or "/" in hostport or "\\" in hostport:
