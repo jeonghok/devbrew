@@ -191,6 +191,10 @@ class LookoutGithub(unittest.TestCase):
         self.assert_pair("-f", "owner=o")
         self.assert_pair("-f", "name=r")
 
+    def test_asks_for_every_reviewer_github_gives_on_one_page(self):
+        query, _variables = lookout_github.build_query([], [], [])
+        self.assertIn("reviewRequests(first:100)", query)
+
     def test_number_goes_typed(self):
         self.answer(response(n0=epic_pr(number=12)))
         self.read(numbers=[12])

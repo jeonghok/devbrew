@@ -30,7 +30,7 @@ ALIAS_MAX = 60
 OPEN_FIELDS = (
     "number title url author{login} isDraft headRefName baseRefName isCrossRepository additions deletions updatedAt "
     "reviewDecision mergeStateStatus mergeable autoMergeRequest{enabledAt} mergeQueueEntry{position state} "
-    "reviewRequests(first:10){nodes{requestedReviewer{... on User{login} ... on Team{name}}}} "
+    "reviewRequests(first:100){nodes{requestedReviewer{... on User{login} ... on Team{name}}}} "
     "reviewThreads(first:%d){pageInfo{hasNextPage} nodes{isResolved}} "
     "commits(last:1){nodes{commit{statusCheckRollup{state}}}} "
     "closingIssuesReferences(first:10){nodes{number}} labels(first:10){nodes{name}}" % THREAD_PAGE)

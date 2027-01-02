@@ -53,6 +53,18 @@ case_no_change_is_empty() {
   assert_eq "$rc:$out" "0:" "변경 없음 → 빈 출력 + exit 0"
   rmrepo
 }
+case_git_refusal_is_told_in_gits_words() {
+  mkrepo
+  local plain how where want err rc
+  plain=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$plain" ] || exit 1
+  for how in "GIT_TEST_ASSUME_DIFFERENT_OWNER=1|$R|dubious ownership" "LC_ALL=C|$plain|not a git repository"; do
+    where="${how#*|}"; want="${where#*|}"; where="${where%%|*}"
+    err=$(cd "$where" && env LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "${how%%|*}" bash "$SUT" 2>&1 >/dev/null); rc=$?
+    assert_eq "$rc" "1" "git 이 거부하면 exit 1: ${want}"
+    assert_contains "$err" "$want" "git 이 댄 까닭을 싣는다: ${want}"
+  done
+  rm -rf "$plain"; rmrepo
+}
 case_unsupported_language_has_no_mapping() {
   mkrepo; ( cd "$R" && echo y > cmd/plain.go )
   assert_eq "$(cands)" "" "이름 규칙이 없는 언어는 매핑하지 않는다"
@@ -1074,7 +1086,8 @@ for c in case_default_branch_is_not_main case_guards_fullwidth_space_declaration
          case_guards_split_needs_no_temp_file case_guards_glob_is_not_expanded_on_disk \
          case_support_expands_path_dirs case_support_in_fixtures_folder case_support_in_spike_folder \
          case_support_in_fixture_app case_support_partial_component_name \
-         case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same; do
+         case_support_in_tests_root case_shared_tests_fixture case_topic_mode_same \
+         case_git_refusal_is_told_in_gits_words; do
   echo "== $c"
   declare -F "$c" >/dev/null || { no "케이스 정의가 없다: $c"; continue; }
   $c

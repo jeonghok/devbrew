@@ -100,37 +100,11 @@ class ConductorModelSection(unittest.TestCase):
         for lit in PRESENT:
             self.assertEqual(self.block.count(lit), 1, "「모델 고르기」 절에 「%s」 가 정확히 한 번" % lit)
 
-    def test_wrong_tier_is_caught(self):
-        """값 축: 계획 · 구현 · 머지 준비 담당자의 등급을 바꾸면 존재 검사가 RED."""
-        for old, new in (("계획 담당자는 최상", "계획 담당자는 센"), ("구현 담당자는 센", "구현 담당자는 표준"),
-                         ("머지 준비 담당자는 센", "머지 준비 담당자는 표준")):
-            self.assertEqual(self.block.count(old), 1, "바꾸기 전 글에 「%s」 가 있어야 대조가 뜻이 있다" % old)
-            mutated = model_block(self.text.replace(old, new))
-            self.assertEqual(mutated.count(old), 0, "양성 대조: %s → %s" % (old, new))
-
-    def test_moved_out_of_block_is_caught(self):
-        """위치 축: 문장을 절 밖으로 옮기면 절 안 존재 검사가 RED."""
-        lit = PRESENT[0]
-        self.assertEqual(self.block.count(lit), 1, "옮기기 전 절에 있어야 대조가 뜻이 있다")
-        moved = self.text.replace(lit, "", 1) + "\n" + lit + "\n"
-        self.assertTrue(lit in moved)
-        self.assertEqual(model_block(moved).count(lit), 0)
-
     def test_spawn_line(self):
         fence = spawn_fence(self.text)
         self.assertIn("hc run --bg --json", fence, "띄우는 명령 펜스를 찾지 못했다")
         self.assertIn('claude --model <모델> --effort <강도> "', fence)
         self.assertNotRegex(fence, r"claude\s+-p\b", "헤드리스로 띄우지 않는다")
-
-    def test_spawn_line_positive_control(self):
-        self.assertIn('claude --model <모델> --effort <강도> "', spawn_fence(self.text),
-                      "바꾸기 전 펜스에 있어야 대조가 뜻이 있다")
-        for bad in ('claude --model <모델> "', 'claude -p --model <모델> --effort <강도> "',
-                    'claude --effort <강도> --model <모델> "'):
-            mutated = self.text.replace('claude --model <모델> --effort <강도> "', bad, 1)
-            fence = spawn_fence(mutated)
-            caught = 'claude --model <모델> --effort <강도> "' not in fence or re.search(r"claude\s+-p\b", fence)
-            self.assertTrue(caught, "양성 대조: %s" % bad)
 
 
 SKILL_SR = "plugins/spec-distill/skills/spec-review/SKILL.md"

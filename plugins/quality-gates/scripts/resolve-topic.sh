@@ -46,7 +46,6 @@ SEAL=""
 if [ "${3:-}" = "--seal" ]; then
   SEAL="${4:-}"
   [ -n "$SEAL" ] || die "--seal needs a commit"
-  git rev-parse --verify --quiet "$SEAL^{commit}" >/dev/null 2>&1 || die "not a commit: $SEAL"
 elif [ -n "${3:-}" ]; then
   die "unknown option: $3"
 fi
@@ -55,6 +54,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 
 DECLARED="-"; BRANCHES="-"; BOUNDARY="-"; TIPS="-"; NCOMMITS="-"; BASE_REF="-"
 SEAL_ON_TOPIC="-"; IN_BASE="-"
+REFUSED="git 이 이 폴더의 레포를 열지 못했다"   # 뒤에 git 의 첫 줄을 붙인다 — reason 은 한 줄이다
 
 emit() {   # <status> <reason>
   # `commits` 는 fail-closed 다 — status != ok 이면 stdout 에 «아무것도» 내지 않는다.
@@ -92,7 +92,7 @@ if [ "$SUB" = "detect" ]; then
     echo "base_ref: $BASE_REF"
     exit 0
   }
-  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || d_emit - base-unresolved "not a git work tree"
+  why="$(git rev-parse --is-inside-work-tree 2>&1 >/dev/null)" || d_emit - base-unresolved "$REFUSED: ${why%%$'\n'*}"
   RB=$(bash "$SCRIPT_DIR/resolve-baseline.sh")
   BASE_REF=$(printf '%s\n' "$RB" | awk -F': ' '/^base_ref:/{print $2}')
   [ -n "$BASE_REF" ] && [ "$BASE_REF" != "-" ] || { BASE_REF="-"; d_emit - base-unresolved "resolve-baseline.sh degraded ($(printf '%s\n' "$RB" | awk -F': ' '/^degraded_reason:/{print $2}'))"; }
@@ -106,7 +106,8 @@ if [ "$SUB" = "detect" ]; then
   d_emit "$keys" ok "-"
 fi
 
-git rev-parse --is-inside-work-tree >/dev/null 2>&1 || emit base-unresolved "not a git work tree"
+why="$(git rev-parse --is-inside-work-tree 2>&1 >/dev/null)" || emit base-unresolved "$REFUSED: ${why%%$'\n'*}"
+[ -z "$SEAL" ] || git rev-parse --verify --quiet "$SEAL^{commit}" >/dev/null 2>&1 || die "not a commit: $SEAL"
 
 # base_ref 는 기존 모듈이 푼다 — 후보 체인을 두 벌 두지 않는다.
 RB=$(bash "$SCRIPT_DIR/resolve-baseline.sh")
@@ -142,7 +143,8 @@ done
 # 부른 호출자에게 거짓 declaration-invalid 를 낸다(설계 §6.2.1: 트레일러 값은
 # 리포-상대 경로).
 path="${TOPIC%%#*}"
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || emit base-unresolved "not a git repo"
+why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" || emit base-unresolved "$REFUSED: ${why%%$'\n'*}"
+repo_root=$(git rev-parse --show-toplevel) || emit base-unresolved "$REFUSED"
 [ -e "$repo_root/$path" ] || emit declaration-invalid "declared path does not exist: $path"
 [ -n "$C_LIVE" ] || emit no-declaration "all declared commits are already in base_ref"
 

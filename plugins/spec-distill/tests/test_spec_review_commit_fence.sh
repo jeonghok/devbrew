@@ -366,6 +366,14 @@ assert_eq "$(g -C "$r" status --porcelain -- docs/real)" "" "test_approval_symli
 out="$(run "$r/docs/specs/a-design.md" "$r")"
 assert_eq "$(last "$out")" "spec-commit: REFUSED 작업 트리 밖" "test_approval_symlink_dir: 커밋 펜스도 같은 이유로 거절한다(짝)"
 
+# test_repo_reached_through_link — 작업 저장소로 가는 링크 안에서 일해도 커밋한다. 링크가 저장소 밖(위쪽)에 있으면 문서는
+# 링크를 거치지 않는다. 거절하는 짝: test_approval_symlink · test_approval_symlink_dir(저장소 안의 링크).
+r="$(mkrepo vialink)"; ln -s "$r" "$T/link-to-repo"; printf 'fixed\n' >> "$r/docs/specs/a-design.md"; printf 'y\n' >> "$r/other.txt"
+out="$(run "$T/link-to-repo/docs/specs/a-design.md" "$T/link-to-repo")"
+assert_eq "$(last "$out")" "spec-commit: COMMITTED $(g -C "$r" rev-parse --short HEAD)" "test_repo_reached_through_link: 커밋한다"
+assert_eq "$(g -C "$r" log --format=%s main..HEAD | grep -c '')" "1" "test_repo_reached_through_link: 새 커밋이 하나"
+assert_eq "$(g -C "$r" show --name-only --format= HEAD)" "docs/specs/a-design.md" "test_repo_reached_through_link: 설계문서 하나만 커밋했다"
+
 # test_approval_unreadable_after_write — 적은 줄을 리더가 읽는 함수로 다시 읽어, 날짜가 안 읽히면 WRITTEN 이 아니다(#382 리뷰 7)
 # 이 픽스처는 중첩 코드 블록 판별의 결함(#468)으로 승인 줄이 안 읽히게 만든다 — #468 을 고치면 이 테스트가 붉어진다.
 # 그때는 다시 읽기 갈래를 다른 방법으로 일으키도록 이 픽스처를 바꾼다.

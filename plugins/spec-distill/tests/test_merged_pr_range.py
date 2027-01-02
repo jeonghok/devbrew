@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -161,6 +162,20 @@ class Cases(unittest.TestCase):
             rc = mpr.main(argv)
         return rc, out.getvalue(), err.getvalue()
 
+    def test_git_refusal_is_told_in_gits_words(self):
+        self.r.commit("a.txt", BASE_A)
+        plain = tempfile.TemporaryDirectory()
+        self.addCleanup(plain.cleanup)
+        env = dict(os.environ, LC_ALL="C", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # 사용자의 safe.directory 를 보지 않는다
+        for where, more, why in ((self.R, {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}, "dubious ownership"),
+                                 (plain.name, {}, "not a git repository")):
+            with self.subTest(why):
+                p = subprocess.run([sys.executable, mpr.__file__, "--merge", "a" * 40, "--head", "b" * 40, "--pr", "1"],
+                                   cwd=where, env={**env, **more}, capture_output=True, encoding="utf-8")
+                self.assertEqual((p.returncode, p.stdout), (3, ""), p.stderr)
+                self.assertIn(why, p.stderr)
+                self.assertEqual(p.stderr.count("\n"), 1, p.stderr)
+
     def test_cli_rc(self):
         head = self._squash()
         self.r.commit("c.txt", "c\n")
@@ -169,7 +184,6 @@ class Cases(unittest.TestCase):
         sq = git(self.R, "rev-parse", "HEAD")
         unrelated = self.r.commit("z.txt", "z\n")
         cwd = Path.cwd()
-        import os
         os.chdir(self.R)
         self.addCleanup(os.chdir, cwd)
         rc, out, err = self._cli(["--merge", sq, "--head", head, "--pr", "2"])

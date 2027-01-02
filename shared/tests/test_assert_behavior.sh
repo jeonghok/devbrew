@@ -122,7 +122,7 @@ grep -q '^  ✓ 접두 프로브$' <<< "$out" \
 # 빈 문자열끼리 비교하며 조용히 통과하므로, 순서 자체가 락 대상이다. fixture 값은 **공백을
 # 포함**시킨다(IMPORTANT I2, 2026-08-17 리뷰 라운드 1) — 단일 토큰(`true`)이면
 # `awk '{print $2}'`류 첫-토큰-only 회귀가 우연히 통과한다.
-. "$HERE/assert.sh"
+CLAUDE_CONFIG_DIR="$TMP" . "$HERE/assert.sh"   # 이 파일은 finish 를 부르지 않는다 — 폴더를 만들지 않게 한다
 got="$(field 'codex_available' 'codex_available: not available here
 skip_reason: none')"
 [ "$got" = "not available here" ] \
@@ -188,6 +188,49 @@ $BIG")"; r=$?; [ "$r" -eq 0 ] && ok "rc 0" || no "rc $r"')"; rc=$?
     && t_ok "pipefail: $fn 이 큰 텍스트에서 rc 0 으로 끝난다" \
     || t_no "pipefail: $fn 이 큰 텍스트에서 non-zero 로 끝난다 — 파이프 SIGPIPE 의심 ($out)"
 done
+
+# 하나만 돌린 테스트가 실행한 사람의 ~/.claude 를 읽지 않는지 잰다. 전체 실행에서는 run_one.sh 가 이미 폴더를 준다.
+config_probe() {   # config_probe <설정값 | -> <파일 이름> <본문> — 「-」 면 변수를 없앤다
+  { printf '#!/usr/bin/env bash\nset -eu\n%s\n. "%s/assert.sh"\n%s\n' "${4:-}" "$HERE" "$3"; } > "$TMP/$2"
+  if [ "$1" = - ]; then env -u CLAUDE_CONFIG_DIR TMPDIR="$TMP/cfg-tmp" bash "$TMP/$2" 2>&1
+  else CLAUDE_CONFIG_DIR="$1" TMPDIR="$TMP/cfg-tmp" bash "$TMP/$2" 2>&1; fi
+}
+mkdir "$TMP/cfg-tmp"
+SHOW="bash -c 'echo \"dir=\$CLAUDE_CONFIG_DIR\"; [ -d \"\$CLAUDE_CONFIG_DIR\" ] && echo \"n=\$(ls -A \"\$CLAUDE_CONFIG_DIR\" | wc -l | tr -d \" \")\"'"
+for given in - ""; do
+  name="없을 때"; [ "$given" = - ] || name="빈 값일 때"
+  out="$(config_probe "$given" cfg.sh "$SHOW; echo x > \"\$CLAUDE_CONFIG_DIR/f\"; finish")"; rc=$?
+  dir="$(sed -n 's/^dir=//p' <<< "$out")"
+  case "$dir" in "$TMP/cfg-tmp/"*) t_ok "설정 폴더($name): 하위 프로세스가 임시 폴더를 받는다" ;; *) t_no "설정 폴더($name): 하위 프로세스가 임시 폴더를 받지 못했다 ($out)" ;; esac
+  grep -qx 'n=0' <<< "$out" && t_ok "설정 폴더($name): 비어 있다" || t_no "설정 폴더($name): 비어 있지 않거나 없다 ($out)"
+  { [ "$rc" -eq 0 ] && [ -n "$dir" ] && [ ! -e "$dir" ]; } && t_ok "설정 폴더($name): finish 가 지우고 0 으로 끝난다" || t_no "설정 폴더($name): finish 뒤에 남았거나 rc 가 0 이 아니다 (rc=$rc, $dir)"
+  config_probe "$given" cfg.sh 'no "의도적 실패"; finish' >/dev/null; rc=$?
+  [ "$rc" -eq 1 ] && t_ok "설정 폴더($name): 실패가 있으면 폴더를 지운 뒤에도 1 로 끝난다" || t_no "설정 폴더($name): 실패가 있는데 rc=$rc"
+done
+[ -z "$(ls -A "$TMP/cfg-tmp")" ] && t_ok "설정 폴더: 임시 폴더에 남은 것이 없다" || t_no "설정 폴더: 남았다 ($(ls -A "$TMP/cfg-tmp"))"
+mkdir "$TMP/mine"; echo keep > "$TMP/mine/devbrew.md"
+out="$(config_probe "$TMP/mine" cfg.sh "$SHOW; finish")"
+grep -qxF "dir=$TMP/mine" <<< "$out" && t_ok "설정 폴더: 이미 정한 값을 그대로 쓴다" || t_no "설정 폴더: 정한 값을 바꿨다 ($out)"
+[ "$(cat "$TMP/mine/devbrew.md" 2>/dev/null)" = keep ] && t_ok "설정 폴더: 받은 폴더와 그 안의 파일을 지우지 않는다" || t_no "설정 폴더: 받은 폴더를 지웠다"
+# 만들지 않은 폴더의 이름이 환경에 있어도 지우지 않는다
+out="$(_ASSERT_CONFIG="$TMP/mine" config_probe "$TMP/mine" cfg.sh finish)"
+[ -e "$TMP/mine/devbrew.md" ] && t_ok "설정 폴더: 환경으로 받은 이름을 지우지 않는다" || t_no "설정 폴더: 환경으로 받은 이름을 지웠다"
+out="$(config_probe - cfg.sh finish 'trap "echo BEFORE" EXIT')"
+grep -qx BEFORE <<< "$out" && t_ok "설정 폴더: source 앞에 둔 trap 이 돈다" || t_no "설정 폴더: source 앞에 둔 trap 이 사라졌다 ($out)"
+out="$(config_probe - cfg.sh 'trap "echo AFTER" EXIT; finish')"
+grep -qx AFTER <<< "$out" && t_ok "설정 폴더: source 뒤에 둔 trap 이 돈다" || t_no "설정 폴더: source 뒤에 둔 trap 이 사라졌다 ($out)"
+[ -z "$(ls -A "$TMP/cfg-tmp")" ] && t_ok "설정 폴더: trap 을 바꾼 테스트도 남기지 않는다" || t_no "설정 폴더: trap 을 바꾼 테스트가 남겼다"
+out="$(env -u CLAUDE_CONFIG_DIR TMPDIR="$TMP/없는 폴더" bash "$TMP/cfg.sh" 2>&1)"; rc=$?
+[ "$rc" -eq 1 ] && t_ok "설정 폴더: 만들지 못하면 실패로 센다" || t_no "설정 폴더: 만들지 못했는데 rc=$rc ($out)"
+
+# running: ps 가 답하지 않을 때는 그 뒤에 다시 물은 kill -0 의 답을 따른다. 부모가 거두지 않는 프로세스가 생기지 않게 고아로 띄운다.
+( sleep 300 >/dev/null 2>&1 & echo $! > "$TMP/pid" )
+pid="$(cat "$TMP/pid")"
+( ps() { return 1; }; running "$pid" ); rc=$?
+[ "$rc" -eq 0 ] && t_ok "running: ps 가 답하지 않고 살아 있으면 0" || t_no "running: ps 가 답하지 않는데 산 프로세스를 끝났다고 한다 (rc=$rc)"
+( ps() { kill "$pid" 2>/dev/null; for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done; return 1; }; running "$pid" ); rc=$?
+[ "$rc" -eq 1 ] && t_ok "running: ps 가 답하지 않는 사이에 끝났으면 1" || t_no "running: ps 가 답하지 않는 사이에 끝난 프로세스를 돈다고 한다 (rc=$rc)"
+kill "$pid" 2>/dev/null
 
 echo; echo "Total: $((pass+fail)) | Pass: $pass | Fail: $fail"
 [ "$fail" -eq 0 ]

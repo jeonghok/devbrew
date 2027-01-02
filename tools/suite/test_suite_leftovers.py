@@ -199,6 +199,18 @@ class LeftoverTests(RepoMixin, unittest.TestCase):
                 rc, out, err = self.run_all(repo, env)
                 self.assertEqual((rc, out), (1, "FAILED plugins/p/tests: 테스트 폴더를 읽지 못했다\n"), (locked, env))
 
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
+    def test_unreadable_folder_of_a_listed_file_fails(self):
+        """폴더를 읽지 못해 목록의 파일이 있는지 모른다 — 없는 파일처럼 빼지 않는다."""
+        repo = self.make_repo({"shared/tests/test_ok.sh": "true\n", "plugins/p/tests/test_u.py": CLEAN_PY})
+        only, folder = os.path.join(self.tmp, "only.txt"), os.path.join(repo, "plugins/p/tests")
+        with open(only, "w", encoding="utf-8") as fh:
+            fh.write("plugins/p/tests/test_u.py: x\n")
+        os.chmod(folder, 0)
+        self.addCleanup(os.chmod, folder, 0o700)
+        rc, out, err = self.run_all(repo, {"SUITE_ONLY_FAILED_FILE": only})
+        self.assertEqual((rc, out), (1, "FAILED plugins/p/tests: 테스트 폴더를 읽지 못했다\n"), err)
+
     def test_no_targets_fails_full_run_only(self):
         only = os.path.join(self.tmp, "only.txt")
         with open(only, "w", encoding="utf-8") as fh:

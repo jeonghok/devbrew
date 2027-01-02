@@ -153,6 +153,11 @@ case_reasons() {
   mkdir "$d/plain"
   out=$(cd "$d/plain" && GIT_CEILING_DIRECTORIES="$d" bash "$RESOLVE" 2>/dev/null)
   assert_eq "$(field degraded_reason "$out")" not-a-repo "레포 밖 → not-a-repo"
+  # 거부된 레포도 같은 낱말이다 — 무엇이 막았는지는 git 의 말로 표준 오류에 따로 낸다
+  git init -q "$d/refused"
+  out=$(cd "$d/refused" && env LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_TEST_ASSUME_DIFFERENT_OWNER=1 bash "$RESOLVE" 2>"$d/err")
+  assert_eq "$(field degraded_reason "$out"):$(printf '%s\n' "$out" | grep -c .)" "not-a-repo:7" "거부된 레포 → 낱말과 줄 수는 그대로"
+  assert_contains "$(cat "$d/err")" "dubious ownership" "거부된 레포 → git 의 말이 표준 오류에 있다"
   git init -q "$d/empty"
   out=$(cd "$d/empty" && bash "$RESOLVE" 2>/dev/null)
   assert_eq "$(field degraded_reason "$out")" no-head "커밋 없음 → no-head"

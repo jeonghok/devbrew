@@ -26,12 +26,17 @@ if [ "${1:-}" = "--emit-scanned" ]; then
 fi
 . "$ROOT/shared/tests/assert.sh"
 [ -s "$ROOT/$P/references/epic-briefing.md" ] && ok "공용 문서가 있다" || no "공용 문서가 없다: references/epic-briefing.md"
-assert_eq "$(grep -cxF '## 다른 다섯 자리' "$ROOT/$P/references/epic-briefing.md")" "1" "자리들이 이름으로 가리키는 절이 공용 문서에 하나 있다"
+for head in '## 에픽 설계를 시작할 때' '## 다른 다섯 자리'; do
+  assert_eq "$(grep -cxF -- "$head" "$ROOT/$P/references/epic-briefing.md")" "1" "공용 문서에 절이 하나 있다: ${head}"
+done
 POINTER='(<SD>/references/|\$\{CLAUDE_PLUGIN_ROOT\}/references/|같은 폴더 `)epic-briefing\.md(`|[[:space:]]|$)'
+SKILL_POINTER='\$\{CLAUDE_PLUGIN_ROOT\}/references/epic-briefing\.md(`|[[:space:]]|$)'
 while IFS= read -r row; do
   name="${row%%|*}"; rest="${row#*|}"; file="${rest%%|*}"; key="${rest#*|}"
   hit="$(grep -F -- "$key" "$ROOT/$P/$file" || true)"
   assert_eq "$(printf '%s' "$hit" | grep -c '')" "1" "${name}: 자리가 ${file} 에 정확히 하나"
-  printf '%s\n' "$hit" | grep -qE "$POINTER" && ok "${name}: 공용 문서를 가리킨다" || no "${name}: ${file} 의 그 줄에 공용 문서 경로가 없다"
-done <<<"$SITES"
+  # `<SD>` 는 지휘 문서가 푸는 자리다 — skill 글에서는 ${CLAUDE_PLUGIN_ROOT} 만 경로로 바뀐다
+  case "$file" in skills/*) pointer="$SKILL_POINTER" ;; *) pointer="$POINTER" ;; esac
+  printf '%s\n' "$hit" | grep -qE "$pointer" && ok "${name}: 공용 문서를 가리킨다" || no "${name}: ${file} 의 그 줄에 공용 문서 경로가 없다"
+done <<<"$SITES" || no "검사 목록을 읽지 못했다"
 finish

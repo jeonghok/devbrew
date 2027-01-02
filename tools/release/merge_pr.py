@@ -28,6 +28,7 @@ GH_REPO = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
                        "plugins", "spec-distill", "scripts", "gh_repo.py")
 sys.path.append(os.path.dirname(GH_REPO))
 import gh_repo  # noqa: E402
+from branch_tip import ancestor_answer  # noqa: E402
 
 CHANGELOG = re.compile(r"plugins/[^/]+/CHANGELOG\.md")
 BUMP = re.compile(r"([^=/\s]+)=(major|minor|patch)")
@@ -54,11 +55,13 @@ class NotReleasable(Exception):
 _apart = False      # git 을 다른 세션으로 띄우는가. `interrupt_later` 가 켠다
 
 
-def _run(*args, text="", index=None):
+def _run(*args, text="", index=None, english=False):
     # UTF-8 이 아닌 바이트와 줄 끝을 그대로 돌려 쓰려고 바이트로 주고받는다.
+    # `english` 는 오류 글을 읽어 판정하는 호출에만 준다 — 커밋과 올리기에 주면 훅의 로캘까지 바뀐다.
+    more = {**({"GIT_INDEX_FILE": index} if index else {}), **({"LC_ALL": "C"} if english else {})}
     done = subprocess.run(("git",) + args, input=text.encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, start_new_session=_apart,
-                          env=dict(os.environ, GIT_INDEX_FILE=index) if index else None)
+                          env=dict(os.environ, **more) if more else None)
     return done.returncode, _text(done.stdout), _text(done.stderr)
 
 
@@ -337,12 +340,13 @@ def check(pr: int, bumps: dict[str, str]) -> Plan:
     branch, head = ready_branch()
     name, main = fetch_main(branch)
     check_pr(pr, branch, name, head)
-    code, out, err = _run("merge-base", "--is-ancestor", main, head)
-    if code == 1:
+    code, out, err = _run("merge-base", "--is-ancestor", main, head, english=True)
+    inside = ancestor_answer(code, err)
+    if inside is None:
+        raise _failed(("merge-base", "--is-ancestor", main, head), code, out, err)
+    if not inside:
         raise Stop("origin/%s(%s) 이 지금 브랜치에 들어 있지 않다 — `--sync` 로 맞추고, 전체 테스트를 다시 돌릴지 pr-process.md 의 3 으로 정한 뒤 부른다"
                    % (name, main[:9]))
-    if code:
-        raise _failed(("merge-base", "--is-ancestor", main, head), code, out, err)
     return Plan(main, head, branch, check_plugins("origin/" + name, main, head, bumps))
 
 

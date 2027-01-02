@@ -233,8 +233,10 @@ cmd_boot() {
   [[ "$timeout" =~ ^[1-9][0-9]{0,3}$ ]] || die "${timeout_from}은 1~9999 의 초(앞에 0 없이)다: '$timeout'"
   [ -d "$dir" ] || die "--dir 이 없다: $dir"
   killed_by_switch && exit 3
-  local top pgf log
-  top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "e2e-state: boot — git 리포 밖이다" >&2; exit 4; }
+  local top pgf log why
+  why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" \
+    || { echo "e2e-state: boot — git 이 이 폴더의 레포를 열지 못했다: ${why%%$'\n'*}" >&2; exit 4; }
+  top=$(git rev-parse --show-toplevel) || exit 4
   pgf="$dir/e2e-app.pgid"; log="$dir/e2e-app.log"
   if [ -s "$pgf" ]; then
     echo "e2e-state: boot — 이미 띄운 앱이 있다($pgf). stop 을 먼저 부른다" >&2

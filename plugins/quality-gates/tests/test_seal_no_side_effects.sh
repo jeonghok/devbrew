@@ -241,6 +241,19 @@ case_seal_keeps_user_worktree() {
   cd / && rm -rf "$R"
 }
 
+case_git_refusal_is_told_in_gits_words() {
+  mk_repo
+  local plain how where want err rc
+  plain=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX") && [ -d "$plain" ] || exit 1
+  for how in "GIT_TEST_ASSUME_DIFFERENT_OWNER=1|$REPO|dubious ownership" "LC_ALL=C|$plain|not a git repository"; do
+    where="${how#*|}"; want="${where#*|}"; where="${where%%|*}"
+    err=$(cd "$where" && env LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "${how%%|*}" bash "$SEAL" seal "$SID" 2>&1 >/dev/null); rc=$?
+    assert_eq "$rc" "2" "git 이 거부하면 exit 2: ${want}"
+    assert_contains "$err" "$want" "git 이 댄 까닭을 싣는다: ${want}"
+  done
+  rm -rf "$plain"; cleanup
+}
+
 case_usage() {
   mk_repo
   local rc; bash "$SEAL" 2>/dev/null; rc=$?
@@ -256,7 +269,8 @@ for c in case_seal_content case_no_side_effects \
          case_seal_succeeds_with_unreadable_file_in_namespace \
          case_seal_preserves_head_tracked_file_in_namespace \
          case_seal_keeps_user_worktree \
-         case_authoritative_guard_dies_when_index_reachable case_usage; do
+         case_authoritative_guard_dies_when_index_reachable \
+         case_git_refusal_is_told_in_gits_words case_usage; do
   echo "== $c"; $c
 done
 finish

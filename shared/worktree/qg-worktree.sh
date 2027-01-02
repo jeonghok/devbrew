@@ -230,6 +230,9 @@ clear_stale_copy() {   # <path> <expected-parent>
     holds_branch "$wt" && die "자기 이름의 사본이 브랜치를 쥐고 있다 — 지우지 않는다: $wt"
     why=$(foreign_copy_reason "$wt") && die "${why} — 지우지 않는다: $wt"
     name=$(ws_admin_name "$wt") || name=""
+    # 테스트나 모듈 캐시가 남긴 읽기 전용 폴더의 권한을 푼다(링크는 따라가지 않는다). 맨 위를 열 수 없으면 .git 을 읽지 못해
+    # 옛 등록만 보고 넘어온 남의 폴더일 수 있다 — 그때는 풀지 않는다
+    [[ ! -r "$wt" || ! -x "$wt" ]] || find "$wt" -type d -user "$(id -u)" ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null
     git worktree remove --force --force "$wt" >/dev/null 2>&1 || rm -rf -- "$wt" \
       || die "일회용 트리를 지우지 못했다: $wt"
     ws_record disown "$wt" "$name"
@@ -263,11 +266,12 @@ add_worktree() {   # <path> <sha> <prefix>
 # 사라진다.
 make_detached_worktree() {   # <sha> <session-id> <prefix> [<실행 id>] → 워크트리 절대경로 emit
   local sha="$1" sid="$2" prefix="$3" run="${4:-}"
-  local sid_short main_root parent wt p_anc err
+  local sid_short main_root parent wt p_anc err why
+  why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: ${why%%$'\n'*}"
   git rev-parse --verify --quiet "$sha^{commit}" >/dev/null 2>&1 \
     || die "not a commit: $sha"
   sid_short=$(sid_short_of "$sid") || exit 2
-  main_root=$(git rev-parse --show-toplevel 2>/dev/null) || die "not a git repo"
+  main_root=$(git rev-parse --show-toplevel) || die "작업 트리 맨 위를 다시 읽지 못했다"
   main_root=$(cd "$main_root" && pwd -P) || die "cd failed: $main_root"
   parent="$main_root/.claude/worktrees"
   # 리뷰 대상 리포가 커밋한 `.claude` 심볼릭 링크가 리포 밖을 가리키면 아래 강제 삭제가 리포 밖에서 일어난다.
@@ -474,6 +478,7 @@ case "${1:-}" in
     elif [[ $# -ne 3 ]]; then
       die "usage: create-head <sealed-sha> <session-id> [--topic <topic-key> | --range <range-scope-file>]"
     fi
+    why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: ${why%%$'\n'*}"
     git rev-parse --verify --quiet "$2^{commit}" >/dev/null \
       || die "not a commit: $2"
     if [[ -n "$ch_range" ]]; then
@@ -592,7 +597,8 @@ case "${1:-}" in
     # 이 세션의 등록된 사본의 레포 기준 상대 경로를 한 줄씩 낸다(없으면 빈 출력). 봉인 · 리뷰 범위 · 지문이 쓴다.
     [[ $# -eq 2 ]] || die "usage: own-paths <session-id>"
     op_sid=$(sid_short_of "$2") || exit 2
-    op_top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not a git repo"
+    op_why="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: ${op_why%%$'\n'*}"
+    op_top=$(git rev-parse --show-toplevel) || die "작업 트리 맨 위를 다시 읽지 못했다"
     op_top=$(cd "$op_top" && pwd -P) || die "cd failed: $op_top"
     op_names=("qg-base-$op_sid" "qg-head-$op_sid")
     for op_p in "$op_top/.claude/worktrees/qg-codex-$op_sid-"*; do   # codex 복사본은 실행마다 하나라 여럿일 수 있다
@@ -611,7 +617,8 @@ case "${1:-}" in
     # 실행 안 메모 — 한 번의 /quality-gates:quality-pipeline 동안 기준선 행 · 배정 · 대조 산출을 담는다. 검사 대상 트리
     # 밖이어야 봉인(HEAD 축)에 섞이지 않는다(R6).
     [[ $# -eq 2 ]] || die "usage: memo-init <project-dir>"
-    root=$(git -C "$2" rev-parse --show-toplevel 2>/dev/null) || die "git 리포가 아니다: $2"
+    why="$(git -C "$2" rev-parse --show-toplevel 2>&1 >/dev/null)" || die "git 이 이 폴더의 레포를 열지 못했다: $2 — ${why%%$'\n'*}"
+    root=$(git -C "$2" rev-parse --show-toplevel) || die "작업 트리 맨 위를 다시 읽지 못했다"
     root=$(cd "$root" && pwd -P) || die "cd failed: $root"
     memo=$(mktemp -d "${TMPDIR:-/tmp}/qg-memo.XXXXXX") || die "메모 디렉토리를 만들지 못했다"
     memo_p=$(cd "$memo" && pwd -P) || { rmdir "$memo"; die "메모 디렉토리를 해소하지 못했다: $memo"; }

@@ -918,6 +918,16 @@ class UserLayerErrorScope(unittest.TestCase):   # D3.4 · Review Focus 1
         self.assertIn("사용자 설정 경고: " + out["user_errors"][0], out["warnings"])
         self.assertEqual(out["values"]["model_top"], "fable")
 
+    def test_resolve_reports_user_file_it_cannot_open(self):   # 설정 파일 자리에 폴더가 있다
+        import os
+        work, conf = _git_fixture(self)
+        os.mkdir(os.path.join(conf, "devbrew.md"))
+        out = rd.resolve(work)
+        self.assertEqual(out["errors"], [])
+        self.assertEqual(len(out["user_errors"]), 1, out["user_errors"])
+        self.assertIn("읽지 못했다", out["user_errors"][0])
+        self.assertEqual(out["values"]["model_top"], "fable")
+
 
 class OutputHeaderAndOutsideLabel(unittest.TestCase):   # #416-1 · 3 · 4
     ROOT = Path(__file__).resolve().parents[3]

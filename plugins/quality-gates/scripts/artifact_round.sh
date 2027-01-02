@@ -73,7 +73,7 @@ if [ "$CMD" = finish ]; then
 fi
 if ! TOP="$(git rev-parse --show-toplevel </dev/null)"; then
   [ "$CMD" = open ] && no_folder ""
-  echo "[quality-gates] git 리포 밖이다 — 이 대상의 비평을 멈춘다." >&2; exit 1
+  echo "[quality-gates] git 이 이 폴더의 레포를 열지 못했다 — 이 대상의 비평을 멈춘다." >&2; exit 1
 fi
 RD="$TOP/.claude/quality-gates/$SID"; AC="$RD/artifact-critique"
 
@@ -96,9 +96,13 @@ open_folder() {
   target_number
   "$S/setup-qg.sh" --ensure --session-id "$SID" >/dev/null || no_folder ""
   if [ "$T" = 1 ]; then
-    rm -rf -- "$AC" || no_folder "(앞 비평의 파일을 지우지 못했다: $AC)"
+    # 창은 파일을 지우기 전에 닫는다 — 지우지 못해 끝나도 창이 남지 않는다.
     if [ -d "$RD/codex" ] && [ ! -L "$RD/codex" ]; then
       codex_review close --now --run-dir "$RD/codex"; echo "앞 실행의 codex 닫기 rc=$?"
+    fi
+    # 표시가 든 폴더를 codex 파일보다 먼저 지운다 — 뒤의 지우기가 실패해도 앞 비평의 표시가 남아 뒤 대상을 여는 일이 없다.
+    rm -rf -- "$AC" || no_folder "(앞 비평의 파일을 지우지 못했다: $AC)"
+    if [ -d "$RD/codex" ] && [ ! -L "$RD/codex" ]; then
       find "$RD/codex" \( -type f -o -type l \) \( -name 'prompt-t*' -o -name 'findings-t*' \) -exec rm -f {} + \
         || no_folder "(앞 비평의 codex 파일을 지우지 못했다: $RD/codex)"
     fi

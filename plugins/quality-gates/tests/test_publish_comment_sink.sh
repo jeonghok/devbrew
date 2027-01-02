@@ -49,22 +49,30 @@ case "$1 ${2:-}" in
     # 확인 갈래의 읽기 둘. GH_LOGIN(기본 me) · GH_USER_RC — `user --jq .login`.
     # GH_COMMENTS — `login<TAB>본문` 줄의 파일(본문은 printf %b 꼴: \n · \r · \\). 가짜가 본문을 base64 로 바꿔
     # `login<TAB>base64` 로 낸다(sink 가 넘긴 --jq 의 결과 꼴). GH_COMMENTS_RAW — 그 파일을 그대로 낸다(깨진 줄 흉내).
+    # 댓글 목록은 주소의 per_page(없으면 GitHub 기본값 30)줄씩 쪽으로 나눈다 — --paginate 가 없으면 첫 쪽만 낸다.
+    # 낸 쪽 수는 GH_PAGES 에 적는다.
     # GH_COMMENTS_RC — 목록 호출이 그 rc 로 실패. GH_COMMENTS_PAGE_FAIL=1 — 첫 쪽(첫 줄)을 낸 뒤 둘째 쪽에서 rc 1.
     case " $* " in
       *" user --jq .login "*)
         [ "${GH_USER_RC:-0}" = 0 ] || { echo 'HTTP 401: Bad credentials' >&2; exit "$GH_USER_RC"; }
         printf '%s\n' "${GH_LOGIN-me}"; exit 0 ;;
-      *" --paginate repos/"*"/issues/"*"/comments --jq "*)
+      *" repos/"*"/issues/"*"/comments --jq "*|*" repos/"*"/issues/"*"/comments?"*" --jq "*)
         [ "${GH_COMMENTS_RC:-0}" = 0 ] || { echo 'HTTP 502: Bad Gateway' >&2; exit "$GH_COMMENTS_RC"; }
         if [ -n "${GH_COMMENTS_RAW:-}" ]; then cat "$GH_COMMENTS_RAW"; exit 0; fi
-        n=0; tab="$(printf '\t')"
+        n=0; tab="$(printf '\t')"; per=30; all=0
+        case " $* " in *" --paginate "*) all=1 ;; esac
+        case "$*" in *"per_page="*) per="$*"; per="${per#*per_page=}"; per="${per%%[!0-9]*}" ;; esac
+        [ "$per" -le 100 ] || per=100   # GitHub 의 한 쪽 상한
         if [ -n "${GH_COMMENTS:-}" ]; then
           while IFS= read -r line || [ -n "$line" ]; do
             n=$((n + 1))
             if [ "${GH_COMMENTS_PAGE_FAIL:-0}" = 1 ] && [ "$n" -gt 1 ]; then break; fi
+            if [ "$all" = 0 ] && [ "$n" -gt "$per" ]; then n="$per"; break; fi
             printf '%s\t%s\n' "${line%%"$tab"*}" "$(printf '%b' "${line#*"$tab"}" | base64 | tr -d '\n')"
           done < "$GH_COMMENTS"
         fi
+        pages=$(((n + per - 1) / per)); [ "$pages" -gt 0 ] || pages=1
+        echo "$pages" > "$GH_PAGES"
         [ "${GH_COMMENTS_PAGE_FAIL:-0}" = 1 ] && { echo 'HTTP 502: Bad Gateway (page 2)' >&2; exit 1; }
         exit 0 ;;
     esac
@@ -80,7 +88,7 @@ for a in "$@"; do h="$a"; done
 printf 'hostname %s\n' "$h"
 EOF
 chmod +x "$T/bin/ssh"
-export GH_LOG="$T/gh.log" GH_BODY_COPY="$T/body.sent"
+export GH_LOG="$T/gh.log" GH_BODY_COPY="$T/body.sent" GH_PAGES="$T/pages"
 
 # gh 가 없는 PATH — sink 가 gh 를 찾을 때까지 쓰는 도구만 링크로 둔다(리눅스는 gh 가 /usr/bin 에 있다).
 NOGH_PATH="$T/nogh"; mkdir -p "$NOGH_PATH"
@@ -89,7 +97,7 @@ for c in bash git python3 cat dirname mktemp rm; do ln -s "$(command -v "$c")" "
 OPEN_PR='7\tOPEN\thttps://github.com/o/r/pull/7\tmain\t@HEAD@\tfalse'
 # 확인 갈래의 gh 호출 두 줄(가짜 gh 기록 꼴 — 인자를 빈칸 하나로 잇는다).
 API_USER='api --hostname github.com user --jq .login'
-API_LIST='api --hostname github.com --paginate repos/o/r/issues/7/comments --jq .[] | [.user.login, (.body|@base64)] | @tsv'
+API_LIST='api --hostname github.com --paginate repos/o/r/issues/7/comments?per_page=100 --jq .[] | [.user.login, (.body|@base64)] | @tsv'
 POSTED='posted: https://github.com/o/r/pull/7#issuecomment-1'
 notice() { printf '> [quality-gates] 이미 단 댓글을 확인하지 못했다(%s) — 게시한다(같은 판정이 두 번 달릴 수 있다).' "$1"; }
 
@@ -108,7 +116,7 @@ printf '## 이 변경을 한 줄로\n무엇이 바뀌나.\n\n---\nqg: clean · �
 # run_sink <PATH> [sink args…] — 결과는 RC · OUT · LAST · GHCALLS 에 둔다. 매번 로그를 비운다.
 run_sink() {
   local p="$1"; shift
-  : > "$GH_LOG"; rm -f "$GH_BODY_COPY"
+  : > "$GH_LOG"; rm -f "$GH_BODY_COPY" "$GH_PAGES"
   OUT="$(cd "${SINK_CWD:-$REPO}" && PATH="$p" bash "$SINK" "$@" 2>"$T/err" </dev/null)"; RC=$?
   LAST="$(printf '%s\n' "$OUT" | tail -n 1)"
   GHCALLS="$(cat "$GH_LOG")"
@@ -681,13 +689,20 @@ case_check_same_body_other_account_posts() {
   assert_eq "$OUT" "$POSTED" "지금 계정 me2 · 댓글 계정 me: 게시"
 }
 case_check_multiple_pages() {
-  local i
+  local i per err
   : > "$T/c-many"
   for i in $(seq 1 150); do printf 'u%s\tfiller %s\\n\n' "$i" "$i" >> "$T/c-many"; done
   mk_comments "$T/c-last" me "$BODY"; cat "$T/c-last" >> "$T/c-many"
   GH_COMMENTS="$T/c-many" GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$BODY"
   assert_eq "$LAST" "skipped: already-posted" "여러 쪽(댓글 151개)의 마지막 댓글이 같은 본문: 건너뛴다"
+  assert_eq "$(cat "$GH_PAGES" 2>/dev/null)" "2" "여러 쪽: 한 번에 100개씩 읽어 두 쪽이다"
   printf '%s\n' "$GHCALLS" | grep -q -- '--paginate' && ok "여러 쪽: 목록 호출이 --paginate 로 모든 쪽을 읽는다" || no "여러 쪽: --paginate 가 없다"
+  # 가짜 gh 가 주소의 per_page 를 따른다 — 따르지 않으면 위의 쪽 수가 아무것도 보지 않는다
+  for per in 50:4 100:2; do
+    rm -f "$GH_PAGES"
+    err=$(GH_COMMENTS="$T/c-many" "$T/bin/gh" api --hostname github.com --paginate "repos/o/r/issues/1/comments?per_page=${per%:*}" --jq . 2>&1 >/dev/null)
+    assert_eq "$(cat "$GH_PAGES"):$err" "${per#*:}:" "가짜 gh: 댓글 151개를 ${per%:*}개씩 읽으면 ${per#*:}쪽이다"
+  done
 }
 case_check_page_failure_posts_with_notice() {
   # 첫 쪽에 같은 본문이 있어도 둘째 쪽을 읽지 못하면 「묻지 못함」 이다 — 부분 목록을 믿지 않는다.
@@ -758,7 +773,7 @@ case_check_after_head_mismatch() {
   g remote set-url origin git@ghe.example.com:o/r.git
   GH_COMMENTS="$T/c-h" GH_PR="$OPEN_PR" run_sink "$WITH_GH" --body-file "$BODY"
   assert_eq "$(printf '%s\n' "$GHCALLS" | grep '^api')" "api --hostname ghe.example.com user --jq .login
-api --hostname ghe.example.com --paginate repos/o/r/issues/7/comments --jq .[] | [.user.login, (.body|@base64)] | @tsv" \
+api --hostname ghe.example.com --paginate repos/o/r/issues/7/comments?per_page=100 --jq .[] | [.user.login, (.body|@base64)] | @tsv" \
     "GHE: 확인 호출 둘이 --hostname <origin 호스트> 를 밝힌다"
   assert_eq "$LAST" "skipped: already-posted" "GHE: 같은 본문이면 건너뛴다"
   g remote set-url origin https://github.com/o/r

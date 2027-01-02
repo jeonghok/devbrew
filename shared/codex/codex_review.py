@@ -19,7 +19,6 @@ import datetime
 import errno
 import fcntl
 import functools
-import glob
 import json
 import os
 import re
@@ -744,10 +743,32 @@ def _says_closed(path: Path) -> bool:
         return False
 
 
+def _maybe_ours(path: Path) -> bool:
+    """우리가 쓴 상태 파일일 수 있나 — 보통 파일만이다. 확인하지 못했으면 참이다: 목록에 남아 `_load_run` 이 멈춘다."""
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
 def _open_states(run_dir: Path) -> list:
-    """이 폴더에서 아직 닫지 않은 실행의 상태 파일. 링크는 우리가 쓴 것이 아니라 열지 않는다 — `/dev/zero` 를 가리키면 끝없이 읽는다."""
+    """이 폴더에서 아직 닫지 않은 실행의 상태 파일. 보통 파일이 아니면 우리가 쓴 것이 아니라 열지 않는다 — `/dev/zero` 를 가리키는
+    링크는 끝없이 읽고, 파이프는 쓰는 쪽이 없으면 여는 데서 멈춘다."""
     return [p for p in sorted(run_dir.glob("run-*.json"))
-            if re.fullmatch(r"run-[0-9a-f]{8}\.json", p.name) and not os.path.islink(p) and not _says_closed(p)]
+            if re.fullmatch(r"run-[0-9a-f]{8}\.json", p.name) and _maybe_ours(p) and not _says_closed(p)]
+
+
+def _check_run_dir(run_dir: Path) -> bool:
+    """실행 폴더가 있으면 참, 없으면 거짓. 볼 수 없으면 Stop — 빈 폴더로 읽지 않는다."""
+    try:
+        os.listdir(run_dir)
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise Stop("run_dir_unreadable", "%r: %s" % (str(run_dir), exc.strerror)) from exc
+    return True
 
 
 def open_runs(run_dir: Path) -> list:
@@ -859,9 +880,10 @@ def _not_of_this_repo(run: Run) -> str:
     return "" if run.copy.rpartition("/.claude/worktrees/")[0] == here else "복사본은 이 레포 밖에 있다고 적혀 있고, 만든 레포에서 불러야 지워진다"
 
 
-def _close_all(run_dir: Path, now: bool, session: str = "") -> bool:
+def _close_all(run_dir: Path, now: bool, session: str = "", mine: str = "") -> bool:
     """이 폴더의 열린 실행을 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓 — 다시 부르면 이어서 닫는다.
     하나가 깨졌거나 닫히지 않아도 나머지는 닫고, 더 기다릴 것이 없을 때 첫 문제를 올린다. `session` 을 주면 그 세션이 띄운 것만 닫는다.
+    `mine` 은 부르는 세션이다. 주면 다른 세션이 띄운 것을 닫았을 때 알린다.
     표준 출력에는 확인한 창 이름과 우리 글만 싣는다 — 세션 폴더를 지우는 두 스크립트가 그대로 옮긴다."""
     limit, problem, running, failed, stopped = time.monotonic() + WAIT_LIMIT, None, [], [], False
     try:
@@ -873,6 +895,8 @@ def _close_all(run_dir: Path, now: bool, session: str = "") -> bool:
                     say("다른 세션이 띄운 창이라 닫지 않았다: " + run.window)
                 elif close_run(run, now, limit) == "pending":
                     running.append(run.window)
+                elif mine not in ("", run.session_id):
+                    say("다른 세션이 띄운 창을 닫았다: " + run.window)
             except (Stop, OSError) as exc:
                 if run:
                     failed.append(run.window)
@@ -940,14 +964,28 @@ def _mark_try(run: Run) -> None:
         pass
 
 
-def _close_leftovers(run_dir: Path) -> bool:
-    """이 리뷰의 앞 실행은 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓.
-    다른 세션의 것은 하루가 넘었을 때만 닫고, 닫지 못하면 알리고 넘어간다."""
-    if not _close_all(run_dir, False):
+def _close_leftovers(run_dir: Path, session: str) -> bool:
+    """이 리뷰의 앞 실행은 모두 닫는다. 도는 턴이 있어 남긴 것이 있으면 거짓. `session` 은 부르는 세션이다.
+    다른 세션의 것은 하루가 넘었을 때만 닫고, 닫았거나 닫지 못하면 알리고 넘어간다."""
+    if not _close_all(run_dir, False, mine=session):
         return False
-    old = []
-    for folder in run_dir.parent.parent.glob("*/" + glob.escape(run_dir.name)):
-        for path in _open_states(folder) if folder != run_dir and not folder.is_symlink() and _session_shaped(folder.parent) else []:
+    old, sessions = [], run_dir.parent.parent
+    try:
+        parents = sorted(sessions.iterdir())   # glob 은 볼 수 없는 폴더를 말없이 뺀다
+    except FileNotFoundError:
+        parents = []
+    except OSError as exc:
+        say("다른 세션의 실행 폴더를 찾지 못했다 — %r: %s" % (str(sessions), exc.strerror))
+        parents = []
+    for parent in parents:
+        folder = parent / run_dir.name
+        try:
+            if folder == run_dir or not _session_shaped(parent) or not parent.is_dir() or folder.is_symlink() or not _check_run_dir(folder):
+                continue
+        except (Stop, OSError) as exc:
+            say("다른 세션이 남긴 실행을 읽지 못했다 — %s" % exc)
+            continue
+        for path in _open_states(folder):
             try:
                 run = _load_run(path)
                 if time.time() - run.started_at > STALE_AFTER:
@@ -959,8 +997,10 @@ def _close_leftovers(run_dir: Path) -> bool:
         _mark_try(run)
         try:
             close_run(run, True)
+            if run.session_id != session:   # 문서 리뷰의 실행 폴더는 문서마다 하나라 이 세션의 것도 여기 있다
+                say("다른 세션이 띄운 창을 닫았다: " + run.window)
         except (Stop, OSError) as exc:
-            say("다른 세션이 남긴 실행을 치우지 못했다 — %r: %s" % (str(_state_path(run)), exc))
+            say("앞서 남은 실행을 치우지 못했다 — %r: %s" % (str(_state_path(run)), exc))
             if _reason(exc) not in ("window_alive", "hc_missing"):   # 바로 실패한 것이다 — 늘 못 치우는 하나가 뒤의 것까지 남기지 않게 한다
                 continue
             if old[i + 1:]:   # 끝나지 않는 창은 하나에 10초쯤 든다. 부른 쪽의 시간을 다 쓰지 않게 멈춘다
@@ -1084,6 +1124,8 @@ def _launch(args, run_dir: Path) -> Run:
         done = _worktree("create-codex", args.commit, args.session, run_id, *links)
         if not done or done[0] != 0 or os.fsdecode(done[1]).splitlines()[-1:] != [run.copy]:
             raise Stop("copy_failed", _why(done))
+        for line in filter(None, map(str.strip, done[2].decode("utf-8", "replace").splitlines())):   # 만들었어도 경고가 있을 수 있다
+            say(line)
         os.mkdir(run.tmp, 0o700)
         # 띄우기 전 확인도 띄울 때와 같은 환경 변수로 한다. HOME 은 hc 가 스스로 넣어 주므로 띄우는 줄에는 싣지 않는다
         given = {"PATH": os.environ.get("PATH", os.defpath), "TMPDIR": run.tmp, "CODEX_HOME": str(codex_home)}
@@ -1352,6 +1394,7 @@ def _launched_with(run: Run, prompt: str) -> bool:
 def wait(args) -> int:
     run_dir, run = Path(os.path.realpath(args.run_dir)), None
     try:
+        _check_run_dir(run_dir)
         opened = open_runs(run_dir)
         if not opened:
             raise Stop("no_run", "기다릴 실행이 없다: %r" % str(run_dir))
@@ -1417,12 +1460,8 @@ def close(args) -> int:
     try:
         if _is_link(args.run_dir):
             raise Stop("run_dir_is_link", repr(args.run_dir))
-        try:
-            os.listdir(run_dir)   # 볼 수 없는 폴더를 「닫을 것이 없다」 로 읽지 않는다
-        except FileNotFoundError:
+        if not _check_run_dir(run_dir):
             say("실행 폴더가 없다. 닫을 것이 없다고 본다: %r" % str(run_dir))
-        except OSError as exc:
-            raise Stop("run_dir_unreadable", "%r: %s" % (str(run_dir), exc.strerror)) from exc
         if args.check:
             if _open_states(run_dir):
                 raise Stop("still_open", "닫지 않은 실행이 있다: %r" % str(run_dir))
@@ -1448,6 +1487,7 @@ def start(args) -> int:
         if _is_link(args.run_dir):
             raise Stop("run_dir_is_link", repr(args.run_dir))
         kept = False
+        _check_run_dir(run_dir)
         _give_up(run_dir)   # 목록을 비우기 전에 — 그 사이에 앞 `wait` 가 쓴 실패가 새 라운드의 자리에 남지 않게 한다
         try:   # 목록은 라운드마다 같은 자리라, 남아 있으면 이번 것으로 읽힌다
             if allowed:
@@ -1457,7 +1497,7 @@ def start(args) -> int:
         except OSError:
             kept = True   # 앞 창을 닫은 뒤에 실패로 끝낸다
         run_dir.mkdir(parents=True, exist_ok=True)
-        if not _close_leftovers(run_dir):
+        if not _close_leftovers(run_dir, args.session):
             print("codex-review: PENDING close")
             return 4
         if kept:

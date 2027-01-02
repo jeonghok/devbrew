@@ -22,6 +22,7 @@ import argparse
 import datetime
 import json
 import os
+import stat
 import subprocess
 import sys
 import time
@@ -81,10 +82,16 @@ def _git(folder: str, deadline, *args):
 # ── 폴더 → 레포 ───────────────────────────────────────────────────────────────
 
 def common_dir(folder: str) -> tuple:
-    """(공용 폴더의 실제 경로 | None, 확인하지 못한 사유 | None). 폴더가 없거나 git 이 「레포가 아니다」 라고 하면 (None, None)
-    — 그때만 레포가 아님을 확인한 것이다. git 을 실행하지 못했거나 · 시간을 넘겼거나 · git 이 다른 까닭으로 멈췄으면
+    """(공용 폴더의 실제 경로 | None, 확인하지 못한 사유 | None). 없거나 · 폴더가 아니거나 · git 이 「레포가 아니다」 라고 하면
+    (None, None) — 그때만 레포가 아님을 확인한 것이다. 폴더를 볼 수 없거나(권한 등) · git 을 실행하지 못했거나 · 시간을 넘겼거나 · git 이 다른 까닭으로 멈췄으면
     (예: safe.directory 거절) 사유를 돌려준다. git 의 오류 글은 영어(LC_ALL=C)로 받아 그 낱말로 가른다."""
-    if not os.path.isdir(folder):
+    try:
+        mode = os.stat(folder).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return None, None
+    except OSError as exc:
+        return None, "폴더를 볼 수 없어 git 레포인지 확인하지 못했다(%s)" % _why(exc)
+    if not stat.S_ISDIR(mode):
         return None, None
     try:
         p = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=folder,
@@ -227,7 +234,8 @@ def _record(session_id: str, total) -> tuple:
 
 def attach_sessions(entries: list, problems: list, total):
     """세션 목록을 한 번 받아, 작업 폴더의 실제 경로가 어느 레포의 worktree 안인 세션을 그 레포에 싣는다. worktree 가
-    겹치면(한 레포가 다른 레포의 폴더 안) 가장 깊은 worktree 의 레포다. entries 는 [(repo, worktree 경로들)]. 세션 기록은
+    겹치면(한 레포가 다른 레포의 폴더 안) 가장 깊은 worktree 의 레포다. 어느 레포의 안도 아닌 세션은 그 세션을 리더로 적은
+    로드맵이 있는 첫 레포에 싣고, 그런 로드맵이 없으면 싣지 않는다. entries 는 [(repo, worktree 경로들)]. 세션 기록은
     전체 시한(total) 안에서만 읽고, 다 된 뒤의 세션은 목록의 칸만 싣는다."""
     try:
         rows = ls.list_sessions()
@@ -239,6 +247,9 @@ def attach_sessions(entries: list, problems: list, total):
     for row in rows:
         where = os.path.realpath(row["cwd"])
         hit = next((i for top, i in places if _inside(where, top)), None)
+        if hit is None and row["session_id"]:
+            hit = next((i for i, (repo, _trees) in enumerate(entries)
+                        if any(r["conductor_session"] == row["session_id"] for r in repo["roadmaps"])), None)
         if hit is None:
             continue
         repo = entries[hit][0]

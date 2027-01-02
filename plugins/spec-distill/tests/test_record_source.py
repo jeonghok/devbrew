@@ -146,12 +146,29 @@ class Shape(unittest.TestCase):
         self.assertIn(RS2.READ_NOTE + "\n- **S1** ", once)
         self.assertEqual(RS2.with_note(once), once)
 
+    def test_note_is_not_added_again_when_a_blank_line_follows_it(self):
+        for gap in ("\n", "\n \t\n"):
+            with self.subTest(gap=gap):
+                spaced = RS2.with_note(BRIEF).replace(RS2.READ_NOTE + "\n", RS2.READ_NOTE + "\n" + gap)
+                self.assertEqual(RS2.with_note(spaced), spaced)
+        above = BRIEF.replace("- **S1** ", "다른 글\n\n- **S1** ")     # 빈 줄 위가 읽는 법이 아니면 더한다
+        self.assertEqual(RS2.with_note(above).count(RS2.READ_NOTE), 1)
+
+    def test_without_s1_the_note_is_refused(self):
+        for text in ("# b\n", BRIEF.replace("**S1**", "**S3**")):
+            with self.subTest(text=text):
+                with self.assertRaises(RS.PlaceRefused) as cm:
+                    RS2.with_note(text)
+                self.assertEqual(str(cm.exception), RS.E_NO_S1)
+
     def test_note_from_older_version_is_replaced(self):
         """앞 판이 실은 결과물에 다시 부르면 옛 줄을 지금 글로 바꾼다 — 안내 줄이 둘이 되지 않는다."""
         old = RS2.READ_NOTE.replace("요약 · ", "")
         self.assertNotEqual(old, RS2.READ_NOTE)
         once = RS2.with_note(BRIEF)
         self.assertEqual(RS2.with_note(once.replace(RS2.READ_NOTE, old)), once)
+        spaced = once.replace(RS2.READ_NOTE + "\n", RS2.READ_NOTE + "\n\n")     # 사이에 빈 줄이 있어도 같다
+        self.assertEqual(RS2.with_note(spaced.replace(RS2.READ_NOTE, old)), spaced)
 
     def test_note_keeps_grammar(self):
         placed = RS2.with_note(RS.placed_text(BRIEF, RS2.first_cell_item(RS2._strip(REC))))
@@ -187,12 +204,17 @@ class Recorded(RepoCase):
         os.symlink(os.path.join(self.root, "docs"), os.path.join(self.root, "via"))
         outside = put(self.outside_dir(), "o.md", REC)
         put(self.root, "docs/i/seed.md", "---\ntype: intent-seed\n---\n")
-        for value in ("docs/i/link.md", "via/real.md", str(outside), "../o.md",
-                      "docs/i/none.md", "docs/i/seed.md"):
+        for value, why in (("docs/i/link.md", RS2.R_UNSAFE % ("docs/i/link.md", "링크를 거친다 (docs/i/link.md)")),
+                           ("via/real.md", RS2.R_UNSAFE % ("via/real.md", "링크를 거친다 (via)")),
+                           (str(outside), RS2.R_UNSAFE % (outside, "작업 트리 밖이다")),
+                           ("../o.md", RS2.R_UNSAFE % ("../o.md", "'..' 성분이 있다")),
+                           ("docs/i/none.md", RS2.R_MISSING % "docs/i/none.md"),
+                           ("docs/i/seed.md", RS2.R_NOT_RECORD % "docs/i/seed.md")):
             with self.subTest(value=value):
                 st.write_text(state_with(" " + value), encoding="utf-8")
-                with self.assertRaises(RS2.RecordRefused):
+                with self.assertRaises(RS2.RecordRefused) as cm:
                     RS2.recorded(st)
+                self.assertEqual(str(cm.exception), why)
 
     def test_unreadable_record_is_reported_as_unreadable_not_wrong_type(self):
         st = put(self.root, "docs/i/b.state.md", STATE)
@@ -306,12 +328,28 @@ class PlaceCli(RepoCase):
         brief = self.lay()
         cp = run_place(self.root, "--interview", "docs/i/b.md")
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
-        after_first = brief.read_bytes()
+        after_first, was = brief.read_bytes(), os.stat(brief)
         self.assertIn(RS2.first_cell_item(RS2._strip(REC)), brief.read_text(encoding="utf-8"))
         cp = run_place(self.root, "--interview", "docs/i/b.md")
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
         self.assertEqual(brief.read_bytes(), after_first)     # 두 번째 호출은 바이트를 바꾸지 않는다
+        now = os.stat(brief)
+        self.assertEqual((now.st_ino, now.st_mtime_ns), (was.st_ino, was.st_mtime_ns))     # 같은 글로 다시 쓰지도 않는다
         self.assertEqual(brief.read_text(encoding="utf-8").count(RS2.READ_NOTE), 1)
+
+    def test_changed_record_replaces_the_first_cell(self):
+        brief = self.lay()
+        self.assertEqual(run_place(self.root, "--interview", "docs/i/b.md").returncode, 0)
+        old, new = "의미 검색을 붙이려고 해.", "검색을 빠르게 하려고 해."
+        self.assertIn(old, brief.read_text(encoding="utf-8"))
+        changed = REC.replace(old, new)
+        put(self.root, REC_REL, changed)
+        cp = run_place(self.root, "--interview", "docs/i/b.md")
+        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: PLACED docs/i/b.md"))
+        text = brief.read_text(encoding="utf-8")
+        self.assertIn(RS2.first_cell_item(RS2._strip(changed)), text)
+        self.assertNotIn(old, text)
+        self.assertEqual(text.count(RS2.READ_NOTE), 1)
 
     def test_placed_line_survives_non_utf8_locale(self):
         """한글이 든 절대경로 — 쓴 뒤에 판결 줄을 내다가 실패하면 부른 쪽은 싣지 못한 것으로 읽는다."""
@@ -634,7 +672,8 @@ class CheckCli(RepoCase):
         os.symlink(str(real), os.path.join(self.root, "docs/i/link-intent.md"))
         out = put(self.outside_dir(), "o-intent.md", REC)
         for arg, word in (("docs/i/not.md", "type"), ("docs/i/none.md", "없다"),
-                          ("docs/i/link-intent.md", "링크"), ("../o.md", "'..'"), (str(out), "작업 트리 밖")):
+                          ("docs/i/link-intent.md", ": 링크를 거친다 (docs/i/link-intent.md)\n"), ("../o.md", ": '..' 성분이 있다\n"),
+                          (str(out), ": 작업 트리 밖이다\n")):
             with self.subTest(arg=arg):
                 cp = run_check(self.root, "--record", arg)
                 self.assertEqual((cp.returncode, cp.stdout), (2, ""))
@@ -644,6 +683,18 @@ class CheckCli(RepoCase):
     def test_missing_argument_is_rc2(self):
         cp = run_check(self.root)
         self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+
+    def test_wrong_arguments_are_one_reason_line(self):
+        for args in ([], ["nope"], ["check"], ["place"], ["check", "--record", "a", "--nope"]):
+            with self.subTest(args=args):
+                cp = subprocess.run([sys.executable, RECORD] + args, cwd=self.root, capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual((cp.returncode, cp.stdout), (2, ""))
+                self.assertTrue(cp.stderr.startswith("[record_source] "), cp.stderr)
+                self.assertEqual(len(cp.stderr.splitlines()), 1, cp.stderr)
+        for args in (["--help"], ["check", "--help"]):
+            cp = subprocess.run([sys.executable, RECORD] + args, cwd=self.root, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual((cp.returncode, cp.stderr), (0, ""))
+            self.assertIn("record_source.py", cp.stdout)
 
 
 INTERVIEW_STATE = str(_SCRIPTS / "interview_state.py")
@@ -677,10 +728,39 @@ class NonGitCheckCli(unittest.TestCase):
         cp = run_check(self.top, "--record", value)
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
 
-    def test_cwd_relative_path_stays_loadable(self):
-        put(self.top, NG_REC, REC)
+    def place_rc(self, value):
+        """같은 값을 `intent_record:` 에 적었을 때 끝맺음의 종료 코드."""
+        put(self.top, "docs/superpowers/intent/b.md", BRIEF)
+        put(self.top, "docs/superpowers/intent/b.state.md", state_with(" " + value))
+        return run_place(self.top, "--interview", "docs/superpowers/intent/b.md").returncode
+
+    def test_cwd_relative_path_is_refused_with_the_value_to_write(self):
+        """작업 폴더 기준 값은 끝맺음이 찾지 못한다 — 처음에 적을 값을 알리고 거절한다. 그 값과 절대 경로는 둘 다 받는다."""
+        record = put(self.top, NG_REC, REC)
         cp = run_check(self.top, "--record", NG_REC)
-        self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+        self.assertEqual((cp.returncode, cp.stdout, self.place_rc(NG_REC)), (2, "", 2), cp.stderr)
+        said = cp.stderr.rstrip("\n").rsplit(" ", 1)[1].rstrip(")")
+        self.assertEqual(said, os.path.basename(NG_REC), cp.stderr)
+        for value in (said, str(record)):
+            cp = run_check(self.top, "--record", value)
+            self.assertEqual((cp.returncode, last(cp), self.place_rc(value)), (0, "record-source: LOADABLE", 0), cp.stderr)
+
+    def test_refused_git_answers_as_the_end_would(self):
+        """git 이 거부한 레포 — 끝맺음이 찾지 못할 값은 작업 트리를 확인하지 못했다는 것과 git 의 말로 거절한다."""
+        subprocess.run(["git", "init", "-q", self.top], check=True)
+        record = put(self.top, NG_REC, REC)
+        out = put(self.top, "notes/n-intent.md", REC)
+        refuse_git(self.top)
+        for value in (NG_REC, "notes/n-intent.md", str(out)):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, cp.stdout, self.place_rc(value)), (2, "", 2), cp.stderr)
+                self.assertIn("작업 트리를 확인하지 못했다 — ", cp.stderr)
+                self.assertIn("Expected git repo version", cp.stderr)
+        for value in (os.path.basename(NG_REC), str(record)):
+            with self.subTest(value=value):
+                cp = run_check(self.top, "--record", value)
+                self.assertEqual((cp.returncode, last(cp), self.place_rc(value)), (0, "record-source: LOADABLE", 0), cp.stderr)
 
     def test_missing_everywhere_is_rc2_with_value(self):
         put(self.top, NG_REC, REC)
@@ -710,7 +790,7 @@ class NonGitCheckCli(unittest.TestCase):
                 self.assertNotIn("git 이 아닌 폴더", cp.stderr)
                 self.assertNotIn("기록 파일이 없다", cp.stderr)
                 self.assertNotIn("작업 트리 밖", cp.stderr)
-        cp = run_check(self.top, "--record", NG_REC)
+        cp = run_check(self.top, "--record", str(record))
         self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)   # 짝 — 찾는 자리는 그대로다
 
     def test_outside_path_is_called_outside_when_not_a_repo(self):
@@ -751,16 +831,49 @@ class NonGitCheckCli(unittest.TestCase):
                 self.assertTrue(cp.stderr.startswith("[record_source] 기록 파일을 확인하지 못했다 — "), cp.stderr)
                 self.assertNotIn("없다", cp.stderr)
 
-    # 의도 폴더가 없는 git 아님 폴더 — 옛 코드가 받던 cwd 기준 값은 그대로 받고, 없는 이름에 「밖」 사유를 내지 않는다
-    def test_no_intent_dir_cwd_values_stay_loadable(self):
-        put(self.top, "x-intent.md", REC)
-        put(self.top, "notes/n-intent.md", REC)
-        self.assertFalse(os.path.lexists(os.path.join(self.top, "docs")))     # 전제: 의도 폴더(와 그 위)가 없다
-        for value in ("x-intent.md", "notes/n-intent.md"):
+    def test_intent_dir_that_links_to_itself_is_refused(self):
+        """자기를 가리키는 의도 폴더 — 파이썬 3.12 까지의 `Path.resolve()` 는 고리에서 RuntimeError 를 낸다."""
+        absolute = str(put(self.top, "x-intent.md", REC))
+        os.mkdir(os.path.join(self.top, "docs"))
+        os.mkdir(os.path.join(self.top, "docs/superpowers"))
+        os.symlink("intent", os.path.join(self.top, "docs/superpowers/intent"))
+        for value in ("x-intent.md", absolute):
             with self.subTest(value=value):
                 cp = run_check(self.top, "--record", value)
-                self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+                self.assertEqual((cp.returncode, cp.stdout, cp.stderr.count("\n")), (2, "", 1), cp.stderr)
+                self.assertTrue(cp.stderr.startswith("[record_source] "), cp.stderr)
 
+    def test_record_outside_the_intent_dir_is_refused_as_the_end_would(self):
+        """끝맺음은 상태 파일 폴더(의도 폴더) 아래에서만 기록을 찾는다 — 처음에 받으면 다 쓴 뒤에 멈춘다."""
+        absolute = str(put(self.top, "x-intent.md", REC))
+        put(self.top, "notes/n-intent.md", REC)
+        folder = os.path.join(self.top, "docs/superpowers/intent")
+        for made in (False, True):      # 의도 폴더가 아직 없을 때와 있을 때
+            if made:
+                put(self.top, "docs/superpowers/intent/b.md", BRIEF)
+            for value in ("x-intent.md", "notes/n-intent.md", absolute):
+                with self.subTest(made=made, value=value):
+                    cp = run_check(self.top, "--record", value)
+                    self.assertEqual((cp.returncode, cp.stdout), (2, ""), cp.stderr)
+                    self.assertIn(folder, cp.stderr)
+                    self.assertIn(value, cp.stderr)
+                    if made:     # 끝맺음과 같은 답이다
+                        put(self.top, "docs/superpowers/intent/b.state.md", state_with(" " + value))
+                        self.assertEqual(run_place(self.top, "--interview", "docs/superpowers/intent/b.md").returncode, 2)
+        os.rename(absolute, os.path.join(folder, "x-intent.md"))        # 말한 대로 옮기면 둘 다 받는다
+        for value in ("x-intent.md", os.path.join(folder, "x-intent.md")):
+            cp = run_check(self.top, "--record", value)
+            self.assertEqual((cp.returncode, last(cp)), (0, "record-source: LOADABLE"), cp.stderr)
+            put(self.top, "docs/superpowers/intent/b.state.md", state_with(" " + value))
+            cp = run_place(self.top, "--interview", "docs/superpowers/intent/b.md")
+            self.assertEqual(cp.returncode, 0, cp.stderr)
+
+    def test_wrong_record_outside_the_intent_dir_keeps_its_own_reason(self):
+        put(self.top, "s-intent.md", "---\ntype: intent-seed\n---\n")
+        cp = run_check(self.top, "--record", "s-intent.md")
+        self.assertEqual((cp.returncode, cp.stderr), (2, "[record_source] %s\n" % (RS2.R_NOT_RECORD % "s-intent.md")))
+
+    # 의도 폴더가 없는 git 아님 폴더 — 없는 이름에 「밖」 사유를 내지 않는다
     def test_no_intent_dir_missing_name_is_missing_not_outside(self):
         cp = run_check(self.top, "--record", "none-intent.md")
         self.assertEqual((cp.returncode, cp.stdout), (2, ""))
@@ -782,7 +895,7 @@ class NonGitCheckCli(unittest.TestCase):
             with self.subTest(value=value):
                 cp = run_check(self.top, "--record", value)
                 self.assertEqual((cp.returncode, cp.stdout), (2, ""))
-                self.assertIn("링크를 거친다", cp.stderr)
+                self.assertTrue(cp.stderr.endswith(": 링크를 거친다 (docs)\n"), cp.stderr)
 
     def test_linked_intent_dir_is_refused(self):
         far = self.outside()
@@ -791,15 +904,18 @@ class NonGitCheckCli(unittest.TestCase):
         os.symlink(far, os.path.join(self.top, "docs/superpowers/intent"))
         cp = run_check(self.top, "--record", "k-intent.md")
         self.assertEqual((cp.returncode, cp.stdout), (2, ""))
-        self.assertIn("링크를 거친다", cp.stderr)
+        self.assertTrue(cp.stderr.endswith(": 링크를 거친다 (docs/superpowers/intent)\n"), cp.stderr)
 
     def test_linked_record_in_intent_dir_is_refused(self):
         real = put(self.top, "notes/n-intent.md", REC)
         os.makedirs(os.path.join(self.top, "docs/superpowers/intent"))
         os.symlink(str(real), os.path.join(self.top, "docs/superpowers/intent/l-intent.md"))
-        cp = run_check(self.top, "--record", "l-intent.md")
-        self.assertEqual((cp.returncode, cp.stdout), (2, ""))
-        self.assertIn("링크를 거친다", cp.stderr)
+        put(self.top, "docs/superpowers/intent/t-intent.md", "---\ntype: intent-seed\n---\n")
+        rel = "docs/superpowers/intent/%s-intent.md"      # 앞자리에 확인한 파일의 경로를 댄다 — 이름만 대면 cwd 의 파일로 읽힌다
+        for name, why in (("l", RS2.R_UNSAFE_ARG % (rel % "l", "링크를 거친다 (%s)" % (rel % "l"))), ("t", RS2.R_NOT_RECORD % (rel % "t"))):
+            with self.subTest(name=name):
+                cp = run_check(self.top, "--record", name + "-intent.md")
+                self.assertEqual((cp.returncode, cp.stdout, cp.stderr), (2, "", "[record_source] %s\n" % why))
 
 
 if __name__ == "__main__":

@@ -278,6 +278,31 @@ class Collect(StateRepo):
         self.assertEqual(len(lines), 1, got["problems"])
         self.assertIsNone(lines[0]["repo"])
 
+    def test_leader_outside_every_repo_is_attached_by_the_roadmap(self):
+        away = self.t / "elsewhere"
+        away.mkdir()
+        self.claim(ALPHA, session=SID_OUT)
+        self.claim(BETA, session=SID_OUT)                 # 로드맵 둘이 같은 리더를 적었다
+        self.sessions([{"pid": 5151, "sessionId": SID_OUT, "cwd": str(away), "kind": "interactive"},
+                       {"pid": 6161, "sessionId": SID_PREFIX, "cwd": str(away), "kind": "interactive"}])
+        got = self.status(self.w, github=False)
+        self.assertEqual([r["conductor_session"] for r in got["repos"][0]["roadmaps"]], [SID_OUT, SID_OUT])
+        self.assertEqual([s["pid"] for s in got["repos"][0]["sessions"]], [5151])
+
+    @unittest.skipIf(os.geteuid() == 0, "root 는 권한에 막히지 않는다")
+    def test_folder_that_cannot_be_looked_at_says_why(self):
+        shut = self.t / "shut"
+        (shut / "in").mkdir(parents=True)
+        plain = self.t / "plain.txt"
+        plain.write_text("x", encoding="utf-8")
+        gone = self.t / "gone"
+        self.addCleanup(shut.chmod, 0o755)
+        shut.chmod(0o000)
+        got = self.status(shut / "in", plain, gone, github=False)
+        self.assertEqual(got["skipped"], [str(plain), str(gone)])
+        self.assertEqual([(p["repo"], p["part"]) for p in got["problems"]], [(str(shut / "in"), "roadmap")])
+        self.assertIn("PermissionError", got["problems"][0]["reason"])
+
     def test_session_entry_has_exactly_the_remaining_fields(self):    # B27 — 비용 칸 없음, 남은 칸은 그대로
         record = self.cfg / "projects" / "p" / (SID_IN + ".jsonl")
         record.parent.mkdir(parents=True)

@@ -38,6 +38,7 @@ class DefaultTable(unittest.TestCase):   # AC1
         self.assertEqual([s.name for s in t[W.team_status.PLAIN_FLOW]], ["방향 확인", "진행", "결과 확인"])
         rows = {s.name: s for s in t[W.team_status.DESIGN_FLOW]}
         self.assertEqual(rows["계획"][1:7], ("worker", "plan", "—", "superpowers:writing-plans", "—", "—"))
+        self.assertEqual(rows["방향 확인"].method, "—")
         self.assertEqual(rows["설계 승인"].gate, "spec 승인")
         self.assertEqual(rows["계획 확인"].gate, "계획 검토")
         self.assertEqual(rows["구현"].method, "superpowers:subagent-driven-development")

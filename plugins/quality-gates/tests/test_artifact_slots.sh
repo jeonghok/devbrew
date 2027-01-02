@@ -266,6 +266,8 @@ rc_zero_critics="$(rc_of merge "${at[@]}" --round 1 --critics 0)"
 assert_eq "$rc_unknown $rc_no_round $rc_zero_critics" "2 2 2" "사용법 오류는 2"
 assert_eq "$(rc_of response "${at[@]}" --round 1/../../x) $(rc_of response "${at[@]}" --round 1)" "2 0" "숫자가 아닌 라운드 번호는 2 — 파일 이름에 넣지 않는다"
 assert_eq "$(rc_of response --session "$SID" --target 1/../../x --round 1)" 2 "숫자가 아닌 대상 번호도 2"
+err="$(cd "$R" && env LC_ALL=C GIT_CONFIG_GLOBAL=/dev/null GIT_TEST_ASSUME_DIFFERENT_OWNER=1 "$ROUND" synth "${at[@]}" --round 1 2>&1 >/dev/null </dev/null)"; rc=$?
+assert_eq "$rc $(printf '%s' "$err" | grep -c 'dubious ownership') $(printf '%s' "$err" | grep -c '리포 밖')" "1 1 0" "git 이 거부한 레포를 리포 밖이라고 하지 않는다"
 
 note "── finish_mark"
 R="$TMP/r7"; mkrepo "$R"; AC="$R/.claude/quality-gates/$SID/artifact-critique"
@@ -323,12 +325,13 @@ for before in 끝난 끊긴; do
     held="${case#*:}"
     run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1
     [ "$before" = 끊긴 ] || run_fence "$R" "$TMP/finish.sh"
-    mkdir -p "$RD/$held"; echo "앞 비평" > "$RD/$held/prompt-t1-r2.md"; chmod "${case%%:*}" "$RD/$held"
+    mkdir -p "$RD/$held" "$RD/codex"; echo "앞 비평" > "$RD/$held/prompt-t1-r2.md"; chmod "${case%%:*}" "$RD/$held"
     for n in "" 2; do   # 본문은 첫 대상이 실패하면 끝낸다 — 그래도 뒤 대상을 부른 경우
       stop="$STOP_ALL"; [ -z "$n" ] || stop="$STOP_LINE"
       out="$(run_fence "$R" "$TMP/setup$n.sh" 2>"$TMP/open.err")"; rc=$?
       assert_eq "$rc $(grep -c artifact-critique-dir <<< "$out")" "1 0" "$before 비평의 파일을 지우지 못하면 열지 않는다: $case · 대상 ${n:-1}"
       assert_contains "$(cat "$TMP/open.err")" "$stop" "멈춤 줄: $before 비평 · $case · 대상 ${n:-1}"
+      [ -n "$n" ] || assert_contains "$out" "앞 실행의 codex 닫기 rc=" "파일을 지우지 못해도 앞 codex 창은 닫는다: $before 비평 · $case"
     done
     chmod u+rw "$RD/$held"
     run_fence "$R" "$TMP/setup.sh" >/dev/null 2>&1; rc=$?; run_fence "$R" "$TMP/setup2.sh" >/dev/null 2>&1

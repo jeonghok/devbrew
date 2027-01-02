@@ -23,9 +23,12 @@ function owns(repo, p) {
 // 주소와 모르는 상태(`unknown`)는 앞의 것을 쓴다. 머지됐다고 알던 PR 은 기록이 낡아 다른 상태를 내도 되돌리지 않는다.
 // 이은 것이 있으면 머지 수를 수집기와 같은 셈(상태가 merged 인 PR 의 수)으로 다시 센다. 다만 전체 수가 0 이면(확인 · 결정 블록이거나
 // 상태 계산이 로드맵을 풀지 못해 브랜치를 모른다) PR 만 잇고 세지 않는다 — 그동안 카드에 그리지 않고(결정 B51), 고쳐진 뒤의 수집이 이은 PR 로 센다.
-// 앞에서도 답을 받은 적이 없으면 `prs_unread` 를 붙인다 — 그 에픽의 머지 수 0 은 모르는 것이다(결정 B48).
+// 앞에서도 답을 받은 적이 없으면 `prs_unread` 를 붙인다 — 그 에픽의 머지 수 0 은 모르는 것이다(결정 B48). 답을 받은 때의
+// 브랜치(`prs_read_branches`)에 없던 브랜치가 생겼을 때도 붙인다 — 그 브랜치의 PR 은 물은 적이 없다. 바로 앞 수집과 견주지
+// 않는 까닭: 로드맵이 깨진 동안에는 브랜치가 빈 목록으로 온다(결정 B51).
 function carryPrs(epic, old) {
-  if (epic.prs_read === true) return epic;
+  const branches = list(epic.branches).filter(isObject).map((b) => b.branch);
+  if (epic.prs_read === true) return { ...epic, prs_read_branches: branches };
   const prsBefore = byKey(old?.prs, "number");
   let kept = false;
   const prs = list(epic.prs).map((pr) => {
@@ -45,7 +48,9 @@ function carryPrs(epic, old) {
   const all = [...prs, ...carried];
   const out = { ...epic, prs: all };
   if ((kept || carried.length > 0) && epic.total !== 0) out.merged = all.filter((pr) => isObject(pr) && pr.state === "merged").length;
-  if (!old || old.prs_unread === true) out.prs_unread = true;
+  const known = old?.prs_read_branches;
+  if (!known || branches.some((name) => !known.includes(name))) out.prs_unread = true;
+  else out.prs_read_branches = known;
   return out;
 }
 

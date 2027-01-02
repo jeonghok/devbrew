@@ -140,6 +140,16 @@ mutate "$SK" "$T/sk11.md" '가린 값 자체는 보이지 않는다' '가린 값
 # 새 글(걸음 2)에 맞춘 항목 — 그 글자를 바꾼 사본은 그 항목으로 실패한다
 mutate "$SK" "$T/sk3.md" '기록에 들어가는 길은 둘이다' '기록에 들어가는 길은 하나다' && expect_fail_sk 'secret_path:사용자의 말이 기록에 들어가는 길은 둘이다' "$T/sk3.md" || no "변이 준비 실패: secret_path(문장)"
 mutate "$SK" "$T/sk8.md" '`받은 답:` 블록. 어느 길이든' '어느 길이든' && expect_fail_sk 'secret_path:`받은 답:` 블록' "$T/sk8.md" || no "변이 준비 실패: secret_path(받은 답)"
+mutate "$SK" "$T/sk6.md" '둘이다 — `## 원문` 절과 ' '둘이다 — ' && expect_fail_sk 'secret_path:`## 원문` 절' "$T/sk6.md" || no "변이 준비 실패: secret_path(원문)"
+# 절을 통째로 지우면 표시 모양과 쓰는 때가 모두 실패한다
+python3 -I - "$SK" "$T/sk12.md" <<'PYEOF' && expect_fail_sk secret_tokens "$T/sk12.md" && expect_fail_sk secret_before_write "$T/sk12.md" || no "변이 준비 실패: 비밀값 절"
+import sys
+src, dst = sys.argv[1:3]
+t = open(src, encoding="utf-8").read()
+head, end = "\n### 비밀값 가리기 — ", "\n## 걸음 3 — "
+assert t.count(head) == 1 and t.count(end) == 1 and t.index(head) < t.index(end)
+open(dst, "w", encoding="utf-8").write(t[:t.index(head)] + t[t.index(end):])
+PYEOF
 mutate "$SK" "$T/sk9.md" '몇 곳을 어떤 라벨로 가렸는지 알린다' '가렸다고 알린다' && expect_fail_sk secret_report_line "$T/sk9.md" || no "변이 준비 실패: secret_report_line"
 mutate "$SK" "$T/sk15.md" '모델이 쓰는 줄(요약 · 질문 · 추천 · 넘김 · 메모)에' '모델이 쓰는 줄에' && expect_fail_sk secret_author_lines "$T/sk15.md" || no "변이 준비 실패: secret_author_lines"
 mutate "$SK" "$T/sk4.md" ' 질문별로 잘라 옮기지 않는다.' '' && expect_fail_sk typed_append "$T/sk4.md" || no "변이 준비 실패: typed_append"
