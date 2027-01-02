@@ -129,7 +129,7 @@ E1 · E4 · E5 는 항목 둘씩이다.
 | F5 (12 · 13 · 49 · 53번) | `test_record_source.py`: 거절마다 기대하는 사유를 짝짓는다. 바뀌지 않으면 쓰지 않는 것과 고친 기록을 다시 싣는 것을 확인한다. 링크 거절은 첫머리 글로도 통과하지 않게 끝 사유로 확인한다 | 없음 |
 | F6 (17번) | `test_intent_sync_wrap.sh` 가 파일 전체가 아니라 해당 절만 본다 | 없음 |
 | F7 (20 · 56번) | `test_intent_sync_blocks.sh`: 끊긴 링크를 확인하고, 날짜는 블록이 낸 줄에서 읽는다 | 없음 |
-| F8 (47 · 57 · 58번) | `test_request_framing_entry.sh`: 커밋이 막혔을 때 `COMMITTED` 가 없는지 확인하고, 겹친 B8 을 지우고, 레포를 나눠 쓴다 | 없음 |
+| F8 (47 · 57 · 58번) | 커밋이 막혔을 때 `COMMITTED` 가 없는지 `test_intent_sync_blocks.sh` 의 B6 에서 확인한다. 겹친 B8 은 #608 이 먼저 지웠다. 레포를 나눠 쓰는 것은 #608 이 그 확인들을 옮기며 레포를 따로 만들어 쓰게 되어 하지 않는다 | 없음 |
 | F9 (35번) | `test_framing_raw_source.sh`: 비밀값을 가리라는 절을 지운 사본에서 확인이 실패하는지 본다 | 없음 |
 | F10 (28 · 29번) | 문서 리뷰 프로필 둘: 첫 칸이 의도 기록이면 읽는 법을 따른다는 것과, `[답 없음]` 은 정해지지 않은 것이라는 말을 더한다 | 리뷰어가 읽는 글 |
 
@@ -152,14 +152,13 @@ E1 · E4 · E5 는 항목 둘씩이다.
 
 ## 지우는 테스트
 
-이 설계를 승인하면 아래 넷을 지우는 것도 승인한 것이다. 보안 확인은 섞여 있지 않다. 넷 모두 `docs/removed-tests.md` 에 한 줄씩 남긴다.
+이 설계를 승인하면 아래 셋을 지우는 것도 승인한 것이다. 보안 확인은 섞여 있지 않다. 셋 모두 `docs/removed-tests.md` 에 한 줄씩 남긴다. 처음에는 `test_request_framing_entry.sh` 의 B8 까지 넷이었는데, B8 은 #608 이 먼저 지우고 그 파일에 적었다.
 
 | 테스트 | 판정 | 지키던 것 | 겹침 상대를 열어 봤는가 | 보안 확인이 섞였는가 |
 |---|---|---|---|---|
 | `test_model_routing_docs.py` `test_wrong_tier_is_caught` | 겹침 | 등급 글이 절 안에 있다 | 봤다. `test_present_once_in_block` 이 지킨다. 이 테스트는 스스로 글을 바꾼 뒤 바뀌었는지 보므로 늘 통과한다 | 아니다 |
 | 같은 파일 `test_moved_out_of_block_is_caught` | 겹침 | 위와 같다 | 위와 같다 | 아니다 |
 | 같은 파일 `test_spawn_line_positive_control` | 겹침 | 세션을 띄우는 명령의 꼴 | 봤다. `test_spawn_line` 이 지킨다 | 아니다 |
-| `test_request_framing_entry.sh` B8 | 겹침 | `git add` 가 실패하면 커밋하지 않는다 | 봤다. `test_intent_sync_blocks.sh` 의 「기준: git add 실패」 가 종료 코드 · 사유 · HEAD 를 모두 본다 | 아니다 |
 
 ## 고치지 않는 것이 낫다고 보는 항목
 
