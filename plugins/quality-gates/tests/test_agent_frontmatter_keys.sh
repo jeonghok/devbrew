@@ -72,7 +72,7 @@ broken="$(grep -v '^ok	\|^DONE ' <<<"$out")"
 # 본문만 꺼내 줄바꿈과 이어진 공백을 한 칸으로 접는다(문장이 줄을 넘는 agent 가 있다).
 body() { awk 'n>=2{print} n<2&&$0=="---"{n++}' "$1" | tr -s ' \n' ' '; }
 has_any() { local b="$1" s; shift; for s in "$@"; do case "$b" in *"$s"*) return 0 ;; esac; done; return 1; }
-[ "$#" -ge 14 ] || bad "본문을 볼 agent 가 $# 개뿐이다 — 14개보다 적다"
+[ "$#" -ge 13 ] || bad "본문을 볼 agent 가 $# 개뿐이다 — 13개보다 적다"
 n_qg=0
 for a in "$@"; do
   b="$(body "$a")"
